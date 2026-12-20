@@ -100,8 +100,8 @@ def extractorReplay (bc : List K) (pd : Digest256) (π : Proof) (H : Bytes → O
   | none => blindReplay bc π
 
 /-- The seed on a log's answers is the seed on any longer log's. -/
-theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log 4} {seed : KeccakState}
-    (h : (leanVmSeed bc pd).run (lookH ℓ') (lookF ℓ') = some seed) (ℓ'' : Log 4) :
+theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : KeccakState}
+    (h : (leanVmSeed bc pd).run (lookH ℓ') (lookF ℓ') = some seed) (ℓ'' : Log) :
     (leanVmSeed bc pd).run (lookH (ℓ' ++ ℓ'')) (lookF (ℓ' ++ ℓ'')) = some seed := by
   rw [leanVmSeed_run_option] at h ⊢
   obtain ⟨d, hd, ht⟩ := Option.bind_eq_some_iff.mp h
@@ -112,7 +112,7 @@ the cut verifier on the log `ℓ`'s answers returns from the seed, the extractor
 `ℓ₀`'s answers gives the sizes, the roots, and a trace agreeing with the true one in its known
 rounds: up to its stuck point where `ℓ₀` gives the seed (`replayUpToS_cut`), none where it does not
 (`blindReplay_cut`). -/
-theorem extractorReplay_cut {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ ℓ : Log 4}
+theorem extractorReplay_cut {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ ℓ : Log}
     (hpre : ℓ₀ <+: ℓ) {seed : KeccakState}
     (hseed : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed)
     {a : Verifier.Layout × ℕ} {tr : WhirTrace} {s' : VerifierProgramState}
@@ -200,11 +200,11 @@ theorem commits_length_le_of_costs {α : Type} {height : ℕ} :
     omega
 
 /-- **The roots the extractor's replay reads** on the log `ℓ₀`'s answers, at most `rootCap`. -/
-def replayRoots (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ : Log 4) : List Digest256 :=
+def replayRoots (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ : Log) : List Digest256 :=
   ((extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀)).map fun u ↦
     (u.roots.map (·.1)).take rootCap).getD []
 
-theorem length_replayRoots_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ : Log 4) :
+theorem length_replayRoots_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ : Log) :
     (replayRoots bc pd π ℓ₀).length ≤ rootCap := by
   unfold replayRoots
   rcases extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) with _ | u
@@ -212,7 +212,7 @@ theorem length_replayRoots_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ�
   · simp
 
 /-- A hash entry past the adversary's log answers one of the replay's roots. -/
-def RootsAnswered (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ ℓ : Log 4) : Prop :=
+def RootsAnswered (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ ℓ : Log) : Prop :=
   ∃ r ∈ replayRoots bc pd π ℓ₀, ∃ x, .inl (x, r) ∈ ℓ.drop ℓ₀.length
 
 /-- **The verifier rarely answers a root afresh**: the probability that a fresh hash answer of
@@ -229,8 +229,8 @@ theorem prEvent_logged2_roots_le {α : Type} (A : OracleComp KeccakCalls α)
   rw [prEvent_map]
   set R := replayRoots (bc p.1) (pd p.1) (π p.1) p.2 with hRdef
   have hR : R.length ≤ rootCap := length_replayRoots_le _ _ _ _
-  let Φ : Log 4 → ℝ≥0∞ := fun ℓ ↦ ind (∃ r ∈ R, ∃ x, .inl (x, r) ∈ ℓ.drop p.2.length)
-  have hdrop : ∀ (ℓ : Log 4) (e : Entry 4), (ℓ ++ [e]).drop p.2.length ⊆ ℓ.drop p.2.length ++ [e] := by
+  let Φ : Log → ℝ≥0∞ := fun ℓ ↦ ind (∃ r ∈ R, ∃ x, .inl (x, r) ∈ ℓ.drop p.2.length)
+  have hdrop : ∀ (ℓ : Log) (e : Entry), (ℓ ++ [e]).drop p.2.length ⊆ ℓ.drop p.2.length ++ [e] := by
     intro ℓ e x hx
     rw [List.drop_append] at hx
     rcases List.mem_append.mp hx with hx | hx
@@ -400,7 +400,7 @@ theorem candidateExecution_cast {prog : LeanIsaProgram} {input : PublicInput} {L
 /-- **No lifted round is bad**: on the true replay of the cut verifier over the log `ℓ`, with the
 extractor's replay over `ℓ₀`, the true trace's lifted rounds past the replay's known ones are not
 bad (`NoBadTrace`), at the extractor's codes and words. -/
-def NoBadOK (D : ExactDecoder) (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ ℓ : Log 4) : Prop :=
+def NoBadOK (D : ExactDecoder) (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ ℓ : Log) : Prop :=
   ∀ u seed a tr s', extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u →
     (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed →
     replayU (lookF ℓ) (leanVmProgramCut bc pd) (startState π seed) = some ((true, (a, tr)), s') →
@@ -412,8 +412,8 @@ variable {X : Type} {σs : Seeds X}
 /-- **The extractor returns a valid execution**: without failure, on an accepted proof whose
 extracted history is a good run, when no lifted round is bad and no hash entry past its log
 answers a root the replay reads. -/
-theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log 4} {prog : LeanIsaProgram}
-    {input : PublicInput} {π : Proof} (hf : ¬ Fail σs.refsOf ℓ) (hpre : ℓ₀ <+: ℓ)
+theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProgram}
+    {input : PublicInput} {π : Proof} (hf : ¬ Fail σs ℓ) (hpre : ℓ₀ <+: ℓ)
     (hv : Rom.verify (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π = some true)

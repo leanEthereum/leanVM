@@ -51,32 +51,19 @@ def hashCalls : (unifSpec + KeccakCalls).Domain → ℕ
   | .inl _ => 0
   | .inr _ => 1
 
-/-- Oracle calls of any oracles beside coins, coins free. -/
-def oracleCalls {ι : Type} : ℕ ⊕ ι → ℕ
-  | .inl _ => 0
-  | .inr _ => 1
-
-theorem hashCalls_eq : hashCalls = oracleCalls := by
-  funext t
-  rcases t with n | t <;> rfl
-
-section RandomOracle
-
-variable {ι : Type} [DecidableEq ι] {spec : OracleSpec.{0, 0} ι}
-  [∀ t : spec.Domain, SampleableType (spec.Range t)]
-
-theorem romImpl_inl_run (n : ℕ) (c : spec.QueryCache) :
-    (spec.romImpl (.inl n)).run c = (fun x => (x, c)) <$> (unifSpec.query n : ProbComp _) := by
+theorem romImpl_inl_run (n : ℕ) (c : KeccakCalls.QueryCache) :
+    (KeccakCalls.romImpl (.inl n)).run c = (fun x => (x, c)) <$> (unifSpec.query n : ProbComp _) := by
   simp [unifFwdImpl]
 
 /-- The cache after a random-oracle step answering `u` at `t` from `c`. -/
-def stepCache (c : spec.QueryCache) (t : spec.Domain) (u : spec.Range t) : spec.QueryCache :=
+def stepCache (c : KeccakCalls.QueryCache) (t : KeccakCalls.Domain) (u : KeccakCalls.Range t) :
+    KeccakCalls.QueryCache :=
   match c t with
   | some _ => c
   | none => c.cacheQuery t u
 
-theorem snd_eq_stepCache {c : spec.QueryCache} {t : spec.Domain}
-    {z : spec.Range t × spec.QueryCache} (hz : z ∈ support ((spec.randomOracle t).run c)) :
+theorem snd_eq_stepCache {c : KeccakCalls.QueryCache} {t : KeccakCalls.Domain}
+    {z : KeccakCalls.Range t × KeccakCalls.QueryCache} (hz : z ∈ support ((KeccakCalls.randomOracle t).run c)) :
     z.2 = stepCache c t z.1 := by
   rw [randomOracle.run_eq] at hz
   unfold stepCache
@@ -88,8 +75,6 @@ theorem snd_eq_stepCache {c : spec.QueryCache} {t : spec.Domain}
     simp only [h, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
     obtain ⟨u, -, rfl⟩ := hz
     rfl
-
-end RandomOracle
 
 /-- **Derandomization**, for a stateful oracle that answers a coin uniformly, the state unchanged,
 and a query with a new state that the old state, the query and the answer determine (`next`): an
@@ -140,23 +125,6 @@ theorem exists_det_of {ι σ α γ : Type} {spec : OracleSpec.{0, 0} ι}
         rw [hnext t s z hz]
         exact hle z.1
 
-/-- **Derandomization against random oracles**: an adversary with coins does no better than
-some deterministic adversary of the same query budget, for any continuation and any event. -/
-theorem exists_det_ro {ι : Type} [DecidableEq ι] {spec : OracleSpec.{0, 0} ι}
-    [∀ t : spec.Domain, SampleableType (spec.Range t)] {α γ : Type}
-    (g : α × spec.QueryCache → ProbComp γ) (E : γ → Prop)
-    (X : OracleComp (unifSpec + spec) α) :
-    ∀ (Q : ℕ), Common.QueryCostAtMost X oracleCalls Q → ∀ c : spec.QueryCache,
-      ∃ A : OracleComp spec α, IsTotalQueryBound A Q ∧
-        Pr{let y ← (simulateQ spec.romImpl X).run c >>= g}[E y] ≤
-          Pr{let y ← (simulateQ spec.randomOracle A).run c >>= g}[E y] :=
-  exists_det_of spec.romImpl stepCache
-    (fun n c z hz ↦ by
-      rw [romImpl_inl_run, support_map] at hz
-      obtain ⟨u, -, rfl⟩ := hz
-      rfl)
-    (fun _ _ _ hz ↦ snd_eq_stepCache hz) oracleCalls (fun _ ↦ rfl) (fun _ ↦ rfl) g E X
-
 /-- **Derandomization against the random oracle**: an adversary with coins does no better than
 some deterministic adversary of the same query budget, for any continuation and any event. -/
 theorem exists_det {α γ : Type} (g : α × KeccakCalls.QueryCache → ProbComp γ) (E : γ → Prop)
@@ -164,9 +132,13 @@ theorem exists_det {α γ : Type} (g : α × KeccakCalls.QueryCache → ProbComp
     ∀ (Q : ℕ), Common.QueryCostAtMost X hashCalls Q → ∀ c : KeccakCalls.QueryCache,
       ∃ A : OracleComp KeccakCalls α, IsTotalQueryBound A Q ∧
         Pr{let y ← (simulateQ KeccakCalls.romImpl X).run c >>= g}[E y] ≤
-          Pr{let y ← (simulateQ KeccakCalls.randomOracle A).run c >>= g}[E y] := by
-  rw [hashCalls_eq]
-  exact exists_det_ro g E X
+          Pr{let y ← (simulateQ KeccakCalls.randomOracle A).run c >>= g}[E y] :=
+  exists_det_of KeccakCalls.romImpl stepCache
+    (fun n c z hz ↦ by
+      rw [romImpl_inl_run, support_map] at hz
+      obtain ⟨u, -, rfl⟩ := hz
+      rfl)
+    (fun _ _ _ hz ↦ snd_eq_stepCache hz) hashCalls (fun _ ↦ rfl) (fun _ ↦ rfl) g E X
 
 /-- The random-oracle experiment (`LeanVM/Protocol/Rom/Statement.lean`) against an adversary that also has private coins. -/
 noncomputable def experimentCoins (B : OracleComp (unifSpec + KeccakCalls) (ProgramAndInput × Proof)) :

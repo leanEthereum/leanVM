@@ -300,7 +300,7 @@ end Pow
 
 /-- **A chain from before its middle**: an input `x` of a chain is first answered at some `j` past
 its start, and the inputs before it before `j`. -/
-theorem ChainTo.before {ℓ : Log 4} : ∀ {i i' : ℕ} (pre : List KeccakState) {x : KeccakState}
+theorem ChainTo.before {ℓ : Log} : ∀ {i i' : ℕ} (pre : List KeccakState) {x : KeccakState}
     {post : List KeccakState}, ChainTo ℓ i (pre ++ x :: post) i' →
       ∃ j, i < j ∧ FirstAt ℓ j x ∧ ∀ y ∈ pre, ∃ j', j' < j ∧ FirstAt ℓ j' y
   | i, i', [], x, post, h => by
@@ -315,7 +315,7 @@ theorem ChainTo.before {ℓ : Log 4} : ∀ {i i' : ℕ} (pre : List KeccakState)
     · exact hpre y hy
 
 /-- An input missing from a prefix of the log is first answered past it. -/
-theorem le_of_firstAt_none {ℓ₀ ℓ : Log 4} (hpre : ℓ₀ <+: ℓ) {j : ℕ} {x : KeccakState}
+theorem le_of_firstAt_none {ℓ₀ ℓ : Log} (hpre : ℓ₀ <+: ℓ) {j : ℕ} {x : KeccakState}
     (hj : FirstAt ℓ j x) (hx : lookF ℓ₀ x = none) : ℓ₀.length ≤ j := by
   by_contra hlt
   push Not at hlt
@@ -325,7 +325,7 @@ theorem le_of_firstAt_none {ℓ₀ ℓ : Log 4} (hpre : ℓ₀ <+: ℓ) {j : ℕ
   rw [(lookF_eq_some_iff _ x v).mpr ⟨j, hjl, hej, hn⟩] at htake
   cases htake
 
-variable {X : Type} {σ : Seeds X} {ℓ : Log 4}
+variable {X : Type} {σ : Seeds X} {ℓ : Log}
 
 /-- **A challenge drawn past the adversary's log in its bad set hits its target**: without failure,
 where the replay of `sk` on the log's answers returns from a state holding the answer of an entry,
@@ -333,7 +333,7 @@ the operation at index `m` draws its challenge from the answer `u` at `t`, an in
 `ℓ₀` comes at or before `t` among the replay's inputs, and `u` passes the operation's proof of work
 with its challenge in the bad set of the events before it, then the target `skTarget` read through
 any family `T` is hit past `ℓ₀`. -/
-theorem hitPast_of_skTarget (hf : ¬ Fail σ.refsOf ℓ) {ℓ₀ : Log 4} (hpre : ℓ₀ <+: ℓ) {sk : List Op}
+theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ <+: ℓ) {sk : List Op}
     {cs : List E} {s : VerifierProgramState} {h : List Ev} {s' : VerifierProgramState} {i₀ : ℕ}
     (hr : skelReplay (lookF ℓ) sk cs s = some (h, s')) (hs : OutAt ℓ i₀ s.sponge.state) {m : ℕ}
     {op : Op} (hop : sk[m]? = some op) {h₁ : List Ev} {s₁ : VerifierProgramState}
@@ -342,7 +342,7 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ.refsOf ℓ) {ℓ₀ : Log 4} (hpre 
     (hfresh : ℓ₀.length ≤ i₀ ∨ ∃ xm ∈ skelIn (lookF ℓ) (sk.take m) cs s ++ opPreIn op s₁ ++ [t],
       lookF ℓ₀ xm = none) (bad : List Ev → Finset E)
     (hpow : powOk (opBits op) (Keccak.lane u 3) = true) (hbad : challengeOf u ∈ bad h₁)
-    {ι : Type} (T : Log 4 → ι → Option GrindTarget) (i : ι)
+    {ι : Type} (T : Log → ι → Option GrindTarget) (i : ι)
     (hT : ∀ ℓ', ℓ₀ <+: ℓ' → ℓ' <+: ℓ → i₀ < ℓ'.length →
       T ℓ' i = skTarget (lookF ℓ') sk cs s m bad) :
     HitPastG (GrindTargetHit T) ℓ₀.length ℓ := by

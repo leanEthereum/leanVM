@@ -10,7 +10,6 @@
 module
 
 public import LeanVM.Protocol.RunWithHash
-public import LeanVM.Protocol.HashKit
 public import Security.LeanVmSoundness
 public import LeanVM.Protocol.ExperimentVcv
 
@@ -172,22 +171,6 @@ def callKeccak256 (x : Bytes) : OracleComp KeccakCalls Digest256 := liftM (Kecca
 /-- A call to the permutation. -/
 def callKeccakF1600 (s : KeccakState) : OracleComp KeccakCalls KeccakState :=
   liftM (KeccakCalls.query (.inr s))
-
-/-- The calls of a verifier whose hash has digests of `dw` words: the hash, a function from byte
-strings to digests (queries `.inl x`), and Keccak-f[1600] (queries `.inr s`). `KeccakCalls` at
-`dw = 4`. -/
-abbrev HashCalls (dw : ℕ) : OracleSpec (Bytes ⊕ KeccakState) :=
-  (Bytes →ₒ Digest dw) + (KeccakState →ₒ KeccakState)
-
-/-- A call to the permutation, beside a hash of digests of `dw` words. -/
-def callPermutation {dw : ℕ} (s : KeccakState) : OracleComp (HashCalls dw) KeccakState :=
-  liftM ((HashCalls dw).query (.inr s))
-
-/-- A call to the hash on a message, at a hash kit: the query at the message followed by the kit's
-suffix. -/
-def _root_.LeanVM.Protocol.Compile.HashKit.callHash {dw : ℕ} (kit : HashKit dw) (x : Bytes) :
-    OracleComp (HashCalls dw) (Digest dw) :=
-  liftM ((HashCalls dw).query (.inl (x ++ kit.tag)))
 
 
 /-- An honest prover: from a statement, an execution, the commitment's rate exponent `ρ` and a

@@ -961,7 +961,7 @@ theorem costLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
 
 /-- **The leanVM seeding**: the IV, the hash of the version tag and the bytecode, then the
 permutation of the IV and the public input (`spongeSeedWith`). -/
-def leanVmSeed (bytecode : List K) (publicInput : Digest256) : Seed 4 where
+def leanVmSeed (bytecode : List K) (publicInput : Digest256) : Seed where
   hs := [fun _ ↦ versionTag ++ bytecode.flatMap K.toBytes]
   fin ds := seedInput (ds.getD 0 default) publicInput
 

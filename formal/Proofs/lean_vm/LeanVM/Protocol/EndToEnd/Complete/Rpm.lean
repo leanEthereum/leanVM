@@ -50,7 +50,7 @@ the verifier rejects, the potential of `ℓ` at WHIR's `17` query bits is at lea
 private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)} {s : Sizes}
     (hw : HonestFor prog input t ρ w s) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
-    {ℓ : Log 4} {π : Proof}
+    {ℓ : Log} {π : Proof}
     (hA : simulateQ (lookImpl ℓ) (Rom.honestComp (leanVmSeed (bytecodeWords prog)
       (publicInputDigest input)) (leanVmVerifierProgram (bytecodeWords prog)
         (publicInputDigest input)) (leanVmProver prog s ρ (stackOf prog s w)) fuel) = some π)

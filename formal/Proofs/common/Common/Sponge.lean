@@ -209,33 +209,6 @@ theorem absorbAll_cons {m : Type → Type} [Monad m] (π : SpState Dg E C → m 
     (s : SpState Dg E C) (B : Dg × E) (bs : List (Dg × E)) :
     absorbAll π s (B :: bs) = (π (absorb s B) >>= fun y ↦ absorbAll π y bs) := rfl
 
-/-- Absorbing commutes with a bijection of the rate that commutes with XOR. -/
-theorem absorb_mapRate {Dg' E' : Type} [XorOp Dg'] [XorOp E'] (e : (Dg × E) ≃ (Dg' × E'))
-    (he : ∀ a b, e (rxor a b) = rxor (e a) (e b)) (s : SpState Dg E C) (B : Dg × E) :
-    absorb (SpState.mapRate e s) (e B) = SpState.mapRate e (absorb s B) :=
-  Prod.ext (he s.1 B).symm rfl
-
-/-- The block between two states, through a bijection of the rate that commutes with XOR. -/
-theorem blockTo_mapRate {Dg' E' : Type} [XorOp Dg'] [XorOp E'] (e : (Dg × E) ≃ (Dg' × E'))
-    (he : ∀ a b, e (rxor a b) = rxor (e a) (e b)) (s x : SpState Dg E C) :
-    blockTo (SpState.mapRate e s) (SpState.mapRate e x) = e (blockTo s x) :=
-  (he s.1 x.1).symm
-
-/-- **Absorbing through a bijection of the rate** that commutes with XOR: the blocks and the
-permutation read through it give the states read through it. -/
-theorem absorbAll_mapRate {Dg' E' : Type} [XorOp Dg'] [XorOp E'] {m : Type → Type} [Monad m]
-    [LawfulMonad m] (e : (Dg × E) ≃ (Dg' × E'))
-    (he : ∀ a b, e (rxor a b) = rxor (e a) (e b)) (π : SpState Dg E C → m (SpState Dg E C)) :
-    ∀ (s : SpState Dg E C) (bs : List (Dg × E)),
-      absorbAll (fun y ↦ SpState.mapRate e <$> π ((SpState.mapRate e).symm y))
-          (SpState.mapRate e s) (bs.map e) =
-        SpState.mapRate e <$> absorbAll π s bs
-  | s, [] => by simp
-  | s, B :: bs => by
-    rw [List.map_cons, absorbAll_cons, absorbAll_cons, absorb_mapRate e he,
-      Equiv.symm_apply_apply, bind_map_left, map_bind]
-    exact bind_congr fun y ↦ absorbAll_mapRate e he π y bs
-
 variable [XorCancel Dg] [XorCancel E]
 
 /-- XOR on the rate is an involution in its second argument. -/
@@ -287,22 +260,6 @@ theorem pad_ne_nil (m : Msg) : P.pad m ≠ [] := Lawful.pad_ne_nil m
 @[simp] theorem unpad_pad (m : Msg) : P.unpad (P.pad m) = some m :=
   (P.unpad_eq_some_iff _ m).mpr rfl
 
-/-- A lawful padding read through a bijection of the blocks is lawful. -/
-instance {Blk' : Type} (e : Blk ≃ Blk') : (P.mapEquiv e).Lawful where
-  unpad_eq_some_iff β m := by
-    change P.unpad (β.map e.symm) = some m ↔ (P.pad m).map e = β
-    rw [P.unpad_eq_some_iff]
-    constructor
-    · intro h
-      rw [h, List.map_map]
-      simp
-    · intro h
-      rw [← h, List.map_map]
-      simp
-  pad_ne_nil m := by
-    change (P.pad m).map e ≠ []
-    simpa using P.pad_ne_nil m
-
 end Padding
 
 variable [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
@@ -340,40 +297,13 @@ theorem blocksToBytes_toBlocks (bs : List UInt8) (h : bs.length % 136 = 0) :
     rw [KBlock.toBytes_ofBytes (by simp only [List.length_take]; omega),
       ih (by simp only [List.length_drop]; omega), List.take_append_drop]
 
-/-- Keccak-256's padded bytes are the padding with the suffix byte `0x01`. -/
-theorem keccakPadBytes_eq (msg : List UInt8) : keccakPadBytes msg = padBytesWith 0x01 msg := rfl
-
-/-- The bytes padded with a suffix byte have a length that is a positive multiple of 136. -/
-theorem padBytesWith_length (suffix : UInt8) (msg : List UInt8) :
-    (padBytesWith suffix msg).length = 136 * (msg.length / 136 + 1) := by
-  unfold padBytesWith
-  split_ifs with h
-  · simp; omega
-  · simp; omega
-
 /-- The padded bytes have a length that is a positive multiple of 136. -/
 theorem keccakPadBytes_length (msg : List UInt8) :
-    (keccakPadBytes msg).length = 136 * (msg.length / 136 + 1) :=
-  padBytesWith_length 0x01 msg
-
-/-- Stripping the padding of a nonzero suffix byte recovers the message and the suffix byte. -/
-theorem stripPadWith_padBytesWith {suffix : UInt8} (hs : suffix ≠ 0) (msg : List UInt8) :
-    stripPadWith (padBytesWith suffix msg) = (msg, suffix) := by
-  have hz : ∀ (k : ℕ) (l : List UInt8),
-      List.dropWhile (· = (0 : UInt8)) (List.replicate k 0 ++ (suffix :: l)) = suffix :: l := by
-    intro k l
-    induction k with
-    | zero => simp [hs]
-    | succ k ih => simp [List.replicate_succ, ih]
-  unfold padBytesWith
+    (keccakPadBytes msg).length = 136 * (msg.length / 136 + 1) := by
+  unfold keccakPadBytes
   split_ifs with h
-  · have hne : suffix ^^^ 0x80 ≠ 0x80 := fun e ↦ hs (by
-      have h2 := congrArg (· ^^^ (0x80 : UInt8)) e
-      simpa only [UInt8.xor_assoc, UInt8.xor_self, UInt8.xor_zero] using h2)
-    simp [stripPadWith, hne, UInt8.xor_assoc]
-  · simp only [stripPadWith, List.append_assoc, List.cons_append, List.nil_append,
-      List.reverse_append, List.reverse_cons, List.reverse_nil, List.reverse_replicate]
-    simp [hz]
+  · simp; omega
+  · simp; omega
 
 /-- Stripping the padding recovers the message. -/
 theorem stripPad_keccakPadBytes (msg : List UInt8) : stripPad (keccakPadBytes msg) = msg := by
@@ -404,34 +334,17 @@ theorem keccakUnpad_keccakPad (msg : List UInt8) : keccakUnpad (keccakPad msg) =
     blocksToBytes_toBlocks _ (by rw [keccakPadBytes_length]; omega)
   simp [keccakUnpad, hb, stripPad_keccakPadBytes]
 
-/-- **The laws of a padding into bytes**: lawful when the padded bytes are a positive number of
-whole blocks and `strip` inverts the padding. -/
-theorem bytesPadding_lawful {Msg : Type} (pad : Msg → List UInt8) (strip : List UInt8 → Msg)
-    (hlen : ∀ m, (pad m).length % 136 = 0 ∧ pad m ≠ []) (hstrip : ∀ m, strip (pad m) = m) :
-    (bytesPadding pad strip).Lawful where
+/-- **The Keccak-256 padding's laws.** -/
+instance : keccakPadding.Lawful where
   unpad_eq_some_iff β m := by
     constructor
     · intro h
-      simp only [bytesPadding] at h
+      simp only [keccakPadding, keccakUnpad] at h
       split_ifs at h with hp
-      cases h
-      exact hp
+      · cases h; exact hp
     · rintro rfl
-      simp only [bytesPadding, blocksToBytes_toBlocks _ (hlen m).1, hstrip, ↓reduceIte]
-  pad_ne_nil m := by
-    obtain ⟨-, hne⟩ := hlen m
-    change toBlocks (pad m) ≠ []
-    cases h : pad m with
-    | nil => exact absurd h hne
-    | cons b bs => rw [toBlocks]; exact List.cons_ne_nil _ _
-
-/-- **The Keccak-256 padding's laws.** -/
-instance : keccakPadding.Lawful :=
-  bytesPadding_lawful keccakPadBytes stripPad
-    (fun m ↦ ⟨by rw [keccakPadBytes_length]; omega, fun h ↦ by
-      have := keccakPadBytes_length m
-      rw [h] at this
-      simp at this⟩) stripPad_keccakPadBytes
+      exact keccakUnpad_keccakPad m
+  pad_ne_nil := keccakPad_ne_nil
 
 /-! ## Keccak-256 -/
 

@@ -440,7 +440,7 @@ theorem isTotalQueryBound_hsRun :
     exact isTotalQueryBound_queryH_bind _ fun d ↦ isTotalQueryBound_hsRun fs _
 
 /-- The seed makes `|σ.hs| + 1` queries. -/
-theorem isTotalQueryBound_seedRun (σ : Seed 4) :
+theorem isTotalQueryBound_seedRun (σ : Seed) :
     IsTotalQueryBound (σ.run callKeccak256 callKeccakF1600) (σ.hs.length + 1) := by
   unfold Seed.run
   exact isTotalQueryBound_bind (isTotalQueryBound_hsRun _ _) fun ds ↦
@@ -451,7 +451,7 @@ makes, seeded by `σ`, at most `|σ.hs| + 1 + n / 4` queries to the random oracl
 the hypothesis `hV` of `romSound`. -/
 theorem isTotalQueryBound_verifierComp {P : VerifierProgram Bool} {height n : ℕ} (hP : P.CostLE
     height n)
-    (σ : Seed 4) (π : Proof) :
+    (σ : Seed) (π : Proof) :
     IsTotalQueryBound (verifierComp σ P π) (σ.hs.length + 1 + n / 4) :=
   isTotalQueryBound_bind (isTotalQueryBound_seedRun σ) fun seed ↦
     isTotalQueryBound_runProof hP seed π

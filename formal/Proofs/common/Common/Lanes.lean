@@ -345,42 +345,6 @@ def digestEquiv : Digest256 ≃ Common.DigestBytes where
 @[simp] theorem digestEquiv_symm_apply (d : Common.DigestBytes) :
     digestEquiv.symm d = Digest256.ofRpm d := rfl
 
-/-! ## Any number of lanes -/
-
-/-- The first `k` bytes of lanes, each little-endian. -/
-def bytesOfLanes (k : ℕ) {n : ℕ} (d : Vector UInt64 n) : Vector UInt8 k :=
-  Vector.ofFn fun i : Fin k ↦ (lanesBytes d.toList).getD i 0
-
-/-- The first `n` lanes of bytes, each little-endian. -/
-def lanesOfBytes (n : ℕ) {k : ℕ} (b : Vector UInt8 k) : Vector UInt64 n :=
-  Vector.ofFn fun i : Fin n ↦ littleEndianLane b.toList i
-
-theorem toList_bytesOfLanes {k n : ℕ} (h : k = 8 * n) (d : Vector UInt64 n) :
-    (bytesOfLanes k d).toList = lanesBytes d.toList := by
-  refine List.ext_getElem (by simp [h]) fun j h1 h2 ↦ ?_
-  simp only [bytesOfLanes, Vector.toList_ofFn, List.getElem_ofFn]
-  rw [List.getD_eq_getElem _ _ h2]
-
-theorem lanesOfBytes_bytesOfLanes {k n : ℕ} (h : k = 8 * n) (d : Vector UInt64 n) :
-    lanesOfBytes n (bytesOfLanes k d) = d := by
-  refine Vector.ext fun i hi ↦ ?_
-  rw [lanesOfBytes, Vector.getElem_ofFn, toList_bytesOfLanes h,
-    leLane_lanesBytes _ _ (by simpa using hi)]
-  simp
-
-theorem bytesOfLanes_lanesOfBytes {k n : ℕ} (h : k = 8 * n) (b : Vector UInt8 k) :
-    bytesOfLanes k (lanesOfBytes n b) = b := by
-  apply Vector.toList_inj.mp
-  rw [toList_bytesOfLanes h, lanesOfBytes, Vector.toList_ofFn,
-    lanesBytes_ofFn_leLane _ n (by simp [h])]
-
-/-- **`n` lanes and their `8 n` bytes.** -/
-def lanesEquiv {k n : ℕ} (h : k = 8 * n) : Vector UInt64 n ≃ Vector UInt8 k where
-  toFun := bytesOfLanes k
-  invFun := lanesOfBytes n
-  left_inv := lanesOfBytes_bytesOfLanes h
-  right_inv := bytesOfLanes_lanesOfBytes h
-
 /-! ## Absorbing a block -/
 
 theorem wordBytes_getD (w : UInt64) (k : ℕ) (hk : k < 8) :
@@ -459,31 +423,20 @@ theorem toRpm_absorbInput (s : KeccakState) (block : List UInt8) :
 
 /-! ## The padding -/
 
-/-- The last block of a sponge with the suffix byte `suffix`: the remaining `0` to `135` bytes,
-`suffix` after them, zeros, and `padLast` XORed into the block's last byte. The statement's
-`padBlock` is at `padFirst`. -/
-def padBlockWith (suffix : UInt8) (remainingBytes : List UInt8) : List UInt8 :=
-  ((remainingBytes ++ List.replicate (rate - remainingBytes.length) 0).modify
-      remainingBytes.length (· ^^^ suffix)).modify (rate - 1) (· ^^^ padLast)
-
-theorem padBlock_eq_padBlockWith (data : List UInt8) : padBlock data = padBlockWith padFirst data :=
-  rfl
-
-theorem length_padBlockWith (suffix : UInt8) (data : List UInt8) (h : data.length < 136) :
-    (padBlockWith suffix data).length = 136 := by
-  simp only [padBlockWith, List.length_modify, List.length_append, List.length_replicate, rate]
+theorem length_padBlock (data : List UInt8) (h : data.length < 136) :
+    (padBlock data).length = 136 := by
+  simp only [padBlock, List.length_modify, List.length_append, List.length_replicate, rate]
   omega
 
-/-- The last block: the padding of fewer than `136` bytes with a suffix byte is
-`padBlockWith`. -/
-theorem padBytesWith_eq_padBlockWith (suffix : UInt8) (data : List UInt8)
-    (h : data.length < 136) : Common.padBytesWith suffix data = padBlockWith suffix data := by
+/-- The last block: the padding of fewer than `136` bytes is `padBlock`. -/
+theorem keccakPadBytes_eq_padBlock (data : List UInt8) (h : data.length < 136) :
+    Common.keccakPadBytes data = padBlock data := by
   have hm : data.length % 136 = data.length := Nat.mod_eq_of_lt h
-  unfold Common.padBytesWith
+  unfold Common.keccakPadBytes
   simp only [hm]
   apply List.ext_getElem?
   intro j
-  simp only [padBlockWith, rate, padLast, List.getElem?_modify]
+  simp only [padBlock, rate, padFirst, padLast, List.getElem?_modify]
   rcases Nat.lt_or_ge j data.length with hj | hj
   · have h1 : ¬ data.length = j := by omega
     have h2 : ¬ 136 - 1 = j := by omega
@@ -510,32 +463,16 @@ theorem padBytesWith_eq_padBlockWith (suffix : UInt8) (data : List UInt8)
           show ¬ k + 1 < 136 - data.length by omega, ↓reduceIte]
         exact List.getElem?_eq_none (by simp only [List.length_singleton]; omega)
 
-theorem length_padBlock (data : List UInt8) (h : data.length < 136) :
-    (padBlock data).length = 136 :=
-  length_padBlockWith padFirst data h
-
-/-- The last block: the padding of fewer than `136` bytes is `padBlock`. -/
-theorem keccakPadBytes_eq_padBlock (data : List UInt8) (h : data.length < 136) :
-    Common.keccakPadBytes data = padBlock data :=
-  padBytesWith_eq_padBlockWith padFirst data h
-
-/-- Long data: the padding of at least `136` bytes with a suffix byte is the first block, then
-the padding of the rest. -/
-theorem padBytesWith_of_le (suffix : UInt8) (data : List UInt8) (h : 136 ≤ data.length) :
-    Common.padBytesWith suffix data =
-      data.take 136 ++ Common.padBytesWith suffix (data.drop 136) := by
-  have hm : (data.drop 136).length % 136 = data.length % 136 := by
-    rw [List.length_drop]; omega
-  unfold Common.padBytesWith
-  rw [hm]
-  split_ifs <;> simp only [List.append_assoc, ← List.append_assoc (data.take 136),
-    List.take_append_drop]
-
 /-- Long data: the padding of at least `136` bytes is the first block, then the padding of the
 rest. -/
 theorem keccakPadBytes_of_le (data : List UInt8) (h : 136 ≤ data.length) :
-    Common.keccakPadBytes data = data.take 136 ++ Common.keccakPadBytes (data.drop 136) :=
-  padBytesWith_of_le padFirst data h
+    Common.keccakPadBytes data = data.take 136 ++ Common.keccakPadBytes (data.drop 136) := by
+  have hm : (data.drop 136).length % 136 = data.length % 136 := by
+    rw [List.length_drop]; omega
+  unfold Common.keccakPadBytes
+  rw [hm]
+  split_ifs <;> simp only [List.append_assoc, ← List.append_assoc (data.take 136),
+    List.take_append_drop]
 
 theorem toBlocks_of_le (l : List UInt8) (h : 136 ≤ l.length) :
     Common.toBlocks l = Common.KBlock.ofBytes (l.take 136) :: Common.toBlocks (l.drop 136) := by
@@ -557,60 +494,30 @@ theorem absorbBlockWith_lanePerm (s : KeccakState) (block : List UInt8) :
       KState.ofRpm <$> π (Common.absorb (KState.toRpm s) (Common.KBlock.ofBytes block)) := by
   rw [absorbBlockWith, lanePerm, toRpm_absorbInput]
 
-/-- Absorb `data` into `state` with `π` as a sponge with the suffix byte `suffix`:
-`wholeBlockCount` whole blocks of `136` bytes, then the padded last block (`padBlockWith`). The
-statement's `absorbWith` is at `padFirst`. -/
-def absorbSuffixWith {m : Type → Type} [Monad m] (suffix : UInt8) (π : KeccakState → m KeccakState) :
-    (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m KeccakState
-  | 0, state, data => absorbBlockWith π state (padBlockWith suffix data)
-  | wholeBlockCount + 1, state, data => do
-    let state ← absorbBlockWith π state (data.take rate)
-    absorbSuffixWith suffix π wholeBlockCount state (data.drop rate)
-
-omit [LawfulMonad m] in
-theorem absorbWith_eq_absorbSuffixWith (π : KeccakState → m KeccakState) :
-    ∀ (n : ℕ) (s : KeccakState) (data : List UInt8),
-      absorbWith π n s data = absorbSuffixWith padFirst π n s data
-  | 0, _, _ => rfl
-  | n + 1, s, data => by
-    simp only [absorbWith, absorbSuffixWith, absorbWith_eq_absorbSuffixWith π n]
-
-/-- **A sponge with a suffix byte over a permutation of the lanes absorbs as `common`'s sponge**
-over the permutation read on bytes, the blocks those of the bytes padded with the suffix byte. -/
-theorem absorbSuffixWith_lanePerm (suffix : UInt8) :
-    ∀ (n : ℕ) (s : KeccakState) (data : List UInt8), data.length / 136 = n →
-      absorbSuffixWith suffix (lanePerm π) n s data =
-        KState.ofRpm <$> Common.absorbAll π (KState.toRpm s)
-          (Common.toBlocks (Common.padBytesWith suffix data))
+theorem absorbWith_lanePerm : ∀ (n : ℕ) (s : KeccakState) (data : List UInt8), data.length / 136 = n →
+    absorbWith (lanePerm π) n s data =
+      KState.ofRpm <$> Common.absorbAll π (KState.toRpm s)
+        (Common.toBlocks (Common.keccakPadBytes data))
   | 0, s, data, h => by
     have hl : data.length < 136 := by omega
-    rw [padBytesWith_eq_padBlockWith suffix data hl,
-      toBlocks_of_le _ (by rw [length_padBlockWith _ _ hl]),
-      List.take_of_length_le (by rw [length_padBlockWith _ _ hl]),
-      List.drop_of_length_le (by rw [length_padBlockWith _ _ hl])]
-    simp only [absorbSuffixWith, absorbBlockWith_lanePerm, Common.absorbAll_cons, Common.toBlocks,
+    rw [keccakPadBytes_eq_padBlock data hl, toBlocks_of_le _ (by rw [length_padBlock _ hl]),
+      List.take_of_length_le (by rw [length_padBlock _ hl]),
+      List.drop_of_length_le (by rw [length_padBlock _ hl])]
+    simp only [absorbWith, absorbBlockWith_lanePerm, Common.absorbAll_cons, Common.toBlocks,
       Common.absorbAll_nil, bind_pure]
   | n + 1, s, data, h => by
     have hl : 136 ≤ data.length := by omega
     have hd : (data.drop 136).length / 136 = n := by rw [List.length_drop]; omega
     have h136 : (data.take 136).length = 136 := by rw [List.length_take]; omega
-    rw [padBytesWith_of_le suffix data hl,
+    rw [keccakPadBytes_of_le data hl,
       toBlocks_of_le _ (by rw [List.length_append, h136]; omega),
       List.take_append_of_le_length (by rw [h136]), List.take_take, Nat.min_self,
       List.drop_append_of_le_length (by rw [h136]),
       List.drop_of_length_le (by rw [h136]), List.nil_append]
-    simp only [absorbSuffixWith, absorbBlockWith_lanePerm, Common.absorbAll_cons, bind_map_left,
+    simp only [absorbWith, absorbBlockWith_lanePerm, Common.absorbAll_cons, bind_map_left,
       map_bind, rate]
     refine bind_congr fun y ↦ ?_
-    rw [absorbSuffixWith_lanePerm suffix n _ _ hd, toRpm_ofRpm]
-
-theorem absorbWith_lanePerm (n : ℕ) (s : KeccakState) (data : List UInt8)
-    (h : data.length / 136 = n) :
-    absorbWith (lanePerm π) n s data =
-      KState.ofRpm <$> Common.absorbAll π (KState.toRpm s)
-        (Common.toBlocks (Common.keccakPadBytes data)) := by
-  rw [absorbWith_eq_absorbSuffixWith]
-  exact absorbSuffixWith_lanePerm π padFirst n s data h
+    rw [absorbWith_lanePerm n _ _ hd, toRpm_ofRpm]
 
 theorem leLane_append_left (l r : List UInt8) (i : ℕ) (h : 8 * i + 8 ≤ l.length) :
     littleEndianLane (l ++ r) i = littleEndianLane l i := by
@@ -857,11 +764,9 @@ theorem StRel.map {proj : σ₁ → σ₂} {m₁ : StateT σ₁ ProbComp α} {m�
   simp only [Functor.map_map] at this
   exact this
 
-theorem absorbAll_rel {Dg E C : Type} [XorOp Dg] [XorOp E] {proj : σ₁ → σ₂}
-    (π₁ : Common.SpState Dg E C → StateT σ₁ ProbComp (Common.SpState Dg E C))
-    (π₂ : Common.SpState Dg E C → StateT σ₂ ProbComp (Common.SpState Dg E C))
-    (h : ∀ x, StRel proj (π₁ x) (π₂ x)) :
-    ∀ (st : Common.SpState Dg E C) (bs : List (Dg × E)),
+theorem absorbAll_rel {proj : σ₁ → σ₂} (π₁ : Common.KState → StateT σ₁ ProbComp Common.KState)
+    (π₂ : Common.KState → StateT σ₂ ProbComp Common.KState) (h : ∀ x, StRel proj (π₁ x) (π₂ x)) :
+    ∀ (st : Common.KState) (bs : List Common.KBlock),
       StRel proj (Common.absorbAll π₁ st bs) (Common.absorbAll π₂ st bs)
   | st, [] => StRel.pure proj st
   | st, B :: bs => by
@@ -878,30 +783,22 @@ theorem ofRpm_zero : KState.ofRpm Common.KState.zero = Vector.replicate 25 0 := 
 /-- The edges of a byte log, read on lanes. -/
 abbrev projLog : Common.PermutationEdges Common.KState → Common.PermutationEdges KeccakState := logMap stateEquiv.symm
 
-/-- **A forward query through a bijection of the states**: the query on `S₂` is the query on `S₁`
-read through `e`, the edges read back. -/
-theorem fwd_rel_equiv {S₁ S₂ : Type} [Fintype S₁] [DecidableEq S₁] [SampleableType S₁]
-    [Fintype S₂] [DecidableEq S₂] [SampleableType S₂] (e : S₁ ≃ S₂) (x : S₂) :
-    StRel (logMap e.symm) (Common.lazyRandomPermutation (.forward x))
-      (e <$> Common.lazyRandomPermutation (S := S₁) (.forward (e.symm x))) := by
-  intro s
-  have h := (lazyPerm_relabel e (.forward (e.symm x)) s).map (Prod.map e id)
-  simp only [mapQ, Functor.map_map] at h
-  rw [Equiv.apply_symm_apply] at h
-  have he : (fun a ↦ Prod.map e id (Prod.map (⇑e.symm) (logMap ⇑e.symm) a)) =
-      Prod.map id (logMap e.symm) := by
-    funext p
-    obtain ⟨a, b⟩ := p
-    simp only [Prod.map_apply, Equiv.apply_symm_apply, id_eq]
-  rw [he] at h
-  rw [StateT.run_map]
-  exact h
-
 /-- A forward query on bytes is the forward query on lanes, read on bytes. -/
 theorem fwd_rel (x : Common.KState) :
     StRel projLog (Common.lazyRandomPermutation (.forward x))
-      (KState.toRpm <$> Common.lazyRandomPermutation (S := KeccakState) (.forward (KState.ofRpm x))) :=
-  fwd_rel_equiv stateEquiv x
+      (KState.toRpm <$> Common.lazyRandomPermutation (S := KeccakState) (.forward (KState.ofRpm x))) := by
+  intro s
+  have h := (lazyPerm_relabel stateEquiv (.forward (KState.ofRpm x)) s).map (Prod.map KState.toRpm id)
+  simp only [mapQ, stateEquiv_apply, Functor.map_map] at h
+  rw [toRpm_ofRpm] at h
+  have e : (fun a ↦ Prod.map KState.toRpm id (Prod.map (⇑stateEquiv.symm)
+      (logMap ⇑stateEquiv.symm) a)) = Prod.map id projLog := by
+    funext p
+    obtain ⟨a, b⟩ := p
+    simp only [Prod.map_apply, stateEquiv_symm_apply, toRpm_ofRpm, id_eq]
+  rw [e] at h
+  rw [StateT.run_map]
+  exact h
 
 /-- The 32 bytes of a digest are `Digest256.toRpm`'s. -/
 theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by

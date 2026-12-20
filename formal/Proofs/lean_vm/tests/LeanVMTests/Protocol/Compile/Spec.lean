@@ -2,8 +2,6 @@ import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Compile.Prover
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Compile.Rom.Sound
-import LeanVM.Protocol.Compile.Rom.SoundG
-import LeanVM.Protocol.Compile.Rom.RunC
 import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
@@ -346,43 +344,42 @@ example (b : ℕ) :
       2⁻¹ ^ min b 64 :=
   sum_powOk_div_le b
 
-example : Fintype.card Digest256 = 2 ^ 256 := card_digest 4
+example : Fintype.card Digest256 = 2 ^ 256 := card_digest
 
 example : Fintype.card KeccakState = 2 ^ 1600 := card_kstate
 
-example {X : Type} (σ : Seeds X) (ℓ : Log 4) (x : Bytes) :
-    ∑ u, ind (BadH σ.refsOf ℓ x u) ≤ ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
-  sum_badH_le σ.refsOf ℓ x
+example {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
+    ∑ u, ind (BadH σ ℓ x u) ≤ ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
+  sum_badH_le σ ℓ x
 
-example (ℓ : Log 4) (s : KeccakState) :
+example (ℓ : Log) (s : KeccakState) :
     (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤
       ((2 * ℓ.length + 2 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ 256 :=
-  sum_badF_div_le HashKit.keccak ℓ s
+  sum_badF_div_le ℓ s
 
-example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log 4) (x :
+example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log) (x :
     Bytes) :
-    (∑ u, pot D σ.gen P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
-      pot D σ.gen P ℓ + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
+    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
+      pot D σ P ℓ + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
   step_ineqH D ℓ x
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) {εmax : ℝ≥0∞}
-    (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log 4) (t : KeccakState)
+    (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
     (ht : lookF ℓ t = none) :
-    (∑ u, pot C.D σ.gen P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      pot C.D σ.gen P ℓ + (εmax + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
+    (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
+      pot C.D σ P ℓ + (εmax + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
   step_ineqF C hε ℓ t ht
 
-example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ.gen P [] = 0 :=
-  pot_nil C.D σ.gen P
+example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ P [] = 0 :=
+  pot_nil C.D σ P
 
-example {X : Type} {P : VerifierProgram Bool} (C : Cert P) {σ : Seeds X} {ℓ : Log 4}
-    (hf : ¬ Fail σ.refsOf ℓ)
+example {X : Type} {P : VerifierProgram Bool} (C : Cert P) {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ)
     (hfit : RowsFit P)
     (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X} {π : Proof} (hroot : RootOk P (σ.root x))
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
       (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
-    1 ≤ pot C.D σ.gen P ℓ :=
+    1 ≤ pot C.D σ P ℓ :=
   final_ineq C hf hfit hε1 hroot hv id hbad
 
 example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
@@ -393,57 +390,6 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
       (QA + QV : ℕ) * εmax + ((4 + σ.offs.length) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ 257 :=
   romSound P C σ hroot hfit εmax hε A QA hA QV hV
-
-/-- The general form, at a hash kit: statement-given roots, completed leaves, a programmed hash,
-any verifier whose acceptance gives an accepting seeded run. -/
-example {dw : ℕ} {kit : HashKit dw} {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
-    (C : CertG P G) (σ : SeedsGen kit X) [DecidablePred σ.prog] (cmp : Completion)
-    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞)
-    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (O : Bytes → Digest dw)
-    (A : OracleComp (HashCalls dw) (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
-    (V : X × Proof → OracleComp (HashCalls dw) Bool) (QV : ℕ)
-    (hV : ∀ z, IsTotalQueryBound (V z) QV)
-    (hacc : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → Rom.ProgLog σ.prog O ℓ →
-      simulateQ (lookImpl ℓ) (V z) = some true →
-        AcceptsGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z) :
-    Pr{let z ← Rom.logExperimentProg σ.prog O A V}[z.1.2 = true ∧
-        (DoomedGen C cmp σ (kit.hashAt z.2) (lookF z.2) z.1.1 ∧
-          ¬ G (extractedGen cmp σ P (kit.hashAt z.2) (lookF z.2) z.1.1))] ≤
-      (QA + QV : ℕ) * εmax +
-        ((4 + σ.extra) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ (64 * dw + 1) :=
-  romSound_logGen P C σ cmp hcmp hroot hfit εmax hε O A QA hA V QV hV hacc _
-    fun _ _ _ _ _ h ↦ h
-
-/-- The general form with the programmed entries counted: a programmed query's share `εmax` of the
-bound is not spent. -/
-example {dw : ℕ} {kit : HashKit dw} {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
-    (C : CertG P G) (σ : SeedsGen kit X) [DecidablePred σ.prog] (cmp : Completion)
-    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞) (hlt : εmax < 1)
-    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (O : Bytes → Digest dw)
-    (A : OracleComp (HashCalls dw) (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
-    (V : X × Proof → OracleComp (HashCalls dw) Bool) (QV : ℕ)
-    (hV : ∀ z, IsTotalQueryBound (V z) QV)
-    (hacc : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → Rom.ProgLog σ.prog O ℓ →
-      simulateQ (lookImpl ℓ) (V z) = some true →
-        AcceptsGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z)
-    [MeasurableSpace (((X × Proof) × Bool) × Log dw)]
-    [DiscreteMeasurableSpace (((X × Proof) × Bool) × Log dw)] :
-    ∫⁻ z, (ind (z.1.2 = true ∧ (DoomedGen C cmp σ (kit.hashAt z.2) (lookF z.2) z.1.1 ∧
-          ¬ G (extractedGen cmp σ P (kit.hashAt z.2) (lookF z.2) z.1.1))) +
-        εmax * progCount σ.prog z.2) ∂𝒟[Rom.logExperimentProg σ.prog O A V] ≤
-      (QA + QV : ℕ) * εmax +
-        ((4 + σ.extra) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ (64 * dw + 1) :=
-  romSound_logGen_lintegral P C σ cmp hcmp hroot hfit εmax hlt hε O A QA hA V QV hV hacc _
-    fun _ _ _ _ _ h ↦ h
-
-/-- The compiled reading at leanVM's kit with the stock completion is the stock one, what it
-recorded forgotten, and a program follows a history as its skeleton. -/
-example {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState) (p : VerifierProgram Bool) (s : VerifierProgramState)
-    (h : List Ev) :
-    (Option.map fun r ↦ (r.1, r.2.core)) <$> runWithHash H F p s =
-      runWithHashC HashKit.keccak Completion.stock H F p s.core h :=
-  runWithHashC_stock H F p s h
 
 /-! ### A tiny program and its certificate -/
 
@@ -527,7 +473,7 @@ theorem not_cert_of_always_doomed : ¬ ∃ C : Cert toyProg, ∀ h, C.D h := by
 /-! ### The compiled toy verifier -/
 
 /-- The seeding: one hash of fixed bytes, then the permutation of the digest. -/
-def toySeed : Seed 4 := ⟨[fun _ ↦ [0x6c, 0x65, 0x61, 0x6e]], fun ds ↦ seedInput (ds.getD 0 default) default⟩
+def toySeed : Seed := ⟨[fun _ ↦ [0x6c, 0x65, 0x61, 0x6e]], fun ds ↦ seedInput (ds.getD 0 default) default⟩
 
 /-- The seedings of one statement, rooted at the empty history. -/
 def toySeeds : Seeds Unit where
@@ -585,7 +531,7 @@ makes the compiled toy verifier accept with probability at most
 theorem toy_accept_le (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
-      (QA + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds.refsOf (QA + 3) := by
+      (QA + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds (QA + 3) := by
   have h := romSound toyProg toyCert toySeeds (fun _ ↦ toy_rootOk) toy_rowsFit _ toy_eps A QA hA 3
     toy_queryBound
   simp only [toy_doomed, and_true, card_E, Nat.cast_pow, Nat.cast_ofNat] at h
@@ -596,7 +542,7 @@ def toyAdv : OracleComp KeccakCalls (Unit × Proof) := pure ((), [0])
 
 /-- The theorem at the concrete adversary. -/
 example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
-    (0 + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds.refsOf (0 + 3) :=
+    (0 + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds (0 + 3) :=
   toy_accept_le _ 0 trivial
 
 /-! ### Negative checks -/
@@ -607,8 +553,7 @@ example : powOk 70 0 = true := by decide
 
 /-- Extraction from no answers gives the zero row of the width. -/
 example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by
-  have : ¬ ∃ o : Merkle.Opening 4,
-      Merkle.openOne (m := Option) (lookH []) r ht w p o = some true := by
+  have : ¬ ∃ o : Opening, openOneWithHash (m := Option) (lookH []) r ht w p o = some true := by
     rintro ⟨o, ho⟩
     obtain ⟨-, -, ld, hld, -⟩ := (openOne_eq_some_true_iff _ _ _ _ _ _).mp ho
     simp at hld

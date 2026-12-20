@@ -148,7 +148,7 @@ theorem batch_rpm (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
     Pr{let z ← detRun A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
       z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) * batchε M +
-          failBound batchSeeds.refsOf (QA + batchingQueryBound bytecode M) +
+          failBound batchSeeds (QA + batchingQueryBound bytecode M) +
         rpmError (QA + batchingQueryBound bytecode M * 2 ^ 32) := by
   obtain ⟨A', hA', hle⟩ := detRun_le_rom A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))
     (duplexVm_batch M bytecode) hA (isWeightBound_batch M bytecode)
@@ -162,7 +162,7 @@ bound `QV ≤ 2^96`, `batch_rpm`'s bound is at most
 failure term `(QA + QV)(QA + QV + 1) / 2^255`, and the transfer's
 `(QA + QV · 2^32)² / 2^508 ≤ 2^-250`, within one more `batchε M`. -/
 theorem batch_bound_le {QA QV M : ℕ} (hQA : QA ≤ 2 ^ 128) (hQV : QV ≤ 2 ^ 96) :
-    ((QA + QV : ℕ) : ℝ≥0∞) * batchε M + failBound batchSeeds.refsOf (QA + QV) +
+    ((QA + QV : ℕ) : ℝ≥0∞) * batchε M + failBound batchSeeds (QA + QV) +
         rpmError (QA + QV * 2 ^ 32) ≤
       (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
         (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
@@ -181,14 +181,14 @@ theorem batch_bound_le {QA QV M : ℕ} (hQA : QA ≤ 2 ^ 128) (hQV : QV ≤ 2 ^ 
       _ = (2 : ℝ≥0∞)⁻¹ ^ 250 := Common.two_pow_mul_inv_pow 129 250
       _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 192 := Common.inv_two_pow_le_of_le (by norm_num)
       _ ≤ (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 := le_mul_of_one_le_left zero_le hm
-  have hf : failBound batchSeeds.refsOf (QA + QV) ≤
+  have hf : failBound batchSeeds (QA + QV) ≤
       (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
     rw [failBound_batchSeeds, div_eq_mul_inv, ENNReal.inv_pow, pow_two]
     push_cast
     exact mul_le_mul_left (mul_le_mul_left le_self_add _) _
   rw [batchε]
   calc ((QA + QV : ℕ) : ℝ≥0∞) * ((max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192) +
-        failBound batchSeeds.refsOf (QA + QV) + rpmError (QA + QV * 2 ^ 32)
+        failBound batchSeeds (QA + QV) + rpmError (QA + QV * 2 ^ 32)
       ≤ ((QA + QV : ℕ) : ℝ≥0∞) * ((max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192) +
         (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 +
           (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 :=

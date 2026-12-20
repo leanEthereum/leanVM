@@ -390,7 +390,7 @@ def totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) : Quer
 /-- **From the log to a hash function and a permutation.** A computation that returns `r` when
 every query is answered by the log `ℓ` returns `r` when every query is answered by a hash
 function and a permutation that agree with the log. -/
-theorem simulateQ_id_of_look {β : Type} (ℓ : Log 4) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
+theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (hH : ∀ x u, lookH ℓ x = some u → H x = u) (hF : ∀ s u, lookF ℓ s = some u → F s = u)
     (oa : OracleComp KeccakCalls β) :
     ∀ r : β, simulateQ (lookImpl ℓ) oa = some r → simulateQ (totalImpl H F) oa = r := by

@@ -1,38 +1,30 @@
 import LeanVM.Prover.Fast.Prover
-import Spec.Schemes.LeanPcsProver
+import Spec.Schemes.LeanPcsVerifier
 import LeanVM.Cli.Common
 
 -- The statement's leanPCS definitions that multiply in `E`, or call one that does, compiled with the fast forms.
-fast_copy_modules Spec.Schemes.LeanPcsVerifier Spec.Schemes.LeanPcsProver
+fast_copy_modules Spec.Schemes.LeanPcsVerifier
 
 /-!
-# `lean-pcs-diff`: the statement's leanPCS against the Rust's, compiled
+# `lean-pcs-diff`: the statement's leanPCS verifier against the Rust's, compiled
 
 `lake exe lean-pcs-diff <dir>` reads the openings the Rust makes (`scripts/export-lean-pcs-rust.sh`,
-which documents the files) and checks, at 2^16 words at the rate exponent 1:
+which documents the files) and checks, at the rate exponent 1:
 
-* **plain**: the verifier (`verifyBytesWith`) accepts the Rust's claim and proof and rejects each of
-  a proof with a byte changed and the claim with its value changed; the honest prover (`commit`
-  then `prove`) gives the Rust's claim (its commitment, point and value) and proof, byte for byte;
+* **plain**, 2^16 words: the verifier (`verifyBytesWith`) accepts the Rust's claim and proof and
+  rejects each of a proof with a byte changed and the claim with its value changed;
 * **zero-knowledge layout**, 2^16 data words in a table of 2^18: `Zk.table` of the data and the
   masks the Rust drew is the table it committed (so `Zk.dataWord` is `zk::data_index`); `Zk.point`
-  is `zk::point`; `Zk.hides` is `zk::hides` on each point of `hides.txt`; `Zk.commit` then `Zk.prove`
-  on the masks of the Rust's attempts give its claim and proof, byte for byte; and the verifier
-  accepts them.
+  is `zk::point`; `Zk.hides` is `zk::hides` on each point of `hides.txt`; and the verifier accepts
+  the Rust's claim and proof.
 
-The exit code is `0` when every check passes. Not a proof: evidence that the statement's leanPCS is
+The exit code is `0` when every check passes. Not a proof: evidence that the statement's verifier is
 the crate's.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Cli LeanPcs
 
 namespace LeanPcsDiff
-
-/-- The first index where the byte lists differ, or their lengths. -/
-def firstDiff (a b : List UInt8) : String :=
-  match (a.zip b).findIdx? (fun (x, y) ↦ x != y) with
-  | some i => s!"first difference at byte {i} (lengths {a.length} and {b.length})"
-  | none => s!"lengths {a.length} and {b.length}"
 
 def readBytes (path : String) : IO (List UInt8) := do return (← IO.FS.readBinFile path).toList
 
@@ -71,7 +63,6 @@ def flipAt (bytes : List UInt8) (i : Nat) : List UInt8 :=
 
 /-- Plain mode. -/
 def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
-  let shape : Shape := ⟨16, 1⟩
   let claim ← readBytes (dir ++ "/claim.bin")
   let proof ← readBytes (dir ++ "/proof.bin")
   report failures "plain: the Rust's opening is accepted" (accepts claim proof)
@@ -79,17 +70,6 @@ def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   report failures "plain: a changed value is rejected" (!accepts (flipAt claim last) proof)
   for i in [0, proof.length / 2, proof.length - 1] do
     report failures s!"plain: proof byte {i} changed is rejected" (!accepts claim (flipAt proof i))
-  let words ← vectorOf (2 ^ shape.n) (← readWords (dir ++ "/words.bin")) "words"
-  let point ← vectorOf shape.n (← readElements (dir ++ "/point.bin")) "point"
-  let some committed := Id.run (Prover.commit (M := Id) keccakF1600 shape words)
-    | report failures "plain: commit" false "none"; return
-  let leanClaim := claimBytes shape committed.commitment (committed.claimAt point)
-  report failures "plain: the commitment, point and value are the Rust's" (leanClaim == claim)
-    (firstDiff leanClaim claim)
-  match Id.run (Prover.prove (M := Id) keccakF1600 committed point) with
-  | none => report failures "plain: prove" false "none"
-  | some leanProof =>
-    report failures "plain: the proof is the Rust's" (leanProof == proof) (firstDiff leanProof proof)
 
 /-- The zero-knowledge layout. -/
 def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
@@ -97,17 +77,10 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let proof ← readBytes (dir ++ "/proof.bin")
   let data ← vectorOf (2 ^ 16) (← readWords (dir ++ "/data.bin")) "data"
   let p ← vectorOf 16 (← readElements (dir ++ "/point.bin")) "point"
-  let maskWords ← readWords (dir ++ "/masks.bin")
-  let tableSize := 2 ^ (16 + 2)
-  let attempts := maskWords.size / tableSize
-  unless maskWords.size = attempts * tableSize ∧ 0 < attempts do
-    throw (IO.userError "masks.bin: not whole tables")
-  let masks : List (Vector K (2 ^ (16 + 2))) := (List.range attempts).map fun a ↦
-    Vector.ofFn fun j ↦ maskWords.getD (a * tableSize + j.val) 0
-  IO.println s!"    {attempts} attempt(s) of the Rust's masks"
+  let masks ← vectorOf (2 ^ (16 + 2)) (← readWords (dir ++ "/masks.bin")) "masks"
   -- the table
   let table ← readWords (dir ++ "/table.bin")
-  let leanTable := Zk.table data (masks.getLast?.getD (Vector.replicate _ 0))
+  let leanTable := Zk.table data masks
   report failures "zk: the table of the data and the masks is the Rust's" (leanTable.toArray == table)
   -- the point
   let tablePoint ← readElements (dir ++ "/table_point.bin")
@@ -122,17 +95,6 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   report failures "zk: hides.txt holds the five points" (hidesPoints == 5) s!"{hidesPoints} points"
   -- the opening
   report failures "zk: the Rust's opening is accepted" (accepts claim proof)
-  let some committed := Id.run (Prover.Zk.commit (M := Id) keccakF1600 1 data masks)
-    | report failures "zk: commit" false "none"; return
-  let leanClaim := claimBytes ⟨16 + 2, 1⟩ committed.commitment (committed.claimAt (Zk.point p))
-  report failures "zk: the commitment, point and value are the Rust's" (leanClaim == claim)
-    (firstDiff leanClaim claim)
-  report failures "zk: the Lean claim (at Zk.point p) is accepted with the Rust's proof"
-    (accepts leanClaim proof)
-  match Id.run (Prover.Zk.prove (M := Id) keccakF1600 committed p) with
-  | none => report failures "zk: prove" false "none"
-  | some leanProof =>
-    report failures "zk: the proof is the Rust's" (leanProof == proof) (firstDiff leanProof proof)
 
 def main (args : List String) : IO UInt32 := do
   let [dir] := args | do IO.eprintln "usage: lean-pcs-diff <dir>"; return 2

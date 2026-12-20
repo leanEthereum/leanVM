@@ -170,14 +170,6 @@ NAME="soundness imports the honest prover transitively" \
   EXPECT="soundness statement \`Security.GuestSoundness\` imports \`Spec.Prover.Run\` (via Security.GuestSoundness -> Spec.Guest)" \
   expect_reject statement-scan.py "$TMP/sound_prover_via"
 
-make_tree "$TMP/sound_pcs_prover"
-mkdir -p "$TMP/sound_pcs_prover/Spec/Schemes"
-printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_pcs_prover/Spec/Schemes/LeanPcsProver.lean"
-printf 'module\npublic import Spec.Schemes.LeanPcsProver\n' > "$TMP/sound_pcs_prover/Security/GuestSoundness.lean"
-NAME="a soundness statement imports leanPCS's honest prover" \
-  EXPECT="Security/GuestSoundness.lean:2: soundness statement \`Security.GuestSoundness\` imports \`Spec.Schemes.LeanPcsProver\`" \
-  expect_reject statement-scan.py "$TMP/sound_pcs_prover"
-
 make_tree "$TMP/sound_missing"
 rm "$TMP/sound_missing/Security/CostMachine.lean"
 NAME="a soundness statement has no file" EXPECT="soundness statement \`Security.CostMachine\` has no file" \

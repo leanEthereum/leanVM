@@ -27,7 +27,7 @@ mod params;
 pub mod zk;
 
 pub use hash::{DIGEST_BYTES, Digest, shake256_320};
-pub use params::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
+pub use params::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 
 use hash::ShakeTree;
 use verifier::{

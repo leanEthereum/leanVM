@@ -2,15 +2,13 @@ module
 
 public import Security.LeanVmCompleteness
 public import Security.GuestCompleteness
-public import Security.LeanPcs
 
 /-!
 # The theorems
 
-Every end statement of the repository, one field of `Theorems` or of `LeanPcsTheorems`
-(`LeanPcs.lean`) each, defined in the file named beside it. `Proofs/lean_vm/LeanVM.lean` proves
-`Theorems` for its compiled programs (`LeanVM.theorems_hold`) and `LeanPcsTheorems` for leanPCS's
-extractor and simulator (`LeanPcs.theorems_hold`), each with Lean's three axioms.
+Every end statement of the repository, one field of `Theorems` each, defined in the file named
+beside it. `Proofs/lean_vm/LeanVM.lean` proves `Theorems` for its compiled programs
+(`LeanVM.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section

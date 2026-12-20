@@ -33,7 +33,7 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    of every `Statement/` directory and `<Root>/Statement.lean` no `theorem` or `lemma` either.
 
 3. Soundness without the honest prover: the import closure of each module of `SOUNDNESS` holds no honest prover
-   (`Spec.Prover.*`, `Spec.Guest.Prover`, `Spec.Schemes.LeanPcsProver`), and each has a file.
+   (`Spec.Prover.*`, `Spec.Guest.Prover`), and each has a file.
 
 4. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
    `CODEOWNED` (`formal/Bridge/`: its modules, its lakefile and manifest, the pinned assembly, its hashes and
@@ -129,8 +129,7 @@ FORBIDDEN_STMT_BODY_PROJ = re.compile(
 )
 
 BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "Spec", "Init"}
-# The soundness statements, whose import closure holds no honest prover (`Spec.Prover.*`, `Spec.Guest.Prover`,
-# `Spec.Schemes.LeanPcsProver`).
+# The soundness statements, whose import closure holds no honest prover (`Spec.Prover.*`, `Spec.Guest.Prover`).
 SOUNDNESS = ("Security.LeanVmSoundness", "Security.CostMachine", "Security.GuestSoundness")
 
 
@@ -517,7 +516,7 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str], list[str]]:
             module, via = queue.pop(0)
             path = mod_index[module][0]
             for line, dep, _is_all in get_imports(path):
-                if dep.startswith("Spec.Prover.") or dep in ("Spec.Guest.Prover", "Spec.Schemes.LeanPcsProver"):
+                if dep.startswith("Spec.Prover.") or dep == "Spec.Guest.Prover":
                     hits.append(f"{path}:{line}: soundness statement `{root}` imports `{dep}` (via {' -> '.join(via)})")
                 elif dep in mod_index and dep not in seen:
                     seen.add(dep)

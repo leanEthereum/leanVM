@@ -47,6 +47,10 @@ open LeanVM.Prover (sibling Tree)
 
 /-! ## Bytes read back -/
 
+theorem takeBytes_append {pre : Bytes} (rest : Bytes) :
+    takeBytes pre.length (pre ++ rest) = some (pre, rest) := by
+  simp [takeBytes]
+
 theorem takeWord_toBytes_append (w : K) (rest : Bytes) :
     takeWord (K.toBytes w ++ rest) = some (w, rest) := by
   have h := takeBytes_append (pre := K.toBytes w) rest
@@ -68,6 +72,18 @@ theorem takeWords_toBytes_append : ∀ (ws : List K) (rest : Bytes),
     simp only [List.length_cons, takeWords, List.flatMap_cons, List.append_assoc,
       takeWord_toBytes_append, takeWords_toBytes_append ws rest, bind, Option.bind_some, pure]
 
+private theorem lane_flatMap_wordBytes : ∀ (ws : List UInt64) (rest : Bytes) (k : ℕ)
+    (hk : k < ws.length), littleEndianLane (ws.flatMap wordBytes ++ rest) k = ws[k]
+  | w :: ws, rest, 0, _ => by
+    rw [List.flatMap_cons, List.append_assoc, littleEndianLane_wordBytes_append]
+    rfl
+  | w :: ws, rest, k + 1, hk => by
+    rw [littleEndianLane_eq_drop, List.flatMap_cons, List.append_assoc,
+      show 8 * (k + 1) = (wordBytes w).length + 8 * k by rw [wordBytes_length]; ring,
+      ← List.drop_drop, List.drop_left, ← littleEndianLane_eq_drop,
+      lane_flatMap_wordBytes ws rest k (by simpa using hk)]
+    rfl
+
 theorem takeBytesBack_append {pre : Bytes} {n : ℕ} (rest : Bytes) (h : pre.length = n) :
     takeBytesBack n (rest ++ pre) = some (pre, rest) := by
   subst h
@@ -88,12 +104,34 @@ theorem takeRowBack_toBytes (ws : List K) (rest : Bytes) :
   simp only [takeRowBack, takeBytesBack_append rest (length_flatMap_toBytes ws), bind,
     Option.bind_some, h, pure]
 
+/-- A digest's four lanes, read back off its bytes. -/
+private theorem lanes_digestBytes (d : Digest256) :
+    #v[littleEndianLane (digestBytes d) 0, littleEndianLane (digestBytes d) 1,
+      littleEndianLane (digestBytes d) 2, littleEndianLane (digestBytes d) 3] = d := by
+  have hl (k : ℕ) (hk : k < 4) : littleEndianLane (digestBytes d) k = d[k] := by
+    have := lane_flatMap_wordBytes d.toList [] k (by simpa using hk)
+    rwa [List.append_nil, Vector.getElem_toList] at this
+  refine Vector.ext fun i hi ↦ ?_
+  match i, hi with
+  | 0, _ => exact hl 0 (by norm_num)
+  | 1, _ => exact hl 1 (by norm_num)
+  | 2, _ => exact hl 2 (by norm_num)
+  | 3, _ => exact hl 3 (by norm_num)
+
 theorem takeDigestBack_digestBytes (d : Digest256) (rest : Bytes) :
     takeDigestBack (rest ++ digestBytes d) = some (d, rest) := by
   rw [takeDigestBack, takeBytesBack_append rest (digestBytes_length d), Option.map_some]
   dsimp only
   rw [lanes_digestBytes]
 
+/-- A root's 32 bytes, read off the front of the proof as it is sent. -/
+theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
+    takeDigest (digestBytes d ++ rest) = some (d, rest) := by
+  have h := takeBytes_append (pre := digestBytes d) rest
+  rw [digestBytes_length] at h
+  rw [takeDigest, h, Option.map_some]
+  dsimp only
+  rw [lanes_digestBytes]
 
 /-! ## The pruned opening -/
 

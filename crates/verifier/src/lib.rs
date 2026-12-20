@@ -38,7 +38,7 @@ pub use whir::{
 pub use bus::{N_TREES as N_BUS_TREES, n_xi_powers, xi_form_base, xi_offsets};
 pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};
-pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
+pub use whir::{LEANVM_LADDER, Ladder, Subspace, WhirConfig, derive_config, subspace_roots};
 
 // What leanPCS reads of the protocol.
 pub use hash::{RATE, STATE_LANES, keccak_f, keccak_hash};

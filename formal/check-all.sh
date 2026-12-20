@@ -532,7 +532,7 @@ vectors() {
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted, and the aggregation API makes the Rust's proofs (guest-diff, leanvm-execute, guest-run, aggregate-diff)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
-  bg "leanvm: leanPCS's openings, the Rust's, against the statement's verifier and honest prover (lean-pcs-diff)" lean_pcs_diff
+  bg "leanvm: leanPCS's openings, the Rust's, against the statement's verifier (lean-pcs-diff)" lean_pcs_diff
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }

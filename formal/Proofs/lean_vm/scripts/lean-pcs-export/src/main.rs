@@ -63,13 +63,10 @@ fn main() {
     std::fs::create_dir_all(&plain).unwrap();
     let words: Vec<F64> = (0..1 << 16).map(|_| F64(rng.random())).collect();
     let point: Vec<E> = (0..16).map(|_| element(&mut rng)).collect();
-    write(&plain, "words.bin", &word_bytes(words.iter().map(|w| w.0)));
-    write(&plain, "point.bin", &elements_bytes(&point));
     write_opening(&plain, &open(commit(words), &point));
 
-    // Zero-knowledge layout: 2^16 data words in a table of 2^18. The masks are the words the commitments draw, in
-    // order: a table of 2^18 per attempt, the last commitment's attempts (the others' were refused at the opening)
-    // in `masks.bin`.
+    // Zero-knowledge layout: 2^16 data words in a table of 2^18. The masks are the words the commitment draws, a
+    // table of 2^18 per attempt: `masks.bin` holds the last attempt's.
     let zk_dir = out.join("zk");
     std::fs::create_dir_all(&zk_dir).unwrap();
     let data: Vec<F64> = (0..1 << 16).map(|_| F64(rng.random())).collect();
@@ -87,12 +84,13 @@ fn main() {
     };
     let table_len = 1usize << 18;
     assert_eq!(recorder.words.len() % table_len, 0, "whole tables");
-    let mut table: Vec<u64> = recorder.words[recorder.words.len() - table_len..].to_vec();
+    let masks = &recorder.words[recorder.words.len() - table_len..];
+    let mut table: Vec<u64> = masks.to_vec();
     for (j, word) in data.iter().enumerate() {
         table[data_index(18, j)] = word.0;
     }
     write(&zk_dir, "data.bin", &word_bytes(data.iter().map(|w| w.0)));
-    write(&zk_dir, "masks.bin", &word_bytes(recorder.words.iter().copied()));
+    write(&zk_dir, "masks.bin", &word_bytes(masks.iter().copied()));
     write(&zk_dir, "table.bin", &word_bytes(table));
     write(&zk_dir, "point.bin", &elements_bytes(&p));
     write(&zk_dir, "table_point.bin", &elements_bytes(&table_point(&p)));

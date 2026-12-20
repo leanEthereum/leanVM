@@ -40,6 +40,48 @@ const WHIR_QUERIES: [[&[usize]; MAX_STACKED_LOG - MIN_STACKED_LOG + 1]; MAX_LOG_
     [&[56,32,22], &[56,32,22], &[56,32,23], &[56,32,23], &[56,32,23,17], &[56,32,23,17], &[56,32,23,18], &[56,32,23,18], &[56,32,23,18,14], &[56,32,23,18,14], &[56,32,23,18,14], &[56,32,23,18,15], &[56,32,23,18,15,12], &[57,32,23,18,15,12], &[57,33,23,18,15,12]],
 ];
 
+/// A ladder's geometry: level 0's fold, the domain's reduction after it, every later level's fold and reduction, and
+/// the most variables the final level may leave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ladder {
+    pub initial_fold: usize,
+    pub initial_reduction: usize,
+    pub subsequent_fold: usize,
+    pub subsequent_reduction: usize,
+    pub residual_max_log: usize,
+}
+
+impl Ladder {
+    /// A fold raises the rate by its size minus the domain's reduction, so neither reduction may exceed its fold, and
+    /// the residual is at most level 0's fold (see [`RESIDUAL_MAX_LOG`]).
+    pub const fn new(
+        initial_fold: usize,
+        initial_reduction: usize,
+        subsequent_fold: usize,
+        subsequent_reduction: usize,
+        residual_max_log: usize,
+    ) -> Self {
+        assert!(initial_reduction <= initial_fold && subsequent_reduction <= subsequent_fold);
+        assert!(residual_max_log <= initial_fold && subsequent_fold >= 1);
+        Self {
+            initial_fold,
+            initial_reduction,
+            subsequent_fold,
+            subsequent_reduction,
+            residual_max_log,
+        }
+    }
+}
+
+/// leanVM's ladder, of this file's constants.
+pub const LEANVM_LADDER: Ladder = Ladder::new(
+    INITIAL_FOLDING_FACTOR,
+    RS_DOMAIN_INITIAL_REDUCTION_FACTOR,
+    SUBSEQUENT_FOLDING_FACTOR,
+    RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR,
+    RESIDUAL_MAX_LOG,
+);
+
 /// The shape of the opening of `2^log_n` words: each level's fold count, rate exponent, query count and fold grind.
 pub struct WhirConfig {
     pub log_n: usize,
@@ -58,19 +100,28 @@ impl WhirConfig {
         queries: &'static [usize],
         fold_grinding_bits: Vec<u32>,
     ) -> Result<Self, VerifierError> {
-        let mut folds = vec![INITIAL_FOLDING_FACTOR];
+        Self::with_ladder(LEANVM_LADDER, log_n, log_inv_rate, queries, fold_grinding_bits)
+    }
+
+    /// [`Self::new`] on another ladder's geometry.
+    pub fn with_ladder(
+        ladder: Ladder,
+        log_n: usize,
+        log_inv_rate: usize,
+        queries: &'static [usize],
+        fold_grinding_bits: Vec<u32>,
+    ) -> Result<Self, VerifierError> {
+        let mut folds = vec![ladder.initial_fold];
         let mut log_inv_rates = vec![log_inv_rate];
-        let mut remaining = log_n
-            .checked_sub(INITIAL_FOLDING_FACTOR)
-            .ok_or(VerifierError::WhirShape)?;
-        while remaining > RESIDUAL_MAX_LOG {
+        let mut remaining = log_n.checked_sub(ladder.initial_fold).ok_or(VerifierError::WhirShape)?;
+        while remaining > ladder.residual_max_log {
             let reduction = if folds.len() == 1 {
-                RS_DOMAIN_INITIAL_REDUCTION_FACTOR
+                ladder.initial_reduction
             } else {
-                RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR
+                ladder.subsequent_reduction
             };
             log_inv_rates.push(log_inv_rates[log_inv_rates.len() - 1] + folds[folds.len() - 1] - reduction);
-            let fold = SUBSEQUENT_FOLDING_FACTOR.min(remaining);
+            let fold = ladder.subsequent_fold.min(remaining);
             remaining -= fold;
             folds.push(fold);
         }

@@ -367,11 +367,11 @@ section Chain
 
 /-- **The inputs `ys` are first answered in order** strictly after the entry `i`, the last at
 `i'` (`i' = i` without inputs). -/
-def ChainTo (ℓ : Log 4) : ℕ → List KeccakState → ℕ → Prop
+def ChainTo (ℓ : Log) : ℕ → List KeccakState → ℕ → Prop
   | i, [], i' => i' = i
   | i, y :: ys, i' => ∃ j, i < j ∧ FirstAt ℓ j y ∧ ChainTo ℓ j ys i'
 
-theorem ChainTo.append {ℓ : Log 4} : ∀ {i i₁ i' : ℕ} {ys zs : List KeccakState},
+theorem ChainTo.append {ℓ : Log} : ∀ {i i₁ i' : ℕ} {ys zs : List KeccakState},
     ChainTo ℓ i ys i₁ → ChainTo ℓ i₁ zs i' → ChainTo ℓ i (ys ++ zs) i'
   | i, i₁, i', [], zs, h1, h2 => by
     simp only [ChainTo] at h1
@@ -381,15 +381,15 @@ theorem ChainTo.append {ℓ : Log 4} : ∀ {i i₁ i' : ℕ} {ys zs : List Kecca
     obtain ⟨j, hij, hj, h1⟩ := h1
     exact ⟨j, hij, hj, ChainTo.append h1 h2⟩
 
-variable {X : Type} {σ : Seeds X} {ℓ : Log 4}
+variable {X : Type} {σ : Seeds X} {ℓ : Log}
 
-theorem duplex_chainTo (hf : ¬ Fail σ.refsOf ℓ) {i : ℕ} {sp sp' : Sponge} (hs : OutAt ℓ i sp.state)
+theorem duplex_chainTo (hf : ¬ Fail σ ℓ) {i : ℕ} {sp sp' : Sponge} (hs : OutAt ℓ i sp.state)
     (h : duplex (m := Option) (lookF ℓ) sp = some sp') :
     ∃ i', ChainTo ℓ i [duplexInput sp] i' ∧ OutAt ℓ i' sp'.state := by
   obtain ⟨j, hij, hj, hout⟩ := duplex_chain hf hs h
   exact ⟨j, ⟨j, hij, hj, rfl⟩, hout⟩
 
-theorem absorb_chainTo (hf : ¬ Fail σ.refsOf ℓ) {i : ℕ} {sp sp' : Sponge} {x : E} {tag : ℕ}
+theorem absorb_chainTo (hf : ¬ Fail σ ℓ) {i : ℕ} {sp sp' : Sponge} {x : E} {tag : ℕ}
     (hs : OutAt ℓ i sp.state) (h : absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
     ∃ i', ChainTo ℓ i (absorbIn sp) i' ∧ OutAt ℓ i' sp'.state := by
   unfold absorb absorbIn at *
@@ -402,7 +402,7 @@ theorem absorb_chainTo (hf : ¬ Fail σ.refsOf ℓ) {i : ℕ} {sp sp' : Sponge} 
     subst h
     exact ⟨i, rfl, hs⟩
 
-theorem squeeze_chainTo (hf : ¬ Fail σ.refsOf ℓ) {i : ℕ} {sp : Sponge} {r : E × Sponge}
+theorem squeeze_chainTo (hf : ¬ Fail σ ℓ) {i : ℕ} {sp : Sponge} {r : E × Sponge}
     (hs : OutAt ℓ i sp.state) (h : squeeze (m := Option) (lookF ℓ) sp = some r) :
     ∃ i', ChainTo ℓ i (squeezeIn sp) i' ∧ OutAt ℓ i' r.2.state := by
   unfold squeeze squeezeIn at *
@@ -420,7 +420,7 @@ theorem squeeze_chainTo (hf : ¬ Fail σ.refsOf ℓ) {i : ℕ} {sp : Sponge} {r 
 /-- **One operation's chain**: without failure, a step on the log's answers from a state holding
 the answer of the entry `i` makes its inputs first answered in order past `i`, and ends holding
 the last one's answer. -/
-theorem opStep_chainTo (hf : ¬ Fail σ.refsOf ℓ) {op : Op} {cs : List E} {s : VerifierProgramState}
+theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : VerifierProgramState}
     {r : Ev × VerifierProgramState} {i : ℕ} (hr : opStep (lookF ℓ) op cs s = some r)
     (hs : OutAt ℓ i s.sponge.state) :
     ∃ i', ChainTo ℓ i (opIn (lookF ℓ) op cs s) i' ∧ OutAt ℓ i' r.2.sponge.state := by
@@ -465,7 +465,7 @@ theorem opStep_chainTo (hf : ¬ Fail σ.refsOf ℓ) {op : Op} {cs : List E} {s :
 /-- **The skeleton's chain**: without failure, a replay on the log's answers from a state holding
 the answer of the entry `i` makes its inputs first answered in order past `i`, and ends holding
 the last one's answer. -/
-theorem skel_chainTo (hf : ¬ Fail σ.refsOf ℓ) : ∀ {sk : List Op} {cs : List E}
+theorem skel_chainTo (hf : ¬ Fail σ ℓ) : ∀ {sk : List Op} {cs : List E}
     {s : VerifierProgramState} {h : List Ev} {s' : VerifierProgramState} {i : ℕ},
     skelReplay (lookF ℓ) sk cs s = some (h, s') → OutAt ℓ i s.sponge.state →
       ∃ i', ChainTo ℓ i (skelIn (lookF ℓ) sk cs s) i' ∧ OutAt ℓ i' s'.sponge.state
