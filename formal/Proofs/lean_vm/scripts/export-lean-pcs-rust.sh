@@ -17,6 +17,9 @@
 #   table_point.bin  `zk::point(p)`;
 #   point-*.bin, hides.txt   points and `zk::hides`'s verdict on each, `name 0|1` a line.
 #
+# `statement.bin`, at the top of the directory: the statement (`lean_pcs_verifier::statement`) of the plain claim then the
+# zero-knowledge one, 40 bytes.
+#
 # Every opening is verified by the Rust before it is written. Requires `cargo`.
 set -euo pipefail
 out="${1:?usage: $0 <output dir>}"

@@ -18,6 +18,9 @@ which documents the files) and checks, at the rate exponent 1:
   is `zk::point`; `Zk.hides` is `zk::hides` on each point of `hides.txt`; and the verifier accepts
   the Rust's claim and proof.
 
+Then the statement (`statementWith`) of the two claims, plain then zero-knowledge, is the Rust's
+(`statement.bin`).
+
 The exit code is `0` when every check passes. Not a proof: evidence that the statement's verifier is
 the crate's.
 -/
@@ -96,11 +99,22 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   -- the opening
   report failures "zk: the Rust's opening is accepted" (accepts claim proof)
 
+/-- The statement of the two claims, in Lean, against the Rust's. -/
+def statement (failures : IO.Ref Nat) (dir : String) : IO Unit := do
+  let claims ← [dir ++ "/plain/claim.bin", dir ++ "/zk/claim.bin"].mapM readBytes
+  let rust ← readBytes (dir ++ "/statement.bin")
+  let lean := Id.run (statementWith (M := Id) keccakF1600 claims)
+  report failures "statement: the two claims' statement is the Rust's" (lean == some rust)
+  report failures "statement: no claim has none" (Id.run (statementWith (M := Id) keccakF1600 [])).isNone
+  report failures "statement: 257 claims have none"
+    (Id.run (statementWith (M := Id) keccakF1600 (List.replicate 257 claims[0]!))).isNone
+
 def main (args : List String) : IO UInt32 := do
   let [dir] := args | do IO.eprintln "usage: lean-pcs-diff <dir>"; return 2
   let failures ← IO.mkRef 0
   withTime "plain" (plain failures (dir ++ "/plain"))
   withTime "zero-knowledge" (zeroKnowledge failures (dir ++ "/zk"))
+  withTime "statement" (statement failures dir)
   return if (← failures.get) = 0 then 0 else 1
 
 end LeanPcsDiff

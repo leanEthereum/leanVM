@@ -24,10 +24,12 @@
 
 mod hash;
 mod params;
+mod statement;
 pub mod zk;
 
 pub use hash::{DIGEST_BYTES, Digest, shake256_320};
 pub use params::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
+pub use statement::{MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, Statement, h40, statement};
 
 use hash::ShakeTree;
 use verifier::{

@@ -526,6 +526,36 @@ def verifyBytesWith (logInvRate : Nat) (bytes proof : Bytes) : M Bool :=
 
 end Verify
 
+/-! ## The statement of a list of claims
+
+A statement is the `40` bytes that stand for an ordered list of claims, each given by its complete
+bytes (`claimBytes`). Both hashes are Keccak-256. -/
+
+/-- The most claims in a statement. -/
+def maxClaimsPerStatement : Nat := 256
+
+section Statement
+
+variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
+
+/-- **A `40`-byte hash with a tag**, over `π`: the Keccak-256 hash of the tag, `x` and the byte
+`0`, then the first `8` bytes of that of the tag, `x` and the byte `1`. -/
+def h40With (tag x : Bytes) : M Bytes := do
+  let low ← keccak256With π (tag ++ x ++ [0])
+  let high ← keccak256With π (tag ++ x ++ [1])
+  pure (KeccakHash.digestBytes low ++ (KeccakHash.digestBytes high).take 8)
+
+/-- **The statement of a list of claims**, over `π`: the hash, tagged `leanPCS-statement`, of the
+`40`-byte hashes of the claims' bytes, tagged `leanPCS-claim`, in order and with duplicates. `none`
+unless there are `1` to `maxClaimsPerStatement` claims. -/
+def statementWith (claims : List Bytes) : M (Option Bytes) :=
+  if 1 ≤ claims.length ∧ claims.length ≤ maxClaimsPerStatement then do
+    let hashes ← claims.mapM (h40With π "leanPCS-claim".toUTF8.toList)
+    some <$> h40With π "leanPCS-statement".toUTF8.toList hashes.flatten
+  else pure none
+
+end Statement
+
 /-! ## The zero-knowledge layout
 
 Data of `2^n` words is committed inside a table of `2^(n+2)` words, `64` lanes of `2^(n-4)` cells,

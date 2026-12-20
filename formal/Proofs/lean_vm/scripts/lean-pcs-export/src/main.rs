@@ -3,7 +3,7 @@
 
 use lean_pcs_prover::{commit, open, zk};
 use lean_pcs_verifier::zk::{data_index, hides, point as table_point};
-use lean_pcs_verifier::{PcsClaim, verify};
+use lean_pcs_verifier::{PcsClaim, statement, verify};
 use primitives::field::F64;
 use rand::rand_core::{CryptoRng, RngCore};
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -63,7 +63,8 @@ fn main() {
     std::fs::create_dir_all(&plain).unwrap();
     let words: Vec<F64> = (0..1 << 16).map(|_| F64(rng.random())).collect();
     let point: Vec<E> = (0..16).map(|_| element(&mut rng)).collect();
-    write_opening(&plain, &open(commit(words), &point));
+    let plain_opening = open(commit(words), &point);
+    write_opening(&plain, &plain_opening);
 
     // Zero-knowledge layout: 2^16 data words in a table of 2^18. The masks are the words the commitment draws, a
     // table of 2^18 per attempt: `masks.bin` holds the last attempt's.
@@ -95,6 +96,9 @@ fn main() {
     write(&zk_dir, "point.bin", &elements_bytes(&p));
     write(&zk_dir, "table_point.bin", &elements_bytes(&table_point(&p)));
     write_opening(&zk_dir, &opening);
+
+    let claims = [plain_opening.0, opening.0];
+    write(&out, "statement.bin", &statement(&claims).expect("two claims"));
 
     // The points `hides` is asked about and its verdict: `hides.txt`, a `0` or `1` per line, for the files `point-*.bin`.
     let all_in_k: Vec<E> = (0..16).map(|i| E::new(i, 0, 0)).collect();
