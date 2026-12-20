@@ -378,7 +378,7 @@ theorem hoistFnK_of_lateFree {n : Nat} {pf : PFn} (h : lateFreeK pf = true) :
 /-- `lateFreeK` with the emitted code's hints read from the placed statements (`blockHints`). -/
 def lateFreeH (pf : PFn) : Bool :=
   let s := shapeOfK pf
-  (lateSitesK (pathAt (pathsK s)) s.rets.toList (sitesOfL (blockHints pf.body))).isEmpty
+  (lateSitesK (pathOf s) s.rets.toList (sitesOfL (blockHints pf.body))).isEmpty
 
 theorem lateFreeK_eq_H (pf : PFn) : lateFreeK pf = lateFreeH pf := by
   simp only [lateFreeK, lateFreeH, emitFn_hints]

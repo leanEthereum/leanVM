@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Compiler.Hoist
 public import LeanVM.Compiler.Kernel.Trie
+public import LeanVM.Compiler.Kernel.Seq
 
 /-!
 # Hoisting, for the kernel
@@ -16,7 +17,7 @@ public import LeanVM.Compiler.Kernel.Trie
 The kernel evaluates an `Array` as the list it wraps, so `shapeOf`'s appends and `CodeShape.path`'s
 reads walk the arrays built so far, quadratic in the function's length. `shapeOfK` builds the same
 shape at the end of lists (`Rev`, `shapeOfK_toShape`), and `hoistFnK` reads the instructions'
-paths from a trie (`NMap.ofList`): when no `HeapBuf` reservation is late (`lateSitesK`, which is
+paths from a trie (`listAt`): when no `HeapBuf` reservation is late (`lateSitesK`, which is
 `lateSites`), the pass leaves the code as `emitFn` gives it (`hoistFn_of_lateFree`); otherwise
 `hoistFnK` is `hoistFn`. `hoistFnK_eq`: they agree on every function. The cells written before the
 hoisting point are read by `writtenInK`, which keeps its loop's writes in chunks (`writtenInG_eq_K`).
@@ -189,25 +190,23 @@ theorem lateSites_eq (s : CodeShape) (sites : List ResSite) :
     lateSites s sites = lateSitesK s.path s.rets.toList sites := by
   simp only [lateSites, lateSitesK, CodeShape.runsOnTo, runsOnToK, Array.any_toList]
 
-/-- The paths of the instructions of `s`, by index. -/
-def pathsK (s : ShapeK) : NMap CodePath := NMap.ofList s.paths.toList
+/-- The path of instruction `i` of `s`, read from the trie of the paths (`listAt`). -/
+def pathOf (s : ShapeK) : Nat → CodePath := listAt s.paths.toList []
 
-/-- Path `i`, read from the trie `t`. -/
-def pathAt (t : NMap CodePath) (i : Nat) : CodePath := (t.get? i).getD []
-
-theorem pathAt_pathsK (s : ShapeK) : pathAt (pathsK s) = s.toShape.path := by
+theorem pathOf_eq (s : ShapeK) : pathOf s = s.toShape.path := by
   funext i
-  simp [pathAt, pathsK, NMap.get?_ofList, CodeShape.path, ShapeK.toShape, Array.getD_eq_getD_getElem?]
+  simp [pathOf, listAt_eq, CodeShape.path, ShapeK.toShape, Array.getD_eq_getD_getElem?,
+    List.getD_eq_getElem?_getD]
 
 /-- Whether no `HeapBuf` reservation of `pf`'s code as `emitFn` gives it is late. -/
 def lateFreeK (pf : PFn) : Bool :=
   let s := shapeOfK pf
-  (lateSitesK (pathAt (pathsK s)) s.rets.toList
+  (lateSitesK (pathOf s) s.rets.toList
     (sitesOfL ((emitFn pf).1.code.toList.map (·.hints)))).isEmpty
 
 theorem lateFreeK_eq (pf : PFn) :
     lateFreeK pf = (lateSites (shapeOf pf) (sitesOf ((emitFn pf).1.code.map (·.hints)))).isEmpty := by
-  rw [lateFreeK, lateSites_eq, ← shapeOfK_toShape, pathAt_pathsK]
+  rw [lateFreeK, lateSites_eq, ← shapeOfK_toShape, pathOf_eq]
   simp [sitesOf, sitesOfL, ShapeK.toShape]
 
 theorem withHints_self (code : Array LInstr) : withHints code (code.map (·.hints)) = code := by
@@ -239,15 +238,41 @@ def CodeShape.reader (s : CodeShape) : ShapeR :=
   ⟨s.path, fun i => s.starts.getD i 0, fun b => s.arms.getD b 0, s.rets.toList,
     s.paths.foldl (fun n p => max n p.length) 0⟩
 
-/-- What `moveLate` reads of `s`, from tries. -/
+/-- The longest of the paths `ps`, `n` if longer, by the recursor: each length compared by
+`Nat.ble`, the running maximum evaluated at each step. -/
+noncomputable def depthK (ps : List CodePath) (n : Nat) : Nat :=
+  List.rec (motive := fun _ => Nat → Nat) (fun n => n)
+    (fun p _ ih n => natSeqK (Bool.rec n p.length (Nat.ble n p.length)) ih) ps n
+
+theorem depthK_eq : ∀ (ps : List CodePath) (n : Nat),
+    depthK ps n = ps.foldl (fun n p => max n p.length) n
+  | [], _ => rfl
+  | p :: ps, n => by
+      have hm : Bool.rec n p.length (Nat.ble n p.length) = max n p.length := by
+        rw [Nat.max_def]
+        cases h : Nat.ble n p.length
+        · have : ¬ n ≤ p.length := fun hle => by simp [Nat.ble_eq.mpr hle] at h
+          simp only [this, ↓reduceIte]
+        · simp only [Nat.ble_eq.mp h, ↓reduceIte]
+      change natSeqK _ (depthK ps) = _
+      rw [natSeqK_eq, hm, depthK_eq ps, List.foldl_cons]
+
+/-- `depthK`, compiled. -/
+def depthC (ps : List CodePath) (n : Nat) : Nat := ps.foldl (fun n p => max n p.length) n
+
+@[csimp] theorem depthK_eq_depthC : @depthK = @depthC := by
+  funext ps n
+  exact depthK_eq ps n
+
+/-- What `moveLate` reads of `s`, from tries, the deepest path's length evaluated once. -/
 def ShapeK.reader (s : ShapeK) : ShapeR :=
-  ⟨pathAt (pathsK s), fun i => ((NMap.ofList s.starts.toList).get? i).getD 0,
-    fun b => ((NMap.ofList s.arms.toList).get? b).getD 0, s.rets.toList,
-    s.paths.toList.foldl (fun n p => max n p.length) 0⟩
+  natSeqK (depthK s.paths.toList 0) fun d =>
+    ⟨pathOf s, listAt s.starts.toList 0, listAt s.arms.toList 0, s.rets.toList, d⟩
 
 theorem ShapeK.reader_eq (s : ShapeK) : s.reader = s.toShape.reader := by
-  simp only [ShapeK.reader, CodeShape.reader, pathAt_pathsK, NMap.get?_ofList]
-  simp [ShapeK.toShape, Array.getD_eq_getD_getElem?]
+  simp only [ShapeK.reader, natSeqK_eq, depthK_eq, CodeShape.reader, pathOf_eq]
+  simp only [ShapeK.toShape, Array.getD_eq_getD_getElem?, ShapeR.mk.injEq, List.getElem?_toArray]
+  refine ⟨trivial, ?_, ?_, trivial, by simp⟩ <;> funext i <;> simp [listAt_eq, List.getD_eq_getElem?_getD]
 
 /-- `runEnd`, the paths given by `path`. -/
 def runEndG (path : Nat → CodePath) (level : Nat) (x : Nat × Nat) (k hi : Nat) : Nat :=
@@ -481,17 +506,15 @@ theorem withHints_eq {code : Array LInstr} {hs : Array (List LHint)} (h : hs.siz
 
 /-- `hoistFn`, by index from tries. -/
 def hoistFnR (argCells : Nat) (pf : PFn) : Except String Lowered :=
-  let C := NMap.ofList (emitFn pf).1.code.toList
-  match hoistHintsG (shapeOfK pf).reader (fun k => (C.get? k).getD default) (emitFn pf).1.code.toList
+  match hoistHintsG (shapeOfK pf).reader (listAt (emitFn pf).1.code.toList default) (emitFn pf).1.code.toList
       argCells with
   | .error e => .error s!"in {pf.id}: {e}"
   | .ok hs => .ok { (emitFn pf).1 with code := ⟨withHintsL (emitFn pf).1.code.toList hs.toList⟩ }
 
 theorem hoistFnR_eq (argCells : Nat) (pf : PFn) : hoistFnR argCells pf = hoistFn argCells pf := by
-  have hc : (fun k => ((NMap.ofList (emitFn pf).1.code.toList).get? k).getD default) =
-      fun k => (emitFn pf).1.code.getD k default := by
+  have hc : listAt (emitFn pf).1.code.toList default = fun k => (emitFn pf).1.code.getD k default := by
     funext k
-    simp [NMap.get?_ofList, Array.getD_eq_getD_getElem?]
+    simp [listAt_eq, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   unfold hoistFnR hoistFn
   dsimp only
   rw [hc, ShapeK.reader_eq, shapeOfK_toShape, ← hoistHints_eq]
