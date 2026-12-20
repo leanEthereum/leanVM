@@ -368,9 +368,10 @@ done
 # steps not selected counting as done), so independent parts run at once. The Lean builds, one at a time, go
 # as early as what they read allows: while the export runs, what the Lean generators import of no generated
 # file (`pre`); then guest-core (`exes`), then guest-pows and guest-memory (`exes2`), while guest-core runs; then
-# what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
+# what the tables' and the decoder's builds import of no file the regeneration writes after the export and
+# guest-core (`pre2`, after `core_ir`, which runs guest-core: `tools/early.py`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
-after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
+after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2 core_ir)
 after_programs=(export)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_callees=(core_ir) after_deployed=(core_ir memory callees)
