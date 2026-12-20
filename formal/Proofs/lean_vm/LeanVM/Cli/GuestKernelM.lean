@@ -22,10 +22,10 @@ collects them into `KEval.mOkAll : Cpl.MOkAll`:
   and its hints by position, from the placed statements when no reservation follows late,
   `hoistedHints_of_lateFree`), which the `T*` checks read too; `MB{j}D{d}.lean` the data (the cells
   of loads and products, the cells the walk's states add), `MB{j}.lean` the states (`state_lit`)
-  and names, `MB{j}P{m}.lean` the kernel's checks: runs of top-level statements (`runK`), a chain's
-  head (`chainHeadOf`) and its stages' arms by runs (`armsAccK`), the joins (`joinAcc`);
-  `MB{j}Ok.lean` their composition (`run_part`, `chkSK_chain`, `stage_part`, `accArms`,
-  `modedBWith_of`).
+  and names, `MB{j}P{m}.lean` the kernel's checks, each part importing none of the others:
+  runs of top-level statements (`runK`), a chain's head (`chainHeadOf`) and its stages' arms by
+  runs (`armsAccK`), the joins (`joinAcc`); `MB{j}Ok.lean` their composition (`run_part`,
+  `chkSK_chain`, `stage_part`, `accArms`, `modedBWith_of`).
 
 Every state written out is computed here natively; the kernel checks each step.
 -/
@@ -405,6 +405,18 @@ structure Big where
   states : String := ""
   items : Array Item := #[]
 
+/-- The names a module's text declares: the word after each `kernel_rfl` or `theorem` at a line's start. -/
+def declaredNames (text : String) : List String :=
+  (text.splitOn "\n").filterMap fun l =>
+    match l.splitOn " " with
+    | kw :: n :: _ => if kw == "kernel_rfl" || kw == "theorem" then some n else none
+    | _ => none
+
+/-- The identifiers a module's text mentions. -/
+def mentioned (text : String) : Std.HashSet String :=
+  let idChar (c : Char) := c.isAlphanum || c == '_' || c == '\''
+  (text.splitToList (!idChar ·)).foldl (fun s w => if w.isEmpty then s else s.insert w) {}
+
 /-- Texts grouped, in order, into groups of at most `budget` by their weights. -/
 def groupBy (xs : Array (Nat × String)) (budget : Nat) : Array String := Id.run do
   let mut out : Array String := #[]
@@ -686,13 +698,18 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   let stImp := String.join ((List.range dmods.size).map fun d => s!"public import {modBase}.MB{j}D{d}\n") ++
     s!"public import {modBase}.H{j}\npublic meta import LeanVM.Compiler.StateLit\npublic meta import LeanVM.Compiler.DataLit\n"
   files := files ++ [(s!"MB{j}", header s!"MB{j}" s!"The states of entry {j}'s modedness walk." ++ stImp ++ opening ++ B.states ++ closing)]
-  let pmods := groupBy B.items maxPart
+  -- the checks citing none of the others go in parts, which check in parallel; the theorems composing
+  -- them (citing another check) go, in order, in `MB{j}Ok`, which imports every part
+  let declared := B.items.foldl (fun (s : Std.HashSet String) (_, t) => s.insertMany (declaredNames t)) {}
+  let glues (t : String) : Bool := (mentioned t).toList.any fun n => declared.contains n && !(declaredNames t).contains n
+  let pmods := groupBy (B.items.filter fun (_, t) => !glues t) maxPart
+  let glue := String.join (B.items.filterMap fun (_, t) => if glues t then some t else none).toList
   for (pm, m) in pmods.toList.zipIdx do
-    let imp := s!"public import {modBase}.MB{j}\npublic import LeanVM.Guest.KernelLit\n" ++
-      (if m > 0 then s!"public import {modBase}.MB{j}P{m - 1}\n" else "")
+    let imp := s!"public import {modBase}.MB{j}\npublic import LeanVM.Guest.KernelLit\n"
     files := files ++ [(s!"MB{j}P{m}", header s!"MB{j}P{m}" s!"The kernel's checks of entry {j}'s modedness walk, by parts." ++ imp ++ opening ++ pm ++ closing)]
-  let okImp := s!"public import {modBase}.MB{j}P{pmods.size - 1}\n"
-  files := files ++ [(s!"MB{j}Ok", header s!"MB{j}Ok" s!"Entry {j}'s checks, from their parts." ++ okImp ++ opening ++ okText ++ closing)]
+  let okImp := s!"public import {modBase}.MB{j}\npublic import LeanVM.Guest.KernelLit\n" ++
+    String.join ((List.range pmods.size).map fun k => s!"public import {modBase}.MB{j}P{k}\n")
+  files := files ++ [(s!"MB{j}Ok", header s!"MB{j}Ok" s!"Entry {j}'s checks, from their parts." ++ okImp ++ opening ++ glue ++ okText ++ closing)]
   return files
 
 /-! ## The modules -/
