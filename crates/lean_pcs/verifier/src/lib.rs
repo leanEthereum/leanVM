@@ -62,14 +62,14 @@ pub struct PcsClaim {
 }
 
 /// The big-endian bytes of an element of `E`.
-pub fn element_bytes(x: E) -> [u8; EXT_BYTES] {
+fn element_bytes(x: E) -> [u8; EXT_BYTES] {
     let mut bytes = x.to_bytes();
     bytes.reverse();
     bytes
 }
 
 /// The element of `E` whose bytes are `bytes`, the inverse of [`element_bytes`].
-pub fn element_of_bytes(bytes: &[u8; EXT_BYTES]) -> E {
+fn element_of_bytes(bytes: &[u8; EXT_BYTES]) -> E {
     let [c_2, c_1, c_0] = bytes.as_chunks().0 else {
         unreachable!("three words")
     };

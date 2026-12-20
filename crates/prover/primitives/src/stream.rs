@@ -1,5 +1,4 @@
-//! Streaming stores for x86 buffers written once and read in a later pass. Other targets, and Miri, which runs no
-//! streaming store, use ordinary copies.
+//! Streaming stores for x86 buffers written once and read in a later pass. Other targets use ordinary copies.
 
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
@@ -64,7 +63,7 @@ impl Stream {
     pub unsafe fn copy_lines<T: Plain>(&self, dst: *mut T, src: &T) {
         // The non-temporal stores need whole, line-aligned lines; a value shaped otherwise,
         // and every target without them, takes the ordinary store.
-        #[cfg(all(target_arch = "x86_64", not(miri)))]
+        #[cfg(target_arch = "x86_64")]
         if const { align_of::<T>() >= 64 && size_of::<T>().is_multiple_of(64) } {
             // SAFETY: both pointers cover `size_of::<T>()` bytes, `dst` is line-aligned, and they do not overlap.
             unsafe { stream_lines(dst.cast(), core::ptr::from_ref(src).cast(), size_of::<T>()) };
@@ -79,7 +78,7 @@ impl Stream {
 /// `dst` and `src` must be valid for `bytes` and must not overlap.
 #[inline]
 unsafe fn copy_raw(dst: *mut u8, src: *const u8, bytes: usize) {
-    #[cfg(all(target_arch = "x86_64", not(miri)))]
+    #[cfg(target_arch = "x86_64")]
     {
         const LINE: usize = 64;
         let head = dst.align_offset(LINE).min(bytes);
@@ -92,7 +91,7 @@ unsafe fn copy_raw(dst: *mut u8, src: *const u8, bytes: usize) {
             std::ptr::copy_nonoverlapping(src.add(head + body), dst.add(head + body), bytes - head - body);
         }
     }
-    #[cfg(not(all(target_arch = "x86_64", not(miri))))]
+    #[cfg(not(target_arch = "x86_64"))]
     // SAFETY: forwarded to the caller's obligation.
     unsafe {
         std::ptr::copy_nonoverlapping(src, dst, bytes)
@@ -102,7 +101,7 @@ unsafe fn copy_raw(dst: *mut u8, src: *const u8, bytes: usize) {
 impl Drop for Stream {
     #[inline]
     fn drop(&mut self) {
-        #[cfg(all(target_arch = "x86_64", not(miri)))]
+        #[cfg(target_arch = "x86_64")]
         // SAFETY: `sfence` is unconditionally available on x86-64.
         unsafe {
             core::arch::x86_64::_mm_sfence()
@@ -115,7 +114,7 @@ impl Drop for Stream {
 /// # Safety
 /// Both pointers must be valid for `bytes`, `dst` 64-byte aligned, and the
 /// ranges must not overlap.
-#[cfg(all(target_arch = "x86_64", not(miri)))]
+#[cfg(target_arch = "x86_64")]
 #[inline(always)]
 unsafe fn stream_lines(dst: *mut u8, src: *const u8, bytes: usize) {
     use core::arch::x86_64::*;

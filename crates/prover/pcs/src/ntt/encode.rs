@@ -5,7 +5,6 @@ use primitives::log2_strict_usize;
 
 use super::deep::DeepPass;
 use super::gathered::GatheredPass;
-use super::openings::Rebuild;
 use super::plan::Plan;
 use super::source::{Lanes, Source};
 use super::twiddles::AdditiveNttF64;
@@ -42,15 +41,13 @@ pub(crate) enum Codeword {
     BeforeDeep(Vec<F64>, Plan),
     /// No buffer: each row is recomputed from the message of this many lane-major lanes.
     Nothing(Plan, usize),
-    /// No buffer: each row is recomputed from this row-major message.
-    Message(Vec<F64>, Plan),
 }
 
 impl Codeword {
     /// The plan of the encode.
     pub(crate) fn plan(&self) -> &Plan {
         match self {
-            Self::Whole(_, plan) | Self::BeforeDeep(_, plan) | Self::Nothing(plan, _) | Self::Message(_, plan) => plan,
+            Self::Whole(_, plan) | Self::BeforeDeep(_, plan) | Self::Nothing(plan, _) => plan,
         }
     }
 }
@@ -79,7 +76,6 @@ impl AdditiveNttF64 {
 
     /// Encode a lane-major message, handing `on_rows` every finished block, and keep what `keep` asks for.
     ///
-    /// - The encode trusts the lanes' shapes, if `lanes` has any.
     /// - The result equals `transpose_lane_major` into block 0 followed by the in-place encode.
     /// - With a gathered first pass, that pass reads the message itself and writes every block.
     /// - So no transposed copy of the message is written and read back.
@@ -88,29 +84,21 @@ impl AdditiveNttF64 {
     /// - The encode then runs once per half of the cosets, in one half-size buffer.
     ///   The deep pass goes to `on_rows` only.
     /// - Otherwise the codeword is kept whole, before its deep layers unless `keep` is [`Keep::Whole`].
-    /// - With `parts` above one and a codeword kept as nothing, each coset is built in `parts` pieces of consecutive
-    ///   deep sub-blocks instead, one at a time in a buffer of that size: the gathered pass runs again for each, on the
-    ///   blocks that feed it. `parts` is a power of two, and is lowered to leave each piece a whole deep task.
     pub(crate) fn encode_lane_major(
         &self,
-        lanes: Lanes<'_>,
+        msg: &[F64],
+        n_lanes: usize,
         num_ntts: usize,
         log_inv_rate: usize,
         keep: Keep,
-        parts: usize,
         on_rows: &RowSink<'_>,
     ) -> Codeword {
-        let (n_lanes, msg_rows) = (lanes.n_lanes, lanes.rows);
-        assert!(n_lanes <= num_ntts, "a row holds its lanes");
+        assert!(0 < n_lanes && n_lanes <= num_ntts, "a row holds its lanes");
         assert!(log_inv_rate >= 1, "a codeword has at least two cosets");
-        assert!(parts.is_power_of_two(), "a power of two of parts");
+        let msg_rows = msg.len() / n_lanes;
+        assert_eq!(msg.len(), n_lanes * msg_rows, "the message is n_lanes lane blocks");
         let log_d = log2_strict_usize(msg_rows) + log_inv_rate;
-        let plan = Plan::new(log_d, num_ntts, log_inv_rate);
-        let by_halves = keep == Keep::Nothing && plan.rebuilds_from_lanes();
-        if by_halves && parts > 1 {
-            self.encode_in_parts(&plan, lanes, parts, on_rows);
-            return Codeword::Nothing(plan, n_lanes);
-        }
+        let by_halves = keep == Keep::Nothing && Plan::new(log_d, num_ntts, log_inv_rate).rebuilds_from_lanes();
         let defer_deep = keep != Keep::Whole;
         // The cosets one pass holds: half of them when the opening rebuilds the rows.
         let held = (1usize << log_inv_rate) >> usize::from(by_halves);
@@ -119,7 +107,7 @@ impl AdditiveNttF64 {
         let data = unsafe {
             primitives::filled_vec((held * msg_rows) * num_ntts, |data| {
                 for first in (0..1usize << log_inv_rate).step_by(held).rev() {
-                    let src = Source::Lanes(lanes);
+                    let src = Source::Lanes(Lanes { words: msg, n_lanes });
                     let mut win = Window::uninit(data, num_ntts, first * msg_rows);
                     done = Some(self.transform(&mut win, log_inv_rate, src, Some(on_rows), defer_deep));
                 }
@@ -132,72 +120,36 @@ impl AdditiveNttF64 {
         }
     }
 
-    /// The encode of `lanes` by `plan`, which rebuilds from them, each coset in `parts` pieces of consecutive deep
-    /// sub-blocks: the gathered pass runs again for each piece, as [`Rebuild`] does for an opening, then the deep pass
-    /// hands its rows to `on_rows`.
-    fn encode_in_parts(&self, plan: &Plan, lanes: Lanes<'_>, parts: usize, on_rows: &RowSink<'_>) {
-        let g = plan.deep_start - plan.start;
-        // A piece is a whole number of deep tasks.
-        let parts = parts.min(1 << (g - (plan.log_task() - plan.log_sub())));
-        let piece = (1usize << g) / parts;
-        for coset in 0..1usize << plan.start {
-            for part in 0..parts {
-                let first = (coset << g) | (part * piece);
-                let subs: Vec<usize> = (first..first + piece).collect();
-                let mut built = Rebuild::new(plan, lanes, &subs).run(self);
-                let mut win = Window::new(&mut built, plan.num_ntts, first << plan.log_sub());
-                DeepPass::new(plan, Some(on_rows), true).run(self, &mut win, Source::Replicas);
-            }
-        }
-    }
-
-    /// RS-encode a row-major message held apart, handing `on_rows` every finished block of rows, and keep what `keep`
-    /// asks for.
+    /// RS-encode a row-major message held apart, handing `on_rows` every finished block of rows.
     ///
     /// - The codeword equals the in-place encode's, and every word is written before it is read.
-    /// - Unless `keep` is [`Keep::Whole`], the deep pass is not written back: each deep sub-block is finished in
-    ///   scratch and handed to `on_rows` from there, and the codeword is kept [`Codeword::BeforeDeep`].
+    /// - With `defer_deep`, the deep pass is not written back: each deep sub-block is finished in scratch
+    ///   and handed to `on_rows` from there, and the codeword is kept [`Codeword::BeforeDeep`].
     /// - When every layer is deep, the state before them is the message's replicas: only the message is kept,
     ///   and no buffer is written.
-    /// - With [`Keep::Nothing`], if a single gathered pass covers the layers before the deep pass, the encode runs once
-    ///   per half of the cosets but at most four, in a buffer of that many, and keeps only the message,
-    ///   [`Codeword::Message`].
     pub(crate) fn encode_interleaved_with(
         &self,
         msg: &[F64],
         num_ntts: usize,
         log_inv_rate: usize,
-        keep: Keep,
+        defer_deep: bool,
         on_rows: &RowSink<'_>,
     ) -> Codeword {
-        let defer_deep = keep != Keep::Whole;
-        let msg_rows = msg.len() / num_ntts;
-        let log_d = log2_strict_usize(msg_rows) + log_inv_rate;
+        let log_d = log2_strict_usize(msg.len() / num_ntts) + log_inv_rate;
         let plan = Plan::new(log_d, num_ntts, log_inv_rate);
         if defer_deep && plan.deep_start == plan.start && plan.fuses_rows() {
             DeepPass::new(&plan, Some(on_rows), true).with_message(self, None, msg);
             return Codeword::BeforeDeep(msg.to_vec(), plan);
         }
-        let by_halves = keep == Keep::Nothing && plan.single_gathered_pass() && plan.fuses_rows();
-        // The cosets one pass holds: half of them, but at most four, when the opening rebuilds the rows.
-        let held = if by_halves {
-            ((1usize << log_inv_rate) >> 1).min(4)
-        } else {
-            1usize << log_inv_rate
-        };
         let mut done = None;
         // SAFETY: the fill writes every element before it reads any.
         let data = unsafe {
-            primitives::filled_vec(held * msg.len(), |data| {
-                for first in (0..1usize << log_inv_rate).step_by(held).rev() {
-                    let mut win = Window::uninit(data, num_ntts, first * msg_rows);
-                    let src = Source::Rows(msg);
-                    done = Some(self.transform(&mut win, log_inv_rate, src, Some(on_rows), defer_deep));
-                }
+            primitives::filled_vec(msg.len() << log_inv_rate, |data| {
+                let mut win = Window::uninit(data, num_ntts, 0);
+                done = Some(self.transform(&mut win, log_inv_rate, Source::Rows(msg), Some(on_rows), defer_deep));
             })
         };
         match done.expect("the encode runs") {
-            (plan, true) if by_halves => Codeword::Message(msg.to_vec(), plan),
             (plan, true) => Codeword::BeforeDeep(data, plan),
             (plan, false) => Codeword::Whole(data, plan),
         }

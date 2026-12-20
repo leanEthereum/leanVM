@@ -516,25 +516,14 @@ fn absorb_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], 
 // `#[inline]` keeps it out of the crate's symbols, as the secret-input functions are (`crate::hash_secret`).
 #[inline]
 pub fn shake256_hash_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
-    shake256_hash_many_from_state(data, len, &[0; STATE_LANES], out, out_len);
+    // SAFETY: the hash writes every byte of `out`, so the bytes stay initialized.
+    let out = unsafe { &mut *(out as *mut [u8] as *mut [MaybeUninit<u8>]) };
+    shake256_hash_many_from_state_uninit(data, len, &[0; STATE_LANES], out, out_len);
 }
 
 /// [`shake256_hash_many`] continued from one sponge state shared by every input, which has absorbed whole blocks (see
-/// [`zero_prefix_state`](crate::zero_prefix_state)). Byte-identical to hashing each full image.
-#[inline]
-pub fn shake256_hash_many_from_state(
-    data: &[u8],
-    len: usize,
-    state: &[u64; STATE_LANES],
-    out: &mut [u8],
-    out_len: usize,
-) {
-    // SAFETY: the hash writes every byte of `out`, so the bytes stay initialized.
-    let out = unsafe { &mut *(out as *mut [u8] as *mut [MaybeUninit<u8>]) };
-    shake256_hash_many_from_state_uninit(data, len, state, out, out_len);
-}
-
-/// [`shake256_hash_many_from_state`] into bytes not yet written, every one of which it writes.
+/// [`zero_prefix_state`](crate::zero_prefix_state)), into bytes not yet written, every one of which it writes.
+/// Byte-identical to hashing each full image.
 #[inline]
 pub fn shake256_hash_many_from_state_uninit(
     data: &[u8],

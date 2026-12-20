@@ -63,7 +63,7 @@ pub(super) fn built_rows(
 impl AdditiveNttF64 {
     /// The rows at the sorted `positions` of `codeword`, back to back. A [`Codeword::Nothing`] is recomputed from
     /// its lane-major message `msg`, which no other codeword reads.
-    pub(crate) fn rows(&self, codeword: &Codeword, msg: Option<Lanes<'_>>, positions: &[usize]) -> Vec<F64> {
+    pub(crate) fn rows(&self, codeword: &Codeword, msg: &[F64], positions: &[usize]) -> Vec<F64> {
         // A table transforms exactly its own domain: a smaller one has other twiddles.
         assert_eq!(codeword.plan().log_d, self.log_domain_size());
         match *codeword {
@@ -76,20 +76,10 @@ impl AdditiveNttF64 {
                 })
             }
             Codeword::Nothing(plan, n_lanes) => {
-                let lanes = msg.expect("a codeword kept as nothing is rebuilt from its message");
-                assert_eq!(lanes.n_lanes, n_lanes, "the encode's lanes");
                 let log_sub = plan.log_sub();
                 let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
                 subs.dedup();
-                let built = Rebuild::new(&plan, lanes, &subs).run(self);
-                let sub_len = plan.sub_len();
-                self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
-            }
-            Codeword::Message(ref msg, plan) => {
-                let log_sub = plan.log_sub();
-                let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
-                subs.dedup();
-                let built = self.rebuild_rows(&plan, msg, &subs);
+                let built = Rebuild::new(&plan, Lanes { words: msg, n_lanes }, &subs).run(self);
                 let sub_len = plan.sub_len();
                 self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
             }
@@ -119,66 +109,6 @@ impl AdditiveNttF64 {
     }
 }
 
-impl AdditiveNttF64 {
-    /// The sub-blocks `subs` (sorted, distinct) of the encode of the row-major message `msg` by `plan`, back to back,
-    /// before their deep layers: the re-run of its one gathered pass, a group being the message's rows `r + i * step`,
-    /// as [`Rebuild`] does for a lane-major message.
-    fn rebuild_rows(&self, plan: &Plan, msg: &[F64], subs: &[usize]) -> Vec<F64> {
-        let Plan {
-            num_ntts,
-            start,
-            deep_start,
-            ..
-        } = *plan;
-        let g = deep_start - start;
-        let (rows, step) = (1usize << g, 1usize << plan.log_sub());
-        assert!(plan.single_gathered_pass(), "one gathered pass");
-        assert_eq!(msg.len(), rows * step * num_ntts, "the message of the plan");
-        let mut next = 0;
-        let cosets: Vec<(usize, std::ops::Range<usize>, Vec<usize>)> = subs
-            .chunk_by(|a, b| a >> g == b >> g)
-            .map(|run| {
-                next += run.len();
-                let live = run.iter().map(|sub| sub & (rows - 1)).collect();
-                (run[0] >> g, next - run.len()..next, live)
-            })
-            .collect();
-        let (group_len, sub_len) = (rows * num_ntts, plan.sub_len());
-        let mut built = primitives::uninit_vec(subs.len() * sub_len);
-        let out = parallel::SendPtr(built.as_mut_ptr());
-        parallel::for_each_chunk(step, |lo, hi| {
-            with_scratch(2 * group_len, |all| {
-                let (stage, scratch) = all.split_at_mut(group_len);
-                for r in lo..hi {
-                    for (i, row) in stage.chunks_exact_mut(num_ntts).enumerate() {
-                        row.copy_from_slice(&msg[(r + i * step) * num_ntts..][..num_ntts]);
-                    }
-                    for (coset, run, live) in &cosets {
-                        self.run_layers(
-                            scratch,
-                            Some(stage),
-                            deep_start,
-                            num_ntts,
-                            start,
-                            start,
-                            *coset,
-                            Some(live),
-                        );
-                        for (pos, &i) in run.clone().zip(live) {
-                            // SAFETY: this task alone owns row `r` of every sub-block, and `built` outlives the tasks.
-                            let dst = unsafe { out.slice(pos * sub_len + r * num_ntts, num_ntts) };
-                            dst.write_copy_of_slice(&scratch[i * num_ntts..][..num_ntts]);
-                        }
-                    }
-                }
-            });
-        });
-        // SAFETY: the dispatch has returned, and its tasks wrote row `r` of every sub-block for every `r < step`, the
-        // rows of a sub-block.
-        unsafe { primitives::assume_init_vec(built) }
-    }
-}
-
 /// The re-run of the gathered pass of an encode that kept no buffer, for the sub-blocks a query reads.
 ///
 /// - The encode ran one gathered pass over its lane-major message: a group is one residue of one coset,
@@ -186,7 +116,7 @@ impl AdditiveNttF64 {
 /// - So each group transforms again here, skipping the blocks that feed no row of the sub-blocks,
 ///   and keeps only the rows that fall in one of them.
 /// - It owns the [`Stage`] of that pass and, per coset with queried sub-blocks, the rows it keeps.
-pub(super) struct Rebuild<'a> {
+struct Rebuild<'a> {
     plan: Plan,
     stage: Stage<'a>,
     /// Each coset with queried sub-blocks: its index, those sub-blocks' places in `subs`, and their group rows.
@@ -200,7 +130,7 @@ impl<'a> Rebuild<'a> {
     /// # Panics
     ///
     /// Panics unless the encode had the plan this reads back: one lane-major gathered pass.
-    pub(super) fn new(plan: &Plan, lanes: Lanes<'a>, subs: &[usize]) -> Self {
+    fn new(plan: &Plan, lanes: Lanes<'a>, subs: &[usize]) -> Self {
         let Plan {
             log_d,
             num_ntts,
@@ -212,7 +142,7 @@ impl<'a> Rebuild<'a> {
         let (rows, log_step) = (1usize << g, plan.log_sub());
         let msg_rows = 1usize << (log_d - start);
         assert!(plan.rebuilds_from_lanes(), "one gathered pass reads the lanes");
-        assert_eq!(lanes.rows, msg_rows);
+        assert_eq!(lanes.words.len(), lanes.n_lanes * msg_rows);
         let mut next = 0;
         let cosets = subs
             .chunk_by(|a, b| a >> g == b >> g)
@@ -235,7 +165,7 @@ impl<'a> Rebuild<'a> {
     }
 
     /// The sub-blocks back to back, before their deep layers.
-    pub(super) fn run(&self, ntt: &AdditiveNttF64) -> Vec<F64> {
+    fn run(&self, ntt: &AdditiveNttF64) -> Vec<F64> {
         let Plan {
             num_ntts,
             start,

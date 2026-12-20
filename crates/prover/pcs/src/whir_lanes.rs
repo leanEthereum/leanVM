@@ -12,7 +12,6 @@
 
 use primitives::field::{Acc8, F64, F192, Prod8, msg_lone8_ext, mul_base_splat8};
 use primitives::multilinear::{eq_table, interp};
-use std::borrow::Cow;
 use std::mem::MaybeUninit;
 
 use crate::stack_open::Terms;
@@ -44,43 +43,35 @@ fn fold_rows(rows: &[F192], width: usize, r: F192) -> Vec<F192> {
     out
 }
 
-/// `sum_l weights[i][l] * lane_l` over the stack's lanes, `lane_block` words each, for each `i`. A task reads its
-/// chunk of the lanes once for every `i`, from cache after the first.
-pub(crate) fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[Vec<F192>]) -> Vec<Vec<F192>> {
+/// `sum_l weights[l] * lane_l` over the stack's lanes, `lane_block` words each.
+fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[F192]) -> Vec<F192> {
     assert!(lane_block.is_multiple_of(8), "a lane block is whole eights");
-    let lanes: Vec<&[[F64; 8]]> = stack
+    let lanes: Vec<(F192, &[[F64; 8]])> = stack
         .chunks_exact(lane_block)
-        .map(|lane| lane.as_chunks::<8>().0)
+        .zip(weights)
+        .map(|(lane, &w)| (w, lane.as_chunks::<8>().0))
         .collect();
-    let mut outs: Vec<Vec<MaybeUninit<F192>>> = weights.iter().map(|_| primitives::uninit_vec(lane_block)).collect();
-    let chunks: Vec<_> = outs
-        .iter_mut()
-        .map(|out| parallel::Chunks::new(out, 8 * CHUNK))
-        .collect();
-    parallel::for_each(lane_block.div_ceil(8 * CHUNK), |c| {
-        for (weights, chunks) in weights.iter().zip(&chunks) {
-            // SAFETY: this task alone takes chunk `c` of each output, once, and the outputs outlive the dispatch.
-            let out = unsafe { chunks.get(c) };
-            let mut acc = [Prod8::ZERO; CHUNK];
-            for (&w, lane) in weights.iter().zip(&lanes) {
-                for (a, words) in acc.iter_mut().zip(&lane[CHUNK * c..]) {
-                    *a ^= mul_base_splat8(w, words);
+    // SAFETY: the fill writes every element before it reads any: each task writes its whole eights.
+    unsafe {
+        primitives::filled_vec(lane_block, |out| {
+            parallel::chunks_mut(out, 8 * CHUNK, |c, out| {
+                let mut acc = [Prod8::ZERO; CHUNK];
+                for &(w, lane) in &lanes {
+                    for (a, words) in acc.iter_mut().zip(&lane[CHUNK * c..]) {
+                        *a ^= mul_base_splat8(w, words);
+                    }
                 }
-            }
-            for (o, a) in out.as_chunks_mut::<8>().0.iter_mut().zip(&acc) {
-                *o = a.reduce_lanes().to_array().map(MaybeUninit::new);
-            }
-        }
-    });
-    // SAFETY: the tasks wrote every chunk of every output, whole eights since a lane block is.
-    outs.into_iter()
-        .map(|out| unsafe { primitives::assume_init_vec(out) })
-        .collect()
+                for (o, a) in out.as_chunks_mut::<8>().0.iter_mut().zip(&acc) {
+                    *o = a.reduce_lanes().to_array().map(MaybeUninit::new);
+                }
+            })
+        })
+    }
 }
 
-pub(crate) struct LaneRounds<'a> {
+pub(crate) struct LaneRounds {
     /// The committed lanes, read by the projection and the last fold.
-    stack: Cow<'a, [F64]>,
+    stack: Vec<F64>,
     lane_block: usize,
     terms: Terms,
     n_terms: usize,
@@ -91,8 +82,8 @@ pub(crate) struct LaneRounds<'a> {
     rs: Vec<F192>,
 }
 
-impl<'a> LaneRounds<'a> {
-    pub(crate) fn new(stack: Cow<'a, [F64]>, basis: InitialBasis, lane_block: usize) -> Self {
+impl LaneRounds {
+    pub(crate) fn new(stack: Vec<F64>, basis: InitialBasis, lane_block: usize) -> Self {
         let InitialBasis { a, terms } = basis;
         let n_terms = terms.n_terms();
         assert!(lane_block > 0 && stack.len().is_multiple_of(lane_block));
@@ -138,20 +129,11 @@ impl<'a> LaneRounds<'a> {
     }
 
     /// The folded lane and its weight once the rounds are done, and the stack if `keep_stack`.
-    pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Cow<'a, [F64]>) {
-        let (w, weights) = self.weight();
-        let fold = || fold_lanes(&self.stack, self.lane_block, &[weights]);
-        let f = tracing::info_span!("Fold lanes")
-            .in_scope(fold)
-            .pop()
-            .expect("one fold");
-        (f, w, if keep_stack { self.stack } else { Cow::default() })
-    }
-
-    /// The weight once the rounds are done, and the weight of each lane in the folded lane, which [`fold_lanes`] takes.
-    pub(crate) fn weight(&self) -> (Vec<F192>, Vec<F192>) {
+    pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Vec<F64>) {
         assert_eq!(self.a.len(), self.n_terms, "the rounds fold every lane");
         let w = tracing::info_span!("Lift").in_scope(|| self.terms.lift(&self.a));
-        (w, eq_table(&self.rs))
+        let weights = eq_table(&self.rs);
+        let f = tracing::info_span!("Fold lanes").in_scope(|| fold_lanes(&self.stack, self.lane_block, &weights));
+        (f, w, if keep_stack { self.stack } else { Vec::new() })
     }
 }

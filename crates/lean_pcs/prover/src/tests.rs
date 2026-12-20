@@ -6,10 +6,7 @@ use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::{
-    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading, commit_leading_with, open, open_claim,
-    open_many, zk,
-};
+use crate::{Committed, commit, commit_at_rate, open, zk};
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
@@ -77,11 +74,11 @@ fn a_changed_proof_is_rejected() {
 fn an_opening_grinds_the_bits_of_its_levels() {
     let mut rng = StdRng::seed_from_u64(11);
     let mut committed = commit(words(16, &mut rng));
-    for (index, bits) in committed.oracle.head.config.fold_grinding_bits.iter_mut().enumerate() {
+    for (index, bits) in committed.config.fold_grinding_bits.iter_mut().enumerate() {
         *bits = 1 + index as u32;
     }
     let mut config = config(16, LOG_INV_RATE).unwrap();
-    config.fold_grinding_bits = committed.oracle.head.config.fold_grinding_bits.clone();
+    config.fold_grinding_bits = committed.config.fold_grinding_bits.clone();
     let (claim, proof) = open(committed, &point(16, &mut rng));
     assert_eq!(verify_with(&claim, &config, &proof), Ok(()));
     assert_eq!(
@@ -95,9 +92,7 @@ fn an_opening_grinds_the_bits_of_its_levels() {
 fn a_false_opening_fails_the_final_check() {
     type Change = fn(&mut Committed);
     let changes: [(&str, Change); 2] = [
-        ("a false answer", |committed| {
-            committed.oracle.head.commitment.ood += E::ONE
-        }),
+        ("a false answer", |committed| committed.commitment.ood += E::ONE),
         ("a changed word", |committed| committed.words[5] += F64::ONE),
     ];
     for (name, change) in changes {
@@ -111,6 +106,14 @@ fn a_false_opening_fails_the_final_check() {
             "{name}"
         );
     }
+}
+
+/// The Keccak-256 digest of `bytes`, in hexadecimal.
+fn hex(bytes: &[u8]) -> String {
+    primitives::hash::hash(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// Limb `b` of the test claim's value.
@@ -176,12 +179,6 @@ fn a_malformed_claim_does_not_decode() {
 /// inputs.
 #[test]
 fn the_bytes_are_pinned() {
-    let hex = |bytes: &[u8]| -> String {
-        primitives::hash::hash(bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
-    };
     let samples: Vec<u8> = (ood_point(16, &Digest([0; DIGEST_BYTES])).iter())
         .flat_map(|x| x.to_bytes())
         .collect();
@@ -229,13 +226,6 @@ fn a_zero_knowledge_opening_claims_the_data() {
     assert!(zk::open(zk::commit(&data, &mut rng), &in_k).is_none());
     assert!(zk::prove(&data, &in_k, &mut rng).is_none());
     assert!(zk::prove(&data, &p, &mut rng).is_some_and(|(claim, proof)| verify(&claim, &proof)));
-}
-
-fn hex(bytes: &[u8]) -> String {
-    primitives::hash::hash(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// The digests of the commitment, of the claim and of the proof of random words of `2^n` at a random point, plain
@@ -363,257 +353,4 @@ fn the_bytes_are_pinned_at_each_size() {
 fn the_bytes_are_pinned_at_large_sizes() {
     check(false, &PLAIN_LARGE);
     check(true, &ZK_LARGE);
-}
-
-/// A commitment to the leading lanes of a table is the commitment to the table with its zeros written out, and so are
-/// its openings, which verify.
-#[test]
-fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
-    let n = 17;
-    let lane = 1usize << (n - 6);
-    for lanes in [1usize, 5, 40, 63] {
-        let mut rng = StdRng::seed_from_u64(31 + lanes as u64);
-        let leading = words(n, &mut rng)[..lanes * lane].to_vec();
-        let mut table = leading.clone();
-        table.resize(1 << n, F64::ZERO);
-        let point = point(n, &mut rng);
-        let (short, full) = (commit_leading(leading.clone(), n), commit(table.clone()));
-        assert!(short.words() == leading && full.words() == table, "{lanes} lanes");
-        assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
-        let (claim, proof) = open(short, &point);
-        assert!(verify(&claim, &proof), "{lanes} lanes");
-        assert_eq!((claim, proof), open(&full, &point), "{lanes} lanes");
-        assert_eq!(full.into_words(), table, "{lanes} lanes");
-    }
-}
-
-/// A commitment told its lanes' shapes, or asked to keep no codeword, in one piece a coset or several, is the plain one,
-/// and so are its openings, which verify: zero lanes, sparse lanes of several periods, offsets and runs, some wrapping past their period, in runs of
-/// eight lanes that share a shape and alone.
-#[test]
-fn lane_shapes_leave_the_bytes_unchanged() {
-    let n = 20;
-    let lane = 1usize << (n - 6);
-    fn sparse(log_period: u32, offset: usize) -> LaneShape {
-        run(log_period, offset, 1)
-    }
-    fn run(log_period: u32, offset: usize, len: usize) -> LaneShape {
-        LaneShape::Sparse {
-            log_period,
-            offset,
-            len,
-        }
-    }
-    type Layout = (usize, fn(usize) -> LaneShape);
-    let layouts: [Layout; 5] = [
-        (64, |l| match l {
-            ..24 => LaneShape::Dense,
-            24..60 => sparse(8, l % 256),
-            _ => LaneShape::Zero,
-        }),
-        (40, |l| {
-            [
-                LaneShape::Zero,
-                sparse(3, 5),
-                sparse(12, 4095),
-                sparse(1, 0),
-                LaneShape::Dense,
-            ][l / 8]
-        }),
-        (37, |l| {
-            [
-                LaneShape::Zero,
-                sparse(0, 0),
-                sparse(4, l % 16),
-                sparse(15, 3),
-                sparse(14, l),
-            ][l % 5]
-        }),
-        (50, |l| {
-            [
-                run(4, 14, 3),
-                run(8, l, 2 + l % 7),
-                run(10, 1000, 64),
-                run(12, 7, 100),
-                run(3, 2, 5),
-            ][l % 5]
-        }),
-        (64, |l| match l {
-            ..13 => run(16, 3000 * l, 4096),
-            13..49 => sparse(10, l),
-            49..53 => LaneShape::Zero,
-            _ => LaneShape::Dense,
-        }),
-    ];
-    for (k, (lanes, shape)) in layouts.into_iter().enumerate() {
-        let shapes: Vec<LaneShape> = (0..lanes).map(shape).collect();
-        let mut rng = StdRng::seed_from_u64(61 + k as u64);
-        let words: Vec<F64> = (0..shapes.len() * lane)
-            .map(|i| {
-                if shapes[i / lane].allows(i % lane) {
-                    rng.random()
-                } else {
-                    F64::ZERO
-                }
-            })
-            .collect();
-        let points = [point(n, &mut rng), point(n, &mut rng)];
-        let plain = commit_leading(words.clone(), n);
-        let want = open_many(&plain, &points);
-        assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "layout {k}");
-        for (shapes, keep_codeword, parts) in [
-            (&shapes[..], true, 1),
-            (&shapes[..], false, 1),
-            (&[][..], false, 1),
-            (&shapes[..], false, 4),
-            (&[][..], false, 1 << 10),
-        ] {
-            let options = CommitOptions {
-                shapes,
-                keep_codeword,
-                parts,
-            };
-            let context = format!(
-                "layout {k}, {} shapes, keep {keep_codeword}, {parts} parts",
-                shapes.len()
-            );
-            let committed = commit_leading_with(words.clone(), n, &options);
-            assert_eq!(committed.commitment(), plain.commitment(), "{context}");
-            assert_eq!(open_many(&committed, &points), want, "{context}");
-            assert_eq!(open(committed, &points[1]), want[1], "{context}");
-        }
-    }
-}
-
-/// A commitment opened by reference stays whole for the next opening, and an opening by reference is the one by value.
-#[test]
-fn a_commitment_opens_again_by_reference() {
-    let mut rng = StdRng::seed_from_u64(41);
-    let committed = commit(words(17, &mut rng));
-    let points = [point(17, &mut rng), point(17, &mut rng)];
-    let openings: Vec<_> = points.iter().map(|p| open(&committed, p)).collect();
-    for (claim, proof) in &openings {
-        assert!(verify(claim, proof));
-        assert_eq!(claim.commitment, committed.commitment());
-    }
-    assert_ne!(openings[0].1, openings[1].1);
-    assert_eq!(open(&committed, &points[0]), openings[0]);
-    assert_eq!(open(committed, &points[0]), openings[0]);
-}
-
-/// A commitment to leading lanes opens by reference and by `open_many` as the zero-extended table does, with each
-/// opening's rows padded by the zeros the proof carries.
-#[test]
-fn leading_lanes_open_by_reference_as_the_table() {
-    let n = 17;
-    let lane = 1usize << (n - 6);
-    let mut rng = StdRng::seed_from_u64(71);
-    let leading = words(n, &mut rng)[..5 * lane].to_vec();
-    let mut table = leading.clone();
-    table.resize(1 << n, F64::ZERO);
-    let points: Vec<Vec<E>> = (0..3).map(|_| point(n, &mut rng)).collect();
-    // Each opening alone, by value, of the table's own commitment.
-    let alone: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
-    let short = commit_leading(leading, n);
-    assert_eq!(open(&short, &points[0]), alone[0]);
-    assert_eq!(open_many(&short, &points), alone);
-}
-
-/// An opening by reference at a rate above `1/2` is the opening by value, and verifies.
-#[test]
-fn a_commitment_at_a_lower_rate_opens_by_reference() {
-    let n = 17;
-    for log_inv_rate in 2..=4 {
-        let mut rng = StdRng::seed_from_u64(81 + log_inv_rate as u64);
-        let committed = commit_at_rate(words(n, &mut rng), log_inv_rate);
-        let point = point(n, &mut rng);
-        let (claim, proof) = open(&committed, &point);
-        assert!(
-            verify_at_rate(&claim, log_inv_rate, &proof).is_ok(),
-            "rate 1/2^{log_inv_rate}"
-        );
-        assert_eq!(open(committed, &point), (claim, proof), "rate 1/2^{log_inv_rate}");
-    }
-}
-
-/// Openings by reference of one commitment from several threads at once are the openings made one after another.
-#[test]
-fn threads_open_one_commitment_at_once() {
-    let n = 17;
-    let mut rng = StdRng::seed_from_u64(91);
-    let committed = commit(words(n, &mut rng));
-    let points: Vec<Vec<E>> = (0..4).map(|_| point(n, &mut rng)).collect();
-    let together: Vec<_> = std::thread::scope(|scope| {
-        let threads: Vec<_> = points.iter().map(|p| scope.spawn(|| open(&committed, p))).collect();
-        threads.into_iter().map(|t| t.join().expect("an opening")).collect()
-    });
-    let one_by_one: Vec<_> = points.iter().map(|p| open(&committed, p)).collect();
-    assert_eq!(together, one_by_one);
-}
-
-/// An opening of a claim is the opening at its point, and verifies. Without debug assertions, a claim of a wrong value
-/// gets a proof that does not verify.
-#[test]
-fn a_claim_opens_as_its_point() {
-    let n = 17;
-    let mut rng = StdRng::seed_from_u64(101);
-    let committed = commit(words(n, &mut rng));
-    let (claim, proof) = open(&committed, &point(n, &mut rng));
-    assert_eq!(open_claim(&committed, &claim), proof);
-    if !cfg!(debug_assertions) {
-        let wrong = PcsClaim {
-            value: claim.value + E::ONE,
-            ..claim.clone()
-        };
-        assert!(!verify(&wrong, &open_claim(&committed, &wrong)));
-    }
-}
-
-/// A commitment split into its prover's state and its words opens, the words given back borrowed or owned, as the
-/// whole commitment does; the out-of-domain projection travels with the state.
-#[test]
-fn a_commitment_opens_from_its_parts() {
-    let n = 17;
-    let mut rng = StdRng::seed_from_u64(111);
-    let table = words(n, &mut rng);
-    let points: Vec<Vec<E>> = (0..2).map(|_| point(n, &mut rng)).collect();
-    let want: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
-    let (oracle, words) = commit(table).into_parts();
-    assert_eq!(oracle.open(&words, &points[0]), want[0]);
-    assert_eq!(oracle.open_many(&words, &points), want);
-    let committed = Committed::from_parts(oracle, words);
-    assert_eq!(open_many(&committed, &points), want);
-    assert_eq!(open(committed, &points[1]), want[1]);
-}
-
-/// Words of another length are refused, and with debug assertions so are other words of the same length.
-#[test]
-#[should_panic(expected = "the committed words")]
-fn a_commitment_refuses_other_words() {
-    let mut rng = StdRng::seed_from_u64(113);
-    let (oracle, mut words) = commit(words(17, &mut rng)).into_parts();
-    if cfg!(debug_assertions) {
-        words[3] += F64::ONE;
-    } else {
-        words.pop();
-    }
-    oracle.open(&words, &point(17, &mut rng));
-}
-
-/// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and
-/// it verifies.
-#[test]
-fn open_many_gives_the_proofs_of_each_opening_alone() {
-    for count in [1, 2, 3] {
-        let mut rng = StdRng::seed_from_u64(51);
-        let table = words(17, &mut rng);
-        let points: Vec<Vec<E>> = (0..count).map(|_| point(17, &mut rng)).collect();
-        let many = open_many(&commit(table.clone()), &points);
-        assert_eq!(many.len(), count);
-        for ((claim, proof), point) in many.iter().zip(&points) {
-            assert!(verify(claim, proof));
-            let alone = open(commit(table.clone()), point);
-            assert_eq!((claim, proof), (&alone.0, &alone.1), "{count} points");
-        }
-    }
 }

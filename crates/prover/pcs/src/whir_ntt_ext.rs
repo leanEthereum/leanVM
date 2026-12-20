@@ -40,7 +40,7 @@ pub(crate) fn words_mut(v: &mut [F192]) -> &mut [F64] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ntt::{AdditiveNttF64, Codeword, Keep};
+    use crate::ntt::{AdditiveNttF64, Codeword};
     use primitives::log2_strict_usize;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
@@ -101,7 +101,7 @@ mod tests {
             let mut want: Vec<F192> = msg.iter().copied().cycle().take(msg.len() << rate).collect();
             forward_scalar(&ntt, &mut want, lanes, rate);
             // Under test: the encode of the message held apart.
-            let codeword = ntt.encode_interleaved_with(words(&msg), 3 * lanes, rate, Keep::Whole, &|_, _| {});
+            let codeword = ntt.encode_interleaved_with(words(&msg), 3 * lanes, rate, false, &|_, _| {});
             let Codeword::Whole(got, _) = codeword else {
                 panic!("an encode not asked to defer keeps its codeword whole")
             };

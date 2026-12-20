@@ -49,13 +49,11 @@
 //! sumcheck's xi ranges do, so every claim carries a distinct power (the
 //! batching step of `thm:rbr`).
 
-use std::borrow::Cow;
-
 use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
-use super::whir::{Oracle, ProverData, TreeHash};
+use super::whir::{ProverData, TreeHash};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
@@ -218,126 +216,51 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&[], &stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
+        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
-    let lanes = stack.len() >> lane_vars;
-    super::whir::recursive_prover_with_prepared_basis(
-        config,
-        log_n,
-        Cow::Owned(stack),
-        initial_basis,
-        target,
-        prover_data.into(),
-        lanes,
-        None,
-        ps,
-    )
+    super::whir::recursive_prover_with_prepared_basis(config, log_n, stack, initial_basis, target, prover_data, ps)
 }
 
-/// One opening of [`open_points`]: its transcript, its claims, their batching scalars, which the caller sampled after
-/// binding the claims and their values, and each claim's projection onto the stack's lanes ([`project_claims`]).
-pub struct PointOpening<'p> {
-    pub ps: ProverState,
-    pub claims: Vec<StackClaim>,
-    pub scalars: Vec<F192>,
-    pub projections: Vec<&'p [F192]>,
-}
-
-/// Opens the stack `stack`, committed in `oracle`, in one WHIR opening on `config` for each of `openings`, with no ring
-/// switch. Each opening's transcript is the one it gives alone: several share the sweep that folds the stack's lanes.
-///
-/// `oracle` is owned, which a lone opening drops once nothing reads it, or borrowed, for another opening of the same
-/// commitment. Each opened level-0 row carries its last `carried_lanes` words: at least the lanes `stack` holds, which
-/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero. A deeper level's codeword of
-/// more than `keep_deeper` bytes is not kept where its rows can be rebuilt from its message, which is kept instead;
-/// with no `keep_deeper`, every one is kept.
-///
-/// # Panics
-///
-/// If an opening has more than [`MAX_STACKED_CLAIMS`] claims, a claim outside the stack, or not one scalar and one
-/// projection per claim.
+/// Open the stack `stack`, committed in `prover_data`, at the point `claims`, batched with `scalars`, in one WHIR
+/// opening on `config`, with no ring switch: the caller has sampled the scalars after binding the claims and their
+/// values.
 ///
 /// # Errors
 ///
-/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
-pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
+/// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub fn open_points<const N: usize, H: TreeHash<N>>(
+    ps: &mut ProverState,
     config: &WhirConfig,
-    oracle: impl Into<Oracle<'a, N, H>>,
-    stack: impl Into<Cow<'a, [F64]>>,
-    carried_lanes: usize,
-    keep_deeper: Option<usize>,
-    openings: &mut [PointOpening<'_>],
+    prover_data: ProverData<N, H>,
+    stack: Vec<F64>,
+    claims: &[StackClaim],
+    scalars: &[F192],
 ) -> Result<(), GrindFailed> {
-    let (oracle, stack) = (oracle.into(), stack.into());
     let log_n = config.log_n;
+    assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
+    assert!(
+        claims.len() <= MAX_STACKED_CLAIMS,
+        "at most MAX_STACKED_CLAIMS stacked claims"
+    );
+    assert!(
+        claims.iter().all(|c| c.range().1 <= 1 << log_n),
+        "every claim must live inside the stack"
+    );
+    let target = claims
+        .iter()
+        .zip(scalars)
+        .map(|(claim, &scalar)| scalar * claim.value())
+        .sum();
+    let ring = RingSwitchOpen {
+        offset: 0,
+        claims: Vec::new(),
+    };
     let lane_vars = log_n - config.folds[0];
-    let ring = RingSwitchOpen {
-        offset: 0,
-        claims: Vec::new(),
-    };
-    let mut bases = Vec::with_capacity(openings.len());
-    for opening in openings.iter_mut() {
-        let PointOpening {
-            claims,
-            scalars,
-            projections,
-            ps,
-        } = opening;
-        assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
-        assert_eq!(claims.len(), projections.len(), "a projection for each claim");
-        assert!(
-            claims.len() <= MAX_STACKED_CLAIMS,
-            "at most MAX_STACKED_CLAIMS stacked claims"
-        );
-        assert!(
-            claims.iter().all(|c| c.range().1 <= 1 << log_n),
-            "every claim must live inside the stack"
-        );
-        let target = claims
-            .iter()
-            .zip(&*scalars)
-            .map(|(claim, &scalar)| scalar * claim.value())
-            .sum();
-        let known: Vec<Option<&[F192]>> = projections.iter().map(|&p| Some(p)).collect();
-        let basis = tracing::info_span!("Basis")
-            .in_scope(|| basis::initial_basis(&known, &stack, log_n, lane_vars, claims, scalars, &ring, &[]));
-        bases.push((basis, target, ps));
-    }
-    if let [_] = bases[..] {
-        let (basis, target, ps) = bases.pop().expect("one opening");
-        let prove = super::whir::recursive_prover_with_prepared_basis;
-        prove(
-            config,
-            log_n,
-            stack,
-            basis,
-            target,
-            oracle,
-            carried_lanes,
-            keep_deeper,
-            ps,
-        )
-    } else {
-        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes, keep_deeper)
-    }
-}
-
-/// The projection of each claim's weight onto each lane of `stack`, in one sweep of it: what [`PointOpening`] takes.
-/// It depends on the stack and the claim alone, so it serves every opening of them.
-pub fn project_claims(stack: &[F64], config: &WhirConfig, claims: &[StackClaim]) -> Vec<Vec<F192>> {
-    let lane_vars = config.log_n - config.folds[0];
-    let ring = RingSwitchOpen {
-        offset: 0,
-        claims: Vec::new(),
-    };
-    let ones = vec![F192::ONE; claims.len()];
-    let basis = basis::initial_basis(&[], stack, config.log_n, lane_vars, claims, &ones, &ring, &[]);
-    let rows = basis.terms.project(stack);
-    (0..claims.len())
-        .map(|c| rows.chunks_exact(claims.len()).map(|row| row[c]).collect())
-        .collect()
+    let initial_basis = tracing::info_span!("Basis")
+        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+    super::whir::recursive_prover_with_prepared_basis(config, log_n, stack, initial_basis, target, prover_data, ps)
 }
 
 // ---------------------------------------------------------------------------
@@ -455,7 +378,6 @@ mod tests {
 
                 let rings: Vec<_> = rs_outputs.iter().map(|output| output.weight.clone()).collect();
                 let projected = basis::initial_basis(
-                    &[],
                     &stack,
                     lane_vars + LANE_ROUNDS,
                     lane_vars,
@@ -464,7 +386,7 @@ mod tests {
                     &ring,
                     &rings,
                 );
-                let mut lanes = LaneRounds::new(Cow::Owned(stack.clone()), projected, lane_block);
+                let mut lanes = LaneRounds::new(stack.clone(), projected, lane_block);
                 let context =
                     format!("lane_vars={lane_vars}, lanes={lanes_count}, qkeccak_vars={qkeccak_vars}, offset={offset}");
                 // The reference: the stack and the weight coefficient by coefficient, lanes interleaved, the stack's

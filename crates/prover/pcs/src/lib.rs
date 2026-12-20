@@ -15,7 +15,3 @@ pub mod whir;
 mod whir_induce;
 mod whir_lanes;
 mod whir_ntt_ext;
-
-pub use ntt::LaneShape;
-pub use stack_open::{PointOpening, RingSwitchOpen, StackClaim, open_points, project_claims};
-pub use whir::{CommitOptions, Keccak256, Oracle, ProverData, TreeHash, commit_oracle};

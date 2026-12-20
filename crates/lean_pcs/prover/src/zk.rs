@@ -52,8 +52,7 @@ pub fn commit(data: &[F64], rng: &mut impl CryptoRng) -> Committed {
 ///
 /// # Panics
 ///
-/// If `p` does not have `n - 2` coordinates, or a grind finds no nonce below
-/// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
+/// If `p` does not have `n - 2` coordinates, or a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
 pub fn open(committed: Committed, p: &[E]) -> Option<(PcsClaim, Vec<u8>)> {
     if !hides(p) {
         return None;

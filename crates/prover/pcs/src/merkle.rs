@@ -36,10 +36,7 @@ use primitives::{cast_slice, cast_slice_mut};
 ///
 /// # Safety
 ///
-/// [`TreeHash::hash_many`] must write an initialized byte to every byte of `out` before it returns, whatever its
-/// arguments, or panic. The tree's builder hands it uninitialized digests, then reads them as bytes to hash the level
-/// above (`written_bytes`, `Nodes::climb`), copies them out of its scratch (`MerkleBuilder::absorb`) and returns the
-/// whole tree as initialized (`Nodes::assume_init`).
+/// [`TreeHash::hash_many`] writes every byte of `out` or panics: the tree reads the digests it was given to write.
 pub unsafe trait TreeHash<const N: usize>: 'static {
     /// The digest of each `len`-byte input of `data`, `N` bytes each into `out`, the sponge starting from `state`, which
     /// has absorbed whole blocks ([`primitives::hash::zero_prefix_state`]). Writes every byte of `out`.

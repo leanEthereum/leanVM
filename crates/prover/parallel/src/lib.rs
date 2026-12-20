@@ -435,7 +435,7 @@ where
 /// a kernel writing four tables at two different widths builds one of these per
 /// table and indexes them all by the same item.
 #[derive(Debug)]
-pub struct Chunks<T> {
+pub(crate) struct Chunks<T> {
     base: SendPtr<T>,
     width: usize,
     len: usize,
