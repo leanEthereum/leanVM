@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Trace.Trace
 public import Spec.Prover.Witness
 public import Batteries.Data.List.Basic
+public import ProverAsm.Model.Witness.Tables.RowEq
 import Common.FieldBridgeK
 
 /-!
@@ -31,6 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol.Verifier
 open LeanVM.Prover (Step rowIn stepRows rowsOf countReads addrsIn limbsIn readIn keccakFills
   laneK outputWordsK opTableIdx)
+open ProverAsm.Model.Witness.Tables (Op)
 
 @[expose] public section
 
@@ -175,9 +177,12 @@ def RowSet.expand (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImag
 
 /-- The step `e` the trace records is the statement's step `st`: the same `pc` (its slot), `fp`
 and instruction, the instruction the program holds at `pc`, the cells its reads count those the
-statement's reads resolve to, in order, and a `KECCAK`'s fill limbs the statement's. -/
+statement's reads resolve to, in order, and a `KECCAK`'s fill limbs the statement's. Two facts
+the walk supplies for the tables' fill (`RowRel`), about the decoded program `code` the walk runs
+(`program.prog`): `pc` lies in the program, and the cells `fp + o` the fill reads, at the
+offsets `o` of `code[pc]` (`Op.readOffsets`), lie in the final memory image's `2^κ` cells. -/
 structure Matches (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (prog : LeanIsaProgram) (st : Step) (e : Emit) : Prop where
+    (prog : LeanIsaProgram) (code : Array Op) (st : Step) (e : Emit) : Prop where
   pc : st.pc = gAt e.pc
   fp : st.fp = gAt e.fp
   slot : st.slot = e.pc.toNat
@@ -188,6 +193,8 @@ structure Matches (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImag
   fills : st.ins.opcode = .keccak →
     (K.ofLane e.fill, K.ofLane e.placed[0], K.ofLane e.placed[1], K.ofLane e.placed[2],
       K.ofLane e.placed[3]) = stepFills memIdx img st.fp st.ins
+  pcLt : e.pc.toNat < 2 ^ prog.logSize
+  inMem : ∀ o ∈ (code.getD e.pc.toNat default).readOffsets, e.fp.toNat + o < 2 ^ κ
 
 /-! ## The proof -/
 
@@ -320,9 +327,9 @@ theorem toArray_push_map {α β : Type} (l : List α) (x : α) (f : α → β) :
 
 /-- One step keeps the agreement. -/
 theorem Agrees.step {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ}
-    {prog : LeanIsaProgram} {s : Rec} {acc : LeanVM.Prover.Rows} {R S : Nat}
+    {prog : LeanIsaProgram} {code : Array Op} {s : Rec} {acc : LeanVM.Prover.Rows} {R S : Nat}
     (h : Agrees memIdx img prog s acc R S) {st : Step} {e : Emit}
-    (hm : Matches memIdx img prog st e) (hR : R + e.cells.length < 2 ^ 32)
+    (hm : Matches memIdx img prog code st e) (hR : R + e.cells.length < 2 ^ 32)
     (hS : S + 1 < 2 ^ 32) :
     Agrees memIdx img prog (s.step e) (stepRows memIdx img acc st) (R + e.cells.length)
       (S + 1) := by
@@ -440,9 +447,9 @@ theorem agrees_init (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryIm
 
 /-- Recording matching steps keeps the agreement. -/
 theorem Agrees.record {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ}
-    {prog : LeanIsaProgram} :
+    {prog : LeanIsaProgram} {code : Array Op} :
     ∀ {steps : List Step} {emits : List Emit} {s : Rec} {acc : LeanVM.Prover.Rows} {R S : Nat},
-      Agrees memIdx img prog s acc R S → List.Forall₂ (Matches memIdx img prog) steps emits →
+      Agrees memIdx img prog s acc R S → List.Forall₂ (Matches memIdx img prog code) steps emits →
       R + (emits.map (·.cells.length)).sum < 2 ^ 32 → S + emits.length < 2 ^ 32 →
       Agrees memIdx img prog (record emits s) (steps.foldl (stepRows memIdx img) acc)
         (R + (emits.map (·.cells.length)).sum) (S + emits.length)
@@ -459,8 +466,8 @@ rows the recorded rows expanded, the cells' counters (over the `2^κ` cells) and
 `2^logSize` slots) the powers of the recorded exponents; and each buffer holds its rows. The
 counters stay below `2^32 - 1`: the reads number fewer than `2^32` and so do the steps. -/
 theorem rowsOf_eq (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (prog : LeanIsaProgram) (steps : Array Step) (emits : List Emit)
-    (hm : List.Forall₂ (Matches memIdx img prog) steps.toList emits)
+    (prog : LeanIsaProgram) (code : Array Op) (steps : Array Step) (emits : List Emit)
+    (hm : List.Forall₂ (Matches memIdx img prog code) steps.toList emits)
     (hR : (emits.map (·.cells.length)).sum < 2 ^ 32) (hS : emits.length < 2 ^ 32) :
     let s := record emits
       ⟨RowSet.new, Array.replicate (2 ^ prog.logSize) 0, Array.replicate (2 ^ κ) 0⟩
