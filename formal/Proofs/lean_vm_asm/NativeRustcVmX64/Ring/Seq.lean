@@ -265,7 +265,8 @@ theorem match_tpl [Labels] {env : Env} {T : SState} {m : MachineData}
     (hw : ∀ r b sz j v t, env.regions[r]? = some (b, sz) → j < sz →
       findWrite r j T.mem = some (v, t) →
       m.dmem.get? (b + BitVec.ofNat 64 j) = some (byteOf (v.eval env) t))
-    (hknown : T.known = [] := by rfl) (hro : T.roRegions = env.roRegions := by rfl) :
+    (hknown : T.known = [] := by rfl) (hro : T.roRegions = env.roRegions := by rfl)
+    (hvregs : T.vregs = [] := by rfl) :
     Match env T m where
   regs := hregs
   flags := by
@@ -286,6 +287,10 @@ theorem match_tpl [Labels] {env : Env} {T : SState} {m : MachineData}
   outside a _ := by rw [hmem0]
   known := by rw [hknown]; intro w hw; cases hw
   roRegions := hro
+  vregs r ls h := by
+    unfold SState.vreg at h
+    rw [hvregs] at h
+    cases h
 
 variable {m0 : MachineData} {F N : Nat} {rs : List (BitVec 64 × Nat)} {wr : Nat → Bool}
 
@@ -552,13 +557,14 @@ theorem match_links [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     (hregions : ∀ (r n : Nat), T'.regions[r]? = some n → ∃ b, env'.regions[r]? = some (b, n))
     (hlab : T'.labels = []) (hbd : ∀ x n, (x, n) ∈ T'.bounds → (x.eval env').toNat < n)
     (hal : AliasesOk T' env') (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = env'.roRegions := by rfl) : Match env' T' m := by
+    (hro : T'.roRegions = env'.roRegions := by rfl) (hvregs : T'.vregs = [] := by rfl) :
+    Match env' T' m := by
   simp only [tplOk, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hokr, hokw⟩ := hok
   have hb0 : ∀ o, (Sym.ptr 0 o).eval env' = (Sym.ptr 0 o).eval env := by
     intro o
     simp only [Sym.eval, Env.base, h0]
-  refine match_tpl (hknown := hknown) (hro := hro) hmem hfl ?_ hflags hregions hlab hbd hal ?_
+  refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) hmem hfl ?_ hflags hregions hlab hbd hal ?_
   · intro r v hv
     obtain ⟨a, ha, haL⟩ := rlinks_spec hL hv
     have hk := hokr r (mem_allRegs r)
@@ -609,10 +615,11 @@ theorem Bnd.relayout [Labels] {m : MachineData} {T T' : SState}
     (hal : ∀ ret, AliasesOk T' (envS m0 m F rs' vals' ret))
     (houts : ∀ q, outsOf rs wr q → outsOf rs' wr' q)
     (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Bnd m0 F N rs' wr' T' vals' m :=
   ⟨fun ret => match_links (hB.mt ret) hok hL hLW (fun _ => rfl) rfl rfl rfl
-      (hvals ret) hflags (regions_envS hsizes) hlab (hbd ret) (hal ret) hknown hro,
+      (hvals ret) hflags (regions_envS hsizes) hlab (hbd ret) (hal ret) hknown hro hvregs,
     fun q hq => hB.same q (fun h => hq (h.elim Or.inl (fun h => Or.inr (houts q h)))),
     hB.kept⟩
 
@@ -664,12 +671,13 @@ theorem jumpStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     (cont : ∀ st, PcOk (envS m0 m F rs vals 0) x (Host.addrOf (k + ds.length)) st →
       Bnd m0 F N rs wr T' vals' st.data → Match (envS m0 m F rs vals 0) S' st.data →
       Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   have hwf := h.wf hB.kept (vals := vals) (ret := 0)
   refine exec_then hk hrun hwf (fun l hl ↦ absurd hl (hx l)) (hB.mt 0) fun st hm hpc ↦
     cont st hpc ⟨fun ret ↦ ?_, ?_, fun p hp ↦ hm.kept hwf p (hB.kept p hp)⟩ hm
-  · refine match_tpl (hknown := hknown) (hro := hro) rfl rfl (reg_link_jump hL hm (fun _ ↦ rfl) (fun _ ↦ rfl)
+  · refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) rfl rfl (reg_link_jump hL hm (fun _ ↦ rfl) (fun _ ↦ rfl)
       (fun p hp ↦ hvals 0 p (List.mem_append_left _ hp))) hfl (regions_envS hsz) hlab
       (hbd st.data ret) (hal st.data ret) ?_
     intro r b sz j v t hb hj hf
@@ -722,7 +730,8 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
       (∃ mc, Match (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec) S' mc ∧
         rspOf mc = stackBelow m0 F ∧ Q mc st.data) →
       Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   let ra := (Host.addrOf (k + ds.length)).toBitVec
   have hwf := h.wf hB.kept (vals := vals) (ret := ra)
@@ -742,7 +751,7 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     fun st' hpc' hrsp2 hqc ↦ cont st' hpc' ⟨fun ret ↦ ?_, ?_, fun p hp ↦ (hQ _ _ hqc).2.2 p (hkept p hp)⟩
       ⟨st.data, hm, hrsp, hqc⟩
   · obtain ⟨hso, hsv⟩ := hQ _ _ hqc
-    refine match_tpl (hknown := hknown) (hro := hro) rfl rfl ?_ hfl (regions_envS hsz) hlab (hbd st'.data ret) (hal st'.data ret) ?_
+    refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) rfl rfl ?_ hfl (regions_envS hsz) hlab (hbd st'.data ret) (hal st'.data ret) ?_
     · intro r v hv
       obtain ⟨a, ha, haL⟩ := rlinks_spec hL hv
       rcases regLink_spec ha with ⟨-, rfl, rfl, -⟩ | ⟨hnr, hr | ⟨i, rfl, -, hr⟩ |
