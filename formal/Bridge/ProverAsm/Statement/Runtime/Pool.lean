@@ -19,10 +19,20 @@ value to `n` (`Tiles`), each claimed by one of the `T` workers (`T` is the pool'
 run one after the other, in an order that keeps each worker's claims in index order (`Reorder`).
 The trampoline's machine contract (`JobSpec`) gives `eff`. The contract requires the claims of
 different workers to be free of data races, but for words in `A` that only atomic instructions
-access (`RaceFree`), and to commute (`Commute`). The proofs show (`ProverAsm.Runtime`) that such an
-order yields the run in index order, and per kind of call site (`fill`, `map_collect`, `chunks_mut`,
-`for_each*`, the reductions, `find_first`) that the result does not depend on the tiling, the
-workers or the order.
+access (`RaceFree`), and to commute (`CommuteUpTo`).
+
+A claim that allocates gets its blocks from the allocator, which all the workers call. The blocks
+it hands out depend on the order of the calls, so two orders of such claims end in states that
+differ in where the new blocks are, and in the pointers to them. So memory is stated up to `Same`,
+a renaming of the blocks that the allocator hands out during the dispatch (`UpToBlocks`): the
+trampoline's run is `eff` up to `Same`, concurrent claims commute up to `Same`, and the memory after
+the dispatch is the claims' run up to `Same`. For claims that do not allocate, `Same` is equality.
+
+The proofs show (`ProverAsm.Runtime`) that such an order yields the run in index order up to `Same`,
+and per kind of call site (`fill`, `map_collect`, `chunks_mut`, `for_each*`, the reductions,
+`find_first`) that the result does not depend on the tiling, the workers or the order. A call site's
+meaning of memory (its model) must not depend on where the allocator put the blocks: it is the same
+on states that `Same` relates (`DrainPost.inOrder_model`).
 
 Under Kraken's sequential semantics `drain` itself meets the contract: it claims every range on the
 dispatcher, as worker `0`. The contract is a hypothesis so that the proofs read only the contract,
@@ -80,16 +90,30 @@ def ClaimPre (S : Nat) (job : Job) (cell : BitVec 64) (c : Claim) (m : MachineDa
   reg m .rdi = job.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧
     StackOk m S ∧ WordAt m.dmem cell 8 c.worker
 
-/-- The trampoline's postcondition on a claim: memory is the claim's effect `eff c`, but for the
-scratch stack; the callee-saved registers are kept. -/
-def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (c : Claim) (m m' : MachineData) :
-    Prop :=
-  SameOutside (eff c m.dmem) m'.dmem (scratch m S) ∧ Saved m m'
+/-- The trampoline's postcondition on a claim: memory is the claim's effect `eff c` up to `Same`, but
+for the scratch stack; the callee-saved registers are kept. -/
+def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
+    (c : Claim) (m m' : MachineData) : Prop :=
+  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧ Saved m m'
 
-/-- **The trampoline's contract**, on every claim, with the effect `eff`. -/
-def JobSpec [Host] (S : Nat) (job : Job) (cell : BitVec 64) (eff : Claim → DataMem → DataMem) :
-    Prop :=
-  ∀ c, Spec job.entry (ClaimPre S job cell c) (ClaimPost S eff c)
+/-- **The trampoline's contract**, on every claim, with the effect `eff` up to `Same`. -/
+def JobSpec [Host] (S : Nat) (job : Job) (cell : BitVec 64) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) : Prop :=
+  ∀ c, Spec job.entry (ClaimPre S job cell c) (ClaimPost S eff Same c)
+
+/-- **Equal up to the allocator's choice of blocks.** `Same d d'` says that `d'` is `d` with the
+heap blocks that the allocator handed out during the dispatch moved by a bijection, and every
+pointer to them renamed; which words are pointers is the job's layout, so the job supplies `Same`.
+It is an equivalence that the claims respect, and it relates two states only if they agree outside
+the blocks handed out during the dispatch (`B d`, `B d'`) and the pointer words that may point into
+them (`P`). Equality is one (`B` and `P` empty), for claims that do not allocate. -/
+structure UpToBlocks (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
+    (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) : Prop where
+  refl : ∀ d, Same d d
+  symm : ∀ d d', Same d d' → Same d' d
+  trans : ∀ d d' d'', Same d d' → Same d' d'' → Same d d''
+  congr : ∀ c d d', Same d d' → Same (eff c d) (eff c d')
+  agree : ∀ d d', Same d d' → ∀ p, ¬ B d p → ¬ B d' p → ¬ P p → d.get? p = d'.get? p
 
 /-- The claims' footprints: a claim `c` writes only `W c`, and what it writes there depends only on
 `R c` and `W c`. Neither holds a byte of the thread-local word at `cell`: the claim reads its worker
@@ -118,6 +142,10 @@ def AtomicWords (A : BitVec 64 → Prop) : Prop :=
 /-- Concurrent claims commute. -/
 def Commute {σ : Type} (eff : Claim → σ → σ) : Prop :=
   ∀ c c', Concurrent c c' → ∀ d, eff c' (eff c d) = eff c (eff c' d)
+
+/-- Concurrent claims commute up to `Same`. -/
+def CommuteUpTo {σ : Type} (Same : σ → σ → Prop) (eff : Claim → σ → σ) : Prop :=
+  ∀ c c', Concurrent c c' → ∀ d, Same (eff c' (eff c d)) (eff c (eff c' d))
 
 /-- The label of `parallel::drain` in the pinned prover. -/
 def drainLabel : Label := "_RNvCsbEINLP2WzYj_8parallel5drain"
@@ -171,25 +199,27 @@ def DrainPre [Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m
 
 /-- `drain`'s postcondition: for some tiling of `c` to the job's task count among `T` workers and
 some order of its claims that keeps each worker's claims in index order, memory is the claims'
-effects in that order, but for the scratch stack and the pool's counter; the callee-saved registers
-are kept. -/
+effects in that order up to `Same`, but for the scratch stack and the pool's counter; the
+callee-saved registers are kept. -/
 def DrainPost (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
-    (m m' : MachineData) : Prop :=
+    (Same : DataMem → DataMem → Prop) (m m' : MachineData) : Prop :=
   let p := reg m .rdi
-  (∃ cs π, Tiles T c job.tasks cs ∧ Reorder cs π ∧
-    SameOutside (runClaims eff π m.dmem) m'.dmem
+  (∃ cs π d, Tiles T c job.tasks cs ∧ Reorder cs π ∧ Same d (runClaims eff π m.dmem) ∧
+    SameOutside d m'.dmem
       (fun q ↦ scratch m (S + drainFrame) q ∨ InRange (p + BitVec.ofNat 64 poolCounter) 8 q)) ∧
     Saved m m'
 
 /-- **The pool's dispatch contract**: for every job whose trampoline meets its contract with an
-effect confined to footprints that are free of data races between concurrent claims but for atomic
-words, and whose concurrent claims commute, `drain` meets `DrainPre` and `DrainPost`. -/
+effect up to a renaming of the blocks it allocates, confined to footprints that are free of data
+races between concurrent claims but for atomic words, and whose concurrent claims commute up to
+that renaming, `drain` meets `DrainPre` and `DrainPost`. -/
 def DrainSpec [Host] (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop),
-    JobSpec S job cell eff → Confined eff W R cell → RaceFree W R A → AtomicWords A →
-      Commute eff →
-      Spec (label drainLabel) (DrainPre S T job cell c w0) (DrainPost S T job c eff)
+    UpToBlocks eff Same B P → JobSpec S job cell eff Same → Confined eff W R cell →
+      RaceFree W R A → AtomicWords A → CommuteUpTo Same eff →
+      Spec (label drainLabel) (DrainPre S T job cell c w0) (DrainPost S T job c eff Same)
 
 /-- The byte size of `Pool`. -/
 def poolBytes : Nat := 640

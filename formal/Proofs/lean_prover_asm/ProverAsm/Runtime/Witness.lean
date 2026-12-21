@@ -213,13 +213,37 @@ theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 := by
     (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
     (change WordAt poolMem _ _ _; unfold poolMem; word_at)
 
-/-- A job's hypotheses hold together: the effect that writes nothing. -/
+/-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
+renaming. -/
 theorem jobHyps :
-    Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+    UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+      Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
-      AtomicWords (fun _ ↦ False) ∧ Commute (σ := DataMem) (fun _ d ↦ d) :=
-  ⟨⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
+      AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
+  ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
+
+/-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
+at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims
+of the effect that writes nothing respect it, and it is not equality. -/
+def sameBlock (d d' : DataMem) : Prop :=
+  ∀ p, ¬ InRange 0x9000#64 8 p → ¬ InRange 0xA000#64 8 p → d.get? p = d'.get? p
+
+theorem upToBlock :
+    UpToBlocks (fun _ d ↦ d) sameBlock (fun _ p ↦ InRange 0x9000#64 8 p ∨ InRange 0xA000#64 8 p)
+      (fun _ ↦ False) :=
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ h p h1 h2 ↦ (h p h1 h2).symm,
+    fun _ _ _ h h' p h1 h2 ↦ (h p h1 h2).trans (h' p h1 h2), fun _ _ _ h ↦ h,
+    fun _ _ h p h1 _ _ ↦ h p (fun h' ↦ h1 (.inl h')) (fun h' ↦ h1 (.inr h'))⟩
+
+theorem sameBlock_ne : ¬ ∀ d d', sameBlock d d' → d = d' := by
+  intro h
+  have := congrArg (·.get? 0x9000#64) (h (store ∅ 0x9000#64 1 1) ∅ (fun p h1 _ ↦ by
+    rw [get?_store_out (n := 1) (by decide)
+      (fun h' ↦ h1 (by simp only [InRange] at h' ⊢; omega))]))
+  rw [get?_store_in (by decide) (by decide), Std.ExtHashMap.get?_eq_getElem?,
+    Std.ExtHashMap.getElem?_empty] at this
+  exact absurd this (by decide)
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
 theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by
@@ -254,8 +278,10 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
 environment), outside the stack and the counter. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) m1 { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
-  intro ⟨⟨cs, π, _, _, hs⟩, _⟩
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq m1
+      { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
+  intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
+  subst hd
   have e := hs 0x5000#64 (by
     change ¬ ((0x5000#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
         16 + drainFrame ∨
