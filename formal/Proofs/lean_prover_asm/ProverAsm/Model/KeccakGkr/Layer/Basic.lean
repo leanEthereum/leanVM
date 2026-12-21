@@ -3,13 +3,16 @@ module
 public import Spec.Prover.KeccakLayer
 public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 public import Mathlib.Tactic.Ring
+public import Mathlib.Algebra.CharP.Two
 
 /-!
 # Loops, scripts and coefficient lists
 
 The facts about the statement's prover vocabulary that the model's equivalence uses:
 
+* `ring2`: `ring` in characteristic two;
 * `sumRange_eq`: the loop is the sum;
 * `Script.bind_assoc`, `Script.bind_ret`: scripts are a monad;
 * `getD_addCoeffs`, `sumCoeffs_four`: coefficient lists add entrywise;
@@ -21,6 +24,21 @@ namespace ProverAsm.Model.KeccakGkr.Layer
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
 
 @[expose] public section
+
+/-! ## Characteristic two -/
+
+theorem mul_two_eq_zero (x : E) : x * 2 = 0 := by rw [mul_two]; exact CharTwo.add_self_eq_zero x
+
+theorem add_self_E (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
+
+/-- `ring` in characteristic two: normalize, drop the terms with an even coefficient, normalize
+again. -/
+macro "ring2" : tactic =>
+  `(tactic| first
+    | ring1
+    | (ring_nf
+       simp only [mul_two_eq_zero, add_zero, zero_add]
+       try ring_nf))
 
 /-- The loop is the sum. -/
 theorem sumRange_eq (n : ℕ) (f : ℕ → E) : sumRange n f = ∑ i ∈ Finset.range n, f i := by
@@ -39,6 +57,10 @@ theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (d : α) :
 theorem getD_ofFn_lt {α : Type} {n : ℕ} (f : Fin n → α) {i : ℕ} (h : i < n) (d : α) :
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
   rw [getD_ofFn, dite_eq_left h]
+
+/-- An entry past the end of an array is the default. -/
+theorem getD_of_le {α : Type} (a : Array α) {i : ℕ} (h : a.size ≤ i) (d : α) : a.getD i d = d := by
+  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 
 /-! ## Scripts -/
 
