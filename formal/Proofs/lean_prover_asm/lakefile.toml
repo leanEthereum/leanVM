@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrWitness"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
+# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrWitness"
+globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
