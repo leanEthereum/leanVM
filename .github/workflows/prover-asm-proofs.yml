@@ -134,45 +134,16 @@ jobs:
         if: inputs.targets == ''
         working-directory: formal/Proofs/lean_prover_asm
         run: lake env bash ../../tools/fast-check.sh .
-      # Every declaration of every module of the trees `NativeProver`, `NativeRustcProver{X64,Arm}`,
-      # `ProverAsm.Transcript` and `ProverAsm.Witness`, and of `Bridge`'s `Bridge.NativeRustcProver{X64,Arm}` and
-      # `Bridge.ProverAsm` (`ROOT.*`), the root theorems and the witnesses among them, depends on Lean's three standard
-      # axioms at most, as `check-all.sh` checks it. Kraken's x86-64 and AArch64 modules cannot be loaded together, so
-      # each architecture has its own run. The models' end lemmas and `heavy_decide`'s test, also on `native_decide`'s
-      # auxiliary axioms (`--allow-native`): `heavy_decide` is `native_decide` in development mode. With `targets`,
-      # every declaration of the built model libraries, with `--allow-native`.
+      # `check-all.sh`'s declaration lists (`run/axioms.sh`), in development mode: the transcript's root theorems,
+      # contracts and witnesses, a run per architecture, and the models' end lemmas and `heavy_decide`'s test, with
+      # `native_decide`'s auxiliary axioms allowed. With `targets`, every declaration of the built model libraries.
       - name: Check the axiom footprint
-        working-directory: formal
+        working-directory: formal/Proofs/lean_prover_asm
         env:
           TARGETS: ${{ inputs.targets }}
         run: |
-          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
-          footprint() {
-            local native=()
-            if [ "$1" = --allow-native ]; then native=(--allow-native); shift; fi
-            local dir=$1 modules=$2; shift 2
-            (cd "$dir" && lake env bash ../../tools/axiom-footprint.sh "${native[@]}" "$dir" "$modules" "$@")
-          }
-          if [ -n "$TARGETS" ]; then
-            dirs=() roots=()
-            for lib in $TARGETS; do
-              dirs+=("ProverAsm/Model/${lib#ProverAsmModel}")
-              roots+=("ProverAsm.Model.${lib#ProverAsmModel}.*")
-            done
-            footprint --allow-native Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE "${dirs[@]}")" "${roots[@]}"
-            exit 0
-          fi
-          footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm) $(modules_in . Arm Bridge/NativeRustcProverX64 Bridge/ProverAsm)" \
-            'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverX64.*' 'Bridge.ProverAsm.*'
-          footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm) $(modules_in . X64 Bridge/NativeRustcProverArm Bridge/ProverAsm)" \
-            'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverArm.*' 'Bridge.ProverAsm.*'
-          footprint --allow-native Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model) ProverAsm.HeavyTest" \
-            ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
-            ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
-            ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
-            ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
-            ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
-            ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels heavy_decide_sum heavy_decide_ne
+          read -ra targets <<< "$TARGETS"
+          run/axioms.sh "${targets[@]}"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
         run: python3 -I formal/tools/lakefile-scan.py formal

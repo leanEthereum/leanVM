@@ -70,30 +70,14 @@ jobs:
           (cd formal/Bridge && lake build)
           python3 -I formal/lake-build.py formal/Proofs/lean_prover_asm --kernel-checks --keep-going 2>&1 \
             | tee "$RUNNER_TEMP/build.log"
-      # `prover-asm-proofs.yml`'s declarations (`check-all.sh`'s), from the kernel-mode build
-      # (`lake -f .lake/lakefile.kernel.toml`), all without `--allow-native`: each depends on Lean's three standard
-      # axioms at most.
+      # `check-all.sh`'s declaration lists (`run/axioms.sh --kernel`), from the kernel-mode build, none with
+      # `native_decide`'s auxiliary axioms allowed: each depends on Lean's three standard axioms at most.
       - name: Check the axiom footprint, without native_decide's axioms
         id: footprint
         if: steps.build.outcome == 'success'
-        working-directory: formal
+        working-directory: formal/Proofs/lean_prover_asm
         shell: bash
-        run: |
-          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
-          footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake -f .lake/lakefile.kernel.toml env bash ../../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
-          {
-            footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm) $(modules_in . Arm Bridge/NativeRustcProverX64 Bridge/ProverAsm)" \
-              'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverX64.*' 'Bridge.ProverAsm.*'
-            footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm) $(modules_in . X64 Bridge/NativeRustcProverArm Bridge/ProverAsm)" \
-              'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverArm.*' 'Bridge.ProverAsm.*'
-            footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model) ProverAsm.HeavyTest" \
-              ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
-              ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
-              ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
-              ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
-              ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
-              ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels heavy_decide_sum heavy_decide_ne
-          } 2>&1 | tee "$RUNNER_TEMP/footprint.log"
+        run: run/axioms.sh --kernel 2>&1 | tee "$RUNNER_TEMP/footprint.log"
       # The modules that failed with their errors, the footprint's failure, and the slowest modules of the run.
       - name: Report
         if: always()
