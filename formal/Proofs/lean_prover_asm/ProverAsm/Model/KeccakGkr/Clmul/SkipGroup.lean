@@ -38,6 +38,14 @@ theorem foldl_range_sum {σ M : Type} [AddCommMonoid M] (F : σ → M) (step : �
     obtain ⟨h3, h4⟩ := hstep _ n (by omega) h1
     exact ⟨h3, by rw [h4, h2, add_assoc]⟩
 
+/-- A sum over `c·n` indices, by block of `c` and index in the block. -/
+theorem sum_range_mul_split {M : Type} [AddCommMonoid M] (f : ℕ → M) (c n : ℕ) :
+    ∑ z ∈ Finset.range (c * n), f z = ∑ zs ∈ Finset.range n, ∑ s ∈ Finset.range c, f (c * zs + s) := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [show c * (n + 1) = c * n + c by ring, Finset.sum_range_add, ih,
+      Finset.sum_range_succ (fun zs ↦ ∑ s ∈ Finset.range c, f (c * zs + s)) n]
+
 /-- A fold of updates at keys, each adding `c o` to `F` at its key. -/
 theorem foldl_update_sum {γ R M : Type} [AddCommMonoid M] (F : R → M) (key : γ → ℕ)
     (g : γ → R → R) (c : γ → M) (hg : ∀ o r, F (g o r) = F r + c o) :

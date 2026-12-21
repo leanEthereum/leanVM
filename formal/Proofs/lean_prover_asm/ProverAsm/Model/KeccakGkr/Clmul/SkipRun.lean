@@ -198,14 +198,6 @@ theorem contrib_eq (embed : (ℕ → BitVec 64) → ℕ → BitVec 32) (block : 
     toPoly_lo_clmul (hlt _) (hlt _)]
   ring
 
-/-- A sum over `4 n` slices, by slice group and slice. -/
-theorem sum_range_four_mul {M : Type} [AddCommMonoid M] (f : ℕ → M) (n : ℕ) :
-    ∑ z ∈ Finset.range (4 * n), f z = ∑ zs ∈ Finset.range n, ∑ s ∈ Finset.range 4, f (4 * zs + s) := by
-  induction n with
-  | zero => simp
-  | succ n ih => rw [show 4 * (n + 1) = 4 * n + 4 by ring, Finset.sum_range_add, ih,
-      Finset.sum_range_succ (fun zs ↦ ∑ s ∈ Finset.range 4, f (4 * zs + s)) n]
-
 /-- A run of `n > 0` words has degree below `64 n`. -/
 theorem natDegree_wordsPoly_lt {n : ℕ} (hn : 0 < n) (f : ℕ → BitVec 64) :
     (wordsPoly n f).natDegree < 64 * n := by
@@ -250,7 +242,7 @@ theorem get_run (embed : (ℕ → BitVec 64) → ℕ → BitVec 32) (block : ℕ
     change accPoly _ = _
     rw [run_accPoly, hsb]
     refine Finset.sum_congr rfl fun r hr ↦ ?_
-    rw [show Finset.range 64 = Finset.range (4 * 16) from rfl, sum_range_four_mul]
+    rw [show Finset.range 64 = Finset.range (4 * 16) from rfl, sum_range_mul_split]
     refine Finset.sum_congr rfl fun zs hzs ↦ ?_
     rw [sum_slot_eq _ hh0 hi0,
       contrib_eq embed block ws hws (Finset.mem_range.1 hr) (Finset.mem_range.1 hzs) hh0 hi0]
