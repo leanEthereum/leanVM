@@ -96,12 +96,20 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
 /// codewords.
 #[cfg(feature = "std")]
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
+    /// Counters hashed at once.
+    const BATCH: usize = 64;
+    const _: () = assert!(MAX_ATTEMPTS.is_multiple_of(BATCH as u64));
     let pk_seed = &sk.pk_seed;
-    let mut input = encoding_input(pk_seed, key, message, 0);
-    let (c, x) = (0..MAX_ATTEMPTS).find_map(|c| {
-        let c = c as u32;
-        input[PREFIX_LEN + N..].copy_from_slice(&c.to_be_bytes());
-        codeword(&keccak256::hash(&input)).map(|x| (c, x))
+    let mut inputs = [encoding_input(pk_seed, key, message, 0); BATCH];
+    let mut encodings = [[0; keccak256::OUT_LEN]; BATCH];
+    let (c, x) = (0..MAX_ATTEMPTS).step_by(BATCH).find_map(|first| {
+        for (c, input) in (first..).zip(&mut inputs) {
+            input[PREFIX_LEN + N..].copy_from_slice(&(c as u32).to_be_bytes());
+        }
+        keccak256::hash_many(inputs.as_flattened(), ENCODING_INPUT_LEN, encodings.as_flattened_mut());
+        (first..)
+            .zip(&encodings)
+            .find_map(|(c, e)| Some((c as u32, codeword(e)?)))
     })?;
     Some((c, wots_open(sk, key, &x)))
 }
