@@ -96,9 +96,11 @@ jobs:
             !formal/Proofs/lean_prover_asm/.lake/packages/mathlib/.lake
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build
+            formal/Proofs/common/.lake/build
+            formal/Security/.lake/build
             formal/Bridge/.lake
-          key: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_prover_asm/lean-toolchain', 'formal/Proofs/lean_prover_asm/lake-manifest.json', 'formal/Proofs/lean_prover_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Proofs/lean_prover_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
-          restore-keys: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_prover_asm/lean-toolchain', 'formal/Proofs/lean_prover_asm/lake-manifest.json', 'formal/Proofs/lean_prover_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
+          key: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_prover_asm/lean-toolchain', 'formal/Proofs/lean_prover_asm/lake-manifest.json', 'formal/Proofs/lean_prover_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml', 'formal/Proofs/common/lakefile.toml', 'formal/Security/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Proofs/lean_prover_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean', 'formal/Proofs/common/**/*.lean', 'formal/Security/**/*.lean') }}
+          restore-keys: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_prover_asm/lean-toolchain', 'formal/Proofs/lean_prover_asm/lake-manifest.json', 'formal/Proofs/lean_prover_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml', 'formal/Proofs/common/lakefile.toml', 'formal/Security/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Proofs/lean_prover_asm
@@ -219,5 +221,7 @@ jobs:
             !formal/Proofs/lean_prover_asm/.lake/packages/mathlib/.lake
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build
+            formal/Proofs/common/.lake/build
+            formal/Security/.lake/build
             formal/Bridge/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
