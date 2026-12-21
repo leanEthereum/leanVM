@@ -19,6 +19,8 @@ import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Algebra.Order.BigOperators.Group.List
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The columns' logs, from the placement and the stack's log
@@ -95,14 +97,14 @@ below `25` (dispatched as `kb[7]·g^6`). -/
 def kbBound (i : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 25].getD i 0
 
 /-- What the placement and the size check give of the base: the table logs `hs`, the memory's log
-at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_total` (`334`),
-`col_offsets` (`335`) and `g^m` (`336`). -/
+at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_total` (`337`),
+`col_offsets` (`338`) and `g^m` (`339`). -/
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = Tables.nTables ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 31) ∧
     hs.getD 5 0 ≤ 24 ∧
-    ∃ off, σ (.n 334) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
-      σ (.n 335) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
-      σ (.n 336) = gen ^ max 16 (log2Ceil
+    ∃ off, σ (.n (val% «verify_sub» "g_total")) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
+      σ (.n (val% «verify_sub» "col_offsets")) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
+      σ (.n (val% «verify_sub» "gmv")) = gen ^ max 16 (log2Ceil
         (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ∧
       max 16 (log2Ceil (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ≤ 30
 
@@ -120,9 +122,9 @@ theorem colKappa_probe :
 `g^τ_t`, and the stack at most `2^30` puts every committed column's log below `31`. -/
 theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hcp : Tables.certify_placement_Spec rd)
-    (hexp : ExpTables rd (σ (.n 4)))
+    (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares"))))
     {logMem : ℕ} {ds : List E} (hm : logMem ≤ 32) (hl : ds.length = Tables.nTables)
-    (hkb : ReadsAt rd (σ (.n 131)) (1 :: gen ^ logMem :: ds))
+    (hkb : ReadsAt rd (σ (.n (val% «verify_sub» "kappa_base"))) (1 :: gen ^ logMem :: ds))
     (h : Stmt.HoldsList C rd σ vsPlaceT next kret) :
     PlaceKnown rd σ logMem ds ∧ next := by
   simp only [vsPlaceT, Stmt.HoldsList, Stmt.Holds, vsCall, vsConst, vsMul, vsRange,
@@ -130,10 +132,10 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
   obtain ⟨c1, c2, e289, m290, e291, r290, hn⟩ := h
   refine ⟨?_, hn⟩
   -- the placement
-  have hsq : ReadsAt rd (σ (.n 4)) Tables.gSquaresList := fun k hk ↦ by
+  have hsq : ReadsAt rd (σ (.n (val% «verify_sub» "g_squares"))) Tables.gSquaresList := fun k hk ↦ by
     simp only [Tables.gSquaresList, List.length_map, List.length_range] at hk
     simpa [Tables.gSquaresList] using hexp.1 k hk
-  have hrk : ReadsAt rd (σ (.n 4) * gen ^ 178) Tables.rankKeysList := fun k hk ↦ by
+  have hrk : ReadsAt rd (σ (.n (val% «verify_sub» "g_squares")) * gen ^ 178) Tables.rankKeysList := fun k hk ↦ by
     simp only [Tables.rankKeysList, List.length_map, List.length_range] at hk
     rw [loadHolds_mul_gen_pow]
     simpa [Tables.rankKeysList] using hexp.2.2.1 k hk
@@ -226,10 +228,10 @@ theorem vsT_pre : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT 
 `kappa_base`'s entries below `kbBound`, from the body's first `vsKbAt` statements. -/
 theorem vsKnown_of {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
     (hrd : rd = L.read) (hcp : Tables.certify_placement_Spec rd)
-    (σ : Val) (hexp : ExpTables rd (σ (.n 4)))
+    (σ : Val) (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares"))))
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
-    ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n 131)) i (ofK (addressOfIndex e)) := by
+    ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n (val% «verify_sub» "kappa_base"))) i (ofK (addressOfIndex e)) := by
   have hκ : κ ≤ 32 := h32.trans (by decide)
   have hκ6 : 6 ≤ κ := by
     have hm := mem_size hκ L (n := 34) (by norm_num) fun j hj ↦ ⟨_, hrd ▸ hexp.1 j hj⟩

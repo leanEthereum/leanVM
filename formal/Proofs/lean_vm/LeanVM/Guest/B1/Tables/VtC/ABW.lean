@@ -79,10 +79,10 @@ set_option maxRecDepth 100000 in
 theorem vt_allocSz : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2) =
     ([.inl 24, .inl 24, .inl 24, .inl 24] : List (ℕ ⊕ V)) ++
       ((List.range 6).flatMap fun t ↦ ([.inr (.n (vtShV t + 10)), .inr (.n (vtShV t + 14))] : List (ℕ ⊕ V))) ++
-      ([.inr (.n (val% «verify_tables» "g_bus_mu")), .inl 165, .inr (.n (val% «verify_tables» "offset_bits@1~0")),
+      ([.inr (.n (val% «verify_tables» "g_bus_mu")), .inl 167, .inr (.n (val% «verify_tables» "offset_bits@1~0")),
       .inr (.n (val% «verify_tables» "offset_bits@2~0")),
       .inr (.n (val% «verify_tables» "offset_bits@3~0"))] : List (ℕ ⊕ V)) ++
-      List.replicate 104 (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
+      List.replicate 105 (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
   decide +kernel
 
 section
@@ -249,15 +249,14 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   have t := vtAB_terms h
   rw [hx] at t
   simp only [List.getD_cons_zero, List.getD_cons_succ] at t
-  have hfin : (termsPure ((powers (σh (.n (val% «verify_tables» "challenge@2"))) 5).take 2) ((powers (σh (.n
-      (val% «verify_tables» "challenge@2"))) 5).drop 2)
+  have hfin : (termsPure (powers (σh (.n (val% «verify_tables» "challenge@2"))) nTrees)
       H.pts.reverse (List.zip (vtRows (tableHeightsOf H.rows)
         (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights (σh (.n (val% «verify_tables» "beta"))) H.point [σh (.n
         (val% «verify_tables» "x@1")), σh (.n (val% «verify_tables» "x@2"))]
           (σh (.n (val% «verify_tables» "x@3"))) (σh (.n (val% «verify_tables» "x@4"))) (σh (.n
           (val% «verify_tables» "x@5"))) (σh (.n (val% «verify_tables» "s46.u0.s5#0"))) (σh (.n
           (val% «verify_tables» "s46.u1.s5#0"))) (σh (.n (val% «verify_tables» "s46.u2.s5#0")))).1
-            H.point H.pts) (vtEvsT σh)) 0 0 []).1 = σh (.n (val% «verify_tables» "claim")) := by
+            H.point H.pts) (vtEvsT σh)) 0 []).1 = σh (.n (val% «verify_tables» "claim")) := by
     rw [ex, p10, x1, x2, x3, x4, x5, l0, l1, l2, hevsT, z68, et]
     exact t.symm.trans (vt_spec h).2.1
   obtain ⟨fV, hF, -, -⟩ := vtF_complete (rd := rd) (w := vtWo H B cert fs fp fps) hl H.bc hs.hbc hr hkb bP bC

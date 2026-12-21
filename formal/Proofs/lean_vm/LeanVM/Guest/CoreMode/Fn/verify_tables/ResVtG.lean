@@ -48,12 +48,12 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
     (hside : ∀ e < 24, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0))
     (hsideS : ∀ e < 24, vtGroupSide e = s → G0 ≤ e ∧ e < G0 + m) (hs : s < 3)
     (hkey : ∀ e, G0 ≤ e → e < G0 + m → KN e < 2 ^ 62 ∧
-      ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) e key ∧ key * gen ^ 165 = gen ^ KN e) :
+      ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) e key ∧ key * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e) :
     (∀ r < m, ∃ e, G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
-      σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ KN e) ∧
+      σ (.n (vtRv v0 r + 8)) * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e) ∧
     ∀ g < m, ∃ r < m, σ (.n (vtRv v0 r)) = gen ^ (G0 + g) := by
   have hrank : ∀ r < m, ∃ e, G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
-      σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ KN e := by
+      σ (.n (vtRv v0 r + 8)) * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e := by
     intro r hr
     obtain ⟨e, he, hσe⟩ := (hfacts r hr).1
     have h3 := (hfacts r hr).2.1
@@ -69,7 +69,7 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
   refine ⟨hrank, ?_⟩
   obtain ⟨o, ho⟩ := tb_exists_fun_of_forall (α := ℕ) (n := m)
     (P := fun r e ↦ G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
-      σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ KN e) hrank
+      σ (.n (vtRv v0 r + 8)) * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e) hrank
   have hstep : ∀ r, r + 1 < m → KN (o (r + 1)) < KN (o r) := fun r hr ↦ by
     obtain ⟨d, hd, hdv⟩ := (hfacts (r + 1) hr).2.2.2.2.2.2.2 (by omega)
     rw [Nat.add_sub_cancel] at hdv
@@ -113,8 +113,8 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
   obtain ⟨r, hr, hre⟩ := Finset.mem_image.mp hmem
   exact ⟨r, Finset.mem_range.mp hr, by rw [← hre]; exact (ho r (Finset.mem_range.mp hr)).2.2.1⟩
 
-/-- A key with `key·g^165 = g^K` is nonzero. -/
-theorem vt_key_ne {k : E} {K : ℕ} (h : k * gen ^ 165 = gen ^ K) : k ≠ 0 := fun h0 ↦ by
+/-- A key with `key·g^N_BLOCKS = g^K` is nonzero. -/
+theorem vt_key_ne {k : E} {K : ℕ} (h : k * gen ^ (guest_const% N_BLOCKS) = gen ^ K) : k ≠ 0 := fun h0 ↦ by
   rw [h0, zero_mul] at h
   exact Value.gen_pow_ne_zero _ h.symm
 
@@ -160,12 +160,12 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
   have hkx : ∀ k < 15, σ (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
-  have hb165 : ∀ k < 15, vtB0 k < 165 := by decide +kernel
-  have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hb165 k hk)
-  -- the groups' keys, past `g^165`
-  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * Tables.rankStride + 165 - vtB0 k < 2 ^ 62 ∧
+  have hbN : ∀ k < 15, vtB0 k < guest_const% N_BLOCKS := by decide +kernel
+  have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hbN k hk)
+  -- the groups' keys, past `g^N_BLOCKS`
+  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 k < 2 ^ 62 ∧
       ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-        key * gen ^ 165 = gen ^ (vtKap lm τ (vtB0 k) * Tables.rankStride + 165 - vtB0 k) := by
+        key * gen ^ (guest_const% N_BLOCKS) = gen ^ (vtKap lm τ (vtB0 k) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 k) := by
     intro k hk
     obtain ⟨key, rk, sz, sq, hk1, hrk1, hke, -⟩ := vt_grps h k hk
     rw [hkx k hk, loadHolds_mul_gen_pow] at hrk1
@@ -174,9 +174,9 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
     rw [loadHolds_mul_gen_pow] at r1
     have e1 := loadHolds_unique hrk1 (by rw [Nat.add_comm]; exact r1)
     simp only [rankKeysList, List.getElem_map, List.getElem_range] at e1
-    have hb := hb165 k hk
+    have hb := hbN k hk
     refine ⟨by simp only [Tables.rankStride]; omega, key, hk1, ?_⟩
-    rw [show key * gen ^ 165 = key * gen ^ vtB0 k * gen ^ (165 - vtB0 k) by
+    rw [show key * gen ^ (guest_const% N_BLOCKS) = key * gen ^ vtB0 k * gen ^ ((guest_const% N_BLOCKS) - vtB0 k) by
       rw [mul_assoc, ← pow_add, Nat.add_sub_cancel' hb.le], hke, e1, ← pow_add]
     congr 1
     simp only [Tables.rankStride]
@@ -201,11 +201,11 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
       exact vt_rank hμ Lm hrd hr0 hs
   have hS0 : ∀ e < 24, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 9 := by decide
   have hS2 : ∀ e < 24, vtGroupSide e = 2 → 18 ≤ e ∧ e < 18 + 6 := by decide
-  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * Tables.rankStride + 165 - vtB0 e) hP hsideT hS0
+  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 e) hP hsideT hS0
     (by decide) (fun e _ he ↦ by
       have := hkeyK e (by omega)
       simpa [vtGi, show e < 9 by omega] using this)
-  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * Tables.rankStride + 165 - vtB0 (e - 9)) hC
+  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 (e - 9)) hC
     hsideT hS2 (by decide) (fun e he1 he2 ↦ by
       have := hkeyK (e - 9) (by omega)
       simpa [vtGi, show ¬(e - 9 < 9) by omega, show e - 9 + 9 = e by omega] using this)

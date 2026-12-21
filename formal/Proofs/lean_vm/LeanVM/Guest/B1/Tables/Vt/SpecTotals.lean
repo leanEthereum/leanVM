@@ -494,10 +494,10 @@ open LeanVM.Protocol.EndToEnd.Complete (refSide refSide_eq refSideC sideSizes si
 section
 variable (bc : List K) (lm : ℕ) (rows : List ℕ)
 
-theorem vt_pushBlocks_length (rows : List ℕ) : (vtPushBlocks rows).length = 55 := by
+theorem vt_pushBlocks_length (rows : List ℕ) : (vtPushBlocks rows).length = 56 := by
   have := congrArg List.length (vt_push_owners rows); simpa [vtPushPadData_length] using this
 
-theorem vt_pullBlocks_length (rows : List ℕ) : (vtPullBlocks rows).length = 55 := by
+theorem vt_pullBlocks_length (rows : List ℕ) : (vtPullBlocks rows).length = 56 := by
   have := congrArg List.length (vt_pull_owners rows); simpa [vtPushPadData_length] using this
 
 theorem vt_countBlocks_length (rows : List ℕ) : (vtCountBlocks rows).length = 49 := by
@@ -560,7 +560,7 @@ theorem vt_total0 (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memo
     (h0 : blockSel (vtSizesP lm (vtHt rows)) p.length 0 p = a0)
     (h1 : blockSel (vtSizesP lm (vtHt rows)) p.length 1 p = a1)
     (h2 : blockSel (vtSizesP lm (vtHt rows)) p.length 2 p = a2)
-    (hS : ∀ i < 55, S (vtPushPadData.getD i default).2.2.1 =
+    (hS : ∀ i < 56, S (vtPushPadData.getD i default).2.2.1 =
       blockSel (vtSizesP lm (vtHt rows)) p.length (3 + i) p)
     (hpw : ∀ t < 6, paddingWeight (p.take (vtHt rows t)) (vtRw rows t) = pw t)
     (hr : rows.length = 6) :
@@ -586,7 +586,7 @@ theorem vt_total1 (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memo
     (h0 : blockSel (vtSizesP lm (vtHt rows)) p.length 0 p = a0)
     (h1 : blockSel (vtSizesP lm (vtHt rows)) p.length 1 p = a1)
     (h2 : blockSel (vtSizesP lm (vtHt rows)) p.length 2 p = a2)
-    (hS : ∀ i < 55, S (vtPushPadData.getD i default).2.2.1 =
+    (hS : ∀ i < 56, S (vtPushPadData.getD i default).2.2.1 =
       blockSel (vtSizesP lm (vtHt rows)) p.length (3 + i) p)
     (hpw : ∀ t < 6, paddingWeight (p.take (vtHt rows t)) (vtRw rows t) = pw t)
     (hr : rows.length = 6) :
@@ -660,7 +660,7 @@ theorem vt_push_count : ∀ t : Fin 6,
 /-- **Table `t`'s forms** on the three sides, at any row. -/
 theorem vt_forms (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memory : List E)
     (mf bf share tv0 tv1 tv2 : E) (S : ℕ → E)
-    (hS : ∀ i < 55, S (vtPushPadData.getD i default).2.2.1 =
+    (hS : ∀ i < 56, S (vtPushPadData.getD i default).2.2.1 =
       blockSel (vtSizesP lm (vtHt rows)) p.length (3 + i) p)
     (hSC : ∀ i < 49, S (vtCountPadData.getD i default).2.2.1 =
       blockSel (vtSizesC (vtHt rows)) p.length i p)

@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 # The honest valuation
 
 `vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
-arguments `args` (`vs_chk'`: `2141` values). `verify_sub` has no `ite` and no `assertNe`, so each
+arguments `args` (`vs_chk'`: `2144` values). `verify_sub` has no `ite` and no `assertNe`, so each
 statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
 parameters are the arguments (`vsC_param`), an allocation's, a `frameAddr`'s or a callee's value is the oracle's
 (`vs_w`). `vs_goodL`: the equations of a slice, by its position.
@@ -59,7 +59,7 @@ theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 2141 := by decide +kernel
+theorem vs_chk' : chk 6 vsEvL = some 2144 := by decide +kernel
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -109,9 +109,9 @@ def vsDefW : Stmt → List V
 
 /-- The values the oracle defines, in order: the allocations, the `frameAddr`s and the callees' returns. -/
 def vsWVars : List ℕ :=
-  [6, 25, 26, 112, 119, 120, 131, 313, 314, 334, 335, 336, 359, 360, 361, 398, 655, 658, 659, 660, 661, 662, 697,
-    698, 699, 700, 701, 702, 703, 705, 706, 707, 711, 714, 715, 716, 717, 718, 719, 981, 982, 1495, 2110, 2113, 2114,
-    2115, 2116, 2117]
+  [6, 25, 26, 112, 119, 120, 131, 316, 317, 337, 338, 339, 362, 363, 364, 401, 658, 661, 662, 663, 664, 665, 700,
+    701, 702, 703, 704, 705, 706, 708, 709, 710, 714, 717, 718, 719, 720, 721, 722, 984, 985, 1498, 2113, 2116, 2117,
+    2118, 2119, 2120]
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
 

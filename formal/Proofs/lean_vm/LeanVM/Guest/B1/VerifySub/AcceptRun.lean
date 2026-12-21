@@ -244,15 +244,14 @@ theorem noCommit_gkrPhase (depth : ℕ) : NoCommit (Tables.gkrPhase depth) := by
   refine NoCommit.bind (noCommit_gkrLayers _ _) fun _ ↦ ?_
   nc
 
-theorem noCommit_tableTerms (cP fP point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
-      (claims : List ColumnClaim), NoCommit (tableTermsClaims cP fP point rows cursor final claims)
-  | [], _, _, _ => noCommit_ret _
-  | (table, height, forms, weight) :: rest, cursor, final, claims => by
+theorem noCommit_tableTerms (fP point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E) (claims : List ColumnClaim),
+      NoCommit (tableTermsClaims fP point rows final claims)
+  | [], _, _ => noCommit_ret _
+  | (table, height, forms, weight) :: rest, final, claims => by
     unfold tableTermsClaims
     simp only [VerifierProgram.bind_eq]
-    exact NoCommit.bind (noCommit_readN _) fun _ ↦
-      noCommit_tableTerms cP fP point rest _ _ _
+    exact NoCommit.bind (noCommit_readN _) fun _ ↦ noCommit_tableTerms fP point rest _ _
 
 theorem noCommit_tablePhase (layout : Layout) (bus : BusResult) :
     NoCommit (tablePhaseClaims layout bus) := by
@@ -260,7 +259,7 @@ theorem noCommit_tablePhase (layout : Layout) (bus : BusResult) :
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_tableTerms _ _ _ _ _ _ _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_tableTerms _ _ _ _ _) fun _ ↦ ?_
   nc
 
 theorem noCommit_bytecodeShare (weights low : List E) : NoCommit (bytecodeShare weights low) := by

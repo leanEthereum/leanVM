@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vtCallKindB`: a call is neither loop, the shared tables' calls are of six arguments and no
 return, a dispatch's arms are neither, and the one conditional call is the rounds loop's
-(`vt_callKinds`); there are `127` calls (`vt_ncalls`). `vtBs`: each call's
+(`vt_callKinds`); there are `128` calls (`vt_ncalls`). `vtBs`: each call's
 bound, by its kind (`vtCallBnd`), what `vtWB` sums. Kept apart from the completeness proofs so
 that the budget reads them alone.
 -/
@@ -62,7 +62,7 @@ def vtCallKindB : Stmt → Bool
 
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel
 
-theorem vt_ncalls : (vtPre.filter callB).length = 127 := by decide +kernel
+theorem vt_ncalls : (vtPre.filter callB).length = 128 := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables

@@ -44,17 +44,13 @@ def readOod (stackLog : Nat) : VerifierProgram StackClaim := do
   let value ← VerifierProgram.readScalar
   return (fun x ↦ eqEval z x, value)
 
-/-- Step 4, the table sumcheck at the bus point: `xi`, whose `nConstraints + nTrees` powers batch
-the constraints and the bus trees; each table's point and evaluations. -/
+/-- Step 4, the table sumcheck at the bus point: `xi`, whose `nTrees` powers batch the bus trees;
+each table's point and evaluations. -/
 def tablePhase (layout : Layout) (bus : BusResult) : VerifierProgram (List (List E × List E)) := do
-  let nConstraints := (tables.map Table.nConstraints).sum
-  let nPowers := nConstraints + nTrees
   let xi ← VerifierProgram.sampleChallenge
-  let xiPowers := powers xi nPowers
-  let constraintPowers := xiPowers.take nConstraints
-  let formPowers := xiPowers.drop nConstraints
+  let formPowers := powers xi nTrees
   let target := dot formPowers bus.totals
-  tableSumcheck layout.tableLogHeights bus.forms constraintPowers formPowers bus.point target
+  tableSumcheck layout.tableLogHeights bus.forms formPowers bus.point target
 
 def tableColumnClaims (evaluations : List (List E × List E)) : List ColumnClaim :=
   (globalColumnBases.zip evaluations).flatMap fun (base, point, values) ↦

@@ -950,19 +950,19 @@ theorem map_fst_zip {α β : Type} : ∀ (a : List α) (b : List β),
 /-- The skeleton of the tables' reads. -/
 def skTables (ts : List Table) : List Op := ts.flatMap fun t ↦ List.replicate t.width Op.read
 
-theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+theorem skel_tableTermsClaims (fp pt : List E) (L : ℕ) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E)
       (claims : List Verifier.ColumnClaim), KL L claims →
       (∀ r ∈ rows, r.1 ∈ tables ∧ (r.1.opcode = opKeccak → (pt.take r.2.1).length = L)) →
-      SkelP (tableTermsClaims cp fp pt rows cursor final claims) (skTables (rows.map (·.1)))
+      SkelP (tableTermsClaims fp pt rows final claims) (skTables (rows.map (·.1)))
         fun r ↦ KL L r.2
-  | [], _, _, claims, hc, _ => SkelP.ret hc
-  | (table, height, forms, weight) :: rest, cursor, final, claims, hc, hr => by
+  | [], _, claims, hc, _ => SkelP.ret hc
+  | (table, height, forms, weight) :: rest, final, claims, hc, hr => by
     unfold tableTermsClaims
     simp only [VerifierProgram.bind_eq]
     obtain ⟨hmem, hk⟩ := hr _ List.mem_cons_self
     refine ((skel_readScalars table.width).bind fun ev hev ↦
-      skel_tableTermsClaims cp fp pt L rest _ _ _ (KL.append hc ?_)
+      skel_tableTermsClaims fp pt L rest _ _ (KL.append hc ?_)
         (fun r hr' ↦ hr r (List.mem_cons_of_mem _ hr'))).mono (by simp [skTables]) fun _ h ↦ h
     intro c hc' hcol
     obtain ⟨⟨v, col⟩, hm, rfl⟩ := List.mem_map.mp hc'
@@ -988,14 +988,14 @@ def skTableSumcheck (heights : List ℕ) : List Op :=
     skTables (tables.take (min heights.length tables.length))
 
 theorem skel_tableSumcheckClaims (heights : List ℕ) (forms : List (List Form))
-    (cp fp eqp : List E) (target : E) (hforms : forms.length = tables.length) :
-    SkelP (tableSumcheckClaims heights forms cp fp eqp target) (skTableSumcheck heights)
+    (fp eqp : List E) (target : E) (hforms : forms.length = tables.length) :
+    SkelP (tableSumcheckClaims heights forms fp eqp target) (skTableSumcheck heights)
       fun cl ↦ KL (kLen heights) cl := by
   unfold tableSumcheckClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   have hk : ∀ r : List E × E, r.1.length = (List.replicate (heights.foldl max 0) (none : Option E)).length →
-      SkelP ((tableTermsClaims cp fp r.1.reverse (List.zip tables (List.zip heights (List.zip forms
-        (tableWeights heights eqp r.1.reverse)))) 0 0 []).bind fun x ↦
+      SkelP ((tableTermsClaims fp r.1.reverse (List.zip tables (List.zip heights (List.zip forms
+        (tableWeights heights eqp r.1.reverse)))) 0 []).bind fun x ↦
           (VerifierProgram.require (x.1 = r.2)).bind fun _ ↦ VerifierProgram.ret x.2)
         (skTables (tables.take (min heights.length tables.length)))
         fun cl ↦ KL (kLen heights) cl := by
@@ -1022,7 +1022,7 @@ theorem skel_tableSumcheckClaims (heights : List ℕ) (forms : List (List Form))
       congr 2
       simp only [List.length_zip, EndToEnd.Complete.length_tableWeights, hforms]
       omega
-    exact (((skel_tableTermsClaims cp fp _ (kLen heights) _ 0 0 [] (fun _ h ↦ by simp at h)
+    exact (((skel_tableTermsClaims fp _ (kLen heights) _ 0 [] (fun _ h ↦ by simp at h)
       hrows).mono hsk fun _ h ↦ h).bind fun r' hr' ↦ (skel_require (r'.1 = r.2)).bind fun _ _ ↦
         SkelP.ret (Q := fun cl ↦ KL (kLen heights) cl) hr').mono (by simp) fun _ h ↦ h
   exact ((skel_sumcheck 4 target _).bind fun r hr ↦ hk r hr).mono
@@ -1039,7 +1039,7 @@ theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
   unfold tablePhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact (skel_sampleChallenge.bind fun _ _ ↦
-    (skel_tableSumcheckClaims _ _ _ _ _ _ hbus.1).bind fun cl hcl ↦
+    (skel_tableSumcheckClaims _ _ _ _ _ hbus.1).bind fun cl hcl ↦
       SkelP.ret (Q := fun cl ↦ KL (kLen layout.tableLogHeights) cl)
         (KL.append (KL.of_off hbus.2) hcl)).mono (by simp [skTablePhase])
     fun _ h ↦ h

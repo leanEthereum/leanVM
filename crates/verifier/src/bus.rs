@@ -14,7 +14,7 @@ use crate::{StackClaim, VerifierError, require};
 /// The trees the bus GKR batches, in its order: push, pull, then the count tree, weighing the count alone at `beta = 0`.
 pub const N_TREES: usize = 3;
 
-/// The zerocheck reads at least zeta's first two coordinates, the last layer's `y`.
+/// The table sumcheck reads at least zeta's first two coordinates, the last layer's `y`.
 const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 
 /// The batched GKR over the [`N_TREES`] trees. It reads the push and pull trees' one root, then the count root; then
@@ -44,7 +44,7 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
             require(claim == poly_eval(&products, combiner), VerifierError::GkrLayer(layer))?;
         }
 
-        // `y`: the last layer's are zeta's first coordinates, which the table sumcheck's zerocheck also reads.
+        // `y`: the last layer's are zeta's first coordinates, which the table sumcheck also reads.
         let y = transcript.samples(step);
         values = children
             .iter()
@@ -240,32 +240,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     })
 }
 
-/// Where the bus forms' xi-powers start in the table sumcheck's batch: after every table's constraints, one power each,
-/// then one power per bus tree, shared by every table. Shared, the batch's target is `sum_s xi^(base + s) * total_s`,
-/// which the verifier derives from the trees' leaf claims: a power per table would not factor through the trees'
-/// totals, and nothing would pin the tables' share of the bus.
-pub fn xi_form_base(tables: &[Table]) -> usize {
-    tables.iter().map(Table::n_constraints).sum()
-}
-
-/// The batch's xi-powers: one per constraint, then one per bus tree. The batch is degree their count less one in xi.
-pub fn n_xi_powers(tables: &[Table]) -> usize {
-    xi_form_base(tables) + N_TREES
-}
-
-/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0. For the prover
-/// and the guest: `table_sumcheck` walks the same ranges with a cursor.
-pub fn xi_offsets(tables: &[Table]) -> Vec<usize> {
-    let mut start = 0;
-    tables
-        .iter()
-        .map(|table| {
-            start += table.n_constraints();
-            start - table.n_constraints()
-        })
-        .collect()
-}
-
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
 
@@ -273,7 +247,6 @@ pub fn table_sumcheck(
     tables: &[Table],
     table_log_heights: &[usize],
     bus_forms: &[Vec<Form>],
-    constraint_powers: &[E],
     form_powers: &[E],
     equality_point: &[E],
     target: E,
@@ -298,16 +271,9 @@ pub fn table_sumcheck(
     }
     if transcript.checked() {
         let mut terminal = E::ZERO;
-        let mut cursor = 0;
-        for (((table, (_, evaluations)), forms), &weight) in tables.iter().zip(&rows).zip(bus_forms).zip(&weights) {
-            let n_constraints = table.n_constraints();
-            let summand = dot(
-                &constraint_powers[cursor..cursor + n_constraints],
-                &(table.constraints)(evaluations),
-            );
+        for (((_, evaluations), forms), &weight) in rows.iter().zip(bus_forms).zip(&weights) {
             let form_values: Vec<E> = forms.iter().map(|form| form.evaluate(evaluations)).collect();
-            terminal += weight * (summand + dot(form_powers, &form_values));
-            cursor += n_constraints;
+            terminal += weight * dot(form_powers, &form_values);
         }
         require(terminal == claim, VerifierError::TableSumcheckTerminal)?;
     }

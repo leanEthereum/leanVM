@@ -20,6 +20,8 @@ import LeanVM.Guest.B1.Fs.Message
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The honest sponge
@@ -33,8 +35,8 @@ writes, which `S.s3` carries (`sp_s3`); `ChildSegs.canon`: the same segments wit
 On the honest valuation `ς = vsσ rd w args` the body computes its `KECCAK`s' outputs, each permutation
 reading `KECCAK` cells (`sp_base`). `vs_chain`: from the arguments (the statement's and the IV's
 digests), the stream's first eleven words, the states `squeeze_point_from` and `verify_keccak`
-return and the latter's challenge (`VsSpongeIn`), the runs of the out-of-domain permutation (`343`),
-of `β` (`639`) and of `λ` (`1496`) hold `S.oodSt`, `S.s3.state` and `S.s7.perm`, the slot weights
+return and the latter's challenge (`VsSpongeIn`), the runs of the out-of-domain permutation (`346`),
+of `β` (`642`) and of `λ` (`1499`) hold `S.oodSt`, `S.s3.state` and `S.s7.perm`, the slot weights
 are `S.wb.1`, the ring map's challenges `S.rchs`, `c_table` their Frobenius coefficients
 (`VsChain`).
 -/
@@ -243,20 +245,20 @@ structure VsSpongeIn {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   hpi : (args.getD 0 0, args.getD 1 0) = digestHalves (statementDigest iv c.statement)
   hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv
   hws : ∀ k < 11, LoadHolds rd (w 25) k ((spHead S).getD k 0)
-  h361 : PtrAt rd (w 361) S.spfFs.state
-  h717 : ∃ T, capOf T = capOf S.s6.perm ∧ PtrAt rd (w 717) T
-  h719 : w 719 = S.s6.squeeze.1
+  h364 : PtrAt rd (w 364) S.spfFs.state
+  h720 : ∃ T, capOf T = capOf S.s6.perm ∧ PtrAt rd (w 720) T
+  h722 : w 722 = S.s6.squeeze.1
   hs3 : S.s3.state = S.busEnd
 
 /-- **The honest sponge's runs and challenges** on a valuation `σ`. -/
 structure VsChain {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (σ : Val) : Prop where
-  ood : (List.range 13).map (fun k ↦ σ (.n (343 + k))) = cellsList S.oodSt
-  oodCh : σ (.n 358) = challengeOf S.oodSt
-  bus : (List.range 13).map (fun k ↦ σ (.n (639 + k))) = cellsList S.s3.state
-  beta : σ (.n 654) = S.wb.2
-  lam : (List.range 13).map (fun k ↦ σ (.n (1496 + k))) = cellsList S.s7.perm
-  lamCh : σ (.n 1511) = S.s7.squeeze.1
+  ood : (List.range 13).map (fun k ↦ σ (.n (346 + k))) = cellsList S.oodSt
+  oodCh : σ (.n 361) = challengeOf S.oodSt
+  bus : (List.range 13).map (fun k ↦ σ (.n (642 + k))) = cellsList S.s3.state
+  beta : σ (.n 657) = S.wb.2
+  lam : (List.range 13).map (fun k ↦ σ (.n (1499 + k))) = cellsList S.s7.perm
+  lamCh : σ (.n 1514) = S.s7.squeeze.1
   fpw : (List.range 16).map (fun i ↦ σ (.n (vsFpwV i))) = S.wb.1
   maps : (List.range 16).map (fun i ↦ σ (.n (vsCh i))) = S.rchs
   ctab : (List.range 64).map (fun j ↦ σ (.n (vsCtabV j))) =
@@ -292,10 +294,10 @@ theorem vs_argsLimb {args : List E} {iv pi : Digest256} (hpi : (args.getD 0 0, a
 loaded states'. -/
 theorem sp_base (H : VsSpongeIn S rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
   refine vs_baseOf H.hl (vs_argsLimb H.hpi H.hiv) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
-    (fun j hj ↦ ⟨_, H.h361 j hj, sp_capLimb _ j⟩) (fun j hj ↦ ?_)
+    (fun j hj ↦ ⟨_, H.h364 j hj, sp_capLimb _ j⟩) (fun j hj ↦ ?_)
   · rw [show (8 : ℕ) = 8 + 0 from rfl, sp_head8 0 (by omega)]; exact S.hx01.1
   · rw [show (9 : ℕ) = 8 + 1 from rfl, sp_head8 1 (by omega)]; exact S.hx01.2
-  · obtain ⟨T, -, hP⟩ := H.h717
+  · obtain ⟨T, -, hP⟩ := H.h720
     exact ⟨_, hP j hj, sp_capLimb _ j⟩
 
 theorem sp_padRun (H : VsSpongeIn S rd w args) : PadRunOk ς 7 :=
@@ -310,7 +312,7 @@ theorem sp_word (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 11) :
 theorem sp_packAuto : ∀ k < 8, (fsPackT (.n (vsWv k)) (vsWv k + 1) dsObserve).all spAutoB = true := by
   decide +kernel
 
-theorem sp_oodPackAuto : (fsPackT (.n 362) 363 dsObserve).all spAutoB = true := by decide +kernel
+theorem sp_oodPackAuto : (fsPackT (.n 365) 366 dsObserve).all spAutoB = true := by decide +kernel
 
 /-- An announced word read through `fsNextT` from the stream, its cells packed. -/
 theorem sp_wordAt (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 8)
@@ -321,7 +323,7 @@ theorem sp_wordAt (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 8)
       (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ hsub s (List.mem_cons_of_mem _ hs))
         (sp_packAuto k hk) trivial)).1
 
-theorem sp_readMem {k : ℕ} (hk : k < 8) : ∀ s ∈ fsNextT (.n 25) k (vsWv k), s ∈ vsCPre := by
+theorem sp_readMem {k : ℕ} (hk : k < 8) : ∀ s ∈ fsNextT (.n (val% «verify_sub» "stream")) k (vsWv k), s ∈ vsCPre := by
   intro s hs
   have hv : vsWv k = vsRB k := by simp [vsWv, hk]
   rw [hv] at hs
@@ -341,10 +343,10 @@ theorem sp_vsWords (H : VsSpongeIn S rd w args) : vsWords ς = sizeWords S.logMe
     List.getD_append _ _ _ _ (by rw [sp_sizeWords_length]; exact hk)] at e
   simp only [vsWords, List.getElem_map, List.getElem_range, e, List.getD_eq_getElem _ _ h2]
 
-/-- **The announced words' sponge**: the run `315` is `S.s1`'s permutation, and `S.s1` waits on four
+/-- **The announced words' sponge**: the run `318` is `S.s1`'s permutation, and `S.s1` waits on four
 words. -/
 theorem sp_front (H : VsSpongeIn S rd w args) :
-    RunOf ς (vRun 315 13) S.s1.perm ∧ S.s1.pend.length = 4 := by
+    RunOf ς (vRun 318 13) S.s1.perm ∧ S.s1.pend.length = 4 := by
   have hl := H.hl
   have hb := sp_base H
   obtain ⟨-, hk, hkl, -⟩ := vsHeadT_holds (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True)
@@ -366,7 +368,7 @@ theorem sp_front (H : VsSpongeIn S rd w args) :
   rw [sp_vsWords H] at hr hp
   have hs1 : S.s1.Sim ((⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), []⟩ : Fs).absorbAll
       (sizeWords S.logMem S.rowsN S.rate) dsObserve) := S.sp_s1
-  obtain ⟨p1, z1⟩ := sp_perm hl hb (ins := vsRateOf 1 ++ vRun 71 5) (o := 315) (by simp [vsRateOf])
+  obtain ⟨p1, z1⟩ := sp_perm hl hb (ins := vsRateOf 1 ++ vRun 71 5) (o := 318) (by simp [vsRateOf])
     (vsRootsT_mem _ List.mem_cons_self)
   have r := perm_next_of (b := 63) (vsRateOf_eq hw (i := 1) (by omega)
     (fun v hv ↦ z1 v (List.mem_append_left _ hv))) hr p1
@@ -379,7 +381,7 @@ theorem sp_front (H : VsSpongeIn S rd w args) :
     simp [vsChunk, vsWords]
 
 /-- A root half read through `fsNextCellT`, its cells copied. -/
-theorem sp_halfAt (H : VsSpongeIn S rd w args) {k b : ℕ} (hk : k = 8 ∧ b = 328 ∨ k = 9 ∧ b = 331) :
+theorem sp_halfAt (H : VsSpongeIn S rd w args) {k b : ℕ} (hk : k = 8 ∧ b = 331 ∨ k = 9 ∧ b = 334) :
     HalfAt rd ς k b := by
   have hl := H.hl
   have hm : ∀ s ∈ fsNextCellT (.n 25) k b, s ∈ vsCPre := fun s hs ↦ vsRootsT_mem s (by
@@ -394,69 +396,69 @@ theorem sp_halfAt (H : VsSpongeIn S rd w args) {k b : ℕ} (hk : k = 8 ∧ b = 3
   rw [vs_w hl (by decide), ← hb', sp_word H hk11]; exact H.hws k hk11
 
 /-- **The out-of-domain permutation's run** is `S.oodSt`'s. -/
-theorem sp_oodRun (H : VsSpongeIn S rd w args) : RunOf ς (vRun 343 13) S.oodSt := by
+theorem sp_oodRun (H : VsSpongeIn S rd w args) : RunOf ς (vRun 346 13) S.oodSt := by
   have hl := H.hl
   have hb := sp_base H
   obtain ⟨ht, h4⟩ := sp_front H
-  have h1 := sp_halfAt H (k := 8) (b := 328) (Or.inl ⟨rfl, rfl⟩)
-  have h2 := sp_halfAt H (k := 9) (b := 331) (Or.inr ⟨rfl, rfl⟩)
-  obtain ⟨p, z⟩ := sp_perm hl hb (ins := rateIns 2 [.n 329, .n 330, .n 332, .n 333] 8 ++ vRun 323 5) (o := 343)
+  have h1 := sp_halfAt H (k := 8) (b := 331) (Or.inl ⟨rfl, rfl⟩)
+  have h2 := sp_halfAt H (k := 9) (b := 334) (Or.inr ⟨rfl, rfl⟩)
+  obtain ⟨p, z⟩ := sp_perm hl hb (ins := rateIns 2 [.n 332, .n 333, .n 335, .n 336] 8 ++ vRun 326 5) (o := 346)
     (by simp [rateIns]) (vsOodT_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_singleton_self _)))))))))
-  have r := perm_next_of (b := 315) (vs_rootRate (sp_padRun H) h1 h2
+  have r := perm_next_of (b := 318) (vs_rootRate (sp_padRun H) h1 h2
     (fun v hv ↦ z v (List.mem_append_left _ hv)) S.s1.perm) ht p
-  have e328 : ς (.n 328) = S.x0 := by
-    rw [show (328 : ℕ) = vsWv 8 from rfl, sp_word H (by omega), show (8 : ℕ) = 8 + 0 from rfl, sp_head8 0 (by omega)]
+  have e331 : ς (.n 331) = S.x0 := by
+    rw [show (331 : ℕ) = vsWv 8 from rfl, sp_word H (by omega), show (8 : ℕ) = 8 + 0 from rfl, sp_head8 0 (by omega)]
     rfl
-  have e331 : ς (.n 331) = S.x1 := by
-    rw [show (331 : ℕ) = vsWv 9 from rfl, sp_word H (by omega), show (9 : ℕ) = 8 + 1 from rfl, sp_head8 1 (by omega)]
+  have e334 : ς (.n 334) = S.x1 := by
+    rw [show (334 : ℕ) = vsWv 9 from rfl, sp_word H (by omega), show (9 : ℕ) = 8 + 1 from rfl, sp_head8 1 (by omega)]
     rfl
   have hsR : S.sR = vsOodFs S.s1.perm ς := by
     have h4' : S.s1.pend.length = rateScalars := h4
-    simp [ChildSegs.sR, Fs.absorb, h4', rateScalars, e328, e331]
-  show RunOf ς (vRun 343 13) S.sR.perm
+    simp [ChildSegs.sR, Fs.absorb, h4', rateScalars, e331, e334]
+  show RunOf ς (vRun 346 13) S.sR.perm
   rw [hsR]
   exact r
 
 /-- **The bus challenges' runs**: the out-of-domain value's permutation, then squeeze `i` from it, at
-`399 + 16 i`. -/
-theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun 376 13) S.busSt := by
+`402 + 16 i`. -/
+theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun 379 13) S.busSt := by
   have hl := H.hl
   have hb := sp_base H
   have hO := vsOodT_good (rd := rd) (w := w) hl
-  have hc : (vRun 371 5).map ς = capOf S.spfFs.state :=
-    sp_stLoad hO (p := 361) (b := 371)
+  have hc : (vRun 374 5).map ς = capOf S.spfFs.state :=
+    sp_stLoad hO (p := 364) (b := 374)
       (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
-      (by decide +kernel) (by rw [vs_w hl (by decide)]; exact H.h361)
-  have hn : FsPackOk ς (.n 362) 363 dsObserve :=
+      (by decide +kernel) (by rw [vs_w hl (by decide)]; exact H.h364)
+  have hn : FsPackOk ς (.n 365) 366 dsObserve :=
     ((holds_fsPackT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
       (sp_holdsAuto hl hb _ (fun s hs ↦ vsOodT_mem s (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hs))))))
         sp_oodPackAuto trivial)).1
-  obtain ⟨p, z⟩ := sp_perm hl hb (ins := rateIns 1 [.n 368, .n 370] 8 ++ vRun 371 5) (o := 376)
+  obtain ⟨p, z⟩ := sp_perm hl hb (ins := rateIns 1 [.n 371, .n 373] 8 ++ vRun 374 5) (o := 379)
     (by simp [rateIns]) (vsOodT_mem _ (List.mem_append_left _ (List.mem_append_right _
       (List.mem_singleton_self _))))
-  have e362 : ς (.n 362) = S.oodV := by
-    rw [show (362 : ℕ) = vsWv 10 from rfl, sp_word H (by omega), show (10 : ℕ) = 8 + 2 from rfl,
+  have e365 : ς (.n 365) = S.oodV := by
+    rw [show (365 : ℕ) = vsWv 10 from rfl, sp_word H (by omega), show (10 : ℕ) = 8 + 2 from rfl,
       sp_head8 2 (by omega)]
     rfl
   have hcells := fsPackT_cells hn (z _ (by simp [rateIns]))
-  have hrate : (rateIns 1 [.n 368, .n 370] 8).map ς = rateOf [(S.oodV, dsObserve)] := by
+  have hrate : (rateIns 1 [.n 371, .n 373] 8).map ς = rateOf [(S.oodV, dsObserve)] := by
     refine rateIns_words (ps := [(S.oodV, dsObserve)]) (by simp) (by simp) (sp_padRun H) (by omega) ?_
     simp only [pendCells, List.take, List.map_cons, List.map_nil, List.flatMap_cons,
       List.flatMap_nil, List.append_nil, List.length_cons, List.length_nil]
-    rw [← e362, show Keccak.scalarCells (ς (.n 362)) dsObserve = (ς (.n 368), ς (.n 370)) from hcells.symm]
+    rw [← e365, show Keccak.scalarCells (ς (.n 365)) dsObserve = (ς (.n 371), ς (.n 373)) from hcells.symm]
   exact permA_carried (by simp) (by rw [List.map_append, hrate, hc]) p
 
 theorem sp_busRuns (H : VsSpongeIn S rd w args) :
-    ∀ i < 16, RunOf ς (vRun (399 + 16 * i) 13) ((⟨S.busSt, []⟩ : Fs).squeezeN (i + 1)).2.state := by
+    ∀ i < 16, RunOf ς (vRun (402 + 16 * i) 13) ((⟨S.busSt, []⟩ : Fs).squeezeN (i + 1)).2.state := by
   have hl := H.hl
   have hb := sp_base H
-  have hc0 : (vRun 384 5).map ς = capOf S.busSt := by
-    rw [show (384 : ℕ) = 376 + 8 from rfl, ← vRun_drop8, (sp_busRun0 H).cap_eq (by simp)]
+  have hc0 : (vRun 387 5).map ς = capOf S.busSt := by
+    rw [show (387 : ℕ) = 379 + 8 from rfl, ← vRun_drop8, (sp_busRun0 H).cap_eq (by simp)]
   refine sp_sqLoop (vsZeroRate_map (sp_padRun H)) (c := fun i ↦ vsFpPrev i + 8)
-    (o := fun i ↦ 399 + 16 * i) hc0 (fun i ↦ vsFpPrev_succ i) 16 fun i hi ↦ ?_
+    (o := fun i ↦ 402 + 16 * i) hc0 (fun i ↦ vsFpPrev_succ i) 16 fun i hi ↦ ?_
   refine (sp_perm hl hb (by simp [vsZeroRate, rateIns]) (vsFpwT_mem _ ?_)).1
   rcases Nat.lt_or_ge i 15 with h | h
   · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
@@ -471,7 +473,7 @@ theorem sp_fpw (H : VsSpongeIn S rd w args) : (List.range 16).map (fun i ↦ ς 
   have hF := vsFpwT_good (rd := rd) (w := w) hl
   rw [S.bus_inv.2.1]
   -- the first weight: the out-of-domain value's permutation's challenge
-  have h391 : ς (.n 391) = challengeOf S.busSt := by
+  have h394 : ς (.n 394) = challengeOf S.busSt := by
     have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
       (sp_holdsAuto hl hb _ (fun s hs ↦ vsOodT_mem s (List.mem_append_right _ hs))
         (by simp [challengeT, spAutoB, needsSide]) trivial)).1
@@ -481,38 +483,38 @@ theorem sp_fpw (H : VsSpongeIn S rd w args) : (List.range 16).map (fun i ↦ ς 
   simp only [List.length_map, List.length_range] at h1
   simp only [List.getElem_map, List.getElem_range]
   rcases i with _ | j
-  · rw [List.getElem_cons_zero, show vsFpwV 0 = 391 from rfl, h391]
+  · rw [List.getElem_cons_zero, show vsFpwV 0 = 394 from rfl, h394]
   · rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, sp_sqGet 15 _ j (by omega),
-      show vsFpwV (j + 1) = 414 + 16 * j by simp [vsFpwV]]
+      show vsFpwV (j + 1) = 417 + 16 * j by simp [vsFpwV]]
     have hj : j < 15 := by omega
     have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
       (sp_holdsAuto hl hb _ (fun s hs ↦ vsFpwT_mem s (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.2 ⟨j, List.mem_range.2 hj,
           List.mem_append_left _ (List.mem_append_right _ hs)⟩))))))
         (by simp [challengeT, spAutoB, needsSide]) trivial)).1
-    rw [show 400 + 16 * j = 399 + 16 * j + 1 by ring] at hc
+    rw [show 403 + 16 * j = 402 + 16 * j + 1 by ring] at hc
     have := runOf_challenge (sp_busRuns H j (by omega)) hc
-    rwa [show 412 + 16 * j + 2 = 414 + 16 * j by ring] at this
+    rwa [show 415 + 16 * j + 2 = 417 + 16 * j by ring] at this
 
 /-- **The ring map's challenges and `λ`'s run.** -/
 theorem sp_maps (H : VsSpongeIn S rd w args) :
-    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun 1496 13) S.s7.perm ∧
-      (vRun 972 5).map ς = capOf ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state := by
+    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun 1499 13) S.s7.perm ∧
+      (vRun 975 5).map ς = capOf ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state := by
   have hl := H.hl
   have hb := sp_base H
   have hM := vsMapsT_good (rd := rd) (w := w) hl
-  obtain ⟨T, hT, hP⟩ := H.h717
-  have hc : (vRun 721 5).map ς = capOf S.ringSt := by
+  obtain ⟨T, hT, hP⟩ := H.h720
+  have hc : (vRun 724 5).map ς = capOf S.ringSt := by
     rw [show S.ringSt = S.s6.perm from rfl, ← hT]
-    exact sp_stLoad hM (p := 717) (b := 721) (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _
+    exact sp_stLoad hM (p := 720) (b := 724) (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _
       (List.mem_cons_of_mem _ hs))) (by decide +kernel) (by rw [vs_w hl (by decide)]; exact hP)
   obtain ⟨hr15, hv15, -⟩ := maps_loop (C := fun _ _ _ ↦ True) (rd := rd) (kret := fun _ ↦ True)
     (sp_padRun H) hc 15 (nx := True) (sp_holdsAuto hl hb _
       (fun s hs ↦ vsMapsT_mem s (List.mem_append_left _ (List.mem_append_right _ hs))) (by decide +kernel) trivial)
-  rw [show vsMapPrev 15 = 972 from rfl] at hr15
-  have e720 : ς (.n (vsCh 0)) = challengeOf S.ringSt := by
-    rw [show vsCh 0 = 720 from rfl, vsg_copy (hM _ (List.mem_append_left _ (List.mem_append_left _
-      List.mem_cons_self))), vs_w hl (by decide), H.h719]
+  rw [show vsMapPrev 15 = 975 from rfl] at hr15
+  have e723 : ς (.n (vsCh 0)) = challengeOf S.ringSt := by
+    rw [show vsCh 0 = 723 from rfl, vsg_copy (hM _ (List.mem_append_left _ (List.mem_append_left _
+      List.mem_cons_self))), vs_w hl (by decide), H.h722]
     rfl
   refine ⟨?_, ?_, hr15⟩
   · apply List.ext_getElem (by simp [ChildSegs.rchs, vs_squeezeN_length])
@@ -520,9 +522,9 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
     simp only [List.length_map, List.length_range] at h1
     simp only [List.getElem_map, List.getElem_range, ChildSegs.rchs]
     rcases i with _ | j
-    · rw [List.getElem_cons_zero, e720]
+    · rw [List.getElem_cons_zero, e723]
     · rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, hv15 j (by omega)]
-  · obtain ⟨p, -⟩ := sp_perm hl hb (ins := vsZeroRate ++ vRun 972 5) (o := 1496) (by simp [vsZeroRate, rateIns])
+  · obtain ⟨p, -⟩ := sp_perm hl hb (ins := vsZeroRate ++ vRun 975 5) (o := 1499) (by simp [vsZeroRate, rateIns])
       (vsLamT_mem _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
     have r := permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map (sp_padRun H), hr15]) p
     have e : S.s7.perm = (⟨((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state, []⟩ : Fs).perm := by
@@ -537,17 +539,17 @@ theorem sp_ctabV (hl : args.length = 6) : ∀ p < 8, ∀ b < 8,
   have hC := vsCtabT_good (rd := rd) (w := w) hl
   have hB : ∀ s ∈ vsCtabBlock b, GoodS rd vsSL w ς s := fun s hs ↦
     hC s (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨b, List.mem_range.2 hb, hs⟩)))
-  let X : ℕ → ℕ → ℕ := fun q k ↦ if k = 0 then (if q = 0 then vsCh (8 + b) else 983 + 64 * b + 1 + 9 * q - 2)
-    else 983 + 64 * b + 1 + 9 * q + k - 1
-  have hmk : ∀ q < 7, ∀ k < 8, vsMul (983 + 64 * b + 1 + 9 * q + k) (X q k) (X q k) ∈ vsCtabBlock b :=
+  let X : ℕ → ℕ → ℕ := fun q k ↦ if k = 0 then (if q = 0 then vsCh (8 + b) else 986 + 64 * b + 1 + 9 * q - 2)
+    else 986 + 64 * b + 1 + 9 * q + k - 1
+  have hmk : ∀ q < 7, ∀ k < 8, vsMul (986 + 64 * b + 1 + 9 * q + k) (X q k) (X q k) ∈ vsCtabBlock b :=
     fun q hq k hk ↦ List.mem_append_right _ (List.mem_flatMap.2 ⟨q, List.mem_range.2 hq,
       List.mem_append_left _ (List.mem_map.2 ⟨k, List.mem_range.2 hk, rfl⟩)⟩)
-  have hsq : ∀ q < 7, ∀ k < 8, ς (.n (983 + 64 * b + 1 + 9 * q + k)) = ς (.n (X q 0)) ^ 2 ^ (k + 1) := by
+  have hsq : ∀ q < 7, ∀ k < 8, ς (.n (986 + 64 * b + 1 + 9 * q + k)) = ς (.n (X q 0)) ^ 2 ^ (k + 1) := by
     intro q hq k
     induction k with
     | zero =>
       intro hk
-      have hlt : X q 0 < 983 + 64 * b + 1 + 9 * q + 0 := by
+      have hlt : X q 0 < 986 + 64 * b + 1 + 9 * q + 0 := by
         simp only [X, ite_true]
         split_ifs
         · simp only [vsCh]; split_ifs <;> omega
@@ -556,9 +558,9 @@ theorem sp_ctabV (hl : args.length = 6) : ∀ p < 8, ∀ b < 8,
       ring
     | succ k ih =>
       intro hk
-      have e : X q (k + 1) = 983 + 64 * b + 1 + 9 * q + k := by
+      have e : X q (k + 1) = 986 + 64 * b + 1 + 9 * q + k := by
         simp only [X, Nat.add_one_ne_zero, ↓reduceIte]; omega
-      have hlt : X q (k + 1) < 983 + 64 * b + 1 + 9 * q + (k + 1) := by rw [e]; omega
+      have hlt : X q (k + 1) < 986 + 64 * b + 1 + 9 * q + (k + 1) := by rw [e]; omega
       rw [vsg_mul hlt hlt (hB _ (hmk q hq (k + 1) hk)), e, ih (by omega)]
       ring
   have hch : ∀ q ≤ 7, ς (.n (X q 0)) = ς (.n (vsCh (8 + b))) ^ 2 ^ (8 * q) := by
@@ -567,20 +569,20 @@ theorem sp_ctabV (hl : args.length = 6) : ∀ p < 8, ∀ b < 8,
     | zero => intro _; simp [X]
     | succ q ih =>
       intro hq
-      have e : X (q + 1) 0 = 983 + 64 * b + 1 + 9 * q + 7 := by
+      have e : X (q + 1) 0 = 986 + 64 * b + 1 + 9 * q + 7 := by
         simp only [X, Nat.add_one_ne_zero, ↓reduceIte]; omega
       rw [e, hsq q (by omega) 7 (by omega), ih (by omega), ← pow_mul]
       congr 1
       ring
   rcases p with _ | q
-  · have e : vsCtabV (8 * 0 + b) = 983 + 64 * b := by unfold vsCtabV; split_ifs <;> omega
-    have hlt1 : vsCh 0 < 983 + 64 * b := by simp only [vsCh]; split_ifs <;> omega
-    have hlt2 : vsCh (8 + b) < 983 + 64 * b := by simp only [vsCh]; split_ifs <;> omega
+  · have e : vsCtabV (8 * 0 + b) = 986 + 64 * b := by unfold vsCtabV; split_ifs <;> omega
+    have hlt1 : vsCh 0 < 986 + 64 * b := by simp only [vsCh]; split_ifs <;> omega
+    have hlt2 : vsCh (8 + b) < 986 + 64 * b := by simp only [vsCh]; split_ifs <;> omega
     rw [e, vsg_mul hlt1 hlt2 (hB _ (List.mem_append_left _ List.mem_cons_self))]
     simp
-  · have e : vsCtabV (8 * (q + 1) + b) = 983 + 64 * b + 1 + 9 * q + 8 := by unfold vsCtabV; split_ifs <;> omega
-    have hlt1 : vsCh (q + 1) < 983 + 64 * b + 1 + 9 * q + 8 := by simp only [vsCh]; split_ifs <;> omega
-    have hm : vsMul (983 + 64 * b + 1 + 9 * q + 8) (vsCh (q + 1)) (983 + 64 * b + 1 + 9 * q + 7) ∈
+  · have e : vsCtabV (8 * (q + 1) + b) = 986 + 64 * b + 1 + 9 * q + 8 := by unfold vsCtabV; split_ifs <;> omega
+    have hlt1 : vsCh (q + 1) < 986 + 64 * b + 1 + 9 * q + 8 := by simp only [vsCh]; split_ifs <;> omega
+    have hm : vsMul (986 + 64 * b + 1 + 9 * q + 8) (vsCh (q + 1)) (986 + 64 * b + 1 + 9 * q + 7) ∈
         vsCtabBlock b := List.mem_append_right _ (List.mem_flatMap.2 ⟨q, List.mem_range.2 (by omega),
           List.mem_append_right _ List.mem_cons_self⟩)
     rw [e, vsg_mul hlt1 (by omega) (hB _ hm), hsq q (by omega) 7 (by omega), hch q (by omega), ← pow_mul]
@@ -621,24 +623,24 @@ theorem sp_ctab (hl : args.length = 6) :
   exact sp_ctabV hl p hp b hb
 
 /-- The out-of-domain point's first coordinate is its permutation's challenge. -/
-theorem sp_oodCh (H : VsSpongeIn S rd w args) : ς (.n 358) = challengeOf S.oodSt := by
-  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 343) (.n 344) 356 True (fun _ ↦ True)).1
-    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 318) (by decide +kernel) hs)
+theorem sp_oodCh (H : VsSpongeIn S rd w args) : ς (.n 361) = challengeOf S.oodSt := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 346) (.n 347) 359 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 321) (by decide +kernel) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   exact runOf_challenge (sp_oodRun H) hc
 
 /-- The bus challenges' last is their last permutation's challenge. -/
-theorem sp_beta (H : VsSpongeIn S rd w args) : ς (.n 654) = S.wb.2 := by
-  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 639) (.n 640) 652 True (fun _ ↦ True)).1
-    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 425) (by decide +kernel) hs)
+theorem sp_beta (H : VsSpongeIn S rd w args) : ς (.n 657) = S.wb.2 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 642) (.n 643) 655 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 428) (by decide +kernel) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   rw [runOf_challenge (sp_busRuns H 15 (by omega)) hc, S.bus_inv.2.1, squeezeN_succ']
   rfl
 
 /-- The batching challenge is the batching permutation's challenge. -/
-theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1511) = S.s7.squeeze.1 := by
-  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1496) (.n 1497) 1509 True (fun _ ↦ True)).1
-    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1194) (by decide +kernel) hs)
+theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1514) = S.s7.squeeze.1 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1499) (.n 1500) 1512 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1197) (by decide +kernel) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   exact runOf_challenge (sp_maps H).2.1 hc
 
@@ -647,7 +649,7 @@ theorem vs_chain (H : VsSpongeIn S rd w args) : VsChain S ς := by
   have hm := sp_maps H
   refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2.1, sp_lamCh H, sp_fpw H, hm.1, ?_⟩
   · rw [H.hs3]
-    exact sp_runCells (b := 639) (sp_busRuns H 15 (by omega))
+    exact sp_runCells (b := 642) (sp_busRuns H 15 (by omega))
   · rw [← hm.1]; exact sp_ctab H.hl
 
 end

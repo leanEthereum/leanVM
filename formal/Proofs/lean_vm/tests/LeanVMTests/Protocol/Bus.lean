@@ -21,8 +21,7 @@ The parts, in order:
 ## Bus phase tests
 
 On an instance built for the bus (`busToy`): one table of height 2 with a value column `a` and a
-count column `c`, one constraint (`a` is Boolean), one push flush `(0, a, c, 0, …)`, its slot 0 the
-constant domain separator; a push boundary block of two constant tuples `(7, 0, …)`, a pull block
+count column `c`, one push flush `(0, a, c, 0, …)`, its slot 0 the constant domain separator; a push boundary block of two constant tuples `(7, 0, …)`, a pull block
 `(0, 1, c, 0, …)` whose third coordinate is the committed count column, and a pull block of two
 constant tuples `(7, 0, …)`. Both rows are executed. The bus balances exactly when `a = [1, 1]`.
 The push side has two blocks of equal height, so the tie order decides the offsets; the count
@@ -43,8 +42,8 @@ side has two leaves on a depth of two, so it is padded.
   instance with such a stack and honest padding rows): the check is load-bearing.
 * **The pad.** The count side padded with `0` instead of `1` has product `0`: the honest prover
   would be rejected.
-* **The spine's toy** meets the side conditions too; its public line makes the lines rider `0` at
-  the statement its stack satisfies and `1` at another; completeness has inhabitants on both.
+* **The spine's toy** meets the side conditions too; its public line holds at the statement its
+  stack satisfies and fails at another; completeness has inhabitants on both.
 
 The phase runs here by parts (the challenges and roots, the leaves at a point, the last step): the
 grand-product argument between them is the one the grand-product tests run by hand, and the
@@ -74,16 +73,6 @@ theorem colBlocks_total : colBlocks.total ≤ 2 ^ 2 := by
 /-- Column `i` is the aligned block `i`: cells `2i, 2i + 1`. -/
 def layout : Layout 2 shape.ColumnId (fun c ↦ shape.τ c.1) :=
   (colBlocks.layout colBlocks_total).comap (fun c ↦ ⟨c.2.val, c.2.isLt⟩) fun _ ↦ rfl
-
-/-- `a` is Boolean. -/
-def constraint : CMvPolynomial 2 K := CMvPolynomial.X 0 * CMvPolynomial.X 0 - CMvPolynomial.X 0
-
-private theorem constraint_totalDegree : constraint.totalDegree ≤ 2 := by
-  rw [totalDegree_equiv (S := K), constraint]
-  erw [CPoly.map_sub]
-  rw [CPoly.map_mul, CMvPolynomial.fromCMvPolynomial_X]
-  exact (MvPolynomial.totalDegree_sub _ _).trans
-    (max_le ((MvPolynomial.totalDegree_mul _ _).trans (by simp)) (by simp))
 
 /-- The push flush `(0, a, c, 0, …)`: slot 0, the domain separator, is constant. -/
 def flush : Side × Vector (CMvPolynomial 2 K) 16 :=
@@ -117,11 +106,8 @@ def countPull : BoundaryBlock shape where
 abbrev busToy : M3Instance where
   toShape := shape
   Stmt := Unit
-  constraints := fun _ ↦ [constraint]
   flushes := fun _ ↦ [flush]
   d := 2
-  constraints_degree := fun _ C h ↦ by
-    rw [List.mem_singleton.mp h]; exact constraint_totalDegree
   flushes_degree := fun _ f h k ↦ by
     rw [List.mem_singleton.mp h]; exact (flush_totalDegree k).trans (by decide)
   counts := fun _ ↦ [1]
@@ -158,7 +144,6 @@ theorem separator_of_zero {I : M3Instance}
 /-- The side conditions hold. -/
 theorem conditions : Conditions busToy where
   one_le_d := by decide
-  constrained := fun j _ ↦ by rw [μBus_eq]; fin_cases j; decide
   pull_fits := by rw [μBus_eq]; decide
   count_fits := by rw [μBus_eq]; decide
   separator := separator_of_zero fun _ f ↦ by
@@ -249,9 +234,8 @@ def out : BusOut busToy := busOut conditions last (honestValues conditions hones
 /-- A count cell `0`. -/
 def zeroCount : Column 2 := ⟨#v[1, 1, K.ofBits 2, 0]⟩
 
--- The bus still balances, and the constraint still holds; only the counts fail.
-#guard busToy.Balanced zeroCount ∧ busToy.ConstraintsVanish zeroCount ∧
-  busToy.PaddingHonest zeroCount
+-- The bus still balances; only the counts fail.
+#guard busToy.Balanced zeroCount ∧ busToy.PaddingHonest zeroCount
 #guard ¬ busToy.CountsNonzero zeroCount
 /-- The three leaf stacks of the zero-count stack. -/
 def pushZero : CMlPolynomialEval E busToy.μBus := pushLeaves busToy α β zeroCount
@@ -265,25 +249,23 @@ def countZero : CMlPolynomialEval E busToy.μBus := countLeaves busToy zeroCount
 
 /-- Without the check `R_c ≠ 0`, the roots step has no security from `afterChallenge` to the
 grand-product argument's input relation, at any error and whatever the extractor: a stack whose
-bus balances, whose constraints vanish and whose lines and Flock predicate hold, but with a zero
-count, has no witness, and its honest roots land in the argument's input relation, its padding
-rows honest. `zeroCount` is such a stack, by the guards above; the kernel cannot evaluate a
-constraint polynomial or the bus's permutation on a concrete stack, so the facts are hypotheses
-here. -/
+bus balances and whose lines and Keccak predicate hold, but with a zero count, has no witness, and
+its honest roots land in the argument's input relation, its padding rows honest. `zeroCount` is
+such a stack, by the guards above; the kernel cannot evaluate the bus's permutation on a concrete
+stack, so the facts are hypotheses here. -/
 theorem roots_unchecked_no_security {I : M3Instance} (h : Conditions I) (s : I.Stmt)
-    (q : Column I.μ) (hb : I.Balanced q) (hc : I.ConstraintsVanish q)
-    (hl : I.PublicLinesHold s q) (ha : I.aux q) (hpad : I.PaddingHonest q)
+    (q : Column I.μ) (hb : I.Balanced q) (hl : I.PublicLinesHold s q) (ha : I.aux q) (hpad : I.PaddingHonest q)
     (hz : ¬ I.CountsNonzero q) (α : Fin 16 → E)
     (β : E) {hp : (Data I × ∀ i, TheOracle I i) × Unit → E × E}
     {err : Typed.Errors (Typed.sayTree (E × E)) (Typed.sayRoles _)}
     (S : Typed.Security (Typed.sendChecked (TheOracle I) (E × E) hp (fun _ _ ↦ true)
       fun (x : Data I) (r : E × E) ↦ (x, ![r.1, r.1, r.2]))
-      (afterChallenge I) (Gkr.relIn 3 I.μBus (leaves I) (riders I)) err) : False := by
+      (afterChallenge I) (Gkr.relIn 3 I.μBus (leaves I) (linesHold I)) err) : False := by
   let o : ∀ i, TheOracle I i := fun _ ↦ q
   refine Typed.sendChecked_no_security S (s, (α, β)) o
     (fun _ hw ↦ hz (countsNonzero_of_prod h α β q hw.2.1))
     (rootsHonest I (((s, (α, β)), o), ())) rfl ()
-    ⟨(ridersZero_iff h _ o).mpr ⟨hc, hl, ha⟩, fun t ↦ ?_⟩
+    ⟨⟨hl, ha⟩, fun t ↦ ?_⟩
   fin_cases t
   · rfl
   · change ∏ x : Fin (2 ^ I.μBus), (pushLeaves I α β q)[x] =
@@ -304,8 +286,9 @@ theorem roots_unchecked_no_security {I : M3Instance} (h : Conditions I) (s : I.S
 rows are honest: its parts' halves compose. -/
 theorem busComplete (I : M3Instance) (h : Bus.Conditions I) :
     Typed.Complete (busPhase I h) (Seam.commitHonest I) (Seam.bus I) :=
-  (((Bus.challengeComplete h).append (Bus.rootsComplete h)).append
-    (LeanVMTests.Protocol.GrandProduct.gkrComplete 3 I.μBus (Bus.leaves I) (Bus.riders I))).append
+  (((Bus.challengeComplete h).append Bus.rootsComplete).append
+    (LeanVMTests.Protocol.GrandProduct.gkrComplete 3 I.μBus (Bus.leaves I)
+      (Bus.linesHold I))).append
     (Bus.valuesComplete h)
 
 example : Typed.Complete (busPhase busToy conditions) (Seam.commitHonest busToy)
@@ -320,7 +303,6 @@ theorem toy_μBus_eq : Toy.toy.μBus = 1 := by
 /-- The spine's toy meets the side conditions: its flush's slot 0 is the constant `0`. -/
 theorem toyConditions : Conditions Toy.toy where
   one_le_d := by decide
-  constrained := fun _ _ ↦ by rw [toy_μBus_eq]
   pull_fits := by rw [toy_μBus_eq]; decide
   count_fits := by rw [toy_μBus_eq]; decide
   separator := separator_of_zero fun _ f ↦ by
@@ -332,10 +314,10 @@ theorem toyConditions : Conditions Toy.toy where
 /-- `1` in `E`. -/
 def e1 : E := 1
 
--- The spine's toy has a public line, cell 0 the statement: its rider is `0` at the honest
--- statement `1` and `1` at the statement `0`, which its stack fails.
-#guard (linesRider Toy.toy (1 : K) Toy.honest).2.toList = [e0]
-#guard (linesRider Toy.toy (0 : K) Toy.honest).2.toList = [e1]
+-- The spine's toy has a public line, cell 0 the statement: it holds at the honest statement `1`
+-- and fails at the statement `0`.
+#guard Toy.toy.PublicLinesHold (1 : K) Toy.honest
+#guard ¬ Toy.toy.PublicLinesHold (0 : K) Toy.honest
 
 example : Typed.Complete (busPhase Toy.toy toyConditions) (Seam.commitHonest Toy.toy)
     (Seam.bus Toy.toy) :=
@@ -372,10 +354,10 @@ open scoped NNReal
 
 /-! ### The challenges' bound rests on the products -/
 
-/-- `a = [1, 0]`: Boolean, counts nonzero, but unbalanced. -/
+/-- `a = [1, 0]`: counts nonzero, but unbalanced. -/
 def unbalanced : Column 2 := ⟨#v[1, 0, K.ofBits 2, K.ofBits 3]⟩
 
-#guard busToy.ConstraintsVanish unbalanced ∧ busToy.CountsNonzero unbalanced
+#guard busToy.CountsNonzero unbalanced
 #guard ¬ busToy.Balanced unbalanced
 #guard ¬ M3Holds busToy () unbalanced
 
@@ -397,16 +379,14 @@ theorem X_totalDegree (i : Fin 2) : (CMvPolynomial.X i : CMvPolynomial 2 K).tota
   simp [CMvPolynomial.fromCMvPolynomial_X]
 
 /-- The pad tests' instance on a list of flushes: the bus tests' table of two columns and two
-rows, row 0 executed and row 1 padding, the public padding row `(0, 0)`; no constraint, count
-column or boundary block. -/
+rows, row 0 executed and row 1 padding, the public padding row `(0, 0)`; no count column or
+boundary block. -/
 abbrev padInst (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
     (hfl : ∀ f ∈ fl, ∀ k, (f.2.get k).totalDegree ≤ 2) : M3Instance where
   toShape := shape
   Stmt := Unit
-  constraints := fun _ ↦ []
   flushes := fun _ ↦ fl
   d := 2
-  constraints_degree := fun _ _ h ↦ absurd h List.not_mem_nil
   flushes_degree := fun _ f h k ↦ hfl f h k
   counts := fun _ ↦ []
   rows := fun _ ↦ 1
@@ -455,8 +435,7 @@ def honestPad : Column 2 := ⟨#v[1, 0, 1, 0]⟩
 
 -- On `noSep`, `collide` fails the balance alone: the executed row pushes `(0, …)` and pulls
 -- `(1, …)`.
-#guard noSep.ConstraintsVanish collide ∧ noSep.CountsNonzero collide ∧
-  noSep.PublicLinesHold () collide ∧ noSep.aux collide
+#guard noSep.CountsNonzero collide ∧ noSep.PublicLinesHold () collide ∧ noSep.aux collide
 #guard ¬ noSep.Balanced collide
 #guard ¬ M3Holds noSep () collide
 -- Its padding row is dishonest: both sides' padding difference with the public row is the all-ones
@@ -500,17 +479,16 @@ theorem noSep_μBus_eq : noSep.μBus = 1 := padInst_μBus_eq _ _ (by decide)
 theorem withSep_μBus_eq : withSep.μBus = 1 := padInst_μBus_eq _ _ (by decide)
 
 /-- `noSep` meets every other side condition, so it fails them at the separator alone. -/
-example : 1 ≤ noSep.d ∧ (∀ j, noSep.constraints j ≠ [] → noSep.τ j ≤ noSep.μBus) ∧
-    leafCount noSep 1 ≤ 2 ^ noSep.μBus ∧ leafCount noSep 2 ≤ 2 ^ noSep.μBus := by
+example : 1 ≤ noSep.d ∧ leafCount noSep 1 ≤ 2 ^ noSep.μBus ∧
+    leafCount noSep 2 ≤ 2 ^ noSep.μBus := by
   rw [noSep_μBus_eq]
-  exact ⟨by decide, fun _ h ↦ absurd rfl h, by decide, by decide⟩
+  exact ⟨by decide, by decide, by decide⟩
 
 theorem noSep_not_conditions : ¬ Conditions noSep := fun h ↦ noSep_separator_fails h.separator
 
 /-- `withSep` meets the side conditions, the separator among them. -/
 theorem withSep_conditions : Conditions withSep where
   one_le_d := by decide
-  constrained := fun _ h ↦ absurd rfl h
   pull_fits := by rw [withSep_μBus_eq]; decide
   count_fits := by rw [withSep_μBus_eq]; decide
   separator := separator_of_zero fun _ f ↦ by

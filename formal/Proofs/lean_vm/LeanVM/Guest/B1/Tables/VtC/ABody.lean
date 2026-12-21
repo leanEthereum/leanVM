@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vt_hσ`: at the oracle's valuation (`VtHonest.vtQ`), the returns are `vtOut`'s, the callees' words and
 regions are the caller's, and the body holds with its allocations, `frameAddr`s, frames and loads: the
-callees split at the prefix's `122` (`atAllD_append`), the prefix's calls of its valuation reading `linP`
+callees split at the prefix's `123` (`atAllD_append`), the prefix's calls of its valuation reading `linP`
 (`pure_outs`, `pure_calls`), the five last read the stream, the frame runs, the own buffers and the runs the
 tail rounds return (`AHTail`), and the body holds on such a memory (`vt_bodyHon`).
 -/
@@ -76,14 +76,14 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
           outRegion (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs i)) ∧
       H.vtQ B cert fs S₀ fp fps rd σ := by
   intro fp fps outs dems hfl hdl hge ho
-  have hA : (flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).length = 122 := by
+  have hA : (flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).length = 123 := by
     rw [flatCalls_length]; exact vtPreA_calls.1
-  have hkl : ((H.vtD B cert fs κ S₀).kids fs cert fp).length = 122 + 5 := by
+  have hkl : ((H.vtD B cert fs κ S₀).kids fs cert fp).length = 123 + 5 := by
     simp only [VtKidsIn.kids, List.length_append, List.length_map, hA, List.length_cons, List.length_nil]
-  have hol : outs.length = 122 + 5 := by rw [ho.length, length_atAllD _ _ _ _ hfl hdl, hkl]
-  obtain ⟨fA, p0, p1, p2, p3, p4, rfl, hfA⟩ := split5 fps 122 (hfl.trans hkl)
-  obtain ⟨dA, d0, d1, d2, d3, d4, rfl, hdA⟩ := split5 dems 122 (hdl.trans hkl)
-  obtain ⟨oA, ⟨r0, L0⟩, ⟨r1, L1⟩, ⟨r2, L2⟩, ⟨r3, L3⟩, ⟨r4, L4⟩, rfl, hoA⟩ := split5 outs 122 hol
+  have hol : outs.length = 123 + 5 := by rw [ho.length, length_atAllD _ _ _ _ hfl hdl, hkl]
+  obtain ⟨fA, p0, p1, p2, p3, p4, rfl, hfA⟩ := split5 fps 123 (hfl.trans hkl)
+  obtain ⟨dA, d0, d1, d2, d3, d4, rfl, hdA⟩ := split5 dems 123 (hdl.trans hkl)
+  obtain ⟨oA, ⟨r0, L0⟩, ⟨r1, L1⟩, ⟨r2, L2⟩, ⟨r3, L3⟩, ⟨r4, L4⟩, rfl, hoA⟩ := split5 outs 123 hol
   have hfA' : fA.length = ((flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).map
       (pureKidD ((H.vtD B cert fs κ S₀).σS fp) ((H.vtD B cert fs κ S₀).LinP fp))).length := by
     rw [List.length_map, hA, hfA]
@@ -133,10 +133,10 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
         ((H.vtD B cert fs κ S₀).epcK fp).at (fA ++ [p0] ++ [p1] ++ [p2] ++ [p3]) p4 []] with hKTd
   have hsq : ∀ k, (H.kidsIn0 B fs).tailSq k = (H.vtD B cert fs κ S₀).tailSq k :=
     VtKidsIn.tailSq_congr rfl rfl rfl
-  have g : ∀ k < 5, (fA ++ [p0, p1, p2, p3, p4]).getD (122 + k) 0 = [p0, p1, p2, p3, p4].getD k 0 :=
-    fun k _ ↦ by rw [List.getD_append_right fA _ 0 (122 + k) (by omega), hfA, Nat.add_sub_cancel_left]
-  have g125 : (fA ++ [p0, p1, p2, p3, p4]).getD 125 0 = p3 := g 3 (by norm_num)
-  have htake : ∀ k ≤ 5, (fA ++ [p0, p1, p2, p3, p4]).take (122 + k) = fA ++ [p0, p1, p2, p3, p4].take k :=
+  have g : ∀ k < 5, (fA ++ [p0, p1, p2, p3, p4]).getD (123 + k) 0 = [p0, p1, p2, p3, p4].getD k 0 :=
+    fun k _ ↦ by rw [List.getD_append_right fA _ 0 (123 + k) (by omega), hfA, Nat.add_sub_cancel_left]
+  have g126 : (fA ++ [p0, p1, p2, p3, p4]).getD 126 0 = p3 := g 3 (by norm_num)
+  have htake : ∀ k ≤ 5, (fA ++ [p0, p1, p2, p3, p4]).take (123 + k) = fA ++ [p0, p1, p2, p3, p4].take k :=
     fun k _ ↦ by
       rw [← hfA]; exact List.take_length_add_append k
   have hoA2 : ∀ o ∈ oA, o.2 = [] := by
@@ -168,7 +168,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       · left; rw [eL0]; simp
       · right; left; rw [eL1]; simp
       · right; right; left; rw [eL2]; simp
-    · rw [g125] at hq
+    · rw [g126] at hq
       by_cases hn0 : 0 < H.n
       · exact Or.inr (Or.inr (Or.inr ⟨hn0, by rw [(hL3 hn0).2]; exact hq⟩))
       · simp [loopOut, show H.n = 0 by omega] at hq
@@ -245,7 +245,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
         · exact hto _ (hmemTO _ (Or.inr (Or.inl (by rw [eL1]; exact List.mem_singleton_self _))))
         · exact H.vt_cur_round B h hlin (k := 2) (by norm_num)
       · simp only [KidDem.at, hc3, VtKidsIn.loopK, getLastD_snoc, List.append_nil]
-        exact H.vt_loopLin B h hn g125 hlin hfr' hown
+        exact H.vt_loopLin B h hn g126 hlin hfr' hown
       · intro q hq
         simp only [KidDem.at, Bool.cond_true, VtKidsIn.epcK, List.append_nil] at hq
         exact (H.epcL_sub B hq).elim (hlin q) (hown q)

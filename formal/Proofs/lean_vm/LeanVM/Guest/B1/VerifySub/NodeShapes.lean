@@ -29,7 +29,7 @@ public import LeanVM.Guest.B1.Tables.InterfaceP
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `311`, `verify_tables` at `503`, the `open_stacked` dispatch at `1790`;
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `314`, `verify_tables` at `506`, the `open_stacked` dispatch at `1801`;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `138`;
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
 -/
@@ -111,12 +111,19 @@ def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub»
 
 /-- `verify_sub`'s call of `verify_tables`. -/
 def vsVtS : Stmt :=
-  .call fn_idx% «verify_tables» ([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map .n)
-    ((List.range 6).map fun k => .n (698 + k))
+  .call fn_idx% «verify_tables» ([val% «verify_sub» "fs0@2", val% «verify_sub» "cursor@1", val% «verify_sub» "pi_0",
+      val% «verify_sub» "pi_1", val% «verify_sub» "zeta", val% «verify_sub» "g_bus_mu", val% «verify_sub» "dims_g",
+      val% «verify_sub» "table_rows", val% «verify_sub» "g_squares", val% «verify_sub» "fp_w",
+      val% «verify_sub» "challenge@18", val% «verify_sub» "claim_pool", val% «verify_sub» "chi",
+      val% «verify_sub» "idx_tab", val% «verify_sub» "gkr_leaves", val% «verify_sub» "bc_point",
+      val% «verify_sub» "stream"].map .n)
+    ((List.range 6).map fun k => .n ((val% «verify_sub» "fs0@3") + k))
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([114, 2110, 2109, 328, 331, 334, 718, 2112, 4].map .n)
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@151",
+      val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total", val% «verify_sub» "cursor@3",
+      val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "g_squares"].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
 
 /-- The callees whose pops `verify_sub`'s proof reads: `certify_placement`, `verify_tables`, the arms. -/
@@ -128,8 +135,12 @@ noncomputable def vsShapeOk : Bool :=
   let j := idx% «verify_sub»
   let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
   segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 102 && stmtAt l 111 (.atom vsLogsA) &&
-    segOk j G l 112 199 && stmtAt l 311 vsCpS && segOk j G l 312 191 && stmtAt l 503 vsVtS && segOk j G l 504 1294 &&
-    stmtAt l 1798 vsOsS && Arm.noWitBlockG j G (l.drop 1799)
+    segOk j G l 112 (pos% «verify_sub» "g_total" - 112) && stmtAt l (pos% «verify_sub» "g_total") vsCpS &&
+    segOk j G l (pos% «verify_sub» "g_total" + 1) (span% «verify_sub» "g_total" "fs0@3" - 1) &&
+    stmtAt l (pos% «verify_sub» "fs0@3") vsVtS &&
+    segOk j G l (pos% «verify_sub» "fs0@3" + 1) (span% «verify_sub» "fs0@3" "sumcheck_target" - 1) &&
+    stmtAt l (pos% «verify_sub» "sumcheck_target") vsOsS &&
+    Arm.noWitBlockG j G (l.drop (pos% «verify_sub» "sumcheck_target" + 1))
 
 theorem vsShape_ok : vsShapeOk = true := by decide +kernel
 
@@ -156,8 +167,9 @@ noncomputable def vtShapeOk : Bool :=
   let l := (fn% «verify_tables»).body
   let j := idx% «verify_tables»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 2374 && stmtAt l 2387 (.atom vtZcA) &&
-    Arm.noWitBlockG j G (l.drop 2388)
+  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 (pos% «verify_tables» "g_zc_n" - 13) &&
+    stmtAt l (pos% «verify_tables» "g_zc_n") (.atom vtZcA) &&
+    Arm.noWitBlockG j G (l.drop (pos% «verify_tables» "g_zc_n" + 1))
 
 theorem vtShape_ok : vtShapeOk = true := by decide +kernel
 

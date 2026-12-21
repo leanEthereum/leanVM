@@ -667,11 +667,10 @@ end LeanVMTests.Protocol.PublicInput
 /-!
 ## Protocol spine tests
 
-`M3Holds` on the toy: the honest stack passes, each of the four checkable clauses fails alone on
+`M3Holds` on the toy: the honest stack passes, each of the three checkable clauses fails alone on
 a stack with one cell changed (the public line on either of its two cells), and balance is a
 multiset equality (a stack a field-summed balance would accept is rejected). The instance's
-closed forms on the toy: one sumcheck table of height 2 and width 3, one constraint, two push
-leaves, no boundary column, four pooled claims. The slots: the bus phase's errors are bounded on
+closed forms on the toy: one sumcheck table of height 2 and width 3, two push leaves, no boundary column, four pooled claims. The slots: the bus phase's errors are bounded on
 the toy; the public-input phase fills its slot; a pass-through that keeps the statement is
 knowledge sound at any seam; a refinement transports an extracted witness slot. (The typed
 composition of the phases, `Spine.Compose`, went with Flock: its five-phase bundle had a Flock
@@ -694,20 +693,9 @@ open scoped NNReal
 
 -- Each clause can fail alone.
 
-/-- Column 2 changed to `[2, 0]`, where `2 : K` is the polynomial `x`, not Boolean. At statement
-`2`, so that the public line still holds, only the constraint clause fails. -/
-def badConstraint : Column 3 := ⟨#v[1, 1, 1, 1, K.ofBits 2, 0, 0, 0]⟩
-
-#guard ¬ toy.ConstraintsVanish badConstraint
-#guard toy.Balanced badConstraint
-#guard toy.CountsNonzero badConstraint
-#guard toy.PublicLinesHold (K.ofBits 2 : K) badConstraint
-#guard ¬ M3Holds toy (K.ofBits 2 : K) badConstraint
-
 /-- Column 0 changed to `[1, 0]`: pushed `{1, 0}` against pulled `{1, 1}`, only balance fails. -/
 def badBalance : Column 3 := ⟨#v[1, 0, 1, 1, 1, 0, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badBalance
 #guard ¬ toy.Balanced badBalance
 #guard toy.CountsNonzero badBalance
 #guard toy.PublicLinesHold (1: K) badBalance
@@ -716,7 +704,6 @@ def badBalance : Column 3 := ⟨#v[1, 0, 1, 1, 1, 0, 0, 0]⟩
 /-- Column 1 changed to `[1, 0]`: only the count clause fails. -/
 def badCount : Column 3 := ⟨#v[1, 1, 1, 0, 1, 0, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badCount
 #guard toy.Balanced badCount
 #guard ¬ toy.CountsNonzero badCount
 #guard toy.PublicLinesHold (1: K) badCount
@@ -727,11 +714,10 @@ def badCount : Column 3 := ⟨#v[1, 1, 1, 0, 1, 0, 0, 0]⟩
 #guard ¬ toy.PublicLinesHold (0: K) honest
 #guard ¬ M3Holds toy (0: K) honest
 
-/-- Column 2 changed to `[1, 1]`: still Boolean, so the constraint holds, and balance and counts
-are untouched; cell 1 of the public line is not `0`, so only the line clause fails. -/
+/-- Column 2 changed to `[1, 1]`: balance and counts are untouched; cell 1 of the public line is
+not `0`, so only the line clause fails. -/
 def badLine : Column 3 := ⟨#v[1, 1, 1, 1, 1, 1, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badLine
 #guard toy.Balanced badLine
 #guard toy.CountsNonzero badLine
 #guard ¬ toy.PublicLinesHold (1: K) badLine
@@ -742,7 +728,6 @@ sum in `K` is `0` on both sides, so a field-summed balance (Clean's, over charac
 would accept it; the multiset balance rejects it, and only it fails. -/
 def badBalanceSum : Column 3 := ⟨#v[0, 0, 1, 1, 1, 0, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badBalanceSum
 #guard ¬ toy.Balanced badBalanceSum
 #guard toy.CountsNonzero badBalanceSum
 #guard toy.PublicLinesHold (1: K) badBalanceSum
@@ -771,10 +756,9 @@ def badBalanceSum : Column 3 := ⟨#v[0, 0, 1, 1, 1, 0, 0, 0]⟩
 
 /-! ### What the schedule reads off the toy -/
 
--- The one table has a constraint, so it is a sumcheck table; its height is the largest.
+-- The one table has a flush, so it is a sumcheck table; its height is the largest.
 #guard toy.SumcheckTable 0
 example : toy.τmax = 1 := by decide
-example : toy.B = 1 := by decide
 -- Two push leaves (the flush on two rows), no pushing boundary block: leaf stacks of height 2.
 example : toy.pushLeaves = 2 := by decide
 example : toy.μBus = 1 := by decide
@@ -832,8 +816,8 @@ example (c : WeightedClaim toy) (q : Column 3) :
 
 /-! ### The bus seam bounds the degree of its row polynomials -/
 
-/-- The toy's constraint is a row polynomial of the bus seam: degree at most `d = 2`. -/
-example : toy.RowPoly 0 := ⟨constraint, by decide +kernel⟩
+/-- The square `X₂²` is a row polynomial of the bus seam: degree at most `d = 2`. -/
+example : toy.RowPoly 0 := ⟨CMvPolynomial.X 2 * CMvPolynomial.X 2, by decide +kernel⟩
 
 /-- The cubic `X₂³` is not: the bound is not vacuous at `d = 2`. -/
 example : ¬ ((CMvPolynomial.X 2 * CMvPolynomial.X 2 * CMvPolynomial.X 2 :
@@ -969,7 +953,7 @@ def toyLayout : Layout 3 Toy.Col (fun _ ↦ 1) :=
 abbrev toyAligned : M3Instance := { Toy.toy with layout := toyLayout }
 
 -- The relation decides the same: the honest stack passes, and a stack with one cell of the
--- constrained column changed fails.
+-- public line's column changed fails.
 #guard M3Holds toyAligned (1: K) Toy.honest
 #guard ¬ M3Holds toyAligned (1: K) ⟨#v[1, 1, 1, 1, K.ofBits 2, 0, 0, 0]⟩
 #guard ¬ M3Holds toyAligned (0: K) Toy.honest
@@ -1098,7 +1082,7 @@ product of two tables' extensions.
   whatever the extractor: a statement whose claim is not the summand at its point is carried
   into the output relation by the true values.
 * **Degree in each variable.** A summand of the table sumcheck's shape, a padding coordinate times
-  an equality factor in another coordinate times a constraint of degree two on a lifted table, has
+  an equality factor in another coordinate times a polynomial of degree two on a lifted table, has
   degree three in each variable, though its factors' degrees add up to four.
 * **The slot.** The table sumcheck's slot `tableSlot` takes the batching challenge followed by the
   rounds and the last message of a plain sumcheck of degree three, by definitional equality.
@@ -1301,7 +1285,7 @@ def k0 : SumcheckRound.Message E 3 := #v[e 0 0 1, e 0 0 1, e 0 1 0, e 0 0 1]
 abbrev TableX : Type := (Toy.toy.Stmt × BusOut Toy.toy) × E
 
 /-- A plain virtual polynomial of degree three over the toy's stack: the three columns of its
-table, lifted to `E`, under a formula of the shape of a constraint. -/
+table, lifted to `E`, under a formula of degree two. -/
 def Vtoy : Virtual E TableX (TheOracle Toy.toy) Unit Toy.toy.τmax Toy.toy.tableColumns where
   tables := fun ctx i ↦ CMlPolynomialEval.map (algebraMap K E)
     (Toy.slice (ctx.1.2 0) ⟨0, ⟨i.val, i.isLt⟩⟩).values
@@ -1346,8 +1330,8 @@ theorem V_degree : ∀ ctx, IndividualDegreeLE (V.summand ctx) 2 := fun ctx k �
 def tLift : CMlPolynomialEval E 2 := #v[a, b, a, b]
 
 /-- The summand of the table sumcheck's shape on two variables, for a table of height one joining
-in the second round: the padding `z_1`, the equality factor `eq(a, z_0)`, and the constraint
-`v² + v` on the lifted table. -/
+in the second round: the padding `z_1`, the equality factor `eq(a, z_0)`, and the form `v² + v` on
+the lifted table. -/
 def tableShaped (z : Vector E 2) : E :=
   z[1] * ((1 - a) * (1 - z[0]) + a * z[0]) *
     (evalMle tLift z * evalMle tLift z + evalMle tLift z)
@@ -1362,7 +1346,7 @@ theorem tableShaped_degree : IndividualDegreeLE tableShaped 3 := by
       ((DegreeLEAt.evalMle tLift).mono (by omega))
   by_cases hk : k < 2
   · rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl
-    · -- In `z_0`: the padding has degree `0`, the equality factor `1`, the constraint `2`.
+    · -- In `z_0`: the padding has degree `0`, the equality factor `1`, the form `2`.
       have hz : DegreeLEAt (fun z : Vector E 2 ↦ z[0]) 0 1 := DegreeLEAt.coord_self (by omega)
       have he : DegreeLEAt (fun z : Vector E 2 ↦ (1 - a) * (1 - z[0]) + a * z[0]) 0 1 :=
         (((DegreeLEAt.const (1 - a)).mul
@@ -1370,7 +1354,7 @@ theorem tableShaped_degree : IndividualDegreeLE tableShaped 3 := by
           (((DegreeLEAt.const a).mul hz).mono (by omega))
       exact (((DegreeLEAt.coord_ne (n := 2) (by omega) (by omega)).mul he).mul hc).mono
         (by omega)
-    · -- In `z_1`: the padding has degree `1`, the equality factor `0`, the constraint `2`.
+    · -- In `z_1`: the padding has degree `1`, the equality factor `0`, the form `2`.
       have he : DegreeLEAt (fun z : Vector E 2 ↦ (1 - a) * (1 - z[0]) + a * z[0]) 1 0 :=
         DegreeLEAt.of_set_eq fun z hk x ↦ by
           rw [Vector.getElem_set_ne hk (by omega) (by omega)]
@@ -1501,33 +1485,31 @@ end LeanVMTests.Protocol.Sumcheck
 /-!
 ## Table sumcheck tests
 
-On an instance with two sumcheck tables of log-heights 2 and 1, one column each, both columns
-Boolean, the taller table with a second constraint that is the zero polynomial; no bus, so the
-bus phase's output is written by hand: a point `ζ`, one form on the push side per table, and the
-totals those forms reach on the honest stack.
+On an instance with two sumcheck tables of log-heights 2 and 1, one count column each; no flush,
+so the bus phase's output is written by hand: a point `ζ`, one form on the push side per table,
+and the totals those forms reach on the honest stack.
 
-* **Sizes and positions.** `τ_max = 2`, `B = 3`, two final values; the constraints are numbered
-  table by table and the columns too (`constraintPos`, `columnPos`, `position_val`).
+* **Sizes and positions.** `τ_max = 2`, two final values, the columns numbered table by table
+  (`columnPos`, `position_val`).
 * **The weights.** A table's weight at a point is `∏_{m<τ_t} (1 + ζ_m + r_m) · ∏_{m≥τ_t} r_m`,
   the deployed verifier's `weights[index]` (`crates/verifier/src/bus.rs` at leanVM
   `127510d1`).
 * **The target** (`sum_tableSummand`). On the honest stack the sum of the summand over the
-  cube is `Σ_s ξ^(B + s) · total_s`, the batch of the claimed values, nonzero; the true values are
-  the claimed ones.
+  cube is `Σ_s ξ^s · total_s`, the batch of the claimed values, nonzero; the true values are the
+  claimed ones.
 * **An honest run** is accepted: each round's honest polynomial passes its check, the honest
   values pass the final check, and every final claim holds of the stack. On the two-table
   instance, and in one round on the toy instance, whose table has a form on each side of the
   bus.
-* **A row violating a constraint** (a non-Boolean cell) makes the true value of that constraint,
-  and of no other, nonzero; the honest first round fails its check against the derived target,
-  and a prover that repairs each round's check from the wire's derived coefficient is caught by
-  the final check.
+* **A wrong total** on the push side makes that side's true value, and no other, miss its claimed
+  value; the honest first round fails its check against the derived target, and a prover that
+  repairs each round's check from the wire's derived coefficient is caught by the final check.
 * **Variable order.** The running claim after the rounds is the summand at
   the challenges in coordinate order, the first challenge the highest coordinate; read in the
   order drawn, the point mismatches `eq(ζ_{<τ_t}, ·)` and the padding.
 * **Shared bus powers.** With side `s` of table `t` at its own power instead
-  of the shared `ξ^(B + s)`, the sum over the cube is not the target.
-* **Column groups.** A table with no constraint, flush or count column
+  of the shared `ξ^s`, the sum over the cube is not the target.
+* **Column groups.** A table with no flush or count column
   takes no part: on an instance with a taller column group the number of rounds is the sumcheck
   tables' `τ_max`.
 * **Inhabitants.** The phase fills the slot `tableSlot` on the toy instance, and its parts'
@@ -1562,35 +1544,14 @@ theorem blocks_total : blocks.total ≤ 2 ^ 3 := by
 def layout : Layout 3 shape.ColumnId (fun c ↦ shape.τ c.1) :=
   (blocks.layout blocks_total).comap (fun c ↦ c.1) fun _ ↦ rfl
 
-/-- The column is Boolean. -/
-def bool : CMvPolynomial 1 K := CMvPolynomial.X 0 * CMvPolynomial.X 0 - CMvPolynomial.X 0
-
-theorem bool_totalDegree : bool.totalDegree ≤ 2 := by
-  rw [totalDegree_equiv (S := K), bool]
-  erw [CPoly.map_sub]
-  rw [CPoly.map_mul, CMvPolynomial.fromCMvPolynomial_X]
-  exact (MvPolynomial.totalDegree_sub _ _).trans
-    (max_le ((MvPolynomial.totalDegree_mul _ _).trans (by simp)) (by simp))
-
-theorem zero_totalDegree : (0 : CMvPolynomial 1 K).totalDegree ≤ 2 := by
-  rw [totalDegree_equiv (S := K)]
-  simp
-
-/-- The instance: table 0 carries `X² − X` and the zero polynomial, table 1 carries `X² − X`. -/
+/-- The instance: each table's column is a count column. -/
 abbrev twoTab : M3Instance where
   toShape := shape
   Stmt := Unit
-  constraints := fun j ↦ if j.val = 0 then [bool, 0] else [bool]
   flushes := fun _ ↦ []
   d := 2
-  constraints_degree := fun j C h ↦ by
-    split at h
-    · rcases List.mem_pair.mp h with rfl | rfl
-      · exact bool_totalDegree
-      · exact zero_totalDegree
-    · rw [List.mem_singleton.mp h]; exact bool_totalDegree
-  flushes_degree := fun _ f h ↦ absurd h List.not_mem_nil
-  counts := fun _ ↦ []
+  flushes_degree := fun _ _ h ↦ absurd h List.not_mem_nil
+  counts := fun _ ↦ [0]
   rows := fun j ↦ 2 ^ shape.τ j
   rows_le := fun _ ↦ le_rfl
   padRow := fun _ _ ↦ 0
@@ -1609,14 +1570,9 @@ def t1 : twoTab.SumcheckTables := ⟨1, by decide⟩
 /-! ### Sizes and positions -/
 
 #guard twoTab.τmax = 2
-#guard twoTab.B = 3
 #guard twoTab.tableColumns = 2
 #guard twoTab.busClaims = 0
--- The constraints are numbered table by table: table 0's two, then table 1's.
-#guard (constraintPos twoTab ⟨t0, ⟨0, by decide⟩⟩ : ℕ) = 0
-#guard (constraintPos twoTab ⟨t0, ⟨1, by decide⟩⟩ : ℕ) = 1
-#guard (constraintPos twoTab ⟨t1, ⟨0, by decide⟩⟩ : ℕ) = 2
--- The columns too: one value per column, table by table.
+-- One value per column, table by table.
 #guard (columnPos twoTab ⟨t0, ⟨0, by decide⟩⟩ : ℕ) = 0
 #guard (columnPos twoTab ⟨t1, ⟨0, by decide⟩⟩ : ℕ) = 1
 
@@ -1642,8 +1598,9 @@ def xRow (j : Fin twoTab.ntab) : twoTab.RowPoly j :=
 def forms : Fin 3 → (j : twoTab.SumcheckTables) → twoTab.Form j.1 :=
   fun s j ↦ if s.val = 0 then [(if j.1.val = 0 then w0 else w1, xRow j.1)] else []
 
-/-- The honest stack: table 0's column `[1, 0, 1, 1]`, table 1's `[0, 1]`. -/
-def honest : Column 3 := ⟨#v[1, 0, 1, 1, 0, 1, 0, 0]⟩
+/-- The honest stack: table 0's column `[1, x, 1, 1]`, table 1's `[x + 1, 1]`, every count
+nonzero. -/
+def honest : Column 3 := ⟨#v[1, K.ofBits 2, 1, 1, K.ofBits 3, 1, 0, 0]⟩
 
 #guard M3Holds twoTab () honest
 
@@ -1683,12 +1640,11 @@ def r1 : E := y + y * y
 /-- The verifier's target: the claimed values batched by `ξ`. -/
 def T : E := powerBatch (claimed twoTab x.1) ξ
 
--- The target is `Σ_s ξ^(B + s) · total_s`, derived from the bus phase's totals, and not zero.
-#guard T = ∑ s : Fin 3, out.totals s * ξ ^ (twoTab.B + s.val)
+-- The target is `Σ_s ξ^s · total_s`, derived from the bus phase's totals, and not zero.
+#guard T = ∑ s : Fin 3, out.totals s * ξ ^ s.val
 #guard T ≠ 0
--- On the honest stack the true values are the claimed ones: the constraints' extensions are zero
--- at `ζ` and the forms reach their totals.
-#guard ∀ k : Fin (twoTab.B + 3), trueValues twoTab x.1 honest k = claimed twoTab x.1 k
+-- On the honest stack the true values are the claimed ones: the forms reach their totals.
+#guard ∀ k : Fin 3, trueValues twoTab x.1 honest k = claimed twoTab x.1 k
 -- The sum of the summand over the cube is the target (`sum_tableSummand`).
 #guard Sumcheck.weightedSum (tableSummand twoTab) Sumcheck.unitWeights ctx = T
 
@@ -1756,24 +1712,23 @@ def s0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab x.1 ξ T
   decide (r.s2.2.2 ≠ (tableSummand twoTab).summand ctx #v[c0, c1]) &&
   !Sumcheck.finalCheck (tableSummand twoTab) (r.s2.1, (r.s2.2.1.reverse, r.s2.2.2)) vals
 
-/-! ### A row violating a constraint -/
+/-! ### A wrong total -/
 
-/-- Table 0's third cell is `2`, not Boolean. -/
-def bad : Column 3 := ⟨#v[1, 0, K.ofBits 2, 1, 0, 1, 0, 0]⟩
+/-- The bus output with the push side's total off by one. -/
+def outBad : BusOut twoTab where
+  point := ζ
+  forms := forms
+  totals := fun s ↦ out.totals s + if s.val = 0 then 1 else 0
+  columns := #v[]
 
-#guard ¬ M3Holds twoTab () bad
-
-def xBad : Data twoTab := (((), busOutOn bad), ξ)
-def ctxBad : SumcheckRound.Ctx (Data twoTab) (TheOracle twoTab) Unit := ((xBad, oracles bad), ())
+def xBad : Data twoTab := (((), outBad), ξ)
+def ctxBad : SumcheckRound.Ctx (Data twoTab) (TheOracle twoTab) Unit := ((xBad, oracles honest), ())
 def TBad : E := powerBatch (claimed twoTab xBad.1) ξ
 
--- The violated constraint's true value is nonzero; the zero constraint's and table 1's are zero;
--- the forms still reach their totals.
-#guard trueValues twoTab xBad.1 bad ⟨0, by decide⟩ ≠ 0
-#guard trueValues twoTab xBad.1 bad ⟨1, by decide⟩ = 0 ∧
-  trueValues twoTab xBad.1 bad ⟨2, by decide⟩ = 0
-#guard ∀ s : Fin 3, trueValues twoTab xBad.1 bad (Fin.natAdd twoTab.B s) =
-  claimed twoTab xBad.1 (Fin.natAdd twoTab.B s)
+-- The push side's true value misses its claimed total; the other sides' meet theirs.
+#guard trueValues twoTab xBad.1 honest 0 ≠ claimed twoTab xBad.1 0
+#guard trueValues twoTab xBad.1 honest 1 = claimed twoTab xBad.1 1 ∧
+  trueValues twoTab xBad.1 honest 2 = claimed twoTab xBad.1 2
 -- So the sum over the cube is not the target.
 #guard Sumcheck.weightedSum (tableSummand twoTab) Sumcheck.unitWeights ctxBad ≠ TBad
 
@@ -1791,13 +1746,11 @@ def b0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab xBad.1 ξ TBad
 
 /-! ### Shared bus powers -/
 
-/-- What table `t` owes with side `s` at the table's own power `ξ^(B + 3t + s)` instead of the
-shared `ξ^(B + s)`. -/
+/-- What table `t` owes with side `s` at the table's own power `ξ^(3t + s)` instead of the shared
+`ξ^s`. -/
 def rowValuePerTable (x : Data twoTab) (t : twoTab.SumcheckTables)
     (e : Fin (twoTab.width t.1) → E) : E :=
-  (∑ i : Fin (twoTab.constraints t.1).length,
-    x.2 ^ (constraintPos twoTab ⟨t, i⟩ : ℕ) * evalRow (twoTab.constraints t.1)[i] e) +
-  ∑ s : Fin 3, x.2 ^ (twoTab.B + 3 * t.1.val + s.val) * formAt (x.1.2.forms s t) e
+  ∑ s : Fin 3, x.2 ^ (3 * t.1.val + s.val) * formAt (x.1.2.forms s t) e
 
 /-- The summand with per-table side powers. -/
 def perTable : Sumcheck.Virtual E (Data twoTab) (TheOracle twoTab) Unit twoTab.τmax
@@ -1824,19 +1777,14 @@ theorem groupBlocks_total : groupBlocks.total ≤ 2 ^ 4 := by
   simp [groupBlocks, Blocks.total, Blocks.offsetNat]
   decide
 
-/-- The instance: table 0 a column group, tables 1 and 2 Boolean. -/
+/-- The instance: table 0 a column group, tables 1 and 2 with a count column. -/
 abbrev withGroup : M3Instance where
   toShape := groupShape
   Stmt := Unit
-  constraints := fun j ↦ if j.val = 0 then [] else [bool]
   flushes := fun _ ↦ []
   d := 2
-  constraints_degree := fun j C h ↦ by
-    split at h
-    · exact absurd h List.not_mem_nil
-    · rw [List.mem_singleton.mp h]; exact bool_totalDegree
-  flushes_degree := fun _ f h ↦ absurd h List.not_mem_nil
-  counts := fun _ ↦ []
+  flushes_degree := fun _ _ h ↦ absurd h List.not_mem_nil
+  counts := fun j ↦ if j.val = 0 then [] else [0]
   rows := fun j ↦ 2 ^ groupShape.τ j
   rows_le := fun _ ↦ le_rfl
   padRow := fun _ _ ↦ 0
@@ -1883,7 +1831,7 @@ def ctxToy : SumcheckRound.Ctx (Data Toy.toy) (TheOracle Toy.toy) Unit :=
 def TToy : E := powerBatch (claimed Toy.toy xToy.1) ξ
 def s0Toy : SumcheckRound.Stmt (Data Toy.toy) E 0 := start Toy.toy xToy.1 ξ TToy
 
-#guard Toy.toy.τmax = 1 ∧ Toy.toy.B = 1 ∧ Toy.toy.tableColumns = 3 ∧ Toy.toy.busClaims = 0
+#guard Toy.toy.τmax = 1 ∧ Toy.toy.tableColumns = 3 ∧ Toy.toy.busClaims = 0
 #guard M3Holds Toy.toy (1 : K) Toy.honest
 -- The sum over the cube is the target, which every side's total enters.
 #guard Sumcheck.weightedSum (tableSummand Toy.toy) Sumcheck.unitWeights ctxToy = TToy

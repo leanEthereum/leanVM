@@ -221,7 +221,7 @@ theorem vtS_p2 (hl : args.length = 17) (hlow : LowDefB 14 rd) (point : List E)
         σv (.n (vtShV t + 14)) = gen ^ (4 * (point.length - τ t + 1))) ∧
       ∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15) := by
   have e703 : σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") :=
-    vt_allocDynAt hl 717 (s := .n (val% «verify_tables» "g_bus_mu")) (by decide +kernel)
+    vt_allocDynAt hl (pos% «verify_tables» "zeta1") (s := .n (val% «verify_tables» "g_bus_mu")) (by decide +kernel)
   have hz1' : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)) := by rw [e703]; exact hz1
   -- the pads
   have hpad : ∀ t < 5, (∀ st ∈ vtPadT (vtPadVal t) t, VSH (coreProgram.Rel rd) rd σv st) ∧
@@ -236,7 +236,7 @@ theorem vtS_p2 (hl : args.length = 17) (hlow : LowDefB 14 rd) (point : List E)
       (hkb t (by omega)) (hrows t (by omega))
       (tbReadsAt_take hz (τ t)) (by simp; exact hτμ t (by omega)) (hτ31 t (by omega))
       (by omega) w5 w6 (by rw [show vtPadVal t + 7 = vtPadVal t + 5 + 2 by ring]; exact w7)
-  have hpad5 : (∀ st ∈ vtPad5T 745, VSH (coreProgram.Rel rd) rd σv st) ∧
+  have hpad5 : (∀ st ∈ vtPad5T (vtPadVal 5), VSH (coreProgram.Rel rd) rd σv st) ∧
       σv (.n (val% «verify_tables» "pad_weight[5]")) = paddingWeight (point.take (τ 5)) (n 5) := by
     obtain ⟨w5, w6, w7⟩ := hwp 5 (by norm_num)
     have hm : Stmt.ite (.n (val% «verify_tables» "s18.u5.s4.e.s1#1")) [] [.atom (.const (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s0#0")) (word 1 0)),
@@ -265,18 +265,18 @@ theorem vtS_p2 (hl : args.length = 17) (hlow : LowDefB 14 rd) (point : List E)
   refine ⟨?_, ?_, fun t ht ↦ (hA t ht).2.1, e703, fun t ht ↦ ⟨(hA t ht).2.2.1, (hA t ht).2.2.2.1⟩,
     fun t ht ↦ (hA t ht).2.2.2.2⟩
   · have s1 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s16.u0.s0#0")).take (span% «verify_tables» "s16.u0.s0#0" "s18.u0.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
-      have := forall_slices (fun t ↦ 566 + 15 * t) (fun _ ↦ 15) 6 (by decide)
+      have := forall_slices (vtShA) (fun _ ↦ 15) 6 (by decide)
         (fun t ht ↦ (hA t ht).1)
-      simpa using this
+      simpa [vtShA] using this
     have s2 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u0.s1#0")).take (span% «verify_tables» "s18.u0.s1#0" "s18.u5.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
-      have := forall_slices (fun t ↦ 656 + 10 * t) (fun _ ↦ 10) 5 (by decide)
+      have := forall_slices (vtPadPos) (fun _ ↦ 10) 5 (by decide)
         (fun t ht ↦ by
           have h := vt_tmplSlice (vtPad_check t (by omega) (by omega)) (hpad t ht).1
           rwa [show (vtPadT (vtPadVal t) t).length = 10 from rfl] at h)
-      simpa using this
+      simpa [vtPadPos] using this
     have s3 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u5.s1#0")).take (span% «verify_tables» "s18.u5.s1#0" "zeta1"), VSH (coreProgram.Rel rd) rd σv s :=
       vt_tmplSlice vtPad5_check hpad5.1
-    have s6 := vt_hintSlice (rd := rd) (w := w) (args := args) 717 (h := .allocDyn (.n (val% «verify_tables» "zeta1")) (.n (val% «verify_tables» "g_bus_mu")))
+    have s6 := vt_hintSlice (rd := rd) (w := w) (args := args) (pos% «verify_tables» "zeta1") (h := .allocDyn (.n (val% «verify_tables» "zeta1")) (.n (val% «verify_tables» "g_bus_mu")))
       (by decide +kernel)
     have s7 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "zeta1_done")).take 1, VSH (coreProgram.Rel rd) rd σv s := by
       have h := vt_tmplSlice (P := VSH (coreProgram.Rel rd) rd σv) vtZeta1_check (by
@@ -286,13 +286,13 @@ theorem vtS_p2 (hl : args.length = 17) (hlow : LowDefB 14 rd) (point : List E)
         exact zeta1_ok hl h9 (by omega) hz hz1' hw704)
       exact h
     have s8 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s21.u0.s1#0")).take (span% «verify_tables» "s21.u0.s1#0" "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s := by
-      have := forall_slices (fun t ↦ 719 + 4 * t) (fun _ ↦ 4) 6 (by decide) hC
-      simpa using this
-    have j1 := forall_slice_join (a := 566) (l1 := 90) (l2 := 50) s1 s2
-    have j2 := forall_slice_join (a := 566) (l1 := 140) (l2 := 11) j1 s3
-    have j5 := forall_slice_join (a := 566) (l1 := 151) (l2 := 1) j2 s6
-    have j6 := forall_slice_join (a := 566) (l1 := 152) (l2 := 1) j5 s7
-    exact forall_slice_join (a := 566) (l1 := 153) (l2 := 24) j6 s8
+      have := forall_slices (vtShC) (fun _ ↦ 4) 6 (by decide) hC
+      simpa [vtShC] using this
+    have j1 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 90) (l2 := 50) s1 s2
+    have j2 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 140) (l2 := 11) j1 s3
+    have j5 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 151) (l2 := 1) j2 s6
+    have j6 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 152) (l2 := 1) j5 s7
+    exact forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 153) (l2 := 24) j6 s8
   · intro t ht
     rcases Nat.lt_or_ge t 5 with h5 | h5
     · rw [show vtPadV t = vtPadVal t + 5 by unfold vtPadV vtPadVal; ring]; exact (hpad t h5).2

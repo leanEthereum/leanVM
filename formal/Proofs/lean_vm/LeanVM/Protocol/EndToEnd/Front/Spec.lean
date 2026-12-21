@@ -217,7 +217,7 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
     roundError L 4 ≤ εmsg ∧ interpLead L 2 (lambdaError L) ≤ εmsg ∧
     lambdaError L + 0 ≤ εmsg ∧ roundError 1 2 + 0 ≤ εmsg ∧ roundError L 3 ≤ εmsg ∧
     pubLead L ≤ εmsg ∧
-    xiError (leanIsaInstance prog s) L + sumcheckLead
+    xiError L + sumcheckLead
       (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) (pubLead L) ≤
         εmsg ∧
     (L : ℝ≥0∞) * KeccakGkr.errE 92 ≤ εmsg ∧ (L : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmsg ∧
@@ -248,9 +248,8 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
     obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hn
     rw [hn', List.replicate_succ]
     simp only [sumcheckLead]
-    rw [add_zero, xiError, coe_div_natCard_E, mul_div_card,
-      show (leanIsaInstance prog s).B = 2 from sumcheckB_leanIsa prog s]
-    exact le_εmsg rfl (by omega)
+    rw [add_zero, xiError, coe_div_natCard_E, mul_div_card]
+    exact le_εmsg rfl (show L * 2 ≤ 2 ^ 64 by omega)
   · rw [errE_eq, div_card_add]; exact le_εmsg rfl (by omega)
 
 end Errors

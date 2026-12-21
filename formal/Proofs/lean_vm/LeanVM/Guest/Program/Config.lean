@@ -172,9 +172,8 @@ def LOG2_BYTECODE_COLS : Nat := LeanVM.Guest.Placeholders.LOG2_BYTECODE_COLS
 
 /-! ## The six tables -/
 
-/-! The table sumcheck's batch carries EVERY column of a table, because its bus forms read the flushed ones and its constraint the rest; TABLE_COLS_CAP caps the evaluation frame. The prover sends all TABLE_WIDTHS[t] of them, from TABLE_COL_BASE[t] among every table's. ETA_OFFSET[t] starts table t's disjoint range of zc_xi powers; the bus forms take ETA_FORM_BASE + tree, the SAME N_GKR_TREES powers for every table, and that sharing is what makes the batch's target derivable from the trees' leaf claims. FLOORS[t] is the table's least log height (the Keccak reduction is sized for at least one block of 2^9 steps). -/
+/-! The table sumcheck's batch carries EVERY column of a table; TABLE_COLS_CAP caps the evaluation frame. The prover sends all TABLE_WIDTHS[t] of them, from TABLE_COL_BASE[t] among every table's. The bus forms take one power of zc_xi per tree, the SAME N_GKR_TREES powers for every table, and that sharing is what makes the batch's target derivable from the trees' leaf claims. FLOORS[t] is the table's least log height (the Keccak reduction is sized for at least one block of 2^9 steps). -/
 
-def TABLE_JUMP : Nat := 4
 def TABLE_KECCAK : Nat := 5
 def N_TABLES : Nat := LeanVM.Guest.Placeholders.N_TABLES
 def FLOORS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.FLOORS
@@ -183,9 +182,6 @@ def TABLE_WIDTHS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.TABLE_W
 def TABLE_COL_BASE : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.TABLE_COL_BASE
 def N_COL_EVALS : Nat := LeanVM.Guest.Placeholders.N_COL_EVALS
 def TABLE_COLS_CAP : Nat := LeanVM.Guest.Placeholders.TABLE_COLS_CAP
-def ETA_OFFSET : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.ETA_OFFSET
-def ETA_FORM_BASE : Nat := LeanVM.Guest.Placeholders.ETA_FORM_BASE
-def N_ETA_POWS : Nat := LeanVM.Guest.Placeholders.N_ETA_POWS
 
 /-! ## Keccak, by GKR over its rounds -/
 

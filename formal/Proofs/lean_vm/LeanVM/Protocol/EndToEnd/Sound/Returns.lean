@@ -128,16 +128,16 @@ theorem retOK_verifyBusBalanceEv (ev : List K → List E → E → VerifierProgr
 
 /-- The tables' row evaluations: one claim per column of each row's table, added to the claims
 so far. -/
-theorem retOK_tableTerms (constraintPowers formPowers point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+theorem retOK_tableTerms (formPowers point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E)
       (claims : List ColumnClaim),
       RetOK (fun r : E × List ColumnClaim ↦
           r.2.length ≤ claims.length + (rows.map fun r ↦ r.1.width).sum)
-        (tableTermsClaims constraintPowers formPowers point rows cursor final claims)
-  | [], _, _, _ => RetOK.ret (by simp)
-  | (table, h, forms, weight) :: rest, cursor, final, claims => by
+        (tableTermsClaims formPowers point rows final claims)
+  | [], _, _ => RetOK.ret (by simp)
+  | (table, h, forms, weight) :: rest, final, claims => by
     refine (RetOK.readN table.width).bind fun evaluations he ↦
-      (retOK_tableTerms constraintPowers formPowers point rest _ _ _).mono fun r hr ↦ ?_
+      (retOK_tableTerms formPowers point rest _ _).mono fun r hr ↦ ?_
     simp only [List.length_append, List.length_map, List.length_zipIdx, he,
       List.map_cons, List.sum_cons] at hr ⊢
     omega
@@ -156,13 +156,13 @@ theorem tables_width_sum : (tables.map Table.width).sum = 204 := by decide +kern
 
 /-- The table sumcheck returns at most `204` claims, one per column of the six tables. -/
 theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E) :
+    (formPowers equalityPoint : List E) (target : E) :
     RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 204)
-      (tableSumcheckClaims heights busForms constraintPowers formPowers equalityPoint target) := by
+      (tableSumcheckClaims heights busForms formPowers equalityPoint target) := by
   unfold tableSumcheckClaims
   refine RetOK.bind_true fun r ↦ ?_
   obtain ⟨challenges, claim⟩ := r
-  refine (retOK_tableTerms _ _ _ _ 0 0 []).bind fun r hr ↦ ?_
+  refine (retOK_tableTerms _ _ _ 0 []).bind fun r hr ↦ ?_
   obtain ⟨final, claims⟩ := r
   refine RetOK.bind_true fun _ ↦ RetOK.ret ?_
   have hs := sum_map_zip_fst_le Table.width tables (List.zip heights (List.zip busForms
@@ -177,7 +177,7 @@ theorem retOK_tablePhase (layout : Layout) (bus : BusResult) :
       (tablePhaseClaims layout bus) := by
   unfold tablePhaseClaims
   refine RetOK.bind_true fun _ ↦
-    (retOK_tableSumcheck _ _ _ _ _ _).bind fun claims hc ↦ RetOK.ret ?_
+    (retOK_tableSumcheck _ _ _ _ _).bind fun claims hc ↦ RetOK.ret ?_
   simp only [List.length_append]
   omega
 

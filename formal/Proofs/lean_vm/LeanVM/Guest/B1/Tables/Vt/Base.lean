@@ -146,7 +146,7 @@ noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
 /-- The lengths of `vtTab`'s groups. -/
-def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 121]
+def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 156]
 
 /-- The lengths of `vtTab`'s lists. -/
 def vtTabLensB : List (List ℕ) := [
@@ -164,7 +164,7 @@ def vtTabLensB : List (List ℕ) := [
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 25]]
+    [32, 32, 32, 32, 28]]
 
 theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
 

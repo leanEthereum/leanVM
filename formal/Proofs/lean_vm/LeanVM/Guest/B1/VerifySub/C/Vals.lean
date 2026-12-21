@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.VerifySub.C.Hon
 public import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.VerifySub.Front
 import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The values, honestly
@@ -105,68 +107,68 @@ theorem vsPushT_good (hl : args.length = 6) : ∀ s ∈ vsPushT, GoodS rd vsSL w
   fun s hs ↦ vs_goodS hl (vsPushT_mem s hs)
 
 theorem vsRootsT_mem : ∀ s ∈ vsRootsT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 304) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 307) (by decide +kernel) hs
 
 theorem vsPlaceT_mem : ∀ s ∈ vsPlaceT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 311) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 314) (by decide +kernel) hs
 
 theorem vsPlaceT_good (hl : args.length = 6) : ∀ s ∈ vsPlaceT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsPlaceT_mem s hs)
 
 theorem vsOodT_mem : ∀ s ∈ vsOodT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 317) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 320) (by decide +kernel) hs
 
 theorem vsOodT_good (hl : args.length = 6) : ∀ s ∈ vsOodT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsOodT_mem s hs)
 
 theorem vsFpwT_mem : ∀ s ∈ vsFpwT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 347) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 350) (by decide +kernel) hs
 
 theorem vsFpwT_good (hl : args.length = 6) : ∀ s ∈ vsFpwT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsFpwT_mem s hs)
 
 theorem vsCallsT_mem : ∀ s ∈ vsCallsT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 429) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 432) (by decide +kernel) hs
 
 theorem vsCallsT_good (hl : args.length = 6) : ∀ s ∈ vsCallsT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsCallsT_mem s hs)
 
 theorem vsMapsT_mem : ∀ s ∈ vsMapsT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 517) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 520) (by decide +kernel) hs
 
 theorem vsMapsT_good (hl : args.length = 6) : ∀ s ∈ vsMapsT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsMapsT_mem s hs)
 
 theorem vsCtabT_mem : ∀ s ∈ vsCtabT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 615) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 618) (by decide +kernel) hs
 
 theorem vsCtabT_good (hl : args.length = 6) : ∀ s ∈ vsCtabT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsCtabT_mem s hs)
 
 theorem vsLamT_mem : ∀ s ∈ vsLamT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 1193) (by decide +kernel) hs
+  fun _ hs ↦ vs_mem_slice (n := 1196) (by decide +kernel) hs
 
 /-! ## The values -/
 
-theorem vs_p4 (hl : args.length = 6) : ς (.n 4) = args.getD 4 0 := vsC_param hl (by omega)
+theorem vs_p4 (hl : args.length = 6) : ς (.n (val% «verify_sub» "g_squares")) = args.getD 4 0 := vsC_param hl (by omega)
 
-theorem vs_p5 (hl : args.length = 6) : ς (.n 5) = args.getD 5 0 := vsC_param hl (by omega)
+theorem vs_p5 (hl : args.length = 6) : ς (.n (val% «verify_sub» "defer_out")) = args.getD 5 0 := vsC_param hl (by omega)
 
 /-- The padding run's zeros, the `KECCAK`s' value slots. -/
-theorem vs_zero (hl : args.length = 6) : ς (.n 8) = 0 ∧ ς (.n 9) = 0 := by
+theorem vs_zero (hl : args.length = 6) : ς (.n (val% «verify_sub» "s3#0[1]")) = 0 ∧ ς (.n (val% «verify_sub» "s3#0[2]")) = 0 := by
   have hg := vs_goodL (rd := rd) (w := w) hl (n := 2) (blk := [vsConst 8 (word 0 0), vsConst 9 (word 0 0)])
     (by decide +kernel)
   exact ⟨(vsg_const (hg _ List.mem_cons_self)).trans word_zero,
     (vsg_const (hg _ (List.mem_cons_of_mem _ List.mem_cons_self))).trans word_zero⟩
 
 /-- The value the stream's word `k < 11` is read into. -/
-def vsWv (k : ℕ) : ℕ := if k < 8 then vsRB k else if k = 8 then 328 else if k = 9 then 331 else 362
+def vsWv (k : ℕ) : ℕ := if k < 8 then vsRB k else if k = 8 then 331 else if k = 9 then 334 else 365
 
 /-- The position of the stream's word `k`'s read. -/
-def vsWpos (k : ℕ) : ℕ := [10, 20, 31, 42, 54, 65, 76, 87, 305, 308, 324].getD k 0
+def vsWpos (k : ℕ) : ℕ := [10, 20, 31, 42, 54, 65, 76, 87, 308, 311, 327].getD k 0
 
 theorem vs_wsAt : ∀ k < 11, stmtsEqb [vsLd (vsWv k) 25 k] ((vsCPre.drop (vsWpos k)).take 1) = true ∧
-    Atom.load (.n (vsWv k)) (.n 25) k ∉ vsSL := by decide +kernel
+    Atom.load (.n (vsWv k)) (.n (val% «verify_sub» "stream")) k ∉ vsSL := by decide +kernel
 
 /-- **The stream's word `k`**, `k < 11`. -/
 theorem vs_ws (hl : args.length = 6) {k : ℕ} (hk : k < 11) : ς (.n (vsWv k)) = rdAt rd (w 25) k := by
@@ -177,15 +179,15 @@ theorem vs_ws (hl : args.length = 6) {k : ℕ} (hk : k < 11) : ς (.n (vsWv k)) 
 and its bound `g^32`, `kb[0] = 1`, `kb[1] = g^logMem`, `kb[2 + t]` read from `dims_g`. -/
 theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (hm : 1 ≤ logMem)
     (h112 : w 112 = gen ^ rate) (h120 : w 120 = gen ^ logMem) :
-    ς (.n 113) = gen ∧ ς (.n 114) = gen ^ (rate - 1) ∧ ς (.n 115) = gen ^ 3 ∧ ς (.n 120) = gen ^ logMem ∧
-      ς (.n 121) = gen ^ 30 ∧ ς (.n 125) = gen ^ 32 ∧ ς (.n 126) = gen ∧ ς (.n 127) = gen ^ (logMem - 1) ∧
-      ς (.n 132) = 1 ∧ ς (.n 133) = gen ^ logMem ∧ ∀ t < 6, ς (.n (134 + t)) = rdAt rd (w 119) (1 + t) := by
+    ς (.n (val% «verify_sub» "rate_sel~1")) = gen ∧ ς (.n (val% «verify_sub» "rate_sel")) = gen ^ (rate - 1) ∧ ς (.n (val% «verify_sub» "s13#0")) = gen ^ 3 ∧ ς (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem ∧
+      ς (.n (val% «verify_sub» "s16#0")) = gen ^ 30 ∧ ς (.n (val% «verify_sub» "s17#0")) = gen ^ 32 ∧ ς (.n (val% «verify_sub» "s17#1")) = gen ∧ ς (.n (val% «verify_sub» "s17#2")) = gen ^ (logMem - 1) ∧
+      ς (.n (val% «verify_sub» "kb[0]")) = 1 ∧ ς (.n (val% «verify_sub» "kb[1]")) = gen ^ logMem ∧ ∀ t < 6, ς (.n ((val% «verify_sub» "kb[2]") + t)) = rdAt rd (w 119) (1 + t) := by
   have hG := vsSizesT_good (rd := rd) (w := w) hl
   have m : ∀ s ∈ vsSizesT, GoodS rd vsSL w ς s := hG
-  have e113 : ς (.n 113) = gen := (vsg_const (m _ (show vsConst 113 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans word_gen
-  have e126 : ς (.n 126) = gen := (vsg_const (m _ (show vsConst 126 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans word_gen
-  have e120 : ς (.n 120) = gen ^ logMem := by rw [vs_w hl (by decide), h120]
-  have e112 : ς (.n 112) = gen ^ rate := by rw [vs_w hl (by decide), h112]
+  have e113 : ς (.n (val% «verify_sub» "rate_sel~1")) = gen := (vsg_const (m _ (show vsConst 113 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans word_gen
+  have e126 : ς (.n (val% «verify_sub» "s17#1")) = gen := (vsg_const (m _ (show vsConst 126 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans word_gen
+  have e120 : ς (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem := by rw [vs_w hl (by decide), h120]
+  have e112 : ς (.n (val% «verify_sub» "rate_sel~0")) = gen ^ rate := by rw [vs_w hl (by decide), h112]
   have e114 := vsg_quot (by omega) (m _ (show vsMul 112 114 113 ∈ vsSizesT by simp [vsSizesT]))
   have e127 := vsg_quot (by omega) (m _ (show vsMul 120 127 126 ∈ vsSizesT by simp [vsSizesT]))
   have e133 := vsg_copy (m _ (show vsCopy 133 120 ∈ vsSizesT by simp [vsSizesT]))
@@ -202,7 +204,7 @@ theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (
   · have hs : vsLd (134 + t) 119 (1 + t) ∈ vsSizesT := by
       simp only [vsSizesT, List.mem_append, List.mem_map, List.mem_range]
       exact Or.inl (Or.inr ⟨t, ht, rfl⟩)
-    have hn : ∀ t < 6, Atom.load (.n (134 + t)) (.n 119) (1 + t) ∉ vsSL := by decide +kernel
+    have hn : ∀ t < 6, Atom.load (.n ((val% «verify_sub» "kb[2]") + t)) (.n (val% «verify_sub» "dims_g")) (1 + t) ∉ vsSL := by decide +kernel
     rw [vsg_rdAt (m _ hs) (hn t ht), vs_w hl (by decide)]
 
 /-- Push block `b`'s pointer and value. -/
@@ -219,7 +221,7 @@ theorem vs_pushMem {b : ℕ} (hb : b < nPush) :
 
 /-- **Push block `b`'s pointer**: `g_squares · kb[src]`. -/
 theorem vs_pushP (hl : args.length = 6) {b : ℕ} (hb : b < nPush) :
-    ς (.n (vsPushP b)) = ς (.n 4) * ς (.n (132 + Tables.blockKappaSrc.getD b 0)) := by
+    ς (.n (vsPushP b)) = ς (.n (val% «verify_sub» "g_squares")) * ς (.n (132 + Tables.blockKappaSrc.getD b 0)) := by
   have hsrc : ∀ b < nPush, 4 < vsPushP b ∧ 132 + Tables.blockKappaSrc.getD b 0 < vsPushP b := by decide +kernel
   exact vsg_mul (hsrc b hb).1 (hsrc b hb).2 (vsPushT_good hl _ (vs_pushMem hb).1)
 
@@ -229,9 +231,9 @@ theorem vs_pushNotS : ∀ b < nPush,
 /-- **The push blocks' total**: the product of the squares the push blocks read at
 `g_squares · kb[src] · g^adj`. -/
 theorem vs_pushProd (hl : args.length = 6) : ∀ b < nPush, ς (.n (vsPV b)) = ((List.range (b + 1)).map fun c ↦
-    rdAt rd (ς (.n 4) * ς (.n (132 + Tables.blockKappaSrc.getD c 0))) (Tables.blockKappaAdj c)).prod := by
+    rdAt rd (ς (.n (val% «verify_sub» "g_squares")) * ς (.n (132 + Tables.blockKappaSrc.getD c 0))) (Tables.blockKappaAdj c)).prod := by
   have hld : ∀ b < nPush, ς (.n (vsPushD b)) =
-      rdAt rd (ς (.n 4) * ς (.n (132 + Tables.blockKappaSrc.getD b 0))) (Tables.blockKappaAdj b) := fun b hb ↦ by
+      rdAt rd (ς (.n (val% «verify_sub» "g_squares")) * ς (.n (132 + Tables.blockKappaSrc.getD b 0))) (Tables.blockKappaAdj b) := fun b hb ↦ by
     rw [vsg_rdAt (vsPushT_good hl _ (vs_pushMem hb).2) (vs_pushNotS b hb), vs_pushP hl hb]
   intro b hb
   induction b with
@@ -246,24 +248,24 @@ theorem vs_pushProd (hl : args.length = 6) : ∀ b < nPush, ς (.n (vsPV b)) = (
     simp [vsPushD]
 
 /-- **The size selector**: `g^(m - 20)` from the stack's log `g^m`, its bound `g^10`. -/
-theorem vs_sel (hl : args.length = 6) {m : ℕ} (hm : 20 ≤ m) (h336 : w 336 = gen ^ m) :
-    ς (.n 338) = gen ^ (m - 20) ∧ ς (.n 339) = gen ^ 10 := by
+theorem vs_sel (hl : args.length = 6) {m : ℕ} (hm : 20 ≤ m) (h339 : w 339 = gen ^ m) :
+    ς (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20) ∧ ς (.n (val% «verify_sub» "s37#0")) = gen ^ 10 := by
   have hG := vsPlaceT_good (rd := rd) (w := w) hl
   refine ⟨?_, ?_⟩
-  · rw [vsg_mul (by omega) (by omega) (hG _ (show vsMul 338 336 337 ∈ vsPlaceT by simp [vsPlaceT])),
-      vsg_const (hG _ (show vsConst 337 vsGinv20 ∈ vsPlaceT by simp [vsPlaceT])), vs_w hl (by decide), h336,
+  · rw [vsg_mul (by omega) (by omega) (hG _ (show vsMul 341 339 340 ∈ vsPlaceT by simp [vsPlaceT])),
+      vsg_const (hG _ (show vsConst 340 vsGinv20 ∈ vsPlaceT by simp [vsPlaceT])), vs_w hl (by decide), h339,
       vs_shift20 hm]
-  · rw [vsg_const (hG _ (show vsConst 339 (word 1024 0) ∈ vsPlaceT by simp [vsPlaceT])),
+  · rw [vsg_const (hG _ (show vsConst 342 (word 1024 0) ∈ vsPlaceT by simp [vsPlaceT])),
       show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by omega)]
 
 /-- **The bus depth's check**: `g^(d - 20)` from the bus depth `g^d`, its bound `g^33`. -/
-theorem vs_depthSel (hl : args.length = 6) {d : ℕ} (hd : 20 ≤ d) (h313 : w 313 = gen ^ d) :
-    ς (.n 394) = gen ^ (d - 20) ∧ ς (.n 392) = gen ^ 33 := by
-  have hG := vs_goodL (rd := rd) (w := w) hl (n := 343)
-    (blk := [vsConst 392 (word 8589934592 0), vsConst 393 vsGinvBus, vsMul 394 313 393]) (by decide +kernel)
+theorem vs_depthSel (hl : args.length = 6) {d : ℕ} (hd : 20 ≤ d) (h316 : w 316 = gen ^ d) :
+    ς (.n (val% «verify_sub» "s45#2")) = gen ^ (d - 20) ∧ ς (.n (val% «verify_sub» "s45#0")) = gen ^ 33 := by
+  have hG := vs_goodL (rd := rd) (w := w) hl (n := 346)
+    (blk := [vsConst 395 (word 8589934592 0), vsConst 396 vsGinvBus, vsMul 397 316 396]) (by decide +kernel)
   refine ⟨?_, ?_⟩
   · rw [vsg_mul (by omega) (by omega) (hG _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))),
-      vsg_const (hG _ (List.mem_cons_of_mem _ List.mem_cons_self)), vs_w hl (by decide), h313, vs_ginvBus,
+      vsg_const (hG _ (List.mem_cons_of_mem _ List.mem_cons_self)), vs_w hl (by decide), h316, vs_ginvBus,
       vs_shift20 hd]
   · rw [vsg_const (hG _ List.mem_cons_self), show (8589934592 : ℕ) = 2 ^ 33 from rfl, word_two_pow (by omega)]
 
@@ -276,36 +278,36 @@ theorem vs_tabsAt (hl : args.length = 6) {c d n : ℕ} (hc : c < d) (h4 : 4 < d)
     vsWinWord_eq, vs_p4 hl]
 
 /-- **`tabs`**: `open_stacked`'s. -/
-theorem vs_tabsV (hl : args.length = 6) : ς (.n 2112) = args.getD 4 0 * gen ^ winTabAt :=
-  vs_tabsAt hl (c := 2111) (d := 2112) (n := 1796) (by omega) (by omega) (by decide +kernel)
+theorem vs_tabsV (hl : args.length = 6) : ς (.n (val% «verify_sub» "sumcheck_target~3")) = args.getD 4 0 * gen ^ winTabAt :=
+  vs_tabsAt hl (c := 2114) (d := 2115) (n := 1799) (by omega) (by omega) (by decide +kernel)
 
 /-- **The calls' other derived arguments**: the stream's pointer past the eleven words before the
 bus `stream·g^11`, `τ`'s word read from `dims_g[6]`, the conditional call's condition `1 + τ'`, its
 first argument `1`, the `KECCAK` claims' pointer `col_eval_words·g^110`. -/
 theorem vs_callsV (hl : args.length = 6) :
-    ς (.n 657) = w 25 * gen ^ 11 ∧ ς (.n 704) = rdAt rd (w 119) 6 ∧ ς (.n 709) = 1 + rdAt rd (w 119) 6 ∧
-      ς (.n 710) = 1 ∧ ς (.n 713) = w 703 * gen ^ 110 := by
+    ς (.n (val% «verify_sub» "fs0@2~6")) = w 25 * gen ^ 11 ∧ ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (w 119) 6 ∧ ς (.n (val% «verify_sub» "s61#1")) = 1 + rdAt rd (w 119) 6 ∧
+      ς (.n (val% «verify_sub» "s61#2")) = 1 ∧ ς (.n (val% «verify_sub» "fs0@4~4")) = w 706 * gen ^ 110 := by
   have hC := vsCallsT_good (rd := rd) (w := w) hl
-  have e704 : ς (.n 704) = rdAt rd (w 119) 6 := by
-    rw [vsg_rdAt (hC _ (show vsLd 704 119 6 ∈ vsCallsT by simp [vsCallsT])) (by decide +kernel), vs_w hl (by decide)]
-  refine ⟨?_, e704, ?_, ?_, ?_⟩
-  · rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 657 25 656 ∈ vsCallsT by simp [vsCallsT])),
-      vsg_const (hC _ (show vsConst 656 (word 2048 0) ∈ vsCallsT by simp [vsCallsT])), vs_w hl (by decide),
+  have e707 : ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (w 119) 6 := by
+    rw [vsg_rdAt (hC _ (show vsLd 707 119 6 ∈ vsCallsT by simp [vsCallsT])) (by decide +kernel), vs_w hl (by decide)]
+  refine ⟨?_, e707, ?_, ?_, ?_⟩
+  · rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 660 25 659 ∈ vsCallsT by simp [vsCallsT])),
+      vsg_const (hC _ (show vsConst 659 (word 2048 0) ∈ vsCallsT by simp [vsCallsT])), vs_w hl (by decide),
       show (2048 : ℕ) = 2 ^ 11 from rfl, word_two_pow (by omega)]
-  · rw [vsg_add (hC _ (show vsAdd 709 708 704 ∈ vsCallsT by simp [vsCallsT])),
-      vsg_const (hC _ (show vsConst 708 (word 1 0) ∈ vsCallsT by simp [vsCallsT])), word_one, e704]
-  · rw [vsg_const (hC _ (show vsConst 710 (word 1 0) ∈ vsCallsT by simp [vsCallsT])), word_one]
-  · rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 713 703 712 ∈ vsCallsT by simp [vsCallsT])),
-      vsg_const (hC _ (show vsConst 712 vsOutWord ∈ vsCallsT by simp [vsCallsT])), vsOutWord_eq, vs_w hl (by decide)]
+  · rw [vsg_add (hC _ (show vsAdd 712 711 707 ∈ vsCallsT by simp [vsCallsT])),
+      vsg_const (hC _ (show vsConst 711 (word 1 0) ∈ vsCallsT by simp [vsCallsT])), word_one, e707]
+  · rw [vsg_const (hC _ (show vsConst 713 (word 1 0) ∈ vsCallsT by simp [vsCallsT])), word_one]
+  · rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 716 706 715 ∈ vsCallsT by simp [vsCallsT])),
+      vsg_const (hC _ (show vsConst 715 vsOutWord ∈ vsCallsT by simp [vsCallsT])), vsOutWord_eq, vs_w hl (by decide)]
 
-theorem vs_zetaAt : (∀ k < 19, stmtsEqb [vsLd (2118 + k) 314 k] ((vsCPre.drop (1800 + 2 * k)).take 1) = true ∧
-      Atom.load (.n (2118 + k)) (.n 314) k ∉ vsSL) ∧
-    (∀ k < 4, stmtsEqb [vsLd (2137 + k) 697 k] ((vsCPre.drop (1838 + 2 * k)).take 1) = true ∧
-      Atom.load (.n (2137 + k)) (.n 697) k ∉ vsSL) := by decide +kernel
+theorem vs_zetaAt : (∀ k < 19, stmtsEqb [vsLd (2121 + k) 317 k] ((vsCPre.drop (1803 + 2 * k)).take 1) = true ∧
+      Atom.load (.n ((val% «verify_sub» "s81.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL) ∧
+    (∀ k < 4, stmtsEqb [vsLd (2140 + k) 700 k] ((vsCPre.drop (1841 + 2 * k)).take 1) = true ∧
+      Atom.load (.n ((val% «verify_sub» "s82.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL) := by decide +kernel
 
 /-- **The deferred claim's words**: `zeta`'s first nineteen, `bc_point`'s four. -/
 theorem vs_zetaV (hl : args.length = 6) :
-    (∀ k < 19, ς (.n (2118 + k)) = rdAt rd (w 314) k) ∧ (∀ k < 4, ς (.n (2137 + k)) = rdAt rd (w 697) k) := by
+    (∀ k < 19, ς (.n ((val% «verify_sub» "s81.u0.s0#0") + k)) = rdAt rd (w 317) k) ∧ (∀ k < 4, ς (.n ((val% «verify_sub» "s82.u0.s0#0") + k)) = rdAt rd (w 700) k) := by
   refine ⟨fun k hk ↦ ?_, fun k hk ↦ ?_⟩
   · obtain ⟨h1, h2⟩ := vs_zetaAt.1 k hk
     rw [vsg_rdAt (vs_goodL hl h1 _ List.mem_cons_self) h2, vs_w hl (by decide)]

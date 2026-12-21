@@ -648,7 +648,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
     acc ← fold (acc + (1 + selectorSums[s_k]))
     busTableTotal[s_k] := acc + gkrLeaves[GEN ^ s_k]
   let mut claimIdx := N_BUS_CLAIMS  -- the table and public-input claims follow the deduped bus claims
-  -- ---- ONE table sumcheck for all six tables ---- Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, each table folding its own identities with a DISJOINT range of its powers (ETA_OFFSET[t]); one shared point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST variable first, so a 2^tau table sits out the first n - tau and joins carrying the challenges it sat out, weighing cprod[n - tau] * peq[tau] where peq[tau] = eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside constraint_eval.
+  -- ---- ONE table sumcheck for all six tables ---- Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, a power per tree; one shared point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST variable first, so a 2^tau table sits out the first n - tau and joins carrying the challenges it sat out, weighing cprod[n - tau] * peq[tau] where peq[tau] = eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside table_eval.
   --
   -- g^n is hinted, then pinned exactly: the range-checked division slacks force it to dominate every certified tau and the product identity forces it to BE one.
   let gZcN ← hint_witness "zc_tau_max"
@@ -658,18 +658,18 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
     assert log (gZcN / tauG) < COUNT_BITS
     zcIsATau ← fold (zcIsATau * (gZcN + tauG))
   assert zcIsATau == 0
-  -- n <= mu, the `Error::Truncated` of constraints.rs. Every table pushes at kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap there is prover-chosen.
+  -- n <= mu. Every table pushes at kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap there is prover-chosen.
   assert log (gBusMu / gZcN) < COUNT_BITS
   -- xi, the bytecode value waiting.
   let (xiSp, zcXi) ← squeeze sp rate 1
-  let zcXiPows ← B.stackBuf N_ETA_POWS
+  let zcXiPows ← B.stackBuf N_GKR_TREES
   zcXiPows[0] := 1
-  for k in [1:N_ETA_POWS] do
+  for k in [1:N_GKR_TREES] do
     zcXiPows[k] := zcXiPows[k - 1] * zcXi
-  -- The eq point is the bus GKR's zeta, NOT a fresh one, which is what lets the batch settle the bus forms alongside the constraints. It is also why no target is read: what the three sides' tables owe, each in its own shared power of zc_xi, IS the sum the batch must reach, and zc_xi is squeezed after those totals are fixed, so hitting one number forces all three side equations.
+  -- The eq point is the bus GKR's zeta, at which the bus forms' sums are what the tables owe the bus. No target is read: what the three sides' tables owe, each in its own shared power of zc_xi, IS the sum the batch must reach, and zc_xi is squeezed after those totals are fixed, so hitting one number forces all three side equations.
   let mut busTarget : FW := 0
   for sd in [0:N_GKR_SIDES] do
-    busTarget ← fold (busTarget + zcXiPows[ETA_FORM_BASE + sd] * busTableTotal[sd])
+    busTarget ← fold (busTarget + zcXiPows[sd] * busTableTotal[sd])
   -- n vanilla sumcheck rounds: the round polynomial arrives whole, so a round is `h(0) + h(1) == claim` and a fold, with no eq to reapply. The tables still waiting ride inside h, so nothing here is indexed by height; the heights enter only the per-table weights below.
   -- Sized at their cap, n <= mu <= SIZE_BITS, so that they are reserved before the first call.
   let zcRounds ← B.heapBuf ((SIZE_BITS + 1) * ROUND_SLOTS)
@@ -700,7 +700,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
   let zcPeq ← B.heapBuf (SIZE_BITS + 1)
   -- chi[i]: the variable round n - 1 - i binds, written in the order chi is read
   eqPrefixChainRev.call zcPeq chi zcRk zeta1 gZcN
-  -- Per table: every committed column's evaluation (pooled), its AIR constraint at its own reduced point chi[..tau_t], weighted into the batch's final claim.
+  -- Per table: every committed column's evaluation (pooled), its bus forms at its own reduced point chi[..tau_t], weighted into the batch's final claim.
   let mut airAcc : FW := 0
   -- The column evaluations stay where the stream holds them, N_COL_EVALS consecutive words that fs_next bound: the pool's slots from N_BUS_CLAIMS on are read there rather than copied.
   let colEvalWords : Shifted := cursor
@@ -716,14 +716,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
       cursor := next
       colEvals[pos - colBase] := e
       claimIdx := claimIdx + 1
-    -- The table's AIR constraint at the final point (col_evals is indexed by local column index; the formulas mirror tables.rs Table::constraint). Every value relation rides the bus as a degree-2 coordinate, so only JUMP's is-nonzero indicator has identities of its own.
-    let mut constraintEval : FW := 0
-    if t_k = TABLE_JUMP then
-      -- `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read carrying literal zeros above the low limb, so both identities are single-lane (tables.rs JumpTable::constraint). Local columns: v_cond at 5, w at 12, the indicator b at 13.
-      let c := colEvals[5]
-      let b := colEvals[13]
-      constraintEval ← fold (zcXiPows[arrInt ETA_OFFSET t_k] * (b + c * Ex.v colEvals[12]))
-      constraintEval ← fold (constraintEval + zcXiPows[arrInt ETA_OFFSET t_k + 1] * (c * (b + 1)))
+    let mut tableEval : FW := 0
     -- The table's bus coordinates, evaluated at the SAME column evaluations, each the sum of its terms over this table's column evaluations (a product term, an address or an arithmetic result, is degree 2, which the batch's round polynomial already allows); a pull coordinate as its difference from its push twin's, where the two differ. This is what replaces opening those columns at ζ.
     for b_k in [0:N_BLOCKS] do
       if arrInt BLOCK_TABLE b_k = t_k then
@@ -770,8 +763,8 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
         pushForm ← val form
       if sd = PULL_SIDE then
         form ← fold (pushForm + form)
-      constraintEval ← fold (constraintEval + Ex.v zcXiPows[ETA_FORM_BASE + sd] * form)
-    airAcc ← fold (airAcc + zcCprod[GEN ^ 0 * (gZcN / tauG)] * zcPeq[tauG] * constraintEval)  -- cprod[n - tau] * peq[tau]
+      tableEval ← fold (tableEval + Ex.v zcXiPows[sd] * form)
+    airAcc ← fold (airAcc + zcCprod[GEN ^ 0 * (gZcN / tauG)] * zcPeq[tauG] * tableEval)  -- cprod[n - tau] * peq[tau]
   assert airAcc == claim
   -- ---- public-input binding claim: one per MEM limb, read off no stream ---- The VM's bind_pi_claim claims each committed MEM limb at [rm, 0..] equals that limb's line through the public words, lo_0 + rm*(lo_0 + lo_1) and so on, which the statement alone determines. split_limbs binds each word's two limbs, and the public words' top limbs are zero, as is the top limb's line (doc sec:e2e-pi).
   let (finalSp, rm) ← squeeze sp rate ((N_COL_EVALS + 3) % 4 + 1)
@@ -1707,7 +1700,7 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
         for _ in [0:RING_MAP_WIDTH] do
           power ← val (power * power)
   let mut target ← ringSwitchTarget.call slices mapChallenges
-  -- ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir hashes than a challenge per claim, and none for the values themselves, `fs_next` having bound every one it read and the public-input ones deriving from the seeded statement and rm, so `lam_cl` already depends on all of them. Disjoint power ranges, as for the zc_xi-powers above: the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK virtual columns' claims, which the Keccak reduction consumed), and the OOD claim the power after the pool's last.
+  -- ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir hashes than a challenge per claim, and none for the values themselves, `fs_next` having bound every one it read and the public-input ones deriving from the seeded statement and rm, so `lam_cl` already depends on all of them. Disjoint power ranges: the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK virtual columns' claims, which the Keccak reduction consumed), and the OOD claim the power after the pool's last.
   let (lamSp, lamCl) ← squeeze sp rate 0
   let mut lamPow := lamCl
   for j in [0:N_CLAIMS] do

@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Tables.VtC.APEpc
 /-!
 # The prefix's callees and `eq_prefix_chain_rev`
 
-`vt_pureOk`: the prefix's `122` calls (`VtPureOk`); `vt_epcOk`: `eq_prefix_chain_rev` (`VtEpcOk`);
+`vt_pureOk`: the prefix's `123` calls (`VtPureOk`); `vt_epcOk`: `eq_prefix_chain_rev` (`VtEpcOk`);
 `vt_otrB`, `vt_loopB`: the tail rounds' frames and the rounds loop's run within their bounds.
 -/
 
@@ -42,14 +42,14 @@ theorem vt_epcOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : Vt
 
 /-- **The tail rounds' frames within their bounds.** -/
 theorem vt_otrB (_hfit : Lift.RunsFit fs cert) (W : VtWords fs) (n : ℕ) :
-    fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 122 0 ∧
-      fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 123 0 ∧
-      fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 124 0 :=
+    fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 123 0 ∧
+      fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 124 0 ∧
+      fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 125 0 :=
   vt_otrB' W n
 
 /-- **The rounds loop's run within its bound.** -/
 theorem vt_loopB (W : VtWords fs) {n : ℕ} (hn : 0 < n) :
-    n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤ (vtBsW W n).getD 125 0 := by
+    n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤ (vtBsW W n).getD 126 0 := by
   rw [(vtBsW_tail W n).2.1, vtRunB]
   simp only [show n ≠ 0 by omega, ↓reduceIte]
   have := Nat.mul_le_mul_left n W.hK10

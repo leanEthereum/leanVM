@@ -34,7 +34,7 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 theorem vtPushPad_tabs : Tables.vtPushPadData.map (·.2.1) =
     List.replicate 5 0 ++ List.replicate 5 1 ++ List.replicate 3 2 ++ List.replicate 5 3 ++
-      List.replicate 5 4 ++ List.replicate 32 5 := by decide
+      List.replicate 6 4 ++ List.replicate 32 5 := by decide
 
 theorem vtCountPad_tabs : Tables.vtCountPadData.map (·.2.1) =
     List.replicate 4 0 ++ List.replicate 4 1 ++ List.replicate 2 2 ++ List.replicate 4 3 ++

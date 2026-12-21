@@ -145,29 +145,29 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     · exact ob (i := 2) (n := 26) (m := 6) (by norm_num) rfl l2
     · exact ob (i := 3) (n := 119) (m := 7) (by norm_num) rfl l3
     · exact ob (i := 4) (n := 131) (m := 8) (by norm_num) rfl l4
-    · exact ob (i := 7) (n := 398) (m := 16) (by norm_num) rfl l7
+    · exact ob (i := 7) (n := 401) (m := 16) (by norm_num) rfl l7
     · -- the state `squeeze_point_from` returns
       have h5 : RunOut S.spfFs.state [] [] (outs.getD 5 ([], [])).1 (outs.getD 5 ([], [])).2 := by
         have h := hO 5 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h
       obtain ⟨q, hq, hL⟩ := h5
-      refine ⟨q, by rw [wr (j := 5) (k := 0) (n := 361) (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
+      refine ⟨q, by rw [wr (j := 5) (k := 0) (n := 364) (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
       refine Or.inr (Or.inr (oR 5 (by norm_num) (by rw [ek]; rfl) ?_))
       rw [hL]
       exact regionL_of_memV (List.mem_singleton_self _) (by simp [cellsList]; omega)
-    · exact ob (i := 9) (n := 662) (m := 34) (by norm_num) rfl l9
+    · exact ob (i := 9) (n := 665) (m := 34) (by norm_num) rfl l9
     · -- the state `verify_keccak` returns
       have h10 : StOut S.s6.perm [] [ptr (ChildSegs.cK S bs) * gen ^ S.xsKk.length, S.s6.squeeze.1]
           (outs.getD 10 ([], [])).1 (outs.getD 10 ([], [])).2 := by
         have h := hO 10 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h
       obtain ⟨q, S', -, hq, hL⟩ := h10
-      refine ⟨q, by rw [wr (j := 10) (k := 0) (n := 717) (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
+      refine ⟨q, by rw [wr (j := 10) (k := 0) (n := 720) (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
       exact Or.inr (Or.inr (oR 10 (by norm_num) (by rw [ek]; rfl)
         (regionL_of_memV hL (by simp [cellsList]; omega))))
-    · exact ob (i := 15) (n := 981) (m := 16) (by norm_num) rfl l15
-    · exact ob (i := 16) (n := 982) (m := 64) (by norm_num) rfl l16
+    · exact ob (i := 15) (n := 984) (m := 16) (by norm_num) rfl l15
+    · exact ob (i := 16) (n := 985) (m := 64) (by norm_num) rfl l16
     · exact ob (i := 0) (n := 6) (m := 212) (by norm_num) rfl l0
     · -- the tables' evaluations, in the stream
-      refine ⟨ChildSegs.cE S bs, by rw [wr (j := 7) (k := 5) (n := 703) (by norm_num) (by decide) rfl, hvt5],
+      refine ⟨ChildSegs.cE S bs, by rw [wr (j := 7) (k := 5) (n := 706) (by norm_num) (by decide) rfl, hvt5],
         fun k hk ↦ Or.inr (Or.inl ?_)⟩
       have h195 : 204 ≤ Tables.nColEvals := by decide
       have := F.hxsT
@@ -178,15 +178,15 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
       rw [e]
       generalize Tables.nColEvals = N at *
       exact own 1 (by norm_num) _ (by omega)
-    · exact ob (i := 5) (n := 314) (m := 19) (by norm_num) rfl l5
-    · exact ob (i := 10) (n := 697) (m := 4) (by norm_num) rfl l10
+    · exact ob (i := 5) (n := 317) (m := 19) (by norm_num) rfl l5
+    · exact ob (i := 10) (n := 700) (m := 4) (by norm_num) rfl l10
   · obtain ⟨x, ws, hx, hm, hw⟩ := hout
     exact ⟨x, hx, fun k hk ↦ Or.inl (regionL_of_memV hm (by omega))⟩
   · intro bk hbk
     have hm : (sqE, expTabAllWords) ∈ Lin := hexp _ List.mem_cons_self
     have hsrc := blockKappaSrc_lt bk hbk
     have hk := pushKappa_lt (logMem := S.logMem) (hs := S.hs)
-      (fun x hx ↦ by have := F.hs31 x hx; omega) (by have := S.h30; omega) (b := bk) (by rw [← nPush_eq]; exact hbk)
+      (fun x hx ↦ by have := F.hs31 x hx; omega) (by have := S.h30; omega) (b := bk) hbk
     have h120 : vsWo 0 bs ra outs 120 = gen ^ S.logMem := by
       have h1 : Returns [gen ^ S.logMem] (outs.getD 1 ([], [])).1 (outs.getD 1 ([], [])).2 := by
         have h := hO 1 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h

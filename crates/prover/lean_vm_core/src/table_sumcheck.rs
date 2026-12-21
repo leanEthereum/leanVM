@@ -1,13 +1,8 @@
-//! The tables' local constraints (§sec:air), proven by one sumcheck for all tables.
+//! The table sumcheck (§sec:air): what every table owes the bus, proven by one sumcheck for all tables.
 //!
-//! Each table folds its identities with a DISJOINT range of one `ξ`'s powers, so
-//! the batch is a polynomial in `ξ` whose coefficients are the individual sums and
-//! matching the batch's target still pins each one. The bus forms, one per bus tree,
-//! are the exception: they SHARE their powers across tables
-//! ([`verifier::xi_form_base`]), so those coefficients are per-tree totals and
-//! the target pins the total, which is all the bus needs. The identities vanish on a
-//! valid row, but a table also attaches its bus forms, whose sums are the
-//! values the bus is owed, so the target is those rather than zero. It is
+//! Each bus tree takes one power of `ξ`, SHARED by every table, so the batch is a
+//! polynomial in `ξ` whose coefficients are the per-tree totals, and matching the
+//! batch's target pins each total, which is all the bus needs. The target is
 //! derived from the bus's leaf claims, never read from the proof.
 //!
 //! Tables of different heights are combined by back-loaded batching: table `t`'s
@@ -17,7 +12,7 @@
 //! out. Two payoffs: every table active in a round binds the same variable, so one
 //! eq table serves the round; and the claims land on nested points `ρ[..τ_t]`.
 //!
-//! With nonzero sums the waiting tables stop dropping out: in a round it sits out, a
+//! A waiting table still contributes to a round's message: in a round it sits out, a
 //! table's variable reaches its summand once, through the padding product, so its
 //! contribution is degree 1 in that variable and vanishes at 0, and all of them
 //! share the same challenge product. The round polynomial is the cubic
@@ -31,8 +26,8 @@
 //! `σ = (1 + ζ_m)·p(0) + ζ_m·p(1)` at `m = τ − 1`. It never needs the target: it keeps the running
 //! claim and `Σσ` relative to it.
 //!
-//! The eq point is the caller's, not a fresh one (the bus's GKR point `ζ`), which
-//! is what lets the forms' sums settle the bus. Batching derived in `doc/leanvm/main.tex`
+//! The eq point is the caller's, the bus's GKR point `ζ`, at which the forms' sums are what
+//! the tables owe the bus. Batching derived in `doc/leanvm/main.tex`
 //! §sec:air. Both sides take `n = max τ_t` from the tables' heights; a recursive
 //! verifier certifies that maximum with one hinted `g`-power (§recursion), so there
 //! are no rounds in which no table has joined.
@@ -51,7 +46,7 @@ pub struct Claims {
 }
 
 /// One table's place in the shared batch.
-pub struct Air<'a> {
+pub struct TableInput<'a> {
     pub tau: usize,
     /// Its committed columns, `2^tau` values each, read in place.
     pub cols: &'a [&'a [F64]],
@@ -382,19 +377,19 @@ fn round_polynomial([endpoint, quadratic]: [F192; 2], zeta: F192, claim: F192, u
     [eq_z * p0, claim + h2 + quadratic, h2, quadratic]
 }
 
-/// Prove that every table's batched constraint vanishes on all of its rows, as ONE
+/// Prove what every table's batched bus forms sum to over its rows, as ONE
 /// sumcheck over `max τ_t` variables. Returns the per-table claims, in input order, on the
 /// nested points `ρ[..τ_t]`.
-pub fn prove(airs: &[Air<'_>], zeta: &[F192], ps: &mut ProverState) -> Vec<Claims> {
-    let n = airs.iter().map(|a| a.tau).max().unwrap_or(0);
+pub fn prove(inputs: &[TableInput<'_>], zeta: &[F192], ps: &mut ProverState) -> Vec<Claims> {
+    let n = inputs.iter().map(|t| t.tau).max().unwrap_or(0);
     debug_assert!(zeta.len() >= n, "the eq point must cover the tallest table");
-    let mut tables: Vec<Table> = airs
+    let mut tables: Vec<Table> = inputs
         .iter()
-        .map(|air| Table {
-            tau: air.tau,
+        .map(|input| Table {
+            tau: input.tau,
             weight: F192::ONE,
-            form: Form::new(&air.form),
-            cols: air.cols,
+            form: Form::new(&input.form),
+            cols: input.cols,
             state: None,
             next_message: None,
         })
@@ -447,7 +442,7 @@ pub fn prove(airs: &[Air<'_>], zeta: &[F192], ps: &mut ProverState) -> Vec<Claim
     }
 
     // Each column's evaluation at its table's point, one task per column: the columns were never folded.
-    crate::stage!("Constraint evals", || {
+    crate::stage!("Table evals", || {
         tables
             .iter()
             .map(|t| {

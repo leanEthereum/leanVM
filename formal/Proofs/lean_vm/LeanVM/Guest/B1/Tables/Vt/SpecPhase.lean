@@ -41,24 +41,24 @@ def vtRows (heights : List ℕ) (busForms : List (List Form)) (eqPoint pts : Lis
 
 /-- **`tableSumcheck` as a run**: the sumcheck's words, then each table's evaluations. -/
 theorem vt_tableSumcheck_run (heights : List ℕ) (busForms : List (List Form))
-    (cp fp eqPoint : List E) (target : E) {n : ℕ} (hn : heights.foldl max 0 = n) {s s1 : Fs}
+    (fp eqPoint : List E) (target : E) {n : ℕ} (hn : heights.foldl max 0 = n) {s s1 : Fs}
     {xs pts : List E} {claimN : E}
     (hsc : RunsTo (sumcheck target 4 (List.replicate n none)) s xs (pts, claimN) s1)
     (evs : List (List E)) (hlen : evs.length = (vtRows heights busForms eqPoint pts).length)
     (hw : ∀ p ∈ List.zip (vtRows heights busForms eqPoint pts) evs, p.2.length = p.1.1.width)
-    (hfin : (termsPure cp fp pts.reverse (List.zip (vtRows heights busForms eqPoint pts) evs) 0 0
+    (hfin : (termsPure fp pts.reverse (List.zip (vtRows heights busForms eqPoint pts) evs) 0
       []).1 = claimN) :
-    RunsTo (tableSumcheckClaims heights busForms cp fp eqPoint target) s
+    RunsTo (tableSumcheckClaims heights busForms fp eqPoint target) s
       (xs ++ (List.zip (vtRows heights busForms eqPoint pts) evs).flatMap (·.2))
-      (termsPure cp fp pts.reverse (List.zip (vtRows heights busForms eqPoint pts) evs) 0 0 []).2
+      (termsPure fp pts.reverse (List.zip (vtRows heights busForms eqPoint pts) evs) 0 []).2
       (s1.absorbAll ((List.zip (vtRows heights busForms eqPoint pts) evs).flatMap (·.2))
         dsObserve) := by
   set pairs := List.zip (vtRows heights busForms eqPoint pts) evs
   have hfst : pairs.map (·.1) = vtRows heights busForms eqPoint pts :=
     List.map_fst_zip (by omega)
-  have ht := vt_runsTo_tableTerms cp fp pts.reverse pairs 0 0 [] s1 hw
+  have ht := vt_runsTo_tableTerms fp pts.reverse pairs 0 [] s1 hw
   rw [hfst] at ht
-  rcases hT : termsPure cp fp pts.reverse pairs 0 0 [] with ⟨fin, cl⟩
+  rcases hT : termsPure fp pts.reverse pairs 0 [] with ⟨fin, cl⟩
   rw [hT] at ht hfin
   simp only at hfin ⊢
   have hr := tb_runsTo_require hfin (s1.absorbAll (pairs.flatMap (·.2)) dsObserve)
@@ -71,29 +71,22 @@ theorem vt_tableSumcheck_run (heights : List ℕ) (busForms : List (List Form))
 sumcheck. -/
 theorem vt_tablePhase_run (layout : Layout) (bus : BusResult) (s0 : Fs) {n : ℕ}
     (hn : layout.tableLogHeights.foldl max 0 = n) {s1 : Fs} {xs pts : List E} {claimN : E}
-    (hsc : RunsTo (sumcheck (dot ((powers s0.squeeze.1
-        ((tables.map Table.nConstraints).sum + 3)).drop (tables.map Table.nConstraints).sum)
-        bus.totals) 4 (List.replicate n none)) s0.squeeze.2 xs (pts, claimN) s1)
+    (hsc : RunsTo (sumcheck (dot (powers s0.squeeze.1 nTrees) bus.totals) 4
+      (List.replicate n none)) s0.squeeze.2 xs (pts, claimN) s1)
     (evs : List (List E))
     (hlen : evs.length = (vtRows layout.tableLogHeights bus.forms bus.point pts).length)
     (hw : ∀ p ∈ List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs,
       p.2.length = p.1.1.width)
-    (hfin : (termsPure ((powers s0.squeeze.1
-        ((tables.map Table.nConstraints).sum + 3)).take (tables.map Table.nConstraints).sum)
-      ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
-        (tables.map Table.nConstraints).sum) pts.reverse
-      (List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs) 0 0 []).1 = claimN) :
+    (hfin : (termsPure (powers s0.squeeze.1 nTrees) pts.reverse
+      (List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs) 0 []).1 = claimN) :
     RunsTo (tablePhaseClaims layout bus) s0
       (xs ++ (List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs).flatMap (·.2))
-      (bus.claims ++ (termsPure ((powers s0.squeeze.1
-          ((tables.map Table.nConstraints).sum + 3)).take (tables.map Table.nConstraints).sum)
-        ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
-          (tables.map Table.nConstraints).sum) pts.reverse
-        (List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs) 0 0 []).2)
+      (bus.claims ++ (termsPure (powers s0.squeeze.1 nTrees) pts.reverse
+        (List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs) 0 []).2)
       (s1.absorbAll ((List.zip (vtRows layout.tableLogHeights bus.forms bus.point pts) evs).flatMap
         (·.2)) dsObserve) := by
   have h1 := runsTo_sampleE s0
-  have h2 := vt_tableSumcheck_run layout.tableLogHeights bus.forms _ _ bus.point _ hn hsc evs
+  have h2 := vt_tableSumcheck_run layout.tableLogHeights bus.forms _ bus.point _ hn hsc evs
     hlen hw hfin
   have h3 := h2.bind (f := fun c ↦ (pure (bus.claims ++ c) : VerifierProgram (List ColumnClaim)))
     (runsTo_ret _ _)

@@ -60,7 +60,7 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,384 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
+| [`Spec/`](/formal/Spec/)         |          4,364 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
 | [`Security/`](/formal/Security/) |            525 | proves the security of the aggregation²                                             |
 | [`Bridge/`](/formal/Bridge/)     |          7,264 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
@@ -109,7 +109,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`d06a1ad`](https://github.com/ethereum/lean-sphincs/tree/d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`8cc0d76`](https://github.com/ethereum/lean-sphincs/tree/8cc0d76056d9a102bb08fd245d96bb08e77b3e0a).
 
 ```bash
 cargo leanvm-bench aggregate --sphincs 500 --log-inv-rate 1 --repeat 3

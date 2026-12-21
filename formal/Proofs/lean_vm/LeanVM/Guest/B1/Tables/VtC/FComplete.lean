@@ -187,8 +187,8 @@ theorem vtF_ev (hl : args.length = 17) {evs : List E}
 /-- The padding run's zeros. -/
 theorem vtF_z (hl : args.length = 17) :
     vtσ rd w args (.n vtZ) = 0 ∧ vtσ rd w args (.n (vtZ + 1)) = 0 :=
-  ⟨(vt_constAt hl 1216 (by decide +kernel)).trans word_zero,
-    (vt_constAt hl 1217 (by decide +kernel)).trans word_zero⟩
+  ⟨(vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]") (by decide +kernel)).trans word_zero,
+    (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]") (by decide +kernel)).trans word_zero⟩
 
 /-- Permutation `j`'s rate cells, the evaluations' `fs_pack` cells, are `KECCAK` cells. -/
 theorem vtF_rateTop (hl : args.length = 17) {j : ℕ} (hj : j < vtNPerm) :
@@ -360,13 +360,13 @@ values and the final check. -/
 theorem vtF_complete (hl : args.length = 17) (bc : List K) (hbc : bc.length = 2 ^ 23)
     {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     (hkbt : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ vtHt rows t)
-    (hP : ∀ i < 55, vtσ rd w args (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < 56, vtσ rd w args (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
     (hC : ∀ i < 49, vtσ rd w args (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH (vtσ rd w args))
     (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hxi : ∀ k < 5, vtσ rd w args (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) = vtσ rd w args (.n (val% «verify_tables» "challenge@2")) ^ k)
+    (hxi : ∀ k < 3, vtσ rd w args (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) = vtσ rd w args (.n (val% «verify_tables» "challenge@2")) ^ k)
     {weights : List E} (hwl : weights.length = 16)
     (hW : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "fp_w"))) weights) {n : ℕ}
     (hgn : vtσ rd w args (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hhn : ∀ t < 6, vtHt rows t ≤ n)
@@ -378,14 +378,13 @@ theorem vtF_complete (hl : args.length = 17) (bc : List K) (hbc : bc.length = 2 
     (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0)
     {evs : List E} (hevl : evs.length = vtNEv)
     (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@5"))) evs)
-    (hfin : (termsPure ((powers (vtσ rd w args (.n (val% «verify_tables» "challenge@2"))) 5).take 2)
-      ((powers (vtσ rd w args (.n (val% «verify_tables» "challenge@2"))) 5).drop 2) pts.reverse
+    (hfin : (termsPure (powers (vtσ rd w args (.n (val% «verify_tables» "challenge@2"))) nTrees) pts.reverse
       (List.zip (vtRows (tableHeightsOf rows)
         (vtAcc2 (layoutOf bc lm rows) weights (vtσ rd w args (.n (val% «verify_tables» "beta"))) point
           [vtσ rd w args (.n (val% «verify_tables» "x@1")), vtσ rd w args (.n (val% «verify_tables» "x@2"))]
           (vtσ rd w args (.n (val% «verify_tables» "x@3"))) (vtσ rd w args (.n (val% «verify_tables» "x@4"))) (vtσ rd w args (.n (val% «verify_tables» "x@5")))
           (vtσ rd w args (.n (val% «verify_tables» "s46.u0.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s46.u1.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s46.u2.s5#0")))).1
-            point pts) (vtEvsT (vtσ rd w args))) 0 0 []).1 = vtσ rd w args (.n (val% «verify_tables» "claim"))) :
+            point pts) (vtEvsT (vtσ rd w args))) 0 []).1 = vtσ rd w args (.n (val% «verify_tables» "claim"))) :
     (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@10")).take (vtLastAt - pos% «verify_tables» "x@10"),
         VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) ∧
       VtF rd (vtσ rd w args) ∧ vtEvs (vtσ rd w args) = evs ∧

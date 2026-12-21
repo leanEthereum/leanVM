@@ -31,7 +31,7 @@ state at `s61.i0:fs_store.s1#0` (from `nxt[0]@3`), the rounds loop's first recor
 `s87.i1:fs_ptr.s1#0` (from `nxt[0]@54`). `vtLret`, `vtLfr`: those runs at a frame pointer; they fit the frame
 (`Lift.RunsFit`) and lie apart when the certificate places them so (`VtRunsApart`).
 
-Its `126` calls: the `122` before `bfs0@1` (`vtPreA`) call functions placing nothing, the last
+Its `128` calls: the `123` before `bfs0@1` (`vtPreA`) call functions placing nothing, the last
 five (`vtPreB`) are the three `plain_round`s, `verify_tables_loop0` (entered iff `0 < n`) and
 `eq_prefix_chain_rev`. `VtKidsIn`: the data the callees take; `VtKidsIn.kids`: the prefix's calls at the
 valuation `σS fp` reading `LinP fp` (`pureKidD`), then the five others (`otrK`, `loopK`, `epcK`), whose words
@@ -215,8 +215,8 @@ def notCallIfB : Stmt → Bool
   | .callIf .. => false
   | _ => true
 
-/-- The prefix's `122` calls, none conditional. -/
-theorem vtPreA_calls : (vtPreA.filter callB).length = 122 ∧ vtPreA.all notCallIfB = true := by
+/-- The prefix's `123` calls, none conditional. -/
+theorem vtPreA_calls : (vtPreA.filter callB).length = 123 ∧ vtPreA.all notCallIfB = true := by
   rw [vtPreA]; decide +kernel
 
 /-- **A call of the prefix at the valuation `σ`**, reading `L`: its arguments and returns `σ`'s, no
@@ -284,7 +284,7 @@ noncomputable def otrK (cert : FnId → V → ℕ) (fp k : ℕ) : KidDem :=
     fun ps rets L Ld ↦ PlainRoundOutAt cert (D.tailSq k) (ptr (D.cur1 + 2 * k)) (D.tailSC k).2 (D.c0 k) (D.c2 k)
       (ps.getLastD 0) rets L ∧ Ld = []⟩
 
-/-- **The rounds loop**, entered iff `0 < n`, its first record's state the run of `.n 2422`. -/
+/-- **The rounds loop**, entered iff `0 < n`, its first record's state the run of `.n 2420`. -/
 noncomputable def loopK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) : KidDem :=
   ⟨fn_idx% «verify_tables_loop0», decide (0 < D.n),
     fun _ ↦ [1, gen ^ D.n, ptr (D.rb fp), ptr (D.bk fp), ptr (D.bp fp)],

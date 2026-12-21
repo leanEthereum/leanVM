@@ -22,24 +22,24 @@ import LeanVM.Protocol.Whir.Complete.Tables
 
 Step 4 of `verify_execution` (`tablePhase`, `crates/verifier/src/lib.rs`, and
 `table_sumcheck`, `bus.rs`). The verifier
-samples `ξ`, splits its powers into the constraint powers and the three form powers, and runs one
+samples `ξ`, takes its three powers as the form powers, and runs one
 plain sumcheck of four coefficients per round over `n = max_t τ_t` coordinates against the target
 `Σ_side ξ^side · total_side`; it then reads every table's row evaluations at the point (the
 challenges reversed), checks the terminal claim, and claims each evaluation on its column.
 
 **The summand.** At a point `r` of `n` coordinates the honest summand (`summand`) is exactly what
 the verifier computes in `tableTerms` from the honest evaluations (`evalsAt`: each column's
-extension at `r`'s first `τ_t` coordinates): `Σ_t weight_t(r) · (constraints + forms)`. So the
+extension at `r`'s first `τ_t` coordinates): `Σ_t weight_t(r) · forms_t`. So the
 terminal check holds by construction, and the running claims (`claimOf`) are the summand summed
 over the free coordinates, the first challenge binding the highest one.
 
 * `coordPoly_summand`: the summand has degree at most three in each coordinate: the weight is a
-  product of one affine factor per coordinate, the forms and the `JUMP` constraints have degree
-  two in the columns' extensions (`BusGood.forms_deg`).
+  product of one affine factor per coordinate, the forms have degree two in the
+  columns' extensions (`BusGood.forms_deg`).
 * `sum_summand`: over the cube the summand sums to the target: a table's weight on the cube is the
   equality weight of its rows against the bus point times the product of the high coordinates,
   which only the all-ones corner survives (`sum_prod_bits`); on a row the extensions are the cells
-  (`multilinearEval_boolPoint_getD`), the constraints vanish (`M3Holds`), and the forms sum to the
+  (`multilinearEval_boolPoint_getD`), and the forms sum to the
   true totals, which `BusGood.totals` makes the bus's.
 * `follows_tablePhase`: the honest prover follows `tablePhase`, every claim it returns true.
 -/
@@ -57,14 +57,13 @@ open Finset
 /-! ## The verifier's per-table loop, pure -/
 
 /-- `tableTerms` with the evaluations given: the terminal value and the claims. -/
-def termsPure (cp fp point : List E) :
-    List ((Table × ℕ × List Form × E) × List E) → ℕ → E → List Verifier.ColumnClaim →
+def termsPure (fp point : List E) :
+    List ((Table × ℕ × List Form × E) × List E) → E → List Verifier.ColumnClaim →
       E × List Verifier.ColumnClaim
-  | [], _, final, claims => (final, claims)
-  | ((table, height, forms, weight), evaluations) :: rest, cursor, final, claims =>
-    termsPure cp fp point rest (cursor + table.nConstraints)
-      (final + weight * (dot ((cp.drop cursor).take table.nConstraints)
-        (table.constraints evaluations) + dot fp (forms.map (·.evaluate (evaluations.getD · 0)))))
+  | [], final, claims => (final, claims)
+  | ((table, height, forms, weight), evaluations) :: rest, final, claims =>
+    termsPure fp point rest
+      (final + weight * dot fp (forms.map (·.evaluate (evaluations.getD · 0))))
       (claims ++ evaluations.zipIdx.map fun (value, column) ↦
         ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)
 
@@ -77,36 +76,36 @@ theorem sendList_append : ∀ (a b : List E),
 
 /-- **The per-table loop.** Sending every table's evaluations in turn follows `tableTerms`, which
 returns what `termsPure` computes. -/
-theorem follows_tableTerms (cp fp point : List E) :
-    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
+theorem follows_tableTerms (fp point : List E) :
+    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (final : E)
       (claims : List Verifier.ColumnClaim) (cs : Commits),
       (∀ p ∈ pairs, p.2.length = p.1.1.width) →
-      Follows (fun cs' _ b ↦ cs' = cs ∧ b = termsPure cp fp point pairs cursor final claims)
+      Follows (fun cs' _ b ↦ cs' = cs ∧ b = termsPure fp point pairs final claims)
         (Script.sendList (pairs.flatMap (·.2)))
-        (tableTermsClaims cp fp point (pairs.map (·.1)) cursor final claims) cs
-  | [], cursor, final, claims, cs, _ => by
+        (tableTermsClaims fp point (pairs.map (·.1)) final claims) cs
+  | [], final, claims, cs, _ => by
     simp [Script.sendList, tableTermsClaims, termsPure, Follows]
-  | ((table, height, forms, weight), ev) :: rest, cursor, final, claims, cs, h => by
+  | ((table, height, forms, weight), ev) :: rest, final, claims, cs, h => by
     have hev : ev.length = table.width := h ((table, height, forms, weight), ev) (by simp)
     simp only [List.flatMap_cons, List.map_cons, tableTermsClaims, termsPure,
         VerifierProgram.bind_eq]
     rw [sendList_append, ← hev]
     refine Follows.bind (fun cs' _ b hb ↦ ?_) _ _ _ (Follows.sendList_readN cs ev)
     obtain ⟨rfl, rfl⟩ := hb
-    exact follows_tableTerms cp fp point rest _ _ _ cs' fun p hp ↦ h p (by simp [hp])
+    exact follows_tableTerms fp point rest _ _ cs' fun p hp ↦ h p (by simp [hp])
 
 /-- The claims `termsPure` returns: the given ones, then every table's evaluations, each on its
 column at the point's first `height` coordinates. -/
-theorem termsPure_snd (cp fp point : List E) :
-    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
+theorem termsPure_snd (fp point : List E) :
+    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (final : E)
       (claims : List Verifier.ColumnClaim),
-      (termsPure cp fp point pairs cursor final claims).2 = claims ++ pairs.flatMap fun p ↦
+      (termsPure fp point pairs final claims).2 = claims ++ pairs.flatMap fun p ↦
         p.2.zipIdx.map fun (value, column) ↦
           (⟨globalColumnBases.getD p.1.1.opcode 0 + column, point.take p.1.2.1, value⟩ :
             Verifier.ColumnClaim)
-  | [], _, _, claims => by simp [termsPure]
-  | ((table, height, forms, weight), ev) :: rest, cursor, final, claims => by
-    rw [termsPure, termsPure_snd cp fp point rest]
+  | [], _, claims => by simp [termsPure]
+  | ((table, height, forms, weight), ev) :: rest, final, claims => by
+    rw [termsPure, termsPure_snd fp point rest]
     simp
 
 /-! ## The honest summand -/
@@ -147,8 +146,8 @@ def pairsAt (bus : BusResult) (r : List E) : List ((Table × ℕ × List Form ×
     tableRow prog s q bus r 3, tableRow prog s q bus r 4, tableRow prog s q bus r 5]
 
 /-- The tables' claims are one per column, `204` of them. -/
-theorem length_termsPure_pairsAt (bus : BusResult) (cp fp r : List E) :
-    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 204 := by
+theorem length_termsPure_pairsAt (bus : BusResult) (fp r : List E) :
+    (termsPure fp r (pairsAt prog s q bus r) 0 []).2.length = 204 := by
   rw [termsPure_snd]
   simp only [pairsAt, tableRow, evalsAt, List.flatMap_cons, List.flatMap_nil, List.length_append,
     List.length_map, List.length_zipIdx, List.length_finRange, List.nil_append, List.append_nil]
@@ -156,25 +155,19 @@ theorem length_termsPure_pairsAt (bus : BusResult) (cp fp r : List E) :
 
 /-- **The honest summand** at a point: the terminal value the verifier computes from the honest
 evaluations there. -/
-def summand (cp fp : List E) (bus : BusResult) (r : List E) : E :=
-  (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).1
+def summand (fp : List E) (bus : BusResult) (r : List E) : E :=
+  (termsPure fp r (pairsAt prog s q bus r) 0 []).1
 
 /-- The forms of table `t` evaluated at the evaluations `ev`, batched by the form powers. -/
 def formPart (fp : List E) (bus : BusResult) (t : Fin 6) (ev : List E) : E :=
   dot fp ((bus.forms.getD t []).map (·.evaluate (ev.getD · 0)))
 
-/-- The constraints of table `t` at the evaluations `ev`, batched: only `JUMP` has any. -/
-def consPart (cp : List E) (t : Fin 6) (ev : List E) : E :=
-  if t = 4 then dot (cp.take 2) (jumpConstraints ev) else 0
-
-/-- The honest summand, table by table: weight times constraints and forms. -/
-theorem summand_eq (cp fp : List E) (bus : BusResult) (r : List E) :
-    summand prog s q cp fp bus r = ∑ t : Fin 6,
+/-- The honest summand, table by table: weight times forms. -/
+theorem summand_eq (fp : List E) (bus : BusResult) (r : List E) :
+    summand prog s q fp bus r = ∑ t : Fin 6,
       (tableWeights (tableLogs s) bus.point r).getD t 0 *
-        (consPart cp t (evalsAt prog s q t r) + formPart fp bus t (evalsAt prog s q t r)) := by
-  simp only [summand, pairsAt, tableRow, termsPure, Fin.sum_univ_six, consPart, formPart,
-    tables_constraints, tables_nConstraints, Fin.isValue, Fin.reduceEq, ↓reduceIte, dot_nil_right,
-    add_zero, zero_add, List.drop_zero]
+        formPart fp bus t (evalsAt prog s q t r) := by
+  simp only [summand, pairsAt, tableRow, termsPure, Fin.sum_univ_six, formPart, zero_add]
 
 end Honest
 
@@ -203,15 +196,6 @@ theorem coordPoly_evaluate {n : ℕ} (f : Form) (col : List E → ℕ → E)
   simp only [Form.evaluate, sumE_eq, List.map_map]
   rfl
 
-/-- `JUMP`'s constraints, with the verifier's column indices resolved. -/
-theorem jumpConstraints_eq (ev : List E) :
-    jumpConstraints ev = [ev.getD 13 0 + ev.getD 5 0 * ev.getD 12 0,
-      ev.getD 5 0 * (ev.getD 13 0 + 1)] := by
-  have h5 : columnIndexByName jumpColumns "v_cond" = 5 := by decide +kernel
-  have h12 : columnIndexByName jumpColumns "w" = 12 := by decide +kernel
-  have h13 : columnIndexByName jumpColumns "b" = 13 := by decide +kernel
-  simp only [jumpConstraints, h5, h12, h13]
-
 section Degree
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
@@ -238,41 +222,24 @@ theorem coordPoly_evalsAt (t : Fin 6) (i : ℕ) :
       simp [evalsAt, List.getD_eq_getElem?_getD, hi]
 
 /-- **The honest summand has degree at most three in each coordinate.** -/
-theorem coordPoly_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E) :
-    CoordPoly 3 (nRounds s) (summand prog s q cp fp bus) := by
+theorem coordPoly_summand {bus : BusResult} (hb : BusGood prog s q bus) (fp : List E) :
+    CoordPoly 3 (nRounds s) (summand prog s q fp bus) := by
   refine (CoordPoly.sum (n := nRounds s) Finset.univ (F := fun (t : Fin 6) r ↦
     (∏ v ∈ range (nRounds s), weightFactor bus.point (s.τ t) v (r.getD v 0)) *
-      (consPart cp t (evalsAt prog s q t r) + formPart fp bus t (evalsAt prog s q t r)))
+      formPart fp bus t (evalsAt prog s q t r))
     fun t _ ↦ (coordPoly_weight bus.point (s.τ t) (nRounds s)).mul (d' := 2) ?_).congr
       fun r hr ↦ ?_
-  · refine CoordPoly.add ?_ ?_
-    · unfold consPart
-      by_cases ht : t = 4
-      · simp only [ht, ↓reduceIte, jumpConstraints_eq]
-        refine (CoordPoly.dot_map (cp.take 2) [fun r ↦ (evalsAt prog s q 4 r).getD 13 0 +
-            (evalsAt prog s q 4 r).getD 5 0 * (evalsAt prog s q 4 r).getD 12 0,
-          fun r ↦ (evalsAt prog s q 4 r).getD 5 0 * ((evalsAt prog s q 4 r).getD 13 0 + 1)]
-          ?_).congr fun r _ ↦ by simp
-        intro F hF
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
-        rcases hF with rfl | rfl
-        · exact ((coordPoly_evalsAt prog s q 4 13).mono (by omega)).add
-            ((coordPoly_evalsAt prog s q 4 5).mul (coordPoly_evalsAt prog s q 4 12))
-        · exact (coordPoly_evalsAt prog s q 4 5).mul
-            ((coordPoly_evalsAt prog s q 4 13).add (CoordPoly.const 1 _ 1))
-      · simp only [ht, ↓reduceIte]
-        exact CoordPoly.const 2 _ 0
-    · unfold formPart
-      refine (CoordPoly.dot_map fp ((bus.forms.getD t []).map fun f r ↦
-        f.evaluate ((evalsAt prog s q t r).getD · 0)) ?_).congr fun r _ ↦ by
-          simp only [List.map_map]; rfl
-      intro F hF
-      obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hF
-      refine coordPoly_evaluate f _ (fun i ↦ coordPoly_evalsAt prog s q t i) fun term hterm ↦ ?_
-      obtain ⟨side, hside⟩ := List.getElem_of_mem hf
-      refine hb.forms_deg t side term ?_
-      rw [List.getD_eq_getElem _ _ hside.1, hside.2]
-      exact hterm
+  · unfold formPart
+    refine (CoordPoly.dot_map fp ((bus.forms.getD t []).map fun f r ↦
+      f.evaluate ((evalsAt prog s q t r).getD · 0)) ?_).congr fun r _ ↦ by
+        simp only [List.map_map]; rfl
+    intro F hF
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hF
+    refine coordPoly_evaluate f _ (fun i ↦ coordPoly_evalsAt prog s q t i) fun term hterm ↦ ?_
+    obtain ⟨side, hside⟩ := List.getElem_of_mem hf
+    refine hb.forms_deg t side term ?_
+    rw [List.getD_eq_getElem _ _ hside.1, hside.2]
+    exact hterm
   · rw [summand_eq]
     refine Finset.sum_congr rfl fun t _ ↦ ?_
     rw [getD_tableWeights _ _ _ _ (by simp [tableLogs]), hr, getD_tableLogs]
@@ -348,12 +315,10 @@ theorem getD_rowEvals (t : Fin 6) (y : Fin (2 ^ s.τ t)) (i : ℕ) :
   · rw [List.getD_eq_default _ _ (by rw [hlen]; exact not_lt.mp hi)]
     simp only [hi, ↓reduceDIte]
 
-/-- **The cube sum of the honest summand** is the target `Σ_side ξ^side · total_side`, when the
-constraints vanish on every row. -/
-theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E)
-    (hfp : fp.length = 3)
-    (hcons : ∀ (t : Fin 6) (y : Fin (2 ^ s.τ t)), consPart cp t (rowEvals prog s q t y) = 0) :
-    ∑ x ∈ range (2 ^ nRounds s), summand prog s q cp fp bus (boolPoint (nRounds s) x) =
+/-- **The cube sum of the honest summand** is the target `Σ_side ξ^side · total_side`. -/
+theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (fp : List E)
+    (hfp : fp.length = 3) :
+    ∑ x ∈ range (2 ^ nRounds s), summand prog s q fp bus (boolPoint (nRounds s) x) =
       dot fp bus.totals := by
   have hform : ∀ (t : Fin 6) (y : Fin (2 ^ s.τ t)),
       formPart fp bus t (rowEvals prog s q t y) = ∑ i ∈ range 3, fp.getD i 0 *
@@ -373,8 +338,7 @@ theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List 
     exact getD_rowEvals prog s q t y j
   have htab : ∀ t : Fin 6, ∑ x ∈ range (2 ^ nRounds s),
       (tableWeights (tableLogs s) bus.point (boolPoint (nRounds s) x)).getD t 0 *
-        (consPart cp t (evalsAt prog s q t (boolPoint (nRounds s) x)) +
-          formPart fp bus t (evalsAt prog s q t (boolPoint (nRounds s) x))) =
+        formPart fp bus t (evalsAt prog s q t (boolPoint (nRounds s) x)) =
       ∑ y : Fin (2 ^ s.τ t), eqEval (bus.point.take (s.τ t)) (boolPoint (s.τ t) y) *
         ∑ i ∈ range 3, fp.getD i 0 *
           ((bus.forms.getD t []).getD i {}).evaluate (rowVal prog s q t y) := by
@@ -386,10 +350,10 @@ theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List 
         getD_tableLogs]
     simp only [hw]
     rw [sum_cube_weight bus.point (τ_le_nRounds s t) (hb.point_length t)
-      (fun r ↦ consPart cp t (evalsAt prog s q t r) + formPart fp bus t (evalsAt prog s q t r))
+      (fun r ↦ formPart fp bus t (evalsAt prog s q t r))
       (fun r ↦ by simp only [evalsAt, List.take_take, min_self])]
     refine sum_congr rfl fun y _ ↦ ?_
-    rw [evalsAt_boolPoint, hform, hcons, zero_add]
+    rw [evalsAt_boolPoint, hform]
   simp only [summand_eq]
   rw [sum_comm]
   simp only [htab]
@@ -417,29 +381,24 @@ section Prover
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
-/-- The constraint powers of `ξ` (`lib.rs`). -/
-def cpOf (xi : E) : List E :=
-  (powers xi ((tables.map Table.nConstraints).sum + nTrees)).take (tables.map Table.nConstraints).sum
-
-/-- The form powers of `ξ`, one per side. -/
-def fpOf (xi : E) : List E :=
-  (powers xi ((tables.map Table.nConstraints).sum + nTrees)).drop (tables.map Table.nConstraints).sum
+/-- The form powers of `ξ`, one per side (`lib.rs`). -/
+def fpOf (xi : E) : List E := powers xi nTrees
 
 /-- The running claim after the challenges `pre` (the first binding the highest coordinate): the
 honest summand summed over the free coordinates. -/
-def claimOf (cp fp : List E) (bus : BusResult) (pre : List E) : E :=
+def claimOf (fp : List E) (bus : BusResult) (pre : List E) : E :=
   ∑ x ∈ range (2 ^ (nRounds s - pre.length)),
-    summand prog s q cp fp bus (boolPoint (nRounds s - pre.length) x ++ pre.reverse)
+    summand prog s q fp bus (boolPoint (nRounds s - pre.length) x ++ pre.reverse)
 
 /-- **The honest prover of the table phase**: receive `ξ`, run the honest sumcheck rounds of the
 running claims, send every table's evaluations at the point, and return the verifier's claims. -/
 noncomputable def hTable (bus : BusResult) : Script (List Verifier.ColumnClaim) :=
   Script.sampleE.bind fun xi ↦
-    (hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
+    (hSumcheck 4 (claimOf prog s q (fpOf xi) bus) (List.replicate (nRounds s) none)
       []).bind fun r ↦
       (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
         .ret (bus.claims ++
-          (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2)
+          (termsPure (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 []).2)
 
 /-- The honest evaluation of a column is its true value. -/
 theorem colEval_opIdx (t : Fin 6) (i : Fin (width (opIdx t))) (z : Vector E (s.τ t)) :
@@ -504,8 +463,8 @@ theorem length_powersFrom (acc base : E) : ∀ n, (powersFrom acc base n).length
   | n + 1 => by simp [powersFrom, length_powersFrom _ base n]
 
 /-- The claims the honest loop returns are true. -/
-theorem trueClaims_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : nRounds s ≤ pt.length) :
-    TrueClaims prog s q (termsPure cp fp pt (pairsAt prog s q bus pt) 0 0 []).2 := by
+theorem trueClaims_termsPure (bus : BusResult) (fp pt : List E) (hpt : nRounds s ≤ pt.length) :
+    TrueClaims prog s q (termsPure fp pt (pairsAt prog s q bus pt) 0 []).2 := by
   intro cl hcl
   rw [termsPure_snd, List.nil_append] at hcl
   obtain ⟨p, hp, hcl⟩ := List.mem_flatMap.mp hcl
@@ -534,19 +493,19 @@ theorem width_pairsAt (bus : BusResult) (pt : List E) :
 
 /-- **After the rounds**: sending the rows' evaluations passes the terminal check when their
 loop's value is the final claim, and returns the claims. -/
-theorem follows_tableTail (claims : List Verifier.ColumnClaim) (cp fp pt : List E) (fin : E)
+theorem follows_tableTail (claims : List Verifier.ColumnClaim) (fp pt : List E) (fin : E)
     (P : List ((Table × ℕ × List Form × E) × List E)) (hP : ∀ p ∈ P, p.2.length = p.1.1.width)
-    (hcheck : (termsPure cp fp pt P 0 0 []).1 = fin)
+    (hcheck : (termsPure fp pt P 0 []).1 = fin)
     (Good : List Verifier.ColumnClaim → Prop)
-    (hgood : Good (claims ++ (termsPure cp fp pt P 0 0 []).2))
+    (hgood : Good (claims ++ (termsPure fp pt P 0 []).2))
     (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ Good b)
       ((Script.sendList (P.flatMap (·.2))).bind fun _ ↦
-        Script.ret (claims ++ (termsPure cp fp pt P 0 0 []).2))
-      ((tableTermsClaims cp fp pt (P.map (·.1)) 0 0 []).bind fun a ↦
+        Script.ret (claims ++ (termsPure fp pt P 0 []).2))
+      ((tableTermsClaims fp pt (P.map (·.1)) 0 []).bind fun a ↦
         ((VerifierProgram.require (a.1 = fin)).bind fun _ ↦ pure a.2).bind fun tableClaims ↦
           pure (claims ++ tableClaims)) cs := by
-  refine Follows.bind (fun cs' _ b h ↦ ?_) _ _ _ (follows_tableTerms cp fp pt P 0 0 [] cs hP)
+  refine Follows.bind (fun cs' _ b h ↦ ?_) _ _ _ (follows_tableTerms fp pt P 0 [] cs hP)
   obtain ⟨rfl, rfl⟩ := h
   simp only [VerifierProgram.require, hcheck, ↓reduceIte, VerifierProgram.ret_bind,
       VerifierProgram.pure_eq, Follows, true_and]
@@ -561,32 +520,32 @@ theorem set_append_cons (x : E) : ∀ (l₁ l₂ : List E) (a : E),
 
 /-- The running claim after one more challenge `x`: the summand summed over the free coordinates
 below it. -/
-theorem claimOf_snoc (cp fp : List E) (bus : BusResult) (ext : List E) (x : E) :
-    claimOf prog s q cp fp bus (ext ++ [x]) =
-      ∑ y ∈ range (2 ^ (nRounds s - ext.length - 1)), summand prog s q cp fp bus
+theorem claimOf_snoc (fp : List E) (bus : BusResult) (ext : List E) (x : E) :
+    claimOf prog s q fp bus (ext ++ [x]) =
+      ∑ y ∈ range (2 ^ (nRounds s - ext.length - 1)), summand prog s q fp bus
         (boolPoint (nRounds s - ext.length - 1) y ++ x :: ext.reverse) := by
   simp only [claimOf, List.length_append, List.length_singleton, List.reverse_append,
     List.reverse_singleton, List.singleton_append, Nat.sub_add_eq]
 
 /-- The honest running claims are polynomials of degree at most three in the next challenge. -/
-theorem polyLE_claimOf {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E)
+theorem polyLE_claimOf {bus : BusResult} (hb : BusGood prog s q bus) (fp : List E)
     (ext : List E) (hk : ext.length < nRounds s) :
-    PolyLE 3 fun x ↦ claimOf prog s q cp fp bus (ext ++ [x]) := by
+    PolyLE 3 fun x ↦ claimOf prog s q fp bus (ext ++ [x]) := by
   simp only [claimOf_snoc]
   refine PolyLE.sum _ fun y _ ↦ ?_
   have hm : nRounds s - ext.length - 1 < nRounds s := by omega
   have hr : (boolPoint (nRounds s - ext.length - 1) y ++ 0 :: ext.reverse).length = nRounds s := by
     simp; omega
-  refine (coordPoly_summand prog s q hb cp fp _ hr _ hm).congr fun x ↦ ?_
+  refine (coordPoly_summand prog s q hb fp _ hr _ hm).congr fun x ↦ ?_
   have := set_append_cons x (boolPoint (nRounds s - ext.length - 1) y) ext.reverse 0
   rw [Whir.Complete.length_boolPoint] at this
   rw [this]
 
 /-- The honest running claims split as a plain round checks them. -/
-theorem claimOf_split (cp fp : List E) (bus : BusResult) (ext : List E)
+theorem claimOf_split (fp : List E) (bus : BusResult) (ext : List E)
     (hk : ext.length < nRounds s) :
-    claimOf prog s q cp fp bus (ext ++ [0]) + claimOf prog s q cp fp bus (ext ++ [1]) =
-      claimOf prog s q cp fp bus ext := by
+    claimOf prog s q fp bus (ext ++ [0]) + claimOf prog s q fp bus (ext ++ [1]) =
+      claimOf prog s q fp bus ext := by
   obtain ⟨m, hm⟩ : ∃ m, nRounds s - ext.length = m + 1 := ⟨nRounds s - ext.length - 1, by omega⟩
   rw [claimOf_snoc, claimOf_snoc, claimOf, hm, Nat.add_sub_cancel, pow_succ,
     Finset.sum_range_mul' _ 2, sum_range_succ, sum_range_succ, sum_range_zero, zero_add]
@@ -595,25 +554,6 @@ theorem claimOf_split (cp fp : List E) (bus : BusResult) (ext : List E)
   refine congrArg₂ (· + ·) (sum_congr rfl fun y hy ↦ ?_) (sum_congr rfl fun y hy ↦ ?_)
   · rw [h1 y hy 0]; simp [boolPoint]
   · rw [h1 y hy 1]; simp [boolPoint]
-
-/-- On a stack satisfying `M3Holds`, the constraints vanish on every row (the verifier's
-constraints are the instance's, `refConstraints_eval`). -/
-theorem consPart_rowEvals {input : PublicInput} (hq : M3Holds (inst prog s) input q)
-    (cp : List E) (t : Fin 6) (y : Fin (2 ^ s.τ t)) : consPart cp t (rowEvals prog s q t y) = 0 := by
-  have hz : ∀ x ∈ (tables.getD t default).constraints (rowEvals prog s q t y), x = 0 := by
-    rw [show rowEvals prog s q t y =
-      (List.finRange (width (opIdx t))).map fun i ↦ ofK (rowCell prog s q t y i) from rfl,
-      refConstraints_eval t (rowCell prog s q t y)]
-    intro x hx
-    obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hx
-    have hv : P.eval (rowCell prog s q t y) = 0 := hq.1 (opIdx t) P hP y
-    rw [hv]
-    simp
-  unfold consPart
-  split_ifs with h4
-  · subst h4
-    exact dot_eq_zero_of_forall _ _ hz
-  · rfl
 
 /-! ## The virtual columns' claims -/
 
@@ -663,8 +603,8 @@ theorem filter_tableRow_ne (bus : BusResult) (pt : List E) (t : Fin 6) (ht : t �
 
 /-- **The honest claims on the virtual columns**: the table phase's claims on the virtual columns
 are, in order, the honest claims at the point's first `τ_KECCAK` coordinates. -/
-theorem virt_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : s.τ 5 ≤ pt.length) :
-    (termsPure cp fp pt (pairsAt prog s q bus pt) 0 0 []).2.filter
+theorem virt_termsPure (bus : BusResult) (fp pt : List E) (hpt : s.τ 5 ≤ pt.length) :
+    (termsPure fp pt (pairsAt prog s q bus pt) 0 []).2.filter
         (fun c ↦ c.column ∈ keccakVirtualColumns) =
       honestVirt prog s q ⟨(pt.take (s.τ 5)).toArray, by simp; omega⟩ := by
   rw [termsPure_snd, List.nil_append]
@@ -697,9 +637,9 @@ theorem virt_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : s.τ 5 ≤ p
 -- `Follows` stays folded: unifying the steps' lemmas would otherwise unfold it along both programs.
 attribute [local irreducible] Follows in
 variable {prog s q} in
-/-- **The honest prover follows the table phase.** On a stack satisfying `M3Holds`, from a true
+/-- **The honest prover follows the table phase.** From a true
 bus result, every check of `tablePhase` passes and every claim it returns is true. -/
-theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
+theorem follows_tablePhase
     (bus : BusResult) (hb : BusGood prog s q bus) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
         ∃ tc, b = bus.claims ++ tc ∧ tc.length = 204 ∧ ∃ z : Vector E (s.τ 5),
@@ -711,50 +651,45 @@ theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) inp
   obtain ⟨rfl, rfl⟩ := h
   have hh : (verifierLayout prog s).tableLogHeights = tableLogs s := rfl
   have hfp : (fpOf xi).length = 3 := by
-    simp only [fpOf, List.length_drop, powers, length_powersFrom, nTrees]; omega
-  rw [show (powers xi ((tables.map Table.nConstraints).sum + nTrees)).take
-      (tables.map Table.nConstraints).sum = cpOf xi from rfl,
-    show (powers xi ((tables.map Table.nConstraints).sum + nTrees)).drop
-      (tables.map Table.nConstraints).sum = fpOf xi from rfl]
-  have htarget : dot (fpOf xi) bus.totals = claimOf prog s q (cpOf xi) (fpOf xi) bus [] := by
+    simp only [fpOf, powers, length_powersFrom, nTrees]
+  have htarget : dot (fpOf xi) bus.totals = claimOf prog s q (fpOf xi) bus [] := by
     rw [claimOf]
     simp only [List.length_nil, Nat.sub_zero, List.reverse_nil, List.append_nil]
-    exact (sum_summand prog s q hb (cpOf xi) (fpOf xi) hfp
-      (consPart_rowEvals prog s q hq (cpOf xi))).symm
-  rw [hh, htarget, VerifierProgram.bind_assoc]
+    exact (sum_summand prog s q hb (fpOf xi) hfp).symm
+  rw [show powers xi nTrees = fpOf xi from rfl, hh, htarget, VerifierProgram.bind_assoc]
   refine Follows.bind (fun cs₂ r r' h ↦ ?_) _ _ _
-    (follows_sumcheck 4 (by norm_num) (claimOf prog s q (cpOf xi) (fpOf xi) bus)
+    (follows_sumcheck 4 (by norm_num) (claimOf prog s q (fpOf xi) bus)
       (List.replicate (nRounds s) none) [] cs₁ ?_ ?_)
   · obtain ⟨rfl, rfl, hlen, hfin⟩ := h
     simp only [List.length_replicate] at hlen
     simp only [List.nil_append] at hfin
     rw [rows_eq prog s q bus hb.forms_length, VerifierProgram.bind_assoc]
-    have hcheck : (termsPure (cpOf xi) (fpOf xi) r.1.reverse
-        (pairsAt prog s q bus r.1.reverse) 0 0 []).1 = r.2 := by
+    have hcheck : (termsPure (fpOf xi) r.1.reverse
+        (pairsAt prog s q bus r.1.reverse) 0 []).1 = r.2 := by
       rw [hfin, claimOf, hlen, Nat.sub_self, pow_zero, sum_range_one]
       rfl
     have hgood : TrueClaims prog s q (bus.claims ++
-        (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2) ∧
+        (termsPure (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 []).2) ∧
         ∃ tc, bus.claims ++
-          (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2 =
+          (termsPure (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 []).2 =
             bus.claims ++ tc ∧ tc.length = 204 ∧ ∃ z : Vector E (s.τ 5),
               tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z :=
       ⟨trueClaims_append hb.claims
-        (trueClaims_termsPure prog s q bus (cpOf xi) (fpOf xi) r.1.reverse
+        (trueClaims_termsPure prog s q bus (fpOf xi) r.1.reverse
           (by rw [List.length_reverse, hlen])), _, rfl,
-        length_termsPure_pairsAt prog s q bus _ _ _, _,
-        virt_termsPure prog s q bus _ _ r.1.reverse
+        length_termsPure_pairsAt prog s q bus _ _, _,
+        virt_termsPure prog s q bus _ r.1.reverse
           (by rw [List.length_reverse, hlen]; exact τ_le_nRounds s 5)⟩
     have hP := width_pairsAt prog s q bus r.1.reverse
     generalize pairsAt prog s q bus r.1.reverse = P at hcheck hgood hP ⊢
-    exact follows_tableTail bus.claims (cpOf xi) (fpOf xi) r.1.reverse r.2 P hP hcheck _ hgood cs₂
+    exact follows_tableTail bus.claims (fpOf xi) r.1.reverse r.2 P hP hcheck _ hgood cs₂
   · intro ext hext
     simp only [List.length_replicate] at hext
-    exact polyLE_claimOf prog s q hb _ _ ext hext
+    exact polyLE_claimOf prog s q hb _ ext hext
   · intro ext hext
     simp only [List.length_replicate] at hext
     simp only [List.getElem_replicate, RoundSplit, List.nil_append]
-    exact claimOf_split prog s q _ _ bus ext hext
+    exact claimOf_split prog s q _ bus ext hext
 
 end Prover
 

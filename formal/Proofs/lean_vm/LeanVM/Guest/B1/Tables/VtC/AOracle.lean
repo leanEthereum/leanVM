@@ -22,11 +22,11 @@ LinP`: the callees' data on the prefix's valuation `σS` and words `LinP`: the t
 rounds loop from the batching challenge's state `Sz`, the target, the round words and `n`, its records, challenges
 and running products in the own buffers, `eq_prefix_chain_rev` writing `zc_peq` and `chi`.
 
-`vtWKeys`: the values the oracle answers before the tail rounds: the `129` allocations, the padding weights',
+`vtWKeys`: the values the oracle answers before the tail rounds: the `130` allocations, the padding weights',
 `plus_one_run`'s, `index_mle`'s and the selectors' returns, `g^n` and the three `frameAddr`s, each at its
 position (`vtWKeys_at`, by the kernel); `vtWb H cert fs fp`: a key's honest word (`vtWVals`), `0` elsewhere.
 `vtWo H B cert fs fp fps`: the oracle at frame pointer `fp`, the callees at `fps`: the tail rounds' returns at
-`bfs0@1 ..< x@9` (round `k` framed at `fps[122 + k]`), `vtWb` elsewhere.
+`bfs0@1 ..< x@9` (round `k` framed at `fps[123 + k]`), `vtWb` elsewhere.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -56,8 +56,8 @@ def ownJ (fs : FnId → ℕ) (fp j : ℕ) : ℕ := (H.ownAt fs fp).getD j 0
 
 /-- `eq_prefix_chain_rev`'s words: `zc_peq`, `chi`, `zc_rk`, `zeta1`. -/
 noncomputable def epcL (fs : FnId → ℕ) (fp : ℕ) : Main.Layout :=
-  [(H.ownJ fs fp 128, (H.ownW B (fun _ ↦ 0)).getD 128 []), (B.chi, H.chiW),
-    (H.ownJ fs fp 127, (H.ownW B (fun _ ↦ 0)).getD 127 []), (H.ownJ fs fp 16, H.point.map (1 + ·))]
+  [(H.ownJ fs fp 129, (H.ownW B (fun _ ↦ 0)).getD 129 []), (B.chi, H.chiW),
+    (H.ownJ fs fp 128, (H.ownW B (fun _ ↦ 0)).getD 128 []), (H.ownJ fs fp 16, H.point.map (1 + ·))]
 
 /-- **The callees' data**, the prefix's valuation `σS` and words `LinP` given. -/
 noncomputable def kidsIn (fs : FnId → ℕ) (σS : ℕ → Val) (LinP : ℕ → Main.Layout) : VtKidsIn where
@@ -72,10 +72,10 @@ noncomputable def kidsIn (fs : FnId → ℕ) (σS : ℕ → Val) (LinP : ℕ →
   xs := H.xsR
   n := H.n
   bcur := B.cur + 15
-  rb fp := H.ownJ fs fp 125
-  bk fp := H.ownJ fs fp 127
-  bp fp := H.ownJ fs fp 126
-  peq fp := H.ownJ fs fp 128
+  rb fp := H.ownJ fs fp 126
+  bk fp := H.ownJ fs fp 128
+  bp fp := H.ownJ fs fp 127
+  peq fp := H.ownJ fs fp 129
   chi := ptr B.chi
   z1 fp := H.ownJ fs fp 16
   LE fp := H.epcL B fs fp
@@ -116,7 +116,7 @@ def vtWKeys : List ℕ :=
   vtAllocVars ++ ((List.range 6).flatMap fun t ↦ [vtPadV t, vtPadV t + 1, vtPadV t + 2]) ++
     [(val% «verify_tables» "zeta1_done"), (val% «verify_tables» "g_zc_n"), (val% «verify_tables» "coord_val@1"),
     (val% «verify_tables» "coord_val@2")] ++ ((List.range 3).flatMap fun b ↦ [vtFwW b + 10, vtFwW b + 11]) ++
-    ((List.range 55).flatMap fun i ↦ [vtSelKP i, vtSelKP i + 1]) ++
+    ((List.range 56).flatMap fun i ↦ [vtSelKP i, vtSelKP i + 1]) ++
     ((List.range 49).flatMap fun i ↦ [vtSelKC i, vtSelKC i + 1]) ++
     [(val% «verify_tables» "bfs0@1~4"), (val% «verify_tables» "s61.i0:fs_store.s1#0"), vtPtr]
 
@@ -127,7 +127,7 @@ noncomputable def vtWVals (H : VtHonest) (cert : FnId → V → ℕ) (fs : FnId 
       PadLead (H.τ t) (vtRw H.rows t), PadRest (H.τ t) (vtRw H.rows t)]) ++
     [0, gen ^ H.n, indexMle (H.point.take H.lm), indexMle (H.point.take 19)] ++
     ((List.range 3).flatMap fun b ↦ [blockSel (vtSizesP H.lm H.τ) H.μ b H.point, gen ^ H.offP.getD b 0]) ++
-    ((List.range 55).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
+    ((List.range 56).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
       gen ^ H.offP.getD (3 + i) 0]) ++
     ((List.range 49).flatMap fun i ↦ [blockSel (vtSizesC H.τ) H.μ i H.point, gen ^ H.offC.getD i 0]) ++
     [ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp), ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp),
@@ -138,26 +138,26 @@ noncomputable def vtWb (H : VtHonest) (cert : FnId → V → ℕ) (fs : FnId →
   (vtWVals H cert fs fp).getD (idxOfR vtWKeys i) 0
 
 /-- **The honest oracle**, `verify_tables` framed at `fp`, its callees at `fps`: the tail rounds' returns
-(`bfs0@1 ..< x@9`, round `k`'s framed at `fps[122 + k]`), `vtWb` elsewhere. -/
+(`bfs0@1 ..< x@9`, round `k`'s framed at `fps[123 + k]`), `vtWb` elsewhere. -/
 noncomputable def vtWo (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ)
     (fps : List ℕ) (i : ℕ) : E :=
   if (val% «verify_tables» "bfs0@1") ≤ i ∧ i < (val% «verify_tables» "x@9") then
-    ((List.range 3).flatMap fun k ↦ H.otrRets B fs cert (fps.getD (122 + k) 0) k).getD (i -
+    ((List.range 3).flatMap fun k ↦ H.otrRets B fs cert (fps.getD (123 + k) 0) k).getD (i -
     (val% «verify_tables» "bfs0@1")) 0
   else vtWb H cert fs fp i
 
 /-- **Where the keys sit**, by one kernel evaluation of `vtWKeys`. -/
 theorem vtWKeys_at :
-    (∀ j < 129, idxOfR vtWKeys (vtAllocVars.getD j 0) = j) ∧
-    (∀ t < 6, ∀ c < 3, idxOfR vtWKeys (vtPadV t + c) = 129 + (3 * t + c)) ∧
+    (∀ j < 130, idxOfR vtWKeys (vtAllocVars.getD j 0) = j) ∧
+    (∀ t < 6, ∀ c < 3, idxOfR vtWKeys (vtPadV t + c) = 130 + (3 * t + c)) ∧
     (∀ c < 4, idxOfR vtWKeys ([(val% «verify_tables» "zeta1_done"), (val% «verify_tables» "g_zc_n"),
-    (val% «verify_tables» "coord_val@1"), (val% «verify_tables» "coord_val@2")].getD c 0) = 129 + (18 + c)) ∧
-    (∀ b < 3, ∀ c < 2, idxOfR vtWKeys (vtFwW b + 10 + c) = 129 + (18 + (4 + (2 * b + c)))) ∧
-    (∀ i < 55, ∀ c < 2, idxOfR vtWKeys (vtSelKP i + c) = 129 + (18 + (4 + (6 + (2 * i + c))))) ∧
+    (val% «verify_tables» "coord_val@1"), (val% «verify_tables» "coord_val@2")].getD c 0) = 130 + (18 + c)) ∧
+    (∀ b < 3, ∀ c < 2, idxOfR vtWKeys (vtFwW b + 10 + c) = 130 + (18 + (4 + (2 * b + c)))) ∧
+    (∀ i < 56, ∀ c < 2, idxOfR vtWKeys (vtSelKP i + c) = 130 + (18 + (4 + (6 + (2 * i + c))))) ∧
     (∀ i < 49, ∀ c < 2, idxOfR vtWKeys (vtSelKC i + c) =
-      129 + (18 + (4 + (6 + (110 + (2 * i + c)))))) ∧
+      130 + (18 + (4 + (6 + (112 + (2 * i + c)))))) ∧
     (∀ c < 3, idxOfR vtWKeys ([(val% «verify_tables» "bfs0@1~4"), (val% «verify_tables» "s61.i0:fs_store.s1#0"),
-    vtPtr].getD c 0) = 129 + (18 + (4 + (6 + (110 + (98 + c)))))) := by
+    vtPtr].getD c 0) = 130 + (18 + (4 + (6 + (112 + (98 + c)))))) := by
   decide +kernel
 
 /-! ## The oracle's words -/
@@ -188,10 +188,10 @@ theorem getD_append_len {α : Type} {A rest : List α} {n k : ℕ} {d : α} (h :
 section
 variable (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ)
 
-theorem VtHonest.sizes_length : H.sizes.length = 129 := by
+theorem VtHonest.sizes_length : H.sizes.length = 130 := by
   simp [VtHonest.sizes, VtHonest.shSizes]
 
-theorem VtHonest.ownAt_length : (H.ownAt fs fp).length = 129 := by
+theorem VtHonest.ownAt_length : (H.ownAt fs fp).length = 130 := by
   rw [VtHonest.ownAt, length_bases, H.sizes_length]
 
 /-- The words after the allocations, in blocks. -/
@@ -200,14 +200,14 @@ theorem vtWVals_split : vtWVals H cert fs fp = (H.ownAt fs fp).map ptr ++
       PadLead (H.τ t) (vtRw H.rows t), PadRest (H.τ t) (vtRw H.rows t)]) ++
     ([0, gen ^ H.n, indexMle (H.point.take H.lm), indexMle (H.point.take 19)] ++
     (((List.range 3).flatMap fun b ↦ [blockSel (vtSizesP H.lm H.τ) H.μ b H.point, gen ^ H.offP.getD b 0]) ++
-    (((List.range 55).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
+    (((List.range 56).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
       gen ^ H.offP.getD (3 + i) 0]) ++
     (((List.range 49).flatMap fun i ↦ [blockSel (vtSizesC H.τ) H.μ i H.point, gen ^ H.offC.getD i 0]) ++
     [ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp), ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp),
     ptr (vtRunAt cert vtLastOut fp)]))))) := by
   simp only [vtWVals, List.append_assoc]
 
-private theorem len_ptrs : ((H.ownAt fs fp).map ptr).length = 129 := by
+private theorem len_ptrs : ((H.ownAt fs fp).map ptr).length = 130 := by
   rw [List.length_map, H.ownAt_length]
 
 /-- The oracle at a key at position `N`. -/
@@ -216,7 +216,7 @@ theorem vtWb_key {i N : ℕ} (hi : idxOfR vtWKeys i = N) :
   rw [vtWb, hi]
 
 /-- **The oracle at an allocation**: the allocator's pointer. -/
-theorem vtWo_alloc {j : ℕ} (hj : j < 129) :
+theorem vtWo_alloc {j : ℕ} (hj : j < 130) :
     vtWb H cert fs fp (vtAllocVars.getD j 0) = ptr (H.ownJ fs fp j) := by
   rw [vtWb_key H cert fs fp (vtWKeys_at.1 j hj), vtWVals_split,
     List.getD_append _ _ _ _ (by rw [len_ptrs]; exact hj),
@@ -267,7 +267,7 @@ theorem vtWo_fw {b : ℕ} (hb : b < 3) :
   exact ⟨by simpa using e 0 (by norm_num), by simpa using e 1 (by norm_num)⟩
 
 /-- The oracle at a push selector's returns. -/
-theorem vtWo_push {i : ℕ} (hi : i < 55) :
+theorem vtWo_push {i : ℕ} (hi : i < 56) :
     vtWb H cert fs fp (vtSelKP i) = blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point ∧
       vtWb H cert fs fp (vtSelKP i + 1) = gen ^ H.offP.getD (3 + i) 0 := by
   have e : ∀ c < 2, vtWb H cert fs fp (vtSelKP i + c) =
@@ -276,7 +276,7 @@ theorem vtWo_push {i : ℕ} (hi : i < 55) :
       getD_append_len (len_ptrs H fs fp), getD_append_len (len_pads H), getD_append_len (by rfl),
       getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
       List.getD_append _ _ _ _ (by rw [flatMap_len (S := 2) _ _ (fun _ ↦ rfl)]; omega)]
-    exact getD_flatMap_const (S := 2) 0 _ (fun _ ↦ rfl) 55 i c hi hc
+    exact getD_flatMap_const (S := 2) 0 _ (fun _ ↦ rfl) 56 i c hi hc
   exact ⟨by simpa using e 0 (by norm_num), by simpa using e 1 (by norm_num)⟩
 
 /-- The oracle at a count selector's returns. -/
@@ -293,7 +293,7 @@ theorem vtWo_count {i : ℕ} (hi : i < 49) :
     exact getD_flatMap_const (S := 2) 0 _ (fun _ ↦ rfl) 49 i c hi hc
   exact ⟨by simpa using e 0 (by norm_num), by simpa using e 1 (by norm_num)⟩
 
-private theorem vtWb_tail (c : ℕ) {N : ℕ} (hN : idxOfR vtWKeys N = 129 + (18 + (4 + (6 + (110 + (98 + c)))))) :
+private theorem vtWb_tail (c : ℕ) {N : ℕ} (hN : idxOfR vtWKeys N = 130 + (18 + (4 + (6 + (112 + (98 + c)))))) :
     vtWb H cert fs fp N =
       [ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp), ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp),
       ptr (vtRunAt cert vtLastOut fp)].getD c 0 := by
@@ -321,10 +321,10 @@ theorem vtWo_lt {i : ℕ} (hi : i <
 theorem vtWo_ge {i : ℕ} (hi : (val% «verify_tables» "x@9") ≤ i) : vtWo H B cert fs fp fps i = vtWb H cert fs fp i := by
   simp only [vtWo, show ¬((val% «verify_tables» "bfs0@1") ≤ i ∧ i < (val% «verify_tables» "x@9")) by omega, ↓reduceIte]
 
-/-- **The oracle at tail round `k`'s returns**: the round's, framed at `fps[122 + k]`. -/
+/-- **The oracle at tail round `k`'s returns**: the round's, framed at `fps[123 + k]`. -/
 theorem vtWo_otr {k : ℕ} (hk : k < 3) :
     ((List.range 4).map fun c ↦ vtWo H B cert fs fp fps ((val% «verify_tables» "bfs0@1") + 4 * k + c)) =
-      H.otrRets B fs cert (fps.getD (122 + k) 0) k := by
+      H.otrRets B fs cert (fps.getD (123 + k) 0) k := by
   apply List.ext_getElem (by simp [VtHonest.otrRets])
   intro c h1 _
   simp only [List.length_map, List.length_range] at h1

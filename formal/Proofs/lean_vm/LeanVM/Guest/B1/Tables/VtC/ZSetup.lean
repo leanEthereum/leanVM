@@ -89,10 +89,10 @@ theorem z_w32 : word 4294967296 0 = gen ^ 32 := by
 
 end Helpers
 
-/-- The bus target on the sides' totals: `ξ^2·T_0 + ξ^3·T_1 + ξ^4·T_2`. -/
+/-- The bus target on the sides' totals: `ξ^0·T_0 + ξ^1·T_1 + ξ^2·T_2`. -/
 def zTarget (σ : Val) (ξ : E) : E :=
-  ξ ^ 2 * σ (.n (val% «verify_tables» "bus_table_total[0]")) + ξ ^ 3 * σ (.n
-  (val% «verify_tables» "bus_table_total[1]")) + ξ ^ 4 * σ (.n (val% «verify_tables» "bus_table_total[2]"))
+  ξ ^ 0 * σ (.n (val% «verify_tables» "bus_table_total[0]")) + ξ ^ 1 * σ (.n
+  (val% «verify_tables» "bus_table_total[1]")) + ξ ^ 2 * σ (.n (val% «verify_tables» "bus_table_total[2]"))
 
 /-- The table sumcheck's setup: from `g_zc_n`'s hint to the first evaluation's read. -/
 abbrev vtZLo : ℕ := pos% «verify_tables» "g_zc_n"
@@ -102,7 +102,7 @@ abbrev vtZHi : ℕ := pos% «verify_tables» "x@10"
 (the oracle's words), and the last record (its pointer, the cursor `3n` words on, the final
 claim). -/
 def ZOut (σ : Val) (w : ℕ → E) (S0 : KeccakState) (tr : ℕ → E) (xs : List E) (n : ℕ) : Prop :=
-  σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n ∧ (∀ k < 5,
+  σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n ∧ (∀ k < 3,
   σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) = σ (.n (val% «verify_tables» "challenge@2")) ^ k) ∧
     σ (.n (val% «verify_tables» "bus_target@3")) = zTarget σ (σ (.n (val% «verify_tables» "challenge@2"))) ∧
     σ (.n (val% «verify_tables» "zc_rounds")) = w (val% «verify_tables» "zc_rounds") ∧ σ (.n
@@ -160,16 +160,16 @@ noncomputable def zRest : List Stmt := [
     .atom (.load (.n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[4]")) (.n
         (val% «verify_tables» "bfs0@3")) 12),
     .atom (.keccak ([.n (val% «verify_tables» "rate[0]@3"), .n (val% «verify_tables» "rate[1]@3"), .n vtZ, .n vtZ,
-        .n vtZ, .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]"),
-        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[3]"),
-        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[4]"),
+        .n vtZ, .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]"),
+        .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[3]"),
+        .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[4]"),
         .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0"),
         .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[1]"),
       .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[2]"),
           .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[3]"),
           .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[4]")] ++ zeroSlots vtZ)
-              (vRun 2394 13) fsFlags),
-    .atom (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (vRun 2394 13)),
+              (vRun (val% «verify_tables» "nxt[0]@3") 13) fsFlags),
+    .atom (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@3") 13)),
     .atom (.load (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (.n (val% «verify_tables» "zc_rounds")) 0),
     .atom (.load (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "zc_rounds")) 1),
     .atom (.load (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "zc_rounds")) 2),
@@ -235,16 +235,16 @@ theorem vt_zeros (hl : args.length = 17) : ∀ i < 4, σv (.n (vtZ + i)) = 0 := 
   intro i hi
   interval_cases i
   · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 1)
+  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 1)
   (by decide +kernel)).trans word_zero
   · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 2)
+  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 2)
   (by decide +kernel)).trans word_zero
   · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 3)
+  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 3)
   (by decide +kernel)).trans word_zero
   · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 4)
+  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 4)
   (by decide +kernel)).trans word_zero
 
 /-- **Statements `vtZLo ..< vtZHi`, completely.** -/
@@ -275,7 +275,7 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       ZOut σv w S0 tr xs n := by
   -- the round count
   have vn : σv (.n (val% «verify_tables» "g_zc_n")) = gen ^ n := by
-    have h := vt_goodAt (rd := rd) (w := w) hl 2387
+    have h := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "g_zc_n")
       (.atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")])))) (by decide +kernel)
     simp only [GoodS, fixNe, Good] at h
     exact (h _ List.mem_cons_self).trans hwn
@@ -284,12 +284,12 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       σv (.n d) = gen ^ (n - τ t) ∧ σv (.n ((val% «verify_tables» "kb[2]") + t)) ≠ 0 := fun {t d} ht hg ↦ by
     rw [hkb t ht] at hg ⊢
     exact ⟨by rw [hg, vn, ← pow_sub₀ _ gen_ne_zero (hτ t ht)], pow_ne_zero _ gen_ne_zero⟩
-  have g0 := vt_divAt (rd := rd) (w := w) hl 2389 (d := 2341) (x := 2343) (y := 19) (by omega) (by decide +kernel)
-  have g1 := vt_divAt (rd := rd) (w := w) hl 2393 (d := 2341) (x := 2349) (y := 20) (by omega) (by decide +kernel)
-  have g2 := vt_divAt (rd := rd) (w := w) hl 2398 (d := 2341) (x := 2356) (y := 21) (by omega) (by decide +kernel)
-  have g3 := vt_divAt (rd := rd) (w := w) hl 2403 (d := 2341) (x := 2363) (y := 22) (by omega) (by decide +kernel)
-  have g4 := vt_divAt (rd := rd) (w := w) hl 2408 (d := 2341) (x := 2370) (y := 23) (by omega) (by decide +kernel)
-  have g5 := vt_divAt (rd := rd) (w := w) hl 2413 (d := 2341) (x := 2377) (y := 24) (by omega) (by decide +kernel)
+  have g0 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s50.u0.s1#1") (d := (val% «verify_tables» "g_zc_n")) (x := (val% «verify_tables» "s50.u0.s1#1")) (y := (val% «verify_tables» "kb[2]")) (by omega) (by decide +kernel)
+  have g1 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s50.u1.s1#1") (d := (val% «verify_tables» "g_zc_n")) (x := (val% «verify_tables» "s50.u1.s1#1")) (y := (val% «verify_tables» "kb[3]")) (by omega) (by decide +kernel)
+  have g2 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s50.u2.s1#1") (d := (val% «verify_tables» "g_zc_n")) (x := (val% «verify_tables» "s50.u2.s1#1")) (y := (val% «verify_tables» "kb[4]")) (by omega) (by decide +kernel)
+  have g3 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s50.u3.s1#1") (d := (val% «verify_tables» "g_zc_n")) (x := (val% «verify_tables» "s50.u3.s1#1")) (y := (val% «verify_tables» "kb[5]")) (by omega) (by decide +kernel)
+  have g4 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s50.u4.s1#1") (d := (val% «verify_tables» "g_zc_n")) (x := (val% «verify_tables» "s50.u4.s1#1")) (y := (val% «verify_tables» "kb[6]")) (by omega) (by decide +kernel)
+  have g5 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s50.u5.s1#1") (d := (val% «verify_tables» "g_zc_n")) (x := (val% «verify_tables» "s50.u5.s1#1")) (y := (val% «verify_tables» "kb[7]")) (by omega) (by decide +kernel)
   obtain ⟨x0, n0⟩ := hx (t := 0) (by norm_num) g0
   obtain ⟨x1, n1⟩ := hx (t := 1) (by norm_num) g1
   obtain ⟨x2, n2⟩ := hx (t := 2) (by norm_num) g2
@@ -298,18 +298,18 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
   obtain ⟨x5, n5⟩ := hx (t := 5) (by norm_num) g5
   have k32 : ∀ (p d : ℕ), stmtsEqb [.atom (.const (.n d) (word 4294967296 0))] ((vtAt p).take 1) = true →
       σv (.n d) = gen ^ 32 := fun p d heq ↦ (zK hl p d _ heq).trans z_w32
-  have rc0 := z_rc (rd := rd) (a := n - τ 0) (K := 32) (by omega) x0 (k32 2388 2342 (by decide +kernel))
-    (vt_rcAt hl 2390 (x := 2343) (y := 2344) (t1 := 2345) (t2 := 2346) (k := 2342) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
-  have rc1 := z_rc (rd := rd) (a := n - τ 1) (K := 32) (by omega) x1 (k32 2392 2348 (by decide +kernel))
-    (vt_rcAt hl 2394 (x := 2349) (y := 2350) (t1 := 2351) (t2 := 2352) (k := 2348) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
-  have rc2 := z_rc (rd := rd) (a := n - τ 2) (K := 32) (by omega) x2 (k32 2397 2355 (by decide +kernel))
-    (vt_rcAt hl 2399 (x := 2356) (y := 2357) (t1 := 2358) (t2 := 2359) (k := 2355) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
-  have rc3 := z_rc (rd := rd) (a := n - τ 3) (K := 32) (by omega) x3 (k32 2402 2362 (by decide +kernel))
-    (vt_rcAt hl 2404 (x := 2363) (y := 2364) (t1 := 2365) (t2 := 2366) (k := 2362) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
-  have rc4 := z_rc (rd := rd) (a := n - τ 4) (K := 32) (by omega) x4 (k32 2407 2369 (by decide +kernel))
-    (vt_rcAt hl 2409 (x := 2370) (y := 2371) (t1 := 2372) (t2 := 2373) (k := 2369) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
-  have rc5 := z_rc (rd := rd) (a := n - τ 5) (K := 32) (by omega) x5 (k32 2412 2376 (by decide +kernel))
-    (vt_rcAt hl 2414 (x := 2377) (y := 2378) (t1 := 2379) (t2 := 2380) (k := 2376) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc0 := z_rc (rd := rd) (a := n - τ 0) (K := 32) (by omega) x0 (k32 (pos% «verify_tables» "s50.u0.s1#0") (val% «verify_tables» "s50.u0.s1#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s50.u0.s1#1" + 1) (x := (val% «verify_tables» "s50.u0.s1#1")) (y := (val% «verify_tables» "s50.u0.s1#2")) (t1 := (val% «verify_tables» "s50.u0.s1#3")) (t2 := (val% «verify_tables» "s50.u0.s1#4")) (k := (val% «verify_tables» "s50.u0.s1#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc1 := z_rc (rd := rd) (a := n - τ 1) (K := 32) (by omega) x1 (k32 (pos% «verify_tables» "s50.u1.s1#0") (val% «verify_tables» "s50.u1.s1#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s50.u1.s1#1" + 1) (x := (val% «verify_tables» "s50.u1.s1#1")) (y := (val% «verify_tables» "s50.u1.s1#2")) (t1 := (val% «verify_tables» "s50.u1.s1#3")) (t2 := (val% «verify_tables» "s50.u1.s1#4")) (k := (val% «verify_tables» "s50.u1.s1#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc2 := z_rc (rd := rd) (a := n - τ 2) (K := 32) (by omega) x2 (k32 (pos% «verify_tables» "s50.u2.s1#0") (val% «verify_tables» "s50.u2.s1#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s50.u2.s1#1" + 1) (x := (val% «verify_tables» "s50.u2.s1#1")) (y := (val% «verify_tables» "s50.u2.s1#2")) (t1 := (val% «verify_tables» "s50.u2.s1#3")) (t2 := (val% «verify_tables» "s50.u2.s1#4")) (k := (val% «verify_tables» "s50.u2.s1#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc3 := z_rc (rd := rd) (a := n - τ 3) (K := 32) (by omega) x3 (k32 (pos% «verify_tables» "s50.u3.s1#0") (val% «verify_tables» "s50.u3.s1#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s50.u3.s1#1" + 1) (x := (val% «verify_tables» "s50.u3.s1#1")) (y := (val% «verify_tables» "s50.u3.s1#2")) (t1 := (val% «verify_tables» "s50.u3.s1#3")) (t2 := (val% «verify_tables» "s50.u3.s1#4")) (k := (val% «verify_tables» "s50.u3.s1#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc4 := z_rc (rd := rd) (a := n - τ 4) (K := 32) (by omega) x4 (k32 (pos% «verify_tables» "s50.u4.s1#0") (val% «verify_tables» "s50.u4.s1#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s50.u4.s1#1" + 1) (x := (val% «verify_tables» "s50.u4.s1#1")) (y := (val% «verify_tables» "s50.u4.s1#2")) (t1 := (val% «verify_tables» "s50.u4.s1#3")) (t2 := (val% «verify_tables» "s50.u4.s1#4")) (k := (val% «verify_tables» "s50.u4.s1#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc5 := z_rc (rd := rd) (a := n - τ 5) (K := 32) (by omega) x5 (k32 (pos% «verify_tables» "s50.u5.s1#0") (val% «verify_tables» "s50.u5.s1#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s50.u5.s1#1" + 1) (x := (val% «verify_tables» "s50.u5.s1#1")) (y := (val% «verify_tables» "s50.u5.s1#2")) (t1 := (val% «verify_tables» "s50.u5.s1#3")) (t2 := (val% «verify_tables» "s50.u5.s1#4")) (k := (val% «verify_tables» "s50.u5.s1#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
   have m0 := z_div (rd := rd) g0 n0
   have m1 := z_div (rd := rd) g1 n1
   have m2 := z_div (rd := rd) g2 n2
@@ -317,21 +317,21 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
   have m4 := z_div (rd := rd) g4 n4
   have m5 := z_div (rd := rd) g5 n5
   -- n ≤ m
-  have g7 := vt_divAt (rd := rd) (w := w) hl 2420 (d := 5) (x := 2385) (y := 2341) (by omega) (by decide +kernel)
+  have g7 := vt_divAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#1") (d := (val% «verify_tables» "g_bus_mu")) (x := (val% «verify_tables» "s52#1")) (y := (val% «verify_tables» "g_zc_n")) (by omega) (by decide +kernel)
   have x7 : σv (.n (val% «verify_tables» "s52#1")) = gen ^ (m - n) := by rw [g7, h5, vn, ← pow_sub₀ _ gen_ne_zero hnm]
-  have rc7 := z_rc (rd := rd) (a := m - n) (K := 32) (by omega) x7 (k32 2419 2384 (by decide +kernel))
-    (vt_rcAt hl 2421 (x := 2385) (y := 2386) (t1 := 2387) (t2 := 2388) (k := 2384) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
+  have rc7 := z_rc (rd := rd) (a := m - n) (K := 32) (by omega) x7 (k32 (pos% «verify_tables» "s52#0") (val% «verify_tables» "s52#0") (by decide +kernel))
+    (vt_rcAt hl (pos% «verify_tables» "s52#1" + 1) (x := (val% «verify_tables» "s52#1")) (y := (val% «verify_tables» "s52#2")) (t1 := (val% «verify_tables» "s52#3")) (t2 := (val% «verify_tables» "s52#4")) (k := (val% «verify_tables» "s52#0")) (by omega) (by decide +kernel)) (hlow _ (by omega)) (hlow _ (by omega))
   have m7 := z_div (rd := rd) g7 (by rw [vn]; exact pow_ne_zero _ gen_ne_zero)
   -- some τ_t is n
   have hz : σv (.n (val% «verify_tables» "zc_is_a_tau@6")) = 0 := by
-    rw [zM hl 2416 2382 2375 2381 (by omega) (by omega) (by decide +kernel),
-      zM hl 2411 2375 2368 2374 (by omega) (by omega) (by decide +kernel),
-      zM hl 2406 2368 2361 2367 (by omega) (by omega) (by decide +kernel),
-      zM hl 2401 2361 2354 2360 (by omega) (by omega) (by decide +kernel),
-      zM hl 2396 2354 2347 2353 (by omega) (by omega) (by decide +kernel),
-      zA hl 2391 2347 2341 19 (by decide +kernel), zA hl 2395 2353 2341 20 (by decide +kernel),
-      zA hl 2400 2360 2341 21 (by decide +kernel), zA hl 2405 2367 2341 22 (by decide +kernel),
-      zA hl 2410 2374 2341 23 (by decide +kernel), zA hl 2415 2381 2341 24 (by decide +kernel),
+    rw [zM hl (pos% «verify_tables» "zc_is_a_tau@6") (val% «verify_tables» "zc_is_a_tau@6") (val% «verify_tables» "zc_is_a_tau@5") (val% «verify_tables» "zc_is_a_tau@6~0") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_is_a_tau@5") (val% «verify_tables» "zc_is_a_tau@5") (val% «verify_tables» "zc_is_a_tau@4") (val% «verify_tables» "zc_is_a_tau@5~0") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_is_a_tau@4") (val% «verify_tables» "zc_is_a_tau@4") (val% «verify_tables» "zc_is_a_tau@3") (val% «verify_tables» "zc_is_a_tau@4~0") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_is_a_tau@3") (val% «verify_tables» "zc_is_a_tau@3") (val% «verify_tables» "zc_is_a_tau@2") (val% «verify_tables» "zc_is_a_tau@3~0") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_is_a_tau@2") (val% «verify_tables» "zc_is_a_tau@2") (val% «verify_tables» "zc_is_a_tau@1") (val% «verify_tables» "zc_is_a_tau@2~0") (by omega) (by omega) (by decide +kernel),
+      zA hl (pos% «verify_tables» "zc_is_a_tau@1") (val% «verify_tables» "zc_is_a_tau@1") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "kb[2]") (by decide +kernel), zA hl (pos% «verify_tables» "zc_is_a_tau@2~0") (val% «verify_tables» "zc_is_a_tau@2~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "kb[3]") (by decide +kernel),
+      zA hl (pos% «verify_tables» "zc_is_a_tau@3~0") (val% «verify_tables» "zc_is_a_tau@3~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "kb[4]") (by decide +kernel), zA hl (pos% «verify_tables» "zc_is_a_tau@4~0") (val% «verify_tables» "zc_is_a_tau@4~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "kb[5]") (by decide +kernel),
+      zA hl (pos% «verify_tables» "zc_is_a_tau@5~0") (val% «verify_tables» "zc_is_a_tau@5~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "kb[6]") (by decide +kernel), zA hl (pos% «verify_tables» "zc_is_a_tau@6~0") (val% «verify_tables» "zc_is_a_tau@6~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "kb[7]") (by decide +kernel),
       vn, hkb 0 (by norm_num), hkb 1 (by norm_num), hkb 2 (by norm_num), hkb 3 (by norm_num),
       hkb 4 (by norm_num), hkb 5 (by norm_num)]
     obtain ⟨t, ht, hte⟩ := hτn
@@ -339,7 +339,7 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
   have a2418 : VSH (coreProgram.Rel rd) rd σv (.atom (.assertEq (.n (val% «verify_tables» "zc_is_a_tau@6")) (.n
       (val% «verify_tables» "s51#0")))) := by
     show σv (.n (val% «verify_tables» "zc_is_a_tau@6")) + σv (.n (val% «verify_tables» "s51#0")) = 0
-    rw [hz, zK hl 2417 2383 (word 0 0) (by decide +kernel), word_zero, add_zero]
+    rw [hz, zK hl (pos% «verify_tables» "s51#0") (val% «verify_tables» "s51#0") (word 0 0) (by decide +kernel), word_zero, add_zero]
   -- the capacity cells and ξ's permutation
   have rdc : ∀ i < 5, (σv (.n ((val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + i))).limb 2 = 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
@@ -347,35 +347,35 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       (8 + i))) := by
     intro i hi
     obtain ⟨v, hv, hv2⟩ := hcap i hi
-    have key : ∀ p, stmtsEqb [.atom (.load (.n (2389 + i)) (.n (val% «verify_tables» "bfs0@3"))
+    have key : ∀ p, stmtsEqb [.atom (.load (.n ((val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + i)) (.n (val% «verify_tables» "bfs0@3"))
         (8 + i))] ((vtAt p).take 1) = true →
-        Atom.load (.n (2389 + i)) (.n (val% «verify_tables» "bfs0@3")) (8 + i) ∉ vtSL → (σv (.n
-        (2389 + i))).limb 2 = 0 ∧
-          VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (2389 + i)) (.n (val% «verify_tables» "bfs0@3")) (8 + i))) :=
+        Atom.load (.n ((val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + i)) (.n (val% «verify_tables» "bfs0@3")) (8 + i) ∉ vtSL → (σv (.n
+        ((val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + i))).limb 2 = 0 ∧
+          VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + i)) (.n (val% «verify_tables» "bfs0@3")) (8 + i))) :=
       fun p h1 h2 ↦ by
         obtain ⟨e, r⟩ := vt_readAt hl p h1 h2 hv
         exact ⟨by rw [e]; exact hv2, r⟩
     interval_cases i
-    · exact key 2422 (by decide +kernel) (by decide +kernel)
-    · exact key 2423 (by decide +kernel) (by decide +kernel)
-    · exact key 2424 (by decide +kernel) (by decide +kernel)
-    · exact key 2425 (by decide +kernel) (by decide +kernel)
-    · exact key 2426 (by decide +kernel) (by decide +kernel)
+    · exact key (pos% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") (by decide +kernel) (by decide +kernel)
+    · exact key (pos% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[1]") (by decide +kernel) (by decide +kernel)
+    · exact key (pos% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[2]") (by decide +kernel) (by decide +kernel)
+    · exact key (pos% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[3]") (by decide +kernel) (by decide +kernel)
+    · exact key (pos% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[4]") (by decide +kernel) (by decide +kernel)
   have hpk := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@9")) (b :=
       (val% «verify_tables» "x@9") + 1) (t := dsObserve)
     (pos := (pos% «verify_tables» "x@9") + 1) (by simp) (by decide +kernel)
   have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
   have kk := vtB_keccakAt (rd := rd) (wo := w) (ins := [.n (val% «verify_tables» "rate[0]@3"),
       .n (val% «verify_tables» "rate[1]@3"), .n vtZ, .n vtZ, .n vtZ,
-      .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]"),
-    .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[3]"),
-        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[4]"),
+      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]"),
+    .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[3]"),
+        .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[4]"),
         .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0"),
         .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[1]"),
         .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[2]"),
         .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[3]"),
-        .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[4]")]) (outs := vRun 2394 13)
-            (z := vtZ) hl 2427
+        .n (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0[4]")]) (outs := vRun (val% «verify_tables» "nxt[0]@3") 13)
+            (z := vtZ) hl (pos% «verify_tables» "nxt[0]@3")
     (by decide +kernel) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
       have z0 : ∀ i < 4, (σv (.n (vtZ + i))).limb 2 = 0 := fun i hi ↦ by rw [hzs i hi]; rfl
       simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -394,36 +394,33 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       · exact (rdc 3 (by norm_num)).1
       · exact (rdc 4 (by norm_num)).1)
   have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0"))
-      (vRun 2394 13))) := by
+      (vRun (val% «verify_tables» "nxt[0]@3") 13))) := by
     refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
     simp only [length_vRun] at hk
     rw [(hfa k hk).2] at hv
     simp only [Option.some.injEq] at hv
     simp [vRun, ← hv]
   -- ξ's powers and the target
-  have p0 : σv (.n (val% «verify_tables» "zc_xi_pows[0]")) = 1 := (zK hl 2431 2410 (word 1 0)
+  have p0 : σv (.n (val% «verify_tables» "zc_xi_pows[0]")) = 1 := (zK hl (pos% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "zc_xi_pows[0]") (word 1 0)
       (by decide +kernel)).trans word_one
   have p1 : σv (.n (val% «verify_tables» "zc_xi_pows[1]")) = σv (.n (val% «verify_tables» "challenge@2")) ^ 1 := by
-    rw [zM hl 2432 2411 2410 2409 (by omega) (by omega) (by decide +kernel), p0, one_mul, pow_one]
+    rw [zM hl (pos% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "challenge@2") (by omega) (by omega) (by decide +kernel), p0, one_mul, pow_one]
   have p2 : σv (.n (val% «verify_tables» "zc_xi_pows[2]")) = σv (.n (val% «verify_tables» "challenge@2")) ^ 2 := by
-    rw [zM hl 2433 2412 2411 2409 (by omega) (by omega) (by decide +kernel), p1, ← pow_succ]
-  have p3 : σv (.n (val% «verify_tables» "zc_xi_pows[3]")) = σv (.n (val% «verify_tables» "challenge@2")) ^ 3 := by
-    rw [zM hl 2434 2413 2412 2409 (by omega) (by omega) (by decide +kernel), p2, ← pow_succ]
-  have p4 : σv (.n (val% «verify_tables» "zc_xi_pows[4]")) = σv (.n (val% «verify_tables» "challenge@2")) ^ 4 := by
-    rw [zM hl 2435 2414 2413 2409 (by omega) (by omega) (by decide +kernel), p3, ← pow_succ]
+    rw [zM hl (pos% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "challenge@2") (by omega) (by omega) (by decide +kernel), p1, ← pow_succ]
   have vT : σv (.n (val% «verify_tables» "bus_target@3")) = zTarget σv (σv (.n
       (val% «verify_tables» "challenge@2"))) := by
-    rw [zA hl 2440 2419 2417 2418 (by decide +kernel), zA hl 2438 2417 2415 2416 (by decide +kernel),
-      zM hl 2436 2415 2412 2232 (by omega) (by omega) (by decide +kernel),
-      zM hl 2437 2416 2413 2281 (by omega) (by omega) (by decide +kernel),
-      zM hl 2439 2418 2414 2340 (by omega) (by omega) (by decide +kernel), p2, p3, p4, zTarget]
+    rw [zA hl (pos% «verify_tables» "bus_target@3") (val% «verify_tables» "bus_target@3") (val% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@3~0") (by decide +kernel), zA hl (pos% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@1") (val% «verify_tables» "bus_target@2~0") (by decide +kernel),
+      zM hl (pos% «verify_tables» "bus_target@1") (val% «verify_tables» "bus_target@1") (val% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "bus_table_total[0]") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "bus_target@2~0") (val% «verify_tables» "bus_target@2~0") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "bus_table_total[1]") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "bus_target@3~0") (val% «verify_tables» "bus_target@3~0") (val% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "bus_table_total[2]") (by omega) (by omega) (by decide +kernel), p0, p1, p2, zTarget]
+    ring
   -- the buffers
   have alloc : ∀ (p d k : ℕ), stmtsEqb [.atom (.hint (.alloc (.n d) k))] ((vtAt p).take 1) = true →
       σv (.n d) = w d := fun p d k heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq
-  have vR : σv (.n (val% «verify_tables» "zc_rounds")) = w 2420 := alloc 2441 2420 105 (by decide +kernel)
-  have vCp : σv (.n (val% «verify_tables» "zc_cprod")) = w 2421 := alloc 2442 2421 35 (by decide +kernel)
-  have vRk : σv (.n (val% «verify_tables» "zc_rk")) = w 2426 := alloc 2451 2426 34 (by decide +kernel)
-  have vPeq : σv (.n (val% «verify_tables» "zc_peq")) = w 2436 := alloc 2462 2436 35 (by decide +kernel)
+  have vR : σv (.n (val% «verify_tables» "zc_rounds")) = w (val% «verify_tables» "zc_rounds") := alloc (pos% «verify_tables» "zc_rounds") (val% «verify_tables» "zc_rounds") 105 (by decide +kernel)
+  have vCp : σv (.n (val% «verify_tables» "zc_cprod")) = w (val% «verify_tables» "zc_cprod") := alloc (pos% «verify_tables» "zc_cprod") (val% «verify_tables» "zc_cprod") 35 (by decide +kernel)
+  have vRk : σv (.n (val% «verify_tables» "zc_rk")) = w (val% «verify_tables» "zc_rk") := alloc (pos% «verify_tables» "zc_rk") (val% «verify_tables» "zc_rk") 34 (by decide +kernel)
+  have vPeq : σv (.n (val% «verify_tables» "zc_peq")) = w (val% «verify_tables» "zc_peq") := alloc (pos% «verify_tables» "zc_peq") (val% «verify_tables» "zc_peq") 35 (by decide +kernel)
   have r0 := zcRoundsW_reads hR 0 (by omega)
   simp only [zcRecW, zcRec, Nat.mul_zero, pow_zero, mul_one] at r0
   have r00 : LoadHolds rd (σv (.n (val% «verify_tables» "zc_rounds"))) 0 (tr 0) := by
@@ -440,17 +437,17 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
   have s2444 := vt_store (rd := rd) (w := w) (args := args) (d := .n
       (val% «verify_tables» "s61.i0:fs_store.s1#0")) r00 htr.symm
   have v2424 : σv (.n (val% «verify_tables» "s62#1")) = σv (.n (val% «verify_tables» "cursor@4")) * gen := by
-    rw [zM hl 2446 2424 1659 2423 (by omega) (by omega) (by decide +kernel),
-      zK hl 2445 2423 (word 2 0) (by decide +kernel), word_gen]
+    rw [zM hl (pos% «verify_tables» "s62#1") (val% «verify_tables» "s62#1") (val% «verify_tables» "cursor@4") (val% «verify_tables» "s62#0") (by omega) (by omega) (by decide +kernel),
+      zK hl (pos% «verify_tables» "s62#0") (val% «verify_tables» "s62#0") (word 2 0) (by decide +kernel), word_gen]
   have s2447 := vt_store (rd := rd) (w := w) (args := args) (d := .n (val% «verify_tables» "s62#1")) r01 v2424
   have s2448 := vt_store (rd := rd) (w := w) (args := args) (d := .n (val% «verify_tables» "bus_target@3")) r02 rfl
   have hc0 : LoadHolds rd (σv (.n (val% «verify_tables» "zc_cprod"))) 0 1 := by
     simpa [zcCprodW] using hC 0 (by simp [zcCprodW])
   have s2450 := vt_store (rd := rd) (w := w) (args := args) (d := .n (val% «verify_tables» "s64#0")) hc0
-    ((zK hl 2449 2425 (word 1 0) (by decide +kernel)).trans word_one)
+    ((zK hl (pos% «verify_tables» "s64#0") (val% «verify_tables» "s64#0") (word 1 0) (by decide +kernel)).trans word_one)
   -- the rounds
   have v2428 : σv (.n (val% «verify_tables» "s66#1")) = 1 + gen ^ n := by
-    rw [zA hl 2453 2428 2427 2341 (by decide +kernel), zK hl 2452 2427 (word 1 0) (by decide +kernel), word_one, vn]
+    rw [zA hl (pos% «verify_tables» "s66#1") (val% «verify_tables» "s66#1") (val% «verify_tables» "s66#0") (val% «verify_tables» "g_zc_n") (by decide +kernel), zK hl (pos% «verify_tables» "s66#0") (val% «verify_tables» "s66#0") (word 1 0) (by decide +kernel), word_one, vn]
   have c2455 : VSH (coreProgram.Rel rd) rd σv
       (.callIf (.n (val% «verify_tables» "s66#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s66#2"),
       .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"),
@@ -462,21 +459,21 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       · exact absurd (by rw [v2428, pow_zero]; exact CharTwo.add_self_eq_zero 1) hne
       · exact h
     simp only [List.map_cons, List.map_nil]
-    rw [(zK hl 2454 2429 (word 1 0) (by decide +kernel)).trans word_one, vn]
+    rw [(zK hl (pos% «verify_tables» "s66#2") (val% «verify_tables» "s66#2") (word 1 0) (by decide +kernel)).trans word_one, vn]
     exact hloop hn0
   -- the last record
   have vL : σv (.n (val% «verify_tables» "zc_last")) = σv (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * n) := by
-    rw [zM hl 2458 2432 2420 2431 (by omega) (by omega) (by decide +kernel),
-      zM hl 2457 2431 2430 2341 (by omega) (by omega) (by decide +kernel),
-      zM hl 2456 2430 2341 2341 (by omega) (by omega) (by decide +kernel), vn]
+    rw [zM hl (pos% «verify_tables» "zc_last") (val% «verify_tables» "zc_last") (val% «verify_tables» "zc_rounds") (val% «verify_tables» "zc_last~1") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_last~1") (val% «verify_tables» "zc_last~1") (val% «verify_tables» "zc_last~0") (val% «verify_tables» "g_zc_n") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_last~0") (val% «verify_tables» "zc_last~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "g_zc_n") (by omega) (by omega) (by decide +kernel), vn]
     ring
   have rn := zcRoundsW_reads hR n le_rfl
   rw [zcRecW, ← vL] at rn
-  obtain ⟨e42, r42⟩ := vt_readAt hl 2459 (d := .n
+  obtain ⟨e42, r42⟩ := vt_readAt hl (pos% «verify_tables» "sp@2") (d := .n
       (val% «verify_tables» "sp@2")) (by decide +kernel) (by decide +kernel) (rn 0 (by simp))
-  obtain ⟨e43, r43⟩ := vt_readAt hl 2460 (d := .n
+  obtain ⟨e43, r43⟩ := vt_readAt hl (pos% «verify_tables» "cursor@5") (d := .n
       (val% «verify_tables» "cursor@5")) (by decide +kernel) (by decide +kernel) (rn 1 (by simp))
-  obtain ⟨e44, r44⟩ := vt_readAt hl 2461 (d := .n
+  obtain ⟨e44, r44⟩ := vt_readAt hl (pos% «verify_tables» "claim") (d := .n
       (val% «verify_tables» "claim")) (by decide +kernel) (by decide +kernel) (rn 2 (by simp))
   -- the equality prefix
   have c2463 : VSH (coreProgram.Rel rd) rd σv
@@ -533,8 +530,6 @@ theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ
     · rw [p0, pow_zero]
     · exact p1
     · exact p2
-    · exact p3
-    · exact p4
   · rw [e43]; simp
 
 end

@@ -293,14 +293,11 @@ noncomputable def busH : BusResult :=
   vtBus H.L H.weights H.beta H.point H.values (H.xs5.take 3) (H.xs5.getD 3 0) (H.xs5.getD 4 0)
     H.share H.slots H.bv
 
-/-- The constraints' count. -/
-abbrev nC : ℕ := (tables.map Table.nConstraints).sum
-
 /-- The batching challenge, a plain squeeze. -/
 def ξ : E := H.sB.squeeze.1
 
 /-- The table sumcheck's target. -/
-noncomputable def target : E := dot ((powers H.ξ (nC + nTrees)).drop nC) H.busH.totals
+noncomputable def target : E := dot (powers H.ξ nTrees) H.busH.totals
 
 /-- The state the rounds start from. -/
 def Sz : KeccakState := H.sB.squeeze.2.state
@@ -329,8 +326,7 @@ noncomputable def rm : E := H.s3.squeeze.1
 
 /-- The table loop's result. -/
 noncomputable def terms : E × List ColumnClaim :=
-  termsPure ((powers H.ξ (nC + nTrees)).take nC) ((powers H.ξ (nC + nTrees)).drop nC)
-    H.pts.reverse (List.zip H.rowsT H.evsT) 0 0 []
+  termsPure (powers H.ξ nTrees) H.pts.reverse (List.zip H.rowsT H.evsT) 0 []
 
 /-- The public input's claims. -/
 noncomputable def pclaims : List ColumnClaim :=
@@ -449,9 +445,8 @@ theorem vt_specR {H : VtHonest} (h : H.OkR) :
     (R1 := xs4') (R2 := H.sentW) ey1
   -- the table loop
   have hfst : (List.zip H.rowsT H.evsT).map (·.1) = H.rowsT := List.map_fst_zip (by omega)
-  have ht := vt_runsTo_tableTerms ((powers H.ξ (VtHonest.nC + nTrees)).take VtHonest.nC)
-    ((powers H.ξ (VtHonest.nC + nTrees)).drop VtHonest.nC) H.pts.reverse (List.zip H.rowsT H.evsT)
-    0 0 [] H.s2 hevw
+  have ht := vt_runsTo_tableTerms (powers H.ξ nTrees) H.pts.reverse (List.zip H.rowsT H.evsT)
+    0 [] H.s2 hevw
   rw [hfst] at ht
   obtain ⟨v2, -, ev2, w4⟩ := RunsG.unbind_known w3 ht (Fs.Sim.refl _) (R1 := xs4') (R2 := [])
     (by rw [ev1, List.append_nil]; rfl)

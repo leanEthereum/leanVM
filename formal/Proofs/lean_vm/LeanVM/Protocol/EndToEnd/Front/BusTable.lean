@@ -57,7 +57,7 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax)
     (hs : roundError 1 2 + 0 ≤ εmax)
     {T : ℝ≥0∞} (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
-    (hxi : xiError I L₀ +
+    (hxi : xiError L₀ +
       sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T ≤ εmax) :
     Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind (tablePhaseClaims layout))
       (HDoom cands (Seam.commit I) input) (TablePost I cands input colOf) εmax

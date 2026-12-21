@@ -12,6 +12,9 @@ public import LeanVM.Guest.B1.Placement.Interface
 import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest source.
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.certify_placement
 public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
@@ -61,8 +64,8 @@ abbrev w33 : E := word 8589934592 0
 /-- `g^8`, the range check against `N_COL_GROUPS = 9`. -/
 abbrev w8 : E := word 256 0
 
-/-- `g^9281`, the range check against `RANK_KEY_BOUND = 34·RANK_STRIDE`. -/
-abbrev wRankBound : E := word 6977778313015148741 0
+/-- `g^9349`, the range check against `RANK_KEY_BOUND = 34·RANK_STRIDE`. -/
+abbrev wRankBound : E := word 12297956829356143854 0
 
 /-- `INV_GEN`. -/
 abbrev wInvGen : E := word 9223372036854775821 0
@@ -72,10 +75,10 @@ theorem word_g8 : word 256 0 = ofK (Parameters.addressOfIndex 8) := by
   show ofK (K.ofBits 256) = ofK (Parameters.addressOfIndex 8)
   rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by decide +kernel]
 
-theorem word_gRankBound : word 6977778313015148741 0 = ofK (Parameters.addressOfIndex 9281) := by
+theorem word_gRankBound : word 12297956829356143854 0 = ofK (Parameters.addressOfIndex 9349) := by
   rw [word_eOfNat]
-  show ofK (K.ofBits 6977778313015148741) = ofK (Parameters.addressOfIndex 9281)
-  rw [show K.ofBits 6977778313015148741 = Parameters.addressOfIndex 9281 by decide +kernel]
+  show ofK (K.ofBits 12297956829356143854) = ofK (Parameters.addressOfIndex 9349)
+  rw [show K.ofBits 12297956829356143854 = Parameters.addressOfIndex 9349 by decide +kernel]
 
 theorem wInvGen_mul_gen : wInvGen * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl,
@@ -412,7 +415,7 @@ def CpFacts (rd : K → Option E) (σ : Val) (r : ℕ) : Prop :=
     (∃ t, LoadHolds rd (σ (.n (val% «certify_placement» "group_size")) * σ (.n (cpRB r))) 0 t ∧
       σ (.n (cpRT r)) = σ (.n (cpRP r)) * t) ∧
     (r = 0 → σ (.n (cpRP r)) = 1) ∧ (1 ≤ r → σ (.n (cpRP r)) = σ (.n (cpRT (r - 1)))) ∧
-    (1 ≤ r → ∃ e < 9282, σ (.n (cpRK (r - 1))) = gen ^ (e + 1) * σ (.n (cpRK r)))
+    (1 ≤ r → ∃ e < (guest_const% RANK_KEY_BOUND), σ (.n (cpRK (r - 1))) = gen ^ (e + 1) * σ (.n (cpRK r)))
 
 section
 variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
@@ -428,8 +431,8 @@ theorem cp_rc34 {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = w33)
     h.2.2
 
 theorem cp_rcKey {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = wRankBound)
-    (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < 9282, σ (.n x) = gen ^ e :=
-  tb_rc_sound' hμ Lm (K := 9282) (by omega) (by decide) (by rw [hk]; exact word_gRankBound) h.1
+    (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < (guest_const% RANK_KEY_BOUND), σ (.n x) = gen ^ e :=
+  tb_rc_sound' hμ Lm (K := (guest_const% RANK_KEY_BOUND)) (by omega) (by decide) (by rw [hk]; exact word_gRankBound) h.1
     h.2.1 h.2.2
 
 theorem cpFacts_succ {σ : Val} {r : ℕ} (h : CpRankOk Lm.read σ (r + 1)) :
@@ -616,15 +619,15 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
     have hb := hπ9 (r + 1) hr
     have k1 := (hKf _ ha).2
     have k2 := (hKf _ hb).2
-    rw [show rankStride = 273 from rfl] at k1 k2
+    rw [show rankStride = 275 from rfl] at k1 k2
     have b1 := (hG _ ha).1
     have b2 := (hG _ hb).1
     have c1 := cpC0_le _ ha
     have c2 := cpC0_le _ hb
     have c1' := cpC0_mono _ ha
     have c2' := cpC0_mono _ hb
-    have heq : gen ^ (κc (cpC0 (π r)) * 273 + cpC0 (π (r + 1))) =
-        gen ^ (e + 1 + κc (cpC0 (π (r + 1))) * 273 + cpC0 (π r)) := by
+    have heq : gen ^ (κc (cpC0 (π r)) * 275 + cpC0 (π (r + 1))) =
+        gen ^ (e + 1 + κc (cpC0 (π (r + 1))) * 275 + cpC0 (π r)) := by
       rw [pow_add, pow_add, pow_add, ← k1, ← k2, hrel]
       ring
     have := tb_gen_pow_inj' (by omega) (by omega) heq
