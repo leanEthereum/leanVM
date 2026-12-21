@@ -1,0 +1,149 @@
+module
+
+public import Bridge.Elf.X64.Spec.Mem
+
+/-!
+# What the runtime's contracts share
+
+The prover's machine code calls code that its proofs do not cover: the C library (`memcpy`, the
+allocator, `syscall`), the loader (`__tls_get_addr`) and the thread pool's dispatch
+(`parallel::drain`). Each such callee has a contract, a `NativeRustcX64.Spec` hypothesis at the
+callee's label (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, collected in
+`Runtime.lean`). This module holds what the contracts share:
+
+- Words: `wordOf d a n` is the little-endian number in the `n` bytes from `a`, and `WordAt d a n v`
+  says that those bytes are data memory and hold `v`.
+- The scratch stack: `scratch m S` is the `S` bytes below RSP, which a callee may overwrite, and
+  `UpToScratch S Q` is the postcondition `Q` up to such writes.
+- The runtime's memory: `RtState` is the memory the runtime owns and the heap blocks it has handed
+  out, and `Runtime` is an invariant on that memory that every write outside it keeps. `RtPre` and
+  `RtPost` frame a call that may write the runtime's memory.
+- The stop entries: `stopEntries` lists the panic and abort entries, from which control never comes
+  back to the caller, and `SpecOrStop` is a contract whose run may end at one of them.
+-/
+
+namespace ProverAsm.Runtime
+
+open NativeRustcX64
+
+@[expose] public section
+
+/-- The little-endian number in the `n` bytes of `d` from `a` (an unmapped byte reads `0`). -/
+def wordOf (d : DataMem) (a : BitVec 64) (n : Nat) : Nat :=
+  ((List.range n).map fun i ↦ ((d.get? (a + BitVec.ofNat 64 i)).getD 0).toNat * 256 ^ i).sum
+
+/-- The `n` bytes of `d` from `a` are data memory and hold `v`, little-endian. -/
+def WordAt (d : DataMem) (a : BitVec 64) (n v : Nat) : Prop :=
+  Mapped d a n ∧ wordOf d a n = v
+
+/-- The address `p` is one of the `S` bytes below RSP: the stack a callee may use and leave
+overwritten. -/
+def scratch (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
+  InRange (rspOf m - BitVec.ofNat 64 S) S p
+
+/-- `Q` up to writes to the scratch stack: `Q` relates `m` to `m'` with some bytes in place of the
+`S` bytes below `m`'s RSP, and `m'` keeps `m`'s data memory mapped. -/
+def UpToScratch (S : Nat) (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
+  (∃ d, Q m { m' with dmem := d } ∧ SameOutside d m'.dmem (scratch m S)) ∧ Kept m.dmem m'.dmem
+
+/-- The runtime's ghost state. `own` is the memory that the runtime (the C library, the loader and
+the allocator) owns: its data, the allocator's free memory and its bookkeeping. `live` is the heap
+blocks that the allocator has handed out and not taken back, each an address and a byte count. -/
+structure RtState where
+  own : BitVec 64 → Prop
+  live : List (BitVec 64 × Nat)
+
+/-- The runtime: `Inv σ d` says that the runtime's data in `d` matches `σ`. A write outside the
+memory the runtime owns keeps it (`inv_frame`), so the prover writes its own memory freely. The C
+library that the prover is linked with is one runtime; the contracts hold for any runtime. -/
+structure Runtime where
+  Inv : RtState → DataMem → Prop
+  inv_frame : ∀ σ d d', Inv σ d → (∀ p, σ.own p → d'.get? p = d.get? p) → Inv σ d'
+
+/-- No live heap block holds a byte that the runtime owns. -/
+def LiveApart (σ : RtState) : Prop :=
+  ∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)
+
+/-- A call into the runtime: the stack has `S` bytes below RSP apart from the runtime's memory,
+the runtime's invariant holds for `σ`, and the live blocks are apart from the runtime's memory. -/
+def RtPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ ∧ ∀ p, scratch m S p → ¬ σ.own p
+
+/-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
+gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
+runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
+`σ'`, the live blocks are apart from the runtime's memory, and the runtime owns only what it owned,
+what was unmapped, and `G`. -/
+def RtPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
+    (m m' : MachineData) : Prop :=
+  Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
+    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p
+
+/-- The runtime keeps every live heap block live. -/
+def KeepsLive (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, b ∈ σ'.live
+
+/-- The panic and abort entries of the pinned prover (`rustc_prover/shim/asm`) that its code calls.
+Each is a Rust function of type `!` or a C function that does not return (`abort`,
+`_Unwind_Resume`): control that reaches one never comes back to its caller, and the run fails (the
+process aborts, or the unwinding ends at the C entry point's error path). -/
+def stopEntries : List Label := [
+    "abort",
+    "_Unwind_Resume",
+    "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler",
+    "_RNvCs5fGHjzWXRav_7___rustc18___rust_start_panic",
+    "_RNvCs5fGHjzWXRav_7___rustc17rust_begin_unwind",
+    "_RNvCs5fGHjzWXRav_7___rustc10rust_panic",
+    "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
+    "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow",
+    "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error",
+    "_RNvNtCskADBYZwJmSU_4core4cell22panic_already_borrowed",
+    "_RNvNtNtNtCskADBYZwJmSU_4core3num3imp9int_log1030panic_for_nonpositive_argument",
+    "_RNvNtCskADBYZwJmSU_4core6option13expect_failed",
+    "_RNvNtCskADBYZwJmSU_4core6option13unwrap_failed",
+    "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedTjjEBM_ECs98BHyqgxN8V_20keccak256_x86v3clmul",
+    "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedllECs8ZKwes1zzDd_3std",
+    "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192BM_ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+    "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedyyEB4_",
+    "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedjjEB4_",
+    "_RNvNtCskADBYZwJmSU_4core9panicking19assert_failed_inner",
+    "_RNvNtCskADBYZwJmSU_4core9panicking5panic",
+    "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check",
+    "_RNvNtCskADBYZwJmSU_4core9panicking19panic_cannot_unwind",
+    "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_div_by_zero",
+    "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_rem_by_zero",
+    "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt",
+    "_RNvNtCskADBYZwJmSU_4core9panicking16panic_in_cleanup",
+    "_RNvNtCskADBYZwJmSU_4core9panicking14panic_nounwind",
+    "_RNvNtCskADBYZwJmSU_4core9panicking18panic_nounwind_fmt",
+    "_RNvNtCskADBYZwJmSU_4core9panicking26panic_nounwind_nobacktrace",
+    "_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed",
+    "_RNvNvNtCskADBYZwJmSU_4core5slice20copy_from_slice_impl17len_mismatch_fail",
+    "_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail",
+    "_RNvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared9smallsort22panic_on_ord_violation",
+    "_RNvNtCskADBYZwJmSU_4core3str16slice_error_fail",
+    "_RNvNtCskADBYZwJmSU_4core3str19slice_error_fail_rt",
+    "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom",
+    "_RNvNtCs8ZKwes1zzDd_3std5panic13resume_unwind",
+    "_RINvNtCs8ZKwes1zzDd_3std9panicking11begin_panicReEB4_",
+    "_RNvNtCs8ZKwes1zzDd_3std9panicking15panic_with_hook",
+    "_RNvNtCs8ZKwes1zzDd_3std9panicking13resume_unwind",
+    "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
+    "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
+
+/-- The machine is at a stop entry. -/
+def AtStop [Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = label l
+
+/-- **A contract whose run may stop**: from `entry`, in any state `m` satisfying `P`, the machine
+inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a state `m'` with
+`Q m m'`) or reaches a stop entry. -/
+def SpecOrStop [Host] (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtStop st)
+    ⟨m, entry⟩
+
+end
+
+end ProverAsm.Runtime

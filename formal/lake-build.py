@@ -1,6 +1,6 @@
 """Build a Lake package's targets in one `lake build`, its modules admitted by memory.
 
-  python3 -I lake-build.py DIR [TARGET ...] [--jobs N] [--mem GB] [--cap GB] [--no-scope] [--seed] [--dev [--dev-kernel ties|all|none]] [--keep-going]
+  python3 -I lake-build.py DIR [TARGET ...] [--jobs N] [--mem GB] [--cap GB] [--no-scope] [--seed] [--dev [--dev-kernel ties|all|none]] [--kernel-checks] [--keep-going]
 
 Lake has no job limit, and a parallel build of lean_vm's generated kernel-checked families runs more of them at once than
 a machine holds. Lake still decides what is built, with which options, and writes every trace: it runs `lean` and
@@ -41,6 +41,11 @@ so a stale template fails here as in the real build; `all`, every module the ker
 `kernel_lit` and `win_lit` values, but the guest's other certificates (budgets and tables too, slower);
 `none`, nothing, so that a false `decide +kernel` is accepted. `#print axioms` shows none of it. The option is
 in Lake's traces and the build directory is separate, so a dev `.olean` never satisfies the real build.
+
+`--kernel-checks` builds the package as the nightly job and the gate before an upstream merge do: from
+`DIR/.lake/lakefile.kernel.toml`, `DIR/lakefile.toml` with `buildDir = ".lake/build-kernel"` and the package's
+`weak.proverAsm.kernelChecks` set true, so `heavy_decide` (`Proofs/lean_prover_asm/ProverAsm/Heavy.lean`) checks by
+`decide +kernel` in place of `native_decide`. The option is in Lake's traces and the build directory is separate.
 
 Outside CI, the run turns on Lake's local artifact cache (`LAKE_ARTIFACT_CACHE`, `LAKE_RESTORE_ARTIFACTS`, unless set):
 every module's build products are stored by their trace's hash, in the toolchain's directory or `LAKE_CACHE_DIR`, so
@@ -743,6 +748,28 @@ def dev_config(pkg: Path) -> Path:
     return target
 
 
+KERNEL_CHECKS = "weak.proverAsm.kernelChecks"
+
+
+def kernel_config(pkg: Path) -> Path:
+    """`DIR/.lake/lakefile.kernel.toml`: `DIR/lakefile.toml` with its own build directory and `heavy_decide` in kernel
+    mode (`ProverAsm.Heavy`): the package's `KERNEL_CHECKS = false` set to true."""
+    text = (pkg / "lakefile.toml").read_text(encoding="utf-8")
+    if "buildDir" in tomllib.loads(text):
+        sys.exit("lake-build: --kernel-checks: lakefile.toml already sets buildDir")
+    lines = text.splitlines()
+    hits = [i for i, l in enumerate(lines) if l.strip() == f"{KERNEL_CHECKS} = false"]
+    if len(hits) != 1:
+        sys.exit(f"lake-build: --kernel-checks: lakefile.toml must set `{KERNEL_CHECKS} = false` once")
+    lines[hits[0]] = f"{KERNEL_CHECKS} = true"
+    first = next(j for j, l in enumerate(lines) if l.startswith("["))
+    lines[first:first] = ['buildDir = ".lake/build-kernel"  # lake-build.py --kernel-checks: heavy checks by the kernel', ""]
+    target = pkg / ".lake" / "lakefile.kernel.toml"
+    target.parent.mkdir(exist_ok=True)
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return target
+
+
 def no_huge_pages() -> None:
     """No transparent huge pages for this process and every process it starts (`PR_SET_THP_DISABLE`, inherited across
     `fork` and kept across `exec`), on Linux, unless the host's THP `defrag` mode is `defer` or `never`: under the
@@ -777,10 +804,14 @@ def main() -> None:
     parser.add_argument("--dev-kernel", choices=("ties", "all", "none"), default="ties",
                         help="with --dev, the modules the kernel still checks: the templates' (default), every "
                              "`decide +kernel`, or none")
+    parser.add_argument("--kernel-checks", action="store_true",
+                        help="`heavy_decide` by the kernel, in .lake/build-kernel (the nightly build's mode)")
     parser.add_argument("--keep-going", action="store_true", help="after a failure, still build what does not import it")
     opts = parser.parse_args()
     if opts.dev and opts.seed:
         sys.exit("lake-build: --seed records the real build, not a --dev one")
+    if opts.kernel_checks and (opts.dev or opts.seed):
+        sys.exit("lake-build: --kernel-checks builds the real build's modules in kernel mode, neither --dev nor --seed")
     no_huge_pages()
     total = meminfo("MemTotal")
     if limit := cgroup_file("memory.max"):
@@ -793,7 +824,8 @@ def main() -> None:
         os.environ.setdefault("LAKE_ARTIFACT_CACHE", "true")
         os.environ.setdefault("LAKE_RESTORE_ARTIFACTS", "true")  # `lake env` and the tests read `.lake/build`
     pkg = opts.dir.resolve()
-    lake = ["lake", "-f", str(dev_config(pkg))] if opts.dev else ["lake"]
+    lake = (["lake", "-f", str(dev_config(pkg))] if opts.dev
+            else ["lake", "-f", str(kernel_config(pkg))] if opts.kernel_checks else ["lake"])
     profile = os.environ.get("LAKE_BUILD_PROFILE_DIR")
     counter, counter_error = open_counter(os.getpid())
     if counter is not None:
@@ -803,7 +835,8 @@ def main() -> None:
     if opts.dev:
         log("--dev: the kernel checks nothing; development only, never a gate")
     # A dev run's modules are lighter: its records stay apart, so they never understate the real build's.
-    local, seed = pkg / ".lake" / ("lake-build-dev.tsv" if opts.dev else TABLE), pkg / TABLE
+    local, seed = pkg / ".lake" / ("lake-build-dev.tsv" if opts.dev
+                                   else "lake-build-kernel.tsv" if opts.kernel_checks else TABLE), pkg / TABLE
     table = {**read_table(seed), **read_table(local)}
     source_imports: dict[str, list[str]] | None = {} if profile else None
     tail = priorities(pkg, table, source_imports)
