@@ -7,7 +7,7 @@ meta import Lean.Elab.Deriving.ToExpr
 # Symbolic states
 
 The decidable equality of symbolic values and booleans, the symbolic flags `SFlags`, writes
-`Write`, states `Sym.SState` and how a block ends, `Sym.Exit`.
+`Write`, states `Sym.SState` (with the vector register file) and how a block ends, `Sym.Exit`.
 -/
 
 namespace NativeRustcX64
@@ -54,6 +54,9 @@ structure SState where
   known : List Write := []
   /-- Regions that symbolic stores cannot target (read-only memory such as inputs, `.rodata`, GOT). -/
   roRegions : List Nat := []
+  /-- The known vector registers, each the list of its 64-bit lanes, lowest first; the lanes past
+  the list are zero (what a VEX write leaves above its width). A register not listed is unknown. -/
+  vregs : List (RegMm × List Sym) := []
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- How a block ends. -/
