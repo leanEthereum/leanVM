@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrClmul"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# The Keccak GKR prover's carry-less kernels (`keccak_gkr::{clmul, skip_clmul, basis, protocol}`):
+# their models on `ymm` lanes, and the models' equivalence to `Spec/Prover/KeccakLayer.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrClmul"
+globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
