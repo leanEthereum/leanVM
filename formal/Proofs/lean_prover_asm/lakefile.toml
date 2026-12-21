@@ -18,6 +18,8 @@ defaultTargets = [
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrEval",
 ]
 
 [leanOptions]
@@ -227,3 +229,17 @@ globs = ["ProverAsm.Model.Segments.+"]
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.+"]
+
+# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
+# layouts, and its equivalence to the statement's `layerProve`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrLayer"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# Binary polynomials evaluated at the layer point `s` (`polyAt`): sums, carry-less products, the
+# embeddings of masks and `G`'s coefficients.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrEval"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
