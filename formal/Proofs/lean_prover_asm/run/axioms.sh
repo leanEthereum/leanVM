@@ -7,7 +7,8 @@
 # - x64, arm: every declaration of the trees `NativeProver`, `NativeRustcProver{X64,Arm}`, `ProverAsm.Transcript` and
 #   `ProverAsm.Witness`, and of `Bridge`'s `Bridge.NativeRustcProver{X64,Arm}` and `Bridge.ProverAsm`, the root theorems
 #   and the witnesses among them. Kraken's x86-64 and AArch64 modules cannot be loaded together: a run each.
-# - models: every declaration of the models (`ProverAsm.Model.*`) and `heavy_decide`'s test.
+# - models: every declaration of the models (`ProverAsm.Model.*`), of the runtime's lemmas (`ProverAsm.Runtime.*`) and
+#   `heavy_decide`'s test.
 # - ProverAsmModel<X>: every declaration of `ProverAsm.Model.<X>`, the libraries that a pull request's narrowed job
 #   builds (`.github/scripts/affected.py`, `prover_asm_targets`); one run for all those given.
 #
@@ -42,8 +43,8 @@ for run in "$@"; do
       ;;
     models)
       footprint ${native[@]+"${native[@]}"} Proofs/lean_prover_asm \
-        "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model) ProverAsm.HeavyTest" \
-        'ProverAsm.Model.*' \
+        "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model ProverAsm/Runtime) ProverAsm.HeavyTest" \
+        'ProverAsm.Model.*' 'ProverAsm.Runtime.*' \
         heavy_decide_sum heavy_decide_ne || status=1
       ;;
     ProverAsmModel?*)
