@@ -73,7 +73,7 @@ path = "../common"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "1b2d1f652eedc293afd160e55be01673d14e3616"
+rev = "b5bdb3b268af1a4c3bea714e7486ea1846954dbe"
 
 [[require]]
 name = "mathlib"
