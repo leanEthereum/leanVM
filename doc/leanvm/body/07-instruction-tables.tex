@@ -113,7 +113,7 @@ The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\r
 
 One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. The \emph{window} $\kwin{s} \in \K$ has for byte $b<8$ the output's byte $s+b$ if $0\le s+b<20$, and zero otherwise; the input window $\kiwin{s} \in \K$ has for byte $b<8$ the input's byte $s+b$. For $y \in \K$ and $0\le b\le8$, $\mathrm{lo}_b(y)=y\bmod x^{8b}$ is its low $b$ bytes and $\mathrm{hi}_b(y)=y+\mathrm{lo}_{8-b}(y)$ its high $b$ bytes, in place.
 
-The table has $137$ columns, $74$ are committed and the remaining $63$ are virtual (not committed, but with a protocol to reduce evaluation claims on them to evaluation clains on some committed columns):
+The table has $137$ columns: $74$ are committed and the remaining $63$ are virtual (not committed, but with a protocol to reduce evaluation claims on them to evaluation claims on some committed columns):
 
 Committed columns:
 

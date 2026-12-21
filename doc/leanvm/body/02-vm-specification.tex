@@ -51,7 +51,7 @@ The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (exc
 
 \paragraph{Operands.} An instruction is an opcode followed by a list of $\K$-valued operands. An operand is either:
 \begin{itemize}
-  \item an fp-relative reference $o=\gen^{\,j}$, which names the the memory word $\mem[\fp\cdot o]$;
+  \item an fp-relative reference $o=\gen^{\,j}$, which names the memory word $\mem[\fp\cdot o]$;
   \item one $\K$-limb of an immediate value ($k_0,k_1,k_2$ in \texttt{SET\_CONSTANT});
   \item flags: bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$).
 \end{itemize}
