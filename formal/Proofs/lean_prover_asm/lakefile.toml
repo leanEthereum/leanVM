@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64", "ProverAsmFieldE"]
+defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64", "ProverAsmFieldE", "ProverAsmFieldLanes"]
 
 [leanOptions]
 warningAsError = true
@@ -45,3 +45,9 @@ globs = ["ProverAsm.FieldLanes64.+"]
 [[lean_lib]]
 name = "ProverAsmFieldE"
 globs = ["ProverAsm.FieldE.+"]
+
+# The four-lane forms of `x4.rs` (AVX2 and VPCLMULQDQ): the registers' lanes, `vpclmulqdq`'s lane
+# form per immediate, and the lane-wise reference as `K`'s and `E`'s operations.
+[[lean_lib]]
+name = "ProverAsmFieldLanes"
+globs = ["ProverAsm.FieldLanes.+"]
