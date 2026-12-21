@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelTrace"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# The executor's trace rows (`crates/prover/lean_vm_core/src/cpu/trace.rs`): the chunked row buffer,
+# the rows a step records, and their expansion to the rows of `Spec/Prover/Witness.lean`.
+[[lean_lib]]
+name = "ProverAsmModelTrace"
+globs = ["ProverAsm.Model.Trace.+"]
