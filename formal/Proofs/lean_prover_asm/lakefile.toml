@@ -5,6 +5,13 @@ defaultTargets = [
   "ProverAsmModelKeccak",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
+  "ProverAsmModelLayout",
+  "ProverAsmModelWitness",
+  "ProverAsmModelBus",
+  "ProverAsmModelGkr",
+  "ProverAsmModelTable",
+  "ProverAsmModelRingSwitch",
+  "ProverAsmModelWhir",
 ]
 
 [leanOptions]
@@ -55,3 +62,38 @@ globs = ["ProverAsm.Model.Ntt.+"]
 name = "ProverAsmModelMerkle"
 roots = []
 globs = ["ProverAsm.Model.Merkle.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelLayout"
+roots = []
+globs = ["ProverAsm.Model.Layout.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelWitness"
+roots = []
+globs = ["ProverAsm.Model.Witness.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelBus"
+roots = []
+globs = ["ProverAsm.Model.Bus.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelGkr"
+roots = []
+globs = ["ProverAsm.Model.Gkr.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelTable"
+roots = []
+globs = ["ProverAsm.Model.Table.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelRingSwitch"
+roots = []
+globs = ["ProverAsm.Model.RingSwitch.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelWhir"
+roots = []
+globs = ["ProverAsm.Model.Whir.+"]
