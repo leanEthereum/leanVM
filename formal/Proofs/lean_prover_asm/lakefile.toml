@@ -18,6 +18,7 @@ defaultTargets = [
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
+  "ProverAsmScript",
   "ProverAsmModelOrch",
 ]
 
@@ -228,6 +229,13 @@ globs = ["ProverAsm.Model.Segments.+"]
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.+"]
+
+# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
+# sequencing, what a script can return, and the verifier beside the prover.
+[[lean_lib]]
+name = "ProverAsmScript"
+roots = []
+globs = ["ProverAsm.Script.+"]
 
 # The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
 # as scripts, and its composition as the honest script (`honestScript`).

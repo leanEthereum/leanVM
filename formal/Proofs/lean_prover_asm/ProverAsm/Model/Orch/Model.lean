@@ -1,7 +1,7 @@
 module
 
 public import Spec.Prover.Prove
-public import ProverAsm.Model.Orch.Script
+public import ProverAsm.Script.Basic
 
 /-!
 # The orchestration of the prover, as the Rust runs it

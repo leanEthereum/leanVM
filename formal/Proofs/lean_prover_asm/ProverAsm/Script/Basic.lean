@@ -5,14 +5,16 @@ public import Spec.Prover.Script
 /-!
 # Scripts: results, sequencing and the verifier beside the prover
 
-The orchestration's model (`ProverAsm.Model.Orch.Model`) runs the prover's stages as scripts
-(`LeanVM.Prover.Script`), each returning the Rust's boundary value, where the honest script
-(`honestScript`) takes the verifier's value from each phase (`Script.alongside`). This module holds
-what relates the two:
+The prover's models run as scripts (`LeanVM.Prover.Script`, the statement's prover language); the
+statement's honest prover takes the verifier's value from each phase (`Script.alongside`). This
+module holds the lemmas about scripts that the models share:
 
 * `Script.Returns S a`: `a` is a value `S` can return, for some challenges and opened rows;
+* `Script.bind_assoc`, `Script.bind_ret`, `Script.bind_ret_unit`: scripts are a monad; `Script.ret_bind` by `rfl`;
 * `Script.bind_congr`: two continuations that agree on what `S` can return give the same script;
+* `Script.returns_bind`, `Script.returns_map`: what a sequence can return;
 * `Script.map` and its results;
+* `Script.vbind_assoc`: verifier programs sequence associatively;
 * `alongside` over a run of samples (`alongside_sampleChallenges`, `follow_sampleChallenges`).
 -/
 
@@ -57,6 +59,10 @@ theorem bind_ret (S : Script α) : S.bind Script.ret = S := by
   | grind k ih => exact congrArg Script.grind ih
   | commit w k ih => exact congrArg (Script.commit w) ih
   | query k ih => exact congrArg Script.query (funext ih)
+
+theorem bind_ret_unit (S : Script Unit) : S.bind (fun _ ↦ .ret ()) = S := by
+  rw [show (fun _ : Unit ↦ (Script.ret () : Script Unit)) = Script.ret from funext fun _ ↦ rfl,
+    bind_ret]
 
 /-- **Continuations that agree on what `S` can return** give the same script. -/
 theorem bind_congr {S : Script α} {f g : α → Script β} (h : ∀ a, Returns S a → f a = g a) :
