@@ -41,7 +41,8 @@ name = "ProverAsmFieldLanes"
 globs = ["ProverAsm.FieldLanes.+"]
 
 # `F192`'s algebra: the x86 kernels of `gf2_64x3.rs` (the product, `mul_base`, the square, the
-# Frobenius, the inverse) as Lean models, each equal to the statement's `E` operation.
+# Frobenius, the inverse, the batched products and `dot_base`) as Lean models, each equal to the
+# statement's `E` operation.
 [[lean_lib]]
 name = "ProverAsmFieldE"
 globs = ["ProverAsm.FieldE.+"]
