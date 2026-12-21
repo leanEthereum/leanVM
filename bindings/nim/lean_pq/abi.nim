@@ -24,7 +24,7 @@ func powerShellQuote(s: string): string {.used.} =
     ("\u201A", "\u201A\u201A"), ("\u201B", "\u201B\u201B")) & "'"
 
 const
-  leanPqVersion = "0.25.0" # x-release-please-version
+  leanPqVersion = "0.26.0" # x-release-please-version
   leanPqNativeDir {.strdefine.} = ""
   leanPqNativeUrl {.strdefine, used.} =
     "https://github.com/leanEthereum/leanVM/releases/download/bindings-v" & leanPqVersion
@@ -111,9 +111,9 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi4() {.importc: "lpq_abi_4", header: lpqHeader.}
+proc lpqAbi5() {.importc: "lpq_abi_5", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi4()
+lpqAbi5()
 
 let lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
 
@@ -130,7 +130,7 @@ proc lpqXmssSecretKeyFromBytes*(
   data: ptr byte, len: csize_t, output: ptr ptr LpqXmssSecretKey): int32 {.
   importc: "lpq_xmss_secret_key_from_bytes", header: lpqHeader.}
 proc lpqXmssSecretKeyFromSeedPruned*(
-  seed: ptr byte, seedLen: csize_t, first, last: uint32, output: ptr ptr LpqXmssSecretKey): int32 {.
+  seed: ptr byte, seedLen: csize_t, b: uint32, output: ptr ptr LpqXmssSecretKey): int32 {.
   importc: "lpq_xmss_secret_key_from_seed_pruned", header: lpqHeader.}
 proc lpqXmssSecretKeyToBytes*(key: ptr LpqXmssSecretKey, output: ptr LpqBuffer): int32 {.
   importc: "lpq_xmss_secret_key_to_bytes", header: lpqHeader.}

@@ -102,13 +102,11 @@ theorem vtAB_evsT_eq (h : H.Ok) (hr : H.rows.length = 6) {σ : Val} (he : vtEvs 
   · rw [vt_evsT_flatten, he, vtAB_sentW_flatten h]
 
 /-- **The specification's table terms** in the window's form. -/
-theorem vtAB_terms (h : H.Ok) : H.terms.1 = (termsPure ((powers H.ξ 5).take 2) ((powers H.ξ 5).drop 2)
-    H.pts.reverse (List.zip (vtRows (tableHeightsOf H.rows) (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights H.beta
+theorem vtAB_terms (h : H.Ok) : H.terms.1 = (termsPure (powers H.ξ nTrees) H.pts.reverse
+    (List.zip (vtRows (tableHeightsOf H.rows) (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights H.beta
       H.point [H.xs5.getD 0 0, H.xs5.getD 1 0, H.xs5.getD 2 0] (H.xs5.getD 3 0) (H.xs5.getD 4 0) (H.bcW.getD 0 0)
-      (H.values.getD 0 0) (H.values.getD 1 0) (H.values.getD 2 0)).1 H.point H.pts) H.evsT) 0 0 []).1 := by
-  simp only [VtHonest.terms, VtHonest.nC, vt_nConstraints]
-  rw [show 2 + nTrees = 5 from rfl]
-  simp only [VtHonest.rowsT, VtHonest.busH, vtBus, vtAB_take3 h.hx5]
+      (H.values.getD 0 0) (H.values.getD 1 0) (H.values.getD 2 0)).1 H.point H.pts) H.evsT) 0 []).1 := by
+  simp only [VtHonest.terms, VtHonest.rowsT, VtHonest.busH, vtBus, vtAB_take3 h.hx5]
   rw [show H.L = layoutOf H.bc H.lm H.rows from rfl,
     show (layoutOf H.bc H.lm H.rows).tableLogHeights = tableHeightsOf H.rows from rfl,
     show H.share = H.bcW.getD 0 0 from rfl]
@@ -124,7 +122,7 @@ local notation "σh" => vtσ rd (vtWo H B cert fs fp fps) (H.args B)
 /-- **The table sumcheck's last sponge pointer** names the state after its rounds. -/
 theorem vtAB_spRun (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (σh (.n 2433)) (cellsList (zcRec H.Sz H.target H.xsR H.n).1) := by
+    ReadsAt rd (σh (.n (val% «verify_tables» "sp@2"))) (cellsList (zcRec H.Sz H.target H.xsR H.n).1) := by
   obtain ⟨-, Z⟩ := vtAB_zsetup h hs hn hS₀ M
   obtain ⟨-, -, -, -, -, -, -, z66, -⟩ := Z
   rw [z66]

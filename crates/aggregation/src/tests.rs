@@ -227,7 +227,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (13, "80ac70ec3ba10d1e2d316ed259ab9ad4493fb94745826e9177b8c9764330f251"),
+        (14, "c17cce3ce5a2718ca8dbb1caf617fd160cf2978ce1efda5808de5eb5e7f8ada7"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -298,11 +298,15 @@ fn guest_digest_block(rnd: &[F192], input: &[F192; 8]) -> Vec<u8> {
 /// A leanXMSS claim's hint and a signature's witness are the native verification's inputs as the guest's rows read
 /// them: the claim cells the guest writes from the hint are the claim's, its key's root, `P` and the message, and with
 /// the hinted randomizer, FRAME and the leaf index's bytes off its hinted windows they spell the digest's padded
-/// block. Honest runs and the forgery tests cover the rest of the witness.
+/// block, at a leaf index whose four bytes differ. Honest runs and the forgery tests cover the rest of the witness.
 #[test]
 fn lean_xmss_witness_is_the_native_verification() {
     use lean_xmss::internals::*;
-    let (pk, message, sig) = get_signers(1).remove(0);
+    let (message, e) = (message(), 0xB2D0_5EFF);
+    let key = CraftedKey::new(e, e);
+    let (randomizer, x) = key.randomizer(e, TARGET_SUM);
+    let (pk, sig) = (key.pk, key.signature(&randomizer, &x));
+    assert!(lean_xmss::verify(&pk, &message, &sig));
     let hints = lean_xmss_hints(&pk, &sig, &message).unwrap();
     let stream = |name: &str| stream_entries(&hints, name);
     let (h, rnd, his) = (&stream("lx_claim")[0], &stream("lx_rand")[0], &stream("lx_index")[0]);
@@ -1418,17 +1422,18 @@ fn a_fors_root_is_its_trees() {
     assert!(!refused_at_the_digest(&refused), "refused past the digest: {refused}");
 }
 
-/// Signatures at the first and the last leaf index, and on both sides of the top path window's first boundary,
-/// aggregate.
+/// Signatures aggregate at leaf indices `0`, `2^32 - 1`, both sides of the top path window's first boundary, and one
+/// whose four bytes differ.
 #[test]
 fn aggregate_boundary_leaf_indices() {
     let message = message();
-    let signer = |(k, e): (usize, u32)| {
-        let sk = lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k as u8; lean_xmss::SECRET_KEY_LEN], e..=e).unwrap();
-        (sk.public_key(), message, lean_xmss::sign(&sk, &message, e))
+    let signer = |e: u32| {
+        let key = CraftedKey::new(e, e);
+        let (randomizer, x) = key.randomizer(e, lean_xmss::internals::TARGET_SUM);
+        (key.pk, message, key.signature(&randomizer, &x))
     };
-    let indices = [0, 0x00FF_FFFF, 0x0100_0000, u32::MAX];
-    let signers: Vec<LeanXmssSigner> = indices.into_iter().enumerate().map(signer).collect();
+    let indices = [0, 0x00FF_FFFF, 0x0100_0000, 0xB2D0_5EFF, u32::MAX];
+    let signers: Vec<LeanXmssSigner> = indices.into_iter().map(signer).collect();
     assert_eq!(prove(&[], &signers, &[]).0.lean_xmss.len(), indices.len());
 }
 

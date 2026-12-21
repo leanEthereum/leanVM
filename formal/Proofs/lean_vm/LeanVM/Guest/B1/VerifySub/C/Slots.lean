@@ -15,9 +15,9 @@ import LeanVM.Guest.B1.VerifySub.H.Runs
 # The slots' frames
 
 `VsSlotVals`: the body's values the slots' frames pass beyond `VsBodyVals`: the public input's digest halves
-(the parameters `0` and `1`), the bus's `β` (`.n 654`), the window table's pointer (`.n 2112`), the rate's
-selector (`.n 114`), the stacked opening's target (`.n 2109`), the root's halves (`.n 328`, `.n 331`), its cursor
-(`.n 718`) and the batching challenge (`.n 1511`). `vs_frame3`, `vs_frame7`, `vs_frame12`, `vs_frame13`: the slots'
+(the parameters `0` and `1`), the bus's `β` (`.n 657`), the window table's pointer (`.n 2115`), the rate's
+selector (`.n 114`), the stacked opening's target (`.n 2112`), the root's halves (`.n 331`, `.n 334`), its cursor
+(`.n 721`) and the batching challenge (`.n 1514`). `vs_frame3`, `vs_frame7`, `vs_frame12`, `vs_frame13`: the slots'
 frames match `honQ`'s slots.
 -/
 
@@ -34,14 +34,14 @@ structure VsSlotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
     (bs : List ℕ) (sqE : ℕ) (σ : Val) : Prop where
   pi0 : σ (.n 0) = (digestHalves (Node.statementDigest iv c.statement)).1
   pi1 : σ (.n 1) = (digestHalves (Node.statementDigest iv c.statement)).2
-  beta : σ (.n 654) = S.wb.2
+  beta : σ (.n 657) = S.wb.2
   rate : σ (.n 114) = Whir.rateSel S.rate
-  target : σ (.n 2109) = S.target
-  root0 : σ (.n 328) = (digestHalves S.root).1
-  root1 : σ (.n 331) = (digestHalves S.root).2
-  osCur : σ (.n 718) = ptr (S.cW bs)
-  tab2112 : σ (.n 2112) = ptr sqE * gen ^ winTabAt
-  lam : σ (.n 1511) = S.lam
+  target : σ (.n 2112) = S.target
+  root0 : σ (.n 331) = (digestHalves S.root).1
+  root1 : σ (.n 334) = (digestHalves S.root).2
+  osCur : σ (.n 721) = ptr (S.cW bs)
+  tab2115 : σ (.n 2115) = ptr sqE * gen ^ winTabAt
+  lam : σ (.n 1514) = S.lam
 
 /-- A callee's result names a run at its result `j`: that result is the pointer `stAt` gives. -/
 theorem stAt_spec {o : List E × Main.Layout} {j q : ℕ} {ws : List E} (h1 : o.1.getD j 0 = ptr q)
@@ -94,7 +94,7 @@ theorem vs_frame7 (hbl : bytecode.length = 2 ^ 23) (W : VsSlotVals S bs sqE σ) 
   rw [hq] at hr6
   simp only [vsNsV, vsRetVarsV, List.getD_cons_succ, List.getD_cons_zero, List.map_cons, List.map_nil,
     List.cons.injEq] at hr6
-  obtain ⟨r658, r659, r660, -⟩ := hr6
+  obtain ⟨r661, r662, r663, -⟩ := hr6
   have hg : ChildSegs.gkRes (outs.take 7) = outs.getD 6 ([], []) := vs_take_getDV outs (by norm_num)
   have hst : ofK (addressOfIndex q) = ptr (S.gkRun (outs.take 7)).1 := by
     have h := (S.gkRun_spec hcap (by rw [hg, hq]; rfl) (by rw [hg]; exact hqm)).1
@@ -107,13 +107,13 @@ theorem vs_frame7 (hbl : bytecode.length = 2 ^ 23) (W : VsSlotVals S bs sqE σ) 
     · next h' => rw [← (Classical.choose_spec h').1, hg, hq]; rfl
     · next h' => exact absurd h h'
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 7 (by norm_num) (by rw [hq9]; simp [vsRetVarsV])
-  show [σ (.n 658), σ (.n 659), σ (.n 0), σ (.n 1), σ (.n 314), σ (.n 313), σ (.n 119), σ (.n 26), σ (.n 4),
-    σ (.n 398), σ (.n 654), σ (.n 6), σ (.n 661), σ (.n 662), σ (.n 660), σ (.n 697), σ (.n 25)] = _
-  rw [r658, r659, r660, W.pi0, W.pi1, vs_al S V (i := 5) (n := 314) (by norm_num) rfl, V.depth,
+  show [σ (.n 661), σ (.n 662), σ (.n 0), σ (.n 1), σ (.n 317), σ (.n 316), σ (.n 119), σ (.n 26), σ (.n 4),
+    σ (.n 401), σ (.n 657), σ (.n 6), σ (.n 664), σ (.n 665), σ (.n 663), σ (.n 700), σ (.n 25)] = _
+  rw [r661, r662, r663, W.pi0, W.pi1, vs_al S V (i := 5) (n := 317) (by norm_num) rfl, V.depth,
     vs_al S V (i := 3) (n := 119) (by norm_num) rfl, vs_al S V (i := 2) (n := 26) (by norm_num) rfl, V.sqE4,
-    vs_al S V (i := 7) (n := 398) (by norm_num) rfl, W.beta, vs_al S V (i := 0) (n := 6) (by norm_num) rfl,
-    vs_al S V (i := 8) (n := 661) (by norm_num) rfl, vs_al S V (i := 9) (n := 662) (by norm_num) rfl,
-    vs_al S V (i := 10) (n := 697) (by norm_num) rfl, vs_al S V (i := 1) (n := 25) (by norm_num) rfl, hst, hlv,
+    vs_al S V (i := 7) (n := 401) (by norm_num) rfl, W.beta, vs_al S V (i := 0) (n := 6) (by norm_num) rfl,
+    vs_al S V (i := 8) (n := 664) (by norm_num) rfl, vs_al S V (i := 9) (n := 665) (by norm_num) rfl,
+    vs_al S V (i := 10) (n := 700) (by norm_num) rfl, vs_al S V (i := 1) (n := 25) (by norm_num) rfl, hst, hlv,
     ptr_mul_gen, ← (S.gkr_inv hbl).2.2.1]
   rfl
 
@@ -131,12 +131,12 @@ theorem vs_frame12 (W : VsSlotVals S bs sqE σ) :
   have h20 : 20 ≤ S.μs := S.hmu20
   have h30 : S.μs ≤ 30 := S.hmu30
   refine frameOk_of rfl ek ?_ rfl (fun _ ↦ ?_) fun _ ↦ V.ret 12 (by norm_num) (by rw [hr]; simp [vsRetVarsV])
-  · show vsOpenNames.getD (logG (σ (.n 338))) 0 = Whir.openName S.μs
+  · show vsOpenNames.getD (logG (σ (.n 341))) 0 = Whir.openName S.μs
     rw [V.spfSel, logG_gen_pow (by omega)]
     exact vs_openName h20 h30
-  · show [σ (.n 114), σ (.n 2110), σ (.n 2109), σ (.n 328), σ (.n 331), σ (.n 334), σ (.n 718), σ (.n 2112),
+  · show [σ (.n 114), σ (.n 2113), σ (.n 2112), σ (.n 331), σ (.n 334), σ (.n 337), σ (.n 721), σ (.n 2115),
       σ (.n 4)] = _
-    rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tab2112, V.sqE4]
+    rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tab2115, V.sqE4]
 
 open Classical in
 theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
@@ -189,23 +189,23 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
   simp only [vsNsV, vsRetVarsV, List.getD_cons_succ, List.getD_cons_zero, List.map_cons, List.map_nil,
     List.cons.injEq] at r1 r3 r4 r9 r14
   obtain ⟨r120, -⟩ := r1
-  obtain ⟨-, r335, -⟩ := r3
-  obtain ⟨r336, -⟩ := r4
-  obtain ⟨-, -, r700, -, r702, -⟩ := r9
-  obtain ⟨r2113, r2114, r2115, r2116, r2117, -⟩ := r14
+  obtain ⟨-, r338, -⟩ := r3
+  obtain ⟨r339, -⟩ := r4
+  obtain ⟨-, -, r703, -, r705, -⟩ := r9
+  obtain ⟨r2116, r2117, r2118, r2119, r2120, -⟩ := r14
   have hb : ChildSegs.termBs (outs.take 13) = (e294, b, b1) := by
     unfold ChildSegs.termBs ChildSegs.cpRes ChildSegs.osRes
     rw [vs_take_getDV outs (show 3 < 13 by norm_num), vs_take_getDV outs (show 12 < 13 by norm_num), hcL, hoL]
     rfl
   refine frameOk_of rfl ek rfl (decide_eq_true hT).symm (fun _ ↦ ?_) fun _ ↦ V.ret 13 (by norm_num)
     (by rw [hR13.1]; simp [vsRetVarsV])
-  show [σ (.n 4), σ (.n 314), σ (.n 661), σ (.n 702), σ (.n 313), σ (.n 700), σ (.n 120), σ (.n 704), σ (.n 131),
-    σ (.n 1511), σ (.n 335), σ (.n 705), σ (.n 982), σ (.n 2114), σ (.n 2115), σ (.n 2116), σ (.n 2117),
-    σ (.n 2113), σ (.n 359), σ (.n 336)] = _
-  rw [V.sqE4, vs_al S V (i := 5) (n := 314) (by norm_num) rfl, vs_al S V (i := 8) (n := 661) (by norm_num) rfl,
-    r702, V.depth, r700, r120, V.tau, vs_al S V (i := 4) (n := 131) (by norm_num) rfl, W.lam, r335,
-    vs_al S V (i := 11) (n := 705) (by norm_num) rfl, vs_al S V (i := 16) (n := 982) (by norm_num) rfl, r2114,
-    r2115, r2116, r2117, r2113, vs_al S V (i := 6) (n := 359) (by norm_num) rfl, r336]
+  show [σ (.n 4), σ (.n 317), σ (.n 664), σ (.n 705), σ (.n 316), σ (.n 703), σ (.n 120), σ (.n 707), σ (.n 131),
+    σ (.n 1514), σ (.n 338), σ (.n 708), σ (.n 985), σ (.n 2117), σ (.n 2118), σ (.n 2119), σ (.n 2120),
+    σ (.n 2116), σ (.n 362), σ (.n 339)] = _
+  rw [V.sqE4, vs_al S V (i := 5) (n := 317) (by norm_num) rfl, vs_al S V (i := 8) (n := 664) (by norm_num) rfl,
+    r705, V.depth, r703, r120, V.tau, vs_al S V (i := 4) (n := 131) (by norm_num) rfl, W.lam, r338,
+    vs_al S V (i := 11) (n := 708) (by norm_num) rfl, vs_al S V (i := 16) (n := 985) (by norm_num) rfl, r2117,
+    r2118, r2119, r2120, r2116, vs_al S V (i := 6) (n := 362) (by norm_num) rfl, r339]
   simp only [termArgs, ChildSegs.termB, hb]
   rfl
 

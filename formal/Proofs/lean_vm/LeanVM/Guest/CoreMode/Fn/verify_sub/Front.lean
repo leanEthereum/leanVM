@@ -135,7 +135,7 @@ theorem reads_busRest (ev : List K → List E → E → VerifierProgram Unit)
 theorem reads_tablePhase' (layout : Layout) (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (bus : BusResult) :
     Child.Reads (tablePhaseClaims layout bus) Child.tableReads fun _ ↦ True := by
   exact Child.Reads.seq Child.Reads.sampleE (fun _ _ ↦ Child.Reads.seq
-    (Child.reads_tableSumcheck _ _ _ _ _ _ hh) (fun _ _ ↦ trivial) (by unfold Child.tableReads; omega))
+    (Child.reads_tableSumcheck _ _ _ _ _ hh) (fun _ _ ↦ trivial) (by unfold Child.tableReads; omega))
     (by unfold Child.tableReads; omega)
 
 /-- **The tables' segment**: the bus after its GKR walk, the table phase, the public input's

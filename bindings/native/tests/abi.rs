@@ -49,11 +49,33 @@ unsafe fn take(buffer: LpqBuffer) -> Vec<u8> {
     bytes
 }
 
-/// A leanXMSS public key and its signature of `message` at `leaf`, from a key over that leaf alone.
+/// `crates/lean_xmss`'s known answer: a public key, the message `7i + 3` and its signature at leaf index
+/// `0xA5C37E19`, too high for a test's pruned key.
+fn xmss_known_answer() -> (Vec<u8>, [u8; 40], Vec<u8>) {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../crates/lean_xmss/tests/lean_xmss/known_answer.hex"
+    );
+    let text = std::fs::read_to_string(path).unwrap();
+    let mut lines = text.split_whitespace().map(|hex| {
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect::<Vec<u8>>()
+    });
+    let (public_key, signature) = (lines.next().unwrap(), lines.next().unwrap());
+    (
+        public_key,
+        std::array::from_fn(|i| (7 * i + 3) as u8),
+        signature,
+    )
+}
+
+/// A leanXMSS public key and its signature of `message` at `leaf` (below 8), from a key pruned at 3.
 unsafe fn xmss_key_and_signature(seed: u8, leaf: u32, message: &[u8; 40]) -> (Vec<u8>, Vec<u8>) {
     let mut key = ptr::null_mut();
     assert_eq!(
-        lpq_xmss_secret_key_from_seed_pruned([seed; 32].as_ptr(), 32, leaf, leaf, &mut key),
+        lpq_xmss_secret_key_from_seed_pruned([seed; 32].as_ptr(), 32, 3, &mut key),
         OK
     );
     let mut buf = LpqBuffer::default();
@@ -79,23 +101,23 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_4();
+            lpq_abi_5();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
-            // leanXMSS: a pruned key over the leaf indices 4..=9; an empty range fails.
+            // leanXMSS: a key pruned at 3 has the leaf indices 0..=7. b = 33 fails.
             let mut xmss_key = ptr::null_mut();
             assert_eq!(
                 lpq_xmss_secret_key_from_bytes([7; 32].as_ptr(), 31, &mut xmss_key),
                 ERROR
             );
             assert_eq!(
-                lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 9, 4, &mut xmss_key),
+                lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 33, &mut xmss_key),
                 ERROR
             );
             assert!(xmss_key.is_null());
             assert_eq!(
-                lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 4, 9, &mut xmss_key),
+                lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 3, &mut xmss_key),
                 OK
             );
             let (mut first, mut last) = (0, 0);
@@ -103,7 +125,7 @@ fn native_abi_signs_verifies_and_aggregates() {
                 lpq_xmss_secret_key_leaf_indices(xmss_key, &mut first, &mut last),
                 OK
             );
-            assert_eq!((first, last), (4, 9));
+            assert_eq!((first, last), (0, 7));
             let mut buffer = LpqBuffer::default();
             assert_eq!(lpq_xmss_secret_key_to_bytes(xmss_key, &mut buffer), OK);
             assert_eq!(take(buffer), [7; 32]);
@@ -111,9 +133,9 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_xmss_secret_key_public_key(xmss_key, &mut buffer), OK);
             let xmss_pk = take(buffer);
             assert_eq!(xmss_pk.len(), 40);
-            // Just outside the range, the key does not sign.
+            // It signs at no leaf from 8 on.
             let mut buffer = LpqBuffer::default();
-            for outside in [3, 10] {
+            for outside in [8, u32::MAX] {
                 assert_eq!(
                     lpq_xmss_secret_key_sign(
                         xmss_key,
@@ -394,45 +416,6 @@ fn native_abi_signs_verifies_and_aggregates() {
         .expect("test thread completes");
 }
 
-#[test]
-fn native_abi_signs_at_the_last_leaf_index() {
-    unsafe {
-        // A key over the top two leaf indices reports both.
-        let mut key = ptr::null_mut();
-        assert_eq!(
-            lpq_xmss_secret_key_from_seed_pruned(
-                [7; 32].as_ptr(),
-                32,
-                u32::MAX - 1,
-                u32::MAX,
-                &mut key
-            ),
-            OK
-        );
-        let (mut first, mut last) = (0, 0);
-        assert_eq!(
-            lpq_xmss_secret_key_leaf_indices(key, &mut first, &mut last),
-            OK
-        );
-        assert_eq!((first, last), (u32::MAX - 1, u32::MAX));
-        lpq_xmss_secret_key_destroy(key);
-
-        let message = [42u8; 40];
-        let (public_key, signature) = xmss_key_and_signature(7, u32::MAX, &message);
-        assert_eq!(
-            lpq_xmss_verify(
-                public_key.as_ptr(),
-                public_key.len(),
-                message.as_ptr(),
-                message.len(),
-                signature.as_ptr(),
-                signature.len()
-            ),
-            OK
-        );
-    }
-}
-
 // The known answer's leaf index needs four bytes and has bit 31 set: it must survive the signature's bytes. The
 // thread has 64 KiB of stack: aggregation proves on a thread of its own.
 #[test]
@@ -443,8 +426,8 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
         .stack_size(64 * 1024)
         .spawn(|| unsafe {
             assert_eq!(lpq_setup(0), OK);
-            let message = [42u8; 40];
-            let (public_key, signature) = xmss_key_and_signature(7, LEAF, &message);
+            let (public_key, message, signature) = xmss_known_answer();
+            assert_eq!(signature[..4], LEAF.to_be_bytes());
             let record = [&public_key[..], &message, &signature].concat();
             let mut aggregate = ptr::null_mut();
             assert_eq!(
@@ -933,7 +916,7 @@ fn lpq_xmss_verify_respects_guard_pages_on_all_three_inputs() {
         let message = [0x42u8; 40];
         let mut bad_message = message;
         bad_message[39] ^= 1;
-        let (pk, sig) = xmss_key_and_signature(0x19, 0xA5C3_7E19, &message);
+        let (pk, sig) = xmss_key_and_signature(0x19, 5, &message);
         let mut bad_leaf = sig.clone();
         bad_leaf[0] ^= 1;
 
@@ -972,7 +955,7 @@ fn lpq_xmss_verify_accepts_unaligned_buffers() {
     // SAFETY: each pointer is into a live buffer with at least the stated length after the offset.
     unsafe {
         let message = [0x42u8; 40];
-        let (pk, sig) = xmss_key_and_signature(0x23, 0x8000_0001, &message);
+        let (pk, sig) = xmss_key_and_signature(0x23, 6, &message);
         for offset in 0..16 {
             let mut pk_buf = vec![0xa5u8; pk.len() + 16];
             let mut msg_buf = vec![0x5au8; message.len() + 16];

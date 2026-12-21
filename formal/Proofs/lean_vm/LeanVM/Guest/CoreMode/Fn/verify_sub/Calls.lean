@@ -42,14 +42,14 @@ public section
 /-- **`verify_sub` calls `verify_tables` at one site.** -/
 theorem vs_vt_sites :
     Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables» ||
-      (args == [658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map V.n &&
-        rets == [698, 699, 700, 701, 702, 703].map V.n)) VerifySub.vsT = true := by
+      (args == [661, 662, 0, 1, 317, 316, 119, 26, 4, 401, 657, 6, 664, 665, 663, 700, 25].map V.n &&
+        rets == [701, 702, 703, 704, 705, 706].map V.n)) VerifySub.vsT = true := by
   decide +kernel
 
 /-- **`verify_sub` calls `verify_keccak` at one site.** -/
 theorem vs_vk_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_keccak» ||
-      args == [714, 699, 704, 707, 711, 715, 716, 705, 706, 25].map V.n) VerifySub.vsT = true := by
+      args == [717, 702, 707, 710, 714, 718, 719, 708, 709, 25].map V.n) VerifySub.vsT = true := by
   decide +kernel
 
 theorem vk_params' : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
@@ -104,7 +104,7 @@ theorem vtQ_step (hr : r.Ok) :
   have e1 := params_get hpar (k := 1) (by decide) rfl
   have e16 := params_get hpar (k := 16) (by decide) rfl
   rw [hrt] at hrJ
-  have e2 : σ (.n (val% «verify_tables» "s87#0[2]")) = σI (.n 700) := by
+  have e2 : σ (.n (val% «verify_tables» "s87#0[2]")) = σI (.n 703) := by
     have := congrArg (·[2]?) hrJ
     simpa [Tables.vtRets] using this
   have hz := hJ.atomAt (pos% «verify_tables» "s87#0[2]") (.copy (.n (val% «verify_tables» "s87#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
@@ -158,7 +158,7 @@ theorem vtPQ_step (hr : r.Ok) :
   obtain ⟨pi, lm, w, p, v, h⟩ := W.hTP
   refine ⟨pi, lm, w, p, v, ?_⟩
   have e : (List.range 17).map (fun k ↦ σ (.n k)) =
-      [658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map fun i ↦ σI (.n i) := by
+      [661, 662, 0, 1, 317, 316, 119, 26, 4, 401, 657, 6, 664, 665, 663, 700, 25].map fun i ↦ σI (.n i) := by
     simpa [Function.comp_def] using hpar
   rw [e]
   exact h

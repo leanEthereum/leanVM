@@ -25,6 +25,10 @@ ensemble.
 * `balanced_iff`: the two sides are one multiset exactly when the three channel pairs balance. A
   tuple's separator names its pair, and on one channel the tuple determines the message, since no
   message has more than fifteen coordinates.
+* `sideTuples_ne_consSep`: no tuple of a witness's bus has the constraints' separator.
+* `tuples_perm`: on a stack and a witness that agree, the instance's tuples of a side are the
+  witness's and the opcode tables' constraint tuples (`allConstraints`, §6 "Constraints",
+  `sec:constraints`).
 -/
 
 namespace LeanVM.Protocol.LeanIsa
@@ -231,6 +235,17 @@ theorem balanced_iff (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
     · rw [List.count_eq_zero_of_not_mem fun hm ↦ hv (sideTuples_sep hm),
         List.count_eq_zero_of_not_mem fun hm ↦ hv (sideTuples_sep hm)]
 
+/-- No tuple of a witness's bus has the constraints' separator: every channel's is a pair's. -/
+theorem sideTuples_ne_consSep {w : EnsembleWitness (leanIsaEnsemble prog κ)} {side : Side}
+    {v : Vector K 16} (hv : v ∈ sideTuples w side) : v[0] ≠ consSep := by
+  obtain ⟨k, hk⟩ := sideTuples_sep hv
+  rw [hk]
+  intro h
+  have := gpow_injOn (Set.mem_Iio.mpr (by have := k.isLt; omega))
+    (Set.mem_Iio.mpr (by norm_num)) (show addressOfIndex (k : ℕ) = addressOfIndex 3 from h)
+  have := k.isLt
+  omega
+
 /-! ## A component's tuples -/
 
 /-- The direction of the channel named `n`, as `channelDir` reads it. -/
@@ -395,24 +410,67 @@ private theorem tuplesOn_truncate (c : Component K)
   simp only [Function.comp_apply, busView, AbstractInteraction.eval, hm]
   rfl
 
-/-- On a row of its width, an opcode table flushes, on one side, its flushes of that side
-evaluated on the row. -/
+/-- No opcode table has a lookup. -/
+theorem opcode_lookups (j : Fin 6) : (opcodeComponent j).rowOperations.lookups = [] :=
+  List.isEmpty_iff.mp (opcodeOk j).2.2.2.1.1
+
+/-- Every `assert` expression of an opcode table reads within its width. -/
+theorem opcode_constraints_withinWidth (j : Fin 6) :
+    ∀ e ∈ (opcodeComponent j).rowOperations.constraints,
+      e.WithinWidth (opcodeComponent j).width :=
+  fun e he ↦ ((opcodeOk j).1 e he).2
+
+/-- Within its width, an opcode table's Clean constraints read a row as its first `width` cells:
+they hold on a row exactly when they hold on the cells `r` it agrees with there. -/
+theorem opcode_constraintsHold_truncate (j : Fin 6) (row : Array K)
+    (r : Fin (opcodeComponent j).width → K)
+    (hr : ∀ i : Fin (opcodeComponent j).width, row[(i : ℕ)]?.getD 0 = r i) (data : ProverData K) :
+    (opcodeComponent j).operations.ConstraintsHold (Environment.fromArray row data) ↔
+      (opcodeComponent j).operations.ConstraintsHold
+        (Environment.fromArray (Array.ofFn r) data) := by
+  rw [Air.Flat.Component.constraintsHold_iff, Air.Flat.Component.constraintsHold_iff,
+    Operations.ConstraintsHold, Operations.ConstraintsHold, opcode_lookups j]
+  have hrow : (Array.ofFn fun i : Fin (opcodeComponent j).width ↦ row[(i : ℕ)]?.getD 0) =
+      Array.ofFn r := congrArg Array.ofFn (funext hr)
+  simp only [List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
+  refine forall₂_congr fun e he ↦ ?_
+  rw [Expression.eval_fromArray_truncate row data (opcode_constraints_withinWidth j e he), hrow]
+
+/-- The tuples a list of abstract interactions flushes on one side, evaluated in an environment:
+those on that side's channels, as tuples. -/
+private theorem tuplesOn_map_eval (l : List (AbstractInteraction K)) (env : Environment K)
+    (side : Side) :
+    tuplesOn (l.map (·.eval env)) side =
+      (l.filter fun i ↦ decide (sideOf (channelDir i.channel) = side)).map
+        fun i ↦ flushTuple channelSep (i.eval env) := by
+  rw [tuplesOn, List.map_map, List.filter_map, List.map_map]
+  rfl
+
+/-- On a row of its width, an opcode table's interactions flush, on one side, its interactions'
+flushes of that side evaluated on the row. -/
 private theorem tuplesOn_opcode_row (j : Fin 6) (r : Fin (opcodeComponent j).width → K)
     (data : ProverData K) (side : Side) :
     tuplesOn ((opcodeComponent j).operations.interactionValues
         (Environment.fromArray (Array.ofFn r) data)) side =
-      ((opcodeTable j).flushes.filter fun f ↦ decide (sideOf f.1 = side)).map
-        fun f ↦ f.2.map (·.eval r) := by
-  have h := toM3_flushes_eq (opcodeComponent j) channelSep channelDir counted r data
-  have hv : (((opcodeComponent j).operations.interactionValues
-      (Environment.fromArray (Array.ofFn r) data)).map busView) =
-      ((opcodeTable j).flushes.map fun f ↦ (sideOf f.1, f.2.map (·.eval r))) := by
-    have := congrArg (List.map fun p : Arithmetization.Direction × Vector K 16 ↦
-      (sideOf p.1, p.2)) h
-    simp only [List.map_map] at this
-    exact this.symm
-  rw [tuplesOn, hv, List.filter_map]
-  simp only [List.map_map, Function.comp_def]
+      (((opcodeComponent j).rowOperations.interactions.map fun i ↦
+        (channelDir i.channel, flushPolys channelSep (opcodeComponent j).width i)).filter
+          fun f ↦ decide (sideOf f.1 = side)).map fun f ↦ f.2.map (·.eval r) := by
+  rw [Air.Flat.Component.interactionsValues_eq, Operations.interactionValues, tuplesOn_map_eval,
+    List.filter_map, List.map_map]
+  exact List.map_congr_left fun i _ ↦ (flushPolys_eval channelSep r data i).symm
+
+/-- Splitting each block of a concatenation in two permutes it. -/
+private theorem perm_flatMap_append {α β : Type} [DecidableEq β] (l : List α) (f g : α → List β) :
+    (l.flatMap fun a ↦ f a ++ g a).Perm (l.flatMap f ++ l.flatMap g) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.flatMap_cons]
+    rw [List.perm_iff_count] at ih ⊢
+    intro v
+    have := ih v
+    simp only [List.count_append] at this ⊢
+    omega
 
 /-- Swapping the two loops of a product enumeration permutes it. -/
 private theorem perm_flatMap_swap {α β γ : Type} (l₁ : List α) (l₂ : List β) (g : α → β → γ) :
@@ -450,15 +508,28 @@ structure Agrees (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop where
   /-- The bytecode block's rows are the stack's. -/
   bytecodeRows : bytecodeBlockRows w = bytecodeBlockRowsOf prog s q
 
+/-- The constraint tuples opcode table `j` flushes on one side, on the stack's executed rows. -/
+def constraintTuples (j : Fin 6) (side : Side) : List (Vector K 16) :=
+  (List.finRange (s.rows j)).flatMap fun x ↦
+    (((opcodeComponent j).constraintFlushes consSep .push .pull).filter
+      fun f ↦ decide (sideOf f.1 = side)).map fun f ↦
+        f.2.map (·.eval ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x)))
+
+/-- The constraint tuples the opcode tables flush on one side. -/
+def allConstraints (side : Side) : List (Vector K 16) :=
+  (List.finRange 6).flatMap fun j ↦ constraintTuples s q j side
+
 variable {s q}
 
-/-- Opcode table `j` flushes, on one side, its flushes of that side on every executed row of the
-stack. -/
+/-- Opcode table `j`'s interactions flush, on one side, its interactions' flushes of that side on
+every executed row of the stack. -/
 theorem tuplesOn_opTable {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees s q w)
     (j : Fin 6) (side : Side) :
     tuplesOn (opTable w j).interactions side =
       (List.finRange (s.rows j)).flatMap fun x ↦
-        ((opcodeTable j).flushes.filter fun f ↦ decide (sideOf f.1 = side)).map fun f ↦
+        (((opcodeComponent j).rowOperations.interactions.map fun i ↦
+          (channelDir i.channel, flushPolys channelSep (opcodeComponent j).width i)).filter
+            fun f ↦ decide (sideOf f.1 = side)).map fun f ↦
           f.2.map (·.eval ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x))) := by
   rw [Air.Flat.Table.interactions, tuplesOn_flatMap, flatMap_eq_finRange _ (h.length j)]
   refine List.flatMap_congr fun x _ ↦ ?_
@@ -661,29 +732,55 @@ private theorem flushTuples_eq (side : Side) :
         fun f ↦ ((leanIsaInstance prog s).executed j).map fun x ↦
           f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q j x) := rfl
 
-/-- The flushes of opcode table `j`, on one side: a permutation of what the table's rows emit
-there. -/
-private theorem flushTuples_opIdx_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)}
-    (h : Agrees s q w)
-    (j : Fin 6) (side : Side) :
-    (((flushes (opIdx j)).filter fun f ↦ decide (f.1 = side)).flatMap
+/-- Filtering a concatenation and enumerating is doing both parts. -/
+private theorem filter_flatMap_append {α β : Type} (p : α → Bool) (g : α → List β)
+    (l₁ l₂ : List α) :
+    ((l₁ ++ l₂).filter p).flatMap g = (l₁.filter p).flatMap g ++ (l₂.filter p).flatMap g := by
+  rw [List.filter_append, List.flatMap_append]
+
+/-- A list of flushes of opcode table `j`, evaluated on its executed rows flush by flush, is a
+permutation of the same evaluated row by row. -/
+private theorem perm_rows (j : Fin 6) (side : Side)
+    (L : List (Arithmetization.Direction ×
+      Vector (CPoly.CMvPolynomial (opcodeComponent j).width K) 16)) :
+    (((L.map fun f ↦ (sideOf f.1, f.2)).filter fun f ↦ decide (f.1 = side)).flatMap
         fun f ↦ ((leanIsaInstance prog s).executed (opIdx j)).map fun x ↦
           f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q (opIdx j) x)).Perm
-      (tuplesOn (opTable w j).interactions side) := by
+      ((List.finRange (s.rows j)).flatMap fun x ↦
+        (L.filter fun f ↦ decide (sideOf f.1 = side)).map fun f ↦
+          f.2.map (·.eval
+            ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x)))) := by
   have he : (leanIsaInstance prog s).executed (opIdx j) =
       (List.finRange (s.rows j)).map (Fin.castLE (s.rows_le j)) :=
     M3Instance.executed_eq _ _
-  rw [tuplesOn_opTable h]
   refine List.Perm.trans (List.Perm.of_eq ?_) (perm_flatMap_swap _ _ _)
-  show (((opcodeTable j).flushes.map fun f ↦ (sideOf f.1, f.2)).filter _).flatMap _ = _
   refine (filter_map_flatMap _ _ _ _).trans (List.flatMap_congr fun f _ ↦ ?_)
   exact (congrArg (List.map _) he).trans List.map_map
 
-/-- **The bus, read off a stack, is the bus of a witness that agrees with it**: on each side, the
-instance's tuples (the opcode tables' flushes and the six boundary blocks) are a permutation of
-the tuples the witness's interactions flush. -/
+/-- The flushes of opcode table `j`, on one side: a permutation of what the table's rows emit
+there, its interactions' and its constraints'. -/
+private theorem flushTuples_opIdx_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)}
+    (h : Agrees s q w) (j : Fin 6) (side : Side) :
+    (((flushes (opIdx j)).filter fun f ↦ decide (f.1 = side)).flatMap
+        fun f ↦ ((leanIsaInstance prog s).executed (opIdx j)).map fun x ↦
+          f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q (opIdx j) x)).Perm
+      (tuplesOn (opTable w j).interactions side ++ constraintTuples s q j side) := by
+  show ((((((opcodeComponent j).rowOperations.interactions.map fun i : AbstractInteraction K ↦
+      (channelDir i.channel, flushPolys channelSep (opcodeComponent j).width i)) ++
+        (opcodeComponent j).constraintFlushes consSep Arithmetization.Direction.push .pull).map
+          fun f ↦ (sideOf f.1, f.2)).filter _).flatMap _).Perm _
+  rw [tuplesOn_opTable h j side, constraintTuples]
+  refine (List.Perm.of_eq ((congrArg (fun l ↦ (List.filter _ l).flatMap _)
+    (List.map_append ..)).trans (filter_flatMap_append _ _ _ _))).trans ?_
+  exact (perm_rows j side _).append (perm_rows j side _)
+
+/-- **The bus, read off a stack, is the bus of a witness that agrees with it, with the
+constraints**: on each side, the instance's tuples (the opcode tables' flushes and the six boundary
+blocks) are a permutation of the witness's interactions' tuples and the constraint tuples. -/
 theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees s q w)
-    (side : Side) : ((leanIsaInstance prog s).tuples q side).Perm (sideTuples w side) := by
+    (side : Side) :
+    ((leanIsaInstance prog s).tuples q side).Perm
+      (sideTuples w side ++ allConstraints s q side) := by
   have hb : (leanIsaInstance prog s).boundaryTuples q side =
       tuplesOn ((leanIsaEnsemble prog κ).verifierOperations.interactionValues
           (.fromInput w.publicInput w.data)) side ++ tuplesOn (tableAt w 6).interactions side ++
@@ -695,14 +792,16 @@ theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees 
     · rw [boundaryTuples_pull]
       simp
   have hf : ((leanIsaInstance prog s).flushTuples q side).Perm
-      ((List.finRange 6).flatMap fun j ↦ tuplesOn (opTable w j).interactions side) := by
+      (((List.finRange 6).flatMap fun j ↦ tuplesOn (opTable w j).interactions side) ++
+        allConstraints s q side) := by
     rw [flushTuples_eq, finRange_nine, List.flatMap_append, List.flatMap_map]
     have h0 : ([0, 1, 2] : List (Fin 9)).flatMap (fun j ↦
         ((flushes j).filter fun f ↦ decide (f.1 = side)).flatMap fun f ↦
           ((leanIsaInstance prog s).executed j).map fun x ↦
             f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q j x)) = [] := rfl
     rw [h0, List.nil_append]
-    exact List.Perm.flatMap_left _ fun j _ ↦ flushTuples_opIdx_perm h j side
+    exact (List.Perm.flatMap_left _ fun j _ ↦ flushTuples_opIdx_perm h j side).trans
+      (perm_flatMap_append _ _ _)
   rw [M3Instance.tuples, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
     tables_eq, List.flatMap_map,
     show List.finRange 8 = (List.finRange 6).map (fun j : Fin 6 ↦ (⟨j, by omega⟩ : Fin 8)) ++

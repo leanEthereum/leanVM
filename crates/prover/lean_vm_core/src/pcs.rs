@@ -24,7 +24,7 @@
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.
 
-use fiat_shamir_prover::ProverState;
+use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::F64;
 
 use ::pcs::ood::ood_sample;
@@ -91,12 +91,12 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 
 // The batching challenges are just `sample()`d inside the stacked opener: every
 // claim they combine is already bound: the values entered the proof
-// (`add_scalar`) during the bus / constraint sub-protocols or, for the
+// (`add_scalar`) during the bus and table sumchecks or, for the
 // public-input claims, are functions of the seeded statement and a prior
 // challenge, the points are prior challenges, and the offsets are public
 // (reconstructed identically from the announced layout).
 
-/// Open the committed witness: discharge the `points` (leanVM's bus / constraint /
+/// Open the committed witness: discharge the `points` (leanVM's bus / table sumcheck /
 /// public-input claims and the Keccak reduction's point claim, as block-sparse
 /// slot evaluations) AND the reduction's ring-switched claim (`ring`) in ONE stacked WHIR.
 /// The points become the opener's `point_claims`; the opening's Merkle data
@@ -110,7 +110,17 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 ///
 /// The OOD sample's claim follows `points`. The opening consumes the commitment: it frees the codeword and tree once
 /// the L0 queries are answered.
-pub fn open(ps: &mut ProverState, c: Committed, q: Vec<F64>, points: &[StackClaim], ring: &RingSwitchOpen) {
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub fn open(
+    ps: &mut ProverState,
+    c: Committed,
+    q: Vec<F64>,
+    points: &[StackClaim],
+    ring: &RingSwitchOpen,
+) -> Result<(), GrindFailed> {
     let lane_block = 1usize << (c.mu - LOG_BATCH);
     assert_eq!(q.len() % lane_block, 0, "witness must be whole committed lanes");
     assert!(q.len() <= 1usize << c.mu, "witness must fit the announced size");

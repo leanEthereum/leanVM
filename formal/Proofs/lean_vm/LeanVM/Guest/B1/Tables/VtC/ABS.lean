@@ -99,30 +99,30 @@ set_option maxRecDepth 20000 in
 theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ vtPre.take vtFreshEnd, VSH (coreProgram.Rel rd) rd σh s) ∧ VtHS 0 vtFreshEnd rd σh ∧
       σh (.n (val% «verify_tables» "challenge@1")) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
-      RunOf σh (vRun 1625 13) (H.bcR 1).1.state := by
+      RunOf σh (vRun (val% «verify_tables» "nxt[0]@2") 13) (H.bcR 1).1.state := by
   have hl : (H.args B).length = 17 := rfl
-  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < (val% «verify_tables» "bfs0@1"), vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have P0 := vtP_holds H B cert fs S₀ fp le_rfl h hs M.low M.linP hw
   have m0 := M.fs0
   have p0 : σh (.n (val% «verify_tables» "sp@1")) = ptr B.fsE := vtAB_param (by norm_num)
   have p1 : σh (.n (val% «verify_tables» "cursor@1")) = ptr B.cur := vtAB_param (by norm_num)
   -- the first permutation's outputs are `KECCAK` cells
-  have hP : VtHS 0 1651 rd σh := VtHS.of_vsh (by simpa using P0)
-  have ka := hP.atomAt 1220 (.keccak ([.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
+  have hP : VtHS 0 (pos% «verify_tables» "selector_sums[2]") rd σh := VtHS.of_vsh (by simpa using P0)
+  have ka := hP.atomAt (pos% «verify_tables» "nxt[0]@1") (.keccak ([.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
       .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"),
       .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"),
       .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"),
-      .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0"),
-    .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]"),
-        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
-        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
-        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")] ++ zeroSlots vtZ)
-            (vRun 1201 13) fsFlags) (by decide +kernel)
+      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0"),
+    .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]"),
+        .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
+        .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
+        .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")] ++ zeroSlots vtZ)
+            (vRun (val% «verify_tables» "nxt[0]@1") 13) fsFlags) (by decide +kernel)
   have hst : ∀ k < 5, (σh (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0 := fun k hk ↦ by
     have := (keccakHolds_fs.mp ka.2.2).2.2 ⟨8 + k, by omega⟩
     simp only [vRun, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (show 8 + k < 13 by omega), Option.map_some, Option.getD_some, Function.comp_apply] at this
-    rw [show 1209 + k = 1201 + (8 + k) by omega, this]
+    rw [show (val% «verify_tables» "nxt[8]@1") + k = (val% «verify_tables» "nxt[0]@1") + (8 + k) by omega, this]
     exact cellsOfState_limb2 _ _ _
   have hcur8 : ∀ i < 8,
       LoadHolds rd (σh (.n (val% «verify_tables» "cursor@1"))) i ((H.xs5 ++ H.bcW).getD i 0) := fun i hi ↦ by
@@ -130,7 +130,7 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
     rw [p1, List.getD_eq_getElem _ _ (by simp [h.hx5, h.hbcW]; omega)]
     exact m i (by simp [h.hx5, h.hbcW]; omega)
   have S1 := vtB_share0 (rd := rd) (w := vtWo H B cert fs fp fps) hl hcur8 hst
-  have hall := forall_slice_join (a := 0) (l1 := 1651) (l2 := vtFreshEnd - 1651) (by simpa using P0) S1
+  have hall := forall_slice_join (a := 0) (l1 := (pos% «verify_tables» "selector_sums[2]")) (l2 := vtFreshEnd - (pos% «verify_tables» "selector_sums[2]")) (by simpa using P0) S1
   have hS : VtHS 0 vtFreshEnd rd σh := VtHS.of_vsh (by simpa using hall)
   have hcur : ReadsAt rd (σh (.n (val% «verify_tables» "cursor@1"))) (H.xs5 ++ H.bcW) := by
     rw [p1]; exact (readsAt_append.mp (readsAt_append.mp M.cur).1).1
@@ -139,19 +139,19 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
 
 /-- The tail rounds' returns: the oracle's. -/
 theorem vtAB_otrRet {k c : ℕ} (hk : k < 3) (hc : c < 4) :
-    σh (.n (1650 + 4 * k + c)) = (H.otrRets B fs cert (fps.getD (122 + k) 0) k).getD c 0 := by
+    σh (.n ((val% «verify_tables» "bfs0@1") + 4 * k + c)) = (H.otrRets B fs cert (fps.getD (123 + k) 0) k).getD c 0 := by
   have hl : (H.args B).length = 17 := rfl
-  have g1 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1700
-    (.call fn_idx% «plain_round» [.n 1647, .n 1649, .n 1646] [.n 1650, .n 1651, .n 1652, .n 1653])
+  have g1 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl (pos% «verify_tables» "bfs0@1")
+    (.call fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")])
     (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1702
-    (.call fn_idx% «plain_round» [.n 1650, .n 1651, .n 1652] [.n 1654, .n 1655, .n 1656, .n 1657])
+  have g2 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl (pos% «verify_tables» "bfs0@2")
+    (.call fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")])
     (by decide +kernel)
-  have g3 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1704
-    (.call fn_idx% «plain_round» [.n 1654, .n 1655, .n 1656] [.n 1658, .n 1659, .n 1660, .n 1661])
+  have g3 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl (pos% «verify_tables» "bfs0@3")
+    (.call fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")])
     (by decide +kernel)
   simp only [GoodS, fixNe] at g1 g2 g3
-  have e : σh (.n (1650 + 4 * k + c)) = vtWo H B cert fs fp fps (1650 + 4 * k + c) := by
+  have e : σh (.n ((val% «verify_tables» "bfs0@1") + 4 * k + c)) = vtWo H B cert fs fp fps ((val% «verify_tables» "bfs0@1") + 4 * k + c) := by
     interval_cases k <;> interval_cases c
     all_goals first
       | exact g1 _ (by decide) | exact g2 _ (by decide) | exact g3 _ (by decide)
@@ -161,26 +161,26 @@ theorem vtAB_otrRet {k c : ℕ} (hk : k < 3) (hc : c < 4) :
 
 /-- The tail rounds' returns, by kind. -/
 theorem vtAB_otrVals {k : ℕ} (hk : k < 3) :
-    σh (.n (1650 + 4 * k)) = ptr (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 31)) ∧
-      σh (.n (1651 + 4 * k)) = ptr (B.cur + 8 + 2 * (k + 1)) ∧
-      σh (.n (1652 + 4 * k)) = ((H.kidsIn0 B fs).tailSC (k + 1)).2 ∧
-      σh (.n (1653 + 4 * k)) = ((H.kidsIn0 B fs).tailSq k).1 := by
+    σh (.n ((val% «verify_tables» "bfs0@1") + 4 * k)) = ptr (fps.getD (123 + k) 0 + cert fn_idx% «plain_round» (.n 31)) ∧
+      σh (.n ((val% «verify_tables» "bfs0@1") + 1 + 4 * k)) = ptr (B.cur + 8 + 2 * (k + 1)) ∧
+      σh (.n ((val% «verify_tables» "bfs0@1") + 2 + 4 * k)) = ((H.kidsIn0 B fs).tailSC (k + 1)).2 ∧
+      σh (.n ((val% «verify_tables» "bfs0@1") + 3 + 4 * k)) = ((H.kidsIn0 B fs).tailSq k).1 := by
   have r := fun c (hc : c < 4) ↦ vtAB_otrRet (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) hk hc
   refine ⟨?_, ?_, ?_, ?_⟩
   · simpa [VtHonest.otrRets] using r 0 (by norm_num)
   · have := r 1 (by norm_num)
-    rw [show 1650 + 4 * k + 1 = 1651 + 4 * k by omega] at this
+    rw [show (val% «verify_tables» "bfs0@1") + 4 * k + 1 = (val% «verify_tables» "bfs0@1") + 1 + 4 * k by omega] at this
     rw [this]
     simp only [VtHonest.otrRets, List.getD_cons_succ, List.getD_cons_zero]
     rw [← ptr_add]
     congr 1
   · have := r 2 (by norm_num)
-    rw [show 1650 + 4 * k + 2 = 1652 + 4 * k by omega] at this
+    rw [show (val% «verify_tables» "bfs0@1") + 4 * k + 2 = (val% «verify_tables» "bfs0@1") + 2 + 4 * k by omega] at this
     rw [this]
     rfl
   · have := r 3 (by norm_num)
-    rw [show 1650 + 4 * k + 3 = 1653 + 4 * k by omega] at this
+    rw [show (val% «verify_tables» "bfs0@1") + 4 * k + 3 = (val% «verify_tables» "bfs0@1") + 3 + 4 * k by omega] at this
     rw [this]
     rfl
 
@@ -220,21 +220,21 @@ theorem bcRec_succ_snd (S : Fs) (cl : E) (ws : List E) (j : ℕ) :
 point's first word. -/
 theorem vtAB_shareVals (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n 1647) = ptr (vtRunAt cert 1625 fp) ∧ σh (.n 1649) = ptr (B.cur + 8) ∧
-      σh (.n 1646) = (H.bcR 1).2 ∧
+    σh (.n (val% «verify_tables» "bfs0@1~4")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) ∧ σh (.n (val% «verify_tables» "bfs0@1~6")) = ptr (B.cur + 8) ∧
+      σh (.n (val% «verify_tables» "bc_claim@1")) = (H.bcR 1).2 ∧
       σh (.n (val% «verify_tables» "challenge@1")) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
-      σh (.n 1659) = ptr B.cur * gen ^ 14 ∧ σh (.n 1662) = H.bv := by
+      σh (.n (val% «verify_tables» "cursor@4")) = ptr B.cur * gen ^ 14 ∧ σh (.n (val% «verify_tables» "x@9")) = H.bv := by
   have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, -, ech, -⟩ := vtAB_share h hs hS₀ M
   have p1 : σh (.n 1) = ptr B.cur := vtAB_param (by norm_num)
-  have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1697
-    (.atom (.frameAddr (.n 1647) (vRun 1625 13))) (by decide +kernel)
+  have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl (pos% «verify_tables» "bfs0@1~4")
+    (.atom (.frameAddr (.n (val% «verify_tables» "bfs0@1~4")) (vRun (val% «verify_tables» "nxt[0]@2") 13))) (by decide +kernel)
   simp only [GoodS, fixNe, Good] at g
-  have e1647 : σh (.n 1647) = ptr (vtRunAt cert 1625 fp) := by
+  have e1647 : σh (.n (val% «verify_tables» "bfs0@1~4")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) := by
     rw [g, vtWo_lt H B cert fs fp fps (by norm_num)]; exact (vtWb_frames H cert fs fp).1
-  have e1649 : σh (.n 1649) = ptr (B.cur + 8) := by
-    rw [vt_mulAt hl 1699 (d := 1649) (x := 1) (y := 1648) (by norm_num) (by norm_num) (by decide +kernel),
-      vt_constAt hl 1698 (d := .n 1648) (e := word 256 0) (by decide +kernel), p1,
+  have e1649 : σh (.n (val% «verify_tables» "bfs0@1~6")) = ptr (B.cur + 8) := by
+    rw [vt_mulAt hl (pos% «verify_tables» "bfs0@1~6") (d := (val% «verify_tables» "bfs0@1~6")) (x := (val% «verify_tables» "cursor@1")) (y := (val% «verify_tables» "bfs0@1~5")) (by norm_num) (by norm_num) (by decide +kernel),
+      vt_constAt hl (pos% «verify_tables» "bfs0@1~5") (d := .n (val% «verify_tables» "bfs0@1~5")) (e := word 256 0) (by decide +kernel), p1,
       show (256 : ℕ) = 2 ^ 8 by norm_num, word_two_pow (by norm_num), ← ptr_add]
   obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, hb⟩ :
       ∃ b0 b1 b2 b3 b4 b5 b6 b7 b8 b9, H.bcW = [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9] := by
@@ -242,32 +242,32 @@ theorem vtAB_shareVals (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H
     | [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9], _ => exact ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, rfl⟩
   have rw' : ∀ i < 10, ∀ o, o = 5 + i → LoadHolds rd (σh (.n 1)) o (H.bcW.getD i 0) := fun i hi o ho ↦ by
     rw [p1, ho]; exact M.bcWord h hi
-  have x6 := (vt_readAt hl 1653 (d := .n 1595) (p := .n 1) (off := 5) (by decide +kernel) (by decide +kernel)
+  have x6 := (vt_readAt hl (pos% «verify_tables» "x@6") (d := .n (val% «verify_tables» "x@6")) (p := .n 1) (off := 5) (by decide +kernel) (by decide +kernel)
     (rw' 0 (by norm_num) 5 rfl)).1
-  have x7 := (vt_readAt hl 1664 (d := .n 1605) (p := .n 1) (off := 6) (by decide +kernel) (by decide +kernel)
+  have x7 := (vt_readAt hl (pos% «verify_tables» "x@7") (d := .n (val% «verify_tables» "x@7")) (p := .n 1) (off := 6) (by decide +kernel) (by decide +kernel)
     (rw' 1 (by norm_num) 6 rfl)).1
-  have x8 := (vt_readAt hl 1675 (d := .n 1615) (p := .n 1) (off := 7) (by decide +kernel) (by decide +kernel)
+  have x8 := (vt_readAt hl (pos% «verify_tables» "x@8") (d := .n (val% «verify_tables» "x@8")) (p := .n 1) (off := 7) (by decide +kernel) (by decide +kernel)
     (rw' 2 (by norm_num) 7 rfl)).1
-  have e1646 : σh (.n 1646) = (H.bcR 1).2 := by
-    rw [vt_addAt hl 1696 (d := .n 1646) (x := .n 1614) (y := .n 1645) (by decide +kernel),
-      vt_mulAt hl 1695 (d := 1645) (x := 1640) (y := 1644) (by norm_num) (by norm_num) (by decide +kernel),
-      vt_addAt hl 1694 (d := .n 1644) (x := .n 1604) (y := .n 1643) (by decide +kernel),
-      vt_mulAt hl 1693 (d := 1643) (x := 1642) (y := 1624) (by norm_num) (by norm_num) (by decide +kernel),
-      vt_addAt hl 1692 (d := .n 1642) (x := .n 1641) (y := .n 1640) (by decide +kernel),
-      vt_constAt hl 1691 (d := .n 1641) (e := word 1 0) (by decide +kernel), word_one,
-      vt_copyAt hl 1674 (d := .n 1614) (x := .n 1605) (by decide +kernel),
-      vt_copyAt hl 1663 (d := .n 1604) (x := .n 1595) (by decide +kernel),
-      vt_copyAt hl 1685 (d := .n 1624) (x := .n 1615) (by decide +kernel), x6, x7, x8, ech,
+  have e1646 : σh (.n (val% «verify_tables» "bc_claim@1")) = (H.bcR 1).2 := by
+    rw [vt_addAt hl (pos% «verify_tables» "bc_claim@1") (d := .n (val% «verify_tables» "bc_claim@1")) (x := .n (val% «verify_tables» "bc_msg[1]")) (y := .n (val% «verify_tables» "bc_claim@1~4")) (by decide +kernel),
+      vt_mulAt hl (pos% «verify_tables» "bc_claim@1~4") (d := (val% «verify_tables» "bc_claim@1~4")) (x := (val% «verify_tables» "challenge@1")) (y := (val% «verify_tables» "bc_claim@1~3")) (by norm_num) (by norm_num) (by decide +kernel),
+      vt_addAt hl (pos% «verify_tables» "bc_claim@1~3") (d := .n (val% «verify_tables» "bc_claim@1~3")) (x := .n (val% «verify_tables» "bc_msg[0]")) (y := .n (val% «verify_tables» "bc_claim@1~2")) (by decide +kernel),
+      vt_mulAt hl (pos% «verify_tables» "bc_claim@1~2") (d := (val% «verify_tables» "bc_claim@1~2")) (x := (val% «verify_tables» "bc_claim@1~1")) (y := (val% «verify_tables» "bc_msg[2]")) (by norm_num) (by norm_num) (by decide +kernel),
+      vt_addAt hl (pos% «verify_tables» "bc_claim@1~1") (d := .n (val% «verify_tables» "bc_claim@1~1")) (x := .n (val% «verify_tables» "bc_claim@1~0")) (y := .n (val% «verify_tables» "challenge@1")) (by decide +kernel),
+      vt_constAt hl (pos% «verify_tables» "bc_claim@1~0") (d := .n (val% «verify_tables» "bc_claim@1~0")) (e := word 1 0) (by decide +kernel), word_one,
+      vt_copyAt hl (pos% «verify_tables» "bc_msg[1]") (d := .n (val% «verify_tables» "bc_msg[1]")) (x := .n (val% «verify_tables» "x@7")) (by decide +kernel),
+      vt_copyAt hl (pos% «verify_tables» "bc_msg[0]") (d := .n (val% «verify_tables» "bc_msg[0]")) (x := .n (val% «verify_tables» "x@6")) (by decide +kernel),
+      vt_copyAt hl (pos% «verify_tables» "bc_msg[2]") (d := .n (val% «verify_tables» "bc_msg[2]")) (x := .n (val% «verify_tables» "x@8")) (by decide +kernel), x6, x7, x8, ech,
       VtHonest.bcR, bcRec_succ_snd]
     simp only [bcRec, VtHonest.share, bcWs, hb]
     rfl
   obtain ⟨-, t1, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1659 : σh (.n 1659) = ptr B.cur * gen ^ 14 := by
-    rw [show 1651 + 4 * 2 = 1659 from rfl] at t1
+  have e1659 : σh (.n (val% «verify_tables» "cursor@4")) = ptr B.cur * gen ^ 14 := by
+    rw [show (val% «verify_tables» "cursor@2") + 4 * 2 = (val% «verify_tables» "cursor@4") from rfl] at t1
     rw [t1, ← ptr_add]
-  have e1662 : σh (.n 1662) = H.bv := by
-    refine (vt_readAt hl 1706 (d := .n 1662) (p := .n 1659) (off := 0) (by decide +kernel) (by decide +kernel) ?_).1
+  have e1662 : σh (.n (val% «verify_tables» "x@9")) = H.bv := by
+    refine (vt_readAt hl (pos% «verify_tables» "x@9") (d := .n (val% «verify_tables» "x@9")) (p := .n (val% «verify_tables» "cursor@4")) (off := 0) (by decide +kernel) (by decide +kernel) ?_).1
     rw [e1659, loadHolds_mul_gen_pow]
     exact M.bcWord h (i := 9) (by norm_num)
   exact ⟨e1647, e1649, e1646, ech, e1659, e1662⟩
@@ -277,7 +277,7 @@ theorem vtAB_round (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (
     (hpf : ReadsAt rd pf (cellsList ((H.kidsIn0 B fs).tailSC k).1)) (hcur : cur = ptr (B.cur + 8 + 2 * k))
     (hcl : cl = ((H.kidsIn0 B fs).tailSC k).2) :
     MeaningPlainRound rd [pf, cur, cl]
-      [σh (.n (1650 + 4 * k)), σh (.n (1651 + 4 * k)), σh (.n (1652 + 4 * k)), σh (.n (1653 + 4 * k))] := by
+      [σh (.n ((val% «verify_tables» "bfs0@1") + 4 * k)), σh (.n ((val% «verify_tables» "bfs0@1") + 1 + 4 * k)), σh (.n ((val% «verify_tables» "bfs0@1") + 2 + 4 * k)), σh (.n ((val% «verify_tables» "bfs0@1") + 3 + 4 * k))] := by
   obtain ⟨t0, t1, t2, t3⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) hk
   refine vt_otr_meaning hpf (by rw [hcur]; exact vtAB_cw h M hk) (by rw [t0]; exact M.otr hk) ?_ t3 ?_
@@ -297,8 +297,8 @@ theorem vtAB_slots (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
   have e2 := (r 1 (by norm_num)).trans (c 1)
   have e3 := (r 2 (by norm_num)).trans (c 2)
   simp only [vtBcPt]
-  rw [ech, show 1653 = 1653 + 4 * 0 from rfl, e1, show 1657 = 1653 + 4 * 1 from rfl, e2,
-    show 1661 = 1653 + 4 * 2 from rfl, e3]
+  rw [ech, show (val% «verify_tables» "bc_r@1") = (val% «verify_tables» "bc_r@1") + 4 * 0 from rfl, e1, show (val% «verify_tables» "bc_r@2") = (val% «verify_tables» "bc_r@1") + 4 * 1 from rfl, e2,
+    show (val% «verify_tables» "bc_r@3") = (val% «verify_tables» "bc_r@1") + 4 * 2 from rfl, e3]
   rfl
 
 set_option maxRecDepth 10000 in
@@ -306,7 +306,7 @@ set_option maxRecDepth 10000 in
 theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     VtBHyp rd (vtWo H B cert fs fp fps) (H.args B)
       ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bcW, H.values, H.bc⟩ := by
-  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < (val% «verify_tables» "bfs0@1"), vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have A := vtP_hypA H B cert fs S₀ fp le_rfl h hs M.low M.linP hw
   obtain ⟨-, -, -, -, -, -, -, sPad, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   obtain ⟨-, -, -, hrun⟩ := vtAB_share h hs hS₀ M
@@ -346,7 +346,7 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M
       hT2 := vtAB_round h M (k := 1) (by norm_num) (by rw [t0]; exact M.otr (k := 0) (by norm_num)) t1 t2
       hT3 := vtAB_round h M (k := 2) (by norm_num) (by rw [t0']; exact M.otr (k := 1) (by norm_num)) t1' t2'
       hacc := by
-        rw [hslots, e1610, ← vt_bcReq h, show 1660 = 1652 + 4 * 2 from rfl, t2'', (vt_tail_bcR H B fs 3).1]
+        rw [hslots, e1610, ← vt_bcReq h, show (val% «verify_tables» "bc_claim@4") = (val% «verify_tables» "bc_claim@2") + 4 * 2 from rfl, t2'', (vt_tail_bcR H B fs 3).1]
         rfl
       hc4 := e1607
       hbc := hs.hbc }
@@ -354,19 +354,19 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M
 /-- **Statements `0 ..< g_zc_n`.** -/
 theorem vtAB_bus (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     ∀ s ∈ vtPre.take (pos% «verify_tables» "g_zc_n"), VSH (coreProgram.Rel rd) rd σh s := by
-  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < (val% «verify_tables» "bfs0@1"), vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   have hB := (vtB_complete (vtAB_hyp h hs hS₀ M)).1
-  have hall := forall_slice_join (a := 0) (l1 := 743) (l2 :=
-      (pos% «verify_tables» "g_zc_n") - 743) sV (by simpa using hB)
+  have hall := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "block_index_mle")
+    (l2 := span% «verify_tables» "block_index_mle" "g_zc_n") sV (by simpa using hB)
   simpa using hall
 
 /-- **The tail rounds' arguments** are their honest data. -/
-theorem vtAB_tailArgs (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (hfl : 124 ≤ fps.length)
+theorem vtAB_tailArgs (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (hfl : 125 ≤ fps.length)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    ∀ k < 3, [σh (.n ([1647, 1650, 1654].getD k 0)), σh (.n ([1649, 1651, 1655].getD k 0)),
-      σh (.n ([1646, 1652, 1656].getD k 0))] =
-    ((H.kidsIn0 B fs).otrK cert fp k).args (fps.take (122 + k)) := by
+    ∀ k < 3, [σh (.n ([(val% «verify_tables» "bfs0@1~4"), (val% «verify_tables» "bfs0@1"), (val% «verify_tables» "bfs0@2")].getD k 0)), σh (.n ([(val% «verify_tables» "bfs0@1~6"), (val% «verify_tables» "cursor@2"), (val% «verify_tables» "cursor@3")].getD k 0)),
+      σh (.n ([(val% «verify_tables» "bc_claim@1"), (val% «verify_tables» "bc_claim@2"), (val% «verify_tables» "bc_claim@3")].getD k 0))] =
+    ((H.kidsIn0 B fs).otrK cert fp k).args (fps.take (123 + k)) := by
   obtain ⟨e1595, e1597, e1594, -, -, -⟩ := vtAB_shareVals h hs hS₀ M
   intro k hk
   interval_cases k
@@ -377,13 +377,13 @@ theorem vtAB_tailArgs (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.
       (rd := rd) (k := 0) (by norm_num)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [t0, t1, t2]
-    simp only [VtKidsIn.otrK, VtKidsIn.tailFs, vt_take_getLastD (fps := fps) (n := 122) (by omega)]
+    simp only [VtKidsIn.otrK, VtKidsIn.tailFs, vt_take_getLastD (fps := fps) (n := 123) (by omega)]
     rfl
   · obtain ⟨t0, t1, t2, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
       (rd := rd) (k := 1) (by norm_num)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [t0, t1, t2]
-    simp only [VtKidsIn.otrK, VtKidsIn.tailFs, vt_take_getLastD (fps := fps) (n := 123) (by omega)]
+    simp only [VtKidsIn.otrK, VtKidsIn.tailFs, vt_take_getLastD (fps := fps) (n := 124) (by omega)]
     rfl
 
 end

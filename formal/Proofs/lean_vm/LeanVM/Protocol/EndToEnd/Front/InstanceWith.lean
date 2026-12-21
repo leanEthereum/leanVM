@@ -37,10 +37,8 @@ abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
     (fl : Option (KeccakRegion (shape prog s))) : M3Instance where
   toShape := shape prog s
   Stmt := PublicInput
-  constraints := constraints
   flushes := flushes
   d := 2
-  constraints_degree := constraints_degree
   flushes_degree := flushes_degree
   counts := counts
   rows := rows prog s
@@ -81,7 +79,6 @@ theorem leanIsaWith_conditions (fl : Option (KeccakRegion (shape prog s))) :
     Bus.Conditions (leanIsaWith prog s fl) :=
   have h := leanIsa_conditions prog s
   { one_le_d := h.one_le_d
-    constrained := h.constrained
     pull_fits := by
       rw [leafCount_leanIsaWith prog s fl (some (keccakRegion prog s))]
       exact h.pull_fits

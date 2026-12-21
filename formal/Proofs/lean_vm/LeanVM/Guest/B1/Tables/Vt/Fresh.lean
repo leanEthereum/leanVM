@@ -58,7 +58,7 @@ theorem vt_absorb_four (s : Fs) (hs : s.pend.length = 4) (a b c d : E) (t : ℕ)
 
 /-- The padding run (`keccak_pad_run`), whose zeros `vtZ`, `vtZ + 1` the short messages read. -/
 theorem vt_padRun {rd : Reader} {σ : Val} (h : VtH rd σ) : PadRunOk σ (vtZ - 1) := by
-  obtain ⟨_, hp⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1")
+  obtain ⟨_, hp⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1")
     (padRunT (vtZ - 1)) (by decide +kernel)
   exact ((holds_padRunT _ _ _).mp hp).1
 
@@ -189,8 +189,8 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) {S0 : KeccakState}
   simp only [Atom.Holds] at d5 d6 d7
   have hz := vt_padRun h
   -- the first permutation, from the pointer's five loads
-  obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
-    (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)
+  obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
+    (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)
   rw [holds_stLoadT] at hl
   have r1 := vt_rate_words (bs := [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")])
     (by simp) (by simp) hz (by decide) fun b hb ↦ by

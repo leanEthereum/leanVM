@@ -14,8 +14,8 @@ The state holds per table its columns folded at the challenges so far (`foldHigh
 weight. In the round binding coordinate `m` a table of log-height `τ_t ≤ m` *waits*: it
 contributes the line `X·ω_t·σ_t`, `σ_t` its rows summed against the equality weights, computed
 once. An *active* table contributes `ω_t·(1 + e_m + X)·Σ_x eq(e_{<m}, x)·P_t(row x at X)`, each
-row a line in `X` between the folded columns' halves and `P_t` its constraints and forms batched by
-the powers of `ξ`, expanded as a polynomial in `X` (`formPoly`).
+row a line in `X` between the folded columns' halves and `P_t` its forms batched by the powers of
+`ξ`, expanded as a polynomial in `X` (`formPoly`).
 -/
 
 @[expose] public section
@@ -44,21 +44,9 @@ def formPoly (terms : List (List Nat × E)) (line : Nat → E × E) : List E :=
 
 /-! ## A table's polynomial -/
 
-/-- `JUMP`'s constraints batched by `cp`, as monomials: `cp₀·(b + cond·w) + cp₁·cond·(b + 1)`
-(`jumpConstraints`). -/
-def jumpTerms (cp : List E) : List (List Nat × E) :=
-  let c := columnIndexByName jumpColumns
-  [([c "b"], cp.getD 0 0), ([c "v_cond", c "w"], cp.getD 0 0),
-    ([c "v_cond", c "b"], cp.getD 1 0), ([c "v_cond"], cp.getD 1 0)]
-
 /-- The forms batched by the form powers, as monomials: `Σ_side fp_side · form_side`. -/
 def formTerms (fp : List E) (forms : List Form) : List (List Nat × E) :=
   (fp.zip forms).flatMap fun wf ↦ wf.2.terms.map fun term ↦ (term.1, wf.1 * term.2)
-
-/-- Table `t`'s polynomial in its row: its batched constraints (only `JUMP` has any) and its
-batched forms, the terms the verifier's loop (`tableTerms`) evaluates. -/
-def rowTerms (cp fp : List E) (forms : List (List Form)) (t : Nat) : List (List Nat × E) :=
-  (if t = 4 then jumpTerms cp else []) ++ formTerms fp (forms.getD t [])
 
 /-- The factor of coordinate `v` in the weight of a table of log-height `h` at the challenge `c`
 (`tableWeights`): `1 + e_v + c` below the height, `c` above. -/
@@ -85,7 +73,7 @@ def rowLine (F : Array (Array E)) (half x : Nat) (i : Nat) : E × E :=
   (lo, col.getD (x + half) 0 + lo)
 
 /-- An active table's rows summed against the equality weights: `Σ_x eq[x] · P(row x at X)`,
-a quadratic, the forms and constraints having degree at most two. -/
+a quadratic, the forms having degree at most two. -/
 def activePoly (terms : List (List Nat × E)) (F : Array (Array E)) (eqm : Array E) (half : Nat) :
     List E :=
   sumCoeffs 3 half fun x ↦ scaleCoeffs (eqm.getD x 0) (formPoly terms (rowLine F half x))
@@ -135,17 +123,10 @@ def finalEvals (F : Array (Array E)) : List E :=
 def tableEvals (st : TableState) : List E :=
   (List.range 6).flatMap fun t ↦ finalEvals (st.cols.getD t #[])
 
-/-- The number of powers of `ξ`: the constraints' and one per side. -/
-def xiCount : Nat := (tables.map Table.nConstraints).sum + nTrees
-
-/-- The constraint powers of `ξ` and its form powers, one per side. -/
-def xiPowers (xi : E) : List E × List E :=
-  let nc := (tables.map Table.nConstraints).sum
-  ((powers xi xiCount).take nc, (powers xi xiCount).drop nc)
-
-/-- Every table's polynomial, batched by the powers of `ξ`. -/
+/-- Every table's polynomial, its forms batched by the powers of `ξ`, one per side: the terms the
+verifier's loop (`tableTerms`) evaluates. -/
 def tableTermsOf (xi : E) (bus : BusResult) : Array (List (List Nat × E)) :=
-  Array.ofFn (n := 6) fun t ↦ rowTerms (xiPowers xi).1 (xiPowers xi).2 bus.forms t
+  Array.ofFn (n := 6) fun t ↦ formTerms (powers xi nTrees) (bus.forms.getD t [])
 
 /-- Every table's columns, lifted to `E`, from the instance's columns by global number. -/
 def tableInit (cols : Array (Array K)) : Array (Array (Array E)) :=

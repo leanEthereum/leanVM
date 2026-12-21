@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.B1.Bits.GPowerP
 import Mathlib.Algebra.CharP.Two
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The calls and the tail of `verify_sub`
@@ -59,27 +61,27 @@ theorem vsIdxWords_eq : ∀ t < 34, word (vsIdxWords.getD t 0) 0 = 1 + gen ^ 2 ^
 
 /-- **The calls**. -/
 theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
-    σ (.n 657) = σ (.n 25) * gen ^ 11 ∧
-    C fn_idx% «verify_bus_gkr» ([655, 657, 313, 314, 25].map fun i ↦ σ (.n i))
-      ([658, 659, 660].map fun i ↦ σ (.n i)) ∧
-    ReadsAt rd (σ (.n 662)) Tables.idxcList ∧
-    C fn_idx% «verify_tables» ([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660,
-      697, 25].map fun i ↦ σ (.n i)) ([698, 699, 700, 701, 702, 703].map fun i ↦ σ (.n i)) ∧
-    LoadHolds rd (σ (.n 119)) 6 (σ (.n 704)) ∧
-    σ (.n 709) = 1 + σ (.n 704) ∧ σ (.n 710) = 1 ∧
-    (σ (.n 709) ≠ 0 → C fn_idx% «verify_sub_loop0» ([710, 704, 707, 661].map fun i ↦ σ (.n i)) []) ∧
-    σ (.n 713) = σ (.n 703) * gen ^ 110 ∧
-    C fn_idx% «keccak_claims» ([698, 713, 711].map fun i ↦ σ (.n i)) ([714, 715, 716].map fun i ↦ σ (.n i)) ∧
-    C fn_idx% «verify_keccak» ([714, 699, 704, 707, 711, 715, 716, 705, 706, 25].map
-      fun i ↦ σ (.n i)) ([717, 718, 719].map fun i ↦ σ (.n i)) ∧ next := by
+    σ (.n (val% «verify_sub» "fs0@2~6")) = σ (.n (val% «verify_sub» "stream")) * gen ^ 11 ∧
+    C fn_idx% «verify_bus_gkr» ([658, 660, 316, 317, 25].map fun i ↦ σ (.n i))
+      ([661, 662, 663].map fun i ↦ σ (.n i)) ∧
+    ReadsAt rd (σ (.n (val% «verify_sub» "idx_tab"))) Tables.idxcList ∧
+    C fn_idx% «verify_tables» ([661, 662, 0, 1, 317, 316, 119, 26, 4, 401, 657, 6, 664, 665, 663,
+      700, 25].map fun i ↦ σ (.n i)) ([701, 702, 703, 704, 705, 706].map fun i ↦ σ (.n i)) ∧
+    LoadHolds rd (σ (.n (val% «verify_sub» "dims_g"))) 6 (σ (.n (val% «verify_sub» "tau_keccak_g"))) ∧
+    σ (.n (val% «verify_sub» "s61#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g")) ∧ σ (.n (val% «verify_sub» "s61#2")) = 1 ∧
+    (σ (.n (val% «verify_sub» "s61#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([713, 707, 710, 664].map fun i ↦ σ (.n i)) []) ∧
+    σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 110 ∧
+    C fn_idx% «keccak_claims» ([701, 716, 714].map fun i ↦ σ (.n i)) ([717, 718, 719].map fun i ↦ σ (.n i)) ∧
+    C fn_idx% «verify_keccak» ([717, 702, 707, 710, 714, 718, 719, 708, 709, 25].map
+      fun i ↦ σ (.n i)) ([720, 721, 722].map fun i ↦ σ (.n i)) ∧ next := by
   rw [vsCallsT, List.flatMap_def] at h
   simp only [holdsList_append, vsPV_last] at h
   rw [Tables.tb_holdsList_range_flatten 34 _ (fun _ ↦ rfl)] at h
   simp only [Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc, vsLd, vsConst, vsMul, vsAdd,
     Atom.Holds, true_and, and_true] at h
-  obtain ⟨c656, m657, cG, hidx, cT, l704, c708, a709, c710, -, hloop, c712, m713, cC, cK, hn⟩ := h
-  refine ⟨by rw [m657, c656, word_2048], cG, fun t ht ↦ ?_, cT, l704, by rw [a709, c708, word_one],
-    by rw [c710, word_one], fun h0 ↦ by simpa using hloop h0, by rw [m713, c712, vsOutWord_eq], cC,
+  obtain ⟨c659, m660, cG, hidx, cT, l707, c711, a712, c713, -, hloop, c715, m716, cC, cK, hn⟩ := h
+  refine ⟨by rw [m660, c659, word_2048], cG, fun t ht ↦ ?_, cT, l707, by rw [a712, c711, word_one],
+    by rw [c713, word_one], fun h0 ↦ by simpa using hloop h0, by rw [m716, c715, vsOutWord_eq], cC,
     cK, hn⟩
   simp only [Tables.idxcList, List.length_map, List.length_range] at ht
   obtain ⟨e, l⟩ := hidx t ht
@@ -94,35 +96,35 @@ theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
 /-- **The tail**: the call of the stack size's `open_stacked` on the rate's selector
 (the dispatch on `size_sel = g^(m - 20)`), the terminal, the deferred claim's words, the return. -/
 theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
-    (h338 : σ (.n 338) = gen ^ (m - Whir.minOpenLog))
+    (h341 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ (m - Whir.minOpenLog))
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
-    rets = [] ∧ (Atom.frameAddr (.n 2110) (vRun 1496 13)).Holds rd σ ∧
-    σ (.n 2112) = σ (.n 4) * gen ^ winTabAt ∧ C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
-    C fn_idx% «check_opening_terminal» ([4, 314, 661, 702, 313, 700, 120, 704, 131, 1511, 335,
-      705, 982, 2114, 2115, 2116, 2117, 2113, 359, 336].map fun i ↦ σ (.n i)) [] ∧
-    (∀ k < 19, ∃ w, LoadHolds rd (σ (.n 314)) k w ∧ LoadHolds rd (σ (.n 5)) k w) ∧
-    (∀ k < 4, ∃ w, LoadHolds rd (σ (.n 697)) k w ∧ LoadHolds rd (σ (.n 5)) (19 + k) w) ∧
-    LoadHolds rd (σ (.n 5)) 23 (σ (.n 701)) := by
+    rets = [] ∧ (Atom.frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (vRun 1499 13)).Holds rd σ ∧
+    σ (.n (val% «verify_sub» "sumcheck_target~3")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
+    C fn_idx% «check_opening_terminal» ([4, 317, 664, 705, 316, 703, 120, 707, 131, 1514, 338,
+      708, 985, 2117, 2118, 2119, 2120, 2116, 362, 339].map fun i ↦ σ (.n i)) [] ∧
+    (∀ k < 19, ∃ w, LoadHolds rd (σ (.n (val% «verify_sub» "zeta"))) k w ∧ LoadHolds rd (σ (.n (val% «verify_sub» "defer_out"))) k w) ∧
+    (∀ k < 4, ∃ w, LoadHolds rd (σ (.n (val% «verify_sub» "bc_point"))) k w ∧ LoadHolds rd (σ (.n (val% «verify_sub» "defer_out"))) (19 + k) w) ∧
+    LoadHolds rd (σ (.n (val% «verify_sub» "defer_out"))) 23 (σ (.n (val% «verify_sub» "bc_value"))) := by
   rw [vsTailT, List.flatMap_def, List.flatMap_def] at h
   simp only [holdsList_append] at h
   rw [Tables.tb_holdsList_range_flatten 19 _ (fun _ ↦ rfl), Tables.tb_holdsList_range_flatten 4 _ (fun _ ↦ rfl)]
     at h
   simp only [vsTabsT, addrT, Stmt.HoldsList, Stmt.Holds, vsMul, vsConst, vsLd, vsCall, Atom.Holds,
     List.map_nil] at h
-  obtain ⟨ha, c2111, m2112, ⟨j, hj, hj338, hc⟩, cT, hz, hb, l701, hr⟩ := h
-  have h2112 : σ (.n 2112) = σ (.n 4) * gen ^ winTabAt := by rw [m2112, c2111, vsWinWord_eq]
+  obtain ⟨ha, c2114, m2115, ⟨j, hj, hj341, hc⟩, cT, hz, hb, l704, hr⟩ := h
+  have h2115 : σ (.n (val% «verify_sub» "sumcheck_target~3")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by rw [m2115, c2114, vsWinWord_eq]
   -- the size's arm
   have hlen : vsOpenNames.length = 11 := by rw [vsOpenNames_eq]; simp [Whir.openNames]
   have hM : Whir.minOpenLog = 20 := rfl
   have hjc : j = m - Whir.minOpenLog := by
-    rw [h338] at hj338
-    exact (gen_pow_inj (by omega) (by omega) (by rw [hj338, gen_pow_eq_ofK])).symm
+    rw [h341] at hj341
+    exact (gen_pow_inj (by omega) (by omega) (by rw [hj341, gen_pow_eq_ofK])).symm
   subst hjc
   have hname : vsOpenNames[m - Whir.minOpenLog] = Whir.openName m := by
     show _ = openStackedName (m - Whir.minOpenLog)
     simp only [vsOpenNames_eq, Whir.openNames, List.getElem_map, List.getElem_range]
   rw [hname] at hc
-  refine ⟨hr.symm, ha, h2112, hc, cT, fun k hk ↦ ?_, fun k hk ↦ ?_, l701⟩
+  refine ⟨hr.symm, ha, h2115, hc, cT, fun k hk ↦ ?_, fun k hk ↦ ?_, l704⟩
   · have := hz k hk
     simp only [and_true] at this
     exact ⟨_, this⟩

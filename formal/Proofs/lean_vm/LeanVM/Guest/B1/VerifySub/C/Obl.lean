@@ -48,7 +48,7 @@ noncomputable def vsσAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (args :
 out-of-domain value's), each the limb of its product. -/
 def vsLimbHints : List Atom :=
   (List.range 9).map fun k ↦
-    .hint (.limbs (.n (if k < 8 then vsRB k + 2 else 364)) [.n (if k < 8 then vsRB k + 3 else 365)])
+    .hint (.limbs (.n (if k < 8 then vsRB k + 2 else 367)) [.n (if k < 8 then vsRB k + 3 else 368)])
 
 /-- **`verify_sub`'s node's valuation**: the oracle's at some frame pointer, words and callees' results
 satisfying their `Out`s, on a memory holding the frame runs and the own buffers. -/

@@ -19,9 +19,8 @@ A *partial point* (`Partial R`) fixes some coordinates and leaves the others fre
 completion of the fixed coordinates by a cube point: the restriction of the extension to the
 fixed coordinates is identically zero as a polynomial in the free ones. On the empty partial
 point this says the table is zero (`restrictedZero_empty_iff`); with every coordinate fixed it
-says the extension vanishes at the point (`restrictedZero_of_all`). Partial points are built by
-placing a vector at an offset (`Partial.ofVector`) and putting two side by side
-(`Partial.or`).
+says the extension vanishes at the point (`restrictedZero_of_all`). A partial point is built by
+placing a vector at an offset (`Partial.ofVector`).
 
 The one fact a proof system uses: a table that is not zero on a partial point is zero on it with
 one more coordinate fixed for at most one value of that coordinate
@@ -48,10 +47,6 @@ free. -/
 def Partial.ofVector (off : ℕ) {k : ℕ} (v : Vector R k) : Partial R :=
   fun i ↦ if h : off ≤ i ∧ i < off + k then some (v[i - off]'(by omega)) else none
 
-/-- Two partial points side by side: a coordinate the first fixes, at its value; otherwise the
-second's. -/
-def Partial.or (σ τ : Partial R) : Partial R := fun i ↦ (σ i).or (τ i)
-
 /-- The empty vector fixes nothing. -/
 theorem Partial.ofVector_zero (off : ℕ) (v : Vector R 0) :
     Partial.ofVector off v = Partial.empty := by
@@ -73,19 +68,6 @@ theorem Partial.ofVector_push (off : ℕ) {k : ℕ} (v : Vector R k) (c : R) :
     · omega
     · omega
     · rfl
-
-/-- Nothing beside a partial point is the partial point. -/
-theorem Partial.empty_or (τ : Partial R) : Partial.empty.or τ = τ := rfl
-
-/-- A coordinate fixed in the first of two partial points side by side is fixed in both. -/
-theorem Partial.update_or (σ τ : Partial R) (i : ℕ) (c : R) :
-    Partial.or (Function.update σ i (some c)) τ = Function.update (σ.or τ) i (some c) := by
-  funext j
-  by_cases hj : j = i
-  · subst hj
-    simp [Partial.or]
-  · simp [Partial.or, Function.update_of_ne hj]
-
 
 variable [CommRing R]
 

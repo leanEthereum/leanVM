@@ -2,8 +2,7 @@
   LeanVMTests.Protocol.Toy
 
   The toy instance: one table of width three and height two on a stack of height eight, with one
-  constraint, one push, one boundary pull, one count column and one public line. Every phase is
-  tested on it.
+  push, one boundary pull, one count column and one public line. Every phase is tested on it.
 -/
 
 module
@@ -17,8 +16,8 @@ import Mathlib.Algebra.MvPolynomial.CommRing
 # The toy instance
 
 One table of width 3 and height 2 on a stack of height 8: column `i` at cells `2i, 2i + 1`, cells
-6 and 7 padding. Column 2 must be Boolean, and it is the public line: its cell 0 is the public
-statement, its cell 1 is `0`, and its value on the line is sent. The table pushes `(0, X₀, 0, …)`
+6 and 7 padding. Column 2 is the public line: its cell 0 is the public statement, its cell 1 is
+`0`, and its value on the line is sent. The table pushes `(0, X₀, 0, …)`
 on every row, slot 0 its constant domain separator, and one boundary block pulls
 `(0, [1, 1], 0, …)`, the known column `[1, 1]` in slot 1, so the bus balances exactly when
 column 0 is `[1, 1]` in some order; column 1 is a count column; there is no Keccak region and no derived column;
@@ -70,17 +69,6 @@ def layout : Layout 3 Col (fun _ ↦ 1) where
   extend := extend
   read_eval := read_eval
 
-/-- The one constraint: column 2 is Boolean. -/
-def constraint : CMvPolynomial 3 K := CMvPolynomial.X 2 * CMvPolynomial.X 2 - CMvPolynomial.X 2
-
-/-- The constraint has total degree at most two, through Mathlib's degree lemmas. -/
-private theorem constraint_totalDegree : constraint.totalDegree ≤ 2 := by
-  rw [totalDegree_equiv (S := K), constraint]
-  erw [CPoly.map_sub]
-  rw [CPoly.map_mul, CMvPolynomial.fromCMvPolynomial_X]
-  exact (MvPolynomial.totalDegree_sub _ _).trans
-    (max_le ((MvPolynomial.totalDegree_mul _ _).trans (by simp)) (by simp))
-
 /-- The one flush: `(0, X₀, 0, …)`, pushed; slot 0, the domain separator, is constant. -/
 def flush : Side × Vector (CMvPolynomial 3 K) 16 :=
   (.push, Vector.ofFn fun k ↦ if k.val = 1 then CMvPolynomial.X 0 else 0)
@@ -103,11 +91,8 @@ def boundary : BoundaryBlock shape where
 abbrev toy : M3Instance where
   toShape := shape
   Stmt := K
-  constraints := fun _ ↦ [constraint]
   flushes := fun _ ↦ [flush]
   d := 2
-  constraints_degree := fun _ C h ↦ by
-    rw [List.mem_singleton.mp h]; exact constraint_totalDegree
   flushes_degree := fun _ f h k ↦ by
     rw [List.mem_singleton.mp h]; exact (flush_totalDegree k).trans (by decide)
   counts := fun _ ↦ [1]

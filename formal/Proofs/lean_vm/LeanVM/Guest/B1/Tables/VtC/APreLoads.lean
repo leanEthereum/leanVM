@@ -16,9 +16,9 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 # The prefix's loads
 
 `vtEvA_load`: a load of `vtEvA` is a statement of `vtPreA` (no `ite` branch loads). `vtP_loadsB`: the loads of
-statements `743 ..< 1638` go through `vtBufsBIdx`'s pointers below their lengths (the kernel). `vt_prefix_loads`:
+statements `block_index_mle ..< bfs0@1` go through `vtBufsBIdx`'s pointers below their lengths (the kernel). `vt_prefix_loads`:
 on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `bfs0@1`, every load of
-`vtEvA` reads inside `linP`: statements `0 ..< 743` by `vtS_loads`, the others by `vtP_loadsB`.
+`vtEvA` reads inside `linP`: statements `0 ..< block_index_mle` by `vtS_loads`, the others by `vtP_loadsB`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -65,19 +65,24 @@ theorem flatIte_load : ∀ {pre : List Stmt}, pre.all noLoadIte = true → ∀ {
       · exact List.mem_cons_of_mem _ (flatIte_load hn.2 (List.mem_map_of_mem ht))
 
 theorem vtEvA_load {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vtEvA) :
-    Stmt.atom (.load d p off) ∈ (vtPre.drop 0).take (743 + 957) := by
+    Stmt.atom (.load d p off) ∈ (vtPre.drop 0).take (pos% «verify_tables» "bfs0@1") := by
   have hn : vtPreA.all noLoadIte = true := by
     rw [vtPreA]
     exact List.all_eq_true.mpr fun s hs ↦ List.all_eq_true.mp vt_noLoadIte s (List.mem_of_mem_take hs)
-  rw [List.drop_zero, show 743 + 957 = 1700 from rfl]
+  rw [List.drop_zero]
   exact flatIte_load hn h
 
-theorem vtP_loads_checkB : ((vtPre.drop 743).take 957).all (fun s ↦ match s with
-    | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
-    | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
+theorem vtP_loads_checkB :
+    ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take
+      (span% «verify_tables» "block_index_mle" "bfs0@1")).all
+      (fun s ↦ match s with
+        | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
+        | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
 
-/-- **The loads of statements `743 ..< 1700` go through `vtBufsBIdx`.** -/
-theorem vtP_loadsB (σ : Val) : LoadsInBuf σ (vtBufsB σ) ((vtPre.drop 743).take 957) := by
+/-- **The loads of statements `block_index_mle ..< bfs0@1` go through `vtBufsBIdx`.** -/
+theorem vtP_loadsB (σ : Val) :
+    LoadsInBuf σ (vtBufsB σ) ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take
+      (span% «verify_tables» "block_index_mle" "bfs0@1")) := by
   intro d p off hm
   have := List.all_eq_true.mp vtP_loads_checkB _ hm
   simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this
@@ -98,7 +103,7 @@ set_option maxRecDepth 100000 in
 /-- **The prefix's loads read what it reads.** -/
 theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) {κ : ℕ} (hκ : 14 ≤ κ)
     (h : H.Ok) (hs : VtShape H) (S₀ : KeccakState) (fp : ℕ) {rd : Reader} {w : ℕ → E} (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "bfs0@1"), w i = vtWb H cert fs fp i) :
     ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA → ∃ i,
       (vtσ rd w (H.args B) p).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL (H.linP B fs S₀ fp) i := by
   have hl : (H.args B).length = 17 := rfl
@@ -112,7 +117,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   have hx5 := h.hx5
   have hbcW := h.hbcW
   -- the allocations through the oracle
-  have own : ∀ {j v n : ℕ}, j < 125 → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
+  have own : ∀ {j v n : ℕ}, j < 126 → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
       ∃ q' ∈ bufs, q'.1 = w v ∧ n ≤ q'.2 := fun {j v n} hj hv hn ↦ by
     rw [← hv, hw _ (vtAllocVars_lt j hj), vtWo_alloc H cert fs fp (by omega)]
     exact mem _ (vt_linP_ownMem (by omega) (by omega)) n hn
@@ -133,7 +138,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     intro j hj
     rw [VtHonest.ownW0_head H B hj]
     interval_cases j <;> simp [vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW]
-  -- statements `0 ..< 743`
+  -- statements `0 ..< block_index_mle`
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp hκ ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩
     hlow hm hw
   have hτ33 : ∀ t < 6, H.τ t < 33 := fun t ht ↦ Nat.lt_trans (hτ31 t ht) (by norm_num)
@@ -168,10 +173,10 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
          exact ⟨q', h1, by rw [h2, a28], h3⟩)
       | (obtain ⟨q', h1, h2, h3⟩ := own (j := 3) (n := 24) (by norm_num) (a03 3 (by norm_num)) (ownG 3 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a29], h3⟩)
-  -- statements `743 ..< 1700`
+  -- statements `block_index_mle ..< bfs0@1`
   have e787 : vtσ rd w (H.args B) (.n
       (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl 743 (k := 165) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 167) (by decide +kernel)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_) (vtP_loadsB (vtσ rd w (H.args B)))
   rotate_left
   · simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -187,7 +192,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.pool, H.poolW) (by simp [VtHonest.linL])) 5
         (by simp [VtHonest.poolW, hx5])
       exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
-    · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 165) (by norm_num) a17
+    · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 167) (by norm_num) a17
         (by rw [VtHonest.ownW0_mid H B (k := 1) (by norm_num)]; simp [vtIdxBufW])
       exact ⟨q', h1, by rw [h2, e787], h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.leaves, H.values) (by simp [VtHonest.linL])) 3 (by simp only; omega)
@@ -196,7 +201,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
         (by simp [VtHonest.slots, bcSlots, busBits])
       exact ⟨q', h1, by rw [h2, p 15 (by norm_num)]; rfl, h3⟩
   intro d p' off hld
-  have hall := forall_slice_join (a := 0) (l1 := 743) (l2 := 957)
+  have hall := forall_slice_join (a := 0) (l1 := (pos% «verify_tables» "block_index_mle")) (l2 := (span% «verify_tables» "block_index_mle" "bfs0@1"))
     (P := fun s ↦ ∀ d p' off, s = .atom (.load d p' off) → InBuf (vtσ rd w (H.args B)) bufs p' off)
     (fun s hs d p' off e ↦ LS d p' off (e ▸ hs)) (fun s hs d p' off e ↦ LB d p' off (e ▸ hs))
   exact inBuf_regionL (hall _ (vtEvA_load hld) d p' off rfl)

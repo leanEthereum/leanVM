@@ -142,7 +142,7 @@ end LeanVM.Guest.B1.Tables
 `VtBases`: the state run `fs0` points at and the caller's buffers' addresses (the cursor, `zeta`, `dims_g`,
 `table_rows`, `g_squares` (the exponent table), `fp_w`, `claim_pool`, `chi`, `idxc_tab`,
 `gkr_leaves`, `bc_point`, `stream`). `VtHonest.args`: the 17
-arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 129 allocations' values,
+arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 130 allocations' values,
 in order (`vt_allocs`, by the kernel); `VtHonest.sizes`, `VtHonest.ownW tr`: their sizes and honest words, the
 round records naming the sponge states by `tr`.
 -/
@@ -237,12 +237,12 @@ def vtAllocVars : List ℕ :=
     val% «verify_tables» "group_order"] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
     [val% «verify_tables» "zeta1", val% «verify_tables» "block_index_mle"] ++
     (List.range 3).map (fun b ↦ vtFwW b + 6) ++
-    (List.range 55).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
+    (List.range 56).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
     (List.range 49).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++
     [val% «verify_tables» "zc_rounds", val% «verify_tables» "zc_cprod", val% «verify_tables» "zc_rk",
       val% «verify_tables» "zc_peq"]
 
-theorem vtAllocVars_length : vtAllocVars.length = 129 := by decide +kernel
+theorem vtAllocVars_length : vtAllocVars.length = 130 := by decide +kernel
 
 /-- **The allocations, by the kernel.** -/
 theorem vt_allocs : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
@@ -312,7 +312,7 @@ def shW : List (List E) := (List.range 6).flatMap fun t ↦ [vtShEqW H.point H.�
 
 /-- The own buffers' sizes, in allocation order. -/
 def sizes : List ℕ :=
-  [24, 24, 24, 24] ++ H.shSizes ++ [H.μ, 165, 34, 34, 34] ++ List.replicate 104 9 ++
+  [24, 24, 24, 24] ++ H.shSizes ++ [H.μ, 167, 34, 34, 34] ++ List.replicate 105 9 ++
     [105, 35, 34, 35]
 
 /-- **The own buffers' honest words**, in allocation order, the round records naming the sponge
@@ -321,7 +321,7 @@ noncomputable def ownW (tr : ℕ → E) : List (List E) :=
   [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ] ++ H.shW ++
     [H.point.map (1 + ·), vtIdxBufW H.point H.lm] ++
     (List.range 3).map (fun b ↦ offBits (H.offP.getD b 0)) ++
-    (List.range 55).map (fun i ↦ offDigits (H.offP.getD (3 + i) 0)
+    (List.range 56).map (fun i ↦ offDigits (H.offP.getD (3 + i) 0)
       (H.τ (vtPushSel.getD i default).2.2.2.1)) ++
     (List.range 49).map (fun i ↦ offDigits (H.offC.getD i 0)
       (H.τ (vtCountSel.getD i default).2.2.2.1)) ++

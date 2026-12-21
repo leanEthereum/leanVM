@@ -25,8 +25,8 @@ import LeanVM.Guest.Data.Consts
 # The callees
 
 On the own buffers' first words `bs` (allocation order, `vb bs i`), the exponent tables at `sqE`
-(`vsExpLin`, the window tables at `sqE + winTabAt`) and the frame runs `a` (`frameAddr`s `.n 360`,
-`.n 655`, `.n 2110`: the states `squeeze_point_from`, `verify_bus_gkr` and `open_stacked` start
+(`vsExpLin`, the window tables at `sqE + winTabAt`) and the frame runs `a` (`frameAddr`s `.n 363`,
+`.n 658`, `.n 2113`: the states `squeeze_point_from`, `verify_bus_gkr` and `open_stacked` start
 from), the callees in call order:
 
 0, 1. `g_power_of_word` on the rate's and the memory's log's words;

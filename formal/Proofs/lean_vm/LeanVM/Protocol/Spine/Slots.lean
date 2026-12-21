@@ -60,7 +60,7 @@ same challenges:
 
 * the bus (`busSlot`, `busErrors`): `(α, β)` at `2^{μ_bus}/|E|`, the roots at no error, the
   grand-product argument at its errors from the unit `1/|E|`, the boundary values at no error;
-* the table sumcheck (`tableSlot`): `ξ` at `(B + 2)/|E|`, the `τ_max` rounds of
+* the table sumcheck (`tableSlot`): `ξ` at `2/|E|`, the `τ_max` rounds of
   degree `3` at `3/|E|` each, the final values at no error;
 * the public input (`pubSlot`, `pubErrors`): the challenge `r` at `1/|E|`, then the values of
   the lines marked `sent`.

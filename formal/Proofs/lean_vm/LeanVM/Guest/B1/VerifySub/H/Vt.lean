@@ -127,11 +127,11 @@ theorem zip_chunks {α : Type} : ∀ (rows : List (Table × α)) (ys : List E),
     · simp only [List.map_cons, chunks, List.zip_cons_cons, ih3]
 
 /-- **The table loop runs on every evaluations' words.** -/
-theorem tableTerms_any (cp fp point : List E) (hs : List ℕ) (fs : List (List Form)) (ws : List E)
+theorem tableTerms_any (fp point : List E) (hs : List ℕ) (fs : List (List Form)) (ws : List E)
     (h1 : 6 ≤ hs.length) (h2 : 6 ≤ fs.length) (h3 : 6 ≤ ws.length) (u : Fs) (ys : List E)
     (hy : ys.length = vtNW) :
     ∃ (b : E × List ColumnClaim) (v : Fs),
-      RunsTo (tableTermsClaims cp fp point (List.zip tables (List.zip hs (List.zip fs ws))) 0 0 [])
+      RunsTo (tableTermsClaims fp point (List.zip tables (List.zip hs (List.zip fs ws))) 0 [])
         u ys b v := by
   have hr : (List.zip tables (List.zip hs (List.zip fs ws))).map (·.1) = tables :=
     List.map_fst_zip (by simp only [List.length_zip]; show 6 ≤ min _ _; omega)
@@ -139,7 +139,7 @@ theorem tableTerms_any (cp fp point : List E) (hs : List ℕ) (fs : List (List F
     conv_rhs => rw [← hr, List.map_map]
     rfl
   obtain ⟨hl, hf, hm⟩ := zip_chunks (List.zip tables (List.zip hs (List.zip fs ws))) ys (by rw [hw]; exact hy)
-  have h := vt_runsTo_tableTerms cp fp point _ 0 0 [] u hl
+  have h := vt_runsTo_tableTerms fp point _ 0 [] u hl
   rw [hm, hf] at h
   exact ⟨_, _, h⟩
 
@@ -257,10 +257,10 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
     exact (vt_forms3_shape bc lm hr weights beta point xm mf bf sh (values.getD 0 0)
       (values.getD 1 0) (values.getD 2 0)).1
   have h6 : L.tableLogHeights.length = 6 := by rw [hhL]; exact vt_tableHeightsOf_length hr
-  obtain ⟨l219, -⟩ := runsG_total n1 (tcar_self _ _) (k := vtNW) fun ys hy ↦ tableTerms_any _ _ _ _ _ _
+  obtain ⟨l219, -⟩ := runsG_total n1 (tcar_self _ _) (k := vtNW) fun ys hy ↦ tableTerms_any _ _ _ _ _
     (by rw [h6]) (by rw [hf]) (by rw [LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, h6])
     _ ys hy
-  obtain ⟨-, -, eg4⟩ := runsG_on n1 (tableTerms_any _ _ _ _ _ _
+  obtain ⟨-, -, eg4⟩ := runsG_on n1 (tableTerms_any _ _ _ _ _
     (by rw [h6]) (by rw [hf]) (by rw [LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, h6])
     _ x1 l219).choose_spec.choose_spec (tcar_self _ _)
   subst eg4

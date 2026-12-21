@@ -81,8 +81,8 @@ structure VsVals (r : Ref) (σ : Core.Val) : Type where
   hroomT : gG + 115 + Tables.nColEvals ≤ 8192
   hroomK : gT + vkWords (hs.getD 5 0) ≤ 8192
   hroom : gK + 208 ≤ 8192
-  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6,
-    661, 662, 660, 697, 25].map fun i ↦ σ (.n i))
+  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([661, 662, 0, 1, 317, 316, 119, 26, 4, 401, 657, 6,
+    664, 665, 663, 700, 25].map fun i ↦ σ (.n i))
 
 end
 
@@ -117,10 +117,10 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   obtain ⟨chis, hbpR, hgmu, hchi, hgzc, hle, -, hcol, hpts⟩ := F.hctx
   have hbusL : F.bus.point.length = VerifySub.busDepth (Tables.layoutOf bc F.logMem F.rowsN) :=
     Value.gen_pow_inj (by have := VerifySub.mem_size_le (by omega) r.img hbpR; omega)
-      (by have := F.hdep34; omega) (hgmu.symm.trans F.h313)
+      (by have := F.hdep34; omega) (hgmu.symm.trans F.h316)
   -- the virtual columns' claims
-  have hall := VerifySub.allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 701)⟩)
-    (VerifySub.layoutOf_ok bc F.logMem F.hrowsL) F.pi F.weights (σ (.n 654)) F.r.2.1 F.r.2.2
+  have hall := VerifySub.allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 704)⟩)
+    (VerifySub.layoutOf_ok bc F.logMem F.hrowsL) F.pi F.weights (σ (.n 657)) F.r.2.1 F.r.2.2
   obtain ⟨row, hvirt⟩ := VerifySub.RunsTo.allRet F.hT (sp := ⟨F.S3, [], none⟩) ⟨rfl, rfl, rfl⟩ hall
   have hpts' : ∀ j (p : List E), (F.claims.map (·.point))[j]? = some p →
       (j < Tables.nPooled →
@@ -143,28 +143,28 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   have hτ9 : 9 ≤ τ := VerifySub.tau_ge F.hrowsL
   have hτ28 : τ ≤ 28 := by have := F.hτ24; omega
   -- the point-copy loop: the table's point, cut to `τ`, at `rho`
-  have hrho : ReadsAt r.img.read (σ (.n 707)) (chis.take τ) := by
-    have hne : σ (.n 709) ≠ 0 := by
-      rw [F.h709, F.h704]; exact VerifySub.vs_one_add_gpow_ne (by omega) (by omega)
+  have hrho : ReadsAt r.img.read (σ (.n 710)) (chis.take τ) := by
+    have hne : σ (.n 712) ≠ 0 := by
+      rw [F.h712, F.h707]; exact VerifySub.vs_one_add_gpow_ne (by omega) (by omega)
     have hc := Res.KidRel.rel (F.hloop hne)
-    simp only [List.map_cons, List.map_nil, F.h710, F.h704] at hc
+    simp only [List.map_cons, List.map_nil, F.h713, F.h707] at hc
     exact VerifySub.rho_reads hτc hchi (VerifySub.rho_loop (by omega) (by omega) hc)
   -- `keccak_claims`, then `verify_keccak`
   have hK := hcs.kc _ _ (Res.KidRel.rel F.hkcc)
   simp only [List.map_cons, List.map_nil] at hK
   obtain ⟨cs, es, S5, t5, hcsL, hesL, hwts, -, ht5, hretC⟩ :=
-    hK F.S4 F.ht698.ptrOf (VerifySub.vsOuts F.claims) (VerifySub.vsIns F.claims) (by simp) (by simp)
-      (by rw [F.h713]; exact hwords)
+    hK F.S4 F.ht701.ptrOf (VerifySub.vsOuts F.claims) (VerifySub.vsIns F.claims) (by simp) (by simp)
+      (by rw [F.h716]; exact hwords)
   simp only [List.cons.injEq, and_true] at hretC
-  obtain ⟨e714, -, -⟩ := hretC
+  obtain ⟨e717, -, -⟩ := hretC
   obtain ⟨hcsR, hesR⟩ := readsAt_append.1 hwts
   have hV := hcs.vk _ _ (Res.KidRel.rel F.hvkc)
   simp only [List.map_cons, List.map_nil] at hV
   obtain ⟨xsK, _, _, _, _, -, hrunK, -, -, -, -, -, -, hretK⟩ :=
-    hV S5 (by rw [e714]; exact ht5) τ (chis.take τ) cs es hτ9 hτ28 F.h704 (by rw [List.length_take]; omega) hrho
+    hV S5 (by rw [e717]; exact ht5) τ (chis.take τ) cs es hτ9 hτ28 F.h707 (by rw [List.length_take]; omega) hrho
       hcsL hcsR hesL (by rw [← hcsL]; exact hesR)
   simp only [List.cons.injEq, and_true] at hretK
-  obtain ⟨-, e718, -⟩ := hretK
+  obtain ⟨-, e721, -⟩ := hretK
   obtain ⟨hlK, -⟩ := runsTo_reads (Child.reads_verifyKeccak _ _ _ _
     (by rw [List.length_take]; omega) (by omega)) hrunK (sp := ⟨S5, [], none⟩) ⟨rfl, rfl, rfl⟩
   -- the room
@@ -182,8 +182,8 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     gK := 11 + F.xsG.length + F.xsT.length + xsK.length,
     hsL := VerifySub.tableHeights_length F.hrowsL, hs31 := F.hh31, hτ9 := hτ9, hτ24 := F.hτ24,
     hlm1 := F.hm1, hlm30 := F.hm30,
-    hdims := F.hdims, hτg := F.h704, hsl20 := F.hst20, hsl30 := F.hst30, hsize := F.h338,
-    hgmv := F.h336, hd20 := F.hdep20, hd34 := F.hdep34, hmu := F.h313, hτn := hτc,
+    hdims := F.hdims, hτg := F.h707, hsl20 := F.hst20, hsl30 := F.hst30, hsize := F.h341,
+    hgmv := F.h339, hd20 := F.hdep20, hd34 := F.hdep34, hmu := F.h316, hτn := hτc,
     hnd := by rw [← hbusL]; exact hle,
     hzc := hgzc,
     hc2 := ?_, hc3 := ?_, hc4 := ?_,
@@ -192,13 +192,13 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
       show 11 + F.xsG.length + F.xsT.length + vkWords τ ≤ 8192
       omega, hroom := by omega,
     hTP := ⟨_, _, _, _, _, F.hTP⟩ }⟩
-  · show σ (.n 659) = σ (.n 25) * _
-    rw [F.h659, F.h657, mul_assoc, ← pow_add]
-  · show σ (.n 699) = σ (.n 25) * _
-    rw [F.h699, F.h659, F.h657]
+  · show σ (.n 662) = σ (.n 25) * _
+    rw [F.h662, F.h660, mul_assoc, ← pow_add]
+  · show σ (.n 702) = σ (.n 25) * _
+    rw [F.h702, F.h662, F.h660]
     simp only [mul_assoc, ← pow_add, Nat.add_assoc]
-  · show σ (.n 718) = σ (.n 25) * _
-    rw [e718, F.h699, F.h659, F.h657]
+  · show σ (.n 721) = σ (.n 25) * _
+    rw [e721, F.h702, F.h662, F.h660]
     simp only [mul_assoc, ← pow_add, Nat.add_assoc]
 
 end

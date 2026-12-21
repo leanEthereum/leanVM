@@ -31,19 +31,18 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Derives a key over the leaf indices {@code first} to {@code last} only, both included, for
-     * testnets and custom setups: its public key is not the specification's, so keep the range with
-     * the seed. Throws {@link LeanPqException} if the range is empty, and
-     * {@link IllegalArgumentException} if an endpoint does not fit an unsigned 32-bit integer.
+     * A key with the leaf indices 0 to 2^b - 1 only, for testnets. Never use one seed with two
+     * values of {@code b}. Throws
+     * {@link LeanPqException} if {@code b} is above 32, and {@link IllegalArgumentException} if it
+     * does not fit an unsigned 32-bit integer.
      */
-    public static XmssSecretKey fromSeedPruned(byte[] seed, long first, long last) {
-        return new XmssSecretKey(Native.xmssFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), first, last));
+    public static XmssSecretKey fromSeedPruned(byte[] seed, long b) {
+        return new XmssSecretKey(Native.xmssFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), b));
     }
 
     /**
-     * Builds the specification's key from its 32-byte seed, which is all {@link #toBytes()} holds: a
-     * pruned key is restored by {@link #fromSeedPruned} with its range, or from its cache. As slow as
-     * {@link #generate()}.
+     * Builds the full key from its 32-byte seed. As slow as {@link #generate()}. Restore a pruned
+     * key with {@link #fromSeedPruned} or from its cache.
      */
     public static XmssSecretKey fromBytes(byte[] bytes) {
         return new XmssSecretKey(Native.xmssFromBytes(Objects.requireNonNull(bytes, "bytes")));
@@ -68,7 +67,7 @@ public final class XmssSecretKey implements AutoCloseable {
 
     /**
      * Returns the key's cache, without any secret: its range, then the lowest level of its tree it
-     * stores (80 MiB for the specification's key).
+     * stores (80 MiB for the full key).
      */
     public byte[] cacheToBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
@@ -83,14 +82,14 @@ public final class XmssSecretKey implements AutoCloseable {
         }
     }
 
-    /** Returns the first leaf index the key signs at: 0 unless pruned. */
+    /** Returns the first leaf index the key signs at: always 0. */
     public long firstLeafIndex() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.xmssLeafIndices(borrowed.pointer())[0];
         }
     }
 
-    /** Returns the last leaf index the key signs at: 2^32 - 1 unless pruned. */
+    /** Returns the last leaf index the key signs at: 2^b - 1. */
     public long lastLeafIndex() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.xmssLeafIndices(borrowed.pointer())[1];

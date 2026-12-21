@@ -165,15 +165,12 @@ BYTECODE_COLS = BYTECODE_COLS_PLACEHOLDER
 LOG2_BYTECODE_COLS = LOG2_BYTECODE_COLS_PLACEHOLDER
 
 # ------------------------------------------------------------- the six tables
-# The table sumcheck's batch carries EVERY column of a table, because its bus forms
-# read the flushed ones and its constraint the rest; TABLE_COLS_CAP caps the
+# The table sumcheck's batch carries EVERY column of a table; TABLE_COLS_CAP caps the
 # evaluation frame. The prover sends all TABLE_WIDTHS[t] of them, from TABLE_COL_BASE[t]
-# among every table's. ETA_OFFSET[t] starts table t's disjoint range of zc_xi
-# powers; the bus forms take ETA_FORM_BASE + tree, the SAME N_GKR_TREES powers for
-# every table, and that sharing is what makes the batch's target derivable from the
-# trees' leaf claims. FLOORS[t] is the table's least log height (the Keccak reduction
-# is sized for at least one block of 2^9 steps).
-TABLE_JUMP = 4
+# among every table's. The bus forms take one power of zc_xi per tree, the SAME
+# N_GKR_TREES powers for every table, and that sharing is what makes the batch's target
+# derivable from the trees' leaf claims. FLOORS[t] is the table's least log height (the
+# Keccak reduction is sized for at least one block of 2^9 steps).
 TABLE_KECCAK = 5
 N_TABLES = N_TABLES_PLACEHOLDER
 FLOORS = FLOORS_PLACEHOLDER
@@ -181,9 +178,6 @@ TABLE_WIDTHS = TABLE_WIDTHS_PLACEHOLDER
 TABLE_COL_BASE = TABLE_COL_BASE_PLACEHOLDER  # a table's first evaluation among all of them
 N_COL_EVALS = N_COL_EVALS_PLACEHOLDER
 TABLE_COLS_CAP = TABLE_COLS_CAP_PLACEHOLDER
-ETA_OFFSET = ETA_OFFSET_PLACEHOLDER
-ETA_FORM_BASE = ETA_FORM_BASE_PLACEHOLDER
-N_ETA_POWS = N_ETA_POWS_PLACEHOLDER
 
 # ------------------------------------------------- Keccak, by GKR over its rounds
 # q_keccak holds a step's state every KECCAK_DEPTH rounds but its output, a lane per
@@ -951,7 +945,7 @@ def grind_check(lane, tabs, nbits: Const):
     # 0 < nbits < 64). That lane is rebuilt from windows of its bits at and above nbits
     # only, which IS the claim. The windows are WIN_TAB_BITS wide but the top one, each
     # range checked and read as its bit pattern, then joined by Horner in x, which is GEN:
-    # no shift leaves the limb. The honest prover searches the u64 nonces while
+    # no shift leaves the limb. The honest prover searches the smallest nonces while
     # verification permits the full field: each candidate still costs one permutation and
     # passes with probability 2^-nbits.
     n_win = (BASE_FIELD_BITS - nbits + WIN_TAB_BITS - 1) // WIN_TAB_BITS
@@ -2757,12 +2751,11 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
     claim_idx = N_BUS_CLAIMS  # the table and public-input claims follow the deduped bus claims
 
     # ---- ONE table sumcheck for all six tables ----
-    # Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, each table folding its own
-    # identities with a DISJOINT range of its powers (ETA_OFFSET[t]); one shared
+    # Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, a power per tree; one shared
     # point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST
     # variable first, so a 2^tau table sits out the first n - tau and joins carrying
     # the challenges it sat out, weighing cprod[n - tau] * peq[tau] where peq[tau] =
-    # eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside constraint_eval.
+    # eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside table_eval.
     #
     # g^n is hinted, then pinned exactly: the range-checked division slacks force it
     # to dominate every certified tau and the product identity forces it to BE one.
@@ -2773,24 +2766,24 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
         assert log(g_zc_n / tau_g) < COUNT_BITS
         zc_is_a_tau *= g_zc_n + tau_g
     assert zc_is_a_tau == 0
-    # n <= mu, the `Error::Truncated` of constraints.rs. Every table pushes at
-    # kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and
-    # zeta only holds mu coords: unwritten heap there is prover-chosen.
+    # n <= mu. Every table pushes at kappa = tau, so it holds structurally, but
+    # zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap
+    # there is prover-chosen.
     assert log(g_bus_mu / g_zc_n) < COUNT_BITS
     # xi, the bytecode value waiting.
     sp, zc_xi = squeeze(sp, rate, 1)
-    zc_xi_pows = StackBuf(N_ETA_POWS)
+    zc_xi_pows = StackBuf(N_GKR_TREES)
     zc_xi_pows[0] = 1
-    for k in unroll(1, N_ETA_POWS):
+    for k in unroll(1, N_GKR_TREES):
         zc_xi_pows[k] = zc_xi_pows[k - 1] * zc_xi
-    # The eq point is the bus GKR's zeta, NOT a fresh one, which is what lets the
-    # batch settle the bus forms alongside the constraints. It is also why no target
-    # is read: what the three sides' tables owe, each in its own shared power of
-    # zc_xi, IS the sum the batch must reach, and zc_xi is squeezed after those
-    # totals are fixed, so hitting one number forces all three side equations.
+    # The eq point is the bus GKR's zeta, at which the bus forms' sums are what the
+    # tables owe the bus. No target is read: what the three sides' tables owe, each
+    # in its own shared power of zc_xi, IS the sum the batch must reach, and zc_xi
+    # is squeezed after those totals are fixed, so hitting one number forces all
+    # three side equations.
     bus_target = 0
     for sd in unroll(0, N_GKR_SIDES):
-        bus_target += zc_xi_pows[ETA_FORM_BASE + sd] * bus_table_total[sd]
+        bus_target += zc_xi_pows[sd] * bus_table_total[sd]
     # n vanilla sumcheck rounds: the round polynomial arrives whole, so a round is
     # `h(0) + h(1) == claim` and a fold, with no eq to reapply. The tables still
     # waiting ride inside h, so nothing here is indexed by height; the heights enter
@@ -2821,7 +2814,7 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
     zc_peq = HeapBuf(SIZE_BITS + 1)
     # chi[i]: the variable round n - 1 - i binds, written in the order chi is read
     eq_prefix_chain_rev(zc_peq, chi, zc_rk, zeta1, g_zc_n)
-    # Per table: every committed column's evaluation (pooled), its AIR constraint
+    # Per table: every committed column's evaluation (pooled), its bus forms
     # at its own reduced point chi[..tau_t], weighted into the batch's final claim.
     air_acc = 0
     # The column evaluations stay where the stream holds them, N_COL_EVALS
@@ -2839,20 +2832,7 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
             e, cursor = fs_next(rate, pos % 4, cursor)
             col_evals[pos - TABLE_COL_BASE[t]] = e
             claim_idx += 1
-        # The table's AIR constraint at the final point (col_evals is indexed by
-        # local column index; the formulas mirror tables.rs Table::constraint). Every
-        # value relation rides the bus as a degree-2 coordinate, so only JUMP's
-        # is-nonzero indicator has identities of its own.
-        constraint_eval = 0
-        if t == TABLE_JUMP:
-            # `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read
-            # carrying literal zeros above the low limb, so both identities are
-            # single-lane (tables.rs JumpTable::constraint). Local columns: v_cond at 5, w at
-            # 12, the indicator b at 13.
-            c = col_evals[5]
-            b = col_evals[13]
-            constraint_eval = zc_xi_pows[ETA_OFFSET[t] + 0] * (b + c * col_evals[12])
-            constraint_eval += zc_xi_pows[ETA_OFFSET[t] + 1] * (c * (b + 1))
+        table_eval = 0
         # The table's bus coordinates, evaluated at the SAME column evaluations, each
         # the sum of its terms over this table's column evaluations (a product term, an
         # address or an arithmetic result, is degree 2, which the batch's round
@@ -2908,8 +2888,8 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
                 push_form = form
             if const(sd == PULL_SIDE):
                 form = push_form + form
-            constraint_eval += zc_xi_pows[ETA_FORM_BASE + sd] * form
-        air_acc += zc_cprod[g_zc_n / tau_g] * zc_peq[tau_g] * constraint_eval  # cprod[n - tau] * peq[tau]
+            table_eval += zc_xi_pows[sd] * form
+        air_acc += zc_cprod[g_zc_n / tau_g] * zc_peq[tau_g] * table_eval  # cprod[n - tau] * peq[tau]
     assert air_acc == claim
 
     # ---- public-input binding claim: one per MEM limb, read off no stream ----
@@ -3979,7 +3959,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     # hashes than a challenge per claim, and none for the values themselves,
     # `fs_next` having bound every one it read and the public-input ones deriving
     # from the seeded statement and rm, so `lam_cl` already depends on all of
-    # them. Disjoint power ranges, as for the zc_xi-powers above:
+    # them. Disjoint power ranges:
     # the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK
     # virtual columns' claims, which the Keccak reduction consumed), and the OOD claim
     # the power after the pool's last.

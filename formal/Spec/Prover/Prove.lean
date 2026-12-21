@@ -11,14 +11,14 @@ public import Spec.Prover.Whir
 /-!
 # The honest prover
 
-`LeanVM.Prover.prove F prog input t ρ fuel`: leanVM's honest prover over the permutation `F` in any
+`LeanVM.Prover.prove F prog input t ρ`: leanVM's honest prover over the permutation `F` in any
 monad, Keccak-256 the sponge over `F`. With Keccak-f[1600] in `Id` it is the executable
 (`lake exe leanvm-prove`); with the model's permutation (`Rpm.queryPermutation`) it is the
 prover the completeness statements name.
 
 It computes the witness from the trace (`witness?`: one run of the program) and runs the honest
 script, one executable prover per phase of `verifyExecution`, against the verifier's own program
-(`runScript`). Its only search is the proof-of-work nonce search, bounded by `fuel`; nothing
+(`runScript`). Its only search is the proof-of-work nonce search, bounded by `grindTries`; nothing
 branches on a permutation answer except through the challenges the verifier's program samples.
 -/
 
@@ -61,10 +61,10 @@ def honestScript (W : Witness) (ρ : Nat) (publicInput : Digest256) : Script Uni
     (r.claim layout :: claims.map (ClaimDesc.column layout) ++ [.ood ood.1 ood.2])
 
 /-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
-`2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
+`2^-ρ`, trying `grindTries` nonces per proof of work; `none` for a trace that is no valid execution
 within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
 def prove {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) (prog : LeanIsaProgram)
-    (input : PublicInput) (t : Execution prog) (ρ fuel : Nat) : m (Option Proof) :=
+    (input : PublicInput) (t : Execution prog) (ρ : Nat) : m (Option Proof) :=
   match witness? prog input t with
   | none => pure none
   | some W =>
@@ -72,7 +72,7 @@ def prove {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) (pro
       let seed ← spongeSeedWith F (bytecodeWords prog) (publicInputDigest input)
       runScript F
         (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
-        (honestScript W ρ (publicInputDigest input)) seed fuel
+        (honestScript W ρ (publicInputDigest input)) seed
     else pure none
 
 end LeanVM.Prover

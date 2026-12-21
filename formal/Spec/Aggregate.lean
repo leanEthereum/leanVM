@@ -367,18 +367,18 @@ def assemble (children : List (AggregateClaims × AggregateProof))
   return (claims, statement, witness)
 
 /-- **Aggregation**: the node `assemble` gives, proved by the guest's prover at the rate
-`2^-logInvRate`, `fuel` nonces per proof of work; the claims it publishes, and its proof. A raw
-signature that does not verify fails in `assemble` (`invalidSignature`); a child whose proof does
-not verify fails there (`invalidChild`, `provingFailed`) or leaves the guest unable to prove the
-node (`provingFailed`). -/
+`2^-logInvRate`; the claims it publishes, and its proof. A raw signature that does not verify
+fails in `assemble` (`invalidSignature`); a child whose proof does not verify fails there
+(`invalidChild`, `provingFailed`) or leaves the guest unable to prove the node (`provingFailed`),
+as does a proof-of-work search that finds no nonce below `Prover.grindTries`. -/
 def aggregate (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))
-    (blobs : Option BlobMatrix) (output : OutputClaims) (logInvRate fuel : Nat) :
+    (blobs : Option BlobMatrix) (output : OutputClaims) (logInvRate : Nat) :
     Except AggregateError (AggregateClaims × AggregateProof) := do
   let (claims, statement, witness) ← assemble children rawXmss rawSphincs blobs output logInvRate
   let some proof := Id.run (Guest.guestProve (m := Id) keccakF1600 Guest.guestProgram statement
-      witness logInvRate fuel)
+      witness logInvRate)
     | throw .provingFailed
   return (claims, ⟨statement.deferredClaim, proof⟩)
 

@@ -31,18 +31,16 @@ pub type LeanSphincsSigner = (LeanSphincsPublicKey, lean_sphincs::Message, LeanS
 /// Bumped by a change to the signers that leaves the cached ones valid.
 pub const VERSION: u32 = 10;
 
-/// Message ids are below this, and a key has as many leaf indices: one for each message id.
-const MESSAGE_IDS: u32 = 16;
+/// `b` of every cached leanXMSS key: one leaf index per message id.
+const PRUNING: u32 = 4;
 
-/// The first leaf index of every cached leanXMSS key, each pruned to `MESSAGE_IDS` leaf indices from there: far from
-/// zero and eight below a multiple of `2^8`, so that the signers' indices differ in their low byte, its high bit set
-/// in half of them, and in the byte above.
-const FIRST_LEAF: LeafIndex = 0xB2D0_5EF8;
+/// Message ids are below this.
+const MESSAGE_IDS: u32 = 1 << PRUNING;
 
 /// The leaf index at which signer `k` signs the message of `message_id`: one of its key's for each message id, and
 /// not that of the next `MESSAGE_IDS - 1` signers.
 fn leaf_index_of(k: usize, message_id: u32) -> LeafIndex {
-    FIRST_LEAF + (k as u32 + message_id) % MESSAGE_IDS
+    (k as u32 + message_id) % MESSAGE_IDS
 }
 
 /// The message [`get_signers`] signs.
@@ -59,12 +57,11 @@ pub(crate) fn message_for(message_id: u32) -> Message {
     msg
 }
 
-/// Signer `k`'s key, pruned: the specification's is too slow to generate.
+/// Signer `k`'s key, pruned at [`PRUNING`]: the full key is too slow to generate.
 fn signer_key(k: usize) -> LeanXmssExpandedSecretKey {
     let mut seed = [10; SECRET_KEY_LEN];
     seed[..8].copy_from_slice(&(k as u64).to_le_bytes());
-    LeanXmssExpandedSecretKey::pruned(&seed, FIRST_LEAF..=FIRST_LEAF + MESSAGE_IDS - 1)
-        .expect("a range of leaf indices")
+    LeanXmssExpandedSecretKey::pruned(&seed, PRUNING).expect("a pruning up to 32")
 }
 
 /// The first `n` cached signers of [`message`], generated if not cached.

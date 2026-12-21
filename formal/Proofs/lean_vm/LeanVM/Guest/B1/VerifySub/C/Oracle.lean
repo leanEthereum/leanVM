@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 # The oracle
 
 `vsWo kw bs ra outs`: the oracle (`C/Hon`'s `w`) on the own buffers' first words `bs` (`vsAllocVars`' order),
-the frame runs' first cells `ra` (`frameAddr`s `.n 360`, `.n 655`, `.n 2110`) and the callees' results `outs`
+the frame runs' first cells `ra` (`frameAddr`s `.n 363`, `.n 658`, `.n 2113`) and the callees' results `outs`
 in call order: an allocation's value is the pointer to its buffer, a `frameAddr`'s the pointer to its run,
 callee `j`'s return `k` (`vsRetVarsV`) the word `k` of its result, any other value `kw`'s.
 
@@ -35,22 +35,22 @@ namespace LeanVM.Guest.B1.VerifySub
 
 /-- The callees' return values, callee by callee in call order. -/
 def vsRetVarsV : List (List ℕ) :=
-  [[112], [120], [313], [334, 335], [336], [361], [658, 659, 660], [698, 699, 700, 701, 702, 703], [],
-    [714, 715, 716], [717, 718, 719], [1495], [2113, 2114, 2115, 2116, 2117], []]
+  [[112], [120], [316], [337, 338], [339], [364], [661, 662, 663], [701, 702, 703, 704, 705, 706], [],
+    [717, 718, 719], [720, 721, 722], [1498], [2116, 2117, 2118, 2119, 2120], []]
 
 theorem vsAllocVars_length : vsAllocVars.length = 17 := by decide +kernel
 
 theorem vsWo_allocIdx : ∀ i < 17, vsAllocVars.getD i 0 ∈ vsAllocVars ∧
     vsAllocVars.idxOf (vsAllocVars.getD i 0) = i ∧ vsAllocVars.getD i 0 ∈ vsWVars := by decide +kernel
 
-theorem vsWo_frames : 360 ∉ vsAllocVars ∧ 655 ∉ vsAllocVars ∧ 2110 ∉ vsAllocVars ∧
-    360 ∈ vsWVars ∧ 655 ∈ vsWVars ∧ 2110 ∈ vsWVars := by decide +kernel
+theorem vsWo_frames : 363 ∉ vsAllocVars ∧ 658 ∉ vsAllocVars ∧ 2113 ∉ vsAllocVars ∧
+    363 ∈ vsWVars ∧ 658 ∈ vsWVars ∧ 2113 ∈ vsWVars := by decide +kernel
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 400000 in
 theorem vsWo_retNot : ∀ j < 14, ∀ k < 6, k < (vsRetVarsV.getD j []).length →
-    (vsRetVarsV.getD j []).getD k 0 ∉ vsAllocVars ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 360 ∧
-      (vsRetVarsV.getD j []).getD k 0 ≠ 655 ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 2110 := by decide +kernel
+    (vsRetVarsV.getD j []).getD k 0 ∉ vsAllocVars ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 363 ∧
+      (vsRetVarsV.getD j []).getD k 0 ≠ 658 ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 2113 := by decide +kernel
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 400000 in
@@ -70,9 +70,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 noncomputable def vsWo (kw : ℕ → E) (bs : List ℕ) (ra : ℕ × ℕ × ℕ) (outs : List (List E × Main.Layout))
     (n : ℕ) : E :=
   if n ∈ vsAllocVars then ptr (bs.getD (vsAllocVars.idxOf n) 0)
-  else if n = 360 then ptr ra.1
-  else if n = 655 then ptr ra.2.1
-  else if n = 2110 then ptr ra.2.2
+  else if n = 363 then ptr ra.1
+  else if n = 658 then ptr ra.2.1
+  else if n = 2113 then ptr ra.2.2
   else if vsRetVarsV.any (n ∈ ·) then
     (outs.getD (vsRetVarsV.findIdx (n ∈ ·)) ([], [])).1.getD ((vsRetVarsV.getD (vsRetVarsV.findIdx (n ∈ ·)) []).idxOf n) 0
   else kw n
@@ -88,9 +88,9 @@ theorem vs_oracle_static (hl : args.length = 6) (hbs : bs.length = 17) :
     (fn% «verify_sub»).params.map (vsσ rd (vsWo kw bs ra outs) args) = args ∧
       vsAllocVars.map (fun a ↦ vsσ rd (vsWo kw bs ra outs) args (.n a)) =
         bs.map (fun b ↦ ofK (addressOfIndex b)) ∧
-      (vsσ rd (vsWo kw bs ra outs) args (.n 360) = ofK (addressOfIndex ra.1) ∧
-        vsσ rd (vsWo kw bs ra outs) args (.n 655) = ofK (addressOfIndex ra.2.1) ∧
-        vsσ rd (vsWo kw bs ra outs) args (.n 2110) = ofK (addressOfIndex ra.2.2)) := by
+      (vsσ rd (vsWo kw bs ra outs) args (.n (val% «verify_sub» "fs0@1~1")) = ofK (addressOfIndex ra.1) ∧
+        vsσ rd (vsWo kw bs ra outs) args (.n (val% «verify_sub» "fs0@2~4")) = ofK (addressOfIndex ra.2.1) ∧
+        vsσ rd (vsWo kw bs ra outs) args (.n (val% «verify_sub» "sumcheck_target~1")) = ofK (addressOfIndex ra.2.2)) := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := vsWo_frames
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [vs_params]

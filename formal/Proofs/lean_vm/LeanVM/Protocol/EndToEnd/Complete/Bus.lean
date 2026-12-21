@@ -747,7 +747,7 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
     {q : Column (leanIsaμ prog s)} (hq : M3Honest (inst prog s) input q) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
       (verifyBusBalance (verifierLayout prog s)) cs := by
-  obtain ⟨⟨-, hbal, hcnt, -, -⟩, hP⟩ := hq
+  obtain ⟨⟨hbal, hcnt, -, -⟩, hP⟩ := hq
   rw [verifyBusBalance_eq, busLayout_depth_verifier, hBus]
   simp only [VerifierProgram.require, VerifierProgram.bind_eq]
   refine Follows.bind (fun cs₁ a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs (2 ^ busBits))

@@ -207,8 +207,8 @@ def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
 ## The table sumcheck
 
 One plain-mode sumcheck over `max` of the tables' log-heights, its challenges reversed the point;
-the terminal claim is `Σ weight · (constraints + forms)`, and a table of log-height `h` has its
-evaluations at the point's first `h` coordinates.
+the terminal claim is `Σ weight · forms`, and a table of log-height `h` has its evaluations at the
+point's first `h` coordinates.
 -/
 
 /-- The tables' weights at the point: coordinate `v` contributes `1 + equalityPoint[v] + r_v`
@@ -222,30 +222,26 @@ def tableWeights (heights : List Nat) (equalityPoint point : List E) : List E :=
 /-- The per-table loop of `tableSumcheck`: read each table's row evaluations, add its weighted
 terms to `final`, and collect its point and evaluations. Summing as it reads gives the same reads,
 in the same order, as reading every table first. -/
-def tableTerms (constraintPowers formPowers point : List E) :
-    List (Table × Nat × List Form × E) → Nat → E → VerifierProgram (E × List (List E × List E))
-  | [], _, final => return (final, [])
-  | (table, height, forms, weight) :: rest, cursor, final => do
+def tableTerms (formPowers point : List E) :
+    List (Table × Nat × List Form × E) → E → VerifierProgram (E × List (List E × List E))
+  | [], final => return (final, [])
+  | (table, height, forms, weight) :: rest, final => do
     let evaluations ← VerifierProgram.readScalars table.width
-    let summand := dot ((constraintPowers.drop cursor).take table.nConstraints)
-      (table.constraints evaluations)
-    let final := final +
-      weight * (summand + dot formPowers (forms.map (·.evaluate (evaluations.getD · 0))))
-    let (final, rows) ← tableTerms constraintPowers formPowers point rest
-      (cursor + table.nConstraints) final
+    let final := final + weight * dot formPowers (forms.map (·.evaluate (evaluations.getD · 0)))
+    let (final, rows) ← tableTerms formPowers point rest final
     return (final, (point.take height, evaluations) :: rows)
 
 /-- The table sumcheck from `target`: each table's point and its columns' evaluations
 there. -/
 def tableSumcheck (heights : List Nat) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E) : VerifierProgram
+    (formPowers equalityPoint : List E) (target : E) : VerifierProgram
     (List (List E × List E)) := do
   let nRounds := heights.foldl max 0
   let (challenges, claim) ← sumcheck target 4 (List.replicate nRounds none)
   let point := challenges.reverse
   let weights := tableWeights heights equalityPoint point
   let rows := List.zip tables (List.zip heights (List.zip busForms weights))
-  let (final, evaluations) ← tableTerms constraintPowers formPowers point rows 0 0
+  let (final, evaluations) ← tableTerms formPowers point rows 0
   VerifierProgram.require (final = claim)
   return evaluations
 

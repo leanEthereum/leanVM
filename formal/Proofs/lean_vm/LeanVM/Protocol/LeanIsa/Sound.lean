@@ -19,9 +19,11 @@ import LeanVM.Protocol.LeanIsa.Read
 satisfies `SatisfiedBy` on it. Every conjunct of `SatisfiedBy` comes from one clause of `M3Holds`,
 from admissibility, or from how the witness is read:
 
-* the Clean constraints, the three channel pairs' balances and the nonzero read counts from the
-  constraints, the bus and the count clauses, through the witness agreeing with its stack
-  (`agrees_witnessOf`, with the equivalences of `LeanIsa/Relation.lean`);
+* the Clean constraints, the three channel pairs' balances and the nonzero read counts from the bus
+  and the count clauses, through the witness agreeing with its stack (`agrees_witnessOf`, with
+  `LeanIsa/Relation.lean`): balance gives the opcode tables' constraints, whose `assert` expressions
+  their constraint pairs carry (`opcode_constraints_of_balanced`, §6 `sec:constraints`), and with
+  them, the pairs cancelling, the three channel pairs;
 * the public input and the two public words from the three public lines, which fix the first two
   cells of the memory columns (`publicLines_cells`), and the image the data names, which is the
   memory columns at the announced size (`imageOf_witnessOf`);
@@ -330,23 +332,14 @@ theorem publicLines_cells {input : PublicInput}
 
 /-! ## The constraints and the caps -/
 
-/-- A component with neither constraints nor lookups holds on every row. -/
-private theorem constraintsHold_of_nil (c : Component K) (h₁ : c.rowOperations.constraints = [])
-    (h₂ : c.rowOperations.lookups = []) (env : Environment K) :
-    c.operations.ConstraintsHold env := by
-  rw [Air.Flat.Component.constraintsHold_iff, Operations.ConstraintsHold, h₁, h₂]
-  simp
-
-/-- On a stack whose constraint polynomials vanish, every table of the witness read off it
-satisfies its Clean constraints. -/
-theorem constraints_witnessOf (hκ : s.logMem < 64) (hr : ∀ j, s.rows j ≤ UInt64.size)
-    (hcv : (leanIsaInstance prog s).ConstraintsVanish q) :
+/-- When its opcode tables satisfy their Clean constraints, every table of the witness read off a
+stack does: the memory and bytecode blocks have neither constraints nor lookups. -/
+theorem constraints_witnessOf (hc : ∀ j : Fin 6, (opTable (witnessOf prog s q) j).Constraints) :
     (witnessOf prog s q).Constraints := by
   intro t ht
   obtain ⟨⟨j, hj⟩, rfl⟩ := mem_tables_iff.mp ht
   by_cases h6 : j < 6
-  · exact (opcode_constraints_iff (agrees_witnessOf prog s q hκ hr) ⟨j, h6⟩).mpr
-      fun x C hC ↦ hcv (opIdx ⟨j, h6⟩) C hC _
+  · exact hc ⟨j, h6⟩
   · have : j = 6 ∨ j = 7 := by omega
     rcases this with rfl | rfl <;>
     · intro row _
@@ -396,15 +389,15 @@ leanISA's constraint system on it. -/
 theorem satisfiedBy_witnessOf {input : PublicInput} (hs : s.Admissible prog)
     (h : M3Holds (leanIsaInstance prog s) input q) :
     SatisfiedBy prog input (witnessOf prog s q) := by
-  obtain ⟨hcv, hbal, hcnt, hpl, haux⟩ := h
+  obtain ⟨hbal, hcnt, hpl, haux⟩ := h
   have hmax : s.logMem ≤ maxLogMem := hs.2.1
   have hκ := hs.logMem_lt
-  have hr := hs.rows_le_size
-  have hA := agrees_witnessOf prog s q hκ hr
-  have hpairs := (balanced_iff_pairs hA).mp hbal
+  have hA := agrees_witnessOf prog s q hκ hs.rows_le_size
+  have hc := opcode_constraints_of_balanced hA hbal
+  have hpairs := (balanced_iff_pairs hA hc).mp hbal
   have himg := imageOf_witnessOf prog s q hmax
   obtain ⟨c00, c01, c10, c11, c20, c21⟩ := publicLines_cells prog s q hpl
-  refine ⟨?_, constraints_witnessOf prog s q hκ hr hcv, hpairs 0, hpairs 1, hpairs 2,
+  refine ⟨?_, constraints_witnessOf prog s q hc, hpairs 0, hpairs 1, hpairs 2,
     (countsNonzero_iff hA).mpr hcnt, caps_witnessOf prog s q hs,
     keccakTableValid_witnessOf prog s q haux, ?_, ?_⟩
   · show publicInputOf prog s q = PublicIO.ofInput input
