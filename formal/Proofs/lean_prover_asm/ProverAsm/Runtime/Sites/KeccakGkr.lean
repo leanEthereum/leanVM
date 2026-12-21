@@ -20,7 +20,7 @@ The fourteen dispatches of `crates/prover/keccak_gkr` in the pinned prover, at t
   the worker's scratch (`xorReduce_deterministic`).
 - Reductions that publish rows: a task writes its own rows of the output and folds into its
   worker's accumulator, rows that follow each other (`prover::Round::pass`, twice:
-  `publishReduce_deterministic`) or chunks of `ROW_CHUNK` rows (`open::rows_and_sums`, twice, by
+  `roundPass_deterministic`, its layout `passConsecutive`) or chunks of `ROW_CHUNK` rows (`open::rows_and_sums`, twice, by
   `map_reduce_chunks_mut`: `chunksReduce_deterministic`).
 -/
 
@@ -94,6 +94,98 @@ theorem chunksReduce_deterministic {R : Type} (h : CommOp op e) {w len : Nat} (h
         fold op e ((List.range ((len + w - 1) / w)).map value) := by
   simp only [runClaims_pairEff]
   exact ⟨chunks_deterministic hw _ ht hr v, reduceState_deterministic h value scr ht hr s0⟩
+
+/-! ## `Round::pass`'s rows -/
+
+/-- `Round::pass`'s task `τ` writes from row `live · segment + group · t`, of `ROW` words each:
+`segment = τ / k` and `t = τ % k`, with `k = ⌈live / group⌉` tasks per segment. -/
+def passPos (ROW live group k τ : Nat) : Nat := ROW * (live * (τ / k) + group * (τ % k))
+
+/-- `Round::pass`'s task `τ` writes `min group (live - group · t)` rows (`n`), the last task of a
+segment the rest of its `live` rows. -/
+def passLen (ROW live group k τ : Nat) : Nat := ROW * min group (live - group * (τ % k))
+
+/-- `k = ⌈live / group⌉` tasks per segment: `group · (k - 1) < live ≤ group · k`. -/
+theorem passTasks {live group : Nat} (hg : 0 < group) (hl : 0 < live) :
+    group * ((live + group - 1) / group - 1) < live ∧ live ≤ group * ((live + group - 1) / group) := by
+  have h1 := Nat.div_add_mod (live + group - 1) group
+  have h2 := Nat.mod_lt (live + group - 1) hg
+  generalize (live + group - 1) / group = k at *
+  cases k with
+  | zero => omega
+  | succ k =>
+    rw [Nat.add_sub_cancel]
+    rw [Nat.mul_succ] at h1 ⊢
+    omega
+
+/-- **`Round::pass`'s rows follow each other**: each task's rows start where the previous task's
+stop, from segment to segment. -/
+theorem passConsecutive {ROW live group k : Nat} (hk : group * (k - 1) < live)
+    (hk' : live ≤ group * k) : Consecutive (passPos ROW live group k) (passLen ROW live group k) := by
+  have hk0 : 0 < k := by
+    cases k with
+    | zero => simp at hk hk'; omega
+    | succ k => exact Nat.succ_pos k
+  intro τ
+  have hτ := Nat.div_add_mod τ k
+  have ht := Nat.mod_lt τ hk0
+  simp only [passPos, passLen]
+  generalize τ / k = s at *
+  generalize τ % k = t at *
+  subst hτ
+  by_cases h : t + 1 < k
+  · have e : k * s + t + 1 = (t + 1) + k * s := by omega
+    rw [e, Nat.add_mul_div_left _ _ hk0, Nat.div_eq_of_lt h, Nat.zero_add,
+      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h]
+    have hle : group * (t + 1) ≤ group * (k - 1) := Nat.mul_le_mul_left _ (by omega)
+    rw [Nat.mul_succ] at hle
+    rw [Nat.min_eq_left (by omega), Nat.mul_succ, ← Nat.add_assoc, Nat.mul_add]
+  · have htk : t + 1 = k := by omega
+    have e : k * s + t + 1 = 0 + k * (s + 1) := by rw [Nat.mul_succ]; omega
+    rw [e, Nat.add_mul_div_left _ _ hk0, Nat.zero_div, Nat.zero_add, Nat.add_mul_mod_self_left,
+      Nat.zero_mod, Nat.mul_zero, Nat.add_zero]
+    have hlt : group * t < live := by rw [← htk, Nat.add_sub_cancel] at hk; exact hk
+    have hle : live ≤ group * t + group := by rw [← htk, Nat.mul_succ] at hk'; exact hk'
+    rw [Nat.min_eq_right (by omega)]
+    have e2 : ROW * live = ROW * (group * t) + ROW * (live - group * t) := by
+      rw [← Nat.mul_add]; congr 1; omega
+    rw [Nat.mul_succ, Nat.mul_add, Nat.mul_add, e2]
+    omega
+
+/-- **`Round::pass` is deterministic**: with `0 < group` and `0 < live`, its `segments · k` tasks
+write every row from `0` to `live · segments` (in words, `ROW` per row) and combine their sums by
+XOR to the fold of every task's value, whatever the tiling, the workers and the order. -/
+theorem roundPass_deterministic {R : Type} (h : CommOp op e) {ROW live group segments : Nat}
+    (hg : 0 < group) (hl : 0 < live) (row : Nat → R) (value : Nat → β) (scr : Nat → S → S)
+    {T : Nat} {cs π : List Claim}
+    (ht : Tiles T 0 (segments * ((live + group - 1) / group)) cs) (hr : Reorder cs π)
+    (v : Nat → R) (s0 : Nat → S) :
+    let k := (live + group - 1) / group
+    let out := runClaims (pairEff (loopEff (mapRange (passPos ROW live group k)
+      (fun t ↦ passPos ROW live group k t + passLen ROW live group k t) (fun i _ ↦ row i)))
+      (reduceStateClaim op value scr)) π (v, fun w ↦ (s0 w, e))
+    out.1 = (fun i ↦ if passPos ROW live group k 0 ≤ i ∧
+        i < passPos ROW live group k (segments * k) then row i else v i) ∧
+      combine op e T (fun w ↦ (out.2 w).2) =
+        fold op e ((List.range (segments * k)).map value) :=
+  publishReduce_deterministic h (passConsecutive (passTasks hg hl).1 (passTasks hg hl).2) row
+    value scr ht hr v s0
+
+/-- The rows that `Round::pass`'s tasks write: from `0` to `ROW · live · segments`. -/
+theorem passPos_range {ROW live group segments : Nat} (hg : 0 < group) (hl : 0 < live) :
+    passPos ROW live group ((live + group - 1) / group) 0 = 0 ∧
+      passPos ROW live group ((live + group - 1) / group)
+        (segments * ((live + group - 1) / group)) = ROW * (live * segments) := by
+  have hk0 : 0 < (live + group - 1) / group := by
+    have := (passTasks hg hl).2
+    generalize (live + group - 1) / group = k at *
+    cases k with
+    | zero => simp at this; omega
+    | succ k => exact Nat.succ_pos k
+  refine ⟨by simp [passPos], ?_⟩
+  simp only [passPos]
+  rw [Nat.mul_comm segments, Nat.mul_div_cancel_left _ hk0, Nat.mul_mod_right, Nat.mul_zero,
+    Nat.add_zero]
 
 end
 
