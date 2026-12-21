@@ -39,10 +39,10 @@ theorem branch (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directiv
     (hok : plainOk ds T U (.cond (condOf ds T) l) = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
-    {st : MachineState} (h : At0 m0 k off T st) :
+    {st : MachineState} (h : At0 m0 k off T st) (hvregs : U.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At0 m0 k (if b then dest else next) U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
-  exact jcond (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hn hl (Bool.and_eq_true_iff.mp hok).1
+  exact jcond (hknown := hkw) (hro := hro) (hvregs := hvregs) hp (lay0 hpre) hin hne hn hl (Bool.and_eq_true_iff.mp hok).1
     (fun d _ _ ↦ hc d) (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd
     (fun _ _ _ _ _ ↦ trivial) h
 
@@ -51,10 +51,10 @@ theorem jump (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive}
     {T U : SState} (hok : plainOk ds T U (.jump l) = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
-    {st : MachineState} (h : At0 m0 k off T st) :
+    {st : MachineState} (h : At0 m0 k off T st) (hvregs : U.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At0 m0 k dest U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
-  exact jjump (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hl (Bool.and_eq_true_iff.mp hok).1
+  exact jjump (hknown := hkw) (hro := hro) (hvregs := hvregs) hp (lay0 hpre) hin hne hl (Bool.and_eq_true_iff.mp hok).1
     (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd (fun _ _ _ _ _ ↦ trivial) h
 
 theorem fall (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive} {off next : Nat}
@@ -62,22 +62,23 @@ theorem fall (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive}
     {T U : SState} (hok : plainOk ds T U .fall = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
-    {st : MachineState} (h : At0 m0 k off T st) :
+    {st : MachineState} (h : At0 m0 k off T st) (hvregs : U.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At0 m0 k next U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
-  exact jfall (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hn (Bool.and_eq_true_iff.mp hok).1
+  exact jfall (hknown := hkw) (hro := hro) (hvregs := hvregs) hp (lay0 hpre) hin hne hn (Bool.and_eq_true_iff.mp hok).1
     (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd (fun _ _ _ _ _ ↦ trivial) h
 
 theorem window {off j : Nat} {T : SState} {st : MachineState} (h : At0 m0 k off T st)
-    (hok : SwOk T (useWhat j T) = true) (hkw : T.known = []) (hro : T.roRegions = []) : AtN m0 k off (whatWin m0 j) (useWhat j T) st := by
+    (hok : SwOk T (useWhat j T) = true) (hkw : T.known = []) (hro : T.roRegions = [])
+    (hvregs : (useWhat j T).vregs = [] := by rfl) : AtN m0 k off (whatWin m0 j) (useWhat j T) st := by
   -- A template has no known bytes in the region being replaced.
-  exact At.relay (hknown := hkw) (hro := hro) h hok rfl (fun _ _ ↦ whatAlias) (fun _ ho ↦ (noOut ho).elim)
+  exact At.relay (hknown := hkw) (hro := hro) (hvregs := hvregs) h hok rfl (fun _ _ ↦ whatAlias) (fun _ ho ↦ (noOut ho).elim)
 
 theorem unwindow {off j : Nat} {T : SState} {st : MachineState}
     (h : AtN m0 k off (whatWin m0 j) T st) (hok : SwOk T (noWindow T) = true)
-    (hkw : T.known = []) (hro : T.roRegions = []) :
+    (hkw : T.known = []) (hro : T.roRegions = []) (hvregs : (noWindow T).vregs = [] := by rfl) :
     At0 m0 k off (noWindow T) st :=
-  At.relay (hknown := hkw) (hro := hro) h hok rfl (fun _ _ ↦ noAl rfl) (fun _ ho ↦ (noOut ho).elim)
+  At.relay (hknown := hkw) (hro := hro) (hvregs := hvregs) h hok rfl (fun _ _ ↦ noAl rfl) (fun _ ho ↦ (noOut ho).elim)
 
 /-- By the time the count is limited, exactly the model's basis words have been stored. -/
 @[expose] def Ready (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=

@@ -5,7 +5,7 @@ version = "0.1.0"
 # builds the modules it imports and the two code libraries whole (`@bridge/NativeRustcVm{Arm,X64}Code`), and the
 # kernel replay builds all four in this workspace.
 defaultTargets = ["BridgeElf", "BridgeRustcIngest", "BridgeNative", "SphincsAsmStatement", "XmssAsmStatement", "NativeRustcArmCode",
-  "NativeRustcX64Code"]
+  "NativeRustcX64Code", "ProverAsmStatement", "NativeRustcProverArmCode", "NativeRustcProverX64Code"]
 
 [leanOptions]
 warningAsError = true
@@ -25,11 +25,12 @@ git = "https://github.com/kevaundray/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"
 
 # What the end theorems on rustc's machine code state: the statements
-# (`SphincsAsm/Statement/`, `XmssAsm/Statement/`, `VmAsm/Statement/`), the ELF host and layout they read (`Elf/`), the
-# ingested assembly (`NativeRustc*/Code`, `Wrapper/Code`, `Rodata/Names`, from the pinned `rustc/asm/*.s` and
-# `rustc_vm/vm/asm/*.s` through `RustcIngest`), the signature's layout (`Native/Sphincs/Layout.lean`) and the leanVM
-# verifier's caller contract (`NativeVm/`, `NativeRustcVm/Mem/Basic.lean`). The proofs are `Proofs/elf`,
-# `Proofs/lean_sig_asm` and `Proofs/lean_vm_asm`. The modules are
+# (`SphincsAsm/Statement/`, `XmssAsm/Statement/`, `VmAsm/Statement/`, `ProverAsm/Statement/`), the ELF host and layout
+# they read (`Elf/`), the ingested assembly (`NativeRustc*/Code`, `Wrapper/Code`, `NativeRustcProver*/Transcript/Code`,
+# `Rodata/Names`, from the pinned `rustc/asm/*.s` and `rustc_vm/vm/asm/*.s` through `RustcIngest`), the signature's
+# layout (`Native/Sphincs/Layout.lean`) and the leanVM verifier's caller contract (`NativeVm/`,
+# `NativeRustcVm/Mem/Basic.lean`). The proofs are `Proofs/elf`, `Proofs/lean_sig_asm`, `Proofs/lean_vm_asm` and
+# `Proofs/lean_prover_asm`. The modules are
 # under `Bridge` (`Bridge.Elf.X64.Basic` is `Bridge/Elf/X64/Basic.lean`): the package directory is `Bridge/`, so the
 # sources are found from its parent.
 [[input_file]]
@@ -97,6 +98,23 @@ path = "rustc_vm/ingest/vm-names.txt"
 [[input_file]]
 name = "rustcVmX64Aligns"
 path = "rustc_vm/ingest/vm-x86_64.aligns"
+
+# The prover's transcript, which `rustc/build-transcript.sh` pins.
+[[input_file]]
+name = "rustcArmTranscriptInputs"
+path = "rustc/asm/transcript-aarch64.s"
+
+[[input_file]]
+name = "rustcX64TranscriptInputs"
+path = "rustc/asm/transcript-x86_64.s"
+
+[[input_file]]
+name = "rustcArmTranscriptAligns"
+path = "rustc/asm/transcript-aarch64.aligns"
+
+[[input_file]]
+name = "rustcX64TranscriptAligns"
+path = "rustc/asm/transcript-x86_64.aligns"
 
 [[lean_lib]]
 name = "BridgeElf"
@@ -175,3 +193,42 @@ srcDir = ".."
 roots = ["Bridge.NativeRustcVmX64.Code"]
 globs = ["Bridge.NativeRustcVmX64.Code.*"]
 needs = ["@/rustcVmX64Inputs", "@/rustcVmNames", "@/rustcVmX64Aligns"]
+
+# The `x86v3clmul` prover pin: `rustc_prover/build.sh` writes the assembly and `rustc_prover/ingest/wrappers.sh` the
+# alignment table, both before this library builds; neither is committed.
+[[input_file]]
+name = "rustcProverX64Inputs"
+path = "rustc_prover/shim/asm/prover-x86v3clmul.s"
+
+[[input_file]]
+name = "rustcProverX64Aligns"
+path = "rustc_prover/ingest/prover-x86_64.aligns"
+
+[[lean_lib]]
+name = "ProverX64V3ClmulCode"
+srcDir = ".."
+roots = []
+globs = ["Bridge.ProverX64V3Clmul.Code.+"]
+needs = ["@/rustcProverX64Inputs", "@/rustcProverX64Aligns"]
+
+# The statements on the prover's transcript, proved in `Proofs/lean_prover_asm`, a block per directory.
+[[lean_lib]]
+name = "ProverAsmStatement"
+srcDir = ".."
+roots = []
+globs = ["Bridge.ProverAsm.Statement.+"]
+
+# The transcript's ingested entry points. No roots: each `Code` module is one function.
+[[lean_lib]]
+name = "NativeRustcProverArmCode"
+srcDir = ".."
+roots = []
+globs = ["Bridge.NativeRustcProverArm.Transcript.Code.+"]
+needs = ["@/rustcArmTranscriptInputs", "@/rustcArmTranscriptAligns"]
+
+[[lean_lib]]
+name = "NativeRustcProverX64Code"
+srcDir = ".."
+roots = []
+globs = ["Bridge.NativeRustcProverX64.Transcript.Code.+"]
+needs = ["@/rustcX64TranscriptInputs", "@/rustcX64TranscriptAligns"]

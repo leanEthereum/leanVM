@@ -1,0 +1,6 @@
+# Written by Proofs/lean_prover_asm/ingest/aligns.sh from zero_aligns.py; `aligns.sh --check` fails when it is stale.
+# SYMBOL COUNT ZERO-PAD-INDICES: a function's body alignment directives, and those that pad zero bytes.
+_RNvCsndc0WgnAaH_9keccak2568keccak_f 1 -
+bcmp 1 -
+memcpy 2 -
+memset 2 -
