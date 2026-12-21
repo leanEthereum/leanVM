@@ -3,8 +3,10 @@ import Lean
 /-!
 # Axiom footprint of imported declarations
 
-Run `lake env bash ../../tools/axiom-footprint.sh PROJECT "MODULE [MODULE...]" DECLARATION...`
-from a built proof project. The launcher clears the project search path while Lean loads this checker.
+Run `lake env bash ../../tools/axiom-footprint.sh [--allow-native] PROJECT "MODULE [MODULE...]" DECLARATION...`
+from a built proof project. `--allow-native` also allows the auxiliary axioms `native_decide` adds, one per use
+(`<decl>._native.native_decide.ax_<k>_<l>`, each stating the evaluated fact): for `lean_prover_asm` in development
+mode, where `heavy_decide` is `native_decide` (`ProverAsm.Heavy`); its kernel-mode build is checked without it. The launcher clears the project search path while Lean loads this checker.
 The checker takes the allowed declarations from the toolchain's `Init`. It then reads the
 project's compiled modules and follows the dependencies of each named declaration.
 
@@ -23,6 +25,12 @@ forbid the ways to set one that they can see.
 open Lean
 
 private def allowed : List Name := [`propext, `Classical.choice, `Quot.sound]
+
+/-- Whether `n` is an auxiliary axiom of `native_decide`, which `--allow-native` allows: a name with the components
+`_native` and `native_decide`. -/
+private def isNativeAux (n : Name) : Bool :=
+  let parts := n.components.map toString
+  parts.contains "_native" && parts.contains "native_decide"
 
 private def standardAxioms : IO (List (Name × AxiomVal)) := do
   let env ← importModules #[{ module := `Init }] {}
@@ -61,6 +69,9 @@ private partial def axiomsOf (env : Environment) (depth : Nat) (c : Name) : Stat
   return (s, low)
 
 def main (args : List String) : IO UInt32 := do
+  let (native, args) := match args with
+    | projectPath :: "--allow-native" :: rest => (true, projectPath :: rest)
+    | _ => (false, args)
   let projectPath :: project :: modules :: declaration :: rest := args
     | IO.eprintln "usage: axiom-footprint.sh PROJECT \"MODULE [MODULE...]\" DECLARATION..."
       return 2
@@ -106,6 +117,7 @@ def main (args : List String) : IO UInt32 := do
         else
           IO.println s!"'{name}' depends on axioms: {axioms.toList}"
       for dependency in axioms do
+        if native && isNativeAux dependency then continue
         match expected.lookup dependency, env.find? dependency with
         | some standard, some (.axiomInfo found) =>
           unless found.type == standard.type && found.levelParams == standard.levelParams &&
