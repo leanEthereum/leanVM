@@ -1,0 +1,137 @@
+name: Prover assembly proofs in kernel mode
+
+# `formal/Proofs/lean_prover_asm` built with `heavy_decide` in kernel mode (`decide +kernel`, `ProverAsm.Heavy`), as
+# `docs/ai/plan/PLAN_PROVER_FV.md` ("Dev mode") has the nightly run do: `lake-build.py --kernel-checks`, into
+# `.lake/build-kernel`, with every module that imports no failed one still built (`--keep-going`), so that one run lists
+# every failure. Then the axiom footprint of `check-all.sh`'s declarations without `--allow-native`: in kernel mode no
+# `native_decide` axiom may remain. The job summary lists the failures and the slowest modules
+# (`.lake/lake-build-kernel.tsv`). Pull requests build in development mode (`prover-asm-proofs.yml`); this run blocks
+# none of them.
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time; a manual run waits for the nightly one.
+concurrency:
+  group: prover-asm-kernel
+  cancel-in-progress: false
+
+# As `prover-asm-proofs.yml`.
+env:
+  LEAN_ABORT_ON_PANIC: "1"
+
+jobs:
+  kernel:
+    name: Kernel-mode build
+    # As `prover-asm-proofs.yml`'s proofs: a build that misses the cache builds `lean_sig_asm` too.
+    runs-on: ["self-hosted-ghr", "size-xl-x64"]
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bound the Lean processes
+        if: runner.environment == 'self-hosted'
+        run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
+      # `lake-build.py` reads the lakefile with `tomllib`.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # `prover-asm-proofs.yml`'s build, restored only: the kernel-mode modules go to `.lake/build-kernel`, which no
+      # run saves, and the projects that the package requires are built as in development mode.
+      - name: Restore the Lake build
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/Proofs/elf/.lake
+            formal/Proofs/lean_sig_asm/.lake
+            formal/Proofs/lean_prover_asm/.lake
+            !formal/Proofs/lean_prover_asm/.lake/packages/mathlib/.lake
+            formal/Spec/.lake/build
+            formal/Proofs/fast/.lake/build
+            formal/Bridge/.lake
+          key: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_prover_asm/lean-toolchain', 'formal/Proofs/lean_prover_asm/lake-manifest.json', 'formal/Proofs/lean_prover_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Proofs/lean_prover_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
+          restore-keys: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_prover_asm/lean-toolchain', 'formal/Proofs/lean_prover_asm/lake-manifest.json', 'formal/Proofs/lean_prover_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/Proofs/lean_prover_asm
+          use-github-cache: false
+          build: false
+      # Every default target of the package, in kernel mode, after `Bridge`, whose modules the footprint loads.
+      - name: Build in kernel mode
+        id: build
+        shell: bash
+        run: |
+          (cd formal/Bridge && lake build)
+          python3 -I formal/lake-build.py formal/Proofs/lean_prover_asm --kernel-checks --keep-going 2>&1 \
+            | tee "$RUNNER_TEMP/build.log"
+      # `prover-asm-proofs.yml`'s declarations (`check-all.sh`'s), from the kernel-mode build
+      # (`lake -f .lake/lakefile.kernel.toml`), all without `--allow-native`: each depends on Lean's three standard
+      # axioms at most.
+      - name: Check the axiom footprint, without native_decide's axioms
+        id: footprint
+        if: steps.build.outcome == 'success'
+        working-directory: formal
+        shell: bash
+        run: |
+          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+          footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake -f .lake/lakefile.kernel.toml env bash ../../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
+          {
+            footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm) $(modules_in . Arm Bridge/NativeRustcProverX64 Bridge/ProverAsm)" \
+              'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverX64.*' 'Bridge.ProverAsm.*'
+            footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm) $(modules_in . X64 Bridge/NativeRustcProverArm Bridge/ProverAsm)" \
+              'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverArm.*' 'Bridge.ProverAsm.*'
+            footprint Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model) ProverAsm.HeavyTest" \
+              ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
+              ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
+              ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
+              ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
+              ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
+              ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels heavy_decide_sum heavy_decide_ne
+          } 2>&1 | tee "$RUNNER_TEMP/footprint.log"
+      # The modules that failed with their errors, the footprint's failure, and the slowest modules of the run.
+      - name: Report
+        if: always()
+        shell: bash
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          FOOTPRINT: ${{ steps.footprint.outcome }}
+          TABLE: formal/Proofs/lean_prover_asm/.lake/lake-build-kernel.tsv
+        run: |
+          python3 -I - "$RUNNER_TEMP/build.log" "$RUNNER_TEMP/footprint.log" "$TABLE" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import os, sys
+          from pathlib import Path
+
+          build_log, footprint_log, table = (Path(p) for p in sys.argv[1:])
+          read = lambda p: p.read_text(encoding="utf-8", errors="replace").splitlines() if p.exists() else []
+          print("## lean_prover_asm in kernel mode\n")
+          print(f"Build: {os.environ['BUILD'] or 'not run'}; axiom footprint: {os.environ['FOOTPRINT'] or 'not run'}.\n")
+          lines = read(build_log)
+          failed = [l.removeprefix("lake-build: failed: ") for l in lines if l.startswith("lake-build: failed: ")]
+          if failed:
+              print(f"### Failed in kernel mode\n\n{failed[-1]}\n")
+          errors = [l for l in lines if l.lstrip().startswith(("error", "✖"))]
+          if errors:
+              print("```\n" + "\n".join(errors[:200]) + "\n```\n")
+          if os.environ["FOOTPRINT"] == "failure":
+              print("### Axiom footprint\n\n```\n" + "\n".join(read(footprint_log)[-100:]) + "\n```\n")
+          rows = [l.split("\t") for l in read(table) if l and not l.startswith("#")]
+          rows.sort(key=lambda r: -float(r[1]))
+          if rows:
+              print("### Slowest modules\n\n| module | wall s | CPU s | peak anon MB |\n|---|---:|---:|---:|")
+              for r in rows[:30]:
+                  print(f"| `{r[0]}` | {r[1]} | {r[2]} | {r[4]} |")
+          PY
+      - name: Keep the build log and the module table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prover-asm-kernel
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/footprint.log
+            formal/Proofs/lean_prover_asm/.lake/lake-build-kernel.tsv
+          if-no-files-found: ignore
