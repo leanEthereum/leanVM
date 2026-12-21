@@ -156,6 +156,16 @@ theorem lane_mapLanes {simdW : AvxWidth} (laneW : LaneWidth)
     BitVec.toLanes, Lanes.get_ofFn]
   rfl
 
+/-- Lane `i` of a lane-wise operation is the operation on lanes `i`. -/
+theorem lane_packedBinOp {simdW : AvxWidth} (laneW : LaneWidth)
+    (op : BitVec laneW.bits → BitVec laneW.bits → BitVec laneW.bits) (a b : BitVec simdW.bits)
+    (h : laneW.bits < simdW.bits) (i : Nat) (hi : i < simdW.bits / laneW.bits) :
+    (BitVec.packedBinOp laneW op a b h).lane laneW.bits i =
+      op (a.lane laneW.bits i) (b.lane laneW.bits i) := by
+  rw [BitVec.packedBinOp, Lanes.toBitVec, lane_ofLanes _ _ _ _ i hi, Lanes.zipWith,
+    Lanes.get_ofFn, BitVec.toLanes, BitVec.toLanes, Lanes.get_ofFn, Lanes.get_ofFn]
+  rfl
+
 /-- Qword `i` of `punpck{l,h}qdq a, b`: within each 128-bit block, the even qword from `a`, the
 odd one from `b`, both the block's low qword (`high = false`) or its high one. -/
 theorem lane_unpack {w : AvxWidth} (high : Bool) (a b : BitVec w.bits) (h : 64 ≤ w.bits) (i : Nat)
