@@ -28,37 +28,123 @@ private theorem ite_All {c : Bool} {a₁ b₁ a₂ b₂ : Effects} {P Q : Machin
   · exact hb h
   · exact ha h
 
-/-- The tail of a division (`div`, `idiv`): a divide error, or any flags and the quotient's
-state. It frames when its states differ only in their data memory, which frames. -/
-private theorem div_tail_frame {d₀ d₂₀ : DataMem} {c₁ c₂ : Bool}
-    {S₁ S₂ : StatusFlags → MachineData} {next₁ next₂ : MachineData → Effects}
-    {P Q : MachineState → Prop}
-    (h : (if c₁ = true then Kraken.Effects.divide_error
-      else Kraken.Effects.undefined fun st : StatusFlags => next₁ (S₁ st)).All P)
-    (hc : c₂ = c₁)
-    (hS : ∀ st, ∃ d, S₂ st = { S₁ st with dmem := d } ∧ MemFrame d₀ d₂₀ (S₁ st).dmem d)
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q) :
-    (if c₂ = true then Kraken.Effects.divide_error
-      else Kraken.Effects.undefined fun st : StatusFlags => next₂ (S₂ st)).All Q := by
-  subst hc
-  refine ite_All (fun h2 => by simp only [Kraken.Effects.All] at h2) (fun h2 st => ?_) h
-  obtain ⟨d, hd, hf⟩ := hS st
-  have h3 := hnext _ d hf (h2 st)
-  rw [← hd] at h3
-  exact h3
+/-! ### Division
 
-/-- The tail of a division keeps `zmms` and `df` when its states do. -/
-private theorem div_tail_preserves {m : MachineData} {c : Bool}
-    {S : StatusFlags → MachineData} {next₁ next₂ : MachineData → Effects}
-    {P Q : MachineState → Prop} (hS : ∀ st, (S st).zmms = m.zmms ∧ (S st).df = m.df)
+`div` and `idiv` are restated here once, as a test for the divide error and the state they write, each read off the
+registers, and the restatement is proved equal to the semantics by `rfl`. The frame proofs then reason about the
+restatement for every width at once. Unfolding the semantics instead, as the other cases do, copies the quotient into
+every field of the machine state, and elaborating that ran past 10 GB. -/
+
+/-- A division's tail: a divide error, or the state `s` with any flags. -/
+private def divTail (fault : Bool) (s : MachineData) (next : MachineData → Effects) : Effects :=
+  if fault then .divide_error else .undefined fun status : StatusFlags => next { s with status }
+
+/-- `div`'s dividend: `ax`, or `rdx:rax` at the width. -/
+private def udivN (w : Width) (s : MachineData) : Nat :=
+  match (generalizing := false) w with
+  | .W8 => (s.regs.get (.low .rax .W16)).toNat
+  | _ => (s.regs.get (.low .rdx w)).toNat * 2 ^ w.bits + (s.regs.get (.low .rax w)).toNat
+
+/-- `div` faults on a zero divisor or a quotient that does not fit. -/
+private def udivFault (w : Width) (b : w.type) (n : Nat) : Bool :=
+  b == 0 || (BitVec.ofNat w.bits (n / b.toNat)).toNat != n / b.toNat
+
+/-- `div`'s quotient and remainder, written to `al`/`ah` or `rax`/`rdx`. -/
+private def udivSet (w : Width) (b : w.type) (n : Nat) (s : MachineData) : MachineData :=
+  let q := n / b.toNat
+  let r := n % b.toNat
+  match (generalizing := false) w with
+  | .W8 => s.setReg (.low .rax .W16) (BitVec.ofNat 8 r ++ BitVec.ofNat 8 q)
+  | _ => (s.setReg (.low .rax w) (.ofNat _ q)).setReg (.low .rdx w) (.ofNat _ r)
+
+/-- `idiv`'s dividend: `ax`, or `rdx:rax` at the width, signed. -/
+private def sdivN (w : Width) (s : MachineData) : Int :=
+  match (generalizing := false) w with
+  | .W8 => (s.regs.get (.low .rax .W16)).toInt
+  | _ => (s.regs.get (.low .rdx w)).toInt * 2 ^ w.bits + (s.regs.get (.low .rax w)).toNat
+
+/-- `idiv` faults on a zero divisor or a quotient that does not fit. -/
+private def sdivFault (w : Width) (b : w.type) (n : Int) : Bool :=
+  b == 0 || (BitVec.ofInt w.bits (n.tdiv b.toInt)).toInt != n.tdiv b.toInt
+
+/-- `idiv`'s quotient and remainder, written to `al`/`ah` or `rax`/`rdx`. -/
+private def sdivSet (w : Width) (b : w.type) (n : Int) (s : MachineData) : MachineData :=
+  let q := n.tdiv b.toInt
+  let r := n.tmod b.toInt
+  match (generalizing := false) w with
+  | .W8 => s.setReg (.low .rax .W16) (BitVec.ofInt 8 r ++ BitVec.ofInt 8 q)
+  | _ => (s.setReg (.low .rax w) (.ofInt _ q)).setReg (.low .rdx w) (.ofInt _ r)
+
+private theorem interp_div [Kraken.Labels] [AddressSize] {w : Width} (src : RegOrMem w)
+    (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects)
+    (jmp : Int64 → MachineData → Effects) :
+    (Operation.div src).interp p s next jmp =
+      src.interp s p (fun b s => divTail (udivFault w b (udivN w s)) (udivSet w b (udivN w s) s) next) :=
+  rfl
+
+private theorem interp_idiv [Kraken.Labels] [AddressSize] {w : Width} (src : RegOrMem w)
+    (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects)
+    (jmp : Int64 → MachineData → Effects) :
+    (Operation.idiv src).interp p s next jmp =
+      src.interp s p (fun b s => divTail (sdivFault w b (sdivN w s)) (sdivSet w b (sdivN w s) s) next) :=
+  rfl
+
+private theorem udivN_dmem (w : Width) (s : MachineData) (d : DataMem) :
+    udivN w { s with dmem := d } = udivN w s := by
+  cases w <;> rfl
+
+private theorem sdivN_dmem (w : Width) (s : MachineData) (d : DataMem) :
+    sdivN w { s with dmem := d } = sdivN w s := by
+  cases w <;> rfl
+
+private theorem udivSet_dmem (w : Width) (b : w.type) (n : Nat) (s : MachineData) (d : DataMem) :
+    udivSet w b n { s with dmem := d } = { udivSet w b n s with dmem := d } := by
+  cases w <;> rfl
+
+private theorem sdivSet_dmem (w : Width) (b : w.type) (n : Int) (s : MachineData) (d : DataMem) :
+    sdivSet w b n { s with dmem := d } = { sdivSet w b n s with dmem := d } := by
+  cases w <;> rfl
+
+private theorem udivSet_dmem_eq (w : Width) (b : w.type) (n : Nat) (s : MachineData) :
+    (udivSet w b n s).dmem = s.dmem := by
+  cases w <;> rfl
+
+private theorem sdivSet_dmem_eq (w : Width) (b : w.type) (n : Int) (s : MachineData) :
+    (sdivSet w b n s).dmem = s.dmem := by
+  cases w <;> rfl
+
+private theorem udivSet_zmms_df (w : Width) (b : w.type) (n : Nat) (s : MachineData) :
+    (udivSet w b n s).zmms = s.zmms ∧ (udivSet w b n s).df = s.df := by
+  cases w <;> exact ⟨rfl, rfl⟩
+
+private theorem sdivSet_zmms_df (w : Width) (b : w.type) (n : Int) (s : MachineData) :
+    (sdivSet w b n s).zmms = s.zmms ∧ (sdivSet w b n s).df = s.df := by
+  cases w <;> exact ⟨rfl, rfl⟩
+
+/-- A division's tail frames when its states differ only in their data memory, which frames. -/
+private theorem divTail_frame {d₀ d₂₀ : DataMem} {fault : Bool} {s : MachineData} {d₂ : DataMem}
+    {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hf : MemFrame d₀ d₂₀ s.dmem d₂)
+    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
+      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
+    (h : (divTail fault s next₁).All P) : (divTail fault { s with dmem := d₂ } next₂).All Q := by
+  unfold divTail at h ⊢
+  cases fault
+  · intro st
+    exact hnext { s with status := st } d₂ hf (h st)
+  · exact h
+
+/-- A division's tail keeps `zmms` and `df` when its state does. -/
+private theorem divTail_preserves {m s : MachineData} {fault : Bool}
+    {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hs : s.zmms = m.zmms ∧ s.df = m.df)
     (hnext : ∀ m₁, m₁.zmms = m.zmms → m₁.df = m.df → (next₁ m₁).All P → (next₂ m₁).All Q)
-    (h : (if c = true then Kraken.Effects.divide_error
-      else Kraken.Effects.undefined fun st : StatusFlags => next₁ (S st)).All P) :
-    (if c = true then Kraken.Effects.divide_error
-      else Kraken.Effects.undefined fun st : StatusFlags => next₂ (S st)).All Q :=
-  ite_All (fun h2 => by simp only [Kraken.Effects.All] at h2)
-    (fun h2 => by intro st; exact hnext _ (hS st).1 (hS st).2 (h2 st)) h
+    (h : (divTail fault s next₁).All P) : (divTail fault s next₂).All Q := by
+  unfold divTail at h ⊢
+  cases fault
+  · intro st
+    exact hnext _ hs.1 hs.2 (h st)
+  · exact h
 
 private theorem require_read_frame (addr : BitVec 64) (bytes : UInt64)
     {ok₁ ok₂ : Unit → Effects} {P Q : MachineState → Prop}
@@ -768,13 +854,16 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
   | btc dst src =>
     dsimp only [Operation.interp] at h ⊢
     exact bitTest_frame dst src p _ hf hnext h
-  | div src | idiv src =>
-    -- Without `zeta`: the division's `let`s, unfolded, copy its quotient into every field.
-    dsimp -zeta only [Operation.interp] at h ⊢
+  | div src =>
+    rw [interp_div] at h ⊢
     refine regOrMem_frame src p hf (fun b m₁ d₂' hf1 h1 => ?_) h
-    refine div_tail_frame h1 rfl (fun st => ⟨d₂', ?_, hf1⟩) hnext
-    clear h h1 hnext hf hf1
-    cases w <;> rfl
+    rw [udivN_dmem, udivSet_dmem]
+    exact divTail_frame (by rw [udivSet_dmem_eq]; exact hf1) hnext h1
+  | idiv src =>
+    rw [interp_idiv] at h ⊢
+    refine regOrMem_frame src p hf (fun b m₁ d₂' hf1 h1 => ?_) h
+    rw [sdivN_dmem, sdivSet_dmem]
+    exact divTail_frame (by rw [sdivSet_dmem_eq]; exact hf1) hnext h1
   | tzcnt dst src | lzcnt dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_frame src p hf (fun a m₁ d₂' hf1 h1 => ?_) h
@@ -1761,12 +1850,16 @@ private theorem operation_preserves_zmms_df [Kraken.Labels] [AddressSize] {w : W
   | bt a b | bts a b | btr a b | btc a b =>
     dsimp only [Operation.interp] at h ⊢
     exact bitTest_preserves_zmms_df a b p _ hnext h
-  | div src | idiv src =>
-    dsimp -zeta only [Operation.interp] at h ⊢
+  | div src =>
+    rw [interp_div] at h ⊢
     refine regOrMem_preserves_zmms_df src p (fun b m₁ hz hd h1 => ?_) h
-    refine div_tail_preserves (fun st => ?_) hnext h1
-    clear h h1 hnext hjmp
-    cases w <;> exact ⟨hz, hd⟩
+    have ⟨hz', hd'⟩ := udivSet_zmms_df w b (udivN w m₁) m₁
+    exact divTail_preserves ⟨hz'.trans hz, hd'.trans hd⟩ hnext h1
+  | idiv src =>
+    rw [interp_idiv] at h ⊢
+    refine regOrMem_preserves_zmms_df src p (fun b m₁ hz hd h1 => ?_) h
+    have ⟨hz', hd'⟩ := sdivSet_zmms_df w b (sdivN w m₁) m₁
+    exact divTail_preserves ⟨hz'.trans hz, hd'.trans hd⟩ hnext h1
   | tzcnt dst src | lzcnt dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_preserves_zmms_df src p (fun _ _ hz hd h1 => ?_) h
