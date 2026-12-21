@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrLayer"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrLayer", "ProverAsmModelKeccakGkrTernary"]
 
 [leanOptions]
 warningAsError = true
@@ -39,3 +39,9 @@ globs = ["ProverAsm.Field.+"]
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
 globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
+# `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrTernary"
+globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
