@@ -767,7 +767,7 @@ def imul (dst : Option (Dst w)) (src1 : RegOrMem w) (src2 : Operand w) (S : SSta
   fall (S'.setFlags unknownFlags)
 
 /-- One-operand `MUL src` at a width other than 8 bits (`mul`): RDX:RAX the product of RAX and
-`src`; CF and OF whether the high half is nonzero, the other flags unknown. -/
+`src`; CF and OF whether the high halfLane is nonzero, the other flags unknown. -/
 def mulW (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
   let a ← S.getR (.low .rax w)
   let b ← S.readRM src
@@ -900,10 +900,265 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .nopalign _ _, S => fall S
   | _, _, _ => none
 
+/-! ## Vector values
+
+A vector value is the list of its 64-bit lanes, lowest first (`vlaneAt`, zero past the list). The
+builders below give the lanes of a result: lane by lane (`zipL`, `zip3L`), dword by dword through
+the 32-bit halves of the lanes (`dword`, `ofDwords`, `zip32`, `map32`), or picked from the lanes of
+the operands (`mkLanes`). -/
+
+/-- The 64-bit lanes of a vector width. -/
+def vlanes : AvxWidth → Nat
+  | .W128 => 2
+  | .W256 => 4
+  | .W512 => 8
+
+/-- The `n` lanes `f 0`, ..., `f (n - 1)`. -/
+def mkLanes (n : Nat) (f : Nat → Sym) : List Sym := (List.range n).map f
+
+/-- The 32-bit halfLane `h` of a 64-bit lane (`0` the low one), zero-extended. -/
+def halfLane (x : Sym) : Nat → Sym
+  | 0 => mkUn .trunc .W32 x
+  | _ => mkBin .shr .W64 x (.lit 32)
+
+/-- Dword `k` of the lanes `ls`, zero-extended. -/
+def dword (ls : List Sym) (k : Nat) : Sym := halfLane (vlaneAt ls (k / 2)) (k % 2)
+
+/-- The 64-bit lane of the dwords `lo` and `hi` (their low 32 bits). -/
+def join32 (lo hi : Sym) : Sym :=
+  mkBin .or .W64 (mkUn .trunc .W32 lo) (mkBin .shl .W64 hi (.lit 32))
+
+/-- The `n` lanes whose dword `k` is the low 32 bits of `f k`. -/
+def ofDwords (n : Nat) (f : Nat → Sym) : List Sym :=
+  mkLanes n fun j => join32 (f (2 * j)) (f (2 * j + 1))
+
+/-- `n` lanes, lane `j` of `a` and `b` combined by `f`. -/
+def zipL (n : Nat) (f : Sym → Sym → Sym) (a b : List Sym) : List Sym :=
+  mkLanes n fun j => f (vlaneAt a j) (vlaneAt b j)
+
+/-- `n` lanes, lane `j` of `a`, `b` and `c` combined by `f`. -/
+def zip3L (n : Nat) (f : Sym → Sym → Sym → Sym) (a b c : List Sym) : List Sym :=
+  mkLanes n fun j => f (vlaneAt a j) (vlaneAt b j) (vlaneAt c j)
+
+/-- `n` lanes, dword `k` of `a` and `b` combined by `f`. -/
+def zip32 (n : Nat) (f : Sym → Sym → Sym) (a b : List Sym) : List Sym :=
+  ofDwords n fun k => f (dword a k) (dword b k)
+
+/-- `n` lanes, dword `k` of `a` mapped by `f`. -/
+def map32 (n : Nat) (f : Sym → Sym) (a : List Sym) : List Sym :=
+  ofDwords n fun k => f (dword a k)
+
+/-- The bitwise function of three 64-bit values whose truth table is `imm`
+(`BitVec.ternaryLogic`): bit `4x + 2y + z` of `imm` is the output for the input bits `x`, `y`, `z`. -/
+def ternSym (imm : BitVec 8) (a b c : Sym) : Sym :=
+  let pick (bit : Bool) (v : Sym) := if bit then v else mkUn .not .W64 v
+  (List.range 8).foldl (fun acc k =>
+    if imm.getLsbD k then
+      mkBin .or .W64 acc (mkBin .and .W64 (mkBin .and .W64 (pick (k / 4 % 2 == 1) a)
+        (pick (k / 2 % 2 == 1) b)) (pick (k % 2 == 1) c))
+    else acc) (.lit 0)
+
+/-- The bound that says region `r`'s base is a multiple of `n`, a power of two: its low bits
+`base &&& (n - 1)` are below `1`. -/
+def alignFact (r n : Nat) : Sym × Nat := (.bin .and .W64 (.ptr r 0) (.lit (n - 1)), 1)
+
+/-- Whether a vector register is one of the sixteen `VZEROUPPER` clears. -/
+def _root_.RegMm.low16 : RegMm → Bool
+  | .mm0 | .mm1 | .mm2 | .mm3 | .mm4 | .mm5 | .mm6 | .mm7
+  | .mm8 | .mm9 | .mm10 | .mm11 | .mm12 | .mm13 | .mm14 | .mm15 => true
+  | _ => false
+
+namespace SState
+
+/-- Vector register `r` set to the lanes `ls`. -/
+def setVReg (S : SState) (r : RegMm) (ls : List Sym) : SState :=
+  { S with vregs := (r, ls) :: S.vregs.filter fun e => !decide (e.1 = r) }
+
+/-- `VZEROUPPER`: the lanes from 2 up of registers 0 to 15 cleared. -/
+def zeroUpper (S : SState) : SState :=
+  { S with vregs := S.vregs.map fun e => (e.1, if e.1.low16 then e.2.take 2 else e.2) }
+
+/-- The `n` lanes of memory at `a`, each a load of 8 bytes. -/
+def loadV (S : SState) (a : Sym) : Nat → Option (List Sym)
+  | 0 => some []
+  | n + 1 => do
+    let v ← S.loadAt a 8
+    let vs ← S.loadV (mkAdd64 a (.lit 8)) n
+    some (v :: vs)
+
+/-- The lanes `ls` stored at `a`, each a store of 8 bytes. -/
+def storeV (S : SState) (a : Sym) : List Sym → Option SState
+  | [] => some S
+  | v :: vs => do
+    let S' ← S.storeAt a 8 v
+    S'.storeV (mkAdd64 a (.lit 8)) vs
+
+/-- Whether an access of `n` bytes at `a`, `n` a power of two, is `n`-aligned: it is at an offset
+that is a multiple of `n` in a region whose base is a multiple of `n` by a bound a proof adds
+(`alignFact`, `Match.withBound`). -/
+def alignedAt (S : SState) (a : Sym) (n : Nat) : Bool :=
+  match S.access a n with
+  | some (r, o) => o % n == 0 && decide (alignFact r n ∈ S.bounds)
+  | none => false
+
+/-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`): its lanes; of a
+register, all it holds, of which the instruction reads the low `w`. With `ca`, a memory operand
+must be aligned (`alignedAt`). -/
+def readV (S : SState) {w : AvxWidth} (o : AvxRegOrMem w) (ca : Bool := false) :
+    Option (List Sym) :=
+  match o with
+  | .avx r => S.vreg r.base
+  | .mem a => do
+    let x ← S.addr a
+    if !ca || S.alignedAt x w.bytes then S.loadV x (vlanes w) else none
+
+/-- A VEX or EVEX write of width `w` (`MachineData.setAvx`): a register's bits above the width
+cleared. With `ca`, a memory destination must be aligned. -/
+def writeV (S : SState) {w : AvxWidth} (d : AvxDst w) (ls : List Sym) (ca : Bool := false) :
+    Option SState :=
+  match d with
+  | .avx r => some (S.setVReg r.base (mkLanes (vlanes w) (vlaneAt ls)))
+  | .mem a => do
+    let x ← S.addr a
+    if !ca || S.alignedAt x w.bytes then S.storeV x (mkLanes (vlanes w) (vlaneAt ls)) else none
+
+/-- A legacy SSE write of width `w` (`MachineData.setAvxLegacy`): a register's bits above the width
+kept. With `ca`, a memory destination must be aligned. -/
+def writeLegacy (S : SState) {w : AvxWidth} (d : AvxDst w) (ls : List Sym) (ca : Bool := false) :
+    Option SState :=
+  match d with
+  | .avx r => do
+    let old ← S.vreg r.base
+    some (S.setVReg r.base (mkLanes (vlanes w) (vlaneAt ls) ++ old.drop (vlanes w)))
+  | .mem a => do
+    let x ← S.addr a
+    if !ca || S.alignedAt x w.bytes then S.storeV x (mkLanes (vlanes w) (vlaneAt ls)) else none
+
+end SState
+
+/-- An 8-bit immediate (`(imm.interp p).toBitVec.take 8`). -/
+def imm8 (c : ConstExpr) : Option (BitVec 8) := (constInt c).map fun k => k.toBitVec.take 8
+
+namespace VStep
+variable {w : AvxWidth}
+
+/-- A VEX or EVEX move (`VMOVDQU`, `VMOVUPS`, `VMOVDQU32`). -/
+def mov (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.readV src
+  let S' ← S.writeV dst v
+  fall S'
+
+/-- A legacy SSE move (`MOVDQU`, `MOVUPS`). -/
+def movL (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.readV src
+  let S' ← S.writeLegacy dst v
+  fall S'
+
+/-- An aligned move (`MOVDQA`, `MOVAPS` with `legacy`, `VMOVDQA32`). -/
+def movA (legacy : Bool) (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) :
+    Option (SState × Exit) := do
+  let v ← S.readV src true
+  let S' ← if legacy then S.writeLegacy dst v true else S.writeV dst v true
+  fall S'
+
+/-- `VMOVD`/`VMOVQ` from a general register or memory: the lanes above the value cleared. -/
+def movIn (n : Width) (dst : AvxReg w) (src : RegOrMem n) (S : SState) : Option (SState × Exit) := do
+  let v ← S.readRM src
+  fall (S.setVReg dst.base [truncTo n v])
+
+/-- `VMOVD`/`VMOVQ` to a general register or memory: the low bits of lane 0. -/
+def movOut (n : Width) (dst : Dst n) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let ls ← S.vreg src.base
+  let S' ← S.writeDst dst (truncTo n (vlaneAt ls 0))
+  fall S'
+
+/-- `VMOVQ` between vector registers: lane 0, the lanes above cleared. -/
+def movq (dst src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let ls ← S.vreg src.base
+  fall (S.setVReg dst.base [vlaneAt ls 0])
+
+/-- `VPTERNLOGD dst, src2, src3, imm`. -/
+def ternlog (dst : AvxDst w) (src2 src3 : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let c ← S.readV src3
+  let b ← S.readV src2
+  let a ← S.readV dst
+  let k ← imm8 imm
+  let S' ← S.writeV dst (zip3L (vlanes w) (ternSym k) a b c)
+  fall S'
+
+/-- `VPADDD dst, src1, src2`. -/
+def vpaddd (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) :
+    Option (SState × Exit) := do
+  let b ← S.readV src2
+  let a ← S.readV src1
+  let S' ← S.writeV dst (zip32 (vlanes w) (mkBin .add .W32) a b)
+  fall S'
+
+/-- `PADDD dst, src`, a memory source aligned. -/
+def paddd (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readV src true
+  let b ← S.readV dst
+  let S' ← S.writeLegacy dst (zip32 (vlanes w) (mkBin .add .W32) b a)
+  fall S'
+
+/-- `VPRORD dst, src, imm`: each dword rotated right. -/
+def vprord (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readV src
+  let k ← imm8 imm
+  let S' ← S.writeV dst (map32 (vlanes w) (fun x => mkBin .ror .W32 x (.lit (k.toNat % 32))) a)
+  fall S'
+
+/-- `VPSRLD dst, src, imm`: each dword shifted right, zero from a count of 32. -/
+def vpsrld (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readV src
+  let k ← imm8 imm
+  let r := if k.toNat < 32 then map32 (vlanes w) (fun x => mkBin .shr .W32 x (.lit k.toNat)) a
+    else mkLanes (vlanes w) fun _ => .lit 0
+  let S' ← S.writeV dst r
+  fall S'
+
+/-- `PSHUFD dst, src, imm`, a memory source aligned: dword `i` of each 128-bit block is the dword
+of the block that bits `2i` and `2i + 1` of `imm` pick. -/
+def pshufd (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readV src true
+  let k ← imm8 imm
+  let S' ← S.writeLegacy dst (ofDwords (vlanes w) fun i =>
+    dword a (4 * (i / 4) + (k.toNat >>> (2 * (i % 4))) % 4))
+  fall S'
+
+end VStep
+
+/-- One vector instruction's symbolic step (64-bit addresses). -/
+def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState × Exit)
+  | _, .vmovups dst src, S => VStep.mov dst src S
+  | _, .vmovdqu dst src, S => VStep.mov dst src S
+  | _, .vmovdqu32 dst src, S => VStep.mov dst src S
+  | _, .movups dst src, S => VStep.movL dst src S
+  | _, .movdqu dst src, S => VStep.movL dst src S
+  | _, .movaps dst src, S => VStep.movA true dst src S
+  | _, .movdqa dst src, S => VStep.movA true dst src S
+  | _, .vmovdqa32 dst src, S => VStep.movA false dst src S
+  | _, .vmovIn n dst src, S => VStep.movIn n dst src S
+  | _, .vmovOut n dst src, S => VStep.movOut n dst src S
+  | _, .vmovq dst src, S => VStep.movq dst src S
+  | _, .vzeroupper, S => fall S.zeroUpper
+  | _, .vpternlogd dst src2 src3 imm, S => VStep.ternlog dst src2 src3 imm S
+  | _, .vpaddd dst src1 src2, S => VStep.vpaddd dst src1 src2 S
+  | _, .paddd dst src, S => VStep.paddd dst src S
+  | _, .vprord dst src imm, S => VStep.vprord dst src imm S
+  | _, .vpsrld dst src imm, S => VStep.vpsrld dst src imm S
+  | _, .pshufd dst src imm, S => VStep.pshufd dst src imm S
+  | _, _, _ => none
+
 /-- One directive's symbolic step: a label is a no-op, data is not code, only 64-bit addresses. -/
 def stepD : Directive → SState → Option (SState × Exit)
   | .label _, S => some (S, .fall)
   | .instr (.regular .W64 _ op), S => stepOp op S
+  | .instr (.avx .W64 _ op), S => stepAvx op S
   | _, _ => none
 
 /-- **The symbolic executor**: the block `ds` run on `S`, and how it ends. Only its last directive
