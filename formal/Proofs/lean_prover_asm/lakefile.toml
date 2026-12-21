@@ -17,6 +17,7 @@ defaultTargets = [
   "ProverAsmFieldE",
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
+  "ProverAsmRuntime",
 ]
 
 [leanOptions]
@@ -219,3 +220,10 @@ globs = ["ProverAsm.FieldLanes.+"]
 name = "ProverAsmModelSegments"
 roots = []
 globs = ["ProverAsm.Model.Segments.+"]
+
+# The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, and the
+# witnesses that the contracts' hypotheses hold together.
+[[lean_lib]]
+name = "ProverAsmRuntime"
+roots = []
+globs = ["ProverAsm.Runtime.+"]
