@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Bridge.ProverAsm.Statement.Runtime.Claims
 
 /-!
 # The thread pool's contract
@@ -50,30 +51,6 @@ namespace ProverAsm.Runtime
 open NativeRustcX64
 
 @[expose] public section
-
-/-- A claim: worker `worker` runs the job on the tasks `start` to `stop`, `stop` excluded. -/
-structure Claim where
-  start : Nat
-  stop : Nat
-  worker : Nat
-
-/-- `cs` tiles the tasks from `c` to `n` in index order: each claim is nonempty, starts where the
-previous one stops, and is run by one of `T` workers. -/
-def Tiles (T : Nat) : Nat → Nat → List Claim → Prop
-  | c, n, [] => n ≤ c
-  | c, n, k :: ks => k.start = c ∧ c < k.stop ∧ k.stop ≤ n ∧ k.worker < T ∧ Tiles T k.stop n ks
-
-/-- `π` is `cs` with adjacent claims of different workers swapped, any number of times: an order
-that keeps each worker's claims in their order in `cs`. -/
-inductive Reorder : List Claim → List Claim → Prop
-  | refl (cs : List Claim) : Reorder cs cs
-  | swap {l r π : List Claim} {a b : Claim} (h : a.worker ≠ b.worker)
-      (rest : Reorder (l ++ b :: a :: r) π) : Reorder (l ++ a :: b :: r) π
-
-/-- The claims run one after the other, each by `step`. -/
-def runClaims {σ : Type} (step : Claim → σ → σ) : List Claim → σ → σ
-  | [], d => d
-  | c :: cs, d => runClaims step cs (step c d)
 
 /-- A type-erased job: the closure's environment, its vtable, the task count, and the trampoline
 (what the vtable's `call` slot holds). -/
@@ -125,10 +102,6 @@ def Confined (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 �
       ∀ p, W c p → (eff c d).get? p = (eff c d').get? p) ∧
     ∀ c i, i < 8 → ¬ W c (cell + BitVec.ofNat 64 i) ∧ ¬ R c (cell + BitVec.ofNat 64 i)
 
-/-- Two claims that can run at once: different workers, disjoint ranges. -/
-def Concurrent (c c' : Claim) : Prop :=
-  c.worker ≠ c'.worker ∧ (c.stop ≤ c'.start ∨ c'.stop ≤ c.start)
-
 /-- No data race between concurrent claims: a byte that one writes and the other reads or writes
 is in `A`. -/
 def RaceFree (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) : Prop :=
@@ -138,14 +111,6 @@ def RaceFree (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) : Pro
 (`lock`-prefixed read-modify-writes and aligned 8-byte loads), which `TCB-runtime.md` lists. -/
 def AtomicWords (A : BitVec 64 → Prop) : Prop :=
   ∀ p, A p → ∃ w : BitVec 64, w.toNat % 8 = 0 ∧ InRange w 8 p ∧ ∀ i < 8, A (w + BitVec.ofNat 64 i)
-
-/-- Concurrent claims commute. -/
-def Commute {σ : Type} (eff : Claim → σ → σ) : Prop :=
-  ∀ c c', Concurrent c c' → ∀ d, eff c' (eff c d) = eff c (eff c' d)
-
-/-- Concurrent claims commute up to `Same`. -/
-def CommuteUpTo {σ : Type} (Same : σ → σ → Prop) (eff : Claim → σ → σ) : Prop :=
-  ∀ c c', Concurrent c c' → ∀ d, Same (eff c' (eff c d)) (eff c (eff c' d))
 
 /-- The label of `parallel::drain` in the pinned prover. -/
 def drainLabel : Label := "_RNvCsbEINLP2WzYj_8parallel5drain"
