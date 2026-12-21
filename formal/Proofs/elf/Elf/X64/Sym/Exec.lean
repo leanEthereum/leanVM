@@ -948,6 +948,65 @@ def zip32 (n : Nat) (f : Sym → Sym → Sym) (a b : List Sym) : List Sym :=
 def map32 (n : Nat) (f : Sym → Sym) (a : List Sym) : List Sym :=
   ofDwords n fun k => f (dword a k)
 
+/-- `n` lanes, lane `j` of `a` mapped by `f`. -/
+def mapL (n : Nat) (f : Sym → Sym) (a : List Sym) : List Sym :=
+  mkLanes n fun j => f (vlaneAt a j)
+
+/-- A 64-bit lane shifted left by the count `c`, zero from a count of 64 (`VPSLLQ`). -/
+def shlLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shl .W64 x (.lit c) else .lit 0
+
+/-- A 64-bit lane shifted right by the count `c`, zero from a count of 64 (`VPSRLQ`). -/
+def shrLane (c : Nat) (x : Sym) : Sym := if c < 64 then mkBin .shr .W64 x (.lit c) else .lit 0
+
+/-- `~~~x &&& y` of two 64-bit lanes (`VPANDN`). -/
+def andnLane (x y : Sym) : Sym := mkBin .and .W64 (mkUn .not .W64 x) y
+
+/-- Byte `t` of a number. -/
+def byteAt (c t : Nat) : Nat := c / 2 ^ (8 * t) % 256
+
+/-- The literals of the lanes, if each is one. -/
+def litLanes : List Sym → Option (List Nat)
+  | [] => some []
+  | x :: xs => do
+    let c ← x.asLit
+    let cs ← litLanes xs
+    some (c :: cs)
+
+/-- The source byte that byte `p` of a byte shuffle with the mask lanes `ms` picks
+(`BitVec.shuffleBytes`): byte `16 (p / 16) + idx % 16` for the mask's byte `idx`, none (a zero
+byte) if `idx`'s top bit is set. -/
+def shufSrc (ms : List Nat) (p : Nat) : Option Nat :=
+  let idx := byteAt (ms.getD (p / 8) 0) (p % 8)
+  if idx < 128 then some (16 * (p / 16) + idx % 16) else none
+
+/-- Byte `k` of the lanes `a`, zero-extended. -/
+def laneByte (a : List Sym) (k : Nat) : Sym := mkBytes (vlaneAt a (k / 8)) (k % 8) 1
+
+/-- Byte `t` of lane `j` of a byte shuffle of `a` put in place in `acc`. -/
+def shufStep (a : List Sym) (ms : List Nat) (j : Nat) (acc : Sym) (t : Nat) : Sym :=
+  match shufSrc ms (8 * j + t) with
+  | some k => mkBin .or .W64 acc (mkBin .shl .W64 (laneByte a k) (.lit (8 * t)))
+  | none => acc
+
+/-- Lane `j` of a byte shuffle of `a`, its bytes put in place one by one. -/
+def shufBytesLane (a : List Sym) (ms : List Nat) (j : Nat) : Sym :=
+  (List.range 8).foldl (shufStep a ms j) (.lit 0)
+
+/-- Whether byte `t` of lane `j` of a byte shuffle is byte `(r + t) % 8` of lane `L`. -/
+def shufRot (ms : List Nat) (j L r : Nat) : Bool :=
+  (List.range 8).all fun t => shufSrc ms (8 * j + t) == some (8 * L + (r + t) % 8)
+
+/-- Lane `j` of a byte shuffle of `a` with the mask lanes `ms`: a rotation of one lane of `a`
+where the shuffle is one (the rotations `VPSHUFB` does by a constant mask), else its bytes. -/
+def shufLane (a : List Sym) (ms : List Nat) (j : Nat) : Sym :=
+  match shufSrc ms (8 * j) with
+  | some k =>
+    if shufRot ms j (k / 8) (k % 8) then
+      if k % 8 = 0 then vlaneAt a (k / 8)
+      else mkBin .ror .W64 (vlaneAt a (k / 8)) (.lit (8 * (k % 8)))
+    else shufBytesLane a ms j
+  | none => shufBytesLane a ms j
+
 /-- The bitwise function of three 64-bit values whose truth table is `imm`
 (`BitVec.ternaryLogic`): bit `4x + 2y + z` of `imm` is the output for the input bits `x`, `y`, `z`. -/
 def ternSym (imm : BitVec 8) (a b c : Sym) : Sym :=
@@ -1120,6 +1179,14 @@ def vpsrld (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState)
   let S' ← S.writeV dst r
   fall S'
 
+/-- `PSHUFB dst, src` with a mask of literal lanes, a memory source aligned. -/
+def pshufb (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let mk ← S.readV src true
+  let a ← S.readV dst
+  let ms ← litLanes (mkLanes (vlanes w) (vlaneAt mk))
+  let S' ← S.writeLegacy dst (mkLanes (vlanes w) (shufLane a ms))
+  fall S'
+
 /-- `PSHUFD dst, src, imm`, a memory source aligned: dword `i` of each 128-bit block is the dword
 of the block that bits `2i` and `2i + 1` of `imm` pick. -/
 def pshufd (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
@@ -1152,6 +1219,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vprord dst src imm, S => VStep.vprord dst src imm S
   | _, .vpsrld dst src imm, S => VStep.vpsrld dst src imm S
   | _, .pshufd dst src imm, S => VStep.pshufd dst src imm S
+  | _, .pshufb dst src, S => VStep.pshufb dst src S
   | _, _, _ => none
 
 /-- One directive's symbolic step: a label is a no-op, data is not code, only 64-bit addresses. -/

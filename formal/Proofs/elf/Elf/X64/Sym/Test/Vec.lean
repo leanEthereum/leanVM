@@ -155,6 +155,34 @@ example : exec [vins (.vmovdqa32 (.avx (Y .mm2)) (.mem (stk 72)))] start3 = none
 example : exec [vins (.vmovdqa32 (.avx (Y .mm2)) (.mem (at_ 0)))] start3 = none := by
   rfl
 
+/-- The byte mask that rotates each 64-bit lane left by 8 bits (Keccak's `rho` by a byte). -/
+def rol8Mask : List Sym := [.lit 0x0605040302010007, .lit 0x0e0d0c0b0a09080f]
+
+/-- A byte shuffle by a mask of literal lanes: the rotation it is, and one that is not one. -/
+def blk4 : List Directive := [
+  vins (.vmovdqu (.avx (X .mm0)) (.mem (at_ 0))),
+  vins (.pshufb (.avx (X .mm0)) (.avx (X .mm1))),
+  vins (.vmovdqu (.avx (X .mm2)) (.mem (at_ 0))),
+  vins (.pshufb (.avx (X .mm2)) (.avx (X .mm3)))]
+
+/-- XMM1 holds the rotation mask, XMM3 a mask that repeats byte 0 of each half. -/
+def start4 : SState :=
+  ((init [32] [(.rdi, .ptr 0 0)]).setVReg .mm1 rol8Mask).setVReg .mm3
+    [.lit 0x0000000000000000, .lit 0x0808080808080808]
+
+sym_block blk4_exec := exec blk4 start4
+
+/-- The rotation mask rotates each lane right by 56 bits, that is left by 8. -/
+example : (exec blk4 start4).map (fun r => r.1.vreg .mm0) =
+    some (some [.bin .ror .W64 (row 0 0) (.lit 56), .bin .ror .W64 (row 0 1) (.lit 56)]) := by
+  rw [blk4_exec]
+  rfl
+
+/-- The other mask's lanes are put together byte by byte. -/
+example : (exec blk4 start4).map (fun r => (r.1.vreg .mm2).map (·.length)) = some (some 2) := by
+  rw [blk4_exec]
+  rfl
+
 /-! ## The values -/
 
 theorem ternaryLogic_96 (a b c : BitVec 64) : BitVec.ternaryLogic a b c 0x96 = a ^^^ b ^^^ c := by

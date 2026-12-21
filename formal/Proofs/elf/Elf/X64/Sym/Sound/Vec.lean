@@ -616,6 +616,15 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
       hm.writeLegacy hwf hS (vecOk_shuffleDwords (vlanes w) (bits_eq_lanes w)
         (by cases w <;> rfl) _ ha') p
         fun _ hm' => done_fall hm'
+  | pshufb dst src =>
+    dsimp only [AvxOperation.interp]
+    change VStep.pshufb dst src S = some (S', x) at h
+    simp only [VStep.pshufb, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨lm, hmk, la, ha, ms, hms, S₁, hS, h⟩ := h
+    cases h
+    exact hm.readV hwf hmk p fun mm hmm => hm.readV hwf ha p fun a ha' =>
+      hm.writeLegacy hwf hS (vecOk_shuffleBytes (vlanes w) (bits_eq_lanes w) (by cases w <;> rfl)
+        ha' hmm hms) p fun _ hm' => done_fall hm'
   | _ => cases h
 
 end
