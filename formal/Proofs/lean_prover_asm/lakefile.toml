@@ -6,6 +6,8 @@ defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64"]
 warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
 
 # The specification (`Spec/`): `K`, the field the prover's `F64` computes.
 [[require]]
