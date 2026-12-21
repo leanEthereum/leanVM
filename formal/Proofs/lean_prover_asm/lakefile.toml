@@ -18,6 +18,47 @@ defaultTargets = [
   "ProverAsmFieldLanes",
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
+  "ProverAsmMle",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
 ]
 
 [leanOptions]
@@ -82,6 +123,7 @@ roots = ["ProverAsm.Transcript.X64", "ProverAsm.Transcript.Arm"]
 # Architecture-independent models and their facts, a block per directory.
 [[lean_lib]]
 name = "NativeProver"
+roots = []
 globs = ["NativeProver.+"]
 
 # The proofs over the ingested programs (`Bridge/NativeRustcProver{Arm,X64}/Transcript/Code/`), in `Transcript/Proof/`.
@@ -115,6 +157,7 @@ srcDir = "cli"
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
 [[lean_lib]]
 name = "ProverAsmWitness"
+roots = []
 globs = ["ProverAsm.Witness.+"]
 
 # `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
@@ -227,3 +270,10 @@ globs = ["ProverAsm.Model.Segments.+"]
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.+"]
+
+# The multilinear helpers of `multilinear.rs`, `g_powers` and `BitFold::new`, as Rust-shaped
+# models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `KeccakTables.lean`, `Spec/Field.lean`).
+[[lean_lib]]
+name = "ProverAsmMle"
+roots = []
+globs = ["ProverAsm.Mle.+"]
