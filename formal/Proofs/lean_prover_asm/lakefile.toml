@@ -14,6 +14,7 @@ defaultTargets = [
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
   "ProverAsmModelWitness",
+  "ProverAsmModelRingSwitch",
 ]
 
 [leanOptions]
