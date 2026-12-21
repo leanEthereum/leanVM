@@ -1,26 +1,74 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrLayer"]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrEval",
+]
 
 [leanOptions]
 warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+# The mode of `heavy_decide` (`ProverAsm.Heavy`): `native_decide` (false, development) or `decide +kernel` (true). In
+# Lake's traces, so the two modes never share a build; `lake-build.py --kernel-checks` builds with it true. `weak.`:
+# the option exists only once `ProverAsm.Heavy` is imported.
+weak.proverAsm.kernelChecks = false
 
-# The specification (`Spec/`): `K`, the field the prover's `F64` computes.
+[[require]]
+name = "lean-sig-asm"
+path = "../lean_sig_asm"
+
+[[require]]
+name = "elf"
+path = "../elf"
+
+# The statements this project proves (`Bridge/`): the end theorems on rustc's machine code for the prover's
+# transcript, the ingested assembly and the definitions they need.
+[[require]]
+name = "bridge"
+path = "../../Bridge"
+
+# The specification (`Spec/`): the verifier's sponge transitions the machine code computes.
 [[require]]
 name = "spec"
 path = "../../Spec"
 
-# The fields' bridge (`Common.FieldBridgeK`): `K` is CompPoly's `BF64`, and words are polynomials.
+# The proved fast forms of the statement's Keccak, which the known answers' checker compiles with, and the round
+# with its lanes written out (`Fast.Keccak`), which the Keccak model's rows are compared with.
+[[require]]
+name = "fast"
+path = "../fast"
+
+# The field laws of `K` (`Common.FieldLaws`), which the NTT model's reassociations need.
 [[require]]
 name = "common"
 path = "../common"
 
+# The Kraken union (`codygunton/kraken` `leanvm/union`): the field libraries need its vector semantics
+# (`AvxWidth` lanes, `BitVec.clmulQwords`), which the pin move brings to every package.
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "21b3e543ec61a17a5ed63d5b32e52947d0547ab9"
+rev = "1b2d1f652eedc293afd160e55be01673d14e3616"
 
 [[require]]
 name = "mathlib"
@@ -28,14 +76,170 @@ scope = "leanprover-community"
 git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
 
+# Root theorem witnesses pinning `ProverAsm.Statement.Transcript.{X64,Arm}.Theorems` (`Bridge/`) to Lean's three axioms.
+[[lean_lib]]
+name = "ProverAsm"
+roots = ["ProverAsm.Transcript.X64", "ProverAsm.Transcript.Arm"]
+
+# Architecture-independent models and their facts, a block per directory.
+[[lean_lib]]
+name = "NativeProver"
+globs = ["NativeProver.+"]
+
+# The proofs over the ingested programs (`Bridge/NativeRustcProver{Arm,X64}/Transcript/Code/`), in `Transcript/Proof/`.
+[[lean_lib]]
+name = "NativeRustcProverArm"
+roots = []
+globs = ["NativeRustcProverArm.Transcript.Proof.+"]
+
+[[lean_lib]]
+name = "NativeRustcProverX64"
+roots = []
+globs = ["NativeRustcProverX64.Transcript.Proof.+"]
+
+# Printers of the ingested entry points, which `ingest/faithful.sh` assembles and compares with rustc's.
+[[lean_exe]]
+name = "print-transcript-code-arm"
+root = "PrintTranscriptCodeArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "print-transcript-code-x64"
+root = "PrintTranscriptCodeX64"
+srcDir = "cli"
+
+# The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
+[[lean_exe]]
+name = "check-transcript-kat"
+root = "CheckTranscriptKat"
+srcDir = "cli"
+
+# Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
+[[lean_lib]]
+name = "ProverAsmWitness"
+globs = ["ProverAsm.Witness.+"]
+
+# `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
+[[lean_lib]]
+name = "ProverAsmHeavy"
+roots = ["ProverAsm.Heavy", "ProverAsm.HeavyTest"]
+
+# The Rust-shaped models of the prover's components (`crates/prover`, as the `x86v3clmul` tier compiles it),
+# one library per component, each with its equivalence to the specification's function.
+[[lean_lib]]
+name = "ProverAsmModelTranscript"
+roots = []
+globs = ["ProverAsm.Model.Transcript.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelKeccak"
+roots = []
+globs = ["ProverAsm.Model.Keccak.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelNtt"
+roots = []
+globs = ["ProverAsm.Model.Ntt.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelMerkle"
+roots = []
+globs = ["ProverAsm.Model.Merkle.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelLayout"
+roots = []
+globs = ["ProverAsm.Model.Layout.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelWitness"
+roots = []
+globs = ["ProverAsm.Model.Witness.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelBus"
+roots = []
+globs = ["ProverAsm.Model.Bus.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelGkr"
+roots = []
+globs = ["ProverAsm.Model.Gkr.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelTable"
+roots = []
+globs = ["ProverAsm.Model.Table.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelRingSwitch"
+roots = []
+globs = ["ProverAsm.Model.RingSwitch.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelWhir"
+roots = []
+globs = ["ProverAsm.Model.Whir.+"]
+
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.
 [[lean_lib]]
 name = "ProverAsmField"
+roots = []
 globs = ["ProverAsm.Field.+"]
+
+# Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
+# `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
+[[lean_lib]]
+name = "ProverAsmLanes"
+roots = []
+globs = ["ProverAsm.Lanes.+"]
+
+# `F64`'s products in vector registers: Kraken's `vpclmulqdq` by immediate, and `x4.rs`'s
+# `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane.
+[[lean_lib]]
+name = "ProverAsmFieldLanes64"
+roots = []
+globs = ["ProverAsm.FieldLanes64.+"]
+
+# `F192`'s algebra: the x86 kernels of `gf2_64x3.rs` (the product, `mul_base`, the square, the
+# Frobenius, the inverse) as Lean models, each equal to the statement's `E` operation.
+[[lean_lib]]
+name = "ProverAsmFieldE"
+roots = []
+globs = ["ProverAsm.FieldE.+"]
+
+# The four-lane forms of `x4.rs` (AVX2 and VPCLMULQDQ): the registers' lanes, `vpclmulqdq`'s lane
+# form per immediate, and the lane-wise reference as `K`'s and `E`'s operations.
+[[lean_lib]]
+name = "ProverAsmFieldLanes"
+roots = []
+globs = ["ProverAsm.FieldLanes.+"]
+
+# The segment executor of `cpu/segments.rs`: a loop's iterations run as speculative segments and
+# merged, and the serial run they equal.
+[[lean_lib]]
+name = "ProverAsmModelSegments"
+roots = []
+globs = ["ProverAsm.Model.Segments.+"]
+
+# The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, and the
+# witnesses that the contracts' hypotheses hold together.
+[[lean_lib]]
+name = "ProverAsmRuntime"
+roots = []
+globs = ["ProverAsm.Runtime.+"]
 
 # A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
 # layouts, and its equivalence to the statement's `layerProve`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
+roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# Binary polynomials evaluated at the layer point `s` (`polyAt`): sums, carry-less products, the
+# embeddings of masks and `G`'s coefficients.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrEval"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]

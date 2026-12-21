@@ -470,6 +470,7 @@ theorem match_ofMachine_ro {m : MachineData} {regions : List (BitVec 64 × Nat)}
   outside _ _ := rfl
   known := by intro w h; cases h
   roRegions := rfl
+  vregs := by intro r ls h; cases h
 
 omit [Labels] in
 /-- `InRange` of bytes that do not wrap is an interval of addresses. -/
@@ -518,6 +519,7 @@ theorem Match.withReg (hm : Match env S m) {r : Reg64} {v : Sym}
   outside := hm.outside
   known := hm.known
   roRegions := hm.roRegions
+  vregs := hm.vregs
 
 /-- **An alias the machine state satisfies** may be added. -/
 theorem Match.withAlias (hm : Match env S m) {x : Sym} {r : Nat} {o : Int}
