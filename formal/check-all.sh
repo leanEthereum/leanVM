@@ -485,7 +485,9 @@ lean_prover_asm() {
   axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm)" \
     ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
     ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
-    ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq
+    ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
+    ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
+    ProverAsm.Model.Ntt.stackCodes_eq
   replay Proofs/lean_prover_asm
 }
 
