@@ -33,6 +33,11 @@ theorem if_pos' {α : Type} {c : Prop} [Decidable c] (h : c) {a b : α} : (if c 
 theorem if_neg' {α : Type} {c : Prop} [Decidable c] (h : ¬c) {a b : α} : (if c then a else b) = b := by
   simp [h]
 
+/-- `dif_neg`, for a goal that names the branch. -/
+theorem dif_neg' {α : Type} {c : Prop} [Decidable c] (h : ¬c) {a : c → α} {b : ¬c → α} :
+    (if hc : c then a hc else b hc) = b h := by
+  simp [h]
+
 theorem ite_congr_prop {α : Type} {c d : Prop} [Decidable c] [Decidable d] (h : c ↔ d) {a b : α} :
     (if c then a else b) = if d then a else b := by
   simp [h]

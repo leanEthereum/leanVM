@@ -78,6 +78,10 @@ private theorem slotWeights_go (sh : Shape) (claim : KeccakClaim) (first : ℕ) 
       · rw [if_pos' h, if_pos' ⟨h.1, by omega⟩]
       · rw [if_neg' h, if_neg' fun h' ↦ by omega]
 
+theorem size_slotWeights (sh : Shape) (claim : KeccakClaim) (first count : ℕ) :
+    (slotWeights sh claim first count).size = 64 * 2 ^ sh.slotLog :=
+  (slotWeights_go sh claim first count 0 (by have := Nat.two_pow_pos sh.slotLog; omega)).1
+
 /-- **`slot_weights` is `slotWeightOf`**: entry `64·o + z`, for `o` below the slots' power of two
 and `z < 64`. -/
 theorem slotWeights_getD (sh : Shape) (claim : KeccakClaim) (first count : ℕ) {o z : ℕ}
