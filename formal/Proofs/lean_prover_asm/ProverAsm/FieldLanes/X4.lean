@@ -117,8 +117,9 @@ def F64x4.splat (k : K) : F64x4 := F64x4.load fun _ ↦ k
 /-- `Add for F64x4` (`x4.rs:95`): `vpxor`. -/
 def F64x4.add (a b : F64x4) : F64x4 := ⟨a.reg ^^^ b.reg⟩
 
-/-- `Mul for F64x4` (`x4.rs:103`): the even and odd lanes' products, reduced. -/
-def F64x4.mul (a b : F64x4) : F64x4 := ⟨reduceHalves256 (clmul 0x00#8 a.reg b.reg) (clmul 0x11#8 a.reg b.reg)⟩
+/-- `Mul for F64x4` (`x4.rs:103`): the even and odd lanes' products, reduced; `FieldLanes64.mul`
+on a `ymm` value. -/
+def F64x4.mul (a b : F64x4) : F64x4 := ⟨FieldLanes64.mul (w := .W256) a.reg b.reg⟩
 
 /-- Lane `i` of an `F192x4`: qword `i` of each register (`store`, `write`, `to_array`). -/
 def F192x4.get (v : F192x4) (i : Fin 4) : E :=
@@ -162,7 +163,7 @@ def Mixed4.xor (m n : Mixed4) : Mixed4 :=
   ⟨fun i ↦ m.even i ^^^ n.even i, fun i ↦ m.odd i ^^^ n.odd i⟩
 
 /-- `Mixed4::reduce` (`x4.rs:259`): each coefficient's lanes reduced (`reduce_halves256`). -/
-def Mixed4.reduce (m : Mixed4) : F192x4 := ⟨fun i ↦ reduceHalves256 (m.even i) (m.odd i)⟩
+def Mixed4.reduce (m : Mixed4) : F192x4 := ⟨fun i ↦ FieldLanes64.reduceHalves (w := .W256) (m.even i) (m.odd i)⟩
 
 /-- `Mixed4::sum` (`x4.rs:254`): the four lanes summed, reduced once. -/
 def Mixed4.sum (m : Mixed4) : E := reduceLanes fun i ↦ m.even i ^^^ m.odd i
@@ -306,15 +307,8 @@ theorem F64x4.get_add (a b : F64x4) (i : Fin 4) : (a.add b).get i = a.get i + b.
 
 /-- **`Mul for F64x4` is `K`'s product, lane by lane.** -/
 theorem F64x4.get_mul (a b : F64x4) (i : Fin 4) : (a.mul b).get i = a.get i * b.get i := by
-  rw [F64x4.get, F64x4.mul, reduceHalves256_lane _ _ _ i.isLt]
-  have hi := i.isLt
-  have hprod : (if i.val % 2 = 0 then clmul 0x00#8 a.reg b.reg else clmul 0x11#8 a.reg b.reg).lane
-      128 (i.val / 2) = BitVec.clmul (a.reg.lane 64 i) (b.reg.lane 64 i) := by
-    split
-    · exact lane_clmul_00 _ _ _ hi (by assumption)
-    · exact lane_clmul_11 _ _ _ hi (by omega)
-  rw [hprod]
-  exact toK_clmul _ _
+  rw [F64x4.get, F64x4.mul, FieldLanes64.lane_mul (w := .W256) _ _ _ i.isLt]
+  rfl
 
 /-! ## `F192x4` -/
 

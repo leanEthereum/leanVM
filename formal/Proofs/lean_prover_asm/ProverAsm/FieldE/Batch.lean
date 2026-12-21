@@ -56,8 +56,8 @@ of `y^2` by `reduce_lanes256`; element `i` is qwords `2i`, `2i + 1` of the first
 of the second. -/
 def mulVec2 (a b : Fin 2 → F192) : Fin 2 → F192 :=
   let d := karatsubaVec2 a b
-  let c01 := FieldLanes.reduceHalves256 (d 0) (d 1)
-  let c2 := FieldLanes.reduceLanes256 (d 2) (BitVec.unpack (w := .W256) .W64 true (d 2) (d 2))
+  let c01 := FieldLanes64.reduceHalves (w := .W256) (d 0) (d 1)
+  let c2 := FieldLanes64.reduceLanes (w := .W256) (d 2) (BitVec.unpack (w := .W256) .W64 true (d 2) (d 2))
   fun i ↦ ⟨c01.lane 64 (2 * i), c01.lane 64 (2 * i + 1), c2.lane 64 (2 * i)⟩
 
 /-- `x86_64::mul_unreduced_vec2`: element `i`'s coefficients are block `i` of each register. -/
