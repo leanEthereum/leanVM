@@ -251,3 +251,10 @@ globs = ["ProverAsm.Model.Orch.+"]
 name = "ProverAsmModelKeccakGkrLayer"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# The Keccak GKR's opening (`open.rs`), its witness from the commitment and `Witness::prove`
+# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrOpen"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
