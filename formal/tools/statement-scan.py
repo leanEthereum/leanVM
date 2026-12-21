@@ -24,7 +24,8 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    - `Security/` may import only `Std.Data.HashMap`, `Spec.*` and `Security.*`, and no `import all`.
    - `Bridge/`, the machine code's statements and what they read, may import only `Init`, `Mathlib`, `Kraken`
      (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss,Vm}Asm.Statement.*`), the
-     ELF host and layout and the signature's layout (`BRIDGE_MODS`, each named) and the ingested assembly
+     ELF host and layout, the signature's layout and the leanVM verifier's caller contract, prepared program, memory
+     predicates and `.rodata` labels (`BRIDGE_MODS`, each named) and the ingested assembly
      (`BRIDGE_CODE`). Its ingested assembly and its assembly ingestion (`BRIDGE_INGEST`) may also import the
      ingestion, `Lean` and `Batteries`. Never `Std`, and no `import all`.
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`, `Spec`,

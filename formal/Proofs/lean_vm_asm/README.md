@@ -6,7 +6,7 @@
 
 ## Statements
 
-The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
+The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and they and their local import closure are `formal/Bridge/`, whose owners `.github/CODEOWNERS` names.
 
 | File | Defines |
 | --- | --- |
@@ -14,6 +14,8 @@ The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proo
 | `FunctionsX64.lean`, `FunctionsArm.lean` | `vmFunctions`, `AllPlaced` |
 | `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `Theorems` |
 | `BinaryX64.lean`, `BinaryArm.lean` | the linked-ELF specification and `LinkedElfVerifyConfined` |
+
+Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), is what a reader of the statement reads beside `formal/Spec/`: `Bridge.Elf.{X64,Arm}.{Basic,Data,Spec.*}`, `Bridge.Elf.Arm.Host`, `Bridge.Elf.ReadRegions`, `Bridge.Elf.{X64,Arm}.BinaryBridge`, `Bridge.Elf.Binary.*`, `Bridge.Elf.ElfWitness`, `Bridge.Elf.Infix`, `Bridge.NativeVm.Entry` (the caller's contract `EntryPre`) with `Bridge.NativeVm.Entry.Data`, `Bridge.NativeVm.Model.Program.Prepare` (`prepare`), `Bridge.NativeVm.Model.Field.ScaledParams`, `Bridge.NativeVm.Transcript.Layout`, `Bridge.NativeRustcVm.Mem.Basic` (the memory predicates), `Bridge.NativeRustcVm{X64,Arm}.Rodata.Names` (the `.rodata` labels), the ingested programs `Bridge.NativeRustcVm{X64,Arm}.Code.Vm.*` but `Code.Vm.Offsets`, and the ingestion `Bridge.RustcIngest.*` that elaborates them. The proofs and the executables alone read the generated `Bridge.NativeRustcVm{X64,Arm}.Code`, `Code.Vm.Offsets` and `Code.VmAlign`. Everything under `formal/Proofs/lean_vm_asm`, the model `NativeVm/Model/` included, is proof: the end theorems do not depend on reading it.
 
 ## Theorems
 
@@ -36,11 +38,12 @@ The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proo
 | `formal/Bridge/rustc_vm/vm/src/` | the Rust that is compiled: `leanvm_verify`, and `prepare` for callers with an allocator. `gen/Data.lean` writes `src/data.rs` from the model |
 | `formal/Bridge/rustc_vm/vm/asm/`, `formal/Bridge/rustc_vm/SHA256SUMS` | the pinned assembly and its hashes (`formal/Bridge/rustc_vm/build.sh --pin` writes them, `--check` reproduces them) |
 | `formal/Bridge/rustc_vm/ingest/` | the ingestion's inputs: the stable function names (`vm-names.txt`) and the x86-64 alignment list |
-| `formal/Bridge/NativeVm/` | the Lean model the Rust mirrors (`Model/`) and the caller's contract (`Entry.lean`, with the working area's sizes in `Entry/Data.lean`) |
-| `formal/Bridge/NativeRustcVmX64/`, `formal/Bridge/NativeRustcVmArm/` | the ingested code (`Code/`, generated) |
+| `formal/Bridge/NativeVm/` | the caller's contract (`Entry.lean`, with the working area's sizes in `Entry/Data.lean`), the prepared program (`Model/Program/Prepare.lean`), the transcript's layout and the scaled field parameters the statement names |
+| `formal/Bridge/NativeRustcVm/Mem/Basic.lean` | the memory predicates the statement names |
+| `formal/Bridge/NativeRustcVmX64/`, `formal/Bridge/NativeRustcVmArm/` | the ingested code (`Code/`, generated) and the `.rodata` labels (`Rodata/Names.lean`) |
 | `formal/Bridge/VmAsm/Statement/` | the statements |
 | `ingest/` | the generated wrappers' check (`wrappers.sh`) and the comparison of the ingested programs with rustc's assembly (`faithful.sh`) |
-| `NativeVm/` | the model's equivalence with the statement's verifier (`Equiv/`) and its lemmas |
+| `NativeVm/` | the Lean model the Rust mirrors (`Model/`), its equivalence with the statement's verifier (`Equiv/`) and its lemmas |
 | `NativeRustcVm/` | representation and framing lemmas both architectures share |
 | `NativeRustcVmX64/`, `NativeRustcVmArm/` | the proofs, function by function |
 | `VmAsm/` | the root theorems and the witnesses |
