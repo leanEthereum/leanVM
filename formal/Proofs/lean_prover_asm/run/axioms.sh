@@ -7,7 +7,7 @@
 # - x64, arm: every declaration of the trees `NativeProver`, `NativeRustcProver{X64,Arm}`, `ProverAsm.Transcript` and
 #   `ProverAsm.Witness`, and of `Bridge`'s `Bridge.NativeRustcProver{X64,Arm}` and `Bridge.ProverAsm`, the root theorems
 #   and the witnesses among them. Kraken's x86-64 and AArch64 modules cannot be loaded together: a run each.
-# - models: the models' end lemmas and `heavy_decide`'s test.
+# - models: every declaration of the models (`ProverAsm.Model.*`) and `heavy_decide`'s test.
 # - ProverAsmModel<X>: every declaration of `ProverAsm.Model.<X>`, the libraries that a pull request's narrowed job
 #   builds (`.github/scripts/affected.py`, `prover_asm_targets`); one run for all those given.
 #
@@ -43,12 +43,7 @@ for run in "$@"; do
     models)
       footprint ${native[@]+"${native[@]}"} Proofs/lean_prover_asm \
         "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model) ProverAsm.HeavyTest" \
-        ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
-        ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
-        ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
-        ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
-        ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
-        ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels \
+        'ProverAsm.Model.*' \
         heavy_decide_sum heavy_decide_ne || status=1
       ;;
     ProverAsmModel?*)

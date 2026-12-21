@@ -11,6 +11,7 @@ defaultTargets = [
   "ProverAsmModelKeccak",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
+  "ProverAsmModelLayout",
 ]
 
 [leanOptions]
