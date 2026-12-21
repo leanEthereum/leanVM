@@ -6,6 +6,10 @@ defaultTargets = [
   "NativeRustcProverArm",
   "NativeRustcProverX64",
   "ProverAsmWitness",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
 ]
 
 [leanOptions]
@@ -34,10 +38,16 @@ path = "../../Bridge"
 name = "spec"
 path = "../../Spec"
 
-# The proved fast forms of the statement's Keccak, which the known answers' checker compiles with.
+# The proved fast forms of the statement's Keccak, which the known answers' checker compiles with, and the round
+# with its lanes written out (`Fast.Keccak`), which the Keccak model's rows are compared with.
 [[require]]
 name = "fast"
 path = "../fast"
+
+# The field laws of `K` (`Common.FieldLaws`), which the NTT model's reassociations need.
+[[require]]
+name = "common"
+path = "../common"
 
 [[require]]
 name = "Kraken"
@@ -92,3 +102,25 @@ srcDir = "cli"
 [[lean_lib]]
 name = "ProverAsmWitness"
 globs = ["ProverAsm.Witness.+"]
+
+# The Rust-shaped models of the prover's components (`crates/prover`, as the `x86v3clmul` tier compiles it),
+# one library per component, each with its equivalence to the specification's function.
+[[lean_lib]]
+name = "ProverAsmModelTranscript"
+roots = []
+globs = ["ProverAsm.Model.Transcript.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelKeccak"
+roots = []
+globs = ["ProverAsm.Model.Keccak.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelNtt"
+roots = []
+globs = ["ProverAsm.Model.Ntt.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelMerkle"
+roots = []
+globs = ["ProverAsm.Model.Merkle.+"]

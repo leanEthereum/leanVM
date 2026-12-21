@@ -476,11 +476,12 @@ lean_vm_asm() {
   replay Bridge Proofs/lean_vm_asm
 }
 
-# The machine-code proofs of the prover's transcript (`lean_prover_asm`, on its statements in `Bridge`), a workspace
-# of its own that requires `elf` and `lean_sig_asm`, whose modules its build writes too, so built and asked for its
-# axioms there, as `.github/workflows/prover-asm-proofs.yml` does. Every module of it and of `Bridge` (which
-# `lean_sig_asm` and `lean_vm_asm` replay when they run too), and of their Kraken closure, is replayed through the
-# kernel.
+# The machine-code proofs of the prover's transcript (`lean_prover_asm`, on its statements in `Bridge`), and the
+# Rust-shaped models of the prover's components with their equivalences to `Spec/Prover` (`ProverAsm.Model`), a
+# workspace of its own that requires `elf`, `lean_sig_asm` and `common`, whose modules its build writes too, so built
+# and asked for its axioms there, as `.github/workflows/prover-asm-proofs.yml` does. Every module of it and of
+# `Bridge` (which `lean_sig_asm` and `lean_vm_asm` replay when they run too), and of their Kraken closure, is replayed
+# through the kernel.
 #
 # Not run here: `Bridge/rustc/build-transcript.sh --check`, `scripts/transcript-kat.sh --check` and the pin part of
 # `test-gates-mutation-transcript.sh`. They compile `crates/fiat_shamir_prover/src/state.rs`, the split of the
@@ -490,7 +491,7 @@ lean_vm_asm() {
 lean_prover_asm() {
   local axioms_in=""
   # Lake can rebuild local dependencies in place, so finish the checks of their previous builds first.
-  if wants elf || wants lean_sig_asm || wants lean_vm_asm; then wait_bg; fi
+  if wants common || wants lean_vm || wants elf || wants lean_sig_asm || wants lean_vm_asm; then wait_bg; fi
   no_escapes Proofs/elf
   no_escapes Proofs/fast
   no_escapes Proofs/lean_sig_asm
@@ -522,6 +523,13 @@ lean_prover_asm() {
     'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*' 'Bridge.NativeRustcProverX64.*' 'Bridge.ProverAsm.*'
   axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm) $(modules_in . X64 Bridge/NativeRustcProverArm Bridge/ProverAsm)" \
     'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.*' 'Bridge.NativeRustcProverArm.*' 'Bridge.ProverAsm.*'
+  axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model)" \
+    ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
+    ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
+    ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
+    ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
+    ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
+    ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels
   fast_check Proofs/lean_prover_asm
   if wants lean_sig_asm || wants lean_vm_asm; then replay Proofs/lean_prover_asm; else replay Bridge Proofs/lean_prover_asm; fi
 }

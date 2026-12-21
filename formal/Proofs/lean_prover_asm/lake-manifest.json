@@ -171,6 +171,86 @@
    "dir": "../fast",
    "copy": false,
    "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
+   "scope": "",
+   "name": "common",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../common",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/Verified-zkEVM/CompPoly",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "afb9b1363984a70f10e24bd597f6ff40ebc8afbb",
+   "name": "CompPoly",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "afb9b1363984a70f10e24bd597f6ff40ebc8afbb",
+   "inherited": true,
+   "configFile": "lakefile.lean"
+  },
+  {
+   "url": "https://github.com/Verified-zkEVM/PolyFun",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429",
+   "name": "PolyFun",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429",
+   "inherited": true,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/Verified-zkEVM/VCVio.git",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "de1c84d6a948a3f7f6b379d94dd4358904188b34",
+   "name": "VCVio",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "de1c84d6a948a3f7f6b379d94dd4358904188b34",
+   "inherited": true,
+   "configFile": "lakefile.lean"
+  },
+  {
+   "type": "path",
+   "scope": "",
+   "name": "security",
+   "manifestFile": "lake-manifest.json",
+   "inherited": true,
+   "dir": "../../Security",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover/cslib",
+   "type": "git",
+   "subDir": null,
+   "scope": "leanprover",
+   "rev": "22b39634cb3dc80d829683ad1f65c5680b722309",
+   "name": "cslib",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "v4.36.0",
+   "inherited": true,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "5ecbeec205ce3e9e4a5b7cb900c181884856ba19",
+   "name": "QuantumFoundations",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "5ecbeec205ce3e9e4a5b7cb900c181884856ba19",
+   "inherited": true,
+   "configFile": "lakefile.toml"
   }
  ],
  "name": "\u00ablean-prover-asm\u00bb",

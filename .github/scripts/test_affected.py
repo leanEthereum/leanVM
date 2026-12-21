@@ -24,8 +24,8 @@ class LeanTests(unittest.TestCase):
     def test_a_project_selects_the_projects_that_require_it(self):
         cases = {
             "formal/Spec/LeanIsa.lean": LEAN,
-            "formal/Security/Theorems.lean": LEAN - {"sig_asm", "prover_asm"},
-            "formal/Proofs/common/Common.lean": {"common", "lean_vm", "vm_asm"},
+            "formal/Security/Theorems.lean": LEAN - {"sig_asm"},
+            "formal/Proofs/common/Common.lean": {"common", "lean_vm", "vm_asm", "prover_asm"},
             "formal/Proofs/fast/Fast/Keccak.lean": LEAN - {"statement"},
             "formal/Proofs/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm", "vm_asm"},
             "formal/Proofs/elf/Elf.lean": {"sig_asm", "vm_asm", "prover_asm"},
