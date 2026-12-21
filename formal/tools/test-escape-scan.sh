@@ -164,6 +164,24 @@ LEAN
 at formal/Proofs/lean_vm/LeanVM/KernelRfl.lean 1 <<'LEAN'
 def f := addDecl
 LEAN
+# `heavy_decide` is the only route to `native_decide` in `lean_prover_asm`: its file may name it, no other file of the
+# package may, a model's or the tactic's test, and its file no other restricted word.
+at formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean 0 <<'LEAN'
+elab "heavy_decide" : tactic => do
+  if proverAsm.kernelChecks.get (← getOptions) then
+    evalTactic (← `(tactic| decide +kernel))
+  else
+    evalTactic (← `(tactic| native_decide))
+LEAN
+at formal/Proofs/lean_prover_asm/ProverAsm/Model/Keccak/Check.lean 1 <<'LEAN'
+theorem t : (List.range 3).sum = 3 := by native_decide
+LEAN
+at formal/Proofs/lean_prover_asm/ProverAsm/HeavyTest.lean 1 <<'LEAN'
+theorem t : (List.range 3).sum = 3 := by native_decide
+LEAN
+at formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean 1 <<'LEAN'
+def f := addDecl
+LEAN
 # A lone carriage return: Lean ends the line comment only at the newline, so `sorry` is code, while a reader with
 # universal newlines ends it at the return and reads `/-` as an opener that hides `sorry`.
 printf 'theorem t : 1 = 2 := by\n-- \r/-\n  sorry\n-- -/\n' | case_ lone_cr 1
