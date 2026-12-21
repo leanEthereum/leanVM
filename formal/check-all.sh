@@ -487,7 +487,8 @@ lean_prover_asm() {
     ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
     ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
     ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
-    ProverAsm.Model.Ntt.stackCodes_eq
+    ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
+    ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels
   replay Proofs/lean_prover_asm
 }
 
