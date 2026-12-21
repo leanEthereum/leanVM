@@ -90,6 +90,35 @@ theorem polyAt_shiftLeft_one (n p : Nat) (s : E) :
   rw [polyAt_succ, Nat.shiftLeft_eq, Nat.pow_one, Nat.mul_mod_left, Nat.mul_div_cancel _ (by decide)]
   simp
 
+/-- A shift by `k` is a product by `x^k`. -/
+theorem polyAt_shiftLeft (n k p : Nat) (s : E) :
+    polyAt (n + k) (p <<< k) s = s ^ k * polyAt n p s := by
+  induction k generalizing n with
+  | zero => rw [Nat.shiftLeft_zero, pow_zero, one_mul, Nat.add_zero]
+  | succ k ih =>
+    rw [show n + (k + 1) = (n + k) + 1 by omega, show p <<< (k + 1) = (p <<< k) <<< 1 by
+      rw [Nat.shiftLeft_add], polyAt_shiftLeft_one, ih, pow_succ', mul_assoc]
+
+/-- **Words side by side**: `a` below `2^k` in the low bits and `b` above, at `s`, is
+`a + x^k·b`. -/
+theorem polyAt_or_shiftLeft {k : Nat} (n : Nat) {a : Nat} (ha : a < 2 ^ k) (b : Nat) (s : E) :
+    polyAt (k + n) (a ||| b <<< k) s = polyAt k a s + s ^ k * polyAt n b s := by
+  have hdis : a ||| b <<< k = a ^^^ b <<< k := by
+    apply Nat.eq_of_testBit_eq
+    intro t
+    rw [Nat.testBit_or, Nat.testBit_xor, Nat.testBit_shiftLeft]
+    by_cases ht : k ≤ t
+    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le ha (Nat.pow_le_pow_right (by decide) ht))]
+      simp
+    · simp [ht]
+  rw [hdis, polyAt_xor, polyAt_of_lt ha, Nat.add_comm k n, polyAt_shiftLeft]
+
+/-- A word cut to its low `n` bits is the same polynomial over `n` bits. -/
+theorem polyAt_mod_two_pow (n p : Nat) (s : E) : polyAt n (p % 2 ^ n) s = polyAt n p s := by
+  simp only [polyAt_eq_sum]
+  refine Finset.sum_congr rfl fun t ht ↦ ?_
+  rw [Nat.testBit_mod_two_pow, decide_eq_true (Finset.mem_range.mp ht), Bool.true_and]
+
 /-- The carry-less product of `a < 2^k` by `b < 2^m`, `m ≥ 1`, has degree below `k + m - 1`. -/
 theorem clmul_lt (k : Nat) {m : Nat} (hm : 1 ≤ m) {a b : Nat} (ha : a < 2 ^ k) (hb : b < 2 ^ m) :
     clmul k a b < 2 ^ (k + m - 1) := by
