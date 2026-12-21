@@ -25,15 +25,14 @@ statement (`layerStmtOf`), and its doom is stated on the protocol's relations:
 Its combination challenges are one group with the next step's combiner.
 
 * before: doom on the layer relation (`layerRel`);
-* after the combiner: doom on stage `0` of the layer's tracked family (`familyT`), the combiner
-  charged `L₀ · 2 / |E|` (`lambda_escape`);
+* after the combiner: doom on stage `0` of the layer's family (`family`), the combiner charged
+  `L₀ · 2 / |E|` (`lambda_escape`);
 * through the rounds (`wireSumcheckSpec`, equality mode against the point);
-* after the descendants and their check: doom on `childRelT … 0` (the descendants' security);
-* through the combination challenges: doom on `childRelT … i`, each challenge charged
+* after the descendants and their check: doom on `agreeRel … 0` (the descendants' security);
+* through the combination challenges: doom on `agreeRel … i`, each challenge charged
   `L₀ / |E|` (`card_interpNext_le`);
-* after the step: doom on the step's output relation `stepOutT`
-  (`interpDone_mem_stepOutT_iff`), which is the next layer's relation inside the walk and the
-  argument's output relation after the last step (`layersPre_of_stepPost`).
+* after the step: doom on the next layer's relation (`interpDone_mem_layerRel_iff`), which is
+  the argument's output relation after the last step (`layersPre_of_stepPost`).
 
 The wire's state and the protocol's statement agree because the program computes what the
 protocol's verdicts compute: `polyEval` of the values at the combiner is `powerBatch`
@@ -132,8 +131,8 @@ section Interp
 
 variable {I : M3Instance} {X : Type} {μ : ℕ}
   (leaves : X → (∀ i, TheOracle I i) → Fin 3 → CMlPolynomialEval E μ)
-  (riders : X → (∀ i, TheOracle I i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ))
-  (cands : Word → Set (∀ i, TheOracle I i)) {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
+  (side : X → (∀ i, TheOracle I i) → Prop)
+  (cands : Word → Set (∀ i, TheOracle I i)) {ρ m : ℕ}
 
 /-- The error of a challenge restoring a relation at one value at most, over at most `L₀`
 candidates: `L₀ / |E|`. -/
@@ -150,28 +149,28 @@ theorem interpLead_eq (L₀ n : ℕ) (T : ℝ≥0∞) : interpLead L₀ n T = n 
   | succ n ih => rw [interpLead, ih]; push_cast; ring
 
 open Classical in
-/-- A combination challenge escapes doom on `childRelT` with probability at most `L₀ / |E|`. -/
+/-- A combination challenge escapes doom on `agreeRel` with probability at most `L₀ / |E|`. -/
 theorem interp_escape_le {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) {i : ℕ} (s : Gkr.InterpStmt X E 3 m ρ i) (h₀ : List Ev)
-    (hpre : HDoom cands (Gkr.childRelT 3 μ leaves riders ρ m T i) s h₀) :
+    (hpre : HDoom cands (Gkr.agreeRel 3 μ leaves side ρ m i) s h₀) :
     (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦ ¬ HDoom cands
-        (Gkr.childRelT 3 μ leaves riders ρ m T (i + 1)) (s.1, s.2.push c)
+        (Gkr.agreeRel 3 μ leaves side ρ m (i + 1)) (s.1, s.2.push c)
         (h₀ ++ [Ev.sample c])).card : ℝ≥0∞) ≤ unitError L₀ := by
   obtain ⟨W, hW, hR⟩ := hpre
   have hsub : (Finset.univ.filter fun c ↦ ¬ HDoom cands
-        (Gkr.childRelT 3 μ leaves riders ρ m T (i + 1)) (s.1, s.2.push c)
+        (Gkr.agreeRel 3 μ leaves side ρ m (i + 1)) (s.1, s.2.push c)
         (h₀ ++ [Ev.sample c])) ⊆ Finset.univ.filter fun c ↦ ∃ o ∈ cands W,
-          ((Gkr.interpNext 3 ρ m s c, o), ()) ∈ Gkr.childRelT 3 μ leaves riders ρ m T (i + 1) := by
+          ((Gkr.interpNext 3 ρ m s c, o), ()) ∈ Gkr.agreeRel 3 μ leaves side ρ m (i + 1) := by
     intro c hc
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hc ⊢
     by_contra hno
     exact hc ⟨W, firstWord_append hW _, fun o ho hin ↦ hno ⟨o, ho, hin⟩⟩
   refine le_trans (by gcongr) (card_exists_le (e := (Fintype.card E : ℝ≥0∞)⁻¹) (hfin W)
     (hcard W) _ fun o ho ↦ ?_)
-  have h1 := Gkr.card_interpNext_le 3 μ leaves riders ρ m T s o (hR o ho)
+  have h1 := Gkr.card_interpNext_le 3 μ leaves side ρ m s o (hR o ho)
   rw [natCard_subtype_eq_card_filter] at h1
   calc (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦
-        ((Gkr.interpNext 3 ρ m s c, o), ()) ∈ Gkr.childRelT 3 μ leaves riders ρ m T (i + 1)).card :
+        ((Gkr.interpNext 3 ρ m s c, o), ()) ∈ Gkr.agreeRel 3 μ leaves side ρ m (i + 1)).card :
           ℝ≥0∞)
       ≤ (Fintype.card E : ℝ≥0∞)⁻¹ * 1 := by
         gcongr
@@ -181,26 +180,27 @@ theorem interp_escape_le {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
 variable {εmax T' : ℝ≥0∞}
 
 /-- **The combination challenges** (`samples(step)` after the descendants): from doom on
-`childRelT … i` at the challenges `pre` so far, to doom on `childRelT … (i + n)`, each challenge
+`agreeRel … i` at the challenges `pre` so far, to doom on `agreeRel … (i + n)`, each challenge
 charged `L₀ / |E|`. -/
 noncomputable def interpSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀)
     (base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ))) :
     (n i : ℕ) → (pre : Vector E i) →
-      Spec (VerifierProgram.sampleChallenges n) (HDoom cands (Gkr.childRelT 3 μ leaves riders ρ m T i) (base, pre))
-        (fun ys h ↦ ys.length = n ∧ HDoom cands (Gkr.childRelT 3 μ leaves riders ρ m T (i + n))
+      Spec (VerifierProgram.sampleChallenges n)
+        (HDoom cands (Gkr.agreeRel 3 μ leaves side ρ m i) (base, pre))
+        (fun ys h ↦ ys.length = n ∧ HDoom cands (Gkr.agreeRel 3 μ leaves side ρ m (i + n))
           (base, vecOf (i + n) (pre.toList ++ ys)) h) εmax (interpLead L₀ n T') T'
   | 0, i, pre => (Spec.ret (Post := fun ys h ↦ ys.length = 0 ∧ HDoom cands
-      (Gkr.childRelT 3 μ leaves riders ρ m T (i + 0)) (base, vecOf (i + 0) (pre.toList ++ ys)) h)
+      (Gkr.agreeRel 3 μ leaves side ρ m (i + 0)) (base, vecOf (i + 0) (pre.toList ++ ys)) h)
       []).mono (fun h hp ↦ ⟨rfl, by simpa [vecOf_toList] using hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl
       le_rfl
   | n + 1, i, pre =>
     (Spec.sampleE (unitError L₀) (Post := fun c h ↦ HDoom cands
-      (Gkr.childRelT 3 μ leaves riders ρ m T (i + 1)) (base, pre.push c) h)
-      fun h₀ hp ↦ interp_escape_le leaves riders cands T hfin hcard (base, pre) h₀ hp).bind'
+      (Gkr.agreeRel 3 μ leaves side ρ m (i + 1)) (base, pre.push c) h)
+      fun h₀ hp ↦ interp_escape_le leaves side cands hfin hcard (base, pre) h₀ hp).bind'
       fun c ↦ (interpSpec hfin hcard base n (i + 1) (pre.push c)).bind' fun ys ↦
         (Spec.ret (Post := fun ys h ↦ ys.length = n + 1 ∧ HDoom cands
-          (Gkr.childRelT 3 μ leaves riders ρ m T (i + (n + 1)))
+          (Gkr.agreeRel 3 μ leaves side ρ m (i + (n + 1)))
           (base, vecOf (i + (n + 1)) (pre.toList ++ ys)) h) (c :: ys)).mono
           (fun h hp ↦ ⟨by simp [hp.1], by
             have h2 := hp.2
@@ -216,19 +216,18 @@ section Step
 
 variable {I : M3Instance} {X : Type} {μ : ℕ}
   (leaves : X → (∀ i, TheOracle I i) → Fin 3 → CMlPolynomialEval E μ)
-  (riders : X → (∀ i, TheOracle I i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ))
+  (side : X → (∀ i, TheOracle I i) → Prop)
   (cands : Word → Set (∀ i, TheOracle I i)) (data : X) {ρ m : ℕ}
-  (T : Gkr.RiderTrack μ riders ρ m)
 
 /-- The doom before a step: doom on the layer relation at the wire's state. -/
 def StepPre (s : GkrState) (h : List Ev) : Prop :=
   s.point.length = m ∧ s.values.length = 3 ∧
-    HDoom cands (Gkr.layerRel 3 μ leaves riders m) (layerStmtOf data m s) h
+    HDoom cands (Gkr.layerRel 3 μ leaves side m) (layerStmtOf data m s) h
 
-/-- The doom after a step: doom on the step's output relation at the wire's new state. -/
+/-- The doom after a step: doom on the next layer's relation at the wire's new state. -/
 def StepPost (s : GkrState) (h : List Ev) : Prop :=
   s.point.length = m + ρ ∧ s.values.length = 3 ∧
-    HDoom cands (Gkr.stepOutT 3 μ leaves riders ρ m T) (layerStmtOf data (m + ρ) s) h
+    HDoom cands (Gkr.layerRel 3 μ leaves side (m + ρ)) (layerStmtOf data (m + ρ) s) h
 
 /-- The layer's family has the wire's equality-mode domains. -/
 theorem weights_eq_wireDomain (s : GkrState) (hs : s.point.length = m) (l : E) (k : ℕ)
@@ -241,13 +240,13 @@ theorem weights_eq_wireDomain (s : GkrState) (hs : s.point.length = m) (l : E) (
   simp [List.getD_eq_getElem?_getD, show k < s.point.length by omega]
 
 /-- **The descendants keep doom**: values that pass the check carry doom on the sumcheck's last
-stage to doom on `childRelT … 0`. -/
+stage to doom on `agreeRel … 0`. -/
 theorem children_keep {C : Set (∀ i, TheOracle I i)}
     {st : SumcheckRound.Stmt (Gkr.LayerX X E 3 m) E m}
-    (hpre : RelDoom C (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) m) st)
+    (hpre : RelDoom C (SumcheckRound.rel (Gkr.family 3 μ leaves side ρ m) m) st)
     (ch : Fin 3 → CMlPolynomialEval E ρ) (hc : Gkr.combineCheck 3 ρ m st ch = true) :
-    RelDoom C (Gkr.childRelT 3 μ leaves riders ρ m T 0) (Gkr.childNext 3 ρ m st ch) :=
-  say_keep (Gkr.childrenSecurity 3 μ leaves riders ρ m T) hpre ch hc
+    RelDoom C (Gkr.agreeRel 3 μ leaves side ρ m 0) (Gkr.childNext 3 ρ m st ch) :=
+  say_keep (Gkr.childrenSecurity 3 μ leaves side ρ m) hpre ch hc
 
 /-- The wire's check of the descendants is the protocol's. -/
 theorem combineCheck_eq (st : SumcheckRound.Stmt (Gkr.LayerX X E 3 m) E m)
@@ -269,21 +268,20 @@ noncomputable def lambdaError (L₀ : ℕ) : ℝ≥0∞ :=
   L₀ * ((((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
 
 /-- The doom after the combiner that starts a step at radix `2 ^ ρ'` from layer `m'`. -/
-def LambdaDoom {ρ' m' : ℕ} (T' : Gkr.RiderTrack μ riders ρ' m') (W : Word)
-    (ls : Gkr.LayerStmt X E 3 m') (c : E) : Prop :=
-  RelDoom (cands W) (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ' m' T') 0)
+def LambdaDoom (ρ' : ℕ) {m' : ℕ} (W : Word) (ls : Gkr.LayerStmt X E 3 m') (c : E) : Prop :=
+  RelDoom (cands W) (SumcheckRound.rel (Gkr.family 3 μ leaves side ρ' m') 0)
     (Gkr.lambdaNext 3 m' ls c)
 
 open Classical in
 /-- **A combiner escapes** doom on the layer relation with probability at most `L₀ · 2 / |E|`. -/
-theorem lambda_escape {ρ' m' : ℕ} (T' : Gkr.RiderTrack μ riders ρ' m') (hm : m' + ρ' ≤ μ)
+theorem lambda_escape {ρ' m' : ℕ} (hm : m' + ρ' ≤ μ)
     {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) (W : Word)
     (ls : Gkr.LayerStmt X E 3 m')
-    (hR : RelDoom (cands W) (Gkr.layerRel 3 μ leaves riders m') ls) :
+    (hR : RelDoom (cands W) (Gkr.layerRel 3 μ leaves side m') ls) :
     (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦
-      ¬ LambdaDoom leaves riders cands T' W ls c).card : ℝ≥0∞) ≤ lambdaError L₀ :=
-  draw_escape_le (Gkr.lambdaSecurity 3 μ leaves riders ρ' m' id T' hm
-      (relS := Gkr.layerRel 3 μ leaves riders m') fun _ _ ↦ Iff.rfl) (hfin W) (hcard W) hR rfl
+      ¬ LambdaDoom leaves side cands ρ' W ls c).card : ℝ≥0∞) ≤ lambdaError L₀ :=
+  draw_escape_le (Gkr.lambdaSecurity 3 μ leaves side ρ' m' id hm
+      (relS := Gkr.layerRel 3 μ leaves side m') fun _ _ ↦ Iff.rfl) (hfin W) (hcard W) hR rfl
 
 variable {εmax T' : ℝ≥0∞}
 
@@ -303,26 +301,26 @@ noncomputable def stepSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hm : m + ρ ≤ μ)
     (he : roundError L₀ (2 ^ ρ) + 0 ≤ εmax) (hT : interpLead L₀ ρ T' ≤ εmax)
     (s : GkrState) :
-    Spec (gkrStep ρ s) (StepPre (m := m) leaves riders cands data s)
-      (StepPost leaves riders cands data T) εmax (lambdaError L₀ + 0) T' :=
+    Spec (gkrStep ρ s) (StepPre (m := m) leaves side cands data s)
+      (StepPost (ρ := ρ) (m := m) leaves side cands data) εmax (lambdaError L₀ + 0) T' :=
   if hs : s.point.length = m ∧ s.values.length = 3 then
     (Spec.sampleE (lambdaError L₀) (Post := fun c h ↦ HDoom cands
-        (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) 0)
+        (SumcheckRound.rel (Gkr.family 3 μ leaves side ρ m) 0)
         (Gkr.lambdaNext 3 m (layerStmtOf data m s) c) h)
       (fun h₀ hp ↦ by
         obtain ⟨-, -, W, hW, hR⟩ := hp
-        refine le_trans ?_ (lambda_escape leaves riders cands T hm hfin hcard W _ hR)
+        refine le_trans ?_ (lambda_escape leaves side cands hm hfin hcard W _ hR)
         gcongr with c _
         intro hD
         exact ⟨W, firstWord_append hW _, hD⟩)).bind' fun combiner ↦
-    ((wireSumcheckSpec (T := 0) (Gkr.familyT 3 μ leaves riders ρ m T) cands
-      (Gkr.familyT_consistent 3 μ leaves riders ρ m T) (Gkr.familyT_sound 3 μ leaves riders ρ m T)
+    ((wireSumcheckSpec (T := 0) (Gkr.family 3 μ leaves side ρ m) cands
+      (Gkr.family_honest 3 μ leaves side ρ m).toConsistent (Gkr.family_sound 3 μ leaves side ρ m)
       hfin hcard Nat.one_le_two_pow he (layerStmtOf data m s, combiner) (s.point.map some) 0
       #v[] (polyEval s.values combiner) (by simp [hs.1])
       (weights_eq_wireDomain data s hs.1 _)).mono
       (fun h hp ↦ by rw [polyEval_eq_powerBatch _ hs.2]; exact hp) (fun _ _ h ↦ h) le_rfl
       (sumcheckLead_le _ _) le_rfl).bind' fun ⟨x, claim⟩ ↦
-    let P0 := SumcheckPost (Gkr.familyT 3 μ leaves riders ρ m T) cands
+    let P0 := SumcheckPost (Gkr.family 3 μ leaves side ρ m) cands
       (layerStmtOf data m s, combiner) m #v[] (x, claim)
     have hP0 : ∀ h z, P0 h → P0 (h ++ [Ev.read z]) := fun _ _ hp ↦ ⟨hp.1, hp.2.append _⟩
     have hread : VerifierProgram.readScalars (2 ^ ρ - 1 + 1) = VerifierProgram.readScalars (2 ^
@@ -345,29 +343,29 @@ noncomputable def stepSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
         rcases ht with rfl | rfl | rfl
         exacts [hq.2.1, hq.2.2.1, hq.2.2.2]
       (Spec.require (Post := fun _ h ↦
-          HDoom cands (Gkr.childRelT 3 μ leaves riders ρ m T 0) (base, #v[]) h)
+          HDoom cands (Gkr.agreeRel 3 μ leaves side ρ m 0) (base, #v[]) h)
         (fun _ hp hc ↦ by
           obtain ⟨-, -, -, -, W, hW, hR⟩ := hp
-          exact ⟨W, hW, children_keep leaves riders T hR _ (combineCheck_eq _ _ rfl hch hc)⟩)).bind'
+          exact ⟨W, hW, children_keep leaves side hR _ (combineCheck_eq _ _ rfl hch hc)⟩)).bind'
         fun _ ↦
-      (interpSpec leaves riders cands T (T' := T') hfin hcard base ρ 0 #v[]).bind' fun y ↦
+      (interpSpec leaves side cands (T' := T') hfin hcard base ρ 0 #v[]).bind' fun y ↦
       if hy : y.length = ρ then
-        (Spec.ret (Post := StepPost leaves riders cands data T)
+        (Spec.ret (Post := StepPost (ρ := ρ) (m := m) leaves side cands data)
           ⟨[child0, child1, child2].map (multilinearEval · y), y ++ x⟩).mono
           (fun _ hp ↦ by
             obtain ⟨-, W, hW, hR⟩ := hp
-            have hR' : RelDoom (cands W) (Gkr.childRelT 3 μ leaves riders ρ m T ρ)
+            have hR' : RelDoom (cands W) (Gkr.agreeRel 3 μ leaves side ρ m ρ)
                 (base, vecOf ρ y) := by
-              have key : ∀ k, k = ρ → RelDoom (cands W) (Gkr.childRelT 3 μ leaves riders ρ m T k)
+              have key : ∀ k, k = ρ → RelDoom (cands W) (Gkr.agreeRel 3 μ leaves side ρ m k)
                   (base, vecOf k y) →
-                  RelDoom (cands W) (Gkr.childRelT 3 μ leaves riders ρ m T ρ)
+                  RelDoom (cands W) (Gkr.agreeRel 3 μ leaves side ρ m ρ)
                     (base, vecOf ρ y) := by
                 rintro k rfl h
                 exact h
               exact key (0 + ρ) (Nat.zero_add ρ) hR
-            have hR'' : RelDoom (cands W) (Gkr.stepOutT 3 μ leaves riders ρ m T)
+            have hR'' : RelDoom (cands W) (Gkr.layerRel 3 μ leaves side (m + ρ))
                 (Gkr.interpDone 3 ρ m (base, vecOf ρ y)) := fun o ho hin ↦
-              hR' o ho ((Gkr.interpDone_mem_stepOutT_iff 3 μ leaves riders ρ m T _ o).mp hin)
+              hR' o ho ((Gkr.interpDone_mem_layerRel_iff 3 μ leaves side ρ m _ o).mp hin)
             rw [interpDone_eq data x y [child0, child1, child2] hy rfl hch] at hR''
             exact ⟨by simp [hy, hq.1]; omega, by simp, W, hW, hR''⟩)
           (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
@@ -386,7 +384,7 @@ section Walk
 
 variable {I : M3Instance} {X : Type} {μ : ℕ}
   (leaves : X → (∀ i, TheOracle I i) → Fin 3 → CMlPolynomialEval E μ)
-  (riders : X → (∀ i, TheOracle I i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ))
+  (side : X → (∀ i, TheOracle I i) → Prop)
   (cands : Word → Set (∀ i, TheOracle I i)) (data : X)
 
 /-- The radix exponent of the next step with `n` layers left: `1` when `n` is odd, `2`
@@ -399,18 +397,13 @@ theorem ρOf_le {n : ℕ} (hn : n ≠ 0) : ρOf n ≤ n := by
 theorem ρOf_le_two (n : ℕ) : ρOf n ≤ 2 := by
   unfold ρOf; split_ifs <;> omega
 
-/-- The rider tracker of the next step: progressive at the last step, constant before. -/
-def trackOf (n m : ℕ) (h : m + n = μ) : Gkr.RiderTrack μ riders (ρOf n) m :=
-  if hl : n = ρOf n then Gkr.progTrack μ riders (ρOf n) m (by omega)
-  else Gkr.constTrack μ riders (ρOf n) m
-
 /-- **The walk's doom** with `n` layers left at layer `m`: on the argument's output relation
 when none is left; on the layer relation otherwise, where the next step starts. -/
 def LayersPre (n m : ℕ) (_h : m + n = μ) (s : GkrState) (hist : List Ev) : Prop :=
   if n = 0 then
     s.point.length = μ ∧ s.values.length = 3 ∧
-      HDoom cands (Gkr.relOut 3 μ leaves riders) (layerStmtOf data μ s) hist
-  else StepPre (m := m) leaves riders cands data s hist
+      HDoom cands (Gkr.relOut 3 μ leaves side) (layerStmtOf data μ s) hist
+  else StepPre (m := m) leaves side cands data s hist
 
 /-- The lead of the walk with `n` layers left: the next step's combiner, if there is one. -/
 noncomputable def nextError (L₀ n : ℕ) : ℝ≥0∞ := if n = 0 then 0 else lambdaError L₀
@@ -422,28 +415,21 @@ theorem nextError_le (L₀ n : ℕ) : nextError L₀ n ≤ lambdaError L₀ := b
 relation after the last step, the next layer's relation before. -/
 theorem layersPre_of_stepPost (n m : ℕ) (h : m + n = μ) (hn : n ≠ 0) (s : GkrState)
     (hist : List Ev)
-    (hp : StepPost leaves riders cands data (trackOf riders n m h) s hist) :
-    LayersPre leaves riders cands data (n - ρOf n) (m + ρOf n)
+    (hp : StepPost (ρ := ρOf n) (m := m) leaves side cands data s hist) :
+    LayersPre leaves side cands data (n - ρOf n) (m + ρOf n)
       (by have := ρOf_le hn; omega) s hist := by
   obtain ⟨hl, hv, W, hW, hR⟩ := hp
   unfold LayersPre
   split_ifs with h0
-  · have hlast : n = ρOf n := by have := ρOf_le hn; omega
-    have hm : m + ρOf n = μ := by omega
-    unfold trackOf at hR
-    rw [dite_eq_left hlast] at hR
+  · have hm : m + ρOf n = μ := by have := ρOf_le hn; omega
     refine ⟨by omega, hv, W, hW, fun o ho hin ↦ hR o ho ?_⟩
     have hvec : Vector.cast hm (vecOf (m + ρOf n) s.point) = vecOf μ s.point := by
       apply Vector.ext
       intro k hk
       simp [vecOf]
-    refine (Gkr.stepOutT_progTrack_iff 3 μ leaves riders (ρOf n) m hm _ o).mpr ?_
+    refine (Gkr.layerRel_iff_relOut 3 μ leaves side hm _ o).mpr ?_
     simpa only [layerStmtOf, hvec] using hin
-  · have hlast : ¬ n = ρOf n := by omega
-    unfold trackOf at hR
-    rw [dite_eq_right hlast] at hR
-    exact ⟨hl, hv, W, hW, fun o ho hin ↦ hR o ho
-      ((Gkr.stepOutT_constTrack_iff 3 μ leaves riders (ρOf n) m _ o).mpr hin)⟩
+  · exact ⟨hl, hv, W, hW, hR⟩
 
 theorem interpLead_mono (L₀ : ℕ) {ρ : ℕ} (hρ : ρ ≤ 2) {x y : ℝ≥0∞} (hxy : x ≤ y) :
     interpLead L₀ ρ x ≤ interpLead L₀ 2 y := by
@@ -463,25 +449,25 @@ noncomputable def walkStepSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (he : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (n m : ℕ) (h : m + n = μ) (hn : n ≠ 0)
     (s : GkrState) :
-    Spec (gkrStep (ρOf n) s) (LayersPre leaves riders cands data n m h s)
-      (fun s' ↦ LayersPre leaves riders cands data (n - ρOf n) (m + ρOf n)
+    Spec (gkrStep (ρOf n) s) (LayersPre leaves side cands data n m h s)
+      (fun s' ↦ LayersPre leaves side cands data (n - ρOf n) (m + ρOf n)
         (by have := ρOf_le hn; omega) s') εmax (lambdaError L₀ + 0)
       (nextError L₀ (n - ρOf n)) :=
-  (stepSpec leaves riders cands data (trackOf riders n m h) (T' := nextError L₀ (n - ρOf n)) hfin
+  (stepSpec leaves side cands data (T' := nextError L₀ (n - ρOf n)) hfin
     hcard (by have := ρOf_le hn; omega)
     (le_trans (by simpa using roundError_mono L₀ (Nat.pow_le_pow_right (by norm_num)
       (ρOf_le_two n))) he)
     (le_trans (interpLead_mono L₀ (ρOf_le_two n) (nextError_le L₀ _)) hT)
     s).mono
     (fun hist hp ↦ by unfold LayersPre at hp; simpa [hn] using hp)
-    (fun s' hist hp ↦ layersPre_of_stepPost leaves riders cands data n m h hn s' hist hp)
+    (fun s' hist hp ↦ layersPre_of_stepPost leaves side cands data n m h hn s' hist hp)
     le_rfl le_rfl le_rfl
 
 /-- The walk's doom depends on the layer counts, not on how they are written. -/
 theorem layersPre_congr {n n' m m' : ℕ} (hn : n = n') (hm : m = m') {h : m + n = μ}
     {h' : m' + n' = μ} {s : GkrState} {hist : List Ev}
-    (hp : LayersPre leaves riders cands data n m h s hist) :
-    LayersPre leaves riders cands data n' m' h' s hist := by
+    (hp : LayersPre leaves side cands data n m h s hist) :
+    LayersPre leaves side cands data n' m' h' s hist := by
   subst hn hm
   exact hp
 
@@ -492,16 +478,16 @@ noncomputable def gkrLayersSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (he : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) :
     (n m : ℕ) → (h : m + n = μ) → (s : GkrState) →
-      Spec (gkrLayers n s) (LayersPre leaves riders cands data n m h s)
-        (fun s' ↦ LayersPre leaves riders cands data 0 μ (by simp) s') εmax (nextError L₀ n) 0
+      Spec (gkrLayers n s) (LayersPre leaves side cands data n m h s)
+        (fun s' ↦ LayersPre leaves side cands data 0 μ (by simp) s') εmax (nextError L₀ n) 0
   | 0, m, h, s =>
-    (Spec.ret (Post := fun s' ↦ LayersPre leaves riders cands data 0 μ (by simp) s') s).mono
+    (Spec.ret (Post := fun s' ↦ LayersPre leaves side cands data 0 μ (by simp) s') s).mono
       (fun _ hp ↦ by unfold LayersPre at hp ⊢; simpa using hp) (fun _ _ h ↦ h) le_rfl
       (by simp [nextError]) le_rfl
   | 1, m, h, s =>
-    ((walkStepSpec leaves riders cands data hfin hcard he hT 1 m h one_ne_zero s).bind' fun s' ↦
+    ((walkStepSpec leaves side cands data hfin hcard he hT 1 m h one_ne_zero s).bind' fun s' ↦
       (gkrLayersSpec hfin hcard he hT 0 (m + 1) (by omega) s').mono
-        (fun _ hp ↦ layersPre_congr leaves riders cands data (by simp [ρOf]) (by simp [ρOf]) hp)
+        (fun _ hp ↦ layersPre_congr leaves side cands data (by simp [ρOf]) (by simp [ρOf]) hp)
         (fun _ _ h ↦ h) le_rfl (by simp [nextError, ρOf]) le_rfl).mono
       (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp [nextError]) le_rfl
   | n + 2, m, h, s =>
@@ -509,8 +495,9 @@ noncomputable def gkrLayersSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
       (fun hodd ↦
         have hρ : ρOf (n + 2) = 1 := by simp [ρOf, hodd]
         Spec.congr (by rw [hρ])
-          (((walkStepSpec leaves riders cands data hfin hcard he hT (n + 2) m h (by omega) s).bind' fun s' ↦ (gkrLayersSpec hfin hcard he hT (n + 1) (m + 1) (by omega) s').mono
-              (fun _ hp ↦ layersPre_congr leaves riders cands data (by rw [hρ]; omega) (by rw [hρ])
+          (((walkStepSpec leaves side cands data hfin hcard he hT (n + 2) m h (by omega) s).bind'
+            fun s' ↦ (gkrLayersSpec hfin hcard he hT (n + 1) (m + 1) (by omega) s').mono
+              (fun _ hp ↦ layersPre_congr leaves side cands data (by rw [hρ]; omega) (by rw [hρ])
                 hp)
               (fun _ _ h ↦ h) le_rfl (le_of_eq (by rw [hρ]; rfl)) le_rfl).mono
             (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp [nextError]) le_rfl))
@@ -519,8 +506,9 @@ noncomputable def gkrLayersSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
           have : n % 2 = 0 := by omega
           simp [ρOf, this]
         Spec.congr (by rw [hρ])
-          (((walkStepSpec leaves riders cands data hfin hcard he hT (n + 2) m h (by omega) s).bind' fun s' ↦ (gkrLayersSpec hfin hcard he hT n (m + 2) (by omega) s').mono
-              (fun _ hp ↦ layersPre_congr leaves riders cands data (by rw [hρ]; omega) (by rw [hρ])
+          (((walkStepSpec leaves side cands data hfin hcard he hT (n + 2) m h (by omega) s).bind'
+            fun s' ↦ (gkrLayersSpec hfin hcard he hT n (m + 2) (by omega) s').mono
+              (fun _ hp ↦ layersPre_congr leaves side cands data (by rw [hρ]; omega) (by rw [hρ])
                 hp)
               (fun _ _ h ↦ h) le_rfl (le_of_eq (by rw [hρ]; rfl)) le_rfl).mono
             (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp [nextError]) le_rfl))

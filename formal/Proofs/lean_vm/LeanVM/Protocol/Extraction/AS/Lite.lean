@@ -16,12 +16,11 @@ import LeanVM.Protocol.EndToEnd.Complete.Public
 /-!
 # The extractor on the lite layout
 
-The opcode tables carry their constraints as functions, which the cost machine does not hold, so
-the full layout is not built: the body's skeleton depends on the layout only through its sizes,
-the tables' log-heights and the push side's depth, computed from the tables' widths and push
-counts as constants (`tableWidthsL`, `pushCountsL`), on the lite layout (`Fast.LayoutLite`): the
-sizes' and the body's decoders (`decSizesL`, `decBodyL`), the body's skeleton (`skBodyL`) and the
-roots' words (`wordsGo`).
+The cost machine does not hold the opcode tables, so the full layout is not built: the body's
+skeleton depends on the layout only through its sizes, the tables' log-heights and the push side's
+depth, computed from the tables' widths and push counts as constants (`tableWidthsL`,
+`pushCountsL`), on the lite layout (`Fast.LayoutLite`): the sizes' and the body's decoders
+(`decSizesL`, `decBodyL`), the body's skeleton (`skBodyL`) and the roots' words (`wordsGo`).
 -/
 
 namespace LeanVM.Extraction.AS
@@ -30,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
-open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
+open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
 
@@ -40,7 +39,7 @@ attribute [local instance] lexOrd
 def tableWidthsL : List ℕ := [15, 15, 8, 15, 14, 137]
 
 /-- The tables' push counts. -/
-def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 32]
+def pushCountsL : List ℕ := [5, 5, 3, 5, 6, 32]
 
 theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
 

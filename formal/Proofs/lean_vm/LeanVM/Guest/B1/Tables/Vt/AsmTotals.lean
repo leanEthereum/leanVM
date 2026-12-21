@@ -63,15 +63,15 @@ theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
       σ (.n (val% «verify_tables» "coord_vals[10]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧
       σ (.n (val% «verify_tables» "block_eq_hi[2]")) = σ (.n (val% «verify_tables» "eq_hi@3")) ∧
       σ (.n (val% «verify_tables» "public_eqs[0]")) = σ (.n (val% «verify_tables» "eq_hi@3")) ∧
-      σ (.n (val% «verify_tables» "block_eq_hi[58]")) = σ (.n (val% «verify_tables» "block_eq_hi[0]")) ∧
-      σ (.n (val% «verify_tables» "block_eq_hi[59]")) = σ (.n (val% «verify_tables» "block_eq_hi[1]")) ∧
-      σ (.n (val% «verify_tables» "block_eq_hi[60]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧
+      σ (.n (val% «verify_tables» "block_eq_hi[59]")) = σ (.n (val% «verify_tables» "block_eq_hi[0]")) ∧
+      σ (.n (val% «verify_tables» "block_eq_hi[60]")) = σ (.n (val% «verify_tables» "block_eq_hi[1]")) ∧
+      σ (.n (val% «verify_tables» "block_eq_hi[61]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧
       σ (.n (val% «verify_tables» "public_eqs[1]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[366]")) = σ (.n (val% «verify_tables» "x@4")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[367]")) = σ (.n (val% «verify_tables» "coord_val@3")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[368]")) = σ (.n (val% «verify_tables» "coord_val@4")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[369]")) = σ (.n (val% «verify_tables» "coord_val@5")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[372]")) = σ (.n (val% «verify_tables» "x@5")) ∧
+      σ (.n (val% «verify_tables» "coord_vals[369]")) = σ (.n (val% «verify_tables» "x@4")) ∧
+      σ (.n (val% «verify_tables» "coord_vals[370]")) = σ (.n (val% «verify_tables» "coord_val@3")) ∧
+      σ (.n (val% «verify_tables» "coord_vals[371]")) = σ (.n (val% «verify_tables» "coord_val@4")) ∧
+      σ (.n (val% «verify_tables» "coord_vals[372]")) = σ (.n (val% «verify_tables» "coord_val@5")) ∧
+      σ (.n (val% «verify_tables» "coord_vals[375]")) = σ (.n (val% «verify_tables» "x@5")) ∧
       σ (.n (val% «verify_tables» "bc_msg[0]")) = σ (.n (val% «verify_tables» "x@6")) := by
   have a0 := h.atomAt (pos% «verify_tables» "coord_vals[4]") (.copy (.n (val% «verify_tables» "coord_vals[4]")) (.n (val% «verify_tables» "coord_val@1"))) (by decide +kernel)
   have a1 := h.atomAt (pos% «verify_tables» "coord_vals[6]") (.copy (.n (val% «verify_tables» "coord_vals[6]")) (.n (val% «verify_tables» "x@1"))) (by decide +kernel)
@@ -80,15 +80,15 @@ theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
   have a4 := h.atomAt (pos% «verify_tables» "coord_vals[10]") (.copy (.n (val% «verify_tables» "coord_vals[10]")) (.n (val% «verify_tables» "coord_val@2"))) (by decide +kernel)
   have a5 := h.atomAt (pos% «verify_tables» "block_eq_hi[2]") (.copy (.n (val% «verify_tables» "block_eq_hi[2]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
   have a6 := h.atomAt (pos% «verify_tables» "public_eqs[0]") (.copy (.n (val% «verify_tables» "public_eqs[0]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
-  have a7 := h.atomAt (pos% «verify_tables» "block_eq_hi[58]") (.copy (.n (val% «verify_tables» "block_eq_hi[58]")) (.n (val% «verify_tables» "block_eq_hi[0]"))) (by decide +kernel)
-  have a8 := h.atomAt (pos% «verify_tables» "block_eq_hi[59]") (.copy (.n (val% «verify_tables» "block_eq_hi[59]")) (.n (val% «verify_tables» "block_eq_hi[1]"))) (by decide +kernel)
-  have a9 := h.atomAt (pos% «verify_tables» "block_eq_hi[60]") (.copy (.n (val% «verify_tables» "block_eq_hi[60]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
+  have a7 := h.atomAt (pos% «verify_tables» "block_eq_hi[59]") (.copy (.n (val% «verify_tables» "block_eq_hi[59]")) (.n (val% «verify_tables» "block_eq_hi[0]"))) (by decide +kernel)
+  have a8 := h.atomAt (pos% «verify_tables» "block_eq_hi[60]") (.copy (.n (val% «verify_tables» "block_eq_hi[60]")) (.n (val% «verify_tables» "block_eq_hi[1]"))) (by decide +kernel)
+  have a9 := h.atomAt (pos% «verify_tables» "block_eq_hi[61]") (.copy (.n (val% «verify_tables» "block_eq_hi[61]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
   have a10 := h.atomAt (pos% «verify_tables» "public_eqs[1]") (.copy (.n (val% «verify_tables» "public_eqs[1]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
-  have a11 := h.atomAt (pos% «verify_tables» "coord_vals[366]") (.copy (.n (val% «verify_tables» "coord_vals[366]")) (.n (val% «verify_tables» "x@4"))) (by decide +kernel)
-  have a12 := h.atomAt (pos% «verify_tables» "coord_vals[367]") (.copy (.n (val% «verify_tables» "coord_vals[367]")) (.n (val% «verify_tables» "coord_val@3"))) (by decide +kernel)
-  have a13 := h.atomAt (pos% «verify_tables» "coord_vals[368]") (.copy (.n (val% «verify_tables» "coord_vals[368]")) (.n (val% «verify_tables» "coord_val@4"))) (by decide +kernel)
-  have a14 := h.atomAt (pos% «verify_tables» "coord_vals[369]") (.copy (.n (val% «verify_tables» "coord_vals[369]")) (.n (val% «verify_tables» "coord_val@5"))) (by decide +kernel)
-  have a15 := h.atomAt (pos% «verify_tables» "coord_vals[372]") (.copy (.n (val% «verify_tables» "coord_vals[372]")) (.n (val% «verify_tables» "x@5"))) (by decide +kernel)
+  have a11 := h.atomAt (pos% «verify_tables» "coord_vals[369]") (.copy (.n (val% «verify_tables» "coord_vals[369]")) (.n (val% «verify_tables» "x@4"))) (by decide +kernel)
+  have a12 := h.atomAt (pos% «verify_tables» "coord_vals[370]") (.copy (.n (val% «verify_tables» "coord_vals[370]")) (.n (val% «verify_tables» "coord_val@3"))) (by decide +kernel)
+  have a13 := h.atomAt (pos% «verify_tables» "coord_vals[371]") (.copy (.n (val% «verify_tables» "coord_vals[371]")) (.n (val% «verify_tables» "coord_val@4"))) (by decide +kernel)
+  have a14 := h.atomAt (pos% «verify_tables» "coord_vals[372]") (.copy (.n (val% «verify_tables» "coord_vals[372]")) (.n (val% «verify_tables» "coord_val@5"))) (by decide +kernel)
+  have a15 := h.atomAt (pos% «verify_tables» "coord_vals[375]") (.copy (.n (val% «verify_tables» "coord_vals[375]")) (.n (val% «verify_tables» "x@5"))) (by decide +kernel)
   have a16 := h.atomAt (pos% «verify_tables» "bc_msg[0]") (.copy (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "x@6"))) (by decide +kernel)
   simp only [Atom.Holds] at a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16
   exact ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩
@@ -99,8 +99,8 @@ theorem vt_totals_of {rd : Reader} {σ : Val} (hP : VtP rd σ) {bc : List K} (hb
     {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     {weights : List E} (hwl : weights.length = 16) (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights)
     (hpw : ∀ t < 6, σ (.n (vtPadV t)) = paddingWeight (point.take (vtHt rows t)) (vtRw rows t))
-    (i1 : σ (.n (val% «verify_tables» "coord_val@1")) = indexMle (point.take lm)) (i1' : σ (.n (val% «verify_tables» "coord_vals[365]")) = σ (.n (val% «verify_tables» "coord_val@1")))
-    (i2 : σ (.n (val% «verify_tables» "coord_val@2")) = indexMle (point.take 19)) (i2' : σ (.n (val% «verify_tables» "coord_vals[371]")) = σ (.n (val% «verify_tables» "coord_val@2")))
+    (i1 : σ (.n (val% «verify_tables» "coord_val@1")) = indexMle (point.take lm)) (i1' : σ (.n (val% «verify_tables» "coord_vals[368]")) = σ (.n (val% «verify_tables» "coord_val@1")))
+    (i2 : σ (.n (val% «verify_tables» "coord_val@2")) = indexMle (point.take 19)) (i2' : σ (.n (val% «verify_tables» "coord_vals[374]")) = σ (.n (val% «verify_tables» "coord_val@2")))
     (m0 : σ (.n (val% «verify_tables» "coord_val@3")) = σ (.n (val% «verify_tables» "x@1"))) (m1 : σ (.n (val% «verify_tables» "coord_val@4")) = σ (.n (val% «verify_tables» "x@2")))
     (m2 : σ (.n (val% «verify_tables» "coord_val@5")) = σ (.n (val% «verify_tables» "x@3")))
     (s0 : σ (.n (val% «verify_tables» "eq_hi@1")) = blockSel (vtSizesP lm (vtHt rows)) point.length 0 point)
@@ -108,13 +108,13 @@ theorem vt_totals_of {rd : Reader} {σ : Val} (hP : VtP rd σ) {bc : List K} (hb
     (s2 : σ (.n (val% «verify_tables» "eq_hi@3")) = blockSel (vtSizesP lm (vtHt rows)) point.length 2 point)
     (b0 : σ (.n (val% «verify_tables» "block_eq_hi[0]")) = σ (.n (val% «verify_tables» "eq_hi@1"))) (b1 : σ (.n (val% «verify_tables» "block_eq_hi[1]")) = σ (.n (val% «verify_tables» "eq_hi@2")))
     (b2 : σ (.n (val% «verify_tables» "block_eq_hi[2]")) = σ (.n (val% «verify_tables» "eq_hi@3")))
-    (hS : ∀ i < 55, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hS : ∀ i < 56, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
-    (hsum : σ (.n (val% «verify_tables» "selector_sum@57")) = σ (.n (val% «verify_tables» "eq_hi@1")) + σ (.n (val% «verify_tables» "eq_hi@2")) + σ (.n (val% «verify_tables» "eq_hi@3")) +
+    (hsum : σ (.n (val% «verify_tables» "selector_sum@58")) = σ (.n (val% «verify_tables» "eq_hi@1")) + σ (.n (val% «verify_tables» "eq_hi@2")) + σ (.n (val% «verify_tables» "eq_hi@3")) +
       (vtPushPadData.map fun x ↦ σ (.n x.2.2.1)).sum)
     (hSC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
-    (hsumC : σ (.n (val% «verify_tables» "selector_sum@162")) = (vtCountPadData.map fun x ↦ σ (.n x.2.2.1)).sum) :
+    (hsumC : σ (.n (val% «verify_tables» "selector_sum@164")) = (vtCountPadData.map fun x ↦ σ (.n x.2.2.1)).sum) :
     σ (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0")))).2 ∧
     σ (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))).2 ∧
     σ (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))

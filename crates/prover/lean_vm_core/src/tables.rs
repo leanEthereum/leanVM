@@ -1,6 +1,6 @@
 //! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode is one [`Table`] impl that declares
-//! its committed columns, how to fill them from the trace, the read-count columns that feed the count channel, and its
-//! degree-2 constraint; its bus interactions (flushes) are the verifier's (`flushes`). Column indices here are *local*
+//! its committed columns, how to fill them from the trace and the read-count columns that feed the count channel; its
+//! bus interactions (flushes) are the verifier's (`flushes`). Column indices here are *local*
 //! (`0..n_committed_columns`); `cpu`'s schema offsets them to global witness columns.
 //!
 //! Columns are `K`-valued (`F64`). The pc/fp, operands, counts, opcodes and
@@ -8,15 +8,12 @@
 //! 192-bit (`E = F192`), committed as THREE `K`-lane columns. Nothing a row
 //! DERIVES is a column at all: an operand address `fp·o`, an `XOR`/`MUL` result,
 //! the `DEREF` store, the `JUMP` successors are each written out as the degree-2
-//! bus coordinate that carries them (§sec:m3), which leaves `JUMP`'s is-nonzero
-//! indicator as the one identity any table still has. Every identity is `K`-valued,
-//! so a relation on machine words is written out lane by lane. A table hands its
-//! identities to the table sumcheck as a degree-2 form ([`Table::constraint`]).
+//! bus coordinate that carries them (§sec:m3), and `JUMP`'s is-nonzero indicator is
+//! pinned by two constraints (§sec:constraints).
 
 use crate::cpu::{Jrow, Memory, Op, Rows, Trace};
-use crate::leaf::BusForm;
 use crate::leaf::Coord::{self, Col, Const, Prod, Scaled};
-use primitives::field::{F64, F192};
+use primitives::field::F64;
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -223,22 +220,9 @@ pub trait Table: Sync {
     fn count_columns(&self) -> &'static [usize];
     /// The row a padding row holds, past the rows the program executed
     /// (§sec:e2e-pad). Public, since every verifier evaluates the table's bus forms
-    /// at it, and it has to satisfy the table's constraint. All zeros by default,
-    /// which satisfies `JUMP`'s.
+    /// at it. All zeros by default.
     fn padding(&self) -> Vec<F64> {
         vec![F64::ZERO; self.n_committed_columns()]
-    }
-    /// The table's identities as one degree-2 form over its columns, in local order
-    /// (e.g. `jump::V_COND`), identity `i` weighted by `pows[i]`, this table's slice of
-    /// the batch's `xi`-powers. The form vanishes on every valid row (§sec:air). The
-    /// slice is as long as the verifier's table has constraints, none but for `JUMP`, as a
-    /// relation whose value rides the bus as a coordinate needs no identity (§sec:m3): an identity
-    /// indexed past its end panics rather than reaching into the next table's range.
-    /// The default is the constraint-free case; a table that declares constraints and
-    /// forgets to state them trips the assert instead of dropping them.
-    fn constraint(&self, pows: &[F192]) -> BusForm {
-        assert!(pows.is_empty(), "a table with constraints must state them");
-        BusForm::new(self.n_committed_columns())
     }
     /// Fill this table's columns from the trace: `out[i]` is local column `i`'s
     /// window, already at its padded length. Every window must be written in full, by
@@ -269,7 +253,7 @@ const _: () = assert!(crate::keccak::MIN_STEPS == 1 << verifier::layout::TABLE_L
 /// `XOR` and `MUL_NATIVE` share their column layout, flushes, and fill; they
 /// differ only in the opcode tag and in how the destination cell's value rides
 /// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y³+y+1)` for `MUL`).
-/// Neither commits that value and neither has an identity: the destination's
+/// Neither commits that value: the destination's
 /// memory flush carries the result as a degree-≤2 coordinate over the operand
 /// lanes, so bus balance IS the assertion (§sec:m3).
 struct Arith {
@@ -433,11 +417,9 @@ mod jump {
     pub const RD: usize = 9;
     pub const RF: usize = 10;
     pub const RBC: usize = 11;
-    // Local witness columns (committed, never flushed): the inverse hint `w = c⁻¹`
-    // and the taken indicator `b = [c ≠ 0]` it certifies (the `JUMP` table in
-    // `doc/leanvm/body/07-instruction-tables.tex`). Both are single K lanes.
+    // Then the inverse hint `w = c⁻¹` and the taken indicator `b = [c ≠ 0]` it certifies, which two constraints
+    // pin (the `JUMP` table in `doc/leanvm/body/07-instruction-tables.tex`). Both are single K lanes.
     pub const W: usize = 12;
-    pub const B: usize = 13;
     pub const N: usize = 14;
 }
 
@@ -448,24 +430,6 @@ impl Table for JumpTable {
     fn count_columns(&self) -> &'static [usize] {
         use jump::*;
         &[RC, RD, RF, RBC]
-    }
-    /// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
-    ///
-    /// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
-    /// gives `b = 1` (and the first `w = cond⁻¹`); when `cond = 0` the first gives
-    /// `b = 0`. The two selections need no identity: the state push carries each as its
-    /// own degree-2 coordinate (§sec:m3).
-    ///
-    /// The condition is `K`-valued, so both identities are single-lane. Its memory
-    /// flush carries literal zeros above the low limb (`memory_k`), so a word outside
-    /// `K` cannot balance the bus; the interpreter rejects one outright.
-    fn constraint(&self, pows: &[F192]) -> BusForm {
-        use jump::*;
-        let mut form = BusForm::new(N);
-        form.coeffs[B] = pows[0];
-        form.coeffs[V_COND] = pows[1];
-        form.prods = vec![(V_COND, W, pows[0]), (V_COND, B, pows[1])];
-        form
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         use jump::*;
@@ -532,7 +496,7 @@ impl Table for JumpTable {
 /// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
 /// whose capacity lanes the four cells from `cap` give; under `val` input bytes 42..82 are the two value slots' `x`.
 /// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
-/// ([`verifier::layout::keccak_column`]). The table has no identity.
+/// ([`verifier::layout::keccak_column`]).
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -644,19 +608,12 @@ pub(crate) const MIN_COMMITTED_COLUMNS: usize = {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::field::powers;
     use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::layout::{BusBlock, build_layout};
     use verifier::{Bytecode, E};
 
     /// Random rows each bus block is evaluated on, on top of the table's padding row.
     const ROWS: usize = 4;
-
-    /// The verifier's copy of an `E` element.
-    fn to_e(v: F192) -> E {
-        let [c0, c1, c2] = v.to_limbs();
-        E::new(c0, c1, c2)
-    }
 
     /// The verifier's push, pull and count blocks of the smallest execution of a one-instruction program, each over
     /// its owner's local columns.
@@ -668,30 +625,6 @@ mod tests {
         let bytecode = Bytecode::new(&stacked).expect("a one-instruction program");
         let layout = build_layout(&bytecode, 1, &[1; N_TABLES]).expect("the least sizes are valid");
         [layout.push, layout.pull, layout.count]
-    }
-
-    /// `JUMP`'s two identities vanish on an honest row, taken or not.
-    #[test]
-    fn jump_identities_vanish_on_an_honest_row() {
-        let pows = powers(
-            F192::new(0x9e37_79b9_7f4a_7c15, 0x1234_5678_9abc_def0, 0x0f1e_2d3c_4b5a_6978),
-            2,
-        );
-        // The condition is K-valued (`memory_k` on its read, §sec:tab-jump), so the
-        // pair is single-lane: `w = c⁻¹` in K too.
-        for cond in [F64::ZERO, F64(0x9e37_79b9_7f4a_7c15)] {
-            let mut row = vec![F64::ZERO; jump::N];
-            let w = cond.inv();
-            row[jump::V_COND] = cond;
-            row[jump::W] = w;
-            row[jump::B] = if cond.is_zero() { F64::ZERO } else { F64::ONE };
-            let row: Vec<F192> = row.into_iter().map(F192::from).collect();
-            assert_eq!(
-                JumpTable.constraint(&pows).eval(&row, false),
-                F192::ZERO,
-                "cond = {cond:?}"
-            );
-        }
     }
 
     #[test]
@@ -738,32 +671,14 @@ mod tests {
     }
 
     #[test]
-    fn padding_and_identities_match_the_verifier_tables() {
-        // Invariant: each table's padding row and identities are the verifier's.
-        //
-        // The identities are compared as this side folds them, `sum_i pows[i] * C_i`.
-        // They are evaluated on random E rows, as the table sumcheck evaluates the columns at a point in E.
+    fn padding_matches_the_verifier_tables() {
+        // Invariant: each table's padding row is the verifier's.
         let theirs = verifier::layout::tables();
         assert_eq!(theirs.len(), N_TABLES, "the verifier's table count");
-        let mut rng = StdRng::seed_from_u64(0x1de7_7171_e5a7_0000);
         for (t, (ours, theirs)) in tables().iter().zip(&theirs).enumerate() {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
             let padding: Vec<E> = ours.padding().into_iter().map(|v| E::from(verifier::K(v.0))).collect();
             assert_eq!(padding, theirs.padding, "table {t}: padding row");
-            let pows: Vec<F192> = (0..theirs.n_constraints()).map(|_| rng.random()).collect();
-            for _ in 0..ROWS {
-                let row: Vec<F192> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
-                let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();
-                let folded = (theirs.constraints)(&lifted)
-                    .into_iter()
-                    .zip(&pows)
-                    .fold(E::ZERO, |acc, (c, &w)| acc + to_e(w) * c);
-                assert_eq!(
-                    to_e(ours.constraint(&pows).eval(&row, false)),
-                    folded,
-                    "table {t}: identities"
-                );
-            }
         }
     }
 }

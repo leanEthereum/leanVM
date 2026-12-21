@@ -130,50 +130,50 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
   have hpe : fn_idx% «eq_prefix_chain_rev» ∈ vtPureKidS := by decide
   have hex : ExactOk fn_idx% «eq_prefix_chain_rev» :=
     .free (exactFreeG_of_callee (j := idx% «verify_tables») (by decide +kernel))
-  have m0 : (H.ownJ fs fp 128, H.ownW0 B 128) ∈ L := List.mem_cons_self
+  have m0 : (H.ownJ fs fp 129, H.ownW0 B 129) ∈ L := List.mem_cons_self
   have m1 : (B.chi, H.chiW) ∈ L := List.mem_cons_of_mem _ List.mem_cons_self
-  have m2 : (H.ownJ fs fp 127, H.ownW0 B 127) ∈ L := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have m2 : (H.ownJ fs fp 128, H.ownW0 B 128) ∈ L := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have m3 : (H.ownJ fs fp 16, H.point.map (1 + ·)) ∈ L :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have w128 : H.ownW0 B 128 = ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
+  have w129 : H.ownW0 B 129 = ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
       List.replicate (35 - (H.n + 1)) 0 := by
     simp [VtHonest.ownW0, VtHonest.ownW, List.getD_eq_getElem?_getD, VtHonest.shW_length]
-  have w127 : H.ownW0 B 127 = (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0 := by
+  have w128 : H.ownW0 B 128 = (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0 := by
     simp [VtHonest.ownW0, VtHonest.ownW, List.getD_eq_getElem?_getD, VtHonest.shW_length]
   have hchiL : H.chiW.length = H.n := by simp [VtHonest.chiW, zcChis, zcRkW]
   have hrel : ∀ rd, LowDef κ rd → MemL rd L → coreProgram.RelIn rd (RegionL L) fn_idx% «eq_prefix_chain_rev»
-      [ptr (H.ownJ fs fp 128), ptr B.chi, ptr (H.ownJ fs fp 127), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
+      [ptr (H.ownJ fs fp 129), ptr B.chi, ptr (H.ownJ fs fp 128), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
     intro rd hlow hm
     have hP := hm _ m0
     have hchi := hm _ m1
     have hrk := hm _ m2
     have hz1 := hm _ m3
     simp only at hP hchi hrk hz1
-    rw [w128] at hP
-    rw [w127] at hrk
+    rw [w129] at hP
+    rw [w128] at hrk
     have hP' := readsAt_take_pad hP (by simp; omega)
     have hrk' := readsAt_take_pad hrk (by simp [zcRkW]; omega)
     have hlow' : ∀ i < 64, (rd (Parameters.addressOfIndex i)).isSome := fun i hi ↦ hlow i (by
       have : 2 ^ 14 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
       omega)
     have hrel0 : coreProgram.Rel rd fn_idx% «eq_prefix_chain_rev»
-        [ptr (H.ownJ fs fp 128), ptr B.chi, ptr (H.ownJ fs fp 127), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
+        [ptr (H.ownJ fs fp 129), ptr B.chi, ptr (H.ownJ fs fp 128), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
       refine (eq_prefix_chain_rev_holds rd _ _).mpr ⟨rfl, z_rcd (by omega) (hlow' _ (by omega))
         (hlow' _ (by omega)), H.n, by omega, rfl, zc_chiRev hrk' hchi, zcChis H.Sz H.target H.xsR H.n,
         (H.point.map (1 + ·)).take H.n, by simp [zcChis, zcRkW], by simp; omega, hchi,
         fun k hk => by rw [List.getElem_take]; exact hz1 _ _, fun j hj => ?_⟩
       have := hP' j (by simp; omega)
       simpa [VtHonest.chiW] using this
-    exact eq_prefix_chain_rev_relIn (by omega) (ptrIn_lay m0 (by rw [w128]; simp; omega))
-      (ptrIn_lay m1 (by simp only; omega)) (ptrIn_lay m2 (by rw [w127]; simp [zcRkW]; omega))
+    exact eq_prefix_chain_rev_relIn (by omega) (ptrIn_lay m0 (by rw [w129]; simp; omega))
+      (ptrIn_lay m1 (by simp only; omega)) (ptrIn_lay m2 (by rw [w128]; simp [zcRkW]; omega))
       (ptrIn_lay m3 (by simp; omega)) hrel0
   have hD := completeAtDTB_of_relIn_onR (fs := fs) (cert := cert) vt_kids_pure hpe (κ := κ) (Lin := L)
     (B := W.Kf fn_idx% «eq_prefix_chain_rev») (R := RegionL L) (fun _ h ↦ h)
     (fun rd _ _ t r hn hv hb ↦ W.hKf _ (List.mem_append_right _ hpe) (by decide) (by decide) (by decide) rd t _ r hn hv hb)
     hrel
   show CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ L)
-    [ptr (H.ownJ fs fp 128), ptr B.chi, ptr (H.ownJ fs fp 127), ptr (H.ownJ fs fp 16), gen ^ H.n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
+    [ptr (H.ownJ fs fp 129), ptr B.chi, ptr (H.ownJ fs fp 128), ptr (H.ownJ fs fp 16), gen ^ H.n]
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 127 0)
   rw [(vtBsW_tail W H.n).2.2]
   exact CompleteAtDem.ofFBT (VerifySub.CompleteAtFBT.toE (T := fun _ ↦ Tree.PlacedIn coreProgram fs cert (RegionL L))
     (Out := fun _ ↦ Returns []) (fun fp ↦ hD fp) hex)

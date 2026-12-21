@@ -39,34 +39,27 @@ theorem vt_absorbAll_append (s : Fs) (a b : List E) (t : ℕ) :
   simp [Fs.absorbAll, List.foldl_append]
 
 /-- **The table loop as a run**: each table's evaluations read in turn. -/
-theorem vt_runsTo_tableTerms (cp fp point : List E) :
-    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
+theorem vt_runsTo_tableTerms (fp point : List E) :
+    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (final : E)
       (claims : List ColumnClaim) (s : Fs), (∀ p ∈ pairs, p.2.length = p.1.1.width) →
-      RunsTo (tableTermsClaims cp fp point (pairs.map (·.1)) cursor final claims) s
-        (pairs.flatMap (·.2)) (termsPure cp fp point pairs cursor final claims)
+      RunsTo (tableTermsClaims fp point (pairs.map (·.1)) final claims) s
+        (pairs.flatMap (·.2)) (termsPure fp point pairs final claims)
         (s.absorbAll (pairs.flatMap (·.2)) dsObserve)
-  | [], cursor, final, claims, s, _ => by
+  | [], final, claims, s, _ => by
     simp only [List.map_nil, tableTermsClaims, List.flatMap_nil, termsPure]
     exact runsTo_ret _ _
-  | ((table, height, forms, weight), ev) :: rest, cursor, final, claims, s, h => by
+  | ((table, height, forms, weight), ev) :: rest, final, claims, s, h => by
     have hev : ev.length = table.width := h ((table, height, forms, weight), ev) (by simp)
-    have ih := vt_runsTo_tableTerms cp fp point rest (cursor + table.nConstraints)
-      (final + weight * (dot ((cp.drop cursor).take table.nConstraints) (table.constraints ev) +
-        dot fp (forms.map (·.evaluate (ev.getD · 0)))))
+    have ih := vt_runsTo_tableTerms fp point rest
+      (final + weight * dot fp (forms.map (·.evaluate (ev.getD · 0))))
       (claims ++ ev.zipIdx.map fun (value, column) ↦
         ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)
       (s.absorbAll ev dsObserve) fun p hp ↦ h p (by simp [hp])
     have hr := runsTo_readN s ev
     rw [hev] at hr
-    have hb := hr.bind (f := fun evaluations ↦ tableTermsClaims cp fp point (rest.map (·.1))
-      (cursor + table.nConstraints)
-      (final + weight * (dot ((cp.drop cursor).take table.nConstraints)
-        (table.constraints evaluations) + dot fp (forms.map (·.evaluate (evaluations.getD · 0)))))
-      (claims ++ evaluations.zipIdx.map fun (value, column) ↦
-        ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)) ih
     simp only [List.map_cons, tableTermsClaims, List.flatMap_cons, termsPure]
     rw [vt_absorbAll_append]
-    exact hb
+    exact hr.bind ih
 
 end
 end LeanVM.Guest.B1.Tables

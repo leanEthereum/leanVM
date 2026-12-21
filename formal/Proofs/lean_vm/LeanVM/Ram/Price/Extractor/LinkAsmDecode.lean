@@ -658,7 +658,7 @@ theorem pushSizes_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : l
 
 open LeanVM.Extraction.AS in
 theorem pushSizes_length {lm lb : ℕ} {heights : List ℕ} (h : heights.length = 6) :
-    (pushSizes lm lb heights).length = 58 := by
+    (pushSizes lm lb heights).length = 59 := by
   match heights, h with
   | [a, b, c, d, e, f], _ => simp [pushSizes, pushCountsL]
 
@@ -667,7 +667,7 @@ open LeanVM.Extraction.AS in
 theorem pushDepthL_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : lb ≤ 30)
     (hh : ∀ h ∈ heights, h ≤ 30) (hl : heights.length = 6) : pushDepthL lm lb heights ≤ 36 := by
   have hs := pushSizes_le hm hb hh
-  have hsum : ((pushSizes lm lb heights).map (2 ^ ·)).sum ≤ 58 * 2 ^ 30 := by
+  have hsum : ((pushSizes lm lb heights).map (2 ^ ·)).sum ≤ 59 * 2 ^ 30 := by
     rw [← pushSizes_length (lm := lm) (lb := lb) hl]
     exact sum_pow_le hs
   unfold pushDepthL
@@ -678,7 +678,7 @@ open LeanVM.Extraction.AS in
 /-- The push side's depth's computation. -/
 theorem pushDepthL_price_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : lb ≤ 30)
     (hh : ∀ h ∈ heights, h ≤ 30) (hl : heights.length = 6) :
-    pushDepthL.c0.price lm lb heights ≤ 101000000 := by
+    pushDepthL.c0.price lm lb heights ≤ 104000000 := by
   have hs := pushSizes_le hm hb hh
   have hlen := pushSizes_length (lm := lm) (lb := lb) hl
   have hso := stackOffsets_le (sizes := pushSizes lm lb heights) (by omega) fun s h ↦ by
@@ -702,7 +702,7 @@ theorem pushDepthL_price_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) 
   have hzl : (heights.zip pushCountsL).length = 6 := by simp [hl, pushCountsL]
   have hflat := flatten_le ((heights.zip pushCountsL).map fun x ↦ List.replicate x.2 x.1)
   have hfl :
-      ((heights.zip pushCountsL).map fun x ↦ List.replicate x.2 x.1).flatten.length = 55 := by
+      ((heights.zip pushCountsL).map fun x ↦ List.replicate x.2 x.1).flatten.length = 56 := by
     have := hlen
     simp only [pushSizes, List.length_append, List.flatMap_def] at this
     simp at this ⊢
@@ -990,7 +990,7 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     skCommitStack.c0.price lay.stackLog ρ lay.stackLanes ≤ 81000 ∧
       skOod.c0.price lay.stackLog ≤ 24000 ∧
       LeanVM.Extraction.AS.pushDepthL.c0.price lay.logMemory lay.logBytecode
-        lay.tableLogHeights ≤ 101000000 ∧
+        lay.tableLogHeights ≤ 104000000 ∧
       skBus.c0.price (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ≤
         130000000 ∧
       LeanVM.Extraction.AS.skTablePhaseL.c0.price lay.tableLogHeights ≤ 2000000 ∧

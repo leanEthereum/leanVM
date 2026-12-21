@@ -16,12 +16,12 @@ use lean_vm_core::leaf::{self, Block, Coord};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F192, g_pow};
 use std::collections::BTreeMap;
+use verifier::QUERY_GRINDING_BITS;
 use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{
     GLOBAL_COLUMN_BASES, KeccakColumn, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
     block_kappa_sources, column_kappa_sources, keccak_column, tables,
 };
-use verifier::{QUERY_GRINDING_BITS, n_xi_powers, xi_form_base, xi_offsets};
 
 /// Where each range starts when ranges of these lengths are laid end to end from 0.
 fn range_starts(lengths: impl IntoIterator<Item = usize>) -> Vec<usize> {
@@ -238,15 +238,10 @@ fn constants(ph: &mut Placeholders) {
         ("Y_TOWER", &y_tower),
         ("Y_SQ", &(y_tower * y_tower)),
         ("Y_INV", &y_tower.inv()),
-        // The tables, and the table sumcheck's xi layout from the native verifier's own numbers: a disjoint range of
-        // identities per table, then one power per bus tree (verifier::N_BUS_TREES), shared by every table. Sharing
-        // is what lets the target be derived from the trees' leaf claims instead of trusted (xi_form_base).
+        // The tables.
         ("N_TABLES", &N_TABLES),
         ("NO_TABLE", &N_TABLES),
         ("FLOORS", &TABLE_LOG_FLOORS),
-        ("ETA_OFFSET", &xi_offsets(&tables())),
-        ("ETA_FORM_BASE", &xi_form_base(&tables())),
-        ("N_ETA_POWS", &n_xi_powers(&tables())),
         // The column evaluations the prover sends: every column of every table.
         ("TABLE_WIDTHS", &TABLE_WIDTHS),
         (

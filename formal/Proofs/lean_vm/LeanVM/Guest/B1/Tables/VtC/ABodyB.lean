@@ -41,7 +41,7 @@ theorem vtPre_length : vtPre.length = pos% «verify_tables» "ret" := by
 /-- **`verify_tables`' body on a memory holding its words.** -/
 theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32) (hn : H.n < 31) (B : VtBases)
     (cert : FnId → V → ℕ) (fs : FnId → ℕ) {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) (fp : ℕ)
-    (fps : List ℕ) (hfl : 124 ≤ fps.length) {rd : Reader} (M : VtMem H B cert fs S₀ fp fps rd) :
+    (fps : List ℕ) (hfl : 125 ≤ fps.length) {rd : Reader} (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ vtPre, VSH (coreProgram.Rel rd) rd (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) s) ∧
       (∀ s ∈ vtPre, DispOk (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) s) ∧
       vtRets.map (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) = H.retsF B cert fp ∧

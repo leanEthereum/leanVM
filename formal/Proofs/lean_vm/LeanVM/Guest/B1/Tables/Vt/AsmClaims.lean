@@ -70,12 +70,12 @@ theorem vt_pubLimb2 (pi : Digest256) (rm : E) :
   simp [digestHalves, multilinearEval, foldPairs]
 
 /-- **All the claims** `tablesSeg` returns. -/
-def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (pi : Digest256) (point pts cp fp : List E)
+def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (pi : Digest256) (point pts fp : List E)
     (forms3 : List (List Form)) (σ : Val) : List ColumnClaim :=
   vtBusClaims (layoutOf bc lm rows) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")),
       σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) ++
-    (termsPure cp fp pts.reverse (List.zip (vtRows (tableHeightsOf rows) forms3 point pts)
-      (vtEvsT σ)) 0 0 []).2 ++
+    (termsPure fp pts.reverse (List.zip (vtRows (tableHeightsOf rows) forms3 point pts)
+      (vtEvsT σ)) 0 []).2 ++
     vtPubClaims (layoutOf bc lm rows) pi (σ (.n (val% «verify_tables» "challenge@3")))
 
 theorem vt_rows_length {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (List Form)}
@@ -120,9 +120,9 @@ theorem vt_piece_claims (rows : List ℕ) (chis : List E) (σ : Val) {t : ℕ} (
 
 /-- **The tables' claims.** -/
 theorem vt_tab_claims {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (List Form)}
-    (hf : forms3.length = 6) (cp fp e pts : List E) (σ : Val) :
-    (termsPure cp fp pts.reverse (List.zip (vtRows (tableHeightsOf rows) forms3 e pts)
-      (vtEvsT σ)) 0 0 []).2 = vtTabClaims rows pts.reverse σ := by
+    (hf : forms3.length = 6) (fp e pts : List E) (σ : Val) :
+    (termsPure fp pts.reverse (List.zip (vtRows (tableHeightsOf rows) forms3 e pts)
+      (vtEvsT σ)) 0 []).2 = vtTabClaims rows pts.reverse σ := by
   rw [termsPure_snd, List.nil_append,
     vt_six _ (vt_rows_length hr hf e pts) default, vtEvsT,
     show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
@@ -192,19 +192,19 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     (hq1 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 1) (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
       ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]))
     (hq2 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 2) 0)
-    (bus : BusResult) (hbp : bus.point = point) (cp fp : List E) (forms3 : List (List Form))
+    (bus : BusResult) (hbp : bus.point = point) (fp : List E) (forms3 : List (List Form))
     (hf : forms3.length = 6) :
-    (vtAllClaims bc lm rows pi point pts cp fp forms3 σ).length = nClaims ∧
+    (vtAllClaims bc lm rows pi point pts fp forms3 σ).length = nClaims ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "claim_pool")))
-        (((vtAllClaims bc lm rows pi point pts cp fp forms3 σ).take nBusClaims).map
+        (((vtAllClaims bc lm rows pi point pts fp forms3 σ).take nBusClaims).map
           (·.value)) ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "cursor@5")))
-        ((((vtAllClaims bc lm rows pi point pts cp fp forms3 σ).drop
+        ((((vtAllClaims bc lm rows pi point pts fp forms3 σ).drop
           nBusClaims).take nColEvals).map (·.value)) ∧
       ReadsAt rd (σ (.n (val% «verify_tables» "claim_pool")) * gen ^ nPooled)
-        (((vtAllClaims bc lm rows pi point pts cp fp forms3 σ).drop nPooled).map
+        (((vtAllClaims bc lm rows pi point pts fp forms3 σ).drop nPooled).map
           (·.value)) ∧
-      TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows pi point pts cp fp
+      TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows pi point pts fp
         forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "challenge@3")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
   have hNE : vtNEv = 204 := vtNEv_eq
   obtain ⟨hl1, hl2, -⟩ := vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
@@ -232,8 +232,8 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     simp only [List.map_cons, List.map_nil, List.zipWith_cons_cons, List.zipWith_nil_left,
       vt_pubLimb2]
     rw [hpi']
-  have hT := vt_tab_claims hr hf cp fp point pts σ
-  have hS : vtAllClaims bc lm rows pi point pts cp fp forms3 σ =
+  have hT := vt_tab_claims hr hf fp point pts σ
+  have hS : vtAllClaims bc lm rows pi point pts fp forms3 σ =
       [⟨memory0, point.take lm, σ (.n (val% «verify_tables» "x@1"))⟩, ⟨memory1, point.take lm, σ (.n (val% «verify_tables» "x@2"))⟩,
         ⟨memory2, point.take lm, σ (.n (val% «verify_tables» "x@3"))⟩, ⟨memoryFinalCounters, point.take lm, σ (.n (val% «verify_tables» "x@4"))⟩,
         ⟨bytecodeFinalCounters, point.take 19, σ (.n (val% «verify_tables» "x@5"))⟩] ++ vtTabClaims rows pts.reverse σ ++

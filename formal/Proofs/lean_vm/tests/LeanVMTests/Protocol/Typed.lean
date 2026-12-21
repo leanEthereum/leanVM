@@ -163,14 +163,15 @@ the width reads `0`, as Clean reads a missing cell; the syntactic degree bounds 
 equal the degree.
 
 The six opcode tables and the two blocks of leanISA are translated with leanISA's separators,
-directions and counted channels (the memory and bytecode pulls), and the result is checked
+directions, counted channels (the memory and bytecode pulls) and constraint separator (`g^3`,
+under which a table pushes its `assert` expressions and pulls zeros), and the result is checked
 against the pinned Rust (`crates/leanvm_core/src/tables.rs` at
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d`): the widths are the committed column counts `N` of
 the tables' implementations (`XOR` and `MUL` share `arith`), the count columns are
-`count_columns()`, and only `JUMP` has constraints,
-its two of degree two (`n_constraints`; the default is none). Every
-constraint and message coordinate has syntactic degree at most two, the bound `d = 2` of the M3
-instance; the kernel decides it. Every read count is a column (`CountsAreVariables`, which a
+`count_columns()`, and only `JUMP` has `assert` expressions, two of degree two, its constraint pair
+(`flushes_jump`, `Flushes::constraints`). Every `assert` expression and message
+coordinate has syntactic degree at most two, the bound `d = 2` of the M3 instance; the kernel
+decides it. Every read count is a column (`CountsAreVariables`, which a
 constant count fails) and every message has at most fifteen coordinates, so a tuple determines
 its message.
 -/
@@ -222,13 +223,15 @@ def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 example : components.map Component.width = [15, 15, 8, 15, 14, 137, 5, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
--- widths, read counts); their constraints' widths are checked below. The memory and bytecode
--- blocks' (the ensemble's last two components) are decided here, in one kernel evaluation:
+-- widths, read counts); their `assert` expressions' widths are checked below. The memory and
+-- bytecode blocks' (the ensemble's last two components) are decided here, in one kernel
+-- evaluation:
 example :
     -- the count columns are `count_columns()`: the memory block's finalize count is its column `4`
     -- (after the word's three limbs and the address), the bytecode block's its column `1`;
     (components.drop 6).map
-        (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) = [[4], [1]] ∧
+        (fun c ↦ (c.toM3 channelSep channelDir counted LeanIsa.consSep .push .pull).count.map
+          (·.val)) = [[4], [1]] ∧
     -- every message coordinate has syntactic degree at most two;
     ((components.drop 6).all fun c ↦ c.rowOperations.interactions.all fun i ↦
       i.msg.toList.all fun e ↦ e.degreeBound ≤ 2) ∧
@@ -241,7 +244,8 @@ example :
           i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
   decide +kernel
 
--- Only `JUMP` has constraints, two, of degree two and within its width. No component has a lookup.
+-- Only `JUMP` has `assert` expressions, two, of degree two and within its width. No component has
+-- a lookup.
 -- Compiled: the kernel does not unfold the `JUMP` table's input offsets.
 #guard components.map (fun c ↦ c.rowOperations.constraints.map fun e ↦
       (e.degreeBound, decide (e.WithinWidth c.width))) =
@@ -249,10 +253,11 @@ example :
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
   decide +kernel
 
--- The `JUMP` table's flushes: ten interactions, the state pull and push first; the push is
--- on the push side of the bus.
-#guard ((opcodeComponent jumpTable).toM3 channelSep channelDir counted).flushes.map (·.1) =
-  [.pull, .push, .pull, .push, .pull, .push, .pull, .push, .pull, .push]
+-- The `JUMP` table's flushes: ten interactions, the state pull and push first, then its constraint
+-- push and pull.
+#guard ((opcodeComponent jumpTable).toM3 channelSep channelDir counted LeanIsa.consSep .push
+    .pull).flushes.map (·.1) =
+  [.pull, .push, .pull, .push, .pull, .push, .pull, .push, .pull, .push, .push, .pull]
 
 -- Every multiplicity of the components but `KECCAK`'s is `1` or `-1`, so the tables drop none. A
 -- pull's is Clean's constant `1`, its direction `.pull` (where it was `-1` before Clean's

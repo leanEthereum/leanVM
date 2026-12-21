@@ -40,7 +40,7 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 /-- `block_index_mle`'s honest words: the index MLE of the memory's and the bytecode's prefixes
 at the push side's memory and bytecode blocks. -/
-def vtIdxBufW (point : List E) (lm : ℕ) : List E := (List.range 165).map fun b ↦
+def vtIdxBufW (point : List E) (lm : ℕ) : List E := (List.range 167).map fun b ↦
   if b = 1 then indexMle (point.take lm) else if b = 2 then indexMle (point.take 19) else 0
 
 /-- The honest data of the bus sides. -/
@@ -69,7 +69,7 @@ fifteen words), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, `bc_point
 def vtBufsBIdx : List (ℕ × ℕ) :=
   [(0, 13), (val% «verify_tables» "cursor@1", 15), (val% «verify_tables» "fp_w", 16),
   (val% «verify_tables» "claim_pool", 5),
-    (val% «verify_tables» "block_index_mle", 165), (val% «verify_tables» "gkr_leaves", 3),
+    (val% «verify_tables» "block_index_mle", 167), (val% «verify_tables» "gkr_leaves", 3),
     (val% «verify_tables» "bc_point", 4)]
 
 /-- The buffers, as pointers and lengths. -/
@@ -106,9 +106,9 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   /-- The earlier statements' values (`vtS_complete`). -/
   ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0,
   D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
-  eoP : ∀ x < 58, vtσ rd wo args (.n (vtBoffV x)) =
+  eoP : ∀ x < 59, vtσ rd wo args (.n (vtBoffV x)) =
     gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD x 0
-  eoC : ∀ x < 49, vtσ rd wo args (.n (vtBoffV (116 + x))) =
+  eoC : ∀ x < 49, vtσ rd wo args (.n (vtBoffV (118 + x))) =
     gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD x 0
   eSh : ∀ t < 6, vtσ rd wo args (.n (vtShLen t)) = gen ^ (D.point.length - vtHt D.rows t)
   e699 : vtσ rd wo args (.n (val% «verify_tables» "zeta1")) = wo (val% «verify_tables» "zeta1")
@@ -129,7 +129,7 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   /-- The offsets' bits and digits at the hinted buffers. -/
   hbitsF : ∀ b < 3, ReadsAt rd (wo (vtFwW b + 6))
     (offBits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0))
-  hdigP : ∀ i < 55, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
+  hdigP : ∀ i < 56, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
     (offDigits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (3 + i) 0)
       (vtHt D.rows (vtPushSel.getD i default).2.2.2.1))
   hdigC : ∀ i < 49, ReadsAt rd (wo (vtCountSel.getD i default).2.2.1)
@@ -139,7 +139,7 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   hwF : ∀ b < 3, wo (vtFwW b + 10) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length b D.point ∧
     wo (vtFwW b + 11) = gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0
-  hwP : ∀ i < 55, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
+  hwP : ∀ i < 56, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (3 + i) D.point ∧
     wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (3 + i) 0

@@ -115,7 +115,7 @@ variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 input.** -/
 theorem regionValid_honest {input : PublicInput} (hq : M3Holds (inst prog s) input q) :
     KeccakGkr.RegionValid (s.τ 5) (qkH prog s q) := by
-  have h := (aux_iff_regionValid prog s (fromI prog s q)).mp (by rw [toI_fromI]; exact hq.2.2.2.2)
+  have h := (aux_iff_regionValid prog s (fromI prog s q)).mp (by rw [toI_fromI]; exact hq.2.2.2)
   rwa [qkOf_fromI] at h
 
 /-- The honest virtual claims' values: virtual column `j`'s extension over the steps. -/

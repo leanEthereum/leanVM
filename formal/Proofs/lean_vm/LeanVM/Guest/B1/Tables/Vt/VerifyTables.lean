@@ -135,9 +135,9 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
   obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, hq0, hq1, hq2⟩ := vt_pi h (vt_cap_capOf h.toF hSN)
   -- the GKR leaves
   have hv3 : values = [σ (.n (val% «verify_tables» "s46.u0.s5#0")), σ (.n (val% «verify_tables» "s46.u1.s5#0")), σ (.n (val% «verify_tables» "s46.u2.s5#0"))] := by
-    have l0 := h.atomAt 2277 (.load (.n (val% «verify_tables» "s46.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
-    have l1 := h.atomAt 2326 (.load (.n (val% «verify_tables» "s46.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
-    have l2 := h.atomAt 2385 (.load (.n (val% «verify_tables» "s46.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
+    have l0 := h.atomAt (pos% «verify_tables» "s46.u0.s5#0") (.load (.n (val% «verify_tables» "s46.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
+    have l1 := h.atomAt (pos% «verify_tables» "s46.u1.s5#0") (.load (.n (val% «verify_tables» "s46.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
+    have l2 := h.atomAt (pos% «verify_tables» "s46.u2.s5#0") (.load (.n (val% «verify_tables» "s46.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
     simp only [Atom.Holds] at l0 l1 l2
     refine tbReadsAt_unique hvals (fun k hk ↦ ?_) (by simp [hvl, nTrees])
     simp only [List.length_cons, List.length_nil] at hk
@@ -183,8 +183,8 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     simp only [vtRows]
     rw [List.map_fst_zip (by simp [vt_tableHeightsOf_length hr, hforms, hF7,
       LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, tables])]
-  have hpts : (termsPure ((powers (σ (.n (val% «verify_tables» "challenge@2"))) 5).take 2) ((powers (σ (.n (val% «verify_tables» "challenge@2"))) 5).drop 2) pts.reverse
-      (List.zip (vtRows (tableHeightsOf rows) bus.forms point pts) evs) 0 0 []).1 =
+  have hpts : (termsPure (powers (σ (.n (val% «verify_tables» "challenge@2"))) nTrees) pts.reverse
+      (List.zip (vtRows (tableHeightsOf rows) bus.forms point pts) evs) 0 []).1 =
       σ (.n (val% «verify_tables» "claim")) := by
     rw [hforms]
     exact vt_asm_final hμ Lm hrd h bc hbc hz hmu hml hE hidxc hlm hr hτ hkb hwl16 hW hgn hτn hnm hpl
@@ -195,49 +195,36 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
       σ (.n (val% «verify_tables» "bus_table_total[2]"))] := by
     simp only [hbus, vtBus, hv3, List.getD_cons_zero, List.getD_cons_succ]
     rw [T0, T1, T2]
-  have htarget : dot ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum +
-      3)).drop (tables.map Table.nConstraints).sum) bus.totals = σ (.n (val% «verify_tables» "bus_target@3")) := by
-    rw [vt_nConstraints, hξ, vt_powers_drop, htot, hT]
+  have htarget : dot (powers s0.squeeze.1 nTrees) bus.totals =
+      σ (.n (val% «verify_tables» "bus_target@3")) := by
+    rw [hξ, vt_powers, htot, hT]
     simp only [dot, List.zipWith_cons_cons, List.zipWith_nil_left, List.foldl_cons, List.foldl_nil]
     ring
   have hn : L.tableLogHeights.foldl max 0 = n := vt_foldl_max hr hτn hτex
-  have hsc : RunsTo (sumcheck (dot ((powers s0.squeeze.1
-      ((tables.map Table.nConstraints).sum + 3)).drop (tables.map Table.nConstraints).sum)
-      bus.totals) 4 (List.replicate n none)) s0.squeeze.2 xs (pts, claimN)
+  have hsc : RunsTo (sumcheck (dot (powers s0.squeeze.1 nTrees) bus.totals) 4
+      (List.replicate n none)) s0.squeeze.2 xs (pts, claimN)
       ⟨SN, []⟩ := by
     rw [htarget, vt_fs_nil _ hpend5]; exact hrun
-  have hfin' : (termsPure ((powers s0.squeeze.1
-        ((tables.map Table.nConstraints).sum + 3)).take (tables.map Table.nConstraints).sum)
-      ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
-        (tables.map Table.nConstraints).sum) pts.reverse
-      (List.zip (vtRows L.tableLogHeights bus.forms bus.point pts) evs) 0 0 []).1 = claimN := by
-    rw [vt_nConstraints, hξ, ← h2648]
+  have hfin' : (termsPure (powers s0.squeeze.1 nTrees) pts.reverse
+      (List.zip (vtRows L.tableLogHeights bus.forms bus.point pts) evs) 0 []).1 = claimN := by
+    rw [hξ, ← h2648]
     exact hpts
   have A_flat' : (List.zip (vtRows L.tableLogHeights bus.forms bus.point pts) evs).flatMap (·.2) =
       vtEvs σ := A_flat
   have hTP := vt_tablePhase_run L bus s0 hn hsc evs A_len A_w hfin'
   rw [A_flat', show (⟨SN, []⟩ : Fs).absorbAll (vtEvs σ) dsObserve = vtEvalFs SN σ from rfl] at hTP
   have hPI := vt_publicInputPhase_run L pi (vtEvalFs SN σ)
-  set tclaims := (termsPure ((powers s0.squeeze.1
-        ((tables.map Table.nConstraints).sum + 3)).take (tables.map Table.nConstraints).sum)
-      ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
-        (tables.map Table.nConstraints).sum) pts.reverse
-      (List.zip (vtRows L.tableLogHeights bus.forms bus.point pts) evs) 0 0 []).2 with htc
+  set tclaims := (termsPure (powers s0.squeeze.1 nTrees) pts.reverse
+      (List.zip (vtRows L.tableLogHeights bus.forms bus.point pts) evs) 0 []).2 with htc
   set pclaims := List.zipWith (fun column value ↦ (⟨column, (vtEvalFs SN σ).squeeze.1 ::
         List.replicate ((L.placement memory0).variableCount - 1) 0, value⟩ : ColumnClaim))
         [memory0, memory1, memory2] (([0, 1, 2] : List (Fin 3)).map fun limb ↦
           multilinearEval [ofK ((digestHalves pi).1.limb limb),
             ofK ((digestHalves pi).2.limb limb)] [(vtEvalFs SN σ).squeeze.1]) with hpc
   have hAC := vt_asm_claims hμ Lm hrd h hbc hpi hz hmu hml hE hidxc hlm hr hτ hkb hgn hnm hτn hpl hchi
-    hq0 hq1 hq2 bus rfl ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum
-      + 3)).take (tables.map Table.nConstraints).sum)
-      ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
-        (tables.map Table.nConstraints).sum) bus.forms (by rw [hforms]; exact hF7)
+    hq0 hq1 hq2 bus rfl (powers s0.squeeze.1 nTrees) bus.forms (by rw [hforms]; exact hF7)
   have hcl : bus.claims ++ tclaims ++ pclaims = vtAllClaims bc lm rows pi point pts
-      ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).take
-        (tables.map Table.nConstraints).sum)
-      ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
-        (tables.map Table.nConstraints).sum) bus.forms σ := by
+      (powers s0.squeeze.1 nTrees) bus.forms σ := by
     rw [hpc, htc, ← hrm]
     rfl
   refine ⟨vtFreshWords σ ++ (ys ++ [σ (.n (val% «verify_tables» "x@9"))]) ++ (xs ++ vtEvs σ),

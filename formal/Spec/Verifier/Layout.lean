@@ -7,7 +7,7 @@ public import Spec.Verifier.Parameters
 /-!
 # The verifier's layout
 
-The bus's constants, the instruction tables (their columns, bus flushes and constraints,
+The bus's constants, the instruction tables (their columns and bus flushes,
 `doc/leanvm`, `sec:tables`), and the layout the verifier derives from the bytecode and the
 announced sizes (`buildLayout`): each side's bus blocks and every column's place in the stack.
 -/
@@ -65,11 +65,12 @@ def keccakBits : Nat := 1600
 /-- A bit position is `z + 64 · lane`, in a cube of `2^11`. -/
 def keccakLocalBits : Nat := 11
 
-/-- The domain separator of the state tuples on the bus; `sepMem` and `sepBytecode` are the
-memory's and the bytecode's (`doc/leanvm`, `sec:m3`). -/
+/-- The domain separator of the state tuples on the bus; `sepMem`, `sepBytecode` and
+`sepConstraint` are the memory's, the bytecode's and the constraints' (`doc/leanvm`, `sec:m3`). -/
 def sepState : E := 1
 def sepMem : E := gen
 def sepBytecode : E := gen ^ 2
+def sepConstraint : E := gen ^ 3
 
 def opXor : Nat := 0
 def opMul : Nat := 1
@@ -315,6 +316,12 @@ def stateDerived (f : Flushes) (pc fp : Nat) (npc nfp : Form) : Flushes :=
 def stateStep (f : Flushes) (pc fp : Nat) : Flushes :=
   f.stateDerived pc fp (Form.col pc 1) (Form.col fp)
 
+/-- A push of `constraints` and a pull of as many zeros, under `sepConstraint`: the bus balances
+only if every constraint vanishes on every executed row (`sec:constraints`). -/
+def constraints (f : Flushes) (constraints : List Form) : Flushes :=
+  f.pair (Form.const sepConstraint :: constraints)
+    (Form.const sepConstraint :: constraints.map fun _ ↦ Form.const 0)
+
 /-- A pull with the column `count` and a push with `counter` in its place, the same otherwise. -/
 def counted (f : Flushes) (pre : List Form) (counter : Form) (count : Nat) (suffix : List Form) :
     Flushes :=
@@ -462,30 +469,24 @@ def flushesDeref : Flushes :=
   f.memoryCols (Form.prod fp (c "o3")) (c "cnt_local") v3
 
 /-- The `JUMP` table's flushes: `next_pc = b·dest + (b + 1)·g·pc`,
-`next_fp = b·frame + (b + 1)·fp`. -/
+`next_fp = b·frame + (b + 1)·fp`, and the constraints `b + v_cond·w` and `v_cond·(b + 1)`, which
+force `b = [v_cond ≠ 0]` (`sec:tab-jump`). -/
 def flushesJump : Flushes :=
   let c := columnIndexByName jumpColumns
   let pc := c "pc"
   let fp := c "fp"
   let b := c "b"
+  let cond := c "v_cond"
   let f : Flushes := {}
   let f := f.stateDerived pc fp
     (((Form.prod b (c "v_pc")).add (Form.prod b pc 1)).add (Form.col pc 1))
     (((Form.prod b (c "v_fp")).add (Form.prod b fp)).add (Form.col fp))
   let f := f.bytecode pc (c "cnt_bc") opJump
     [Form.col (c "o_c"), Form.col (c "o_d"), Form.col (c "o_f"), Form.const 0, Form.const 0]
-  let f := f.memoryCols (Form.prod fp (c "o_c")) (c "cnt_c") [c "v_cond"]
+  let f := f.memoryCols (Form.prod fp (c "o_c")) (c "cnt_c") [cond]
   let f := f.memoryCols (Form.prod fp (c "o_d")) (c "cnt_d") [c "v_pc"]
-  f.memoryCols (Form.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
-
-/-- The `JUMP` table's constraints, `b + v_cond·w` and `v_cond·(b + 1)`: together they force
-`b = [v_cond ≠ 0]` (`doc/leanvm`, `sec:tab-jump`). -/
-def jumpConstraints (columns : List E) : List E :=
-  let c := columnIndexByName jumpColumns
-  let condition := columns.getD (c "v_cond") 0
-  let inverse := columns.getD (c "w") 0
-  let flag := columns.getD (c "b") 0
-  [flag + condition * inverse, condition * (flag + 1)]
+  let f := f.memoryCols (Form.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
+  f.constraints [(Form.col b).add (Form.prod cond (c "w")), (Form.prod cond b).add (Form.col cond)]
 
 /-- A cell limb holding the column `even` in the even layout and `odd` in the odd one, as the
 column `flag` selects, `a + flag·(a + b)`; a missing column is `missing`. -/
@@ -614,32 +615,27 @@ def flushesKeccak : Flushes :=
     else if cell = 2 then f.memoryIfAny three address (base + cell) [lo, hi, Form.const 0]
     else f.memoryIfAny [flag keccakFlagState] address (base + cell) [lo, hi, Form.const 0]) f
 
-/-- One instruction's table: its columns, its bus flushes, its constraints. -/
+/-- One instruction's table: its columns and its bus flushes. -/
 structure Table where
   /-- Its opcode, also its index in `tables`. -/
   opcode : Nat
   columns : List String
   flushes : Flushes
-  /-- Its constraints, as a function of a row's evaluations. -/
-  constraints : List E → List E := fun _ ↦ []
   deriving Inhabited
 
 def Table.width (t : Table) : Nat := t.columns.length
-
-/-- The number of constraints, read off the zero row. -/
-def Table.nConstraints (t : Table) : Nat := (t.constraints (List.replicate t.width 0)).length
 
 def Table.countColumns (t : Table) : List Nat :=
   (t.columns.zipIdx.filter fun (name, _) ↦ name.startsWith "cnt").map (·.2)
 
 /-- The instruction tables, in opcode order. -/
 def tables : List Table :=
-  [⟨opXor, arithColumns, flushesArith opXor false, fun _ ↦ []⟩,
-    ⟨opMul, arithColumns, flushesArith opMul true, fun _ ↦ []⟩,
-    ⟨opSet, setColumns, flushesSet, fun _ ↦ []⟩,
-    ⟨opDeref, derefColumns, flushesDeref, fun _ ↦ []⟩,
-    ⟨opJump, jumpColumns, flushesJump, jumpConstraints⟩,
-    ⟨opKeccak, keccakColumns, flushesKeccak, fun _ ↦ []⟩]
+  [⟨opXor, arithColumns, flushesArith opXor false⟩,
+    ⟨opMul, arithColumns, flushesArith opMul true⟩,
+    ⟨opSet, setColumns, flushesSet⟩,
+    ⟨opDeref, derefColumns, flushesDeref⟩,
+    ⟨opJump, jumpColumns, flushesJump⟩,
+    ⟨opKeccak, keccakColumns, flushesKeccak⟩]
 
 /-- The row a padding row holds, zero but for `KECCAK`'s output words from `keccakOut` on, a
 padding row permuting zeros (`keccakF1600` of the zero state). -/

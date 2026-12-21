@@ -33,14 +33,15 @@ log-height is `max(log2_ceil(rows), floor)`, the floor `0` but for `KECCAK`'s `9
 size `leanIsaμ prog s ≤ maxMu` (`MAX_STACKED_LOG`; its floor holds by construction). `validRate` is the WHIR rate check, read off the same
 announcement and used by the commitment, not by the instance.
 
-**The tables.** Nine, in the order of the Rust's global columns
-(`crates/verifier/src/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS`
-at height `2^logMem`; the bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Keccak
-reduction's column `QKECCAK` at `2^(τ_KECCAK + 6)` (`layout.rs`, `SLOT_LOG = 6`); then the six
-opcode tables at their log-heights, each `Component.toM3` of its Clean component with leanISA's
-separators, directions and counted channels (`channelSep`, `channelDir`, the memory and bytecode
-pulls). The first three are column groups: no constraint, flush or count, so the table sumcheck
-never visits them.
+**The tables.** Nine, in the order of the Rust's global columns (`crates/verifier/src/layout.rs`):
+the memory columns `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS` at height `2^logMem`; the
+bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Keccak reduction's column
+`QKECCAK` at `2^(τ_KECCAK + 6)` (`layout.rs`, `SLOT_LOG = 6`); then the six opcode tables at their
+log-heights, each `Component.toM3` of its Clean component with leanISA's separators, directions and
+counted channels (`channelSep`, `channelDir`, the memory and bytecode pulls), and the constraint
+pair of a component with `assert` expressions: its constraints pushed and zeros pulled under
+`consSep` (§6, "Constraints", `sec:constraints`; only `JUMP` has any). The first three are column
+groups: no flush or count, so the table sumcheck never visits them.
 
 **The bus.** The opcode tables' flushes, and six boundary blocks equal to the interactions of
 leanISA's three remaining components: the verifier's state push `(1, 1)` and pull
@@ -97,8 +98,8 @@ and computable.
 **The bus phase's conditions.** `leanIsa_conditions`: at every size the instance meets
 `Bus.Conditions`, so leanVM's master theorems apply to it: the pull side has as many leaves as the
 push side (each table pulls as often as it pushes, and the boundary blocks pair up), the count
-side has no more (each count is a pull's), and `JUMP`, the one table with constraints, pushes.
-With `d = 2` it meets the table sumcheck's degree bound by definition.
+side has no more (each count is a pull's). With `d = 2` it meets the table sumcheck's degree bound
+by definition.
 
 The layout, the boundary blocks and the sizes are transcribed from `Spec/Verifier/Layout.lean`;
 the instance's polynomials are Clean's, through `Component.toM3`.
@@ -197,13 +198,6 @@ theorem rows_le (prog : LeanIsaProgram) (s : Sizes) : ∀ j, rows prog s j ≤ 2
   | ⟨2, _⟩ => le_rfl
   | ⟨j + 3, h⟩ => s.rows_le ⟨j, by omega⟩
 
-/-- The constraint polynomials: the opcode tables' only. -/
-def constraints : (j : Fin 9) → List (CMvPolynomial (width j) K)
-  | ⟨0, _⟩ => []
-  | ⟨1, _⟩ => []
-  | ⟨2, _⟩ => []
-  | ⟨j + 3, h⟩ => (opcodeTable ⟨j, by omega⟩).constraints
-
 /-- The flushes: the opcode tables' only, each on its channel's side. -/
 def flushes : (j : Fin 9) → List (Side × Vector (CMvPolynomial (width j) K) 16)
   | ⟨0, _⟩ => []
@@ -221,20 +215,13 @@ def counts : (j : Fin 9) → List (Fin (width j))
 /-- Every assert expression of an opcode table has syntactic degree at most two. -/
 theorem opcode_constraints_degreeBound :
     ∀ j : Fin 6, ∀ e ∈ (opcodeComponent j).rowOperations.constraints, e.degreeBound ≤ 2 :=
-  fun j ↦ (opcodeOk j).1
+  fun j e he ↦ ((opcodeOk j).1 e he).1
 
 /-- Every message coordinate of an opcode table has syntactic degree at most two. -/
 theorem opcode_flushes_degreeBound :
     ∀ j : Fin 6, ∀ i ∈ (opcodeComponent j).rowOperations.interactions,
       ∀ e ∈ i.msg.toList, e.degreeBound ≤ 2 :=
   fun j i hi e he ↦ ((opcodeOk j).2.1 i hi e he).1
-
-/-- Every constraint has total degree at most two. -/
-theorem constraints_degree : ∀ j, ∀ C ∈ constraints j, C.totalDegree ≤ 2
-  | ⟨0, _⟩ => by simp [constraints]
-  | ⟨1, _⟩ => by simp [constraints]
-  | ⟨2, _⟩ => by simp [constraints]
-  | ⟨j + 3, h⟩ => toM3_constraints_degree _ _ _ _ (opcode_constraints_degreeBound ⟨j, by omega⟩)
 
 /-- Every flush coordinate has total degree at most two. -/
 theorem flushes_degree : ∀ j, ∀ f ∈ flushes j, ∀ k, (f.2.get k).totalDegree ≤ 2
@@ -244,7 +231,8 @@ theorem flushes_degree : ∀ j, ∀ f ∈ flushes j, ∀ k, (f.2.get k).totalDeg
   | ⟨j + 3, h⟩ => by
     intro f hf k
     obtain ⟨f', hf', rfl⟩ := List.mem_map.mp hf
-    exact toM3_flushes_degree _ _ _ _ (opcode_flushes_degreeBound ⟨j, by omega⟩) f' hf' k
+    exact toM3_flushes_degree _ _ _ _ _ _ _ (opcode_flushes_degreeBound ⟨j, by omega⟩)
+      (opcode_constraints_degreeBound ⟨j, by omega⟩) f' hf' k
 
 /-! ## The columns -/
 
@@ -607,10 +595,8 @@ open LeanIsa
 abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
   toShape := shape prog s
   Stmt := PublicInput
-  constraints := constraints
   flushes := flushes
   d := 2
-  constraints_degree := constraints_degree
   flushes_degree := flushes_degree
   counts := counts
   rows := rows prog s
@@ -993,12 +979,6 @@ theorem counts_le_pushes : ∀ j : Fin 9,
   | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ => Nat.zero_le _
   | ⟨j + 3, _⟩ => (opcodeOk ⟨j, by omega⟩).2.2.1.trans_eq (length_filter_sideOf _).symm
 
-/-- A table with a constraint has a push flush. -/
-theorem constrained_pushes : ∀ j : Fin 9, 0 < (LeanIsa.constraints j).length →
-    0 < ((LeanIsa.flushes j).filter fun f ↦ decide (f.1 = Side.push)).length
-  | ⟨0, _⟩, h | ⟨1, _⟩, h | ⟨2, _⟩, h => absurd h (Nat.lt_irrefl 0)
-  | ⟨j + 3, _⟩, hc => ((opcodeOk ⟨j, by omega⟩).2.2.2.1 hc).trans_eq (length_filter_sideOf _).symm
-
 variable (prog : LeanIsaProgram) (s : Sizes)
 
 /-- The leaves of the push side, by table. -/
@@ -1039,19 +1019,11 @@ theorem flushes_separator : ∀ j : Fin 9, ∀ g ∈ LeanIsa.flushes j, ∀ r r'
   | ⟨j + 3, h⟩ => by
     intro g hg r r'
     obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
-    exact toM3_separator _ _ _ _ hg' r r'
+    exact toM3_separator _ _ _ _ _ _ _ hg' r r'
 
 /-- The leanISA instance meets the bus phase's side conditions, at every size. -/
 theorem leanIsa_conditions : Bus.Conditions (leanIsaInstance prog s) where
   one_le_d := by norm_num
-  constrained j hj := by
-    have hfit : Bus.leafCount (leanIsaInstance prog s) 0 ≤ 2 ^ (leanIsaInstance prog s).μBus :=
-      (Bus.blocks_total _ 0).symm.trans_le (Bus.push_fits _)
-    have hpos := constrained_pushes j (List.length_pos_iff.mpr hj)
-    refine (Nat.pow_le_pow_iff_right (by norm_num : 1 < 2)).mp (le_trans ?_ hfit)
-    rw [leafCount_push]
-    refine le_add_left ((Nat.le_mul_of_pos_left _ hpos).trans ?_)
-    exact List.le_sum_of_mem (List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)
   pull_fits := by
     rw [leafCount_pull, ← Bus.blocks_total]
     exact Bus.push_fits _

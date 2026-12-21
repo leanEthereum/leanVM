@@ -391,30 +391,30 @@ theorem moves_readSizes (bytecode : List K) :
       (readAnnouncedSizes bytecode) :=
   (moves_readSizes_le bytecode).mono (fun _ h ↦ h) id (fun _ h ↦ h.1) (fun _ h ↦ h)
 
-theorem moves_tableTerms (constraintPowers formPowers point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E),
+theorem moves_tableTerms (formPowers point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E),
       Moves g False (fun _ ↦ True) (fun _ ↦ False)
-        (tableTerms constraintPowers formPowers point rows cursor final)
-  | [], _, _ => Moves.pure trivial
-  | (table, height, forms, weight) :: rest, cursor, final =>
+        (tableTerms formPowers point rows final)
+  | [], _ => Moves.pure trivial
+  | (table, height, forms, weight) :: rest, final =>
     Moves.seq' (Moves.readN _) fun _ _ ↦
-      Moves.seq' (moves_tableTerms constraintPowers formPowers point rest _ _) fun r _ ↦ by
+      Moves.seq' (moves_tableTerms formPowers point rest _) fun r _ ↦ by
         obtain ⟨final, rows⟩ := r
         exact Moves.pure trivial
 
 theorem moves_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E) :
+    (formPowers equalityPoint : List E) (target : E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False)
-      (tableSumcheck heights busForms constraintPowers formPowers equalityPoint target) := by
+      (tableSumcheck heights busForms formPowers equalityPoint target) := by
   refine Moves.seq' (moves_sumcheck _ _ _) fun r _ ↦ ?_
   obtain ⟨challenges, claim⟩ := r
-  refine Moves.seq' (moves_tableTerms _ _ _ _ _ _) fun r _ ↦ ?_
+  refine Moves.seq' (moves_tableTerms _ _ _ _) fun r _ ↦ ?_
   obtain ⟨final, evaluations⟩ := r
   exact Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
 
 theorem moves_tablePhase (layout : Layout) (bus : BusResult) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (tablePhase layout bus) :=
-  Moves.seq' Moves.sampleE fun _ _ ↦ moves_tableSumcheck _ _ _ _ _ _
+  Moves.seq' Moves.sampleE fun _ _ ↦ moves_tableSumcheck _ _ _ _ _
 
 theorem moves_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (publicInputPhase layout publicInput) := by

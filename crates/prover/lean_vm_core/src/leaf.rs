@@ -40,8 +40,7 @@ pub enum Coord {
     /// A sum of `Const`/`Col`/`Scaled`/`Prod` terms: any degree-2 form over the
     /// table's columns, which is all §sec:m3 asks of a coordinate. This is what
     /// carries a value a row DERIVES from its columns (an `XOR`/`MUL` result, a
-    /// `DEREF` store, a `JUMP` successor) without committing a column for it, and
-    /// with it the identity that would have tied the two. Like [`Coord::Prod`],
+    /// `DEREF` store, a `JUMP` successor) without committing a column for it. Like [`Coord::Prod`],
     /// only a table's blocks may carry one: the table sumcheck settles them,
     /// while a framework block has to split into per-column openings.
     Sum(Vec<Coord>),
@@ -515,9 +514,8 @@ pub(crate) fn build_leaves(
 /// opening each column at `ζ`, which is why those per-column claims no longer reach
 /// the PCS.
 ///
-/// The quadratic part comes from [`Coord::Prod`] and is free: the AIR identities are
-/// already degree 2, so a degree-2 form does not raise the round-polynomial degree
-/// the batch pays for.
+/// The quadratic part comes from [`Coord::Prod`]: a coordinate has degree at most 2
+/// (§sec:m3), which sets the table sumcheck's round degree.
 #[derive(Clone, Debug)]
 pub struct BusForm {
     pub coeffs: Vec<F192>,
@@ -538,7 +536,7 @@ impl BusForm {
 
     /// The same form scaled by `w`. Every coefficient is `E`-valued already, so
     /// folding the side's `ξ`-power in here costs three multiplies once per table
-    /// instead of one per row and round of the zerocheck.
+    /// instead of one per row and round of the table sumcheck.
     pub fn scaled(&self, w: F192) -> Self {
         Self {
             coeffs: self.coeffs.iter().map(|&c| c * w).collect(),
@@ -718,7 +716,7 @@ fn prove_bytecode_share(push: &[Block], zeta: &[F192], w: &[F192], public: &[&[F
 /// per tree the tables' forms.
 pub(crate) struct BusProof {
     pub claims: Vec<ColumnClaim>,
-    /// The GKR point ζ: the zerocheck reuses it, so no fresh point is sampled.
+    /// The GKR point ζ, the table sumcheck's eq point.
     pub point: Vec<F192>,
     /// `forms[tree][table]`, in GKR order ([`N_BUS_TREES`]).
     pub forms: [Vec<BusForm>; N_BUS_TREES],
@@ -763,7 +761,7 @@ pub(crate) fn prove_balance(
     let bus_gkr = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ps));
 
     // Framework blocks keep their per-column claims (deduped: push/pull share ζ);
-    // every table block becomes a form for the zerocheck instead.
+    // every table block becomes a form for the table sumcheck instead.
     let mut claims: Vec<ColumnClaim> = Vec::new();
     // No table total travels: the verifier derives each tree's table share as `Ṽ₀(ζ)` less the
     // framework decomposition and the batch settles it. A transmitted total would appear in

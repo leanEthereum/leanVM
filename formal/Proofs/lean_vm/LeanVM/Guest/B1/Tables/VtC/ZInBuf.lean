@@ -55,9 +55,9 @@ theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n
     (bS : (σv (.n (val% «verify_tables» "bfs0@3")), 13) ∈ bufs) :
     LoadsInBuf σv bufs ((vtPre.drop vtZLo).take (vtZHi - vtZLo)) := by
   have vL : σv (.n (val% «verify_tables» "zc_last")) = σv (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * n) := by
-    rw [zM hl 2458 2432 2420 2431 (by omega) (by omega) (by decide +kernel),
-      zM hl 2457 2431 2430 2341 (by omega) (by omega) (by decide +kernel),
-      zM hl 2456 2430 2341 2341 (by omega) (by omega) (by decide +kernel), hn]
+    rw [zM hl (pos% «verify_tables» "zc_last") (val% «verify_tables» "zc_last") (val% «verify_tables» "zc_rounds") (val% «verify_tables» "zc_last~1") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_last~1") (val% «verify_tables» "zc_last~1") (val% «verify_tables» "zc_last~0") (val% «verify_tables» "g_zc_n") (by omega) (by omega) (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_last~0") (val% «verify_tables» "zc_last~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "g_zc_n") (by omega) (by omega) (by decide +kernel), hn]
     ring
   intro d p off hm
   have hr := vt_load_rest zRest_eq hm

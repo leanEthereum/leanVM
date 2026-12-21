@@ -248,8 +248,8 @@ Locks of the phases' simulations (`follows_verifyBusBalance`, `follows_tablePhas
 `Complete/Gkr.lean`'s test) and of the assembled theorems (`leanVm_complete`,
 `exists_prove_verifyWith`, `exists_prove_verify`, `leanVm_complete_of_execution`): a change of a
 hypothesis or of the conclusion fails here. The fidelity facts the bus and the table phase rest
-on are locked too (`refFlush_eval`, `refCountColumns`, `refNConstraints`): they are what makes the
-verifier's tables' bus and constraints the instance's.
+on are locked too (`refFlush_eval`, `refCountColumns`): they are what makes the
+verifier's tables' bus the instance's.
 -/
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Theorem
@@ -272,9 +272,8 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Col
       (verifyBusBalance (verifierLayout prog s)) cs :=
   follows_verifyBusBalance
 
-example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)} {input :
-    PublicInput},
-    M3Holds (inst prog s) input q → ∀ (bus : BusResult), BusGood prog s q bus → ∀ (cs : Commits),
+example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
+    (bus : BusResult), BusGood prog s q bus → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
         ∃ tc, b = bus.claims ++ tc ∧ tc.length = 204 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
@@ -312,8 +311,6 @@ example : ∀ (t : Fin 6) (side : Side) (row : Fin (width (opIdx t)) → K),
 example : ∀ t : Fin 6,
     (tables.getD t default).countColumns = (LeanIsa.counts (opIdx t)).map (·.val) :=
   refCountColumns
-
-example : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 0] := refNConstraints
 
 /-! ### The assembled theorems -/
 
