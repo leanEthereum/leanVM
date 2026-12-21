@@ -34,11 +34,11 @@ abbrev UsizeAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (n : Nat) 
   NatAt R d a 8 n
 
 /-- A `Vec<F192>`. -/
-abbrev VecEAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (xs : List E) : Prop :=
+def VecEAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (xs : List E) : Prop :=
   VecAt R 24 8 (F192At R) d a xs
 
 /-- A `Vec<F64>`. -/
-abbrev VecKAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (xs : List K) : Prop :=
+def VecKAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (xs : List K) : Prop :=
   VecAt R 8 8 (KAt R) d a xs
 
 /-- A `Vec<usize>`, or the `usize`s of an array `[usize; n]` given by `ElemsAt`. -/
@@ -105,7 +105,7 @@ def BlockAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (coords : Lis
   VecAt R 32 8 (CoordAt R) d a coords ∧ UsizeAt R d (at' a 24) kappa ∧ UsizeAt R d (at' a 32) rows
 
 /-- A `Vec<Block>`, each block given by its coordinates, `kappa` and `rows`. -/
-abbrev BlocksAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
+def BlocksAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (bs : List (List Coord × Nat × Nat)) : Prop :=
   VecAt R 40 8 (fun d p b ↦ BlockAt R d p b.1 b.2.1 b.2.2) d a bs
 
