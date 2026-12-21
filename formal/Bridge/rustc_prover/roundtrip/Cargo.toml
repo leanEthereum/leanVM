@@ -1,0 +1,23 @@
+[package]
+name = "leanvm-prover-pin-roundtrip"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, outside the repository's and the pin's: `cargo test --release` here compiles the shim's source
+# over the stable prover (`crates/prover`), whose proofs are the `x86v3clmul` tier's, and checks its entries against
+# `lean_vm_core::cpu` on the compiler's test programs.
+[workspace]
+
+[lib]
+name = "leanvm_prover_pin"
+path = "../shim/src/lib.rs"
+
+[dependencies]
+isa = { path = "../../../../crates/isa" }
+lean_vm_core = { path = "../../../../crates/prover/lean_vm_core" }
+primitives = { path = "../../../../crates/prover/primitives" }
+verifier = { path = "../../../../crates/verifier" }
+
+[dev-dependencies]
+zkdsl_compiler = { path = "../../../../crates/zkdsl_compiler" }
