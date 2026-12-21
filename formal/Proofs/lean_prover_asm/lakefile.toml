@@ -21,6 +21,7 @@ defaultTargets = [
   "ProverAsmScript",
   "ProverAsmModelOrch",
   "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrOpen",
 ]
 
 [leanOptions]
