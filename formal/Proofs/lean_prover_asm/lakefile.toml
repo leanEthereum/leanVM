@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelExecute"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,8 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# The executor's model (`cpu/execute.rs`, the serial path) and its equivalence to `Exec.execute`.
+[[lean_lib]]
+name = "ProverAsmModelExecute"
+globs = ["ProverAsm.Model.Execute.+"]
