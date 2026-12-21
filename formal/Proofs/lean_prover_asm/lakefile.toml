@@ -22,6 +22,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -45,6 +46,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -68,6 +70,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -91,6 +94,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -114,6 +118,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -137,6 +142,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -160,6 +166,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
 ]
 
 [leanOptions]
@@ -399,3 +406,10 @@ globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
 name = "ProverAsmModelKeccakGkrTernary"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
+
+# Binary polynomials evaluated at the layer point `s` (`polyAt`): sums, carry-less products, the
+# embeddings of masks and `G`'s coefficients.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrEval"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
