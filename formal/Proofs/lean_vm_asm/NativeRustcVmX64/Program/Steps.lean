@@ -118,7 +118,8 @@ theorem Bnd.sw [Labels] {rs rs' : List (BitVec 64 × Nat)} {wr wr' : Nat → Boo
     (hsz : T'.regions = (F + 8) :: rs'.map Prod.snd)
     (hal : ∀ ret, AliasesOk T' (envS m0 m F rs' vals ret))
     (hwr : ∀ q, outsOf rs wr q → outsOf rs' wr' q) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Bnd m0 F N rs' wr' T' vals m := by
   unfold SwOk at hok
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hok
@@ -131,7 +132,7 @@ theorem Bnd.sw [Labels] {rs rs' : List (BitVec 64 × Nat)} {wr wr' : Nat → Boo
     | none => intro hl; cases hl
     | some LW =>
       intro hl
-      refine Bnd.relayout (hknown := hknown) (hro := hro) hB htpl hL hLW
+      refine Bnd.relayout (hknown := hknown) (hro := hro) (hvregs := hvregs) hB htpl hL hLW
         (fun _ p hp ↦ ?_) hfl hsz hlab (fun _ _ _ h ↦ by rw [hbd] at h; cases h) hal hwr
       have := List.all_eq_true.mp hl p hp
       rw [beq_iff_eq] at this
@@ -148,9 +149,10 @@ theorem At.relay {off : Nat} {rs rs' : List (BitVec 64 × Nat)} {wr wr' : Nat �
     (hsz : T'.regions = (F + 8) :: rs'.map Prod.snd)
     (hal : ∀ m ret, AliasesOk T' (envS m0 m F rs' vals ret))
     (hwr : ∀ q, outsOf rs wr q → outsOf rs' wr' q) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     At m0 F N k off rs' wr' T' vals I st :=
-  ⟨hA.1, Bnd.sw (hknown := hknown) (hro := hro) hA.2.1 hok hsz (hal st.data) hwr, hA.2.2⟩
+  ⟨hA.1, Bnd.sw (hknown := hknown) (hro := hro) (hvregs := hvregs) hA.2.1 hok hsz (hal st.data) hwr, hA.2.2⟩
 
 /-- **A block without a call**, ending in `x`, to the block `PcOk` says, with the invariant `I'`
 from `I` and the block's run (`hI`). -/
@@ -172,14 +174,15 @@ theorem jstep {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64
       PcOk (envS m0 m F rs vals 0) x (Host.addrOf (k + off + ds.length)) st →
       Bnd m0 F N rs wr T' vals' st.data → I' st.data → Eventually (step1 Host.exe) R st)
     {st : MachineState} (hA : At m0 F N k off rs wr T vals I st)
-    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl) :
+    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hrun, hwr, hL, hLW⟩ := JOk.spec hok
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB, hId⟩ := hA
   simp only at hpc hB hId
   subst hpc
-  exact jumpStep (hknown := hknown) (hro := hro) h hB (hds.trans hp.1 hne) hrun hx hwr hL hLW
+  exact jumpStep (hknown := hknown) (hro := hro) (hvregs := hvregs) h hB (hds.trans hp.1 hne) hrun hx hwr hL hLW
     (hvals d hB hId) hsz hfl hlab hal (fun _ _ _ _ h ↦ by rw [hbd] at h; cases h)
     fun st' hpc hB' hm ↦ cont d st' hB hId hpc hB' (hI d st'.data hB hId hm)
 
@@ -198,9 +201,10 @@ theorem jfall {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64
     (hI : ∀ m m', Bnd m0 F N rs wr T vals m → I m →
       Match (envS m0 m F rs vals 0) (after ds T) m' → I' m')
     {st : MachineState} (hA : At m0 F N k off rs wr T vals I st)
-    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl) :
+    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At m0 F N k next rs wr T' vals' I') st :=
-  jstep (hknown := hknown) (hro := hro) hp h hds hne (fun _ h ↦ by cases h) hok hvals hsz hfl hlab
+  jstep (hknown := hknown) (hro := hro) (hvregs := hvregs) hp h hds hne (fun _ h ↦ by cases h) hok hvals hsz hfl hlab
     hal hbd hI (fun _ st _ _ hpc hB' hI' ↦ .done _ ⟨by
       simp only [PcOk] at hpc; rw [hpc, Nat.add_assoc, hnext], hB', hI'⟩) hA
 
@@ -220,9 +224,10 @@ theorem jjump {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64
     (hI : ∀ m m', Bnd m0 F N rs wr T vals m → I m →
       Match (envS m0 m F rs vals 0) (after ds T) m' → I' m')
     {st : MachineState} (hA : At m0 F N k off rs wr T vals I st)
-    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl) :
+    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At m0 F N k off' rs wr T' vals' I') st :=
-  jstep (hknown := hknown) (hro := hro) hp h hds hne (fun _ h ↦ by cases h) hok hvals hsz hfl hlab
+  jstep (hknown := hknown) (hro := hro) (hvregs := hvregs) hp h hds hne (fun _ h ↦ by cases h) hok hvals hsz hfl hlab
     hal hbd hI (fun _ st _ _ hpc hB' hI' ↦ .done _ ⟨by
       simp only [PcOk] at hpc; rw [hpc, hl], hB', hI'⟩) hA
 
@@ -244,9 +249,10 @@ theorem jcond {code : List Directive} (hp : Placed code k) {rs : List (BitVec 64
     (hI : ∀ m m', Bnd m0 F N rs wr T vals m → I m →
       Match (envS m0 m F rs vals 0) (after ds T) m' → I' m')
     {st : MachineState} (hA : At m0 F N k off rs wr T vals I st)
-    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl) :
+    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At m0 F N k (if b then off' else next) rs wr T' vals' I') st :=
-  jstep (hknown := hknown) (hro := hro) hp h hds hne (fun _ h ↦ by cases h) hok hvals hsz hfl hlab
+  jstep (hknown := hknown) (hro := hro) (hvregs := hvregs) hp h hds hne (fun _ h ↦ by cases h) hok hvals hsz hfl hlab
     hal hbd hI (fun d st hB hId hpc hB' hI' ↦ .done _ ⟨by
       simp only [PcOk, hc d hB hId] at hpc
       rw [hpc]
@@ -285,14 +291,15 @@ theorem cstep {code : List Directive} (hp : Placed code k) {l : Label}
       (∃ ret, Match (envS m0 m F rs vals ret) (after ds T) mc) →
       rspOf mc = stackBelow m0 F → Q mc m' → I' m')
     {st : MachineState} (hA : At m0 F N k off rs wr T vals I st)
-    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl) :
+    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At m0 F N k next rs wr T' vals' I') st := by
   obtain ⟨hrun, hwr, hsp, hL, hLW⟩ := COk.spec hok
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB, hId⟩ := hA
   simp only at hpc hB hId
   subst hpc
-  refine callStep (hknown := hknown) (hro := hro) h hB (hds.trans hp.1 hne) hrun hwr hsp hspec hS
+  refine callStep (hknown := hknown) (hro := hro) (hvregs := hvregs) h hB (hds.trans hp.1 hne) hrun hwr hsp hspec hS
     (hP d hB hId) (W := fun _ ↦ False)
     (fun _ _ hq ↦ ⟨fun p hp ↦ (hQ _ _ hq).1 p fun h ↦ hp (.inl h), (hQ _ _ hq).2⟩)
     (fun _ h ↦ h.elim) hL hLW (hvals d hB hId)
@@ -339,14 +346,15 @@ theorem cstepW {code : List Directive} (hp : Placed code k) {l : Label}
       (∃ ret, Match (envS m0 m F rs vals ret) (after ds T) mc) →
       rspOf mc = stackBelow m0 F → Q mc m' → I' m')
     {st : MachineState} (hA : At m0 F N k off rs wr T vals I st)
-    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl) :
+    (hknown : T'.known = [] := by rfl) (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At m0 F N k next rs wr T' vals' I') st := by
   obtain ⟨hrun, hwr, hsp, hL, hLW⟩ := COk.spec hok
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB, hId⟩ := hA
   simp only at hpc hB hId
   subst hpc
-  refine callStep (hknown := hknown) (hro := hro) h hB (hds.trans hp.1 hne) hrun hwr hsp hspec hS
+  refine callStep (hknown := hknown) (hro := hro) (hvregs := hvregs) h hB (hds.trans hp.1 hne) hrun hwr hsp hspec hS
     (hP d hB hId) (W := W) hQ hWo hL hLW (hvals d hB hId)
     (fun i hi mc m' hm hq ↦ hrax d hB hId i hi mc m' hm hq)
     (fun i hi mc m' hm hq ↦ hrdx d hB hId i hi mc m' hm hq)

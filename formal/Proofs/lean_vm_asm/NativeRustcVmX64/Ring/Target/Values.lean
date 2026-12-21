@@ -148,7 +148,8 @@ lemma template_match {known : List (Reg64 × Sym)} {ws : List Write}
       m.dmem.get? (loc m0 i) = some (byteOf (s.eval (E m0 m ret)) k)) :
     Match (E m0 m ret) { init [1720] known with mem := ws } m := by
   have hb : Match (E m0 m ret) (init [1720] []) m := match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial trivial
-  refine ⟨hreg, hb.flags, hb.regions, ?_, hb.labels, hb.bounds, hb.aliases, hb.outside, hb.known, hb.roRegions⟩
+  refine ⟨hreg, hb.flags, hb.regions, ?_, hb.labels, hb.bounds, hb.aliases, hb.outside, hb.known,
+    hb.roRegions, hb.vregs⟩
   intro r b n he i hi
   cases r with
   | zero =>
