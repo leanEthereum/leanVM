@@ -8,10 +8,11 @@ public import Bridge.Elf.X64.Spec.Mem
 /-!
 # The byte layouts of the prover's entry points
 
-`leanvm_prover_prove` and `leanvm_prover_execute` (the pinned shim, `formal/Bridge/rustc_prover/shim`)
-take one pointer to their Rust arguments (`Args`) and one to their Rust result. This module states,
-for each Rust value they read or write, which bytes of memory hold which Lean value. Every offset is
-the pinned compiler's (Rust 1.99.1 at the pinned flags): `-Zprint-type-sizes` on the shim and on
+`leanvm_prover_prove` and `leanvm_prover_execute` (the pinned shim,
+`formal/Bridge/rustc_prover/shim`) take one pointer to their Rust arguments (`Args`) and one to
+their Rust result. This module states, for each Rust value they read or write, which bytes of
+memory hold which Lean value. Every offset is the pinned compiler's (Rust 1.99.1 at the pinned
+flags): `-Zprint-type-sizes` on the shim and on
 `isa` gives the field order of each struct and enum, and the pinned assembly the niche values of the
 results (`leanvm_prover_prove`, `cpu::prove`, `cpu::prove_execution`).
 
@@ -208,8 +209,8 @@ bytes' address at `0`, the bucket mask at `8`, the items at `24`) then its `Rand
 `hs`, each a pc and its hints, in some order: either the empty singleton table (mask `0`, sixteen
 empty control bytes, no item), or `b = mask + 1` buckets, a power of two, bucket `i` the 32 bytes
 below `ctrl - 32 i` (its pc at `0`, its `Vec<RHint>` at `8`), full exactly when control byte `i` is
-below `0x80`, the `16` trailing control bytes `b + j` repeating byte `j` for `j < b` and empty after,
-and the full buckets holding `hs`. -/
+below `0x80`, the `16` trailing control bytes `b + j` repeating byte `j` for `j < b` and empty
+after, and the full buckets holding `hs`. -/
 def HintsAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (hs : List (Nat × List Hint)) :
     Prop :=
   ∃ ctrl mask : Nat, NatAt R d a 8 ctrl ∧ NatAt R d (at' a 8) 8 mask ∧

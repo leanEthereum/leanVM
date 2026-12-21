@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Layout
+public import Bridge.ProverAsm.Statement.Runtime
 
 /-!
 # End statements of the pinned prover's entry points (draft)
@@ -19,10 +20,10 @@ program of fewer than `2^30` instructions that all decode, hints at pcs inside t
 the shapes the compiler emits, no print hint, and streams of distinct names; and a public input
 whose words have a zero top limb.
 
-The runtime's contracts (B0.6, B0.7) and the placement of the pinned functions on the host are
-parameters of this draft (`RuntimeHyp`, `placed`): the runtime's statement is on
-`cody/prover-fv/b-runtime` and the ingested code on `cody/prover-fv/a`, neither on this branch yet.
-The stack the entries use is a parameter too, until a proof bounds it.
+The runtime enters through its contracts (`RuntimeOk`: `ProverAsm.Runtime.Contracts` and
+`RtPre`). The placement of the pinned functions on the host (`placed`) and the stack the entries
+use (`stackSize`) are parameters of this draft, until the ingested code lands and a proof bounds
+the stack.
 -/
 
 namespace ProverAsm.Statement
@@ -123,12 +124,14 @@ def ExecuteOutAt {prog : LeanIsaProgram} (d : DataMem) (out : BitVec 64) :
 
 /-! ## The host and the runtime -/
 
-/-- What the end statements take from the runtime (B0.6 and B0.7; on `cody/prover-fv/b-runtime`,
-`ProverAsm.Runtime.Contracts` with `RtPre`): `ok m own` says that on the host the runtime's
-contracts hold and that the entry state `m` meets the runtime's precondition (its invariant, the
-calling thread's local storage, the pool's state), the runtime owning the memory `own`. -/
-structure RuntimeHyp where
-  ok : ∀ [Host], MachineData → (BitVec 64 → Prop) → Prop
+/-- What the end statements take from the runtime: on the host, for some runtime `rt`, callee
+stack budget `S`, thread-local block `tb` and worker-id cell `cell`, the runtime's contracts hold
+(`ProverAsm.Runtime.Contracts`), the entry state `m` meets the runtime's precondition for a ghost
+state `σ` (`RtPre`), and the runtime owns the memory `own` (`σ.own`). -/
+def RuntimeOk [Host] (m : MachineData) (own : BitVec 64 → Prop) : Prop :=
+  ∃ (rt : ProverAsm.Runtime.Runtime) (σ : ProverAsm.Runtime.RtState) (S : Nat)
+    (tb cell : BitVec 64),
+    ProverAsm.Runtime.Contracts rt S tb cell ∧ ProverAsm.Runtime.RtPre rt S σ m ∧ own = σ.own
 
 /-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
 allocation error handler, `rust_oom`, and `raw_vec::handle_error`, which a failed growth of a
@@ -153,7 +156,7 @@ def executeLabel : Label := "leanvm_prover_execute"
 RSI, `retAddr` at RSP: the arguments and the program they point to hold `x` in the region `R`; `out`
 is `outLen` bytes of data memory; the stack is `stackSize` bytes below RSP; and `R`, `out` and the
 stack are apart from each other and from the memory `own` the runtime owns. -/
-def EntryPre (rt : RuntimeHyp) [Host] (stackSize outLen : Nat) (x : Input) (R : BitVec 64 → Prop)
+def EntryPre [Host] (stackSize outLen : Nat) (x : Input) (R : BitVec 64 → Prop)
     (own : BitVec 64 → Prop) (initState : MachineData) (retAddr : Int64) : Prop :=
   let args := reg initState .rdi
   let out := reg initState .rsi
@@ -163,7 +166,7 @@ def EntryPre (rt : RuntimeHyp) [Host] (stackSize outLen : Nat) (x : Input) (R : 
     Mapped initState.dmem out outLen ∧ NoWrap out outLen ∧ out.toNat % 8 = 0 ∧
     StackOk initState stackSize ∧
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
-    rt.ok initState own ∧
+    RuntimeOk initState own ∧
     (∀ p, R p → ¬ InRange out outLen p ∧
       ¬ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p ∧ ¬ own p) ∧
     (∀ p, InRange out outLen p →
@@ -192,27 +195,27 @@ def Returns [Host] (entry : Label) (stackSize outLen : Nat) (own : BitVec 64 →
 (`placed`) and under the runtime's contracts (`rt`): called on a valid input, it returns with `out`
 holding `Ok` and the bytes of `Input.proof` when the statement's prover makes a proof, an `Err`
 when it makes none; or it stops on an allocation failure. -/
-def ProveCorrect (rt : RuntimeHyp) (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
+def ProveCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
   ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
     (R own : BitVec 64 → Prop) (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre rt stackSize 104 x R own initState retAddr),
+    (_hPre : EntryPre stackSize 104 x R own initState retAddr),
     Returns proveLabel stackSize 104 own initState retAddr
       (fun d ↦ ProveOutAt d (reg initState .rsi) x.proof)
 
 /-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime: called on
 a valid input, it returns with `out` holding the execution `Exec.execute` gives, or an error when it
 fails; or it stops on an allocation failure. -/
-def ExecuteCorrect (rt : RuntimeHyp) (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
+def ExecuteCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
   ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
     (R own : BitVec 64 → Prop) (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre rt stackSize 296 x R own initState retAddr),
+    (_hPre : EntryPre stackSize 296 x R own initState retAddr),
     Returns executeLabel stackSize 296 own initState retAddr
       (fun d ↦ ExecuteOutAt d (reg initState .rsi) x.execution)
 
 /-- **The end statements of the pinned prover.** -/
-structure Theorems (rt : RuntimeHyp) (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop where
-  proveCorrect : ProveCorrect rt placed stackSize
-  executeCorrect : ExecuteCorrect rt placed stackSize
+structure Theorems (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop where
+  proveCorrect : ProveCorrect placed stackSize
+  executeCorrect : ExecuteCorrect placed stackSize
 
 end
 
