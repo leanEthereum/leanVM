@@ -11,7 +11,7 @@ Define the following two finite fields:
 
 We use $\gen = x$, a generator of $\K^{\times}$ (of order $2^{64}-1$).
 
-An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexadecimal with the coefficient of $x^{i}$ in bit $i$, so $\mathtt{2}$ is $x$ and $\mathtt{3}$ is $x+1$. An element of $\E$ is three of those, its \emph{limbs} $c_0,c_1,c_2$, the coefficients on $1,y,y^{2}$. The product of two elements, $\sum_{k<5}p_ky^k$ as polynomials in $y$, reduces to $(p_0+p_3)+(p_1+p_3+p_4)\,y+(p_2+p_4)\,y^2$.
+An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexadecimal with the coefficient of $x^{i}$ in bit $i$, so $\mathtt{2}$ is $x$ and $\mathtt{3}$ is $x+1$. An element of $\E$ is three of those, its \emph{limbs} $c_0,c_1,c_2$, the coefficients on $1,y,y^{2}$.
 
 \vspace{5mm}
 
@@ -47,16 +47,16 @@ One way to construct this memory witness $\mem$ is to run the program with a mem
 
 \paragraph{Non determinism}
 
-For a given pair of bytecode and public input, there is in general more than one valid execution: the memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen. A program may use this freedom to receive non-deterministic advice: \emph{hints}. A \texttt{KECCAK} input is a function of the memory and of the bytecode (below): it holds no advice of its own.
+The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen. More generally, for a given pair of bytecode and public input, there is in general more than one valid execution. A program may use this freedom to receive non-deterministic advice: \emph{hints}.
 
 \paragraph{Operands.} An instruction is an opcode followed by a list of $\K$-valued operands. An operand is either:
 \begin{itemize}
-  \item an \emph{fp-relative reference} $o=\gen^{\,j}$, which names the word $\mem[\fp\cdot o]$, at offset $j$ in the current frame;
-  \item one $\K$-limb of an \emph{immediate} ($k_0,k_1,k_2$ in \texttt{SET\_CONSTANT});
-  \item \emph{flags}, bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$).
+  \item an fp-relative reference $o=\gen^{\,j}$, which names the the memory word $\mem[\fp\cdot o]$;
+  \item one $\K$-limb of an immediate value ($k_0,k_1,k_2$ in \texttt{SET\_CONSTANT});
+  \item flags: bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$).
 \end{itemize}
 
-\paragraph{Instruction set.} The machine implements six instructions.
+\paragraph{Instruction set.} The machine has six different instructions.
 \begin{center}
 \begin{tabularx}{\textwidth}{@{}llX@{}}
 \hline
@@ -83,7 +83,7 @@ Instruction & Operands & Semantics\\
   \end{cases}
 \]
 
-Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode, the \texttt{deref\_pc} and \texttt{deref\_fp} modes ignoring its value.
+Additionally, it asserts $\loc{o_1} \in \K$.
 
 \vspace{5mm}
 
@@ -92,7 +92,7 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds $16$ bytes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds $16$ bytes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero.
 
 Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
 \begin{center}
