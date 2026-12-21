@@ -16,7 +16,8 @@ chunks' capacity as one row per index (`view`).
   the view it is the schema's task, `mapRange taskPos (taskPos + taskLen)` writing row `i` as `rowAt i`, the
   appended rows' entry `i - start` (`view_runTask`).
 - So every tiling and order of the tasks gives the view `append` gives in order
-  (`append_pool`, from `traceAppend_deterministic`).
+  (`append_pool`, from `traceAppend_deterministic`), on the capacity `append` writes into, which
+  holds every row up to the last task's end (`cap_capacity`, `append_pool_capacity`).
 
 The tasks are those of `tasks`, a list of blocks (each source chunk with its part's offsets) with
 the row each starts at (`tasks_eq`, `tasksOf`).
@@ -308,6 +309,35 @@ theorem append_pool [Row α] [Inhabited α] (r : Rows α) (parts : List (β × A
   funext j
   rw [view_writes hcap _ _ (by rw [length_seqOf]; omega), length_seqOf, hn, h0]
   rfl
+
+/-- **`append`'s resize and padding hold its rows**: the capacity it writes into holds the rows up
+to the last task's end. -/
+theorem cap_capacity [Inhabited α] (chunks : Array (Array α)) (stop : Nat) :
+    Cap (capacity chunks stop) stop := by
+  refine ⟨?_, fun c hc ↦ ?_⟩
+  · simp only [capacity, Array.size_map, Array.size_append, Array.size_replicate]
+    have h1 := Nat.div_add_mod (stop + chunk - 1) chunk
+    have h2 := Nat.mod_lt (stop + chunk - 1) (show 0 < chunk by decide)
+    have h3 : (stop + chunk - 1) / chunk ≤
+        chunks.size + ((stop + chunk - 1) / chunk - chunks.size) := by omega
+    have h4 := Nat.mul_le_mul_right chunk h3
+    rw [Nat.mul_comm chunk] at h1
+    simp only [chunk_eq] at *
+    omega
+  · simp only [capacity, Array.getElem_map, Array.size_append, Array.size_replicate]
+    omega
+
+/-- **`Rows::append` on the pool is `append` in order**, on the capacity `append` writes into. -/
+theorem append_pool_capacity [Row α] [Inhabited α] (r : Rows α) (parts : List (β × Array UInt32))
+    (rows : β → Rows α) {T : Nat} {cs π : List Claim}
+    (ht : Tiles T 0 (tasks r.len parts rows).1.size cs) (hr : Reorder cs π) :
+    let bs := blocks parts rows
+    let P := taskPos (tasksOf r.len bs) (r.len + total bs)
+    let dst := capacity r.chunks (tasks r.len parts rows).2
+    runClaims (loopEff (mapRange P (fun t ↦ P t + taskLen (tasksOf r.len bs) t)
+        (fun i _ ↦ rowAt bs r.len i))) π (view dst) =
+      view ((tasks r.len parts rows).1.foldl runTask dst) :=
+  append_pool r parts rows ht hr (cap_capacity _ _)
 
 end Rows
 
