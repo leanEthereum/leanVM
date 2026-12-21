@@ -24,7 +24,7 @@ The schemas of `Order` and `Reduce` in the shapes that the prover's dispatch sit
 
 namespace ProverAsm.Runtime
 
-public section
+@[expose] public section
 
 variable {β : Type}
 
