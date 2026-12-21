@@ -20,6 +20,7 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmScript",
   "ProverAsmModelOrch",
+  "ProverAsmModelKeccakGkrLayer",
 ]
 
 [leanOptions]
@@ -243,3 +244,10 @@ globs = ["ProverAsm.Script.+"]
 name = "ProverAsmModelOrch"
 roots = []
 globs = ["ProverAsm.Model.Orch.+"]
+
+# The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
+# to `Spec/Prover/KeccakLayer.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrLayer"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
