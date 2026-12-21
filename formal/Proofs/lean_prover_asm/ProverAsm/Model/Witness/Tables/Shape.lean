@@ -24,11 +24,16 @@ theorem nCommittedColumns_eq :
     tables.map TableKind.nCommittedColumns = LeanVM.Protocol.Verifier.tables.map Table.width := by
   heavy_decide
 
-/-- The tables' read-count columns are the verifier's. -/
+/-- The tables' read-count columns are the verifier's, the columns named `cnt…`: `simp` reads each
+column name's prefix. -/
 theorem countColumns_eq :
     tables.map TableKind.countColumns =
       LeanVM.Protocol.Verifier.tables.map Table.countColumns := by
-  heavy_decide
+  simp [tables, TableKind.countColumns, LeanVM.Protocol.Verifier.tables, Table.countColumns,
+    arithColumns, setColumns, derefColumns, jumpColumns, keccakColumns, keccakHead, laneNames,
+    List.range_succ, decimalNumeral, keccakOutputWords, keccakInputWords, keccakCounts, keccakCnt,
+    keccakInw, keccakOut, keccakIn, windowOffsets, iwPartLo, keccakFlagCount, valueWords,
+    keccakReadCells, keccakStateCells, keccakReads, keccakCapCells, keccakSlotCells]
 
 /-- The padding rows of the tables but `KECCAK`, zero, are the verifier's. -/
 theorem padding_eq_of_lt (i : Fin 5) :
