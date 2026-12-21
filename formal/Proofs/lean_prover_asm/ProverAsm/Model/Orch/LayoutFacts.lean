@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Model.Orch.Equiv
 import Mathlib.Tactic.IntervalCases
+import ProverAsm.Heavy
+public meta import Spec.Verifier.Layout
 
 /-!
 # The specification's layout has the facts the orchestration needs
@@ -39,7 +41,7 @@ theorem placementsOf_getD (kappas : List Nat) : ∃ off : Nat → Nat, ∀ c < k
 
 private theorem tables_widths_opcodes :
     tables.map (fun t ↦ (t.width, t.opcode)) =
-      [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)] := by decide +kernel
+      [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)] := by heavy_decide
 
 private theorem columnKappas_eq (m lb : Nat) (hs : List Nat) :
     columnKappas m lb hs =
