@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.FieldLanes64.ClmulQwords
+public import ProverAsm.Lanes.ClmulQwords
 public import ProverAsm.Field.Reduce
 
 /-!
@@ -26,7 +26,7 @@ Qword `i` of `reduceLanes lo hi` is `reduceLane` of the qwords (`lane_reduceLane
 
 namespace ProverAsm.FieldLanes64
 
-open LeanVM.Parameters
+open LeanVM.Parameters ProverAsm.Lanes
 
 @[expose] public section
 

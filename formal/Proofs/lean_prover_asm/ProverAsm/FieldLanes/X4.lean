@@ -28,7 +28,7 @@ The layout, as in the Rust:
 A product of two `E` words is Karatsuba's six carry-less products and one `fold` (`x86_64::fold`
 of `gf2_64x3.rs`), the three 128-bit coefficients of the unreduced product (`mulWide` per lane),
 each then reduced (`F192Unreduced.reduce`). The vector forms read lane by lane are these scalar
-forms (`lane_karatsuba`, with `ProverAsm.FieldLanes.Lanes`' `vpclmulqdq` lemmas), and the scalar
+forms (`lane_karatsuba`, with `ProverAsm.Lanes.ClmulQwords`' `vpclmulqdq` lemmas), and the scalar
 forms are `E`'s product (`reduce_mulWide`), so:
 
 - `F64x4.get_mul`, `F192x4.get_mul`: the products are `K`'s and `E`'s, lane by lane;
@@ -39,7 +39,7 @@ forms are `E`'s product (`reduce_mulWide`), so:
 
 namespace ProverAsm.FieldLanes
 
-open LeanVM.Parameters
+open LeanVM.Parameters ProverAsm.Lanes
 
 @[expose] public section
 

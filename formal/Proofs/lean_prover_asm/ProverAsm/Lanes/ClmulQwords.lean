@@ -1,19 +1,21 @@
 module
 
-public import ProverAsm.FieldLanes64.Lanes
+public import ProverAsm.Lanes.Basic
 
 /-!
 # `pclmulqdq` and `vpclmulqdq` by immediate
 
 Kraken's `BitVec.clmulQwords a b imm` (`pclmulqdq`, `vpclmulqdq`) gives, in each 128-bit block,
 the carry-less product of the qword of `a` that `imm`'s bit `0` picks and the qword of `b` that its
-bit `4` picks (`lane_clmulQwords`). On `xmm` (`W128`) and `ymm` (`W256`) words, for the four
-immediates `0x00`, `0x01`, `0x10`, `0x11`, the result as `BitVec.clmul` of qwords
-(`clmulQwords_w128_*`, `clmulQwords_w256_*`), a `ymm` result the high block's product above the
-low block's.
+bit `4` picks (`lane_clmulQwords`). For the four immediates `0x00`, `0x01`, `0x10`, `0x11`:
+
+- block `j` of a value of any width (`clmulQwords_lane_00`, `_01`, `_10`, `_11`);
+- the whole `xmm` (`W128`) and `ymm` (`W256`) value as `BitVec.clmul` of qwords
+  (`clmulQwords_w128_*`, `clmulQwords_w256_*`), a `ymm` result the high block's product above the
+  low block's.
 -/
 
-namespace ProverAsm.FieldLanes64
+namespace ProverAsm.Lanes
 
 @[expose] public section
 
@@ -30,6 +32,38 @@ theorem lane_clmulQwords {w : AvxWidth} (a b : BitVec w.bits) (imm : BitVec 8) (
     fun v j hj ↦ lane_lane v 64 2 blk j hj
   cases imm.getLsbD 0 <;> cases imm.getLsbD 4 <;>
     simp only [Bool.false_eq_true, ite_true, ite_false] <;> congr 1 <;> exact hq _ _ (by decide)
+
+/-! ## Block by block -/
+
+/-- Immediate `0x00`: the low qwords of each block. -/
+theorem clmulQwords_lane_00 {w : AvxWidth} (a b : BitVec w.bits) (j : Nat) (hj : j < w.bits / 128) :
+    (BitVec.clmulQwords a b 0x00#8).lane 128 j =
+      BitVec.clmul (a.lane 64 (2 * j)) (b.lane 64 (2 * j)) := by
+  rw [lane_clmulQwords a b _ j hj]
+  rfl
+
+/-- Immediate `0x01`: the high qword of `a`'s block by the low qword of `b`'s. -/
+theorem clmulQwords_lane_01 {w : AvxWidth} (a b : BitVec w.bits) (j : Nat) (hj : j < w.bits / 128) :
+    (BitVec.clmulQwords a b 0x01#8).lane 128 j =
+      BitVec.clmul (a.lane 64 (2 * j + 1)) (b.lane 64 (2 * j)) := by
+  rw [lane_clmulQwords a b _ j hj]
+  rfl
+
+/-- Immediate `0x10`: the low qword of `a`'s block by the high qword of `b`'s. -/
+theorem clmulQwords_lane_10 {w : AvxWidth} (a b : BitVec w.bits) (j : Nat) (hj : j < w.bits / 128) :
+    (BitVec.clmulQwords a b 0x10#8).lane 128 j =
+      BitVec.clmul (a.lane 64 (2 * j)) (b.lane 64 (2 * j + 1)) := by
+  rw [lane_clmulQwords a b _ j hj]
+  rfl
+
+/-- Immediate `0x11`: the high qwords of each block. -/
+theorem clmulQwords_lane_11 {w : AvxWidth} (a b : BitVec w.bits) (j : Nat) (hj : j < w.bits / 128) :
+    (BitVec.clmulQwords a b 0x11#8).lane 128 j =
+      BitVec.clmul (a.lane 64 (2 * j + 1)) (b.lane 64 (2 * j + 1)) := by
+  rw [lane_clmulQwords a b _ j hj]
+  rfl
+
+/-! ## Whole `xmm` and `ymm` values -/
 
 /-- A 128-bit word is its own block `0`. -/
 theorem lane_128_zero (v : BitVec 128) : v.lane 128 0 = v := by
@@ -110,4 +144,4 @@ theorem clmulQwords_w256_11 (a b : BitVec 256) :
 
 end
 
-end ProverAsm.FieldLanes64
+end ProverAsm.Lanes

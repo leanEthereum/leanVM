@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.FieldLanes.Lanes
+public import ProverAsm.Lanes.ClmulQwords
 public import ProverAsm.Field.Reduce
 
 /-!
@@ -20,7 +20,7 @@ Both are the statement's `K.reduce` lane by lane (`reduceLanes256_lane`), so `re
 
 namespace ProverAsm.FieldLanes
 
-open LeanVM.Parameters
+open LeanVM.Parameters ProverAsm.Lanes
 
 @[expose] public section
 
@@ -106,7 +106,7 @@ theorem lane_mapLanes_shift60 (hi : BitVec 256) (i t : Nat) (hi4 : i < 4) (ht : 
   rw [getLsbD_lane, decide_eq_true hs, Bool.true_and,
     getLsbD_eq_lane _ (8 * (8 * i + t) + s) (c := 64) (by decide),
     show (8 * (8 * i + t) + s) / 64 = i by omega, show (8 * (8 * i + t) + s) % 64 = 8 * t + s by omega,
-    lane_mapLanes _ _ _ hi4, BitVec.getLsbD_ushiftRight, getLsbD_lane]
+    lane_mapLanes (simdW := .W256) .W64 _ _ _ i hi4, BitVec.getLsbD_ushiftRight, getLsbD_lane]
   by_cases ht0 : t = 0
   · subst ht0
     simp [getLsbD_lane, hs]
@@ -124,7 +124,7 @@ theorem lane_shuffleBytes_gSpill (hi : BitVec 256) (i : Nat) (hi4 : i < 4) :
   rw [getLsbD_lane, decide_eq_true hk, Bool.true_and,
     getLsbD_eq_lane _ (64 * i + k) (c := 8) (by decide),
     show (64 * i + k) / 8 = 8 * i + k / 8 by omega, show (64 * i + k) % 8 = k % 8 by omega,
-    lane_shuffleBytes _ _ _ (by omega), lane_mapLanes_shift60 hi i (k / 8) hi4 (by omega),
+    lane_shuffleBytes (w := .W256) _ _ _ (by show _ < 32; omega), lane_mapLanes_shift60 hi i (k / 8) hi4 (by omega),
     BitVec.getLsbD_setWidth]
   by_cases hk8 : k < 8
   · have hlt : ((hi.lane 64 i) >>> 60).toNat < 16 := by
@@ -154,7 +154,7 @@ theorem reduceLanes256_lane (lo hi : BitVec 256) (i : Nat) (hi4 : i < 4) :
     have := (hi.lane 64 i).isLt
     rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
     omega
-  simp only [reduceLanes256, lane_xor, lane_mapLanes _ _ _ hi4, lane_shuffleBytes_gSpill hi i hi4]
+  simp only [reduceLanes256, lane_xor, lane_mapLanes (simdW := .W256) .W64 _ _ _ i hi4, lane_shuffleBytes_gSpill hi i hi4]
   rw [gSpill256_lookup (i / 2) _ (by omega) hlt, ← tailHigh_eq, K.reduce, UInt64.toBitVec_xor,
     UInt64.toBitVec_xor]
   generalize (K.tailLow (K.tailHigh (UInt64.ofBitVec (hi.lane 64 i)))).toBitVec = T
@@ -166,8 +166,8 @@ of block `i / 2` of `even` for an even lane, of `odd` for an odd one. -/
 theorem reduceHalves256_lane (even odd : BitVec 256) (i : Nat) (hi4 : i < 4) :
     (reduceHalves256 even odd).lane 64 i =
       ProverAsm.Field.reduce ((if i % 2 = 0 then even else odd).lane 128 (i / 2)) := by
-  rw [reduceHalves256, reduceLanes256_lane _ _ i hi4, lane_unpack _ _ _ i hi4,
-    lane_unpack _ _ _ i hi4, ProverAsm.Field.reduce_eq, ← ProverAsm.Field.lane_one,
+  rw [reduceHalves256, reduceLanes256_lane _ _ i hi4, lane_unpack (w := .W256) _ _ _ _ i hi4,
+    lane_unpack (w := .W256) _ _ _ _ i hi4, ProverAsm.Field.reduce_eq, ← ProverAsm.Field.lane_one,
     ← ProverAsm.Field.lane_zero, lane_lane_128 _ _ 0 (by decide), lane_lane_128 _ _ 1 (by decide)]
   simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
 

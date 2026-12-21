@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64", "ProverAsmFieldE", "ProverAsmFieldLanes", "ProverAsmModelSegments"]
+defaultTargets = ["ProverAsmLanes", "ProverAsmField", "ProverAsmFieldLanes64", "ProverAsmFieldE", "ProverAsmFieldLanes", "ProverAsmModelSegments"]
 
 [leanOptions]
 warningAsError = true
@@ -33,6 +33,12 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
+# `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
+[[lean_lib]]
+name = "ProverAsmLanes"
+globs = ["ProverAsm.Lanes.+"]
 
 # `F64`'s products in vector registers: Kraken's `vpclmulqdq` by immediate, and `x4.rs`'s
 # `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane.

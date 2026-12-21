@@ -3,26 +3,34 @@ module
 public import Kraken.X64.SIMD
 
 /-!
-# Kraken's vector words, lane by lane
+# Kraken's vector values, lane by lane
 
-Kraken builds a vector result from its lanes (`BitVec.ofLanes`) and reads an operand's lanes
-(`BitVec.lane`, `BitVec.toLanes`). These lemmas read one lane of a result: of `ofLanes`
-(`lane_ofLanes`), of a lane-wise map (`lane_mapLanes`), of `xor` (`lane_xor`), of a lane of a
-wider lane (`lane_lane`), of `punpck{l,h}qdq` (`lane_unpack`) and of `pshufb` (`lane_shuffleBytes`),
-and a word is fixed by its lanes (`eq_of_lane_eq`).
+Kraken's vector semantics builds a result from its lanes (`BitVec.ofLanes`) and reads an operand's
+lanes (`BitVec.lane`, `BitVec.toLanes`). These lemmas read one lane, or one bit, of a result:
+
+- of a value built from lanes (`lane_ofLanes`, `getLsbD_ofLanes`);
+- of `xor` (`lane_xor`), of zero (`lane_zero_bv`), of a lane of a wider lane (`lane_lane`,
+  `lane_lane_128`);
+- of a map of the lanes (`lane_mapLanes`: `psllq`, `psrlq` by an immediate), of
+  `punpck{l,h}qdq` (`lane_unpack`) and of `pshufb` (`lane_shuffleBytes`);
+
+and a value is fixed by its lanes (`eq_of_lane_eq`).
 -/
 
-namespace ProverAsm.FieldLanes64
+namespace ProverAsm.Lanes
 
 @[expose] public section
+
+/-! ## Tuples, lists and bits -/
 
 /-- Component `i` of the tuple built from `f` is `f i`. -/
 theorem Tuple.get_ofFn {α : Type} : ∀ {n : Nat} (f : Fin n → α) (i : Fin n),
     Tuple.get (Tuple.ofFn f) i = f i
   | 0, _, i => i.elim0
-  | 1, f, ⟨0, _⟩ => rfl
+  | 1, f, i => by rw [Fin.fin_one_eq_zero i]; rfl
   | _ + 2, _, ⟨0, _⟩ => rfl
-  | n + 2, f, ⟨i + 1, h⟩ => Tuple.get_ofFn (n := n + 1) (fun j ↦ f j.succ) ⟨i, by omega⟩
+  | n + 2, f, ⟨i + 1, h⟩ =>
+    Tuple.get_ofFn (n := n + 1) (fun j ↦ f j.succ) ⟨i, Nat.lt_of_succ_lt_succ h⟩
 
 /-- Lane `i` of the lanes built from `f` is `f i`. -/
 theorem Lanes.get_ofFn (laneW : LaneWidth) (simdW : AvxWidth)
@@ -37,11 +45,40 @@ theorem getLsbD_lane {w : Nat} (v : BitVec w) (c i k : Nat) :
     (v.lane c i).getLsbD k = (decide (k < c) && v.getLsbD (c * i + k)) := by
   simp [BitVec.lane]
 
+/-- A bit is a bit of the lane of `c` bits that holds it. -/
+theorem getLsbD_eq_lane {w c : Nat} (x : BitVec w) (p : Nat) (hc : 0 < c) :
+    x.getLsbD p = (x.lane c (p / c)).getLsbD (p % c) := by
+  rw [getLsbD_lane, Nat.div_add_mod, decide_eq_true (Nat.mod_lt p hc), Bool.true_and]
+
+/-- Entry `n - 1 - q` of the reversed lanes is lane `q`. -/
+theorem getElem?_reverse_map_finRange {α : Type} {n : Nat} (f : Fin n → α) (q : Nat) (hq : q < n) :
+    ((List.finRange n).map f).reverse[n - 1 - q]? = some (f ⟨q, hq⟩) := by
+  rw [List.getElem?_reverse (by simp only [List.length_map, List.length_finRange]; omega)]
+  simp only [List.length_map, List.length_finRange, show n - 1 - (n - 1 - q) = q by omega]
+  rw [List.getElem?_eq_getElem (by simp only [List.length_map, List.length_finRange]; exact hq),
+    List.getElem_map, List.getElem_finRange]
+  rfl
+
+/-- Bit `i` of lanes flattened, the last lane highest, is bit `i % w` of lane `i / w`. -/
+theorem getLsbD_flattenList_finRange {w n : Nat} (f : Fin n → BitVec w) {i : Nat}
+    (hi : i < w * n) :
+    (BitVec.flattenList ((List.finRange n).map f).reverse).getLsbD i =
+      (f ⟨i / w, Nat.div_lt_of_lt_mul hi⟩).getLsbD (i % w) := by
+  rw [BitVec.getLsbD_flattenList]
+  simp only [List.length_reverse, List.length_map, List.length_finRange, hi, decide_true,
+    Bool.true_and]
+  rw [getElem?_reverse_map_finRange f _ (Nat.div_lt_of_lt_mul hi), Option.getD_some]
+
+/-! ## Lanes -/
+
 theorem lane_xor {w : Nat} (a b : BitVec w) (c i : Nat) :
-    (a ^^^ b).lane c i = a.lane c i ^^^ b.lane c i := by
+    (a ^^^ b).lane c i = a.lane c i ^^^ b.lane c i :=
+  BitVec.extractLsb'_xor
+
+@[simp] theorem lane_zero_bv {w : Nat} (c i : Nat) : (0#w).lane c i = 0#c := by
   apply BitVec.eq_of_getLsbD_eq
-  intro k hk
-  simp only [BitVec.getLsbD_xor, getLsbD_lane, hk, decide_true, Bool.true_and]
+  intro k _
+  simp [getLsbD_lane]
 
 /-- A lane of a lane of `d · m` bits is a lane of the word. -/
 theorem lane_lane {w : Nat} (v : BitVec w) (d m i j : Nat) (hj : j < m) :
@@ -56,6 +93,11 @@ theorem lane_lane {w : Nat} (v : BitVec w) (d m i j : Nat) (hj : j < m) :
   congr 1
   rw [Nat.mul_add, Nat.mul_assoc, Nat.add_assoc]
 
+/-- Qword `t` of block `j` of 128 bits is qword `2 j + t`. -/
+theorem lane_lane_128 {w : Nat} (x : BitVec w) (j t : Nat) (ht : t < 2) :
+    (x.lane 128 j).lane 64 t = x.lane 64 (2 * j + t) :=
+  lane_lane x 64 2 j t ht
+
 /-- A word of `d · m` bits is fixed by its `m` lanes of `d` bits. -/
 theorem eq_of_lane_eq (d m : Nat) {x y : BitVec (d * m)} (h : ∀ j < m, x.lane d j = y.lane d j) :
     x = y := by
@@ -67,6 +109,18 @@ theorem eq_of_lane_eq (d m : Nat) {x y : BitVec (d * m)} (h : ∀ j < m, x.lane 
   simp only [getLsbD_lane, Nat.mod_lt k hd, decide_true, Bool.true_and,
     Nat.div_add_mod] at this
   exact this
+
+/-! ## Values built from lanes -/
+
+/-- Bit `i` of a vector built from lanes is bit `i % laneW` of lane `i / laneW`. -/
+theorem getLsbD_ofLanes {simdW : AvxWidth} {laneW : LaneWidth}
+    (f : Fin (simdW.bits / laneW.bits) → BitVec laneW.bits) (h : laneW.bits ≤ simdW.bits)
+    {i : Nat} (hi : i < simdW.bits) :
+    (BitVec.ofLanes simdW laneW f h).getLsbD i =
+      (f ⟨i / laneW.bits, Nat.div_lt_of_lt_mul
+        ((LaneWidth.bits_mul_div laneW simdW h).symm ▸ hi)⟩).getLsbD (i % laneW.bits) := by
+  rw [BitVec.ofLanes, BitVec.getLsbD_cast,
+    getLsbD_flattenList_finRange f ((LaneWidth.bits_mul_div laneW simdW h).symm ▸ hi)]
 
 /-- Lane `i` of the word built from the lanes `f` is `f i`. -/
 theorem lane_ofLanes (simdW : AvxWidth) (laneW : LaneWidth)
@@ -121,4 +175,4 @@ theorem lane_shuffleBytes {w : AvxWidth} (a m : BitVec w.bits) (j : Nat) (hj : j
 
 end
 
-end ProverAsm.FieldLanes64
+end ProverAsm.Lanes

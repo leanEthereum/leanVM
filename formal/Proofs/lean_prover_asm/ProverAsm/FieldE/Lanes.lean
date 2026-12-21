@@ -1,6 +1,6 @@
 module
 
-public import Kraken.X64.SIMD
+public import ProverAsm.Lanes.Basic
 
 /-!
 # An `xmm` value as its two qwords
@@ -15,47 +15,9 @@ of the two qwords: this module states each one on `pair lo hi`, the value with q
 
 namespace ProverAsm.FieldE
 
+open ProverAsm.Lanes
+
 @[expose] public section
-
-/-! ## Tuples and lanes -/
-
-/-- Component `i` of the tuple of `f` is `f i`. -/
-theorem Tuple.get_ofFn {α : Type} : ∀ {n : Nat} (f : Fin n → α) (i : Fin n),
-    Tuple.get (Tuple.ofFn f) i = f i
-  | 0, _, i => i.elim0
-  | 1, f, i => by rw [Fin.fin_one_eq_zero i]; rfl
-  | _ + 2, _, ⟨0, _⟩ => rfl
-  | n + 2, f, ⟨i + 1, h⟩ =>
-    Tuple.get_ofFn (n := n + 1) (fun j ↦ f j.succ) ⟨i, Nat.lt_of_succ_lt_succ h⟩
-
-/-- Entry `n - 1 - q` of the reversed lanes is lane `q`. -/
-theorem getElem?_reverse_map_finRange {α : Type} {n : Nat} (f : Fin n → α) (q : Nat) (hq : q < n) :
-    ((List.finRange n).map f).reverse[n - 1 - q]? = some (f ⟨q, hq⟩) := by
-  rw [List.getElem?_reverse (by simp only [List.length_map, List.length_finRange]; omega)]
-  simp only [List.length_map, List.length_finRange, show n - 1 - (n - 1 - q) = q by omega]
-  rw [List.getElem?_eq_getElem (by simp only [List.length_map, List.length_finRange]; exact hq),
-    List.getElem_map, List.getElem_finRange]
-  rfl
-
-/-- Bit `i` of lanes flattened, the last lane highest, is bit `i % w` of lane `i / w`. -/
-theorem getLsbD_flattenList_finRange {w n : Nat} (f : Fin n → BitVec w) {i : Nat}
-    (hi : i < w * n) :
-    (BitVec.flattenList ((List.finRange n).map f).reverse).getLsbD i =
-      (f ⟨i / w, Nat.div_lt_of_lt_mul hi⟩).getLsbD (i % w) := by
-  rw [BitVec.getLsbD_flattenList]
-  simp only [List.length_reverse, List.length_map, List.length_finRange, hi, decide_true,
-    Bool.true_and]
-  rw [getElem?_reverse_map_finRange f _ (Nat.div_lt_of_lt_mul hi), Option.getD_some]
-
-/-- Bit `i` of a vector built from lanes is bit `i % laneW` of lane `i / laneW`. -/
-theorem getLsbD_ofLanes {simdW : AvxWidth} {laneW : LaneWidth}
-    (f : Fin (simdW.bits / laneW.bits) → BitVec laneW.bits) (h : laneW.bits ≤ simdW.bits)
-    {i : Nat} (hi : i < simdW.bits) :
-    (BitVec.ofLanes simdW laneW f h).getLsbD i =
-      (f ⟨i / laneW.bits, Nat.div_lt_of_lt_mul
-        ((LaneWidth.bits_mul_div laneW simdW h).symm ▸ hi)⟩).getLsbD (i % laneW.bits) := by
-  rw [BitVec.ofLanes, BitVec.getLsbD_cast,
-    getLsbD_flattenList_finRange f ((LaneWidth.bits_mul_div laneW simdW h).symm ▸ hi)]
 
 /-! ## `pair` -/
 
