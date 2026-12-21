@@ -93,8 +93,8 @@ theorem match_tail (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
           rw [show BitVec.ofInt 64 (-16) = -16#64 by decide,
             show BitVec.ofInt 64 0 = 0#64 by decide]
           bv_omega
-        · simp [Sym.eval, Sym.Env.base, gotAddr]
-        · simp [Sym.eval, Sym.Env.base, gotAddr]
+        · simp [Sym.eval, Sym.Env.base, gotAddr, gotLabel]
+        · simp [Sym.eval, Sym.Env.base, gotAddr, gotLabel]
         · have := load_word (env := r.encEnv m vars ret) (r := r) (o := 80)
             (w := UInt64.ofBitVec r.keyPtr) (n := frameRegion) rfl (by exact hk)
           show Sym.eval (r.encEnv m vars ret) (.load 0 80 8) =

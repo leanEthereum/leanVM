@@ -69,8 +69,8 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
             show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
             rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
             bv_omega,
-          by simp [Sym.eval, Env.base, regsPk, Run.frameRegs, gotAddr],
-          by simp [Sym.eval, Env.base, regsPk, Run.frameRegs, gotAddr], trivial⟩
+          by simp [Sym.eval, Env.base, regsPk, Run.frameRegs, gotAddr, gotLabel],
+          by simp [Sym.eval, Env.base, regsPk, Run.frameRegs, gotAddr, gotLabel], trivial⟩
       · intro i hi
         simpa [Sym.eval, Env.base, regsPk, Run.frameRegs] using
           r.got_byte hpre hS0 (by simp : "memcpy" ∈ _) hi

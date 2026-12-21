@@ -160,13 +160,13 @@ private theorem rcAddr : roundConstsAddr = (0x95500 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x99e7d8 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy" 10086360 (by decide))).trans (by decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x99e7e0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset" 10086368 (by decide))).trans (by decide)
 
 private theorem gotVerify : gotAddr "sphincs_verify" = (0x99c078 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify" 10076280 (by decide))).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec

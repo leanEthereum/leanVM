@@ -185,8 +185,8 @@ theorem retOutside_of_end {m : MachineData} {Fs : List (List Directive)}
   have hc := NativeRustcArm.Host.exe_getElem? (k + (F.length - 1))
   rw [hlast] at hc
   have hs := Kraken.Executable.sizeBefore_succ (e := NativeRustcArm.Host.exe) hc
-  have hpos : 0 < NativeRustcArm.Host.layout.size (.instr i) (k + (F.length - 1)) :=
-    NativeRustcArm.Host.layout.instrSize_pos _
+  have hpos : 0 < NativeRustcArm.Host.layout.size (k + (F.length - 1)) := by
+    simpa only [Kraken.Layout.size, hlast] using NativeRustcArm.Host.layout.instrSize_pos _
   have h1 := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
     (show k + j ≤ k + (F.length - 1) by omega)
   have h2 := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe

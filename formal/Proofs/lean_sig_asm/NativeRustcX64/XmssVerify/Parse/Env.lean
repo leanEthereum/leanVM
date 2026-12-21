@@ -106,7 +106,7 @@ theorem aliases_in {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64
     show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
     rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
     bv_omega,
-  by simp [Sym.eval, Env.base, gotAddr], by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+  by simp [Sym.eval, Env.base, gotAddr, gotLabel], by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
 
 /-- **The entry's state** in the frame's and the input buffers' environment. -/
 theorem match_entry (hpre : r.Pre) {vars : Nat → BitVec 64} {ret : BitVec 64} :

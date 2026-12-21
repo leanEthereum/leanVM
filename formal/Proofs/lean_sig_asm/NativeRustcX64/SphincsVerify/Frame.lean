@@ -511,8 +511,8 @@ theorem match_frame (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Na
         · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
           rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
           bv_omega
-        · simp [Sym.eval, Sym.Env.base, gotAddr]
-        · simp [Sym.eval, Sym.Env.base, gotAddr]
+        · simp [Sym.eval, Sym.Env.base, gotAddr, gotLabel]
+        · simp [Sym.eval, Sym.Env.base, gotAddr, gotLabel]
     · intro i hi
       simpa [Sym.eval, Sym.Env.base, env, frameRegs] using
         r.got_byte hpre hF.2.2.1 (by simp : "memcpy" ∈ _) hi

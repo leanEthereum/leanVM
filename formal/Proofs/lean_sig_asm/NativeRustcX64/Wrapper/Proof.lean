@@ -436,7 +436,7 @@ private theorem verify_bool_confined_raw [Host]
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; exact (BitVec.sub_add_cancel _ _).symm, trivial⟩
       trivial trivial
-      ⟨by simp only [Sym.eval, gotAddr]; simp, trivial⟩
+      ⟨by simp only [Sym.eval, gotAddr, gotLabel]; simp, trivial⟩
   have hm0 : Match env0 sCall m0 := hm0_base.withKnownBytes fun i hi => by
     have hb := hGotSV_bytes i (by simp [Int.toBytes_length, hi])
     rw [intToBytes_getElem_eq_byteOf _ hi] at hb
@@ -1072,7 +1072,7 @@ private theorem verify_checked_valid_confined_raw [Host]
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; show rspOf s9.data = _; rw [ha9.rsp]; exact (BitVec.sub_add_cancel _ _).symm, trivial⟩
       trivial trivial
-      ⟨by simp only [Sym.eval, gotAddr]; simp, trivial⟩
+      ⟨by simp only [Sym.eval, gotAddr, gotLabel]; simp, trivial⟩
   have hm9s : Match env9 sCall s9.data := hm9_base.withKnownBytes fun i hi => by
     have hb := hGotSV_bytes i (by simp [Int.toBytes_length, hi])
     rw [intToBytes_getElem_eq_byteOf _ hi] at hb

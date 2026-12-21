@@ -239,8 +239,8 @@ theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.
         · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
           rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
           bv_omega
-        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr]
-        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr]
+        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr, gotLabel]
+        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr, gotLabel]
     · intro i hi
       simpa [Sym.eval, Env.base, regsSig, Run.frameRegs] using
         r.got_byte hpre hF.2.2.1 (by simp : "memcpy" ∈ _) hi
@@ -268,8 +268,8 @@ theorem match_msg (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbp : Run.
           · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
             rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
             bv_omega
-          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr]
-          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr]
+          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr, gotLabel]
+          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr, gotLabel]
       · intro i hi
         simpa [Sym.eval, Env.base, regsMsg, Run.frameRegs] using
           r.got_byte hpre hF.2.2.1 (by simp : "memcpy" ∈ _) hi

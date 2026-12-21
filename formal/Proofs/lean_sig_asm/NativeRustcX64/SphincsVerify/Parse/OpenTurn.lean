@@ -67,8 +67,8 @@ theorem open_b1 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (
           · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
             rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
             bv_omega
-          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr]
-          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr]
+          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr, gotLabel]
+          · simp [Sym.eval, Env.base, regsOpen, Run.frameRegs, gotAddr, gotLabel]
           · sym_simp
             simp only [Env.ofMachine_regs, Env.base, regsOpen, Run.frameRegs]
             show reg m .r12 + reg m .r15 = r.sigPtr + BitVec.ofNat 64 (20 + 220 * c) + BitVec.ofInt 64 (-20)
