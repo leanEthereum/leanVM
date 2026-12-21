@@ -12,9 +12,14 @@ parameters or returned words changed, needs one in its rule file or `contracts.t
 names it. The functions carrying the sponge (their rule files' `SPONGE`) and pointer runs (`PTRS`) get those
 added to their contracts (`with_sponge`, `with_ptrs`), each once.
 
-usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/sigc.py [--check]  (`--check`: `contracts.tsv` lists the
-guest's functions, each contract of its layout; writes nothing either way)"""
-import os, sys
+In `contracts.tsv`, a run of three or more list elements that differ only in one number, counting up by one, may be
+written `«T|a..b»`: the elements `T` with its `#` as `a`, `a + 1`, ..., `b`, separated by `, ` (`expand`). A contract
+written out in full is read as it is; `--compact` rewrites the file with every such run in this form (`compact`).
+
+usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/sigc.py [--check | --compact]  (`--check`:
+`contracts.tsv` lists the guest's functions, each contract of its layout, and writes nothing; `--compact`: rewrites
+`contracts.tsv` in the run form, the contracts unchanged)"""
+import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.setrecursionlimit(100000)
@@ -24,14 +29,68 @@ SEEDS = fnrules.table('CONTRACTS') or {}
 FILE = os.path.join(HERE, 'contracts.tsv')
 
 
+RUN = re.compile(r'«([^«»|]*)\|(\d+)\.\.(\d+)»')
+# a list element: a `⟨…⟩` with `⟨…⟩`s inside it at most one deep
+ELEM = re.compile(r'⟨(?:[^⟨⟩]|⟨[^⟨⟩]*⟩)*⟩')
+NUM = re.compile(r'\d+')
+
+
+def expand(text):
+    """`text` with each run `«T|a..b»` written out."""
+    return RUN.sub(lambda m: ', '.join(m.group(1).replace('#', str(i))
+                                       for i in range(int(m.group(2)), int(m.group(3)) + 1)), text)
+
+
+def compact(text):
+    """`text` with each longest run of three or more elements, consecutive in a list, differing only in one number
+    that counts up by one, as `«T|a..b»`: `expand` gives `text` back."""
+    elems = list(ELEM.finditer(text))
+    out, pos, i = [], 0, 0
+    while i < len(elems):
+        first = elems[i].group()
+        nums = list(NUM.finditer(first))
+        best = None
+        for k, m in enumerate(nums):
+            shape = first[:m.start()] + '#' + first[m.end():]
+            j = i
+            while j + 1 < len(elems) and text[elems[j].end():elems[j + 1].start()] == ', ':
+                nxt = elems[j + 1].group()
+                ns = list(NUM.finditer(nxt))
+                if (len(ns) != len(nums) or nxt[:ns[k].start()] + '#' + nxt[ns[k].end():] != shape or
+                        int(ns[k].group()) != int(m.group()) + j + 1 - i):
+                    break
+                j += 1
+            if j - i >= 2 and (best is None or j > best[1]):
+                best = (shape, j, int(m.group()))
+        if best is None:
+            i += 1
+            continue
+        shape, j, a = best
+        out += [text[pos:elems[i].start()], '«%s|%d..%d»' % (shape, a, a + j - i)]
+        pos, i = elems[j].end(), j + 1
+    return ''.join(out) + text[pos:]
+
+
 def written():
-    """Each function's contract as written in `contracts.tsv`, by key."""
+    """Each function's contract as written in `contracts.tsv`, by key, its runs written out."""
     out = {}
     with open(FILE, encoding='utf-8') as f:
         for line in f:
             k, fields = line.rstrip('\n').split('\t')
-            out[k] = fields
+            out[k] = expand(fields)
     return out
+
+
+def write_compact():
+    """`contracts.tsv` rewritten with its runs in the form `«T|a..b»`, the contracts unchanged."""
+    with open(FILE, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    full = [expand(line) for line in lines]
+    new = [compact(line) for line in full]
+    if any(expand(n) != line for n, line in zip(new, full)):
+        raise SystemExit('sigc: a compacted line does not expand back')
+    with open(FILE, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(new))
 
 
 def layout(k, D=None):
@@ -121,6 +180,9 @@ def with_ptrs(fields, pp):
 
 
 def main(argv):
+    if '--compact' in argv:
+        write_compact()
+        return
     lits, kept = signatures()
     extra = sorted(set(written()) - set(lits))
     if extra:
