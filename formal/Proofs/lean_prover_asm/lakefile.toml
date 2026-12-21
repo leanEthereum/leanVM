@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrOpen"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# The Keccak GKR prover's opening (`open.rs`), its witness from the commitment and `Witness::prove`
+# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrOpen"
+globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
