@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64"]
 
 [leanOptions]
 warningAsError = true
@@ -20,7 +20,7 @@ path = "../common"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "21b3e543ec61a17a5ed63d5b32e52947d0547ab9"
+rev = "1b2d1f652eedc293afd160e55be01673d14e3616"
 
 [[require]]
 name = "mathlib"
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# `F64`'s products in vector registers: Kraken's `vpclmulqdq` by immediate, and `x4.rs`'s
+# `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane.
+[[lean_lib]]
+name = "ProverAsmFieldLanes64"
+globs = ["ProverAsm.FieldLanes64.+"]
