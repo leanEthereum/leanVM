@@ -15,7 +15,9 @@ module holds the lemmas about scripts that the models share:
 * `Script.returns_bind`, `Script.returns_map`: what a sequence can return;
 * `Script.map` and its results;
 * `Script.vbind_assoc`: verifier programs sequence associatively;
-* `alongside` over a run of samples (`alongside_sampleChallenges`, `follow_sampleChallenges`).
+* `alongside` over a run of samples (`alongside_sampleChallenges`, `follow_sampleChallenges`);
+* `Follows f P M`: the script `M` makes the moves the verifier's program `P` reads and returns `f`
+  of `P`'s result; then `M` is `P`'s result beside `M`'s moves (`map_alongside_of_follows`).
 -/
 
 namespace LeanVM.Prover.Script
@@ -157,6 +159,40 @@ theorem follow_sampleChallenges [Inhabited α] (n : Nat) (f : List E → α) :
   | succ n ih =>
     rw [sampleChallenges_succ_bind, sampleN_succ_bind]
     exact congrArg Script.sample (funext fun x ↦ ih _)
+
+/-! ## A script that returns the verifier's value -/
+
+/-- **`M` follows the verifier's program `P` and returns `f` of its result**: a send where `P`
+reads, a sample where it samples, and so on, never where `P` fails, and at each leaf of `P`'s
+`ret a`, `ret (f a)`. -/
+inductive Follows {α β : Type} (f : α → β) : VerifierProgram α → Script β → Prop
+  | ret (a : α) : Follows f (.ret a) (.ret (f a))
+  | send {k : E → VerifierProgram α} {x : E} {S : Script β} :
+      Follows f (k x) S → Follows f (.read k) (.send x S)
+  | sample {k : E → VerifierProgram α} {S : E → Script β} :
+      (∀ c, Follows f (k c) (S c)) → Follows f (.sample k) (.sample S)
+  | grind {bits : Nat} {k : VerifierProgram α} {S : Script β} :
+      Follows f k S → Follows f (.grind bits k) (.grind S)
+  | commit {height width row : Nat} {k : VerifierProgram α} {w : Word} {S : Script β} :
+      Follows f k S → Follows f (.commit height width row k) (.commit w S)
+  | query {i : Nat} {ps : List Nat} {k : List (List K) → VerifierProgram α}
+      {S : List (List K) → Script β} :
+      (∀ rows, Follows f (k rows) (S rows)) → Follows f (.query i ps k) (.query S)
+
+theorem map_map (S : Script α) (f : α → β) (g : β → γ) : (S.map f).map g = S.map (g ∘ f) := by
+  rw [map, map, map, bind_assoc]; rfl
+
+/-- **A script that follows `P`** is `P`'s result, mapped, beside its own moves: whatever it
+returns, the verifier's value gives it back. -/
+theorem map_alongside_of_follows [Inhabited α] {f : α → β} {P : VerifierProgram α} {M : Script β}
+    (h : Follows f P M) (g : β → γ) : (alongside P (M.map g)).map f = M := by
+  induction h with
+  | ret a => rfl
+  | send _ ih => exact congrArg (Script.send _) ih
+  | sample _ ih => exact congrArg Script.sample (funext ih)
+  | grind _ ih => exact congrArg Script.grind ih
+  | commit _ ih => exact congrArg (Script.commit _) ih
+  | query _ ih => exact congrArg Script.query (funext ih)
 
 end
 
