@@ -51,16 +51,6 @@ theorem eqWeight_singleton (r : E) (i : Nat) :
     eqWeight [r] i = if i % 2 = 1 then r else 1 + r := by
   rw [eqWeight, eqWeight, mul_one]
 
-/-- An entry of an `Array.ofFn`, read by `getD`. -/
-theorem getD_ofFn {α : Type} {n : Nat} (f : Fin n → α) (d : α) {i : Nat} (h : i < n) :
-    (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
-  simp [Array.getD_eq_getD_getElem?, h]
-
-/-- An entry of an array in range, read by `getD`. -/
-theorem getD_of_lt {α : Type} (t : Array α) (d : α) {i : Nat} (h : i < t.size) :
-    t.getD i d = t[i] := by
-  simp [Array.getD_eq_getD_getElem?, h]
-
 theorem eqTable_concat (p : List E) (x : E) :
     eqTable (p ++ [x]) = (eqTable p).map (· * (1 + x)) ++ (eqTable p).map (· * x) := by
   simp only [eqTable, List.foldl_append, List.foldl_cons, List.foldl_nil]

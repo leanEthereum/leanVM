@@ -114,6 +114,18 @@ theorem writeRange_frame {α : Type} (s W n : Nat) (hn : n ≤ W) (f : Nat → N
     writeRange b (s + j * W) n (f j) x = b x :=
   writeRange_of_not_mem _ _ _ _ (by omega)
 
+/-! ## Arrays -/
+
+/-- An entry of an `Array.ofFn`, read by `getD`. -/
+theorem getD_ofFn {α : Type} {n : Nat} (f : Fin n → α) (d : α) {i : Nat} (h : i < n) :
+    (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
+  simp [Array.getD_eq_getD_getElem?, h]
+
+/-- An entry of an array in range, read by `getD`. -/
+theorem getD_of_lt {α : Type} (t : Array α) (d : α) {i : Nat} (h : i < t.size) :
+    t.getD i d = t[i] := by
+  simp [Array.getD_eq_getD_getElem?, h]
+
 /-! ## Sums -/
 
 open Finset in
@@ -131,6 +143,18 @@ theorem sum_map_range {M : Type} [AddCommMonoid M] (f : Nat → M) (n : Nat) :
   induction n with
   | zero => simp
   | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, sum_range_succ]; simp
+
+open Finset in
+/-- A loop adding `f t` for the `t < n` that pass a test, from `0`. -/
+theorem foldl_if_add_eq_sum {M : Type} [AddCommMonoid M] (p : Nat → Prop) [DecidablePred p]
+    (f : Nat → M) (n : Nat) :
+    (List.range n).foldl (fun acc t ↦ if p t then acc + f t else acc) 0 =
+      ∑ t ∈ range n, if p t then f t else 0 := by
+  have h : (fun acc t ↦ if p t then acc + f t else acc) =
+      fun acc t ↦ acc + (if p t then f t else 0) := by
+    funext acc t
+    split_ifs <;> simp
+  rw [h, foldl_add_eq, zero_add, sum_map_range]
 
 open Finset in
 /-- `Σ_{i < n} f i` as a loop from `0`. -/

@@ -34,8 +34,8 @@ rev = "v4.36.0"
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
 
-# The multilinear helpers of `multilinear.rs`, `g_powers`, `F64::inv` and `BitFold::new`, as Rust-shaped
-# models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `Spec/Field.lean`).
+# The multilinear helpers of `multilinear.rs`, `g_powers` and `BitFold::new`, as Rust-shaped
+# models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `KeccakTables.lean`, `Spec/Field.lean`).
 [[lean_lib]]
 name = "ProverAsmMle"
 globs = ["ProverAsm.Mle.+"]
