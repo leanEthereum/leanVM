@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField", "ProverAsmModelKeccakGkrOpen"]
+defaultTargets = ["ProverAsmField", "ProverAsmScript", "ProverAsmModelKeccakGkrOpen"]
 
 [leanOptions]
 warningAsError = true
@@ -33,6 +33,13 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
+# sequencing, what a script can return, and the verifier beside the prover.
+[[lean_lib]]
+name = "ProverAsmScript"
+roots = []
+globs = ["ProverAsm.Script.+"]
 
 # The Keccak GKR prover's opening (`open.rs`), its witness from the commitment and `Witness::prove`
 # (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
