@@ -169,3 +169,10 @@ globs = ["ProverAsm.Model.RingSwitch.+"]
 name = "ProverAsmModelWhir"
 roots = []
 globs = ["ProverAsm.Model.Whir.+"]
+
+# Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
+# function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulCalib"
+roots = []
+globs = ["ProverX64V3Clmul.Calib.+"]
