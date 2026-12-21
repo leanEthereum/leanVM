@@ -91,18 +91,21 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
     (x.iter().map(|&d| usize::from(d)).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
+/// Counters hashed at once.
+#[cfg(feature = "std")]
+const SEARCH_BATCH: usize = 64;
+#[cfg(feature = "std")]
+const _: () = assert!(MAX_ATTEMPTS.is_multiple_of(SEARCH_BATCH as u64));
+
 /// `Wots.sign`: the LEAST admissible counter, and the chain value each digit opens. Deterministic in its inputs, which
 /// is what keeps one key to one codeword per message: a resumed or randomized search would leak two incomparable
 /// codewords.
 #[cfg(feature = "std")]
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
-    /// Counters hashed at once.
-    const BATCH: usize = 64;
-    const _: () = assert!(MAX_ATTEMPTS.is_multiple_of(BATCH as u64));
     let pk_seed = &sk.pk_seed;
-    let mut inputs = [encoding_input(pk_seed, key, message, 0); BATCH];
-    let mut encodings = [[0; keccak256::OUT_LEN]; BATCH];
-    let (c, x) = (0..MAX_ATTEMPTS).step_by(BATCH).find_map(|first| {
+    let mut inputs = [encoding_input(pk_seed, key, message, 0); SEARCH_BATCH];
+    let mut encodings = [[0; keccak256::OUT_LEN]; SEARCH_BATCH];
+    let (c, x) = (0..MAX_ATTEMPTS).step_by(SEARCH_BATCH).find_map(|first| {
         for (c, input) in (first..).zip(&mut inputs) {
             input[PREFIX_LEN + N..].copy_from_slice(&(c as u32).to_be_bytes());
         }
@@ -176,4 +179,31 @@ pub fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
     let opened = core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]));
     wipe(secrets.as_flattened_mut());
     opened
+}
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
+
+    /// The signer takes the least admissible counter, for a message whose next admissible counter is in the same batch.
+    #[test]
+    fn sign_takes_the_least_counter() {
+        let sk = ExpandedKey::new(&[7; 32]);
+        let key = OtsKey {
+            layer: 0,
+            tree: 0,
+            leaf: 0,
+        };
+        let message: Digest = core::array::from_fn(|k| if k == 0 { 10 } else { 5 });
+        let trial = |c: u32| codeword(&encoding(&sk.pk_seed, &key, &message, c));
+        let (least, opened) = wots_sign(&sk, &key, &message).unwrap();
+        let x = trial(least).expect("the counter gives a codeword");
+        assert_eq!(opened, wots_open(&sk, &key, &x));
+        assert!((0..least).all(|c| trial(c).is_none()));
+        let batch_end = (least / SEARCH_BATCH as u32 + 1) * SEARCH_BATCH as u32;
+        assert!(
+            (least + 1..batch_end).any(|c| trial(c).is_some()),
+            "two codewords in one batch"
+        );
+    }
 }
