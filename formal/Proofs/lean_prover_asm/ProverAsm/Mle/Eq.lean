@@ -3,6 +3,7 @@ module
 public import ProverAsm.Mle.Loop
 public import Spec.Prover.Mle
 public import Common.FieldLaws
+public import ProverAsm.FieldE.Batch
 import Mathlib.Tactic.Ring
 
 /-!
@@ -18,8 +19,9 @@ concatenated point are a tensor product (`eqWeight_append`): one level of `fill_
 last coordinate's factor (`doublingLevel_eq`), and `fill_eq_table`'s parallel pass the product of
 a low and a high table (`tensorFill_value`).
 
-`mul4` is `gf2_64x3.rs`'s four-lane product, modeled by its value, lane by lane; its machine
-contract belongs to the field library. A fresh `filled_vec` is `uninit`: the fills are proved to
+The products are `gf2_64x3.rs`'s, the field library's models on the elements' words (`F192.ofE`):
+`F192 * F192` is `FieldE.mul` (`mulE`, `mulE_eq`) and `mul4` is `FieldE.mul4`, `E`'s product in each
+lane (`mul4_apply`). A fresh `filled_vec` is `uninit`: the fills are proved to
 write every entry they return, whatever the buffer held before (`fillEqTable_eq` holds for any
 `out`).
 -/
@@ -92,19 +94,54 @@ theorem eqTable_getD (p : List E) {i : Nat} (h : i < 2 ^ p.length) :
     (eqTable p).getD i 0 = eqWeight p i := by
   rw [eqTable_eq, getD_ofFn _ _ h]
 
+/-! ## The products -/
+
+/-- An element's three limbs as the field library's `F192` words. -/
+def F192.ofE (x : E) : FieldE.F192 := ⟨x.c0.lane.toBitVec, x.c1.lane.toBitVec, x.c2.lane.toBitVec⟩
+
+@[simp] theorem F192.toE_ofE (x : E) : (F192.ofE x).toE = x := rfl
+
+/-- `F192 * F192` (`impl Mul`): the field library's model of `x86_64::mul_unreduced` and its
+reduction. -/
+def mulE (a b : E) : E := (FieldE.mul (F192.ofE a) (F192.ofE b)).toE
+
+/-- **`F192`'s product is `E`'s.** -/
+theorem mulE_eq (a b : E) : mulE a b = a * b := by
+  rw [mulE, FieldE.toE_mul, F192.toE_ofE, F192.toE_ofE]
+
+theorem mulE_fun : mulE = (· * ·) := funext₂ mulE_eq
+
 /-! ## `eq_eval` -/
 
 /-- `eq_eval(r, x)`: `r.iter().zip(x).map(|(&ri, &xi)| ONE + ri + xi).product()`. -/
 def eqEvalM (r x : List E) : E :=
-  (List.zipWith (fun ri xi ↦ 1 + ri + xi) r x).foldl (· * ·) 1
+  (List.zipWith (fun ri xi ↦ 1 + ri + xi) r x).foldl mulE 1
 
 /-- **`eq_eval` is the specification's `eqEval`.** -/
-theorem eqEvalM_eq (r x : List E) : eqEvalM r x = eqEval r x := rfl
+theorem eqEvalM_eq (r x : List E) : eqEvalM r x = eqEval r x := by
+  rw [eqEvalM, mulE_fun]
+  rfl
 
 /-! ## `fill_eq_doubling` -/
 
-/-- `mul4(a, b)`: the four lane products `a[l]·b[l]`. -/
-def mul4 (a b : Nat → E) : Nat → E := fun l ↦ a l * b l
+/-- `mul4(a, b)` on four lanes `l < 4`: the field library's model of `gf2_64x3.rs`'s `mul4`
+(`mul2` on each half, on the pinned tier). -/
+def mul4 (a b : Nat → E) : Nat → E := fun l ↦
+  (FieldE.mul4 (fun i ↦ F192.ofE (a i)) (fun i ↦ F192.ofE (b i)) ⟨l % 4, Nat.mod_lt _ (by decide)⟩).toE
+
+/-- **`mul4` is `E`'s product in each lane.** -/
+theorem mul4_apply (a b : Nat → E) {l : Nat} (hl : l < 4) : mul4 a b l = a l * b l := by
+  rw [mul4, FieldE.toE_mul4, F192.toE_ofE, F192.toE_ofE]
+  simp only [Nat.mod_eq_of_lt hl]
+
+/-- A store reads its values only at the offsets it writes. -/
+theorem writeRange_congr {α : Type} (b : Buf α) (s n : Nat) {f g : Nat → α}
+    (h : ∀ o < n, f o = g o) : writeRange b s n f = writeRange b s n g := by
+  funext x
+  simp only [writeRange]
+  split_ifs with hx
+  · exact h _ (by omega)
+  · rfl
 
 /-- `fill_eq_doubling`'s body on the four-element block `q` of level `half`: `l = lo[4q..4q+4]`,
 `p = mul4([rk; 4], l)`, `hi[4q..4q+4] = p`, then `l += p`. -/
@@ -118,7 +155,7 @@ def doublingBlock (rk : E) (half q : Nat) (out : Buf E) : Buf E :=
 then `lo[j] += p`. -/
 def doublingTail (rk : E) (half j : Nat) (out : Buf E) : Buf E :=
   let l := out j
-  let p := l * rk
+  let p := mulE l rk
   Function.update (Function.update out (half + j) p) j (l + p)
 
 /-- Level `i` of `fill_eq_doubling`, with coordinate `rk`: `half = 2^i`, the blocks of four of
@@ -156,7 +193,7 @@ private theorem levelPartial_tail (old : Buf E) (rk : E) {half k : Nat} (hk : k 
     simp only [levelPartial]
     split_ifs <;> first | omega | rfl
   funext x
-  simp only [doublingTail]
+  simp only [doublingTail, mulE_eq]
   rw [hkk]
   simp only [Function.update_apply, levelPartial]
   split_ifs <;> first | omega | rfl | (subst_vars; simp)
@@ -164,8 +201,16 @@ private theorem levelPartial_tail (old : Buf E) (rk : E) {half k : Nat} (hk : k 
 private theorem levelPartial_block (old : Buf E) (rk : E) {half q : Nat} (hq : 4 * q + 4 ≤ half) :
     doublingBlock rk half q (levelPartial old rk half (4 * q)) =
       levelPartial old rk half (4 * q + 4) := by
+  have hblock : ∀ out : Buf E, doublingBlock rk half q out =
+      writeRange (writeRange out (half + 4 * q) 4 fun lane ↦ rk * out (4 * q + lane)) (4 * q) 4
+        fun lane ↦ out (4 * q + lane) + rk * out (4 * q + lane) := by
+    intro out
+    simp only [doublingBlock]
+    rw [writeRange_congr _ _ _ fun o ho ↦ mul4_apply _ _ ho]
+    exact writeRange_congr _ _ _ fun o ho ↦ by rw [mul4_apply _ _ ho]
   funext x
-  simp only [doublingBlock, writeRange, mul4, levelPartial]
+  rw [hblock]
+  simp only [writeRange, levelPartial]
   split_ifs <;>
     first
     | omega
@@ -339,7 +384,8 @@ private theorem tensorRow_value (low : Array E) (w : E) (base : Nat) (out : Buf 
     (fun q lane ↦ w * low.getD (4 * q + lane) 0) (fun _ ↦ le_rfl)
     (fun j b y hy ↦ writeRange_frame base 4 4 le_rfl
       (fun q ↦ mul4 (fun _ ↦ w) fun lane ↦ low.getD (4 * q + lane) 0) j b y hy)
-    (fun j b o ho ↦ writeRange_of_lt _ _ _ _ ho) out (low.size / 4) (base + o)
+    (fun j b o ho ↦ by rw [writeRange_of_lt _ _ _ _ ho, mul4_apply _ _ ho]) out (low.size / 4)
+    (base + o)
     (Nat.le_add_right _ _) (by omega) (by omega)
   rw [tensorRow, hv, Nat.add_sub_cancel_left, Nat.div_add_mod]
 

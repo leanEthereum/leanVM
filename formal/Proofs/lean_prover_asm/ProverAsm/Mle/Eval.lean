@@ -18,8 +18,10 @@ The specification folds a table one coordinate at a time; `fold_ladder` is that 
 modeled as a sequential loop (`mapReduce`); `mapReduceSched_eq` says any schedule of the pool gives
 the same value. A table shorter than `2^|point|` is zero past its end (`mleEvalPar_eq`).
 
-`mul_base` and `dot_base(..).reduce()` are `gf2_64x3.rs`'s, modeled by their values (`mulBase`,
-`dotBase`); `packed_eq` by the table it packs, eight weights to a `Weights8`.
+The product of `interp` is `mulE`. `mul_base`, `Weights8::new` and `dot_base(..).reduce()` are the
+field library's models of
+`gf2_64x3.rs` on the pinned tier (`FieldE.mulBase`, `FieldE.Weights8.new`, `FieldE.dotBaseYmm`), on
+the elements' words; they compute `E`'s mixed products (`mulBase_eq`, `dotBase_eqTable`).
 -/
 
 namespace ProverAsm.Mle
@@ -83,20 +85,25 @@ theorem mleK_eq_sum (t : Array K) (p : List E) (ht : t.size = 2 ^ p.length) :
 
 /-! ## The interpolations -/
 
-/-- `F192::mul_base(t, k)`: the product by an element of `K`, by its value. -/
-def mulBase (t : E) (k : K) : E := t * ofK k
+/-- `F192::mul_base(t, k)`: the field library's model of `x86_64::mul_base_unreduced` and its
+reduction. -/
+def mulBase (t : E) (k : K) : E := (FieldE.mulBase (F192.ofE t) k.lane.toBitVec).toE
+
+/-- **`mul_base` is the product by an element of `K`.** -/
+theorem mulBase_eq (t : E) (k : K) : mulBase t k = t * ofK k := by
+  rw [mulBase, FieldE.toE_mulBase_eq_mul, F192.toE_ofE, FieldE.kOf_lane]
 
 /-- `interp(lo, hi, t) = lo + t·(lo + hi)`. -/
-def interp (lo hi t : E) : E := lo + t * (lo + hi)
+def interp (lo hi t : E) : E := lo + mulE t (lo + hi)
 
 /-- `interp_k(lo, hi, t) = F192::from(lo) + t.mul_base(lo + hi)`. -/
 def interpK (lo hi : K) (t : E) : E := ofK lo + mulBase t (lo + hi)
 
 theorem interp_eq (lo hi t : E) : interp lo hi t = lo * (1 + t) + hi * t := by
-  unfold interp; ring
+  unfold interp; rw [mulE_eq]; ring
 
 theorem interpK_eq (lo hi : K) (t : E) : interpK lo hi t = ofK lo * (1 + t) + ofK hi * t := by
-  unfold interpK mulBase; rw [ofK_add]; ring
+  unfold interpK; rw [mulBase_eq, ofK_add]; ring
 
 /-! ## `fold_low_k` and `fold_ladder` -/
 
@@ -162,13 +169,15 @@ def mleLowVars : Nat := 10
 /-- `PAR_THRESHOLD`: below this, `mle_eval_par` evaluates on the calling thread. -/
 def parThreshold : Nat := 2 ^ 12
 
-/-- `packed_eq(r)`: `eq_table(r)`, packed eight weights to a `Weights8` for `dot_base`, modeled by
-the table it packs. -/
-def packedEq (threads : Nat) (r : List E) : Array E := eqTableM threads r
+/-- `packed_eq(r)`: `eq_table(r).as_chunks::<8>().0.iter().map(Weights8::new)`. -/
+def packedEq (threads : Nat) (r : List E) : List FieldE.Weights8 :=
+  (List.range (2 ^ r.length / 8)).map fun c ↦
+    FieldE.Weights8.new fun i ↦ F192.ofE ((eqTableM threads r).getD (8 * c + i.val) 0)
 
-/-- `dot_base(w, k).reduce()` over `n` entries: `Σ_l w[l]·k[l]`, by its value. -/
-def dotBase (w : Array E) (k : Nat → K) (n : Nat) : E :=
-  forRange n (fun l acc ↦ acc + mulBase (w.getD l 0) (k l)) 0
+/-- `dot_base(w, k).reduce()` on the slice `k[0..8·|w|]`: `x86_64::dot_base_ymm` over `w` and
+`k.as_chunks::<8>()`, reduced. -/
+def dotBase (w : List FieldE.Weights8) (k : Nat → K) : E :=
+  (FieldE.dotBaseYmm w ((List.range w.length).map fun c i ↦ (k (8 * c + i.val)).lane.toBitVec)).reduce.toE
 
 /-- `mle_eval(table, point)`: below three coordinates the plain fold; otherwise, per row of
 `2^L` entries (`L = min(|point|, MLE_LOW_VARS)`), its `dot_base` against the low `eq` table, then
@@ -182,29 +191,47 @@ def mleEval (threads : Nat) (table : Array K) (point : List E) : E :=
     let lowVars := min point.length mleLowVars
     let low := packedEq threads (point.take lowVars)
     let rows : Buf E := fun h ↦
-      dotBase low (fun l ↦ table.getD (h * 2 ^ lowVars + l) 0) (2 ^ lowVars)
+      dotBase low fun l ↦ table.getD (h * 2 ^ lowVars + l) 0
     foldLadder rows (table.size / 2 ^ lowVars) (point.drop lowVars)
 
-/-- `dotBase` against an `eq` table is its weighted sum. -/
-theorem dotBase_eqTable (threads : Nat) (r : List E) (k : Nat → K) :
-    dotBase (packedEq threads r) k (2 ^ r.length) =
-      ∑ l ∈ range (2 ^ r.length), eqWeight r l * ofK (k l) := by
-  rw [dotBase, forRange_add_eq_sum (fun l ↦ mulBase ((packedEq threads r).getD l 0) (k l))]
-  refine Finset.sum_congr rfl fun l hl ↦ ?_
-  rw [mem_range] at hl
-  rw [packedEq, eqTableM_eq, eqTable_getD _ hl, mulBase]
+private theorem zip_map_range {α β : Type} (f : Nat → α) (g : Nat → β) (n : Nat) :
+    ((List.range n).map f).zip ((List.range n).map g) = (List.range n).map fun c ↦ (f c, g c) := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp
+
+/-- **`dot_base` against the packed `eq` table is the entries' weighted sum**, for at least three
+coordinates (a whole number of `Weights8`). -/
+theorem dotBase_eqTable (threads : Nat) (r : List E) (hr : 3 ≤ r.length) (k : Nat → K) :
+    dotBase (packedEq threads r) k = ∑ l ∈ range (2 ^ r.length), eqWeight r l * ofK (k l) := by
+  have h8 : 2 ^ r.length / 8 * 8 = 2 ^ r.length :=
+    Nat.div_mul_cancel (pow_dvd_pow 2 hr : 2 ^ 3 ∣ 2 ^ r.length)
+  rw [dotBase, FieldE.toE_dotBase, packedEq, List.length_map, List.length_range, zip_map_range,
+    List.map_map, sum_map_range]
+  conv_rhs => rw [← h8]
+  rw [sum_range_mul_blocks]
+  refine Finset.sum_congr rfl fun c hc ↦ ?_
+  rw [mem_range] at hc
+  simp only [Function.comp_apply, FieldE.dotTerm, FieldE.Weights8.get_new, F192.toE_ofE,
+    FieldE.kOf_lane]
+  rw [Fin.sum_univ_eq_sum_range (fun i ↦ (eqTableM threads r).getD (8 * c + i) 0 *
+    ofK (k (8 * c + i))) 8]
+  refine Finset.sum_congr rfl fun i hi ↦ ?_
+  rw [mem_range] at hi
+  rw [eqTableM_eq, eqTable_getD _ (by omega), Nat.mul_comm c 8]
 
 /-- **The rows' sum**: the weights of the high coordinates against the rows' `dot_base`s are the
 weighted sum of the entries. -/
 theorem factored_sum (threads : Nat) (t : Array K) (point : List E) {L : Nat}
-    (hL : L ≤ point.length) (H : Nat) :
+    (hL : L ≤ point.length) (hL3 : 3 ≤ L) (H : Nat) :
     ∑ h ∈ range H, eqWeight (point.drop L) h *
-        dotBase (packedEq threads (point.take L)) (fun l ↦ t.getD (h * 2 ^ L + l) 0) (2 ^ L) =
+        dotBase (packedEq threads (point.take L)) (fun l ↦ t.getD (h * 2 ^ L + l) 0) =
       ∑ i ∈ range (H * 2 ^ L), ofK (t.getD i 0) * eqWeight point i := by
   have hlen : (point.take L).length = L := by simp; omega
   rw [sum_range_mul_blocks]
   refine Finset.sum_congr rfl fun h _ ↦ ?_
-  have hd := dotBase_eqTable threads (point.take L) (fun l ↦ t.getD (h * 2 ^ L + l) 0)
+  have hd := dotBase_eqTable threads (point.take L) (by rw [hlen]; exact hL3)
+    (fun l ↦ t.getD (h * 2 ^ L + l) 0)
   rw [hlen] at hd
   rw [hd, Finset.mul_sum]
   refine Finset.sum_congr rfl fun l hl ↦ ?_
@@ -241,15 +268,16 @@ theorem mleEval_eq (threads : Nat) (table : Array K) (point : List E)
     simp only []
     set L := min point.length mleLowVars with hLdef
     have hL : L ≤ point.length := min_le_left _ _
+    have hL3 : 3 ≤ L := by rw [hLdef, mleLowVars]; omega
     have hdrop : (point.drop L).length = point.length - L := List.length_drop
     have hsplit : 2 ^ point.length = 2 ^ (point.length - L) * 2 ^ L := by
       rw [← pow_add]; congr 1; omega
     rw [show table.size / 2 ^ L = (Array.ofFn (n := 2 ^ (point.drop L).length) fun h ↦
-        dotBase (packedEq threads (point.take L)) (fun l ↦ table.getD (h * 2 ^ L + l) 0)
-          (2 ^ L)).size by
+        dotBase (packedEq threads (point.take L)) fun l ↦ table.getD (h * 2 ^ L + l) 0).size by
         rw [Array.size_ofFn, ht, hsplit, hdrop, Nat.mul_div_cancel _ (Nat.two_pow_pos L)]]
     rw [foldLadder_eq _ _ _ (by simp) (fun i hi ↦ by rw [getD_ofFn _ _ (by simpa using hi)]),
-      mleA_eq_sum _ _ (by simp), mleK_eq_sum _ _ ht, hsplit, ← hdrop, ← factored_sum threads _ _ hL]
+      mleA_eq_sum _ _ (by simp), mleK_eq_sum _ _ ht, hsplit, ← hdrop,
+      ← factored_sum threads _ _ hL hL3]
     refine Finset.sum_congr rfl fun h hh ↦ ?_
     rw [mem_range] at hh
     rw [getD_ofFn _ _ hh, mul_comm]
@@ -267,7 +295,7 @@ def mleEvalPar (threads : Nat) (table : Array K) (point : List E) : E :=
     let low := packedEq threads (point.take lowVars)
     let high := eqTableM threads (point.drop lowVars)
     let eval := fun row ↦
-      high.getD row 0 * dotBase low (fun l ↦ table.getD (row * 2 ^ lowVars + l) 0) (2 ^ lowVars)
+      mulE (high.getD row 0) (dotBase low fun l ↦ table.getD (row * 2 ^ lowVars + l) 0)
     mapReduce (table.size / 2 ^ lowVars) 0 eval (· + ·)
 
 /-- A table zero past its end, to `2^|point|` entries. -/
@@ -307,6 +335,13 @@ theorem mleEvalPar_eq (threads : Nat) (table : Array K) (point : List E)
   simp only []
   set L := min point.length mleLowVars with hLdef
   have hL : L ≤ point.length := min_le_left _ _
+  have hL3 : 3 ≤ L := by
+    by_contra h3
+    have hLlen : L = point.length := by rw [hLdef, mleLowVars] at *; omega
+    have hge := Nat.le_of_dvd (Nat.pos_of_ne_zero hz) hdvd
+    rw [hLlen] at hge
+    have heq : table.size = 2 ^ point.length := le_antisymm hle hge
+    exact hsmall ⟨heq, by rw [heq, parThreshold]; exact Nat.pow_lt_pow_right (by decide) (by omega)⟩
   have hdrop : (point.drop L).length = point.length - L := List.length_drop
   set H := table.size / 2 ^ L with hH
   have hHL : H * 2 ^ L = table.size := Nat.div_mul_cancel hdvd
@@ -316,10 +351,10 @@ theorem mleEvalPar_eq (threads : Nat) (table : Array K) (point : List E)
     rw [← pow_add, show L + (point.length - L) = point.length by omega]
     exact hle
   rw [mapReduce, forRange_add_eq_sum, sum_range_of_zero _ hle (fun i hi ↦ by
-    rw [getD_of_ge _ _ hi, ofK_zero, zero_mul]), ← hHL, ← factored_sum threads _ _ hL]
+    rw [getD_of_ge _ _ hi, ofK_zero, zero_mul]), ← hHL, ← factored_sum threads _ _ hL hL3]
   refine Finset.sum_congr rfl fun h hh ↦ ?_
   rw [mem_range] at hh
-  rw [eqTableM_eq, eqTable_getD _ (by omega)]
+  rw [mulE_eq, eqTableM_eq, eqTable_getD _ (by omega)]
 
 /-- **`mle_eval_par` under any schedule of the pool**: whichever rows each worker claims, in
 whatever order, the reduction is the sequential loop's. -/

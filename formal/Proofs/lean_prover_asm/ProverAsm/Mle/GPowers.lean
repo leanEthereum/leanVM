@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Mle.Loop
 public import ProverAsm.Field.Reduce
+public import ProverAsm.FieldE.Equiv
 public import Common.FieldLaws
 import Mathlib.Tactic.Ring
 
@@ -11,14 +12,15 @@ import Mathlib.Tactic.Ring
 Rust-shaped models of `F64::mul_by_g`, `F64::square`, `F64::pow`, `g_pow` and `g_powers`
 (`crates/prover/primitives/src/field/gf2_64.rs` and `field/mod.rs`), each proved equal to `K`'s
 arithmetic of the specification (`Spec/Field.lean`): `mul_by_g` is the product by `g = x`
-(`mulByG_eq`), `pow` the power (`powF64_eq`), and `g_powers(n)` the table of `g^i`, the
+(`mulByG_eq`), `F64 * F64` the product (`mulK_eq`, `x86_64::mul` with `reduceClmul`), `pow` the
+power (`powF64_eq`), and `g_powers(n)` the table of `g^i`, the
 specification's `addressOfIndex` (`gPowers_eq`).
 
 `g_powers` fills its chunks of `2^12` by the pool, modeled as a sequential loop over the chunks:
 the chunks write disjoint ranges, and each seeds its first power by `g_pow` and steps by `mul_by_g`.
 
-`square` is `reduce(square_wide(a))`; `square_wide` is the carry-less square, which the pinned
-tier computes by `pdep` (`x86_64::spread`), modeled by its value `BitVec.clmul a a`.
+`square` is `reduce(square_wide(a))`; on the pinned tier `square_wide` is `x86_64::spread` (`pdep`),
+the field library's model `FieldE.spread`, the carry-less square (`FieldE.spread_eq_clmul`).
 -/
 
 namespace ProverAsm.Mle
@@ -91,15 +93,21 @@ theorem mulByG_eq (a : K) : mulByG a = a * g := by
 
 /-! ## `square` and `pow` -/
 
-/-- `square_wide(a)`: the carry-less square of a word, by its value. -/
-def squareWide (a : BitVec 64) : BitVec 128 := BitVec.clmul a a
-
-/-- `F64::square`: `reduce(square_wide(self))`. -/
-def squareF64 (a : K) : K := ⟨UInt64.ofBitVec (reduce (squareWide a.lane.toBitVec))⟩
+/-- `F64::square`: `reduce(square_wide(self))`, `square_wide` being `x86_64::spread`. -/
+def squareF64 (a : K) : K := ⟨UInt64.ofBitVec (reduce (FieldE.spread a.lane.toBitVec))⟩
 
 theorem squareF64_eq (a : K) : squareF64 a = a * a := by
   apply K.ext
-  simp only [K.toBitVec, squareF64, squareWide, reduce_clmul]
+  simp only [K.toBitVec, squareF64, FieldE.spread_eq_clmul, reduce_clmul]
+
+/-- `F64 * F64` (`impl Mul`) on the pinned tier: `x86_64::mul`, one carry-less product and the
+reduction `reduceClmul`. -/
+def mulK (a b : K) : K := ⟨UInt64.ofBitVec (reduceClmul (BitVec.clmul a.lane.toBitVec b.lane.toBitVec))⟩
+
+/-- **`F64`'s product is `K`'s.** -/
+theorem mulK_eq (a b : K) : mulK a b = a * b := by
+  apply K.ext
+  simp only [K.toBitVec, mulK, reduceClmul_clmul]
 
 /-- `F64::pow`'s loop: while `e > 0`, multiply `result` by `base` if `e` is odd, square `base`
 and halve `e`. `fuel` bounds the steps: `128` cover a `u128` exponent. -/
@@ -107,7 +115,7 @@ def powLoop : Nat → K → K → Nat → K
   | 0, result, _, _ => result
   | fuel + 1, result, base, e =>
     if e = 0 then result
-    else powLoop fuel (if e % 2 = 1 then result * base else result) (squareF64 base) (e / 2)
+    else powLoop fuel (if e % 2 = 1 then mulK result base else result) (squareF64 base) (e / 2)
 
 /-- `F64::pow(self, e)`, `e` a `u128`. -/
 def powF64 (a : K) (e : Nat) : K := powLoop 128 1 a e
@@ -126,7 +134,7 @@ theorem powLoop_eq : ∀ (fuel : Nat) (result base : K) (e : Nat), e < 2 ^ fuel 
     rw [powLoop]
     by_cases h0 : e = 0
     · rw [ite_eq_left h0, h0, pow_zero, mul_one]
-    rw [ite_eq_right h0, ih _ _ _ (by rw [pow_succ] at he; omega), squareF64_eq]
+    rw [ite_eq_right h0, ih _ _ _ (by rw [pow_succ] at he; omega), squareF64_eq, mulK_eq]
     obtain ⟨k, rfl | rfl⟩ : ∃ k, e = 2 * k ∨ e = 2 * k + 1 := ⟨e / 2, by omega⟩
     · rw [show 2 * k % 2 = 0 by omega, show 2 * k / 2 = k by omega, ite_eq_right (by omega)]
       ring
@@ -143,6 +151,11 @@ theorem powF64_eq (a : K) {e : Nat} (he : e < 2 ^ 128) : powF64 a e = a ^ e := b
 def gPow (i : Nat) : K := powF64 g i
 
 theorem gPow_eq {i : Nat} (hi : i < 2 ^ 128) : gPow i = g ^ i := powF64_eq g hi
+
+/-- `mul_by_g` steps one power of `g` to the next: the hypothesis of the pool's determinism schema
+on `g_powers` (`ProverAsm.Runtime.GPowers`). -/
+theorem mulByG_gPow {k : Nat} (hk : k + 1 < 2 ^ 128) : mulByG (gPow k) = gPow (k + 1) := by
+  rw [mulByG_eq, gPow_eq (by omega), gPow_eq hk, pow_succ]
 
 /-- `CHUNK` of `g_powers`. -/
 def gPowersChunk : Nat := 2 ^ 12
