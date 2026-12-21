@@ -19,10 +19,10 @@ import sys
 import tomllib
 
 # One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `vm_asm`
-# `lean-vm-asm-formalization`), every job of
-# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm", "vm_asm"})
-GROUPS = ("statement", "common", "lean_vm", "sig_asm", "vm_asm", "rust", "bench")
+# `lean-vm-asm-formalization`, `prover_asm` `lean-prover-asm-formalization`), every job of `rust.yml` but
+# `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
+LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm", "vm_asm", "prover_asm"})
+GROUPS = ("statement", "common", "lean_vm", "sig_asm", "vm_asm", "prover_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -38,6 +38,7 @@ PROJECT_GROUP = {
     "Proofs/elf": "sig_asm",
     "Proofs/lean_sig_asm": "sig_asm",
     "Proofs/lean_vm_asm": "vm_asm",
+    "Proofs/lean_prover_asm": "prover_asm",
 }
 # A project's path under `formal/`, in the rules below.
 PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"
@@ -47,8 +48,9 @@ RUST = frozenset({"rust", "bench"})
 # from it (no other project imports that data), `lean_vm` checks its transcriptions against the Rust, and `vm_asm`
 # runs the bindings and the reference verifier.
 RUST_READERS = RUST | {"statement", "lean_vm", "vm_asm"}
-# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement`, `sig_asm` and `vm_asm` jobs run them.
-SCANS = frozenset({"statement", "sig_asm", "vm_asm"})
+# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement`, `sig_asm`, `vm_asm` and `prover_asm`
+# jobs run them.
+SCANS = frozenset({"statement", "sig_asm", "vm_asm", "prover_asm"})
 
 # First match wins: (path pattern, groups, the name of the pattern's group whose match the map of that name in
 # `dependents` takes to the groups it adds).
@@ -77,7 +79,9 @@ RULES = [
     (rf"formal/{PROJECT}/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
     (rf"formal/{PROJECT}/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
     (rf"formal/{PROJECT}/.*", NONE, "project"),
-    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
+    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves. No crate selects
+    # `prover_asm`: no job runs `build-transcript.sh` or `transcript-kat.sh` (`formal/check-all.sh`,
+    # `lean_prover_asm`, says why).
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
