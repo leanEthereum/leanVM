@@ -221,6 +221,16 @@
       "inputRev": "v4.36.0",
       "inherited": true,
       "configFile": "lakefile.toml"
+    },
+    {
+      "type": "path",
+      "scope": "",
+      "name": "bridge",
+      "manifestFile": "lake-manifest.json",
+      "inherited": false,
+      "dir": "../../Bridge",
+      "copy": false,
+      "configFile": "lakefile.toml"
     }
   ],
   "name": "«lean-prover-asm»",

@@ -1,0 +1,61 @@
+module
+
+public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.Order
+
+/-!
+# A dispatch runs its claims in index order
+
+`drain`'s postcondition (`DrainPost`) runs the claims of a tiling in some order that keeps each
+worker's claims in order, up to the job's renaming `Same` of the blocks that the allocator hands out
+during the dispatch. If concurrent claims commute up to `Same`, that is the run in index order up to
+`Same` (`DrainPost.inOrder`, from `runClaims_reorder_upTo`), and a call site's model that does not
+depend on where the blocks are sees exactly that run (`DrainPost.inOrder_model`). For claims that do
+not allocate, `Same` is equality (`upToBlocks_eq`).
+-/
+
+namespace ProverAsm.Runtime
+
+open NativeRustcX64
+
+@[expose] public section
+
+/-- Equality is a renaming of no block, for claims that do not allocate. -/
+theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
+    UpToBlocks eff Eq (fun _ _ ↦ False) (fun _ ↦ False) :=
+  ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
+    fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩
+
+/-- **A dispatch runs its claims in index order**, up to the renaming of the blocks it allocates:
+if concurrent claims commute up to it, `drain`'s postcondition holds of the tiling's own order. -/
+theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem}
+    {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
+    {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
+    (h : DrainPost S T job c eff Same m m') :
+    (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
+      SameOutside d m'.dmem
+        (fun q ↦ scratch m (S + drainFrame) q ∨
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧ Saved m m' := by
+  obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
+  exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
+    ht.pairwise hr _), hso⟩, hsv⟩
+
+/-- **A call site's model of memory sees the claims run in index order**: a model `abs` that does
+not depend on where the allocator put the blocks (it is the same on states that `Same` relates)
+takes the memory that `drain` leaves, outside the scratch stack and the counter, to its value on
+the claims' run in index order. -/
+theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
+    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
+    {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {m m' : MachineData}
+    (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff) (abs : DataMem → M)
+    (habs : ∀ d d', Same d d' → abs d = abs d') (h : DrainPost S T job c eff Same m m') :
+    ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
+      SameOutside d m'.dmem
+        (fun q ↦ scratch m (S + drainFrame) q ∨
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q) := by
+  obtain ⟨⟨cs, d, ht, hs, hso⟩, -⟩ := h.inOrder hu he
+  exact ⟨cs, d, ht, habs _ _ hs, hso⟩
+
+end
+
+end ProverAsm.Runtime

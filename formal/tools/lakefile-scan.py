@@ -149,7 +149,7 @@ REQUIRES = {
     "Proofs/lean_sig_asm": ("Spec", "Bridge"),
     "Proofs/elf": ("Bridge",),
     "Proofs/lean_vm_asm": ("Spec", "Bridge"),
-    "Proofs/lean_prover_asm": ("Spec",),
+    "Proofs/lean_prover_asm": ("Spec", "Bridge"),
 }
 # Each proof project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {

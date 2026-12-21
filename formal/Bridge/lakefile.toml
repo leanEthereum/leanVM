@@ -162,6 +162,13 @@ srcDir = ".."
 roots = []
 globs = ["Bridge.VmAsm.Statement.+"]
 
+# The prover's statements: the runtime's contracts (`ProverAsm/Statement/Runtime*`).
+[[lean_lib]]
+name = "ProverAsmStatement"
+srcDir = ".."
+roots = []
+globs = ["Bridge.ProverAsm.Statement.+"]
+
 [[lean_lib]]
 name = "NativeRustcVmArmCode"
 srcDir = ".."

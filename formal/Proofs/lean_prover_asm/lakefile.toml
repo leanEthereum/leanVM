@@ -3,6 +3,7 @@ version = "0.1.0"
 defaultTargets = [
   "ProverAsmField",
   "ProverAsmModelTrace",
+  "ProverAsmRuntimeSchemas",
   "ProverAsmHeavy",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
@@ -18,6 +19,13 @@ relaxedAutoImplicit = false
 # Lake's traces, so the two modes never share a build; `lake-build.py --kernel-checks` builds with it true. `weak.`:
 # the option exists only once `ProverAsm.Heavy` is imported.
 weak.proverAsm.kernelChecks = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+
+# The statements this project proves (`Bridge/`): the runtime's contracts (`ProverAsm/Statement/Runtime*`).
+[[require]]
+name = "bridge"
+path = "../../Bridge"
 
 # The specification (`Spec/`): the functions the models are proved equal to.
 [[require]]
@@ -120,3 +128,18 @@ globs = ["ProverAsm.Model.Whir.+"]
 name = "ProverAsmModelTrace"
 roots = []
 globs = ["ProverAsm.Model.Trace.+"]
+
+# The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
+# level. They read only `Bridge.ProverAsm.Statement.Runtime.Claims`, which imports nothing: no Kraken.
+[[lean_lib]]
+name = "ProverAsmRuntimeSchemas"
+roots = []
+globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
+  "ProverAsm.Runtime.Sites.+"]
+
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
+# witnesses that the contracts' hypotheses hold together.
+[[lean_lib]]
+name = "ProverAsmRuntime"
+roots = []
+globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness"]
