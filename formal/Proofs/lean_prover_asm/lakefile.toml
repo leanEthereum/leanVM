@@ -7,6 +7,7 @@ defaultTargets = [
   "NativeRustcProverX64",
   "ProverAsmWitness",
   "ProverAsmHeavy",
+  "ProverAsmRuntime",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmModelNtt",
@@ -170,3 +171,10 @@ globs = ["ProverAsm.Model.RingSwitch.+"]
 name = "ProverAsmModelWhir"
 roots = []
 globs = ["ProverAsm.Model.Whir.+"]
+
+# The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
+# determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
+[[lean_lib]]
+name = "ProverAsmRuntime"
+roots = []
+globs = ["ProverAsm.Runtime.+"]
