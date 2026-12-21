@@ -63,7 +63,7 @@ structure MemRel (rm : Mem T) (sm : Exec.Mem) : Prop where
   wf : sm.WF
   state : ∀ c, (rm.cells c).state = sstate sm c
   word : ∀ c, (rm.cells c).word = sm.peek c
-  above : ∀ c, sm.used ≤ c → sm.cellD c = .free
+  above : ∀ c, sm.used ≤ c → sm.get c = none ∧ sm.clsOf c = none
   links : ∀ x y, y ∈ rm.links x → sm.Pending x ∧ sm.clsOf y = sm.clsOf x
   conn : ∀ x y k, sm.clsOf x = some k → sm.clsOf y = some k → (sm.vals[k]?).join = none →
     Relation.ReflTransGen (fun a b ↦ b ∈ rm.links a) x y

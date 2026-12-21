@@ -148,6 +148,7 @@ structure Cell where
   word : E
   count : Nat
   state : CellState
+  deriving DecidableEq
 
 /-- `Cell::UNWRITTEN` (`execute.rs:104`): all zero. -/
 def Cell.unwritten : Cell := ⟨0, 0, .unwritten⟩

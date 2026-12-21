@@ -141,6 +141,26 @@ theorem put_of_get_some {m : Mem} {c : Nat} {w : E} (h : m.get c = some w) (v : 
     · exact .inl ⟨_, rfl⟩
   · cases h
 
+/-- A write to a written cell. -/
+theorem put_of_get_some' {m : Mem} {c : Nat} {w : E} (h : m.get c = some w) (v : E) :
+    m.put c v = if w = v then .ok (m.ensure c) else .error (.conflict c w v) := by
+  rw [put_eq]
+  rw [get_eq] at h
+  split at h
+  · cases h; rfl
+  · simp only [h]
+  · cases h
+
+/-- A cell neither written nor in a class is free. -/
+theorem cellD_of_none {m : Mem} {c : Nat} (hg : m.get c = none) (hc : m.clsOf c = none) :
+    m.cellD c = .free := by
+  rw [get_eq] at hg
+  unfold clsOf at hc
+  split at hg
+  · cases hg
+  · simp [Cell.cls?, *] at hc
+  · assumption
+
 theorem put_of_pending {m : Mem} {c k : Nat} (hc : m.clsOf c = some k)
     (hk : (m.vals[k]?).join = none) (v : E) :
     m.put c v = .ok { m.ensure c with vals := m.vals.set! k (some v) } := by
@@ -174,6 +194,73 @@ theorem put_ensure (m : Mem) (c d : Nat) (v : E) :
       simp only [Mem.ensure, Except.ok.injEq, Mem.mk.injEq, true_and]
       omega
   · simp [Except.map, ensure_setCell, ensure_ensure]
+
+theorem get_setCell_lit (m : Mem) (c : Nat) (v : E) (i : Nat) :
+    (m.setCell c (.lit v)).get i = if i = c then some v else m.get i := by
+  rw [get_eq, get_eq, cellD_setCell, setCell_vals]
+  split_ifs <;> rfl
+
+theorem pending_iff {m : Mem} {c : Nat} :
+    m.Pending c ↔ ∃ k, m.clsOf c = some k ∧ (m.vals[k]?).join = none := Iff.rfl
+
+theorem get_of_clsOf {m : Mem} {c k : Nat} (h : m.clsOf c = some k) :
+    m.get c = (m.vals[k]?).join := by
+  rw [get_eq, clsOf_eq_some.1 h]
+
+/-- A class's value set. -/
+def setVal (m : Mem) (k : Nat) (o : Option E) : Mem := { m with vals := m.vals.set! k o }
+
+theorem setVal_cellD (m : Mem) (k : Nat) (o : Option E) (i : Nat) :
+    (m.setVal k o).cellD i = m.cellD i := rfl
+theorem setVal_clsOf (m : Mem) (k : Nat) (o : Option E) (i : Nat) :
+    (m.setVal k o).clsOf i = m.clsOf i := rfl
+theorem setVal_used (m : Mem) (k : Nat) (o : Option E) : (m.setVal k o).used = m.used := rfl
+theorem setVal_vals_getElem? (m : Mem) (k : Nat) (o : Option E) (j : Nat) :
+    (m.setVal k o).vals[j]? = if k = j ∧ k < m.vals.size then some o else m.vals[j]? := by
+  unfold setVal
+  dsimp only
+  rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
+  by_cases hkj : k = j
+  · subst hkj; by_cases hk : k < m.vals.size <;> simp [hk]
+  · simp [hkj]
+
+theorem setVal_get (m : Mem) (k : Nat) (o : Option E) (i : Nat) :
+    (m.setVal k o).get i =
+      if m.clsOf i = some k ∧ k < m.vals.size then o else m.get i := by
+  rw [get_eq, get_eq, setVal_cellD]
+  unfold clsOf
+  rcases m.cellD i with _ | w | j
+  · simp [Cell.cls?]
+  · simp [Cell.cls?]
+  · simp only [Cell.cls?, Option.some.injEq]
+    rw [setVal_vals_getElem?]
+    by_cases hjk : j = k
+    · subst hjk; by_cases hj : j < m.vals.size <;> simp [hj]
+    · simp [Ne.symm hjk, hjk]
+
+theorem WF.setVal {m : Mem} (h : WF m) (k : Nat) (o : Option E) : WF (m.setVal k o) where
+  size := by unfold Mem.setVal; simp [h.size]
+  cls c j hc := by
+    rw [setVal_clsOf] at hc
+    have := h.cls c j hc
+    unfold Mem.setVal; simpa using this
+  mem j c hc := h.mem j c hc
+
+/-- `setCell c` with a literal on a cell in no class keeps the classes. -/
+theorem WF.setCell_lit {m : Mem} (h : WF m) {c : Nat} (hc : m.clsOf c = none) (v : E) :
+    WF (m.setCell c (.lit v)) where
+  size := h.size
+  cls i k hi := by
+    rw [clsOf_setCell] at hi
+    split_ifs at hi with hic
+    · cases hi
+    · exact h.cls i k hi
+  mem k i hi := by
+    rw [clsOf_setCell]
+    have := h.mem k i hi
+    split_ifs with hic
+    · subst hic; rw [hc] at this; cases this
+    · exact this
 
 /-! ## `join` and `merge` -/
 
