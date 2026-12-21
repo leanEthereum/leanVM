@@ -137,7 +137,7 @@ A strict check runs `check-linked-elf-{x64,arm}` without `--allow-aarch64-adrp-r
 | Python sdist | the user's toolchain, the same flags | holds when the linker accepts the flags | holds when the linker accepts the flag |
 | Node.js gnu addons | `gcc`, `-Wl,--no-relax` and, on x86-64, `-Wl,-z,separate-code` and `-Wl,-e,0` (`bindings/node/build.rs`) | holds; strict check and a run in both workflows | holds; strict check and a run in `bindings-release.yml` |
 | Node.js musl addons | x86-64: Zig (`LEAN_PQ_LINK_RELAX=allow`); AArch64: musl `gcc` in Alpine, `-Wl,--no-relax` | holds; strict check and a run in `bindings-release.yml` | strict check and a run in `bindings-release.yml` |
-| Java and .NET `liblean_pq_native.so` (release) | `cargo-zigbuild` | holds; strict check in `bindings-release.yml` | **gap**: Zig's linker can relax the `adrp` and `add` pairs; `bindings-release.yml` checks it with `--allow-aarch64-adrp-relax`, so the theorems do not cover an accepted relaxed file |
+| Java and .NET `liblean_pq_native.so` (release) | `cargo-zigbuild` on x86-64, `gcc` with `-Wl,--no-relax` on AArch64 | holds (strict check in `bindings-release.yml`) | holds (strict check in `bindings-release.yml`) |
 | Go program | the user's `go` command, cgo, the system C linker | holds with `CGO_LDFLAGS=-Wl,--no-relax` or `-ldflags='-linkmode=external -extldflags=-Wl,--no-relax'`; **gap**: a plain `go build` with GNU `ld` does not hold | holds when GNU `ld` links it; **gap**: `CC="zig cc"` relaxes |
 | Zig program | Zig | holds with `lld` in a release mode; a Debug build links with Zig's own linker, whose GOT has no `PT_GNU_RELRO`, and the checker rejects it | holds with `use_lld = false`; **gap**: `lld` relaxes, and Zig rejects `-Wl,--no-relax` |
 | Nim program | the host C compiler, `-Wl,--no-relax` (`bindings/nim/lean_pq/abi.nim`) | holds; strict check and a run in both workflows | holds; strict check and a run in both workflows |
@@ -225,7 +225,7 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 
 - No theorem uses the ELF bytes, and the theorems hold at `loadBias = 0`. A proved decoder would close the first part.
 - AArch64: the evidence for Kraken's semantics is a lockstep against an emulator, not hardware.
-- Linked artifacts that may not hold the proved bytes: the Java and .NET AArch64 library (accepted with `--allow-aarch64-adrp-relax`), a plain `go build` with GNU `ld` on x86-64, Zig with `lld` on AArch64, and a Rust crate that depends on `lean-pq` without `-Wl,--no-relax`.
+- Linked artifacts that may not hold the proved bytes: a plain `go build` with GNU `ld` on x86-64, Zig with `lld` on AArch64, and a Rust crate that depends on `lean-pq` without `-Wl,--no-relax`.
 - The Kraken pin is on a personal fork.
 - The proofs follow the block order and frame offsets of one compiler output, and one hash pins one file that also holds `xmss_verify`. `clang`, `llvm` and `gdb` are not pinned.
 - `run/empirical-check.sh --callers python,node` does not run in a workflow.

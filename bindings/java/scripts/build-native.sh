@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build the lean-pq shared library for one platform bundled in the Java jar and stage it as
 # NATIVE_DIR/PLATFORM/<library>, the layout `-PleanPqNativeDir=NATIVE_DIR` expects.
-#   linux-x86_64, linux-aarch64: cargo-zigbuild against glibc 2.17 (needs Zig and cargo-zigbuild)
+#   linux-x86_64:                Zig and cargo-zigbuild against glibc 2.17
+#   linux-aarch64:               Clang and aarch64-unknown-linux-gnu-gcc with a glibc 2.17 sysroot
 #   macos-universal:             x86_64 + arm64 slices joined with lipo (needs a macOS host)
 #   windows-x86_64:              x86_64-pc-windows-gnu (needs a Windows host with MinGW-w64's gcc and
 #                                objdump on PATH; run it from Git Bash)
@@ -39,14 +40,26 @@ out_dir=$(CDPATH= cd -- "$out_dir" && pwd)
 cd "$bindings_dir"
 case "$platform" in
     linux-*)
-        # Rust target triples without the glibc suffix, so .cargo/config.toml's per-target rustflags apply.
-        rust_target=x86_64-unknown-linux-gnu
-        if [ "$platform" = linux-aarch64 ]; then rust_target=aarch64-unknown-linux-gnu; fi
-        # Zig's linker rejects native/build.rs's `-Wl,--no-relax`. On x86_64 it keeps the proved
-        # leanSPHINCS instructions without it; on aarch64 it can rewrite their `adrp` and `add` pairs.
-        LEAN_PQ_LINK_RELAX=allow cargo zigbuild --manifest-path "$manifest" --release --target "$rust_target.2.17"
+        if [ "$platform" = linux-aarch64 ]; then
+            # GNU ld accepts native/build.rs's --no-relax, keeping the proved adrp and add pairs.
+            rust_target=aarch64-unknown-linux-gnu
+            unset LEAN_PQ_LINK_RELAX
+            CC_aarch64_unknown_linux_gnu="$rust_target-gcc" \
+            AR_aarch64_unknown_linux_gnu="$rust_target-ar" \
+            CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$rust_target-gcc" \
+                cargo build --manifest-path "$manifest" --release --target "$rust_target"
+        else
+            # Zig rejects --no-relax but keeps the proved x86-64 instructions without it.
+            rust_target=x86_64-unknown-linux-gnu
+            LEAN_PQ_LINK_RELAX=allow cargo zigbuild --manifest-path "$manifest" --release --target "$rust_target.2.17"
+        fi
         install -m 0644 "$target_dir/$rust_target/release/liblean_pq_native.so" "$out_dir/liblean_pq_native.so"
-        newest=$(objdump -T "$out_dir/liblean_pq_native.so" | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -n 1)
+        symbols=$(objdump -T "$out_dir/liblean_pq_native.so")
+        newest=$(printf '%s\n' "$symbols" | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -n 1)
+        if [ -z "$newest" ]; then
+            echo "objdump listed no glibc symbol versions for liblean_pq_native.so" >&2
+            exit 1
+        fi
         if [ "$(printf '%s\n2.17\n' "$newest" | sort -V | tail -n 1)" != 2.17 ]; then
             echo "liblean_pq_native.so needs GLIBC_$newest, above the 2.17 baseline" >&2
             exit 1

@@ -62,7 +62,11 @@ Packages up to 0.11.1 were published from `ethereum/lean-pq-bindings`: point the
 
 Locally (from the repository root):
 
-- `gradle -p bindings/java jar` bundles only the host library. `-PleanPqNativeDir=DIR` bundles `DIR/<platform>/` instead; `bindings/java/scripts/build-native.sh <platform> DIR` builds one (Linux: [Zig 0.15.2](https://ziglang.org/download/) and `cargo install cargo-zigbuild`; macOS: a Mac; Windows: Git Bash, the `x86_64-pc-windows-gnu` Rust target, and MinGW-w64 `gcc` and `objdump` on `PATH`).
+- `gradle -p bindings/java jar` bundles only the host library. `-PleanPqNativeDir=DIR` bundles `DIR/<platform>/`. To build one platform, run `bindings/java/scripts/build-native.sh <platform> DIR` with the tools for that platform.
+  - Linux x86-64 needs [Zig 0.15.2](https://ziglang.org/download/) and `cargo-zigbuild`.
+  - Linux AArch64 needs Clang and the GNU toolchain with a glibc 2.17 sysroot. See "Install AArch64 GCC with glibc 2.17" in the [release workflow](../.github/workflows/bindings-release.yml). Add the extracted `toolchain/bin` to `PATH`.
+  - macOS needs a Mac.
+  - Windows needs Git Bash, the `x86_64-pc-windows-gnu` Rust target, and MinGW-w64 `gcc` and `objdump` on `PATH`.
 - Local builds are `0.0.0-SNAPSHOT`; `-Pversion=X.Y.Z` overrides it.
 - `bindings/java/scripts/consumer-smoke.sh [GRADLE_ARGS...]` publishes the jar to a throwaway repository and signs, verifies and aggregates through it from a fresh modular project (`GRADLE` names Gradle if it is not on `PATH`).
 
