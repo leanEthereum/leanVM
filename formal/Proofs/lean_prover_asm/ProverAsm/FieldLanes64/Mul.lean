@@ -2,6 +2,9 @@ module
 
 public import ProverAsm.Lanes.ClmulQwords
 public import ProverAsm.Field.Reduce
+import ProverAsm.Heavy
+public meta import Kraken.X64.SIMD
+public meta import Spec.Field
 
 /-!
 # The prover's `F64` products in vector registers
@@ -77,7 +80,7 @@ theorem reduceLane_eq (lo hi : BitVec 64) : reduceLane lo hi = Field.reduceHalve
 /-- `G_SPILL_256`'s bytes: byte `0` of `gSpill n` is byte `n` of the block, the others zero. -/
 theorem gSpill_lane : ∀ n : Fin 16, ∀ b : Fin 8,
     (gSpill (BitVec.ofNat 64 n)).lane 8 b = if b.val = 0 then gSpillBlock.lane 8 n else 0#8 := by
-  decide +kernel
+  heavy_decide
 
 /-- Byte `r` of block `q` of the table is byte `r` of `gSpillBlock`. -/
 theorem lane_gSpillTable {w : AvxWidth} (q r : Nat) (hq : q < w.bits / 128) (hr : r < 16) :

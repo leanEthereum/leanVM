@@ -2,6 +2,9 @@ module
 
 public import ProverAsm.Lanes.ClmulQwords
 public import ProverAsm.Field.Reduce
+import ProverAsm.Heavy
+public meta import Kraken.X64.SIMD
+public meta import Spec.Field
 
 /-!
 # The four-lane reduction of `gf2_64x3.rs`
@@ -49,7 +52,7 @@ def reduceHalves256 (even odd : BitVec 256) : BitVec 256 :=
 private theorem gSpill256_table : ∀ h : Fin 2, ∀ n : Fin 16,
     (gSpill256.lane 8 (16 * h.val + n.val)).setWidth 64 =
       (K.tailLow (UInt64.ofNat (n.val >>> 3 ^^^ n.val >>> 1 ^^^ n.val))).toBitVec := by
-  decide +kernel
+  heavy_decide
 
 /-- **The table**: byte `n` of either block is `g(spill)` of the nibble `n`. -/
 theorem gSpill256_lookup (h n : Nat) (hh : h < 2) (hn : n < 16) :
@@ -58,7 +61,7 @@ theorem gSpill256_lookup (h n : Nat) (hh : h < 2) (hn : n < 16) :
   gSpill256_table ⟨h, hh⟩ ⟨n, hn⟩
 
 private theorem gSpill256_zero_table : ∀ h : Fin 2, gSpill256.lane 8 (16 * h.val) = 0#8 := by
-  decide +kernel
+  heavy_decide
 
 /-- Byte `0` of either block of the table is zero. -/
 theorem gSpill256_zero (h : Nat) (hh : h < 2) : gSpill256.lane 8 (16 * h) = 0#8 :=
