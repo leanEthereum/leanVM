@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmRuntime"]
+defaultTargets = ["ProverAsmRuntime", "ProverAsmModelOrch"]
 
 [leanOptions]
 warningAsError = true
@@ -9,15 +9,32 @@ relaxedAutoImplicit = false
 # Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
 weak.linter.concreteInstances = false
 
-# The statements this project proves (`Bridge/`): the runtime's contracts (`ProverAsm/Statement/Runtime*`).
+# The statements this project proves (`Bridge/`): the runtime's contracts and the layouts of the prover's
+# entry points and stage boundaries (`ProverAsm/Statement/`).
 [[require]]
 name = "bridge"
 path = "../../Bridge"
+
+# The specification (`Spec/`): `K`, the field the prover's `F64` computes.
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+# The fields' bridge (`Common.FieldBridgeK`): `K` is CompPoly's `BF64`, and words are polynomials.
+[[require]]
+name = "common"
+path = "../common"
 
 [[require]]
 name = "Kraken"
 git = "https://github.com/kevaundray/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, and the
 # witnesses that the contracts' hypotheses hold together.
@@ -25,3 +42,17 @@ rev = "6930e39c710ac5e5307612e985f97520858023ab"
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.+"]
+
+# `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
+# `gf2_64.rs` as `K`'s product. It needs Kraken's SIMD semantics (`codygunton/kraken`), which the Kraken
+# that `Bridge/` pins does not have, so it is not a default target here.
+[[lean_lib]]
+name = "ProverAsmField"
+globs = ["ProverAsm.Field.+"]
+
+# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
+# as scripts, and its composition as the honest script (`honestScript`); its values' bytes
+# (`Stages`).
+[[lean_lib]]
+name = "ProverAsmModelOrch"
+globs = ["ProverAsm.Model.Orch.+"]
