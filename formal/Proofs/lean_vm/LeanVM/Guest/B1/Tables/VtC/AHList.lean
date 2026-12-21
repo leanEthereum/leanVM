@@ -24,15 +24,14 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-/-- A list of `n + 5` elements: `n`, then five. -/
-theorem split5 {α : Type} (l : List α) (n : ℕ) (h : l.length = n + 5) :
-    ∃ A a b c d e, l = A ++ [a, b, c, d, e] ∧ A.length = n := by
-  have hd : (l.drop n).length = 5 := by simp [h]
-  obtain ⟨a, b, c, d, e, hm⟩ : ∃ a b c d e, l.drop n = [a, b, c, d, e] := by
-    rcases hx : l.drop n with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, t⟩⟩⟩⟩⟩⟩ <;> rw [hx] at hd <;>
-      simp at hd
-    exact ⟨a, b, c, d, e, rfl⟩
-  exact ⟨l.take n, a, b, c, d, e, by rw [← hm, List.take_append_drop], by simp [h]⟩
+/-- A list of `n + 2` elements: `n`, then two. -/
+theorem split2 {α : Type} (l : List α) (n : ℕ) (h : l.length = n + 2) :
+    ∃ A a b, l = A ++ [a, b] ∧ A.length = n := by
+  have hd : (l.drop n).length = 2 := by simp [h]
+  obtain ⟨a, b, hm⟩ : ∃ a b, l.drop n = [a, b] := by
+    rcases hx : l.drop n with _ | ⟨a, _ | ⟨b, _ | ⟨c, t⟩⟩⟩ <;> rw [hx] at hd <;> simp at hd
+    exact ⟨a, b, rfl⟩
+  exact ⟨l.take n, a, b, by rw [← hm, List.take_append_drop], by simp [h]⟩
 
 theorem getLastD_snoc {α : Type} (l : List α) (a d : α) : (l ++ [a]).getLastD d = a := by
   simp [List.getLastD_eq_getLast?]
@@ -118,18 +117,6 @@ theorem outRegion_of_takenOuts : ∀ (ks : List Kid) (outs : List (List E × Mai
     · exact Or.inr (outRegion_of_takenOuts ks os i ⟨q, hq, h⟩)
   | [], _, _, ⟨_, hq, _⟩ => by simp [takenOuts] at hq
   | _ :: _, [], _, ⟨_, hq, _⟩ => by simp [takenOuts] at hq
-
-/-! ## The tail rounds' data -/
-
-/-- Callees' data with the same tail rounds' data give the same tail rounds' states and claims. -/
-theorem VtKidsIn.tailSC_congr {D D' : VtKidsIn} (h1 : D.S1 = D'.S1) (h2 : D.cl1 = D'.cl1) (h3 : D.ws = D'.ws) :
-    ∀ k, D.tailSC k = D'.tailSC k
-  | 0 => by simp only [VtKidsIn.tailSC, h1, h2]
-  | k + 1 => by simp only [VtKidsIn.tailSC, VtKidsIn.c0, VtKidsIn.c2, tailSC_congr h1 h2 h3 k, h3]
-
-theorem VtKidsIn.tailSq_congr {D D' : VtKidsIn} (h1 : D.S1 = D'.S1) (h2 : D.cl1 = D'.cl1) (h3 : D.ws = D'.ws)
-    (k : ℕ) : D.tailSq k = D'.tailSq k := by
-  simp only [VtKidsIn.tailSq, VtKidsIn.c0, VtKidsIn.c2, VtKidsIn.tailSC_congr h1 h2 h3 k, h3]
 
 /-! ## Calls of one valuation -/
 

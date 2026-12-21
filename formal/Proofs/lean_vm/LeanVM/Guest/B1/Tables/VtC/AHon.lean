@@ -19,25 +19,22 @@ import LeanVM.Guest.B1.Common.Run
 /-!
 # The honest run
 
-`VtHonest`: the bytecode, the memory's log-size, the public input, the slot weights, the bus
+`VtHonest`: the bytecode, the memory's log-size, the public input, the slot point, the bus
 point, GKR values and `β`, the tables' row counts, the state `S` the pointer `fs0` names, the
-evaluator `ev`, the stream words (the five framework words `xs5`, the bytecode share's ten `bcW`:
-the share, the slot sumcheck's eight, the value; the table sumcheck's `xsR`), the tables'
-evaluations `evsT` (every column, sent in turn: `sentW`) and the result of the run. `VtHonest.Ok`: the specification's `tablesSeg` accepts them from
+evaluator `ev`, the stream words (the five framework words `xs5`, the bytecode's value `bv`, the
+table sumcheck's `xsR`), the tables' evaluations `evsT` (every column, sent in turn: `sentW`) and
+the result of the run. `VtHonest.Ok`: the specification's `tablesSeg` accepts them from
 `⟨S, []⟩` (`hrun`).
 
-The values the run fixes, explicitly: the slot sumcheck's rounds (`bcRec`, `bcCh`: the sponge and
-claim before each round of a plain degree-3 sumcheck, its challenges), the slot point `slots`,
-`busH`, the sponge `sB` after the share's value, the batching challenge `ξ` (a plain squeeze), the
-state `Sz` after it, the table sumcheck's target, challenges `pts` and final claim `claimN`
-(`zcRec`), the sponge `s3` after the evaluations, the public input's challenge `rm`.
+The values the run fixes, explicitly: the slot weights `eq(slots, ·)`, `busH`, the sponge `sB`
+after the bytecode's value, the batching challenge `ξ` (a plain squeeze), the state `Sz` after it,
+the table sumcheck's target, challenges `pts` and final claim `claimN` (`zcRec`), the sponge `s3`
+after the evaluations, the public input's challenge `rm`.
 
-`vt_spec`: an accepting run is this one: the slot sumcheck's final check (`bcClaim`), the table
-sumcheck's final check (`terms.1 = claimN`), its result and final
-state's capacity. The run splits at known runs (`RunsG.unbind_known`, which ends at a sponge
-`Sim` to the known run's); what is not known (the share's and the table sumcheck's final checks,
-the claims) is read off the parts in between (`RunsG.unbind`, `RunsG.require_inv`,
-`RunsG.ret_inv`).
+`vt_spec`: an accepting run is this one: the table sumcheck's final check (`terms.1 = claimN`), its
+result and final state's capacity. The run splits at known runs (`RunsG.unbind_known`, which ends
+at a sponge `Sim` to the known run's); what is not known (the table sumcheck's final check, the
+claims) is read off the parts in between (`RunsG.unbind`, `RunsG.require_inv`, `RunsG.ret_inv`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -57,119 +54,6 @@ theorem runsTo_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {xs1 xs2 
     (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1.Sim t2 ∧ r1 = r2 := by
   obtain ⟨ea, et, -, er⟩ := runsToX_det (g := none) h1 h2 hc he
   exact ⟨ea, et, er⟩
-
-/-! ## Runs as equations of the carried run -/
-
-/-! ## The slot sumcheck, honestly -/
-
-/-- The sponge and the claim before round `j` of the plain degree-3 sumcheck from the sponge `s`
-and the claim `cl`, round `j` reading `ws[2j], ws[2j+1]` (`c0, c2`). -/
-def bcRec (s : Fs) (cl : E) (ws : List E) : ℕ → Fs × E
-  | 0 => (s, cl)
-  | j + 1 =>
-    let r := bcRec s cl ws j
-    let c0 := ws.getD (2 * j) 0
-    let c2 := ws.getD (2 * j + 1) 0
-    let t := (r.1.absorbAll [c0, c2] dsObserve).squeeze
-    (t.2, polyEval [c0, r.2 + sumE [c2], c2] t.1)
-
-/-- Round `j`'s challenge. -/
-def bcCh (s : Fs) (cl : E) (ws : List E) (j : ℕ) : E :=
-  ((bcRec s cl ws j).1.absorbAll [ws.getD (2 * j) 0, ws.getD (2 * j + 1) 0] dsObserve).squeeze.1
-
-theorem bc_slice {ws : List E} {j k : ℕ} (h : 2 * (j + k + 1) ≤ ws.length) :
-    (ws.drop (2 * j)).take (2 * (k + 1)) =
-      [ws.getD (2 * j) 0, ws.getD (2 * j + 1) 0] ++ (ws.drop (2 * (j + 1))).take (2 * k) := by
-  apply List.ext_getElem
-  · simp; omega
-  · intro i h1 h2
-    simp only [List.getElem_take, List.getElem_drop]
-    rcases Nat.lt_or_ge i 2 with hi | hi
-    · rw [List.getElem_append_left (by simpa using hi)]
-      interval_cases i <;> simp <;> rw [List.getElem?_eq_getElem (by omega)] <;> rfl
-    · rw [List.getElem_append_right (by simpa using hi)]
-      simp only [List.length_cons, List.length_nil, List.getElem_take, List.getElem_drop]
-      congr 1; omega
-
-/-- **The honest rounds are the specification's degree-3 sumcheck.** -/
-theorem bc_run (s : Fs) (cl : E) {ws : List E} {n : ℕ} (hl : ws.length = 2 * n) :
-    RunsTo (sumcheck cl 3 (List.replicate n none)) s ws
-      ((List.range n).map (bcCh s cl ws), (bcRec s cl ws n).2) (bcRec s cl ws n).1 := by
-  have key : ∀ k j, j + k = n → RunsTo (sumcheck (bcRec s cl ws j).2 3 (List.replicate k none))
-      (bcRec s cl ws j).1 ((ws.drop (2 * j)).take (2 * k))
-      ((List.range k).map (fun i ↦ bcCh s cl ws (j + i)), (bcRec s cl ws n).2)
-      (bcRec s cl ws n).1 := by
-    intro k
-    induction k with
-    | zero =>
-      intro j hj
-      obtain rfl : j = n := by omega
-      exact runsTo_sumcheck_nil _ _ _
-    | succ k ih =>
-      intro j hj
-      have h1 := runsTo_roundPolyNone (bcRec s cl ws j).1 (bcRec s cl ws j).2
-        (ws.getD (2 * j) 0) [ws.getD (2 * j + 1) 0] 3 rfl
-      have h2 := ih (j + 1) (by omega)
-      have e : ((bcRec s cl ws j).1.absorb (ws.getD (2 * j) 0) dsObserve).absorbAll
-          [ws.getD (2 * j + 1) 0] dsObserve =
-          (bcRec s cl ws j).1.absorbAll [ws.getD (2 * j) 0, ws.getD (2 * j + 1) 0] dsObserve := rfl
-      rw [e] at h1
-      have h := runsTo_sumcheck_cons h1 h2
-      rw [List.replicate_succ, bc_slice (by omega), List.range_succ_eq_map, List.map_cons,
-        List.map_map]
-      refine h.of_eq rfl rfl ?_ rfl
-      rw [Nat.add_zero]
-      refine Prod.ext (congrArg₂ List.cons rfl (List.map_congr_left fun i _ => ?_)) rfl
-      simp only [Function.comp_apply]
-      rw [show j + 1 + i = j + (i + 1) by omega]
-  have := key n 0 (by omega)
-  simp only [Nat.mul_zero, List.drop_zero, Nat.zero_add] at this
-  rw [← hl, List.take_length] at this
-  exact this
-
-/-- The bytecode share's words `[S] ++ ws ++ [v]`. -/
-theorem bcW_split {bcW : List E} (h : bcW.length = 10) :
-    bcW = [bcW.getD 0 0] ++ ((bcW.drop 1).take 8 ++ [bcW.getD 9 0]) := by
-  match bcW, h with
-  | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9], _ => rfl
-
-theorem bcW_eq {bcW : List E} (h : bcW.length = 10) :
-    [bcW.getD 0 0] ++ ((bcW.drop 1).take 8 ++ ([bcW.getD 9 0] ++ ([] ++ []))) = bcW := by
-  match bcW, h with
-  | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9], _ => rfl
-
-/-- The slot sumcheck's sponge before its rounds: the share absorbed. -/
-def bcS0 (s : Fs) (bcW : List E) : Fs := s.absorb (bcW.getD 0 0) dsObserve
-
-/-- The slot sumcheck's rounds' words. -/
-def bcWs (bcW : List E) : List E := (bcW.drop 1).take 8
-
-/-- The slot point. -/
-def bcSlots (s : Fs) (bcW : List E) : List E :=
-  (List.range busBits).map (bcCh (bcS0 s bcW) (bcW.getD 0 0) (bcWs bcW))
-
-/-- The slot sumcheck's final claim. -/
-def bcClaim (s : Fs) (bcW : List E) : E := (bcRec (bcS0 s bcW) (bcW.getD 0 0) (bcWs bcW) busBits).2
-
-/-- The sponge after the share's value. -/
-def bcEnd (s : Fs) (bcW : List E) : Fs :=
-  (bcRec (bcS0 s bcW) (bcW.getD 0 0) (bcWs bcW) busBits).1.absorb (bcW.getD 9 0) dsObserve
-
-theorem bcWs_length {bcW : List E} (h : bcW.length = 10) : (bcWs bcW).length = 2 * busBits := by
-  simp [bcWs, h, busBits]
-
-/-- **The bytecode share, honestly**: when its final check holds. -/
-theorem bcShare_run (weights low : List E) (s : Fs) {bcW : List E} (hl : bcW.length = 10)
-    (hreq : bcClaim s bcW = dot (eqKernel (bcSlots s bcW)) weights * bcW.getD 9 0) :
-    RunsTo (bytecodeShare weights low) s bcW (bcW.getD 0 0, low ++ bcSlots s bcW, bcW.getD 9 0)
-      (bcEnd s bcW) := by
-  have h1 := runsTo_readE s (bcW.getD 0 0)
-  have h2 := bc_run (bcS0 s bcW) (bcW.getD 0 0) (bcWs_length hl)
-  have h3 := runsTo_readE (bcRec (bcS0 s bcW) (bcW.getD 0 0) (bcWs bcW) busBits).1 (bcW.getD 9 0)
-  have h4 := tb_runsTo_require hreq (bcEnd s bcW)
-  have h5 := runsTo_ret (bcW.getD 0 0, low ++ bcSlots s bcW, bcW.getD 9 0) (bcEnd s bcW)
-  unfold bytecodeShare
-  exact RunsTo.of_eq (h1.bind (h2.bind (h3.bind (h4.bind h5)))) rfl (bcW_eq hl) rfl rfl
 
 /-! ## Runs between grounds, split at known runs -/
 
@@ -203,24 +87,6 @@ theorem RunsG.unbind_known {α β : Type} {p : VerifierProgram α} {f : α → V
   subst e1
   exact ⟨xs2, hx, er, RunsG.sim k1 es.symm (Fs.Sim.refl _)⟩
 
-/-- **The bytecode share's final check**, from an accepting run from a sponge `Sim` to `s`. -/
-theorem bcShare_inv (weights low : List E) {s s0 : Fs} (hs : s0.Sim s) {bcW : List E}
-    (hl : bcW.length = 10) {xs R1 R2 : List E} (he : xs ++ R1 = bcW ++ R2) {r : E × List E × E}
-    {st : Fs} {g : Option E} (h : RunsG (bytecodeShare weights low) s0 none xs r st g) :
-    bcClaim s bcW = dot (eqKernel (bcSlots s bcW)) weights * bcW.getD 9 0 := by
-  have e : bcW ++ R2 = [bcW.getD 0 0] ++ (bcWs bcW ++ ([bcW.getD 9 0] ++ R2)) := by
-    conv_lhs => rw [bcW_split hl]
-    simp [bcWs]
-  rw [e] at he
-  unfold bytecodeShare at h
-  obtain ⟨x1, -, he1, h1⟩ := RunsG.unbind_known h (runsTo_readE s (bcW.getD 0 0)) hs he
-  obtain ⟨x2, -, he2, h2⟩ := RunsG.unbind_known h1
-    (bc_run (bcS0 s bcW) (bcW.getD 0 0) (bcWs_length hl)) (Fs.Sim.refl _) he1
-  obtain ⟨x3, -, -, h3⟩ := RunsG.unbind_known h2 (runsTo_readE _ (bcW.getD 9 0)) (Fs.Sim.refl _)
-    he2
-  obtain ⟨u, y1, y2, t4, g4, -, o1, -⟩ := RunsG.unbind h3 (tcar_self _ _)
-  exact RunsG.require_inv o1 (tcar_self _ _)
-
 /-! ## The honest data -/
 
 /-- **`verify_tables`' honest data.** -/
@@ -231,8 +97,8 @@ structure VtHonest where
   lm : ℕ
   /-- The public input. -/
   pi : Digest256
-  /-- The slot weights. -/
-  weights : List E
+  /-- The slot point. -/
+  slots : List E
   /-- The bus point. -/
   point : List E
   /-- The GKR leaf values. -/
@@ -247,8 +113,8 @@ structure VtHonest where
   ev : List K → List E → E → VerifierProgram Unit
   /-- The five framework words. -/
   xs5 : List E
-  /-- The bytecode share's ten words. -/
-  bcW : List E
+  /-- The bytecode's value at the slot point. -/
+  bv : E
   /-- The table sumcheck's round words. -/
   xsR : List E
   /-- The tables' evaluations, table by table. -/
@@ -276,22 +142,16 @@ def s0 : Fs := ⟨H.S, []⟩
 /-- The sponge after the framework words. -/
 def s1 : Fs := H.s0.absorbAll H.xs5 dsObserve
 
-/-- The share. -/
-def share : E := H.bcW.getD 0 0
+/-- The slot weights. -/
+noncomputable def weights : List E := eqKernel H.slots
 
-/-- The bytecode's value. -/
-def bv : E := H.bcW.getD 9 0
-
-/-- The slot point. -/
-def slots : List E := bcSlots H.s1 H.bcW
-
-/-- The sponge after the share's value. -/
-def sB : Fs := bcEnd H.s1 H.bcW
+/-- The sponge after the bytecode's value. -/
+def sB : Fs := H.s1.absorb H.bv dsObserve
 
 /-- The bus result. -/
 noncomputable def busH : BusResult :=
   vtBus H.L H.weights H.beta H.point H.values (H.xs5.take 3) (H.xs5.getD 3 0) (H.xs5.getD 4 0)
-    H.share H.slots H.bv
+    H.slots H.bv
 
 /-- The batching challenge, a plain squeeze. -/
 def ξ : E := H.sB.squeeze.1
@@ -337,14 +197,14 @@ noncomputable def pclaims : List ColumnClaim :=
         ofK ((digestHalves H.pi).2.limb limb)] [H.rm])
 
 /-- The words the run reads. -/
-noncomputable def words : List E := H.xs5 ++ H.bcW ++ H.xsR ++ H.sentW
+noncomputable def words : List E := H.xs5 ++ [H.bv] ++ H.xsR ++ H.sentW
 
-/-- **The specification's run on the honest data**, its final state aside: what `vt_bcReqR` and `vt_specR` read. -/
+/-- **The specification's run on the honest data**, its final state aside: what `vt_specR`
+reads. -/
 structure OkR : Prop where
-  hrun : RunsTo (tablesSeg H.ev H.L H.pi H.weights H.beta H.point H.values) H.s0 H.words
+  hrun : RunsTo (tablesSeg H.ev H.L H.pi H.slots H.beta H.point H.values) H.s0 H.words
     (H.bus, H.claims) ⟨H.S', []⟩
   hx5 : H.xs5.length = 5
-  hbcW : H.bcW.length = 10
   hxR : H.xsR.length = 3 * H.n
   hevl : H.evsT.length = H.rowsT.length
   hevw : ∀ p ∈ List.zip H.rowsT H.evsT, p.2.length = p.1.1.width
@@ -352,10 +212,9 @@ structure OkR : Prop where
 
 /-- **The specification accepts the honest data.** -/
 structure Ok : Prop where
-  hrun : RunsTo (tablesSeg H.ev H.L H.pi H.weights H.beta H.point H.values) H.s0 H.words
+  hrun : RunsTo (tablesSeg H.ev H.L H.pi H.slots H.beta H.point H.values) H.s0 H.words
     (H.bus, H.claims) ⟨H.S', []⟩
   hx5 : H.xs5.length = 5
-  hbcW : H.bcW.length = 10
   hxR : H.xsR.length = 3 * H.n
   hevl : H.evsT.length = H.rowsT.length
   hevw : ∀ p ∈ List.zip H.rowsT H.evsT, p.2.length = p.1.1.width
@@ -364,7 +223,7 @@ structure Ok : Prop where
   function returns (the run fixes its capacity alone). -/
   hS' : H.S' = H.s3.squeeze.2.state
 
-theorem Ok.toR {H : VtHonest} (h : H.Ok) : H.OkR := ⟨h.hrun, h.hx5, h.hbcW, h.hxR, h.hevl, h.hevw, h.hbv⟩
+theorem Ok.toR {H : VtHonest} (h : H.Ok) : H.OkR := ⟨h.hrun, h.hx5, h.hxR, h.hevl, h.hevw, h.hbv⟩
 
 end VtHonest
 
@@ -383,50 +242,30 @@ theorem vt_s1_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :
   conv_rhs => rw [vt_xs5_split hx5]
   simp [Fs.absorbAll, List.foldl_append]
 
-/-- **The share's final check holds** on an accepting run. -/
-theorem vt_bcReqR {H : VtHonest} (h : H.OkR) :
-    bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv := by
-  obtain ⟨hrun, hx5, hbcW, -, -, -, -⟩ := h
-  unfold tablesSeg at hrun
-  obtain ⟨a, xs1, xs2, q1, g1, hx, r1, -⟩ := RunsG.unbind (RunsTo.toG hrun) (tcar_self _ _)
-  have he : xs1 ++ xs2 = H.xs5.take 3 ++
-      ([H.xs5.getD 3 0] ++ ([H.xs5.getD 4 0] ++ (H.bcW ++ (H.xsR ++ H.sentW)))) := by
-    rw [← hx]
-    unfold VtHonest.words
-    conv_lhs => rw [vt_xs5_split hx5]
-    simp
-  have r0 := runsTo_readN H.s0 (H.xs5.take 3)
-  rw [show (H.xs5.take 3).length = 3 by simp [hx5]] at r0
-  unfold busRest at r1
-  obtain ⟨y1, -, he1, k1⟩ := RunsG.unbind_known r1 r0 (Fs.Sim.refl _) he
-  obtain ⟨y2, -, he2, k2⟩ := RunsG.unbind_known k1 (runsTo_readE _ (H.xs5.getD 3 0))
-    (Fs.Sim.refl _) he1
-  obtain ⟨y3, -, he3, k3⟩ := RunsG.unbind_known k2 (runsTo_readE _ (H.xs5.getD 4 0))
-    (Fs.Sim.refl _) he2
-  obtain ⟨b, z1, z2, t4, g4, hz, k4, -⟩ := RunsG.unbind k3 (tcar_self _ _)
-  have hs : (((H.s0.absorbAll (H.xs5.take 3) dsObserve).absorb (H.xs5.getD 3 0) dsObserve).absorb
-      (H.xs5.getD 4 0) dsObserve).Sim H.s1 := by
-    rw [vt_s1_eq hx5]; exact Fs.Sim.refl _
-  exact bcShare_inv H.weights _ hs hbcW (R1 := z2 ++ xs2) (R2 := H.xsR ++ H.sentW)
-    (by rw [← List.append_assoc, ← hz, he3]) k4
+/-- The sponge after the five framework words and the bytecode's value. -/
+theorem vt_sB_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :
+    H.s0.absorbAll (H.xs5.take 3 ++ [H.xs5.getD 3 0, H.xs5.getD 4 0, H.bv]) dsObserve = H.sB := by
+  unfold VtHonest.sB VtHonest.s1
+  rw [show H.xs5.take 3 ++ [H.xs5.getD 3 0, H.xs5.getD 4 0, H.bv] =
+      (H.xs5.take 3 ++ [H.xs5.getD 3 0, H.xs5.getD 4 0]) ++ [H.bv] by simp,
+    ← vt_xs5_split hx5]
+  simp [Fs.absorbAll, List.foldl_append]
 
-/-- **An accepting run is the honest one**: the slot sumcheck's final check, the
-table sumcheck's final check, the bus result, the claims and the final state's capacity. -/
+/-- **An accepting run is the honest one**: the table sumcheck's final check, the bus result, the
+claims and the final state's capacity. -/
 theorem vt_specR {H : VtHonest} (h : H.OkR) :
-    bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv ∧ H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
+    H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
       H.claims = H.busH.claims ++ H.terms.2 ++ H.pclaims ∧ capOf H.S' = capOf H.s3.squeeze.2.state := by
-  have hreq := vt_bcReqR h
-  obtain ⟨hrun, hx5, hbcW, hxR, hevl, hevw, hbv⟩ := h
+  obtain ⟨hrun, hx5, hxR, hevl, hevw, hbv⟩ := h
   -- the bus
-  have hsh := RunsTo.of_eq (bcShare_run H.weights (H.point.take H.L.logBytecode) H.s1 hbcW hreq)
-    (show H.s1 = H.s0.absorbAll (H.xs5.take 3 ++ [H.xs5.getD 3 0, H.xs5.getD 4 0]) dsObserve by
-      unfold VtHonest.s1; rw [← vt_xs5_split hx5]) rfl rfl rfl
-  have hb := vt_busRest_run H.ev H.L H.weights H.beta H.point H.values (H.xs5.take 3)
-    (by simp [hx5]) (H.xs5.getD 3 0) (H.xs5.getD 4 0) H.share H.bv H.slots H.bcW H.s0 H.sB hsh hbv
+  have hb := (vt_busRest_run H.ev H.L H.slots H.beta H.point H.values (H.xs5.take 3)
+    (by simp [hx5]) (H.xs5.getD 3 0) (H.xs5.getD 4 0) H.bv H.s0 hbv).of_eq rfl rfl rfl
+      (vt_sB_eq hx5)
   unfold tablesSeg at hrun
   obtain ⟨x1, -, ex1, k1⟩ := RunsG.unbind_known (RunsTo.toG hrun) hb (Fs.Sim.refl _)
     (R1 := []) (R2 := H.xsR ++ H.sentW)
-    (by unfold VtHonest.words; rw [← vt_xs5_split hx5]; simp)
+    (by unfold VtHonest.words; conv_lhs => rw [vt_xs5_split hx5]
+        simp)
   rw [List.append_nil] at ex1
   subst ex1
   -- the table phase: a plain squeeze
@@ -462,17 +301,13 @@ theorem vt_specR {H : VtHonest} (h : H.OkR) :
     (es1.trans (et7.trans et6)) (R1 := []) (R2 := []) rfl
   obtain ⟨eres, et9, -, -⟩ := RunsG.ret_inv k3 (tcar_self _ _)
   simp only [Prod.mk.injEq] at eres
-  refine ⟨hreq, hreq2, eres.1, ?_, et9.1⟩
+  refine ⟨hreq2, eres.1, ?_, et9.1⟩
   rw [eres.2, ea2, erc]
   rfl
 
-/-- `vt_bcReqR` on accepted honest data. -/
-theorem vt_bcReq {H : VtHonest} (h : H.Ok) : bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv :=
-  vt_bcReqR h.toR
-
 /-- `vt_specR` on accepted honest data. -/
 theorem vt_spec {H : VtHonest} (h : H.Ok) :
-    bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv ∧ H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
+    H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
       H.claims = H.busH.claims ++ H.terms.2 ++ H.pclaims ∧ capOf H.S' = capOf H.s3.squeeze.2.state :=
   vt_specR h.toR
 

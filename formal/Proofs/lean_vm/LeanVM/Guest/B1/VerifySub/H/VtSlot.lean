@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Tables.VtC.ATop
 public import LeanVM.Guest.B1.Tables.VtC.Pops
 import LeanVM.Guest.B1.Placement.Kappas
 import LeanVM.Facts.Layout
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The `verify_tables` slot
@@ -97,7 +98,7 @@ theorem H_shape (hbl : bytecode.length = 2 ^ 23) : Tables.VtShape S.H := by
   have hfit : pushTot S.logMem (Tables.tableHeightsOf S.rowsN) ≤ 2 ^ S.H.point.length := by
     rw [hpl']; exact le_two_pow_log2Ceil _
   refine ⟨(S.h30.trans (by norm_num)), ?_, ?_, ?_, S.hrowsL, fun t ht ↦ h29 _ (hht t ht), fun t ht ↦ ?_,
-    S.wb_length, hvl, ?_, ?_, hbl⟩
+    by show (eqKernel S.wb.1).length = 16; rw [eqKernel_length, S.wb_length]; rfl, hvl, ?_, ?_, hbl⟩
   · rw [hpl']
     refine Tables.tb_le_log2Ceil_of_two_pow_le ?_
     have := pushTot_ge S.logMem hh

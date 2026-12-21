@@ -25,11 +25,11 @@ Instruction & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ & $12$ & $13
 \end{center}
 So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flag word $F$ as \S\ref{sec:vm} does. The bytecode is public, so the verifier checks these rules on it directly and rejects a bytecode that is not the encoding of a valid program.
 
-\paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is one weighted sum, the same on both sides:
+\paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is the same on both sides, by Fact~\ref{fact:eq}:
 \[
-  S\;=\;\sum_{\iota\in\cube{4}}\alpha_\iota\,P(\zeta_{<\kbc},\iota)\;=\;\sum_{\iota\in\cube{4}}\mle{\alpha}(\iota)\,P(\zeta_{<\kbc},\iota),
+  v\;=\;\sum_{\iota\in\cube{4}}\eq(\alpha,\iota)\,P(\zeta_{<\kbc},\iota)\;=\;P(\zeta_{<\kbc},\alpha).
 \]
-$\mle{\alpha}$ the multilinear taking the value $\alpha_\iota$ at $\iota$. The prover sends $S$, and a sumcheck (Fact~\ref{fact:sumcheck}) over $\iota$, low bit first, proves it: four rounds of degree two, ending at a point $\fc^{\mathrm{bc}}\in\E^{4}$ on the claim $\mle{\alpha}(\fc^{\mathrm{bc}})\,P(\zeta_{<\kbc},\fc^{\mathrm{bc}})$. The prover sends $v=P(\zeta_{<\kbc},\fc^{\mathrm{bc}})$, and the verifier checks $\mle{\alpha}(\fc^{\mathrm{bc}})\,v$ against the last round's value and $v$ against $P$, which it evaluates itself (the recursion defers this one evaluation, \S\ref{sec:deferred-claims}).
+The prover sends $v$, and the verifier checks it against $P$, which it evaluates itself (the recursion defers this one evaluation, \S\ref{sec:deferred-claims}).
 
 \subsection{Public input}\label{sec:e2e-pi}
 
@@ -50,7 +50,7 @@ An honest prover fills the padding rows of table $T_j$ with the public row $\pad
 The bus does not depend on what a padding row holds:
 
 \begin{proposition}[Padding rows flush nothing]\label{prop:pad}
-Let $P$ (resp.\ $Q$) be the multiset of tuples pushed (resp.\ pulled) by the executed rows and the boundary. If $P\neq Q$, the bus check passes with probability at most $2^{\mu}/|\E|$ (\S\ref{sec:gp}), plus the soundness errors of GKR, the table sumcheck and the PCS.
+Let $P$ (resp.\ $Q$) be the multiset of tuples pushed (resp.\ pulled) by the executed rows and the boundary. If $P\neq Q$, the bus check passes with probability at most $2^{\mu+2}/|\E|$ (\S\ref{sec:gp}), plus the soundness errors of GKR, the table sumcheck and the PCS.
 \end{proposition}
 
 \begin{proof}
@@ -60,9 +60,9 @@ Let $x$ be a padding row of block $b$, whatever it holds. Block $b$ flushes the 
 \[
   L_b(x)\;=\;1+\bform{b}(x)-\bform{b}(\padrow{j})\;=\;1-\pi_\alpha(\tdiff).
 \]
-It does not depend on $\beta$, and it is a nonzero polynomial in $\alpha$, of degree at most one: $\pi_\alpha(\tdiff)$ is linear in $\alpha$, so it has no constant term, and $L_b(x)$ has constant term $1$.
+It does not depend on $\beta$, and it is a nonzero polynomial in $\alpha$, of degree at most four: the $\eq(\alpha,\iota)$ are linearly independent and sum to $1$, so $\pi_\alpha(\tdiff)$ is the constant $1$ only if every slot of $\tdiff$ is $1$, while its slot $0$, the flush's constant separator, is $0$.
 
-So the push product is $\padprod{\push}(\alpha)\,\Pi_P(\alpha,\beta)$, where $\padprod{\push}$ multiplies the padding leaves, a nonzero polynomial in $\alpha$ alone, and $\Pi_P$ multiplies the leaves $\beta-\pi_\alpha(t)$, $t\in P$ (Lemma~\ref{lem:gp}). Likewise, the pull product is $\padprod{\pull}\,\Pi_Q$. Suppose $P\neq Q$, and that the two products are the same polynomial. Their highest powers of $\beta$ then match: $\padprod{\push}\beta^{|P|}$ and $\padprod{\pull}\beta^{|Q|}$, so $|P|=|Q|$ and $\padprod{\push}=\padprod{\pull}$. Dividing by it gives $\Pi_P=\Pi_Q$, so $P=Q$ by Lemma~\ref{lem:gp}, a contradiction. The two products are thus different polynomials, of total degree at most $2^{\mu}$, every leaf being of degree at most one, and agree at the random $(\alpha,\beta)$ with probability at most $2^{\mu}/|\E|$ (Corollary~\ref{cor:idtest}).
+So the push product is $\padprod{\push}(\alpha)\,\Pi_P(\alpha,\beta)$, where $\padprod{\push}$ multiplies the padding leaves, a nonzero polynomial in $\alpha$ alone, and $\Pi_P$ multiplies the leaves $\beta-\pi_\alpha(t)$, $t\in P$ (Lemma~\ref{lem:gp}). Likewise, the pull product is $\padprod{\pull}\,\Pi_Q$. Suppose $P\neq Q$, and that the two products are the same polynomial. Their highest powers of $\beta$ then match: $\padprod{\push}\beta^{|P|}$ and $\padprod{\pull}\beta^{|Q|}$, so $|P|=|Q|$ and $\padprod{\push}=\padprod{\pull}$. Dividing by it gives $\Pi_P=\Pi_Q$, so $P=Q$ by Lemma~\ref{lem:gp}, a contradiction. The two products are thus different polynomials, of total degree at most $2^{\mu+2}$, every leaf being of degree at most four, and agree at the random $(\alpha,\beta)$ with probability at most $2^{\mu+2}/|\E|$ (Corollary~\ref{cor:idtest}).
 \end{proof}
 
 The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0$ still forces every executed row's counts to be nonzero (\S\ref{sec:lookup}).
@@ -71,9 +71,9 @@ The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0
 
 The \texttt{KECCAK} table has two kinds of columns that no commitment holds (\S\ref{sec:tab-keccak}): its $36$ \emph{output words}, read from the permutation's output, and its $27$ \emph{input words}, runs of bits of committed slots. The table sumcheck (\S\ref{sec:air}) still uses them: it ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<36$ and $\bar\iota_v$ for input word $v<27$. These $63$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
 
-To make two claims of the $63$, the verifier weights them with an $\eq$ table. It samples $a\in\E^7$ and sets $e_i=\eq(a,i)$ for $i<128$, bit $k$ of $i$ against $a_k$. Output word $w$ gets the weight $e_w$ and input word $v$ the weight $e_{48+v}$, two disjoint ranges of the $128$ indices. The claims are
+To make two claims of the $63$, the verifier weights them with the powers of one challenge: it samples $\kwc\in\E$, and output word $w$ gets the weight $\kwc^{w}$ and input word $v$ the weight $\kwc^{36+v}$. The claims are
 \[
-  X=\sum_{w<36}e_w\,\bar o_w,\qquad I=\sum_{v<27}e_{48+v}\,\bar\iota_v.
+  X=\sum_{w<36}\kwc^{w}\,\bar o_w,\qquad I=\sum_{v<27}\kwc^{36+v}\,\bar\iota_v.
 \]
 The prover sends nothing in this step: $X$ and $I$ are the verifier's own combinations of values it already holds.
 
@@ -115,11 +115,11 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{Bus.}
 
 \begin{enumerate}
-\item \textbf{Verifier.} Samples the fingerprint challenge $\alpha\in\E^{16}$, a weight per slot, and the multiset challenge $\beta\in\E$ (\S\ref{sec:gp}).
+\item \textbf{Verifier.} Samples the fingerprint challenge $\alpha\in\E^{4}$ and the multiset challenge $\beta\in\E$ (\S\ref{sec:gp}).
 \item \textbf{Prover.} Forms the push, pull, and \emph{count} leaf vectors (\S\ref{sec:leafstack}; on executed rows, the count leaves are the count columns themselves, \S\ref{sec:lookup}), stacked into blocks and padded with $1$s. Sends one bus root $R$, then the count root $R_c$.
 \item \textbf{Prover \& Verifier.} Run the one batched GKR (\S\ref{sec:gkr}) over all three GKR trees. For the bus, the verifier checks each side's product against $R$; one $R$ for both sides is the balance check (\S\ref{sec:gp}). For the counts it checks $R_c\neq0$ (no read self-cancels, \S\ref{sec:lookup}). The pass yields three leaf claims $\widetilde V^{s}_0(\zeta)$ at one shared $\zeta$.
 \item \textbf{Prover \& Verifier.} Decompose each leaf claim (\S\ref{sec:leafstack}). The verifier forms every public part itself: the block selectors, the constant entries, the index column (\S\ref{sec:idxcol}), and the padding term of \eqref{eq:pad_leaf}. Three blocks of the push and pull sides each belong to no table: the state boundary, plus each array's (memory / bytecode) seed (push side) or finalization (pull side). For their committed columns the prover sends one evaluation each, entering the claim pool in the order $\mem_0,\mem_1,\mem_2$, the memory's finalize counts, the bytecode's. Every other block belongs to a table, and is discharged by the table sumcheck (\S\ref{sec:air}).
-\item \textbf{Prover \& Verifier.} The prover sends the program's share $S$ of the two bytecode blocks, they run its four-round sumcheck, and the prover sends $v=P(\zeta_{<\kbc},\fc^{\mathrm{bc}})$, which the verifier checks against the sumcheck now and against $P$ after the opening (\S\ref{sec:e2e-bc}).
+\item \textbf{Prover.} Sends the program's share $v=P(\zeta_{<\kbc},\alpha)$ of the two bytecode blocks, which the verifier checks against $P$ after the opening (\S\ref{sec:e2e-bc}).
 \end{enumerate}
 
 \paragraph{Table sumcheck.} One run proves the six tables' share of the bus (\S\ref{sec:air}).
@@ -139,7 +139,7 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{KECCAK validity.}
 
 \begin{enumerate}
-\item \textbf{Verifier.} Samples $a\in\E^{7}$, forming the claims $X$ and $I$ at $\tau$ (\S\ref{sec:e2e-keccak}), and $r_{\mathrm{seg}}\in\E$ (\S\ref{keccak:segments}).
+\item \textbf{Verifier.} Samples $\kwc\in\E$, forming the claims $X$ and $I$ at $\tau$ (\S\ref{sec:e2e-keccak}), and $r_{\mathrm{seg}}\in\E$ (\S\ref{keccak:segments}).
 \item \textbf{Prover \& Verifier.} The prover sends $c_{\mathrm{st}}$, the middle state's part of the first claim. The parties run the twelve layers (\S\ref{keccak:layer}, \S\ref{keccak:segments}).
 \item \textbf{Prover \& Verifier.} The verifier samples $\kmix\in\E$. A sumcheck over the permutation and the slot opens the three claims on $\qkeccak$ batched by $\kmix$, and the prover sends the $64$ bit slices of $\qkeccak$ at its point (\S\ref{keccak:openings}, \S\ref{keccak:segments}).
 \item \textbf{Prover \& Verifier.} The verifier samples the sixteen challenges of the ring-switching map, and the ring switching of \S\ref{sec:ringswitch} reduces the $64$ values to a weighted-sum claim on the $\qkeccak$ region of the stack, with an MLE-friendly $\E$-valued weight (Definition~\ref{def:ipcs}).
@@ -151,6 +151,6 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \item \textbf{Prover \& Verifier.} Each pooled claim is one evaluation of a column at a point, its value already supplied; via the stacking selectors (\S\ref{sec:stacking}) it becomes a weighted sum $\sum_w W_j(w)\,\widetilde q(w)=c_j$ over the stacked witness. (The ring-switched claim arrives already in this form, its weight supported on the $\qkeccak$ region, and so does the OOD claim, of weight $\eq(z_0,\cdot)$.)
 \item \textbf{Verifier.} Sends one batching challenge $\lambda\in\E$, drawn right after the ring-switching challenges with no prover message between: the seventeen are one verifier message. Claim $j$ takes the weight $\lambda^{j-1}$, the ring-switched claim first, then the pooled column claims in the order they joined the pool (the virtual columns' left out), then the OOD claim: the $J\le512$ weights are distinct powers of the one challenge (Theorem~\ref{thm:rbr}).
 \item \textbf{Prover \& Verifier.} Fold the $J$ claims into $W_\lambda=\sum_j\lambda^{j-1} W_j$ and $C_\lambda=\sum_j\lambda^{j-1} c_j$, and run the inner-product PCS opening on $\sum_w W_\lambda(w)\,\widetilde q(w)=C_\lambda$ (Annex~\ref{annex:pcs}), the verifier evaluating $W_\lambda$ itself. This one opening discharges every pooled claim; there is no separate reduction sumcheck.
-\item \textbf{Verifier.} Evaluates $P$ at $(\zeta_{<\kbc},\fc^{\mathrm{bc}})$ and checks that it is $v$ (\S\ref{sec:e2e-bc}). It comes last, being a pass over the bytecode.
+\item \textbf{Verifier.} Evaluates $P$ at $(\zeta_{<\kbc},\alpha)$ and checks that it is $v$ (\S\ref{sec:e2e-bc}). It comes last, being a pass over the bytecode.
 \item \textbf{Verifier.} Accepts if every check above passed: the caps, the one bus root for both sides, the nonzero count root, every sumcheck's rounds and final value, the Keccak reduction's checks, the PCS opening, and the bytecode's value.
 \end{enumerate}

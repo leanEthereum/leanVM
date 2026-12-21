@@ -46,7 +46,7 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd wo args
 
 /-- **All the block selectors, complete.** -/
-theorem vtc_sels (hl : args.length = 17) (hlow : LowDefB 14 rd) {point : List E}
+theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
     (hmu : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
     (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
     (hidxc : ReadsAt rd (σv (.n (val% «verify_tables» "idxc_tab"))) vtIdxcW) {lm : ℕ} (hlmμ : lm ≤ point.length)

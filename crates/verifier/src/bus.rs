@@ -112,15 +112,15 @@ type Side<'a> = (&'a [BusBlock], &'a BusLayout, Vec<E>, &'a [E], E);
 
 pub struct BusResult {
     pub claims: Vec<ColumnClaim>,
-    pub bytecode_point: Vec<E>, // where the bytecode sumcheck leaves the stacked bytecode: zeta's low coordinates, then its point
+    pub bytecode_point: Vec<E>, // the stacked bytecode's point: zeta's low coordinates, then the slot point
     pub bytecode_value: E,      // the value the proof claims there, checked last
     pub point: Vec<E>,          // the GKR point zeta, which the table sumcheck reuses
     pub forms: Vec<Vec<Form>>,  // forms[table][tree]
     pub totals: Vec<E>,         // what the tables owe each tree, derived
 }
 
-/// The bus, in the proof's order: the fingerprint `(weights, beta)`, a weight per tuple slot; the batched GKR;
-/// the framework blocks' committed columns at zeta; the bytecode's share and its sumcheck.
+/// The bus, in the proof's order: the fingerprint `(weights, beta)`, the weight of tuple slot `x` being
+/// `eq(slot_point, x)`; the batched GKR; the framework blocks' committed columns at zeta; the bytecode's share.
 pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Result<BusResult, VerifierError> {
     let framework_log_rows = framework_log_rows(layout.log_memory, layout.log_bytecode);
     let push_layout = bus_layout(&framework_log_rows, &layout.push);
@@ -129,7 +129,8 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     // Each push block is the size of a committed column, so the tree is no deeper than the stack.
     debug_assert!(push_layout.depth <= layout.stack_log);
 
-    let weights = transcript.samples(1 << BUS_BITS);
+    let slot_point = transcript.samples(BUS_BITS);
+    let weights = eq_kernel(&slot_point);
     let beta = transcript.sample();
     let (count_root, point, tree_values) = verify_gkr_grand_products(push_layout.depth, transcript)?;
     if transcript.checked() {
@@ -157,18 +158,10 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     let bytecode_index = index_mle(bytecode_low);
 
     // The program's share of a bytecode leaf, `sum_x weights[x] P(bytecode_low, x)` over the stacked bytecode's slots,
-    // then a sumcheck over `x`, its low bit first, down to one evaluation of `P`, the claim an aggregate defers,
-    // checked last.
-    let bytecode_share = transcript.next_scalar()?;
-    let (slot_point, claim) = sumcheck(transcript, bytecode_share, 3, &[None; BUS_BITS])?;
+    // is `P(bytecode_low, slot_point)`, the weights being `eq(slot_point, x)`: the claim an aggregate defers, checked
+    // last.
     let bytecode_value = transcript.next_scalar()?;
     let bytecode_point = [bytecode_low, &slot_point].concat();
-    if transcript.checked() {
-        require(
-            claim == dot(&eq_kernel(&slot_point), &weights) * bytecode_value,
-            VerifierError::BytecodeShare,
-        )?;
-    }
 
     // The three framework tuples, each its coordinates weighted by the slots' weights; slots past the ones
     // named are zero. A side differs only here: push seeds each array at count one, pull finalizes it
@@ -180,7 +173,7 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
                 &weights[..6],
                 &[SEP_MEM, memory_index, memory_count, memory[0], memory[1], memory[2]],
             ),
-            dot(&weights[..3], &[SEP_BYTECODE, bytecode_index, bytecode_count]) + bytecode_share,
+            dot(&weights[..3], &[SEP_BYTECODE, bytecode_index, bytecode_count]) + bytecode_value,
         ]
     };
 

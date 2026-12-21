@@ -262,21 +262,14 @@ theorem noCommit_tablePhase (layout : Layout) (bus : BusResult) :
   refine NoCommit.bind (noCommit_tableTerms _ _ _ _ _) fun _ ↦ ?_
   nc
 
-theorem noCommit_bytecodeShare (weights low : List E) : NoCommit (bytecodeShare weights low) := by
-  unfold bytecodeShare
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind noCommit_readE fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
-  nc
-
-theorem noCommit_busRest (L : Layout) (weights : List E) (beta : E) (point tv : List E) :
-    NoCommit (Tables.busRest noCheck L weights beta point tv) := by
+theorem noCommit_busRest (L : Layout) (slotPoint : List E) (beta : E) (point tv : List E) :
+    NoCommit (Tables.busRest noCheck L slotPoint beta point tv) := by
   unfold Tables.busRest
   simp only [noCheck, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_bytecodeShare _ _) fun _ ↦ ?_
+  refine NoCommit.bind noCommit_readE fun _ ↦ ?_
   nc
 
 theorem noCommit_publicInputPhase (layout : Layout) (pi : Digest256) :
@@ -284,8 +277,8 @@ theorem noCommit_publicInputPhase (layout : Layout) (pi : Digest256) :
   unfold publicInputPhase
   nc
 
-theorem noCommit_tablesSeg (L : Layout) (pi : Digest256) (weights : List E) (beta : E)
-    (point tv : List E) : NoCommit (Tables.tablesSeg noCheck L pi weights beta point tv) := by
+theorem noCommit_tablesSeg (L : Layout) (pi : Digest256) (slotPoint : List E) (beta : E)
+    (point tv : List E) : NoCommit (Tables.tablesSeg noCheck L pi slotPoint beta point tv) := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_busRest _ _ _ _ _) fun _ ↦ ?_
@@ -349,7 +342,7 @@ theorem noCommit_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : 
 theorem noCommit_keccakClaims (out input : List E) : NoCommit (keccakClaims out input) := by
   unfold keccakClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind (noCommit_sampleN _) fun _ ↦ ?_
+  refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   nc
 
 theorem noCommit_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :

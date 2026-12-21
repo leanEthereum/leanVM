@@ -32,7 +32,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The words of the bus after its GKR walk: the memory's three, the two finals, the bytecode's
 share. -/
-def busRestReads : ℕ := 5 + (1 + busBits * Child.roundReads 3 + 1)
+def busRestReads : ℕ := 5 + 1
 
 end
 
@@ -120,15 +120,14 @@ theorem reads_gkrPhase (d : ℕ) :
 
 /-- The bus after its GKR walk. -/
 theorem reads_busRest (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout) (weights : List E)
+    (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout) (slotPoint : List E)
     (beta : E) (point treeValues : List E) :
-    Child.Reads (Tables.busRest ev layout weights beta point treeValues) busRestReads fun _ ↦ True := by
+    Child.Reads (Tables.busRest ev layout slotPoint beta point treeValues) busRestReads fun _ ↦ True := by
   unfold Tables.busRest
   refine Child.Reads.seq (Child.Reads.readN 3) (fun _ _ ↦ Child.Reads.seq Child.Reads.readE (fun _ _ ↦
     Child.Reads.seq Child.Reads.readE (fun _ _ ↦
-      Child.Reads.seq (Child.reads_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_
-  · obtain ⟨share, bytecodePoint, value⟩ := r
-    exact Child.Reads.seq (hev _ _ _) (fun _ _ ↦ trivial) (Nat.zero_le _)
+      Child.Reads.seq Child.Reads.readE (fun _ _ ↦ ?_) ?_) ?_) ?_) ?_
+  · exact Child.Reads.seq (hev _ _ _) (fun _ _ ↦ trivial) (Nat.zero_le _)
   all_goals unfold busRestReads; omega
 
 /-- The table phase on heights of at most `30`. -/

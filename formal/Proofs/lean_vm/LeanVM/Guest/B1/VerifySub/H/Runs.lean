@@ -105,7 +105,7 @@ On an honest child's segments `S`, each segment's end sponge known up to its cap
 * `c1` .. `c7`, `cSR`: every segment starts from a carried sponge;
 * `ood_inv`: the out-of-domain sample reads the value `oodV`, its point is `oodZ` and the sponge
   after it `spfFs` with the value absorbed;
-* `bus_inv`: the bus reads nothing and squeezes the sixteen weights and `β` from the permutation
+* `bus_inv`: the bus reads nothing and squeezes the slot point and `β` from the permutation
   `busSt`;
 * `gkr_inv`: the GKR starts and ends with nothing waiting, its point of `d` coordinates, its three
   leaves;
@@ -272,9 +272,9 @@ theorem busSt_eq : S.busSt = S.s2.perm := by
 
 /-- **The bus's challenges, read back.** -/
 theorem bus_inv : S.xsB = [] ∧
-    S.wb = (challengeOf S.busSt :: ((⟨S.busSt, []⟩ : Fs).squeezeN 15).1,
-      ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2.squeeze.1) ∧
-    S.s3.Sim ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2.squeeze.2 := by
+    S.wb = (challengeOf S.busSt :: ((⟨S.busSt, []⟩ : Fs).squeezeN (busBits - 1)).1,
+      ((⟨S.busSt, []⟩ : Fs).squeezeN (busBits - 1)).2.squeeze.1) ∧
+    S.s3.Sim ((⟨S.busSt, []⟩ : Fs).squeezeN (busBits - 1)).2.squeeze.2 := by
   obtain ⟨s'', hsim, h⟩ := Tables.RunsTo.toT S.runB []
   rw [List.append_nil] at h
   generalize hp : busChallenges = p at h
@@ -291,18 +291,19 @@ theorem bus_inv : S.xsB = [] ∧
   obtain ⟨e1, e2⟩ := Tables.runT_pure_some h6
   simp only [Tables.TSt.mk.injEq] at e2
   obtain ⟨e3, -, hz, -, -⟩ := e2
-  have hsq : S.s2.squeezeN (2 ^ busBits) =
-      (challengeOf S.busSt :: ((⟨S.busSt, []⟩ : Fs).squeezeN 15).1, ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2) := by
-    rw [show 2 ^ busBits = 15 + 1 from rfl, Fs.squeezeN_succ, S.busSt_eq]
+  have hsq : S.s2.squeezeN busBits =
+      (challengeOf S.busSt :: ((⟨S.busSt, []⟩ : Fs).squeezeN (busBits - 1)).1,
+        ((⟨S.busSt, []⟩ : Fs).squeezeN (busBits - 1)).2) := by
+    rw [show busBits = busBits - 1 + 1 from rfl, Fs.squeezeN_succ, S.busSt_eq]
     rfl
   rw [hsq] at e1 e3
   exact ⟨hz.symm, e1, by rw [e3] at hsim; exact hsim.symm⟩
 
 theorem s3_pend : S.s3.pend = [] := S.bus_inv.2.2.2.trans rfl
 
-theorem wb_length : S.wb.1.length = 16 := by
+theorem wb_length : S.wb.1.length = busBits := by
   rw [S.bus_inv.2.1]
-  simp [squeezeN_length]
+  simp [squeezeN_length, busBits]
 
 /-! ## The GKR -/
 

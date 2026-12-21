@@ -29,7 +29,7 @@ public import LeanVM.Guest.B1.Tables.InterfaceP
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `314`, `verify_tables` at `506`, the `open_stacked` dispatch at `1801`;
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `314`, `verify_tables` at `506`, the `open_stacked` dispatch at `1665`;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `138`;
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
 -/
@@ -113,10 +113,9 @@ def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub»
 def vsVtS : Stmt :=
   .call fn_idx% «verify_tables» ([val% «verify_sub» "fs0@2", val% «verify_sub» "cursor@1", val% «verify_sub» "pi_0",
       val% «verify_sub» "pi_1", val% «verify_sub» "zeta", val% «verify_sub» "g_bus_mu", val% «verify_sub» "dims_g",
-      val% «verify_sub» "table_rows", val% «verify_sub» "g_squares", val% «verify_sub» "fp_w",
-      val% «verify_sub» "challenge@18", val% «verify_sub» "claim_pool", val% «verify_sub» "chi",
-      val% «verify_sub» "idx_tab", val% «verify_sub» "gkr_leaves", val% «verify_sub» "bc_point",
-      val% «verify_sub» "stream"].map .n)
+      val% «verify_sub» "table_rows", val% «verify_sub» "g_squares", val% «verify_sub» "fs0@3~7",
+      val% «verify_sub» "challenge@6", val% «verify_sub» "claim_pool", val% «verify_sub» "chi",
+      val% «verify_sub» "idx_tab", val% «verify_sub» "gkr_leaves", val% «verify_sub» "stream"].map .n)
     ((List.range 6).map fun k => .n ((val% «verify_sub» "fs0@3") + k))
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/

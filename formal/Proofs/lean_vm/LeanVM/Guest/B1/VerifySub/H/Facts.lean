@@ -108,15 +108,13 @@ theorem vsOwnShape (hbl : bytecode.length = 2 ^ 23) : VsOwnShape S S.ownW where
   dims := rfl
   kb := rfl
   zeta := rfl
-  fpw := rfl
+  bcp := rfl
+  tree := rfl
   idx := by
     show Tables.vtIdxcW = _
     refine List.map_congr_left fun t ht ↦ ?_
     rw [List.mem_range] at ht
     rw [vs_idxWords t ht, Tables.vtIdxc_word ht]
-  slots := by
-    show S.H.slots.length = 4
-    simp [Tables.VtHonest.slots, Tables.bcSlots, busBits]
   maps := rfl
   ctab := rfl
 

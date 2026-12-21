@@ -218,8 +218,6 @@ tie pwBody0 padding_weight__L0
 tie pwBody1 padding_weight__L1
 tie pwBody padding_weight__L
 # B1/Tables files about verify_tables' body and its valuations throughout (each header read), for the declarations that name no template
-LeanVM/Guest/B1/Tables/VtC/BBc.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/BcShare.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/BMain.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/ZcRun.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/Fresh.lean verify_tables
