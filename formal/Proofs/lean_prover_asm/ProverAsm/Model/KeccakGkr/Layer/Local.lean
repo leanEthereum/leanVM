@@ -40,10 +40,6 @@ structure LocalInv (k : ℕ) (tables : Array LocalEntry) (st : PosState) : Prop 
   size_le : tables.size ≤ 2 ^ k
   get : ∀ i, tables.getD i zeroEntry = entryOf st i
 
-/-- An entry past the end of an array is the default. -/
-theorem getD_of_le {α : Type} (a : Array α) {i : ℕ} (h : a.size ≤ i) (d : α) : a.getD i d = d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
-
 theorem size_localPad (tables : Array LocalEntry) :
     (localPad tables).size = tables.size + tables.size % 2 := by
   unfold localPad
