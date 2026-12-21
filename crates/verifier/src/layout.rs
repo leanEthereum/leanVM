@@ -160,6 +160,8 @@ pub const SEP_STATE: E = E::ONE;
 pub const SEP_MEM: E = E::GEN;
 /// Bytecode's domain separator, the first coordinate of its bus tuples: `g^2` (§sec:arith).
 pub const SEP_BYTECODE: E = E::new(4, 0, 0);
+/// The constraints' domain separator: `g^3` (§sec:m3).
+pub const SEP_CONSTRAINT: E = E::new(8, 0, 0);
 
 #[derive(Clone, Debug, Default)]
 pub struct Flushes {
@@ -191,6 +193,16 @@ impl Flushes {
 
     fn state_step(&mut self, pc: usize, fp: usize) {
         self.state_derived(pc, fp, col(pc, 1), col(fp, 0));
+    }
+
+    /// A push of `constraints` and a pull of as many zeros, under their own separator: the bus balances only if every
+    /// constraint vanishes on every executed row (§sec:constraints).
+    fn constraints(&mut self, constraints: Vec<Form>) {
+        let zeros = vec![constant(E::ZERO); constraints.len()];
+        self.pair(
+            [vec![constant(SEP_CONSTRAINT)], constraints].concat(),
+            [vec![constant(SEP_CONSTRAINT)], zeros].concat(),
+        );
     }
 
     /// A pull at `count` and a push at `counter`, the same otherwise.
@@ -225,20 +237,15 @@ impl Flushes {
     }
 }
 
-/// One instruction's table: its columns, its bus flushes, its constraints.
+/// One instruction's table: its columns and its bus flushes.
 pub struct Table {
     pub opcode: usize, // also its index in the table list, so g^opcode is its bytecode tag
     pub columns: Vec<String>,
     pub padding: Vec<E>, // the row a padding row holds
     pub flushes: Flushes,
-    pub constraints: fn(&[E]) -> Vec<E>,
 }
 
 impl Table {
-    pub fn n_constraints(&self) -> usize {
-        (self.constraints)(&vec![E::ZERO; self.width()]).len()
-    }
-
     pub fn width(&self) -> usize {
         self.columns.len()
     }
@@ -323,7 +330,7 @@ fn flushes_jump() -> Flushes {
         JUMP_COLUMNS,
         ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "b"],
     );
-    let [cnt_c, cnt_d, cnt_f, cnt_bc] = cols(JUMP_COLUMNS, ["cnt_c", "cnt_d", "cnt_f", "cnt_bc"]);
+    let [cnt_c, cnt_d, cnt_f, cnt_bc, w] = cols(JUMP_COLUMNS, ["cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w"]);
     let mut flushes = Flushes::default();
     // next_pc = b*dest + (b+1)*g*pc, next_fp = b*frame + (b+1)*fp, both derived.
     flushes.state_derived(
@@ -343,12 +350,10 @@ fn flushes_jump() -> Flushes {
     flushes.memory_cols(prod(fp, o_c, 0), cnt_c, &[cond]);
     flushes.memory_cols(prod(fp, o_d, 0), cnt_d, &[dest]);
     flushes.memory_cols(prod(fp, o_f, 0), cnt_f, &[frame]);
+    // b + cond*w and cond*(b+1) force b = [cond != 0]: cond != 0 gives b = 1 by the second, cond = 0 gives b = 0 by the
+    // first.
+    flushes.constraints(vec![col(b, 0) + prod(cond, w, 0), prod(cond, b, 0) + col(cond, 0)]);
     flushes
-}
-
-fn jump_constraints(columns: &[E]) -> Vec<E> {
-    let [condition, inverse, flag] = cols(JUMP_COLUMNS, ["v_cond", "w", "b"]).map(|index| columns[index]);
-    vec![flag + condition * inverse, condition * (flag + E::ONE)]
 }
 
 /// The lanes each of a state's thirteen cells holds, `(lo, hi)`, `None` marking a limb that holds no lane: the rate in
@@ -702,15 +707,14 @@ fn keccak_columns() -> Vec<String> {
 }
 
 pub fn tables() -> Vec<Table> {
-    let table = |opcode, columns: Vec<String>, flushes, constraints| Table {
+    let table = |opcode, columns: Vec<String>, flushes| Table {
         opcode,
         padding: vec![E::ZERO; columns.len()],
         columns,
         flushes,
-        constraints,
     };
     let named = |columns: &[&str]| columns.iter().map(|name| name.to_string()).collect();
-    let mut keccak = table(OP_KECCAK, keccak_columns(), flushes_keccak(), |_| vec![]);
+    let mut keccak = table(OP_KECCAK, keccak_columns(), flushes_keccak());
     // A padding row is zero, but for KECCAK's output words: a padding row permutes zeros.
     let mut output = [0; STATE_LANES];
     keccak_f(&mut output);
@@ -721,11 +725,11 @@ pub fn tables() -> Vec<Table> {
         *padding = E::new(word, 0, 0);
     }
     vec![
-        table(OP_XOR, named(ARITH_COLUMNS), flushes_arith(OP_XOR, false), |_| vec![]),
-        table(OP_MUL, named(ARITH_COLUMNS), flushes_arith(OP_MUL, true), |_| vec![]),
-        table(OP_SET, named(SET_COLUMNS), flushes_set(), |_| vec![]),
-        table(OP_DEREF, named(DEREF_COLUMNS), flushes_deref(), |_| vec![]),
-        table(OP_JUMP, named(JUMP_COLUMNS), flushes_jump(), jump_constraints),
+        table(OP_XOR, named(ARITH_COLUMNS), flushes_arith(OP_XOR, false)),
+        table(OP_MUL, named(ARITH_COLUMNS), flushes_arith(OP_MUL, true)),
+        table(OP_SET, named(SET_COLUMNS), flushes_set()),
+        table(OP_DEREF, named(DEREF_COLUMNS), flushes_deref()),
+        table(OP_JUMP, named(JUMP_COLUMNS), flushes_jump()),
         keccak,
     ]
 }
@@ -964,6 +968,33 @@ mod tests {
     use super::*;
     use crate::bus::{bus_block_sizes, framework_log_rows};
     use crate::field::K;
+
+    /// `JUMP`'s constraints, its last flush, vanish exactly on the rows whose indicator is `[cond != 0]`, with
+    /// `w = cond^-1` when `cond != 0`, and their pull is zero.
+    #[test]
+    fn jump_constraints_pin_the_indicator() {
+        let t = &tables()[OP_JUMP];
+        let [cond, w, b] = cols(JUMP_COLUMNS, ["v_cond", "w", "b"]);
+        let (push, pull) = (t.flushes.push().last().unwrap(), t.flushes.pull().last().unwrap());
+        assert_eq!(
+            (push[0].evaluate(&[]), pull[0].evaluate(&[])),
+            (SEP_CONSTRAINT, SEP_CONSTRAINT)
+        );
+        let c = E::new(0x9e37_79b9_7f4a_7c15, 0, 0);
+        for v_cond in [E::ZERO, c] {
+            for v_w in [E::ZERO, c.inv(), E::GEN] {
+                for v_b in [E::ZERO, E::ONE, E::GEN] {
+                    let mut row = vec![E::ZERO; JUMP_COLUMNS.len()];
+                    (row[cond], row[w], row[b]) = (v_cond, v_w, v_b);
+                    let indicator = if v_cond == E::ZERO { E::ZERO } else { E::ONE };
+                    let honest = v_b == indicator && (v_cond == E::ZERO || v_w == v_cond.inv());
+                    assert!(pull[1..].iter().all(|form| form.evaluate(&row) == E::ZERO));
+                    let matches = push[1..].iter().all(|form| form.evaluate(&row) == E::ZERO);
+                    assert_eq!(matches, honest, "cond {v_cond:?}, w {v_w:?}, b {v_b:?}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn column_kappa_sources_are_the_stack() {

@@ -324,9 +324,8 @@ built: the row polynomials are over `K` and the weights carry `E`.
 * `commit`: the statement is the public input; it holds when `M3Holds` of the oracle itself.
   Completeness starts from `commitHonest`, which also asks the padding rows to be honest
   (`M3Honest`): soundness cannot extract them.
-* `bus`: the point, the forms and totals, and the boundary claims; it holds when every
-  constraint's extension is zero at the point, the forms sum to the totals, every claim holds,
-  and so do the public lines and the Keccak predicate.
+* `bus`: the point, the forms and totals, and the boundary claims; it holds when the forms sum to
+  the totals, every claim holds, and so do the public lines and the Keccak predicate.
 * `table`: column claims and the table sumcheck's point; it holds when every claim and the public
   lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
   turns the predicate on the cube into its multilinear test at the point it draws, above).
@@ -337,8 +336,7 @@ built: the row polynomials are over `K` and the weights carry `E`.
 The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`, `pubClaims`): one
 claim per boundary column, then per column of each sumcheck table, then per public line. A seam says which
 claims hold, not which values a phase pools: that is fixed by the phase's knowledge soundness.
-Seams carry no challenge; the escape "violated on the cube, zero at `ζ`" is charged to the bus
-phase, where `ζ` is drawn (§5.5).
+Seams carry no challenge.
 -/
 
 section
@@ -457,12 +455,9 @@ def commit := of I (M3Holds I)
 /-- Before the bus phase, for completeness: `M3Honest`, the stack's padding rows honest too. -/
 def commitHonest := of I (M3Honest I)
 
-/-- After the bus phase: every constraint of every sumcheck table has extension zero at the
-point, every side's forms sum to the side's total at the point, every boundary claim holds, and
-what the bus did not touch. -/
+/-- After the bus phase: every side's forms sum to the side's total at the point, every boundary
+claim holds, and what the bus did not touch. -/
 def bus := of I fun (s : I.Stmt × BusOut I) q ↦
-  (∀ j : I.SumcheckTables, ∀ C ∈ I.constraints j.1,
-    evalMle (I.virtualTable q j.1 C) (I.lowPoint s.2.point j) = 0) ∧
   (∀ side, ∑ j : I.SumcheckTables,
     M3Instance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side) ∧
   (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.aux q

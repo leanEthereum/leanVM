@@ -35,13 +35,13 @@ open LeanVM.Protocol.EndToEnd.Complete (termsPure)
 def rowClaims (point : List E) (q : (Table × ℕ × List Form × E) × List E) : List ColumnClaim :=
   q.2.zipIdx.map fun vc ↦ ⟨globalColumnBases.getD q.1.1.opcode 0 + vc.2, point.take q.1.2.1, vc.1⟩
 
-theorem termsPure_snd (cp fp point : List E) :
-    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
+theorem termsPure_snd (fp point : List E) :
+    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (final : E)
       (claims : List ColumnClaim),
-      (termsPure cp fp point pairs cursor final claims).2 = claims ++ pairs.flatMap (rowClaims point)
-  | [], _, _, claims => by simp [termsPure]
-  | ((table, height, forms, weight), ev) :: rest, cursor, final, claims => by
-    rw [termsPure, termsPure_snd cp fp point rest, List.flatMap_cons, List.append_assoc]
+      (termsPure fp point pairs final claims).2 = claims ++ pairs.flatMap (rowClaims point)
+  | [], _, claims => by simp [termsPure]
+  | ((table, height, forms, weight), ev) :: rest, final, claims => by
+    rw [termsPure, termsPure_snd fp point rest, List.flatMap_cons, List.append_assoc]
     rfl
 
 theorem rowClaims_values (point : List E) (q : (Table × ℕ × List Form × E) × List E) :

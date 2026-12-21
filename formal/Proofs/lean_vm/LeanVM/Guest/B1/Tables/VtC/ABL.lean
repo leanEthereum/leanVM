@@ -28,7 +28,7 @@ import Mathlib.Data.List.GetD
 cells `8 .. 12`, and the running products and the equality prefix at each table's height.
 
 `vtAB_loads`: on a memory holding `verify_tables`' words (`VtMem`), at the oracle's valuation, every load
-reads the caller's buffers, the frame runs, the own buffers or the returned runs: statements `0 ..< 743`
+reads the caller's buffers, the frame runs, the own buffers or the returned runs: statements `0 ..< block_index_mle`
 by `vt_prefix_loads`, the bus sides by `vtB_loadsInBuf`, the table sumcheck's setup by `vtZ_inBuf`, the
 window by `vtF_loadsInBuf`, the public input's binding by `vtZt_inBuf`.
 -/
@@ -143,7 +143,7 @@ theorem vt_linP_cases {q : ℕ × List E} (hq : q ∈ H.linP B fs S₀ fp) :
     obtain ⟨i, hi, e⟩ := List.mem_eraseIdx_iff_getElem?.mp hq
     rw [bufL, List.getElem?_zip_eq_some] at e
     obtain ⟨e1, e2⟩ := e
-    have hil : i < 129 := by
+    have hil : i < 130 := by
       have := (List.getElem?_eq_some_iff.mp e2).1
       rwa [H.ownW_length] at this
     have e2' : q.2 = (H.ownF B cert fs fp fps).getD i [] := by
@@ -164,7 +164,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
           RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i ∨
           RegionL (H.outsL B cert fs fps) i) := by
   have hl : (H.args B).length = 17 := rfl
-  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < (val% «verify_tables» "bfs0@1"), vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have p : ∀ i < (val% «verify_tables» "kb[0]"), σh (.n i) = (H.args B).getD i 0 := fun i hi ↦ vtAB_param hi
   have hx5 := h.hx5
   have hbcW := h.hbcW
@@ -209,32 +209,32 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have ofBuf : ∀ {blk : List Stmt}, LoadsInBuf σh bufs blk → ∀ s ∈ blk, P s := fun hb s hs d p off e ↦ by
     obtain ⟨i, hi, hr⟩ := inBuf_regionL (L := LX) (hb d p off (e ▸ hs))
     exact ⟨i, hi, reg i hr⟩
-  -- statements `0 ..< 743`
+  -- statements `0 ..< block_index_mle`
   have P1 : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), P s := by
     intro s hm d p off e
     subst e
     rw [List.drop_zero] at hm
     have hmA : Stmt.atom (.load d p off) ∈ vtPreA :=
       List.mem_of_mem_take (l := vtPre.take (pos% «verify_tables» "bfs0@1"))
-        (show _ ∈ (vtPre.take (pos% «verify_tables» "bfs0@1")).take 743 by rwa [List.take_take,
-        show min 743 1700 = 743 from rfl])
+        (show _ ∈ (vtPre.take (pos% «verify_tables» "bfs0@1")).take (pos% «verify_tables» "block_index_mle") by rwa [List.take_take,
+        show min (pos% «verify_tables» "block_index_mle") (pos% «verify_tables» "bfs0@1") = (pos% «verify_tables» "block_index_mle") from rfl])
     have hA : Stmt.atom (.load d p off) ∈ vtEvA := by
       unfold vtEvA
       exact List.mem_map_of_mem (f := fixNe) (mem_flatIte_of (fun _ _ _ h ↦ by cases h) hmA)
     obtain ⟨i, hi, hr⟩ := vt_prefix_loads H B cert fs le_rfl h hs S₀ fp M.low M.linP hw d p off hA
     exact ⟨i, hi, linPR i hr⟩
-  -- statements `743 ..< g_zc_n`
+  -- statements `block_index_mle ..< g_zc_n`
   obtain ⟨-, -, -, -, e1659, -⟩ := vtAB_shareVals h hs hS₀ M
-  have own : ∀ {j v n : ℕ}, j < 125 → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
+  have own : ∀ {j v n : ℕ}, j < 126 → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
       ∃ q' ∈ bufs, q'.1 = vtWo H B cert fs fp fps v ∧ n ≤ q'.2 := fun {j v n} hj hv hn ↦ by
     rw [← hv, hw _ (vtAllocVars_lt j hj), vtWo_alloc H cert fs fp (by omega)]
     exact mem _ (mP _ (vt_linP_ownMem (by omega) (by omega))) n hn
   obtain ⟨-, -, -, a17, -, -, -⟩ := vtAllocVars_at
   have e787 : σh (.n (val% «verify_tables» "block_index_mle")) =
       vtWo H B cert fs fp fps (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl 743 (k := 165) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 167) (by decide +kernel)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
-    (vtB_loadsInBuf σh (by rw [show (val% «verify_tables» "cursor@4") = 1659 from rfl, e1659, p 1 (by norm_num)]; rfl))
+    (vtB_loadsInBuf σh (by rw [e1659, p 1 (by norm_num)]; rfl))
   rotate_left
   · simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -249,7 +249,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.pool, H.poolW) (by simp [VtHonest.linL])) 5
         (by simp [VtHonest.poolW, hx5])
       exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
-    · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 165) (by norm_num) a17
+    · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 167) (by norm_num) a17
         (by rw [VtHonest.ownW0_mid H B (k := 1) (by norm_num)]; simp [vtIdxBufW])
       exact ⟨q', h1, by rw [h2, e787], h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.leaves, H.values) (by simp [VtHonest.linL])) 3 (by simp only; omega)
@@ -262,18 +262,18 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   obtain ⟨z77, -, -, -, -, -, -, z66, z67, -⟩ := Z
   obtain ⟨e53, e54, -, e69⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd)
-  have ownBuf : ∀ k < 4, (ptr (H.ownJ fs fp (125 + k)), [105, 35, 34, 35].getD k 0) ∈ bufs := by
+  have ownBuf : ∀ k < 4, (ptr (H.ownJ fs fp (126 + k)), [105, 35, 34, 35].getD k 0) ∈ bufs := by
     intro k hk
-    have e : ((H.ownF B cert fs fp fps).getD (125 + k) []).length = [105, 35, 34, 35].getD k 0 := by
+    have e : ((H.ownF B cert fs fp fps).getD (126 + k) []).length = [105, 35, 34, 35].getD k 0 := by
       rw [VtHonest.ownF, H.ownW_getD_Z B _ hk]
       interval_cases k <;> simp [zcRoundsW_len, zcCprodW, zcRkW] <;> omega
     rw [← e]
     exact List.mem_map_of_mem (mO _ (vt_ownF_mem (by omega)))
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1606 : σh (.n (val% «verify_tables» "bfs0@3")) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n
+  have e1606 : σh (.n (val% «verify_tables» "bfs0@3")) = ptr (fps.getD (123 + 2) 0 + cert fn_idx% «plain_round» (.n
       (val% «verify_tables» "s12.u0.s1.u0.s3#0"))) := t0
-  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n (val% «verify_tables» "s12.u0.s1.u0.s3#0")),
+  have mOut2 : (fps.getD (123 + 2) 0 + cert fn_idx% «plain_round» (.n (val% «verify_tables» "s12.u0.s1.u0.s3#0")),
       cellsList ((H.kidsIn0 B fs).tailSq 2).2.state) ∈ H.outsL B cert fs fps :=
     List.mem_append_left _ (List.mem_map.mpr ⟨2, List.mem_range.mpr (by norm_num), rfl⟩)
   have LZ := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
@@ -301,7 +301,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
       (by rw [p 9 (by norm_num), pow_zero, mul_one]; rfl) (by simp only; omega)
   have hcur : BufWin σh bufs (.n (val% «verify_tables» "cursor@5")) vtNEv :=
     win (B.cur, H.curW) (mL _ (by simp [VtHonest.linL])) _ (15 + 3 * H.n) vtNEv
-      (by rw [z67, show (val% «verify_tables» "cursor@4") = 1659 from rfl, e1659]; dsimp only; ring)
+      (by rw [z67, e1659]; dsimp only; ring)
       (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW, h.hxR,
             vtAB_sentW_length h hs.hr]; omega)
   have hcp : BufWin σh bufs (.n (val% «verify_tables» "zc_cprod")) (H.n + 1) :=
@@ -310,12 +310,12 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     ⟨_, ownBuf 3 (by norm_num), 0, by rw [e69, pow_zero, mul_one], by simp; omega⟩
   have hsp : BufWin σh bufs (.n (val% «verify_tables» "sp@2")) 13 := by
     rcases Nat.eq_zero_or_pos H.n with h0 | h0
-    · refine win (vtRunAt cert 2394 fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 13 ?_
+    · refine win (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 13 ?_
         (by rw [cellsList_length])
       rw [z66, h0, pow_zero, mul_one]
       simp only [vtTr, l10Ptr, le_refl, ↓reduceIte]
     · obtain ⟨m, hm⟩ : ∃ m, H.n = m + 1 := ⟨H.n - 1, by omega⟩
-      refine win (fps.getD 125 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0» (.n
+      refine win (fps.getD 126 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0» (.n
           (val% «verify_tables» "s12.u0.s1.u3.s3#1")),
           cellsList (zcRec H.Sz H.target H.xsR (0 + m + 1)).1)
         (mU _ (List.mem_append_right _ (List.mem_map.mpr ⟨m, List.mem_range.mpr (by omega), rfl⟩))) _ 0 13 ?_
@@ -335,13 +335,15 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.pool, H.poolW) (by simp [VtHonest.linL])) _ le_rfl
     exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
   -- the body
-  have hall := forall_slice_join (a := 0) (l1 := 743) (P := P) P1
-    (forall_slice_join (l1 := 1644) (ofBuf LB) (forall_slice_join (l1 := vtZHi - vtZLo) (ofBuf LZ)
+  have hall := forall_slice_join (a := 0) (l1 := (pos% «verify_tables» "block_index_mle")) (P := P) P1
+    (forall_slice_join (l1 := span% «verify_tables» "block_index_mle" "g_zc_n")
+      (ofBuf LB) (forall_slice_join (l1 := vtZHi - vtZLo) (ofBuf LZ)
       (forall_slice_join (l1 := vtLastAt - vtFLo) (ofBuf LW) (ofBuf LT))))
   have hlen := vtPre_length_le
   intro q hq
   obtain ⟨s, hsP, e⟩ := List.mem_filterMap.mp hq
-  have hs' : s ∈ (vtPre.drop 0).take (743 + (1644 + ((vtZHi - vtZLo) + ((vtLastAt - vtFLo) +
+  have hs' : s ∈ (vtPre.drop 0).take ((pos% «verify_tables» "block_index_mle") +
+      ((span% «verify_tables» "block_index_mle" "g_zc_n") + ((vtZHi - vtZLo) + ((vtLastAt - vtFLo) +
       (vtZtHi - vtZtLo))))) := by
     rw [List.drop_zero, List.take_of_length_le (by simp only [vtZtHi, vtZtLo, vtZHi, vtZLo, vtFLo, vtLastAt] at hlen ⊢; omega)]
     exact hsP

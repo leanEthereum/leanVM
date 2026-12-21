@@ -23,8 +23,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
 * **The challenges `(α, β)`** (`challengeSecurity`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
   Proposition `prop:pad`, `doc/leanvm/body/08-end-to-end-protocol.tex` at leanVM `3a37fb6e1`).
   The state after them is `afterChallenge`: the push and pull products agree at `(α, β)`, the
-  count product is nonzero, every constraint vanishes, and the public lines and the Keccak
-  predicate hold. It asks the products to agree, not the multisets, since a collision of the
+  count product is nonzero, and the public lines and the Keccak predicate hold. It asks the products to agree, not the multisets, since a collision of the
   products could be charged to no later challenge. A stack outside `M3Holds` whose executed count
   cells are nonzero and that meets the clauses no challenge touches is unbalanced: its executed
   rows' two multisets differ. Each side's product is then its executed tuples' product times its
@@ -39,8 +38,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
   `crates/verifier/src/bus.rs`).
 * **The boundary values** (`valuesSecurity`), at no error: the claims of `Seam.bus` force the
   values sent to be the boundary columns' extensions, and then the forms sum to the totals
-  exactly when the leaf claims hold (`sum_forms_eq_total_iff`); the zerocheck clause gives the
-  riders' vanishing.
+  exactly when the leaf claims hold (`sum_forms_eq_total_iff`).
 
 Every part takes no real number and no `Fintype` instance as an argument, so it computes, its
 extractor included. The count of bad challenges is a
@@ -72,10 +70,9 @@ private theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ 
     Nat.card {ab : (Fin 16 → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} ≤
       2 ^ I.μBus * (2 ^ 192) ^ 16 := by
   rw [← card_E, ← Nat.card_eq_fintype_card]
-  by_cases hrest : I.CountsNonzero (theStack o) ∧ I.ConstraintsVanish (theStack o) ∧
-      I.PublicLinesHold s (theStack o) ∧ I.aux (theStack o)
-  · have hb : ¬ I.Balanced (theStack o) := fun hb ↦
-      hs ⟨hrest.2.1, hb, hrest.1, hrest.2.2.1, hrest.2.2.2⟩
+  by_cases hrest : I.CountsNonzero (theStack o) ∧ I.PublicLinesHold s (theStack o) ∧
+      I.aux (theStack o)
+  · have hb : ¬ I.Balanced (theStack o) := fun hb ↦ hs ⟨hb, hrest⟩
     have hne : (I.tuples (theStack o) .push : Multiset (Vector K 16)) ≠
         (I.tuples (theStack o) .pull : Multiset (Vector K 16)) :=
       fun he ↦ hb (Multiset.coe_eq_coe.mp he)
@@ -125,51 +122,47 @@ def challengeSecurity (h : Conditions I) :
 
 /-- A root that passes the check `R_c ≠ 0` and is the product of its leaves makes the count
 product nonzero, and one root for push and pull makes their products agree. -/
-theorem roots_reflect (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) (w : Unit)
+theorem roots_reflect (x : Data I) (o : ∀ i, TheOracle I i) (w : Unit)
     (r : E × E) (hc : decide (r.2 ≠ 0) = true)
-    (hout : (((x, ![r.1, r.1, r.2]), o), w) ∈ Gkr.relIn 3 I.μBus (leaves I) (riders I)) :
+    (hout : (((x, ![r.1, r.1, r.2]), o), w) ∈ Gkr.relIn 3 I.μBus (leaves I) (linesHold I)) :
     ((x, o), w) ∈ afterChallenge I := by
   cases w
-  obtain ⟨hz, hroots⟩ := hout
-  obtain ⟨hcons, hl, ha⟩ := (ridersZero_iff h x o).mp hz
+  obtain ⟨⟨hl, ha⟩, hroots⟩ := hout
   have h0 : r.1 = ∏ i : Fin (2 ^ I.μBus), (leaves I x o 0)[i] := hroots 0
   have h1 : r.1 = ∏ i : Fin (2 ^ I.μBus), (leaves I x o 1)[i] := hroots 1
   have h2 : r.2 = ∏ i : Fin (2 ^ I.μBus), (leaves I x o 2)[i] := hroots 2
   have hnz : r.2 ≠ 0 := of_decide_eq_true hc
   rw [h2] at hnz
-  exact ⟨h0.symm.trans h1, hnz, hcons, hl, ha⟩
+  exact ⟨h0.symm.trans h1, hnz, hl, ha⟩
 
 /-- The roots' typed security half, at no error. -/
-def rootsSecurity (h : Conditions I) :
+def rootsSecurity :
     Typed.Security (rootsStep I) (afterChallenge I)
-      (Gkr.relIn 3 I.μBus (leaves I) (riders I)) (Typed.sayErrors _) :=
-  Typed.sendCheckedSecurity (roots_reflect h)
+      (Gkr.relIn 3 I.μBus (leaves I) (linesHold I)) (Typed.sayErrors _) :=
+  Typed.sendCheckedSecurity roots_reflect
 
 /-! ## The boundary values -/
 
-/-- The boundary claims force the values sent, the forms summing to the totals then force the
-leaf claims, and the zerocheck clause the riders' vanishing. -/
+/-- The boundary claims force the values sent, and the forms summing to the totals then force the
+leaf claims. -/
 theorem values_reflect (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μBus)
     (o : ∀ i, TheOracle I i) (w : Unit) (vals : Vector E I.busClaims)
     (_ : (fun (_ : Gkr.LayerStmt (Data I) E 3 I.μBus) (_ : Vector E I.busClaims) ↦ true) ℓ vals
       = true)
     (hout : (((ℓ.1.1, busOut h ℓ vals), o), w) ∈ Seam.bus I) :
-    ((ℓ, o), w) ∈ Gkr.relOut 3 I.μBus (leaves I) (riders I) := by
+    ((ℓ, o), w) ∈ Gkr.relOut 3 I.μBus (leaves I) (linesHold I) := by
   cases w
-  obtain ⟨hzero, hforms, hclaims, hl, ha⟩ := hout
+  obtain ⟨hforms, hclaims, hl, ha⟩ := hout
   have hvals : ∀ i : Fin I.busClaims, vals[i] = eval₂Mle
       (I.column (theStack o) I.boundaryColumns[i]).values (algebraMap K E)
       (columnPoint h ℓ.2.1 i) := fun i ↦
     (hclaims ⟨I.boundaryColumns[i], columnPoint h ℓ.2.1 i, vals[i]⟩
       (by simp only [busOut, Vector.toList_ofFn, List.mem_ofFn]; exact ⟨i, rfl⟩)).symm
-  refine ⟨fun k ↦ (sum_forms_eq_total_iff h k _ _ _ _ _ _ hvals).mp (hforms k),
-    (riders_vanish_iff ℓ.1 o ℓ.2.1).mpr ⟨fun j hj C hC ↦ ?_, hl, ha⟩⟩
-  have := hzero ⟨j, Or.inl (List.ne_nil_of_mem hC)⟩ C hC
-  rwa [show (busOut h ℓ vals).point = point h ℓ.2.1 from rfl, lowPoint_point] at this
+  exact ⟨⟨hl, ha⟩, fun k ↦ (sum_forms_eq_total_iff h k _ _ _ _ _ _ hvals).mp (hforms k)⟩
 
 /-- The values' typed security half, at no error. -/
 def valuesSecurity (h : Conditions I) :
-    Typed.Security (valuesStep I h) (Gkr.relOut 3 I.μBus (leaves I) (riders I))
+    Typed.Security (valuesStep I h) (Gkr.relOut 3 I.μBus (leaves I) (linesHold I))
       (Seam.bus I) (Typed.sayErrors _) :=
   Typed.sendCheckedSecurity (values_reflect h)
 

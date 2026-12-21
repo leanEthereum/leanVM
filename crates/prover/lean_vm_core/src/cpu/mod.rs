@@ -8,9 +8,9 @@
 //! is discharged by the Keccak reduction (see [`crate::keccak`]). All
 //! challenges and transcript scalars live in the same tower E.
 
-use crate::constraints;
 use crate::leaf::{self, Block, ColumnClaim, Coord};
 use crate::pcs;
+use crate::table_sumcheck;
 use crate::tables::{self, FillCtx, SEP_BYTECODE, SEP_MEM, SEP_STATE};
 use crate::witness;
 use fiat_shamir_prover::ProverState;
@@ -19,7 +19,6 @@ use verifier::layout::{
     BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
     N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
 };
-use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
 mod execute;
 pub mod hints;
@@ -118,38 +117,29 @@ fn bus_wiring(program: &Program, l: &Layout) -> (BlockOwners, TableSpans) {
     (owners, table_spans())
 }
 
-/// The table sumcheck carries every committed column of a table, because its bus
-/// forms reference the flushed ones and its constraint the rest.
+/// The table sumcheck carries every committed column of a table: the PCS opens each at its table's point.
 fn table_spans() -> TableSpans {
     GLOBAL_COLUMN_BASES.into_iter().zip(TABLE_WIDTHS).collect()
 }
 
-/// The per-table inputs to the table sumcheck (§constraints), in schema order: each
-/// table's committed columns and its summand as one form over them (its identities
-/// weighted by its own `ξ`-range, its bus forms, one per tree, by the shared powers at
-/// [`xi_form_base`]), as the verifier's `tables` lay the powers out.
-fn airs<'a>(
+/// The per-table inputs to the table sumcheck (§sec:air), in schema order: each
+/// table's committed columns and its summand, its bus forms, one per tree, each weighted by
+/// that tree's power of `ξ`, shared by every table.
+fn table_inputs<'a>(
     taus: &[usize; tables::N_TABLES],
     bus: &leaf::BusProof,
     cols: &'a [&'a [F64]],
     spans: &[(usize, usize)],
-    verifier_tables: &[verifier::layout::Table],
     xi: F192,
-) -> Vec<constraints::Air<'a>> {
-    let base = xi_form_base(verifier_tables);
-    let pows = primitives::field::powers(xi, n_xi_powers(verifier_tables));
-    let offsets = xi_offsets(verifier_tables);
-    tables::tables()
-        .iter()
-        .zip(taus.iter().zip(spans))
-        .enumerate()
-        .map(|(t, (&table, (&tau, &(start, n))))| {
-            let identities = table.constraint(&pows[offsets[t]..][..verifier_tables[t].n_constraints()]);
-            let bus_forms = (0..verifier::N_BUS_TREES).map(|s| bus.forms[s][t].scaled(pows[base + s]));
-            constraints::Air {
+) -> Vec<table_sumcheck::TableInput<'a>> {
+    let pows = primitives::field::powers(xi, verifier::N_BUS_TREES);
+    (taus.iter().zip(spans).enumerate())
+        .map(|(t, (&tau, &(start, n)))| {
+            let bus_forms = (0..verifier::N_BUS_TREES).map(|s| bus.forms[s][t].scaled(pows[s]));
+            table_sumcheck::TableInput {
                 tau,
                 cols: &cols[start..start + n],
-                form: leaf::BusForm::sum(bus_forms.chain([identities])),
+                form: leaf::BusForm::sum(bus_forms),
             }
         })
         .collect()
@@ -158,7 +148,7 @@ fn airs<'a>(
 /// The KECCAK table's claims on its output and input words at its point, as the Keccak reduction's claims on the
 /// permutation's output and on the committed block (`verifier`'s `keccak_claims`): an `eq` table over
 /// [`verifier::KECCAK_WORD_BITS`] challenges weighs the words.
-fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
+fn keccak_output_claim(ps: &mut ProverState, table_claims: &[table_sumcheck::Claims]) -> keccak_gkr::OutputClaim {
     use verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
     let claims = &table_claims[verifier::layout::OP_KECCAK];
     let weights = primitives::multilinear::eq_table(&ps.sample_vec(verifier::KECCAK_WORD_BITS));
@@ -279,17 +269,11 @@ fn prove_execution(
                 &mut ps,
             )
         });
-        let table_claims = crate::stage!("Prove constraints", || {
-            // One sumcheck for every table (§constraints).
-            // The eq point is the bus GKR's ζ, not a fresh one: that is what lets the
-            // batch settle the bus forms alongside the constraints.
-            let verifier_tables = verifier::layout::tables();
+        let table_claims = crate::stage!("Table sumcheck", || {
+            // One sumcheck for every table (§sec:air), at the bus GKR's ζ, whose leaf
+            // claims give its target.
             let xi = ps.sample();
-            constraints::prove(
-                &airs(&l.taus, &bus, &cols, &spans, &verifier_tables, xi),
-                &bus.point,
-                &mut ps,
-            )
+            table_sumcheck::prove(&table_inputs(&l.taus, &bus, &cols, &spans, xi), &bus.point, &mut ps)
         });
         (bus, table_claims)
     };
@@ -339,7 +323,7 @@ fn prove_execution(
 fn finish_claims(
     l: &Layout,
     bus_claims: Vec<ColumnClaim>,
-    table_claims: &[constraints::Claims],
+    table_claims: &[table_sumcheck::Claims],
     r_pi: F192,
     public_input: [F192; 2],
 ) -> Vec<pcs::StackClaim> {

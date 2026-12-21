@@ -73,14 +73,14 @@ theorem termFront_of_vs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : 
   have hbusL : F.bus.point.length = VerifySub.busDepth (Tables.layoutOf bytecode F.logMem F.rowsN) :=
     Value.gen_pow_inj (by have := VerifySub.mem_size_le hκ L hbpR; omega)
       (by have := F.hdep34; omega)
-      (hgmu.symm.trans F.h313)
+      (hgmu.symm.trans F.h316)
   have hst := F.hst30
   rw [VerifySub.layoutOf_stackLog hbl, VerifySub.placementsOf_snd] at hst
   simp only [termArgsV, List.map_cons, List.map_nil, TermFront]
   exact ⟨F.logMem, Tables.tableHeightsOf F.rowsN, Tables.layoutOf bytecode F.logMem F.rowsN, F.bus,
     F.claims,
-    hHL, F.hh31, F.hm30, rfl, rfl, by rw [hbusL]; have := F.hdep34; omega, F.hkb, F.h120, F.h704, F.hP, F.hKB,
-    le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst30, F.h336⟩
+    hHL, F.hh31, F.hm30, rfl, rfl, by rw [hbusL]; have := F.hdep34; omega, F.hkb, F.h120, F.h707, F.hP, F.hKB,
+    le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst30, F.h339⟩
 
 variable {r : Ref}
 

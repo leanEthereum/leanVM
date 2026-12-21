@@ -7,6 +7,8 @@
 
 module
 
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Tables.VtC.APSec
 
 /-!
@@ -66,12 +68,12 @@ namespace VtHonest
 variable (H : VtHonest) (B : VtBases)
 
 /-- **The own buffers' words but the records' do not depend on the records' pointers.** -/
-theorem ownW_getElem?_ne (tr tr' : ℕ → E) {j : ℕ} (hj : j ≠ 125) : (H.ownW B tr)[j]? = (H.ownW B tr')[j]? := by
+theorem ownW_getElem?_ne (tr tr' : ℕ → E) {j : ℕ} (hj : j ≠ 126) : (H.ownW B tr)[j]? = (H.ownW B tr')[j]? := by
   unfold VtHonest.ownW
   exact getElem?_append4 _ _ _ _ _ _ (by simp [VtHonest.shW_length]; omega)
 
 /-- **The last four own buffers' words**: the records, the running products, the challenges, `zc_peq`. -/
-theorem ownW_getD_tail (tr : ℕ → E) (i : ℕ) : (H.ownW B tr).getD (125 + i) [] =
+theorem ownW_getD_tail (tr : ℕ → E) (i : ℕ) : (H.ownW B tr).getD (126 + i) [] =
     [(zcRoundsW tr H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++ List.replicate (105 - 3 * (H.n + 1)) 0,
       (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
       (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0,
@@ -82,36 +84,36 @@ theorem ownW_getD_tail (tr : ℕ → E) (i : ℕ) : (H.ownW B tr).getD (125 + i)
 
 variable {cert : FnId → V → ℕ} {fs : FnId → ℕ} {fp : ℕ} {fps : List ℕ}
 
-theorem ownF_length : (H.ownF B cert fs fp fps).length = 129 := H.ownW_length B _
+theorem ownF_length : (H.ownF B cert fs fp fps).length = 130 := H.ownW_length B _
 
 /-- **Own buffer `j`** in the own buffers' layout. -/
-theorem ownF_mem {j : ℕ} (hj : j < 129) :
+theorem ownF_mem {j : ℕ} (hj : j < 130) :
     (H.ownJ fs fp j, (H.ownF B cert fs fp fps).getD j []) ∈
       bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := by
   have hl := H.ownF_length B (cert := cert) (fs := fs) (fp := fp) (fps := fps)
-  have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = 129 := by
+  have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = 130 := by
     rw [length_bases, H.sizes_length]
   rw [bufL, VtHonest.ownJ, VtHonest.ownAt, List.getD_eq_getElem _ _ (by omega),
     List.getD_eq_getElem _ _ (by omega)]
   exact List.mem_iff_getElem.mpr ⟨j, by simp [hl, hb, hj], by simp⟩
 
 /-- Own buffer `j`, not the records, holds its honest words. -/
-theorem ownF_getD_ne {j : ℕ} (hj : j ≠ 125) : (H.ownF B cert fs fp fps).getD j [] = H.ownW0 B j := by
-  have := congrArg (fun o ↦ Option.getD o []) (H.ownW_getElem?_ne B (vtTr fs cert fp (fps.getD 125 0)) (fun _ ↦ 0) hj)
+theorem ownF_getD_ne {j : ℕ} (hj : j ≠ 126) : (H.ownF B cert fs fp fps).getD j [] = H.ownW0 B j := by
+  have := congrArg (fun o ↦ Option.getD o []) (H.ownW_getElem?_ne B (vtTr fs cert fp (fps.getD 126 0)) (fun _ ↦ 0) hj)
   simp only [← List.getD_eq_getElem?_getD] at this
   exact this
 
 /-- The records' buffer. -/
-theorem ownF_125 : (H.ownF B cert fs fp fps).getD 125 [] =
-    (zcRoundsW (vtTr fs cert fp (fps.getD 125 0)) H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
+theorem ownF_126 : (H.ownF B cert fs fp fps).getD 126 [] =
+    (zcRoundsW (vtTr fs cert fp (fps.getD 126 0)) H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
       List.replicate (105 - 3 * (H.n + 1)) 0 :=
   H.ownW_getD_tail B _ 0
 
-theorem ownF_126 : (H.ownF B cert fs fp fps).getD 126 [] =
+theorem ownF_127 : (H.ownF B cert fs fp fps).getD 127 [] =
     (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0 :=
   H.ownW_getD_tail B _ 1
 
-theorem ownF_127 : (H.ownF B cert fs fp fps).getD 127 [] =
+theorem ownF_128 : (H.ownF B cert fs fp fps).getD 128 [] =
     (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0 :=
   H.ownW_getD_tail B _ 2
 
@@ -136,14 +138,14 @@ theorem linP_sub {q : ℕ × List E} (hq : q ∈ H.linP B fs S₀ fp) :
 /-- **`eq_prefix_chain_rev`'s words** are the caller's buffers or own buffers. -/
 theorem epcL_sub {q : ℕ × List E} (hq : q ∈ H.epcL B fs fp) :
     q ∈ H.linLAt B S₀ ∨ q ∈ bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := by
-  have own : ∀ j < 129, j ≠ 125 → (H.ownJ fs fp j, H.ownW0 B j) ∈
+  have own : ∀ j < 130, j ≠ 126 → (H.ownJ fs fp j, H.ownW0 B j) ∈
       bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := fun j hj h ↦ by
     rw [← H.ownF_getD_ne B h]; exact H.ownF_mem B hj
   simp only [VtHonest.epcL, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl
-  · exact Or.inr (own 128 (by norm_num) (by norm_num))
+  · exact Or.inr (own 129 (by norm_num) (by norm_num))
   · exact Or.inl (by simp [VtHonest.linLAt, VtHonest.linL])
-  · exact Or.inr (own 127 (by norm_num) (by norm_num))
+  · exact Or.inr (own 128 (by norm_num) (by norm_num))
   · have e : H.ownW0 B 16 = H.point.map (1 + ·) := H.ownW0_mid B (k := 0) (by norm_num)
     have := own 16 (by norm_num) (by norm_num)
     rw [e] at this
@@ -208,60 +210,60 @@ theorem recsW_zero {tr : ℕ → E} {S0 : KeccakState} {cl0 cur0 : E} {xs : List
     recsW tr S0 cl0 cur0 xs 0 n = zcRoundsW tr S0 cl0 cur0 xs n := by
   simp [recsW, zcRoundsW]
 
-/-- **The rounds loop's words**, its first record's state the run of `.n 2394`, its frames from `fpL`. -/
-theorem vt_loopLin (h : H.Ok) (hn : H.n < 31) {rd : Reader} {fpL : ℕ} (hp : fps.getD 125 0 = fpL)
+/-- **The rounds loop's words**, its first record's state the run of `.n (val% «verify_tables» "nxt[0]@3")`, its frames from `fpL`. -/
+theorem vt_loopLin (h : H.Ok) (hn : H.n < 31) {rd : Reader} {fpL : ℕ} (hp : fps.getD 126 0 = fpL)
     (hlin : MemL rd (H.linLAt B S₀)) (hfr : MemL rd (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp))
     (hown : MemL rd (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps))) :
-    MemL rd (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp 125) (B.cur + 15) (H.ownJ fs fp 127)
-      (H.ownJ fs fp 126) 0 (vtRunAt cert 2394 fp) fpL) := by
-  have own := fun {j : ℕ} (hj : j < 129) ↦ hown _ (H.ownF_mem B (cert := cert) (fp := fp) (fps := fps) hj)
+    MemL rd (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp 126) (B.cur + 15) (H.ownJ fs fp 128)
+      (H.ownJ fs fp 127) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp) fpL) := by
+  have own := fun {j : ℕ} (hj : j < 130) ↦ hown _ (H.ownF_mem B (cert := cert) (fp := fp) (fps := fps) hj)
   intro q hq
   simp only [l10Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl
-  · have r := own (j := 125) (by norm_num)
-    rw [H.ownF_125 B, hp, List.take_of_length_le (by rw [zcRoundsW_len]; omega)] at r
+  · have r := own (j := 126) (by norm_num)
+    rw [H.ownF_126 B, hp, List.take_of_length_le (by rw [zcRoundsW_len]; omega)] at r
     have r := readsAt_left r
     rw [recsW_zero]
     exact r
   · exact hfr _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
   · exact H.vt_cur_rounds B h hlin
+  · have r := own (j := 128) (by norm_num)
+    rw [H.ownF_128 B, List.take_of_length_le (by rw [zcRkW_len]; omega)] at r
+    exact readsAt_left r
   · have r := own (j := 127) (by norm_num)
-    rw [H.ownF_127 B, List.take_of_length_le (by rw [zcRkW_len]; omega)] at r
-    exact readsAt_left r
-  · have r := own (j := 126) (by norm_num)
-    rw [H.ownF_126 B, List.take_of_length_le (by rw [zcCprodW_len]; omega)] at r
+    rw [H.ownF_127 B, List.take_of_length_le (by rw [zcCprodW_len]; omega)] at r
     exact readsAt_left r
 
-theorem ownF_len125 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 125 []).length = 105 := by
-  rw [H.ownF_125 B, List.length_append, List.length_take, List.length_replicate, zcRoundsW_len]; omega
+theorem ownF_len126 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 126 []).length = 105 := by
+  rw [H.ownF_126 B, List.length_append, List.length_take, List.length_replicate, zcRoundsW_len]; omega
 
-theorem ownF_len126 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 126 []).length = 35 := by
-  rw [H.ownF_126 B, List.length_append, List.length_take, List.length_replicate, zcCprodW_len]; omega
+theorem ownF_len127 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 127 []).length = 35 := by
+  rw [H.ownF_127 B, List.length_append, List.length_take, List.length_replicate, zcCprodW_len]; omega
 
-theorem ownF_len127 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 127 []).length = 34 := by
-  rw [H.ownF_127 B, List.length_append, List.length_take, List.length_replicate, zcRkW_len]; omega
+theorem ownF_len128 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 128 []).length = 34 := by
+  rw [H.ownF_128 B, List.length_append, List.length_take, List.length_replicate, zcRkW_len]; omega
 
 /-- **The rounds loop's words lie** in the caller's buffers, the frame runs or the own buffers. -/
 theorem vt_loopLin_region (h : H.Ok) (hn : H.n < 31) {fpL i : ℕ}
-    (hi : RegionL (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp 125) (B.cur + 15) (H.ownJ fs fp 127)
-      (H.ownJ fs fp 126) 0 (vtRunAt cert 2394 fp) fpL) i) :
+    (hi : RegionL (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp 126) (B.cur + 15) (H.ownJ fs fp 128)
+      (H.ownJ fs fp 127) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp) fpL) i) :
     RegionL (H.linLAt B S₀) i ∨ RegionL (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) i ∨
       RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i := by
   obtain ⟨q, hq, h1, h2⟩ := hi
   simp only [l10Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2
-  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 125) (by norm_num)) le_rfl ?_ h1 h2))
+  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 126) (by norm_num)) le_rfl ?_ h1 h2))
     dsimp only
-    rw [H.ownF_len125 B hn, recsW_zero, zcRoundsW_len]; omega
+    rw [H.ownF_len126 B hn, recsW_zero, zcRoundsW_len]; omega
   · exact Or.inr (Or.inl (regionL_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _
       (List.mem_singleton_self _))) h1 h2))
   · exact Or.inl (H.cur_region B h (j := 15) (m := H.xsR.length) (le_of_eq (by rw [h.hxR])) (by omega) (by omega))
+  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 128) (by norm_num)) le_rfl ?_ h1 h2))
+    dsimp only
+    rw [H.ownF_len128 B hn, zcRkW_len]; omega
   · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 127) (by norm_num)) le_rfl ?_ h1 h2))
     dsimp only
-    rw [H.ownF_len127 B hn, zcRkW_len]; omega
-  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 126) (by norm_num)) le_rfl ?_ h1 h2))
-    dsimp only
-    rw [H.ownF_len126 B hn, zcCprodW_len]; omega
+    rw [H.ownF_len127 B hn, zcCprodW_len]; omega
 
 end VtHonest
 
@@ -274,11 +276,11 @@ def notDispB : Stmt → Bool
 
 /-- **The five last calls**, none a dispatch. -/
 theorem vtPreB_callS : vtPreB.filterMap Main.Stmt.callS = [
-      (none, fn_idx% «plain_round», [.n 1647, .n 1649, .n 1646], [.n 1650, .n 1651, .n 1652, .n 1653]),
-      (none, fn_idx% «plain_round», [.n 1650, .n 1651, .n 1652], [.n 1654, .n 1655, .n 1656, .n 1657]),
-      (none, fn_idx% «plain_round», [.n 1654, .n 1655, .n 1656], [.n 1658, .n 1659, .n 1660, .n 1661]),
-      (some (.n 2428), fn_idx% «verify_tables_loop0», [.n 2429, .n 2341, .n 2420, .n 2426, .n 2421], []),
-      (none, fn_idx% «eq_prefix_chain_rev», [.n 2436, .n 12, .n 2426, .n 766, .n 2341], [])] ∧
+      (none, fn_idx% «plain_round», [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")], [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")]),
+      (none, fn_idx% «plain_round», [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")], [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")]),
+      (none, fn_idx% «plain_round», [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")], [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")]),
+      (some (.n (val% «verify_tables» "s66#1")), fn_idx% «verify_tables_loop0», [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")], []),
+      (none, fn_idx% «eq_prefix_chain_rev», [.n (val% «verify_tables» "zc_peq"), .n 12, .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")], [])] ∧
     vtPreB.all notDispB = true := by
   rw [vtPreB]; decide +kernel
 
@@ -294,12 +296,12 @@ theorem filterMap_callSF_notDisp {σ : Val} : ∀ {l : List Stmt}, l.all notDisp
 
 /-- **The five last frames.** -/
 theorem vtPreB_calls (σ : Val) : flatCalls vtPreB σ = [
-      ⟨fn_idx% «plain_round», [.n 1647, .n 1649, .n 1646], [.n 1650, .n 1651, .n 1652, .n 1653], true⟩,
-      ⟨fn_idx% «plain_round», [.n 1650, .n 1651, .n 1652], [.n 1654, .n 1655, .n 1656, .n 1657], true⟩,
-      ⟨fn_idx% «plain_round», [.n 1654, .n 1655, .n 1656], [.n 1658, .n 1659, .n 1660, .n 1661], true⟩,
-      ⟨fn_idx% «verify_tables_loop0», [.n 2429, .n 2341, .n 2420, .n 2426, .n 2421], [],
-        decide (σ (.n 2428) ≠ 0)⟩,
-      ⟨fn_idx% «eq_prefix_chain_rev», [.n 2436, .n 12, .n 2426, .n 766, .n 2341], [], true⟩] := by
+      ⟨fn_idx% «plain_round», [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")], [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")], true⟩,
+      ⟨fn_idx% «plain_round», [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")], [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")], true⟩,
+      ⟨fn_idx% «plain_round», [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")], [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")], true⟩,
+      ⟨fn_idx% «verify_tables_loop0», [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")], [],
+        decide (σ (.n (val% «verify_tables» "s66#1")) ≠ 0)⟩,
+      ⟨fn_idx% «eq_prefix_chain_rev», [.n (val% «verify_tables» "zc_peq"), .n 12, .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")], [], true⟩] := by
   rw [flatCalls, filterMap_callSF_notDisp vtPreB_callS.2, vtPreB_callS.1]
   rfl
 
@@ -317,15 +319,15 @@ theorem vtPreB_mem {f : FnId} {a r : List V} (h : (none, f, a, r) ∈ vtPreB.fil
 
 /-- **The tail rounds' returns are the oracle's.** -/
 theorem vt_tail_rets {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {c : ℕ} (hc : c < 12) :
-    vtσ rd w args (.n (1650 + c)) = w (1650 + c) := by
+    vtσ rd w args (.n ((val% «verify_tables» "bfs0@1") + c)) = w ((val% «verify_tables» "bfs0@1") + c) := by
   have g0 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
-    (a := [.n 1647, .n 1649, .n 1646]) (r := [.n 1650, .n 1651, .n 1652, .n 1653])
+    (a := [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")]) (r := [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")])
     (by rw [vtPreB_callS.1]; simp))
   have g1 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
-    (a := [.n 1650, .n 1651, .n 1652]) (r := [.n 1654, .n 1655, .n 1656, .n 1657])
+    (a := [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")]) (r := [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")])
     (by rw [vtPreB_callS.1]; simp))
   have g2 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
-    (a := [.n 1654, .n 1655, .n 1656]) (r := [.n 1658, .n 1659, .n 1660, .n 1661])
+    (a := [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")]) (r := [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")])
     (by rw [vtPreB_callS.1]; simp))
   rcases (show c < 4 ∨ (4 ≤ c ∧ c < 8) ∨ 8 ≤ c by omega) with hk | hk | hk
   · exact g0 _ (by interval_cases c <;> simp)

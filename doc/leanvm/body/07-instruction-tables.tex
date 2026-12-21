@@ -1,14 +1,13 @@
 % !TeX root = ../drafts/07-instruction-tables.tex
 \section{The instruction tables}\label{sec:tables}
 
-Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \dots}$ for the pair \pull\ $\tup{\sep,\addr,\cnt,\val_0,\val_1, \dots }$, \push\ $\tup{\sep,\addr,\gen\cdot\cnt,\val_0,\val_1, \dots}$: every flush below but the state's.
+Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \dots}$ for the pair \pull\ $\tup{\sep,\addr,\cnt,\val_0,\val_1, \dots }$, \push\ $\tup{\sep,\addr,\gen\cdot\cnt,\val_0,\val_1, \dots}$: every flush below but the state's and the constraints'.
 
 \subsection{\texttt{XOR}}\label{sec:tab-xor}
 
 \texttt{XOR}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A}+\loc{o_B}$, the $192$-bit field sum (in $\E$).
 \begin{itemize}
 \item \textbf{Columns:} $\pc,\fp$; operands $o_A,o_B,o_C$; the two read values $(v_{A,i})_{i\in\{0,1,2\}}$ and $(v_{B,i})_{i\in\{0,1,2\}}$; memory counts $r_A,r_B,r_C$; bytecode count $r_{\mathrm{bc}}$.
-\item \textbf{Constraints:} none.
 \item \textbf{Flushes:}
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
@@ -26,7 +25,6 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
 \texttt{MUL\_NATIVE}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A} \cdot \loc{o_B}$, the $192$-bit field multiplication (in $\E$).
 \begin{itemize}
 \item \textbf{Columns:} $\pc,\fp$; operands $o_A,o_B,o_C$; the two read values $(v_{A,i})_{i\in\{0,1,2\}}$ and $(v_{B,i})_{i\in\{0,1,2\}}$; memory counts $r_A,r_B,r_C$; bytecode count $r_{\mathrm{bc}}$.
-\item \textbf{Constraints:} none.
 \item \textbf{Flushes:}
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
@@ -54,7 +52,6 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
 \texttt{SET\_CONSTANT}\ $[o,k_0,k_1,k_2]$ asserts $\loc{o}=k_0+k_1y+k_2y^2$.
 \begin{itemize}
 \item \textbf{Columns:} $\pc,\fp$; operand $o$; immediate $(k_i)_{i\in\{0,1,2\}}$; memory count $r$; bytecode count $r_{\mathrm{bc}}$.
-\item \textbf{Constraints:} none.
 \item \textbf{Flushes:}
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
@@ -74,7 +71,6 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
 The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\ref{sec:vm}): the local cell $v_3$, the return address $\gen^{2}\cdot\pc$, or the frame pointer $\fp$. The mode is two boolean flags $(f_{\pc},f_{\fp})$: $(0,0)$ for $\texttt{deref\_cell}[o_3]$, $(1,0)$ for $\texttt{deref\_pc}$, $(0,1)$ for $\texttt{deref\_fp}$.
 \begin{itemize}
 \item \textbf{Columns:} $\pc,\fp$; operands $o_1,o_2,o_3$; flags $f_{\pc},f_{\fp}$; pointer $p$ (a single $\K$-limb); the local value $(v_{3,i})_{i\in\{0,1,2\}}$; memory counts $r_1,r_2,r_3$; bytecode count $r_{\mathrm{bc}}$.
-\item \textbf{Constraints:} none.
 \item \textbf{Flushes:}
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
@@ -91,11 +87,10 @@ The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\r
 
 \subsection{\texttt{JUMP}}\label{sec:tab-jump}
 
-\texttt{JUMP}\ $[o_c,o_d,o_f]$ performs a conditional jump on whether the condition $v_{\mathrm{cond}}=\loc{o_c}$ is nonzero. It transfers to $\pc\gets v_{\pc} = \loc{o_d}$, $\fp\gets v_{\fp} = \loc{o_f}$ when $v_{\mathrm{cond}}\neq0$, and defaults to $\pc\gets\gen\cdot\pc$, $\fp\gets\fp$ otherwise. $v_{\mathrm{cond}}, v_{\fp}, v_{\pc}$ must be $\K$-valued. The branch is taken according to a boolean indicator column $b=[\,v_{\mathrm{cond}}\neq0\,]$, certified by a prover-supplied inverse $w$ and 2 constraints:
+\texttt{JUMP}\ $[o_c,o_d,o_f]$ performs a conditional jump on whether the condition $v_{\mathrm{cond}}=\loc{o_c}$ is nonzero. It transfers to $\pc\gets v_{\pc} = \loc{o_d}$, $\fp\gets v_{\fp} = \loc{o_f}$ when $v_{\mathrm{cond}}\neq0$, and defaults to $\pc\gets\gen\cdot\pc$, $\fp\gets\fp$ otherwise. $v_{\mathrm{cond}}, v_{\fp}, v_{\pc}$ must be $\K$-valued. The branch follows a boolean indicator column $b=[\,v_{\mathrm{cond}}\neq0\,]$, pinned through a prover-supplied inverse $w$ by the two constraints below (\S\ref{sec:constraints}): $v_{\mathrm{cond}}\neq0$ gives $b=1$ by the second, and $v_{\mathrm{cond}}=0$ gives $b=0$ by the first.
 
 \begin{itemize}
 \item \textbf{Columns:} $\pc,\fp$; operands $o_c,o_d,o_f$; the condition $v_{\mathrm{cond}}$, the destination $v_{\pc}$ and the frame $v_{\fp}$; memory counts $r_c,r_d,r_f$; bytecode count $r_{\mathrm{bc}}$; inverse $w$ (honest prover sets $w = v_{\mathrm{cond}}^{-1}$ if $v_{\mathrm{cond}}\neq0$, otherwise $w=0$); boolean indicator $b$.
-\item \textbf{Constraints:}  $b=v_{\mathrm{cond}}\cdot w$ and $v_{\mathrm{cond}}\,(b+1)=0$
 \item \textbf{Flushes:}
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},b\,v_{\pc}+b\,(\gen\cdot\pc)+\gen\cdot\pc,\;b\,v_{\fp}+b\,\fp+\fp}$.
@@ -106,12 +101,13 @@ The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\r
       &\rdf{\dsep{MEM},\fp\cdot o_d,r_d,v_{\pc},0,0},\\
       &\rdf{\dsep{MEM},\fp\cdot o_f,r_f,v_{\fp},0,0}.
     \end{align*}
+  \item \textbf{Constraints:} \push\ $\tup{\dsep{CONS},\;b+v_{\mathrm{cond}}\,w,\;v_{\mathrm{cond}}\,(b+1)}$, \pull\ $\tup{\dsep{CONS},0,0}$.
   \end{itemize}
 \end{itemize}
 
 \subsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. The \emph{window} $\kwin{s} \in \K$ has for byte $b<8$ the output's byte $s+b$ if $0\le s+b<20$, and zero otherwise; the input window $\kiwin{s} \in \K$ has for byte $b<8$ the input's byte $s+b$. For $y \in \K$ and $0\le b\le8$, $\mathrm{lo}_b(y)=y\bmod x^{8b}$ is its low $b$ bytes and $\mathrm{hi}_b(y)=y+\mathrm{lo}_{8-b}(y)$ its high $b$ bytes, in place.
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. The \emph{window} $\kwin{s} \in \K$ has for byte $b<8$ the output's byte $s+b$ if $0\le s+b<20$, and zero otherwise; the input window $\kiwin{s} \in \K$ has for byte $b<8$ the input's byte $s+b$. For $y \in \K$ and $0\le b\le8$, $\mathrm{lo}_b(y)=y\bmod x^{8b}$ is its low $b$ bytes and $\mathrm{hi}_b(y)=y+\mathrm{lo}_{8-b}(y)$ its high $b$ bytes, in place.
 
 The table has $137$ columns: $74$ are committed and the remaining $63$ are virtual (not committed, but with a protocol to reduce evaluation claims on them to evaluation claims on some committed columns):
 
@@ -147,8 +143,9 @@ Virtual columns:
 \]
 with $\mathrm{lo}_b=\mathrm{hi}_b=0$ for $b\le0$: the value's $20$ bytes at byte $o$, the other bytes taken from $\mathit{fill}_b$ (a whole limb below the value), $\mathit{part}_b$ (the bytes below the value of the limb it starts in), $\mathit{part}_a$ (the bytes past the value of the limb it ends in) and $\mathit{fill}_a$ (a whole limb past the value).
 
+Each flag is a bit of $F$, which the bytecode read binds.
+
 \begin{itemize}
-\item \textbf{Constraints:} none. Each flag is a bit of $F$, which the bytecode read binds.
 \item \textbf{Flushes:} $32$ a side.
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.

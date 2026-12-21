@@ -220,7 +220,7 @@ variable (H : VtHonest) (B : VtBases)
 
 /-- **What the prefix reads**: the caller's buffers and the own buffers but the round records. -/
 noncomputable def linP (fs : FnId → ℕ) (S₀ : KeccakState) (fp : ℕ) : Main.Layout :=
-  H.linLAt B S₀ ++ (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownW B (fun _ ↦ 0))).eraseIdx 125
+  H.linLAt B S₀ ++ (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownW B (fun _ ↦ 0))).eraseIdx 126
 
 /-- **The prefix's valuation at frame pointer `fp`**, on some memory holding what it reads. -/
 noncomputable def σS (cert : FnId → V → ℕ) (fs : FnId → ℕ) (κ : ℕ) (S₀ : KeccakState) (fp : ℕ) : Val := by

@@ -1059,15 +1059,14 @@ end
 * `polyEval_formPoly`: a polynomial with each column a line in `X` is the polynomial `formPoly`
   computes; `length_formPoly`: of at most three coefficients when its monomials have at most two
   columns.
-* `evaluate_rowTerms`: a table's batched polynomial is the verifier's constraints and forms
-  (`consPart`, `formPart`).
+* `evaluate_tableForms`: a table's batched polynomial is the verifier's forms (`formPart`).
 -/
 
 section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete Finset
 open LeanVM.Protocol.EndToEnd (boolPoint)
-open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
+open LeanVM.Protocol.EndToEnd.Complete (formPart FormsDeg2
   multilinearEval_boolPoint_getD)
 
 /-! ### Arrays -/
@@ -1278,46 +1277,22 @@ theorem evaluate_formTerms : ∀ (fp : List E) (forms : List Form) (col : ℕ �
     simp only [Form.evaluate, sumE_eq]
     exact sum_scaled w col f.terms
 
-/-- `JUMP`'s batched constraints. -/
-theorem evaluate_jumpTerms (cp : List E) (hcp : 2 ≤ cp.length) (ev : List E) :
-    (Form.mk (jumpTerms cp)).evaluate (ev.getD · 0) = dot (cp.take 2) (jumpConstraints ev) := by
-  obtain ⟨a, b, rest, rfl⟩ : ∃ a b rest, cp = a :: b :: rest := by
-    match cp, hcp with
-    | a :: b :: rest, _ => exact ⟨a, b, rest, rfl⟩
-  simp [jumpTerms, jumpConstraints, Form.evaluate, sumE_eq, dot_cons]
-  ring
-
-/-- **A table's polynomial** is the verifier's constraints and forms. -/
-theorem evaluate_rowTerms (cp fp : List E) (hcp : 2 ≤ cp.length) (bus : BusResult) (t : Fin 6)
-    (ev : List E) :
-    (Form.mk (rowTerms cp fp bus.forms t)).evaluate (ev.getD · 0) =
-      consPart cp t ev + formPart fp bus t ev := by
-  rw [rowTerms, evaluate_append, evaluate_formTerms, consPart, formPart]
-  by_cases ht : t = 4
-  · subst ht
-    rw [ite_eq_left (show ((4 : Fin 6) : ℕ) = 4 from rfl), ite_eq_left (rfl : (4 : Fin 6) = 4),
-      evaluate_jumpTerms cp (by omega)]
-  · have ht' : (t : ℕ) ≠ 4 := fun h ↦ ht (Fin.ext h)
-    rw [ite_eq_right ht', ite_eq_right ht]
-    simp [Form.evaluate, sumE_eq]
+/-- **A table's polynomial** is the verifier's forms. -/
+theorem evaluate_tableForms (fp : List E) (bus : BusResult) (t : Fin 6) (ev : List E) :
+    (Form.mk (formTerms fp (bus.forms.getD t []))).evaluate (ev.getD · 0) = formPart fp bus t ev :=
+  evaluate_formTerms _ _ _
 
 /-- Every monomial of a table's polynomial has at most two columns. -/
-theorem rowTerms_deg (cp fp : List E) (forms : List (List Form)) (t : ℕ) (hd : FormsDeg2 forms) :
-    ∀ term ∈ rowTerms cp fp forms t, term.1.length ≤ 2 := by
+theorem formTerms_deg (fp : List E) (forms : List (List Form)) (t : ℕ) (hd : FormsDeg2 forms) :
+    ∀ term ∈ formTerms fp (forms.getD t []), term.1.length ≤ 2 := by
   intro term h
-  simp only [rowTerms, List.mem_append] at h
-  rcases h with h | h
-  · split at h
-    · simp only [jumpTerms, List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl | rfl | rfl <;> simp
-    · simp at h
-  · simp only [formTerms, List.mem_flatMap, List.mem_map] at h
-    obtain ⟨⟨w, f⟩, hwf, ⟨m, c⟩, hmc, rfl⟩ := h
-    have hf : f ∈ forms.getD t [] := (List.of_mem_zip hwf).2
-    obtain ⟨side, hside, hfs⟩ := List.getElem_of_mem hf
-    refine hd t side (m, c) ?_
-    rw [List.getD_eq_getElem _ _ hside, hfs]
-    exact hmc
+  simp only [formTerms, List.mem_flatMap, List.mem_map] at h
+  obtain ⟨⟨w, f⟩, hwf, ⟨m, c⟩, hmc, rfl⟩ := h
+  have hf : f ∈ forms.getD t [] := (List.of_mem_zip hwf).2
+  obtain ⟨side, hside, hfs⟩ := List.getElem_of_mem hf
+  refine hd t side (m, c) ?_
+  rw [List.getD_eq_getElem _ _ hside, hfs]
+  exact hmc
 
 end
 
@@ -1344,10 +1319,6 @@ open LeanVM.Protocol.EndToEnd.Complete
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : LeanVM.Protocol.Column (leanIsaμ prog s))
 
-/-- Table `t`'s constraints and forms at the evaluations `ev`. -/
-def rowPart (cp fp : List E) (bus : BusResult) (t : Fin 6) (ev : List E) : E :=
-  consPart cp t ev + formPart fp bus t ev
-
 /-- The product of table `t`'s weight's factors at the challenges `pre`, the last binding the
 lowest bound coordinate. -/
 def preWeight (bus : BusResult) (t : Fin 6) (pre : List E) : E :=
@@ -1356,9 +1327,9 @@ def preWeight (bus : BusResult) (t : Fin 6) (pre : List E) : E :=
 
 /-- Table `t`'s rows summed against the equality weights of the bus point's first `τ_t`
 coordinates. -/
-def waitSum (cp fp : List E) (bus : BusResult) (t : Fin 6) : E :=
+def waitSum (fp : List E) (bus : BusResult) (t : Fin 6) : E :=
   ∑ y : Fin (2 ^ s.τ t), eqEval (bus.point.take (s.τ t)) (boolPoint (s.τ t) y) *
-    rowPart cp fp bus t (rowEvals prog s q t y)
+    formPart fp bus t (rowEvals prog s q t y)
 
 /-- The weight of table `t` at `boolPoint m x ++ X :: pre.reverse`, split at the coordinate `m`
 `X` binds. -/
@@ -1397,15 +1368,15 @@ theorem weight_split (bus : BusResult) (t : Fin 6) (pre : List E) (hk : pre.leng
   ring
 
 /-- **The running claim, split table by table.** -/
-theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E)
+theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (fp : List E)
     (pre : List E) (hk : pre.length < nRounds s) (X : E) :
-    claimOf prog s q cp fp bus (pre ++ [X]) = ∑ t : Fin 6, preWeight s bus t pre *
-      (if s.τ t ≤ nRounds s - pre.length - 1 then X * waitSum prog s q cp fp bus t
+    claimOf prog s q fp bus (pre ++ [X]) = ∑ t : Fin 6, preWeight s bus t pre *
+      (if s.τ t ≤ nRounds s - pre.length - 1 then X * waitSum prog s q fp bus t
       else (1 + bus.point.getD (nRounds s - pre.length - 1) 0 + X) *
         ∑ x ∈ range (2 ^ (nRounds s - pre.length - 1)),
           eqEval (bus.point.take (nRounds s - pre.length - 1))
               (boolPoint (nRounds s - pre.length - 1) x) *
-            rowPart cp fp bus t (evalsAt prog s q t
+            formPart fp bus t (evalsAt prog s q t
               (boolPoint (nRounds s - pre.length - 1) x ++ X :: pre.reverse))) := by
   rw [claimOf_snoc]
   simp only [summand_eq]
@@ -1423,15 +1394,14 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
       rw [List.take_append_of_le_length (by rw [LeanVM.Protocol.Whir.Complete.length_boolPoint]; exact hτ)]
     simp only [hwf, hev]
     have hsum : ∑ x ∈ range (2 ^ m), (∏ v ∈ range m, weightFactor bus.point (s.τ t) v
-        ((boolPoint m x).getD v 0)) * rowPart cp fp bus t (evalsAt prog s q t (boolPoint m x)) =
-        waitSum prog s q cp fp bus t := by
+        ((boolPoint m x).getD v 0)) * formPart fp bus t (evalsAt prog s q t (boolPoint m x)) =
+        waitSum prog s q fp bus t := by
       rw [sum_cube_weight bus.point hτ (hb.point_length t)
-        (fun r ↦ rowPart cp fp bus t (evalsAt prog s q t r))
+        (fun r ↦ formPart fp bus t (evalsAt prog s q t r))
         (fun r ↦ by simp only [evalsAt, List.take_take, min_self]), waitSum]
       simp only [evalsAt_boolPoint]
     rw [← hsum, mul_sum, mul_sum]
     refine sum_congr rfl fun x _ ↦ ?_
-    simp only [rowPart]
     ring
   · rw [ite_eq_right hτ]
     have hmτ : m < s.τ t := not_le.mp hτ
@@ -1450,7 +1420,6 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
     simp only [hwf, heq]
     rw [mul_sum, mul_sum]
     refine sum_congr rfl fun x _ ↦ ?_
-    simp only [rowPart]
     ring
 
 end
@@ -1564,16 +1533,16 @@ theorem getD_evalsAt (t : Fin 6) (r : List E) (i : ℕ) (hi : i < width (opIdx t
 variable {prog s q}
 
 /-- **The round's message** evaluates as the specification's running claim. -/
-theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E)
-    (hcp : 2 ≤ cp.length) (logs : List ℕ) (hlogs : logs = tableLogs s)
+theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (fp : List E)
+    (logs : List ℕ) (hlogs : logs = tableLogs s)
     (terms : Array (List (List ℕ × E)))
-    (hterms : ∀ t : Fin 6, terms.getD t [] = rowTerms cp fp bus.forms t) (sigma : Array E)
-    (hsigma : ∀ t : Fin 6, s.τ t < nRounds s → sigma.getD t 0 = waitSum prog s q cp fp bus t)
+    (hterms : ∀ t : Fin 6, terms.getD t [] = formTerms fp (bus.forms.getD t [])) (sigma : Array E)
+    (hsigma : ∀ t : Fin 6, s.τ t < nRounds s → sigma.getD t 0 = waitSum prog s q fp bus t)
     (pre : List E) (st : TableState) (hI : TInv prog s q bus pre st)
     (hk : pre.length < nRounds s) (X : E) :
     polyEval (tableRound bus.point logs terms sigma st) X =
-      claimOf prog s q cp fp bus (pre ++ [X]) := by
-  rw [polyEval_tableRound, claimOf_snoc_split prog s q hb cp fp pre hk X, Finset.sum_range]
+      claimOf prog s q fp bus (pre ++ [X]) := by
+  rw [polyEval_tableRound, claimOf_snoc_split prog s q hb fp pre hk X, Finset.sum_range]
   refine sum_congr rfl fun t _ ↦ ?_
   obtain ⟨_, hfree, hI⟩ := hI
   obtain ⟨hw, hsize, hcol⟩ := hI t
@@ -1594,8 +1563,7 @@ theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Lis
       simp only [List.length_take]
       omega
     rw [eqTable_getD (bus.point.take m) x (by rw [hlen]; exact hx'), hlen, eqEval_comm,
-      polyEval_formPoly, rowPart,
-      ← evaluate_rowTerms cp fp hcp bus t]
+      polyEval_formPoly, ← evaluate_tableForms fp bus t]
     refine congrArg (_ * ·) (congrArg (Form.evaluate _) (funext fun i ↦ ?_))
     by_cases hi : i < width (opIdx t)
     · rw [getD_evalsAt prog s q t _ i hi,
@@ -1743,15 +1711,9 @@ theorem finalEvals_eq (bus : BusResult) (pre : List E) (st : TableState)
 
 /-! ### The phase -/
 
-/-- The constraint powers have the two `JUMP` needs. -/
-theorem le_length_cpOf (xi : E) : 2 ≤ (cpOf xi).length := by
-  simp only [cpOf, List.length_take, powers, length_powersFrom]
-  have : (tables.map Table.nConstraints).sum = 2 := by decide +kernel
-  omega
-
 /-- The tables' batched polynomials. -/
 theorem tableTermsOf_getD (xi : E) (bus : BusResult) (t : Fin 6) :
-    (tableTermsOf xi bus).getD t [] = rowTerms (cpOf xi) (fpOf xi) bus.forms t := by
+    (tableTermsOf xi bus).getD t [] = formTerms (fpOf xi) (bus.forms.getD t []) := by
   rw [tableTermsOf, ofFn_getD _ t t.isLt _]
   rfl
 
@@ -1760,7 +1722,7 @@ theorem tableSigmas_getD (cols : Array (Array K))
     (hcols : ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray)
     {bus : BusResult} (hb : BusGood prog s q bus) (xi : E) (t : Fin 6) (ht : s.τ t < nRounds s) :
     (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)).getD t 0 =
-      waitSum prog s q (cpOf xi) (fpOf xi) bus t := by
+      waitSum prog s q (fpOf xi) bus t := by
   rw [tableSigmas, ofFn_getD _ t t.isLt _]
   simp only [getD_tableLogs, show (tableLogs s).foldl max 0 = nRounds s from rfl]
   rw [tableSigma, ite_eq_left ht]
@@ -1772,7 +1734,7 @@ theorem tableSigmas_getD (cols : Array (Array K))
     omega
   refine sum_congr rfl fun y _ ↦ ?_
   rw [eqTable_getD (bus.point.take (s.τ t)) y (by rw [hlen]; exact y.isLt), hlen, eqEval_comm,
-    rowPart, ← evaluate_rowTerms (cpOf xi) (fpOf xi) (le_length_cpOf xi) bus t]
+    ← evaluate_tableForms (fpOf xi) bus t]
   refine congrArg (_ * ·) (congrArg (Form.evaluate _) (funext fun i ↦ ?_))
   by_cases hi : i < width (opIdx t)
   · have hrow : (rowEvals prog s q t y).getD i 0 = ofK (rowCell prog s q t y ⟨i, hi⟩) := by
@@ -1819,22 +1781,22 @@ theorem corr_tableFast (cols : Array (Array K))
         ⟨tableInit cols, Array.replicate 6 1, nRounds s⟩).bind fun r ↦
       Script.sendList (tableEvals r.2))
     (Script.sampleE.bind fun xi ↦
-      (hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
+      (hSumcheck 4 (claimOf prog s q (fpOf xi) bus) (List.replicate (nRounds s) none)
         []).bind fun r ↦
       (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
         .ret (bus.claims ++
-          (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2))
+          (termsPure (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 []).2))
   have key : ∀ xi : E, Corr (fun _ _ ↦ True)
       ((sumcheckBy (tableRound bus.point (tableLogs s) (tableTermsOf xi bus)
           (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)))
         (tableFold bus.point (tableLogs s)) (List.replicate (nRounds s) none)
         ⟨tableInit cols, Array.replicate 6 1, nRounds s⟩).bind fun r ↦
       Script.sendList (tableEvals r.2))
-      ((hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
+      ((hSumcheck 4 (claimOf prog s q (fpOf xi) bus) (List.replicate (nRounds s) none)
         []).bind fun r ↦
       (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
         .ret (bus.claims ++
-          (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0
+          (termsPure (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0
             []).2)) := by
     intro xi
     have h1 : (1 : ℕ) ≤ 4 := by norm_num
@@ -1844,11 +1806,11 @@ theorem corr_tableFast (cols : Array (Array K))
           (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)) st).length =
             4 ∧ ∀ x, polyEval (tableRound bus.point (tableLogs s) (tableTermsOf xi bus)
               (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)) st) x =
-                claimOf prog s q (cpOf xi) (fpOf xi) bus (pre ++ [x]) :=
+                claimOf prog s q (fpOf xi) bus (pre ++ [x]) :=
       fun pre st hI hk ↦ ⟨length_tableRound _ _ _ _ _ (fun t ht term hterm ↦
-        rowTerms_deg (cpOf xi) (fpOf xi) bus.forms t hb.forms_deg term
-          (by rwa [tableTermsOf_getD xi bus ⟨t, ht⟩] at hterm)), fun x ↦ tableRound_eq hb (cpOf xi)
-        (fpOf xi) (le_length_cpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
+        formTerms_deg (fpOf xi) bus.forms t hb.forms_deg term
+          (by rwa [tableTermsOf_getD xi bus ⟨t, ht⟩] at hterm)), fun x ↦ tableRound_eq hb
+        (fpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
         (tableSigmas_getD cols hcols hb xi) pre st hI hk x⟩
     have hfold : ∀ pre st c, TInv prog s q bus pre st → pre.length < nRounds s →
         TInv prog s q bus (pre ++ [c]) (tableFold bus.point (tableLogs s) st c) :=
@@ -1857,7 +1819,7 @@ theorem corr_tableFast (cols : Array (Array K))
     have hlen0 : ([] : List E).length + (List.replicate (nRounds s) (none : Option E)).length ≤
         nRounds s := by simp
     have hs := @corr_sumcheckBy_le TableState 4 h1 h2
-      (claimOf prog s q (cpOf xi) (fpOf xi) bus)
+      (claimOf prog s q (fpOf xi) bus)
       (tableRound bus.point (tableLogs s) (tableTermsOf xi bus)
         (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)))
       (tableFold bus.point (tableLogs s)) (TInv prog s q bus) (nRounds s)
@@ -1866,12 +1828,12 @@ theorem corr_tableFast (cols : Array (Array K))
     have hk : ∀ (a : List E × TableState) (b : List E × E),
         (a.1 = b.1 ∧ a.1.length = (List.replicate (nRounds s) (none : Option E)).length ∧
           TInv prog s q bus ([] ++ a.1) a.2 ∧
-          b.2 = claimOf prog s q (cpOf xi) (fpOf xi) bus ([] ++ b.1)) →
+          b.2 = claimOf prog s q (fpOf xi) bus ([] ++ b.1)) →
         Corr (fun _ _ ↦ True)
           (Script.sendList (tableEvals a.2))
           ((Script.sendList ((pairsAt prog s q bus b.1.reverse).flatMap (·.2))).bind fun _ ↦
-            .ret (bus.claims ++ (termsPure (cpOf xi) (fpOf xi) b.1.reverse
-              (pairsAt prog s q bus b.1.reverse) 0 0 []).2)) := by
+            .ret (bus.claims ++ (termsPure (fpOf xi) b.1.reverse
+              (pairsAt prog s q bus b.1.reverse) 0 []).2)) := by
       intro a b hab
       obtain ⟨h1, h2, h3, -⟩ := hab
       rw [← h1]

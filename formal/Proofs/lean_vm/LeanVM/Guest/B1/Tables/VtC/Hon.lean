@@ -49,7 +49,7 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
 /-- The pointers of `verify_tables`' stores (`vtSL_ptrs`). -/
 def vtStorePtrs : List ℕ :=
   [11, 15, 25, 26, 108, 112, 121, 131, 141, 151, 161, 171, 181, 191, 201, 211, 221, 231, 241, 251, 261, 271,
-    410, 414, 423, 433, 443, 453, 463, 473, 483, 493, 503, 513, 786, 2420, 2421]
+    411, 415, 424, 434, 444, 454, 464, 474, 484, 494, 504, 514, 787, 2432, 2433]
 
 theorem vtSL_ptrs : vtSL.all (ptrInB vtStorePtrs) = true := by decide +kernel
 
