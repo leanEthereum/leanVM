@@ -75,7 +75,7 @@
       "scope": "",
       "name": "fast",
       "manifestFile": "lake-manifest.json",
-      "inherited": true,
+      "inherited": false,
       "dir": "../fast",
       "copy": false,
       "configFile": "lakefile.toml"
