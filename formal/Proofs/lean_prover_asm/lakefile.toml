@@ -12,6 +12,7 @@ defaultTargets = [
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
   "ProverAsmModelLayout",
+  "ProverAsmModelWitness",
 ]
 
 [leanOptions]
