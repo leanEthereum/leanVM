@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.Sites.KeccakGkr
+public import ProverAsm.Runtime.Sites.Owner
 
 /-!
 # The dispatch sites of WHIR, the ring switch and the stacked opening (C10)
@@ -21,8 +22,8 @@ on words: `F192`'s addition, `Acc8`'s `^=` on a pair (`CommOp.prod`), `xor_accs`
 - A reduction over the chunks it writes (`map_reduce_chunks_mut`): `fold_and_msg_lsb`'s
   `accumulate_msg_chunks`.
 - Windows and strips that own scattered slots (`for_each_chunk`): the two passes of
-  `transpose_forward_ntt_sparse_ext`. Each slot has one owner (`mapOwner`), the window or the strip
-  that writes it (`stageOwner_iff`, `keptOwner_iff`).
+  `transpose_forward_ntt_sparse_ext`. Each slot has one owner (`Sites/Owner.lean`'s `ownerOf`), the
+  window or the strip that writes it (`stageOwner_iff`, `keptOwner_iff`).
 -/
 
 namespace ProverAsm.Runtime
@@ -44,58 +45,6 @@ theorem CommOp.pi {ι : Type} (h : CommOp op e) :
     CommOp (fun (a b : ι → β) i ↦ op (a i) (b i)) (fun _ ↦ e) :=
   ⟨fun _ _ _ ↦ funext fun _ ↦ h.assoc .., fun _ _ ↦ funext fun _ ↦ h.comm ..,
     fun _ ↦ funext fun _ ↦ h.e_op _⟩
-
-/-! ## Slots with one owner -/
-
-/-- A task that updates each slot it owns by `g j`, in place: slot `j` belongs to task `t` when
-`owner j = some t`, to no task when it is `none`. -/
-def mapOwner (owner : Nat → Option Nat) (g : Nat → β → β) (t : Nat) (v : Nat → β) : Nat → β :=
-  fun j ↦ if owner j = some t then g j (v j) else v j
-
-theorem mapOwner_comm (owner : Nat → Option Nat) (g : Nat → β → β) :
-    ∀ t t', t ≠ t' → ∀ v, mapOwner owner g t (mapOwner owner g t' v) =
-      mapOwner owner g t' (mapOwner owner g t v) := by
-  intro t t' htt v
-  funext j
-  simp only [mapOwner]
-  by_cases h : owner j = some t
-  · have h' : ¬ owner j = some t' := fun h' ↦ htt (Option.some.inj (h.symm.trans h'))
-    rw [ite_eq_left h, ite_eq_right h', ite_eq_right h', ite_eq_left h]
-  · rw [ite_eq_right h, ite_eq_right h]
-
-theorem mapOwner_prefix (owner : Nat → Option Nat) (g : Nat → β → β) :
-    ∀ (n : Nat) (v : Nat → β),
-      (List.range n).foldl (fun d t ↦ mapOwner owner g t d) v =
-        fun j ↦ if ∃ t, t < n ∧ owner j = some t then g j (v j) else v j
-  | 0, v => by funext j; simp
-  | n + 1, v => by
-    rw [List.range_succ, List.foldl_append, mapOwner_prefix owner g n v, List.foldl_cons,
-      List.foldl_nil]
-    funext j
-    simp only [mapOwner]
-    by_cases h : owner j = some n
-    · have hn : ¬ ∃ t, t < n ∧ owner j = some t := fun ⟨t, ht, h'⟩ ↦
-        absurd (Option.some.inj (h.symm.trans h')) (by omega)
-      rw [ite_eq_left h, ite_eq_right hn, ite_eq_left ⟨n, by omega, h⟩]
-    · have he : (∃ t, t < n + 1 ∧ owner j = some t) ↔ ∃ t, t < n ∧ owner j = some t :=
-        ⟨fun ⟨t, ht, h'⟩ ↦ ⟨t, by
-          rcases Nat.lt_succ_iff_lt_or_eq.mp ht with ht | rfl
-          · exact ht
-          · exact absurd h' h, h'⟩,
-          fun ⟨t, ht, h'⟩ ↦ ⟨t, by omega, h'⟩⟩
-      rw [ite_eq_right h]
-      by_cases h' : ∃ t, t < n ∧ owner j = some t
-      · rw [ite_eq_left h', ite_eq_left (he.mpr h')]
-      · rw [ite_eq_right h', ite_eq_right (fun h'' ↦ h' (he.mp h''))]
-
-/-- **Tasks that update the slots they own are deterministic**: every tiling of the `n` tasks
-among `T` workers, in every order that keeps each worker's claims in order, updates each slot that
-a task below `n` owns by `g`, and leaves the others. -/
-theorem mapOwner_deterministic (owner : Nat → Option Nat) (g : Nat → β → β) {T n : Nat}
-    {cs π : List Claim} (ht : Tiles T 0 n cs) (hr : Reorder cs π) (v : Nat → β) :
-    runClaims (loopEff (mapOwner owner g)) π v =
-      fun j ↦ if ∃ t, t < n ∧ owner j = some t then g j (v j) else v j := by
-  rw [forEach_deterministic _ (mapOwner_comm owner g) ht hr, mapOwner_prefix]
 
 /-! ## Mixed-radix positions -/
 
@@ -175,9 +124,9 @@ when it is occupied and leaves the slot otherwise. -/
 theorem transposeWindows_deterministic {rows strips strip : Nat} (hr : 0 < rows)
     (hst : 0 < strips) (hs : 0 < strip) (g : Nat → β → β) {replicas T : Nat} {cs π : List Claim}
     (ht : Tiles T 0 (replicas * rows) cs) (hrr : Reorder cs π) (v : Nat → β) :
-    runClaims (loopEff (mapOwner (stageOwner rows strips strip) g)) π v =
+    runClaims (loopEff (mapOwn (ownerOf (stageOwner rows strips strip)) g)) π v =
       fun p ↦ if p < replicas * strips * rows * strip then g p (v p) else v p := by
-  rw [mapOwner_deterministic _ g ht hrr]
+  rw [ownerOf_deterministic _ g ht hrr]
   funext p
   by_cases h : p < replicas * strips * rows * strip
   · rw [ite_eq_left h, ite_eq_left ((stageOwner_covered hr hst hs replicas p).mpr h)]
@@ -222,9 +171,9 @@ theorem keptOwner_iff {rows strips strip : Nat} (hs : 0 < strip) (c p : Nat) :
 `strips` strips (`window / STRIP`) updates each of the `rows · window` output slots by `g`. -/
 theorem transposeStrips_deterministic {rows strips strip : Nat} (g : Nat → β → β) {T : Nat}
     {cs π : List Claim} (ht : Tiles T 0 strips cs) (hr : Reorder cs π) (v : Nat → β) :
-    runClaims (loopEff (mapOwner (keptOwner rows strips strip) g)) π v =
+    runClaims (loopEff (mapOwn (ownerOf (keptOwner rows strips strip)) g)) π v =
       fun p ↦ if p < rows * strips * strip then g p (v p) else v p := by
-  rw [mapOwner_deterministic _ g ht hr]
+  rw [ownerOf_deterministic _ g ht hr]
   funext p
   have hcov : (∃ c, c < strips ∧ keptOwner rows strips strip p = some c) ↔
       p < rows * strips * strip := by

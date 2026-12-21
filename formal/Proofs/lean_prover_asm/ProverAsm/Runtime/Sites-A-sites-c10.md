@@ -2,7 +2,7 @@
 
 C10 is `pcs::whir`, `whir_induce`, `whir_lanes`, `ring_switch` and `stack_open` (with `stack_open::basis`). Its sixteen dispatch trampolines in the pinned `x86v3clmul` prover are listed below in the format of `Sites.md`, with the lemmas of `ProverAsm/Runtime/Sites/Whir.lean`. `open_batch_mixed_whir_stacked` (`stack_open.rs`) has no dispatch of its own: it dispatches through the sites below. `inner_product_base_ext`'s `map_reduce` (`whir.rs:52`) and `fold_ext_elems_naive`'s `map_collect` (`ring_switch.rs:199`, `cfg(test)`) are not dispatch sites of the pinned prover.
 
-Every combine is XOR on words: `F192`'s addition, `Acc8`'s `^=` on a pair (`CommOp.prod` of two `commOp_xor`), `xor_accs` on `[F192; 64]` (`CommOp.pi`). The file adds one schema to `Sites/Common.lean`'s: **slots with one owner** (`mapOwner`, `mapOwner_deterministic`), for tasks whose slots are scattered rather than a range. Slot `j` belongs to the task `owner j`, so disjointness holds by construction, and a site proves that its owner function says which task writes each address (`stageOwner_iff`, `keptOwner_iff`).
+Every combine is XOR on words: `F192`'s addition, `Acc8`'s `^=` on a pair (`CommOp.prod` of two `commOp_xor`), `xor_accs` on `[F192; 64]` (`CommOp.pi`). It uses the schema of **slots with one owner** (`Sites/Owner.lean`: `ownerOf`, `ownerOf_deterministic`, an instance of `mapOwn_deterministic`), for tasks whose slots are scattered rather than a range. Slot `j` belongs to the task `owner j`, so disjointness holds by construction, and a site proves that its owner function says which task writes each address (`stageOwner_iff`, `keptOwner_iff`).
 
 ## `pcs::whir`
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.Sites.Common
+public import ProverAsm.Runtime.Sites.Owner
 
 /-!
 # The dispatch sites of the bus (C8)
@@ -30,71 +31,17 @@ holds by `commOp_xor`.
   column's evaluation (`tableEvals_deterministic`).
 
 The tasks that own slots other than a range of one buffer (`vertical::fold`, `build_leaves`) take
-`mapOwn`: task `t` updates the slots `j` it owns (`own t j`), and tasks own disjoint slots
-(`OwnDisjoint`).
+`Sites/Owner.lean`'s `mapOwn`: task `t` updates the slots `j` it owns (`own t j`), and tasks own
+disjoint slots (`OwnDisjoint`).
 -/
 
 namespace ProverAsm.Runtime
 
 @[expose] public section
 
-variable {ι β : Type} {op : β → β → β} {e : β}
+variable {β : Type} {op : β → β → β} {e : β}
 
-/-! ## Tasks that own disjoint slots -/
-
-/-- A task that updates each slot `j` it owns by `g j`, in place. -/
-def mapOwn (own : Nat → ι → Bool) (g : ι → β → β) (t : Nat) (v : ι → β) : ι → β :=
-  fun j ↦ if own t j then g j (v j) else v j
-
-/-- Different tasks own different slots. -/
-def OwnDisjoint (own : Nat → ι → Bool) : Prop :=
-  ∀ t t', t ≠ t' → ∀ j, own t j = true → own t' j = true → False
-
-theorem mapOwn_comm {own : Nat → ι → Bool} (g : ι → β → β) (hd : OwnDisjoint own) :
-    ∀ t t', t ≠ t' → ∀ v, mapOwn own g t (mapOwn own g t' v) =
-      mapOwn own g t' (mapOwn own g t v) := by
-  intro t t' htt v
-  funext j
-  simp only [mapOwn]
-  by_cases h : own t j = true <;> by_cases h' : own t' j = true
-  · exact (hd t t' htt j h h').elim
-  · simp [h, h']
-  · simp [h, h']
-  · simp [h, h']
-
-theorem mapOwn_prefix {own : Nat → ι → Bool} (g : ι → β → β) (hd : OwnDisjoint own) :
-    ∀ (n : Nat) (v : ι → β),
-      (List.range n).foldl (fun d t ↦ mapOwn own g t d) v =
-        fun j ↦ if ∃ t, t < n ∧ own t j = true then g j (v j) else v j
-  | 0, v => by funext j; simp
-  | n + 1, v => by
-    rw [List.range_succ, List.foldl_append, mapOwn_prefix g hd n v, List.foldl_cons,
-      List.foldl_nil]
-    funext j
-    simp only [mapOwn]
-    by_cases h : own n j = true
-    · have hn : ¬ ∃ t, t < n ∧ own t j = true := fun ⟨t, ht, h'⟩ ↦
-        hd n t (by omega) j h h'
-      rw [ite_eq_left h, ite_eq_right hn, ite_eq_left ⟨n, by omega, h⟩]
-    · have he : (∃ t, t < n + 1 ∧ own t j = true) ↔ ∃ t, t < n ∧ own t j = true :=
-        ⟨fun ⟨t, ht, h'⟩ ↦ ⟨t, by
-          rcases Nat.lt_succ_iff_lt_or_eq.mp ht with ht | rfl
-          · exact ht
-          · exact absurd h' h, h'⟩,
-          fun ⟨t, ht, h'⟩ ↦ ⟨t, by omega, h'⟩⟩
-      rw [ite_eq_right h]
-      by_cases h' : ∃ t, t < n ∧ own t j = true
-      · rw [ite_eq_left h', ite_eq_left (he.mpr h')]
-      · rw [ite_eq_right h', ite_eq_right (fun h'' ↦ h' (he.mp h''))]
-
-/-- **Tasks that own disjoint slots are deterministic**: every tiling of the `n` tasks among `T`
-workers, in every order that keeps each worker's claims in order, updates each slot that a task
-owns by `g`, and leaves the others. -/
-theorem mapOwn_deterministic {own : Nat → ι → Bool} (g : ι → β → β) (hd : OwnDisjoint own)
-    {T n : Nat} {cs π : List Claim} (ht : Tiles T 0 n cs) (hr : Reorder cs π) (v : ι → β) :
-    runClaims (loopEff (mapOwn own g)) π v =
-      fun j ↦ if ∃ t, t < n ∧ own t j = true then g j (v j) else v j := by
-  rw [forEach_deterministic _ (mapOwn_comm g hd) ht hr, mapOwn_prefix g hd]
+/-! ## Task lists -/
 
 /-- Two indices of a list without duplicates that hold the same element are equal. -/
 theorem getElem?_inj {α : Type} {l : List α} (hl : l.Nodup) {i i' : Nat} {a : α}
