@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64", "ProverAsmFieldE", "ProverAsmFieldLanes"]
+defaultTargets = ["ProverAsmField", "ProverAsmFieldLanes64", "ProverAsmFieldE", "ProverAsmFieldLanes", "ProverAsmModelSegments"]
 
 [leanOptions]
 warningAsError = true
@@ -51,3 +51,9 @@ globs = ["ProverAsm.FieldE.+"]
 [[lean_lib]]
 name = "ProverAsmFieldLanes"
 globs = ["ProverAsm.FieldLanes.+"]
+
+# The segment executor of `cpu/segments.rs`: a loop's iterations run as speculative segments and
+# merged, and the serial run they equal.
+[[lean_lib]]
+name = "ProverAsmModelSegments"
+globs = ["ProverAsm.Model.Segments.+"]
