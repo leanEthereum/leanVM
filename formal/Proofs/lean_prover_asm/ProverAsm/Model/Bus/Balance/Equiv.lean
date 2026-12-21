@@ -10,7 +10,8 @@ specification's leaves, `proveBalance` sends what `busFast` sends (`proveBalance
 the fingerprint and the GKR are the same calls; the decomposition's jobs are the memory's three
 limbs, then (on the pull side) the memory's and the bytecode's final counts, as the table blocks
 own their forms and the claims dedupe the limbs the pull side reads again; the bytecode's share is
-`bytecodeShareA` (`proveBytecodeShare_eq`).
+`bytecodeShareA` (`proveBytecodeShare_eq`). The decomposition stage (`busDecompose_eq`) returns the
+framework's claims at the GKR point (`frameworkClaims`), as `verifyBusBalance` forms them.
 -/
 
 @[expose] public section
@@ -59,6 +60,16 @@ theorem pushClaims_values (cols : Array (Array K)) (zeta : List E) (logMem : Nat
     (pushClaims cols zeta logMem).map (·.value) =
       [mleK (cols.getD memory0 #[]) (zeta.take logMem), mleK (cols.getD memory1 #[]) (zeta.take logMem),
         mleK (cols.getD memory2 #[]) (zeta.take logMem)] := rfl
+
+/-- The framework's claims at the point `ζ`: the push side's, then the memory's and the bytecode's
+final counts, as `verifyBusBalance` forms them from the values it reads. -/
+def frameworkClaims (cols : Array (Array K)) (zeta : List E) (logMem logBc : Nat) :
+    List ColumnClaim :=
+  pushClaims cols zeta logMem ++
+    [⟨memoryFinalCounters, zeta.take logMem,
+        mleK (cols.getD memoryFinalCounters #[]) (zeta.take logMem)⟩,
+      ⟨bytecodeFinalCounters, zeta.take logBc,
+        mleK (cols.getD bytecodeFinalCounters #[]) (zeta.take logBc)⟩]
 
 /-- The push side's jobs: the memory's three limbs. -/
 theorem jobs_push (logMem logBc : Nat) (blocks : List BusBlock) (lay : LeafLayout)
@@ -110,11 +121,7 @@ theorem decompose_pull (logMem logBc : Nat) (blocks : List BusBlock) (lay : Leaf
       (ownersOf 3 blocks) forms (pushClaims cols zeta logMem) =
         (Script.sendE (mleK (cols.getD memoryFinalCounters #[]) (zeta.take logMem))).bind fun _ ↦
         (Script.sendE (mleK (cols.getD bytecodeFinalCounters #[]) (zeta.take logBc))).bind fun _ ↦
-          .ret (F, pushClaims cols zeta logMem ++
-            [⟨memoryFinalCounters, zeta.take logMem,
-                mleK (cols.getD memoryFinalCounters #[]) (zeta.take logMem)⟩,
-              ⟨bytecodeFinalCounters, zeta.take logBc,
-                mleK (cols.getD bytecodeFinalCounters #[]) (zeta.take logBc)⟩]) := by
+          .ret (F, frameworkClaims cols zeta logMem logBc) := by
   simp only [decomposeProve, jobs_pull]
   exact ⟨_, rfl⟩
 
@@ -133,6 +140,44 @@ theorem layout_mu (logMem logBc : Nat) (blocks : List BusBlock) :
     (layout (frameworkPush logMem logBc ++ blocks.map tableBlock)).mu =
       (busLayout [0, logMem, logBc] blocks).depth := by
   simp [layout, busLayout, frameworkPush, bytecodeBlock, Block.full, tableBlock, Function.comp_def]
+
+/-- **The `Bus decompose` stage** on the layout's blocks sends the memory's limbs, its final counts
+and the bytecode's at `ζ`, then the bytecode's share, and returns the framework's claims and `ζ`. -/
+theorem busDecompose_eq (layout : Layout) (cols : Array (Array K)) (countLay : LeafLayout)
+    (zeta w : List E) (beta : E) (hw : w.length = 2 ^ busBits)
+    (hsize : layout.bytecode.length = 2 ^ layout.logBytecode * 2 ^ busBits)
+    (hzero : ∀ i < 3 * 2 ^ layout.logBytecode, layout.bytecode.getD i 0 = 0) :
+    ∃ F, busDecompose (frameworkPush layout.logMemory layout.logBytecode ++ layout.push.map tableBlock)
+      (frameworkPull layout.logMemory layout.logBytecode ++ layout.pull.map tableBlock)
+      (layout.count.map tableBlock)
+      (Balance.layout (frameworkPush layout.logMemory layout.logBytecode ++ layout.push.map tableBlock))
+      (Balance.layout (frameworkPull layout.logMemory layout.logBytecode ++ layout.pull.map tableBlock))
+      countLay cols layout.bytecode.toArray
+      [ownersOf 3 layout.push, ownersOf 3 layout.pull, ownersOf 0 layout.count] tableSpans zeta w beta =
+    (Script.sendList [mleK (cols.getD memory0 #[]) (zeta.take layout.logMemory),
+        mleK (cols.getD memory1 #[]) (zeta.take layout.logMemory),
+        mleK (cols.getD memory2 #[]) (zeta.take layout.logMemory)]).bind fun _ ↦
+      (Script.sendE (mleK (cols.getD memoryFinalCounters #[]) (zeta.take layout.logMemory))).bind
+        fun _ ↦
+      (Script.sendE (mleK (cols.getD bytecodeFinalCounters #[]) (zeta.take layout.logBytecode))).bind
+        fun _ ↦
+      (bytecodeShareA w (bytecodeSlotsA layout.bytecode.toArray layout.logBytecode
+        (zeta.take layout.logBytecode))).bind fun _ ↦
+      .ret ⟨frameworkClaims cols zeta layout.logMemory layout.logBytecode, zeta, F⟩ := by
+  unfold busDecompose
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  let forms0 : Array BusForm := (tableSpans.map fun t ↦ BusForm.new t.2).toArray
+  obtain ⟨F0, h0⟩ := decompose_push layout.logMemory layout.logBytecode layout.push
+    (Balance.layout (frameworkPush layout.logMemory layout.logBytecode ++ layout.push.map tableBlock))
+    cols zeta w beta forms0
+  obtain ⟨F1, h1⟩ := decompose_pull layout.logMemory layout.logBytecode layout.pull
+    (Balance.layout (frameworkPull layout.logMemory layout.logBytecode ++ layout.pull.map tableBlock))
+    cols zeta w beta forms0
+  rw [h0, script_bind_assoc, script_ret_bind, h1]
+  simp only [script_bind_assoc]
+  rw [script_ret_bind, decompose_count, script_ret_bind,
+    proveBytecodeShare_eq _ _ _ _ _ _ hw hsize hzero, pushClaims_values]
+  exact ⟨_, rfl⟩
 
 /-- **`prove_balance` is the bus phase.** On the framework's and the tables' blocks of `layout`
 (`layout_of`), their owners (`block_owners`) and the tables' spans, with the specification's
@@ -153,18 +198,22 @@ theorem proveBalance_eq_busFast (layout : Layout) (cols : Array (Array K))
   simp only [sampleE_bind]
   refine congrArg Script.sample (funext fun beta ↦ ?_)
   refine congrArg _ (funext fun g ↦ ?_)
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
-  let forms0 : Array BusForm := (tableSpans.map fun t ↦ BusForm.new t.2).toArray
-  obtain ⟨F0, h0⟩ := decompose_push layout.logMemory layout.logBytecode layout.push
-    (Balance.layout (frameworkPush layout.logMemory layout.logBytecode ++ layout.push.map tableBlock))
-    cols g.2.1 w beta forms0
-  obtain ⟨F1, h1⟩ := decompose_pull layout.logMemory layout.logBytecode layout.pull
-    (Balance.layout (frameworkPull layout.logMemory layout.logBytecode ++ layout.pull.map tableBlock))
-    cols g.2.1 w beta forms0
-  rw [h0, script_bind_assoc, script_ret_bind, h1]
+  obtain ⟨F, h⟩ := busDecompose_eq layout cols _ g.2.1 w beta hw hsize hzero
+  rw [h]
   simp only [script_bind_assoc]
-  rw [script_ret_bind, decompose_count, script_ret_bind, script_ret_bind,
-    proveBytecodeShare_eq _ _ _ _ _ _ hw hsize hzero, script_bind_ret_unit, pushClaims_values]
+  rw [script_ret_bind, script_bind_ret_unit]
+
+/-- `proveBalance` as its stages: the fingerprint, the GKR on the leaves, the decomposition. -/
+theorem proveBalance_bind (push pull count : List Block) (cols : Array (Array K))
+    (bc : Array K) (owners : List (List (Option (Nat × Nat)))) (tables : List (Nat × Nat))
+    (buildLeaves : List E → E → Array E × Array E × Array E) :
+    proveBalance push pull count cols bc owners tables buildLeaves =
+      (Script.sampleN (2 ^ busBits)).bind fun w ↦ Script.sampleE.bind fun beta ↦
+        (gkrA (layout push).mu (treeLayers (layout push).mu (buildLeaves w beta).1)
+          (treeLayers (layout push).mu (buildLeaves w beta).2.1)
+          (treeLayers (layout push).mu (buildLeaves w beta).2.2)).bind fun g ↦
+        busDecompose push pull count (layout push) (layout pull)
+          { layout count with mu := (layout push).mu } cols bc owners tables g.2.1 w beta := rfl
 
 end ProverAsm.Model.Bus.Balance
 

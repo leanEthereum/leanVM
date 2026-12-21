@@ -299,6 +299,19 @@ structure BusProof where
   point : List E
   forms : List (Array BusForm)
 
+/-- The `Bus decompose` stage at the GKR point `ζ`: each side's decomposition from fresh forms, the
+claims carried across the sides, then the bytecode's share. -/
+def busDecompose (push pull count : List Block) (pushLay pullLay countLay : LeafLayout)
+    (cols : Array (Array K)) (stackedBytecode : Array K) (owners : List (List (Option (Nat × Nat))))
+    (tables : List (Nat × Nat)) (zeta w : List E) (beta : E) : Script BusProof :=
+  let forms0 : Array BusForm := (tables.map fun t ↦ BusForm.new t.2).toArray
+  (decomposeProve push pushLay cols zeta w beta (owners.getD 0 []) forms0 []).bind fun r0 ↦
+  (decomposeProve pull pullLay cols zeta w beta (owners.getD 1 []) forms0 r0.2).bind fun r1 ↦
+  (decomposeProve count countLay cols zeta countWeights 0 (owners.getD 2 []) forms0 r1.2).bind
+    fun r2 ↦
+  (proveBytecodeShare push zeta w (publicCols stackedBytecode)).bind fun _ ↦
+  .ret ⟨r2.2, zeta, [r0.1, r1.1, r2.1]⟩
+
 /-- **`prove_balance`.** `buildLeaves w β` is `build_leaves`' meaning: the push, pull and count
 leaves, each padded with ones to `2^μ`; the GKR's meaning is `gkrA` on their product trees.
 `owners[s][b]` is side `s`'s block `b`'s owning table and its first column, `none` for a
@@ -315,14 +328,8 @@ def proveBalance (push pull count : List Block) (cols : Array (Array K)) (stacke
   let leaves := buildLeaves w beta
   (gkrA D (treeLayers D leaves.1) (treeLayers D leaves.2.1) (treeLayers D leaves.2.2)).bind
     fun g ↦
-  let zeta := g.2.1
-  let forms0 : Array BusForm := (tables.map fun t ↦ BusForm.new t.2).toArray
-  (decomposeProve push pushLay cols zeta w beta (owners.getD 0 []) forms0 []).bind fun r0 ↦
-  (decomposeProve pull pullLay cols zeta w beta (owners.getD 1 []) forms0 r0.2).bind fun r1 ↦
-  (decomposeProve count countLay cols zeta countWeights 0 (owners.getD 2 []) forms0 r1.2).bind
-    fun r2 ↦
-  (proveBytecodeShare push zeta w (publicCols stackedBytecode)).bind fun _ ↦
-  .ret ⟨r2.2, zeta, [r0.1, r1.1, r2.1]⟩
+  busDecompose push pull count pushLay pullLay countLay cols stackedBytecode owners tables g.2.1 w
+    beta
 
 end ProverAsm.Model.Bus.Balance
 
