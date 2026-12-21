@@ -175,7 +175,7 @@ structure OutputClaim where
   inst : List E
   weights : List E
   value : E
-  blockWeights : List E
+  blockWeights : Array E
 
 /-- `keccak_gkr::Opening`: the committed block's `64` bit slices at `point`. -/
 structure Opening where
@@ -251,8 +251,9 @@ structure Callees where
     List (List (Option (Nat × Nat))) → List (Nat × Nat) → Script (BusProof)
   /-- `table_sumcheck::prove`. -/
   tableSumcheck : List TableInput → List E → Script (List TableClaims)
-  /-- `verifier::keccak::input_weights`. -/
-  inputWeights : List E → List E
+  /-- `verifier::keccak::input_weights`: the weights per slot of `q_keccak` and bit,
+  `64·slot + z`. -/
+  inputWeights : List E → Array E
   /-- `keccak_gkr::Witness::from_committed`. -/
   fromCommitted : Shape → Nat → Array K → T.KeccakWitness
   /-- `keccak_gkr::Witness::prove`. -/
