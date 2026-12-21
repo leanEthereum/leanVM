@@ -20,6 +20,8 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -41,6 +43,8 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -62,6 +66,8 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -83,6 +89,8 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -104,6 +112,54 @@ defaultTargets = [
   "ProverAsmRuntime",
   "ProverAsmMle",
   "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
 ]
 
 [leanOptions]
@@ -329,3 +385,17 @@ globs = ["ProverAsm.Mle.+"]
 name = "ProverAsmModelKeccakGkrWitness"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
+
+# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
+# layouts, and its equivalence to the statement's `layerProve`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrLayer"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
+
+# The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
+# `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrTernary"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
