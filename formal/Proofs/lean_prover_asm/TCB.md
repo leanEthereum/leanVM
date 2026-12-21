@@ -145,13 +145,17 @@ One job, which `lean.yml` calls (job `lean-prover-asm-formalization`, on every p
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py` on `formal/Bridge`, `formal/Proofs/elf`, `formal/Proofs/fast`, `formal/Proofs/lean_sig_asm` and `formal/Proofs/lean_prover_asm`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
 3. `formal/tools/test-axiom-footprint.sh`, `formal/tools/test-kernel-replay.sh` and `formal/tools/test-fast-check.sh`;
 4. `lake build` of `formal/Bridge`, then of the package's default targets, the witnesses among them, and of `print-transcript-code-{arm,x64}` and `check-transcript-kat`, then `formal/tools/fast-check.sh` (no executable reaches the statement's slow Keccak);
-5. the axiom footprint of every declaration of `NativeProver`, `NativeRustcProver{X64,Arm}` and `ProverAsm`, in the package and in `formal/Bridge`, a run per architecture;
+5. the axiom footprint of every declaration of `NativeProver`, `NativeRustcProver{X64,Arm}`, `ProverAsm.Transcript` and `ProverAsm.Witness`, in the package and in `formal/Bridge`, a run per architecture, and of the models' end lemmas and `heavy_decide`'s test with `native_decide`'s auxiliary axioms allowed (`--allow-native`), as `check-all.sh` checks them;
 6. `lakefile-scan.py` again, over the fetched packages;
 7. `ingest/aligns.sh --check`, `ingest/shared.sh` and `ingest/faithful.sh`;
 8. `run/test-gates-mutation-transcript.sh`;
 9. `run/prover-check.sh`;
 10. `run/empirical-check.sh --strict`, on the runner's x86-64 processor and under Unicorn;
 11. `formal/tools/kernel-replay.sh formal/Bridge formal/Proofs/lean_prover_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs).
+
+A pull request whose every change to what the job reads is a source file of a model library (`ProverAsm/Model/<component>/`) runs a narrowed job (`affected.py`, `prover_asm_targets`): steps 2, 3 and 6, the build of the model libraries that hold a changed module or a module that imports one, and the axiom footprint of every declaration of those libraries with `--allow-native`. Every other change runs the full job.
+
+`heavy_decide` is `native_decide` in this job. `.github/workflows/prover-asm-kernel.yml`, nightly and by hand, builds the package with it as `decide +kernel` (`formal/lake-build.py --kernel-checks`) and runs the axiom footprint of step 5 without `--allow-native`; its summary lists the modules that fail in that mode and the slowest ones. It blocks no pull request.
 
 No release workflow calls it: nothing that is released holds this code.
 

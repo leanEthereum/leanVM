@@ -10,6 +10,9 @@ recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a
 selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
 (`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run cancelled by
 hand may have held a change that the next push's diff does not show.
+
+It also prints `prover_asm_targets=`, the libraries of `formal/Proofs/lean_prover_asm` that the `prover_asm` job builds
+(`prover_asm_targets`), space-separated, or nothing for the job's full build.
 """
 
 import os
@@ -100,10 +103,19 @@ RULES = [
 ]
 RULES = [(re.compile(pattern), frozenset(groups), name) for pattern, groups, name in RULES]
 
+# `lean_prover_asm`, and a source file of one of its model libraries (`ProverAsm/Model/<component>/`), as its module.
+PROVER_ASM = "formal/Proofs/lean_prover_asm"
+MODEL_FILE = re.compile(rf"{PROVER_ASM}/(?P<module>ProverAsm/Model/[^/]+/.+)\.lean")
+# The model libraries, the only ones a narrowed build holds.
+MODEL_LIBRARY = "ProverAsmModel"
+IMPORT = re.compile(r"^(?:(?:public|private)\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.«»']+)", re.M)
+
 # A job of a workflow, its `jobs:` key indented by two spaces; the group of `changes.yml` that its `if:` reads; a file
 # of `.github` that it calls, runs or names.
 JOB = re.compile(r"^  [A-Za-z_][\w-]*:", re.M)
 OUTPUT = re.compile(r"needs\.changes\.outputs\.(\w+)")
+# The outputs of `changes.yml` that are not groups.
+NOT_GROUPS = frozenset({"prover_asm_targets"})
 GITHUB_FILE = re.compile(r"\.github/((?:workflows|actions|scripts)/[\w.-]+)")
 
 
@@ -148,9 +160,9 @@ def jobs(workflow):
     A job without an explicit group can depend on a gated job. Use the workflow's groups for its inputs.
     """
     body = uncommented(workflow.partition("\njobs:\n")[2])
-    groups = frozenset(OUTPUT.findall(body))
+    groups = frozenset(OUTPUT.findall(body)) - NOT_GROUPS
     for job in JOB.split(body)[1:]:
-        yield frozenset(OUTPUT.findall(job)) or groups, frozenset(GITHUB_FILE.findall(job))
+        yield frozenset(OUTPUT.findall(job)) - NOT_GROUPS or groups, frozenset(GITHUB_FILE.findall(job))
 
 
 def github_groups(github):
@@ -226,6 +238,78 @@ def select(paths, maps):
     return frozenset(selected)
 
 
+def package_imports(package):
+    """Each module of the Lake package at `package` (named from the package's directory, or from `cli/` for the
+    executables), and the modules its file imports."""
+    imports = {}
+    for top, dirs, names in os.walk(package):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in names:
+            if name.endswith(".lean"):
+                path = os.path.join(top, name)
+                rel = os.path.relpath(path, package)[:-len(".lean")]
+                rel = rel[len("cli/"):] if rel.startswith("cli/") else rel
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    found = IMPORT.findall(f.read())
+                imports[rel.replace("/", ".")] = {m.replace("«", "").replace("»", "") for m in found}
+    return imports
+
+
+def matches(module, patterns):
+    """Whether a library's `roots` or `globs` entry names `module`, as Lake reads them: `X.+` its strict submodules,
+    `X.*` `X` and its submodules, else `X` alone."""
+    for pattern in patterns:
+        if pattern.endswith(".+") and module.startswith(pattern[:-1]):
+            return True
+        if pattern.endswith(".*") and (module == pattern[:-2] or module.startswith(pattern[:-1])):
+            return True
+        if module == pattern:
+            return True
+    return False
+
+
+def prover_asm_targets(paths, maps, package):
+    """The libraries of the `lean_prover_asm` package at `package` that a change to `paths` needs built, or `None` for
+    every target. Narrowed only when every path that selects `prover_asm` is a source file of a model library
+    (`ProverAsm/Model/<component>/`): then the libraries holding a module that imports one of them, directly or not,
+    each a model library. Anything else, the lakefile, `ProverAsm/Heavy.lean`, a project it requires (`Spec`,
+    `Bridge`, ...), a script, a workflow, a module that no library holds or an executable that imports a changed
+    module, builds everything. The import graph is the files' text, every import counted, so the set is never smaller
+    than what Lake rebuilds."""
+    if paths is None:
+        return None
+    changed_modules = set()
+    for path in paths:
+        groups = classify(path, maps)
+        if groups is None:
+            return None
+        if "prover_asm" in groups:
+            match = MODEL_FILE.fullmatch(path)
+            if match is None:
+                return None
+            changed_modules.add(match["module"].replace("/", "."))
+    if not changed_modules:
+        return None
+    with open(os.path.join(package, "lakefile.toml"), "rb") as f:
+        lakefile = tomllib.load(f)
+    # Each library's modules as Lake selects them: `roots` (default: its name) with their imports, and `globs`.
+    libraries = {lib["name"]: lib.get("globs", []) + lib.get("roots", [lib["name"]])
+                 for lib in lakefile.get("lean_lib", [])}
+    executables = [exe.get("root", exe["name"]) for exe in lakefile.get("lean_exe", [])]
+    if not all(any(matches(m, patterns) for patterns in libraries.values()) for m in changed_modules):
+        return None
+    imports = package_imports(package)
+    reached, grew = set(changed_modules), True
+    while grew:
+        added = {m for m, imported in imports.items() if m not in reached and imported & reached}
+        reached |= added
+        grew = bool(added)
+    if reached & set(executables):
+        return None
+    targets = sorted(name for name, patterns in libraries.items() if any(matches(m, patterns) for m in reached))
+    return targets if all(name.startswith(MODEL_LIBRARY) for name in targets) else None
+
+
 def git(*args):
     result = subprocess.run(["git", *args], capture_output=True)
     return result.stdout.decode() if result.returncode == 0 else None
@@ -253,9 +337,12 @@ def changed(argv):
 
 def main(argv):
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    selected = select(changed(argv), dependents(root))
+    paths, maps = changed(argv), dependents(root)
+    selected = select(paths, maps)
     for group in GROUPS:
         print(f"{group}={'true' if group in selected else 'false'}")
+    targets = prover_asm_targets(paths, maps, os.path.join(root, PROVER_ASM)) if "prover_asm" in selected else None
+    print(f"prover_asm_targets={' '.join(targets or ())}")
 
 
 if __name__ == "__main__":
