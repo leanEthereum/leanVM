@@ -5,7 +5,7 @@
 # Usage, from anywhere:
 #   rustc_prover/build.sh            # shim/asm/prover-x86v3clmul.s and SHA256SUMS
 #   rustc_prover/build.sh --check    # rebuilds twice and checks the hashes, and the assembly if it is there
-#   rustc_prover/build.sh --undefined  # the symbols the assembly calls and does not define
+#   rustc_prover/build.sh --undefined  # the symbols the assembly calls and does not define (needs clang)
 #
 # Needs rustup with the toolchain of `rust-toolchain.toml` and the crates of `Cargo.lock` in cargo's registry.
 #
