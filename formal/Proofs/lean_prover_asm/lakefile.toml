@@ -1,0 +1,35 @@
+name = "lean-prover-asm"
+version = "0.1.0"
+defaultTargets = ["ProverAsmField"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The specification (`Spec/`): `K`, the field the prover's `F64` computes.
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+# The fields' bridge (`Common.FieldBridgeK`): `K` is CompPoly's `BF64`, and words are polynomials.
+[[require]]
+name = "common"
+path = "../common"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/codygunton/kraken"
+rev = "21b3e543ec61a17a5ed63d5b32e52947d0547ab9"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+# `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
+# `gf2_64.rs` as `K`'s product.
+[[lean_lib]]
+name = "ProverAsmField"
+globs = ["ProverAsm.Field.+"]
