@@ -56,8 +56,8 @@ of `y^2` by `reduce_lanes256`; element `i` is qwords `2i`, `2i + 1` of the first
 of the second. -/
 def mulVec2 (a b : Fin 2 → F192) : Fin 2 → F192 :=
   let d := karatsubaVec2 a b
-  let c01 := FieldLanes.reduceHalves256 (d 0) (d 1)
-  let c2 := FieldLanes.reduceLanes256 (d 2) (BitVec.unpack (w := .W256) .W64 true (d 2) (d 2))
+  let c01 := FieldLanes64.reduceHalves (w := .W256) (d 0) (d 1)
+  let c2 := FieldLanes64.reduceLanes (w := .W256) (d 2) (BitVec.unpack (w := .W256) .W64 true (d 2) (d 2))
   fun i ↦ ⟨c01.lane 64 (2 * i), c01.lane 64 (2 * i + 1), c2.lane 64 (2 * i)⟩
 
 /-- `x86_64::mul_unreduced_vec2`: element `i`'s coefficients are block `i` of each register. -/
@@ -147,7 +147,7 @@ def F192.limbs (a : F192) : Fin 3 → BitVec 64 := ![a.c0, a.c1, a.c2]
 
 /-- Qword `2 i` of `pack2 c` is `c i`. -/
 theorem lane_pack2 (c : Fin 2 → BitVec 64) (i : Fin 2) : (pack2 c).lane 64 (2 * i) = c i := by
-  rw [pack2, FieldLanes.lane_ofLanes .W256 .W64 _ _ (2 * i) (by show 2 * i.val < 4; omega)]
+  rw [pack2, Lanes.lane_ofLanes .W256 .W64 _ _ (2 * i) (by show 2 * i.val < 4; omega)]
   fin_cases i <;> rfl
 
 /-- `karatsuba_vec2` is `x4.rs`'s `karatsuba` on its packed registers. -/
@@ -174,7 +174,7 @@ theorem karatsubaVec2_lane (a b : Fin 2 → F192) (i : Fin 2) :
   have h (c : Fin 3) : (karatsubaVec2 a b c).lane 128 i =
       FieldLanes.mulWide (a i).limbs (b i).limbs c := by
     rw [karatsubaVec2_eq, FieldLanes.lane_karatsuba _ _ _ i (2 * i)
-      (fun x y ↦ FieldLanes.clmulQwords_lane_00 x y i (by show i.val < 2; omega))]
+      (fun x y ↦ Lanes.clmulQwords_lane_00 x y i (by show i.val < 2; omega))]
     have hl (e : Fin 2 → F192) :
         (fun k ↦ ((![pack2 fun j ↦ (e j).c0, pack2 fun j ↦ (e j).c1, pack2 fun j ↦ (e j).c2] :
           Fin 3 → BitVec 256) k).lane 64 (2 * i)) = (e i).limbs := by
@@ -203,9 +203,9 @@ theorem mulVec2_eq (a b : Fin 2 → F192) (i : Fin 2) : mulVec2 a b i = mul (a i
   · rw [FieldLanes.reduceHalves256_lane _ _ _ hi4']
     simp only [show (2 * i.val + 1) % 2 = 1 by omega, show (1 : Nat) ≠ 0 by decide, ↓reduceIte,
       show (2 * i.val + 1) / 2 = i.val by omega]
-  · rw [FieldLanes.reduceLanes256_lane _ _ _ hi4, FieldLanes.lane_unpack _ _ _ _ hi4,
+  · rw [FieldLanes.reduceLanes256_lane _ _ _ hi4, Lanes.lane_unpack (w := .W256) _ _ _ _ _ hi4,
       ProverAsm.Field.reduce_eq, ← ProverAsm.Field.lane_one, ← ProverAsm.Field.lane_zero,
-      FieldLanes.lane_lane_128 _ _ 0 (by decide), FieldLanes.lane_lane_128 _ _ 1 (by decide)]
+      Lanes.lane_lane_128 _ _ 0 (by decide), Lanes.lane_lane_128 _ _ 1 (by decide)]
     simp only [ite_self, ↓reduceIte, show 2 * (2 * i.val / 2) + 1 = 2 * i.val + 1 by omega,
       Nat.add_zero]
 
@@ -245,7 +245,7 @@ theorem Weights8.get_new (w : Fin 8 → F192) (i : Fin 8) : (Weights8.new w).get
 theorem lane_load4 (c : Fin 8 → BitVec 64) (half : Fin 2) (q : Nat) (hq : q < 4) :
     (load4 c half).lane 64 q = c ⟨4 * half.val + q, by omega⟩ := by
   have := half.isLt
-  rw [load4, FieldLanes.lane_ofLanes .W256 .W64 _ _ q hq]
+  rw [load4, Lanes.lane_ofLanes .W256 .W64 _ _ q hq]
   exact congrArg c (Fin.ext
     (show (4 * half.val + q) % 8 = 4 * half.val + q from Nat.mod_eq_of_lt (by omega)))
 
@@ -264,15 +264,15 @@ theorem accUnreduced_dotHalf (acc : Fin 3 → BitVec 256) (ws : Weights8) (k : F
           (k ⟨4 * half.val + 3, by omega⟩)) := by
   simp only [accUnreduced, dotHalf, mulByPairsYmm, F192Unreduced.xor, mulBaseUnreduced_eq,
     Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
-    Matrix.tail_cons, Matrix.cons_val, FieldLanes.lane_xor,
-    FieldLanes.clmulQwords_lane_00 (w := .W256) _ _ 0 (by decide),
-    FieldLanes.clmulQwords_lane_00 (w := .W256) _ _ 1 (by decide),
-    FieldLanes.clmulQwords_lane_01 (w := .W256) _ _ 0 (by decide),
-    FieldLanes.clmulQwords_lane_01 (w := .W256) _ _ 1 (by decide),
-    FieldLanes.clmulQwords_lane_10 (w := .W256) _ _ 0 (by decide),
-    FieldLanes.clmulQwords_lane_10 (w := .W256) _ _ 1 (by decide),
-    FieldLanes.clmulQwords_lane_11 (w := .W256) _ _ 0 (by decide),
-    FieldLanes.clmulQwords_lane_11 (w := .W256) _ _ 1 (by decide)]
+    Matrix.tail_cons, Matrix.cons_val, Lanes.lane_xor,
+    Lanes.clmulQwords_lane_00 (w := .W256) _ _ 0 (by decide),
+    Lanes.clmulQwords_lane_00 (w := .W256) _ _ 1 (by decide),
+    Lanes.clmulQwords_lane_01 (w := .W256) _ _ 0 (by decide),
+    Lanes.clmulQwords_lane_01 (w := .W256) _ _ 1 (by decide),
+    Lanes.clmulQwords_lane_10 (w := .W256) _ _ 0 (by decide),
+    Lanes.clmulQwords_lane_10 (w := .W256) _ _ 1 (by decide),
+    Lanes.clmulQwords_lane_11 (w := .W256) _ _ 0 (by decide),
+    Lanes.clmulQwords_lane_11 (w := .W256) _ _ 1 (by decide)]
   fin_cases half <;>
     simp only [lane_load4 _ _ _ (by decide : (0 : Nat) < 4),
       lane_load4 _ _ _ (by decide : (1 : Nat) < 4), lane_load4 _ _ _ (by decide : (2 : Nat) < 4),
@@ -308,7 +308,7 @@ theorem toE_accUnreduced_step (acc : Fin 3 → BitVec 256) (wk : Weights8 × (Fi
 theorem toE_accUnreduced_zero : (accUnreduced fun _ ↦ 0#256).reduce.toE = 0 := by
   have h : ProverAsm.Field.reduce 0#128 = 0#64 := by
     simp [ProverAsm.Field.reduce, ProverAsm.Field.reduceHalves]
-  simp only [accUnreduced, FieldLanes.lane_zero_bv, BitVec.xor_self, F192Unreduced.reduce_eq, h,
+  simp only [accUnreduced, Lanes.lane_zero_bv, BitVec.xor_self, F192Unreduced.reduce_eq, h,
     F192.toE, E.zero_def]
   rfl
 
