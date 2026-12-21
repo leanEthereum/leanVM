@@ -158,6 +158,16 @@ theorem wordsPoly_inj {n : ℕ} {f g : ℕ → BitVec 64} (h : wordsPoly n f = w
   · rw [coeff_toPoly, coeff_toPoly, BitVec.getLsbD_of_ge _ _ (by omega),
       BitVec.getLsbD_of_ge _ _ (by omega)]
 
+/-- A run of `n > 0` words has degree below `64 n`. -/
+theorem natDegree_wordsPoly_lt {n : ℕ} (hn : 0 < n) (f : ℕ → BitVec 64) :
+    (wordsPoly n f).natDegree < 64 * n := by
+  refine Nat.lt_of_le_sub_one (by omega) (natDegree_sum_le_of_forall_le _ _ fun i hi ↦ ?_)
+  have := Finset.mem_range.1 hi
+  refine natDegree_mul_le.trans ?_
+  have h1 := natDegree_X_pow_le (R := ZMod 2) (64 * i)
+  have h2 := natDegree_toPoly_le (f i)
+  omega
+
 /-- The last word of a run whose polynomial has no coefficient from `x^(64 n)` on is zero. -/
 theorem last_eq_zero {n : ℕ} {f : ℕ → BitVec 64}
     (h : (wordsPoly (n + 1) f).natDegree < 64 * n) : f n = 0#64 := by

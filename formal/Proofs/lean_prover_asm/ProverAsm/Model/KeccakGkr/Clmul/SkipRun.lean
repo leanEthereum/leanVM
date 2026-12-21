@@ -109,6 +109,24 @@ theorem skipRef_poly (embed : (ℕ → BitVec 64) → ℕ → BitVec 32) (block 
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   ring
 
+theorem toNat_setWidth_lt (y : BitVec 32) : (y.setWidth 64).toNat < 2 ^ 32 := by
+  rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (y.isLt.trans (by norm_num))]; exact y.isLt
+
+/-- **The reference's polynomial, as products of polynomials**: the products of the extended
+`u32` values are under a word, so the cut is exact. -/
+theorem skipRef_poly_mul (embed : (ℕ → BitVec 64) → ℕ → BitVec 32) (block : ℕ → BitVec 64)
+    (ws : ℕ → ℕ → BitVec 64) (p : ℕ) :
+    wordsPoly 4 (fun t ↦ if h : t < 4 then skipRef embed block ws p ⟨t, h⟩ else 0#64) =
+      ∑ r ∈ Finset.range 5, ∑ z ∈ Finset.range 64, ∑ x ∈ Finset.range 5,
+        toPoly (extendSlot (embed (words block (rowPositions r z ((x + 1) % 5)))) p) *
+        toPoly (extendSlot (embed (words block (rowPositions r z ((x + 2) % 5)))) p) *
+        Wpos ws (rowPositions r z x) := by
+  rw [skipRef_poly]
+  refine Finset.sum_congr rfl fun r _ ↦ Finset.sum_congr rfl fun z _ ↦
+    Finset.sum_congr rfl fun x _ ↦ ?_
+  rw [toPoly_lo_clmul (toNat_setWidth_lt _) (toNat_setWidth_lt _), toPoly_setWidth _ _ (by norm_num),
+    toPoly_setWidth _ _ (by norm_num)]
+
 /-! ## The two agree -/
 
 theorem slot_lt {half i : ℕ} (hh : half < 2) (hi : i < 65) : slot half i < 130 := by
@@ -137,9 +155,6 @@ theorem extendSlot_slot (packs : ℕ → BitVec 32) {h i : ℕ} (hh : h < 2) (hi
   · by_cases h64 : i < 64
     · simp [h64, show 64 + i < 128 by omega]
     · simp [show i = 64 by omega]
-
-theorem toNat_setWidth_lt (y : BitVec 32) : (y.setWidth 64).toNat < 2 ^ 32 := by
-  rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (y.isLt.trans (by norm_num))]; exact y.isLt
 
 theorem weights_new (ws : Array (ℕ → BitVec 64)) (hws : 1600 ≤ ws.size) (k : ℕ) {t : ℕ}
     (ht : t < 1600) :
@@ -197,16 +212,6 @@ theorem contrib_eq (embed : (ℕ → BitVec 64) → ℕ → BitVec 32) (block : 
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, Nat.reduceAdd, Nat.reduceMod,
     toPoly_lo_clmul (hlt _) (hlt _)]
   ring
-
-/-- A run of `n > 0` words has degree below `64 n`. -/
-theorem natDegree_wordsPoly_lt {n : ℕ} (hn : 0 < n) (f : ℕ → BitVec 64) :
-    (wordsPoly n f).natDegree < 64 * n := by
-  refine Nat.lt_of_le_sub_one (by omega) (natDegree_sum_le_of_forall_le _ _ fun i hi ↦ ?_)
-  have := Finset.mem_range.1 hi
-  refine natDegree_mul_le.trans ?_
-  have h1 := natDegree_X_pow_le (R := ZMod 2) (64 * i)
-  have h2 := natDegree_toPoly_le (f i)
-  omega
 
 /-- The slots' indicator picks the one group and output at a slot. -/
 theorem sum_slot_eq {M : Type} [AddCommMonoid M] (g : ℕ → ℕ → M) {h0 i0 : ℕ} (hh0 : h0 < 2)

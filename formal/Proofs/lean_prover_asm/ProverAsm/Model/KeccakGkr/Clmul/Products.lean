@@ -160,6 +160,26 @@ theorem products_eq_chiProduct (a b c : ℕ → BitVec 32) {q : ℕ} (hq : q < 3
     (products a b c q).toNat = chiProduct (a q).toNat (b q).toNat (c q).toNat := by
   rw [products_eq a b c hq, productAt_eq_chiProduct ha hb hc]
 
+/-- The byte tables of the embedding hold values under `2^24`. -/
+theorem embedTables_lt : ∀ b < 256, embedLow.getD b 0 < 2 ^ 24 ∧ embedHigh.getD b 0 < 2 ^ 24 := by
+  decide +kernel
+
+/-- **An embedded mask is under `2^24`.** -/
+theorem embedMask_lt (m : ℕ) : embedMask m < 2 ^ 24 :=
+  Nat.xor_lt_two_pow (embedTables_lt _ (Nat.mod_lt _ (by norm_num))).1
+    (embedTables_lt _ (Nat.mod_lt _ (by norm_num))).2
+
+/-- **`products_clmul` on embedded masks** (`kernels::embed`'s packs): word `q` is χ's product of
+the masks `ma q`, `mb q`, `mc q`. -/
+theorem products_embed (ma mb mc : ℕ → ℕ) {q : ℕ} (hq : q < 32) :
+    (products (fun q ↦ BitVec.ofNat 32 (embedMask (ma q))) (fun q ↦ BitVec.ofNat 32 (embedMask (mb q)))
+      (fun q ↦ BitVec.ofNat 32 (embedMask (mc q))) q).toNat =
+      chiProduct (embedMask (ma q)) (embedMask (mb q)) (embedMask (mc q)) := by
+  have h : ∀ m, (BitVec.ofNat 32 (embedMask m)).toNat = embedMask m := fun m ↦ by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ((embedMask_lt m).trans (by norm_num))]
+  rw [products_eq_chiProduct _ _ _ hq (by rw [h]; exact embedMask_lt _)
+    (by rw [h]; exact embedMask_lt _) (by rw [h]; exact embedMask_lt _), h, h, h]
+
 end
 
 end ProverAsm.Model.KeccakGkr.Clmul
