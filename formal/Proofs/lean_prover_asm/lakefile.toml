@@ -1,6 +1,6 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmField"]
+defaultTargets = ["ProverAsmField", "ProverAsmFieldE"]
 
 [leanOptions]
 warningAsError = true
@@ -33,3 +33,9 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverAsmField"
 globs = ["ProverAsm.Field.+"]
+
+# `F192`'s algebra: the x86 kernels of `gf2_64x3.rs` (the product, `mul_base`, the square, the
+# Frobenius, the inverse) as Lean models, each equal to the statement's `E` operation.
+[[lean_lib]]
+name = "ProverAsmFieldE"
+globs = ["ProverAsm.FieldE.+"]
