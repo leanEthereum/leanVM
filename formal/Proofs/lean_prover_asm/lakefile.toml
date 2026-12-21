@@ -19,6 +19,7 @@ defaultTargets = [
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
   "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -39,6 +40,7 @@ defaultTargets = [
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
   "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -59,6 +61,49 @@ defaultTargets = [
   "ProverAsmModelSegments",
   "ProverAsmRuntime",
   "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
 ]
 
 [leanOptions]
@@ -277,3 +322,10 @@ globs = ["ProverAsm.Runtime.+"]
 name = "ProverAsmMle"
 roots = []
 globs = ["ProverAsm.Mle.+"]
+
+# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
+# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrWitness"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
