@@ -23,7 +23,7 @@ Instruction & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ & $12$ & $13
 \hline
 \end{tabular}
 \end{center}
-So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flag word $F$ as \S\ref{sec:vm} does. Every slot the table shows as $0$ must be $0$. The bytecode is public, so the verifier checks these rules on it directly and rejects a bytecode that is not the encoding of a valid program.
+So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flag word $F$ as \S\ref{sec:vm} does. The bytecode is public, so the verifier checks these rules on it directly and rejects a bytecode that is not the encoding of a valid program.
 
 \paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is one weighted sum, the same on both sides:
 \[
@@ -45,7 +45,7 @@ and pools the claims $c_0,c_1,0$ on $\mem_0,\mem_1,\mem_2$ at $(r_m,0,\dots,0)$.
 
 \subsection{Padding rows}\label{sec:e2e-pad}
 
-An honest prover fills the padding rows of $T_j$ with the public row $\padrow{j}$: zero, except the \texttt{KECCAK} output words (\S\ref{sec:tab-keccak}), which are those of the permutation of a zero state. This is only for completeness: $\padrow{j}$ satisfies the constraints (\texttt{JUMP}'s vanish at zero), and the Keccak reduction (Annex~\ref{annex:keccak}) proves that permutation like any other. When the recursion guest needs a larger commitment (\S\ref{sec:recursion}), the prover grows the memory, not a table.
+An honest prover fills the padding rows of table $T_j$ with the public row $\padrow{j}$: zero, except the \texttt{KECCAK} output words (\S\ref{sec:tab-keccak}), which are those of the permutation of a zero state.
 
 The bus does not depend on what a padding row holds:
 
@@ -81,19 +81,17 @@ The prover sends nothing in this step: $X$ and $I$ are the verifier's own combin
 
 The transcript is a duplex sponge~\cite{BDPV11} in overwrite mode, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). Its \emph{duplex rate} is lanes $0,\dots,15$ and its \emph{duplex capacity} lanes $16,\dots,24$, $576$ bits.
 
-\paragraph{Seed.} The first permutation takes, from the zero state, the $256$-bit IV in lanes $0,\dots,3$ and the $256$-bit public input in lanes $4,\dots,7$. The IV is the hash of a fixed tag naming the proof system's version, \texttt{leanvm-v1}, followed by the bytecode: the tag has a fixed length and comes first, and the padding binds the preimage's length, so no length field is needed. The statement is bound before any challenge is drawn.
+\paragraph{Seed.} The first permutation takes, from the zero state, the $256$-bit IV in lanes $0,\dots,3$ and the $256$-bit public input in lanes $4,\dots,7$. The IV is the hash of a fixed tag naming the proof system's version, \texttt{leanvm-v1}, followed by the bytecode.
 
 \paragraph{Absorbing.} A permutation takes up to four waiting scalars, scalar $i$ in lanes $4i,\dots,4i+3$ as its three $\K$-limbs and a tag ($1$ for a sent scalar, $4$ for a grinding nonce), zeroes the rest of the rate and keeps the capacity. A fifth scalar first permutes the four waiting. A Merkle root, its four $64$-bit words $w_0,\dots,w_3$ little-endian, is absorbed as two scalars, $w_0+w_1y$ and $w_2+w_3y$.
 
-\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits: with $\ell_i$ lane $i$ of its output, it is $(\ell_0+\ell_3)+(\ell_1+\ell_3)y+\ell_2y^2$. Before each WHIR query message the prover grinds $17$ bits: the permutation taking its nonce must leave the low $17$ bits of its lane $3$ zero. A challenge, read as $c_0+2^{64}c_1+2^{128}c_2$, gives $\lfloor192/\log_2\blen_i\rfloor$ query positions, its consecutive $\log_2\blen_i$-bit windows from bit $0$.
+\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits: with $\ell_i$ lane $i$ of its output, it is $(\ell_0+\ell_3)+(\ell_1+\ell_3)y+\ell_2y^2$. Before each WHIR query message the prover grinds $17$ bits: the permutation taking its nonce must leave the low $17$ bits of its lane $3$ zero.
 
 \subsection{The proof}\label{sec:e2e-proof}
 
-The proof is a byte string, read by two cursors. The front cursor reads every absorbed item from the start, in transcript order: the scalars, the grinding nonces and the roots. The back cursor reads the Merkle openings from the end. The proof is accepted only if the two cursors meet exactly: a read that would cross the other cursor means the proof ends early, and bytes left between them are bytes left over; both are rejected. It carries no length fields: every length follows from the protocol and from what was read. So every absorbed item sits at an offset fixed by the announced sizes.
+The proof is a byte string, read by two cursors. The front cursor reads every absorbed item from the start, in transcript order: the scalars, the grinding nonces and the roots. The back cursor reads the Merkle openings from the end. The proof is accepted only if the two cursors meet exactly.
 
-A scalar of $\E$ is $24$ bytes, its three limbs little-endian, $c_0$ first. A grinding nonce is a scalar, and a Merkle root is its $32$ bytes.
-
-\paragraph{Merkle openings.} Merkle trees hash with Keccak-256, apart from the sponge: a node its two children's digests, a leaf its words. The queries' paths in one tree are pruned: the opening is the leaves at the distinct positions, in increasing order, each its words of $\K$, $8$ bytes little-endian; then, level by level from the leaves, every sibling of a node on the paths that is not on the paths itself, left to right, $32$ bytes each. The back cursor reads the openings in protocol order, one token at a time: a leaf or a sibling, taken as the last bytes left, its bytes in the order above. So the prover writes the tokens after the absorbed items in reverse: the last one read first, the first one read at the end. A leaf of the stack's commitment is sent in the order of \S\ref{sec:pcs-opt}, without its $2^{\ell_0} - \nrows$ leading zeros. A leaf of the oracle $\orc^{(i)}$ of a level $i\ge1$ (Annex~\ref{annex:pcs}) is sent lane $0$ first, each lane's value of $\E$ as its three limbs, $c_0$ first. The opening's bytes are not absorbed; the tree's root, sent at its commitment, is.
+\paragraph{Merkle openings.} Merkle trees hash with Keccak-256. To save proof size, we "prune" our Merkle paths: don't store twice the top digests that are common to two paths. (TODO mored details)
 
 \subsection{The unrolled protocol}\label{sec:e2e-unrolled}
 
@@ -109,33 +107,33 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{Commitment.}
 
 \begin{enumerate}
-\item \textbf{Prover.} Stack (\S\ref{sec:stacking}) into $q$, in this order, the three memory limbs, the two finalize (memory / bytecode) counts, the committed Keccak states $\qkeccak$ (\S\ref{sec:tab-keccak}) and every table's committed columns, tables in opcode order, placed largest first with ties in that order, and send its commitment (Annex~\ref{annex:pcs}).
-\item \textbf{Verifier.} Receives the commitment to $q$.
-\item \textbf{Prover \& Verifier.} The commitment's OOD sample, before any other challenge (\S\ref{sec:protocol}): the verifier samples $z_0\in\E^{\nv_0}$, and the prover sends the stack's multilinear at $z_0$.
+\item \textbf{Prover.} Stack (\S\ref{sec:stacking}) into $q$ (largest first): the three memory limbs, the two finalize (memory / bytecode) counts, the committed Keccak states $\qkeccak$ (\S\ref{sec:tab-keccak}) and every table's committed columns, and send its Merkle root commitment (Annex~\ref{annex:pcs}).
+\item \textbf{Verifier.} Receives the Merkle root commitment to $q$.
+\item \textbf{Prover \& Verifier.} The verifier samples the Out-Of-Domain challenge $z_0\in\E^{\nv_0}$, and the prover sends the evaluation of the committed stack at $z_0$.
 \end{enumerate}
 
 \paragraph{Bus.}
 
 \begin{enumerate}
-\item \textbf{Verifier.} Samples and sends the fingerprint challenge $\alpha\in\E^{16}$, a weight per slot, and the multiset challenge $\beta\in\E$ (\S\ref{sec:gp}).
+\item \textbf{Verifier.} Samples the fingerprint challenge $\alpha\in\E^{16}$, a weight per slot, and the multiset challenge $\beta\in\E$ (\S\ref{sec:gp}).
 \item \textbf{Prover.} Forms the push, pull, and \emph{count} leaf vectors (\S\ref{sec:leafstack}; on executed rows, the count leaves are the count columns themselves, \S\ref{sec:lookup}), stacked into blocks and padded with $1$s. Sends one bus root $R$, then the count root $R_c$.
-\item \textbf{Prover \& Verifier.} Run the one batched GKR (\S\ref{sec:gkr}) over all three trees. For the bus, the verifier checks each side's product against $R$; one $R$ for both sides is the balance check (\S\ref{sec:gp}). For the counts it checks $R_c\neq0$ (no read self-cancels, \S\ref{sec:lookup}). The pass yields three leaf claims $\widetilde V^{s}_0(\zeta)$ at one shared $\zeta$.
+\item \textbf{Prover \& Verifier.} Run the one batched GKR (\S\ref{sec:gkr}) over all three GKR trees. For the bus, the verifier checks each side's product against $R$; one $R$ for both sides is the balance check (\S\ref{sec:gp}). For the counts it checks $R_c\neq0$ (no read self-cancels, \S\ref{sec:lookup}). The pass yields three leaf claims $\widetilde V^{s}_0(\zeta)$ at one shared $\zeta$.
 \item \textbf{Prover \& Verifier.} Decompose each leaf claim (\S\ref{sec:leafstack}). The verifier forms every public part itself: the block selectors, the constant entries, the index column (\S\ref{sec:idxcol}), and the padding term of \eqref{eq:pad_leaf}. Three blocks of the push and pull sides each belong to no table: the state boundary, plus each array's (memory / bytecode) seed (push side) or finalization (pull side). For their committed columns the prover sends one evaluation each, entering the claim pool in the order $\mem_0,\mem_1,\mem_2$, the memory's finalize counts, the bytecode's. Every other block belongs to a table, and is discharged by the table sumcheck (\S\ref{sec:air}).
 \item \textbf{Prover \& Verifier.} The prover sends the program's share $S$ of the two bytecode blocks, they run its four-round sumcheck, and the prover sends $v=P(\zeta_{<\kbc},\fc^{\mathrm{bc}})$, which the verifier checks against the sumcheck now and against $P$ after the opening (\S\ref{sec:e2e-bc}).
 \end{enumerate}
 
 \paragraph{Table sumcheck.} One run proves the six tables' constraints together with their share of the bus (\S\ref{sec:air}).
 \begin{enumerate}
-\item \textbf{Verifier.} Samples and sends the batch challenge $\xi\in\E$. Its first $\nconstot=\sum_j\ncons{j}$ powers weight the constraints, a disjoint range per table; the last $\nside$ weight the bus forms, one per side and shared by every table. It draws no point: the batch runs at the bus point, $T_j$ tested at $\zeta_{<\tau_j}$.
+\item \textbf{Verifier.} Samples the batch challenge $\xi\in\E$. Its first $\nconstot=\sum_j\ncons{j}$ powers weight the constraints, a disjoint range per table; the last $\nside$ weight the bus forms, one per side and shared by every table. It draws no point: the batch runs at the bus point, $T_j$ tested at $\zeta_{<\tau_j}$.
 \item \textbf{Prover \& Verifier.} Run the sumcheck, $\taumax=\max_j\tau_j$ rounds with $T_j$ joining at round $\taumax-\tau_j$, against the target the verifier derived from the three leaf claims. Its summand has individual degree three and the round check pins one of the four coefficients (\S\ref{sec:prelim}), so a round costs three $\E$-elements.
-\item \textbf{Prover \& Verifier.} The prover sends one value per column of every table, tables in opcode order and columns in the order of \S\ref{sec:tables}. The verifier rebuilds each $C_{j,i}$ and $B^{s}_j$ from them and checks that they reproduce the sumcheck's final value; the column values then enter the claim pool, $T_j$'s at $\fc_{<\tau_j}$. \texttt{KECCAK}'s input lanes and first fourteen columns are slots of $\qkeccak$ (\S\ref{sec:tab-keccak}), so their claims are claims on $\qkeccak$ at the same point followed by the slot's bits. The claims on its output and input words leave the pool for the \texttt{KECCAK} claims (\S\ref{sec:e2e-keccak}).
+\item \textbf{Prover \& Verifier.} The prover sends one value per column of every table. The verifier rebuilds each $C_{j,i}$ and $B^{s}_j$ from them and checks that they reproduce the sumcheck's final value; the column values then enter the claim pool, $T_j$'s at $\fc_{<\tau_j}$. \texttt{KECCAK}'s input lanes and first fourteen columns are slots of $\qkeccak$ (\S\ref{sec:tab-keccak}), so their claims are claims on $\qkeccak$ at the same point followed by the slot's bits. The claims on its output and input words leave the pool for the \texttt{KECCAK} claims (\S\ref{sec:e2e-keccak}).
 \end{enumerate}
 
 \paragraph{Public input.}
 
 \begin{enumerate}
-\item \textbf{Verifier.} Samples and sends $r_m\in\E$.
-\item \textbf{Verifier.} Computes $c_0,c_1$ from the public input and pools $(c_0,c_1,0)$ as claims on $\mem_0,\mem_1,\mem_2$ at $(r_m,0,\dots,0)$ (\S\ref{sec:e2e-pi}). The prover sends nothing.
+\item \textbf{Verifier.} Samples $r_m\in\E$.
+\item \textbf{Prover \& Verifier.} Computes $c_0,c_1$ from the public input and pools $(c_0,c_1,0)$ as claims on $\mem_0,\mem_1,\mem_2$ at $(r_m,0,\dots,0)$ (\S\ref{sec:e2e-pi}). The prover sends nothing.
 \end{enumerate}
 
 \paragraph{KECCAK validity.}
