@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -47,6 +48,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -71,6 +73,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -95,6 +98,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -119,6 +123,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -143,6 +148,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 defaultTargets = [
   "ProverAsm",
@@ -167,6 +173,57 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrLayer",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
+]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+  "ProverAsmLanes",
+  "ProverAsmField",
+  "ProverAsmFieldLanes64",
+  "ProverAsmFieldE",
+  "ProverAsmFieldLanes",
+  "ProverAsmModelSegments",
+  "ProverAsmRuntime",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelKeccakGkrLayer",
+  "ProverAsmModelKeccakGkrTernary",
+  "ProverAsmModelKeccakGkrEval",
+  "ProverAsmModelOrch",
 ]
 
 [leanOptions]
@@ -413,3 +470,10 @@ globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
 name = "ProverAsmModelKeccakGkrEval"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
+
+# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
+# as scripts, and its composition as the honest script (`honestScript`).
+[[lean_lib]]
+name = "ProverAsmModelOrch"
+roots = []
+globs = ["ProverAsm.Model.Orch.+"]
