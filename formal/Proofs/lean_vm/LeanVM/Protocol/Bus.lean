@@ -29,11 +29,12 @@ abstract instance `I`.
 The bus has three sides: the pushed tuples, the pulled tuples, and the count columns. Each side's
 tuples come in *blocks*: a boundary block's `2 ^ κ` tuples, one flush of one table (a tuple per
 row), one count column (a cell per row) (`Source`). A block's *leaves* are `β − π_α(t)` for its
-tuples `t`, with `π_α` the fingerprint, and a count column's leaves are its cells; on a padding
-row of a table (§8.3) a leaf is `φ(x) + 1 − φ(p)` instead, `φ` the executed leaf and `p` the
-public padding row, so `1` on an honest one and in general `1 − π_α(t − t(p))`, `t` the row's
-tuple: never zero as a polynomial in `α`, whatever the row holds (Proposition `prop:pad`). The
-verifier evaluates `(1 − φ(p))·pad_{rows}(z)` itself (`Source.padTerm`, part of
+tuples `t`, with `π_α` the fingerprint at the slot weights `α`, and a count column's leaves are its
+cells; on a padding row of a table (§8.3) a leaf is `φ(x) + 1 − φ(p)` instead, `φ` the executed
+leaf and `p` the public padding row, so `1` on an honest one and in general `1 − π_α(t − t(p))`,
+`t` the row's tuple: zero in slot `0`, the flush's domain separator (`Conditions.separator`), so
+never zero as a polynomial in the challenge `a`, whatever the row holds (Proposition `prop:pad`).
+The verifier evaluates `(1 − φ(p))·pad_{rows}(z)` itself (`Source.padTerm`, part of
 `Source.publicValue`), `pad_n` the extension of `[x ≥ n]` (`padWeight`). Each side's
 blocks are stacked largest first at aligned offsets, ties in the order of `sources` (on the
 push or pull side, its boundary blocks, then each table's flushes of that side; on the count
@@ -44,7 +45,7 @@ bus balances, and the count root is nonzero when every count cell is.
 
 The phase (`busPhase`), a typed front component at the slot `busSlot I`:
 
-1. the verifier draws `(α, β)`;
+1. the verifier draws `(a, β)`, `a ∈ E^4`, and weighs slot `ι` by `α_ι = eq(a, ι)` (`eqWeights`);
 2. the prover sends the roots `(R, R_c)`: one scalar for push and pull, which share their root,
    and the count root; the verifier rejects `R_c = 0`;
 3. the grand-product argument `gkr` on the three leaf stacks, read off the stack and `(α, β)`,
@@ -60,6 +61,9 @@ The phase (`busPhase`), a typed front component at the slot `busSlot I`:
    constant row polynomial `1` and the weight times `−α_i` against coordinate `i`'s flush
    polynomial; for a count column, the weight against the column's variable.
 
+The forms and the leaves read the slot weights `α`; only the challenge step and its security read
+`a` (`challengeStep`, `LeanVM.Protocol.BusSecurity`).
+
 The grand-product argument carries the public lines and the Keccak predicate of the statement and
 the stack as its side condition (`linesHold`): the predicates it does not touch travel through it
 this way.
@@ -72,7 +76,7 @@ verifier's own call, `leaf.rs` at `a386121f`, is removed at `127510d1`).
 Perfect completeness of the parts (`Bus.challengeComplete`, `Bus.rootsComplete`,
 `Bus.valuesComplete`), from `Seam.commitHonest` to `Seam.bus`: on a stack
 satisfying `M3Holds` with honest padding rows (their leaves `1`), the products of the push and
-pull sides agree at every `(α, β)` (balance is a permutation), the count root is nonzero (counts
+pull sides agree at every `(a, β)` (balance is a permutation), the count root is nonzero (counts
 are nonzero), the lines and the Keccak predicate hold, and at
 the end the honest values make every claim true and the forms sum to the totals.
 
@@ -218,8 +222,9 @@ structure Conditions : Prop where
   pull_fits : leafCount I 1 ≤ 2 ^ I.μBus
   /-- The count side fits in the push side's depth. -/
   count_fits : leafCount I 2 ≤ 2 ^ I.μBus
-  /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1).
-  The linear fingerprint's padding leaves do not need it (Proposition `prop:pad`). -/
+  /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1):
+  a padding row's difference with the public padding row is zero in slot `0`, so its leaf is a
+  nonzero polynomial in the challenge (Proposition `prop:pad`). -/
   separator : ∀ j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
     ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r'
 
@@ -698,6 +703,20 @@ theorem padProduct_of_honest {q : Column I.μ} (hp : I.PaddingHonest q) (α : Fi
   | boundary b => cases hu
   | count j c => cases hu
 
+/-- A padding row's difference with the public padding row is zero in slot `0`: a flush's domain
+separator takes one value on every row. -/
+theorem Conditions.sidePadTuples_zero (h : Conditions I) (q : Column I.μ) (s : Side) :
+    ∀ d ∈ (sidePadTuples I q s : Multiset (Vector K 16)), d[0] = 0 := by
+  intro d hd
+  obtain ⟨src, -, hd⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hd)
+  cases src with
+  | flush j f =>
+    obtain ⟨x, -, rfl⟩ := List.mem_map.mp hd
+    simp only [padDiff, flushTuple, padTuple, Vector.getElem_ofFn, Fin.getElem_fin,
+      Vector.getElem_map, h.separator j f (I.row q j x) (I.padRow j), sub_self]
+  | boundary b => cases hd
+  | count j c => cases hd
+
 /-- A push or pull side has as many tuples and padding tuples as leaves. -/
 theorem length_side {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
     (q : Column I.μ) :
@@ -760,8 +779,7 @@ theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin 16 → E) (β : E)
 
 variable (I)
 
-/-- The public data of the grand-product argument: the statement and the fingerprint challenges
-`(α, β)`. -/
+/-- The public data of the grand-product argument: the statement, the slot weights `α` and `β`. -/
 abbrev Data : Type := I.Stmt × ((Fin 16 → E) × E)
 
 /-- The leaves of the three trees, read off the stack at the challenges: push, pull, count. -/
@@ -888,10 +906,12 @@ def rootsHonest (p : (Data I × ∀ i, TheOracle I i) × Unit) : E × E :=
   (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 0)[x],
     ∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 2)[x])
 
-/-- The fingerprint challenges, as a typed component. -/
+/-- The fingerprint challenges `(a, β)`, as a typed component: the slot weights are
+`eq(a, ·)`. -/
 def challengeStep :
-    Typed.Def (TheOracle I) I.Stmt Unit (Data I) Unit (Typed.drawSlot ((Fin 16 → E) × E)) :=
-  Typed.sampleChallenge (TheOracle I) ((Fin 16 → E) × E) (fun _ ↦ true) fun s ab ↦ (s, ab)
+    Typed.Def (TheOracle I) I.Stmt Unit (Data I) Unit (Typed.drawSlot ((Fin 4 → E) × E)) :=
+  Typed.sampleChallenge (TheOracle I) ((Fin 4 → E) × E) (fun _ ↦ true)
+    fun s ab ↦ (s, (eqWeights ab.1, ab.2))
 
 /-- The roots, as a typed component. -/
 def rootsStep :
@@ -1153,15 +1173,16 @@ def afterChallenge : Set ((Data I × ∀ i, TheOracle I i) × Unit) :=
 
 variable {I}
 
-/-- On a balanced bus with honest padding rows the two products agree at every `(α, β)`, and the
+/-- On a balanced bus with honest padding rows the two products agree at every `(a, β)`, and the
 count product is nonzero. -/
 theorem challenge_honest (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i) (w : Unit)
     (hin : ((s, o), w) ∈ Seam.commitHonest I) :
-    (fun _ ↦ true) s = true ∧ ∀ ab : (Fin 16 → E) × E, (((s, ab), o), w) ∈ afterChallenge I := by
+    (fun _ ↦ true) s = true ∧
+      ∀ ab : (Fin 4 → E) × E, (((s, (eqWeights ab.1, ab.2)), o), w) ∈ afterChallenge I := by
   obtain ⟨⟨hb, hn, hl, ha⟩, hp⟩ := hin
   refine ⟨rfl, fun ab ↦ ⟨?_, prod_countLeaves_ne_zero h _ _ hp hn, hl, ha⟩⟩
-  change ∏ x : Fin (2 ^ I.μBus), (pushLeaves I ab.1 ab.2 (theStack o))[x] =
-    ∏ x : Fin (2 ^ I.μBus), (pullLeaves I ab.1 ab.2 (theStack o))[x]
+  change ∏ x : Fin (2 ^ I.μBus), (pushLeaves I (eqWeights ab.1) ab.2 (theStack o))[x] =
+    ∏ x : Fin (2 ^ I.μBus), (pullLeaves I (eqWeights ab.1) ab.2 (theStack o))[x]
   rw [prod_pushLeaves, prod_pullLeaves h, padProduct_of_honest hp, padProduct_of_honest hp,
     Multiset.coe_eq_coe.mpr hb]
 

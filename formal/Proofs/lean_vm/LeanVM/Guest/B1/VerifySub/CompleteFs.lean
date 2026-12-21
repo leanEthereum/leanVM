@@ -67,7 +67,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
       (by simp [S.rchs_length, ringMapWidth])]
   simp only [ChildSegs.ownW, vsSizes]
   refine .cons O.pool.le <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <|
-    .cons S.wb_length.le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
+    .cons S.wb_length.le <| .cons (vsTreeW_length S.wb_length).le <| .cons ?_ <| .cons ?_ <| .cons ?_ <|
     .cons S.kcS_length.le <| .cons ?_ <| .cons ?_ <| .cons S.rchs_length.le <| .cons hct.le .nil
   · simp only [vsStreamW, List.length_append, List.length_replicate]; omega
   · rw [List.length_map, S.hrowsL]
@@ -131,7 +131,7 @@ theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
     rw [List.getD_eq_getElem _ _ (by simp [squeezeNames]; omega)]; exact List.getElem_mem _
   exact (squeeze_fs_le _ hm).trans (le_armMax _ hm)
 
-theorem kc_le : B2C.fs fn_idx% «keccak_claims» + 7 ≤ Count.vsWordsOs.Kst fn_idx% «keccak_claims» := by
+theorem kc_le : B2C.fs fn_idx% «keccak_claims» ≤ Count.vsWordsOs.Kst fn_idx% «keccak_claims» := by
   rw [show Count.vsWordsOs.Kst = Count.wSB from rfl]
   rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
 
@@ -217,7 +217,7 @@ theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 
     omega
   have hout' : ∃ x ws, (vsArgs iv c sqE outE).getD 5 0 = ptr x ∧ (x, ws) ∈ Lin ∧ 24 ≤ ws.length := by
     refine ⟨outE, _, rfl, hout, ?_⟩
-    have hsl : T.H.slots.length = 4 := (T.vsOwnShape hbl).slots
+    have hsl : T.H.slots.length = 4 := T.wb_length
     have hz : T.rG.2.1.length = T.d := (T.vsSigFacts hbl).hzl
     rw [T.fresh_eq hbl]
     simp only [List.length_append, List.length_take, List.length_singleton, hsl, hz]

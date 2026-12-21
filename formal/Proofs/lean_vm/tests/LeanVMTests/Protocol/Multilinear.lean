@@ -163,40 +163,46 @@ end
 /-!
 ## Fingerprint controls
 
-The sixteen-slot fingerprint has degree one, its product factor too. A change in the
-domain-separator slot produces a different symbolic polynomial, without a characteristic
-assumption. Evaluation weighs slot `i` by coordinate `i`.
+The sixteen-slot fingerprint, a table on four variables, has degree four, its product factor
+too. A change in the domain-separator slot produces a different symbolic polynomial, without a
+characteristic assumption. Evaluation weighs slot `i` by `eq(a, i)`, and the constant
+coefficient is slot `0`.
 -/
 
 @[expose] public section
 
-open LeanVM.Protocol
+open LeanVM.Protocol CompPoly CMlPolynomialEval
 
-example {R : Type*} [CommRing R] (t : Vector R 16) : (fingerprintPoly t).totalDegree ≤ 1 :=
-  totalDegree_fingerprintPoly t
+example {R : Type*} [CommRing R] (t : Vector R 16) : (fingerprintPoly (n := 4) t).totalDegree ≤ 4 :=
+  totalDegree_fingerprintPoly (n := 4) t
 
 example {R : Type*} [CommRing R] (t : Vector R 16) :
-    (fingerprintFactorPoly t).totalDegree ≤ 1 := totalDegree_fingerprintFactorPoly t
+    (fingerprintFactorPoly (n := 4) t).totalDegree ≤ 4 :=
+  totalDegree_fingerprintFactorPoly (n := 4) t
 
 example {R : Type*} [CommRing R] (t u : Vector R 16) (h : t[0] ≠ u[0]) :
-    fingerprintPoly t ≠ fingerprintPoly u := by
+    fingerprintPoly (n := 4) t ≠ fingerprintPoly (n := 4) u := by
   intro hp
   exact h (congrArg (fun v : Vector R 16 ↦ v[0]) (fingerprintPoly_injective hp))
 
--- Slot `i` is weighed by coordinate `i`: `3·2 + 7·5`, not `3·5 + 7·2`.
-example : MvPolynomial.eval ![(3 : ℚ), 7] (fingerprintPoly (#v[2, 5] : Vector ℚ 2)) = 41 := by
-  rw [MvPolynomial.eval, MvPolynomial.coe_eval₂Hom, eval₂_fingerprintPoly]
-  norm_num [Fin.sum_univ_two]
+-- Slot `i` is read at the cube point of `i`, its bits low first: slot `1` at `(1, 0)`.
+example : MvPolynomial.eval ![1, 0] (fingerprintPoly (n := 2) (#v[2, 5, 7, 11] : Vector ℚ 4)) = 5 := by
+  have hz : (![1, 0] : Fin 2 → ℚ) =
+      fun j ↦ (boolVec (⟨1, by norm_num⟩ : Fin (2 ^ 2)) : Vector ℚ 2)[j] :=
+    funext fun j ↦ by fin_cases j <;> simp [boolVec, show Nat.testBit 1 1 = false by decide]
+  rw [hz, eval_fingerprintPoly_boolVec]
+  simp
 
-example : MvPolynomial.eval (fun i : Option (Fin 2) ↦ i.elim (50 : ℚ) ![3, 7])
-    (fingerprintFactorPoly (#v[2, 5] : Vector ℚ 2)) = 9 := by
-  rw [MvPolynomial.eval, MvPolynomial.coe_eval₂Hom, eval₂_fingerprintFactorPoly]
-  norm_num [Fin.sum_univ_two]
+-- The constant coefficient is slot `0`.
+example : MvPolynomial.constantCoeff (fingerprintPoly (n := 1) (#v[2, 5] : Vector ℚ 2)) = 2 :=
+  constantCoeff_fingerprintPoly _
 
 -- Noninjective coefficient maps can identify distinct fingerprints.
-example : fingerprintPoly (#v[(0 : ℤ)] : Vector ℤ 1) ≠ fingerprintPoly #v[(2 : ℤ)] ∧
-    MvPolynomial.map (Int.castRingHom (ZMod 2)) (fingerprintPoly (#v[(0 : ℤ)] : Vector ℤ 1)) =
-      MvPolynomial.map (Int.castRingHom (ZMod 2)) (fingerprintPoly (#v[(2 : ℤ)] : Vector ℤ 1)) := by
+example : fingerprintPoly (n := 0) (#v[(0 : ℤ)] : Vector ℤ 1) ≠ fingerprintPoly #v[(2 : ℤ)] ∧
+    MvPolynomial.map (Int.castRingHom (ZMod 2))
+        (fingerprintPoly (n := 0) (#v[(0 : ℤ)] : Vector ℤ 1)) =
+      MvPolynomial.map (Int.castRingHom (ZMod 2))
+        (fingerprintPoly (n := 0) (#v[(2 : ℤ)] : Vector ℤ 1)) := by
   constructor
   · intro h
     have := congrArg (fun v : Vector ℤ 1 ↦ v[0]) (fingerprintPoly_injective h)
@@ -207,7 +213,7 @@ example : fingerprintPoly (#v[(0 : ℤ)] : Vector ℤ 1) ≠ fingerprintPoly #v[
     intro i hi
     have hi0 : i = 0 := by omega
     subst i
-    simpa using (show (0 : ZMod 2) = 2 by decide)
+    simpa [CMlPolynomialEval.map] using (show (0 : ZMod 2) = 2 by decide)
 
 end
 
@@ -421,53 +427,56 @@ end
 Natural multiplicities remain visible in characteristic two. In dimension zero the collision
 count is attained: a singleton and the empty multiset agree at exactly one of the two points. A
 `β` correlated with a fingerprint coordinate makes unequal multisets agree everywhere, so the
-count needs the point's coordinates independent. A padding leaf is never zero, the zero tuple's
-included, so a padded product still determines its tuples.
+count needs the point's coordinates independent. A padding leaf whose tuple is zero in slot `0`
+is never zero, the zero tuple's included, so a padded product still determines its tuples.
 -/
 
 @[expose] public section
 
-open LeanVM.Protocol
+open LeanVM.Protocol CompPoly CMlPolynomialEval
 
 example (t : Vector (ZMod 2) 16) :
-    grandProductPoly ({t, t} : Multiset _) ≠ grandProductPoly (0 : Multiset _) := by
+    grandProductPoly (n := 4) ({t, t} : Multiset _) ≠ grandProductPoly (0 : Multiset _) := by
   intro h
   have hc := congrArg Multiset.card (grandProductPoly_injective h)
   simp at hc
 
 example (t : Vector (ZMod 2) 16) :
-    grandProductPoly ({t} : Multiset _) ≠ grandProductPoly ({t, t} : Multiset _) := by
+    grandProductPoly (n := 4) ({t} : Multiset _) ≠ grandProductPoly ({t, t} : Multiset _) := by
   intro h
   have hc := congrArg Multiset.card (grandProductPoly_injective h)
   simp at hc
 
--- Correlating beta with a fingerprint coordinate can make unequal multisets always collide.
-example (a : ZMod 2) :
-    MvPolynomial.eval (fun i : Option (Fin 1) ↦ i.elim a fun _ ↦ a)
-        (grandProductPoly ({#v[1]} : Multiset (Vector (ZMod 2) 1))) =
-      MvPolynomial.eval (fun i : Option (Fin 1) ↦ i.elim a fun _ ↦ a)
-        (grandProductPoly ({#v[1], #v[1]} : Multiset (Vector (ZMod 2) 1))) := by
-  rw [MvPolynomial.eval, MvPolynomial.coe_eval₂Hom, eval₂_grandProductPoly, eval₂_grandProductPoly]
-  simp
+-- Correlating beta with the fingerprint coordinates makes unequal multisets collide: at
+-- `β = π_a(u)` both `{u}` and `{u, u}` give `0`.
+example (u : Vector (ZMod 2) 2) (a : ZMod 2) :
+    let x : Option (Fin 1) → ZMod 2 := fun i ↦
+      i.elim (MvPolynomial.eval (fun _ ↦ a) (fingerprintPoly (n := 1) u)) fun _ ↦ a
+    MvPolynomial.eval x (grandProductPoly (n := 1) {u}) =
+      MvPolynomial.eval x (grandProductPoly (n := 1) {u, u}) := by
+  simp [grandProductPoly, fingerprintFactorPoly, MvPolynomial.eval_rename, Function.comp_def]
 
 example {F : Type} [Field F] (M N : Multiset (Vector F 16)) {cap : ℕ}
     (hM : M.card ≤ cap) (hN : N.card ≤ cap) :
-    (grandProductPoly M - grandProductPoly N).totalDegree ≤ cap :=
-  totalDegree_grandProduct_difference_le M N hM hN
+    (grandProductPoly (n := 4) M - grandProductPoly N).totalDegree ≤ 4 * cap :=
+  totalDegree_grandProduct_difference_le (n := 4) M N hM hN
 
--- Padding by zero tuples, the honest rows, or by anything else keeps the tuples readable.
-example (t u d : Vector (ZMod 2) 16) (h : t ≠ u) :
-    paddedProductPoly {0, d} {t} ≠ paddedProductPoly {d, d} {u} := fun hp ↦
-  h (by simpa using paddedProductPoly_eq hp)
+-- Padding by zero tuples, the honest rows, or by anything else zero in slot `0` keeps the tuples
+-- readable.
+example (t u d : Vector (ZMod 2) 16) (hd : d[0] = 0) (h : t ≠ u) :
+    paddedProductPoly (n := 4) {Vector.replicate 16 0, d} {t} ≠
+      paddedProductPoly (n := 4) {d, d} {u} := fun hp ↦
+  h (by simpa using paddedProductPoly_eq (n := 4) (by simp [hd]) (by simp [hd]) hp)
 
--- The collision count is attained in dimension zero: `{()}` and `∅` agree at one of the two
--- points, and the bound `1 · 2⁰` is `1`.
+-- The collision count is attained in dimension zero: `{(1)}` and `∅` agree at one of the two
+-- points, and the bound `max 1 0 · 1 · 2⁰` is `1`.
 example : (Finset.univ.filter fun x : Option (Fin 0) → ZMod 2 ↦
-      MvPolynomial.eval x (grandProductPoly ({#v[]} : Multiset (Vector (ZMod 2) 0))) =
-        MvPolynomial.eval x (grandProductPoly (0 : Multiset (Vector (ZMod 2) 0)))).card =
+      MvPolynomial.eval x (grandProductPoly ({#v[1]} : Multiset (Vector (ZMod 2) (2 ^ 0)))) =
+        MvPolynomial.eval x (grandProductPoly (0 : Multiset (Vector (ZMod 2) (2 ^ 0))))).card =
     1 * Fintype.card (ZMod 2) ^ 0 := by
-  refine le_antisymm (card_grandProduct_collision_le _ _ (by simp) (by simp) (by simp)) ?_
-  refine Finset.one_le_card.mpr ⟨fun _ ↦ 1, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩⟩
+  refine le_antisymm ((card_grandProduct_collision_le _ _ (by simp) (cap := 1) (by simp)
+    (by simp)).trans (by simp)) ?_
+  refine Finset.one_le_card.mpr ⟨fun _ ↦ 0, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩⟩
   simp [grandProductPoly, fingerprintFactorPoly, fingerprintPoly]
 
 end

@@ -349,12 +349,6 @@ theorem moves_verifyGkrGrandProducts (depth : ℕ) :
   Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
     Moves.seq' (moves_gkrLayers depth _) fun _ _ ↦ Moves.pure trivial
 
-theorem moves_bytecodeShare (weights bytecodeLow : List E) :
-    Moves g False (fun _ ↦ True) (fun _ ↦ False) (bytecodeShare weights bytecodeLow) := by
-  refine Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (moves_sumcheck _ _ _) fun r _ ↦ ?_
-  obtain ⟨slotPoint, claim⟩ := r
-  exact Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
-
 /-- **The bus.** -/
 theorem moves_verifyBusBalance (layout : Layout) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout) := by
@@ -363,7 +357,7 @@ theorem moves_verifyBusBalance (layout : Layout) :
   obtain ⟨countRoot, point, treeValues⟩ := r
   refine Moves.seq' (Moves.require _) fun _ _ ↦ Moves.seq' (Moves.readN 3) fun _ _ ↦
     Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-      Moves.seq' (moves_bytecodeShare _ _) fun _ _ ↦ Moves.pure trivial
+      Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
 
 /-- **The bus with its bytecode check**, for a check that makes no prover move. -/
 theorem moves_verifyBusBalanceEv {ev : List K → List E → E → VerifierProgram Unit}
@@ -461,11 +455,11 @@ theorem moves_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
   exact Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
     Moves.pure trivial
 
-/-- **The batch of the `KECCAK` table's claims**: its samples. -/
+/-- **The batch of the `KECCAK` table's claims**: its sample. -/
 theorem moves_keccakClaims (out input : List E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakClaims out input) := by
   unfold keccakClaims
-  exact Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.pure trivial
+  exact Moves.seq' Moves.sampleE fun _ _ ↦ Moves.pure trivial
 
 theorem moves_keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase layout evaluations) := by

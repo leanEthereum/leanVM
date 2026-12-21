@@ -1,40 +1,31 @@
 /-
   LeanVM.Protocol.EndToEnd.Complete.BusShare
 
-  The honest prover of the bus phase's bytecode share: the program's share of a bytecode leaf,
-  reduced by a sumcheck over the tuple slot to one value of the stacked bytecode, which the
-  deployed verifier evaluates itself.
+  The honest prover's bytecode share: at the slot weights `eq(r, ·)` the program's share of a
+  bytecode leaf is the stacked bytecode's value at `(z, r)`, which the deployed verifier
+  evaluates itself.
 -/
 
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.BusFramework
 import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.ToMathlib.Finset
-public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 public import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The bytecode's share
 
-`bytecodeShare weights bytecodeLow` (`crates/verifier/src/bus.rs`; the
-prover's `prove_bytecode_share`, `crates/lean_vm_core/src/leaf.rs`) reads the share
-`S = Σ_x w_x P(z, x)` of the stacked bytecode `P` at the instructions' point `z`, runs a plain
-sumcheck of three coefficients over the slot `x`, four rounds, the low bit first, and reads
-`P(z, r)` at its challenges `r`, checking the last claim against `w̃(r) · P(z, r)`; the deployed
-verifier then checks `P(z, r)` itself (`computedBytecodeValue`).
+The bus phase reads one value of the stacked bytecode `P` (`verifyBusBalance`,
+`crates/verifier/src/bus.rs`; the prover's `prove_bytecode_share`,
+`crates/lean_vm_core/src/leaf.rs`): the share `S = Σ_x w_x P(z, x)` at the instructions' point
+`z` and the slot weights `w = eq(r, ·)`, which is `P(z, r)`; the deployed verifier then checks
+`P(z, r)` itself (`computedBytecodeValue`). The honest prover sends `bcShare prog w z`:
 
-The honest prover's running claim after the challenges `acc` is the sum, over the slots not yet
-bound, of the weights and the slots `P(z, ·)` (`slotList`), each folded at `acc` (`shareClaim`):
-before the rounds it is the share (`shareClaim_nil`), each round's polynomial has degree two
-(`shareClaim_polyLE`) and splits the running claim (`shareClaim_split`), and after the four rounds
-it is the product the verifier checks (`shareClaim_full`, `multilinearEval_eq_dot`,
-`slotList_multilinearEval`).
-
-* `follows_bytecodeShare`: the honest prover `hShare` follows `bytecodeShare`, to the share
-  `bcShare prog w z`, the point `z ++ r` and the value `P(z, r)`, which is the stacked bytecode's
-  extension there, so `computedBytecodeValue` accepts it (`follows_bytecodeShare`).
+* `dot_slotList`: the share is the weights against the stacked bytecode's sixteen slots
+  `P(z, ·)` (`slotList`);
+* `bcShare_eqKernel`: at `w = eq_kernel(r)` it is the stacked bytecode's extension at `z ++ r`
+  (`multilinearEval_eq_dot`, `slotList_multilinearEval`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -54,76 +45,12 @@ variable (prog : LeanIsaProgram)
 /-- The stacked bytecode's sixteen slots at the instructions' point `z`, `P(z, x)`. -/
 noncomputable def slotList (z : List E) : List E := (List.range 16).map (bcSlot prog · z)
 
-/-- The running claim of the share's sumcheck after the challenges `acc`: the weights and the
-slots, each folded at `acc` (the low bit first), multiplied entry by entry and summed. -/
-noncomputable def shareClaim (w z acc : List E) : E :=
-  ∑ i ∈ range (2 ^ (4 - acc.length)),
-    (foldAll w acc).getD i 0 * (foldAll (slotList prog z) acc).getD i 0
-
 theorem length_slotList (z : List E) : (slotList prog z).length = 16 := by simp [slotList]
 
 theorem getD_slotList (z : List E) {k : ℕ} (hk : k < 16) :
     (slotList prog z).getD k 0 = bcSlot prog k z := by
   rw [slotList, List.getD_eq_getElem _ _ (by simpa using hk)]
   simp
-
-/-- **Before the rounds the claim is the share.** -/
-theorem shareClaim_nil (w z : List E) : shareClaim prog w z [] = bcShare prog w z := by
-  simp only [shareClaim, List.length_nil, Nat.sub_zero, foldAll_nil, bcShare]
-  refine sum_congr rfl fun k hk ↦ ?_
-  rw [getD_slotList prog z (by simpa using mem_range.mp hk)]
-
-/-- One more challenge folds the tables. -/
-theorem shareClaim_snoc (w z acc : List E) (x : E) (hw : w.length = 16)
-    (hacc : acc.length < 4) :
-    shareClaim prog w z (acc ++ [x]) =
-      ∑ i ∈ range (2 ^ (4 - (acc.length + 1))),
-        ((foldAll w acc).getD (2 * i) 0 * (1 + x) + (foldAll w acc).getD (2 * i + 1) 0 * x) *
-          ((foldAll (slotList prog z) acc).getD (2 * i) 0 * (1 + x) +
-            (foldAll (slotList prog z) acc).getD (2 * i + 1) 0 * x) := by
-  have hm : 4 - acc.length = (4 - (acc.length + 1)) + 1 := by omega
-  have hw' : (foldAll w acc).length = 2 ^ (4 - acc.length) :=
-    length_foldAll acc w _ (by rw [hw, show acc.length + (4 - acc.length) = 4 by omega]; rfl)
-  have hp' : (foldAll (slotList prog z) acc).length = 2 ^ (4 - acc.length) :=
-    length_foldAll acc _ _ (by
-      rw [length_slotList, show acc.length + (4 - acc.length) = 4 by omega]; rfl)
-  simp only [shareClaim, List.length_append, List.length_singleton, foldAll_concat]
-  refine sum_congr rfl fun i hi ↦ ?_
-  have hi' := mem_range.mp hi
-  have hlt : 2 * i + 1 < 2 ^ (4 - acc.length) := by rw [hm, pow_succ]; omega
-  rw [getD_foldPairs _ _ _ (by rw [hw']; exact hlt), getD_foldPairs _ _ _ (by rw [hp']; exact hlt)]
-
-/-- **Each round's polynomial has degree two.** -/
-theorem shareClaim_polyLE (w z acc : List E) (hw : w.length = 16) (hacc : acc.length < 4) :
-    PolyLE 2 fun x ↦ shareClaim prog w z (acc ++ [x]) := by
-  refine PolyLE.congr (PolyLE.sum _ fun i _ ↦ PolyLE.mul
-    ((PolyLE.affine ((foldAll w acc).getD (2 * i) 0)
-      ((foldAll w acc).getD (2 * i) 0 + (foldAll w acc).getD (2 * i + 1) 0)).congr
-        fun x ↦ by ring)
-    ((PolyLE.affine ((foldAll (slotList prog z) acc).getD (2 * i) 0)
-      ((foldAll (slotList prog z) acc).getD (2 * i) 0 +
-        (foldAll (slotList prog z) acc).getD (2 * i + 1) 0)).congr fun x ↦ by ring))
-    fun x ↦ (shareClaim_snoc prog w z acc x hw hacc).symm
-
-/-- **Each round splits the claim**: its values at `0` and `1` add up to the claim before it. -/
-theorem shareClaim_split (w z acc : List E) (hw : w.length = 16) (hacc : acc.length < 4) :
-    shareClaim prog w z (acc ++ [0]) + shareClaim prog w z (acc ++ [1]) =
-      shareClaim prog w z acc := by
-  rw [shareClaim_snoc prog w z acc 0 hw hacc, shareClaim_snoc prog w z acc 1 hw hacc,
-    ← sum_add_distrib, shareClaim]
-  rw [show 2 ^ (4 - acc.length) = 2 * 2 ^ (4 - (acc.length + 1)) by
-    rw [← pow_succ', show 4 - (acc.length + 1) + 1 = 4 - acc.length by omega],
-    Finset.sum_range_two_mul]
-  refine sum_congr rfl fun i _ ↦ ?_
-  simp only [add_zero, mul_one, mul_zero, CharTwo.add_self_eq_zero (1 : E)]
-  ring
-
-/-- **After the rounds the claim is the product** of the two extensions at the challenges. -/
-theorem shareClaim_full (w z r : List E) (hr : r.length = 4) :
-    shareClaim prog w z r =
-      multilinearEval w r * multilinearEval (slotList prog z) r := by
-  simp only [shareClaim, hr, Nat.sub_self, pow_zero, sum_range_one, multilinearEval_eq_foldAll,
-    List.headD_eq_getD]
 
 /-- The weights' extension is the verifier's `dot(eq_kernel(r), w)`. -/
 theorem multilinearEval_eq_dot (w r : List E) (hw : w.length = 16) (hr : r.length = 4) :
@@ -151,48 +78,20 @@ theorem slotList_multilinearEval (z r : List E) (hz : z.length = prog.logSize)
   simp only [List.getElem_map, List.getElem_range, bcSlot, hz]
   exact congrArg _ (sum_congr rfl fun y _ ↦ mul_comm _ _)
 
+/-- The weights against the slots are the share. -/
+theorem dot_slotList (w z : List E) (hw : w.length = 16) :
+    dot w (slotList prog z) = bcShare prog w z := by
+  rw [KeccakGkr.dot_eq _ _ (by rw [hw, length_slotList]), hw, bcShare]
+  exact sum_congr rfl fun k hk ↦ by rw [getD_slotList prog z (mem_range.mp hk)]
+
+/-- **The share at the weights `eq_kernel(r)` is the stacked bytecode at `z ++ r`.** -/
+theorem bcShare_eqKernel (z r : List E) (hz : z.length = prog.logSize) (hr : r.length = 4) :
+    bcShare prog (eqKernel r) z = multilinearEval ((bytecodeWords prog).map ofK) (z ++ r) := by
+  rw [← dot_slotList prog _ z (by rw [eqKernel_length, hr]; rfl),
+    ← multilinearEval_eq_dot _ r (length_slotList prog z) hr,
+    slotList_multilinearEval prog z r hz hr]
+
 end Share
-
-/-! ## The honest prover -/
-
-/-- **The honest prover of the bytecode's share**: send the share `Σ_x w_x P(z, x)`, run the
-honest sumcheck over the slot, then send `P(z, r)` at its challenges. -/
-noncomputable def hShare (prog : LeanIsaProgram) (w z : List E) : Script (E × List E × E) :=
-  (Script.sendE (bcShare prog w z)).bind fun _ ↦
-  (hSumcheck 3 (shareClaim prog w z) (List.replicate busBits none) []).bind fun r ↦
-  (Script.sendE (multilinearEval (slotList prog z) r.1)).bind fun _ ↦
-  .ret (bcShare prog w z, z ++ r.1, multilinearEval (slotList prog z) r.1)
-
-/-- **Completeness of the bytecode's share.** For sixteen slot weights and a point of the
-instructions' coordinates, the honest prover follows `bytecodeShare`, to the share, the point
-`z ++ r` and the value `P(z, r)` there, the stacked bytecode's extension at that point. -/
-theorem follows_bytecodeShare (prog : LeanIsaProgram) (w z : List E) (hw : w.length = 16)
-    (hz : z.length = prog.logSize) (cs : Commits) :
-    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ b.1 = bcShare prog w z ∧
-        b.2.2 = multilinearEval ((bytecodeWords prog).map ofK) b.2.1)
-      (hShare prog w z) (bytecodeShare w z) cs := by
-  unfold hShare bytecodeShare
-  simp only [VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs₁ _ share h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs)
-  obtain ⟨rfl, rfl⟩ := h
-  rw [← shareClaim_nil prog w z]
-  refine Follows.bind (fun cs₂ r r' h ↦ ?_) _ _ _
-    (follows_sumcheck 3 (by norm_num) (shareClaim prog w z) (List.replicate busBits none) [] cs₁
-      (fun ext hext ↦ by
-        simpa using shareClaim_polyLE prog w z ext hw (by simpa [busBits] using hext))
-      (fun ext hext ↦ by
-        simp only [List.getElem_replicate, RoundSplit, List.nil_append]
-        exact shareClaim_split prog w z ext hw (by simpa [busBits] using hext)))
-  obtain ⟨rfl, rfl, hl, hf⟩ := h
-  obtain ⟨r, fin⟩ := r
-  simp only [List.length_replicate, List.nil_append] at hl hf
-  subst hf
-  refine Follows.bind (fun cs₃ _ value h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₂)
-  obtain ⟨rfl, rfl⟩ := h
-  have hr : r.length = 4 := hl
-  rw [shareClaim_full prog w z r hr, multilinearEval_eq_dot w r hw hr, shareClaim_nil]
-  simp only [VerifierProgram.require, ↓reduceIte, VerifierProgram.ret_bind]
-  exact ⟨rfl, rfl, rfl, slotList_multilinearEval prog z r hz hr⟩
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

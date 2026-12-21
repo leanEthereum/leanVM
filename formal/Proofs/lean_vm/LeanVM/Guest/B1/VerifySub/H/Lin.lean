@@ -51,7 +51,7 @@ theorem xsKc_nil : S.xsKc = [] := by
   obtain ⟨_, -, h⟩ := Tables.RunsTo.toT S.runKc []
   unfold keccakClaims at h
   obtain ⟨_, st1, h1, h2⟩ := Tables.runT_bind_some h
-  rw [Tables.runT_sampleN] at h1
+  rw [Tables.runT_sampleE] at h1
   dsimp only at h2
   obtain ⟨-, e⟩ := Tables.runT_pure_some h2
   simp only [Option.some.injEq, Prod.mk.injEq] at h1

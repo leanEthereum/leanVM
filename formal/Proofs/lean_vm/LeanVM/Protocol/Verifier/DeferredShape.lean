@@ -16,7 +16,7 @@ import LeanVM.Protocol.WithHashBridge
 
 The claimed evaluator (`claimedBytecodeValue c`) answers only at the point of `c`, so a run of
 the deferring verifier that returns passes through its call at `c`'s point, which is the
-verifier's own: the bus's `bytecodeLow` and the bytecode share's sumcheck point. Its length is fixed by the program
+verifier's own: the bus's `bytecodeLow` and its slot point. Its length is fixed by the program
 (`verifyDeferred_shaped`), and the bytecode's length is a power of two (`log2Strict` accepts it).
 
 The run is read through `VerifierProgram.Returns` (`returns_of_runProof`: an accepted proof's
@@ -167,17 +167,6 @@ theorem returns_claimed_bytecode {c : BytecodeClaim} {words : List K} {point : L
     point = c.bytecodePoint :=
   (VerifierProgram.returns_require h).1
 
-/-- The bytecode share's point is the bytecode's low coordinates, then one per tuple slot bit. -/
-theorem returns_bytecodeShare {weights low : List E} {x : E × List E × E}
-    (h : VerifierProgram.Returns (bytecodeShare weights low) x) :
-    x.2.1.length = low.length + busBits := by
-  unfold bytecodeShare at h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨⟨pt, cl⟩, hp, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  rw [VerifierProgram.returns_ret h, List.length_append, returns_sumcheck hp, List.length_replicate]
-
 /-- A positive `n` with no bit in common with `n - 1` is `2 ^ log₂ n`: otherwise bit `log₂ n` is set
 in both. -/
 private theorem two_pow_log2_of_and_pred {n : ℕ} (hn : 0 < n) (h : n &&& (n - 1) = 0) :
@@ -274,16 +263,15 @@ theorem verifyBusBalance_bytecodePoint {layout : Layout} {b : BusResult}
     (h : VerifierProgram.Returns (verifyBusBalance layout) b) :
     b.bytecodePoint.length = layout.logBytecode + busBits := by
   unfold verifyBusBalance at h
-  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨slot, hs, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨cr, point, tv⟩, hg, h⟩ := VerifierProgram.returns_bind h
-  iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨⟨share, bp, value⟩, hs, h⟩ := VerifierProgram.returns_bind h
+  iterate 5 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   rw [VerifierProgram.returns_ret h]
   have hd := busLayout_depth_ge layout.logMemory layout.logBytecode layout.push
   have hp : point.length = _ := returns_verifyGkrGrandProducts hg
-  have hb := returns_bytecodeShare hs
-  simp only at hb ⊢
-  rw [hb, List.length_take, hp]
+  simp only
+  rw [List.length_append, List.length_take, hp, VerifierProgram.returns_sampleN hs]
   omega
 
 /-- **The verifier's claims, of the verifier's shapes**: a run of the verifier on the claimed

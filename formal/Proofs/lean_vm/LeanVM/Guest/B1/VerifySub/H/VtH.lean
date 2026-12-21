@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Tables.VtC.AHon
 /-!
 # `verify_tables`' honest data
 
-`ChildSegs.H`: the four framework words, the bytecode share's ten, the table sumcheck's `3 n`, the tables'
+`ChildSegs.H`: the five framework words, the bytecode's value, the table sumcheck's `3 n`, the tables'
 evaluations table by table (`chunks` of the tables' widths); the state after the run is the public input's
 challenge's permutation (`H_S'`), whose run `verify_tables` returns and `keccak_claims` starts from.
 -/
@@ -73,7 +73,7 @@ noncomputable def H0 : Tables.VtHonest where
   bc := bytecode
   lm := S.logMem
   pi := Node.statementDigest iv c.statement
-  weights := S.wb.1
+  slots := S.wb.1
   point := S.rG.2.1
   values := S.rG.2.2
   beta := S.wb.2
@@ -81,9 +81,9 @@ noncomputable def H0 : Tables.VtHonest where
   S := S.s4.state
   ev := claimedBytecodeValue c.freshClaim
   xs5 := S.xsT.take 5
-  bcW := (S.xsT.drop 5).take 10
-  xsR := (S.xsT.drop 15).take (3 * S.nT)
-  evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (15 + 3 * S.nT))
+  bv := S.xsT.getD 5 0
+  xsR := (S.xsT.drop 6).take (3 * S.nT)
+  evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (6 + 3 * S.nT))
   bus := S.bus
   claims := S.claims
   S' := S.s4.state

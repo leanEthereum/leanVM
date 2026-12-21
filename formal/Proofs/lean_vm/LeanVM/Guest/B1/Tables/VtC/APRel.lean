@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 `index_mle` (`fwCall`, `imCall`), the table blocks' selectors on their digits (`selCall`). A call's
 pointers are buffers of `linP` times powers of `g` (`ptr_lin`, `ptr_own`), so the callees' `RelIn` lemmas
 (`Tables/Kids`) apply: `vtP_relIn`, every call statement of the prefix holds with its call by a relation
-loading from `linP`, on a memory holding `linP` and an oracle agreeing with `vtWb` below `bfs0@1`.
+loading from `linP`, on a memory holding `linP` and an oracle agreeing with `vtWb` below `x@6`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -82,7 +82,7 @@ theorem vt_callsA : stmtsEqb (vtPreA.filter callB) vtCallsA = true := by unfold 
 
 /-- The prefix's calls are its statements before `selector_sums[2]`. -/
 theorem vt_callsA_lt : ((vtPre.drop (pos% «verify_tables» "selector_sums[2]")).take
-    (span% «verify_tables» "selector_sums[2]" "bfs0@1")).all (fun s ↦ !callB s) = true := by
+    (span% «verify_tables» "selector_sums[2]" "x@6")).all (fun s ↦ !callB s) = true := by
   simp only [vtPre_drop]; decide +kernel
 
 theorem vt_fw_shape : ∀ b < 3, [(val% «verify_tables» "kb[1]"), (val% «verify_tables» "kb[2]"), (val% «verify_tables» "kappa_g@2")].getD b 0 < vtFwW b ∧
@@ -151,15 +151,15 @@ theorem ptr_lin0 {q : ℕ × List E} (hq : q ∈ (H.linL B).tail) {n : ℕ} (h :
     PtrIn (RegionL (H.linP B fs S₀ fp)) (ptr q.1) n := by
   simpa using ptr_lin (fs := fs) (S₀ := S₀) (fp := fp) hq (j := 0) (n := n) (by omega)
 
-theorem ptr_own {w : ℕ → E} (hw : ∀ i < (val% «verify_tables» "bfs0@1"), w i = vtWb H cert fs fp i) {j v : ℕ} (hj : j < 126)
+theorem ptr_own {w : ℕ → E} (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) {j v : ℕ} (hj : j < 126)
     (hv : vtAllocVars.getD j 0 = v) {a n : ℕ} (h : a + n ≤ H.sizes.getD j 0) :
     PtrIn (RegionL (H.linP B fs S₀ fp)) (w v * gen ^ a) n := by
-  rw [← hv, hw _ (vtAllocVars_lt j hj), vtWo_alloc H cert fs fp (by omega)]
+  rw [← hv, hw _ (vtAllocVars_lt j hj), vtWb_alloc H cert fs fp (by omega)]
   have hl := ownW0_length_sizes H B j
   exact ptrIn_mul (ptrIn_ofK fun i hi ↦ ⟨_, vt_linP_ownMem (j := j) (by omega) (by omega), Nat.le_add_right _ _,
     by simp only; omega⟩)
 
-theorem ptr_own0 {w : ℕ → E} (hw : ∀ i < (val% «verify_tables» "bfs0@1"), w i = vtWb H cert fs fp i) {j v : ℕ} (hj : j < 126)
+theorem ptr_own0 {w : ℕ → E} (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) {j v : ℕ} (hj : j < 126)
     (hv : vtAllocVars.getD j 0 = v) {n : ℕ} (h : n ≤ H.sizes.getD j 0) :
     PtrIn (RegionL (H.linP B fs S₀ fp)) (w v) n := by
   simpa using ptr_own (B := B) (S₀ := S₀) hw hj hv (a := 0) (n := n) (by omega)
@@ -180,12 +180,12 @@ and shared lengths. -/
 structure VtInP (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (w : ℕ → E)
     (rd : Reader) : Prop where
   hs : VtShape H
-  hw : ∀ i < (val% «verify_tables» "bfs0@1"), w i = vtWb H cert fs fp i
+  hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i
   kb : ∀ i < 8, vtσ rd w (H.args B) (.n ((val% «verify_tables» "kb[0]") + i)) =
     gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0
   sh : ∀ t < 6, vtσ rd w (H.args B) (.n (vtShLen t)) = gen ^ (H.point.length - H.τ t)
 
-theorem vt_p {i : ℕ} (hi : i < 17) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
+theorem vt_p {i : ℕ} (hi : i < 16) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
 theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := by
   have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
@@ -221,8 +221,7 @@ theorem vt_allocJ {j : ℕ} (hj : j < 130) : σv (.n (vtAllocVars.getD j 0)) = w
 theorem vt_kbt (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6) : σv (.n
     ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
   have := I.kb (2 + t) (by omega)
-  rw [show val% «verify_tables» "kb[0]" = 17 from rfl,
-      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega,
+  rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega,
     show 2 + t = t + 1 + 1 by omega] at this
   rw [this]
   simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
@@ -342,18 +341,18 @@ theorem vt_fw_check : ∀ b < 3, stmtsEqb (vtFwSelT (vtFwW b) b (vtFwKv b) (vtFw
   · exact vtFw1_check
   · exact vtFw2_check
 
-theorem vt_kb0 (I : VtInP H B cert fs fp w rd) : σv (.n 17) = 1 := by simpa using I.kb 0 (by norm_num)
+theorem vt_kb0 (I : VtInP H B cert fs fp w rd) : σv (.n (val% «verify_tables» "kb[0]")) = 1 := by simpa using I.kb 0 (by norm_num)
 
-theorem vt_kb1 (I : VtInP H B cert fs fp w rd) : σv (.n 18) = gen ^ H.lm := by simpa using I.kb 1 (by norm_num)
+theorem vt_kb1 (I : VtInP H B cert fs fp w rd) : σv (.n (val% «verify_tables» "kb[1]")) = gen ^ H.lm := by simpa using I.kb 1 (by norm_num)
 
 theorem vt_fw_kv (I : VtInP H B cert fs fp w rd) {b : ℕ} (hb : b < 3) :
     σv (.n (vtFwKv b)) = gen ^ ([0, H.lm, 19].getD b 0) := by
   interval_cases b
-  · show σv (.n 17) = gen ^ 0
+  · show σv (.n (val% «verify_tables» "kb[0]")) = gen ^ 0
     rw [vt_kb0 I, pow_zero]
   · exact vt_kb1 I
   · show σv (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19
-    rw [vt_mulF (H := H) (B := B) (w := w) (rd := rd) (d := (val% «verify_tables» "kappa_g@2")) (x := 17) (y := (val% «verify_tables» "kappa_g@2~0"))
+    rw [vt_mulF (H := H) (B := B) (w := w) (rd := rd) (d := (val% «verify_tables» "kappa_g@2")) (x := val% «verify_tables» "kb[0]") (y := (val% «verify_tables» "kappa_g@2~0"))
         (vt_mem_at (pos% «verify_tables» "kappa_g@2") _ (by decide +kernel)) (by decide) (by decide),
       vt_goodAt (rd := rd) (w := w) (args := H.args B) rfl (pos% «verify_tables» "kappa_g@2~0") (.atom (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)))
         (by decide +kernel), show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num), vt_kb0 I, one_mul]
@@ -477,8 +476,8 @@ theorem vtPCallees_pure : vtPCallees.all (fun g ↦ vtPureKidS.contains g &&
 theorem vtPreA_call_mem {s : Stmt} (hs : s ∈ vtPreA) (hc : callB s = true) : s ∈ vtCallsA ∧ s ∈ vtPre.take
     (pos% «verify_tables» "selector_sums[2]") := by
   refine ⟨stmtsEqb_sound vt_callsA ▸ List.mem_filter.mpr ⟨hs, hc⟩, ?_⟩
-  rw [vtPreA, show pos% «verify_tables» "bfs0@1" = (pos% «verify_tables» "selector_sums[2]") +
-    (span% «verify_tables» "selector_sums[2]" "bfs0@1") from rfl, List.take_add, List.mem_append] at hs
+  rw [vtPreA, show pos% «verify_tables» "x@6" = (pos% «verify_tables» "selector_sums[2]") +
+    (span% «verify_tables» "selector_sums[2]" "x@6") from rfl, List.take_add, List.mem_append] at hs
   rcases hs with hs | hs
   · exact hs
   · have := List.all_eq_true.mp vt_callsA_lt s hs
@@ -494,7 +493,7 @@ theorem flatCalls_mem {σ : Val} {pre : List Stmt} {c : Call} (h : c ∈ flatCal
 set_option maxRecDepth 20000 in
 /-- **Every call statement of the prefix holds by a relation loading from `linP`.** -/
 theorem vtP_relIn {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "bfs0@1"), w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
     ∀ s ∈ vtPreA, callB s = true → VSH (coreProgram.RelIn rd Rg) rd σv s := by
   obtain ⟨-, skb, -, -, sSh, -, -, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   have I : VtInP H B cert fs fp w rd := ⟨hs, hw, skb, sSh⟩
@@ -531,7 +530,7 @@ theorem vtP_relIn {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow
 
 /-- **Every frame of the prefix is a callee placing nothing, entered, by a relation loading from `linP`.** -/
 theorem vtP_callRelIn {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "bfs0@1"), w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
     ∀ c ∈ flatCalls vtPreA σv, c.taken = true ∧
       coreProgram.RelIn rd Rg c.f (c.args.map σv) (c.rets.map σv) := by
   intro c hc

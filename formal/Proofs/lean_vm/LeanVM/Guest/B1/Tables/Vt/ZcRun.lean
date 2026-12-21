@@ -131,10 +131,9 @@ end LeanVM.Guest.B1.Tables
 /-!
 # The table sumcheck
 
-`vt_xi`: `ξ = zc_xi` is the squeeze after the bytecode's value (`fs_grind_squeeze` at
-`XI_GRIND_BITS = 0`, no nonce). `vt_zc_run`: with the sides' totals `T_s`, the target
-`ξ^0·T_0 + ξ^1·T_1 + ξ^2·T_2` runs `n` plain rounds from the state after `ξ`, reading `3n` words
-after the value; the first record holds the address of `ξ`'s output run, the last the pointer to the
+`vt_zc_run`: with the sides' totals `T_s`, the target
+`ξ^0·T_0 + ξ^1·T_1 + ξ^2·T_2` runs `n` plain rounds from the state after `ξ` (`vt_fresh`), reading `3n` words
+after the bytecode's value; the first record holds the address of `ξ`'s output run, the last the pointer to the
 state after the rounds, the cursor and the final claim; the challenges are in `chi` from its top; `cprod[g^j]` is the product of the first
 `j`; `peq` holds the prefix equality weights of `chi` against `1 + ζ`.
 -/
@@ -146,83 +145,48 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The sponge `ξ` is ground from: the state the bytecode sumcheck's last step leaves, its value
-waiting. -/
-def vtXiFs (S4 : KeccakState) (σ : Val) : Fs :=
-  (⟨S4, []⟩ : Fs).absorb (σ (.n (val% «verify_tables» "x@9"))) dsObserve
-
-/-- **The batching challenge `ξ`**, squeezed from the state at the bytecode sumcheck's last
-returned pointer, the bytecode's value waiting: the challenge is the squeeze's, the permutation's
-output run a run of the state after it. -/
-theorem vt_xi {rd : Reader} {σ : Val} (h : VtH rd σ) {S4 : KeccakState}
-    (ht : StateAt rd (σ (.n (val% «verify_tables» "bfs0@3"))) S4)
-    (hpv : FsPackOk σ (.n (val% «verify_tables» "x@9")) ((val% «verify_tables» "x@9") + 1) dsObserve) :
-    σ (.n (val% «verify_tables» "challenge@2")) = (vtXiFs S4 σ).squeeze.1 ∧
-      RunOf σ (vRun (val% «verify_tables» "nxt[0]@3") 13) (vtXiFs S4 σ).squeeze.2.state ∧
-      (vtXiFs S4 σ).squeeze.2.pend = [] := by
-  have hz := vt_padRun h
-  obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0")
-    (stLoadT (.n (val% «verify_tables» "bfs0@3"))
-    (val% «verify_tables» "s53.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0")) (by decide +kernel)
-  rw [holds_stLoadT] at hl
-  have r := vt_rate_words (bs := [val% «verify_tables» "x@9"]) (by simp) (by simp) hz (by decide) fun b hb ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-    subst hb
-    exact hpv
-  have k := perm_ptr (o := val% «verify_tables» "nxt[0]@3") (z := vtZ) (length_rateIns (by simp)
-    (by simp [length_vtCells]) _) r ht.ptrOf hl.1
-    (h.sliceAt (pos% «verify_tables» "nxt[0]@3") _ (by decide +kernel))
-  obtain ⟨_, hc⟩ := h.sliceAt (pos% «verify_tables» "challenge@2~0")
-    (challengeT (.n (val% «verify_tables» "nxt[0]@3")) (.n ((val% «verify_tables» "nxt[0]@3") + 1))
-      (val% «verify_tables» "challenge@2~0")) (by decide +kernel)
-  rw [holds_challengeT] at hc
-  have hF : vtXiFs S4 σ = ⟨S4, [val% «verify_tables» "x@9"].map fun b ↦ (σ (.n b), dsObserve)⟩ := by
-    simp [vtXiFs, Fs.absorb, rateScalars]
-  rw [hF]
-  simp only [Fs.squeeze]
-  exact ⟨runOf_challenge k hc.1, k, trivial⟩
-
 /-- **The table sumcheck**, from the run of the state after `ξ`, `S`. -/
 theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 34)
     (hgn : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) {S : KeccakState}
-    (ht : RunOf σ (vRun (val% «verify_tables» "nxt[0]@3") 13) S) :
-    σ (.n (val% «verify_tables» "bus_target@3")) = σ (.n (val% «verify_tables» "challenge@2")) ^ 0 * σ (.n (val% «verify_tables» "bus_table_total[0]")) +
-      σ (.n (val% «verify_tables» "challenge@2")) ^ 1 * σ (.n (val% «verify_tables» "bus_table_total[1]")) +
-      σ (.n (val% «verify_tables» "challenge@2")) ^ 2 * σ (.n (val% «verify_tables» "bus_table_total[2]")) ∧
+    (ht : RunOf σ (vRun (val% «verify_tables» "nxt[0]@2") 13) S) :
+    σ (.n (val% «verify_tables» "bus_target@3")) = σ (.n (val% «verify_tables» "challenge@1")) ^ 0 * σ (.n (val% «verify_tables» "bus_table_total[0]")) +
+      σ (.n (val% «verify_tables» "challenge@1")) ^ 1 * σ (.n (val% «verify_tables» "bus_table_total[1]")) +
+      σ (.n (val% «verify_tables» "challenge@1")) ^ 2 * σ (.n (val% «verify_tables» "bus_table_total[2]")) ∧
     ∃ (xs pts : List E) (claimN : E) (SN : KeccakState),
       RunsTo (sumcheck (σ (.n (val% «verify_tables» "bus_target@3"))) 4 (List.replicate n none)) ⟨S, []⟩ xs (pts, claimN) ⟨SN, []⟩ ∧
       PtrOf rd (σ (.n (val% «verify_tables» "sp@2"))) SN ∧
-      ReadsAt rd (σ (.n (val% «verify_tables» "cursor@4")) * gen) xs ∧ xs.length = 3 * n ∧ pts.length = n ∧
-      σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "cursor@4")) * gen * gen ^ (3 * n) ∧ σ (.n (val% «verify_tables» "claim")) = claimN ∧
+      ReadsAt rd (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 6) xs ∧ xs.length = 3 * n ∧
+      pts.length = n ∧
+      σ (.n (val% «verify_tables» "cursor@2")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 6 * gen ^ (3 * n) ∧ σ (.n (val% «verify_tables» "claim")) = claimN ∧
       (∀ i < n, LoadHolds rd (σ (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0)) ∧
       (∀ j ≤ n, LoadHolds rd (σ (.n (val% «verify_tables» "zc_cprod"))) j ((pts.take j).prod)) ∧
       EqPrefix rd (σ (.n (val% «verify_tables» "zc_peq"))) 1 (σ (.n (val% «verify_tables» "chi"))) (σ (.n (val% «verify_tables» "zeta1"))) n := by
   have a1911 := h.atomAt (pos% «verify_tables» "zc_xi_pows[0]") (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by decide +kernel)
-  have a1912 := h.atomAt (pos% «verify_tables» "zc_xi_pows[1]") (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "challenge@2"))) (by decide +kernel)
-  have a1913 := h.atomAt (pos% «verify_tables» "zc_xi_pows[2]") (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "challenge@2"))) (by decide +kernel)
+  have a1912 := h.atomAt (pos% «verify_tables» "zc_xi_pows[1]") (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "challenge@1"))) (by decide +kernel)
+  have a1913 := h.atomAt (pos% «verify_tables» "zc_xi_pows[2]") (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "challenge@1"))) (by decide +kernel)
   have a1925 := h.atomAt (pos% «verify_tables» "bus_target@1") (.mul (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "bus_table_total[0]"))) (by decide +kernel)
   have a1926 := h.atomAt (pos% «verify_tables» "bus_target@2~0") (.mul (.n (val% «verify_tables» "bus_target@2~0")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "bus_table_total[1]"))) (by decide +kernel)
   have a1927 := h.atomAt (pos% «verify_tables» "bus_target@2") (.add (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "bus_target@2~0"))) (by decide +kernel)
   have a1928 := h.atomAt (pos% «verify_tables» "bus_target@3~0") (.mul (.n (val% «verify_tables» "bus_target@3~0")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "bus_table_total[2]"))) (by decide +kernel)
   have a1929 := h.atomAt (pos% «verify_tables» "bus_target@3") (.add (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@3~0"))) (by decide +kernel)
-  have hadr := h.atomAt (pos% «verify_tables» "s61.i0:fs_store.s1#0") (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@3") 13)) (by decide +kernel)
-  have a1932 := h.atomAt (pos% «verify_tables» "s61.i0:fs_store.s1#0" + 1) (.load (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (.n (val% «verify_tables» "zc_rounds")) 0) (by decide +kernel)
-  have a1933 := h.atomAt (pos% «verify_tables» "s62#0") (.const (.n (val% «verify_tables» "s62#0")) (word 2 0)) (by decide +kernel)
-  have a1934 := h.atomAt (pos% «verify_tables» "s62#1") (.mul (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s62#0"))) (by decide +kernel)
-  have a1935 := h.atomAt (pos% «verify_tables» "s62#1" + 1) (.load (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
-  have a1936 := h.atomAt (pos% «verify_tables» "s62#1" + 2) (.load (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "zc_rounds")) 2) (by decide +kernel)
-  have a1937 := h.atomAt (pos% «verify_tables» "s64#0") (.const (.n (val% «verify_tables» "s64#0")) (word 1 0)) (by decide +kernel)
-  have a1938 := h.atomAt (pos% «verify_tables» "s64#0" + 1) (.load (.n (val% «verify_tables» "s64#0")) (.n (val% «verify_tables» "zc_cprod")) 0) (by decide +kernel)
-  have a1940 := h.atomAt (pos% «verify_tables» "s66#0") (.const (.n (val% «verify_tables» "s66#0")) (word 1 0)) (by decide +kernel)
-  have a1941 := h.atomAt (pos% «verify_tables» "s66#1") (.add (.n (val% «verify_tables» "s66#1")) (.n (val% «verify_tables» "s66#0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have a1942 := h.atomAt (pos% «verify_tables» "s66#2") (.const (.n (val% «verify_tables» "s66#2")) (word 1 0)) (by decide +kernel)
+  have hadr := h.atomAt (pos% «verify_tables» "s47.i0:fs_store.s1#0") (.frameAddr (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@2") 13)) (by decide +kernel)
+  have a1932 := h.atomAt (pos% «verify_tables» "s47.i0:fs_store.s1#0" + 1) (.load (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (.n (val% «verify_tables» "zc_rounds")) 0) (by decide +kernel)
+  have a1933 := h.atomAt (pos% «verify_tables» "s48#0") (.const (.n (val% «verify_tables» "s48#0")) (word 64 0)) (by decide +kernel)
+  have a1934 := h.atomAt (pos% «verify_tables» "s48#1") (.mul (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "s48#0"))) (by decide +kernel)
+  have a1935 := h.atomAt (pos% «verify_tables» "s48#1" + 1) (.load (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
+  have a1936 := h.atomAt (pos% «verify_tables» "s48#1" + 2) (.load (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "zc_rounds")) 2) (by decide +kernel)
+  have a1937 := h.atomAt (pos% «verify_tables» "s50#0") (.const (.n (val% «verify_tables» "s50#0")) (word 1 0)) (by decide +kernel)
+  have a1938 := h.atomAt (pos% «verify_tables» "s50#0" + 1) (.load (.n (val% «verify_tables» "s50#0")) (.n (val% «verify_tables» "zc_cprod")) 0) (by decide +kernel)
+  have a1940 := h.atomAt (pos% «verify_tables» "s52#0") (.const (.n (val% «verify_tables» "s52#0")) (word 1 0)) (by decide +kernel)
+  have a1941 := h.atomAt (pos% «verify_tables» "s52#1") (.add (.n (val% «verify_tables» "s52#1")) (.n (val% «verify_tables» "s52#0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
+  have a1942 := h.atomAt (pos% «verify_tables» "s52#2") (.const (.n (val% «verify_tables» "s52#2")) (word 1 0)) (by decide +kernel)
   have a1944 := h.atomAt (pos% «verify_tables» "zc_last~0") (.mul (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
   have a1945 := h.atomAt (pos% «verify_tables» "zc_last~1") (.mul (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
   have a1946 := h.atomAt (pos% «verify_tables» "zc_last") (.mul (.n (val% «verify_tables» "zc_last")) (.n (val% «verify_tables» "zc_rounds")) (.n (val% «verify_tables» "zc_last~1"))) (by decide +kernel)
   have a1947 := h.atomAt (pos% «verify_tables» "sp@2") (.load (.n (val% «verify_tables» "sp@2")) (.n (val% «verify_tables» "zc_last")) 0) (by decide +kernel)
-  have a1948 := h.atomAt (pos% «verify_tables» "cursor@5") (.load (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "zc_last")) 1) (by decide +kernel)
+  have a1948 := h.atomAt (pos% «verify_tables» "cursor@2") (.load (.n (val% «verify_tables» "cursor@2")) (.n (val% «verify_tables» "zc_last")) 1) (by decide +kernel)
   have a1949 := h.atomAt (pos% «verify_tables» "claim") (.load (.n (val% «verify_tables» "claim")) (.n (val% «verify_tables» "zc_last")) 2) (by decide +kernel)
-  have hloop := h.callIfAt (pos% «verify_tables» "s66#2" + 1) (.n (val% «verify_tables» "s66#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"),
+  have hloop := h.callIfAt (pos% «verify_tables» "s52#2" + 1) (.n (val% «verify_tables» "s52#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"),
       .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")] (by decide +kernel)
   have hchain := h.callAt (pos% «verify_tables» "zc_peq" + 1) fn_idx% «eq_prefix_chain_rev» [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")] []
     (by decide +kernel)
@@ -248,13 +212,13 @@ theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 3
   have hB : ∀ j < n, L10B rd (σ (.n (val% «verify_tables» "zc_rounds"))) (σ (.n (val% «verify_tables» "zc_rk"))) (σ (.n (val% «verify_tables» "zc_cprod"))) (gen ^ j) := by
     rcases Nat.eq_zero_or_pos n with rfl | hn0
     · intro j hj; omega
-    · have hr := hloop.2 (hne hn0 (σ (.n (val% «verify_tables» "s66#0"))) _ (by rw [a1940, word_one]) (by rw [a1941, hgn]))
+    · have hr := hloop.2 (hne hn0 (σ (.n (val% «verify_tables» "s52#0"))) _ (by rw [a1940, word_one]) (by rw [a1941, hgn]))
       rw [a1942, word_one, hgn] at hr
       exact l10_loop hn0 (by omega) hr
-  have h00 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 0 (σ (.n (val% «verify_tables» "s61.i0:fs_store.s1#0"))) := by
+  have h00 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 0 (σ (.n (val% «verify_tables» "s47.i0:fs_store.s1#0"))) := by
     rw [Nat.mul_zero, pow_zero, mul_one]; exact a1932
-  have hcur0 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 1 (σ (.n (val% «verify_tables» "cursor@4")) * gen) := by
-    rw [Nat.mul_zero, pow_zero, mul_one, ← B1.word_gen, ← a1933, ← a1934]
+  have hcur0 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 1 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 6) := by
+    rw [Nat.mul_zero, pow_zero, mul_one, ← B1.word_two_pow (by omega), show (2 : ℕ) ^ 6 = 64 from rfl, ← a1933, ← a1934]
     exact a1935
   have hcl0 : LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * 0)) 2 (σ (.n (val% «verify_tables» "bus_target@3"))) := by
     rw [Nat.mul_zero, pow_zero, mul_one]; exact a1936

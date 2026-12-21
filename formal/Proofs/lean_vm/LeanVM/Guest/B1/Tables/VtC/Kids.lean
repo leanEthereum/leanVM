@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.Kids
 
-  `verify_tables`' callees and theirs: the two keeping a sponge state in their frame, and a set placing nothing
+  `verify_tables`' callees and theirs: the one keeping a sponge state in its frame, and a set placing nothing
   (`Program.PureIn`).
 -/
 
@@ -15,8 +15,8 @@ public import LeanVM.Guest.Memory.Placed
 /-!
 # `verify_tables`' callees
 
-`vtKidS`: the functions `verify_tables` calls, directly or not. `vtFrameKidS`: `verify_tables_loop0` and
-`opening_tail_round`, each writing a permutation's output run in its frame (`frameAddr`). `vtPureKidS`: the others
+`vtKidS`: the functions `verify_tables` calls, directly or not. `vtFrameKidS`: `verify_tables_loop0`,
+writing a permutation's output run in its frame (`frameAddr`). `vtPureKidS`: the others
 (`padding_weight`, `plus_one_run`, `shared_selector_tables`, `sel_partial_nibble`, `block_selector(_tab)`,
 `index_mle`, `shared_selector_tables_loop0`, `eq_prefix_chain_rev`, `eq_prefix_run_rev`, their specializations).
 `vt_kids_pure`: no `HeapBuf` hint or `frameAddr` in their bodies, every callee in the set (`pureInB`, checked by
@@ -29,8 +29,8 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- `verify_tables`' callees keeping a sponge state in their frame. -/
-def vtFrameKidS : List FnId := [fn_idx% «verify_tables_loop0», fn_idx% «plain_round»]
+/-- `verify_tables`' callee keeping a sponge state in its frame. -/
+def vtFrameKidS : List FnId := [fn_idx% «verify_tables_loop0»]
 
 /-- `verify_tables`' other callees, directly or not. -/
 def vtPureKidS : List FnId := [

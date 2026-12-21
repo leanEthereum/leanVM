@@ -19,11 +19,11 @@ import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 /-!
 # The bus sides, complete
 
-`vtB_completeA`: under `VtBHypA`, statements `743 ..< 1651` hold. `vtB_complete`: under `VtBHyp`, every statement of `block_index_mle ..< g_zc_n` holds on the honest valuation,
-every load reads inside `vtBufsB`, the framework words and the bytecode share's are the cursor's,
-the value the honest one, the selectors are the blocks'
-`blockSel`, and the three bus totals are `vtAcc0/1/2`'s at the honest words and GKR leaves (as
-`vt_asm_totals`).
+`vtB_completeA`: under `VtBHypA`, statements `block_index_mle ..< selector_sums[2]` hold.
+`vtB_complete`: under `VtBHyp`, every statement of `block_index_mle ..< g_zc_n` holds on the honest
+valuation, every load reads inside `vtBufsB`, the framework words and the bytecode's value are the
+cursor's, the selectors are the blocks' `blockSel`, and the three bus totals are `vtAcc0/1/2`'s at
+the honest words and GKR leaves (as `vt_asm_totals`).
 -/
 
 /-!
@@ -208,10 +208,10 @@ theorem vtB_cover {P : Stmt → Prop} : ∀ (cuts : List ℕ) (a : ℕ),
     have := h (i + 1) (by simp; omega)
     simpa [List.take_succ_cons, Nat.add_assoc] using this
 
-/-- **What the bus sides need before the bytecode share's words**: `VtBHyp`'s facts but the share's
-rounds', its second permutation's and the totals' words. -/
+/-- **What the bus sides need before the bytecode's value**: `VtBHyp`'s facts but the weights' and
+the GKR leaves'. -/
 structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Prop where
-  hl : args.length = 17
+  hl : args.length = 16
   hlow : LowDefB 14 rd
   hml : D.point.length < 33
   hlmμ : D.lm ≤ D.point.length
@@ -221,8 +221,7 @@ structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : P
   hmu : args.getD 5 0 = gen ^ D.point.length
   hz : ReadsAt rd (args.getD 4 0) D.point
   hxl : D.xs.length = 5
-  hbl : D.w.length = 10
-  hcur : ReadsAt rd (args.getD 1 0) (D.xs ++ D.w)
+  hcur : ReadsAt rd (args.getD 1 0) (D.xs ++ [D.bv])
   hpool : ∀ i < 5, LoadHolds rd (args.getD 11 0) i (D.xs.getD i 0)
   /-- `idxc_tab` holds the index MLE's factors. -/
   hidxc : ReadsAt rd (args.getD 13 0) vtIdxcW
@@ -280,7 +279,7 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd wo args
 
 /-- **`index_mle`'s arm, complete**, at the words `point` its argument `z` names. -/
-theorem vtB_indexArm (hl : args.length = 17) {x r z : V} {point : List E} {κ : ℕ}
+theorem vtB_indexArm (hl : args.length = 16) {x r z : V} {point : List E} {κ : ℕ}
     (hm : Stmt.dispatch x vtImNames [z] [r] ∈ vtPre) (hx : σv x = gen ^ κ)
     (hκ : κ < 34) (hκμ : κ ≤ point.length) (hz : ReadsAt rd (σv z) point)
     (hr : wo r.idx = indexMle (point.take κ)) :
@@ -295,13 +294,13 @@ theorem vtB_indexArm (hl : args.length = 17) {x r z : V} {point : List E} {κ : 
     ⟨point.take κ, by simp; omega, tbReadsAt_take hz κ, rfl⟩
 
 set_option maxRecDepth 100000 in
-/-- **The bus sides before the bytecode share's words** (statements `743 ..< 1651`) hold under
-`VtBHypA`. -/
+/-- **The bus sides before the bytecode's value** (statements
+`block_index_mle ..< selector_sums[2]`) hold under `VtBHypA`. -/
 theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     ∀ s ∈ (vtPre.drop (pos% «verify_tables» "block_index_mle")).take
     (span% «verify_tables» "block_index_mle" "selector_sums[2]"),
     VSH (coreProgram.Rel rd) rd σv s := by
-  obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hxl, hbl, hcur, hpool, hidxc, hcap, ekb, eoP, eoC, eSh,
+  obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hxl, hcur, hpool, hidxc, hcap, ekb, eoP, eoC, eSh,
     e699, eSp, hz1, hrun, hidxB, hfitP, hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI⟩ := H
   have p : ∀ i < (val% «verify_tables» "kb[0]"), σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
   -- the selectors
@@ -311,12 +310,12 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
       (by rw [p 13 (by norm_num)]; exact hidxc) hlmμ h19 hτμ ekb hfitP hfitC eoP eoC eSh
       (fun t ht ↦ by rw [(eSp t ht).1, (eSp t ht).2]; exact hrun t ht) hbitsF hdigP hdigC hwF hwP hwC
   -- the stream's words
-  have hcurσ : ReadsAt rd (σv (.n (val% «verify_tables» "cursor@1"))) (D.xs ++ D.w) := by
+  have hcurσ : ReadsAt rd (σv (.n (val% «verify_tables» "cursor@1"))) (D.xs ++ [D.bv]) := by
     rw [p 1 (by norm_num)]; exact hcur
-  have hlen : (D.xs ++ D.w).length = 15 := by simp [hxl, hbl]
-  have hc8 : ∀ i < 8, LoadHolds rd (σv (.n
-      (val% «verify_tables» "cursor@1"))) i ((D.xs ++ D.w).getD i 0) := fun i hi ↦ by
-    rw [List.getD_eq_getElem (D.xs ++ D.w) 0 (by omega)]
+  have hlen : (D.xs ++ [D.bv]).length = 6 := by simp [hxl]
+  have hc6 : ∀ i < 6, LoadHolds rd (σv (.n
+      (val% «verify_tables» "cursor@1"))) i ((D.xs ++ [D.bv]).getD i 0) := fun i hi ↦ by
+    rw [List.getD_eq_getElem (D.xs ++ [D.bv]) 0 (by omega)]
     exact hcurσ i (by omega)
   have hcx : ∀ i < 5, LoadHolds rd (σv (.n (val% «verify_tables» "cursor@1"))) i (D.xs.getD i 0) := fun i hi ↦ by
     have := hcurσ i (by omega)
@@ -434,9 +433,9 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     · exact (rdc 2 (by norm_num)).1
     · exact (rdc 3 (by norm_num)).1
     · exact (rdc 4 (by norm_num)).1
-  have g772 := vtB_glue_773 hl hc8 I1 h775 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
+  have g772 := vtB_glue_773 hl hc6 I1 h775 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
-  have g1176 := vtB_glue_1183 hl hpoolσ hidxσ hc8 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
+  have g1176 := vtB_glue_1183 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
     (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hk1220
   -- every statement
@@ -473,17 +472,17 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (span% «verify_tables» "block_index_mle" "g_zc_n")) ∧
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")),
       σv (.n (val% «verify_tables» "x@4")), σv (.n (val% «verify_tables» "x@5"))] = D.xs ∧
-      σv (.n (val% «verify_tables» "x@6")) = D.w.getD 0 0 ∧ σv (.n (val% «verify_tables» "x@9")) = D.w.getD 9 0 ∧
+      σv (.n (val% «verify_tables» "x@6")) = D.bv ∧
       σv (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf D.bc D.lm D.rows) D.weights
       (args.getD 10 0) D.point
-        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.w.getD 0 0) (D.leaves.getD 0 0)).2 ∧
+        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] D.bv (D.leaves.getD 0 0)).2 ∧
       σv (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf D.bc D.lm D.rows) D.weights
       (args.getD 10 0) D.point
-        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.xs.getD 3 0) (D.xs.getD 4 0) (D.w.getD 0 0)
+        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.xs.getD 3 0) (D.xs.getD 4 0) D.bv
         (D.leaves.getD 0 0) (D.leaves.getD 1 0)).2 ∧
       σv (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf D.bc D.lm D.rows) D.weights
       (args.getD 10 0) D.point
-        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.xs.getD 3 0) (D.xs.getD 4 0) (D.w.getD 0 0)
+        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.xs.getD 3 0) (D.xs.getD 4 0) D.bv
         (D.leaves.getD 0 0) (D.leaves.getD 1 0) (D.leaves.getD 2 0)).2 ∧
       σv (.n (val% «verify_tables» "eq_hi@1")) = blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length 0 D.point ∧
       σv (.n (val% «verify_tables» "eq_hi@2")) = blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length 1 D.point ∧
@@ -494,10 +493,11 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (∀ i < 56, σv (.n (vtPushPadData.getD i default).2.2.1) =
         blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (3 + i) D.point) ∧
       (∀ i < 49, σv (.n (vtCountPadData.getD i default).2.2.1) =
-        blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point) := by
-  obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hwl, hW, hxl, hbl, hcur, hpool, hll,
-    hleaves, hidxc, hcap, hfa, hpt, ekb, eoP, eoC, eSh, e699, eSp, hpw, hz1, hrun, hidxB, hfitP,
-    hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI, hT1, hT2, hT3, hacc, hc4, hbc⟩ := H
+        blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point) ∧
+      ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0 := by
+  obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hwl, hW, hxl, hcur, hpool, hll,
+    hleaves, hidxc, hcap, ekb, eoP, eoC, eSh, e699, eSp, hpw, hz1, hrun, hidxB, hfitP,
+    hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI, hbc⟩ := H
   -- the weights
   set W : ℕ → E := fun i ↦ D.weights.getD i 0 with hWd
   have hWσ : ReadsAt rd (σv (.n (val% «verify_tables» "fp_w"))) D.weights := by
@@ -515,12 +515,12 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (by rw [p 13 (by norm_num)]; exact hidxc) hlmμ h19 hτμ ekb hfitP hfitC eoP eoC eSh
       (fun t ht ↦ by rw [(eSp t ht).1, (eSp t ht).2]; exact hrun t ht) hbitsF hdigP hdigC hwF hwP hwC
   -- the stream's words
-  have hcurσ : ReadsAt rd (σv (.n (val% «verify_tables» "cursor@1"))) (D.xs ++ D.w) := by
+  have hcurσ : ReadsAt rd (σv (.n (val% «verify_tables» "cursor@1"))) (D.xs ++ [D.bv]) := by
     rw [p 1 (by norm_num)]; exact hcur
-  have hlen : (D.xs ++ D.w).length = 15 := by simp [hxl, hbl]
-  have hc8 : ∀ i < 8, LoadHolds rd (σv (.n
-      (val% «verify_tables» "cursor@1"))) i ((D.xs ++ D.w).getD i 0) := fun i hi ↦ by
-    rw [List.getD_eq_getElem (D.xs ++ D.w) 0 (by omega)]
+  have hlen : (D.xs ++ [D.bv]).length = 6 := by simp [hxl]
+  have hc6 : ∀ i < 6, LoadHolds rd (σv (.n
+      (val% «verify_tables» "cursor@1"))) i ((D.xs ++ [D.bv]).getD i 0) := fun i hi ↦ by
+    rw [List.getD_eq_getElem (D.xs ++ [D.bv]) 0 (by omega)]
     exact hcurσ i (by omega)
   have hcx : ∀ i < 5, LoadHolds rd (σv (.n (val% «verify_tables» "cursor@1"))) i (D.xs.getD i 0) := fun i hi ↦ by
     have := hcurσ i (by omega)
@@ -638,21 +638,12 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     · exact (rdc 2 (by norm_num)).1
     · exact (rdc 3 (by norm_num)).1
     · exact (rdc 4 (by norm_num)).1
-  have g772 := vtB_glue_773 hl hc8 I1 h775 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
+  have g772 := vtB_glue_773 hl hc6 I1 h775 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
-  have g1176 := vtB_glue_1183 hl hpoolσ hidxσ hc8 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
+  have g1176 := vtB_glue_1183 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
     (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hk1220
-  have hcw : ∀ i < 10, LoadHolds rd (σv (.n (val% «verify_tables» "cursor@1"))) (5 + i) (D.w.getD i 0) := fun i hi ↦ by
-    have := hcurσ (5 + i) (by omega)
-    rwa [List.getElem_append_right (by omega), ← List.getD_eq_getElem _ 0,
-      show 5 + i - D.xs.length = i by omega] at this
-  have x5 := (vt_readAt hl (pos% «verify_tables» "x@6") (d := .n (val% «verify_tables» "x@6")) (by decide +kernel) (by decide +kernel) (hcw 0
-      (by norm_num))).1
-  have hc14 : LoadHolds rd (σv (.n (val% «verify_tables» "cursor@4"))) 0 (D.w.getD 9 0) := by
-    rw [hc4, ← p 1 (by norm_num), loadHolds_mul_gen_pow]; exact hcw 9 (by norm_num)
-  have x9 := (vt_readAt hl (pos% «verify_tables» "x@9") (d := .n (val% «verify_tables» "x@9")) (by decide +kernel) (by decide +kernel) hc14).1
-  -- the bytecode share, its second permutation's state cells the first's outputs
+  -- the first permutation's outputs, `KECCAK` cells
   have hst : ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0 := fun k hk ↦ by
     refine vtB_keccakOut (rd := rd) (wo := wo) hl (ins := [.n (val% «verify_tables» "rate[0]@1"),
         .n (val% «verify_tables» "rate[1]@1"), .n (val% «verify_tables» "rate[2]@1"),
@@ -670,8 +661,13 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     rw [show vRun (val% «verify_tables» "nxt[0]@1") 13 = (List.range 13).map fun j ↦ V.n ((val% «verify_tables» "nxt[0]@1") + j) from rfl,
         List.mem_map]
     exact ⟨8 + k, List.mem_range.mpr (by omega), by rw [show (val% «verify_tables» "nxt[0]@1") + (8 + k) = (val% «verify_tables» "nxt[8]@1") + k by omega]⟩
-  have bc := vtB_bc (wo := wo) hl hc8 hst hfa (by rw [p 15 (by norm_num)]; exact hpt) hwl hWσ hT1 hT2 hT3
-    ⟨_, hc14⟩ hacc
+  -- the bytecode's value
+  have f6 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n
+      (val% «verify_tables» "cursor@1")) (off := 5) (b := (val% «verify_tables» "x@6")) (pos := (pos% «verify_tables» "x@6"))
+    (by decide +kernel) (by decide +kernel) (by
+      have := hc6 5 (by norm_num)
+      rwa [List.getD_append_right _ _ _ _ (by omega), hxl] at this)
+  have x5 := f6.2.1
   have hleavesσ : ∀ i < 3,
       LoadHolds rd (σv (.n (val% «verify_tables» "gkr_leaves"))) i (D.leaves.getD i 0) := fun i hi ↦ by
     rw [p 14 (by norm_num), List.getD_eq_getElem D.leaves 0 (by omega)]
@@ -680,7 +676,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   have hall : ∀ s ∈ (vtPre.drop
       (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n"),
       VSH (coreProgram.Rel rd) rd σv s := by
-    refine vtB_cover [1, 12, 3, 13, 43, 13, 18, 336, 184, 293, 132, 610] (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
+    refine vtB_cover [1, 12, 3, 13, 43, 13, 18, 336, 184, 293, 12, 610] (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
     simp only [List.length_cons, List.length_nil] at hi
     interval_cases i
     · exact vtB_glue_744 hl
@@ -703,8 +699,8 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       rw [vtPre_drop, ← stmtsEqb_sound vtB_flatC] at hs
       obtain ⟨j, hj, hs⟩ := List.mem_flatMap.mp hs
       exact vC j (List.mem_range.mp hj) s hs
-    · exact bc
-    · exact vtB_glue_1792 hl hw hleavesσ
+    · exact vtB_glue_1660 hl hc6 (f6.1 _ (by simp [fsNextT, fsPackT]))
+    · exact vtB_glue_1672 hl hw hleavesσ
   -- the totals
   have i1' := (vt_readAt hl (pos% «verify_tables» "coord_vals[368]") (d := .n (val% «verify_tables» "coord_vals[368]")) (by decide +kernel)
       (by decide +kernel) (hidxσ 1 (by norm_num))).1
@@ -716,17 +712,17 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (hpoolσ 1 (by norm_num))).1
   have m2 := (vt_readAt hl (pos% «verify_tables» "coord_val@5") (d := .n (val% «verify_tables» "coord_val@5")) (by decide +kernel) (by decide +kernel)
       (hpoolσ 2 (by norm_num))).1
-  have t0 := (vt_readAt hl (pos% «verify_tables» "s46.u0.s5#0") (d := .n (val% «verify_tables» "s46.u0.s5#0")) (by decide +kernel) (by decide +kernel)
+  have t0 := (vt_readAt hl (pos% «verify_tables» "s32.u0.s5#0") (d := .n (val% «verify_tables» "s32.u0.s5#0")) (by decide +kernel) (by decide +kernel)
       (hleavesσ 0 (by norm_num))).1
-  have t1 := (vt_readAt hl (pos% «verify_tables» "s46.u1.s5#0") (d := .n (val% «verify_tables» "s46.u1.s5#0")) (by decide +kernel) (by decide +kernel)
+  have t1 := (vt_readAt hl (pos% «verify_tables» "s32.u1.s5#0") (d := .n (val% «verify_tables» "s32.u1.s5#0")) (by decide +kernel) (by decide +kernel)
       (hleavesσ 1 (by norm_num))).1
-  have t2 := (vt_readAt hl (pos% «verify_tables» "s46.u2.s5#0") (d := .n (val% «verify_tables» "s46.u2.s5#0")) (by decide +kernel) (by decide +kernel)
+  have t2 := (vt_readAt hl (pos% «verify_tables» "s32.u2.s5#0") (d := .n (val% «verify_tables» "s32.u2.s5#0")) (by decide +kernel) (by decide +kernel)
       (hleavesσ 2 (by norm_num))).1
   obtain ⟨T0, T1, T2⟩ := vt_totals_of hP hbc hr hwl hWσ hpw i1 (by rw [i1', q1, i1]) i2 (by rw [i2', q2, i2])
     (by rw [m0, x0]) (by rw [m1, x1]) (by rw [m2, x2]) s0 s1 s2 b0 b1 b2 hS hsum hSC hsumC
   simp only [x0, x1, x2, x3, x4, x5, t0, t1, t2, p 10 (by norm_num)] at T0 T1 T2
-  exact ⟨hall, vtB_loadsInBuf _ (by rw [hc4, p 1 (by norm_num)]), hxs, x5, x9, T0, T1, T2, s0, s1, s2,
-    b0, b1, b2, hS, hSC⟩
+  exact ⟨hall, vtB_loadsInBuf _, hxs, x5, T0, T1, T2, s0, s1, s2,
+    b0, b1, b2, hS, hSC, hst⟩
 
 end
 

@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 # The oracle
 
 `vsWo kw bs ra outs`: the oracle (`C/Hon`'s `w`) on the own buffers' first words `bs` (`vsAllocVars`' order),
-the frame runs' first cells `ra` (`frameAddr`s `.n 363`, `.n 658`, `.n 2113`) and the callees' results `outs`
+the frame runs' first cells `ra` (`frameAddr`s `.n 363`, `.n 521`, `.n 1977`) and the callees' results `outs`
 in call order: an allocation's value is the pointer to its buffer, a `frameAddr`'s the pointer to its run,
 callee `j`'s return `k` (`vsRetVarsV`) the word `k` of its result, any other value `kw`'s.
 
@@ -35,22 +35,22 @@ namespace LeanVM.Guest.B1.VerifySub
 
 /-- The callees' return values, callee by callee in call order. -/
 def vsRetVarsV : List (List ℕ) :=
-  [[112], [120], [316], [337, 338], [339], [364], [661, 662, 663], [701, 702, 703, 704, 705, 706], [],
-    [717, 718, 719], [720, 721, 722], [1498], [2116, 2117, 2118, 2119, 2120], []]
+  [[112], [120], [316], [337, 338], [339], [364], [524, 525, 526], [565, 566, 567, 568, 569, 570], [],
+    [581, 582, 583], [584, 585, 586], [1362], [1980, 1981, 1982, 1983, 1984], []]
 
 theorem vsAllocVars_length : vsAllocVars.length = 17 := by decide +kernel
 
 theorem vsWo_allocIdx : ∀ i < 17, vsAllocVars.getD i 0 ∈ vsAllocVars ∧
     vsAllocVars.idxOf (vsAllocVars.getD i 0) = i ∧ vsAllocVars.getD i 0 ∈ vsWVars := by decide +kernel
 
-theorem vsWo_frames : 363 ∉ vsAllocVars ∧ 658 ∉ vsAllocVars ∧ 2113 ∉ vsAllocVars ∧
-    363 ∈ vsWVars ∧ 658 ∈ vsWVars ∧ 2113 ∈ vsWVars := by decide +kernel
+theorem vsWo_frames : 363 ∉ vsAllocVars ∧ 521 ∉ vsAllocVars ∧ 1977 ∉ vsAllocVars ∧
+    363 ∈ vsWVars ∧ 521 ∈ vsWVars ∧ 1977 ∈ vsWVars := by decide +kernel
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 400000 in
 theorem vsWo_retNot : ∀ j < 14, ∀ k < 6, k < (vsRetVarsV.getD j []).length →
     (vsRetVarsV.getD j []).getD k 0 ∉ vsAllocVars ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 363 ∧
-      (vsRetVarsV.getD j []).getD k 0 ≠ 658 ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 2113 := by decide +kernel
+      (vsRetVarsV.getD j []).getD k 0 ≠ 521 ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 1977 := by decide +kernel
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 400000 in
@@ -71,8 +71,8 @@ noncomputable def vsWo (kw : ℕ → E) (bs : List ℕ) (ra : ℕ × ℕ × ℕ)
     (n : ℕ) : E :=
   if n ∈ vsAllocVars then ptr (bs.getD (vsAllocVars.idxOf n) 0)
   else if n = 363 then ptr ra.1
-  else if n = 658 then ptr ra.2.1
-  else if n = 2113 then ptr ra.2.2
+  else if n = 521 then ptr ra.2.1
+  else if n = 1977 then ptr ra.2.2
   else if vsRetVarsV.any (n ∈ ·) then
     (outs.getD (vsRetVarsV.findIdx (n ∈ ·)) ([], [])).1.getD ((vsRetVarsV.getD (vsRetVarsV.findIdx (n ∈ ·)) []).idxOf n) 0
   else kw n

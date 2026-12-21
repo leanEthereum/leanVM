@@ -167,7 +167,7 @@ theorem rowsT_heights (hr : H.rows.length = 6) :
 theorem claims_split (h : H.Ok) :
     H.claims = H.busH.claims ++ (List.zip H.rowsT H.evsT).flatMap (rowClaims H.pts.reverse) ++
       H.pclaims := by
-  rw [(vt_spec h).2.2.2.1, VtHonest.terms, termsPure_snd]
+  rw [(vt_spec h).2.2.1, VtHonest.terms, termsPure_snd]
   rfl
 
 theorem busH_claims_values (h : H.Ok) : H.busH.claims.map (·.value) = H.xs5 := by

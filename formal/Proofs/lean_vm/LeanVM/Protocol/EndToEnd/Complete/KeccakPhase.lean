@@ -25,7 +25,7 @@ On the honest stack the virtual claims at the point `z` are the stack's output a
 extensions there (`claimsTrue_honest`): a virtual column's claim is the extension over the steps of
 the stack's words (`Front.virtHolds_iff`), the output words `outH` (twelve rounds from the
 committed middle state), the input words `inH`. The batch's honest prover (`hClaims`, its
-challenges only) returns the reduction's output, middle and input claims (`follows_keccakClaims`),
+challenge only) returns the reduction's output, middle and input claims (`follows_keccakClaims`),
 the middle claim from every step's committed middle state being twelve rounds of its input
 (`regionValid_honest`), and the reduction's honest prover (`KeccakGkr.hKeccak`) returns true
 slices (`KeccakGkr.follows_keccak`).
@@ -51,12 +51,11 @@ open KeccakGkr
 
 variable (n : ℕ)
 
-/-- **The honest batch of the table's claims**: its challenges, then what the verifier
-returns. -/
+/-- **The honest batch of the table's claims**: its challenge, then what the verifier returns. -/
 noncomputable def hClaims (out input : List E) : Script ((List E × E) × (List E × E)) :=
-  Script.sampleN keccakWordBits >>= fun a ↦
-    Script.ret ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
-      (inWeights a, dot (inWeights a) input))
+  Script.sampleE >>= fun rWord ↦
+    Script.ret ((keccakOutputWeights (outWeights rWord), dot (outWeights rWord) out),
+      (inWeights rWord, dot (inWeights rWord) input))
 
 /-- The reduction's precondition at `tau`, of the batch's two claims. -/
 def ClaimsTrueAt (col : ℕ → K) (tau : List E) (r : (List E × E) × (List E × E)) : Prop :=
@@ -64,21 +63,20 @@ def ClaimsTrueAt (col : ℕ → K) (tau : List E) (r : (List E × E) × (List E 
 
 /-- **The batch's claims are true**: on true output and input words' claims at `tau` and a column
 whose committed middle state is twelve rounds of its input, the claims the batch returns at the
-challenges `a` are the reduction's precondition. -/
-theorem claimsTrueAt_of (col : ℕ → K) {tau out input a : List E}
+challenge `rWord` are the reduction's precondition. -/
+theorem claimsTrueAt_of (col : ℕ → K) {tau out input : List E} {rWord : E}
     (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords)
     (ho : outClaimsTrueMid n col tau out) (hi : inClaimsTrue n col tau input)
-    (hreg : RegionValid n col) (ha : a.length = keccakWordBits) :
-    ClaimsTrueAt n col tau ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
-      (inWeights a, dot (inWeights a) input)) := by
-  obtain ⟨-, -, c3, c4⟩ := claims_consts
+    (hreg : RegionValid n col) :
+    ClaimsTrueAt n col tau ((keccakOutputWeights (outWeights rWord), dot (outWeights rWord) out),
+      (inWeights rWord, dot (inWeights rWord) input)) := by
   dsimp only [ClaimsTrueAt]
-  refine ⟨keccakOutputWeights_length (outWeights a), ?_, ?_, ?_⟩
+  refine ⟨keccakOutputWeights_length (outWeights rWord), ?_, ?_, ?_⟩
   · unfold OutTrue
     dsimp only
-    rw [wSum_outputWeights, dot_window ha (by omega) hout]
+    rw [wSum_outputWeights, sum_outWeights, dot_outWeights rWord hout]
     refine Finset.sum_congr rfl fun w hw ↦ ?_
-    rw [getD_window ha (by omega) (Finset.mem_range.1 hw), ← ho w (Finset.mem_range.1 hw)]
+    rw [← ho w (Finset.mem_range.1 hw)]
     rfl
   · unfold MidTrue wSum
     refine Finset.sum_congr rfl fun x hx ↦ ?_
@@ -86,9 +84,9 @@ theorem claimsTrueAt_of (col : ℕ → K) {tau out input a : List E}
     rfl
   · unfold InTrue InComb
     dsimp only
-    rw [dot_window ha (by omega) hin]
+    rw [dot_inWeights rWord hin]
     refine Finset.sum_congr rfl fun v hv ↦ ?_
-    rw [getD_window ha (by omega) (Finset.mem_range.1 hv), ← hi v (Finset.mem_range.1 hv)]
+    rw [inWeights_getD rWord (Finset.mem_range.1 hv), ← hi v (Finset.mem_range.1 hv)]
 
 /-- **Completeness of the batch**: on true output and input words' claims at `tau` and a column
 whose committed middle state is twelve rounds of its input, the honest prover follows
@@ -101,9 +99,9 @@ theorem follows_keccakClaims (col : ℕ → K) {tau out input : List E}
       (hClaims out input) (keccakClaims out input) cs := by
   rw [keccakClaims_eq]
   unfold hClaims
-  refine Follows.bind_of (Follows.sampleN_sampleN cs keccakWordBits) fun cs₁ a a' h₁ ↦ ?_
-  obtain ⟨rfl, rfl, ha⟩ := h₁
-  exact ⟨rfl, rfl, claimsTrueAt_of n col hout hin ho hi hreg ha⟩
+  refine Follows.bind_of (Follows.sampleE_sampleE cs) fun cs₁ rWord rWord' h₁ ↦ ?_
+  obtain ⟨rfl, rfl⟩ := h₁
+  exact ⟨rfl, rfl, claimsTrueAt_of n col hout hin ho hi hreg⟩
 
 end Batch
 

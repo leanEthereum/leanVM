@@ -42,17 +42,6 @@ theorem sumE_eqKernel (pt : List E) : sumE (eqKernel pt) = 1 := by
 
 /-! ## Equality trees on the heap -/
 
-/-- An `eqtree`'s last level: from the point's words `rs` at `p` (from `po`), the weights
-`eqKernel rs` at `o` from `2^n - 2`. -/
-theorem eqtreeT_last {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (hrs : rs.length = n)
-    (hpt : ∀ t < n, LoadHolds rd (σ p) (po + t) (rs.getD t 0)) {next : Prop}
-    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (eqtreeT p o po b n) next kret) :
-    (∀ i < 2 ^ n, LoadHolds rd (σ o) (2 ^ n - 2 + i) ((eqKernel rs).getD i 0)) ∧ next := by
-  obtain ⟨hA, hnx⟩ := (holdsList_atoms (eqtreeT_atoms p o po b n) next kret).1 h
-  refine ⟨fun i hi ↦ ?_, hnx⟩
-  have := eqtree_sound hn hA hrs hpt n hn le_rfl i hi
-  rwa [show rs.take n = rs by rw [← hrs]; exact List.take_length] at this
-
 /-- **The first claim's record**: `keccakFirstClaim` of the instance point `chis.take τ` at
 `rho`, the segment `r0` (stored at `rho·g^τ`), the output words' weights `cs` at `weights` and
 `out_value` (`6`), the committed outputs' value `83`; the segment's weights `1 + r0`, `r0` at
