@@ -21,7 +21,7 @@ The schemas for the reductions (`map_reduce`, `fold_reduce`, `map_reduce_with_st
 
 namespace ProverAsm.Runtime
 
-public section
+@[expose] public section
 
 /-- An associative and commutative operation with a neutral element. -/
 structure CommOp {β : Type} (op : β → β → β) (e : β) : Prop where

@@ -16,7 +16,7 @@ namespace ProverAsm.Runtime
 
 open NativeRustcX64
 
-public section
+@[expose] public section
 
 theorem runClaims_append {σ : Type} (step : Claim → σ → σ) (l r : List Claim) (d : σ) :
     runClaims step (l ++ r) d = runClaims step r (runClaims step l d) := by
