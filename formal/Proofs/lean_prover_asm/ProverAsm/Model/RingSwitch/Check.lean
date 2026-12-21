@@ -1,4 +1,5 @@
 import ProverAsm.Model.RingSwitch.Prove
+import ProverAsm.Model.RingSwitch.Fold
 import Fast.FieldCopy
 import Fast.Copy
 
@@ -6,11 +7,12 @@ import Fast.Copy
 # The ring switch's model on concrete inputs
 
 `apply_map` and `RingWeight::apply` of the coordinate weights against `ringPhi`, the transposition's
-bits, and `prove_finish_deferred`'s target against `ringTarget`, on pseudo-random slices and
+bits, `prove_finish_deferred`'s target against `ringTarget`, and `add_chunk` against the ring
+claim's values `(eqTable point).map (ringPhi f g)`, on pseudo-random slices and
 challenges, run on the copies compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Verifier.RingSwitch Spec.Prover.Whir ProverAsm.Model.RingSwitch
+fast_copy_modules_complete Spec.Prover.Mle Spec.Verifier.RingSwitch Spec.Prover.Whir ProverAsm.Model.RingSwitch
 
 namespace ProverAsm.Model.RingSwitch.Check
 
@@ -47,5 +49,19 @@ def g : List E := challenges.drop ringMapWidth
 #guard (List.range 2).all fun seed ↦
   sumcheckClaim (slices seed).toArray weights == ringTarget (slices seed) f g
 #guard scanBits 64 0x8000_0000_0000_0005 == [0, 2, 63]
+
+/-- `add_chunk` of the weights scaled by `scalar 9` on `n` entries from `start`, for a point of `μ`
+coordinates, against `addClaim`'s ring values `Φ(eq(point, start + k))`. -/
+def chunkCheck (μ start n : Nat) : Bool :=
+  let point := (List.range μ).map fun i ↦ scalar (i + 200)
+  let out := Array.ofFn (n := n) fun j ↦ scalar (j.val + 300)
+  let r := addChunk (RingWeight.fold (weights.map (scalar 9 * ·)) point) start out
+  let eq := eqTable point
+  r.size == n && (List.range n).all fun k ↦
+    r.getD k 0 == out.getD k 0 + scalar 9 * ringPhi f g (eq.getD (start + k) 0)
+
+-- Runs across blocks of `eq_lo` (16 entries), and a run longer than `BLOCK` (`eq_lo` of 128).
+#guard chunkCheck 6 13 40
+#guard chunkCheck 14 50 70
 
 end ProverAsm.Model.RingSwitch.Check
