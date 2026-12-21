@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Orch.Model
+public import ProverAsm.Model.Orch.End
 public import Common.Lanes
 
 /-!
@@ -15,7 +15,9 @@ its four lanes (`publicInputDigest`). `prove_execution` seeds the transcript wit
   Rust's halves, whose top limbs are zero (`public_input_bytes`' assertion);
 * `digestWords_publicInput`, `digestHalves_publicInputDigest`: for the halves of a statement's
   public input (`PublicInput.word0`, `word1`), the words are `publicInputDigest` and its halves
-  are the halves.
+  are the halves;
+* `specProve_eq_runScript_halves`: `specProve_eq_runScript` with the Rust's halves, the seed and
+  the verifier's statement taken from `public_input_bytes`' words as `prove_execution` takes them.
 -/
 
 namespace ProverAsm.Model.Orch
@@ -76,6 +78,26 @@ theorem digestWords_publicInput (input : PublicInput) :
 /-- A statement's digest's halves are its public input's halves. -/
 theorem digestHalves_publicInputDigest (input : PublicInput) :
     digestHalves (publicInputDigest input) = (input.word0, input.word1) := rfl
+
+/-- **The specification's prover runs `prove_execution` on the Rust's public input**: on the halves
+`(word0, word1)` of the statement's public input, the transcript is seeded, and the verifier run,
+with the words of `public_input_bytes` (`ProverState::new`'s second argument). -/
+theorem specProve_eq_runScript_halves {T : Types} (C : Callees T) {m : Type → Type} [Monad m]
+    (F : KeccakState → m KeccakState) {prog : LeanIsaProgram} {input : PublicInput}
+    {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness} {ρ : Nat}
+    (hW : LeanVM.Prover.witness? prog input t = some W) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {logBytecode : Nat}
+    {program : T.Program} {w : Witness T} {busOf : LeanVM.Protocol.Verifier.BusResult → BusProof}
+    (h : Contracts C logBytecode program w W ρ busOf) :
+    let pi := (input.word0, input.word1)
+    LeanVM.Prover.prove F prog input t ρ =
+      LeanVM.Protocol.Verifier.spongeSeedWith F (bytecodeWords prog)
+          (digestWords (publicInputBytes pi)) >>= fun s ↦
+        LeanVM.Prover.runScript F
+          (LeanVM.Protocol.Verifier.verifyExecution LeanVM.Protocol.Verifier.computedBytecodeValue
+            (bytecodeWords prog) (digestWords (publicInputBytes pi)))
+          (proveScript C logBytecode program w pi ρ) s := by
+  intro pi
+  rw [digestWords_publicInput, specProve_eq_runScript C F hW hρ h, digestHalves_publicInputDigest]
 
 end
 

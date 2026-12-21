@@ -106,14 +106,14 @@ def Layout.window (l : Layout T) (col : Nat) : Nat × Nat :=
   let p := (l.placements.getD col none).getD default
   (p.index, p.variableCount)
 
-/-- `keccak_gkr::Shape`, as `keccak::shape` builds it: the steps and the rounds between two
-committed states. -/
+/-- `keccak_gkr::Shape`: `log2` of the instances and the rounds between two committed states. -/
 structure Shape where
-  steps : Nat
+  nLog : Nat
   depth : Nat
 
-/-- `keccak::shape`. -/
-def shape (nSteps : Nat) : Shape := ⟨nSteps, keccakDepth⟩
+/-- **`keccak::shape`** (`Shape::new(n_steps, KECCAK_DEPTH)`): the steps rounded up to a block of
+`2^keccakMinStepsLog`, then to a power of two. -/
+def shape (nSteps : Nat) : Shape := ⟨max (LeanVM.log2Ceil nSteps) keccakMinStepsLog, keccakDepth⟩
 
 /-- `keccak::Reduction`: what the Keccak reduction needs beside the committed column. -/
 structure Reduction where
