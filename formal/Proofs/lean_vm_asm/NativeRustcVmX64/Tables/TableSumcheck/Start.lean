@@ -27,11 +27,11 @@ structure St0 [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array 
     Prop where
   r13 : reg d .r13 = BitVec.ofNat 64 (nR heights)
   rbp : reg d .rbp = tA m0
-  r14 : reg d .r14 = bA m0
-  rbx : reg d .rbx = hA m0
-  r15 : reg d .r15 = reg m0 .r9
-  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (cpA m0))
-  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (fpA m0))
+  rbx : reg d .rbx = bA m0
+  r15 : reg d .r15 = hA m0
+  r14 : reg d .r14 = cA m0
+  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (fpA m0))
+  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (ev m0))
   ts : TStateAt d.dmem (tA m0) a s
   claim : NativeRustcVm.EWAt d.dmem (cA m0) (tgt m0)
 
@@ -195,7 +195,7 @@ theorem start (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
         using (Pre.got h).byte hmemb hi
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf (fun _ _ ↦ rfl) hm
     fun st hm' hpc ↦ ?_
-  obtain ⟨hpro, hW, w48, w56, r13, -, rbp, r14, rbx, r15, rdi, -, rdx⟩ := ok_b0
+  obtain ⟨hpro, hW, w48, w56, r13, -, rbp, rbx, r15, r14, rdi, -, rdx⟩ := ok_b0
   have hfr : Frame m0 1008 slots 32 st.data :=
     Frame.of_prologue Frame.entry hwf hm' hpro (fun p hp ↦ (slots_le p hp).2) slots_cs
   have hs0 : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fb m0) 1008) :=
@@ -272,9 +272,9 @@ theorem start (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte] at hpc2
   refine at_pc (hpc2.trans (addr_eq (by rw [Nat.add_assoc, b1_next]))) (cont st2.data hb2 ?_)
   refine ⟨(kr2 .r13 (by simp)).trans hn1, (kr2 .rbp (by simp)).trans ((kr .rbp rfl).trans (rg rbp)),
-    (kr2 .r14 (by simp)).trans ((kr .r14 rfl).trans (rg r14)),
     (kr2 .rbx (by simp)).trans ((kr .rbx rfl).trans (rg rbx)),
-    (kr2 .r15 (by simp)).trans ((kr .r15 rfl).trans (rg r15)), ?_, ?_, ?_, ?_⟩
+    (kr2 .r15 (by simp)).trans ((kr .r15 rfl).trans (rg r15)),
+    (kr2 .r14 (by simp)).trans ((kr .r14 rfl).trans (rg r14)), ?_, ?_, ?_, ?_⟩
   · rw [hd2]; exact kw (by omega) (by omega) (wroteW hm' (by omega) w48 rfl)
   · rw [hd2]; exact kw (by omega) (by omega) (wroteW hm' (by omega) w56 rfl)
   · rw [hd2]; exact ht1

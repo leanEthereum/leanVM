@@ -12,22 +12,14 @@ open NativeRustcVmX64.Vm.AccumulateSide
 
 public section
 
-abbrev tableFive : Sym := .bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 4))
-abbrev tableFive8 : Sym := .bin .mul .W64 tableFive (.lit 8)
-
 theorem table_mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x*y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-private theorem five_eval [Labels] {e : Env} {o : Nat} (h : e.regs .r14 = BitVec.ofNat 64 o) :
-    tableFive.eval e = BitVec.ofNat 64 (5*o) := by
-  change BinOp.apply .add .W64 (e.regs .r14) (BinOp.apply .mul .W64 (e.regs .r14) 4#64) = _
-  rw [table_add64, table_mul64, h, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
-  congr 1; omega
-
-private theorem five8_eval [Labels] {e : Env} {o : Nat} (ho : o < 6)
-    (h : e.regs .r14 = BitVec.ofNat 64 o) : (tableFive8.eval e).toNat = 40*o := by
-  change (BinOp.apply .mul .W64 (tableFive.eval e) 8#64).toNat = _
-  rw [table_mul64, five_eval h, ← BitVec.ofNat_mul, table_u64 (by omega)]
+private theorem tableOff_eval [Labels] {e : Env} {o : Nat} (ho : o < 6)
+    (h : e.regs .r14 = BitVec.ofNat 64 o) : (tableOff.eval e).toNat = 32*o := by
+  change (BinOp.apply .shl .W64 (e.regs .r14) 5#64).toNat = _
+  change ((e.regs .r14) <<< (5 : Nat)).toNat = _
+  rw [h, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
 theorem table_in_slice {m : MachineData} {a : BitVec 64} {N n o l : Nat}
@@ -79,8 +71,8 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hls : s < G[o].size := by rw [(sta_shape h j).2 o hlo]; exact h.side
   let f := G[o][s]
   have hslot := table_in_slice h.formsOk (slot_bound h ho) (by decide)
-  have hT : In m0 (rodataAddr .tables) 240 := by simpa only [tables_len] using table_ro_in h .tables
-  let rest := [(rodataAddr .tables, 240), (reg m0 .rdx, 8)]
+  have hT : In m0 (rodataAddr .tables) 192 := by simpa only [tables_len] using table_ro_in h .tables
+  let rest := [(rodataAddr .tables, 192), (reg m0 .rdx, 8)]
   let ret := (Host.addrOf (k+b17Offset+b17.length)).toBitVec
   let e := envRo m0 m rest ret
   have hwf : e.WFRo := wfRo h hs.fr.kept fun q hq ↦ by
@@ -90,11 +82,11 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · exact table_in_prefix h.scratchOk (show 8 ≤ formBufBytes by decide)
   have eo : e.regs .r14 = BitVec.ofNat 64 o := hs.hd.reg (r := .r14) (i := 27) (by decide)
   have es : e.load 0 80 8 = reg m0 .rdx := table_load hs.hd (o := 72) (i := 1) (by decide)
-  have Hb : (tableFive.eval e).toNat < 26 := by rw [five_eval eo, table_u64 (by omega)]; omega
+  have Hb : (tableOff.eval e).toNat < 161 := by rw [tableOff_eval ho eo]; omega
   have hm : Match e tableS m := hs.mt ⟨rfl,rfl,rfl,trivial⟩ ⟨rfl,trivial⟩ ⟨Hb,trivial⟩
     ⟨by change e.load 0 80 8 = _ + 0#64; rw [es,BitVec.add_zero]; rfl, trivial⟩
   let D := DTableCore ++ DTablePad ++ DTableOnes ++ [(Lw 64,9),(Rg .r14,27)]
-  refine St.run h (rest := rest) (sz := [296,240,8]) (ret := ret) (vs := fun _ ↦ 0) (o' := 0) rfl
+  refine St.run h (rest := rest) (sz := [296,192,8]) (ret := ret) (vs := fun _ ↦ 0) (o' := 0) rfl
     (infix_of b17_in_code (by simp [b17]) hp) run_b17 (fun _ _ ↦ rfl) hs.fr hs.same
     (hs.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
     (D' := D) (by decide) (by decide +kernel) fun st hm' hpc hs' hc ↦ ?_
@@ -129,21 +121,21 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [(hm'.regs .rdx _ rfl).trans elen, table_u64 (by omega)]
   have er12 : st.data.regs.get64 .r12 = (TV h j 8).toBitVec := (hm'.regs .r12 _ rfl).trans eterms
   have er15 : st.data.regs.get64 .r15 = (TV h j 29).toBitVec := (hm'.regs .r15 _ rfl).trans elen
-  have ew (i : Nat) (hi : i < 30) : e.load 1 (8*i) 8 = (twA i).toBitVec :=
+  have ew (i : Nat) (hi : i < 24) : e.load 1 (8*i) 8 = (twA i).toBitVec :=
     load_ofMachine (r := 1) (vs := fun _ ↦ 0) (ret := ret) rfl
       (hs.word h (fun _ q ↦ q) hT (by omega) (tables_word h.rodata hi))
-  have ew3 : (Sym.loadx 1 24 tableFive8 8).eval e = (TV h j 31).toBitVec := by
-    change e.load 1 (24+(tableFive8.eval e).toNat) 8 = (twA (5*o+3)).toBitVec
-    rw [five8_eval ho eo, show 24+40*o = 8*(5*o+3) by omega]
+  have ew3 : (Sym.loadx 1 16 tableOff 8).eval e = (TV h j 31).toBitVec := by
+    change e.load 1 (16+(tableOff.eval e).toNat) 8 = (twA (4*o+2)).toBitVec
+    rw [tableOff_eval ho eo, show 16+32*o = 8*(4*o+2) by omega]
     exact ew _ (by omega)
-  have ew4 : (Sym.loadx 1 32 tableFive8 8).eval e = (TV h j 32).toBitVec := by
-    change e.load 1 (32+(tableFive8.eval e).toNat) 8 = (twA (5*o+4)).toBitVec
-    rw [five8_eval ho eo, show 32+40*o = 8*(5*o+4) by omega]
+  have ew4 : (Sym.loadx 1 24 tableOff 8).eval e = (TV h j 32).toBitVec := by
+    change e.load 1 (24+(tableOff.eval e).toNat) 8 = (twA (4*o+3)).toBitVec
+    rw [tableOff_eval ho eo, show 24+32*o = 8*(4*o+3) by omega]
     exact ew _ (by omega)
   have hw3 : tval [(fb m0,F+8)] st.data (Lw 16) = TV h j 31 := by
-    rw [hc _ (Sym.loadx 1 24 tableFive8 8) rfl (by decide +kernel), ew3, UInt64.ofBitVec_toBitVec]
+    rw [hc _ (Sym.loadx 1 16 tableOff 8) rfl (by decide +kernel), ew3, UInt64.ofBitVec_toBitVec]
   have hw4 : tval [(fb m0,F+8)] st.data (Lw 8) = TV h j 32 := by
-    rw [hc _ (Sym.loadx 1 32 tableFive8 8) rfl (by decide +kernel), ew4, UInt64.ofBitVec_toBitVec]
+    rw [hc _ (Sym.loadx 1 24 tableOff 8) rfl (by decide +kernel), ew4, UInt64.ofBitVec_toBitVec]
   have hsc : St m0 (outs m0) (TV h j) DAdded 0 st.data := St.sub
     ⟨hs'.fr, hs'.same, holds_cons hw3 (holds_cons hw4 (table_holds_reg er12 (table_holds_reg er15 hs'.hd)))⟩
     (by decide)

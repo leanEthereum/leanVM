@@ -109,7 +109,7 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
     unfold OkAl boolRet
     rw [show reg st.data .rax =
       (Sym.bin .merge .W8 (.load 0 1944 8) (.lit 1)).eval
-        (frameEnv m0 m 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) 0) from hm.regs .rax _ rfl]
+        (frameEnv m0 m 7168 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) 0) from hm.regs .rax _ rfl]
     simp only [Sym.eval]
     rw [merge8_toNat]
     rfl
@@ -140,14 +140,14 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   let tgt := off (reg m0 .rdx) busPointOff
   have hptPtr : reg st.data .rsi = loc m0 2320 := by
     rw [show reg st.data .rsi = _ from hm.regs .rsi _ rfl]
-    change (frameEnv m0 m 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
+    change (frameEnv m0 m 7168 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
       (Host.addrOf (k + b50Offset + b50.length)).toBitVec).load 0 88 8 = _
     rw [load_loc hi.pointPtr, UInt64.toBitVec_ofBitVec]
   have hLen : (reg st.data .rdx).toNat = res.point.size := by
     rw [show reg st.data .rdx = _ from hm.regs .rdx _ rfl]
     have he := load_loc (rest := [(reg m0 .rdx, busBytes)])
       (ret := (Host.addrOf (k + b50Offset + b50.length)).toBitVec) hi.pointLen
-    change ((frameEnv m0 m 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
+    change ((frameEnv m0 m 7168 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
       (Host.addrOf (k + b50Offset + b50.length)).toBitVec).load 0 184 8).toNat = _
     rw [he]
     have := hi.pointSize
@@ -156,7 +156,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have ho : reg st.data .rdi = tgt := by
     rw [show reg st.data .rdi =
       (Sym.bin .add .W64 (.load 0 96 8) (.lit 142416)).eval
-        (frameEnv m0 m 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
+        (frameEnv m0 m 7168 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
           (Host.addrOf (k + b50Offset + b50.length)).toBitVec) from hm.regs .rdi _ rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, load_loc hi.busPtr]
     exact congrArg (off (reg m0 .rdx)) busPointOff_eq.symm
@@ -165,7 +165,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     exact wordAt_write_eq hm rfl hb0 _ (hzero.find (List.mem_cons_self ..)) rfl
   have hpt : EWsAt st.data.dmem (loc m0 2320) res.point.toList :=
     NativeRustcVm.Tables.EWsAt.of_same hi.point
-      (hKeep.sameIn (n := 24 * res.point.size) (by decide : (2240, 7072) ∈ sideIv ++ [(1880, 1928)]) (by decide)
+      (hKeep.sameIn (n := 24 * res.point.size) (by decide : (2240, 7120) ∈ sideIv ++ [(1880, 1928)]) (by decide)
         (by have := hi.pointSize; omega)) (by rw [Array.length_toList])
   have ht0 : EWAt st.data.dmem (loc m0 1880) x := EWAt.of_same hi.total0
     (hKeep.sameIn (by decide : (1880, 1928) ∈ sideIv ++ [(1880, 1928)]) (by decide) (by decide)) le_rfl
@@ -186,7 +186,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       (.inr (by change 0 + busPointOff ≤ busPointOff; simp)) hs)
   have hout := hi.outputs.keep h (hm.kept hwf) hs fun q hq ↦ hq.elim .inl fun hb ↦
     .inr (.inl (prefix_write h (by rw [busPointOff_eq, busBytecodePointOff_eq]; decide) hb))
-  have hle : 7120 - 80 + bufEWExtendStack ≤ NN := le_ext
+  have hle : 7168 - 80 + bufEWExtendStack ≤ NN := le_ext
   have hCap : busPointOff + 1520 ≤ busBytes := by rw [busPointOff_eq, busBytes_eq]; decide
   have tNat : tgt.toNat = (reg m0 .rdx).toNat + busPointOff := by
     apply toNat_off
@@ -237,7 +237,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         (.inr (by change 0 + busPointOff ≤ busPointOff; simp)) hu)
     have hi' : KeepIv [(96, 104), (1880, 1952)] m0 st.data.dmem d.dmem := by
       refine keepIv_call hS hf.frame.sp (by decide) hle hsame (by decide) (by decide) fun j hj hq ↦ ?_
-      have hj' : j + 1 ≤ 7120 := by have := inIv_lt (B := 7120) (by decide) hj; omega
+      have hj' : j + 1 ≤ 7168 := by have := inIv_lt (B := 7168) (by decide) hj; omega
       exact bus_notLoc h (by rw [← busBytes_eq]; exact hCap) hj' hq
         (loc_inR hS (Nat.le_refl _) (by omega) (by omega))
     have h0 := EWAt.of_same ht0 (hi'.sameIn (by decide : (1880, 1952) ∈ [(96, 104), (1880, 1952)])

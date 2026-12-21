@@ -27,7 +27,7 @@ private theorem ones_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h
   let e := envRo m0 m rs ret
   let p := fpl SL j
   have hpl := fw_place h hj
-  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * j + 16 ≤ 952; omega) (by decide)
+  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * j + 16 ≤ 968; omega) (by decide)
   have hwf : e.WFRo := wfRo h hst.fr.kept (by
     intro q hq; simp only [rs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -42,10 +42,10 @@ private theorem ones_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h
       rw [h15, BitVec.add_zero]; rfl, trivial⟩)
   have x0 : e.load 2 0 8 = BitVec.ofNat 64 p.variableCount :=
     St.load h hst noWrites_outs h.slIn (rest := rs) (ret := ret) (r := 2)
-      (j := 16 + 16 * j) (o' := 0) rfl (by change 16 + 16 * j + 0 + 8 ≤ 952; omega) hpl.2.2.1
+      (j := 16 + 16 * j) (o' := 0) rfl (by change 16 + 16 * j + 0 + 8 ≤ 968; omega) hpl.2.2.1
   have x1 : e.load 2 8 8 = BitVec.ofNat 64 p.index :=
     St.load h hst noWrites_outs h.slIn (rest := rs) (ret := ret) (r := 2)
-      (j := 16 + 16 * j) (o' := 8) rfl (by change 16 + 16 * j + 8 + 8 ≤ 952; omega)
+      (j := 16 + 16 * j) (o' := 8) rfl (by change 16 + 16 * j + 8 + 8 ≤ 968; omega)
       (by rw [← off_off]; exact hpl.2.2.2)
   have hr : exec b7 onesS = some (selFramework.out, .call eqLabel) := selFramework.run
   refine St.run h (rest := rs) (sz := [296, 80, 16]) (vs := fun _ ↦ 0) (ret := ret)
@@ -101,7 +101,7 @@ private theorem ones_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     change decide (off (stackArg m0 1) (16 + 16 * (j + 1)) ≠
       off (stackArg m0 1) (16 + 16 * SL.framework.size)) = _
     have hb := h.slIn.1.1.2
-    change (stackArg m0 1).toNat + 952 ≤ 2 ^ 64 at hb
+    change (stackArg m0 1).toNat + 968 ≤ 2 ^ 64 at hb
     have hl := h.fw.1
     congr 1
     apply propext

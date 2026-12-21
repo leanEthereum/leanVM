@@ -191,23 +191,23 @@ theorem le_foldl_max : ∀ (l : List Nat) (acc : Nat),
 
 /-- One table's row of `tableTerms`: its point's first `height` coordinates and `width`
 evaluations, after the earlier rows. -/
-theorem tableTerms_fold (cp fp point : Array EW) :
-    ∀ (l : List (TableW × Nat × Array FormW × EW)) (acc : Nat × EW × Array (Array EW × Array EW)),
-    Gives (l.foldlM (tableTermsStep cp fp point) acc) (fun r ↦
-      r.2.2.size = acc.2.2.size + l.length ∧
-      (∀ i (h : i < acc.2.2.size), r.2.2[i]? = some acc.2.2[i]) ∧
+theorem tableTerms_fold (fp point : Array EW) :
+    ∀ (l : List (TableW × Nat × Array FormW × EW)) (acc : EW × Array (Array EW × Array EW)),
+    Gives (l.foldlM (tableTermsStep fp point) acc) (fun r ↦
+      r.2.size = acc.2.size + l.length ∧
+      (∀ i (h : i < acc.2.size), r.2[i]? = some acc.2[i]) ∧
       ∀ j (h : j < l.length), ∃ e : Array EW,
-        r.2.2[acc.2.2.size + j]? = some (point.extract 0 l[j].2.1, e) ∧ e.size = l[j].1.width)
+        r.2[acc.2.size + j]? = some (point.extract 0 l[j].2.1, e) ∧ e.size = l[j].1.width)
   | [], acc => Gives.pure ⟨by simp, fun i h ↦ by simp [h], fun j h ↦ absurd h (by simp)⟩
   | a :: l, acc => by
-    obtain ⟨cursor, final, out⟩ := acc
+    obtain ⟨final, out⟩ := acc
     obtain ⟨table, height, forms, weight⟩ := a
     rw [List.foldlM_cons, NativeVm.Math.Tables.tableTermsStep_eq]
     refine ((readScalars_gives table.width).bind' fun ev hev ↦
-      Gives.pure (P := fun (acc' : Nat × EW × Array (Array EW × Array EW)) ↦
-      ∃ e : Array EW, acc'.2.2 = out.push (point.extract 0 height, e) ∧ e.size = table.width)
-      ⟨ev, rfl, hev⟩).bind' fun (acc' : Nat × EW × Array (Array EW × Array EW)) ⟨e, he, hes⟩ ↦
-      (tableTerms_fold cp fp point l acc').mono
+      Gives.pure (P := fun (acc' : EW × Array (Array EW × Array EW)) ↦
+      ∃ e : Array EW, acc'.2 = out.push (point.extract 0 height, e) ∧ e.size = table.width)
+      ⟨ev, rfl, hev⟩).bind' fun (acc' : EW × Array (Array EW × Array EW)) ⟨e, he, hes⟩ ↦
+      (tableTerms_fold fp point l acc').mono
       fun r ⟨h1, h2, h3⟩ ↦ ?_
     simp only [he, Array.size_push] at h1 h2 h3
     dsimp only
@@ -223,8 +223,8 @@ theorem tableTerms_fold (cp fp point : Array EW) :
 /-- **The table sumcheck's evaluations**: six tables, table `t`'s `widths[t]` evaluations at its
 point's first `heights[t]` coordinates. -/
 theorem tableSumcheck_shape (heights : Array Nat) (forms : Array (Array FormW))
-    (cp fp eqp : Array EW) (target : EW) (hh : heights.size = 6) (hf : forms.size = 6) :
-    Gives (tableSumcheck heights forms cp fp eqp target) (fun ev ↦ ev.size = 6 ∧
+    (fp eqp : Array EW) (target : EW) (hh : heights.size = 6) (hf : forms.size = 6) :
+    Gives (tableSumcheck heights forms fp eqp target) (fun ev ↦ ev.size = 6 ∧
       ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0 ∧
         (ev.getD t (#[], #[])).1.size = heights.getD t 0) := by
   unfold tableSumcheck
@@ -233,10 +233,8 @@ theorem tableSumcheck_shape (heights : Array Nat) (forms : Array (Array FormW))
   have hw : (tableWeights heights eqp ch.reverse).size = 6 := by rw [NativeVm.Math.Tables.tableWeights_size, hh]
   have hl := NativeVm.Math.Tables.rows_length hh hf hw
   dsimp only
-  rw [NativeVm.Math.Tables.tableTerms_eq, bind_assoc]
-  refine (tableTerms_fold cp fp ch.reverse _ (0, 0, #[])).bind' fun r ⟨h1, _, h3⟩ ↦ ?_
-  refine Gives.bind' (Gives.pure (P := fun p ↦ p = (r.2.1, r.2.2)) rfl) fun p hp ↦ ?_
-  subst hp
+  rw [NativeVm.Math.Tables.tableTerms_eq]
+  refine (tableTerms_fold fp ch.reverse _ (0, #[])).bind' fun r ⟨h1, _, h3⟩ ↦ ?_
   refine Gives.bind fun _ ↦ Gives.pure ⟨by rw [h1, hl]; rfl, fun t ht ↦ ?_⟩
   obtain ⟨e, he, hes⟩ := h3 t (by rw [hl]; exact ht)
   rw [NativeVm.Math.Tables.rows_get hh hf hw] at he hes
@@ -258,7 +256,7 @@ theorem tablePhase_shape {L : LayoutW} {bus : BusResultW} (hh : L.tableLogHeight
     ev.size = 6 ∧ ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0 ∧
       (ev.getD t (#[], #[])).1.size = L.tableLogHeights.getD t 0 := by
   rw [NativeVm.Math.Tables.tablePhase_eq] at h
-  exact (Gives.bind fun _ ↦ tableSumcheck_shape _ _ _ _ _ _ hh hf).gives _ _ _ h
+  exact (Gives.bind fun _ ↦ tableSumcheck_shape _ _ _ _ _ hh hf).gives _ _ _ h
 
 /-- The table evaluations yield one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)

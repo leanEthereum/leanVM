@@ -3,17 +3,17 @@
 //! `stackOffsets`.
 
 use crate::data::{
-    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, JUMP_CONDITION, JUMP_FLAG, JUMP_INVERSE, KECCAK_SLOT,
+    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, KECCAK_SLOT,
     KECCAK_VIRTUAL, MAX_LOG_BYTECODE, MAX_LOG_INV_RATE, MAX_LOG_MEMORY, MIN_LOG_INV_RATE, MIN_LOG_MEMORY, PADDING,
     TABLES, TERMS, TUPLES,
 };
-use crate::field::{EW, ONE, ZERO, eq_eval_fn, selector_point, shr};
+use crate::field::{EW, ZERO, eq_eval_fn, selector_point, shr};
 use crate::transcript::{TState, require};
 use crate::whir::INITIAL_FOLD;
 
 pub use crate::data::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, FORM_CAP, MAX_STACKED_LOG as MAX_LOG_STACK, MAX_TABLE_LOG, MEMORY_0, MEMORY_1,
-    MEMORY_2, MEMORY_FINAL_COUNTERS, MIN_STACKED_LOG as MIN_LOG_STACK, OP_JUMP, OP_KECCAK, QKECCAK, QKECCAK_SLOT_BITS,
+    MEMORY_2, MEMORY_FINAL_COUNTERS, MIN_STACKED_LOG as MIN_LOG_STACK, OP_KECCAK, QKECCAK, QKECCAK_SLOT_BITS,
     TABLE_LOG_FLOORS,
 };
 
@@ -55,7 +55,6 @@ impl TermW {
 pub struct TableW {
     pub opcode: usize,
     pub width: usize,
-    pub n_constraints: usize,
     pub padding: Span,
 }
 
@@ -159,20 +158,6 @@ impl FormBuf {
             self.add_term(t, weight * t.coeff)?;
         }
         Some(())
-    }
-}
-
-/// `constraintsW`: a table's constraints on a row, `jumpConstraints` for `JUMP`; their count.
-#[inline(never)]
-pub fn constraints_w(opcode: usize, row: &[EW], out: &mut [EW; 2]) -> usize {
-    if opcode == OP_JUMP {
-        let at = |i: usize| row.get(i).copied().unwrap_or(ZERO);
-        let (condition, inverse, flag) = (at(JUMP_CONDITION), at(JUMP_INVERSE), at(JUMP_FLAG));
-        out[0] = flag + condition * inverse;
-        out[1] = condition * (flag + ONE);
-        2
-    } else {
-        0
     }
 }
 

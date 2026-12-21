@@ -52,7 +52,7 @@ theorem rev (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0) {xs :
   have K4 : Kp a s1 heights m0 c st4.data := by
     refine ⟨B4, ?_, ?_, ?_, ?_, (keeps_reg hm4 k4 (by simp)).trans H.r13,
       (keeps_reg hm4 k4 (by simp)).trans H.rbx, (keeps_reg hm4 k4 (by simp)).trans H.rbp,
-      (keeps_reg hm4 k4 (by simp)).trans H.r14, (hm4.regs _ _ r9_4).trans H.r12⟩ <;> rw [hd4]
+      (keeps_reg hm4 k4 (by simp)).trans H.r15, (hm4.regs _ _ r9_4).trans H.r12⟩ <;> rw [hd4]
     exacts [H.w48, H.w56, H.cl, H.ts]
   have half' : half.eval (E m0 d [] 0) = BitVec.ofNat 64 (nR heights / 2) := by
     change BinOp.apply .shr .W64 (reg d .r13) 1#64 = _

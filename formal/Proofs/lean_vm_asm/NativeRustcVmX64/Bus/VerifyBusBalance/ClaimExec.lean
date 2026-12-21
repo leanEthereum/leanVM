@@ -14,11 +14,11 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Bus
 @[expose] public section
 
 /-- The claims' count pointed to by the saved argument at offset 88. -/
-def clearClaimS : SState := init [7128, 8] [(.rsp, .ptr 0 88)]
+def clearClaimS : SState := init [7176, 8] [(.rsp, .ptr 0 88)]
   (aliases := [(.load 0 88 8, 1, 0)])
 
 /-- The bus pointed to by the saved argument at offset 96. -/
-def extendByteS : SState := init [7128, busBytes] [(.rsp, .ptr 0 88)]
+def extendByteS : SState := init [7176, busBytes] [(.rsp, .ptr 0 88)]
   (aliases := [(.load 0 96 8, 1, 0)])
 
 end
@@ -55,8 +55,8 @@ structure ScalMem (m0 : MachineData) (L : LayoutW) (w pt tv : Array EW) (beta : 
   wordCl : WordAt d (loc m0 88) (UInt64.ofBitVec (reg m0 .rcx))
   wordBus : WordAt d (loc m0 96) (UInt64.ofBitVec (reg m0 .rdx))
   push : BusLayoutWAt d (loc m0 4216) (pushL L)
-  pull : BusLayoutWAt d (loc m0 5168) (pullL L)
-  count : BusLayoutWAt d (loc m0 6120) (countL L)
+  pull : BusLayoutWAt d (loc m0 5184) (pullL L)
+  count : BusLayoutWAt d (loc m0 6152) (countL L)
   weights : EWsAt d (loc m0 3832) w.toList
   wsz : w.size = 16
   betaAt : EWAt d (loc m0 2144) beta

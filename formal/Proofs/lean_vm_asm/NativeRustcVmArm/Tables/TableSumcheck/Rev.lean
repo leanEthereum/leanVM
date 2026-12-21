@@ -5,7 +5,7 @@ public import NativeRustcVmArm.Tables.TableSumcheck.Swap
 /-!
 # `table_sumcheck`: the challenges reversed in place
 
-After the sumcheck the `n` cubic challenges start at `32` and the claim is at `760`.
+After the sumcheck the `n` cubic challenges start at `16` and the claim is at `744`.
 `b4` halves `n`; with no swap to make it goes to `b7`. Otherwise `b5` sets X10 and X9
 to the last limbs of the first and last elements. The loop `b6` swaps them pairwise,
 tracking the first and last `j` swaps in `Rev j` and the loop pointers in `Head j`.
@@ -23,17 +23,17 @@ open NativeRustcVm (ewOf)
 /-- The frame after `j` swaps of the reverse. -/
 structure Rev [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : List EW) (c : EW)
     (s1 : TState) (j : Nat) (m : MachineData) : Prop where
-  fr : Fr m0 1024 tableSumcheckStack slots keep (outs m0) m
+  fr : Fr m0 1008 tableSumcheckStack slots keep (outs m0) m
   regs : Regs m0 m n
   ts : TStateAt m.dmem m0.regs.X0.toBitVec a s1
-  el : ∀ i < n, ewOf m.dmem (fb m0 + BitVec.ofNat 64 (32 + 24 * i)) = rv xs j i
-  claim : ewOf m.dmem (fb m0 + BitVec.ofNat 64 760) = c
+  el : ∀ i < n, ewOf m.dmem (fb m0 + BitVec.ofNat 64 (16 + 24 * i)) = rv xs j i
+  claim : ewOf m.dmem (fb m0 + BitVec.ofNat 64 744) = c
 
 /-- The loop's registers at its head, `j` swaps in. -/
 structure Head (m0 : MachineData) (n j : Nat) (m : MachineData) : Prop where
   x8 : (m.regs.getXReg .X8).toNat = n / 2 - j
-  x10 : (m.regs.getXReg .X10).toBitVec = fb m0 + BitVec.ofNat 64 (48 + 24 * j)
-  x9 : (m.regs.getXReg .X9).toBitVec = fb m0 + BitVec.ofNat 64 (48 + 24 * (n - 1 - j))
+  x10 : (m.regs.getXReg .X10).toBitVec = fb m0 + BitVec.ofNat 64 (32 + 24 * j)
+  x9 : (m.regs.getXReg .X9).toBitVec = fb m0 + BitVec.ofNat 64 (32 + 24 * (n - 1 - j))
 end
 
 public section
@@ -44,8 +44,8 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- A block without writes that keeps `mids`: the same `Rev`. -/
 theorem Rev.of_block {j : Nat} {m m' : MachineData} (h : Rev m0 a n xs c s1 j m)
-    (hfr : Fr m0 1024 tableSumcheckStack slots keep (outs m0) m') (hd : m'.dmem = m.dmem)
-    (hk : ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25],
+    (hfr : Fr m0 1008 tableSumcheckStack slots keep (outs m0) m') (hd : m'.dmem = m.dmem)
+    (hk : ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24],
       m'.regs.getXReg r = m.regs.getXReg r) : Rev m0 a n xs c s1 j m' where
   fr := hfr
   regs := h.regs.of hk
@@ -55,14 +55,14 @@ theorem Rev.of_block {j : Nat} {m m' : MachineData} (h : Rev m0 a n xs c s1 j m)
 
 omit [Host] in
 theorem keeps_mids {S : SState} (h : mids.all (fun r ↦ S.reg r == some (.reg r)) = true) :
-    ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25], S.reg r = some (.reg r) := fun r hr ↦
+    ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24], S.reg r = some (.reg r) := fun r hr ↦
   reg_keep h (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
 
 /-- **The loop**: from `j` swaps with `r ≥ 1` to make, to `b7` with all `n / 2` made. -/
 theorem swap_loop (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
-    (cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1024) (hn30 : n ≤ 30)
+    (cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1008) (hn30 : n ≤ 30)
     (hxs : xs.length = n)
     (cont : ∀ m', Rev m0 a n xs c s1 (n / 2) m' →
       Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨m', Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b7Offset)⟩) :
@@ -74,16 +74,16 @@ theorem swap_loop (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
   | succ r ih =>
   intro j m hjr _ hR hH
   have hN := hS.2.1
-  have hF : 1024 ≤ tableSumcheckStack := N_ge
+  have hF : 1008 ≤ tableSumcheckStack := N_ge
   have hSP := m0.regs.SP.toNat_lt
   have hfb := fb_toNat hS N_ge
   have hj2 : 2 * j + 2 ≤ n := by omega
-  set p := fb m0 + BitVec.ofNat 64 (32 + 24 * j) with hpdef
-  set q := fb m0 + BitVec.ofNat 64 (32 + 24 * (n - 1 - j)) with hqdef
-  have loc := fun (o l : Nat) (h : o + l ≤ 1024) ↦
+  set p := fb m0 + BitVec.ofNat 64 (16 + 24 * j) with hpdef
+  set q := fb m0 + BitVec.ofNat 64 (16 + 24 * (n - 1 - j)) with hqdef
+  have loc := fun (o l : Nat) (h : o + l ≤ 1008) ↦
     Bus.local_ok (N' := 0) (m := m) hS (by have := N_ge; omega) h hR.fr.kept hR.fr.sp
-  have hp16 := (loc (32 + 24 * j) 24 (by omega)).1
-  have hq16 := (loc (32 + 24 * (n - 1 - j)) 24 (by omega)).1
+  have hp16 := (loc (16 + 24 * j) 24 (by omega)).1
+  have hq16 := (loc (16 + 24 * (n - 1 - j)) 24 (by omega)).1
   have hpq : Apart p 24 q 24 := by
     unfold Apart
     rw [hpdef, hqdef, fb_add hS N_ge (by omega), fb_add hS N_ge (by omega)]
@@ -94,8 +94,8 @@ theorem swap_loop (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
     (by rw [hH.x9, hqdef, NativeRustcVm.addr_add_add]; congr 2; omega)
   refine exec_then (b6_in_code.trans hp.1 (by simp [b6])) run_b6' hwf hm fun st hm' hpc ↦ ?_
   obtain ⟨hsp5, -, hk5, h8, h9, h10⟩ := ok_b6
-  have hnl : ∀ {o : Nat}, o + 24 ≤ 1024 → (o + 24 ≤ 32 + 24 * j ∨ 32 + 24 * j + 24 ≤ o) →
-      (o + 24 ≤ 32 + 24 * (n - 1 - j) ∨ 32 + 24 * (n - 1 - j) + 24 ≤ o) →
+  have hnl : ∀ {o : Nat}, o + 24 ≤ 1008 → (o + 24 ≤ 16 + 24 * j ∨ 16 + 24 * j + 24 ≤ o) →
+      (o + 24 ≤ 16 + 24 * (n - 1 - j) ∨ 16 + 24 * (n - 1 - j) + 24 ≤ o) →
       ∀ b < 24, st.data.dmem.get? (fb m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 b) =
         m.dmem.get? (fb m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 b) := by
     intro o ho h1 h2 b hb
@@ -103,12 +103,16 @@ theorem swap_loop (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
     exact swap_other hm' hwf (Bus.Gkr.not_loc (by omega) (by omega) (by omega) (by omega))
       (Bus.Gkr.not_loc (by omega) (by omega) (by omega) (by omega))
   have hW : ∀ x, Written (envS m p q) (Bus.after b6 revS) x →
-      InRange (fb m0 + BitVec.ofNat 64 32) (24 * n) x := fun x hx ↦
+      InRange (fb m0 + BitVec.ofNat 64 16) (24 * n) x := fun x hx ↦
     (written_swap hwf hx).elim (inRange_fb hS N_ge (by omega) (by omega) (by omega))
       (inRange_fb hS N_ge (by omega) (by omega) (by omega))
-  have hfr : Fr m0 1024 tableSumcheckStack slots keep (outs m0) st.data := by
+  have hfr : Fr m0 1008 tableSumcheckStack slots keep (outs m0) st.data := by
     refine hR.fr.step (W := Written (envS m p q) (Bus.after b6 revS))
-      (UInt64.toBitVec_inj.mp (by rw [hm'.sp, hsp5]; rfl)) (by simp) (hm'.kept hwf)
+      (UInt64.toBitVec_inj.mp (by rw [hm'.sp, hsp5]; rfl))
+      (fun r hr ↦ by
+        simp only [keep, List.mem_singleton] at hr
+        subst hr
+        exact Bus.Gkr.reg_of hm' (reg_keep hk5 (by simp [mids]))) (hm'.kept hwf)
       (hm'.sameOutside hwf)
       (fun x hx ↦ .inl (fb_stack hS N_ge (by omega) (hW x hx))) fun sl hsl b hb hx ↦ ?_
     have := slots_hi sl hsl
@@ -169,21 +173,21 @@ theorem swap_loop (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
 
 /-- **The reverse** (`b4`, `b5`, the loop): from the sumcheck's challenges to their reverse. -/
 theorem rev (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
-    (cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1024) (hn30 : n ≤ 30)
+    (cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1008) (hn30 : n ≤ 30)
     (hxs : xs.length = n)
     (cont : ∀ m', Rev m0 a n xs c s1 (n / 2) m' →
       Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨m', Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b7Offset)⟩)
     {m : MachineData} (hR : Rev m0 a n xs c s1 0 m) :
     Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b4Offset)⟩ := by
   have hN := hS.2.1
-  have hF : 1024 ≤ tableSumcheckStack := N_ge
+  have hF : 1008 ≤ tableSumcheckStack := N_ge
   have hSP := m0.regs.SP.toNat_lt
   have hfb := fb_toNat hS N_ge
-  have h25 : (m.regs.getXReg .X25).toBitVec.toNat = n := hR.regs.x25
+  have h25 : (m.regs.getXReg .X24).toBitVec.toNat = n := hR.regs.x24
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hR.fr (b4_in_code.trans hp.1 (by simp [b4])) run_b4'
-    ok_b4.2.1 ok_b4.1 rfl rfl fun st hfr hd hm hpc ↦ ?_
+    ok_b4.2.1 ok_b4.1 (keep_of_mids ok_b4.2.2.1) (by decide) fun st hfr hd hm hpc ↦ ?_
   have hR3 := hR.of_block hfr hd fun r hr ↦ Bus.Gkr.reg_of hm (keeps_mids ok_b4.2.2.1 r hr)
-  have e8 : UnOp.apply (.ubfm 1 63) .W64 (m.regs.getXReg .X25).toBitVec =
+  have e8 : UnOp.apply (.ubfm 1 63) .W64 (m.regs.getXReg .X24).toBitVec =
       BitVec.ofNat 64 (n / 2) :=
     BitVec.eq_of_toNat_eq (by rw [lsr1, h25, BitVec.toNat_ofNat]; omega)
   have h8 : (st.data.regs.getXReg .X8).toBitVec.toNat = n / 2 := by
@@ -203,19 +207,20 @@ theorem rev (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
     simp only [hne, Bool.false_eq_true, ↓reduceIte] at hpc
     rw [show k + NativeRustcVmArm.Vm.TableSumcheck.b4Offset + b4.length = k + NativeRustcVmArm.Vm.TableSumcheck.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableSumcheck.b4_next]] at hpc
     refine Bus.Gkr.at_pc hpc (Bus.Gkr.Fr.runBlock hS N_ge rfl hR3.fr
-      (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl rfl rfl fun st4 hfr4 hd4 hm4 hpc4 ↦ ?_)
-    have hm4' : Match (Env.ofMachine st.data [(base m0 1024, 1024)]) (Bus.after b5 sF) st4.data := by
+      (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl (keep_of_mids ok_b5.2.2.1) (by decide)
+      fun st4 hfr4 hd4 hm4 hpc4 ↦ ?_)
+    have hm4' : Match (Env.ofMachine st.data [(base m0 1008, 1008)]) (Bus.after b5 sF) st4.data := by
       rw [Bus.after_eq run_b5]; exact hm4
     obtain ⟨-, -, hk4, g8, g10, g9⟩ := ok_b5
     have hR4 := hR3.of_block hfr4 hd4 fun r hr ↦ Bus.Gkr.reg_of hm4' (keeps_mids hk4 r hr)
-    have h25' : (st.data.regs.getXReg .X25).toBitVec.toNat = n := hR3.regs.x25
-    have e24 : BinOp.apply .mul .W64 (st.data.regs.getXReg .X25).toBitVec (BitVec.ofNat 64 24) =
+    have h25' : (st.data.regs.getXReg .X24).toBitVec.toNat = n := hR3.regs.x24
+    have e24 : BinOp.apply .mul .W64 (st.data.regs.getXReg .X24).toBitVec (BitVec.ofNat 64 24) =
         BitVec.ofNat 64 (24 * n) := by
       apply BitVec.eq_of_toNat_eq
       simp only [BinOp.apply, ext_W64, low_W64, BitVec.toNat_mul, h25', BitVec.toNat_ofNat]
       omega
-    have hb32 : (fb m0 + BitVec.ofInt 64 32).toNat = (fb m0).toNat + 32 :=
-      fb_add hS N_ge (o := 32) (by omega)
+    have hb32 : (fb m0 + BitVec.ofInt 64 16).toNat = (fb m0).toNat + 16 :=
+      fb_add hS N_ge (o := 16) (by omega)
     simp only [PcOk] at hpc4
     rw [show k + NativeRustcVmArm.Vm.TableSumcheck.b5Offset + b5.length = k + NativeRustcVmArm.Vm.TableSumcheck.b6Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableSumcheck.b5_next]] at hpc4
     refine Bus.Gkr.at_pc hpc4 (swap_loop hp hS cx hn30 hxs cont (n / 2) 0 st4.data (by omega)
@@ -229,8 +234,8 @@ theorem rev (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
       simp only [Sym.eval, Env.ofMachine_regs, Env.base_ofMachine_eq, List.getElem?_cons_zero,
         Option.map_some, Option.getD_some, e24]
       apply BitVec.eq_of_toNat_eq
-      rw [show BinOp.apply .add .W64 (BitVec.ofNat 64 (24 * n)) (fb m0 + BitVec.ofInt 64 32) =
-        BinOp.apply .add .W64 (fb m0 + BitVec.ofInt 64 32) (BitVec.ofNat 64 (24 * n)) from by
+      rw [show BinOp.apply .add .W64 (BitVec.ofNat 64 (24 * n)) (fb m0 + BitVec.ofInt 64 16) =
+        BinOp.apply .add .W64 (fb m0 + BitVec.ofInt 64 16) (BitVec.ofNat 64 (24 * n)) from by
           simp [BinOp.apply, low_W64, BitVec.add_comm]]
       rw [sub_lit _ 8 (by rw [add_lit _ _ (by omega), hb32]; omega), add_lit _ _ (by omega), hb32,
         fb_add hS N_ge (by omega)]

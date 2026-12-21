@@ -74,7 +74,7 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     (hregs : ShareRegs m0 L pt d) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b37Offset)⟩ := by
   have hS := pre_stack h
-  let env := frameEnv m0 d 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
+  let env := frameEnv m0 d 7168 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
     (Host.addrOf (k + b37Offset + b37.length)).toBitVec
   let dest := off (reg m0 .rdx) busBytecodePointOff
   have hwf : env.WF := wfBus h fr.frame.kept
@@ -100,7 +100,7 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
   have hdest : ∀ q, InRange dest (8 + 24 * 67) q → outs m0 q := fun q hq ↦
     .inr (.inl (inRange_of_off hbn subBus hq))
   have hs : NativeRustcVm.SameOutside d.dmem t.data.dmem
-      (fun q ↦ InRange (fb m0) 7120 q ∨ InRange (reg m0 .rdx) busBytes q) := by
+      (fun q ↦ InRange (fb m0) 7168 q ∨ InRange (reg m0 .rdx) busBytes q) := by
     intro q hq
     refine ht.get?_mem0 hwf fun hw' ↦ hq (written_fb1 hS N_ge ?_ hbn hw')
     intro w hW
@@ -130,7 +130,7 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     NativeRustcVm.Tables.EWsAt.of_same hpAt
       (keepB hwf ht (writesIn_of_mid hmid)
         (n := 24 * bp.size) (by omega) (miss01 hw (.inr (by decide)))) (by simp)
-  have he : 7120 - 80 + bufEWExtendStack ≤ NN := le_ext
+  have he : 7168 - 80 + bufEWExtendStack ≤ NN := le_ext
   have hdestN : NativeRustcVm.NoWrap dest (8 + 24 * 67) := by
     unfold dest NativeRustcVm.NoWrap
     have hn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by simpa only [NativeRustcVm.NoWrap, busBytes_eq] using hbn
@@ -199,10 +199,10 @@ private theorem shareResult (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   cases he : (bytecodeShare w (pt.extract 0 L.logBytecode)).run s with
   | none =>
     have hzero : WordAt d.dmem (loc m0 112) 0 := by rw [he] at hout; exact hout
-    have hz : (tag32 112).eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) = true := by
-      have hh := load4_of_tag (env := frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) (r := 0)
+    have hz : (tag32 112).eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = true := by
+      have hh := load4_of_tag (env := frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) (r := 0)
         (w := 0) (.inl rfl) hzero
-      change (!CmpOp.apply .eq .W32 ((frameEnv m0 d 7120 [] (fun _ ↦ 0) 0).load 0 112 4) 1#64) = true
+      change (!CmpOp.apply .eq .W32 ((frameEnv m0 d 7168 [] (fun _ ↦ 0) 0).load 0 112 4) 1#64) = true
       rw [hh]
       rfl
     exact phaseTest hp h b35_in_code (by simp [b35]) b35_next run_b35 (by decide) fr
@@ -271,7 +271,7 @@ private theorem shareResult (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
     have zpc : z.pc = Host.addrOf (k + b36Offset + b36.length) := by
       unfold PcOk at hpc
       change (z.pc = if !CmpOp.apply .ult .W64
-        ((frameEnv m0 u 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec).load 0 144 8)
+        ((frameEnv m0 u 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec).load 0 144 8)
         68#64 then Labels.label lF else Host.addrOf (k + b36Offset + b36.length)) at hpc
       rwa [load_loc hlen', cl_ult, decide_eq_true hlt] at hpc
     exact at_pc (nextBlock zpc b36_next) (extendByte hp h hext next fz hr F hbp' bpCap zlen zt zcl zregs)
@@ -309,8 +309,8 @@ private theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     ⟨(ht.regs _ _ rfl).trans (eval_ptr0 3832), (ht.regs _ (.reg .rbp) rfl).trans A.regs.rbp,
       (ht.regs _ (.reg .r12) rfl).trans A.regs.r12, (ht.regs _ (.reg .r13) rfl).trans A.regs.r13,
       (ht.regs _ (.reg .r14) rfl).trans A.regs.r14, (ht.regs _ (.reg .r15) rfl).trans A.regs.r15⟩
-  have hle : 7120 - 80 + bytecodeShareStack ≤ NN := le_share
-  have Ato {j n : Nat} (hjn : j + n ≤ 7120) : Apart (loc m0 j) n (reg m0 .rdi) tstateBytes :=
+  have hle : 7168 - 80 + bytecodeShareStack ≤ NN := le_share
+  have Ato {j n : Nat} (hjn : j + n ≤ 7168) : Apart (loc m0 j) n (reg m0 .rdi) tstateBytes :=
     Apart.symm' (apart_loc hS (pre_tok h).1 hjn)
   have blockNW : NativeRustcVm.NoWrap (loc m0 112) 1768 :=
     (cal_local h hf (by decide) hle (j := 112) (n := 1768) (by decide) (by decide)).2.1
@@ -364,11 +364,11 @@ private theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     have k₂ : KeepIv (shareIv ++ [(88, 96)]) m0 t.data.dmem u.dmem := by
       refine keepIv_call hS hsp (by decide) hle hsame (by decide) (by decide) fun j hj hx ↦ ?_
       rcases hx with hx | hx | hx
-      · exact loc_notIn hS (by have := inIv_lt (B := 7120) (by decide) hj; omega) (by decide)
+      · exact loc_notIn hS (by have := inIv_lt (B := 7168) (by decide) hj; omega) (by decide)
           (inIv_apart (o := 112) (n := 64) (by decide) hj) hx
-      · exact loc_notIn hS (by have := inIv_lt (B := 7120) (by decide) hj; omega) (by decide)
+      · exact loc_notIn hS (by have := inIv_lt (B := 7168) (by decide) hj; omega) (by decide)
           (inIv_apart (o := 272) (n := 24 * sharePointSlots) (by decide) hj) hx
-      · exact clOutFrame h (inIv_lt (B := 7120) (by decide) hj) (.inl hx)
+      · exact clOutFrame h (inIv_lt (B := 7168) (by decide) hj) (.inl hx)
     have h88u := NativeRustcVm.Layout.WordAt.of_same h88
       (k₂.sameIn (lo := 88) (hi := 96) (by simp) (by decide) (by decide)) le_rfl
     have keep : KeepIv shareIv m0 d.dmem u.dmem := k₁.trans fun j ⟨p, hm, hl, hh⟩ ↦

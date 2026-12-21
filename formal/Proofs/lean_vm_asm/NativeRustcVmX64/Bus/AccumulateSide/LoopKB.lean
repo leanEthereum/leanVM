@@ -31,7 +31,7 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
   let V := frontV SL m0 i 0
   let p := fpl SL i
   have hpl := fw_place h hif
-  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * i + 16 ≤ 952; omega) (by decide)
+  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * i + 16 ≤ 968; omega) (by decide)
   have hfp := h.fp (by omega : 0 < nA m0)
   have hinF : In m0 fa 24 := In.sub hfp (by omega) (by decide)
   have hwf : e.WFRo := wfRo h hst.fr.kept (by
@@ -57,10 +57,10 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
       rw [off_off, Nat.add_comm (24 * i) 16], trivial⟩⟩)
   have x0 : e.load 2 0 8 = BitVec.ofNat 64 p.variableCount :=
     St.load h hst noWrites_outs h.slIn (rest := rs) (ret := ret) (r := 2)
-      (j := 16 + 16 * i) (o' := 0) rfl (by change 16 + 16 * i + 0 + 8 ≤ 952; omega) hpl.2.2.1
+      (j := 16 + 16 * i) (o' := 0) rfl (by change 16 + 16 * i + 0 + 8 ≤ 968; omega) hpl.2.2.1
   have x1 : e.load 2 8 8 = BitVec.ofNat 64 p.index :=
     St.load h hst noWrites_outs h.slIn (rest := rs) (ret := ret) (r := 2)
-      (j := 16 + 16 * i) (o' := 8) rfl (by change 16 + 16 * i + 8 + 8 ≤ 952; omega)
+      (j := 16 + 16 * i) (o' := 8) rfl (by change 16 + 16 * i + 8 + 8 ≤ 968; omega)
       (by rw [← off_off]; exact hpl.2.2.2)
   have hx : NativeRustcVm.EWAt m0.dmem fa ((fpsA m0).getD i 0) := by
     have hl : i < (NativeRustcVm.ewsOf m0.dmem (stackArg m0 2) (nA m0)).length := by simpa using hip

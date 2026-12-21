@@ -13,7 +13,7 @@ The crate's `#[repr(C)]` structs of `bus.rs` and `gkr.rs` represent the model's 
 |---|---|---|---|
 | `Placement` | `16` | `variable_count` `0`, `index` `8` | `Placement` (`PlacementAt`) |
 | `Buf<Placement, N>` | `8 + 16 N` | `len` `0`, `items` `8` | `Array Placement` (`PlacementsAt`) |
-| `BusLayoutW` | `952` | `depth` `0`, `framework: Buf<Placement, 3>` `8`, `tables: Buf<Placement, 55>` `64` | `BusLayoutW` (`BusLayoutWAt`) |
+| `BusLayoutW` | `968` | `depth` `0`, `framework: Buf<Placement, 3>` `8`, `tables: Buf<Placement, 56>` `64` | `BusLayoutW` (`BusLayoutWAt`) |
 | `GkrStateW` | `1592` | `values[3]` `0`, `point: Buf<EW, 63>` `72` | `GkrStateW` (`GkrStateWAt`) |
 | `BusW` | `153560` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `142416`, `totals[3]` `143936`, `bytecode_point: Buf<EW, 67>` `144008`, `bytecode_value` `145624`, `scratch: FormBuf` `145648` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
 
@@ -35,7 +35,7 @@ open NativeRustcVm.Transcript (off)
 /-- `BUS_POINT_CAP`: the GKR point's capacity. -/
 def busPointCap : Nat := 63
 /-- `MAX_BLOCKS`: the most table blocks of a side. -/
-def maxBlocks : Nat := 55
+def maxBlocks : Nat := 56
 /-- `Placement`'s bytes. -/
 def placementBytes : Nat := 16
 /-- `Buf<EW, 63>`'s bytes. -/
@@ -62,7 +62,7 @@ def busScratchOff : Nat := busBytecodeValueOff + 24
 def busBytes : Nat := busScratchOff + formBufBytes
 
 theorem gkrStateBytes_eq : gkrStateBytes = 1592 := rfl
-theorem busLayoutBytes_eq : busLayoutBytes = 952 := rfl
+theorem busLayoutBytes_eq : busLayoutBytes = 968 := rfl
 theorem busPointOff_eq : busPointOff = 142416 := by decide +kernel
 theorem busTotalsOff_eq : busTotalsOff = 143936 := by rw [busTotalsOff, busPointOff_eq]; rfl
 theorem busBytecodePointOff_eq : busBytecodePointOff = 144008 := by

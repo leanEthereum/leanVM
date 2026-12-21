@@ -16,7 +16,7 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ 55 := by
+theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ 56 := by
   have ht := h.sl.tables.1
   rw [h.sl_size] at ht
   exact ht
@@ -79,7 +79,7 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     change bl.length % 18446744073709551616 - 1 = bl.length - 1
     omega
   let kept := frameworkSlots.filter (fun p ↦ p.1 != .reg .X20)
-  refine St.run (A := 0) (rs := rs) (sz := [368, 952]) h.stack rfl
+  refine St.run (A := 0) (rs := rs) (sz := [368, 968]) h.stack rfl
     (b21_in_code.trans hp.1 (by simp [b21])) run_b21 hst.fr hh hwf hm rfl (by decide)
     (D' := (.load 0 160 8, 29) :: kept) (E := [(.reg .X12, 33), (.reg .X20, 7)])
     (by decide) (by decide) ?_ ?_
@@ -102,14 +102,14 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [tableSub, hw]
       rfl
     have hw' : w.toNat = bl.length - 1 := hdec
-    let c := SBool.and (.not (.cmp .ult .W64 x (.lit 54))) (.not (.cmp .eq .W64 x (.lit 54)))
+    let c := SBool.and (.not (.cmp .ult .W64 x (.lit 55))) (.not (.cmp .eq .W64 x (.lit 55)))
     have hc : c.eval env = false := by
-      change (!(SBool.cmp .ult .W64 x (.lit 54)).eval env &&
-        !(SBool.cmp .eq .W64 x (.lit 54)).eval env) = false
+      change (!(SBool.cmp .ult .W64 x (.lit 55)).eval env &&
+        !(SBool.cmp .eq .W64 x (.lit 55)).eval env) = false
       rw [cmp_ult_lit env hx (by decide), cmp_eq_lit env hx (by decide), hw']
-      by_cases hl : bl.length - 1 < 54
+      by_cases hl : bl.length - 1 < 55
       · simp [hl]
-      · have : bl.length - 1 = 54 := by omega
+      · have : bl.length - 1 = 55 := by omega
         simp [this]
     change st.pc = (if c.eval env then _ else _) at pc
     rw [hc, ite_eq_right Bool.false_ne_true] at pc

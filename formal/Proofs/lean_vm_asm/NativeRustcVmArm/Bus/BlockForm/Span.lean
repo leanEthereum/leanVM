@@ -26,7 +26,7 @@ theorem span (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre m)
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have ⟨hS, hR, htu, _, _, _, _, _⟩ := hpre
   have hend := tsp_end htu
-  have htu' : m.regs.X0.toNat < 159 := tuples_length ▸ htu
+  have htu' : m.regs.X0.toNat < 161 := tuples_length ▸ htu
   have hR' : RodataAt st.data 0 := Bus.Fr.rodataAt hf hR hS.2.1 (by simpa using frame_le) (outs_rodata hpre)
   have hT := hR'.bytesAt .tuples
   have hTn := hR'.noWrap .tuples
@@ -36,12 +36,12 @@ theorem span (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre m)
   rw [length_tuples_bytes] at hTn
   have hTm := hT.mapped
   rw [length_tuples_bytes] at hTm
-  let rs := [(NativeRustcVmArm.rodataAddr .tuples, 2544)]
+  let rs := [(NativeRustcVmArm.rodataAddr .tuples, 2576)]
   have hwf : (Env.ofMachine st.data rs).WF :=
     Env.wf_of ⟨⟨hTm, hTn⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (Env.ofMachine st.data rs) s3 st.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial ⟨rfl, trivial⟩
-      ⟨by show (st.data.regs.getXReg .X22).toBitVec.toNat < 159; rw [hi]; exact htu', trivial⟩ trivial
+      ⟨by show (st.data.regs.getXReg .X22).toBitVec.toNat < 161; rw [hi]; exact htu', trivial⟩ trivial
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hf1 := Fr.ofBlock hf hm hm1 hwf rfl rfl rfl (ofBlock_keep (by decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl

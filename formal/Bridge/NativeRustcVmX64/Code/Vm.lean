@@ -110,7 +110,6 @@ public import Bridge.NativeRustcVmX64.Code.Vm.FormTerms
 public import Bridge.NativeRustcVmX64.Code.Vm.StackPoint
 public import Bridge.NativeRustcVmX64.Code.Vm.BuildLayout
 public import Bridge.NativeRustcVmX64.Code.Vm.ColumnKappas
-public import Bridge.NativeRustcVmX64.Code.Vm.ConstraintsW
 public import Bridge.NativeRustcVmX64.Code.Vm.PlacementsOf
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadAnnouncedSizes

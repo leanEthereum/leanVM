@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Tables.TableSumcheck.Plain
 # In-place reversal of the table sumcheck challenges
 
 The loop exchanges one pair of 24-byte field elements. RCX and RDX point to their third
-limbs; RAX holds the number of swaps left. The claim and the argument words are below the
+limbs; RAX holds the number of swaps left. The claim and the saved argument words are below the
 challenge array and are unchanged by every iteration.
 -/
 
@@ -27,14 +27,14 @@ def Ch (m0 : MachineData) (L : List EW) (j : Nat) (d : MachineData) : Prop :=
 structure Kp [Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (m0 : MachineData)
     (c : EW) (d : MachineData) : Prop where
   bd : Bd m0 1008 N slots (outs m0) 40 d
-  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (cpA m0))
-  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (fpA m0))
+  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (fpA m0))
+  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (ev m0))
   cl : NativeRustcVm.EWAt d.dmem (off (fb m0) 104) c
   ts : TStateAt d.dmem (tA m0) a s1
   r13 : reg d .r13 = BitVec.ofNat 64 (nR heights)
-  rbx : reg d .rbx = hA m0
+  rbx : reg d .rbx = bA m0
   rbp : reg d .rbp = tA m0
-  r14 : reg d .r14 = bA m0
+  r15 : reg d .r15 = hA m0
   r9 : reg d .r9 = off (fb m0) 96
 
 /-- The two elements exchanged in iteration `j`. -/
@@ -81,7 +81,7 @@ theorem Kp.nil (h : TableSumcheckPre a s heights bus m0) {d d' : MachineData}
   have hb := (blockB h H.bd hwf hm hmid (by rw [WrOk, hmem]; rfl)).1
   refine ⟨⟨hb, ?_, ?_, ?_, ?_, (keeps_reg hm hk (by simp)).trans H.r13,
     (keeps_reg hm hk (by simp)).trans H.rbx, (keeps_reg hm hk (by simp)).trans H.rbp,
-    (keeps_reg hm hk (by simp)).trans H.r14, (keeps_reg hm hk (by simp)).trans H.r9⟩, hd⟩ <;>
+    (keeps_reg hm hk (by simp)).trans H.r15, (keeps_reg hm hk (by simp)).trans H.r9⟩, hd⟩ <;>
     rw [hd]
   exacts [H.w48, H.w56, H.cl, H.ts]
 
@@ -100,7 +100,7 @@ private theorem keep_b6 (h : TableSumcheckPre a s heights bus m0) {d d' : Machin
   refine ⟨hb, kw ?_ H.w48, kw ?_ H.w56, kw ?_ H.cl,
     H.ts.frame (hm.kept hwf) (fun q hq ↦ (ctx h).stack_not_t (fr_stack h hq)) hso,
     (keeps_reg hm kcs (by simp)).trans H.r13, (keeps_reg hm kcs (by simp)).trans H.rbx,
-    (keeps_reg hm kcs (by simp)).trans H.rbp, (keeps_reg hm kcs (by simp)).trans H.r14,
+    (keeps_reg hm kcs (by simp)).trans H.rbp, (keeps_reg hm kcs (by simp)).trans H.r15,
     (keeps_reg hm keep9 (by simp)).trans H.r9⟩
   · rw [NativeRustcVm.length_wordBytes]; decide
   · rw [NativeRustcVm.length_wordBytes]; decide

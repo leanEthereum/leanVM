@@ -43,7 +43,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   have hok := (h.inputOk (a, busLayoutBytes) (by simp [a, inputs])).1
   have hmax := tableCountBound h
-  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 72 + 16 * j + 16 ≤ 952; omega) (by decide))
+  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 72 + 16 * j + 16 ≤ 968; omega) (by decide))
   have hptr : (m.regs.getXReg .X25).toBitVec = p + BitVec.ofNat 64 8 := by
     rw [Holds.regv hst.hd (i := 34) (by decide)]
     change a + BitVec.ofNat 64 (80 + 16 * j) = p + BitVec.ofNat 64 8
@@ -59,7 +59,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [load_rk (m := m) (b := p) (n := 16) rfl]
     dsimp only [p]
     rw [NativeRustcVm.addr_add_add,
-      word_in h hst.fr (n := busLayoutBytes) (by simp [a, inputs]) (by change _ ≤ 952; omega)]
+      word_in h hst.fr (n := busLayoutBytes) (by simp [a, inputs]) (by change _ ≤ 968; omega)]
   have hc : ((Sym.load 1 0 8).eval env).toNat = SL.tables[j].variableCount := by
     rw [hread 0 (by decide), Nat.add_zero, hsw, UInt64.toNat_toBitVec, Nat.toUInt64,
       UInt64.toNat_ofNat_of_lt' hs]

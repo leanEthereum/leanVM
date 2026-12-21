@@ -15,7 +15,7 @@ public import NativeRustcVmArm.Bus.BusLayout.Common
 - `lay_at`: the layout (X1) in every state of the frame.
 - `ts_block`, `ts_call`: the `TState` through a block, a call writing the frame.
 - `writeOk_frame`, `reg_add`: a block's writes in the frame; a register a pointer plus a literal.
-- `bl_call`: `bus_layout` from the frame, its output at `5000`.
+- `bl_call`: `bus_layout` from the frame, its output at `5048`.
 - `mc_call`: `memcpy` within the frame.
 - `AtSamples`: the state at `b10`, the three layouts built.
 -/
@@ -36,11 +36,11 @@ theorem get_of_copy {d d' : Mem 64} {a b : BitVec 64} {n : Nat}
   rw [hb i (by simp [NativeRustcArm.bytesOf]; exact hi)]
   simp only [NativeRustcArm.bytesOf, List.getElem_map, List.getElem_range, hx, Option.getD_some]
 
-/-- **A side's layout copied**: its depth word stored at `b`, its other `944` bytes copied. -/
+/-- **A side's layout copied**: its depth word stored at `b`, its other `960` bytes copied. -/
 theorem blw_copy {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW} (h : BusLayoutWAt d a BL)
     (hw : NativeRustcVm.WordAt d' b BL.depth.toUInt64)
     (hc : NativeRustcVm.BytesAt d' (b + BitVec.ofNat 64 8)
-      (bytesOf d (a + BitVec.ofNat 64 8) 944)) :
+      (bytesOf d (a + BitVec.ofNat 64 8) 960)) :
     BusLayoutWAt d' b BL := by
   refine BusLayout.busLayoutWAt_transfer (fun i hi x hx ↦ ?_) h
   rcases Nat.lt_or_ge i 8 with h8 | h8
@@ -65,15 +65,15 @@ theorem blocks_bytes_length (l : List NativeRustcVm.Data.Block) :
 
 /-- A block's writes in the frame. -/
 theorem writeOk_frame [Labels] {env : Env} {outs : BitVec 64 → Prop} {S : SState}
-    (h : (S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 7120)) = true) :
-    ∀ w ∈ S.mem, WriteOk env 7120 [] outs w := fun w hw ↦ by
+    (h : (S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 7168)) = true) :
+    ∀ w ∈ S.mem, WriteOk env 7168 [] outs w := fun w hw ↦ by
   have := List.all_eq_true.mp h w hw
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   exact .inl ⟨this.1, this.2, by simp⟩
 
 /-- A register a block set to another plus a literal, the other the frame's byte `o`. -/
 theorem reg_add [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    {x y : XReg} {c o : Nat} (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
+    {x y : XReg} {c o : Nat} (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hx : S.reg x = some (.bin .add .W64 (.reg y) (.lit c)))
     (hy : (m.regs.getXReg y).toBitVec = loc m0 o) :
     (m'.regs.getXReg x).toBitVec = loc m0 (o + c) := by
@@ -90,7 +90,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : M
 
 /-- **The layout** (X1) in a state of the frame. -/
 theorem lay_at (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m) :
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m) :
     LayoutWAt m.dmem m0.regs.X1.toBitVec L := by
   have hlo := pre_layOk h
   have hnw := hlo.1.2
@@ -105,9 +105,9 @@ theorem lay_at (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
 /-- **The `TState` through a block** writing the frame only. -/
 theorem ts_block (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData}
     {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
-    (hwf : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).WF)
-    (hS : (S.mem.all fun w ↦ w.r == 0 && decide (0 ≤ w.off) && decide (w.off + w.n ≤ 7120)) =
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
+    (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF)
+    (hS : (S.mem.all fun w ↦ w.r == 0 && decide (0 ≤ w.off) && decide (w.off + w.n ≤ 7168)) =
       true)
     {s : TState} (hts : TStateAt m.dmem m0.regs.X0.toBitVec a s) :
     TStateAt m'.dmem m0.regs.X0.toBitVec a s :=
@@ -117,8 +117,8 @@ theorem ts_block (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData}
 
 /-- **The `TState` through a call** writing below the frame and `n` bytes of it at `o`. -/
 theorem ts_call (h : VerifyBusBalancePre a s0 L m0) {m d : MachineData}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
-    (hle : 7120 + N' ≤ verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 7120)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
+    (hle : 7168 + N' ≤ verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 7168)
     (hk : Kept m.dmem d.dmem)
     (hs : SameOutside m.dmem d.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨
       InRange (loc m0 o) n q))
@@ -135,12 +135,12 @@ end
 public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
-/-- **`bus_layout(out, fw, n, blocks, len, layout)`** from the frame, the output at `5000`: the
+/-- **`bus_layout(out, fw, n, blocks, len, layout)`** from the frame, the output at `5048`: the
 side's layout, of the framework sizes `fw`. -/
 theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
     (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
     {side : Nat} {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
@@ -150,18 +150,18 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
     {fw : Array Nat} (hfw : natsOf st.data st.data.regs.X1 st.data.regs.X2.toNat = fw)
     (hfw3 : st.data.regs.X2.toNat ≤ 3) (hfw30 : ∀ s ∈ fw, s ≤ 30)
     (hfok : InOk st.data st.data.regs.X1.toBitVec (8 * st.data.regs.X2.toNat) busLayoutStack)
-    (hfap : Apart (loc m0 5000) optBusLayoutBytes st.data.regs.X1.toBitVec
+    (hfap : Apart (loc m0 5048) optBusLayoutBytes st.data.regs.X1.toBitVec
       (8 * st.data.regs.X2.toNat))
-    (x0 : st.data.regs.X0.toBitVec = loc m0 5000)
+    (x0 : st.data.regs.X0.toBitVec = loc m0 5048)
     (x3 : st.data.regs.X3.toBitVec = NativeRustcVmArm.rodataAddr it)
     (x4 : st.data.regs.X4.toNat = (sideBlocks side).length) (x5 : st.data.regs.X5 = m0.regs.X1)
-    (cont : ∀ m2, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m2 →
-      OptBusLayoutWAt m2.dmem (loc m0 5000) (some (busLayout fw (sideOf L side))) →
+    (cont : ∀ m2, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m2 →
+      OptBusLayoutWAt m2.dmem (loc m0 5048) (some (busLayout fw (sideOf L side))) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       SameOutside st.data.dmem m2.dmem (fun q ↦
         InRange (stackBelow st.data busLayoutStack) busLayoutStack q ∨
-          InRange (loc m0 5000) optBusLayoutBytes q) →
+          InRange (loc m0 5048) optBusLayoutBytes q) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
@@ -171,8 +171,8 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨hro, hrok, -⟩ := ro_ok h hfr le_bl it
   have hlen : it.bytes.length = 16 * (sideBlocks side).length := by
     rw [hit, blocks_bytes_length]
-  refine Fr.callLocal (o := 5000) (n := optBusLayoutBytes)
-    (X := fun q ↦ InRange (loc m0 5000) optBusLayoutBytes q)
+  refine Fr.callLocal (o := 5048) (n := optBusLayoutBytes)
+    (X := fun q ↦ InRange (loc m0 5048) optBusLayoutBytes q)
     hfr hS.2.1 le_bl keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
     (fun q hq ↦ .inr hq) (hbl L (sideBlocks side)) hpc ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq' ↦ by
@@ -198,13 +198,13 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
 theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
     (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
-    {dst src n : Nat} (hd : dst + n ≤ 7024) (hs : src + n ≤ 7120)
+    {dst src n : Nat} (hd : dst + n ≤ 7072) (hs : src + n ≤ 7168)
     (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (x0 : st.data.regs.X0.toBitVec = loc m0 dst) (x1 : st.data.regs.X1.toBitVec = loc m0 src)
     (x2 : st.data.regs.X2.toNat = n)
-    (cont : ∀ m2, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m2 →
+    (cont : ∀ m2, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m2 →
       NativeRustcVm.BytesAt m2.dmem (loc m0 dst) (bytesOf st.data.dmem (loc m0 src) n) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
@@ -235,11 +235,11 @@ theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
 theorem ms_call (h : VerifyBusBalancePre a s0 L m0)
     (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
-    {o n : Nat} (hon : o + n ≤ 7024)
+    {o n : Nat} (hon : o + n ≤ 7072)
     (x0 : st.data.regs.X0.toBitVec = loc m0 o) (x2 : st.data.regs.X2.toNat = n)
-    (cont : ∀ m2, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m2 →
+    (cont : ∀ m2, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m2 →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       SameOutside st.data.dmem m2.dmem (fun q ↦ InRange (stackBelow st.data 0) 0 q ∨
@@ -268,10 +268,10 @@ variable [Labels]
 /-- The state before sampling: the three layouts and the live argument registers. -/
 structure AtSamples (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (m : MachineData) : Prop where
-  fr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m
+  fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m
   push : BusLayoutWAt m.dmem (loc m0 96) (pushL L)
-  pull : BusLayoutWAt m.dmem (loc m0 1048) (pullL L)
-  count : BusLayoutWAt m.dmem (loc m0 2000) (countL L)
+  pull : BusLayoutWAt m.dmem (loc m0 1064) (pullL L)
+  count : BusLayoutWAt m.dmem (loc m0 2032) (countL L)
   dep : (pushL L).depth < 64
   x19 : m.regs.getXReg .X19 = m0.regs.X2
   x20 : m.regs.getXReg .X20 = m0.regs.X1

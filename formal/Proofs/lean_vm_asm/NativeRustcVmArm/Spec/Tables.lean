@@ -21,20 +21,20 @@ outside its outputs and that stack. The transcript's functions take the `TState`
 representing the model's `s` with the proof area `a` (`TStateAt`) and leave it representing the
 next state (`NextAt`); they read the round constants (`RcAt`). The inputs they only read are
 readable and apart from what they write (`ReadIn`). rustc fixed the lengths of the arrays of
-constant length (the six log-heights, the two constraint powers, the three form powers, the six
-weights) and passes only their pointers. The results are the model's (`NativeVm.Model`):
+constant length (the six log-heights, the three form powers, the six weights) and passes only their
+pointers. The results are the model's (`NativeVm.Model`):
 
 - `table_weights(out, heights, equality_point, point)` (X0; X1; X2, X3; X4, X5; rustc passes the
   returned `[EW; 6]`'s address in X0): the six elements at `out` become `tableWeights heights
   equality_point point`, the heights the six words at X1 (`heightsOf`).
-- `table_terms(out, t, constraint_powers, form_powers, point, heights, forms, weights, evals)`
-  (X0 to X7, then the words at SP and SP + 8): `tableTerms` over the rows `tablesW`, the heights
+- `table_terms(out, t, form_powers, point, heights, forms, weights, evals)` (X0 to X7, then the
+  word at SP): `tableTerms` over the rows `tablesW`, the heights
   (`HeightsAt`), the forms (`FormsAt`) and the weights, the final sum the `Option<EW>` at `out`, the
   tables' points and evaluations at `evals` (`TableEvalsAt`). It reads `TABLES` (`RodataAt`).
   `|point| ≤ 30` (its caller's point is the sumcheck's, at most `TABLE_POINT_CAP`).
-- `table_sumcheck(t, heights, bus, constraint_powers, form_powers, target, evals)` (X0, X1, X2,
-  X3, X4; `target` points to an `EW` in X5; X6): `tableSumcheck heights forms constraint_powers form_powers point
-  target` of the bus's forms and point (`BusWAt`), X0 the `Option<()>`.
+- `table_sumcheck(t, heights, bus, form_powers, target, evals)` (X0 to X3; `target` points to an
+  `EW` in X4; X5): `tableSumcheck heights forms form_powers point target` of the bus's forms and
+  point (`BusWAt`), X0 the `Option<()>`.
 - `table_phase(t, layout, bus, evals)` (X0 to X3): `tablePhase layout bus` (`LayoutWAt`,
   `BusWAt`), X0 the `Option<()>`, the result at `evals`.
 - `table_column_claims(evals, claims)` (X0, X1): the claims (`ClaimsWAt`) become theirs followed by
@@ -61,13 +61,14 @@ open NativeRustcVm (wordsOf wordOf ewOf EWsAt)
 
 /-- The stack `table_weights` uses: its 368-byte frame and `EW::mul`'s (`memcpy` uses none). -/
 def tableWeightsStack : Nat := 368 + ewMulStack
-/-- The stack `table_terms` uses: its 384-byte frame and its largest callee's stack. -/
+/-- The stack `table_terms` uses: its 272-byte frame and its largest callee's stack (`Buf::extend` uses
+none). -/
 def tableTermsStack : Nat :=
-  384 + max readScalarsStack (max constraintsWStack (max dotStack (max evaluateStack ewMulStack)))
-/-- The stack `table_sumcheck` uses: its 1024-byte frame and its callees'. -/
-def tableSumcheckStack : Nat := 1024 + max sumcheckPlainStack (max tableWeightsStack tableTermsStack)
-/-- The stack `table_phase` uses: its 224-byte frame and its callees'. -/
-def tablePhaseStack : Nat := 224 + max squeezeStack (max powersStack (max dotStack tableSumcheckStack))
+  272 + max readScalarsStack (max dotStack (max evaluateStack ewMulStack))
+/-- The stack `table_sumcheck` uses: its 1008-byte frame and its callees' (`memset` uses none). -/
+def tableSumcheckStack : Nat := 1008 + max sumcheckPlainStack (max tableWeightsStack tableTermsStack)
+/-- The stack `table_phase` uses: its 176-byte frame and its callees' (`memset` uses none). -/
+def tablePhaseStack : Nat := 176 + max squeezeStack (max powersStack (max dotStack tableSumcheckStack))
 /-- The stack `table_column_claims` uses: its 80-byte frame and `push_claim`'s. -/
 def tableColumnClaimsStack : Nat := 80 + pushClaimStack
 /-- The stack `public_input_phase` uses: its 896-byte frame and its largest callee's stack. -/
@@ -122,34 +123,33 @@ def tableRows (heights : Array Nat) (forms : Array (Array FormW)) (weights : Arr
     Array (TableW × Nat × Array FormW × EW) :=
   tablesW.zip (heights.zip (forms.zip weights))
 
-/-- `table_terms`'s precondition: the `Option<EW>` at `out` (X0), the transcript (X1), the two
-constraint powers (X2), the three form powers (X3), the point (X4, X5; at most `30`), the heights
-(X6), the forms (X7), the six weights at the word at SP, the evaluations' entries at the word at
-SP + 8. -/
+/-- `table_terms`'s precondition: the `Option<EW>` at `out` (X0), the transcript (X1), the three
+form powers (X2), the point (X3, X4; at most `30`), the heights (X5), the forms (X6), the six
+weights (X7), the evaluations' entries at the word at SP. -/
 def TableTermsPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m : MachineData) : Prop :=
   let N := tableTermsStack
   let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec
-  let w := stackWord m 0; let e := stackWord m 8
+  let w := m.regs.X7.toBitVec; let e := stackWord m 0
   let ws : List NativeRustcVm.Region := [⟨o, 32⟩, ⟨t, tstateBytes⟩, ⟨e, tableEvalsBytes⟩]
-  StackOk m N ∧ RcAt m N ∧ TablesAt m N ∧ Readable m m.regs.SP.toBitVec 16 ∧
+  StackOk m N ∧ RcAt m N ∧ TablesAt m N ∧ Readable m m.regs.SP.toBitVec 8 ∧
     TStateAt m.dmem t a s ∧ TStateOk m t a N ∧ OutOk m t a o 32 N ∧
     OutOk m t a e tableEvalsBytes N ∧ Apart o 32 e tableEvalsBytes ∧
     RodataApart t tstateBytes ∧ RodataApart o 32 ∧ RodataApart e tableEvalsBytes ∧
-    m.regs.X5.toNat ≤ tablePointCap ∧
-    ReadIn m m.regs.X2.toBitVec 48 N ws ∧ ReadIn m m.regs.X3.toBitVec 72 N ws ∧
-    ReadIn m m.regs.X4.toBitVec (24 * m.regs.X5.toNat) N ws ∧
-    ReadIn m m.regs.X6.toBitVec 48 N ws ∧ HeightsAt m.dmem m.regs.X6.toBitVec heights ∧
-    ReadIn m m.regs.X7.toBitVec formsBytes N ws ∧ FormsAt m.dmem m.regs.X7.toBitVec forms ∧
+    m.regs.X4.toNat ≤ tablePointCap ∧
+    ReadIn m m.regs.X2.toBitVec 72 N ws ∧
+    ReadIn m m.regs.X3.toBitVec (24 * m.regs.X4.toNat) N ws ∧
+    ReadIn m m.regs.X5.toBitVec 48 N ws ∧ HeightsAt m.dmem m.regs.X5.toBitVec heights ∧
+    ReadIn m m.regs.X6.toBitVec formsBytes N ws ∧ FormsAt m.dmem m.regs.X6.toBitVec forms ∧
     ReadIn m w 144 N ws
 
 /-- `table_terms`'s postcondition. -/
 def TableTermsPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m m' : MachineData) : Prop :=
   let N := tableTermsStack
-  let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec; let e := stackWord m 8
-  let weights := (NativeRustcVm.ewsOf m.dmem (stackWord m 0) nTables).toArray
-  let r := (tableTerms (arrE m m.regs.X2 2) (arrE m m.regs.X3 3) (slice m m.regs.X4 m.regs.X5)
+  let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec; let e := stackWord m 0
+  let weights := (NativeRustcVm.ewsOf m.dmem m.regs.X7.toBitVec nTables).toArray
+  let r := (tableTerms (arrE m m.regs.X2 3) (slice m m.regs.X3 m.regs.X4)
     (tableRows heights forms weights)).run s
   OptEWAt m'.dmem o (r.map (·.1.1)) ∧
     (∀ x s', r = some (x, s') → TableEvalsAt m'.dmem e x.2) ∧ NextAt m'.dmem t a r ∧
@@ -159,27 +159,26 @@ def TableTermsPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
 /-! ## `table_sumcheck` -/
 
 /-- `table_sumcheck`'s precondition: the transcript (X0), the heights (X1), the bus's result (X2),
-the two constraint powers (X3), the three form powers (X4), the writable target (X5) and
-the evaluations' entries (X6). -/
+the three form powers (X3), the writable target (X4) and the evaluations' entries (X5). -/
 def TableSumcheckPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m : MachineData) : Prop :=
   let N := tableSumcheckStack
-  let t := m.regs.X0.toBitVec; let e := m.regs.X6.toBitVec; let target := m.regs.X5.toBitVec
+  let t := m.regs.X0.toBitVec; let e := m.regs.X5.toBitVec; let target := m.regs.X4.toBitVec
   let ws : List NativeRustcVm.Region := [⟨t, tstateBytes⟩, ⟨e, tableEvalsBytes⟩, ⟨target, 24⟩]
   StackOk m N ∧ RcAt m N ∧ TablesAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
     OutOk m t a e tableEvalsBytes N ∧ RodataApart t tstateBytes ∧ RodataApart e tableEvalsBytes ∧
     RodataApart target 24 ∧
     ReadIn m m.regs.X1.toBitVec 48 N ws ∧ HeightsAt m.dmem m.regs.X1.toBitVec heights ∧
     ReadIn m m.regs.X2.toBitVec busBytes N ws ∧ BusWAt m.dmem m.regs.X2.toBitVec bus ∧
-    ReadIn m m.regs.X3.toBitVec 48 N ws ∧ ReadIn m m.regs.X4.toBitVec 72 N ws ∧
+    ReadIn m m.regs.X3.toBitVec 72 N ws ∧
     OutOk m t a target 24 N ∧ Apart target 24 e tableEvalsBytes
 
 /-- `table_sumcheck`'s postcondition. -/
 def TableSumcheckPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m m' : MachineData) : Prop :=
   let N := tableSumcheckStack
-  let t := m.regs.X0.toBitVec; let e := m.regs.X6.toBitVec; let target := m.regs.X5.toBitVec
-  let r := (tableSumcheck heights bus.forms (arrE m m.regs.X3 2) (arrE m m.regs.X4 3) bus.point
+  let t := m.regs.X0.toBitVec; let e := m.regs.X5.toBitVec; let target := m.regs.X4.toBitVec
+  let r := (tableSumcheck heights bus.forms (arrE m m.regs.X3 3) bus.point
     (ewOf m.dmem target)).run s
   m'.regs.X0 = okWord r.isSome ∧ (∀ x s', r = some (x, s') → TableEvalsAt m'.dmem e x) ∧
     NextAt m'.dmem t a r ∧

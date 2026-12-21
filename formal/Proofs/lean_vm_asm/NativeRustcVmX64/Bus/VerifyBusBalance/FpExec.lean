@@ -17,7 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
 
 /-- The body, with the bus address loaded from the frame's spill at `96`. -/
 def fpBusS : SState :=
-  init [7128, 153560] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 1, 0)])
+  init [7176, 153560] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 1, 0)])
 
 end
 

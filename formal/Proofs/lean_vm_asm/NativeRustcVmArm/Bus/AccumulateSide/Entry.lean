@@ -216,7 +216,7 @@ private theorem frameworkCount (h : Pre L rows bl Fm SL m0) :
 
 private theorem match_prologue (h : Pre L rows bl Fm SL m0) :
     Match (Env.ofMachine m0 (rsE m0)) s0a m0 :=
-  match_ofMachine (sregions := [(368, true), (952, false)]) (regions := rsE m0)
+  match_ofMachine (sregions := [(368, true), (968, false)]) (regions := rsE m0)
     ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, rfl, nofun, trivial⟩
     (Bus.env0_sp [_]) ⟨by simp [Sym.eval, rsE]; rfl, trivial⟩ trivial trivial trivial
 

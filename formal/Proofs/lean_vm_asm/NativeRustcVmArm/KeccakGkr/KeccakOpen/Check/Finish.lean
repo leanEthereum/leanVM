@@ -88,7 +88,8 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
   obtain ⟨wf41, m41⟩ := match_frame hS hs.body
   refine glue hp b41_in_code (by simp [b41]) run_b41 hpc hs wf41 m41 (by decide +kernel)
     fun c41 hm41 pc42 hs41 hd41 ↦ ?_
-  refine eval₂ (o := 176) h (by decide : F + dotStack ≤ N) hdot hs41 pc42 si ss (by decide) (by decide)
+  refine evalDot (o := 176) h (by decide : F + dotStack ≤ N) hdot hs41 pc42 si ss (by decide) (by decide)
+    (by rw [hi]; decide) (by rw [ls]; decide)
     (pointReg hm41 (r := .X0) rfl) ?_ ?_ ?_ ?_ fun z42 pc42' hs42 hiDot hk42 ↦ ?_
   · change (c41.data.regs.getXReg .X1).toBitVec = _
     rw [hm41.regs .X1 _ rfl]
@@ -125,7 +126,8 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
   obtain ⟨wf44, m44⟩ := match_frame hS hs44.body
   refine glue hp b44_in_code (by simp [b44]) run_b44 (pc44'.trans (by rw [Nat.add_assoc]; rfl)) hs44 wf44 m44
     (by decide +kernel) fun c44 hm44 pc45 hs44' hd44 ↦ ?_
-  refine eval₂ (o := 176) h (by decide : F + dotStack ≤ N) hdot hs44' pc45 sr ss (by decide) (by decide)
+  refine evalDot (o := 176) h (by decide : F + dotStack ≤ N) hdot hs44' pc45 sr ss (by decide) (by decide)
+    (by rw [hr]; decide) (by rw [ls]; decide)
     (pointReg hm44 (r := .X0) rfl) (congrArg UInt64.toBitVec (loaded hm44 (r := .X1) (o := 96) rfl hs44.ready.w96)) ?_ ?_ ?_
     fun z45 pc45' hs45 hrDot hk45 ↦ ?_
   · rw [hr]; exact congrArg BitVec.toNat (hm44.regs .X2 _ rfl)

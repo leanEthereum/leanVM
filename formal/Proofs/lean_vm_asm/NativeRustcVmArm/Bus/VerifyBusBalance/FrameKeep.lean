@@ -70,10 +70,10 @@ theorem inIv_apart {ivs : List (Nat × Nat)} {o n : Nat}
 /-- **A block's changes keep the intervals**: its writes in the frame (region `0`) apart from
 them, its other writes within their regions. -/
 theorem keepIv_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
-    (hwf : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).WF) {sizes : List Nat}
-    (hsz : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).regions.map Prod.snd = sizes)
-    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true)
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
+    (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
+    (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
+    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7168)) = true)
     (hw : (S.mem.all fun w ↦ (w.r == 0 &&
         ivs.all (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) ||
       (w.r != 0 && decide (w.off + w.n ≤ (sizes[w.r]?).getD 0))) = true) :
@@ -92,18 +92,18 @@ theorem keepIv_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × N
 
 /-- **A call's changes keep the intervals**: below the frame and `X`, apart from them. -/
 theorem keepIv_call {m0 m d : MachineData} (hS : StackOk m0 verifyBusBalanceStack)
-    (hsp : m.regs.SP.toBitVec = base m0 7120) {N' : Nat} (hle : 7120 + N' ≤ verifyBusBalanceStack)
+    (hsp : m.regs.SP.toBitVec = base m0 7168) {N' : Nat} (hle : 7168 + N' ≤ verifyBusBalanceStack)
     {X : BitVec 64 → Prop}
     (hs : SameOutside m.dmem d.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨ X q))
-    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true)
+    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7168)) = true)
     (hX : ∀ j, InIv ivs j → ¬X (loc m0 j)) : KeepIv ivs m0 m.dmem d.dmem := fun j hj ↦
   same_call hS hsp hle hs (o := j) (n := 1) (by have := inIv_lt hlt hj; omega) fun i hi ↦ by
     rw [show i = 0 by omega, Bus.add_zero']; exact hX j hj
 
 /-- A local of `n` bytes at `o` misses the intervals. -/
 theorem not_iv {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o n : Nat}
-    (hon : o + n ≤ 7120) {ivs : List (Nat × Nat)}
-    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true)
+    (hon : o + n ≤ 7168) {ivs : List (Nat × Nat)}
+    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7168)) = true)
     (hd : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + n ≤ p.1)) = true) :
     ∀ j, InIv ivs j → ¬InRange (loc m0 o) n (loc m0 j) := fun _ hj ↦
   loc_not_loc hS (inIv_lt hlt hj) hon (inIv_apart hd hj)
@@ -122,11 +122,11 @@ variable [Labels] {m0 : MachineData}
 
 /-- A register a block loaded from the frame's byte `o` (the frame region `0`). -/
 theorem reg_ld' {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {x : XReg}
-    {o : Nat} (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
+    {o : Nat} (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hx : S.reg x = some (.load 0 o 8)) {w : UInt64}
     (hw : NativeRustcVm.WordAt m.dmem (loc m0 o) w) : m'.regs.getXReg x = w :=
   UInt64.toBitVec_inj.mp ((hm.regs x _ hx).trans
-    (Transcript.load_ofMachine (b := base m0 7120) (n := 7120) rfl hw))
+    (Transcript.load_ofMachine (b := base m0 7168) (n := 7168) rfl hw))
 
 end
 
@@ -161,22 +161,22 @@ variable [Labels] {m0 : MachineData}
 
 /-- A register a block set to the frame's byte `o`. -/
 theorem reg_ptr {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {x : XReg}
-    (o : Nat) (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
+    (o : Nat) (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hx : S.reg x = some (.ptr 0 (o : Int))) : (m'.regs.getXReg x).toBitVec = loc m0 o := by
   rw [hm.regs x _ hx, eval_ptr_off rfl, BitVec.ofInt_natCast]
 
 /-- **A word a block wrote** at the frame's byte `o`, its value `x`. -/
 theorem wr_eval {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S st) {o : Nat} (ho : o + 8 ≤ 7120)
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S st) {o : Nat} (ho : o + 8 ≤ 7168)
     (v : Sym) (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) {x : UInt64}
-    (hx : v.eval (Env.ofMachine m ((base m0 7120, 7120) :: rs)) = x.toBitVec) :
+    (hx : v.eval (Env.ofMachine m ((base m0 7168, 7168) :: rs)) = x.toBitVec) :
     NativeRustcVm.WordAt st.dmem (loc m0 o) x := by
   have := Transcript.wordAt_write hm (r := 0) rfl ho hw
   rwa [hx, UInt64.ofBitVec_toBitVec] at this
 
 /-- The frame's byte `o` as a symbolic pointer. -/
 theorem ptr_eval {m : MachineData} {rs : List (BitVec 64 × Nat)} (o : Nat) :
-    (Sym.ptr 0 (o : Int)).eval (Env.ofMachine m ((base m0 7120, 7120) :: rs)) =
+    (Sym.ptr 0 (o : Int)).eval (Env.ofMachine m ((base m0 7168, 7168) :: rs)) =
       (UInt64.ofBitVec (loc m0 o)).toBitVec := by
   rw [eval_ptr_off rfl, BitVec.ofInt_natCast]
 

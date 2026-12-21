@@ -60,7 +60,7 @@ private theorem call_dot {m : MachineData} {st : MachineState} {ev : Env} {next 
     unfold DotPre EWResultOk EWResultApart
     rw [e1, e2, e3, e4, e5, hnum]
     exact ⟨stackOk_callee hst hf.frame.kept hf.sp0 dot_le, hf.weights hst hw hn,
-      hf.local_slice hst hj hend hn0, ha, haw, hax⟩
+      hf.local_slice hst hj hend hn0, ha, haw, hax, by simpa using hn0⟩
   refine call_then hpc hdot hpre fun st' hp hr ⟨hd, hc, hsv⟩ ↦ ?_
   rw [e1, e2, e3, e4, e5] at hd
   have hw' : SliceOk m (reg m .rsi) (BitVec.ofNat 64 n) N := by

@@ -85,11 +85,11 @@ theorem tableEvaluate (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     have hf : f.size ≤ 247 := hg.len_le
     exact UInt64.toNat_ofNat_of_lt' (by change f.size < 2 ^ 64; omega)
   have h3 : st.data.regs.X3.toBitVec = NativeRustcVmArm.rodataAddr .padding +
-      BitVec.ofNat 64 (24 * (tableWord o 3).toNat) := by
+      BitVec.ofNat 64 (24 * (tableWord o 2).toNat) := by
     change (st.data.regs.getXReg .X3).toBitVec = _
     rw [hs.regs .X3 _ rfl, Holds.evc hh (i := 48) (by decide)]
     rfl
-  have h4 : st.data.regs.X4.toNat = (tableWord o 4).toNat := by
+  have h4 : st.data.regs.X4.toNat = (tableWord o 3).toNat := by
     change (st.data.regs.getXReg .X4).toBitVec.toNat = _
     rw [hs.regs .X4 _ rfl, Holds.evc hh (i := 45) (by decide)]
     rfl

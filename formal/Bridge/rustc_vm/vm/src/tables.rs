@@ -7,24 +7,14 @@ use crate::data::{TABLE_CLAIM_COUNT, TABLES, WIDTH_CAP};
 use crate::field::{EW, ONE, ZERO, dot, multilinear_eval, powers};
 use crate::gkr::N_TREES;
 use crate::layout::{
-    FormBuf, LayoutW, MAX_TABLE_LOG, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, constraints_w, evaluate,
-    global_column_base, is_virtual_column,
+    FormBuf, LayoutW, MAX_TABLE_LOG, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, evaluate, global_column_base,
+    is_virtual_column,
 };
 use crate::stack::{CLAIM_CAP, ClaimsW, push_claim};
 use crate::transcript::{TState, require};
 
 /// `tablePointCap`: a table's point, at most `30` coordinates.
 pub const TABLE_POINT_CAP: usize = MAX_TABLE_LOG;
-/// One batch coefficient for every table constraint, in table order.
-const N_CONSTRAINTS: usize = {
-    let mut total = 0;
-    let mut i = 0;
-    while i < N_TABLES {
-        total += TABLES[i].n_constraints;
-        i += 1;
-    }
-    total
-};
 
 // Five bus claims and three public input claims precede stack opening.
 const _: () = assert!(5 + TABLE_CLAIM_COUNT + 3 <= CLAIM_CAP);
@@ -50,13 +40,12 @@ fn table_weights(heights: &[usize; N_TABLES], equality_point: &[EW], point: &[EW
     weights
 }
 
-/// `tableTerms`: each table's evaluations read (`tableTermsStep`), its weighted terms added to the
+/// `tableTerms`: each table's evaluations read (`tableTermsStep`), its weighted forms added to the
 /// final sum; each table's point and evaluations into `evals`.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn table_terms(
     t: &mut TState,
-    constraint_powers: &[EW],
     form_powers: &[EW],
     point: &[EW],
     heights: &[usize; N_TABLES],
@@ -64,25 +53,19 @@ fn table_terms(
     weights: &[EW; N_TABLES],
     evals: &mut [TableEvalW; N_TABLES],
 ) -> Option<EW> {
-    let (mut cursor, mut final_sum) = (0usize, ZERO);
+    let mut final_sum = ZERO;
     for (i, table) in TABLES.iter().enumerate() {
         let out = evals.get_mut(i)?;
         let evaluations = out.values.resize(table.width)?;
         t.read_scalars(evaluations)?;
-        let mut constraints = [ZERO; N_CONSTRAINTS];
-        let n = constraints_w(table.opcode, evaluations, &mut constraints);
-        let powers = constraint_powers.get(cursor..).unwrap_or(&[]);
-        let powers = powers.get(..table.n_constraints).unwrap_or(powers);
-        let summand = dot(powers, constraints.get(..n)?);
         let row = forms.get(i)?;
         let mut form_values = [ZERO; 3];
         for (v, f) in form_values.iter_mut().zip(row) {
             *v = evaluate(f.terms(), evaluations);
         }
-        final_sum = final_sum + *weights.get(i)? * (summand + dot(form_powers, &form_values));
+        final_sum = final_sum + *weights.get(i)? * dot(form_powers, &form_values);
         let h = *heights.get(i)?;
         out.point.set(point.get(..h).unwrap_or(point))?;
-        cursor += table.n_constraints;
     }
     Some(final_sum)
 }
@@ -94,7 +77,6 @@ fn table_sumcheck(
     t: &mut TState,
     heights: &[usize; N_TABLES],
     bus: &BusW,
-    constraint_powers: &[EW],
     form_powers: &[EW],
     target: EW,
     evals: &mut [TableEvalW; N_TABLES],
@@ -106,7 +88,7 @@ fn table_sumcheck(
     challenges.reverse();
     let point = &*challenges;
     let weights = table_weights(heights, bus.point.as_slice(), point);
-    let final_sum = table_terms(t, constraint_powers, form_powers, point, heights, &bus.forms, &weights, evals)?;
+    let final_sum = table_terms(t, form_powers, point, heights, &bus.forms, &weights, evals)?;
     require(final_sum == claim)
 }
 
@@ -114,11 +96,10 @@ fn table_sumcheck(
 #[inline(never)]
 pub fn table_phase(t: &mut TState, layout: &LayoutW, bus: &BusW, evals: &mut [TableEvalW; N_TABLES]) -> Option<()> {
     let xi = t.sample_challenge();
-    let mut xi_powers = [ZERO; N_CONSTRAINTS + N_TREES];
-    powers(xi, &mut xi_powers);
-    let (constraint_powers, form_powers) = xi_powers.split_at(N_CONSTRAINTS);
-    let target = dot(form_powers, &bus.totals);
-    table_sumcheck(t, &layout.table_log_heights, bus, constraint_powers, form_powers, target, evals)
+    let mut form_powers = [ZERO; N_TREES];
+    powers(xi, &mut form_powers);
+    let target = dot(&form_powers, &bus.totals);
+    table_sumcheck(t, &layout.table_log_heights, bus, &form_powers, target, evals)
 }
 
 /// `tableColumnClaims`: append each table claim except the virtual words bound in phase 6.

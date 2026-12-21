@@ -6,7 +6,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm
 /-!
 # The functions of the AArch64 leanVM verifier
 
-`vmFunctions`: the 128 functions of rustc's `leanvm_verify` call tree on AArch64, each as its entry
+`vmFunctions`: the 127 functions of rustc's `leanvm_verify` call tree on AArch64, each as its entry
 label and its ingested code (`NativeRustcVmArm.Vm.<Fn>.code`, from the committed assembly
 `Bridge/rustc_vm/vm/asm/vm-aarch64.s`), `leanvm_verify` first. `AllPlaced`: each of them is placed somewhere in
 the host's program (`Placed`: its code at an index, each of its labels resolving there).
@@ -131,7 +131,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.StackPoint.entryLabel, NativeRustcVmArm.Vm.StackPoint.code),
     (NativeRustcVmArm.Vm.BuildLayout.entryLabel, NativeRustcVmArm.Vm.BuildLayout.code),
     (NativeRustcVmArm.Vm.ColumnKappas.entryLabel, NativeRustcVmArm.Vm.ColumnKappas.code),
-    (NativeRustcVmArm.Vm.ConstraintsW.entryLabel, NativeRustcVmArm.Vm.ConstraintsW.code),
     (NativeRustcVmArm.Vm.PlacementsOf.entryLabel, NativeRustcVmArm.Vm.PlacementsOf.code),
     (NativeRustcVmArm.Vm.StackOffsets.entryLabel, NativeRustcVmArm.Vm.StackOffsets.code),
     (NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel, NativeRustcVmArm.Vm.ReadAnnouncedSizes.code),

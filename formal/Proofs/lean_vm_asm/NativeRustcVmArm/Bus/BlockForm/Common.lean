@@ -37,7 +37,7 @@ theorem tsp_eq {m : MachineData} (h : m.regs.X0.toNat < NativeRustcVm.Data.tuple
   simp [tsp, List.getElem?_eq_getElem h]
 
 theorem tsp_end {m : MachineData} (h : m.regs.X0.toNat < NativeRustcVm.Data.tuples.length) :
-    (tsp m).start + (tsp m).len ≤ 721 := by
+    (tsp m).start + (tsp m).len ≤ 727 := by
   rw [tsp_eq h]; exact tuple_end_le _ h
 
 theorem frame_le : 96 ≤ blockFormStack := by decide

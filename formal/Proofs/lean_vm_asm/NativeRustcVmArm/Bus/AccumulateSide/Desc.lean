@@ -13,7 +13,7 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 @[expose] public section
 
 abbrev tableWord (o c : Nat) : UInt64 :=
-  NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * o + c) 0
+  NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + c) 0
 
 /-- The two sums, remaining count, and cursors carried from one turn to the next. -/
 def turnValues (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
@@ -35,11 +35,11 @@ def transientValues [Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array Bus
   | 41 => (tsl SL m0 j).c1
   | 42 => (tsl SL m0 j).c2
   | 43 => (blk B j).owner.toUInt64
-  | 44 => tableWord (blk B j).owner 3
-  | 45 => tableWord (blk B j).owner 4
+  | 44 => tableWord (blk B j).owner 2
+  | 45 => tableWord (blk B j).owner 3
   | 46 => (gf m0 B j).size.toUInt64
   | 48 => UInt64.ofBitVec (NativeRustcVmArm.rodataAddr .padding +
-            BitVec.ofNat 64 (24 * (tableWord (blk B j).owner 3).toNat))
+            BitVec.ofNat 64 (24 * (tableWord (blk B j).owner 2).toNat))
   | 49 => 1
   | 50 => (pterm SL m0 B j).c0
   | 51 => (pterm SL m0 B j).c1

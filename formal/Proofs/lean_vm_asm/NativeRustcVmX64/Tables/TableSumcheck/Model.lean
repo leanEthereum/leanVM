@@ -29,10 +29,10 @@ public section
 /-- **The table sumcheck**: the sumcheck, the reversed point's weights and terms, the final
 check. -/
 theorem tableSumcheck_run (heights : Array Nat) (forms : Array (Array FormW))
-    (cp fp eqp : Array EW) (target : EW) (s : TState) :
-    (tableSumcheck heights forms cp fp eqp target).run s =
+    (fp eqp : Array EW) (target : EW) (s : TState) :
+    (tableSumcheck heights forms fp eqp target).run s =
       ((sumcheckPlain target 4 (heights.foldl max 0)).run s).bind fun p ↦
-        ((tableTerms cp fp p.1.1.reverse
+        ((tableTerms fp p.1.1.reverse
             (tableRows heights forms (tableWeights heights eqp p.1.1.reverse))).run p.2).bind
           fun q ↦ if q.1.1 == p.1.2 then some (q.1.2, q.2) else none := by
   simp only [tableSumcheck, StateT.run, tableRows]
@@ -40,7 +40,7 @@ theorem tableSumcheck_run (heights : Array Nat) (forms : Array (Array FormW))
   | none => simp [bind, StateT.bind, h]
   | some p =>
     obtain ⟨⟨xs, c⟩, s1⟩ := p
-    cases h2 : tableTerms cp fp xs.reverse
+    cases h2 : tableTerms fp xs.reverse
         (tablesW.zip (heights.zip (forms.zip (tableWeights heights eqp xs.reverse)))) s1 with
     | none => simp [bind, StateT.bind, h, h2]
     | some q =>

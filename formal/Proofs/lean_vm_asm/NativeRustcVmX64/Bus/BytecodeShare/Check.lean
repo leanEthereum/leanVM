@@ -107,7 +107,7 @@ private theorem kernel_dot (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (
     exact ⟨c.stackOk hat le_dot, local_slice h hf' le_dot (n := 16) (by decide) (by decide), hw.1,
       ⟨⟨ho.1,ho.2.1⟩,ho.2.2⟩,
       c.apart_local (by decide) (by decide) (by decide),
-      Apart.symm' (c.apart_of_stack (pre_parts h).2.2.2.2.1.2 (by decide))⟩
+      Apart.symm' (c.apart_of_stack (pre_parts h).2.2.2.2.1.2 (by decide)), by decide⟩
   refine call_then pc hdot pre fun st2 pc2 sp2 ⟨hDot, ch, sv⟩ ↦ ?_
   rw [e1',e2',e3',e4',e5',hw.2, slice_of_ewsAt hk' (show (16#64).toNat = _ from ek.symm), Array.toArray_toList] at hDot
   rw [e1'] at ch

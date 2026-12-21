@@ -31,15 +31,20 @@ theorem formScratchTerms [Labels] (h : Pre L rows bl Fm SL m0) {f : FormW}
   exact InOk.sub ((h.outputOk (m0.regs.X2.toBitVec, formBufBytes) (by simp [written])).1)
     hw (by change 8 < formBufBytes; decide)
 
-private def tableLookup (c : Nat) : Sym :=
-  [0, 1, 2, 3, 4].foldr (fun i a ↦ Sym.ite (.cmp .eq .W64 (.reg .X21) (.lit i))
-    (.load 1 (40 * i + 8 * c) 8) a) (.load 1 (200 + 8 * c) 8)
+/-- Word `c` of the owner's `TABLES` entry. -/
+private abbrev tableLookup (c : Nat) : Sym :=
+  .loadx 1 (8 * c) (.un (.shift .LSL 5) .W64 (.reg .X21)) 8
 
 omit [Host] in
 private theorem tableLookup_eval [Labels] {env : Env} {o c : Nat} (ho : o < 6)
     (hx : env.regs .X21 = BitVec.ofNat 64 o) :
-    (tableLookup c).eval env = (Sym.load 1 (40 * o + 8 * c) 8).eval env := by
-  interval_cases o <;> simp [tableLookup, Sym.eval, SBool.eval, CmpOp.apply, low_W64, hx]
+    (tableLookup c).eval env = (Sym.load 1 (32 * o + 8 * c) 8).eval env := by
+  have hi : ((Sym.un (.shift .LSL 5) .W64 (.reg .X21)).eval env).toNat = 32 * o := by
+    change (UnOp.apply (.shift .LSL 5) .W64 (env.regs .X21)).toNat = _
+    rw [hx]
+    interval_cases o <;> rfl
+  change env.load 1 (8 * c + _) 8 = env.load 1 (32 * o + 8 * c) 8
+  rw [hi, Nat.add_comm]
 
 set_option maxHeartbeats 800000 in
 /-- `b27`: add the current form into its slot, retaining scratch and the selector. -/
@@ -60,14 +65,14 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b27Offset)⟩ := by
   let a := NativeRustcVmArm.rodataAddr .tables
   let b := m0.regs.X2.toBitVec
-  let rs := [(a, 240), (b, 8)]
+  let rs := [(a, 192), (b, 8)]
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   let o := (blk (BA L rows bl) j).owner
   let f := gf m0 (BA L rows bl) j
   have hr := h.rodata .tables
-  have hbytes : NativeRustcVm.Data.Item.tables.bytes.length = 240 := by decide +kernel
-  have hro : ROk m0 0 (a, 240) := by
-    refine ⟨by change 0 < 240; decide, ⟨?_, ?_⟩, ?_, by omega⟩
+  have hbytes : NativeRustcVm.Data.Item.tables.bytes.length = 192 := by decide +kernel
+  have hro : ROk m0 0 (a, 192) := by
+    refine ⟨by change 0 < 192; decide, ⟨?_, ?_⟩, ?_, by omega⟩
     · rw [← hbytes]; exact hr.1.mapped
     · rw [← hbytes]; exact hr.2.1
     · rw [← hbytes]; exact hr.2.2
@@ -75,8 +80,8 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     h.outputOk (b, formBufBytes) (by simp [b, written])
   have hs8 : ROk m0 0 (b, 8) := by
     simpa only [NativeRustcVm.addr_add_zero] using ROk.sub (o := 0) (n' := 8) hs.1 (by decide) (by decide)
-  have hab : Apart a 240 b 8 := by
-    have e : Apart b formBufBytes a 240 := by rw [← hbytes]; exact hs.2 .tables
+  have hab : Apart a 192 b 8 := by
+    have e : Apart b formBufBytes a 192 := by rw [← hbytes]; exact hs.2 .tables
     exact NativeRustcVm.Apart.symm (NativeRustcVm.Apart.mono e (Nat.le_refl _)
       (Nat.add_le_add_left (show 8 ≤ formBufBytes by decide) _) (Nat.le_refl _) (Nat.le_refl _))
   have hwf : env.WF := wfB h hst.fr.kept (.inl rfl) (rs := rs) (fun e he ↦ by
@@ -89,7 +94,7 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have ho : o.toUInt64.toNat = o := UInt64.toNat_ofNat_of_lt' (by change o < 2 ^ 64; omega)
   have howner : (Sym.reg .X21).eval env = o.toUInt64.toBitVec := Holds.evc hh (i := 43) (by decide)
   have hm : Match env sT m := by
-    refine match_ofMachine (sregions := [(368, true), (240, false), (8, false)])
+    refine match_ofMachine (sregions := [(368, true), (192, false), (8, false)])
       ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, rfl, nofun, rfl, nofun, trivial⟩
       (sp_eval hst.fr.sp _ _) ⟨?_, trivial⟩ ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial
     · change (m.regs.getXReg .X24).toBitVec = b + 0#64
@@ -107,12 +112,12 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit 248)).eval env = true := by
     rw [cmp_ult_lit env hlen (by decide), hlenNat, decide_eq_true_eq]
     omega
-  have htab (c : Nat) (hc : c < 5) : (tableLookup c).eval env = (tableWord o c).toBitVec := by
-    rw [tableLookup_eval hol howner, load_rk (m := m) (b := a) (n := 240) rfl]
+  have htab (c : Nat) (hc : c < 4) : (tableLookup c).eval env = (tableWord o c).toBitVec := by
+    rw [tableLookup_eval hol howner, load_rk (m := m) (b := a) (n := 192) rfl]
     exact congrArg UInt64.toBitVec (table_word h hst.fr hol hc)
   let E : List (Sym × Nat) := [(.reg .X23, 47), (.reg .X24, 46), (.reg .X29, 44), (.reg .X28, 45)]
   let D := tableAddKept.filter (fun p ↦ !(E.contains p))
-  refine St.run (A := 0) (rs := rs) (sz := [368, 240, 8]) h.stack rfl
+  refine St.run (A := 0) (rs := rs) (sz := [368, 192, 8]) h.stack rfl
     (b27_in_code.trans hp.1 (by simp [b27])) run_b27 hst.fr hh hwf hm rfl (by decide)
     (D' := D) (E := E) (by decide) (by decide) ?_ ?_
   · intro st hs p hp
@@ -121,9 +126,9 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [tval_reg_of hs rfl, tableEvalIte hcond, Holds.evc hh (i := 47) (by decide), UInt64.ofBitVec_toBitVec]
     · rw [tval_reg_of hs rfl, tableEvalIte hcond, hlen, UInt64.ofBitVec_toBitVec]
       rfl
-    · rw [tval_reg_of hs (s := tableLookup 3) rfl, htab _ (by decide), UInt64.ofBitVec_toBitVec]
+    · rw [tval_reg_of hs (s := tableLookup 2) rfl, htab _ (by decide), UInt64.ofBitVec_toBitVec]
       rfl
-    · rw [tval_reg_of hs (s := tableLookup 4) rfl, htab _ (by decide), UInt64.ofBitVec_toBitVec]
+    · rw [tval_reg_of hs (s := tableLookup 3) rfl, htab _ (by decide), UInt64.ofBitVec_toBitVec]
       rfl
   · intro st hm' pc hs'
     have stc : St m0 (TV SL m0 L rows bl Fm j) tableAddKept st.data :=

@@ -165,6 +165,27 @@ theorem eval₂ {env : Env} {st : MachineState} {next : Int64} {l : Label} {n o 
   exact ⟨by simpa only [ho, ex, ey] using hz.1,
     show Changes st.data _ n (loc m o) 24 from ho ▸ hz.2.1, hz.2.2⟩
 
+/-- `dot`: `eval₂`'s ABI, both slices nonempty. -/
+theorem evalDot {env : Env} {st : MachineState} {next : Int64} {o : Nat} {b c : BitVec 64}
+    {xs ys : Array EW} (h : KeccakOpenPre a s inst first claim iw m) (hle : F + dotStack ≤ N)
+    (spec : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hs : State m orig gamma value st.data)
+    (hpc : PcOk env (.call NativeRustcVmArm.Vm.Dot.entryLabel) next st)
+    (sx : Source m orig b xs) (sy : Source m orig c ys) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
+    (hxs : 0 < xs.size) (hys : 0 < ys.size)
+    (ho : st.data.regs.X0.toBitVec = loc m o) (h1 : st.data.regs.X1.toBitVec = b) (h2 : st.data.regs.X2.toNat = xs.size)
+    (h3 : st.data.regs.X3.toBitVec = c) (h4 : st.data.regs.X4.toNat = ys.size)
+    (cont : ∀ z, z.pc = next → State m orig gamma value z.data → EWAt z.data.dmem (loc m o) (dot xs ys) →
+      SameOutside st.data.dmem z.data.dmem (Clobber m st.data dotStack o) → Eventually (step1 Host.exe) R z) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨hx, ex⟩ := sx.args h.1 hs hle h1 h2
+  obtain ⟨hy, ey⟩ := sy.args h.1 hs hle h3 h4
+  have hf := frameArg h.1 hs.body hle (Nat.le_trans hhi (by decide : 328 ≤ F))
+  refine leaf h hs hle hlo hhi hpc spec ⟨hs.body.stackOk h.1 rfl hle, hx, hy, ho ▸ hf.1, ho ▸ hf.2,
+    by rw [h2, h4]; omega⟩ (fun _ hz ↦ ?_) cont
+  exact ⟨by simpa only [ho, ex, ey] using hz.1,
+    show Changes st.data _ dotStack (loc m o) 24 from ho ▸ hz.2.1, hz.2.2⟩
+
 /-- The specialized MLE uses the same indirect output, preceded by its entry count in X1. -/
 theorem mle {env : Env} {st : MachineState} {next : Int64} {b c : BitVec 64} {xs ys : Array EW}
     (h : KeccakOpenPre a s inst first claim iw m) (spec : MleSpec) (hs : State m orig gamma value st.data)

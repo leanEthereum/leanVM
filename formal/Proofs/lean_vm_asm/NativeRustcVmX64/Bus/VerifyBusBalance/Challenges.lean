@@ -35,7 +35,7 @@ private theorem depth_fits (h : VerifyBusBalancePre a s0 L m0) : (pushL L).depth
     · decide
     · exact (pre_lay h).log_memory_le
     · exact (pre_lay h).log_bytecode_le) (pre_lay h).heights_le
-  have hlen : sizes.length = 58 := by
+  have hlen : sizes.length = 59 := by
     rw [NativeRustcVmX64.Bus.BusLayout.length_szs, side0_len]
     rfl
   rw [(NativeVm.Math.Layout.stackOffsets_spec _).1, NativeRustcVmX64.Bus.BusLayout.sum_range_pow]
@@ -43,7 +43,7 @@ private theorem depth_fits (h : VerifyBusBalancePre a s0 L m0) : (pushL L).depth
   rw [hlen] at hs
   exact NativeVm.Math.Layout.bitLength_le (by change _ < 2 ^ 63; omega)
 
-private def layoutIv : List (Nat × Nat) := [(88, 104), (4216, 7072)]
+private def layoutIv : List (Nat × Nat) := [(88, 104), (4216, 7120)]
 private def weightIv : List (Nat × Nat) := [(3832, 4216)]
 
 omit [Host] in
@@ -54,7 +54,7 @@ private theorem live_cs : ∀ r ∈ [.rbx, .rbp, .r13, .r14, .r15], r ∈ cs := 
 private def sampledIv : List (Nat × Nat) := [(2144, 2168), (3832, 4216)]
 
 private theorem not_transcript (h : VerifyBusBalancePre a s0 L m0) {ivs : List (Nat × Nat)}
-    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true) (j : Nat) (hj : InIv ivs j) :
+    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true) (j : Nat) (hj : InIv ivs j) :
     ¬ NativeRustcVm.InRange (reg m0 .rdi) tstateBytes (loc m0 j) := by
   have := inIv_lt hlt hj
   intro ht
@@ -62,7 +62,7 @@ private theorem not_transcript (h : VerifyBusBalancePre a s0 L m0) {ivs : List (
     (j := j) (l := 1) (by omega) ht (loc_inR (pre_stack h) (by omega) (by omega) (by omega))
 
 private theorem loc_subrange (h : VerifyBusBalancePre a s0 L m0) {lo j n len : Nat}
-    (hlo : lo ≤ j) (hhi : j + n ≤ lo + len) (hl : lo + len ≤ 7120) {q : BitVec 64}
+    (hlo : lo ≤ j) (hhi : j + n ≤ lo + len) (hl : lo + len ≤ 7168) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (loc m0 j) n q) : NativeRustcVm.InRange (loc m0 lo) len q := by
   have he : loc m0 j = off (loc m0 lo) (j - lo) := by rw [off_off, Nat.add_sub_of_le hlo]
   rw [he] at hq
@@ -81,15 +81,15 @@ private theorem saved_regs {d d' : MachineData}
     ∀ r ∈ cs, reg d' r = reg d r := fun r hr ↦ h r (cs_saved r hr).1
 
 private theorem tag_none {d : MachineData} (hw : NativeRustcVm.WordAt d.dmem (loc m0 272) 0) :
-    (tag8 272).eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) = true := by
-  show CmpOp.apply .eq .W8 ((frameEnv m0 d 7120 [] (fun _ ↦ 0) 0).load 0 272 1) _ = true
+    (tag8 272).eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = true := by
+  show CmpOp.apply .eq .W8 ((frameEnv m0 d 7168 [] (fun _ ↦ 0) 0).load 0 272 1) _ = true
   rw [load1_of_tag (w := 0) (.inl rfl) hw]
   rfl
 
 private theorem limb_zero {d : MachineData} {o : Nat} {x : UInt64}
     (h : NativeRustcVm.WordAt d.dmem (loc m0 o) x) :
-    (wordZ o).eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) = (x == 0) := by
-  show CmpOp.apply .eq .W64 ((frameEnv m0 d 7120 [] (fun _ ↦ 0) 0).load 0 o 8) _ = _
+    (wordZ o).eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = (x == 0) := by
+  show CmpOp.apply .eq .W64 ((frameEnv m0 d 7168 [] (fun _ ↦ 0) 0).load 0 o 8) _ = _
   rw [load_loc h]
   apply Bool.eq_iff_iff.mpr
   simp only [CmpOp.apply, low_W64, Sym.eval, beq_iff_eq]
@@ -167,11 +167,11 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have wp := vbb_run L s0
   let ret (i : Nat) (b : List Directive) := (Host.addrOf (k + i + b.length)).toBitVec
   let U (q : BitVec 64) := NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q
-  have termKeep : ∀ (ivs : List (Nat × Nat)), ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true →
+  have termKeep : ∀ (ivs : List (Nat × Nat)), ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true →
       ∀ j, InIv ivs j → ¬ U (loc m0 j) := fun _ hi j hj ↦ not_transcript h hi j hj
   have kt : ∀ {d₁ d₂ : MachineData} {S : SState} {l o hi},
-      ∀ {e : Env}, e = frameEnv m0 d₁ 7120 l (fun _ ↦ 0) o → e.WF → Match e S d₂ →
-        W0 80 hi S → hi ≤ 7120 → ∀ {s}, TStateAt d₁.dmem (reg m0 .rdi) a s →
+      ∀ {e : Env}, e = frameEnv m0 d₁ 7168 l (fun _ ↦ 0) o → e.WF → Match e S d₂ →
+        W0 80 hi S → hi ≤ 7168 → ∀ {s}, TStateAt d₁.dmem (reg m0 .rdi) a s →
           TStateAt d₂.dmem (reg m0 .rdi) a s := by
     intro d₁ d₂ S l o hi e he hwf hm hw hhi s ht
     subst e
@@ -309,7 +309,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         (by simpa using small) (by rwa [off_zero])
       exact hn (.inl ⟨i, hi, hlt.2, he⟩)
   have B6 : NativeRustcVm.EWAt m6.dmem (loc m0 2144) s1.sponge.squeeze.1 := by simpa only [D5] using Q6.1
-  have keepSq : ∀ (ivs : List (Nat × Nat)), ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true →
+  have keepSq : ∀ (ivs : List (Nat × Nat)), ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true →
       ivs.all (fun p ↦ decide (p.2 ≤ 2144) || decide (2168 ≤ p.1)) = true →
       ivs.all (fun p ↦ decide (80 ≤ p.1)) = true → KeepIv ivs m0 st5.data.dmem m6.dmem := by
     intro ivs hlt hap hge
@@ -401,7 +401,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     · exact got_apart_frame (pre_got h) hS hl N_ge (by omega)
     · exact got_apart_frame (pre_got h) hS hl N_ge (by omega)
     · exact ((pre_got h).1 l hl).2.2.2 _ (by simp)
-  have keepGkr : ∀ (ivs : List (Nat × Nat)), ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true →
+  have keepGkr : ∀ (ivs : List (Nat × Nat)), ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true →
       ivs.all (fun p ↦ decide (p.2 ≤ 272) || decide (304 ≤ p.1)) = true →
       ivs.all (fun p ↦ decide (p.2 ≤ 2240) || decide (3832 ≤ p.1)) = true →
       ivs.all (fun p ↦ decide (80 ≤ p.1)) = true → KeepIv ivs m0 st9.data.dmem m10.dmem := by
@@ -470,11 +470,11 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         wordBus := NativeRustcVm.Layout.WordAt.of_same A.wordBus
           (kr.sameIn (lo := 88) (hi := 104) (n := 8) (by decide) (by omega) (by omega)) le_rfl
         push := BusLayoutWAt.of_same A.push
-          (kr.sameIn (lo := 4216) (hi := 7072) (by decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
+          (kr.sameIn (lo := 4216) (hi := 7120) (by decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
         pull := BusLayoutWAt.of_same A.pull
-          (kr.sameIn (lo := 4216) (hi := 7072) (by decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
+          (kr.sameIn (lo := 4216) (hi := 7120) (by decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
         count := BusLayoutWAt.of_same A.count
-          (kr.sameIn (lo := 4216) (hi := 7072) (by decide) (by omega) (by rw [busLayoutBytes_eq]))
+          (kr.sameIn (lo := 4216) (hi := 7120) (by decide) (by omega) (by rw [busLayoutBytes_eq]))
         weights := Wfin
         wsz := wn
         betaAt := NativeRustcVm.Layout.EWAt.of_same B6

@@ -283,13 +283,13 @@ theorem test_al (x : BitVec 64) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-/-- **A span word of `TUPLES`**, at the tuple RDI below `159`. -/
+/-- **A span word of `TUPLES`**, at the tuple RDI below `161`. -/
 theorem eval_spanWord [Labels] {env : Env} {o : Nat}
     (hx : (Sym.reg .rdi).eval env = BitVec.ofNat 64 ((Sym.reg .rdi).eval env).toNat)
-    (hX : ((Sym.reg .rdi).eval env).toNat < 159) :
+    (hX : ((Sym.reg .rdi).eval env).toNat < 161) :
     (spanWord o).eval env = env.load 1 (o + 16 * ((Sym.reg .rdi).eval env).toNat) 8 := by
   unfold spanWord
-  rw [eval_slotLoad hx (by omega) 158 0 (Nat.zero_le _) (by omega)]
+  rw [eval_slotLoad hx (by omega) 160 0 (Nat.zero_le _) (by omega)]
   rfl
 
 end

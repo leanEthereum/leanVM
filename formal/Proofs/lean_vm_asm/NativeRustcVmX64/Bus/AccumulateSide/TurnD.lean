@@ -129,8 +129,8 @@ theorem turnD (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [he]
     exact load_ofMachine (r := 2) (vs := fun _ ↦ 0) (ret := ret) rfl
       (hs.word h (fun _ q ↦ q) hly (by omega) hword)
-  let start := (twA (5*o+3)).toNat
-  let len := (twA (5*o+4)).toNat
+  let start := (twA (4*o+2)).toNat
+  let len := (twA (4*o+3)).toNat
   have hbound : start+len < 205 := (padding_read ho).1
   have ha : (Lw 16).eval e = BitVec.ofNat 64 start := by
     change e.load 0 24 8 = _

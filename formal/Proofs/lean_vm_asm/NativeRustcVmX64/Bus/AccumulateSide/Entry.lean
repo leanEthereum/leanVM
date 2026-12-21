@@ -24,7 +24,7 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
         st.pc = Host.addrOf (k + b5Offset) ∧ cA SL m0 = 0) ∧
       St m0 noWrites (frontV SL m0 0 0) entrySpill 8 st.data)
       ⟨m0, Labels.label entryLabel⟩ := by
-  let rs := [(rspOf m0 + 8#64, 80), (stackArg m0 1, 952)]
+  let rs := [(rspOf m0 + 8#64, 80), (stackArg m0 1, 968)]
   let env := envRo m0 m0 rs 0
   let V := frontV SL m0 0 0
   have hwf : env.WFRo := wfRo h (fun _ hx ↦ hx) (by
@@ -35,7 +35,7 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
   have hsl : env.load 1 8 8 = stackArg m0 1 :=
     load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 8) (n := 80) rfl (argWord0 h (i := 1) (by decide))
   have hfw : env.load 2 8 8 = BitVec.ofNat 64 SL.framework.size :=
-    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 2) (o := 8) (n := 952) rfl h.fw.2
+    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 2) (o := 8) (n := 968) rfl h.fw.2
   have hfp : env.load 1 24 8 = stackArg m0 3 :=
     load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 24) (n := 80) rfl (argWord0 h (i := 3) (by decide))
   have hpt : env.load 1 56 8 = stackArg m0 7 :=
@@ -81,10 +81,10 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
       (holds_cons rfl (holds_cons rfl (holds_cons rfl (holds_nil _ _ _)))))))))))
     change U (env.load 1 56 8) = U (stackArg m0 7)
     rw [hpt]
-  have hkeep := Holds.after (sz := [296, 80, 952]) (D' := savedEntry) rfl hH (by decide) hm
+  have hkeep := Holds.after (sz := [296, 80, 968]) (D' := savedEntry) rfl hH (by decide) hm
     (by decide +kernel)
   have hget (s x : Sym) (hs : loc0 s = true)
-      (hc' : content [296, 80, 952] prologue.out s = some x) :
+      (hc' : content [296, 80, 968] prologue.out s = some x) :
       tval [(fb m0, F + 8)] st.data s = U (x.eval env) := by
     have hv := content_eval (rs := (fb m0, F + 8) :: rs) (vs := fun _ ↦ 0) (ret := 0) rfl hm hc'
     match s, hs with

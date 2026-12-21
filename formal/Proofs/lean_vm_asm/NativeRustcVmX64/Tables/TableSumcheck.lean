@@ -39,7 +39,7 @@ theorem tableSumcheck_spec (hp : Placed code k)
   refine start hp h hms fun d hb H ↦ plain hp h hsc hb H fun xs c s1 d' S ↦ ?_
   have hsz : xs.size = nR heights :=
     NativeRustcVmX64.Bus.BytecodeShare.sumcheckPlain_size S.run
-  have hres : res s heights bus m0 = ((tableTerms (arrE m0 (cpA m0) 2) (arrE m0 (fpA m0) 3)
+  have hres : res s heights bus m0 = ((tableTerms (arrE m0 (fpA m0) 3)
       xs.reverse (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run
         s1).bind fun q ↦ if q.1.1 == c then some (q.1.2, q.2) else none := by
     have hr := S.run

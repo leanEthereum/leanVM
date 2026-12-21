@@ -9,8 +9,8 @@ public import NativeRustcVmArm.Bus.Frame
 /-!
 # `verify_bus_balance`'s frame, its exits
 
-The 7120-byte frame holds framework sizes at 72, the side layouts at 96, 1048 and
-2000, weights at 2952, GKR state at 3336, and the reusable tagged result at 5000.
+The 7168-byte frame holds framework sizes at 72, the side layouts at 96, 1064 and
+2032, weights at 3000, GKR state at 3384, and the reusable tagged result at 5000.
 Saved registers occupy the final 96 bytes. The success and failure branches share
 an epilogue, with writes confined to the frame, transcript, bus and claims.
 -/
@@ -26,20 +26,20 @@ public section
 
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
-  [(7024, .X29), (7032, .X30), (7040, .X28), (7048, .X27), (7056, .X26), (7064, .X25),
-    (7072, .X24), (7080, .X23), (7088, .X22), (7096, .X21), (7104, .X20), (7112, .X19)]
+  [(7072, .X29), (7080, .X30), (7088, .X28), (7096, .X27), (7104, .X26), (7112, .X25),
+    (7120, .X24), (7128, .X23), (7136, .X22), (7144, .X21), (7152, .X20), (7160, .X19)]
 
 /-- The callee-saved registers it does not save: none. -/
 abbrev keep : List XReg := []
 
 theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 7120 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 7168 := by decide
 
-theorem slots_ge : ∀ p ∈ slots, 7024 ≤ p.1 ∧ p.1 + 8 ≤ 7120 := by decide
+theorem slots_ge : ∀ p ∈ slots, 7072 ≤ p.1 ∧ p.1 + 8 ≤ 7168 := by decide
 
 /-- Bytes of the frame below the slots. -/
-theorem slots_lo {o n : Nat} (h : o + n ≤ 7024) : ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ 7120 :=
+theorem slots_lo {o n : Nat} (h : o + n ≤ 7072) : ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ 7168 :=
   fun p hp ↦ ⟨by have := (slots_ge p hp).1; omega, (slots_ge p hp).2⟩
 
 /-- The outputs: the `TState` (X0), the bus (X2), the claims (X3). -/
@@ -48,26 +48,26 @@ theorem slots_lo {o n : Nat} (h : o + n ≤ 7024) : ∀ p ∈ slots, o + n ≤ p
     InRange m0.regs.X3.toBitVec claimsBytes q
 
 /-- The frame's byte `o`. -/
-abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 7120 + BitVec.ofNat 64 o
+abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 7168 + BitVec.ofNat 64 o
 
-theorem N_eq : verifyBusBalanceStack = 11696 := by decide
+theorem N_eq : verifyBusBalanceStack = 11744 := by decide
 
-theorem N_ge : 7120 ≤ verifyBusBalanceStack := by decide
+theorem N_ge : 7168 ≤ verifyBusBalanceStack := by decide
 
-theorem le_bl : 7120 + busLayoutStack ≤ verifyBusBalanceStack := by decide
-theorem le_samp : 7120 + sampleChallengesStack ≤ verifyBusBalanceStack := by decide
-theorem le_sq : 7120 + squeezeStack ≤ verifyBusBalanceStack := by decide
-theorem le_gkr : 7120 + verifyGkrStack ≤ verifyBusBalanceStack := by decide
-theorem le_rss : 7120 + readScalarsStack ≤ verifyBusBalanceStack := by decide
-theorem le_rs : 7120 + readScalarStack ≤ verifyBusBalanceStack := by decide
-theorem le_pc : 7120 + pushClaimStack ≤ verifyBusBalanceStack := by decide
-theorem le_share : 7120 + bytecodeShareStack ≤ verifyBusBalanceStack := by decide
-theorem le_kpow : 7120 + kpowStack ≤ verifyBusBalanceStack := by decide
-theorem le_fp : 7120 + fingerprintsStack ≤ verifyBusBalanceStack := by decide
-theorem le_idx : 7120 + indexMleFromStack ≤ verifyBusBalanceStack := by decide
-theorem le_acc : 7120 + accumulateSideStack ≤ verifyBusBalanceStack := by decide
-theorem le_ext : 7120 + bufExtendStack ≤ verifyBusBalanceStack := by decide
-theorem le_mem : 7120 + 0 ≤ verifyBusBalanceStack := by decide
+theorem le_bl : 7168 + busLayoutStack ≤ verifyBusBalanceStack := by decide
+theorem le_samp : 7168 + sampleChallengesStack ≤ verifyBusBalanceStack := by decide
+theorem le_sq : 7168 + squeezeStack ≤ verifyBusBalanceStack := by decide
+theorem le_gkr : 7168 + verifyGkrStack ≤ verifyBusBalanceStack := by decide
+theorem le_rss : 7168 + readScalarsStack ≤ verifyBusBalanceStack := by decide
+theorem le_rs : 7168 + readScalarStack ≤ verifyBusBalanceStack := by decide
+theorem le_pc : 7168 + pushClaimStack ≤ verifyBusBalanceStack := by decide
+theorem le_share : 7168 + bytecodeShareStack ≤ verifyBusBalanceStack := by decide
+theorem le_kpow : 7168 + kpowStack ≤ verifyBusBalanceStack := by decide
+theorem le_fp : 7168 + fingerprintsStack ≤ verifyBusBalanceStack := by decide
+theorem le_idx : 7168 + indexMleFromStack ≤ verifyBusBalanceStack := by decide
+theorem le_acc : 7168 + accumulateSideStack ≤ verifyBusBalanceStack := by decide
+theorem le_ext : 7168 + bufExtendStack ≤ verifyBusBalanceStack := by decide
+theorem le_mem : 7168 + 0 ≤ verifyBusBalanceStack := by decide
 
 end
 
@@ -106,7 +106,7 @@ theorem pre_busCl : Apart m0.regs.X2.toBitVec busBytes m0.regs.X3.toBitVec claim
 theorem pre_tR : RodataApart m0.regs.X0.toBitVec tstateBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The entry's context. -/
-theorem ctx : Ctx m0 m0.regs.X0.toBitVec a verifyBusBalanceStack 7120 :=
+theorem ctx : Ctx m0 m0.regs.X0.toBitVec a verifyBusBalanceStack 7168 :=
   ctx_of (pre_stack h) (pre_rc h) (pre_ts h) (pre_tok h) N_ge rfl
 
 theorem outs_not_rc : ∀ q, outs m0 q → ¬InRange rcAddr 192 q := fun _ hq ↦ by
@@ -115,7 +115,7 @@ theorem outs_not_rc : ∀ q, outs m0 q → ¬InRange rcAddr 192 q := fun _ hq �
   · exact out_not_rc (ctx h) (pre_bus h) hq
   · exact out_not_rc (ctx h) (pre_cl h) hq
 
-theorem outs_not_frame : ∀ q, outs m0 q → ¬InRange (base m0 7120) 7120 q := fun _ hq ↦ by
+theorem outs_not_frame : ∀ q, outs m0 q → ¬InRange (base m0 7168) 7168 q := fun _ hq ↦ by
   rcases hq with hq | hq | hq
   · exact tstate_not_frame (ctx h) hq
   · exact out_not_frame (ctx h) (pre_bus h) hq
@@ -124,58 +124,58 @@ theorem outs_not_frame : ∀ q, outs m0 q → ¬InRange (base m0 7120) 7120 q :=
 end
 
 omit [Labels] in
-/-- A byte of the frame at `o < 7120`. -/
-theorem loc_in (o : Nat) (ho : o < 7120) : InRange (base m0 7120) 7120 (loc m0 o) :=
+/-- A byte of the frame at `o < 7168`. -/
+theorem loc_in (o : Nat) (ho : o < 7168) : InRange (base m0 7168) 7168 (loc m0 o) :=
   NativeRustcVm.inRange_add ho (by decide)
 
 omit [Labels] in
 /-- The frame's byte `o` as a number. -/
-theorem loc_toNat {o : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o ≤ 7120) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 7120 + o := by
+theorem loc_toNat {o : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o ≤ 7168) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 7168 + o := by
   have hN := hS.2.1
   have := N_ge
   have hl := m0.regs.SP.toNat_lt
-  have hb := base_toNat (m0 := m0) (F := 7120) (by omega)
+  have hb := base_toNat (m0 := m0) (F := 7168) (by omega)
   rw [NativeRustcVm.toNat_add_ofNat (by omega), hb]
 
 omit [Labels] in
 /-- A byte of the frame at `o` outside `n` bytes of it at `o'`. -/
-theorem loc_not_loc {o o' n : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o < 7120)
-    (hon : o' + n ≤ 7120) (hd : o < o' ∨ o' + n ≤ o) : ¬InRange (loc m0 o') n (loc m0 o) :=
+theorem loc_not_loc {o o' n : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o < 7168)
+    (hon : o' + n ≤ 7168) (hd : o < o' ∨ o' + n ≤ o) : ¬InRange (loc m0 o') n (loc m0 o) :=
   not_loc (by have := hS.2.1; have := N_ge; omega) hon ho hd
 
 omit [Labels] in
 /-- `n` bytes of the frame at `o'` within `n'` bytes at `o`. -/
 theorem loc_mono {o o' n n' : Nat} (hS : StackOk m0 verifyBusBalanceStack) (h1 : o ≤ o')
-    (h2 : o' + n' ≤ o + n) (h3 : o + n ≤ 7120) {q : BitVec 64} (hq : InRange (loc m0 o') n' q) :
+    (h2 : o' + n' ≤ o + n) (h3 : o + n ≤ 7168) {q : BitVec 64} (hq : InRange (loc m0 o') n' q) :
     InRange (loc m0 o) n q := by
   have hN := hS.2.1
   have := N_ge
-  have hbF := base_toNat (m0 := m0) (F := 7120) (by omega)
+  have hbF := base_toNat (m0 := m0) (F := 7168) (by omega)
   have hl := m0.regs.SP.toNat_lt
-  have e1 : (loc m0 o).toNat = (base m0 7120).toNat + o := NativeRustcVm.toNat_add_ofNat (by omega)
-  have e2 : (loc m0 o').toNat = (base m0 7120).toNat + o' :=
+  have e1 : (loc m0 o).toNat = (base m0 7168).toNat + o := NativeRustcVm.toNat_add_ofNat (by omega)
+  have e2 : (loc m0 o').toNat = (base m0 7168).toNat + o' :=
     NativeRustcVm.toNat_add_ofNat (by omega)
   rw [Sym.inRange_iff (by rw [e2]; omega), e2] at hq
   rw [Sym.inRange_iff (by rw [e1]; omega), e1]
   omega
 
-/-- The frame's byte `o < 7120` is no output's. -/
-theorem loc_not_outs (h : VerifyBusBalancePre a s0 L m0) {o : Nat} (ho : o < 7120) :
+/-- The frame's byte `o < 7168` is no output's. -/
+theorem loc_not_outs (h : VerifyBusBalancePre a s0 L m0) {o : Nat} (ho : o < 7168) :
     ¬outs m0 (loc m0 o) := fun hq ↦ outs_not_frame h _ hq (loc_in o ho)
 
-/-- The frame's byte `o < 7120` is not the `TState`'s. -/
-theorem loc_not_ts (h : VerifyBusBalancePre a s0 L m0) {o : Nat} (ho : o < 7120) :
+/-- The frame's byte `o < 7168` is not the `TState`'s. -/
+theorem loc_not_ts (h : VerifyBusBalancePre a s0 L m0) {o : Nat} (ho : o < 7168) :
     ¬InRange m0.regs.X0.toBitVec tstateBytes (loc m0 o) :=
   (frame_not_tstate (ctx h) (loc_in o ho)).1
 
 /-- **A callee's stack** below a state of the frame: apart from the `TState`, its area, the
 outputs and the frame. -/
 theorem callee_apart (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
-    (hle : 7120 + N' ≤ verifyBusBalanceStack) {q : BitVec 64}
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
+    (hle : 7168 + N' ≤ verifyBusBalanceStack) {q : BitVec 64}
     (hq : InRange (stackBelow m N') N' q) :
-    ¬InRange a.addr a.size q ∧ ¬outs m0 q ∧ ¬InRange (base m0 7120) 7120 q := by
+    ¬InRange a.addr a.size q ∧ ¬outs m0 q ∧ ¬InRange (base m0 7168) 7168 q := by
   have c := ctx h
   have hat := Fr.at_ c hfr (outs_not_rc h)
   have htok := c.tstateOk hat hle
@@ -194,7 +194,7 @@ theorem callee_apart (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
     · exact NativeRustcVm.Apart.not_inRange htok.1.symm hnw fp.1.2 hq h'
     · exact NativeRustcVm.Apart.not_inRange hb.2.2.2.2.1.symm hnw hb.2.1 hq h'
     · exact NativeRustcVm.Apart.not_inRange hc.2.2.2.2.1.symm hnw hc.2.1 hq h'
-  · have ef : (base m0 7120).toNat = m0.regs.SP.toNat - 7120 := base_toNat (by omega)
+  · have ef : (base m0 7168).toNat = m0.regs.SP.toNat - 7168 := base_toNat (by omega)
     rw [Sym.inRange_iff (by rw [e]; omega), e] at hq
     rw [Sym.inRange_iff (by rw [ef]; omega), ef] at hin
     omega
@@ -227,14 +227,14 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : M
 
 omit [Labels] in
 /-- A range of the frame is in the frame. -/
-theorem loc_frame (hS : StackOk m0 verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 7120)
-    {q : BitVec 64} (hq : InRange (loc m0 o) n q) : InRange (base m0 7120) 7120 q := by
-  have h0 : loc m0 0 = base m0 7120 := (Bus.add_zero' _)
+theorem loc_frame (hS : StackOk m0 verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 7168)
+    {q : BitVec 64} (hq : InRange (loc m0 o) n q) : InRange (base m0 7168) 7168 q := by
+  have h0 : loc m0 0 = base m0 7168 := (Bus.add_zero' _)
   rw [← h0]
   exact loc_mono hS (Nat.zero_le _) (by omega) (by omega) hq
 
 /-- A range of the frame is neither the `TState`'s nor its area's. -/
-theorem loc_not_tsw (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} (hon : o + n ≤ 7120)
+theorem loc_not_tsw (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} (hon : o + n ≤ 7168)
     {q : BitVec 64} (hq : InRange (loc m0 o) n q) :
     ¬InRange m0.regs.X0.toBitVec tstateBytes q ∧ ¬InRange a.addr a.size q :=
   frame_not_tstate (ctx h) (loc_frame (pre_stack h) hon hq)
@@ -264,13 +264,13 @@ theorem bus_not_cl (h : VerifyBusBalancePre a s0 L m0) {q : BitVec 64}
 
 /-- A byte of the bus is not the frame's. -/
 theorem bus_not_loc (h : VerifyBusBalancePre a s0 L m0) {q : BitVec 64}
-    (hq : InRange m0.regs.X2.toBitVec busBytes q) {o n : Nat} (hon : o + n ≤ 7120) :
+    (hq : InRange m0.regs.X2.toBitVec busBytes q) {o n : Nat} (hon : o + n ≤ 7168) :
     ¬InRange (loc m0 o) n q := fun h' ↦
   outs_not_frame h q (.inr (.inl hq)) (loc_frame (pre_stack h) hon h')
 
 /-- A byte of the claims is not the frame's. -/
 theorem cl_not_loc (h : VerifyBusBalancePre a s0 L m0) {q : BitVec 64}
-    (hq : InRange m0.regs.X3.toBitVec claimsBytes q) {o n : Nat} (hon : o + n ≤ 7120) :
+    (hq : InRange m0.regs.X3.toBitVec claimsBytes q) {o n : Nat} (hon : o + n ≤ 7168) :
     ¬InRange (loc m0 o) n q := fun h' ↦
   outs_not_frame h q (.inr (.inr hq)) (loc_frame (pre_stack h) hon h')
 
@@ -304,10 +304,10 @@ public section
 
 /-- **Bytes of the frame kept by a call** writing below the frame and `X`. -/
 theorem same_call {m0 m d : MachineData} (hS : StackOk m0 verifyBusBalanceStack)
-    (hsp : m.regs.SP.toBitVec = base m0 7120) {N' : Nat} (hle : 7120 + N' ≤ verifyBusBalanceStack)
+    (hsp : m.regs.SP.toBitVec = base m0 7168) {N' : Nat} (hle : 7168 + N' ≤ verifyBusBalanceStack)
     {X : BitVec 64 → Prop}
     (hs : SameOutside m.dmem d.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨ X q))
-    {o n : Nat} (hon : o + n ≤ 7120) (hX : ∀ j < n, ¬X (loc m0 o + BitVec.ofNat 64 j)) :
+    {o n : Nat} (hon : o + n ≤ 7168) (hX : ∀ j < n, ¬X (loc m0 o + BitVec.ofNat 64 j)) :
     NativeRustcVm.Layout.Same m.dmem d.dmem (loc m0 o) n :=
   NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ hq.elim
     (Bus.slot_not_callee (by have := hS.2.1; omega) hsp (by omega)) (hX j hj)
@@ -315,10 +315,10 @@ theorem same_call {m0 m d : MachineData} (hS : StackOk m0 verifyBusBalanceStack)
 /-- **Bytes of the frame kept by a block** whose writes in the frame miss them, its other
 writes within their regions (`sizes`). -/
 theorem same_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
-    (hwf : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).WF) {sizes : List Nat}
-    (hsz : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).regions.map Prod.snd = sizes)
-    {o n : Nat} (hon : o + n ≤ 7120)
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
+    (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
+    (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
+    {o n : Nat} (hon : o + n ≤ 7168)
     (hw : (S.mem.all fun w ↦ (w.r == 0 && (decide (w.off + w.n ≤ o) || decide (o + n ≤ w.off))) ||
       (w.r != 0 && decide (w.off + w.n ≤ (sizes[w.r]?).getD 0))) = true) :
     NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 o) n := by
@@ -341,10 +341,10 @@ public section
 
 /-- **Bytes of the frame kept by a call** writing below the frame and `X`, apart from them. -/
 theorem keep_loc {m0 st : MachineData} {d : DataMem} (hS : StackOk m0 verifyBusBalanceStack)
-    (hsp : st.regs.SP.toBitVec = base m0 7120) {N' : Nat}
-    (hle : 7120 + N' ≤ verifyBusBalanceStack) {X : BitVec 64 → Prop}
+    (hsp : st.regs.SP.toBitVec = base m0 7168) {N' : Nat}
+    (hle : 7168 + N' ≤ verifyBusBalanceStack) {X : BitVec 64 → Prop}
     (hs : SameOutside st.dmem d (fun q ↦ InRange (stackBelow st N') N' q ∨ X q))
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 7120)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 7168)
     (hX : ∀ q, X q → ¬InRange (loc m0 o) bs.length q)
     (h : NativeRustcVm.BytesAt st.dmem (loc m0 o) bs) : NativeRustcVm.BytesAt d (loc m0 o) bs :=
   keep_frame hsp (by have := hS.2.1; omega) hs ho
@@ -355,13 +355,13 @@ theorem keep_loc {m0 st : MachineData} {d : DataMem} (hS : StackOk m0 verifyBusB
 /-- **Bytes of the frame kept by a block** whose writes are in `[lo, hi)` of the frame (region
 `0`) or within their other regions, the bytes outside `[lo, hi)`. -/
 theorem same_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
-    (hwf : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).WF) {sizes : List Nat}
-    (hsz : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).regions.map Prod.snd = sizes)
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
+    (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
+    (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
     {lo hi : Nat}
     (hw : (S.mem.all fun w ↦ (w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) ||
       (w.r != 0 && decide (w.off + w.n ≤ (sizes[w.r]?).getD 0))) = true)
-    {o n : Nat} (ho : o + n ≤ 7120) (hd : o + n ≤ lo ∨ hi ≤ o) :
+    {o n : Nat} (ho : o + n ≤ 7168) (hd : o + n ≤ lo ∨ hi ≤ o) :
     NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 o) n := by
   refine same_block hm hwf hsz ho ?_
   refine List.all_eq_true.mpr fun w hw' ↦ ?_
@@ -374,32 +374,32 @@ theorem same_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)}
 
 /-- **Bytes of the frame kept by a block**, as `same_out`. -/
 theorem keep_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S m')
-    (hwf : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).WF) {sizes : List Nat}
-    (hsz : (Env.ofMachine m ((base m0 7120, 7120) :: rs)).regions.map Prod.snd = sizes)
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
+    (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
+    (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
     {lo hi : Nat}
     (hw : (S.mem.all fun w ↦ (w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) ||
       (w.r != 0 && decide (w.off + w.n ≤ (sizes[w.r]?).getD 0))) = true)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 7120) (hd : o + bs.length ≤ lo ∨ hi ≤ o)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 7168) (hd : o + bs.length ≤ lo ∨ hi ≤ o)
     (h : NativeRustcVm.BytesAt m.dmem (loc m0 o) bs) :
     NativeRustcVm.BytesAt m'.dmem (loc m0 o) bs :=
   NativeRustcVm.Layout.BytesAt.of_same h (same_out hm hwf hsz hw ho hd) le_rfl
 
 /-- **A byte a block of the frame wrote** is the frame's. -/
 theorem written_loc [Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hS : (S.mem.all fun w ↦ w.r == 0 && decide (0 ≤ w.off) && decide (w.off + w.n ≤ 7120)) = true)
-    {q : BitVec 64} (hq : Written (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S q)
-    (hF : 7120 ≤ m0.regs.SP.toNat) : InRange (loc m0 0) 7120 q := by
+    (hS : (S.mem.all fun w ↦ w.r == 0 && decide (0 ≤ w.off) && decide (w.off + w.n ≤ 7168)) = true)
+    {q : BitVec 64} (hq : Written (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S q)
+    (hF : 7168 ≤ m0.regs.SP.toNat) : InRange (loc m0 0) 7168 q := by
   have := written_in (r := 0) rfl hS hq
-  have hb := base_toNat (m0 := m0) (F := 7120) hF
+  have hb := base_toNat (m0 := m0) (F := 7168) hF
   have hl := m0.regs.SP.toNat_lt
-  rw [show loc m0 0 = base m0 7120 from Bus.add_zero' _]
+  rw [show loc m0 0 = base m0 7168 from Bus.add_zero' _]
   rw [Sym.inRange_iff (by omega)]
   exact ⟨by omega, by omega⟩
 
 /-- Two ranges of the frame apart. -/
 theorem loc_apart {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o n o' n' : Nat}
-    (h1 : o + n ≤ 7120) (h2 : o' + n' ≤ 7120) (hd : o + n ≤ o' ∨ o' + n' ≤ o) (q : BitVec 64)
+    (h1 : o + n ≤ 7168) (h2 : o' + n' ≤ 7168) (hd : o + n ≤ o' ∨ o' + n' ≤ o) (q : BitVec 64)
     (hq : InRange (loc m0 o') n' q) : ¬InRange (loc m0 o) n q := by
   have hN := hS.2.1
   have := N_ge
@@ -438,7 +438,7 @@ abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : Machine
 /-- **The epilogue** (`.LVerifyBusBalance_24`, `b56`): X0 the result's tag, the outputs its
 values. -/
 theorem exit_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m)
     (hx0 : m.regs.X0 = okWord ((verifyBusBalance L).run s0).isSome)
     (hok : ∀ res s', (verifyBusBalance L).run s0 = some (res, s') →
       TStateAt m.dmem m0.regs.X0.toBitVec a s' ∧ BusWAt m.dmem m0.regs.X2.toBitVec res ∧
@@ -463,7 +463,7 @@ theorem exit_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {m : 
 
 /-- **A failed phase** (`.LVerifyBusBalance_23`, `b55`): X0 = `0`. -/
 theorem fail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m)
     (hr : (verifyBusBalance L).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b55Offset)⟩ := by
   refine Fr.runBlock (pre_stack h) N_ge rfl hfr (b55_in_code.trans hp.1 (by simp [b55])) run_b55
@@ -482,7 +482,7 @@ theorem fail_at (hp : Placed code k) :
 theorem fail_cond (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {env : Env}
     {c : SBool} {next : Int64} {st : MachineState}
     (hpc : PcOk env (.cond c NativeRustcVmArm.Vm.VerifyBusBalance.label_23) next st) (hc : c.eval env = true)
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hr : (verifyBusBalance L).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) st :=
   at_pc (((pc_of_cond hpc).1 hc).trans (fail_at hp)) (fail_spec hp h hfr hr)

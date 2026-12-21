@@ -59,8 +59,8 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hwf := tableLayoutWf h hst.fr.kept
   have hh := hst.lift (by decide) 0 rs
   have hm := matchTableLayout h hj hst
-  have hstart : env.regs .X29 = (tableWord b.owner 3).toBitVec := Holds.evc hh (s := .reg .X29) (i := 44) (by decide)
-  have hlen : env.regs .X28 = (tableWord b.owner 4).toBitVec := Holds.evc hh (s := .reg .X28) (i := 45) (by decide)
+  have hstart : env.regs .X29 = (tableWord b.owner 2).toBitVec := Holds.evc hh (s := .reg .X29) (i := 44) (by decide)
+  have hlen : env.regs .X28 = (tableWord b.owner 3).toBitVec := Holds.evc hh (s := .reg .X28) (i := 45) (by decide)
   have hguard := tablePaddingGuard_ok hown hstart hlen
   have hht : (tableLayoutRead 32).eval env = b.logRows.toUInt64.toBitVec := by
     rw [tableLayoutWord h hj hst (.inl rfl), ht_word h howner]

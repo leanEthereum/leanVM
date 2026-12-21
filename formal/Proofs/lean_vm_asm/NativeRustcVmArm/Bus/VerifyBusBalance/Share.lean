@@ -17,7 +17,7 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 variable {w pt tv mem : Array EW} {beta mf bf : EW}
 
-private abbrev SubshareIv : List (Nat × Nat) := inputIv ++ scalarIv ++ [(6608, 6632)]
+private abbrev SubshareIv : List (Nat × Nat) := inputIv ++ scalarIv ++ [(6656, 6680)]
 
 private theorem keep_claims (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64}
     {cs : Array ColumnClaimW} (hc : ClaimsWAt d m0.regs.X3.toBitVec cs)
@@ -28,10 +28,10 @@ private theorem keep_claims (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64}
     hn _ hx (NativeRustcVm.inRange_add hj (by have := (pre_cl h).2.1; unfold NoWrap at this; omega)))
 
 private theorem keep_through (h : VerifyBusBalancePre a s0 L m0) {m d : MachineData}
-    (hfr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m)
-    {N : Nat} (hle : 7120 + N ≤ verifyBusBalanceStack)
+    (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m)
+    {N : Nat} (hle : 7168 + N ≤ verifyBusBalanceStack)
     {X : BitVec 64 → Prop}
-    (hf : ∀ q, X q → InRange (base m0 7120) 7120 q ∨ InRange m0.regs.X2.toBitVec busBytes q)
+    (hf : ∀ q, X q → InRange (base m0 7168) 7168 q ∨ InRange m0.regs.X2.toBitVec busBytes q)
     (hk : Kept m.dmem d.dmem)
     (hs : SameOutside m.dmem d.dmem (fun q ↦ InRange (stackBelow m N) N q ∨ X q))
     {s : TState} {cs : Array ColumnClaimW} (hts : TStateAt m.dmem m0.regs.X0.toBitVec a s)
@@ -51,21 +51,21 @@ private theorem share_call (h : VerifyBusBalancePre a s0 L m0)
     (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel)
       (BytecodeSharePre a s) (BytecodeSharePost a s))
     {s : TState} {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (fr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel ∧ retOf st.data = next)
     (I : ClaimInputs m0 L w pt tv beta st.data.dmem)
     (ts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
-    (x0 : st.data.regs.X0.toBitVec = loc m0 6808) (x1 : st.data.regs.X1 = m0.regs.X0)
-    (x2 : st.data.regs.X2.toBitVec = loc m0 2952)
-    (x3 : st.data.regs.X3 = UInt64.ofBitVec (loc m0 3416))
+    (x0 : st.data.regs.X0.toBitVec = loc m0 6856) (x1 : st.data.regs.X1 = m0.regs.X0)
+    (x2 : st.data.regs.X2.toBitVec = loc m0 3000)
+    (x3 : st.data.regs.X3 = UInt64.ofBitVec (loc m0 3464))
     (x4 : st.data.regs.X4 = (min L.logBytecode pt.size).toUInt64)
-    (x5 : st.data.regs.X5.toBitVec = loc m0 5000)
-    (cont : ∀ d, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) d →
-      OptShareAt d.dmem (loc m0 6808) (((bytecodeShare w (bytecodeLow L pt)).run s).map (·.1)) →
+    (x5 : st.data.regs.X5.toBitVec = loc m0 5048)
+    (cont : ∀ d, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) d →
+      OptShareAt d.dmem (loc m0 6856) (((bytecodeShare w (bytecodeLow L pt)).run s).map (·.1)) →
       (∀ x s', (bytecodeShare w (bytecodeLow L pt)).run s = some (x, s') →
-        NativeRustcVm.EWsAt d.dmem (loc m0 5000) x.2.1.toList ∧ TStateAt d.dmem m0.regs.X0.toBitVec a s') →
+        NativeRustcVm.EWsAt d.dmem (loc m0 5048) x.2.1.toList ∧ TStateAt d.dmem m0.regs.X0.toBitVec a s') →
       SameOutside st.data.dmem d.dmem (fun q ↦ InRange (stackBelow st.data bytecodeShareStack)
-        bytecodeShareStack q ∨ InRange (loc m0 6808) 64 q ∨ InRange (loc m0 5000) 1608 q ∨
+        bytecodeShareStack q ∨ InRange (loc m0 6856) 64 q ∨ InRange (loc m0 5048) 1608 q ∨
         InRange m0.regs.X0.toBitVec tstateBytes q) →
       (∀ r, calleeSaved r = true → d.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨d, next⟩) :
@@ -84,8 +84,8 @@ private theorem share_call (h : VerifyBusBalancePre a s0 L m0)
     rw [he]
   have hsl : slice st.data st.data.regs.X3 st.data.regs.X4 = bytecodeLow L pt := by
     rw [x3, x4]; exact claim_slice_prefix I.pointAt hp _
-  refine Fr.callLocal (o := 5000) (n := 1872)
-    (X := fun q ↦ InRange (loc m0 6808) 64 q ∨ InRange (loc m0 5000) 1608 q ∨
+  refine Fr.callLocal (o := 5048) (n := 1872)
+    (X := fun q ↦ InRange (loc m0 6856) 64 q ∨ InRange (loc m0 5048) 1608 q ∨
       InRange m0.regs.X0.toBitVec tstateBytes q)
     fr hS.2.1 le_share keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
     (fun q hq ↦ by
@@ -117,13 +117,13 @@ private theorem share_call (h : VerifyBusBalancePre a s0 L m0)
 private theorem extend_call (h : VerifyBusBalancePre a s0 L m0)
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (fr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel ∧ retOf st.data = next)
-    (x0 : st.data.regs.X0.toBitVec = busPointBuf m0) (x1 : st.data.regs.X1.toBitVec = loc m0 5000)
+    (x0 : st.data.regs.X0.toBitVec = busPointBuf m0) (x1 : st.data.regs.X1.toBitVec = loc m0 5048)
     {bp : Array EW} (x2 : st.data.regs.X2.toNat = bp.size) (hb : bp.size ≤ 67)
-    (hbp : NativeRustcVm.EWsAt st.data.dmem (loc m0 5000) bp.toList)
+    (hbp : NativeRustcVm.EWsAt st.data.dmem (loc m0 5048) bp.toList)
     (hzero : NativeRustcVm.WordAt st.data.dmem (busPointBuf m0) 0)
-    (cont : ∀ d, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) d → d.regs.X0 = 1 →
+    (cont : ∀ d, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) d → d.regs.X0 = 1 →
       NativeRustcVm.BufEWAt d.dmem (busPointBuf m0) 67 bp.toList →
       SameOutside st.data.dmem d.dmem (fun q ↦ InRange (stackBelow st.data bufExtendStack) bufExtendStack q ∨
         InRange (busPointBuf m0) 1616 q) →
@@ -140,7 +140,7 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L m0)
   rw [busBytes_eq] at hmap
   have hbo : (busPointBuf m0).toNat = m0.regs.X2.toBitVec.toNat + 144008 :=
     NativeRustcVm.toNat_add_ofNat (by omega)
-  have hloc := loc_toNat (m0 := m0) hS (o := 5000) (by decide)
+  have hloc := loc_toNat (m0 := m0) hS (o := 5048) (by decide)
   have ho : NativeRustcVm.wordOf st.data.dmem st.data.regs.X0.toBitVec = 0 := by
     rw [x0]; exact NativeRustcVm.wordOf_of_wordAt hzero
   have hap := hb'.2.2.2.2.1
@@ -188,18 +188,18 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L m0)
 private theorem index_call (h : VerifyBusBalancePre a s0 L m0)
     (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (fr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel ∧ retOf st.data = next)
-    {o j : Nat} (ho : 6632 ≤ o) (ho' : o + 24 ≤ 6808)
-    {pt : Array EW} (hp : pt.size ≤ 63) (P : NativeRustcVm.EWsAt st.data.dmem (loc m0 3416) pt.toList)
-    (g : NativeRustcVm.EWAt st.data.dmem (loc m0 6808) gen)
-    (x0 : st.data.regs.X0.toBitVec = loc m0 o) (x1 : st.data.regs.X1.toBitVec = loc m0 6808)
-    (x2 : st.data.regs.X2 = UInt64.ofBitVec (loc m0 3416))
+    {o j : Nat} (ho : 6680 ≤ o) (ho' : o + 24 ≤ 6856)
+    {pt : Array EW} (hp : pt.size ≤ 63) (P : NativeRustcVm.EWsAt st.data.dmem (loc m0 3464) pt.toList)
+    (g : NativeRustcVm.EWAt st.data.dmem (loc m0 6856) gen)
+    (x0 : st.data.regs.X0.toBitVec = loc m0 o) (x1 : st.data.regs.X1.toBitVec = loc m0 6856)
+    (x2 : st.data.regs.X2 = UInt64.ofBitVec (loc m0 3464))
     (x3 : st.data.regs.X3 = (min j pt.size).toUInt64)
-    (cont : ∀ d, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) d →
+    (cont : ∀ d, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) d →
       NativeRustcVm.EWAt d.dmem (loc m0 o) (indexMle (pt.extract 0 j)) →
       SameOutside st.data.dmem d.dmem (fun q ↦ InRange (stackBelow st.data indexMleFromStack)
-        indexMleFromStack q ∨ InRange (loc m0 o) 24 q ∨ InRange (loc m0 6808) 24 q) →
+        indexMleFromStack q ∨ InRange (loc m0 o) 24 q ∨ InRange (loc m0 6856) 24 q) →
       Kept st.data.dmem d.dmem →
       (∀ r, calleeSaved r = true → d.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨d, next⟩) :
@@ -208,9 +208,9 @@ private theorem index_call (h : VerifyBusBalancePre a s0 L m0)
   have hn : (min j pt.size).toUInt64.toNat = min j pt.size :=
     UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
   have e := loc_inOk h fr le_idx (o := o) (n := 24) (by omega)
-  have e' := loc_inOk h fr le_idx (o := 6808) (n := 24) (by decide)
-  refine Fr.callLocal (o := 6632) (n := 200)
-    (X := fun q ↦ InRange (loc m0 o) 24 q ∨ InRange (loc m0 6808) 24 q)
+  have e' := loc_inOk h fr le_idx (o := 6856) (n := 24) (by decide)
+  refine Fr.callLocal (o := 6680) (n := 200)
+    (X := fun q ↦ InRange (loc m0 o) 24 q ∨ InRange (loc m0 6856) 24 q)
     fr hS.2.1 le_idx keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
     (fun q hq ↦ .inr (hq.elim (loc_mono hS ho (by omega) (by decide))
       (loc_mono hS (by decide) (by decide) (by decide)))) hidx hpc ?_
@@ -235,16 +235,16 @@ private theorem index_call (h : VerifyBusBalancePre a s0 L m0)
 
 private theorem block_bus_written {m : MachineData} {S : SState} {q : BitVec 64}
     (h : VerifyBusBalancePre a s0 L m0)
-    (hb : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 7120)) ||
+    (hb : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 7168)) ||
       (w.r == 1 && decide (w.off + w.n ≤ 153560))) = true)
-    (hw : Written (Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)]) S q) :
-    InRange (base m0 7120) 7120 q ∨ InRange m0.regs.X2.toBitVec busBytes q := by
+    (hw : Written (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]) S q) :
+    InRange (base m0 7168) 7168 q ∨ InRange m0.regs.X2.toBitVec busBytes q := by
   obtain ⟨w, hw, b, sz, he, hl, hh⟩ := hw
   have hw' := List.all_eq_true.mp hb w hw
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw'
   rcases hw' with ⟨hr, hle⟩ | ⟨hr, hle⟩
   · rw [hr] at he
-    change some (base m0 7120, 7120) = some (b, sz) at he
+    change some (base m0 7168, 7168) = some (b, sz) at he
     cases he
     exact .inl ((Sym.inRange_iff (base_noWrap (by have := (pre_stack h).2.1; have := N_ge; omega))).2
       (by omega))
@@ -257,10 +257,10 @@ private theorem block_bus_written {m : MachineData} {S : SState} {q : BitVec 64}
 omit [Host] in
 private theorem bus_writeOk [Labels] {m : MachineData} {S : SState}
     (h : VerifyBusBalancePre a s0 L m0)
-    (hb : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 7024)) ||
+    (hb : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 7072)) ||
       (w.r == 1 && decide (w.off + w.n ≤ 153560))) = true) :
-    ∀ w ∈ S.mem, WriteOk (Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)])
-      7120 slots (outs m0) w := by
+    ∀ w ∈ S.mem, WriteOk (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)])
+      7168 slots (outs m0) w := by
   intro w hw
   have he := List.all_eq_true.mp hb w hw
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at he
@@ -294,15 +294,15 @@ private theorem share_write_ew {e : Env} {S : SState} {m : MachineData} {r o n :
     Bus.wordAt_write hm hr (by omega) h1, Bus.wordAt_write hm hr (by omega) h2⟩
 
 private theorem frame_value {m d : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S d)
-    {o s : Nat} (ho : o + 24 ≤ 7120) {x : EW}
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S d)
+    {o s : Nat} (ho : o + 24 ≤ 7168) {x : EW}
     (hx : NativeRustcVm.EWAt m.dmem (loc m0 s) x)
     (h0 : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.load 0 s 8, i))
     (h1 : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (.load 0 (s + 8) 8, i))
     (h2 : ∀ i < 8, findWrite 0 (o + 16 + i) S.mem = some (.load 0 (s + 16) 8, i)) :
     NativeRustcVm.EWAt d.dmem (loc m0 o) x := by
-  have he := share_load_ew (e := Env.ofMachine m ((base m0 7120, 7120) :: rs)) (r := 0) hx
-  have hw := share_write_ew hm (r := 0) (n := 7120) rfl ho h0 h1 h2
+  have he := share_load_ew (e := Env.ofMachine m ((base m0 7168, 7168) :: rs)) (r := 0) hx
+  have hw := share_write_ew hm (r := 0) (n := 7168) rfl ho h0 h1 h2
   simp only [Sym.eval, he.1, he.2.1, he.2.2, UInt64.ofBitVec_toBitVec] at hw
   cases x
   exact hw
@@ -319,10 +319,10 @@ private theorem mask_arg (d : Nat) (hd : d ≤ 30) :
 private theorem kpow_call (h : VerifyBusBalancePre a s0 L m0)
     (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (fr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0.toNat = 2 ^ L.logBytecode - 1)
-    (cont : ∀ d, Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) d →
+    (cont : ∀ d, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) d →
       d.regs.X0 = gpowK (2 ^ L.logBytecode - 1) →
       SameOutside st.data.dmem d.dmem (InRange (stackBelow st.data kpowStack) kpowStack) →
       Kept st.data.dmem d.dmem →
@@ -347,15 +347,15 @@ private theorem same_bus (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64}
 
 omit [Host] in
 private theorem keep_bus_loc [Labels] {m : MachineData} {S : SState} {d : MachineData}
-    (hm : Match (Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)]) S d)
-    (hwf : (Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)]).WF)
+    (hm : Match (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]) S d)
+    (hwf : (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]).WF)
     {o n : Nat} (hon : o + n ≤ 153560)
     (hw : (S.mem.all fun w ↦ (w.r == 1 && (decide (w.off + w.n ≤ o) || decide (o + n ≤ w.off))) ||
-      (w.r == 0 && decide (w.off + w.n ≤ 7120))) = true) :
+      (w.r == 0 && decide (w.off + w.n ≤ 7168))) = true) :
     Same m.dmem d.dmem (off m0.regs.X2.toBitVec o) n := by
   intro i hi
   rw [off, NativeRustcVm.addr_add_add]
-  refine hm.get?_mem0 hwf (not_written hwf (sizes := [7120, 153560]) rfl
+  refine hm.get?_mem0 hwf (not_written hwf (sizes := [7168, 153560]) rfl
     (r := 1) (b := m0.regs.X2.toBitVec) rfl (by omega) fun w hw' ↦ ?_)
   have he := List.all_eq_true.mp hw w hw'
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at he
@@ -366,32 +366,32 @@ private theorem keep_bus_loc [Labels] {m : MachineData} {S : SState} {d : Machin
 private structure ShareReady (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w pt tv mem : Array EW) (beta mf bf share : EW) (bp : Array EW) (bv : EW) (s : TState)
     (m : MachineData) : Prop where
-  fr : Fr m0 7120 verifyBusBalanceStack slots keep (outs m0) m
+  fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m
   hr : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf share bp bv, s)
   ts : TStateAt m.dmem m0.regs.X0.toBitVec a s
   cl : ClaimsWAt m.dmem m0.regs.X3.toBitVec (claimsOf L pt mem mf bf)
   hbp : NativeRustcVm.BufEWAt m.dmem (busPointBuf m0) 67 bp.toList
-  bvAt : NativeRustcVm.EWAt m.dmem (loc m0 6928) bv
+  bvAt : NativeRustcVm.EWAt m.dmem (loc m0 6976) bv
   inputs : ClaimInputs m0 L w pt tv beta m.dmem
   scalars : ClaimScalars m0 mem mf bf m.dmem
-  shareAt : NativeRustcVm.EWAt m.dmem (loc m0 6608) share
+  shareAt : NativeRustcVm.EWAt m.dmem (loc m0 6656) share
   x19 : m.regs.getXReg .X19 = m0.regs.X2
   x20 : m.regs.getXReg .X20 = m0.regs.X1
   x21 : (m.regs.getXReg .X21).toNat = pt.size
-  x22 : (m.regs.getXReg .X22).toBitVec = loc m0 3416
+  x22 : (m.regs.getXReg .X22).toBitVec = loc m0 3464
   x23 : (m.regs.getXReg .X23).toBitVec = off m0.regs.X2.toBitVec 142416
   x25 : (m.regs.getXReg .X25).toNat = min L.logBytecode pt.size
   x26 : (m.regs.getXReg .X26).toNat = min L.logMemory pt.size
   x27 : (m.regs.getXReg .X27).toNat = L.logBytecode
 
 private theorem gen_stored {m d : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {v : Sym}
-    (hm : Match (Env.ofMachine m ((base m0 7120, 7120) :: rs)) S d)
-    (h0 : ∀ i < 8, findWrite 0 (6808+i) S.mem = some (v, i))
-    (h1 : ∀ i < 8, findWrite 0 (6816+i) S.mem = some (.lit 0, i))
-    (h2 : ∀ i < 8, findWrite 0 (6824+i) S.mem = some (.lit 0, i))
-    (hv : v.eval (Env.ofMachine m ((base m0 7120, 7120) :: rs)) = 2#64) :
-    NativeRustcVm.EWAt d.dmem (loc m0 6808) gen := by
-  have hw := share_write_ew hm (r := 0) (o := 6808) (n := 7120) rfl (by decide) h0 h1 h2
+    (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S d)
+    (h0 : ∀ i < 8, findWrite 0 (6856+i) S.mem = some (v, i))
+    (h1 : ∀ i < 8, findWrite 0 (6864+i) S.mem = some (.lit 0, i))
+    (h2 : ∀ i < 8, findWrite 0 (6872+i) S.mem = some (.lit 0, i))
+    (hv : v.eval (Env.ofMachine m ((base m0 7168, 7168) :: rs)) = 2#64) :
+    NativeRustcVm.EWAt d.dmem (loc m0 6856) gen := by
+  have hw := share_write_ew hm (r := 0) (o := 6856) (n := 7168) rfl (by decide) h0 h1 h2
   rw [hv] at hw
   exact hw
 
@@ -408,19 +408,19 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   have hn := (pre_bus h).2.1
   have hlb := (pre_lay h).log_bytecode_le
   have hcl := (pre_cl h).2.1
-  have hframe : (Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)]).WF := by
+  have hframe : (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]).WF := by
     rw [← busBytes_eq]
     exact Bus.wf_frame2 hS N_ge A.fr.kept ⟨(pre_bus h).1, hn⟩ (pre_bus h).2.2.2.2.1
   have hm := match_frameW (n := 153560) hS N_ge rfl A.fr.sp (r := .X19) (congrArg UInt64.toBitVec A.x19)
   refine exec_then (b41_in_code.trans hp.1 (by simp [b41])) run_b41 hframe hm fun u hu pc ↦ ?_
   have uf := Fr.ofBlockW A.fr hm hu hframe rfl rfl nofun rfl N_ge hS.2.1 slots_le (bus_writeOk h (by decide))
   have ui : KeepIv SubshareIv m0 m.dmem u.data.dmem :=
-    keepIv_block hu hframe (sizes := [7120, 153560]) rfl (by decide) (by decide)
+    keepIv_block hu hframe (sizes := [7168, 153560]) rfl (by decide) (by decide)
   have bvU : NativeRustcVm.EWAt u.data.dmem (busPointValue m0) bv := by
-    have he := share_load_ew (e := Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)])
+    have he := share_load_ew (e := Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)])
       (r := 0) A.bvAt
     have hw := share_write_ew hu (r := 1) (o := 145624) (n := 153560) rfl (by decide)
-      (v0 := .load 0 6928 8) (v1 := .load 0 6936 8) (v2 := .load 0 6944 8)
+      (v0 := .load 0 6976 8) (v1 := .load 0 6984 8) (v2 := .load 0 6992 8)
       (by decide) (by decide) (by decide)
     simp only [Sym.eval, he.1, he.2.1, he.2.2, UInt64.ofBitVec_toBitVec] at hw
     cases bv; exact hw
@@ -434,15 +434,15 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   have u24 : u.data.regs.getXReg .X24 = 47472 := UInt64.toBitVec_inj.mp (hu.regs .X24 _ rfl)
   have u28 : u.data.regs.getXReg .X28 = 39560 := UInt64.toBitVec_inj.mp (hu.regs .X28 _ rfl)
   have u29 : u.data.regs.getXReg .X29 = 2 := UInt64.toBitVec_inj.mp (hu.regs .X29 _ rfl)
-  have hwu : ∀ q, Written (Env.ofMachine m [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)])
-      (after b41 busS) q → InRange (base m0 7120) 7120 q ∨ InRange m0.regs.X2.toBitVec busBytes q :=
+  have hwu : ∀ q, Written (Env.ofMachine m [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)])
+      (after b41 busS) q → InRange (base m0 7168) 7168 q ∨ InRange m0.regs.X2.toBitVec busBytes q :=
     fun _ hq ↦ block_bus_written h (by decide) hq
   have tsU := A.ts.frame (hu.kept hframe) (fun q hq ↦ (hwu q hq).elim
     (frame_not_tstate (ctx h)) (bus_not_tsw h)) (hu.sameOutside hframe)
   have clU := keep_claims h A.cl (hu.sameOutside hframe) fun q hq hc ↦ (hwu q hq).elim
     (outs_not_frame h q (.inr (.inr hc))) (fun hb ↦ bus_not_cl h hb hc)
-  refine index_call h hidx uf pc (o := 6632) (j := L.logMemory) (by decide) (by decide)
-    uiP.pt_size uiP.pointAt gU (reg_ptr (x := .X0) 6632 hu rfl) (reg_ptr (x := .X1) 6808 hu rfl)
+  refine index_call h hidx uf pc (o := 6680) (j := L.logMemory) (by decide) (by decide)
+    uiP.pt_size uiP.pointAt gU (reg_ptr (x := .X0) 6680 hu rfl) (reg_ptr (x := .X1) 6856 hu rfl)
     (UInt64.toBitVec_inj.mp ((hu.regs .X2 _ rfl).trans A.x22)) ?_
     fun d df mi hs hk hcs ↦ ?_
   · rw [show u.data.regs.X3 = u.data.regs.getXReg .X3 from rfl, reg_of hu rfl]
@@ -455,8 +455,8 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   have Kd := regsEq_call hcs (L := csL) (by decide)
   have kd : KeepIv SubshareIv m0 u.data.dmem d.dmem :=
     keepIv_call hS uf.sp le_idx hs (by decide) fun j hj hq ↦
-      hq.elim (not_iv hS (o := 6632) (n := 24) (by decide) (by decide) (by decide) j hj)
-        (not_iv hS (o := 6808) (n := 24) (by decide) (by decide) (by decide) j hj)
+      hq.elim (not_iv hS (o := 6680) (n := 24) (by decide) (by decide) (by decide) j hj)
+        (not_iv hS (o := 6856) (n := 24) (by decide) (by decide) (by decide) j hj)
   have tcD := keep_through h uf le_idx (fun _ hq ↦ .inl (hq.elim
     (loc_frame hS (by decide)) (loc_frame hS (by decide)))) hk hs tsU clU
   have sbD {o n : Nat} (ho : o + n ≤ busBytes) :=
@@ -469,25 +469,25 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   have hmD := Bus.match_frame hS N_ge rfl df.sp
   refine exec_then (b42_in_code.trans hp.1 (by simp [b42])) run_b42 wfD hmD fun v hv pcV ↦ ?_
   have vf := Bus.Fr.block df hS.2.1 N_ge hv wfD rfl (by decide) nofun slots_le
-  have kv : KeepIv (SubshareIv ++ [(6632, 6656)]) m0 d.dmem v.data.dmem :=
-    keepIv_block hv wfD (sizes := [7120]) rfl (by decide) (by decide)
+  have kv : KeepIv (SubshareIv ++ [(6680, 6704)]) m0 d.dmem v.data.dmem :=
+    keepIv_block hv wfD (sizes := [7168]) rfl (by decide) (by decide)
   have wsV := Bus.same_of_writes_in hv wfD (r := 0) rfl (base_noWrap (N_ge.trans hS.2.1))
-    (lo := 6808) (hi := 6832) (by decide) (by decide) (by decide)
-  have tvV := tcD.1.frame (hv.kept wfD) (fun _ hq ↦ loc_not_tsw h (o := 6808) (n := 24) (by decide) hq) wsV
-  have clV := keep_claims h tcD.2 wsV fun q hq hc ↦ cl_not_loc h hc (o := 6808) (n := 24) (by decide) hq
+    (lo := 6856) (hi := 6880) (by decide) (by decide) (by decide)
+  have tvV := tcD.1.frame (hv.kept wfD) (fun _ hq ↦ loc_not_tsw h (o := 6856) (n := 24) (by decide) hq) wsV
+  have clV := keep_claims h tcD.2 wsV fun q hq hc ↦ cl_not_loc h hc (o := 6856) (n := 24) (by decide) hq
   have bpV := NativeRustcVm.Layout.BufEWAt.of_same bpD
     (same_bus h (o := 144008) (n := 1616) (by rw [busBytes_eq]; decide) wsV
-      (fun _ hq hb ↦ bus_not_loc h hb (o := 6808) (n := 24) (by decide) hq)) le_rfl
+      (fun _ hq hb ↦ bus_not_loc h hb (o := 6856) (n := 24) (by decide) hq)) le_rfl
   have bvV := NativeRustcVm.Layout.EWAt.of_same bvD
     (same_bus h (o := 145624) (n := 24) (by rw [busBytes_eq]; decide) wsV
-      (fun _ hq hb ↦ bus_not_loc h hb (o := 6808) (n := 24) (by decide) hq)) le_rfl
+      (fun _ hq hb ↦ bus_not_loc h hb (o := 6856) (n := 24) (by decide) hq)) le_rfl
   have gV := gen_stored hv (v := .reg .X29) (by decide) (by decide) (by decide) (by
     simp only [Sym.eval, Env.ofMachine_regs, Kd .X29 (by simp), u29]; rfl)
   have inputV := uiP.of_keep ((kd.trans (kv.mono (ivSub (by decide)))).mono (ivSub (by decide)))
   have Rv : RegsEq [.X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29] d v.data :=
     regsEq_block hv (by decide)
-  refine index_call h hidx vf pcV (o := 6656) (j := L.logBytecode) (by decide) (by decide)
-    inputV.pt_size inputV.pointAt gV (reg_ptr (x := .X0) 6656 hv rfl) (reg_ptr (x := .X1) 6808 hv rfl)
+  refine index_call h hidx vf pcV (o := 6704) (j := L.logBytecode) (by decide) (by decide)
+    inputV.pt_size inputV.pointAt gV (reg_ptr (x := .X0) 6704 hv rfl) (reg_ptr (x := .X1) 6856 hv rfl)
     (UInt64.toBitVec_inj.mp (by
       change (v.data.regs.getXReg .X2).toBitVec = _
       rw [hv.regs .X2 _ rfl]
@@ -502,10 +502,10 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   have re := regsEq_call hcsE (L := csL) (by decide)
   have tcE := keep_through h vf le_idx (fun _ hq ↦ .inl (hq.elim
     (loc_frame hS (by decide)) (loc_frame hS (by decide)))) hkE hsE tvV clV
-  have ke : KeepIv (SubshareIv ++ [(6632, 6656)]) m0 v.data.dmem e.dmem :=
+  have ke : KeepIv (SubshareIv ++ [(6680, 6704)]) m0 v.data.dmem e.dmem :=
     keepIv_call hS vf.sp le_idx hsE (by decide) fun j hj hq ↦
-      hq.elim (not_iv hS (o := 6656) (n := 24) (by decide) (by decide) (by decide) j hj)
-        (not_iv hS (o := 6808) (n := 24) (by decide) (by decide) (by decide) j hj)
+      hq.elim (not_iv hS (o := 6704) (n := 24) (by decide) (by decide) (by decide) j hj)
+        (not_iv hS (o := 6856) (n := 24) (by decide) (by decide) (by decide) j hj)
   have sbE {o n : Nat} (ho : o + n ≤ busBytes) :=
     same_bus h ho hsE fun q hq hb ↦ hq.elim (fun hq ↦ (callee_apart h vf le_idx hq).2.1 (.inr (.inl hb)))
       (fun hq ↦ hq.elim (bus_not_loc h hb (by decide)) (bus_not_loc h hb (by decide)))
@@ -513,9 +513,9 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   have bvE := NativeRustcVm.Layout.EWAt.of_same bvV (sbE (o := 145624) (n := 24) (by rw [busBytes_eq]; decide)) le_rfl
   have ek := ((ui.trans kd).trans (kv.mono (ivSub (by decide)))).trans (ke.mono (ivSub (by decide)))
   have miE := NativeRustcVm.Layout.EWAt.of_same mi ((kv.trans ke).sameIn
-    (lo := 6632) (hi := 6656) (n := 24) (by decide) (by decide) (by decide)) le_rfl
-  have e25 : (e.regs.getXReg .X25).toBitVec = loc m0 6808 := by
-    rw [re .X25 (by simp)]; exact reg_ptr (x := .X25) 6808 hv rfl
+    (lo := 6680) (hi := 6704) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+  have e25 : (e.regs.getXReg .X25).toBitVec = loc m0 6856 := by
+    rw [re .X25 (by simp)]; exact reg_ptr (x := .X25) 6856 hv rfl
   have e27 : (e.regs.getXReg .X27).toNat = L.logBytecode := by
     rw [re .X27 (by simp), Rv .X27 (by simp), Kd .X27 (by simp), Ru .X27 (by simp)]; exact A.x27
   rw [b42_length, b42Length]
@@ -535,7 +535,7 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
     hkY (NativeRustcVm.SameOutside.mono hsY fun _ hq ↦ .inl hq) (hd ▸ tcE.1) (hd ▸ tcE.2)
   have hsbe : stackBelow p.data kpowStack = stackBelow e kpowStack := by
     rw [stackBelow_eq pf.sp (le_kpow.trans hS.2.1), stackBelow_eq ef.sp (le_kpow.trans hS.2.1)]
-  have ky : KeepIv (SubshareIv ++ [(6632, 6680)]) m0 e.dmem y.dmem :=
+  have ky : KeepIv (SubshareIv ++ [(6680, 6728)]) m0 e.dmem y.dmem :=
     keepIv_call hS ef.sp le_kpow (X := fun _ ↦ False)
       (NativeRustcVm.SameOutside.mono hsY' fun _ hq ↦ .inl (hsbe ▸ hq))
       (by decide) (fun _ _ hn ↦ hn.elim)
@@ -548,9 +548,9 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
     NativeRustcVm.Layout.BufEWAt.of_same bpE (sbY (o := 144008) (n := 1616) (by rw [busBytes_eq]; decide)) le_rfl,
     NativeRustcVm.Layout.EWAt.of_same bvE (sbY (o := 145624) (n := 24) (by rw [busBytes_eq]; decide)) le_rfl,
     A.inputs.of_keep (sy.mono (ivSub (by decide))), A.scalars.of_keep (sy.mono (ivSub (by decide))),
-    NativeRustcVm.Layout.EWAt.of_same miE (ky.sameIn (lo := 6632) (hi := 6680) (by decide) (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.EWAt.of_same bi (ky.sameIn (lo := 6632) (hi := 6680) (by decide) (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.EWAt.of_same A.shareAt (sy.sameIn (lo := 6608) (hi := 6632) (by decide) (by decide) (by decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same miE (ky.sameIn (lo := 6680) (hi := 6728) (by decide) (by decide) (by decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same bi (ky.sameIn (lo := 6680) (hi := 6728) (by decide) (by decide) (by decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same A.shareAt (sy.sameIn (lo := 6656) (hi := 6680) (by decide) (by decide) (by decide)) le_rfl,
     y0, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [ry .X19 (by simp), re .X19 (by simp), Rv .X19 (by simp), Kd .X19 (by simp)]; exact u19
   · rw [ry .X20 (by simp), re .X20 (by simp), Rv .X20 (by simp), Kd .X20 (by simp), Ru .X20 (by simp)]; exact A.x20
@@ -562,10 +562,10 @@ private theorem index_phase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L
   · rw [ry .X28 (by simp), re .X28 (by simp), Rv .X28 (by simp), Kd .X28 (by simp)]; exact u28
 
 private theorem share_tag {m : MachineData} {n : UInt64}
-    (hw : NativeRustcVm.WordAt m.dmem (loc m0 6808) n) :
-    (SBool.cmp .eq .W64 (.load 0 6808 8) (.lit 0)).eval (Env.ofMachine m [(base m0 7120, 7120)]) =
+    (hw : NativeRustcVm.WordAt m.dmem (loc m0 6856) n) :
+    (SBool.cmp .eq .W64 (.load 0 6856 8) (.lit 0)).eval (Env.ofMachine m [(base m0 7168, 7168)]) =
       decide (n = 0) := by
-  have hh := Transcript.load_ofMachine (rs := [(base m0 7120, 7120)]) (vs := fun _ ↦ 0) (r := 0) rfl hw
+  have hh := Transcript.load_ofMachine (rs := [(base m0 7168, 7168)]) (vs := fun _ ↦ 0) (r := 0) rfl hw
   simp only [SBool.eval, Sym.eval, hh, CmpOp.apply, Sym.low_W64]
   by_cases hn : n = 0
   · subst n; rfl
@@ -592,16 +592,16 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   refine exec_then (b36_in_code.trans hp.1 (by simp [b36])) run_b36 hwf hm fun u hu pcU ↦ ?_
   have uf := Bus.Fr.block A.fr hS.2.1 N_ge hu hwf rfl (by decide +kernel) nofun slots_le
   have ku : KeepIv (inputIv ++ scalarIv) m0 m.dmem u.data.dmem :=
-    keepIv_block hu hwf (sizes := [7120]) rfl (by decide) (by decide +kernel)
+    keepIv_block hu hwf (sizes := [7168]) rfl (by decide) (by decide +kernel)
   have I := A.inputs.of_keep (ku.mono (ivSub (by decide)))
-  have hwu : ∀ q, Written (Env.ofMachine m [(base m0 7120, 7120)]) (after b36 localS) q →
-      InRange (loc m0 0) 7120 q := fun _ hq ↦ written_loc (by decide +kernel) hq
+  have hwu : ∀ q, Written (Env.ofMachine m [(base m0 7168, 7168)]) (after b36 localS) q →
+      InRange (loc m0 0) 7168 q := fun _ hq ↦ written_loc (by decide +kernel) hq
         (by have := hS.2.1; have := N_ge; omega)
-  have hu' : Match (Env.ofMachine m [(base m0 7120, 7120)]) (after b36 localS) u.data :=
+  have hu' : Match (Env.ofMachine m [(base m0 7168, 7168)]) (after b36 localS) u.data :=
     after_eq run_b36 ▸ hu
-  have tsU := A.ts.frame (hu'.kept hwf) (fun q hq ↦ loc_not_tsw h (o := 0) (n := 7120) (by decide) (hwu q hq))
+  have tsU := A.ts.frame (hu'.kept hwf) (fun q hq ↦ loc_not_tsw h (o := 0) (n := 7168) (by decide) (hwu q hq))
     (hu'.sameOutside hwf)
-  have clU := keep_claims h A.cl (hu'.sameOutside hwf) fun q hq hc ↦ cl_not_loc h hc (o := 0) (n := 7120) (by decide) (hwu q hq)
+  have clU := keep_claims h A.cl (hu'.sameOutside hwf) fun q hq hc ↦ cl_not_loc h hc (o := 0) (n := 7168) (by decide) (hwu q hq)
   have Ru : RegsEq ShareRegs m u.data := regsEq_block hu (by decide)
   have u4 : u.data.regs.X4 = (min L.logBytecode pt.size).toUInt64 := by
     change u.data.regs.getXReg .X4 = _
@@ -610,17 +610,17 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rw [A.x25, UInt64.toNat_ofNat_of_lt']
     have : UInt64.size = 2 ^ 64 := rfl
     omega
-  refine share_call h hbs uf pcU I tsU (reg_ptr (x := .X0) 6808 hu rfl)
-    ((reg_of hu (r := .X1) (r' := .X23) rfl).trans A.x23) (reg_ptr (x := .X2) 2952 hu rfl)
-    (UInt64.toBitVec_inj.mp ((hu.regs .X3 _ rfl).trans A.x22)) u4 (reg_ptr (x := .X5) 5000 hu rfl)
+  refine share_call h hbs uf pcU I tsU (reg_ptr (x := .X0) 6856 hu rfl)
+    ((reg_of hu (r := .X1) (r' := .X23) rfl).trans A.x23) (reg_ptr (x := .X2) 3000 hu rfl)
+    (UInt64.toBitVec_inj.mp ((hu.regs .X3 _ rfl).trans A.x22)) u4 (reg_ptr (x := .X5) 5048 hu rfl)
     fun d df hopt hx hs hcs ↦ ?_
   have Rd : RegsEq ShareRegs m d := Ru.trans (regsEq_call hcs (by decide))
-  have hn : InRange (loc m0 6808) 64 ≤ InRange (loc m0 5000) 1872 := fun _ hq ↦
+  have hn : InRange (loc m0 6856) 64 ≤ InRange (loc m0 5048) 1872 := fun _ hq ↦
     loc_mono hS (by decide) (by decide) (by decide) hq
-  have hn' : InRange (loc m0 5000) 1608 ≤ InRange (loc m0 5000) 1872 := fun _ hq ↦
+  have hn' : InRange (loc m0 5048) 1608 ≤ InRange (loc m0 5048) 1872 := fun _ hq ↦
     loc_mono hS (by decide) (by decide) (by decide) hq
   have kd : KeepIv (inputIv ++ scalarIv) m0 u.data.dmem d.dmem :=
-    keepIv_callT h uf.sp le_share (o := 5000) (n := 1872) (by decide)
+    keepIv_callT h uf.sp le_share (o := 5048) (n := 1872) (by decide)
       (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim Or.inl (fun hq ↦
         hq.elim (fun hq ↦ .inr (.inl (hn _ hq))) (fun hq ↦ hq.elim
           (fun hq ↦ .inr (.inl (hn' _ hq))) (fun hq ↦ .inr (.inr hq))))) (by decide) (by decide)
@@ -640,11 +640,11 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   | some p =>
     obtain ⟨⟨share, bp, bv⟩, s'⟩ := p
     rw [hr] at hopt hx
-    change OptShareAt d.dmem (loc m0 6808) (some (share, bp, bv)) at hopt
+    change OptShareAt d.dmem (loc m0 6856) (some (share, bp, bv)) at hopt
     obtain ⟨tag, shareAt, len, bvAt⟩ := hopt
-    change NativeRustcVm.WordAt d.dmem (off (off (base m0 7120) 6808) 32) bp.size.toUInt64 at len
-    change NativeRustcVm.EWAt d.dmem (off (off (base m0 7120) 6808) 8) share at shareAt
-    change NativeRustcVm.EWAt d.dmem (off (off (base m0 7120) 6808) 40) bv at bvAt
+    change NativeRustcVm.WordAt d.dmem (off (off (base m0 7168) 6856) 32) bp.size.toUInt64 at len
+    change NativeRustcVm.EWAt d.dmem (off (off (base m0 7168) 6856) 8) share at shareAt
+    change NativeRustcVm.EWAt d.dmem (off (off (base m0 7168) 6856) 40) bv at bvAt
     rw [off_off] at len shareAt bvAt
     obtain ⟨ptAt, tsD⟩ := hx _ _ rfl
     have hbpsz : bp.size ≤ 67 := by
@@ -663,51 +663,51 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     have hm8 := Bus.match_frame hS N_ge rfl sf.sp
     refine exec_at (b38_in_code.trans hp.1 (by simp [b38])) run_b38 wf8 hs7 hm8 fun u8 m8 pc8 ↦ ?_
     have f8 := Bus.Fr.block sf hS.2.1 N_ge m8 wf8 rfl (by decide) nofun slots_le
-    have len' : NativeRustcVm.WordAt st.data.dmem (loc m0 6840) bp.size.toUInt64 := by
+    have len' : NativeRustcVm.WordAt st.data.dmem (loc m0 6888) bp.size.toUInt64 := by
       rw [sd]
       exact len
-    have sh8 : NativeRustcVm.EWAt u8.data.dmem (loc m0 6608) share :=
-      frame_value m8 (by decide) (s := 6816) (by
+    have sh8 : NativeRustcVm.EWAt u8.data.dmem (loc m0 6656) share :=
+      frame_value m8 (by decide) (s := 6864) (by
         rw [sd]; exact shareAt) (by decide) (by decide) (by decide)
-    have bv8 : NativeRustcVm.EWAt u8.data.dmem (loc m0 6928) bv :=
-      frame_value m8 (by decide) (s := 6848) (by
+    have bv8 : NativeRustcVm.EWAt u8.data.dmem (loc m0 6976) bv :=
+      frame_value m8 (by decide) (s := 6896) (by
         rw [sd]; exact bvAt) (by decide) (by decide) (by decide)
     have pc8' := pass_cond pc8 (by
-      have he := Transcript.load_ofMachine (rs := [(base m0 7120, 7120)])
+      have he := Transcript.load_ofMachine (rs := [(base m0 7168, 7168)])
         (vs := fun _ ↦ 0) (r := 0) rfl len'
       simp only [SBool.eval, Sym.eval, he, CmpOp.apply, Sym.low_W64, ult_toNat,
         UInt64.toNat_toBitVec, hbpl]
       change (!decide (bp.size < 68)) = false
       rw [decide_eq_true (by omega)]; rfl)
     rw [Nat.add_assoc, b38_next] at pc8'
-    have k8 : KeepIv (inputIv ++ scalarIv ++ [(5000, 6608)]) m0 st.data.dmem u8.data.dmem :=
-      keepIv_block m8 wf8 (sizes := [7120]) rfl (by decide) (by decide)
+    have k8 : KeepIv (inputIv ++ scalarIv ++ [(5048, 6656)]) m0 st.data.dmem u8.data.dmem :=
+      keepIv_block m8 wf8 (sizes := [7168]) rfl (by decide) (by decide)
     have r8 : RegsEq ShareRegs m u8.data := (Rd.trans (regsEq_block sh (by decide))).trans
       (regsEq_block m8 (by decide))
-    have w8 : ∀ q, Written (Env.ofMachine st.data [(base m0 7120, 7120)]) (after b38 localS) q → InRange (loc m0 0) 7120 q :=
+    have w8 : ∀ q, Written (Env.ofMachine st.data [(base m0 7168, 7168)]) (after b38 localS) q → InRange (loc m0 0) 7168 q :=
       fun _ hq ↦ written_loc (by decide) hq (by have := hS.2.1; have := N_ge; omega)
     have ts8 := (sd ▸ tsD).frame (m8.kept wf8) (fun q hq ↦ loc_not_tsw h (by decide) (w8 q hq)) (m8.sameOutside wf8)
     have cl8 := keep_claims h (sd ▸ clD) (m8.sameOutside wf8) fun q hq hc ↦ cl_not_loc h hc (by decide) (w8 q hq)
     have u8x2 : (u8.data.regs.getXReg .X2).toNat = bp.size := by
       rw [reg_ld' m8 rfl len', hbpl]
-    have wf9 : (Env.ofMachine u8.data [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)]).WF := by
+    have wf9 : (Env.ofMachine u8.data [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]).WF := by
       rw [← busBytes_eq]
       exact Bus.wf_frame2 hS N_ge f8.kept ⟨hb.1, hb.2.1⟩ hb.2.2.2.2.1
     have hm9 := match_frameW (n := 153560) hS N_ge rfl f8.sp (r := .X19)
       (congrArg UInt64.toBitVec ((r8 .X19 (by simp)).trans A.x19))
     refine exec_at (b39_in_code.trans hp.1 (by simp [b39])) run_b39 wf9 pc8' hm9 fun u9 m9 pc9 ↦ ?_
     have f9 := Fr.ofBlockW f8 hm9 m9 wf9 rfl rfl nofun rfl N_ge hS.2.1 slots_le (bus_writeOk h (by decide))
-    have k9 : KeepIv (SubshareIv ++ [(5000, 6608), (6928, 6952)]) m0 u8.data.dmem u9.data.dmem :=
-      keepIv_block m9 wf9 (sizes := [7120, 153560]) rfl (by decide) (by decide)
-    have w9 : ∀ q, Written (Env.ofMachine u8.data [(base m0 7120, 7120), (m0.regs.X2.toBitVec, 153560)])
-        (after b39 busS) q → InRange (base m0 7120) 7120 q ∨ InRange m0.regs.X2.toBitVec busBytes q :=
+    have k9 : KeepIv (SubshareIv ++ [(5048, 6656), (6976, 7000)]) m0 u8.data.dmem u9.data.dmem :=
+      keepIv_block m9 wf9 (sizes := [7168, 153560]) rfl (by decide) (by decide)
+    have w9 : ∀ q, Written (Env.ofMachine u8.data [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)])
+        (after b39 busS) q → InRange (base m0 7168) 7168 q ∨ InRange m0.regs.X2.toBitVec busBytes q :=
       fun _ hq ↦ block_bus_written h (by decide) hq
     have ts9 := ts8.frame (m9.kept wf9) (fun q hq ↦ (w9 q hq).elim
       (frame_not_tstate (ctx h)) (bus_not_tsw h)) (m9.sameOutside wf9)
     have cl9 := keep_claims h cl8 (m9.sameOutside wf9) fun q hq hc ↦ (w9 q hq).elim
       (outs_not_frame h q (.inr (.inr hc))) (fun hb ↦ bus_not_cl h hb hc)
     have bp9 := NativeRustcVm.Tables.EWsAt.of_same (sd ▸ ptAt) ((k8.trans (k9.mono (ivSub (by decide)))).sameIn
-      (lo := 5000) (hi := 6608) (n := 1608) (by decide) (by decide) (by decide))
+      (lo := 5048) (hi := 6656) (n := 1608) (by decide) (by decide) (by decide))
       (by rw [Array.length_toList]; exact Nat.mul_le_mul_left 24 hbpsz)
     have z9 : NativeRustcVm.WordAt u9.data.dmem (busPointBuf m0) 0 :=
       Transcript.wordAt_write m9 (r := 1) (o := 144008) (sz := 153560) rfl (by decide) (v := .lit 0) (by decide)
@@ -721,11 +721,11 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     have e9x19 : u9.data.regs.getXReg .X19 = m0.regs.X2 := UInt64.toBitVec_inj.mp (by
       rw [m9.regs .X19 _ rfl, eval_ptr_off rfl]; simp)
     have r9 : RegsEq [.X20, .X21, .X22, .X25, .X26, .X27] u8.data u9.data := regsEq_block m9 (by decide)
-    refine extend_call h hext67 f9 pc9 e9x0 (reg_ptr (x := .X1) 5000 m9 rfl) e9x2 hbpsz bp9 z9
+    refine extend_call h hext67 f9 pc9 e9x0 (reg_ptr (x := .X1) 5048 m9 rfl) e9x2 hbpsz bp9 z9
       fun e ef e0 bpE hsE hkE hcsE ↦ ?_
     have tcE := keep_through h f9 le_ext (fun _ hq ↦ .inr
       (bus_sub hb.2.1 (o := 144008) (n := 1616) (by rw [busBytes_eq]; decide) hq)) hkE hsE ts9 cl9
-    have kE : KeepIv (SubshareIv ++ [(6928, 6952)]) m0 u9.data.dmem e.dmem :=
+    have kE : KeepIv (SubshareIv ++ [(6976, 7000)]) m0 u9.data.dmem e.dmem :=
       keepIv_call hS f9.sp le_ext hsE (by decide) fun j hj hq ↦
         outs_not_frame h _ (.inr (.inl (bus_sub hb.2.1 (o := 144008) (n := 1616) (by rw [busBytes_eq]; decide) hq)))
           (loc_in j (inIv_lt (by decide) hj))
@@ -741,10 +741,10 @@ theorem share_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       (ku.trans (kd.trans ((KeepIv.rfl' sd).trans ((k8.mono (ivSub (by decide))).trans
         (K99.mono (ivSub (by decide))))))).trans (KeepIv.rfl' zd)
     refine at_pc zpc (index_phase hp h hidx hkp ⟨zf, hrun, zd ▸ tcE.1, zd ▸ tcE.2, zd ▸ bpE,
-      zd ▸ NativeRustcVm.Layout.EWAt.of_same bv8 (K99.sameIn (lo := 6928) (hi := 6952)
+      zd ▸ NativeRustcVm.Layout.EWAt.of_same bv8 (K99.sameIn (lo := 6976) (hi := 7000)
         (n := 24) (by decide) (by decide) (by decide)) le_rfl,
       A.inputs.of_keep (K.mono (ivSub (by decide))), A.scalars.of_keep (K.mono (ivSub (by decide))),
-      zd ▸ NativeRustcVm.Layout.EWAt.of_same sh8 (K99.sameIn (lo := 6608) (hi := 6632)
+      zd ▸ NativeRustcVm.Layout.EWAt.of_same sh8 (K99.sameIn (lo := 6656) (hi := 6680)
         (n := 24) (by decide) (by decide) (by decide)) le_rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
         (cont share bp bv s'))
     · rw [Z .X19 (by simp)]; exact e9x19

@@ -25,15 +25,15 @@ structure Sc [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array N
     (xs : Array EW) (c : EW) (s1 : TState) (d : MachineData) : Prop where
   bd : Bd m0 1008 N slots (outs m0) 40 d
   run : (sumcheckPlain (tgt m0) 4 (nR heights)).run s = some ((xs, c), s1)
-  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (cpA m0))
-  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (fpA m0))
+  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (fpA m0))
+  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (ev m0))
   ch : NativeRustcVm.EWsAt d.dmem (off (fb m0) 240) xs.toList
   cl : NativeRustcVm.EWAt d.dmem (off (fb m0) 104) c
   ts : TStateAt d.dmem (tA m0) a s1
   r13 : reg d .r13 = BitVec.ofNat 64 (nR heights)
   rbp : reg d .rbp = tA m0
-  r14 : reg d .r14 = bA m0
-  rbx : reg d .rbx = hA m0
+  rbx : reg d .rbx = bA m0
+  r15 : reg d .r15 = hA m0
   r12 : reg d .r12 = off (fb m0) 96
 
 end
@@ -85,7 +85,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have ht := H.ts.frame (hm1.kept hwf) (fun q hq ↦ (ctx h).stack_not_t (fr_stack h hq)) hso1
   have hdi : reg st1.data .rdi = off (fb m0) 96 := (hm1.regs _ _ di).trans (eval_ptr0 96)
   have hsi : reg st1.data .rsi = tA m0 := (hm1.regs _ _ si).trans H.rbp
-  have hdx : reg st1.data .rdx = reg m0 .r9 := (hm1.regs _ _ dx).trans H.r15
+  have hdx : reg st1.data .rdx = cA m0 := (hm1.regs _ _ dx).trans H.r14
   have hcx : (reg st1.data .rcx).toNat = 4 := congrArg BitVec.toNat (show reg st1.data .rcx = 4#64 from hm1.regs _ _ cx)
   have h8 : reg st1.data .r8 = off (fb m0) 240 := (hm1.regs _ _ r8).trans (eval_ptr0 240)
   have h9 : (reg st1.data .r9).toNat = nR heights := by
@@ -169,7 +169,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have kr : ∀ r ∈ csR, reg st3.data r = reg st1.data r := fun r hr ↦ by
     rw [keeps_reg hm3 k3 hr]
     exact q4.1 r (by simp at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
-  have kd : ∀ r ∈ [Reg64.rbx, .rbp, .r13, .r14], reg st1.data r = reg d r :=
+  have kd : ∀ r ∈ [Reg64.rbx, .rbp, .r13, .r15], reg st1.data r = reg d r :=
     fun r hr ↦ keeps_reg hm1 keeps hr
   cases R with
   | none =>
@@ -195,8 +195,8 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     · rw [hd3]; exact q2 _ _ rfl
     · rw [kr .r13 (by simp), kd .r13 (by simp)]; exact H.r13
     · rw [kr .rbp (by simp), kd .rbp (by simp)]; exact H.rbp
-    · rw [kr .r14 (by simp), kd .r14 (by simp)]; exact H.r14
     · rw [kr .rbx (by simp), kd .rbx (by simp)]; exact H.rbx
+    · rw [kr .r15 (by simp), kd .r15 (by simp)]; exact H.r15
     · rw [kr .r12 (by simp)]; exact (hm1.regs _ _ r12).trans (eval_ptr0 96)
 
 end

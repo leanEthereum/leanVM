@@ -166,7 +166,7 @@ theorem rw_word (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < nTables) :
 
 /-! ## `TABLES` -/
 
-theorem tab_word (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < 30) :
+theorem tab_word (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < 24) :
     wordOf m0.dmem (NativeRustcVmArm.rodataAddr .tables + BitVec.ofNat 64 (8 * i)) =
       NativeRustcVmArm.Tables.TableTerms.tablesWords.getD i 0 := by
   have hb := (h.rodata .tables).1

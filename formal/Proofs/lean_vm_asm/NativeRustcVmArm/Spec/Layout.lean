@@ -3,7 +3,6 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.BuildLayout.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.ColumnKappas.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.CommitStack.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.ConstraintsW.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Evaluate.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.FormBufAddScaled.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.FormBufAddTerm.Names
@@ -41,7 +40,6 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
   `None` past `formCap`.
 - `FormBuf::add_scaled(self, other, weight)` (X0; X1, X2; X3 points to an `EW`): `FormW.addScaled`,
   `None` past `formCap`.
-- `constraints_w(opcode, row, out)` (X0; X1, X2; X3): `constraintsW` at `out`, its count in X0.
 - `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 210`):
   `LayoutW.placement` in X0, X1.
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
@@ -87,8 +85,6 @@ def evaluateStack : Nat := 192 + ewMulStack
 def formBufAddTermStack : Nat := 96
 /-- The stack `FormBuf::add_scaled` uses: its 80-byte frame and either `EW::mul`'s or `add_term`'s. -/
 def formBufAddScaledStack : Nat := 80 + max ewMulStack formBufAddTermStack
-/-- The stack `constraints_w` uses: its 144-byte frame and `EW::mul`'s. -/
-def constraintsWStack : Nat := 144 + ewMulStack
 /-- `LayoutW::placement` uses no stack. -/
 def layoutWPlacementStack : Nat := 0
 /-- The stack `stack_point` uses: its 16-byte frame (`selector_point` uses none). -/
@@ -204,17 +200,6 @@ def FormBufAddScaledPost (f other : FormW) (m m' : MachineData) : Prop :=
   let g := f.addScaled other (ewOf m.dmem m.regs.X3.toBitVec)
   (if g.size ≤ formCap then m'.regs.X0 = 1 ∧ FormBufAt m'.dmem b g else m'.regs.X0 = 0) ∧
     Changes m m' formBufAddScaledStack b formBufBytes ∧ Saved m m'
-
-/-- `constraints_w`'s precondition: the row (X1, X2), the output's two elements at X3. -/
-def ConstraintsWPre (m : MachineData) : Prop :=
-  StackOk m constraintsWStack ∧ SliceOk m m.regs.X1 m.regs.X2 constraintsWStack ∧
-    Readable m m.regs.X3.toBitVec 48 ∧ OffStack m m.regs.X3.toBitVec 48 constraintsWStack
-
-/-- `constraints_w`'s postcondition. -/
-def ConstraintsWPost (m m' : MachineData) : Prop :=
-  let r := constraintsW m.regs.X0.toNat (slice m m.regs.X1 m.regs.X2)
-  m'.regs.X0.toNat = r.size ∧ EWsAt m'.dmem m.regs.X3.toBitVec r.toList ∧
-    Changes m m' constraintsWStack m.regs.X3.toBitVec 48 ∧ Saved m m'
 
 /-! ## Placements -/
 

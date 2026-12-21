@@ -266,7 +266,7 @@ theorem check (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
     rw [d0, d1, d2, d3, d4]
     have a1 := Bus.local_ok hS le_dot (by decide : 120 + 384 ≤ 672) f12.kept f12.sp
     have a0 := Bus.local_ok hS le_dot (by decide : 528 + 24 ≤ 672) f12.kept f12.sp
-    exact ⟨f12.stackOk hS rfl le_dot, a1, ⟨Bus.Fr.readable f12 hw.1, Bus.Fr.offStack f12 hS hw.2 le_dot⟩, a0.1, a0.2⟩
+    exact ⟨f12.stackOk hS rfl le_dot, a1, ⟨Bus.Fr.readable f12 hw.1, Bus.Fr.offStack f12 hS hw.2 le_dot⟩, a0.1, a0.2, by decide⟩
   have ek10 : EWsAt st10.data.dmem (loc m0 120) (eqKernel sp).toList := by rw [hd10, hd9]; exact hpost.2.2
   have szK : (eqKernel sp).size = 16 := by rw [NativeRustcVm.size_eqKernel, hsz]; rfl
   have hW : slice st10.data m0.regs.X2 16 = weights m0 := by

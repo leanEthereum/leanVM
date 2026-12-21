@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmArm.Layout.FormTerms
-public import NativeRustcVmArm.Layout.ConstraintsW
 public import NativeRustcVmArm.Layout.LayoutWPlacement
 public import NativeRustcVmArm.Layout.StackPoint
 public import NativeRustcVmArm.Layout.ColumnKappas
@@ -17,7 +16,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf
 # `layout.rs` on AArch64
 
 The contracts (`NativeRustcVmArm.Spec.Layout`) of rustc's layout functions, met:
-`Layout.FormTerms.formTerms_spec`, `Layout.ConstraintsW.constraintsW_spec`,
+`Layout.FormTerms.formTerms_spec`,
 `Layout.LayoutWPlacement.layoutWPlacement_spec`, `Layout.StackPoint.stackPoint_spec`,
 `Layout.ColumnKappas.columnKappas_spec`, `Layout.InsertionSort.insertionSort_spec`,
 `Layout.ReadAnnouncedSizes.readAnnouncedSizes_spec`, `Layout.StackOffsets.stackOffsets_spec`, and
@@ -30,10 +29,6 @@ three standard axioms.
 /-- info: 'NativeRustcVmArm.Layout.FormTerms.formTerms_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Layout.FormTerms.formTerms_spec
-
-/-- info: 'NativeRustcVmArm.Layout.ConstraintsW.constraintsW_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Layout.ConstraintsW.constraintsW_spec
 
 /-- info: 'NativeRustcVmArm.Layout.LayoutWPlacement.layoutWPlacement_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

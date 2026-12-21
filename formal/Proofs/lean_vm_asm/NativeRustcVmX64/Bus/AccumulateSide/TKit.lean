@@ -152,12 +152,12 @@ variable [Labels]
 
 omit [Labels] in
 /-- `TABLES`' bytes. -/
-theorem tables_len : (NativeRustcVm.Data.Item.bytes .tables).length = 240 := by
+theorem tables_len : (NativeRustcVm.Data.Item.bytes .tables).length = 192 := by
   rw [NativeRustcVmX64.Tables.TableTerms.tables_bytes, NativeRustcVm.Transcript.length_flatMap_wordBytes,
     NativeRustcVmX64.Tables.TableTerms.tablesWords_length]
 
 /-- `TABLES`' word `i`. -/
-theorem tables_word {m : MachineData} {n : Nat} (hr : RodataAt m n) {i : Nat} (hi : i < 30) :
+theorem tables_word {m : MachineData} {n : Nat} (hr : RodataAt m n) {i : Nat} (hi : i < 24) :
     NativeRustcVm.WordAt m.dmem (off (rodataAddr .tables) (8 * i))
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD i 0) := by
   have hb := hr.bytesAt .tables
@@ -172,15 +172,15 @@ theorem tables_word {m : MachineData} {n : Nat} (hr : RodataAt m n) {i : Nat} (h
 theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o < 6)
     {p n : BitVec 64}
     (hp : p = rodataAddr .padding + BitVec.ofNat 64 (24 *
-      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat))
-    (hn : n.toNat = (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat) :
+      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat))
+    (hn : n.toNat = (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat) :
     SliceOk m p n s ∧ slice m p n = (tablesW.getD o default).padding := by
-  let start := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat
-  let len := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat
+  let start := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
+  let len := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
   obtain ⟨hbound, hdata⟩ := padding_read ho
   change start + len < 205 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
-      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 4) 0).toNat := by
+      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by
     decide +kernel
   have hpos : 0 < len := hpositive ⟨o, ho⟩
   change (NativeRustcVm.Data.padding.drop start).take len =

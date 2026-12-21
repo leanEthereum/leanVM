@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Tables.TableTerms.State
 
 The rows (`rowsL_length`, `rowsL_get`), the fold over the first `i + 1` rows from the first `i`
 (`preRun_succ`), one table (`stp_run`), the whole run from the fold over the six rows
-(`run_full`).
+(`R_eq`).
 -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
@@ -40,30 +40,21 @@ theorem preRun_succ (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} (hi 
   rw [foldlM_take_succ _ _ _ hl, StateT.run_bind, rowsL_get hh hf hl]
   rfl
 
-/-- **One table**: its evaluations read, then the sum, the cursor and the entry. -/
-theorem stp_run (c : Nat) (f : EW) (o : Array (Array EW × Array EW)) (t : TableW) (h : Nat)
+/-- **One table**: its evaluations read, then the sum and the entry. -/
+theorem stp_run (f : EW) (o : Array (Array EW × Array EW)) (t : TableW) (h : Nat)
     (fs : Array FormW) (w : EW) (si : TState) :
-    (stp m0 (c, f, o) (t, h, fs, w)).run si = ((readScalars t.width).run si).map fun p ↦
-      ((c + t.nConstraints, f + w * (dot ((cpw m0).extract c (c + t.nConstraints))
-        (constraintsW t.opcode p.1) + dot (fpw m0) (fs.map (·.evaluate p.1))),
+    (stp m0 (f, o) (t, h, fs, w)).run si = ((readScalars t.width).run si).map fun p ↦
+      ((f + w * dot (fpw m0) (fs.map (·.evaluate p.1)),
         o.push ((ptw m0).extract 0 h, p.1)), p.2) := by
   rw [stp, NativeVm.Math.Tables.tableTermsStep_eq, StateT.run_bind]
   cases (readScalars t.width).run si <;> rfl
 
-/-- **The whole run** from the fold over the six rows. -/
-theorem run_full (hh : heights.size = 6) (hf : forms.size = 6) (s : TState) :
-    (tableTerms (cpw m0) (fpw m0) (ptw m0) (tableRows heights forms (wts m0))).run s =
-      (preRun heights forms m0 6 s).map fun p ↦ ((p.1.2.1, p.1.2.2), p.2) := by
-  rw [NativeVm.Math.Tables.tableTerms_eq, StateT.run_bind, preRun,
-    List.take_of_length_le (by rw [rowsL_length hh hf])]
-  unfold rowsL stp
-  cases (List.foldlM (tableTermsStep (cpw m0) (fpw m0) (ptw m0)) (0, 0, #[])
-    (tableRows heights forms (wts m0)).toList).run s <;> rfl
-
-/-- The model's result from the fold over the six rows. -/
+/-- **The model's result** is the fold over the six rows. -/
 theorem R_eq (hh : heights.size = 6) (hf : forms.size = 6) (s : TState) :
-    R heights forms m0 s = (preRun heights forms m0 6 s).map fun p ↦ ((p.1.2.1, p.1.2.2), p.2) :=
-  run_full hh hf s
+    R heights forms m0 s = preRun heights forms m0 6 s := by
+  rw [R, NativeVm.Math.Tables.tableTerms_eq, preRun,
+    List.take_of_length_le (by rw [rowsL_length hh hf])]
+  rfl
 
 /-- A failed prefix: the whole fold fails. -/
 theorem preRun_none (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} {s : TState}

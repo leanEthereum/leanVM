@@ -30,13 +30,13 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
 
 /-- The frame below its return address is in the stack. -/
 theorem fr_stack (h : TableTermsPre a s heights forms m0) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (stackBelow m0 384) 384 q) :
+    (hq : NativeRustcVm.InRange (stackBelow m0 272) 272 q) :
     NativeRustcVm.InRange (stackBelow m0 N) N q :=
   inRange_frame_stack (Pre.stack h).2.1 (Pre.stack h).1 (by rw [N_eq]; omega) hq
 
 /-- **At a call** from the body. -/
 theorem Bd.at0 (h : TableTermsPre a s heights forms m0) {d : MachineData}
-    (hb : Bd m0 384 N slots (outs m0) 0 d) : At m0 384 d :=
+    (hb : Bd m0 272 N slots (outs m0) 0 d) : At m0 272 d :=
   ⟨by rw [hb.rsp_at (by omega)], hb.fr.kept, fun i hi ↦ hb.same _ fun hq ↦ by
     have hin : NativeRustcVm.InRange rcAddr 192 (rcAddr + BitVec.ofNat 64 i) :=
       inRange_off_self hi (by omega)
@@ -46,11 +46,11 @@ theorem Bd.at0 (h : TableTermsPre a s heights forms m0) {d : MachineData}
 
 /-- **A call from the body** changing outputs and its stack. -/
 theorem call_bd (h : TableTermsPre a s heights forms m0) {d d' : MachineData}
-    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hle : 384 + Nc ≤ N) (hs : Saved d d')
+    (hb : Bd m0 272 N slots (outs m0) 0 d) {Nc : Nat} (hle : 272 + Nc ≤ N) (hs : Saved d d')
     (hrsp : rspOf d' = rspOf d + 8#64) {Ro : BitVec 64 → Prop}
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ Ro q ∨ NativeRustcVm.InRange (stackBelow d Nc) Nc q))
-    (hRo : ∀ q, Ro q → outs m0 q) : Bd m0 384 N slots (outs m0) 8 d' :=
+    (hRo : ∀ q, Ro q → outs m0 q) : Bd m0 272 N slots (outs m0) 8 d' :=
   hb.call_apart_at (Pre.stack h) (by rw [N_eq]; omega) (Nat.zero_le _) hs hrsp
     (by simpa using hle) hso (fun q hq ↦ .inl (hRo q hq))
     (fun q hq hf ↦ outs_not_frame h (hRo q hq) hf)
@@ -58,7 +58,7 @@ theorem call_bd (h : TableTermsPre a s heights forms m0) {d d' : MachineData}
 
 /-- The callee's stack is in the function's. -/
 theorem callee_stack (h : TableTermsPre a s heights forms m0) {d : MachineData}
-    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hle : 384 + Nc ≤ N) {q : BitVec 64}
+    (hb : Bd m0 272 N slots (outs m0) 0 d) {Nc : Nat} (hle : 272 + Nc ≤ N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow d Nc) Nc q) :
     NativeRustcVm.InRange (stackBelow m0 N) N q :=
   (hb.callee_in (Pre.stack h) (Nat.zero_le _) (by simpa using hle) hq).1

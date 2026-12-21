@@ -39,7 +39,7 @@ theorem BeforeCounters.keep {m0 L w pt tv mem beta d d'} (h : BeforeCounters m0 
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 theorem scalarGot (h : VerifyBusBalancePre a s0 L m0) {N o n : Nat} {t : MachineData}
-    (hf : St m0 80 t) (hn : 7120 - 80 + N ≤ NN) (ho : o + n ≤ 7120) :
+    (hf : St m0 80 t) (hn : 7168 - 80 + N ≤ NN) (ho : o + n ≤ 7168) :
     GotAt t N [(reg m0 .rdi, tstateBytes), (a.addr, a.size), (loc m0 o, n), (rcAddr, 192)] ["memcpy"] := by
   refine cal_got h hf (by decide) hn (by decide) fun l hl b hb ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -53,7 +53,7 @@ private theorem keepOne (h : VerifyBusBalancePre a s0 L m0) {ivs : List (Nat × 
     (hf : St m0 80 x)
     (hs : NativeRustcVm.SameOutside x.dmem u.dmem
       (fun q ↦ InRange (stackBelow x readScalarStack) readScalarStack q ∨ LocalT m0 272 32 q))
-    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 7120)) = true)
+    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 7168)) = true)
     (hge : ivs.all (fun p ↦ decide (80 ≤ p.1)) = true)
     (hdis : ivs.all (fun p ↦ decide (p.2 ≤ 272) || decide (272 + 32 ≤ p.1)) = true) :
     KeepIv ivs m0 x.dmem u.dmem :=
@@ -70,7 +70,7 @@ private theorem readOne (h : VerifyBusBalancePre a s0 L m0) (hspec : ReadOneSpec
         (fun q ↦ InRange (stackBelow t.data readScalarStack) readScalarStack q ∨ LocalT m0 272 32 q) →
       (∀ r, calleeSaved r = true → reg u r = reg t.data r) →
       Eventually (step1 Host.exe) R ⟨u, next⟩) : Eventually (step1 Host.exe) R t := by
-  have hle : 7120 - 80 + readScalarStack ≤ NN := le_rs
+  have hle : 7168 - 80 + readScalarStack ≤ NN := le_rs
   refine callF h (c := 80) (Nc := readScalarStack) (lo := 272) (len := 32) (by decide) hle (by decide)
     (X := LocalT m0 272 32) (fun _ hx ↦ hx.elim .inr (fun ht ↦ .inl (.inl ht)))
     (hspec s) hf hpc ?_ ?_ fun u hu hq he hk ↦ ?_
@@ -86,9 +86,9 @@ private theorem readOne (h : VerifyBusBalancePre a s0 L m0) (hspec : ReadOneSpec
       (by simpa only [ReadScalarPost, esi] using hq.2.1) he hk
 
 private theorem tagNone {d : MachineData} (h : WordAt d.dmem (loc m0 272) 0) :
-    (tag8 272).eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) = true := by
-  have hw := load1_of_tag (env := frameEnv m0 d 7120 [] (fun _ ↦ 0) 0) (r := 0) (w := 0) (.inl rfl) h
-  change CmpOp.apply .eq .W8 ((frameEnv m0 d 7120 [] (fun _ ↦ 0) 0).load 0 272 1) 0#64 = true
+    (tag8 272).eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = true := by
+  have hw := load1_of_tag (env := frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) (r := 0) (w := 0) (.inl rfl) h
+  change CmpOp.apply .eq .W8 ((frameEnv m0 d 7168 [] (fun _ ↦ 0) 0).load 0 272 1) 0#64 = true
   rw [hw]
   rfl
 
@@ -125,7 +125,7 @@ private theorem firstClaim (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b24Offset)⟩ := by
   have hS := pre_stack h
   have hC := pre_cl h
-  let E := frameEnv m0 d 7120 [(reg m0 .rcx, 8)] (fun _ ↦ 0) (Host.addrOf (k + b24Offset + b24.length)).toBitVec
+  let E := frameEnv m0 d 7168 [(reg m0 .rcx, 8)] (fun _ ↦ 0) (Host.addrOf (k + b24Offset + b24.length)).toBitVec
   have clSize : 8 ≤ claimsBytes := by decide
   have hc8 : NativeRustcVm.NoWrap (reg m0 .rcx) 8 := by
     exact Nat.le_trans (Nat.add_le_add_left clSize _) hC.2.1
@@ -142,7 +142,7 @@ private theorem firstClaim (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
   have hf := fr.blk hS hwf ht (after_eq run_b24 ▸ hm)
     (fun q hq ↦ wr1 hS (after_eq run_b24 ▸ hw) (by decide) (by decide) hc8 hwout hq)
   have hs : NativeRustcVm.SameOutside d.dmem t.data.dmem
-      (fun q ↦ InRange (fb m0) 7120 q ∨ InRange (reg m0 .rcx) 8 q) := by
+      (fun q ↦ InRange (fb m0) 7168 q ∨ InRange (reg m0 .rcx) 8 q) := by
     intro q hq
     refine ht.get?_mem0 hwf fun hw' ↦ hq (written_fb1 hS N_ge ?_ hc8 hw')
     intro w hW

@@ -49,7 +49,7 @@ theorem tableColumnClaims : ∀ ev cs, Spec (label NativeRustcVmX64.Vm.TableColu
 theorem tableTerms : ∀ a s heights forms, Spec (label NativeRustcVmX64.Vm.TableTerms.entryLabel)
     (TableTermsPre a s heights forms) (TableTermsPost a s heights forms) :=
   fun _ _ _ _ ↦ Tables.TableTerms.tableTerms_spec (placed_TableTerms hP) (readScalars hP)
-    (constraintsW hP) (dot hP) (evaluate hP) (bufEW30Extend hP) (ewMul hP)
+    (dot hP) (evaluate hP) (bufEW30Extend hP) (ewMul hP)
 
 theorem tableSumcheck :
     ∀ a s heights bus, Spec (label NativeRustcVmX64.Vm.TableSumcheck.entryLabel) (TableSumcheckPre a s heights bus)

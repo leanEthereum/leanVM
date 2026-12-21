@@ -92,7 +92,7 @@ theorem turnG (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hG' := FormsAt.of_same hG fun _ _ ↦ table_no_store hm' hwf rfl _
   have hcount : e.load 0 64 8 = BitVec.ofNat 64 (16*bl.length) :=
     table_load hs.hd (o := 56) (i := 0) (by decide)
-  have hbl : bl.length ≤ 55 := by rw [← h.sl_size]; exact h.tb.1
+  have hbl : bl.length ≤ 56 := by rw [← h.sl_size]; exact h.tb.1
   have hbr : tableMore.eval e = decide (j+1 ≠ bl.length) := by
     change (!CmpOp.apply .eq .W64 (e.load 0 64 8) (tableNext.eval e)) = _
     rw [hcount,enext]

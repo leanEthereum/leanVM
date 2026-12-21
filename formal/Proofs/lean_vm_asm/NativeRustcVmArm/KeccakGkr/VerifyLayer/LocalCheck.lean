@@ -734,7 +734,8 @@ private theorem dot_call_local (h : VerifyLayerPre a s c m0) {st : MachineState}
     unfold DotPre
     rw [x0]
     exact ⟨(ctx h).stackOk (hb.at_ h) he, scratch_slice h hb he h1 hl hlu hou hu,
-      scratch_slice h hb he h2 hr hlv hov hv, ⟨ho.1, ho.2.1⟩, ho.2.2.2.2.1⟩
+      scratch_slice h hb he h2 hr hlv hov hv, ⟨ho.1, ho.2.1⟩, ho.2.2.2.2.1,
+      by rw [hl, hr]; omega⟩
   refine call_foot h hb he (show 3784 + 24 ≤ localBytes by decide)
     (fun _ hw ↦ Or.inr hw) hDot hpc pre (fun m' hp ↦ ⟨?_, hp.2.2⟩) fun m' hb' hp hg hs ↦ ?_
   · have hs := hp.2.1

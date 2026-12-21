@@ -169,7 +169,7 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
   have hpc5' := (pc_of_cond hpc5).2 (by
     sym_simp
     simp only [Env.ofMachine_regs, ult_toNat, beq_toNat, UInt64.toNat_toBitVec, BitVec.toNat_ofNat, hx22]
-    have ht : m.regs.X0.toNat < 159 := tuples_length ▸ htu
+    have ht : m.regs.X0.toNat < 161 := tuples_length ▸ htu
     simp_all only [Nat.reducePow, Nat.reduceMod, decide_eq_true_eq,
       Bool.and_eq_false_iff, Bool.not_eq_false']; omega)
   refine span hp hpre hpc5' hf5 ((K5 _ (by simp)).trans h19) ?_ ?_ ?_ ?_ next

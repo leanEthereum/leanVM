@@ -9,9 +9,9 @@ public import NativeVm.Math.Tables.Rows
 # `table_sumcheck`: its states and what every step uses (x86-64)
 
 From the entry `m0`: the 1008-byte frame at `fb m0` (`F = 1008`, RSP at offset `40` in the body),
-the outputs (`outs`: the `TState`, the evaluations' entries), the inputs (heights, bus, powers) as
-at the entry in a body (`same_readIn`, `heights_bd`, `bus_bd`), the stack arguments (`arg_word`),
-the context for the callees (`ctx`), a block's environment (`E`) and start (`match_body`), the
+the outputs (`outs`: the `TState`, the evaluations' entries, the target), the inputs (heights, bus,
+powers) as at the entry in a body (`same_readIn`, `heights_bd`, `bus_bd`), the context for the
+callees (`ctx`), a block's environment (`E`) and start (`match_body`), the
 frame's words (`FW`). The precondition's parts by name (`Pre.*`).
 -/
 
@@ -30,16 +30,12 @@ abbrev N : Nat := tableSumcheckStack
 /-- The frame's base. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 1008
 
-/-- The stack arguments' address. -/
-abbrev argA (m0 : MachineData) : BitVec 64 := rspOf m0 + 8#64
-
 abbrev tA (m0 : MachineData) : BitVec 64 := reg m0 .rdi
 abbrev hA (m0 : MachineData) : BitVec 64 := reg m0 .rsi
 abbrev bA (m0 : MachineData) : BitVec 64 := reg m0 .rdx
-abbrev cpA (m0 : MachineData) : BitVec 64 := reg m0 .rcx
-abbrev fpA (m0 : MachineData) : BitVec 64 := reg m0 .r8
-abbrev ev (m0 : MachineData) : BitVec 64 := stackArg m0 0
-abbrev cA (m0 : MachineData) : BitVec 64 := reg m0 .r9
+abbrev fpA (m0 : MachineData) : BitVec 64 := reg m0 .rcx
+abbrev cA (m0 : MachineData) : BitVec 64 := reg m0 .r8
+abbrev ev (m0 : MachineData) : BitVec 64 := reg m0 .r9
 
 /-- The outputs: the `TState`, evaluations, and the mutable claim. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -56,8 +52,7 @@ def tgt (m0 : MachineData) : EW := NativeRustcVm.ewOf m0.dmem (cA m0)
 /-- The model's result. -/
 def res (s : TState) (heights : Array Nat) (bus : BusResultW) (m0 : MachineData) :
     Option (Array (Array EW × Array EW) × TState) :=
-  (tableSumcheck heights bus.forms (arrE m0 (cpA m0) 2) (arrE m0 (fpA m0) 3) bus.point
-    (tgt m0)).run s
+  (tableSumcheck heights bus.forms (arrE m0 (fpA m0) 3) bus.point (tgt m0)).run s
 
 /-- What `table_sumcheck` reaches. -/
 abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
@@ -84,28 +79,23 @@ include h
 theorem stack : StackOk m0 N := h.1
 theorem rc : RcAt m0 N := h.2.1
 theorem tables : TablesAt m0 N := h.2.2.1
-theorem args : ArgsOk m0 1 := h.2.2.2.1
-theorem ts : TStateAt m0.dmem (tA m0) a s := h.2.2.2.2.1
-theorem tok : TStateOk m0 (tA m0) a N := h.2.2.2.2.2.1
-theorem evs : OutOk m0 (tA m0) a (ev m0) tableEvalsBytes N := h.2.2.2.2.2.2.1
-theorem target : OutOk m0 (tA m0) a (cA m0) 24 N := h.2.2.2.2.2.2.2.1
-theorem t_arg : NativeRustcVm.Apart (tA m0) tstateBytes (argA m0) 8 := h.2.2.2.2.2.2.2.2.2.1
-theorem ev_arg : NativeRustcVm.Apart (ev m0) tableEvalsBytes (argA m0) 8 := h.2.2.2.2.2.2.2.2.2.2.1
-theorem c_arg : NativeRustcVm.Apart (cA m0) 24 (argA m0) 8 := h.2.2.2.2.2.2.2.2.2.2.2.1
-theorem rt : RodataApart (tA m0) tstateBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem re : RodataApart (ev m0) tableEvalsBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem rc_claim : RodataApart (cA m0) 24 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem hs : ReadIn m0 (hA m0) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem hts : HeightsAt m0.dmem (hA m0) heights := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem bs : ReadIn m0 (bA m0) busBytes N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem bw : BusWAt m0.dmem (bA m0) bus := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem cp : ReadIn m0 (cpA m0) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem fp : ReadIn m0 (fpA m0) 72 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem ts : TStateAt m0.dmem (tA m0) a s := h.2.2.2.1
+theorem tok : TStateOk m0 (tA m0) a N := h.2.2.2.2.1
+theorem evs : OutOk m0 (tA m0) a (ev m0) tableEvalsBytes N := h.2.2.2.2.2.1
+theorem target : OutOk m0 (tA m0) a (cA m0) 24 N := h.2.2.2.2.2.2.1
+theorem rt : RodataApart (tA m0) tstateBytes := h.2.2.2.2.2.2.2.2.1
+theorem re : RodataApart (ev m0) tableEvalsBytes := h.2.2.2.2.2.2.2.2.2.1
+theorem rc_claim : RodataApart (cA m0) 24 := h.2.2.2.2.2.2.2.2.2.2.1
+theorem hs : ReadIn m0 (hA m0) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.1
+theorem hts : HeightsAt m0.dmem (hA m0) heights := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem bs : ReadIn m0 (bA m0) busBytes N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem bw : BusWAt m0.dmem (bA m0) bus := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem fp : ReadIn m0 (fpA m0) 72 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem got : GotAt m0 N [(tA m0, tstateBytes), (a.addr, a.size), (ev m0, tableEvalsBytes),
-    (argA m0, 8), (hA m0, 48), (bA m0, busBytes), (cpA m0, 48), (fpA m0, 72), (reg m0 .r9, 24),
+    (hA m0, 48), (bA m0, busBytes), (fpA m0, 72), (cA m0, 24),
     (rcAddr, 192), (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy", "memset"] :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 end
 
@@ -159,18 +149,6 @@ theorem stk (h : TableSumcheckPre a s heights bus m0) :
 theorem fb_toNat (h : TableSumcheckPre a s heights bus m0) :
     (fb m0).toNat = (rspOf m0).toNat - 1008 :=
   stackBelow_toNat (by have := spN h; unfold N tableSumcheckStack at this; omega)
-
-theorem argA_toNat (h : TableSumcheckPre a s heights bus m0) :
-    (argA m0).toNat = (rspOf m0).toNat + 8 := by
-  have := (Pre.args h).2
-  exact NativeRustcVm.toNat_add_ofNat (by omega)
-
-theorem args_noWrap (h : TableSumcheckPre a s heights bus m0) :
-    NativeRustcVm.NoWrap (argA m0) 8 := by
-  have := (Pre.args h).2
-  unfold NativeRustcVm.NoWrap
-  rw [argA_toNat h]
-  omega
 
 theorem ev_noWrap (h : TableSumcheckPre a s heights bus m0) :
     NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := (Pre.evs h).2.1
@@ -256,26 +234,6 @@ theorem same_readIn (h : TableSumcheckPre a s heights bus m0) {o : Nat} {d : Mac
     (hr : ReadIn m0 x n N (wsL m0)) : Same m0.dmem d.dmem x n :=
   same_in h hb hr.1.2 hr.2.1 fun _ hq ↦ outs_not_in h hr hq
 
-/-- **The stack arguments** in a body. -/
-theorem args_same (h : TableSumcheckPre a s heights bus m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 1008 N slots (outs m0) o d) : Same m0.dmem d.dmem (argA m0) 8 := by
-  refine same_in h hb (args_noWrap h) ?_ fun q hq hx ↦ ?_
-  · unfold NativeRustcVm.Apart
-    rw [argA_toNat h, stk h]
-    have := spN h
-    omega
-  · rcases hq with hq | hq | hq
-    · exact NativeRustcVm.Apart.not_inRange (Pre.t_arg h) (Pre.ts h).footprint.1.2
-        (args_noWrap h) hq hx
-    · exact NativeRustcVm.Apart.not_inRange (Pre.ev_arg h) (ev_noWrap h) (args_noWrap h) hq hx
-    · exact NativeRustcVm.Apart.not_inRange (Pre.c_arg h) (Pre.target h).2.1 (args_noWrap h) hq hx
-
-/-- The caller’s evaluations pointer is unchanged. -/
-theorem arg_word (h : TableSumcheckPre a s heights bus m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 1008 N slots (outs m0) o d) :
-    (wordOf d.dmem (argA m0)).toBitVec = ev m0 :=
-  congrArg UInt64.toBitVec (NativeRustcVm.wordOf_congr (fun i hi ↦ args_same h hb i hi))
-
 /-- The heights in a body. -/
 theorem heights_bd (h : TableSumcheckPre a s heights bus m0) {o : Nat} {d : MachineData}
     (hb : Bd m0 1008 N slots (outs m0) o d) : HeightsAt d.dmem (hA m0) heights := by
@@ -293,14 +251,6 @@ theorem frame_ap (h : TableSumcheckPre a s heights bus m0) {x : BitVec 64} {n : 
     (hx : NativeRustcVm.Apart x n (stackBelow m0 N) (N + 8)) :
     NativeRustcVm.Apart (stackBelow m0 1008) (1008 + 8) x n :=
   Apart.symm' (apart_frame hx (spN h) (by unfold N tableSumcheckStack; omega))
-
-theorem frame_args (h : TableSumcheckPre a s heights bus m0) :
-    NativeRustcVm.Apart (stackBelow m0 1008) (1008 + 8) (argA m0) 8 := by
-  unfold NativeRustcVm.Apart
-  rw [argA_toNat h, fb_toNat h]
-  have := spN h
-  unfold N tableSumcheckStack at this
-  omega
 
 theorem wf_nil (h : TableSumcheckPre a s heights bus m0) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} : (E m0 d [] ret).WF :=

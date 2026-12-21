@@ -17,7 +17,7 @@ structure SideRegs (m0 m : MachineData) (pt : Array EW) : Prop where
   bus : m.regs.getXReg .X19 = m0.regs.X2
   layout : m.regs.getXReg .X20 = m0.regs.X1
   count : (m.regs.getXReg .X21).toNat = pt.size
-  point : (m.regs.getXReg .X22).toBitVec = loc m0 3416
+  point : (m.regs.getXReg .X22).toBitVec = loc m0 3464
   buf : (m.regs.getXReg .X23).toBitVec = off m0.regs.X2.toBitVec 142416
 
 end
@@ -29,9 +29,9 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : M
 theorem match_side (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
     {known : List (XReg × Sym)}
     (hr : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (sideEnv m0 m)) known) :
-    Match (sideEnv m0 m) (init [(7120,true),(153560,false)] (.ptr 0 0) known) m :=
+    Match (sideEnv m0 m) (init [(7168,true),(153560,false)] (.ptr 0 0) known) m :=
   match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned (pre_stack h) N_ge rfl, rfl, nofun, trivial⟩
-    (by change m.regs.SP.toBitVec = base m0 7120 + 0#64; rw [BitVec.add_zero]; exact hf.sp)
+    (by change m.regs.SP.toBitVec = base m0 7168 + 0#64; rw [BitVec.add_zero]; exact hf.sp)
     hr trivial trivial trivial
 
 omit [Labels] in
@@ -49,7 +49,7 @@ theorem regs_saved {m m' : MachineData} (h : Saved m m') : RegsEq sideRegs m m' 
 theorem read_word {m : MachineData} {o : Nat} {v : UInt64}
     (hw : NativeRustcVm.WordAt m.dmem (loc m0 o) v) :
     (Sym.load 0 o 8).eval (sideEnv m0 m) = v.toBitVec :=
-  Transcript.load_ofMachine (b := base m0 7120) (n := 7120) rfl hw
+  Transcript.load_ofMachine (b := base m0 7168) (n := 7168) rfl hw
 
 theorem read_ptr {m : MachineData} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (sideEnv m0 m) = (UInt64.ofBitVec (loc m0 o)).toBitVec :=
@@ -91,7 +91,7 @@ theorem copy_ew {m m' : MachineData} {S : SState} {r : Nat} {b : BitVec 64} {siz
 
 theorem write_arg {m m' : MachineData} {S : SState} {xs : List (Nat × Sym)}
     (hm : Match (sideEnv m0 m) S m') (hf : Body m0 m') (hw : WordValues S 0 xs)
-    {o : Nat} {v : Sym} (hv : (o,v) ∈ xs) (ho : o+8 ≤ 7120) :
+    {o : Nat} {v : Sym} (hv : (o,v) ∈ xs) (ho : o+8 ≤ 7168) :
     stackArg m' o = UInt64.ofBitVec (v.eval (sideEnv m0 m)) :=
   stackArg_of hf.sp (Transcript.wordAt_write hm (r := 0) rfl ho (hw.get hv))
 
@@ -121,37 +121,37 @@ omit [Labels] in
 theorem ClaimInputs.sideKeep {d d' : Mem 64} {w pt tv : Array EW} {beta : EW}
     (h : ClaimInputs m0 L w pt tv beta d) (hk : KeepIv sharedIv m0 d d') : ClaimInputs m0 L w pt tv beta d' := by
   have hp := h.pt_size
-  refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn (lo := 96) (hi := 2952) (by decide) (by decide) (by decide)),
-    BusLayoutWAt.of_same h.pull (hk.sameIn (lo := 96) (hi := 2952) (by decide) (by decide) (by decide)),
-    BusLayoutWAt.of_same h.count (hk.sameIn (lo := 96) (hi := 2952) (by decide) (by decide) (by decide)),
+  refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn (lo := 96) (hi := 3000) (by decide) (by decide) (by decide)),
+    BusLayoutWAt.of_same h.pull (hk.sameIn (lo := 96) (hi := 3000) (by decide) (by decide) (by decide)),
+    BusLayoutWAt.of_same h.count (hk.sameIn (lo := 96) (hi := 3000) (by decide) (by decide) (by decide)),
     ?_, h.w_size, ?_, ?_, h.tv_size, ?_, hp⟩
   · exact NativeRustcVm.Tables.EWsAt.of_same h.weights
-      (hk.sameIn (lo := 2952) (hi := 5000) (n := 384) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 3000) (hi := 5048) (n := 384) (by decide) (by decide) (by decide))
       (by rw [Array.length_toList, h.w_size])
   · exact NativeRustcVm.Layout.EWAt.of_same h.betaAt
-      (hk.sameIn (lo := 6952) (hi := 7024) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (hk.sameIn (lo := 7000) (hi := 7072) (n := 24) (by decide) (by decide) (by decide)) le_rfl
   · exact NativeRustcVm.Tables.EWsAt.of_same h.tvAt
-      (hk.sameIn (lo := 2952) (hi := 5000) (n := 72) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 3000) (hi := 5048) (n := 72) (by decide) (by decide) (by decide))
       (by rw [Array.length_toList, h.tv_size])
   · exact NativeRustcVm.Tables.EWsAt.of_same h.pointAt
-      (hk.sameIn (lo := 2952) (hi := 5000) (n := 1512) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 3000) (hi := 5048) (n := 1512) (by decide) (by decide) (by decide))
       (by rw [Array.length_toList]; omega)
 
 omit [Labels] in
 theorem ClaimScalars.sideKeep {d d' : Mem 64} {mem : Array EW} {mf bf : EW}
     (h : ClaimScalars m0 mem mf bf d) (hk : KeepIv sharedIv m0 d d') : ClaimScalars m0 mem mf bf d' := by
   refine ⟨NativeRustcVm.Tables.EWsAt.of_same h.memAt
-    (hk.sameIn (lo := 2952) (hi := 5000) (n := 72) (by decide) (by decide) (by decide))
+    (hk.sameIn (lo := 3000) (hi := 5048) (n := 72) (by decide) (by decide) (by decide))
     (by rw [Array.length_toList, h.mem_size]), h.mem_size, ?_, ?_⟩
   · exact NativeRustcVm.Layout.EWAt.of_same h.mfAt
-      (hk.sameIn (lo := 6952) (hi := 7024) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (hk.sameIn (lo := 7000) (hi := 7072) (n := 24) (by decide) (by decide) (by decide)) le_rfl
   · exact NativeRustcVm.Layout.EWAt.of_same h.bfAt
-      (hk.sameIn (lo := 6952) (hi := 7024) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (hk.sameIn (lo := 7000) (hi := 7072) (n := 24) (by decide) (by decide) (by decide)) le_rfl
 
 omit [Labels] in
 theorem tv_at {m : MachineData} {w pt tv : Array EW} {beta : EW}
     (I : ClaimInputs m0 L w pt tv beta m.dmem) {i : Nat} (hi : i < 3) :
-    NativeRustcVm.EWAt m.dmem (loc m0 (3336+24*i)) (tv.getD i 0) := by
+    NativeRustcVm.EWAt m.dmem (loc m0 (3384+24*i)) (tv.getD i 0) := by
   have hi' : i < tv.size := I.tv_size ▸ hi
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi', Option.getD_some]
   have e := NativeRustcVm.ewsAt_iff.mp I.tvAt i (by simp [hi'])

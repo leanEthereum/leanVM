@@ -8,11 +8,9 @@ public import Spec.Verifier.Lib
 /-!
 # Phase 4's pure steps: the model's are the statement's
 
-Through `EW.toE`: a table's constraints (`constraintsW_toSpec`: `JUMP`'s are `jumpConstraints`, the
-others none, for each of the six tables of `tables`, the columns read by the same
-`columnIndexByName` on both sides, nothing evaluated), the constraint count (`nConstraints_eq`), the
-tables' weights at the point (`tableWeights_toSpec`) and the column claims of the tables'
-evaluations (`tableColumnClaims_filterMap_toSpec`), after dropping virtual claims with no placement.
+Through `EW.toE`: the tables' weights at the point (`tableWeights_toSpec`) and the column claims of
+the tables' evaluations (`tableColumnClaims_filterMap_toSpec`), after dropping virtual claims with
+no placement.
 -/
 
 @[expose] public section
@@ -24,19 +22,6 @@ open NativeVm.Equiv LeanVM.Parameters LeanVM.Protocol
 /-- An option read through `EW.toE`, a missing one `0`. -/
 theorem toE_optionGetD (o : Option EW) : (o.getD 0).toE = (o.map EW.toE).getD 0 := by
   cases o <;> simp
-
-/-- The constraints of a table of the statement. -/
-theorem constraintsW_toSpec {t : Verifier.Table} (ht : t ∈ Verifier.tables) (row : Array EW) :
-    (constraintsW t.opcode row).toList.map EW.toE = t.constraints (row.toList.map EW.toE) := by
-  simp only [Verifier.tables, List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [constraintsW, Verifier.jumpConstraints, toE_optionGetD, Verifier.opXor, Verifier.opMul,
-      Verifier.opSet, Verifier.opDeref, Verifier.opJump, Verifier.opKeccak]
-
-/-- The tables' constraint count. -/
-theorem nConstraints_eq :
-    (tablesW.map (·.nConstraints)).sum = (Verifier.tables.map Verifier.Table.nConstraints).sum := by
-  rw [← Array.sum_toList]; simp [tablesW_toList, TableW.ofTable, Function.comp_def]
 
 /-- `tableWeights`. -/
 theorem tableWeights_toSpec (heights : Array ℕ) (eq point : Array EW) :

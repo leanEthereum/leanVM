@@ -2,7 +2,6 @@ module
 
 public import NativeRustcVmX64.Tables.TableTerms.SumStep
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW30Extend.Names
-public import Bridge.NativeRustcVmX64.Code.Vm.ConstraintsW.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Dot.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Evaluate.Names
@@ -12,11 +11,11 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TableTerms.Names
 /-!
 # `table_terms` meets its contract (x86-64)
 
-`entry` (`b0`), then for each of the six tables: its evaluations (`read_step`, `b1` to `b3`),
-the constraints' dot product (`cons_step`, `b4`, `b5`), the three form evaluations and their
-weighted contribution (`eval_forms`, `weight_step`, `b6` to `b10`), its point (`point_step`,
-`b11`, `b12`), and the running sum (`sum_step`, `b13`). The exits return `Some` after the sixth
-row, or `None` if the transcript rejected an evaluation.
+`entry` (`b0`), then for each of the six tables: its evaluations (`read_step`, `b1` to `b3`), the
+three form evaluations (`eval_forms`, `b4` to `b6`), their dot product with the form powers and
+its product with the table's weight (`weight_step`, `b7`, `b8`), its point (`point_step`, `b9`,
+`b10`), and the running sum (`sum_step`, `b11`). The exits return `Some` after the sixth row, or
+`None` if the transcript rejected an evaluation.
 -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
@@ -32,7 +31,6 @@ variable [Host] {k : Nat}
 /-- **`table_terms` meets its contract.** -/
 theorem tableTerms_spec (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hcw : Spec (Labels.label NativeRustcVmX64.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost)
     (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
@@ -53,13 +51,12 @@ theorem tableTerms_spec (hp : Placed code k)
     | succ n ih =>
       intro i acc si d hn hi H
       refine read_step hp h hh hf hrs hi H fun xs s' d1 R1 ↦ ?_
-      refine cons_step hp h hcw hdot hi R1 fun d2 C2 ↦ ?_
-      refine eval_forms hp h hev hi C2 (NativeRustcVm.Sumcheck.readScalars_size R1.rs) fun d3 C3 ↦ ?_
-      refine weight_step hp h hdot hmul hi C3 fun d4 W4 ↦ ?_
-      refine point_step hp h hext hi W4 fun d5 P5 ↦ ?_
-      refine sum_step hp h hh hf hi R1.run R1.cur R1.rs P5 fun acc' d6 H6 ↦
-        ⟨fun hlt ↦ ih (i + 1) acc' s' d6 (by omega) hlt H6,
-          fun heq ↦ exit_some hp h hh hf (heq ▸ H6)⟩
+      refine eval_forms hp h hev hi R1 fun d2 F2 ↦ ?_
+      refine weight_step hp h hdot hmul hi F2 fun d3 W3 ↦ ?_
+      refine point_step hp h hext hi W3 fun d4 P4 ↦ ?_
+      refine sum_step hp h hh hf hi R1.run R1.rs P4 fun acc' d5 H5 ↦
+        ⟨fun hlt ↦ ih (i + 1) acc' s' d5 (by omega) hlt H5,
+          fun heq ↦ exit_some hp h hh hf (heq ▸ H5)⟩
   exact loop 6 0 _ _ d rfl (by omega) H
 
 end

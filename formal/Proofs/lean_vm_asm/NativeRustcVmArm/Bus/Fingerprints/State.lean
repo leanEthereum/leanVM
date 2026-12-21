@@ -159,7 +159,7 @@ theorem state (hp : Placed code k) (h : Pre m0) (hd : DotSpec)
     change (st3.data.regs.getXReg .X0).toBitVec = _
     rw [Bus.mov_reg hm3 (r := .X0) (r' := .X0) rfl, kx .X0 rfl rfl rfl, out, NativeRustcVm.addr_add_zero]
     rfl
-  exact dotOut h hd f3 ha (by decide) (by decide) hbuf rfl e0 (by decide) pc3
+  exact dotOut h hd f3 ha (by decide) (by decide) (by decide) hbuf rfl e0 (by decide) pc3
     (fun m f ans cs _ ↦ cont m f (hr.call cs) ans)
 
 end

@@ -28,12 +28,9 @@ end
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 (after b0 entryS)
+sym_block run_b1 := exec b1 loopS
 sym_block run_b2 := exec b2 loopS
-sym_block run_b3 := exec b3 loopS
-sym_block run_b4 := exec b4 loopS
-sym_block run_b5 := exec b5 loopS
-sym_block run_b6 := exec b6 exitS
+sym_block run_b3 := exec b3 exitS
 
 public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
@@ -43,11 +40,11 @@ public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
 
 public theorem scratch_before_slots : ∀ p ∈ slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by decide +kernel
 
-public theorem exit_facts : Field.restores savedSlots used (after b6 exitS) = true ∧
-    (∀ w ∈ (after b6 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
-    (∀ j < 8, findWrite 1 j (after b6 exitS).mem = some (.reg .X23, j)) ∧
-    (∀ j < 8, findWrite 1 (8 + j) (after b6 exitS).mem = some (.reg .X24, j)) ∧
-    (∀ j < 8, findWrite 1 (16 + j) (after b6 exitS).mem = some (.reg .X25, j)) := by
+public theorem exit_facts : Field.restores savedSlots used (after b3 exitS) = true ∧
+    (∀ w ∈ (after b3 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
+    (∀ j < 8, findWrite 1 j (after b3 exitS).mem = some (.reg .X22, j)) ∧
+    (∀ j < 8, findWrite 1 (8 + j) (after b3 exitS).mem = some (.reg .X23, j)) ∧
+    (∀ j < 8, findWrite 1 (16 + j) (after b3 exitS).mem = some (.reg .X24, j)) := by
   decide +kernel
 
 end NativeRustcVmArm.Arrays.Dot

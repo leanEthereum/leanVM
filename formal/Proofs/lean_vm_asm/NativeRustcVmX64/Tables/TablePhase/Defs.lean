@@ -9,9 +9,9 @@ public import NativeRustcVm.Tables.Same
 /-!
 # `table_phase`'s frame (x86-64)
 
-The frame (`Bus.Gkr.Fr`, `F = 240`) with the outputs the `TState` (RDI) and the evaluations (RCX,
+The frame (`Bus.Gkr.Fr`, `F = 176`) with the outputs the `TState` (RDI) and the evaluations (RCX,
 `outs`). A callee entered with RSP at the frame's offset `c` uses `Nc` bytes below it,
-`240 - c + Nc ≤ tablePhaseStack`: an input for it (`readIn_call`), the read-only data
+`176 - c + Nc ≤ tablePhaseStack`: an input for it (`readIn_call`), the read-only data
 (`rodata_call`); an input kept (`same_in`); the `TState` kept across changes apart from it
 (`tstate_keep`).
 -/
@@ -39,15 +39,15 @@ def wsOf (m0 : MachineData) : List NativeRustcVm.Region :=
   [⟨reg m0 .rdi, tstateBytes⟩, ⟨reg m0 .rcx, tableEvalsBytes⟩]
 
 /-- The frame. -/
-abbrev St (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Fr m0 240 N slots (outs m0) o d
+abbrev St (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Fr m0 176 N slots (outs m0) o d
 
 end
 
 public section
 
-theorem N_ge : 240 ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 240 := by decide
-theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 192 ≤ p.1 ∧ p.1 + 8 ≤ 240 := by decide
+theorem N_ge : 176 ≤ N := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by decide
+theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 128 ≤ p.1 ∧ p.1 + 8 ≤ 176 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 section
@@ -74,10 +74,10 @@ theorem ctx (h : TablePhasePre a s L bus m0) {F : Nat} (hF : F ≤ N) : Ctx m0 (
 
 /-- The outputs are apart from the frame. -/
 theorem outs_not_frame (h : TablePhasePre a s L bus m0) {q : BitVec 64} (hq : outs m0 q) :
-    ¬NativeRustcVm.InRange (stackBelow m0 240) (240 + 8) q := by
+    ¬NativeRustcVm.InRange (stackBelow m0 176) (176 + 8) q := by
   have p := pre_parts h
   have c := ctx h N_ge
-  have hfr : NativeRustcVm.NoWrap (stackBelow m0 240) (240 + 8) := c.noWrap_frame
+  have hfr : NativeRustcVm.NoWrap (stackBelow m0 176) (176 + 8) := c.noWrap_frame
   rcases hq with hq | hq
   · exact NativeRustcVm.Apart.not_inRange
       (apart_frame p.2.2.2.2.1.1 c.spN N_ge) p.2.2.2.1.footprint.1.2 hfr hq
@@ -107,11 +107,11 @@ theorem same_in (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr
 
 /-- At a call from the frame's offset `o`. -/
 theorem at_call (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)
-    (ho : o ≤ 240) : At m0 (240 - o) d :=
+    (ho : o ≤ 176) : At m0 (176 - o) d :=
   fr.at_ (ctx h N_ge) ho (fun _ hq ↦ outs_not_rc h hq)
 
 theorem got_call (h : TablePhasePre a s L bus m0) {o Nc : Nat} {d : MachineData}
-    (fr : St m0 o d) (ho : o ≤ 240) (hle : 240 - o + Nc ≤ N)
+    (fr : St m0 o d) (ho : o ≤ 176) (hle : 176 - o + Nc ≤ N)
     {areas : List (BitVec 64 × Nat)} {symbols : List Label}
     (hsub : symbols.Sublist (["memcpy", "memset"] : List Label))
     (ha : ∀ l ∈ symbols, ∀ b ∈ areas, Apart (gotAddr l) 8 b.1 b.2) :
@@ -139,11 +139,11 @@ theorem got_call (h : TablePhasePre a s L bus m0) {o Nc : Nat} {d : MachineData}
 
 /-- **An input for a callee** at the frame's offset `c`. -/
 theorem readIn_call (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)
-    (ho : o ≤ 240) {Nc : Nat} (hle : 240 - o + Nc ≤ N) {x : BitVec 64} {n : Nat}
+    (ho : o ≤ 176) {Nc : Nat} (hle : 176 - o + Nc ≤ N) {x : BitVec 64} {n : Nat}
     (hx : ReadIn m0 x n N (wsOf m0)) : ReadIn d x n Nc (wsOf m0) := by
   have hat := at_call h fr ho
   exact ⟨⟨Mapped.keeps hx.1.1 fr.frame.kept, hx.1.2⟩,
-    (ctx h (F := 240 - o) (by omega)).apart hat hle hx.2.1, hx.2.2⟩
+    (ctx h (F := 176 - o) (by omega)).apart hat hle hx.2.1, hx.2.2⟩
 
 /-- **The `TState` kept** where the memory changed apart from it and its area. -/
 theorem tstate_keep (h : TablePhasePre a s L bus m0) {d d' : DataMem} {R : BitVec 64 → Prop}
@@ -161,7 +161,7 @@ theorem tstate_keep (h : TablePhasePre a s L bus m0) {d d' : DataMem} {R : BitVe
 
 /-- **The read-only data** for a callee at the frame's offset `o`. -/
 theorem rodata_call (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)
-    (ho : o ≤ 240) {Nc : Nat} (hle : 240 - o + Nc ≤ N) : RodataAt d Nc := by
+    (ho : o ≤ 176) {Nc : Nat} (hle : 176 - o + Nc ≤ N) : RodataAt d Nc := by
   have p := pre_parts h
   have c := ctx h N_ge
   have hat := at_call h fr ho

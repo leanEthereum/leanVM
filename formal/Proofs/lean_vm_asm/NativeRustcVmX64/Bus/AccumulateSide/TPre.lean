@@ -46,9 +46,9 @@ def TV (_h : Pre L rows bl Fm SL m0) (j : Nat) : Nat → UInt64
   | 23 => (onesT SL (ptA m0) (j + 1)).c2
   | 27 => (bkA L rows bl j).owner.toUInt64
   | 29 => (fmA L rows bl m0 j).size.toUInt64
-  | 31 => twA (5 * (bkA L rows bl j).owner + 3)
-  | 32 => twA (5 * (bkA L rows bl j).owner + 4)
-  | 33 => .ofBitVec (rodataAddr .padding + BitVec.ofNat 64 (24 * (twA (5 * (bkA L rows bl j).owner + 3)).toNat))
+  | 31 => twA (4 * (bkA L rows bl j).owner + 2)
+  | 32 => twA (4 * (bkA L rows bl j).owner + 3)
+  | 33 => .ofBitVec (rodataAddr .padding + BitVec.ofNat 64 (24 * (twA (4 * (bkA L rows bl j).owner + 2)).toNat))
   | _ => 0
 
 def DTableCore : List (Sym × Nat) :=

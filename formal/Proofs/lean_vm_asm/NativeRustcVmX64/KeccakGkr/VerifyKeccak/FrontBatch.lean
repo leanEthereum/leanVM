@@ -633,7 +633,7 @@ theorem dot_batch {st : MachineState} {env : Env} {next : Int64} {w : Array EW} 
       ⟨localOk g hi (hi'.trans (by decide)) (by decide), Apart.symm' hd'.2⟩,
       within_apart hd'.1 ⟨(wordEqWithin g.outer).1.trans hQa.1, hQa.2.trans (wordEqWithin g.outer).2⟩
         (Apart.symm' (Areas.apart_stack hA scratch_mem)),
-      within_apart hd'.1 hQb (Areas.stack_read hA hvr)⟩
+      within_apart hd'.1 hQb (Areas.stack_read hA hvr), by simpa using hn⟩
   have hX : slice st.data (reg st.data .rsi) (reg st.data .rdx) = batchSlice w j n := by
     rw [hs]
     exact readSlice (hl.trans (batchSlice_size ..).symm) (sliceData hw (by omega))

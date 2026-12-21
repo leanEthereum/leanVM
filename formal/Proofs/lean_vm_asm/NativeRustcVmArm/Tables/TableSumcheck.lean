@@ -40,14 +40,14 @@ theorem tableSumcheck_spec (hp : Placed code k)
   rw [show Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.TableSumcheck.entryOffset) NativeRustcVmArm.Vm.TableSumcheck.entry_at]
   have hpre' := hpre
   obtain ⟨hS, hrc, -, hts0, htok, -, -, -, -, -, hH, -⟩ := hpre'
-  have cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1024 :=
+  have cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1008 :=
     Bus.Gkr.ctx_of hS hrc hts0 htok N_ge rfl
   have hn30 : heights.foldl max 0 ≤ 30 := foldl_max_le heights (hH.1.trans nTables_eq_six) hH.2.1
-  refine start hp hms hpre fun m hfr hx h26 hts hcp ↦ ?_
-  refine sum hp hsc hpre rfl hn30 hfr hx h26 hts hcp fun m3 xs c s1 hfr3 rg3 hr hts3 hsz hel hcl ↦ ?_
+  refine start hp hms hpre fun m hfr hx h25 hts hcp ↦ ?_
+  refine sum hp hsc hpre rfl hn30 hfr hx h25 hts hcp fun m3 xs c s1 hfr3 rg3 hr hts3 hsz hel hcl ↦ ?_
   have hlen : xs.toList.length = heights.foldl max 0 := by simp [hsz]
-  have hres : res s heights bus m0 = ((tableTerms (arrE m0 m0.regs.X3 2) (arrE m0 m0.regs.X4 3)
-      xs.reverse (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run
+  have hres : res s heights bus m0 = ((tableTerms (arrE m0 m0.regs.X3 3) xs.reverse
+      (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run
         s1).bind fun q ↦ if q.1.1 == c then some (q.1.2, q.2) else none := by
     rw [res, tableSumcheck_run, hr]; rfl
   refine rev hp hS cx hn30 hlen (fun m' hR ↦ weights hp hw hpre hn30 hsz hR fun m2 hW ↦

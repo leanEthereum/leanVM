@@ -49,7 +49,7 @@ private abbrev Post (m : MachineData) (st : MachineState) :=
 variable [Host] {k : Nat}
 
 private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState}
-    (hpre : DotPre m) (hpc : st.pc = Host.addrOf (k + b6Offset))
+    (hpre : DotPre m) (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hb : Body m 96 dotStack slots (out m) 24 st.data)
     (ho : WordAt st.data.dmem (fb m + 16#64) (UInt64.ofBitVec (out m)))
     (hacc : sumRegs st.data = acc m (cnt m)) : Eventually (step1 Host.exe) (Post m) st := by
@@ -65,9 +65,9 @@ private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState
     change e.load 0 16 8 = out m + BitVec.ofInt 64 0
     rw [load_word (env := e) (r := 0) (o := 16) ho, UInt64.toBitVec_ofBitVec]
     simp
-  have hPlaced : (storeResult ++ returnResult).IsInfixAt Host.prog (k + b6Offset) := by
+  have hPlaced : (storeResult ++ returnResult).IsInfixAt Host.prog (k + b3Offset) := by
     rw [storeResult, returnResult, List.take_append_drop]
-    exact b6_in_code.trans hp.1 (by simp [b6])
+    exact b3_in_code.trans hp.1 (by simp [b3])
   obtain ⟨hst, hrt⟩ := hPlaced.append
   refine exec_at hst run_store hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hregs, hw⟩ := after_eq run_store ▸ store_keeps
@@ -92,19 +92,19 @@ private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState
 private theorem step (hp : Placed code k)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {st : MachineState} (hpre : DotPre m)
-    (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : Inv m i st.data) :
+    (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Inv m i st.data) :
     Eventually (step1 Host.exe) (fun s ↦ Post m s ∨
-      (s.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s.data)) st := by
-  obtain ⟨hS, hL, hR, hO, hLA, hRA⟩ := hpre
+      (s.pc = Host.addrOf (k + b1Offset) ∧ Inv m (i + 1) s.data)) st := by
+  obtain ⟨hS, hL, hR, hO, hLA, hRA, hpos⟩ := hpre
   have hF : 96 + ewMulStack ≤ dotStack := Nat.le_refl _
   have h96 : 96 ≤ dotStack := by omega
   have hiL : i < (reg m .rdx).toNat := Nat.lt_of_lt_of_le hI.lt (Nat.min_le_left _ _)
   have hiR : i < (reg m .r8).toNat := Nat.lt_of_lt_of_le hI.lt (Nat.min_le_right _ _)
-  have hwf := hI.body.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b3Offset)).toBitVec) hS h96
-  have hm := hI.body.mid_match (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b3Offset)).toBitVec)
-  refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf (fun _ _ ↦ rfl) hpc hm
+  have hwf := hI.body.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b2Offset)).toBitVec) hS h96
+  have hm := hI.body.mid_match (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b2Offset)).toBitVec)
+  refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hwf (fun _ _ ↦ rfl) hpc hm
     fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hk, hsp, hw⟩ := after_eq run_b2 ▸ b2_call
+  obtain ⟨hk, hsp, hw⟩ := after_eq run_b1 ▸ b1_call
   have hdst : reg st1.data .rdi = fb m + 24#64 := hm1.regs .rdi (.ptr 0 24) rfl
   have hleft : reg st1.data .rsi = ptr (left m) i := (hm1.regs .rsi (.reg .r12) rfl).trans hI.r12
   have hright : reg st1.data .rdx = ptr (right m) i := (hm1.regs .rdx (.reg .r14) rfl).trans hI.r14
@@ -141,8 +141,8 @@ private theorem step (hp : Placed code k)
   · have hret : rspOf st1.data = fb m := by
       change st1.data.regs.get64 .rsp = _
       rw [hm1.regs .rsp _ hsp]; simp [Sym.eval]
-    have e2 (r : Reg64) (hs : calleeSaved r = true) (hr : (after b2 (midS 96)).reg r = some (.reg r)) :
-        reg st2.data r = reg st.data r := (hsv2.1 r hs).trans (hm1.regs r (.reg r) (after_eq run_b2 ▸ hr))
+    have e2 (r : Reg64) (hs : calleeSaved r = true) (hr : (after b1 (midS 96)).reg r = some (.reg r)) :
+        reg st2.data r = reg st.data r := (hsv2.1 r hs).trans (hm1.regs r (.reg r) (after_eq run_b1 ▸ hr))
     rw [hdst, hprodArg] at hprod2
     have ho2 : WordAt st2.data.dmem (fb m + 16#64) (UInt64.ofBitVec (out m)) := by
       refine wordAt_congr hI.outPtr fun j hj ↦ ?_
@@ -170,10 +170,10 @@ private theorem step (hp : Placed code k)
     rw [ewOf_loads (env := e2f) (r := 0) (off := 24)] at hprod
     have hm2 := hb2.mid_match (ret := 0) (vars := fun _ ↦ 0)
     have hwf2 := hb2.wf (ret := 0) (vars := fun _ ↦ 0) hS h96
-    refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf2 (by intro l h; cases h) hpc2 hm2
+    refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf2 (by intro l h; cases h) hpc2 hm2
       fun st3 hm3 hpc3 ↦ ?_
-    have hb3 := hb2.of_block hm2 hm3 hwf2 rfl (after_eq run_b3 ▸ b3_keeps).1
-    have hdm3 := hm3.dmem_eq hwf2 (after_eq run_b3 ▸ b3_keeps).2
+    have hb3 := hb2.of_block hm2 hm3 hwf2 rfl (after_eq run_b2 ▸ b2_keeps).1
+    have hdm3 := hm3.dmem_eq hwf2 (after_eq run_b2 ▸ b2_keeps).2
     have hacc : sumRegs st3.data = acc m (i + 1) := by
       change ewArg (st3.data.regs.get64 .rbp) (st3.data.regs.get64 .rbx) (st3.data.regs.get64 .r13) = _
       rw [hm3.regs .rbp _ rfl, hm3.regs .rbx _ rfl, hm3.regs .r13 _ rfl]
@@ -191,13 +191,13 @@ private theorem step (hp : Placed code k)
       rw [show cnt m - i = cnt m - (i + 1) + 1 by have := hI.lt; omega, BitVec.ofNat_add]
       exact BitVec.add_sub_cancel _ _
     have hcnt : cnt m < 2 ^ 64 := lt_of_le_of_lt (Nat.min_le_left _ _) (reg m .rdx).isLt
-    simp only [PcOk, b3_length] at hpc3
+    simp only [PcOk, b2_length] at hpc3
     rw [eval_not, eval_cmp_eq, show (Sym.bin .sub .W64 (.reg .r15) (.lit 1)).eval e2f =
         reg st2.data .r15 - 1#64 by simp [Sym.eval, BinOp.apply, e2f, frameEnv], eval_lit,
       e2 .r15 rfl rfl, hI.remaining, hrem, ofNat_beq (by omega) (by decide)] at hpc3
     obtain ⟨hT, hNo⟩ := pc_cond hpc3
     by_cases hmore : i + 1 < cnt m
-    · refine .done _ (Or.inr ⟨(hT (by simp; omega)).trans (hp.label label_3_at),
+    · refine .done _ (Or.inr ⟨(hT (by simp; omega)).trans (hp.label label_1_at),
         hb3, hdm3 ▸ ho2, hmore, ?_, ?_, ?_, hacc⟩)
       · change st3.data.regs.get64 .r15 = _
         rw [hm3.regs .r15 _ rfl]
@@ -207,18 +207,10 @@ private theorem step (hp : Placed code k)
           using hm3.regs .r12 _ rfl
       · simpa only [eval_reg, eval_lit, eval_add, Env.ofMachine_regs, e2 .r14 rfl rfl, hI.r14, hnext]
           using hm3.regs .r14 _ rfl
-    · refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4 (Env.wf_nil _)
-        (by intro l h; cases h) (hNo (by simp; omega)) (match_nil _) fun st4 hm4 hpc4 ↦ ?_
-      have hkeep : keepsAll (init []) (after b4 (init [])) (freeRegs slots) = true := by decide +kernel
-      have hb4 := hb3.of_block (match_nil _) hm4 (Env.wf_nil _) rfl (after_eq run_b4 ▸ hkeep)
-      have hdm4 := hm4.dmem_eq (Env.wf_nil _) rfl
-      have hd : st4.data.dmem = st2.data.dmem := hdm4.trans hdm3
-      have ha4 : sumRegs st4.data = acc m (cnt m) := by
-        change ewArg (st4.data.regs.get64 .rbp) (st4.data.regs.get64 .rbx) (st4.data.regs.get64 .r13) = _
-        rw [hm4.regs .rbp _ rfl, hm4.regs .rbx _ rfl, hm4.regs .r13 _ rfl]
-        exact hacc.trans (congrArg (acc m) (by have := hI.lt; omega))
-      exact (finish hp ⟨hS, hL, hR, hO, hLA, hRA⟩ (hpc4.trans (hp.label label_4_at))
-        hb4 (by rw [hd]; exact ho2) ha4).mono fun _ h ↦ Or.inl h
+    · have hpc4 : st3.pc = Host.addrOf (k + b3Offset) := by
+        rw [hNo (by simp; omega)]; rfl
+      exact (finish hp ⟨hS, hL, hR, hO, hLA, hRA, hpos⟩ hpc4 hb3 (hdm3 ▸ ho2)
+        (hacc.trans (congrArg (acc m) (by have := hI.lt; omega)))).mono fun _ h ↦ Or.inl h
 
 /-- `dot` computes the dot product of the common prefix of the two cubic slices. -/
 public theorem dot_spec (hp : Placed code k)
@@ -232,52 +224,32 @@ public theorem dot_spec (hp : Placed code k)
   have hm : Match (frameEnv m m 96) entryS m := match_frame
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf (by intro l h; cases h) hm
     fun st1 hm1 hpc1 ↦ ?_
-  simp only [PcOk, b0_length] at hpc1
-  rw [eval_test, eval_min] at hpc1
-  have hc : cnt m < 2 ^ 64 := lt_of_le_of_lt (Nat.min_le_left _ _) (reg m .rdx).isLt
-  change st1.pc = (if (BitVec.ofNat 64 (cnt m) == BitVec.ofNat 64 0) = true then
-    Labels.label label_1 else Host.addrOf (k + b1Offset)) at hpc1
-  rw [ofNat_beq hc (by decide)] at hpc1
-  obtain ⟨hT, hNo⟩ := pc_cond hpc1
-  by_cases hz : cnt m = 0
-  · refine exec_at (b5_in_code.trans hp.1 (by simp [b5])) (exec_after run_b0 run_b5) hwf
-      (by intro l h; cases h) ((hT (decide_eq_true hz)).trans (hp.label label_1_at)) hm1
-      fun st2 hm2 hpc2 ↦ ?_
-    obtain ⟨hw, hregs, hmem, hsp⟩ := after_eq run_b5 ▸ b5_entry
-    have hptr := wordAt_of_write hm2 (r := 0) (o := 16) rfl (by decide)
-      (show ∀ i < 8, findWrite 0 (16 + i) _ = some (.reg .rdi, i) by decide +kernel)
-    refine finish hp hpre hpc2 (Body.of_entry hS hF hm2 hsp hw hregs hmem) hptr ?_
-    change ewArg (st2.data.regs.get64 .rbp) (st2.data.regs.get64 .rbx) (st2.data.regs.get64 .r13) = _
-    rw [hm2.regs .rbp _ rfl, hm2.regs .rbx _ rfl, hm2.regs .r13 _ rfl, hz]
-    rfl
-  · refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) (exec_after run_b0 run_b1) hwf
-      (by intro l h; cases h) (hNo (fun h ↦ hz (of_decide_eq_true h))) hm1 fun st2 hm2 hpc2 ↦ ?_
-    obtain ⟨hw, hregs, hmem, hsp⟩ := after_eq run_b1 ▸ b1_entry
-    have hptr := wordAt_of_write hm2 (r := 0) (o := 16) rfl (by decide)
-      (show ∀ i < 8, findWrite 0 (16 + i) _ = some (.reg .rdi, i) by decide +kernel)
-    have hI : Inv m 0 st2.data := by
-      refine ⟨Body.of_entry hS hF hm2 hsp hw hregs hmem, hptr, Nat.pos_of_ne_zero hz, ?_, ?_, ?_, ?_⟩
-      · rw [Nat.sub_zero]
-        change st2.data.regs.get64 .r15 = _
-        rw [hm2.regs .r15 _ rfl, eval_min]
-        rfl
-      · change st2.data.regs.get64 .r12 = _
-        rw [hm2.regs .r12 _ rfl]
-        change left m = left m + BitVec.ofNat 64 0
-        rw [add_ofNat_zero]
-      · change st2.data.regs.get64 .r14 = _
-        rw [hm2.regs .r14 _ rfl]
-        change right m = right m + BitVec.ofNat 64 0
-        rw [add_ofNat_zero]
-      · change ewArg (st2.data.regs.get64 .rbp) (st2.data.regs.get64 .rbx) (st2.data.regs.get64 .r13) = _
-        rw [hm2.regs .rbp _ rfl, hm2.regs .rbx _ rfl, hm2.regs .r13 _ rfl]; rfl
-    refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ∃ i, cnt m - i = n ∧ Inv m i st.data)
-      (fun n st ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨by
-        simpa only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by decide] using hpc2,
-        0, rfl, hI⟩
-    refine (step hp hmul hpre hpc hI).mono fun s h ↦ ?_
-    rcases h with h | ⟨hpc', hI'⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨cnt m - (i + 1), by have := hI'.lt; omega, hpc', i + 1, rfl, hI'⟩
+  obtain ⟨hw, hregs, hmem, hsp⟩ := after_eq run_b0 ▸ b0_entry
+  have hptr := wordAt_of_write hm1 (r := 0) (o := 16) rfl (by decide)
+    (show ∀ i < 8, findWrite 0 (16 + i) _ = some (.reg .rdi, i) by decide +kernel)
+  have hI : Inv m 0 st1.data := by
+    refine ⟨Body.of_entry hS hF hm1 hsp hw hregs hmem, hptr, hpre.2.2.2.2.2.2, ?_, ?_, ?_, ?_⟩
+    · rw [Nat.sub_zero]
+      change st1.data.regs.get64 .r15 = _
+      rw [hm1.regs .r15 _ rfl, eval_min]
+      rfl
+    · change st1.data.regs.get64 .r12 = _
+      rw [hm1.regs .r12 _ rfl]
+      change left m = left m + BitVec.ofNat 64 0
+      rw [add_ofNat_zero]
+    · change st1.data.regs.get64 .r14 = _
+      rw [hm1.regs .r14 _ rfl]
+      change right m = right m + BitVec.ofNat 64 0
+      rw [add_ofNat_zero]
+    · change ewArg (st1.data.regs.get64 .rbp) (st1.data.regs.get64 .rbx) (st1.data.regs.get64 .r13) = _
+      rw [hm1.regs .rbp _ rfl, hm1.regs .rbx _ rfl, hm1.regs .r13 _ rfl]; rfl
+  refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ ∃ i, cnt m - i = n ∧ Inv m i st.data)
+    (fun n st ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨by
+      simpa only [PcOk, Nat.add_assoc, show entryOffset + b0.length = b1Offset by decide] using hpc1,
+      0, rfl, hI⟩
+  refine (step hp hmul hpre hpc hI).mono fun s h ↦ ?_
+  rcases h with h | ⟨hpc', hI'⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨cnt m - (i + 1), by have := hI'.lt; omega, hpc', i + 1, rfl, hI'⟩
 
 end NativeRustcVmX64.Arrays.Dot

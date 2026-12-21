@@ -1,7 +1,6 @@
 module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW30Extend.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.ConstraintsW.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Dot.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Evaluate.Names
@@ -14,10 +13,9 @@ public import NativeRustcVmArm.Tables.TableTerms.Loop
 # `table_terms` meets its contract
 
 `entry` (`b0`: the prologue, the arguments saved, the loop head before table `0`), `loop` (`b1` to
-`b13` for each of the six tables: read the evaluations, evaluate constraints and forms,
-multiply their sum by the weight, copy the point, and update the accumulator; a failed read
-leaves with `None`, `b15`), the
-exit (`b14`: `Some` of the sum; `b16`: the epilogue).
+`b11` for each of the six tables: read the evaluations, evaluate and dot the forms, multiply their
+sum by the weight, copy the point, and update the running sum; a failed read leaves with `None`,
+`b13`), the exit (`b12`: `Some` of the sum; `b14`: the epilogue).
 -/
 
 namespace NativeRustcVmArm.Tables.TableTerms
@@ -32,7 +30,6 @@ variable [Host] {k : Nat}
 /-- **`table_terms` meets its contract.** -/
 theorem tableTerms_spec (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hcw : Spec (Labels.label NativeRustcVmArm.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost)
     (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
@@ -47,7 +44,7 @@ theorem tableTerms_spec (hp : Placed code k)
   have hf : forms.size = 6 := by
     simpa only [nTables, NativeVm.Math.Tables.tablesW_size] using (Pre.fms h).size
   exact entry hp h fun m H ↦
-    loop hp h hh hf ⟨hrs, hcw, hdot, hev, hext, hmul⟩ 5 0 rfl _ _ m H
+    loop hp h hh hf ⟨hrs, hdot, hev, hext, hmul⟩ 5 0 rfl _ _ m H
 
 end
 

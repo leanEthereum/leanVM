@@ -197,7 +197,8 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   have r1541 : reg st41.data .r15 = slotA m0 344 := (keepReg hm40 hsv40 (r40 (.r15, .reg .r15) (by simp)) rfl).trans r1540
   have r41 := check_ok41.2.2
   refine local_call hst hb41 hdotSt (infix_of b41_in_code (by simp [b41]) hp) pc41
-    (after_eq check_run41 ▸ check_run41) check_ok41 (check_dot_spec hdot (x.inputsRow inst claim) x.sl) (by decide) v41 ?_ ?_
+    (after_eq check_run41 ▸ check_run41) check_ok41 (check_dot_spec hdot (x.inputsRow inst claim) x.sl (by
+      rw [NativeVm.Math.Keccak.slotRow_size, hR.out.2.1]; decide)) (by decide) v41 ?_ ?_
   · intro mc mm hbc hk
     have hs := k41.trans hk
     exact binary_pre hst hbc hdotSt (by decide) (args.rowI.keep hst hs) (args.slices.keep hst hs)
@@ -247,7 +248,9 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   -- The committed row already includes the input windows.
   have r44 := check_ok44.2.2
   refine local_call hst hb44 hdotSt (infix_of b44_in_code (by simp [b44]) hp) pc44
-    (after_eq check_run44 ▸ check_run44) check_ok44 (check_dot_spec hdot (x.windowed inst first iw) x.sl) (by decide) v44 ?_ ?_
+    (after_eq check_run44 ▸ check_run44) check_ok44 (check_dot_spec hdot (x.windowed inst first iw) x.sl (by
+      rw [OpenData.windowed, NativeRustcVm.KeccakGkr.addInputWindows_size,
+        NativeVm.Math.Keccak.slotRow_size, hR.out.2.1]; decide)) (by decide) v44 ?_ ?_
   · intro mc mm hbc hk
     have hs := k44.trans hk
     exact binary_pre hst hbc hdotSt (by decide) (args.rowC.keep hst hs) (args.slices.keep hst hs)

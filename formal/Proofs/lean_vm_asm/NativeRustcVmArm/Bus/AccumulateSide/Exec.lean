@@ -16,7 +16,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.AccumulateSide
 abbrev frameBytes : Nat := 368
 abbrev argsBytes : Nat := 64
 
-def s0 : SState := init [(432, true), (952, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
+def s0 : SState := init [(432, true), (968, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
 def sF : SState := init [(368, true)] (.ptr 0 0)
 def sA : SState := init [(432, true)] (.ptr 0 0)
 def sW : SState := init [(368, true), (48, false)] (.ptr 0 0) [(.X23, .ptr 1 0)]
@@ -32,12 +32,12 @@ def s10 : SState :=
   init [(368, true), (48, false), (72, false)] (.ptr 0 0)
     [(.X23, .ptr 1 0), (.X27, .ptr 2 0)]
 
-def sL : SState := init [(368, true), (952, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def sL : SState := init [(368, true), (968, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 def sP : SState := init [(368, true), (16, false)] (.ptr 0 0) [(.X25, .ptr 1 8)]
 def sB : SState := init [(368, true), (16, false)] (.ptr 0 0) [(.X21, .ptr 1 8)]
 
 def sT : SState :=
-  init [(368, true), (240, false), (8, false)] (.ptr 0 0) [(.X24, .ptr 2 0)]
+  init [(368, true), (192, false), (8, false)] (.ptr 0 0) [(.X24, .ptr 2 0)]
     [(NativeRustcVmArm.Vm.Symbols.rodata10Label, 1)] [(.reg .X21, 6)]
 
 def sQ : SState :=
@@ -67,7 +67,7 @@ theorem b4_split : b4 = b4a ++ b4b := by decide +kernel
 theorem b10_split : b10 = b10a ++ b10b := by decide +kernel
 theorem b36_split : b36 = b36a ++ b36b ++ b36c := by decide +kernel
 
-def s0a : SState := init [(368, true), (952, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
+def s0a : SState := init [(368, true), (968, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
 def sBeta : SState := init [(368, true), (24, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 def sFp : SState := init [(368, true), (24, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
 def s4b : SState := init [(368, true), (48, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]

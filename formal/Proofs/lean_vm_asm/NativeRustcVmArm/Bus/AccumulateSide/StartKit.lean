@@ -181,7 +181,7 @@ theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Na
     (h : Pre L rows bl Fm SL m0) (hk : Kept m0.dmem m.dmem) :
     (Env.ofMachine m (fwRegions m0)).WF := by
   have hr := (h.inputOk (m0.regs.X7.toBitVec, busLayoutBytes) (by simp [inputs])).1
-  have hw : busLayoutBytes = 952 := rfl
+  have hw : busLayoutBytes = 968 := rfl
   have hn := hr.1.2
   change m0.regs.X7.toBitVec.toNat + busLayoutBytes ≤ 2 ^ 64 at hn
   rw [hw] at hn
@@ -230,7 +230,7 @@ theorem frameworkWords [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array
   obtain ⟨hs, hi, hsw, hiw⟩ := fw_p h hj
   have hj' : j < 3 := Nat.lt_of_lt_of_le hj (fw_le h)
   have hp : (m0.regs.X7.toBitVec, busLayoutBytes) ∈ inputs m0 bl.length := by simp [inputs]
-  have ww (o : Nat) (ho : 16 + o + 8 ≤ 952) :
+  have ww (o : Nat) (ho : 16 + o + 8 ≤ 968) :
       ((Sym.load 1 o 8).eval (Env.ofMachine m (fwRegions m0))).toNat =
       (NativeRustcVm.wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 + o))).toNat := by
     change ((Env.ofMachine m (fwRegions m0)).load 1 o 8).toNat = _

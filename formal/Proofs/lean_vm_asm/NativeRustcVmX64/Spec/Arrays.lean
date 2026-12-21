@@ -118,11 +118,12 @@ def ProdEPost (m m' : MachineData) : Prop :=
   EWAt m'.dmem (reg m .rdi) (prodE (slice m (reg m .rsi) (reg m .rdx))) ∧
     Changes m m' prodEStack (reg m .rdi) 24 ∧ Saved m m'
 
-/-- `dot`'s precondition. -/
+/-- `dot`'s precondition: neither slice empty (rustc's code reads at least one element). -/
 def DotPre (m : MachineData) : Prop :=
   StackOk m dotStack ∧ SliceOk m (reg m .rsi) (reg m .rdx) dotStack ∧
     SliceOk m (reg m .rcx) (reg m .r8) dotStack ∧ EWResultOk m dotStack ∧
-    EWResultApart m (reg m .rsi) (reg m .rdx) ∧ EWResultApart m (reg m .rcx) (reg m .r8)
+    EWResultApart m (reg m .rsi) (reg m .rdx) ∧ EWResultApart m (reg m .rcx) (reg m .r8) ∧
+    0 < min (reg m .rdx).toNat (reg m .r8).toNat
 
 /-- `dot`'s postcondition. -/
 def DotPost (m m' : MachineData) : Prop :=

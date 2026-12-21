@@ -27,7 +27,7 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
     (hc : t.pc = Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel ∧ retOf t.data = next)
     (hts : TStateAt t.data.dmem (reg m0 .rdi) a s) (hxs : ClaimsWAt t.data.dmem (reg m0 .rcx) xs)
     (hcap : xs.size < claimCap) (hpt : EWsAt t.data.dmem (loc m0 2320) pt.toList) (hp : pt.size ≤ 63)
-    (hj : j ≤ 30) (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7120) (hv : EWAt t.data.dmem (loc m0 o) v)
+    (hj : j ≤ 30) (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7168) (hv : EWAt t.data.dmem (loc m0 o) v)
     (edi : reg t.data .rdi = reg m0 .rcx) (esi : (reg t.data .rsi).toNat = id)
     (edx : reg t.data .rdx = loc m0 2320) (ecx : reg t.data .rcx = (min j pt.size).toUInt64.toBitVec)
     (e8 : reg t.data .r8 = loc m0 o) {R : MachineState → Prop}
@@ -38,7 +38,7 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
       KeepIv claimIv m0 t.data.dmem u.dmem → Eventually (step1 Host.exe) R ⟨u, next⟩) :
     Eventually (step1 Host.exe) R t := by
   have hS := pre_stack h
-  have hle : 7120 - 80 + pushClaimStack ≤ NN := le_pc
+  have hle : 7168 - 80 + pushClaimStack ≤ NN := le_pc
   have en : (reg t.data .rcx).toNat = min j pt.size := by rw [ecx, toNat_u64 (by omega)]
   have he : SliceOk t.data (reg t.data .rdx) (reg t.data .rcx) pushClaimStack := by
     unfold SliceOk
@@ -82,10 +82,10 @@ theorem pushBlock (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) (hcla
     (hdi : S.reg .rdi = some (.load 0 88 8)) (hsi : S.reg .rsi = some (.lit id))
     (hdx : S.reg .rdx = some (.reg .rbx)) (hcx : S.reg .rcx = some len)
     (h8 : S.reg .r8 = some (.ptr 0 o)) (hid : id < 2 ^ 64) (hj : j ≤ 30)
-    (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7120) {w pt tv mem : Array EW} {beta mf bf v : EW}
+    (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7168) {w pt tv mem : Array EW} {beta mf bf v : EW}
     {s : TState} {xs : Array ColumnClaimW} {d : MachineData} (A : ClSt a L m0 w pt tv mem beta mf bf s xs d)
     (hs : xs.size < claimCap) (hv : EWAt d.dmem (loc m0 o) v)
-    (hlen : len.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + i + b.length)).toBitVec) =
+    (hlen : len.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (k + i + b.length)).toBitVec) =
       (min j pt.size).toUInt64.toBitVec)
     (next : ∀ d', ClSt a L m0 w pt tv mem beta mf bf s (xs.push ⟨id, pt.extract 0 j, v⟩) d' →
       boolRet d' = 1 → Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + i')⟩) :

@@ -84,11 +84,13 @@ theorem check_eq_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryL
     ⟨hpc, hsp, by rwa [el, er] at hv, hc, hsv⟩
 
 theorem check_dot_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel)
-      DotPre DotPost) (lhs rhs : Array EW) :
+      DotPre DotPost) (lhs rhs : Array EW) (hpos : 0 < min lhs.size rhs.size) :
     Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel)
       (BinaryPre dotStack lhs rhs) (ArithmeticPost dotStack (dot lhs rhs)) := by
   intro m ⟨hst, hl, hr, ho, ha, hb, el, er⟩
-  exact (hs m ⟨hst, hl, hr, ho, ha, hb⟩).mono fun st ⟨hpc, hsp, hv, hc, hsv⟩ ↦
+  have hn : 0 < min (reg m .rdx).toNat (reg m .r8).toNat := by
+    rw [← el, ← er] at hpos; simpa [slice] using hpos
+  exact (hs m ⟨hst, hl, hr, ho, ha, hb, hn⟩).mono fun st ⟨hpc, hsp, hv, hc, hsv⟩ ↦
     ⟨hpc, hsp, by rwa [el, er] at hv, hc, hsv⟩
 
 theorem check_mul_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)

@@ -9,8 +9,8 @@ public meta import NativeRustcVmArm.Layout.Common
 /-!
 # `form_terms`'s blocks, run by the symbolic executor
 
-From `entryS`: region 0 `FORMS` (721 spans of 16 bytes) at its label. `b0` compares the form
-with `720`: above, `b2` returns the empty slice; else `b1` (`S1`, the form below `721`) loads its
+From `entryS`: region 0 `FORMS` (727 spans of 16 bytes) at its label. `b0` compares the form
+with `726`: above, `b2` returns the empty slice; else `b1` (`S1`, the form below `727`) loads its
 span and returns `TERMS` plus `32` times its start and its length, or the empty slice when the span
 leaves `TERMS`.
 -/
@@ -23,10 +23,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FormTerms
 
 
 /-- At the entry: `FORMS` (region 0) at its label. -/
-def entryS : SState := init [(11536, false)] .sp [] [(itemLabel .forms, 0)]
+def entryS : SState := init [(11632, false)] .sp [] [(itemLabel .forms, 0)]
 
-/-- After `b0` falls through: the form below `721`. -/
-def S1 : SState := { after b0 entryS with bounds := [(.reg .X0, 721)] }
+/-- After `b0` falls through: the form below `727`. -/
+def S1 : SState := { after b0 entryS with bounds := [(.reg .X0, 727)] }
 
 end
 

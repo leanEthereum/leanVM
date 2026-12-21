@@ -2,7 +2,6 @@ module
 
 public import NativeRustcVmX64.Top.Assembly.Base
 public import NativeRustcVmX64.Layout.FormTerms
-public import NativeRustcVmX64.Layout.ConstraintsW
 public import NativeRustcVmX64.Layout.LayoutWPlacement
 public import NativeRustcVmX64.Layout.ColumnKappas
 public import NativeRustcVmX64.Layout.PushClaim
@@ -37,9 +36,6 @@ include hP
 
 theorem formTerms : Spec (label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost :=
   Layout.FormTerms.formTerms_spec (placed_FormTerms hP)
-
-theorem constraintsW : Spec (label NativeRustcVmX64.Vm.ConstraintsW.entryLabel) ConstraintsWPre ConstraintsWPost :=
-  Layout.ConstraintsW.constraintsW_spec (placed_ConstraintsW hP) (ewMul hP)
 
 theorem layoutWPlacement :
     ∀ L, Spec (label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L) (LayoutWPlacementPost L) :=

@@ -9,10 +9,10 @@ public meta import NativeRustcVmX64.Layout.Common
 /-!
 # `form_terms`'s blocks, run by the symbolic executor (x86-64)
 
-From `entryS`: region 0 the return address at RSP, region 1 `FORMS` (`721` spans of 16 bytes)
-at its label. `b0` compares the form with `720`: above, `b2` returns the empty slice; else `b1`
+From `entryS`: region 0 the return address at RSP, region 1 `FORMS` (`727` spans of 16 bytes)
+at its label. `b0` compares the form with `726`: above, `b2` returns the empty slice; else `b1`
 shifts the form to its byte offset (`b1a`), then (`b1b`, from `idxS`: RDI the form, variable `0`,
-times `16`, below `721`) loads its span and returns `TERMS` plus `32` times its start and its
+times `16`, below `727`) loads its span and returns `TERMS` plus `32` times its start and its
 length, or the empty slice when the span leaves `TERMS`.
 -/
 
@@ -26,7 +26,7 @@ open NativeRustcVmX64.Transcript (after after_eq exec_after EpiOk)
 
 
 /-- At the entry: the return address (region 0, RSP), `FORMS` (region 1) at its label. -/
-def entryS : SState := init [8, 11536] [(.rsp, .ptr 0 0)] [((NativeRustcVmX64.itemLabel .forms), 1)]
+def entryS : SState := init [8, 11632] [(.rsp, .ptr 0 0)] [((NativeRustcVmX64.itemLabel .forms), 1)]
 
 /-- `b1`'s shift of the form. -/
 def b1a : List Directive := b1.take 1
@@ -34,10 +34,10 @@ def b1a : List Directive := b1.take 1
 /-- The rest of `b1`. -/
 def b1b : List Directive := b1.drop 1
 
-/-- The form's byte offset: the form (variable `0`, below `721`) times `16`. -/
+/-- The form's byte offset: the form (variable `0`, below `727`) times `16`. -/
 def idxS : SState :=
-  init [8, 11536] [(.rsp, .ptr 0 0), (.rdi, .bin .mul .W64 (.var 0) (.lit 16))] [((NativeRustcVmX64.itemLabel .forms), 1)]
-    [(.var 0, 721)]
+  init [8, 11632] [(.rsp, .ptr 0 0), (.rdi, .bin .mul .W64 (.var 0) (.lit 16))] [((NativeRustcVmX64.itemLabel .forms), 1)]
+    [(.var 0, 727)]
 
 /-- The span's start. -/
 def startS : Sym := .loadx 1 0 (.bin .mul .W64 (.var 0) (.lit 16)) 8
@@ -48,12 +48,12 @@ def lenS : Sym := .loadx 1 8 (.bin .mul .W64 (.var 0) (.lit 16)) 8
 /-- The span's end. -/
 def endS : Sym := .bin .add .W64 lenS startS
 
-/-- `b1`'s check: the end does not wrap (`setae %sil`) and is below `1096` (`setb %dil`). -/
+/-- `b1`'s check: the end does not wrap (`setae %sil`) and is below `1104` (`setb %dil`). -/
 def condS : SBool :=
   .not (.cmp .eq .W8 (.bin .and .W8
     (.bin .merge .W8 (.reg .rsi) (.ite (.not (.cmp .ult .W64 endS startS)) (.lit 1) (.lit 0)))
     (.bin .merge .W8 (.bin .mul .W64 (.var 0) (.lit 16))
-      (.ite (.cmp .ult .W64 endS (.lit 1096)) (.lit 1) (.lit 0)))) (.lit 0))
+      (.ite (.cmp .ult .W64 endS (.lit 1104)) (.lit 1) (.lit 0)))) (.lit 0))
 
 /-- The slice's address: `TERMS` plus `32` times the start, or `8` (dangling). -/
 def raxOut : Sym :=

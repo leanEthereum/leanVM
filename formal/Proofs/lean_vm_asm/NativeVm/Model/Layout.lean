@@ -16,9 +16,8 @@ stack's log-size and the lanes its commitment encodes, and the tables' log-heigh
 itself is the program's (`Program`), which only the last check reads.
 
 The instruction tables are fixed data: `tablesW` is the statement's `tables` with every form's
-coefficients as lanes (`FormW.ofForm`), its flushes, count columns, constraint count and padding
-row; the one table with constraints, `JUMP`, evaluates them by `constraintsW`, the statement's
-`jumpConstraints`. `keccakSlotTable` tabulates `keccakSlot` over the global columns. A form
+coefficients as lanes (`FormW.ofForm`), its flushes, count columns and padding row.
+`keccakSlotTable` tabulates `keccakSlot` over the global columns. A form
 (`FormW`) is the statement's `Form`: its terms in insertion order, each a monomial (sorted column
 indices) and a coefficient.
 -/
@@ -67,14 +66,13 @@ end FormW
 /-! ## The instruction tables (`layout.rs`) -/
 
 /-- One instruction's table as data: its opcode, width, the tuples it pushes and pulls, its count
-columns, its constraint count and its padding row. -/
+columns and its padding row. -/
 structure TableW where
   opcode : Nat
   width : Nat
   push : Array (Array FormW)
   pull : Array (Array FormW)
   countColumns : Array Nat
-  nConstraints : Nat
   padding : Array EW
   deriving Inhabited
 
@@ -82,24 +80,13 @@ structure TableW where
 def TableW.ofTable (t : Table) : TableW :=
   ⟨t.opcode, t.width, t.flushes.push.toArray.map (·.toArray.map FormW.ofForm),
     t.flushes.pull.toArray.map (·.toArray.map FormW.ofForm), t.countColumns.toArray,
-    t.nConstraints, t.padding.toArray.map EW.ofE⟩
+    t.padding.toArray.map EW.ofE⟩
 
 /-- `tables()`, in opcode order. -/
 def tablesW : Array TableW := tables.toArray.map TableW.ofTable
 
 /-- `N_TABLES`. -/
 def nTables : Nat := tablesW.size
-
-/-- A table's constraints on a row (`Table.constraints`): `jumpConstraints` for `JUMP`, none
-otherwise. -/
-def constraintsW (opcode : Nat) (row : Array EW) : Array EW :=
-  if opcode = opJump then
-    let c := columnIndexByName jumpColumns
-    let condition := row.getD (c "v_cond") 0
-    let inverse := row.getD (c "w") 0
-    let flag := row.getD (c "b") 0
-    #[flag + condition * inverse, condition * (flag + 1)]
-  else #[]
 
 /-- The global columns: the framework's, then every table's. -/
 def columnCount : Nat := globalColumnCount + tableWidths.sum

@@ -51,7 +51,6 @@ structure Term where
 structure Table where
   opcode : Nat
   width : Nat
-  nConstraints : Nat
   padding : Span
   deriving DecidableEq, Repr
 
@@ -113,7 +112,7 @@ def padding : List EW := LeanVM.Protocol.Verifier.tables.flatMap fun t ↦ t.pad
 def tables : List Table :=
   (LeanVM.Protocol.Verifier.tables.zip
       (spansFrom 0 (LeanVM.Protocol.Verifier.tables.map fun t ↦ t.padding.length))).map
-    fun (t, s) ↦ ⟨t.opcode, t.width, t.nConstraints, s⟩
+    fun (t, s) ↦ ⟨t.opcode, t.width, s⟩
 
 /-- A column's `q_keccak` slot as a byte, `NO_SLOT = 255` for none. -/
 def slotByte : Option Nat → UInt8
@@ -227,7 +226,7 @@ def Term.bytes (t : Term) : List UInt8 :=
   shortBytes t.degree ++ shortBytes t.col0 ++ shortBytes t.col1 ++ [0, 0] ++ ewBytes t.coeff
 
 def Table.bytes (t : Table) : List UInt8 :=
-  natBytes t.opcode ++ natBytes t.width ++ natBytes t.nConstraints ++ t.padding.bytes
+  natBytes t.opcode ++ natBytes t.width ++ t.padding.bytes
 
 /-- The read-only data items. -/
 inductive Item where

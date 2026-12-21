@@ -77,19 +77,19 @@ abbrev tablePaddingGuard : SBool :=
     (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X28) (.reg .X29)) (.lit 205))) (.lit true)).not
 
 theorem tablePaddingGuard_ok {env : Env} {o : Nat} (ho : o < 6)
-    (hstart : env.regs .X29 = (tableWord o 3).toBitVec)
-    (hlen : env.regs .X28 = (tableWord o 4).toBitVec) : tablePaddingGuard.eval env = true := by
+    (hstart : env.regs .X29 = (tableWord o 2).toBitVec)
+    (hlen : env.regs .X28 = (tableWord o 3).toBitVec) : tablePaddingGuard.eval env = true := by
   simp only [SBool.eval, Sym.eval, hstart, hlen]
   interval_cases o <;> decide +kernel
 
 theorem tablePaddingPointer {env : Env} {o : Nat}
-    (hstart : env.regs .X29 = (tableWord o 3).toBitVec) :
+    (hstart : env.regs .X29 = (tableWord o 2).toBitVec) :
     (Sym.bin .add .W64 (.bin .mul .W64 (.reg .X29) (.lit 24))
       (.label NativeRustcVmArm.Vm.Symbols.rodata11Label)).eval env =
-      NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (24 * (tableWord o 3).toNat) := by
+      NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (24 * (tableWord o 2).toNat) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hstart, NativeRustcVmArm.rodataAddr,
     NativeRustcVmArm.itemLabel]
-  rw [BitVec.add_comm, BitVec.ofNat_mul, BitVec.mul_comm, ← UInt64.toNat_toBitVec (tableWord o 3),
+  rw [BitVec.add_comm, BitVec.ofNat_mul, BitVec.mul_comm, ← UInt64.toNat_toBitVec (tableWord o 2),
     BitVec.ofNat_toNat]
   simp
 

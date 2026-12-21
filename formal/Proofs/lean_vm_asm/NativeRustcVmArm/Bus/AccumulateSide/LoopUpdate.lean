@@ -79,18 +79,18 @@ theorem add_scaled_fits (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.leng
 
 /-- A table word read in the current body state is the word of the named rodata table. -/
 theorem table_word (h : Pre L rows bl Fm SL m0) {m : MachineData}
-    (hfr : Fr m0 F N slots keep (outs m0) m) {o c : Nat} (ho : o < 6) (hc : c < 5) :
-    NativeRustcVm.wordOf m.dmem (off (rodataAddr .tables) (40 * o + 8 * c)) =
-      NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * o + c) 0 := by
+    (hfr : Fr m0 F N slots keep (outs m0) m) {o c : Nat} (ho : o < 6) (hc : c < 4) :
+    NativeRustcVm.wordOf m.dmem (off (rodataAddr .tables) (32 * o + 8 * c)) =
+      NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + c) 0 := by
   have hR := callee_rodata h hfr (N' := 0) (by decide)
   have hb := (hR .tables).1
   rw [NativeRustcVmArm.Tables.TableTerms.tables_bytes] at hb
   have hw : NativeRustcVm.WordsAt m.dmem (rodataAddr .tables)
       NativeRustcVmArm.Tables.TableTerms.tablesWords := hb
-  have hi : 5 * o + c < NativeRustcVmArm.Tables.TableTerms.tablesWords.length := by
+  have hi : 4 * o + c < NativeRustcVmArm.Tables.TableTerms.tablesWords.length := by
     rw [NativeRustcVmArm.Tables.TableTerms.tablesWords_length]
     omega
-  rw [show 40 * o + 8 * c = 8 * (5 * o + c) by omega]
+  rw [show 32 * o + 8 * c = 8 * (4 * o + c) by omega]
   rw [NativeRustcVm.wordOf_of_wordAt (hw.getElem hi), List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem hi, Option.getD_some]
 

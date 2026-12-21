@@ -22,7 +22,7 @@ open NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck
 
 /-- A block's environment: the frame, then `rest`. -/
 abbrev E (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
-  frameEnv m0 d 384 rest (fun _ ↦ 0) ret
+  frameEnv m0 d 272 rest (fun _ ↦ 0) ret
 
 end
 
@@ -75,12 +75,12 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
 /-- A region apart from the stack is apart from the frame. -/
 theorem frame_ap (h : TableTermsPre a s heights forms m0) {x : BitVec 64} {n : Nat}
     (hx : NativeRustcVm.Apart x n (stackBelow m0 N) (N + 8)) :
-    NativeRustcVm.Apart (stackBelow m0 384) (384 + 8) x n :=
+    NativeRustcVm.Apart (stackBelow m0 272) (272 + 8) x n :=
   Apart.symm' (apart_frame hx (spN h) (by rw [N_eq]; omega))
 
 /-- The stack arguments are apart from the frame. -/
 theorem frame_args (h : TableTermsPre a s heights forms m0) :
-    NativeRustcVm.Apart (stackBelow m0 384) (384 + 8) (argA m0) 32 := by
+    NativeRustcVm.Apart (stackBelow m0 272) (272 + 8) (argA m0) 24 := by
   unfold NativeRustcVm.Apart
   rw [argA_toNat h, fb_toNat h]
   have := spN h
@@ -88,7 +88,7 @@ theorem frame_args (h : TableTermsPre a s heights forms m0) :
   omega
 
 theorem stack_ap_args (h : TableTermsPre a s heights forms m0) :
-    NativeRustcVm.Apart (argA m0) 32 (stackBelow m0 N) (N + 8) := by
+    NativeRustcVm.Apart (argA m0) 24 (stackBelow m0 N) (N + 8) := by
   unfold NativeRustcVm.Apart
   rw [argA_toNat h, stk h]
   have := spN h
@@ -100,15 +100,15 @@ theorem rest_of_rin {x : BitVec 64} {n : Nat} (hr : ReadIn m0 x n N (wsL m0)) :
     NativeRustcVm.Mapped m0.dmem x n ∧ NativeRustcVm.NoWrap x n := hr.1
 
 theorem args_ok (h : TableTermsPre a s heights forms m0) :
-    NativeRustcVm.Mapped m0.dmem (argA m0) 32 ∧ NativeRustcVm.NoWrap (argA m0) 32 :=
+    NativeRustcVm.Mapped m0.dmem (argA m0) 24 ∧ NativeRustcVm.NoWrap (argA m0) 24 :=
   ⟨(Pre.args h).1, args_noWrap h⟩
 
 /-! ## The regions of table `i` -/
 
 /-- `TABLES`, as an input. -/
 theorem tables_ok (h : TableTermsPre a s heights forms m0) :
-    NativeRustcVm.Mapped m0.dmem T 240 ∧ NativeRustcVm.NoWrap T 240 ∧
-      NativeRustcVm.Apart T 240 (stackBelow m0 N) (N + 8) := by
+    NativeRustcVm.Mapped m0.dmem T 192 ∧ NativeRustcVm.NoWrap T 192 ∧
+      NativeRustcVm.Apart T 192 (stackBelow m0 N) (N + 8) := by
   have hb := RodataAt.bytesAt (Pre.tables h) .tables
   have hnw := RodataAt.noWrap (Pre.tables h) .tables
   have hap := RodataAt.apart (Pre.tables h) .tables
@@ -116,16 +116,16 @@ theorem tables_ok (h : TableTermsPre a s heights forms m0) :
   exact ⟨fun i hi ↦ hb.mapped i (by rw [tables_length]; exact hi), hnw, hap⟩
 
 theorem tab_ok (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    NativeRustcVm.Mapped m0.dmem (T + BitVec.ofNat 64 (40 * i)) 40 ∧
-      NativeRustcVm.NoWrap (T + BitVec.ofNat 64 (40 * i)) 40 ∧
-      NativeRustcVm.Apart (T + BitVec.ofNat 64 (40 * i)) 40 (stackBelow m0 N) (N + 8) := by
+    NativeRustcVm.Mapped m0.dmem (T + BitVec.ofNat 64 (32 * i)) 32 ∧
+      NativeRustcVm.NoWrap (T + BitVec.ofNat 64 (32 * i)) 32 ∧
+      NativeRustcVm.Apart (T + BitVec.ofNat 64 (32 * i)) 32 (stackBelow m0 N) (N + 8) := by
   obtain ⟨hm, hnw, hap⟩ := tables_ok h
   exact ⟨NativeRustcVm.Mapped.sub hm (by omega), NativeRustcVm.NoWrap.sub hnw (by omega),
     apart_sub hnw hap (by omega)⟩
 
 theorem wf_tab (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} :
-    (E m0 d [(T + BitVec.ofNat 64 (40 * i), 40)] ret).WF := by
+    (E m0 d [(T + BitVec.ofNat 64 (32 * i), 32)] ret).WF := by
   obtain ⟨hm, hnw, hap⟩ := tab_ok h hi
   refine frame_wf' (Pre.stack h) (by rw [N_eq]; omega) hk (fun x hx ↦ ?_)
     (List.pairwise_pair.mpr (frame_ap h hap))
@@ -186,7 +186,7 @@ theorem wf_out (h : TableTermsPre a s heights forms m0) {d : MachineData}
   rw [List.mem_singleton] at hx; subst hx; exact ⟨e.1, e.2.1⟩
 
 theorem wf_args (h : TableTermsPre a s heights forms m0) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} : (E m0 d [(argA m0, 32)] ret).WF := by
+    (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} : (E m0 d [(argA m0, 24)] ret).WF := by
   refine frame_wf' (Pre.stack h) (by rw [N_eq]; omega) hk (fun x hx ↦ ?_)
     (List.pairwise_pair.mpr (frame_args h))
   rw [List.mem_singleton] at hx; subst hx; exact args_ok h
@@ -198,14 +198,14 @@ theorem wf_nil (h : TableTermsPre a s heights forms m0) {d : MachineData}
 /-! ## Start states -/
 
 omit [Labels] in
-theorem regionsOk2 {b x : BitVec 64} {n : Nat} : RegionsOk [392, n] [(b, 384 + 8), (x, n)] :=
+theorem regionsOk2 {b x : BitVec 64} {n : Nat} : RegionsOk [280, n] [(b, 272 + 8), (x, n)] :=
   ⟨rfl, rfl, trivial⟩
 
 /-- **A body block's start**: RSP at the frame's offset `8`, the aliases. -/
 theorem match_body {d : MachineData} {R : BitVec 64 → Prop}
-    (hb : Bd m0 384 N slots R 8 d) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    (hb : Bd m0 272 N slots R 8 d) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {sizes : List Nat} {aliases : List (Sym × Nat × Int)}
-    (hr : RegionsOk sizes ((stackBelow m0 384, 384 + 8) :: rest))
+    (hr : RegionsOk sizes ((stackBelow m0 272, 272 + 8) :: rest))
     (hal : AllOf (fun p ↦ p.1.eval (E m0 d rest ret) =
       (E m0 d rest ret).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :
     Match (E m0 d rest ret) (init sizes [(.rsp, .ptr 0 8)] [] [] aliases) d :=
@@ -214,7 +214,7 @@ theorem match_body {d : MachineData} {R : BitVec 64 → Prop}
 /-- **A frame word a block kept**, its writes in region `0` missing it. -/
 theorem keepR {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {Sy : SState} (hwf : (E m0 d rest ret).WF) (hm : Match (E m0 d rest ret) Sy d')
-    (hin : writesIn Sy = true) {o : Nat} {bs : List UInt8} (hle : o + bs.length ≤ 392)
+    (hin : writesIn Sy = true) {o : Nat} {bs : List UInt8} (hle : o + bs.length ≤ 280)
     (hmiss : missR Sy o (o + bs.length) = true)
     (h : NativeRustcVm.BytesAt d.dmem (off (fb m0) o) bs) :
     NativeRustcVm.BytesAt d'.dmem (off (fb m0) o) bs :=
@@ -222,7 +222,7 @@ theorem keepR {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVe
 
 theorem keepW' {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {Sy : SState} (hwf : (E m0 d rest ret).WF) (hm : Match (E m0 d rest ret) Sy d')
-    (hin : writesIn Sy = true) {o : Nat} {w : UInt64} (hle : o + 8 ≤ 392)
+    (hin : writesIn Sy = true) {o : Nat} {w : UInt64} (hle : o + 8 ≤ 280)
     (hmiss : missR Sy o (o + 8) = true)
     (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
     NativeRustcVm.WordAt d'.dmem (off (fb m0) o) w :=
@@ -230,7 +230,7 @@ theorem keepW' {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitV
 
 /-- A frame word a block wrote. -/
 theorem wroteW {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {Sy : SState} (hm : Match (E m0 d rest ret) Sy d') {o : Nat} (hle : o + 8 ≤ 392) {v : Sym}
+    {Sy : SState} (hm : Match (E m0 d rest ret) Sy d') {o : Nat} (hle : o + 8 ≤ 280) {v : Sym}
     (hw : WordW 0 o v Sy) {w : UInt64} (hv : v.eval (E m0 d rest ret) = w.toBitVec) :
     NativeRustcVm.WordAt d'.dmem (off (fb m0) o) w :=
   wordAt_written hm (r := 0) rfl hle hw hv

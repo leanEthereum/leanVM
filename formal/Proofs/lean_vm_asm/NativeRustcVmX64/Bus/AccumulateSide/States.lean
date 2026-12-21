@@ -38,7 +38,7 @@ abbrev Lw (o : Nat) : Sym := .load 0 (o + 8) 8
 abbrev Rg (r : Reg64) : Sym := .reg r
 
 def entryS : SState :=
-  { init [296, 80, 952] [(.rsp, .ptr 0 288)] [] [] (argAliases ++ [(slA, 2, 0)])
+  { init [296, 80, 968] [(.rsp, .ptr 0 288)] [] [] (argAliases ++ [(slA, 2, 0)])
     with roRegions := [1, 2] }
 
 def fS : SState := init [296] [(.rsp, .ptr 0 8)]
@@ -51,7 +51,7 @@ def inS (sizes : List Nat) (aliases : List (Sym × Nat × Int) := [])
 
 def aS : SState := inS [80] argAliases
 def betaS : SState := inS [80, 24] (argAliases ++ [(.load 1 48 8, 2, 0)])
-def slS : SState := inS [80, 952] (argAliases ++ [(slA, 2, 0)])
+def slS : SState := inS [80, 968] (argAliases ++ [(slA, 2, 0)])
 def knownS : SState :=
   inS [80, 16, 24] (argAliases ++
     [(.bin .add .W64 (Rg .r15) (Rg .r13), 2, 0), (Rg .r14, 3, 16)])
@@ -62,9 +62,10 @@ def blockS : SState :=
   inS [16] [(.bin .add .W64 (Lw 144) (Rg .r15), 1, 0)]
 def tupleS : SState :=
   inS [80, 16] (argAliases ++ [(.bin .add .W64 (Lw 144) (Rg .r15), 2, 0)])
-def five : Sym := .bin .add .W64 (Rg .r14) (.bin .mul .W64 (Rg .r14) (.lit 4))
+/-- The byte offset of table `r14`'s entry in `TABLES`. -/
+def tableOff : Sym := .bin .shl .W64 (Rg .r14) (.lit 5)
 def tableS : SState :=
-  inS [240, 8] [(Lw 72, 2, 0)] [(NativeRustcVmX64.itemLabel .tables, 1)] [(five, 26)]
+  inS [192, 8] [(Lw 72, 2, 0)] [(NativeRustcVmX64.itemLabel .tables, 1)] [(tableOff, 161)]
 def padS : SState :=
   inS [80, 128] (argAliases ++ [(.load 1 0 8, 2, 0)]) [] [(Rg .r14, 6)]
 def treeS : SState := inS [80, 24] (argAliases ++ [(.load 1 72 8, 2, 0)])

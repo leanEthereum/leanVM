@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Tables.TableTerms.Read
 
-/-! # Common model and loop framing across the constraint and form calls -/
+/-! # The model's values and the lemmas the form and weight steps share -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
 
@@ -13,38 +13,10 @@ open NativeRustcVm (EWAt EWsAt ewsOf)
 
 @[expose] public section
 
-def dotC (m0 : MachineData) (i : Nat) (xs : Array EW) : EW :=
-  dot ((cpw m0).extract (cursorAt i) (cursorAt i + (tb i).nConstraints))
-    (constraintsW (tb i).opcode xs)
-
 def dotF (m0 : MachineData) (fs : Array FormW) (xs : Array EW) : EW :=
   dot (fpw m0) (fs.map (·.evaluate xs))
 
 def wt (m0 : MachineData) (i : Nat) : EW := (wts m0).getD i 0
-
-/-- The current entry's values, saved before the constraints. -/
-def saveVal (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
-  [(48, .ofBitVec (evi m0 i + 736#64))]
-
-def saveCounts (i : Nat) : List (Nat × UInt64) :=
-  [(128, .ofBitVec (BitVec.ofNat 64 (tb i).nConstraints)),
-    (136, .ofBitVec (BitVec.ofNat 64 (cursorAt i)))]
-
-/-- The `TABLES` cursor, saved before the last form. -/
-def saveTab (i : Nat) : List (Nat × UInt64) := [(120, .ofBitVec (BitVec.ofNat 64 (16 + 40 * i)))]
-
-def consW (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
-  loopW m0 i f ++ saveVal m0 i ++ saveCounts i
-
-structure Cm [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
-    (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
-  bd : Bd m0 384 N slots (outs m0) 8 d
-  fw : FW m0 d (consW m0 i acc.2.1)
-  it : It a m0 i acc.2.2 xs s' d
-  c : EWAt d.dmem (off (fb m0) 168) (dotC m0 i xs)
-  r13 : reg d .r13 = BitVec.ofNat 64 (tb i).width
-  r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
-  rbp : reg d .rbp = fR m0 i + 15832#64
 
 end
 
@@ -61,9 +33,6 @@ theorem fw_ew {j : Nat} {x : EW} : FW m0 d (ewW j x) ↔ frameEW m0 d j x := by
 
 theorem saved_reg (h : Saved d d') (r : Reg64) (hr : calleeSaved r = true) :
     reg d' r = reg d r := h.1 r hr
-
-theorem eval_mul [Labels] {env : Env} (x y : Sym) :
-    (Sym.bin .mul .W64 x y).eval env = x.eval env * y.eval env := rfl
 
 theorem eval_xor [Labels] {env : Env} (x y : Sym) :
     (Sym.bin .xor .W64 x y).eval env = x.eval env ^^^ y.eval env := rfl

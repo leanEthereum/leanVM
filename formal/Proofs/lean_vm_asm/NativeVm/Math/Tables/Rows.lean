@@ -7,8 +7,7 @@ public import NativeVm.Math.Tables.Model
 
 The rows `tableTerms` folds over, `tablesW.zip (heights.zip (forms.zip weights))`, element by
 element (`rows_get`), the tables' data the code holds as literals (`tablesW_opcode`,
-`tablesW_width`, `tablesW_nConstraints`), and `tableTerms` as a fold over a list then a `pure`
-(`tableTerms_eq`).
+`tablesW_width`), and `tableTerms` as a fold over a list (`tableTerms_eq`).
 -/
 
 @[expose] public section
@@ -35,11 +34,6 @@ theorem tablesW_width {k : Nat} (hk : k < 6) : (tablesW.getD k default).width = 
   rw [tablesW_get]
   interval_cases k <;> decide +kernel
 
-theorem tablesW_nConstraints {k : Nat} (hk : k < 4) : (tablesW.getD k default).nConstraints = 0 := by
-  rw [tablesW_get]
-  interval_cases k <;> simp [LeanVM.Protocol.Verifier.tables, TableW.ofTable,
-    LeanVM.Protocol.Verifier.Table.nConstraints]
-
 theorem getD_eq_getElem' {α : Type} (xs : Array α) (d : α) {i : Nat} (h : i < xs.size) :
     xs.getD i d = xs[i] := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h, Option.getD_some]
@@ -61,21 +55,19 @@ theorem rows_get {heights : Array Nat} {forms : Array (Array FormW)} {weights : 
     getD_eq_getElem' _ _ (by rw [tablesW_size]; exact hk), getD_eq_getElem' _ _ (by omega),
     getD_eq_getElem' _ _ (by omega), getD_eq_getElem' _ _ (by omega)]
 
-/-- `tableTerms` as the fold over the rows' list, then its result. -/
-theorem tableTerms_eq (cp fp point : Array EW) (rows : Array (TableW × Nat × Array FormW × EW)) :
-    tableTerms cp fp point rows = (rows.toList.foldlM (tableTermsStep cp fp point) (0, 0, #[]) >>=
-      fun r ↦ pure (r.2.1, r.2.2)) := by
+/-- `tableTerms` as the fold over the rows' list. -/
+theorem tableTerms_eq (fp point : Array EW) (rows : Array (TableW × Nat × Array FormW × EW)) :
+    tableTerms fp point rows = rows.toList.foldlM (tableTermsStep fp point) (0, #[]) := by
   unfold tableTerms
   rw [Array.foldlM_toList]
 
 /-- One table of `tableTerms`, its row's parts named. -/
-theorem tableTermsStep_eq (cp fp point : Array EW) (cursor : Nat) (final : EW)
+theorem tableTermsStep_eq (fp point : Array EW) (final : EW)
     (out : Array (Array EW × Array EW)) (table : TableW) (height : Nat) (forms : Array FormW)
     (weight : EW) :
-    tableTermsStep cp fp point (cursor, final, out) (table, height, forms, weight) =
-      (readScalars table.width >>= fun evaluations ↦ pure (cursor + table.nConstraints,
-        final + weight * (dot (cp.extract cursor (cursor + table.nConstraints))
-          (constraintsW table.opcode evaluations) + dot fp (forms.map (·.evaluate evaluations))),
-        out.push (point.extract 0 height, evaluations))) := rfl
+    tableTermsStep fp point (final, out) (table, height, forms, weight) =
+      (readScalars table.width >>= fun evaluations ↦ pure
+        (final + weight * dot fp (forms.map (·.evaluate evaluations)),
+          out.push (point.extract 0 height, evaluations))) := rfl
 
 end NativeVm.Math.Tables

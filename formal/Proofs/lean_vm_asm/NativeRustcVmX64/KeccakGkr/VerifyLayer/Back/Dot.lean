@@ -148,7 +148,7 @@ theorem dot_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       unfold DotPre EWResultOk EWResultApart
       rw [e0, e1, e2, e3, e4]
       refine ⟨cx.stackOk (hb.at_ hpre hW (by decide)) hNd, ?_, old_lane_ok hpre hb hj0,
-        ⟨⟨hOut.1, hOut.2.1⟩, hOut.2.2.2.2.1⟩, dot_apart hpre (by decide), ?_⟩
+        ⟨⟨hOut.1, hOut.2.1⟩, hOut.2.2.2.2.1⟩, dot_apart hpre (by decide), ?_, by decide⟩
       · exact scratch_slice_ok hpre hW hb hNd (o := 161280) (n := 1536) (by decide) (by decide)
       · unfold oldWeights
         rw [off_off]

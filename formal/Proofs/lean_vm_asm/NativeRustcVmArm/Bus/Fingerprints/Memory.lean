@@ -233,7 +233,7 @@ theorem memory (hp : Placed code k) (h : Pre m0) (hd : DotSpec)
       rw [ks .X4 (by simp [live])]; exact congrArg UInt64.toNat hx4
   have hfp' := keepOutput h (keepOutput h (keepOutput h (keepOutput h (keepOutput h hfp (by decide) hsa)
       (by decide) hsb) (by decide) hsc) (by decide) hsd) (by decide) hse
-  exact dotOut h hd fe harg (by decide) (by decide) hbuf (len_memTerms _) h0 (by decide) pce
+  exact dotOut h hd fe harg (by decide) (by decide) (by decide) hbuf (len_memTerms _) h0 (by decide) pce
     fun m' f ans cs hs ↦ cont m' f (re.call cs) (keepDot h fe hs hfp' (by decide) (fun i hi hq ↦ by
       have hn := h.output.1.2
       have hB (j : Nat) (hj : j < 72) : (out m0 j).toNat = m0.regs.X0.toBitVec.toNat + j :=

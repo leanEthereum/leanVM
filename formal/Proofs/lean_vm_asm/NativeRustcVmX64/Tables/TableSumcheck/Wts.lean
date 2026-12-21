@@ -7,7 +7,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TableWeights.Names
 # `table_sumcheck`: the tables' weights (x86-64)
 
 The weight result overwrites the plain sumcheck's claim slot. Before the call, the block saves
-that claim's first limb in the frame and uses R12 and R15 for its remaining two limbs.
+that claim's first limb in the frame and uses R12 and R14 for its remaining two limbs.
 -/
 
 namespace NativeRustcVmX64.Tables.TableSumcheck
@@ -23,17 +23,17 @@ structure Wt [Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array 
     (m0 : MachineData) (xs : Array EW) (c : EW) (d : MachineData) : Prop where
   bd : Bd m0 1008 N slots (outs m0) 40 d
   w40 : NativeRustcVm.WordAt d.dmem (off (fb m0) 40) c.c0
-  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (cpA m0))
-  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (fpA m0))
+  w48 : NativeRustcVm.WordAt d.dmem (off (fb m0) 48) (.ofBitVec (fpA m0))
+  w56 : NativeRustcVm.WordAt d.dmem (off (fb m0) 56) (.ofBitVec (ev m0))
   ts : TStateAt d.dmem (tA m0) a s1
   pt : NativeRustcVm.EWsAt d.dmem (off (fb m0) 240) xs.toList.reverse
   w : NativeRustcVm.EWsAt d.dmem (off (fb m0) 96) (tableWeights heights bus.point xs.reverse).toList
   r13 : reg d .r13 = BitVec.ofNat 64 (nR heights)
-  rbx : reg d .rbx = hA m0
+  rbx : reg d .rbx = bA m0
   rbp : reg d .rbp = tA m0
-  r14 : reg d .r14 = bA m0
+  r15 : reg d .r15 = hA m0
   r12 : reg d .r12 = c.c1.toBitVec
-  r15 : reg d .r15 = c.c2.toBitVec
+  r14 : reg d .r14 = c.c2.toBitVec
 
 end
 
@@ -104,11 +104,11 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     wf_one h K.bd.fr.kept hbr.1.1 hbr.1.2 (frame_ap h hbr.2.1)
   have hm : Match (E m0 d [(bA m0, 142424)] ra) busS d := by
     refine match_body K.bd ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩
-    change reg d .r14 = bA m0 + BitVec.ofInt 64 0
-    simpa only [ofInt_zero64, BitVec.add_zero] using K.r14
+    change reg d .rbx = bA m0 + BitVec.ofInt 64 0
+    simpa only [ofInt_zero64, BitVec.add_zero] using K.rbx
   refine exec_then (infix_of b7_in_code (by simp [b7]) hp) exit_b7 hwf (fun _ _ ↦ rfl) hm
     fun st hm1 hpc1 ↦ ?_
-  obtain ⟨mid1, W1, wr1, w40, r12_1, r15_1, rcx1, rdx1, rdi1, rsi1, r8_1, r9_1, k1⟩ := ok_b7
+  obtain ⟨mid1, W1, wr1, w40, r12_1, r14_1, rcx1, rdx1, rdi1, rsi1, r8_1, r9_1, k1⟩ := ok_b7
   obtain ⟨hb1, hso1⟩ := blockB h K.bd hwf hm1 mid1 W1
   have hin1 := writesIn_of_mid mid1
   have rg : ∀ {r : Reg64} {v : Sym}, (after b7 busS).reg r = some v →
@@ -155,9 +155,9 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     show (if (SBool.cmp .ult .W64 (.load 1 142416 8) (.lit 64)).eval
       (E m0 d [(bA m0, 142424)] ra) then _ else _) = _
     rw [hult]
-    change BinOp.apply .add .W64 (reg d .r14) 142424#64 = _
-    rw [K.r14, add_apply]
-  have e_rsi : reg st.data .rsi = hA m0 := (rg rsi1).trans K.rbx
+    change BinOp.apply .add .W64 (reg d .rbx) 142424#64 = _
+    rw [K.rbx, add_apply]
+  have e_rsi : reg st.data .rsi = hA m0 := (rg rsi1).trans K.r15
   have e_rdi : reg st.data .rdi = off (fb m0) 96 := (rg rdi1).trans K.r9
   have e_r8 : reg st.data .r8 = off (fb m0) 240 := (rg r8_1).trans (eval_ptr0 240)
   have e_r9 : reg st.data .r9 = BitVec.ofNat 64 (nR heights) := (rg r9_1).trans K.r13
@@ -252,9 +252,9 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   · rw [kr .r13 rfl, keeps_reg hm1 k1 (by simp)]; exact K.r13
   · rw [kr .rbx rfl, keeps_reg hm1 k1 (by simp)]; exact K.rbx
   · rw [kr .rbp rfl, keeps_reg hm1 k1 (by simp)]; exact K.rbp
-  · rw [kr .r14 rfl, keeps_reg hm1 k1 (by simp)]; exact K.r14
+  · rw [kr .r15 rfl, keeps_reg hm1 k1 (by simp)]; exact K.r15
   · rw [kr .r12 rfl, rg r12_1]; exact ld0 hcl.2.1
-  · rw [kr .r15 rfl, rg r15_1]; exact ld0 hcl.2.2
+  · rw [kr .r14 rfl, rg r14_1]; exact ld0 hcl.2.2
 
 end
 

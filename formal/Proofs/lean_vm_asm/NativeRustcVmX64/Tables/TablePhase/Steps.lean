@@ -23,19 +23,19 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : B
 
 /-- The frame's environment of a state of the frame is well formed. -/
 theorem wfF (h : TablePhasePre a s L bus m0) {o : Nat} {d : MachineData} (fr : St m0 o d)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} : (frameEnv m0 d 240 [] vars ret).WF :=
+    {vars : Nat → BitVec 64} {ret : BitVec 64} : (frameEnv m0 d 176 [] vars ret).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped (pre_parts h).1 N_ge) fr.frame.kept,
     frame_noWrap (pre_parts h).1 N_ge⟩ (by simp) (List.pairwise_singleton _ _)
 
 /-- A state of the frame at offset `o` in its frame's environment. -/
 theorem matchF {o : Nat} {d : MachineData} (fr : St m0 o d) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : Match (frameEnv m0 d 240 [] vars ret) (stO o) d :=
+    {ret : BitVec 64} : Match (frameEnv m0 d 176 [] vars ret) (stO o) d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨fr.frame.sp.trans (eval_ptr0 o).symm, trivial⟩ trivial trivial
     trivial
 
 /-- The frame below its return address is in the stack. -/
 theorem frame_in (h : TablePhasePre a s L bus m0) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (stackBelow m0 240) 240 q) :
+    (hq : NativeRustcVm.InRange (stackBelow m0 176) 176 q) :
     NativeRustcVm.InRange (stackBelow m0 N) N q :=
   (ctx h N_ge).inRange_frame hq
 
@@ -47,14 +47,14 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : Bus
 /-- **A block** from a state of the frame at offset `o`. -/
 theorem blk (h : TablePhasePre a s L bus m0) {o o' : Nat} {st : MachineState} (fr : St m0 o st.data)
     {ds : List Directive} {kk : Nat} {S' : SState} {x : Exit} (hk : ds.IsInfixAt Host.prog kk)
-    (hx : exec ds (stO o) = some (S', x)) (hmid : MidOk 240 o' slots S' = true)
+    (hx : exec ds (stO o) = some (S', x)) (hmid : MidOk 176 o' slots S' = true)
     (h0 : ∀ w ∈ S'.mem, w.r = 0) (hpc : st.pc = Host.addrOf kk) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, St m0 o' st'.data →
-      Match (frameEnv m0 st.data 240 [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) S'
+      Match (frameEnv m0 st.data 176 [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) S'
         st'.data →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
-        (NativeRustcVm.InRange (stackBelow m0 240) 240) →
-      PcOk (frameEnv m0 st.data 240 [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) x
+        (NativeRustcVm.InRange (stackBelow m0 176) 176) →
+      PcOk (frameEnv m0 st.data 176 [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) x
         (Host.addrOf (kk + ds.length)) st' →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by

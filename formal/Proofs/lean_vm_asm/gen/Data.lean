@@ -44,14 +44,12 @@ def addMonomials (seen : Array (Array Nat)) (tuple : Array FormW) : Array (Array
 
 /-- Layout indices and bounds used by the native verifier. -/
 def layoutConstants : List (String × Nat) :=
-  let jump := columnIndexByName jumpColumns
-  [("BUS_BITS", busBits), ("OP_JUMP", opJump), ("OP_KECCAK", opKeccak),
+  [("BUS_BITS", busBits), ("OP_KECCAK", opKeccak),
     ("GLOBAL_COLUMN_COUNT", globalColumnCount),
     ("MEMORY_0", memory0), ("MEMORY_1", memory1), ("MEMORY_2", memory2),
     ("MEMORY_FINAL_COUNTERS", memoryFinalCounters),
     ("BYTECODE_FINAL_COUNTERS", bytecodeFinalCounters),
     ("QKECCAK", qkeccak), ("QKECCAK_SLOT_BITS", qkeccakSlotBits),
-    ("JUMP_CONDITION", jump "v_cond"), ("JUMP_INVERSE", jump "w"), ("JUMP_FLAG", jump "b"),
     ("MIN_STACKED_LOG", Whir.minLogStack), ("MAX_STACKED_LOG", Whir.maxLogStack),
     ("MAX_TABLE_LOG", maxTableLog), ("MAX_LOG_BYTECODE", maxLogBytecode),
     ("MIN_LOG_MEMORY", minLogMem), ("MAX_LOG_MEMORY", maxLogMem),
@@ -97,7 +95,7 @@ def main (args : List String) : IO Unit := do
     let pFirst := padding.size
     padding := padding ++ t.padding.map ew
     tables := tables.push (s!"TableW \{ opcode: {t.opcode}, width: {t.width}, " ++
-      s!"n_constraints: {t.nConstraints}, padding: Span \{ start: {pFirst}, len: {t.padding.size} } }")
+      s!"padding: Span \{ start: {pFirst}, len: {t.padding.size} } }")
   let slot := keccakSlotTable.toList.map fun o ↦ match o with
     | some s => toString s
     | none => "NO_SLOT"

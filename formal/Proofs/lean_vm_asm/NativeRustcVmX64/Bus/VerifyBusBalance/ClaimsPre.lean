@@ -64,7 +64,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hm : Mid 80 (after b18 (fS 88)) := by decide
   refine claimBlock h (infix_of b18_in_code (by simp [b18]) hp) run_b18 (after_eq run_b18 ▸ hm)
     (after_eq run_b18 ▸ hw) (by decide) A.fr fun t hf ht hs htpc ↦ ?_
-  let env := frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b18Offset + b18.length)).toBitVec
+  let env := frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b18Offset + b18.length)).toBitVec
   have wf : env.WF := wf0 h A.fr.frame.kept
   have k₁ : KeepIv scalIv m0 d.dmem t.data.dmem := keepIv_block' wf ht
     (writesIn_of_mid (after_eq run_b18 ▸ hm)) (by decide) (by decide)
@@ -103,7 +103,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have et : reg t.data .rdi = reg m0 .rdi := (ht.regs _ (.reg .r13) rfl).trans A.x13
   have eo : reg t.data .rsi = loc m0 2000 := (ht.regs _ _ rfl).trans (eval_ptr0 2000)
   have en : (reg t.data .rdx).toNat = 3 := by rw [show reg t.data .rdx = _ from ht.regs _ (.lit 3) rfl]; rfl
-  have hle : 7120 - 80 + readScalarsStack ≤ NN := le_rss
+  have hle : 7168 - 80 + readScalarsStack ≤ NN := le_rss
   refine callF h (c := 80) (Nc := readScalarsStack) (lo := 2000) (len := 72) (by decide) hle (by decide)
     (X := LocalT m0 2000 72) (fun _ hx ↦ hx.elim .inr (fun ht ↦ .inl (.inl ht)))
     (hrss s) hf htpc ?_ ?_ fun u hu hq hsame hsv ↦ ?_

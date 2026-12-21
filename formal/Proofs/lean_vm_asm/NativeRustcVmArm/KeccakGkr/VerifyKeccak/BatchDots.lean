@@ -94,7 +94,7 @@ private theorem callBatch (hpre : VerifyKeccakPre a s inst values m0)
     exact ⟨body_stack hs hb hN,
       subSlice hpre hb (.inl hr) (by simpa using hov) (by omega) hN,
       subSlice hpre hb (.inr hvR) (by change 24 * i + 24 * n ≤ 24 * values.size; omega) (by omega) hN,
-      loc_ok hs hb (by omega), loc_offStack hs hb (by omega) hN⟩
+      loc_ok hs hb (by omega), loc_offStack hs hb (by omega) hN, by omega⟩
   · intro z ⟨_, hm, hs⟩
     unfold Changes at hm
     rw [h0] at hm

@@ -5,10 +5,9 @@ public import NativeVm.Equiv.TablesPure
 /-!
 # Phase 4's model in the code's shape
 
-`tablePhase` with its constants evaluated (`tablePhase_eq`: `ξ`'s five powers, the constraints'
-two and the forms' three), a round of the table sumcheck as the code runs it
-(`roundPoly_eq`: three scalars read, then the message), and the tables' data the code holds as
-literals (`tableW_width`, `tableW_opcode`, `tableW_nConstraints`).
+`tablePhase` with its constants evaluated (`tablePhase_eq`: `ξ`'s three powers, the forms'), and a
+round of the table sumcheck as the code runs it (`roundPoly_eq`: three scalars read, then the
+message).
 -/
 
 @[expose] public section
@@ -17,14 +16,8 @@ namespace NativeVm.Math.Tables
 
 open NativeVm.Model LeanVM.Parameters
 
-theorem nConstraints_two : (tablesW.map (·.nConstraints)).sum = 2 := by
-  rw [nConstraints_eq]; rfl
-
-/-- `ξ`'s powers: the constraints' two. -/
-def cpOf (xi : EW) : Array EW := (powers xi 5).extract 0 2
-
 /-- `ξ`'s powers: the forms' three. -/
-def fpOf (xi : EW) : Array EW := (powers xi 5).extract 2 5
+def fpOf (xi : EW) : Array EW := powers xi 3
 
 theorem powers_size (b : EW) (n : Nat) : (powers b n).size = n := by
   unfold powers
@@ -40,16 +33,11 @@ theorem powers_size (b : EW) (n : Nat) : (powers b n).size = n := by
 theorem fpOf_size (xi : EW) : (fpOf xi).size = 3 := by
   simp [fpOf, powers_size]
 
-theorem cpOf_size (xi : EW) : (cpOf xi).size = 2 := by
-  simp [cpOf, powers_size]
-
 /-- **Phase 4's model**, its constants evaluated. -/
 theorem tablePhase_eq (layout : LayoutW) (bus : BusResultW) :
     tablePhase layout bus = (Model.sampleChallenge >>= fun xi ↦
-      tableSumcheck layout.tableLogHeights bus.forms (cpOf xi) (fpOf xi) bus.point
-        (dot (fpOf xi) bus.totals)) := by
-  simp only [tablePhase, nConstraints_two]
-  congr 1
+      tableSumcheck layout.tableLogHeights bus.forms (fpOf xi) bus.point
+        (dot (fpOf xi) bus.totals)) := rfl
 
 /-- The message of a round from its three scalars. -/
 def msgOf (claim : EW) (xs : Array EW) : Array EW :=

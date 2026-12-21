@@ -7,8 +7,8 @@ public meta import Bridge.NativeRustcVmArm.Code.Vm.TablePhase
 /-!
 # `table_phase`'s blocks, run by the symbolic executor
 
-Region 0 is the 224-byte frame: the challenge at 8, five powers at 32, the target at 152
-and saved registers at 176. The blocks call `squeeze`, `memset`, `powers`, `dot` and
+Region 0 is the 176-byte frame: the challenge at 8, three powers at 32, the target at 104
+and saved registers at 128. The blocks call `squeeze`, `memset`, `powers`, `dot` and
 `table_sumcheck`, then return.
 -/
 
@@ -19,9 +19,9 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TablePhase
 @[expose] public section
 
 /-- At the entry: the frame (region 0) below SP. -/
-def entryS : SState := init [(224, true)] (.ptr 0 224)
+def entryS : SState := init [(176, true)] (.ptr 0 176)
 /-- In the frame, SP at its base. -/
-def sF : SState := init [(224, true)] (.ptr 0 0)
+def sF : SState := init [(176, true)] (.ptr 0 0)
 
 end
 
