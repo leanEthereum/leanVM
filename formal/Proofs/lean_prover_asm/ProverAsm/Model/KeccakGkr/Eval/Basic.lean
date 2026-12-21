@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.KeccakGkr.Layer.Model
 public import ProverAsm.Model.KeccakGkr.Layer.Basic
+public import ProverAsm.Model.KeccakGkr.Layer.Product
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
@@ -27,7 +28,7 @@ The proofs read `polyAt` as a finite sum (`polyAt_eq_sum`) and use `E`'s charact
 namespace ProverAsm.Model.KeccakGkr.Eval
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open ProverAsm.Model.KeccakGkr.Layer (polyAt getD_ofFn_lt sumRange_eq)
+open ProverAsm.Model.KeccakGkr.Layer (polyAt getD_ofFn_lt sumRange_eq gPack_getD)
 
 @[expose] public section
 
@@ -274,68 +275,6 @@ theorem polyEval_eq_sum (l : List E) (x : E) :
       Finset.sum_range_succ', Finset.sum_mul]
     simp only [List.getD_cons_succ, List.getD_cons_zero, pow_succ, pow_zero, mul_one, mul_assoc]
 
-/-- The bits `f 0, …, f (n - 1)` packed: bit `t` is `f t`, and the number is below `2^n`. -/
-theorem testBit_packBits (f : Nat → Bool) (n t : Nat) :
-    (packBits f n).testBit t = (decide (t < n) && f t) := by
-  induction n with
-  | zero => simp [packBits]
-  | succ n ih =>
-    rw [packBits, Nat.testBit_or, ih]
-    by_cases htn : t = n
-    · subst htn
-      split <;> simp [*, Nat.one_shiftLeft]
-    · have : (if f n = true then 1 <<< n else 0).testBit t = false := by
-        split
-        · simp [Nat.one_shiftLeft, Ne.symm htn]
-        · simp
-      rw [this, Bool.or_false]
-      by_cases h : t < n
-      · simp [h, show t < n + 1 by omega]
-      · simp [h, show ¬ t < n + 1 by omega]
-
-theorem packBits_lt (f : Nat → Bool) (n : Nat) : packBits f n < 2 ^ n := by
-  induction n with
-  | zero => simp [packBits]
-  | succ n ih =>
-    rw [packBits]
-    refine Nat.or_lt_two_pow (Nat.lt_of_lt_of_le ih (Nat.pow_le_pow_right (by decide) (by omega))) ?_
-    split
-    · rw [Nat.one_shiftLeft]
-      exact Nat.pow_lt_pow_right (by decide) (by omega)
-    · exact Nat.two_pow_pos _
-
-/-- An entry of a byte table: the sum of the values at the byte's set bits. -/
-theorem getD_byteSums (v : Nat → E) {b : Nat} (hb : b < 256) :
-    (byteSums v).getD b 0 = ∑ t ∈ Finset.range 8, if b.testBit t then v t else 0 := by
-  rw [byteSums, getD_ofFn_lt _ hb, foldl_range_ite, zero_add]
-
-/-- Eight blocks of eight. -/
-theorem sum_range_eight (n : Nat) (F : Nat → E) :
-    ∑ q ∈ Finset.range n, ∑ t ∈ Finset.range 8, F (8 * q + t) = ∑ j ∈ Finset.range (8 * n), F j := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [Finset.sum_range_succ, ih, show 8 * (n + 1) = 8 * n + 8 by omega, Finset.sum_range_add]
-
-/-- Coefficient `c < 47` of a pack's share of `G`: the weights of the positions whose χ product has
-bit `c`. -/
-theorem getD_gPack (w : Array E) (S : Array Nat) {c : Nat} (hc : c < 47) :
-    (gPack (weightTabs w) S).getD c 0 =
-      ∑ j ∈ Finset.range 1600, if (chiProduct (S.getD j 0) (S.getD (keccakAlong j 1) 0)
-        (S.getD (keccakAlong j 2) 0)).testBit c then w.getD j 0 else 0 := by
-  rw [gPack, getD_ofFn_lt _ hc]
-  simp only
-  rw [sumRange_eq, show 1600 = 8 * 200 from rfl, ← sum_range_eight]
-  refine Finset.sum_congr rfl fun q hq ↦ ?_
-  have hq : q < 200 := Finset.mem_range.mp hq
-  rw [weightTabs, getD_ofFn_lt _ hq]
-  simp only
-  rw [getD_byteSums _ (packBits_lt _ 8)]
-  refine Finset.sum_congr rfl fun t ht ↦ ?_
-  have ht : t < 8 := Finset.mem_range.mp ht
-  rw [testBit_packBits, decide_eq_true ht, Bool.true_and,
-    getD_ofFn_lt _ (show 8 * q + t < 1600 by omega)]
-
 /-- **`G`'s coefficients of a pack at `s`**: the sum over the positions of the weight times χ's
 product at `s`. -/
 theorem polyEval_gPack (w : Array E) (S : Array Nat) (s : E) :
@@ -350,7 +289,7 @@ theorem polyEval_gPack (w : Array E) (S : Array Nat) (s : E) :
     intro c hc
     have hc : c < 47 := Finset.mem_range.mp hc
     rw [List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left hc, Option.getD_some,
-      getD_gPack w S hc, Finset.sum_mul]
+      gPack_getD w S hc, Finset.sum_mul]
     refine Finset.sum_congr rfl fun j _ ↦ ?_
     split <;> simp
   rw [Finset.sum_congr rfl hcoef, Finset.sum_comm]
