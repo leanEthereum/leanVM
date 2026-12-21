@@ -7,7 +7,7 @@
 //! The prover commits a state every `depth` rounds, as lanes: the input of each of the
 //! `24 / depth` segments, for every instance of the batch. A segment's output is the next
 //! segment's committed input, except the last segment's, which is the permutation's output and is
-//! not committed: the caller holds a claim on it ([`OutputClaim`]), in the VM the shift
+//! not committed: the caller holds a claim on it ([`OutputClaim`]), in the VM the table
 //! sumcheck's claim on the `KECCAK` table's output words. Nothing between two committed states is
 //! committed.
 //! The proof is that every segment of every instance follows the permutation, the last one ending
@@ -44,9 +44,10 @@
 //!    product per pack and position. The prover sends the claim's weighted sum of those
 //!    products, a polynomial `U` of 47 coefficients, and the verifier checks that the linear map
 //!    takes it to the claimed value.
-//! 2. **Evaluation.** The verifier draws `s`. A wrong `U` differs from the true one at `s`, and
-//!    at `s` a pack is a single field element, so `U(s)` is a sum over packs and positions of
-//!    products of two field elements: a sumcheck claim.
+//! 2. **Evaluation.** The verifier draws `t`, which gives the point `s`
+//!    (`verifier::keccak::layer_point`). A wrong `U` differs from the true one at `s`, and at `s`
+//!    a pack is a single field element, so `U(s)` is a sum over packs and positions of products
+//!    of two field elements: a sumcheck claim.
 //! 3. **Packs.** A sumcheck binds the pack and the segment.
 //! 4. **Positions.** A second sumcheck binds the position, the claim's position weights being
 //!    one more multilinear factor of its summand. It leaves `u` at the positions `0`, `1` and `2`
@@ -66,10 +67,11 @@
 //!
 //! # Soundness
 //!
-//! Every step loses at most a polynomial's degree over the field size: 46 for step 2, three per
-//! round of steps 3 and 4, two for step 5. The segment challenges add one per variable, the
-//! opening two for its batching challenge and two per round of its sumcheck, one round per step
-//! and slot variable: `doc/leanvm` Annex C (`keccak:soundness`).
+//! Every step loses at most a polynomial's degree over the field size: 92 for step 2, where `U`
+//! has degree 46 and `s` has degree two in `t`, three per round of steps 3 and 4, two for step 5.
+//! The segment challenges add one per variable, the opening two for its batching challenge and
+//! two per round of its sumcheck, one round per step and slot variable: `doc/leanvm` Annex C
+//! (`keccak:soundness`).
 //!
 //! # Prover
 //!
