@@ -1,23 +1,21 @@
 name = "lean-prover-asm"
 version = "0.1.0"
 defaultTargets = [
+  "ProverAsmHeavy",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
-  "ProverAsmModelLayout",
-  "ProverAsmModelWitness",
-  "ProverAsmModelBus",
-  "ProverAsmModelGkr",
-  "ProverAsmModelTable",
-  "ProverAsmModelRingSwitch",
-  "ProverAsmModelWhir",
 ]
 
 [leanOptions]
 warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
+# The mode of `heavy_decide` (`ProverAsm.Heavy`): `native_decide` (false, development) or `decide +kernel` (true). In
+# Lake's traces, so the two modes never share a build; `lake-build.py --kernel-checks` builds with it true. `weak.`:
+# the option exists only once `ProverAsm.Heavy` is imported.
+weak.proverAsm.kernelChecks = false
 
 # The specification (`Spec/`): the functions the models are proved equal to.
 [[require]]
@@ -41,7 +39,12 @@ scope = "leanprover-community"
 git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
 
-# The Rust-shaped models of the prover's components (`crates/prover`, as the `x86v3clmul` tier compiles it),
+# `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
+[[lean_lib]]
+name = "ProverAsmHeavy"
+roots = ["ProverAsm.Heavy", "ProverAsm.HeavyTest"]
+
+# The Rust-shaped models of the prover's components; a library joins `defaultTargets` with its first module (`crates/prover`, as the `x86v3clmul` tier compiles it),
 # one library per component, each with its equivalence to the specification's function.
 [[lean_lib]]
 name = "ProverAsmModelTranscript"

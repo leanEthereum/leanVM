@@ -212,18 +212,23 @@ build() {
 }
 
 # Check the listed declarations in the workspace that built them, or in lean_vm's workspace
-# after `together`.
+# after `together`. A first argument `--allow-native` also allows `native_decide`'s auxiliary axioms (`lean_prover_asm` in
+# development mode, `tools/AxiomFootprint.lean`).
 axioms_in=""
 axioms() {
   if once test:axiom-footprint; then
     step "axiom footprint: its planted axioms"
     bash tools/test-axiom-footprint.sh >&2 || fail "the axiom footprint check misses a planted axiom"
   fi
-  bg "$1: axiom footprint" axioms_of "$@"
+  local dir=$1
+  [ "$1" = --allow-native ] && dir=$2
+  bg "$dir: axiom footprint" axioms_of "$@"
 }
 axioms_of() {
+  local native=()
+  if [ "$1" = --allow-native ]; then native=(--allow-native); shift; fi
   local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
-  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
+  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "${native[@]}" "$dir" "$modules" "$@")
 }
 
 # Each executable of project $1 reaches none of the statement's slow definitions, and each module below its source
@@ -482,13 +487,14 @@ lean_prover_asm() {
   lakefiles
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm 'ProverAsm'
-  axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm)" \
+  # Development mode: `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
+  axioms --allow-native Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm)" \
     ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
     ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
     ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
     ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
     ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
-    ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels
+    ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels heavy_decide_sum heavy_decide_ne
   replay Proofs/lean_prover_asm
 }
 
