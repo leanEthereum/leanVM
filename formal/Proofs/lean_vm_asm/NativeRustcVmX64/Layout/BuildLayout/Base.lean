@@ -31,7 +31,7 @@ abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 1792 708
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 1792
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (bc : Nat) (m0 : MachineData) : Prop where
@@ -68,7 +68,7 @@ theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- A register a block keeps (`Keeps`). -/
-theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem kreg [Kraken.Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) : reg d' r = reg d r :=
   keeps_reg hm h hr
@@ -83,7 +83,7 @@ theorem pc_of {pc a b : Int64} {c : Bool} {P : Prop} [Decidable P]
   exact ⟨fun hp ↦ by simpa [hp] using h, fun hp ↦ by simpa [hp] using h⟩
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem ult_eval (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
@@ -157,7 +157,7 @@ variable {m0 : MachineData}
 /-! ## Words -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **Words a block missed**: of region `r`, at offsets its writes in `r` miss. -/
 theorem Ws.keep {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
@@ -202,7 +202,7 @@ theorem Ws.keep {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat �
   · have := hwf.disjoint _ _ _ _ _ _ hr hb' hb
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Writes a `Misses` check clears. -/
 theorem misses_of {Sy : SState} {r : Nat} {os : List Nat} (h : Misses r os Sy = true)
     {ws : List (Nat × UInt64)} (hos : ws.map (·.1) = os) :
@@ -212,7 +212,7 @@ theorem misses_of {Sy : SState} {r : Nat} {os : List Nat} (h : Misses r os Sy = 
   simp only [hr, bne_self_eq_false, Bool.false_or, List.all_eq_true, decide_eq_true_eq] at this
   exact this p.1 (hos ▸ List.mem_map_of_mem hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Writes below `lo` miss words from `lo`. -/
 theorem below_of {Sy : SState} {r lo : Nat} (h : ∀ w ∈ Sy.mem, w.r = r → w.off + w.n ≤ lo)
     {ws : List (Nat × UInt64)} (hws : ∀ p ∈ ws, lo ≤ p.1) :
@@ -244,7 +244,7 @@ theorem Ws.of_eq {d d' : Mem 64} {b : BitVec 64} {ws : List (Nat × UInt64)} (h 
 /-! ## The geometry -/
 
 section
-variable [Labels] {bc : Nat}
+variable [Kraken.Labels] {bc : Nat}
 
 theorem Facts.of_pre (h : BuildLayoutPre bc m0) : Facts bc m0 := by
   have hn : buildLayoutStack = 7088 := by decide
@@ -337,7 +337,7 @@ theorem step0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState}
     cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by decide)) hmem)
 
 /-- **A call of `bit_length`**: memory and the callee-saved registers kept, its result in RAX. -/
-theorem callBL (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
+theorem callBL (hbl : Spec (Kraken.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {st : MachineState} {next : Int64} {env : Env} (hpc : PcOk env (.call NativeRustcVmX64.Vm.BitLength.entryLabel) next st)
     (hb : B m0 0 st.data) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → B m0 8 st'.data → st'.data.dmem = st.data.dmem →

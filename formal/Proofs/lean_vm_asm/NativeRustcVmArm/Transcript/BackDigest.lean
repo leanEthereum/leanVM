@@ -54,7 +54,7 @@ variable [Host] {k : Nat}
 
 /-- **`TState::back_digest` meets its contract.** -/
 theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.TStateBackDigest.entryLabel) (BackDigestPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateBackDigest.entryLabel) (BackDigestPre a s)
       (BackDigestPost a s) := by
   rintro m0 ⟨hst, hts, ⟨hapT, hapA, -⟩, ⟨hom, hon, hoT, hoA, hoS, -⟩⟩
   set t := m0.regs.X1.toBitVec with htdef

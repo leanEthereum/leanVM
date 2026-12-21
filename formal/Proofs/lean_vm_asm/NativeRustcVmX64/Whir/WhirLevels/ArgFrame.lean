@@ -64,7 +64,7 @@ theorem argEnv_wf {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {r
       dsimp only at this
       omega
 
-theorem eval_ptr0A [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem eval_ptr0A [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (o : Nat) : (Sym.ptr 0 (o : Int)).eval (argEnv m0 d F A rest vars ret) =
       off (stackBelow m0 F) o := by
   show (argEnv m0 d F A rest vars ret).base 0 + BitVec.ofInt 64 (o : Int) = _
@@ -72,21 +72,21 @@ theorem eval_ptr0A [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → Bit
   rfl
 
 /-- RSP at the entry, as region 0's offset `F`. -/
-theorem match_rspA [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem match_rspA [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} :
     m0.regs.get64 .rsp = (Sym.ptr 0 (F : Int)).eval (argEnv m0 d F A rest vars ret) := by
   rw [eval_ptr0A, off_frame_F]
   rfl
 
 /-- RSP in a frame, as region 0's offset `o`. -/
-theorem Frame.rsp_evalA [Labels] {o : Nat} {rest : List (BitVec 64 × Nat)}
+theorem Frame.rsp_evalA [Kraken.Labels] {o : Nat} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hf : Frame m0 F slots o d) :
     d.regs.get64 .rsp = (Sym.ptr 0 (o : Int)).eval (argEnv m0 d F A rest vars ret) := by
   rw [eval_ptr0A]
   exact hf.sp
 
 /-- A byte of region 0 no write of a block covers. -/
-theorem not_written0A [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem not_written0A [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (argEnv m0 d F A rest vars ret).WF)
     (hm : Match (argEnv m0 d F A rest vars ret) S d') (hin : writesIn S = true) {j : Nat}
     (hj : j < F + 8 + A) (hmiss : ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ j ∨ j < w.off) :
@@ -116,7 +116,7 @@ theorem not_written0A [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → 
     omega
 
 /-- **The prologue** establishes the frame (`Frame.of_prologue` in `argEnv`). -/
-theorem Frame.of_prologueA [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Frame.of_prologueA [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o o' : Nat} (hf : Frame m0 F [] o d)
     (hwf : (argEnv m0 d F A rest vars ret).WF)
     (hm : Match (argEnv m0 d F A rest vars ret) S d') (hS : ProOk F o' slots S = true)
@@ -144,7 +144,7 @@ theorem Frame.of_prologueA [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat
   · exact (hm.regs r _ (keepsOthers_spec hk hr hs)).trans (hf.regs r hr rfl)
 
 /-- **A block** keeps the frame (`Frame.of_block` in `argEnv`). -/
-theorem Frame.of_blockA [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Frame.of_blockA [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o o' : Nat} (hf : Frame m0 F slots o d)
     (hwf : (argEnv m0 d F A rest vars ret).WF)
     (hm : Match (argEnv m0 d F A rest vars ret) S d') (hS : MidOk F o' slots S = true)
@@ -177,7 +177,7 @@ theorem Frame.load_retA {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat �
   exact this
 
 /-- **The epilogue** restores the registers (`Frame.epilogue` in `argEnv`). -/
-theorem Frame.epilogueA [Labels] {o : Nat} {rest : List (BitVec 64 × Nat)}
+theorem Frame.epilogueA [Kraken.Labels] {o : Nat} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hf : Frame m0 F slots o d)
     (hwf : (argEnv m0 d F A rest vars ret).WF)
     (hm : Match (argEnv m0 d F A rest vars ret) S d') (hS : EpiOk F slots S = true) :

@@ -53,7 +53,7 @@ theorem base_args (m0 : MachineData) (k : Nat) :
   rw [← NativeRustcVm.addr_add_add, base_add_eq]
 
 section
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 theorem F_le (h : Pre L rows bl Fm SL m0) : F ≤ m0.regs.SP.toNat := by
@@ -67,10 +67,10 @@ theorem argsReadable (h : Pre L rows bl Fm SL m0) : Readable m0 m0.regs.SP.toBit
 theorem argsNW (h : Pre L rows bl Fm SL m0) : m0.regs.SP.toBitVec.toNat + argsBytes ≤ 2 ^ 64 :=
   (argsReadable h).2
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sp_toNat (m : MachineData) : m.regs.SP.toNat = m.regs.SP.toBitVec.toNat := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A stack argument's word read in a state whose bytes there are the entry's. -/
 theorem argLoad {st : MachineData} (rest : List (BitVec 64 × Nat)) (k : Nat)
     (hs : ∀ i < 8, st.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i)) =
@@ -151,7 +151,7 @@ end
 
 /-- **A block of the frame reading the stack arguments**: its writes in the frame, not the
 slots. -/
-theorem Fr.blockA [Labels] {m0 m m' : MachineData} {Nn A : Nat} {outs' : BitVec 64 → Prop}
+theorem Fr.blockA [Kraken.Labels] {m0 m m' : MachineData} {Nn A : Nat} {outs' : BitVec 64 → Prop}
     {rs : List (BitVec 64 × Nat)} {S : SState}
     (h : Fr m0 F Nn slots keep outs' m) (hN : Nn ≤ m0.regs.SP.toNat) (hFN : F ≤ Nn)
     (hm : Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S m')
@@ -193,7 +193,7 @@ abbrev rsE (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(base m0 F, F), (m0.regs.X7.toBitVec, busLayoutBytes)]
 
 section
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 theorem holds_entry : Holds (rsA m0) (sv m0) DE m0 := by

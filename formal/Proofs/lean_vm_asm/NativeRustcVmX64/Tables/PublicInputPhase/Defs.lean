@@ -79,7 +79,7 @@ theorem push_three (cs : Array ColumnClaimW) (x y z : ColumnClaimW) :
   simp
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 theorem pre_parts (h : PublicInputPhasePre a s L pub cs m0) :

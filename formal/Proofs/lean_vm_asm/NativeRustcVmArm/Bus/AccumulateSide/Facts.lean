@@ -24,12 +24,12 @@ public section
 theorem addr_eq (a : BitVec 64) {x y : Nat} (h : x = y) :
     a + BitVec.ofNat 64 x = a + BitVec.ofNat 64 y := by rw [h]
 
-theorem T_sv [Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
+theorem T_sv [Kraken.Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
     (Fm : Array (Array FormW)) (j : Nat) {i : Nat} (hi : i < 30) :
     T SL m0 B Fm j i = sv m0 i := by
   simp only [T, T0, hi, ite_true, show ¬190 ≤ i by omega, ite_false]
 
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+variable [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 /-- **An input's word** in a state of the body is the entry's. -/
@@ -104,18 +104,18 @@ theorem tb_p (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < SL.tables.size) :
 
 /-! ## The fingerprints -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem fp_c0 {i : Nat} (hi : i < nA m0) :
     wordOf m0.dmem ((stackArg m0 0).toBitVec + BitVec.ofNat 64 (24 * i)) = (fpv m0 i).c0 := by
   simp [fpv, fpsA, accArgs, slice, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi, NativeRustcVm.ewOf]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem fp_c1 {i : Nat} (hi : i < nA m0) :
     wordOf m0.dmem ((stackArg m0 0).toBitVec + BitVec.ofNat 64 (24 * i + 8)) = (fpv m0 i).c1 := by
   simp [fpv, fpsA, accArgs, slice, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi,
     NativeRustcVm.ewOf, ← NativeRustcVm.addr_add_add]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem fp_c2 {i : Nat} (hi : i < nA m0) :
     wordOf m0.dmem ((stackArg m0 0).toBitVec + BitVec.ofNat 64 (24 * i + 16)) = (fpv m0 i).c2 := by
   simp [fpv, fpsA, accArgs, slice, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi,

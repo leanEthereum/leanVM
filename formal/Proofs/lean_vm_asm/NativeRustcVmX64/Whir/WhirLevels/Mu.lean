@@ -19,7 +19,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 public section
 
 /-- `Mid k` and `μ` in RAX. -/
-structure MidMu [Labels] (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW)
+structure MidMu [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW)
     (claim : EW) (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW)
     (rs : Array EW) (d : MachineData) : Prop where
   mid : Mid a s0 levels b claim m0 rate k s w rs d

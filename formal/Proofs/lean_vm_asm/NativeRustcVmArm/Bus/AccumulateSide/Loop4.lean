@@ -16,13 +16,13 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableEvalIte [Labels] {env : Env} {test : SBool} {a b : Sym} (he : test.eval env = true) :
+theorem tableEvalIte [Kraken.Labels] {env : Env} {test : SBool} {a b : Sym} (he : test.eval env = true) :
     (Sym.ite test a b).eval env = a.eval env := by
   change (if test.eval env then a.eval env else b.eval env) = a.eval env
   rw [he, ite_eq_left (by rfl)]
 
 omit [Host] in
-theorem formScratchTerms [Labels] (h : Pre L rows bl Fm SL m0) {f : FormW}
+theorem formScratchTerms [Kraken.Labels] (h : Pre L rows bl Fm SL m0) {f : FormW}
     (hf : f.size ≤ formCap) : InOk m0 (off m0.regs.X2.toBitVec 8) (termBytes * f.size) N := by
   have hw : 8 + termBytes * f.size ≤ formBufBytes := by
     change 8 + 32 * f.size ≤ 7912
@@ -36,7 +36,7 @@ private abbrev tableLookup (c : Nat) : Sym :=
   .loadx 1 (8 * c) (.un (.shift .LSL 5) .W64 (.reg .X21)) 8
 
 omit [Host] in
-private theorem tableLookup_eval [Labels] {env : Env} {o c : Nat} (ho : o < 6)
+private theorem tableLookup_eval [Kraken.Labels] {env : Env} {o c : Nat} (ho : o < 6)
     (hx : env.regs .X21 = BitVec.ofNat 64 o) :
     (tableLookup c).eval env = (Sym.load 1 (32 * o + 8 * c) 8).eval env := by
   have hi : ((Sym.un (.shift .LSL 5) .W64 (.reg .X21)).eval env).toNat = 32 * o := by
@@ -49,7 +49,7 @@ private theorem tableLookup_eval [Labels] {env : Env} {o c : Nat} (ho : o < 6)
 set_option maxHeartbeats 800000 in
 /-- `b27`: add the current form into its slot, retaining scratch and the selector. -/
 theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (has : ∀ f g, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
+    (has : ∀ f g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
       (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableOwner m)

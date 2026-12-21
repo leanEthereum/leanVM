@@ -31,7 +31,7 @@ theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF
   unfold plF; rw [h]; simp [ho]
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- **At `.L27`**: the third loop at column `c`, the placement's words in RSI, RCX, RDX. -/
 structure Ready3 (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where

@@ -41,7 +41,7 @@ variable [Host] {k : Nat} {s : WhirStateW} {p : Array EW} {qs : Array UInt64}
 /-- The prologue's bounds check succeeds, then the new slot is counted and its scalar and suffix
 index written. The point and queries are outside these stores. -/
 theorem head_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0) {R : MachineState → Prop}
-    (cont : ∀ st : MachineState, st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel →
+    (cont : ∀ st : MachineState, st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel →
       retOf st.data = Host.addrOf (k + b2Offset) → Header s m0 st.data →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

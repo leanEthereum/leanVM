@@ -71,7 +71,7 @@ private theorem gotSet_apart (c : Ctx a s level ba b w alphas m) :
     · exact .inr (by simpa only [Nat.add_assoc] using ha)
 
 private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b1Offset) → Fr m 8 st.data →
       NativeRustcVm.WordAt st.data.dmem (loc m 32) (UInt64.ofBitVec (reg m .rsi)) →
@@ -142,7 +142,7 @@ private def above (n : Nat) : SBool :=
   .and (.not (.cmp .ult .W64 (.reg .rbx) (.lit n))) (.not (.cmp .eq .W64 (.reg .rbx) (.lit n)))
 
 omit [Host] in
-private theorem above_false [Labels] (E : Env) {n : Nat} (hn : n < 2 ^ 64)
+private theorem above_false [Kraken.Labels] (E : Env) {n : Nat} (hn : n < 2 ^ 64)
     (h : (E.regs .rbx).toNat ≤ n) : (above n).eval E = false := by
   have hl : (BitVec.ofNat 64 n).toNat = n := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
@@ -157,7 +157,7 @@ omit [Host] in
 private def residualPower : Sym := .bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .rbx))
 
 omit [Host] in
-private theorem residualPower_eval [Labels] (E : Env) (hx : (E.regs .rbx).toNat ≤ 5) :
+private theorem residualPower_eval [Kraken.Labels] (E : Env) (hx : (E.regs .rbx).toNat ≤ 5) :
     ((residualPower.eval E).toNat) = 2 ^ (E.regs .rbx).toNat := by
   have h64 : (E.regs .rbx).toNat < 64 := by omega
   have hs : shiftCount .W64 (UnOp.apply .trunc .W32 (E.regs .rbx)) = (E.regs .rbx).toNat := by
@@ -243,8 +243,8 @@ private theorem readTest : exec b4 body = some (after b4 body, .cond cAl label_2
 
 /-- Read exactly `2^μ` residual values, without consuming the query-grind nonce yet. -/
 theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (cont : ∀ st folded t, st.pc = Host.addrOf (k + b5Offset) → Reading m st.data →
       WhirAt st.data.dmem (pA m) w → TStateAt st.data.dmem (tA m) a t → OpenOk a t →

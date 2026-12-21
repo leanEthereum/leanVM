@@ -20,11 +20,11 @@ open NativeRustc NativeRustcX64.Sym
 @[expose] public section
 
 /-- The frame's regions and the input buffers: the public key, the raw signature. -/
-abbrev regsIn (r : Run) [Labels] : List (BitVec 64 × Nat) :=
+abbrev regsIn (r : Run) [Kraken.Labels] : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2264)]
 
 /-- The environment of the frame and the input buffers, regions 2 to 5 read-only. -/
-abbrev envIn (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
+abbrev envIn (r : Run) [Kraken.Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
     (ret : BitVec 64 := 0) : Env :=
   { Env.ofMachine m (regsIn r) vars ret with roRegions := [2, 3, 4, 5] }
 
@@ -36,7 +36,7 @@ end
 
 public section
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- An input buffer apart from the stack is apart from the frame and from the slots below it. -/
 theorem apart_in (hpre : r.Pre) {p : BitVec 64} {len : Nat}
@@ -101,7 +101,7 @@ theorem got_known (hpre : r.Pre) {m : MachineData} (hS : SameOutside r.m0.dmem m
 theorem aliases_in {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     AllOf (fun p ↦ p.1.eval (envIn r m vars ret) =
       (envIn r m vars ret).base p.2.1 + BitVec.ofInt 64 p.2.2)
-      (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)]) :=
+      (Run.frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0)]) :=
   ⟨r.alias8, by
     show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
     rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]

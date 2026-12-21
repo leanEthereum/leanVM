@@ -307,7 +307,7 @@ theorem outBnd {T : SState} {d : MachineData} {n : Nat} (hm : Bnd m0 F N [] ro T
 omit [Host] in
 theorem acc_zero : accOf m0 0 = 0 := novelAcc_zero _ _
 
-theorem from47 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem from47 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hn : (basisOf m0 (wn m0)).size ≤ 32) (hl : 0 < lenOf m0)
     {d : MachineState} (hpc : d.pc = Host.addrOf (k + b47Offset)) (hf : NFrame m0 d.data)
     (ho : OutPtr m0 d.data) (hb : BasisAt m0 d.data)
@@ -357,7 +357,7 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Kmu
   exact (sumTurn hp hkmul hpre hn hpc h).mono fun _ hs ↦ hs.elim
     (fun ⟨hpc, hh⟩ ↦ .inr ⟨lenOf m0 - (t + 1), by have := h.lt; omega, t + 1, rfl, hpc, hh⟩) Or.inl
 
-theorem runSum (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem runSum (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {d : MachineState} (h : Ready m0 k d) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b52Offset) ∧ Done m0 s.data) d := by
   rcases h with ⟨n, hn, hcntPos, hs, hpc, hb, _⟩ | ⟨hs, h⟩
@@ -442,9 +442,9 @@ end
 
 /-- **`novel_eval` meets its contract.** -/
 theorem novelEval_spec (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost := by
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost := by
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hcs, hwh, hout, hgot⟩ := hpre'
@@ -455,7 +455,7 @@ theorem novelEval_spec (hp : Placed code k)
   have hS1 := hS.1
   have hS2 := hS.2.1
   have hsl := slots_ok
-  rw [show Labels.label NativeRustcVmX64.Vm.NovelEval.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.NovelEval.b0Offset) from hp.label NativeRustcVmX64.Vm.NovelEval.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.NovelEval.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.NovelEval.b0Offset) from hp.label NativeRustcVmX64.Vm.NovelEval.entry_at]
   -- `b0a`: the prologue
   have hwf0 := frame_wf (m := m0) (vars := fun _ ↦ 0) (ret := 0) (stackOk_mono hS hF)
     fun _ h ↦ h

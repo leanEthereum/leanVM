@@ -95,7 +95,7 @@ private theorem col_at (hp : Placed code k) (p : Pass) : p.block.IsInfixAt Host.
   · exact b12_in_code.trans hp.1 (by simp [b12])
   · exact b14_in_code.trans hp.1 (by simp [b14])
 
-private theorem col_label (hp : Placed code k) (p : Pass) : Labels.label p.label = Host.addrOf (k + p.head) := by
+private theorem col_label (hp : Placed code k) (p : Pass) : Kraken.Labels.label! p.label = Host.addrOf (k + p.head) := by
   cases p
   · exact hp.label label_5_at
   · exact hp.label label_7_at

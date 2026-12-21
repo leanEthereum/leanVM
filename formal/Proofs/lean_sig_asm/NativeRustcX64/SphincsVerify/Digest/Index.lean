@@ -23,7 +23,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.S
 
 /-- **After `b32` and its `memcpy`**: what the digest keeps, the index's word at `112`, the 17
 leaves at `16096`, RBX the tree (`idx >> 5`), RBP the leaf (`idx & 31`), R12 `9944`. -/
-def Fielded (r : Run) [Labels] (m : MachineData) : Prop :=
+def Fielded (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   Keep r m ∧ r.WordAt m 112 r.idx ∧
     BytesAt m.dmem (r.off 16096) (wordsBytes (r.leaves.map Nat.toUInt64)) ∧
     reg m .rbx = (r.idx >>> (5 : UInt64)).toBitVec ∧ reg m .rbp = (r.idx &&& (31 : UInt64)).toBitVec ∧
@@ -76,7 +76,7 @@ theorem bytes_trunc32 (x : BitVec 64) :
   exact List.map_congr_left fun t ht ↦ byteOf_trunc32 x (List.mem_range.mp ht)
 
 section
-variable [Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {H : List UInt8}
+variable [Kraken.Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {H : List UInt8}
 
 /-- A byte of the digest at `768`, loaded. -/
 theorem digest_load_byte (h : BytesAt m.dmem (r.off 768) H) {k o' : Nat} (hk : k < H.length)

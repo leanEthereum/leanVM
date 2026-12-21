@@ -34,7 +34,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 theorem side_wf (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m) :
     (sideEnv m0 m).WF := by
@@ -155,11 +155,11 @@ theorem side_callee (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : 
   rw [base_toNat hN]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem SideTrack.rfl' (m0 : MachineData) (d : Mem 64) : SideTrack m0 d d :=
   ⟨KeepIv.rfl' rfl, fun _ hx ↦ hx, fun _ _ ↦ rfl⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem SideTrack.step {d d' d'' : Mem 64} (h : SideTrack m0 d d') (hf : KeepIv sharedIv m0 d' d'')
     (hk : Kept d' d'') (hs : SameOutside d' d'' (SideWrite m0)) : SideTrack m0 d d'' :=
   ⟨h.frame.trans hf, fun q hq ↦ hk q (h.mem q hq), fun q hq ↦ (hs q hq).trans (h.write q hq)⟩
@@ -168,7 +168,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 theorem SideTrack.block {m m' : MachineData} {S : SState} {start : Mem 64}
     (h : VerifyBusBalancePre a s0 L m0) (T : SideTrack m0 start m.dmem) (hf : Body m0 m)

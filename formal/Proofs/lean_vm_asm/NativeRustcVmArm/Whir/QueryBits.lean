@@ -185,7 +185,7 @@ variable {k : Nat}
 
 private abbrev envOf (m : MachineData) : Env := Env.ofMachine m [(m.regs.X0.toBitVec, 24)]
 
-private theorem initMatch [Labels] (m : MachineData) : Match (envOf m) entryS m :=
+private theorem initMatch [Kraken.Labels] (m : MachineData) : Match (envOf m) entryS m :=
   match_ofMachine ⟨rfl, by simp, trivial⟩ rfl ⟨by
     change m.regs.X0.toBitVec = m.regs.X0.toBitVec + 0#64
     simp, trivial⟩ trivial trivial trivial
@@ -193,7 +193,7 @@ private theorem initMatch [Labels] (m : MachineData) : Match (envOf m) entryS m 
 private theorem envWf {m : MachineData} (h : QueryBitsPre m) : (envOf m).WF :=
   Env.wf_of ⟨h, trivial⟩ (by simp)
 
-private theorem loadLimb [Labels] {m : MachineData} (h : QueryBitsPre m) (o : Nat) (ho : o + 8 ≤ 24) :
+private theorem loadLimb [Kraken.Labels] {m : MachineData} (h : QueryBitsPre m) (o : Nat) (ho : o + 8 ≤ 24) :
     (envOf m).load 0 o 8 =
       (NativeRustcVm.wordOf m.dmem (m.regs.X0.toBitVec + BitVec.ofNat 64 o)).toBitVec :=
   Top.load_wordAt (Top.wordAt_wordOf (NativeRustcVm.Mapped.sub h.1 ho))
@@ -213,9 +213,9 @@ private theorem finish [Host] {m : MachineData} {S' : SState} {st : MachineState
 
 /-- **`query_bits`'s contract.** -/
 theorem queryBits_spec [Host] (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost := by
   intro m h
-  have hentry : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+  have hentry : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
     hp.label (j := entryOffset) entry_at
   rw [hentry]
   have hwf := envWf h
@@ -235,7 +235,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   have e0 : k + b0Offset + b0.length = k + b1Offset := by rw [Nat.add_assoc, b0_next]
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  change st1.pc = (if (s == 0#64) = true then Labels.label ".LQueryBits_3" else _) at hpc1
+  change st1.pc = (if (s == 0#64) = true then Kraken.Labels.label! ".LQueryBits_3" else _) at hpc1
   rw [beq_ofNat s 0 (by decide)] at hpc1
   by_cases hs0 : s.toNat = 0
   · simp only [hs0, decide_true, ↓reduceIte, hp.label label_3_at] at hpc1
@@ -254,7 +254,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   have e1 : k + b1Offset + b1.length = k + b2Offset := by rw [Nat.add_assoc, b1_next]
   simp only [PcOk] at hpc2
   sym_simp at hpc2
-  change st2.pc = (if !(s == 64#64) = true then Labels.label ".LQueryBits_4" else _) at hpc2
+  change st2.pc = (if !(s == 64#64) = true then Kraken.Labels.label! ".LQueryBits_4" else _) at hpc2
   rw [beq_ofNat s 64 (by decide)] at hpc2
   by_cases hs64 : s.toNat = 64
   · simp only [hs64, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, e1] at hpc2
@@ -274,7 +274,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   have e4 : k + b4Offset + b4.length = k + b5Offset := by rw [Nat.add_assoc, b4_next]
   simp only [PcOk] at hpc4
   sym_simp at hpc4
-  change st4.pc = (if !((s - 1#64).ult 63#64) = true then Labels.label ".LQueryBits_6" else _) at hpc4
+  change st4.pc = (if !((s - 1#64).ult 63#64) = true then Kraken.Labels.label! ".LQueryBits_6" else _) at hpc4
   rw [sub_ult s 1 (by decide)] at hpc4
   by_cases h64 : s.toNat < 64
   · simp only [show 1 ≤ s.toNat ∧ s.toNat < 1 + 63 by omega, e4] at hpc4
@@ -297,7 +297,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   have e6 : k + b6Offset + b6.length = k + b7Offset := by rw [Nat.add_assoc, b6_next]
   simp only [PcOk] at hpc6
   sym_simp at hpc6
-  change st6.pc = (if !((s - 65#64).ult 63#64) = true then Labels.label ".LQueryBits_9" else _) at hpc6
+  change st6.pc = (if !((s - 65#64).ult 63#64) = true then Kraken.Labels.label! ".LQueryBits_9" else _) at hpc6
   rw [sub_ult s 65 (by decide)] at hpc6
   by_cases h128 : s.toNat < 128
   · simp only [show 65 ≤ s.toNat ∧ s.toNat < 65 + 63 by omega, e6] at hpc6
@@ -340,7 +340,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   simp only [PcOk] at hpc9
   sym_simp at hpc9
   change st9.pc =
-    (if !(s &&& 18446744073709551552#64 == 128#64) = true then Labels.label ".LQueryBits_11" else _) at hpc9
+    (if !(s &&& 18446744073709551552#64 == 128#64) = true then Kraken.Labels.label! ".LQueryBits_11" else _) at hpc9
   rw [beq_high] at hpc9
   by_cases h192 : s.toNat < 192
   · simp only [show 128 ≤ s.toNat ∧ s.toNat < 192 by omega, e9] at hpc9

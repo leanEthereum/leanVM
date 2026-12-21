@@ -37,7 +37,7 @@ theorem sigMem_at (r : Run) {d : DataMem} (hpath : BytesAt d (r.off 4336) (slice
   · rw [hl (by omega)]
 
 /-- **The parse's facts at `b4`** are `AtDigest`'s. -/
-theorem atDigest_of (r : Run) [Labels] {m : MachineData} (h : LS4 r m) : r.AtDigest m := by
+theorem atDigest_of (r : Run) [Kraken.Labels] {m : MachineData} (h : LS4 r m) : r.AtDigest m := by
   obtain ⟨hF, ⟨⟨h160, h12e, h16⟩, he, hrand, h276⟩, hch, hpath, ⟨h13, h12, hbx, h15⟩, hbp, h14⟩ := h
   exact ⟨hF, ⟨h160, sigMem_at r hpath hch he hrand⟩, h13, h12, hbx, h14, hbp, h15, h16, h12e, h276⟩
 

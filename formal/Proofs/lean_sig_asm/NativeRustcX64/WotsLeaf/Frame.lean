@@ -71,7 +71,7 @@ theorem wotsLeafStack_eq : wotsLeafStack = 3088 := rfl
 theorem off_add (r : Run) (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a + i) := by
   simp only [off, BitVec.add_assoc, BitVec.ofNat_add]
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The frame's base: `frameSize` below RSP at entry, 680 bytes of the stack below it, the return
 address above. -/
@@ -208,7 +208,7 @@ place, no byte changed outside the stack area, every mapped byte still mapped. -
   rspOf m + 8#64 = r.base ∧ BytesAt m.dmem (r.off 2360) (savedBytes r.m0) ∧
     SameOutside r.m0.dmem m.dmem r.StackArea ∧ Kept r.m0.dmem m.dmem
 
-omit [Labels] in
+omit [Kraken.Labels] in
 variable {r} in
 theorem AtCall.rsp {m : MachineData} (hc : r.AtCall m) : rspOf m = r.base - 8#64 := by
   rw [← hc.1, BitVec.add_sub_cancel]
@@ -317,7 +317,7 @@ theorem got_apart_below (hpre : r.Pre) {l : Label} (hl : l ∈ ["memcpy", "memse
 theorem got_byte (hpre : r.Pre) {d : DataMem} (hs : SameOutside r.m0.dmem d r.StackArea)
     {l : Label} (hl : l ∈ ["memcpy", "memset"]) {i : Nat} (hi : i < 8) :
     d.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (Sym.byteOf (Labels.label l).toBitVec i) := by
+      some (Sym.byteOf (Kraken.Labels.label! l).toBitVec i) := by
   have hg := (r.got hpre).1 l hl
   have hb := r.below_toNat hpre
   have ht := r.base_toNat hpre
@@ -366,12 +366,12 @@ theorem inRange_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {N : Na
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_savedBytes (m : MachineData) : (savedBytes m).length = 48 := by
   rw [savedBytes, Native.Keccak.Proof.length_wordsBytes]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 variable {r} in
 /-- **The invariant after a change** in the stack area off the saved registers, RSP the base. -/
 theorem Frame.of_change {m m' : MachineData}
@@ -385,7 +385,7 @@ theorem Frame.of_change {m m' : MachineData}
     fun p hp ↦ (hout p fun h ↦ hp (hR p h).1).trans (hso p hp),
     fun p h ↦ hk p (hk0 p h)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 variable {r} in
 /-- **The invariant after a call**: the callee returned RSP 8 above, kept the mapped bytes, and
 changed bytes only in the stack area off the saved registers. -/
@@ -462,10 +462,10 @@ abbrev frameAliases : List (Sym × Nat × Int) := [(.ptr 0 (-8), 1, 8), (.ptr 0 
 @[expose] def frameState (known : List (Reg64 × Sym)) (labels : List (Label × Nat) := [])
     (bounds : List (Sym × Nat) := []) (aliases : List (Sym × Nat × Int) := []) : Sym.SState :=
   ((Sym.init [frameRegion, 16, 8, 8] ((.rsp, .ptr 0 0) :: known) labels bounds
-    (frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)] ++ aliases)).withKnownBytes
+    (frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0)] ++ aliases)).withKnownBytes
       2 0 8 (.label "memcpy")).withKnownBytes 3 0 8 (.label "memset")
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem alias8 :
     r.base + BitVec.ofInt 64 (-8) = (r.base - 16#64) + BitVec.ofInt 64 8 := by
   rw [show BitVec.ofInt 64 (-8) = -8#64 by decide, show BitVec.ofInt 64 8 = 8#64 by decide]
@@ -476,7 +476,7 @@ theorem match_frame (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Na
     {ret : BitVec 64} {known : List (Reg64 × Sym)} {labels : List (Label × Nat)}
     {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     (hknown : Sym.AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m vars ret)) known)
-    (hlabels : Sym.AllOf (fun p ↦ (r.env m vars ret).base p.2 = (Labels.label p.1).toBitVec) labels)
+    (hlabels : Sym.AllOf (fun p ↦ (r.env m vars ret).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
     (hbounds : Sym.AllOf (fun p ↦ (p.1.eval (r.env m vars ret)).toNat < p.2) bounds)
     (haliases : Sym.AllOf (fun p ↦ p.1.eval (r.env m vars ret) =
       (r.env m vars ret).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :

@@ -36,7 +36,7 @@ def wsym : Nat → Sym → Nat → Option (Nat × Nat)
     | _ => none
 
 /-- **`wsym` is sound**: byte `t` of `v`'s value is the memory's byte it names. -/
-theorem byteOf_eval_of_wsym [Labels] {env : Env} :
+theorem byteOf_eval_of_wsym [Kraken.Labels] {env : Env} :
     ∀ (f : Nat) (v : Sym) (t r o : Nat), wsym f v t = some (r, o) →
       byteOf (v.eval env) t = memAt env r o
   | 0, _, _, _, _, h => by simp [wsym] at h

@@ -79,7 +79,7 @@ variable [Host] {m0 : MachineData} {k : Nat}
 
 /-- The result of any scalar call in the accumulation loop. Positions in the frame that the
 calling block did not touch, and the block's newly written positions, remain valid. -/
-theorem scalarStep (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem scalarStep (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {d : MachineState} {ds : List Directive} {o next : Nat}
     (hd : ds.IsInfixAt code o) (hne : ds ≠ []) (hn : o + ds.length = next)
     {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -138,7 +138,7 @@ theorem basisByteLen (m0 : MachineData) :
   rw [NativeRustcVm.length_wordsBytes, Array.length_toList]
 
 set_option maxHeartbeats 1500000 in
-theorem sumTurn (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem sumTurn (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hn : (basisOf m0 (wn m0)).size ≤ 32) {d : MachineState} {t : Nat}
     (hpc : d.pc = Host.addrOf (k + b48Offset)) (h : LoopInv m0 t d.data) :
     Eventually (step1 Host.exe) (fun s ↦
@@ -292,7 +292,7 @@ theorem sumTurn (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
       simpa [hlast, Nat.add_assoc, show b51Offset + b51.length = b52Offset by decide +kernel] using hpc4
     exact .done _ (.inr ⟨hpc4', hf4, by unfold OutPtr at *; rwa [hd4], hlast ▸ hA⟩)
   · have hpc4' : d4.pc = Host.addrOf (k + b48Offset) :=
-      (by simpa [hlast] using hpc4 : d4.pc = Labels.label label_17).trans (hp.label label_17_at)
+      (by simpa [hlast] using hpc4 : d4.pc = Kraken.Labels.label! label_17).trans (hp.label label_17_at)
     have hb' : BasisAt m0 d3.data := keep 128 (by decide)
       (by rw [basisByteLen m0]; change 128 + 8 * (basisOf m0 (wn m0)).size ≤ 440; omega) h.basis
     have hr14 := (keep3 .r14 rfl rfl).trans ((keep2 .r14 rfl rfl).trans hcoef1)

@@ -176,7 +176,7 @@ theorem win_wf1 {m : MachineData} {a : BitVec 64} {n : Nat} (ha : Mapped m.dmem 
   Env.wf_of ⟨ha, trivial⟩ (List.pairwise_singleton _ _)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem reg_of {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}
     {v : Sym} (h : S.reg r = some v) {w : UInt64} (hv : v.eval env = w.toBitVec) :

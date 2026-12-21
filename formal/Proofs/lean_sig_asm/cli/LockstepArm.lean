@@ -133,7 +133,7 @@ where
       if accessInsideAny addr w writeRegions then go (ok ())
       else .error s!"write access {addr} ({w.bytes} B) outside the frame"
     | .require_exec_access _ ok => go (ok ())
-    | @Effects.undefined _ t cont => go (cont (t.from_hash 0))
+    | @Kraken.Effects.undefined _ t cont => go (cont (t.from_hash 0))
 
 def pushU64 (out : ByteArray) (v : UInt64) : ByteArray := Id.run do
   let mut o := out

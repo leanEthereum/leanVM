@@ -39,18 +39,18 @@ public section
 set_option linter.concreteInstances false
 
 
-variable [Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
   {m0 d d' : MachineData} {x : OpenData} {o : Nat}
 
 variable (h : PreOk a s inst first claim rho m0)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem row_mem : rowR m0 ∈ openWrites m0 := by simp [openWrites]
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem eq_mem : eqR m0 ∈ openWrites m0 := by simp [openWrites, ewsRegion, NativeVm.Math.Keccak.qkeccakSlotBits_eq]
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem out_mem : outR m0 ∈ openWrites m0 := by simp [openWrites]
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem t_mem : tR m0 ∈ openWrites m0 := by simp [openWrites]
 private theorem rho_mem : rhoR m0 ∈ reads a inst m0 := by simp [ewsRegion, wordCount]
 private theorem tab_mem : inputWindowsRegion ∈ reads a inst m0 := by simp
@@ -133,7 +133,7 @@ theorem weights_kept (hb : BodyAt m0 o d) : EWsAt d.dmem (inputWeightsA m0) rho.
     inRange_off_self hi (by omega)
   exact read_kept h hb.same rho_mem hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A fixed frame word evaluates to its value, in any of the window environments. -/
 theorem load_frame {os : List (BitVec 64 × Nat)} {ret v : BitVec 64} {o : Nat}
     (hw : frameWord m0 d o v) : (frameEnv m0 d F os (fun _ ↦ 0) ret).load 0 (o + 8) 8 = v := by
@@ -264,22 +264,22 @@ theorem keep_local_ew {W : List Nat} (hs : SameOutside d.dmem d'.dmem (Changed m
   simp only [off_off, show o + 8 + 16 = o + 16 + 8 by omega]
   simpa only [frameWord, UInt64.ofBitVec_toBitVec] using And.intro el (And.intro eh et)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stack_widen {W V : List Nat} (hs : SameOutside d.dmem d'.dmem (StackChanged m0 W))
     (hW : ∀ i ∈ W, i ∈ V) : SameOutside d.dmem d'.dmem (StackChanged m0 V) :=
   hs.mono fun _ hq ↦ hq.elim (fun ⟨i, hi, hq⟩ ↦ Or.inl ⟨i, hW i hi, hq⟩) Or.inr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stack_changed {W : List Nat} (hs : SameOutside d.dmem d'.dmem (StackChanged m0 W)) :
     SameOutside d.dmem d'.dmem (Changed m0 W) := hs.mono fun _ ↦ Or.inr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem widen {W : List Nat} (hs : SameOutside d.dmem d'.dmem (Changed m0 W))
     (hW : ∀ i ∈ W, i ∈ temporaries) : SameOutside d.dmem d'.dmem (Changed m0 temporaries) :=
   hs.mono fun _ hq ↦ hq.elim Or.inl fun hs ↦ Or.inr
     (hs.elim (fun ⟨i, hi, hq⟩ ↦ Or.inl ⟨i, hW i hi, hq⟩) Or.inr)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem temp_miss : ∀ i ∈ temporaries, i + 8 ≤ 456 := by decide
 
 include h in

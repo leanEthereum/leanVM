@@ -17,7 +17,7 @@ def basisWords (layout : LayoutW) (cs : Array ColumnClaimW) (m0 : MachineData) :
     (120, m0.regs.X1), (128, m0.regs.X3), (136, m0.regs.X4), (144, m0.regs.X5), (152, m0.regs.X6)]
 
 /-- The accepted ladder, the serialized basis, and the complete target. -/
-structure AtB33 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB33 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) : Prop where
   com : Common a s layout cs m0 st
   fwb : FW st.dmem m0 (basisWords layout cs m0)
@@ -34,7 +34,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

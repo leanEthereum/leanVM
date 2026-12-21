@@ -29,7 +29,7 @@ theorem state_prefix {d d' : Mem 64} {p : BitVec 64} {w : WhirStateW}
     exact gluedAt_of_agree (sub (760 + 2576 * i) 2576 hle) (hw.glued i hi)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
 /-- A frame byte is apart from both transcript areas. -/
@@ -62,7 +62,7 @@ theorem keepC (c : TCtx m0 272 nextLevelStack (tA m0) a (outs m0)) {st : Machine
 end
 
 /-- **Frame bytes across a block** whose writes miss them. -/
-theorem keepB [Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem keepB [Kraken.Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine st ((base m0 272, 272) :: rs)) S m)
     (hwf : (Env.ofMachine st ((base m0 272, 272) :: rs)).WF) {o n : Nat}
     (hmiss : missFrame S o n = true) (ho : o + n ≤ 272) {bs : List UInt8} (hl : bs.length = n)

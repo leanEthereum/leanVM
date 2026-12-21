@@ -14,7 +14,7 @@ set_option Elab.async false
 
 public section
 
-abbrev CopySpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev CopySpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 variable [Host] {m : MachineData} {k : Nat}
 
@@ -59,7 +59,7 @@ theorem enter (h : RingCoefficientsPre m) (hp : Placed code k) (hmcpy : CopySpec
     {R : MachineState → Prop}
     (cont : ∀ fin, fin.pc = Host.addrOf (k + b2Offset) → Ctx m 8 fin.data → Bases m 0 fin.data →
       WorkG m 0 0 fin.data → Rows m 0 0 fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R ⟨m, Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel⟩ := by
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   let E := frameEnv m m 304 [(gotAddr "memcpy", 8)] (fun _ ↦ 0) ret
   have hgot := h.2.2.2.2.2.2

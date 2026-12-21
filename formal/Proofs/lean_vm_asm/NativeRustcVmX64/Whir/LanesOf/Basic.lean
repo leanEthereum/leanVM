@@ -136,7 +136,7 @@ theorem Lanes.extend {f : Nat → EW} {c w : Nat} (h : Lanes m0 f c st)
     rwa [show c + (j - c) = j by omega] at this
 
 /-- A lane is stored as three consecutive words. -/
-theorem ewAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem ewAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {b : BitVec 64} {n : Nat} {v : Nat → Nat → Sym}
     (hb : env.regions[2]? = some (b, 24 * n)) (hw : WindowOk S n v) {j : Nat} (hj : j < n) :
     NativeRustcVm.EWAt m.dmem (b + BitVec.ofNat 64 (24 * j))
@@ -205,7 +205,7 @@ theorem wf1 (hpre : LanesOfPre m0) (hk : Kept m0.dmem st.dmem) {vars : Nat → B
 /-! ## Changes -/
 
 /-- The initial push writes only its eight-byte saved-register slot. -/
-theorem pro_same [Labels] {S : SState} (hpre : LanesOfPre m0)
+theorem pro_same [Kraken.Labels] {S : SState} (hpre : LanesOfPre m0)
     (hm : Match (frameEnv m0 m0 8 []) S st) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 8) :
     ChangesIn m0 st lanesOfStack (outs m0) := by
   have hwf := wf1 (st := m0) (vars := fun _ ↦ 0) (ret := 0) hpre fun _ h ↦ h
@@ -213,7 +213,7 @@ theorem pro_same [Labels] {S : SState} (hpre : LanesOfPre m0)
   exact fun p hp ↦ hs p fun h ↦ hp (.inr h)
 
 /-- **A block writing only lanes**: region `2` from byte `c` of the lanes, below `len`. -/
-theorem same_lanes [Labels] {S : SState} {rest0 : BitVec 64 × Nat} {c n' len : Nat}
+theorem same_lanes [Kraken.Labels] {S : SState} {rest0 : BitVec 64 × Nat} {c n' len : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hpre : LanesOfPre m0)
     (hc : ChangesIn m0 st lanesOfStack (outs m0))
     (hwf : (frameEnv m0 st 8 [rest0, (outOf m0 + BitVec.ofNat 64 c, n')] vars ret).WF)
@@ -234,7 +234,7 @@ section
 variable {m0 st st' : MachineData}
 
 /-- A register-only block preserves the written prefix and the saved RBX. -/
-theorem Body.keep [Labels] {f : Nat → EW} {n : Nat} {S : SState} (hb : Body m0 f n st)
+theorem Body.keep [Kraken.Labels] {f : Nat → EW} {n : Nat} {S : SState} (hb : Body m0 f n st)
     (hpre : LanesOfPre m0) (hm : Match (frameEnv m0 st 8 []) S st')
     (h : Transcript.MidOk 8 0 slots S = true ∧ S.mem = []) : Body m0 f n st' := by
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept
@@ -242,12 +242,12 @@ theorem Body.keep [Labels] {f : Nat → EW} {n : Nat} {S : SState} (hb : Body m0
   exact ⟨hb.fr.of_block hwf hm h.1 slots_le, fun b hb' ↦ hd ▸ hb.same b hb', hb.lanes.of_dmem hd⟩
 
 /-- Match a block that reads only registers and has RSP at the saved RBX. -/
-theorem Body.match_body [Labels] {f : Nat → EW} {n : Nat} (hb : Body m0 f n st) :
+theorem Body.match_body [Kraken.Labels] {f : Nat → EW} {n : Nat} (hb : Body m0 f n st) :
     Match (frameEnv m0 st 8 []) bodyS st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
 
 /-- The window belongs to the output and extends the prefix by its certified stores. -/
-theorem Body.extend [Labels] {f : Nat → EW} {n w : Nat} {S : SState} {r : BitVec 64 × Nat}
+theorem Body.extend [Kraken.Labels] {f : Nat → EW} {n w : Nat} {S : SState} {r : BitVec 64 × Nat}
     {v : Nat → Nat → Sym} (hb : Body m0 f n st) (hpre : LanesOfPre m0) (hcap : n + w ≤ 64)
     (hwf : (frameEnv m0 st 8 [r, (outOf m0 + BitVec.ofNat 64 (24 * n), 24 * w)]).WF)
     (hm : Match (frameEnv m0 st 8 [r, (outOf m0 + BitVec.ofNat 64 (24 * n), 24 * w)]) S st')
@@ -282,7 +282,7 @@ section
 variable {m0 st st' : MachineData}
 
 /-- The packed loop writes exactly the next triples of the row. -/
-theorem copy_body [Labels] {S : SState} {n w : Nat} (hpre : LanesOfPre m0)
+theorem copy_body [Kraken.Labels] {S : SState} {n w : Nat} (hpre : LanesOfPre m0)
     (hb : Body m0 (tripleL m0) n st) (hn : n + w ≤ nOf m0)
     (hwf : (window m0 st (3 * n) n w 24).WF)
     (hm : Match (window m0 st (3 * n) n w 24) S st') (hw : WindowOk S w copyVal) :
@@ -306,7 +306,7 @@ theorem copy_body [Labels] {S : SState} {n w : Nat} (hpre : LanesOfPre m0)
   rfl
 
 /-- The reversal windows embed the row words in limb zero. -/
-theorem reverse_body [Labels] {S : SState} {n w : Nat} (hpre : LanesOfPre m0)
+theorem reverse_body [Kraken.Labels] {S : SState} {n w : Nat} (hpre : LanesOfPre m0)
     (hb : Body m0 (revL m0) n st) (hn : n + w ≤ lenOf m0)
     (hwf : (window m0 st (lenOf m0 - n - w) n w 8).WF)
     (hm : Match (window m0 st (lenOf m0 - n - w) n w 8) S st') (hw : WindowOk S w (revVal w)) :

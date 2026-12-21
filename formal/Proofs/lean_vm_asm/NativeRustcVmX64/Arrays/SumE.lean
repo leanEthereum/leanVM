@@ -31,7 +31,7 @@ private structure Base (m s : MachineData) : Prop where
   regs : ∀ r ∈ calleeRegs ++ [.rdi, .rsi], reg s r = reg m r
   mem : s.dmem = m.dmem
 
-private theorem Base.step [Labels] {m s s' : MachineData} {env : Env} {S T : SState} {rs : List Reg64}
+private theorem Base.step [Kraken.Labels] {m s s' : MachineData} {env : Env} {S T : SState} {rs : List Reg64}
     (hb : Base m s) (hm : Match env S s) (hm' : Match env T s') (hwf : env.WF) (hd : env.mem0 = s.dmem)
     (hk : keepsAll S T rs = true) (hr : ∀ r ∈ calleeRegs ++ [.rdi, .rsi], r ∈ rs) :
     Base m s' ∧ ∀ r ∈ rs, reg s' r = reg s r := by
@@ -201,7 +201,7 @@ private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {
   simp only [PcOk, Nat.add_assoc, show b6Offset + b6.length = b7Offset by decide] at hpc1
   rw [eval_not, eval_cmp_eq, eval_reg, eval_add, eval_lit, eval_reg] at hpc1
   change s1.pc = (if (!(reg s.data .r10 == 2#64 + reg s.data .r9)) = true then
-    Labels.label label_5 else Host.addrOf (k + b7Offset)) at hpc1
+    Kraken.Labels.label! label_5 else Host.addrOf (k + b7Offset)) at hpc1
   rw [hI.r10, hI.r9, hnext, ofNat_beq (by omega) (by omega)] at hpc1
   obtain ⟨hT, hNo⟩ := pc_cond hpc1
   by_cases hmore : i + 1 < len m / 2
@@ -221,7 +221,7 @@ private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {
       rw [hm2.regs .r8 _ rfl, hm2.regs .rcx _ rfl, hm2.regs .rax _ rfl]; exact ha
     simp only [PcOk, Nat.add_assoc, show b7Offset + b7.length = b8Offset by decide] at hpc2
     change s2.pc = (if CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg s1.data .rdx) 1#64) 0#64 = true then
-      Labels.label label_8 else Host.addrOf (k + b8Offset)) at hpc2
+      Kraken.Labels.label! label_8 else Host.addrOf (k + b8Offset)) at hpc2
     rw [hrDx, show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg m .rdx) 1#64) 0#64 =
         decide (len m % 2 = 0) by
           rw [Bool.eq_iff_iff, decide_eq_true_iff]
@@ -241,7 +241,7 @@ omit [Host] in
 private theorem and30 : ∀ n, n ≤ 16 → n &&& 30 = 2 * (n / 2) := by decide
 
 /-- `sum_e` sums a slice by pairs, then adds a trailing element for odd length. -/
-public theorem sumE_spec (hp : Placed code k) : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost := by
+public theorem sumE_spec (hp : Placed code k) : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hlen : len m ≤ 16 := hpre.2.1
@@ -268,7 +268,7 @@ public theorem sumE_spec (hp : Placed code k) : Spec (Labels.label NativeRustcVm
     rw [eval_not, eval_cmp_eq, eval_reg, eval_lit]
       at hpc2
     change s2.pc = (if (!(reg s1.data .rdx == BitVec.ofNat 64 1)) = true then
-      Labels.label label_4 else Host.addrOf (k + b2Offset)) at hpc2
+      Kraken.Labels.label! label_4 else Host.addrOf (k + b2Offset)) at hpc2
     rw [e1 .rdx (by simp), beq_ofNat _ (by decide)] at hpc2
     obtain ⟨hT2, hNo2⟩ := pc_cond hpc2
     by_cases h1 : len m = 1

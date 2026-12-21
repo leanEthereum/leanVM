@@ -18,7 +18,7 @@ open LeanVM.Protocol.Verifier (keccakInputBase keccakInputWords)
 
 public section
 
-abbrev Memcpy [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev Memcpy [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 variable [Host] {k : Nat} {m0 m : MachineData} {a : Region} {s sj : TState} {inst values : Array EW}
   {first : KeccakClaimW} {iw : Array EW} {inputValue committed : EW} {R : MachineState → Prop}
@@ -134,7 +134,7 @@ theorem scratch_in (hw : NoWrap (scA m0) scratchBytes) {o n : Nat}
   exact NativeRustcVmArm.Transcript.inRange_sub hw (by omega) (by omega) hq
 
 omit [Host] in
-theorem sc_ok [Labels] (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0)) :
+theorem sc_ok [Kraken.Labels] (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0)) :
     (⟨scA m0, scratchBytes⟩ : Region).Ok m0.dmem :=
   Areas.ok ha (.inl (by simp [outputs]))
 

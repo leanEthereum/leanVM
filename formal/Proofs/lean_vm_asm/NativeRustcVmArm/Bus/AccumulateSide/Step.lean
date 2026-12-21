@@ -29,7 +29,7 @@ def callOk (lo n : Nat) : Sym → Bool
   | _ => false
 
 /-- **The body's state**: the frame, the description `D` of the table `V`. -/
-structure St [Labels] (m0 : MachineData) (V : Nat → UInt64) (D : List (Sym × Nat))
+structure St [Kraken.Labels] (m0 : MachineData) (V : Nat → UInt64) (D : List (Sym × Nat))
     (m : MachineData) : Prop where
   fr : Fr m0 F N slots keep (outs m0) m
   hd : Holds (rs0 m0) V D m
@@ -58,12 +58,12 @@ theorem return_writes_ok :
       s.mem.all fun w ↦ w.r == 1 && decide (w.off + w.n ≤ 32)) = true := by decide +kernel
 
 /-- A description's other table. -/
-theorem Holds.congrV [Labels] {rs : List (BitVec 64 × Nat)} {V V' : Nat → UInt64}
+theorem Holds.congrV [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {V V' : Nat → UInt64}
     {D : List (Sym × Nat)} {m : MachineData} (h : Holds rs V D m)
     (hV : ∀ p ∈ D, V p.2 = V' p.2) : Holds rs V' D m := fun p hp ↦ (h p hp).trans (hV p hp)
 
 /-- **A description kept** where its registers and its words of region `0` are. -/
-theorem Holds.keep [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64}
+theorem Holds.keep [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64}
     {D : List (Sym × Nat)} {m m2 : MachineData} (h : Holds rs V D m)
     (hD : D.all (fun p ↦ loc0 p.1) = true)
     (hr : ∀ p ∈ D, ∀ r, p.1 = .reg r → m2.regs.getXReg r = m.regs.getXReg r)
@@ -97,7 +97,7 @@ theorem loc0_of_callOk {lo n : Nat} (s : Sym) (h : callOk lo n s = true) : loc0 
   · cases h
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- One location's value. -/
 theorem holds_one {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {m : MachineData} {s : Sym}
@@ -197,7 +197,7 @@ theorem St.run (hS : StackOk m0 N) {A : Nat} {rs : List (BitVec 64 × Nat)} {sz 
 
 omit [Host] in
 /-- The forms and the temporary FormBuf are apart from the frame. -/
-theorem outs_frame [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+theorem outs_frame [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
     {Fm : Array (Array FormW)} {SL : BusLayoutW} (h : Pre L rows bl Fm SL m0) :
     ∀ q, outs m0 q → ¬InRange (base m0 F) F q := by
   intro q hq hq'
@@ -218,8 +218,8 @@ theorem St.call {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {N' lo n : Nat}
     {st : MachineState} {next : Int64} {R : MachineState → Prop} {V : Nat → UInt64}
     {D : List (Sym × Nat)} (hst : St m0 V D st.data) (hle : F + N' ≤ N) (hlo : lo + n ≤ 272)
-    (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data N') N' q ∨ InRange (base m0 F + BitVec.ofNat 64 lo) n q ∨
         outs m0 q) ∧ Saved st.data m')
@@ -272,7 +272,7 @@ theorem St.runCall {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Dat
     (hE : ∀ st : MachineData, Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S' st →
       Holds ((base m0 F, F + A) :: rs) V E st)
     (hle : F + N' ≤ N) (hlo : lo + n ≤ 272)
-    (hok : (D' ++ E).all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
+    (hok : (D' ++ E).all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Kraken.Labels.label! l) P Q)
     (hP : ∀ st : MachineData, Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S' st →
       St m0 V (D' ++ E) st → P st)
     (hQ : ∀ st m' : MachineData, Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S' st →

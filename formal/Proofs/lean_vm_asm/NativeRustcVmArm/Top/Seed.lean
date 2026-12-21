@@ -27,10 +27,10 @@ variable [Host] {k : Nat}
 
 /-- **`seed` meets its contract.** -/
 theorem seed_spec (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost := by
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   refine Eventually.bind (stage1 hp hmemset hpre) fun st4 ⟨hpc4, hS1⟩ ↦ ?_

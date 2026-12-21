@@ -15,16 +15,16 @@ variable [Host] {k : Nat}
 
 /-- `ring_switch`'s machine contract. -/
 theorem ringSwitch_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (hrc : Spec (Labels.label NativeRustcVmArm.Vm.RingCoefficients.entryLabel)
+    (hrc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingCoefficients.entryLabel)
       RingCoefficientsPre RingCoefficientsPost)
-    (hrt : Spec (Labels.label NativeRustcVmArm.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
+    (hrt : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) := by
+    Spec (Kraken.Labels.label! entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) := by
   intro m0 h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine stepEntry hp h hms fun m hG ↦ ?_
   refine stepSample hp h hsc hG fun _ f g _ s2 hrf hrg hG ↦ ?_
   refine stepCoeff hp h hrc hG fun _ hG3 ↦ ?_

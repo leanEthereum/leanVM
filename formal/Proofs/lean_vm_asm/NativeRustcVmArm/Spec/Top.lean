@@ -69,10 +69,10 @@ def leanvmVerifyStack : Nat := 48 + verifyStack
 def stackR (m : MachineData) (n : Nat) : Region := ⟨stackBelow m n, n⟩
 
 /-- The regions apart from the read-only data. -/
-def ApartRodata [Labels] (rs : List Region) : Prop := ∀ r ∈ rs, RodataApart r.addr r.size
+def ApartRodata [Kraken.Labels] (rs : List Region) : Prop := ∀ r ∈ rs, RodataApart r.addr r.size
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## `seed` -/
 

@@ -38,7 +38,7 @@ def wsR (m0 : MachineData) : List Region :=
   [⟨gA m0, weightsBytes⟩, ⟨cA m0, 7680⟩, ⟨oA m0, weightsBytes⟩]
 
 /-- The regions it reads. -/
-def rsR [Labels] (m0 : MachineData) : List Region := [⟨wA m0, weightsBytes⟩, rhoRegion]
+def rsR [Kraken.Labels] (m0 : MachineData) : List Region := [⟨wA m0, weightsBytes⟩, rhoRegion]
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
@@ -67,15 +67,15 @@ end
 
 public section
 
-variable [Labels] {ws : Array EW} {m0 st : MachineData}
+variable [Kraken.Labels] {ws : Array EW} {m0 st : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The callee-saved registers the prologue does not save. -/
 theorem free_ok : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r ∈ [XReg.X28, .X29] := by
   intro r hr hn
   cases r <;> simp_all [calleeSaved, slots]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
 
 theorem pre_areas (hpre : LinearTransposePre ws m0) :
@@ -97,14 +97,14 @@ theorem w_at (hpre : LinearTransposePre ws m0) (hb : Body m0 st) {i : Nat} (hi :
 
 /-! ## `KECCAK_RHO` -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rhoBytes_length : rhoBytes.length = 100 := by decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rho_lt {l : Nat} (hl : l < 25) : keccakRhoW.getD l 0 < 64 := by
   interval_cases l <;> decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rho_word {l : Nat} (hl : l < 25) :
     BitVec.ofInt 64 (Int.ofBytes ((List.range 4).map fun i ↦ rhoBytes.getD (4 * l + i) 0)) =
       BitVec.ofNat 64 (keccakRhoW.getD l 0) := by
@@ -131,7 +131,7 @@ theorem load_rho {env : Env} {r : Nat} (hb : env.base r = rhoAddr)
   rw [hb, h _ hlt, Option.getD_some, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt,
     Option.getD_some]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An index scaled by `4` (`[xn, xm, lsl #2]`). -/
 theorem memExtend2_toNat (x : BitVec 64) :
     (BitVec.ofInt 64 (x.apply_mem_extend ⟨.UXTX, .E2⟩)).toNat = x.toNat * 4 % 2 ^ 64 := by
@@ -140,7 +140,7 @@ theorem memExtend2_toNat (x : BitVec 64) :
   push_cast
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ctx_keep {st' : MachineData} (h : Ctx m0 st) (hb : Body m0 st')
     (e : ∀ r ∈ [XReg.X19, .X20, .X21, .X22], st'.regs.getXReg r = st.regs.getXReg r) : Ctx m0 st' :=
   ⟨hb, (e .X19 (by simp)).trans h.x19, (e .X20 (by simp)).trans h.x20,
@@ -158,38 +158,38 @@ theorem cok (h : LinearTransposePre ws m0) : (⟨cA m0, 7680⟩ : Region).Ok m0.
 theorem ook (h : LinearTransposePre ws m0) : (⟨oA m0, 38400⟩ : Region).Ok m0.dmem :=
   Areas.ok (pre_areas h) (Or.inl (by simp [wsR, weightsBytes]))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slice_ok {r : Region} (hr : r.Ok m0.dmem) (hb : Body m0 st) {offset size : Nat}
     (hle : offset + size ≤ r.size) :
     (⟨r.addr + BitVec.ofNat 64 offset, size⟩ : Region).Ok st.dmem :=
   let ⟨hmap, hw⟩ := sub_ok hr hle
   ⟨Mapped.kept' hmap hb.kept, hw⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem g_index (ws : Array EW) {l z : Nat} (hz : z < 64) :
     gF ws (64 * l + z) = gW ws l z := by
   simp only [gF, show (64 * l + z) / 64 = l by omega, show (64 * l + z) % 64 = z by omega]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem c_index (ws : Array EW) {x z : Nat} (hz : z < 64) :
     cF ws (64 * x + z) = colW ws x z := by
   simp only [cF, show (64 * x + z) / 64 = x by omega, show (64 * x + z) % 64 = z by omega]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem o_index (ws : Array EW) {l z : Nat} (hz : z < 64) :
     oF ws (64 * l + z) = outW ws l z := by
   simp only [oF, show (64 * l + z) / 64 = l by omega, show (64 * l + z) % 64 = z by omega]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem and63_nat (x : BitVec 64) : (x &&& 63#64).toNat = x.toNat % 64 := by
   rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem pi_lt {l : Nat} (hl : l < 25) : keccakPi l < 25 := by
   unfold keccakPi
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem natBV {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
   have hx := x.isLt
@@ -211,7 +211,7 @@ theorem writeElement (hpre : LinearTransposePre ws m0) {st' : MachineData}
     (fun p hp ↦ ⟨r, hr, inRange_mono (hwr p hp) hle⟩),
     hd ▸ NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) hwr⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem grow {st' : MachineData} {a : BitVec 64} {f : Nat → EW} {n : Nat}
     (h : ElemsAt st.dmem a f n) (hw : NoWrap a (24 * (n + 1)))
     (hs : SameOutside st.dmem st'.dmem (InRange (a + BitVec.ofNat 64 (24 * n)) 24))

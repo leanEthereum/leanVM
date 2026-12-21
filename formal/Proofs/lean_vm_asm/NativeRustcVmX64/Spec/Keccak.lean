@@ -49,7 +49,7 @@ stack. -/
 def hashPairStack : Nat := 72 + 8 + keccak256WordsStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## `keccak_f` -/
 

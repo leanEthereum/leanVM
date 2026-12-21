@@ -14,9 +14,9 @@ set_option linter.concreteInstances false in
 /-- Commit the pending point and queries with the batching scalar and suffix index,
 advance the claim, and restore the caller's stack pointer and saved registers. -/
 theorem glueLevel_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    ∀ s p qs, Spec (Labels.label entryLabel) (GlueLevelPre s p qs) (GlueLevelPost s p qs) := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    ∀ s p qs, Spec (Kraken.Labels.label! entryLabel) (GlueLevelPre s p qs) (GlueLevelPost s p qs) := by
   intro s p qs m0 hpre
   have c := Ctx.of_pre hpre
   rw [hp.label entry_at]

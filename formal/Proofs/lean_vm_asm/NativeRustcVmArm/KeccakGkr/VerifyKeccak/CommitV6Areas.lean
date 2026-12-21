@@ -16,7 +16,7 @@ open NativeRustcVm.KeccakGkr (claimBytes weightsBytes scratchBytes wordEqOff)
 def firstWriteRegions (m0 : MachineData) : List Region :=
   [⟨loc m0 1392, 8 + claimBytes⟩, ⟨scA m0, weightsBytes⟩]
 
-def firstReadRegions [Labels] (m0 : MachineData) (inst : Array EW) : List Region :=
+def firstReadRegions [Kraken.Labels] (m0 : MachineData) (inst : Array EW) : List Region :=
   [ewsRegion (instA m0) inst.size, ewsRegion (loc m0 224) keccakSegmentBits,
     ewsRegion (owAddr m0) keccakOutputWords, outputWindowsRegion,
     ewsRegion (loc m0 176) 1, ewsRegion (loc m0 3688) 1]
@@ -25,7 +25,7 @@ end
 
 public section
 
-variable [Labels] {m0 m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Kraken.Labels] {m0 m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 /-- The caller's scratch and readonly inputs supply the callee's regions; four live in the frame. -/
 theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) :

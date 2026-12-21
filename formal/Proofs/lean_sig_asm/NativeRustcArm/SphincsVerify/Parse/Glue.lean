@@ -32,7 +32,7 @@ theorem off_add (r : Run) (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a +
 /-! ## Bytes kept -/
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem keep (hpre : r.Pre) {d d' : DataMem} {o a n L : Nat} {bs : List UInt8}
@@ -57,7 +57,7 @@ end
 /-! ## After a block -/
 
 section
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A block's writes in an interval of region 0**: memory changed only there. -/
 theorem sameOutside_hull (hm : Match env S m) (hwf : env.WF) {B : BitVec 64} {sz lo hi : Nat}
@@ -127,7 +127,7 @@ theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     | some (.reg y, u) => y == x && u == i
     | _ => false
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem getElem_wordBytes (v : BitVec 64) {i : Nat} (hi : i < (wordBytes (UInt64.ofBitVec v)).length) :
     (wordBytes (UInt64.ofBitVec v))[i] = byteOf v i := by
   have h := regBytes_eq_wordBytes v
@@ -153,7 +153,7 @@ theorem bytesAt_reg (hm : Match env S m) {r o : Nat} {B : BitVec 64} {sz : Nat}
     rfl
   · cases hc
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Words' bytes from each word's. -/
 theorem bytesAt_words {d : DataMem} :
     ∀ (ws : List UInt64) {a : BitVec 64},
@@ -184,7 +184,7 @@ theorem bytesAt_sub {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt
   simp [slice]
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The saved registers are in the stack area. -/
 theorem saved_area (hpre : r.Pre) {p : BitVec 64} (h : InRange (r.off 16864) 96 p) : r.StackArea p := by

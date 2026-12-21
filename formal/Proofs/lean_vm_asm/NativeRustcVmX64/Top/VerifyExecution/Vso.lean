@@ -27,10 +27,10 @@ variable [Host] {k : Nat}
 /-- The placed stacked opening returns failure or continues with the bytecode claim. -/
 theorem callVso (hp : Placed code k)
     (hvso : ∀ a s layout target coefficients point slices cs z value,
-      Spec (Labels.label NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {s : TState}

@@ -75,9 +75,9 @@ structure Runs [Host] (N : Nat) (b0 b1 b2 b3 b4 b5 : List Directive) (k k2 k3 k4
   e2 : k + b0.length + b1.length = k2
   e3 : k2 + b2.length = k3
   e4 : k3 + b3.length = k4
-  hl2 : Labels.label l2 = Host.addrOf k2
-  hl4 : Labels.label l4 = Host.addrOf k4
-  hl5 : Labels.label l5 = Host.addrOf k5
+  hl2 : Kraken.Labels.label! l2 = Host.addrOf k2
+  hl4 : Kraken.Labels.label! l4 = Host.addrOf k4
+  hl5 : Kraken.Labels.label! l5 = Host.addrOf k5
   x0 : exec b0 entryS = some (S0, .cond c0 l4)
   x1 : exec b1 S0 = some (S1, .fall)
   x2 : exec b2 regsS = some (S2, .cond c2 l5)
@@ -149,7 +149,7 @@ theorem lt_of_noWrap {a : BitVec 64} {n : Nat} (h : NoWrap a n) : n ≤ 2 ^ 64 :
   unfold NoWrap at h; omega
 
 /-- The bytes no write of a block covers, with writes in regions 0 and 1 only. -/
-theorem same_of_regions01 [Labels] {st m : MachineData} {a0 a1 : BitVec 64} {n0 n1 : Nat}
+theorem same_of_regions01 [Kraken.Labels] {st m : MachineData} {a0 a1 : BitVec 64} {n0 n1 : Nat}
     {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine st ((a0, n0) :: (a1, n1) :: rs)) S m)
     (hwf : (Env.ofMachine st ((a0, n0) :: (a1, n1) :: rs)).WF)
@@ -169,7 +169,7 @@ theorem same_of_regions01 [Labels] {st m : MachineData} {a0 a1 : BitVec 64} {n0 
       exact hp1 (by rw [inRange_iff (hwf.noWrap 1 _ _ rfl)]; omega)
 
 /-- A word stored from a value `v` the block computed: its bytes. -/
-theorem wordAt_of_writeSym [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_of_writeSym [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz)
     {v : Sym} (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
     WordAt m.dmem (b + BitVec.ofNat 64 o) (UInt64.ofBitVec (v.eval env)) := by
@@ -515,8 +515,8 @@ theorem step (R : Runs N b0 b1 b2 b3 b4 b5 k k2 k3 k4 k5 l2 l4 l5 S0 S1 S2 S3 S4
 
 /-- **`Buf<EW, N>::extend` meets its contract**, from an instance's runs. -/
 theorem spec_of (R : Runs N b0 b1 b2 b3 b4 b5 k k2 k3 k4 k5 l2 l4 l5 S0 S1 S2 S3 S4 S5)
-    {l0 : Label} (hl0 : Labels.label l0 = Host.addrOf k) :
-    Spec (Labels.label l0) (BufEWExtendPre N) (BufEWExtendPost N) := by
+    {l0 : Label} (hl0 : Kraken.Labels.label! l0 = Host.addrOf k) :
+    Spec (Kraken.Labels.label! l0) (BufEWExtendPre N) (BufEWExtendPost N) := by
   intro m0 hpre
   rw [hl0]
   have hpre' := hpre

@@ -85,7 +85,7 @@ private structure GuardAt (a : Region) (m : MachineData) (t : TState) (p sl : Ar
   x28 : st.regs.X28.toNat = 1
   x29 : st.regs.X29.toNat = 1
 
-private theorem claim_match [Labels] {m st : MachineData} {r : BitVec 64} {o : Nat} {v : UInt64}
+private theorem claim_match [Kraken.Labels] {m st : MachineData} {r : BitVec 64} {o : Nat} {v : UInt64}
     (hS : StackOk m keccakOpenStack) (hb : Body m st) (hw : WordAt st.dmem (loc m o) v)
     (hv : v.toBitVec = r) :
     Match (Env.ofMachine st [(fbA m, 448), (r, 1144)]) (claimS o) st := by
@@ -94,7 +94,7 @@ private theorem claim_match [Labels] {m st : MachineData} {r : BitVec 64} {o : N
   show (Env.ofMachine st [(fbA m, 448), (r, 1144)]).load 0 o 8 = r + BitVec.ofInt 64 0
   rw [load_word hw, hv, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-public theorem row_frame_match [Labels] {m st : MachineData} (hS : StackOk m keccakOpenStack)
+public theorem row_frame_match [Kraken.Labels] {m st : MachineData} (hS : StackOk m keccakOpenStack)
     (hb : Body m st) : (Env.ofMachine st [(fbA m, 448)]).WF ∧
       Match (Env.ofMachine st [(fbA m, 448)]) bodyS st := by
   obtain ⟨hm, hn, _⟩ := frame_ok hS frame_le
@@ -293,7 +293,7 @@ public theorem slot_kernel_size {n : Nat} {p : Array EW} (h : p.size = n + qkecc
 
 /-- Validate the two suffixes and populate the 64-element slot kernel. -/
 public theorem rows_kernel (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + b7Offset))
     (hread : RowStart a m0 t p sl gamma value u.data) :
     Eventually (step1 Host.exe) (fun v ↦ v.pc = Host.addrOf (k + b12Offset) ∧

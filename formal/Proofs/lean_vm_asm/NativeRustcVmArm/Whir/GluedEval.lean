@@ -59,7 +59,7 @@ private theorem off_eq {m st : MachineData} (hS : StackOk m gluedEvalStack) (hf 
     {a : BitVec 64} {n : Nat} (hr : WhirIn m a n gluedEvalStack) :
     WhirIn st a n N := ⟨hf.readable hr.1, hf.offStack hS hN hr.2⟩
 
-private theorem frameEnv [Labels] {m st : MachineData} (hS : StackOk m gluedEvalStack) (hf : Fr m st) :
+private theorem frameEnv [Kraken.Labels] {m st : MachineData} (hS : StackOk m gluedEvalStack) (hf : Fr m st) :
     (Env.ofMachine st [(FB m, 192)]).WF ∧
       Match (Env.ofMachine st [(FB m, 192)]) frameS st := by
   obtain ⟨hm, hn, -⟩ := frame_ok hS stack_le.1
@@ -147,8 +147,8 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hS : StackOk m gl
     exact hf.same p h
 
 private theorem products (hp : Placed code k)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsquare : Spec (label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsquare : Spec (Kraken.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {m : MachineData} (hS : StackOk m gluedEvalStack) (g : GluedClaimW)
     (hgin : WhirIn m m.regs.X1.toBitVec gluedBytes gluedEvalStack)
     (hout : WhirIn m m.regs.X0.toBitVec 32 gluedEvalStack)
@@ -294,11 +294,11 @@ private theorem products (hp : Placed code k)
 
 /-- The placed cubic glued-weight evaluation, including its complete stack and output frame. -/
 theorem gluedEval_spec (hp : Placed code k)
-    (heq : Spec (label NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hind : Spec (label NativeRustcVmArm.Vm.InducedWeight.entryLabel) InducedWeightPre InducedWeightPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsquare : Spec (label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    (g : GluedClaimW) : Spec (label NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g) := by
+    (heq : Spec (Kraken.label! NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hind : Spec (Kraken.label! NativeRustcVmArm.Vm.InducedWeight.entryLabel) InducedWeightPre InducedWeightPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsquare : Spec (Kraken.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (g : GluedClaimW) : Spec (Kraken.label! NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g) := by
   intro m ⟨hS, hg, hgin, hx, hout⟩
   obtain ⟨hF, hE, hI, -, -⟩ := stack_le
   obtain ⟨hlam, -, -, ⟨hzle, hnz, hz⟩, ⟨hqle, hnq, hq⟩⟩ := hg
@@ -310,7 +310,7 @@ theorem gluedEval_spec (hp : Placed code k)
   have hm : Match env entryS m := match_ofMachine
     ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl, fun h ↦ absurd h (by decide), trivial⟩
     (by simp [Sym.eval]) ⟨by simp [Sym.eval]; rfl, trivial⟩ trivial trivial trivial
-  rw [show Labels.label NativeRustcVmArm.Vm.GluedEval.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.GluedEval.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 hwf hm fun s0 mat0 pc0 ↦ ?_
   have hf0 : Fr m s0.data := Frame.of_entry hS hF hwf mat0 rfl
     (after_eq run_b0 ▸ b0_frame.1) (after_eq run_b0 ▸ b0_frame.2.2) (after_eq run_b0 ▸ b0_frame.2.1)

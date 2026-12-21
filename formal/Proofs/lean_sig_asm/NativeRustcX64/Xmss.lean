@@ -69,14 +69,14 @@ abbrev xmssStackSize : Nat := xmssStack
 abbrev roundConstsBytes : List UInt8 := rcTable
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := rcAddr
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
 
 /-- GOT slots for `symbols` hold their target addresses, do not wrap, are pairwise disjoint,
 and are disjoint from the entry stack span (no disjointness from read-only inputs or `.rodata` needed). -/
-abbrev GotSlotsOk [Labels] (m : MachineData) (stackSize : Nat)
+abbrev GotSlotsOk [Kraken.Labels] (m : MachineData) (stackSize : Nat)
     (symbols : List Label) : Prop :=
   GotAt m stackSize [] symbols
 
@@ -196,7 +196,7 @@ theorem verify_correct
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
       -- Entry machine state: registers and data memory `initState`, PC at `xmss_verify`.
-      ⟨initState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
+      ⟨initState, Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
   have hnoVerify : Xmss.XmssVerify.code.all noZmmsDf = true := by decide +kernel
   have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
   have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
@@ -314,7 +314,7 @@ theorem verify_confined
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
       -- Entry machine state: restricted memory `confinedState`, PC at `xmss_verify`.
-      ⟨confinedState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [(stackBottomAddr initState xmssStackSize, xmssStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),

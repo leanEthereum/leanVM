@@ -67,10 +67,10 @@ variable [Host] {k : Nat}
 /-- **The walk**, from the entry: the function returns the walk's result on the prepared program
 and public input at entry. -/
 theorem walk (hp : Placed code k) (hR : Rest)
-    (hras : ∀ n a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre n a s)
+    (hras : ∀ n a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre n a s)
       (ReadAnnouncedSizesPost n a s))
-    (hcs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
+    (hcs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
     {a : Region} {s : TState} {m0 : MachineData} (hpre : VerifyExecutionPre a s m0) :
     Eventually (step1 Host.exe)
       (Done a m0 ((verifyExecution (progOf m0 m0.regs.X1 m0.regs.X2) (pubE m0)).run s))
@@ -212,30 +212,30 @@ theorem walk (hp : Placed code k) (hR : Rest)
 
 /-- **`verify_execution` meets its contract.** -/
 theorem verifyExecution_spec (hp : Placed code k)
-    (hras : ∀ n a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre n a s)
+    (hras : ∀ n a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre n a s)
       (ReadAnnouncedSizesPost n a s))
-    (hcs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
+    (hcs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
+    (hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
       (VerifyBusBalancePost a s L))
-    (htp : ∀ a s layout bus, Spec (Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s layout bus)
+    (htp : ∀ a s layout bus, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s layout bus)
       (TablePhasePost a s layout bus))
-    (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
+    (htc : ∀ evals cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
       (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
+    (hpi : ∀ a s layout pub cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
-    (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
+    (hkp : ∀ a s layout evals, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
       (RingSwitchPost a s))
     (hvso : ∀ a s layout target coefficients point slices cs z value,
-      Spec (Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel)
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel)
       ProgramEvaluatePre ProgramEvaluatePost)
     (a : Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.VerifyExecution.entryLabel) (VerifyExecutionPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyExecution.entryLabel) (VerifyExecutionPre a s)
       (VerifyExecutionPost a s) := by
   intro m0 hpre
   rw [lbl_entry hp]

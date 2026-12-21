@@ -32,7 +32,7 @@ abbrev R (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) 
   (tableTerms (fpw m0) (ptw m0) (tableRows heights forms (wts m0))).run s
 
 /-- What `table_terms` reaches. -/
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ TableTermsPost a s heights forms m0 st.data
 
@@ -40,13 +40,13 @@ end
 
 public section
 
-variable [Labels] {m0 m : MachineData}
+variable [Kraken.Labels] {m0 m : MachineData}
 
 theorem match0 (hS : StackOk m0 N) (hsp : m.regs.SP.toBitVec = base m0 272) :
     Match (E0 m0 m) sF m :=
   Bus.match_frame hS (by decide) rfl hsp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wf0 (hS : StackOk m0 N) (hk : Kept m0.dmem m.dmem) : (E0 m0 m).WF :=
   Bus.wf_frame hS (by decide) hk
 
@@ -60,7 +60,7 @@ theorem match1 (hS : StackOk m0 N) (hsp : m.regs.SP.toBitVec = base m0 272) {b :
           Option.getD_some]; rw [hsp]; simp)
     trivial trivial trivial ⟨hx, trivial⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wf1 (hS : StackOk m0 N) (hk : Kept m0.dmem m.dmem) {b : BitVec 64} {n : Nat}
     (hr : Readable m0 b n) (ho : OffStack m0 b n N) : (E1 m0 m b n).WF :=
   Bus.wf_frame2 hS (by decide) hk hr ho
@@ -131,7 +131,7 @@ theorem wordAt_of_load {env : Env} {S : SState} {m' : MachineData} (hm : Match e
   rwa [show NativeRustcVm.wordOf m'.dmem (b + BitVec.ofNat 64 o) = UInt64.ofBitVec (v.eval env) from
     UInt64.toBitVec_inj.mp (by rw [match_wordOf hm hwf hb hle, hv])] at this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- No region but the frame is written. -/
 theorem hout_none {rs : List (BitVec 64 × Nat)} {L : List Bool} (hL : L.all (· == false) = true) :
     ∀ r b sz, L.getD r false = true → ((base m0 272, 272) :: rs)[r]? = some (b, sz) →
@@ -148,7 +148,7 @@ theorem hout_none {rs : List (BitVec 64 × Nat)} {L : List Bool} (hL : L.all (·
     rw [hr] at this
     cases this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Region 1 of two is outputs. -/
 theorem hout_one {b : BitVec 64} {n : Nat} (hb : ∀ i < n, outs m0 (b + BitVec.ofNat 64 i)) :
     ∀ r b' sz, [false, true].getD r false = true →
@@ -160,7 +160,7 @@ theorem hout_one {b : BitVec 64} {n : Nat} (hb : ∀ i < n, outs m0 (b + BitVec.
   · cases hb'; exact hb
   · simp at hb'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Region 1 of three is outputs. -/
 theorem hout_mid {b c : BitVec 64} {n p : Nat} (hb : ∀ i < n, outs m0 (b + BitVec.ofNat 64 i)) :
     ∀ r b' sz, [false, true, false].getD r false = true →

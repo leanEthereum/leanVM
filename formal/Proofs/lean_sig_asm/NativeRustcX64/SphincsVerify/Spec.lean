@@ -44,7 +44,7 @@ def Spills (m : MachineData) : Prop :=
 /-- **At `b29`**, after the parse and the `H_msg` input, at the call of `keccak256::hash`: the key
 at `40`, the parsed signature at `1568`, the `H_msg` input (`hmsgInput`, 120 bytes) at `8344`, R14
 its address, RBX the address `9944` where the FORS leaves go, R13 `0` (the digest loop's counter). -/
-def AtHMsg [Labels] (m : MachineData) : Prop :=
+def AtHMsg [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ RegIs m .r14 (r.off 8344) ∧ RegIs m .rbx (r.off 9944) ∧ RegIs m .r13 0 ∧
     BytesAt m.dmem (r.off 8344) r.hmsgInput
 
@@ -52,10 +52,10 @@ def AtHMsg [Labels] (m : MachineData) : Prop :=
 seed's address (`40`), R15 `memcpy`, RBP `memset`, R14 the tree word of layer 0's key as `be64`'s
 bytes (`128` also), R10 the leaf word (`92`: `be32`, then four zero bytes in the register); the 17
 FORS leaves at `16096`, the index's words (`Spills`). -/
-def AtFors [Labels] (m : MachineData) : Prop :=
+def AtFors [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ RegIs m .r13 0 ∧ RegIs m .r12 (r.off 9944) ∧
-    RegIs m .rbx (r.off 40) ∧ RegIs m .r15 (Labels.label "memcpy").toBitVec ∧
-    RegIs m .rbp (Labels.label "memset").toBitVec ∧
+    RegIs m .rbx (r.off 40) ∧ RegIs m .r15 (Kraken.Labels.label! "memcpy").toBitVec ∧
+    RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec ∧
     wordBytes (UInt64.ofBitVec (reg m .r14)) = be64 (r.key 0).tree ∧
     wordBytes (UInt64.ofBitVec (reg m .r10)) = be32 (r.key 0).leaf ++ [0, 0, 0, 0] ∧
     BytesAt m.dmem (r.off 128) (be64 (r.key 0).tree) ∧ BytesAt m.dmem (r.off 92) (be32 (r.key 0).leaf) ∧
@@ -64,7 +64,7 @@ def AtFors [Labels] (m : MachineData) : Prop :=
 
 /-- **At `b76`**, after the FORS key: R14 the seed's address (`40`), RBX the message's (`8344`, the
 20 bytes of the FORS key, the first layer's message), the index's words (`Spills`). -/
-def AtLayers [Labels] (m : MachineData) : Prop :=
+def AtLayers [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ RegIs m .r14 (r.off 40) ∧ RegIs m .rbx (r.off 8344) ∧
     BytesAt m.dmem (r.off 8344) r.forsPk ∧ r.Spills m
 
@@ -77,8 +77,8 @@ variable [Host]
 
 /-- **`wots_leaf`'s and `tree_fold`'s contracts**, each at its entry. -/
 def LayerCallees : Prop :=
-  Spec (label NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost ∧
-    Spec (label NativeRustcX64.Sphincs.TreeFold.entryLabel) TreeFoldPre TreeFoldPost
+  Spec (Kraken.label! NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost ∧
+    Spec (Kraken.label! NativeRustcX64.Sphincs.TreeFold.entryLabel) TreeFoldPre TreeFoldPost
 
 /-- **A region**: placed at `r.k`, given the callees' contracts, that every step keeps the direction
 flag and the run's precondition, from directive `j` of the function in a state `P r` the machine

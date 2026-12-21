@@ -54,7 +54,7 @@ theorem hb15 (hp : Placed code k) : b15.IsInfixAt Host.prog (k + NativeRustcVmX6
 
 omit [Host] in
 /-- Frame words from `8` on kept by a block ending in a call and the call. -/
-theorem keepc [Labels] {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {N : Nat}
+theorem keepc [Kraken.Labels] {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {N : Nat}
     (hle : 848 + N ≤ subspaceTableStack) {env : Env} {Sy : SState} {d d1 d2 : MachineData}
     (hm : Match env Sy d1) (hwf : env.WF)
     (hr0 : env.regions[0]? = some (stackBelow m0 848, 848 + 8)) (hd : env.mem0 = d.dmem)
@@ -66,8 +66,8 @@ theorem keepc [Labels] {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {
   keep_call hm hwf hr0 hd hw hS hsp hle hso h8 hlen h
 
 /-- **A turn of the layer loop.** -/
-theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+theorem inner (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset)) (hI : IInv m0 t j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧ IInv m0 t (j + 1) s.data) ∨

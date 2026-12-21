@@ -60,7 +60,7 @@ structure Geo (m0 : MachineData) : Prop where
   os : (oAt m0).toNat + 32 ≤ (spAt m0).toNat - 576 ∨ (spAt m0).toNat ≤ (oAt m0).toNat
 
 /-- The round constants' place as numbers. -/
-structure GeoRc [Labels] (m0 : MachineData) : Prop where
+structure GeoRc [Kraken.Labels] (m0 : MachineData) : Prop where
   nw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rs : rcAddr.toNat + 192 ≤ (spAt m0).toNat - 576 ∨ (spAt m0).toNat ≤ rcAddr.toNat
   ro : (oAt m0).toNat + 32 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (oAt m0).toNat
@@ -75,7 +75,7 @@ theorem toNat_sub_ofNat' {a : BitVec 64} {j : Nat} (h : j ≤ a.toNat) :
   have := a.isLt
   omega
 
-theorem geo_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : Geo m0 := by
+theorem geo_of {m0 : MachineData} [Kraken.Labels] (hpre : FinalizePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, -, -, -, hh, -, ho, hoh, hhs, hos, -⟩ := hpre
   have hs' : 576 ≤ m0.regs.SP.toNat := hs
   have hb : (stackBelow m0 finalizeStack).toNat = m0.regs.SP.toNat - 576 :=
@@ -90,7 +90,7 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : Geo m0 := b
   · rw [e1]
     exact hos.imp id fun h => by unfold oAt; omega
 
-theorem geoRc_of {m0 : MachineData} [Labels] (hpre : FinalizePre m0) : GeoRc m0 := by
+theorem geoRc_of {m0 : MachineData} [Kraken.Labels] (hpre : FinalizePre m0) : GeoRc m0 := by
   obtain ⟨⟨-, hs, -⟩, ⟨-, hnw, hrs⟩, -, -, -, -, -, -, -, -, hor⟩ := hpre
   have hs' : 576 ≤ m0.regs.SP.toNat := hs
   have hb : (stackBelow m0 finalizeStack).toNat = m0.regs.SP.toNat - 576 :=
@@ -136,7 +136,7 @@ theorem hasher_same {m0 m1 m : MachineData} (g : Geo m0) (hfr : Fr m0 m1 m)
     h01 _ (by rw [frame_iff g, ht]; have := g.hs; omega)]
 
 /-- **The round constants are as at the entry** in any state after the prologue. -/
-theorem rc_same {m0 m1 m : MachineData} [Labels] (g : Geo m0) (gr : GeoRc m0)
+theorem rc_same {m0 m1 m : MachineData} [Kraken.Labels] (g : Geo m0) (gr : GeoRc m0)
     (hfr : Fr m0 m1 m) (h01 : SameOutside m0.dmem m1.dmem (InRange (frAt m0) 384)) {i : Nat}
     (hi : i < 192) :
     m.dmem.get? (rcAddr + BitVec.ofNat 64 i) = m0.dmem.get? (rcAddr + BitVec.ofNat 64 i) := by
@@ -243,7 +243,7 @@ theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + NativeRustcArm.Co
   b5_in_code.trans hp.1 (by simp [b5])
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcArm.Common.Finalize.entryLabel = Host.addrOf (k + NativeRustcArm.Common.Finalize.b0Offset) :=
+    Kraken.Labels.label! NativeRustcArm.Common.Finalize.entryLabel = Host.addrOf (k + NativeRustcArm.Common.Finalize.b0Offset) :=
   hp.label NativeRustcArm.Common.Finalize.entry_at
 
 end

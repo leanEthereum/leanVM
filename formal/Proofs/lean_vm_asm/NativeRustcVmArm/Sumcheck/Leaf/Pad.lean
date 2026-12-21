@@ -34,7 +34,7 @@ theorem frameWF (h : StackOk m keccak256WordsLeafStack) {d : MachineData} (hb : 
     (frameEnv m d 352 []).WF :=
   Env.wf_of ⟨⟨frame_map h hb.frame.kept, frame_nw h⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-theorem frameMatch [Labels] (h : StackOk m keccak256WordsLeafStack) {d : MachineData} (hb : Body m d) :
+theorem frameMatch [Kraken.Labels] (h : StackOk m keccak256WordsLeafStack) {d : MachineData} (hb : Body m d) :
     Match (frameEnv m d 352 []) frameS d :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_al h, trivial⟩
     (hb.frame.sp.trans (eval_ptr00 (F := 352) _ rfl).symm) trivial trivial trivial trivial
@@ -127,7 +127,7 @@ variable [Host] {c : Nat} {a : NativeRustcVm.Region} {q : BitVec 64} {rows : Row
 
 /-- The final padding changes the first byte after the words and the last byte of the rate. -/
 theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c + b154Offset)) (hb : Body m st.data)
     (h20 : st.data.regs.X20.toBitVec = out m) (h29 : st.data.regs.X29.toBitVec = BitVec.ofNat 64 (8 * width rows))
     (hL : LanesAt st.data.dmem m (beforePad rows m.regs.X4.toNat)) :

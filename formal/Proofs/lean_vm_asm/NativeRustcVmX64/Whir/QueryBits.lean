@@ -176,7 +176,7 @@ private theorem env_wf {m : MachineData} (h : QueryBitsPre m) : (envOf m).WF := 
     subst hz
     exact h.2.2.2
 
-private theorem match_entry [Labels] (m : MachineData) : Match (envOf m) entryS m :=
+private theorem match_entry [Kraken.Labels] (m : MachineData) : Match (envOf m) entryS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨(BitVec.add_zero _).symm, (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
 
@@ -213,9 +213,9 @@ private theorem load_rip {m : MachineData} (h : QueryBitsPre m) :
   rw [retOf, loadInt_of_get? _ _ _ _ hr]
   rfl
 
-private theorem eval_reg [Labels] (m : MachineData) (r : Reg64) : (envOf m).regs r = reg m r := rfl
+private theorem eval_reg [Kraken.Labels] (m : MachineData) (r : Reg64) : (envOf m).regs r = reg m r := rfl
 
-private theorem eval_lo [Labels] (m : MachineData) (h0 : 0 < (reg m .rsi).toNat)
+private theorem eval_lo [Kraken.Labels] (m : MachineData) (h0 : 0 < (reg m .rsi).toNat)
     (h64 : (reg m .rsi).toNat < 64) :
     crossLo.eval (envOf m) = (qv (challenge m) (reg m .rsi).toNat).toBitVec := by
   simp only [crossLo, shS, Sym.eval, eval_reg, load_challenge, qv, h64, ↓reduceIte]
@@ -223,7 +223,7 @@ private theorem eval_lo [Labels] (m : MachineData) (h0 : 0 < (reg m .rsi).toNat)
     pair_toBitVec _ _ h0 h64]
   simp only [challenge, NativeRustcVm.ewOf, BitVec.add_zero]
 
-private theorem eval_hi [Labels] (m : MachineData) (h64 : 64 < (reg m .rsi).toNat)
+private theorem eval_hi [Kraken.Labels] (m : MachineData) (h64 : 64 < (reg m .rsi).toNat)
     (h128 : (reg m .rsi).toNat < 128) :
     crossHi.eval (envOf m) = (qv (challenge m) (reg m .rsi).toNat).toBitVec := by
   have hs : (reg m .rsi).toNat - 64 < 64 := by omega
@@ -234,7 +234,7 @@ private theorem eval_hi [Labels] (m : MachineData) (h64 : 64 < (reg m .rsi).toNa
     pair_toBitVec _ _ h0 hs]
   rfl
 
-private theorem eval_top [Labels] (m : MachineData) (h128 : 128 ≤ (reg m .rsi).toNat)
+private theorem eval_top [Kraken.Labels] (m : MachineData) (h128 : 128 ≤ (reg m .rsi).toNat)
     (h192 : (reg m .rsi).toNat < 192) :
     top.eval (envOf m) = (qv (challenge m) (reg m .rsi).toNat).toBitVec := by
   simp only [top, shS, Sym.eval, eval_reg, load_challenge, qv, BinOp.apply, low_W64, ext_W64,
@@ -244,7 +244,7 @@ private theorem eval_top [Labels] (m : MachineData) (h128 : 128 ≤ (reg m .rsi)
   rfl
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **RAX at the return**: the value masked to its low `depth` bits below `64`. -/
 private theorem eval_retS (env : Env) (v : Sym) :
@@ -309,7 +309,7 @@ private theorem next_pc {a j n : Nat} (h : j + n = a) : k + j + n = k + a := by
 
 /-- **`query_bits`'s contract.** -/
 theorem queryBits_spec (hp : Placed code k) :
-    Spec (Labels.label entryLabel) QueryBitsPre QueryBitsPost := by
+    Spec (Kraken.Labels.label! entryLabel) QueryBitsPre QueryBitsPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hwf := env_wf hpre

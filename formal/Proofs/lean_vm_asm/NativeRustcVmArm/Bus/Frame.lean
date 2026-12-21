@@ -21,7 +21,7 @@ public section
 
 /-- **After a prologue that also writes outputs**: as `Fr.ofPrologue`, its writes in the frame or
 in a region of the outputs (`WriteOk` with no slots to avoid). -/
-theorem Fr.ofPrologueW [Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
+theorem Fr.ofPrologueW [Kraken.Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {S : SState}
     (hN : N ≤ m0.regs.SP.toNat) (hFN : F ≤ N)
@@ -71,7 +71,7 @@ theorem writeOk_two {m : MachineData} {vars : Nat → BitVec 64} {F : Nat} {b0 b
 
 /-- **The read-only data in the frame**, for a callee using `N'` bytes of stack: the outputs are
 apart from it. -/
-theorem Fr.rodataAt [Labels] {m0 m : MachineData} {F N N' : Nat} {slots : List (Nat × XReg)}
+theorem Fr.rodataAt [Kraken.Labels] {m0 m : MachineData} {F N N' : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} (h : Fr m0 F N slots keep outs m)
     (hR : RodataAt m0 N) (hN : N ≤ m0.regs.SP.toNat) (hle : F + N' ≤ N)
     (hout : ∀ t : NativeRustcVm.Data.Item, ∀ i < t.bytes.length,
@@ -89,7 +89,7 @@ theorem Fr.rodataAt [Labels] {m0 m : MachineData} {F N N' : Nat} {slots : List (
       rw [base_toNat hN, base_toNat (by omega)]; omega
 
 /-- An output apart from the read-only data is not one of its bytes. -/
-theorem rodataApart_out [Labels] {a : BitVec 64} {n : Nat} {d : Mem 64} {sb : BitVec 64} {N : Nat}
+theorem rodataApart_out [Kraken.Labels] {a : BitVec 64} {n : Nat} {d : Mem 64} {sb : BitVec 64} {N : Nat}
     (hA : RodataApart a n)
     (hR : NativeRustcVm.RodataAt d NativeRustcVmArm.rodataAddr sb N) (ha : NoWrap a n)
     (t : NativeRustcVm.Data.Item) (i : Nat) (hi : i < t.bytes.length) :
@@ -98,7 +98,7 @@ theorem rodataApart_out [Labels] {a : BitVec 64} {n : Nat} {d : Mem 64} {sb : Bi
 
 /-- **A form's terms in `TERMS`**: readable, apart from the stack and from what is apart from the
 read-only data. -/
-theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : BitVec 64}
+theorem terms_ok [Kraken.Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : BitVec 64}
     {n k : Nat} (hn : 0 < n) (hk : k + n ≤ NativeRustcVm.Data.terms.length)
     (ha : a = NativeRustcVmArm.rodataAddr .terms + BitVec.ofNat 64 (NativeRustcVm.Layout.termBytes * k))
     {b : BitVec 64} {nb : Nat} (hb : RodataApart b nb) :
@@ -129,7 +129,7 @@ theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : B
   · exact hTb.mono_right (by omega) (by omega)
 
 /-- A register a block moved from another. -/
-theorem mov_reg [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem mov_reg [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {r r' : XReg} (hm : Match (Env.ofMachine m rs) S m') (h : S.reg r = some (.reg r')) :
     m'.regs.getXReg r = m.regs.getXReg r' :=
   UInt64.toBitVec_inj.mp (hm.regs r _ h)
@@ -164,14 +164,14 @@ theorem ite_bool {α : Sort _} {c : Bool} {inst : Decidable (c = true)} (a b : �
   | isFalse h => exact (Bool.cond_neg (Bool.eq_false_iff.mpr h)).symm
 
 /-- A conditional branch's target, by the condition's value. -/
-theorem pc_of_cond [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
+theorem pc_of_cond [Kraken.Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond c l) next st) :
-    (c.eval env = true → st.pc = Labels.label l) ∧ (c.eval env = false → st.pc = next) := by
+    (c.eval env = true → st.pc = Kraken.Labels.label! l) ∧ (c.eval env = false → st.pc = next) := by
   simp only [PcOk] at h
   refine ⟨fun hc ↦ ?_, fun hc ↦ ?_⟩ <;> rw [h] <;> simp [hc]
 
 /-- The registers `L` two states of one environment give the same symbolic values. -/
-theorem KeepRegs.of_block' [Labels] {L : List XReg} {env : Env} {S S' : SState}
+theorem KeepRegs.of_block' [Kraken.Labels] {L : List XReg} {env : Env} {S S' : SState}
     {m m' : MachineData} (hm : Match env S m) (hm' : Match env S' m')
     (h : L.all (fun r ↦ (S.reg r).isSome && S'.reg r == S.reg r) = true) : KeepRegs L m m' :=
   fun r hr ↦ by
@@ -187,11 +187,11 @@ theorem Fr.callW [Host] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XRe
     {keep : List XReg} {outs : BitVec 64 → Prop} {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {st : MachineState} {next : Int64}
     {R : MachineState → Prop} {W : BitVec 64 → Prop} (h : Fr m0 F N slots keep outs st.data)
-    (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hspec : Spec (Labels.label l) P Q)
+    (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hspec : Spec (Kraken.Labels.label! l) P Q)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem W ∧ Saved st.data m')
     (hW : ∀ q, W q → InRange (base m0 N) N q ∨ outs q)
     (hsl : ∀ p ∈ slots, ∀ i < 8, ¬W (base m0 F + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i))
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (cont : ∀ m2, Fr m0 F N slots keep outs m2 → Q st.data m2 →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
@@ -252,7 +252,7 @@ theorem slot_not_local {m0 : MachineData} {F o n p i : Nat} (hF : F ≤ m0.regs.
 
 /-- **A word of a slot store**: slot `k` (at `o + s k` of region `r`) is the stored value where the
 index is `k`, else the old word. -/
-theorem slot_word [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem slot_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz)
     {x V : Sym} {k : Nat}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem =
@@ -280,7 +280,7 @@ theorem wf_two {m : MachineData} {a1 a2 : BitVec 64} {n1 n2 : Nat}
       (List.pairwise_singleton _ _))
 
 /-- A block whose writes are in `[lo, hi)` of region `r` changes nothing else. -/
-theorem same_of_writes_in [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem same_of_writes_in [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz lo hi : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hnw : b.toNat + sz ≤ 2 ^ 64) (hlh : lo < hi)
     (hhi : hi ≤ sz)
@@ -342,7 +342,7 @@ theorem wordAt_transfer {d d' : Mem 64} {a b : BitVec 64} {n o : Nat} {w : UInt6
     rw [NativeRustcVm.length_wordBytes]; exact hi))
 
 section
-variable [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (vars : Nat → BitVec 64)
+variable [Kraken.Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (vars : Nat → BitVec 64)
 
 theorem eval_eq_lit (r : XReg) {n : Nat} (hn : n < 2 ^ 64) :
     (SBool.cmp .eq .W64 (.reg r) (.lit n)).eval (Env.ofMachine m rs vars) =

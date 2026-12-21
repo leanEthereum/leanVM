@@ -116,7 +116,7 @@ private theorem finish_none (hp : Placed code k) {m0 : MachineData} (hpre : Nove
   rwa [h8, NativeRustcVm.addr_add_zero] at hw
 
 private theorem from_mid (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32) {st : MachineState}
     (hM : BasisExit k m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ NovelEvalPost m0 s.data) st := by
@@ -146,15 +146,15 @@ private theorem from_mid (hp : Placed code k)
 
 /-- **`novel_eval`'s contract.** -/
 theorem novelEval_spec (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
-    Spec (label NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost := by
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost := by
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hcs, hwin, hout⟩ := hpre'
   have hF : 432 ≤ novelEvalStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  rw [show Labels.label NativeRustcVmArm.Vm.NovelEval.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b0Offset) from hp.label NativeRustcVmArm.Vm.NovelEval.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.NovelEval.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b0Offset) from hp.label NativeRustcVmArm.Vm.NovelEval.entry_at]
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.NovelEval.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   let fb := fbOf m0
   let env0 := Env.ofMachine m0 [(fb, 432)]

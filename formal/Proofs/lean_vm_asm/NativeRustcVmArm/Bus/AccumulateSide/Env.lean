@@ -40,7 +40,7 @@ theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)
     (0 < A → Apart e.1 e.2 m0.regs.SP.toBitVec A)
 
 section
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+variable [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 /-- **A block's environment**: the frame, optionally its stack arguments, and pairwise disjoint

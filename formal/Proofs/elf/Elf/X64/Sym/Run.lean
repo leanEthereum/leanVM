@@ -79,7 +79,7 @@ theorem exec_at {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st :
 return address, with RSP 8 above, and `cont` from there. -/
 theorem call_then {l : Label} {next : Int64} {st : MachineState} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
-    (hpc : PcOk env (.call l) next st) (hspec : Spec (Labels.label l) P Q) (hP : P st.data)
+    (hpc : PcOk env (.call l) next st) (hspec : Spec (Kraken.Labels.label! l) P Q) (hP : P st.data)
     (cont : ∀ st', st'.pc = next → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
@@ -149,14 +149,14 @@ theorem regionsOk_getElem? {ss : List Nat} {es : List (BitVec 64 × Nat)}
 state `init sregions known labels bounds aliases` describe `m` when the symbolic regions' sizes
 are the environment's, the `known` registers are their symbolic values, and the labels, bounds
 and aliases hold. -/
-theorem match_ofMachine [Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem match_ofMachine [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {sregions : List Nat} {known : List (Reg64 × Sym)}
     {labels : List (Label × Nat)} {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     (hregions : RegionsOk sregions regions)
     (hknown : AllOf (fun p =>
       m.regs.get64 p.1 = p.2.eval (Env.ofMachine m regions vars ret)) known)
     (hlabels : AllOf (fun p =>
-      (Env.ofMachine m regions vars ret).base p.2 = (Labels.label p.1).toBitVec) labels)
+      (Env.ofMachine m regions vars ret).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
     (hbounds : AllOf (fun p => (p.1.eval (Env.ofMachine m regions vars ret)).toNat < p.2) bounds)
     (haliases : AllOf (fun p => p.1.eval (Env.ofMachine m regions vars ret) =
       (Env.ofMachine m regions vars ret).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :
@@ -168,7 +168,7 @@ theorem match_ofMachine [Labels] {m : MachineData} {regions : List (BitVec 64 ×
     rfl
     (fun r n h => regionsOk_getElem? hregions h)
     (fun l r h => lookup_of_allOf (P := fun l r =>
-      (Env.ofMachine m regions vars ret).base r = (Labels.label l).toBitVec)
+      (Env.ofMachine m regions vars ret).base r = (Kraken.Labels.label! l).toBitVec)
       (fun _ _ h => by simpa using h) hlabels h)
     (fun x n h => mem_of_allOf (P := fun p : Sym × Nat =>
       (p.1.eval (Env.ofMachine m regions vars ret)).toNat < p.2) hbounds h)
@@ -185,7 +185,7 @@ theorem Env.wf_nil (m : MachineData) (vars : Nat → BitVec 64 := fun _ => 0)
   disjoint _ _ _ _ _ _ _ h := by cases h
 
 /-- A machine state without regions, every register its atom. -/
-theorem match_nil [Labels] (m : MachineData) (ret : BitVec 64 := 0) :
+theorem match_nil [Kraken.Labels] (m : MachineData) (ret : BitVec 64 := 0) :
     Match (Env.ofMachine m [] (fun _ => 0) ret) (init []) m :=
   match_ofMachine trivial trivial trivial trivial trivial
 
@@ -216,9 +216,9 @@ theorem Env.base_ofMachine (m : MachineData) (regions : List (BitVec 64 × Nat))
 
 /-! ## Memory after a block -/
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The environment's `n` bytes at `off` in region `r`, when they are `bs`. -/
 theorem Env.load_of_bytesAt {r off n : Nat} {bs : List UInt8} (hlen : bs.length = n)
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) bs) :
@@ -231,7 +231,7 @@ theorem Env.load_of_bytesAt {r off n : Nat} {bs : List UInt8} (hlen : bs.length 
   rw [← addr_add, h i h2]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_head {r o n i : Nat} {v : Sym} {ws : List Write} (hi : i < n) :
     findWrite r (o + i) (⟨r, o, n, v⟩ :: ws) = some (v, i) := by
   rw [findWrite_cons, ite_pos (show r = r ∧ o ≤ o + i ∧ o + i < o + n from
@@ -250,7 +250,7 @@ theorem Match.bytesAt_write (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {
   rw [hw i hi]
   simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes `Int.toBytes` gives for a 64-bit value are its `byteOf`s. -/
 theorem toBytes_byteOf (x : BitVec 64) :
     Int.toBytes 8 x.toInt = (List.range 8).map (byteOf x) := by
@@ -263,7 +263,7 @@ theorem toBytes_byteOf (x : BitVec 64) :
   · rw [List.getElem?_eq_none (by rw [Int.toBytes_length]; omega),
       List.getElem?_eq_none (by simp; omega)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_of_findWrite {r j : Nat} {ws : List Write} {v : Sym} {t : Nat}
     (h : findWrite r j ws = some (v, t)) : ∃ w ∈ ws, w.r = r ∧ w.off ≤ j ∧ j < w.off + w.n := by
   induction ws with
@@ -327,7 +327,7 @@ theorem Match.sameOutside (hm : Match env S m) (hwf : env.WF) :
     SameOutside env.mem0 m.dmem (Written env S) :=
   fun _ ha => hm.get?_mem0 hwf ha
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Env.addr_in_ro {env : Env} (hwf : env.WFRo) {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {a : BitVec 64} (h1 : b.toNat ≤ a.toNat) :
     a = b + BitVec.ofNat 64 (a.toNat - b.toNat) := by
@@ -336,7 +336,7 @@ theorem Env.addr_in_ro {env : Env} (hwf : env.WFRo) {r : Nat} {b : BitVec 64} {s
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Env.addr_in {env : Env} (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {a : BitVec 64} (h1 : b.toNat ≤ a.toNat) :
     a = b + BitVec.ofNat 64 (a.toNat - b.toNat) :=
@@ -373,7 +373,7 @@ theorem Match.bytesOf (hm : Match env S m) (hwf : env.WF) {r o n : Nat} {b : Bit
   rw [addr_add, hm.mem r b sz hb (o + i) (by omega), memByte_eq hwf hb (by omega)]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A byte of an environment load**: byte `t < n` of `env.load r off n` is the environment's byte
 at `off + t` in region `r`. -/
 theorem byteOf_load {r off n t : Nat} (ht : t < n) (hn : n ≤ 8) :
@@ -388,7 +388,7 @@ theorem byteOf_load {r off n t : Nat} (ht : t < n) (hn : n ≤ 8) :
     Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hlt h64), natOfBytes_div _ t (by simp; omega)]
   simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An environment is well formed when each region is mapped and does not wrap, and the regions
 are apart. -/
 theorem Env.wf_of {env : Env}
@@ -408,7 +408,7 @@ theorem Env.wf_of {env : Env}
       rw [he, he'] at this
       exact this.symm
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An environment with read-only regions is well formed when each region is mapped and does not
 wrap, and every writable region (`r ∉ env.roRegions`) is apart from every other region. -/
 theorem Env.wf_of_ro {env : Env}
@@ -430,7 +430,7 @@ theorem match_ofMachine_ro {m : MachineData} {regions : List (BitVec 64 × Nat)}
       m.regs.get64 p.1 = p.2.eval { Env.ofMachine m regions vars ret with roRegions := ro }) known)
     (hlabels : AllOf (fun p =>
       ({ Env.ofMachine m regions vars ret with roRegions := ro }).base p.2 =
-        (Labels.label p.1).toBitVec) labels)
+        (Kraken.Labels.label! p.1).toBitVec) labels)
     (hbounds : AllOf (fun p =>
       (p.1.eval { Env.ofMachine m regions vars ret with roRegions := ro }).toNat < p.2) bounds)
     (haliases : AllOf (fun p =>
@@ -460,7 +460,7 @@ theorem match_ofMachine_ro {m : MachineData} {regions : List (BitVec 64 × Nat)}
   mem _ _ _ _ _ _ := rfl
   labels l r h := lookup_of_allOf (P := fun l r =>
     ({ Env.ofMachine m regions vars ret with roRegions := ro }).base r =
-      (Labels.label l).toBitVec) (fun _ _ h => by simpa using h) hlabels h
+      (Kraken.Labels.label! l).toBitVec) (fun _ _ h => by simpa using h) hlabels h
   bounds x n h := mem_of_allOf (P := fun p : Sym × Nat =>
     (p.1.eval { Env.ofMachine m regions vars ret with roRegions := ro }).toNat < p.2) hbounds h
   aliases x r o h := lookup_of_allOf (P := fun x (ro' : Nat × Int) =>
@@ -471,7 +471,7 @@ theorem match_ofMachine_ro {m : MachineData} {regions : List (BitVec 64 × Nat)}
   known := by intro w h; cases h
   roRegions := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `InRange` of bytes that do not wrap is an interval of addresses. -/
 theorem inRange_iff {x a : BitVec 64} {n : Nat} (hx : x.toNat + n ≤ 2 ^ 64) :
     InRange x n a ↔ x.toNat ≤ a.toNat ∧ a.toNat < x.toNat + n := by
@@ -555,7 +555,7 @@ theorem Match.reg_eq {S₀ : SState} {m₀ : MachineData} (hm₀ : Match env S�
 @[expose] def keeps (S₀ S : SState) : Bool :=
   allRegs.all (fun r => !calleeSaved r || ((S₀.reg r).isSome && S.reg r == S₀.reg r))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_allRegs (r : Reg64) : r ∈ allRegs := by
   cases r <;> simp [allRegs]
 
@@ -572,11 +572,11 @@ theorem Match.saved {S₀ : SState} {m₀ : MachineData} (hm₀ : Match env S₀
   obtain ⟨⟨v, hv⟩, hS⟩ := this
   exact Match.reg_eq hm₀ hm hv (hS.trans hv)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem _root_.NativeRustcX64.Saved.refl (m : MachineData) : Saved m m :=
   ⟨fun _ _ => rfl, fun _ h => h⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem _root_.NativeRustcX64.Saved.trans {m₀ m₁ m₂ : MachineData} (h₁ : Saved m₀ m₁)
     (h₂ : Saved m₁ m₂) : Saved m₀ m₂ :=
   ⟨fun r hr => (h₂.1 r hr).trans (h₁.1 r hr), fun p hp => h₂.2 p (h₁.2 p hp)⟩

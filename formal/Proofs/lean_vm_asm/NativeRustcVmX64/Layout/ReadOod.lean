@@ -42,11 +42,11 @@ variable [Host] {k : Nat}
 
 /-- **`read_ood`'s contract.** -/
 theorem readOod_spec (hp : Placed code k)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, hlog, hout, hgot⟩
   set t := reg m0 .rdi with htdef
   set o := reg m0 .rdx with hodef

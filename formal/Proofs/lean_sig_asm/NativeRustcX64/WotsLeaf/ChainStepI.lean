@@ -19,7 +19,7 @@ open LeanVM.Protocol.KeccakHash NativeRustc.Keccak Native.Keccak
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The registers at `b10`: after the `memset` of the hasher. -/
 def RegsC (pos : Nat) (m : MachineData) : Prop :=

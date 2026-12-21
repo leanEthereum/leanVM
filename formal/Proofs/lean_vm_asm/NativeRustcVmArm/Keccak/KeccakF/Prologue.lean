@@ -47,7 +47,7 @@ variable [Host]
 set_option linter.unusedSimpArgs false in
 /-- **The prologue.** -/
 theorem prologue_step {k : Nat} (hp : Placed Vm.KeccakF.code k)
-    (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}
     (hpre : NativeRustcVmArm.KeccakFPre m0) :
     Eventually (step1 Host.exe) (fun st => At m0 0 st.data ∧ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b2Offset))
       ⟨m0, Host.addrOf k⟩ := by

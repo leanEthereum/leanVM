@@ -77,7 +77,7 @@ private theorem argOutside {a b : BitVec 64} (ha : NoWrap a 24) (hb : NoWrap b 2
   unfold Apart at hap
   omega
 
-private theorem storesIn [Labels] {E : Env} {S : SState} {m : MachineData} {a : BitVec 64}
+private theorem storesIn [Kraken.Labels] {E : Env} {S : SState} {m : MachineData} {a : BitVec 64}
     (hm : Match E S m) (wf : E.WF) (hbase : E.regions[1]? = some (a, 24))
     (hw : ∀ w ∈ S.mem, w.r = 1 ∧ w.off + w.n ≤ 24) :
     SameOutside E.mem0 m.dmem (InRange a 24) := by
@@ -250,7 +250,7 @@ private structure Inv (m0 : MachineData) (k n : Nat) (st : MachineState) : Prop 
   target : EW.sqIter n (ewOf st.data.dmem (input m0)) = answer m0
 
 private theorem step (hp : Placed code k)
-    (hsquare : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hsquare : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {m0 : MachineData} (g : Geo m0 64 ewSqIterStack) (pre : EWSqIterPre m0)
     {n : Nat} {st : MachineState} (I : Inv m0 k n st) :
     Eventually (step1 Host.exe) (fun t ↦ Post m0 t ∨ Inv m0 k (n - 1) t) st := by
@@ -353,12 +353,12 @@ private theorem step (hp : Placed code k)
 /-- **`EW::sq_iter` squares the by-value input in its caller-provided temporary,
 then copies the result to the return slot.** -/
 public theorem ewSqIter_spec (hp : Placed code k)
-    (hsquare : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost := by
+    (hsquare : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost := by
   intro m0 pre
   let n := (reg m0 .rsi).toNat
   have g : Geo m0 64 ewSqIterStack := ⟨pre.1, by decide, by decide⟩
-  rw [show Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.EWSqIter.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   let E := ptrEnv m0 m0 64 [] [] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have wf : E.WF := frame_wf g.okF fun _ h ↦ h

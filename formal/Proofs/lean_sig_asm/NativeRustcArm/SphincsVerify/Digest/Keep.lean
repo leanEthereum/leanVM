@@ -35,10 +35,10 @@ theorem envF_ofMachine (r : Run) (m : MachineData) (xs : List (BitVec 64 × Nat)
 theorem getXReg_X9' (m : MachineData) : m.regs.getXReg .X9 = m.regs.X9 := rfl
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A frame word loaded**: the word at `o`, in an environment with the frame as region 0. -/
 theorem load_wordX {m : MachineData} {env : Env} (hE : EnvF r m env) {o : Nat} {w : UInt64}
     (h : BytesAt m.dmem (r.off o) (wordBytes w)) : env.load 0 o 8 = w.toBitVec := by
@@ -70,7 +70,7 @@ theorem lowD_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N
   unfold PersistD at hp
   exact r.bytesAt_of_call hpre hF (by omega) hN hout (by omega) (by omega) h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The persistent facts of a state: each a persistent byte range. -/
 theorem KeepD.persist {m m' : MachineData} (hK : KeepD r m)
     (hk : ∀ {o : Nat} {bs : List UInt8}, PersistD o bs.length → BytesAt m.dmem (r.off o) bs →

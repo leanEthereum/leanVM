@@ -23,10 +23,10 @@ abbrev argsS : SState := init [3816, 16] [(.rsp, .ptr 0 40)] [] [] entryArgs
 
 abbrev memsetS : SState :=
   (init [3816, 16, 8] [(.rsp, .ptr 0 40)] [] []
-    (entryArgs ++ [(.gotSlot "memset", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
+    (entryArgs ++ [(.label "memset@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
 
 abbrev memcpyS : SState :=
-  (init [3816, 8] [(.rsp, .ptr 0 40)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
+  (init [3816, 8] [(.rsp, .ptr 0 40)] [] [] [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
 
 abbrev copyAgainS : SState := init [3816]

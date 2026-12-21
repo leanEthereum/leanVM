@@ -34,7 +34,7 @@ theorem asm_correct_reads [Host] (hP : VmAsm.Statement.X64.AllPlaced)
         then verdictWord bytes bytecode pub else 0).toBitVec ∧
       NativeRustcVm.SameOutside confined.dmem st.data.dmem
         (InAny [⟨a.work.toBitVec, workAreaBytes⟩, frameR confined leanvmVerifyStack]) ∧
-      Saved confined st.data) ⟨confined, label Vm.LeanvmVerify.entryLabel⟩ := by
+      Saved confined st.data) ⟨confined, Kraken.label! Vm.LeanvmVerify.entryLabel⟩ := by
   dsimp only
   refine ⟨fun p hp ↦ NativeRustc.restrictMemory_outside m.dmem hp, ?_⟩
   obtain ⟨hi, hs, hr, hg⟩ := restricted_pre hin hstack hrod hgot

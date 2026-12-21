@@ -87,7 +87,7 @@ theorem wordLinks {j : Nat} {env : Env} {T U : SState} {call : Bool}
 
 /-- The compiler unrolled each doubling into scalar calls. This checker links each spill and
 saved register to the next template, and checks both scalar operands. -/
-theorem oneCall (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem oneCall (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {j i o : Nat} (hj : j < wn m0)
     (hs : (basisOf m0 j).size = 2 ^ j) (hlt : 2 ^ j < cnt m0) (hi : i < 2 ^ j)
     (hb : 2 ^ j + i < 32) {T : SState} {s : Site} (hc : callOk j i o T s = true)
@@ -124,7 +124,7 @@ theorem oneCall (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
     cases hv
 
 /-- Execute all consecutive scalar calls of one doubling at their checked code locations. -/
-theorem chain (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem chain (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {j : Nat} (hj : j < wn m0)
     (hs : (basisOf m0 j).size = 2 ^ j) (hlt : 2 ^ j < cnt m0) (hb : 2 ^ j ≤ 16) :
     ∀ (ss : List Site) {i o : Nat} {T : SState} {st : MachineState}, i + ss.length ≤ 2 ^ j →

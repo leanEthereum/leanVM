@@ -33,7 +33,7 @@ structure Contents (m0 st : MachineData) : Prop where
   count : NativeRustcVm.WordAt st.dmem (buf m0) 16
 
 /-- Loop head: the completed prefix, and the pointers/counters the next mask uses. -/
-structure Inv [Labels] (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
+structure Inv [Kraken.Labels] (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Body m0 st
   contents : Contents m0 st
   weights : ∀ i < j, NativeRustcVm.EWAt st.dmem (dst m0 i) ((keccakInstanceWeights (scalar m0)).getD i 0)

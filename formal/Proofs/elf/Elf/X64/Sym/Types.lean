@@ -85,8 +85,6 @@ inductive Sym
   | ptr (r : Nat) (off : Int)
   /-- A label's address. -/
   | label (l : Label)
-  /-- The address of a label's GOT slot, not the contents of that slot. -/
-  | gotSlot (l : Label)
   /-- The `n` bytes of the environment's memory at `off` in region `r`, little-endian. -/
   | load (r off n : Nat)
   /-- The `n` bytes of the environment's memory at `off` plus the value of `idx` in region `r`

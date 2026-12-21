@@ -25,16 +25,16 @@ end
 
 public section
 
-variable [Labels] {m0 m m' d : MachineData} {j C : Nat} {ret : BitVec 64} {A : SState}
+variable [Kraken.Labels] {m0 m m' d : MachineData} {j C : Nat} {ret : BitVec 64} {A : SState}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma out_le (j : Nat) : outputOffset j + 24 ≤ 128 := by unfold outputOffset; cases op j <;> decide
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma other_le {o : Nat} (h : secondOutput j = some o) : o + 24 ≤ 128 := by
   cases h' : op j <;> simp [secondOutput, h'] at h
   all_goals subst o; decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma resultArea (h : RingTargetPre m0) (hc : F + C ≤ N) (hf : Ctx m0 0 m) :
     Area m0 (fun q ↦ Writes m0 j q ∨ StackWrites m C q) := by
   have ho : Area m0 (InRange (loc m0 (outputOffset j)) 24) := localAllow h ((out_le j).trans (by decide))
@@ -53,7 +53,7 @@ lemma resultArea (h : RingTargetPre m0) (hc : F + C ≤ N) (hf : Ctx m0 0 m) :
       · exact (he o hod).spared i hi hi' hiR
     · exact hStack.spared i hi hi' hiR
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma outputs_member {w : Write} (hw : w ∈ outputs j) :
     ∃ o, (o = outputOffset j ∨ secondOutput j = some o) ∧ w ∈ words o j := by
   rw [outputs, List.mem_append] at hw
@@ -63,7 +63,7 @@ lemma outputs_member {w : Write} (hw : w ∈ outputs j) :
     obtain ⟨o, ho, hw⟩ := hw
     exact ⟨o, .inr (by simpa using ho), hw⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma outputs_bounds {w : Write} (hw : w ∈ outputs j) : w.r = 0 ∧ w.n = 8 ∧ w.off % 8 = 0 := by
   obtain ⟨o, ho, hw⟩ := outputs_member hw
   have ha : o % 8 = 0 := by
@@ -90,7 +90,7 @@ lemma wordFresh {i : Nat} {w : Write} (hr : CalleeResult m0 j C m m') (hw : w �
   · rw [value_eval _ _ (by decide), off_off] at *; exact wordByte w1 hi hj
   · rw [value_eval _ _ (by decide), off_off] at *; exact wordByte w2 hi hj
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma words_subset {o : Nat} (ho : o = outputOffset j ∨ secondOutput j = some o) :
     ∀ w ∈ words o j, w ∈ outputs j := by
   intro w hw
@@ -99,7 +99,7 @@ lemma words_subset {o : Nat} (ho : o = outputOffset j ∨ secondOutput j = some 
   · exact .inl hw
   · right; simp only [ho, Option.toList_some, List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact hw
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma output_misses {i o : Nat} (he : findWrite 0 i (outputs j) = none)
     (ho : o = outputOffset j ∨ secondOutput j = some o) : i < o ∨ o + 24 ≤ i := by
   let w (d k : Nat) : Write := ⟨0, o+d, 8, value j k⟩
@@ -109,7 +109,7 @@ lemma output_misses {i o : Nat} (he : findWrite 0 i (outputs j) = none)
   dsimp [w] at h0 h1 h2
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private lemma priorLookup {i : Nat} (hi : 8 ≤ i) (hout : findWrite 0 i (outputs j) = none)
     (hal : ∀ w ∈ A.mem, w.n = 8 ∧ w.off % 8 = 0) :
     findWrite 0 i (A.mem.filter (prior j)) = findWrite 0 i A.mem := by

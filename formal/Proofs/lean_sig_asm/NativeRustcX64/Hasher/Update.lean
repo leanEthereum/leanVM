@@ -68,9 +68,9 @@ variable [Host] {k : Nat}
 
 /-- **`Hasher::update` meets its contract.** -/
 theorem update_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre
       UpdatePost := by
   intro m0 hpre
   have g := geo_of hpre
@@ -107,7 +107,7 @@ theorem update_spec (hp : Placed code k)
       (regions := [(frm m0, 120), (hAt m0, 344), (gotAddr "memcpy", 8)])
       (vars := fun _ => 0) (ret := 0) (sregions := [120, 344, 8])
       (known := [(.rsp, .ptr 0 112), (.rdi, .ptr 1 0)])
-      (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)])
+      (labels := []) (bounds := []) (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])
       ⟨rfl, rfl, rfl, trivial⟩
       ⟨show rspOf m0 = (spAt m0 - 112#64) + BitVec.ofInt 64 112 by
           rw [show BitVec.ofInt 64 112 = 112#64 from rfl]

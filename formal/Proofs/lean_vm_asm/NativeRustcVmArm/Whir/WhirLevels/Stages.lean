@@ -18,7 +18,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 abbrev foldEnv (m0 st : MachineData) (n : Nat) : Env := Env.ofMachine st [(lvA m0, n), (pA m0, 32)]
 
 omit [Host] in
-theorem fold_wf [Labels] (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData}
+theorem fold_wf [Kraken.Labels] (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData}
     (hf : WFr m0 st) {n : Nat} (hn : n ≤ levelBytes * levels.length) : (foldEnv m0 st n).WF := by
   refine Env.wf_of ⟨map_levels c hf hn, map_state c hf, trivial⟩ (pairwise_two ?_)
   change Apart (lvA m0) n (pA m0) 32
@@ -65,7 +65,7 @@ theorem fold_cbz (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) 
 
 /-- The non-initial fold call loads its rung and records the old alpha count before the call. -/
 theorem fold_stage (hp : Placed code k0)
-    (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
+    (hfr : ∀ a s w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
       (FoldRoundsPost a s w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k j n : Nat} {ds : List Directive}
     (hds : ds.IsInfixAt code j) (hne : ds ≠ []) (hcz : b2.IsInfixAt code (j + ds.length))
@@ -201,7 +201,7 @@ theorem argBlock (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
   exact cont st1 hf1 (hm1.kept hwf) hsame hparg hm0 hm1 hpc1
 
 omit [Host] in
-theorem Ctx.frame_apart [Labels] (c : Ctx a s0 levels ba b claim m0 rate)
+theorem Ctx.frame_apart [Kraken.Labels] (c : Ctx a s0 levels ba b claim m0 rate)
     {p : BitVec 64} {n : Nat} (h : Apart p n (base m0 whirLevelsStack) whirLevelsStack) :
     Apart (base m0 112) 112 p n := by
   have hN := c.hN
@@ -212,7 +212,7 @@ theorem Ctx.frame_apart [Labels] (c : Ctx a s0 levels ba b claim m0 rate)
 
 /-- Load this rung's rate and query count, then the next rung's fold and rate exponent. -/
 theorem next_stage (hp : Placed code k0)
-    (hnl : ∀ a s level w, Spec (Labels.label NativeRustcVmArm.Vm.NextLevel.entryLabel)
+    (hnl : ∀ a s level w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.NextLevel.entryLabel)
       (NextLevelPre a s level w) (NextLevelPost a s level w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k j n : Nat} {ds : List Directive}
     (hds : ds.IsInfixAt code j) (hne : ds ≠ []) {S' : SState}
@@ -313,7 +313,7 @@ theorem cmp_stage (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
 
 /-- Move the last rung's address to X23, then call `final_level` and return. -/
 theorem final_stage (hp : Placed code k0)
-    (hfl : ∀ a s level ba b w, Spec (Labels.label NativeRustcVmArm.Vm.FinalLevel.entryLabel)
+    (hfl : ∀ a s level ba b w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FinalLevel.entryLabel)
       (FinalLevelPre a s level ba b w) (FinalLevelPost a s level b w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k j : Nat} {ds : List Directive}
     (hds : ds.IsInfixAt code j) (hne : ds ≠ []) {S' : SState} {v : Sym}
@@ -359,7 +359,7 @@ theorem final_stage (hp : Placed code k0)
     change (st2.data.regs.getXReg .X1).toNat = k
     rw [reg_of hm2 h1 (w := st1.data.regs.getXReg .X24) rfl, hr .X24 (by simp), hm.regs.x24, ← hk]
     omega
-  have epc : st2.pc = Labels.label NativeRustcVmArm.Vm.FinalLevel.entryLabel ∧
+  have epc : st2.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.FinalLevel.entryLabel ∧
       retOf st2.data = Host.addrOf (k0 + b5Offset) :=
     ⟨hpc2.1, by rw [hpc2.2, Nat.add_assoc, b4_next]⟩
   exact final_call hp hfl c hm hf2 hts hwa hk epc

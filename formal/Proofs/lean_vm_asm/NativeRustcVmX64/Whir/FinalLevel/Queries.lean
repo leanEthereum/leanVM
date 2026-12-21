@@ -46,7 +46,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba
   {b : BasisW} {w : WhirStateW} {alphas : Array EW} {m : MachineData} {k : Nat}
 
 private theorem afterGrind (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hgr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     {st : MachineState} {folded : Array EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (h : Reading m st.data)
     (hw : WhirAt st.data.dmem (pA m) w) (ht : TStateAt st.data.dmem (tA m) a t) (hoo : OpenOk a t)
@@ -128,8 +128,8 @@ private theorem afterGrind (hp : Placed code k) (c : Ctx a s level ba b w alphas
 
 /-- The only proof-of-work check has a specialized 17-bit callee; sample exactly the level's queries. -/
 theorem queries (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
-    (hsq : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel)
+    (hgr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hsq : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SampleQueries.entryLabel)
       (SampleQueriesPre a s) (SampleQueriesPost a s))
     {st : MachineState} {folded : Array EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (h : Reading m st.data)

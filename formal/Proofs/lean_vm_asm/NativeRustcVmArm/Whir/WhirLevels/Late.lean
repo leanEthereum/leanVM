@@ -14,11 +14,11 @@ open NativeRustcVmArm.Vm.WhirLevels
 
 /-- The three calls made by the dispatcher. -/
 structure Callees [Host] : Prop where
-  fr : ∀ a s w, Spec (Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel)
+  fr : ∀ a s w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRounds.entryLabel)
     (FoldRoundsPre a s w) (FoldRoundsPost a s w)
-  nl : ∀ a s level w, Spec (Labels.label NativeRustcVmArm.Vm.NextLevel.entryLabel)
+  nl : ∀ a s level w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.NextLevel.entryLabel)
     (NextLevelPre a s level w) (NextLevelPost a s level w)
-  fl : ∀ a s level ba b w, Spec (Labels.label NativeRustcVmArm.Vm.FinalLevel.entryLabel)
+  fl : ∀ a s level ba b w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FinalLevel.entryLabel)
     (FinalLevelPre a s level ba b w) (FinalLevelPost a s level b w)
 
 end
@@ -46,7 +46,7 @@ theorem rung (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b clai
       Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st')
     (nxt : ∀ st' s' w', Mid a s0 levels b claim m0 rate k s' w' st'.data →
       st'.data.regs.X7.toNat = logN m0 - w'.alphas.size → k + 1 < levels.length →
-      st'.pc = Labels.label l → Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st') :
+      st'.pc = Kraken.Labels.label! l → Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st') :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   refine fold_stage hp cs.fr c hf hne hcz hfr hfo hn hh hcount hpc fun st1 hpc1 s1 w1 hm1 ↦ ?_
   rw [hfw] at hpc1

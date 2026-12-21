@@ -28,14 +28,14 @@ abbrev bufOff : Nat := 16
 
 def proS : SState :=
   (init [1032, 8] [(.rsp, .ptr 0 1024)]
-    (aliases := [(.gotSlot "memset", 1, 0)])).withKnownBytes 1 0 8 (.label "memset")
+    (aliases := [(.label "memset@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "memset")
 
 def powS : SState := init [1032] [(.rsp, .ptr 0 8), (.r15, .ptr 0 powOff)]
 def zeroS : SState := init [1032] [(.rsp, .ptr 0 8), (.r13, .label "memset")]
 def startS : SState := init [1032] [(.rsp, .ptr 0 8)]
 def tailS : SState :=
   (init [1032, 8] [(.rsp, .ptr 0 8)]
-    (aliases := [(.gotSlot "memcpy", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
 
 def regsS : SState := init []
 def readS : SState := init [24] [(.r9, .ptr 0 16)]

@@ -37,7 +37,7 @@ private theorem model (m : MachineData) :
 private theorem bit_repr (m : MachineData) (i : Nat) : ewArg (bitWord m i) 0#64 0#64 = bit m i :=
   one_add_bit _ (Nat.mod_lt _ (by decide))
 
-private theorem eval_bit [Labels] {env : Env} {x y : Sym} {m : MachineData} {i : Nat}
+private theorem eval_bit [Kraken.Labels] {env : Env} {x y : Sym} {m : MachineData} {i : Nat}
     (hx : x.eval env = reg m .rcx) (hy : (y.eval env).toNat = i) (hi : i < 64) :
     (bitS x y).eval env = bitWord m i := by
   change BinOp.apply .and .W32 (UnOp.apply .not .W32 (BinOp.apply .shr .W64 (x.eval env) (y.eval env))) 1#64 = _
@@ -48,7 +48,7 @@ private structure Fixed (m s : MachineData) : Prop where
   count : Word m s.dmem 40 (reg m .rdx)
   result : Word m s.dmem 96 (out m)
 
-private theorem Fixed.block [Labels] {m st st' : MachineData} {env : Env} {T : SState}
+private theorem Fixed.block [Kraken.Labels] {m st st' : MachineData} {env : Env} {T : SState}
     (h : Fixed m st) (hm : Match env T st') (he : env.regions[0]? = some (fb m, 200))
     (hd : env.mem0 = st.dmem) (hn : reg st' .r15 = reg st .r15)
     (h40 : Misses T 40 8) (h96 : Misses T 96 8) : Fixed m st' :=
@@ -232,7 +232,7 @@ private theorem step (hp : Placed code k) (hmul : MulSpec) {m : MachineData}
       (hp.label label_2_at), ⟨hframe, fixed₅, by omega, hptr, hidx, fin₅, acc₅⟩⟩)
 
 omit [Host] in
-private theorem entry [Labels] {m s : MachineData} {T : SState}
+private theorem entry [Kraken.Labels] {m s : MachineData} {T : SState}
     (hS : StackOk m paddingWeightStack) (hm : Match (frameEnv m m 192 (fun _ ↦ 0) 0) T s)
     (h : EntryFacts T) (hn : T.reg .r15 = some (.reg .rcx)) :
     Fr m s ∧ Fixed m s ∧ EWAt s.dmem (sc m 48) (pad m 0) := by
@@ -250,8 +250,8 @@ private theorem entry [Labels] {m s : MachineData} {T : SState}
 
 /-- The pinned function writes the cubic padding weight at the entry's result pointer. -/
 public theorem paddingWeight_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost := by
   intro m hpre
   rw [hp.label NativeRustcVmX64.Vm.PaddingWeight.entry_at]
   have hS := hpre.1

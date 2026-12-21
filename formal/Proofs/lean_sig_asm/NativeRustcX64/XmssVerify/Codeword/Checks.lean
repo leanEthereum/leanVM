@@ -33,7 +33,7 @@ end
 public section
 
 /-- **A loaded byte, zero-extended** (`movzbl`): its number. -/
-theorem zbS_eval [Labels] (env : Env) (k : Nat) {b : UInt8}
+theorem zbS_eval [Kraken.Labels] (env : Env) (k : Nat) {b : UInt8}
     (hb : env.load 0 k 1 = BitVec.ofNat 64 b.toNat) :
     (zbS k).eval env = BitVec.ofNat 64 b.toNat := by
   have := b.toNat_lt
@@ -43,7 +43,7 @@ theorem zbS_eval [Labels] (env : Env) (k : Nat) {b : UInt8}
   omega
 
 /-- **A sum of loaded bytes**: the 64-bit sum of the tree's leaves, each the number `f k`. -/
-theorem eval_sumLeaves [Labels] (env : Env) (f : Nat → Nat) :
+theorem eval_sumLeaves [Kraken.Labels] (env : Env) (f : Nat → Nat) :
     ∀ (t : Sym) (ks : List Nat), sumLeaves t = some ks →
       (∀ k ∈ ks, (zbS k).eval env = BitVec.ofNat 64 (f k)) →
       t.eval env = BitVec.ofNat 64 (ks.map f).sum
@@ -74,7 +74,7 @@ theorem eval_sumLeaves [Labels] (env : Env) (f : Nat → Nat) :
   | .ite _ _ _, _, h, _ => by simp [sumLeaves] at h
 
 /-- **A digit stored by `b9`**: the byte loaded from `k`, truncated to a byte. -/
-theorem byteOf_trunc [Labels] (env : Env) (k : Nat) {b : UInt8}
+theorem byteOf_trunc [Kraken.Labels] (env : Env) (k : Nat) {b : UInt8}
     (hb : env.load 0 k 1 = BitVec.ofNat 64 b.toNat) :
     byteOf ((Sym.un .trunc .W8 (zbS k)).eval env) 0 = b := by
   have := b.toNat_lt
@@ -96,7 +96,7 @@ theorem sum_range'_getD (L : List UInt8) (hL : L.length = 80) (s : Nat) :
 
 /-- **The sum over the digit bytes**: a tree whose leaves are the 80 bytes at `2736 ..` in some
 order (`isPerm`), over bytes that load as `L`, is the 64-bit number `L`'s sum. -/
-theorem eval_sumTree [Labels] (env : Env) {t : Sym} {ks : List Nat} (L : List UInt8)
+theorem eval_sumTree [Kraken.Labels] (env : Env) {t : Sym} {ks : List Nat} (L : List UInt8)
     (hL : L.length = 80) (ht : sumLeaves t = some ks)
     (hp : ks.isPerm (List.range' 2736 80) = true)
     (hb : ∀ i < 80, env.load 0 (2736 + i) 1 = BitVec.ofNat 64 (L.getD i 0).toNat) :
@@ -127,7 +127,7 @@ theorem sum_lt (L : List UInt8) (hL : L.length = 80) : (L.map UInt8.toNat).sum <
   omega
 
 /-- **`b8`'s branch**: the sum of the digit bytes `L` is not `160`. -/
-theorem eval_sumCond [Labels] (env : Env) {t : Sym} (L : List UInt8) (hL : L.length = 80)
+theorem eval_sumCond [Kraken.Labels] (env : Env) {t : Sym} (L : List UInt8) (hL : L.length = 80)
     (h : t.eval env = BitVec.ofNat 64 (L.map UInt8.toNat).sum) :
     (SBool.not (.cmp .eq .W64 t (.lit 160))).eval env = !((L.map UInt8.toNat).sum == 160) := by
   have hlt := sum_lt L hL

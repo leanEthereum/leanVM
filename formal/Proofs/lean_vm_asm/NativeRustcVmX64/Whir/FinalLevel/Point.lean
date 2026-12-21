@@ -49,10 +49,10 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {w : WhirStateW} {rounds : Array EW} {m : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The read representation of an unrotated point slice. -/
 theorem terminalSlice {d : Mem 64} {xs : Array EW} (h : EWsAt d (off (pA m) 32) xs.toList)
     (i j : Nat) : EWsAt d (off (pA m) (32 + 24 * i)) (xs.extract i j).toList := by
@@ -86,7 +86,7 @@ theorem TerminalLive.block (c : Ctx a s level ba b w rounds m) {base d d' : Mach
   · exact bytes_blk wf hm hin wr (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega)
       (by simp [termWrites]) I.foldAt
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Reassemble the terminal data after a local-only call. -/
 theorem terminal_after_call {base d d' : MachineData} {folded : Array EW} {n : Nat} {t : TState}
     {lo len : Nat} (fr : Fr m 8 d') (hw : Same base.dmem d.dmem (pA m) whirBytes)
@@ -100,7 +100,7 @@ theorem terminal_after_call {base d d' : MachineData} {folded : Array EW} {n : N
     hk.word (by decide) (by decide) (by omega) hp,
     hk.ews (by decide) (by rw [Array.length_toList]; omega) (by omega) hf, ht, hr, hn⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The rotation preserves length when the split falls within the point. -/
 theorem rotated_size {p : Array EW} (h : laneFolds m ≤ p.size) : (rotated m p).size = p.size := by
   simp only [rotated, Array.size_append, Array.size_extract, Nat.min_self, Nat.min_eq_left h, Nat.sub_zero]
@@ -112,7 +112,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba
   {b : BasisW} {w : WhirStateW} {rounds : Array EW} {m : MachineData} {k : Nat}
 
 private theorem spill_claim (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b21Offset)) (T : TailDone a m st.data w folded tail claim t)
     {R : MachineState → Prop}
@@ -206,8 +206,8 @@ private theorem spill_claim (hp : Placed code k) (c : Ctx a s level ba b w round
 set_option maxHeartbeats 250000 in
 /-- Rotate once at the lane-fold boundary, retaining the unrotated tail for MLE. -/
 public theorem point (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b21Offset)) (T : TailDone a m st.data w folded tail claim t)
     {R : MachineState → Prop}

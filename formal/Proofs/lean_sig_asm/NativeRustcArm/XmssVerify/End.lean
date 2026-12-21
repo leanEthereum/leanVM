@@ -29,8 +29,8 @@ theorem verify_correct_of {k : Nat} (hp : Placed Xmss.XmssVerify.code k) (hc : C
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧
       st.data.regs.X0 = (if NativeRustc.Xmss.xmssVerifyBytes pk msg sig then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m xmssStack) xmssStack) ∧
-      Saved m st.data) ⟨m, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
-  have hl : label NativeRustcArm.Xmss.XmssVerify.entryLabel =
+      Saved m st.data) ⟨m, Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
+  have hl : Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel =
       NativeRustcArm.Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b0Offset) :=
     hp.label NativeRustcArm.Xmss.XmssVerify.entry_at
   rw [hl, NativeRustcArm.Xmss.XmssVerify.b0Offset, Nat.add_zero]

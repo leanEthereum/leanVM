@@ -31,7 +31,7 @@ theorem toUInt64_toNat (w : UInt64) : w.toNat.toUInt64 = w := by
   rw [Nat.toUInt64_eq, UInt64.ofNat_toNat]
 
 /-- `test $1, bpl`, `je`: the count even. -/
-theorem test_bit0 [Labels] (x : BitVec 64) {env : Env} (hx : env.regs .rbp = x) :
+theorem test_bit0 [Kraken.Labels] (x : BitVec 64) {env : Env} (hx : env.regs .rbp = x) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rbp) (.lit 1)) (.lit 0)).eval env =
       decide (x.toNat % 2 = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits, hx]

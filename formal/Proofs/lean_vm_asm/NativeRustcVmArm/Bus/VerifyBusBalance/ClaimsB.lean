@@ -39,7 +39,7 @@ theorem claim_status (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {cs :
 
 /-- One of the four appends after the initial reset and claim. -/
 theorem claim_push_block (h : VerifyBusBalancePre a s0 L m0)
-    (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel)
+    (hpcl : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel)
       (PushClaimPre cs) (PushClaimPost cs))
     {m : MachineData} {cs : Array ColumnClaimW} (P : Pushing a s0 L m0 w pt tv mem beta mf bf s cs m)
     {D : List Directive} {k : Nat} {S : SState} (hk : D.IsInfixAt Host.prog k)
@@ -113,7 +113,7 @@ private theorem claimsOf_explicit {L : LayoutW} {pt mem : Array EW} {mf bf : EW}
 
 /-- The remaining four appends and their successful return checks. -/
 theorem claims_rest {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel)
+    (hpcl : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel)
       (PushClaimPre cs) (PushClaimPost cs))
     {m : MachineData} (P : Pushing a s0 L m0 w pt tv mem beta mf bf s
       #[⟨0, memoryLow L pt, mem.getD 0 0⟩] m)

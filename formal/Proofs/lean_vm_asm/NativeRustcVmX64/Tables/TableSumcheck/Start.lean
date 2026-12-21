@@ -23,7 +23,7 @@ open NativeRustcVm (wordOf ewsOf)
 def nR (heights : Array Nat) : Nat := heights.foldl max 0
 
 /-- **After the prologue**: the arguments in callee-saved registers, `n` in R13, the `TState`. -/
-structure St0 [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (m0 d : MachineData) :
+structure St0 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (m0 d : MachineData) :
     Prop where
   r13 : reg d .r13 = BitVec.ofNat 64 (nR heights)
   rbp : reg d .rbp = tA m0
@@ -42,7 +42,7 @@ public section
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
   NativeRustcVm.toNat_ofNat_of_lt h
 
-theorem eval_gt [Labels] {env : Env} (x y : Sym) :
+theorem eval_gt [Kraken.Labels] {env : Env} (x y : Sym) :
     (gt x y).eval env = decide ((y.eval env).toNat < (x.eval env).toNat) := by
   unfold gt
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
@@ -56,7 +56,7 @@ theorem eval_gt [Labels] {env : Env} (x y : Sym) :
   · intro h
     exact ⟨by omega, fun he ↦ by rw [he] at h; omega⟩
 
-theorem eval_mx [Labels] {env : Env} {a b : Sym} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
+theorem eval_mx [Kraken.Labels] {env : Env} {a b : Sym} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
     (ha : a.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 y) :
     (mx a b).eval env = BitVec.ofNat 64 (max x y) := by
   unfold mx
@@ -73,15 +73,15 @@ theorem foldl_max_lt (H : Array Nat) (h : H.size = 6) (hle : ∀ x ∈ H, x ≤ 
 variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b0Offset) :=
   hp.label NativeRustcVmX64.Vm.TableSumcheck.entry_at
-theorem lbl_4 (hp : Placed code k) : Labels.label label_4 = Host.addrOf (k + b6Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! label_4 = Host.addrOf (k + b6Offset) :=
   hp.label label_4_at
-theorem lbl_5 (hp : Placed code k) : Labels.label label_5 = Host.addrOf (k + b7Offset) :=
+theorem lbl_5 (hp : Placed code k) : Kraken.Labels.label! label_5 = Host.addrOf (k + b7Offset) :=
   hp.label label_5_at
-theorem lbl_7 (hp : Placed code k) : Labels.label label_7 = Host.addrOf (k + b11Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! label_7 = Host.addrOf (k + b11Offset) :=
   hp.label label_7_at
-theorem lbl_8 (hp : Placed code k) : Labels.label label_8 = Host.addrOf (k + b12Offset) :=
+theorem lbl_8 (hp : Placed code k) : Kraken.Labels.label! label_8 = Host.addrOf (k + b12Offset) :=
   hp.label label_8_at
 
 theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := congrArg Host.addrOf h
@@ -156,7 +156,7 @@ theorem ld_h (h : TableSumcheckPre a s heights bus m0) {i : Nat} (hi : i < 6) {r
 
 /-- The entry initializes its challenge buffer, then checks the common round bound. -/
 theorem start (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {R : MachineState → Prop}
     (cont : ∀ d, Bd m0 1008 N slots (outs m0) 40 d → St0 a s heights m0 d →
       Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b2Offset)⟩) :

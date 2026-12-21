@@ -94,7 +94,7 @@ theorem Frame.call_at {c : Nat} (hf : Frame m0 F slots c d) (hs : Saved d d')
   · exact (hs.1 r hr).trans (hf.regs r hr hsl)
 
 /-- A state of the frame at offset `c` is at a call of a function with an `F - c`-byte frame. -/
-theorem Fr.at_ [Labels] {t : BitVec 64} {a : NativeRustcVm.Region} {c : Nat} (cx : Ctx m0 t a N F)
+theorem Fr.at_ [Kraken.Labels] {t : BitVec 64} {a : NativeRustcVm.Region} {c : Nat} (cx : Ctx m0 t a N F)
     (h : Fr m0 F N slots outs c d) (hc : c ≤ F)
     (hout : ∀ q, outs q → ¬ NativeRustcVm.InRange rcAddr 192 q) : At m0 (F - c) d :=
   ⟨by rw [h.frame.sp, off_fb cx.stack cx.le hc], h.frame.kept,
@@ -109,9 +109,9 @@ theorem Fr.call [Host] {c Nc lo len : Nat} (hS : StackOk m0 N) (hFN : F ≤ N) (
     {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → outs q ∨ NativeRustcVm.InRange (off (stackBelow m0 F) lo) len q)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {st : MachineState} {next : Int64}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {st : MachineState} {next : Int64}
     {R : MachineState → Prop} (h : Fr m0 F N slots outs c st.data)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → NativeRustcVm.SameOutside st.data.dmem m'.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨ X q) ∧ Saved st.data m')
     (cont : ∀ m2 : MachineData, Fr m0 F N slots outs (c + 8) m2 → Q st.data m2 →
@@ -180,7 +180,7 @@ theorem Fr.call [Host] {c Nc lo len : Nat} (hS : StackOk m0 N) (hFN : F ≤ N) (
 /-! ## Blocks -/
 
 /-- **A block** keeps `Fr`: its writes in the frame below the return address or the outputs. -/
-theorem Fr.block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Fr.block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o o' : Nat} (h : Fr m0 F N slots outs o d)
     (hS : StackOk m0 N) (hFN : F ≤ N) (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hmid : MidOk F o' slots S = true)
@@ -200,7 +200,7 @@ theorem Fr.block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVe
   · exact .inr hq
 
 /-- A block's writes, all in region 0 below `F`, are in the frame. -/
-theorem written_fb [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem written_fb [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hS : StackOk m0 N) (hFN : F ≤ N)
     (h0 : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F) {q : BitVec 64}
     (hq : Written (frameEnv m0 d F rest vars ret) S q) :
@@ -217,7 +217,7 @@ theorem written_fb [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → Bit
 
 /-- A block's writes in region 0 below `F` or in region 1, `x` of `n` bytes, between its bytes
 `lo` and `hi`. -/
-theorem written_fb1_iv [Labels] {x : BitVec 64} {n lo hi : Nat} {vars : Nat → BitVec 64}
+theorem written_fb1_iv [Kraken.Labels] {x : BitVec 64} {n lo hi : Nat} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hS : StackOk m0 N) (hFN : F ≤ N)
     (h0 : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi))
     (hhi : hi ≤ n) (hx : x.toNat + n ≤ 2 ^ 64) {q : BitVec 64}
@@ -242,7 +242,7 @@ theorem written_fb1_iv [Labels] {x : BitVec 64} {n lo hi : Nat} {vars : Nat → 
     omega
 
 /-- A block's writes in region 0 below `F` or in region 1, `x`, of `n` bytes. -/
-theorem written_fb1 [Labels] {x : BitVec 64} {n : Nat} {vars : Nat → BitVec 64}
+theorem written_fb1 [Kraken.Labels] {x : BitVec 64} {n : Nat} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hS : StackOk m0 N) (hFN : F ≤ N)
     (h0 : ∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ w.off + w.n ≤ n))
     (hx : x.toNat + n ≤ 2 ^ 64) {q : BitVec 64}
@@ -253,7 +253,7 @@ theorem written_fb1 [Labels] {x : BitVec 64} {n : Nat} {vars : Nat → BitVec 64
   rwa [off_zero, Nat.sub_zero] at this
 
 /-- **The prologue**, from the entry, writing only the frame. -/
-theorem Fr.of_prologue [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Fr.of_prologue [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o : Nat} (hS : StackOk m0 N) (hFN : F ≤ N)
     (hwf : (frameEnv m0 m0 F rest vars ret).WF) (hm : Match (frameEnv m0 m0 F rest vars ret) S d)
     (hpro : ProOk F o slots S = true) (hle : ∀ p ∈ slots, p.1 + 8 ≤ F)
@@ -265,7 +265,7 @@ theorem Fr.of_prologue [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat →
     belowRet_spec (belowRet_of_pro hpro) w hw (h0 w hw)⟩) hw
 
 /-- **A block writing only the frame** keeps `Fr`. -/
-theorem Fr.block0 [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Fr.block0 [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o o' : Nat} (h : Fr m0 F N slots outs o d)
     (hS : StackOk m0 N) (hFN : F ≤ N) (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hmid : MidOk F o' slots S = true)
@@ -343,7 +343,7 @@ theorem at_pc [Host] {st : MachineState} {pc : Int64} (h : st.pc = pc) {R : Mach
 
 /-- **The epilogue before a tail call**: the slots popped, RSP at the entry's: `Saved`, the entry's
 return address at RSP. -/
-theorem Frame.tail [Labels] {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Frame.tail [Kraken.Labels] {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hf : Frame m0 F slots o d)
     (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hl : slotsLoaded slots S = true)
@@ -368,7 +368,7 @@ theorem Frame.tail [Labels] {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : N
     rw [hm.regs .rsp _ hsp, eval_ptr0, off_frame_F]
 
 /-- The entry's return address, where RSP and its bytes are the entry's. -/
-theorem retOf_of [Labels] {o : Nat} (hf : Frame m0 F slots o d) (hd : d'.dmem = d.dmem)
+theorem retOf_of [Kraken.Labels] {o : Nat} (hf : Frame m0 F slots o d) (hd : d'.dmem = d.dmem)
     (hrsp : rspOf d' = rspOf m0) : retOf d' = retOf m0 := by
   unfold retOf
   rw [hrsp, loadInt_congr fun i hi ↦ ?_]

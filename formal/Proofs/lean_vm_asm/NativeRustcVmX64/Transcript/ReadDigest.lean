@@ -24,7 +24,7 @@ private abbrev Writes (m : MachineData) := fun q ↦ Trace m q ∨ Stk m q
 private abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (m : MachineData) (d : MachineState) :=
   d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧ ReadDigestPost a s m d.data
 
-private structure Geo [Labels] (a : NativeRustcVm.Region) (m : MachineData) : Prop where
+private structure Geo [Kraken.Labels] (a : NativeRustcVm.Region) (m : MachineData) : Prop where
   st : StackOk m readDigestStack
   rc : RcAt m readDigestStack
   tm : Mapped m.dmem (t m) 728
@@ -80,7 +80,7 @@ private theorem Geo.invoke (g : Geo a m) {s : TState} {x : EW} {d : MachineState
     (harg : NativeRustcVm.EWAt d.data.dmem (off (fb m) 16) x)
     {env : Env} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) next d)
-    (habs : Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre s.sponge x)
+    (habs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre s.sponge x)
       (AbsorbPost s.sponge x)) {P : MachineState → Prop}
     (cont : ∀ d', d'.pc = next → Saved d.data d'.data → Frame m 96 slots 8 d'.data →
       TStateAt d'.data.dmem (t m) a { s with sponge := s.sponge.absorb x 1 } →
@@ -236,7 +236,7 @@ private theorem after_first (hp : Placed code k) {s s' : TState} (g : Geo a m)
     {a0 a1 a2 a3 : UInt64}
     (hr : readDigest.run s = some (#v[a0, a1, a2, a3],
       { s' with sponge := s'.sponge.absorb ⟨a2, a3, 0⟩ 1 }))
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel)
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel)
       (AbsorbPre sp x) (AbsorbPost sp x))
     {d : MachineState} (hpc : d.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadDigest.b3Offset))
     (hf : Frame m 96 slots 8 d.data) (ho : reg d.data .r14 = o m) (htag : reg d.data .rbp = 1#64)
@@ -291,7 +291,7 @@ private theorem after_first (hp : Placed code k) {s s' : TState} (g : Geo a m)
 
 private theorem parse_some (hp : Placed code k) {s : TState} (g : Geo a m)
     (hg : s.sponge.ground = none) (hl : 32 ≤ s.proof.length)
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel)
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel)
       (AbsorbPre sp x) (AbsorbPost sp x))
     {d : MachineState} (hpc : d.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadDigest.b2Offset))
     (hf : Frame m 96 slots 8 d.data) (ho : reg d.data .rdi = o m) (ht : reg d.data .rsi = t m)
@@ -433,10 +433,10 @@ private theorem parse_some (hp : Placed code k) {s : TState} (g : Geo a m)
 /-- The native front digest reader consumes precisely four words, feeds two tagged scalars to
 the sponge, and leaves the roots unchanged. -/
 theorem readDigest_spec (hp : Placed code k)
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel)
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel)
       (AbsorbPre sp x) (AbsorbPost sp x))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.TStateReadDigest.entryLabel) (ReadDigestPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadDigest.entryLabel) (ReadDigestPre a s)
       (ReadDigestPost a s) := by
   rintro m ⟨hst, hrc, hts, htok, hout, hgot⟩
   obtain ⟨⟨htm, htn⟩, ⟨ham, han⟩, hta⟩ := hts.footprint

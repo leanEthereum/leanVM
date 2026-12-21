@@ -21,7 +21,7 @@ open NativeVm.Transcript (sortD)
 @[expose] public section
 
 /-- **The check's invariant** at `.L26`: the first `i` top nodes match the root. -/
-structure DI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure DI [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (top : List NodeW) (sh : TState) (i : Nat) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d

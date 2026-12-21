@@ -14,9 +14,9 @@ namespace NativeRustcX64.Sym
 
 public section
 
-variable [Labels] {env : Env} {w : Width}
+variable [Kraken.Labels] {env : Env} {w : Width}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The steps that end in a destination write and fall through. -/
 theorem step_write {S' : SState} {x : Exit} {o : Option SState}
     (h : ∃ S₁, o = some S₁ ∧ fall S₁ = some (S', x)) : o = some S' ∧ x = .fall := by

@@ -74,7 +74,7 @@ private theorem backFacts (e : Bool) (i : Fin 36) :
 variable [Host] {m : MachineData} {k : Nat}
 
 private theorem loopLabel (hp : Placed code k) (e : Bool) :
-    Labels.label (sqLoopLabel e) = Host.addrOf (k + sqBOff e) := by
+    Kraken.Labels.label! (sqLoopLabel e) = Host.addrOf (k + sqBOff e) := by
   cases e; exact hp.label label_10_at; exact hp.label label_17_at
 
 structure SqInv (m : MachineData) (e : Bool) (n i : Nat) (s : MachineData) : Prop where
@@ -89,7 +89,7 @@ abbrev Preserves (e : Bool) (a b : MachineData) :=
   reg b .rbx = reg a .rbx ∧ reg b .rbp = reg a .rbp ∧ reg b (spare e) = reg a (spare e)
 
 private theorem turn (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) (e : Bool) {n i : Nat} {s : MachineState}
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (e : Bool) {n i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + sqBOff e)) (hI : SqInv m e n i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Keeps m s.data s'.data scratchGuard ∧ Preserves e s.data s'.data ∧
       ((s'.pc = Host.addrOf (k + sqEnd e) ∧ Ctx m 8 s'.data ∧ PowAt m s'.data (fun j ↦ (P m n j).square)) ∨
@@ -198,7 +198,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
 
 /-- Square the power array, preserving the coefficient and caller spills around the scratch slot. -/
 theorem squareAll (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) (e : Bool) {n : Nat} {s : MachineState}
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (e : Bool) {n : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + sqBOff e)) (hI : SqInv m e n 0 s.data) :
     Eventually (step1 Host.exe) (fun fin ↦ fin.pc = Host.addrOf (k + sqEnd e) ∧ Ctx m 8 fin.data ∧
       PowAt m fin.data (fun j ↦ (P m n j).square) ∧ Keeps m s.data fin.data scratchGuard ∧

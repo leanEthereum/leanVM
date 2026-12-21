@@ -18,7 +18,7 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- `b3` and `b4` leave RSP the base: **the invariant after a block** of the seven-region
 environment whose writes (`frameWrites`) are in the frame below the saved registers. -/

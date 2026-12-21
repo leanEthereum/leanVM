@@ -10,11 +10,11 @@ public section
 
 variable {m0 m : MachineData}
 
-theorem reg [Labels] {env : Env} {S : SState} {m : MachineData} (h : Match env S m)
+theorem reg [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (h : Match env S m)
     {r : XReg} {v : Sym} (hr : S.reg r = some v) :
     m.regs.getXReg r = UInt64.ofBitVec (v.eval env) := UInt64.toBitVec_inj.mp (h.regs r v hr)
 
-theorem rptr [Labels] {env : Env} {S : SState} {m : MachineData} (h : Match env S m)
+theorem rptr [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (h : Match env S m)
     {r : XReg} {v : Sym} (hr : S.reg r = some v) :
     (m.regs.getXReg r).toBitVec = v.eval env := h.regs r v hr
 
@@ -25,7 +25,7 @@ theorem mid_wf (hp : RingPsiPre m0) (hf : PFr m0 m) : (envM m0 m).WF :=
   Env.wf_of ⟨fb_wf hp hf, ⟨fun i hi ↦ hf.kept _ (hp.2.2.1.1.1 i hi), hp.2.2.1.1.2⟩, trivial⟩
     (List.pairwise_pair.mpr (apart_fb hp hp.2.2.1.2).symm)
 
-theorem mid_match [Labels] (hp : RingPsiPre m0) (hf : PFr m0 m)
+theorem mid_match [Kraken.Labels] (hp : RingPsiPre m0) (hf : PFr m0 m)
     (hv : m.regs.getXReg .X20 = m0.regs.X1) :
     Match (envM m0 m) midS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hp.1 (by decide : 112 ≤ ringPsiStack) (by decide),
@@ -43,9 +43,9 @@ variable [Host]
 
 /-- Use the return slot at offset 8 for every multiplication. -/
 theorem callMul (hp : RingPsiPre m0)
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Int64} {st : MachineState} (hf : PFr m0 st.data)
-    (hpc : st.pc = Labels.label Vm.EWMul.entryLabel ∧ retOf st.data = i)
+    (hpc : st.pc = Kraken.Labels.label! Vm.EWMul.entryLabel ∧ retOf st.data = i)
     (hout : st.data.regs.X0.toBitVec = tmp m0)
     (hval : st.data.regs.X2.toBitVec = val m0)
     {x y : EW} (hx : NativeRustcVm.EWAt st.data.dmem st.data.regs.X1.toBitVec x)
@@ -80,7 +80,7 @@ theorem callMul (hp : RingPsiPre m0)
 
 /-- A multiplication block reads `g_j` and the current power, and leaves the accumulator registers alone. -/
 theorem stepMul (hp : RingPsiPre m0)
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i j : Nat} {ds : List Directive} {S : SState} (hk : ds.IsInfixAt Host.prog i)
     (hx : exec ds midS = some (S, .call Vm.EWMul.entryLabel))
     (ho : S.reg .X0 = some (.ptr 0 8))
@@ -132,7 +132,7 @@ theorem stepMul (hp : RingPsiPre m0)
 
 /-- Every square block makes the same three-word copy. Only its accumulator registers vary. -/
 theorem stepSquare (hp : RingPsiPre m0)
-    (hs : Spec (Labels.label Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {i j : Nat} {ds : List Directive} {S : SState} (hk : ds.IsInfixAt Host.prog i)
     (hx : exec ds midS = some (S, .call Vm.EWSquare.entryLabel))
     (h0 : S.reg .X0 = some (.ptr 1 0)) (h1 : S.reg .X1 = some (.ptr 0 8))

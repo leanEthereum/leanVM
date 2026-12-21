@@ -23,11 +23,11 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym
 @[expose] public section
 
 /-- The frame's regions and the input buffers: the public key, the raw signature, the message. -/
-abbrev regsIn (r : Run) [Labels] : List (BitVec 64 × Nat) :=
+abbrev regsIn (r : Run) [Kraken.Labels] : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2264), (r.msgPtr, 40)]
 
 /-- The environment of the frame and the input buffers, regions 2 to 6 read-only. -/
-abbrev envIn (r : Run) [Labels] (m : MachineData) (ret : BitVec 64) : Env :=
+abbrev envIn (r : Run) [Kraken.Labels] (m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m (regsIn r) (fun _ ↦ 0) ret with roRegions := [2, 3, 4, 5, 6] }
 
 end
@@ -35,7 +35,7 @@ end
 public section
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- An input buffer apart from the stack is apart from the frame and from the slots below it. -/
 theorem apart_in (hpre : r.Pre) {p : BitVec 64} {len : Nat}
@@ -92,7 +92,7 @@ key, R13 the signature, RBX the message, R14 `memcpy`, the root's address at `16
 theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     (h12 : Run.RegIs m .r12 r.pkPtr) (h13 : Run.RegIs m .r13 r.sigPtr)
     (hbx : Run.RegIs m .rbx r.msgPtr)
-    (h14 : Run.RegIs m .r14 (Labels.label "memcpy").toBitVec)
+    (h14 : Run.RegIs m .r14 (Kraken.Labels.label! "memcpy").toBitVec)
     (h16 : r.WordAt m 16 (UInt64.ofBitVec (r.pkPtr + 20#64))) : Match (envIn r m ret) inS m := by
   refine Match.withKnownBytes ?_ fun i hi ↦ ?_
   swap

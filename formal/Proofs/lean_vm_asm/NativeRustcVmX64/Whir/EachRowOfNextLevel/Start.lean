@@ -16,7 +16,7 @@ set_option linter.concreteInstances false
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 m d : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 m d : MachineData}
 
 theorem inputSame (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d)
     {x : BitVec 64} {n : Nat} (hin : WhirIn m0 x n N)
@@ -225,7 +225,7 @@ theorem countBytes (c : Ctx a q rows m0) : 8 * count m0 < 2 ^ 64 := by
   have ha8 := c.geo.top
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem count_shift (x : BitVec 64) (hx : x = reg m0 .rdx) :
     BinOp.apply .shl .W64 x 3#64 = BitVec.ofNat 64 (8 * count m0) := by
   have h3 : shiftCount .W64 3#64 = 3 := by decide

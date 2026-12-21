@@ -43,7 +43,7 @@ theorem ofNat_succ (n : Nat) : BitVec.ofNat 64 n + BitVec.ofNat 64 1 = BitVec.of
 variable [Host] {k : Nat}
 
 /-- Push the next root and its inverse, then test for the last turn. -/
-theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
+theorem push (hp : Placed code k) (hkinv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset)) (hI : PInv m0 t st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset) ∧ OInv m0 (t + 1) s.data) ∨

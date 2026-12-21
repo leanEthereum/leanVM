@@ -29,7 +29,7 @@ public section
 theorem sponge_le : spongeBytes ≤ tstateBytes := by decide
 
 section
-variable [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
+variable [Kraken.Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
   {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
 /-- **A callee's stack** below a state at the frame: within the function's, apart from the
@@ -60,7 +60,7 @@ theorem callee_noWrap (c : Ctx m0 t a N F) {m : MachineData} (h : At m0 F m) {Nc
   rw [Sumcheck.toNat_stackBelow (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A range apart from the callee's stack: none of the callee's stack. -/
 theorem not_callee {m : MachineData} {Nc : Nat} (hnw : NoWrap (stackBelow m Nc) Nc) {x : BitVec 64}
     {n : Nat} (hx : NoWrap x n) (hA : Apart x n (stackBelow m Nc) Nc) {q : BitVec 64}
@@ -82,14 +82,14 @@ theorem same_in {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {k
 theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
     (c : Ctx m0 t a N F)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} {o : Nat}
     (hf : Fr m0 F N slots keep outs st.data) (hrc : ∀ q, outs q → ¬InRange rcAddr 192 q)
     (hle : F + squeezeStack ≤ N) (hkeep : ∀ r ∈ keep, calleeSaved r = true)
     (hsl : ∀ p ∈ slots, o + 24 ≤ p.1 ∧ p.1 + 8 ≤ F) (ho : o + 24 ≤ F)
     (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q)
     (hto : ∀ q, InRange t tstateBytes q → outs q)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
     (hx0 : st.data.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 o)
     (hx1 : st.data.regs.X1.toBitVec = t) {s : TState} (hts : TStateAt st.data.dmem t a s)
     (cont : ∀ m2 : MachineData, Fr m0 F N slots keep outs m2 →
@@ -141,13 +141,13 @@ theorem squeeze_call [Host] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcV
 /-- `memset` on a local array, with its exact write range exposed to the continuation. -/
 theorem memset_call [Host] {m0 : MachineData} {N F o n : Nat}
     {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hS : StackOk m0 N) (hf : Fr m0 F N slots keep outs st.data) (hle : F ≤ N)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true)
     (hsl : ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ F) (ho : o + n ≤ F)
     (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
     (hx0 : st.data.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 o)
     (hx2 : st.data.regs.X2.toNat = n)
     (cont : ∀ m, Fr m0 F N slots keep outs m →
@@ -200,7 +200,7 @@ theorem StackOk.rebase {m0 : MachineData} {N : Nat} {d : DataMem} (h : StackOk m
   ⟨h.1, h.2.1, fun i hi ↦ hk _ (h.2.2 i hi)⟩
 
 /-- **The context** from a later state's memory, the entry's bytes and round constants kept. -/
-theorem Ctx.rebase [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
+theorem Ctx.rebase [Kraken.Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     (c : Ctx m0 t a N F) {d : DataMem} (hk : Kept m0.dmem d)
     (hrc : ∀ p, InRange rcAddr 192 p → d.get? p = m0.dmem.get? p) : Ctx (reb m0 d) t a N F where
   stack := StackOk.rebase c.stack hk
@@ -217,7 +217,7 @@ theorem same_fr {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {k
   same_in h hS hna ha fun _ _ h ↦ h
 
 /-- **The `TState`** in a frame whose outputs are apart from it and its decoded area. -/
-theorem tstate_fr [Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
+theorem tstate_fr [Kraken.Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} (h : Fr m0 F N slots keep outs m)
     (hS : StackOk m0 N) {t : BitVec 64} {a : NativeRustcVm.Region} {s : TState} (htok : TStateOk m0 t a N)
     (ho : ∀ q, outs q → ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q)
@@ -230,7 +230,7 @@ theorem tstate_fr [Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat �
   · exact ho q hq
 
 /-- An output apart from the `TState` and its decoded area misses both. -/
-theorem out_not_ts [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {o : BitVec 64}
+theorem out_not_ts [Kraken.Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {o : BitVec 64}
     {n N : Nat} {s : TState} {d : DataMem} (hts : TStateAt d t a s) (h : OutOk m0 t a o n N) :
     ∀ q, InRange o n q → ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q :=
   fun _ hq ↦ ⟨NativeRustcVm.Apart.not_inRange h.2.2.1 h.2.1 hts.footprint.1.2 hq,
@@ -260,7 +260,7 @@ theorem ReadIn.fr {m0 m : MachineData} {F N N' : Nat} {slots : List (Nat × XReg
 
 /-- **The read-only data for a callee** below a state of the frame whose outputs are apart from
 it. -/
-theorem tablesAt_fr [Labels] {m0 m : MachineData} {F N N' : Nat} {slots : List (Nat × XReg)}
+theorem tablesAt_fr [Kraken.Labels] {m0 m : MachineData} {F N N' : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} (hf : Fr m0 F N slots keep outs m)
     (hS : StackOk m0 N) (hle : F + N' ≤ N) (hT : TablesAt m0 N)
     (ho : ∀ q, outs q → ∀ t : NativeRustcVm.Data.Item,
@@ -280,7 +280,7 @@ theorem tablesAt_fr [Labels] {m0 m : MachineData} {F N N' : Nat} {slots : List (
     omega
 
 /-- A range apart from the read-only data misses it. -/
-theorem not_rodata [Labels] {x : BitVec 64} {n : Nat} (hx : NoWrap x n) (h : RodataApart x n)
+theorem not_rodata [Kraken.Labels] {x : BitVec 64} {n : Nat} (hx : NoWrap x n) (h : RodataApart x n)
     (hT : ∀ t : NativeRustcVm.Data.Item, NoWrap (rodataAddr t) t.bytes.length) {q : BitVec 64}
     (hq : InRange x n q) (t : NativeRustcVm.Data.Item) : ¬InRange (rodataAddr t) t.bytes.length q :=
   NativeRustcVm.Apart.not_inRange (h t) hx (hT t) hq

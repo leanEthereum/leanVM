@@ -95,7 +95,7 @@ theorem loadWord {e : Env} {r sz o : Nat} {b : BitVec 64} {v : UInt64}
   rw [hbase]
   exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt hw)
 
-theorem blockKeep [Labels] {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem blockKeep [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {s : MachineData} {o n : Nat}
     (hm : Match (Env.ofMachine d ((fb m, F + 8) :: rs) (fun _ ↦ 0) ret) S s)
     (hwf : (Env.ofMachine d ((fb m, F + 8) :: rs) (fun _ ↦ 0) ret).WF)
@@ -108,7 +108,7 @@ theorem blockKeep [Labels] {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
   exact Match.keep hm hwf (r := 0) rfl hle hw i hi
 
 theorem callLocal [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S₀ S₁ : SState} {s : MachineState} {next : Int64} {R : MachineState → Prop} {D o n : Nat}
     (hfr : Fr m d) (hS : StackOk m N) (hD : F + D ≤ N)
     (ho : o < F + 8) (hn : o + n ≤ 160)

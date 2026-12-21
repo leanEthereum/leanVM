@@ -75,7 +75,7 @@ theorem bfm_ins (d s : BitVec 64) {immr imms : Nat} (h : imms + 1 = immr) (h64 :
   · rw [decide_eq_true (show i - (64 - immr) < 64 by omega)]
     simp [hlt, show i - (64 - immr) < immr by omega]
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_andD (n : Nat) (s : Sym) :
     (andD n s).eval env = s.eval env &&& BitVec.ofNat 64 n := by

@@ -40,11 +40,11 @@ private theorem segment_weight (hsg : segment.size = 1) :
   rw [show keccakSegments - 1 = 1 by decide, NativeVm.Math.Keccak.eqKernel_getD _ (by rw [hsg]; decide)]
   simp [hsg]
 
-private theorem out_ok [Labels] (hpre : FirstClaimPre inst segment output m0) :
+private theorem out_ok [Kraken.Labels] (hpre : FirstClaimPre inst segment output m0) :
     Region.Ok m0.dmem ⟨outA m0, 1152⟩ :=
   Areas.ok (pre_areas hpre) (Or.inl (show (⟨outA m0, 8 + claimBytes⟩ : Region) ∈ wsOf m0 from by simp))
 
-private theorem copy_pre [Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
+private theorem copy_pre [Kraken.Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {o o' n : Nat} (hon : o + n ≤ 1152) (hon' : o' + n ≤ 1344) (hn : 0 < n)
     (hd : st.regs.X0.toBitVec = outA m0 + BitVec.ofNat 64 o)
     (hs : st.regs.X1.toBitVec = fbA m0 + BitVec.ofNat 64 o') (hl : st.regs.X2.toNat = n) :
@@ -55,14 +55,14 @@ private theorem copy_pre [Labels] (hpre : FirstClaimPre inst segment output m0) 
   rw [hd, hs, hl]
   exact ⟨Mapped.kept' hdst.1 hb.kept, hsrc.1, hdst.2, hsrc.2, out_local_apart hpre hon hon' hn hn⟩
 
-private theorem copy_body [Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
+private theorem copy_body [Kraken.Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {o n : Nat} (hon : o + n ≤ 1152)
     (hch : SameOutside st.dmem st'.dmem (InRange (outA m0 + BitVec.ofNat 64 o) n))
     (hsv : Saved st st') : Body m0 st' :=
   hb.call (n := 0) hpre.1 (by decide) slots_le' (wsOff hpre) hch
     (fun p h => Or.inr ⟨⟨outA m0, 8 + claimBytes⟩, by simp, Arrays.inRange_mono h hon⟩) hsv
 
-private theorem scalar [Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
+private theorem scalar [Kraken.Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {a : BitVec 64} (hr : ewsRegion a 1 ∈ rsOf m0 inst.size) :
     Readable st a 24 ∧ OffStack st a 24 ewMulStack ∧ EWAt st.dmem a (NativeRustcVm.ewOf m0.dmem a) := by
   have ho := Areas.ok (pre_areas hpre) (Or.inr hr)
@@ -95,7 +95,7 @@ private structure Copied (m0 : MachineData) (inst segment output : Array EW) (st
 variable [Host] {k : Nat}
 
 private theorem last_segment (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b29Offset)) (h : PDone m0 inst segment output s.data) :
     Eventually (step1 Host.exe) (fun s' => s'.pc = Host.addrOf (k + b30Offset) ∧
       MulDone m0 inst segment output s'.data) s := by
@@ -169,7 +169,7 @@ private theorem last_segment (hp : Placed code k) (hpre : FirstClaimPre inst seg
   exact hc1
 
 private theorem copy_buffers (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b30Offset)) (h : MulDone m0 inst segment output s.data) :
     Eventually (step1 Host.exe) (fun s' => s'.pc = Host.addrOf (k + b32Offset) ∧
       Copied m0 inst segment output s'.data) s := by
@@ -329,8 +329,8 @@ private theorem write_return (hp : Placed code k) (hpre : FirstClaimPre inst seg
 
 /-- From the prepared buffers to the successful return, with the exact cubic claim. -/
 public theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b29Offset)) (h : PDone m0 inst segment output s.data) :
     Eventually (step1 Host.exe)
       (fun s' => s'.pc = retOf m0 ∧ FirstClaimPost inst segment output m0 s'.data) s :=

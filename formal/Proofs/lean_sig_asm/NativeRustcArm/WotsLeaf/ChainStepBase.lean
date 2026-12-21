@@ -45,12 +45,12 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseStep0 (m m0 : MachineData) : (Env.ofMachine m (regsStep m0)).base 0 = frA m0 :=
   Env.base_ofMachine m _ _ rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseStep1 (m m0 : MachineData) : (Env.ofMachine m (regsStep m0)).base 1 = seedA m0 :=
   Env.base_ofMachine m _ _ rfl
 
@@ -74,32 +74,32 @@ theorem wfStep {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m
     dsimp only [seedA]
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem chgS_sub {m0 : MachineData} (g : Geo m0) {p : BitVec 64} (h : ChgS m0 p) : ChgW m0 p := by
   rcases h with h | h | h
   · exact chg_sub g (o := 184) (n := 344) (by omega) h
   · exact chg_sub g (o := 1816) (n := 416) (by omega) h
   · exact chg_below g (k := 192) (by omega) h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem BytesAt.sliceF {d : DataMem} {F : BitVec 64} {c : Nat} {bs : List UInt8}
     (h : BytesAt d (F + BitVec.ofNat 64 c) bs) (o n : Nat) :
     BytesAt d (F + BitVec.ofNat 64 (c + o)) ((bs.drop o).take n) := by
   have := BytesAt.slice h o n
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem same_mono {d d' : DataMem} {W P : BitVec 64 → Prop} (h : SameOutside d d' W)
     (hP : ∀ p, ¬P p → ¬W p) : SameOutside d d' P := fun p hp ↦ h p (hP p hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem byteOf_ofNat_zero (l : Nat) : byteOf (BitVec.ofNat 64 l) 0 = l.toUInt8 := by
   apply UInt8.toNat.inj
   simp only [byteOf, UInt8.toNat_ofNat', BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one,
     Nat.toUInt8_eq]
   rw [Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The low two bytes of a value have its low two bytes. -/
 theorem byteOf_bytes02 (x : BitVec 64) {t : Nat} (ht : t < 2) :
     byteOf (UnOp.apply (.bytes 0 2) .W64 x) t = byteOf x t := by
@@ -111,12 +111,12 @@ theorem byteOf_bytes02 (x : BitVec 64) {t : Nat} (ht : t < 2) :
     congr 1
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem same_trans {d d' d'' : DataMem} {P Q : BitVec 64 → Prop} (h1 : SameOutside d d' P)
     (h2 : SameOutside d' d'' Q) (hQ : ∀ p, Q p → P p) : SameOutside d d'' P := fun p hp ↦ by
   rw [h2 p fun h ↦ hp (hQ p h), h1 p hp]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes of the frame kept** outside `ChgS`. -/
 theorem keepS {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt8}
     (g : Geo m0) (hcl : c + bs.length ≤ 2336)
@@ -137,7 +137,7 @@ theorem keepS {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt8}
     · rw [inRange_add_iff (by omega) (by omega) (by omega)] at hr; omega
     · exact not_inRange_below (by omega) (by omega) hr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes of the frame kept** outside one range of it. -/
 theorem keepF {d d' : DataMem} {F : BitVec 64} {o n c : Nat} {bs : List UInt8}
     (hF : F.toNat + 2336 ≤ 2 ^ 64) (hon : o + n ≤ 2336) (hcl : c + bs.length ≤ 2336)

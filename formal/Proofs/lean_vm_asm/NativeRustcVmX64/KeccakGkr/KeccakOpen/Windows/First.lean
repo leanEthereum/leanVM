@@ -29,7 +29,7 @@ structure WordScale (m d : MachineData) (v : Nat) (value : EW) : Prop where
   slots : reg d .r12 = slotsA m
   valueAt : EWAt d.dmem (off (fbA m) 152) value
 
-structure TurnWords [Labels] (m d : MachineData) (v : Nat) (value : EW) : Prop where
+structure TurnWords [Kraken.Labels] (m d : MachineData) (v : Nat) (value : EW) : Prop where
   index : frameWord m d 120 (wnat v)
   next : frameWord m d 208 (wnat (v + 1))
   table : frameWord m d 200 (tableA v)
@@ -92,7 +92,7 @@ private theorem bounds (hp : Placed code k) (h : PreOk a s inst first claim rho 
   have hwf : E.WF := wf_table h hb hv
   have hm : Match E table19 st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
-      change reg st.data .rbx + (Labels.label tableLabel).toBitVec = _
+      change reg st.data .rbx + (Kraken.Labels.label! tableLabel).toBitVec = _
       rw [hbx]
       change wnat (64 * v) + inputWindowsRegion.addr = tableA v + 0#64
       rw [BitVec.add_zero, BitVec.add_comm], trivial⟩

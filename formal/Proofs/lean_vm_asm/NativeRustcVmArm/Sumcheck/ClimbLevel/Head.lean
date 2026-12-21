@@ -74,7 +74,7 @@ public section
 variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState} {ns : List NodeW}
 
 /-- Node `i`, in place. -/
-theorem nodeAt_d [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
+theorem nodeAt_d [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat} (hi : i < ns.length) :
     NodeAt d.dmem (off m0.regs.X1.toBitVec (40 * i)) ns[i] := by
   have g := geo hpre.1
@@ -85,7 +85,7 @@ theorem nodeAt_d [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
   exact A.not_out g (by omega)
 
 /-- Node `i`'s 40 bytes: mapped, not wrapping, apart from the frame. -/
-theorem node_region [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
+theorem node_region [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat} (hi : i < ns.length) :
     (Mapped d.dmem (off m0.regs.X1.toBitVec (40 * i)) 40 ∧
       NoWrap (off m0.regs.X1.toBitVec (40 * i)) 40) ∧
@@ -109,11 +109,11 @@ theorem node_region [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
   rw [g.stk, N_eq] at this
   omega
 
-theorem key_bv [Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
+theorem key_bv [Kraken.Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
     {r : Nat} (hb : env.base r = b) (hm : env.mem0 = d) : env.load r 0 8 = n.key.toBitVec :=
   load_of_wordAt (by rw [hb, hm, show b + BitVec.ofNat 64 0 = b from BitVec.add_zero b]; exact hn.1)
 
-theorem digest_bv [Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
+theorem digest_bv [Kraken.Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
     {r : Nat} (hb : env.base r = b) (hm : env.mem0 = d) (k : Nat) (hk : k < 4) :
     (Sym.load r (8 + 8 * k) 8).eval env = (n.digest.toList[k]'(by simpa using hk)).toBitVec := by
   have := wordsAt_iff.mp hn.2 k (by simpa using hk)
@@ -121,7 +121,7 @@ theorem digest_bv [Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} 
   exact load_of_wordAt (by rw [hb, hm]; exact this)
 
 /-- Four words written by a block. -/
-theorem wordsAt_written [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem wordsAt_written [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + 32 ≤ sz) {v : Nat → Sym} (hw : WordsW r o v S) {D : LeanVM.Protocol.Digest256}
     (hv : ∀ i (hi : i < 4), (v i).eval env = (D.toList[i]'(by simpa using hi)).toBitVec) :
@@ -134,7 +134,7 @@ theorem wordsAt_written [Labels] {env : Env} {S : SState} {d : MachineData} (hm 
   rwa [off_off]
 
 /-- The loop's registers kept by a block from its atoms. -/
-theorem keepRegs [Labels] {env : Env} {S S' : SState} {d d' : MachineData} (hm0 : Match env S d)
+theorem keepRegs [Kraken.Labels] {env : Env} {S S' : SState} {d d' : MachineData} (hm0 : Match env S d)
     (hm : Match env S' d') {rs : List XReg} (hS : Keeps S rs) (hS' : Keeps S' rs) :
     ∀ r ∈ rs, d'.regs.getXReg r = d.regs.getXReg r :=
   fun r hr ↦ Match.reg_eq hm0 hm (hS r hr) (hS' r hr)
@@ -172,14 +172,14 @@ theorem keeps_frS : Keeps frS cs := by decide
 
 omit [Host] in
 /-- `ptr 0 o` in a frame environment. -/
-theorem ptr0 [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Int} {n : Nat}
+theorem ptr0 [Kraken.Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Int} {n : Nat}
     (h : o = n) : (Sym.ptr 0 o).eval (frameEnv m0 d 208 rest) = off (fb m0) n := by
   rw [Sym.eval, show (frameEnv m0 d 208 rest).base 0 = frameBase m0 208 from rfl, h,
     BitVec.ofInt_natCast]
 
 omit [Host] in
 /-- `ptr 1 o` in a frame environment with one more region. -/
-theorem ptr1 [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {x : BitVec 64}
+theorem ptr1 [Kraken.Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {x : BitVec 64}
     {sz : Nat} {o : Int} {n : Nat} (h : o = n) :
     (Sym.ptr 1 o).eval (frameEnv m0 d 208 ((x, sz) :: rest)) = off x n := by
   rw [Sym.eval, show (frameEnv m0 d 208 ((x, sz) :: rest)).base 1 = x from rfl, h,
@@ -193,7 +193,7 @@ theorem tag_bit (w : UInt64) (hw : w = 0 ∨ w = 1) :
 
 /-- **`back_digest`'s sibling**: from `b9`, a rejection or `Ready` at the next node. -/
 theorem back_spec (hp : Placed code k)
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {ps : List NodeW} {s' : TState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b9Offset))
@@ -323,7 +323,7 @@ theorem back_spec (hp : Placed code k)
 
 /-- **A node, up to `hash_pair`**: from the loop head, a rejection or `Ready`. -/
 theorem head_spec (hp : Placed code k)
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {ps : List NodeW} {s' : TState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset))

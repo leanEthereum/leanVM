@@ -69,7 +69,7 @@ theorem ofInt_zero64 : BitVec.ofInt 64 0 = 0#64 := rfl
 
 theorem toBitVec_ofBitVec (x : BitVec 64) : (UInt64.ofBitVec x).toBitVec = x := rfl
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- Region `i`'s base. -/
 theorem eval_ptr {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -84,7 +84,7 @@ theorem known_ptr {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     m.regs.get64 r = (Sym.ptr i 0).eval (Env.ofMachine m regions vars ret) := by
   rw [h, eval_ptr hb]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A word loaded** from the environment's memory. -/
 theorem load_of_wordAt {r o : Nat} {w : UInt64}
     (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) :
@@ -92,7 +92,7 @@ theorem load_of_wordAt {r o : Nat} {w : UInt64}
   rw [Env.load_of_bytesAt (bs := wordBytes w) (n := 8) rfl h]
   exact ofInt_ofBytes_wordBytes w
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A word loaded** from a machine state's region. -/
 theorem load_ofMachine {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64}
     {r n o : Nat} {b : BitVec 64} (hb : rs[r]? = some (b, n)) {w : UInt64}
@@ -100,7 +100,7 @@ theorem load_ofMachine {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {
     (Env.ofMachine m rs vs ret).load r o 8 = w.toBitVec :=
   load_of_wordAt (by rw [Env.base_ofMachine m rs vs ret hb]; exact h)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A tag word's low half loaded**: a tag `0` or `1`. -/
 theorem load4_of_tag {r o : Nat} {w : UInt64} (hw : w = 0 ∨ w = 1)
     (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) :
@@ -114,7 +114,7 @@ theorem load4_of_tag {r o : Nat} {w : UInt64} (hw : w = 0 ∨ w = 1)
   rw [Env.load_of_bytesAt (n := 4) (by simp [wordBytes]) h4]
   rcases hw with rfl | rfl <;> decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A tag word's low byte loaded**: a tag `0` or `1`. -/
 theorem load1_of_tag {r o : Nat} {w : UInt64} (hw : w = 0 ∨ w = 1)
     (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) :
@@ -136,7 +136,7 @@ theorem wordAt_write (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
   have := hm.bytesAt_write hb hle hw
   rwa [← Hasher.wordBytes_ofBitVec] at this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes a block's writes cover: offsets of its writes in their regions. -/
 theorem written_off (hwf : env.WF) {q : BitVec 64} (h : Written env S q) :
     ∃ w ∈ S.mem, ∃ b sz, env.regions[w.r]? = some (b, sz) ∧
@@ -148,7 +148,7 @@ theorem written_off (hwf : env.WF) {q : BitVec 64} (h : Written env S q) :
   rw [toNat_off (by have := q.isLt; omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes a block's writes cover, all in region `r` between offsets `lo` and `hi`. -/
 theorem touch_of_written (hwf : env.WF) {r : Nat} {b : BitVec 64} {N lo hi : Nat}
     (hb : env.regions[r]? = some (b, N)) (hhi : hi ≤ N)
@@ -160,7 +160,7 @@ theorem touch_of_written (hwf : env.WF) {r : Nat} {b : BitVec 64} {N lo hi : Nat
   cases hb'
   exact ⟨j, by omega, ⟨by omega, by omega⟩, rfl⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An offset of an area is in it. -/
 theorem inRange_of_touch {b q : BitVec 64} {N : Nat} {W : Nat → Prop} (hN : b.toNat + N ≤ 2 ^ 64)
     (h : Touch b N W q) : NativeRustcVm.InRange b N q := by
@@ -193,7 +193,7 @@ theorem sameOutside_low (hwf : env.WF) (hm : Match env S m) {r : Nat} {b : BitVe
     (fun w hw ↦ ⟨(hS w hw).1, Nat.zero_le _, (hS w hw).2⟩) hW
   exact inRange_off_self hj.2 (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes a block's writes cover, all in region `r` at offsets `W`. -/
 theorem touch_of_written_W (hwf : env.WF) {r : Nat} {b : BitVec 64} {N : Nat}
     (hb : env.regions[r]? = some (b, N)) {W : Nat → Prop}
@@ -212,7 +212,7 @@ theorem sameOutside_W (hwf : env.WF) (hm : Match env S m) {r : Nat} {b : BitVec 
     NativeRustcVm.SameOutside env.mem0 m.dmem (fun q ↦ Touch b N W q) :=
   fun _ hq ↦ hm.get?_mem0 hwf fun hW ↦ hq (touch_of_written_W hwf hb hS hW)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes a block's writes cover, in region `r` at offsets `W` or in region `r'` at offsets
 `W'`. -/
 theorem touch_of_written2 (hwf : env.WF) {r r' : Nat} {b b' : BitVec 64} {N N' : Nat}

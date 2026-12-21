@@ -23,7 +23,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **The prologue** `b0`-`b2`: two arrays zeroed, at `.L2` with nothing stacked. -/
-theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem entry (hp : Placed code k) (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hF : Facts m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧ I1 m0 0 0 st.data)
       ⟨m0, Host.addrOf k⟩ := by

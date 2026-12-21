@@ -44,7 +44,7 @@ end
 
 public section
 
-theorem lenOf_lt [Labels] {m0 : MachineData} (hpre : FinalizePre m0) : lenOf m0 < 136 := by
+theorem lenOf_lt [Kraken.Labels] {m0 : MachineData} (hpre : FinalizePre m0) : lenOf m0 < 136 := by
   obtain ⟨a, ha⟩ := hpre.2.2.1
   rw [lenOf, hbytes, hAt, bufLen_of_holds ha]
   exact Nat.mod_lt _ (by omega)
@@ -79,7 +79,7 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the copies to the frame.** -/
 theorem stage2_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}
     (hpre : FinalizePre m0) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Common.Finalize.b4Offset) ∧ ∃ m1, Pro m0 m1 ∧ Stage2 m0 m1 st.data)

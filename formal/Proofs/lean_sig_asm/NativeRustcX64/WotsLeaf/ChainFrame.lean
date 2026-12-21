@@ -19,7 +19,7 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The frame's regions and `PK.seed`. -/
 abbrev frameRegsS : List (BitVec 64 × Nat) := r.frameRegs ++ [(r.seedPtr, 20)]

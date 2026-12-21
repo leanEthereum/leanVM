@@ -63,7 +63,7 @@ structure Geo (m0 : MachineData) : Prop where
   stk : (stackBelow m0 climbLevelStack).toNat = m0.regs.SP.toNat - 912
 
 /-- What the precondition says of the areas, as numbers. -/
-structure Areas [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) : Prop where
+structure Areas [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) : Prop where
   nnw : m0.regs.X1.toBitVec.toNat + 40 * n ≤ 2 ^ 64
   nS : NativeRustcVm.Apart m0.regs.X1.toBitVec (40 * n) (stackBelow m0 climbLevelStack)
     climbLevelStack
@@ -175,24 +175,24 @@ theorem nodesAt_snoc {d : Mem 64} {b : BitVec 64} {ps : List NodeW} {x : NodeW}
     simp only [Nat.sub_self, List.getElem_singleton]
     exact hx
 
-theorem areas [Labels] (hpre : ClimbLevelPre a s ns m0) : Areas m0 a ns.length := by
+theorem areas [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) : Areas m0 a ns.length := by
   obtain ⟨-, -, hts, htok, -, -, -, hnw, hnS, hnT, hout, hnx⟩ := hpre
   obtain ⟨⟨-, hTn⟩, ⟨-, hAn⟩, -⟩ := hts.footprint
   exact ⟨hnw, hnS, hnT, hnx, hout.2.1, hout.2.2.2.2.1, hout.2.2.1, hout.2.2.2.1,
     hout.2.2.2.2.2, htok.2.2, hTn, hAn, htok.1, htok.2.1⟩
 
-theorem Areas.not_out [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat} (hj : j < 40 * n) :
+theorem Areas.not_out [Kraken.Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat} (hj : j < 40 * n) :
     ¬ Out m0 (m0.regs.X1.toBitVec + BitVec.ofNat 64 j) := by
   rintro (hq | hq | hq)
   · exact NativeRustcVm.Apart.not_inRange_add (Apart.symm' h.xn) h.nnw h.xnw hj hq
   · exact NativeRustcVm.Apart.not_inRange_add h.nT h.nnw h.tnw hj hq
   · exact NativeRustcVm.Apart.not_inRange_add h.nS h.nnw (by rw [N_eq]; exact g.snw) hj hq
 
-theorem Areas.next_frame [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat} (hj : j < 9040) :
+theorem Areas.next_frame [Kraken.Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat} (hj : j < 9040) :
     ¬ NativeRustcVm.InRange (fb m0) 208 (m0.regs.X3.toBitVec + BitVec.ofNat 64 j) :=
   g.not_frame h.xS h.xnw (NativeRustcVm.inRange_add hj (by omega))
 
-theorem Areas.t_frame [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {q : BitVec 64}
+theorem Areas.t_frame [Kraken.Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fb m0) 208 q) :
     ¬ NativeRustcVm.InRange m0.regs.X0.toBitVec tstateBytes q ∧
       ¬ NativeRustcVm.InRange a.addr a.size q :=
@@ -200,7 +200,7 @@ theorem Areas.t_frame [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {q : Bi
 
 /-- **A block** writing only the frame's bytes below `112` keeps `Mem0`, the loop's registers
 kept. -/
-theorem Mem0.block [Labels] (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {s' : TState}
+theorem Mem0.block [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {s' : TState}
     {rest : List (BitVec 64 × Nat)} {S : SState} {d d' : MachineData} (h : Mem0 m0 a ps s' d)
     (hwf : (frameEnv m0 d 208 rest).WF) (hm : Match (frameEnv m0 d 208 rest) S d')
     (hmid : MidOk slots S = true) (hws : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 112)

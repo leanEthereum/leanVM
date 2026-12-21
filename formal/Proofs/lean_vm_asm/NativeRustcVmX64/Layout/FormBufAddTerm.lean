@@ -182,7 +182,7 @@ structure Srch (f : FormW) (t : TermW) (m0 st : MachineData) : Prop extends Ctx 
   rbx : reg st .rbx = BitVec.ofNat 64 t.cols.size
 
 /-- A quiet block keeps the context. -/
-theorem Ctx.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
+theorem Ctx.quiet [Kraken.Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
     {rest : List (BitVec 64 × Nat)} {S₀ S : SState} (hc : Ctx f t m0 st)
     (hwf : (frameEnv m0 st 58 rest).WF) (hm₀ : Match (frameEnv m0 st 58 rest) S₀ st)
     (hm : Match (frameEnv m0 st 58 rest) S st') (hq : Quiet S)
@@ -196,7 +196,7 @@ theorem Ctx.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
     (e .r8 (by simp [keepS])).trans hc.r8⟩
 
 /-- A quiet block keeps the search's registers. -/
-theorem Srch.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
+theorem Srch.quiet [Kraken.Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
     {rest : List (BitVec 64 × Nat)} {S₀ S : SState} (hc : Srch f t m0 st)
     (hwf : (frameEnv m0 st 58 rest).WF) (hm₀ : Match (frameEnv m0 st 58 rest) S₀ st)
     (hm : Match (frameEnv m0 st 58 rest) S st') (hq : Quiet S)
@@ -387,7 +387,7 @@ theorem ok (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF :
 
 omit [Host] in
 /-- A region pointer's value. -/
-theorem ptr_eval [Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem ptr_eval [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {m : MachineData} {i o : Nat} {b : BitVec 64} {n : Nat} (hb : rs[i]? = some (b, n)) :
     (Sym.ptr i (o : Int)).eval (Env.ofMachine m rs vars ret) = b + BitVec.ofNat 64 o := by
   rw [Sym.eval, Env.base_ofMachine m rs vars ret hb, BitVec.ofInt_natCast]
@@ -402,7 +402,7 @@ private theorem byte_trunc16 (x : BitVec 64) {i : Nat} (hi : i < 2) :
 omit [Host] in
 /-- The four overlapping-width stores copy the 24 source bytes, not the two unspecified
 padding bytes preceding them in the temporary stack slot. -/
-private theorem push_coeff_bytes [Labels] {env : Env} {d : MachineData} {u p b : BitVec 64}
+private theorem push_coeff_bytes [Kraken.Labels] {env : Env} {d : MachineData} {u p b : BitVec 64}
     (hm : Match env (after b14b pushS) d) (hwf : env.WF)
     (hu : env.regions[1]? = some (u, 32)) (hp : env.base 2 = p) (hb : env.regions[0]? = some (b, 66))
     (i : Nat) (hi : i < 24) :
@@ -704,7 +704,7 @@ abbrev Turn (f : FormW) (t : TermW) (m0 : MachineData) (j : Nat) (st : MachineSt
 
 omit [Host] in
 /-- The frame-only state of a body. -/
-theorem match_regs [Labels] {f : FormW} {t : TermW} {m0 st : MachineData} (hc : Ctx f t m0 st) :
+theorem match_regs [Kraken.Labels] {f : FormW} {t : TermW} {m0 st : MachineData} (hc : Ctx f t m0 st) :
     Match (frameEnv m0 st 58 []) regsS st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
@@ -962,13 +962,13 @@ theorem turn (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
 
 /-- **`FormBuf::add_term`'s contract.** -/
 theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hb := hF.bnat
   have hn := hF.size_le
   have hd2 := hF.deg_le
-  rw [show Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddTerm.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddTerm.entry_at]
   let rest : List (BitVec 64 × Nat) := [(bb m0, 8), (pp m0, 32)]
   have b0' : NativeRustcVm.Apart (fb m0) (58 + 8) (bb m0) 8 := by
     have := hF.bfr (o := 0) (n := 8) (by omega) (by omega)

@@ -46,8 +46,8 @@ theorem cs_saved (r : Reg64) (hr : r ∈ cs) : calleeSaved r = true ∧ r ∈ ns
 
 /-- **The three layouts** (`b0` to `b8`): the state at `b9`. -/
 theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hg : ∀ d, AtChallenges a s0 L m0 d →
       Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b9Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b0Offset)⟩ := by

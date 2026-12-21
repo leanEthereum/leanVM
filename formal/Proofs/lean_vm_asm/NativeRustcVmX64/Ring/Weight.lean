@@ -45,8 +45,8 @@ private theorem startFacts :
 variable [Host] {m : MachineData} {k : Nat}
 
 private theorem turns (hp : Placed code k) (h : RingWeightPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost)
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost)
     (hnr : 0 < nR m) {s : MachineState} (initial : CopyDone m k s) :
     Eventually (step1 Host.exe) (Goal m) s := by
   have hN : nR m ≤ 36 := h.2.1
@@ -121,10 +121,10 @@ private theorem turns (hp : Placed code k) (h : RingWeightPre m)
 /-- The placed x64 `ring_weight` computes the exact cubic field weight and writes `Some`
 into its sret slot. The initialization call follows the read-only ELF GOT binding. -/
 theorem ringWeight_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost)
-    (hmset : Spec (Labels.label "memset") MemsetPre MemsetPost) :
-    Spec (Labels.label entryLabel) RingWeightPre RingWeightPost := by
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost)
+    (hmset : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost) :
+    Spec (Kraken.Labels.label! entryLabel) RingWeightPre RingWeightPost := by
   intro m h
   refine (enterW hp hmset m h).bind ?_
   rintro st (⟨hpc,h0,hc,ho,h12⟩ | ⟨hc,hl,(⟨hpc,hn⟩ | ⟨hpc,hcx,h1⟩)⟩)

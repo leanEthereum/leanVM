@@ -29,7 +29,7 @@ theorem regIs_of_saved {m m' : MachineData} (hS : Saved m m') {y : Reg64} {v : B
   exact h
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 theorem eval_ptr0 (m : MachineData) (vars : Nat → BitVec 64) (ret : BitVec 64) (o : Nat) :
     (Sym.ptr 0 o).eval (r.env m vars ret) = r.off o := by
@@ -116,7 +116,7 @@ theorem bytes_trunc32 (x : BitVec 64) :
   exact div_mod_256_of_mod (by simp [Width.bits]; omega)
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- A register's low 4 bytes stored (`movl`). -/
 theorem bytesAt_trunc4 {m m₁ : MachineData} {ret : BitVec 64} {S : SState}

@@ -362,7 +362,7 @@ theorem byte_loop (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : Mach
     ⟨i, rfl, hI⟩
 
 /-- **`memset` meets its contract.** -/
-theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost := by
+theorem memset_spec (hp : Placed code k) : Spec (Kraken.label! NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost := by
   intro m hpre
   rw [hp.label NativeRustcArm.Common.Memset.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) e0 (Env.wf_nil m) (match_nil m)

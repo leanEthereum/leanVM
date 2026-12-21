@@ -45,10 +45,10 @@ private theorem len_max {v : Nat} {x : BitVec 64} (hx : x = BitVec.ofNat 64 v) (
   split <;> rename_i hh <;> simp only [decide_eq_true_eq] at hh <;>
     simp only [BitVec.toNat_add, BitVec.toNat_ofNat] <;> omega
 
-private abbrev PlaceSpec := ∀ L, Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
+private abbrev PlaceSpec := ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
   (LayoutWPlacementPre L) (LayoutWPlacementPost L)
 
-private abbrev SetSpec := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
+private abbrev SetSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 
 private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0)
     (hplace : PlaceSpec) (hmle : MleSpec) (hpush : PushSpec)
@@ -134,7 +134,7 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
     have hi := match_ofMachine (m := st.data) (regions := [(fb m0, F + 8), (gotAddr "memset", 8)])
       (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b1Offset + b1.length)).toBitVec)
       (sregions := [F + 8, 8]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "memset", 1, 0)]) ⟨rfl, rfl, trivial⟩ ⟨fr.frame.sp, trivial⟩
+      (aliases := [(.label "memset@GOTPCREL", 1, 0)]) ⟨rfl, rfl, trivial⟩ ⟨fr.frame.sp, trivial⟩
       trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hi.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "memset")
     intro i hi
@@ -205,12 +205,12 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
 
 /-- The placed x64 `public_input_phase` meets its contract on every accepted context. -/
 theorem publicInputPhase_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hplace : ∀ L, Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hplace : ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel)
       (LayoutWPlacementPre L) (LayoutWPlacementPost L))
     (hmle : MleSpec) (hpush : PushSpec) :
-    Spec (Labels.label entryLabel) (PublicInputPhasePre a s L pub cs) (PublicInputPhasePost a s L pub cs) := by
+    Spec (Kraken.Labels.label! entryLabel) (PublicInputPhasePre a s L pub cs) (PublicInputPhasePost a s L pub cs) := by
   intro m0 h
   rw [hp.label entry_at]
   have p := pre_parts h

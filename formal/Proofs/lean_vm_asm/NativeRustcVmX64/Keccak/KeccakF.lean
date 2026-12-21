@@ -29,10 +29,10 @@ variable [Host]
 
 /-- **`keccak_f` meets its contract.** -/
 theorem keccakF_spec {k : Nat} (hp : Placed Vm.KeccakF.code k)
-    (hmemcpy : Spec (label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
   intro m0 hpre
-  rw [show label NativeRustcVmX64.Vm.KeccakF.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b0Offset) from hp.label NativeRustcVmX64.Vm.KeccakF.entry_at]
+  rw [show Kraken.label! NativeRustcVmX64.Vm.KeccakF.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b0Offset) from hp.label NativeRustcVmX64.Vm.KeccakF.entry_at]
   refine Eventually.bind (KeccakF.prologue_step hp hmemcpy hpre) fun st₁ ⟨hA₁, hpc₁⟩ => ?_
   have hloop := Sym.loop (tr := step1 Host.exe)
     (Q := fun st => KeccakF.At m0 24 st.data ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b3Offset))

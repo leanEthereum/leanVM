@@ -11,7 +11,7 @@ public section
 variable [Host] {m0 : MachineData}
 
 theorem stepEntry (hp : RingPsiPre m0)
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} (hk : Vm.RingPsi.b0.IsInfixAt Host.prog i) {R : MachineState → Prop}
     (cont : ∀ m', Mid m0 m' → NativeRustcVm.EWAt m'.dmem (val m0) (power m0 0) →
       NativeRustcVm.EWAt m'.dmem (tmp m0) (term m0 0) →

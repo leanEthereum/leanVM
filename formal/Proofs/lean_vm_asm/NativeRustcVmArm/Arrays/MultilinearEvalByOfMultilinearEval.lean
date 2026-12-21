@@ -27,14 +27,14 @@ private theorem initStores :
     (∀ q < 8, findWrite 0 (8 + q) (after b2 frameS).mem = some (.ptr 0 120, q)) ∧
     (∀ q < 8, findWrite 0 (16 + q) (after b2 frameS).mem = some (.ptr 0 96, q)) := by decide +kernel
 
-private theorem flagInit [Labels] {m st : MachineData}
+private theorem flagInit [Kraken.Labels] {m st : MachineData}
     (hm : Match (frameEnv m m F) (after b0 entryS) st) :
     ∀ j < 5, st.dmem.get? (loc (fb m) (flagAt j)) = some 0 := by
   intro j hj
   exact byteWrite hm (r := 0) rfl (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide))
     (by decide) (prologue.2.2.2 j hj)
 
-private theorem ptrInit [Labels] {m s t : MachineData} {o p : Nat}
+private theorem ptrInit [Kraken.Labels] {m s t : MachineData} {o p : Nat}
     (hm : Match (frameEnv m s F) (after b2 frameS) t) (ho : o + 8 ≤ F)
     (hw : ∀ q < 8, findWrite 0 (o + q) (after b2 frameS).mem = some (.ptr 0 p, q)) :
     (wordOf t.dmem (loc (fb m) o)).toBitVec = loc (fb m) p := by
@@ -45,7 +45,7 @@ private theorem ptrInit [Labels] {m s t : MachineData} {o p : Nat}
 variable [Host] {k : Nat} {m : MachineData}
 
 private theorem outerLoop (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset)) (hl : Loop m 0 st.data)
     (hi : 0 < count m) (hpos : 0 < dim m)
     (he : pending m st.data = fun _ ↦ none) : Eventually (step1 Host.exe) (Goal m) st := by
@@ -60,8 +60,8 @@ private theorem outerLoop (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
 
 /-- The ARM evaluator implements the exact multilinear polynomial on its input slices. -/
 public theorem mleOfMultilinearEval_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost := by
   intro m h
   have hS := h.1

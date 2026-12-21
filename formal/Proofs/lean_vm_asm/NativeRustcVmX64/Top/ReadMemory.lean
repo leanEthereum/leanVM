@@ -10,17 +10,17 @@ open NativeRustcX64 NativeVm NativeRustcVm.Top
 @[expose] public section
 
 /-- The Rust regions, ABI stack and return address, rodata, and reached GOT slots. -/
-def readRegions [Labels] (m : MachineData) (a : NativeVm.Entry.Areas) (L n : Nat) :
+def readRegions [Kraken.Labels] (m : MachineData) (a : NativeVm.Entry.Areas) (L n : Nat) :
     List (BitVec 64 × Nat) :=
   (entryRegions (ctxOf m) a L n).map (fun r ↦ (r.addr, r.size)) ++
     (stackBelow m leanvmVerifyStack, leanvmVerifyStack + 8) ::
       (rodataAreas ++ (["memcpy", "memset"] : List Label).map (fun l ↦ (gotAddr l, 8)))
 
-noncomputable def restrictedState [Labels] (m : MachineData) (a : NativeVm.Entry.Areas) (L n : Nat) :
+noncomputable def restrictedState [Kraken.Labels] (m : MachineData) (a : NativeVm.Entry.Areas) (L n : Nat) :
     MachineData :=
   { m with dmem := NativeRustc.restrictMemory m.dmem (readRegions m a L n) }
 
-theorem restricted_pre [Labels]
+theorem restricted_pre [Kraken.Labels]
     {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4} {a : NativeVm.Entry.Areas}
     {m : MachineData}
     (hin : NativeVm.Entry.EntryPre m.dmem (ctxOf m) a bytes words pub)

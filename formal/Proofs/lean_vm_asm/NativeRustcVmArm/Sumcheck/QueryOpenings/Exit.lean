@@ -16,7 +16,7 @@ open NativeRustcVm (Region WordAt WordsAt)
 public section
 
 section
-variable [Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
 
 /-- The frame alone, for a block with no external memory access. -/
 theorem wfFrame (hpre : QueryOpeningsPre a s Q m0) (hd : BodyAt m0 d) :
@@ -98,7 +98,7 @@ theorem reject25 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : M
 
 /-- At `.L31` all top nodes matched; copy the six-word descriptor and return. -/
 theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {rows : RowsW} {sh : TState}
     (hpc : st.pc = Host.addrOf (k + b35Offset)) (hf : BodyAt m0 st.data)
     (hx0 : st.data.regs.X0.toBitVec = result m0)

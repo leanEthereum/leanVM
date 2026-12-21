@@ -215,7 +215,7 @@ private theorem verify_confined_framed [Host]
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
-      ⟨m1, Labels.label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
+      ⟨m1, Kraken.Labels.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   have ⟨_, hev⟩ := verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
     pkBytes msgBytes sigBytes m1 retAddr1 hStackOk hRetAddr hRoundConsts
     hPkBuf hMsgBuf hSigBuf hGotSlots
@@ -373,7 +373,7 @@ private theorem verify_bool_confined_raw [Host]
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, Labels.label Bool.entryLabel⟩ := by
+      ⟨confinedState, Kraken.Labels.label! Bool.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize + retAddrSize),
@@ -432,7 +432,7 @@ private theorem verify_bool_confined_raw [Host]
     (List.pairwise_pair.mpr hGotSV_ap24.symm)
   have hb0_0 : env0.base 0 = rspOf m0 - 16#64 := rfl
   have hb0_1 : env0.base 1 = gotAddr "sphincs_verify" := rfl
-  have hm0_base : Match env0 (init [24, 8] [(.rsp, .ptr 0 16)] (aliases := [(.gotSlot "sphincs_verify", 1, 0)])) m0 :=
+  have hm0_base : Match env0 (init [24, 8] [(.rsp, .ptr 0 16)] (aliases := [(.label "sphincs_verify@GOTPCREL", 1, 0)])) m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; exact (BitVec.sub_add_cancel _ _).symm, trivial⟩
       trivial trivial
@@ -516,7 +516,7 @@ private theorem verify_bool_confined_raw [Host]
   have hCall := verify_confined_framed hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
     pkBytes msgBytes sigBytes m1 retAddr1 hStack1 hRet1 (mkRO hRC0)
     (by rw [hm1rdi]; exact mkRO hPk0) (by rw [hm1rsi]; exact mkRO hMsg0) (by rw [hm1rdx]; exact mkRO hSig0) hGot1
-  have hpc1_eq : pc1 = Labels.label NativeRustcX64.Sphincs.SphincsVerify.entryLabel := hpc1_call
+  have hpc1_eq : pc1 = Kraken.Labels.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel := hpc1_call
   rw [← hpc1_eq] at hCall
   refine Eventually.bind hCall fun st2 ⟨hpc2, hrsp2, hrax2, h12same, ⟨h12regs, h12kept⟩⟩ => ?_
   have hpc2' : st2.pc = Host.addrOf (kBool + Bool.b1Offset) := by
@@ -600,7 +600,7 @@ private theorem verify_bool_confined_aux [h : Host]
         CalleeSavedAndMemKept confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, Labels.label Bool.entryLabel⟩ := by
+      ⟨confinedState, Kraken.Labels.label! Bool.entryLabel⟩ := by
   dsimp only
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoBool : Bool.code.all noZmmsDf = true := by decide +kernel
@@ -750,18 +750,18 @@ private theorem verify_checked_invalid_raw [Host]
         reg finalState.data .rax = BitVec.ofNat 64 errCode ∧
         finalState.data.dmem = confinedState.dmem ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, Labels.label Checked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.Labels.label! Checked.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [(rspOf initState, retAddrSize)]
   let m0 : MachineData := { initState with dmem := restrictMemory initState.dmem allowedRegions }
   have hRet0 : BytesAt m0.dmem (rspOf m0) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) :=
     hRetAddr.restrict (by simp [allowedRegions, wordBytes, retAddrSize])
-  have hEntry : Labels.label Checked.entryLabel = Host.addrOf (kChk + Checked.b0Offset) := by
+  have hEntry : Kraken.Labels.label! Checked.entryLabel = Host.addrOf (kChk + Checked.b0Offset) := by
     simpa [Checked.entryOffset, Checked.b0Offset] using hChk.label Checked.entry_at
-  have hlbl2 : Labels.label Checked.label_2 = Host.addrOf (kChk + Checked.b11Offset) := hChk.label Checked.label_2_at
-  have hlbl3 : Labels.label Checked.label_3 = Host.addrOf (kChk + Checked.b12Offset) := hChk.label Checked.label_3_at
-  have hlbl7 : Labels.label Checked.label_7 = Host.addrOf (kChk + Checked.b13Offset) := hChk.label Checked.label_7_at
-  have hlbl11 : Labels.label Checked.label_11 = Host.addrOf (kChk + Checked.b14Offset) := hChk.label Checked.label_11_at
+  have hlbl2 : Kraken.Labels.label! Checked.label_2 = Host.addrOf (kChk + Checked.b11Offset) := hChk.label Checked.label_2_at
+  have hlbl3 : Kraken.Labels.label! Checked.label_3 = Host.addrOf (kChk + Checked.b12Offset) := hChk.label Checked.label_3_at
+  have hlbl7 : Kraken.Labels.label! Checked.label_7 = Host.addrOf (kChk + Checked.b13Offset) := hChk.label Checked.label_7_at
+  have hlbl11 : Kraken.Labels.label! Checked.label_11 = Host.addrOf (kChk + Checked.b14Offset) := hChk.label Checked.label_11_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, fun _ h => h⟩
   have ha0 : ArgsKept m0 m0 := ArgsKept.refl m0
   have ret3 {st : MachineState} {c : Nat} (hpc : st.pc = Host.addrOf (kChk + Checked.b12Offset))
@@ -936,7 +936,7 @@ private theorem verify_checked_invalid_aux [h : Host]
         CalleeSavedAndMemKept confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, Labels.label Checked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.Labels.label! Checked.entryLabel⟩ := by
   dsimp only
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoChk : Checked.code.all noZmmsDf = true := by decide +kernel
@@ -985,7 +985,7 @@ private theorem verify_checked_valid_confined_raw [Host]
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, Labels.label Checked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.Labels.label! Checked.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize + retAddrSize),
@@ -1022,7 +1022,7 @@ private theorem verify_checked_valid_confined_raw [Host]
   have hpkLen : reg initState .rsi = 40#64 := Classical.not_not.mp h3
   have hmsgLen : reg initState .rcx = 40#64 := Classical.not_not.mp h6
   have hsigLen : reg initState .r9 = 6772#64 := Classical.not_not.mp h9
-  have hEntry : Labels.label Checked.entryLabel = Host.addrOf (kChk + Checked.b0Offset) := by
+  have hEntry : Kraken.Labels.label! Checked.entryLabel = Host.addrOf (kChk + Checked.b0Offset) := by
     simpa [Checked.entryOffset, Checked.b0Offset] using hChk.label Checked.entry_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, fun _ h => h⟩
   have ha0 : ArgsKept m0 m0 := ArgsKept.refl m0
@@ -1068,7 +1068,7 @@ private theorem verify_checked_valid_confined_raw [Host]
     (List.pairwise_pair.mpr hGotSV_ap24.symm)
   have hb9_0 : env9.base 0 = rspOf m0 - 16#64 := rfl
   have hb9_1 : env9.base 1 = gotAddr "sphincs_verify" := rfl
-  have hm9_base : Match env9 (init [24, 8] [(.rsp, .ptr 0 16)] (aliases := [(.gotSlot "sphincs_verify", 1, 0)])) s9.data :=
+  have hm9_base : Match env9 (init [24, 8] [(.rsp, .ptr 0 16)] (aliases := [(.label "sphincs_verify@GOTPCREL", 1, 0)])) s9.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; show rspOf s9.data = _; rw [ha9.rsp]; exact (BitVec.sub_add_cancel _ _).symm, trivial⟩
       trivial trivial
@@ -1154,7 +1154,7 @@ private theorem verify_checked_valid_confined_raw [Host]
   have hCall := verify_confined_framed hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
     pkBytes msgBytes sigBytes m1 retAddr1 hStack1 hRet1 (mkRO hRC0)
     (by rw [hm1rdi]; exact mkRO hPk0) (by rw [hm1rsi]; exact mkRO hMsg0) (by rw [hm1rdx]; exact mkRO hSig0) hGot1
-  have hpc1_eq : pc1 = Labels.label NativeRustcX64.Sphincs.SphincsVerify.entryLabel := hpc1_call
+  have hpc1_eq : pc1 = Kraken.Labels.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel := hpc1_call
   rw [← hpc1_eq] at hCall
   refine Eventually.bind hCall fun st2 ⟨hpc2, hrsp2, hrax2, h12same, ⟨h12regs, h12kept⟩⟩ => ?_
   have hpc2' : st2.pc = Host.addrOf (kChk + Checked.b10Offset) := by
@@ -1235,7 +1235,7 @@ private theorem verify_checked_valid_confined_aux [h : Host]
         CalleeSavedAndMemKept confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, Labels.label Checked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.Labels.label! Checked.entryLabel⟩ := by
   dsimp only
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoChk : Checked.code.all noZmmsDf = true := by decide +kernel

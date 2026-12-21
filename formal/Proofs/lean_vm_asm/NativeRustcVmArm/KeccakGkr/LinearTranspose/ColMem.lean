@@ -27,9 +27,9 @@ end
 
 public section
 
-variable [Labels] {m0 s s' : MachineData} {ws : Array EW}
+variable [Kraken.Labels] {m0 s s' : MachineData} {ws : Array EW}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem col_ew (a0 a1 a2 a3 a4 : EW) :
     let x (p : EW → UInt64) := UInt64.ofBitVec ((p a4).toBitVec ^^^ (((p a3).toBitVec ^^^ (p a2).toBitVec) ^^^
       ((p a1).toBitVec ^^^ (p a0).toBitVec)))
@@ -42,7 +42,7 @@ private theorem col_ew (a0 a1 a2 a3 a4 : EW) :
 theorem gc_apart (hpre : LinearTransposePre ws m0) : Apart (gA m0) 38400 (cA m0) 7680 :=
   Areas.apart_ws (pre_areas hpre) (i := 0) (j := 1) (by simp [wsR]) (by simp [wsR]) (by decide)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keep_apart {a b : BitVec 64} {f : Nat → EW} {n o N : Nat} (h : ElemsAt s.dmem a f n)
     (hs : SameOutside s.dmem s'.dmem (InRange (b + BitVec.ofNat 64 o) 24))
     (hap : Apart a (24 * n) b N) (ha : NoWrap a (24 * n)) (hb : NoWrap b N) (hle : o + 24 ≤ N) :
@@ -54,15 +54,15 @@ theorem keep_apart {a b : BitVec 64} {f : Nat → EW} {n o N : Nat} (h : ElemsAt
 def colEnv (m0 s : MachineData) (x z : Nat) : Env := Env.ofMachine s
   [(gA m0 + BitVec.ofNat 64 (24 * (64 * x + z)), 30744), (cA m0 + BitVec.ofNat 64 (24 * (64 * x + z)), 24)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem colEnv_base0 (m0 s : MachineData) (x z : Nat) :
     (colEnv m0 s x z).base 0 = gA m0 + BitVec.ofNat 64 (24 * (64 * x + z)) := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem colEnv_base1 (m0 s : MachineData) (x z : Nat) :
     (colEnv m0 s x z).base 1 = cA m0 + BitVec.ofNat 64 (24 * (64 * x + z)) := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem colEnv_regs (m0 s : MachineData) (x z : Nat) (r : XReg) :
     (colEnv m0 s x z).regs r = (s.regs.getXReg r).toBitVec := rfl
 

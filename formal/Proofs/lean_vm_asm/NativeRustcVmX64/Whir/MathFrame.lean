@@ -187,7 +187,7 @@ theorem ChangesIn.refl (m : MachineData) (N : Nat) (rs : List Region) : ChangesI
 
 /-- Where every write of a block is in the first `len` bytes of region `r`, memory changes only
 there. -/
-theorem same_region_le [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem same_region_le [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz len : Nat} (hb : env.regions[r]? = some (b, sz))
     (hlen : len ≤ sz) (hall : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ len) :
     SameOutside env.mem0 m.dmem (InRange b len) := by
@@ -221,7 +221,7 @@ theorem Frame.wf {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Frame m0 F S
   frame_wf (stackOk_mono hS hF) hb.kept
 
 /-- A body in its frame environment, RSP at offset `8` (`Field.midS`). -/
-theorem Frame.mid_match [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem Frame.mid_match [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hb : Frame m0 F S slots outs st) : Match (frameEnv m0 st F vars ret) (midS F) st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
 
@@ -230,30 +230,30 @@ theorem Frame.mid_match [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64}
   (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
-@[expose] def gotEnv [Labels] (m0 st : MachineData) (F : Nat) (l : Label)
+@[expose] def gotEnv [Kraken.Labels] (m0 st : MachineData) (F : Nat) (l : Label)
     (vars : Nat → BitVec 64 := fun _ => 0) (ret : BitVec 64 := 0) : Env :=
   Env.ofMachine st [(stackBelow m0 F, F + 8), (gotAddr l, 8)] vars ret
 
 /-- GOT environments expose the same frame address, registers and backing memory. -/
-theorem gotEnv_ptr [Labels] {m0 st : MachineData} {F : Nat} {l : Label}
+theorem gotEnv_ptr [Kraken.Labels] {m0 st : MachineData} {F : Nat} {l : Label}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (gotEnv m0 st F l vars ret) =
       stackBelow m0 F + BitVec.ofNat 64 o := by
   change stackBelow m0 F + BitVec.ofInt 64 (o : Int) = _
   rw [BitVec.ofInt_natCast]
 
-theorem gotEnv_regs [Labels] {m0 st : MachineData} {F : Nat} {l : Label}
+theorem gotEnv_regs [Kraken.Labels] {m0 st : MachineData} {F : Nat} {l : Label}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (r : Reg64) :
     (gotEnv m0 st F l vars ret).regs r = reg st r := by
   rfl
 
-theorem gotEnv_mem0 [Labels] {m0 st : MachineData} {F : Nat} {l : Label}
+theorem gotEnv_mem0 [Kraken.Labels] {m0 st : MachineData} {F : Nat} {l : Label}
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (gotEnv m0 st F l vars ret).mem0 = st.dmem := by
   rfl
 
 /-- The original stack separation also separates a slot from the smaller symbolic frame. -/
-theorem Frame.got_wf [Labels] {areas : List (BitVec 64 × Nat)} {symbols : List Label}
+theorem Frame.got_wf [Kraken.Labels] {areas : List (BitVec 64 × Nat)} {symbols : List Label}
     {l : Label} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hb : Frame m0 F S slots outs st) (hS : StackOk m0 S) (hF : F ≤ S)
     (hg : GotAt m0 S areas symbols) (hl : l ∈ symbols) :
@@ -270,22 +270,22 @@ theorem Frame.got_wf [Labels] {areas : List (BitVec 64 × Nat)} {symbols : List 
     (List.pairwise_pair.mpr hgap.symm)
 
 /-- The frame preserves loader bytes whenever its outputs are among the protected areas. -/
-theorem Frame.got_byte [Labels] {areas : List (BitVec 64 × Nat)} {symbols : List Label}
+theorem Frame.got_byte [Kraken.Labels] {areas : List (BitVec 64 × Nat)} {symbols : List Label}
     (hb : Frame m0 F S slots outs st) (hS : StackOk m0 S)
     (hg : GotAt m0 S areas symbols) (hnw : ∀ a ∈ areas, NoWrap a.1 a.2)
     (hout : ∀ r ∈ outs, (r.addr, r.size) ∈ areas) {l : Label} (hl : l ∈ symbols)
     {i : Nat} (hi : i < 8) :
     st.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (byteOf (Labels.label l).toBitVec i) := by
+      some (byteOf (Kraken.Labels.label! l).toBitVec i) := by
   have heq := hg.unchanged hS hnw (fun p hp => hb.same p (fun h => hp (h.elim
     (fun ⟨r, hr, hin⟩ => Or.inr ⟨(r.addr, r.size), hout r hr, hin⟩) Or.inl)))
   exact (heq l hl i hi).trans (hg.byte hl hi)
 
 /-- A slot's actual bytes seed the symbolic memory used by an indirect call. -/
-theorem Frame.got_match [Labels] {l : Label} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem Frame.got_match [Kraken.Labels] {l : Label} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hb : Frame m0 F S slots outs st)
     (hbytes : ∀ i < 8, st.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (byteOf (Labels.label l).toBitVec i)) :
+      some (byteOf (Kraken.Labels.label! l).toBitVec i)) :
     Match (gotEnv m0 st F l vars ret) (gotMidS F l) st := by
   have hm : Match (gotEnv m0 st F l vars ret)
       (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]) st :=
@@ -296,7 +296,7 @@ theorem Frame.got_match [Labels] {l : Label} {vars : Nat → BitVec 64} {ret : B
   simpa [gotEnv, Env.base, Sym.eval] using hbytes i hi
 
 /-- A stack-only body passes its loader slots to a callee whose data lies in that frame. -/
-theorem Frame.got_after [Labels] {areas areas' : List (BitVec 64 × Nat)}
+theorem Frame.got_after [Kraken.Labels] {areas areas' : List (BitVec 64 × Nat)}
     {symbols : List Label} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {T : SState} {d : MachineData} {N : Nat}
     (hb : Frame m0 F S slots [] st) (hS : StackOk m0 S) (hle : F + N ≤ S)
@@ -354,7 +354,7 @@ theorem Frame.readable (hb : Frame m0 F S slots outs st) {x : BitVec 64} {n : Na
 
 /-- **The entry block**: from the entry (`Field.frameS F`), the prologue's pushes in their slots,
 the other callee-saved registers untouched, RSP at offset `8` make a body. -/
-theorem Frame.of_entry [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S' : SState}
+theorem Frame.of_entry [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S' : SState}
     (hS : StackOk m0 S) (hF : F ≤ S) (hm : Match (frameEnv m0 m0 F vars ret) S' st)
     (hsp : S'.reg .rsp = some (.ptr 0 8))
     (hw : ∀ p ∈ slots, p.1 + 8 ≤ F ∧ ∀ i < 8, findWrite 0 (p.1 + i) S'.mem = some (.reg p.2, i))
@@ -390,7 +390,7 @@ theorem Frame.change (hb : Frame m0 F S slots outs st) {R : BitVec 64 → Prop}
 
 /-- **A block that writes nothing and keeps RSP and the free callee-saved registers** keeps a
 body. -/
-theorem Frame.of_block [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
+theorem Frame.of_block [Kraken.Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsAll S₀ S₁ (freeRegs slots) = true) : Frame m0 F S slots outs st' := by
   unfold keepsAll at hk
@@ -405,7 +405,7 @@ theorem Frame.of_block [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 
 /-- **A block writing region `r`** keeps a body: it keeps RSP and the free callee-saved registers,
 and writes into the first `len` bytes of region `r` only, a range among the outputs and the stack,
 apart from the slots. -/
-theorem Frame.of_write [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
+theorem Frame.of_write [Kraken.Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsRegs S₀ S₁ (.rsp :: freeRegs slots) = true) {r : Nat} {a : BitVec 64} {n len : Nat}
     (hr : env.regions[r]? = some (a, n)) (hlen : len ≤ n)
@@ -420,7 +420,7 @@ theorem Frame.of_write [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 
     (hd ▸ hm.kept hwf)
 
 /-- RSP after a block ending in a call: the frame's base. -/
-theorem rsp_call [Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem rsp_call [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S₁ : SState} {d : MachineData}
     (hm : Match (Env.ofMachine st ((stackBelow m0 F, F + 8) :: rs) vars ret) S₁ d)
     (hsp : S₁.reg .rsp = some (.ptr 0 0)) : rspOf d = stackBelow m0 F := by
@@ -434,7 +434,7 @@ free callee-saved registers and leaves RSP at offset `0` calls a function of `N`
 which returns (`hQ`) with the callee-saved registers kept, changing only the outputs, the frame
 below `L` and its stack: a body again. -/
 theorem Frame.call [Host] {l : Label} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
+    {Q : MachineData → MachineData → Prop} (hspec : Spec (Kraken.Labels.label! l) P Q)
     {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S₀ S₁ : SState} {st1 : MachineState} {next : Int64} {R : MachineState → Prop} {L N : Nat}
     (hb : Frame m0 F S slots outs st) (hS : StackOk m0 S) (hle : F + N ≤ S) (hL : L ≤ F)
@@ -485,7 +485,7 @@ theorem Frame.call [Host] {l : Label} {P : MachineData → Prop}
 /-- **The epilogue**: run from a body in its frame environment, it returns to the entry's return
 address with RSP 8 above the entry's and the entry's callee-saved registers, its memory the
 body's. -/
-theorem Frame.done [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S₁ : SState}
+theorem Frame.done [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S₁ : SState}
     {st' : MachineState} {next : Int64} (hb : Frame m0 F S slots outs st) (hS : StackOk m0 S)
     (hF : F ≤ S) (hout : ∀ r ∈ outs, OffStack m0 r.addr r.size S ∧ NoWrap r.addr r.size)
     (hm : Match (frameEnv m0 st F vars ret) S₁ st'.data)
@@ -548,7 +548,7 @@ theorem bv_beq_toNat (a b : BitVec 64) : (a == b) = decide (a.toNat = b.toNat) :
 theorem bv_ult_toNat (a b : BitVec 64) : a.ult b = decide (a.toNat < b.toNat) := rfl
 
 /-- **Bytes a block kept**: in region `r`, a range no write of the block touches. -/
-theorem Match.keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem Match.keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     {o len : Nat} (hle : o + len ≤ sz)
     (hall : ∀ w ∈ S.mem, w.r = r ∧ (w.off + w.n ≤ o ∨ o + len ≤ w.off)) :

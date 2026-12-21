@@ -45,7 +45,7 @@ theorem workspace_agree {d d' : Mem 64} {R : BitVec 64 → Prop}
 
 /-- `read_scalar`, followed by its option-tag test. -/
 theorem scalar (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
     {st : MachineState} {point : Array EW} {s2 : TState} (hpc : st.pc = Host.addrOf (k + b5Offset))
     (hs : AtPoint a w m0 st.data point s2) (hr : runN level w m0 s = (scalarM m0 level w point).run s2)
@@ -108,7 +108,7 @@ theorem scalar (hp : Placed code k) (h : NextLevelPre a s level w m0)
 
 /-- Stage the scalar in the outgoing argument slot and call the fixed query grinder. -/
 theorem grind_step (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hg : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hg : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     {st : MachineState} {point : Array EW} {v : EW} {s3 : TState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hs : AtPoint a w m0 st.data point s3) (hv : EWAt st.data.dmem (loc m0 104) v)
     (hr : runN level w m0 s = (grindM m0 level w point v).run s3)

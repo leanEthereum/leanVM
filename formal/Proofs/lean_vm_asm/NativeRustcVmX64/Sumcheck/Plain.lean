@@ -25,9 +25,9 @@ variable [Host] {k : Nat}
 
 /-- **The loop**: from the head, the exit on a rejection or `.L5` after the last round. -/
 theorem loop_spec (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineData} (hpre : SumcheckPlainPre a s x m0) {i : Nat}
     {m : MachineData} (hi : Inv a s x m0 i m) :
     Eventually (step1 Host.exe) (Goal a s x m0 k) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset)⟩ := by
@@ -51,13 +51,13 @@ theorem loop_spec (hp : Placed code k)
 
 /-- **`sumcheck` with `sumcheck_plain`'s closure: its contract.** -/
 theorem sumcheckPlain_spec (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (a : NativeRustcVm.Region) (s : TState) (x : EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x) := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b0Offset) from hp.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b0Offset) from hp.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entry_at]
   have fin : ∀ st : MachineState, Goal a s x m0 k st →
       Eventually (step1 Host.exe)
         (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧

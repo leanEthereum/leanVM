@@ -48,7 +48,7 @@ the next round's `θ`) is the plain BitVec expression of `χ ∘ π ∘ ρ ∘ �
 stack slots at the loop head. -/
 theorem round0_spec [Host] {k : Nat} (hk : b1.IsInfixAt Host.prog k) {env : Env}
     (hwf : env.WF) {m : MachineData} (hm : Match env (start 0) m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Labels.label NativeRustcArm.Common.KeccakF.label_1 ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Kraken.Labels.label! NativeRustcArm.Common.KeccakF.label_1 ∧
       (st.data.regs.getXReg .X17).toBitVec = 8#64 ∧
       (st.data.regs.getXReg .X12).toBitVec =
         ((env.load 0 56 8 ^^^ (env.regs .X8 ^^^ (env.regs .X0).rotateRight 63)).rotateRight 36 &&&

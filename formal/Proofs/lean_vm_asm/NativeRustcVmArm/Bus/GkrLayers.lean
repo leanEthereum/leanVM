@@ -38,7 +38,7 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
   InRange m0.regs.X0.toBitVec tstateBytes q ∨ InRange m0.regs.X2.toBitVec gkrStateBytes q
 
 /-- The state of the walk with `n` levels left, before or after updating X20. -/
-structure Walk [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure Walk [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (n : Nat) (m : MachineData) : Prop where
   fr : Fr m0 32 gkrLayersStack slots keep (outs m0) m
   x19 : m.regs.getXReg .X19 = m0.regs.X2
@@ -55,9 +55,9 @@ theorem cmp_eq_lit (x : UInt64) (v : Nat) (hv : v < 2 ^ 64) :
     Nat.mod_eq_of_lt hv]
   rfl
 
-theorem N_eq [Labels] : gkrLayersStack = 32 + gkrStepStack := rfl
+theorem N_eq [Kraken.Labels] : gkrLayersStack = 32 + gkrStepStack := rfl
 
-theorem N_ge [Labels] : 32 ≤ gkrLayersStack := by rw [N_eq]; omega
+theorem N_ge [Kraken.Labels] : 32 ≤ gkrLayersStack := by rw [N_eq]; omega
 
 end
 
@@ -141,10 +141,10 @@ private theorem return_some (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {
 
 /-- **A call to `gkr_step`** from the frame. -/
 theorem step_call (h : GkrLayersPre a s0 g0 m0)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} {g : GkrStateW} {s : TState}
     (hfr : Fr m0 32 gkrLayersStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0 = m0.regs.X0) (h2 : st.data.regs.X2 = m0.regs.X2)
     (h1 : st.data.regs.X1.toNat = 1 ∨ st.data.regs.X1.toNat = 2)
     (hsz : g.point.size + st.data.regs.X1.toNat ≤ busPointCap)
@@ -335,7 +335,7 @@ private theorem step_result (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
         ((reg_of hm (r := .X20) rfl) ▸ h20) next)
 
 private theorem loop (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel)
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel)
       (GkrStepPre a s g) (GkrStepPost a s g))
     (n : Nat) (m : MachineData) (hn : 0 < n) (h20 : (m.regs.getXReg .X20).toNat = n)
     (hw : Walk a s0 g0 m0 n m) : Eventually (step1 Host.exe) (Goal a s0 g0 m0)
@@ -354,7 +354,7 @@ private theorem loop (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       rw [odd_bit, h20]
     simp only [PcOk, hc] at hpc
     have invoke {d : Nat} (m' : MachineState) (hf' : Fr m0 32 gkrLayersStack slots keep (outs m0) m'.data)
-        (hm' : m'.data.dmem = m.dmem) (hpc' : m'.pc = Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel ∧
+        (hm' : m'.data.dmem = m.dmem) (hpc' : m'.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel ∧
           retOf m'.data = Host.addrOf (k + if d = 1 then b8Offset else b5Offset))
         (hd : d = 1 ∨ d = 2) (hdn : d = if n % 2 = 1 then 1 else 2)
         (h0 : m'.data.regs.X0 = m0.regs.X0) (h1 : m'.data.regs.X1.toNat = d)
@@ -400,15 +400,15 @@ private theorem loop (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
 
 /-- `gkr_layers` meets its contract at every placement of its actual instructions. -/
 theorem gkrLayers_spec (hp : Placed code k)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel)
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel)
       (GkrStepPre a s g) (GkrStepPost a s g)) :
-    Spec (Labels.label NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s0 g0) (GkrLayersPost a s0 g0) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s0 g0) (GkrLayersPost a s0 g0) := by
   intro m0 h
   have hS := h.1
   have hN := hS.2.1
   have hwf := Bus.wf_env0 hS (F := 32) N_ge
   have hm : Match (Bus.env0 m0 32) entryS m0 := Bus.match_entry hS N_ge rfl
-  rw [show Labels.label NativeRustcVmArm.Vm.GkrLayers.entryLabel = Host.addrOf (k + b0Offset)
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.GkrLayers.entryLabel = Host.addrOf (k + b0Offset)
     from hp.label (j := entryOffset) entry_at]
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun st hm0 hpc ↦ ?_
   have hc : SBool.eval (Bus.env0 m0 32) (.cmp .eq .W64 (.reg .X1) (.lit 0)) =

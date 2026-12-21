@@ -12,7 +12,7 @@ open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m d d' : MachineData}
 
 abbrev tailSame (m d : MachineData) :=
@@ -29,7 +29,7 @@ theorem afterSqueezeBody {alphas ood : Array EW} {v lam : EW} {qs : Array UInt64
     · exact hp (.inl (.inr hq))
   · exact hp (.inr hq)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem tailChanges (h : tailSame m d) :
     ChangesIn m d nextLevelStack [⟨workPtr m, whirBytes⟩, ⟨trPtr m, tstateBytes⟩] := by
   intro p hp

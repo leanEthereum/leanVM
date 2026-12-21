@@ -76,7 +76,7 @@ theorem chgS_join {m0 : MachineData} {L₁ L₂ L lo hi : Nat} {q : BitVec 64} (
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The addresses `verify_execution` may change: the `TState`, the working area, its stack. -/
 @[expose] def Writable (m0 : MachineData) : BitVec 64 → Prop :=
@@ -97,7 +97,7 @@ end
 
 /-- `VerifyExecutionPre`'s addresses as numbers, relative to the stack's bottom; its areas mapped
 and apart from the read-only data. -/
-public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
+public structure Geo [Kraken.Labels] (a : Region) (m0 : MachineData) : Prop where
   R : (rspOf m0).toNat = vsb m0 + 17664
   e8 : vsb m0 + 17672 ≤ 2 ^ 64
   tN : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64
@@ -143,7 +143,7 @@ public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
 
 public section
 
-theorem geo_of [Labels] {a : Region} {s : TState} {m0 : MachineData}
+theorem geo_of [Kraken.Labels] {a : Region} {s : TState} {m0 : MachineData}
     (hpre : VerifyExecutionPre a s m0) : Geo a m0 := by
   obtain ⟨hst, hrod, hhdr, hn32, hts, -, ⟨hbM, hbN⟩, ⟨hpM, hpN⟩, ⟨hwM, hwN⟩, hdis, hdis', hapR,
     hgot⟩ := hpre
@@ -173,7 +173,7 @@ end
 
 /-- In the body, RSP normally at offset `40`; `Writable` changes only; RBX the working area,
 R12 the `TState`, R15 the program. -/
-public structure At [Labels] (m0 d : MachineData) (o : Nat := 40) : Prop where
+public structure At [Kraken.Labels] (m0 d : MachineData) (o : Nat := 40) : Prop where
   frame : Frame m0 128 slots o d
   same : NativeRustcVm.SameOutside m0.dmem d.dmem (Writable m0)
   rbx : reg d .rbx = reg m0 .r8
@@ -181,7 +181,7 @@ public structure At [Labels] (m0 d : MachineData) (o : Nat := 40) : Prop where
   r15 : reg d .r15 = reg m0 .rsi
 
 /-- At a call: RSP at offset `c`, the callee's return address there. -/
-public structure AtCall [Labels] (m0 d : MachineData) (c : Nat := 32) : Prop where
+public structure AtCall [Kraken.Labels] (m0 d : MachineData) (c : Nat := 32) : Prop where
   frame : Frame m0 128 slots c d
   le : c ≤ 32
   same : NativeRustcVm.SameOutside m0.dmem d.dmem (Writable m0)
@@ -191,7 +191,7 @@ public structure AtCall [Labels] (m0 d : MachineData) (c : Nat := 32) : Prop whe
 
 public section
 
-variable [Labels] {a : Region} {m0 d : MachineData} {c : Nat}
+variable [Kraken.Labels] {a : Region} {m0 d : MachineData} {c : Nat}
 
 /-! ## Numbers -/
 
@@ -398,7 +398,7 @@ theorem AtCall.rodataAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤
 theorem AtCall.rcAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c) : RcAt d N :=
   (h.rodataAt g hN).rcAt
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rc_len : (NativeRustcVm.Data.Item.bytes .keccakRC).length = 192 := by
   rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes, keccakRC_eq]; rfl
 

@@ -15,7 +15,7 @@ public section
 theorem table_mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x*y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-private theorem tableOff_eval [Labels] {e : Env} {o : Nat} (ho : o < 6)
+private theorem tableOff_eval [Kraken.Labels] {e : Env} {o : Nat} (ho : o < 6)
     (h : e.regs .r14 = BitVec.ofNat 64 o) : (tableOff.eval e).toNat = 32*o := by
   change (BinOp.apply .shl .W64 (e.regs .r14) 5#64).toNat = _
   change ((e.regs .r14) <<< (5 : Nat)).toNat = _
@@ -48,7 +48,7 @@ theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc 
 
 /-- **`b17` and `b18`**: update the form for this owner and side. -/
 theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (has : ∀ f g, Spec (Labels.label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel)
+    (has : ∀ f g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel)
       (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hs : St m0 (outs m0) (TV h j) DOwner 8 m)

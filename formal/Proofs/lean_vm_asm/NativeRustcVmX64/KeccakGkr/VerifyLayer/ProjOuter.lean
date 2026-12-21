@@ -14,7 +14,7 @@ open LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- The selected instance weights for one product bit, at `b6`. -/
-structure Masked [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
+structure Masked [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
     (p : Array EW) (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   outer : PHead m0 a c p s1 j d
   sum : ewArg (reg d .rax) (reg d .rcx) (reg d .rsi) = maskedOf c.mu j
@@ -59,7 +59,7 @@ theorem maskAdd (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machi
       show reg st.data .rsi = reg d .rsi ^^^ reg d .r11 from hm'.regs .rsi _ rfl,
       ewArg_xor, h.head.sum, h.term, xs_succ]
   change st.pc = (if CmpOp.apply .eq .W64 (reg d .r13) (8#64 + reg d .r8)
-    then Labels.label ".LVerifyLayer_3" else Host.addrOf (k + b11Offset + b11.length)) at hpc
+    then Kraken.Labels.label! ".LVerifyLayer_3" else Host.addrOf (k + b11Offset + b11.length)) at hpc
   have hidx' : 8#64 + reg d .r8 = BitVec.ofNat 64 (8 * (i + 1)) := (hm'.regs .r8 _ rfl).symm.trans hidx
   rw [hidx', h.head.outer.lenMask] at hpc
   have hcmp : CmpOp.apply .eq .W64 (BitVec.ofNat 64 (8 * c.mu.size)) (BitVec.ofNat 64 (8 * (i + 1))) =
@@ -112,7 +112,7 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
   intro st hm' hpc hb _
   have ho := h.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by decide +kernel) (fun _ ↦ rfl))
   change st.pc = (if CmpOp.apply .eq .W64 (E.load 0 56 8) 0#64
-    then Labels.label ".LVerifyLayer_2" else Host.addrOf (k + b8Offset + b8.length)) at hpc
+    then Kraken.Labels.label! ".LVerifyLayer_2" else Host.addrOf (k + b8Offset + b8.length)) at hpc
   rw [hl] at hpc
   by_cases hn : c.mu.size = 0
   · rw [hn] at hpc

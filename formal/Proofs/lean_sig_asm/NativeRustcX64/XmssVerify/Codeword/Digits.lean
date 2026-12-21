@@ -55,7 +55,7 @@ theorem low8_merge (x y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x y) = lo
   simp [hi, show i < 64 by omega]
 
 /-- **A stored digit**: the byte `b` loaded, shifted right by `s < 8`, its low two bits. -/
-theorem byteOf_digS [Labels] (env : Env) (k : Nat) {s : Nat} (hs : s < 8) {b : UInt8}
+theorem byteOf_digS [Kraken.Labels] (env : Env) (k : Nat) {s : Nat} (hs : s < 8) {b : UInt8}
     (hb : env.load 0 k 1 = BitVec.ofNat 64 b.toNat) :
     byteOf ((digS k s).eval env) 0 = (b >>> s.toUInt8) &&& 3 := by
   have hc : shiftCount .W8 (BitVec.ofNat 64 s) = s := shiftCount_lit .W8 s (by simp [Width.bits]; omega)

@@ -100,7 +100,7 @@ theorem addr_b3 (b : BitVec 64) (c : Nat) :
     show 7512 + 220 * (c + 1) = (7512 + 220 * c) + 220 by omega, BitVec.ofNat_add,
     ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **The openings' blocks start from a state of the loop**: the frame and the raw opening. -/
 theorem match_open (hpre : r.Pre) {c : Nat} {m : MachineData} (hF : r.Frame m)
@@ -119,7 +119,7 @@ theorem match_open (hpre : r.Pre) {c : Nat} {m : MachineData} (hF : r.Frame m)
   · show _ = Sym.eval _ (.ptr 0 ((7512 : Nat) : Int))
     rw [Run.eval_ptr0G, h24]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_openPre {c : Nat} (hc : c ≤ 17) : (r.openPre c).length = 220 * c :=
   ParseMem.length_openingsB r.hsig hc
 

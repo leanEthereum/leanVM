@@ -121,9 +121,9 @@ theorem Fr.call [Host] {c Nc lo len : Nat} (hS : StackOk m0 N) (hFN : F ≤ N) (
     {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → outs q ∨ NativeRustcVm.InRange (off (stackBelow m0 F) lo) len q)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {st : MachineState} {next : Int64}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {st : MachineState} {next : Int64}
     {R : MachineState → Prop} (h : Fr m0 F N slots outs c st.data)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → NativeRustcVm.SameOutside st.data.dmem m'.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨ X q) ∧ Saved st.data m')
     (cont : ∀ m2 : MachineData, Fr m0 F N slots outs (c + 8) m2 → Q st.data m2 →
@@ -192,7 +192,7 @@ theorem Fr.call [Host] {c Nc lo len : Nat} (hS : StackOk m0 N) (hFN : F ≤ N) (
 /-! ## Blocks -/
 
 /-- **A block** keeps `Fr`: its writes in the frame below the return address or the outputs. -/
-theorem Fr.block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Fr.block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o o' : Nat} (h : Fr m0 F N slots outs o d)
     (hS : StackOk m0 N) (hFN : F ≤ N) (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hmid : MidOk F o' slots S = true)
@@ -211,7 +211,7 @@ theorem Fr.block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVe
   · exact .inr hq
 
 /-- A block's writes, all in region 0 below `F`, are in the frame. -/
-theorem written_fb [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem written_fb [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hS : StackOk m0 N) (hFN : F ≤ N)
     (h0 : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F) {q : BitVec 64}
     (hq : Written (frameEnv m0 d F rest vars ret) S q) :
@@ -227,7 +227,7 @@ theorem written_fb [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → Bit
   omega
 
 /-- **A block writing only the frame** keeps `Fr`. -/
-theorem Fr.block0 [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Fr.block0 [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o o' : Nat} (h : Fr m0 F N slots outs o d)
     (hS : StackOk m0 N) (hFN : F ≤ N) (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hmid : MidOk F o' slots S = true)
@@ -237,7 +237,7 @@ theorem Fr.block0 [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitV
     belowRet_spec (belowRet_of_mid hmid) w hw (h0 w hw)⟩) hw)
 
 /-- **The prologue**, from the entry, writing only the frame. -/
-theorem Fr.of_prologue [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem Fr.of_prologue [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o : Nat} (hS : StackOk m0 N) (hFN : F ≤ N)
     (hwf : (frameEnv m0 m0 F rest vars ret).WF) (hm : Match (frameEnv m0 m0 F rest vars ret) S d)
     (hpro : ProOk F o slots S = true) (hle : ∀ p ∈ slots, p.1 + 8 ≤ F)
@@ -280,7 +280,7 @@ theorem Fr.exit [Host] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 6
 /-! ## Words of the frame -/
 
 /-- The 8 bytes at offset `o` of region 0 are no write's of a block that misses them. -/
-theorem not_written_w [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem not_written_w [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hin : writesIn S = true) {o : Nat}
     (ho : o + 8 ≤ F + 8) (hmiss : missW o S = true) :
@@ -295,7 +295,7 @@ theorem not_written_w [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → 
   omega
 
 /-- **A frame word kept** by a block that does not write it. -/
-theorem wordAt_block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem wordAt_block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hin : writesIn S = true) {o : Nat}
     (ho : o + 8 ≤ F + 8) (hmiss : missW o S = true) {w : UInt64}
@@ -330,7 +330,7 @@ theorem wrote_spec {S : SState} {r o : Nat} {v : Sym} (h : wrote S r o v = true)
   exact beq_iff_eq.mp (h i (List.mem_range.mpr hi))
 
 /-- A register a block kept. -/
-theorem keeps_reg [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem keeps_reg [Kraken.Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {l : List Reg64}
     (hm : Match (Env.ofMachine d rs vars ret) S d') (hk : Keeps S l = true) {r : Reg64}
     (hr : r ∈ l) : reg d' r = reg d r := by
@@ -339,12 +339,12 @@ theorem keeps_reg [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)}
   exact hm.regs r _ (beq_iff_eq.mp (hk r hr))
 
 /-- A register a block set to `v`. -/
-theorem reg_eval [Labels] {env : Env} {S : SState} {d' : MachineData} (hm : Match env S d')
+theorem reg_eval [Kraken.Labels] {env : Env} {S : SState} {d' : MachineData} (hm : Match env S d')
     {r : Reg64} {v : Sym} (h : S.reg r = some v) : reg d' r = v.eval env :=
   hm.regs r v h
 
 /-- **A frame word a block stored.** -/
-theorem wordAt_wrote [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem wordAt_wrote [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Match (frameEnv m0 d F rest vars ret) S d') {o : Nat}
     (ho : o + 8 ≤ F + 8) {v : Sym} (hw : wrote S 0 o v = true) :
     NativeRustcVm.WordAt d'.dmem (off (stackBelow m0 F) o)
@@ -352,7 +352,7 @@ theorem wordAt_wrote [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → B
   wordAt_write hm (r := 0) rfl ho (wrote_spec hw)
 
 /-- **A frame word loaded.** -/
-theorem load_fw [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem load_fw [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {o : Nat} {w : UInt64}
     (h : NativeRustcVm.WordAt d.dmem (off (stackBelow m0 F) o) w) :
     (frameEnv m0 d F rest vars ret).load 0 o 8 = w.toBitVec :=

@@ -28,7 +28,7 @@ abbrev lvQ (s : TState) (Q : Array UInt64) (root : RootW) : List NodeW :=
   leaves (rowsQ s Q root) (PQ Q)
 
 /-- **The loop's invariant** at `.L14`, `k` nodes stored. -/
-structure LI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure LI [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (k : Nat) (d : MachineData) : Prop where
   rs : RS a s Q m0 root d
   nodes : NodesAt d.dmem (off (mwQ m0) 1808) ((lvQ s Q root).take k)
@@ -36,7 +36,7 @@ structure LI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
   r14 : reg d .r14 = BitVec.ofNat 64 (227 + 5 * k)
 
 /-- **At `.L15`**: the rows, every node of the first level. -/
-structure L18 [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure L18 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   rs : RS a s Q m0 root d
   nodes : NodesAt d.dmem (off (mwQ m0) 1808) (lvQ s Q root)
@@ -78,7 +78,7 @@ theorem alias_node (b x : BitVec 64) (k : Nat) (hx : x = BitVec.ofNat 64 (227 + 
   omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
 /-- **The `Loc` words and the `Rows` kept** where the changes are below the frame's words, in
 the hash's words, the `TState` or the `MerkleW`'s nodes. -/
@@ -106,7 +106,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 :
 /-- **One node stored**: from `.L14` with `j < |P|` nodes, `.L14` with `j + 1`, or `.L15` after
 the last. -/
 theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
     {root : RootW} (hok : RootOk s m0 root) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b16Offset)) (hI : LI a s Q m0 root j st.data)
@@ -353,7 +353,7 @@ theorem nodesAt_nil (d : Mem 64) (b : BitVec 64) : NodesAt d b [] := fun _ h ↦
 
 /-- **The first level**: from the rows, `.L15` with every node stored. -/
 theorem leaves_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
     {root : RootW} (hok : RootOk s m0 root) {st : MachineState} (h : RS a s Q m0 root st.data)
     (hpc : st.pc = Host.addrOf (k + b15Offset) ∧ (PQ Q).length ≠ 0 ∨

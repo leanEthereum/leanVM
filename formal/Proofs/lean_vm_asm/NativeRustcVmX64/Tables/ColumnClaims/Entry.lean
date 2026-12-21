@@ -35,7 +35,7 @@ theorem entry {pc firstPc next : Int64} {lEnd : Label}
     (hpre : TableColumnClaimsPre ev cs m0) {Q : MachineState → Prop}
     (cont : ∀ st, CountAt ev m0 .direct 0 st.data →
       ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev 0 0).toArray) →
-      st.pc = (if cnt ev 0 = 0 then Labels.label lEnd else next) →
+      st.pc = (if cnt ev 0 = 0 then Kraken.Labels.label! lEnd else next) →
       Eventually (step1 Host.exe) Q st) :
     Eventually (step1 Host.exe) Q ⟨m0, pc⟩ := by
   obtain ⟨hS, -, -, hCR, hCO, hcl⟩ := pre_parts hpre

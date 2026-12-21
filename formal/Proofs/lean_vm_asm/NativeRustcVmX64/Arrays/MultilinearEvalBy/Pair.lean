@@ -17,7 +17,7 @@ set_option linter.concreteInstances false
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 private abbrev MulArg (m : MachineData) (a : BitVec 64) : Prop :=
   (∃ o, 8 ≤ o ∧ o + 24 ≤ 1760 ∧ a = atOff (fb m) o) ∨

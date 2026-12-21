@@ -63,7 +63,7 @@ theorem belowRet_of_mid {o : Nat} {S : SState} (h : MidOk F o slots S = true) :
   exact h.1.1.1.2
 
 /-- A write of a block into region 0 below its offset `F` is in the frame. -/
-theorem written_low [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem written_low [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0) (hbr : belowRet F S = true) {q : BitVec 64}
     (h : Written (frameEnv m0 d F rest vars ret) S q) :
@@ -79,7 +79,7 @@ theorem written_low [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → Bi
   exact inRange_off_self (by omega) (by omega)
 
 /-- **The prologue** makes the body. -/
-theorem Body.of_prologue [Labels] (hst : StackOk m0 N) (hF : F ≤ N)
+theorem Body.of_prologue [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N)
     {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     {o : Nat} (hwf : (frameEnv m0 m0 F rest vars ret).WF)
     (hm : Match (frameEnv m0 m0 F rest vars ret) S d) (hS : ProOk F o slots S = true)
@@ -90,7 +90,7 @@ theorem Body.of_prologue [Labels] (hst : StackOk m0 N) (hF : F ≤ N)
     hq (inRange_frame_stack hst.2.1 hst.1 hF (written_low hwf hw (belowRet_of_pro hS) hW))
 
 /-- **A block writing into the frame** keeps the body. -/
-theorem Body.of_block [Labels] (hst : StackOk m0 N) (hF : F ≤ N) {o : Nat}
+theorem Body.of_block [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N) {o : Nat}
     (hb : Body m0 F N slots o d) {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {o' : Nat} (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hS : MidOk F o' slots S = true)
@@ -147,7 +147,7 @@ theorem Body.slice_eq (hst : StackOk m0 N) {o : Nat} (hb : Body m0 F N slots o d
 
 /-- **The epilogue** (no write): the entry's registers, RSP above the return address, memory
 changed only in the stack. -/
-theorem Body.epilogue [Labels] {o : Nat} (hb : Body m0 F N slots o d)
+theorem Body.epilogue [Kraken.Labels] {o : Nat} (hb : Body m0 F N slots o d)
     {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 d F rest vars ret).WF) (hm : Match (frameEnv m0 d F rest vars ret) S d')
     (hS : EpiOk F slots S = true) (hmem : S.mem = []) :
@@ -158,13 +158,13 @@ theorem Body.epilogue [Labels] {o : Nat} (hb : Body m0 F N slots o d)
   exact ⟨hsv, hrsp, fun q hq ↦ by rw [hd]; exact hb.same q hq⟩
 
 /-- The frame's environment, without other regions, is well formed. -/
-theorem wf0 [Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hk : Kept m0.dmem d.dmem)
+theorem wf0 [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hk : Kept m0.dmem d.dmem)
     {vars : Nat → BitVec 64} {ret : BitVec 64} : (frameEnv m0 d F [] vars ret).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped hst hF) hk, frame_noWrap hst hF⟩ (by simp)
     (List.pairwise_singleton _ _)
 
 /-- The frame's environment with one more region, readable and apart from the stack. -/
-theorem wf1 [Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hk : Kept m0.dmem d.dmem)
+theorem wf1 [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hk : Kept m0.dmem d.dmem)
     {a : BitVec 64} {n : Nat} (hr : Readable m0 a n)
     (hap : NativeRustcVm.Apart a n (stackBelow m0 N) (N + 8))
     {vars : Nat → BitVec 64} {ret : BitVec 64} : (frameEnv m0 d F [(a, n)] vars ret).WF :=
@@ -227,7 +227,7 @@ theorem writesIn_of_mid {o : Nat} {S : SState} (h : MidOk F o slots S = true) :
   exact h.1.1.2
 
 /-- **The frame's words across a block** writing elsewhere. -/
-theorem FrameWords.block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem FrameWords.block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hin : writesIn S = true)
     {ws : List (Nat × UInt64)} (hws : ∀ p ∈ ws, p.1 + 8 ≤ F + 8)
@@ -284,7 +284,7 @@ theorem ewsAt_words {d : DataMem} {b : BitVec 64} {o : Nat} {xs : List NativeVm.
         by rw [off_off, off_off, ← Nat.add_assoc]; exact (h i hi).2.2⟩
 
 /-- **A word a block wrote**, its value given. -/
-theorem wordAt_write_eq [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem wordAt_write_eq [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) (v : Sym)
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) {w : UInt64}
@@ -294,7 +294,7 @@ theorem wordAt_write_eq [Labels] {env : Env} {S : SState} {m : MachineData}
   exact wordAt_write hm hb hle hw
 
 /-- **A word loaded** from the frame's words. -/
-theorem load_frameWord [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem load_frameWord [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {ws : List (Nat × UInt64)} (h : FrameWords m0 F d.dmem ws) {o : Nat}
     {w : UInt64} (hp : (o, w) ∈ ws) : (frameEnv m0 d F rest vars ret).load 0 o 8 = w.toBitVec :=
   load_ofMachine (m := d) (rs := (stackBelow m0 F, F + 8) :: rest) (vs := vars) (ret := ret)
@@ -325,13 +325,13 @@ theorem args_apart (hst : StackOk m0 N) {k : Nat} (hargs : ArgsOk m0 k) (hk : 0 
   omega
 
 /-- The environment of the frame and the `k` argument words. -/
-theorem wf_args [Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hk : Kept m0.dmem d.dmem) {k : Nat}
+theorem wf_args [Kraken.Labels] (hst : StackOk m0 N) (hF : F ≤ N) (hk : Kept m0.dmem d.dmem) {k : Nat}
     (hargs : ArgsOk m0 k) (hk0 : 0 < k) {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (frameEnv m0 d F [(rspOf m0 + 8#64, 8 * k)] vars ret).WF :=
   wf1 hst hF hk ⟨hargs.1, args_noWrap hargs⟩ (args_apart hst hargs hk0)
 
 /-- **A stack argument loaded** from the arguments' region. -/
-theorem load_arg [Labels] (hst : StackOk m0 N) {k : Nat} (hargs : ArgsOk m0 k)
+theorem load_arg [Kraken.Labels] (hst : StackOk m0 N) {k : Nat} (hargs : ArgsOk m0 k)
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (NativeRustcVm.InRange (stackBelow m0 N) N))
     {vars : Nat → BitVec 64} {ret : BitVec 64} {i : Nat} (hi : i < k) :
     (frameEnv m0 d F [(rspOf m0 + 8#64, 8 * k)] vars ret).load 1 (8 * i) 8 = stackArg m0 i := by
@@ -344,7 +344,7 @@ theorem load_arg [Labels] (hst : StackOk m0 N) {k : Nat} (hargs : ArgsOk m0 k)
     exact get_keep hst hs (args_apart hst hargs (by omega)) (args_noWrap hargs) (by omega)
 
 /-- A frame offset above the return address, as the arguments' region's. -/
-theorem alias_arg [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem alias_arg [Kraken.Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {n : Nat} (i : Nat) :
     (Sym.ptr 0 ((F + 8 + 8 * i : Nat) : Int)).eval
         (frameEnv m0 d F ((rspOf m0 + 8#64, n) :: rest) vars ret) =

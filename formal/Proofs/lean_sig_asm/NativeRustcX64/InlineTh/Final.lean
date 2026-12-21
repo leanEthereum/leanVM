@@ -70,7 +70,7 @@ theorem getD_finalBlock {T : List UInt8} {p : Nat} (hT : T.length < 136) (hp : p
 /-- **The inlined final absorb**: where `finalCheck` holds of a block's post-state, and the block
 `K` held the `L` bytes `T` then zeros, the state `A` holds `xorBlock` of its bytes and
 `finalBlock T`. -/
-theorem xorFinal [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem xorFinal [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     {oA oK L : Nat} (hA : oA + 200 ≤ sz)
     (hc : finalCheck S.mem r oA oK L = true) {T : List UInt8} (hT : T.length = L) (hL : L < 136)

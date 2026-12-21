@@ -33,7 +33,7 @@ theorem shl4 (x : BitVec 64) : BinOp.apply .shl .W64 x 4#64 = BitVec.ofNat 64 (1
   omega
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem eval_select_count {z n v : Sym} (hz : z.eval env = 0#64) :
     ((Sym.ite (ult n v) z (.bin .sub .W64 n v)).eval env).toNat =
@@ -99,7 +99,7 @@ theorem loadEW {e : Env} {r j : Nat} {x : EW}
     (congrArg (fun x : EW ↦ x.c1.toBitVec) hl).symm,
     (congrArg (fun x : EW ↦ x.c2.toBitVec) hl).symm⟩
 
-theorem St.ew_at_input [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+theorem St.ew_at_input [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
     {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 m : MachineData} {O : BitVec 64 → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} {o : Nat} (h : Pre L rows bl Fm SL m0)
     (hst : St m0 O V D o m) (hO : ∀ q, O q → outs m0 q) {a : BitVec 64} {x : EW}
@@ -107,7 +107,7 @@ theorem St.ew_at_input [Labels] {L : LayoutW} {rows : Array Nat} {bl : List Nati
   rw [← NativeRustcVm.ewOf_of_ewAt hx, ← hst.ew_eq h hO hi]
   exact NativeRustcVm.ewAt_of_mapped (Mapped.keeps hi.1.1.1 hst.fr.kept)
 
-theorem slot_ge8 [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+theorem slot_ge8 [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
     {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
     (h : Pre L rows bl Fm SL m0) {j : Nat} (h8 : 8 ≤ j) (hj : j < F + 8) :
     8 ≤ (off (fb m0) j).toNat := by

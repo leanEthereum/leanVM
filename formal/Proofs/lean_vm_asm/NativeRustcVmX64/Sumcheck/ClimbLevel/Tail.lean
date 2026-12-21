@@ -157,7 +157,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
 
 /-- **A node, from `Ready` to the next head or the end.** -/
 theorem tail_spec (hp : Placed code k)
-    (hhp : Spec (Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
+    (hhp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {st : MachineState} (h : ReadyAt k m0 a s ns i st) :
     Eventually (step1 Host.exe) (fun st' ↦ Fin a s ns m0 st' ∨
       ∃ j ps' s'', i < j ∧ st'.pc = Host.addrOf (k + b2Offset) ∧

@@ -118,7 +118,7 @@ public section
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_regsA [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_regsA [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -133,7 +133,7 @@ theorem body_regsA [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_regsB [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_regsB [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -148,7 +148,7 @@ theorem body_regsB [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_regsC [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_regsC [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -163,7 +163,7 @@ theorem body_regsC [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_slotsA [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_slotsA [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -179,7 +179,7 @@ theorem body_slotsA [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_slotsB [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_slotsB [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -195,7 +195,7 @@ theorem body_slotsB [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_slotsC [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_slotsC [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -211,7 +211,7 @@ theorem body_slotsC [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
 
 set_option linter.unusedSimpArgs false in
 set_option linter.unusedVariables false in
-theorem body_slotsD [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_slotsD [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
@@ -226,7 +226,7 @@ theorem body_slotsD [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
   all_goals body_lane
 
 /-- **The loop body is a round.** -/
-theorem body_lanes [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_lanes [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 488)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)

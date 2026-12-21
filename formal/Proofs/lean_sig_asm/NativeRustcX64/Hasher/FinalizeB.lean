@@ -128,7 +128,7 @@ theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : Finaliz
 
 section
 omit [Host]
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A byte of the state after `b5b`**, from the frame's bytes before it. -/
 theorem b5b_byte {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)

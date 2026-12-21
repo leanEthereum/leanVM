@@ -158,11 +158,11 @@ private theorem finish (hp : Placed code k) (h : Inputs m) {st : MachineState}
 
 /-- The placed cubic row fold satisfies its buffer and frame contracts. -/
 theorem foldRow_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) FoldRowPre FoldRowPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) FoldRowPre FoldRowPost := by
   intro m hm0
   have h := inputs hm0
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have hcode := b0_in_code.trans hp.1 (by simp [b0])
   rw [← List.take_append_drop 8 b0] at hcode
   have hparts := hcode.append

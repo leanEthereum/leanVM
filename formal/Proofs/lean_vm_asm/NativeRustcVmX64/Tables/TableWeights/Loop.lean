@@ -64,7 +64,7 @@ theorem head_step (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s :
     rw [eval_ult, eval_reg]
     change decide ((reg s.data .r10).toNat < (e.load 0 168 8).toNat) = _
     rw [hI.coord, hLen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
-  change s₁.pc = (if (!(SBool.cmp .ult .W64 (.reg .r10) (L 168)).eval e) then Labels.label label_4
+  change s₁.pc = (if (!(SBool.cmp .ult .W64 (.reg .r10) (L 168)).eval e) then Kraken.Labels.label! label_4
     else Host.addrOf (k + b11Offset)) at hpc₁
   rw [hcmp] at hpc₁
   by_cases he : c < (reg m .rcx).toNat
@@ -155,7 +155,7 @@ theorem finish_turn (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s
       decide_eq_true_eq, decide_eq_true_eq]
     omega
   change s'.pc = (if (24#64 + (localEnv m s.data).load 0 200 8 == (localEnv m s.data).load 0 152 8)
-    then Labels.label label_5 else Host.addrOf (k + b10Offset)) at hc
+    then Kraken.Labels.label! label_5 else Host.addrOf (k + b10Offset)) at hc
   rw [hcmp] at hc
   by_cases hn : c + 1 = n m
   · exact .done _ (Or.inr ⟨by simpa [hn, hp.label label_5_at, show label_5Offset = b12Offset from rfl] using hc, hb,

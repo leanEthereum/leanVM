@@ -25,7 +25,7 @@ theorem stack_frame' {s : BitVec 64} {i : Nat} :
   omega
 
 /-- The frame is data memory at the entry. -/
-theorem mapped_frame [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) :
+theorem mapped_frame [Kraken.Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) :
     Mapped m0.dmem (fr m0) 600 := fun i hi => by
   have := hpre.2.2.1.2.2 (672 + i) (by show 672 + i < 1264 + 8; omega)
   rwa [show rspOf m0 - BitVec.ofNat 64 treeFoldStack + BitVec.ofNat 64 (672 + i) =

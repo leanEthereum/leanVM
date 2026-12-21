@@ -50,7 +50,7 @@ theorem bytesOf_eq {d : DataMem} {a : BitVec 64} {bs : List UInt8} {n : Nat}
   exact Hasher.bytesOf_of_bytesAt h
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A narrow store of a zero-extended load** from the frame, written to the frame. -/
 theorem frame_write_tz {r : Run} {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
@@ -62,7 +62,7 @@ theorem frame_write_tz {r : Run} {env : Env} {S : SState} {m' : MachineData} (hm
   have hb : env.base 0 = r.base := by simp [Sym.Env.base, h0]
   exact bytesAt_write_tz hm h0 ho hwn hw32 hw hlen hn (by rw [hb]; exact h)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Two adjacent byte ranges of the frame. -/
 theorem bytesAt_cat' {r : Run} {d : DataMem} {o n : Nat} {p q : List UInt8} (hn : p.length = n)
     (hp : BytesAt d (r.off o) p) (hq : BytesAt d (r.off (o + n)) q) :
@@ -106,12 +106,12 @@ theorem load_word' {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret :
     (by show BytesAt m.dmem (r.base + BitVec.ofNat 64 o) _; exact h)]
   exact ofInt_ofBytes_wordBytes' v
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem regIs_toNat' {m : MachineData} {x : Reg64} {n : Nat} (h : reg m x = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) : (reg m x).toNat = n := by
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem regIs_of_saved' {x : Reg64} (hx : calleeSaved x = true) {m m' : MachineData}
     {v : BitVec 64} (h : Run.RegIs m x v) (hS : Saved m m') : Run.RegIs m' x v := by
   unfold Run.RegIs reg; rw [hS.1 x hx]; exact h
@@ -153,7 +153,7 @@ theorem pc_after' {k j j' : Nat} {ds : List Directive} (h : j + ds.length = j') 
 /-- **A label of the function** is the address of the block it starts. -/
 theorem labelAt' {k : Nat} (hp : Placed Sphincs.WotsLeaf.code k) {b : List Directive} {j : Nat}
     (hb : b.IsInfixAt Sphincs.WotsLeaf.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = Host.addrOf (k + j) := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = Host.addrOf (k + j) := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 

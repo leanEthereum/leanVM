@@ -44,13 +44,13 @@ def KeepC (r : Run) (x E : List UInt8) (i : Nat) (m : MachineData) : Prop :=
 
 /-- The registers the chains keep: RBP `memset`, R12 `memcpy`, R13 the step's hasher's buffer, R15
 `P`'s address. -/
-def Fixed [Labels] (r : Run) (m : MachineData) : Prop :=
-  Run.RegIs m .rbp (Labels.label "memset").toBitVec ∧
-    Run.RegIs m .r12 (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .r13 (r.off 1336) ∧
+def Fixed [Kraken.Labels] (r : Run) (m : MachineData) : Prop :=
+  Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec ∧
+    Run.RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧ Run.RegIs m .r13 (r.off 1336) ∧
     Run.RegIs m .r15 (r.off 180)
 
 /-- A step's registers: RBX the position `j`, the kept ones. -/
-def Regs [Labels] (r : Run) (m : MachineData) (j : Nat) : Prop :=
+def Regs [Kraken.Labels] (r : Run) (m : MachineData) (j : Nat) : Prop :=
   Run.RegIs m .rbx (BitVec.ofNat 64 j) ∧ Fixed r m
 
 /-- The frame's scratch bytes `a .. a + n` the steps' calls change. -/
@@ -86,7 +86,7 @@ theorem bytes_zero (n : Nat) :
   simp [byteOf]
 
 /-- **The bytes of a load** the memory holds. -/
-theorem bytes_load [Labels] {env : Env} {r o n : Nat} {bs : List UInt8} (hl : bs.length = n)
+theorem bytes_load [Kraken.Labels] {env : Env} {r o n : Nat} {bs : List UInt8} (hl : bs.length = n)
     (hn : n ≤ 8) (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) bs) :
     (List.range n).map (byteOf (env.load r o n)) = bs := by
   apply List.ext_getElem (by simp [hl])
@@ -154,7 +154,7 @@ theorem value_at {r : Run} {m : MachineData} (h : r.Inputs m) {i : Nat} (hi : i 
 
 /-! ## Kept -/
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **A fresh symbolic state for the frame**: the registers `k`. -/
 theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {ret : BitVec 64}
@@ -202,17 +202,17 @@ theorem ChainSp.of_block (hpre : r.Pre) {i : Nat} {m m' : MachineData}
       (by rw [NativeRustc.length_wordBytes]; exact hok.2)⟩,
     r.bytesAt_kept hpre hm hwf (by simp [length_be32]) c3 hok.1.1⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem restOK_of_keepOK {S : SState} (h : keepOK S = true) : restOK S = true := by
   simp only [keepOK, Bool.and_eq_true] at h
   exact h.1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem chainOK_of_keepOK {S : SState} (h : keepOK S = true) : chainOK S = true := by
   simp only [keepOK, Bool.and_eq_true] at h
   exact h.2
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frameWrites_of_restOK {S : SState} (h : restOK S = true) : Run.frameWrites S = true := by
   simp only [restOK, Bool.and_eq_true] at h
   exact h.1.1.1.1.1.1

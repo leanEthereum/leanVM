@@ -255,7 +255,7 @@ theorem call (h : Fr m0 F N slots keep outs m) {m' : MachineData} {N' : Nat}
 
 end Fr
 /-- **A block without writes** that keeps SP and the kept registers' symbolic values. -/
-theorem Fr.ofBlock [Labels] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
+theorem Fr.ofBlock [Kraken.Labels] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} {m m' : MachineData} {env : Env}
     {S S' : SState} (h : Fr m0 F N slots keep outs m) (hm : Match env S m) (hm' : Match env S' m')
     (hwf : env.WF) (hd : m.dmem = env.mem0) (hmem : S'.mem = []) (hsp : S'.sp = S.sp)
@@ -278,7 +278,7 @@ the outputs. -/
 
 /-- **A block with writes** in the frame (not the slots) and in the outputs, region 0 the
 frame, keeping SP and the kept registers' symbolic values. -/
-theorem Fr.ofBlockW [Labels] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
+theorem Fr.ofBlockW [Kraken.Labels] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     {keep : List XReg} {outs : BitVec 64 → Prop} {m m' : MachineData} {env : Env}
     {S S' : SState} (h : Fr m0 F N slots keep outs m) (hm : Match env S m) (hm' : Match env S' m')
     (hwf : env.WF) (hd : m.dmem = env.mem0) (hsp : S'.sp = S.sp)
@@ -333,10 +333,10 @@ theorem Fr.leaf [Host] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg
     {R : MachineState → Prop} (h : Fr m0 F N slots keep outs st.data)
     (hN : N ≤ m0.regs.SP.toNat) (hle : F + N' ≤ N) (hkeep : ∀ r ∈ keep, calleeSaved r = true)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q)
-    (hspec : Spec (Labels.label l) P Q)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨
       outs q) ∧ Saved m m')
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (cont : ∀ m2, Fr m0 F N slots keep outs m2 → Q st.data m2 →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
@@ -407,8 +407,8 @@ theorem Fr.leafAt [Host] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XR
     {R : MachineState → Prop} (h : Fr m0 F N slots keep outs st.data)
     (hN : N ≤ m0.regs.SP.toNat) (hle : F + N' ≤ N) (hkeep : ∀ r ∈ keep, calleeSaved r = true)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q)
-    (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data N') N' q ∨ outs q) ∧ Saved st.data m')
     (cont : ∀ m2, Fr m0 F N slots keep outs m2 → Q st.data m2 →
@@ -429,8 +429,8 @@ theorem Fr.leafIn [Host] {m0 : MachineData} {F N : Nat} {slots : List (Nat × XR
     (hN : N ≤ m0.regs.SP.toNat) (hle : F + N' ≤ N) (hlo : lo + n ≤ F)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F ∧ (p.1 + 8 ≤ lo ∨ lo + n ≤ p.1))
-    (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q) (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q) (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data N') N' q ∨ InRange (base m0 F + BitVec.ofNat 64 lo) n q ∨
         outs q) ∧ Saved st.data m')
@@ -462,7 +462,7 @@ theorem slotsOk_iff {S : SState} {slots : List (Nat × XReg)} (h : slotsOk S slo
   exact h p hp i hi
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **After the prologue**: a block from the entry `m0`, region 0 the `F` bytes below SP, whose
 writes are the slots' and in region 0 (`slotsOk`), keeping SP at region 0's base and the

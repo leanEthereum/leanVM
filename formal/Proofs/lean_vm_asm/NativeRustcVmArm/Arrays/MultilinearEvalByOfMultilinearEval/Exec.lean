@@ -87,7 +87,7 @@ public section
   ((exec ds s).map Prod.snd).getD .fall
 
 theorem jumpEntry [Host] {k : Nat} (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel =
+    Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel =
       Host.addrOf (k + b0Offset) := hp.label (j := entryOffset) entry_at
 
 theorem prepIn (j : Fin 5) : (prepCode j).IsInfixAt code (prepOff j) := by

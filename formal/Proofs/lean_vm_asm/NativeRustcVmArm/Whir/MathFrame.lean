@@ -120,7 +120,7 @@ theorem bytesOf_take (d : DataMem) (a : BitVec 64) {j n : Nat} (h : j ≤ n) :
   simp [NativeRustcArm.bytesOf, ← List.map_take, List.take_range, Nat.min_eq_left h]
 
 /-- A one-region environment: register `r` points `o` bytes into the region. -/
-theorem match_one [Labels] {st : MachineData} {a : BitVec 64} {n : Nat} {r : XReg} {o : Int}
+theorem match_one [Kraken.Labels] {st : MachineData} {a : BitVec 64} {n : Nat} {r : XReg} {o : Int}
     (h : (st.regs.getXReg r).toBitVec = a + BitVec.ofInt 64 o) :
     Match (Env.ofMachine st [(a, n)]) (init [(n, false)] .sp [(r, .ptr 0 o)]) st :=
   match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl ⟨h, trivial⟩ trivial trivial
@@ -148,13 +148,13 @@ theorem ofInt_ofBytes_byteOf (x : BitVec 64) :
   omega
 
 /-- **A slot read back** is the entry's register. -/
-theorem slot_load [Labels] {env : Env} {m0 : MachineData} {slots : List (Nat × XReg)} {r : Nat}
+theorem slot_load [Kraken.Labels] {env : Env} {m0 : MachineData} {slots : List (Nat × XReg)} {r : Nat}
     (h : SlotsAt env.mem0 (env.base r) m0 slots) {o : Nat} {x : XReg} (hp : (o, x) ∈ slots) :
     env.load r o 8 = (m0.regs.getXReg x).toBitVec := by
   rw [Env.load_of_bytesAt (by simp) (h _ hp), ofInt_ofBytes_byteOf]
 
 /-- **The prologue's writes** fill the slots. -/
-theorem slotsAt_of_writes [Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem slotsAt_of_writes [Kraken.Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)}
     {S : SState} {fb : BitVec 64} {F : Nat} {slots : List (Nat × XReg)}
     (hm : Match (Env.ofMachine m0 ((fb, F) :: rs)) S m)
     (hw : ∀ p ∈ slots, p.1 + 8 ≤ F ∧ ∀ i < 8, findWrite 0 (p.1 + i) S.mem = some (.reg p.2, i)) :
@@ -216,7 +216,7 @@ theorem load_word {env : Env} {r off : Nat} {v : UInt64}
   rw [Env.load_of_bytesAt (NativeRustcVm.length_wordBytes v) h, ofInt_ofBytes_wordBytes]
 
 /-- **A word a block wrote**: an 8-byte write of `v` at offset `o` of region `r`. -/
-theorem Match.wordAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.wordAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
@@ -415,7 +415,7 @@ theorem mem_freeRegs {slots : List (Nat × XReg)} {r : XReg} (hr : calleeSaved r
   exact hn (XReg.eq_of_beq hb ▸ hx)
 
 /-- Where every write of a block is in region `r`, memory changes only there. -/
-theorem same_region [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem same_region [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hall : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ sz) :
     SameOutside env.mem0 m.dmem (InRange b sz) := by
@@ -428,7 +428,7 @@ theorem same_region [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Ma
 
 /-- Where every write of a block is in the first `len` bytes of region `r`, memory changes only
 there. -/
-theorem same_region_le [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem same_region_le [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz len : Nat} (hb : env.regions[r]? = some (b, sz))
     (hlen : len ≤ sz) (hall : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ len) :
     SameOutside env.mem0 m.dmem (InRange b len) := by
@@ -517,7 +517,7 @@ theorem Frame.call (hb : Frame m0 F S slots outs st) (hS : StackOk m0 S) (hle : 
 
 /-- **A block** keeps a body: it keeps the free callee-saved registers and SP, and writes into
 region `r` only, a range among the outputs and the stack, apart from the slots. -/
-theorem Frame.of_block [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
+theorem Frame.of_block [Kraken.Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsRegs S₀ S₁ (freeRegs slots) = true) {r : Nat} {a : BitVec 64} {n len : Nat}
     (hr : env.regions[r]? = some (a, n)) (hlen : len ≤ n)
@@ -536,7 +536,7 @@ theorem Frame.of_block [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 
   exact Match.reg_eq hm₀ hm hv (he.trans hv)
 
 /-- **A block without writes** keeps a body. -/
-theorem Frame.of_regs [Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
+theorem Frame.of_regs [Kraken.Labels] {env : Env} {S₀ S₁ : SState} (hb : Frame m0 F S slots outs st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsRegs S₀ S₁ (freeRegs slots) = true) (hmem : S₁.mem = []) :
     Frame m0 F S slots outs st' := by
@@ -602,7 +602,7 @@ theorem not_inRange_slot (hS : StackOk m0 S) (hF : F ≤ S) {o n q i : Nat} (hle
 
 /-- **The entry block**: from the entry, with the frame as region 0 of the environment, the
 prologue's writes in the frame and the other callee-saved registers untouched make a body. -/
-theorem Frame.of_entry [Labels] {rs : List (BitVec 64 × Nat)} {S' : SState} (hS : StackOk m0 S)
+theorem Frame.of_entry [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S' : SState} (hS : StackOk m0 S)
     (hF : F ≤ S) (hwf : (Env.ofMachine m0 ((m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F) :: rs)).WF)
     (hm : Match (Env.ofMachine m0 ((m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F) :: rs)) S' st)
     (hsp : S'.sp = .ptr 0 0)
@@ -687,7 +687,7 @@ theorem Frame.bytes_call_out (hb : Frame m0 F S slots outs st) (hS : StackOk m0 
 
 /-- **The epilogue**: run from a body with the frame as region 0, it restores the entry's
 callee-saved registers, X30 and SP, and keeps the mapped bytes. -/
-theorem Frame.ret [Labels] {rs : List (BitVec 64 × Nat)} {S₁ : SState}
+theorem Frame.ret [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S₁ : SState}
     (hb : Frame m0 F S slots outs st)
     (hm : Match (Env.ofMachine st ((m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F) :: rs)) S₁ st')
     (hwf : (Env.ofMachine st ((m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F) :: rs)).WF)
@@ -765,7 +765,7 @@ theorem Readable.mono {m : MachineData} {a : BitVec 64} {N n : Nat} (h : Readabl
   ⟨fun i hi ↦ h.1 i (by omega), NativeRustcVm.NoWrap.mono h.2 hle⟩
 
 /-- **Bytes a block kept**: in region `r`, a range no write of the block touches. -/
-theorem Match.keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem Match.keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     {o len : Nat} (hle : o + len ≤ sz)
     (hall : ∀ w ∈ S.mem, w.r = r ∧ (w.off + w.n ≤ o ∨ o + len ≤ w.off)) :

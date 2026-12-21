@@ -103,7 +103,7 @@ def R (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) (s 
   (tableTerms (fpw m0) (ptw m0) (tableRows heights forms (wts m0))).run s
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `TABLES`' address. -/
 def T : BitVec 64 := rodataAddr .tables
@@ -152,7 +152,7 @@ namespace Pre
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData} (h : TableTermsPre a s heights forms m0)
 include h
 

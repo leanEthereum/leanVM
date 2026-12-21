@@ -98,7 +98,7 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
   have e3 (r : Reg64) (hr : (after b13 body).reg r = some (.reg r)) : reg st3.data r = reg st2.data r :=
     hm3.regs _ _ (after_eq run_b13 ▸ hr)
   have ck (p : BitVec 64) (hw : WordAt st2.data.dmem (atF m 16) (UInt64.ofBitVec p)) :
-      st3.pc = (if p == 0 then Labels.label label_12 else Host.addrOf (k + b14Offset)) := by
+      st3.pc = (if p == 0 then Kraken.Labels.label! label_12 else Host.addrOf (k + b14Offset)) := by
     have hload : env2.load 0 16 8 = p := load_of_wordAt (env := env2) (r := 0) (o := 16) hw
     simp only [PcOk, Nat.add_assoc, b13_next] at pc3
     rw [show (SBool.cmp .eq .W64 (.load 0 16 8) (.lit 0)).eval env2 = (p == 0) from by
@@ -134,7 +134,7 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
 
 /-- The suffix authenticates the queries and tests the returned rows tag. -/
 theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s Q, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
     {t : TState} {st : MachineState} (pc : st.pc = Host.addrOf (k + b12Offset))
     (h : AfterSqueeze a s level w alphas m ood v qs lam t st.data)

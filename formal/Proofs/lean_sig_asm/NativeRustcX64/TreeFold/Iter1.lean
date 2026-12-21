@@ -25,7 +25,7 @@ variable [Host] {k : Nat}
 /-- **The loop head and `memset`**: from `Inv m0 z z cur` at `b1`, the address, the children and a
 zeroed hasher at `b2`, `Inv m0 z (z + 1) cur`. -/
 theorem b1_spec (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur : List UInt8}
     (hz : z < nOf m0) (hinv : Inv m0 z z cur m) :
     Eventually (step1 Host.exe)
@@ -68,7 +68,7 @@ theorem b1_spec (hp : Placed code k)
       (vars := fun _ => 0) (ret := (Host.addrOf (k + b1Offset + b1.length)).toBitVec)
       (ro := [1, 2]) (sregions := [600, 20, 8])
       (known := [(.rsp, .ptr 0 8), (.rbp, .ptr 0 200), (.r14, .ptr 0 108), (.r15, .ptr 1 0)])
-      (labels := []) (bounds := []) (aliases := [(.gotSlot "memset", 2, 0)])
+      (labels := []) (bounds := []) (aliases := [(.label "memset@GOTPCREL", 2, 0)])
       ⟨rfl, rfl, rfl, trivial⟩ ⟨hinv.rsp, hinv.rbp, hinv.r14, hinv.r15.trans (BitVec.add_zero _).symm,
         trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
     refine h0.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "memset") ?_

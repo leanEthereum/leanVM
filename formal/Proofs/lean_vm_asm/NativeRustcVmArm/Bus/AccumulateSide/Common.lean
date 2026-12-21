@@ -58,7 +58,7 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
 
 /-- Every input byte is retained across the body and epilogue. This does not require the input
 regions to be disjoint from one another. -/
-theorem Pre.input_kept [Labels] {L : LayoutW} {rows : Array Nat}
+theorem Pre.input_kept [Kraken.Labels] {L : LayoutW} {rows : Array Nat}
     {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
     {m m' : MachineData} (h : Pre L rows bl Fm SL m)
     (hs : SameOutside m.dmem m'.dmem
@@ -110,7 +110,7 @@ theorem ee_eq : eqEvalFnStack = 736 := by decide
 /-! ## Descriptions -/
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
+variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
   {m : MachineData}
 
 theorem Holds.reg (h : Holds rs V D m) {r : XReg} {i : Nat} (hp : (Sym.reg r, i) ∈ D) :
@@ -154,7 +154,7 @@ end
 /-! ## `eq_above`'s head -/
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 /-- `subs; csel lo`: the saturating difference. -/
 theorem ev_satSub (a b : Sym) :

@@ -31,9 +31,9 @@ theorem wordBytes_take4 (x : UInt64) :
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A word's low four bytes, loaded**: the word modulo `2 ^ 32`. -/
 theorem load_low4 {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {x : UInt64}
     (h : BytesAt m.dmem (r.off o) ((wordBytes x).take 4)) :

@@ -63,7 +63,7 @@ public section
 variable {m0 : MachineData} [Host] {k : Nat}
 
 omit [Host] in
-theorem envS_vars [Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
+theorem envS_vars [Kraken.Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {m : MachineData} {ret : BitVec 64} : (envS m0 m F rs vals ret).vars = vals := rfl
 
 /-- **A position** (`b9`, `b10`): its weight added, back at `b9` or out at `b11`. -/

@@ -34,7 +34,7 @@ public section
 variable {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVec 64}
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The four words used by the hash are mapped in the row descriptor. -/
 theorem Geo.rowsWF (g : Geo a rows m0 P) {d : MachineData} {ret : BitVec 64} (h : Cm m0 8 d) :
@@ -77,10 +77,10 @@ variable [Host] {c0 : Nat}
 
 /-- The prologue zeros all 25 lanes, then reads the width and row dimensions. -/
 theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
     Eventually (step1 Host.exe) (fun st ↦
       st.pc = Host.addrOf (c0 + if nbk rows = 0 then b2Offset else b4Offset) ∧
-      Dimensions rows m0 st.data) ⟨m0, Labels.label entryLabel⟩ := by
+      Dimensions rows m0 st.data) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   let ret := (Host.addrOf (c0 + b0Offset + b0.length)).toBitVec
   let env := frameEnv m0 m0 336 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret
   have hg := g.got.1 "memset" (by simp)

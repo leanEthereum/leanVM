@@ -11,7 +11,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -30,7 +30,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 
 private theorem prepare_squeeze (h : Parts a s layout target coefficients point slices cs z value m0)
     (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j) (hne : b ≠ [])
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hc : CB a s cs m0 st.data)
     (hrun : exec b regS = exec b3 regS) {R : MachineState → Prop}
@@ -72,7 +72,7 @@ private theorem ready_of {st st' : MachineData} (hc : CB a s cs m0 st)
 /-- With column claims, the count checks enclose the challenge call. -/
 theorem sample_b20 (h : Parts a s layout target coefficients point slices cs z value m0)
     (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b20Offset))
     (hA : AtB20 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b23Offset) → AtB23 a s layout cs m0 st'.data →
@@ -117,7 +117,7 @@ theorem sample_b20 (h : Parts a s layout target coefficients point slices cs z v
 /-- With no column claims, the challenge is sampled and the batch count is two. -/
 theorem sample_b3 (h : Parts a s layout target coefficients point slices cs z value m0)
     (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hc : CB a s cs m0 st.data) (hz : cs.size = 0) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b23Offset) → AtB23 a s layout cs m0 st'.data →

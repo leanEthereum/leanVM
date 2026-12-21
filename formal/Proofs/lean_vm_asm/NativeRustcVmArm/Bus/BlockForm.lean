@@ -19,8 +19,8 @@ set_option linter.concreteInstances false
 public section
 variable [Host] {k : Nat}
 
-abbrev FormTerms := Spec (Labels.label NativeRustcVmArm.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost
-abbrev AddScaled := ∀ f o, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
+abbrev FormTerms := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost
+abbrev AddScaled := ∀ f o, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
   (FormBufAddScaledPre f o) (FormBufAddScaledPost f o)
 
 private abbrev Advance (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) :=
@@ -202,7 +202,7 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
 
 /-- The placed ARM `block_form` implements its callable contract. -/
 theorem blockForm_spec (hp : Placed code k) (hmc : Copy) (hft : FormTerms) (hadd : AddScaled) :
-    Spec (Labels.label entryLabel) BlockFormPre BlockFormPost := by
+    Spec (Kraken.Labels.label! entryLabel) BlockFormPre BlockFormPost := by
   intro m hpre
   refine start hp hmc hpre fun st hpc hi ↦ ?_
   refine Sym.loop (fun n st' ↦ st'.pc = Host.addrOf (k + b9Offset) ∧ ∃ j, (tsp m).len - j = n ∧

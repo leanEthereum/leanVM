@@ -36,7 +36,7 @@ abbrev stop (rows : RowsW) (k : Nat) : Nat := rows.bytes.length - k * (8 * rows.
 /-- The whole blocks. -/
 abbrev nbk (rows : RowsW) : Nat := 8 * wid rows / 136
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The slots** of the whole blocks' path. -/
 structure Sl (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (d : Mem 64) : Prop where
@@ -92,7 +92,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVec 64}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVec 64}
 
 /-! ## The row -/
 
@@ -106,7 +106,7 @@ theorem Geo.len_le (g : Geo a rows m0 P) : rows.bytes.length ≤ 115712 := by
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 this) g.hsz
     _ = 115712 := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The word the code reads**: zero below the zeros or past the width. -/
 theorem wv_zero {k i : Nat} (h : i < rows.zeros ∨ wid rows ≤ i) : wv rows k i = 0 := by
   rcases h with h | h
@@ -148,18 +148,18 @@ theorem Geo.rowW (g : Geo a rows m0 P) {d : MachineData} {o : Nat} (hc : Cm m0 o
 
 /-! ## Arithmetic -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sub8 {x z : Nat} (h : z ≤ x) (hx : x < 2 ^ 64) :
     BitVec.ofNat 64 x - BitVec.ofNat 64 z = BitVec.ofNat 64 (x - z) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem add_lit (x : BitVec 64) (n : Nat) :
     BinOp.apply .add .W64 x (BitVec.ofNat 64 n) = x + BitVec.ofNat 64 n := add64 _ _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The row's word address, as `b24` computes it. -/
 theorem rowAddrA (P : BitVec 64) (s z b c : Nat) (h : z ≤ 17 * b + c) :
     P + BitVec.ofNat 64 s - BitVec.ofNat 64 (8 * z) + BitVec.ofNat 64 (136 * b) +
@@ -174,7 +174,7 @@ theorem rowAddrA (P : BitVec 64) (s z b c : Nat) (h : z ≤ 17 * b + c) :
   simp only [off, BitVec.ofNat_add, BitVec.ofNat_mul, show (8#64 : BitVec 64) = 8 from rfl, show (136#64 : BitVec 64) = 136 from rfl]
   linear_combination (8 : BitVec 64) * h'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The row's word address, as `b37` computes it. -/
 theorem rowAddrB (P : BitVec 64) (s z n c : Nat) (h : z ≤ 17 * n + c) :
     P + BitVec.ofNat 64 s + (BitVec.ofNat 64 (136 * n + 8 * c) - BitVec.ofNat 64 (8 * z)) =
@@ -189,14 +189,14 @@ theorem rowAddrB (P : BitVec 64) (s z n c : Nat) (h : z ≤ 17 * n + c) :
   simp only [off, BitVec.ofNat_add, BitVec.ofNat_mul, show (8#64 : BitVec 64) = 8 from rfl, show (136#64 : BitVec 64) = 136 from rfl]
   linear_combination (8 : BitVec 64) * h'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `8 (i - zeros)`, as the loops keep it. -/
 theorem off8 {n c z : Nat} (h : z ≤ 17 * n + c) (hn : 136 * n + 8 * c < 2 ^ 64) :
     BitVec.ofNat 64 (136 * n + 8 * c) - BitVec.ofNat 64 (8 * z) =
       BitVec.ofNat 64 (8 * (17 * n + c - z)) := by
   rw [sub8 (by omega) hn]; congr 1; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem step8 (n c z : Nat) :
     BitVec.ofNat 64 8 + (BitVec.ofNat 64 (136 * n + 8 * c) - BitVec.ofNat 64 (8 * z)) =
       BitVec.ofNat 64 (136 * n + 8 * (c + 1)) - BitVec.ofNat 64 (8 * z) := by
@@ -205,7 +205,7 @@ theorem step8 (n c z : Nat) :
 
 /-! ## Slots -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The slots kept** where their bytes are. -/
 theorem Sl.keep {d d' : Mem 64} (h : Sl rows m0 P d)
     (hk : ∀ j, 15 ≤ j → j < 88 → d'.get? (off (fb m0) j) = d.get? (off (fb m0) j)) :
@@ -220,7 +220,7 @@ theorem Sl.keep {d d' : Mem 64} (h : Sl rows m0 P d)
 
 /-! ## Blocks in the body -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bodyS_some : ∀ r ∈ allRegs, (bodyS.reg r).isSome := by decide
 
 /-- The frame's environment, in the body. -/
@@ -246,19 +246,19 @@ theorem blkB (g : Geo a rows m0 P) {d d' : MachineData} {S : SState} {rs : List 
     keepR (hc.match0 vars ret) hm hok.2.2 bodyS_some⟩
   rw [show d'.dmem = d.dmem from hd]; exact hc.so
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A conditional exit's target, its condition evaluated. -/
-theorem pcc [Labels] {env : Env} {cnd : SBool} {l : Label} {next : Int64} {st : MachineState}
+theorem pcc [Kraken.Labels] {env : Env} {cnd : SBool} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond cnd l) next st) {b : Bool} (hb : cnd.eval env = b) :
-    st.pc = if b then Labels.label l else next := by
+    st.pc = if b then Kraken.Labels.label! l else next := by
   simp only [PcOk] at h
   rw [h, hb]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem laneS_some (x : Sym) : ∀ r ∈ allRegs, ((laneS x).reg r).isSome := by
   intro r hr; cases r <;> rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wordS_some (x : Sym) : ∀ r ∈ allRegs, ((wordS x).reg r).isSome := by
   intro r hr; cases r <;> rfl
 

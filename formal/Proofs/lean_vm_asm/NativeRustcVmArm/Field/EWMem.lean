@@ -26,7 +26,7 @@ theorem load_word {env : Env} {r o : Nat} {w : UInt64}
   rw [Env.load_of_bytesAt (by simp) h, ofInt_ofBytes_byteOf']
 
 /-- Read back a word stored by the block. -/
-theorem wordAt_write [Labels] {env : Env} {S : SState} {m : MachineData} {r o n : Nat}
+theorem wordAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} {r o n : Nat}
     {a : BitVec 64} {v : Sym} (hm : Match env S m) (hr : env.regions[r]? = some (a, n))
     (hn : o + 8 ≤ n) (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
     WordAt m.dmem (a + BitVec.ofNat 64 o) (UInt64.ofBitVec (v.eval env)) := by
@@ -98,7 +98,7 @@ theorem dataEnv_wf {m0 m : MachineData} {a : BitVec 64} {n F N : Nat}
   exact .cons (by simpa using ha) (.cons (by simp) .nil)
 
 /-- Run a block with its stack frame and one pointer register. -/
-theorem match_data [Labels] {m0 m : MachineData} {a : BitVec 64} {n F N : Nat} {o : Int}
+theorem match_data [Kraken.Labels] {m0 m : MachineData} {a : BitVec 64} {n F N : Nat} {o : Int}
     {r : XReg} (g : Geo m0 F N)
     (hsp : m.regs.SP.toBitVec = stackBelow m0 F + BitVec.ofInt 64 o)
     (hr : (m.regs.getXReg r).toBitVec = a) :
@@ -128,7 +128,7 @@ theorem written_stack {m0 : MachineData} {F N : Nat} (g : Geo m0 F N)
   omega
 
 /-- Convert a register equality from a block to words, without expanding the whole summary. -/
-theorem reg_word [Labels] {env : Env} {S : SState} {m : MachineData} {r : XReg} {v : Sym}
+theorem reg_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} {r : XReg} {v : Sym}
     (hm : Match env S m) (hr : S.reg r = some v) :
     m.regs.getXReg r = UInt64.ofBitVec (v.eval env) :=
   UInt64.toBitVec_inj.mp ((hm.regs r v hr).trans (UInt64.toBitVec_ofBitVec _).symm)

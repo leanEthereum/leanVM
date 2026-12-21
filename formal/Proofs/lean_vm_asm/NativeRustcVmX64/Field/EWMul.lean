@@ -42,13 +42,13 @@ private theorem savedLoad {E : Env} {o : Nat} {w : BitVec 64}
   have hv : WordAt E.mem0 (E.base 0 + BitVec.ofNat 64 o) (.ofBitVec w) := by rwa [hb, hd]
   exact (loadWord hv).trans (UInt64.toBitVec_ofBitVec w)
 
-private theorem spill [Labels] {E : Env} {S : SState} (h : Match E S m) {o : Nat} {v : Sym}
+private theorem spill [Kraken.Labels] {E : Env} {S : SState} (h : Match E S m) {o : Nat} {v : Sym}
     {w : BitVec 64} (hb : E.regions[0]? = some (stackBelow m0 128, 136)) (ho : o + 8 ≤ 136)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) (hv : v.eval E = w) :
     Spill m0 m o w :=
   storeWord h hb ho hw (hv.trans (UInt64.toBitVec_ofBitVec w).symm)
 
-private theorem Spills.block [Labels] {E : Env} {S : SState} (h : Match E S m')
+private theorem Spills.block [Kraken.Labels] {E : Env} {S : SState} (h : Match E S m')
     (hb : E.regions[0]? = some (stackBelow m0 128, 136)) (hd : E.mem0 = m.dmem)
     {xs : List (Nat × BitVec 64)} (hxs : Spills m0 m xs)
     (hkeep : ∀ o ∈ xs.map Prod.fst, o + 8 ≤ 136 ∧ ∀ i < 8, findWrite 0 (o + i) S.mem = none) :
@@ -95,7 +95,7 @@ private theorem high63 (a b : BitVec 64) : (clmul a b).2 >>> 63 = 0#64 := by
   rw [← BitVec.shiftRight_add, BitVec.ushiftRight_eq_zero (by decide : 64 ≤ 1 + 63)]
   rfl
 
-private theorem eval_reduceShort [Labels] (E : Env) (lo hi : Sym) (h : hi.eval E >>> 63 = 0#64) :
+private theorem eval_reduceShort [Kraken.Labels] (E : Env) (lo hi : Sym) (h : hi.eval E >>> 63 = 0#64) :
     (reduceShort lo hi).eval E = reduce (lo.eval E) (hi.eval E) := by
   simp only [reduceShort, xorS, Sym.eval, Lin.xor_apply, eval_shrS E _ (show 61 < 64 by decide),
     eval_shrS E _ (show 60 < 64 by decide), eval_shlS E _ (show 1 < 64 by decide),
@@ -139,7 +139,7 @@ private theorem collectedProduct (a b : EW) :
 
 variable [Host]
 
-private theorem callClmul (hc : Spec (Labels.label NativeRustcVmX64.Vm.Clmul.entryLabel) ClmulPre ClmulPost)
+private theorem callClmul (hc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Clmul.entryLabel) ClmulPre ClmulPost)
     (g : Geo m0 128 ewMulStack) {st : MachineState} (hf : Frame m0 st.data 0)
     {E : Env} {next : Int64} (hpc : PcOk E (.call NativeRustcVmX64.Vm.Clmul.entryLabel) next st)
     {x y : BitVec 64} (hx : reg st.data .rdi = x) (hy : reg st.data .rsi = y)
@@ -156,8 +156,8 @@ private theorem callClmul (hc : Spec (Labels.label NativeRustcVmX64.Vm.Clmul.ent
 
 /-- **`EW::mul` writes the exact cubic field product.** -/
 theorem ewMul_spec (hp : Placed code k)
-    (hc : Spec (Labels.label NativeRustcVmX64.Vm.Clmul.entryLabel) ClmulPre ClmulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost := by
+    (hc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Clmul.entryLabel) ClmulPre ClmulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost := by
   intro m0 ⟨hS, ho, ha, hb'⟩
   let out := reg m0 .rdi
   let pa := reg m0 .rsi
@@ -171,7 +171,7 @@ theorem ewMul_spec (hp : Placed code k)
   let e2 := clmul (a.c0.toBitVec ^^^ a.c2.toBitVec) (b.c0.toBitVec ^^^ b.c2.toBitVec)
   let e3 := clmul (a.c1.toBitVec ^^^ a.c2.toBitVec) (b.c1.toBitVec ^^^ b.c2.toBitVec)
   have g : Geo m0 128 ewMulStack := ⟨hS, by decide, by decide⟩
-  rw [show Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   let E0 := ptrEnv m0 m0 128 [(pa, 24), (pb, 24)] [1, 2] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have w0 : E0.WFRo := ptr_wf_two g (fun _ h ↦ h) ha hb'

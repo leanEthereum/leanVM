@@ -30,7 +30,7 @@ theorem toNat_add_small {x y : BitVec 64} (h : x.toNat + y.toNat < 2 ^ 64) :
     (x + y).toNat = x.toNat + y.toNat := by
   rw [BitVec.toNat_add]; exact Nat.mod_eq_of_lt h
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem eval_add64 (x y : Sym) : (Sym.bin .add .W64 x y).eval env = x.eval env + y.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -179,12 +179,12 @@ theorem eval_shl_lit' (x : Sym) {j : Nat} (hj : j < 64) :
     show j < 2 ^ 8; omega)]
   exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 6) (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem shl4_toNat' (x : BitVec 64) (h : x.toNat < 2 ^ 60) : (x <<< 4).toNat = 16 * x.toNat := by
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `movl %ebp, %edx; andl $254, %edx`: the count rounded down to even, for a count up to `160`. -/
 theorem and254 : ∀ n < 161,
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 254)).toNat =

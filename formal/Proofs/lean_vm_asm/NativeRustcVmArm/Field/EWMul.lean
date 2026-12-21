@@ -48,7 +48,7 @@ private theorem word_keep_write {m0 m m' : MachineData} {o o' : Nat} {w : BitVec
   rw [add_ofNat_toNat (by omega), add_ofNat_toNat (by omega)]
   omega
 
-private theorem wb [Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState} {o : Nat}
+private theorem wb [Kraken.Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState} {o : Nat}
     (hm : Match (dataEnv m0 m 128 p 24) s m') (ho : o + 8 ≤ 128)
     (hw : ∀ i < 8, findWrite 0 (o + i) s.mem = some (.reg .X0, i)) :
     Spill m0 m' o (lane m .X0) := by
@@ -56,23 +56,23 @@ private theorem wb [Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState}
   change WordAt m'.dmem (stackBelow m0 128 + BitVec.ofNat 64 o) (UInt64.ofBitVec (lane m .X0)) at h
   exact h
 
-private theorem loaded [Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState}
+private theorem loaded [Kraken.Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState}
     {o : Nat} {r : XReg} {w : UInt64} (hm : Match (dataEnv m0 m 128 p 24) s m')
     (hs : s.reg r = some (.load 1 o 8)) (hp : WordAt m.dmem (p + BitVec.ofNat 64 o) w) :
     lane m' r = w.toBitVec := (hm.regs r _ hs).trans (load_word hp)
 
-private theorem copied [Labels] {s : SState} {m m' : MachineData}
+private theorem copied [Kraken.Labels] {s : SState} {m m' : MachineData}
     {regions : List (BitVec 64 × Nat)} {r r' : XReg}
     (hm : Match (Env.ofMachine m regions) s m') (hr : s.reg r = some (.reg r')) :
     lane m' r = lane m r' := hm.regs r _ hr
 
-private theorem pointer [Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState} {r : XReg}
+private theorem pointer [Kraken.Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState} {r : XReg}
     (hm : Match (dataEnv m0 m 128 p 24) s m') (h : s.reg r = some (.ptr 1 0)) : lane m' r = p := by
   have hr := hm.regs r _ h
   change lane m' r = p + 0#64 at hr
   rwa [BitVec.add_zero] at hr
 
-private theorem mixed [Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState} {r r₁ r₂ : XReg}
+private theorem mixed [Kraken.Labels] {m0 m m' : MachineData} {p : BitVec 64} {s : SState} {r r₁ r₂ : XReg}
     (hm : Match (dataEnv m0 m 128 p 24) s m')
     (h : s.reg r = some (.bin .eor .W64 (.reg r₁) (.reg r₂))) :
     lane m' r = lane m r₁ ^^^ lane m r₂ := (hm.regs r _ h).trans (eor_apply _ _)
@@ -89,7 +89,7 @@ private theorem splitBlock {b : List Directive} {i n : Nat}
   rw [← List.take_append_drop n b] at h
   simpa only [hn] using h.append
 
-private abbrev ClmulSpec := Spec (Labels.label NativeRustcVmArm.Vm.Clmul.entryLabel) ClmulPre ClmulPost
+private abbrev ClmulSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Clmul.entryLabel) ClmulPre ClmulPost
 
 private theorem mul_call {m0 m1 : MachineData} {env : Env} {next : Int64} {st : MachineState}
     (g : Geometry m0) (hF : Frame m0 m1 st.data)
@@ -201,8 +201,8 @@ private theorem mixed_products (hp : Placed code k) (hc : ClmulSpec)
 
 /-- `EW::mul` reads both cubic operands and returns their model product through X0. -/
 public theorem ewMul_spec (hp : Placed code k)
-    (hc : Spec (Labels.label NativeRustcVmArm.Vm.Clmul.entryLabel) ClmulPre ClmulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost := by
+    (hc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Clmul.entryLabel) ClmulPre ClmulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost := by
   intro m0 hpre
   obtain ⟨hok, hrOut, hoOut, hrA, hoA, hrB, hoB⟩ := hpre
   have g : Geometry m0 := ⟨hok, rfl, by decide⟩
@@ -215,7 +215,7 @@ public theorem ewMul_spec (hp : Placed code k)
   have hB0 := splitBlock (hb hp b0_in_code (by decide)) (n := 9) (by decide)
   have hB1 := splitBlock (hb hp b1_in_code (by decide)) (n := 1) (by decide)
   have hB2 := splitBlock (hb hp b2_in_code (by decide)) (n := 1) (by decide)
-  rw [show Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine prologue_data (used := used) (slots := savedSlots) (r := .X1) g hrA hApartA rfl hB0.1
     run_b0a rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) fun st0 hm0 pc0 f0 sl0 => ?_

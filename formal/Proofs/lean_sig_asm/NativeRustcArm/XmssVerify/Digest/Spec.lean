@@ -186,7 +186,7 @@ theorem digest_spec : DigestSpec := by
     have := BytesAt.cat h1 h2 (by simp)
     rwa [slice_append _ (a := 0) (b := 8) (c := 8) (d := 8) (e := 16) rfl rfl] at this
   have hA₃ := kept hpre hm₃ hwf₃ rfl (n := 8) (by simp) (by decide) hA₂ rfl
-  have hX9₃ : Run.RegIs m₃ .X9 (Labels.label framedContextLabel).toBitVec := hm₃.regs .X9 _ rfl
+  have hX9₃ : Run.RegIs m₃ .X9 (Kraken.Labels.label! framedContextLabel).toBitVec := hm₃.regs .X9 _ rfl
   have h1₃ : Run.RegIs m₃ .X1 (r.off 4456) := regIs_ptr' hm₃ 4456 rfl
   have h2₃ : Run.RegIs m₃ .X2 (BitVec.ofNat 64 124) := regIs_lit hm₃ rfl
   have h0₃ := regIs_keep hm₃ rfl h0₂

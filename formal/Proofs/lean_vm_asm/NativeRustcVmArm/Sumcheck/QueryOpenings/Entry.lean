@@ -191,7 +191,7 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine_regs,
       BitVec.ult, Nat.add_assoc, b3_next] at hc
     change st1.pc = if !decide (st.data.regs.X21.toBitVec.toNat < 65) = true then
-      Labels.label label_21 else Host.addrOf (k + b4Offset) at hc
+      Kraken.Labels.label! label_21 else Host.addrOf (k + b4Offset) at hc
     rw [decide_eq_true hu] at hc
     exact hc
   have hf1 : Frame m0 frameBytes slots st1.data := by
@@ -260,10 +260,10 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
     (reg .X29 .X1 (by decide)).trans ((hr1 .X1).trans hr.x1), hdigest⟩ ?_
   have hn : Q.size = m0.regs.X4.toNat := h.2.2.2.2.2.1
   have he : E.regs .X4 = (0 : BitVec 64) ↔ st1.data.regs.X4 = 0 := UInt64.toBitVec_inj
-  have hc' : st2.pc = if st1.data.regs.X4 = 0 then Labels.label label_9
+  have hc' : st2.pc = if st1.data.regs.X4 = 0 then Kraken.Labels.label! label_9
       else Host.addrOf (k + b4Offset + b4.length) := by
     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, beq_iff_eq] at hc2
-    change st2.pc = if E.regs .X4 = (0 : BitVec 64) then Labels.label label_9
+    change st2.pc = if E.regs .X4 = (0 : BitVec 64) then Kraken.Labels.label! label_9
       else Host.addrOf (k + b4Offset + b4.length) at hc2
     simpa only [he] using hc2
   by_cases hz : m0.regs.X4 = 0
@@ -329,7 +329,7 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
       st1.data.regs.getXReg r = m0.regs.getXReg r := by
     rw [after_eq run_b2] at he
     exact (UInt64.toBitVec_inj.mp (hm1.regs _ _ he)).trans (hb.regs _ hne)
-  have hc' : st1.pc = if root.width < root.row then Labels.label label_21
+  have hc' : st1.pc = if root.width < root.row then Kraken.Labels.label! label_21
       else Host.addrOf (k + b2Offset + b2.length) := by
     simpa [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, hww', hrw', BitVec.ult, u64Nat hwlt,
       u64Nat hrlt] using hc
@@ -401,7 +401,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, hl, BitVec.ult, UInt64.toNat_toBitVec,
       hN, Nat.add_assoc, b0_next] at hc
     change st1.pc = if (!decide (s.roots.size < 6) &&
-      !(s.roots.size.toUInt64.toBitVec == (6 : BitVec 64))) = true then Labels.label label_8
+      !(s.roots.size.toUInt64.toBitVec == (6 : BitVec 64))) = true then Kraken.Labels.label! label_8
       else Host.addrOf (k + b1Offset) at hc
     by_cases e : s.roots.size = 6
     · have hEq := he6.mpr e
@@ -421,7 +421,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
     ⟨(hm2.dmem_eq (Env.wf_nil _) rfl).trans hb.dm,
       (UInt64.toBitVec_inj.mp hm2.sp).trans hb.sp, fun r hr ↦ (he r).trans (hb.regs r hr)⟩
   have hc2' : st2.pc = if m0.regs.X2.toNat < s.roots.size then Host.addrOf (k + b2Offset)
-      else Labels.label label_8 := by
+      else Kraken.Labels.label! label_8 := by
     have hx2 : st1.data.regs.X2 = m0.regs.X2 := hb.regs .X2 (by decide)
     by_cases hi : m0.regs.X2.toNat < s.roots.size <;>
       simpa [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, BitVec.ult, show st1.data.regs.getXReg .X2 = _ from hx2,

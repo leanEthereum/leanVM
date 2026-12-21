@@ -109,7 +109,7 @@ theorem Base.rcx {m0 st : MachineData} (h : Base m0 st) : reg st .rcx = reg m0 .
   h.regs .rcx (by simp [kA])
 
 /-- A quiet block keeps the frame and memory. -/
-theorem Base.quiet [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem Base.quiet [Kraken.Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {S : SState} (hb : Base m0 st) (hwf : (frameEnv m0 st 16 rest).WF)
     (hm : Match (frameEnv m0 st 16 rest) S st')
     (hq : Quiet S) (hk : ∀ r ∈ kA, reg st' r = reg st r) :
@@ -142,7 +142,7 @@ theorem Facts.of_pre {m0 : MachineData} (h : InsertionSortPre m0) : Facts m0 :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
 
 /-- `(p, x, 8)`'s address. -/
-theorem addr_eval [Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem addr_eval [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {st : MachineData} (p x : Reg64) :
     (addr p x).eval (Env.ofMachine st rs vars ret) =
       reg st p + BitVec.ofNat 64 (8 * (reg st x).toNat) := by
@@ -175,7 +175,7 @@ theorem Facts.wf_el {m0 st : MachineData} (hF : Facts m0) (hk : Kept m0.dmem st.
       omega))
 
 /-- The block state at an element: the frame, the element at `(p, x, 8)`. -/
-theorem match_el [Labels] {m0 st : MachineData} {p x : Reg64} {a : BitVec 64} {t l : Nat}
+theorem match_el [Kraken.Labels] {m0 st : MachineData} {p x : Reg64} {a : BitVec 64} {t l : Nat}
     (hf : Frame m0 16 slots 0 st) (hp : reg st p = a) (hx : (reg st x).toNat = t) :
     Match (frameEnv m0 st 16 [(a + BitVec.ofNat 64 (8 * t), l)])
       (init [24, l] [(.rsp, .ptr 0 0)] [] [] [(addr p x, 1, 0)]) st := by
@@ -224,7 +224,7 @@ structure Cmp (m0 : MachineData) (D : Mem 64) (i j a b : Nat) (st : MachineData)
   blt : b < 2 ^ 64
 
 /-- A quiet block keeping the comparison's registers keeps the comparison. -/
-theorem Cmp.quiet [Labels] {m0 st st' : MachineData} {D : Mem 64} {i j a b : Nat}
+theorem Cmp.quiet [Kraken.Labels] {m0 st st' : MachineData} {D : Mem 64} {i j a b : Nat}
     {rest : List (BitVec 64 × Nat)} {S : SState} (hc : Cmp m0 D i j a b st)
     (hwf : (frameEnv m0 st 16 rest).WF)
     (hm : Match (frameEnv m0 st 16 rest) S st') (hq : Quiet S)
@@ -245,7 +245,7 @@ def Q (k : Nat) (m0 : MachineData) (D : Mem 64) (i j a b : Nat) (s : MachineStat
 
 omit [Host] in
 /-- A frame-only block from a comparison state. -/
-theorem match_regs [Labels] {m0 st : MachineData} (hf : Frame m0 16 slots 0 st) :
+theorem match_regs [Kraken.Labels] {m0 st : MachineData} (hf : Frame m0 16 slots 0 st) :
     Match (frameEnv m0 st 16 []) regsS st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
 
@@ -373,7 +373,7 @@ theorem l10 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64}
 
 omit [Host] in
 /-- `sizes[x]` loaded in a block from `szS`. -/
-theorem size_load [Labels] {m0 st : MachineData} (hF : Facts m0) (hb : Base m0 st) {x : Nat}
+theorem size_load [Kraken.Labels] {m0 st : MachineData} (hF : Facts m0) (hb : Base m0 st) {x : Nat}
     (hx : x < ns m0) :
     (frameEnv m0 st 16 [(szs m0 + BitVec.ofNat 64 (8 * x), 8)]).load 1 0 8 =
       BitVec.ofNat 64 (sz m0 x) := by
@@ -843,11 +843,11 @@ theorem arr0 {m0 : MachineData} (hF : Facts m0) : Arr m0 (acc m0 0) m0.dmem := b
 
 /-- **`insertion_sort` meets its contract.** -/
 theorem insertionSort_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hn8 := n_lt hF
-  rw [show Labels.label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entry_at]
   have hwf := hF.wf0 (st := m0) fun _ h ↦ h
   have hm : Match (frameEnv m0 m0 16 []) entryS m0 := Field.match_frame
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm

@@ -11,8 +11,8 @@ section
 variable [Host] {k : Nat} {m0 : MachineData}
 
 private theorem turn (hp : Placed code k) (h : P m0)
-    (hmul : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hmul : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     {p : Nat} {m : MachineData} (hd : Head m0 p m) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k+b2Offset) ∧ Head m0 (p+1) st.data) ∨
@@ -53,10 +53,10 @@ private theorem turn (hp : Placed code k) (h : P m0)
 
 /-- `ring_coefficients` copies `g` locally, then writes all eight eight-element rows. -/
 public theorem ringCoefficients_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmul : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost) :
-    Spec (Labels.label entryLabel) RingCoefficientsPre RingCoefficientsPost := by
+    (hmemcpy : Spec (Kraken.Labels.label! Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmul : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost) :
+    Spec (Kraken.Labels.label! entryLabel) RingCoefficientsPre RingCoefficientsPost := by
   intro m0 hpre
   have h := P.intro hpre
   rw [hp.label entry_at]

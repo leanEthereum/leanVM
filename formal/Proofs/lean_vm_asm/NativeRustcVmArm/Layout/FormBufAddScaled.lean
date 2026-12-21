@@ -197,7 +197,7 @@ theorem finish (hp : Placed code k) {f other : FormW} {m0 : MachineData} (hF : F
   · intro q hq; rw [hdm]; exact hb.same q hq
 
 omit [Host] in
-theorem ptr_zero_eval [Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
+theorem ptr_zero_eval [Kraken.Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
   simp [Sym.eval]
 
 omit [Host] in
@@ -221,8 +221,8 @@ theorem Facts.not_stack {f other : FormW} {m0 : MachineData} (hF : Facts f other
 
 /-- **A turn of the loop**: term `i` scaled and added; back at the head, or out with the
 result. -/
-theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hadd : ∀ f t, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
+theorem step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hadd : ∀ f t, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
       (FormBufAddTermPost f t))
     {f other : FormW} {m0 : MachineData} (hF : Facts f other m0) {i : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FormBufAddScaled.b2Offset)) (hI : Inv f other m0 i st.data) :
@@ -413,10 +413,10 @@ theorem frame_in_stack {f other : FormW} {m0 : MachineData} (hF : Facts f other 
 
 /-- **`FormBuf::add_scaled`'s contract.** -/
 theorem formBufAddScaled_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hadd : ∀ f t, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hadd : ∀ f t, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t)
       (FormBufAddTermPost f t)) {f other : FormW} :
-    Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f other)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f other)
       (FormBufAddScaledPost f other) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
@@ -424,7 +424,7 @@ theorem formBufAddScaled_spec (hp : Placed code k)
   have hpn := hF.pn
   unfold NativeRustcVm.NoWrap at hpn
   obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 80) (by decide) (by decide)
-  rw [show Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FormBufAddScaled.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.FormBufAddScaled.entryOffset) NativeRustcVmArm.Vm.FormBufAddScaled.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FormBufAddScaled.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.FormBufAddScaled.entryOffset) NativeRustcVmArm.Vm.FormBufAddScaled.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk] at hpc0
   sym_simp at hpc0

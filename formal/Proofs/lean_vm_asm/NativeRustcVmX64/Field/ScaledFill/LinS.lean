@@ -56,12 +56,12 @@ end
 
 public section
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_sarF (f : Form) : (sarF f).length = 64 := List.length_replicate
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem getD_sarF (f : Form) {i : Nat} (hi : i < 64) : (sarF f).getD i 0 = f.getD 63 0 := by
   rw [sarF, List.getD_eq_getElem?_getD, List.getElem?_replicate, ite_eq_left hi, Option.getD_some]
 

@@ -19,7 +19,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
 @[expose] public section
 
 /-- The frame's symbolic state for a state of the digest. -/
-theorem frame_matchD {r : Run} [Labels] (hpre : r.Pre) {m : MachineData} (hK : KeepD r m)
+theorem frame_matchD {r : Run} [Kraken.Labels] (hpre : r.Pre) {m : MachineData} (hK : KeepD r m)
     {k : List (XReg × Sym)} (hk : KnownOK r m k) : Match (r.env m) (frameS k) m :=
   r.match_frame hpre hK.1 (known := (.X29, .ptr 0 16864) :: k)
     (known_cons (o := 16864) hK.1.2.1 hk) trivial trivial trivial
@@ -40,7 +40,7 @@ theorem Run.frameCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
     (hx : exec ds S₀ = some (S', .call l)) (hok : keepOKD S' = true) {m : MachineData}
     (hK : KeepD r m) (hm : Match env S₀ m) (hwf : env.WF) (hE : EnvF r m env)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match env S' m₁ → KeepD r m₁ → KB r S' m m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ :=
@@ -67,7 +67,7 @@ theorem Run.frameCallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
     (hx : exec ds (frameS k) = some (S', .call l)) (hok : keepOKD S' = true)
     {m : MachineData} (hK : KeepD r m) (hk : KnownOK r m k)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → KeepD r m₁ → KB r S' m m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ :=

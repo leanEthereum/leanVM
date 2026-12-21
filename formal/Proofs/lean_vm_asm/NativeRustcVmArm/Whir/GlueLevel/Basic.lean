@@ -105,7 +105,7 @@ theorem wf_frame (h : GF m0 m) (hs : StackOk m0 glueLevelStack) :
   obtain ⟨hm, hn, _⟩ := frame_ok hs (by decide : 112 ≤ glueLevelStack)
   exact wf_one (fun i hi ↦ h.kept _ (hm i hi)) hn
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem match_frame (h : GF m0 m) (hs : StackOk m0 glueLevelStack) :
     Match (Env.ofMachine m [(fb m0, 112)]) frameS m :=

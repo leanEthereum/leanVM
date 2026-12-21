@@ -66,8 +66,8 @@ private theorem end_query {m : MachineData} (h : InducedWeightPre m) {j : Nat} (
 variable [Host] {k : Nat}
 
 private theorem factors (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hS : InducedWeightPre m) {j : Nat} {s : MachineState}
     (pc8 : s.pc = Host.addrOf (k + b8Offset)) (h : Running m s.data j) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b5Offset) ∧ Acc m s'.data j) s := by
@@ -135,9 +135,9 @@ private theorem factors (hp : Placed code k)
 
 /-- Read the next query and form its product. -/
 theorem outer_product (hp : Placed code k)
-    (hsat : Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsat : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hpre : InducedWeightPre m) {j : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b7Offset)) (h : Outer m s.data j) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b5Offset) ∧ Acc m s'.data j) s := by
@@ -195,7 +195,7 @@ theorem outer_product (hp : Placed code k)
 
 /-- Add this query and advance λ's power before the next iteration or the return. -/
 theorem sum_step (hp : Placed code k)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hpre : InducedWeightPre m) {j : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b5Offset)) (h : Acc m s.data j) :
     Eventually (step1 Host.exe) (fun s' ↦ (s'.pc = Host.addrOf (k + b17Offset) ∧ Done m s'.data) ∨

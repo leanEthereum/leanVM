@@ -43,7 +43,7 @@ theorem ror64 (x : BitVec 64) (n : Nat) :
   simp [UnOp.apply, shiftW]
 
 /-- **The loop body is a round.** -/
-theorem body_lanes [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
+theorem body_lanes [Kraken.Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec Vm.KeccakF.b2 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 400)) {a : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : XReg × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)

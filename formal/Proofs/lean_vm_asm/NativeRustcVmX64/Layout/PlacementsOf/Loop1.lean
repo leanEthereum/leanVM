@@ -25,7 +25,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The first loop**: the stacked columns below `c` gathered, RCX `a`. -/
 structure I1 (m0 : MachineData) (c a : Nat) (d : MachineData) : Prop where
@@ -55,7 +55,7 @@ theorem toUInt64_toNat' {x : UInt64} : x.toNat.toUInt64 = x := by
   apply UInt64.toNat.inj; simp
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 theorem I1.of {c a : Nat} {d d' : MachineData} (h : I1 m0 c a d) (hb : B m0 8 d')
     (hd : d'.dmem = d.dmem) (he : ∀ r ∈ (Reg64.rcx :: .rax :: cs), reg d' r = reg d r) : I1 m0 c a d' where
@@ -114,11 +114,11 @@ end
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **The entry**: the prologue, `block_cols` and `block_sizes` zeroed, the loop's head. -/
-theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem entry (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hF : Facts m0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧ I1 m0 0 0 s.data)
-      ⟨m0, Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
-  rw [show Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
+      ⟨m0, Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
   have hslot := hF.got.1 "memset" (by simp)
   have hwf0 : (frameEnv m0 m0 4352 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec).WF :=

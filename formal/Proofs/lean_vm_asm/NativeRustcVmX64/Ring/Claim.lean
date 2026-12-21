@@ -29,7 +29,7 @@ public section
 /-! ## The values `b0` computes -/
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_sat : (satS.eval env).toNat = (env.load 1 8 8).toNat - (env.regs .rsi).toNat := by
   simp only [satS, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
@@ -163,7 +163,7 @@ private theorem claimMid {m d : MachineData} (h : RingClaimWeightPre m)
 
 /-- Multiply two private frame results directly into the output payload, then store its tag. -/
 private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingClaimWeightPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st4 : MachineState} (hpc4 : st4.pc = Host.addrOf (k + b1Offset + b1.length))
     (hf4 : Frame m0 144 slots 8 st4.data) (hb : reg st4.data .rbx = reg m0 .rdi)
     (hs4' : SameOutside m0.dmem st4.data.dmem (InRange (stackBelow m0 ringClaimWeightStack) ringClaimWeightStack))
@@ -301,11 +301,11 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
 
 /-- **`ring_claim_weight` meets its contract.** -/
 theorem ringClaimWeight_spec (hp : Placed code k)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
       EqEvalFnOfProgramEvaluatePost)
-    (hrw : Spec (Labels.label NativeRustcVmX64.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost := by
+    (hrw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost := by
   intro m0 h
   have hpre := h
   obtain ⟨hst, hargs, hr36, hx64, hpt, hco, hx, _, hgot⟩ := h
@@ -358,7 +358,7 @@ theorem ringClaimWeight_spec (hp : Placed code k)
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨match_rsp, known_ptr rfl rfl, trivial⟩ trivial
       trivial ⟨hal m0 ret0 0 (by decide), hal m0 ret0 8 (by decide), trivial⟩
   have hwf0 := hwf m0 ret0 fun _ h ↦ h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 (fun _ _ ↦ rfl) hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hw1, hrdi, hrsi, hr8, hrdx, hrcx, hrbx, hrbp, hr12, hr15, hr13, hr14⟩ :=

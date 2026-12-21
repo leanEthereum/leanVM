@@ -26,7 +26,7 @@ theorem mod8_of_bits (x : BitVec 64) (h0 : x.getLsbD 0 = false) (h1 : x.getLsbD 
   omega
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- The test `orl …, %e?x; testb $7, %?l` over the length `C`: where it is zero, so are `C`'s low
 three bits. -/
@@ -57,7 +57,7 @@ end
 /-- The address `(b,i)` (base plus index, scale 1), as the executor builds it. -/
 @[expose] def ix (b i : Reg64) : Sym := .bin .add .W64 (.reg b) (.reg i)
 
-theorem eval_ix [Labels] (env : Env) (b i : Reg64) :
+theorem eval_ix [Kraken.Labels] (env : Env) (b i : Reg64) :
     (ix b i).eval env = env.regs b + env.regs i := by
   simp [ix, Sym.eval, BinOp.apply]
 

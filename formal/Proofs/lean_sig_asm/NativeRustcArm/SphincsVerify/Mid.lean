@@ -35,7 +35,7 @@ theorem Run.layerRest (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hxC : exec dsC (frameS kn) =
       some (SC, .cond (.cmp .eq .W32 (.load 0 7512 1) (.lit 0)) lC)) (hokC : keepOK SC = true)
     (hnwC : Run.noWriteIn SC 7512 61 = true) (hnwK : Run.noWriteIn SC 15256 24 = true)
-    (hl99 : Labels.label lC = r.pc Sphincs.SphincsVerify.b103Offset) (hregC : SymRegs SC knC)
+    (hl99 : Kraken.Labels.label! lC = r.pc Sphincs.SphincsVerify.b103Offset) (hregC : SymRegs SC knC)
     {dsF : List Directive} {jN : Nat} (hbF : dsF.IsInfixAt Sphincs.SphincsVerify.code jF)
     (hjF : jF + dsF.length = jN) {SF : SState}
     (hxF : exec dsF (frameS knC) =

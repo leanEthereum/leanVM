@@ -31,7 +31,7 @@ end
 private theorem geo {m : MachineData} (h : ScaledFillPre m) : Geo m 208 scaledFillStack :=
   ⟨h.1, by decide, le_rfl⟩
 
-private theorem readLocal [Labels] {m s : MachineData} {o : Nat} {v : UInt64}
+private theorem readLocal [Kraken.Labels] {m s : MachineData} {o : Nat} {v : UInt64}
     (h : WordAt s.dmem (fb m + BitVec.ofNat 64 o) v) :
     (loadWord o).eval (Arrays.frameEnv m s 208) = v.toBitVec := load_word h
 
@@ -44,7 +44,7 @@ private theorem keep_scratch {m : MachineData} (hpre : ScaledFillPre m) {d d' : 
     (hx : WordAt d (fb m + BitVec.ofNat 64 o) x) : WordAt d' (fb m + BitVec.ofNat 64 o) x :=
   word_keep hx hs fun i hi => by rw [addr_add, frameByteNat hpre (by omega)]; omega
 
-private theorem body_frame [Labels] {m s s' : MachineData} (hpre : ScaledFillPre m) (h : B m s)
+private theorem body_frame [Kraken.Labels] {m s s' : MachineData} (hpre : ScaledFillPre m) (h : B m s)
     {S : SState} (hm : Match (Arrays.frameEnv m s 208) S s') (hwf : (Arrays.frameEnv m s 208).WF)
     (hsp : S.sp = .ptr 0 0) {Lo Hi : Nat} (hHi : Hi ≤ 112)
     (hwr : ∀ w ∈ S.mem, w.r = 0 ∧ Lo ≤ w.off ∧ w.off + w.n ≤ Hi) :
@@ -85,7 +85,7 @@ private theorem enter {m : MachineData} (hpre : ScaledFillPre m) :
     (BitVec.sub_add_cancel _ _).symm rfl
   obtain ⟨hsp, hs, hw, h8, h9, h13, h14, hD, h24, h32, hgroup⟩ := entry_facts
   refine exec_then (hbi hp b0_in_code (by decide)) entry_run hwf hm fun s hm' hc => .done _ ⟨?_, ?_⟩
-  · change s.pc = Labels.label label_2 at hc
+  · change s.pc = Kraken.Labels.label! label_2 at hc
     exact hc.trans (hp.label label_2_at)
   · have hb : B m s.data := by
       refine ⟨?_, slotsAt_of_writes hm' hs, fun r hr hn => absurd (slots_all r hr) hn, ?_, hm'.kept hwf⟩
@@ -149,7 +149,7 @@ private theorem head {m : MachineData} (hpre : ScaledFillPre m) {s : MachineStat
       rw [hcount]
       decide
     change s2.pc = (if (SBool.cmp .eq .W64 (loadWord (72 + 16 * t)) (.lit 0)).eval e
-      then Labels.label label_1 else Host.addrOf (k + b2Offset + b2.length)) at hc2
+      then Kraken.Labels.label! label_1 else Host.addrOf (k + b2Offset + b2.length)) at hc2
     rw [htest] at hc2
     simpa [Nat.add_assoc, b2_next] using hc2
   refine exec_at (hbi hp b3_in_code (by decide)) (set_run ht) hwf hc2' hm2 fun s3 hm3 hc3 => .done _ ⟨?_, ?_⟩
@@ -227,7 +227,7 @@ private theorem advance {m : MachineData} (hpre : ScaledFillPre m) {s : MachineS
   obtain ⟨hwf, hm⟩ := h.body.exit_match hpre.1 (by decide) (by decide)
   refine exec_at (hbi hp b7_in_code (by decide)) repeat_run hwf hc hm fun s1 hm1 hc1 => ?_
   have hm1' : Match e limbEndS s1.data := by rwa [repeat_state] at hm1
-  change s1.pc = Labels.label label_1 at hc1
+  change s1.pc = Kraken.Labels.label! label_1 at hc1
   refine exec_at (hbi hp b1_in_code (by decide)) limbEnd_run hwf (hc1.trans (hp.label label_1_at)) hm1'
     fun s2 hm2 hc2 => .done _ ?_
   obtain ⟨hsp, hwr, h8, h9, h13, h14, h24, h32⟩ := limbEnd_facts
@@ -313,9 +313,9 @@ end
 
 /-- `Scaled::fill` constructs the exact 33 cubic tables, writing only those tables and its stack. -/
 public theorem scaledFill_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.ScaledFill.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledFill.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label entry_at]
   exact Eventually.bind (enter hp hpre) fun s ⟨hc, h⟩ => limbs hp hpre (by decide) hc h
 

@@ -14,7 +14,7 @@ open NativeRustcVmArm.Vm.TableWeights NativeVm.Model NativeRustcVm.Tables
 
 public section
 
-abbrev CopySpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev CopySpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 variable [Host] {m0 : MachineData} {k : Nat}
 

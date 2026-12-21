@@ -197,7 +197,7 @@ private theorem mul_body {m0 st st' : MachineData} (hb : B m0 st) (hS : StackOk 
     exact hb.same p hp
 
 /-- The pair writes all three limbs of the product, and adds them to the low entry. -/
-theorem pair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+theorem pair (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (hpre : EqKernelPre m0) (hle : 2 ^ np m0 ≤ len m0) {i j : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b8Offset)) (hI : IInv m0 i j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦
@@ -437,7 +437,7 @@ theorem pair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
       congr 2
 
 /-- **A round's pairs**: from `.LEqKernel_8` with no pair done to the round done. -/
-theorem inner (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+theorem inner (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m0 : MachineData} (hpre : EqKernelPre m0) (hle : 2 ^ np m0 ≤ len m0) {i : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b8Offset)) (hI : IInv m0 i 0 s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.EqKernel.b10Offset) ∧ RInv m0 i s'.data) s :=

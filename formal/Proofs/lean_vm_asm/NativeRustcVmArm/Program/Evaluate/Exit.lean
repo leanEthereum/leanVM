@@ -94,7 +94,7 @@ theorem done11 (hp : Placed code k) (h : P m0) {st : MachineState}
   rw [← after_eq run_b11] at hm
   have hfr' := out_block h hfr hm₀ hm hwf rfl hk11 rfl le_rfl hall11
   refine exit14 hp h (hpc'.trans (by
-    rw [show Labels.label label_10 = Host.addrOf (k + b14Offset) from
+    rw [show Kraken.Labels.label! label_10 = Host.addrOf (k + b14Offset) from
       hp.label (j := b14Offset) label_10_at])) hfr' ?_
   rw [hres]
   have w0 := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 1)

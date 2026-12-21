@@ -73,7 +73,7 @@ private theorem sub24 {n : Nat} (h1 : 1 ≤ n) :
   simp
 
 private theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {s : MachineState} {t : Nat} (hpre : PolyEvalPre m)
     (hpc : s.pc = Host.addrOf (k + b1Offset)) (hI : Inv m t s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
@@ -218,8 +218,8 @@ private theorem turn (hp : Placed code k)
 
 /-- `poly_eval` evaluates the coefficients in descending order by Horner's rule. -/
 public theorem polyEval_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost := by
   intro m hpre
   rw [hp.label entry_at]
   obtain ⟨hS, hmin, hC, hP, hPoff, hO, hCA, hPA⟩ := hpre

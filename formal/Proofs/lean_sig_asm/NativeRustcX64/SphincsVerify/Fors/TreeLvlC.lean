@@ -21,14 +21,14 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 /-- **At `b68`**: the permuted state at `768`, the registers the level keeps (the others are
 reloaded from the frame). -/
-structure N3 [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
+structure N3 [Kraken.Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep1 r c z m
   hz : z < 10
-  r15 : Run.RegIs m .r15 (Labels.label "memcpy").toBitVec
+  r15 : Run.RegIs m .r15 (Kraken.Labels.label! "memcpy").toBitVec
   r12 : Run.RegIs m .r12 (r.off 9944)
   rbx : Run.RegIs m .rbx (r.off 10144)
-  rbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec
+  rbp : Run.RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec
   out : BytesAt m.dmem (r.off 768) (keccakF (xorBlock (List.replicate 200 0)
     (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z))))
 
@@ -68,7 +68,7 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   rw [hz200] at hcp
   have hst₂ := hkc₂ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; omega) hst₁
   have hbuf₂ := hkc₂ (by rw [hTl]; omega) (by rw [hTl]; omega) hbuf₁
-  have g12 : Run.RegIs m₂ .r15 (Labels.label "memcpy").toBitVec := RegIs.of_saved hS₂ rfl (regIs_label hm₁ rfl)
+  have g12 : Run.RegIs m₂ .r15 (Kraken.Labels.label! "memcpy").toBitVec := RegIs.of_saved hS₂ rfl (regIs_label hm₁ rfl)
   have g13 := regKeep hm₁ hS₂ rfl rfl h13
   have gbx := regKeep hm₁ hS₂ rfl rfl hbx
   have grbp : Run.RegIs m₂ .r14 (r.off 768) := RegIs.of_saved hS₂ rfl (regIs_ptr hm₁ rfl)
@@ -108,7 +108,7 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have g13₅ := regKeep hm₄ hS₅ rfl rfl g13₃
   have gbx₅ := regKeep hm₄ hS₅ rfl rfl gbx₃
   have grbp₅ := regKeep hm₄ hS₅ rfl rfl grbp₃
-  have g14₅ : Run.RegIs m₅ .rbp (Labels.label "memset").toBitVec := RegIs.of_saved hS₅ rfl (regIs_label hm₄ rfl)
+  have g14₅ : Run.RegIs m₅ .rbp (Kraken.Labels.label! "memset").toBitVec := RegIs.of_saved hS₅ rfl (regIs_label hm₄ rfl)
   have grb15 : Run.RegIs m₅ .rbx (r.off 9144) := RegIs.of_saved hS₅ rfl (regIs_ptr hm₄ rfl)
   -- b66: the buffer's bytes into the final block
   have hwf₅ := r.frame_wf hpre hF₅.2.2.2 (fun _ ↦ 0) (r.pc b67Offset).toBitVec
@@ -137,7 +137,7 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hblk : BytesAt m₇.dmem (r.off 9144)
       ((r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z) ++ List.replicate (136 - 82) 0) :=
     BytesAt.cat hcpT hz60 (by rw [hTl])
-  have g12₇ : Run.RegIs m₇ .r15 (Labels.label "memcpy").toBitVec := RegIs.of_saved hS₇ rfl (regIs_label hm₆ rfl)
+  have g12₇ : Run.RegIs m₇ .r15 (Kraken.Labels.label! "memcpy").toBitVec := RegIs.of_saved hS₇ rfl (regIs_label hm₆ rfl)
   have g13₇ := regKeep hm₆ hS₇ rfl rfl g13₅
   have g14₇ := regKeep hm₆ hS₇ rfl rfl g14₅
   have g15₇ : Run.RegIs m₇ .rbx (r.off 10144) := RegIs.of_saved hS₇ rfl (regIs_ptr hm₆ rfl)

@@ -11,12 +11,12 @@ open NativeRustcVm (EWAt EWsAt WordAt)
 public section
 
 abbrev ReadSpec [Host] (a : NativeRustcVm.Region) :=
-  ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+  ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
     (ReadScalarPre a s) (ReadScalarPost a s)
 abbrev ClearSpec [Host] :=
-  Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost
+  Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost
 abbrev PlainSpec [Host] (a : NativeRustcVm.Region) :=
-  ∀ s c, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+  ∀ s c, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
     (SumcheckPlainPre a s c) (SumcheckPlainPost a s c)
 
 variable [Host] {a : NativeRustcVm.Region} {m0 : MachineData} {s0 : TState} {k : Nat}
@@ -29,7 +29,7 @@ abbrev context (h : BytecodeSharePre a s0 m0) :
 theorem clearLoc (h : BytecodeSharePre a s0 m0) (hc : ClearSpec) {st : MachineState}
     {o n : Nat} {next : Int64} {R : MachineState → Prop}
     (hf : FrameT m0 st.data) (hon : o + n ≤ 576)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
     (e0 : st.data.regs.X0.toBitVec = loc m0 o) (e2 : st.data.regs.X2.toNat = n)
     (cont : ∀ m, FrameT m0 m →
       (∀ r, calleeSaved r = true → m.regs.getXReg r = st.data.regs.getXReg r) →

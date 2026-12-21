@@ -27,18 +27,18 @@ variable [Host] {c : Nat} {m : MachineData}
 
 /-- The prologue returns from `memset` at the dimensions block, with zero lanes. -/
 theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (c + b1Offset) → Body m st.data → Args m st.data →
       LanesAt st.data.dmem m (fun _ ↦ 0) → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let e := frameEnv m m 352 []
   have hf : e.WF := Env.wf_of ⟨⟨frame_mapped h (by decide), frame_nw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hm : Match e entryS m := match_ofMachine
     ⟨rfl, fun _ ↦ frame_al h, trivial⟩ (frameBase_add (m := m) (F := 352)).symm
     trivial trivial trivial trivial
-  have hpc : (⟨m, Labels.label entryLabel⟩ : MachineState).pc = Host.addrOf (c + b0Offset) :=
+  have hpc : (⟨m, Kraken.Labels.label! entryLabel⟩ : MachineState).pc = Host.addrOf (c + b0Offset) :=
     hp.label entry_at
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hf hpc hm fun st hm' hpc' ↦ ?_
   obtain ⟨hok, hW, h0, h1, h2, h20, h21, h22, h23, h29⟩ := ok_b0

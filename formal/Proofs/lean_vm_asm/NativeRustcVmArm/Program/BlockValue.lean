@@ -26,7 +26,7 @@ public section
 variable {m0 : MachineData}
 
 /-- **The prologue** (`b1`): its writes in the frame's slots and the cursor make a body. -/
-theorem fr_pro [Labels] (h : ProgramBlockValuePre m0) {rs : List (BitVec 64 × Nat)} {S' : SState}
+theorem fr_pro [Kraken.Labels] (h : ProgramBlockValuePre m0) {rs : List (BitVec 64 × Nat)} {S' : SState}
     {m st : MachineData} (hd : m.dmem = m0.dmem)
     (hcs : ∀ r, calleeSaved r = true → m.regs.getXReg r = m0.regs.getXReg r)
     (hslot : ∀ q ∈ slots, m.regs.getXReg q.2 = m0.regs.getXReg q.2)
@@ -114,11 +114,11 @@ private theorem fail19 (hp : Placed code k) {s : MachineData} (h : ProgramBlockV
 
 /-- **`block_value` meets its contract.** -/
 theorem programBlockValue_spec (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel) ProgramBlockValuePre
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel) ProgramBlockValuePre
       ProgramBlockValuePost := by
   intro m0 h
-  rw [show Labels.label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label NativeRustcVmArm.Vm.ProgramBlockValue.entry_at]
   obtain ⟨hS, hw, -, hc, ho, -, hcw, -⟩ := pre_parts h
   have hF : 144 ≤ NB := by decide

@@ -26,7 +26,7 @@ theorem ofNat_ult (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   rw [BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
 /-- `min n 13` by `cmp`, `cmovb`. -/
-theorem eval_min13 [Labels] {env : Env} {n : Nat} (hn : n < 2 ^ 64)
+theorem eval_min13 [Kraken.Labels] {env : Env} {n : Nat} (hn : n < 2 ^ 64)
     (h : env.vars 11 = BitVec.ofNat 64 n) :
     (Sym.ite (.cmp .ult .W64 (.var 11) (.lit 13)) (.var 11) (.lit 13)).eval env =
       BitVec.ofNat 64 (min n 13) := by
@@ -47,7 +47,7 @@ theorem readable_shrink {m : MachineData} {a : BitVec 64} {n n' : Nat} (h : Read
 
 /-- A template whose writes are all in the frame: a callee's outputs `W` apart from the frame
 miss them. -/
-theorem wt_frame [Labels] {T : SState}
+theorem wt_frame [Kraken.Labels] {T : SState}
     (hT : T.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 232)) = true)
     {W : BitVec 64 → Prop} (hW : ∀ j < 232, ¬W (stackBelow m0 224 + BitVec.ofNat 64 j))
     {vals : Nat → BitVec 64} :
@@ -112,7 +112,7 @@ variable [Host] {k : Nat}
 
 /-- **From the entry to the loop**: `Goal`, or the invariant before block `0`. -/
 theorem start5 (hp : Placed code k) (h : P m0)
-    (hks : Spec (Labels.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel)
+    (hks : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost) :
     Eventually (step1 Host.exe) (fun st ↦ Goal m0 st ∨ (pN m0 < 64 ∧
       At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 0 (0, programHeader)))

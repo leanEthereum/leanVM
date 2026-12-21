@@ -24,7 +24,7 @@ theorem blk_eq {j : Nat} (hj : j < bl.length) :
   simp [BA]
 
 section
-variable [Labels] {m0 : MachineData} {Fm : Array (Array FormW)} {SL : BusLayoutW}
+variable [Kraken.Labels] {m0 : MachineData} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 theorem blockOwner (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
     (blk (BA L rows bl) j).owner < 6 := by
@@ -105,9 +105,9 @@ theorem St.addScaledCall (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.len
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     {V : Nat → UInt64} {D : List (Sym × Nat)} (hst : St m0 V D st.data)
     (hD : D.all (fun loc ↦ callOk 0 0 loc.1) = true)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel ∧
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel ∧
       retOf st.data = next)
-    (has : ∀ f g, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
+    (has : ∀ f g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
       (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
     (h0 : st.data.regs.X0.toBitVec =
       off m0.regs.X1.toBitVec (slotOff m0 (blk (BA L rows bl) j).owner))

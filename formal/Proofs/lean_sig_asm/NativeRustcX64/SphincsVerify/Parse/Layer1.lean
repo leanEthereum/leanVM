@@ -28,7 +28,7 @@ def L1p (r : Run) : List (Nat × Nat × List UInt8) := L1c r ++ [(268, 100, slic
 def L2 (r : Run) : List (Nat × Nat × List UInt8) := L1p r ++ [(13688, 800, slice r.sigB 4668 800)]
 
 /-- **At `b18`**: the second layer parsed; R14 `768`, R15 `14488`, RBX `9144`. -/
-def LS2 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS2 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (L2 r) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 768) ∧
     Run.RegIs m .r15 (r.off 14488) ∧ Run.RegIs m .rbx (r.off 9144)
 

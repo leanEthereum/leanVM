@@ -117,7 +117,7 @@ theorem SState.reg_setReg (S : SState) (r r' : Reg64) (v : Option Sym) {u : Sym}
 
 /-! ## `Match` and registers, flags -/
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 theorem Match.set64 (hm : Match env S m) (r : Reg64) {v : Option Sym} {x : BitVec 64}
     (hv : ∀ u, v = some u → u.eval env = x) :

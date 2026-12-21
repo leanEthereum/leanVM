@@ -71,9 +71,9 @@ theorem le8_bv (w : BitVec 64) :
     BitVec.getLsbD_ofNat, h255]
   interval_cases j <;> simp (config := { decide := true })
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte of a word, loaded. -/
 theorem load1_of_wordAt {r o : Nat} {w : UInt64}
     (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) {i : Nat} (hi : i < 8) :

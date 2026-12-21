@@ -26,7 +26,7 @@ open NativeRustcVmArm.Layout.BuildLayout (Body.of_call_stack stackOk_body natsOf
 public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The second loop** at `.L10`: the stacked columns before the `i`th have their offsets in
 `offsets`. -/
@@ -64,7 +64,7 @@ theorem frame_keep {m0 : MachineData} (hF : Facts m0) {d d' : Mem 64} {o o' n' :
     exact hs _ (NativeRustcVm.not_inRange_sub (fb_noWrap hF) ho' (by omega) (by omega)))
     (Nat.le_refl _)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The callee's stack below the frame is off the stack's top `80` bytes. -/
 theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 4352 ≤ m0.regs.SP.toNat)
     (hn : 4352 + n' ≤ m0.regs.SP.toNat)
@@ -112,7 +112,7 @@ theorem Keep.of {m0 st st' : MachineData} (h : Keep m0 st)
 theorem I1.keep {m0 st : MachineData} {c j : Nat} (h : I1 m0 c j st) : Keep m0 st :=
   ⟨h.x20, h.x22, h.x24, h.x25⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The offsets `stack_offsets` wrote, each the model's. -/
 theorem ow_word {d : Mem 64} {a : BitVec 64} (κ : Nat → Nat)
     (h : WordsAt d a (natWords (stackOffsets (sizesOf κ)).1)) {q : Nat}
@@ -130,8 +130,8 @@ end
 variable [Host] {k : Nat}
 
 /-- **`b8` to `b14`**: the offsets of the stacked columns; at `.L10`. -/
-theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hso : Spec (Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
+theorem mid (hp : Placed code k) (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hso : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
     {m0 : MachineData} (hF : Facts m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b8Offset))
     (hI : I1 m0 210 210 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b15Offset) ∧ I2 m0 0 s.data) st := by

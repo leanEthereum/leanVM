@@ -28,8 +28,8 @@ public instance host : Host := mkX64Host vmX64ElfSpec lay lay_structuralOk
 private theorem placement :
     AllPlaced ∧
       (∀ j (hj : j < vmX64ElfSpec.rodataSecs.length),
-        label vmX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
-      (∀ l, Labels.gotSlot l = Int64.ofNat ((lay.lookupGot l).getD 0)) :=
+        Kraken.label! vmX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
+      (∀ l, Kraken.Labels.gotSlot! l = Int64.ofNat ((lay.lookupGot l).getD 0)) :=
   X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_structuralOk
 
 private def ctx : UInt64 := 0x10000000
@@ -64,14 +64,14 @@ private def tables : List Segment :=
 
 private def gotSymbols : List Label := ["memcpy", "memset"]
 private def slot (l : Label) : BitVec 64 := (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec
-private def slotBytes (l : Label) : List UInt8 := Int.toBytes 8 (label l).toBitVec.toInt
+private def slotBytes (l : Label) : List UInt8 := Int.toBytes 8 (Kraken.label! l).toBitVec.toInt
 private def got : List Segment := gotSymbols.map fun l => (slot l, slotBytes l)
 
 private theorem slot_eq (l : Label) : gotAddr l = slot l :=
   congrArg Int64.toBitVec (placement.2.2 l)
 
 private theorem table_segment {l : Label} (hl : l ∈ NativeRustcVmX64.tableLabels) :
-    ((label l).toBitVec, tableBytes l) ∈ tables := by
+    ((Kraken.label! l).toBitVec, tableBytes l) ∈ tables := by
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hl
   have ht : vmX64ElfSpec.rodataSecs.length = NativeRustcVmX64.tableLabels.length := by
     simp [vmX64ElfSpec]
@@ -245,7 +245,7 @@ private theorem pre :
      StackOk state leanvmStackSizeX64 ∧
      BytesAt state.dmem (rspOf state)
        (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec ret.toBitVec)) ∧
-     (∀ l ∈ NativeRustcVmX64.tableLabels, ReadOnlyBuf state.dmem (label l).toBitVec (tableBytes l) state) ∧
+     (∀ l ∈ NativeRustcVmX64.tableLabels, ReadOnlyBuf state.dmem (Kraken.label! l).toBitVec (tableBytes l) state) ∧
      (∀ r ∈ callerRegions (ctxOf state) areas ([] : List UInt8).length
          (NativeVm.Model.prepare ([] : List UInt64)).length, 0 < r.2 →
        Apart r.1 r.2 (stackBottom state leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
@@ -262,7 +262,7 @@ private theorem pre :
   refine ⟨entry, by decide, stackOk, ret_at, ?_, ?_, ?_⟩
   · intro l hl
     have ht := table_segment hl
-    have hm := table_spans (List.mem_map_of_mem (f := fun l => ((label l).toBitVec, (tableBytes l).length)) hl)
+    have hm := table_spans (List.mem_map_of_mem (f := fun l => ((Kraken.label! l).toBitVec, (tableBytes l).length)) hl)
     have hmem := List.mem_append_left (stack :: caller) (List.mem_append_right got ht)
     refine ⟨inMemory hmem, inBounds hmem, ?_⟩
     exact cross _ (List.mem_append_right _ hm) (stackStart, leanvmStackSizeX64 + retAddrSize)
@@ -301,7 +301,7 @@ public theorem hypotheses_hold_together :
        StackOk s leanvmStackSizeX64 ∧
        BytesAt s.dmem (rspOf s)
          (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
-       (∀ l ∈ NativeRustcVmX64.tableLabels, ReadOnlyBuf s.dmem (label l).toBitVec (tableBytes l) s) ∧
+       (∀ l ∈ NativeRustcVmX64.tableLabels, ReadOnlyBuf s.dmem (Kraken.label! l).toBitVec (tableBytes l) s) ∧
        (∀ r ∈ callerRegions (ctxOf s) a bytes.length
            (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
          Apart r.1 r.2 (stackBottom s leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧

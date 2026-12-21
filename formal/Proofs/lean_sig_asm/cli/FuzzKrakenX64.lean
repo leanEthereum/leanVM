@@ -22,7 +22,7 @@ import Bridge.NativeRustcX64.Wrapper.Code.Checked
 Lists every instruction form of the eleven proved `NativeRustcX64` programs (the nine cores and the
 two wrappers): its operation, its width and the shape of its operands (registers only, an
 immediate, a memory operand, a `%rip`-relative operand). Evaluates Kraken's `Instr.interp` on each
-fuzzed form across a deterministic boundary operand and flag matrix under dual `Effects.undefined`
+fuzzed form across a deterministic boundary operand and flag matrix under dual `Kraken.Effects.undefined`
 seeds (`0` and `2^64 - 1`) to derive the exact defined-flag mask (`CF`, `PF`, `AF`, `ZF`, `SF`,
 `OF`), and emits JSON test vectors, with the required and the fuzzed forms, for
 `fuzz_kraken_x64.py` to execute on physical x86-64 silicon. Control flow (`jmp`, `call`, `ret`) and
@@ -131,7 +131,7 @@ where
     | .require_exec_access _ ok => go (ok ())
     | .require_read_access _ ok => go (ok ())
     | .require_write_access _ ok => go (ok ())
-    | @Effects.undefined _ t cont => go (cont (t.from_hash seed))
+    | @Kraken.Effects.undefined _ t cont => go (cont (t.from_hash seed))
     | .unimplemented msg => .error s!"unimplemented: {msg}"
     | .nonmem_load _ addr _ _ => .error s!"load from unwritten memory at {addr}"
     | .nonmem_store _ addr _ _ => .error s!"store to unwritten memory at {addr}"

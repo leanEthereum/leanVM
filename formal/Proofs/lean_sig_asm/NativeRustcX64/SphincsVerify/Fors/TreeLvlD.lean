@@ -19,7 +19,7 @@ open NativeRustcX64.Sphincs.SphincsVerify
 @[expose] public section
 
 /-- **At `b69`**: tree `c`'s root at `13688`, the registers reloaded, R10 the leaf word. -/
-structure AtTail [Labels] (r : Run) (c : Nat) (m : MachineData) : Prop where
+structure AtTail [Kraken.Labels] (r : Run) (c : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep0 r c m
   regs : HR r c m
@@ -54,11 +54,11 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (match_frameS hpre hF (k := []) trivial trivial) fun st₁ hm₁ hpc₁ ↦ ?_
   have hF₁ : r.Frame st₁.data := Run.Frame.of_match r hpre hF hm₁ hwf rfl (frameWrites_of (keepOK0_keepOKB (keepOK1_keepOK0 (by decide +kernel))))
   have hl840 : (r.env m (fun _ ↦ 0) 0).load 0 160 8 = BitVec.ofNat 64 z := env_load_word rfl hK.2.w160
-  have key : st₁.pc = if z + 1 = 10 then r.pc b69Offset else Labels.label ".LSphincsVerify_6" := by
+  have key : st₁.pc = if z + 1 = 10 then r.pc b69Offset else Kraken.Labels.label! ".LSphincsVerify_6" := by
     have := pc_cond hpc₁
     rw [this]
     show (if (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 ((r.env m (fun _ ↦ 0) 0).load 0 160 8)
-      (BitVec.ofNat 64 1)) (BitVec.ofNat 64 10))) = true then Labels.label ".LSphincsVerify_6" else
+      (BitVec.ofNat 64 1)) (BitVec.ofNat 64 10))) = true then Kraken.Labels.label! ".LSphincsVerify_6" else
         r.pc (b68Offset + b68.length)) = _
     rw [hl840]
     have e1 : BinOp.apply .add .W64 (BitVec.ofNat 64 z) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (z + 1) := by

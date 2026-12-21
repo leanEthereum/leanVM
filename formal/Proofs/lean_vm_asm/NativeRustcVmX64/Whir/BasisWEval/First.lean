@@ -40,7 +40,7 @@ theorem triple8 (x : BitVec 64) : (x + x * 2#64) * 8#64 = x * 24#64 := by
     (x + x * 2#64) * 8#64 = (x * 1#64 + x * 2#64) * 8#64 := by rw [BitVec.mul_one]
     _ = x * 24#64 := by rw [← BitVec.mul_add, BitVec.mul_assoc]; rfl
 
-private theorem scaleEnd_eval [Labels] {env : Env} {c : Nat} {s : BitVec 64}
+private theorem scaleEnd_eval [Kraken.Labels] {env : Env} {c : Nat} {s : BitVec 64}
     (h15 : env.regs .r15 = c.toUInt64.toBitVec) (hbx : env.regs .rbx = s) :
     scaleEndS.eval env = off s (24 * c) := by
   simp only [scaleEndS, Sym.eval, BinOp.apply, low_W64, ext_W64, h15, hbx, triple8]
@@ -51,7 +51,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v :
 
 /-- The ring weight times its scale initializes the sum. -/
 theorem first (hp : Placed code k) (h : In m0 ba b v)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset)) (ha : A5 m0 ba b v st.data)
     {R : MachineState → Prop}
     (hloop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b11Offset) → Mid m0 ba b v 0 0 st'.data →

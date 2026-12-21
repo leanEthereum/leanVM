@@ -16,10 +16,10 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hfp : Spec (Labels.label NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
+    (hfp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
+    (hacc : ∀ L rows bl F SL, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {d0 : Mem 64} {m : MachineData} (hf : Body m0 m) (T : SideTrack m0 d0 m.dmem)
     {w pt tv mem bp : Array EW} {beta mf bf share bv : EW} {s : TState}
     (hr : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf share bp bv,s))

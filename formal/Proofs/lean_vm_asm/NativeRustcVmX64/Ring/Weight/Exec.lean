@@ -19,7 +19,7 @@ abbrev slots : Slots := [(1096, .rbp), (1088, .r15), (1080, .r14), (1072, .r13),
 abbrev powerOff (i : Nat) : Nat := 192 + 24 * i
 abbrev ptr (n : Nat) : Sym := .ptr 0 (n : Int)
 abbrev stk : SState := init [1112] [(.rsp, ptr 8)]
-abbrev entry : SState := (init [1112, 8] [(.rsp, ptr 1104)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+abbrev entry : SState := (init [1112, 8] [(.rsp, ptr 1104)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
   1 0 8 (.label "memset")
 
 abbrev scale (x : Sym) : Sym := .bin .mul .W64 x (.lit 24)

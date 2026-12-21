@@ -136,7 +136,7 @@ theorem z_exec {x : Nat} (hx : x < 5) : ∃ S, exec (zB x) regsS = some (S, .fal
   exacts [key b5 (by simp), key b7 (by simp), key b9 (by simp), key b11 (by simp), key b13 (by simp)]
 
 /-- The sum chain's value. -/
-theorem treeS_eval [Labels] (env : Env) (x d : Nat) :
+theorem treeS_eval [Kraken.Labels] (env : Env) (x d : Nat) :
     (treeS x d).eval env = (((env.load 0 (1536 * x + 7680 + d) 8 ^^^ env.load 0 (1536 * x + d) 8) ^^^
       env.load 0 (1536 * x + 15360 + d) 8) ^^^ env.load 0 (1536 * x + 23040 + d) 8) ^^^
         env.load 0 (1536 * x + 30720 + d) 8 := by

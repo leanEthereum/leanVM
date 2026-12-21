@@ -194,9 +194,9 @@ private theorem CheckFrame.scratch {L : Labels} {m0 m m' : MachineData} {o : Nat
 variable {H : Host} {k : Nat} {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 private theorem mul_locals (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {o i j : Nat} (ho : o + 24 ≤ localBytes) (hi : i + 24 ≤ frameBytes) (hj : j + 24 ≤ frameBytes)
-    {p : Int64} (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = p)
+    {p : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = p)
     (x0 : st.data.regs.X0.toBitVec = loc m0 o) (x1 : st.data.regs.X1.toBitVec = loc m0 i)
     (x2 : st.data.regs.X2.toBitVec = loc m0 j) {u v : EW}
     (hu : EWAt st.data.dmem (loc m0 i) u) (hv : EWAt st.data.dmem (loc m0 j) v)
@@ -243,7 +243,7 @@ private theorem keep_regs {L : Labels} {m0 m m' : MachineData} {S : SState} {r :
     m'.regs.getXReg r = m.regs.getXReg r := Bus.Gkr.reg_of hm hr
 
 private theorem checked_value (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b54Offset)) (hb : Body m0 st.data)
     {acc t0 t1 t2 κ : EW} (ha : accumAt st.data acc)
     (ht0 : EWAt st.data.dmem (loc m0 2752) t0) (ht1 : EWAt st.data.dmem (loc m0 2776) t1)
@@ -465,7 +465,7 @@ private theorem elemAt {d : DataMem} {m0 : MachineData} {o : Nat} {xs : Array EW
 
 /-- Multiply the checked terms, compare all three limbs, and either reject or reach the squeeze. -/
 theorem local_check_tail (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {s' : TState} {ch val : EW} {point localPoint t : Array EW}
     (hpc : st.pc = Host.addrOf (k + b54Offset)) (hi : AtCheckedDot a m0 st.data s' c ch val point localPoint t)
     (hmodel : runL s c m0 = if checkB c (sumE (keccakInstanceWeights ch)) localPoint t val
@@ -716,8 +716,8 @@ private theorem scratch_slice {m : MachineData} (h : VerifyLayerPre a s c m0) (h
   exact ⟨⟨hm, scratch_nw h ho⟩, (ctx h).apart (hb.at_ h) hN (scratch_apart h (by omega) ho)⟩
 
 private theorem dot_call_local (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hDot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    {p : Int64} (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = p)
+    (hDot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    {p : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = p)
     (x0 : st.data.regs.X0.toBitVec = loc m0 3784)
     {o₁ o₂ : Nat} {u v : Array EW}
     (h1 : st.data.regs.X1.toBitVec = off (sA m0) o₁) (h2 : st.data.regs.X3.toBitVec = off (sA m0) o₂)
@@ -767,8 +767,8 @@ private theorem dot_NoWrite {m m' : MachineData} {S : SState} (hm : Match (local
   ⟨NativeRustcVm.SameOutside.of_eq (hm.dmem_eq hwf hw) _, hm.kept hwf⟩
 
 private theorem dot_step (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hDot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hDot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {start : MachineData} (hStart : Body m0 start) {p : Array EW} (hpSize : p.size = 11)
     (hW : NativeRustcVm.KeccakGkr.WeightsAt start.dmem (layerInputWeights m0) c)
     (hL : EWsAt start.dmem (loc m0 2824) (laneEq p).toList)
@@ -915,8 +915,8 @@ private theorem dot_step (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     exact hh.trans ((keep4 r (loopKeeps_saved hr)).trans (hi.fixed r hr))
 
 private theorem dot_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hDot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hDot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {p : Array EW} (hpSize : p.size = 11)
     (hW : NativeRustcVm.KeccakGkr.WeightsAt st.data.dmem (layerInputWeights m0) c)
     (hL : EWsAt st.data.dmem (loc m0 2824) (laneEq p).toList)
@@ -946,8 +946,8 @@ private theorem keep_scratch_stack {m m' : MachineData} (h : VerifyLayerPre a s 
 
 /-- Sum the twenty-five slice dots against their lane weights. -/
 theorem local_dot_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hDot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hDot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {s' : TState} {ch val : EW} {point p t : Array EW}
     (hpc : st.pc = Host.addrOf (k + b50Offset)) (hi : AtLocalEq a m0 st.data s' c ch val point p t)
     {R : MachineState → Prop}
@@ -1068,8 +1068,8 @@ theorem local_dot_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   · exact (congrArg UInt64.toBitVec (hKeep .X28 (by simp [loopKeeps]))).trans hi.x28
 
 private theorem run_kernel (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hEq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    {p : Int64} (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel ∧ retOf st.data = p)
+    (hEq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    {p : Int64} (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel ∧ retOf st.data = p)
     (pre : EqKernelPre st.data) {xs : Array EW} {n o k' : Nat} {addr : BitVec 64}
     (hIn : slice st.data st.data.regs.X0 st.data.regs.X1 = xs)
     (h1 : st.data.regs.X1.toNat = xs.size) (h2 : st.data.regs.X2.toBitVec = addr)
@@ -1153,7 +1153,7 @@ private theorem eq_transcript_sep (h : VerifyLayerPre a s c m0) :
 
 /-- Build the two kernels of the local point, in scratch (slice) and in the frame (lane). -/
 theorem local_eq_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hEq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hEq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {st : MachineState} {s' : TState} {ch val : EW} {point p t : Array EW}
     (hpc : st.pc = Host.addrOf (k + b46Offset)) (hi : AtLocalCheck a m0 st.data s' c ch val point p t)
     {R : MachineState → Prop}
@@ -1350,9 +1350,9 @@ theorem local_eq_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
 
 /-- The exact local-check phase from kernel construction through the checked branch. -/
 theorem local_check_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hEq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hDot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hMul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hEq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hDot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hMul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {s' : TState} {ch val : EW} {point p t : Array EW}
     (hpc : st.pc = Host.addrOf (k + b46Offset)) (hi : AtLocalCheck a m0 st.data s' c ch val point p t)
     (hmodel : runL s c m0 = if checkB c (sumE (keccakInstanceWeights ch)) p t val then rest6 ch point p t s' else none)

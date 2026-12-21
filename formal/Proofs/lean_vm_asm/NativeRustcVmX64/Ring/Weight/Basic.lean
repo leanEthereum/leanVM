@@ -115,7 +115,7 @@ theorem termPart (m : MachineData) (k : Nat) : term m k = part m k (mn m) := by
 theorem termEmpty (m : MachineData) (k : Nat) (h : nQ m = 0) : term m k = C m k := by
   rw [termPart, show mn m = 0 by simp [h]]; rfl
 
-variable [Labels] {m d d' : MachineData}
+variable [Kraken.Labels] {m d d' : MachineData}
 
 theorem frameNW (h : RingWeightPre m) : NativeRustcVm.NoWrap (fb m) 1112 := frame_noWrap h.1 frameLe
 

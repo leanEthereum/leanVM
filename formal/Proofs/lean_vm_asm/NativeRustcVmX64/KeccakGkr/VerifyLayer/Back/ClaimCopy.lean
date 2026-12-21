@@ -20,7 +20,7 @@ variable [Host] {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
 
 /-- b75 writes the complete cubic result and copies the new fixed-capacity RMFE buffer. -/
 theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d)
     (hv : EWAt d.dmem (localAddr m 16) (beta * (t.getD 1 0 + beta * t.getD 2 0)))

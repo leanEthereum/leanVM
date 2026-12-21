@@ -110,7 +110,7 @@ private theorem writeStep (hp : Placed code k) (pre : FoldRowPre m) (h : Turn m 
 
 /-- Read one lane pair, multiply `α` by its sum, then replace only lane `i`. -/
 theorem turnStep (hp : Placed code k) (pre : FoldRowPre m)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hr : r < rounds m) (hi : i < size m (r + 1)) (h : Turn m r i st)
     {Q : MachineState → Prop}
     (cont : ∀ d, Cursor m r i d → (∀ j < laneCap, ewOf d.dmem (lanePtr m j) =
@@ -135,7 +135,7 @@ theorem turnStep (hp : Placed code k) (pre : FoldRowPre m)
   have hlt : st.regs.X24.toBitVec.ult 31#64 = decide (i < 31) := by rw [bv_ult_toNat, hb]; rfl
   simp only [Env.ofMachine_regs] at pc
   change s.pc = if !st.regs.X24.toBitVec.ult 31#64 && !(st.regs.X24.toBitVec == 31#64)
-    then Labels.label _ else _ at pc
+    then Kraken.Labels.label! _ else _ at pc
   rw [hbe, hlt] at pc
   suffices hpc : s.pc = Host.addrOf (k + b7Offset) by
     have pair : WhirIn m (lanePtr m (2 * i)) 48 foldRowStack :=

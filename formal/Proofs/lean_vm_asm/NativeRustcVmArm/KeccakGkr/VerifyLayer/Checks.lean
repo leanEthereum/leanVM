@@ -18,7 +18,7 @@ variable [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 omit [Host] in
 /-- Separation between two locals follows from their offsets. -/
-theorem locals_apart [Labels] (h : VerifyLayerPre a s c m0) {o n p l : Nat}
+theorem locals_apart [Kraken.Labels] (h : VerifyLayerPre a s c m0) {o n p l : Nat}
     (ho : o + n ≤ frameBytes) (hp : p + l ≤ frameBytes) (hs : o + n ≤ p ∨ p + l ≤ o) :
     Apart (loc m0 o) n (loc m0 p) l := by
   have cx := ctx h
@@ -47,7 +47,7 @@ theorem sumcheck_local (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : Bod
 
 omit [Host] in
 /-- A local lying in an encompassing range of the frame. -/
-theorem local_sub [Labels] (h : VerifyLayerPre a s c m0) {o p l N : Nat} {q : BitVec 64}
+theorem local_sub [Kraken.Labels] (h : VerifyLayerPre a s c m0) {o p l N : Nat} {q : BitVec 64}
     (hle : o ≤ p) (hbig : p + l ≤ o + N) (hn : o + N ≤ frameBytes)
     (hq : InRange (loc m0 p) l q) : InRange (loc m0 o) N q := by
   have he : loc m0 p = loc m0 o + BitVec.ofNat 64 (p - o) := by
@@ -63,8 +63,8 @@ theorem sumcheck_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Bo
     (hx : st.data.regs.X0.toBitVec = loc m0 o) (ht : st.data.regs.X1.toBitVec = tA m0)
     (hcl : st.data.regs.X2.toBitVec = loc m0 cl)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hs : Spec (Labels.label l) P Q) {next : Int64}
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hs : Spec (Kraken.Labels.label! l) P Q) {next : Int64}
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hf : ∀ m', Q st.data m' → SumcheckFrame st.data m' (loc m0 p) n N)
     {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' → Q st.data m' →
@@ -97,9 +97,9 @@ theorem equality_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Bo
     (hx2 : st.data.regs.X2.toBitVec = loc m0 2488) (hx4 : st.data.regs.X4.toNat = pt.size)
     (hx5 : st.data.regs.X5.toBitVec = loc m0 1744) (hx6 : st.data.regs.X6.toNat = pt.size)
     (hpt : SumcheckPointOk st.data st.data.regs.X3.toBitVec (tA m0) (loc m0 1744) pt pt.size sumcheckLayerStack)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
       (SumcheckLayerPre a s₁ v pt) (SumcheckLayerPost a s₁ v pt)) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' →
       SumcheckOut m'.dmem (tA m0) a (loc m0 2824) (loc m0 1744)
@@ -134,9 +134,9 @@ theorem plain_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body 
     (hx0 : st.data.regs.X0.toBitVec = loc m0 2824) (hx1 : st.data.regs.X1.toBitVec = tA m0)
     (hx2 : st.data.regs.X2.toBitVec = loc m0 2464) (hx3 : st.data.regs.X3.toNat = 4)
     (hx4 : st.data.regs.X4.toBitVec = loc m0 2488) (hx5 : st.data.regs.X5.toNat = 11)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s₁ v) (SumcheckPlainPost a s₁ v)) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' →
       SumcheckOut m'.dmem (tA m0) a (loc m0 2824) (loc m0 2488) ((sumcheckPlain v 4 11).run s₁) →
@@ -165,7 +165,7 @@ open NativeRustcVmArm.Vm.VerifyLayer
 /-- The equality-mode result is decoded from the 64-bit option tag before its payload is read. -/
 theorem equality_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     {ch v : EW} {s₁ : TState}
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
       (SumcheckLayerPre a s₁ v c.point) (SumcheckLayerPost a s₁ v c.point))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b37Offset)) (hb : Body m0 st.data)
     (hv : EWAt st.data.dmem (loc m0 2488) v) (ht : TStateAt st.data.dmem (tA m0) a s₁)
@@ -207,7 +207,7 @@ theorem equality_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
   have hd2 : st2.data.dmem = m2.dmem := hm2.dmem_eq (wf_fr h hb2) rfl
   have hbr := branch_at hc2
   let r := (sumcheck v 3 (c.point.map some)).run s₁
-  have he : Labels.label label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
+  have he : Kraken.Labels.label! label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
   have loadTag {word : UInt64} (hw : NativeRustcVm.WordAt m2.dmem (loc m0 2824) word) :
       (Env.ofMachine m2 [(base m0 frameBytes, frameBytes)]).load 0 2824 8 = word.toBitVec :=
     load_word hw
@@ -246,8 +246,8 @@ theorem equality_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
 the four-coefficient sumcheck. A zero result tag rejects. -/
 theorem plain_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     {ch v : EW} {pt : Array EW} {s₁ : TState}
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s₁ v) (SumcheckPlainPost a s₁ v))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b39Offset)) (hb : Body m0 st.data)
     (hv : EWAt st.data.dmem (loc m0 2832) v) (ht : TStateAt st.data.dmem (tA m0) a s₁)
@@ -337,7 +337,7 @@ theorem plain_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       rw [show (sumcheckPlain v 4 11).run s₁ = none from hr] at hh
       exact hh
     have hpc' := hbr.1 (by simp only [SBool.eval, Sym.eval, loadTag (.inl rfl) ht0]; decide)
-    have he : Labels.label label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
+    have he : Kraken.Labels.label! label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
     have hnil : runL s c m0 = none := by
       rw [hrun, rest4, show LeanVM.Protocol.Verifier.keccakLocalBits = 11 from rfl,
         show (sumcheckPlain v 4 11).run s₁ = none from hr]

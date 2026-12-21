@@ -31,7 +31,7 @@ public section
 
 /-- RSP at the entry's value: region 0's base of an environment whose region 0 is the return
 address at RSP. -/
-theorem rsp_ptr0 [Labels] {m0 st : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem rsp_ptr0 [Kraken.Labels] {m0 st : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hsp : rspOf st = rspOf m0) :
     st.regs.get64 .rsp =
       (Sym.ptr 0 ((0 : Nat) : Int)).eval (Transcript.frameEnv m0 st 0 rest vars ret) := by
@@ -51,7 +51,7 @@ theorem natsOf_getD (m : MachineData) (a : BitVec 64) {n t : Nat} (ht : t < n) :
 
 /-- **Where a block wrote**: each write in one of the regions `rs` lists (region, bound), below
 its bound. -/
-theorem written_in [Labels] {env : Env} {S : SState} (hwf : env.WF) {rs : List (Nat × Nat)}
+theorem written_in [Kraken.Labels] {env : Env} {S : SState} (hwf : env.WF) {rs : List (Nat × Nat)}
     (hrs : ∀ e ∈ rs, ∃ sz, (env.regions[e.1]?).map (·.2) = some sz ∧ e.2 ≤ sz)
     (hw : ∀ w ∈ S.mem, ∃ e ∈ rs, w.r = e.1 ∧ w.off + w.n ≤ e.2) {p : BitVec 64}
     (h : Written env S p) : ∃ e ∈ rs, InRange (env.base e.1) e.2 p := by
@@ -74,7 +74,7 @@ open NativeRustcVmX64.Arrays (Body freeRegs keepsRegs regs_eq_of free_mem writte
 (region 0) below offset `L`, keeps the free callee-saved registers and leaves RSP at offset `0`
 calls a function that changes memory only in the outputs and its `n` bytes of stack and keeps
 the callee-saved registers; it returns to a body. -/
-theorem body_after_call [Labels] {m0 st st1 st2 : MachineData} {F S L n : Nat}
+theorem body_after_call [Kraken.Labels] {m0 st st1 st2 : MachineData} {F S L n : Nat}
     {slots : List (Nat × Reg64)} {oa : BitVec 64} {on : Nat} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S₀ S₁ : SState}
     (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hle : F + n ≤ S) (hF8 : L ≤ F)
@@ -136,7 +136,7 @@ theorem body_after_call [Labels] {m0 st st1 st2 : MachineData} {F S L n : Nat}
 open NativeRustcVmX64.Arrays (Body freeRegs keepsRegs regs_eq_of free_mem) in
 /-- **A block storing into region `r ≥ 1`** of a body's environment (the frame, then `rs`), inside
 the outputs, keeping RSP and the free callee-saved registers, keeps the body. -/
-theorem body_of_store [Labels] {m0 st st' : MachineData} {F S : Nat}
+theorem body_of_store [Kraken.Labels] {m0 st st' : MachineData} {F S : Nat}
     {slots : List (Nat × Reg64)} {oa : BitVec 64} {on : Nat} {rs : List (BitVec 64 × Nat)}
     {r : Nat} {b : BitVec 64} {n : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S₀ S₁ : SState} (hb : Body m0 F S slots oa on st)

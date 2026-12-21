@@ -15,7 +15,7 @@ variable {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakCla
 abbrev argPairs (m0 : MachineData) := [((argsRegion m0 3).addr, 24)]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem arg_alias {env : Env} (h0 : env.base 0 = fbA m0) (h1 : env.base 1 = (argsRegion m0 3).addr)
     (i : Nat) :

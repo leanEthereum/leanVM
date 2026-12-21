@@ -46,7 +46,7 @@ theorem hb567 (hp : Placed code k) : (b5 ++ b6 ++ b7).IsInfixAt Host.prog (k + N
 
 /-- **`Buf<EW, 67>::extend` meets its contract.** -/
 public theorem bufEW67Extend_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67) :=
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67) :=
   spec_of (k1 := k + NativeRustcVmX64.Vm.BufEW67Extend.b1Offset) (k2 := k + NativeRustcVmX64.Vm.BufEW67Extend.b2Offset) (k3 := k + NativeRustcVmX64.Vm.BufEW67Extend.b3Offset) (k4 := k + NativeRustcVmX64.Vm.BufEW67Extend.b4Offset) (k5 := k + NativeRustcVmX64.Vm.BufEW67Extend.b5Offset) (k6 := k + NativeRustcVmX64.Vm.BufEW67Extend.b6Offset)
     (k7 := k + NativeRustcVmX64.Vm.BufEW67Extend.b7Offset)
     { hb0 := b0_in_code.trans hp.1 (by simp [b0])

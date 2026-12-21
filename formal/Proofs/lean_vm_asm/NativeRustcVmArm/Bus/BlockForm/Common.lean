@@ -115,15 +115,15 @@ theorem output_local {m : MachineData} (h : BlockFormPre m) {o n : Nat} (hon : o
     NativeRustcVm.toNat_add_ofNat (by omega)
   exact NativeRustcVm.Apart.mono_right (out_frame h) (by omega) (by omega)
 
-theorem lbl_3 (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b5Offset) :=
+theorem lbl_3 (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b5Offset) :=
   hp.label (j := b5Offset) label_3_at
-theorem lbl_4 (hp : Placed code k) : Labels.label label_4 = Host.addrOf (k + b6Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! label_4 = Host.addrOf (k + b6Offset) :=
   hp.label (j := b6Offset) label_4_at
-theorem lbl_5 (hp : Placed code k) : Labels.label label_5 = Host.addrOf (k + b7Offset) :=
+theorem lbl_5 (hp : Placed code k) : Kraken.Labels.label! label_5 = Host.addrOf (k + b7Offset) :=
   hp.label (j := b7Offset) label_5_at
-theorem lbl_6 (hp : Placed code k) : Labels.label label_6 = Host.addrOf (k + b9Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! label_6 = Host.addrOf (k + b9Offset) :=
   hp.label (j := b9Offset) label_6_at
-theorem lbl_9 (hp : Placed code k) : Labels.label label_9 = Host.addrOf (k + b13Offset) :=
+theorem lbl_9 (hp : Placed code k) : Kraken.Labels.label! label_9 = Host.addrOf (k + b13Offset) :=
   hp.label (j := b13Offset) label_9_at
 
 end

@@ -49,9 +49,9 @@ theorem bytesAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Bytes
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A saved register in the frame: the word at `6512 + 8 j`. -/
 theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64)
     (j o : Nat) (ho : o = 6512 + 8 * j) (hj : j < 12) (x : UInt64)

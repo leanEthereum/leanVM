@@ -132,7 +132,7 @@ theorem ones_empty (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 
 /-- Evaluate framework placement zero and add its three limbs to the initial one. -/
 theorem ones_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {m : MachineData} (hn : 0 < SL.framework.size) (hf : OnesReady SL m0 m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
@@ -283,7 +283,7 @@ private abbrev secondTotal := (onesCarry ++ onesSum) ++ [(.reg .X8, 27)]
 private abbrev thirdCall := onesCarry ++ [(.reg .X26, 27), (.reg .X29, 28), (.reg .X22, 29)]
 
 private theorem ones_third (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {m : MachineData} (hn : 2 < SL.framework.size) (hf : St m0 (onesValues SL m0 2) secondTotal m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
@@ -312,7 +312,7 @@ private theorem ones_third (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 
 /-- Evaluate framework placement one, and placement two when present. -/
 theorem ones_rest (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {m : MachineData} (hn : 1 < SL.framework.size)
     (hf : St m0 (onesValues SL m0 1) ((onesCarry ++ onesCount) ++ onesSum) m)
@@ -355,7 +355,7 @@ theorem ones_rest (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 
 /-- All selector paths reconverge at `b21`. -/
 theorem ones_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {m : MachineData} (hf : OnesReady SL m0 m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}

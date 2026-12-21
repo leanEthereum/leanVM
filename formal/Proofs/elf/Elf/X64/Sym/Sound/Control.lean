@@ -66,16 +66,16 @@ theorem slots_mkSub64 (S : SState) (a : Sym) (c n : Nat) :
     · rw [ite_neg (by simp)]
       split <;> rfl
 
-theorem rel_target [Labels] (l : Label) (p : Std.Rco Int64) :
+theorem rel_target [Kraken.Labels] (l : Label) (p : Std.Rco Int64) :
     Int64.ofBitVec
-      (p.upper + (ConstExpr.sub (.label l) .after_current_instruction).interp p).toBitVec =
-      Labels.label l := by
-  show Int64.ofBitVec (p.upper + (Labels.label l - p.upper)).toBitVec = _
+      (p.upper + (ConstExpr.sub (.label l) .after_current_instruction).interp! p).toBitVec =
+      Kraken.Labels.label! l := by
+  show Int64.ofBitVec (p.upper + (Kraken.Labels.label! l - p.upper)).toBitVec = _
   rw [Int64.ofBitVec_toBitVec, Int64.add_comm, Int64.sub_add_cancel]
 
-variable [Labels] {env : Env} {w : Width}
+variable [Kraken.Labels] {env : Env} {w : Width}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asLabel_eq {v : Sym} {l : Label} (h : asLabel v = some l) : v = .label l := by
   cases v <;> cases h
   rfl
@@ -84,13 +84,13 @@ theorem asLabel_eq {v : Sym} {l : Label} (h : asLabel v = some l) : v = .label l
 theorem Match.target {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo)
     {t : RelRegOrMem} {l : Label} (h : S.target t = some l) (p : Std.Rco Int64)
     {ret : BitVec 64 → MachineData → Effects} {post : MachineState → Prop}
-    (hret : (ret (Labels.label l).toBitVec m).All post) :
+    (hret : (ret (Kraken.Labels.label! l).toBitVec m).All post) :
     (t.interp m p ret).All post := by
   cases t with
   | rel c =>
     obtain he := relTarget_eq h
     cases he
-    show (ret (p.upper + (Labels.label l - p.upper)).toBitVec m).All post
+    show (ret (p.upper + (Kraken.Labels.label! l - p.upper)).toBitVec m).All post
     rw [Int64.add_comm, Int64.sub_add_cancel]
     exact hret
   | reg r =>
@@ -143,7 +143,7 @@ theorem ok_jcc (cc : CondCode) (l : Label) : OpOk env (.jcc cc l : Operation w) 
   obtain ⟨c, hc, rfl, rfl⟩ := h
   have := eval_condSym env hm.flags hc
   unfold Operation.interp
-  show Effects.All _ (if cc.interp m.status then _ else _)
+  show Kraken.Effects.All _ (if cc.interp m.status then _ else _)
   split
   · exact ⟨hm, by simp only [PcOk, *, ite_true]⟩
   · exact ⟨hm, by simp only [PcOk, *, ite_false, Bool.false_eq_true]⟩
@@ -201,12 +201,7 @@ theorem ok_ret : OpOk env (.ret : Operation w) := by
   · show Int64.ofBitVec (low .W64 (a.eval env)) = _
     rw [low_W64]
 
-theorem ok_nop (n : Nat) : OpOk env (.nop n : Operation w) := by
-  intro S S' x m p _ hm h _
-  cases h
-  exact done_fall hm
-
-theorem ok_nopalign (a : Nat) (pad : Option Nat) : OpOk env (.nopalign a pad : Operation w) := by
+theorem ok_nop : OpOk env (.nop : Operation w) := by
   intro S S' x m p _ hm h _
   cases h
   exact done_fall hm

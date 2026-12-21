@@ -93,7 +93,7 @@ def verifyKeccakStack : Nat :=
 def keccakPhaseStack : Nat := verifyKeccakStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Read-only data -/
 

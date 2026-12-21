@@ -17,7 +17,7 @@ abbrev secondWin (v : Nat) : Window := (inputWordWindows v).getD 1 default
 /-- The input words whose run of value bytes meets two lanes, so has a second window: the value
 words of bytes `42…49`, `50…57`, `62…69`, `70…77` and `78…81` (`shapes`). -/
 abbrev splitWord (v : Nat) : Prop := v ∈ [15, 16, 18, 19, 20]
-abbrev recordAddr [Labels] (v : Nat) : BitVec 64 := off inputWindowsAddr (64 * v)
+abbrev recordAddr [Kraken.Labels] (v : Nat) : BitVec 64 := off inputWindowsAddr (64 * v)
 
 abbrev scale (gamma : EW) (iw weights : Array EW) (v : Nat) (win : Window) : EW :=
   (gamma * iw.getD v 0) * weights.getD win.slot 0
@@ -72,7 +72,7 @@ private theorem record_exact : ∀ (v : Fin 27) (j : Fin 8),
     Data.keccakInputWindows.getD (8 * v.val + j.val) 0 = (record v).getD j 0 := by
   decide +kernel
 
-private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 27) (hj : j < 8)
+private theorem record_word [Kraken.Labels] {d : DataMem} {v j : Nat} (hv : v < 27) (hj : j < 8)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (off (recordAddr v) (8 * j)) ((record v).getD j 0) := by
   have hj' : 8 * v + j < Data.keccakInputWindows.length := by rw [tableWords]; omega
@@ -85,7 +85,7 @@ private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 27) (hj
   rwa [show 8 * (8 * v + j) = 64 * v + 8 * j by omega, ← addr_add_add] at he
 
 /-- The first window descriptor's four words. -/
-theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
+theorem record_first [Kraken.Labels] {d : DataMem} {v : Nat} (hv : v < 27)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (recordAddr v) (firstWin v).slot.toUInt64 ∧
     WordAt d (off (recordAddr v) 8) (firstWin v).fromBit.toUInt64 ∧
@@ -97,7 +97,7 @@ theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
     record_word hv (j := 3) (by decide) h⟩
 
 /-- The second descriptor is read only for the two words that straddle lanes. -/
-theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
+theorem record_second [Kraken.Labels] {d : DataMem} {v : Nat} (hv : v < 27)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (off (recordAddr v) 32) (secondWin v).slot.toUInt64 ∧
     WordAt d (off (recordAddr v) 48) (secondWin v).len.toUInt64 ∧

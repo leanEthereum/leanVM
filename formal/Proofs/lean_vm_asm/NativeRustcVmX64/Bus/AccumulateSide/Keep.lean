@@ -21,7 +21,7 @@ end
 
 public section
 
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 m m' : MachineData}
 
 /-- All symbolic block stores are within the frame, below its return address. -/

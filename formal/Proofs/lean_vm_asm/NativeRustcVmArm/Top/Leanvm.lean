@@ -15,10 +15,10 @@ variable [Host] {k : Nat}
 
 /-- The wrapper meets its entry contract given the contract of the call to `verify`. -/
 theorem leanvmVerify_spec (hp : Placed code k)
-    (hver : ∀ a bytes, Spec (Labels.label NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    (hver : ∀ a bytes, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes))
     (a : Entry.Areas) (bytes : List UInt8) (words : List UInt64) (pub : Vector UInt64 4) :
-    Spec (Labels.label entryLabel) (LeanvmVerifyPre a bytes words pub) (LeanvmVerifyPost a bytes words pub) := by
+    Spec (Kraken.Labels.label! entryLabel) (LeanvmVerifyPre a bytes words pub) (LeanvmVerifyPost a bytes words pub) := by
   intro m hpre
   rw [lbl_entry hp]
   exact checks hp hpre (callVerify hp hver hpre)

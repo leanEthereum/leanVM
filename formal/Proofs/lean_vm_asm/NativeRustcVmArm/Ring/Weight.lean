@@ -29,12 +29,12 @@ variable [Host] {k : Nat}
 
 /-- **`ring_weight`'s contract.** -/
 theorem ringWeight_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     (hms : MemsetSpec) :
-    Spec (Labels.label NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost := by
   intro m0 h
-  rw [show Labels.label NativeRustcVmArm.Vm.RingWeight.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.RingWeight.entryOffset) NativeRustcVmArm.Vm.RingWeight.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.RingWeight.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.RingWeight.entryOffset) NativeRustcVmArm.Vm.RingWeight.entry_at]
   exact stepEntry hp h hms fun m hb ↦ stepBranch hp hb
     (fun m hb hz ↦ stepSum hp h hb hz)
     (fun m hb hr ↦ stepCopy hp h hb hr

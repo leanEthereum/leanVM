@@ -330,7 +330,7 @@ where
       else
         .error s!"write access [{span.lower.val}, {span.upper.val}) outside stack frame"
     | .require_exec_access _ ok => go (ok ())
-    | @Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
+    | @Kraken.Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
 
 def handleStepEffectsTrack (es : Effects) (undefSeed : UInt64)
     (readRegions : List (UInt64 × Nat)) (writeRegions : List (UInt64 × Nat)) :
@@ -354,7 +354,7 @@ where
       else
         .error s!"write access [{span.lower.val}, {span.upper.val}) outside stack frame"
     | .require_exec_access _ ok, u => go (ok ()) u
-    | @Effects.undefined _ t cont, _ => go (cont (t.from_hash undefSeed)) true
+    | @Kraken.Effects.undefined _ t cont, _ => go (cont (t.from_hash undefSeed)) true
 
 def effUndefFlags (eff : Effects) (readRegions : List (UInt64 × Nat))
     (writeRegions : List (UInt64 × Nat)) : Except String UInt64 := do
@@ -364,7 +364,7 @@ def effUndefFlags (eff : Effects) (readRegions : List (UInt64 × Nat))
 
 /-- The status-flag bits left undefined by the step `eff` of the slice `ds` at `pc` from `data`,
 given the bits `undefMask` undefined before it. A bit is undefined when Kraken's two extreme
-`Effects.undefined` seeds disagree on it. -/
+`Kraken.Effects.undefined` seeds disagree on it. -/
 def stepUndefMask (labels : Labels) (ds : List (Kraken.Sized Directive)) (data : MachineData)
     (pc : Int64) (kind : FlagKind) (eff : Effects) (hadUndef : Bool) (undefMask : UInt64)
     (readRegions writeRegions : List (UInt64 × Nat)) : Except String UInt64 := do

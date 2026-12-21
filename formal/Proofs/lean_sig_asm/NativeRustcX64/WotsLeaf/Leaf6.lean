@@ -46,7 +46,7 @@ theorem b48_facts : ∃ S : SState, exec b48 outS = some (S, .jump label_25) ∧
   ⟨_, run_b48, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **The changes of a block of the output's environment** are in the frame below the saved
 registers or in the output. -/

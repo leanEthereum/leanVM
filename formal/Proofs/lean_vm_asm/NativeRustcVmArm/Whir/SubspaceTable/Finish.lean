@@ -51,7 +51,7 @@ theorem slot_not_out {m0 : MachineData} (hpre : SubspaceTablePre m0) {o n : Nat}
 variable [Host] {k : Nat}
 
 /-- Copy the finished table, set the success tag and restore the caller frame. -/
-theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineData} (hD : Done m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ SubspaceTablePost m0 s.data)
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset)⟩ := by

@@ -30,7 +30,7 @@ theorem regs_of {S' : SState} {m m' : MachineData}
   h r (beq_iff_eq.mp (List.all_eq_true.mp hrs r hr))
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem I3.mono {m0 st st' : MachineData} {c : Nat} (h : I3 m0 c st) (hb : Bd m0 st')
     (hd : st'.dmem = st.dmem)
@@ -66,7 +66,7 @@ theorem not_both {a b p : BitVec 64} {n m : Nat} (hA : Apart a n b m) (ha : NoWr
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Placement `c`'s bytes. -/
 theorem pl_readable {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {c : Nat}

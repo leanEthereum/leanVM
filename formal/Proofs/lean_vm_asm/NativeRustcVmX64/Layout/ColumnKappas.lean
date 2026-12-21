@@ -55,7 +55,7 @@ private theorem tail_value (m : MachineData) {c : Nat} (hc : 73 ≤ c) :
   rw [kapF_eq, show srcOf c = 8 by unfold srcOf; split_ifs <;> omega]
   rfl
 
-private theorem ht_keep [Labels] {m d : MachineData} {o : Nat} (h : ColumnKappasPre m) (hb : bdy m o d)
+private theorem ht_keep [Kraken.Labels] {m d : MachineData} {o : Nat} (h : ColumnKappasPre m) (hb : bdy m o d)
     {t : Nat} (hT : t < 6) : wordOf d.dmem (off (ht m) (8 * t)) = wordOf m.dmem (off (ht m) (8 * t)) := by
   obtain ⟨hst, hro, _, hrh, hoh, hap, _, _⟩ := h
   rw [nTables_eq_six] at hrh hoh hap
@@ -191,9 +191,9 @@ termination_by 17 - j
 
 /-- `column_kappas` computes every column's log-size and changes only the result and its stack. -/
 theorem columnKappas_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost := by
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost := by
   intro m h
   have h' := h
   obtain ⟨hst, hro, hoo, hrh, hoh, hap, _, hg⟩ := h'
@@ -213,7 +213,7 @@ theorem columnKappas_spec (hp : Placed code k)
         ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, E0, frameEnv] using hg.byte hmsM hi
-  rw [show Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label NativeRustcVmX64.Vm.ColumnKappas.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 (fun _ _ ↦ rfl) hm0
     fun st0 hm0' hpc0 ↦ ?_

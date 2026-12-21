@@ -33,20 +33,20 @@ variable [Host] {k : Nat}
 
 /-- **`verify_stacked_opening`'s contract.** -/
 theorem verifyStackedOpening_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpow : Spec (label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hlad : Spec (label NativeRustcVmArm.Vm.Ladder.entryLabel) LadderPre LadderPost)
-    (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hwl : ∀ a s levels ba b claim, Spec (label NativeRustcVmArm.Vm.WhirLevels.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpow : Spec (Kraken.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hlad : Spec (Kraken.label! NativeRustcVmArm.Vm.Ladder.entryLabel) LadderPre LadderPost)
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hwl : ∀ a s levels ba b claim, Spec (Kraken.label! NativeRustcVmArm.Vm.WhirLevels.entryLabel)
       (WhirLevelsPre a s levels ba b claim) (WhirLevelsPost a s levels b claim)) :
     ∀ a s layout target coefficients point slices cs z value,
-      Spec (label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.label! NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value) := by
   intro a s layout target coefficients point slices cs z value m0 hpre
   have h := parts hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.entryOffset) NativeRustcVmArm.Vm.VerifyStackedOpening.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.entryOffset) NativeRustcVmArm.Vm.VerifyStackedOpening.entry_at]
   have after27 : ∀ st, AtB27 a s layout target cs value m0 st →
       Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0)
         ⟨st, Host.addrOf (k + b27Offset)⟩ := fun st hb ↦

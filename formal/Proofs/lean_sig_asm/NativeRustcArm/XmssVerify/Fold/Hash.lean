@@ -42,7 +42,7 @@ theorem postCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
     (hb : ds.IsInfixAt code j) (hj : j + ds.length = j') {S' : SState} {l : Label}
     (hx : exec ds postS = some (S', .call l)) (hsv : keeps postS S' = true) (hmem : S'.mem = [])
     {z : Nat} {m : MachineData} (hK : Keep r z m) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
+    {Q : MachineData → MachineData → Prop} (hspec : Spec (Kraken.Labels.label! l) P Q)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r z m₁ → m₁.dmem = m.dmem → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :

@@ -47,7 +47,7 @@ private theorem segment_model {inst seg ow iw : Array EW} {output input : EW} {s
 public theorem runSegment [Host] {k : Nat} {m0 m : MachineData} {a : Region} {s sj : TState}
     {inst values ow iw : Array EW} {output input : EW}
     (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
     (hd : AfterDots a s inst values m0 m sj ow iw output input) {R : MachineState → Prop}
     (cont : ∀ z seg s', AfterSegment a s inst values m0 z s' ow iw seg output input →

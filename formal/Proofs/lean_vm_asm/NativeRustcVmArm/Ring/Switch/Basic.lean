@@ -62,7 +62,7 @@ theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by decide
 theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
 section
-variable [Labels] (h : RingSwitchPre a s m0)
+variable [Kraken.Labels] (h : RingSwitchPre a s m0)
 include h
 
 theorem hN : ringSwitchStack ≤ m0.regs.SP.toNat := h.1.2.1
@@ -93,17 +93,17 @@ theorem outs_frame : ∀ q, outs m0 q → ¬InRange (fb m0) 464 q := by
 
 end
 
-theorem envM_wf [Labels] (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) :
+theorem envM_wf [Kraken.Labels] (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) :
     (envM m0 m).WF :=
   Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by decide) i hi), fbw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
-theorem matchM [Labels] (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) :
+theorem matchM [Kraken.Labels] (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) :
     Match (envM m0 m) midS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
-theorem reg_of [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}
+theorem reg_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}
     {v : Sym} (h : S.reg r = some v) {w : UInt64} (hv : v.eval env = w.toBitVec) :
     m.regs.getXReg r = w :=
   UInt64.toBitVec_inj.mp ((hm.regs r v h).trans hv)

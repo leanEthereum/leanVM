@@ -18,7 +18,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : LeanVM.Paramet
   {b : BasisW} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b22Offset)) (h : AfterSum m0 st.data w folded tail claim)
     (hts : TStateAt st.data.dmem (tA m0) a s5)
@@ -91,12 +91,12 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 
 /-- The suffix from the successful plain sumcheck to the actual return instruction. -/
 theorem point (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hbw : ∀ ba' b', Spec (Labels.label NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hbw : ∀ ba' b', Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b22Offset)) (h : AfterSum m0 st.data w folded tail claim)

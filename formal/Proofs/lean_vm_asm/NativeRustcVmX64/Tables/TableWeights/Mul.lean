@@ -11,7 +11,7 @@ open NativeRustcVm (ewOf)
 
 public section
 
-variable [Labels] in
+variable [Kraken.Labels] in
 def eval3 (env : Env) (x : Sym × Sym × Sym) : EW :=
   ewArg (x.1.eval env) (x.2.1.eval env) (x.2.2.eval env)
 
@@ -31,7 +31,7 @@ structure Round (m : MachineData) (c j : Nat) (st : MachineData) : Prop where
     fw m st 80 = BitVec.ofNat 64 (24 * c) ∧ fw m st 200 = reg m .r8 + BitVec.ofNat 64 (24 * c)
   ptr : 2 ≤ j → reg st .rbx = fb m + BitVec.ofNat 64 (woff (j - 1))
 
-variable [Labels] in
+variable [Kraken.Labels] in
 structure Parts (m : MachineData) (c j : Nat) (st : MachineData) : Prop where
   tall : eval3 (localEnv m st) (tallSrc j) = fac m c
   short : eval3 (localEnv m st) (shortSrc j) = ch m c
@@ -63,7 +63,7 @@ private theorem chosen_eval (env : Env) (j : Nat) (a b : Sym) :
 
 /-- Execute one checked call and retain the useful provenance of its surviving locals/registers. -/
 private theorem mul_step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hS : StackOk m tableWeightsStack) {c j : Nat} (hj : j < 6)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + mulOffset j)) (hI : Round m c j s.data)
     {rs : List (BitVec 64 × Nat)}
@@ -280,7 +280,7 @@ private theorem transport_parts {s : MachineData} {t : MachineData} {c j : Nat}
     exact eval_L.symm.trans ((he _ _ spill_low).trans (arg_c0 hp))
 
 theorem next_mul (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hS : StackOk m tableWeightsStack) {c j : Nat} (hj : 0 < j) (hj' : j < 6)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + mulOffset j))
     (hI : Round m c j s.data) (hP : Parts m c j s.data) :
@@ -292,7 +292,7 @@ theorem next_mul (hp : Placed code k)
 
 /-- First multiplication, with coordinate limbs split between the element region and registers. -/
 theorem first_mul (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hS : StackOk m tableWeightsStack) (hPt : SliceOk m (reg m .r8) (reg m .r9) tableWeightsStack)
     {c : Nat} {s : MachineState} (hpc : s.pc = Host.addrOf (k + b3Offset))
     (hI : It m c s.data)

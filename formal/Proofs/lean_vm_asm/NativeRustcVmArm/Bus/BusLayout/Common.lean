@@ -90,16 +90,16 @@ theorem S_length (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : Machin
 section
 variable {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
 
-theorem pre_S_le [Labels] (hpre : BusLayoutPre L bl m0) : ∀ s ∈ S L bl m0, s ≤ 30 :=
+theorem pre_S_le [Kraken.Labels] (hpre : BusLayoutPre L bl m0) : ∀ s ∈ S L bl m0, s ≤ 30 :=
   szs_le hpre.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.1.heights_le
 
-theorem pre_n [Labels] (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 59 := by
+theorem pre_n [Kraken.Labels] (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 59 := by
   have h1 : nf m0 ≤ 3 := hpre.2.1
   have h2 := hpre.2.2.2.2.2.1
   unfold maxBlocks at h2
   omega
 
-theorem pre_O_lt [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
+theorem pre_O_lt [Kraken.Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
     (O L bl m0).1.getD j 0 < 2 ^ 64 := by
   show (stackOffsets (S L bl m0).toArray).1.getD j 0 < 2 ^ 64
   have h1 := offset_le (l := S L bl m0) j
@@ -108,24 +108,24 @@ theorem pre_O_lt [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
     Nat.mul_le_mul_right _ (by rw [S_length]; exact pre_n hpre)
   omega
 
-theorem pre_depth_lt [Labels] (hpre : BusLayoutPre L bl m0) : (O L bl m0).2 < 2 ^ 64 := by
+theorem pre_depth_lt [Kraken.Labels] (hpre : BusLayoutPre L bl m0) : (O L bl m0).2 < 2 ^ 64 := by
   show (stackOffsets (S L bl m0).toArray).2 < 2 ^ 64
   have := depth_le (pre_S_le hpre) (by rw [S_length]; exact pre_n hpre)
   omega
 
-theorem pre_S_getD_le [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
+theorem pre_S_getD_le [Kraken.Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
     (S L bl m0).getD j 0 ≤ 30 := by
   rw [List.getD_eq_getElem?_getD]
   cases e : (S L bl m0)[j]? with
   | none => simp
   | some x => exact pre_S_le hpre x (List.mem_of_getElem? e)
 
-theorem pre_P_ok [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
+theorem pre_P_ok [Kraken.Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
     (P L bl m0 j).variableCount < 2 ^ 64 ∧ (P L bl m0 j).index < 2 ^ 64 :=
   ⟨by have := pre_S_getD_le hpre j; show (S L bl m0).getD j 0 < 2 ^ 64; omega, pre_O_lt hpre j⟩
 
 /-- The output is apart from the frame. -/
-theorem outs_frame [Labels] (hpre : BusLayoutPre L bl m0) :
+theorem outs_frame [Kraken.Labels] (hpre : BusLayoutPre L bl m0) :
     ∀ q, outs m0 q → ¬InRange (fb m0) 2000 q := by
   intro q hq hq'
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hpre.1.2.1
@@ -172,7 +172,7 @@ theorem busLayoutWAt_transfer {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW
     exact placementAt_transfer htr (by unfold NativeRustcVm.Bus.placementBytes; omega) this
 
 /-- **The layout built**: every placement pushed, the framework's count at `960`. -/
-theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
+theorem built [Kraken.Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) (rows : Array Nat)
     (hp : Part d L bl m0 (nf m0 + bl.length)) (h880 : WordAt d (fa m0 960) (nf m0).toUInt64) :
     BusLayoutWAt d (fa m0 952)
@@ -209,21 +209,21 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
 section
 variable [Host] {k : Nat}
 
-theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b5Offset) :=
+theorem lbl_4 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b5Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b5Offset) NativeRustcVmArm.Vm.BusLayout.label_4_at
-theorem lbl_5 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b6Offset) :=
+theorem lbl_5 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b6Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b6Offset) NativeRustcVmArm.Vm.BusLayout.label_5_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b7Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b7Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b7Offset) NativeRustcVmArm.Vm.BusLayout.label_6_at
-theorem lbl_8 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b9Offset) :=
+theorem lbl_8 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b9Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b9Offset) NativeRustcVmArm.Vm.BusLayout.label_8_at
-theorem lbl_10 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b13Offset) :=
+theorem lbl_10 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b13Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b13Offset) NativeRustcVmArm.Vm.BusLayout.label_10_at
-theorem lbl_11 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b14Offset) :=
+theorem lbl_11 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b14Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b14Offset) NativeRustcVmArm.Vm.BusLayout.label_11_at
-theorem lbl_14 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b17Offset) :=
+theorem lbl_14 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b17Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b17Offset) NativeRustcVmArm.Vm.BusLayout.label_14_at
-theorem lbl_17 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_17 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b20Offset) :=
+theorem lbl_17 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.label_17 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b20Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b20Offset) NativeRustcVmArm.Vm.BusLayout.label_17_at
 
 end

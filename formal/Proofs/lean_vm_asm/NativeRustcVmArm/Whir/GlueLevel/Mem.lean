@@ -116,7 +116,7 @@ def Foot (env : Env) (S : SState) (p : BitVec 64) (N : Nat) (W : Nat → Prop) :
     ∃ o, b.toNat = p.toNat + o ∧ o + w.off + w.n ≤ N ∧
       ∀ j, o + w.off ≤ j → j < o + w.off + w.n → W j
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- A register a block left: its symbolic value. -/
 theorem rv (hm : Match env S m) {r : XReg} {v : Sym} (h : S.reg r = some v) :
@@ -133,7 +133,7 @@ theorem agree_of_foot (hm : Match env S m) (hwf : env.WF) {p : BitVec 64} {N : N
   rw [toNat_off (by omega)] at h1 h2
   exact hW j (by omega) (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Writes in two regions** of `p`'s bytes, at offsets `o₀`, `o₁` of it, each between `lo` and
 `hi` in its region (checked on the literal state). -/
 theorem foot_two {p : BitVec 64} {N : Nat} {W : Nat → Prop} {r₀ r₁ : Nat} {b₀ b₁ : BitVec 64}
@@ -156,7 +156,7 @@ theorem foot_two {p : BitVec 64} {N : Nat} {W : Nat → Prop} {r₀ r₁ : Nat} 
     cases hb
     exact ⟨o₁, e₁, by omega, fun j h1 h2 ↦ hW j (.inr ⟨by omega, by omega⟩)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A block's writes** are among `p`'s bytes. -/
 theorem written_of_foot {p : BitVec 64} {N : Nat} (hN : NoWrap p N)
     {W : Nat → Prop} (hf : Foot env S p N W) {q : BitVec 64} (hq : Written env S q) :

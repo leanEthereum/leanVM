@@ -17,9 +17,9 @@ public section
 
 variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {k : Nat}
 
-private abbrev SetSpec := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
+private abbrev SetSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 private abbrev SampleSpec := ∀ a s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
     (SampleChallengesPre a s) (SampleChallengesPost a s)
 
 private structure Bases (m d : MachineData) : Prop where
@@ -210,9 +210,9 @@ private theorem outputs_miss (h : P m a s) {q : BitVec 64}
         (Ring.inRange_le hq (by omega))⟩
 
 private theorem finish (h : P m a s) (hp : Placed code k)
-    (hcoeff : Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel)
+    (hcoeff : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel)
       RingCoefficientsPre RingCoefficientsPost)
-    (htarget : Spec (Labels.label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
+    (htarget : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
     {st : MachineState} {f g : Array EW} {tf tg : TState}
     (hpc : st.pc = Host.addrOf (k + b3Offset + b3.length)) (hc : Ctx m 8 st.data)
     (hb : Bases m st.data) (ht : TStateAt st.data.dmem (tr m) a tg)
@@ -394,14 +394,14 @@ private theorem finish (h : P m a s) (hp : Placed code k)
 
 /-- `ring_switch` meets its exact, unconditional v8 contract. -/
 theorem ringSwitch_spec (hp : Placed code k)
-    (hmset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (hmset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (hcoeff : Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel)
+    (hcoeff : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel)
       RingCoefficientsPre RingCoefficientsPost)
-    (htarget : Spec (Labels.label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
+    (htarget : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) := by
   intro m hpre
   have h := P.intro hpre
   let E₀ := frameEnv m m 464 [(gotAddr "memset", 8)] (fun _ ↦ 0)
@@ -431,7 +431,7 @@ theorem ringSwitch_spec (hp : Placed code k)
   have e14₀ : reg st₀.data .r14 = sl m := hm₀'.regs .r14 _ hr14₀
   have e13₀ : reg st₀.data .r13 = tr m := hm₀'.regs .r13 _ hr13₀
   have e15₀ : reg st₀.data .r15 = off (fb m) 32 := (hm₀'.regs .r15 _ hr15₀).trans (eval_ptr0 32)
-  have eBp₀ : reg st₀.data .rbp = (Labels.label "memset").toBitVec := hm₀'.regs .rbp _ hbp₀
+  have eBp₀ : reg st₀.data .rbp = (Kraken.Labels.label! "memset").toBitVec := hm₀'.regs .rbp _ hbp₀
   refine call_then hpc₀ hmset (memset_pre h hc₀ hdi₀' hdx₀' (by decide) (by decide))
     fun st₁ hpc₁ hsp₁ hp₁ ↦ ?_
   obtain ⟨hc₁, ht₁, hs₁⟩ := memset_after h hc₀ ht₀ hdi₀' hdx₀' (by decide) hsp₁ hp₁

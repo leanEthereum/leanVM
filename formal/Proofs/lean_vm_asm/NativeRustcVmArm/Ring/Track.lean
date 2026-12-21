@@ -51,7 +51,7 @@ def callSafe (sz : List Nat) : Sym → Bool
   | _ => false
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A location's value in `m`, the regions `rs`. -/
 def tval (rs : List (BitVec 64 × Nat)) (m : MachineData) (s : Sym) : UInt64 :=
@@ -77,12 +77,12 @@ theorem getD_sz {rs : List (BitVec 64 × Nat)} {sz : List Nat} (hsz : rs.map Pro
   | none => rw [hr] at h; simp at h; omega
   | some e => exact ⟨e.1, by simp⟩
 
-theorem Holds.mono [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64}
+theorem Holds.mono [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64}
     {D D' : List (Sym × Nat)} {m : MachineData} (h : Holds rs V D m) (hs : ∀ p ∈ D', p ∈ D) :
     Holds rs V D' m := fun p hp ↦ h p (hs p hp)
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {sz : List Nat}
+variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {sz : List Nat}
 
 /-- **A location's value after a block** is its content's at the block's start. -/
 theorem content_eval (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {S : SState}
@@ -212,7 +212,7 @@ theorem trackStep {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {k
       Apart b n (stackBelow m0 N) N)
     (hH : Holds rs V D m) (htr : trackOk sz S' D D' = true)
     (hsafe : D'.all (fun p ↦ callSafe sz p.1) = true) (hle : F + N' ≤ N)
-    (hspec : Spec (Labels.label l) P Q)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
     (hQ : ∀ a b, Q a b → SameOutside a.dmem b.dmem
       (fun q ↦ InRange (stackBelow a N') N' q ∨ False) ∧ Saved a b)
     (hP : ∀ st : MachineData, Match (Env.ofMachine m rs) S' st →

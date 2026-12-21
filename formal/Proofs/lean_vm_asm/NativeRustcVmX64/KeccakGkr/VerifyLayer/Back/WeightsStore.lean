@@ -140,7 +140,7 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
         hHd.laneIdx (by decide)
     · exact (frSame_blk hwf hst (by decide +kernel) (o := 56) (n := 8) (by decide) (by decide +kernel)).word
         hHd.count (by decide)
-  change st.pc = (if !(24#64 + reg d .rbp == 1536#64) then Labels.label label_35
+  change st.pc = (if !(24#64 + reg d .rbp == 1536#64) then Kraken.Labels.label! label_35
     else Host.addrOf (k + b71Offset)) at hpc
   rw [hcmp] at hpc
   by_cases hn : z + 1 = 64
@@ -154,7 +154,7 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     simpa only [← hp'] using hh
 
 theorem weights_slice (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : Geo m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {i z : Nat} (hi : i < 25) (hz : z < 64)
     {d : MachineData} (h : WRun m before lp b (64 * i + z) d) (hHd : SliceHead m d i z (laneFactor lp b i))
     {R : MachineState → Prop}

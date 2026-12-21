@@ -39,9 +39,9 @@ private theorem result_at {env : Env} {S : SState} {m : MachineData} {o : BitVec
 /-- The ground case copies the saved challenge; otherwise the call to duplex provides the lanes
 for the cubic reduction. Both cases write their result to the SysV sret pointer. -/
 theorem squeeze_spec (hp : Placed code k)
-    (hdup : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp))
+    (hdup : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp))
     (sp : SpongeW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp) := by
   rintro m0 ⟨hst, hrc, ⟨hmap, hnw, hapS, hapR⟩, hsp, hom, hon, hop, hor, hos, hgot⟩
   set p := reg m0 .rsi
   set o := reg m0 .rdi

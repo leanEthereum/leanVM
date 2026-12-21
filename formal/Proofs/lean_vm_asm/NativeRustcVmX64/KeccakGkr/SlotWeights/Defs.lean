@@ -97,7 +97,7 @@ variable {m0 d d' : MachineData} {segment weights slots : Array EW}
 theorem Local.bounds {o v} (h : Local m0 segment slots o v) : 32 ≤ o ∧ o + 8 ≤ 144 := by
   cases h <;> decide
 
-theorem Loc.keep [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
+theorem Loc.keep [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
     (h : Loc m0 d segment slots)
     (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')

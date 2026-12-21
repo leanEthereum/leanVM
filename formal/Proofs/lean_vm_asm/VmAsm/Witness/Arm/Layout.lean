@@ -45,7 +45,7 @@ public theorem allPlaced : AllPlaced :=
   (lay.structuralOk_layout vmArmElfSpec lay_structuralOk).1
 
 public theorem tableAddress (i : Nat) (hi : i < NativeRustcVmArm.tableLabels.length) :
-    (label NativeRustcVmArm.tableLabels[i]).toBitVec =
+    (Kraken.label! NativeRustcVmArm.tableLabels[i]).toBitVec =
       BitVec.ofNat 64 (lay.rodataAddrs.getD i 0) := by
   have h := (lay.structuralOk_layout vmArmElfSpec lay_structuralOk).2 i (by
     simpa only [vmArmElfSpec, List.length_map] using hi)

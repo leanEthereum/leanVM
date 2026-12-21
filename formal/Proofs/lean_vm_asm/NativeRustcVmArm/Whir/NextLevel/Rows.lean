@@ -39,10 +39,10 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- A successful row call supplies the exact weighted batch; a failed leaf finishes with zero. -/
 theorem batchRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (her : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel)
+    (her : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel)
       (EachRowNextPre a q rows) (EachRowNextPost rows))
     {st : MachineState} {rws : RowsW} {s' : TState}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel ∧
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel ∧
       retOf st.data = Host.addrOf (k + b17Offset))
     (ho : RowCall a m0 w point v lam qs rws s' st.data)
     (hmodel : runN level w m0 s = rowTail m0 w point v lam qs rws s')

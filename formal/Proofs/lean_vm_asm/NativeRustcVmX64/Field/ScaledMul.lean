@@ -54,7 +54,7 @@ private theorem and63 (x : BitVec 64) :
     BinOp.apply .and .W32 x (BitVec.ofNat 64 63) = x &&& 63#64 :=
   Lin.and32_apply x (by decide)
 
-private theorem window_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
+private theorem window_eval [Kraken.Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
     (hc : env.regs .rcx = BitVec.ofNat 64 (6 * j)) :
     ((windowS r).eval env).toNat = windowOf (UInt64.ofBitVec (env.regs r)) j := by
   have hcnt : shiftCount .W64 (env.regs .rcx) = 6 * j := by
@@ -72,7 +72,7 @@ private theorem window_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j <
     ((env.regs r).toNat >>> ((6 * j).toUInt64.toNat % 64)) % 64
   rw [BitVec.toNat_ushiftRight, hcast, Nat.mod_eq_of_lt h64]
 
-private theorem triple_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
+private theorem triple_eval [Kraken.Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
     (hc : env.regs .rcx = BitVec.ofNat 64 (6 * j)) :
     ((tripleS r).eval env).toNat = 3 * windowOf (UInt64.ofBitVec (env.regs r)) j := by
   have hw := window_lt (UInt64.ofBitVec (env.regs r)) j
@@ -80,7 +80,7 @@ private theorem triple_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j <
     window_eval env r hj hc, show (2#64).toNat = 2 by decide]
   omega
 
-private theorem index_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
+private theorem index_eval [Kraken.Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
     (hc : env.regs .rcx = BitVec.ofNat 64 (6 * j)) :
     ((indexS r).eval env).toNat = 24 * windowOf (UInt64.ofBitVec (env.regs r)) j := by
   have hw := window_lt (UInt64.ofBitVec (env.regs r)) j
@@ -103,7 +103,7 @@ private theorem entry_at {d : DataMem} {b : BitVec 64} {s : Scaled} (hs : Scaled
   have he := hentries.getElem hentry
   rwa [NativeRustcVm.Transcript.off, Sym.addr_add] at he
 
-private theorem load_selected [Labels] {env : Env} {s : Scaled} {b : BitVec 64} {j t : Nat}
+private theorem load_selected [Kraken.Labels] {env : Env} {s : Scaled} {b : BitVec 64} {j t : Nat}
     (hs : ScaledAt env.mem0 b s) (hb : env.base 0 = b + BitVec.ofNat 64 (1536 * j))
     (ht : t < 3) (hj : j < 11) (hc : env.regs .rcx = BitVec.ofNat 64 (6 * j)) {r : Reg64}
     {o : Nat} {pr : EW → UInt64}
@@ -117,7 +117,7 @@ private theorem load_selected [Labels] {env : Env} {s : Scaled} {b : BitVec 64} 
     (1536 * (11 * t + j) + 24 * windowOf (UInt64.ofBitVec (env.regs r)) j) + o by omega, ← Sym.addr_add]
   exact hoff _ _ _ (entry_at hs ht hj _)
 
-private theorem eval_sum [Labels] {env : Env} {s : Scaled} {b : BitVec 64} {j : Nat}
+private theorem eval_sum [Kraken.Labels] {env : Env} {s : Scaled} {b : BitVec 64} {j : Nat}
     (hs : ScaledAt env.mem0 b s) (hb : env.base 0 = b + BitVec.ofNat 64 (1536 * j))
     (hj : j < 11) (hc : env.regs .rcx = BitVec.ofNat 64 (6 * j)) (r : Reg64)
     {o : Nat} {pr : EW → UInt64}
@@ -358,7 +358,7 @@ private theorem iterate (hp : Placed code k) {m0 : MachineData} (h : ScaledMulPr
 
 /-- **`Scaled::mul` writes the model's product to its cubic return slot.** -/
 theorem scaledMul_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost := by
   intro m h
   rw [hp.label NativeRustcVmX64.Vm.ScaledMul.entry_at]
   exact Eventually.bind (enter hp h) fun st ⟨hpc, hi⟩ ↦ iterate hp h 11 0 rfl hpc hi

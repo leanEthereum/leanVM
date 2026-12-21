@@ -15,7 +15,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.FinalLevel
 
 private def eqWord (i j : Nat) : SBool := .cmp .eq .W64 (.load 0 i 8) (.load 0 j 8)
 
-private theorem eqWord_eval [Labels] {m d : MachineData} {i j : Nat} {x y : UInt64}
+private theorem eqWord_eval [Kraken.Labels] {m d : MachineData} {i j : Nat} {x y : UInt64}
     (hx : NativeRustcVm.WordAt d.dmem (loc m i) x) (hy : NativeRustcVm.WordAt d.dmem (loc m j) y) :
     (eqWord i j).eval (argEnv m d 2256 24 []) = (x == y) := by
   have h1 : (argEnv m d 2256 24 []).load 0 i 8 = x.toBitVec :=
@@ -160,9 +160,9 @@ private theorem readSlice {d : MachineData} {p n : BitVec 64} {xs : Array EW}
 
 /-- Multiply the residual MLE by the terminal weight, then compare the whole cubic claim. -/
 theorem finish (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b36Offset))
     (h : TerminalInputs a m st.data w folded tail claim (finalWeight (laneFolds m) b w tail) t)

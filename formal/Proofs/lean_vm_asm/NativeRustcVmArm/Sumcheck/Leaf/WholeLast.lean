@@ -36,7 +36,7 @@ private theorem fullSkip16 {d : MachineData} (s : FullRegs m r P n d) (hW : widt
 
 private theorem permuteFull (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
     (hc : RcAt m keccak256WordsLeafStack)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c + b84Offset)) (s : FullCtx m r P n st.data)
     (hL : LanesAt st.data.dmem m (fullPrefix m r n 16))
     (hv : st.data.regs.X8.toBitVec = (word r (k m) (17 * n + 16)).toBitVec) {R : MachineState → Prop}
@@ -187,7 +187,7 @@ private theorem lastFullLanes (hp : Placed code c) (h : StackOk m keccak256Words
 
 /-- One complete 17-word absorption, ending before the loop increments its counters. -/
 theorem absorbWholeBlock (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m)
-    (g : Input m a r P) (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (g : Input m a r P) (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     (hn : n < nBlocks r) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b86Offset))
     (s : FullCtx m r P n st.data) (hL : LanesAt st.data.dmem m (Keccak.lane (wordBlocks (word r (k m)) n)))
     {R : MachineState → Prop}

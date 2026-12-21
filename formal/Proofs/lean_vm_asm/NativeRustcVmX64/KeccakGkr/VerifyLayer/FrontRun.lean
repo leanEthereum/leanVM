@@ -102,8 +102,8 @@ private theorem startAt {st : MachineState} {pc : Int64} {R : MachineState → P
 
 /-- From the entry to the projection's register setup. -/
 theorem front (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (hpre : VerifyLayerPre a s c m0)
     (hcont : ∀ p s1 d, (readScalars productBits).run s = some (p, s1) →

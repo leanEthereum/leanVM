@@ -34,7 +34,7 @@ theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- `ja`: the unsigned `a > b`. -/
-theorem gt_eval [Labels] (env : Env) (a b : Sym) :
+theorem gt_eval [Kraken.Labels] (env : Env) (a b : Sym) :
     (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env =
       decide ((b.eval env).toNat < (a.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, bv_ult_toNat, bv_beq_toNat]
@@ -55,7 +55,7 @@ theorem toUInt64_toNat (x : BitVec 64) : x.toNat.toUInt64 = UInt64.ofBitVec x :=
 /-! ## The frame by offsets -/
 
 /-- **Bytes a block kept**: in region `r`, a range no write of the block touches. -/
-theorem bytesAt_block [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem bytesAt_block [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     {o : Nat} {bs : List UInt8} (hle : o + bs.length ≤ sz)
     (hall : ∀ w ∈ S.mem, w.r = r ∧ (w.off + w.n ≤ o ∨ o + bs.length ≤ w.off))
@@ -134,7 +134,7 @@ theorem apart_frame' (hS : StackOk m0 S) (hF : F ≤ S) {a : BitVec 64} {n : Nat
 
 /-- **An argument's bytes are kept by a block writing the frame** (region 0, its first `F + 8`
 bytes). -/
-theorem get?_of_frame [Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem get?_of_frame [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     (hwf : env.WF) {rs : List (BitVec 64 × Nat)}
     (hr : env.regions = (stackBelow m0 F, F + 8) :: rs)
     (hall : ∀ w ∈ Sy.mem, w.r = 0 ∧ w.off + w.n ≤ F + 8) (hS : StackOk m0 S) (hF : F ≤ S)
@@ -157,7 +157,7 @@ theorem frame_callee {d d' : MachineData} {N : Nat} {outs : List Region}
 
 /-- **Frame bytes kept by a block ending in a call and the call**: the block writes the frame's
 first 8 bytes (the return address), the callee its stack below the frame. -/
-theorem keep_call [Labels] {env : Env} {Sy : SState} {d d1 d2 : MachineData} {N o : Nat}
+theorem keep_call [Kraken.Labels] {env : Env} {Sy : SState} {d d1 d2 : MachineData} {N o : Nat}
     {bs : List UInt8} (hm : Match env Sy d1) (hwf : env.WF)
     (hr0 : env.regions[0]? = some (stackBelow m0 F, F + 8)) (hd : env.mem0 = d.dmem)
     (hw : ∀ w ∈ Sy.mem, w.r = 0 ∧ w.off + w.n ≤ 8) (hS : StackOk m0 S)
@@ -170,7 +170,7 @@ theorem keep_call [Labels] {env : Env} {Sy : SState} {d d1 d2 : MachineData} {N 
     ⟨(hw w hw').1, .inl (by have := (hw w hw').2; omega)⟩) (hd ▸ h))
 
 /-- **Frame bytes kept by a block writing a range of the frame** apart from them. -/
-theorem keep_write [Labels] {env : Env} {Sy : SState} {d d1 : MachineData} {c n o : Nat}
+theorem keep_write [Kraken.Labels] {env : Env} {Sy : SState} {d d1 : MachineData} {c n o : Nat}
     {bs : List UInt8} (hm : Match env Sy d1) (hwf : env.WF)
     (hr0 : env.regions[0]? = some (stackBelow m0 F + BitVec.ofNat 64 c, n))
     (hd : env.mem0 = d.dmem) (hw : ∀ w ∈ Sy.mem, w.r = 0 ∧ w.off + w.n ≤ n)

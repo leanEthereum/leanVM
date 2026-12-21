@@ -70,7 +70,7 @@ private theorem keep_squeeze_slices (hpre : VerifyLayerPre a s c m) {d d' : Mach
 
 /-- The placed squeeze consumes no proof word and writes the beta value at offset 552. -/
 theorem beta (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {ch : EW} {pt lp t : Array EW} {ss : TState} {d : MachineData}
     (h : C5 m a c ch pt lp t ss d) (hrun : runL s c m = rest6 ch pt lp t ss)
     (cont : ∀ b s' d', C6 m a c ch b pt lp t s' d' →

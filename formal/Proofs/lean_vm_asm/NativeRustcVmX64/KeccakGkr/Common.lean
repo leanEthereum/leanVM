@@ -94,7 +94,7 @@ theorem off_in {b q : BitVec 64} {N o n : Nat} (hN : NativeRustcVm.NoWrap b N) (
 /-- **A block's label** is its address, from its place in a placed function (no evaluation of the
 function's code). -/
 theorem label_of_infix [Host] {F b : List Directive} {k j : Nat} {l : Label} (hp : Placed F k)
-    (hb : b.IsInfixAt F j) (h0 : b[0]? = some (.label l)) : Labels.label l = Host.addrOf (k + j) := by
+    (hb : b.IsInfixAt F j) (h0 : b[0]? = some (.label l)) : Kraken.Labels.label! l = Host.addrOf (k + j) := by
   apply hp.label
   cases b with
   | nil => simp at h0
@@ -195,7 +195,7 @@ theorem ElemsAt.ewsAt {d : DataMem} {a : BitVec 64} {xs : List EW}
   exact this
 
 /-- **An element a block wrote**: words at `o`, `o + 8`, and `o + 16`. -/
-theorem Match.ewAt_write [Labels] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
+theorem Match.ewAt_write [Kraken.Labels] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
     {m : MachineData} (hm : NativeRustcX64.Sym.Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz) {v0 v1 v2 : NativeRustcX64.Sym}
     (hw0 : ∀ i < 8, NativeRustcX64.Sym.findWrite r (o + i) S.mem = some (v0, i))

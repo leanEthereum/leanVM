@@ -47,7 +47,7 @@ sym_block suffix_b16 := exec b16 fS
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
 theorem localApart (h : NextLevelPre a s level w m0) {o n o' n' : Nat}
@@ -62,7 +62,7 @@ theorem localExternal (h : NextLevelPre a s level w m0) {o n : Nat} {p : BitVec 
     Apart (loc m0 o) n p k :=
   apart_sub (apart_frame (ctx h).hN (ctx h).hF ha).symm (frNoWrap h) ho
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem alphaSize : (alphas m0 w).size = w.alphas.size - m0.regs.X6.toNat := by
   simp [alphas, Array.size_extract]
 
@@ -147,7 +147,7 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     (ho : Opened a m0 w point v lam qs rws s' 48 st.data)
     (h8 : st.data.regs.X8.toNat = w.alphas.size) (h5 : st.data.regs.X5.toNat = (alphas m0 w).size)
     {R : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel ∧
+    (cont : ∀ st', st'.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel ∧
       retOf st'.data = Host.addrOf (k + b17Offset) →
       RowCall a m0 w point v lam qs rws s' st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by

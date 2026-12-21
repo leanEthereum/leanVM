@@ -87,20 +87,20 @@ theorem ext_low_W32 {x : BitVec 64} (h : x.toNat < 2 ^ 32) : ext .W32 (low .W32 
 
 /-! ## Values -/
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 @[simp] theorem eval_lit_toNat (x : BitVec 64) : (Sym.lit x.toNat).eval env = x := by
   simp [Sym.eval, BitVec.ofNat_toNat]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asLit_eq {a : Sym} {n : Nat} (h : a.asLit = some n) : a = .lit n := by
   cases a <;> cases h <;> rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asPtr_eq {a : Sym} {r : Nat} {o : Int} (h : a.asPtr = some (r, o)) : a = .ptr r o := by
   cases a <;> cases h <;> rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asPage_eq {a x : Sym} (h : a.asPage = some x) :
     a = .bin .and .W64 x (.lit pageMask) := by
   unfold asPage at h
@@ -112,7 +112,7 @@ theorem asPage_eq {a x : Sym} (h : a.asPage = some x) :
     · cases h
   · cases h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asAddLit_eq {a x : Sym} {c : Nat} (h : a.asAddLit = some (x, c)) :
     a = .bin .add .W64 x (.lit c) := by
   unfold asAddLit at h
@@ -121,11 +121,11 @@ theorem asAddLit_eq {a x : Sym} {c : Nat} (h : a.asAddLit = some (x, c)) :
     rfl
   · cases h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asIte_eq {a x y : Sym} {c : SBool} (h : a.asIte = some (c, x, y)) : a = .ite c x y := by
   cases a <;> cases h <;> rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem asLo12_eq {a x : Sym} (h : a.asLo12 = some x) :
     a = .bin .and .W64 x (.lit 0xFFF) := by
   unfold asLo12 at h
@@ -265,17 +265,17 @@ theorem eval_mkSub64 (a b : Sym) :
           simp [Sym.eval]
         · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem apply_orr_zero_left (w : RegWidth) (y : BitVec 64) :
     BinOp.apply .orr w (BitVec.ofNat 64 0) y = ext w (low w y) := by
   simp only [BinOp.apply, low_zero, BitVec.zero_or]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem apply_orr_zero_right (w : RegWidth) (x : BitVec 64) :
     BinOp.apply .orr w x (BitVec.ofNat 64 0) = ext w (low w x) := by
   simp only [BinOp.apply, low_zero, BitVec.or_zero]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem apply_eor_zero_right (w : RegWidth) (x : BitVec 64) :
     BinOp.apply .eor w x (BitVec.ofNat 64 0) = ext w (low w x) := by
   simp only [BinOp.apply, low_zero, BitVec.xor_zero]
@@ -331,7 +331,7 @@ theorem apply_eor_zero_right (w : RegWidth) (x : BitVec 64) :
       · rfl
     · rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bytesOf_eq_of_lt {x : BitVec 64} (h : x.toNat < 2 ^ 32) : bytesOf x 0 4 = x := by
   apply BitVec.eq_of_toNat_eq
   simp only [bytesOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]

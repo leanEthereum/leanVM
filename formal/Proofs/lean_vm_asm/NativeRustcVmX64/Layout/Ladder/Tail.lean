@@ -21,12 +21,12 @@ open NativeRustcVmX64.Layout.Stack (WritesW wordAt_writesW wordAt_nat)
 @[expose] public section
 
 /-- `QUERY_TABLE`'s row `(r - 1, μ - 16)`. -/
-def qtBase [Labels] (m : MachineData) : BitVec 64 :=
+def qtBase [Kraken.Labels] (m : MachineData) : BitVec 64 :=
   rodataAddr .queryTable +
     BitVec.ofNat 64 (720 * ((reg m .rdx).toNat - 1) + 48 * ((reg m .rsi).toNat - 16))
 
 /-- The environment from `b9`. -/
-abbrev envM [Labels] (m d : MachineData) : Env :=
+abbrev envM [Kraken.Labels] (m d : MachineData) : Env :=
   frameEnv m d 72 [(reg m .rdi, 160), (qtBase m, 48)] (fun _ ↦ 0) 0
 
 end
@@ -46,7 +46,7 @@ theorem words3 {d : DataMem} {p : BitVec 64} {a b c : UInt64} (ha : NativeRustcV
   rw [wordsAt_cons, wordsAt_cons, wordsAt_cons]
   exact ⟨ha, hb, hc, wordsAt_nil _ _⟩
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The row of `QUERY_TABLE` the executor's alias names. -/
 theorem qtSym_eval {m d : MachineData} (hadm : Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat)

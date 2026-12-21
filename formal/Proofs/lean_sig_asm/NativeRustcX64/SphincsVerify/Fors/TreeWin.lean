@@ -58,7 +58,7 @@ theorem noWriteW_of_winWrites {S : Sym.SState} {n0 : Nat} (h : winWrites S n0 = 
   · exact Or.inr h
 
 section
-variable [Labels] (r : Run)
+variable [Kraken.Labels] (r : Run)
 
 /-- **The environment with a window is well formed.** -/
 theorem wfW (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n0 o2 : Nat}

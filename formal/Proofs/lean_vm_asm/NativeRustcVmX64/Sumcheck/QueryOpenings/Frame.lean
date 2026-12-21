@@ -38,7 +38,7 @@ abbrev FW (m0 d : MachineData) (o : Nat) (w : UInt64) : Prop :=
   NativeRustcVm.WordAt d.dmem (off (fQ m0) o) w
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- What the function changes: the output, the `TState`, the `MerkleW`, the stack. -/
 def Chg (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -185,7 +185,7 @@ theorem rows_keep {d d' : Mem 64} {r : BitVec 64} {a : NativeRustcVm.Region} {m 
     exact words_keep hpos.2 hs (by omega) fun q hq h' ↦ (hR q hq).2.2 (by omega)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
 theorem pre_stack (h : QueryOpeningsPre a s Q m0) : StackOk m0 queryOpeningsStack := h.1
 theorem pre_rc (h : QueryOpeningsPre a s Q m0) : RcAt m0 queryOpeningsStack := h.2.1

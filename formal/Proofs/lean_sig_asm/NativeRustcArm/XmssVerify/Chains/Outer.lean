@@ -99,9 +99,9 @@ theorem madd_off (r : Run) (a i : Nat) :
 /-! ## Blocks off the frame's region -/
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem load_one {env : Env} {k off : Nat} {b : UInt8}
     (h : BytesAt env.mem0 (env.base k + BitVec.ofNat 64 off) [b]) :
     env.load k off 1 = BitVec.ofNat 64 b.toNat := by
@@ -121,7 +121,7 @@ theorem aligned_6080 (hpre : r.Pre) : (r.off 6080).toNat % 16 = 0 := by
   have := r.base_aligned hpre
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sp_6080 {m : MachineData} (hF : r.Frame m) :
     m.regs.SP.toBitVec = r.off 6080 + BitVec.ofInt 64 (-6080) := by
   rw [off_add_ofInt 6080 (b := 0) (by omega), Run.off_zero]
@@ -343,7 +343,7 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     simp only [CmpOp.apply, low_W64]
     rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
     exact digit_cond _
-  have hpc' : st.pc = if decide (2 < (x.getD i 0).toNat) = true then Labels.label label_6
+  have hpc' : st.pc = if decide (2 < (x.getD i 0).toNat) = true then Kraken.Labels.label! label_6
       else r.pc (b10Offset + b10.length) := by
     rw [← hcond]
     exact pc_cond hpc

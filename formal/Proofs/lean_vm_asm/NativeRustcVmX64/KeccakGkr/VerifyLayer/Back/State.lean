@@ -93,7 +93,7 @@ theorem back_load {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat �
     (envB m0 d ex vars ret).load 0 o 8 = w.toBitVec :=
   load_ofMachine (r := 0) rfl h
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- A word written in the fixed frame region of a block. -/
 theorem back_store {d d' : MachineData} {ex : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (envB m0 d ex vars ret) S d')
@@ -118,7 +118,7 @@ theorem back_block [Host] (g : Geo m0) (hS : StackOk m0 verifyLayerStack)
     fun st hm hpc hb' _ ↦ cont st hm hpc hb'
   exact match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 /-- Callees may write the transcript and the scratch used for slice factors. -/
 theorem front_outs (hpre : VerifyLayerPre a s c m0) : ∀ q, wFront m0 q → outs m0 q := by
@@ -242,7 +242,7 @@ variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakC
 /-- The callee writes only its stack and a local buffer. -/
 theorem back_memset [Host] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → outs m0 q)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
     {st : MachineState} {env : Env} {next : Int64} (hpc : PcOk env (.call "memset") next st)
     (hb : Body m0 W 0 st.data) {o n : Nat} (ho : 8 ≤ o) (hl : o + n ≤ 3872)
     (hp : reg st.data .rdi = backLoc m0 o) (hn : (reg st.data .rdx).toNat = n)

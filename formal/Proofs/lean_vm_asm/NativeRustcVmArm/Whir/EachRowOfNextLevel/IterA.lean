@@ -100,7 +100,7 @@ theorem regsMatch (d : MachineData) : Match (Env.ofMachine d []) regsS d :=
   match_ofMachine trivial rfl trivial trivial trivial trivial
 
 abbrev leafSpec (a : Region) (q : BitVec 64) (rows : RowsW) :=
-  Spec (Labels.label NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)
+  Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)
 
 /-- Read the next query, authenticate that row with `Rows::leaf`, and branch on exactly its
 option tag. On success the next block also has the exact width and initialized words. -/
@@ -158,7 +158,7 @@ theorem openRow (hp : Placed code k) (hleaf : leafSpec a q rows) (h : Ctx a q ro
   have m3 : s3.data.dmem = d2.dmem := mm3.dmem_eq w2 rfl
   have f3 : FR m0 s3.data := f2.change (R := fun _ ↦ False) (fun _ _ ↦ by rw [m3]) (fun _ hx ↦ hx.elim)
     (fun _ _ _ _ hn ↦ hn) (fun _ hr hn ↦ absurd (noFree hr) hn) (mm3.sp_eq m2 rfl).symm (mm3.kept w2)
-  have pc : s3.pc = if rg d2 .X0 = 1#64 then Host.addrOf (k + b5Offset) else Labels.label label_5 := by
+  have pc : s3.pc = if rg d2 .X0 = 1#64 then Host.addrOf (k + b5Offset) else Kraken.Labels.label! label_5 := by
     simpa [PcOk, SBool.eval, Sym.eval, CmpOp.apply, Sym.low_W64, Nat.add_assoc, b4_next, Env.ofMachine, rg] using pc3
   have xt : rg d2 .X0 = (okWord (rows.leaf x).isSome).toBitVec := congrArg UInt64.toBitVec tag
   have hmodel := (remaining_succ (rows := rows) hj (b, w)).symm.trans hi.model

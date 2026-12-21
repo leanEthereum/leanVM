@@ -37,7 +37,7 @@ abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
   s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ SubspaceTablePost m0 s.data
 
 /-- The output's slot `i` of its first `8` is not a slot of the frame. -/
-theorem slot_not_out [Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
+theorem slot_not_out [Kraken.Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     ∀ q ∈ slots, ∀ i < 8, ¬InRange (reg m0 .rdi) 8
       (stackBelow m0 848 + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 i) := by
   obtain ⟨hS, hout, _⟩ := hpre
@@ -50,7 +50,7 @@ theorem slot_not_out [Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     (NativeRustcVm.NoWrap.mono hout.1.2 (by omega)) (by have := hsl q hq; omega)
 
 /-- The output's first `8` bytes are the output's. -/
-theorem out_tag [Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
+theorem out_tag [Kraken.Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     ∀ p, InRange (reg m0 .rdi) 8 p →
       NativeRustcVm.InAny (outsOf m0) p ∨ InRange (stackBelow m0 subspaceTableStack)
         subspaceTableStack p :=
@@ -82,7 +82,7 @@ theorem epi (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
   exact ⟨hpc', hrsp', by rw [hdm]; exact hv, fun p hp ↦ by rw [hdm]; exact hfr.same p hp, hsaved⟩
 
 /-- **The table** (`b18`, `b19`): the length, the copy, tag `1`. -/
-theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b18Offset)) (hD : Done m0 st.data) :
     Eventually (step1 Host.exe) (Post m0) st := by

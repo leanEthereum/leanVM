@@ -217,7 +217,7 @@ theorem LocK.congr {m0 : MachineData} {d d' : DataMem} (hl : LocK m0 d)
   ⟨hw (by omega) (by omega) hl.size, hw (by omega) (by omega) hl.outw, hw (by omega) (by omega) hl.pend⟩
 
 /-- Writes confined to the frame's low bytes keep memory beyond them. -/
-theorem frame_block [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+theorem frame_block [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hm : Match (frameEnv m0 st 112 vars ret) S m) (hwf : (frameEnv m0 st 112 vars ret).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) {p : BitVec 64}
@@ -230,7 +230,7 @@ theorem frame_block [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     cases hb
     exact hp ⟨by omega, by omega⟩
 
-theorem BK.of_frame [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+theorem BK.of_frame [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hn : Nums m0) (hb : BK m0 st)
     (hm : Match (frameEnv m0 st 112 vars ret) S m) (hwf : (frameEnv m0 st 112 vars ret).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) (hL : L ≤ 64) : BK m0 m := by

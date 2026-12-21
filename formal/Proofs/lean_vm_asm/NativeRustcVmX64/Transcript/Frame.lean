@@ -119,7 +119,7 @@ theorem off_frame_F : off (stackBelow m0 F) F = rspOf m0 := by
   rw [Nat.add_zero] at this
   simpa using this
 
-theorem eval_ptr0 [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem eval_ptr0 [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (o : Nat) : (Sym.ptr 0 (o : Int)).eval (frameEnv m0 d F rest vars ret) =
       off (stackBelow m0 F) o := by
   show (frameEnv m0 d F rest vars ret).base 0 + BitVec.ofInt 64 (o : Int) = _
@@ -187,7 +187,7 @@ theorem frame_wf {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {re
       dsimp only at this
       omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A byte of region 0 no write of a block covers, where every write into region 0 misses it and
 every write is within its region. -/
@@ -220,7 +220,7 @@ theorem not_written0 {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     have := hwf.disjoint 0 w.r _ _ _ _ (Ne.symm hr) rfl hb
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem belowRet_spec {S : SState} (h : belowRet F S = true) :
     ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ F := by
   intro w hw hr
@@ -230,7 +230,7 @@ theorem belowRet_spec {S : SState} (h : belowRet F S = true) :
   simp only [hr, bne_self_eq_false, Bool.false_or, decide_eq_true_eq] at this
   exact this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slotsUntouched_spec {S : SState} (h : slotsUntouched slots S = true) :
     ∀ w ∈ S.mem, w.r = 0 → ∀ p ∈ slots, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off := by
   intro w hw hr p hp
@@ -254,7 +254,7 @@ theorem Frame.rsp_eval {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat �
   rw [eval_ptr0]
   exact hf.sp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A state with the entry's RSP, return address and callee-saved registers, and its bytes kept:
 a frame without slots (a leaf function's, before its `ret`). -/
 theorem Frame.of_saved (hs : Saved m0 d) (hsp : rspOf d = rspOf m0)
@@ -263,7 +263,7 @@ theorem Frame.of_saved (hs : Saved m0 d) (hsp : rspOf d = rspOf m0)
   ⟨hsp.trans off_frame_F.symm, nofun, fun j hj ↦ by rw [frame_add]; exact hret j hj, hs.2,
     fun r hr _ ↦ hs.1 r hr⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The entry is a frame without slots, RSP at offset `F`. -/
 theorem Frame.entry : Frame m0 F [] F m0 :=
   ⟨off_frame_F.symm, nofun, fun _ _ ↦ rfl, fun _ h ↦ h, fun _ _ _ ↦ rfl⟩
@@ -323,7 +323,7 @@ theorem Frame.of_block {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 6
     rw [Sym.eval, Env.ofMachine_regs] at this
     exact this.trans (hf.regs r hr hs)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** keeps the frame where the callee changes none of its slots' or the return
 address's bytes (it may write an output elsewhere in the frame). -/
 theorem Frame.call_slots (hf : Frame m0 F slots 0 d) (hs : Saved d d')
@@ -341,7 +341,7 @@ theorem Frame.call_slots (hf : Frame m0 F slots 0 d) (hs : Saved d d')
     exact hf.ret j hj
   · exact (hs.1 r hr).trans (hf.regs r hr hsl)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A call** keeps the frame where the callee changes none of its bytes. -/
 theorem Frame.call (hf : Frame m0 F slots 0 d) (hs : Saved d d')
     (hrsp : rspOf d' = rspOf d + 8#64) {R : BitVec 64 → Prop}
@@ -353,7 +353,7 @@ theorem Frame.call (hf : Frame m0 F slots 0 d) (hs : Saved d d')
     (fun p hp i hi h ↦ hR _ h (inRange_off_self (by have := hle p hp; omega) (by unfold NativeRustcVm.NoWrap at hnw; omega)))
     (fun j hj h ↦ hR _ h (inRange_off_self (by omega) (by unfold NativeRustcVm.NoWrap at hnw; omega)))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The return address, loaded from the frame. -/
 theorem Frame.load_ret {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hf : Frame m0 F slots o d) (h : StackOk m0 n) (hF : F ≤ n) :
@@ -525,7 +525,7 @@ theorem mapped_off {d : DataMem} {b : BitVec 64} {N o k : Nat} (h : NativeRustcV
     (hle : o + k ≤ N) : NativeRustcVm.Mapped d (off b o) k :=
   fun i hi ↦ by rw [off_add]; exact h _ (by omega)
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The round constants for a callee using `n'` bytes of stack below an `F`-byte frame, kept
 where its caller's memory changed. -/

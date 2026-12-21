@@ -66,7 +66,7 @@ theorem mid_wf {m0 st : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64
     (hpre : EqKernelScaledPre m0) (hb : BK m0 st) :
     (frameEnv m0 st 112 vars ret).WF := frame_wf (stackOk_mono hpre.1 (by decide)) hb.kept
 
-theorem mid_match [Labels] {m0 st : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem mid_match [Kraken.Labels] {m0 st : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (h : rspOf st = fb m0 + BitVec.ofInt 64 8) :
     Match (frameEnv m0 st 112 vars ret) (midS 112) st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨h, trivial⟩ trivial trivial trivial
@@ -89,7 +89,7 @@ theorem keep_word {d d' : DataMem} {b : BitVec 64} {o : Nat} {x : UInt64}
     WordAt d' (b + BitVec.ofNat 64 o) x :=
   wordAt_congr hw fun i hi ↦ by rw [addr_add, h _ (by omega) (by omega), ← addr_add]
 
-theorem keep_frame_word [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
+theorem keep_frame_word [Kraken.Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
     (hn : Nums m0) (hm : Match (frameEnv m0 st 112) S m) (he : (frameEnv m0 st 112).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) {o : Nat} (ho : L ≤ o ∧ o + 8 ≤ 120)
     {x : UInt64} (h : WordAt st.dmem (fb m0 + BitVec.ofNat 64 o) x) :
@@ -168,7 +168,7 @@ private theorem keep_output_zero {m0 s t : MachineData} (hn : Nums m0) {R : BitV
   simpa only [outPtr, Nat.mul_zero, add_ofNat_zero] using keep_output hn hs hR (j := 0) (xs := xs) (by omega)
     (by simpa only [outPtr, Nat.mul_zero, add_ofNat_zero] using h)
 
-private theorem same_pair [Labels] {st m : MachineData} {f a b : BitVec 64} {S : SState}
+private theorem same_pair [Kraken.Labels] {st m : MachineData} {f a b : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine st [(f, 120), (a, 24), (b, 24)]) S m)
     (he : (Env.ofMachine st [(f, 120), (a, 24), (b, 24)]).WF)
     (hw : ∀ w ∈ S.mem, (w.r = 1 ∨ w.r = 2) ∧ w.off + w.n ≤ 24) :
@@ -249,7 +249,7 @@ private theorem out_no_callee {m0 s : MachineData} (hn : Nums m0) (hr : rspOf s 
   rw [Sym.inRange_iff hn.ow] at h
   omega
 
-private theorem read_loc [Labels] {m0 s : MachineData} {o : Nat} {w : UInt64}
+private theorem read_loc [Kraken.Labels] {m0 s : MachineData} {o : Nat} {w : UInt64}
     (hw : WordAt s.dmem (fb m0 + BitVec.ofNat 64 o) w) :
     (Sym.load 0 o 8).eval (frameEnv m0 s 112) = w.toBitVec := load_word (r := 0) hw
 
@@ -269,7 +269,7 @@ variable [Host] {k : Nat}
 
 /-- Multiply one weight into the local return slot, then store both new weights. -/
 theorem pair_step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {i j : Nat} (hi : 8 ≤ i) (hi' : i < np m0)
     (hj : j < 2 ^ i) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b10Offset))
     (hI : Inner m0 i j st.data) :
@@ -480,7 +480,7 @@ theorem pair_step (hp : Placed code k)
 
 /-- Fill the coordinate's tables and initialize the paired loop. -/
 theorem start_level (hp : Placed code k)
-    (hfill : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hfill : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {i : Nat} (hi : 8 ≤ i) (hi' : i < np m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset)) (hI : Outer m0 i st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b10Offset) ∧ Inner m0 i 0 s.data) st := by
@@ -610,7 +610,7 @@ theorem start_level (hp : Placed code k)
     simp [outPtr]
 
 private theorem run_pairs (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {i : Nat} (hi : 8 ≤ i) (hi' : i < np m0)
     (n j : Nat) (hjn : j + n = 2 ^ i) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if j = 2 ^ i then b12Offset else b10Offset))
@@ -697,8 +697,8 @@ private theorem end_level (hp : Placed code k) {m0 : MachineData} (hpre : EqKern
     omega
 
 theorem levels (hp : Placed code k)
-    (hfill : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
+    (hfill : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) (n i : Nat) (hi : 8 ≤ i) (hN : i + n = np m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + if i = np m0 then b15Offset else b6Offset))
     (hI : Outer m0 i st.data) : Eventually (step1 Host.exe)

@@ -57,8 +57,8 @@ abbrev ctxOf (m : MachineData) : UInt64 := UInt64.ofBitVec (reg m .rdi)
 abbrev tableBytes (l : Label) : List UInt8 := tableAt l NativeRustcVmX64.Vm.rodata
 
 /-- The read-only tables: each table's address (its label's) and byte length. -/
-abbrev tableRegions [Labels] : List (BitVec 64 × Nat) :=
-  NativeRustcVmX64.tableLabels.map fun l ↦ ((label l).toBitVec, (tableBytes l).length)
+abbrev tableRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  NativeRustcVmX64.tableLabels.map fun l ↦ ((Kraken.label! l).toBitVec, (tableBytes l).length)
 
 /-- The caller's regions: the context's words, the proof's `L` bytes, the program's `n` words and
 the working area over its count. -/
@@ -101,7 +101,7 @@ def VerifyCorrect : Prop :=
     (_hRetAddr : BytesAt initState.dmem (rspOf initState)
       (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (_hTables : ∀ l ∈ NativeRustcVmX64.tableLabels,
-      ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState)
+      ReadOnlyBuf initState.dmem (Kraken.label! l).toBitVec (tableBytes l) initState)
     (_hCallerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
         (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
       Apart r.1 r.2 (stackBottom initState leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
@@ -124,7 +124,7 @@ def VerifyCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩
 
 open Classical in
 /-- **`VerifyCorrect` with every byte outside the caller's regions, the stack, the tables and the
@@ -144,7 +144,7 @@ def VerifyConfined : Prop :=
     (_hRetAddr : BytesAt initState.dmem (rspOf initState)
       (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (_hTables : ∀ l ∈ NativeRustcVmX64.tableLabels,
-      ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState)
+      ReadOnlyBuf initState.dmem (Kraken.label! l).toBitVec (tableBytes l) initState)
     (_hCallerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
         (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
       Apart r.1 r.2 (stackBottom initState leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
@@ -173,7 +173,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcVmX64.Vm.LeanvmVerify.entryLabel⟩
 
 /-- **The end theorems of the x86-64 leanVM machine-code verifier.** -/
 structure Theorems : Prop where

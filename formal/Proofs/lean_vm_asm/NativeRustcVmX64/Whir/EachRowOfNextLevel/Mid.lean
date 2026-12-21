@@ -36,7 +36,7 @@ private theorem leafLimit (c : Ctx a q rows m0) {ws : Array UInt64} {x : UInt64}
     exact c.pre.1.2.2.1.width_le
 
 theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
-    (hleaf : Spec (Labels.label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
+    (hleaf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
     {d : MachineData} {j : Nat} {acc : EW × EW} (inv : Inv rows m0 j d acc)
     (cont : ∀ d' ws, FR m0 8 d' → Fixed m0 d' → Stable m0 j d' → Acc m0 d' acc →
       reg d' .r12 = loc m0 1664 → (reg d' .rdx).toNat = ws.size →

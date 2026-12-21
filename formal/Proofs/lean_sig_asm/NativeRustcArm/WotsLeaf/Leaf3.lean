@@ -17,7 +17,7 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- Between the leaf's calls. -/
 structure LH (m0 m : MachineData) (E a : List UInt8) : Prop where

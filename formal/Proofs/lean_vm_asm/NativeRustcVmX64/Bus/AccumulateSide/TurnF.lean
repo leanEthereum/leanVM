@@ -18,7 +18,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- **`b22`**: copy the evaluation with its constant limb toggled, then multiply. -/
 theorem turnF (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} {m : MachineData} (hs : St m0 (outs m0) (TV h j) DAddedProduct 8 m)
     (hx : NativeRustcVm.EWAt m.dmem (localAt m0 160) (tsel SL (ptA m0) j * pwA L rows bl m0 j))
     (hy : NativeRustcVm.EWAt m.dmem (localAt m0 24) (evA L rows bl m0 j))

@@ -125,7 +125,7 @@ theorem Body.localRange (hb : Body m0 F N slots oa on st) (g : Geo m0 F N)
     (by simpa using g.le) g.sp_toNat (by simpa only [BitVec.sub_zero, stackBelow] using hf)
 
 /-- A symbolic block updating only the indicated local range of its frame. -/
-theorem Body.of_scratch [Labels] (hb : Body m0 F N slots oa on st) (g : Geo m0 F N)
+theorem Body.of_scratch [Kraken.Labels] (hb : Body m0 F N slots oa on st) (g : Geo m0 F N)
     {o n : Nat} {S : SState} (hm : Match (frameEnv m0 st F) S st')
     (hsp : S.sp = .ptr 0 0)
     (hkeep : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → S.reg r = some (.reg r))
@@ -195,7 +195,7 @@ theorem loadEW {env : Env} {r o : Nat} {v : NativeVm.Model.EW}
     load_word (by rwa [← NativeRustcVm.addr_add])⟩
 
 /-- Three symbolic stores initialize an indirect extension word. -/
-theorem writeEW [Labels] {env : Env} {S : SState} {m : MachineData} {r o n : Nat}
+theorem writeEW [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} {r o n : Nat}
     {a : BitVec 64} {v0 v1 v2 : Sym} (hm : Match env S m) (hr : env.regions[r]? = some (a, n))
     (hn : o + 24 ≤ n) (h0 : ∀ j < 8, findWrite r (o + j) S.mem = some (v0, j))
     (h1 : ∀ j < 8, findWrite r (o + 8 + j) S.mem = some (v1, j))

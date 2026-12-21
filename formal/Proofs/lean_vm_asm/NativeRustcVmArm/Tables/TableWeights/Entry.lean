@@ -72,7 +72,7 @@ private theorem setupNonempty (hp : Placed code k) (hst : StackOk m0 tableWeight
 theorem entry (hp : Placed code k) (hpre : TableWeightsPre m0) {R : MachineState → Prop}
     (again : ∀ u, u.pc = Host.addrOf (k + b10Offset) → Head m0 0 u.data → Eventually (step1 Host.exe) R u)
     (finish : ∀ u, u.pc = Host.addrOf (k + b12Offset) → Finished m0 u.data → Eventually (step1 Host.exe) R u) :
-    Eventually (step1 Host.exe) R ⟨m0, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   have hs := hpre.1
   have hh := hpre.2.2.2.1
   have hwf : (EnvAt m0 m0 [(heights m0, 48)]).WF := wfRead hs (fun _ x ↦ x) hh.1 hh.2.1

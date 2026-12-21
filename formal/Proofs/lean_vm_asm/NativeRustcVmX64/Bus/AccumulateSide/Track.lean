@@ -64,7 +64,7 @@ def keepLoc (rk : Reg64 → Bool) (lo hi top : Nat) : Sym → Bool
   | _ => false
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A location's value in `m`, the regions `rs`. -/
 def tval (rs : List (BitVec 64 × Nat)) (m : MachineData) (s : Sym) : UInt64 :=
@@ -91,7 +91,7 @@ theorem getD_sz {rs : List (BitVec 64 × Nat)} {sz : List Nat} (hsz : rs.map Pro
   | some e => exact ⟨e.1, by simp⟩
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {sz : List Nat} {V : Nat → UInt64}
+variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {sz : List Nat} {V : Nat → UInt64}
   {D D' : List (Sym × Nat)}
 
 theorem Holds.mono {m : MachineData} (h : Holds rs V D m) (hs : ∀ p ∈ D', p ∈ D) :

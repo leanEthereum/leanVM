@@ -97,7 +97,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
         (key t s' ht6 hs3' (by omega))
 
 section
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+variable [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 theorem fm_shape (h : Pre L rows bl Fm SL m0) : Fm.size = 6 ∧ ∀ o (ho : o < Fm.size),
@@ -113,12 +113,12 @@ theorem sta_shape (h : Pre L rows bl Fm SL m0) (j : Nat) :
   rw [h2 o (by rw [h1] at ho; exact ho) ho]
   exact s2 o (by rw [h1] at ho; exact ho)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slotOf_eq {G : Array (Array FormW)} {o s : Nat} (ho : o < G.size) (hs : s < G[o].size) :
     slotOf G o s = G[o][s] := by
   simp [slotOf, Array.getD_eq_getD_getElem?, ho, hs]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem BA_size : (BA L rows bl).size = bl.length := by simp [BA]
 
 /-- **The owner's form of the side fits** after any turn. -/

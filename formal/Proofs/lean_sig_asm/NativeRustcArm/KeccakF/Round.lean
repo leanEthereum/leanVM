@@ -32,7 +32,7 @@ theorem rc_offset (i : Nat) (hi : i < 24) :
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- At the loop head, the round constants are the entry's. -/
 theorem rcAt_of_at {m0 m : MachineData} {i : Nat} (hpre : KeccakFPre m0) (hA : At m0 i m) :
@@ -120,7 +120,7 @@ theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
     · exact (Match.reg_eq hm hm' rfl rfl).trans hA.x29
     · exact fun p hp => (same_region hm' hwf hb0 (by decide) p hp).trans (hA.same p hp)
     · exact fun p h => hm'.kept hwf p (hA.kept p h)
-  · have hlab : Labels.label NativeRustcArm.Common.KeccakF.label_1 = Host.addrOf (k + NativeRustcArm.Common.KeccakF.b1Offset) := hp.label NativeRustcArm.Common.KeccakF.label_1_at
+  · have hlab : Kraken.Labels.label! NativeRustcArm.Common.KeccakF.label_1 = Host.addrOf (k + NativeRustcArm.Common.KeccakF.b1Offset) := hp.label NativeRustcArm.Common.KeccakF.label_1_at
     simp only [PcOk] at hpc
     rw [hpc, hlab]
     sym_simp

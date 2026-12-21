@@ -17,7 +17,7 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst iw : Array EW} {first 
 
 /-- The placed label at the head of a symbolic block. -/
 theorem label_at (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
-    {l : Label} (h0 : b[0]? = some (.label l)) : Labels.label l = Host.addrOf (k + j) := by
+    {l : Label} (h0 : b[0]? = some (.label l)) : Kraken.Labels.label! l = Host.addrOf (k + j) := by
   refine hp.label ?_
   obtain ⟨t, ht⟩ := hb
   have : (code.drop j)[0]? = some (.label l) := by

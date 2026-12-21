@@ -32,7 +32,7 @@ theorem workAreaBytes_eq : workAreaBytes = 801568 := by
 theorem tstateBytes_eq : tstateBytes = 728 := rfl
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The addresses `verify_execution` may change: the `TState`, the working area, the stack. -/
 @[expose] def Writable (m0 : MachineData) : BitVec 64 → Prop :=
@@ -114,7 +114,7 @@ theorem geo_of {a : Region} {s : TState} {m0 : MachineData} (hpre : VerifyExecut
 
 /-! ## The frame between the calls -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slotsIn : SlotsIn slots 48 144 := by
   unfold SlotsIn
   decide +kernel
@@ -155,7 +155,7 @@ theorem At.sb (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 17984) :
   show (st.regs.SP.toBitVec - BitVec.ofNat 64 N).toNat = _
   rw [toNat_subAddr (by rw [h.sp g]; have := g.s; omega), h.sp g]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem At.mapped (h : At m0 st) {x : BitVec 64} {n : Nat} (hm : Mapped m0.dmem x n) :
     Mapped st.dmem x n :=
   Mapped.kept hm h.body.kept
@@ -199,7 +199,7 @@ theorem At.rodataAt (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 17984) :
   · rcases g.writable hp with hp | hp | hp <;> omega
   · unfold NativeRustcVm.Apart; rw [hsb']; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keccakRC_length : (NativeRustcVm.Data.Item.bytes .keccakRC).length = 192 := by
   rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes, keccakRC_eq]; rfl
 

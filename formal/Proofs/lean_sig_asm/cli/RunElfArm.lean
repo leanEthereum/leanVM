@@ -228,7 +228,7 @@ where
       if accessInsideAny addr w writeRegions then go (ok ())
       else .error s!"write access {fmtHex (UInt64.ofBitVec addr)} ({w.bytes} B) outside stack frame"
     | .require_exec_access _ ok => go (ok ())
-    | @Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
+    | @Kraken.Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
 
 def runOne (scheme : Scheme) (exe : Executable)
     (pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)))

@@ -97,7 +97,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s t : TState} {level : Whi
 set_option maxHeartbeats 1500000 in
 /-- Copy the authenticated rows and call `each_row` with the exact query and α slices. -/
 theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
-    (her : ∀ a q rws, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel)
+    (her : ∀ a q rws, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel)
       (EachRowNextPre a q rws) (EachRowNextPost rws))
     (hstart : start m + level.fold = w.alphas.size)
     (halphas : alphas = w.alphas.extract (start m) w.alphas.size) (hfold : level.fold ≤ roundCap)
@@ -457,7 +457,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     (mat4.regs .r14 (.reg .r14) rfl).trans ((saved.1 .r14 rfl).trans saveWork)
   simp only [PcOk, Nat.add_assoc, b16_next] at pc4
   have pc4' : st4.pc = (if (reg st3.data .rax).toNat % 256 = 0 then
-      Labels.label label_12 else Host.addrOf (k + b17Offset)) := by
+      Kraken.Labels.label! label_12 else Host.addrOf (k + b17Offset)) := by
     have hlow : BitVec.setWidth 8 (st3.data.regs.get64 .rax) = 0#8 ↔
         (reg st3.data .rax).toNat % 256 = 0 := by
       rw [BitVec.toNat_eq, BitVec.toNat_setWidth]

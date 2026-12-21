@@ -317,7 +317,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 hwf' hpv hm' fun w hw hpw ↦ ?_
   simp only [PcOk, Nat.add_assoc, b13_next] at hpw
   have hpw' : w.pc = Host.addrOf (k + b14Offset) := by
-    change w.pc = (if overCap.eval env' then Labels.label label_21 else Host.addrOf (k + b14Offset)) at hpw
+    change w.pc = (if overCap.eval env' then Kraken.Labels.label! label_21 else Host.addrOf (k + b14Offset)) at hpw
     simpa only [hcap, Bool.false_eq_true, ↓reduceIte] using hpw
   have hs13 : NativeRustcVm.SameOutside v.data.dmem w.data.dmem
       (fun p ↦ Touch (transcript m0) tstateBytes (fun j ↦ 376 ≤ j ∧ j < 384) p ∨ False) :=

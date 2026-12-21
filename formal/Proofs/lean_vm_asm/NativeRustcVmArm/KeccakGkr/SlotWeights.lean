@@ -58,14 +58,14 @@ private theorem epilogue (hp : Placed code k) (h : Context m0 segment weights sl
 
 /-- `slot_weights` returns the exact opening row, modifying only that row and its own stack. -/
 theorem slotWeights_spec (hp : Placed code k)
-    (heq : Spec (label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hmul : Mul) (hmemcpy : Copy)
     (segment weights slots : Array EW) :
-    Spec (label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
+    Spec (Kraken.label! NativeRustcVmArm.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre segment weights slots) (SlotWeightsPost segment weights slots) := by
   intro m0 hpre
   have h := Context.of_pre hpre
-  have entry : Labels.label NativeRustcVmArm.Vm.SlotWeights.entryLabel = Host.addrOf (k + b0Offset) :=
+  have entry : Kraken.Labels.label! NativeRustcVmArm.Vm.SlotWeights.entryLabel = Host.addrOf (k + b0Offset) :=
     hp.label entry_at
   rw [entry]
   refine (prologue hp h heq).bind fun s1 ⟨pc1, p1⟩ ↦ ?_

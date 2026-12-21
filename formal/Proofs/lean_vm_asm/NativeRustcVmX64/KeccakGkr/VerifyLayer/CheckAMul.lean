@@ -70,7 +70,7 @@ private theorem keepProjection {o o' : Nat} {w : UInt64}
 
 /-- `b31` multiplies the local ι sum by the local sum of instance weights. -/
 private theorem multiplyIota (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m) (hf : CheckFrame m a c p t 8 d)
     {x : EW} (hi : EWAt d.dmem (localAddr m 312) x) (hmu : EWAt d.dmem (localAddr m 576) (sumE c.mu))
     (hbx : reg d .rbx = localAddr m 576)
@@ -121,8 +121,8 @@ private theorem multiplyIota (hp : Placed code k)
 /-- `b30` adds the loaded second term to the first, then calls `sum_e` on the claim's
 three-limb instance weights. The only write beyond the caller's private stack is the local EW. -/
 theorem iotaMu (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsum : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsum : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost)
     (hpre : VerifyLayerPre a s c m) (hf : CheckFrame m a c p t 8 d)
     (hptr : WordAt d.dmem (localAddr m 96) (UInt64.ofBitVec (off (cA m) 32)))
     (hlen : WordAt d.dmem (localAddr m 56) (UInt64.ofNat c.mu.size))

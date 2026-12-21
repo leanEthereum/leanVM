@@ -57,7 +57,7 @@ theorem frameSize_eq : frameSize = 16960 := rfl
 theorem calleeStack_eq : calleeStack = 2928 := rfl
 theorem sphincsStack_eq : sphincsStack = 19888 := rfl
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The frame's base: `frameSize` below SP at entry, the callees' stack below it. -/
 theorem base_toNat (hpre : r.Pre) :
@@ -163,7 +163,7 @@ theorem apart_off_ext (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16960) {x : Bit
   simp only [sphincsStack_eq] at *
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- SP inside the function is the frame's base. -/
 theorem sp_eq {m : MachineData} (hF : r.Frame m) : m.regs.SP.toNat = r.base.toNat := by
   rw [← sp_toNat, hF.1]
@@ -230,7 +230,7 @@ theorem apart_rc (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16960) :
 
 /-- `FRAME`'s 20 bytes in rustc's data, in any state of the frame. -/
 theorem frameData (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
-    BytesAt m.dmem (label frameLabel).toBitVec NativeRustc.Sphincs.frame := by
+    BytesAt m.dmem (Kraken.label! frameLabel).toBitVec NativeRustc.Sphincs.frame := by
   obtain ⟨_, _, h, hw, hA, _⟩ := id hpre
   have hlen : NativeRustc.Sphincs.frame.length = 20 := by decide
   exact r.bytesAt_entry hpre hF h (hlen ▸ hA) (hlen ▸ hw)
@@ -302,12 +302,12 @@ theorem inRange_below (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {N : Nat
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_savedBytes (m : MachineData) : (savedBytes m).length = 96 := by
   rw [savedBytes, Native.Keccak.Proof.length_wordsBytes]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 variable {r} in
 /-- **The invariant after a block**: SP and X29 as they were, the changes in the stack area off
 the saved registers, the mapped bytes kept. -/
@@ -321,7 +321,7 @@ theorem Frame.of_block {m m' : MachineData} (hF : r.Frame m)
     fun p hp ↦ (hout p fun h ↦ hp (hR p h).1).trans (hF.2.2.2.1 p hp),
     fun p h ↦ hk p (hF.2.2.2.2 p h)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 variable {r} in
 /-- **The invariant after a call**: the callee kept SP, X29 and the mapped bytes, and changed
 bytes only in the stack area off the saved registers. -/
@@ -337,10 +337,10 @@ theorem Frame.of_post {m m' : MachineData} (hF : r.Frame m) (hS : Saved m m')
 abbrev env (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0) : Sym.Env :=
   Sym.Env.ofMachine m [(r.base, 16960)] vars
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem env_base (m : MachineData) (vars : Nat → BitVec 64) : (r.env m vars).base 0 = r.base := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem off_zero : r.off 0 = r.base := by
   simp [off]
 
@@ -363,7 +363,7 @@ theorem match_frame (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Na
     {known : List (XReg × Sym)} {labels : List (Label × Nat)} {bounds : List (Sym × Nat)}
     {aliases : List (Sym × Nat × Int)}
     (hknown : Sym.AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m vars)) known)
-    (hlabels : Sym.AllOf (fun p ↦ (r.env m vars).base p.2 = (Labels.label p.1).toBitVec) labels)
+    (hlabels : Sym.AllOf (fun p ↦ (r.env m vars).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
     (hbounds : Sym.AllOf (fun p ↦ (p.1.eval (r.env m vars)).toNat < p.2) bounds)
     (haliases : Sym.AllOf (fun p ↦ p.1.eval (r.env m vars) =
       (r.env m vars).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :

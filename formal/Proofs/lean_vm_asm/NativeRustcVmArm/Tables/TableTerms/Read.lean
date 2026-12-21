@@ -51,7 +51,7 @@ theorem R_none (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} (hi : i <
 /-- **Table `i`'s evaluations.** -/
 theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
     {i : Nat} (hi : i < 6) {f : EW} {o : Array (Array EW × Array EW)} {si : TState}
     {m : MachineData} (H : Head a s heights forms m0 i (f, o) si m)
     (cont : ∀ xs s' m', (readScalars (tb i).width).run si = some (xs, s') →
@@ -67,7 +67,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hwf1 : (E1 m0 m (T + BitVec.ofNat 64 (32 * i)) 32).WF := wf1 hS H.fr.kept tr.1 tr.2.1
   have hx26 : tabAddr.eval (E1 m0 m (T + BitVec.ofNat 64 (32 * i)) 32) =
       T + BitVec.ofNat 64 (32 * i) + BitVec.ofInt 64 8 := by
-    show BinOp.apply .add .W64 (Labels.label tablesL).toBitVec
+    show BinOp.apply .add .W64 (Kraken.Labels.label! tablesL).toBitVec
       (UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64 (rg m .X26)) = _
     rw [memExtend0, H.x26, show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl,
       NativeRustcVm.addr_add_add, Nat.add_comm (32 * i) 8]
@@ -163,7 +163,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         (NativeRustcVm.InRange.of_sub hq (evi_noWrap h hi) hsub))))
     · exact .inr (.inr (.inl hq))
     · exact .inl hq
-  have hpc2' : st2.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧
+  have hpc2' : st2.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧
       retOf st2.data = Host.addrOf (k + b3Offset) :=
     ⟨hpc2.1, hpc2.2.trans (addr_eq (by rw [Nat.add_assoc, b2_next]))⟩
   refine Bus.Gkr.Fr.callSpec hfr2 hN hle (fun _ h ↦ nomatch h) slots_le (outs_frame h) (hrs a si)

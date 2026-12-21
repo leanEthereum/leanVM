@@ -34,11 +34,11 @@ structure R9 (m st : MachineData) : Prop where
   l5 : 5 < nOf m.regs.X1.toNat → st.regs.X11.toNat = 4 ∧ st.regs.X10.toNat = m.regs.X2.toNat + 15
 
 /-- The row `r - 1` of `QUERY_TABLE`. -/
-def qtBase [Labels] (m : MachineData) : BitVec 64 :=
+def qtBase [Kraken.Labels] (m : MachineData) : BitVec 64 :=
   rodataAddr .queryTable + BitVec.ofNat 64 (720 * (m.regs.X2.toNat - 1))
 
 /-- The environment from `b9`. -/
-def envB [Labels] (m st : MachineData) : Env :=
+def envB [Kraken.Labels] (m st : MachineData) : Env :=
   Env.ofMachine st [(m.regs.X0.toBitVec, 160), (qtBase m, 720)]
 
 end
@@ -46,13 +46,13 @@ end
 public section
 
 /-- A branch's target, its condition known. -/
-theorem pc_cond [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
+theorem pc_cond [Kraken.Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
     {b : Bool} (h : PcOk env (.cond c l) next st) (hc : c.eval env = b) :
-    st.pc = if b then Labels.label l else next := by
+    st.pc = if b then Kraken.Labels.label! l else next := by
   rw [← hc]; exact h
 
 /-- `X13 - 1 = c`, for the count in X13. -/
-theorem x13_eval [Labels] {env : Env} {n : Nat} (hx : (env.regs .X13).toNat = n) (hn : 1 ≤ n)
+theorem x13_eval [Kraken.Labels] {env : Env} {n : Nat} (hx : (env.regs .X13).toNat = n) (hn : 1 ≤ n)
     (hn' : n < 2 ^ 63) (c : Nat) (hc : c < 2 ^ 63) :
     (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .X13) (.lit 1)) (.lit c)).eval env =
       decide (n = c + 1) := by
@@ -68,7 +68,7 @@ theorem x13_eval [Labels] {env : Env} {n : Nat} (hx : (env.regs .X13).toNat = n)
     simp only [BitVec.toNat_sub, hx, BitVec.toNat_ofNat, MemWidth.bits]
     omega
 
-theorem x13_not_eval [Labels] {env : Env} {n : Nat} (hx : (env.regs .X13).toNat = n) (hn : 1 ≤ n)
+theorem x13_not_eval [Kraken.Labels] {env : Env} {n : Nat} (hx : (env.regs .X13).toNat = n) (hn : 1 ≤ n)
     (hn' : n < 2 ^ 63) (c : Nat) (hc : c < 2 ^ 63) :
     (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .X13) (.lit 1)) (.lit c))).eval env =
       !decide (n = c + 1) := by
@@ -82,7 +82,7 @@ theorem add_lit_toNat (x : BitVec 64) (c : Nat) (h : x.toNat + c < 2 ^ 64) :
   omega
 
 /-- The row of `QUERY_TABLE` the executor's alias names. -/
-theorem qtRow_eval [Labels] {m st : MachineData} (hx : st.regs.X16.toNat = m.regs.X2.toNat - 1) :
+theorem qtRow_eval [Kraken.Labels] {m st : MachineData} (hx : st.regs.X16.toNat = m.regs.X2.toNat - 1) :
     qtRow.eval (envB m st) = (envB m st).base 1 + BitVec.ofInt 64 0 := by
   rw [Layout.ofInt_zero]
   show BinOp.apply .add .W64 (BinOp.apply .mul .W64 st.regs.X16.toBitVec (BitVec.ofNat 64 720))

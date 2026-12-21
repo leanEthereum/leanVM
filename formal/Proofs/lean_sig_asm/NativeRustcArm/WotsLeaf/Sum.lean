@@ -58,12 +58,12 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseK0 (m m0 : MachineData) : (Env.ofMachine m (regsK m0)).base 0 = frA m0 :=
   Env.base_ofMachine m _ _ rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseK1 (m m0 : MachineData) : (Env.ofMachine m (regsK m0)).base 1 = keyA m0 :=
   Env.base_ofMachine m _ _ rfl
 
@@ -116,7 +116,7 @@ theorem writtenK {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState}
     rw [inRange_iff (by rw [toNat_add_ofNat' (by omega)]; omega), toNat_add_ofNat' (by omega)]
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes kept** outside the spill ranges. -/
 theorem keep_spill {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt8}
     (hF : (frA m0).toNat + 2336 ≤ 2 ^ 64) (hcl : c + bs.length ≤ 2336)
@@ -138,7 +138,7 @@ theorem keep_spill {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt
     · rw [inRange_add_iff (by omega) (by omega) (by omega)] at hr
       omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The spill ranges are among the bytes the body changes. -/
 theorem chg_spill {m0 : MachineData} (g : Geo m0) {p : BitVec 64} (h : Spill m0 p) : ChgW m0 p := by
   rcases h with h | h | h
@@ -146,19 +146,19 @@ theorem chg_spill {m0 : MachineData} (g : Geo m0) {p : BitVec 64} (h : Spill m0 
   · exact chg_sub g (by omega) h
   · exact chg_sub g (by omega) h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem byteOf_ofNat_small (x : Nat) (h : x < 256) : byteOf (BitVec.ofNat 64 x) 0 = UInt8.ofNat x := by
   unfold byteOf
   have : x % 18446744073709551616 = x := Nat.mod_eq_of_lt (by omega)
   simp [BitVec.toNat_ofNat, this]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem nib_u8 : ∀ n < 256,
     ((UInt8.ofNat n >>> (4 : Nat).toUInt8) &&& 15 = UInt8.ofNat (n / 16)) ∧
     ((UInt8.ofNat n >>> (0 : Nat).toUInt8) &&& 15 = UInt8.ofNat (n % 16)) := by
   decide +kernel
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A digit** is the nibble of the digest byte it is. -/
 theorem digOf_getElem {m0 m : MachineData} (hd : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 184) (encOf m0))
     {i : Nat} (hi : i < 40) (h : i < (digOf m0).length) :

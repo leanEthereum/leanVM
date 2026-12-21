@@ -36,7 +36,7 @@ theorem ctxWord {d : DataMem} {ctx v : UInt64} {k : Nat}
   rwa [NativeRustcVm.toBitVec_wd] at this
 
 /-- `b0`: the proof's length and the program's word count, both below `2^32`. -/
-theorem cond_b0 [Labels] (env : Env) {x y : BitVec 64} (hx : env.load 1 24 8 = x) (hy : env.load 1 8 8 = y) :
+theorem cond_b0 [Kraken.Labels] (env : Env) {x y : BitVec 64} (hx : env.load 1 24 8 = x) (hy : env.load 1 8 8 = y) :
     (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 24 8) (.load 1 8 8)) (.lit 32))
       (.lit 0)).not.eval env = !decide (x.toNat < 2 ^ 32 ∧ y.toNat < 2 ^ 32) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hx, hy, shiftCount,
@@ -57,7 +57,7 @@ theorem cond_b0 [Labels] (env : Env) {x y : BitVec 64} (hx : env.load 1 24 8 = x
     exact Nat.div_eq_of_lt (Nat.or_lt_two_pow h1 h2)
 
 /-- `b1`: the working area's count below `WORK_WORDS`. -/
-theorem cond_b1 [Labels] (env : Env) {x : BitVec 64} (hx : env.load 1 72 8 = x) :
+theorem cond_b1 [Kraken.Labels] (env : Env) {x : BitVec 64} (hx : env.load 1 72 8 = x) :
     (SBool.cmp .ult .W64 (.load 1 72 8) (.lit 100196)).eval env = decide (x.toNat < 100196) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hx, BitVec.ult, BitVec.toNat_ofNat]
   rfl
@@ -80,25 +80,25 @@ theorem nz_eq (x : BitVec 64) :
   rfl
 
 /-- `b2`, `b3`: an area zero or misaligned. -/
-theorem cond_area [Labels] (env : Env) (r₁ r₂ : Reg64) {o : Nat} {x : BitVec 64} (h : env.load 1 o 8 = x) :
+theorem cond_area [Kraken.Labels] (env : Env) (r₁ r₂ : Reg64) {o : Nat} {x : BitVec 64} (h : env.load 1 o 8 = x) :
     (areaBad r₁ r₂ o).eval env = !decide (x ≠ 0 ∧ x.toNat % 8 = 0) := by
   simp only [areaBad, SBool.eval, Sym.eval, h, and7_eq, nz_eq]
   simp only [CmpOp.apply, BinOp.apply, low_ext, low8_replaceLow]
   by_cases h0 : x = 0#64 <;> by_cases h8 : x.toNat % 8 = 0 <;> simp [h0, h8]
 
 /-- A zero test of a word in a register. -/
-theorem cond_zero [Labels] (env : Env) {r : Reg64} {x : BitVec 64} (h : env.regs r = x) :
+theorem cond_zero [Kraken.Labels] (env : Env) {r : Reg64} {x : BitVec 64} (h : env.regs r = x) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg r) (.reg r)) (.lit 0)).eval env = decide (x = 0) := by
   simp only [SBool.eval, Sym.eval, h, nz_eq]
 
 /-- A zero test of a context word. -/
-theorem cond_zero_load [Labels] (env : Env) {o : Nat} {x : BitVec 64} (h : env.load 1 o 8 = x) :
+theorem cond_zero_load [Kraken.Labels] (env : Env) {o : Nat} {x : BitVec 64} (h : env.load 1 o 8 = x) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 o 8) (.load 1 o 8)) (.lit 0)).eval env =
       decide (x = 0) := by
   simp only [SBool.eval, Sym.eval, h, nz_eq]
 
 /-- `b10`: the program holds its header. -/
-theorem cond_b10 [Labels] (env : Env) {x : BitVec 64} (h : env.regs .rsi = x) :
+theorem cond_b10 [Kraken.Labels] (env : Env) {x : BitVec 64} (h : env.regs .rsi = x) :
     (SBool.cmp .ult .W64 (.reg .rsi) (.lit 5)).not.eval env = !decide (x.toNat < 5) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, BitVec.ult, BitVec.toNat_ofNat]
   rfl

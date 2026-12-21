@@ -38,7 +38,7 @@ theorem ewAt_same {d d' : Mem 64} {x : BitVec 64} {e : EW} {n : Nat}
   NativeRustcVm.Layout.BytesAt.of_same h hs (by rw [NativeRustcVm.length_ewBytes]; exact hn)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : LeanVM.Parameters.Whir.Level}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : LeanVM.Parameters.Whir.Level}
   {ba : BasisAddrs} {b : BasisW} {w : WhirStateW} {m0 : MachineData}
 
 theorem Ctx.apart_locs (c : Ctx a s0 level ba b w m0) {o n o' n' : Nat}

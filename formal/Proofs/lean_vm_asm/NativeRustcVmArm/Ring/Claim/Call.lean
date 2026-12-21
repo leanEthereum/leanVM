@@ -39,7 +39,7 @@ variable {m0 : MachineData} [Host] {k : Nat}
 
 /-- **`ring_weight`** (`b1`). -/
 theorem stepWeight (hp : Placed code k) (h : RingClaimWeightPre m0)
-    (hrw : Spec (Labels.label NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
+    (hrw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
     {R : MachineState → Prop} {m1 : MachineData} (hM : Mid1 m0 m1)
     (cont : ∀ m2, Mid2 m0 m2 → Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b2Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b1Offset)⟩ := by

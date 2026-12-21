@@ -23,11 +23,11 @@ open NativeRustcVm.Layout (Same)
 
 @[expose] public section
 
-abbrev SetSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
+abbrev SetSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 abbrev SampleSpec [Host] := ∀ a s,
-  Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s) (SampleChallengesPost a s)
-abbrev KernelSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
+  Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s) (SampleChallengesPost a s)
+abbrev KernelSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
 
 /-- The spill words used from batching through the opening. -/
 structure FrontSpill (m d : MachineData) : Prop where
@@ -74,7 +74,7 @@ theorem spillSame {d d' : MachineData} (h : FrontSpill m d)
       NativeRustcVm.Layout.WordAt.of_same h.instAddr (hs _ (by simp)) le_rfl⟩
 
 omit [Host] in
-theorem local_call_same [Labels] {d d' : MachineData} {S o j l n z : Nat}
+theorem local_call_same [Kraken.Labels] {d d' : MachineData} {S o j l n z : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m l z])
     (hj : o + 8 ≤ j) (hl : o + 8 ≤ l) (hjn : j + n ≤ frameSize + 8) (hlz : l + z ≤ frameSize + 8)
     (hn : 0 < n) (hz : 0 < z) (hap : j + n ≤ l ∨ l + z ≤ j) :
@@ -96,14 +96,14 @@ theorem changes_one {d d' : MachineData} {n : Nat} {r : Region}
   · exact hq ⟨_, List.mem_cons_self, hs⟩
 
 omit [Host] in
-theorem call_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
+theorem call_cover_local [Kraken.Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
     (hj : j + n ≤ 3760) : ∀ r ∈ [fLocal m j n], Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
   intro r hr
   obtain rfl := List.mem_singleton.mp hr
   exact .inl (localBelowSlots hpre.1 hj)
 
 omit [Host] in
-theorem call_local_tape [Labels] {d d' : MachineData} {S o j n : Nat}
+theorem call_local_tape [Kraken.Labels] {d d' : MachineData} {S o j n : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) {tr : TState}
     (hj : o + 8 ≤ j) (hn : j + n ≤ frameSize + 8) (hp : 0 < n)
     (ht : TStateAt d.dmem (reg m .rdi) a tr) (hsv : Saved d d') (hw : Writes d d' S [fLocal m j n]) :
@@ -122,7 +122,7 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     (cont : ∀ d, FrontBody m bodyOff d → TStateAt d.dmem (reg m .rdi) a s →
       (∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg d r = reg m r) →
       Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨m, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe) Q ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let E := frontEnv m m []
   have hwf : E.WF := frame_wf ⟨frame_mapped hpre.1 frame_le, frontNoWrap hpre.1⟩ (by simp) (by simp)
   have hm : Match E entryS m := match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
@@ -264,7 +264,7 @@ theorem tape_writes {d d' : MachineData} {n : Nat} {r : Region}
   · exact hq ⟨_, .head _, hs⟩
 
 omit [Host] in
-theorem tape_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
+theorem tape_cover_local [Kraken.Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
     (hjn : j + n ≤ 3760) : ∀ r ∈ [fLocal m j n, tRegion m],
       Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
   intro r hr
@@ -274,7 +274,7 @@ theorem tape_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j 
   · exact .inr ⟨_, transcript_mem, within_self _⟩
 
 omit [Host] in
-theorem tape_preserve_local [Labels] {d d' : MachineData} {S o j l n z : Nat}
+theorem tape_preserve_local [Kraken.Labels] {d d' : MachineData} {S o j l n z : Nat}
     (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m l z, tRegion m])
     (hj : o + 8 ≤ j) (hl : o + 8 ≤ l) (hjn : j + n ≤ frameSize + 8) (hlz : l + z ≤ frameSize + 8)
     (hn : 0 < n) (hz : 0 < z) (hap : j + n ≤ l ∨ l + z ≤ j) :
@@ -370,18 +370,18 @@ theorem sample_words (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     (keep .r12 rfl (by simp)).trans h.zeroReg⟩ hxs
 
 omit [Host] in
-theorem wordEqWithin [Labels] (hpre : VerifyKeccakPre a s inst values m) :
+theorem wordEqWithin [Kraken.Labels] (hpre : VerifyKeccakPre a s inst values m) :
     Within (wordEqRegion m) (sRegion m) :=
   within_off (Areas.ok (outer_areas hpre) (List.mem_append_left _ scratch_mem)).2
     (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem wordEqOk [Labels] {d : MachineData} {n o : Nat}
+theorem wordEqOk [Kraken.Labels] {d : MachineData} {n o : Nat}
     (g : CallGeometry (s := s) m d a inst values n o) : (wordEqRegion m).Ok d.dmem :=
   within_ok (wordEqWithin g.outer) (extOk g (.inl scratch_mem))
 
 omit [Host] in
-theorem ext_local_same [Labels] {d d' : MachineData} {n o j l : Nat}
+theorem ext_local_same [Kraken.Labels] {d d' : MachineData} {n o j l : Nat}
     (g : CallGeometry (s := s) m d a inst values n o) (hw : Writes d d' n [fLocal m j l])
     (hj : o + 8 ≤ j) (hjl : j + l ≤ frameSize + 8) (hl : 0 < l)
     {r : Region} (hr : r ∈ frontWrites m ∨ r ∈ outerReads m a inst values) :

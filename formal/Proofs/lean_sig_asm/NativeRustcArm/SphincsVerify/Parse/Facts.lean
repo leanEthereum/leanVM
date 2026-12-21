@@ -62,7 +62,7 @@ theorem Facts.append {m : MachineData} {L M : List Fact} (h1 : Facts r m L) (h2 
   · exact h2 g hg
 
 /-- **Facts kept by a change in another range of the frame.** -/
-theorem Facts.of_range [Labels] (hpre : r.Pre) {L : List Fact} {m m₁ : MachineData} {a n : Nat}
+theorem Facts.of_range [Kraken.Labels] (hpre : r.Pre) {L : List Fact} {m m₁ : MachineData} {a n : Nat}
     (hF : InFrame L = true) (ha : a + n ≤ 16960) (hd : Apart' L a n = true)
     (hout : SameOutside m.dmem m₁.dmem (InRange (r.off a) n)) (h : Facts r m L) : Facts r m₁ L := by
   intro f hf
@@ -73,7 +73,7 @@ theorem Facts.of_range [Labels] (hpre : r.Pre) {L : List Fact} {m m₁ : Machine
   exact keep r hpre (h f hf) hout f.hl h2 h1 ha
 
 /-- **Facts kept by a block** that writes none of their ranges. -/
-theorem Facts.of_block [Labels] (hpre : r.Pre) {L : List Fact} {m m₁ : MachineData}
+theorem Facts.of_block [Kraken.Labels] (hpre : r.Pre) {L : List Fact} {m m₁ : MachineData}
     {rs : List (BitVec 64 × Nat)} {S : SState} (hm : Match (r.envG m rs) S m₁)
     (hwf : (r.envG m rs).WF) (hfw : S.mem.all (·.r == 0) = true) (hF : InFrame L = true)
     (hn : (rng L).all (fun p ↦ Run.noWriteIn S p.1 p.2) = true) (h : Facts r m L) : Facts r m₁ L := by

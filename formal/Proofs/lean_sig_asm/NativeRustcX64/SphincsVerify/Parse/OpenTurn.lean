@@ -20,13 +20,13 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Sphincs.ParseMem NativeRustcX64
 @[expose] public section
 
 /-- After `b1` and its `memcpy`: RBX `memcpy`, RBP `1568`, the opening there. -/
-def OS1 (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
-  OS r c m ∧ Run.RegIs m .rbx (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .rbp (r.off 1568) ∧
+def OS1 (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
+  OS r c m ∧ Run.RegIs m .rbx (Kraken.Labels.label! "memcpy").toBitVec ∧ Run.RegIs m .rbp (r.off 1568) ∧
     BytesAt m.dmem (r.off 1568) (obytesB r.sigB c)
 
 /-- After `b2` and its `memcpy`: opening `c` at `8344`. -/
-def OS2 (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
-  OS r c m ∧ Run.RegIs m .rbx (Labels.label "memcpy").toBitVec ∧
+def OS2 (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
+  OS r c m ∧ Run.RegIs m .rbx (Kraken.Labels.label! "memcpy").toBitVec ∧
     BytesAt m.dmem (r.off 8344) (obytesB r.sigB c)
 
 end

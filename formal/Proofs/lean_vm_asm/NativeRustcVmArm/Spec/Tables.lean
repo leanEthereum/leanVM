@@ -91,14 +91,14 @@ def ReadIn (m : MachineData) (x : BitVec 64) (n N : Nat) (ws : List NativeRustcV
   Readable m x n ∧ OffStack m x n N ∧ ∀ w ∈ ws, Apart x n w.addr w.size
 
 /-- `TABLES` at its label, apart from the `N` bytes of stack below SP. -/
-def TablesAt [Labels] (m : MachineData) (N : Nat) : Prop := RodataAt m N
+def TablesAt [Kraken.Labels] (m : MachineData) (N : Nat) : Prop := RodataAt m N
 
 /-- The word at SP + `o` (a stack argument). -/
 def stackWord (m : MachineData) (o : Nat) : BitVec 64 :=
   (wordOf m.dmem (m.regs.SP.toBitVec + BitVec.ofNat 64 o)).toBitVec
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## `table_weights` -/
 

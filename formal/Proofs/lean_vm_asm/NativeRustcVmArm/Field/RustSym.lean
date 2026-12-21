@@ -60,7 +60,7 @@ def spreadS (a : Sym) : Sym :=
     spreadStepS 4 0x0F0F0F0F0F0F0F0F <| spreadStepS 8 0x00FF00FF00FF00FF <|
     spreadStepS 16 0x0000FFFF0000FFFF <| andS a 0x00000000FFFFFFFF
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_clmulLowS (a b : Sym) :
     (clmulLowS a b).eval env = NativeRustcVm.Field.clmulLow (a.eval env) (b.eval env) := by

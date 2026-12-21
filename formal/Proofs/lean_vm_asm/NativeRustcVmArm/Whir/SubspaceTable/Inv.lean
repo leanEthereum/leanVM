@@ -139,7 +139,7 @@ theorem x30_mem : XReg.X30 ∈ slots.map (·.2) :=
 theorem n4Of_le (m0 : MachineData) : n4Of m0 ≤ muOf m0 := by unfold n4Of; omega
 
 /-- Bytes kept by a block whose writes in region `r` are apart from them. -/
-theorem bytesAt_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem bytesAt_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     {o : Nat} {bs : List UInt8} (hle : o + bs.length ≤ sz)
     (hall : ∀ w ∈ S.mem, w.r = r ∧ (w.off + w.n ≤ o ∨ o + bs.length ≤ w.off))

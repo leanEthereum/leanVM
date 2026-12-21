@@ -74,13 +74,13 @@ structure Inv (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
 
 variable [Host] {k : Nat}
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackPoint.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.StackPoint.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.StackPoint.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.StackPoint.b0Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.StackPoint.entryOffset) NativeRustcVmArm.Vm.StackPoint.entry_at
-theorem lbl_loop (hp : Placed code k) : Labels.label label_2 = Host.addrOf (k + b2Offset) :=
+theorem lbl_loop (hp : Placed code k) : Kraken.Labels.label! label_2 = Host.addrOf (k + b2Offset) :=
   hp.label (j := b2Offset) label_2_at
-theorem lbl_selector (hp : Placed code k) : Labels.label label_3 = Host.addrOf (k + b3Offset) :=
+theorem lbl_selector (hp : Placed code k) : Kraken.Labels.label! label_3 = Host.addrOf (k + b3Offset) :=
   hp.label (j := b3Offset) label_3_at
-theorem lbl_return (hp : Placed code k) : Labels.label label_4 = Host.addrOf (k + b5Offset) :=
+theorem lbl_return (hp : Placed code k) : Kraken.Labels.label! label_4 = Host.addrOf (k + b5Offset) :=
   hp.label (j := b5Offset) label_4_at
 
 /-- `stack_point`'s postcondition, reached. -/
@@ -297,7 +297,7 @@ theorem not_inRange_of_apart' {a b p : BitVec 64} {n m : Nat} (h : Apart a n b m
 
 /-- **`b3`-`b5`**: the selector after the point, and the return. -/
 theorem fromSelector (hp : Placed code k)
-    (hsel : Spec (Labels.label NativeRustcVmArm.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
+    (hsel : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
     {m0 : MachineData} (hpre : StackPointPre m0) (hfit : nn m0 ≤ 66) {st : MachineState}
     (h9 : AtSelector k m0 st) : Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hc⟩ := h9
@@ -411,8 +411,8 @@ theorem cond_b0 (T x3 : BitVec 64) (t : Nat) (ht : T.toNat = t) :
 
 /-- **`stack_point` meets its contract.** -/
 theorem stackPoint_spec (hp : Placed code k)
-    (hsel : Spec (Labels.label NativeRustcVmArm.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost := by
+    (hsel : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   obtain ⟨hwf, hm⟩ := entry_match (F := 16) hpre.1 (by decide) rfl

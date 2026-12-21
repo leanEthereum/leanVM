@@ -10,7 +10,7 @@ open NativeRustcVm (EWAt EWsAt)
 
 public section
 
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost
 
 variable [Host] {m0 : MachineData}
 
@@ -64,7 +64,7 @@ theorem dotOut (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
     (hf : Frame m0 st.data) (hr : DotArgs m0 o n st.data) (hn : n ≤ 6) (hn0 : 0 < n) (ho : o + 24 * n ≤ 400)
     (hx : EWsAt st.data.dmem (loc m0 o) xs) (hl : xs.length = n)
     (h0 : st.data.regs.X0.toBitVec = out m0 i) (hi : i + 24 ≤ 72)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = next)
     (cont : ∀ m', Frame m0 m' → EWAt m'.dmem (out m0 i) (dot (wt m0 n) xs.toArray) →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →
       Changes st.data m' dotStack (out m0 i) 24 → Eventually (step1 Host.exe) R ⟨m', next⟩) :
@@ -100,7 +100,7 @@ theorem dotLocal (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
     (hf : Frame m0 st.data) (hr : DotArgs m0 248 3 st.data)
     (hx : EWsAt st.data.dmem (loc m0 248) xs) (hl : xs.length = 3)
     (h0 : st.data.regs.X0.toBitVec = loc m0 224)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = next)
     (cont : ∀ m', Frame m0 m' → EWAt m'.dmem (loc m0 224) (dot (wt m0 3) xs.toArray) →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →
       Changes st.data m' dotStack (loc m0 224) 24 → Eventually (step1 Host.exe) R ⟨m', next⟩) :

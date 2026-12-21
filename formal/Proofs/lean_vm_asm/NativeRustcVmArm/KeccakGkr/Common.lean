@@ -147,7 +147,7 @@ theorem Frame.call (hb : Frame m0 F N slots ws st) (hS : StackOk m0 N) (hle : F 
         exact hp ⟨w, List.mem_cons_of_mem _ hw, hpw⟩
 
 /-- **A block that writes nothing and keeps the callee-saved registers and SP** keeps a body. -/
-theorem Frame.of_block [Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg}
+theorem Frame.of_block [Kraken.Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg}
     (hb : Frame m0 F N slots ws st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hrs : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r ∈ rs)
@@ -171,7 +171,7 @@ theorem Frame.of_block [Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg
 
 /-- **A block that writes only into written regions** (each write in an environment region inside
 one of them) and keeps the callee-saved registers and SP keeps a body. -/
-theorem Frame.write [Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg}
+theorem Frame.write [Kraken.Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg}
     (hb : Frame m0 F N slots ws st)
     (hS : StackOk m0 N) (hF : F ≤ N) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F) (hws : WsOff m0 N ws)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
@@ -296,7 +296,7 @@ theorem not_inRange_off {a : BitVec 64} {x o n : Nat} (hx : x < 2 ^ 63) (ho : o 
   omega
 
 /-- **A block writing into written regions and the frame's locals** keeps a body. -/
-theorem Frame.write_local [Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg} {lo : Nat}
+theorem Frame.write_local [Kraken.Labels] {env : Env} {S₀ S₁ : SState} {rs : List XReg} {lo : Nat}
     (hb : Frame m0 F N slots ws st)
     (hS : StackOk m0 N) (hF : F ≤ N) (hslots : ∀ p ∈ slots, lo ≤ p.1 ∧ p.1 + 8 ≤ F)
     (hlo : lo ≤ F) (hws : WsOff m0 N ws)
@@ -373,7 +373,7 @@ theorem Frame.call_local {lo : Nat} (hb : Frame m0 F N slots ws st) (hS : StackO
 
 /-- **The entry block**: from the entry, the prologue's writes in the frame (region 0) and the
 other callee-saved registers untouched make a body. -/
-theorem Frame.of_entry [Labels] {S' : SState} (hS : StackOk m0 N) (hF : F ≤ N)
+theorem Frame.of_entry [Kraken.Labels] {S' : SState} (hS : StackOk m0 N) (hF : F ≤ N)
     (hm : Match (Env.ofMachine m0 [(m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F)]) S' st)
     (hsp : S'.sp = .ptr 0 0)
     (hw : ∀ p ∈ slots, p.1 + 8 ≤ F ∧ ∀ i < 8, findWrite 0 (p.1 + i) S'.mem = some (.reg p.2, i))
@@ -402,7 +402,7 @@ theorem Frame.of_entry [Labels] {S' : SState} (hS : StackOk m0 N) (hF : F ≤ N)
 
 /-- **The epilogue**: run from a body with the frame as region 0, it restores the entry's
 callee-saved registers, X30 and SP. -/
-theorem Frame.saved [Labels] {S₁ : SState} (hb : Frame m0 F N slots ws st)
+theorem Frame.saved [Kraken.Labels] {S₁ : SState} (hb : Frame m0 F N slots ws st)
     (hm : Match (Env.ofMachine st [(m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F)]) S₁ st')
     (hwf : (Env.ofMachine st [(m0.regs.SP.toBitVec - BitVec.ofNat 64 F, F)]).WF)
     (hx30 : (XReg.X30) ∈ slots.map (·.2))
@@ -488,7 +488,7 @@ theorem load_ew {env : Env} {r o : Nat} {x : EW}
   exact ⟨load_word h.1, load_word h.2.1, load_word h.2.2⟩
 
 /-- **An element a block wrote**: the three limbs at bytes `o`, `o + 8` and `o + 16`. -/
-theorem Match.ewAt_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem Match.ewAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + 24 ≤ sz) {v0 v1 v2 : Sym}
     (hw0 : ∀ i < 8, findWrite r (o + i) S.mem = some (v0, i))
@@ -507,7 +507,7 @@ theorem findWrite_skip {r i : Nat} {w : Write} {ws : List Write}
 
 
 /-- **An element a block wrote**, its limbs newest-first after writes `pre` elsewhere. -/
-theorem Match.ewAt_write3 [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem Match.ewAt_write3 [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {pre ws : List Write} {r o : Nat} {v0 v1 v2 : Sym}
     (hS : S.mem = pre ++ ⟨r, o + 16, 8, v2⟩ :: ⟨r, o + 8, 8, v1⟩ :: ⟨r, o, 8, v0⟩ :: ws)
     (hpre : ∀ w ∈ pre, w.r ≠ r ∨ w.off + w.n ≤ o ∨ o + 24 ≤ w.off)
@@ -534,7 +534,7 @@ theorem Match.ewAt_write3 [Labels] {env : Env} {S : SState} {m : MachineData} (h
     exact findWrite_head hi
 
 /-- **Registers a block kept**: those whose symbolic value is unchanged. -/
-theorem Match.regs_keep [Labels] {env : Env} {S S' : SState} {m m' : MachineData}
+theorem Match.regs_keep [Kraken.Labels] {env : Env} {S S' : SState} {m m' : MachineData}
     (hm : Match env S m) (hm' : Match env S' m') (rs : List XReg)
     (h : rs.all (fun r ↦ (S.reg r).isSome && S'.reg r == S.reg r) = true) :
     ∀ r ∈ rs, m'.regs.getXReg r = m.regs.getXReg r := by

@@ -93,7 +93,7 @@ theorem Acc.keepStack (h : Ctx a q rows m0) {b w : EW} (acc : Acc m0 d b w)
     NativeRustcVmArm.Transcript.ewAt_frame acc.powAt h.win.1.2 hs (fun _ hx hy ↦
       NativeRustcVm.Transcript.not_inRange_of_apart h.win.2 h.win.1.2 hn hy hx)⟩
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem blockTemps (hs : StackOk m0 N) (f : FR m0 d) {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState}
     (hf : (envAt m0 d rs).WF) (h0 : Match (envAt m0 d rs) S₀ d) (h1 : Match (envAt m0 d rs) S₁ d')

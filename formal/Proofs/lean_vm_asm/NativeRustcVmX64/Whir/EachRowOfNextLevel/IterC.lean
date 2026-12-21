@@ -47,8 +47,8 @@ theorem Stable.call {d d' : MachineData} {j : Nat} (st : Stable m0 j d) (hs : Sa
   ⟨(hs.1 .rbp rfl).trans st.rbp, (hs.1 .r14 rfl).trans st.r14, (hs.1 .r13 rfl).trans st.r13⟩
 
 theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
-    (hlanes : Spec (Labels.label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (Labels.label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hlanes : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
     {j : Nat} {d : MachineData} {acc : EW × EW} {ws : Array UInt64}
     (fr : FR m0 8 d) (fx : Fixed m0 d) (regs : Stable m0 j d) (vals : Acc m0 d acc)
     (r12 : reg d .r12 = loc m0 1664) (hlen : (reg d .rdx).toNat = ws.size)

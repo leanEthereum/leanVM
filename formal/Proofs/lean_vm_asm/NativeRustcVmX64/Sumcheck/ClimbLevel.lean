@@ -25,11 +25,11 @@ variable [Host] {k : Nat}
 
 /-- **`TState::climb_level` meets its contract.** -/
 theorem climbLevel_spec (hp : Placed code k)
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
-    (hhp : Spec (Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
+    (hhp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost)
     (a : NativeRustcVm.Region) (s : TState) (ns : List NodeW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel) (ClimbLevelPre a s ns)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateClimbLevel.entryLabel) (ClimbLevelPre a s ns)
       (ClimbLevelPost a s ns) := by
   intro m0 hpre
   have hst := hpre.1

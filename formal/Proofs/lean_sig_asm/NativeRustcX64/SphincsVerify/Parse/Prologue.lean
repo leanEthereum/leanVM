@@ -25,7 +25,7 @@ def base3 (r : Run) : List (Nat × Nat × List UInt8) :=
 
 /-- **The openings' loop at turn `c`**: the first `c` openings at `9944`; R12 `sigPtr`, R15 `220 c`,
 R14 `8344`, R13 `8364`. -/
-def OS (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
+def OS (r : Run) [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (base3 r) ∧
     BytesAt m.dmem (r.off 9944) ((List.range c).map (obytesB r.sigB)).flatten ∧
     Run.RegIs m .r12 r.sigPtr ∧ Run.RegIs m .r15 (BitVec.ofNat 64 (220 * c)) ∧

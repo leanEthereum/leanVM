@@ -33,7 +33,7 @@ end
 
 public section
 
-variable [Labels] {m0 m m' : MachineData} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)}
+variable [Kraken.Labels] {m0 m m' : MachineData} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)}
 
 abbrev EnvV (m0 m : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
   frameEnv m0 m F rest (vars m0) ret
@@ -62,7 +62,7 @@ lemma limb_eval (j k : Nat) (hk : k < 3) : (limb j k).eval (EnvV m0 m rest ret) 
     interval_cases k <;> rfl
   · simp only [limb, inputValue, hj, ite_false, value_eval _ _ hk]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma limb_xor (x y : EW) (k : Nat) (hk : k < 3) :
     limbBits (x + y) k = limbBits x k ^^^ limbBits y k := by
   interval_cases k <;> exact UInt64.toBitVec_xor _ _
@@ -75,10 +75,10 @@ lemma accum_eval (j k : Nat) (hk : k < 3) :
     simp only [accSym, Sym.eval, BinOp.apply, low_W64, ext_W64, accum, ih,
       value_eval _ _ hk, limb_xor _ _ _ hk]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma acc_final (m0 : MachineData) : accum m0 7 = ringTarget (ss m0) (fs m0) (gs m0) := sum_eq m0
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma finCoeff (j : Nat) : p j < 8 := by dsimp [p]; omega
 
 lemma ptr_eval (j : Nat) : (Sym.ptr 0 (j : Int)).eval (EnvV m0 m rest ret) = loc m0 j := by
@@ -94,7 +94,7 @@ lemma fPtr_eval (j : Nat) (hop : op j = .multiply) : (argI j).eval (EnvV m0 m re
   · simp only [hj, ite_false, Sym.eval, BinOp.apply, low_W64, ext_W64]
     rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A symbolic write located by the executor's newest-write lookup. -/
 lemma foundWrite {ws : List Write} {r i k : Nat} {s : Sym} (he : findWrite r i ws = some (s, k)) :
     ∃ w ∈ ws, w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n ∧ w.v = s ∧ i - w.off = k := by
@@ -109,7 +109,7 @@ lemma foundWrite {ws : List Write} {r i k : Nat} {s : Sym} (he : findWrite r i w
     · obtain ⟨w', hw', hs⟩ := ih he
       exact ⟨w', .tail _ hw', hs⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma notFound {ws : List Write} {r i : Nat} (he : findWrite r i ws = none) (w : Write) (hw : w ∈ ws) :
     ¬ (w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n) := by
   induction ws with
@@ -123,14 +123,14 @@ lemma notFound {ws : List Write} {r i : Nat} (he : findWrite r i ws = none) (w :
       · exact h
       · exact ih he hw
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma noWrites {ws : List Write} {r i : Nat} (he : ∀ w ∈ ws, ¬ (w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n)) :
     findWrite r i ws = none := by
   induction ws with
   | nil => rfl
   | cons w ws ih => rw [findWrite_cons, ite_eq_right (he w (.head _)), ih (fun w hw ↦ he w (.tail _ hw))]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The complete bytes of an established word also specify the executor's memory byte. -/
 lemma wordByte {o i : Nat} {w : BitVec 64} (h : WordAt m.dmem (loc m0 o) (UInt64.ofBitVec w))
     (hle : o ≤ i) (hi : i < o + 8) : m.dmem.get? (loc m0 i) = some (byteOf w (i - o)) := by
@@ -159,7 +159,7 @@ lemma template_match {known : List (Reg64 × Sym)} {ws : List Write}
     | some u => exact hword i hi u.1 u.2 hf
   | succ r => simp at he
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma template_reg (A : SState) (j : Nat) (r : Reg64) :
     (nextTemplate j A).reg r = some (if r = .rsp then .ptr 0 8 else keptReg A r) := by
   cases r <;> rfl

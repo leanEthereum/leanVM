@@ -22,7 +22,7 @@ namespace NativeRustcX64.Sym
 public section
 
 /-- Every instruction is sound. -/
-theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env op := by
+theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env op := by
   cases op with
   | mov dst src => exact ok_mov dst src
   | movzx dst src => exact ok_movzx dst src
@@ -55,14 +55,19 @@ theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env
   | shld dst src c => exact ok_shld dst src c
   | shrd dst src c => exact ok_shrd dst src c
   | bswap dst => exact ok_bswap dst
-  | bt base offset => exact ok_bt base offset
-  | bts base offset => exact ok_bts base offset
+  | bt base offset =>
+    cases base with
+    | reg base => exact ok_bt base offset
+    | mem _ => intro _ _ _ _ _ _ _ h; cases h
+  | bts base offset =>
+    cases base with
+    | reg base => exact ok_bts base offset
+    | mem _ => intro _ _ _ _ _ _ _ h; cases h
   | jcc cc l => exact ok_jcc cc l
   | jmp t => exact ok_jmp t
   | call t => exact ok_call t
   | ret => exact ok_ret
-  | nop n => exact ok_nop n
-  | nopalign a pad => exact ok_nopalign a pad
+  | nop => exact ok_nop
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
@@ -87,8 +92,22 @@ theorem stepD_ok_ro {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsIn
       | W64 => exact stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h hret
       | _ => cases h
     | avx _ _ _ => cases h
-  | byteArray _ => cases h
-  | word _ _ => cases h
+  | byteArray _ | word _ _ | nop _ | nops _ => cases h
+  | align a pad =>
+    obtain ⟨b, rfl⟩ : ∃ b, pad = some b := by
+      cases pad with
+      | none => cases h
+      | some b => exact ⟨b, rfl⟩
+    by_cases hb : b = 0x90
+    · subst hb
+      cases h
+      simp only [Directive.interp]
+      split
+      · exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
+      · split
+        · exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
+        · exact done_fall (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hm
+    · simp [stepD, hb] at h
 
 theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
@@ -159,7 +178,7 @@ theorem allRegs_map_getElem? (f : Reg64 → Option Sym) (r : Reg64) :
 atoms, whose registers in `known` are their given values, whose flags are the environment's, whose
 memory is the environment's, with regions of the sizes `regions` gives, where the bounds and
 aliases hold. -/
-theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg64 × Sym)}
+theorem match_init [Kraken.Labels] {env : Env} {regions : List Nat} {known : List (Reg64 × Sym)}
     {labels : List (Label × Nat)} {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     {m : MachineData}
     (hregs : ∀ r, known.lookup r = none → m.regs.get64 r = env.regs r)
@@ -167,7 +186,7 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
     (hflags : m.status = env.flags)
     (hregions : ∀ (r n : Nat), regions[r]? = some n →
       ∃ b : BitVec 64, env.regions[r]? = some (b, n))
-    (hlabels : ∀ l r, labels.lookup l = some r → env.base r = (Labels.label l).toBitVec)
+    (hlabels : ∀ l r, labels.lookup l = some r → env.base r = (Kraken.Labels.label! l).toBitVec)
     (hbounds : ∀ x n, (x, n) ∈ bounds → (x.eval env).toNat < n)
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) →
       x.eval env = env.base r + BitVec.ofInt 64 o)

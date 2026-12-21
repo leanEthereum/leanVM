@@ -21,10 +21,10 @@ theorem two_pow_le (h : GkrStepPre a s0 g0 m0) : 2 ^ (reg m0 .rsi).toNat ≤ 4 :
 /-- **A round of the children**: `read_scalars(t, frame + o, 2^step)` from the call, then the test
 of its result (`b6`, at `j`). -/
 theorem rs_round (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
     {st : MachineState} {j : Nat} (hb : b6.IsInfixAt Host.prog (k + j))
     (fr : FR m0 16 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = Host.addrOf (k + j))
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧ retOf st.data = Host.addrOf (k + j))
     {o : Nat} (ho : 24 ≤ o) (ho' : o + 96 ≤ 2048)
     (hsi : reg st.data .rsi = off (fb m0) o) (hdi : reg st.data .rdi = reg m0 .rdi)
     (hdx : (reg st.data .rdx).toNat = 2 ^ (reg m0 .rsi).toNat) {s : TState}
@@ -120,7 +120,7 @@ theorem rs_round (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
 
 /-- A read call block only pushes the local return address before its scalar read. -/
 private theorem read_child (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
     {d : MachineData} {xs : Array EW} {s : TState} {b : _root_.Program} {j j' j'' o : Nat}
     (hb : b.IsInfixAt Host.prog (k + j)) (htest : b6.IsInfixAt Host.prog (k + j'))
     (hnext : j + b.length = j') (hnext' : j' + 2 = j'')
@@ -163,7 +163,7 @@ private theorem read_child (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
 
 /-- Read the three children; each malformed read goes straight to the failed epilogue. -/
 theorem ch_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
     (cont : ∀ d c cl xs h0 h1 h2 s3, AtPr a s0 g0 m0 c cl xs h0 h1 h2 s3 d →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩)
     {d : MachineData} {c cl : EW} {xs : Array EW} {s2 : TState} (st : AtCh a s0 g0 m0 c cl xs s2 d) :

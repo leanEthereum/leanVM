@@ -15,7 +15,7 @@ variable [Host] {c : Nat} {m : MachineData} {a : NativeRustcVm.Region} {q : BitV
 
 /-- The state permutation leaves the other bytes in the frame and the callee-saved registers. -/
 theorem callKf (h : StackOk m keccak256WordsLeafStack) (hc : RcAt m keccak256WordsLeafStack)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} {e : Env} {next : Int64}
     (hpc : PcOk e (.call NativeRustcVmArm.Vm.KeccakF.entryLabel) next st) (hb : Body m st.data)
     (h0 : st.data.regs.X0.toBitVec = lb m) {f : Nat → UInt64} (hL : LanesAt st.data.dmem m f)

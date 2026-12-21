@@ -82,7 +82,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hpre : DotPre m)
   simpa only [add_ofNat_zero, Sym.eval, Env.ofMachine_regs, UInt64.ofBitVec_toBitVec] using res
 
 private theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hpre : DotPre m) {i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b1Offset)) (h : Inv m i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
@@ -182,8 +182,8 @@ private theorem turn (hp : Placed code k)
 
 /-- `dot` meets its exact indirect-result contract. -/
 theorem dot_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost := by
   intro m hpre
   rw [hp.label entry_at]
   obtain ⟨wf, hm⟩ := entry_match hpre.1 (show 96 ≤ dotStack by decide) rfl

@@ -34,7 +34,7 @@ abbrev BA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block) 
   (if (stackArg m 8).toNat = 0 then [] else [((stackArg m 0).toBitVec, 24 * nA m)])
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 structure Pre (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block)
     (Fm : Array (Array FormW)) (SL : BusLayoutW) (m : MachineData) : Prop where

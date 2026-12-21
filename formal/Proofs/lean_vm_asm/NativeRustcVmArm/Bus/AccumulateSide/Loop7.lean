@@ -15,14 +15,14 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableLocalWord [Labels] {m : MachineData} {o : Nat} {w : UInt64}
+theorem tableLocalWord [Kraken.Labels] {m : MachineData} {o : Nat} {w : UInt64}
     (hw : NativeRustcVm.WordAt m.dmem (frameWord m0 o) w) :
     (Sym.load 0 o 8).eval (Env.ofMachine m [(base m0 F, F)]) = w.toBitVec := by
   rw [load_rk (m := m) (b := base m0 F) (n := F) rfl, NativeRustcVm.wordOf_of_wordAt hw]
 
 /-- `b32`: pack the three limbs of `evaluate(f, padding) + 1` into the input slot. -/
 theorem tableTerm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadKept m)
     (hsp : NativeRustcVm.EWAt m.dmem (frameWord m0 176) (sp1 SL m0 (BA L rows bl) j))
     (hev : NativeRustcVm.EWAt m.dmem (frameWord m0 224) (ev m0 (BA L rows bl) j))

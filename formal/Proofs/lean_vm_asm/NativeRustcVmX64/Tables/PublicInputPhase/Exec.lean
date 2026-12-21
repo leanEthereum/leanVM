@@ -23,7 +23,7 @@ def pubS : SState := init [F + 8, 32] [(.rsp, .ptr 0 8)] [] [] [(.reg .r15, 1, 0
 def In0 (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0
 
 def setS : SState :=
-  (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 instance (S : SState) : Decidable (In0 S) := by unfold In0; infer_instance
 
