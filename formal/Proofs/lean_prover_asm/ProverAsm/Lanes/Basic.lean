@@ -11,8 +11,9 @@ lanes (`BitVec.lane`, `BitVec.toLanes`). These lemmas read one lane, or one bit,
 - of a value built from lanes (`lane_ofLanes`, `getLsbD_ofLanes`);
 - of `xor` (`lane_xor`), of zero (`lane_zero_bv`), of a lane of a wider lane (`lane_lane`,
   `lane_lane_128`);
-- of a map of the lanes (`lane_mapLanes`: `psllq`, `psrlq` by an immediate), of
-  `punpck{l,h}qdq` (`lane_unpack`) and of `pshufb` (`lane_shuffleBytes`);
+- of a map of the lanes (`lane_mapLanes`: `psllq`, `psrlq` by an immediate), of a lane-wise
+  operation (`lane_packedBinOp`), of `punpck{l,h}qdq` (`lane_unpack`) and of `pshufb`
+  (`lane_shuffleBytes`);
 
 and a value is fixed by its lanes (`eq_of_lane_eq`).
 -/
@@ -154,6 +155,16 @@ theorem lane_mapLanes {simdW : AvxWidth} (laneW : LaneWidth)
     (a.mapLanes laneW f h).lane laneW.bits i = f (a.lane laneW.bits i) := by
   rw [BitVec.mapLanes, Lanes.toBitVec, lane_ofLanes _ _ _ _ i hi, Lanes.map, Lanes.get_ofFn,
     BitVec.toLanes, Lanes.get_ofFn]
+  rfl
+
+/-- Lane `i` of a lane-wise operation is the operation on lanes `i`. -/
+theorem lane_packedBinOp {simdW : AvxWidth} (laneW : LaneWidth)
+    (op : BitVec laneW.bits → BitVec laneW.bits → BitVec laneW.bits) (a b : BitVec simdW.bits)
+    (h : laneW.bits < simdW.bits) (i : Nat) (hi : i < simdW.bits / laneW.bits) :
+    (BitVec.packedBinOp laneW op a b h).lane laneW.bits i =
+      op (a.lane laneW.bits i) (b.lane laneW.bits i) := by
+  rw [BitVec.packedBinOp, Lanes.toBitVec, lane_ofLanes _ _ _ _ i hi, Lanes.zipWith,
+    Lanes.get_ofFn, BitVec.toLanes, BitVec.toLanes, Lanes.get_ofFn, Lanes.get_ofFn]
   rfl
 
 /-- Qword `i` of `punpck{l,h}qdq a, b`: within each 128-bit block, the even qword from `a`, the
