@@ -175,3 +175,20 @@ srcDir = ".."
 roots = ["Bridge.NativeRustcVmX64.Code"]
 globs = ["Bridge.NativeRustcVmX64.Code.*"]
 needs = ["@/rustcVmX64Inputs", "@/rustcVmNames", "@/rustcVmX64Aligns"]
+
+# The `x86v3clmul` prover pin: `rustc_prover/build.sh` writes the assembly and `rustc_prover/ingest/wrappers.sh` the
+# alignment table, both before this library builds; neither is committed.
+[[input_file]]
+name = "rustcProverX64Inputs"
+path = "rustc_prover/shim/asm/prover-x86v3clmul.s"
+
+[[input_file]]
+name = "rustcProverX64Aligns"
+path = "rustc_prover/ingest/prover-x86_64.aligns"
+
+[[lean_lib]]
+name = "ProverX64V3ClmulCode"
+srcDir = ".."
+roots = []
+globs = ["Bridge.ProverX64V3Clmul.Code.+"]
+needs = ["@/rustcProverX64Inputs", "@/rustcProverX64Aligns"]

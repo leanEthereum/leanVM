@@ -111,6 +111,7 @@ BRIDGE_CODE = (
     "Bridge.NativeRustcArm.Wrapper.Code.",
     "Bridge.NativeRustcVmX64.Code.",
     "Bridge.NativeRustcVmArm.Code.",
+    "Bridge.ProverX64V3Clmul.Code.",
 )
 # The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
 # and from the ingestion.
