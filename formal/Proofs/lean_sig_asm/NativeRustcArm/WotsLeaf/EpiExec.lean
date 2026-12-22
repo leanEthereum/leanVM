@@ -5,6 +5,7 @@ public import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 public import NativeRustcArm.WotsLeaf.Exec
 public import NativeRustcArm.WotsLeaf.Bytes
 public meta import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
+public meta import NativeRustcArm.WotsLeaf.Exec
 
 /-!
 # The exits' blocks

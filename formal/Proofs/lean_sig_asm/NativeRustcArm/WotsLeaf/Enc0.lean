@@ -6,6 +6,7 @@ public import NativeRustcArm.WotsLeaf.Bytes
 public import NativeRustcArm.Callees
 public import NativeRustcArm.WotsLeaf.KeyMath
 public import NativeRustcArm.WotsLeaf.Places
+public meta import NativeRustcArm.WotsLeaf.Exec
 
 /-!
 # The prologue

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcArm.SphincsVerify.Basic
 public import Bridge.NativeRustcArm.Code.Sphincs
+public meta import Bridge.NativeRustcArm.Code.Sphincs
 
 /-!
 # `FRAME` in rustc's data

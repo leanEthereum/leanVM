@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Data.Core
 public import LeanVM.Guest.Data.Names
 import all LeanVM.Guest.Data.Functions
+public meta import LeanVM.Guest.KernelLit
 
 /-!
 # The guest's core IR
@@ -39,11 +40,29 @@ open Core
 /-- The guest's core IR, `main` first. -/
 noncomputable def coreProgram : Program := Data.coreFunctions
 
-theorem coreProgram_length : coreProgram.length = core_count% := by native_decide
+open Lean Elab Term Meta in
+elab "coreIdsVal%" : term => do
+  let e ← elabTerm (← `(coreProgram.map Fn.id)) none
+  synthesizeSyntheticMVarsNoPostponing
+  let e ← instantiateMVars e
+  liftM ((KernelLit.nf e).run' {})
+
+-- Compile the IDs, not the noncomputable function bodies.
+set_option maxRecDepth 8192 in
+private def nativeCoreIds : List Nat := coreIdsVal%
+
+set_option maxRecDepth 8192 in
+private kernel_rfl nativeCoreIds_eq : coreProgram.map Fn.id = nativeCoreIds
+
+theorem coreProgram_length : coreProgram.length = core_count% := by
+  rw [← List.length_map (f := Fn.id), nativeCoreIds_eq]
+  native_decide
 
 /-- **Function `j` (from `0`) has the index `j + 1`** (`Fn.id`, `FnId`): its compiled function's, after
 `__jump_tables`. -/
-theorem coreProgram_ids : coreProgram.map Fn.id = List.range' 1 core_count% := by native_decide
+theorem coreProgram_ids : coreProgram.map Fn.id = List.range' 1 core_count% := by
+  rw [nativeCoreIds_eq]
+  native_decide
 
 end
 end LeanVM.Guest

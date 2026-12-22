@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcArm.SphincsVerify.Frame
+public meta import NativeRustcArm.Spec.TreeFold
+public meta import NativeRustcArm.SphincsVerify.Basic
 
 /-!
 # Calls from the frame

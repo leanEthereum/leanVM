@@ -7,6 +7,7 @@ public import NativeRustcX64.Hasher.Update
 public import NativeRustcX64.Hasher.Finalize
 public import NativeRustcX64.Hasher.Hash
 public import Elf.X64.Frame
+public meta import Elf.X64.Frame
 
 /-!
 # The shared functions' contracts in one place

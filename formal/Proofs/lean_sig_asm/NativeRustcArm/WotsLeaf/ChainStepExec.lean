@@ -2,6 +2,7 @@ module
 
 public import Elf.Arm.Sym
 public import NativeRustcArm.WotsLeaf.Exec
+public meta import NativeRustcArm.WotsLeaf.Exec
 
 /-!
 # The hash step's symbolic states (AArch64)

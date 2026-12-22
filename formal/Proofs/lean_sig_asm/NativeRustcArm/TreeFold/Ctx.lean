@@ -3,6 +3,7 @@ module
 public import NativeRustcArm.TreeFold.Geo
 public import NativeRustcArm.TreeFold.Bytes
 public import NativeRustcArm.Spec.Sphincs
+public meta import NativeRustcArm.TreeFold.Exec
 
 /-!
 # `tree_fold`: what the loop keeps

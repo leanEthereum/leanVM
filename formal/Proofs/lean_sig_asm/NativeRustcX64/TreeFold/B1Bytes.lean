@@ -2,6 +2,7 @@ module
 
 public import NativeRustcX64.TreeFold.Step
 public import NativeRustcX64.TreeFold.Words
+public meta import NativeRustc.Sphincs.Model
 
 /-!
 # The address and the children `b1` writes (x86-64)
