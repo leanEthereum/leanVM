@@ -104,7 +104,7 @@ def ProductsArgs.regions (a : ProductsArgs) (m : MachineData) : List (BitVec 64 
 `P t` (`LeavesOf`), in live heap blocks; `D` the first tree's depth, `log2Ceil` of its stored leaves; the push and
 pull trees' products equal (the Rust asserts it before it sends anything); at RDX the `ProverState`, its proof's
 buffer a live heap block. The regions are apart, off the stack, none of the runtime's. -/
-def ProductsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (a : ProductsArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
@@ -130,7 +130,7 @@ def ProductsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : Bi
 
 /-- **`prove_products_with`'s contract**, on a pool of `T` threads. -/
 def ProductsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a, SpecOrStop (label proveProductsLabel)
+  ∀ σ T pool wp cell tls a, SpecOrStop (Kraken.label! proveProductsLabel)
     (ProductsPre rt S σ T pool wp cell tls a) (ProductsPost rt S σ T pool wp tls a)
 
 /-! ## `gkr::products_into` -/
@@ -153,7 +153,7 @@ def ProductsIntoPost (S : Nat) (cur : List E) (m m' : MachineData) : Prop :=
 
 /-- **`products_into`'s contract.** -/
 def ProductsIntoSpec [Host] (S : Nat) : Prop :=
-  ∀ cur, SpecOrStop (label productsIntoLabel) (ProductsIntoPre S cur) (ProductsIntoPost S cur)
+  ∀ cur, SpecOrStop (Kraken.label! productsIntoLabel) (ProductsIntoPre S cur) (ProductsIntoPost S cur)
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -183,7 +183,7 @@ def TableArgs.regions (a : TableArgs) (m : MachineData) : List (BitVec 64 × Nat
 24 bytes at RDI mapped; at RSI, RDX the six `TableInput`s, input `t` at `96·t`, each table's columns `2^τ` words
 each and its products over its columns; at RCX, R8 the point, at least `n` scalars; at R9 the `ProverState`, its
 proof's buffer a live heap block. The regions are apart, off the stack, none of the runtime's. -/
-def TablePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (a : TableArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧ (reg m .rdx).toNat = 6 ∧
@@ -219,7 +219,7 @@ def TablePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVe
 
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads. -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a, SpecOrStop (label tableProveLabel)
+  ∀ σ T pool wp cell tls a, SpecOrStop (Kraken.label! tableProveLabel)
     (TablePre rt S σ T pool wp cell tls a) (TablePost rt S σ T pool wp tls a)
 
 /-! ## The theorems -/

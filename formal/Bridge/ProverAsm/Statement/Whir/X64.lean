@@ -134,7 +134,7 @@ and the `ProverData` its commitment; the claims on whole blocks, the ring claim'
 the script following the program from the sponge and the stack's tree. The regions and the taken
 heap blocks, which are live and cover the stack's and the `ProverData`'s buffers, are apart, off
 the stack and none of the runtime's. -/
-def OpenPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
     reg m .rdi = a.ps ∧ ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧
@@ -177,7 +177,7 @@ def OpenPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec
 
 /-- **`open_batch_mixed_whir_stacked`'s contract**, on a pool of `T` threads. -/
 def OpenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a, SpecOrStop (label openLabel) (OpenPre rt S σ T pool wp cell tls a)
+  ∀ σ T pool wp cell tls a, SpecOrStop (Kraken.label! openLabel) (OpenPre rt S σ T pool wp cell tls a)
     (OpenPost rt S σ T pool wp tls a)
 
 /-! ## The ring switch's preparation, inlined into `open_batch_mixed_whir_stacked` -/
@@ -199,7 +199,7 @@ abbrev coordinateWeightsBytes : Nat := 4608
 sponge a state of `sponge`; the `RingSwitchOpen` of one claim at the point `point` with the 64
 slices `sHat`; the results' bytes mapped. The regions are apart, off the stack, none of the
 runtime's. -/
-def RingPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sponge : Sponge)
+def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sponge : Sponge)
     (b : RingBufs) (offset : Nat) (point sHat : List E) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧
     RingOpenAt m.dmem (loc.ring m) b offset point sHat ∧ sHat.length = 64 ∧
@@ -248,7 +248,7 @@ structure InduceLoc where
 up; the queries `qs`, at least one, each a position of the level's codeword of `2^(mu + rate)`
 rows, `mu + rate ≤ 63`; their weights `ws`, as many; the result's 24 bytes mapped. The regions are
 apart, off the stack, none of the runtime's. -/
-def InducePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def InducePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : InduceLoc) (qs : List Nat) (ws : List E) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
     UsizesAt m.dmem (loc.queries m) qs ∧ EsAt m.dmem (loc.weights m) ws ∧ loc.count m = qs.length ∧

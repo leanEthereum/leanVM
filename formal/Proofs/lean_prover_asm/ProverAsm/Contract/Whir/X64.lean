@@ -111,7 +111,7 @@ def RecArgs.regions (a : RecArgs) : List (BitVec 64 × Nat) :=
 `σ`, the pool set up with `T` threads; the arguments as `RecArgs` says; the model's script
 following the program `P` from the sponge and the trees `cs`. The regions and the taken heap
 blocks are apart, off the stack, none of the runtime's. -/
-def RecPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (chunkOf : Nat → Nat) (P : VerifierProgram Unit)
     (cs : List (Tree × Nat)) (a : RecArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
@@ -146,7 +146,7 @@ def RecPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 
 /-- **`recursive_prover_with_prepared_basis`'s contract**, on a pool of `T` threads whose glue
 takes chunks of `chunkOf n` of a weight of `n` entries. -/
 def RecSpec [Host] (rt : Runtime) (S : Nat) (chunkOf : Nat → Nat → Nat) : Prop :=
-  ∀ σ T pool wp cell tls P cs a, SpecOrStop (label recursiveLabel)
+  ∀ σ T pool wp cell tls P cs a, SpecOrStop (Kraken.label! recursiveLabel)
     (RecPre rt S σ T pool wp cell tls (chunkOf T) P cs a) (RecPost rt S σ T pool wp tls (chunkOf T) P cs a)
 
 /-! ## `stack_open::basis::initial_basis`, inlined into `open_batch_mixed_whir_stacked` -/
@@ -173,7 +173,7 @@ def stackPointOf (c : PointClaim) : StackPoint := ⟨c.offset, c.lowPoint, c.val
 stack's words; the point claims with as many scales; the `RingSwitchOpen`'s offset; the ring weights;
 `laneVars ≤ logN ≤ 63`; the result's bytes mapped. The regions are apart, off the stack, none of the
 runtime's. -/
-def BasisPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def BasisPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : BasisLoc) (stack : List K) (ptrs : List (BitVec 64))
     (claims : List PointClaim) (lambdas : List E) (offset : Nat) (wptr : BitVec 64)
     (weights : List RingWeight) (m : MachineData) : Prop :=
@@ -219,7 +219,7 @@ structure ProjectLoc where
 /-- `Terms::project`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up;
 the terms `T`; the stack's words, whole lanes of `2^laneVars`; the result's 24 bytes mapped. The
 terms' memory is read only; the regions are apart, off the stack, none of the runtime's. -/
-def ProjectPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def ProjectPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : ProjectLoc) (Tm : Terms) (stack : List K) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
@@ -258,7 +258,7 @@ structure LiftLoc where
 /-- `Terms::lift`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up; the
 terms `T`; the row `a` of `nTerms` entries; the result's 24 bytes mapped. The regions are apart, off
 the stack, none of the runtime's. -/
-def LiftPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def LiftPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : LiftLoc) (Tm : Terms) (a : List E) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
     TermsAt m.dmem (loc.terms m) Tm ∧ EsAt m.dmem (loc.row m) a ∧ loc.rowLen m = a.length ∧
@@ -293,7 +293,7 @@ structure RoundsLoc where
 `LaneRounds` in the model's state `lr` over the terms `T`, no round run; the `ProverState`'s sponge a
 state of `sponge`, its proof `proof` in the buffers `b`; the results' bytes mapped. The regions and
 the proof's blocks are apart, off the stack, none of the runtime's. -/
-def RoundsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def RoundsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (loc : RoundsLoc) (lr : ProverAsm.Model.Whir.Induce.LaneRounds)
     (Tm : Terms) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (b : PsBufs)
     (m : MachineData) : Prop :=
@@ -347,7 +347,7 @@ def FoldRowsPost (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width 
 
 /-- **`fold_rows`'s contract.** -/
 def FoldRowsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ rows width r, SpecOrStop (label foldRowsLabel) (FoldRowsPre rt S σ rows width r)
+  ∀ σ rows width r, SpecOrStop (Kraken.label! foldRowsLabel) (FoldRowsPre rt S σ rows width r)
     (FoldRowsPost rt S σ rows width r)
 
 /-! ## The theorems -/

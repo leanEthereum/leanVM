@@ -156,7 +156,7 @@ bytes at RDI mapped; the inputs in memory, in the bytes `inputs`, which no write
 predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
 least the framework's five columns; the `ProverState` at the eighth stack word, its proof's buffer a live heap
 block. The regions are apart, off the stack, none of the runtime's. -/
-def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (tls : BitVec 64 → Prop) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := [(reg m .rdi, 120), (ps, proverStateBytes), (a.buf, a.cap0)]
@@ -186,7 +186,7 @@ def BalancePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : Bit
 
 /-- **`prove_balance`'s contract**, on a pool of `T` threads. -/
 def BalanceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a, SpecOrStop (label proveBalanceLabel)
+  ∀ σ T pool wp cell tls a, SpecOrStop (Kraken.label! proveBalanceLabel)
     (BalancePre rt S σ T pool wp cell tls a) (BalancePost rt S σ T pool wp tls a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
@@ -221,7 +221,7 @@ def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ones shift, SpecOrStop (label coarsenLabel) (CoarsenPre rt S σ ones shift) (CoarsenPost rt S σ ones shift)
+  ∀ σ ones shift, SpecOrStop (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones shift) (CoarsenPost rt S σ ones shift)
 
 /-! ## The theorems -/
 

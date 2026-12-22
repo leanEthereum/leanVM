@@ -155,7 +155,7 @@ def LayoutOfPost (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (r
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ logBc logMem rows, SpecOrStop (label layoutOfLabel) (LayoutOfPre rt S σ logBc logMem rows)
+  ∀ σ logBc logMem rows, SpecOrStop (Kraken.label! layoutOfLabel) (LayoutOfPre rt S σ logBc logMem rows)
     (LayoutOfPost rt S σ logBc logMem rows)
 
 /-! ## `leaf::accumulate_form` -/
@@ -186,7 +186,7 @@ def AccumulatePost (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.
 
 /-- **`accumulate_form`'s contract.** -/
 def AccumulateSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ c w base f pp cap inputs, SpecOrStop (label accumulateFormLabel)
+  ∀ σ c w base f pp cap inputs, SpecOrStop (Kraken.label! accumulateFormLabel)
     (AccumulatePre rt S σ c w base f pp cap inputs) (AccumulatePost rt S σ c w base f pp cap)
 
 /-! ## `leaf::push_terms` -/
@@ -251,7 +251,7 @@ def PushTermsPost (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.B
 
 /-- **`push_terms`' contract.** -/
 def PushTermsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ c w pub ts k tp cap inputs, SpecOrStop (label pushTermsLabel)
+  ∀ σ c w pub ts k tp cap inputs, SpecOrStop (Kraken.label! pushTermsLabel)
     (PushTermsPre rt S σ c w pub ts k tp cap inputs) (PushTermsPost rt S σ c w pub ts k tp cap)
 
 /-! ## `LeafBlock::fill` -/
@@ -289,7 +289,7 @@ def FillPost (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.L
 
 /-- **`fill`'s contract.** -/
 def FillSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ lb tp z0 out cols cs inputs, SpecOrStop (label fillLabel)
+  ∀ σ lb tp z0 out cols cs inputs, SpecOrStop (Kraken.label! fillLabel)
     (FillPre rt S σ lb tp z0 out cols cs inputs) (FillPost rt S σ lb z0 out cols)
 
 /-! ## `table_sumcheck::message_small` -/
@@ -330,7 +330,7 @@ def MessageSmallPost (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Mode
 
 /-- **`message_small`'s contract**, with the lanes' meaning `R`. -/
 def MessageSmallSpec [Host] (R : LaneReps) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ s state eqr half atOne inputs, SpecOrStop (label messageSmallLabel)
+  ∀ σ s state eqr half atOne inputs, SpecOrStop (Kraken.label! messageSmallLabel)
     (MessageSmallPre R rt S σ s state eqr half atOne inputs) (MessageSmallPost rt S σ s state eqr half atOne)
 
 /-! ## `QuaternaryLayerState::leave_groups` -/
@@ -371,7 +371,7 @@ def LeaveGroupsPost (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st :
 
 /-- **`leave_groups`' contract**, with the lanes' meaning `R`. -/
 def LeaveGroupsSpec [Host] (R : LaneReps) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ st vp vcap, SpecOrStop (label leaveGroupsLabel) (LeaveGroupsPre R rt S σ st vp vcap)
+  ∀ σ st vp vcap, SpecOrStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre R rt S σ st vp vcap)
     (LeaveGroupsPost R rt S σ st vp vcap)
 
 /-! ## `vertical::Message::flush` -/
@@ -404,7 +404,7 @@ def FlushPost (R : LaneReps) (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
 
 /-- **`flush`'s contract**, with the lanes' meaning `R`. -/
 def FlushSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
-  ∀ eq msg, SpecOrStop (label flushLabel) (FlushPre R S eq msg) (FlushPost R S eq msg)
+  ∀ eq msg, SpecOrStop (Kraken.label! flushLabel) (FlushPre R S eq msg) (FlushPost R S eq msg)
 
 /-! ## The theorems -/
 

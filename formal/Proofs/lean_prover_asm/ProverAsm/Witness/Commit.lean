@@ -144,9 +144,8 @@ theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, eval
 /-! ## The labels, the runtime, the sponge -/
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`. -/
-instance labels : Labels where
-  label l := if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000 else 0
-  gotSlot _ := 0
+instance labels : Kraken.Labels where
+  label? l := some (if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000 else 0)
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 

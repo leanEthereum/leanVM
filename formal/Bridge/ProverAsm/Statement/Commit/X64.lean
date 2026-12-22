@@ -141,7 +141,7 @@ def Regrown (S : Nat) (σ σ' : RtState) (m m' : MachineData) (old new : BitVec 
 
 /-- The pool is set up, with `num_threads()` `T`, at `pool` and its workers at `wp`, and the dispatcher's
 `WORKER_ID` at `cell` holds some worker. -/
-def PoolReady [Labels] (T : Nat) (pool wp cell : BitVec 64) (d : DataMem) : Prop :=
+def PoolReady [Kraken.Labels] (T : Nat) (pool wp cell : BitVec 64) (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolAt pool wp T d ∧ ∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0
 
 /-! ### The thread's scratch -/
@@ -204,7 +204,7 @@ def TwiddlePost (dim layer block : Nat) (m m' : MachineData) : Prop :=
 
 /-- **`twiddle`'s contract.** -/
 def TwiddleSpec [Host] : Prop :=
-  ∀ dim layer block, Spec (label twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block)
+  ∀ dim layer block, Spec (Kraken.label! twiddleLabel) (TwiddlePre dim layer block) (TwiddlePost dim layer block)
 
 /-! ## `AdditiveNttF64::standard` -/
 
@@ -223,7 +223,7 @@ def StandardPost (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : Mac
 
 /-- **`standard`'s contract.** -/
 def StandardSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ dim, SpecOrStop (label standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)
+  ∀ σ dim, SpecOrStop (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)
 
 /-! ## `AdditiveNttF64::run_layers` -/
 
@@ -286,7 +286,7 @@ def RunLayersPost (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
 
 /-- **`run_layers`'s contract.** -/
 def RunLayersSpec [Host] (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (label runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
+  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
 
 /-! ## The codeword an encode keeps -/
 
@@ -463,7 +463,7 @@ scratch). `defer_deep`, the
 second stack word in the Rust, is constant-folded to `true` (both callers, `encode_lane_major` and
 `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and the
 code reads only entry RSP `+ 8`). The regions are apart, off the stack and none of the runtime's. -/
-def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
+def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TransformArgs) (j : SinkJob) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ j.Start m.dmem ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
@@ -513,7 +513,7 @@ def TransformPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp sc 
 whose calls keep its invariant and done blocks (`SinkJob.Steps`). -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell sc : BitVec 64) : Prop :=
   ∀ σ T pool wp line a (j : SinkJob), SinkSpec rt Ss a.sink j → j.Steps →
-    SpecOrStop (label transformLabel) (TransformPre rt S σ T pool wp cell sc line a j)
+    SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc line a j)
       (TransformPost rt S σ T pool wp sc line a j)
 
 /-! ## `AdditiveNttF64::rows` -/
@@ -528,7 +528,7 @@ def rowsRegions (m : MachineData) (msgLen nPos : Nat) (ev tb : BitVec 64) (N : N
 result's 24 bytes at RDI; the table of `standard(N)` at RSI; at RDX the codeword of an encode on `2^N` positions
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
 sorted positions, below `2^N` and at least one, at R9 and the first stack word. -/
-def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
+def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
@@ -555,7 +555,7 @@ def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp sc : Bit
 /-- **`rows`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell` and scratch at
 `sc`. -/
 def RowsSpec [Host] (rt : Runtime) (S : Nat) (cell sc : BitVec 64) : Prop :=
-  ∀ σ T pool wp line N start numNtts lane msg positions, SpecOrStop (label rowsLabel)
+  ∀ σ T pool wp line N start numNtts lane msg positions, SpecOrStop (Kraken.label! rowsLabel)
     (RowsPre rt S σ T pool wp cell sc line N start numNtts lane msg positions)
     (RowsPost rt S σ T pool wp sc line N start numNtts lane positions)
 
@@ -609,7 +609,7 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
 `1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
 and the result's fields. The message and the fields are apart, off the stack, none of the runtime's. -/
-def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
+def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m
@@ -689,7 +689,7 @@ def OodLoc.regions (loc : OodLoc) (m : MachineData) (buf : BitVec 64) (cap0 stac
 challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
 stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
 mapped and apart from the arguments. The arguments are apart, off the stack, none of the runtime's. -/
-def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
+def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length
