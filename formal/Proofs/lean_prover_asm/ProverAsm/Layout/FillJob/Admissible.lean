@@ -85,8 +85,7 @@ theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a d0 d) {p : Bi
   exact (h.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r.1 hc).1 _ (hr2 ▸ hin)
 
 /-- **The claims' writes keep the invariant** (`InvFrame`). -/
-theorem fill_invFrame (hl : FillLayout kind a)
-    (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
+theorem fill_invFrame (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
     InvFrame (FillInv kind y a d0) (fillW kind a) := by
   intro d d' h hk hs
   have hout : ∀ p, ¬ InRegions (fillColRegions kind a) p → d'.get? p = d.get? p :=
@@ -141,12 +140,13 @@ theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
   refine ⟨_, _, fillW kind a, fun _ _ ↦ False, [addrOf gPowTablesLabel + 48#64], Unit,
     fun c ↦ [fun s ↦ (fillEff kind a c s.1, s.2)], fun _ ↦ (), fun _ ↦ True,
     fillSame_upToBlocks hl hT56, hspec v kind hk T tbs y vt a d0 Ready, fill_heapReads kind y a,
-    fill_confined hl hcell, fill_invFrame hl hT56, fun _ _ _ _ _ _ _ _ ↦ trivial, fill_invSame,
+    fill_confined hl hcell, fill_invFrame hT56, fun _ _ _ _ _ _ _ _ ↦ trivial, fill_invSame,
     fun _ _ _ _ _ ↦ trivial, ⟨fun d d' h _ hs ↦ ?_, fun _ _ _ _ _ _ ↦ trivial, fun c d d' hs p _ ↦
       fillEff_get?_congr hl c (.inr (hs p id).symm)⟩, fun w hw ↦ ?_,
     linearizable_whole (fun _ ↦ .inl rfl) _ _ T, fun _ ↦ trivial⟩
-  · have e : d' = d := Std.ExtHashMap.ext_get? fun p ↦ hs p id
-    rw [e]; exact h
+  · have he : ∀ p, d'.get? p = d.get? p := fun p ↦ hs p id
+    exact fillInv_transfer h (h.2.2.2.2.2.2.2.2.1.transfer (fun p _ ↦ he p) fun q _ _ _ ↦ he q)
+      (fun p _ _ ↦ he p) fun p hp ↦ by rw [he p]; exact h.windows_mapped hp
   · rw [List.mem_singleton.mp hw, BitVec.toNat_add]
     simp only [BitVec.toNat_ofNat]
     omega
