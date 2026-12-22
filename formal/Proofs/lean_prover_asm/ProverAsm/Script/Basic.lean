@@ -131,6 +131,16 @@ theorem vbind_assoc (P : VerifierProgram α) (f : α → VerifierProgram β)
   | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
 
+theorem vbind_ret (P : VerifierProgram α) : P.bind VerifierProgram.ret = P := by
+  induction P with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih => exact congrArg VerifierProgram.read (funext ih)
+  | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
+  | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
+  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
+  | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
+
 /-- `vbind_assoc` with the outer sequencing written `>>=`, as `do` blocks write it. -/
 theorem vbind_assoc' (P : VerifierProgram α) (f : α → VerifierProgram β)
     (g : β → VerifierProgram γ) : (P.bind f >>= g) = P.bind fun a ↦ (f a).bind g :=
