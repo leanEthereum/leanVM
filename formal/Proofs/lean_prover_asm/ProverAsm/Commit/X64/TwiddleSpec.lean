@@ -198,6 +198,9 @@ theorem evalStart_eq (dim : Nat) : ∀ r, r ≤ dim → evalStart dim r = r * di
     rw [hm]
     omega
 
+theorem evalStart_succ (dim r : Nat) : evalStart dim (r + 1) = evalStart dim r + (dim - r) := by
+  rw [evalStart]
+
 theorem length_evalRow (dim i : Nat) : (evalRow dim i).length = dim - i := by simp [evalRow]
 
 theorem evalStart_mono (dim a : Nat) : ∀ b, a ≤ b → evalStart dim a ≤ evalStart dim b
