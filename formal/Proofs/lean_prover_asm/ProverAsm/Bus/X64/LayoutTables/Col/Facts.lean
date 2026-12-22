@@ -79,7 +79,7 @@ theorem pre_rt (hpre : ColPre rt S σ0 m0) : RtPre rt S σ0 m0 := (pre_parts hpr
 
 /-- `clmul`'s constants at the entry: at their labels apart from the stack, aligned, none the runtime's. -/
 theorem pre_clmul (hpre : ColPre rt S σ0 m0) :
-    Statement.TablesAt m0 S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    Statement.TablesAt m0 S clmulRodata ∧
       ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i) :=
   hpre.2.2.2.2.2.2.2.2
 

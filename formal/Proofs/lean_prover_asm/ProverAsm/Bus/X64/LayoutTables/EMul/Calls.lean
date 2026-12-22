@@ -88,8 +88,8 @@ variable [Host] {k S Sc : Nat} {m0 : MachineData} {x y : E}
 theorem fresh_out (hpre : EMulPre S x y m0) (hS : 128 ≤ S) {g' : Nat → BitVec 64} {d : MachineData}
     (hk : Kept m0.dmem d.dmem) (h5 : g' 5 = reg m0 .rdi) (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128) :
     Fresh2 m0 d (Out S m0) c6 g' 1 := by
-  have hoO := hpre.2.2.2.2.2.2.1
-  have hmO : Mapped m0.dmem (reg m0 .rdi) 24 := hpre.2.2.2.2.2.1
+  have hoO := hpre.2.2.2.2.2.1
+  have hmO : Mapped m0.dmem (reg m0 .rdi) 24 := hpre.2.2.2.2.1
   intro r hr b n hb
   have hlt := regions_lt (B := c6.toCut) hb
   have hl : c6.rs.length = 2 := rfl

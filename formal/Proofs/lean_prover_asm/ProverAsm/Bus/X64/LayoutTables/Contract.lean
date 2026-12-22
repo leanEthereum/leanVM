@@ -220,10 +220,9 @@ variable [Host]
 def clmulLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier5field5clmul"
 
 /-- `clmul(a, b)`'s precondition, with `S` bytes of stack: RDI and RSI the words `a` and `b`; its
-constants at their labels, apart from the stack, those of `clmulAligned` 16-byte aligned. -/
+constants at their labels, apart from the stack, aligned as `tableAlign` has them. -/
 def ClmulPre (S : Nat) (m : MachineData) : Prop :=
-  StackOk m S ∧ Statement.TablesAt m S clmulRodata ∧
-    ∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0
+  StackOk m S ∧ Statement.TablesAt m S clmulRodata
 
 /-- `clmul`'s postcondition: the callee-saved registers kept; RAX and RDX the low and the high word of
 the carry-less product of `a` and `b` (`NativeRustcVm.Field.clmul`, the Rust transcribed); memory changed
@@ -240,10 +239,9 @@ def ClmulSpec (S : Nat) : Prop := Spec (Kraken.label! clmulLabel) (ClmulPre S) (
 as `ClmulPre` has them; RDI the 24 bytes of the result, RSI and RDX the operands `x` and `y`; the three off the
 stack. -/
 def EMulPre (S : Nat) (x y : E) (m : MachineData) : Prop :=
-  StackOk m S ∧ Statement.TablesAt m S clmulRodata ∧
-    (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
-    EsAt m.dmem (reg m .rsi) [x] ∧ EsAt m.dmem (reg m .rdx) [y] ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    OffStack m S (reg m .rdi) 24 ∧ OffStack m S (reg m .rsi) 24 ∧ OffStack m S (reg m .rdx) 24
+  StackOk m S ∧ Statement.TablesAt m S clmulRodata ∧ EsAt m.dmem (reg m .rsi) [x] ∧ EsAt m.dmem (reg m .rdx) [y] ∧
+    Mapped m.dmem (reg m .rdi) 24 ∧ OffStack m S (reg m .rdi) 24 ∧ OffStack m S (reg m .rsi) 24 ∧
+    OffStack m S (reg m .rdx) 24
 
 /-- `<E as Mul>::mul`'s postcondition: the callee-saved registers kept, the product `x * y` at RDI, memory
 changed only there and on the scratch stack; the direction flag kept. -/
@@ -278,8 +276,7 @@ among them, are `RtPre`'s. -/
 def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
     (reg m .rdx).toNat ≤ 1 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
-    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧
-    Statement.TablesAt m S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧ Statement.TablesAt m S clmulRodata ∧
     ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
@@ -303,8 +300,7 @@ which `col` and `<E as Mul>::mul` read, as `ColPre` has them. The runtime's GOT 
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
-    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧
-    Statement.TablesAt m S clmulRodata ∧ (∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0) ∧
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧ Statement.TablesAt m S clmulRodata ∧
     ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was

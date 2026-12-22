@@ -188,9 +188,6 @@ def clmulRodata : List (Label × List UInt8) :=
     (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
     (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
 
-/-- The constants `clmul` reads with an aligned 16-byte move (`vmovdqa`). -/
-def clmulAligned : List Label := [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3"]
-
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
 

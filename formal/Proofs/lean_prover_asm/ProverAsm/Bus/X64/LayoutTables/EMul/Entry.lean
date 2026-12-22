@@ -76,9 +76,9 @@ theorem off_frame (hpre : EMulPre S x y m0) (hS : 128 ≤ S) {b : BitVec 64} {n 
 /-- **The entry's environment is well formed.** -/
 theorem entry_wf (hpre : EMulPre S x y m0) (hS : 128 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hFX := (off_frame hpre hS hpre.2.2.2.2.2.2.2.1).1
-  have hFY := (off_frame hpre hS hpre.2.2.2.2.2.2.2.2).1
-  obtain ⟨⟨-, -, hmapS⟩, -, -, hx, hy, -, -, hoX, hoY⟩ := hpre
+  have hFX := (off_frame hpre hS hpre.2.2.2.2.2.2.1).1
+  have hFY := (off_frame hpre hS hpre.2.2.2.2.2.2.2).1
+  obtain ⟨⟨-, -, hmapS⟩, -, hx, hy, -, -, hoX, hoY⟩ := hpre
   have hlo := rsp_sub (x := rspOf m0) (n := 128) (by omega)
   have hmapF : Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 128) 136 := fun i hi => by
     have := hmapS (S - 128 + i) (by omega)
@@ -125,16 +125,16 @@ theorem entry_at (hpre : EMulPre S x y m0) (hS : 128 ≤ S) :
     have := out_bounds hpre hS ho
     rw [toNat_add_ofNat _ _ (by omega), hlo] at this
     omega
-  | 1, hr => cases hr; exact (off_frame hpre hS hpre.2.2.2.2.2.2.2.1).2 i hi
-  | 2, hr => cases hr; exact (off_frame hpre hS hpre.2.2.2.2.2.2.2.2).2 i hi
+  | 1, hr => cases hr; exact (off_frame hpre hS hpre.2.2.2.2.2.2.1).2 i hi
+  | 2, hr => cases hr; exact (off_frame hpre hS hpre.2.2.2.2.2.2.2).2 i hi
 
 /-- **From the entry to `c1`**: the limbs loaded, `clmul(a0, b0)`. -/
 theorem entry_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c1 (PAt S m0 x y 1) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (by omega)
-  have hx := hpre.2.2.2.1
-  have hy := hpre.2.2.2.2.1
+  have hx := hpre.2.2.1
+  have hy := hpre.2.2.2.1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let E0 := entry.envAt k (g0 m0) m0

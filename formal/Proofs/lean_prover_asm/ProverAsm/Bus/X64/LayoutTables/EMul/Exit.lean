@@ -99,7 +99,7 @@ theorem c6_step (hp : Placed code k) (hpre : EMulPre S x y m0) {g : Nat → BitV
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c6.envAt k g st.data
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exit_ok
-  have hoO := hpre.2.2.2.2.2.2.1
+  have hoO := hpre.2.2.2.2.2.1
   have hr1 : env.regions[1]? = some (reg m0 .rdi, 24) := by
     have hr : env.regions[1]? = (c6.rs[1]?).map fun p => (g p.1, p.2) := Cut.regions_get _ _ 1
     rw [hr]
