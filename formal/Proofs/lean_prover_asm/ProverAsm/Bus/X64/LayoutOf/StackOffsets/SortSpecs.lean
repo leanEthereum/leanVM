@@ -146,14 +146,15 @@ def Sort4Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `bidirectional_merge` -/
 
 /-- `bidirectional_merge`'s entry: the runs `l` and `r` at RDI, each sorted by `KeyLe sizes`, `l` the
-first `len / 2` of the `len ≥ 2` words, `len` in RSI; the `8 len` bytes at RDX it writes; the
-captured `sizes` at `c` in RCX, at `sp`; the four apart, off the stack, none the runtime's; the
-direction flag clear. -/
+first `len / 2` of the `len ≥ 2` words, `len` in RSI, no word repeated; the `8 len` bytes at RDX it
+writes; the captured `sizes` at `c` in RCX, at `sp`; the four apart, off the stack, none the
+runtime's; the direction flag clear. -/
 def MergePre (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let dst := reg m .rdx; let c := reg m .rcx; let n := (l ++ r).length
   RtPre rt S σ m ∧ UsizesAt m.dmem v (l ++ r) ∧ (reg m .rsi).toNat = n ∧ l.length = n / 2 ∧
-    2 ≤ n ∧ l.Pairwise (KeyLe sizes) ∧ r.Pairwise (KeyLe sizes) ∧ (∀ x ∈ l ++ r, x < sizes.length) ∧
+    2 ≤ n ∧ l.Pairwise (KeyLe sizes) ∧ r.Pairwise (KeyLe sizes) ∧ (l ++ r).Nodup ∧
+    (∀ x ∈ l ++ r, x < sizes.length) ∧
     Mapped m.dmem dst (8 * n) ∧ SizesRefAt m.dmem c sp sizes ∧
     Regions σ m S [(dst, 8 * n), (v, 8 * n), (sp, 8 * sizes.length), (c, 16)] ∧ m.df = false
 
@@ -196,18 +197,18 @@ def Median3Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `quicksort` -/
 
-/-- `quicksort`'s entry: the `len` (RSI) words `xs` at RDI, each an index of `sizes`; the scratch's `k`
-(RCX) words at RDX, `k ≥ len` and `k ≥ 48`; the limit (ECX) at most `L`; the ancestor pivot at R9
-(`AncAt`); the closure's address `e` in the stack argument; the slices, the closure, the captured
-`sizes`, the stack argument and the ancestor pivot apart, off the stack, none the runtime's; the GOT
-slot of `memcpy`; the direction flag clear. -/
+/-- `quicksort`'s entry: the `len` (RSI) words `xs` at RDI, each an index of `sizes`, none repeated;
+the scratch's `k` (RCX) words at RDX, `k ≥ len` and `k ≥ 48`; the limit (ECX) at most `L`; the
+ancestor pivot at R9 (`AncAt`); the closure's address `e` in the stack argument; the slices, the
+closure, the captured `sizes`, the stack argument and the ancestor pivot apart, off the stack, none
+the runtime's; the GOT slot of `memcpy`; the direction flag clear. -/
 def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat)
     (sizes xs : List Nat) (e c sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let a := reg m .r9
   let rs := [(v, 8 * xs.length), (scr, 8 * k), (sp, 8 * sizes.length), (e, 8), (c, 16),
     (rspOf m + 8#64, 8)] ++ ancRegion a
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
-    (∀ x ∈ xs, x < sizes.length) ∧ Mapped m.dmem scr (8 * k) ∧ xs.length ≤ k ∧ 48 ≤ k ∧
+    (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧ xs.length ≤ k ∧ 48 ≤ k ∧
     (reg m .r8).toNat % 2 ^ 32 ≤ L ∧ UsizeAt m.dmem (rspOf m + 8#64) e.toNat ∧
     ClosAt m.dmem e c sp sizes ∧ AncAt m.dmem a sizes xs ∧ Regions σ m S rs ∧
     GotOwn σ S rs sortGot m ∧ m.df = false
@@ -233,8 +234,9 @@ def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager 
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let e := reg m .r9
   let rs := [(v, 8 * xs.length), (scr, 8 * k), (sp, 8 * sizes.length), (e, 8), (c, 16)]
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
-    (∀ x ∈ xs, x < sizes.length) ∧ Mapped m.dmem scr (8 * k) ∧ xs.length - xs.length / 2 ≤ k ∧
-    48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧ ClosAt m.dmem e c sp sizes ∧
+    (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧
+    xs.length - xs.length / 2 ≤ k ∧ 48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧
+    ClosAt m.dmem e c sp sizes ∧
     Regions σ m S rs ∧ GotOwn σ S rs sortGot m ∧ m.df = false
 
 /-- `drift::sort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/

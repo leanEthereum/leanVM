@@ -95,12 +95,13 @@ def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (SortPost rt S σ sizes xs)
 
 /-- **`driftsort_main`'s contract**: the closure at RDX is a pointer to the captured `sizes` at `c`
-(8 bytes; `c`'s 16 bytes apart from the rest, off the stack, none the runtime's). -/
+(8 bytes; `c`'s 16 bytes apart from the rest, off the stack, none the runtime's); no word of the slice
+repeated (`stack_offsets` sorts `0..n`). -/
 def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sizes xs sp (c : BitVec 64), SpecOrStop (Kraken.label! driftsortLabel)
     (fun m ↦ SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8 driftsortGot
       sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
-        (reg m .rdx, 8)])
+        (reg m .rdx, 8)] ∧ xs.Nodup)
     (SortPost rt S σ sizes xs)
 
 /-! ## `stack_offsets` -/

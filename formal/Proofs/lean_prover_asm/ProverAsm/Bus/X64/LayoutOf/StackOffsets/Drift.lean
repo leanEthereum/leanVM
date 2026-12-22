@@ -208,7 +208,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
       (Coarsen.df_leaf hm).trans hdf⟩
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
     (hdrift σ1 sizes (List.range sizes.length) (reg m0 .rsi) (rspOf m0 - BitVec.ofNat 64 72))
-    ⟨hPc, by simpa using hreg2⟩ rfl
+    ⟨hPc, by simpa using hreg2, List.nodup_range⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (8 * (List.range sizes.length).length) a ∨
