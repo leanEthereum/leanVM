@@ -101,8 +101,8 @@ the record chain, the runs of the path's own call and its cap leaf's node. -/
 theorem ppReach_rel {κ w cd j c : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) (hw1 : 1 ≤ w)
     (hw4 : w ≤ 4) (hcd : cd ≤ 8) {links tabs cap flags leaf : E} {ws : List Walked}
     {folds : List E} {p : Walked} (hp : ws[j]? = some p)
-    (hchain : ChainHeld rd w cd links ws folds)
-    (hwalk : WalkOk treeHash (capLeafAt rd cap) (capLeafFlag rd flags) (qw * w) (qw * w + cd) ws)
+    (hchain : ChainHeld rd w cd links ws folds) {capf : ℕ → ℕ → Digest320}
+    (hwalk : WalkOk treeHash capf (capLeafFlag rd flags) (qw * w) (qw * w + cd) ws)
     (hown : OwnRunsHeld rd (pathRecPtr links j) p)
     (hleaf : LoadHolds rd (pathRecPtr links j) recLeaf leaf)
     (hcapN : NodeAt rd (cap * gen ^ (3 * (p.leafIndex / 2 ^ (qw * w))))
@@ -214,8 +214,8 @@ windows: on a memory that holds the record chain, the path's fold being the fold
 before. -/
 theorem ppSame_rel {w cd j : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {links tabs cap flags leaf : E}
     {ws : List Walked} {folds : List E} {p : Walked} (hp : ws[j]? = some p)
-    (hchain : ChainHeld rd w cd links ws folds)
-    (hwalk : WalkOk treeHash (capLeafAt rd cap) (capLeafFlag rd flags) (qw * w) (qw * w + cd) ws)
+    (hchain : ChainHeld rd w cd links ws folds) {capf : ℕ → ℕ → Digest320}
+    {flagf : ℕ → ℕ → Prop} (hwalk : WalkOk treeHash capf flagf (qw * w) (qw * w + cd) ws)
     (hleaf : LoadHolds rd (pathRecPtr links j) recLeaf leaf) (htie : p.tie = .same)
     (hsame : ∃ k, j = k + 1 ∧ folds.getD j 0 = folds.getD k 0) :
     coreProgram.Rel rd (pcsPathName 2 w)
