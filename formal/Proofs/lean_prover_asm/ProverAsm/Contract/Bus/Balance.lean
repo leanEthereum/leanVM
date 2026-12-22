@@ -16,7 +16,9 @@ Rust-shaped models describe, stated on them:
   model's `proveBalance_eq_busFast`), and the result holds the model's `BusProof`.
 - `gkr::coarsen(ones, shift) -> Vec<Range<usize>>`: the model's `coarsen`.
 
-Layouts, from the pinned assembly (`leaf::{layout, push_terms, prove_balance}`):
+Layouts, from the pinned toolchain's `-Zprint-type-sizes` on `lean_vm_core_x86v3clmul` with the tier's flags, which
+lists each type's fields by offset, the discriminants a word (2026-12-22); the variants' indices from the jump table
+of `leaf::push_terms` (declaration order); `Option`'s `None` `0`, `Some` `1`:
 
 | value | bytes | fields |
 | --- | --- | --- |
