@@ -88,13 +88,19 @@ placed bit's index shifted by `25` (`23`). -/
 def kFlags : Cut2 :=
   mk 136 [(.rax, .var 21), (.r8, .var 22), (.r9, .var 23)]
 
+/-- `KECCAK` at the flag word's rebuild (directive `173`, `movl %ecx, %edx`): also the flag bytes in
+R11, R15, RBX, RBP (ghosts `24` to `27`) and RCX the word the flags give back (`28`). -/
+def kMid : Cut2 :=
+  mkK 173 [(.rax, .var 21), (.r8, .var 22), (.r9, .var 23), (.r11, .var 24), (.r15, .var 25),
+    (.rbx, .var 26), (.rbp, .var 27), (.rcx, .var 28)]
+
 /-- `KECCAK` past the flags' check (directive `218`): also the flag bytes in R11, R15, RBX, RBP
 (ghosts `24` to `27`). -/
 def kWords : Cut2 :=
   mkK 218 [(.rax, .var 21), (.r8, .var 22), (.r9, .var 23), (.r11, .var 24), (.r15, .var 25),
     (.rbx, .var 26), (.rbp, .var 27)]
 
-def cuts : List Nat := [10, 136, 218]
+def cuts : List Nat := [10, 136, 173, 218]
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
@@ -114,7 +120,10 @@ sym_walk wKeccak := run code (jumpTable code) cuts (arm 102).i (arm 102).S
 
 sym_walk wFlags := run code (jumpTable code) cuts kFlags.i kFlags.S
 
+sym_walk wMid := run code (jumpTable code) cuts kMid.i kMid.S
+
 sym_walk wWords := run code (jumpTable code) cuts kWords.i kWords.S
+
 
 end
 

@@ -367,12 +367,19 @@ theorem toNat_merge8 [Kraken.Labels] (env : Env) (x : Sym) {t : Nat} (ht : t < 2
 theorem byteOf0 (x : BitVec 64) : (byteOf x 0).toNat = x.toNat % 256 := by
   simp [byteOf, UInt8.toNat_ofNat']
 
+/-- A word below `2 ^ 32` has no bit from `32` on. -/
+theorem getLsbD_of_lt32 {x : BitVec 64} (hx : x.toNat < 2 ^ 32) {j : Nat} (hj : 32 ≤ j) :
+    x.getLsbD j = false :=
+  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide) hj))
+
 /-- The low half of `trunc32 x | y << 32`. -/
 theorem lohi_lo (x y : BitVec 64) :
     (BinOp.apply .or .W64 (UnOp.apply .trunc .W32 x) (BinOp.apply .shl .W64 y (BitVec.ofNat 64 32))).toNat
       % 2 ^ 32 = x.toNat % 2 ^ 32 := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
-  have h : ((x.setWidth 32).setWidth 64 ||| y <<< 32).setWidth 32 = x.setWidth 32 := by bv_decide
+  have h : ((x.setWidth 32).setWidth 64 ||| y <<< 32).setWidth 32 = x.setWidth 32 := by
+    ext i hi
+    simp
   have := congrArg BitVec.toNat h
   simp only [BitVec.toNat_setWidth] at this
   simpa only [BinOp.apply, UnOp.apply, ext_W64, low_W64, hs, ext, low, Width.bits,
@@ -384,7 +391,9 @@ theorem lohi_hi (x y : BitVec 64) :
       / 2 ^ 32 % 2 ^ 32 = y.toNat % 2 ^ 32 := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
   have h : (((x.setWidth 32).setWidth 64 ||| y <<< 32) >>> 32).setWidth 32 = y.setWidth 32 := by
-    bv_decide
+    ext i hi
+    simp
+    omega
   have := congrArg BitVec.toNat h
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] at this
   simpa only [BinOp.apply, UnOp.apply, ext_W64, low_W64, hs, ext, low, Width.bits,
@@ -397,8 +406,13 @@ theorem lohi2 (x y : BitVec 64) :
     (BinOp.apply .or .W64 (BinOp.apply .shl .W64 y (BitVec.ofNat 64 32)) x).toNat % 2 ^ 32 =
       x.toNat % 2 ^ 32 := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
-  have h1 : (x + y <<< 32).setWidth 32 = x.setWidth 32 := by bv_decide
-  have h2 : (y <<< 32 ||| x).setWidth 32 = x.setWidth 32 := by bv_decide
+  have h1 : (x + y <<< 32).setWidth 32 = x.setWidth 32 := by
+    rw [BitVec.setWidth_add _ _ (by decide)]
+    ext i hi
+    simp
+  have h2 : (y <<< 32 ||| x).setWidth 32 = x.setWidth 32 := by
+    ext i hi
+    simp
   have e1 := congrArg BitVec.toNat h1
   have e2 := congrArg BitVec.toNat h2
   simp only [BitVec.toNat_setWidth] at e1 e2
@@ -414,8 +428,18 @@ theorem lohi2_hi (x y : BitVec 64) (hx : x.toNat < 2 ^ 32) :
   have hx' : x < BitVec.ofNat 64 (2 ^ 32) := by
     rw [BitVec.lt_def, BitVec.toNat_ofNat]
     omega
-  have h1 : ((x + y <<< 32) >>> 32).setWidth 32 = y.setWidth 32 := by bv_decide
-  have h2 : ((y <<< 32 ||| x) >>> 32).setWidth 32 = y.setWidth 32 := by bv_decide
+  have h2 : ((y <<< 32 ||| x) >>> 32).setWidth 32 = y.setWidth 32 := by
+    ext i hi
+    simp [getLsbD_of_lt32 hx (j := 32 + i) (by omega)]
+    omega
+  have h1 : ((x + y <<< 32) >>> 32).setWidth 32 = y.setWidth 32 := by
+    rw [BitVec.add_eq_or_of_and_eq_zero, BitVec.or_comm]
+    · exact h2
+    · ext i hi
+      have := fun h ↦ (BitVec.getLsbD_eq_getElem hi).symm.trans (getLsbD_of_lt32 hx (j := i) h)
+      by_cases h : i < 32
+      · simp [h]
+      · simp [h, this (by omega)]
   have e1 := congrArg BitVec.toNat h1
   have e2 := congrArg BitVec.toNat h2
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] at e1 e2
@@ -428,7 +452,10 @@ theorem split_join (x : BitVec 64) :
       (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 32)) (BitVec.ofNat 64 32)) = x := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
   simp only [BinOp.apply, UnOp.apply, hs, ext, low, Width.bits, BitVec.setWidth_eq]
-  bv_decide
+  ext i hi
+  by_cases h : i < 32
+  · simp [h, hi]
+  · simp [h, hi, Nat.add_sub_cancel' (Nat.le_of_not_lt h)]
 
 /-- `(x >> 32) << 32 | trunc32 x` is `x`. -/
 theorem split_join' (x : BitVec 64) :
@@ -437,7 +464,10 @@ theorem split_join' (x : BitVec 64) :
       (UnOp.apply .trunc .W32 x) = x := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
   simp only [BinOp.apply, UnOp.apply, hs, ext, low, Width.bits, BitVec.setWidth_eq]
-  bv_decide
+  ext i hi
+  by_cases h : i < 32
+  · simp [h, hi]
+  · simp [h, hi, Nat.add_sub_cancel' (Nat.le_of_not_lt h)]
 
 theorem eval_lohi_lo [Kraken.Labels] (env : Env) (a b : Sym) :
     ((Sym.bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 b (.lit 32))).eval env).toNat % 2 ^ 32 =

@@ -1,19 +1,26 @@
 module
 
 public import ProverX64V3Clmul.Shim.DecodeOp.Arms
+public import ProverX64V3Clmul.Shim.DecodeOp.Bits
 public import ProverX64V3Clmul.Shim.DecodeOp.Flags
 import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Cuts
 public meta import ProverX64V3Clmul.Shim.DecodeOp.Leaf
+public meta import ProverX64V3Clmul.Shim.DecodeOp.Flags
 
 /-!
 # `decode_op`'s `KECCAK` arm
 
-Three walks. From the arm (`.LBB20_2`) to `kFlags` (`.LBB20_26`): the placed byte `p` of the flag
+Four walks. From the arm (`.LBB20_2`) to `kFlags` (`.LBB20_26`): the placed byte `p` of the flag
 word, `0` or a power of two (R8's low byte whether it is nonzero, R9 the index of its bit shifted
-by `25`, `Regs136`), else an error. From `kFlags` to `kWords`: the flag test (`flagsOkBV`, by
-`bv_decide` on the walk's condition), the flag bits in R11, R15, RBX, RBP (`KP218`). From `kWords`:
-the ten offsets below `2 ^ 32`, then the op's stores.
+by `25`, `Regs136`), else an error. From `kFlags` to `kMid`: the flag bits in R11, R15, RBX, RBP and
+in RCX the word the flags give back, `recon` of the flag word (`KPM`). From `kMid` to `kWords`: the
+flag test, which holds exactly when `flagsOkBV` does (`KP218`), else an error. From `kWords`: the ten
+offsets below `2 ^ 32`, then the op's stores.
+
+Each walk condition is a function of a narrow value once its terms are rewritten: the placed byte
+(`zext_pByte`), or the rebuilt word, below `2 ^ 13` (`recon_lt`); `heavy_decide` checks it over
+every value of that.
 -/
 
 namespace ProverX64V3Clmul.Shim.DecodeOp
@@ -38,9 +45,19 @@ def Regs136 (x a b : BitVec 64) : Bool := R136 (pByte x) (a.setWidth 8) (b.setWi
 /-- Bit `i` of `x` as a byte. -/
 def bitByte (x : BitVec 64) (i : Nat) : BitVec 8 := if x.getLsbD i then 1 else 0
 
+/-- The word the flags of `x` give back: its bits `0` to `4`, and its placed byte from bit `5`. -/
+def recon (x : BitVec 64) : BitVec 64 := (x.setWidth 5).setWidth 64 ||| (pByte x).setWidth 64 <<< 5
+
 /-- At `kFlags`: RAX the flag word. -/
 def KP136 (m0 : MachineData) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
   g 21 = BitVec.ofNat 64 (w m0 11) ∧ Regs136 (g 21) (g 22) (g 23) = true
+
+/-- At `kMid`: R11, R15, RBX, RBP's low bytes the flag bits `1` to `4`, RCX `recon` of the flag
+word. -/
+def KPM (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  KP136 m0 g d ∧ (g 24).setWidth 8 = bitByte (g 21) 1 ∧ (g 25).setWidth 8 = bitByte (g 21) 2 ∧
+    (g 26).setWidth 8 = bitByte (g 21) 3 ∧ (g 27).setWidth 8 = bitByte (g 21) 4 ∧
+    g 28 = recon (g 21)
 
 /-- At `kWords`: the flag test passed, R11, R15, RBX, RBP's low bytes the flag bits `1` to `4`. -/
 def KP218 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -55,8 +72,30 @@ def bitReg (i : Nat) : Sym :=
     (.bin .and .W8 (.bin .merge .W8 (.un .trunc .W32 (.var 21))
       (.bin .shr .W8 (.un .trunc .W32 (.var 21)) (.lit i))) (.lit 1))
 
-/-- The edge from `kFlags` to `kWords`. -/
-def sigWords : List (Nat × Sym) := [(24, bitReg 1), (25, bitReg 2), (26, bitReg 3), (27, bitReg 4)]
+/-- The placed write's bit of the rebuilt word: `1 << (5 + (R9 >> 25))` if R8's low byte is
+nonzero, else `0` (`shlq %cl, %rdx; testb %r8b, %r8b; cmovneq %rdx, %rcx`). -/
+def placeSym : Sym :=
+  .ite (SBool.cmp .eq .W8 (.bin .and .W8 (.var 22) (.var 22)) (.lit 0)).not
+    (.bin .shl .W64 (.lit 1) (.bin .merge .W8 (.bin .shr .W32 (.un .trunc .W32 (.var 23)) (.lit 25))
+      (.bin .add .W8 (.lit 5) (.bin .shr .W32 (.un .trunc .W32 (.var 23)) (.lit 25)))))
+    (.lit 0)
+
+/-- RCX at `kMid`: the flag word rebuilt from the flag bits and the placed write's bit. -/
+def rcxSym : Sym :=
+  .bin .or .W64
+    (.bin .or .W64
+      (.un (.zext .W8) .W32
+        (.bin .merge .W8 (.un .trunc .W32 (bitReg 4)) (.bin .shl .W8 (.un .trunc .W32 (bitReg 4)) (.lit 4))))
+      (.un (.zext .W8) .W32 (.un .trunc .W32 (.bin .mul .W64 (bitReg 3) (.lit 8)))))
+    (.bin .or .W64
+      (.un (.zext .W8) .W32 (.un .trunc .W32 (.bin .mul .W64 (bitReg 2) (.lit 4))))
+      (.bin .or .W64
+        (.un (.zext .W8) .W32 (.un .trunc .W32 (.bin .add .W64 (bitReg 1) (bitReg 1))))
+        (.bin .or .W64 (.bin .and .W32 (.un .trunc .W32 (.var 21)) (.lit 1)) placeSym)))
+
+/-- The edge from `kFlags` to `kMid`. -/
+def sigMid : List (Nat × Sym) :=
+  [(24, bitReg 1), (25, bitReg 2), (26, bitReg 3), (27, bitReg 4), (28, rcxSym)]
 
 /-- The edge from the arm to `kFlags`, the placed byte `0`. -/
 def sigP0 : List (Nat × Sym) := [(21, .load 2 88 8), (22, .lit 0), (23, .lit 0)]
@@ -81,13 +120,6 @@ theorem pow2_regs : ∀ n < 256, (BitVec.ofNat 8 n) ≠ 0 →
       (BinOp.apply .shl .W32 (UnOp.apply .ctz .W64 ((BitVec.ofNat 8 n).setWidth 64))
         (BitVec.ofNat 64 25)).setWidth 32 == BitVec.ofNat 32 t <<< 25) = true := by
   heavy_decide
-
-set_option hygiene false in
-/-- A walk condition or register as a bit-vector term. -/
-local macro "bv_unfold" " at " h:ident : tactic => `(tactic|
-  set_option linter.unusedSimpArgs false in simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, UnOp.apply, low, ext, shiftCount_eq,
-    shiftMask, BitVec.replaceLow, BitVec.drop, Width.bits, ← BitVec.shiftLeft_eq',
-    ← BitVec.ushiftRight_eq'] at $h:ident)
 
 /-- The placed write's cell from the placed byte: the index of its bit. -/
 def placeB (p : BitVec 8) : Option (Fin 8) := (List.finRange 8).find? fun t ↦ p == 1#8 <<< t.val
@@ -122,6 +154,107 @@ theorem getLsbD_w {n : Nat} {i : Nat} (hi : i < 64) :
   rw [BitVec.getLsbD_ofNat]
   simp [hi]
 
+/-- `movzbl` of the flag word's low half shifted by `5`: the placed byte. -/
+theorem zext_pByte (x : BitVec 64) :
+    UnOp.apply (.zext .W8) .W32 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 x)
+      (BitVec.ofNat 64 5)) = (pByte x).setWidth 64 := by
+  simp only [UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits, pByte]
+  ext i hi
+  by_cases h : i < 8
+  · simp [h, show 5 + i < 64 by omega]
+  · simp [h]
+
+/-- `movb $1, %r8b`. -/
+theorem merge_one_low (r : BitVec 64) : (BinOp.apply .merge .W8 r (BitVec.ofNat 64 1)).setWidth 8 = 1 := by
+  simp only [BinOp.apply, low, Width.bits]
+  ext j hj
+  simp [hj]
+
+/-- The flag test's placed-byte clause. -/
+theorem pByte_ok {x : BitVec 64} (h : flagsOkBV x = true) :
+    (pByte x == 0 || pByte x &&& (pByte x - 1) == 0) = true := by
+  simp only [flagsOkBV, Bool.and_eq_true] at h
+  exact h.1.1.1.2
+
+theorem bitReg_low [Kraken.Labels] (env : Env) {i : Nat} (hi : i < 8) :
+    ((bitReg i).eval env).setWidth 8 = bitByte (env.vars 21) i := by
+  simp only [bitReg, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits]
+  generalize env.vars 21 = x
+  unfold bitByte
+  ext j hj
+  rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  cases h : x.getLsbD i <;> simp_all [mask31 (show i < 32 by omega), show i < 64 by omega]
+
+/-- `placeSym` as a function of R8 and R9. -/
+def placeV (a b : BitVec 64) : BitVec 64 :=
+  if (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 a a) (BitVec.ofNat 64 0)) = true then
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 1)
+      (BinOp.apply .merge .W8 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 b) (BitVec.ofNat 64 25))
+        (BinOp.apply .add .W8 (BitVec.ofNat 64 5)
+          (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 b) (BitVec.ofNat 64 25))))
+  else BitVec.ofNat 64 0
+
+theorem placeSym_eval [Kraken.Labels] (env : Env) :
+    placeSym.eval env = placeV (env.vars 22) (env.vars 23) := by
+  unfold placeSym placeV
+  rfl
+
+/-- `placeV` reads R8's low byte and R9's low half. -/
+theorem placeV_low (a b : BitVec 64) :
+    placeV a b = placeV ((a.setWidth 8).setWidth 64) ((b.setWidth 32).setWidth 64) := by
+  simp only [placeV, UnOp.apply, BinOp.apply, CmpOp.apply, low, ext, Width.bits]
+  simp [BitVec.setWidth_setWidth_of_le]
+
+/-- RCX at `kMid`: the flag word's bits `0` to `4` and the placed write's bit. -/
+theorem rcx_eval [Kraken.Labels] (env : Env) :
+    rcxSym.eval env = ((env.vars 21).setWidth 5).setWidth 64 ||| placeSym.eval env := by
+  simp only [rcxSym, bitReg, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask,
+    Width.bits, BitVec.setWidth_eq]
+  simp only [mul8, mul4, add_self_shl]
+  generalize env.vars 21 = x
+  generalize placeSym.eval env = c
+  ext i hi
+  by_cases h8 : i < 8
+  · rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 by omega) with
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  · simp [h8, show ¬i < 5 by omega, show i ≠ 0 by omega]
+
+/-- Given `Regs136`, RCX at `kMid` is `recon` of the flag word. -/
+theorem rcx_recon (x a b : BitVec 64) (hr : Regs136 x a b = true) :
+    (x.setWidth 5).setWidth 64 ||| placeV a b = recon x := by
+  unfold Regs136 R136 at hr
+  simp only [List.range, List.range.loop, List.any_cons, List.any_nil, Bool.or_false,
+    Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hr
+  rw [placeV_low, recon]
+  rcases hr with ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ |
+    ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ | ⟨⟨hp, ha⟩, hb⟩ <;>
+  · rw [ha, hb, hp]
+    exact congrArg _ (by decide)
+
+theorem recon_lt (x : BitVec 64) : (recon x).toNat < 8192 := by
+  have h : ∀ n < 2 ^ 5, ∀ m < 2 ^ 8,
+      ((BitVec.ofNat 5 n).setWidth 64 ||| (BitVec.ofNat 8 m).setWidth 64 <<< 5).toNat < 8192 := by
+    heavy_decide
+  exact forall_bv (P := fun u ↦ ∀ p : BitVec 8, (u.setWidth 64 ||| p.setWidth 64 <<< 5).toNat < 8192)
+    (fun n hn ↦ forall_bv (h n hn)) _ _
+
+/-- A flag word that passes the test is the word its flags give back. -/
+theorem recon_of_ok {x : BitVec 64} (h : flagsOkBV x = true) : recon x = x := by
+  have hx : x.toNat < 8192 := by
+    have h1 := h
+    simp only [flagsOkBV, Bool.and_eq_true] at h1
+    simpa [BitVec.ult] using h1.1.1.1.1
+  obtain ⟨n, hn, rfl⟩ := exists_ofNat hx
+  clear hx
+  revert h
+  revert hn
+  revert n
+  heavy_decide
+
+theorem cmpEq_of_ne {a b : BitVec 64} (h : a ≠ b) : CmpOp.apply .eq .W64 a b = false := by
+  simp [CmpOp.apply, low, Width.bits, h]
+
 /-- `KECCAK`'s byte `1`: `andb $1, %al`. -/
 def vOdd : Sym := .un .trunc .W8 (.bin .merge .W8 (.var 21) (.bin .and .W8 (.var 21) (.lit 1)))
 
@@ -136,32 +269,27 @@ def vModes : Sym :=
     (.bin .shl .W32 (.un (.zext .W8) .W32 (.var 22)) (.lit 16)) (.un (.zext .W8) .W32 (.var 26)))
     (.bin .shl .W32 (.un (.zext .W8) .W32 (.var 27)) (.lit 8))) (.var 23)
 
-set_option hygiene false in
-/-- A store's value as a bit-vector term. -/
-local macro "bv_unfold_goal" : tactic => `(tactic|
-  set_option linter.unusedSimpArgs false in simp only [Sym.eval, BinOp.apply, UnOp.apply, low,
-    ext, shiftCount_eq, shiftMask, BitVec.replaceLow, BitVec.drop, Width.bits, bitByte])
-
 theorem odd_byte [Kraken.Labels] (env : Env) :
     ((vOdd.eval env) >>> (8 * 0)).setWidth 8 = bitByte (env.vars 21) 0 := by
-  unfold vOdd
-  bv_unfold_goal
+  simp only [vOdd, Sym.eval, UnOp.apply, BinOp.apply, low, ext, Width.bits, Nat.mul_zero,
+    BitVec.ushiftRight_zero]
   generalize env.vars 21 = x
-  bv_decide
+  unfold bitByte
+  ext j hj
+  rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  cases h : x.getLsbD 0 <;> simp_all
 
 theorem outVal_bytes [Kraken.Labels] (env : Env)
     (h24 : (env.vars 24).setWidth 8 = bitByte (env.vars 21) 1)
     (h25 : (env.vars 25).setWidth 8 = bitByte (env.vars 21) 2) :
     ((vOutVal.eval env) >>> (8 * 0)).setWidth 8 = bitByte (env.vars 21) 1 ∧
       ((vOutVal.eval env) >>> (8 * 1)).setWidth 8 = bitByte (env.vars 21) 2 := by
-  unfold vOutVal
-  revert h24 h25
-  bv_unfold_goal
-  generalize env.vars 21 = x
-  generalize env.vars 24 = a
-  generalize env.vars 25 = b
-  intro h24 h25
-  exact ⟨by bv_decide, by bv_decide⟩
+  rw [← h24, ← h25]
+  simp only [vOutVal, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits]
+  constructor <;> ext j hj <;>
+  rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- The placed bytes `6`, `7` from R8's low byte and R9's low half. -/
 theorem place_bytes : ∀ (p a : BitVec 8) (b : BitVec 32), R136 p a b = true →
@@ -175,6 +303,31 @@ theorem place_bytes : ∀ (p a : BitVec 8) (b : BitVec 32), R136 p a b = true �
     ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩
   all_goals decide
 
+/-- R9's low half has no bit below `16`. -/
+theorem r9_low : ∀ (p a : BitVec 8) (b : BitVec 32), R136 p a b = true →
+    ∀ j < 16, b.getLsbD j = false := by
+  intro p a b hr
+  unfold R136 at hr
+  simp only [List.range, List.range.loop, List.any_cons, List.any_nil, Bool.or_false,
+    Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hr
+  rcases hr with ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ |
+    ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩
+  all_goals decide
+
+/-- `vModes`' bytes, R9's bits below `16` clear. -/
+theorem modes_eval [Kraken.Labels] (env : Env)
+    (hb : ∀ j (hj : j < 16), (env.vars 23)[j]'(by omega) = false) :
+    ((vModes.eval env) >>> (8 * 0)).setWidth 8 = (env.vars 26).setWidth 8 ∧
+      ((vModes.eval env) >>> (8 * 1)).setWidth 8 = (env.vars 27).setWidth 8 ∧
+      ((vModes.eval env) >>> (8 * 2)).setWidth 8 =
+        (env.vars 22).setWidth 8 ||| (((env.vars 23).setWidth 32) >>> 16).setWidth 8 ∧
+      ((vModes.eval env) >>> (8 * 3)).setWidth 8 = (((env.vars 23).setWidth 32) >>> 24).setWidth 8 := by
+  simp only [vModes, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits]
+  generalize env.vars 23 = b at hb ⊢
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> ext j hj <;>
+  rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [hb]
+
 theorem modes_bytes [Kraken.Labels] (env : Env)
     (hr : Regs136 (env.vars 21) (env.vars 22) (env.vars 23) = true)
     (h26 : (env.vars 26).setWidth 8 = bitByte (env.vars 21) 3)
@@ -186,28 +339,15 @@ theorem modes_bytes [Kraken.Labels] (env : Env)
       ∀ c, placeB (pByte (env.vars 21)) = some c →
         (((vModes.eval env) >>> (8 * 3)).setWidth 8).toNat = 2 * c.val := by
   obtain ⟨h6, h7⟩ := place_bytes _ _ _ hr
-  have hb0 : (env.vars 23).setWidth 8 = 0 ∧ ((env.vars 23) >>> 8).setWidth 8 = 0 := by
-    unfold Regs136 R136 at hr
-    simp only [List.range, List.range.loop, List.any_cons, List.any_nil, Bool.or_false] at hr
-    generalize env.vars 21 = x at hr
-    generalize env.vars 22 = a at hr
-    generalize env.vars 23 = b at hr ⊢
-    exact ⟨by bv_decide, by bv_decide⟩
-  unfold vModes
-  revert h26 h27 h6 h7 hb0
-  bv_unfold_goal
-  generalize env.vars 21 = x
-  generalize env.vars 22 = a
-  generalize env.vars 23 = b
-  generalize env.vars 26 = e
-  generalize env.vars 27 = f
-  intro h26 h27 h6 h7 hb0
-  obtain ⟨hb0, hb1⟩ := hb0
-  refine ⟨by bv_decide, by bv_decide, ?_, fun c hc ↦ ?_⟩
-  · rw [← h6]
-    exact congrArg _ (by bv_decide)
-  · rw [← h7 c hc]
-    exact congrArg _ (by bv_decide)
+  have hb : ∀ j (hj : j < 16), (env.vars 23)[j]'(by omega) = false := fun j hj ↦ by
+    have := r9_low _ _ _ hr j hj
+    simpa [show j < 32 by omega, show j < 64 by omega] using this
+  obtain ⟨e0, e1, e2, e3⟩ := modes_eval env hb
+  refine ⟨e0.trans h26, e1.trans h27, ?_, fun c hc ↦ ?_⟩
+  · rw [e2]
+    exact h6
+  · rw [e3]
+    exact h7 c hc
 
 variable [Host] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {s : MachineState}
@@ -226,8 +366,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
   · -- The placed byte `0`.
     have h1 := hc.1
     beta_reduce at h1
-    bv_unfold at h1
-    rw [hl] at h1
+    simp only [SBool.eval, Sym.eval, hl, zext_pByte] at h1
     have hpc' : s1.pc = Host.addrOf (k + kFlags.i) := hpc
     have hcv : ((arm 102).dirty ++ [(0, 0, frameSize)]).all
         (covered sigP0 [] (arm 102) kFlags) = true := by heavy_decide
@@ -238,23 +377,26 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     show Regs136 (((arm 102).envAt k g s.data).load 2 88 8) (BitVec.ofNat 64 0)
       (BitVec.ofNat 64 0) = true
     rw [hl]
-    generalize BitVec.ofNat 64 (w m0 11) = x at h1 ⊢
-    unfold Regs136 R136 pByte
-    simp only [List.range, List.range.loop, List.any_cons, List.any_nil]
-    clear hm hpc hc hA hp hpc' hcv KF
-    bv_decide
+    unfold Regs136
+    generalize pByte (BitVec.ofNat 64 (w m0 11)) = p at h1 ⊢
+    revert h1
+    revert p
+    refine forall_bv ?_
+    heavy_decide
   · -- The placed byte not a power of two: an error.
     have h1 := hc.1
     have h2 := hc.2.1
     beta_reduce at h1 h2
-    bv_unfold at h1
-    bv_unfold at h2
-    rw [hl] at h1 h2
+    simp only [SBool.eval, Sym.eval, hl, zext_pByte] at h1 h2
     have hbad : flagsOkBV (BitVec.ofNat 64 (w m0 11)) = false := by
-      generalize BitVec.ofNat 64 (w m0 11) = x at h1 h2 ⊢
-      unfold flagsOkBV pByte
-      clear hm hpc hc hA hp KF
-      bv_decide
+      cases hf : flagsOkBV (BitVec.ofNat 64 (w m0 11))
+      · rfl
+      have hq := pByte_ok hf
+      generalize pByte (BitVec.ofNat 64 (w m0 11)) = p at h1 h2 hq
+      revert h1 h2 hq
+      revert p
+      refine forall_bv ?_
+      heavy_decide
     exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
       (err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
         (decodeOp_keccak_bad _ h0 hw11 (.inl (decodeFlags_bad hw11 hbad)))))
@@ -262,9 +404,7 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     have h1 := hc.1
     have h2 := hc.2.1
     beta_reduce at h1 h2
-    bv_unfold at h1
-    bv_unfold at h2
-    rw [hl] at h1 h2
+    simp only [SBool.eval, Sym.eval, hl, zext_pByte] at h1 h2
     have hpc' : s1.pc = Host.addrOf (k + kFlags.i) := hpc
     have hcv : ((arm 102).dirty ++ [(0, 0, frameSize)]).all
         (covered sigP1 [] (arm 102) kFlags) = true := by heavy_decide
@@ -281,54 +421,71 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     rw [hl]
     generalize BitVec.ofNat 64 (w m0 11) = x at h1 h2 ⊢
     generalize ((arm 102).envAt k g s.data).regs .r8 = r8
-    have hz : UnOp.apply (.zext .W8) .W32 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 x)
-        (BitVec.ofNat 64 5)) = (pByte x).setWidth 64 := by
-      simp only [UnOp.apply, BinOp.apply, low, ext, shiftCount_eq, shiftMask, Width.bits, pByte]
-      bv_decide
-    have hp0 : pByte x ≠ 0 := by
-      unfold pByte
-      clear hm hpc hc hA hp hpc' hcv KF hz
-      bv_decide
-    have hpw : pByte x &&& (pByte x - 1) = 0 := by
-      unfold pByte
-      clear hm hpc hc hA hp hpc' hcv KF hz
-      bv_decide
-    have hr8 : (BinOp.apply .merge .W8 r8 (BitVec.ofNat 64 1)).setWidth 8 = 1 := by
-      simp only [BinOp.apply, low, BitVec.replaceLow, BitVec.drop, Width.bits]
-      bv_decide
-    have hpow := pow2_regs (pByte x).toNat (pByte x).isLt (by simpa using hp0) (by simpa using hpw)
+    have hpw : pByte x ≠ 0 ∧ pByte x &&& (pByte x - 1) = 0 := by
+      generalize pByte x = p at h1 h2
+      revert h1 h2
+      revert p
+      refine forall_bv ?_
+      heavy_decide
+    have hpow := pow2_regs (pByte x).toNat (pByte x).isLt (by simpa using hpw.1)
+      (by simpa using hpw.2)
     have e : BitVec.ofNat 8 (pByte x).toNat = pByte x := by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     rw [e] at hpow
     unfold Regs136 R136
-    rw [hz, hr8]
+    rw [zext_pByte, merge_one_low]
     simp only [beq_self_eq_true, Bool.and_true, hpow, Bool.or_true]
 
-/-- **`kFlags` to `kWords`**: the flag test, else an error. -/
-theorem flags_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
-    (KW : ∀ g s, At2 k m0 frameSize NoOut NoH kWords (KP218 m0) g s →
+/-- **`kFlags` to `kMid`**: the flag bits and the rebuilt word. -/
+theorem flags_final (hp : Placed code k)
+    (KM : ∀ g s, At2 k m0 frameSize NoOut NoH kMid (KPM m0) g s →
       Eventually (step1 Host.exe) (Final m0) s)
     (hA : At2 k m0 frameSize NoOut NoH kFlags (KP136 m0) g s) :
     Eventually (step1 Host.exe) (Final m0) s := by
   obtain ⟨h21, hr⟩ := hA.p
-  have hw11 := w_lt m0 11
   have hv : ∀ j, (kFlags.envAt k g s.data).vars j = g j := fun _ ↦ rfl
-  refine At2.walk hp hA wFlags ⟨trivial, trivial, trivial⟩
+  refine At2.walk hp hA wFlags ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  have hpc' : s1.pc = Host.addrOf (k + kMid.i) := hpc
+  have hcv : (kFlags.dirty ++ [(0, 0, frameSize)]).all
+      (covered sigMid [] kFlags kMid) = true := by heavy_decide
+  have h28 : rcxSym.eval (kFlags.envAt k g s.data) = recon (g 21) := by
+    rw [rcx_eval, placeSym_eval]
+    simp only [hv]
+    exact rcx_recon _ _ _ hr
+  exact KM _ _ (At2.next (B := kMid) hA hm hpc' (σ := sigMid) (p := 4)
+    (lim := [(0, 0, frameSize)]) (by heavy_decide) (fresh2_none (Nat.le_refl _))
+    (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
+    (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h)
+    ⟨⟨h21, hr⟩, bitReg_low _ (by decide), bitReg_low _ (by decide), bitReg_low _ (by decide),
+      bitReg_low _ (by decide), h28⟩)
+
+/-- **`kMid` to `kWords`**: the flag test, else an error. The test reads RCX, `recon` of the flag
+word, below `2 ^ 13`, and compares it with RAX, the flag word. -/
+theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
+    (KW : ∀ g s, At2 k m0 frameSize NoOut NoH kWords (KP218 m0) g s →
+      Eventually (step1 Host.exe) (Final m0) s)
+    (hA : At2 k m0 frameSize NoOut NoH kMid (KPM m0) g s) :
+    Eventually (step1 Host.exe) (Final m0) s := by
+  obtain ⟨⟨h21, hr⟩, h24, h25, h26, h27, h28⟩ := hA.p
+  have hw11 := w_lt m0 11
+  have hv : ∀ j, (kMid.envAt k g s.data).vars j = g j := fun _ ↦ rfl
+  refine At2.walk hp hA wMid ⟨trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- The test failing: an error.
     have h1 := hc.1
     beta_reduce at h1
-    bv_unfold at h1
-    simp only [hv] at h1
     have hbad : flagsOkBV (g 21) = false := by
-      unfold Regs136 R136 pByte at hr
-      unfold flagsOkBV pByte
-      simp only [List.range, List.range.loop, List.any_cons, List.any_nil] at hr
-      clear hm hpc hc hA hp KW h21 hv
-      generalize g 21 = x at h1 hr ⊢
-      generalize g 22 = a at h1 hr ⊢
-      generalize g 23 = b at h1 hr ⊢
-      bv_decide
+      cases hf : flagsOkBV (g 21)
+      · rfl
+      have hx := recon_of_ok hf
+      simp only [SBool.eval, Sym.eval, hv, h28, hx] at h1
+      obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
+      rw [e] at h1 hf
+      clear e hx
+      revert hf h1
+      revert hn
+      revert n
+      heavy_decide
     rw [h21] at hbad
     exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
       (err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
@@ -336,35 +493,34 @@ theorem flags_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
   · -- The test passing: to `kWords`.
     have h1 := hc.1
     beta_reduce at h1
-    bv_unfold at h1
-    simp only [hv] at h1
     have hok : flagsOkBV (g 21) = true := by
-      unfold Regs136 R136 pByte at hr
-      unfold flagsOkBV pByte
-      simp only [List.range, List.range.loop, List.any_cons, List.any_nil] at hr
-      clear hm hpc hc hA hp KW h21 hv
-      generalize g 21 = x at h1 hr ⊢
-      generalize g 22 = a at h1 hr ⊢
-      generalize g 23 = b at h1 hr ⊢
-      bv_decide
+      by_cases hx : recon (g 21) = g 21
+      · simp only [SBool.eval, Sym.eval, hv, h28, hx] at h1
+        obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
+        rw [e] at h1 ⊢
+        clear e hx
+        revert h1
+        revert hn
+        revert n
+        heavy_decide
+      · exfalso
+        have hlt := recon_lt (g 21)
+        simp only [SBool.eval, Sym.eval, hv, h28, cmpEq_of_ne hx] at h1
+        generalize recon (g 21) = r at h1 hlt
+        obtain ⟨n, hn, e⟩ := exists_ofNat hlt
+        rw [e] at h1
+        clear e
+        revert h1
+        revert hn
+        revert n
+        heavy_decide
     have hpc' : s1.pc = Host.addrOf (k + kWords.i) := hpc
-    have hcv : (kFlags.dirty ++ [(0, 0, frameSize)]).all
-        (covered sigWords [] kFlags kWords) = true := by heavy_decide
-    have hbit : ∀ i, i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 →
-        ((bitReg i).eval (kFlags.envAt k g s.data)).setWidth 8 = bitByte (g 21) i := by
-      clear hm hpc hc hA hp KW h21 hpc' hcv h1 hr hok
-      rintro i (rfl | rfl | rfl | rfl) <;>
-      · unfold bitReg bitByte
-        simp only [Sym.eval, hv, BinOp.apply, UnOp.apply, low, ext, shiftCount_eq, shiftMask,
-          BitVec.replaceLow, BitVec.drop, Width.bits]
-        generalize g 21 = x
-        bv_decide
-    exact KW _ _ (At2.next (B := kWords) hA hm hpc' (σ := sigWords) (p := 4)
+    have hcv : (kMid.dirty ++ [(0, 0, frameSize)]).all
+        (covered [] [] kMid kWords) = true := by heavy_decide
+    exact KW _ _ (At2.next (B := kWords) hA hm hpc' (σ := []) (p := 4)
       (lim := [(0, 0, frameSize)]) (by heavy_decide) (fresh2_none (Nat.le_refl _))
       (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
-      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h)
-      ⟨⟨h21, hr⟩, hok, hbit 1 (by decide), hbit 2 (by decide), hbit 3 (by decide),
-        hbit 4 (by decide)⟩)
+      (covered_cov (fun _ _ ↦ rfl) hcv fun _ h ↦ h) ⟨⟨h21, hr⟩, hok, h24, h25, h26, h27⟩)
 
 /-- **`kWords` to the end**: the ten offsets below `2 ^ 32`, then the op. -/
 theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
@@ -491,7 +647,8 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
 theorem keccak_all (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) :
     Eventually (step1 Host.exe) (Final m0) s :=
-  keccak_final hp h h0 (fun _ _ hB ↦ flags_final hp h h0 (fun _ _ hC ↦ words_final hp h h0 hC) hB) hA
+  keccak_final hp h h0 (fun _ _ hB ↦ flags_final hp
+    (fun _ _ hC ↦ mid_final hp h h0 (fun _ _ hD ↦ words_final hp h h0 hD) hC) hB) hA
 
 end
 
