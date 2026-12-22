@@ -73,6 +73,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmBusBalanceCallees",
   "ProverAsmRuntimeX64",
+  "ProverAsmBusFlush",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
   "ProverAsmMerkleCompleteX64",
@@ -257,6 +258,13 @@ globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 name = "ProverAsmBusBalanceCallees"
 roots = []
 globs = ["ProverAsm.Bus.X64.BalanceCallees.+"]
+
+# `gkr::vertical::Message::flush`'s machine code against its contract (`ProverAsm/Bus/X64/Flush*`): its blocks on
+# Kraken's semantics, joined in `flush_spec`.
+[[lean_lib]]
+name = "ProverAsmBusFlush"
+roots = []
+globs = ["ProverAsm.Bus.X64.Flush.+"]
 
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
