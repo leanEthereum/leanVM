@@ -307,7 +307,7 @@ globs = ["ProverAsm.Layout.X64.Build.+"]
 [[lean_lib]]
 name = "ProverAsmLayoutFillJob"
 roots = []
-globs = ["ProverAsm.Layout.FillJob.+"]
+globs = ["ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.Jobs.WordsEff"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
