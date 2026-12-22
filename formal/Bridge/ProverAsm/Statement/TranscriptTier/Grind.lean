@@ -194,7 +194,7 @@ the runtime's memory and its GOT slots, its workers' parker words apart from it 
 statics not wrapping around, the scratches apart from the stack, the tables, the state and its
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at `tlsIndex`,
 not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff` clear
-and none of the bytes the pool's readiness reads (`PoolReads`), and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart
+and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable, and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart
 from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
 on the calling thread and never reads the pool: `PoolAt` only carries through to the return. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
@@ -211,6 +211,7 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     WordAt m.dmem (tb + dtpoff) 1 0 ∧ ¬ PoolReads p wp T cell sc.tbs sc.off m.dmem (tb + dtpoff) ∧
+    GotApart (tb + dtpoff) 1 ∧ ¬ InRange (addrOf grindVtableLabel) 48 (tb + dtpoff) ∧
     (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T) ∧
     (∀ i < 48, ¬ PoolMem p wp T m.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
