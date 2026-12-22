@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Field.Clmul.Exec
 public import NativeRustcVmArm.Field.Leaf
 public import NativeRustcVmArm.Field.LinSound
 public import NativeRustcVmArm.Field.RustSym
+public meta import NativeRustcVmArm.Field.Lin
 public meta import NativeRustcVmArm.Field.RustSym
 
 /-! # The out-of-line carry-less product on AArch64 -/

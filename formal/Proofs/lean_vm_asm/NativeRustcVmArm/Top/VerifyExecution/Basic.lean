@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Spec.Top
 public import NativeRustcVmArm.Rodata.Keccak
 public import NativeRustcVmArm.Top.VerifyExecution.Exec
 public import NativeRustcVm.RodataLemmas
+public meta import NativeRustcVmArm.Top.VerifyExecution.Exec
 
 /-!
 # `verify_execution`: where things are

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Layout.Rep
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVm.Layout.Rep
 
 /-!
 # The layout's representations, kept and extended

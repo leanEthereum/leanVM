@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Field.EqKernelScaled.Inner
+public meta import NativeRustcVmArm.Spec.Scaled
 
 /-!
 # `eq_kernel_scaled` on AArch64: the steps a level is made of

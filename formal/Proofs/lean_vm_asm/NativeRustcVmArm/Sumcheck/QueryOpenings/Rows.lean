@@ -6,6 +6,7 @@ import NativeRustcVmArm.Sumcheck.RowsLeaf.Base
 import NativeRustcVm.Transcript.Bytes
 import NativeRustcVm.Transcript.Update
 import NativeVm.Equiv.Opening
+public meta import NativeRustcVmArm.Transcript.FrameRun
 
 /-! Read all opened rows as one token from the proof's back cursor, then build their descriptor. -/
 

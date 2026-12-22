@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Field.EqKernelScaled.Basic
+public meta import NativeRustcVmX64.Spec.Scaled
 
 /-! The cubic equality-kernel loop: fill the scalar table once, then replace each low
 weight and append its product to the high half. -/

@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Top.Seed.Exec
 public import NativeRustcVmX64.Top.Basic
 public import NativeRustcVmX64.Got
 public import Bridge.NativeRustcVmX64.Code.Vm.Seed.Names
+public meta import NativeRustcVmX64.Spec.Top
+public meta import NativeRustcVmX64.Top.Seed.Exec
 
 /-!
 # `seed` on x86-64

@@ -6,6 +6,7 @@ public import NativeRustcVmX64.Transcript.Arith
 public import NativeVm.Equiv.Transcript
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadCommitment.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadDigest.Names
+public meta import NativeRustcVmX64.Transcript.ReadCommitment.Exec
 
 /-! The digest reader observes the four words. This caller registers the digest with its shape. -/
 

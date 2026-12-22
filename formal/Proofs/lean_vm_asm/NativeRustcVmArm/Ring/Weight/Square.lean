@@ -2,6 +2,7 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Ring.Weight.Step
+public meta import NativeRustcVmArm.Ring.Weight.Basic
 
 /-! Both nonempty coefficient loops square the powers in place, using the same scratch slot. -/
 

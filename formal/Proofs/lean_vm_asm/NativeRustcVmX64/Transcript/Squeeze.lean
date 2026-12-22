@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Transcript.Squeeze.Exec
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWDuplex.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
+public meta import NativeRustcVmX64.Transcript.Squeeze.Exec
 
 namespace NativeRustcVmX64.Transcript.Squeeze
 

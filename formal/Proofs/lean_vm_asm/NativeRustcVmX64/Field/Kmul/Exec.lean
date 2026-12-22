@@ -7,6 +7,7 @@ public import NativeRustcVmX64.Field.Frame
 public meta import NativeRustcVmX64.Field.Frame
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul
 public meta import Bridge.NativeRustcVmX64.Code.Vm.Kmul
+public meta import NativeRustcVmX64.Field.RustSym
 
 /-!
 # `kmul`'s block, run by the symbolic executor in parts (x86-64)

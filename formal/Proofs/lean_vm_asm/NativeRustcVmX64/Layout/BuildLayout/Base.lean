@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Layout.BuildLayout.Exec
 public import NativeRustcVmX64.Layout.BuildLayout.Model
 public import NativeRustcVmX64.Arrays.Common
 public import Bridge.NativeRustcVmX64.Code.Vm.BitLength.Names
+public meta import NativeRustcVmX64.Layout.BuildLayout.Exec
+public meta import NativeRustcVmX64.Spec.Layout
 
 /-!
 # `build_layout` on x86-64: the body, words, conditions, the epilogue

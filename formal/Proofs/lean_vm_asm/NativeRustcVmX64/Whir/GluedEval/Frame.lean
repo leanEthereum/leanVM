@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Whir.GluedEval.Exec
 public import NativeRustcVmX64.Whir.SubspaceAtTable.Leaf
+public meta import NativeRustcVmX64.Whir.GluedEval.Exec
 
 namespace NativeRustcVmX64.Whir.GluedEval
 

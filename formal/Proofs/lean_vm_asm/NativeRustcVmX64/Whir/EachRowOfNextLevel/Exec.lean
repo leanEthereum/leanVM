@@ -9,6 +9,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.EachRowOfNextLevel
 public meta import NativeRustcVmX64.Sumcheck.Common
+public meta import NativeRustcVmX64.Whir.Common
 
 /-! Symbolic blocks for the v8 continuing WHIR row worker. The frame starts at
 its callees' return-address slot; the body's RSP is at offset eight. -/

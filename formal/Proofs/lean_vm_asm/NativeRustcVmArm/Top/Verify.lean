@@ -9,6 +9,8 @@ public import NativeRustcVm.Arrays.ReadLemmas
 public import Bridge.NativeRustcVmArm.Code.Vm.Verify.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyExecution.Names
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVmArm.Spec.Top
+public meta import NativeRustcVmArm.Spec.Transcript
 
 /-!
 # `verify` on AArch64

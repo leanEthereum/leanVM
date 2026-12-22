@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.InducedWeight
 public meta import Bridge.NativeRustcVmArm.Code.Vm.InducedWeight
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-! Symbolic blocks of the cubic induced weight. The frame is 1296 bytes. The table and
 query/point arguments occupy the bottom 576 bytes, then the table-or-`What` buffer; the

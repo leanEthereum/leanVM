@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.ProgramBlockValue
 public meta import Bridge.NativeRustcVmArm.Code.Vm.ProgramBlockValue
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-!
 # `block_value`'s blocks, run by the symbolic executor (AArch64)

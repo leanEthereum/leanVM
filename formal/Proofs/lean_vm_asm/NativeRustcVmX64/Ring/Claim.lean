@@ -7,6 +7,8 @@ public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.RingClaimWeight.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.RingWeight.Names
+public meta import NativeRustcVmX64.Ring.Claim.Exec
+public meta import NativeRustcVmX64.Spec.Ring
 
 /-!
 # `ring_claim_weight` on x86-64

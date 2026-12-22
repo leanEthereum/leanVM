@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Spec.Whir
 public import NativeRustcVmArm.Sumcheck.Common
 public import NativeRustcVm.Whir.Sample
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVm.Transcript.Rep
 
 /-!
 # Calls from a frame holding a `TState`

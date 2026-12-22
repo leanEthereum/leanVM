@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.BlockForm.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.BlockForm
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.Bus.Facts
 
 /-!
 # `block_form`'s blocks, run by the symbolic executor (x86-64)

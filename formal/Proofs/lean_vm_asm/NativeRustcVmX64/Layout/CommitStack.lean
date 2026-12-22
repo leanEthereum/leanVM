@@ -7,6 +7,8 @@ public import NativeVm.Model.Stack
 public import Bridge.NativeRustcVmX64.Code.Vm.CommitStack.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Ladder.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadCommitment.Names
+public meta import NativeRustcVm.Layout.Values
+public meta import NativeRustcVmX64.Layout.CommitStack.Exec
 
 /-!
 # `commit_stack` on x86-64

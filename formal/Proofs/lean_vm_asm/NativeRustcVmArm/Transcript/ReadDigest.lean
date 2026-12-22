@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVmArm.Transcript.NextScalar
 public import NativeRustcVmArm.Transcript.ReadDigest.Exec
 public import NativeVm.Equiv.Transcript
+public meta import NativeRustcVmArm.Transcript.ReadDigest.Exec
 
 namespace NativeRustcVmArm.Transcript.ReadDigest
 

@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.SubspaceAtTable
 public meta import Bridge.NativeRustcVmArm.Code.Vm.SubspaceAtTable
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-!
 # `subspace_at_table`'s blocks, run by the symbolic executor

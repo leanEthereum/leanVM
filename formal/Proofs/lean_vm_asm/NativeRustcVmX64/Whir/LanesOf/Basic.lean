@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Whir.LanesOf.Exec
 public import NativeRustcVmX64.Whir.MathFrame
+public meta import NativeRustcVmX64.Whir.LanesOf.Exec
 
 namespace NativeRustcVmX64.Whir.LanesOf
 

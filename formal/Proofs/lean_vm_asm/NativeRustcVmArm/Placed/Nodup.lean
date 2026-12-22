@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Placed.Basic
 public import Bridge.NativeRustcVmArm.Code.Vm
 public meta import Bridge.Elf.ElfWitness
+public meta import Bridge.NativeRustcVmArm.Code.Vm
 
 /-!
 # The labels of `leanvm_verify`'s program are distinct

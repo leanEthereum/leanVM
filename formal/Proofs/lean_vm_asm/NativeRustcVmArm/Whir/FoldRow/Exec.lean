@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.FoldRow
 public meta import Bridge.NativeRustcVmArm.Code.Vm.FoldRow
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 namespace NativeRustcVmArm.Whir.FoldRow
 

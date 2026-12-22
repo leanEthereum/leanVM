@@ -12,6 +12,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance
 public meta import NativeRustcVmX64.Sumcheck.Common
+public meta import NativeRustcVmX64.Bus.Facts
 
 /-!
 # Layouts, challenges, and GKR entry in `verify_bus_balance`

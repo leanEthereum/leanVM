@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Whir.FoldRow.Exec
 public import NativeRustcVm.Whir.MathFold
 public import NativeRustcVmX64.Arrays.Common
+public meta import NativeRustcVmX64.Whir.FoldRow.Exec
 
 namespace NativeRustcVmX64.Whir.FoldRow
 

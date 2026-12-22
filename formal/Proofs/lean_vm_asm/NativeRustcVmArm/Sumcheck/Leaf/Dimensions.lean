@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Sumcheck.Leaf.DimensionsExec
 public import NativeRustcVmArm.Sumcheck.Leaf.Input
 public import NativeRustcVmArm.Sumcheck.Leaf.Entry
 public import NativeRustcVmArm.Sumcheck.RowsLeaf
+public meta import NativeRustcVmArm.Sumcheck.Leaf.DimensionsExec
 
 /-! Read the selected row's shape; the checks for a missing row do not fire on `RowsAt`. -/
 

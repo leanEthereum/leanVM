@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.KeccakGkr.VerifyLayer.Model
 public import NativeRustcVmArm.Bus.GkrModel
+public meta import NativeVm.Model.KeccakGkr
 
 /-! Model lemmas for the unrolled `verify_layer` calls. -/
 

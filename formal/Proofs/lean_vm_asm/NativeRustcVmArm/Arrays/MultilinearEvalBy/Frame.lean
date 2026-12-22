@@ -3,6 +3,8 @@ module
 public import NativeRustcVmArm.Arrays.Common
 public import NativeRustcVmArm.Whir.MathFrame
 public import NativeRustcVm.Arrays.Mle
+public meta import NativeRustcVmArm.Spec.Field
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-! The cubic evaluator's frame and its five unrolled pending slots. -/
 

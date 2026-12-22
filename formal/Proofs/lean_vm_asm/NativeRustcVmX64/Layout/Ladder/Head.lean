@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Layout.Ladder.Exec
 public import NativeRustcVmX64.Layout.Ladder.Table
 public import Bridge.NativeRustcVmX64.Code.Vm.Ladder.Names
+public meta import NativeRustcVmX64.Layout.Ladder.Exec
 
 /-!
 # `ladder`'s window and level count (`b0` to `b8`, x86-64)

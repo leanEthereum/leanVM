@@ -6,6 +6,8 @@ public import NativeVm.Model.Stack
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadOod.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
+public meta import NativeRustcVmX64.Layout.ReadOod.Exec
+public meta import NativeRustcVmX64.Spec.Layout
 
 /-!
 # `read_ood` on x86-64

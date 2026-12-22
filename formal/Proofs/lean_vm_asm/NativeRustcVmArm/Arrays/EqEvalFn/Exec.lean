@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
 public meta import Bridge.NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-! Symbolic blocks for `eq_eval_fn` on AArch64: three limbs at frame offsets 8, 32, and 72
 hold the accumulator, its copy for `EW::mul`, and the current factor. -/

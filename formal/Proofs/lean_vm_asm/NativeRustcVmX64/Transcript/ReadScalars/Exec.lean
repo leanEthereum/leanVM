@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalars
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalars
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.Transcript.ReadScalars.Count
 
 /-!
 # `TState::read_scalars`' blocks, run by the symbolic executor (x86-64)

@@ -3,6 +3,8 @@ module
 public import Bridge.Elf.Arm.Spec.Mem
 public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Ring.Weight.Step
+public meta import NativeRustcVmArm.Ring.Frame
+public meta import NativeRustcVmArm.Ring.Weight.Basic
 
 /-! `ring_weight` saves its arguments, initializes the power buffer, and branches on `|r|`. -/
 

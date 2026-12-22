@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Sumcheck.InsD.Arith
 public import NativeRustcVm.Transcript.InsD
 public import NativeRustcVmX64.Spec.Sumcheck
+public meta import NativeRustcVmX64.Sumcheck.InsD.Exec
 
 /-!
 # `ins_d` on x86-64

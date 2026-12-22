@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.LanesOf
 public meta import Bridge.NativeRustcVmArm.Code.Vm.LanesOf
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-! Symbolic blocks for the cubic row decoder. -/
 

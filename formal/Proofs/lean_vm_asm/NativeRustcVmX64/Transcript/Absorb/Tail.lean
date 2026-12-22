@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Transcript.Absorb.Exec
+public meta import NativeRustcVmX64.Transcript.Absorb.Exec
 
 /-!
 # `SpongeW::absorb`'s push and epilogue (x86-64)

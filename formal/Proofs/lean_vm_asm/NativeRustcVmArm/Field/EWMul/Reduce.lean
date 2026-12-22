@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Field.EWMul.Exec
 public import NativeRustcVmArm.Field.EWMem
 public import NativeRustcVmArm.Field.RustSym
 public import NativeRustcVm.Field.EW
+public meta import NativeRustcVmArm.Field.RustSym
 
 /-! # Folding and reducing the six carry-less products -/
 

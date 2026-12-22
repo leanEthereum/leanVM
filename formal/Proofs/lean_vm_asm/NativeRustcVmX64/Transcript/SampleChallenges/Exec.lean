@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.Transcript.ReadScalars.Count
 
 /-!
 # `TState::sample_challenges`'s blocks, run by the symbolic executor (x86-64)

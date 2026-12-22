@@ -6,6 +6,7 @@ public import NativeVm.Equiv.Transcript
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWAbsorb.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateNextScalar.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
+public meta import NativeRustcVmX64.Transcript.ReadScalar.Exec
 
 /-!
 # `TState::read_scalar` on x86-64

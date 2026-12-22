@@ -5,6 +5,7 @@ public import NativeRustcVmX64.Sumcheck.Common
 public import NativeRustcVm.Sumcheck.RoundPoly
 public import NativeRustcVm.Arrays.ReadLemmas
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVm.Transcript.Rep
 
 /-!
 # The sumcheck loop on x86-64: what its three instances share

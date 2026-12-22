@@ -5,6 +5,7 @@ public import NativeRustcVmX64.Ring.Psi.Frame
 public import Bridge.NativeRustcVmX64.Code.Vm.RingPsi
 public meta import Bridge.NativeRustcVmX64.Code.Vm.RingPsi
 public meta import Elf.X64.Sym.Tactic
+public meta import NativeRustcVmX64.Transcript.Frame
 
 namespace NativeRustcVmX64.Ring.Psi
 

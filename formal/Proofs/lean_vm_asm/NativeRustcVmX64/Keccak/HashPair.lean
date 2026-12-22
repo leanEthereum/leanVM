@@ -5,6 +5,7 @@ public import NativeRustcVmX64.Keccak.Common
 public import NativeRustcVm.MemLemmas
 public import Bridge.NativeRustcVmX64.Code.Vm.HashPair.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Keccak256WordsOfHashWords.Names
+public meta import NativeRustcVmX64.Keccak.HashPair.Blocks
 
 /-!
 # `hash_pair` meets its contract (x86-64)

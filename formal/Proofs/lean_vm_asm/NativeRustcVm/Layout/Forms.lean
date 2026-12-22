@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Layout.Values
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVm.Rodata
 
 /-!
 # The forms of `data.rs` in memory

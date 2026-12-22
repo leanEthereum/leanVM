@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Sumcheck.QueryOpenings.Exec
 public import NativeRustcVmX64.Sumcheck.QueryOpenings.Model
 public import NativeRustcVmX64.Sumcheck.Ctx
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmX64.Spec.Sumcheck
 
 /-!
 # `TState::query_openings`: the frame, the layout, a block's step (x86-64)

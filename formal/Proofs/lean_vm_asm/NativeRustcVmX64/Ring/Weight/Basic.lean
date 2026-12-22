@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Ring.Weight.Exec
 public import NativeRustcVmX64.Ring.Weight.Model
 public import Bridge.Elf.X64.Spec.Mem
 public import NativeRustcVmX64.Got
+public meta import NativeRustcVmX64.Ring.Weight.Exec
+public meta import NativeRustcVmX64.Spec.Field
 
 namespace NativeRustcVmX64.Ring.Weight
 

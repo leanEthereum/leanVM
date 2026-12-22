@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Sumcheck.ClimbLevel.Exec
 public import NativeRustcVm.Transcript.ClimbLevel
 public import NativeRustcVmX64.Spec.Sumcheck
 public import NativeRustcVmX64.Transcript.Callee
+public meta import NativeRustcVmX64.Sumcheck.ClimbLevel.Exec
 
 /-!
 # `climb_level`'s frame and footprint (x86-64)

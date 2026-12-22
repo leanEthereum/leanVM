@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.RingCoefficients
 public import NativeRustcVmX64.Got
 public meta import Bridge.NativeRustcVmX64.Code.Vm.RingCoefficients
 public meta import Elf.X64.Sym.Tactic
+public meta import NativeRustcVmX64.Transcript.Frame
 
 namespace NativeRustcVmX64.Ring.Coeff
 

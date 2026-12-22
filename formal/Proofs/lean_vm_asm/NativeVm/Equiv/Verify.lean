@@ -3,6 +3,7 @@ module
 public import NativeVm.Equiv.Execution
 public import Spec.Verifier.Lib
 import Mathlib.Tactic.IntervalCases
+public meta import Bridge.NativeVm.Model.Program.Prepare
 
 /-!
 # The model's verifier is the statement's

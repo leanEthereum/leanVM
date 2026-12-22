@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Whir.FoldRounds.Exec
 public import NativeRustcVmX64.Spec.Whir
 public import Bridge.NativeRustcVmX64.Code.Vm.SumcheckOfSumcheckPlain.Names
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmX64.Whir.FoldRounds.Exec
 
 namespace NativeRustcVmX64.Whir.FoldRounds
 

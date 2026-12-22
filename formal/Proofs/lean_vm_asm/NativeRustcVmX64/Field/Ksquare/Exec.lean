@@ -8,6 +8,7 @@ public import NativeRustcVmX64.Field.Frame
 public meta import NativeRustcVmX64.Field.Frame
 public import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare
 public meta import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare
+public meta import NativeRustcVmX64.Field.RustSym
 
 /-!
 # `ksquare`'s block, run by the symbolic executor (x86-64)

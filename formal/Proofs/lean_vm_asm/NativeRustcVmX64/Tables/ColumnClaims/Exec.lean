@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Tables.Common
 public import Bridge.NativeRustcVmX64.Code.Vm.TableColumnClaims
 public import Bridge.NativeRustcVmX64.Code.Vm.PushClaim.Names
 public import NativeRustcVmX64.Rodata
+public meta import NativeRustcVmX64.Arrays.Common
 
 /-!
 # `table_column_claims`'s blocks on x86-64

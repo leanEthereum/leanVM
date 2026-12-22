@@ -6,6 +6,8 @@ public meta import NativeRustcVmX64.Field.Frame
 public import NativeRustcVmX64.Field.RustSym
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul
 public meta import Bridge.NativeRustcVmX64.Code.Vm.EWMul
+public meta import NativeRustcVmX64.Field.Call
+public meta import NativeRustcVmX64.Field.RustSym
 
 namespace NativeRustcVmX64.Field.EWMul
 

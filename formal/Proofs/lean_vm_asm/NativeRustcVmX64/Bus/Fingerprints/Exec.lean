@@ -5,6 +5,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.Fingerprints
 public import Bridge.NativeRustcVmX64.Code.Vm.Dot.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.Fingerprints
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.Bus.Facts
 
 namespace NativeRustcVmX64.Bus.Fingerprints
 

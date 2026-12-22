@@ -4,6 +4,7 @@ public import NativeRustcVmX64.KeccakGkr.FirstClaim.Exec
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.FirstClaim
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.KeccakGkr.FirstClaim.Exec
 
 /-! The two register allocations of the cubic `first_claim` window loop. -/
 

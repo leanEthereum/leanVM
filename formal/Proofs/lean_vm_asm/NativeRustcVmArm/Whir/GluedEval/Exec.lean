@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.GluedEval
 public meta import Bridge.NativeRustcVmArm.Code.Vm.GluedEval
 public import NativeRustcVmArm.Whir.MathFrame
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-! Symbolic blocks of the cubic glued evaluation. -/
 

@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Arrays.Common
 public meta import NativeRustcVmArm.Arrays.Common
 public import Bridge.NativeRustcVmArm.Code.Vm.ScaledFill
 public meta import Bridge.NativeRustcVmArm.Code.Vm.ScaledFill
+public meta import NativeRustcVmArm.Field.ScaledFill.LinS
 
 /-! Symbolic blocks of `Scaled::fill`. A window writes 32 straight-line entries, then copies
 those entries with one additional power added in a 32-iteration loop. -/

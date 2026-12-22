@@ -3,6 +3,7 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Arrays.Dot.Exec
 public import NativeRustcVm.Arrays.Folds
+public meta import NativeRustcVmArm.Arrays.Dot.Exec
 
 /-! `dot` accumulates the three XOR lanes in X22–X24, the remaining count in X25. `EW::mul` writes each product
 at `[sp, #8]`; only the epilogue writes the caller's result at X19. -/

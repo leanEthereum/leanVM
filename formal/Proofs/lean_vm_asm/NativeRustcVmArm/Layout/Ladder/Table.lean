@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Spec.Layout
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVm.Rodata
 
 /-!
 # `ladder`'s values

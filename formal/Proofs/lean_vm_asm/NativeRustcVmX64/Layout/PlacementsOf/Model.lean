@@ -3,6 +3,7 @@ module
 public import NativeVm.Math.Layout
 public import NativeRustcVm.Rodata
 public import NativeRustcVm.Layout.Values
+public meta import NativeVm.Math.Layout
 
 /-!
 # `placements_of`'s model facts

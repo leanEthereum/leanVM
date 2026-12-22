@@ -5,6 +5,8 @@ public import NativeRustcVm.Rodata
 public import NativeRustcVm.Arrays.ReadLemmas
 public import NativeRustcVm.MemLemmas
 public import NativeRustcVm.Sumcheck.RoundPoly
+public meta import NativeVm.Math.Tables.Rows
+public meta import NativeRustcVm.Rodata
 
 /-!
 # `table_terms`: the model's side

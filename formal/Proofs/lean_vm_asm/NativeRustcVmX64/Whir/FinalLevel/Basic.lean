@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Whir.FinalLevel.Exec
 public import NativeRustcVmX64.Whir.FinalLevel.Model
 public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVmX64.Sumcheck.Ctx
+public meta import NativeRustcVmX64.Spec.Whir
+public meta import NativeRustcVmX64.Whir.FinalLevel.Exec
 
 namespace NativeRustcVmX64.Whir.Levels.FL
 

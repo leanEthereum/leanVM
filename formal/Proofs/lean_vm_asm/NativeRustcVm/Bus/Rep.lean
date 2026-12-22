@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Layout.Rep
 public import NativeVm.Model.Bus
+public meta import NativeRustcVm.Layout.Rep
 
 /-!
 # The bus's structs in memory

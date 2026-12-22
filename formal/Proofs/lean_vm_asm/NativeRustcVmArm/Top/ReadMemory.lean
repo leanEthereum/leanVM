@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Spec.Top
 public import NativeVm.Entry.Restrict
+public meta import NativeRustcVm.Rodata
 
 namespace NativeRustcVmArm.VmVerifier
 

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Program.BlockValue.Pos
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
+public meta import NativeRustcVmX64.Program.BlockValue.Basic
 
 /-!
 # `block_value`: a block's values (x86-64)

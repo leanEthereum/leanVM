@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.NovelEval
 public meta import Bridge.NativeRustcVmArm.Code.Vm.NovelEval
 public meta import NativeRustcVmArm.Whir.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 /-! The 432-byte frame holds a 32-word basis at offset 80, then six saved pairs. -/
 

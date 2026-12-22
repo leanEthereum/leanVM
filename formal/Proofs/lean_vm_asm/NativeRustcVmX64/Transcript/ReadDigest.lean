@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Transcript.ReadDigest.Exec
 public import NativeRustcVmX64.Transcript.Callee
 public import NativeRustcVm.Transcript.Bytes
 import NativeVm.Equiv.Transcript
+public meta import NativeRustcVmX64.Transcript.ReadDigest.Exec
 
 namespace NativeRustcVmX64.Transcript.ReadDigest
 

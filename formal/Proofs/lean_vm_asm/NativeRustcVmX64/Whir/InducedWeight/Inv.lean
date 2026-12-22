@@ -5,6 +5,7 @@ public import NativeRustcVmX64.Whir.SubspaceAtTable.Leaf
 public import NativeRustcVm.Whir.MathInduced
 public import NativeRustcVm.Whir.MathSubspace
 public import NativeRustcVmX64.Transcript.Glue
+public meta import NativeRustcVmX64.Whir.InducedWeight.Exec
 
 namespace NativeRustcVmX64.Whir.InducedWeight
 

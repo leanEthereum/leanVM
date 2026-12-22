@@ -6,6 +6,9 @@ public import NativeRustcVmArm.Spec.Ring
 public import NativeRustcVmArm.Ring.Column.Exec
 public import NativeRustcVmArm.Spec.Layout
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmArm.Ring.Frame
+public meta import NativeRustcVmArm.Spec.Layout
+public meta import NativeRustcVmArm.Spec.Ring
 
 /-!
 # `column_weight`: its frame, the prologue and `stack_point`

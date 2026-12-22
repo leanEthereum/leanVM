@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.Ring.Column.Exec
 public import NativeRustcVmX64.Ring.Stack
+public meta import NativeRustcVmX64.Ring.Column.Exec
+public meta import NativeRustcVmX64.Spec.Ring
 
 /-! # `column_weight` on x86-64
 

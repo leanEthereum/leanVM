@@ -7,6 +7,7 @@ public import NativeRustcVmX64.Field.Frame
 public meta import NativeRustcVmX64.Field.Frame
 public import Bridge.NativeRustcVmX64.Code.Vm.Clmul
 public meta import Bridge.NativeRustcVmX64.Code.Vm.Clmul
+public meta import NativeRustcVmX64.Field.RustSym
 
 namespace NativeRustcVmX64.Field.Clmul
 

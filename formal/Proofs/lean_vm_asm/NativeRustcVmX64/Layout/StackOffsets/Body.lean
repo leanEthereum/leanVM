@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Layout.StackOffsets.Exec
 public import NativeRustcVmX64.Layout.StackOffsets.Model
+public meta import NativeRustcVmX64.Layout.StackOffsets.Exec
 
 /-!
 # `stack_offsets` on x86-64: the body, its registers, the blocks' steps

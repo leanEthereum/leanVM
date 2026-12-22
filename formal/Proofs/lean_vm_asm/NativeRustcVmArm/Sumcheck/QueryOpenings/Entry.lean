@@ -3,6 +3,8 @@ module
 public import NativeRustcVmArm.Sumcheck.QueryOpenings.Frame
 import NativeRustcVm.Transcript.Update
 import NativeVm.Equiv.Opening
+public meta import NativeRustcVmArm.Transcript.FrameRun
+public meta import NativeRustcVmArm.Transcript.Glue
 
 /-! The root checks and frame setup of AArch64 `TState::query_openings`. -/
 

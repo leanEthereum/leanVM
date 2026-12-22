@@ -5,6 +5,8 @@ public import NativeRustcVm.Transcript.ClimbLevel
 public import NativeRustcVmArm.Spec.Sumcheck
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVmArm.Sumcheck.ClimbLevel.Exec
 
 /-!
 # `climb_level`'s frame and footprint (AArch64)

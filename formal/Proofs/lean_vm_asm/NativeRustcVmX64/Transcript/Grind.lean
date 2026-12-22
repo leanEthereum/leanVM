@@ -7,6 +7,7 @@ public import NativeVm.Equiv.Transcript
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWAbsorbNonce.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateGrind.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateNextScalar.Names
+public meta import NativeRustcVmX64.Transcript.Grind.Exec
 namespace NativeRustcVmX64.Transcript.Grind
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.TStateGrind

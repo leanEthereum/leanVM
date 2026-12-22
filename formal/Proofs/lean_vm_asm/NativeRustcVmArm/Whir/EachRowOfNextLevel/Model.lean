@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Spec.Whir
+public meta import NativeRustcVm.Whir.Rep
 
 /-! The continuing iterator visits queries in order, updating the running sum and the next
 power of λ after every authenticated leaf. An unavailable leaf stops the iterator. -/

@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Transcript.Duplex.Exec
 public import Bridge.NativeRustcVmX64.Code.Vm.KeccakF.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWDuplex.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWDuplexInput.Names
+public meta import NativeRustcVmX64.Transcript.Duplex.Exec
 
 /-!
 # `SpongeW::duplex` on x86-64

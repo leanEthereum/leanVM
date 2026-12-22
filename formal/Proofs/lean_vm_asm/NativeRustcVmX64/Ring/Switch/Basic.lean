@@ -6,6 +6,7 @@ public import NativeRustcVmX64.Transcript.Callee
 public import NativeRustcVmX64.Got
 public import NativeRustcVm.Ring.Math
 public import NativeRustcVm.Transcript.Loop
+public meta import NativeRustcVmX64.Ring.Switch.Exec
 
 /-! Geometry of the two challenge arrays and the target temporary. The caller's transcript,
 proof tape, slices, output, frame and loader slots retain their separation across calls. -/

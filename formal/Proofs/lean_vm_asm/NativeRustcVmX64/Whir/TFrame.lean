@@ -11,6 +11,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateGrind.Names
 public import NativeRustcVmX64.Got
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
+public meta import NativeRustcVm.Transcript.Rep
 
 /-!
 # Calls from a frame holding a `TState` (x86-64)

@@ -7,6 +7,9 @@ public import Bridge.NativeRustcVmX64.Code.Vm.SumcheckOfSumcheckPlain.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TableTerms.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TableWeights.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.TableSumcheck
+public meta import NativeRustcVmX64.Tables.TableTerms.Body
+public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.Transcript.Glue
 
 /-!
 # x86-64 table sumcheck blocks

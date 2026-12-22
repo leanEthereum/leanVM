@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 public import Bridge.NativeRustcVmArm.Code.Vm.PolyEval
 public meta import Bridge.NativeRustcVmArm.Code.Vm.PolyEval
 public meta import NativeRustcVmArm.Arrays.Common
+public meta import NativeRustcVmArm.Whir.MathFrame
 
 namespace NativeRustcVmArm.Arrays.PolyEval
 

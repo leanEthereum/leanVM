@@ -12,6 +12,7 @@ public meta import Elf.X64.Sym.Tactic
 public meta import NativeRustcVmX64.Transcript.Glue
 public meta import NativeRustcVmX64.Ring.Target.Model
 import Mathlib.Tactic.FinCases
+public meta import NativeRustcVmX64.Sumcheck.Common
 
 /-! Symbolic certificates for the exact x86-64 target: the image loop and the unrolled turns. -/
 namespace NativeRustcVmX64.Ring.Target

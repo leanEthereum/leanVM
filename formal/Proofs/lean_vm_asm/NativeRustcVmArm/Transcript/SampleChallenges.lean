@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVmArm.Transcript.SampleChallenges.Exec
 public import NativeRustcVm.Transcript.Loop
 public import NativeVm.Equiv.Transcript
+public meta import NativeRustcVmArm.Transcript.SampleChallenges.Exec
 
 /-!
 # `TState::sample_challenges` on AArch64

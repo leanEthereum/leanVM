@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Spec.Ring
 public import NativeRustcVm.Ring.Math
 public import NativeRustcVm.Arrays.ReadLemmas
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVmArm.Spec.Ring
 
 /-!
 # `ring_switch`: its frame and the entry's facts

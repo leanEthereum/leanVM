@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Whir.GlueLevel.Exec
 public import NativeRustcVmArm.Whir.State
 public import NativeRustcVmArm.Whir.MathFrame
+public meta import NativeRustcVmArm.Spec.Whir
 
 set_option linter.concreteInstances false
 

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Field.Clmul
 import Mathlib.FieldTheory.Finite.Basic
+public meta import NativeRustcVm.Field.Poly
 
 /-!
 # The square in `K` and in `E`

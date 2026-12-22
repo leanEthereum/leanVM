@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Arrays.MultilinearEvalByOfMultilinearEval.Exec
+public meta import NativeRustcVmX64.Arrays.MultilinearEvalByOfMultilinearEval.Exec
 
 /-! Stream steps that do not call the multiplier: testing and pushing a pending entry,
 returning zero, and restoring the caller's registers. -/

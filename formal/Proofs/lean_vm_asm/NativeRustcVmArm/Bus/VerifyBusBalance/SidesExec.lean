@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Rodata
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 public meta import NativeRustcVm.Rodata
+public meta import NativeRustcVmArm.Rodata
 public meta import NativeRustcVmArm.Transcript.Glue
 
 /-! Symbolic blocks for the three accumulation calls and the final bus outputs. -/
