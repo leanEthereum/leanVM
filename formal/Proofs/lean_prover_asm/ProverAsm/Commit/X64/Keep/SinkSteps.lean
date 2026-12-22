@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.SinkAbsorb
 public import ProverAsm.Contract.Commit.MerkleSinkSim
 public import ProverAsm.Heavy
 
@@ -59,6 +58,19 @@ theorem runSteps_flatten {α : Type} :
   | seg :: segs, s => by
     rw [List.flatten_cons, runSteps_append, List.map_cons, List.foldl_cons]
     exact runSteps_flatten segs _
+
+/-- `SinkSpec`'s precondition for the sink `sink`, the runtime at `σ`, a block of `2^k` rows `xs` from row
+`first`, the job's bytes `J` and heap `H` (definitionally `SinkSpec`'s). -/
+def SinkCallPre (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (σ : RtState) (k first : Nat) (xs : List K) (m : MachineData) :
+    Prop :=
+  RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
+    (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
+    ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
+    (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
+    OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
+    GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i)
 
 /-- `SinkSpec`'s postcondition with the memory `e` the call is to leave up to `Same` (definitionally
 `SinkSpec`'s, with `e := j.eff first xs m.dmem`). -/

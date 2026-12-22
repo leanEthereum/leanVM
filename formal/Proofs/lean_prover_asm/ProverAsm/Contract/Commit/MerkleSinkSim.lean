@@ -139,7 +139,7 @@ theorem sinkAbsorbs_sim
 /-! ## The other blocks after a call -/
 
 /-- **A call keeps memory mapped** on the memories `Rep` represents: the site's instantiation's obligation
-(next to `ClosureMatchesStep`), which `RepL` does not give. -/
+(next to `ClosureMatchesSteps`), which `RepL` does not give. -/
 def EffKept (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) :
     Prop :=
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
