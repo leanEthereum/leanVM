@@ -444,6 +444,22 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatc
     · exact (hF.byte hq).2 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
         List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩) hpos
 
+
+/-- **More blocks the call may free**: `DispatchRt` with `freed` holds with any list holding `freed`'s blocks. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.freed_mono {rt : Runtime} {σ σ' : RtState}
+    {p wp cell : BitVec 64} {T : Nat} {sc : Scratches} {freed freed' : List (BitVec 64 × Nat)}
+    {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : DispatchRt rt σ σ' p wp cell T sc freed lines' m m') (hf : ∀ b ∈ freed, b ∈ freed') :
+    DispatchRt rt σ σ' p wp cell T sc freed' lines' m m' := by
+  obtain ⟨hrt, hlive, hready, hpm, hl, hn, ho⟩ := h
+  have hR : ∀ q, InRegions freed q → InRegions freed' q := fun q ⟨r, hr, hq⟩ => ⟨r, hf r hr, hq⟩
+  refine ⟨hrt, fun b hb hs hnf => hlive b hb hs fun h => hnf (hf b h), hready, hpm,
+    fun i hi q hq => (hl i hi q hq).imp_right (hR q), fun b hb hnb q hq => (hn b hb hnb q hq).imp_right (hR q),
+    fun q hq => (ho q hq).imp_right (Or.imp_right fun ⟨r, hr, hin⟩ => ⟨r, ?_, hin⟩)⟩
+  rcases List.mem_append.mp hr with hr | hr
+  · exact List.mem_append_left _ (hf r hr)
+  · exact List.mem_append_right _ hr
+
 end
 
 end
