@@ -42,7 +42,8 @@ theorem shRunCell_sib {k levels r j : ℕ} (hr : r < levels) (hj : j < 3) :
   have h2 : (20 * r + 13 + j) % 20 = 13 + j := by omega
   unfold shRunCell
   simp only [h1, h2]
-  rw [ite_eq_left hr, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (Or.inl (by omega)), Nat.add_sub_cancel_left]
+  rw [ite_eq_left hr, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (Or.inl (by omega)),
+    Nat.add_sub_cancel_left]
 
 /-- The run holds that cell, at six levels or fewer. -/
 theorem shRun_sib {k levels r j : ℕ} (hl : levels ≤ 6) (hr : r < levels) (hj : j < 3) :
