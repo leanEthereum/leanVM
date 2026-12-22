@@ -82,6 +82,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   tlsNw : NoWrap c.tlsIndex 16
   tlsOff : WordAt c.m0.dmem (c.tlsIndex + 8#64) 8 0
   inTask : WordAt c.m0.dmem c.it 1 0
+  itTopo : ¬InRange (addrOf topologyLabel) topoBytes c.it
   w0 : ∃ w0, WordAt c.m0.dmem c.cell 8 w0 ∧ w0 < c.T
   vtPool : ∀ i < 48, ¬PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
   shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →
@@ -98,9 +99,9 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell tlsIndex dtpoff : BitVec 64} {�
     (hpre : GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, tlsIndex, dtpoff, T, p, wp, sc⟩ := by
   obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, hgr, hnp,
-    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hw0, hvp, hsh⟩ := hpre
+    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hw0, hvp, hsh⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, hgr, hnp, hready,
-    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hw0, hvp, hsh⟩
+    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hw0, hvp, hsh⟩
 
 variable {c : Call} (he : Entry c)
 include he
