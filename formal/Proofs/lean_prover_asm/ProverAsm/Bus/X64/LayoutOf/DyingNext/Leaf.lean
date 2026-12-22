@@ -123,13 +123,14 @@ omit [Host] in
 theorem gOf_nil [Kraken.Labels] (env : Env) : gOf [] env = env.vars := by funext j; rfl
 
 /-- **The front edge's leaf's key count**, loaded from region 4. -/
-theorem load_len (hM : Mem rt σ0 m0 fr.blocks [] st.data) {x : BitVec 64 × Nat} (hx : x ∈ fr.blocks)
+theorem load_len {F : List (BitVec 64 × Nat)} (hM : Mem rt σ0 m0 fr.blocks F st.data)
+    {x : BitVec 64 × Nat} (hx : x ∈ fr.blocks) (hxF : x ∉ F)
     (h544 : 544 ≤ x.2) {len : Nat} (hlen : len ≤ 11) (hw : WordAt m0.dmem (off x.1 538) 2 len)
-    (h4 : (A.regions g)[4]? = some (x.1, 544)) :
+    {nr : Nat} (h4 : (A.regions g)[4]? = some (x.1, nr)) :
     (A.envAt k g st.data).load 4 538 2 = BitVec.ofNat 64 len := by
   refine load_word (by decide) ?_ (by omega)
   rw [Env.base_eq (env := A.envAt k g st.data) h4]
-  exact keep_word hM hx (by simp) (by omega) hw
+  exact keep_word hM hx hxF (by omega) hw
 
 omit [Host] in
 /-- `cmpq %rax, %r` with `jae`/`jb` on a zero-extended key count. -/
@@ -198,7 +199,7 @@ theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
   obtain ⟨-, hidx, -⟩ := step_head hpre hs h0
   have h4 : (ed.regions g)[4]? = some ((stepAt n kk 0).blk.1, 544) := by
     show some (g 19, 544) = _; rw [h19, ← ha]; rfl
-  have hload := load_len (A := ed) (k := k) hM hx (by simp [Step.blk, hsz]) hlen11 hword h4
+  have hload := load_len (A := ed) (k := k) hM hx (by simp) (by simp [Step.blk, hsz]) hlen11 hword h4
   have h22n : (g 22).toNat = (stepAt n kk 0).idx := by
     rw [h22, BitVec.toNat_ofNat, ← hi, Nat.mod_eq_of_lt (by omega)]
   have hc64 : count n - kk - 1 < 2 ^ 64 := by
@@ -275,7 +276,7 @@ theorem rt_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
   obtain ⟨-, hx, -, -⟩ := freed_facts hpre hs h0
   have h4 : (DyingNext.rt.regions g)[4]? = some ((stepAt n 0 0).blk.1, 544) := by
     show some (g 19, 544) = _; rw [h19, ← ha]; rfl
-  have hload := load_len (A := DyingNext.rt) (k := k) hM hx (by simp [Step.blk, hsz]) hlen11 hword h4
+  have hload := load_len (A := DyingNext.rt) (k := k) hM hx (by simp) (by simp [Step.blk, hsz]) hlen11 hword h4
   have hc64 : count n - 0 - 1 < 2 ^ 64 := by
     have := (sit_pre hpre hs).2.2.2.1.1; omega
   have hult := ult_len (env := DyingNext.rt.envAt k g st.data) (x := .lit 0) hlen11 hload

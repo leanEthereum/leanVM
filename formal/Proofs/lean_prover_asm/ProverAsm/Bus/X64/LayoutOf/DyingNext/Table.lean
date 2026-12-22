@@ -126,6 +126,11 @@ theorem μ_nr {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
     μ fr 14 g d = 3 * blk + desc ((g 21).toNat - (g 27).toNat) 9 := by
   simp [μ]
 
+/-- A descent's measure is within its block. -/
+theorem desc_lt {x ph : Nat} (hx : x ≤ 2 ^ 64) (hph : ph ≤ 9) : desc x ph < blk := by
+  have : desc x ph ≤ 16 * 2 ^ 64 + 9 := by unfold desc; omega
+  exact Nat.lt_of_le_of_lt this (by unfold blk; decide)
+
 /-- A climb's measure is within its block. -/
 theorem climb_lt (p : Nat) {q : Nat} (hq : q ≤ 3) : 4 * (2 ^ 64 - p) + q < blk := by
   have : 4 * (2 ^ 64 - p) + q ≤ 4 * 2 ^ 64 + 3 := by omega

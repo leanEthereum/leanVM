@@ -135,6 +135,48 @@ theorem sub_toNat {x y : BitVec 64} (h : y.toNat ≤ x.toNat) :
   have := x.isLt
   omega
 
+/-- `cmpq $8`. -/
+theorem cond_lt8 [Kraken.Labels] (env : Env) (j : Nat) :
+    (SBool.cmp .ult .W64 (.var j) (.lit 8)).eval env = decide ((env.vars j).toNat < 8) := by
+  simp [SBool.eval, Sym.eval, cmp_ult]
+
+/-- `andq $7` with `je`. -/
+theorem cond_and7 [Kraken.Labels] (env : Env) (j : Nat) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.lit 7)) (.lit 0)).eval env =
+      decide ((env.vars j).toNat % 8 = 0) := by
+  simp only [SBool.eval, Sym.eval, cmp_eq]
+  rw [← and7_toNat]
+  by_cases h : (BinOp.apply .and .W64 (env.vars j) (BitVec.ofNat 64 7)).toNat = 0
+  · rw [decide_eq_true h, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by simpa using h)
+  · rw [decide_eq_false h, beq_eq_false_iff_ne]
+    exact fun he => h (by rw [he]; rfl)
+
+/-- `testq` with `je`. -/
+theorem cond_zero [Kraken.Labels] (env : Env) (j : Nat) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env =
+      decide ((env.vars j).toNat = 0) := by
+  simp only [SBool.eval, Sym.eval, cmp_eq, and_self]
+  by_cases h : (env.vars j).toNat = 0
+  · rw [decide_eq_true h, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by simpa using h)
+  · rw [decide_eq_false h, beq_eq_false_iff_ne]
+    exact fun he => h (by rw [he]; rfl)
+
+/-- The edge after index `i` of a node at `x`: `552 + x + 8 i`. -/
+theorem slot_addr (x : BitVec 64) (i : Nat) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 552)
+        (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 8))) =
+      x + BitVec.ofNat 64 (544 + 8 * (i + 1)) := by
+  rw [add_eq, add_eq, mul_eq, show 544 + 8 * (i + 1) = 552 + i * 8 by omega, BitVec.ofNat_add,
+    BitVec.ofNat_mul]
+  ac_rfl
+
+/-- `cmpw`: an unsigned comparison of values below `2^16`. -/
+theorem cmp_ult16 {a b : Nat} (ha : a < 2 ^ 16) (hb : b < 2 ^ 16) :
+    CmpOp.apply .ult .W16 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
+  simp only [CmpOp.apply, low, Width.bits, BitVec.ult, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (by omega : a < 2 ^ 64), Nat.mod_eq_of_lt (by omega : b < 2 ^ 64),
+    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
 /-- `movzwl`: a value below `2^16` zero-extended. -/
 theorem zext16 {v : Nat} (hv : v < 2 ^ 16) :
     UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 v) = BitVec.ofNat 64 v := by
