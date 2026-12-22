@@ -162,7 +162,8 @@ def TasksItAt (d : DataMem) (a : BitVec 64) (shapes : List (Nat × Nat)) (groups
 none of the runtime's. -/
 def TasksNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
     (groups : List (List LeafBlock)) (it : TasksIt) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ TasksItAt m.dmem (reg m .rsi) shapes groups it ∧ (∀ sh ∈ shapes, sh.1 < 64) ∧
+  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 32 ∧ Mapped m.dmem (reg m .rsi) 152 ∧
+    TasksItAt m.dmem (reg m .rsi) shapes groups it ∧ (∀ sh ∈ shapes, sh.1 < 64) ∧
     Regions σ m S [(reg m .rdi, 32), (reg m .rsi, 152), (it.sp, 16 * shapes.length),
       (it.gp, 24 * groups.length)]
 
@@ -193,7 +194,7 @@ four apart, off the stack, none of the runtime's. -/
 def FoldHalvesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E) (ptr rp : BitVec 64)
     (m : MachineData) : Prop :=
   let it := reg m .rsi
-  RtPre rt S σ m ∧ m.df = false ∧ UsizeAt m.dmem it ptr.toNat ∧
+  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 24 ∧ UsizeAt m.dmem it ptr.toNat ∧
     UsizeAt m.dmem (off it 8) (ptr.toNat + 24 * v.length) ∧ UsizeAt m.dmem (off it 16) rp.toNat ∧
     v.length % 2 = 0 ∧ 24 * v.length < 2 ^ 63 ∧ EsAt m.dmem ptr v ∧ EsAt m.dmem rp [r] ∧
     Regions σ m S [(reg m .rdi, 24), (it, 24), (ptr, 24 * v.length), (rp, 24)]
@@ -223,7 +224,8 @@ def LevelsDoneAt (d : DataMem) (a : BitVec 64) : Prop :=
 
 /-- `drop_glue::<levels>`'s entry state: the runtime at `σ`, the iterator at RDI with no element left. -/
 def LevelsDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ LevelsDoneAt m.dmem (reg m .rdi) ∧ Regions σ m S [(reg m .rdi, 288)]
+  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 288 ∧ LevelsDoneAt m.dmem (reg m .rdi) ∧
+    Regions σ m S [(reg m .rdi, 288)]
 
 /-- `drop_glue::<levels>`'s return: nothing freed, memory as it was but for the stack. -/
 def LevelsDropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
