@@ -189,12 +189,39 @@ def c78 : Cut2 where
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
+/-- `b · block_elems`, the block's first word, and `block_elems`, as the code computes them. -/
+def startS : Sym := .bin .mul .W64 (.var 4) (.load 7 0 8)
+def endS : Sym := .bin .add .W64 (.load 7 0 8) startS
+
+/-- The edge to `c98`: the new regions' bases (`41`, `42`); the block's first word, its end and
+`block_elems` (`43` to `45`). -/
+def σ98 : List (Nat × Sym) :=
+  [(41, .bin .add .W64 (.bin .add .W64 (.var 39) (.bin .mul .W64 (.var 35) (.lit 8))) (.lit 8)),
+    (42, .bin .add .W64 (.bin .add .W64 (.var 39) (.bin .mul .W64 (.var 36) (.lit 8))) (.lit 8)),
+    (43, startS), (44, endS), (45, .load 7 0 8)]
+
+/-- After the rows' bounds checks: `radix8`'s three words of the table's evaluations are regions,
+new here: row `i`'s entry `1` (`14`, ghost `41`) and row `i'`'s entries `1` and `2` (`15`, ghost
+`42`), each `8` past the row's first word. -/
+def c98 : Cut2 where
+  i := 98
+  rs := rs14 ++ [(41, 8), (42, 16)]
+  regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rdi, .var 43), (.rsi, .var 44), (.r10, .var 31),
+    (.r11, .var 32), (.r12, .var 45), (.r14, .ptr 1 0), (.r15, .var 36)]
+  words := pushW ++ gotW ++ tabW ++ twW ++ [⟨4, 448, 8, .var 30⟩, ⟨4, 8, 8, .var 31⟩]
+  bounds := bnds
+  aliases := twAl ++ [(.bin .add .W64 (.var 39) (.bin .mul .W64 (.var 35) (.lit 8)), 14, -8),
+    (.bin .add .W64 (.var 39) (.bin .mul .W64 (.var 36) (.lit 8)), 15, -8)]
+  dirty := [(0, 0, 48), (4, 0, 1384)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
 /-- The panic blocks' labels: `slice_index_fail` (`3002`, `3006`, `3010`, `3018`) and
 `panic_bounds_check` (`3021`, `3025`, `3030`) of the prologue. -/
 def panics : List Nat := [3002, 3006, 3010, 3018, 3021, 3025, 3030]
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 11, 66, 71, 78] ++ panics
+def cuts : List Nat := [10, 11, 66, 71, 78, 98] ++ panics
 
 end
 
