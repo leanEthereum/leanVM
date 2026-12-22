@@ -87,17 +87,20 @@ def addScaledStack (Sr : Nat) : Nat := Sr + 368
 section
 variable [Kraken.Labels]
 
-/-- `add_scaled(&mut self, &other, weight)`'s precondition: `RtPre`, the direction flag clear; RDI the form
-`self` holding `f` (tree `tf`), RSI the form `other` holding `g` (tree `tg`), RDX the 24 bytes of `weight`, `w`;
-the trees' blocks live; `self`, `other`, `weight`, the stack and the trees' blocks pairwise apart, `self` none of
-the runtime's and apart from its GOT slots, `other`'s and `weight`'s bytes not the runtime's; `E::ONE` and
-`clmul`'s and `E::square`'s constants, apart from `self`. -/
-def AddScaledPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (w : E)
-    (m : MachineData) : Prop :=
-  let rs := [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)]
+/-- `add_scaled(&mut self, &other, E::ONE)`'s precondition. The pinned code is `add_scaled` with `weight` `E::ONE`:
+every call reaching it is `<Form as Add>::add` (`crates/verifier/src/layout.rs:57`, through `Form::sum`, `:37`),
+and LLVM dropped the argument: the three call sites (`.Ltmp28329` in `Form::add`, `.Ltmp28000` in
+`flushes_keccak`'s closure, `.Ltmp28210` in `flushes_arith`) set RDI and RSI only, and the body multiplies each
+coefficient by `.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51` (`E::ONE`). `RtPre`, the direction flag clear; RDI the
+form `self` holding `f` (tree `tf`), RSI the form `other` holding `g` (tree `tg`); the trees' blocks live; `self`,
+`other`, the stack and the trees' blocks pairwise apart, `self` none of the runtime's and apart from its GOT
+slots, `other`'s bytes not the runtime's; `E::ONE` and `clmul`'s and `E::square`'s constants, apart from `self`. -/
+def AddScaledPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m : MachineData) :
+    Prop :=
+  let rs := [(reg m .rdi, 24), (reg m .rsi, 24)]
   let blocks := formBlocks tf ++ formBlocks tg
   RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem (reg m .rdi) f tf ∧ FormAt m.dmem (reg m .rsi) g tg ∧
-    EsAt m.dmem (reg m .rdx) [w] ∧ BlocksLive σ m.dmem blocks ∧
+    BlocksLive σ m.dmem blocks ∧
     (∀ r ∈ rs, Mapped m.dmem r.1 r.2) ∧ GotApart (reg m .rdi) 24 ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: blocks) ∧
     ConstsAt σ S ((reg m .rdi, 24) :: formBlocks tf) [(oneLabel, eNew 1 0 0)] m ∧
@@ -106,16 +109,19 @@ def AddScaledPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg :
       ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `add_scaled`'s postcondition: the runtime goes to some `σ'`, memory changes only in `self`, its tree's blocks,
-the runtime's memory, the stack and what was unmapped (`RtPost`); `self` holds `f.addScaled g w`, its tree `n`'s
+the runtime's memory, the stack and what was unmapped (`RtPost`); `self` holds `f.addScaled g 1`, its tree `n`'s
 blocks replacing `tf`'s among the live blocks, those handed out of the runtime's memory, unmapped memory or `tf`'s
-blocks, pairwise apart; `other` kept (its bytes and its tree's are not written); the direction flag clear. -/
-def AddScaledPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf : Option Node) (w : E)
-    (m m' : MachineData) : Prop :=
+blocks, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`); `self` not the
+runtime's; `other` kept (its bytes and its tree's are not written); the direction flag clear. -/
+def AddScaledPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf : Option Node) (m m' : MachineData) :
+    Prop :=
   let gone := formBlocks tf
   ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRegions gone p) m m' ∧
-    FormAt m'.dmem (reg m .rdi) (f.addScaled g w) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
+    FormAt m'.dmem (reg m .rdi) (f.addScaled g 1) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
-    (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false
+    (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
+    (HeightsAt m.dmem (reg m .rdi) 1 0 → (f.addScaled g 1).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
+    NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
 
@@ -124,8 +130,8 @@ variable [Host]
 
 /-- **`Form::add_scaled`'s contract**: a failed allocation ends at a stop entry. -/
 def AddScaledSpec (rt : Runtime) (Sr : Nat) : Prop :=
-  ∀ S σ f g tf tg w, addScaledStack Sr ≤ S → SpecOrStop (Kraken.label! addScaledLabel)
-    (AddScaledPre rt S σ f g tf tg w) (AddScaledPost rt S σ f g tf w)
+  ∀ S σ f g tf tg, addScaledStack Sr ≤ S → SpecOrStop (Kraken.label! addScaledLabel)
+    (AddScaledPre rt S σ f g tf tg) (AddScaledPost rt S σ f g tf)
 
 end
 
