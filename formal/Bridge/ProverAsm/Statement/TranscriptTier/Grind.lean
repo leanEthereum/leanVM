@@ -173,14 +173,13 @@ abbrev grindStack (S : Nat) : Nat :=
   664 + 8 + max (max duplexStack firstNonceStack) (S + drainFrame)
 
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
-thread-local storage at `tb`: the pool (`PoolMem`), `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the
-closure's vtable, the `tls_index` at `tlsIndex`, the thread's `IN_TASK` byte at `tb + dtpoff` and
-its `WORKER_ID` at `cell`. -/
+thread-local storage at `tb`: a dispatch's (`DispatchShared`: the pool, `TOPOLOGY`, `POOL` and its
+`WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT`, the closure's vtable, the `tls_index` at `tlsIndex`
+and the thread's `IN_TASK` byte at `tb + dtpoff`. -/
 def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex dtpoff : BitVec 64)
     (d : DataMem) (q : BitVec 64) : Prop :=
-  PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
-    InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
-    InRange tlsIndex 16 q ∨ InRange (tb + dtpoff) 1 q ∨ InRange cell 8 q
+  DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
+    InRange tlsIndex 16 q ∨ InRange (tb + dtpoff) 1 q
 
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
