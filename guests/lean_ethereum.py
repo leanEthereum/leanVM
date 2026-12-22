@@ -4592,15 +4592,15 @@ def pcs_parted(owins, wins, tabs, i: Const, above: Const, b: Const):
 
 
 @inline
-def pcs_reach(leaf, rec, prev, cap, flags, c: Const, w: Const):
-    # A path of w windows that no earlier one meets below the cap: the first of all, c = PCS_TIE_FIRST, with a
-    # record before it whose windows pointer is 0, or one whose cap leaf's index is above that of the path before.
-    # It is hashed whole, up to its cap leaf, no earlier position's: the leaf's flag, which the cap check carries to
-    # the root, and its digest, which the path's top node must be.
+def pcs_reach(leaf, rec, prev, xi, cap, flags, c: Const, w: Const):
+    # A path of w windows that no earlier one meets below the cap: the first of all, c = PCS_TIE_FIRST, the one the
+    # level's walk counter xi = g^0 opens, or one whose cap leaf's index is above that of the path before. It is
+    # hashed whole, up to its cap leaf, no earlier position's: the leaf's flag, which the cap check carries to the
+    # root, and its digest, which the path's top node must be.
     wins = rec[GEN ** REC_WINS]
     index = wins[GEN ** w]
     if const(c == PCS_TIE_FIRST):
-        assert prev[GEN ** REC_WINS] == 0
+        assert xi == GEN ** 0
     else:
         pwins = prev[GEN ** REC_WINS]
         assert log(pwins[GEN ** w]) < log(index)
@@ -4617,7 +4617,8 @@ def pcs_reach(leaf, rec, prev, cap, flags, c: Const, w: Const):
 @inline
 def pcs_same(leaf, rec, prev, w: Const):
     # A path of w windows at the position of the one before it, prev: its windows, the cap leaf's index the last,
-    # its row's fold and its leaf's node are the other's. It hashes no level.
+    # its row's fold and its leaf's node are the other's. It hashes no level. Its hinted row is bound by that
+    # digest and that fold only: the rows themselves are not compared.
     wins = rec[GEN ** REC_WINS]
     pwins = prev[GEN ** REC_WINS]
     for j in unroll(0, w + 1):
@@ -4680,7 +4681,7 @@ def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
 def pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c: Const, w: Const):
     # A query's path of w windows from its leaf's node, by its tie c to the path before it in position order, prev.
     if const(c // 2 == 0):
-        pcs_reach(leaf, rec, prev, cap, flags, c, w)
+        pcs_reach(leaf, rec, prev, xi, cap, flags, c, w)
     elif const(c == PCS_TIE_SAME):
         pcs_same(leaf, rec, prev, w)
     else:
@@ -4737,7 +4738,8 @@ def pcs_queries(cap, flags, eqw, queries, tabs, n_g, base: Const, w: Const):
     # A level's n_g = g^n queries, each opened once (`open_query`), in the order of their positions: its row hashed
     # (`pcs_leaf0` at level 0, base = 1), then its path, of w windows below the cap, by its hinted tie g^met to the
     # path before it (`pcs_path`), below PCS_TIE_LEVEL + QW w, a literal for each w. A path's record follows the
-    # one before it in links, the first one's a record whose windows pointer is 0.
+    # one before it in links. The first one's follows a record whose windows pointer is 0, through which no tie but
+    # PCS_TIE_FIRST can read.
     links = HeapBuf((n_g * GEN) ** PCS_REC)
     links[GEN ** REC_WINS] = 0
     n_last = n_g * INV_GEN
