@@ -754,6 +754,7 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
       (ProverAsm.Witness.Commit.wordOf_at hv 40 8 (by decide)).trans (by decide)⟩
 
 /-- **`open_batch_mixed_whir_stacked`'s entry hypotheses hold together.** -/
+set_option maxHeartbeats 1000000 in
 theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 tlsW 0 scW oa mO := by
   have hs := hold 11 (by decide) 1 (by decide)
   refine ⟨rtPre mO rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkO, poolReady, by decide, rfl,
@@ -818,6 +819,7 @@ theorem rec_tables : ∀ t ∈ recTables ++ calleeTables, t ∈ allTables := by
   · exact List.mem_append_right _ h
 
 /-- **`recursive_prover_with_prepared_basis`'s entry hypotheses hold together.** -/
+set_option maxHeartbeats 1000000 in
 theorem rec_pre : RecPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 tlsW 0 scW ra mR := by
   refine ⟨rtPre mR rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkR, poolReady, by decide, rfl,
     calleesPre_of mR rfl (by decide) _ rec_tables _ (by decide +kernel) (by decide +kernel)
@@ -856,6 +858,7 @@ theorem stackOkF : StackOk mF S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
 
 /-- **Level 0's rounds' entry hypotheses hold together.** -/
+set_option maxHeartbeats 1000000 in
 theorem rounds_pre : RoundsPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 tlsW 0 scW roundsLoc lr0 terms0 sponge
     [] [] ⟨(1, 0), (8, 0), []⟩ mF :=
   ⟨⟨rtPre mF rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkF, poolReady, by decide, rfl,
