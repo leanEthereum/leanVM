@@ -146,6 +146,72 @@ theorem v_not_piece (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {o' m' : 
     toNat_add_ofNat _ _ (by omega)]
   omega
 
+/-! ## Born regions in `v` and the scratch -/
+
+/-- **A born region of `v`'s words `[j, j + m)`.** -/
+theorem v_born (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} {r j m : Nat}
+    (hro : r ∉ B.ro) (hb : r ∈ B.born) (hm : 0 < m) (h : j + m ≤ xs.length) :
+    RegionOk σ S m0 B r (reg m0 .rdi + BitVec.ofNat 64 (8 * j)) (8 * m) := by
+  have hnw := (v_region hpre).1.1
+  obtain ⟨-, -, hn, -⟩ := pre_parts hpre
+  unfold NoWrap at hnw
+  rw [hn] at hnw
+  refine .inr (.inr ⟨hro, hb, by omega, ?_, fun i hi => ?_⟩)
+  · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · rw [addr_add]; exact v_vs hpre (by omega)
+
+/-- **A born region of the scratch's words `[j, j + m)`.** -/
+theorem s_born (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} {r j m : Nat}
+    (hro : r ∉ B.ro) (hb : r ∈ B.born) (hm : 0 < m) (h : j + m ≤ (reg m0 .rcx).toNat) :
+    RegionOk σ S m0 B r (reg m0 .rdx + BitVec.ofNat 64 (8 * j)) (8 * m) := by
+  have hnw := (s_region hpre).1.1
+  unfold NoWrap at hnw
+  refine .inr (.inr ⟨hro, hb, by omega, ?_, fun i hi => piece_vs hpre h hi⟩)
+  unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
+
+/-- Two ranges of `v`'s words, apart. -/
+theorem vv_apart (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {j m j' m' : Nat}
+    (h : j + m ≤ xs.length) (h' : j' + m' ≤ xs.length) (hm : 0 < m) (hm' : 0 < m')
+    (hd : j + m ≤ j' ∨ j' + m' ≤ j) :
+    Apart (reg m0 .rdi + BitVec.ofNat 64 (8 * j)) (8 * m) (reg m0 .rdi + BitVec.ofNat 64 (8 * j'))
+      (8 * m') := by
+  have hnw := (v_region hpre).1.1
+  obtain ⟨-, -, hn, -⟩ := pre_parts hpre
+  unfold NoWrap at hnw
+  rw [hn] at hnw
+  unfold Apart
+  rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- Two ranges of the scratch's words, apart. -/
+theorem ss_apart (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {j m j' m' : Nat}
+    (h : j + m ≤ (reg m0 .rcx).toNat) (h' : j' + m' ≤ (reg m0 .rcx).toNat) (hm : 0 < m)
+    (hm' : 0 < m') (hd : j + m ≤ j' ∨ j' + m' ≤ j) :
+    Apart (reg m0 .rdx + BitVec.ofNat 64 (8 * j)) (8 * m) (reg m0 .rdx + BitVec.ofNat 64 (8 * j'))
+      (8 * m') := by
+  have hnw := (s_region hpre).1.1
+  unfold NoWrap at hnw
+  unfold Apart
+  rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- A range of `v`'s words and one of the scratch's, apart. -/
+theorem vs_apart (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {j m j' m' : Nat}
+    (h : j + m ≤ xs.length) (h' : j' + m' ≤ (reg m0 .rcx).toNat) (hm : 0 < m) (hm' : 0 < m') :
+    Apart (reg m0 .rdi + BitVec.ofNat 64 (8 * j)) (8 * m) (reg m0 .rdx + BitVec.ofNat 64 (8 * j'))
+      (8 * m') := by
+  obtain ⟨hall, hpw⟩ := rsAll_ok hpre
+  have hnwv := (v_region hpre).1.1
+  have hnws := (s_region hpre).1.1
+  obtain ⟨-, -, hn, -⟩ := pre_parts hpre
+  have hap : Apart (reg m0 .rdi) (8 * xs.length) (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) :=
+    List.rel_of_pairwise_cons hpw (a' := (reg m0 .rdx, _)) (by simp)
+  unfold NoWrap at hnwv hnws
+  unfold Apart at hap ⊢
+  rw [hn] at hnwv
+  rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
+  omega
+
 /-! ## A call of the presort -/
 
 /-- **A call from a cut of the presort to the next**, both with the regions `rs0` and no born
@@ -187,8 +253,8 @@ theorem kcall (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     rw [base_of (B := A) (j := 17) (n := 136) (by rw [hAs]; rfl), e17]
     exact BitVec.add_zero _
   obtain ⟨hreg, hba⟩ := rs0_regsOk hpre (B := B) hBs (by rw [hBro]; decide) hBb e17' hclo
-  exact call_at hpre hS hS' hA hcA hAb hcB (by rw [hBd]; simp) hBbd hm hrsp' hpc hspec hPc hi hok hG
-    hQc hreg hba
+  exact call_at hpre hS hS' hA hcA hcB (by rw [hBd]; simp) hBbd hm hrsp' hpc hspec hPc hi hok hG
+    (fun r b n _ hb => by rw [hAb] at hb; cases hb) (fun a ⟨_, hq, _⟩ => by cases hq) hQc hreg hba
     (fun d2 hk2 => by rw [hBa]; exact clos2_al hpre (by rw [hBs]; rfl) e17' hclo hk2) hQ'
 
 /-! ## The conditions on `n` -/

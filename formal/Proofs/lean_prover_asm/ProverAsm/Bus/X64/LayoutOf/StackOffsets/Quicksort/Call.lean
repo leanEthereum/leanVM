@@ -167,13 +167,63 @@ theorem ww_of_callOk2 {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SSt
 theorem gC_nil {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
     gC σ' [] [] E d = gOf σ' E := rfl
 
-/-- **A call leaf from a cut with no born region**, to the cut after the call: the callee returns
-with `RtPost` over `G`, bytes of `v` and the scratch, the direction flag clear; or it stops. -/
+/-- **What a call does**, from a cut whose regions are `RegionOk`: the callee writes the runtime's
+memory, its stack and `G`, bytes of `v` and the scratch; where `G` meets a born region of the cut, it
+is in the call's written ranges `clim`. -/
+theorem call_eff (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
+    (hS' : S' + 128 ≤ S) {A B : Cut2} {g g' : Nat → BitVec 64} {d0 d1 d2 : MachineData}
+    {p : Nat} {clim : List (Nat × Nat × Nat)} (hreg : RegsOk σ S m0 A g)
+    (hk1 : Kept d0.dmem d1.dmem) (hk01 : Kept m0.dmem d1.dmem) (hwf : (A.envAt k g d0).WFRo)
+    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128) {G : BitVec 64 → Prop}
+    (hG : ∀ a, G a → VS m0 a) (hpost : RtPost rt S' σ σ G d1 d2)
+    (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born → ∀ i < n,
+      G (b + BitVec.ofNat 64 i) → InLim (A.envAt k g d0) clim (b + BitVec.ofNat 64 i)) :
+    CallEff (A.envAt k g d0) (Out σ S m0) m0 B g' p clim
+      (fun a => (σ.own a ∨ scratch d1 S' a ∨ G a ∨ (d1.dmem.get? a).isNone) ∧
+        ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
+          a ≠ b + BitVec.ofNat 64 i) d1 d2 where
+  frame a ha := by
+    refine hpost.2.2.2.1 a fun h => ?_
+    by_cases hin : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
+        ∀ i < n, a ≠ b + BitVec.ofNat 64 i
+    · exact ha (.inr (.inl ⟨h, hin⟩))
+    · push Not at hin
+      obtain ⟨r, b, n, hr, i, hi, rfl⟩ := hin
+      obtain ⟨h1, h2, h3⟩ := (hreg r b n hr).not_callee hpre hS hS' hd hi
+      rcases h with h | h | h | h
+      · exact h1 h
+      · exact h2 h
+      · by_cases hb : r ∈ A.born
+        · exact ha (.inl (hcl r b n hr hb i hi h))
+        · exact h3 hb (hG _ h)
+      · have := hk1 _ (hwf.mapped r b n hr i hi)
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+  rc a h := by
+    rcases h.1 with h | h | h | h
+    · exact .inl (.inl h)
+    · exact .inl (callee_scratch hpre hS' hd h).1
+    · exact .inl (.inr (.inr (hG a h)))
+    · refine .inr ?_
+      unfold Unm
+      cases h0 : m0.dmem.get? a with
+      | none => rfl
+      | some _ =>
+        have := hk01 a (by rw [h0]; rfl)
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+  apart r b n hr i hi h := h.2 r b n hr i hi rfl
+  kept := hpost.1.2
+  saved := hpost.1.1
+
+/-- **A call leaf** to the cut after the call: the callee returns with `RtPost` over `G`, bytes of
+`v` and the scratch, the direction flag clear; or it stops. Where `G` meets a born region of the
+cut, it is in the call's written ranges `clim`. -/
 theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
     (hS' : S' + 128 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
-    (hcA : FrameCut A) (hbA : A.born = []) (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty)
+    (hcA : FrameCut A) (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty)
     (hbd : B.bounds = []) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
@@ -181,9 +231,12 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ AtStop st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) (hi : B.i = i)
-    {σ' : List (Nat × Sym)} {p : Nat}
-    (hok : callOk2 σ' [] [] A B p Sy (writable A) [] [] = true)
+    {σ' : List (Nat × Sym)} {p : Nat} {clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ' [] [] A B p Sy (writable A) clim [] = true)
     {G : BitVec 64 → Prop} (hG : ∀ a, G a → VS m0 a)
+    (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born → ∀ i < n,
+      G (b + BitVec.ofNat 64 i) → InLim (A.envAt k g st.data) clim (b + BitVec.ofNat 64 i))
+    (hclv : ∀ a, InLim (A.envAt k g st.data) clim a → VS m0 a)
     (hQc : ∀ d2, Qc st1.data d2 → RtPost rt S' σ σ G st1.data d2 ∧ d2.df = false)
     (hreg : RegsOk σ S m0 B (gOf σ' (A.envAt k g st.data)))
     (hba : BornApart B (gOf σ' (A.envAt k g st.data)))
@@ -209,7 +262,9 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     rw [fixed_sv hfx (by decide)]
     rfl
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc hspec hPc hi hok
-    (Rc := fun a => σ.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone)
+    (Rc := fun a => (σ.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) ∧
+      ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
+        a ≠ b + BitVec.ofNat 64 i)
     (H' := Hv m0) (P' := Pq rt σ S m0 B Q') ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) fun h => h
   intro st2 hq
   obtain ⟨hpost, hdf2⟩ := hQc st2.data hq
@@ -223,20 +278,13 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this).trans (hkeep1 a ha)
   rw [gC_nil]
-  refine ⟨CallEff.of_rtpost hpost hk01 (fun a h => .inl (.inl h))
-      (fun a h => .inl (callee_scratch hpre hS' hrsp h).1) (fun a h => .inl (.inr (.inr (hG a h))))
-      (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
+  refine ⟨call_eff hpre hS hS' hregA hk1 hk01 hA.wf hrsp hG hpost hcl,
     (fun cc hcc => by cases hcc), fresh_of hpre hS (hk01.trans hpost.1.2) hreg hba,
     hal st2.data hkeep2, (fun q hq => by rw [hbd] at hq; cases hq), (fun a h => ?_),
     hdf2, hpost.2.1, hreg, hba, hQ' st2.data hq hkeep2 hpost.2.2.2.1⟩
-  · obtain ⟨h1, h2, h3⟩ := (hregA r b n hr).not_callee hpre hS hS' hrsp hi
-    rcases h with h | h | h
-    · exact h1 h
-    · exact h2 h
-    · exact h3 (by rw [hbA]; exact List.not_mem_nil) (hG _ h)
-  · rcases h with h | h
-    · rw [List.append_nil] at h
-      rcases inLim_append.mp h with h | h
+  rcases h with h | h
+  · rcases inLim_append.mp h with h | h
+    · rcases inLim_append.mp h with h | h
       · obtain ⟨q, hq, rest⟩ := h
         obtain rfl := hcA.2 q hq
         exact .inl (frameByte_dirty hpre hS hcB hdB e17
@@ -244,7 +292,8 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
       · rcases writable_cases hA hcA hregA.bornVS h with h | h
         · exact .inl (frameByte_dirty hpre hS hcB hdB e17 h)
         · exact .inr (.inl h)
-    · exact .inr (.inl h)
+    · exact .inr (.inl (hclv a h))
+  · exact .inr (.inl h)
 
 /-! ## The callees' preconditions -/
 
