@@ -99,12 +99,18 @@ theorem map_followsUpTo {P : LeanVM.Protocol.Compile.VerifierProgram (List E × 
   | commit _ ih => exact .commit ih
   | query _ ih => exact .query ih
 
+/-- **A claim the reduction can start from**: its instance point has the steps' `P + 4`
+coordinates and its output weights the `1600` bit positions. The words-level `prove_layer` is
+`layerProve` only on claims whose weights it reads in range. -/
+def ValidOC (steps : Nat) (oc : ProverAsm.Model.Orch.OutputClaim) : Prop :=
+  oc.inst.length = packLog steps + 4 ∧ oc.weights.length = 1600
+
 /-- **The orchestration's Keccak callees are the stage's models**: `Callees.fromCommitted` then
 `Callees.witnessProve` on `col` is `Witness::prove` over `Witness::from_committed`, `prove_layer`
 per layer. -/
 def CalleesAreModels (C : Callees T) (steps : Nat) (col : Array K) (fresh : Witness.Buf) :
     Prop :=
-  ∀ oc, C.witnessProve (C.fromCommitted (shape steps) steps col) col oc =
+  ∀ oc, ValidOC steps oc → C.witnessProve (C.fromCommitted (shape steps) steps col) col oc =
     ((stageWitness steps col fresh).prove stageLayer col (toGkrOutputClaim oc)).map ofGkrOpening
 
 /-- `stageLayer` makes `layerProve`'s moves, from the layer's model's end statement. -/
@@ -121,12 +127,13 @@ the orchestration's callees the models, the layer's and the opening's end statem
 theorem keccakStageUpTo_of (C : Callees T) {steps : Nat} {col : Array K} {point : List E}
     {claims : (List E × E) × (List E × E)} {fresh : Witness.Buf}
     (hC : CalleesAreModels C steps col fresh) (hL : LayerEnds steps col fresh)
+    (hv : ValidOC steps ⟨point, claims.1.1, claims.1.2, C.inputWeights claims.2.1⟩)
     (hO : OpenEnds steps col fresh point claims (C.inputWeights claims.2.1))
     (hF : OpenFollowsUpTo steps col fresh point claims (C.inputWeights claims.2.1)) :
     KeccakStageUpTo C steps col point claims := by
   unfold KeccakStageUpTo
   dsimp only
-  rw [hC]
+  rw [hC _ hv]
   have hprove := hO.prove_eq stageLayer (stageLayer_eq hL)
   unfold packLog at hprove
   refine ⟨?_, ?_⟩
@@ -141,6 +148,7 @@ completeness gives. -/
 theorem keccakStageSpec_of (C : Callees T) {steps : Nat} {col : Array K} {point : List E}
     {claims : (List E × E) × (List E × E)} {fresh : Witness.Buf}
     (hC : CalleesAreModels C steps col fresh) (hL : LayerEnds steps col fresh)
+    (hv : ValidOC steps ⟨point, claims.1.1, claims.1.2, C.inputWeights claims.2.1⟩)
     (hO : OpenEnds steps col fresh point claims (C.inputWeights claims.2.1))
     (hF : Script.Follows gkrOpeningOf (verifyKeccak (shape steps).nLog point claims.1 claims.2)
       ((stageWitness steps col fresh).prove stageLayer col
@@ -148,7 +156,7 @@ theorem keccakStageSpec_of (C : Callees T) {steps : Nat} {col : Array K} {point 
     KeccakStageSpec C steps col point claims := by
   unfold KeccakStageSpec
   dsimp only
-  rw [hC]
+  rw [hC _ hv]
   have hprove := hO.prove_eq stageLayer (stageLayer_eq hL)
   unfold packLog at hprove
   rw [← hprove, show (openingOf : List E × List E → ProverAsm.Model.Orch.Opening) =

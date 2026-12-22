@@ -1,6 +1,6 @@
 # The prover model's end theorem: open work
 
-`ProverAsm.Model.End.modelProve_eq_specProve_all` (`ProverAsm/Model/End/Combined.lean:34`) states that the model of `cpu::prove` computes `LeanVM.Prover.prove`. It uses the executor's model, the Keccak GKR's models (`withKeccakModels`) and lane A's models (`OrchA.ModelsA`). Its hypotheses are listed below. Paths are relative to `formal/Proofs/lean_prover_asm/`, and lines are as of the commit that last changed this file.
+`ProverAsm.Model.End.modelProve_eq_specProve_all` (`ProverAsm/Model/End/Combined.lean:34`) states that the model of `cpu::prove` computes `LeanVM.Prover.prove`. It uses the executor's model, the Keccak GKR's models (`withKeccakModels`, its layer prover `prove_layer` on words, `keccakLayerW`) and lane A's models (`OrchA.ModelsA`). Its hypotheses are listed below. Paths are relative to `formal/Proofs/lean_prover_asm/`, and lines are as of the commit that last changed this file.
 
 ## Open work
 
@@ -13,7 +13,6 @@
 | `LayoutFits C program exec` | `ProverAsm/Model/End/Prove.lean:67` | `layout_of`'s stack has at most `2^maxLogStack` words | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `RunA C stacked leaves threads prog t W program exec w ρ` | `ProverAsm/Model/OrchA/Stages.lean:52` | the run's sizes (`logBytecode`, `logMem`, `rows`), the witness build's columns and stack (`cols`, `stack`), `bytecode`, `ladder`, `aligned`, and the open models of lane A (`leaves`, `busFollows`, `deg`, `tableFollows`, `project`) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `KeccakBuildA C w blocks W steps` | `ProverAsm/Model/End/Count.lean:119` | `cpu::build`'s Keccak data: `steps_eq`, `reduction` (`keccak::shape` of the steps), `column` (the `q_keccak` window is `Blocks::place`'s column), `qKeccak` (that window is the specification's `qkeccak` column) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
-| `LayerCalleeEnds layer steps col freshR` | `ProverAsm/Model/End/Keccak.lean:80` | the words-level `prove_layer` is the layer model's `stageLayer` on the rebuilt witness; it rests on `PowerBasis::new(s)` succeeding (`prover.rs:778`) | KgkrTail | `prover-fv/b-kgkr-layer` |
 
 ## The bytes and the failures
 
@@ -63,7 +62,7 @@ These are not hypotheses of the end theorem:
 - `VerifierShapes`: `verifierShapes_of`, in `ProverAsm/Model/End/Prove.lean`.
 - `ExecutorEnds`: `executorEnds_of`, in `ProverAsm/Model/End/Exec.lean`.
 - `LaneAStages`: `OrchA.laneAStages_of`.
-- `KeccakCallees`: `keccakCallees_of`.
+- `KeccakCallees`: `keccakCallees_of`, from the column's `WrittenBy`. The words-level `prove_layer` (`keccakLayerW`, `ProverAsm/Model/End/Layer.lean`) is the layer model's, hence `layerProve`, at every layer below `12` on the claims the reduction gives it: `keccakLayerW_eq`, with `proveLayerW_eq`, `blocksHold_fromCommitted`; the claims' `P + 1` coordinates and `1600` weights are kept by `returns_layerProve`, `returns_layerProve_weights`, and start from `ValidOC` (`CalleesAreModels` asks the equality on valid output claims only). `PowerBasis::new(s)` succeeding (`prover.rs:778`) is `layerPointsHaveBasis`, proved.
 - `KeccakWitnessEnds`, its `WrittenBy` part included: `keccakWitnessEnds_of`.
 - `LayerEnds`: `layerEnds_of`.
 - The lanes' count `KeccakBuildEnds.size`: `lanes_length_of`, from `KeccakStepsCount` and `OpCountsAgree`.

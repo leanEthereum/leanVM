@@ -149,6 +149,29 @@ theorem openFollowsUpTo_of {steps : Nat} {col : Array K} {fresh : Witness.Buf} {
     (by rw [hpt, (packLog_spec steps).2]) hbs hbw, (packLog_spec steps).2]
   exact followsUpTo_keccakProveRet _ _ _ _ _
 
+/-- `keccakOutputWeights` as its fold, stated of the function: the kernel then compares the two
+bodies as terms, where an equation at an argument would evaluate the fold. -/
+theorem keccakOutputWeights_eq : keccakOutputWeights = fun words ↦
+    ((List.range keccakOutputWords).foldl (fun (acc : Array E) w ↦
+      (outputWordWindows w).foldl (fun acc win ↦
+        (List.range win.len).foldl (fun acc z ↦
+          acc.modify (64 * win.slot + win.fromBit + z)
+            (· + words.getD w 0 * eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+      (Array.replicate keccakBits 0)).toList := rfl
+
+/-- The first claim's weights are `1600` long. -/
+theorem keccakOutputWeights_length (words : List E) : (keccakOutputWeights words).length = 1600 := by
+  rw [keccakOutputWeights_eq, Array.length_toList,
+    size_adds_foldl (fun w ↦ adds_foldl fun win ↦ adds_foldl fun z ↦ adds_modify _ _),
+    Array.size_replicate]
+  rfl
+
+/-- A layer's next claim has `1600` weights. -/
+theorem keccakLinearTranspose_length (w : List E) : (keccakLinearTranspose w).length = 1600 := by
+  unfold keccakLinearTranspose
+  dsimp only
+  simp [List.length_flatMap]
+
 theorem size_inputWeights (rho : List E) : (inputWeights rho).size = 4096 := by
   unfold inputWeights weightsOf
   rw [size_adds_foldl (fun w ↦ adds_foldl fun win ↦ adds_foldl fun z ↦ adds_modify _ _),
@@ -160,12 +183,15 @@ steps' variables. -/
 theorem keccakStageUpTo_of_models {T : Types} (C : Callees T) {steps : Nat} {col : Array K}
     {fresh : Witness.Buf} {point : List E} {claims : (List E × E) × (List E × E)}
     (hC : CalleesAreModels C steps col fresh) (hL : LayerEnds steps col fresh)
-    (hw : C.inputWeights = inputWeights) (hpt : point.length = (shape steps).nLog) :
+    (hw : C.inputWeights = inputWeights) (hpt : point.length = (shape steps).nLog)
+    (hwl : claims.1.1.length = 1600) :
     KeccakStageUpTo C steps col point claims := by
   have hbs : (C.inputWeights claims.2.1).size = 4096 := by rw [hw, size_inputWeights]
   have hbw := fun o ho z hz ↦ (show InputWeightsSpec C.inputWeights from hw ▸ inputWeights_spec)
     claims.2.1 o z ho hz
-  exact keccakStageUpTo_of C hC hL (openEnds_of hpt hbs hbw) (openFollowsUpTo_of hL hpt hbs hbw)
+  have hv : ValidOC steps ⟨point, claims.1.1, claims.1.2, C.inputWeights claims.2.1⟩ :=
+    ⟨hpt.trans (packLog_spec steps).2, hwl⟩
+  exact keccakStageUpTo_of C hC hL hv (openEnds_of hpt hbs hbw) (openFollowsUpTo_of hL hpt hbs hbw)
 
 end
 

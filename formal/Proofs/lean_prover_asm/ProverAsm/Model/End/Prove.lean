@@ -37,7 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.E
 open LeanVM.Prover.Script (FollowsUpTo VReturns)
 open ProverAsm.Model.Orch
 open ProverAsm.Model.KeccakGkr.Stage (LayerEnds CalleesAreModels layerEnds_of
-  keccakStageUpTo_of_models packLog)
+  keccakStageUpTo_of_models packLog keccakOutputWeights_length)
 
 @[expose] public section
 
@@ -157,6 +157,7 @@ theorem stages_of (C : Callees T) {logBytecode : Nat} {program : T.Program} {w :
   have hk := keccak_upTo_of_stage C hK.qKeccak hK.reduction hτ hV.tableShape
     fun a ha xi ev hev zs ↦ keccakStageUpTo_of_models C hKC.models hL hKC.inputWeights
       (by rw [(hV.tableShape a ha xi ev hev).2 opKeccak (by decide) |>.1, hτ])
+      (by simp only [keccakClaimsAt]; exact keccakOutputWeights_length _)
   exact ⟨hA.logMem, hA.rows, hA.placements, hA.mu, hA.whirCommit, hA.oodSample, hA.busMoves,
     hA.busFollows, hA.busClaims, hV.busShape, hA.tableMoves, hA.tableFollows, hV.tableShape,
     hk.1, hk.2, hA.openBatch⟩
