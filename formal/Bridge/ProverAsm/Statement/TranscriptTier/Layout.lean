@@ -90,10 +90,10 @@ def panicCountLabel : Label :=
 abbrev rcSize : Nat := 192
 
 /-- The round constants' address. -/
-abbrev rcAddr [Labels] : BitVec 64 := (label Keccak.rcLabel).toBitVec
+abbrev rcAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! Keccak.rcLabel).toBitVec
 
 /-- The round constants that `duplex` (`keccak_f` inlined) reads are at their label. -/
-def RcAt [Labels] (d : DataMem) : Prop := BytesAt d rcAddr Keccak.rcBytes
+def RcAt [Kraken.Labels] (d : DataMem) : Prop := BytesAt d rcAddr Keccak.rcBytes
 
 /-! ## Regions -/
 

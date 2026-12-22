@@ -104,7 +104,7 @@ abbrev grindClaimStack : Nat := 56 + 8 + firstNonceStack
 /-- The closure's precondition on tasks `start .. stop` with `best` holding `b`: the stack,
 `first_nonce`'s tables, the environment at RDI, a lane below `25` and fewer than `64` bits, nonces
 below `2^64`; `best` apart from the stack, the tables and what the closure reads. -/
-def GrindClaimPre [Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
+def GrindClaimPre [Kraken.Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
     (m : MachineData) : Prop :=
   (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ StackOk m grindClaimStack ∧
     TablesAt m grindClaimStack firstNonceTables ∧
@@ -125,7 +125,7 @@ def GrindClaimPost (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop 
 
 /-- **The grind closure's contract.** -/
 def GrindClaimSpec [Host] : Prop :=
-  ∀ e tmpl pos bits w b start stop, Spec (label grindClaimSym)
+  ∀ e tmpl pos bits w b start stop, Spec (Kraken.label! grindClaimSym)
     (GrindClaimPre e tmpl pos bits w b start stop) (GrindClaimPost e tmpl pos bits w b start stop)
 
 /-! ## `ProverState::grind` -/
@@ -136,17 +136,17 @@ abbrev grindStack (S : Nat) : Nat :=
   664 + 8 + max (max duplexStack firstNonceStack) (S + drainFrame)
 
 /-- `GLOBAL_PANIC_COUNT`'s address. -/
-abbrev panicCountAddr [Labels] : BitVec 64 := (label panicCountLabel).toBitVec
+abbrev panicCountAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! panicCountLabel).toBitVec
 
 /-- No thread has panicked: `GLOBAL_PANIC_COUNT`'s count (its low 63 bits) is zero. -/
-def NoPanics [Labels] (d : DataMem) : Prop :=
+def NoPanics [Kraken.Labels] (d : DataMem) : Prop :=
   ∃ v, WordAt d panicCountAddr 8 v ∧ v % 2 ^ 63 = 0
 
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
 thread-local storage at `tb`: the pool (`PoolMem`), `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the
 closure's vtable, the `tls_index` at `tlsIndex`, the thread's `IN_TASK` byte at `tb + dtpoff` and
 its `WORKER_ID` at `cell`. -/
-def GrindShared [Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex dtpoff : BitVec 64)
+def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex dtpoff : BitVec 64)
     (d : DataMem) (q : BitVec 64) : Prop :=
   PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
     InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
@@ -159,7 +159,7 @@ up and, for `T ≥ 2`, the pool at `p` (workers at `wp`) between two dispatches;
 holding its `call` slot; the `tls_index` at `tlsIndex` with offset `0` (local-dynamic); the
 thread's `IN_TASK` at `tb + dtpoff` clear and its `WORKER_ID` at `cell` data memory; that shared
 memory apart from the stack, the tables, the state and its blocks, and not the runtime's. -/
-def GrindPre [Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
+def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
@@ -167,7 +167,7 @@ def GrindPre [Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec
     TablesAt m n firstNonceTables ∧
     sponge.ground = none ∧ NoPanics m.dmem ∧ TopologyAt T m.dmem ∧
     (T < 2 ∨ PoolAt p wp T m.dmem) ∧
-    WordAt m.dmem (addrOf grindVtableLabel + 40#64) 8 (label grindClaimSym).toBitVec.toNat ∧
+    WordAt m.dmem (addrOf grindVtableLabel + 40#64) 8 (Kraken.label! grindClaimSym).toBitVec.toNat ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     WordAt m.dmem (tb + dtpoff) 1 0 ∧ Mapped m.dmem cell 8 ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
@@ -183,7 +183,7 @@ def grindFound (sponge : Sponge) : Option E :=
 If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
 `x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
 next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). -/
-def GrindPost [Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : RtState)
+def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
@@ -203,7 +203,7 @@ def GrindPost [Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : Rt
 `WORKER_ID` at `cell`, and the local-dynamic access to `IN_TASK` through `tlsIndex` and
 `dtpoff`: it returns as `GrindPost`, or stops when the proof's growth fails. -/
 def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) : Prop :=
-  ∀ σ T p wp sponge proof openings h, SpecOrStop (label grindSym)
+  ∀ σ T p wp sponge proof openings h, SpecOrStop (Kraken.label! grindSym)
     (GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sponge proof openings h)
     (GrindPost rt S tb dtpoff σ T p wp sponge proof openings h)
 

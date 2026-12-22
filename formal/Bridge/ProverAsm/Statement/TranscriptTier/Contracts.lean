@@ -73,7 +73,7 @@ def duplexed (sponge : Sponge) : Sponge := Id.run (duplex (m := Id) keccakF1600 
 
 /-- `duplex(out, fs)`'s precondition: the stack, the round constants, a state of `sponge` at RSI
 and 24 bytes at RDI, apart. -/
-def DuplexPre [Labels] (sponge : Sponge) (m : MachineData) : Prop :=
+def DuplexPre [Kraken.Labels] (sponge : Sponge) (m : MachineData) : Prop :=
   let out := reg m .rdi; let fs := reg m .rsi
   StackOk m duplexStack ∧ RcAt m.dmem ∧ FsAt m.dmem fs sponge ∧ Mapped m.dmem out scalarSize ∧
     Disjoint [stackRegion m duplexStack, (rcAddr, rcSize), (fs, stateSize), (out, scalarSize)]
@@ -90,13 +90,13 @@ def DuplexPost (sponge : Sponge) (m m' : MachineData) : Prop :=
 
 /-- **`duplex`'s contract.** -/
 def DuplexSpec [Host] : Prop :=
-  ∀ sponge, Spec (label duplexSym) (DuplexPre sponge) (DuplexPost sponge)
+  ∀ sponge, Spec (Kraken.label! duplexSym) (DuplexPre sponge) (DuplexPost sponge)
 
 /-! ## `observe` -/
 
 /-- `observe(fs, &x)`'s precondition: the stack, the round constants, a state of `sponge` with no
 grind's challenge waiting at RDI (else `absorb` panics), the scalar `x` at RSI, apart. -/
-def ObservePre [Labels] (sponge : Sponge) (x : E) (m : MachineData) : Prop :=
+def ObservePre [Kraken.Labels] (sponge : Sponge) (x : E) (m : MachineData) : Prop :=
   let fs := reg m .rdi; let xa := reg m .rsi
   StackOk m observeStack ∧ RcAt m.dmem ∧ FsAt m.dmem fs sponge ∧ sponge.ground = none ∧
     BytesAt m.dmem xa x.toBytes ∧
@@ -112,7 +112,7 @@ def ObservePost (sponge : Sponge) (x : E) (m m' : MachineData) : Prop :=
 
 /-- **`observe`'s contract.** -/
 def ObserveSpec [Host] : Prop :=
-  ∀ sponge x, Spec (label observeSym) (ObservePre sponge x) (ObservePost sponge x)
+  ∀ sponge x, Spec (Kraken.label! observeSym) (ObservePre sponge x) (ObservePost sponge x)
 
 /-! ## `ProverState`'s methods -/
 
@@ -143,7 +143,7 @@ def ProofGrown (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsH
 
 /-- `add_scalar(ps, &x)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no
 grind's challenge waiting, reading the round constants and the scalar `x` at RSI. -/
-def AddScalarPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+def AddScalarPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (x : E) (m : MachineData) :
     Prop :=
   let ps := reg m .rdi; let xa := reg m .rsi
@@ -160,7 +160,7 @@ def AddScalarPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (pro
 /-- **`add_scalar`'s contract**: it returns as `AddScalarPost`, or stops when the proof's growth
 fails. -/
 def AddScalarSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h x, SpecOrStop (label addScalarSym)
+  ∀ σ sponge proof openings h x, SpecOrStop (Kraken.label! addScalarSym)
     (AddScalarPre rt S σ sponge proof openings h x) (AddScalarPost rt S σ sponge proof openings h x)
 
 /-! ### `add_root` -/
@@ -171,7 +171,7 @@ def rootObserved (sponge : Sponge) (root : Digest256) : Sponge :=
 
 /-- `add_root(ps, &root)`'s precondition: a call on the `ProverState` at RDI with no grind's
 challenge waiting, reading the round constants and the 32 bytes of `root` at RSI. -/
-def AddRootPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+def AddRootPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (root : Digest256)
     (m : MachineData) : Prop :=
   let ps := reg m .rdi; let ra := reg m .rsi
@@ -188,7 +188,7 @@ def AddRootPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof
 /-- **`add_root`'s contract**: it returns as `AddRootPost`, or stops when the proof's growth
 fails. -/
 def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h root, SpecOrStop (label addRootSym)
+  ∀ σ sponge proof openings h root, SpecOrStop (Kraken.label! addRootSym)
     (AddRootPre rt S σ sponge proof openings h root) (AddRootPost rt S σ sponge proof openings h root)
 
 /-! ### `into_proof` -/
@@ -216,7 +216,7 @@ def IntoProofPost (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
 /-- **`into_proof`'s contract**: it returns as `IntoProofPost`, or stops when the proof's growth
 fails. -/
 def IntoProofSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h, SpecOrStop (label intoProofSym)
+  ∀ σ sponge proof openings h, SpecOrStop (Kraken.label! intoProofSym)
     (IntoProofPre rt S σ sponge proof openings h) (IntoProofPost rt S σ proof openings h)
 
 /-! ## The machine code meets the contracts -/

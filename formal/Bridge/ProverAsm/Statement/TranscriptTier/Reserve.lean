@@ -46,7 +46,7 @@ def ReservePost (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : Li
 /-- **The contract of `do_reserve_and_handle`** on a `Vec<u8>`, for every runtime state, `Vec` and
 contents. -/
 def ReserveSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h bytes, SpecOrStop (label reserveSym) (ReservePre rt S σ h bytes) (ReservePost rt S σ h bytes)
+  ∀ σ h bytes, SpecOrStop (Kraken.label! reserveSym) (ReservePre rt S σ h bytes) (ReservePost rt S σ h bytes)
 
 end ProverAsm.Statement.TranscriptTier
 

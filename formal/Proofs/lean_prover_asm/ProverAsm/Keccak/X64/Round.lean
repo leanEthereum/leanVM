@@ -11,13 +11,13 @@ public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUni
 
 `keccak256_x86v3clmul::lanes::hash_many_from_state_uninit` permutes four Keccak states at once, a
 YMM register or a 32-byte stack slot holding one lane of each (`ProverAsm.Model.Keccak.avx2Ops`).
-Its round loop `.LBB169_66` (block `b51` of the ingested code) runs two rounds an iteration. Its
+Its round loop `.LBB203_66` (block `b51` of the ingested code) runs two rounds an iteration. Its
 first 191 instructions (`roundBlk`) are the first of them: θ from the column parities it keeps in
 registers, ρ and π, χ and ι, the round constant broadcast from rustc's table.
 
 `startS` is the loop's head as the executor sees it: region 0 the stack frame from the aligned RSP,
 region 1 the round constants at RDX with RCX at 8 (the first round's), regions 2 and 3 the byte
-masks `vpshufb` rotates with (`.LCPI169_0`, `.LCPI169_1`), the input lanes and parities in the
+masks `vpshufb` rotates with (`.LCPI203_0`, `.LCPI203_1`), the input lanes and parities in the
 registers the loop reads them from. `inSym` names where input lane `i` is (`inLoc`), `outSym` where
 the round leaves output lane `i` (`outLoc`).
 
@@ -38,7 +38,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 @[expose] public section
 
-/-- The loop's first round: the first 191 instructions of `.LBB169_66`. -/
+/-- The loop's first round: the first 191 instructions of `.LBB203_66`. -/
 def roundBlk : List Directive := b51.take 191
 
 /-- A vector register whose lanes are its atoms. -/
@@ -47,7 +47,7 @@ def vin (r : RegMm) (S : SState) : SState := S.setVReg r (mkLanes 8 (Sym.vreg r)
 /-- The loop's head. -/
 def startS : SState :=
   (((initRo [1, 2, 3] [1056, 192, 32, 32] [(.rsp, .ptr 0 0), (.rcx, .lit 8), (.rdx, .ptr 1 0)]
-      (labels := [(".LCPI169_0", 2), (".LCPI169_1", 3)])).withBound (alignFact 0 32).1
+      (labels := [(".LCPI203_0", 2), (".LCPI203_1", 3)])).withBound (alignFact 0 32).1
       (alignFact 0 32).2 |>.withBound (alignFact 2 32).1 (alignFact 2 32).2
       |>.withBound (alignFact 3 32).1 (alignFact 3 32).2
       |>.withKnownBytes 2 0 8 (.lit 0x0605040302010007) |>.withKnownBytes 2 8 8 (.lit 0x0e0d0c0b0a09080f)

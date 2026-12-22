@@ -121,7 +121,7 @@ def labelAddr (l : Label) : Int64 :=
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700
   else if l = poolLabel then 0x1780 else 0x1800
 
-instance labels : Labels := ⟨labelAddr, fun _ ↦ 0⟩
+instance labels : Kraken.Labels := ⟨fun l ↦ some (labelAddr l)⟩
 
 /-- RSP at entry, and the stack below it. -/
 abbrev rsp0 : Nat := 0x70000000
@@ -383,7 +383,7 @@ theorem mC_rsp : rspOf mC = 0x70000000#64 := rfl
 `0x70000000`. -/
 theorem tableAt_of {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
     (hn : n ≤ stackBytes) {t : Label × List UInt8} {a : BitVec 64}
-    (k : Nat) (hseg : segs[k]? = some (a, t.2)) (ha : (label t.1).toBitVec = a)
+    (k : Nat) (hseg : segs[k]? = some (a, t.2)) (ha : (Kraken.label! t.1).toBitVec = a)
     (hno : a.toNat + t.2.length ≤ 2 ^ 64)
     (hap : a.toNat + t.2.length ≤ 0x70000000 - stackBytes) : TableAt m n t := by
   have hn' : n ≤ 4096 := hn
@@ -465,7 +465,7 @@ theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by heavy_decide
 theorem panic_eq : panicCountAddr = 0x1700#64 := by heavy_decide
 theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by heavy_decide
 theorem pool_eq : addrOf poolLabel = 0x1780#64 := by heavy_decide
-theorem claim_eq : (label grindClaimSym).toBitVec.toNat = 0x1800 := by heavy_decide
+theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by heavy_decide
 
 theorem topologyAt : TopologyAt 1 dm := by
   unfold TopologyAt; rw [topo_eq]
