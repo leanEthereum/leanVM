@@ -4,9 +4,10 @@
 # on its own size.
 #
 #   scripts/guest-artifact               # write
-#   scripts/guest-artifact --digest      # also write the guest's core digest, `guests/lean_ethereum.digest` (committed)
+#   scripts/guest-artifact --digest      # also write the digests of the guest's core and of the artefact,
+#                                        # `guests/lean_ethereum.digest` (committed)
 #   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders, the artefact or (with
-#                                        # --digest) the digest is stale
+#                                        # --digest) the digests are stale
 #   scripts/guest-artifact --jobs N      # the Lean build's job cap (lake-build.py's --jobs)
 #   scripts/guest-artifact --mem GB      # the Lean build's memory budget (lake-build.py's --mem)
 #
@@ -15,8 +16,8 @@
 # guest in Lean, and when the program does not have 2^K slots (exit 3, `log size N`), export at N and compile again.
 # Run from anywhere; it works in lean_vm. `scripts/regen-guest.sh` runs it with `--digest` before `guest-export`, which
 # then exports the artefact as the statement's program, and `crates/aggregation/build.rs` runs it without, when a file
-# the artefact is compiled from changed: the artefact is not committed, the digest is, so a build whose guest changed
-# without a regeneration refuses the artefact (`unified_guest`).
+# the artefact is compiled from changed: the artefact is not committed, the digests are, so a build whose guest
+# changed without a regeneration refuses the artefact (`unified_guest`), and one without Lean downloads it.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check=() jobs=() digest=()

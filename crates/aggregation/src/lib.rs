@@ -27,7 +27,7 @@
 //! size, and here the inner bytecode is this one. Its digest does not need a
 //! fixed point, riding the statement instead of the code. The compiled guest
 //! (`guests/lean_ethereum.compiled`) is not committed: `build.rs` writes it with
-//! `formal/Proofs/lean_vm/scripts/guest-artifact`, and [`unified_guest`] loads it
+//! `formal/Proofs/lean_vm/scripts/guest-artifact`, or downloads it without Lean, and [`unified_guest`] loads it
 //! once its inputs and Fiat-Shamir IV check out.
 //!
 //! One fixed polynomial, the stacked bytecode, is too

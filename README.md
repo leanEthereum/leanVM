@@ -83,7 +83,7 @@ Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS 
 | Zig      | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
 | Nim      | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z`                                                                                 |
 
-Install commands and supported platforms are in [`bindings/README.md`](bindings/README.md). Rust code uses `lean_vm` directly.
+Install commands and supported platforms are in [`bindings/README.md`](bindings/README.md). Rust code uses `lean_vm` directly. Building from source does not need Lean: without it, the build downloads the compiled guest.
 
 ## benchmarks
 

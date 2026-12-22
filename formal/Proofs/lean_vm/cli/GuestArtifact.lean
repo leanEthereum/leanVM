@@ -30,9 +30,10 @@ Run from `formal/Proofs/lean_vm`.
   (`P` and `L` lines, `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
   `crates/aggregation/src/guest.rs` loads it and checks both header lines against what it
   compiles and proves.
-* `lake exe guest-artifact FILE --digest DIGEST` also writes the program's core digest
-  (`Text.coreDigest`, in hexadecimal) to `DIGEST`, the repository's committed
-  `guests/lean_ethereum.digest`, which `guest.rs` includes; `scripts/regen-guest.sh` passes it,
+* `lake exe guest-artifact FILE --digest DIGEST` also writes `DIGEST`, the repository's committed
+  `guests/lean_ethereum.digest`, two Keccak-256 digests in hexadecimal: a `core` line, the program's core digest
+  (`Text.coreDigest`), which `guest.rs` includes, and a `compiled` line, the digest of `FILE`'s bytes, by which
+  `crates/aggregation/build.rs` downloads it without Lean; `scripts/regen-guest.sh` passes it,
   `crates/aggregation/build.rs` does not, so a build after a change to the guest that was not
   regenerated refuses the artefact.
 * With `--check` it writes nothing and fails when `FILE` (or `DIGEST`) differs.
@@ -98,8 +99,10 @@ def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UIn
   let text := s!"input {inputDigest core}\n\
     iv {Text.hex (KeccakHash.digestBytes (iv c logSize (Nat.le_of_not_gt h)))}\n" ++
     render c (fnNames (fns.map (·.1))) ++ renderLines lines
-  let digest := Text.hex (KeccakHash.digestBytes (Text.coreDigest core)) ++ "\n"
-  let outputs := (file, text) :: digestFile.toList.map (·, digest)
+  let hex (d : Digest256) : String := Text.hex (KeccakHash.digestBytes d)
+  let digests (_ : Unit) : String := s!"core {hex (Text.coreDigest core)}\n\
+    compiled {hex (KeccakHash.keccak256 text.toUTF8.toList)}\n"
+  let outputs := (file, text) :: digestFile.toList.map (·, digests ())
   if checkOnly then
     let mut ok := true
     for (path, t) in outputs do

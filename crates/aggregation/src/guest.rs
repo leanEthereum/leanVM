@@ -10,10 +10,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
-/// The digest of the aggregation guest's core IR (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, elaborated and
-/// written in a canonical text, `LeanVM.Core.Text.coreDigest`), in hexadecimal: `lake exe guest-core` writes it, and
-/// its `--check`, which `formal/Proofs/lean_vm/scripts/regen-guest.sh --check` and CI run, keeps it the tree's.
-pub(super) const GUEST_CORE_DIGEST: &str = include_str!("../../../guests/lean_ethereum.digest");
+/// Two Keccak-256 digests in hexadecimal, a line each: `core`, of the aggregation guest's core IR
+/// (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, elaborated and written in a canonical text,
+/// `LeanVM.Core.Text.coreDigest`), and `compiled`, of the [`ARTIFACT`]'s bytes, by which `build.rs` downloads it.
+/// `formal/Proofs/lean_vm/scripts/guest-artifact --digest` writes them, and CI checks that they are the tree's.
+const DIGESTS: &str = include_str!("../../../guests/lean_ethereum.digest");
 
 /// The guest compiled by the back end written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`), at the fixed point on
 /// its own size: an `input` line (the [`input_digest`] it was compiled from), an `iv` line (its Fiat-Shamir IV), then
@@ -44,14 +45,15 @@ pub(super) fn fiat_shamir_iv_scalars() -> [F192; 2] {
 }
 
 /// What the guest is compiled from under `replacements` (`placeholder_map` at some size): Keccak-256 of its core IR's
-/// digest ([`GUEST_CORE_DIGEST`]) and its placeholders'.
+/// digest ([`core_digest`]) and its placeholders'.
 pub(super) fn input_digest(replacements: &BTreeMap<String, String>) -> [u8; 32] {
     hash_pair(&core_digest(), &hash(placeholder_lines(replacements).as_bytes()))
 }
 
-/// [`GUEST_CORE_DIGEST`] as its 32 bytes.
+/// The `core` line of [`DIGESTS`] as its 32 bytes.
 fn core_digest() -> [u8; 32] {
-    let text = GUEST_CORE_DIGEST.trim();
+    let text = DIGESTS.lines().find_map(|line| line.strip_prefix("core "));
+    let text = text.expect("guests/lean_ethereum.digest: no `core` line").trim();
     assert_eq!(
         text.len(),
         64,

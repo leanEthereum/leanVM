@@ -66,9 +66,8 @@ jobs:
           sudo mkswap "$dir/swapfile.lean"
           sudo swapon "$dir/swapfile.lean"
           free -g
-      # Against the committed core digest: the artefact's `input` line, which `guest.rs` checks, names it.
       - name: Compile the guest (guest-artifact)
-        run: formal/Proofs/lean_vm/scripts/guest-artifact
+        run: formal/Proofs/lean_vm/scripts/guest-artifact --digest
       - name: Save the Lean build
         if: env.COLD != 'true' && github.ref == 'refs/heads/main' && steps.lean-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -87,3 +86,6 @@ jobs:
           path: guests/lean_ethereum.compiled
           if-no-files-found: error
           retention-days: 3
+      # After the upload, so that a caller's jobs that run after a failure have the guest.
+      - name: The committed digests are this guest's (formal/Proofs/lean_vm/scripts/guest-artifact --digest writes them)
+        run: git diff --exit-code guests

@@ -9,7 +9,7 @@ Where things are:
 - test programs: `formal/Proofs/lean_vm/tests/LeanVMTests/Programs/` (`Basic.lean` the compiler's test programs with their public input and witness streams, `Vm.lean` the VM's and the prover's, `Chain.lean` the verifiers' fixture, `Snippets.lean` the aggregation tests' `main`s over guest functions), compiled by `lake exe guest-backend export programs|snippets` into `crates/zkdsl/tests/compiled/` (`<name>.txt`, `<name>.inputs`) and `crates/aggregation/snippets/`;
 - this crate: the disassembler (`disassemble`, the `DBG_DISASM` workflow); its tests prove and run the compiled test programs on the stable prover.
 
-After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/lean_ethereum.compiled`, not committed), its core digest (`guests/lean_ethereum.digest`, committed: the prover refuses an artefact whose input digest does not match it) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
+After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/lean_ethereum.compiled`, not committed), the digests of its core and of its bytes (`guests/lean_ethereum.digest`, committed: the prover refuses an artefact whose input digest does not match the first, and a build without Lean downloads the artefact of the second) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
 
 ## The field, and indices in the exponent
 

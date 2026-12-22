@@ -4,6 +4,9 @@
 //! the last build, or takes the file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree. A source
 //! package without the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the artefact in
 //! `guests/`, and it is taken as is.
+//!
+//! Without Lean, the artefact is the one whose digest is committed (`guests/lean_ethereum.digest`), downloaded from the
+//! release CI publishes it to (`rust.yml`'s `publish-guest`). So an edit to the guest has no effect without Lean.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -41,7 +44,11 @@ const INPUTS: &[&str] = &[
     "formal/Spec/Verifier",
     "formal/Proofs/fast/Fast",
     "guests/lean_ethereum.compiled",
+    "guests/lean_ethereum.digest",
 ];
+
+/// Where CI publishes each compiled guest, as `lean_ethereum-<digest>.compiled`.
+const PUBLISHED: &str = "https://github.com/leanEthereum/leanVM/releases/download/guest-artifacts";
 
 /// The variables a build script inherits that would retarget the nested cargo build of `guest-export` (a wrapper such
 /// as clippy's, another target's flags or target directory).
@@ -76,7 +83,10 @@ fn main() {
             for input in INPUTS {
                 println!("cargo:rerun-if-changed={}", root.join(input).display());
             }
-            write_artifact(&root);
+            match lean_bin() {
+                Some(bin) => write_artifact(&root, bin),
+                None => fetch_artifact(&root),
+            }
             root.join("guests/lean_ethereum.compiled")
         }
     };
@@ -86,8 +96,11 @@ fn main() {
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", artifact.display());
 }
 
-/// `lake`'s directory: on the `PATH`, else elan's default.
+/// `lake`'s directory: on the `PATH`, else elan's default. None on Windows, which cannot run `guest-artifact`.
 fn lean_bin() -> Option<PathBuf> {
+    if cfg!(windows) {
+        return None;
+    }
     let on_path = Command::new("lake")
         .arg("--version")
         .output()
@@ -101,15 +114,55 @@ fn lean_bin() -> Option<PathBuf> {
     elan.join("bin/lake").is_file().then(|| elan.join("bin"))
 }
 
-fn write_artifact(root: &Path) {
-    let Some(bin) = lean_bin() else {
-        panic!(
-            "building `aggregation` compiles the guest with the Lean back end \
-             (formal/Proofs/lean_vm/scripts/guest-artifact), which needs the Lean toolchain: install elan \
-             (https://github.com/leanprover/elan), which reads formal/Proofs/lean_vm/lean-toolchain, and python3; or \
-             set LEANVM_GUEST_ARTIFACT to a guests/lean_ethereum.compiled that script wrote from this tree"
-        )
+/// Whether `path` holds the artefact of digest `digest`.
+fn is_pinned(path: &Path, digest: &str) -> bool {
+    let hex = |bytes: [u8; 32]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    std::fs::read(path).is_ok_and(|bytes| hex(keccak256::hash(&bytes)) == digest)
+}
+
+/// The published artefact of the committed digest, unless `guests/` holds it. It is checked before it takes its name,
+/// so a build beside this one reads a whole file.
+fn fetch_artifact(root: &Path) {
+    let guests = root.join("guests");
+    let path = guests.join("lean_ethereum.compiled");
+    let digests = std::fs::read_to_string(guests.join("lean_ethereum.digest")).unwrap();
+    let digest = digests
+        .lines()
+        .find_map(|line| line.strip_prefix("compiled "))
+        .expect("guests/lean_ethereum.digest: no `compiled` line")
+        .trim();
+    if is_pinned(&path, digest) {
+        return;
+    }
+    let url = format!("{PUBLISHED}/lean_ethereum-{digest}.compiled");
+    let download = guests.join(format!("lean_ethereum.compiled.{}", std::process::id()));
+    let curl = Command::new("curl")
+        .args(["-fsSL", "--retry", "3", "--connect-timeout", "30", "-o"])
+        .arg(&download)
+        .arg(&url)
+        .output();
+    let failure = match curl {
+        Err(e) => Some(format!("curl does not run: {e}")),
+        Ok(o) if !o.status.success() => Some(String::from_utf8_lossy(&o.stderr).trim().to_string()),
+        Ok(_) if !is_pinned(&download, digest) => Some("the file downloaded has another digest".into()),
+        // Another build may have put the same file there first.
+        Ok(_) => std::fs::rename(&download, &path)
+            .err()
+            .filter(|_| !is_pinned(&path, digest))
+            .map(|e| format!("{}: {e}", path.display())),
     };
+    let _ = std::fs::remove_file(&download);
+    if let Some(failure) = failure {
+        panic!(
+            "the compiled guest: Lean is not installed, guests/lean_ethereum.compiled is not the file of the digest in \
+             guests/lean_ethereum.digest, and downloading {url} failed ({failure}). Either install elan \
+             (https://github.com/leanprover/elan) and python3, and the build compiles the guest (not on Windows), or \
+             set LEANVM_GUEST_ARTIFACT to a guests/lean_ethereum.compiled written from this tree"
+        );
+    }
+}
+
+fn write_artifact(root: &Path, bin: PathBuf) {
     let mut cmd = Command::new(root.join("formal/Proofs/lean_vm/scripts/guest-artifact"));
     for var in NESTED_CARGO_UNSET {
         cmd.env_remove(var);
@@ -127,6 +180,6 @@ fn write_artifact(root: &Path) {
     assert!(
         status.success(),
         "formal/Proofs/lean_vm/scripts/guest-artifact failed ({status}): the guest does not compile, or its Lean build \
-         failed"
+         failed; LEANVM_GUEST_ARTIFACT can name a guests/lean_ethereum.compiled written from this tree instead"
     );
 }
