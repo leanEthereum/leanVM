@@ -596,8 +596,9 @@ environment in R9 and its vtable in the first stack word, its `call` slot the tr
 (`run_layers`' closures call it). The sink's job is ready for the window (`SinkJob.Ready`), takes each block of
 the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack, and its calls on blocks of that
 size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch, its
-thread-local memory `Free` the workers' scratches alone: the memory their lines regrow into is the runtime's,
-which the dispatch's `NewLive` frames, so a block a claim allocates and keeps is the sink's effect's).
+thread-local memory `Free` the workers' scratch cells alone, not their lines: an old line is the runtime's
+memory, and a line a claim regrows, or a block a claim allocates and keeps (even at an old line's address),
+is framed by the dispatch's `NewLive`, so it is the sink's effect's).
 `defer_deep`, the second stack word in the Rust, is constant-folded to `true` (both callers, `encode_lane_major`
 and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
@@ -632,7 +633,7 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
     SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
-      (fun p ↦ ∃ i < T, InScratch (scratchCell (sc.tbs i) sc.off) (sc.lines i) p)
+      (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
