@@ -393,10 +393,14 @@ theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
   exact mapped_of (holdE i hi) _ (entsE_len _ he).ge
 
-theorem gotSlotsE : GotSlots σE dmE :=
-  gotSlots_at (g := 0x91000) (v := 0x90000) (fun _ _ ↦ rfl) (by decide +kernel)
-    ⟨mappedE (b := (0x91000, 8)) (by decide +kernel),
-      (word0E (entsE.length - 1) (by decide) 8 (by decide +kernel)).trans (by decide +kernel)⟩
+/-- Region `e` of the memory holds its bytes. -/
+theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
+  rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
+
+theorem gotSlotsE : GotSlots σE dmE := by
+  have h := holdM' (0x91000, 8, w 0x90000) (by decide +kernel)
+  exact gotSlots_at (g := 0x91000) (v := 0x90000) (fun _ _ ↦ rfl) (by decide +kernel)
+    ⟨mapped_of h 8 (by decide +kernel), (wordOf_base h 8 (by decide +kernel)).trans (by decide +kernel)⟩
     (by decide) (fun _ h ↦ h) (by decide +kernel)
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
@@ -720,9 +724,7 @@ theorem blockAt_of {d : DataMem} {a ptr : BitVec 64} {b : Block} (h : HoldsAt d 
   simp only [List.length_append, length_hdr, length_w, Nat.reduceAdd] at g2 g3
   exact ⟨⟨ptr, (vecAt_of g1 hok).1, hc⟩, ⟨hk, g2⟩, ⟨hr, g3⟩⟩
 
-/-- Region `e` of the memory holds its bytes. -/
-theorem holdM (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
-  rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
+theorem holdM (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := holdM' e he
 
 theorem holdIn (i : Nat) (h : i < inEnts.length) : HoldsAt dmE inEnts[i].1 inEnts[i].2.2 :=
   holdM _ (List.mem_append_right _ (List.mem_append_right _ (List.getElem_mem h)))
@@ -849,10 +851,10 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   unfold BalancePre
   dsimp only
   rw [hps, hrdi]
-  refine ⟨rfl, rtPreE _ stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
+  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by decide, ?_, by decide,
     psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
-    regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide),
+    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), ?_⟩
   · intro d hd
