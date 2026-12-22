@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsCall
+public import ProverX64V3Clmul.Mle.FillTab.Claims
 
 /-!
 # A dispatch's call entry: the runtime and the callee's stack (x86-64)
@@ -24,7 +25,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {K : DispSite} {sl : List (Nat × Nat × DVal)}
+variable [Host] {c : Call} {K : DispSite} {sl : List (Nat × Nat × DVal)}
   {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : LeanVM.Protocol.Compile.Sponge}
   {σc : RtState} {d0 : MachineData} {m : DataMem}
 
@@ -44,14 +45,14 @@ theorem pubW_off (he : Entry c) (hr : RunAt c lines bl sp σc d0) {q : BitVec 64
 /-- **The runtime's state at the call's entry.** -/
 theorem PubKeep.rtAt (he : Entry c) (hr : RunAt c lines bl sp σc d0) (hk : PubKeep K c sl d0 m) :
     RtAt c.rt σc m :=
-  RtAt.of_same ⟨hr.frame.2.1, hr.frame.2.2.1, hr.frame.2.2.2.2.2⟩ hk.kept hk.same
+  ProverX64V3Clmul.Runtime.RtAt.of_same ⟨hr.frame.2.1, hr.frame.2.2.1, hr.frame.2.2.2.2.2⟩ hk.kept hk.same
     (fun q hq ↦ (pubW_off he hr hq).1) fun l hl i hi hq ↦
       (pubW_off he hr hq).2 l hl i hi (ProverX64V3Clmul.Mle.FillTab.inRange_self _)
 
 /-- **The workers' scratches at the call's entry.** -/
 theorem PubKeep.tls (he : Entry c) (hr : RunAt c lines bl sp σc d0) (hk : PubKeep K c sl d0 m) :
     TlsScratch σc c.X.T c.X.tbs c.X.off lines m := by
-  refine ProverX64V3Clmul.KeccakGkr.TlsScratch.of_sameOutside hr.disp.tls hk.kept hk.same
+  refine ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside hr.disp.tls hk.kept hk.same
     fun i hi q hq hW ↦ ?_
   have hsh : c.X.Shared lines d0.dmem q := .inr (.inr (.inr (.inl ⟨i, hi, hq⟩)))
   rcases hW with hW | hW | hW | hW
