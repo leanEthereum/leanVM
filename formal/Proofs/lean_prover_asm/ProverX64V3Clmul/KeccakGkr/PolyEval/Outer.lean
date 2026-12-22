@@ -89,7 +89,7 @@ abbrev savedAt : List (Reg64 × Nat) :=
 abbrev lenS : Sym := .load 0 392 8
 
 /-- The largest length whose tables' bytes fit in `isize`. -/
-def maxLen : Nat := 12009599006321327
+@[expose] def maxLen : Nat := 12009599006321327
 
 theorem p0_exit : p0.exit = .call powersSym := by decide +kernel
 theorem p0_mem : p0.out.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 2448, 8, .lit 0⟩] ++
@@ -193,6 +193,7 @@ theorem p21_regs : p21.out.reg .rsp = some (.ptr 0 6600) ∧
     ∀ q ∈ savedAt, p21.out.reg q.1 = some (.load 0 q.2 8) := by decide +kernel
 
 theorem p22_exit : p22.exit = .jump label_18 := by decide +kernel
+theorem p22_mem : p22.out.mem = [] := by decide +kernel
 theorem p22_regs : p22.out.reg .rsp = some (.ptr 0 8) ∧ p22.out.reg .rdi = some (.lit 8) := by
   decide +kernel
 
