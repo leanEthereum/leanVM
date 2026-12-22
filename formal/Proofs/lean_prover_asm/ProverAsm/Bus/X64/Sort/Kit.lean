@@ -3,6 +3,8 @@ module
 public import ProverAsm.Contract.Sort.Specs
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Kit
+public import ProverAsm.Bus.X64.Coarsen.Exit
+public import ProverAsm.Bus.X64.Coarsen.Vec
 
 /-!
 # What the sorts' cut proofs share
@@ -75,6 +77,10 @@ def Hs (m0 : MachineData) (sz n : Nat) : (Nat → BitVec 64) → BitVec 64 → P
 /-- A leaf's writes: region 0, the frame's `F + 8` bytes. -/
 def Fr (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ F + 8)
+
+/-- A cut's dirty ranges: region 0, the frame's `F` bytes below the return address. -/
+def FrD (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ F)
 
 /-- Where a run ends: the return with `SortPost`, or a stop entry. -/
 def Done [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop) (sz : Nat)
@@ -186,11 +192,11 @@ theorem leaf_fr (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) (hloc : L
   obtain ⟨h1, h2⟩ := inLim_fr hpre hS hA hrs0 hl ha
   exact frame_not_own hpre hS h1 h2 ho
 
-/-- **The return's postcondition**, from a cut whose only dirty range is the frame's and an exit that writes only the
+/-- **The return's postcondition**, from a cut whose dirty ranges are the frame's (`FrD`) and an exit that writes only the
 slice besides: the slice holds `L`, a permutation of `xs` with `Sorted L`. -/
 theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S)
     (hA : At2 k m0 F (Out S F m0) (Hs m0 sz xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, F + 8))
-    (hd : c.dirty = [(0, 0, F)]) {lim : List (Nat × Nat × Nat)}
+    (hd : FrD F c.dirty = true) {lim : List (Nat × Nat × Nat)}
     (hlim : ∀ a, InLim (c.envAt k g st.data) lim a → InRange (reg m0 .rdi) (sz * xs.length) a)
     {d : MachineData} (hsv : Saved m0 d) (hdf : d.df = false) (hk : Kept m0.dmem d.dmem)
     (hso : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
@@ -202,22 +208,20 @@ theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs 
   have hsame : SameOutside m0.dmem d.dmem (fun p ↦ σ.own p ∨ scratch m0 S p ∨
       InRange (reg m0 .rdi) (sz * xs.length) p ∨ (m0.dmem.get? p).isNone) := hso.mono fun a h => by
     rcases h with h | h | h | h
-    · rw [hd] at h
-      rcases inLim_append.mp h with h | h
+    · rcases inLim_append.mp h with h | h
       swap
       · exact .inr (.inr (.inl (hlim a h)))
       obtain ⟨q, hq, b, n, hb, h1, h2⟩ := h
-      rw [List.mem_singleton] at hq
-      subst hq
-      have hb' : (c.regions g)[0]? = some (b, n) := hb
-      rw [Cut.regions_get, hrs0] at hb'
+      simp only [FrD, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hd
+      obtain ⟨hq0, hqF⟩ := hd q hq
+      have hb' : (c.regions g)[q.1]? = some (b, n) := hb
+      rw [hq0, Cut.regions_get, hrs0] at hb'
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       rw [base17 hA, rsp_sub (by omega)] at h1 h2
       refine .inr (.inl ?_)
       unfold scratch
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      simp only at h1 h2
       omega
     · exact .inr (.inr (.inl h))
     · refine .inr (.inl ?_)

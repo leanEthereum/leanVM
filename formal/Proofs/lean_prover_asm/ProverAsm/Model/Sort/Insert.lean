@@ -1,5 +1,7 @@
 module
 
+public import ProverAsm.Model.Sort.Order
+
 /-!
 # `insertion_sort_shift_left`'s step, on lists
 
@@ -140,6 +142,72 @@ theorem holeAt_sorted [Inhabited α] {R : α → α → Prop} (htrans : ∀ {a b
     rw [ite_eq_right ha1, ite_eq_left ha2]; exact hhi (b - 1) (by omega) (by omega)
   · -- two shifted elements
     rw [ite_eq_right ha1, ite_eq_right ha2]; exact hL (a - 1) (b - 1) (by omega) (by omega)
+
+/-! ## A stable insertion sort's step
+
+The input `ps` sorted by a strict order `T` (a stable sort's elements in their positions' order); after step `i` the
+first `i` elements are a permutation of `ps`' first `i`, sorted by `KeyTie key T` (`Order`), and the rest are `ps`'.
+The step moves `L[i]` (`ps[i]`) before the elements whose key is above its and after those whose key is not. -/
+
+theorem keyTie_trans {key : α → Nat} {T : α → α → Prop} (hT : ∀ {a b c}, T a b → T b c → T a c) {a b c : α}
+    (h1 : KeyTie key T a b) (h2 : KeyTie key T b c) : KeyTie key T a c := by
+  unfold KeyTie at *
+  rcases h1 with h1 | ⟨h1, t1⟩ <;> rcases h2 with h2 | ⟨h2, t2⟩
+  · exact .inl (by omega)
+  · exact .inl (by omega)
+  · exact .inl (by omega)
+  · exact .inr ⟨by omega, hT t1 t2⟩
+
+/-- The step's first `i + 1` elements and the rest. -/
+theorem holeAt_take_drop [Inhabited α] (hh : h ≤ i) (hi : i < L.length) :
+    (holeAt L h i y).take (i + 1) = L.take h ++ y :: (L.drop h).take (i - h) ∧
+      (holeAt L h i y).drop (i + 1) = L.drop (i + 1) := by
+  have hl : (L.take h ++ y :: (L.drop h).take (i - h)).length = i + 1 := by
+    simp only [List.length_append, List.length_take, List.length_cons, List.length_drop]; omega
+  unfold holeAt
+  rw [← List.cons_append, ← List.append_assoc]
+  exact ⟨List.take_left' hl, List.drop_left' hl⟩
+
+/-- **A stable insertion step**: the step's result is as before, one element further. -/
+theorem holeAt_stable [Inhabited α] {key : α → Nat} {T : α → α → Prop} (hT : ∀ {a b c}, T a b → T b c → T a c)
+    {ps L : List α} (hps : ps.Pairwise T) (hlen : L.length = ps.length) (hi : i < L.length)
+    (hdrop : L.drop i = ps.drop i) (hperm : (L.take i).Perm (ps.take i)) (hs : (L.take i).Pairwise (KeyTie key T))
+    (hh : h ≤ i) (hlo : 0 < h → key (L.getD (h - 1) default) ≤ key (L.getD i default))
+    (hhi : ∀ r, h ≤ r → r < i → key (L.getD i default) < key (L.getD r default)) :
+    (holeAt L h i (L.getD i default)).drop (i + 1) = ps.drop (i + 1) ∧
+      ((holeAt L h i (L.getD i default)).take (i + 1)).Perm (ps.take (i + 1)) ∧
+      ((holeAt L h i (L.getD i default)).take (i + 1)).Pairwise (KeyTie key T) ∧
+      (holeAt L h i (L.getD i default)).length = ps.length := by
+  obtain ⟨htk, hdr⟩ := holeAt_take_drop (y := L.getD i default) hh hi
+  have hpi : i < ps.length := by omega
+  -- `L[i]` is `ps[i]`, after every element of `L`'s first `i`
+  have hLi : L.getD i default = ps[i] := by
+    have h1 : (L.drop i)[0]? = (ps.drop i)[0]? := by rw [hdrop]
+    rw [List.getElem?_drop, List.getElem?_drop, Nat.add_zero, List.getElem?_eq_getElem hi,
+      List.getElem?_eq_getElem hpi, Option.some.injEq] at h1
+    rw [getD_eq hi, h1]
+  have hLs : L.take (i + 1) = L.take i ++ [L.getD i default] := by
+    rw [List.take_succ_eq_append_getElem hi, getD_eq hi]
+  have hPs : ps.take (i + 1) = ps.take i ++ [ps[i]] := List.take_succ_eq_append_getElem hpi
+  have hbelow : ∀ x ∈ L.take i, T x (L.getD i default) := by
+    intro x hx
+    rw [hLi]
+    have h1 : (ps.take i ++ [ps[i]]).Pairwise T := hPs ▸ hps.sublist (List.take_sublist _ _)
+    exact (List.pairwise_append.1 h1).2.2 x (hperm.subset hx) _ (List.mem_singleton_self _)
+  refine ⟨by rw [hdr, ← List.drop_drop, hdrop, List.drop_drop], ?_, ?_, by rw [holeAt_length hh hi, hlen]⟩
+  · rw [htk, hPs, ← hLi]
+    have hL : L.take i = L.take h ++ (L.drop h).take (i - h) := by
+      rw [← List.take_add, Nat.add_sub_cancel' hh]
+    refine List.perm_middle.trans ?_
+    rw [← hL]
+    exact ((List.perm_cons _).2 hperm).trans (List.perm_append_singleton _ _).symm
+  · refine holeAt_sorted (fun h1 h2 ↦ @keyTie_trans _ key T @hT _ _ _ h1 h2) hh hi hs (fun hh0 ↦ ?_)
+      (fun r hr1 hr2 ↦ .inl (hhi r hr1 hr2))
+    rcases Nat.lt_or_eq_of_le (hlo hh0) with hlt | heq
+    · exact .inl hlt
+    · refine .inr ⟨heq, hbelow _ ?_⟩
+      rw [getD_eq (by omega)]
+      exact List.mem_iff_getElem.2 ⟨h - 1, by simp; omega, by simp⟩
 
 /-- The first element alone is sorted. -/
 theorem pairwise_take_one {R : α → α → Prop} (l : List α) : (l.take 1).Pairwise R := by
