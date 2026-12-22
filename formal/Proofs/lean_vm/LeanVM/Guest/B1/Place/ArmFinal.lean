@@ -204,7 +204,7 @@ open LeanVM.Guest.Lift (anyAtom walk_leafOk calls_nil_of_leafOk)
 @[expose] public section
 
 theorem find_is_zero : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core :=
-  coreProgram_find?_at (j := idx% «is_zero») rfl
+  find% «is_zero»
 
 /-- `is_zero`'s limbs hint. -/
 def izHint : Atom := .hint (.limbs (.n 0) [.n 1, .n 2])
