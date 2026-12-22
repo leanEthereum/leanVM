@@ -17,7 +17,9 @@ The contract of `crate::stage!("Build witness", || build(program, &exec, layout,
 `drop(exec)` after it (`cpu/mod.rs:229` to `231`, `cpu/layout.rs:214`), inlined into `cpu::prove_execution`, as a
 fragment of `ProverX64V3Clmul.Prove.CpuProveExecution.code` from `.LBB325_19` (directive `118`, assembly line
 100361), where `LayoutOfFragSpec` leaves it, to the call of `drop_glue::<Trace>` on the moved execution's trace
-(directive `2656`, line 102975), which has no contract: the trace's blocks stay live.
+(directive `2656`, line 102975): the execution, moved to `480(%rsp)` (`memcpy` of 296 bytes), its pages and its
+unconstrained reads' buffer freed, its trace at `536(%rsp)` with its heap blocks (`traceBlocks`) still live, which
+that call frees (`DropTraceSpec`, stated here).
 
 - **Arguments** (`BuildArgs`): the execution, its memory image (`cpu::Memory`, `CellsAt`), its trace (`Trace`, its
   rows in chunks of `2^14`, `RowsAt`), the bytecode counts, `counts`, `cycles` and `mem_used`; the program's
@@ -35,7 +37,7 @@ fragment of `ProverX64V3Clmul.Prove.CpuProveExecution.code` from `.LBB325_19` (d
 every column with a window: `Model.Witness.Tables.Check`). The execution's memory pages, their `Vec`, the unconstrained
   reads' and the blocks' buffers are freed (`taken`).
 - **Callees** whose contracts are hypotheses: lane B's (`GPowersJobSpec`, the trampoline of `g_powers`' dispatch at
-  directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec`, from which
+  directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec` (proved: `linear_spec`, `cody/prover-fv/b-kwlinear` `980e4e320a`), from which
   `run_jobSpec` proves the trampoline of `write_committed`'s `run` dispatch at directive `1933` and its serial call at
   `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here: no
   branch states it). The runtime's (`Contracts`) are the end theorem's. The other sites (`split_stack`'s pad tail at
@@ -116,6 +118,22 @@ def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.T
 
 /-- A `bool` byte. -/
 def boolByte (b : Bool) : UInt8 := if b then 1 else 0
+
+/-- The heap block a `Vec` at `a` owns, `elem` bytes an entry: its buffer and capacity's bytes, none at capacity
+`0` (the dangling pointer). -/
+def ownedBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : List (BitVec 64 × Nat) :=
+  let cap := wordOf d a 8
+  if cap = 0 then [] else [(BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * cap)]
+
+/-- The heap blocks a `Rows<T>` at `a` owns, `size` bytes a row: its chunks' `Vec`'s buffer and each chunk's. -/
+def rowsBlocks (d : DataMem) (a : BitVec 64) (size : Nat) : List (BitVec 64 × Nat) :=
+  let cp := BitVec.ofNat 64 (wordOf d (off a 8) 8)
+  ownedBlock d a 24 ++ (List.range (wordOf d (off a 16) 8)).flatMap fun i ↦ ownedBlock d (off cp (24 * i)) size
+
+/-- The heap blocks the `Trace` at `a` owns: its six tables' rows' and its bytecode counts'. -/
+def traceBlocks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  rowsBlocks d a 24 ++ rowsBlocks d (off a 32) 24 ++ rowsBlocks d (off a 64) 16 ++ rowsBlocks d (off a 96) 24 ++
+    rowsBlocks d (off a 128) 24 ++ rowsBlocks d (off a 160) 176 ++ ownedBlock d (off a 192) 4
 
 /-- `isa::KeccakFlags`, 7 bytes: `in_odd`, `out_odd`, `val`, `state`, `two`, then `place` (an `Option<u8>`, its
 tag, then the byte offset `2c`). -/
@@ -287,7 +305,7 @@ def GPowersJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop
 /-! ## The fragment -/
 
 /-- Where the build's arguments and result are at the fragment's start: the program, the execution, the steps'
-`Blocks`, the `Layout`, the `Witness` it writes; the enclosing frame's slots it clobbers (`frame`); the registers
+`Blocks`, the `Layout`, the `Witness` it writes, the trace it leaves for `drop_glue::<Trace>`; the enclosing frame's slots it clobbers (`frame`); the registers
 and slots live at `stop` with their values (`regs`, `slots`); what it reads of the state before it beyond its
 arguments (`liveIn`); the enclosing frame's size from RSP (`frameBytes`) and the functions it calls or reads
 through the GOT (`got`). `proveBuildLoc` is `prove_execution`'s. -/
@@ -297,6 +315,7 @@ structure BuildLoc where
   blocks : MachineData → BitVec 64
   layout : MachineData → BitVec 64
   witness : MachineData → BitVec 64
+  trace : MachineData → BitVec 64
   frame : MachineData → List (BitVec 64 × Nat)
   regs : LiveRegs
   slots : LiveSlots
@@ -371,7 +390,8 @@ rows). RSP is as at the start, the
 direction flag clear, the live registers and slots hold their values; the runtime's invariant holds, the
 scratches are in place, every live block but the scratches' lines and the blocks the fragment frees is still
 live; `IN_TASK` is clear; memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's
-slots and in the freed blocks. -/
+slots and in the freed blocks; the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
+live, for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
 def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
@@ -381,11 +401,35 @@ def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
+    TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+    (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
     ∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
       ProverAsm.Statement.WitnessAt (fun _ ↦ True) m'.dmem (loc.witness m) w.q.toList
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList)) (fun d p ↦ LayoutAt d p a.layout)
         a.mem.len.log2 (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth
         a.trace.keccak.size
+
+/-- `core::ptr::drop_glue::<cpu::trace::Trace>`. -/
+def dropTraceLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace5TraceEBH_"
+
+/-- `drop_glue::<Trace>`'s entry state (RDI the trace), with `S` bytes of stack: the runtime at `σ`; the trace's
+224 bytes mapped, off the stack, none of the runtime's; each of its heap blocks (`traceBlocks`) live, mapped and
+not wrapping; the direction flag clear. -/
+def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S [(reg m .rdi, 224)] ∧
+    ∀ b ∈ traceBlocks m.dmem (reg m .rdi), b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
+
+/-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
+memory changed only in them, the runtime's memory and the stack; the direction flag clear. -/
+def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  ∃ σ', RtPost rt S σ σ' (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false
+
+/-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
+`536(%rsp)`). -/
+def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
 
 /-- **The build's contract**, as a fragment of `cpu::prove_execution` from `start` to `stop`, the dispatcher's
 `WORKER_ID` at `cell`, its block of thread-local storage at `tb` (`IN_TASK` at its `dtpoff`, the `tls_index` at
@@ -405,7 +449,7 @@ assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, lin
 `LayoutOfFragSpec`'s `Ok` exit leaves:
 
 - arguments: `program` in R12, `exec` at `192(%rsp)`, `keccak_blocks` in RBX, the `Layout` at `2432(%rsp)`;
-- result: the `Witness` at `1824(%rsp)` (lines 102919 to 102937: `q` at `1824`, the words at `1848` and `1872`,
+- result: the trace at `536(%rsp)` (the execution's, moved with it to `480`, line 102948); the `Witness` at `1824(%rsp)` (lines 102919 to 102937: `q` at `1824`, the words at `1848` and `1872`,
   the layout moved to `1896`, `log_mem` at `2104`, the reduction at `2112`);
 - clobbered slots: the frame but `472(%rsp)` (`&public_input`, which the transcript reads later);
 - live at `stop`: RBP the program (line 102887, read at 103279); slots `136` `log_inv_rate` (R13, line 100364),
@@ -421,6 +465,7 @@ def proveBuildLoc : BuildLoc where
   blocks m := reg m .rbx
   layout m := frameAt m 2432
   witness m := frameAt m 1824
+  trace m := frameAt m 536
   frame m := [(0, 472), (480, 2408)].map fun r ↦ (frameAt m r.1, r.2)
   regs := [(.rbp, fun m ↦ reg m .r12)]
   slots m := [(frameAt m 136, 8, (reg m .r13).toNat), (frameAt m 224, 8, (reg m .r12).toNat),
