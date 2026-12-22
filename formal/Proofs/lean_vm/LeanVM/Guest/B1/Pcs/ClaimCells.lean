@@ -167,17 +167,19 @@ end Claim
 /-- **The first two cells of a claim and its first carry**, as `pcs_claim` sums them from `n`'s
 word and the root's lanes' pieces. -/
 theorem head_cells {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64) (h2 : r2 < 2 ^ 64)
-    (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) {n : ℕ} (hn : n < 256) (x : E) (xs : List E) :
-    let D := claimDigits n [r0, r1, r2, r3, r4] (x :: xs)
+    (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) {n : ℕ} (hn : n < 256) (xs : List E)
+    (hx : 0 < xs.length) :
+    let D := claimDigits n [r0, r1, r2, r3, r4] xs
     word 1 0 + word n 0 * word 256 0 + word (r0 % 2 ^ 48) 0 * word 65536 0 +
         word 0 1 * (word (r0 / 2 ^ 48) 0 + word (r1 % 2 ^ 48) 0 * word 65536 0) = cellAt D 0 ∧
       word (r1 / 2 ^ 48) 0 + word (r2 % 2 ^ 48) 0 * word 65536 0 +
         word 0 1 * (word (r2 / 2 ^ 48) 0 + word (r3 % 2 ^ 48) 0 * word 65536 0) = cellAt D 1 ∧
       word (r3 / 2 ^ 48) 0 + word (r4 % 2 ^ 48) 0 * word 65536 0 +
         word 0 1 * word (r4 / 2 ^ 48) 0 = carryCell D 0 := by
+  obtain ⟨x, xs, rfl⟩ := List.exists_cons_of_length_pos hx
   intro D
   obtain ⟨e0, e1, e2, e3, e4, e5⟩ := chunkNat_claim_head h0 h1 h2 h3 h4 n x xs
-  have e5' := chunk_p_mod h0 h1 h2 h3 h4 n (x :: xs) (e := 0) (Nat.zero_le _) (by simp)
+  have e5' := chunk_p_mod h0 h1 h2 h3 h4 n (x :: xs) (e := 0) (Nat.zero_le _) hx
   simp (disch := omega) only [word_add_shl 8 (c := 256) (by norm_num),
     word_add_shl 16 (c := 65536) (by norm_num), word_pack]
   refine ⟨?_, ?_, ?_⟩
