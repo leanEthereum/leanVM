@@ -46,7 +46,7 @@ The bits of an `F192x4` (three `__m256i`) and of an unreduced `Sum4` are the fie
 them take their meaning as `LaneReps`, which lane B's four-lane `F192` lemmas (H12) supply.
 -/
 
-public section
+@[expose] public section
 
 namespace ProverAsm.Contract.Bus.Callees
 

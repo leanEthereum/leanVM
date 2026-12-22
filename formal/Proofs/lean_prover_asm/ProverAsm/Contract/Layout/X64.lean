@@ -63,8 +63,7 @@ def witnessOutOfRangeTag : Nat := 2 ^ 63 + 3
 writes its `Layout` (208 bytes) and the row counts' array it is passed (48 bytes); `prove_execution`'s result
 (16 bytes written on the `Err` exit); the enclosing frame's slots the fragment clobbers (`frame`); the registers
 live at each exit (`okRegs`, `errRegs`) and the slots live at the `Ok` exit (`okSlots`), with their values; the
-enclosing frame's size from RSP (`frameBytes`) and the functions the fragment calls or reads through the GOT
-(`got`). `proveLayoutOfLoc` is `prove_execution`'s. -/
+enclosing frame's size from RSP (`frameBytes`). `proveLayoutOfLoc` is `prove_execution`'s. -/
 structure LayoutOfLoc where
   progLen : MachineData → Nat
   memLen : MachineData → Nat
@@ -78,7 +77,6 @@ structure LayoutOfLoc where
   okSlots : LiveSlots
   errRegs : LiveRegs
   frameBytes : Nat
-  got : List Label
 
 /-- The layout `layout_of` returns at the start's lengths: the model's `layoutOf` at their log-sizes. -/
 def LayoutOfLoc.layoutRs (loc : LayoutOfLoc) (m : MachineData) : ProverAsm.Model.Layout.LayoutRs :=
@@ -86,13 +84,16 @@ def LayoutOfLoc.layoutRs (loc : LayoutOfLoc) (m : MachineData) : ProverAsm.Model
 
 /-- The fragment's entry state, with `S` bytes of stack below RSP: the direction flag clear and RSP `0` modulo
 `16` (the inlining function's body, which calls `layout_of` at that RSP, so it enters at `8` modulo `16`); the
-enclosing frame (`FragmentFrame`); the runtime at `σ`; the words read mapped; the `Layout`'s and the row
+enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
+the result); the runtime at `σ`; the words read mapped; the `Layout`'s and the row
 counts' slots, the result and the words read apart, off the stack, none of the runtime's
 (`layout_of`'s `Regions`); the result and the words read none of the frame's clobbered slots. The pool's
-parameters only place `FragmentFrame`'s frame: the fragment does not dispatch. -/
-def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp : BitVec 64) (T : Nat)
+parameters only place `FragmentFrame`'s frame and keep the pool apart from the fragment's writes: the fragment
+does not dispatch. -/
+def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (loc : LayoutOfLoc) (m : MachineData) : Prop :=
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc loc.frameBytes loc.got m ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes ((loc.result m, 16) :: loc.frame m) m ∧
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) (loc.frame m)
@@ -126,8 +127,8 @@ def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc
 /-- **The `layout_of` fragment's contract**, from `start` to `ok` or `err`: under `layout_of`'s contract with `Sl`
 bytes of stack (`LayoutOfSpec`, lane A's `a-layoutof`), its call taking `8` more. -/
 def LayoutOfFragSpec [Host] (rt : Runtime) (S Sl : Nat) (start ok err : Int64) (loc : LayoutOfLoc) : Prop :=
-  Sl + 8 ≤ S → LayoutOfSpec rt Sl → ∀ σ pool wp T (sc : Scratches),
-    Fragment2OrStop start ok err (LayoutOfFragPre rt S σ pool wp T sc loc) (LayoutOfFragOk rt S σ loc)
+  Sl + 8 ≤ S → LayoutOfSpec rt Sl → ∀ σ pool wp cell T (sc : Scratches),
+    Fragment2OrStop start ok err (LayoutOfFragPre rt S σ pool wp cell T sc loc) (LayoutOfFragOk rt S σ loc)
       (LayoutOfFragErr rt S σ loc)
 
 /-- The executor's result, `&Execution`, whose address the prologue saves at `192(%rsp)` (assembly line 100241). -/
@@ -153,7 +154,7 @@ assembly line 100307) to `.LBB325_19` (directive `118`, line 100361) or, `mu > 3
   `472(%rsp)` `&public_input` (R8, line 100322);
 - live at the `Err` exit: RDI the `Layout`, RBX `keccak_blocks`, R14 the result, R15 the unconstrained reads'
   count (`0`, tested at line 100280 on the way out);
-- the frame: `prove_execution`'s `2888` bytes, as for `proveCommitLoc`; nothing through the GOT. -/
+- the frame: `prove_execution`'s `2888` bytes, as for `proveCommitLoc`. -/
 def proveLayoutOfLoc : LayoutOfLoc where
   progLen m := wordOf m.dmem (off (reg m .rsi) 16) 8
   memLen m := wordOf m.dmem (off (execAt m) 24) 8
@@ -169,7 +170,6 @@ def proveLayoutOfLoc : LayoutOfLoc where
   errRegs := [(.rdi, fun m ↦ frameAt m 2432), (.rbx, fun m ↦ reg m .rcx), (.r14, fun m ↦ reg m .r14),
     (.r15, fun m ↦ reg m .r15)]
   frameBytes := 2888
-  got := []
 
 end ProverAsm.Contract.Layout
 
