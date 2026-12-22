@@ -2,8 +2,7 @@
   LeanVM.Guest.Expand
 
   The zkDSL front end in Lean: a source function and its `Const` arguments to the core IR function
-  the compiler lowers, by the compiler's own rules (`crates/zkdsl_compiler/src/lower.rs` and
-  `lower/*.rs`, leanVM main `40f877dc`).
+  the compiler lowers.
 -/
 
 module
@@ -23,7 +22,7 @@ other functions in source order, then every `Const` specialization and `mul_rang
 order lowering asks for them. Every decision the compiler makes on the source is made here the
 same way, from the same readings:
 
-* compile-time evaluation (`eval`, `lower/eval.rs`): an expression's integer reading (`u128`,
+* compile-time evaluation (`eval`): an expression's integer reading (`u128`,
   checked), its field reading (`+` is `XOR`), and the address `cell·g^k` it denotes; `const(...)`
   reads its operators as integers and rejects a leaf whose two readings differ;
 * virtual bindings: a g-power, a shifted pointer and a field constant bind no value, and fold into
@@ -38,14 +37,14 @@ same way, from the same readings:
   `StackBuf` as a `StackBuf(n)` parameter, a capture the body binds in its own scope being the
   body's own name (`settle_loop_captures`: the helper is expanded again with it unbound);
 * `StackBuf` runs, slices, list literals and `addr`, heap addressing, and the hints;
-* the Keccak builtins (`lower/builtins.rs`): `keccak(a, b, out, tail=, len=, state=)` and
+* the Keccak builtins: `keccak(a, b, out, tail=, len=, state=)` and
   `keccak_cells(cells, out, state=, len=, final=)`, a list
   comprehension expanded once its bounds are compile-time integers, one `KECCAK` atom per block of
   136 bytes (block `k` reading nine cells from cell `17k/2` in the layout of its parity, each block
   after the first added, one `XOR` a cell, to the rate of the thirteen-cell state the block before
   it wrote in a fresh run, and reading that state's capacity cells, the first block the state
   `state=` names or the zero state), the padding XORed into the message cells as constants or one
-  `XOR` with a constant cell (`xor_byte`), the lazily `SET` padding run `[0x01, 0, 0, 0, 0]` whose
+  `XOR` with a constant cell, the lazily `SET` padding run `[0x01, 0, 0, 0, 0]` whose
   windows are the constant `tail` runs, the zero capacity and the zero value slots
   (`keccak_pad_run`, reverting at a
   branch join with the bindings, set above every dispatch of `@inline` arms), the
@@ -53,8 +52,8 @@ same way, from the same readings:
   destination holds (`keccak_out`), a heap destination's through a stack run of its size, copied
   out afterwards; `keccak(..., state=)`, the overwrite duplex step (eight message cells, the state's
   cells `8` to `12` kept); `keccak_row(cells, out, cap=, x0=, x1=, <flags>)`, one `KECCAK` atom
-  with every operand and flag named, its value slots runs of two or lists of two words
-  (`value_slot`). A `KECCAK` that writes a value it reads fails (`emit_keccak`).
+  with every operand and flag named, its value slots runs of two or lists of two words. A `KECCAK` that writes a value
+  it reads fails.
 
 What the compiler shares (pure results, pooled constants, repeated loads) is not shared here: a
 second occurrence is a second atom with a fresh name, on the same relation. A value's name is its
@@ -71,18 +70,18 @@ offset; either way the compiler's `FOLD_MAX` test on such a pointer counts that 
 does not; a
 hint left pending at the end of a branch gets the compiler's anchor (`SET 0`) when no atom
 followed it, which may differ where the compiler's sharing emitted nothing; and a block's four
-`tail` cells or a value slot's two are used in place (`sponge_run`) only when they are one run of
+`tail` cells or a value slot's two are used in place only when they are one run of
 the expansion (`V.adjacent`), where the compiler also uses cells that its allocator happened to
 place one after another: there the expansion copies them into a fresh run, and a certificate places
 each copy in the cell it copies. A `keccak_row` message word that is no literal `0` is a value, as
 the compiler reads it (`sponge_cells`); a constant tail word is set into the run's cell the first
 time its constant goes into a tail run, where the compiler copies its pooled cell there and its copy
-pass (`opt.rs`, Retarget) moves the constant into the run's cell, and copied from a constant value
+pass moves the constant into the run's cell, and copied from a constant value
 afterwards, where the run pins that cell and the copy stays (`runConsts`).
 
 One decision is not made here: a `HeapBuf` that some run allocates after a call keeps its place in
 the expansion, where the compiler moves its allocation hint to just before the function's first
-call, or refuses the program when it cannot (`lower/hoist.rs`, `hoist_heap_bufs`).
+call, or refuses the program when it cannot.
 -/
 
 namespace LeanVM.Guest.Expand
@@ -146,7 +145,7 @@ structure Bound where
   int : Option Nat
   deriving Inhabited
 
-/-- A materialized shifted pointer (`Scope::mat_cells`): the value `out` holds `base·g^exp`, made
+/-- A materialized shifted pointer: the value `out` holds `base·g^exp`, made
 as `src · g^dist` (`src` the base itself or an earlier materialization of it). -/
 structure Mat where
   exp : Nat
@@ -182,19 +181,19 @@ structure St where
   path : List Seg
   tag : Nat
   /-- A count of the frame cells claimed: the call area, then each `fresh` and `freshRun`, summed.
-  It is not the compiler's next cell (`FnLower::next`), which starts a loop helper one cell
+  It is not the compiler's next cell, which starts a loop helper one cell
   further and reuses a `match`'s cells across its arms. -/
   cells : Nat := 0
   out : Array NStmt
   /-- A hint emitted since the last instruction. -/
   pending : Bool
   inlineCalls : List String
-  /-- The run `[0x01, 0, 0, 0, 0]` set for the `keccak`s of this scope (`Scope::keccak_pad`). -/
+  /-- The run `[0x01, 0, 0, 0, 0]` set for the `keccak`s of this scope. -/
   keccakPad : Option (List V) := none
   /-- The constants set in this scope, as the compiler pools them (the keys of
   `Scope::const_cells`): which of them are set decides how a shifted pointer is made. -/
   consts : List E := []
-  /-- The constants whose pooled cell a `keccak_row` tail run took (`opt.rs`'s Retarget): the
+  /-- The constants whose pooled cell a `keccak_row` tail run took : the
   first copy of a constant into a tail run moves the constant into the run's cell, which a run then
   pins, so a later copy of it stays a copy. -/
   runConsts : List E := []
@@ -202,12 +201,12 @@ structure St where
   write-once, each holds zero once written, so a `keccak_row` under `val` may name one where its
   row must read zero. -/
   zeroCells : List V := []
-  /-- The shifted pointers materialized in this scope, by base (`Scope::mat_cells`). -/
+  /-- The shifted pointers materialized in this scope, by base. -/
   mats : List (V × List Mat) := []
   /-- The run each `addr` pointer names: the pointer is a name, no value, until materialized. -/
   addrRuns : List (V × List V) := []
   /-- The scrutinee of the `match` the one being lowered enters directly, its arms ending in
-  the next one's dispatch (`chain_next`). -/
+  the next one's dispatch. -/
   chainNext : Option V := none
   /-- Set for a `match` an earlier one's arms dispatch into: its scrutinee (`chain_in`). -/
   chainIn : Option V := none
@@ -215,9 +214,6 @@ structure St where
   queue : Array Func
   /-- The loops lowered so far in this function. -/
   loopCtr : Nat := 0
-  /-- Each source name bound to a value, in order (`rebind`): a value's name for the proofs
-  (`guest-core --names`), not read by the lowering. -/
-  binds : Array (String × V) := #[]
   /-- The captures a loop helper's body bound in its own scope (`settleLoopCaptures`). -/
   rebound : List String := []
   deriving Inhabited
@@ -328,12 +324,7 @@ def checkNotReserved (n : String) : M Unit := do
 /-- Bind a name, clearing its integer reading (`rebind`). -/
 def rebind (n : String) (b : Binding) : M Unit := do
   checkNotReserved n
-  let named : List (String × V) := match b with
-    | .scalar v => [(n, v)]
-    | .stack cells => cells.zipIdx.map fun (c, k) => (s!"{n}[{k}]", c)
-    | _ => []
-  modify fun st => { st with names := (n, ⟨b, none⟩) :: st.names.filter (·.1 != n),
-                             binds := st.binds ++ named.toArray }
+  modify fun st => { st with names := (n, ⟨b, none⟩) :: st.names.filter (·.1 != n) }
 
 /-- Attach an integer reading to a name's binding (`set_int`). -/
 def setInt (n : String) (k : Nat) : M Unit :=
@@ -381,7 +372,7 @@ def gmul (a b : GAddr) : Option GAddr :=
 /-- A constant array element's word. -/
 def arrayWord (c : Nat × Nat × Nat) : E := word c.1 c.2.1 c.2.2
 
-/-! ## Evaluation (`lower/eval.rs`) -/
+/-! ## Evaluation -/
 
 mutual
 /-- Every compile-time reading of `e` (`eval`). -/
@@ -546,14 +537,14 @@ def constGpow (e : Expr) : M (Option Nat) := do
 
 /-! ## Emission helpers -/
 
-/-- Record `c` as a constant set in this scope (`Scope::const_cells`). -/
+/-- Record `c` as a constant set in this scope. -/
 def poolConst (c : E) : M Unit :=
   modify fun st => if st.consts.contains c then st else { st with consts := c :: st.consts }
 
 /-- Whether `c` is a constant set in this scope. -/
 def hasConst (c : E) : M Bool := return (← get).consts.contains c
 
-/-- A fresh value holding `c` (`const_cell`). -/
+/-- A fresh value holding `c`. -/
 def constCell (c : E) : M V := do
   let o ← fresh
   emitAtom (.const o c)
@@ -576,7 +567,7 @@ def pureMul (a b : V) : M V := do
 def copy (src dst : V) : M Unit := emitAtom (.copy dst src)
 
 /-- The word `off` through `ptr` is `d` (`DEREF`): through an `addr` pointer, the run's cell `off`
-itself, which the compiler reads through its frame pointer at the run's offset (`heap_base`), else
+itself, which the compiler reads through its frame pointer at the run's offset, else
 a load. -/
 def loadVia (d ptr : V) (off : Nat) : M Unit := do
   match (← get).addrRuns.find? (·.1 == ptr) with
@@ -602,8 +593,8 @@ from `c` and `g^exp` (`mem.rs`, `materialize`). The compiler hands a second mate
 the same `c·g^exp` the first's cell; here it is the first's atoms again, on fresh values. -/
 def materialize (ga : GAddr) : M V := do
   -- An `addr` pointer, shifted or not: the compiler's base is its own frame pointer and the run's
-  -- offset (`stack_addr`), which this expansion does not place, so its materialization is the `addr`
-  -- of the run from cell `exp` on, one per scope as the compiler's own cell (`Scope::mat_cells`).
+  -- offset, which this expansion does not place, so its materialization is the `addr`
+  -- of the run from cell `exp` on, one per scope as the compiler's own cell.
   if let some c := ga.base then
     if let some (_, cells) := (← get).addrRuns.find? (·.1 == c) then
       let mats ← matsOf c
@@ -645,7 +636,7 @@ def frameCell (arr idx : Expr) : M (Option V) := do
       | some c => return some c
       | none => fail s!"index {k} out of bounds (StackBuf size {cells.length})"
 
-/-- `addr(sb)` (`stack_addr`). -/
+/-- `addr(sb)`. -/
 def stackAddr (args : List Expr) : M GAddr := do
   let [a] := args | fail "addr(buf) takes one StackBuf"
   checkBound a
@@ -802,7 +793,7 @@ def checkReturns (callee : String) (n : Nat) : M Unit := do
     if d.returnShapes.length != n then
       fail s!"`{callee}` returns {d.returnShapes.length} values, call binds {n}"
 
-/-! ## Keccak (`lower/builtins.rs`)
+/-! ## Keccak
 
 The lowering's view of a message cell, the padding run, and the absorption of a message into
 `KECCAK` atoms, block by block: everything of `keccak` and `keccak_cells` that evaluates no source
@@ -833,8 +824,8 @@ def isRun : List V → Bool
   | a :: b :: vs => a.adjacent b && isRun (b :: vs)
   | _ => true
 
-/-- The five values `[0x01, 0, 0, 0, 0]` every `keccak` of this scope shares, set at the first
-(`keccak_pad_run`): a zero `tail`, `cap` and value slot are its windows from `1`, a padded
+/-- The five values `[0x01, 0, 0, 0, 0]` every `keccak` of this scope shares, set at the first: a zero `tail`, `cap`
+and value slot are its windows from `1`, a padded
 `tail` `[0x01, 0, 0, 0]` and slot `[0x01, 0]` its windows from `0`. -/
 def keccakPadRun : M (List V) := do
   if let some o := (← get).keccakPad then return o
@@ -857,8 +848,8 @@ def spongeCell : SpongeCell → M V
       constCell c
   | .cell o => return o
 
-/-- Consecutive values holding `cells`, a block's four `tail` cells or a value slot's two
-(`sponge_run`): where they already lie, a window of the padding run, or a fresh copy. -/
+/-- Consecutive values holding `cells`, a block's four `tail` cells or a value slot's two: where they already lie, a
+window of the padding run, or a fresh copy. -/
 def spongeRun (cells : List SpongeCell) : M (List V) := do
   let vals := cells.filterMap fun | .cell o => some o | _ => none
   if vals.length == cells.length && isRun vals then return vals
@@ -876,7 +867,7 @@ def spongeRun (cells : List SpongeCell) : M (List V) := do
 /-- The shared zero run's first two values, a zero value slot (`keccak_pad_run() + 1`). -/
 def zeroSlot : M (List V) := return ((← keccakPadRun).drop 1).take 2
 
-/-- XOR the byte `v` into byte `pos` of the message cells (`xor_byte`): into a constant, or by one
+/-- XOR the byte `v` into byte `pos` of the message cells: into a constant, or by one
 `XOR` with a constant cell. -/
 def xorByte (cells : List SpongeCell) (pos v : Nat) : M (List SpongeCell) := do
   let i := pos / 16
@@ -930,7 +921,7 @@ def blockOperandsInto (block : List SpongeCell) (st : List V) : M (List V × Lis
       pure t
   return (m, tail, ← spongeXor (st.getD 8 default) (block.getD 8 .zero) none)
 
-/-- A `KECCAK` atom, rejecting one that writes a value it reads (`emit_keccak`): the write would
+/-- A `KECCAK` atom, rejecting one that writes a value it reads: the write would
 conflict with the value read. -/
 def emitKeccak (ins outs : List V) (flags : LeanVM.Semantics.KeccakFlags) : M Unit := do
   if outs.any ins.contains then
@@ -940,7 +931,7 @@ def emitKeccak (ins outs : List V) (flags : LeanVM.Semantics.KeccakFlags) : M Un
 /-- The `KECCAK` atoms absorbing `cells`, the first into the thirteen-cell `state` if given (else
 the zero state), each later one into the state the block before it wrote, its cells added to the
 state's rate cells and its capacity read from the state's cells `9` to `12`; the last writes its
-cells of `out` (`emit_keccak_message`). Block `k` is read in the layout of its parity, so each block
+cells of `out`. Block `k` is read in the layout of its parity, so each block
 but the last writes its state, in a fresh run, in the next one's layout. With `finalLen` the
 message is the cells' first `finalLen` bytes, padded, in `finalLen / rate + 1` blocks
 (`primitives::hash::permutations`), the last writing the digest; without, the cells
@@ -1172,7 +1163,7 @@ def powExpr : Nat → Expr → Expr → M V
     return acc
 termination_by structural n => n
 
-/-- Evaluate `e` into `dst` (`expr_into`). -/
+/-- Evaluate `e` into `dst`. -/
 def exprInto : Nat → Expr → V → M Unit
   | 0, _, _ => fail "expansion fuel exhausted"
   | n + 1, e, dst => do
@@ -1254,7 +1245,7 @@ def heapAddrSpan : Nat → Expr → Expr → Nat → M (V × Nat)
     arrayPtr n arr idx
 termination_by structural n => n
 
-/-- Address `arr·g^extra`, the first of `span` cells bounds-checked together (`heap_base`). -/
+/-- Address `arr·g^extra`, the first of `span` cells bounds-checked together. -/
 def heapBase : Nat → Expr → Nat → Nat → M (V × Nat)
   | 0, _, _, _ => fail "expansion fuel exhausted"
   | n + 1, arr, extra, span => do
@@ -1733,8 +1724,7 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
 termination_by structural n => n
 
 /-- The most bits an exponent hint (`hint_decompose_bits_exponent`,
-`hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`,
-`lower/builtins.rs`). -/
+`hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`). -/
 def maxExponentBits : Nat := 40
 
 /-- The Keccak builtins, `assert_in_k` and the hints (`lower_builtin`); `false` for another
@@ -1976,7 +1966,7 @@ def lowerKeccakCells : Nat → List Expr → M Unit
     keccakFinish out
 termination_by structural n => n
 
-/-- A `keccak_row` value slot's two consecutive values (`value_slot`): a run of two in place (a heap
+/-- A `keccak_row` value slot's two consecutive values: a run of two in place (a heap
 run through fresh values, one `DEREF` each), a list of two words as `spongeRun` gathers them (`[0, 0]`
 the shared zero run, `[1, 0]` the padding run), and the shared zero run when omitted. -/
 def valueSlot : Nat → Option Expr → M (List V)
@@ -2037,7 +2027,7 @@ def lowerKeccakRow : Nat → List Expr → M Unit
       | .list ws => ws.zipIdx.mapM fun (w, i) => do
           if (← tryConstInt w) == some 0 then return SpongeCell.zero
           -- a constant tail word: the compiler copies its pooled cell into the run, and its copy pass
-          -- (`opt.rs`, Retarget) moves the constant into the run's cell at its first such copy
+          -- moves the constant into the run's cell at its first such copy
           if 4 ≤ i && i < 8 then
             if let some c ← tryFieldConst w then
               if !(← get).runConsts.contains c then
@@ -2205,7 +2195,7 @@ end
 /-- The fuel of an expansion: deeper than any nesting of the guest. -/
 def fuel : Nat := 100000
 
-/-- The parameters' bindings and cells (`lower_func`). -/
+/-- The parameters' bindings and cells. -/
 def paramBindings (f : Func) : List (String × Bound) × List V := Id.run do
   let mut names := []
   let mut pos := 0
@@ -2233,11 +2223,11 @@ def initState (p : Program) (f : Func) (queue : Array Func) (own : List String :
     pending := false, inlineCalls := [],
     keccakPad := none, queue }
 
-/-- Lower a function's body (`lower_func`). -/
+/-- Lower a function's body. -/
 def lowerFunc (f : Func) : M Unit := do
   if (← ctx).isMain then
     -- `main` halts at its end, so a `return` anywhere else would read as an early exit that does
-    -- not happen (`lower_func`).
+    -- not happen.
     for (s, i) in f.body.zipIdx do
       let trailing := i + 1 == f.body.length && match s with | .mk _ (.ret _) => true | _ => false
       if !trailing && s.hasReturn then
@@ -2296,31 +2286,6 @@ def expandQueue (p : Program) : Nat → Nat → Array Func → Array NFn →
           else do
             let (fn, queue) ← expandFn p f queue
             expandQueue p budget (i + 1) queue (out.push fn)
-
-/-- Each lowered function's source names, as `expandQueue` lowers them: its parameters', then
-each `rebind`'s, in order (`guest-core --names`). -/
-def expandBinds (p : Program) : Nat → Nat → Array Func → Array (String × Array (String × V)) →
-    Except String (Array (String × Array (String × V)))
-  | 0, _, _, _ => throw "too many functions"
-  | budget + 1, i, queue, out =>
-      match queue[i]? with
-      | none => return out
-      | some f =>
-          if f.hasConstParams || f.inline then expandBinds p budget (i + 1) queue out
-          else do
-            checkSignature p f
-            let st ← lowerFnOwn p f queue (f.params.length + 1) []
-            let params := (paramBindings f).1.reverse.flatMap fun (n, b) => match b.val with
-              | .scalar v => [(n, v)]
-              | .stack cells => cells.zipIdx.map fun (c, k) => (s!"{n}[{k}]", c)
-              | _ => []
-            expandBinds p budget (i + 1) st.queue (out.push (f.name, params.toArray ++ st.binds))
-
-/-- The source names of every function the compiler lowers, in its order (`expandBinds`). -/
-def expandProgramBinds (p : Program) : Except String (Array (String × Array (String × V))) := do
-  let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
-  let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
-  expandBinds p 1000000 0 queue #[]
 
 /-- Every function the compiler lowers, in its order, by name: `main` first. -/
 def expandProgramN (p : Program) : Except String (List NFn) := do

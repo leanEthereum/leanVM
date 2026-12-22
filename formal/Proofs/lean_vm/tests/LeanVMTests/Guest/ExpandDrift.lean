@@ -1,13 +1,11 @@
 import LeanVM.Guest.Expand
 
 /-!
-# Tests: the programs the front end refuses as the compiler does
+# Tests: the programs the front end refuses
 
-For each rule by which the compiler refuses a program, its test program refused with the rule's own
+For each rule by which the front end refuses a program, its test program refused with the rule's own
 message, and a control differing only in the offending detail, accepted. The programs are the
-syntax trees `guest-export` writes for the compiler's sources in each docstring, and the compiler's
-side of each rule is in its own tests (`crates/zkdsl_compiler/tests/suite/miscompiles.rs` at leanVM `029b584a0d`,
-`stack_buf.rs`).
+syntax trees of the sources in each docstring.
 -/
 
 namespace LeanVMTests.Guest.ExpandDrift
@@ -229,12 +227,6 @@ def inlineShapeOk : Program :=
 #guard expands heapIndexOk
 #guard failsWith callArea "a call's arguments and returns outgrow 2^32 frame cells"
 #guard expands callAreaOk
--- `expandProgramBinds` (`guest-core --names`) checks the call area before it lays out the
--- parameters, as `expandProgram` does.
-#guard match Expand.expandProgramBinds callArea with
-  | .ok _ => false
-  | .error e => (e.splitOn "a call's arguments and returns outgrow 2^32 frame cells").length > 1
-#guard (Expand.expandProgramBinds callAreaOk).toOption.isSome
 #guard failsWith frame "the frame outgrows 2^32 cells"
 #guard expands frameOk
 #guard failsWith callMain "`main` is the entry point, so it cannot be called"

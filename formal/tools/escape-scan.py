@@ -117,8 +117,6 @@ ALLOWED = {
         "`data_lit` adds a safe definition of the elaborated term, checked by the kernel",
     ("formal/Proofs/lean_vm/LeanVM/Compiler/DataLit.lean", "modifyEnv"):
         "marks that definition noncomputable (`addNoncomputable`)",
-    ("formal/Proofs/lean_vm/LeanVM/Compiler/StateLit.lean", "addDecl"):
-        "`state_lit` adds a safe abbreviation of a computed literal, checked by the kernel",
     ("formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
         "`kernel_lit` and `kernel_rfl` add a safe definition and theorems by `Eq.refl`, checked by the "
         "kernel",
@@ -171,21 +169,9 @@ ALLOWED = {
         "a script that prints the values owning leanSPHINCS's reader's names; it adds nothing",
     ("formal/Proofs/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
         "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
