@@ -1,19 +1,19 @@
-import ProverAsm.Model.Ntt.Drivers.Openings
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Model.Ntt.Drivers.Rebuild
+import ProverAsm.Model.Ntt.Check
 
 /-!
 # The NTT drivers on concrete inputs
 
 The encodes and the rows read back against the specification's `ntt` and `stackCodes`, on small
 domains, for pools of one and of three workers: the in-place encode (a deep pass only), the encode of
-a message held apart (kept whole, and deferred with its rows rebuilt), and a lane-major encode wide
-enough (`2^14` lanes) that the plan runs a gathered pass reading the message, then a deep pass. Each
-check runs on the copies of the specification's NTT and of the model compiled with the fields' fast
-forms.
+a message held apart (kept whole, and deferred with its rows finished on read), a lane-major encode
+wide enough (`2^14` lanes) that the plan runs a gathered pass reading the message then a deep pass
+(kept whole, and kept as nothing by halves), and the rows rebuilt from a lane-major message on a plan
+of 8 lanes. Each check runs on the copies of the specification (`ProverAsm.Fast`), of the NTT model
+(`ProverAsm.Model.Ntt.Check`) and of the drivers, compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover.Ntt ProverAsm.Model.Ntt
+fast_copy_modules_complete ProverAsm.Model.Ntt.Drivers
 
 namespace ProverAsm.Model.Ntt.DriversCheck
 
@@ -77,9 +77,30 @@ def laneMajor (threads : Nat) : Bool :=
         colList 8 w l == (codes.getD (numNtts - 1 - l) #[]).toList
     | _ => false
 
+/-- `encode_lane_major` kept as nothing: by halves, the codeword never whole. -/
+def laneMajorNothing (threads : Nat) : Bool :=
+  let numNtts := 2 ^ 14
+  let p := Plan.new threads 8 numNtts 3
+  let r := encodeLaneMajor (pool threads) stack 3 numNtts 5 3 .nothing (fun _ _ ↦ 0) (fun _ _ ↦ 0)
+  p.rebuildsFromLanes && match r.1 with
+    | .nothing p' n => n == 3 && p'.logD == 8 && p'.deepStart == p.deepStart
+    | _ => false
+
+/-- The rows of a codeword kept as nothing, rebuilt from the message, on a plan of `8` lanes that
+rebuilds from lanes (one gathered pass of two layers from layer `3`, then three deep ones). -/
+def rebuilt (threads : Nat) : Bool :=
+  let p : Plan := ⟨8, 8, 3, 5, 2⟩
+  let codes := stackCodes 11 3 stack
+  let positions := [0, 9, 10, 77, 200, 255]
+  let rows := rowsNothing (pool threads) p stack 3 positions (fun _ _ ↦ 0) (fun _ _ ↦ 0) fun _ _ _ ↦ 0
+  p.rebuildsFromLanes && rows.length == positions.length && (rows.zip positions).all fun (row, q) ↦
+    (List.range 8).all fun l ↦ row l == (codes.getD (7 - l) #[]).getD q 0
+
 #guard inPlace 1 && inPlace 3
 #guard interleaved 1 && interleaved 3
 #guard deferred 1 && deferred 3
 #guard laneMajor 3
+#guard laneMajorNothing 3
+#guard rebuilt 1 && rebuilt 3
 
 end ProverAsm.Model.Ntt.DriversCheck
