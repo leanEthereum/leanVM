@@ -9,6 +9,7 @@ FRAME_WIN = {'main_loop3': 4000}
 
 _CC = guest_const('CLAIM_CELLS')
 _PC = guest_const('PCS_CELLS')
+_TABS_LEN = guest_const('SPLIT_TAB') + guest_const('SPLIT_TAB_LEN')
 
 
 def _dup(o_tab, o_cov, cells):
@@ -43,10 +44,11 @@ def _out(o, s):
 
 def _raw_pcs():
     """`main_loop5(xp, bound, pc_slots_g, pc_cover, n_raw_x, n_raw_s, pc_table, tabs, pcs_opened)`: from `xp` to
-    `bound`, the statements below `pc_slots_g` in `pc_table`, `PCS_CELLS` cells each, the byte tables `tabs` and
-    `pcs_opened[xp]`; it writes `pcs_opened[xp·g]`, one cell each."""
+    `bound`, with `pcs_opened[xp]` and, through `tabs`, the window table and the split table past it; it writes
+    `pcs_opened[xp·g]`, one cell each. A statement's `PCS_CELLS` cells in `pc_table` are written by
+    `verify_lean_pcs_statement` at a hinted slot, so no run here names them."""
     return sig(range(11), 11, [], pre=[cell(0, [(2, 1), (10, 1)])],
-               preR=[run(cell(0, [(8, 1)]), num(0), ex(4), _PC, d) for d in range(_PC)] + [_bytes(9)],
+               preR=[run(cell(0, [(9, 1)]), num(0), num(_TABS_LEN), 1, 0)],
                term=['(%s, %s)' % (ex(2), ex(3))], postR=[run(cell(0, [(10, 1)]), ex(2), ex(3), 1, 1)])
 
 
