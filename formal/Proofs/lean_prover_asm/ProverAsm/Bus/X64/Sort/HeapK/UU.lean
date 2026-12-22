@@ -153,6 +153,7 @@ def C : Code shape PairAt LexLe where
   ltC := ltC
   pickS := pickS
   sz_pos := by decide
+  F_al := by decide
   helem := helem
   hlt := hlt
   hpick := hpick

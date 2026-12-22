@@ -109,6 +109,8 @@ structure Code (s : Shape) {α : Type} (At : DataMem → BitVec 64 → α → Pr
   /-- The child picked from the left (`R8`, ghost 23) and the right (regions 1 and 2). -/
   pickS : Sym
   sz_pos : 0 < s.sz
+  /-- The frame ends 8 past a multiple of 16 below the return address: RSP at its offset `24` is 16-aligned. -/
+  F_al : s.F % 16 = 8
   helem : ∀ [Kraken.Labels] (E : Env) (x : Sym),
     (s.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (s.sz * (x.eval E).toNat)
   hlt : ∀ [Kraken.Labels] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →

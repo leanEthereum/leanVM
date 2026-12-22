@@ -146,6 +146,7 @@ def C : Code shape TripleAt LeP where
   ltC := ltC
   pickS := pickS
   sz_pos := by decide
+  F_al := by decide
   helem := helem
   hlt := hlt
   hpick := hpick
