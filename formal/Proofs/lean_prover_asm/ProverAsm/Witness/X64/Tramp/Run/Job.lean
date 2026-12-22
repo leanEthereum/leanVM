@@ -1,13 +1,15 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Run.Claim
+public import ProverAsm.Witness.X64.Lanes.Spec
 
 /-!
 # `run`'s trampoline meets the pool's contract
 
 `run_jobSpec`: `witness::run`'s trampoline meets `JobSpec` for the effect `blocksEff` of the
 column's blocks with the model's values (`runVal`), under the callees' contracts. `run_site_ok`:
-`drain` on `run`'s job then leaves every byte of the column the model's (`BufsPost`).
+`drain` on `run`'s job then leaves every byte of the column the model's (`BufsPost`); `run_site_placed` takes `LanesSpec` from the `lanes` closure's
+placement (`lanes_spec`).
 
 The job (`RunEnv`): the environment's words (`RunEnv.ws`, no extent), the column, the padding
 lanes, the inputs and the model's shape. Its invariant (`RunEnv.Inv`) is `SiteInv` of the words,
@@ -372,6 +374,31 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
     subst hb'
     rw [hsize] at h
     exact hcell i hi h
+
+/-- **`run`'s dispatch, the `lanes` closure placed**: `run_site_ok` with `LanesSpec` from the
+closure's placement at `kL` and `memcpy`'s contract with `S''` bytes, `S' = S'' + 1328`
+(`lanes_spec`). -/
+theorem run_site_placed (hp : Placed code k) {kL S'' : Nat}
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL) (he : e.Ok S (S'' + 1328))
+    {rt : Runtime} {off : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree rt S cell off)
+    (hcs : CallocSpec rt (S'' + 1328)) (hfs : FreeSpec rt (S'' + 1328))
+    (hmc : MemcpySpec (S'' + 1328)) (hmcL : MemcpySpec S'')
+    (hlin : ProverAsm.Statement.Keccak.LinearSpec) {σ : RtState} {T : Nat}
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {vt : BitVec 64} {w0 : Nat}
+    (hcell : ∀ i < 8, ¬ InRange e.col (8 * (e.slots * e.n)) (cell + BitVec.ofNat 64 i))
+    (hcellR : ∀ i < 8, ¬ inputsBytes e.inp e.nInputs (cell + BitVec.ofNat 64 i))
+    {H : BitVec 64 → Prop} (hH : ∀ p, inputsBytes e.inp e.nInputs p → ¬ H p)
+    (hHw : ∀ w ∈ e.ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
+    (hHr : ∀ r ∈ e.rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
+    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i)) :
+    SpecOrStop (Kraken.label! drainLabel)
+      (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
+        e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+        (∀ p, e.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p)
+      (BufsPost e.bufs (decodeInputs e.inp e.nInputs) (runVal e.shape e.col) S H σ T lines) :=
+  run_site_ok (vt := vt) (w0 := w0) hp he hd hcs hfs hmc
+    (ProverAsm.Witness.X64.Lanes.lanes_spec hpL hmcL) hlin hcell hcellR hH hHw hHr hHb
 
 end
 
