@@ -295,7 +295,7 @@ theorem clmulhi64 (x y : BitVec 64) : BinOp.apply .clmulhi .W64 x y = ph x y := 
   simp [BinOp.apply, ext, ph]
 
 /-- A limb of an `E` element. -/
-def lwk (k : Nat) (e : LeanVM.Parameters.E) : BitVec 64 :=
+@[expose] def lwk (k : Nat) (e : LeanVM.Parameters.E) : BitVec 64 :=
   match k with
   | 0 => lw0 e
   | 1 => lw1 e
