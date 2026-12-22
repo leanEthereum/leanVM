@@ -33,7 +33,7 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
   have e : stripZmmsDfHost h = h := by
     obtain ⟨prog, layout, had⟩ := h
     change prog.all noZmmsDf = true at hall
-    have hp : stripProg ⟨prog, layout, had⟩ = prog := by
+    have hp : stripProg zmmsDfKeep ⟨prog, layout, had⟩ = prog := by
       apply List.ext_getElem?
       intro i
       rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had⟩ i]
@@ -41,7 +41,7 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
       | none => rfl
       | some d =>
         have hno : noZmmsDf d = true := List.all_eq_true.mp hall d (List.mem_of_getElem? hd)
-        simp [stripZmmsDf, hno]
+        simp [stripWith, zmmsDfKeep, hno]
     have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had⟩ q) layout := by
       intro q hq
       subst hq
