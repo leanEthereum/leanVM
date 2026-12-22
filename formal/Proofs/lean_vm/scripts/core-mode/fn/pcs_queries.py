@@ -63,8 +63,9 @@ def dispatch(k):
         _DISPATCH[name] = None
         if name.endswith('_loop0') and name[:-6] in fnrules.shapes('pcs_queries'):
             params, body = fnrules.I.CORE[name][:2]
-            met, = {s[1] for s in body if s[0] == 'dispatch'}
-            _DISPATCH[name] = params[0], met
+            mets = {s[1] for s in body if s[0] == 'dispatch'}
+            if len(mets) == 1 and params:
+                _DISPATCH[name] = params[0], mets.pop()
     return _DISPATCH[name]
 
 

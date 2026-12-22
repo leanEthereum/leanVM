@@ -93,9 +93,20 @@ CONTRACTS = {k: _contract(c, w) for k, (c, w) in fnrules.shapes('pcs_path').item
 _BODY = {}
 
 
+def _ghosts(name, c, w, loads):
+    """A merge's `(owner, orun)`, read off its body."""
+    _, above, _ = merge_of(c)
+    # the record read at its rest, other than this path's and the path before's (values 1 and 2)
+    orec, = {x[2] for x in loads if x[3] == REC_REST and x[2] not in (1, 2)}
+    orun, = {x[1] for x in loads if x[2] == orec and x[3] == w - 1 - above}
+    owner, = {s[1][1][2][1][0] for s in fnrules.I.stmts(fnrules.I.CORE[name][1])
+              if s[0] == 'a' and s[1][0] == 'hint' and s[1][1][:2] == ('witness', 'pcs_owners')}
+    return owner, orun
+
+
 def body(k):
     """`k`'s data, `(c, w, windows, ghosts)`, or None for a function that is no `pcs_path`: `windows` the values its
-    loads read through a record's windows pointer, `ghosts` a merge's `(owner, orun)`, the hinted owner's place and its
+    loads read through a record's windows pointer as a window, `ghosts` a merge's `(owner, orun)`, the hinted owner's place and its
     run at the parting window."""
     name = fnrules.I.callee(k)
     if name not in _BODY:
@@ -105,16 +116,13 @@ def body(k):
             c, w = shape
             loads = [s[1] for s in fnrules.I.stmts(fnrules.I.CORE[name][1]) if s[0] == 'a' and s[1][0] == 'load']
             ptrs = {x[1] for x in loads if x[3] == REC_WINS}
-            windows = {x[1] for x in loads if x[2] in ptrs}
-            ghosts = None
-            if c > 2:
-                _, above, _ = merge_of(c)
-                # the record read at its rest, other than this path's and the path before's (values 1 and 2)
-                orec, = {x[2] for x in loads if x[3] == REC_REST and x[2] not in (1, 2)}
-                orun, = {x[1] for x in loads if x[2] == orec and x[3] == w - 1 - above}
-                owner, = {s[1][2][2][1][0] for s in fnrules.I.stmts(fnrules.I.CORE[name][1])
-                          if s[0] == 'a' and s[1][0] == 'hint' and s[1][1][:2] == ('witness', 'pcs_owners')}
-                ghosts = owner, orun
+            # offsets below `w`: cell `w` is the cap leaf's index, which no window table is read at
+            windows = {x[1] for x in loads if x[2] in ptrs and x[3] < w}
+            try:
+                ghosts = _ghosts(name, c, w, loads) if c > 2 else None
+            except (IndexError, KeyError, TypeError, ValueError):
+                # a body that is not as read here: no semantic part, so its merge stays off the route
+                ghosts = None
             _BODY[name] = c, w, windows, ghosts
     return _BODY[name]
 
@@ -135,6 +143,8 @@ def _links(k):
 
 def _xpre(k):
     c, w, _, ghosts = body(k)
+    if ghosts is None:
+        return (), []
     return ghosts, [((bs, off), 1, ((), 0), ((), 1)) for _, bs, off in xruns(c, w, _links(k), lambda j: ('g', j))]
 
 
