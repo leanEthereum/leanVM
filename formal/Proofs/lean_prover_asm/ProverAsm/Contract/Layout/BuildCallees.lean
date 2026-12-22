@@ -48,7 +48,9 @@ def wordsTask (cols : List (BitVec 64)) (w n : Nat) (val : Nat → Nat → BitVe
   (List.range cols.length).foldl (fun d c ↦ writeBytes d (cols.getD c 0 + BitVec.ofNat 64 (8 * chunkLo w t))
     (fun i ↦ byteOf (val c (chunkLo w t + i / 8)) (i % 8)) (8 * (chunkHi w n t - chunkLo w t))) d
 
-/-- A claim of a chunked word fill: its tasks in order. -/
+/-- A claim of a chunked word fill: its tasks in order. Each job below takes a positive width: `FILL_CHUNK` (`2^16`)
+for the pad tail, `1024` for the memory image, and for the bytecode counters the width its invariant states positive
+(`CountersInv`'s `0 < w`), so no chunk is empty and the tasks cover the `n` words. -/
 def wordsEff (cols : List (BitVec 64)) (w n : Nat) (val : Nat → Nat → BitVec 64) : Claim → DataMem → DataMem :=
   loopEff (wordsTask cols w n val)
 

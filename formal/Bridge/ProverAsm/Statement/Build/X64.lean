@@ -285,7 +285,10 @@ def tableFillVtables : List (Label × Label) :=
     "_RNCINvMNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul6tablesNtB5_7FillCtx4runsKj89_NCNvXs3_B5_NtB5_11KeccakTableNtB5_5Table4fill0Es0_0B7_")]
 
 /-- `isa::program::g_pow`'s `TABLES`, an `OnceLock<[Vec<K>; 2]>` (`.data`, 56 bytes): the two `Vec`s at `0` and `24`,
-the `Once`'s state (a `u32`) at `48`, `3` in the static's initial bytes (incomplete), `0` once built. -/
+the `Once`'s state (a `u32`) at `48`. The pinned `std`'s futex `Once` encodes `INCOMPLETE` as `3` (the static's initial
+bytes, assembly line 447508) and `COMPLETE` as `0` (`OnceLock::get`'s fast path reads the tables when the state is `0`,
+`testl %eax, %eax`, line 32483; `initialize` returns at once on `0`, line 35273); `RUNNING` and `QUEUED`, the other
+values, are an initialization in progress. -/
 def gPowTablesLabel : Label := "_RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES"
 
 /-- The vtable `OnceLock::initialize` hands `Once::call` for `TABLES` (40 bytes), and the closure at its `call_mut`
@@ -301,7 +304,11 @@ def GPowInitVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- **`g_pow`'s `TABLES`** with the runtime at `σ`, its 56 bytes mapped and none of the runtime's: either not built
 (the `Once` state `3`, as the static starts) or built (state `0`): the powers `g^i` and `g^(2^16·i)` (`g = 2`),
 `i < 2^16`, in two `Vec<K>`s whose buffers are live heap blocks. A fill builds it the first time `FillCtx::g_at` is
-asked for an index past `gpow` (a `DEREF`'s `o2`), and reads it after. -/
+asked for an index past `gpow` (a `DEREF`'s `o2`), and reads it after. The predicate holds before and after a call,
+never mid-initialization: the initializing thread writes the tables, then stores `COMPLETE` with release ordering
+(`Once::call`'s state swap), the linearization point, as for the Merkle flags' `OnceLock`
+(`Contract.Commit.Merkle`'s `OnceLock<Box<[AtomicBool]>>`); a thread that reads `0` with acquire ordering sees the
+tables, and one that reads `RUNNING` or `QUEUED` waits on the futex until the swap. -/
 def GPowTablesAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   let a := addrOf gPowTablesLabel
   Mapped d a 56 ∧ NoWrap a 56 ∧ (∀ i < 56, ¬ σ.own (a + BitVec.ofNat 64 i)) ∧
