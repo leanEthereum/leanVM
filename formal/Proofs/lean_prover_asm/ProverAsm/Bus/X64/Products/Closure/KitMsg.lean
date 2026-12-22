@@ -51,18 +51,24 @@ def xsD (v : D → BitVec 64) (l : List D) : BitVec 64 := l.foldr (fun d acc => 
 /-- The products of two operands' leaves. -/
 def prodsD (hi : Bool) (a b : List D) : List (TermD D) := a.flatMap fun x => b.map fun y => .prod hi x y
 
-/-- An operand's leaves: a XOR of values each of which `leaf` names as a XOR of leaves. -/
+/-- An operand's leaves: a XOR of values each of which `leaf` names as a XOR of leaves; a XOR that
+`leaf` names whole (a reduced lane, `((lo ^ spill) ^ z << 3) ^ z`) is not split. -/
 def opsD (leaf : Sym → Option (List D)) : Sym → Option (List D)
-  | .bin .xor .W64 a b => match opsD leaf a, opsD leaf b with
-    | some l, some l' => some (l ++ l')
-    | _, _ => none
+  | .bin .xor .W64 a b => match leaf (.bin .xor .W64 a b) with
+    | some l => some l
+    | none => match opsD leaf a, opsD leaf b with
+      | some l, some l' => some (l ++ l')
+      | _, _ => none
   | s => leaf s
 
-/-- A network's terms: XORs of leaves and of carry-less products of operands. -/
+/-- A network's terms: XORs of leaves and of carry-less products of operands; a XOR that `leaf`
+names whole is its leaves. -/
 def termsD (leaf : Sym → Option (List D)) : Sym → Option (List (TermD D))
-  | .bin .xor .W64 a b => match termsD leaf a, termsD leaf b with
-    | some l, some l' => some (l ++ l')
-    | _, _ => none
+  | .bin .xor .W64 a b => match leaf (.bin .xor .W64 a b) with
+    | some l => some (l.map .lin)
+    | none => match termsD leaf a, termsD leaf b with
+      | some l, some l' => some (l ++ l')
+      | _, _ => none
   | .bin .clmul .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (prodsD false l l')
     | _, _ => none
@@ -161,10 +167,14 @@ theorem opsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
     · obtain ⟨rfl, rfl⟩ := hx
       simp only [opsD] at h
       split at h
-      · rename_i la lb ha hb
+      · rename_i l' hl'
         cases h
-        simp only [Sym.eval, xor64, xsD_append, opsD_eval hl ha, opsD_eval hl hb]
-      · cases h
+        exact hl _ _ hl'
+      · split at h
+        · rename_i la lb ha hb
+          cases h
+          simp only [Sym.eval, xor64, xsD_append, opsD_eval hl ha, opsD_eval hl hb]
+        · cases h
     · have h' : leaf (.bin op w a b) = some l := by
         rcases op <;> rcases w <;> simp_all [opsD]
       exact hl _ _ h'
@@ -184,10 +194,14 @@ theorem termsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
       · subst hx
         simp only [termsD] at h
         split at h
-        · rename_i la lb ha hb
+        · rename_i l' hl'
           cases h
-          simp only [Sym.eval, xor64, denD_append, termsD_eval hl ha, termsD_eval hl hb]
-        · cases h
+          rw [denD_map_lin, hl _ _ hl']
+        · split at h
+          · rename_i la lb ha hb
+            cases h
+            simp only [Sym.eval, xor64, denD_append, termsD_eval hl ha, termsD_eval hl hb]
+          · cases h
       · by_cases hc : op = .clmul
         · subst hc
           simp only [termsD] at h

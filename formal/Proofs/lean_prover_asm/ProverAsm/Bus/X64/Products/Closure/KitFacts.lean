@@ -88,24 +88,33 @@ variable {A : Type} [DecidableEq A]
 /-- The ghost with fact `f`. -/
 def ghostOf (F : List (Nat × Fact A)) (f : Fact A) : Option Nat := (F.find? (·.2 == f)).map (·.1)
 
-/-- The ghosts' `.var`s a reduction's value may start from: the leaves of its three XORs. -/
-def redVars : Sym → List Nat
-  | .bin .xor .W64 a b => (match a with
-      | .bin .xor .W64 c d => (match c with
-          | .bin .xor .W64 e f => [e, f]
-          | _ => []) ++ [c, d]
-      | _ => []) ++ [a, b] |>.filterMap fun s => match s with
-        | .var j => some j
-        | _ => none
-  | _ => []
+/-- The operands of the XORs `s` nests `n` deep. -/
+def xorLeaves : Nat → Sym → List Sym
+  | n + 1, .bin .xor .W64 a b => xorLeaves n a ++ xorLeaves n b
+  | _, s => [s]
+
+/-- The ghosts' `.var`s a reduction's value may start from: the operands of its three XORs. -/
+def redVars (T : Sym) : List Nat :=
+  (xorLeaves 3 T).filterMap fun s => match s with
+    | .var j => some j
+    | _ => none
+
+/-- The lane a value rejoins from its two dwords (`vpshufd`, `vpblendd` leave a 64-bit lane so). -/
+def unJoin : Sym → Option Sym
+  | .bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x' (.lit 32)) (.lit 32)) =>
+    if x == x' then some x else none
+  | _ => none
+
+/-- A 64-bit lane rejoined from its two dwords, as `vpshufd` leaves it. -/
+def jn (x : Sym) : Sym := join32 (halfLane x 0) (halfLane x 1)
 
 /-- `T` is the code's reduction (`redS`) of lane `i` of coefficient `m` of `P`, its low word the
-ghost `lo`, its high word the ghost of `net P m i true`, at any vector lane `j` (a reduced lane reads
-only its own lane of the high words). -/
+ghost `lo`, its high word the ghost of `net P m i true` (or that ghost rejoined, `jn`), at any vector
+lane `j` (a reduced lane reads only its own lane of the high words). -/
 def isRed (F : List (Nat × Fact A)) (T : Sym) (P : A) (m i lo : Nat) : Bool :=
   match ghostOf F (.net P m i true) with
-  | some h => decide (m < 3) && (List.range 4).any fun j =>
-    orders.any fun s => T == redS s (.var lo) [.var h, .var h, .var h, .var h] j
+  | some h => decide (m < 3) && [Sym.var h, jn (.var h)].any fun hh => (List.range 4).any fun j =>
+    orders.any fun s => T == redS s (.var lo) [hh, hh, hh, hh] j
   | none => false
 
 /-- `T` as a reduction of a product's unreduced words: the product's limb. -/
@@ -114,15 +123,22 @@ def redLeaf (F : List (Nat × Fact A)) (T : Sym) : Option (List (Lf A)) :=
     | some (.net P m i false) => if isRed F T P m i lo then some [.at P m i] else none
     | _ => none
 
-/-- The leaves a source cut's value is: a ghost with a `lim` or an `acc` fact, an input's load, a
+/-- The leaves of a value not rejoined: a ghost with a `lim` or an `acc` fact, an input's load, a
 reduction of a product's unreduced words. -/
-def leafOf (R : Arith A) (F : List (Nat × Fact A)) : Sym → Option (List (Lf A))
+def leafOf1 (R : Arith A) (F : List (Nat × Fact A)) : Sym → Option (List (Lf A))
   | .var j => match F.lookup j with
     | some (.lim as m i) => some (lims R as m i)
     | some (.acc _ _ _) => some [.word j]
     | _ => none
   | .load r off 8 => (R.load r off).map fun q => [.at q.1 q.2.1 q.2.2]
   | T => redLeaf F T
+
+/-- The leaves a source cut's value is (`leafOf1`); a lane rejoined from its dwords is the XOR of
+its lane's leaves. -/
+def leafOf (R : Arith A) (F : List (Nat × Fact A)) (s : Sym) : Option (List (Lf A)) :=
+  match unJoin s with
+  | some x => opsD (leafOf1 R F) x
+  | none => leafOf1 R F s
 
 /-- A target's fact `f` of the value `T`. -/
 def factOk (R : Arith A) (F : List (Nat × Fact A)) (accSpec : Nat → Nat → Nat → List (TermD (Lf A)))
@@ -214,6 +230,16 @@ theorem net_val (hF : FactsHold R F env.vars) {j : Nat} {P : A} {m i : Nat} {hi 
     (h : (j, Fact.net P m i hi) ∈ F) :
     ∃ l, netOf R P m i hi = some l ∧ env.vars j = denD (Lf.val R env.vars) l := hF _ h
 
+omit [DecidableEq A] in
+theorem eval_jn (x : Sym) : (jn x).eval env = x.eval env := by
+  rw [jn, eval_join32, eval_halfLane0, eval_halfLane1]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [BitVec.getLsbD_append]
+  by_cases h : i < 32
+  · simp [h, ext, low]
+  · simp [h, BitVec.getLsbD_ushiftRight, show 32 + (i - 32) = i by omega, show i - 32 < 32 by omega]
+
 theorem isRed_eval (hR : R.Ok) (hF : FactsHold R F env.vars) {T : Sym} {P : A} {m i lo : Nat}
     (hlo : (lo, Fact.net P m i false) ∈ F) (h : isRed F T P m i lo = true) :
     T.eval env = lwk m (R.val P i) := by
@@ -221,58 +247,92 @@ theorem isRed_eval (hR : R.Ok) (hF : FactsHold R F env.vars) {T : Sym} {P : A} {
   split at h
   · rename_i hh eh
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range, beq_iff_eq] at h
-    obtain ⟨hm3, j, hj, s, -, rfl⟩ := h
+    obtain ⟨hm3, x, hx, j, hj, s, -, rfl⟩ := h
     rw [redS_eval s _ (by rfl) hj]
     obtain ⟨llo, hllo, vlo⟩ := net_val hF hlo
     obtain ⟨lhi, hlhi, vhi⟩ := net_val hF (ghostOf_mem eh)
-    have hv : (vlaneAt [Sym.var hh, .var hh, .var hh, .var hh] j).eval env = env.vars hh := by
+    have hxv : x.eval env = env.vars hh := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl
+      · rfl
+      · exact eval_jn _
+    have hv : (vlaneAt [x, x, x, x] j).eval env = env.vars hh := by
       match j, hj with
-      | 0, _ | 1, _ | 2, _ | 3, _ => rfl
+      | 0, _ | 1, _ | 2, _ | 3, _ => exact hxv
     rw [hv]
     show red (env.vars lo) _ = _
     rw [vlo, vhi, red_netOf hR hm3 hllo hlhi]
+  · cases h
+
+omit [DecidableEq A] in
+theorem unJoin_eval {s x : Sym} (h : unJoin s = some x) : s.eval env = x.eval env := by
+  unfold unJoin at h
+  split at h
+  · rename_i y y'
+    split at h
+    · rename_i he
+      cases h
+      rw [beq_iff_eq] at he
+      subst he
+      simp only [Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64]
+      rw [shiftCount_32, BitVec.ushiftRight_eq]
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have h64 : i < 64 := hi
+      by_cases hl : i < 32
+      · simp [hl, h64, ext, low]
+      · simp [hl, ext, low, show 32 + (i - 32) = i by omega, hi]
+    · cases h
   · cases h
 
 /-- **The leaves' values.** -/
 theorem leafOf_eval (hR : R.Ok) (hF : FactsHold R F env.vars)
     (hload : ∀ r off q, R.load r off = some q → env.load r off 8 = lwk q.2.1 (R.val q.1 q.2.2)) :
     ∀ s l, leafOf R F s = some l → s.eval env = xsD (Lf.val R env.vars) l := by
-  intro s l h
-  have hred : ∀ T, redLeaf F T = some l → T.eval env = xsD (Lf.val R env.vars) l := fun T h => by
-    unfold redLeaf at h
-    obtain ⟨lo, -, hlo⟩ := List.exists_of_findSome?_eq_some h
-    split at hlo
-    · rename_i P m i hl
+  have h1 : ∀ s l, leafOf1 R F s = some l → s.eval env = xsD (Lf.val R env.vars) l := by
+    intro s l h
+    have hred : ∀ T, redLeaf F T = some l → T.eval env = xsD (Lf.val R env.vars) l := fun T h => by
+      unfold redLeaf at h
+      obtain ⟨lo, -, hlo⟩ := List.exists_of_findSome?_eq_some h
       split at hlo
-      · rename_i hr
-        cases hlo
-        rw [isRed_eval hR hF (mem_of_lookup hl) hr]
-        simp [xsD, Lf.val]
+      · rename_i P m i hl
+        split at hlo
+        · rename_i hr
+          cases hlo
+          rw [isRed_eval hR hF (mem_of_lookup hl) hr]
+          simp [xsD, Lf.val]
+        · cases hlo
       · cases hlo
-    · cases hlo
-  match s, h with
-  | .var j, h =>
-    simp only [leafOf] at h
-    split at h
-    · rename_i as m i hl
-      cases h
-      have := hF _ (mem_of_lookup hl)
-      exact this
-    · rename_i k c q hl
-      cases h
-      simp [xsD, Lf.val, Sym.eval]
-    · cases h
-  | .load r off n, h =>
-    by_cases hn : n = 8
-    · subst hn
-      simp only [leafOf, Option.map_eq_some_iff] at h
-      obtain ⟨q, hq, rfl⟩ := h
-      simp only [xsD, List.foldr_cons, List.foldr_nil, BitVec.xor_zero, Lf.val]
-      exact hload r off q hq
-    · exact hred _ (by simpa [leafOf, hn] using h)
-  | .lit _, h | .reg _, h | .ptr _ _, h | .label _, h | .loadx _ _ _ _, h | .retAddr, h
-  | .vreg _ _, h | .bin _ _ _ _, h | .un _ _ _, h | .tern _ _ _ _ _, h | .ite _ _ _, h =>
-    exact hred _ h
+    match s, h with
+    | .var j, h =>
+      simp only [leafOf1] at h
+      split at h
+      · rename_i as m i hl
+        cases h
+        have := hF _ (mem_of_lookup hl)
+        exact this
+      · rename_i k c q hl
+        cases h
+        simp [xsD, Lf.val, Sym.eval]
+      · cases h
+    | .load r off n, h =>
+      by_cases hn : n = 8
+      · subst hn
+        simp only [leafOf1, Option.map_eq_some_iff] at h
+        obtain ⟨q, hq, rfl⟩ := h
+        simp only [xsD, List.foldr_cons, List.foldr_nil, BitVec.xor_zero, Lf.val]
+        exact hload r off q hq
+      · exact hred _ (by simpa [leafOf1, hn] using h)
+    | .lit _, h | .reg _, h | .ptr _ _, h | .label _, h | .loadx _ _ _ _, h | .retAddr, h
+    | .vreg _ _, h | .bin _ _ _ _, h | .un _ _ _, h | .tern _ _ _ _ _, h | .ite _ _ _, h =>
+      exact hred _ h
+  intro s l h
+  unfold leafOf at h
+  split at h
+  · rename_i x hx
+    rw [unJoin_eval hx]
+    exact opsD_eval h1 h
+  · exact h1 _ _ h
 
 omit [DecidableEq A] in
 theorem gOf_some {σ : List (Nat × Sym)} {j : Nat} {T : Sym} (h : σ.lookup j = some T) :
