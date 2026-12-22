@@ -20,11 +20,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables
 
-/-- Where a run of `dying_next` ends: the return with `DyingNextPost`, or a stop entry. -/
+/-- Where a run of `dying_next` ends: the return with `DyingNextPost`. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (fr : Front) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ DyingNextPost rt S σ0 fr m0 st.data) ∨
-    AtStop st
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ DyingNextPost rt S σ0 fr m0 st.data
 
 /-- The step with an entry left. -/
 theorem step_some {fr : Front} {n : Node} {h k : Nat} (hs : Sit fr n h k) (hk : k < count n) :
@@ -91,7 +90,7 @@ theorem ret_done (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
       · exact .inr (.inl ((inRange_iff hO).mp hp))
     obtain ⟨h1, h2, h3, -⟩ := stdW_facts hpre hS hw
     exact ⟨h1, h2, h3⟩
-  refine .inl ⟨e1, e2, σ, ⟨e3, hinv, hla, fun p hp => ?_, fun p ho => ?_, hgot⟩,
+  refine ⟨e1, e2, σ, ⟨e3, hinv, hla, fun p hp => ?_, fun p ho => ?_, hgot⟩,
     fun p hp ho => ?_, hlive, hit, hh, hdf⟩
   · -- the frame
     by_cases hb : InBlocks fr.blocks p

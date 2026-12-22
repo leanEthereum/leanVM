@@ -232,9 +232,9 @@ def DyingNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : 
     σ'.live = s.2.2.foldl List.erase σ.live ∧ IterAt m'.dmem it s.1 ∧ HandleAt m'.dmem out s.2.1 ∧
     m'.df = false
 
-/-- **`dying_next`'s contract.** -/
+/-- **`dying_next`'s contract**: it always returns (it calls no stop entry). -/
 def DyingNextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ fr, SpecOrStop (Kraken.label! dyingNextLabel) (DyingNextPre rt S σ fr) (DyingNextPost rt S σ fr)
+  ∀ σ fr, Spec (Kraken.label! dyingNextLabel) (DyingNextPre rt S σ fr) (DyingNextPost rt S σ fr)
 
 /-! ## A check on a small tree -/
 
