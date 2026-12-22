@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.DropSlots
+public import ProverX64V3Clmul.KeccakGkr.Blocks
+public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 
 /-!
@@ -13,7 +14,8 @@ bytes each) with a cursor `c` bytes into the slot (`rCur`), the count of slots l
 `free`'s address (`rFree`); each slot's drop calls `free` through `rFree`. Last it frees the slots'
 buffer by a tail call if the header's capacity (at byte `capOff`) is not zero, else returns. `Lay`
 records these sizes and registers, `tregs` the other registers the loop keeps (the buffer, or a
-callee-saved register it does not push) and `saved` the frame offsets of the pushed ones.
+callee-saved register it does not push), `saved` the frame offsets of the pushed ones and `bufAt`
+those of the buffer, when the drop keeps it in the frame.
 
 The slots are a list of blocks per slot (`bl`), the blocks its drop frees; `upTo bl i` those of the
 first `i` slots. This module proves everything but a slot's drop, for any `Lay` and any `bl`:
@@ -26,14 +28,14 @@ first `i` slots. This module proves everything but a slot's drop, for any `Lay` 
 - the entry (`entry_spec`), the move to the next slot (`next_spec`), the end (`tail_spec`) and the
   loop (`loop_spec`), each from its blocks' symbolic runs.
 
-An instance (`PartVec`, `SumsVec`, `SumsVec2`, `PartMap`) runs its blocks, proves one slot's drop,
-and assembles the contract.
+An instance runs its blocks, proves one slot's drop, and assembles the contract: `PartVec`,
+`SumsVec`, `SumsVec2`, `PartMap`, `KeccakGkr.DropVec` and `KeccakGkr.DropMap` (their slots' drop is
+`Box.slot_spec`), and `BitFold.DropVec`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotDrop
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
-open ProverX64V3Clmul.KeccakGkr.DropSlots (not_mem_of_prefix)
 
 @[expose] public section
 
@@ -52,7 +54,8 @@ inductive TV where
 /-- **A drop's layout**: the bytes its pushes take (`P`), the header's size (`H`) and the offset of
 its capacity in it (`capOff`), the slots' stride (`W`), the cursor's offset into a slot (`c`); the
 header's, the cursor's, the count's and `free`'s registers; the other registers the loop keeps
-(`tregs`), and the pushed registers' offsets above the frame's base (`saved`). -/
+(`tregs`), the pushed registers' offsets above the frame's base (`saved`), and those of words that
+hold the slots' buffer (`bufAt`). -/
 structure Lay where
   P : Nat
   H : Nat
@@ -65,6 +68,7 @@ structure Lay where
   rFree : Reg64
   tregs : List (Reg64 × TV)
   saved : List (Reg64 × Nat)
+  bufAt : List Nat
 
 /-- A kept register's value. -/
 def TV.val (m0 : MachineData) (buf : BitVec 64) (r : Reg64) : TV → BitVec 64
@@ -78,12 +82,13 @@ def tailRegs (L : Lay) : List Reg64 := .rsp :: L.rHdr :: L.tregs.map Prod.fst
 def loopRegs (L : Lay) : List Reg64 := L.rCur :: L.rCnt :: L.rFree :: tailRegs L
 
 /-- **What the proofs need of a layout**: the registers the loop keeps callee-saved; each
-callee-saved register pushed or kept from the entry; the pushed ones in the frame, above the call's
-return address; the capacity in the header; slots of some bytes. -/
+callee-saved register pushed or kept from the entry; the pushed ones and the buffer's words in the
+frame, above the call's return address; the capacity in the header; slots of some bytes. -/
 structure Lay.Ok (L : Lay) : Prop where
   cs : ∀ r ∈ L.rHdr :: L.rCur :: L.rCnt :: L.rFree :: L.tregs.map Prod.fst, calleeSaved r = true
   cover : ∀ r, calleeSaved r = true → (∃ o, (r, o) ∈ L.saved) ∨ (r, TV.entry) ∈ L.tregs
   saved : ∀ x ∈ L.saved, 8 ≤ x.2 ∧ x.2 + 8 ≤ L.P + 8
+  bufAt : ∀ o ∈ L.bufAt, 8 ≤ o ∧ o + 8 ≤ L.P + 8
   cap : L.capOff + 8 ≤ L.H
   pos : 0 < L.W
 
@@ -217,9 +222,17 @@ theorem mem_tailRegs_tregs {L : Lay} {x : Reg64 × TV} (h : x ∈ L.tregs) : x.1
 theorem mem_loopRegs_tail {L : Lay} {r : Reg64} (h : r ∈ tailRegs L) : r ∈ loopRegs L :=
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))
 
+/-- A block freed after the blocks `d`, `d ++ b :: r` a prefix of distinct blocks, is not among `d`. -/
+theorem not_mem_of_prefix {d r l : List Blk} {b : Blk} (hp : d ++ b :: r <+: l) (hn : l.Nodup) :
+    b ∉ d := by
+  obtain ⟨t, ht⟩ := hp
+  have hn' : (d ++ b :: (r ++ t)).Nodup := by rw [← ht] at hn; simpa using hn
+  rw [List.nodup_append] at hn'
+  exact fun h ↦ hn'.2.2 b h b List.mem_cons_self rfl
+
 /-- A test of a capacity against zero, taken iff its buffer is not freed. -/
-theorem cap_test [Kraken.Labels] {env : Env} {o : Nat} {v : BitVec 64} (h : env.load 1 o 8 = v) :
-    (SBool.cmp .eq .W64 (.load 1 o 8) (.lit 0)).eval env = !(v != 0) := by
+theorem cap_test [Kraken.Labels] {env : Env} {r o : Nat} {v : BitVec 64} (h : env.load r o 8 = v) :
+    (SBool.cmp .eq .W64 (.load r o 8) (.lit 0)).eval env = !(v != 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h]
   rw [bne, Bool.not_not]
   rfl
@@ -255,14 +268,16 @@ public section
 variable [Host] {L : Lay} {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {cap0 buf q : BitVec 64}
   {len nOut : Nat} {bl : Nat → List Blk} {m0 mp : MachineData}
 
-/-- After the pushes: RSP `P` lower, the saved registers in the frame, nothing else written, and the
-runtime's precondition with `S + 8` bytes. -/
-structure Pushed (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : MachineData) : Prop where
+/-- After the pushes: RSP `P` lower, the saved registers and the buffer `buf` (at `bufAt`) in the
+frame, nothing else written, and the runtime's precondition with `S + 8` bytes. -/
+structure Pushed (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (buf : BitVec 64) (m0 mp : MachineData) :
+    Prop where
   rsp : rspOf mp = rspOf m0 - BitVec.ofNat 64 L.P
   kept : Kept m0.dmem mp.dmem
   same : SameOutside m0.dmem mp.dmem (InRange (rspOf m0 - BitVec.ofNat 64 L.P) L.P)
   words : ∀ x ∈ L.saved,
     KeccakF.WordAt mp.dmem (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 x.2) (m0.regs.get64 x.1)
+  wbuf : ∀ o ∈ L.bufAt, KeccakF.WordAt mp.dmem (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 o) buf
   pre : RtPre rt (S + 8) σ mp
 
 /-- **At the end**, the slots done: RSP `P` below the entry's, `rHdr` the header, `tregs` what they
@@ -317,7 +332,7 @@ theorem Body.keep (B : Body L rt S σ buf q len bl m0 mp i d st) {st' : MachineS
     pfx := B.pfx
     il := B.il }
 
-variable (V : Pre L rt S σ cap0 buf q len nOut bl m0) (P : Pushed L rt S σ m0 mp)
+variable (V : Pre L rt S σ cap0 buf q len nOut bl m0) (P : Pushed L rt S σ buf m0 mp)
 include V
 
 theorem Pre.T : S + L.P + 8 ≤ (rspOf m0).toNat := V.pre.1.1
@@ -634,7 +649,7 @@ theorem Body.call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     (hkeep : keeps S0 S' = true) (hrdi : S'.reg .rdi = some dv) (hdv : dv.eval env = b.1)
     (hpc : st.pc = Host.addrOf kc) (hl : b ∈ eraseAll d σ.live) (hp : d ++ [b] <+: upTo bl len)
     (cont : ∀ st3, Body L rt S σ buf q len bl m0 mp i (d ++ [b]) st3 →
-      st3.pc = Host.addrOf (kc + bc.length) → Eventually (step1 Host.exe) R st3) :
+      st3.pc = Host.addrOf (kc + bc.length) → Saved st.data st3.data → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨σ', hf, hlv⟩ := B.frame
   have hpre : RtPre rt (S + 8) σ' st.data := RtPre.of_frame P.pre hf (B.rsp.trans P.rsp.symm) le_rfl
@@ -660,7 +675,7 @@ theorem Body.call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
         free := (hsv3.1 L.rFree (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self))))).trans B.free
         pfx := hp
-        il := B.il } hpc3
+        il := B.il } hpc3 hsv3
   · show env.base 0 + BitVec.ofInt 64 0 = _
     rw [hb0, frm0, B.rsp]
   · rintro a ⟨w, hw, b', sz, hbs, h1, h2⟩
@@ -716,7 +731,7 @@ theorem vec_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env}
       B1.load_slot V P hL ho hwb (env := hEnv L m0 q i st1.data (Host.addrOf (kc + bc.length)).toBitVec)
         rfl rfl
     exact B1.call V P hL hdk hfree hk hx (V.wf_h hL B1.il (B1.toTail.kept P) _) rfl (B1.match_h _) rfl rfl
-      hmem hrsp hkeep hrdi hdv hpc1 hl hp' fun st3 B3 hpc3 ↦
+      hmem hrsp hkeep hrdi hdv hpc1 hl hp' fun st3 B3 hpc3 _ ↦
         .done _ ⟨.inr ⟨rfl, hpc3⟩, by rw [opt_true]; exact B3⟩
 
 omit V in
@@ -804,11 +819,12 @@ include P in
 theorem Tail.frame_words (hL : L.Ok) (B : Tail L rt S σ buf m0 mp (upTo bl len) st) :
     (∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) ∧
-    ∀ x ∈ L.saved, KeccakF.WordAt st.data.dmem (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 x.2)
-      (m0.regs.get64 x.1) := by
+    (∀ x ∈ L.saved, KeccakF.WordAt st.data.dmem (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 x.2)
+      (m0.regs.get64 x.1)) ∧
+    ∀ o ∈ L.bufAt, KeccakF.WordAt st.data.dmem (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 o) buf := by
   have := V.T; have := V.top; have hF := V.F
   have hpfx : upTo bl len <+: upTo bl len := List.prefix_refl _
-  refine ⟨fun j hj ↦ ?_, fun x hx ↦ ?_⟩
+  refine ⟨fun j hj ↦ ?_, fun x hx ↦ ?_, fun o ho ↦ ?_⟩
   · have ha : (rspOf m0 + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat + j := toNat_add_of_lt (by omega)
     rw [B.frame_eq V P hpfx (by omega) (by omega)]
     exact P.same _ fun h ↦ by
@@ -816,6 +832,12 @@ theorem Tail.frame_words (hL : L.Ok) (B : Tail L rt S σ buf m0 mp (upTo bl len)
   · refine BytesAt.of_same (P.words x hx) fun j hj ↦ ?_
     simp only [List.length_map, List.length_range] at hj
     have hx2 := hL.saved x hx
+    rw [add_add_ofNat]
+    exact B.frame_eq V P hpfx (by rw [toNat_add_of_lt (by omega), hF]; omega)
+      (by rw [toNat_add_of_lt (by omega), hF]; omega)
+  · refine BytesAt.of_same (P.wbuf o ho) fun j hj ↦ ?_
+    simp only [List.length_map, List.length_range] at hj
+    have ho2 := hL.bufAt o ho
     rw [add_add_ofNat]
     exact B.frame_eq V P hpfx (by rw [toNat_add_of_lt (by omega), hF]; omega)
       (by rw [toNat_add_of_lt (by omega), hF]; omega)
@@ -839,7 +861,7 @@ theorem Tail.match_t (B : Tail L rt S σ buf m0 mp (upTo bl len) st) (ret : BitV
 
 include P in
 /-- **The end** (`bT`, from `tS`): the buffer freed by a tail call of `free` (`bC`, RDI `e`, the
-buffer) if the header's capacity is not zero, else the return (`bR`). -/
+buffer, from the header, a register or the frame) if the header's capacity is not zero, else the return (`bR`). -/
 theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     {bT bC bR : List Directive} {kT kR : Nat} {ST SC SR : SState} {lR : Label} {e : Sym}
     (hkT : bT.IsInfixAt Host.prog kT)
@@ -855,7 +877,9 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     (heC : ∀ x ∈ L.tregs, x.2 = .entry → SC.reg x.1 = some (.reg x.1))
     (he : ∀ m : MachineData, (∀ j < L.H, m.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 j) =
         m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 j)) →
-      (∀ x ∈ L.tregs, m.regs.get64 x.1 = x.2.val m0 buf x.1) → e.eval (tEnv L m0 m 0) = buf)
+      (∀ x ∈ L.tregs, m.regs.get64 x.1 = x.2.val m0 buf x.1) →
+      (∀ o ∈ L.bufAt, KeccakF.WordAt m.dmem (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 o) buf) →
+      e.eval (tEnv L m0 m 0) = buf)
     (hkR : bR.IsInfixAt Host.prog kR)
     (hxR : exec bR (tS L) = some (SR, .ret (.load 0 (L.P + 8) 8))) (hmR : SR.mem = [])
     (hrspR : SR.reg .rsp = some (.ptr 0 ((L.P + 8 + 8 : Nat) : Int)))
@@ -867,7 +891,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
   have hwf := V.wf_t (B.kept P) (st := st) 0
   have hm := B.match_t V P 0
   have := V.T; have := V.top
-  obtain ⟨hret, hwords⟩ := B.frame_words V P hL
+  obtain ⟨hret, hwords, hbufw⟩ := B.frame_words V P hL
   obtain ⟨σ', hf0, hl0⟩ := B.frame0 V P
   refine test_block hdk hkT hxT hwf hm rfl hmT hpc fun st1 hm1 hd1 hpc1 hdf1 ↦ ?_
   have hcap : (SBool.cmp .eq .W64 (.load 1 L.capOff 8) (.lit 0)).eval (tEnv L m0 st.data 0) =
@@ -936,7 +960,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     have erdi : reg st2.data .rdi = buf := by
       show st2.data.regs.get64 .rdi = _
       rw [hm2.regs .rdi _ hrdiC]
-      exact he st1.data (fun j hj ↦ B1.get_hdr V P hpfx hj) B1.regs
+      exact he st1.data (fun j hj ↦ B1.get_hdr V P hpfx hj) B1.regs fun o ho ↦ by rw [hd1]; exact hbufw o ho
     have hf2 := hf0.congr hd2
     have hpre : RtPre rt S σ' st2.data :=
       RtPre.of_frame V.pre hf2 ersp (by omega) fun a h ↦ V.blocks_off hpfx h
@@ -997,7 +1021,8 @@ theorem loop_spec {kH kN kT : Nat} {R : MachineState → Prop}
 
 end
 
-/-- **The entry**: the pushes, and the header's registers (`b0`, from `eS`), its exit to the end
+/-- **The entry**: the pushes, the buffer's words in the frame, and the header's registers (`b0`,
+from `eS`), its exit to the end
 (`kT`) iff there are no slots; else the cursor, the count and `free` (`b1`), on to the first slot
 (`kH`). The continuations `tail` and `body` take the run from there. -/
 theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len nOut bl m0)
@@ -1005,6 +1030,8 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
     (hk0 : b0.IsInfixAt Host.prog k0) (hx0 : exec b0 (eS L) = some (S0, .cond c0 lT))
     (hfind : ∀ x ∈ L.saved, ∀ j < 8, findWrite 0 (x.2 + j) S0.mem = some (.reg x.1, j))
     (hwr : ∀ w ∈ S0.mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ L.P + 8)
+    (hfindB : ∀ o ∈ L.bufAt, ∃ v : Sym, (∀ j < 8, findWrite 0 (o + j) S0.mem = some (v, j)) ∧
+      v.eval (tEnv L m0 m0 0) = buf)
     (hrsp0 : S0.reg .rsp = some (.ptr 0 8)) (hhdr0 : S0.reg L.rHdr = some (.ptr 1 0))
     (htr0 : TregsOk L (tEnv L m0 m0 0) S0 m0 buf)
     (hc0 : c0.eval (tEnv L m0 m0 0) = decide (len = 0)) (hlT : Kraken.label! lT = Host.addrOf kT)
@@ -1015,9 +1042,9 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
     (hcur1 : S1.reg L.rCur = some eu) (heu : eu.eval (tEnv L m0 m0 0) = q + BitVec.ofInt 64 (L.c : Int))
     (hfree1 : S1.reg L.rFree = some (.label "free"))
     (hlH : Kraken.label! lH = Host.addrOf kH) {R : MachineState → Prop}
-    (tail : ∀ mp st, Pushed L rt S σ m0 mp → Tail L rt S σ buf m0 mp (upTo bl len) st →
+    (tail : ∀ mp st, Pushed L rt S σ buf m0 mp → Tail L rt S σ buf m0 mp (upTo bl len) st →
       st.pc = Host.addrOf kT → Eventually (step1 Host.exe) R st)
-    (body : ∀ mp st, Pushed L rt S σ m0 mp → Body L rt S σ buf q len bl m0 mp 0 (upTo bl 0) st →
+    (body : ∀ mp st, Pushed L rt S σ buf m0 mp → Body L rt S σ buf q len bl m0 mp 0 (upTo bl 0) st →
       st.pc = Host.addrOf kH → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf k0⟩ := by
   have := V.T; have := V.top
@@ -1043,7 +1070,7 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
   have hF := V.F
   -- After the pushes (`b0`, and `b1`, which writes nothing more): `Pushed`.
   have pushed : ∀ {Sx : SState} {m : MachineData}, Match (tEnv L m0 m0 0) Sx m →
-      Sx.mem = S0.mem → Sx.reg .rsp = some (.ptr 0 8) → Pushed L rt S σ m0 m := by
+      Sx.mem = S0.mem → Sx.reg .rsp = some (.ptr 0 8) → Pushed L rt S σ buf m0 m := by
     intro Sx m hmx hmem hrsp
     have ersp : rspOf m = rspOf m0 - BitVec.ofNat 64 L.P := by
       show m.regs.get64 .rsp = _
@@ -1060,11 +1087,15 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
       rw [hF] at h1 h2
       omega
     have hkept : Kept m0.dmem m.dmem := hmx.kept hwf
-    refine ⟨ersp, hkept, hso, fun x hx ↦ ?_, RtPre.of_push (j := L.P) (S := S + 8) (σ := σ)
+    refine ⟨ersp, hkept, hso, fun x hx ↦ ?_, fun o ho ↦ ?_, RtPre.of_push (j := L.P) (S := S + 8) (σ := σ)
       (show RtPre rt (S + 8 + L.P) σ m0 by rw [show S + 8 + L.P = S + L.P + 8 by omega]; exact V.pre)
       ersp hkept hso⟩
-    exact hmx.bytesAt_write (o := x.2) (n := 8) hb0 (by have := hL.saved x hx; omega)
-      (by rw [hmem]; exact hfind x hx)
+    · exact hmx.bytesAt_write (o := x.2) (n := 8) hb0 (by have := hL.saved x hx; omega)
+        (by rw [hmem]; exact hfind x hx)
+    · obtain ⟨v, hv, hve⟩ := hfindB o ho
+      rw [← hve]
+      exact hmx.bytesAt_write (o := o) (n := 8) hb0 (by have := hL.bufAt o ho; omega)
+        (by rw [hmem]; exact hv)
   -- The kept registers of a state in the entry's environment.
   have tregs : ∀ {Sx : SState} {m : MachineData}, Match (tEnv L m0 m0 0) Sx m →
       TregsOk L (tEnv L m0 m0 0) Sx m0 buf → ∀ x ∈ L.tregs, m.regs.get64 x.1 = x.2.val m0 buf x.1 := by

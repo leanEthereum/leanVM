@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Loop
+public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 
 /-!
 # The slots of `prove_layer`'s reductions, and the layouts of their drops
@@ -25,9 +26,11 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotDrop
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr.DropSkipBlock (VecBuf)
-open ProverX64V3Clmul.KeccakGkr.DropSlots (noneCap)
 
 @[expose] public section
+
+/-- The capacity that marks an empty slot. -/
+abbrev noneCap : BitVec 64 := BitVec.ofNat 64 18446744073709551615
 
 /-- A vector's buffer as a list: empty if its capacity is zero. -/
 def vb (v : VecBuf) : List Blk := opt (v.cap != 0) (v.buf, v.n)
@@ -82,6 +85,7 @@ def vecL (W c : Nat) : Lay where
   rFree := .r13
   tregs := [(.rbx, .buf), (.rbp, .entry)]
   saved := [(.rbx, 8), (.r12, 16), (.r13, 24), (.r14, 32), (.r15, 40)]
+  bufAt := []
 
 end
 
@@ -104,6 +108,7 @@ theorem vecL_ok {W c : Nat} (hW : 0 < W) : (vecL W c).Ok where
   cs := by simp [vecL, calleeSaved]
   cover r hr := by cases r <;> simp_all [calleeSaved, vecL]
   saved := by simp [vecL]
+  bufAt := by simp [vecL]
   cap := by simp [vecL]
   pos := hW
 

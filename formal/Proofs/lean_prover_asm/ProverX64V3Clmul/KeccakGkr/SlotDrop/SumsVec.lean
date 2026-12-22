@@ -22,7 +22,6 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotDrop.SumsVec
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr.ProverSumsVec
-open ProverX64V3Clmul.KeccakGkr.DropSlots (noneCap)
 
 @[expose] public section
 
@@ -148,7 +147,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {cap0 p lenBV 
 
 /-- **A slot's drop**, from its empty test (`b4`) to the move to the next (`b3`): nothing for an
 empty slot; else each of its two vectors' buffers whose capacity is not zero. -/
-theorem slot_spec (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ m0 mp)
+theorem slot_spec (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
     (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
     (B : Body L rt S σ p p lenBV.toNat (fun i ↦ (xs i).blocks) m0 mp i (upTo (fun i ↦ (xs i).blocks) i) st)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) :
@@ -219,7 +218,7 @@ theorem slot_spec (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt
 
 /-- **The end** (`b10`): the buffer freed by a tail call (`b11`) if its capacity is not zero, else
 the return (`b12`). -/
-theorem tail (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ m0 mp)
+theorem tail (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
     (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ (xs i).blocks) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b10Offset)) :
@@ -228,7 +227,7 @@ theorem tail (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ
     q10_mem q10_regs (by rw [hp.label label_9_at, label_9_eq])
     (by rw [Nat.add_assoc, b10_next]; exact b11_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q11_exit ▸ q11.run) q11_mem q11_regs.1 q11_regs.2.1 q11_regs.2.2.1 q11_regs.2.2.2
-    (fun _ _ hr ↦ hr (.rbx, .buf) List.mem_cons_self)
+    (fun _ _ hr _ ↦ hr (.rbx, .buf) List.mem_cons_self)
     (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q12_exit ▸ q12.run) q12_mem q12_regs.1 q12_regs.2.1
     q12_regs.2.2 T hpc
 
@@ -249,7 +248,7 @@ theorem drop_spec (hp : Placed code k) (hdk : DfKept)
   obtain ⟨hrsp0, hhdr0, hbx0, hbp0⟩ := q0_regs
   obtain ⟨hrsp1, hhdr1, hbx1, hbp1, hcnt1, hcur1, hfree1⟩ := q1_regs
   refine entry_spec l_ok hdk V.toPre (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
-    q0_find q0_written hrsp0 hhdr0 (hd hbx0 hbp0) V.len_test (by rw [hp.label label_8_at, label_8_eq])
+    q0_find q0_written (fun _ h ↦ absurd h List.not_mem_nil) hrsp0 hhdr0 (hd hbx0 hbp0) V.len_test (by rw [hp.label label_8_at, label_8_eq])
     (by rw [Nat.add_assoc, b0_next]; exact b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) q1_mem hrsp1 hhdr1 (hd hbx1 hbp1) hcnt1
     (by rw [show (Sym.load 1 16 8).eval _ = _ from V.elen, BitVec.ofNat_toNat, BitVec.setWidth_eq])

@@ -136,7 +136,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {cap0 p lenBV 
 
 /-- **A slot's drop**, from its test (`b4`) to the move to the next (`b3`): its buffer freed if
 `sums2Blocks` says so. -/
-theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ m0 mp)
+theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
     (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
     (B : Body L rt S σ p p lenBV.toNat (fun i ↦ sums2Blocks (xs i)) m0 mp i
       (upTo (fun i ↦ sums2Blocks (xs i)) i) st)
@@ -176,7 +176,7 @@ theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L r
 
 /-- **The end** (`b7`): the buffer freed by a tail call (`b8`) if its capacity is not zero, else
 the return (`b9`). -/
-theorem tail (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ m0 mp)
+theorem tail (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
     (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ sums2Blocks (xs i)) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) :
@@ -185,7 +185,7 @@ theorem tail (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S �
     q7_mem q7_regs (by rw [hp.label label_6_at, label_6_eq])
     (by rw [Nat.add_assoc, b7_next]; exact b8_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q8_exit ▸ q8.run) q8_mem q8_regs.1 q8_regs.2.1 q8_regs.2.2.1 q8_regs.2.2.2
-    (fun _ _ hr ↦ hr (.rbx, .buf) List.mem_cons_self)
+    (fun _ _ hr _ ↦ hr (.rbx, .buf) List.mem_cons_self)
     (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q9_exit ▸ q9.run) q9_mem q9_regs.1 q9_regs.2.1
     q9_regs.2.2 T hpc
 
@@ -207,7 +207,7 @@ theorem drop_spec (hp : Placed code k) (hdk : DfKept)
   obtain ⟨hrsp0, hhdr0, hbx0, hbp0⟩ := q0_regs
   obtain ⟨hrsp1, hhdr1, hbx1, hbp1, hcnt1, hcur1, hfree1⟩ := q1_regs
   refine entry_spec l_ok hdk V.toPre (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
-    q0_find q0_written hrsp0 hhdr0 (hd hbx0 hbp0) V.len_test (by rw [hp.label label_5_at, label_5_eq])
+    q0_find q0_written (fun _ h ↦ absurd h List.not_mem_nil) hrsp0 hhdr0 (hd hbx0 hbp0) V.len_test (by rw [hp.label label_5_at, label_5_eq])
     (by rw [Nat.add_assoc, b0_next]; exact b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) q1_mem hrsp1 hhdr1 (hd hbx1 hbp1) hcnt1
     (by rw [show (Sym.load 1 16 8).eval _ = _ from V.elen, BitVec.ofNat_toNat, BitVec.setWidth_eq])
