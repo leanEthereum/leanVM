@@ -101,22 +101,7 @@ theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {x
 
 /-- The slice's bytes are data memory. -/
 theorem elems_mapped {d : DataMem} {v : BitVec 64} {xs : List T} (hv : ElemsAt TripleAt 24 d v xs) :
-    Mapped d v (24 * xs.length) := fun a ha => by
-  have hi : a / 24 < xs.length := by omega
-  have ht := hv (a / 24) hi
-  have ea : a = 24 * (a / 24) + a % 24 := (Nat.div_add_mod a 24).symm
-  have hby : ∀ {b : BitVec 64} {x : Nat} (o : Nat), UsizeAt d b x → o < 8 →
-      (d.get? (b + BitVec.ofNat 64 o)).isSome := fun o hu ho => by
-    rw [(bytes_of_usizeAt hu) o ho]; rfl
-  rcases (by omega : a % 24 < 8 ∨ 8 ≤ a % 24 ∧ a % 24 < 16 ∨ 16 ≤ a % 24) with h | h | h
-  · have := hby (a % 24) ht.1 h
-    simp only [off, addr_add, ← ea] at this; exact this
-  · have := hby (a % 24 - 8) ht.2.1 (by omega)
-    simp only [off, addr_add] at this
-    rwa [show 24 * (a / 24) + 8 + (a % 24 - 8) = a by omega] at this
-  · have := hby (a % 24 - 16) ht.2.2 (by omega)
-    simp only [off, addr_add] at this
-    rwa [show 24 * (a / 24) + 16 + (a % 24 - 16) = a by omega] at this
+    Mapped d v (24 * xs.length) := ElemsAt.mapped tripleAt_mapped hv
 
 /-! ## The code's arithmetic -/
 
