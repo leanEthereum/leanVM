@@ -58,14 +58,14 @@ def Allocated (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData) (
 
 /-- `malloc(n)` (RDI). -/
 def MallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "malloc") (RtPre rt S σ)
+  ∀ σ, Spec (Kraken.label! "malloc") (RtPre rt S σ)
     (fun m m' ↦ ∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat))
 
 /-- `calloc(k, n)` (RDI, RSI): as `malloc(k * n)`, and a block handed out holds zeros. If `k * n`
 overflows, the call fails. -/
 def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "calloc") (RtPre rt S σ)
+  ∀ σ, Spec (Kraken.label! "calloc") (RtPre rt S σ)
     (fun m m' ↦ let n := (reg m .rdi).toNat * (reg m .rsi).toNat; let p := reg m' .rax
       ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) ∧
         (p ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem p (List.replicate n 0)))
@@ -75,7 +75,7 @@ def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 which may reuse the old block's bytes, holding the old block's first `min n0 n` bytes; it replaces
 the old block among the live blocks. -/
 def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ n0, Spec (label "realloc")
+  ∀ σ n0, Spec (Kraken.label! "realloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ 0 < (reg m .rsi).toNat)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       ∃ σ', (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
@@ -88,7 +88,7 @@ def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 of `n` bytes aligned to `align`, now live. On failure memory is as `RtPost` allows and the live
 blocks are unchanged. -/
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "posix_memalign")
+  ∀ σ, Spec (Kraken.label! "posix_memalign")
     (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
       RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
         ∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratch m S (out + BitVec.ofNat 64 i))
@@ -103,7 +103,7 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `free(p)` (RDI) of a null pointer, or of the live block of `n` bytes at `p`, which the runtime
 takes back. -/
 def FreeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ n, Spec (label "free")
+  ∀ σ n, Spec (Kraken.label! "free")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi = 0 ∨ (reg m .rdi, n) ∈ σ.live))
     (fun m m' ↦ let p := reg m .rdi
       ∃ σ', (p = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
@@ -124,14 +124,14 @@ def PowTwo (a : Nat) : Prop := ∃ k, a = 2 ^ k
 /-- `__rust_alloc(size, align)` (RDI, RSI), `GlobalAlloc::alloc` of a layout of nonzero size: a
 failure or a live block of `size` bytes aligned to `align`. -/
 def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label rustAllocLabel)
+  ∀ σ, Spec (Kraken.label! rustAllocLabel)
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
     (fun m m' ↦ ∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0))
 
 /-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros. -/
 def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label rustAllocZeroedLabel)
+  ∀ σ, Spec (Kraken.label! rustAllocZeroedLabel)
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
     (fun m m' ↦ let n := (reg m .rdi).toNat; let p := reg m' .rax
       ∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
@@ -140,7 +140,7 @@ def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `__rust_realloc(p, old, align, n)` (RDI, RSI, RDX, RCX), `GlobalAlloc::realloc` of the live
 block of `old` bytes at `p` to `n > 0` bytes: as `realloc`, with the block aligned to `align`. -/
 def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label rustReallocLabel)
+  ∀ σ, Spec (Kraken.label! rustReallocLabel)
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
       0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat

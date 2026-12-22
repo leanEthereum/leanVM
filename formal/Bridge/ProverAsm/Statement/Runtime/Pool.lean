@@ -126,12 +126,12 @@ def topologyLabel : Label := "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY"
 def poolLabel : Label := "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL"
 
 /-- A label's address. -/
-def addrOf [Labels] (l : Label) : BitVec 64 := (label l).toBitVec
+def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
 performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`
 is `T`. -/
-def TopologyAt [Labels] (T : Nat) (d : DataMem) : Prop :=
+def TopologyAt [Kraken.Labels] (T : Nat) (d : DataMem) : Prop :=
   ∃ perf eff, WordAt d (addrOf topologyLabel) 8 perf ∧
     WordAt d (addrOf topologyLabel + 8#64) 8 eff ∧ WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧
     T = perf + eff ∧ 1 ≤ T
@@ -159,7 +159,7 @@ def drainFrame : Nat := 128
 /-- `drain(pool)`'s precondition (RDI): the stack has `S + drainFrame` bytes, `num_threads()` is
 `T`, the pool's counter holds `c`, the job is published, and the dispatcher's `WORKER_ID` (at
 `cell`) holds `w0`. -/
-def DrainPre [Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
+def DrainPre [Kraken.Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
     Prop :=
   let p := reg m .rdi
   StackOk m (S + drainFrame) ∧ TopologyAt T m.dmem ∧
@@ -188,7 +188,7 @@ def DrainSpecRaceFree [Host] (S : Nat) (cell : BitVec 64) : Prop :=
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop),
     UpToBlocks eff Same B P → JobSpec S job cell eff Same → Confined eff W R cell →
       RaceFree W R A → AtomicWords A → CommuteUpTo Same eff →
-      Spec (label drainLabel) (DrainPre S T job cell c w0) (DrainPost S T job c eff Same)
+      Spec (Kraken.label! drainLabel) (DrainPre S T job cell c w0) (DrainPost S T job c eff Same)
 
 /-- `drain`'s postcondition for a linearizable job: for some tiling of `c` to the job's task count
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
@@ -216,7 +216,7 @@ def DrainSpecLinearizable [Host] (S : Nat) (cell : BitVec 64) : Prop :=
     (steps : Claim → List (DataMem → DataMem)) (Pre : DataMem → Prop),
     UpToBlocks eff Same B P → JobSpec S job cell eff Same → Confined eff W R cell →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps eff T →
-      Spec (label drainLabel) (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem)
+      Spec (Kraken.label! drainLabel) (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem)
         (DrainPostAnyOrder S T job c eff Same)
 
 /-- **The pool's dispatch contract**: both admissible kinds of job, race-free jobs whose concurrent
@@ -259,7 +259,7 @@ def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
 memory that does not wrap around, both locks are free and not poisoned, no panic payload is
 pending, and the workers' array of `T` workers at `wp` is data memory, each started worker's parker
 word too. -/
-def PoolAt [Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+def PoolAt [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
   WordAt d (addrOf poolLabel) 8 p.toNat ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧
     Mapped d p poolBytes ∧ NoWrap p poolBytes ∧
     WordAt d (p + BitVec.ofNat 64 poolDispatchLock) 5 0 ∧
@@ -281,7 +281,7 @@ def poolInitLabel : Label :=
 /-- **`TOPOLOGY`'s setup**: it reads the C library, the files and the environment (all in the
 runtime's memory) and writes the 24 bytes of `TOPOLOGY`; then `num_threads()` is some `T ≥ 1`. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label topologyInitLabel) (RtPre rt S σ)
+  ∀ σ, Spec (Kraken.label! topologyInitLabel) (RtPre rt S σ)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
 
@@ -289,7 +289,7 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 threads, in memory taken from the runtime's or unmapped, which the runtime no longer owns, and
 writes the 16 bytes of `POOL`; then the pool is at some `p`, between two dispatches. -/
 def PoolInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T, Spec (label poolInitLabel) (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem)
+  ∀ σ T, Spec (Kraken.label! poolInitLabel) (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem)
     (fun m m' ↦ ∃ σ' p wp, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
       KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       ∀ q, PoolMem p wp T m'.dmem q →

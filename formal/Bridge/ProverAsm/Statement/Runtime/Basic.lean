@@ -133,7 +133,7 @@ def stopEntries : List Label := [
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
 
 /-- The machine is at a stop entry. -/
-def AtStop [Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = label l
+def AtStop [Kraken.Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = Kraken.label! l
 
 /-- **A contract whose run may stop**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a state `m'` with
