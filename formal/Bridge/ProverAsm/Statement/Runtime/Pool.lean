@@ -135,8 +135,9 @@ def OffRt [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (of
 at `tbs` (`SCRATCH` at `@DTPOFF` `off`), to `σ'` with `lines'`: `σ'` holds in memory (`RtAt`), the
 workers' scratches are in place with `lines'` (`TlsScratch`), each new line comes from the memory
 the runtime could change (`RtMem`: the runtime's, the unmapped, or an old line, as `Handed` gives),
-every live block but the scratches' old lines (which a pass may regrow) is still live, and the
-runtime owns only what it owned, what was unmapped, and the old lines. -/
+every live block but the scratches' old lines (which a pass may regrow) is still live, the
+runtime owns only what it owned, what was unmapped, and the old lines, and each block live in `σ'`
+that was not in `σ` comes from that memory too (as `Handed` gives a block). -/
 def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
@@ -144,8 +145,9 @@ def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (o
     (∀ i < T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       RtMem σ T lines m.dmem p) ∧
     (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
-      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
+      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
+    ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ T lines m.dmem p
 
 /-- **The job's heap** `H d` (the blocks that the job's claims keep across claims, read from memory
 `d`, as `map_reduce_with_state`'s per-worker slots) with the runtime at `σ` and the workers'
