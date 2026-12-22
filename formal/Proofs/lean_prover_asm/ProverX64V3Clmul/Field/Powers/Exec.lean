@@ -28,7 +28,7 @@ def labWords : List Write :=
   gotWords 2 ["malloc"] ++ [⟨4, 0, 4, .lit 1⟩, ⟨5, 0, 8, .lit gSpillLo⟩, ⟨5, 8, 8, .lit gSpillHi⟩]
 
 def entryC : Cut2 :=
-  Cut2.entry 160 [(Reg64.rdi.idx, 24), (Reg64.rsi.idx, 24)] labs labWords 22 [2, 3, 4, 5]
+  Cut2.entry 160 [(Reg64.rdi.idx, 24), (Reg64.rsi.idx, 24)] labs labWords 12 [2, 3, 4, 5]
 
 def baseRs : List (Nat × Nat) :=
   [(17, 168), (Reg64.rdi.idx, 24), (Reg64.rsi.idx, 24), (18, 8), (19, 4), (20, 16)]
@@ -52,8 +52,21 @@ def n24S : Sym :=
 def labelWords : List Write :=
   gotWords 2 ["malloc"] ++ [⟨4, 0, 4, .lit 1⟩, ⟨5, 0, 8, .lit gSpillLo⟩, ⟨5, 8, 8, .lit gSpillHi⟩]
 
+/-- Past the length check, before the allocation: the call returns to directive 22. -/
+def pC : Cut2 where
+  i := 12
+  rs := baseRs
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0), (.rdx, nS)] ++
+    [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].map fun r ↦ (r, .var r.idx)
+  words := frameWords ++ labelWords
+  dirty := [(0, 0, 160)]
+  labels := [(gotLabel "malloc", 3), (oneLabel, 4), (spillLabel, 5)]
+  ro := [2, 3, 4, 5]
+  ret := 22
+
 def mC : Cut2 where
   i := 22
+  ret := 134
   rs := baseRs
   regs := [(.rsp, .ptr 0 8), (.rax, bufS), (.rbx, .ptr 1 0), (.r12, .ptr 2 0), (.r14, nS),
     (.r15, n24S), (.rbp, .var Reg64.rbp.idx), (.r13, .var Reg64.r13.idx)]
@@ -81,6 +94,7 @@ def xw : List Write :=
 
 def hC : Cut2 where
   i := 108
+  ret := 113
   rs := baseRs ++ [(30, 24)]
   born := [6]
   regs := [(.rsp, .ptr 0 8), (.rax, bufS), (.rbx, .ptr 1 0), (.r14, nS), (.r15, .ptr 0 16),
@@ -151,7 +165,8 @@ def c2T : Sym :=
 
 end
 
-sym_walk wEntry := run code (jumpTable code) [36] entryC.i entryC.S
+sym_walk wEntry := run code (jumpTable code) [12] entryC.i entryC.S
+sym_walk wP := run code (jumpTable code) [36] pC.i pC.S
 sym_walk wM := run code (jumpTable code) [36] mC.i mC.S
 sym_walk wX := run code (jumpTable code) [108] xC.i xC.S
 sym_walk wH := run code (jumpTable code) [85, 108] hC.i hC.S
@@ -183,16 +198,19 @@ The leaf states are definitions of this module (`sym_walk`), so the checks on th
 
 public section
 
-theorem ok_wEntry_malloc : callOk2 [] [(.rax, 21)] [] entryC mC 6 wEntry.S2 lim0 [] [] = true ∧
-    writesWithin wEntry.S2 lim0 = true ∧
-    (entryC.dirty ++ lim0 ++ []).all (covered [] (exOf [(.rax, 21)] []) entryC mC) = true ∧
-    wEntry.S2.reg .rdi = some n24S ∧ wEntry.S2.reg .rsp = some (.ptr 0 0) := by heavy_decide
+theorem ok_wEntry : edgeOk2 [] entryC pC 6 wEntry.S0 lim0 = true ∧
+    (entryC.dirty ++ lim0).all (covered [] [] entryC pC) = true := by heavy_decide
 
-theorem ok_wEntry_ret : exitOk 160 entryC.toCut wEntry.S0 (.var 16) limO = true ∧
-    wEntry.S0.mem = [⟨1, 8, 8, .lit 8⟩, ⟨1, 0, 8, .lit 0⟩, ⟨1, 16, 8, .lit 0⟩, ⟨0, 32, 8, .lit 0⟩,
-      ⟨0, 24, 8, .lit 8⟩, ⟨0, 16, 8, .lit 0⟩, ⟨0, 112, 8, .var 1⟩, ⟨0, 120, 8, .var 12⟩,
-      ⟨0, 128, 8, .var 13⟩, ⟨0, 136, 8, .var 14⟩, ⟨0, 144, 8, .var 15⟩, ⟨0, 152, 8, .var 7⟩] := by
+theorem ok_wP_malloc : callOk2 [] [(.rax, 21)] [] pC mC 6 wP.S2 lim0 [] [] = true ∧
+    writesWithin wP.S2 lim0 = true ∧
+    (pC.dirty ++ lim0 ++ []).all (covered [] (exOf [(.rax, 21)] []) pC mC) = true ∧
+    wP.S2.reg .rdi = some n24S ∧ wP.S2.reg .rsp = some (.ptr 0 0) := by heavy_decide
+
+theorem ok_wP_ret : exitOk 160 pC.toCut wP.S0 (.var 16) limO = true ∧
+    wP.S0.mem = [⟨1, 8, 8, .lit 8⟩, ⟨1, 0, 8, .lit 0⟩, ⟨1, 16, 8, .lit 0⟩, ⟨0, 32, 8, .lit 0⟩,
+      ⟨0, 24, 8, .lit 8⟩, ⟨0, 16, 8, .lit 0⟩] := by
   heavy_decide
+
 
 theorem ok_wM : edgeOk2 [] mC xC 6 wM.S2 lim0 = true ∧
     (mC.dirty ++ lim0).all (covered [] [] mC xC) = true := by heavy_decide

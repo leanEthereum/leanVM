@@ -50,7 +50,10 @@ theorem eval_xr (a b : Sym) : (xr a b).eval env = a.eval env ^^^ b.eval env := b
   simp only [xr, Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 /-- The F192 of three ghosts. -/
-def f192Of (g : Nat → BitVec 64) (a b c : Nat) : F192 := ⟨g a, g b, g c⟩
+@[expose] def f192Of (g : Nat → BitVec 64) (a b c : Nat) : F192 := ⟨g a, g b, g c⟩
+
+omit [Kraken.Labels] in
+theorem f192Of_eq (g : Nat → BitVec 64) (a b c : Nat) : f192Of g a b c = ⟨g a, g b, g c⟩ := rfl
 
 /-- The accumulator and `x` of an environment. -/
 abbrev pOf : F192 := f192Of env.vars 25 26 27

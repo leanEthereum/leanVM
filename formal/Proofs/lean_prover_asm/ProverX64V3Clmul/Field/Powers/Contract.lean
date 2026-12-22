@@ -60,16 +60,24 @@ def Area (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : 
     Apart (rspOf m - BitVec.ofNat 64 (S + powersFrame)) (S + powersFrame + 8) a n ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
-/-- `powers`' precondition. -/
-def PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m : MachineData) :
-    Prop :=
-  let out := reg m .rdi; let xp := reg m .rsi
-  RtPre rt (S + powersFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-    Area S σ m out 24 ∧ GotApart out 24 ∧ Area S σ m xp 24 ∧ F192At m.dmem xp x ∧
-    Area S σ m (addrOf oneLabel) 4 ∧ BytesAt m.dmem (addrOf oneLabel) [1, 0, 0, 0] ∧
-    Area S σ m (addrOf spillLabel) 16 ∧ BytesAt m.dmem (addrOf spillLabel) spillBytes ∧
-    (addrOf spillLabel).toNat % 16 = 0 ∧
-    Apart out 24 xp 24 ∧ Apart out 24 (addrOf oneLabel) 4 ∧ Apart out 24 (addrOf spillLabel) 16
+/-- `powers`' precondition: `out` (RDI), `&x` (RSI). -/
+structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
+    (m : MachineData) : Prop where
+  rt : RtPre rt (S + powersFrame) σ m
+  df : m.df = false
+  rsp16 : (rspOf m).toNat % 16 = 8
+  out : Area S σ m (reg m .rdi) 24
+  outGot : GotApart (reg m .rdi) 24
+  xp : Area S σ m (reg m .rsi) 24
+  x : F192At m.dmem (reg m .rsi) x
+  one : Area S σ m (addrOf oneLabel) 4
+  oneBytes : BytesAt m.dmem (addrOf oneLabel) [1, 0, 0, 0]
+  spill : Area S σ m (addrOf spillLabel) 16
+  spillBytes : BytesAt m.dmem (addrOf spillLabel) spillBytes
+  spill16 : (addrOf spillLabel).toNat % 16 = 0
+  outX : Apart (reg m .rdi) 24 (reg m .rsi) 24
+  outOne : Apart (reg m .rdi) 24 (addrOf oneLabel) 4
+  outSpill : Apart (reg m .rdi) 24 (addrOf spillLabel) 16
 
 /-- `powers`' postcondition. -/
 def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
