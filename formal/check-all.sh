@@ -559,8 +559,7 @@ prover_end() {
   build Proofs/prover_end 'ProverEnd'
   axioms Proofs/prover_end ProverEnd.Replay ProverEnd.execKeccaks_eq ProverEnd.replayKeccaks_of_execute \
     ProverEnd.replayFactsOf
-  # No kernel replay: `kernel-replay.sh` replays a project whose manifest names Kraken only with Kraken's modules in
-  # its import closure, and this project imports none (it inherits Kraken from `lean_prover_asm`'s manifest).
+  replay Proofs/prover_end
 }
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
