@@ -4,6 +4,8 @@ public import Bridge.NativeRustcVmArm.Code.Vm.QueryBits.Names
 public import NativeRustcVmArm.Whir.QueryBits.Exec
 public import NativeRustcVmArm.Top.Frame
 public import NativeVm.Model.Whir
+public meta import Mathlib.Algebra.Group.Nat.Defs
+public meta import NativeRustcVmArm.Whir.QueryBits.Exec
 
 /-!
 # `query_bits`

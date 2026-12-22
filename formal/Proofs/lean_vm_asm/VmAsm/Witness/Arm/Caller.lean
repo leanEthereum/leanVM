@@ -3,6 +3,7 @@ module
 public import Bridge.VmAsm.Statement.Arm
 public import SphincsAsm.Witness.Mem
 import NativeRustcVm.WordView
+public meta import Bridge.NativeVm.Entry.Data
 
 /-! A concrete caller that passes the entry checks, independently of the verdict on its proof. -/
 

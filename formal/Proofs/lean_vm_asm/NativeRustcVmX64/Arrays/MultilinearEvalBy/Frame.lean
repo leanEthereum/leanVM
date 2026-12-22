@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Arrays.Common
 public import NativeRustcVm.Arrays.Mle
+public meta import NativeRustcVmX64.Arrays.Common
 
 /-! The cubic stream frame. Offsets are measured from the call return slot, eight bytes below
 RSP: the second product/temporary at 16, argument words at 40–72, next index at 80, first

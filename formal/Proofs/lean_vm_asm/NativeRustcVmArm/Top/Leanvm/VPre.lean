@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Top.Leanvm.Checks
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVm.Top.Entry
 
 /-! The in-place program, raw proof bytes and stack-backed public input at the call to `verify`. -/
 

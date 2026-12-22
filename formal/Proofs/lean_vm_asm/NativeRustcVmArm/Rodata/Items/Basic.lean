@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Rodata
 public import Bridge.Elf.ElfWitness
 public import Bridge.NativeRustcVmArm.Code.Vm
 public import Bridge.Elf.Arm.Data
+public meta import Bridge.NativeRustcVmArm.Code.Vm
 
 /-!
 # The data labels of the program

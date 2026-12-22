@@ -2,6 +2,7 @@ module
 
 public import NativeVm.Model.Bus
 public import NativeVm.Math.Bus
+public meta import Spec.Verifier.Layout
 
 /-!
 # The bus's forms fit their `FormBuf`s

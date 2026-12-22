@@ -8,6 +8,8 @@ public import Bridge.NativeRustcVmX64.Code.Vm.FieldEqKernelScaled
 public meta import Bridge.NativeRustcVmX64.Code.Vm.FieldEqKernelScaled
 public import Bridge.NativeRustcVmX64.Code.Vm.ScaledFill.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ScaledMul.Names
+public meta import Bridge.NativeRustcVmX64.Code.Vm.ScaledFill.Names
+public meta import Bridge.NativeRustcVmX64.Code.Vm.ScaledMul.Names
 
 /-! Symbolic blocks of the specialization with exactly 8192 output slots. RSP is 8 into
 its 112-byte frame outside of calls. The `Scaled::mul` return slot is at offset 40. -/

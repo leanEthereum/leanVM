@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Model
 public import NativeVm.Equiv.KeccakRmfe
+public meta import Spec.Verifier.Keccak
+public meta import Spec.Verifier.Layout
 
 /-!
 # `verify_layer`'s first check as the loops sum it

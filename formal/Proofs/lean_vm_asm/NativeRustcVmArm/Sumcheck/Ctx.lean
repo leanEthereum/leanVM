@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Sumcheck.Common
 public import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVm.Transcript.Rep
 
 /-!
 # Calls from a frame on the transcript

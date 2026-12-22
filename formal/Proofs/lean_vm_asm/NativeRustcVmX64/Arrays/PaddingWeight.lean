@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Arrays.PaddingWeight.Frame
 public import NativeRustcVm.Arrays.Folds
+public meta import NativeRustcVmX64.Arrays.PaddingWeight.Exec
 
 /-! `padding_weight` on x86-64: two cubic products per coordinate, then a final
 product into the caller's SRET slot. -/

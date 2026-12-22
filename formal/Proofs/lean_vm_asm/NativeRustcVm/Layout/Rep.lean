@@ -3,6 +3,7 @@ module
 public import NativeRustcVm.Arrays.Read
 public import NativeRustcVm.Transcript.Rep
 public import NativeVm.Model.Claims
+public meta import NativeVm.Model.Layout
 
 /-!
 # The layout, the forms and the column claims in memory

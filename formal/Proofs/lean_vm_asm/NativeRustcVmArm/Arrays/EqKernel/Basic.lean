@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.EqKernel.Names
 public import NativeRustcVmArm.Arrays.EqKernel.Exec
 public import NativeRustcVmArm.Arrays.BufEW
 public import NativeRustcVm.Arrays.EqKernel
+public meta import NativeRustcVmArm.Arrays.EqKernel.Exec
 
 /-!
 # `eq_kernel` on AArch64: the state

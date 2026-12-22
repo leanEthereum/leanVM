@@ -3,6 +3,7 @@ module
 public import NativeVm.Math.Keccak.Pure
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+public meta import Spec.Verifier.Layout
 
 /-!
 # Phase 6's model values, entry by entry

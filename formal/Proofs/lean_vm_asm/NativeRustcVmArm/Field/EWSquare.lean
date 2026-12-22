@@ -5,6 +5,8 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FieldKsquare.Names
 public import NativeRustcVmArm.Field.EWSquare.Exec
 public import NativeRustcVmArm.Field.EWMem
 public import NativeRustcVmArm.Field.Norm
+public meta import NativeRustcVmArm.Field.Call
+public meta import NativeRustcVmArm.Spec.Field
 
 /-!
 # `EW::square` on AArch64

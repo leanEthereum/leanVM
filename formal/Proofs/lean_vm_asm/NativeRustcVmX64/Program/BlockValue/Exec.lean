@@ -3,6 +3,10 @@ module
 public import NativeRustcVmX64.Program.Steps
 public import Bridge.NativeRustcVmX64.Code.Vm.ProgramBlockValue
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
+public meta import Bridge.NativeRustcVmX64.Code.Vm.ProgramBlockValue
+public meta import NativeRustcVmX64.Program.Steps
+public meta import NativeRustcVmX64.Ring.Seq
+public meta import NativeRustcVmX64.Transcript.Glue
 
 /-!
 # `block_value`'s templates and blocks, checked by the kernel (x86-64)

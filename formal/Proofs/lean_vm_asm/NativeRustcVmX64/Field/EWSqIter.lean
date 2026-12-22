@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Field.EWSqIter.Exec
 public import NativeRustcVmX64.Field.PtrFrame
 public import NativeRustcVmX64.Field.W32
 public import Bridge.NativeRustcVmX64.Code.Vm.EWSquare.Names
+public meta import NativeRustcVmX64.Field.Call
+public meta import NativeRustcVmX64.Spec.Field
 
 namespace NativeRustcVmX64.Field.EWSqIter
 

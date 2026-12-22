@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Sumcheck.RowsLeaf.Base
+public meta import NativeRustcVmArm.Sumcheck.RowsLeaf.Exec
 
 /-!
 # `Rows::leaf` on AArch64: the copy

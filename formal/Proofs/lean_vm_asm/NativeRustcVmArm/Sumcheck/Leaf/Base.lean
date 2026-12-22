@@ -5,6 +5,8 @@ public import NativeRustcVmArm.Spec.Sumcheck
 public import NativeRustcVmArm.Mem
 public import NativeRustcVm.Keccak.Leaf
 public import NativeRustcVm.Transcript.RowsLeaf
+public meta import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVmArm.Sumcheck.Leaf.Exec
 
 /-! The leaf hash's frame, its 25 lanes, and the inputs that the frame cannot change. -/
 

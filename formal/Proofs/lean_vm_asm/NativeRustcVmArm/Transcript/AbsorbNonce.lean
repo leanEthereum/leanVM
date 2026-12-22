@@ -4,6 +4,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWAbsorb.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWAbsorbNonce.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWDuplex.Names
 public import NativeRustcVmArm.Transcript.AbsorbNonce.Exec
+public meta import NativeRustcVmArm.Transcript.AbsorbNonce.Exec
 
 /-!
 # `SpongeW::absorb_nonce` on AArch64

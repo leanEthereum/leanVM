@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Field.LinSound
 public import NativeRustcVm.Field.Rust
+public meta import NativeRustcVmX64.Field.Lin
 
 /-!
 # `field.rs`'s products as symbolic values (x86-64)

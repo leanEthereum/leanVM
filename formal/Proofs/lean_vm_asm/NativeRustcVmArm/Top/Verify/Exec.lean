@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Top.Frame
 public import Bridge.NativeRustcVmArm.Code.Vm.Verify
 public meta import Bridge.NativeRustcVmArm.Code.Vm.Verify
+public meta import NativeRustcVmArm.Top.Frame
 
 /-!
 # `verify`'s blocks, run by the symbolic executor

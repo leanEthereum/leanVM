@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Transcript.Absorb.Exec
+public meta import NativeRustcVmArm.Transcript.Absorb.Exec
 
 /-!
 # `SpongeW::absorb`'s push and epilogue

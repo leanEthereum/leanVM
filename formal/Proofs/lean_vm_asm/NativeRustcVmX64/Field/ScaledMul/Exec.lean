@@ -5,6 +5,7 @@ public import NativeRustcVmX64.Field.Parts
 public meta import NativeRustcVmX64.Field.Parts
 public import Bridge.NativeRustcVmX64.Code.Vm.ScaledMul
 public meta import Bridge.NativeRustcVmX64.Code.Vm.ScaledMul
+public meta import NativeRustcVmX64.Arrays.Common
 
 /-! Symbolic blocks of the cubic `Scaled::mul`, using a fresh table base per iteration. -/
 

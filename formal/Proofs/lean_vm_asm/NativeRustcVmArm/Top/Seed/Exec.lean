@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Top.Frame
 public import Bridge.NativeRustcVmArm.Code.Vm.Seed
 public meta import Bridge.NativeRustcVmArm.Code.Vm.Seed
+public meta import NativeRustcVmArm.Top.Frame
 
 /-!
 # `seed`'s blocks, run by the symbolic executor

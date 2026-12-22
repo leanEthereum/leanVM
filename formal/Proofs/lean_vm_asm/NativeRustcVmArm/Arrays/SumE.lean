@@ -3,6 +3,7 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.SumE.Names
 public import NativeRustcVmArm.Arrays.SumE.Exec
 public import NativeRustcVm.Arrays.Folds
+public meta import NativeRustcVmArm.Arrays.SumE.Exec
 
 /-! `sum_e` saves four registers on the nonempty path, combines four partial sums per limb,
 adds the remaining cubic values one at a time, and stores the result through X0. -/

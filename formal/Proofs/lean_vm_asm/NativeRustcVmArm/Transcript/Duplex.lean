@@ -5,6 +5,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWDuplex.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWDuplexInput.Names
 public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Transcript.Duplex.Exec
+public meta import NativeRustcVmArm.Transcript.Duplex.Exec
 
 /-!
 # `SpongeW::duplex` on AArch64

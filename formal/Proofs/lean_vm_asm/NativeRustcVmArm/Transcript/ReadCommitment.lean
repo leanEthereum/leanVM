@@ -5,6 +5,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.TStateReadDigest.Names
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVmArm.Transcript.ReadCommitment.Exec
 public import NativeVm.Equiv.Transcript
+public meta import NativeRustcVmArm.Transcript.ReadCommitment.Exec
 /-!
 # `TState::read_commitment` on AArch64
 

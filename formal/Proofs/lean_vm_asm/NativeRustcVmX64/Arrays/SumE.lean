@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Arrays.SumE.Exec
 public import NativeRustcVm.Arrays.Folds
 public import Bridge.NativeRustcVmX64.Code.Vm.SumE.Names
+public meta import NativeRustcVmX64.Arrays.SumE.Exec
 
 namespace NativeRustcVmX64.Arrays.SumE
 

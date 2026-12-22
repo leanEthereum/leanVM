@@ -4,6 +4,7 @@ public import Bridge.NativeVm.Entry
 public import NativeVm.Transcript.Mem
 public import Bridge.Elf.ReadRegions
 public import NativeRustcVm.WordView
+public meta import Bridge.NativeVm.Entry.Data
 
 namespace NativeRustcVm
 

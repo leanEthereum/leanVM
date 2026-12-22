@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Transcript.LeWord
 public import Bridge.NativeRustcVmArm.Code.Vm.TStateReadDigest
 public meta import Bridge.NativeRustcVmArm.Code.Vm.TStateReadDigest
 public meta import NativeRustcVmArm.Transcript.FrameRun
+public meta import NativeRustcVmArm.Transcript.LeWord
 
 namespace NativeRustcVmArm.Transcript.ReadDigest
 

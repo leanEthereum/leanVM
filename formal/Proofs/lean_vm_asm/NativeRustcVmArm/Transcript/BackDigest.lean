@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Transcript.BackDigest.Exec
 public import NativeRustcVmArm.Transcript.FrameRun
 public import NativeRustcVm.Transcript.Bytes
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVmArm.Transcript.BackDigest.Exec
 
 /-!
 # `TState::back_digest` on AArch64

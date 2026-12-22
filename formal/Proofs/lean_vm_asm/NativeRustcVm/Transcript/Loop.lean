@@ -2,6 +2,7 @@ module
 
 public import NativeVm.Model.Transcript
 public import NativeRustcVm.Transcript.Frame
+public meta import Mathlib.Algebra.Group.Nat.Defs
 
 /-!
 # The model's loops of reads and samples

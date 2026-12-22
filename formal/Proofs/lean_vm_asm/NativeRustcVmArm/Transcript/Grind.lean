@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.TStateNextScalar.Names
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVmArm.Transcript.Grind.Exec
 public import NativeVm.Equiv.Transcript
+public meta import NativeRustcVmArm.Transcript.Grind.Exec
 
 /-!
 # `TState::grind` on AArch64

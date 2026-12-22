@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Arrays.Dot.Frame
 public import Bridge.NativeRustcVmArm.Code.Vm.Dot
 public meta import Bridge.NativeRustcVmArm.Code.Vm.Dot
 public meta import NativeRustcVmArm.Arrays.Common
+public meta import NativeRustcVmArm.Field.Call
 
 namespace NativeRustcVmArm.Arrays.Dot
 

@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Spec.Scaled
 public import NativeRustcVmArm.Basic
 public import NativeRustcVm.Arrays.EqKernel
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmArm.Field.EqKernelScaled.Exec
 
 /-!
 # `eq_kernel_scaled` on AArch64: the model and the body

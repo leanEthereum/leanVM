@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.TStateReadScalar.Names
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVmArm.Transcript.ReadScalar.Exec
 public import NativeVm.Equiv.Transcript
+public meta import NativeRustcVmArm.Transcript.ReadScalar.Exec
 
 /-!
 # `TState::read_scalar` on AArch64

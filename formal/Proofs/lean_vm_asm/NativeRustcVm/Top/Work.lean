@@ -2,6 +2,7 @@ module
 
 public import Bridge.NativeVm.Entry.Data
 public import NativeRustcVm.Transcript.Rep
+public meta import Bridge.NativeVm.Entry.Data
 
 /-!
 # The working area's layout

@@ -1,6 +1,7 @@
 module
 
 public import Bridge.VmAsm.Statement.FunctionsArm
+public meta import Bridge.VmAsm.Statement.FunctionsArm
 
 /-!
 # Every function of `leanvm_verify`'s program placed

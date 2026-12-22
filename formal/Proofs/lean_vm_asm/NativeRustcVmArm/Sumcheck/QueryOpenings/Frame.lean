@@ -4,6 +4,8 @@ public import NativeRustcVmArm.Sumcheck.QueryOpenings.Exec
 public import NativeRustcVmArm.Spec.Sumcheck
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVmArm.Sumcheck.QueryOpenings.Exec
 
 /-! The frame and memory footprint of `TState::query_openings` on AArch64. -/
 

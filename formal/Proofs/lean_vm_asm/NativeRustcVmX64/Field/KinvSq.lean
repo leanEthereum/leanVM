@@ -5,6 +5,8 @@ public import NativeRustcVmX64.Field.Call
 public import NativeRustcVmX64.Field.W32
 public import Bridge.NativeRustcVmX64.Code.Vm.KinvSq.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare.Names
+public meta import NativeRustcVmX64.Field.Call
+public meta import NativeRustcVmX64.Spec.Field
 
 /-!
 # `kinv::sq` on x86-64

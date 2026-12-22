@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.TStateClimbLevel
 public import Bridge.NativeRustcVmArm.Code.Vm.TStateClimbLevel.Names
 public meta import Bridge.NativeRustcVmArm.Code.Vm.TStateClimbLevel
 public meta import NativeRustcVmArm.Transcript.Glue
+public meta import NativeRustcVmArm.Transcript.FrameRun
 
 /-!
 # `TState::climb_level`'s blocks, run by the symbolic executor (AArch64)

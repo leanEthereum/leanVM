@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Transcript.NextScalar.Exec
 public import NativeRustcVm.Transcript.Bytes
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVmArm.Transcript.NextScalar.Exec
 
 /-!
 # `TState::next_scalar` on AArch64

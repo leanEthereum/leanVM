@@ -2,6 +2,7 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Arrays.Powers.Exec
+public meta import NativeRustcVmArm.Arrays.Powers.Exec
 
 /-! `powers` writes the current power from `[sp]` and multiplies it by the indirect base.
 The multiplication returns at `[sp, #24]`; the loop body copies it back to `[sp]`. -/

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Arrays.PaddingWeight.Exec
 public import NativeRustcVm.Arrays.Folds
+public meta import NativeRustcVmArm.Arrays.PaddingWeight.Exec
 
 /-! `padding_weight` on AArch64: a running word in the frame and two indirect products per
 coordinate. The last product writes the result in the caller's slot before the frame is released. -/

@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Rodata
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVm.Rodata
 
 /-!
 # `PER_CHALLENGE`'s bytes

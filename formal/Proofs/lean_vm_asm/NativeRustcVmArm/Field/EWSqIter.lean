@@ -5,6 +5,8 @@ public import Bridge.NativeRustcVmArm.Code.Vm.EWSqIter.Names
 public import NativeRustcVmArm.Field.EWSqIter.Exec
 public import NativeRustcVmArm.Field.EWMem
 public import NativeRustcVmArm.Field.W32
+public meta import NativeRustcVmArm.Field.Call
+public meta import NativeRustcVmArm.Spec.Field
 
 /-! # `EW::sq_iter` on AArch64: square to a scratch word, then copy it to the argument -/
 

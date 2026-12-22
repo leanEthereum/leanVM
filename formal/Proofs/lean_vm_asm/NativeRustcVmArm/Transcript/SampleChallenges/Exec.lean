@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Transcript.ReadScalars.Count
 public import Bridge.NativeRustcVmArm.Code.Vm.TStateSampleChallenges
 public meta import Bridge.NativeRustcVmArm.Code.Vm.TStateSampleChallenges
 public meta import NativeRustcVmArm.Transcript.FrameRun
+public meta import NativeRustcVmArm.Transcript.ReadScalars.Count
 
 /-!
 # `TState::sample_challenges`'s blocks, run by the symbolic executor

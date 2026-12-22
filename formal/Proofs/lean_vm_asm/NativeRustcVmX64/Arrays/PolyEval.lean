@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Arrays.PolyEval.Exec
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.PolyEval.Names
+public meta import NativeRustcVmX64.Arrays.PolyEval.Exec
 
 namespace NativeRustcVmX64.Arrays.PolyEval
 
@@ -272,8 +273,10 @@ public theorem polyEval_spec (hp : Placed code k)
     change (reg s1.data .rdx <<< 3) + (reg s1.data .rdx <<< 3) * 2#64 = _
     rw [hdx, ewBytesOffset, Nat.sub_zero]
   have hpc2' : s2.pc = Host.addrOf (k + b1Offset) := by
-    simpa only [PcOk, Nat.add_assoc,
-      show b0Offset + (enterFrame.length + initResult.length) = b1Offset by native_decide] using hpc2
+    have hoff : b0Offset + (enterFrame.length + initResult.length) = b1Offset := by native_decide
+    have hpc : s2.pc = Host.addrOf (k + (b0Offset + (enterFrame.length + initResult.length))) := by
+      simpa only [PcOk, Nat.add_assoc] using hpc2
+    exact hpc.trans (congrArg (fun n => Host.addrOf (k + n)) hoff)
   refine Sym.loop (fun n s ↦ s.pc = Host.addrOf (k + b1Offset) ∧ ∃ t, len m - t = n ∧ Inv m t s.data)
     (fun n s ⟨hpc, t, hn, hI⟩ ↦ ?_) ⟨hpc2', 0, rfl, hI⟩
   refine (turn hp hmul ⟨hS, hmin, hC, hP, hPoff, hO, hCA, hPA⟩ hpc hI).mono fun s' h ↦ ?_

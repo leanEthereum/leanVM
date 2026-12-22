@@ -6,6 +6,9 @@ public import Bridge.NativeRustcVmX64.Code.Vm.FieldEqKernelScaled.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ProgramBlockValue.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
+public meta import Bridge.NativeRustcVmX64.Code.Vm.ProgramEvaluate
+public meta import NativeRustcVmX64.Program.Steps
+public meta import NativeRustcVmX64.Transcript.Glue
 
 /-!
 # `evaluate`'s templates and blocks, checked by the kernel (x86-64)

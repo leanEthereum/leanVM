@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Sumcheck.InsD.Arith
 public import NativeRustcVmArm.Spec.Sumcheck
 public import NativeRustcVm.Transcript.InsD
+public meta import NativeRustcVmArm.Sumcheck.InsD.Exec
 
 /-! The descending shift and final store of `ins_d` on AArch64. -/
 

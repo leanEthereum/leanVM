@@ -4,6 +4,8 @@ public import Elf.Arm.Sym
 public import NativeRustcVm.Whir.Rep
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVm.Transcript.Merkle
+public meta import NativeRustcVm.Whir.Rep
 
 set_option linter.concreteInstances false
 

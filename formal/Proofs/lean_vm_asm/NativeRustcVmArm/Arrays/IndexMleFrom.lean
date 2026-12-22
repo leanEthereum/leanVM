@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Arrays.IndexMleFrom.Exec
 public import NativeRustcVm.Arrays.Folds
 public import Bridge.NativeRustcVmArm.Code.Vm.EWSquare.Names
+public meta import NativeRustcVmArm.Arrays.IndexMleFrom.Exec
 
 /-! `index_mle_from` on AArch64: the accumulator and generator power are distinct caller words.
 Each iteration builds two products in the frame and squares the generator in place. -/

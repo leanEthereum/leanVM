@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Rodata
 public import Bridge.NativeRustcVmX64.Code.Vm.Names
+public meta import NativeRustcVm.Rodata
 
 /-!
 # The round constants from the read-only data

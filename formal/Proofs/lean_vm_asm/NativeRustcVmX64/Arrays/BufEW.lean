@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Arrays.Common
+public meta import NativeRustcVmX64.Spec.Arrays
 
 /-!
 # `Buf<EW, N>::extend` on x86-64, for every `N`

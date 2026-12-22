@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Arrays.EqEval.Exec
 public import NativeRustcVm.Arrays.Folds
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EqEval.Names
+public meta import NativeRustcVmX64.Arrays.EqEval.Exec
 
 set_option linter.concreteInstances false
 

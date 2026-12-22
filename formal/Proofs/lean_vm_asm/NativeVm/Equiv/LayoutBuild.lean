@@ -3,6 +3,7 @@ module
 public import NativeVm.Equiv.StackOffsets
 public import NativeVm.Equiv.LayoutSpec
 public import NativeVm.Equiv.Field
+public meta import NativeVm.Model.Layout
 
 /-!
 # `build_layout`: the model's is the statement's

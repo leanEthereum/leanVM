@@ -3,6 +3,8 @@ module
 public import NativeRustcVm.Whir.Rep
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVm.Transcript.Merkle
+public meta import NativeRustcVm.Whir.Rep
 
 /-!
 # WHIR's state across changes (x86-64)

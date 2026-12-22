@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Model.Tables
+public meta import NativeVm.Model.Layout
 
 /-!
 # `tableColumnClaims` table by table

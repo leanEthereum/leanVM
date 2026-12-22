@@ -5,6 +5,8 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FieldKsquare.Names
 public import NativeRustcVmArm.Field.KinvSq.Exec
 public import NativeRustcVmArm.Field.Prologue
 public import NativeRustcVmArm.Field.W32
+public meta import NativeRustcVmArm.Field.Call
+public meta import NativeRustcVmArm.Spec.Field
 
 /-!
 # `kinv::sq` on AArch64

@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Ring.Weight.Exec
 public import NativeRustcVmArm.Ring.Weight.Model
 public import NativeRustcVmArm.Spec.Ring
 public import NativeRustcVm.Arrays.ReadLemmas
+public meta import NativeRustcVmArm.Spec.Ring
 
 /-!
 # `ring_weight`: its frame, its arguments, the steps every block takes

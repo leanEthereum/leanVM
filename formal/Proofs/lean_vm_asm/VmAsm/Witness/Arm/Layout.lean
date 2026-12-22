@@ -2,6 +2,7 @@ module
 
 public import Bridge.VmAsm.Statement.BinaryArm
 import all Bridge.Elf.Arm.BinaryBridge
+public meta import Bridge.VmAsm.Statement.BinaryArm
 
 /-! The layout recovered by `check-linked-elf-vm-arm --no-require-caller` from the linked AArch64 harness of `run/check.sh --arch arm`. -/
 
