@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmContractCommit",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmTranscriptX64Tier",
 ]
 
 [leanOptions]
@@ -211,6 +212,13 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
+# The machine-code proofs of the `x86v3clmul` tier's transcript functions against their contracts
+# (`Bridge/ProverAsm/Statement/TranscriptTier/Contracts.lean`), by the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmTranscriptX64Tier"
+roots = []
+globs = ["ProverAsm.Transcript.X64Tier.+"]
 
 # Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
 # function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
