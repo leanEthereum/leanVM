@@ -56,10 +56,10 @@ dispatch path reaches through `__tls_get_addr` after its allocations and sets fo
 at `cell` one of the `T` workers (`drain`'s `w0 < T`). The arguments,
 `IN_TASK`'s byte, the `tls_index`, the tables and the vtables are apart, off the stack, none of the runtime's (the
 call writes its frame before a dispatch reads the vtables); no thread has panicked, and the counter is apart from
-what the call writes (`PanicFree`); the tables, the vtables, the `tls_index` and the counter are none of the
-runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads are apart from them
-(`SharedApart`), and the scratches from them (`ScratchPre`); the workers' scratches are off the stack (the call
-writes it, and a dispatch reads the scratches). -/
+what the call writes and from the tables and the vtables (`PanicFree`); the tables, the vtables, the `tls_index`
+and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
+dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`); the workers'
+scratches are off the stack (the call writes it, and a dispatch reads the scratches). -/
 def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex dtpoff : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
   let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
@@ -70,7 +70,7 @@ def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
     point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧
     RodataSafe σ pool wp T m.dmem (ro ++ tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ sc.regions T) m ∧
+    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (sc.tbs 0 + dtpoff) 1 0 ∧
     (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T)
@@ -99,10 +99,10 @@ by `fold_ladder`) and `fill_eq_table`'s job vtable (`fillEqVtables`); the `tls_i
 at `tb + dtpoff` clear, which `fill_eq_table`'s dispatch path reaches; `WORKER_ID` at `cell` one of the `T`
 workers. The arguments, `IN_TASK`'s byte, the
 `tls_index`, the tables and the vtable are apart, off the stack, none of the runtime's; no thread has panicked, and
-the counter is apart from what the call writes (`PanicFree`); the tables, the vtable, the `tls_index` and the
-counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads
-are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`); the workers' scratches are off the
-stack. -/
+the counter is apart from what the call writes and from the tables and the vtable (`PanicFree`); the tables, the
+vtable, the `tls_index` and the counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory
+and the statics a dispatch reads are apart from them (`SharedApart`), and the scratches from them (`ScratchPre`);
+the workers' scratches are off the stack. -/
 def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex dtpoff : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m : MachineData) : Prop :=
   let rs := mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex]
@@ -113,7 +113,7 @@ def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell t
     point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem fillEqVtables ∧
     RodataSafe σ pool wp T m.dmem (ro ++ tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ sc.regions T) m ∧
+    Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (sc.tbs 0 + dtpoff) 1 0 ∧
     (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T)
