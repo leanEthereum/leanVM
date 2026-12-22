@@ -9,41 +9,15 @@ public import ProverX64V3Clmul.Pool.FillEq.Vec
 `group_spec`: `b21` meets `GroupSpec`, on the trampoline placed in a host whose every step keeps
 the direction flag (`DfKept`).
 
-The run: the executor's slices `ga` to `ge` (`GroupExec.lean`), and between them the four
-`vpshufb` lookups (`step_vpshufb`), each lane an environment's variable: `G_SPILL_256`'s byte at
-the top nibble of a high word of an unreduced coefficient (`spillVar`, `shuffle_lane`). Each
+The run: the executor's slices `ga` to `ge` (`GroupExec.lean`), each lookup's lanes then taken as
+environment variables (`Match.lookupVars`): `G_SPILL_256`'s byte at the top nibble of a high word
+of an unreduced coefficient (`spillVar`, `shuffle_lane`, the executor's `vecOk_shuffleBytesSym`). Each
 lookup's mask and each stored qword is the model's (`dOf`, `limb_mul`) by `group_alg`.
 -/
 
 namespace ProverX64V3Clmul.Pool.FillEq
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
-
-@[expose] public section
-
-/-- `vpshufb %ymm msk, %ymm tbl, %ymm dst`. -/
-abbrev vpshufbDir (dst tbl msk : RegMm) : Directive :=
-  .instr (.avx .W64 .W256 (.vpshufb (.avx (.ymm dst)) (.avx (.ymm tbl)) (.avx (.ymm msk))))
-
-/-- The entry and the coefficient of lookup lane `n`: the first two lookups are the first two
-entries', the last two the last two's; each pair's first lookup the coefficients of `y^0` and
-`y^1`, its second that of `y^2`, twice. -/
-def varEC : Nat → Nat × Nat
-  | 0 => (0, 0) | 1 => (0, 1) | 2 => (1, 0) | 3 => (1, 1)
-  | 4 => (0, 2) | 5 => (0, 2) | 6 => (1, 2) | 7 => (1, 2)
-  | 8 => (2, 0) | 9 => (2, 1) | 10 => (3, 0) | 11 => (3, 1)
-  | 12 => (2, 2) | 13 => (2, 2) | 14 => (3, 2) | _ => (3, 2)
-
-/-- The high word of lookup lane `n`'s unreduced coefficient of `h · l e`. -/
-def hiOf (h : ProverAsm.FieldE.F192) (l : Nat → ProverAsm.FieldE.F192) (n : Nat) : BitVec 64 :=
-  (dOf h (l (varEC n).1) (varEC n).2).lane 64 1
-
-/-- Lookup lane `n`'s value: `G_SPILL_256` at the top nibble of its high word. -/
-def spillVar (h : ProverAsm.FieldE.F192) (l : Nat → ProverAsm.FieldE.F192) (n : Nat) :
-    BitVec 64 :=
-  ProverAsm.FieldLanes64.gSpill (hiOf h l n >>> 60)
-
-end
 
 public section
 
@@ -75,35 +49,43 @@ theorem shuffle_lane {M : BitVec 256} {s : Nat → BitVec 64}
   rw [hM', lane64_eq_lane, ProverAsm.FieldLanes64.lane_gSpill H j (by show j < 4; exact hj),
     hH j hj]
 
-variable [Host] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
-/-- **`vpshufb` by a mask that is not a literal**: one step reaches the next directive, where the
-state is described by the one before with the destination's four lanes the variables from `i`,
-given as the lanes of Kraken's `BitVec.shuffleBytes`. -/
-theorem step_vpshufb {dst tbl msk : RegMm} {k : Nat}
-    (hk : [vpshufbDir dst tbl msk].IsInfixAt Host.prog k) (hm : Match env S m) {i : Nat}
-    (hv : ∀ j < 4, env.vars (i + j) = lane64 (BitVec.shuffleBytes (w := .W256)
-      (m.zmms.get (.ymm tbl)) (m.zmms.get (.ymm msk))) j) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
-      Match env (S.setVReg dst (vars4 i)) st.data) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hk
-  simp only [Directive.interp, Instr.interp, AvxOperation.interp, AvxRegOrMem.interp,
-    MachineData.setAvx, MachineData.setAvxReg, RegZmms.set, Kraken.Effects.All]
-  refine ⟨trivial, hm.setVReg dst fun j hj ↦ ?_⟩
-  rw [lane64_setWidth_512]
-  split
-  · rename_i hj4
-    have hl : (vlaneAt (vars4 i) j).eval env = env.vars (i + j) := by
-      interval_cases j <;> rfl
-    rw [hl, hv j hj4]
-  · rename_i hj4
-    have : vlaneAt (vars4 i) j = .lit 0 := by
+/-- `G_SPILL_256`'s lanes are `spillL`'s. -/
+theorem vecOk_spillL : VecOk env spillL (ProverAsm.FieldLanes64.gSpillTable .W256) := by
+  intro j hj
+  have : j < 4 := by simp only [AvxWidth.bits] at hj; omega
+  interval_cases j <;> rfl
+
+/-- **A lookup's lanes as variables**: after a `vpshufb` of the table by a mask whose lanes are
+the top nibbles `s j >>> 60`, the destination's lanes may be the variables from `i`, each
+`G_SPILL_256`'s byte at its nibble. -/
+theorem Match.lookupVars {r : RegMm} {M : List Sym} {s : Nat → BitVec 64} {i : Nat}
+    (hm : Match env S m) (hr : S.vreg r = some (mkLanes 4 (shufLaneSym spillL M)))
+    (hM : ∀ j < 4, (vlaneAt M j).eval env = s j >>> 60)
+    (hv : ∀ j < 4, env.vars (i + j) = ProverAsm.FieldLanes64.gSpill (s j >>> 60)) :
+    Match env (S.setVReg r (vars4 i)) m := by
+  let Mv : BitVec 256 := BitVec.ofLanes .W256 .W64 (fun q ↦ s q.val >>> 60) (by decide)
+  have hlane : ∀ q < 4, lane64 Mv q = s q >>> 60 := fun q hq ↦
+    ProverAsm.Lanes.lane_ofLanes .W256 .W64 _ _ q (by show q < 4; exact hq)
+  have hMv : VecOk env M Mv := fun j hj ↦ by
+    have : j < 4 := by omega
+    rw [hlane j this, hM j this]
+  have hsh := vecOk_shuffleBytesSym (w := .W256) vecOk_spillL hMv
+  refine hm.withVReg r fun j hj ↦ ?_
+  have hz := hm.vregs r _ hr j hj
+  rw [hz]
+  by_cases h4 : j < 4
+  · have hl : (vlaneAt (vars4 i) j).eval env = env.vars (i + j) := by interval_cases j <;> rfl
+    have hs := hsh j (by show 64 * j < 256; omega)
+    rw [vlaneAt_mkLanes, ite_pos (show j < vlanes .W256 from h4)] at hs
+    rw [hl, hv j h4, vlaneAt_mkLanes, ite_pos h4, ← hs, shuffle_lane hlane h4]
+  · have h0 : vlaneAt (vars4 i) j = .lit 0 := by
       unfold vlaneAt vars4
       rw [List.getD_eq_getElem?_getD,
         List.getElem?_eq_none (by simp only [List.length_cons, List.length_nil]; omega)]
       rfl
-    rw [this]
-    rfl
+    rw [h0, vlaneAt_mkLanes, ite_neg h4]
 
 end
 
