@@ -87,7 +87,7 @@ theorem c_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
     simp only [SBool.eval, Sym.eval, Coarsen.ult64]
     rw [hl1, hl2, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hki, Nat.mod_eq_of_lt hkp]
   have hend' : 8 * ps.length < 2 ^ 64 := by omega
-  have hec := end_cond (env := c.envAt k g st.data) (i := i) h19 h18 hend' hin
+  have hec := end_cond (env := c.envAt k g st.data) (i := i) h19 h18 hend' hin (by decide)
   -- not below: the step is done, the hole at `i`
   have hdone : ¬key (L.getD i 0) < key (L.getD (i - 1) 0) →
       L.drop (i + 1) = ps.drop (i + 1) ∧ (L.take (i + 1)).Perm (ps.take (i + 1)) ∧

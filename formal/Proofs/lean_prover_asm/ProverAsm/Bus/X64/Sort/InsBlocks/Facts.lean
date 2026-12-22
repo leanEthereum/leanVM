@@ -99,14 +99,6 @@ end
 theorem mul8 (x : BitVec 64) : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8) = x * BitVec.ofNat 64 8 := by
   simp [BinOp.apply, low, ext]
 
-/-- A `usize`'s value as a word. -/
-theorem ofNat_toNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x = BitVec.ofNat 64 v) :
-    x.toNat = v := by
-  rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
-
-theorem eq_ofNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x.toNat = v) : x = BitVec.ofNat 64 v :=
-  BitVec.eq_of_toNat_eq (by rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h])
-
 /-- `8` further. -/
 theorem bump8 (b : BitVec 64) (x : Nat) :
     b + BitVec.ofNat 64 x + BitVec.ofNat 64 8 = b + BitVec.ofNat 64 (x + 8) := by
@@ -128,23 +120,6 @@ theorem holeAt_shift0 {L : List Nat} {h i : Nat} (hh0 : 0 < h) (hh : h ≤ i) (h
 theorem holeAt_get_lt0 {L : List Nat} {h i r : Nat} {y : Nat} (hr : r < h) (hh : h ≤ i) (hi : i < L.length) :
     (holeAt L h i y).getD r 0 = L.getD r 0 :=
   holeAt_get_lt (α := Nat) hr hh hi
-
-/-- **A word stored** among `usize`s, the others kept. -/
-theorem elemsAt_set {d d' : DataMem} {b : BitVec 64} {l : List Nat} {i v : Nat}
-    (h : ElemsAt UsizeAt 8 d b l) (hw : UsizeAt d' (b + BitVec.ofNat 64 (8 * i)) v)
-    (he : ∀ t < 8 * l.length, (t < 8 * i ∨ 8 * i + 8 ≤ t) →
-      d'.get? (b + BitVec.ofNat 64 t) = d.get? (b + BitVec.ofNat 64 t)) :
-    ElemsAt UsizeAt 8 d' b (l.set i v) := by
-  intro i' hi'
-  rw [List.length_set] at hi'
-  by_cases hii : i' = i
-  · subst hii
-    rw [List.getElem_set_self]
-    exact hw
-  · rw [List.getElem_set_ne (fun h => hii h.symm)]
-    refine UsizeAt.of_eq (h i' hi') fun t ht => ?_
-    rw [off, addr_add]
-    exact he _ (by omega) (by omega)
 
 /-! ## The model's steps -/
 
@@ -183,24 +158,6 @@ theorem mem_of_outer {ps L : List Nat} {i : Nat} (hdrop : L.drop i = ps.drop i)
     exact hperm.append_right _
   rw [getD0 hr]
   exact hp.subset (List.getElem_mem hr)
-
-/-- **The outer loop's end test**: `v + 8 i + 8` against the slice's end `v + 8 n`. -/
-theorem end_cond [Kraken.Labels] {env : Env} {v : BitVec 64} {i n : Nat}
-    (h19 : env.vars 19 = v + BitVec.ofNat 64 (8 * i)) (h18 : env.vars 18 = v + BitVec.ofNat 64 (8 * n))
-    (hn : 8 * n < 2 ^ 64) (hi : i < n) :
-    (SBool.cmp .eq .W64 (.bin .add .W64 (.var 19) (.lit 8)) (.var 18)).eval env = decide (i + 1 = n) := by
-  simp only [SBool.eval, Sym.eval, Coarsen.eq64, Coarsen.add64]
-  rw [h19, h18, bump8]
-  by_cases he : i + 1 = n
-  · subst he
-    rw [show 8 * i + 8 = 8 * (i + 1) by omega]
-    simp
-  · rw [decide_eq_false he]
-    simp only [beq_eq_false_iff_ne, ne_eq, BitVec.add_right_inj]
-    intro hb
-    have := congrArg BitVec.toNat hb
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
-    omega
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ps : List Nat} {key : Nat → Nat} {m0 : MachineData}
@@ -248,37 +205,21 @@ theorem leaf_store (hpre : Pre rt S σ ps key m0)
     {v : Nat} (hwr : ∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.var v, t))
     (hinv : rt.Inv σ st.data.dmem) (hv : ElemsAt UsizeAt 8 st.data.dmem (reg m0 .rdi) L) :
     rt.Inv σ st'.data.dmem ∧ ElemsAt UsizeAt 8 st'.data.dmem (reg m0 .rdi) (L.set p (g v).toNat) := by
-  have hend := slice_end (sortPre hpre)
-  have hso := hm.sameOutside_within hA.wf hw
-  have hin : ∀ a, InLim (c.envAt k g st.data) [(1, 0, 8)] a →
-      ∃ t < 8, a = reg m0 .rdi + BitVec.ofNat 64 (8 * p + t) := fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
-    rw [List.mem_singleton] at hq
+  refine leaf_elem (sortPre hpre) usizeAt_local hA hp hL hm hw (fun a ⟨q, hq, b, n, hb, h1, h2⟩ => ?_) hinv hv ?_
+  · rw [List.mem_singleton] at hq
     subst hq
     rw [hb1, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     simp only at h1 h2
     obtain ⟨t, ht, rfl⟩ := addr_of_range (by omega) h2
     exact ⟨t, ht, by rw [addr_add]⟩
-  refine ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun ha => ?_, elemsAt_set hv ?_ ?_⟩
-  · obtain ⟨t, ht, rfl⟩ := hin a ha
-    exact slice_not_own (sortPre hpre) (by omega) ho
   · have := Coarsen.usize_leaf (off := 0) (v := .var v) hm hb1 (by omega) hwr
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-  · intro t ht hout
-    refine hso _ fun ha => ?_
-    obtain ⟨t', ht', he⟩ := hin _ ha
-    have := congrArg BitVec.toNat he
-    rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
-    omega
 
 /-- A slice element's 8 bytes are the heap part. -/
 theorem slice_blk (hpre : Pre rt S σ ps key m0) {p : Nat} (hp : p < ps.length) (g' : Nat → BitVec 64) :
-    ∀ j < 8, Hs m0 ps.length g' (reg m0 .rdi + BitVec.ofNat 64 (8 * p) + BitVec.ofNat 64 j) := by
-  intro j hj
-  have hend := slice_end (sortPre hpre)
-  show InRange (reg m0 .rdi) (8 * ps.length) _
-  rw [inRange_iff (by omega), addr_add, toNat_add_ofNat _ _ (by omega)]
-  omega
+    ∀ j < 8, Hs m0 ps.length g' (reg m0 .rdi + BitVec.ofNat 64 (8 * p) + BitVec.ofNat 64 j) :=
+  slice_heap (sortPre hpre) (by omega) g'
 
 /-- **A block's `offset` at a cut**: as at the entry, the cut writing only the slice. -/
 theorem key_at (hpre : Pre rt S σ ps key m0)

@@ -51,7 +51,7 @@ theorem t_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
       rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
       rw [inRange_iff (by omega)]
       omega
-  have hec := end_cond (env := t.envAt k g st.data) (i := i) h19 h18 (by omega) hin
+  have hec := end_cond (env := t.envAt k g st.data) (i := i) h19 h18 (by omega) hin (by decide)
   have e19 : g 19 = reg m0 .rdi + BitVec.ofNat 64 (8 * i) := h19
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wT ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
