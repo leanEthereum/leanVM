@@ -11,13 +11,15 @@ before them, as liveness from 1552 to the call of `drop_glue::<Trace>` (2656) fi
 reads.
 
 Regions: the dispatch's (`rsD`: the frame, the execution, the `Blocks`, the GOT slots, `IN_TASK`, the statics,
-the `Pool`, `.LCPI325_0`), as D2 keeps them for D3's dispatch, and from `rD = rsD.length` on:
+the tables' vtables, the program's header, the `Pool`, `.LCPI325_0`), as D2 keeps them for D3's dispatch, and from
+`rD = rsD.length` on, as D2's end (`c1552`) has them:
 
 | region | ghost | bytes | what |
 | --- | --- | --- | --- |
-| `rD` | 173 | 3360 | the windows, `N_COLUMNS = 210` of 16 bytes (`80(%rsp)`), born |
-| `rD + 1` | 98 | 864 | the output words' `Vec<Vec<F64>>` buffer, `36 · 24` bytes (`72(%rsp)`, R12), born, read-only |
-| `rD + 2` | 99 | 648 | the input words' buffer, `27 · 24` bytes (`896(%rsp)`), born, read-only |
+| `rOut` | 98 | 864 | the output words' `Vec<Vec<F64>>` buffer, `36 · 24` bytes (`72(%rsp)`, R12), born |
+| `rIn` | 99 | 648 | the input words' buffer, `27 · 24` bytes (`896(%rsp)`), born |
+| `rD + 2` | 165 | 16 | `.LCPI325_1`, read-only |
+| `rWin` | 173 | 3360 | the windows, `N_COLUMNS = 210` of 16 bytes (`80(%rsp)`), born |
 
 The windows and the output and input words' buffers are S2's (its ghosts 173, 98 and 99). The windows' number, the
 frame word `88(%rsp)`, is `210`: the `Layout`'s placements' length (S1's ghost 41).
@@ -40,15 +42,23 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- `N_COLUMNS`: the windows' number, `nColumnsRs`. -/
 def nCols : Nat := 210
 
-/-- The first region past the dispatch's: the windows. -/
+/-- The first region past the dispatch's. -/
 abbrev rD : Nat := rsD.length
 
-/-- S3's start regions: the dispatch's, the windows (`rD`), the output (`rD + 1`) and input (`rD + 2`) words'
-buffers. -/
-def rs3 : List (Nat × Nat) := rsD ++ [(173, 16 * nCols), (98, 864), (99, 648)]
+/-- The output words' buffer's region. -/
+abbrev rOut : Nat := rD
 
-/-- S3's dirty ranges: D2's, the windows and the words' buffers. -/
-def dirty3 : List (Nat × Nat × Nat) := dirtyD ++ [(rD, 0, 16 * nCols), (rD + 1, 0, 864), (rD + 2, 0, 648)]
+/-- The input words' buffer's region. -/
+abbrev rIn : Nat := rD + 1
+
+/-- The windows' region. -/
+abbrev rWin : Nat := rD + 3
+
+/-- S3's start regions: the dispatch's, the output and input words' buffers, `.LCPI325_1`, the windows. -/
+def rs3 : List (Nat × Nat) := rsD ++ [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)]
+
+/-- S3's dirty ranges: D2's, the words' buffers and the windows. -/
+def dirty3 : List (Nat × Nat × Nat) := dirtyD ++ [(rOut, 0, 864), (rIn, 0, 648), (rWin, 0, 16 * nCols)]
 
 /-- The words live at S3's start (frame slot `o(%rsp)` at offset `o + 8`): the output words' buffer `72`, the
 windows `80` and their number `88`, `taus[KECCAK] & 63` `104`, the program's length `112`, `IN_TASK` `128`,
@@ -60,27 +70,28 @@ the `Blocks`' buffer `912`, the bound `2^63 - 8` `920`, the `Blocks`' capacity `
 two dispatches. -/
 def w3 : List Write :=
   inW ++ wStatics ++ wPool ++
-    [⟨0, 80, 8, .ptr (rD + 1) 0⟩, ⟨0, 88, 8, .ptr rD 0⟩, ⟨0, 96, 8, .lit nCols⟩, ⟨0, 112, 8, .var 62⟩,
+    [⟨0, 80, 8, .ptr rOut 0⟩, ⟨0, 88, 8, .ptr rWin 0⟩, ⟨0, 96, 8, .lit nCols⟩, ⟨0, 112, 8, .var 62⟩,
     ⟨0, 136, 8, inTaskS⟩, ⟨0, 144, 8, .var Reg64.r13.idx⟩,
     ⟨0, 232, 8, .var Reg64.r12.idx⟩, ⟨0, 456, 8, .var 67⟩, ⟨0, 464, 8, .var 24⟩, ⟨0, 472, 8, .ptr 1 56⟩] ++
     (List.range 26).map (fun i => ⟨0, 488 + 8 * i, 8, .var (30 + i)⟩) ++
-    [⟨0, 904, 8, .ptr (rD + 2) 0⟩, ⟨0, 912, 8, .var 68⟩, ⟨0, 920, 8, .var 28⟩, ⟨0, 928, 8, .lit 9223372036854775800⟩,
+    [⟨0, 904, 8, .ptr rIn 0⟩, ⟨0, 912, 8, .var 68⟩, ⟨0, 920, 8, .var 28⟩, ⟨0, 928, 8, .lit 9223372036854775800⟩,
     ⟨0, 1264, 8, .var 27⟩, ⟨0, 1272, 8, .var 26⟩, ⟨0, 1280, 8, .var 22⟩, ⟨0, 1288, 8, .var 26⟩,
     ⟨0, 1344, 8, .var 29⟩, ⟨0, 1704, 8, .var Reg64.rbp.idx⟩, ⟨0, 1824, 8, .var Reg64.r14.idx⟩,
     ⟨0, 2152, 8, .var 69⟩, ⟨0, 2160, 8, .var 25⟩]
 
-/-- **S3's start** (`.LBB325_250`, 1552): RSP 8 into the frame, R12 the output words' buffer, R13 `steps`. -/
+/-- **S3's start** (`.LBB325_250`, 1552): RSP 8 into the frame, R12 the output words' buffer, R13 `steps`; the
+program (ghost `Reg64.r12.idx`, `224(%rsp)`) its header's region, S1's last. -/
 def c3 : Cut2 where
   i := 1552
   rs := rs3
-  regs := [(.rsp, .ptr 0 8), (.r12, .ptr (rD + 1) 0), (.r13, .var 63)]
+  regs := [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .var 63)]
   words := w3
   bounds := boundsD
-  aliases := aliasD
+  aliases := aliasD ++ [(.label ".LCPI325_1", rD + 2, 0), (.var Reg64.r12.idx, rs1.length - 1, 0)]
   dirty := dirty3
-  born := c339.born ++ [rD, rD + 1, rD + 2]
+  born := [rPool, rOut, rIn, rWin]
   labels := labs1
-  ro := roD ++ [rD + 1, rD + 2]
+  ro := roD ++ [rD + 2]
 
 /-! ## S3's other cuts and D3's start -/
 
@@ -96,12 +107,12 @@ slot's bytes `8 · steps`, RBX the windows, R11 the execution, R12 the `Blocks`'
 def c3L : Cut2 where
   i := 1781
   rs := rs3
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 202), (.rbx, .ptr rD 0), (.rcx, .var 203),
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 202), (.rbx, .ptr rWin 0), (.rcx, .var 203),
     (.rsi, .bin .mul .W64 (.var 63) (.lit 8)), (.rdi, .var 200), (.r8, .var 201), (.r11, .ptr 1 0), (.r12, .var 29),
     (.r13, .var 63), (.r14, .lit nCols)]
   words := w3L
   bounds := boundsD ++ [(.var 200, nCols)]
-  aliases := aliasD
+  aliases := c3.aliases
   dirty := c3.dirty
   born := c3.born
   labels := labs1
@@ -123,7 +134,7 @@ def c3B : Cut2 where
     (.r15, nBlk)]
   words := w3L ++ wBL ++ [⟨0, 2200, 8, .var 208⟩, ⟨0, 2208, 8, .var 209⟩, ⟨0, 2216, 8, .var 210⟩]
   bounds := boundsD
-  aliases := aliasD
+  aliases := c3.aliases
   dirty := c3.dirty
   born := c3.born
   labels := labs1
@@ -141,7 +152,7 @@ def cD3 : Cut2 where
   words := w3L ++ wBL ++ [⟨0, 168, 8, .var 206⟩, ⟨0, 304, 8, .var 214⟩, ⟨0, 312, 8, .lit 12⟩, ⟨0, 856, 8, .var 207⟩,
     ⟨0, 864, 8, .var 208⟩, ⟨0, 2144, 8, .var 214⟩]
   bounds := boundsD
-  aliases := aliasD
+  aliases := c3.aliases
   dirty := c3.dirty
   born := c3.born
   labels := labs1

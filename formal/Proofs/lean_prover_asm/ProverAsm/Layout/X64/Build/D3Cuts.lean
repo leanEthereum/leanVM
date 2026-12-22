@@ -48,7 +48,7 @@ def wJob3 : List Write :=
 /-- D3's words: `cD3`'s but `104(%rsp)` (`taus[KECCAK] & 63`, overwritten at 1912), `IN_TASK` and the `Pool`
 (each cut states them); the job's. -/
 def wD3 : List Write :=
-  (w3L ++ wBL).filter (fun w => !(w.r == 0 && w.off == 112) && w.r != 4 && w.r != 12) ++
+  (w3L ++ wBL).filter (fun w => !(w.r == 0 && w.off == 112) && w.r != 4 && w.r != rPool) ++
     [⟨0, 168, 8, .var 206⟩, ⟨0, 304, 8, .var 214⟩, ⟨0, 312, 8, .lit 12⟩, ⟨0, 856, 8, .var 207⟩,
       ⟨0, 864, 8, .var 208⟩, ⟨0, 2144, 8, .var 214⟩] ++ wJob3
 
@@ -59,16 +59,16 @@ def wSet3 : List Write := [⟨4, 0, 1, .lit 1⟩]
 panicking", `0`) and `96(%rsp)` (the lock's address, the `Pool` plus `536`); the counters zeroed, the job's three
 words, the dispatch lock taken, the panic lock free, no payload, the workers. -/
 def wPub3 : List Write :=
-  [⟨0, 112, 4, .lit 0⟩, ⟨0, 104, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨12, 128, 8, .lit 0⟩,
-    ⟨12, 256, 8, .lit 0⟩, ⟨12, 384, 8, .lit 0⟩, ⟨12, 512, 8, .ptr 0 936⟩, ⟨12, 520, 8, .label runVt⟩,
-    ⟨12, 528, 8, .var 213⟩, ⟨12, 536, 4, .lit 1⟩, ⟨12, 540, 1, .lit 0⟩, ⟨12, 544, 4, .lit 0⟩,
-    ⟨12, 548, 1, .lit 0⟩, ⟨12, 552, 8, .lit 0⟩, ⟨12, 576, 8, .var 86⟩, ⟨12, 584, 8, nThreads⟩]
+  [⟨0, 112, 4, .lit 0⟩, ⟨0, 104, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨rPool, 128, 8, .lit 0⟩,
+    ⟨rPool, 256, 8, .lit 0⟩, ⟨rPool, 384, 8, .lit 0⟩, ⟨rPool, 512, 8, .ptr 0 936⟩, ⟨rPool, 520, 8, .label runVt⟩,
+    ⟨rPool, 528, 8, .var 213⟩, ⟨rPool, 536, 4, .lit 1⟩, ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩,
+    ⟨rPool, 548, 1, .lit 0⟩, ⟨rPool, 552, 8, .lit 0⟩, ⟨rPool, 576, 8, .var 86⟩, ⟨rPool, 584, 8, nThreads⟩]
 
 /-- The `Pool` at `drain`'s return (`JoinAt`), as D1's `wJoin`. -/
 def wJoin3 : List Write :=
-  [⟨0, 112, 4, .lit 0⟩, ⟨0, 104, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨12, 256, 8, .lit 0⟩,
-    ⟨12, 384, 8, .lit 0⟩, ⟨12, 536, 4, .lit 1⟩, ⟨12, 540, 1, .lit 0⟩, ⟨12, 544, 4, .lit 0⟩,
-    ⟨12, 548, 1, .lit 0⟩, ⟨12, 552, 8, .lit 0⟩, ⟨12, 576, 8, .var 86⟩, ⟨12, 584, 8, nThreads⟩]
+  [⟨0, 112, 4, .lit 0⟩, ⟨0, 104, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨rPool, 256, 8, .lit 0⟩,
+    ⟨rPool, 384, 8, .lit 0⟩, ⟨rPool, 536, 4, .lit 1⟩, ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩,
+    ⟨rPool, 548, 1, .lit 0⟩, ⟨rPool, 552, 8, .lit 0⟩, ⟨rPool, 576, 8, .var 86⟩, ⟨rPool, 584, 8, nThreads⟩]
 
 /-- The words D3's cuts and `c4` share: `wD3`, `IN_TASK` set. -/
 def wD3s : List Write := wD3 ++ wSet3
@@ -80,7 +80,7 @@ def cutD3 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 whe
   regs := regs
   words := words
   bounds := boundsD
-  aliases := aliasD
+  aliases := c3.aliases
   dirty := c3.dirty
   born := c3.born
   labels := labs1
@@ -98,7 +98,7 @@ def regsW3 : List (Reg64 × Sym) :=
     (.r15, .label "syscall")]
 
 /-- Worker `t + 1` at the counter. -/
-def aliasW3 : List (Sym × Nat × Int) := aliasD ++ [(.bin .add .W64 (.var 86) (.var 217), rW, -24)]
+def aliasW3 : List (Sym × Nat × Int) := c3.aliases ++ [(.bin .add .W64 (.var 86) (.var 217), rW, -24)]
 
 /-- **The wake loop's head** (`.LBB325_377`, 2311): worker `t + 1`. -/
 def cWH3 : Cut2 :=

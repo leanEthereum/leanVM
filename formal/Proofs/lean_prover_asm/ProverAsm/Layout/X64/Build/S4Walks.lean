@@ -20,11 +20,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
   (or `filled` not the column count: `assert_failed`), `wkR k` to the next table's head or, after the last, the
   windows' lengths' checks and `c5`.
 
-The walks from `cF2`, `cH k`, `cN k` and `cP k` read the program's `Vec` header (2049), `GLOBAL_COLUMN_BASES` (2063)
-and call through the tables' vtables; they wait for those to be regions of every cut (S1's label regions, and the
-program's header, a statement change to `buildReads`).
-
-`leafS4Ok k A` checks every leaf of a walk from `A`, a cut of table `k`.
+`leafS4Ok k A` checks every leaf of a walk from `A`, a cut of table `k`. Each table's walks are their own module
+(`S4Table0` to `S4Table5`), so that each kernel check stays small.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -83,18 +80,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
 
 sym_walk wk4 := run code jt cuts4 c4.i c4.S
 sym_walk wkF1 := run code jt cuts4 cF1.i cF1.S
-sym_walk wkFl0 := run code jt cuts4 (cFl 0).i (cFl 0).S
-sym_walk wkR0 := run code jt cuts4 (cR 0).i (cR 0).S
-sym_walk wkFl1 := run code jt cuts4 (cFl 1).i (cFl 1).S
-sym_walk wkR1 := run code jt cuts4 (cR 1).i (cR 1).S
-sym_walk wkFl2 := run code jt cuts4 (cFl 2).i (cFl 2).S
-sym_walk wkR2 := run code jt cuts4 (cR 2).i (cR 2).S
-sym_walk wkFl3 := run code jt cuts4 (cFl 3).i (cFl 3).S
-sym_walk wkR3 := run code jt cuts4 (cR 3).i (cR 3).S
-sym_walk wkFl4 := run code jt cuts4 (cFl 4).i (cFl 4).S
-sym_walk wkR4 := run code jt cuts4 (cR 4).i (cR 4).S
-sym_walk wkFl5 := run code jt cuts4 (cFl 5).i (cFl 5).S
-sym_walk wkR5 := run code jt cuts4 (cR 5).i (cR 5).S
+sym_walk wkF2 := run code jt cuts4 cF2.i cF2.S
 
 /-! ## The edge checks, each in the module of its walk -/
 
@@ -104,41 +90,8 @@ theorem wk4_ok : leavesOk (run code jt cuts4 (c4).i (c4).S) (leafS4Ok 0 (c4)) = 
 theorem wkF1_ok : leavesOk (run code jt cuts4 (cF1).i (cF1).S) (leafS4Ok 0 (cF1)) = true := by
   rw [wkF1]; decide +kernel
 
-theorem wkFl0_ok : leavesOk (run code jt cuts4 (cFl 0).i (cFl 0).S) (leafS4Ok 0 (cFl 0)) = true := by
-  rw [wkFl0]; decide +kernel
-
-theorem wkR0_ok : leavesOk (run code jt cuts4 (cR 0).i (cR 0).S) (leafS4Ok 0 (cR 0)) = true := by
-  rw [wkR0]; decide +kernel
-
-theorem wkFl1_ok : leavesOk (run code jt cuts4 (cFl 1).i (cFl 1).S) (leafS4Ok 1 (cFl 1)) = true := by
-  rw [wkFl1]; decide +kernel
-
-theorem wkR1_ok : leavesOk (run code jt cuts4 (cR 1).i (cR 1).S) (leafS4Ok 1 (cR 1)) = true := by
-  rw [wkR1]; decide +kernel
-
-theorem wkFl2_ok : leavesOk (run code jt cuts4 (cFl 2).i (cFl 2).S) (leafS4Ok 2 (cFl 2)) = true := by
-  rw [wkFl2]; decide +kernel
-
-theorem wkR2_ok : leavesOk (run code jt cuts4 (cR 2).i (cR 2).S) (leafS4Ok 2 (cR 2)) = true := by
-  rw [wkR2]; decide +kernel
-
-theorem wkFl3_ok : leavesOk (run code jt cuts4 (cFl 3).i (cFl 3).S) (leafS4Ok 3 (cFl 3)) = true := by
-  rw [wkFl3]; decide +kernel
-
-theorem wkR3_ok : leavesOk (run code jt cuts4 (cR 3).i (cR 3).S) (leafS4Ok 3 (cR 3)) = true := by
-  rw [wkR3]; decide +kernel
-
-theorem wkFl4_ok : leavesOk (run code jt cuts4 (cFl 4).i (cFl 4).S) (leafS4Ok 4 (cFl 4)) = true := by
-  rw [wkFl4]; decide +kernel
-
-theorem wkR4_ok : leavesOk (run code jt cuts4 (cR 4).i (cR 4).S) (leafS4Ok 4 (cR 4)) = true := by
-  rw [wkR4]; decide +kernel
-
-theorem wkFl5_ok : leavesOk (run code jt cuts4 (cFl 5).i (cFl 5).S) (leafS4Ok 5 (cFl 5)) = true := by
-  rw [wkFl5]; decide +kernel
-
-theorem wkR5_ok : leavesOk (run code jt cuts4 (cR 5).i (cR 5).S) (leafS4Ok 5 (cR 5)) = true := by
-  rw [wkR5]; decide +kernel
+theorem wkF2_ok : leavesOk (run code jt cuts4 (cF2).i (cF2).S) (leafS4Ok 0 (cF2)) = true := by
+  rw [wkF2]; decide +kernel
 
 end
 

@@ -78,8 +78,8 @@ def leafD3Ok (A : Cut2) (lf : Leaf) : Bool :=
         callOk2 [] [] [] A c4 rs3.length lf.S (limD3 A) [] [] && (A.dirty ++ c3.dirty).all (covered [] [] A c4)
     else if l == drainLabel && r == 1934 then
       lf.S.reg .rdi == some (.var 83) &&
-        callOk2 [] [] [] A cJ3 rs3.length lf.S (limD3 A) [(12, 0, 256)] [] &&
-        (A.dirty ++ c3.dirty ++ [(12, 0, 256)]).all (covered [] [] A cJ3)
+        callOk2 [] [] [] A cJ3 rs3.length lf.S (limD3 A) [(rPool, 0, 256)] [] &&
+        (A.dirty ++ c3.dirty ++ [(rPool, 0, 256)]).all (covered [] [] A cJ3)
     else if l == "syscall" && r == 2330 then
       lf.S.reg .rdi == some (.lit 202) && lf.S.reg .rdx == some (.lit 129) &&
         callOk2 [] [] [] A cWF3 rs3.length lf.S (limD3 A) [] [] && (A.dirty ++ c3.dirty).all (covered [] [] A cWF3)

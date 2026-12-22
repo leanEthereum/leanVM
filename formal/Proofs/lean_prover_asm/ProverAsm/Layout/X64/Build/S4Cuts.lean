@@ -100,7 +100,7 @@ def cR (k : Nat) : Cut2 :=
 `2168(%rsp)` `16`, `928(%rsp)` and `936(%rsp)` their addresses, the first four windows' buffers at `960(%rsp)`
 (ghosts 227 to 230). -/
 def c5 : Cut2 :=
-  cutD3 2158 [(.rsp, .ptr 0 8), (.rax, .ptr 0 2176), (.rdi, .var 24), (.r13, .ptr 0 1272), (.r15, .ptr rD 0)]
+  cutD3 2158 [(.rsp, .ptr 0 8), (.rax, .ptr 0 2176), (.rdi, .var 24), (.r13, .ptr 0 1272), (.r15, .ptr rWin 0)]
     (wS4.filter (fun w => !(w.r == 0 && 968 ≤ w.off && w.off < 1064)) ++
       [⟨0, 2176, 8, .lit 16⟩, ⟨0, 936, 8, .ptr 0 2176⟩, ⟨0, 944, 8, .ptr 0 1272⟩, ⟨0, 968, 8, .var 227⟩,
         ⟨0, 976, 8, .var 228⟩, ⟨0, 984, 8, .var 229⟩, ⟨0, 992, 8, .var 230⟩])
