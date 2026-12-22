@@ -5,7 +5,6 @@ public import ProverX64V3Clmul.Mle.FoldLadder.Inv
 /-!
 # `fold_ladder`'s run: the coordinates' head and the next coordinate (x86-64)
 
-- `walk_df`: a walk's leaves, the direction flag kept.
 - `head_step`: from `Head`, `len >>= 1`: `0` goes on to `Next` (the pass of no pair), else the
   coordinate's operands into XMM1 to XMM3 and `Pair` at the first pair.
 - `next_step`: from `Next`, the next coordinate's `Head`, or `End` after the last.
@@ -23,17 +22,6 @@ open ProverAsm.Mle (Buf foldLadder ladderPass)
 public section
 
 variable [Host] {k : Nat} {c : Call} {m1 : MachineData}
-
-/-- **A walk's leaves**, with the direction flag kept. -/
-theorem walk_df {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
-    (hdk : DfKept) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
-    {env : Env} (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
-  ((walk_cases hp hw hwf hret hpc hm (R := fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st')
-    fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h⟩).dfKept hdk).mono fun _ ⟨⟨lf, hlf, h⟩, hdf⟩ ↦
-      ⟨lf, hlf, h, hdf⟩
 
 omit [Host] in
 /-- `len >> 1` as the head computes it. -/

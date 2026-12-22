@@ -1,10 +1,11 @@
 module
 
-public import ProverX64V3Clmul.Runtime.StopCall
+public import Elf.X64.Sym.Cfg.Rt
+public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Pool.GPowers.Exec
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
-public meta import ProverX64V3Clmul.Runtime.StopCall
+public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverX64V3Clmul.Pool.GPowers.Exec
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
@@ -30,12 +31,13 @@ capacity, `-1` for `None`, at `24`, buffer at `32`, length at `40`, `first` at `
   checked against the data's length (the slice panics at 49 and 54), then the return of its address.
 - `wPad` from 34, region 1 the witness: `None` goes to the `expect` at 59; else the block of `round`
   at `count·round·12800` of the padding's data, checked as above, and its address returned.
-- `wStop49` to `wStop64`: the calls of `slice_index_fail` and `expect_failed` (`stop_call`).
+- `wStop49` to `wStop64`: the calls of `slice_index_fail` and `expect_failed` (`Cfg.stop_call`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.WitLayer
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessLayer
+open NativeRustcX64.Sym.Cfg (stopS)
 
 @[expose] public section
 

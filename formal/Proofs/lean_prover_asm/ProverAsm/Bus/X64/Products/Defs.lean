@@ -628,6 +628,8 @@ structure Callees [Host] (R : LaneReps) (enc : GroupEnc R) (rt : Runtime) (F : F
   reserveCore : RawVec.ReserveSpecFor RawVec.coreReserveSym 24 8 true rt F.reserve
   reserveFs : TranscriptTier.ReserveSpec rt F.reserve
   dropLeaves : SliceGlueSpec dropLeavesLabel 96 4 true rt F.drop
+  /-- The glue does not test for an empty slice, so its contract asks `0 < RSI`: its call site tests
+  the length first (`cmpq $0` then `jne` to the call, pinned assembly line 150040). -/
   dropLayers : SliceGlueSpec dropLayersLabel 104 4 false rt F.drop
   dropSplitEq : GlueSpec dropSplitEqLabel 64 (fun _ _ ↦ True) splitEqFree (fun _ _ ↦ []) rt F.drop
   dropLayerVecs : ProverX64V3Clmul.DropGlue.VecVec3DropSpec rt F.drop
