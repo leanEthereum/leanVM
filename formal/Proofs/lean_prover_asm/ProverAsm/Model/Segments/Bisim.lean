@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Segments.Ready
 public import ProverAsm.Model.Execute.Walk
+public import ProverAsm.Model.Segments.SerialClean
 
 /-!
 # The run with segments against the statement's executor
@@ -238,6 +239,13 @@ theorem Walk.bad (A : Arms T) {stop : Stop} {x : WalkState T}
     obtain ⟨l, hl⟩ := Execute.walkStep_reads A hst'
     exact ih (Execute.Mem.bad_of_reads hb hl)
 
+omit [GPowTable T] [LawfulGPowTable T] in
+/-- `WalkRel` keeps nothing past `used`. -/
+theorem Mem.Clean.of_rel {x y : WalkState T} (h : x.1.Clean) (hr : WalkRel x y) : y.1.Clean := by
+  intro c hc
+  rw [hr.1.cells]
+  exact h c (hr.1.used ▸ hc)
+
 /-- A serial piece from a state past an unwritten read ends past it. -/
 theorem Reaches.bad (A : Arms T) {x t : WalkState T} (h : Reaches (execInterp plan) x t)
     (hb : Execute.Mem.Bad x.1) : Execute.Mem.Bad t.1 := by
@@ -342,7 +350,7 @@ good g-power table, where `v` is related to a statement's state; and past an unw
 def DispatchSoundRel (names : Array String) (C : Exec.Ctx) (plan : Plan)
     (M : SegMachine (WalkState T) ExecError Arg G) (threads : Nat) : Prop :=
   DispatchSound (execDriver plan) M threads fun v w t ↦
-    (∀ σ, StRelG names C v.1 v.2.1 σ → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g) ∧
+    (∀ σ, StRelG names C v.1 v.2.1 σ → v.1.Clean → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g) ∧
     (Execute.Mem.Bad v.1 → Execute.Mem.Bad w.1)
 
 /-- What `segments::run` returns, against the statement's run from `σ`. -/
@@ -378,10 +386,24 @@ variable (hg : GInj) (A : Arms T) (hP : PlanRel names plan C) (hsz : plan.prog.s
 
 include hg A hP hsz hpos hD
 
-/-- **`segments::run` against the statement's run**, from a state it tracks. -/
+/-- **`segments::run` against the statement's run**, from a state it tracks, past an unwritten
+read or with nothing past `used`. -/
 theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T))}
     (h : Loops (execDriver plan) M threads s r) :
-    ∀ {σ : Exec.St}, Tracks names C s σ → LoopsSim names C σ r := by
+    ∀ {σ : Exec.St}, Tracks names C s σ → (Execute.Mem.Bad s.1 ∨ s.1.Clean) →
+      LoopsSim names C σ r := by
+  have hrc : ∀ {x t : WalkState T}, Reaches (execDriver plan).toInterp x t →
+      (Execute.Mem.Bad x.1 ∨ x.1.Clean) → (Execute.Mem.Bad t.1 ∨ t.1.Clean) :=
+    fun hx hc ↦ hc.imp (Reaches.bad A hx) (reaches_clean hx)
+  have hwc : ∀ {stop : Stop} {x t : WalkState T} {b : Bool},
+      Walk (execDriver plan).toInterp stop x (.ok (b, t)) →
+      (Execute.Mem.Bad x.1 ∨ x.1.Clean) → (Execute.Mem.Bad t.1 ∨ t.1.Clean) := by
+    intro stop x t b hx hc
+    rcases hc with hb | hc
+    · rcases Walk.bad A hx hb with ⟨e, he⟩ | ⟨b', y, hy, hby⟩
+      · cases he
+      · cases hy; exact .inl hby
+    · exact .inr (walk_clean hx hc)
   have hw : ∀ {stop : Stop} {x res}, Walk (execDriver plan).toInterp stop x res →
       ∀ {σ : Exec.St}, Tracks names C x σ → WalkSim names C σ res :=
     fun hx _ hσ ↦ walk_tracks hg A hP hsz hpos hx hσ
@@ -392,19 +414,22 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
   -- A pass of the loop from a state `t` tracked against `σ`.
   have hbody : ∀ {t : WalkState T} {o : Outcome (WalkState T) ExecError},
       body (execDriver plan) M threads t o → ∀ {σ : Exec.St}, Tracks names C t σ →
+      (Execute.Mem.Bad t.1 ∨ t.1.Clean) →
       match o with
       | .err _ => SpecFails C σ
       | .brk u => LoopsSim names C σ (.ok (some u))
-      | .cont w => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C w σ'
+      | .cont w => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C w σ' ∧
+          (Execute.Mem.Bad w.1 ∨ w.1.Clean)
       | .abort => True := by
-    intro t o hb σ hσ
+    intro t o hb σ hσ hc
     obtain ⟨q, hq, ho⟩ := hb
     have hs := prep_serial hq
     rcases q with o' | ⟨p, n, v⟩
     · rcases o' with e | u | u | _ <;> subst ho
       · exact hw hs hσ
       · exact loopsSim_of_walkSim (hw hs hσ)
-      · exact hr hs hσ
+      · obtain ⟨σ', he, ht⟩ := hr hs hσ
+        exact ⟨σ', he, ht, hrc hs hc⟩
       · trivial
     · obtain ⟨d, hd, rfl⟩ := ho
       rcases d with _ | w
@@ -412,47 +437,51 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
       · obtain ⟨σv, hev, hv⟩ := hr hs hσ
         obtain ⟨t', ht', hrel, hbw⟩ := hD t p n v w hq hd
         obtain ⟨σ', he', ht''⟩ := hr ht' hv
+        have hcv := hrc hs hc
         refine ⟨σ', hev.trans he', ?_⟩
         rcases hv with hvr | ⟨hvb, _⟩
-        · obtain ⟨hwr, hgw⟩ := hrel σv hvr
+        · have hvc : v.1.Clean := hcv.resolve_left fun hb ↦ hb hvr.1.mem.reads
+          obtain ⟨hwr, hgw⟩ := hrel σv hvr hvc
+          have hcw : Execute.Mem.Bad w.1 ∨ w.1.Clean :=
+            (hrc ht' (.inr hvc)).imp (fun hb ↦ Mem.Bad.of_rel hb hwr) fun h ↦ Mem.Clean.of_rel h hwr
           rcases ht'' with hrl | ⟨hbad, hf⟩
-          · exact .inl (StRelG.of_rel hrl hwr hgw)
-          · exact .inr ⟨Mem.Bad.of_rel hbad hwr, hf⟩
+          · exact ⟨.inl (StRelG.of_rel hrl hwr hgw), hcw⟩
+          · exact ⟨.inr ⟨Mem.Bad.of_rel hbad hwr, hf⟩, hcw⟩
         · rcases ht'' with hrl | ⟨_, hf⟩
           · exact absurd hrl.1.mem.reads (Reaches.bad A ht' hvb)
-          · exact .inr ⟨hbw hvb, hf⟩
+          · exact ⟨.inr ⟨hbw hvb, hf⟩, .inl (hbw hvb)⟩
   induction h with
   | fault hx =>
-    intro σ hσ
+    intro σ hσ _
     exact hw hx hσ
   | done hx =>
-    intro σ hσ
+    intro σ hσ _
     exact loopsSim_of_walkSim (hw hx hσ)
   | err hx hb =>
-    intro σ hσ
+    intro σ hσ hc
     obtain ⟨σ', he, ht, _⟩ := hw hx hσ
-    obtain ⟨e', hf⟩ := hbody hb ht
+    obtain ⟨e', hf⟩ := hbody hb ht (hwc hx hc)
     exact ⟨e', he.trans hf⟩
   | brk hx hb =>
-    intro σ hσ
+    intro σ hσ hc
     obtain ⟨σ', he, ht, _⟩ := hw hx hσ
-    exact LoopsSim.of_eq he (hbody hb ht)
-  | abort _ _ => intro _ _; trivial
+    exact LoopsSim.of_eq he (hbody hb ht (hwc hx hc))
+  | abort _ _ => intro _ _ _; trivial
   | cont hx hb _ ih =>
-    intro σ hσ
+    intro σ hσ hc
     obtain ⟨σ', he, ht, _⟩ := hw hx hσ
-    obtain ⟨σ'', he', hu⟩ := hbody hb ht
-    exact LoopsSim.of_eq (he.trans he') (ih hu)
+    obtain ⟨σ'', he', hu, hcu⟩ := hbody hb ht (hwc hx hc)
+    exact LoopsSim.of_eq (he.trans he') (ih hu hcu)
 
 /-- **`execute_as` with segments against the statement's run**: from a state related to the
 statement's `σ`, under the merge's claim, it fails where the statement's run fails, or ends in a
 state related to the statement's final state, or, past an unwritten read, where the statement's
 run fails. -/
 theorem executeAs_spec {s0 : WalkState T} {σ : Exec.St} (h0 : StRelG names C s0.1 s0.2.1 σ)
-    {r : Except ExecError (WalkState T)} (h : ExecuteAs (execDriver plan) M threads true s0 r) :
+    (h0c : s0.1.Clean) {r : Except ExecError (WalkState T)} (h : ExecuteAs (execDriver plan) M threads true s0 r) :
     LoopsSim names C σ (r.map some) := by
   obtain ⟨o, ho, hr⟩ := h
-  have hl := loops_spec hg A hP hsz hpos hD ho (.inl h0)
+  have hl := loops_spec hg A hP hsz hpos hD ho (.inl h0) (.inr h0c)
   rcases o with e | _ | w
   · subst hr; exact hl
   · obtain ⟨w, hw', hrw⟩ := hr

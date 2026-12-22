@@ -55,17 +55,24 @@ theorem SegSim.word_of_not_written (h : SegSim ctx u y) {c : Nat} (hc : u.isWrit
   rw [hR.word_eq, Exec.Mem.peek, hn]
   rfl
 
-/-- A cell an `unwritten` event saw, the events still a prefix of the final ones, is unwritten
-serially: the merge saw it unwritten, and the serial record is below the merge's. -/
+/-- A cell an `unwritten` event saw outside the next segment's first frame, the events still a
+prefix of the final ones, is unwritten serially: the merge saw it unwritten, and the serial record
+is below the merge's. -/
 theorem SegSim.isWritten_false_of_event (h : SegSim ctx u y) {c : Nat}
-    (hp : y.seg.events.toList ++ [.unwritten c] <+: ctx.E) : u.isWritten c = false := by
+    (hp : y.seg.events.toList ++ [.unwritten c] <+: ctx.E) (hh : inRange ctx.held c = false) :
+    u.isWritten c = false := by
   obtain ⟨σ, s, hR, hM, hS, -⟩ := h.spec
   rw [hR.isWritten_eq]
   rcases hw : σ.get c with _ | v
   · simp [Exec.Mem.written, hw]
-  · exact absurd (hS.1 c v ((hM.get c v).1 hw)) (ctx.view.unwritten _ c hp v)
+  · exact absurd (hS.1 c v ((hM.get c v).1 hw)) (ctx.view.unwritten _ c hp hh v)
 
 /-! ### The segment's steps -/
+
+omit [GPowTable T] [LawfulGPowTable T] in
+theorem event_events (y : SegMem T) (e : Event) :
+    (y.event e).seg.events.toList = y.seg.events.toList ++ [e] := by
+  simp [SegMem.event]
 
 /-- An `unwritten` event the merge replays keeps the relation. -/
 theorem SegSim.event_unwritten (h : SegSim ctx u y) {c : Nat}
@@ -76,9 +83,15 @@ theorem SegSim.event_unwritten (h : SegSim ctx u y) {c : Nat}
     show ctx.view.record (y.seg.events.push _).toList = _
     rw [Array.toList_push, ctx.view.step _ _ hp]
     rfl
-  obtain ⟨σ, s, hR, hM, hS, hL⟩ := h.spec
+  have hmem : ∀ e, e ∈ (y.event (.unwritten c)).seg.events.toList → e ≠ .unwritten c →
+      e ∈ y.seg.events.toList := fun e he hne ↦ by
+    rw [event_events, List.mem_append, List.mem_singleton] at he
+    exact he.resolve_right hne
+  obtain ⟨σ, s, hR, hM, hS, hL, hσ, hput, hlink⟩ := h.spec
   exact { h with
-    spec := ⟨σ, s, hR, hM, by rw [hrec]; exact hS, hL⟩
+    spec := ⟨σ, s, hR, hM, by rw [hrec]; exact hS, hL, hσ,
+      fun c' v he ↦ hput c' v (hmem _ he (by simp)),
+      fun a b he ↦ hlink a b (hmem _ he (by simp))⟩
     cleanY := h.cleanY.event _ }
 
 omit [GPowTable T] [LawfulGPowTable T] in
@@ -146,6 +159,23 @@ theorem SegSim.over (h : SegSim ctx u y) {c : Nat} (hc : y.own c = false)
       unwrittenZero := fun k hk hs ↦ by
         rw [congrFun hvw k] at hs ⊢
         exact h.unwrittenZero k hk hs
+      heldUnwritten := fun k hh hk hs ↦ by
+        rw [congrFun hvw k] at hs
+        exact h.heldUnwritten k hh hk hs
+      heldLinks := fun k j hh hk hs ↦ by
+        rw [congrFun hvw k] at hs
+        exact h.heldLinks k j hh hk hs
+      overOwn := fun k o' hko ↦ by
+        by_cases hkc : k = c
+        · exact hkc ▸ hc
+        · exact h.overOwn k o' (hold k hkc ▸ hko)
+      overUsed := fun k o' hko hne ↦ by
+        by_cases hkc : k = c
+        · obtain rfl := hnew k o' hkc hko
+          exact absurd rfl hne
+        · exact h.overUsed k o' (hold k hkc ▸ hko) hne
+      heldNext := h.heldNext
+      untouched := fun k hk hkn ↦ h.untouched k hk (hold k (hne k hkn) ▸ hkn)
       overMono := fun k o' hko ↦ by
         by_cases hkc : k = c
         · obtain rfl := hnew k o' hkc hko
@@ -183,17 +213,17 @@ theorem observe_fst (y : SegMem T) (c : Nat) : (y.observe c).1 = y.view c := by
   split <;> (try split) <;> rfl
 
 
-omit [GPowTable T] [LawfulGPowTable T] in
-theorem event_events (y : SegMem T) (e : Event) :
-    (y.event e).seg.events.toList = y.seg.events.toList ++ [e] := by
-  simp [SegMem.event]
-
-/-- An `unwritten` event: escape, or the cell is unwritten serially and the relation holds. -/
-theorem SegSim.event_or (h : SegSim ctx u y) (c : Nat) :
+/-- An `unwritten` event: escape, or the cell is unwritten serially and the relation holds. In
+the next segment's first frame, which the merge skips, `hheld` says it is unwritten serially. -/
+theorem SegSim.event_or (h : SegSim ctx u y) (c : Nat)
+    (hheld : inRange ctx.held c = true → u.isWritten c = false) :
     SegEsc ctx (y.event (.unwritten c)) ∨
       u.isWritten c = false ∧ SegSim ctx u (y.event (.unwritten c)) := by
   by_cases hp : y.seg.events.toList ++ [.unwritten c] <+: ctx.E
-  · exact .inr ⟨h.isWritten_false_of_event ctx hp, h.event_unwritten ctx hp⟩
+  · refine .inr ⟨?_, h.event_unwritten ctx hp⟩
+    cases hh : inRange ctx.held c
+    · exact h.isWritten_false_of_event ctx hp hh
+    · exact hheld hh
   · exact .inl (.inr (.inl (by rwa [event_events])))
 
 /-- `slot` on a cell not its own: another segment's cell gives up, any other enters the overlay
@@ -230,13 +260,24 @@ theorem SegSim.own_view (h : SegSim ctx u y) {c : Nat} (hc : y.own c = true)
   rw [isWritten_eq_of_clean h.cleanU, word_eq_of_clean h.cleanU, he.1, he.2]
   exact ⟨rfl, rfl⟩
 
-/-- An `unwritten` event after `slot` on a cell not its own. -/
-theorem SegSim.slot_event (h : SegSim ctx u y) {c : Nat} (hc : y.own c = false) :
+/-- An `unwritten` event after `slot` on a cell not its own, which the segment sees unwritten if
+it lies in the next segment's first frame. -/
+theorem SegSim.slot_event (h : SegSim ctx u y) {c : Nat} (hc : y.own c = false)
+    (hheld : inRange ctx.held c = true → (y.view c).state = .unwritten) :
     SegEsc ctx ((y.slot c).2.event (.unwritten c)) ∨
       u.isWritten c = false ∧ SegSim ctx u ((y.slot c).2.event (.unwritten c)) := by
   rcases h.slot ctx hc with he | h1
   · exact .inl (segEsc_event _ he)
-  · exact h1.event_or ctx c
+  · refine h1.event_or ctx c fun hh ↦ h1.heldUnwritten c hh ?_ ?_
+    · rw [SegMem.slot_own]; exact hc
+    · rw [SegMem.slot_view]; exact hheld hh
+
+omit [GPowTable T] [LawfulGPowTable T] in
+theorem slot_next (y : SegMem T) (c : Nat) : (y.slot c).2.seg.next = y.seg.next := by
+  unfold SegMem.slot
+  split
+  · rfl
+  · rw [SegMem.over_eq]; cases y.foreign c <;> cases y.seg.overlay c <;> rfl
 
 /-- **`observe` in lockstep**: the serial memory finds the cell written as the segment does, and
 with the segment's word where the segment sees it written or owns it. -/
@@ -255,7 +296,7 @@ theorem sim_observe (h : SegSim ctx u y) (c : Nat) :
   clear hp
   rcases hst : (y.view c).state <;> cases hown : y.own c <;> dsimp only
   · -- Not its own, seen unwritten: an `unwritten` event.
-    rcases h.slot_event ctx hown with he | ⟨hw, he⟩
+    rcases h.slot_event ctx hown fun _ ↦ hst with he | ⟨hw, he⟩
     · exact .inl he
     · exact .inr ⟨⟨by simp [hw], by simp⟩, he⟩
   · -- Its own, unwritten: the serial cell.
@@ -267,7 +308,12 @@ theorem sim_observe (h : SegSim ctx u y) (c : Nat) :
     -- `unwritten` event.
     split
     · exact .inl (.inl rfl)
-    · rcases h.slot_event ctx hown with he | ⟨hw, he⟩
+    · rename_i hnext
+      -- The next segment's first frame lies in the segment's `next`, where it gave up.
+      have hn : inRange y.seg.next c = false := by rw [← slot_next]; simpa using hnext
+      have hheld : inRange ctx.held c = true → (y.view c).state = .unwritten := fun hh ↦
+        absurd (h.heldNext c hh) (by simp [hn])
+      rcases h.slot_event ctx hown hheld with he | ⟨hw, he⟩
       · exact .inl he
       · exact .inr ⟨⟨by simp [hw], by simp⟩, he⟩
   · -- Its own, held linked: gives up.
