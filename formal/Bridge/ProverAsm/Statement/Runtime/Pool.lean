@@ -576,6 +576,46 @@ def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
       WorkersFresh S σ σ' p wp T tbs off m m')
 
+/-! ## The pool at a dispatch -/
+
+/-- `TOPOLOGY`'s bytes a dispatch reads: the two counts and the `Once` word. -/
+def topoBytes : Nat := 20
+
+/-- `POOL`'s bytes a dispatch reads: the pool's address and the `Once` word. -/
+def poolStaticBytes : Nat := 12
+
+section
+variable [Kraken.Labels]
+
+/-- Worker `i`'s `Once` word in the workers' array at `wp`. -/
+def onceAddr (wp : BitVec 64) (i : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)
+
+/-- Worker `i`'s thread's parker word, in memory `d`: its thread handle (the word at worker `i`)
+plus `threadParker`. -/
+def parkerOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
+  BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) + BitVec.ofNat 64 threadParker
+
+/-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
+apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and
+`GLOBAL_PANIC_COUNT`, from `it` and the cell, and neither the runtime's nor a GOT slot's; each
+started worker's parker word does not wrap around and is apart from the `Pool` and the workers'
+array. -/
+structure PoolPre (p wp : BitVec 64) (T : Nat) (it cell : BitVec 64) (σ : RtState) (d : DataMem) :
+    Prop where
+  pool : PoolAt p wp T d
+  workers : Apart p poolBytes wp (workerBytes * T)
+  statics : ∀ q, PoolMem p wp T d q →
+    ¬ DispatchStatics cell q ∧ ¬ InRange (addrOf globalPanicCountLabel) 8 q
+  itApart : ¬ PoolMem p wp T d it
+  cellApart : ∀ i < 8, ¬ PoolMem p wp T d (cell + BitVec.ofNat 64 i)
+  own : ∀ q, PoolMem p wp T d q → ¬ σ.own q
+  got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ PoolMem p wp T d (gotAddr l + BitVec.ofNat 64 i)
+  parker : ∀ i < T, WordAt d (onceAddr wp i) 4 0 → NoWrap (parkerOf d wp i) 4 ∧
+    ∀ j < 4, ¬ InRange p poolBytes (parkerOf d wp i + BitVec.ofNat 64 j) ∧
+      ¬ InRange wp (workerBytes * T) (parkerOf d wp i + BitVec.ofNat 64 j)
+
+end
+
 end
 
 end ProverAsm.Runtime
