@@ -11,7 +11,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 # `register` at a call site: a thread-local's destructor
 
 `std::sys::thread_local::destructors::linux_like::register`, ingested up to the label that begins its
-fallback (`ProverX64V3Clmul.Runtime.Register`, `rustc_prover/ingest/wrappers.py`'s `STD`), is called
+fallback (`ProverX64V3Clmul.Runtime.Register`, `rustc_prover/ingest/wrappers.py`'s `CUT`), is called
 the first time a thread uses a thread-local with a destructor (the NTT's scratch, `ScratchAt`) with the
 object in RDI and the destructor in RSI. It saves RBP and the callee-saved registers on the stack (56
 bytes below RSP), then, when the GOT slot of `__cxa_thread_atexit_impl` is not null, restores them
@@ -35,19 +35,19 @@ open ProverX64V3Clmul.Calib
 /-- The state at entry: region 0 the 56 bytes below RSP and the return address, region 1 the GOT
 slot of `__cxa_thread_atexit_impl`, holding its address. -/
 def entryS : SState :=
-  (init [64, 8] [(.rsp, .ptr 0 56)] [] [] [(.gotSlot "__cxa_thread_atexit_impl", 1, 0)]).withKnownBytes
+  (init [64, 8] [(.rsp, .ptr 0 56)] [(gotLabel "__cxa_thread_atexit_impl", 1)]).withKnownBytes
     1 0 8 (.label "__cxa_thread_atexit_impl")
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S` for
 `__cxa_thread_atexit_impl` and its state `σ`: the runtime's precondition with 56 more bytes of stack, the
 direction flag clear, and the GOT slot of `__cxa_thread_atexit_impl` holding a nonzero address. -/
-def RegisterPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt (S + 56) σ m ∧ m.df = false ∧ GotAt m (S + 56) [] ["__cxa_thread_atexit_impl"] ∧
-    (Labels.label "__cxa_thread_atexit_impl").toBitVec ≠ 0
+    (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- The postcondition: `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`) with the frame's 56 bytes in
 the scratch stack. -/
-def RegisterPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def RegisterPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false
 
 end
@@ -81,15 +81,31 @@ theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 
 /-- **The runtime's precondition after a frame's writes**: RSP unchanged, the mapped bytes kept, and
 memory changed only in the `j` bytes below RSP, which the stack budget gave up. -/
-theorem RtPre.of_frame {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_frame [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m) (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
     RtPre rt S σ m' := by
-  obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc⟩ := h
+  obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc, hgs, hgo⟩ := h
   unfold scratchRet at hsc
-  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p ?_ hp, hla, fun p hp ↦ hsc p ?_⟩
+  have hoff : ∀ p, InRange (rspOf m - BitVec.ofNat 64 j) j p → InRange (rspOf m - BitVec.ofNat 64 (S + j)) (S + j + 8) p :=
+    fun p hW ↦ by
+      have := (rspOf m).isLt
+      clear hinv hla hsc hk hmap hw hgs hgo
+      generalize rspOf m = r at *
+      unfold InRange at hW ⊢
+      bv_omega
+  have hsub : ∀ p, scratchRet m' S p → scratchRet m (S + j) p := fun p hp ↦ by
+    unfold scratchRet at hp ⊢
+    rw [hr] at hp
+    have := (rspOf m).isLt
+    clear hinv hla hsc hk hmap hw hgs hgo hoff
+    generalize rspOf m = r at *
+    unfold InRange at hp ⊢
+    bv_omega
+  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p (hoff p hW) hp,
+    ?_, fun p hp ↦ hsc p (hsub p hp), ?_, fun l hl i hi hs ↦ hgo l hl i hi (hsub _ hs)⟩
   · rw [StackOk, hr]
-    clear hinv hla hsc hw
+    clear hinv hla hsc hw hgs hgo hoff
     generalize rspOf m = r at *
     refine ⟨by omega, hr8, fun i hi ↦ hk _ ?_⟩
     have := hmap (j + i) (by omega)
@@ -99,31 +115,25 @@ theorem RtPre.of_frame {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : Machine
         simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
         have := r.isLt
         omega] at this
-  · clear hinv hla hsc hk hmap
-    generalize rspOf m = r at *
-    unfold InRange at hW ⊢
-    bv_omega
-  · unfold scratchRet at hp
-    rw [hr] at hp
-    clear hinv hla hsc hk hmap hw
-    generalize rspOf m = r at *
-    unfold InRange at hp ⊢
-    bv_omega
+  · exact ⟨hla.1, hla.2.1, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hla.2.2 b hb).1 i hi), (hla.2.2 b hb).2⟩⟩
+  · refine ⟨fun l hl ↦ ?_, hgs.2⟩
+    obtain ⟨hwd, hnw, hno⟩ := hgs.1 l hl
+    exact ⟨hwd.of_agree fun i hi ↦ hw _ fun hW ↦ hgo l hl i hi (hoff _ hW), hnw, hno⟩
 
 /-- **The runtime's postcondition across a frame**: the call's, from a state that differs from the
 entry's by the frame's `j` bytes below RSP, holds for the entry with `j` more bytes of scratch stack. -/
-theorem RtPost.of_frame {rt : Runtime} {S j : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+theorem RtPost.of_frame [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
     {m m1 m' : MachineData} (h : RtPost rt S σ σ' G m1 m') (hsv : Saved m m1)
     (_hS : S + j ≤ (rspOf m).toNat) (hr : rspOf m1 = rspOf m)
     (hw : SameOutside m.dmem m1.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
     RtPost rt (S + j) σ σ' G m m' := by
-  obtain ⟨hs, hinv, hla, hso, hown⟩ := h
+  obtain ⟨hs, hinv, hla, hso, hown, hgs⟩ := h
   have hnone : ∀ p, (m1.dmem.get? p).isNone → (m.dmem.get? p).isNone := fun p hp ↦ by
     by_contra hc
     have := hsv.2 p (by simpa using hc)
     simp_all
   refine ⟨⟨fun r hr' ↦ (hs.1 r hr').trans (hsv.1 r hr'), fun p hp ↦ hs.2 _ (hsv.2 _ hp)⟩, hinv, hla,
-    fun p hp ↦ ?_, fun p hp ↦ ?_⟩
+    fun p hp ↦ ?_, fun p hp ↦ ?_, hgs⟩
   · have hpn : ¬ InRange (rspOf m - BitVec.ofNat 64 j) j p := fun h ↦ hp (.inr (.inl (by
       unfold InRange at h
       unfold scratch InRange
@@ -154,7 +164,7 @@ variable [Host] {k : Nat}
 /-- **`register` meets its contract**, using `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`). -/
 theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat}
     (hcxa : CxaThreadAtexitSpec rt S) (σ : RtState) :
-    Spec (label entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) := by
+    Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) := by
   intro m ⟨hrt, hdf, hgot, hnz⟩
   rw [hp.label entry_at, entry_eq]
   have hst := hrt.1
@@ -185,10 +195,9 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
     have hb := match_ofMachine (m := m)
       (regions := [(stackBelow m 56, 56 + 8), (gotAddr "__cxa_thread_atexit_impl", 8)])
       (vars := fun _ ↦ 0) (ret := 0) (sregions := [64, 8])
-      (known := [(.rsp, .ptr 0 56)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "__cxa_thread_atexit_impl", 1, 0)]) ⟨rfl, rfl, trivial⟩
-      ⟨((frame_rsp (m := m) 56 0).trans (BitVec.add_zero _)).symm, trivial⟩ trivial trivial
-      ⟨(BitVec.add_zero _).symm, trivial⟩
+      (known := [(.rsp, .ptr 0 56)]) (labels := [(gotLabel "__cxa_thread_atexit_impl", 1)]) (bounds := [])
+      (aliases := []) ⟨rfl, rfl, trivial⟩
+      ⟨((frame_rsp (m := m) 56 0).trans (BitVec.add_zero _)).symm, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     apply hb.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "__cxa_thread_atexit_impl")
     intro i hi
     simpa only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
@@ -203,7 +212,7 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
   -- The slot is not null: the branch to the fallback is not taken.
   replace hpc : st.pc = Host.addrOf (k + b1Offset) := by
     simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hpc
-    have hb : ((Labels.label "__cxa_thread_atexit_impl").toBitVec == 0#64) = false := by simpa using hnz
+    have hb : ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec == 0#64) = false := by simpa using hnz
     simp only [hb, Bool.false_eq_true, ↓reduceIte] at hpc
     rw [hpc, Nat.add_assoc, b0_next]
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
