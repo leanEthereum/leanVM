@@ -109,8 +109,7 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       busClaims := busClaims_busRelA
       tableMoves := htm
       tableFollows := htf
-      openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack hR.aligned hR.ladder
-        hR.project }
+      openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack hR.aligned hR.ladder }
 
 end
 

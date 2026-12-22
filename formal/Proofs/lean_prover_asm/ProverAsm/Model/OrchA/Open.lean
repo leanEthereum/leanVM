@@ -117,9 +117,7 @@ theorem openBatch_of (C : Callees T) (threads nLanes : Nat) (chunkOf : Nat → N
     {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
     {W : LeanVM.Prover.Witness} (hW : witness? prog input t = some W) {q : Array K}
     (hcut : StackCut q W.stack W.layout.stackLog) (haligned : LayoutAligned W.layout) {ρ : Nat}
-    (hlad : ∃ config, Whir.ladder W.layout.stackLog ρ = some config)
-    (hproj : ∀ point descs B, Whir.StackOpen.BasisOf q W.layout.stackLog W.layout point descs B →
-      Whir.StackOpen.ProjectSpec B.terms threads q) :
+    (hlad : ∃ config, Whir.ladder W.layout.stackLog ρ = some config) :
     ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
       ∀ point slices, point.length = (W.layout.placement qkeccak).variableCount →
         slices.length = 64 → C.openBatch W.layout.stackLog ρ q points
