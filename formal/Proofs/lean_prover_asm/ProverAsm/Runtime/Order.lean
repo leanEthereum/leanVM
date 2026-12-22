@@ -25,9 +25,6 @@ theorem runClaims_append {σ : Type} (step : Claim → σ → σ) (l r : List Cl
   | nil => rfl
   | cons c l ih => exact ih (step c d)
 
-/-- Two claims' ranges are apart. -/
-def RangesApart (a b : Claim) : Prop := a.stop ≤ b.start ∨ b.stop ≤ a.start
-
 theorem Reorder.perm {cs π : List Claim} (h : Reorder cs π) : cs.Perm π := by
   induction h with
   | refl => exact .refl _
