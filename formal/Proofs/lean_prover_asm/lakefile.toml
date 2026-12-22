@@ -217,5 +217,5 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
-  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverX64V3Clmul.Runtime.+"]
+  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness"]
 

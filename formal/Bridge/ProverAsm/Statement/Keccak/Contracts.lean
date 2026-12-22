@@ -14,11 +14,9 @@ postcondition. Arguments are System V (RDI, RSI, RDX, RCX, R8, R9), a slice two 
 length), a `[u64; 25]` 200 bytes of little-endian lanes (`lanesOf`). Every contract keeps the
 callee-saved registers and the mapped memory (`Saved`) and changes no byte outside its outputs and
 its stack (`stackOf`: its pushes, its frame, its red zone, and its callees' return addresses and
-stacks). Each is entered with the direction flag clear, as the System V ABI asks. `keccak_f`,
-`first_nonce` and `linear`, which call nothing, also return with it clear (`FrameDf`).
-`hash_many_from_state_uninit` and `LeafHasher::hash` do not promise it: they call `memcpy` and
-`memset`, whose runtime contracts (`Runtime/Libc.lean`) do not say that they keep it. None says
-anything of the vector registers, which the System V ABI makes caller-saved.
+stacks). Each is entered with the direction flag clear and returns with it clear (`FrameDf`), as the
+System V ABI asks; the runtime's `memcpy` and `memset` (`Runtime/Libc.lean`) promise the same. None
+says anything of the vector registers, which the System V ABI makes caller-saved.
 
 | contract | symbol | arguments | result |
 | --- | --- | --- | --- |
@@ -240,7 +238,7 @@ def HashManyPost (S : Nat) (m m' : MachineData) : Prop :=
   let st := reg m .rcx; let out := reg m .r8; let outLen := (reg m .r9).toNat
   BytesAt m'.dmem out
       (hashMany (bytesOf m.dmem data dataLen) len (lanesOf (bytesOf m.dmem st 200)) (outLen / 32)) ∧
-    Frame (hashManyStack S) (InRange out outLen) m m'
+    FrameDf (hashManyStack S) (InRange out outLen) m m'
 
 /-! ## `positions::linear(a, out, xor)` on `[u64; 8]` -/
 
@@ -304,7 +302,7 @@ def LeafHashPost (S : Nat) (m m' : MachineData) : Prop :=
   (∀ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image →
     BytesAt m'.dmem out (leafDigests staged rowBytes image
       (lanesOf (bytesOf m.dmem (leafStateAddr h staged) 200)) (bytesOf m.dmem rows rowsLen) count)) ∧
-    Frame (leafHashStack S) (InRange out (32 * count)) m m'
+    FrameDf (leafHashStack S) (InRange out (32 * count)) m m'
 
 end
 
