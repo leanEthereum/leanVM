@@ -452,10 +452,9 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, bP', bL', sP, sL, cP, ⟨e3,
     rt.inv_frame σ2 _ _ hpost.2.1 fun p _ => hdd p,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hpost.2.2.1 hkd,
+    ProverAsm.Runtime.LibcWitness.LiveApart.kept hpost.2.2.1 hkd,
     hframe.mono fun p hp => ?_, fun p ho => ?_,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpost.2.2.2.2.2 (W := fun _ => False)
-      (fun a _ => hdd a) fun _ _ _ _ h => h⟩,
+    ProverAsm.Runtime.LibcWitness.GotSlots.frame hpost.2.2.2.2.2 fun _ _ _ _ => hdd _⟩,
     ?_, ?_, hcapP, hcapL, ?_, ?_, FormsAt.move hpushF (hrow (by omega) (by omega) hrsi1 hbP) fun _ _ => rfl, rfl,
     FormsAt.move hpullF (hrow (by omega) (by omega) hrdx1 hbL) fun _ _ => rfl, ?_⟩)
   · rcases hp with hp | hp | hp | hp | hp
