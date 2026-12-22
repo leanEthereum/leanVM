@@ -47,36 +47,22 @@ the merge's replay is a serial state. So the proof has two parts:
 
 ## Pieces
 
-### A. `Segments/Simulate.lean`: one machine simulating another (Machine, in progress)
+### A. `Segments/Simulate.lean`: one machine simulating another (done)
 
-Relation-agnostic. `Esc` is an escape on the simulated machine `N` that every operation keeps
-(here: the segment gave up, or its events are no longer a prefix of the final ones).
+Relation-agnostic, over the interpreter in the state monad (`Execute/Machine.lean`, `MachineM`).
+`Esc` is an escape on the simulated machine `N` that every operation keeps (here: the segment
+gave up, or its events are no longer a prefix of the final ones).
 
-```lean
-structure Simulates {M N} [Machine M] [Machine N] (Esc : N → Prop) (R : M → N → Prop) : Prop where
-  esc : Preserves Esc
-  ensure : ∀ m n c, R m n → Esc (Machine.ensure n c) ∨ R (Machine.ensure m c) (Machine.ensure n c)
-  written : ∀ m n c b n', R m n → Machine.written n c = (b, n') →
-    Esc n' ∨ ∃ m', Machine.written m c = (b, m') ∧ R m' n'
-  get, read, bump, gPow, gLogBelow : -- the same shape, the result equal
-  put, derefCell : ∀ m n … n', R m n → Machine.put n c v = .ok n' →
-    Esc n' ∨ ∃ m', Machine.put m c v = .ok m' ∧ R m' n'
-  row, gNote, gGrow : -- the shape of `ensure`
-  abandoned : ∀ m n, R m n → Machine.abandoned m = false
-
-theorem walkStepM_sim (hS : Simulates Esc R) (h : R m n)
-    (hs : walkStepM plan ks n r = .ok (n', r', ks')) (hlim : d + r.steps < maxSteps) :
-    Esc n' ∨ ∃ m', walkStepM plan (pre ++ ks) m (r.shift d b) = .ok (m', r'.shift d b, pre ++ ks') ∧
-      R m' n'
--- Run.shift d b r: d more steps, bytecode counts b more (the serial run against a segment's)
-```
-
-The proof goes through the interpreter piece by piece (`runHintM_sim`, `runOpM_sim`, ...). The
-current do-notation definitions make each piece a long case analysis; rewriting the generic
-interpreter (`Execute/Machine.lean`) in a state monad over the machine, with `bind`, `op` and
-`lift` combinators, makes both `Preserves` and `Simulates` one syntax-directed tactic. Decision
-pending on whether to do that refactor (it changes `Machine.lean` and re-proves its bridges and
-`Preserve.lean`).
+- `Simulates Esc R`: `esc : Preserves Esc`, and one field per `Machine` operation, in projection
+  form (`(Machine.get m c).1 = (Machine.get n c).1 ∧ R (Machine.get m c).2 (Machine.get n c).2`,
+  unless `Esc (Machine.get n c).2`; for `put` and `derefCell`, `Machine.put n c v = .ok n'` gives
+  `Esc n'` or `∃ m', Machine.put m c v = .ok m' ∧ R m' n'`), and `abandoned : R m n →
+  Machine.abandoned m = false`.
+- `SimS Esc R Q x y`: `PresS Esc y` and the simulation of `y` by `x` with results related by `Q`.
+- `walkStepM_sim (hS : Simulates Esc R) (h : R m n) (hs : walkStepM plan ks n r = .ok (n', r', ks'))
+  (hlim : d + r.steps < maxSteps) : Esc n' ∨ ∃ m', walkStepM plan (pre ++ ks) m (r.shift d bc) =
+  .ok (m', r'.shift d bc, pre ++ ks') ∧ R m' n'`, where `Run.shift d bc r` adds `d` steps and the
+  bytecode counts `bc`.
 
 ### O. `Segments/Reorder.lean`: order-independence of puts and links (can be handed out now)
 
