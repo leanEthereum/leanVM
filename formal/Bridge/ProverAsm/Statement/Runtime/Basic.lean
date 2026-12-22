@@ -102,6 +102,13 @@ def GotSlots [Labels] (σ : RtState) (d : DataMem) : Prop :=
     NoWrap (gotAddr l) 8 ∧ ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) ∧
     ∀ b ∈ σ.live, GotApart b.1 b.2
 
+/-- **The runtime's state in memory `d`**: its invariant holds for `σ`, the live blocks are apart
+from its memory and from each other, and mapped (`LiveApart`), and its GOT slots hold its functions
+(`GotSlots`). `RtPre` is this with a stack; code that calls no runtime function itself (the pool's
+dispatch) keeps it. -/
+def RtAt [Labels] (rt : Runtime) (σ : RtState) (d : DataMem) : Prop :=
+  rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d
+
 /-- The runtime's GOT slots are off the call's stack: the `S` bytes below RSP and the return
 address. -/
 def GotOffStack [Labels] (m : MachineData) (S : Nat) : Prop :=

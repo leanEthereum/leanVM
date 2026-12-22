@@ -36,7 +36,7 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ Log10Spec S ∧ CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec S cell off
+    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off
 
 end
 
