@@ -126,8 +126,11 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         Apart (rspOf m - BitVec.ofNat 64 8) 2896 (gotAddr l) 8 := fun l hl => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     have hr : l ∈ runtimeSyms := by rcases hl with rfl | rfl | rfl <;> simp [runtimeSyms]
-    have hp : l ∈ proveCommitLoc.got := by rcases hl with rfl | rfl | rfl <;> simp [proveCommitLoc]
-    exact ⟨(hgot l hr).1, (hgot l hr).2.1, hapG l hp⟩
+    obtain ⟨hw, hnwl, -⟩ := hgot l hr
+    refine ⟨hw, hnwl, Fragment.apart_of_disjoint (by decide) (by decide) (by unfold NoWrap at hnw ⊢; omega) hnwl
+      fun p h1 h2 => ?_⟩
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwl h2
+    exact hapG l hr i hi h1
   have hapT : Apart (rspOf m - BitVec.ofNat 64 8) 2896 (addrOf topologyLabel) 20 := hapT
   -- the regions: the frame, `TOPOLOGY`, the slots
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (keepRegions m)[r]? = some (b, n) →

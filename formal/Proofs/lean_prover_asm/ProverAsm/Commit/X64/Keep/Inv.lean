@@ -15,11 +15,6 @@ scratches. The runtime along the fragment is at some `σ` (`RtK`): its invariant
 mapped, its GOT slots, owning only what it owned at `m0` or what was not data memory then, and keeping every
 live block of `m0` but the scratches' lines. A block a callee hands out is `FreshK`: live, new, and taken from
 the runtime's memory at `m0` or from what was not data memory then.
-
-The contracts' clauses this proof needs and that are not yet in them, each a named hypothesis to be replaced by
-the statement once it lands (the approved fixes):
-
-- `FrameGotApart`: the frame is apart from every runtime GOT slot (`FragmentFrame`'s `GotApart`, a-dispost).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -51,9 +46,6 @@ byte the runtime's at `m0` or not data memory then. -/
 def FreshK (σ0 σ : RtState) (m0 : MachineData) (b : BitVec 64 × Nat) (d : MachineData) : Prop :=
   b ∈ σ.live ∧ b ∉ σ0.live ∧ Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
     ∀ i < b.2, σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)
-
-/-- The frame (with the callees' return slot) is apart from every GOT slot of the runtime. -/
-def FrameGotApart (m0 : MachineData) : Prop := GotApart (Fragment.fragBase m0) 2896
 
 /-! ## The runtime across writes -/
 
@@ -111,32 +103,6 @@ theorem freshK_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Na
 theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ x, InRange b k x → InRange a n x) :
     GotApart b k := fun l hl i hi hr => h l hl i hi (hs _ hr)
 
-/-! ## Ranges -/
-
-omit [Kraken.Labels] in
-/-- A byte of a range that does not wrap is an offset into it. -/
-theorem off_of_inRange {b p : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange b n p) :
-    ∃ i < n, p = b + BitVec.ofNat 64 i := by
-  rw [inRange_iff hnw] at h
-  exact addr_of_range h.1 h.2
-
-omit [Kraken.Labels] in
-/-- Two ranges that do not wrap and share a byte are not apart. -/
-theorem not_apart {b b' a : BitVec 64} {n n' : Nat} (hnw : NoWrap b n) (hnw' : NoWrap b' n')
-    (h : InRange b n a) (h' : InRange b' n' a) : ¬ Apart b n b' n' := by
-  rw [inRange_iff hnw] at h
-  rw [inRange_iff hnw'] at h'
-  unfold Apart
-  omega
-
-omit [Kraken.Labels] in
-/-- Two nonempty ranges that do not wrap and share no byte are apart. -/
-theorem apart_of_disjoint {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (hnw : NoWrap a n)
-    (hnw' : NoWrap b k) (h : ∀ p, InRange a n p → ¬ InRange b k p) : Apart a n b k :=
-  Classical.byContradiction fun hap => by
-    obtain ⟨p, h1, h2⟩ := common_of_not_apart hn hk hap
-    exact h p ((inRange_iff hnw).mpr h1) ((inRange_iff hnw').mpr h2)
-
 /-! ## The start's regions -/
 
 section
@@ -161,7 +127,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
     intro l hl hin
     obtain ⟨hw, hnw, hno⟩ := hRt.2.2.2.2.1.1 l hl
-    obtain ⟨i, hi, rfl⟩ := off_of_inRange hnw hin
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
     refine ⟨hno i hi, hw.1 i hi, fun hb => hRt.2.2.2.2.2 l hl i hi ?_⟩
     unfold scratchRet InRange at *
     omega
@@ -169,7 +135,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
   · obtain ⟨hnw, hap⟩ := hF.2.2.2.2.1
-    obtain ⟨i, hi, rfl⟩ := off_of_inRange hnw hin
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
     refine ⟨(hF.2.2.2.2.2.1 i hi).1, TopologyAt.mapped hPool.1 i hi, fun hb => ?_⟩
     rw [inRange_iff hlo] at hb
     rw [inRange_iff hnw] at hin
@@ -305,7 +271,7 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
         ProverAsm.Statement.tableRegions commitTables ++
           [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
       List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hq))
-    refine not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
+    refine Fragment.not_apart hoff.1 (hreg q hq').1.1 ha hqa ?_
     have hp2 := List.pairwise_cons.mp hpw
     rcases hr with rfl | hr
     · exact hp2.1 q (List.mem_append_left _ (List.mem_append_left _ hq))

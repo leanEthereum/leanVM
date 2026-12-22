@@ -96,7 +96,7 @@ theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
 /-- **`new`'s call to `cN`**: from `w0`'s leaf at the call, `new`'s contract (with `Sr + 8 ≤ S` bytes of stack)
 returns at `cN` with `PN`, or the run stops. -/
 theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hgot : FrameGotApart m0) (hnew : NewSpec rt Sr lanes) {st st1 : MachineState}
+    (hnew : NewSpec rt Sr lanes) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
@@ -107,6 +107,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hd : m0 = d := hA.p.symm
   subst hd
   have hF := h.2.2.1
+  have hgot : GotApart (Fragment.fragBase m0) 2896 := hF.gotApart
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS8 : 8 ≤ S := by omega
   obtain ⟨h22, h25, h24, hL, hN, hnl1, hnl64⟩ := start_vals h
@@ -179,7 +180,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         · exact ⟨hrcReg.1.callee hstk hSr hrsp, hrcReg.2.1, hrcReg.2.2⟩
       · have hmemF : (frameAt m0 1344, 328) ∈ proveCommitLoc.frame m0 :=
           List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩
-        exact apart_of_disjoint (show 0 < 328 by decide) (show 0 < 192 by decide)
+        exact Fragment.apart_of_disjoint (show 0 < 328 by decide) (show 0 < 192 by decide)
           (hF.offStack hstk hSr hrsp (o := 1344) (n := 328) (by decide) (by decide)).1 hrcReg.1.1
           fun p h1 h2 => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p ⟨_, hmemF, h1⟩ ⟨_, hrcR, h2⟩
     · exact (leavesS_eval (env := c0.envAt k (startG m0) m0) h22 h25 hL hN) ▸ congrArg BitVec.toNat (hregs _ _ rsi)
