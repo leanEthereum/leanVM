@@ -188,6 +188,37 @@ def clmulRodata : List (Label × List UInt8) :=
     (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
     (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
 
+/-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores
+whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8` (`.Lanon….106`, a key `[8]`'s
+leaf), and the one-letter column names it copies (`"o"`, `"b"`, `"w"`, `"F"`). -/
+def tablesRodata : List (Label × List UInt8) :=
+  [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
+    (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
+    (".LCPI1172_2", wordsLE [6, 1, 0, 30]),
+    (".LCPI1172_3", wordsLE [84, 85, 86, 87]),
+    (".LCPI1172_4", wordsLE [88, 89, 90, 91]),
+    (".LCPI1172_5", wordsLE [0, 1, 1, 0]),
+    (".LCPI1172_6", wordsLE [1, 0, 1, 1]),
+    (".LCPI1172_7", wordsLE [1, 2, 1, 3]),
+    (".LCPI1172_8", wordsLE [1, 4, 1, 5]),
+    (".LCPI1172_9", wordsLE [1, 6, 1, 7]),
+    (".LCPI1172_10", wordsLE [1, 8, 1, 9]),
+    (".LCPI1172_11", wordsLE [1, 10, 1, 11]),
+    (".LCPI1172_12", wordsLE [1, 12, 1, 13]),
+    (".LCPI1172_13", wordsLE [1, 14, 1, 15]),
+    (".LCPI1172_14", wordsLE [1, 17, 1, 18]),
+    (".LCPI1172_15", wordsLE [1, 19, 1, 20]),
+    (".LCPI1172_16", wordsLE [1, 21, 1, 22]),
+    (".LCPI1172_17", wordsLE [1, 23, 1, 24]),
+    (".LCPI1172_18", wordsLE [1, 16, 1, 17]),
+    (".LCPI1172_19", wordsLE [1, 18, 1, 19]),
+    (".LCPI1172_20", wordsLE [1, 20, 1, 21]),
+    (".LCPI1172_21", wordsLE [1, 22, 1, 23]),
+    (".LCPI1172_22", wordsLE [0, 0, 8, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106", wordsLE [8, 0, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.219", [0x6f]), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.231", [0x62]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", [0x77]), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.267", [0x46])]
+
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
 

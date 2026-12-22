@@ -353,12 +353,15 @@ def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 
 /-- `tables()`'s precondition: RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the
 stack; the return address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN` and `clmul`'s constants,
-which `col` and `<E as Mul>::mul` read, as `ColPre` has them. The runtime's GOT slots are `RtPre`'s. -/
+which `col` and `<E as Mul>::mul` read, as `ColPre` has them; its own constants (`tablesRodata`), at their labels
+apart from the stack, aligned as `tableAlign` has them, none of them the runtime's. The runtime's GOT slots are
+`RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
     ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧ Statement.TablesAt m S clmulRodata ∧
-    ∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
+    (∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    Statement.TablesAt m S tablesRodata ∧ ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary
