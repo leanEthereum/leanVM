@@ -68,8 +68,9 @@ noncomputable def levelDem (H : LevelHonest) (n i lvE curE fp : ℕ) : Layout :=
       H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0, H.x0, H.x1])]
 
 /-- What a level hands back and asks, entered at `fp`: `LevelOut`, and the demand `levelDem`. -/
-abbrev LevelDemOut (H : LevelHonest) (n i lvE curE : ℕ) : ℕ → List E → Layout → Layout → Prop :=
-  fun fp rets Lout Ldem ↦ LevelOut H n i fp rets Lout ∧ Ldem = levelDem H n i lvE curE fp
+abbrev LevelDemOut (H : LevelHonest) (n i lvE curE : ℕ) :
+    ℕ → List E → Layout → Layout → Prop := fun fp rets Lout Ldem ↦
+  LevelOut H n i fp rets Lout ∧ Ldem = levelDem H n i lvE curE fp
 
 /-- **`pcs_level` is a callee with a demand**, from its placed statement: on any layout holding
 the tables, the level's start, its counts' cells of the shape record, its sponge's cells, the
@@ -92,7 +93,8 @@ theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced H n i)
         (PlacedT (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings)) v := by
   have hcurs : curE + roundLen (levelFoldGrind n i) * levelFold i + 4 =
       curE + levelWordsLen n i := Nat.add_assoc _ _ _
-  obtain ⟨v, hv, hc⟩ := hP lvE lsE ptE sqE fsE curE (fun fp ↦ Lfix ++ levelDem H n i lvE curE fp)
+  obtain ⟨v, hv, hc⟩ := hP lvE lsE ptE sqE fsE curE
+    (fun fp ↦ Lfix ++ levelDem H n i lvE curE fp)
     (fun _ ↦ List.mem_append_left _ hsq) (fun _ ↦ List.mem_append_left _ hstart)
     (fun _ ↦ List.mem_append_right _ (.head _))
     (fun _ ↦ List.mem_append_right _ (by rw [hcurs]; exact .tail _ (.head _)))
@@ -163,14 +165,16 @@ noncomputable def levelOutL (H : LevelHonest) (n i fp : ℕ) (wins : List E) : L
 
 /-- **The returned layouts of the levels `Hs` from level `i`**, in order, level `i + j` entered at
 `fps[j]` with the windows' pointers `winss[j]`. -/
-noncomputable def levelsOutL (n : ℕ) : ℕ → List LevelHonest → List ℕ → List (List E) → Layout
+noncomputable def levelsOutL (n : ℕ) :
+    ℕ → List LevelHonest → List ℕ → List (List E) → Layout
   | i, H :: Hs, p :: ps, w :: ws => levelOutL H n i p w ++ levelsOutL n (i + 1) Hs ps ws
   | _, _, _, _ => []
 
 /-- **The demands of the levels `Hs` from level `i`**, in order, level `i + j` entered at
 `fps[j]`, its record at `chainE + PCS_LV · (i + j)`, the stream's cursor at `curE` for level
 `i`. -/
-noncomputable def levelsDem (n chainE : ℕ) : ℕ → ℕ → List LevelHonest → List ℕ → Layout
+noncomputable def levelsDem (n chainE : ℕ) :
+    ℕ → ℕ → List LevelHonest → List ℕ → Layout
   | i, curE, H :: Hs, p :: ps =>
     levelDem H n i (chainE + pcsLv * i) curE p ++
       levelsDem n chainE (i + 1) (curE + levelWordsLen n i) Hs ps
@@ -202,7 +206,8 @@ theorem length_levelsOutL (n : ℕ) : ∀ (i : ℕ) (Hs : List LevelHonest) (fps
   | _, _ :: _, [], _, hf, _ => by simp at hf
   | _, _ :: _, _ :: _, [], _, hw => by simp at hw
 
-theorem length_levelsDem (n chainE : ℕ) : ∀ (i curE : ℕ) (Hs : List LevelHonest) (fps : List ℕ),
+theorem length_levelsDem (n chainE : ℕ) :
+    ∀ (i curE : ℕ) (Hs : List LevelHonest) (fps : List ℕ),
     fps.length = Hs.length → (levelsDem n chainE i curE Hs fps).length = 2 * Hs.length
   | _, _, [], _, _ => by
     rw [List.length_nil, Nat.mul_zero]
@@ -235,7 +240,8 @@ theorem levelsOutL_drop (n : ℕ) : ∀ (j i : ℕ) (Hs : List LevelHonest) (fps
 
 /-- **The demands from level `i + j` on**: the demands after the first `2 j` entries are level
 `i + j`'s two, its cursor past the words of the levels before it, then the later levels'. -/
-theorem levelsDem_drop (n chainE : ℕ) : ∀ (j i curE : ℕ) (Hs : List LevelHonest) (fps : List ℕ)
+theorem levelsDem_drop (n chainE : ℕ) :
+    ∀ (j i curE : ℕ) (Hs : List LevelHonest) (fps : List ℕ)
     (hj : j < Hs.length), fps.length = Hs.length →
     (levelsDem n chainE i curE Hs fps).drop (2 * j) =
       levelDem Hs[j] n (i + j) (chainE + pcsLv * (i + j))
@@ -571,8 +577,8 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
         loop0TailArgs]).flatMap (flEvs σ)) = _ :=
       ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop0_calls σ)
     -- the two callees' trees, by their names
-    have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop0Pre ++
-        [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ))) ks := by
+    have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop0Pre ++ [Stmt.callIf (.n 24)
+        fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ))) ks := by
       obtain ⟨fn', hf', -, es, vs, hw'', -, -, hkv⟩ := id hv
       rw [hf, Option.some.injEq] at hf'
       subst hf'
@@ -614,7 +620,8 @@ back the levels' layouts in order and asks their demands in order (`Loop0Out`); 
 shape `levelsShp n Hs.length i`, pops the levels' Merkle hints and is exact at every node, within
 the shape's words. -/
 theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
-    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k → PcsLevelPlaced H n k)
+    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k →
+      PcsLevelPlaced H n k)
     {sqE chainE levelsE ptE : ℕ} :
     ∀ (Hs : List LevelHonest) (i : ℕ) (S : KeccakState) (g : E) (root : Digest320)
       (F : FinalHonest), Hs ≠ [] → i ≠ 0 → ChainC n i S g root Hs F →
@@ -681,7 +688,8 @@ theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
 /-- **`pcs_open`'s loop over the levels, entered** (`openLoop0_complete`): a callee with a
 demand, within the words `v` of its shape. -/
 theorem openLoop0_placed {n : ℕ} (h32 : n ≤ 32)
-    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k → PcsLevelPlaced H n k)
+    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k →
+      PcsLevelPlaced H n k)
     {sqE chainE levelsE ptE : ℕ} {Hs : List LevelHonest} {i : ℕ} {S : KeccakState} {g : E}
     {root : Digest320} {F : FinalHonest} (hne : Hs ≠ []) (hi0 : i ≠ 0)
     (hch : ChainC n i S g root Hs F) {fsE curE : ℕ} {Lin : Layout} {v : ℕ}

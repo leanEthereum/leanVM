@@ -111,16 +111,16 @@ noncomputable def loop1Val (x last pc pl pp pp1 pa : E) : Val := fun v ↦
     x * x, pa * (x * x),
     word 2 0, x * word 2 0, x * word 2 0 + last, word 2 0, x * word 2 0].getD v.idx 0
 
-set_option maxRecDepth 100000 in
 /-- **The body holds at the honest valuation**, whatever its callees are, where the tail call's
-condition is a word of `K`. -/
+condition is a word of `K`. The conjunction is split without unfolding `IsInK`: a `rfl` or a
+mismatched limb on the condition's limbs would unfold the field's product. -/
 theorem loop1_holds (rd : Reader) (x last pc pl pp pp1 pa : E)
     (hk : IsInK (x * word 2 0 + last)) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (loop1Val x last pc pl pp pp1 pa) openLoop1Body False
       (fun r ↦ r = []) := by
   simp only [openLoop1Body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_nil]
-  and_intros
-  all_goals first | rfl | trivial | exact fun _ ↦ trivial | exact hk.1 | exact hk.2
+  repeat' with_reducible apply And.intro
+  all_goals first | exact hk | rfl | trivial | exact fun _ ↦ trivial
 
 /-- Ten times a counter's exponent, as the body computes it. -/
 theorem pow_ten (i : ℕ) :
