@@ -43,7 +43,7 @@ path = "../lean_vm"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "b5bdb3b268af1a4c3bea714e7486ea1846954dbe"
+rev = "e4fb34a4b9f517d06269c5f9498290749c23a4e6"
 
 [[require]]
 name = "mathlib"
