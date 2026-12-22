@@ -252,6 +252,71 @@ def ocVal (tabs c0 c1 c2 rend b tb d0 d1 r3 r2 r1 : E) : OcName → E
   | .r2 => r2
   | .r1 => r1
 
+/-- **The coordinate from the digest's two cells**: three limbs reversed. -/
+theorem elementOfBytes_state' (T : KeccakState) :
+    ofK (reverseK ((cellN T false 1).limb 1)) + word 0 1 * ofK (reverseK ((cellN T false 1).limb 0)) +
+      word 0 0 1 * ofK (reverseK ((cellN T false 0).limb 1)) =
+        elementOfBytes ((KeccakHash.digestBytes (digestOf T)).drop (32 - 24)) := by
+  rw [elementOfBytes_state, word_y, word_y_sq, ofK_add_y_mul_ofK, add_y_mul_y_mul_ofK]
+  simp
+
+/-- The state of Keccak-256 of the out-of-domain input and the byte `i`. -/
+noncomputable abbrev oodState (n : ℕ) (root : Digest320) (i : ℕ) : KeccakState :=
+  spongeState 0x01 (oodInput n root ++ [i.toUInt8])
+
+/-- **The honest valuation satisfies `ocRef`'s commands and returns the coordinate**: on the window
+table, four cells with zero top limbs that hold the input, and `b = g^i` with `i < 32`, where `R`
+holds of the three limbs reversed. -/
+theorem ocRef_sat (rev : FnId) (R : Reader → List E → List E → Prop) {tabs c0 c1 c2 rend : E}
+    {n i : ℕ} {root : Digest320} (ht : WinTabs rd tabs) (hi : i < 32)
+    (hbytes : cellsBytes [c0, c1, c2, rend] = oodInput n root ++ List.replicate 11 0)
+    (htop : c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0)
+    (h3 : R rd [tabs, ofK ((cellN (oodState n root i) false 1).limb 1)]
+      [ofK (reverseK ((cellN (oodState n root i) false 1).limb 1))])
+    (h2 : R rd [tabs, ofK ((cellN (oodState n root i) false 1).limb 0)]
+      [ofK (reverseK ((cellN (oodState n root i) false 1).limb 0))])
+    (h1 : R rd [tabs, ofK ((cellN (oodState n root i) false 0).limb 1)]
+      [ofK (reverseK ((cellN (oodState n root i) false 0).limb 1))]) :
+    Cmd.SatList rd (ocVal tabs c0 c1 c2 rend (gen ^ i) (Verifier.eOfNat i)
+        (cellN (oodState n root i) false 0) (cellN (oodState n root i) false 1)
+        (ofK (reverseK ((cellN (oodState n root i) false 1).limb 1)))
+        (ofK (reverseK ((cellN (oodState n root i) false 1).limb 0)))
+        (ofK (reverseK ((cellN (oodState n root i) false 0).limb 1)))) (ocRef rev R).body ∧
+      (ocRef rev R).rets.map (Tm.eval (ocVal tabs c0 c1 c2 rend (gen ^ i) (Verifier.eOfNat i)
+        (cellN (oodState n root i) false 0) (cellN (oodState n root i) false 1)
+        (ofK (reverseK ((cellN (oodState n root i) false 1).limb 1)))
+        (ofK (reverseK ((cellN (oodState n root i) false 1).limb 0)))
+        (ofK (reverseK ((cellN (oodState n root i) false 0).limb 1))))) =
+        [oodCoordinate n root i] := by
+  generalize hT : oodState n root i = T at h1 h2 h3 ⊢
+  have hsplit : ∀ d : E, d.limb 2 = 0 → ∀ lo : E,
+      (IsInK lo ∧ IsInK ((d + lo) * word 1 0 1)) ↔ lo = ofK (d.limb 0) := fun d hd lo => by
+    rw [word_y_inv, split_iff]
+    exact and_iff_right hd
+  have hhi : ∀ d : E, d.limb 2 = 0 → (d + ofK (d.limb 0)) * word 1 0 1 = ofK (d.limb 1) :=
+    fun d hd => by rw [word_y_inv, split_hi hd]
+  have hd2 : ∀ c : ℕ, (cellN T false c).limb 2 = 0 := fun c => limb2_cellN T false c
+  refine ⟨(ocRef_body_iff rev R _).mpr ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · show LoadHolds rd (tabs * gen ^ i) 0 (Verifier.eOfNat i)
+    rw [loadHolds_mul_gen_pow, Nat.add_zero]
+    exact ht i (by simp only [winTabBits]; omega)
+  · show KeccakWords [c0, c1, c2, rend + Verifier.eOfNat i * word (2 ^ 40) 0 + word (2 ^ 48) 0,
+      0, 0, 0, 0, word (2 ^ 63) 0, 0, 0, 0, 0, 0, 0, 0, 0] [cellN T false 0, cellN T false 1]
+      ocFlags
+    rw [tabByte i hi, ood_keccak_iff hi hbytes, ← hT]
+    exact ⟨htop, rfl, rfl⟩
+  · exact (hsplit _ (hd2 _) _).mpr rfl
+  · exact (hsplit _ (hd2 _) _).mpr rfl
+  · show R rd [tabs, (cellN T false 1 + ofK ((cellN T false 1).limb 0)) * word 1 0 1] _
+    rw [hhi _ (hd2 _)]
+    exact h3
+  · exact h2
+  · show R rd [tabs, (cellN T false 0 + ofK ((cellN T false 0).limb 0)) * word 1 0 1] _
+    rw [hhi _ (hd2 _)]
+    exact h1
+  · simp only [ocRef, List.map_cons, List.map_nil, Tm.eval, ocVal]
+    rw [elementOfBytes_state', oodCoordinate, keccak256_eq_spongeState, ← hT]
+
 /-- **`ocRef`'s relation**: on the window table, four cells with zero top limbs that hold the
 input, and `b = g^i` with `i < 32`, where `R` is `pcs_reverse`'s meaning, the function returns
 coordinate `i` of the out-of-domain point. -/
@@ -266,13 +331,7 @@ theorem ocRef_sem {rev : FnId} {R : Reader → List E → List E → Prop} {tabs
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     exact ⟨fun h => loadHolds_unique h (ht i (by simp only [winTabBits]; omega)),
       fun h => h ▸ ht i (by simp only [winTabBits]; omega)⟩
-  -- The coordinate from the digest's two cells.
-  have hco : ∀ T : KeccakState,
-      ofK (reverseK ((cellN T false 1).limb 1)) + word 0 1 * ofK (reverseK ((cellN T false 1).limb 0)) +
-        word 0 0 1 * ofK (reverseK ((cellN T false 0).limb 1)) =
-          elementOfBytes ((KeccakHash.digestBytes (digestOf T)).drop (32 - 24)) := fun T => by
-    rw [elementOfBytes_state, word_y, word_y_sq, ofK_add_y_mul_ofK, add_y_mul_y_mul_ofK]
-    simp
+  have hco := elementOfBytes_state'
   have hsplit : ∀ d : E, d.limb 2 = 0 → ∀ lo : E,
       (IsInK lo ∧ IsInK ((d + lo) * word 1 0 1)) ↔ lo = ofK (d.limb 0) := fun d hd lo => by
     rw [word_y_inv, split_iff]
@@ -303,29 +362,11 @@ theorem ocRef_sem {rev : FnId} {R : Reader → List E → List E → Prop} {tabs
     simp only [List.cons.injEq, and_true] at h1 h2 h3
     rw [h1, h2, h3, hco, oodCoordinate, keccak256_eq_spongeState]
   · rintro rfl
-    set T := spongeState 0x01 (oodInput n root ++ [i.toUInt8]) with hT
-    refine ⟨ocVal tabs c0 c1 c2 rend (gen ^ i) (Verifier.eOfNat i) (cellN T false 0)
-      (cellN T false 1) (ofK (reverseK ((cellN T false 1).limb 1)))
-      (ofK (reverseK ((cellN T false 1).limb 0))) (ofK (reverseK ((cellN T false 0).limb 1))),
-      rfl, (ocRef_body_iff rev R _).mpr ⟨(htb _).mpr rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
-    · show KeccakWords [c0, c1, c2, rend + Verifier.eOfNat i * word (2 ^ 40) 0 + word (2 ^ 48) 0,
-        0, 0, 0, 0, word (2 ^ 63) 0, 0, 0, 0, 0, 0, 0, 0, 0] [cellN T false 0, cellN T false 1]
-        ocFlags
-      rw [tabByte i hi, ood_keccak_iff hi hbytes]
-      exact ⟨htop, rfl, rfl⟩
-    · exact (hsplit _ (hd2 _ _) _).mpr rfl
-    · exact (hsplit _ (hd2 _ _) _).mpr rfl
-    · show R rd [tabs, (cellN T false 1 + ofK ((cellN T false 1).limb 0)) * word 1 0 1] _
-      rw [hhi _ (hd2 _ _), hR, limb0_ofK]
-      exact ⟨ofK_isInK _, rfl⟩
-    · show R rd [tabs, ofK ((cellN T false 1).limb 0)] _
-      rw [hR, limb0_ofK]
-      exact ⟨ofK_isInK _, rfl⟩
-    · show R rd [tabs, (cellN T false 0 + ofK ((cellN T false 0).limb 0)) * word 1 0 1] _
-      rw [hhi _ (hd2 _ _), hR, limb0_ofK]
-      exact ⟨ofK_isInK _, rfl⟩
-    · simp only [ocRef, List.map_cons, List.map_nil, Tm.eval, ocVal]
-      rw [hco, oodCoordinate, keccak256_eq_spongeState]
+    obtain ⟨hsat, hret⟩ := ocRef_sat rev R ht hi hbytes htop
+      (by rw [hR, limb0_ofK]; exact ⟨ofK_isInK _, rfl⟩)
+      (by rw [hR, limb0_ofK]; exact ⟨ofK_isInK _, rfl⟩)
+      (by rw [hR, limb0_ofK]; exact ⟨ofK_isInK _, rfl⟩)
+    exact ⟨_, rfl, hsat, hret⟩
 
 end
 end LeanVM.Guest.B1.Pcs
