@@ -438,6 +438,45 @@ theorem stack_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     omega
   · rw [below_iff hs hS, toNat_add_ofNat _ _ (by omega)]; omega
 
+/-! ## The runtime -/
+
+/-- **The runtime at the entry**, as `RtAt` states it. -/
+theorem rtAt_entry (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+    RtAt rt σ0 m0 σ0 m0 :=
+  ⟨(pre_rt hpre).2.1, ⟨(pre_rt hpre).2.2.1, (pre_rt hpre).2.2.2.2.1⟩, fun _ h => .inl h⟩
+
+/-- **The runtime across writes to the stack** (the frame, the local area): its state kept. -/
+theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hk : Kept d.dmem d'.dmem) (hR : ∀ x, R x → scratchRet m0 S x) : RtAt rt σ0 m0 σ d' := by
+  have hst := pre_stack hpre
+  refine hrt.frame hs hk (fun x hx ho => ?_) fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (hR _ h)
+  have hsr := hR x hx
+  rcases hrt.2.2 x ho with h | h
+  · exact (pre_rt hpre).2.2.2.1 x hsr h
+  · obtain ⟨h1, h2⟩ := (scratchRet_iff hst).mp hsr
+    have hm : (m0.dmem.get? x).isSome := by
+      simpa using stack_mapped hst (b := x) (n := 1) h1 (by omega) 0 (by omega)
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+
+/-! ## The `Leaves`' words -/
+
+/-- Tree `t`'s `ones` (its length at `88 + 96 t`, its buffer at `80 + 96 t`) and the first tree's
+values' length (at `16`), as the `Leaves` hold them. -/
+theorem leaves_words (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (t : Fin 3) :
+    UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (88 + 96 * t.val)) (a.leaves t).ones.length ∧
+      UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (80 + 96 * t.val)) (a.bufs t).ones.1.toNat ∧
+      UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 16) (a.leaves 0).values.length := by
+  obtain ⟨-, -, -, ⟨cap, -, hp, hl, -⟩, -, -⟩ := (hpre.2.2.2.2.2.1 t).1
+  obtain ⟨⟨⟨⟨cap0, -, -, hv, -⟩, -⟩, -⟩, -⟩ := (hpre.2.2.2.2.2.1 0).1
+  rw [off_off, off_off] at hp hl
+  rw [Fin.val_zero, Nat.mul_zero, off_off, Nat.zero_add] at hv
+  refine ⟨?_, ?_, hv⟩
+  · rwa [show leavesBytes * t.val + 72 + 16 = 88 + 96 * t.val by unfold leavesBytes; omega] at hl
+  · rwa [show leavesBytes * t.val + 72 + 8 = 80 + 96 * t.val by unfold leavesBytes; omega] at hp
+
 end
 
 /-! ## The cuts' common facts -/
@@ -448,6 +487,19 @@ structure Base (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Pr
   df : d.df = false
   loc : LocOk m0 (g 24)
   ret : g 25 = g 24 - BitVec.ofNat 64 8
+
+/-- The ghosts the edge to `f` loads from the `Leaves` (420 to 426): each tree's `ones`' length and
+buffer, the first tree's values' length. -/
+def OnesG (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
+  (∀ t : Fin 3, (g (420 + t.val)).toNat = (a.leaves t).ones.length ∧ g (424 + t.val) = (a.bufs t).ones.1) ∧
+    (g 423).toNat = (a.leaves 0).values.length
+
+/-- **`f`'s fact**: `Base`, the runtime as at the entry, the `Leaves`' ghosts (`OnesG`). -/
+structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  base : Base m0 g d
+  rt : RtAt rt σ0 m0 σ0 d
+  ones : OnesG a g
 
 end
 
