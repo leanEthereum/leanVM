@@ -391,12 +391,14 @@ def MessageAt (d : DataMem) (a : BitVec 64) (msg : ProverAsm.Model.Gkr.Vertical.
 def flushTables : List (Label × List UInt8) := [(".LCPI404_0", reduceNibbles ++ reduceNibbles)]
 
 /-- `flush`'s entry state, with `S` bytes of stack: the message `msg` at RDI, 32-aligned (`Message` is
-`repr(align(32))`; the code moves its sums and totals with `vmovdqa`), its `SplitEq` `eq` at the word `488`,
-apart from it; the message off the stack; the table of `flushTables` in place, apart from the message. -/
+`repr(align(32))`; the code moves its sums and totals with `vmovdqa`), its `SplitEq` `eq` at the word `488`, the
+`SplitEq` and its `hi` buffer apart from the message's first 480 bytes (the code zeroes the sums before it reads
+them); the message off the stack; the table of `flushTables` in place, apart from the message. -/
 def FlushPre [Kraken.Labels] (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     (msg : ProverAsm.Model.Gkr.Vertical.Message) (m : MachineData) : Prop :=
   StackOk m S ∧ MessageAt m.dmem (reg m .rdi) msg ∧ (reg m .rdi).toNat % 32 = 0 ∧ msg.block < eq.hi.size ∧
-    (∃ e, UsizeAt m.dmem (off (reg m .rdi) 488) e.toNat ∧ SplitEqAt m.dmem e eq ∧
+    (∃ e, UsizeAt m.dmem (off (reg m .rdi) 488) e.toNat ∧ SplitEqAt m.dmem e eq ∧ NoWrap e 80 ∧
+      (∀ p, InRange e 80 p → ¬ InRange (reg m .rdi) 480 p) ∧
       ∀ p, (∃ q, VecEAt m.dmem (off e 24) q eq.hi.toList ∧ InRange q (24 * eq.hi.size) p) →
         ¬ InRange (reg m .rdi) 480 p) ∧
     OffStack m S (reg m .rdi) 512 ∧
