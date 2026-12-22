@@ -1,0 +1,240 @@
+module
+
+public import ProverAsm.Contract.Bus.Equiv
+public import ProverAsm.Model.Bus.Balance.Equiv
+
+/-!
+# The bus balance's machine-code contract, on the model
+
+The contracts of the bus's entry symbols in the pinned `x86v3clmul` tier whose arguments or result only the
+Rust-shaped models describe, stated on them:
+
+- `leaf::prove_balance` (`crates/prover/lean_vm_core/src/leaf.rs`, `build_leaves` and `decompose_prove` inlined)
+  on the blocks, owners and spans of a layout `L` as `layout_of` and `block_owners` build them
+  (`frameworkPush … ++ L.push.map tableBlock`, `ownersOf`, `tableSpans`): the transcript runs the model's
+  `proveBalance` with the specification's leaves, whose moves are `busFast`'s (`proveBalance_transcript`, from the
+  model's `proveBalance_eq_busFast`), and the result holds the model's `BusProof`.
+- `gkr::coarsen(ones, shift) -> Vec<Range<usize>>`: the model's `coarsen`.
+
+Layouts, from the pinned assembly (`leaf::{layout, push_terms, prove_balance}`):
+
+| value | bytes | fields |
+| --- | --- | --- |
+| `Coord` | 32 | the variant's index (`Const`, `Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`) in the word at `0`, then its fields from `8`: an `F64` or `usize` a word each; `Sum`'s `Vec<Coord>` at `8` |
+| `Block` | 40 | `coords` (a `Vec<Coord>`) at `0`, `kappa` at `24`, `rows` at `32` |
+| `ColumnClaim` | 56 | `point` (a `Vec<F192>`) at `0`, `col` at `24`, `value` at `32` |
+| `BusForm` | 72 | `coeffs` at `0`, `prods` at `24`, `constant` at `48` (`Bus/Layout.lean`) |
+| `BusProof` | 120 | `claims` (a `Vec<ColumnClaim>`) at `0`, `point` at `24`, `forms` (`[Vec<BusForm>; 3]`) at `48` |
+| `Option<(usize, usize)>` | 24 | `0` (`None`) or `1` (`Some`) in the word at `0`, the pair at `8` and `16` |
+
+`prove_balance`'s arguments: RDI the result; RSI, RDX the push blocks; RCX, R8 the pull blocks; R9 and the first
+stack word the count blocks; then on the stack the columns (a `&[&[F64]]`), the stacked bytecode (a `&[u64]`), the
+owners (`&[Vec<Option<(usize, usize)>>; 3]`), the spans' address (their count, six, is a constant the pinned code
+folded in) and the `ProverState`.
+-/
+
+public section
+
+namespace ProverAsm.Contract.Bus.Balance
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Statement.Bus.X64 ProverAsm.Model.Bus.Balance
+
+/-! ## Labels -/
+
+/-- `leaf::prove_balance`. -/
+def proveBalanceLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf13prove_balance"
+
+/-- `gkr::coarsen`. -/
+def coarsenLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr7coarsen"
+
+/-! ## Blocks in memory -/
+
+mutual
+
+/-- **The `Coord` at `a`** is `c`. -/
+def CoordAt (d : DataMem) : BitVec 64 → Coord → Prop
+  | a, .const v => UsizeAt d a 0 ∧ BytesAt d (off a 8) v.toBytes
+  | a, .col i => UsizeAt d a 1 ∧ UsizeAt d (off a 8) i
+  | a, .scaled i k => UsizeAt d a 2 ∧ UsizeAt d (off a 8) i ∧ BytesAt d (off a 16) k.toBytes
+  | a, .prod i j k =>
+    UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
+  | a, .index => UsizeAt d a 4
+  | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ CoordsAt d p cs
+
+/-- The `Coord`s `cs` from `p`, 32 bytes each. -/
+def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
+  | _, [] => True
+  | p, c :: cs => CoordAt d p c ∧ CoordsAt d (off p 32) cs
+
+end
+
+/-- **The `Block` at `a`** is `b`. -/
+def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
+  (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
+    UsizeAt d (off a 32) b.rows
+
+/-- The `Block`s `bs` from `p`, 40 bytes each. -/
+def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
+  ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
+
+/-- An `Option<(usize, usize)>` at `a`. -/
+def OptPairAt (d : DataMem) (a : BitVec 64) : Option (Nat × Nat) → Prop
+  | none => UsizeAt d a 0
+  | some (x, y) => UsizeAt d a 1 ∧ UsizeAt d (off a 8) x ∧ UsizeAt d (off a 16) y
+
+/-- The owners `os` (`[Vec<Option<(usize, usize)>>; 3]`) at `a`. -/
+def OwnersAt (d : DataMem) (a : BitVec 64) (os : List (List (Option (Nat × Nat)))) : Prop :=
+  os.length = 3 ∧ ∀ s (h : s < 3), ∃ p, VecAt d (off a (24 * s)) p (os.getD s []).length ∧
+    ∀ b (hb : b < (os.getD s []).length), OptPairAt d (off p (24 * b)) (os.getD s [])[b]
+
+/-- The pairs `ps` (`(usize, usize)`s) from `a`, 16 bytes each. -/
+def PairsAt (d : DataMem) (a : BitVec 64) (ps : List (Nat × Nat)) : Prop :=
+  ∀ i (h : i < ps.length), UsizeAt d (off a (16 * i)) ps[i].1 ∧ UsizeAt d (off a (16 * i + 8)) ps[i].2
+
+/-! ## The result in memory -/
+
+/-- **The `ColumnClaim` at `a`** is `c`. -/
+def ColumnClaimAt (d : DataMem) (a : BitVec 64) (c : ColumnClaim) : Prop :=
+  (∃ p, VecEAt d a p c.point) ∧ UsizeAt d (off a 24) c.column ∧ BytesAt d (off a 32) c.value.toBytes
+
+/-- **The `BusForm` at `a`** is `f`. -/
+def BusFormAt (d : DataMem) (a : BitVec 64) (f : BusForm) : Prop :=
+  (∃ p, VecEAt d a p f.coeffs.toList) ∧ (∃ p, VecAt d (off a 24) p f.prods.length ∧ ProdsAt d p f.prods) ∧
+    BytesAt d (off a 48) f.constant.toBytes
+
+/-- **The `BusProof` at `a`** is `bp`, its three sides' forms. -/
+def BusProofAt (d : DataMem) (a : BitVec 64) (bp : BusProof) : Prop :=
+  (∃ p, VecAt d a p bp.claims.length ∧
+    ∀ i (h : i < bp.claims.length), ColumnClaimAt d (off p (56 * i)) bp.claims[i]) ∧
+  (∃ p, VecEAt d (off a 24) p bp.point) ∧ bp.forms.length = 3 ∧
+  ∀ s < 3, ∃ p, VecAt d (off a (48 + 24 * s)) p (bp.forms.getD s #[]).size ∧
+    ∀ t (h : t < (bp.forms.getD s #[]).size), BusFormAt d (off p (72 * t)) (bp.forms.getD s #[])[t]
+
+/-! ## `leaf::prove_balance` -/
+
+/-- The blocks of the three sides of the layout `L`, as `layout_of` builds them. -/
+def sidesOf (L : LeanVM.Protocol.Verifier.Layout) : List Block × List Block × List Block :=
+  (frameworkPush L.logMemory L.logBytecode ++ L.push.map tableBlock,
+    frameworkPull L.logMemory L.logBytecode ++ L.pull.map tableBlock, L.count.map tableBlock)
+
+/-- The owners of the three sides of `L`, as `block_owners` builds them. -/
+def ownersOfLayout (L : LeanVM.Protocol.Verifier.Layout) : List (List (Option (Nat × Nat))) :=
+  [ownersOf 3 L.push, ownersOf 3 L.pull, ownersOf 0 L.count]
+
+/-- `prove_balance`'s arguments: the layout; the committed columns and where their words are; the stacked
+bytecode; the bytes the inputs occupy, which nothing else may; the transcript. -/
+structure BalanceArgs where
+  L : LeanVM.Protocol.Verifier.Layout
+  cols : List (List K)
+  colBufs : List (BitVec 64)
+  inputs : BitVec 64 → Prop
+  sponge : Sponge
+  proof : List UInt8
+  buf : BitVec 64
+  cap0 : Nat
+
+/-- The instance's columns as the models index them. -/
+def BalanceArgs.colsA (a : BalanceArgs) : Array (Array K) := (a.cols.map List.toArray).toArray
+
+/-- The inputs in memory: the three sides' blocks, the columns, the stacked bytecode, the owners and the spans. -/
+def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Prop :=
+  BlocksAt d (reg m .rsi) (sidesOf a.L).1 ∧ (reg m .rdx).toNat = (sidesOf a.L).1.length ∧
+  BlocksAt d (reg m .rcx) (sidesOf a.L).2.1 ∧ (reg m .r8).toNat = (sidesOf a.L).2.1.length ∧
+  BlocksAt d (reg m .r9) (sidesOf a.L).2.2 ∧ stackArg m 1 = (sidesOf a.L).2.2.length ∧
+  ColsAt d (BitVec.ofNat 64 (stackArg m 2)) a.colBufs a.cols ∧ stackArg m 3 = a.cols.length ∧
+  KsAt d (BitVec.ofNat 64 (stackArg m 4)) a.L.bytecode ∧ stackArg m 5 = a.L.bytecode.length ∧
+  OwnersAt d (BitVec.ofNat 64 (stackArg m 6)) (ownersOfLayout a.L) ∧
+  PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
+
+/-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up; the result's 120
+bytes at RDI mapped; the inputs in memory, in the bytes `inputs`, which no write of the call may reach (the inputs'
+predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
+least the framework's five columns; the `ProverState` at the eighth stack word, its proof's buffer a live heap
+block. The regions are apart, off the stack, none of the runtime's. -/
+def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (tls : BitVec 64 → Prop) (a : BalanceArgs) (m : MachineData) : Prop :=
+  let ps := BitVec.ofNat 64 (stackArg m 8)
+  let rs := [(reg m .rdi, 120), (ps, proverStateBytes), (a.buf, a.cap0)]
+  RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
+    Mapped m.dmem (off (rspOf m) 8) 64 ∧
+    a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
+    a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
+    (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
+    ProverStateAt m.dmem ps a.buf a.sponge a.proof ∧ (a.buf, a.cap0) ∈ σ.live ∧ a.proof.length ≤ a.cap0 ∧
+    Regions σ m S rs ∧ (∀ p, tls p → ¬ InRegions rs p) ∧
+    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ tls p ∧ ¬ scratch m S p ∧ (m.dmem.get? p).isSome
+
+/-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
+specification's leaves, to the `BusProof` the result holds (its moves are `busFast`'s,
+`proveBalance_transcript`); every live block but the proof's buffer kept; memory changed only in the result, the
+`ProverState`, the proof's buffer and where code that dispatches may write. -/
+def BalancePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+    (tls : BitVec 64 → Prop) (a : BalanceArgs) (m m' : MachineData) : Prop :=
+  let ps := BitVec.ofNat 64 (stackArg m 8)
+  ∃ σ' bp sp' bytes,
+    transcriptRun (proveBalance (sidesOf a.L).1 (sidesOf a.L).2.1 (sidesOf a.L).2.2 a.colsA
+      a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.sponge =
+        some (bp, sp', bytes) ∧
+    FreesPost rt S σ σ' pool wp T tls
+      (InRegions [(reg m .rdi, 120), (ps, proverStateBytes), (a.buf, a.cap0)]) [(a.buf, a.cap0)] m m' ∧
+    TranscriptPost S σ σ' ps a.buf a.cap0 sp' a.proof bytes m m' ∧ BusProofAt m'.dmem (reg m .rdi) bp
+
+/-- **`prove_balance`'s contract**, on a pool of `T` threads. -/
+def BalanceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ T pool wp cell tls a, SpecOrStop (label proveBalanceLabel)
+    (BalancePre rt S σ T pool wp cell tls a) (BalancePost rt S σ T pool wp tls a)
+
+/-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
+leaves, leaves the sponge and appends the bytes that `busFast`'s does. -/
+theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Array (Array K))
+    (hsize : L.bytecode.length = 2 ^ L.logBytecode * 2 ^ busBits)
+    (hzero : ∀ i < 3 * 2 ^ L.logBytecode, L.bytecode.getD i 0 = 0) (sp : Sponge) :
+    (transcriptRun (proveBalance (sidesOf L).1 (sidesOf L).2.1 (sidesOf L).2.2 cols L.bytecode.toArray
+      (ownersOfLayout L) tableSpans (specLeaves L cols)) sp).map (·.2) =
+      (transcriptRun (busFast L cols) sp).map (·.2) := by
+  rw [← proveBalance_eq_busFast L cols hsize hzero, transcriptRun_bind]
+  simp only [sidesOf, ownersOfLayout]
+  cases transcriptRun _ sp <;> simp [transcriptRun]
+
+/-! ## `gkr::coarsen` -/
+
+/-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
+the runs `ones` at RSI, RDX; `shift < 64` in RCX. -/
+def CoarsenPre (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (shift : Nat)
+    (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
+    RangesAt m.dmem (reg m .rsi) ones ∧ (reg m .rcx).toNat = shift ∧ shift < 64 ∧
+    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
+
+/-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen`, in a fresh heap block. -/
+def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (shift : Nat)
+    (m m' : MachineData) : Prop :=
+  let out := ProverAsm.Model.Gkr.coarsen ones shift
+  ∃ σ' p cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
+    VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
+    Owned S σ σ' m m' p (16 * cap)
+
+/-- **`coarsen`'s contract.** -/
+def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ ones shift, SpecOrStop (label coarsenLabel) (CoarsenPre rt S σ ones shift) (CoarsenPost rt S σ ones shift)
+
+/-! ## The theorems -/
+
+/-- The stack each entry point uses, and the runtime's callees' budget. -/
+structure Frames where
+  rt : Nat
+  balance : Nat
+  coarsen : Nat
+
+/-- **The x86-64 contracts of the bus balance and its model-shaped callees**, on any host placing the pinned
+functions (`placed`) and under the runtime's contracts. -/
+structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
+  balance : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → BalanceSpec rt F.balance
+  coarsen : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → CoarsenSpec rt F.coarsen
+
+end ProverAsm.Contract.Bus.Balance
+
+end
