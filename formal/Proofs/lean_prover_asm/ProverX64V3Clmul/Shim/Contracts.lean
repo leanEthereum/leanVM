@@ -96,19 +96,32 @@ def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S σ x R buf cap)
     (StartPostM PR rt S σ x)
 
+/-- **The witness slice in the blocks `wbl`**: in any memory that agrees with `d` on the bytes of
+`wbl`, the slice at `ptr` holds `ws` (its elements and their heaps lie in `wbl`). -/
+def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String × List (List LeanVM.Parameters.E)))
+    (wbl : List HeapBlock) : Prop :=
+  ∀ d' : DataMem, (∀ b ∈ wbl, ∀ i < b.2,
+    d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
+    SliceAt 48 8 PR.witnessElem d' ptr ws
+
 /-- `cpu::prove(res, &program, witness, len, &public, rate)`'s precondition (RDI, RSI, RDX, RCX,
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
-live, the witness slice of `program`'s witness, the public input `x.input`, the rate `ρ`; the
-slot, the program and the public input apart from the runtime's memory and the call's stack. -/
+live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
+stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
+input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
+-/
 def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
   RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+    (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
+    (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
+      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)]
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296
 
 /-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, every live block still live,
 memory changed in the slot, `CpuProvePost`. -/

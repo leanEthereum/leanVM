@@ -50,14 +50,16 @@ def proveExecutionLabel : Label :=
 
 /-- **How a run and the Keccak lanes sit in memory** (open, as `ProgramRepr`): `execAt d a e bl`,
 the 296-byte `Execution` at `a` holds `e`, its heap the blocks `bl`; `lanesAt d p n ks`, the `n`
-lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. -/
+lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. A run moves
+(`execAt_move`: `cpu::prove` moves it from `execute_with`'s slot to `prove_execution`'s
+argument), so an instance's 296 bytes hold no pointer into themselves. -/
 structure ExecRepr (Trace Block : Type) where
   execAt : DataMem → BitVec 64 → Execution (EntryTypes Trace Block) → List HeapBlock → Prop
-  execAt_frame : ∀ {d d' : DataMem} {a : BitVec 64} {e : Execution (EntryTypes Trace Block)}
+  execAt_move : ∀ {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes Trace Block)}
     {bl : List HeapBlock}, execAt d a e bl →
-    (∀ i < 296, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) →
+    (∀ i < 296, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) →
     (∀ b ∈ bl, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
-    execAt d' a e bl
+    execAt d' a' e bl
   lanesAt : DataMem → BitVec 64 → Nat → Blocks → Prop
   lanesAt_frame : ∀ {d d' : DataMem} {p : BitVec 64} {n : Nat} {ks : Blocks}, lanesAt d p n ks →
     (∀ i < 200 * n, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) →
@@ -80,7 +82,10 @@ def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8; let v := reg m .r9
   RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+    (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
+    (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
+      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 0 = 0 ∧ fieldOf m.dmem v 2 = 0 ∧
@@ -126,7 +131,7 @@ def proveExecBytes {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
 
 /-- `prove_execution(res, &program, exec, blocks, &public, rate)`'s precondition (RDI, RSI, RDX,
 RCX, R8, R9): the runtime's; the program at RSI; the run `e` at RDX and its lanes `ks` in the `Vec`
-at RCX (both moved in), their blocks live; the public input; the rate `ρ`, in `1..=4`; the slot,
+at RCX (both moved in), their blocks live and off the call's stack; the public input; the rate `ρ`, in `1..=4`; the slot,
 the program, the run, the `Vec` and the public input apart from the runtime's memory and the
 call's stack. -/
 def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
@@ -139,6 +144,7 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
   RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧
     XR.execAt m.dmem ea e ebl ∧ XR.vecAt m.dmem v ks kbl ∧
     (∀ b ∈ bl ++ ebl ++ kbl, b ∈ σ.live) ∧
+    (∀ b ∈ bl ++ ebl ++ kbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     (reg m .r9).toNat = ρ ∧ 1 ≤ ρ ∧ ρ ≤ 4 ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (ea, 296), (v, 24), (pi, 48)]
