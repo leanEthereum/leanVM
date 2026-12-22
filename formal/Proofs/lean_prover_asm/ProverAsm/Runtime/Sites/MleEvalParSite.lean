@@ -426,7 +426,8 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {w0 : Nat} {vt : BitVec 64} (ev : DataMem → Nat → BitVec 192) {y : MleLayout} (hok : MleOk y)
     (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y) (fun _ _ ↦ True) (mleEff ev y) Eq) :
+    (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y) (fun _ _ ↦ True) (mleEff ev y) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs off lines m.dmem ∧
@@ -435,10 +436,10 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (MlePost ev y S σ lines) := by
   have he := mle_commute ev hev hcell hok
   intro m hP
-  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
+  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
     (mle_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
   refine fun st hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
