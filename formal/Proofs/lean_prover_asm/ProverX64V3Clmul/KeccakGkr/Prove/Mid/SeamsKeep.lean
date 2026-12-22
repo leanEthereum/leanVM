@@ -75,6 +75,11 @@ theorem sliceE_keepB {R : BitVec 64 → Prop} {b : BitVec 64} {n : Nat} {xs : Li
 /-- `d'` agrees with `d` on the bytes of the blocks `bl`. -/
 def AgreeBl (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, AgreeOn d d' b.1 b.2
 
+/-- Agreement byte by byte. -/
+theorem AgreeOn.of_get {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    AgreeOn d d' a n := h
+
 /-- Agreement on each block. -/
 theorem AgreeBl.of_forall {bl : List Region} (h : ∀ b ∈ bl, AgreeOn d d' b.1 b.2) :
     AgreeBl bl d d' := h
