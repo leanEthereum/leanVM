@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Digest.ListShapes
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.child_claim_list_any
+import LeanVM.Guest.Data.ValNames.«child_claim_list_any__L»
 import LeanVM.KernelRfl
 import LeanVM.Guest.Value.Bits
 
@@ -33,17 +33,34 @@ open LeanVM.Guest.B1 (flEvs DispOk)
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
+/-- `child_claim_list_any`'s core function at a compiled size. -/
+noncomputable def anFn (W : ListFns) : Fn := W.pick (fn% «child_claim_list_any__L5») (fn% «child_claim_list_any__L3»)
+
+/-- Its link map at a compiled size. -/
+noncomputable def anMap (W : ListFns) : Map AnName := W.pick anMap5 anMap3
+
+/-- **The core function is linked to `anyRef`**, at a compiled size. -/
+theorem an_linked (hW : W ∈ listFnsAll) : (anMap W).checkC (anFn W) (anyRef W) = true := by
+  rcases W.eq_of_mem hW with rfl | rfl
+  · exact an_linked5
+  · exact an_linked3
+
 /-- `child_claim_list_any`'s statements before its `ret`. -/
-noncomputable def anPre : List Stmt := (fn% «child_claim_list_any»).body.dropLast
+noncomputable def anPre (W : ListFns) : List Stmt := (anFn W).body.dropLast
 
-theorem an_find : coreProgram.find? fn_idx% «child_claim_list_any» = some fn% «child_claim_list_any» :=
-  coreProgram_find?_nth (j := idx% «child_claim_list_any») (f := fn% «child_claim_list_any») (by kernel_rfl)
+theorem an_find (hW : W ∈ listFnsAll) : coreProgram.find? W.any = some (anFn W) := by
+  rcases W.eq_of_mem hW with rfl | rfl
+  · exact find% «child_claim_list_any__L5»
+  · exact find% «child_claim_list_any__L3»
 
-theorem an_body : (fn% «child_claim_list_any»).body =
-    anPre ++ [.ret [.n (val% «child_claim_list_any» "s11#0"), .n (val% «child_claim_list_any» "s11#0[1]")]] := by
-  kernel_rfl
+theorem an_body (hW : W ∈ listFnsAll) : (anFn W).body =
+    (anPre W) ++ [.ret [.n (valf% «child_claim_list_any» "s11#0"), .n (valf% «child_claim_list_any» "s11#0[1]")]] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> kernel_rfl
 
-theorem an_not_loop : coreProgram.loop fn_idx% «child_claim_list_any» = false := by decide +kernel
+theorem an_not_loop (hW : W ∈ listFnsAll) : coreProgram.loop W.any = false := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- A dispatch on `rest` whose callees are seventeen. -/
 def dispOn (x : V) : Stmt → Bool
@@ -61,35 +78,35 @@ theorem dispOk_on {σ : Val} {x : V} {r : ℕ} (hx : σ x = gen ^ r) (hr : r < 1
     exact ⟨r, by omega, by omega, by rw [hx, gen_pow_eq_ofK]⟩
   | .atom _, _ | .call .., _ | .callIf .., _ | .ite .., _ | .match_ .., _ | .ret _, _ => trivial
 
-private theorem an_shape : brFlatL anPre = true ∧ anPre.all notIte = true ∧
-    anPre.all (dispOn (.n (val% «child_claim_list_any» "rest"))) = true := by
-  decide +kernel
+private theorem an_shape (hW : W ∈ listFnsAll) : brFlatL (anPre W) = true ∧ (anPre W).all notIte = true ∧
+    (anPre W).all (dispOn (.n (valf% «child_claim_list_any» "rest"))) = true := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- **The walk under `σ`**, `rest` a power of `g` below `17`. -/
-theorem an_walk (σ : Val) {r : ℕ} (hr : σ (.n (val% «child_claim_list_any» "rest")) = gen ^ r)
-    (hr17 : r < 17) : walk σ (fn% «child_claim_list_any»).body =
-    .ret (anPre.flatMap (flEvs σ))
-      [.n (val% «child_claim_list_any» "s11#0"), .n (val% «child_claim_list_any» "s11#0[1]")] := by
-  obtain ⟨hb, h1, h2⟩ := an_shape
-  rw [an_body, walk_selL_ret σ _ _ hb (by rw [selL_of_notIte σ _ h1]; exact dispOk_on hr hr17 h2),
+theorem an_walk (hW : W ∈ listFnsAll) (σ : Val) {r : ℕ} (hr : σ (.n (valf% «child_claim_list_any» "rest")) = gen ^ r)
+    (hr17 : r < 17) : walk σ (anFn W).body =
+    .ret ((anPre W).flatMap (flEvs σ))
+      [.n (valf% «child_claim_list_any» "s11#0"), .n (valf% «child_claim_list_any» "s11#0[1]")] := by
+  obtain ⟨hb, h1, h2⟩ := an_shape hW
+  rw [an_body hW, walk_selL_ret σ _ _ hb (by rw [selL_of_notIte σ _ h1]; exact dispOk_on hr hr17 h2),
     selL_of_notIte σ _ h1]
 
 /-! ## What the run places, calls, loads and pops -/
 
-theorem anPre_parts : anPre.all Core.Stmt.flat = true ∧ anPre.filterMap Main.Stmt.addrS = [] ∧
-    anPre.filterMap Main.Stmt.allocSz =
-      [(.n (val% «child_claim_list_any» "chain"), .inr (.n (val% «child_claim_list_any» "chain~7")))] ∧
-    anPre.all B1.noLoadIte = true ∧ anPre.all flatND = true := by
-  decide +kernel
+theorem anPre_parts (hW : W ∈ listFnsAll) : (anPre W).all Core.Stmt.flat = true ∧ (anPre W).filterMap Main.Stmt.addrS = [] ∧
+    (anPre W).filterMap Main.Stmt.allocSz =
+      [(.n (valf% «child_claim_list_any» "chain"), .inr (.n (valf% «child_claim_list_any» "chain~7")))] ∧
+    (anPre W).all B1.noLoadIte = true ∧ (anPre W).all flatND = true := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- **The run's loads**: the zero record's. -/
-theorem anPre_loads : anPre.filterMap B1.Stmt.loadS =
-    (List.range keccakState).map fun i => ((.n (val% «child_claim_list_any» "chain") : V), i) := by
-  decide +kernel
+theorem anPre_loads (hW : W ∈ listFnsAll) : (anPre W).filterMap B1.Stmt.loadS =
+    (List.range keccakState).map fun i => ((.n (valf% «child_claim_list_any» "chain") : V), i) := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- **The run's skeleton**: the frames of the loops and the last claims. -/
-theorem anPre_pops : anPre.filterMap popSD = [none, none, none] := by
-  decide +kernel
+theorem anPre_pops (hW : W ∈ listFnsAll) : (anPre W).filterMap popSD = [none, none, none] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- A run's statements before its dispatch, the dispatch, those after. -/
 noncomputable def dPre (l : List Stmt) : List Stmt := l.takeWhile notDisp
@@ -98,33 +115,34 @@ noncomputable def dStmt (l : List Stmt) : Stmt := (l.dropWhile notDisp).headD (.
 /-- See `dPre`. -/
 noncomputable def dPost (l : List Stmt) : List Stmt := (l.dropWhile notDisp).drop 1
 
-theorem anPre_split : anPre = dPre anPre ++ dStmt anPre :: dPost anPre := by kernel_rfl
+theorem anPre_split (hW : W ∈ listFnsAll) : (anPre W) = dPre (anPre W) ++ dStmt (anPre W) :: dPost (anPre W) := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> kernel_rfl
 
-theorem anPre_noDisp : (dPre anPre).all notDisp = true ∧ (dPost anPre).all notDisp = true := by
-  decide +kernel
+theorem anPre_noDisp (hW : W ∈ listFnsAll) : (dPre (anPre W)).all notDisp = true ∧ (dPost (anPre W)).all notDisp = true := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- The last claims' callees: `child_claim_list_last__L{k}` at `k` in `cclNames`. -/
-theorem anPre_disp :
-    dStmt anPre = .dispatch (.n (val% «child_claim_list_any» "rest")) cclNames
-      [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"),
-        .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "s8#6"),
-        .n (val% «child_claim_list_any» "last_g")]
-      [.n (val% «child_claim_list_any» "d0"), .n (val% «child_claim_list_any» "d1")] := by
-  kernel_rfl
+theorem anPre_disp (hW : W ∈ listFnsAll) :
+    dStmt (anPre W) = .dispatch (.n (valf% «child_claim_list_any» "rest")) W.childLast
+      [.n (valf% «child_claim_list_any» "last"), .n (valf% «child_claim_list_any» "entries_ptr"),
+        .n (valf% «child_claim_list_any» "region"), .n (valf% «child_claim_list_any» "s8#6"),
+        .n (valf% «child_claim_list_any» "last_g")]
+      [.n (valf% «child_claim_list_any» "d0"), .n (valf% «child_claim_list_any» "d1")] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> kernel_rfl
 
-theorem anPre_calls : (dPre anPre).filterMap Main.Stmt.callS =
-    [(some (.n (val% «child_claim_list_any» "s3#1")), fn_idx% «child_claim_list_any_loop0»,
-        [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"),
-          .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
-          .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g"),
-          .n (val% «child_claim_list_any» "chain")], []),
-      (some (.n (val% «child_claim_list_any» "s6#1")), fn_idx% «child_claim_list_any_loop1»,
-        [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"),
-          .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
-          .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g"),
-          .n (val% «child_claim_list_any» "mid")], [])] ∧
-    (dPost anPre).filterMap Main.Stmt.callS = [] := by
-  decide +kernel
+theorem anPre_calls (hW : W ∈ listFnsAll) : (dPre (anPre W)).filterMap Main.Stmt.callS =
+    [(some (.n (valf% «child_claim_list_any» "s3#1")), W.anyLoop0,
+        [.n (valf% «child_claim_list_any» "s3#2"), .n (valf% «child_claim_list_any» "bigs"),
+          .n (valf% «child_claim_list_any» "entries_ptr"), .n (valf% «child_claim_list_any» "region"),
+          .n (valf% «child_claim_list_any» "base"), .n (valf% «child_claim_list_any» "last_g"),
+          .n (valf% «child_claim_list_any» "chain")], []),
+      (some (.n (valf% «child_claim_list_any» "s6#1")), W.anyLoop1,
+        [.n (valf% «child_claim_list_any» "s6#2"), .n (valf% «child_claim_list_any» "groups"),
+          .n (valf% «child_claim_list_any» "entries_ptr"), .n (valf% «child_claim_list_any» "region"),
+          .n (valf% «child_claim_list_any» "mid_base"), .n (valf% «child_claim_list_any» "last_g"),
+          .n (valf% «child_claim_list_any» "mid")], [])] ∧
+    (dPost (anPre W)).filterMap Main.Stmt.callS = [] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-! ## The valuation of the names -/
 
@@ -134,27 +152,28 @@ def anRho (e reg base lim b g r lastg chain tb tg d0 d1 : E) : AnName → E
   | .chain => chain | .tb => tb | .tg => tg | .d0 => d0 | .d1 => d1
 
 /-- **The core values at a valuation of `anyRef`'s names**: their terms' words. -/
-theorem anσ (ρ : AnName → E) :
-    anMap.sig ρ (.n (val% «child_claim_list_any» "entries_ptr")) = ρ .e ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "region")) = ρ .reg ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "base")) = ρ .base ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "bigs")) = ρ .b ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "groups")) = ρ .g ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "rest")) = ρ .r ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "last_g")) = ρ .lastg ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "chain")) = ρ .chain ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "chain~7")) = chSize (ρ .b) (ρ .g) ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "mid")) = anMid.eval ρ ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "mid_base")) = anMidB.eval ρ ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "last")) = anLast.eval ρ ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "s8#6")) = anLastB.eval ρ ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "s3#1")) = word 1 0 + ρ .b ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "s3#2")) = word 1 0 ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "s6#1")) = word 1 0 + ρ .g ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "s6#2")) = word 1 0 ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "d0")) = ρ .d0 ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "d1")) = ρ .d1 :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
+theorem anσ (hW : W ∈ listFnsAll) (ρ : AnName → E) :
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "entries_ptr")) = ρ .e ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "region")) = ρ .reg ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "base")) = ρ .base ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "bigs")) = ρ .b ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "groups")) = ρ .g ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "rest")) = ρ .r ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "last_g")) = ρ .lastg ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "chain")) = ρ .chain ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "chain~7")) = chSize (ρ .b) (ρ .g) ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "mid")) = anMid.eval ρ ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "mid_base")) = anMidB.eval ρ ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "last")) = anLast.eval ρ ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "s8#6")) = anLastB.eval ρ ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "s3#1")) = word 1 0 + ρ .b ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "s3#2")) = word 1 0 ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "s6#1")) = word 1 0 + ρ .g ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "s6#2")) = word 1 0 ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "d0")) = ρ .d0 ∧
+    (anMap W).sig ρ (.n (valf% «child_claim_list_any» "d1")) = ρ .d1 := by
+  rcases W.eq_of_mem hW with rfl | rfl <;>
+  exact ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
 
