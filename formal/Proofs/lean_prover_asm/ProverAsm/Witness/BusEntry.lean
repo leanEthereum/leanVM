@@ -887,7 +887,7 @@ theorem ownersAtB : OwnersAt d ownA (ownersOfLayout Lb) := by
   obtain ⟨h01, h2⟩ := holdsAt_append ho
   obtain ⟨h0, h1⟩ := holdsAt_append h01
   simp only [length_hdr, List.length_append, Nat.reduceAdd] at h1 h2
-  refine ⟨by decide, fun s hs ↦ ?_⟩
+  refine ⟨noWrap_of (by decide), by decide, fun s hs ↦ ?_⟩
   have : s < 3 := hs
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine ⟨ownBuf 0, (vecAt_of h0 (by decide)).1, fun b hb ↦ ?_⟩
