@@ -438,8 +438,9 @@ def SinkJob.Steps (j : SinkJob) : Prop :=
 
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
 rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv`, it returns with
-memory `eff first xs` up to `Same`, but for its stack, the runtime's invariant kept for some `σ'` that keeps
-every live block (it may allocate: the Merkle builder's `OnceLock`), and the callee-saved registers kept. A
+memory `eff first xs` up to `Same`, but for its stack, the runtime's state kept for some `σ'` (`RtAt`) that keeps
+every live block and owns only what `σ` owned or was unmapped (it may allocate: the Merkle builder's
+`OnceLock`), and the callee-saved registers kept. A
 plain `Spec`, as the pool's `JobSpec`: the calls it panics on are outside its precondition. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop :=
   ∀ σ k first xs, Spec sink.entry
@@ -447,8 +448,8 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop 
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
       ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false)
     (fun m m' ↦ (∃ d, j.Same d (j.eff first xs m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧
-      (∃ σ', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ') ∧ Saved m m' ∧
-        m'.df = false)
+      (∃ σ', RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
+        Saved m m' ∧ m'.df = false)
 
 /-! ### Admissible over blocks -/
 
@@ -461,9 +462,9 @@ def claimEff (be : Nat → DataMem → DataMem) (c : Claim) (d : DataMem) : Data
 (`Confined`) within the job's bytes `J` that write none of the regions `rs`, the sink's invariant `Inv`
 framed by them (`InvFrame`), `Inv` and each claim's readiness `Ready` kept by `Same` (`InvSame`, `ReadySame`) and by
 any change to the memory the dispatch leaves unstated, `Free` (`FreeFrame`: the workers' scratches the transform's
-dispatch passes the pool; the Merkle sink's `Same`, `MerkleSame`, is taken with that same `Free`), every byte
-the claims write, every block `Same` moves and every pointer word it renames in `Free` or apart from the runtime's
-memory, its GOT slots and the `T` workers' scratches `sc` (`FootApart`), and
+dispatch passes the pool; the Merkle sink's `Same`, `MerkleSame`, is taken with that same `Free`), the job's
+bytes `J` off the runtime's memory, its GOT slots and the `T` workers' scratches `sc` (`OffRt`, as `drain`'s
+precondition asks), and
 either race-free with commuting concurrent claims, each claim's readiness
 `Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
 (`ProverAsm.Runtime.Linearizable`), each claim's readiness kept by the others' steps (`ReadySteps`). -/
@@ -474,7 +475,7 @@ def SinkAdmissible [Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : Bi
   ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
     UpToBlocks (claimEff be) Same B P ∧ Confined (claimEff be) W R cell ∧ InvFrame Inv W ∧
     InvSame Same Inv ∧ ReadySame Same Ready ∧ FreeFrame (claimEff be) Inv Ready Free ∧
-    FootApart σ T sc.tbs sc.off sc.lines Free W B P ∧
+    (∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) ∧
     (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
     ((∃ A, RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧ ReadyFrame Ready W) ∨
       ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),

@@ -481,10 +481,10 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m S0) (hs :
   rw [hd]
   simp only [σ0, owned0, List.mem_cons, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl | rfl | rfl
-  exacts [⟨mapped_ent 12 (by decide) 0 (by decide), noWrap_of (by decide)⟩,
-    ⟨mapped_ent 12 (by decide) 1 (by decide), noWrap_of (by decide)⟩,
-    ⟨mapped_ent 12 (by decide) 2 (by decide), noWrap_of (by decide)⟩,
-    ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide)⟩]
+  exacts [⟨mapped_ent 12 (by decide) 0 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 12 (by decide) 1 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 12 (by decide) 2 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide), by decide⟩]
 
 theorem psAt : ProverStateAt dm aPs sponge [] [] ⟨(1, 0), (8, 0), []⟩ :=
   ⟨⟨spongeBytes, spongeBytes_state, hold 2 (by decide) 0 (by decide)⟩,

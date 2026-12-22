@@ -394,7 +394,7 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m 0) (h : S
   ⟨h, trivial,
     ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
       obtain rfl : b = (0x61000, 8) := by simpa [σ] using hb
-      exact ⟨hd ▸ mapped_of (hold 104 (by decide)) 8 (by decide), noWrap_of (by decide)⟩⟩,
+      exact ⟨hd ▸ mapped_of (hold 104 (by decide)) 8 (by decide), noWrap_of (by decide), by decide⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlots_dm, hg⟩
 
 theorem stackOk0 (m : MachineData) (i : Nat) (hi : i < ents.length) (hr : rspOf m = ents[i].1)
@@ -568,7 +568,7 @@ theorem sinkJob_steps : sinkJob.Steps :=
 /-- The sink's calls are admissible: race-free, writing nothing. -/
 theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (hR : ∀ c d d', Ready c d → Ready c d')
-    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
+    (hJ : ∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
     SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J Ready Free rs := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ _ ↦ False, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
@@ -577,7 +577,7 @@ theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 
     fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun _ _ _ _ _ ↦ trivial, fun c d d' h _ _ ↦ hR c d d' h,
       fun c d d' hs p hp ↦ by rw [claimEff_id, claimEff_id]; exact (hs p hp).symm⟩,
-    ⟨fun _ _ h ↦ h.elim, fun _ _ h ↦ h.elim, fun _ h ↦ h.elim⟩, fun _ _ h ↦ h.elim,
+    hJ, fun _ _ h ↦ h.elim,
     Or.inl ⟨fun _ ↦ False, fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun c c' _ d ↦ ?_,
       fun c d d' h _ _ ↦ hR c d d' h⟩⟩
   simp only [claimEff_id]
@@ -637,7 +637,7 @@ theorem transform_pre :
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
     ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide), fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) _ _⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
