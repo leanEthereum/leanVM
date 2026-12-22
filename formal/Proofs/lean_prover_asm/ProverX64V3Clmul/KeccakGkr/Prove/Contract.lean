@@ -108,6 +108,8 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat 
     (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m : MachineData) :
     Prop where
   rt : RtPre rt (S + proveFrame) σ m
+  /-- The callees' stack: at least the 8 bytes the frame's region takes below the calls' RSP. -/
+  big : 8 ≤ S
   df : m.df = false
   rsp16 : (rspOf m).toNat % 16 = 8
   got : GotAt m (S + proveFrame) [] gotSyms
@@ -121,11 +123,19 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat 
     SliceAt 8 8 (KAt Rd) m.dmem (reg m .rcx).toNat committed.toList
   output : OutputClaimAt Rd m.dmem (reg m .r9) output.instance output.weights
     output.blockWeights.toList output.value
+  /-- The witness's 88 bytes and the output claim's 96 (with the bytes of an absent padding) are
+  read bytes, data memory that does not wrap. -/
+  objs : ∀ q ∈ [(reg m .rsi, 88), (reg m .r9, 96)], NoWrap q.1 q.2 ∧
+    ∀ i < q.2, Rd (q.1 + BitVec.ofNat 64 i) ∧ (m.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome
+  /-- The opening's 48 bytes and the transcript's are data memory, and hold no GOT slot. -/
+  outMap : Mapped m.dmem (reg m .rdi) 48
+  psMap : Mapped m.dmem (reg m .rdx) psSize
+  gotApart : GotApart (reg m .rdi) 48 ∧ GotApart (reg m .rdx) psSize
   /-- The opening's 48 bytes, the transcript and its blocks, the stack and the read bytes apart;
   none the runtime's. -/
   apart : Disjoint ((ProverAsm.Statement.TranscriptTier.stackRegion m (S + proveFrame)) ::
     (reg m .rdi, 48) :: (reg m .rdx, psSize) :: h.blocks)
-  outOwn : ∀ p, InRange (reg m .rdi) 48 p → ¬ σ.own p
+  outOwn : ∀ p, InRange (reg m .rdi) 48 p ∨ InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
   /-- The pool between two dispatches, its workers' scratches at `tbs`. -/

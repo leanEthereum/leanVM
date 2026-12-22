@@ -115,11 +115,15 @@ def stopSites : List Nat :=
     2191, 2222, 2229, 2252, 2289, 2304, 2352, 2360, 2383, 2390, 2424, 2479, 2487, 2510, 2533, 2543,
     2559, 2563, 2568, 2580, 2601, 2609, 2614, 2619, 2633, 2742]
 
-/-- The entry: the frame (the `1992` bytes, the `16` below RSP, the return address), the opening (RDI, 48), the witness
-(RSI, 88), the transcript (RDX, 288), the output claim (R9, 96), the GOT slots. -/
+/-- The entry's regions but the frame: the opening (RDI, 48), the witness (RSI, 88), the
+transcript (RDX, 288), the output claim (R9, 96). -/
+def entryRest : List (Nat × Nat) :=
+  [(Reg64.rdi.idx, 48), (Reg64.rsi.idx, 88), (Reg64.rdx.idx, 288), (Reg64.r9.idx, 96)]
+
+/-- The entry: the frame (the `1992` bytes, the `16` below RSP, the return address),
+`entryRest`, the GOT slots; the witness, the output claim and the slots read-only. -/
 def entryC : Cut2 :=
-  Cut2.entryGot 2008 [(Reg64.rdi.idx, 48), (Reg64.rsi.idx, 88), (Reg64.rdx.idx, 288),
-    (Reg64.r9.idx, 96)] gotS 64
+  Cut2.entry 2008 entryRest (gotLabs gotS) (gotWords 4 gotS) 64 ([2, 4] ++ gotRo 4 3)
 
 /-- The regions from the entry on. -/
 def rs0 : List (Nat × Nat) := entryC.rs
@@ -147,7 +151,7 @@ def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat 
   bounds := [alignFact 0 16]
   dirty := [(0, 0, 2008), (3, 0, 288)]
   labels := entryC.labels
-  ro := [2, 4] ++ entryC.ro
+  ro := entryC.ro
   ret := ret
 
 /-- The registers through the shape's checks: `committed`'s length and address, `ps`, `out`,
