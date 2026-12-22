@@ -1,0 +1,492 @@
+module
+
+public import ProverAsm.Contract.Layout.X64
+public import ProverAsm.Model.Witness.Columns.Model
+public import ProverAsm.Model.Witness.Tables.Model
+public import ProverAsm.Model.KeccakGkr.Witness.Model
+public import ProverAsm.Runtime.GPowersSite
+public import ProverAsm.Witness.X64.Lanes.Contract
+public import ProverX64V3Clmul.Pool.GPowers.Model
+public import Bridge.ProverAsm.Statement.Build.X64
+public import Bridge.ProverAsm.Statement.Stages
+
+/-!
+# `layout::build` as a fragment of `cpu::prove_execution`, x86-64 `x86v3clmul`
+
+The contract of `crate::stage!("Build witness", || build(program, &exec, layout, keccak_blocks))` and the
+`drop(exec)` after it (`cpu/mod.rs:229` to `231`, `cpu/layout.rs:214`), inlined into `cpu::prove_execution`, as a
+fragment of `ProverX64V3Clmul.Prove.CpuProveExecution.code` from `.LBB325_19` (directive `118`, assembly line
+100361), where `LayoutOfFragSpec` leaves it, to the call of `drop_glue::<Trace>` on the moved execution's trace
+(directive `2656`, line 102975): the execution, moved to `480(%rsp)` (`memcpy` of 296 bytes), its pages and its
+unconstrained reads' buffer freed, its trace at `536(%rsp)` with its heap blocks (`traceBlocks`) still live, which
+that call frees (`DropTraceSpec`, stated here).
+
+- **Arguments** (`BuildArgs`): the execution, its memory image (`cpu::Memory`, `CellsAt`), its trace (`Trace`, its
+  rows in chunks of `2^14`, `RowsAt`), the bytecode counts, `counts`, `cycles` and `mem_used`; the program's
+  instructions (`isa::Op`, `OpAt`); the `KECCAK` steps' lanes (`keccak::Blocks`); the `Layout` at `2432(%rsp)`
+  (`Bus.Callees.LayoutAt`, any layout: `LayoutOfFragSpec`'s `Ok` exit leaves `layout_of`'s there). The bytes they
+  are read from (`inputs`) determine them and are none of the runtime's, the stack's, the frame's, the pool's or a
+  scratch's.
+- **Result**: `cpu::layout::Witness` at `1824(%rsp)`, its stack and the `KECCAK` output and input words' buffers in
+  fresh heap blocks; for some chunk size of the memory image's dispatch, if the model's `Columns.build` of the run
+  (`BuildArgs.run`) at the layout (`BuildArgs.stackLayout`), with the tables' columns of the model's
+  `TableKind.fill` (`tableFill`), is a witness, the `Witness` holds it (`Stages.WitnessAt`): its stack and words,
+  the layout, `log_mem`, the reduction's `n_log`, depth and steps. The model's `build` is none where the Rust
+  panics (an `assert!`, an index) and where it leaves a slot unwritten; at the verifier's layout of a run it is a
+  witness at every chunk size (`Columns.build_eq`, with the specification's columns, which `tableFill` gives (`FillsTables`) on
+every column with a window: `Model.Witness.Tables.Check`). The execution's memory pages, their `Vec`, the unconstrained
+  reads' and the blocks' buffers are freed (`taken`).
+- **Callees** whose contracts are hypotheses: lane B's (`GPowersJobSpec`, the trampoline of `g_powers`' dispatch at
+  directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec` (proved: `linear_spec`, `cody/prover-fv/b-kwlinear` `980e4e320a`), from which
+  `run_jobSpec` proves the trampoline of `write_committed`'s `run` dispatch at directive `1933` and its serial call at
+  `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here: no
+  branch states it). The runtime's (`Contracts`) are the end theorem's. The other sites (`split_stack`'s pad tail at
+  `1107`, the tables' `Table::fill`, the memory image at `2231`, the bytecode counters at `2507`), the inlined
+  dispatches' `Mutex::lock_contended` and `split_stack`'s `ipnsort` are the fragment's proof's.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Contract.Layout
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover ProverAsm.Runtime
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.Callees
+open ProverAsm.Statement.Build.X64 LeanVM.Protocol.Verifier
+open ProverAsm.Statement (TablesAt tableRegions RodataSafe)
+
+/-! ## The inputs in memory -/
+
+/-- A `u32` at `a`. -/
+def U32At (d : DataMem) (a : BitVec 64) (n : Nat) : Prop := ProverAsm.Runtime.WordAt d a 4 n
+
+/-- `cpu::execute::Cell` at `a`, 32 bytes: the word at `0`, the count (a `u32`) at `24`. -/
+def CellAt (d : DataMem) (a : BitVec 64) (c : ProverAsm.Model.Witness.Columns.Cell) : Prop :=
+  BytesAt d a c.word.toBytes ∧ U32At d (off a 24) c.count
+
+/-- `cpu::Memory` at `a`, 32 bytes: its pages, a `Vec<Box<[Cell; 2^16]>>`, at `0`, its buffer at `buf` holding the
+pages' addresses `pages`, and its length at `24`. -/
+def CellsAt (d : DataMem) (a : BitVec 64) (mem : ProverAsm.Model.Witness.Columns.Memory) (pages : Nat → BitVec 64)
+    (buf : BitVec 64) : Prop :=
+  UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧
+    ∀ p (h : p < mem.pages.size), mem.pages[p].size = 2 ^ 16 ∧ UsizeAt d (off buf (8 * p)) (pages p).toNat ∧
+      ∀ i < 2 ^ 16, CellAt d (off (pages p) (32 * i)) (mem.pages[p].getD i ProverAsm.Model.Witness.Columns.Cell.unwritten)
+
+/-- `cpu::trace::Rows<T>` at `a`, 32 bytes: its chunks, a `Vec<Vec<T>>`, at `0`, and its length at `24`; row `i`
+is entry `i mod 2^14` of chunk `i / 2^14`, `size` bytes an entry, as `rowAt` says. -/
+def RowsAt {α : Type} (size : Nat) (rowAt : DataMem → BitVec 64 → α → Prop) (d : DataMem) (a : BitVec 64)
+    (rows : Array α) : Prop :=
+  UsizeAt d (off a 24) rows.size ∧ ∃ cp nc, VecAt d a cp nc ∧ ∀ i (h : i < rows.size), i / 2 ^ 14 < nc ∧
+    ∃ p len, VecAt d (off cp (24 * (i / 2 ^ 14))) p len ∧ i % 2 ^ 14 < len ∧ rowAt d (off p (size * (i % 2 ^ 14))) rows[i]
+
+/-- `Xrow`, 24 bytes: `pc`, `fp`, `ra`, `rb`, `rc`, `bytecode_read`, `u32`s in that order. -/
+def XrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Xrow) : Prop :=
+  U32At d a r.pc ∧ U32At d (off a 4) r.fp ∧ U32At d (off a 8) r.ra ∧ U32At d (off a 12) r.rb ∧
+    U32At d (off a 16) r.rc ∧ U32At d (off a 20) r.bytecodeRead
+
+/-- `Srow`, 16 bytes: `pc`, `fp`, `r`, `bytecode_read`. -/
+def SrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Srow) : Prop :=
+  U32At d a r.pc ∧ U32At d (off a 4) r.fp ∧ U32At d (off a 8) r.r ∧ U32At d (off a 12) r.bytecodeRead
+
+/-- `Drow`, 24 bytes: `pc`, `fp`, `r1`, `r2`, `r3`, `bytecode_read`. -/
+def DrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Drow) : Prop :=
+  U32At d a r.pc ∧ U32At d (off a 4) r.fp ∧ U32At d (off a 8) r.r1 ∧ U32At d (off a 12) r.r2 ∧
+    U32At d (off a 16) r.r3 ∧ U32At d (off a 20) r.bytecodeRead
+
+/-- `Jrow`, 24 bytes: `pc`, `fp`, `rc`, `rd`, `rf`, `bytecode_read`. -/
+def JrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Jrow) : Prop :=
+  U32At d a r.pc ∧ U32At d (off a 4) r.fp ∧ U32At d (off a 8) r.rc ∧ U32At d (off a 12) r.rd ∧
+    U32At d (off a 16) r.rf ∧ U32At d (off a 20) r.bytecodeRead
+
+/-- `Krow`, 176 bytes, as the pinned compiler orders it: `placed` (four `u64`s) at `0`, `r` (thirty `u32`s,
+`ROW_CELLS`) at `32`, `fill` at `152`, `pc`, `fp`, `bytecode_read` at `160`, `164`, `168`. -/
+def KrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Krow) : Prop :=
+  r.placed.size = 4 ∧ (∀ j < 4, ProverAsm.Runtime.WordAt d (off a (8 * j)) 8 (r.placed.getD j 0).toNat) ∧
+    r.r.size = 30 ∧ (∀ j < 30, U32At d (off a (32 + 4 * j)) (r.r.getD j 0)) ∧
+    ProverAsm.Runtime.WordAt d (off a 152) 8 r.fill.toNat ∧ U32At d (off a 160) r.pc ∧ U32At d (off a 164) r.fp ∧
+    U32At d (off a 168) r.bytecodeRead
+
+/-- `cpu::trace::Trace` at `a`, 224 bytes: the six tables' rows at `0`, `32`, …, `160`, `bytecode_count` (a
+`Vec<u32>`) at `192`, `counts` at `216`. -/
+def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.Trace) (bytecodeCount : Array Nat)
+    (counts : Nat) : Prop :=
+  RowsAt 24 XrowAt d a tr.xor ∧ RowsAt 24 XrowAt d (off a 32) tr.mul ∧ RowsAt 16 SrowAt d (off a 64) tr.set ∧
+    RowsAt 24 DrowAt d (off a 96) tr.deref ∧ RowsAt 24 JrowAt d (off a 128) tr.jump ∧
+    RowsAt 176 KrowAt d (off a 160) tr.keccak ∧
+    (∃ p, VecAt d (off a 192) p bytecodeCount.size ∧
+      ∀ i (h : i < bytecodeCount.size), U32At d (off p (4 * i)) bytecodeCount[i]) ∧
+    UsizeAt d (off a 216) counts
+
+/-- A `bool` byte. -/
+def boolByte (b : Bool) : UInt8 := if b then 1 else 0
+
+/-- The heap block a `Vec` at `a` owns, `elem` bytes an entry: its buffer and capacity's bytes, none at capacity
+`0` (the dangling pointer). -/
+def ownedBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : List (BitVec 64 × Nat) :=
+  let cap := wordOf d a 8
+  if cap = 0 then [] else [(BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * cap)]
+
+/-- The heap blocks a `Rows<T>` at `a` owns, `size` bytes a row: its chunks' `Vec`'s buffer and each chunk's. -/
+def rowsBlocks (d : DataMem) (a : BitVec 64) (size : Nat) : List (BitVec 64 × Nat) :=
+  let cp := BitVec.ofNat 64 (wordOf d (off a 8) 8)
+  ownedBlock d a 24 ++ (List.range (wordOf d (off a 16) 8)).flatMap fun i ↦ ownedBlock d (off cp (24 * i)) size
+
+/-- The heap blocks the `Trace` at `a` owns: its six tables' rows' and its bytecode counts'. -/
+def traceBlocks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+  rowsBlocks d a 24 ++ rowsBlocks d (off a 32) 24 ++ rowsBlocks d (off a 64) 16 ++ rowsBlocks d (off a 96) 24 ++
+    rowsBlocks d (off a 128) 24 ++ rowsBlocks d (off a 160) 176 ++ ownedBlock d (off a 192) 4
+
+/-- `isa::KeccakFlags`, 7 bytes: `in_odd`, `out_odd`, `val`, `state`, `two`, then `place` (an `Option<u8>`, its
+tag, then the byte offset `2c`). -/
+def KeccakFlagsAt (d : DataMem) (a : BitVec 64) (f : KeccakFlags) : Prop :=
+  BytesAt d a [boolByte f.odd, boolByte f.outOdd, boolByte f.val, boolByte f.state, boolByte f.two] ∧
+    match f.place with
+    | none => BytesAt d (off a 5) [0]
+    | some c => BytesAt d (off a 5) [1, UInt8.ofNat (2 * c.val)]
+
+/-- `isa::DerefMode`'s byte: `Cell`, `Pc`, `Fp`. -/
+def derefModeByte : DerefMode → UInt8
+  | .cell => 0
+  | .pc => 1
+  | .fp => 2
+
+/-- `isa::Op` at `a`, 48 bytes: the variant's byte at `0` (`Xor`, `Mul`, `Set`, `Deref`, `Jump`, `Keccak` in that
+order); a ternary's offsets at `4`, `8`, `12`; `Set`'s offset at `4` and word at `8`; `Deref`'s mode at `1`;
+`Keccak`'s flags at `1`, its four message offsets at `8`, `tail`, `b8`, `cap`, `out` at `24` to `36`, its two value
+offsets at `40` (`-Zprint-type-sizes` of the pinned build). -/
+def OpAt (d : DataMem) (a : BitVec 64) : ProverAsm.Model.Witness.Tables.Op → Prop
+  | .xor x y z => BytesAt d a [0] ∧ U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z
+  | .mul x y z => BytesAt d a [1] ∧ U32At d (off a 4) x ∧ U32At d (off a 8) y ∧ U32At d (off a 12) z
+  | .set o k => BytesAt d a [2] ∧ U32At d (off a 4) o ∧ BytesAt d (off a 8) k.toBytes
+  | .deref o1 o2 o3 mode => BytesAt d a [3, derefModeByte mode] ∧ U32At d (off a 4) o1 ∧ U32At d (off a 8) o2 ∧
+      U32At d (off a 12) o3
+  | .jump oc od of => BytesAt d a [4] ∧ U32At d (off a 4) oc ∧ U32At d (off a 8) od ∧ U32At d (off a 12) of
+  | .keccak mm tail b8 cap out x flags => BytesAt d a [5] ∧ KeccakFlagsAt d (off a 1) flags ∧
+      (∀ j : Fin 4, U32At d (off a (8 + 4 * j.val)) (mm j)) ∧ U32At d (off a 24) tail ∧ U32At d (off a 28) b8 ∧
+      U32At d (off a 32) cap ∧ U32At d (off a 36) out ∧ ∀ j : Fin 2, U32At d (off a (40 + 4 * j.val)) (x j)
+
+/-- `isa::Program` at `a`: its instructions, `compiled.prog` (a `Vec<Op>`), at `0`. -/
+def ProgAt (d : DataMem) (a : BitVec 64) (prog : Array ProverAsm.Model.Witness.Tables.Op) : Prop :=
+  ∃ p, VecAt d a p prog.size ∧ ∀ i (h : i < prog.size), OpAt d (off p (48 * i)) prog[i]
+
+/-- `keccak::Blocks` at `a` (a `Vec<[u64; 25]>`, its buffer at `buf`): the lanes of each `KECCAK` step. -/
+def BlocksAt (d : DataMem) (a buf : BitVec 64) (blocks : Array KeccakState) : Prop :=
+  VecAt d a buf blocks.size ∧
+    ∀ x (h : x < blocks.size), ∀ l (hl : l < 25), ProverAsm.Runtime.WordAt d (off buf (200 * x + 8 * l)) 8
+      (blocks[x][l]).toNat
+
+/-! ## The arguments and the model -/
+
+/-- The build's arguments: the execution's memory image (its pages at `pages`, their `Vec`'s buffer `pagesBuf` of
+`pagesCap` entries), its unconstrained reads (none; their buffer `urBuf` of `urCap` entries), its trace, bytecode
+counts, `counts`, `cycles` and `mem_used`; the program's instructions; the steps' lanes (their buffer `blocksBuf`
+of `blocksCap` entries); the layout; and the bytes all of them are read from (`inputs`). -/
+structure BuildArgs where
+  mem : ProverAsm.Model.Witness.Columns.Memory
+  pages : Nat → BitVec 64
+  pagesBuf : BitVec 64
+  pagesCap : Nat
+  urBuf : BitVec 64
+  urCap : Nat
+  trace : ProverAsm.Model.Witness.Tables.Trace
+  bytecodeCount : Array Nat
+  counts : Nat
+  cycles : Nat
+  memUsed : Nat
+  prog : Array ProverAsm.Model.Witness.Tables.Op
+  blocks : Array KeccakState
+  blocksBuf : BitVec 64
+  blocksCap : Nat
+  layout : ProverAsm.Model.Layout.LayoutRs
+  inputs : BitVec 64 → Prop
+
+namespace BuildArgs
+
+variable (a : BuildArgs)
+
+/-- What `build` reads of the execution and the steps (`Columns.Run`). -/
+def run : ProverAsm.Model.Witness.Columns.Run :=
+  ⟨a.mem, a.memUsed, a.prog.size, a.counts, a.bytecodeCount, a.trace.keccak.size, a.blocks⟩
+
+/-- What `build` reads of the layout (`Columns.StackLayout`). -/
+def stackLayout : ProverAsm.Model.Witness.Columns.StackLayout :=
+  ⟨a.layout.placements, a.layout.shape.mu, a.layout.shape.nLanes, a.layout.taus.toList⟩
+
+/-- The heap blocks the fragment frees: the memory's pages and their `Vec`'s buffer, the unconstrained reads'
+buffer and the steps' buffer (a `Vec` of no capacity owns none). -/
+def taken : List (BitVec 64 × Nat) :=
+  (List.range a.mem.pages.size).map (fun p ↦ (a.pages p, 32 * 2 ^ 16)) ++
+    (if a.pagesCap = 0 then [] else [(a.pagesBuf, 8 * a.pagesCap)]) ++
+    (if a.urCap = 0 then [] else [(a.urBuf, 4 * a.urCap)]) ++
+    (if a.blocksCap = 0 then [] else [(a.blocksBuf, 200 * a.blocksCap)])
+
+end BuildArgs
+
+/-- The committed states of the steps `blocks` at `steps` instances, as `place` leaves them and the `KECCAK`
+table's fill reads them (`keccak_inputs`): slot `k` of instance `x` at `k·steps + x`. -/
+def keccakInputsOf (blocks : Array KeccakState) (steps : Nat) : Array K :=
+  Array.ofFn (n := qkeccakSlots * steps) fun i ↦
+    (ProverAsm.Model.Witness.Columns.stateSlotsAt blocks (i.val % steps)).toArray.getD (i.val / steps) 0
+
+/-- **The tables' columns**, `build`'s `fill` input: column `i` of table `t` as `tables::fill_table` writes it,
+the model's `TableKind.fill` of the table on `FillCtx::new(trace, mem, gpow, prog, keccak_inputs, 2^taus[t],
+padding)` into the windows `build` hands the table: the table's height for every column, but none (`&mut []`, which
+`FillCtx::runs` does not write) for the `KECCAK` input lanes, local columns `keccakIn` to `keccakOut - 1`, which
+`q_keccak`'s states carry (no placement of their own, no spare slot: `spare_local` skips them). As
+`Model.Witness.Tables.Check` checks it against the specification's columns. -/
+def tableFill (tr : ProverAsm.Model.Witness.Tables.Trace) (mem : ProverAsm.Model.Witness.Columns.Memory)
+    (gpow : Array K) (prog : Array ProverAsm.Model.Witness.Tables.Op) (inputs : Array K) (taus : List Nat)
+    (t i : Nat) : Array K :=
+  match ProverAsm.Model.Witness.Tables.tables[t]? with
+  | none => #[]
+  | some kind =>
+    let h := 2 ^ taus.getD t 0
+    let ctx : ProverAsm.Model.Witness.Tables.FillCtx :=
+      ⟨tr, fun c ↦ (mem.cell c).word, gpow, prog, inputs, h, kind.padding⟩
+    let out := Array.ofFn (n := kind.nCommittedColumns) fun c ↦
+      if kind = .keccak ∧ keccakIn ≤ c.val ∧ c.val < keccakOut then #[] else Array.replicate h 0
+    (kind.fill ctx out).getD i #[]
+
+/-- The tables' columns of the build's arguments. -/
+def BuildArgs.fill (a : BuildArgs) : Nat → Nat → Array K :=
+  let steps := 2 ^ a.layout.taus.toList.getD opKeccak 0
+  tableFill a.trace a.mem (ProverAsm.Model.Witness.Columns.gPowers a.run.span) a.prog
+    (keccakInputsOf a.blocks steps) a.layout.taus.toList
+
+/-! ## `keccak_gkr::witness::block_lanes_into` -/
+
+/-- `keccak_gkr::witness::block_lanes_into`. -/
+def blockLanesIntoLabel : Label := "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into"
+
+/-- The words `block_lanes_into` returns: `STATE_LANES · (ROUNDS / depth) · BLOCK`. -/
+def blockLanesWords (depth : Nat) : Nat := 25 * (24 / depth) * 512
+
+/-- `block_lanes_into(depth, &[], None)`'s entry state, as the pinned tier specializes it (the inputs constant-folded
+to none). It has two call sites: `write_committed`'s padding block (`block_lanes`, slot `None`, assembly line
+102124, in the build fragment, the slot at `1344(%rsp)`, in `prove_execution`'s frame) and `Witness::padding`
+(`Some(slot)`, line 41637); this contract states the first. With `S` bytes of stack: RSP `8` modulo `16`, the direction
+flag clear; the runtime at `σ`; the result's 24 bytes at RDI; `depth` in RSI, dividing `24`; the slot's
+`Option<Slot>` at RDX, 24 bytes mapped (the entry reads all three words, `.LBB207_5`), `None` (its tag word `0`); its constants, `linear`'s and the round constants at their
+labels (`TablesAt`: off the stack and not wrapping, as `ι` reads `RC[r - 1]` across the rounds while the stack is
+written), none of the runtime's. -/
+def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m : MachineData) :
+    Prop :=
+  RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rsi).toNat = depth ∧ 0 < depth ∧
+    depth ∣ 24 ∧ UsizeAt m.dmem (reg m .rdx) 0 ∧ Mapped m.dmem (reg m .rdx) 24 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 24)] ∧
+    TablesAt m S (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
+      ProverAsm.Statement.Keccak.keccakFTables) ∧
+    ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
+    ∀ r ∈ tableRegions (blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)],
+      ∀ i < r.2, ¬ σ.own (off r.1 i)
+
+/-- `block_lanes_into`'s return: at the result a `Vec<u64>` of `blockLanesWords depth` words in a fresh heap
+block, word `i` the model's padding block's committed lanes (`blockLanesInto` of no inputs, no slot: slot `s` of
+instance `j` at `512 s + j`); memory changed only in the result and the runtime's; every live block kept. -/
+def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
+    Prop :=
+  let col := (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col
+  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+    VecAt m'.dmem (reg m .rdi) ptr (blockLanesWords depth) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
+    Fresh S σ σ' m m' ptr (8 * cap) ∧
+    ∀ i < blockLanesWords depth, ProverAsm.Runtime.WordAt m'.dmem (off ptr (8 * i)) 8 (col i).toNat
+
+/-- **`block_lanes_into`'s contract.** -/
+def BlockLanesIntoSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ depth, SpecOrStop (Kraken.label! blockLanesIntoLabel) (BlockLanesIntoPre rt S σ depth)
+    (BlockLanesIntoPost rt S σ depth)
+
+/-! ## `g_powers`' trampoline -/
+
+/-- **`g_powers`' trampoline meets the pool's contract** with `S` bytes of stack, on every pool and job: the
+conclusion of lane B's `gPowersTrampoline_spec` (`ProverX64V3Clmul.Pool.GPowers.Trampoline`). -/
+def GPowersJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
+  ∀ T tbs data vt e v base n Ready, JobSpec rt S T tbs off (gPowersJob data vt n) cell (GPowersInv data e v base n)
+    (GPowersJ data e v base n) Ready (gPowersEff ProverX64V3Clmul.Pool.GPowers.gWord base n) Eq (fun _ ↦ [])
+
+/-! ## The fragment -/
+
+/-- Where the build's arguments and result are at the fragment's start: the program, the execution, the steps'
+`Blocks`, the `Layout`, the `Witness` it writes, the trace it leaves for `drop_glue::<Trace>`; the enclosing frame's slots it clobbers (`frame`); the registers
+and slots live at `stop` with their values (`regs`, `slots`); what it reads of the state before it beyond its
+arguments (`liveIn`); and the enclosing frame's size from RSP (`frameBytes`). `proveBuildLoc` is
+`prove_execution`'s. -/
+structure BuildLoc where
+  program : MachineData → BitVec 64
+  exec : MachineData → BitVec 64
+  blocks : MachineData → BitVec 64
+  layout : MachineData → BitVec 64
+  witness : MachineData → BitVec 64
+  trace : MachineData → BitVec 64
+  frame : MachineData → List (BitVec 64 × Nat)
+  regs : LiveRegs
+  slots : LiveSlots
+  liveIn : MachineData → Prop
+  frameBytes : Nat
+
+/-- The execution at `e` (`cpu::Execution`, 296 bytes, `Stages.ExecutionAt`'s offsets) holds the arguments: the
+memory image at `0`, no unconstrained read (a `Vec<u32>` at `32`, its buffer `urBuf`), the trace at `56`,
+`cycles` at `280`, `mem_used` at `288`. -/
+def ExecAt (d : DataMem) (e : BitVec 64) (a : BuildArgs) : Prop :=
+  CellsAt d e a.mem a.pages a.pagesBuf ∧ UsizeAt d e a.pagesCap ∧
+    UsizeAt d (off e 32) a.urCap ∧ UsizeAt d (off e 40) a.urBuf.toNat ∧ UsizeAt d (off e 48) 0 ∧
+    TraceAt d (off e 56) a.trace a.bytecodeCount a.counts ∧ UsizeAt d (off e 280) a.cycles ∧
+    UsizeAt d (off e 288) a.memUsed
+
+/-- The arguments hold in `d`: the execution, the program, the steps (their `Vec`'s capacity `blocksCap`), the
+layout. -/
+def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem) : Prop :=
+  ExecAt d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧ BlocksAt d (loc.blocks m) a.blocksBuf a.blocks ∧
+    UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
+
+/-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
+enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
+what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
+thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at `tb + dtpoff` clear; the
+live-ins; the arguments, determined by the bytes `inputs` (the same in any memory that agrees on them), which are
+none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, which the fragment copies out of the
+frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
+trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live, pairwise apart, off
+the stack, none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that
+at `stop` the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s
+`Regions` holds; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
+round constants, `keccakFTables`, off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the jobs it publishes and of the tables;
+no thread has panicked (`PanicFree`), the read-only data and the counter none of the runtime's or the pool's. -/
+def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+    (pool wp cell tb tlsIndex dtpoff : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
+    (m : MachineData) : Prop :=
+  let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables
+  let ro := tableRegions ts ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+    (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)]
+  let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + dtpoff, 1)]) m ∧
+    RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
+    Mapped m.dmem tlsIndex 16 ∧ ProverAsm.Runtime.WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (tb + dtpoff) 1 0 ∧
+    a.At loc m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) ∧
+    (∀ p, a.inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
+      (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
+      ¬ PoolMem pool wp T m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
+      ¬ InRange (tb + dtpoff) 1 p) ∧
+    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S (a.taken ++ tbs) ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] (a.taken ++ tbs) ∧ ScratchPre T sc (a.taken ++ tbs) ∧
+    TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
+    ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
+    VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧
+    PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro
+
+/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
+def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+
+/-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and
+each of their `36` output words' and `27` input words' buffers. -/
+def witnessBlocks (d : DataMem) (w : BitVec 64) : List (BitVec 64 × Nat) :=
+  let outs := (vecBlock d (off w 24) 24).1
+  let ins := (vecBlock d (off w 48) 24).1
+  [vecBlock d w 8, vecBlock d (off w 24) 24, vecBlock d (off w 48) 24] ++
+    (List.range keccakOutputWords).map (fun k ↦ vecBlock d (off outs (24 * k)) 8) ++
+    (List.range keccakInputWords).map (fun k ↦ vecBlock d (off ins (24 * k)) 8)
+
+/-- The build's result: the `Witness` at `loc.witness`, its buffers fresh heap blocks; for some chunk size of the
+memory image's dispatch, if the model's `build` of the run at the layout with the tables' columns of `tableFill`
+is a witness `w` (it is none where the Rust's `assert!`s fail, which panic, and where a slot is left unwritten),
+the `Witness` holds it (`Stages.WitnessAt`: `w`'s stack and words, the
+layout, `log_mem` the memory's log-size, the reduction's `n_log`, depth `KECCAK_DEPTH` and steps the `KECCAK`
+rows). RSP is as at the start, the
+direction flag clear, the live registers and slots hold their values; the runtime after the dispatches
+(`DispatchRt`, the blocks the fragment frees `taken`): its invariant, every live block but the scratches' lines and
+`taken` still live, the pool ready for the next dispatch with the scratches' new lines, and the runtime owning
+nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's
+slots and in the freed blocks; the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
+live, and the trace's 224 bytes and its blocks pairwise apart, off the stack, none of the runtime's (`Regions`),
+for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
+def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
+    (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
+  ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
+    ProverAsm.Runtime.WordAt m'.dmem (tb + dtpoff) 1 0 ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
+      InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
+    (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
+    TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+    (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
+    Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧
+    ∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
+      ProverAsm.Statement.WitnessAt (fun _ ↦ True) m'.dmem (loc.witness m) w.q.toList
+        (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList)) (fun d p ↦ LayoutAt d p a.layout)
+        a.mem.len.log2 (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth
+        a.trace.keccak.size
+
+/-- `core::ptr::drop_glue::<cpu::trace::Trace>`. -/
+def dropTraceLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace5TraceEBH_"
+
+/-- `drop_glue::<Trace>`'s entry state (RDI the trace), with `S` bytes of stack: the runtime at `σ`; a `Trace`
+there (`TraceAt`: each `Rows`' chunks within their buffer); its 224 bytes mapped; they and its heap blocks
+(`traceBlocks`) pairwise apart (so no block twice, and none holds the trace), off the stack, none of the runtime's
+(`Regions`); each block live, mapped and not wrapping; the direction flag clear. -/
+def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  RtPre rt S σ m ∧ m.df = false ∧ (∃ tr bc n, TraceAt m.dmem (reg m .rdi) tr bc n) ∧
+    Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
+    ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
+
+/-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
+memory changed only in them, the runtime's memory and the stack; the direction flag clear. -/
+def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  ∃ σ', RtPost rt S σ σ' (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false
+
+/-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
+`536(%rsp)`). -/
+def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+
+/-- **The build's contract**, as a fragment of `cpu::prove_execution` from `start` to `stop`, the dispatcher's
+`WORKER_ID` at `cell`, its block of thread-local storage at `tb` (`IN_TASK` at its `dtpoff`, the `tls_index` at
+`tlsIndex`) and `SCRATCH` at its `@DTPOFF` `off`: under the contracts of `g_powers`' trampoline (`Sj` bytes of
+stack), of `run`'s `lanes` closure and `linear` (`Sl`), and of `block_lanes_into` (`Sb`, its call taking `8`
+more). -/
+def BuildSpec [Host] (rt : Runtime) (S Sj Sl Sb : Nat) (cell tb tlsIndex dtpoff : BitVec 64) (off : Nat)
+    (start stop : Int64) (loc : BuildLoc) : Prop :=
+  Sb + 8 ≤ S → GPowersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec Sl →
+    ProverAsm.Statement.Keccak.LinearSpec → BlockLanesIntoSpec rt Sb →
+    ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
+      FragmentOrStop start stop (BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc loc a)
+        (BuildPost rt S σ T pool wp cell tb dtpoff sc loc a)
+
+/-- **`layout::build` and `drop(exec)` inlined into `cpu::prove_execution`**, from `.LBB325_19` (directive `118`,
+assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, line 102975), with the state
+`LayoutOfFragSpec`'s `Ok` exit leaves:
+
+- arguments: `program` in R12, `exec` at `192(%rsp)`, `keccak_blocks` in RBX, the `Layout` at `2432(%rsp)`;
+- result: the trace at `536(%rsp)` (the execution's, moved with it to `480`, line 102948); the `Witness` at `1824(%rsp)` (lines 102919 to 102937: `q` at `1824`, the words at `1848` and `1872`,
+  the layout moved to `1896`, `log_mem` at `2104`, the reduction at `2112`);
+- clobbered slots: the frame but `472(%rsp)` (`&public_input`, which the transcript reads later);
+- live at `stop`: RBP the program (line 102887, read at 103279); slots `136` `log_inv_rate` (R13, line 100364),
+  `224` the program (line 100367), `448` `mem_used` (line 102946), `920` the allocation bound `2^63 - 8` (line
+  100414, `proveCommitLoc`'s live-in), `1696` RBP, the program's `log2` (line 100363), `1816` the result (R14, line
+  100468), `2152` `cycles` (line 100469);
+- live-in: `112(%rsp)` the program's length (`proveLayoutOfLoc`'s `Ok` slot, read at line 100404);
+- the frame: `prove_execution`'s `2888` bytes. -/
+def proveBuildLoc : BuildLoc where
+  program m := reg m .r12
+  exec m := BitVec.ofNat 64 (frameWord m 192)
+  blocks m := reg m .rbx
+  layout m := frameAt m 2432
+  witness m := frameAt m 1824
+  trace m := frameAt m 536
+  frame m := [(0, 472), (480, 2408)].map fun r ↦ (frameAt m r.1, r.2)
+  regs := [(.rbp, fun m ↦ reg m .r12)]
+  slots m := [(frameAt m 136, 8, (reg m .r13).toNat), (frameAt m 224, 8, (reg m .r12).toNat),
+    (frameAt m 448, 8, wordOf m.dmem (off (BitVec.ofNat 64 (frameWord m 192)) 288) 8),
+    (frameAt m 920, 8, 2 ^ 63 - 8), (frameAt m 1696, 8, (reg m .rbp).toNat), (frameAt m 1816, 8, (reg m .r14).toNat),
+    (frameAt m 2152, 8, wordOf m.dmem (off (BitVec.ofNat 64 (frameWord m 192)) 280) 8)]
+  liveIn m := frameWord m 112 = wordOf m.dmem (off (reg m .r12) 16) 8
+  frameBytes := 2888
+
+end ProverAsm.Contract.Layout
+
+end

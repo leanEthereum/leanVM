@@ -39,8 +39,9 @@ false at the real call site. A table whose data is relocated (`.quad SYMBOL`) ca
 
 A config entry has `name`, an entry (`entry` a symbol, `entry_def` a Lean `Label` definition, or `entry_match` a unique
 suffix or substring), `tables` (list names), and optionally `rcat` (the contract states the round constants, `RcAt`,
-which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads and calls at these assembly lines, the
-closure of its callees whole), `labels` (Lean `Label` definitions the contract states other than in a list, such as a
+which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads and calls at these assembly lines, a
+`[first, last]` pair or a list of them for a fragment whose blocks are not contiguous, the closure of its callees
+whole), `labels` (Lean `Label` definitions the contract states other than in a list, such as a
 vtable's slot), `clean` (`--fail-on-missing` fails when it has a missing label or an alignment mismatch) and `note`. The
 config's `unstated` groups (`class`, `note`, `labels`) are the `str` and `reloc` labels the contracts read, address only and not
 as a panic's operand, and do not state yet: `--fail-on-missing` also fails when one is no longer such a label of any
@@ -331,11 +332,11 @@ class Asm:
         return hits[0]
 
     def closure(self, entry: str, fnptr: bool = False, stops: frozenset[str] = frozenset(),
-                lines: tuple[int, int] | None = None) -> tuple[list[str], set[str]]:
+                lines: list[tuple[int, int]] | None = None) -> tuple[list[str], set[str]]:
         """The functions reachable from `entry`, and the stop functions met (not entered). With `lines`, only the
-        calls of `entry` inside that range of assembly lines count."""
+        calls of `entry` inside those ranges of assembly lines count."""
         def inside(ls: list[int]) -> bool:
-            return lines is None or any(lines[0] <= l <= lines[1] for l in ls)
+            return lines is None or any(a <= l <= b for l in ls for a, b in lines)
 
         seen = {entry}
         met: set[str] = set()
@@ -356,12 +357,12 @@ class Asm:
         return sorted(seen, key=lambda s: self.line[s]), met
 
     def labels_of(self, funcs: list[str], entry: str | None = None,
-                  lines: tuple[int, int] | None = None) -> dict[str, dict]:
+                  lines: list[tuple[int, int]] | None = None) -> dict[str, dict]:
         """label -> kinds, the greatest alignment needed, mnemonics, readers; `entry`'s reads only inside `lines`."""
         out: dict[str, dict] = {}
         for f in funcs:
             for lab, (kinds, nd, mns, ls) in self.reads[f].items():
-                if f == entry and lines is not None and not any(lines[0] <= l <= lines[1] for l in ls):
+                if f == entry and lines is not None and not any(a <= l <= b for l in ls for a, b in lines):
                     continue
                 o = out.setdefault(lab, dict(kinds=set(), need=1, mns=set(), readers=[]))
                 o["kinds"] |= kinds
@@ -524,7 +525,10 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str]) ->
         entry = asm.resolve(c["entry_match"])
     else:
         entry = asm.resolve(lean.consts[c["entry_def"]])
-    frag = tuple(c["lines"]) if "lines" in c else None
+    frag = None
+    if "lines" in c:
+        ls = c["lines"]
+        frag = [tuple(r) for r in ls] if ls and isinstance(ls[0], list) else [tuple(ls)]
     fs, met = asm.closure(entry, fnptr, lean.stops(), frag)
     labs = asm.labels_of(fs, entry, frag)
     panics = lean.stop_entries()
@@ -555,7 +559,8 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str]) ->
     out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
            f"{len(met)} stop functions met"]
     if frag:
-        out.append(f"- fragment: the entry's reads and calls at assembly lines {frag[0]} to {frag[1]} only")
+        out.append("- fragment: the entry's reads and calls at assembly lines "
+                   f"{', '.join(f'{a} to {b}' for a, b in frag)} only")
     out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
                f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
                f"{''.join(f', `{n}`' for n in c.get('labels', []))} ({len(stated)} labels)")
