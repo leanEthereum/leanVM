@@ -527,6 +527,24 @@ def FillSame [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0
   d = d' ∨ FillRel kind y a d0 d ∧ FillRel kind y a d0 d' ∧
     ∀ q, InRegions (fillColRegions kind a) q → d.get? q = d'.get? q
 
+theorem fillSame_refl [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 : DataMem}
+    (d : DataMem) : FillSame kind y a d0 d d :=
+  .inl rfl
+
+theorem fillSame_symm [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d d' : DataMem}
+    (h : FillSame kind y a d0 d d') : FillSame kind y a d0 d' d := by
+  rcases h with rfl | ⟨h1, h2, hw⟩
+  · exact .inl rfl
+  · exact .inr ⟨h2, h1, fun q hq ↦ (hw q hq).symm⟩
+
+theorem fillSame_trans [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d d' d'' : DataMem}
+    (h : FillSame kind y a d0 d d') (h' : FillSame kind y a d0 d' d'') : FillSame kind y a d0 d d'' := by
+  rcases h with rfl | ⟨h1, h2, hw⟩
+  · exact h'
+  · rcases h' with rfl | ⟨-, h3, hw'⟩
+    · exact .inr ⟨h1, h2, hw⟩
+    · exact .inr ⟨h1, h3, fun q hq ↦ (hw q hq).trans (hw' q hq)⟩
+
 /-- **A fill's job's invariant** in the dispatch from `d0`: the environment (`FillEnvAt`); the context (`FillCtxAt`),
 determined by the bytes `reads`; one window per committed column, each empty or of the height; the read-only data
 and the round constants; `TABLES`' initializer's vtable; a memory of the dispatch from `d0` (`FillRel`: `TABLES` in
