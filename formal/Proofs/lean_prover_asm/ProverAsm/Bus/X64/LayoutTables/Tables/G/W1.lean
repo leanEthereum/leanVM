@@ -106,6 +106,12 @@ theorem gC9_writes : ((recsT ++ [(872, 24)]).all fun q => untouched wGC9.S0 0 q.
 /-- `malloc(16)` for the key's buffer. -/
 theorem gC5_regs : wGC5.S0.reg .rsp = some (.ptr 0 0) ∧ wGC5.S0.reg .rdi = some (.lit 16) := by decide +kernel
 
+/-- A leaf's writes of the words `ws`. -/
+def wroteAll (S : SState) (ws : List Write) : Bool := ws.all fun w => wrote S w.r w.off w.v
+
+/-- `Flushes::default()`: the leaf from `gC5` writes its six words at the frame's 280. -/
+theorem gC5_fl : wroteAll wGC5.S0 flW = true := by decide +kernel
+
 /-- **`malloc(16)`**, from `gC5` to `gM1`. -/
 theorem gC5_call : callOk2 [] [(.rax, 48)] [] gC5 gM1 10 wGC5.S0 [(0, 0, 2064)] [] [] = true := by decide +kernel
 
@@ -114,6 +120,8 @@ theorem gC5_writes : ((recsT ++ [(872, 24)]).all fun q => untouched wGC5.S0 0 q.
 
 /-- **A block**, from `gM1` to `gB1`: region 10. -/
 theorem gM1_edge : edgeOk2 [] gM1 gB1 10 wGM1.S1 [] = true := by decide +kernel
+
+theorem gM1_within : writesWithin wGM1.S1 [] = true := by decide +kernel
 
 /-- The key's columns, sorted: `min(v_pc, b)` and `max(v_pc, b)` as the code's `cmov`s compute them. -/
 def minS : Sym := .ite (.cmp .ult .W64 (.var 37) (.var 39)) (.var 37) (.var 39)
@@ -135,6 +143,8 @@ theorem gB1_writes : ((recsT ++ [(872, 24), (280, 48)]).all fun q => untouched w
 
 /-- **A block**, from `gM2` to `gB2`: region 11. -/
 theorem gM2_edge : edgeOk2 [] gM2 gB2 11 wGM2.S1 [] = true := by decide +kernel
+
+theorem gM2_within : writesWithin wGM2.S1 [] = true := by decide +kernel
 
 /-- `prod(b, pc, 1)`'s arguments: RDI the frame's 408, RSI `b`, RDX `pc`, RCX `1`. -/
 theorem gB2_regs : wGB2.S0.reg .rsp = some (.ptr 0 0) ∧ wGB2.S0.reg .rdi = some (.ptr 0 408) ∧
