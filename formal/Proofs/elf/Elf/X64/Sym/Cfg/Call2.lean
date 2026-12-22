@@ -8,8 +8,8 @@ public import Elf.X64.Sym.Cfg.At2
 `At2.call`: a call leaf, the callee's contract, then the cut after it. The check `callOk2` covers the registers (a
 result's ghost, a callee-saved register, RSP, a new region's base in a result register), the words (kept outside the
 callee's ranges `clim`, or copied into a new region from one of `A`'s, `cp`), the frame (every range of `A`, of the leaf
-and of the callee covered by `B`'s dirty ranges, or in a region `drop` that the callee frees, born in the function),
-and `B`'s new regions dirty whole. What the callee did is `CallEff`, from its contract: its footprint `Rc` (memory it
+and of the callee in `B`'s dirty ranges, its heap part, the outer memory or where the entry had no data memory:
+the proof's `hcov`), and `B`'s new regions dirty whole and writable. What the callee did is `CallEff`, from its contract: its footprint `Rc` (memory it
 may change besides `clim` and the new regions) lies in the function's outer memory or where the entry had no data
 memory, and is apart from the function's regions; a new region from an allocator is `fresh2_alloc`.
 
@@ -23,10 +23,6 @@ namespace NativeRustcX64.Sym.Cfg
 /-- An address in `B`'s regions from `p` on. -/
 def NewIn (B : Cut2) (g' : Nat → BitVec 64) (p : Nat) (a : BitVec 64) : Prop :=
   ∃ r b n, p ≤ r ∧ (B.regions g')[r]? = some (b, n) ∧ b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n
-
-/-- An address in one of `env`'s regions `drop`. -/
-def InDrop (env : Env) (drop : List Nat) (a : BitVec 64) : Prop :=
-  ∃ r ∈ drop, ∃ b n, env.regions[r]? = some (b, n) ∧ b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n
 
 /-- The ghosts a call's results give: registers `res`, words `resM` `(r, off, j)` of `A`'s region `r`. -/
 def exOf (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat)) : List Nat := res.map (·.2) ++ resM.map (·.2.2)
@@ -84,21 +80,21 @@ def newDirty (B : Cut2) (p : Nat) : Bool :=
   (List.range B.rs.length).all fun r => decide (r < p) ||
     B.dirty.any fun q => q.1 == r && q.2.1 == 0 && decide (sizeAt B.toCut r ≤ q.2.2)
 
-/-- A call leaf's edge to `B` under `σ`: results `res` and `resM`, the callee's ranges `clim`, its freed
-regions `drop`, copies `cp`. -/
+/-- `B`'s regions from `p` on are not read-only. -/
+def newRw (B : Cut2) (p : Nat) : Bool :=
+  (List.range B.rs.length).all fun r => decide (r < p) || !B.ro.contains r
+
+/-- A call leaf's edge to `B` under `σ`: results `res` and `resM`, the callee's ranges `clim`,
+copies `cp`. -/
 def callOk2 (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (resM : List (Nat × Nat × Nat))
-    (A B : Cut2) (p : Nat) (S : SState) (lim clim : List (Nat × Nat × Nat)) (drop : List Nat)
+    (A B : Cut2) (p : Nat) (S : SState) (lim clim : List (Nat × Nat × Nat))
     (cp : List (Nat × Nat × Nat)) : Bool :=
   let ex := exOf res resM
   σ.all (fun q => decide (18 ≤ q.1)) && ex.all (fun j => decide (18 ≤ j)) &&
     B.regs.all (cregOk2 σ res ex A.toCut B.toCut S) && B.vregs.isEmpty &&
     B.words.all (cwordOk2 σ res resM A.toCut B.toCut S clim cp p) &&
-    inherits σ ex A.toCut B.toCut p && writesWithin S lim &&
-    (A.dirty ++ lim ++ clim).all (fun q => covered σ ex A B q ||
-      (drop.contains q.1 && decide (q.2.2 ≤ sizeAt A.toCut q.1))) &&
-    drop.all (fun r => A.born.contains r &&
-      (List.range p).all fun r2 => rmap σ ex A.toCut B.toCut r2 != some r) &&
-    bornOk σ ex A B p && labelsOk σ ex A B && newDirty B p
+    inherits σ ex A.toCut B.toCut p && roOk σ ex A.toCut B.toCut p && writesWithin S lim &&
+    bornOk σ ex A B p && labelsOk σ ex A B && newDirty B p && newRw B p
 
 /-- The ghosts after a call. -/
 def gC [Kraken.Labels] (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
@@ -148,47 +144,42 @@ theorem common_of_not_apart {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 
   · exact ⟨b2, ⟨hle, by omega⟩, Nat.le_refl _, by omega⟩
   · exact ⟨b, ⟨Nat.le_refl _, by omega⟩, hle, by omega⟩
 
-/-- A byte in two of a well-formed environment's regions: the same region. -/
-theorem same_region {env : Env} (hwf : env.WF) {r1 r2 : Nat} {b1 b2 a : BitVec 64} {n1 n2 : Nat}
-    (h1 : env.regions[r1]? = some (b1, n1)) (h2 : env.regions[r2]? = some (b2, n2))
-    (ha1 : b1.toNat ≤ a.toNat ∧ a.toNat < b1.toNat + n1) (ha2 : b2.toNat ≤ a.toNat ∧ a.toNat < b2.toNat + n2) :
-    r1 = r2 := by
-  by_cases hne : r1 = r2
-  · exact hne
-  · have := hwf.disjoint r1 r2 b1 b2 n1 n2 hne h1 h2
-    omega
-
 /-! ## The call rule -/
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {A B : Cut2}
-  {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
+variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+  {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
-theorem not_inDrop (hA : At2 k m0 fsz Out A P g st) {drop : List Nat} {r' : Nat} (hr : r' ∉ drop) {b : BitVec 64}
-    {nA : Nat} (hb : (A.regions g)[r']? = some (b, nA)) {a : BitVec 64} (ha : b.toNat ≤ a.toNat)
-    (ha2 : a.toNat < b.toNat + nA) : ¬InDrop (A.envAt k g st.data) drop a := by
-  rintro ⟨r, hrd, b2, n2, h2, h3, h4⟩
-  have := same_region hA.wf hb h2 ⟨ha, ha2⟩ ⟨h3, h4⟩
-  subst this
-  exact hr hrd
+omit [Host] in
+/-- The ghosts outside the results are `σ`'s. -/
+theorem gC_gok [Kraken.Labels] (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
+    (resM : List (Nat × Nat × Nat)) (env : Env) (d2 : MachineData) :
+    GOk σ (exOf res resM) env (gC σ res resM env d2) := fun j hj => by
+  have hnone : res.find? (fun q => q.2 == j) = none ∧ resM.find? (fun q => q.2.2 == j) = none := by
+    simp only [exOf, List.contains_eq_mem, decide_eq_false_iff_not, List.mem_append,
+      List.mem_map, not_or, not_exists, not_and] at hj
+    exact ⟨List.find?_eq_none.mpr fun q hq he => hj.1 q hq (by simpa using he),
+      List.find?_eq_none.mpr fun q hq he => hj.2 q hq (by simpa using he)⟩
+  unfold gC
+  rw [hnone.1, hnone.2]
 
-/-- A dropped byte is outer memory or was not data memory at the entry. -/
-theorem inDrop_born (hA : At2 k m0 fsz Out A P g st) {drop : List Nat} (hd : drop.all (A.born.contains ·) = true)
-    {a : BitVec 64} (ha : InDrop (A.envAt k g st.data) drop a) :
-    Out a ∨ m0.dmem.get? a = none := by
-  obtain ⟨r, hr, b, n, hb, h1, h2⟩ := ha
-  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  exact hA.born r (by simpa using List.all_eq_true.mp hd r hr) b n hb i hi
+omit [Host] in
+theorem regions_lt {B : Cut} {g' : Nat → BitVec 64} {r : Nat} {x : BitVec 64 × Nat}
+    (h : (B.regions g')[r]? = some x) : r < B.rs.length :=
+  Classical.byContradiction fun hc => by
+    rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at h
+    cases h
 
-/-- **A call leaf**: the callee's contract, then `B` under `σ` and the results `res` and `resM`. -/
-theorem At2.call (hA : At2 k m0 fsz Out A P g st) {st1 : MachineState}
-    (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
-    (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
-    {resM : List (Nat × Nat × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
-    {drop : List Nat} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
-    (hok : callOk2 σ res resM A B p S lim clim drop cp = true)
+/-- **After a call's return**: a state `st2` that the callee's contract relates to `st1`, at the
+return address with RSP 8 above, is at `B` under `σ` and the results `res` and `resM`. -/
+theorem At2.call_result (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop} (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    {st2 : MachineState} (hpc2 : st2.pc = Host.addrOf (k + i))
+    (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hq : Qc st1.data st2.data)
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
       CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
@@ -204,41 +195,28 @@ theorem At2.call (hA : At2 k m0 fsz Out A P g st) {st1 : MachineState}
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
           q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
-      (fun st2 => At2 k m0 fsz Out B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2)
-      st1 := by
+    At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 := by
   simp only [callOk2, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hlim⟩, hcov⟩, hdrop⟩, hbo⟩, hlo⟩, hnd⟩ := hok
-  refine call_leaf hpc hspec hPc fun st2 hpc2 hsp2 hq => .done _ ?_
-  obtain ⟨he, hcp, hfr, hal, hbd, hP⟩ := hB st2 hq
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hro⟩, hlim⟩, hbo⟩, hlo⟩, hnd⟩, hnr⟩ := hok
+  obtain ⟨he, hcp, hfr, hal, hbd, hcov, hP⟩ := hB st2 hq
   let E := A.envAt k g st.data
   let ex := exOf res resM
   let g' := gC σ res resM E st2.data
-  have hnone : ∀ j, ex.contains j = false → res.find? (fun q => q.2 == j) = none ∧
-      resM.find? (fun q => q.2.2 == j) = none := by
-    intro j hj
-    simp only [ex, exOf, List.contains_eq_mem, decide_eq_false_iff_not, List.mem_append,
-      List.mem_map, not_or, not_exists, not_and] at hj
-    refine ⟨List.find?_eq_none.mpr fun q hq he => hj.1 q hq (by simpa using he),
-      List.find?_eq_none.mpr fun q hq he => hj.2 q hq (by simpa using he)⟩
-  have hv : GOk σ ex E g' := fun j hj => by
-    show gC σ res resM E st2.data j = _
-    unfold gC
-    rw [(hnone j hj).1, (hnone j hj).2]
-  have hk1 := hm.kept hA.wf
-  have hdrop' : ∀ r ∈ drop, A.born.contains r = true ∧
-      ∀ r2 < p, rmap σ ex A.toCut B.toCut r2 ≠ some r :=
-    fun r hr => by
-      have h := List.all_eq_true.mp hdrop r hr
-      simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range, bne_iff_ne, ne_eq] at h
-      exact ⟨h.1, h.2⟩
-  have hdb : drop.all (A.born.contains ·) = true :=
-    List.all_eq_true.mpr fun r hr => (hdrop' r hr).1
+  have hv : GOk σ ex E g' := gC_gok σ res resM E st2.data
+  have hk1 := hm.kept_ro hA.wf
+  have hnrw : ∀ r, p ≤ r → r < B.rs.length → r ∉ B.ro := fun r hr hlt hc => by
+    have := List.all_eq_true.mp hnr r (List.mem_range.mpr hlt)
+    simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not] at this
+    exact this.elim (fun h => by omega) fun h => h hc
   -- a byte of a region of `A` stays data memory
   have hmapA : ∀ r' b nA, (A.regions g)[r']? = some (b, nA) → Mapped st2.data.dmem b nA :=
     fun r' b nA hb i hi => he.kept _ (hk1 _ (hA.wf.mapped r' b nA hb i hi))
-  have hwf2 : (B.envAt k g' st2.data).WF := wf_inherit2 hv hA.wf hinh
+  have hwf2 : (B.envAt k g' st2.data).WFRo := wf_inherit2 hv hA.wf hinh hro
     (fun r' b nA hb => .inr (hmapA r' b nA hb)) hfr
   have hkept : Kept m0.dmem st2.data.dmem := fun a ha => he.kept a (hk1 a (hA.kept a ha))
   refine ⟨by rw [hi]; exact hpc2, hA.fixed.of_low fun j hj => ?_, hwf2,
@@ -312,6 +290,7 @@ theorem At2.call (hA : At2 k m0 fsz Out A P g st) {st1 : MachineState}
           obtain ⟨rfl, -⟩ := hA3
           rw [hB, sizeAt_of hB]
         have hap := (hfr r2 hp2 b2 n2 hb2).2.2.1 w.r b (sizeAt B.toCut w.r) (by omega) hbB
+          (.inl (hnrw r2 hp2 (regions_lt hb2)))
         have hval := toNat_add_ofNat b (w.off + j) (by omega)
         unfold Apart at hap
         omega
@@ -401,30 +380,96 @@ theorem At2.call (hA : At2 k m0 fsz Out A P g st) {st1 : MachineState}
       obtain ⟨q, hq, ⟨rfl, hq0⟩, hqs⟩ := h
       rw [sizeAt_of hb] at hqs
       exact ⟨q, hq, b, n, hb, by omega, by omega⟩
-    by_cases hX : InLim E (A.dirty ++ lim ++ clim) a
-    · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hX
-      have hc := List.all_eq_true.mp hcov q hq
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hc
-      rcases hc with hc | ⟨hcd, hcs⟩
-      · exact absurd (.inl (covered_spec hv hc ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩))
-          ha
-      · have hsq := sizeAt_of (c := A.toCut) hb
-        have hd : InDrop E drop a := ⟨q.1, by simpa using hcd, b, sz, hb, by omega, by omega⟩
-        exact absurd (.inr (by
-          rcases inDrop_born hA hdb hd with h | h
-          · exact .inl h
-          · exact .inr (by unfold Unm; rw [h]; rfl))) ha
-    · have hX' : ¬(InLim E A.dirty a ∨ InLim E lim a ∨ InLim E clim a) := fun h => hX (by
+    by_cases hX : InLim E (A.dirty ++ lim ++ clim) a ∨ H g a
+    · exfalso
+      rcases hcov a hX with h | h | h | h
+      · exact ha (.inl h)
+      · exact ha (.inr (.inl h))
+      · exact ha (.inr (.inr (.inl h)))
+      · exact ha (.inr (.inr (.inr h)))
+    · have hX' : ¬(InLim E A.dirty a ∨ InLim E lim a ∨ InLim E clim a ∨ H g a) := fun h => hX (by
         rw [inLim_append, inLim_append]
-        rcases h with h | h | h
-        · exact .inl (.inl h)
+        rcases h with h | h | h | h
+        · exact .inl (.inl (.inl h))
+        · exact .inl (.inl (.inr h))
         · exact .inl (.inr h)
         · exact .inr h)
-      have hRc : ¬Rc a := fun h => ha (.inr (he.rc a h))
-      exact (he.frame a fun h => h.elim (fun h => hX' (.inr (.inr h)))
+      have hRc : ¬Rc a := fun h => ha (.inr (.inr (he.rc a h)))
+      exact (he.frame a fun h => h.elim (fun h => hX' (.inr (.inr (.inl h))))
         fun h => h.elim hRc fun h => ha (.inl (hnB a h))).trans
         ((hf2 a fun h => hX' (.inr (.inl h))).trans
-        (hf1 a fun h => h.elim (fun h => hX' (.inl h)) fun h => ha (.inr h)))
+        (hf1 a fun h => h.elim (fun h => hX' (.inl h)) fun h => h.elim
+          (fun h => hX' (.inr (.inr (.inr h)))) fun h => ha (.inr (.inr h))))
+
+
+/-- **A call leaf**: the callee's contract, then `B` under `σ` and the results `res` and `resM`. -/
+theorem At2.call (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop}
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
+    (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
+        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
+          BitVec.ofNat 64 j) =
+        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
+          q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
+  call_leaf hpc hspec hPc fun _ hpc2 hsp2 hq =>
+    .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
+
+/-- **A call leaf, the callee's run may stop**: its contract is `Qc` on a return or `Stp` (a stop
+entry, a panic or an abort), and the proof is then at `Stp` instead of at `B`. -/
+theorem At2.callS {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    {Qc : MachineData → MachineData → Prop}
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
+    (hi : B.i = i) {σ : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} {cp : List (Nat × Nat × Nat)} {Rc : BitVec 64 → Prop}
+    (hok : callOk2 σ res resM A B p S lim clim cp = true)
+    (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
+      CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+        Rc st1.data st2.data ∧
+      (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
+        ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
+          BitVec.ofNat 64 j) =
+        st1.data.dmem.get? ((A.envAt k g st.data).base c.2.1 + BitVec.ofNat 64 j)) ∧
+      Fresh2 m0 st2.data Out B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat <
+          q.2) ∧
+      (∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a ∨ H g a →
+        InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+          H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 :=
+  call_leafS hpc hspec hPc (fun _ hpc2 hsp2 hq =>
+    .done _ (.inl (At2.call_result hA hm hi hok hpc2 hsp2 hq hB))) fun _ h => .done _ (.inr h)
 
 end
 
@@ -437,7 +482,8 @@ theorem fresh2_new {m0 d2 : MachineData} {Out : BitVec 64 → Prop} {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born)
     {b : BitVec 64} {n : Nat} (hb : (B.regions g')[p]? = some (b, n))
     (hmap : Mapped d2.dmem b n) (hnw : NoWrap b n)
-    (happ : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2)
+    (happ : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) → (p ∉ B.ro ∨ r2 ∉ B.ro) →
+      Apart b n b2 n2)
     (hnone : ∀ i < n, Out (b + BitVec.ofNat 64 i) ∨ m0.dmem.get? (b + BitVec.ofNat 64 i) = none) :
     Fresh2 m0 d2 Out B g' p := by
   intro r hr b' n' hb'

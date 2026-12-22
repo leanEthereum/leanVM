@@ -6,7 +6,7 @@ public import Elf.X64.Sym.Sound.VecOps
 /-!
 # BMI instructions are sound
 
-`OpOk` for `SHLX`, `SHRX`, `SARX`, `RORX`, `ANDN` and `MULX`: the symbolic step's operands, values
+`OpOk` for `SHLX`, `SHRX`, `SARX`, `RORX`, `ANDN`, `MULX`, `POPCNT` and `LZCNT`: the symbolic step's operands, values
 and flags are Kraken's, whatever Kraken chooses for the flags it leaves undefined. Ported from
 Tom Wambsgans's pull request 909.
 -/
@@ -121,6 +121,30 @@ theorem ok_mulx (hi lo : Reg w) (src : RegOrMem w) : OpOk env (.mulx hi lo src) 
     rw [eval_mkBin, hm.getR hb]
     rfl
   exact done_fall ((hm.setR hS₁ h₁).setR hS₂ h₂)
+
+theorem ok_popcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.popcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .popcnt dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .popcnt w a).eval env = ext w (low w (a.eval env)).cpop := by rw [eval_mkUn]; rfl
+  exact done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨false, false, false, low w (a.eval env) == 0, false, false⟩)).setR hS hv)
+
+theorem ok_lzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.lzcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .clz dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .clz w a).eval env = ext w (low w (a.eval env)).clz := by rw [eval_mkUn]; rfl
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).clz == 0, st.sf, st.of⟩)).setR hS hv)
 
 end
 

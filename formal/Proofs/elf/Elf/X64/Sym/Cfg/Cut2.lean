@@ -38,7 +38,7 @@ structure Cut2 extends Cut where
 /-- The cut's symbolic state, its label regions placed. -/
 def Cut2.S (c : Cut2) : SState :=
   { init (c.rs.map (·.2)) c.regs c.labels c.bounds c.aliases with
-    known := c.words, vregs := c.vregs }
+    known := c.words, vregs := c.vregs, roRegions := c.ro }
 
 /-- The bytes of `m0` that are not data memory. -/
 def Unm (m0 : MachineData) (a : BitVec 64) : Prop := (m0.dmem.get? a).isNone
@@ -55,7 +55,7 @@ theorem Cut2.match_of [Kraken.Labels] {c : Cut2} {g : Nat → BitVec 64} {d : Ma
     (hv : ∀ p ∈ c.vregs, VecOk (c.env g d ret) p.2 (d.zmms.get512 p.1))
     (hb : ∀ p ∈ c.bounds, (p.1.eval (c.env g d ret)).toNat < p.2) :
     Match (c.env g d ret) c.S d :=
-  { match_ofMachine (regionsOk_map c.rs g) (allOf_of_forall hr) (allOf_of_forall hl)
+  { match_ofMachine_ro (ro := c.ro) (regionsOk_map c.rs g) (allOf_of_forall hr) (allOf_of_forall hl)
       (allOf_of_forall hb) (allOf_of_forall ha) with
     known := hk
     vregs := fun r ls h => hv (r, ls) (vlookup_mem h) }
@@ -87,23 +87,24 @@ def labelsOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) : Bool :=
     | none => false
 
 /-- A walk's leaf `S` at `B` under `σ`: registers, vector registers, words, inherited regions, the
-frame. -/
+writes' ranges `lim`, the born and label regions. (That the frame grows to `B`'s is `covered_cov`'s
+or the proof's: `At2.next`'s `hcov`.) -/
 def edgeOk2 (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState)
     (lim : List (Nat × Nat × Nat)) : Bool :=
   σ.all (fun q => decide (18 ≤ q.1)) && B.regs.all (regOk σ [] A.toCut B.toCut S) &&
     B.vregs.all (vregOk σ [] A.toCut B.toCut S) &&
     B.words.all (wordOk σ [] A.toCut B.toCut S) && inherits σ [] A.toCut B.toCut p &&
-    writesWithin S lim && (A.dirty ++ lim).all (covered σ [] A B) && bornOk σ [] A B p &&
-    labelsOk σ [] A B
+    roOk σ [] A.toCut B.toCut p && writesWithin S lim && bornOk σ [] A B p && labelsOk σ [] A B
 
 /-- `B`'s regions from `p` on, new at the edge: data memory now, not wrapping, apart from `B`'s
-others; a region that is not born apart from the outer memory, a born one outer memory or not data
+others unless both are read-only; a region that is not born apart from the outer memory, a born one outer memory or not data
 memory at the entry. -/
 def Fresh2 (m0 d : MachineData) (Out : BitVec 64 → Prop) (B : Cut2) (g' : Nat → BitVec 64)
     (p : Nat) : Prop :=
   ∀ r, p ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) →
     Mapped d.dmem b n ∧ NoWrap b n ∧
-    (∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2) ∧
+    (∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) →
+      Apart b n b2 n2) ∧
     (r ∉ B.born → ∀ i < n, ¬Out (b + BitVec.ofNat 64 i)) ∧
     (r ∈ B.born → ∀ i < n, Out (b + BitVec.ofNat 64 i) ∨ m0.dmem.get? (b + BitVec.ofNat 64 i) = none)
 
@@ -169,14 +170,15 @@ theorem inherited (hv : GOk σ ex (A.env g d ret) g') {p : Nat}
   exact ⟨r', nA, hr', hA, hs⟩
 
 /-- **`B`'s environment is well formed** when its inherited regions are data memory in `d'`. -/
-theorem wf_inherit2 (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WF)
+theorem wf_inherit2 (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WFRo)
     {m0 : MachineData} {Out : BitVec 64 → Prop} {p : Nat}
-    (hinh : inherits σ ex A.toCut B.toCut p = true)
+    (hinh : inherits σ ex A.toCut B.toCut p = true) (hro : roOk σ ex A.toCut B.toCut p = true)
     (hmap : ∀ r' b nA, (A.regions g)[r']? = some (b, nA) →
       (∀ r < p, rmap σ ex A.toCut B.toCut r ≠ some r') ∨ Mapped d'.dmem b nA)
-    (hf : Fresh2 m0 d' Out B g' p) : (B.env g' d' ret').WF := by
+    (hf : Fresh2 m0 d' Out B g' p) : (B.env g' d' ret').WFRo := by
   obtain ⟨-, h2⟩ := inherits_spec hinh
-  refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_, fun r1 r2 b1 b2 n1 n2 hne hb1 hb2 => ?_⟩
+  refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_,
+    fun r r' b b' n n' hr hne hb hb' => ?_⟩
   · by_cases hr : r < p
     · obtain ⟨r', nA, -, hA, hs⟩ := inherited hv hinh hr hb
       have := hwf.noWrap r' b nA hA
@@ -188,17 +190,18 @@ theorem wf_inherit2 (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).W
       · exact absurd hm (h r hr)
       · exact h i (by omega)
     · exact (hf r (by omega) b n hb).1 i hi
-  · by_cases hr1 : r1 < p
-    · by_cases hr2 : r2 < p
-      · obtain ⟨r1', nA1, hm1, hA1, hs1⟩ := inherited hv hinh hr1 hb1
-        obtain ⟨r2', nA2, hm2, hA2, hs2⟩ := inherited hv hinh hr2 hb2
-        have hne' : r1' ≠ r2' := fun he => h2 r1 hr1 r2 hr2 hne (by rw [hm1, hm2, he])
-        have := hwf.disjoint r1' r2' b1 b2 nA1 nA2 hne' hA1 hA2
+  · have hr : r ∉ B.ro := hr
+    by_cases hr1 : r < p
+    · by_cases hr2 : r' < p
+      · obtain ⟨r1', nA1, hm1, hA1, hs1⟩ := inherited hv hinh hr1 hb
+        obtain ⟨r2', nA2, hm2, hA2, hs2⟩ := inherited hv hinh hr2 hb'
+        have hne' : r1' ≠ r2' := fun he => h2 r hr1 r' hr2 hne (by rw [hm1, hm2, he])
+        have := hwf.disjointOf r1' r2' b b' nA1 nA2 (roOk_spec hro hr1 hm1 hr) hne' hA1 hA2
         omega
-      · have := (hf r2 (by omega) b2 n2 hb2).2.2.1 r1 b1 n1 hne hb1
+      · have := (hf r' (by omega) b' n' hb').2.2.1 r b n hne hb (.inr hr)
         unfold Apart at this
         omega
-    · exact (hf r1 (by omega) b1 n1 hb1).2.2.1 r2 b2 n2 (Ne.symm hne) hb2
+    · exact (hf r (by omega) b n hb).2.2.1 r' b' n' (Ne.symm hne) hb' (.inl hr)
 
 /-- `B`'s regions that are not born are apart from the outer memory. -/
 theorem outer_inherit (hv : GOk σ ex (A.env g d ret) g') {Out : BitVec 64 → Prop}
@@ -254,6 +257,14 @@ theorem labels_inherit (hv : GOk σ ex (A.env g d ret) g')
     rw [Env.base_eq (env := B.env g' d' ret') hB, ← Env.base_eq (env := A.env g d ret) hA]
     exact hl q.1 r' (beq_iff_eq.mp h1)
   · cases h1
+
+/-- **The frame grows**, when each range of `l` is covered by `B`'s dirty ranges and the heap part by
+the heap part. -/
+theorem covered_cov (hv : GOk σ ex (A.env g d ret) g') {l : List (Nat × Nat × Nat)}
+    (h : l.all (covered σ ex A B) = true) {H H' : BitVec 64 → Prop}
+    (hH : ∀ a, H a → H' a) :
+    ∀ a, InLim (A.env g d ret) l a ∨ H a → InLim (B.env g' d' ret') B.dirty a ∨ H' a :=
+  fun _ ha => ha.elim (fun ha => .inl (covered_all hv h ha)) fun ha => .inr (hH _ ha)
 
 end
 
