@@ -70,7 +70,7 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
       (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratch m S q ∧ ¬ InRange (addrOf poolLabel) 16 q) :
     TlsScratch σ' T (fun i ↦ if i = 0 then tb else tbs i) off
       (fun i ↦ if i = 0 then line0 else scratchEmpty) m'.dmem := by
-  obtain ⟨⟨_, hk⟩, -, -, hso, -⟩ := hpost
+  obtain ⟨⟨_, hk⟩, -, -, hso, hown', -⟩ := hpost
   -- A byte of the dispatcher's scratch is in no worker's cell.
   have h0w : ∀ j, 0 < j → j < T → ∀ q, InScratch (scratchCell tb off) line0 q →
       ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q := fun j hj hjT q hq hc ↦ by
@@ -85,7 +85,7 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
   · subst hi0
     simp only [↓reduceIte]
     refine ⟨hs.of_sameOutside hk hso fun k hk' hm ↦ ?_, fun h ↦ hkl _ (hl h),
-      fun j hj hij q hq ↦ ?_⟩
+      fun j hj hij q hq ↦ ?_, fun q hq h ↦ ?_⟩
     · unfold scratchCellBytes at hk'
       obtain ⟨-, hown, hsc, hpl⟩ := hapart (scratchCell tb off + BitVec.ofNat 64 k)
         (.inl (by unfold InRange scratchCellBytes; bv_omega))
@@ -101,9 +101,17 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
       rcases h with h | h
       · exact h0w j (Nat.pos_of_ne_zero (Ne.symm hij)) hj q hq h
       · exact not_inScratch_empty_lines h
+    · obtain ⟨hm, hown, -, hpl⟩ := hapart q (.inl hq)
+      rcases hown' q h with h | h | h
+      · exact hown h
+      · simp only [Option.isNone_iff_eq_none] at h
+        rw [h] at hm
+        cases hm
+      · exact hpl h
   · simp only [hi0, ↓reduceIte]
     have hpos : 0 < i := Nat.pos_of_ne_zero hi0
-    refine ⟨(hw i hpos hi).1, fun h ↦ absurd h (by simp [scratchEmpty]), fun j hj hij q hq ↦ ?_⟩
+    refine ⟨(hw i hpos hi).1, fun h ↦ absurd h (by simp [scratchEmpty]), fun j hj hij q hq ↦ ?_,
+      fun q hq ↦ ((hw i hpos hi).2 q hq).2.1⟩
     have hq' : InRange (scratchCell (tbs i) off) scratchCellBytes q :=
       Or.resolve_right hq not_inScratch_empty_lines
     by_cases hj0 : j = 0
