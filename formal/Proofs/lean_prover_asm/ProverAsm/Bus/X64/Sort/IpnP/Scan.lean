@@ -25,14 +25,6 @@ def scanCut : Bool → Cut2
   | true => dn
   | false => up
 
-theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-  · rintro rfl; rfl
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 

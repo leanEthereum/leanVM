@@ -123,25 +123,6 @@ theorem and_m8 (a : Nat) (h : a < 2 ^ 64) : a &&& (2 ^ 64 - 8) = 8 * (a / 8) := 
 section
 variable [Kraken.Labels] {E : Env}
 
-theorem ev_ult (a b : Sym) :
-    (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by
-  show CmpOp.apply .ult .W64 (a.eval E) (b.eval E) = _
-  simp only [CmpOp.apply, low_W64, BitVec.ult]
-
-theorem ev_eq (a b : Sym) : (SBool.cmp .eq .W64 a b).eval E = decide (a.eval E = b.eval E) := by
-  show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _
-  simp only [CmpOp.apply, low_W64]
-  by_cases h : a.eval E = b.eval E <;> simp [h]
-
-@[simp] theorem ev_not (b : SBool) : (SBool.not b).eval E = !b.eval E := rfl
-@[simp] theorem ev_load (r o n : Nat) : (Sym.load r o n).eval E = E.load r o n := rfl
-@[simp] theorem ev_var (j : Nat) : (Sym.var j).eval E = E.vars j := rfl
-@[simp] theorem ev_lit (n : Nat) : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl
-
-theorem ev_add (a b : Sym) : (Sym.bin .add .W64 a b).eval E = a.eval E + b.eval E := by
-  show BinOp.apply .add .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-
 /-- The reverse's end offset. -/
 theorem ev_endS {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : 24 * n < 2 ^ 64) :
     endS.eval E = BitVec.ofNat 64 (24 * (n / 2)) := by
