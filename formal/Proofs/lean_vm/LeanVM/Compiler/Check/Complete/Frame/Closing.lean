@@ -11,75 +11,56 @@ public import LeanVM.Compiler.Check.Complete.Frame.CallIf
 /-!
 # A call that closes its block
 
-`closing_spec`: `closingC` is right on the block `[callIf c f args, return []]`, for a tail call (`callIf` placed as a
+`Walks.closing`: the block `[callIf c f args, return []]` that `closingC` accepts, for a tail call (`callIf` placed as a
 call with this frame's header) and for a registered loop helper's call into the next frame of its run (`loopNext`).
 
-It is a statement about the block. A closing call that is taken is the frame's return, and a statement of its own that
-falls through has no return to give: `StmtSpec` is false of it.
+It is a statement about the block: a closing call that is taken is the frame's return, and a statement that falls
+through has no return to give.
 -/
 
 namespace LeanVM.Compiler.CheckC
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Semantics LeanVM.Compiler.Complete
+open LeanVM.Compiler.Kernel LeanVM.Parameters LeanVM.Core LeanVM.Semantics LeanVM.Compiler.Complete
 open LeanVM.Core.Memory hiding Inst
 
 @[expose] public section
 
 variable {κ₀ : ℕ}
 
-/-- The check `ck` of the block `ss` is right: `StmtSpec` for a block, its first definable instructions drained. -/
-def BlockSpec (ck : Env → CSt → List PStmt → Option Res) (ss : List Stmt) : Prop :=
-  ∀ {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {cl : List Call}
-    {ctx : Compiler.Ctx} {e : Env} {I : Inst}, SiteOK Γ Ag cl ctx e I →
-    ∀ st ps r Φ tl i₀ pos, ck e st ps = some r → Inv I st Φ → Pre Γ Ag cl I ps ss (walk I.σ ss) i₀ pos →
-      Post Γ Ag cl ctx e I Φ ps r ss tl (walk I.σ ss) i₀ pos
-
 variable {Γ : Site κ₀} {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {cl : List Call}
-  {ctx : Compiler.Ctx} {e : Env} {I : Inst} {st : CSt} {Φ : PF}
+  {ctx : Compiler.Ctx} {e : Env} {I : Inst} {st : CSt} {Φ : PF} {ps : List PStmt} {r : Res}
 
-/-- `endC` is the walk of the block `[return []]`. -/
-theorem endC_ckL {ps : List PStmt} {r : Res} (h : endC e st ps = some r) :
-    r = .ret ∧ e.id ≠ 1 ∧ ckL e [.ret []] st ps = some r := by
+/-- `endC` accepts the block `[return []]`. -/
+theorem endC_ok (h : endC e st ps = some r) : r = .ret ∧ e.id ≠ 1 ∧ Walks e [.ret []] st ps .ret := by
   unfold endC at h
   split at h
-  · next h1 one ps1 hd =>
-    rw [Bool.cond_eq_ite] at h
-    split at h
-    · next hb =>
-      cases h
-      have hb1 := hb
-      rw [Bool.and_eq_true, Bool.not_eq_true', beq_false] at hb1
-      refine ⟨rfl, hb1.1, ?_⟩
-      rw [ckL, hd, ckS.eq_def]
-      dsimp only [closeS, openAt, defsOf, joinVs]
-      rw [atRun, Bool.and_true, hb]
-      rfl
-    · cases h
+  · next st1 _ one ps1 hd =>
+    obtain ⟨hb, h⟩ := ife_some h
+    cases h
+    simp only [band_iff, bnot_iff, beq_false] at hb
+    exact ⟨rfl, hb.1, Walks.drain hd (Walks.ret hb.1 hb.2 rfl)⟩
   · cases h
 
 theorem constIn_ok {x : ℕ × ℕ × ℕ × ℕ} : ∀ {l : List (ℕ × ℕ × ℕ × ℕ)}, constIn x l = true → x ∈ l
-  | [], h => by cases h
   | y :: ys, h => by
-    rw [constIn, Bool.or_eq_true] at h
-    rcases h with h | h
-    · obtain ⟨x1, x2, x3, x4⟩ := x
-      obtain ⟨y1, y2, y3, y4⟩ := y
-      simp only [Bool.and_eq_true, Nat.beq_eq] at h
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    rcases bor_iff.mp h with h | h
+    · simp only [band_iff, Nat.beq_eq] at h
+      obtain ⟨h1, h2, h3, h4⟩ := h
+      rw [show x = y from Prod.ext h1 (Prod.ext h2 (Prod.ext h3 h4))]
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (constIn_ok h)
 
 theorem constsIn_ok {kcs : List (ℕ × ℕ × ℕ × ℕ)} : ∀ {l : List (ℕ × ℕ × ℕ × ℕ)}, constsIn kcs l = true →
     ∀ x ∈ l, x ∈ kcs
   | [], _, _, hx => nomatch hx
-  | y :: ys, h, x, hx => by
-    rw [constsIn, Bool.and_eq_true] at h
+  | _ :: _, h, x, hx => by
+    obtain ⟨h1, h2⟩ := band_iff.mp h
     rcases List.mem_cons.mp hx with rfl | hx
-    · exact constIn_ok h.1
-    · exact constsIn_ok h.2 x hx
+    · exact constIn_ok h1
+    · exact constsIn_ok h2 x hx
 
 /-- **The words of a loop helper's call into the next frame of its run.** -/
-theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv I st Φ) {c : V} {f : FnId} {args : List V}
+theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V} {f : FnId} {args : List V}
     {h : List LHint} {nfp entry oc one : ℕ} {las : List ℕ} {cs0 : List (ℕ × ℕ × ℕ × ℕ)} {i₀ pos : ℕ} {tl : List Stmt}
     (hreg : e.reg f = true) (hframe : Γ.frame = I.size) (hlh : I.loopH = true)
     (hcs0 : ∀ x ∈ cs0, ∃ y ∈ constsOf ctx.loops f, x = (y.1, limbsOf y.2))
@@ -150,18 +131,17 @@ theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv I st Φ) {c : V}
   exact ⟨show σ' c ≠ 0 by rw [hσc]; exact hc0, ⟨⟨_, hcl, rfl, by simp [hc0]⟩, hfe1, hfn, hkh⟩, hkr⟩
 
 /-- **A closing call, then the `return`**: from the words of the call given the frame's return, those of the block. -/
-theorem closing_post (hS : SiteOK Γ Ag cl ctx e I) {c : V} {f : FnId} {args : List V} {blk ps : List PStmt} {r : Res}
+theorem closing_post (hS : SiteOK Γ Ag cl ctx e I) {c : V} {f : FnId} {args : List V} {blk : List PStmt}
     {tl : List Stmt} {i₀ pos : ℕ} {Φ1 : PF} (hp : Pre Γ Ag cl I (blk ++ ps) [.callIf c f args, .ret []]
-      (.ret (callIfEs I.σ c f args) []) i₀ pos) (hend : endC e st ps = some r) (l1 : Le Φ Φ1) (i1 : Inv I st Φ1)
+      (.ret (callIfEs I.σ c f args) []) i₀ pos) (hend : endC e st ps = some r) (l1 : Le Φ Φ1) (i1 : Inv e I st Φ1)
     (hg : ∀ v ∈ c :: args, Good I Φ1 v)
     (hW : BlkWK Γ I ctx Ag cl (Ext Φ1) blk [.callIf c f args] ([.ret []] ++ tl) (.fall (callIfEs I.σ c f args)) i₀
       pos) :
     Post Γ Ag cl ctx e I Φ (blk ++ ps) r [.callIf c f args, .ret []] tl (.ret (callIfEs I.σ c f args) []) i₀ pos := by
-  obtain ⟨rfl, hid, hck⟩ := endC_ckL hend
+  obtain ⟨rfl, -, hend⟩ := endC_ok hend
   have hwr : walk I.σ [.ret []] = .ret [] [] := by simp [walk, walk1, Out.seq]
-  have h2 := block_cons hS (stmt_ret hS []) (block_nil hS) (fun _ _ _ _ _ _ _ h => by simp [closeS] at h)
-    (fun _ _ _ _ _ _ _ _ _ _ h => by simp [openAt] at h) st ps .ret Φ1 tl
-    (i₀ + (calls (callIfEs I.σ c f args)).length) (pos + blockSize blk) hck i1 (by
+  have h2 := hend hS tl (i₀ + (calls (callIfEs I.σ c f args)).length) (pos + blockSize blk) i1
+    (fun _ h => by rw [hwr] at h; cases h) (by
       rw [hwr]
       have hd := hp.drained
       exact ⟨fun v hv => by simp [Stmt.usesList, Stmt.uses] at hv, fun v hv => by simp [Stmt.tmpsList, Stmt.tmps] at hv,
@@ -183,25 +163,23 @@ theorem hsOk_hdr (hm : ctx.isMain = false) (bc : List Call) : HsOk I ctx bc [I.h
     rfl⟩
 
 /-- **A closing call and the `return` after it.** -/
-theorem closing_spec (c : V) (f : FnId) (args : List V) :
-    BlockSpec (closingC c f args) [.callIf c f args, .ret []] := by
-  intro κ₀ Γ Ag cl ctx e I hS st ps r Φ tl i₀ pos hc hi hp
+theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args e st ps = some r) :
+    Walks e [.callIf c f args, .ret []] st ps r := by
+  intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
   have hE := hS.toEnvOK
   have hw : walk I.σ [.callIf c f args, .ret []] = .ret (callIfEs I.σ c f args) [] := by
     simp [walk, walk1, Out.seq, Out.pre, callIfEs]
   rw [hw] at hp ⊢
   obtain ⟨hu, hcK, hcl⟩ := hp.callIf hS (es := []) (by simp [outEs])
   have hmain : ∀ {st ps r}, endC e st ps = some r → ctx.isMain = false := fun h => by
-    rw [hS.hmain]; simpa using (endC_ckL h).2.1
+    rw [hS.hmain]; simpa using (endC_ok h).2.1
   unfold closingC at hc
   split at hc
   · -- a tail call
     next h s ps1 =>
-    rw [Bool.cond_eq_ite] at hc
+    obtain ⟨htail, hc⟩ := ife_some hc
     split at hc
-    · next hb =>
-      rw [Bool.and_eq_true] at hb
-      obtain ⟨htail, hsite⟩ := hb
+    · next st1 hsite =>
       have hm := hmain hc
       obtain ⟨Φ1, l1, i1, hcal, hrets, hloop, fn, fe, fc, hla, ha, hg⟩ := siteC_ok hE hi hsite (I.kf.getD i₀ 0)
       refine closing_post (blk := [.call h s]) hS hp hc l1 i1 hg ?_
@@ -215,61 +193,56 @@ theorem closing_spec (c : V) (f : FnId) (args : List V) :
     · cases hc
   · -- the next frame of the run
     next h1 k h2 a b n ps1 =>
-    rw [Bool.cond_eq_ite] at hc
+    replace hc := ife_some hc
+    obtain ⟨hb, hc⟩ := hc
+    simp only [band_iff, bor_iff, Nat.beq_eq] at hb
+    obtain ⟨rfl, hreg, hk, hn, hab⟩ := hb
     split at hc
-    · next hb =>
-      simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hb
-      obtain ⟨hf, hreg, hk, hn, hab⟩ := hb
-      subst hf
+    · next st3 ps3 hd =>
       obtain ⟨hframe, hlh⟩ := hS.hframe hreg
       obtain ⟨Φ1, l1, i1, e1⟩ := hi.wr hE hk (I.kw .frameSize)
       obtain ⟨Φ2, l2, i2, e2⟩ := i1.wr hE hn (I.fpw * I.kw .frameSize)
-      obtain ⟨ops, Φ3, hps, l3, i3, o3⟩ := drain_ok hE hS.kconst _ ps1 Φ2 i2
-      generalize hst3 : (drain e ((st.wr k).wr n) ps1).1 = st3 at hc i3
-      generalize hps3 : (drain e ((st.wr k).wr n) ps1).2 = ps3 at hc hps
+      obtain ⟨ops, Φ3, hps, l3, i3, o3⟩ := drain_ok hS.toInstOK i2 hd
       unfold nextC at hc
       split at hc
       · next h3 g nfp entry oc one las cs0 ps4 =>
-        rw [Bool.cond_eq_ite] at hc
-        split at hc
-        · next hb =>
-          simp only [Bool.and_eq_true, Nat.beq_eq] at hb
-          obtain ⟨rfl, rfl, hen, hone, hoc, hargs, hcs⟩ := hb
-          have hm := hmain hc
-          obtain ⟨Φ4, l4, i4, e4⟩ := i3.wr hE hen (I.kw (.entry e.id))
-          have l24 := l3.trans l4
-          have l14 := l2.trans l24
-          have hc0 := atCell_ok hE i3 hoc
-          obtain ⟨hla, ha⟩ := atCells_ok hE i3 args _ hargs
-          have hfp : Φ4 nfp = some (ofK (addressOfIndex (I.fp + I.size))) := by
-            rw [l24 _ _ e2, hS.hI.ksize hlh, Inst.fpw, ofK_gpow_add]
-          have hOps : Ops I Φ4 (.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ops) := by
-            refine Ops.cons (fun Ψ hΨ => i4.fw (l14 _ _ e1) hΨ) (Ops.cons (fun Ψ hΨ => ?_) (o3.mono l4))
-            show Complete.fw I Ψ nfp = _
-            rw [i4.fw (l24 _ _ e2) hΨ]
-            rcases hab with ⟨ha, rfl⟩ | ⟨hb, rfl⟩
-            · rw [i4.fw (l14 _ _ (l1 _ _ (isFp_ok hE hi ha))) hΨ, i4.fw (l14 _ _ e1) hΨ]
-            · rw [i4.fw (l14 _ _ (l1 _ _ (isFp_ok hE hi hb))) hΨ, i4.fw (l14 _ _ e1) hΨ, mul_comm]
-          have hsplit : PStmt.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ps1 =
-              ((.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ops) ++
-                [.loopNext h3 e.id nfp entry oc one las cs0]) ++ ps4 := by rw [hps]; simp
-          rw [hsplit] at hp ⊢
-          refine closing_post hS hp hc (l1.trans l14) i4 (fun v hv => ?_) ?_
-          · rcases List.mem_cons.mp hv with rfl | hv
-            · exact hc0.1.mono l4
-            · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
-              exact (ha j (hla ▸ hj) hj).1.mono l4
-          · refine blkWK_ops_ctl hS.hok [I.hdr] (by simp [outEs, calls_callIf]) (hsOk_hdr hm _) hOps
-              fun hP hKL Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs' hks hk hKr => ?_
-            simp only [outEs, calls_callIf] at hks hKL
-            have hk1 := hk _ rfl
-            rw [calls_callIf] at hk1
-            exact loopNext_words hS i4 hreg hframe hlh (fun x hx => hS.hkcs x (constsIn_ok hcs x hx)) hu hcK hcl hfp
-              e4 (l4 _ _ hc0.2) (l4 _ _ (isOne_ok i3 hone)) hla (fun k hk hk1 => l4 _ _ (ha k hk hk1).2) hP hKL hΨ hσ
-              (by rw [hcs']; rfl) hks hk1 (by simpa [hm] using hKr)
-        · cases hc
+        replace hc := ife_some hc
+        obtain ⟨hb, hc⟩ := hc
+        simp only [band_iff, Nat.beq_eq] at hb
+        obtain ⟨rfl, rfl, hen, hone, hoc, hargs, hcs⟩ := hb
+        have hm := hmain hc
+        obtain ⟨Φ4, l4, i4, e4⟩ := i3.wr hE hen (I.kw (.entry e.id))
+        have l24 := l3.trans l4
+        have l14 := l2.trans l24
+        have hc0 := atCell_ok hE i3 hoc
+        obtain ⟨ha, ga⟩ := atCells_ok hE i3 hargs
+        obtain ⟨hla, ha⟩ := words_get ha
+        have hfp : Φ4 nfp = some (ofK (addressOfIndex (I.fp + I.size))) := by
+          rw [l24 _ _ e2, hS.hI.ksize hlh, Inst.fpw, ofK_gpow_add]
+        have hOps : Ops I Φ4 (.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ops) := by
+          refine Ops.cons (fun Ψ hΨ => i4.fw (l14 _ _ e1) hΨ) (Ops.cons (fun Ψ hΨ => ?_) (o3.mono l4))
+          show Complete.fw I Ψ nfp = _
+          rw [i4.fw (l24 _ _ e2) hΨ]
+          rcases hab with ⟨ha, rfl⟩ | ⟨hb, rfl⟩
+          · rw [i4.fw (l14 _ _ (l1 _ _ (isFp_ok hE hi ha))) hΨ, i4.fw (l14 _ _ e1) hΨ]
+          · rw [i4.fw (l14 _ _ (l1 _ _ (isFp_ok hE hi hb))) hΨ, i4.fw (l14 _ _ e1) hΨ, mul_comm]
+        have hsplit : PStmt.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ps1 =
+            ((.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ops) ++
+              [.loopNext h3 e.id nfp entry oc one las cs0]) ++ ps4 := by rw [hps]; simp
+        rw [hsplit] at hp ⊢
+        refine closing_post hS hp hc (l1.trans l14) i4 (fun v hv => ?_) ?_
+        · rcases List.mem_cons.mp hv with rfl | hv
+          · exact hc0.1.mono l4
+          · exact (ga v hv).mono l4
+        · refine blkWK_ops_ctl hS.hok [I.hdr] (by simp [outEs, calls_callIf]) (hsOk_hdr hm _) hOps
+            fun hP hKL Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs' hks hk hKr => ?_
+          simp only [outEs, calls_callIf] at hks hKL
+          have hk1 := hk _ rfl
+          rw [calls_callIf] at hk1
+          exact loopNext_words hS i4 hreg hframe hlh (fun x hx => hS.hkcs x (constsIn_ok hcs x hx)) hu hcK hcl hfp
+            e4 (l4 _ _ hc0.2) (l4 _ _ (isOne_ok i3 hone)) hla (fun k hk hk1 => l4 _ _ (ha k hk hk1)) hP hKL hΨ hσ
+            (by rw [hcs']; rfl) hks hk1 (by simpa [hm] using hKr)
       · cases hc
-    · cases hc
   · cases hc
 
 end

@@ -13,17 +13,14 @@ open LeanVM.Core LeanVM.Compiler LeanVM.Compiler.CheckC
 namespace Small
 
 /-- The values `0` (the selector), `1` (an argument) and `2` (a returned word), at `2`, `3` and the return cell `4`. -/
-def P : V → Option Loc
-  | ⟨[], 0, 0⟩ => some (.cell 2)
-  | ⟨[], 0, 1⟩ => some (.cell 3)
-  | ⟨[], 0, 2⟩ => some (.cell 4)
-  | _ => none
+noncomputable def P : PlaceTable := .ofRow 1 ([2, 3, 4].map fun c => packLoc (some (.cell c)))
 
 /-- The dispatch of function `9`, `v2 = match v0 { fs[j](v1) }`, placed as `p` in a frame of `9` cells: the header, the
 selector, the argument and the `1` (cell `5`) written, the selector and the argument known. -/
-def ck (sh : List (List FnId × Nat)) (fs : List FnId) (p : PStmt) : Bool :=
-  (ckDisp ⟨[], 0, 0⟩ fs [⟨[], 0, 1⟩] [⟨[], 0, 2⟩] ⟨P, 9, 9, 2, fun _ => false, sh, []⟩
-    (CSt.df { W := 47, L := 44, K := 3, D := {} } 5 (.const 1 0 0)) [p]).isSome
+noncomputable def ck (sh : List (List FnId × Nat)) (fs : List FnId) (p : PStmt) : Bool :=
+  (ckDisp ⟨[], 0, 0⟩ fs [⟨[], 0, 1⟩] [⟨[], 0, 2⟩]
+    ⟨P, ⟨.leaf 0, .leaf 0⟩, 9, 9, 2, fun _ => false, sh, []⟩ []
+    ⟨47 <<< 64, 44 <<< 64, 3 <<< 64, 0, [(5, .const 1 0 0)]⟩ [p]).isSome
 
 abbrev sh : List (List FnId × Nat) := [([5, 6], 40), ([5, 6, 7], 42)]
 

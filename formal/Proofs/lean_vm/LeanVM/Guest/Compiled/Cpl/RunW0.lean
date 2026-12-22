@@ -151,10 +151,10 @@ theorem run_placed {i : ℕ} (hi : i < guestTraced.length) {p r : V} {rs : List 
     ∃ c, Complete.cellP (placedG i).locs r = some c ∧ c + (rs.length + 1) ≤ fsWant i ∧
       ∀ k (hk : k < (r :: rs).length), Complete.cellP (placedG i).locs (r :: rs)[k] = some (c + k) := by
   obtain ⟨-, G, hG, hck⟩ := GuestChecks.complete i (lt_of_lt_of_eq hi GuestPiece.guestTraced_length)
-  obtain ⟨b, -, -, hrun, -⟩ := CheckC.addrPl_of_check hck hG.places (atomsOfL_eq _ ▸ ha)
+  obtain ⟨b, -, -, hrun, -⟩ := CheckC.addrL_ok hG.places _ hck.addr (atomsOfL_eq _ ▸ ha)
   have hc : ∀ k (hk : k < (r :: rs).length), Complete.cellP (placedG i).locs (r :: rs)[k] = some (b + k) :=
     fun k hk => by rw [Complete.cellP, (hrun k hk).1]
-  have hl := (hrun rs.length (by simp)).2
+  have hl : b + rs.length < (placedG i).fn.frameSize := (hrun rs.length (by simp)).2
   rw [frame_placed hi] at hl
   exact ⟨b, hc 0 (by simp), Nat.succ_le_of_lt hl, hc⟩
 

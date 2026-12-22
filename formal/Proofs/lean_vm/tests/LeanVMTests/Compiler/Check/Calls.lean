@@ -15,10 +15,12 @@ open LeanVM.Core LeanVM.Compiler LeanVM.Compiler.CheckC
 def v (n : Nat) : V := ⟨[], 0, n⟩
 
 /-- `v n` is in the cell `n + 2`. -/
-def env (id : FnId) : Env := ⟨fun x => some (.cell (x.idx + 2)), 99, id, 2, fun f => Nat.beq f 7, [], [(1, 5, 0, 0)]⟩
+noncomputable def env (id : FnId) : Env :=
+  ⟨.ofRow 1 ((List.range 64).map fun i => packLoc (some (.cell (i + 2)))), ⟨.leaf 0, .leaf 0⟩, 99, id, 2,
+    fun f => Nat.beq f 7, [], [(1, 5, 0, 0)]⟩
 
-def st (id : FnId) (ops : List PStmt) : CSt :=
-  (drain (env id) (((initP (env id) [v 0, v 1] 2 ⟨3, 0, 0, {}, {}⟩).bind (initSelf (env id))).getD default) ops).1
+noncomputable def st (id : FnId) (ops : List PStmt) : CSt :=
+  (drain (env id) ops ((initC (env id) [v 0, v 1] header).getD default)).1
 
 def one : PStmt := .op [] (.set 12 (.const 1 0 0))
 
@@ -32,7 +34,8 @@ def rets (r : Option Res) : Bool := match r with
 
 /-! ## A call that comes back: `callIf (v 0) f [v 1]` -/
 
-def go (id f : FnId) (s : CallSite) : Bool := back (callIfC (v 0) f [v 1] (env id) (st id [one]) [.call [] s])
+noncomputable def go (id f : FnId) (s : CallSite) : Bool :=
+  back (ckS (env id) (.callIf (v 0) f [v 1]) [] (st id [one]) [.call [] s])
 
 example : go 9 5 ⟨5, 30, 31, 2, [3], [], none, false⟩ = true := by decide +kernel
 -- another callee, condition, argument, no argument, a returned cell
@@ -55,7 +58,7 @@ example : go 9 9 ⟨9, 30, 31, 2, [3], [], none, false⟩ = false := by decide +
 
 /-! ## A tail call: `callIf (v 0) 9 [v 1]`, `return []` -/
 
-def tail (id : FnId) (s : CallSite) (ps : List PStmt) : Bool :=
+noncomputable def tail (id : FnId) (s : CallSite) (ps : List PStmt) : Bool :=
   rets (closingC (v 0) 9 [v 1] (env id) (st id []) (.call [] s :: ps))
 
 example : tail 9 ⟨9, 30, 31, 2, [3], [], none, true⟩ [one, .ret [] 12] = true := by decide +kernel
@@ -69,7 +72,7 @@ example : tail 1 ⟨9, 30, 31, 2, [3], [], none, true⟩ [one, .ret [] 12] = fal
 
 /-! ## The next frame of the run: `callIf (v 0) f [v 0, v 1]`, `return []`, the own pointer in cell 4 -/
 
-def next (id : FnId) (k : KVal) (a b n : Nat) (ps : List PStmt) : Bool :=
+noncomputable def next (id : FnId) (k : KVal) (a b n : Nat) (ps : List PStmt) : Bool :=
   rets (closingC (v 0) id [v 0, v 1] (env id) (st id [])
     (.op [] (.set 10 k) :: .op [] (.mul a b n) :: one :: ps))
 

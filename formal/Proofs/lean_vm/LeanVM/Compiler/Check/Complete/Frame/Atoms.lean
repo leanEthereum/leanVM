@@ -6,41 +6,105 @@
 
 module
 
-public import LeanVM.Compiler.Check.Complete.Frame.AtomsK
+public import LeanVM.Compiler.Check.Complete.Frame.Step
 
 /-!
-# The atoms of `checkC`
+# An accepted atom holds on the frame
 
-An accepted atom has its instructions, true on every frame extending the words fixed by then, and leaves every value
-it names in a place that has its word (`atomC_ok`).
+An atom the walk accepts leaves an extension of the fixed words that satisfies its instructions and has every value it
+names in a place that has its word: `atomI_ok` for the instructions at the head, `atomD_ok` for an atom without any.
 -/
 
 namespace LeanVM.Compiler.CheckC
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Semantics LeanVM.Compiler.Complete
+open LeanVM.Compiler.Kernel LeanVM.Parameters LeanVM.Core LeanVM.Semantics LeanVM.Compiler.Complete
 open LeanVM.Core.Memory hiding Inst
 
 @[expose] public section
 
+/-- From the fixed words `Φ` and the placed statements `ps` to `st1` with `ps1`: the instructions passed hold, the words
+fixed grow, and the values `vs` are in their places. -/
+def Step (e : Env) (I : Inst) (Φ : PF) (ps : List PStmt) (st1 : CSt) (ps1 : List PStmt) (vs : List V) : Prop :=
+  ∃ ops Φ1, ps = ops ++ ps1 ∧ Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ Ops I Φ1 ops ∧ ∀ v ∈ vs, Good I Φ1 v
+
 section
 
-variable {e : Env} {I : Inst} {st st1 : CSt} {Φ : PF} {ps ps1 : List PStmt}
+variable {e : Env} {I : Inst} {st st1 : CSt} {Φ : PF} {ps ps1 : List PStmt} {ss : List Stmt}
 
-theorem hint_uses (h : Hint) : ∀ v ∈ hintUses h, v ∈ hintIn h ∨ v ∈ hintOut h := by
-  intro v hv
-  have hd : ∀ (d : Dest), ∀ v ∈ destUses d, v ∈ hintIn.heapIn d ∨ v ∈ hintOut.stackOut d := fun d v hv => by
-    cases d <;> simp_all [destUses, hintIn.heapIn, hintOut.stackOut]
-  cases h <;> simp only [hintUses, hintIn, hintOut, List.mem_cons, List.mem_append, List.not_mem_nil, or_false,
-    List.cons_append] at hv ⊢ <;> first | tauto | (have := hd ‹Dest› v; tauto)
+/-! ## Pieces -/
+
+/-- One instruction. -/
+theorem Step.one {Φ1 : PF} {hh : List LHint} {o : LOp} {vs : List V} (hl : Le Φ Φ1) (h : Inv e I st1 Φ1)
+    (ho : ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ o) (hv : ∀ v ∈ vs, Good I Φ1 v) : Step e I Φ (.op hh o :: ps) st1 ps vs :=
+  ⟨[.op hh o], Φ1, rfl, hl, h, Ops.cons ho (Ops.nil _ _), hv⟩
+
+theorem andThen_some {r : Option CSt} (h : andThen ps r = some (st1, ps1)) : r = some st1 ∧ ps1 = ps := by
+  cases r <;> cases h
+  exact ⟨rfl, rfl⟩
+
+/-- **A value computed into a cell**, by the instruction of a definition true of the value. -/
+theorem putD_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {d : V} {c : ℕ} {x : Def} {hh : List LHint}
+    {vs : List V} (n1 : x ≠ .fpw) (n2 : x ≠ .self) (hv : ∀ v ∈ vs, Good I Φ v)
+    (hd : ∀ Φ1, Le Φ Φ1 → Φ1 c = some (I.σ d) → DefOK I Φ1 c x) (hc : putD e ss st d c x ps = some (st1, ps1)) :
+    Step e I Φ (.op hh (x.op c) :: ps) st1 ps1 (d :: vs) := by
+  unfold putD at hc
+  split at hc
+  · cases hc
+    obtain ⟨Φ1, h1, h2, h3, h4⟩ := put_ok hO h ht ‹_›
+    have h5 := hd Φ1 h1 h4
+    exact .one h1 (h2.df h5 _) (fun _ hΨ => h5.op hO h2 hΨ n1 n2)
+      (List.forall_mem_cons.mpr ⟨h3, fun v hm => (hv v hm).mono h1⟩)
+  · cases hc
+
+/-- A value is known if its place has its word. -/
+theorem knowIf_ok (hE : EnvOK e I) (h : Inv e I st Φ) {d : V} {p : ℕ → Bool} {vs : List V}
+    (hd : ∀ y, IsPl I.locs d y → p y = true → Good I Φ d ∧ ∀ v ∈ vs, Good I Φ v) (hc : knowIf e st d p = some st1) :
+    Inv e I st1 Φ ∧ ∀ v ∈ d :: vs, Good I Φ v := by
+  obtain ⟨i, y, rfl, hp, hc⟩ := pl_some hE.P hc
+  obtain ⟨h1, hc⟩ := ife_some hc
+  cases hc
+  exact ⟨h.know (hd y hp h1).1, List.forall_mem_cons.mpr (hd y hp h1)⟩
+
+theorem pair_words (hE : EnvOK e I) (h : Inv e I st Φ) {a b : V} {x y : ℕ} (hc : pair e st a b x y = true) :
+    Good I Φ a ∧ Good I Φ b ∧ ∃ wx wy, Φ x = some wx ∧ Φ y = some wy ∧ I.σ a + I.σ b = wx + wy ∧
+      I.σ a * I.σ b = wx * wy := by
+  obtain ⟨ga, gb, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩ := pair_ok hE h hc
+  · exact ⟨ga, gb, _, _, h1, h2, rfl, rfl⟩
+  · exact ⟨ga, gb, _, _, h1, h2, add_comm _ _, mul_comm _ _⟩
+
+theorem timesOne_ok (hE : EnvOK e I) (h : Inv e I st Φ) {s : V} {x y : ℕ} (hc : timesOne e st s x y = true) :
+    Good I Φ s ∧ ∃ wx wy, Φ x = some wx ∧ Φ y = some wy ∧ I.σ s = wx * wy := by
+  simp only [timesOne, bor_iff, band_iff] at hc
+  rcases hc with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> obtain ⟨g, h1⟩ := atCell_ok hE h h1
+  · exact ⟨g, _, _, h1, isOne_ok h h2, (mul_one _).symm⟩
+  · exact ⟨g, _, _, isOne_ok h h2, h1, (one_mul _).symm⟩
+
+theorem limbsB_ok {c : E} {x y z : ℕ} (h : limbsB c x y z = true) : c = Core.word x y z := by
+  unfold limbsB at h
+  simp only [band_iff, Nat.beq_eq] at h
+  rw [← word_limbsOf c, ← h.1, ← h.2.1, ← h.2.2]
+
+theorem same2_iff {x y a b : ℕ} : same2 x y a b = true ↔ (x = a ∧ y = b) ∨ (x = b ∧ y = a) := by
+  simp only [same2, bor_iff, band_iff, Nat.beq_eq]
+
+theorem setsOne_ok (hO : InstOK e I) {C : ℕ} {o : LOp} (hs : setsOne C o = true) {Ψ : ℕ → E}
+    (hC : Complete.fw I Ψ C = 1) : OpW I Ψ o := by
+  unfold setsOne at hs
+  split at hs
+  · simp only [band_iff, Nat.beq_eq] at hs
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := hs
+    show Complete.fw I Ψ _ = I.kw _
+    rw [hC, hO.kconst, word_one]
+  · cases hs
 
 /-- A temporary's load. -/
-theorem tl_of (hE : EnvOK e I) {a : Atom} (hes : Ev.atom a ∈ I.es) {t p : V} (ht : t ∈ atomTmps a)
+theorem tl_of (hE : EnvOK e I) (h : Inv e I st Φ) {a : Atom} (hes : Ev.atom a ∈ I.es) {t p : V} (ht : t ∈ atomTmps a)
     (htm : t ∈ I.tmps) (hp : p ∉ I.tmps)
     (hld : ∀ (rd : Reader) (σ : Val), a.Holds rd σ → LoadHolds rd (σ p) 0 (σ t)) {T : ℕ} (hT : cellV e t = some T)
-    (hK : IsInK (I.σ p)) {A : ℕ} (hA : Φ A = some (I.σ p)) (h : Inv I st Φ) :
+    (hK : IsInK (I.σ p)) {A : ℕ} (hA : Φ A = some (I.σ p)) :
     ∀ Ψ, Ext Φ Ψ → OpW I Ψ (.deref A 0 T .cell) := by
   intro Ψ hΨ
-  have hc : cellP I.locs t = some T := by unfold cellP; rw [cellV_loc hE hT]
+  have hc : cellP I.locs t = some T := by unfold cellP; rw [cellV_loc hE.P hT]
   refine ⟨by rw [h.fw hA hΨ]; exact hK, fun _ => ⟨t, List.mem_flatMap.mpr ⟨_, hes, ht⟩, hc, rfl, ?_, ?_⟩,
     fun hn => absurd ⟨t, htm, hc⟩ hn⟩
   · rw [h.fw hA hΨ]; exact hK
@@ -49,340 +113,321 @@ theorem tl_of (hE : EnvOK e I) {a : Atom} (hes : Ev.atom a ∈ I.es) {t p : V} (
     rw [hS p hp] at this
     rw [h.fw hA hΨ]; exact this
 
-/-- **An accepted atom.** -/
-theorem atomC_ok (hO : InstOK e I) (h : Inv I st Φ) {a : Atom} (hes : Ev.atom a ∈ I.es)
+/-! ## By the instructions at the head -/
+
+/-- **An atom accepted by its instructions.** -/
+theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : Atom} (hes : Ev.atom a ∈ I.es)
     (hu : ∀ v ∈ atomUses a, v ∉ I.tmps) (htm : ∀ t ∈ atomTmps a, t ∈ I.tmps)
-    (ha : atomC e st ps a = some (st1, ps1)) : Step I Φ ps st1 ps1 (atomUses a) := by
+    (ha : atomI e ss st a ps = some (st1, ps1)) : Step e I Φ ps st1 ps1 (atomUses a) := by
   have hE := hO.toEnvOK
   obtain ⟨rd, hrd⟩ := hO.rd
   have hN : evNT rd I.σ (.atom a) := hO.hRd rd hrd _ hes
+  unfold atomI at ha
+  split at ha
+  swap
+  · cases ha
+  next hh o ps =>
   cases a with
   | const d c =>
-    have hN1 : I.σ d = c := hN
-    refine byDef_ok hE h (fun n x hx ht => ?_) (fun n o hn ht Ψ hΨ => ?_) ha
-    · cases x with
-      | const x y z =>
-        have := of_decide_eq_true ht
-        have hx1 : Φ n = some (Core.word x y z) := hx
-        rw [hx1, hN1, ← word_limbsOf c, ← this]
-      | _ => cases ht
-    · split at ht
-      · next z x y w =>
-        rw [Bool.and_eq_true, Nat.beq_eq] at ht
-        obtain ⟨rfl, ht⟩ := ht
-        show Complete.fw I Ψ z = _
-        rw [h.fw hn hΨ, hO.kconst, hN1, ← word_limbsOf c, ← of_decide_eq_true ht]
-      · cases ht
-  | add d a b =>
-    have hN1 : I.σ d = I.σ a + I.σ b := hN
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next hk =>
-      rw [Bool.and_eq_true] at hk
-      refine (byDef_ok hE h (fun n x hx ht => ?_) (fun c o hc ht Ψ hΨ => ?_) ha).vals fun Φ1 hl hv => ?_
-      · cases x with
-        | xor x y =>
-          obtain ⟨wa, wb, h1, h2, h3⟩ := hx
-          rw [h3, hN1]
-          rcases (pair_ok hE h ht).2.2 with ⟨g1, g2⟩ | ⟨g1, g2⟩
-          · rw [g1] at h1; rw [g2] at h2; cases h1; cases h2; rfl
-          · rw [g1] at h1; rw [g2] at h2; cases h1; cases h2; rw [add_comm]
-        | _ => cases ht
-      · cases o with
-        | xor x y z =>
-          simp only [Bool.and_eq_true, Nat.beq_eq] at ht
-          obtain ⟨rfl, hxy⟩ := ht
-          show Complete.fw I Ψ z = _
-          rw [h.fw hc hΨ, hN1]
-          rcases (pair_ok hE h hxy).2.2 with ⟨g1, g2⟩ | ⟨g1, g2⟩
-          · rw [h.fw g1 hΨ, h.fw g2 hΨ]
-          · rw [h.fw g1 hΨ, h.fw g2 hΨ, add_comm]
-        | _ => cases ht
-      · simp only [atomUses, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hv ⊢
-        exact ⟨hv, (known_good h hk.1).mono hl, (known_good h hk.2).mono hl⟩
+    · replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+      refine putD_ok hO h ht (x := .const _ _ _) (by simp) (by simp) (by simp) (fun Φ1 _ h1 => ?_) ha
+      exact h1.trans (congrArg some ((show I.σ d = c from hN).trans (limbsB_ok hc)))
+    · cases ha
+  | add d a b =>
+    dsimp only at ha
+    split at ha
+    · replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+      obtain ⟨ga, gb, wx, wy, h1, h2, h3, -⟩ := pair_words hE h hc
+      exact putD_ok hO h ht (x := .xor _ _) (by simp) (by simp) (by simp [ga, gb])
+        (fun Φ1 hl h4 => ⟨wx, wy, hl _ _ h1, hl _ _ h2, by rw [h4, ← h3]; exact congrArg some hN⟩) ha
     · cases ha
   | mul d a b =>
     have hN1 : I.σ d = I.σ a * I.σ b := hN
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next hka =>
-      split at ha
-      · next hkb =>
-        have ga := known_good h hka
-        have gb := known_good h hkb
-        split at ha
-        · next o s hd =>
-          split at ha
-          · next hc =>
-            cases ha
-            rw [Bool.and_eq_true] at hc
-            obtain ⟨x, hx, ht⟩ := hitAt_ok h hc.2
-            have hg : Good I Φ d := by
-              cases x with
-              | mul x y =>
-                obtain ⟨wa, wb, h1, h2, h3⟩ := hx
-                obtain ⟨wx, wy, g1, g2, g3⟩ := prodIs_ok hE h ht
-                rw [g1] at h1; rw [g2] at h2; cases h1; cases h2
-                exact ⟨_, hE.P _ _ hd, _, h3, hN1.trans g3⟩
-              | _ => cases ht
-            exact ⟨[], Φ, rfl, Le.refl _, h.know hc.1 hg, Ops.nil _ _, by simpa [atomUses] using ⟨hg, ga, gb⟩⟩
-          · cases ha
-        · refine (byDef_ok hE h (fun n x hx ht => ?_) (fun c o hc ht Ψ hΨ => ?_) ha).vals fun Φ1 hl hv => ?_
-          · cases x with
-            | mul x y =>
-              obtain ⟨wa, wb, h1, h2, h3⟩ := hx
-              obtain ⟨wx, wy, g1, g2, g3⟩ := prodIs_ok hE h ht
-              rw [g1] at h1; rw [g2] at h2; cases h1; cases h2
-              rw [h3, hN1, g3, ← mul_gpow_zero]
-            | _ => cases ht
-          · cases o with
-            | mul x y z =>
-              simp only [Bool.and_eq_true, Nat.beq_eq] at ht
-              obtain ⟨rfl, hxy⟩ := ht
-              show Complete.fw I Ψ z = _
-              rw [h.fw hc hΨ, hN1]
-              rcases (pair_ok hE h hxy).2.2 with ⟨g1, g2⟩ | ⟨g1, g2⟩
-              · rw [h.fw g1 hΨ, h.fw g2 hΨ]
-              · rw [h.fw g1 hΨ, h.fw g2 hΨ, mul_comm]
-            | _ => cases ht
-          · simp only [atomUses, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hv ⊢
-            exact ⟨hv, ga.mono hl, gb.mono hl⟩
-      · exact divA_ok hE h hN1 ha
-    · refine (divA_ok hE h (hN1.trans (mul_comm _ _)) ha).vals fun Φ1 _ hv => ?_
-      simp only [atomUses, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hv ⊢
-      exact ⟨hv.1, hv.2.2, hv.2.1⟩
+    · next x y z =>
+      replace ha := ife_cases ha; rcases ha with ⟨-, h1⟩ | ⟨-, h1⟩ <;> obtain ⟨hc, ha⟩ := ife_some h1
+      · obtain ⟨ga, gb, wx, wy, h1, h2, -, h3⟩ := pair_words hE h hc
+        exact putD_ok hO h ht (x := .mul _ _) (by simp) (by simp) (by simp [ga, gb])
+          (fun Φ1 hl h4 => ⟨wx, wy, hl _ _ h1, hl _ _ h2, by rw [h4, ← h3, hN1]⟩) ha
+      · replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
+        obtain ⟨gd, h1⟩ := atCell_ok hE h (band_iff.mp hc).1
+        obtain ⟨Φ1, a1, a2, a3, a4, a5⟩ := put2_ok hO h ht ha
+        refine .one a1 a2 (fun Ψ hΨ => ?_) (by simp [atomUses, gd.mono a1, a3, a4])
+        show Complete.fw I Ψ z = _
+        rw [a2.fw (a1 _ _ h1) hΨ, hN1]
+        rcases a5 with ⟨h2, h3⟩ | ⟨h2, h3⟩ <;> rw [a2.fw h2 hΨ, a2.fw h3 hΨ]
+        exact mul_comm _ _
+    · cases ha
   | copy d s =>
-    have hN1 : I.σ d = I.σ s := hN
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next C hC =>
-      split at ha
-      · next hc =>
-        cases ha
-        rw [Bool.and_eq_true] at hc
-        obtain ⟨gs, hs⟩ := atCell_ok hE h hc.2
-        have hg : Good I Φ d := .of_cell (cellV_loc hE hC) (by rw [hN1]; exact hs)
-        exact ⟨[], Φ, rfl, Le.refl _, h.know hc.1 hg, Ops.nil _ _, by simpa [atomUses] using ⟨hg, gs⟩⟩
-      · split at ha
-        · next hk =>
-          refine (byDef_ok hE h (fun n x hx ht => ?_) (fun c o hc ht Ψ hΨ => ?_) ha).vals fun Φ1 hl hv => ?_
-          · cases x with
-            | mul x y =>
-              obtain ⟨wa, wb, h1, h2, h3⟩ := hx
-              rw [h3, hN1]
-              simp only [Bool.and_eq_true, Bool.or_eq_true] at ht
-              rcases ht with ⟨g, ho⟩ | ⟨g, ho⟩
-              · rw [(atCell_ok hE h g).2] at h1; rw [isOne_ok h ho] at h2; cases h1; cases h2; rw [mul_one]
-              · rw [(atCell_ok hE h g).2] at h2; rw [isOne_ok h ho] at h1; cases h1; cases h2; rw [one_mul]
-            | _ => cases ht
-          · cases o with
-            | mul x y z =>
-              simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at ht
-              obtain ⟨rfl, ht⟩ := ht
-              show Complete.fw I Ψ z = _
-              rw [h.fw hc hΨ, hN1]
-              rcases ht with ⟨g, ho⟩ | ⟨g, ho⟩
-              · rw [h.fw (atCell_ok hE h g).2 hΨ, h.fw (isOne_ok h ho) hΨ, mul_one]
-              · rw [h.fw (atCell_ok hE h g).2 hΨ, h.fw (isOne_ok h ho) hΨ, one_mul]
-            | _ => cases ht
-          · simp only [atomUses, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hv ⊢
-            exact ⟨hv, (known_good h hk).mono hl⟩
-        · cases ha
+    · replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+      obtain ⟨gs, wx, wy, h1, h2, h3⟩ := timesOne_ok hE h hc
+      exact putD_ok hO h ht (x := .mul _ _) (by simp) (by simp) (by simp [gs])
+        (fun Φ1 hl h4 => ⟨wx, wy, hl _ _ h1, hl _ _ h2, by rw [h4, ← h3]; exact congrArg some hN⟩) ha
     · cases ha
   | assertEq a b =>
     have hN1 : I.σ a = I.σ b := by
       have h0 : I.σ a + I.σ b = 0 := hN
       rwa [add_eq_zero_iff_eq_neg, CharTwo.neg_eq] at h0
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next hc =>
+    · next x y z =>
+      replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
       cases ha
-      refine ⟨[], Φ, rfl, Le.refl _, h, Ops.nil _ _, ?_⟩
-      unfold sameCell at hc
-      split at hc
-      · rw [Bool.and_eq_true] at hc
-        simpa [atomUses] using ⟨(atCell_ok hE h hc.2).1, known_good h hc.1⟩
-      · split at hc
-        · rw [Bool.and_eq_true] at hc
-          simpa [atomUses] using ⟨known_good h hc.1, (atCell_ok hE h hc.2).1⟩
-        · cases hc
-    · split at ha
-      · next hh x y z ps2 =>
-        split at ha
-        · next hc =>
-          cases ha
-          rw [Bool.and_eq_true] at hc
-          obtain ⟨ho, hxz⟩ := hc
-          obtain ⟨ga, gb, hxz⟩ := pair_ok hE h hxz
-          refine ⟨[.op hh (.mul x y z)], Φ, rfl, Le.refl _, h, Ops.cons (fun Ψ hΨ => ?_) (Ops.nil _ _),
-            by simpa [atomUses] using ⟨ga, gb⟩⟩
-          show Complete.fw I Ψ z = _
-          rw [h.fw (isOne_ok h ho) hΨ, mul_one]
-          rcases hxz with ⟨g1, g2⟩ | ⟨g1, g2⟩
-          · rw [h.fw g1 hΨ, h.fw g2 hΨ, hN1]
-          · rw [h.fw g1 hΨ, h.fw g2 hΨ, hN1]
-        · cases ha
-      · cases ha
+      obtain ⟨ho, hc⟩ := band_iff.mp hc
+      obtain ⟨ga, gb, hxz⟩ := pair_ok hE h hc
+      refine .one (Le.refl _) h (fun Ψ hΨ => ?_) (by simp [atomUses, ga, gb])
+      show Complete.fw I Ψ z = _
+      rw [h.fw (isOne_ok h ho) hΨ, mul_one]
+      rcases hxz with ⟨g1, g2⟩ | ⟨g1, g2⟩ <;> rw [h.fw g1 hΨ, h.fw g2 hΨ, hN1]
+    · cases ha
   | load d p off =>
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next A o hA =>
-      obtain ⟨gp, wp, s, ga, hs, rfl⟩ := ptr_ok hE h hA
-      -- the load through the cell `A`
-      have hN1 : ∀ rd, I.Rd rd → LoadHolds rd wp (s + off) (I.σ d) := fun rd hr => by
-        have h1 : LoadHolds rd (I.σ p) off (I.σ d) := hO.hRd rd hr _ hes
-        rw [hs] at h1
-        exact load_shift h1
-      -- the `DEREF` into a cell with the word of `d`
-      have hop : ∀ (Φ1 : PF) (st2 : CSt) (C : ℕ), Inv I st2 Φ1 → Φ1 A = some wp → Φ1 C = some (I.σ d) →
-          ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ (.deref A (s + off) C .cell) := fun Φ1 st2 C h1 e1 e2 Ψ hΨ =>
-        ⟨by rw [h1.fw e1 hΨ]; exact (hN1 rd hrd).1, fun ht => absurd ht (h1.dom _ _ e2).2.2.2, fun _ rd _ hr => by
-          rw [h1.fw e1 hΨ, h1.fw e2 hΨ]; exact (hN1 rd hr).2⟩
-      split at ha
-      · next hc =>
-        cases ha
-        rw [Bool.and_eq_true] at hc
-        obtain ⟨hcn, hc⟩ := hc
-        unfold loadedAt at hc
-        split at hc
-        · next C hC =>
-          obtain ⟨wp1, w, h1, h2, h3⟩ := loaded_ok h hc
-          rw [ga] at h1; cases h1
-          have hw : w = I.σ d := Option.some.inj ((h3 rd hrd).2.symm.trans (hN1 rd hrd).2)
-          have hg : Good I Φ d := .of_cell (cellV_loc hE hC) (by rw [h2, hw])
-          exact ⟨[], Φ, rfl, Le.refl _, h.know hcn hg, Ops.nil _ _, by simpa [atomUses] using ⟨hg, gp⟩⟩
-        · cases hc
-      · split at ha
-        · next hh x o1 z ps2 =>
-          split at ha
-          · next hc =>
-            simp only [Bool.and_eq_true, Nat.beq_eq] at hc
-            obtain ⟨rfl, rfl⟩ := hc
-            split at ha
-            · next hk =>
-              cases ha
-              obtain ⟨hg, e2⟩ := atCell_ok hE h hk
-              exact ⟨[.op hh _], Φ, rfl, Le.refl _, h.ld ⟨_, _, ga, e2, hN1⟩, Ops.cons (hop Φ _ z h ga e2)
-                (Ops.nil _ _),
-                by simpa [atomUses] using ⟨hg, gp⟩⟩
-            · split at ha
-              · next C hC =>
-                split at ha
-                · next hf =>
-                  cases ha
-                  simp only [Bool.and_eq_true, Nat.beq_eq] at hf
-                  obtain ⟨rfl, hcn, hf⟩ := hf
-                  obtain ⟨Φ1, h1, h2, h3⟩ := h.wr hE hf (I.σ d)
-                  have hg : Good I Φ1 d := .of_cell (cellV_loc hE hC) h3
-                  have h4 := (h2.know hcn hg).ld (n := C) (p := x) (off := s + off) ⟨_, _, h1 _ _ ga, h3, hN1⟩
-                  exact ⟨[.op hh _], Φ1, rfl, h1, h4, Ops.cons (hop Φ1 _ C h4 (h1 _ _ ga) h3) (Ops.nil _ _), by
-                    simpa [atomUses] using ⟨hg, gp.mono h1⟩⟩
-                · cases ha
-              · cases ha
-          · cases ha
-        · cases ha
+    · split at ha
+      · next A o hA =>
+        replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+        simp only [band_iff, Nat.beq_eq] at hc
+        obtain ⟨rfl, rfl⟩ := hc
+        obtain ⟨gp, wp, s, h1, hs, rfl⟩ := ptr_ok hE h hA
+        refine putD_ok hO h ht (x := .load _ _) (by simp) (by simp) (by simp [gp])
+          (fun Φ1 hl h2 => ⟨wp, _, hl _ _ h1, h2, fun rd hr => load_shift ?_⟩) ha
+        rw [← hs]
+        exact hO.hRd rd hr _ hes
+      · cases ha
     · cases ha
   | rangeCheck x y t1 t2 k =>
     obtain ⟨hKx, hk, hKy⟩ : IsInK (I.σ x) ∧ I.σ k = I.σ x * I.σ y ∧ IsInK (I.σ y) := hN
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next Y T1 T2 h1 x1 d1 h2 x2 y2 z2 h3 x3 d3 ps2 hY hT1 hT2 =>
+    · next x1 d1 h2 x2 y2 z2 h3 x3 d3 ps2 =>
       split at ha
-      · next hc =>
-        simp only [Bool.and_eq_true, Nat.beq_eq, same2_iff] at hc
+      · next Y T1 T2 hY hT1 hT2 =>
+        replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+        replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
+        simp only [band_iff, Nat.beq_eq, same2_iff] at hc
         obtain ⟨hX, hZ, rfl, hxy, rfl, rfl⟩ := hc
-        split at ha
-        · next st2 hn =>
-          cases ha
-          obtain ⟨Φ1, g1, g2, gy⟩ := needV_ok hE h hn
-          have g4 : Φ1 x3 = some (I.σ y) := gy.held (cellV_loc hE hY)
-          have gx := atCell_ok hE h hX
-          have gz := atCell_ok hE h hZ
-          have hxt := hu x (by simp [atomUses])
-          have hyt := hu y (by simp [atomUses])
-          refine ⟨[.op h1 _, .op h2 _, .op h3 _], Φ1, rfl, g1, g2, Ops.cons ?_ (Ops.cons (fun Ψ hΨ => ?_)
-            (Ops.cons ?_ (Ops.nil _ _))), ?_⟩
-          · exact tl_of hE hes (t := t1) (p := x) (by simp [atomTmps]) (htm t1 (by simp [atomTmps])) hxt
-              (fun _ _ h => h.1) hT1 hKx (g1 _ _ gx.2) g2
-          · show Complete.fw I Ψ z2 = _
-            rw [g2.fw (g1 _ _ gz.2) hΨ, hk]
-            rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-            · rw [g2.fw (g1 _ _ gx.2) hΨ, g2.fw g4 hΨ]
-            · rw [g2.fw (g1 _ _ gx.2) hΨ, g2.fw g4 hΨ, mul_comm]
-          · exact tl_of hE hes (t := t2) (p := y) (by simp [atomTmps]) (htm t2 (by simp [atomTmps])) hyt
-              (fun _ _ h => h.2.2) hT2 hKy g4 g2
-          · simp only [atomUses, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-            exact ⟨gx.1.mono g1, gy, gz.1.mono g1⟩
-        · cases ha
+        obtain ⟨Φ1, g1, g2, gy, g4⟩ := put_ok hO h ht ha
+        obtain ⟨gx, hX⟩ := atCell_ok hE h hX
+        obtain ⟨gk, hZ⟩ := atCell_ok hE h hZ
+        refine ⟨[_, .op h2 _, .op h3 _], Φ1, rfl, g1, g2, Ops.cons ?_ (Ops.cons (fun Ψ hΨ => ?_)
+          (Ops.cons ?_ (Ops.nil _ _))), by simp [atomUses, gx.mono g1, gy, gk.mono g1]⟩
+        · exact tl_of hE g2 hes (t := t1) (p := x) (by simp [atomTmps]) (htm t1 (by simp [atomTmps]))
+            (hu x (by simp [atomUses])) (fun _ _ h => h.1) hT1 hKx (g1 _ _ hX)
+        · show Complete.fw I Ψ z2 = _
+          rw [g2.fw (g1 _ _ hZ) hΨ, hk]
+          rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rw [g2.fw (g1 _ _ hX) hΨ, g2.fw g4 hΨ]
+          exact mul_comm _ _
+        · exact tl_of hE g2 hes (t := t2) (p := y) (by simp [atomTmps]) (htm t2 (by simp [atomTmps]))
+            (hu y (by simp [atomUses])) (fun _ _ h => h.2.2) hT2 hKy g4
       · cases ha
     · cases ha
   | touch t p =>
-    have hK : IsInK (I.σ p) := hN
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only at ha
     split at ha
-    · next T hh x d ps2 hT =>
-      split at ha
-      · next hc =>
+    · split at ha
+      · next T hT =>
+        replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
         cases ha
-        simp only [Bool.and_eq_true, Nat.beq_eq] at hc
+        simp only [band_iff, Nat.beq_eq] at hc
         obtain ⟨hA, rfl⟩ := hc
-        have gp := atCell_ok hE h hA
-        exact ⟨[.op hh _], Φ, rfl, Le.refl _, h, Ops.cons (tl_of hE hes (t := t) (p := p) (by simp [atomTmps])
-          (htm t (by simp [atomTmps])) (hu p (by simp [atomUses])) (fun _ _ h => h) hT hK gp.2 h)
-          (Ops.nil _ _), by simpa [atomUses] using gp.1⟩
+        obtain ⟨gp, hA⟩ := atCell_ok hE h hA
+        exact .one (Le.refl _) h (tl_of hE h hes (t := t) (p := p) (by simp [atomTmps]) (htm t (by simp [atomTmps]))
+          (hu p (by simp [atomUses])) (fun _ _ h => h) hT hN hA) (by simp [atomUses, gp])
       · cases ha
+    · cases ha
+  | assertInK a b =>
+    dsimp only at ha
+    split at ha
+    · next z x y =>
+      replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+      cases ha
+      simp only [band_iff] at hc
+      obtain ⟨hz, ha, hb⟩ := hc
+      obtain ⟨ga, ha⟩ := atCell_ok hE h ha
+      obtain ⟨gb, hb⟩ := atCell_ok hE h hb
+      refine .one (Le.refl _) h (fun Ψ hΨ => ?_) (by simp [atomUses, ga, gb])
+      show Complete.fw I Ψ z = 0 ∧ IsInK (Complete.fw I Ψ x) ∧ IsInK (Complete.fw I Ψ y)
+      rw [h.fw (show Φ z = _ from isDef_ok h hz) hΨ, h.fw ha hΨ, h.fw hb hΨ]
+      exact ⟨word_zero, hN⟩
+    · cases ha
+  | assertNe x inv p =>
+    obtain ⟨hp, hp1⟩ : I.σ p = I.σ x * I.σ inv ∧ I.σ p = 1 := hN
+    dsimp only at ha
+    split at ha
+    · next C hC =>
+      have hl := cellV_loc hE.P hC
+      replace ha := ife_some ha; obtain ⟨hk, ha⟩ := ha
+      obtain ⟨gx, gi⟩ := (band_iff.mp hk).imp (known_good h) (known_good h)
+      replace ha := ife_cases ha; rcases ha with ⟨hc, ha⟩ | ⟨-, ha⟩
+      · replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
+        obtain ⟨hs, hc⟩ := band_iff.mp hc
+        obtain ⟨d, hd, hc⟩ := hit_ok h hc
+        have hw : Φ C = some (I.σ p) := by
+          split at hc
+          · obtain ⟨wa, wb, h1, h2, h3⟩ := hd
+            obtain ⟨-, -, wx, wy, g1, g2, -, g3⟩ := pair_words hE h hc
+            rw [g1] at h1; rw [g2] at h2; cases h1; cases h2
+            rw [h3, hp, g3]
+          · cases hc
+        obtain ⟨h1, gp⟩ := knowIf_ok (vs := []) hE h (fun _ _ _ => ⟨.of_cell hl hw, by simp⟩) ha
+        exact .one (Le.refl _) h1 (fun Ψ hΨ => setsOne_ok hO hs ((h.fw hw hΨ).trans hp1))
+          (by simp [atomUses, gx, gi, gp p (by simp)])
+      · split at ha
+        · next a b c h2 o ps2 =>
+          replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+          replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
+          simp only [band_iff, Nat.beq_eq] at hc
+          obtain ⟨rfl, hc, hs⟩ := hc
+          obtain ⟨-, -, wx, wy, g1, g2, -, g3⟩ := pair_words hE h hc
+          obtain ⟨Φ1, a1, a2, a3, a4⟩ := put_ok hO h ht ha
+          refine ⟨[_, .op h2 o], Φ1, rfl, a1, a2, Ops.cons (fun Ψ hΨ => ?_) (Ops.cons
+            (fun Ψ hΨ => setsOne_ok hO hs ((a2.fw a4 hΨ).trans hp1)) (Ops.nil _ _)),
+            by simp [atomUses, gx.mono a1, gi.mono a1, a3]⟩
+          show Complete.fw I Ψ c = _
+          rw [a2.fw a4 hΨ, a2.fw (a1 _ _ g1) hΨ, a2.fw (a1 _ _ g2) hΨ, hp, g3]
+        · cases ha
+    · cases ha
+  | keccak ins outs f =>
+    obtain ⟨-, hol, hN⟩ : ins.length = 17 ∧ outs.length = keccakOutCount f ∧
+      KeccakHolds f (ins.map I.σ) (outs.map I.σ) := hN
+    dsimp only at ha
+    split at ha
+    · next m0 m1 m2 m3 t b8 cap out x0 x1 g =>
+      replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
+      replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
+      obtain ⟨hfl, hin⟩ := band_iff.mp hc
+      obtain rfl := CheckS.sameFlags_eq hfl
+      obtain ⟨i1, i2⟩ := atCells_ok hE h hin
+      obtain ⟨Φ1, a1, a2, a3, a4⟩ := putRun_ok hO ht h ha
+      refine .one a1 a2 (fun Ψ hΨ => ?_) fun v hv => (List.mem_append.mp hv).elim (fun hv => (i2 v hv).mono a1) (a3 v)
+      show KeccakHolds g _ _
+      have e1 := h.fws (hΨ.mono a1) _ (ins.map I.σ) (by rw [i1, List.map_map]; rfl)
+      have e2 := a2.fws hΨ _ (outs.map I.σ) (by rw [a4, List.map_map]; rfl)
+      rw [hol, List.map_map] at e2
+      rw [← e1, ← e2] at hN
+      exact hN
+    · cases ha
+  | hint _ | frameAddr _ _ => cases ha
+
+/-! ## By what the cells hold -/
+
+theorem hint_uses (h : Hint) : ∀ v ∈ hintUses h, v ∈ hintIn h ∨ v ∈ hintOut h := by
+  intro v hv
+  have hd : ∀ (d : Dest), ∀ v ∈ destUses d, v ∈ hintIn.heapIn d ∨ v ∈ hintOut.stackOut d := fun d v hv => by
+    cases d <;> simp_all [destUses, hintIn.heapIn, hintOut.stackOut]
+  cases h <;> simp only [hintUses, hintIn, hintOut, List.mem_cons, List.mem_append, List.not_mem_nil, or_false,
+    List.cons_append] at hv ⊢ <;> first | tauto | (have := hd ‹Dest› v; tauto)
+
+/-- **An atom accepted by its cells.** -/
+theorem atomD_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : Atom} (hes : Ev.atom a ∈ I.es)
+    (ha : atomD e ss st a = some st1) : Step e I Φ ps st1 ps (atomUses a) := by
+  have hE := hO.toEnvOK
+  obtain ⟨rd, hrd⟩ := hO.rd
+  have hN : evNT rd I.σ (.atom a) := hO.hRd rd hrd _ hes
+  -- nothing is written
+  have done : ∀ {vs : List V}, (Inv e I st1 Φ ∧ ∀ v ∈ vs, Good I Φ v) → Step e I Φ ps st1 ps vs :=
+    fun h1 => ⟨[], Φ, rfl, Le.refl _, h1.1, Ops.nil _ _, h1.2⟩
+  cases a with
+  | const d c =>
+    refine done (knowIf_ok hE h (fun y hp hc => ⟨?_, by simp⟩) ha)
+    obtain ⟨hy, hc⟩ := band_iff.mp hc
+    refine .of_cell (hp.cell hy) ((show Φ y = _ from isDef_ok h hc).trans (congrArg some ?_))
+    exact (word_limbsOf c).trans (show I.σ d = c from hN).symm
+  | add d a b =>
+    refine done (knowIf_ok hE h (fun y hp hc => ?_) ha)
+    obtain ⟨hy, hc⟩ := band_iff.mp hc
+    obtain ⟨x, hx, hc⟩ := hit_ok h hc
+    split at hc
+    · obtain ⟨wa, wb, h1, h2, h3⟩ := hx
+      obtain ⟨ga, gb, wx, wy, g1, g2, g3, -⟩ := pair_words hE h hc
+      rw [g1] at h1; rw [g2] at h2; cases h1; cases h2
+      exact ⟨.of_cell (hp.cell hy) (h3.trans (congrArg some ((show I.σ d = _ from hN).trans g3).symm)),
+        by simp [ga, gb]⟩
+    · cases hc
+  | mul d a b =>
+    refine done (knowIf_ok hE h (fun y hp hc => ?_) ha)
+    obtain ⟨x, hx, hc⟩ := hit_ok h hc
+    split at hc
+    · obtain ⟨wa, wb, h1, h2, h3⟩ := hx
+      obtain ⟨⟨ga, gb⟩, wx, wy, g1, g2, g3⟩ := prodIs_ok hE h hc
+      rw [g1] at h1; rw [g2] at h2; cases h1; cases h2
+      exact ⟨hp.good.mpr ⟨_, h3, (show I.σ d = _ from hN).trans g3⟩, by simp [ga, gb]⟩
+    · cases hc
+  | copy d s =>
+    refine done (knowIf_ok hE h (fun y hp hc => ?_) ha)
+    obtain ⟨hy, hc⟩ := band_iff.mp hc
+    have key : Good I Φ s → Φ y = some (I.σ s) → Good I Φ d ∧ ∀ v ∈ [s], Good I Φ v := fun g h1 =>
+      ⟨.of_cell (hp.cell hy) (h1.trans (congrArg some (show I.σ d = I.σ s from hN).symm)), by simp [g]⟩
+    rcases bor_iff.mp hc with hc | hc
+    · exact key (atCell_ok hE h hc).1 (atCell_ok hE h hc).2
+    · obtain ⟨x, hx, hc⟩ := hit_ok h hc
+      split at hc
+      · obtain ⟨wa, wb, h1, h2, h3⟩ := hx
+        obtain ⟨g, wx, wy, g1, g2, g3⟩ := timesOne_ok hE h hc
+        rw [g1] at h1; rw [g2] at h2; cases h1; cases h2
+        exact key g (h3.trans (congrArg some g3.symm))
+      · cases hc
+  | assertEq a b =>
+    obtain ⟨hc, h1⟩ := ife_some ha
+    cases h1
+    refine done ⟨h, ?_⟩
+    unfold sameCell at hc
+    split at hc
+    · obtain ⟨h1, h2⟩ := band_iff.mp hc
+      simpa [atomUses] using ⟨(atCell_ok hE h h2).1, known_good h h1⟩
+    · split at hc
+      · obtain ⟨h1, h2⟩ := band_iff.mp hc
+        simpa [atomUses] using ⟨known_good h h1, (atCell_ok hE h h2).1⟩
+      · cases hc
+  | load d p off =>
+    dsimp only [atomD] at ha
+    split at ha
+    · next A o hA =>
+      obtain ⟨gp, wp, s, h1, hs, rfl⟩ := ptr_ok hE h hA
+      refine done (knowIf_ok hE h (fun y hp hc => ?_) ha)
+      obtain ⟨hy, hc⟩ := band_iff.mp hc
+      obtain ⟨wp1, w, h2, h3, h4⟩ := isDef_ok h hc
+      rw [h1] at h2; cases h2
+      have h5 : LoadHolds rd (I.σ p) off (I.σ d) := hN
+      rw [hs] at h5
+      have hw : w = I.σ d := Option.some.inj ((h4 rd hrd).2.symm.trans (load_shift h5).2)
+      exact ⟨.of_cell (hp.cell hy) (hw ▸ h3), by simp [gp]⟩
     · cases ha
   | hint hi =>
-    simp only [atomC] at ha
-    rw [Bool.cond_eq_ite] at ha
-    split at ha
-    · next hin =>
-      split at ha
-      · next st2 hn =>
-        cases ha
-        obtain ⟨Φ1, h1, h2, h3⟩ := needVs_ok hE _ _ _ h hn
-        exact ⟨[], Φ1, rfl, h1, h2, Ops.nil _ _, fun v hv => (hint_uses hi v hv).elim
-          (fun h4 => (allKnown_ok h _ hin v h4).mono h1) (h3 v)⟩
-      · cases ha
-    · cases ha
-  | assertNe x inv p => exact ckAssertNe_ok x inv p hO h hes hu htm ha
-  | assertInK a b => exact ckAssertInK_ok a b hO h hes hu htm ha
-  | keccak ins outs f => exact ckKeccak_ok ins outs f hO h hes hu htm ha
+    obtain ⟨hin, h1⟩ := ife_some ha
+    obtain ⟨Φ1, a1, a2, a3⟩ := putOwn_ok hO ht h h1
+    exact ⟨[], Φ1, rfl, a1, a2, Ops.nil _ _, fun v hv => (hint_uses hi v hv).elim
+      (fun h4 => (allKnown_ok h hin v h4).mono a1) (a3 v)⟩
   | frameAddr p run =>
-    simp only [atomC, Bool.cond_eq_ite] at ha
+    dsimp only [atomD] at ha
     split at ha
     · next r rs =>
       split at ha
-      · next base st2 hb hn =>
-        split at ha
-        · next hc =>
-          cases ha
-          rw [Bool.and_eq_true] at hc
-          obtain ⟨hcn, hc⟩ := hc
-          obtain ⟨Φ1, h1, h2, h3⟩ := needVs_ok hE _ _ _ h hn
-          have hσ : I.σ p = I.fpw * ofK (addressOfIndex base) := by
-            have := hO.haddr (p, r) (List.mem_filterMap.mpr ⟨_, hes, rfl⟩)
-            rw [Inst.fpw, ofK_gpow_add, this]
-            simp [cellP, cellV_loc hE hb]
-          have hg : Good I Φ p := by
-            unfold isAddr at hc
-            split at hc
-            · next n s hp =>
-              rw [Bool.and_eq_true, Nat.beq_eq] at hc
-              obtain ⟨hf, rfl⟩ := hc
-              exact ⟨_, hE.P _ _ hp, _, isFp_ok hE h hf, hσ⟩
-            · next x hp =>
-              obtain ⟨y, g1, g2⟩ := mat_ok h (fun x hx => isFp_ok hE h hx) _ _ _ hc
-              rw [ofBits_one, mul_one] at g2
-              exact .of_cell (hE.P _ _ hp) (by rw [hσ, ← g2]; exact g1)
-            · cases hc
-          refine ⟨[], Φ1, rfl, h1, h2.know hcn (hg.mono h1), Ops.nil _ _, fun v hv => ?_⟩
-          rcases List.mem_cons.mp hv with rfl | hv
-          · exact hg.mono h1
-          · exact h3 v hv
-        · cases ha
+      · next c st2 hb hn =>
+        obtain ⟨hc, h1⟩ := ife_some ha
+        obtain ⟨Φ1, a1, a2, a3⟩ := putOwn_ok hO ht h hn
+        have hσ : I.σ p = I.fpw * ofK (addressOfIndex c) := by
+          have := hO.haddr (p, r) (List.mem_filterMap.mpr ⟨_, hes, rfl⟩)
+          rw [Inst.fpw, ofK_gpow_add, this]
+          simp [cellP, cellV_loc hE.P hb]
+        obtain ⟨i, y, rfl, hp, hc⟩ := pl_true hE.P hc
+        have gp : Good I Φ1 ⟨[], 0, i⟩ := by
+          rcases ife_cases hc with ⟨hy, hc⟩ | ⟨-, hc⟩
+          · obtain ⟨z, g1, g2⟩ := mat_ok a2 (fun x hx => isFp_ok hE a2 hx) _ _ _ hc
+            rw [ofBits_one, mul_one] at g2
+            exact .of_cell (hp.cell hy) (by rw [hσ, ← g2]; exact g1)
+          · obtain ⟨h2, h3⟩ := band_iff.mp hc
+            exact hp.good.mpr ⟨_, isFp_ok hE a2 h2, by rw [Nat.eq_of_beq_eq_true h3]; exact hσ⟩
+        obtain ⟨h1, gv⟩ := knowIf_ok hE a2 (fun _ _ _ => ⟨gp, a3⟩) h1
+        exact ⟨[], Φ1, rfl, a1, h1, Ops.nil _ _, gv⟩
       · cases ha
     · cases ha
+  | assertNe | assertInK | keccak | rangeCheck | touch => cases ha
 
 end
 

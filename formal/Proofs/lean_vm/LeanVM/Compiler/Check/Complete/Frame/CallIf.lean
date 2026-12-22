@@ -6,18 +6,18 @@
 
 module
 
-public import LeanVM.Compiler.Check.Complete.Frame.Branch
+public import LeanVM.Compiler.Check.Complete.Frame.Stmts
 
 /-!
 # A conditional call that comes back
 
-`callIf_spec`: `callIfC` is right. `callIf_words` has the words of a placed `callIf`, tail call or not, entered or
-skipped: the callee's frame is there either way, with its header, arguments and own pointer (`AgKids`).
+`Walks.callIf`: a conditional call that comes back. `callIf_words` has the words of a placed `callIf`, tail call or not,
+entered or skipped: the callee's frame is there either way, with its header, arguments and own pointer (`AgKids`).
 -/
 
 namespace LeanVM.Compiler.CheckC
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Semantics LeanVM.Compiler.Complete
+open LeanVM.Compiler.Kernel LeanVM.Parameters LeanVM.Core LeanVM.Semantics LeanVM.Compiler.Complete
 open LeanVM.Core.Memory hiding Inst
 
 @[expose] public section
@@ -39,49 +39,33 @@ theorem pathVals_callIf {σ : Val} {c : V} {f : FnId} {args : List V} :
     simpa [callIfEs, pathVals, outEs, retVals, pathSels, sels1, walk1, Memory.Ev.uses, h] using hv
 
 variable {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {cl : List Call}
-  {ctx : Compiler.Ctx} {e : Env} {I : Inst} {st : CSt} {Φ : PF}
+  {ctx : Compiler.Ctx} {e : Env} {I : Inst} {st st1 : CSt} {Φ : PF}
 
 /-- What `siteC` gives. -/
-theorem siteC_ok (hE : EnvOK e I) (h : Inv I st Φ) {c : V} {f : FnId} {args : List V} {s : CallSite}
-    (hc : siteC e st c f args s = true) (kfp : ℕ) : ∃ Φ1, Le Φ Φ1 ∧ Inv I ((st.wr s.nfp).wr s.entry) Φ1 ∧
+theorem siteC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : V} {f : FnId} {args : List V} {s : CallSite}
+    (hc : siteC e st c f args s = some st1) (kfp : ℕ) : ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧
       s.callee = f ∧ s.rets = [] ∧ (s.loop.isSome = true → e.reg f = true) ∧
       Φ1 s.nfp = some (ofK (addressOfIndex kfp)) ∧ Φ1 s.entry = some (I.kw (.entry f)) ∧ Φ1 s.oc = some (I.σ c) ∧
       s.args.length = args.length ∧
       (∀ k (hk : k < s.args.length) (hk1 : k < args.length), Φ1 s.args[k] = some (I.σ args[k])) ∧
       ∀ v ∈ c :: args, Good I Φ1 v := by
-  unfold siteC at hc
-  simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Nat.beq_eq] at hc
-  obtain ⟨hcal, hloop, hr, hf1, hf2, hoc, ha⟩ := hc
-  obtain ⟨Φ1, l1, i1, e1⟩ := h.wr hE hf1 (ofK (addressOfIndex kfp))
-  obtain ⟨Φ2, l2, i2, e2⟩ := i1.wr hE hf2 (I.kw (.entry f))
-  have l := l1.trans l2
-  obtain ⟨hla, ha⟩ := atCells_ok hE h args _ ha
-  have hc0 := atCell_ok hE h hoc
-  refine ⟨Φ2, l, i2, hcal, ?_, (fun h1 => hloop.resolve_left (fun h2 => by rw [h2] at h1; cases h1)), l2 _ _ e1, e2,
-    l _ _ hc0.2, hla, fun k hk hk1 => l _ _ (ha k hk hk1).2, fun v hv => ?_⟩
-  · cases hs : s.rets with
-    | nil => rfl
-    | cons _ _ => rw [hs] at hr; cases hr
-  · rcases List.mem_cons.mp hv with rfl | hv
-    · exact hc0.1.mono l
-    · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
-      exact (ha k (hla ▸ hk) hk).1.mono l
-
-/-- The callee frame of the call at `i₀`. -/
-theorem ksAt_one {kf : ℕ → E × E} {i₀ : ℕ} {c0 : Call} {hh : E × E} {ks : List (ℕ × ℕ)}
-    (hks : KsAt cl I.kf kf i₀ [c0] [hh] ks) :
-    ∃ kfp ks', ks = (i₀, kfp) :: ks' ∧ I.kf[i₀]? = some kfp ∧ kf i₀ = hh := by
-  obtain ⟨-, hks⟩ := hks
-  obtain ⟨⟨kfp, hks0, hkf⟩, -, hkh⟩ := hks 0 (by simp)
-  simp only [Nat.add_zero, List.getD_cons_zero] at hks0 hkf hkh
-  cases ks with
-  | nil => simp at hks0
-  | cons p ks' =>
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at hks0
-    exact ⟨kfp, ks', by rw [hks0], hkf, hkh⟩
+  obtain ⟨hb, hn⟩ := ife_some hc
+  simp only [band_iff, bor_iff, bnot_iff, Nat.beq_eq] at hb
+  obtain ⟨hcal, hloop, hr, hoc, ha⟩ := hb
+  obtain ⟨Φ2, l, i2, e2⟩ := news_ok hE [ofK (addressOfIndex kfp), I.kw (.entry f)] rfl h hn
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e2
+  obtain ⟨ha, ga⟩ := atCells_ok hE h ha
+  obtain ⟨hla, ha⟩ := words_get ha
+  obtain ⟨gc, hc0⟩ := atCell_ok hE h hoc
+  refine ⟨Φ2, l, i2, hcal, ?_, (fun h1 => hloop.resolve_left (fun h2 => by rw [h2] at h1; cases h1)), e2.1, e2.2,
+    l _ _ hc0, hla, fun k hk hk1 => l _ _ (ha k hk hk1),
+    List.forall_mem_cons.mpr ⟨gc.mono l, fun v hv => (ga v hv).mono l⟩⟩
+  cases hs : s.rets with
+  | nil => rfl
+  | cons _ _ => rw [hs] at hr; cases hr
 
 /-- **The words of a conditional call**, tail call or not. -/
-theorem callIf_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv I st Φ) {c : V} {f : FnId} {args : List V}
+theorem callIf_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V} {f : FnId} {args : List V}
     {h : List LHint} {s : CallSite} {hh : E × E} {i₀ pos : ℕ} {tl : List Stmt}
     (hcal : s.callee = f) (hrets : s.rets = []) (hloop : s.loop.isSome = true → e.reg f = true)
     (hu : ∀ v ∈ c :: args, v ∉ I.tmps) (hcK : IsInK (I.σ c))
@@ -159,43 +143,34 @@ theorem Pre.callIf (hS : SiteOK Γ Ag cl ctx e I) {ps : List PStmt} {c : V} {f :
   exact this
 
 /-- **A conditional call into another function.** -/
-theorem callIf_spec (c : V) (f : FnId) (args : List V) : StmtSpec (callIfC c f args) (.callIf c f args) := by
-  intro κ₀ Γ Ag cl ctx e I hS st ps r Φ tl i₀ pos hc hi hp
-  have hE := hS.toEnvOK
+theorem Walks.callIf {c : V} {f : FnId} {args : List V} {h : List LHint} {s : CallSite} {ps : List PStmt}
+    {rest : List Stmt} (htail : s.tail = false) (hself : f ≠ e.id) (hsite : siteC e st c f args s = some st1) :
+    Walks e [.callIf c f args] st (.call h s :: ps) (.fall st1 ps) rest := by
+  refine Walks.single fun {κ₀ Γ Ag cl ctx I} hS {Φ} tl i₀ pos hi _ hp => ?_
   rw [walk1_callIf] at hp ⊢
   obtain ⟨hu, hcK, hcl⟩ := hp.callIf hS (es := []) (by simp [outEs])
-  unfold callIfC at hc
-  split at hc
-  · next h s ps1 =>
-    rw [Bool.cond_eq_ite] at hc
-    split at hc
-    · next hb =>
-      cases hc
-      simp only [Bool.and_eq_true, Bool.not_eq_true', beq_false] at hb
-      obtain ⟨htail, hself, hsite⟩ := hb
-      obtain ⟨Φ1, l1, i1, hcal, hrets, hloop, fn, fe, fc, hla, ha, hg⟩ := siteC_ok hE hi hsite (I.kf.getD i₀ 0)
-      refine ⟨[.call h s], ps1, Φ1, rfl, l1, ?_, fun v hv => hg v (pathVals_callIf v hv), fun _ _ => ⟨_, rfl, i1⟩,
-        fun _ _ h => (nomatch h), i1.bd⟩
-      refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + (callPre s).length + 1), ofK (addressOfIndex I.fp))]
-        (by simp [outEs, calls_callIf])
-        ⟨fun _ h hm => by
-          simp only [List.mem_singleton] at hm
-          subst hm
-          exact ⟨isInK_ofK _, isInK_ofK _⟩,
-        fun j hj c hc hf => by
-          obtain rfl : j = 0 := by simp at hj; omega
-          simp only [outEs, calls_callIf, List.getElem?_cons_zero, Option.some.injEq] at hc
-          subst hc
-          exact absurd (hf.trans hS.hid) hself⟩
-        (fun _ h => nomatch h)
-        fun Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs hks hk => ?_
-      simp only [outEs, calls_callIf] at hks
-      have hk1 := hk tl rfl
-      rw [calls_callIf] at hk1
-      exact callIf_words hS i1 hcal hrets hloop hu hcK hcl fn fe fc hla ha (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl)
-        hks hk1 fun h => by rw [htail] at h; cases h
-    · cases hc
-  · cases hc
+  obtain ⟨Φ1, l1, i1, hcal, hrets, hloop, fn, fe, fc, hla, ha, hg⟩ :=
+    siteC_ok hS.toEnvOK hi hsite (I.kf.getD i₀ 0)
+  refine ⟨[.call h s], ps, Φ1, rfl, l1, ?_, fun v hv => hg v (pathVals_callIf v hv), fun _ _ => ⟨_, rfl, i1⟩,
+    fun _ _ h => (nomatch h), i1.bd⟩
+  refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + (callPre s).length + 1), ofK (addressOfIndex I.fp))]
+    (by simp [outEs, calls_callIf])
+    ⟨fun _ h hm => by
+      simp only [List.mem_singleton] at hm
+      subst hm
+      exact ⟨isInK_ofK _, isInK_ofK _⟩,
+    fun j hj c hc hf => by
+      obtain rfl : j = 0 := by simp at hj; omega
+      simp only [outEs, calls_callIf, List.getElem?_cons_zero, Option.some.injEq] at hc
+      subst hc
+      exact absurd (hf.trans hS.hid) hself⟩
+    (fun _ h => nomatch h)
+    fun Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs hks hk => ?_
+  simp only [outEs, calls_callIf] at hks
+  have hk1 := hk tl rfl
+  rw [calls_callIf] at hk1
+  exact callIf_words hS i1 hcal hrets hloop hu hcK hcl fn fe fc hla ha (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl)
+    hks hk1 fun h => by rw [htail] at h; cases h
 
 end
 end LeanVM.Compiler.CheckC

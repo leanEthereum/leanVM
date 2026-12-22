@@ -13,7 +13,8 @@ public import Mathlib.Util.CompileInductive
 # The primitives of the kernel's walks
 
 Tests by the recursors, and sets by `Nat`'s operations: the kernel evaluates each in few steps. A walk hands on its
-numbers by `natSeqK`. `ife`, `band` and `bor` are for the kernel alone: compiled, a recursor evaluates both its branches.
+numbers by `natSeqK`. Compiled, a recursor evaluates both its branches: compiled code has the usual tests in their
+place.
 -/
 
 namespace LeanVM.Compiler.Kernel
@@ -42,6 +43,13 @@ def natSeqC {β : Sort v} (n : Nat) (k : Nat → β) : β := k n
 @[simp] theorem band_eq (a b : Bool) : band a b = (a && b) := by cases a <;> rfl
 @[simp] theorem bor_eq (a b : Bool) : bor a b = (a || b) := by cases a <;> rfl
 @[simp] theorem bnot_eq (a : Bool) : bnot a = !a := by cases a <;> rfl
+
+@[macro_inline] def ifeC {β : Type} (c : Bool) (t e : β) : β := bif c then t else e
+@[macro_inline] def bandC (a b : Bool) : Bool := a && b
+@[macro_inline] def borC (a b : Bool) : Bool := a || b
+@[csimp] theorem ife_eq_ifeC : @ife = @ifeC := by funext β c t e; exact ife_eq c t e
+@[csimp] theorem band_eq_bandC : @band = @bandC := by funext a b; exact band_eq a b
+@[csimp] theorem bor_eq_borC : @bor = @borC := by funext a b; exact bor_eq a b
 
 end
 end LeanVM.Compiler.Kernel

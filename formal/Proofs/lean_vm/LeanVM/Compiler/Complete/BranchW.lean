@@ -11,8 +11,8 @@ public import LeanVM.Compiler.Complete.BlkW
 /-!
 # The words of placed branches
 
-An `ite` (`blkW_iteN`), a `match` of one stage (`blkW_chain1`) and a chain of stages (`StagesW`, `stagesW_join`,
-`stagesW_next`, `blkW_chainS`), from the words of the arm the path takes.
+An `ite` (`blkW_iteN`) and a chain of stages (`StagesW`, `stagesW_join`, `stagesW_next`, `blkW_chainS`), from the words
+of the arm the path takes.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -276,35 +276,6 @@ def JumpTo (oc od of t : ℕ) : Prop :=
   ∀ (fall : Prop) (taken : E → E → Prop), taken (Γ.tgt t) (ofK (addressOfIndex fp)) →
     JW fp hdr FS Ag oc od of fall taken
 
-/-- **The words of a one-stage chain** (a `match` whose arms jump to the join): the join's `SET`,
-the table read at the selector and the jump into the picked arm `j`, whose words (`wL`) end by
-going on at the join with the statements after the `match`. -/
-theorem wS_chain1 {h : List LHint} {join lx entry one sfp first : ℕ}
-    {blocks : List (List PStmt)} {cs rest : List Stmt} {xv : V} {arms : List (List Stmt)}
-    {pos : ℕ} {ks : List (ℕ × ℕ)} {next : List Stmt → List (ℕ × ℕ) → Prop}
-    {kj : List (ℕ × ℕ) → E → E → Prop} {kret khalt : Prop}
-    (hcs : ctrlSplit cs = some (.match_ xv arms, rest))
-    (hset : HW Γ fp Ag (Γ.pc0 + pos) (.set join (.local (pos + 3 + armsSize blocks))))
-    (hslot : HW Γ fp Ag (Γ.pc0 + pos + 1) (.slot lx first entry))
-    (j : ℕ) (hj : j < blocks.length) (ha : j < arms.length)
-    (hx : σ xv = ofK (addressOfIndex j)) (hne : ∀ i < j, σ xv ≠ ofK (addressOfIndex i))
-    (hhead : JumpTo Γ fp hdr FS Ag one entry sfp (pos + 3 + armsSize (blocks.take j)))
-    (harm : wL Γ fp σ hdr FS Ag cl blocks[j] arms[j] (pos + 3 + armsSize (blocks.take j)) ks
-      (fun ks' => Γ.tgt (pos + 3 + armsSize (blocks.take j) + blockSize blocks[j]) =
-          Γ.tgt (pos + 3 + armsSize blocks) ∧ next rest ks')
-      (fun ks' d f => d = Γ.tgt (pos + 3 + armsSize blocks) ∧ f = ofK (addressOfIndex fp) ∧
-        next rest ks') kret khalt) :
-    wS Γ fp σ hdr FS Ag cl (.chain h join lx entry one sfp [first] [blocks]) cs pos ks next kj
-      kret khalt := by
-  simp only [wS, hcs, stagesSize, Nat.add_zero, List.headD_cons]
-  refine ⟨hset, hslot, hhead _ _ ?_⟩
-  simp only [List.length_singleton, List.take_succ_cons, List.take_zero, List.drop_succ_cons,
-    List.drop_zero, wStages]
-  refine wArms_pick blocks arms 0 (pos + 3) j hj ha (by simpa using hx)
-    (fun i hi => by simpa using hne i hi) rfl rfl ?_
-  simp only [true_and]
-  exact harm
-
 /-- **The words of the picked arm of a last stage**: its block's words given how its path ends,
 then the jump to the join (an arm but the last) or the fall into it (the last arm). -/
 theorem wL_arm_join {o : Out} {blk : List PStmt} {a : List Stmt} {p T j n join one sfp : ℕ}
@@ -388,41 +359,6 @@ theorem jumpTo_of {size : ℕ} (hr : Rds Ag fp size (fwd hdr FS)) {oc od of t : 
     (by rw [hod]; exact isInK_ofK _) (by rw [hof]; exact isInK_ofK _)
     (fun h0 => absurd (hoc ▸ h0) one_ne_zero) fun _ => by rw [hod, hof]; exact ht
 
-/-- **A one-stage chain's table holds its arms' targets**, from the jump table fills of the chain
-node at its position. -/
-theorem slot_chain1 {Ag' : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop}
-    {h : List LHint} {join lx entry one sfp first pos j : ℕ} {blocks : List (List PStmt)}
-    (hF : FillsIn Γ Ag' pos [PStmt.chain h join lx entry one sfp [first] [blocks]])
-    (hj : j < blocks.length) : ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag' σ' Ψ kh κ L →
-      L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) =
-        some (Γ.tgt (pos + 3 + armsSize (blocks.take j))) :=
-  hF 0 _ _ (by
-    have := (armsFills_mem 0 first blocks 0 (pos + 3) j hj).1
-    simp only [Nat.zero_add] at this
-    simpa [blockFills, stmtFills, stagesFills] using this)
-
-/-- **A one-stage chain's head words** (`blkW_chain1`'s `hhead`) from its cells' words: the join
-holds the `SET`'s immediate, the selector `g^j`, the entry the picked arm's target, which the
-table slot holds, `1`, and this frame. -/
-theorem head_words {size : ℕ} (hr : Rds Ag fp size (fwd hdr FS))
-    {join lx entry one sfp first pos j : ℕ} {blocks : List (List PStmt)}
-    (hjoin : join < size) (hlx : lx < size) (hent : entry < size) (hone : one < size)
-    (hsfp : sfp < size)
-    (hfj : fwd hdr FS join = kwOf Γ (.local (pos + 3 + armsSize blocks)))
-    (hfjt : fwd hdr FS join = Γ.tgt (pos + 3 + armsSize blocks))
-    (hfx : fwd hdr FS lx = ofK (addressOfIndex j))
-    (hfe : fwd hdr FS entry = Γ.tgt (pos + 3 + armsSize (blocks.take j)))
-    (hslot : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) =
-        some (Γ.tgt (pos + 3 + armsSize (blocks.take j))))
-    (hfo : fwd hdr FS one = 1) (hfs : fwd hdr FS sfp = ofK (addressOfIndex fp)) :
-    HW Γ fp Ag (Γ.pc0 + pos) (.set join (.local (pos + 3 + armsSize blocks))) ∧
-      HW Γ fp Ag (Γ.pc0 + pos + 1) (.slot lx first entry) ∧
-      JumpTo Γ fp hdr FS Ag one entry sfp (pos + 3 + armsSize (blocks.take j)) ∧
-      (j + 1 ≠ blocks.length → JumpTo Γ fp hdr FS Ag one join sfp (pos + 3 + armsSize blocks)) :=
-  ⟨set_hw hr hjoin hfj, slot_hw hr hlx hent hfx fun κ L hA => by rw [hfe]; exact hslot κ L hA,
-    jumpTo_of hr hone hent hsfp hfo hfe hfs, fun _ => jumpTo_of hr hone hjoin hsfp hfo hfjt hfs⟩
-
 end
 
 theorem armsOps_mem : ∀ (blocks : List (List PStmt)) (pos j : ℕ) (hj : j < blocks.length),
@@ -435,63 +371,6 @@ theorem armsOps_mem : ∀ (blocks : List (List PStmt)) (pos j : ℕ) (hj : j < b
     simp only [armsOps, List.mem_append]
     refine Or.inr (armsOps_mem bs (pos + blockSize b) j (by simpa using hj) o ?_)
     simpa [armsSize, List.take_succ_cons, Nat.add_assoc] using ho
-
-section
-
-variable {κ₀ : ℕ} {Γ : Site κ₀}
-  {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {cl : List Call}
-  {ctx : Compiler.Ctx} {I : Inst}
-
-/-- **The words of a one-stage chain** (an unchained `match`) from those of the block of the arm
-its selector picks, the join's `SET`, the table read and the jumps (`hhead`, from the cells'
-words). -/
-theorem blkW_chain1 {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry one sfp first : ℕ}
-    {blocks : List (List PStmt)} {x : V} {arms : List (List Stmt)} {tl : List Stmt} {o : Out}
-    {i₀ pos j : ℕ} {blk : List PStmt} (hj : j < blocks.length) (ha : j < arms.length)
-    (hbj : blocks[j] = blk ++
-      (if j + 1 != blocks.length then [PStmt.op [] (.jump one join sfp)] else []))
-    (hx : I.σ x = ofK (addressOfIndex j)) (hne : ∀ i < j, I.σ x ≠ ofK (addressOfIndex i))
-    (hxS : ∀ σ', I.Same σ' → σ' x = I.σ x)
-    (hB : BlkW Γ I ctx Ag cl C blk arms[j] [] o i₀ (pos + 3 + armsSize (blocks.take j)))
-    (hhead : PremW I ctx → ∀ Ψ, C Ψ → ∀ σ', I.Same σ' → ∀ kh : ℕ → E × E,
-      (∀ o' ∈ blockOps [PStmt.chain h join lx entry one sfp [first] [blocks]] pos, o' ∈ I.ops) →
-      HW Γ I.fp (Ag σ' Ψ kh) (Γ.pc0 + pos) (.set join (.local (pos + 3 + armsSize blocks))) ∧
-      HW Γ I.fp (Ag σ' Ψ kh) (Γ.pc0 + pos + 1) (.slot lx first entry) ∧
-      JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one entry sfp
-        (pos + 3 + armsSize (blocks.take j)) ∧
-      (j + 1 ≠ blocks.length → JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one join sfp
-        (pos + 3 + armsSize blocks))) :
-    BlkW Γ I ctx Ag cl C [PStmt.chain h join lx entry one sfp [first] [blocks]] [.match_ x arms]
-      tl o i₀ pos := by
-  obtain ⟨hs, hl, hok, hW⟩ := hB
-  refine ⟨hs, hl, hok, fun hP hK Ψ hΨ σ' hσ kh cs ks next kj kret khalt hops hcs hks hout => ?_⟩
-  obtain ⟨hset, hslot, hhd, hjn⟩ := hhead hP Ψ hΨ σ' hσ kh hops
-  have hcs' : ctrlSplit cs = some (.match_ x arms, tl) := by rw [hcs]; rfl
-  simp only [wLc, List.isEmpty_nil, ite_true]
-  refine wS_chain1 hcs' hset hslot j hj ha (by rw [hxS σ' hσ]; exact hx)
-    (fun i hi => by rw [hxS σ' hσ]; exact hne i hi) hhd ?_
-  rw [hbj]
-  refine wL_arm_join (N := fun ks' => next tl ks')
-    (fun nx kx hk => hW hP hK Ψ hΨ σ' hσ kh arms[j] ks nx kx kret khalt (fun o' ho' => hops o' ?_)
-      (by simp) hks hk) ?_ (fun hlast => ?_) hjn
-  · have h1 : o' ∈ blockOps blocks[j] (pos + 3 + armsSize (blocks.take j)) := by
-      rw [hbj, bops_append]
-      exact List.mem_append_left _ ho'
-    have h2 := armsOps_mem blocks (pos + 3) j hj o' h1
-    simp only [blockOps, stmtOps, stagesOps, List.mem_append, List.append_nil]
-    exact Or.inr h2
-  · cases o with
-    | fall es => exact fun _ _ => hout tl rfl
-    | ret es vs => exact hout
-    | stuck => exact hout.elim
-  · have hb0 : blocks[j] = blk := by
-      rw [hbj]
-      simp [hlast]
-    have := armsSize_take_succ blocks j hj
-    rw [hlast, List.take_length, hb0] at this
-    omega
-
-end
 
 section
 
@@ -529,13 +408,6 @@ variable {κ₀ : ℕ} {Γ : Site κ₀}
   {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {cl : List Call}
   {ctx : Compiler.Ctx} {I : Inst}
 
-theorem fills_arm {h : List LHint} {join lx entry one sfp first pos j : ℕ}
-    {bs : List (List PStmt)} (hF : FillsIn Γ Ag pos [PStmt.chain h join lx entry one sfp [first] [bs]])
-    (hj : j < bs.length) : FillsIn Γ Ag (pos + 3 + armsSize (bs.take j)) bs[j] :=
-  fun f k i hm => hF f k i (by
-    have := armsFills_blk f first bs 0 (pos + 3) j hj hm
-    simpa [blockFills, stmtFills, stagesFills] using this)
-
 /-- The values a `match`'s path reads: its selector and the picked arm's. -/
 theorem pathVals_match {σ : Val} {x : V} {arms : List (List Stmt)} {j : ℕ} (hj : j < arms.length)
     {o : Out} (hsel : armSels σ x 0 arms = pathSels σ arms[j]) :
@@ -547,24 +419,6 @@ theorem pathVals_match {σ : Val} {x : V} {arms : List (List Stmt)} {j : ℕ} (h
   simp only [pathVals, hs, sels1, hsel] at hv ⊢
   simp only [List.mem_append, List.mem_cons] at hv ⊢
   tauto
-
-/-- A one-stage chain's instructions: the join's `SET`, the `SLOT`, the `JUMP`, the arms, all in
-the final placement. -/
-theorem opsIn_chain1 {h : List LHint} {join lx entry one sfp first pos : ℕ}
-    {bs : List (List PStmt)}
-    (hO : OpsIn I pos (stmtOps (.chain h join lx entry one sfp [first] [bs]) pos)) :
-    I.ops[pos]? = some (.set join (.local (pos + 3 + armsSize bs))) ∧
-      LOp.slot lx first entry ∈ I.ops ∧ LOp.jump one entry sfp ∈ I.ops ∧
-      OpsIn I (pos + 3) (armsOps bs (pos + 3)) ∧ pos + 3 + armsSize bs ≤ I.ops.length := by
-  simp only [stmtOps, stagesOps, stagesSize, List.append_nil, Nat.add_zero, List.headD_cons]
-    at hO
-  have hR := hO.right
-  simp only [List.length_cons, List.length_nil] at hR
-  have hlen := hO (2 + armsSize bs) (by simp [armsOps_length]; omega)
-  refine ⟨by simpa using hO 0 (by simp), hO.mem _ (by simp), hO.mem _ (by simp), by simpa using hR,
-    ?_⟩
-  have := (List.getElem?_eq_some_iff.mp hlen).1
-  omega
 
 /-- **The words of the stages a block adds to an open chain**, then the block after the chain:
 `stagesN` from the absolute position `q`, the first stage entered at its arm `T`, the block `blk`
@@ -585,8 +439,6 @@ def StagesW (C : (ℕ → E) → Prop) (stagesN : List (List (List PStmt))) (blk
       kret khalt ks (Γ.tgt T) (ofK (addressOfIndex I.fp)))
 
 end
-
-
 
 section
 

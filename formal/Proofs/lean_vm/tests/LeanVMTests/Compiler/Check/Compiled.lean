@@ -1,5 +1,5 @@
 import LeanVM.Compiler.Check.Sound.PiecesSound
-import LeanVM.Compiler.Complete.OfCheckF
+import LeanVM.Compiler.Complete.OfCheck
 import LeanVMTests.Programs.Basic
 
 /-!
@@ -16,8 +16,8 @@ namespace LeanVMTests.Compiler.Check.Compiled
 
 open Lean (ToExpr toExpr mkConst mkApp2 mkApp3)
 open LeanVM LeanVM.Core LeanVM.Compiler LeanVM.Semantics LeanVM.Compiler.CheckS LeanVM.Compiler.CheckT
-open LeanVM.Compiler.Complete (CplChecked tmpsApartB fgivenOf cplChecked_of_checkF)
-open LeanVM.Compiler.CheckC.Fast (checkF)
+open LeanVM.Compiler.Complete (CplChecked tmpsApartB givenOf cplChecked_of_check)
+open LeanVM.Compiler.CheckC (checkC)
 
 /-! ## The compiler's output as a term -/
 
@@ -79,7 +79,7 @@ noncomputable def soundB (o : Out) : Bool :=
 /-- The completeness check, with no table of instructions. -/
 noncomputable def completeB (o : Out) : Bool :=
   tmpsApartB (tfOf o) (pfOf o) &&
-    checkF (fgivenOf loops tables o.1.1.id (tabOf o) ⟨.leaf 0, .leaf 0⟩) o.1.1 o.2.1
+    checkC (givenOf loops tables o.1.1.id (tabOf o) ⟨.leaf 0, .leaf 0⟩) o.1.1 o.2.1
 
 /-- Every function of the program passes both. -/
 noncomputable def checks (p : List Out × Tables) : Bool :=
@@ -94,7 +94,7 @@ theorem checked {p : List Out × Tables} (h : checks p = true) : ∀ o ∈ p.1,
   simp only [soundB, completeB, Bool.and_eq_true] at h
   have hP := fun v l h => PlaceTable.locs_of_places (t := tabOf o) (v := v) (l := l) h
   exact ⟨SoundFn.of_seg hP h.1.1 (Seg.of_kc hP (fun _ _ h h1 _ => absurd h1 (by omega)) h.1.2),
-    cplChecked_of_checkF h.2.1 rfl h.2.2⟩
+    cplChecked_of_check h.2.1 rfl h.2.2⟩
 
 /-! ## The programs -/
 

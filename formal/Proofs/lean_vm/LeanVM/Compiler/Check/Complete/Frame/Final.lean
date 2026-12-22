@@ -6,16 +6,16 @@
 
 module
 
-public import LeanVM.Compiler.Check.Complete.Frame.Blocks
+public import LeanVM.Compiler.Check.Complete.Frame.Parts
 public import LeanVM.Compiler.Complete.Fn
 public import LeanVM.Compiler.Complete.Program
 
 /-!
 # From the walk to the frame
 
-The function level: the walk's initial state, and what is asked of the emitted program (`Emitted`, `emitted_of_placedAs`
-for a compiled one) and of what `checkC` is given (`GivenOk`). **`consistent_of_check`**: a function `checkC` accepts
-has a frame family with the frame side's clauses and words, from which the body's meaning is read.
+The function level: what is asked of the emitted program (`Emitted`, `emitted_of_placedAs` for a compiled one) and of
+what the check is given (`GivenOk`). **`consistent_of_check`**: an accepted function (`Checked`) has a frame family with
+the frame side's clauses and words, from which the body's meaning is read.
 -/
 
 namespace LeanVM.Compiler.CheckC
@@ -203,7 +203,6 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
   | mulNextFrame => exact hwo.elim
   | setNextFrame => exact hwo.elim
 
-
 /-- One frame for each class of valuations agreeing off the temporaries, from the walk's words
 (`hWW`). -/
 theorem family_of_walk {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) (hta : TmpsApart tf pf) (fp : ℕ)
@@ -285,110 +284,6 @@ theorem family_of_walk {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Pla
       fun hl htl hhk ⟨rd, hrd⟩ =>
         (hp es vs hw₀ ha₀ ⟨rd, hRd rd hrd⟩ σ hSame).2 hl htl hhk ⟨rd, hrd⟩⟩
 
-/-! ## The initial state -/
-
-section Init
-
-variable {e : Env} {I : Inst}
-
-theorem tmpSet_ok : ∀ (ts : List V) (W W1 : ℕ), tmpSet e ts W = some W1 →
-    (∀ t ∈ ts, ∃ c, cellV e t = some c ∧ 2 ≤ c ∧ c < e.size ∧ W1.testBit c = true) ∧
-      ∀ n, W.testBit n = true → W1.testBit n = true
-  | [], W, W1, h => by cases h; exact ⟨fun _ h => (nomatch h), fun _ h => h⟩
-  | t :: ts, W, W1, h => by
-    unfold tmpSet at h
-    split at h
-    · next c hc =>
-      rw [Bool.cond_eq_ite] at h
-      split at h
-      · next hb =>
-        rw [Bool.and_eq_true] at hb
-        obtain ⟨h1, h2⟩ := tmpSet_ok ts _ _ h
-        refine ⟨fun x hx => ?_, fun n hn => h2 n (by rw [testBit_set, hn]; rfl)⟩
-        rcases List.mem_cons.mp hx with rfl | hx
-        · exact ⟨c, hc, Nat.le_of_ble_eq_true hb.1, Nat.lt_of_lt_of_le (Nat.lt_succ_self _)
-            (Nat.le_of_ble_eq_true hb.2),
-            h2 c (by rw [testBit_set]; simp)⟩
-        · exact h1 x hx
-      · cases h
-    · cases h
-
-theorem cellP_loc {locs : VMap Loc} {v : V} {n : ℕ} (h : cellP locs v = some n) : locs[v]? = some (.cell n) := by
-  unfold cellP at h
-  split at h
-  · next hl => cases h; exact hl
-  · cases h
-
-theorem cellP_of (hE : EnvOK e I) {v : V} {n : ℕ} (h : cellV e v = some n) : cellP I.locs v = some n := by
-  unfold cellP; rw [cellV_loc hE h]
-
-/-- Nothing is fixed before the parameters; the temporaries' cells are taken. -/
-theorem init_inv (hE : EnvOK e I) {W : ℕ} (h : tmpSet e I.tmps 3 = some W) : Inv I ⟨W, 0, 0, {}, {}⟩ fun _ => none := by
-  obtain ⟨h1, h2⟩ := tmpSet_ok _ _ _ h
-  refine ⟨fun _ _ h => (nomatch h), fun n hn => ?_, fun n hn => ?_, fun n hn => ?_, fun n x hx => ?_, fun n x hx => ?_⟩
-  · rcases hn with hn | ⟨t, ht, hc⟩
-    · refine h2 n ?_
-      obtain rfl | rfl : n = 0 ∨ n = 1 := by omega
-      · rfl
-      · rfl
-    · obtain ⟨c, a1, -, -, a4⟩ := h1 t ht
-      rw [cellP_of hE a1] at hc
-      cases hc
-      exact a4
-  · have hn1 : (0 : ℕ).testBit n = true := hn
-    rw [Nat.zero_testBit] at hn1; cases hn1
-  · have hn1 : (0 : ℕ).testBit n = true := hn
-    rw [Nat.zero_testBit] at hn1; cases hn1
-  · have hx1 : ({} : NMap Def).get? n = some x := hx
-    simp at hx1
-  · have hx1 : ({} : NMap (List (ℕ × ℕ))).get? n = some x := hx
-    simp at hx1
-
-/-- The parameters, in the argument cells. -/
-theorem initP_ok (hE : EnvOK e I) : ∀ (vs : List V) (c : ℕ) (st st1 : CSt) (Φ : PF), Inv I st Φ →
-    initP e vs c st = some st1 → ∃ Φ1, Le Φ Φ1 ∧ Inv I st1 Φ1 ∧ ∀ v ∈ vs, Good I Φ1 v
-  | [], _, st, _, Φ, h, hi => by cases hi; exact ⟨Φ, Le.refl _, h, fun _ h => nomatch h⟩
-  | v :: vs, c, st, st1, Φ, h, hi => by
-    unfold initP at hi
-    split at hi
-    · next n hn =>
-      rw [Bool.cond_eq_ite] at hi
-      split at hi
-      · next hb =>
-        simp only [Bool.and_eq_true, Nat.beq_eq] at hb
-        obtain ⟨rfl, hc, hf⟩ := hb
-        obtain ⟨Φ1, a1, a2, a3⟩ := h.wr hE hf (I.σ v)
-        have hg : Good I Φ1 v := .of_cell (cellV_loc hE hn) a3
-        obtain ⟨Φ2, b1, b2, b3⟩ := initP_ok hE vs _ _ _ Φ1 (a2.know hc hg) hi
-        exact ⟨Φ2, a1.trans b1, b2, fun w hw => (List.mem_cons.mp hw).elim (fun h => h ▸ hg.mono b1) (b3 w)⟩
-      · cases hi
-    · cases hi
-
-/-- A registered loop helper's own pointer. -/
-theorem initSelf_ok (hE : EnvOK e I) {st st1 : CSt} {Φ : PF} (h : Inv I st Φ) (hi : initSelf e st = some st1) :
-    ∃ Φ1, Le Φ Φ1 ∧ Inv I st1 Φ1 ∧ (e.reg e.id = true → Φ1 (2 + e.nargs) = some I.fpw) := by
-  unfold initSelf at hi
-  rw [Bool.cond_eq_ite] at hi
-  split at hi
-  · rw [Bool.cond_eq_ite] at hi
-    split at hi
-    · next hf =>
-      cases hi
-      obtain ⟨Φ1, a1, a2, a3⟩ := h.wr hE hf I.fpw
-      exact ⟨Φ1, a1, a2.df (x := .fpw) a3, fun _ => a3⟩
-    · cases hi
-  · next hr => cases hi; exact ⟨Φ, Le.refl _, h, fun h => absurd h hr⟩
-
-theorem allB_iff {α : Type} (p : α → Bool) : ∀ l : List α, allB p l = true ↔ ∀ a ∈ l, p a = true
-  | [] => by simp [allB]
-  | a :: as => by simp [allB, allB_iff p as]
-
-theorem belowB_ok {size : ℕ} {ops : List LOp} (h : belowB size ops = true) : OpsBelow size ops := fun o ho c hc => by
-  have := (allB_iff _ _).mp ((allB_iff _ _).mp h o ho) c hc
-  exact Nat.le_of_ble_eq_true this
-
-end Init
-
 /-! ## The function -/
 
 /-- **What the frame side takes of the emitted program around the function**: its jump table slots, the sizes of the
@@ -408,36 +303,12 @@ structure Emitted {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) 
   /-- A registered loop helper has a loop helper's name. -/
   loopName : registered (loopTable W.p) tf.core.id → isLoopName tf.name = true
 
-/-- `checkC`'s result, in parts. -/
-theorem checkC_parts {G : Given} {fn : Core.Fn} {pf : PFn}
-    (h : checkC G fn pf = true) : 2 ≤ pf.frameSize ∧ OpsBelow pf.frameSize (blockOps pf.body 0) ∧
-    ∃ W st st1, tmpSet (envOf G fn pf) (Stmt.tmpsList fn.body) 3 = some W ∧
-      initP (envOf G fn pf) fn.params 2 ⟨W, 0, 0, {}, {}⟩ = some st ∧ initSelf (envOf G fn pf) st = some st1 ∧
-      ckL (envOf G fn pf) fn.body st1 pf.body = some .ret := by
-  unfold checkC at h
-  dsimp only at h
-  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
-  obtain ⟨h1, h2, -, h3⟩ := h
-  refine ⟨Nat.le_of_ble_eq_true h1, belowB_ok h2, ?_⟩
-  split at h3
-  · next W hW =>
-    split at h3
-    · next st hst =>
-      split at h3
-      · next st1 hst1 =>
-        split at h3
-        · next hr => exact ⟨W, st, st1, hW, hst, hst1, hr⟩
-        · cases h3
-      · cases h3
-    · cases h3
-  · cases h3
-
 section Function
 
-/-- **What `checkC` is given of a function is right**: places of its placed function, registered loop helpers of the
+/-- **What the check is given of a function is right**: places of its placed function, registered loop helpers of the
 loop table (the function itself, if it is one), shared tables of the program and constant parameters of the function. -/
 structure GivenOk (loops : Loops) (tables : Tables) (tf : TracedFn) (pf : Placed) (G : Given) : Prop where
-  places : ∀ v l, G.P v = some l → pf.locs[v]? = some l
+  places : ∀ v l, G.P.places v = some l → pf.locs[v]? = some l
   reg : ∀ f, G.reg f = true → (loops[f]?).any (·.registered) = true
   self : (loops[tf.core.id]?).any (·.registered) = true → G.reg tf.core.id = true
   shared : ∀ p ∈ G.shared, p ∈ tables.shared
@@ -485,21 +356,17 @@ theorem Emitted.fillsIn (hEm : Emitted W tf pf) {fp : ℕ} {hdr : E × E} {es : 
 
 /-- The site of the walk. -/
 theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf) (hG : GivenOk (loopTable W.p) tables tf pf G)
-    (hsh : SharedIn W.slots tables) (hck : checkC G tf.core pf.fn = true) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
+    (hsh : SharedIn W.slots tables) (hck : Checked G tf.core pf.fn) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
     {hdr : E × E} {σ : Val} {es : List Ev} {vs : List V} (kfps : List ℕ)
     (hw : walk σ tf.core.body = .ret es vs)
     (hadr : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0)))
     (hrd : ∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) :
     SiteOK (World.cplSite W tf.core.id) (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (calls es)
       (ctxOf (loopTable W.p) (sigTable W.p) tf) (envOf G tf.core pf.fn) (instK W tf pf fp hdr σ es kfps) := by
-  obtain ⟨h2, hbelow, T, -, -, hT, -⟩ := checkC_parts hck
+  obtain ⟨h2, hbelow, -, T, -, hT, -⟩ := hck
   have hE : EnvOK (envOf G tf.core pf.fn) (instK W tf pf fp hdr σ es kfps) := ⟨hG.places, rfl, h2, hfp⟩
   have hin : ∀ v ∈ Stmt.tmpsList tf.core.body, ∀ n, cellP pf.locs v = some n → 2 ≤ n := fun v hv n hn => by
-    obtain ⟨c, a1, a2, -⟩ := (tmpSet_ok _ _ _ hT).1 v hv
-    have := cellP_of hE a1
-    rw [show (instK W tf pf fp hdr σ es kfps).locs = pf.locs from rfl, hn] at this
-    cases this
-    exact a2
+    exact (hT.cell hE.P hv hn).1
   have hOk := hEm.ok hta (fp := fp) (hdr := hdr) (σ := σ) (es := es) [] hrd
   refine
   { toEnvOK := hE, kconst := (fun _ _ _ => rfl), rd := hrd, hRd := (fun _ h => h), haddr := (fun q hq => ?_),
@@ -530,32 +397,30 @@ theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf) (hG : GivenOk (l
     simp only [SlotWord]
     exact congrArg some (Layout.immediateWord_pow hp1 (hEm.entLt _))
 
-/-- **An accepted function's walk**: the frame words, from `checkC` alone. -/
+/-- **An accepted function's walk**: the frame words. -/
 theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
     (hG : GivenOk (loopTable W.p) tables tf pf G) (hsh : SharedIn W.slots tables)
-    (hck : checkC G tf.core pf.fn = true) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0) (kfps : List ℕ) (hdr : E × E) :
+    (hck : Checked G tf.core pf.fn) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0) (kfps : List ℕ) (hdr : E × E) :
     WalkWords W tf pf fp kfps hdr := by
   intro σ es vs hw hadr hrd
   have hS := site_ok hEm hta hG hsh hck hfp kfps hw hadr hrd
   have hE := hS.toEnvOK
   have hfresh := hta.fresh
   set I := instK W tf pf fp hdr σ es kfps with hI
-  obtain ⟨-, -, T, st, st1, hT, hin, hself, hwk⟩ := checkC_parts hck
-  have i0 := init_inv (I := I) hE hT
-  obtain ⟨Φ1, l1, i1, g1⟩ := initP_ok hE _ _ _ _ _ i0 hin
-  obtain ⟨Φ2, l2, i2, g2⟩ := initSelf_ok hE i1 hself
+  obtain ⟨-, -, -, T, st, hT, hin, hwk⟩ := hck
+  obtain ⟨Φ2, i2, g1, g2⟩ := initC_ok hS.toInstOK hT hin
   have hwI : walk I.σ tf.core.body = .ret es vs := by
     show walk (zeroTmps (Stmt.tmpsList tf.core.body) σ) tf.core.body = _
     rw [← hw]
     exact walk_congr _ fun v hv => zeroTmps_off fun ht => (hfresh.2 v ht).1 hv
-  have hpost := blockOK hS tf.core.body st1 pf.fn.body .ret Φ2 [] 0 0 hwk i2 (by
+  have hpost := hwk hS [] 0 0 i2 (fun _ _ => Through.nil _) (by
     rw [hwI]
     exact ⟨fun v hv ht => (hfresh.2 v ht).1 hv, fun _ h => h, by simp, fun _ h => h, fun j _ => by simp [outEs],
       fun i hi => by
         show (blockOps pf.fn.body 0)[0 + i]? = _
         rw [Nat.zero_add, List.getElem?_eq_getElem hi], hEm.fillsIn⟩)
   rw [hwI] at hpost
-  obtain ⟨Φ3, l3, ⟨hs, hlen, hhs, hW⟩, g3, -, -, hbd⟩ := hpost.whole rfl (by simp)
+  obtain ⟨Φ3, l3, ⟨hs, hlen, hhs, hW⟩, g3, -, -, hbd⟩ := hpost.whole (by simp) (by simp)
   have hΨ : Ext Φ3 fun n => (Φ3 n).getD 0 := fun n w hn => by simp [hn]
   refine ⟨fun n => (Φ3 n).getD 0, fun i => hs.getD i (0, 0), fun σ' hσ => ⟨fun _ _ => ?_, ?_⟩⟩
   · -- the clauses
@@ -570,10 +435,7 @@ theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
       exact ⟨b1, b2, by simp [patchT, b3, h2]⟩
     have htmp : ∀ t ∈ Stmt.tmpsList tf.core.body, ∀ n, cellP pf.locs t = some n → 2 ≤ n ∧ n < pf.fn.frameSize ∧
         patchT I (fun n => (Φ3 n).getD 0) σ' n = σ' t := fun t ht n hn => by
-      obtain ⟨c, a1, a2, a3, -⟩ := (tmpSet_ok _ _ _ hT).1 t ht
-      have hc := cellP_of hE a1
-      rw [show I.locs = pf.locs from rfl, hn] at hc
-      cases hc
+      obtain ⟨a2, a3, -⟩ := hT.cell hE.P ht hn
       have htc : I.tc n := ⟨t, ht, hn⟩
       have hch := Classical.choose_spec htc
       have heq : Classical.choose htc = t := hta.inj _ hch.1 t ht n hch.2 hn
@@ -583,7 +445,7 @@ theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
       intro v hv
       simp only [readsP, List.mem_append, List.mem_flatMap] at hv
       rcases hv with (((hv | ⟨ev, he, hv⟩) | hv) | ⟨ev, he, hv⟩) | hv
-      · exact Or.inr ⟨fun ht => (hfresh.2 v ht).2 hv, ((g1 v hv).mono l2).mono l3⟩
+      · exact Or.inr ⟨fun ht => (hfresh.2 v ht).2 hv, (g1 v hv).mono l3⟩
       · exact Or.inr ⟨fun ht => (hfresh.2 v ht).1 (hwi.1 ev he v hv), g3 v (by
           simp only [pathVals, outEs, List.mem_append, List.mem_flatMap]
           exact Or.inl (Or.inl ⟨ev, he, hv⟩))⟩
@@ -695,7 +557,7 @@ theorem pathRun_one {fp : ℕ} {σ : Val} {es : List Ev} {kfps : List ℕ} {hdr 
 /-- **An accepted function's frame is consistent**: the run side reads the body's meaning (`CplBody`) off it. -/
 theorem consistent_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
     (hG : GivenOk (loopTable W.p) tables tf pf G) (hsh : SharedIn W.slots tables)
-    (hck : checkC G tf.core pf.fn = true) (fp : ℕ) (hfp : tf.core.id = 1 → fp = 0) (kfps : List ℕ) (hdr : E × E) :
+    (hck : Checked G tf.core pf.fn) (fp : ℕ) (hfp : tf.core.id = 1 → fp = 0) (kfps : List ℕ) (hdr : E × E) :
     ∃ FS, FSOk W tf pf fp kfps hdr FS := by
   obtain ⟨FS, hcg, h⟩ := family_of_walk W tf pf hta fp kfps hdr (walkWords_of_check hEm hta hG hsh hck hfp kfps hdr)
   exact ⟨FS, hcg, fun σ es vs hw ha => ⟨(h σ es vs hw ha).1, fun L ck hok hev hjt hk =>

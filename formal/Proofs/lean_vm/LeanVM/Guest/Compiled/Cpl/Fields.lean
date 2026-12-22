@@ -7,9 +7,9 @@
 module
 
 public import LeanVM.Compiler.Check.Sound.PiecesSound
-public import LeanVM.Compiler.Check.Complete.Fast.Pieces
+public import LeanVM.Compiler.Check.Complete.Pieces
 public import LeanVM.Compiler.Check.Moded.Hints
-public import LeanVM.Compiler.Complete.OfCheckF
+public import LeanVM.Compiler.Complete.OfCheck
 public import LeanVM.Guest.Compiled.Cpl.ApartOk
 public import LeanVM.Guest.Compiled.Cpl.EntryTable
 public import LeanVM.Guest.Compiled.Cpl.ModedSites

@@ -18,9 +18,9 @@ public import LeanVM.Guest.Compiled.Placed.All
 
 Three walks read a placed function beside its core function. `chkBT` (the field `sound`): a run of the placed code
 satisfies the core body. `checkC` (`complete`): a run of the core body gives every cell one word. `modedB` (`moded`):
-each cell is written before it is read, for the executor. The forms on packed numbers are the same checks, made for the
-kernel, and what they accept the walks accept: `chkBT` on places read in windows (`Check/Sound/PiecesSound.lean`),
-`checkF` for `checkC` (`Check/Complete/Fast/`), `wL` for `modedB` (`Check/Moded/`).
+each cell is written before it is read, for the executor. Two have a form made for the kernel, and
+what it accepts the walk accepts: `chkBT` on places read in windows (`Check/Sound/PiecesSound.lean`), `wL` for `modedB`
+(`Check/Moded/`). `checkC` has one form (`Check/Complete/`).
 
 `W0` is the guest's world (`guestWorld`) on the memory of one word, its placed functions the generated data: the
 completeness instance's frame words are chosen on it, once for every memory (`FnConds.frame` chooses them before the
