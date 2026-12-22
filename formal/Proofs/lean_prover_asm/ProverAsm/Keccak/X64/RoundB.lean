@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUni
 /-!
 # The second round of an iteration of the 4-way Keccak-f loop, through the symbolic executor
 
-The last 251 instructions of `.LBB169_66` (`blkB`): the column parities of the first round's
+The last 251 instructions of `.LBB203_66` (`blkB`): the column parities of the first round's
 output, θ, ρ and π, χ and ι with the round constant at offset `16 * k + 8`, the parities of its own
 output into `parReg` for the next iteration, then `RCX += 16` and the loop's branch. `startB k`
 has the lanes where the first round leaves them (`outLoc`); the registers that also hold a stored
