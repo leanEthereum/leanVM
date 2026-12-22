@@ -70,7 +70,7 @@ def alignB : List (Sym × Nat) := [alignFact 8 64, alignFact 8 32, alignFact 8 1
 def f : Cut2 where
   i := 10
   rs := baseRs
-  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rdi, .var 5), (.rsi, .var 4), (.rdx, .var 3)]
+  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rdi, .var 5), (.rsi, .ptr 1 0), (.rdx, .var 3)]
   words := pushW ++ gotW
   labels := labs
   aliases := [(.ptr 8 (-8), 9, 0)]
