@@ -237,6 +237,28 @@ theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : 
     have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
     exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
 
+/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
+of the pool's. -/
+theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬Out σ0 S pool wp T sc m0 p := by
+  obtain ⟨-, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  have hS : ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n p := fun n hn hi =>
+    hret (Nat.lt_of_lt_of_le hi hn)
+  rintro (ho | hi | ⟨hd, -⟩)
+  · exact hown ho
+  · exact hS _ (by omega) hi
+  · rcases hd with hs | ho | hu | hpm | (⟨i, hi, hin⟩ | ho | hu)
+    · exact hS _ (by omega) hs
+    · exact hown ho
+    · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
+    · exact hpool hpm
+    · refine hsc ?_
+      rcases hin with hc | hl
+      · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
+      · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
+    · exact hown ho
+    · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
+
 end
 
 section

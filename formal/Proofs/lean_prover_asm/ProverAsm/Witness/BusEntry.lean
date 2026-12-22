@@ -535,6 +535,38 @@ theorem rodataSafeE (rs : List (BitVec 64 × Nat))
     have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
     exact absurd this (by decide)
 
+/-- The pool's memory is the `Pool` at `0x4000` and its worker at `0x5000`: the worker is not started (no parker
+word). -/
+theorem poolMemE_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dmE q) : InRegions poolLay q := by
+  rcases h with hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩
+  · exact ⟨_, List.mem_cons_self .., hq⟩
+  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
+  · obtain rfl : j = 0 := by omega
+    have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
+    exact absurd this (by decide)
+
+/-- **The pool's memory and the statics are safe**, at `m` with no stack, from the regions `rs`: their regions,
+below the GOT, apart from the stack's return address, the scratch and `rs`. -/
+theorem sharedApartE (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dmE)
+    (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 0, 0 + 8)])
+    (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ rs)) :
+    SharedApart σE 0 0x4000 0x5000 1 0x6000 scr rs m := by
+  have hp : ∀ q, PoolMem 0x4000 0x5000 1 m.dmem q → InRegions poolLay q := fun q h ↦ poolMemE_in (hd ▸ h)
+  have hs : ∀ q, DispatchStatics 0x6000 q → InRegions staticLay q := fun _ h ↦ statics_in addrE_topology addrE_pool h
+  refine ⟨fun q h1 h2 ↦ regionsApart_of poolLay staticLay (by decide) q (hp q h1) (hs q h2), fun q hq ↦ ?_⟩
+  have hin : InRegions (poolLay ++ staticLay) q :=
+    hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)
+  refine ⟨fun h ↦ hst q hin ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_, hrs q hin⟩
+  obtain ⟨r, hr, hq'⟩ := hin
+  have h1 : r.1.toNat + r.2 ≤ 0x91000 :=
+    (show ∀ r ∈ poolLay ++ staticLay, r.1.toNat + r.2 ≤ 0x91000 by decide) r hr
+  have hb : q.toNat + 1 ≤ 0x91000 := by
+    simp only [InRange, BitVec.toNat_sub] at hq'
+    have := r.1.isLt
+    have := q.isLt
+    omega
+  exact gotApart_at (g := 0x91000) (by decide +kernel) (by omega) (by decide) (Or.inr hb)
+
 /-- The `ProverState` at `psA` and the round constants. -/
 theorem psPreE : PsPre σE psA psE dmE := by
   have hrc : TranscriptTier.rcAddr = (0x3900 : BitVec 64) := by decide
@@ -907,6 +939,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by unfold LayoutBounded; decide, by decide, ?_, by decide,
     psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    sharedApartE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), ?_⟩
   · intro d hd
@@ -928,8 +961,10 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   · intro q ⟨r, hr, hq⟩
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hr
     have hm : e ∈ entsE := List.mem_append_right _ (List.mem_append_right _ he)
-    refine ⟨regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩, fun h ↦ h, ?_, ?_, ?_⟩
+    refine ⟨regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩, fun h ↦ h, ?_, ?_, ?_, ?_⟩
     · exact regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩
+    · exact fun h ↦ regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) poolLay (by decide) q ⟨_, hr, hq⟩
+        (poolMemE_in h)
     · exact fun h ↦ regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) [(rspOf sB - BitVec.ofNat 64 0, 0 + 8)]
         (by decide) q ⟨_, hr, hq⟩ ⟨_, List.mem_singleton_self _, h⟩
     · exact mapped_inRange (mapped_of (holdM e hm) e.2.1 (entsE_len e hm).ge) hq
