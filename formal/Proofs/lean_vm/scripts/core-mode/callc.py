@@ -941,7 +941,8 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
     if _ck is not None:
         raise No('recheck ' + str(_ck)[:300])
     if H.res and not (allow and allow(k, H.res)):
-        raise No('residuals')
+        # (the first residual no family takes, for `--why`)
+        raise No('residuals: ' + str(next((r for r in H.res if not (allow and allow(k, [r]))), H.res[0]))[:300])
     hk = sigs[k]
     if has_fa(body) and (hk.post or hk.postR or hk.postP or hk.postPR or hk.postQ or hk.postN or hk.postRN):
         # guarantees met without the frame run cells (`HCert.fas` empty) if they can; else the frame run cells
