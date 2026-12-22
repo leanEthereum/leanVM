@@ -205,6 +205,20 @@ theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h 
       revert h' this; cases d1.dmem.get? a <;> simp
     · exact hno a h' ho
 
+/-- **A slice byte outside `G` is kept by a callee** whose `RtPost` writes `G`. -/
+theorem RtNow.keep (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d1)
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S) (hk : Kept m0.dmem d1.dmem)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt S' σc σc' G d1 d2) {a : BitVec 64} (ha : Sl sz xs m0 a) (hG : ¬G a) :
+    d2.dmem.get? a = d1.dmem.get? a :=
+  hpost.2.2.2.1 a fun h' => by
+    obtain ⟨-, h2, h3⟩ := sl_byte hpre ha
+    rcases h' with h' | h' | h' | h'
+    · exact h.2.2.2.2.2.2 a ha h'
+    · exact h3 (scratch_scratchRet' (scratch_sub hpre hrsp hS h'))
+    · exact hG h'
+    · have := hk a h2
+      revert h' this; cases d1.dmem.get? a <;> simp
+
 /-- **At a tail call**: the runtime now is `RtPost` from the entry. -/
 theorem RtNow.post (h : RtNow sz rt S σ xs m0 σc d) (hsv : Saved m0 d) :
     RtPost rt S σ σc (Sl sz xs m0) m0 d :=

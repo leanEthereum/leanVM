@@ -83,7 +83,7 @@ theorem gC_low [Kraken.Labels] {σ' : List (Nat × Sym)} {res : List (Reg64 × N
 bytes of stack, returns with `RtPost` over `G`, a part of the slice it leaves none of the runtime's, or stops. Where `G`
 meets a born region of `A`, its bytes are in the call's written ranges `clim`, bytes of the slice. -/
 theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' + F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
-    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : A.dirty = [(0, 0, F)])
+    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F))
     (hregs : ∀ r, 1 ≤ r → ∀ b n, (A.regions g)[r]? = some (b, n) → RegOk sz F S σ xs m0 A r b n)
     (hrt : RtNow sz rt S σ xs m0 σc st.data) (hB : B.rs = [(17, F + 8)]) (hBd : B.dirty = [(0, 0, F)]) (hbdB : ∀ env : Env, env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8) →
       ∀ q ∈ B.bounds, (q.1.eval env).toNat < q.2)

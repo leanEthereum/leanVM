@@ -81,15 +81,14 @@ theorem fr_of (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz 
 
 /-- **A byte a leaf may write**: the frame's or the slice's. -/
 theorem lim_cov (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, F + 8))
-    (hAd : A.dirty = [(0, 0, F)]) {lim : List (Nat × Nat × Nat)} (hl : LimOk sz F xs m0 A g lim) {a : BitVec 64}
+    (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {lim : List (Nat × Nat × Nat)} (hl : LimOk sz F xs m0 A g lim) {a : BitVec 64}
     (h : InLim (A.envAt k g st.data) (A.dirty ++ lim) a) : Fr F m0 a ∨ Sl sz xs m0 a := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   obtain ⟨q, hq, b, n, hb, h1, h2⟩ := h
   have hb' : (A.regions g)[q.1]? = some (b, n) := hb
   have fr : q.1 = 0 → q.2.2 ≤ F → Fr F m0 a := fun h0 hF => fr_of hpre hS hA hA0 h0 hF hb' h1 h2
   rcases List.mem_append.mp hq with hq | hq
-  · rw [hAd] at hq
-    obtain rfl := List.mem_singleton.mp hq
+  · obtain rfl := hAd q hq
     exact .inl (fr rfl le_rfl)
   rcases hl q hq with ⟨h0, hF⟩ | ⟨b', n', hb2, hn, hin⟩
   · exact .inl (fr h0 hF)
@@ -125,7 +124,7 @@ theorem regOk_of_sl (hpre : Pre At sz Le rt S L σ xs m0) {B : Cut2} {r : Nat} {
 
 /-- **A leaf's memory**: changed only in the frame and the slice; the runtime now kept. -/
 theorem leaf_so (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
-    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : A.dirty = [(0, 0, F)]) {st' : MachineState} {Sy : SState}
+    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {st' : MachineState} {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
     (hl : LimOk sz F xs m0 A g lim) :
     SameOutside st.data.dmem st'.data.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a) ∧ Kept st.data.dmem st'.data.dmem ∧
@@ -153,7 +152,7 @@ theorem fr_inLim (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) {B : Cut2}
 
 /-- **A leaf at a cut**: its regions beyond the frame `RegOk` and apart unless both read only. -/
 theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
-    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : A.dirty = [(0, 0, F)]) {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop}
     {st' : MachineState} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ' A B 1 Sy lim = true) (hl : LimOk sz F xs m0 A g lim) (hB0 : B.rs[0]? = some (17, F + 8))
