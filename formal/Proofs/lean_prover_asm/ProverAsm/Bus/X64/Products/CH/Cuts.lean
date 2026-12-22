@@ -16,8 +16,8 @@ the old, extends it by the round point (`2184`: its cap, pointer, length; a none
 then the layer `layer - 2` (`2584`) again (`BIN`'s `.LBB384_177`, 1435) or the result (`RET`'s
 `.LBB384_169`, 1358).
 
-The boundary cuts state the frame only: the local area's words are its loads (`.load 8 off 8`), and
-what they hold is the invariants'.
+The boundary cuts state the frame and the live registers only (over ghosts: an edge's check
+rewrites no load); what the local area holds is the invariants'.
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -26,18 +26,15 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- The word at `off` of the local area. -/
-def lw (off : Nat) : Sym := .load 8 off 8
-
 /-- **`CH`'s entry** (`.LBB384_335`, directive 2689), `Q`'s exit: no live register. -/
 def ch : Cut2 := cut2 2689 [] []
 
 /-- **`.LBB384_368`** (directive 3028), the round point's block to free: RBX its pointer
-(`2192(%rsp)`), R12 the new point's length (`504(%rsp)`). -/
-def ch368 : Cut2 := cut2 3028 [(.rbx, lw 2192), (.r12, lw 504)] []
+(`2192(%rsp)`, ghost 150), R12 the new point's length (`504(%rsp)`, ghost 151). -/
+def ch368 : Cut2 := cut2 3028 [(.rbx, .var 150), (.r12, .var 151)] []
 
-/-- **`.LBB384_369`** (directive 3031): R12 the new point's length (`504(%rsp)`). -/
-def ch369 : Cut2 := cut2 3031 [(.r12, lw 504)] []
+/-- **`.LBB384_369`** (directive 3031): R12 the new point's length (`504(%rsp)`, ghost 151). -/
+def ch369 : Cut2 := cut2 3031 [(.r12, .var 151)] []
 
 end
 

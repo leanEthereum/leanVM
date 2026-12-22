@@ -25,15 +25,16 @@ The cuts:
 - `R.cp` (1259): the roots copied (ghosts 135 to 143), the `ProverState` (region 10, ghost 3, at
   `64(%rsp)`);
 - `R.dx0`, `R.dx2` (1280, 1319): after `duplex`;
-- `R.ln0`, `R.ln2` (1281, `.LBB384_160`; 1320, `.LBB384_165`): RDI the count `c` (`232(ps)`),
-  bounded by `4 c < 13`;
+- `R.ln0`, `R.ln2` (1281, `.LBB384_160`; 1320, `.LBB384_165`): RDI the count `c` (`232(ps)`,
+  ghost 144), bounded by `4 c < 13`;
 - `push0`, `push2` (1298, `.LBB384_162`; 1335, `.LBB384_167`): `LH`'s heads, the 24 bytes after the
-  proof's bytes (region 11, ghosts 146 and 147), RSI the proof's length;
+  proof's bytes (region 11, ghosts 146 and 147), RSI the proof's length (`256(ps)`, ghost 145);
 - `R.rv0`, `R.rv2` (8841, 8849): after `do_reserve_and_handle`.
 
 Ghosts (beyond `E`'s): 120 to 128 the layers' `Vec`s (`120 + 3 t`, its cap, pointer, length); 129
 to 131 the root layers' `Vec`s; 132 to 134 the roots; 135 to 143 the roots' lanes (`135 + 3 t + j`);
-146, 147 the pushes' 24 bytes.
+144 the count, 145 the proof's length, 146, 147 the pushes' 24 bytes. A cut's registers and words
+are over ghosts (an edge's check rewrites no load), its aliases and bounds may load.
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -46,8 +47,10 @@ namespace R
 
 open E
 
-/-- `bl`'s words but the tree, 3 after the layers' loop. -/
-def wR : List Write := wB.filter (·.off ≠ 128) ++ [⟨8, 128, 8, .lit 3⟩]
+/-- `bl`'s words over ghosts (not the `Leaves`' loads at 328, 1200, 1208, 2304: a cut's words are
+checked over ghosts) but the tree, 3 after the layers' loop. -/
+def wR : List Write :=
+  wB.filter (fun w => w.off ∉ [128, 328, 1200, 1208, 2304]) ++ [⟨8, 128, 8, .lit 3⟩]
 
 /-- The nine words from `o` over the ghosts from `g`. -/
 def nine (o g : Nat) : List Write := (List.range 9).map fun k => ⟨8, o + 8 * k, 8, .var (g + k)⟩
@@ -92,8 +95,8 @@ def lanes2 : List (Reg64 × Sym) := [(.r13, c59), (.r15, .var 141), (.rbx, .var 
 /-- The words from the first push on: `592(%rsp)` the proof's bytes' `Vec`, `240(ps)`. -/
 def wPush : List Write := wR ++ wCp ++ wRoots ++ [⟨8, 592, 8, .bin .add .W64 (.var 3) (.lit 240)⟩]
 
-/-- The count of the scalars waiting. -/
-def cnt : Sym := .load 10 232 8
+/-- The count of the scalars waiting (`232(ps)`, ghost 144). -/
+def cnt : Sym := .var 144
 
 /-- After `duplex`: R12 the `ProverState`. -/
 def dx (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
@@ -109,8 +112,8 @@ def ln0 : Cut2 := ln 1281 lanes0 (wR ++ wCp ++ wRoots)
 def dx2 : Cut2 := dx 1319 lanes2 wPush
 def ln2 : Cut2 := ln 1320 lanes2 wPush
 
-/-- The proof's bytes' end, `ptr + len` of `240(ps)`. -/
-def tail : Sym := .bin .add .W64 (.load 10 248 8) (.load 10 256 8)
+/-- The proof's bytes' end, `ptr + len` of `240(ps)`, the length ghost 145. -/
+def tail : Sym := .bin .add .W64 (.load 10 248 8) (.var 145)
 
 /-- After `do_reserve_and_handle` (the call at `i - 1`). -/
 def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut2 i lanes wPush (rs := psR) (al := psA)
@@ -120,7 +123,7 @@ def rv2 : Cut2 := rv 8849 lanes2
 
 /-- A push's head: RSI the proof's length, the 24 bytes at its end (region 11, ghost `g`). -/
 def push (i g : Nat) (lanes : List (Reg64 × Sym)) : Cut2 :=
-  cut2 i ((.rsi, .load 10 256 8) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, 11, 0)])
+  cut2 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, 11, 0)])
 
 /-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics. -/
 def stops : List Nat :=
