@@ -88,6 +88,28 @@ theorem wr12 : writesWithin w12.S2 [] = true := by decide +kernel
 theorem wr12_0 : writesWithin w12.S0 [] = true := by decide +kernel
 theorem wr12c : writesWithin w12.S3 [(0, 0, 8)] = true := by decide +kernel
 theorem wrr12 : writesWithin w12r.S2 [] = true := by decide +kernel
+theorem wr12_1 : writesWithin w12.S1 [] = true := by decide +kernel
+theorem wrr12_0 : writesWithin w12r.S0 [] = true := by decide +kernel
+theorem wrr12_1 : writesWithin w12r.S1 [] = true := by decide +kernel
+
+/-- The count down by one. -/
+theorem ofNat_sub_one {n : Nat} (hn1 : 1 ≤ n) (hn : n < 2 ^ 64) :
+    BinOp.apply .sub .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (n - 1) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  have hM : 1 < 2 ^ 64 := by decide
+  generalize (2 : Nat) ^ 64 = M at hn hM ⊢
+  rw [Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hM, show M - 1 + n = (n - 1) + M by omega,
+    Nat.add_mod_right]
+
+theorem toNat_ofNat_of_lt {n : Nat} (hn : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+
+theorem hdrAt_succ (h : PsHeap) (c : Nat) :
+    hdrAt h (c + 1) = hdrAt h c + BitVec.ofNat 64 24 := by
+  unfold hdrAt
+  rw [show 24 * (c + 1) = 24 * c + 24 by omega, BitVec.ofNat_add, BitVec.add_assoc]
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
@@ -371,6 +393,436 @@ theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
         exact Nat.mod_eq_of_lt hN64
       simp only [μ]
       rw [e23]
+      omega
+
+/-- **An opening's header's words**, where the openings' block is as at the entry. -/
+theorem Ctx.hdr_words' {d : MachineData} (hra : RdA h m0 d) {c : Nat} (hcN : c < O.length) :
+    wordOf d.dmem (hdrAt h c) 8 = (slotOf h c).cap.toNat ∧
+      wordOf d.dmem (hdrAt h c + BitVec.ofNat 64 8) 8 = (slotPtr h c).toNat := by
+  obtain ⟨⟨w0, w8, -, -⟩, -, -⟩ := hc.slot_vec hcN
+  have e : ∀ o, o + 8 ≤ 24 → wordOf d.dmem (hdrAt h c + BitVec.ofNat 64 o) 8 =
+      wordOf m0.dmem (hdrAt h c + BitVec.ofNat 64 o) 8 := fun o ho =>
+    wordOf_congr fun i hi => by
+      rw [add_off]
+      exact hra _ (hc.hdr_open hcN (i := o + i) (by omega))
+  refine ⟨?_, (e 8 (by omega)).trans w8.2⟩
+  have := e 0 (by omega)
+  simp only [BitVec.add_zero] at this
+  exact this.trans w0.2
+
+/-- **The end by `ret`, from a leaf that writes nothing**. -/
+theorem Ctx.end_ret_leaf {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)])
+    (hl : ∀ q ∈ A.dirty ++ [], (q.1 = 0 ∧ q.2.2 ≤ 80) ∨ (q.1 = 1 ∧ q.2.2 ≤ 288) ∨
+      (q.1 = 2 ∧ q.2.2 ≤ 24))
+    (hm : Match (A.envAt k g st.data) S' st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
+    (hex : exitOk fsz A.toCut S' (.var 16) [] = true) (hw : writesWithin S' [] = true)
+    {σ' : RtState} {hp : VecHdr}
+    (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
+      σ' hp)
+    (hcap : h.openings.cap = 0) (hdf : st.data.df = false) : Done rt S σ0 proof O h m0 st' := by
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  obtain ⟨hpc', hrsp', hsv', hso'⟩ := hA.exit hm hpc hex
+  have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
+  exact .inl ⟨hpc', hrsp', hc.end_ret hsv' (hc.post_frame hrs h17 h4 h5 hl hso')
+    (hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id) hcap (hm.df.trans hdf)⟩
+
+/-- **The end by the tail jump to `free`, from a leaf that writes nothing**. -/
+theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {S' : SState} (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)])
+    (hl : ∀ q ∈ A.dirty ++ [], (q.1 = 0 ∧ q.2.2 ≤ 80) ∨ (q.1 = 1 ∧ q.2.2 ≤ 288) ∨
+      (q.1 = 2 ∧ q.2.2 ≤ 24))
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Kraken.label! "free")
+    (htl : tailOk fsz A.toCut S' [] = true) (hw : writesWithin S' [] = true)
+    (hrdi : reg st'.data .rdi = h.openings.ptr) {σ' : RtState} {hp : VecHdr}
+    (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
+      σ' hp)
+    (hcap : h.openings.cap ≠ 0) (hdf : st.data.df = false) :
+    Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) st' := by
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  obtain ⟨hrsp', hsv', hso'⟩ := At2.tail hA hm htl
+  have hso2 := hc.post_frame hrs h17 h4 h5 hl hso'
+  have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
+  exact hc.end_free hF hpc hrsp' (hc.ret_of hso2 hrsp') hsv' hso2
+    (hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id) hrdi hcap (hm.df.trans hdf)
+
+/-- The openings' `Vec` at a cut of the free loop: its capacity and count. -/
+theorem Ctx.tail_loads {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)]) (hd : A.dirty = dirty2) :
+    (A.envAt k g st.data).load 1 264 8 = h.openings.cap := by
+  obtain ⟨-, h4, -⟩ := ghosts_of hA
+  obtain ⟨w264, -, -⟩ := hc.psTail (d := st.data.dmem) fun i hi =>
+    hc.psTail_at hA hrs (by rw [hd]; decide) hi
+  have hb1E : (A.envAt k g st.data).base 1 = reg m0 .rsi :=
+    (base1 (c := A.toCut) (by
+      have := congrArg (List.take 2) hrs
+      simpa [List.take_take] using this)).trans h4
+  rw [load_eq (v := h.openings.cap.toNat) (by rw [hb1E]; exact w264)]
+  simp
+
+omit [Host] hc in
+/-- A source of the heap, the freed blocks among the state's: the outer memory or not data
+memory. -/
+theorem src_out_f {freed : List Region} (hf : ∀ r ∈ freed, r ∈ h.blocks) {p : BitVec 64}
+    (hs : OwnSrc σ0 h m0 freed p) : Out S σ0 h m0 p ∨ Unm m0 p := by
+  rcases hs with h1 | h1 | ⟨r, hr, h1⟩ | ⟨r, hr, h1⟩
+  · exact .inl (.inl h1)
+  · exact .inr h1
+  · exact .inl (.inr (.inr ⟨r, by simp [PsHeap.blocks, hr], h1⟩))
+  · exact .inl (.inr (.inr ⟨r, hf r hr, h1⟩))
+
+omit [Host] hc in
+/-- The free loop's count less one, as a condition. -/
+theorem count_cond [Kraken.Labels] {env : Env} {N i : Nat} (hi : i < N) (hN : N < 2 ^ 64)
+    (h23 : env.vars 23 = BitVec.ofNat 64 (N - i)) :
+    SBool.eval env (.cmp .eq .W64 (.bin .sub .W64 (.var 23) (.lit 1)) (.lit 0)) =
+      (BitVec.ofNat 64 (N - i - 1) == 0) := by
+  show (low .W64 (BinOp.apply .sub .W64 (env.vars 23) (BitVec.ofNat 64 1)) ==
+    low .W64 (BitVec.ofNat 64 0)) = _
+  rw [h23, ofNat_sub_one (by omega) (by omega)]
+  simp [low_W64]
+
+/-- **The call of `free`** from `c12`, the opening's block not empty: back at `c12r`, the block
+freed. -/
+theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st)
+    {st1 : MachineState} (hm : Match (c12.envAt k g st.data) w12.S3 st1.data)
+    (hpc : Stop.Ok (c12.envAt k g st.data) k st1 (.call "free" 82))
+    (hnz : ¬(c12.envAt k g st.data).load 4 0 8 = 0) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g',
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st2 ∧
+        μ O h 8 g' st2.data < μ O h 7 g st.data) st1 := by
+  obtain ⟨hbase, hra, i, hi, h23, h27, h29, σ', hpv, hH⟩ := hA.p
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  obtain ⟨f1, f2, f3⟩ := hc.frame_toNat
+  have hb4 : (c12.envAt k g st.data).base 4 = hdrAt h i := (base4 rfl).trans h27
+  obtain ⟨wc, wp⟩ := hc.hdr_words' hra hi
+  have l40 : (c12.envAt k g st.data).load 4 0 8 = (slotOf h i).cap := by
+    rw [load_eq (v := (slotOf h i).cap.toNat) (by
+      rw [hb4, show hdrAt h i + BitVec.ofNat 64 0 = hdrAt h i by simp]; exact wc)]
+    simp
+  have l48 : (c12.envAt k g st.data).load 4 8 8 = slotPtr h i := by
+    rw [load_eq (v := (slotPtr h i).toNat) (by rw [hb4]; exact wp)]
+    simp
+  have hcapi : (slotOf h i).cap ≠ 0 := fun h0 => hnz (by rw [l40, h0])
+  let x : Region := (slotPtr h i, 1 * (slotOf h i).cap.toNat)
+  have hx : x ∈ (slotOf h i).block 1 := by
+    rw [block_eq hcapi]
+    exact List.mem_singleton_self _
+  have hxB : x ∈ h.blocks := hc.slot_blocks hi hx
+  have hpos := block_pos hx
+  have hxnw := hc.blockNw hxB
+  obtain ⟨hxp, hxf, hxo⟩ := hc.slot_fresh hi hx
+  have hxS : x ∈ h.slots.flatMap (·.block 1) := by
+    simp only [PsHeap.blocks, List.mem_append] at hxB
+    rcases hxB with (h1 | h1) | h1
+    · exact absurd h1 hxp
+    · exact absurd h1 hxo
+    · exact h1
+  have hxb : ∀ p, InRange x.1 x.2 p → ¬Ours S m0 p ∧ ¬OwnSrc σ0 h m0 [] p := fun p hin =>
+    have r := hc.rd_not_src ⟨x, List.mem_append_right _ hxS, hin⟩
+    ⟨r.2.1, r.1⟩
+  -- the call leaf writes the return address
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hs1 : SameOutside st.data.dmem st1.data.dmem (Frame m0) :=
+    (hm.sameOutside_within hA.wf wr12c).mono fun a ha =>
+      hc.frame_writes (c := c12) rfl h17 (by omega) ha
+  have hH1 := hc.heap_frame freed_blocks hH (fun p hp' => .inr hp') hs1 hk1
+  have hra1 := hc.rdA_frame hra hs1
+  have rsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ r12c_rsp]
+    show (c12.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [show (c12.envAt k g st.data).base 0 = g 17 from rfl, h17]
+    simp
+  have rdi1 : reg st1.data .rdi = slotPtr h i := (hm.regs .rdi _ r12c_rdi).trans l48
+  have hrS : rspOf st1.data - BitVec.ofNat 64 S = rspOf m0 - BitVec.ofNat 64 (intoProofStack S) := by
+    rw [rsp1]
+    exact hc.rsp_sub
+  obtain ⟨hpre, -⟩ := hc.rtPre_of (o := 80) (le_refl _) rsp1 hk01 freed_blocks hH1
+  have hlive : x ∈ σ'.live := (hH1.swap x).mpr (.inl ⟨((hc.slot_vec hi).2.1 x hx).1, fun hm' =>
+    (List.mem_append.mp hm').elim hxp hxf⟩)
+  have hPc : FreePre rt S σ' x.2 st1.data ∧ st1.data.df = false :=
+    ⟨⟨hpre, .inr ⟨by rw [rdi1]; exact hlive, by rw [rdi1]; exact ((hc.slot_vec hi).2.1 x hx).2.1.of_kept hk01,
+      by rw [rdi1]; exact hxnw⟩⟩, hm.df.trans hbase.2.2⟩
+  have rcno : ∀ p, ¬OwnSrc σ0 h m0 (freedTo h i) p →
+      ¬InRange (rspOf m0 - BitVec.ofNat 64 (intoProofStack S)) S p → ¬InRange x.1 x.2 p →
+      ¬(σ'.own p ∨ scratch st1.data S p ∨ InRange x.1 x.2 p) := by
+    rintro p h1 h2 h3 (h4 | h4 | h4)
+    · exact h1 (hH1.own p h4)
+    · unfold scratch at h4
+      rw [hrS] at h4
+      exact h2 h4
+    · exact h3 h4
+  refine (At2.call (σ := σ12r) (res := []) (resM := []) (p := 4) (lim := [(0, 0, 8)]) (clim := [])
+    (cp := []) (Rc := fun a => σ'.own a ∨ scratch st1.data S a ∨ InRange x.1 x.2 a ∨
+      (st1.data.dmem.get? a).isNone) (B := c12r) (H' := Hp S σ0 h m0) (P' := F12r rt σ0 proof O h m0) hA hm hpc
+    (hF σ' x.2) hPc rfl chk12_r fun st2 hq => ?_).mono fun st2 h2 => ⟨_, h2, ?_⟩
+  · obtain ⟨⟨σ'', hcase⟩, hdf2⟩ := hq
+    rcases hcase with ⟨h0, -⟩ | ⟨-, hR, hl⟩
+    · exact absurd (rdi1.symm.trans h0) (hc.nonNull x hxB)
+    rw [rdi1] at hR hl
+    refine ⟨CallEff.of_rtpost hR hk01 (fun a h1 => src_out_f freed_blocks (hH1.own a h1))
+      (fun a h1 => by unfold scratch at h1; rw [hrS] at h1; exact .inl (.inr (.inl h1)))
+      (fun a h1 => .inl (.inr (.inr ⟨x, hxB, h1⟩)))
+      (fun r b n hb j hj => hk1 _ (hA.wf.mapped r b n hb j hj)) (fun r b n hb j hj => ?_),
+      (fun c hc' => by cases hc'), fresh2_none (by decide), (fun q hq => by cases hq),
+      (fun q hq => by cases hq), fun a ha => ?_, ?_⟩
+    · rcases regs5 (c := c12.toCut) rfl hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+      · have hfr : Frame m0 (g 17 + BitVec.ofNat 64 j) := by
+          rw [h17]; exact inRange_self_add _ hj (by omega)
+        have ho := hc.frame_ours hfr
+        exact rcno _ (hc.ours_not_src freed_blocks ho) (hc.not_scratch (.inl hfr))
+          fun hin => (hxb _ hin).1 ho
+      · rw [h4]
+        have ho : Ours S m0 (reg m0 .rsi + BitVec.ofNat 64 j) := ours_ps hj
+        exact rcno _ (hc.ours_not_src freed_blocks ho)
+          (hc.not_scratch (.inr (.inl (inRange_self_add _ hj (by omega))))) fun hin => (hxb _ hin).1 ho
+      · rw [h5]
+        have ho : Ours S m0 (reg m0 .rdi + BitVec.ofNat 64 j) := ours_out hj
+        exact rcno _ (hc.ours_not_src freed_blocks ho)
+          (hc.not_scratch (.inr (.inr (inRange_self_add _ hj (by omega))))) fun hin => (hxb _ hin).1 ho
+      · rw [hbase.1]
+        exact rcno _ (hc.got_not_src freed_blocks hj).1
+          (fun h' => hc.got_not_out hj (.inr (.inl h')))
+          fun hin => (hc.got_not_src (freed := []) (by simp) hj).2 ⟨x, hxB, hin⟩
+      · rw [h27]
+        obtain ⟨a1, a2, a3⟩ := hc.open_bytes (hc.hdr_open hi hj) (i := i)
+        exact rcno _ a1 (fun h' => a2 (.inl (inRange_widen h' (by unfold intoProofStack; omega))))
+          fun h' => a3 ⟨x, hxS, h'⟩
+    · exact (covered_cov (ex := []) (gC_gok σ12r [] [] _ st2.data) cov12_r
+        (H' := Hp S σ0 h m0 (gC σ12r [] [] (c12.envAt k g st.data) st2.data)) (fun _ h => h) a
+        ha).elim .inl fun h => .inr (.inl h)
+    · refine ⟨⟨hbase.1, hbase.2.1, hdf2⟩, fun p hp' => ?_, i, hi, h23, h29, σ'', hpv, ?_⟩
+      · obtain ⟨a1, a2, a3⟩ := hc.open_bytes hp' (i := i)
+        refine (hR.2.2.2.1 p ?_).trans (hra1 p hp')
+        rintro (h1 | h1 | h1 | h1)
+        · exact a1 (hH1.own p h1)
+        · unfold scratch at h1
+          rw [hrS] at h1
+          exact a2 (.inl (inRange_widen h1 (by unfold intoProofStack; omega)))
+        · exact a3 ⟨x, hxS, h1⟩
+        · rw [hra1 p hp'] at h1
+          exact a1 (.inr (.inl h1))
+      · rw [freedTo_succ (by rw [hc.slots_len]; omega), block_eq hcapi]
+        refine hH1.free hk01 hpos hR hl (fun hb => (hxb _ (inRange_self_add _ hpos
+          (by unfold NoWrap at hxnw; omega))).2 (hH1.origin x hb 0 hpos)) fun p hp' => ?_
+        rcases hp' with h1 | h1
+        · have hon := hc.outNw
+          obtain ⟨c, hcm, j, hj, rfl⟩ := inRegions_cases (bs := [(reg m0 .rdi, vecSize)])
+            ⟨_, List.mem_singleton_self _, h1⟩
+            (fun c hc' => by rw [List.mem_singleton] at hc'; subst hc'; exact hon)
+          rw [List.mem_singleton] at hcm
+          subst hcm
+          have ho : Ours S m0 (reg m0 .rdi + BitVec.ofNat 64 j) := ours_out hj
+          refine ⟨fun hs => ?_, fun hb => (hxb _ hb).1 ho,
+            fun h2 => hc.ours_not_src freed_blocks ho (hH1.own _ h2), hk01 _ (hc.outMapped j hj)⟩
+          unfold scratch at hs
+          rw [hrS] at hs
+          exact hc.not_scratch (.inr (.inr (inRange_self_add _ hj (by simp only [vecSize] at hj; omega)))) hs
+        · obtain ⟨c, hcm, j, hj, rfl⟩ := inRegions_cases h1 hH1.blockNw
+          have hsrc := hH1.origin c hcm j hj
+          have hno : ¬Ours S m0 (c.1 + BitVec.ofNat 64 j) := fun ho =>
+            hc.ours_not_src (freed := []) (by simp) ho hsrc
+          refine ⟨fun hs => ?_, fun hb => (hxb _ hb).2 hsrc, hH1.block_not_own h1,
+            (hH1.vec.2.1 c hcm).2.1 j hj⟩
+          unfold scratch at hs
+          rw [hrS] at hs
+          exact hno (.inl (inRange_widen hs (by unfold intoProofStack; omega)))
+  · show 3 * (g 23).toNat + 1 < 3 * (g 23).toNat + 2
+    omega
+
+/-- **From `c12`**: the opening's block freed through `free` (to `c12r`), or skipped when empty, to
+the next opening or the end. -/
+theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' ∧
+        μ O h 7 g' st'.data < μ O h 7 g st.data) ∨
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st' ∧
+        μ O h 8 g' st'.data < μ O h 7 g st.data)) st := by
+  obtain ⟨hbase, hra, i, hi, h23, h27, h29, σ', hpv, hH⟩ := hA.p
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  have l264 := hc.tail_loads hA rfl rfl
+  have hcnt := hc.count_lt
+  have hN64 : O.length < 2 ^ 64 := by omega
+  have hb4 : (c12.envAt k g st.data).base 4 = hdrAt h i := (base4 rfl).trans h27
+  obtain ⟨wc, -⟩ := hc.hdr_words' hra hi
+  have l40 : (c12.envAt k g st.data).load 4 0 8 = (slotOf h i).cap := by
+    rw [load_eq (v := (slotOf h i).cap.toNat) (by
+      rw [hb4, show hdrAt h i + BitVec.ofNat 64 0 = hdrAt h i by simp]; exact wc)]
+    simp
+  have hcc := count_cond (env := c12.envAt k g st.data) hi hN64 h23
+  have capv : SBool.eval (c12.envAt k g st.data) (.cmp .eq .W64 (.load 4 0 8) (.lit 0)) =
+      ((slotOf h i).cap == 0) := by
+    show (low .W64 ((c12.envAt k g st.data).load 4 0 8) == low .W64 (BitVec.ofNat 64 0)) = _
+    rw [l40]
+    simp [low_W64]
+  have opv : SBool.eval (c12.envAt k g st.data) (.cmp .eq .W64 (.load 1 264 8) (.lit 0)) =
+      (h.openings.cap == 0) := by
+    show (low .W64 ((c12.envAt k g st.data).load 1 264 8) == low .W64 (BitVec.ofNat 64 0)) = _
+    rw [l264]
+    simp [low_W64]
+  have hfr0 : (slotOf h i).cap = 0 → freedTo h (i + 1) = freedTo h i := fun h0 => by
+    rw [freedTo_succ (by rw [hc.slots_len]; exact hi), block_nil h0, List.append_nil]
+  have hlt : ∀ n, O.length - n < 2 ^ 64 := fun n => Nat.lt_of_le_of_lt (Nat.sub_le _ _) hN64
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w12
+    ⟨trivial, trivial, trivial, rfl, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st' ⟨hm, hcnd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st1 ⟨hm, hcnd, hpc⟩ => ?_, trivial⟩
+  · -- the last opening, its block and the openings' block empty: `ret`
+    have hcap : h.openings.cap = 0 := beq_iff_eq.mp (opv.symm.trans hcnd.1)
+    have hNi : O.length - i - 1 = 0 :=
+      ofNat_eq_zero (hlt _ |>.trans_le' (Nat.sub_le _ _)) (beq_iff_eq.mp (hcc.symm.trans hcnd.2.1))
+    have hci : (slotOf h i).cap = 0 := beq_iff_eq.mp (capv.symm.trans hcnd.2.2.1)
+    have hH' : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi)
+        (proof ++ pushed O 0) σ' hpv := by
+      rw [show O.length = i + 1 by omega, hfr0 hci]
+      exact hH
+    exact .done _ (.inl (hc.end_ret_leaf hA rfl (by decide) hm hpc exit12 wr12_0 hH' hcap
+      hbase.2.2))
+  · -- the last opening, its block empty: the tail jump to `free` of the openings' block
+    have hcap : h.openings.cap ≠ 0 := beq_eq_false_iff_ne.mp (opv.symm.trans hcnd.1)
+    have hNi : O.length - i - 1 = 0 :=
+      ofNat_eq_zero (hlt _ |>.trans_le' (Nat.sub_le _ _)) (beq_iff_eq.mp (hcc.symm.trans hcnd.2.1))
+    have hci : (slotOf h i).cap = 0 := beq_iff_eq.mp (capv.symm.trans hcnd.2.2.1)
+    have hH' : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi)
+        (proof ++ pushed O 0) σ' hpv := by
+      rw [show O.length = i + 1 by omega, hfr0 hci]
+      exact hH
+    exact (hc.end_free_leaf hF hA rfl (by decide) hm hpc tail12 wr12_1
+      ((hm.regs .rdi _ r12_rdi).trans hbase.2.1) hH' hcap hbase.2.2).mono fun _ h => .inl h
+  · -- the opening's block empty: the next opening
+    have hNi : O.length - i - 1 ≠ 0 := fun h0 => by
+      have := beq_eq_false_iff_ne.mp (hcc.symm.trans hcnd.1)
+      rw [h0] at this
+      exact this rfl
+    have hci : (slotOf h i).cap = 0 := beq_iff_eq.mp (capv.symm.trans hcnd.2.1)
+    have hi1 : i + 1 < O.length := by omega
+    have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf wr12
+    have hra' : RdA h m0 st'.data := fun p hp' => (hs p id).trans (hra p hp')
+    have hH' := hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id
+    have e23 : gOf σ12 (c12.envAt k g st.data) 23 = BitVec.ofNat 64 (O.length - (i + 1)) := by
+      show BinOp.apply .sub .W64 (g 23) (BitVec.ofNat 64 1) = _
+      rw [h23, ofNat_sub_one (by omega) (hlt _), show O.length - i - 1 = O.length - (i + 1) by omega]
+    have e27 : gOf σ12 (c12.envAt k g st.data) 27 = hdrAt h (i + 1) := by
+      show (c12.envAt k g st.data).base 4 + BitVec.ofInt 64 24 = _
+      rw [hb4, hdrAt_succ]
+      rfl
+    have e29 : gOf σ12 (c12.envAt k g st.data) 29 = hdrAt h (i + 1) + 8#64 := by
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 29) = _
+      rw [h29, hdrAt_succ]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [BitVec.add_comm (BitVec.ofNat 64 24), BitVec.add_assoc, BitVec.add_assoc,
+        BitVec.add_comm 8#64]
+    refine .done _ (.inr ⟨_, .inl ⟨hA.next (B := c12) hm hpc (σ := σ12) (p := 4) (lim := [])
+      chk12_12 (hc.fresh_hdr rfl (by decide) ⟨by decide, by decide⟩ h17 h4 h5 hi1
+        (hc.hdr_mapped hra' hi1) e27) (fun q hq => ?_) (fun q hq => by cases hq)
+      (covered_cov (ex := []) (fun _ _ => rfl) cov12_12 fun _ h => h)
+      ⟨⟨hbase.1, hbase.2.1, hm.df.trans hbase.2.2⟩, hra', i + 1, hi1, e23, e27, e29, σ', hpv,
+        by rw [hfr0 hci]; exact hH'⟩, ?_⟩⟩)
+    · simp only [c12, List.mem_singleton] at hq
+      subst hq
+      show gOf σ12 (c12.envAt k g st.data) 29 = (c12.envAt k _ st'.data).base 4 + BitVec.ofInt 64 8
+      rw [base4 rfl, e27, e29]
+      rfl
+    · show 3 * (gOf σ12 (c12.envAt k g st.data) 23).toNat + 2 < 3 * (g 23).toNat + 2
+      rw [e23, h23, toNat_ofNat_of_lt (hlt _), toNat_ofNat_of_lt (hlt _)]
+      omega
+  · -- the opening's block not empty: `free`
+    have hnz : ¬(c12.envAt k g st.data).load 4 0 8 = 0 := fun h0 => by
+      have := beq_eq_false_iff_ne.mp (capv.symm.trans hcnd.1)
+      rw [l40] at h0
+      exact this h0
+    exact (hc.free_leaf hF hA hm hpc hnz).mono fun _ ⟨g', h1, h2⟩ => .inr ⟨g', .inr ⟨h1, h2⟩⟩
+
+/-- **From `c12r`**: after `free`, to the next opening or the end. -/
+theorem Ctx.from12r (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' ∧
+        μ O h 7 g' st'.data < μ O h 8 g st.data) st := by
+  obtain ⟨hbase, hra, i, hi, h23, h28, σ', hpv, hH⟩ := hA.p
+  obtain ⟨h17, h4, h5⟩ := ghosts_of hA
+  have l264 := hc.tail_loads hA rfl rfl
+  have hcnt := hc.count_lt
+  have hN64 : O.length < 2 ^ 64 := by omega
+  have hcc := count_cond (env := c12r.envAt k g st.data) hi hN64 h23
+  have opv : SBool.eval (c12r.envAt k g st.data) (.cmp .eq .W64 (.load 1 264 8) (.lit 0)) =
+      (h.openings.cap == 0) := by
+    show (low .W64 ((c12r.envAt k g st.data).load 1 264 8) == low .W64 (BitVec.ofNat 64 0)) = _
+    rw [l264]
+    simp [low_W64]
+  have hlt : ∀ n, O.length - n < 2 ^ 64 := fun n => Nat.lt_of_le_of_lt (Nat.sub_le _ _) hN64
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w12r
+    ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st' ⟨hm, hcnd, hpc⟩ => ?_,
+    fun st' ⟨hm, hcnd, hpc⟩ => ?_, trivial⟩
+  · have hcap : h.openings.cap = 0 := beq_iff_eq.mp (opv.symm.trans hcnd.1)
+    have hNi : O.length - i - 1 = 0 :=
+      ofNat_eq_zero (hlt _ |>.trans_le' (Nat.sub_le _ _)) (beq_iff_eq.mp (hcc.symm.trans hcnd.2.1))
+    have hH' : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi)
+        (proof ++ pushed O 0) σ' hpv := by
+      rw [show O.length = i + 1 by omega]
+      exact hH
+    exact .done _ (.inl (hc.end_ret_leaf hA rfl (by decide) hm hpc exitr wrr12_0 hH' hcap
+      hbase.2.2))
+  · have hcap : h.openings.cap ≠ 0 := beq_eq_false_iff_ne.mp (opv.symm.trans hcnd.1)
+    have hNi : O.length - i - 1 = 0 :=
+      ofNat_eq_zero (hlt _ |>.trans_le' (Nat.sub_le _ _)) (beq_iff_eq.mp (hcc.symm.trans hcnd.2.1))
+    have hH' : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi)
+        (proof ++ pushed O 0) σ' hpv := by
+      rw [show O.length = i + 1 by omega]
+      exact hH
+    exact (hc.end_free_leaf hF hA rfl (by decide) hm hpc tailr wrr12_1
+      ((hm.regs .rdi _ r12r_rdi).trans hbase.2.1) hH' hcap hbase.2.2).mono fun _ h => .inl h
+  · have hNi : O.length - i - 1 ≠ 0 := fun h0 => by
+      have := beq_eq_false_iff_ne.mp (hcc.symm.trans hcnd.1)
+      rw [h0] at this
+      exact this rfl
+    have hi1 : i + 1 < O.length := by omega
+    have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf wrr12
+    have hra' : RdA h m0 st'.data := fun p hp' => (hs p id).trans (hra p hp')
+    have hH' := hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id
+    have e23 : gOf σr12 (c12r.envAt k g st.data) 23 = BitVec.ofNat 64 (O.length - (i + 1)) := by
+      show BinOp.apply .sub .W64 (g 23) (BitVec.ofNat 64 1) = _
+      rw [h23, ofNat_sub_one (by omega) (hlt _), show O.length - i - 1 = O.length - (i + 1) by omega]
+    have e27 : gOf σr12 (c12r.envAt k g st.data) 27 = hdrAt h (i + 1) := by
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 28) = _
+      rw [h28, hdrAt_succ]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [BitVec.add_comm, BitVec.add_assoc]
+      rfl
+    have e29 : gOf σr12 (c12r.envAt k g st.data) 29 = hdrAt h (i + 1) + 8#64 := by
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 28) = _
+      rw [h28, hdrAt_succ]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [BitVec.add_comm (BitVec.ofNat 64 24), BitVec.add_assoc, BitVec.add_assoc,
+        BitVec.add_comm 8#64]
+    refine .done _ (.inr ⟨_, hA.next (B := c12) hm hpc (σ := σr12) (p := 4) (lim := [])
+      chkr_12 (hc.fresh_hdr rfl (by decide) ⟨by decide, by decide⟩ h17 h4 h5 hi1
+        (hc.hdr_mapped hra' hi1) e27) (fun q hq => ?_) (fun q hq => by cases hq)
+      (covered_cov (ex := []) (fun _ _ => rfl) covr_12 fun _ h => h)
+      ⟨⟨hbase.1, hbase.2.1, hm.df.trans hbase.2.2⟩, hra', i + 1, hi1, e23, e27, e29, σ', hpv, hH'⟩,
+      ?_⟩)
+    · simp only [c12, List.mem_singleton] at hq
+      subst hq
+      show gOf σr12 (c12r.envAt k g st.data) 29 =
+        (c12.envAt k _ st'.data).base 4 + BitVec.ofInt 64 8
+      rw [base4 rfl, e27, e29]
+      rfl
+    · show 3 * (gOf σr12 (c12r.envAt k g st.data) 23).toNat + 2 < 3 * (g 23).toNat + 1
+      rw [e23, h23, toNat_ofNat_of_lt (hlt _), toNat_ofNat_of_lt (hlt _)]
       omega
 
 end
