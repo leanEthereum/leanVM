@@ -81,10 +81,10 @@ sym_part q16 := exec b16 (sLoop 3168)
 
 /-! ## `b13` -/
 
-/-- The scalar slots but the chunk count's at RSP + 152, and the table's entries 1 to 63: what `b13`
-writes. -/
+/-- The scalar slots but `out`'s and the chunk count's at RSP + 144 and RSP + 152, and the table's
+entries 1 to 63: what `b13` writes. -/
 def in13 (w : Write) : Bool :=
-  w.r == 0 && (decide (32 ≤ w.off ∧ w.off + w.n ≤ 152) || decide (160 ≤ w.off ∧ w.off + w.n ≤ 344) ||
+  w.r == 0 && (decide (32 ≤ w.off ∧ w.off + w.n ≤ 144) || decide (160 ≤ w.off ∧ w.off + w.n ≤ 344) ||
     decide (416 ≤ w.off ∧ w.off + w.n ≤ 1928))
 
 theorem q13_exit : q13.exit = .fall := by decide +kernel

@@ -37,10 +37,10 @@ def limb (e : F192) : Nat → BitVec 64
 /-- The weights' address at `b13`: R15 + R14. -/
 def wBase (m : MachineData) : BitVec 64 := reg m .r15 + reg m .r14
 
-/-- The frame's scratch that the chunk writes: RSP + 32 to RSP + 344 but the chunk count's 8 bytes
-at RSP + 152, and the table but entry 0. -/
+/-- The frame's scratch that the chunk writes: RSP + 32 to RSP + 344 but the 16 bytes at RSP + 144
+(the caller's `out` and the chunk count), and the table but entry 0. -/
 def Scr (sp a : BitVec 64) : Prop :=
-  InRange (sp + 32#64) 120 a ∨ InRange (sp + 160#64) 184 a ∨ InRange (sp + 416#64) 6120 a
+  InRange (sp + 32#64) 112 a ∨ InRange (sp + 160#64) 184 a ∨ InRange (sp + 416#64) 6120 a
 
 /-- The address of limb `j` of entry `b` of the table at RSP + 392. -/
 def cellAt (sp : BitVec 64) (b j : Nat) : BitVec 64 := sp + BitVec.ofNat 64 (392 + 24 * b + 8 * j)
@@ -525,10 +525,10 @@ theorem loop_run {bl : List Directive} {kl : Nat} {Sq : SState} {lab : Label} {k
 /-! ## The whole chunk -/
 
 omit [Host] in
-/-- A frame word off the scratch: below RSP + 32, the chunk count's, or from RSP + 344 to the
-table. -/
+/-- A frame word off the scratch: below RSP + 32, `out`'s or the chunk count's, or from RSP + 344
+to the table. -/
 theorem not_scr_frame {sp : BitVec 64} (hw : sp.toNat + frameSize ≤ 2 ^ 64) {o : Nat}
-    (ho : o + 8 ≤ 32 ∨ (152 ≤ o ∧ o + 8 ≤ 160) ∨ (344 ≤ o ∧ o + 8 ≤ 416)) :
+    (ho : o + 8 ≤ 32 ∨ (144 ≤ o ∧ o + 8 ≤ 160) ∨ (344 ≤ o ∧ o + 8 ≤ 416)) :
     ∀ i < 8, ¬ Scr sp (sp + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   intro i hi
   unfold frameSize at hw
