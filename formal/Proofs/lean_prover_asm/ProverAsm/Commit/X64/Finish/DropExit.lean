@@ -15,7 +15,7 @@ namespace ProverAsm.Commit.X64.Finish
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.Coarsen (rsp_sub unm_of_kept)
+open ProverAsm.Bus.X64 (unm_of_kept)
 
 set_option Elab.async false
 
@@ -118,8 +118,8 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
   have hsr : ∀ a, scratchRet st.data Sr a → scratchRet m0 S a := fun a ha => by
     unfold scratchRet at ha ⊢
     rw [hrsp] at ha
-    rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at ha
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at ha
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     omega
   have hPc : RtPre rt Sr σ st.data := by
     refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
@@ -129,8 +129,8 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
       have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - Sr + i) =
           rspOf st.data - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
         apply BitVec.eq_of_toNat_eq
-        rw [hrsp, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
-          toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+        rw [hrsp, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
+          toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
         omega
       rwa [he] at this
   obtain ⟨d, pc⟩ := st

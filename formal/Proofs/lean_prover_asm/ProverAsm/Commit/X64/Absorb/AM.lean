@@ -19,7 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Commit.Merkle
 open ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (BufAt stackOf TableAt tableRegions)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Keccak (lanesOf)
@@ -289,8 +289,8 @@ theorem cM_tops (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
       hbY.1, hnwO, hbY.2.1, hTY, ?_⟩
     have := hoffO.2
     unfold Apart at this ⊢
-    rw [hrsp, rsp_sub (by omega)]
-    rw [rsp_sub hS0] at this
+    rw [hrsp, toNat_sub_ofNat (by omega)]
+    rw [toNat_sub_ofNat hS0] at this
     omega
   -- the runtime at the call
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h

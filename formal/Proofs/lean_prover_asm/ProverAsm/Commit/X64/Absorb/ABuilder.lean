@@ -55,7 +55,7 @@ variable {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes 
 /-- A `usize` of the builder outside its `OnceLock`, in memory that agrees there. -/
 theorem usize_tr (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) → d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
     {o v : Nat} (ho : o + 8 ≤ 288 ∨ (312 ≤ o ∧ o + 8 ≤ 328)) (h : UsizeAt d (off p o) v) : UsizeAt d' (off p o) v :=
-  ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq h fun i hi => by
+  ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
     simp only [off]; rw [addr_add]; exact hb _ (by omega) (by omega)
 
 /-- Bytes of the builder below its `OnceLock`, in memory that agrees there. -/
@@ -70,7 +70,7 @@ theorem leafHasherAt_tr (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) → d'.get? (
     {h : LeafHasher} (hl : LeafHasherAt d p h) : LeafHasherAt d' p h := by
   obtain ⟨h8, hrest⟩ := hl
   have u0' : ∀ {v}, UsizeAt d p v → UsizeAt d' p v := fun h =>
-    ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq h fun i hi => hb i (by omega) (by omega)
+    ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => hb i (by omega) (by omega)
   refine ⟨usize_tr hb (by omega) h8, ?_⟩
   split
   · rename_i hs
@@ -85,7 +85,7 @@ theorem leafHasherAt_tr (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) → d'.get? (
 theorem wordAt_of_usizeAt {v n : Nat} {a : BitVec 64} (h : UsizeAt d a v) (hn : n ≤ 8) (hv : v < 256 ^ n) :
     WordAt d a n v :=
   wordAt_of_digits hv fun i hi => by
-    rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i (by omega)]
+    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i (by omega)]
     simp only [byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
 /-- **The builder's hasher, as `LeafHasher::hash`'s contract reads it**: `Staged` when the image is not the
@@ -146,8 +146,8 @@ theorem builderAt_transport (hB : BuilderAt d p lanes st np up ups fp) (hN : st'
     have hR : ∀ {b : BitVec 64} {o w : Nat} {v : Nat}, (b, w) ∈ (builderRegions p np up ups none st).tail.tail →
         o + 8 ≤ w → w < 2 ^ 64 → UsizeAt d (off b o) v → UsizeAt d' (off b o) v := by
       intro b o w v hr hle h64 h
-      exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq h fun i hi => by
-        have hs := ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi
+      exact ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
+        have hs := ProverAsm.Bus.X64.bytes_of_usizeAt h i hi
         simp only [off] at hs ⊢; rw [addr_add] at hs ⊢
         exact hcnt _ ⟨(b, w), hr, inRange_add (by omega) (by omega)⟩ (by rw [hs]; rfl)
     have hup : (up, 16 * ups.length) ∈ (builderRegions p np up ups none st).tail.tail := by

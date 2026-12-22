@@ -18,7 +18,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (rsp_sub wfro_of load_usize df_leaf)
+open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf)
+open ProverAsm.Bus.X64 (wfro_of)
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -79,8 +80,8 @@ theorem aentry_wf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     (entry.envAt k (ag0 m0) m0).WFRo := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   have hreg := aentry_regions (k := k) (m0 := m0) (g := ag0 m0) rfl rfl rfl (d := m0)
   obtain ⟨⟨hnwp, happ⟩, -⟩ := aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [builderRegions])
   obtain ⟨hgot, -⟩ := apre_got h

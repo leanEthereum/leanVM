@@ -20,7 +20,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (df_leaf unm_of_kept usize_leaf rsp_sub)
+open ProverAsm.Bus.X64.Coarsen (df_leaf usize_leaf)
+open ProverAsm.Bus.X64 (unm_of_kept)
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -88,8 +89,8 @@ theorem onceLockAt_of_agree {d d' : DataMem} {q f : BitVec 64} {n : Nat} (h : On
     (he : ∀ i < 24, d'.get? (q + BitVec.ofNat 64 i) = d.get? (q + BitVec.ofNat 64 i)) (hk : Kept d d') :
     OnceLockAt d' q (some (f, n)) := by
   obtain ⟨w, u0, u8, hm⟩ := h
-  refine ⟨WordAt.of_agree w fun i hi => ?_, ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u0 fun i hi => he i (by omega),
-    ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u8 fun i hi => ?_, fun i hi => hk _ (hm i hi)⟩
+  refine ⟨WordAt.of_agree w fun i hi => ?_, ProverAsm.Bus.X64.UsizeAt.of_eq u0 fun i hi => he i (by omega),
+    ProverAsm.Bus.X64.UsizeAt.of_eq u8 fun i hi => ?_, fun i hi => hk _ (hm i hi)⟩
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
 
@@ -277,12 +278,12 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     obtain ⟨⟨hnwp, happ⟩, -⟩ := aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [builderRegions])
     unfold NoWrap at hnwp
     unfold Apart at happ
-    rw [rsp_sub hS0] at happ
+    rw [toNat_sub_ofNat hS0] at happ
     simp only [builderBytes] at hnwp happ
     have hrsp : rspOf s1.data = rspOf m0 - BitVec.ofNat 64 fsz := by
       rw [show rspOf s1.data = _ from hm.regs .rsp _ w8_call_regs.2.2]
       exact (eval_ptr hb0' 0).trans (BitVec.add_zero _)
-    have hrsp0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := rsp_sub (by omega)
+    have hrsp0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
     have hrdi : reg s1.data .rdi = off (reg m0 .rdi) 288 := by
       rw [show reg s1.data .rdi = _ from hm.regs .rdi _ w8_call_regs.1]; exact eval_ptr hb1 288
     have hq : (off (reg m0 .rdi) 288).toNat = (reg m0 .rdi).toNat + 288 := toNat_add_ofNat _ _ (by omega)
@@ -308,7 +309,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       · simp only [List.mem_singleton] at hr
         subst hr
         have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
-          rw [hrsp, rsp_sub (by rw [hrsp0]; omega), hrsp0]
+          rw [hrsp, toNat_sub_ofNat (by rw [hrsp0]; omega), hrsp0]
         refine ⟨⟨by unfold NoWrap; dsimp only; rw [hrdi, hq]; omega, by
           unfold Apart; dsimp only; rw [hrdi, hq, hs1]; simp only [fsz] at hS hSr ⊢; omega⟩, fun i hi => ?_, ?_⟩
         · dsimp only
@@ -410,10 +411,10 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       · show WordAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 16) 4 0
         rw [addr_add]
         exact WordAt.of_agree w0 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
-      · exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u288 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
+      · exact ProverAsm.Bus.X64.UsizeAt.of_eq u288 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
       · show UsizeAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 8) nf
         rw [addr_add]
-        exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u296 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
+        exact ProverAsm.Bus.X64.UsizeAt.of_eq u296 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
     refine .done _ (.inr ⟨_, .inr (hA.nextF (B := c13) hm hpc (k0 := 18) (σ := σO) (p := 3) (lim := limF)
       e13_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)

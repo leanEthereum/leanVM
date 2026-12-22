@@ -152,6 +152,36 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
+/-- An 8-byte slot none of whose bytes is in a nonempty range is apart from it. -/
+theorem slot_apart {g b : BitVec 64} {n : Nat} (hb : NoWrap b n) (hn : 0 < n)
+    (h : ∀ i < 8, ¬InRange b n (g + BitVec.ofNat 64 i)) : Apart g 8 b n := by
+  unfold Apart
+  unfold NoWrap at hb
+  have key : ∀ i < 8, ¬(b.toNat ≤ g.toNat + i ∧ g.toNat + i < b.toNat + n) := fun i hi hc =>
+    h i hi (by rw [inRange_iff hb, toNat_add_ofNat g i (by omega)]; omega)
+  rcases Nat.lt_or_ge g.toNat b.toNat with hlt | hge
+  · have := key (b.toNat - g.toNat); omega
+  · have := key 0; omega
+
+/-- **The GOT slots of runtime functions, as the loader's** (`GotAt`): under `RtPre`, the slots of `syms`,
+in `runtimeSyms`' order, hold their functions (`GotSlots`), off the stack (`GotOffStack`), apart from the
+nonempty regions of `rs` that `Regions` places (`GotApart`), and none of the runtime's. -/
+theorem gotAt_of_regions [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+    {syms : List Label} {rs : List (BitVec 64 × Nat)} (hrt : RtPre rt S σ0 m0)
+    (hr : Regions σ0 m0 S rs) (hs : syms.Sublist runtimeSyms) :
+    GotAt m0 S (rs.filter fun r => 0 < r.2) syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
+  have hS0 : S ≤ (rspOf m0).toNat := hrt.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hrt.1.2.1
+  obtain ⟨-, -, -, -, hgs, hgo⟩ := hrt
+  refine ⟨⟨fun l hl => ?_, hgs.2.2.sublist hs⟩, fun l hl i hi => (hgs.1 l (hs.subset hl)).2.2 i hi⟩
+  have hl' := hs.subset hl
+  obtain ⟨hw, hnw, -⟩ := hgs.1 l hl'
+  refine ⟨bytesAt_of_word hw, hnw, slot_apart ?_ (by omega) (hgo l hl'), fun a ha => ?_⟩
+  · unfold NoWrap; rw [toNat_sub_ofNat hS0]; omega
+  obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha
+  obtain ⟨⟨hnwa, -⟩, -, hga⟩ := hr.1 a ha
+  exact slot_apart hnwa (of_decide_eq_true hpos) fun i hi => hga l hl' i hi
+
 variable {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
 /-- `RtAt` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/

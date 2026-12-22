@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
-open ProverAsm.Bus.X64.Coarsen (rsp_sub df_leaf)
+open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (TablesAt TableAt BufAt tableRegions stackOf)
 open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack hashManyTables)
 open LeanVM.Parameters
@@ -79,8 +79,8 @@ theorem bufAt_callee (hrt : RtPre rt S σ0 m0) {n : Nat} (hn : n + fsz ≤ S) {d
   refine ⟨fun i hi => hk _ (hmap i hi), hnw, ?_⟩
   unfold Apart at hap ⊢
   unfold stackOf
-  rw [hrsp, rsp_sub (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
-  rw [rsp_sub (by omega)] at hap
+  rw [hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
+  rw [toNat_sub_ofNat (by omega)] at hap
   omega
 
 /-- **The rows' bytes**, in memory that keeps the function's bytes but the `OnceLock`'s. -/
@@ -118,22 +118,22 @@ theorem apart_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     Apart a n (rspOf d - BitVec.ofNat 64 Sc) (Sc + 8) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   unfold Apart at h ⊢
-  rw [hrsp, rsp_sub (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
-  rw [rsp_sub hS0] at h
+  rw [hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
+  rw [toNat_sub_ofNat hS0] at h
   omega
 
 /-- **A callee's stack**, `fsz` below the entry's RSP, inside the entry's. -/
 theorem stackOk_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d1 : MachineData}
     (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) : StackOk d1 Sc := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact rsp_sub (by omega)
-  have hst0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := rsp_sub hS0
+  have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact toNat_sub_ofNat (by omega)
+  have hst0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := toNat_sub_ofNat hS0
   refine ⟨by rw [hr1]; omega, by rw [hr1]; omega, fun i hi => ?_⟩
   have e : rspOf d1 - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i =
       rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sc + i) := by
     apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hr1]; omega), toNat_add_ofNat _ _ (by omega),
-      rsp_sub (by omega), hr1, hst0]
+    rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), hr1]; omega), toNat_add_ofNat _ _ (by omega),
+      toNat_sub_ofNat (by omega), hr1, hst0]
     omega
   rw [e]
   exact hk _ (hrt.1.2.2 _ (by omega))

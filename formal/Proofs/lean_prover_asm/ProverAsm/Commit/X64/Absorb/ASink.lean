@@ -65,7 +65,7 @@ theorem site_digestBytes (v : LeanVM.Protocol.Digest256) {k : Nat} (hk : k < 32)
 /-- A `usize`'s byte `k`. -/
 theorem usizeAt_byte {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) {k : Nat} (hk : k < 8) :
     d.get? (a + BitVec.ofNat 64 k) = some (UInt8.ofNat (v / 256 ^ k)) := by
-  rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h k hk]
+  rw [ProverAsm.Bus.X64.bytes_of_usizeAt h k hk]
   simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
 /-- A `usize`'s value as a word. -/

@@ -15,7 +15,8 @@ namespace ProverAsm.Commit.X64.Finish
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
-open ProverAsm.Bus.X64.Coarsen (rsp_sub unm_of_kept load_usize df_leaf usize_leaf)
+open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf usize_leaf)
+open ProverAsm.Bus.X64 (unm_of_kept)
 
 set_option Elab.async false
 

@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.Finish
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
-open ProverAsm.Bus.X64.Coarsen (rsp_sub bytes_of_usizeAt)
+open ProverAsm.Bus.X64 (bytes_of_usizeAt)
 
 set_option Elab.async false
 
@@ -64,7 +64,7 @@ theorem fpre_live (h : FinishPre rt S lanes σ0 st np up ups fp m0) :
 theorem fpre_got (h : FinishPre rt S lanes σ0 st np up ups fp m0) :
     GotAt m0 S (fRsP m0 st np up ups fp) finishGot ∧
       ∀ l ∈ finishGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) :=
-  ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (fpre_rt h) (fpre_regions h) (by simp [finishGot, runtimeSyms])
+  ProverAsm.Bus.X64.gotAt_of_regions (fpre_rt h) (fpre_regions h) (by simp [finishGot, runtimeSyms])
 
 /-- **Every flag set: the model's `finish` gives a tree** (`flagsAt_finish`), for a batch width between
 `1` and `512`. -/
@@ -141,9 +141,9 @@ theorem xf_off (h : FinishPre rt S lanes σ0 st np up ups fp m0) {a : BitVec 64}
   unfold Apart at hap
   dsimp only at hnw hap
   unfold Xf at ha
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at hs
   rw [inRange_iff hnw] at ha
-  rw [rsp_sub hS0] at hap
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 omit [Host] in
