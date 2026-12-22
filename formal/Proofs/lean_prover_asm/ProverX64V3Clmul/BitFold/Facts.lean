@@ -145,6 +145,14 @@ def fact (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 6 => Pa2 c
   | _ => Pn c
 
+/-- The nibble block, the heap the nibble loop writes. -/
+def Hn (c : Call) (g : Nat → BitVec 64) (a : BitVec 64) : Prop := InRange (g 26) (nibsLen c) a
+
+/-- Each cut's heap part: the nibble block at the nibble loop, none before. -/
+def heap (c : Call) : Nat → (Nat → BitVec 64) → BitVec 64 → Prop
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 => NoH
+  | _ => Hn c
+
 /-- The measure: the phases in order, the chunks left, the steps left in a chunk. -/
 def μ (_ : Call) : Nat → (Nat → BitVec 64) → MachineData → Nat
   | 0, _, _ => 4000000
@@ -170,7 +178,7 @@ variable [Host]
 /-- From cut `j` at `st`: the return, a stop, or a cut of lower measure. -/
 def Goal (k : Nat) (c : Call) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
-    At2 k c.m0 frameSize (Out c) NoH (node j') (fact c j') g' st' ∧
+    At2 k c.m0 frameSize (Out c) (heap c j') (node j') (fact c j') g' st' ∧
       μ c j' g' st'.data < μ c j g st.data) st
 
 end
