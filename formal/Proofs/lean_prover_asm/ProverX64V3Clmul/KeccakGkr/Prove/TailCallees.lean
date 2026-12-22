@@ -1,0 +1,280 @@
+module
+
+public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
+public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
+public import Bridge.ProverAsm.Statement.Runtime.Pool
+
+/-!
+# The contracts `Witness::prove`'s tail takes of its callees (x86-64)
+
+Past `slot_weights` (directive `267`) `prove` calls, besides the runtime and the C library:
+
+- the allocator's Rust entries `__rust_alloc` and `__rust_alloc_zeroed` (`Scratch::new`):
+  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), stated there and not proved yet;
+- `FiatShamirState::duplex` and the transcript's `do_reserve_and_handle` (the inlined
+  `add_scalar`): `TranscriptTier.DuplexSpec`, `TranscriptTier.ReserveSpec`;
+- `eq_table` (the segment's): `Mle.EqTab.EqTableSpec`;
+- `keccak_gkr`'s `RawVec::grow_one` (`step_sums`' groups): `KgRawVecSpecs`;
+- the dispatches' `parallel::drain`, `TopologyInitSpec`, `PoolInitSpec` (`Runtime/Pool.lean`), and
+  `step_sums`' two closures and `AtInstance::value`'s, as `JobSpec`s; `lock_contended` and
+  `is_zero_slow_path` are not reached: the pool's locks are free and no thread panicked between two
+  dispatches (`PoolAt`, `NoPanic`);
+
+and, with no contract in the repository yet, stated here:
+
+- `prover::prove_layer` (`ProveLayerSpec`): the model's layer prover `pl` run on the transcript;
+- `open::open` (`OpenKSpec`): the model's `open` run on the transcript, in this lane's terms
+  (`ProverStateAt`, `DispAt`; lane A's parked `OpenSpec` states it in `Bus.X64`'s);
+- `drop_glue::<EnteredSpan>` of a disabled span (`SpanDropSpec`): nothing.
+
+`prove_layer` and `open` share their effect on the runtime and the transcript (`TCallPost`): as
+`ProvePost`'s, the runtime taking back the proof's old block and the workers' old lines.
+-/
+
+namespace ProverX64V3Clmul.KeccakGkr.Prove
+
+open NativeRustcX64 hiding rcAddr
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
+  stackRegion NotOwned RcAt rcAddr rcSize)
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier (KeccakClaim)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
+
+@[expose] public section
+
+/-! ## Labels -/
+
+/-- `prover::prove_layer`'s symbol. -/
+def proveLayerSym : Label := "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul6prover11prove_layer"
+
+/-- `open::open`'s symbol. -/
+def openSym : Label := "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open4open"
+
+/-- `drop_glue::<EnteredSpan>`'s symbol. -/
+def spanDropSym : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCse17wdnk3MrT_7tracing4span11EnteredSpanECs1Q7I9Pn6ABD_14pcs_x86v3clmul"
+
+/-! ## Layouts -/
+
+section
+variable [Kraken.Labels]
+
+/-- A `Vec<F192>`'s heap block: its buffer and its capacity's `24` bytes each. -/
+def vecBlock (b : BitVec 64 × Nat) : Region := (b.1, 24 * b.2)
+
+/-- **A `Claim` at `a`**, 456 bytes: the point's `Vec<F192>` at `0` (buffer and capacity `pb`),
+the weights' at `24` (`wb`), the value at `48`, the sixteen `mu` at `72`. -/
+def ClaimAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (pb wb : BitVec 64 × Nat)
+    (cl : KeccakClaim) : Prop :=
+  VecEAt R d a cl.point ∧ WordAt d a 8 pb.2 ∧ WordAt d (a + 8#64) 8 pb.1.toNat ∧
+    VecEAt R d (at' a 24) cl.weights ∧ WordAt d (at' a 24) 8 wb.2 ∧
+    WordAt d (at' a 32) 8 wb.1.toNat ∧ F192At R d (at' a 48) cl.value ∧ cl.mu.length = 16 ∧
+    SliceAt 24 8 (F192At R) d (at' a 72).toNat cl.mu
+
+/-- The claim's blocks: none for an empty capacity. -/
+def claimBlocks (pb wb : BitVec 64 × Nat) : List Region :=
+  (if pb.2 = 0 then [] else [vecBlock pb]) ++ (if wb.2 = 0 then [] else [vecBlock wb])
+
+/-- **`prover::Scratch` at `a`**, 48 bytes: `table` and `pads`, each a `Vec<u64>` (capacity, buffer,
+length) whose buffer is the block `tb` (`pb`) of `8` bytes a word. Their contents are dead between
+two layers (each pass writes what the next reads), so the layout states none. -/
+def ScratchAt (d : DataMem) (a : BitVec 64) (tb pb : BitVec 64 × Nat) : Prop :=
+  WordAt d a 8 tb.2 ∧ WordAt d (a + 8#64) 8 tb.1.toNat ∧ WordAt d (a + 16#64) 8 tb.2 ∧
+    WordAt d (a + 24#64) 8 pb.2 ∧ WordAt d (a + 32#64) 8 pb.1.toNat ∧
+    WordAt d (a + 40#64) 8 pb.2 ∧ 0 < tb.2 ∧ 0 < pb.2
+
+/-- The scratch's two blocks. -/
+def scratchBlocks (tb pb : BitVec 64 × Nat) : List Region := [(tb.1, 8 * tb.2), (pb.1, 8 * pb.2)]
+
+/-! ## A transcript call's effect -/
+
+/-- A byte of one of the lines `lines`. -/
+def LineByte (X : Disp) (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
+  ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+
+/-- **The common precondition of a call that runs the transcript and dispatches**, with `N` bytes
+of stack: the runtime's; the direction flag clear, RSP `8` modulo `16`; the transcript at `ps`, the
+round constants; the regions `rs` the call touches (its arguments and their blocks), the stack, the
+round constants, the transcript and its blocks pairwise apart, none of them the runtime's or
+shared with the dispatch; the pool between two dispatches; the dispatch's shared memory. -/
+def TCallPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (ps : BitVec 64) (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap)
+    (rs : List Region) (m : MachineData) : Prop :=
+  RtPre rt N σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    ProverStateAt σ m.dmem ps sp pf os h ∧ RcAt m.dmem ∧
+    Disjoint (stackRegion m N :: (rcAddr, rcSize) :: (ps, psSize) :: rs ++ h.blocks) ∧
+    NotOwned σ ((rcAddr, rcSize) :: (ps, psSize) :: rs) ∧
+    (∀ p, InRegions rs p → GotApart p 1) ∧ GotApart ps psSize ∧
+    (∃ pp wp, PoolAt pp wp X.T m.dmem) ∧ DispAt X σ lines m.dmem ∧
+    (∀ q, scratchRet m N q ∨ InRegions ((rcAddr, rcSize) :: (ps, psSize) :: rs ++ h.blocks) q →
+      ¬X.Shared lines m.dmem q)
+
+/-- **The common postcondition**, the transcript's sponge and proof now `sp'`, `pf'`: memory
+changed only in `W` (the call's own results), the transcript and its proof's block, the dispatches'
+bytes, the runtime's memory, the stack and where it was unmapped; the runtime owning only what it
+owned, what was unmapped, the proof's old block, the old lines and `F` (blocks the call took and
+freed); the transcript with its proof's new block `pv`; the live blocks of positive size kept but
+the proof's, the old lines' and `F`'s; the dispatch's shared memory with new lines from what the
+runtime may own; the workers' array unchanged; the direction flag clear. -/
+def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (ps : BitVec 64) (os : List (List UInt8)) (h : PsHeap) (W : BitVec 64 → Prop)
+    (F : List Region) (sp' : Sponge) (pf' : List UInt8) (σ' : RtState) (m m' : MachineData) :
+    Prop :=
+  let Gv : BitVec 64 → Prop := fun p ↦ σ.own p ∨ (m.dmem.get? p).isNone ∨
+    InRegions (h.proof.block 1) p ∨ LineByte X lines p ∨ InRegions F p
+  RtPost rt N σ σ' (fun p ↦ W p ∨ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨
+      X.W lines m.dmem p ∨ InRegions F p) m m' ∧ m'.df = false ∧
+    (∀ p, σ'.own p → Gv p) ∧
+    (∃ pv, ProverStateAt σ' m'.dmem ps sp' pf' os { h with proof := pv }) ∧
+    (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
+      b ∉ F → b ∈ σ'.live) ∧
+    (∃ lines', DispAt X σ' lines' m'.dmem ∧ ∀ i < X.T, ∀ p,
+      InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → Gv p) ∧
+    (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
+
+/-- Blocks `bs` a call handed out: live, their bytes data memory the runtime may have owned before
+(`TCallPost`'s `Gv`, with `F`), none the runtime's now. -/
+def HandedOut (σ σ' : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (h : PsHeap)
+    (F : List Region) (m m' : MachineData) (bs : List Region) : Prop :=
+  ∀ b ∈ bs, b ∈ σ'.live ∧ ∀ p, InRange b.1 b.2 p → ¬σ'.own p ∧ (m'.dmem.get? p).isSome ∧
+    (σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p ∨ LineByte X lines p ∨
+      InRegions F p)
+
+/-! ## `prove_layer` -/
+
+/-- **`prove_layer(out, ps, witness, scratch, step, claim)`'s precondition** (RDI, RSI, RDX, RCX,
+R8, R9), with `N` bytes of stack: `TCallPre` on the regions it touches (the result's 456 bytes,
+the scratch's 48 and its blocks, the claim's 456 and its blocks); the witness `w` in read bytes
+`Rd` (none touched, none shared); `step` below `depth`; the claim's blocks and the scratch's live. -/
+def ProveLayerPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat) (Rd : BitVec 64 → Prop)
+    (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (cl : KeccakClaim) (pb wb tb pdb : BitVec 64 × Nat)
+    (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m : MachineData) :
+    Prop :=
+  let rs := (reg m .rdi, 456) :: (reg m .rcx, 48) :: (reg m .r9, 456) ::
+    scratchBlocks tb pdb ++ claimBlocks pb wb
+  TCallPre rt N σ X lines (reg m .rsi) sp pf os h rs m ∧
+    WitnessMAt Rd m.dmem (reg m .rdx) w ∧
+    (∀ p, Rd p → ¬σ.own p ∧ ¬scratchRet m N p ∧ ¬InRegions rs p ∧ ¬InRange (reg m .rsi) psSize p ∧
+      ¬InRegions h.blocks p ∧ ¬X.Shared lines m.dmem p ∧ GotApart p 1) ∧
+    (reg m .r8).toNat < w.shape.depth ∧ Mapped m.dmem (reg m .rdi) 456 ∧
+    ScratchAt m.dmem (reg m .rcx) tb pdb ∧ ClaimAt (fun _ ↦ True) m.dmem (reg m .r9) pb wb cl ∧
+    ∀ b ∈ scratchBlocks tb pdb ++ claimBlocks pb wb, b ∈ σ.live
+
+/-- **`prove_layer`'s postcondition**: `drive` of the model's layer `pl w step claim` returns the
+next claim `cl'` and the transcript `sp'`, `pf'`; `TCallPost` with the result's 456 bytes and the
+scratch's blocks written; the next claim at RDI, its blocks handed out. -/
+def ProveLayerPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
+    (lines : Nat → BitVec 64 × Nat)
+    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim)
+    (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (cl : KeccakClaim) (tb pdb : BitVec 64 × Nat)
+    (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) :
+    Prop :=
+  ∃ cl' sp' pf' σ', drive (pl w (reg m .r8).toNat cl) sp pf = some (cl', sp', pf') ∧
+    TCallPost rt N σ X lines (reg m .rsi) os h
+      (fun p ↦ InRange (reg m .rdi) 456 p ∨ InRegions (scratchBlocks tb pdb) p) [] sp' pf' σ' m m' ∧
+    ∃ pb' wb', ClaimAt (fun _ ↦ True) m'.dmem (reg m .rdi) pb' wb' cl' ∧
+      HandedOut σ σ' X lines h [] m m' (claimBlocks pb' wb') ∧
+      (claimBlocks pb' wb').Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
+
+end
+
+/-- **`prove_layer`'s contract**, with `N` bytes of stack, for the model's layer prover `pl`. -/
+def ProveLayerSpec [Host] (rt : Runtime) (N : Nat) (X : Disp)
+    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
+    Prop :=
+  ∀ σ lines Rd w cl pb wb tb pdb sp pf os h, SpecOrStop (Kraken.label! proveLayerSym)
+    (ProveLayerPre rt N σ X lines Rd w cl pb wb tb pdb sp pf os h)
+    (ProveLayerPost rt N σ X lines pl w cl tb pdb sp pf os h)
+
+section
+variable [Kraken.Labels]
+
+/-! ## `open` -/
+
+/-- The stack word `k` words above the return address. -/
+def stackWord (m : MachineData) (k : Nat) : BitVec 64 → Prop :=
+  fun v ↦ WordAt m.dmem (rspOf m + BitVec.ofNat 64 (8 * k)) 8 v.toNat
+
+/-- `open`'s moved arguments: `eq` (a `Vec<F192>`, block `eb`) and the `AtInstance` (72 bytes:
+`sums`, `committed_weights`, `block_weights`, blocks `sb`, `cb`, `bb`). -/
+structure OpenMoved where
+  eq : Array E
+  ai : ProverAsm.Model.KeccakGkr.AtInstance
+  eb : BitVec 64 × Nat
+  sb : BitVec 64 × Nat
+  cb : BitVec 64 × Nat
+  bb : BitVec 64 × Nat
+
+/-- The blocks `open` takes over and frees. -/
+def OpenMoved.taken (a : OpenMoved) : List Region :=
+  [vecBlock a.eb, vecBlock a.sb, vecBlock a.cb, vecBlock a.bb]
+
+/-- **`open(out, ps, n_log, depth, committed, len, &claim, &eq, &at_instance)`'s precondition**
+(RDI, RSI, RDX, RCX, R8, R9, then the stack words at `+8`, `+16`, `+24`): `TCallPre` on the
+regions it touches (the result's 48 bytes, the claim's 456 and its blocks, `eq`'s 24 and the
+`AtInstance`'s 72, the taken blocks); the shape `sh`; `committed` in read bytes `Rd`; the claim,
+`eq` and the `AtInstance` (each `Vec` owning its live block of positive capacity). -/
+def OpenKPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (Rd : BitVec 64 → Prop) (sh : ProverAsm.Model.KeccakGkr.Shape) (committed : Array K)
+    (cl : KeccakClaim) (pb wb : BitVec 64 × Nat) (a : OpenMoved) (ca ea ia : BitVec 64)
+    (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m : MachineData) :
+    Prop :=
+  let rs := (reg m .rdi, 48) :: (ca, 456) :: (ea, 24) :: (ia, 72) :: claimBlocks pb wb ++ a.taken
+  TCallPre rt N σ X lines (reg m .rsi) sp pf os h rs m ∧
+    stackWord m 1 ca ∧ stackWord m 2 ea ∧ stackWord m 3 ia ∧
+    (reg m .rdx).toNat = sh.nLog ∧ (reg m .rcx).toNat = sh.depth ∧
+    (reg m .r9).toNat = committed.size ∧
+    SliceAt 8 8 (KAt Rd) m.dmem (reg m .r8).toNat committed.toList ∧
+    (∀ p, Rd p → ¬σ.own p ∧ ¬scratchRet m N p ∧ ¬InRegions rs p ∧ ¬InRange (reg m .rsi) psSize p ∧
+      ¬InRegions h.blocks p ∧ ¬X.Shared lines m.dmem p ∧ GotApart p 1) ∧
+    Mapped m.dmem (reg m .rdi) 48 ∧ ClaimAt (fun _ ↦ True) m.dmem ca pb wb cl ∧
+    VecEAt (fun _ ↦ True) m.dmem ea a.eq.toList ∧ WordAt m.dmem ea 8 a.eb.2 ∧
+    WordAt m.dmem (ea + 8#64) 8 a.eb.1.toNat ∧
+    VecEAt (fun _ ↦ True) m.dmem ia a.ai.sums.toList ∧ WordAt m.dmem ia 8 a.sb.2 ∧
+    WordAt m.dmem (ia + 8#64) 8 a.sb.1.toNat ∧
+    VecEAt (fun _ ↦ True) m.dmem (at' ia 24) a.ai.committedWeights.toList ∧
+    WordAt m.dmem (at' ia 24) 8 a.cb.2 ∧ WordAt m.dmem (at' ia 32) 8 a.cb.1.toNat ∧
+    VecEAt (fun _ ↦ True) m.dmem (at' ia 48) a.ai.blockWeights.toList ∧
+    WordAt m.dmem (at' ia 48) 8 a.bb.2 ∧ WordAt m.dmem (at' ia 56) 8 a.bb.1.toNat ∧
+    (∀ b ∈ [a.eb, a.sb, a.cb, a.bb], 0 < b.2) ∧
+    ∀ b ∈ claimBlocks pb wb ++ a.taken, b ∈ σ.live
+
+/-- **`open`'s postcondition**: `drive` of the model's `open` returns the opening `o` and the
+transcript `sp'`, `pf'`; `TCallPost` with the result's 48 bytes written and the moved blocks taken;
+the opening at RDI, its two blocks handed out. -/
+def OpenKPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (sh : ProverAsm.Model.KeccakGkr.Shape) (committed : Array K) (cl : KeccakClaim) (a : OpenMoved)
+    (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) :
+    Prop :=
+  ∃ (o : ProverAsm.Model.KeccakGkr.Opening) sp' pf' σ',
+    drive (ProverAsm.Model.KeccakGkr.«open» sh committed cl a.eq a.ai) sp pf = some (o, sp', pf') ∧
+    TCallPost rt N σ X lines (reg m .rsi) os h (fun p ↦ InRange (reg m .rdi) 48 p) a.taken sp' pf'
+      σ' m m' ∧
+    ∃ ob sb, KeccakOpeningAt (fun _ ↦ True) m'.dmem (reg m .rdi) o.point o.slices ∧
+      WordAt m'.dmem (reg m .rdi) 8 ob.2 ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 ob.1.toNat ∧
+      WordAt m'.dmem (at' (reg m .rdi) 24) 8 sb.2 ∧
+      WordAt m'.dmem (at' (reg m .rdi) 32) 8 sb.1.toNat ∧
+      HandedOut σ σ' X lines h a.taken m m' (claimBlocks ob sb)
+
+end
+
+/-- **`open`'s contract**, with `N` bytes of stack. -/
+def OpenKSpec [Host] (rt : Runtime) (N : Nat) (X : Disp) : Prop :=
+  ∀ σ lines Rd sh committed cl pb wb a ca ea ia sp pf os h, SpecOrStop (Kraken.label! openSym)
+    (OpenKPre rt N σ X lines Rd sh committed cl pb wb a ca ea ia sp pf os h)
+    (OpenKPost rt N σ X lines sh committed cl a sp pf os h)
+
+/-! ## A disabled span's drop -/
+
+/-- **`drop_glue::<EnteredSpan>(span)`** (RDI) of a disabled span (its `inner` the `None` tag
+`2`): it returns, writing only its scratch stack (five pushes). -/
+def SpanDropSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! spanDropSym)
+    (fun m ↦ RtPre rt N σ m ∧ m.df = false ∧ WordAt m.dmem (reg m .rdi) 8 2)
+    (fun m m' ↦ RtPost rt N σ σ (fun _ ↦ False) m m' ∧ m'.df = false)
+
+end
+
+end ProverX64V3Clmul.KeccakGkr.Prove
