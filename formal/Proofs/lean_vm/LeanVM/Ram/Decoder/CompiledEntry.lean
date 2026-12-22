@@ -54,7 +54,7 @@ def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {
   let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
   let T := cellTabs
   let outs := kidOutsK T Fast.whirTabs (16 * 2 ^ prog.logSize) d L dl₀
-    (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0
+    (gLogR d dl₀ (mw T d L (val% «main» "meta[9]"))) 0
   (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T d L dl₀ outs⟩)
 
 theorem decodeSitesD_snd (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}

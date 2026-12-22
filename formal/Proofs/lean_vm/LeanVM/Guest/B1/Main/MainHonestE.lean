@@ -21,8 +21,8 @@ import LeanVM.Guest.B1.Main.RelAtInE
 `mTsR_withExact`. `main_every`: a valid node of `main` whose callees satisfy those predicates satisfies `Every`:
 `main`'s own computed hints pass `pinsAll` (`main_pinned`), `exponent_tables` is exact for free.
 
-`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop4`), of the children's two loops' (`main_loop6`, exact for free, and `main_loop7`, exact where its `verify_sub` trees are: `L5E`) and of `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
-(`main_loop0`, `main_loop1`, `statement_digest` for free).
+`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop4`), of the children's two loops' (`main_loop6`, exact for free, and `main_loop7`, exact where its `verify_sub` trees are: `L5E`), of the raw leanPCS statements' loop's (`main_loop5`, exact where its `verify_lean_pcs_statement` trees are) and of `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
+(`main_loop0`, `main_loop1`, `main_loop2`, `statement_digest` for free).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -30,19 +30,28 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact)
+open LeanVM.Guest.B1.Digest (listFns5_mem listFns3_mem)
 
 @[expose] public section
 
 /-! ## The predicates -/
 
 /-- **`p`'s predicates, every node of each tree exact on the memory.** -/
-def MainPredsR.withExact (p : MainPredsR) : MainPredsR :=
-  ⟨fun rd t => p.Px rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.Ps rd t ∧ t.Every (ExactAt coreProgram rd),
-    fun rd t => p.P0 rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.P1 rd t ∧ t.Every (ExactAt coreProgram rd),
-    fun rd t => p.P2 rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.P3 rd t ∧ t.Every (ExactAt coreProgram rd),
-    fun rd t => p.Pd rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.P5 rd t ∧ t.Every (ExactAt coreProgram rd),
-    fun rd t => p.P6 rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.Pa rd t ∧ t.Every (ExactAt coreProgram rd),
-    fun rd t => p.Pst rd t ∧ t.Every (ExactAt coreProgram rd)⟩
+def MainPredsR.withExact (p : MainPredsR) : MainPredsR where
+  Px := fun rd t => p.Px rd t ∧ t.Every (ExactAt coreProgram rd)
+  Ps := fun rd t => p.Ps rd t ∧ t.Every (ExactAt coreProgram rd)
+  Pp := fun rd t => p.Pp rd t ∧ t.Every (ExactAt coreProgram rd)
+  P0 := fun rd t => p.P0 rd t ∧ t.Every (ExactAt coreProgram rd)
+  P1 := fun rd t => p.P1 rd t ∧ t.Every (ExactAt coreProgram rd)
+  Pc := fun rd t => p.Pc rd t ∧ t.Every (ExactAt coreProgram rd)
+  P2 := fun rd t => p.P2 rd t ∧ t.Every (ExactAt coreProgram rd)
+  P3 := fun rd t => p.P3 rd t ∧ t.Every (ExactAt coreProgram rd)
+  Pr := fun rd t => p.Pr rd t ∧ t.Every (ExactAt coreProgram rd)
+  Pd := fun rd t => p.Pd rd t ∧ t.Every (ExactAt coreProgram rd)
+  P5 := fun rd t => p.P5 rd t ∧ t.Every (ExactAt coreProgram rd)
+  P6 := fun rd t => p.P6 rd t ∧ t.Every (ExactAt coreProgram rd)
+  Pa := fun rd t => p.Pa rd t ∧ t.Every (ExactAt coreProgram rd)
+  Pst := fun rd t => p.Pst rd t ∧ t.Every (ExactAt coreProgram rd)
 
 theorem mTsR_withExact (m : MainIn) (p : MainPredsR) (rd : Reader) :
     mTsR m p.withExact rd = (mTsR m p rd).map fun T t => T t ∧ t.Every (ExactAt coreProgram rd) := by
@@ -96,7 +105,8 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
   (w : NodeWitness)
 
 /-- **`MainGoalsRR`'s fields still given in E form**: `main_loop3` (free, its whole-body check too heavy),
-`main_loop4` and the children's two loops (`aggregate_claims`' is `mainGoalsRR_agE`). -/
+`main_loop4`, the raw leanPCS statements' loop and the children's two loops (`aggregate_claims`' is
+`mainGoalsRR_agE`). -/
 structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
@@ -106,9 +116,12 @@ structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       p.withExact.P3 ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
+  lr : (hm fs fp iv s w).nrp ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+      ((hm fs fp iv s w).lpArgs 1) (Returns []) p.withExact.Pr b.Br
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns []) p.withExact.P5 b.B5
@@ -126,10 +139,12 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns []) p.withExact.Pa b.Ba) :
     MainGoalsRR fs cert fp iv s w SK p.withExact b where
-  clx := h.clx.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
-  cls := h.cls.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
+  clx := h.clx.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns5_mem)).everyOn
+  cls := h.cls.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns5_mem)).everyOn
+  clp := h.clp.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns3_mem)).everyOn
   l3 := hE.l3
   l4 := hE.l4
+  lr := hE.lr
   dv := fun hn => (h.dv hn).andEvery (everyAll_exact da_verify_exactFree).everyOn
   l5 := hE.l5
   l6 := hE.l6
@@ -137,33 +152,47 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
 
 variable {bytecode : List K}
 
-/-- **`main`'s callees on the honest run within their bounds, every node exact**: `mainGoalsTBR_honest`, the static
+/-- **`main`'s callees on the honest run within their bounds, every node exact**: the route R ones given, the static
 and route S ones exact for free. -/
-theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
+theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pws Pvs : ℕ → Tree → Prop} {Bw Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
-    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
-      (mainBsH fs SB SK Bv s w)) :
-    MainGoalsTBR fs cert fp iv s w SB SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
-      (mainBsH fs SB SK Bv s w) := by
+    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact
+      (mainBsH fs SB SK Bw Bv s w)) :
+    MainGoalsTBR fs cert fp iv s w SB SK (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact
+      (mainBsH fs SB SK Bw Bv s w) := by
   have hg : MainStaticGoalsB fs cert fp iv s w SB SK := mainStaticGoalsB_of hbl hr hl hS.main
-  exact ⟨hR.clx, hR.cls,
-    fun hn => (((hg.l1 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l1 hn rd hl hL t rets htn hv).andEvery
-      (everyAll_exact main_loop0_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
-    fun hn => (((hg.l2 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l2 hn rd hl hL t rets htn hv).andEvery
-      (everyAll_exact main_loop1_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
-    hR.l3, hR.l4, hR.dv, hR.l5, hR.l6, hR.ag,
-    (hg.st.toR.andEvery (everyAll_exact statement_digest_exactFree).everyOn).mono le_rfl
-      fun _ _ h => ⟨trivial, h.2⟩⟩
+  exact {
+    clx := hR.clx
+    cls := hR.cls
+    clp := hR.clp
+    l1 := fun hn =>
+      (((hg.l1 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l1 hn rd hl hL t rets htn hv).andEvery
+        (everyAll_exact main_loop0_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
+    l2 := fun hn =>
+      (((hg.l2 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l2 hn rd hl hL t rets htn hv).andEvery
+        (everyAll_exact main_loop1_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
+    lp := fun hn =>
+      (((hg.lp hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.lp hn rd hl hL t rets htn hv).andEvery
+        (everyAll_exact main_loop2_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
+    l3 := hR.l3
+    l4 := hR.l4
+    lr := hR.lr
+    dv := hR.dv
+    l5 := hR.l5
+    l6 := hR.l6
+    ag := hR.ag
+    st := (hg.st.toR.andEvery (everyAll_exact statement_digest_exactFree).everyOn).mono le_rfl
+      fun _ _ h => ⟨trivial, h.2⟩ }
 
 /-- **`main`'s completeness on the honest run within its words, every node exact**: the callees' trees
 satisfying `(mainPredsHP …).withExact`. -/
-theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
+theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pws Pvs : ℕ → Tree → Prop} {Bw Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
-    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
-      (mainBsH fs SB SK Bv s w)) :
-    ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ Bmain fs SB SK Bv fp iv s w ∧
+    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact
+      (mainBsH fs SB SK Bw Bv s w)) :
+    ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ Bmain fs SB SK Bw Bv fp iv s w ∧
       Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
       (∀ q ∈ hLmain fs fp iv s w, q ∈ L) ∧
       ∀ rd, LowDef 23 rd → B1.Main.MemL rd L →
@@ -172,7 +201,8 @@ theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Pro
         RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
           (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (hm fs fp iv s w) ∧
             KidsT (mCalls σ (hm fs fp iv s w))
-              ((fun _ => True) :: mTsR (hm fs fp iv s w) (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact rd) ks ∧
+              ((fun _ => True) ::
+                mTsR (hm fs fp iv s w) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact rd) ks ∧
             calls (mEvs σ) = mCalls σ (hm fs fp iv s w) ∧ bufs = mSizes (hData iv s w)) :=
   main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hS hPS hR)
 

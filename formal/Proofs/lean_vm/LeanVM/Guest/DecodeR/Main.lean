@@ -9,6 +9,7 @@ import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Guest.DecodeR.Cells
 public import LeanVM.Guest.DecodeR.Xmss
+public import LeanVM.Guest.DecodeR.Pcs
 import LeanVM.ToMathlib.List
 
 /-!
@@ -20,11 +21,14 @@ argument:
 
 * `decIvR`, `decStmtR`: the IV and the statement (`B1.Main.decIv`, `decStmt`), a table's
   claims read slot by slot (`claimRunR`, five cells a slot), each read as a key and a message
-  (`LeanXmssClaim.ofClaim`, `LeanSphincsClaim.ofClaim`);
-* the coverage table's marks read once (`marksR`), each region's sorted (`regionR`,
+  (`LeanXmssClaim.ofClaim`, `LeanSphincsClaim.ofClaim`), the leanPCS table's statements three
+  cells a slot (`pcsAtR`, `pcsRunR`);
+* the coverage table's marks read once (`marksR`), each of the three regions' sorted (`regionR`,
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
-* the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the direct DA
-  check (`daOptR`), the batching's hints (`aggHintsR`).
+* the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the raw
+  leanPCS statements (`rawPcsR`: the statement in the slot its mark names, with its claims and
+  openings off its check's frame, `pcsWitR`), the direct DA check (`daOptR`), the batching's hints
+  (`aggHintsR`).
 
 The specification reads the memory through the reader of the dictionary's memory
 (`(rdR d L)`, the one `decodeR` reads).
@@ -35,6 +39,7 @@ namespace LeanVM.Guest.DecodeR
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol.Verifier LeanVM.Guest.Located
 open LeanVM.Node LeanVM.Protocol
+open LeanVM.Protocol.Compile (Bytes Proof)
 
 @[expose] public section
 
@@ -126,6 +131,37 @@ theorem claimsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
   | [] => rfl
   | s :: ss => by rw [claimsR, claimsR_eq d L p ss, List.map_cons, claimAt_eq]
 
+/-- The leanPCS statement of slot `s` of the table at `a` (`pcsAt`): its three cells. -/
+def pcsAtR (d : Dict) (L : MemoryImage κ) (a : K) (s : ℕ) : LeanPcs.Statement :=
+  pcsStatementOfCells
+    (wordsFromR d L (a * addressOfIndex (Digest.pcsCells * s)) Digest.pcsCells)
+
+theorem pcsAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (s : ℕ) :
+    pcsAt (rdR d L) p s = pcsAtR d L (p.limb 0) s := by
+  rw [pcsAtR, wordsFromR_eq, wordsFrom_gpow, List.range'_eq_map_range, List.map_map]
+  rfl
+
+/-- The statements of the slots `s, s + 1, …` of the leanPCS table at `a`, `n` of them. -/
+def pcsRunR (d : Dict) (L : MemoryImage κ) (a : K) : ℕ → ℕ → List LeanPcs.Statement
+  | 0, _ => []
+  | n + 1, s => pcsAtR d L a s :: pcsRunR d L a n (s + 1)
+
+/-- The statements of the slots `ss` of the leanPCS table at `a`. -/
+def pcsListR (d : Dict) (L : MemoryImage κ) (a : K) : List ℕ → List LeanPcs.Statement
+  | [] => []
+  | s :: ss => pcsAtR d L a s :: pcsListR d L a ss
+
+theorem pcsRunR_eq (d : Dict) (L : MemoryImage κ) (p : E) : ∀ n s,
+    pcsRunR d L (p.limb 0) n s = (List.range' s n).map (pcsAt (rdR d L) p)
+  | 0, _ => rfl
+  | n + 1, s => by
+    rw [pcsRunR, pcsRunR_eq d L p n (s + 1), List.range'_succ, List.map_cons, pcsAt_eq]
+
+theorem pcsListR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
+    ∀ ss, pcsListR d L (p.limb 0) ss = ss.map (pcsAt (rdR d L) p)
+  | [] => rfl
+  | s :: ss => by rw [pcsListR, pcsListR_eq d L p ss, List.map_cons, pcsAt_eq]
+
 /-- The DA digest of slot `k` of the digests at `p` (`daDigestAt`). -/
 def daDigestR (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) : Digest256 :=
   Main.digestOfCells (wordR d L (p.limb 0 * addressOfIndex (2 * k)))
@@ -144,6 +180,8 @@ def decStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
       (gLogR d dl₀ (mw T d L (val% «main» "meta[0]")))).map LeanXmssClaim.ofClaim,
     (claimRunR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[3]")))).map LeanSphincsClaim.ofClaim,
+    pcsRunR d L ((mw T d L (val% «main» "pc_table")).limb 0)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0,
     daDigestR d L (mw T d L (val% «main» "da_digests"))
       (gLogR d dl₀ (mw T d L (val% «main» "da_pick")))⟩,
    deferOfCells (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)⟩
@@ -155,8 +193,8 @@ theorem decIvR_eq (d : Dict) (L : MemoryImage κ) :
 theorem decStmtR_eq {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀))
     (L : MemoryImage κ) :
     decStmtR cellTabs d L dl₀ = decStmt (End.mainValWith (rdR d L)) (rdR d L) := by
-  simp only [decStmtR, decStmt, mw_eq d L, gLogR_eq hdl, claimRunR_range d L,
-    readCells_eq d L, List.map_map]
+  simp only [decStmtR, decStmt, mw_eq d L, gLogR_eq hdl, claimRunR_range d L, pcsRunR_eq d L,
+    ← List.range_eq_range', readCells_eq d L, List.map_map]
   rfl
 
 /-! ## The coverage table -/
@@ -201,11 +239,16 @@ theorem countIn_regionR (h : ∀ s < len, ms.getD (lo + s) 0 = markOf rd σ (lo 
   rw [regionR_eq h, countIn_coverTable]
   rfl
 
+theorem slotIn_regionR (h : ∀ s < len, ms.getD (lo + s) 0 = markOf rd σ (lo + s)) (e : ℕ) :
+    slotIn (regionR ms lo len).1 (regionR ms lo len).2 e = slotOf rd σ lo len e := by
+  rw [regionR_eq h, slotIn_coverTable]
+  rfl
+
 end Region
 
-/-- **Child `c`'s statement** (`kidStmt`), off the regions' tables `tx`, `ts`. -/
+/-- **Child `c`'s statement** (`kidStmt`), off the regions' tables `tx`, `ts`, `tp`. -/
 def kidStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tx ts : Array ℕ × Array ℕ) (c : ℕ) : NodeStatement :=
+    (tx ts tp : Array ℕ × Array ℕ) (c : ℕ) : NodeStatement :=
   let w := (mw T d L (val% «main» "written")).limb 0
   let a := gLogR d dl₀ (wordR d L (w * addressOfIndex c))
   let b := gLogR d dl₀ (wordR d L (w * addressOfIndex (c + 1)))
@@ -213,54 +256,71 @@ def kidStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
       LeanXmssClaim.ofClaim,
     (claimsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
       (kidSlotsIn ts.1 ts.2 (a + countIn tx.1 a b) b)).map LeanSphincsClaim.ofClaim,
+    pcsListR d L ((mw T d L (val% «main» "pc_table")).limb 0)
+      (kidSlotsIn tp.1 tp.2 (a + countIn tx.1 a b + countIn ts.1 (a + countIn tx.1 a b) b) b),
     daDigestR d L (mw T d L (val% «main» "da_digests")) c⟩,
    deferOfCells (wordsFromR d L
      ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) 24)⟩
 
-/-- The two regions' tables off the marks: leanXMSS's slots, then leanSPHINCS's. -/
+/-- The three regions' tables off the marks: leanXMSS's slots, leanSPHINCS's, then leanPCS's. -/
 def regionsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
-    (Array ℕ × Array ℕ) × (Array ℕ × Array ℕ) :=
+    (Array ℕ × Array ℕ) × (Array ℕ × Array ℕ) × (Array ℕ × Array ℕ) :=
   let nx := gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g"))
   let ns := gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))
-  let ms := marksR T d L dl₀ (nx + ns)
-  (regionR ms 0 nx, regionR ms nx ns)
+  let np := gLogR d dl₀ (mw T d L (val% «main» "pc_slots_g"))
+  let ms := marksR T d L dl₀ (nx + ns + np)
+  (regionR ms 0 nx, regionR ms nx ns, regionR ms (nx + ns) np)
 
 section Kids
 
 variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (L : MemoryImage κ)
 include hdl
 
+/-- The marks the regions' tables are built of. -/
+noncomputable abbrev allMarksR (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) : Array ℕ :=
+  marksR cellTabs d L dl₀ (lxSlots (End.mainValWith (rdR d L)) +
+    lsSlots (End.mainValWith (rdR d L)) + pcSlots (End.mainValWith (rdR d L)))
+
 theorem regionsR_fst :
     ∀ s < lxSlots (End.mainValWith (rdR d L)),
-      (marksR cellTabs d L dl₀ (lxSlots (End.mainValWith (rdR d L)) +
-        lsSlots (End.mainValWith (rdR d L)))).getD (0 + s) 0 =
+      (allMarksR d L dl₀).getD (0 + s) 0 =
       markOf (rdR d L) (End.mainValWith (rdR d L)) (0 + s) :=
   fun _ hs ↦ marksR_getD hdl L (by omega)
 
 theorem regionsR_snd :
     ∀ s < lsSlots (End.mainValWith (rdR d L)),
-      (marksR cellTabs d L dl₀ (lxSlots (End.mainValWith (rdR d L)) +
-        lsSlots (End.mainValWith (rdR d L)))).getD (lxSlots (End.mainValWith (rdR d L)) + s) 0 =
+      (allMarksR d L dl₀).getD (lxSlots (End.mainValWith (rdR d L)) + s) 0 =
       markOf (rdR d L) (End.mainValWith (rdR d L)) (lxSlots (End.mainValWith (rdR d L)) + s) :=
   fun _ hs ↦ marksR_getD hdl L (by omega)
 
+theorem regionsR_thd :
+    ∀ s < pcSlots (End.mainValWith (rdR d L)),
+      (allMarksR d L dl₀).getD (lxSlots (End.mainValWith (rdR d L)) +
+        lsSlots (End.mainValWith (rdR d L)) + s) 0 =
+      markOf (rdR d L) (End.mainValWith (rdR d L)) (lxSlots (End.mainValWith (rdR d L)) +
+        lsSlots (End.mainValWith (rdR d L)) + s) :=
+  fun _ hs ↦ marksR_getD hdl L (by omega)
+
 theorem regionsR_eq : regionsR cellTabs d L dl₀ =
-    (regionR (marksR cellTabs d L dl₀ (lxSlots (End.mainValWith (rdR d L)) +
-        lsSlots (End.mainValWith (rdR d L)))) 0 (lxSlots (End.mainValWith (rdR d L))),
-      regionR (marksR cellTabs d L dl₀ (lxSlots (End.mainValWith (rdR d L)) +
-        lsSlots (End.mainValWith (rdR d L)))) (lxSlots (End.mainValWith (rdR d L)))
-        (lsSlots (End.mainValWith (rdR d L)))) := by
+    (regionR (allMarksR d L dl₀) 0 (lxSlots (End.mainValWith (rdR d L))),
+      regionR (allMarksR d L dl₀) (lxSlots (End.mainValWith (rdR d L)))
+        (lsSlots (End.mainValWith (rdR d L))),
+      regionR (allMarksR d L dl₀) (lxSlots (End.mainValWith (rdR d L)) +
+        lsSlots (End.mainValWith (rdR d L))) (pcSlots (End.mainValWith (rdR d L)))) := by
   simp only [regionsR, mw_eq, gLogR_eq hdl]
   rfl
 
 /-- **Off the regions' tables, child `c`'s statement is `kidStmt`'s.** -/
 theorem kidStmtR_eq (c : ℕ) :
-    kidStmtR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2 c =
+    kidStmtR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2.1
+        (regionsR cellTabs d L dl₀).2.2 c =
       kidStmt (rdR d L) (End.mainValWith (rdR d L)) c := by
   rw [regionsR_eq hdl L]
   simp only [kidStmtR, kidStmt, kidSlotsIn_regionR (regionsR_fst hdl L),
-    kidSlotsIn_regionR (regionsR_snd hdl L), countIn_regionR (regionsR_fst hdl L), mw_eq,
-    gLogR_eq hdl, claimsR_eq d L, readCells_eq d L, limb0_mul_gen_pow, List.map_map]
+    kidSlotsIn_regionR (regionsR_snd hdl L), kidSlotsIn_regionR (regionsR_thd hdl L),
+    countIn_regionR (regionsR_fst hdl L), countIn_regionR (regionsR_snd hdl L), mw_eq,
+    gLogR_eq hdl, claimsR_eq d L, pcsListR_eq d L, readCells_eq d L, limb0_mul_gen_pow,
+    List.map_map]
   rfl
 
 end Kids
@@ -296,10 +356,31 @@ def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
   | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop4) (x :: la) []) ::
     rawSphincsR T d L la n (x * gen)
 
+/-- **The raw leanPCS statement `j`** (`rawPcs`), off the leanPCS region's table `tp`: the statement
+in the slot of its mark `base + j`, `base` the raw signatures' count, and the claims and openings
+off its `verify_lean_pcs_statement` call's frame (`pcsWitR`), the call on that slot and the window
+table, returning the quotient of the chain `pcs_opened`'s cells `j + 1` and `j`, by exponents. -/
+def rawPcsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tp : Array ℕ × Array ℕ) (base j : ℕ) : LeanPcs.Statement × List (Bytes × Proof) :=
+  let pc := mw T d L (val% «main» "pc_table")
+  let op := (mw T d L (val% «main» "pcs_opened")).limb 0
+  (pcsAtR d L (pc.limb 0) (slotIn tp.1 tp.2 (base + j)),
+    pcsWitR T d L dl₀ (frR d (fn_idx% «verify_lean_pcs_statement»)
+      [pc * gen ^ (Digest.pcsCells * slotIn tp.1 tp.2 (base + j)), tabsR T d L]
+      [gen ^ (gLogR d dl₀ (wordR d L (op * addressOfIndex (j + 1))) -
+        gLogR d dl₀ (wordR d L (op * addressOfIndex j)))]))
+
+/-- The raw leanPCS statements `j, j + 1, …`, `n` of them. -/
+def rawPcsListR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tp : Array ℕ × Array ℕ) (base : ℕ) :
+    ℕ → ℕ → List (LeanPcs.Statement × List (Bytes × Proof))
+  | 0, _ => []
+  | n + 1, j => rawPcsR T d L dl₀ tp base j :: rawPcsListR T d L dl₀ tp base n (j + 1)
+
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/
 def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
     Option (DaClaim × LeanVM.Da.MatrixWitness) :=
-  if gLogR d dl₀ (mw T d L (val% «main» "meta[7]")) = 1 then
+  if gLogR d dl₀ (mw T d L (val% «main» "meta[10]")) = 1 then
     some (⟨Main.digestOfCells (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1")),
         mw T d L (val% «main» "z")⟩,
       dvWitR T d L dl₀ (frR d (fn_idx% da_verify) [tabsR T d L]

@@ -30,10 +30,7 @@ import LeanVM.Guest.B1.Main.Loop4
 /-!
 # The children's statements' loop, its callees' predicates of the memory
 
-`l5_stepAtTBR`, `l5_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter,
-within `loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's claim lists' digests so;
-`mainGoalL5TBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so,
-for the children's proofs' loop (`MainGoalsL6`).
+`l5_stepAtTBR`, `l5_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter, within `loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's three claim lists' digests so; `mainGoalL5TBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so, for the children's proofs' loop (`MainGoalsL6`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -56,59 +53,63 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 variable (fs cert)
 
-/-- **One child of `main_loop6` within its bound, placed, its tree exposed**: its callees within their
-bounds, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
+/-- **One child of `main_loop6` within its bound, placed, its tree exposed**: its callees within their bounds, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
 theorem l5_stepAtTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
-    {Bt Bx Bs : ℕ} {Lin : Layout} {W D Pi Cr nk c : ℕ}
-    {lxt cover lxs lst spc lss s0 s1 : E} {k : KidH} {Px Ps Tt : Reader → Tree → Prop}
+    {Bt Bx Bs Bp : ℕ} {Lin : Layout} {W D Pi Cr nk c : ℕ}
+    {lxt cover lxs lst spc lss pct pcc pcs s0 s1 : E} {k : KidH} {Px Ps Pp Tt : Reader → Tree → Prop}
     (hnk : nk < 2 ^ 34) (hc : c + 1 ≤ nk)
     (hk : KidOkC Lin W D Pi Cr s0 s1 c k)
     (htail : c + 1 < nk → CompleteAtLR fs cert 23 fn_idx% «main_loop6» Lin
-      [gen ^ (c + 1), gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
+      [gen ^ (c + 1), gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
         gen ^ D, s0, s1, gen ^ Pi] (Returns []) Tt (· ≤ Bt))
-    (hXT : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
+    (hXT : CompleteAtDTBR fs cert 23 listFns5.childDigest Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
       (Returns [k.cx.1, k.cx.2]) Px Bx)
-    (hST : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
-      [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2]) Ps Bs) :
+    (hST : CompleteAtDTBR fs cert 23 listFns5.childDigest Lin
+      [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2]) Ps Bs)
+    (hPT : CompleteAtDTBR fs cert 23 listFns3.childDigest Lin
+      [pct, pcc, k.base * gen ^ k.ex * gen ^ k.es, pcs, gen ^ k.ep] (Returns [k.cp.1, k.cp.2]) Pp Bp) :
     CompleteAtLR fs cert 23 fn_idx% «main_loop6» Lin
-      [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
+      [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
         gen ^ D, s0, s1, gen ^ Pi] (Returns [])
-      (fun rd => L5Node k (Px rd) (Ps rd) (Tt rd))
+      (fun rd => L5Node k (Px rd) (Ps rd) (Pp rd) (Tt rd))
       (· ≤ fs fn_idx% «main_loop6» + (if c + 1 < nk then Bt else fs (tailKey fn_idx% «main_loop6»)) +
-        l5K SB Bx Bs) := by
+        l5K SB Bx Bs Bp) := by
   -- the rest of the loop
   obtain ⟨Bt', hRest⟩ := completeAtLR_tail (fs := fs) (cert := cert) (g := fn_idx% «main_loop6»)
     (last := c + 1 = nk) fun h => htail (by omega)
   refine ⟨fs fn_idx% «main_loop6» + Bt', fun fp cur hcur => ?_⟩
   -- the callees
   let ks : List Kid :=
-    [⟨fn_idx% «child_claim_list_digest», true, [lxt, cover, k.base, lxs, gen ^ k.ex], Lin,
+    [⟨listFns5.childDigest, true, [lxt, cover, k.base, lxs, gen ^ k.ex], Lin,
         Returns [k.cx.1, k.cx.2]⟩,
-      ⟨fn_idx% «child_claim_list_digest», true, [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es], Lin,
+      ⟨listFns5.childDigest, true, [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es], Lin,
         Returns [k.cs.1, k.cs.2]⟩,
-      ⟨fn_idx% «statement_digest», true, [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2,
+      ⟨listFns3.childDigest, true, [pct, pcc, k.base * gen ^ k.ex * gen ^ k.es, pcs, gen ^ k.ep], Lin,
+        Returns [k.cp.1, k.cp.2]⟩,
+      ⟨fn_idx% «statement_digest», true, [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.cp.1, k.cp.2, k.da.1, k.da.2,
         gen ^ Cr * gen ^ (24 * c)], Lin, Returns [(k.pi s0 s1).1, (k.pi s0 s1).2]⟩]
   have ksd := statement_completeAtB fs cert (κ := 23) (Lin := Lin)
-      (args := [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)])
+      (args := [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.cp.1, k.cp.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)])
       (rets := [(k.pi s0 s1).1, (k.pi s0 s1).2]) SB hSD fun rd hm => by
     obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
     exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, hk.tops, rfl⟩
-  have hokB : KidsDTBR fs cert 23 ks (fun rd => l5Ts3 (Px rd) (Ps rd))
-      [Bx, Bs, SB fn_idx% «statement_digest»] :=
-    ⟨fun _ => hXT, fun _ => hST, fun _ => ksd.toR, trivial⟩
+  have hokB : KidsDTBR fs cert 23 ks (fun rd => l5TsB (Px rd) (Ps rd) (Pp rd))
+      [Bx, Bs, Bp, SB fn_idx% «statement_digest»] :=
+    ⟨fun _ => hXT, fun _ => hST, fun _ => hPT, fun _ => ksd.toR, trivial⟩
   obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
-    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => l5Ts3 (Px rd) (Ps rd))
-      [Bx, Bs, SB fn_idx% «statement_digest»] hokB cur
-  have hNB' : Nk ≤ Bx + Bs + SB fn_idx% «statement_digest» := by
+    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => l5TsB (Px rd) (Ps rd) (Pp rd))
+      [Bx, Bs, Bp, SB fn_idx% «statement_digest»] hokB cur
+  have hNB' : Nk ≤ Bx + Bs + Bp + SB fn_idx% «statement_digest» := by
     refine hNB.trans ?_
     simp [ks, kidsBoundL]; omega
-  have hl0 : outs.length = 3 := hoo.length
+  have hl0 : outs.length = 4 := hoo.length
   obtain ⟨o1, t1, rfl, hl1⟩ := exists_of_length_succ hl0
   obtain ⟨o2, t2, rfl, hl2⟩ := exists_of_length_succ hl1
   obtain ⟨o3, t3, rfl, hl3⟩ := exists_of_length_succ hl2
-  obtain rfl := List.eq_nil_of_length_eq_zero hl3
-  obtain ⟨h1, h2, h3, -⟩ := hoo
+  obtain ⟨o4, t4, rfl, hl4⟩ := exists_of_length_succ hl3
+  obtain rfl := List.eq_nil_of_length_eq_zero hl4
+  obtain ⟨h1, h2, h3, h4, -⟩ := hoo
   obtain ⟨nt, Lt, hlt, hBdt, hWt, hDt, hRt⟩ :=
     hRest (fp + fs fn_idx% «main_loop6») (cur + Nk) (by omega)
   -- the layout
@@ -133,21 +134,22 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
   obtain ⟨rW0, rW1, rD0, rD1, rPi0, rPi1⟩ := hk.reg
   -- the block
   have hV := l5_core (rd := rd) (c := c) (N := gen ^ nk) (written := gen ^ W) (lxt := lxt)
-    (cover := cover) (lxs := lxs) (lst := lst) (spc := spc) (lss := lss) (carried := gen ^ Cr)
-    (dadig := gen ^ D) (s0 := s0) (s1 := s1) (cpi := gen ^ Pi) (cx0 := k.cx.1) (cx1 := k.cx.2) (cs0 := k.cs.1) (cs1 := k.cs.2)
+    (cover := cover) (lxs := lxs) (lst := lst) (spc := spc) (lss := lss) (pct := pct) (pcc := pcc) (pcs := pcs)
+    (carried := gen ^ Cr) (dadig := gen ^ D) (s0 := s0) (s1 := s1) (cpi := gen ^ Pi) (cx0 := k.cx.1) (cx1 := k.cx.2)
+    (cs0 := k.cs.1) (cs1 := k.cs.2) (cp0 := k.cp.1) (cp1 := k.cp.2)
     (d0 := k.da.1) (d1 := k.da.2) (p0 := (k.pi s0 s1).1) (p1 := (k.pi s0 s1).2)
-    hlow hk.ex_lt hk.es_lt
+    hlow hk.ex_lt hk.es_lt hk.ep_lt
     (by rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact hb0)
     (by rw [gen_sq', loadHolds_mul_gen_pow, Nat.add_zero]; exact hd0)
     (by rw [gen_sq', loadHolds_mul_gen_pow]; exact hd1)
     (by rw [gen_sq', loadHolds_mul_gen_pow, Nat.add_zero]; exact hpi0)
     (by rw [gen_sq', loadHolds_mul_gen_pow]; exact hpi1)
     (by rw [loadHolds_mul_gen_pow]; exact hb1)
-  set args : List E := [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
-    gen ^ D, s0, s1, gen ^ Pi] with hargs
-  set σ := l5σ rd args (l5W k.ex k.es k.cx.1 k.cx.2 k.cs.1 k.cs.2 (k.pi s0 s1).1 (k.pi s0 s1).2)
+  set args : List E := [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
+        gen ^ D, s0, s1, gen ^ Pi] with hargs
+  set σ := l5σ rd args (l5W k.ex k.es k.ep k.cx.1 k.cx.2 k.cs.1 k.cs.2 k.cp.1 k.cp.2 (k.pi s0 s1).1 (k.pi s0 s1).2)
     with hσ
-  have pr : ∀ i (hi : i < 14), σ (.n i) = args.getD i 0 := hV.par
+  have pr : ∀ i (hi : i < 17), σ (.n i) = args.getD i 0 := hV.par
   -- the path
   have hw' := Main.walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
   rw [← l5Body_split, l5Body] at hw'
@@ -155,28 +157,14 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ l5Pre_straight
   have hal : allocs σ ((l5Pre ++ [l5Tail]).flatMap (Main.slEvs σ)) = [] := by
     rw [hpa, show (l5Pre ++ [l5Tail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl
-  have h59 : decide (σ (.n (val% «main_loop6» "s20#2")) ≠ 0) = decide (c + 1 ≠ nk) := by
-    rw [hV.v59]
+  have hguard : decide (σ (.n (val% «main_loop6» "s23#2")) ≠ 0) = decide (c + 1 ≠ nk) := by
+    rw [hV.vGuard]
     refine decide_eq_decide.mpr ⟨fun h he => h (by rw [he]; exact e_add_eq_zero_iff.mpr rfl),
       fun h he => h ?_⟩
     exact gen_pow_inj' (by omega) (by omega) (e_add_eq_zero_iff.mp he)
   have hcalls : calls ((l5Pre ++ [l5Tail]).flatMap (Main.slEvs σ)) =
-      [⟨fn_idx% «child_claim_list_digest», [.n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "base"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "child_meta[0]")], [.n (val% «main_loop6» "cx_0"), .n (val% «main_loop6» "cx_1")], true⟩,
-        ⟨fn_idx% «child_claim_list_digest», [.n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "cs_0~2"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "child_meta[1]")], [.n (val% «main_loop6» "cs_0"), .n (val% «main_loop6» "cs_1")], true⟩,
-        ⟨fn_idx% «statement_digest», [.n (val% «main_loop6» "iv_0"), .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "cx_0"), .n (val% «main_loop6» "cx_1"), .n (val% «main_loop6» "cs_0"), .n (val% «main_loop6» "cs_1"), .n (val% «main_loop6» "pi_0~2"), .n (val% «main_loop6» "pi_0~3"), .n (val% «main_loop6» "carried")],
-          [.n (val% «main_loop6» "pi_0"), .n (val% «main_loop6» "pi_1")], true⟩] ++
-      [⟨fn_idx% «main_loop6», [.n (val% «main_loop6» "s20#4"), .n (val% «main_loop6» "bound"), .n (val% «main_loop6» "written"), .n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "child_carried"), .n (val% «main_loop6» "da_digests"),
-          .n (val% «main_loop6» "iv_0"),
-        .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "child_pi")], [], decide (c + 1 ≠ nk)⟩] := by
-    rw [hpc, show (l5Pre ++ [l5Tail]).filterMap Main.Stmt.callS =
-      [(none, fn_idx% «child_claim_list_digest», [.n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "base"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "child_meta[0]")], [.n (val% «main_loop6» "cx_0"), .n (val% «main_loop6» "cx_1")]),
-        (none, fn_idx% «child_claim_list_digest», [.n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "cs_0~2"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "child_meta[1]")], [.n (val% «main_loop6» "cs_0"), .n (val% «main_loop6» "cs_1")]),
-        (none, fn_idx% «statement_digest», [.n (val% «main_loop6» "iv_0"), .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "cx_0"), .n (val% «main_loop6» "cx_1"), .n (val% «main_loop6» "cs_0"), .n (val% «main_loop6» "cs_1"), .n (val% «main_loop6» "pi_0~2"), .n (val% «main_loop6» "pi_0~3"), .n (val% «main_loop6» "carried")],
-          [.n (val% «main_loop6» "pi_0"), .n (val% «main_loop6» "pi_1")]),
-        (some (.n (val% «main_loop6» "s20#2")), fn_idx% «main_loop6», [.n (val% «main_loop6» "s20#4"), .n (val% «main_loop6» "bound"), .n (val% «main_loop6» "written"), .n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "lean_sphincs_slots_g"),
-            .n (val% «main_loop6» "child_carried"),
-          .n (val% «main_loop6» "da_digests"), .n (val% «main_loop6» "iv_0"), .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "child_pi")], [])] from rfl]
-    simp only [List.map_cons, List.map_nil, Main.mkCall, h59, List.cons_append, List.nil_append]
+      l5CallsB ++ [⟨fn_idx% «main_loop6», l5TailArgs, [], decide (c + 1 ≠ nk)⟩] := by
+    rw [← hguard]; exact l5_calls σ
   have hev : ∀ e ∈ (l5Pre ++ [l5Tail]).flatMap (Main.slEvs σ), e.Holds rd σ := by
     refine slEvs_holds fun s hs => ?_
     rcases List.mem_append.mp hs with hs | hs
@@ -191,31 +179,26 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
       | .ret _, hk' => simp [l5Kind] at hk'
     · rw [List.mem_singleton] at hs
       subst hs
-      show IsInK (σ (.n (val% «main_loop6» "s20#2")))
-      rw [hV.v59]; exact gen_pow_add_isInK _ _
-  have hparams : (coreProgram.getD idx% «main_loop6» default).params.map σ = args := by
+      show IsInK (σ (.n (val% «main_loop6» "s23#2")))
+      rw [hV.vGuard]; exact gen_pow_add_isInK _ _
+  have hparams : (fn% «main_loop6»).params.map σ = args := by
     rw [l5_params]
     refine List.ext_getElem (by simp [hargs]) fun i h1 h2 => ?_
     simp only [List.getElem_map, List.getElem_range]
     rw [pr i (by simpa using h1), List.getD_eq_getElem _ _ h2]
-  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := l5Ts3 (Px rd) (Ps rd))
+  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := l5TsB (Px rd) (Ps rd) (Pp rd))
     (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
-    (Dk := fun i => (fun _ => False) i ∨ outRegion ks [o1, o2, o3] i)
+    (Dk := fun i => (fun _ => False) i ∨ outRegion ks [o1, o2, o3, o4] i)
     coreProgram_wf l5_idx l5_loop hparams hw' rfl hev hcalls
     (by
       rw [hal, List.sum_nil, Nat.add_zero]
       by_cases hlast : c + 1 = nk
       · simpa [hlast] using ht
       · simp only [ne_eq, hlast, not_false_eq_true, decide_true, ↓reduceIte] at ht ⊢
-        rw [show [V.n (val% «main_loop6» "s20#4"), .n (val% «main_loop6» "bound"), .n (val% «main_loop6» "written"), .n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "child_carried"), .n (val% «main_loop6» "da_digests"), .n (val% «main_loop6» "iv_0"),
-          .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "child_pi")].map σ = [σ (.n (val% «main_loop6» "s20#4")), σ (.n (val% «main_loop6» "bound")), σ (.n (val% «main_loop6» "written")),
-          σ (.n (val% «main_loop6» "lx_table")), σ (.n (val% «main_loop6» "cover")), σ (.n (val% «main_loop6» "lx_slots_g")), σ (.n (val% «main_loop6» "lean_sphincs_table")), σ (.n (val% «main_loop6» "sp_cover")), σ (.n (val% «main_loop6» "lean_sphincs_slots_g")), σ (.n (val% «main_loop6» "child_carried")), σ (.n (val% «main_loop6» "da_digests")),
-          σ (.n (val% «main_loop6» "iv_0")), σ (.n (val% «main_loop6» "iv_1")), σ (.n (val% «main_loop6» "child_pi"))] from rfl,
-          hV.v61, pr 1 (by omega), pr 2 (by omega), pr 3 (by omega), pr 4 (by omega),
-          pr 5 (by omega), pr 6 (by omega), pr 7 (by omega), pr 8 (by omega), pr 9 (by omega),
-          pr 10 (by omega), pr 11 (by omega), pr 12 (by omega), pr 13 (by omega)]
+        rw [show l5TailArgs.map σ = [σ (.n (val% «main_loop6» "s23#4")), σ (.n (val% «main_loop6» "bound")), σ (.n (val% «main_loop6» "written")), σ (.n (val% «main_loop6» "lx_table")), σ (.n (val% «main_loop6» "cover")), σ (.n (val% «main_loop6» "lx_slots_g")), σ (.n (val% «main_loop6» "lean_sphincs_table")), σ (.n (val% «main_loop6» "sp_cover")), σ (.n (val% «main_loop6» "lean_sphincs_slots_g")), σ (.n (val% «main_loop6» "pc_table")), σ (.n (val% «main_loop6» "pc_cover")), σ (.n (val% «main_loop6» "pc_slots_g")), σ (.n (val% «main_loop6» "child_carried")), σ (.n (val% «main_loop6» "da_digests")), σ (.n (val% «main_loop6» "iv_0")), σ (.n (val% «main_loop6» "iv_1")), σ (.n (val% «main_loop6» "child_pi"))] from rfl,
+          hV.vNext, pr 1 (by omega), pr 2 (by omega), pr 3 (by omega), pr 4 (by omega), pr 5 (by omega), pr 6 (by omega), pr 7 (by omega), pr 8 (by omega), pr 9 (by omega), pr 10 (by omega), pr 11 (by omega), pr 12 (by omega), pr 13 (by omega), pr 14 (by omega), pr 15 (by omega), pr 16 (by omega)]
         exact ht)
     (by rw [hal, hpd, show (l5Pre ++ [l5Tail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl)
     (fun q hq => by
@@ -224,38 +207,41 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
     rfl ?_ (fun i hi => Or.inl hi) ?_ (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq)
   · rw [hal, List.sum_nil, Nat.zero_add] at h
     obtain ⟨t, ht, ks', rfl, hk'⟩ := h
-    refine ⟨_, ht, σ, _, ks', rfl, hV.v18, hV.v19, ?_⟩
+    refine ⟨_, ht, σ, _, ks', rfl, hV.vEx, hV.vEs, hV.vEp, ?_⟩
     rw [← l5_calls σ]
     exact hk'
   · rw [hal]
     refine hKids rd σ _ _ _ ?_ hlow hLk ?_ (regionsOk_of fun kd hkd _ i hi => ?_)
-    · refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl,
+    · refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl,
         fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main_loop6» "lx_table")), σ (.n (val% «main_loop6» "cover")), σ (.n (val% «main_loop6» "base")), σ (.n (val% «main_loop6» "lx_slots_g")), σ (.n (val% «main_loop6» "child_meta[0]"))] = _
-        rw [pr 3 (by omega), pr 4 (by omega), hV.v17, pr 5 (by omega), hV.v18]; rfl
-      · rw [(h1 rfl).1]; show [σ (.n (val% «main_loop6» "cx_0")), σ (.n (val% «main_loop6» "cx_1"))] = _; rw [hV.v29, hV.v30]
+        rw [pr 3 (by omega), pr 4 (by omega), hV.vBase, pr 5 (by omega), hV.vEx]; rfl
+      · rw [(h1 rfl).1]; show [σ (.n (val% «main_loop6» "cx_0")), σ (.n (val% «main_loop6» "cx_1"))] = _; rw [hV.vCx0, hV.vCx1]
       · show [σ (.n (val% «main_loop6» "lean_sphincs_table")), σ (.n (val% «main_loop6» "sp_cover")), σ (.n (val% «main_loop6» "cs_0~2")), σ (.n (val% «main_loop6» "lean_sphincs_slots_g")), σ (.n (val% «main_loop6» "child_meta[1]"))] = _
-        rw [pr 6 (by omega), pr 7 (by omega), hV.v31, pr 8 (by omega), hV.v19]
+        rw [pr 6 (by omega), pr 7 (by omega), hV.vSBase, pr 8 (by omega), hV.vEs]
         rfl
-      · rw [(h2 rfl).1]; show [σ (.n (val% «main_loop6» "cs_0")), σ (.n (val% «main_loop6» "cs_1"))] = _; rw [hV.v32, hV.v33]
-      · show [σ (.n (val% «main_loop6» "iv_0")), σ (.n (val% «main_loop6» "iv_1")), σ (.n (val% «main_loop6» "cx_0")), σ (.n (val% «main_loop6» "cx_1")), σ (.n (val% «main_loop6» "cs_0")), σ (.n (val% «main_loop6» "cs_1")), σ (.n (val% «main_loop6» "pi_0~2")),
-          σ (.n (val% «main_loop6» "pi_0~3")), σ (.n (val% «main_loop6» "carried"))] = _
-        rw [pr 11 (by omega), pr 12 (by omega), hV.v29, hV.v30, hV.v32, hV.v33, hV.v42, hV.v43,
-          hV.v39]
+      · rw [(h2 rfl).1]; show [σ (.n (val% «main_loop6» "cs_0")), σ (.n (val% «main_loop6» "cs_1"))] = _; rw [hV.vCs0, hV.vCs1]
+      · show [σ (.n (val% «main_loop6» "pc_table")), σ (.n (val% «main_loop6» "pc_cover")), σ (.n (val% «main_loop6» "cp_0~3")), σ (.n (val% «main_loop6» "pc_slots_g")), σ (.n (val% «main_loop6» "child_meta[2]"))] = _
+        rw [pr 9 (by omega), pr 10 (by omega), hV.vPBase, pr 11 (by omega), hV.vEp]
         rfl
-      · rw [(h3 rfl).1]; show [σ (.n (val% «main_loop6» "pi_0")), σ (.n (val% «main_loop6» "pi_1"))] = _; rw [hV.v44, hV.v45]
+      · rw [(h3 rfl).1]; show [σ (.n (val% «main_loop6» "cp_0")), σ (.n (val% «main_loop6» "cp_1"))] = _; rw [hV.vCp0, hV.vCp1]
+      · show [σ (.n (val% «main_loop6» "iv_0")), σ (.n (val% «main_loop6» "iv_1")), σ (.n (val% «main_loop6» "cx_0")), σ (.n (val% «main_loop6» "cx_1")), σ (.n (val% «main_loop6» "cs_0")), σ (.n (val% «main_loop6» "cs_1")), σ (.n (val% «main_loop6» "cp_0")), σ (.n (val% «main_loop6» "cp_1")), σ (.n (val% «main_loop6» "pi_0~2")), σ (.n (val% «main_loop6» "pi_0~3")), σ (.n (val% «main_loop6» "carried"))] = _
+        rw [pr 14 (by omega), pr 15 (by omega), hV.vCx0, hV.vCx1, hV.vCs0, hV.vCs1, hV.vCp0, hV.vCp1, hV.vD0, hV.vD1,
+          hV.vCarried]
+        rfl
+      · rw [(h4 rfl).1]; show [σ (.n (val% «main_loop6» "pi_0")), σ (.n (val% «main_loop6» "pi_1"))] = _; rw [hV.vP0, hV.vP1]
     · intro q hq
       simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
         List.mem_append] at hq
-      rcases hq with hq | hq | hq
+      rcases hq with hq | hq | hq | hq
       all_goals exact hLin q hq
     · simp only [ks, List.mem_cons, List.not_mem_nil, or_false] at hkd
-      rcases hkd with rfl | rfl | rfl
+      rcases hkd with rfl | rfl | rfl | rfl
       all_goals exact Or.inl (Or.inl hi)
   · intro A hA
     rw [B1.loadAddrs_straight σ _ l5Pre_straight,
       show (l5Pre ++ [l5Tail]).filterMap B1.Stmt.loadS =
-        [(.n (val% «main_loop6» "base~0"), 0), (.n (val% «main_loop6» "child_da"), 0), (.n (val% «main_loop6» "child_da"), 1), (.n (val% «main_loop6» "s16#0"), 0), (.n (val% «main_loop6» "s17#0"), 1), (.n (val% «main_loop6» "s18#1"), 1)] from rfl] at hA
+        [(.n (val% «main_loop6» "base~0"), 0), (.n (val% «main_loop6» "child_da"), 0), (.n (val% «main_loop6» "child_da"), 1), (.n (val% «main_loop6» "s19#0"), 0), (.n (val% «main_loop6» "s20#0"), 1), (.n (val% «main_loop6» "s21#1"), 1)] from rfl] at hA
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
     rw [hal]
     have hW' : ∀ e, (gen ^ W * gen ^ c).limb 0 * addressOfIndex e = addressOfIndex (W + c + e) :=
@@ -266,20 +252,19 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
       fun B e => by rw [gen_sq', ← pow_add, limb0_gen_pow_mul]
     rcases hA with rfl | rfl | rfl | rfl | rfl | rfl
     · refine ⟨W + c + 0, ?_, Or.inr (Or.inl rW0)⟩
-      rw [hV.v16]; exact hW' 0
+      rw [hV.aBase]; exact hW' 0
     · refine ⟨D + 2 * c + 0, ?_, Or.inr (Or.inl rD0)⟩
-      rw [hV.v41]; exact hsq D 0
+      rw [hV.vDa]; exact hsq D 0
     · refine ⟨D + 2 * c + 1, ?_, Or.inr (Or.inl rD1)⟩
-      rw [hV.v41]; exact hsq D 1
+      rw [hV.vDa]; exact hsq D 1
     · refine ⟨Pi + 2 * c + 0, ?_, Or.inr (Or.inl rPi0)⟩
-      rw [hV.v47]; exact hsq Pi 0
+      rw [hV.aPi0]; exact hsq Pi 0
     · refine ⟨Pi + 2 * c + 1, ?_, Or.inr (Or.inl rPi1)⟩
-      rw [hV.v48]; exact hsq Pi 1
+      rw [hV.aPi1]; exact hsq Pi 1
     · refine ⟨W + c + 1, ?_, Or.inr (Or.inl rW1)⟩
-      rw [hV.v56]; exact hW' 1
+      rw [hV.aNext]; exact hW' 1
 
-/-- **A loop `g` complete from every counter within its chain's words**, from each iteration complete given the
-rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
+/-- **A loop `g` complete from every counter within its chain's words**, from each iteration complete given the rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
 theorem loopChain_complete {k : ℕ} {g : FnId} {Lin : Layout} {argsOf : ℕ → List E}
     {T : ℕ → ℕ → Reader → Tree → Prop} {K : ℕ → ℕ} {nk : ℕ}
     (hstep : ∀ t c Bt, c + 1 + t = nk →
@@ -306,30 +291,34 @@ theorem loopChain_complete {k : ℕ} {g : FnId} {Lin : Layout} {argsOf : ℕ →
   rw [show nk - c = nk - c - 1 + 1 by omega]
   exact (key (nk - c - 1) c (by omega)).toDTBR
 
-/-- **`main_loop6` is complete within its chain's words, placed, its trees exposed**: each iteration's
-callees within their bounds, their trees satisfying predicates of the memory. -/
+/-- **`main_loop6` is complete within its chain's words, placed, its trees exposed**: each iteration's callees within their bounds, their trees satisfying predicates of the memory. -/
 theorem l5_completeAtTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
-    {Bxs Bss : ℕ → ℕ} {Lin : Layout} {W D Pi Cr nk : ℕ}
-    {lxt cover lxs lst spc lss s0 s1 : E} {kid : ℕ → KidH} {Pxs Pss : Reader → ℕ → Tree → Prop}
+    {Bxs Bss Bps : ℕ → ℕ} {Lin : Layout} {W D Pi Cr nk : ℕ}
+    {lxt cover lxs lst spc lss pct pcc pcs s0 s1 : E} {kid : ℕ → KidH} {Pxs Pss Pps : Reader → ℕ → Tree → Prop}
     (hnk : nk < 2 ^ 34)
     (hk : ∀ c < nk, KidOkC Lin W D Pi Cr s0 s1 c (kid c))
-    (hXT : ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
+    (hXT : ∀ c < nk, CompleteAtDTBR fs cert 23 listFns5.childDigest Lin
       [lxt, cover, (kid c).base, lxs, gen ^ (kid c).ex] (Returns [(kid c).cx.1, (kid c).cx.2])
       (fun rd => Pxs rd c) (Bxs c))
-    (hST : ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
+    (hST : ∀ c < nk, CompleteAtDTBR fs cert 23 listFns5.childDigest Lin
       [lst, spc, (kid c).base * gen ^ (kid c).ex, lss, gen ^ (kid c).es]
-      (Returns [(kid c).cs.1, (kid c).cs.2]) (fun rd => Pss rd c) (Bss c)) :
+      (Returns [(kid c).cs.1, (kid c).cs.2]) (fun rd => Pss rd c) (Bss c))
+    (hPT : ∀ c < nk, CompleteAtDTBR fs cert 23 listFns3.childDigest Lin
+      [pct, pcc, (kid c).base * gen ^ (kid c).ex * gen ^ (kid c).es, pcs, gen ^ (kid c).ep]
+      (Returns [(kid c).cp.1, (kid c).cp.2]) (fun rd => Pps rd c) (Bps c)) :
     ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» Lin
-      [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
+      [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
         gen ^ D, s0, s1, gen ^ Pi] (Returns [])
-      (fun rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (Pxs rd) (Pss rd) (nk - c) c)
-      (loopChainB fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c)) (nk - c - 1) c) :=
-  loopChain_complete fs cert (argsOf := fun c => [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss,
-      gen ^ Cr, gen ^ D, s0, s1, gen ^ Pi])
-    (T := fun t c rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (Pxs rd) (Pss rd) t c)
+      (fun rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (fun c => (kid c).ep) (Pxs rd) (Pss rd) (Pps rd)
+        (nk - c) c)
+      (loopChainB fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c) (Bps c)) (nk - c - 1) c) :=
+  loopChain_complete fs cert (argsOf := fun c => [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
+        gen ^ D, s0, s1, gen ^ Pi])
+    (T := fun t c rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (fun c => (kid c).ep) (Pxs rd) (Pss rd)
+      (Pps rd) t c)
     fun _ c _ hc htail => (l5_stepAtTBR fs cert SB hSD hnk (by omega) (hk c (by omega)) htail (hXT c (by omega))
-      (hST c (by omega))).mono (fun _ h => h) fun _ _ ht => ht
+      (hST c (by omega)) (hPT c (by omega))).mono (fun _ h => h) fun _ _ ht => ht
 
 variable {fs cert}
 
@@ -342,44 +331,45 @@ def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
       (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
       (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)
 
-/-- **Each child's claim lists' digests complete within `Bxs c`, `Bss c` words, by trees satisfying `Pxs rd c`,
-`Pss rd c` on the memory `rd`.** -/
+/-- **Each child's three claim lists' digests complete within `Bxs c`, `Bss c`, `Bps c` words, by trees satisfying `Pxs rd c`, `Pss rd c`, `Pps rd c` on the memory `rd`**: the leanXMSS and the leanSPHINCS lists at a signature claim's cells, the leanPCS list at a statement's. -/
 def ChildListGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256)
-    (s : NodeStatement) (w : NodeWitness) (Pxs Pss : Reader → ℕ → Tree → Prop) (Bxs Bss : ℕ → ℕ) : Prop :=
+    (s : NodeStatement) (w : NodeWitness) (Pxs Pss Pps : Reader → ℕ → Tree → Prop) (Bxs Bss Bps : ℕ → ℕ) : Prop :=
   ∀ c, c < w.children.length →
-    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 listFns5.childDigest (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a77, (hm fs fp iv s w).a117, (hKid s w c).base,
         gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2]) (fun rd => Pxs rd c) (Bxs c) ∧
-    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
-      [(hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hKid s w c).base * gen ^ (hKid s w c).ex,
+    CompleteAtDTBR fs cert 23 listFns5.childDigest (hLmain fs fp iv s w)
+      [(hm fs fp iv s w).a80, (hm fs fp iv s w).spCover, (hKid s w c).base * gen ^ (hKid s w c).ex,
         gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
-      (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2]) (fun rd => Pss rd c) (Bss c)
+      (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2]) (fun rd => Pss rd c) (Bss c) ∧
+    CompleteAtDTBR fs cert 23 listFns3.childDigest (hLmain fs fp iv s w)
+      [(hm fs fp iv s w).aPc, (hm fs fp iv s w).pcCover,
+        (hKid s w c).base * gen ^ (hKid s w c).ex * gen ^ (hKid s w c).es,
+        gen ^ ((hm fs fp iv s w).npc + (hm fs fp iv s w).npd), gen ^ (hKid s w c).ep]
+      (Returns [(hKid s w c).cp.1, (hKid s w c).cp.2]) (fun rd => Pps rd c) (Bps c)
 
 variable (fs cert)
 
-/-- **`main`'s honest children's statements' loop is complete within `l5B`, its trees exposed**: from
-the counter `0`, each child's claim lists by trees satisfying predicates of the memory. -/
+/-- **`main`'s honest children's statements' loop is complete within `l5B`, its trees exposed**: from the counter `0`, each child's claim lists by trees satisfying predicates of the memory. -/
 theorem mainGoalL5TBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
-    {Bxs Bss : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    {bytecode : List K} {Pxs Pss : Reader → ℕ → Tree → Prop} (hbl : bytecode.length = 2 ^ bytecodeVars)
+    {Bxs Bss Bps : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    {bytecode : List K} {Pxs Pss Pps : Reader → ℕ → Tree → Prop} (hbl : bytecode.length = 2 ^ bytecodeVars)
     (hrel : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hX : ChildListGoalsTBR fs cert fp iv s w Pxs Pss Bxs Bss) : (hm fs fp iv s w).nc ≠ 0 →
+    (hX : ChildListGoalsTBR fs cert fp iv s w Pxs Pss Pps Bxs Bss Bps) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns [])
-      (fun rd => L5From (hEx w) (hEs w) (Pxs rd) (Pss rd) w.children.length 0)
-      (l5B fs SB Bxs Bss w) := by
+      (fun rd => L5From (hEx w) (hEs w) (hEp w) (Pxs rd) (Pss rd) (Pps rd) w.children.length 0)
+      (l5B fs SB Bxs Bss Bps w) := by
   intro hnc
   have hnc32 := hl.children_le
-  have h := l5_completeAtTBR fs cert SB hSD (Bxs := Bxs) (Bss := Bss)
-    (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 7) (D := hP fs fp iv s w 3)
-    (Pi := hP fs fp iv s w 4) (Cr := hP fs fp iv s w 6) (nk := w.children.length)
-    (kid := hKid s w) (Pxs := Pxs) (Pss := Pss) (by omega)
+  have h := l5_completeAtTBR fs cert SB hSD (Bxs := Bxs) (Bss := Bss) (Bps := Bps)
+    (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 9) (D := hP fs fp iv s w 5)
+    (Pi := hP fs fp iv s w 6) (Cr := hP fs fp iv s w 8) (nk := w.children.length)
+    (kid := hKid s w) (Pxs := Pxs) (Pss := Pss) (Pps := Pps) (by omega)
     (fun c hc => kidOk (fs := fs) hbl hrel hl hc) (fun c hc => (hX c hc).1)
-    (fun c hc => (hX c hc).2) 0 (by have : w.children.length ≠ 0 := hnc; omega)
+    (fun c hc => (hX c hc).2.1) (fun c hc => (hX c hc).2.2) 0 (by have : w.children.length ≠ 0 := hnc; omega)
   rw [pow_zero, Nat.sub_zero] at h
   exact h
 
