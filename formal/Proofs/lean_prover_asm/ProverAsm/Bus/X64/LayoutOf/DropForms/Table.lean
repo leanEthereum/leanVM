@@ -38,6 +38,10 @@ def node (j : Nat) : Cut2 :=
   else if j < 39 then zx (j - 31)
   else [z, zl, za].getD (j - 39) z
 
+theorem node_f : node 0 = f := rfl
+theorem node_fo : node 1 = fo := rfl
+theorem node_zr : node 3 = zr := rfl
+
 /-- The form `i`'s tree (a leaf with no keys if none). -/
 def treeOf (ns : List (Option Node)) (i : Nat) : Node := ((ns[i]?).bind id).getD (.mk 0 [] [])
 
@@ -49,13 +53,13 @@ def endIdx (ns : List (Option Node)) (i : Nat) (a : BitVec 64) : Nat :=
 def desc (left ph : Nat) : Nat := 16 * left + ph
 
 /-- A phase's block. -/
-def phB : Nat := 2 ^ 100
+def phB : Nat := 2 ^ 70
 
 /-- An entry's block. -/
-def entB : Nat := 2 ^ 200
+def entB : Nat := 2 ^ 80
 
 /-- A form's block. -/
-def formB : Nat := 2 ^ 300
+def formB : Nat := 2 ^ 150
 
 /-- A tree cut's measure: the form `i` (20), the entries left `e`, the phase. -/
 def inTree (g : Nat → BitVec 64) (e ph : Nat) : Nat :=
@@ -67,7 +71,7 @@ def μ (ns : List (Option Node)) (j : Nat) (g : Nat → BitVec 64) (_ : MachineD
   if j = 0 then ((g 4).toNat - (g 20).toNat) * formB + (formB - 1)
   else if j = 1 then ((g 4).toNat - (g 20).toNat) * formB + (formB - 2)
   else if j = 2 then inTree g 0 (phB + 1)
-  else if j = 3 then ((g 4).toNat - (g 20).toNat) * formB
+  else if j = 3 then ((g 4).toNat - (g 20).toNat) * formB + 0
   else if j = 4 ∨ j = 5 then inTree g e (2 * phB + 2)
   else if j = 6 then inTree g e (2 * phB + 1)
   else if j = 7 then inTree g e (2 * phB)
@@ -106,6 +110,17 @@ def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   else if j < 42 then
     [PZ rt σ0 m0 fs ns, PZl rt σ0 m0 fs ns, PZa rt σ0 m0 fs ns].getD (j - 39) (PZ rt σ0 m0 fs ns)
   else fun _ _ => False
+
+/-- **A cut of the table**, by its node and facts. -/
+theorem at_node [Host] {k : Nat} {S : Nat} {j : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hn : node j = c) (hf : fact rt σ0 m0 fs ns j = P)
+    (h : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) :
+    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g st := by
+  rw [hn, hf]; exact h
+
+theorem fact_f : fact rt σ0 m0 fs ns 0 = PF rt σ0 m0 fs ns := rfl
+theorem fact_fo : fact rt σ0 m0 fs ns 1 = PFo rt σ0 m0 fs ns := rfl
+theorem fact_zr : fact rt σ0 m0 fs ns 3 = PZr rt σ0 m0 fs ns := rfl
 
 /-- Past the table, no cut holds. -/
 theorem fact_past {j : Nat} (hj : 42 ≤ j) (g : Nat → BitVec 64) (d : MachineData) :

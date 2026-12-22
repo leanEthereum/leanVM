@@ -41,14 +41,15 @@ def MemL (L : List (BitVec 64 × Nat)) (d : MachineData) : Prop := ∃ F, Mem rt
 
 /-! ## The forms -/
 
-/-- `f`: the form `i`, the trees before it freed. -/
+/-- `f`: the form `i` at 21, the trees before it freed. -/
 def PF (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ i, (g 20).toNat = i ∧ i < fs.length ∧ MemL rt σ0 m0 ns (treeBlocks (ns.drop i)) d
+  ∃ i, (g 20).toNat = i ∧ i < fs.length ∧ g 21 = off (reg m0 .rdi) (24 * i) ∧
+    MemL rt σ0 m0 ns (treeBlocks (ns.drop i)) d
 
 /-- `fo`: the form `i` with a root (19), its tree `n`. -/
 def PFo (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i n, (g 20).toNat = i ∧ i < fs.length ∧ ns[i]? = some (some n) ∧ g 19 = n.addr ∧
-    MemL rt σ0 m0 ns (treeBlocks (ns.drop i)) d
+    g 21 = off (reg m0 .rdi) (24 * i) ∧ MemL rt σ0 m0 ns (treeBlocks (ns.drop i)) d
 
 /-- `zr`: after the form `i`'s root's `free`, its tree freed. -/
 def PZr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
