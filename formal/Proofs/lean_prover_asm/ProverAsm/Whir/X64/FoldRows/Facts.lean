@@ -3,7 +3,7 @@ module
 public import ProverAsm.Whir.X64.FoldRows.Cuts
 public import ProverAsm.Whir.X64.FoldRows.Contract
 public import ProverAsm.Whir.X64.FoldRows.Vars
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 
 /-!
 # `fold_rows`: memory and the entry state
@@ -19,7 +19,8 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk wfro_of)
+open ProverAsm.Bus.X64 (RtAt NewBlk wfro_of)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 set_option Elab.async false
 
@@ -64,11 +65,13 @@ theorem pre_parts (hpre : FoldRowsPre rt S σ0 rows w r m0) :
       (reg m0 .rdx).toNat = rows.length ∧ (reg m0 .rcx).toNat = w ∧ 0 < w ∧ 2 * w < 2 ^ 64 ∧
       EAt m0.dmem (reg m0 .r8) r ∧
       Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)] ∧
-      GotAt m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)] ["malloc"] ∧
+      GotAt m0 S ([(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)].filter
+        fun r => 0 < r.2) ["malloc"] ∧
       ∀ i < 8, ¬ σ0.own (off (gotAddr "malloc") i) := by
-  obtain ⟨h1, h2, h3, ⟨⟨hb, hbuf, -⟩, h16, hap, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11, hgot, hgown⟩ := hpre
+  obtain ⟨h1, h2, h3, ⟨⟨hb, hbuf, -⟩, h16, hap, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11⟩ := hpre
+  obtain ⟨hgot, hgown⟩ := ProverAsm.Bus.X64.gotAt_of_regions h1 h11 (syms := ["malloc"]) (by decide)
   refine ⟨h1, h2, h3, ⟨hb, hbuf, h16, ?_, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11, hgot,
-    hgown "malloc" (by simp [foldRowsGot])⟩
+    hgown "malloc" (List.mem_singleton_self _)⟩
   exact hap _ (List.mem_singleton_self _)
 
 theorem pre_rt (hpre : FoldRowsPre rt S σ0 rows w r m0) : RtPre rt S σ0 m0 := (pre_parts hpre).1
@@ -82,8 +85,8 @@ theorem stack_facts (hpre : FoldRowsPre rt S σ0 rows w r m0) :
 theorem stack_ok (hpre : FoldRowsPre rt S σ0 rows w r m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2 a h⟩
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
@@ -96,7 +99,7 @@ theorem frame_stack (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
 /-- A frame byte: data memory at the entry, not the runtime's, not outer memory. -/
@@ -106,7 +109,7 @@ theorem frame_ok (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {a :
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hm, ho⟩ := stack_ok hpre (frame_stack hpre hS h1 h2)
   refine ⟨hm, ho, fun h => h.elim ho fun h => ?_⟩
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h
   omega
 
 /-- The outer memory is the runtime's at the entry or on the stack. -/
@@ -115,7 +118,7 @@ theorem out_cases (hpre : FoldRowsPre rt S σ0 rows w r m0) {a : BitVec 64} (h :
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- A byte the function only reads is not outer memory. -/
@@ -140,8 +143,8 @@ theorem mine_of_region (hpre : FoldRowsPre rt S σ0 rows w r m0) {b : BitVec 64}
   unfold scratchRet at hs
   unfold Apart at hap
   unfold NoWrap at hnw
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by omega)] at hs
-  rw [rsp_sub hS0] at hap
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0, toNat_add_ofNat _ _ (by omega)] at hs
+  rw [toNat_sub_ofNat hS0] at hap
   omega
 
 /-! ## Dirty ranges -/
@@ -172,7 +175,7 @@ theorem dirty_cases (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     rw [Cut.regions_get, hrs] at hb'
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
-    rw [base17 hA, rsp_sub (by omega)] at h1 h2
+    rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
     exact .inl (frame_stack hpre hS (by omega) (by omega))
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     rcases hA.born q.1 hborn b sz hb' i hi with h | h
@@ -210,7 +213,7 @@ theorem rows_mine (hpre : FoldRowsPre rt S σ0 rows w r m0) {i : Nat} (hi : i < 
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, -, hes, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .rsi, 24 * rows.length) (by simp)
-  refine mine_of_region hpre (fun j hj => ?_) hoff hown hi
+  refine mine_of_region hpre (fun j hj => ?_) hoff hown.1 hi
   rw [hes.2 j (by rw [flatMap_toBytes_length]; omega)]
   rfl
 
@@ -219,14 +222,14 @@ theorem res_mine (hpre : FoldRowsPre rt S σ0 rows w r m0) {i : Nat} (hi : i < 2
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, hmap, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .rdi, 24) (by simp)
-  exact mine_of_region hpre hmap hoff hown hi
+  exact mine_of_region hpre hmap hoff hown.1 hi
 
 /-- **The challenge is the function's to read.** -/
 theorem chal_mine (hpre : FoldRowsPre rt S σ0 rows w r m0) {i : Nat} (hi : i < 24) :
     Mine σ0 S m0 (reg m0 .r8 + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hr, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown⟩ := hall (reg m0 .r8, 24) (by simp)
-  refine mine_of_region hpre (fun j hj => ?_) hoff hown hi
+  refine mine_of_region hpre (fun j hj => ?_) hoff hown.1 hi
   rw [hr j (by rw [E_toBytes_length]; omega)]
   rfl
 

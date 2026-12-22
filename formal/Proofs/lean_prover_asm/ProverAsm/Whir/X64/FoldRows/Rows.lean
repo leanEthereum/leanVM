@@ -20,7 +20,7 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -39,7 +39,7 @@ abbrev hiOf (rows : List E) (w c t : Nat) : E := rows.getD (2 * w * c + w + t) 0
 
 /-- What every cut of the outputs' loop has, at output `t` of chunk `c`: as `PIh` but for the row
 index and the row. -/
-def Bs (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E)
+def Bs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E)
     (g : Nat → BitVec 64) (d : MachineData) (c t : Nat) : Prop :=
   d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     g 30 = lw0 r ∧ g 31 = lw1 r ∧ g 34 = lw2 r ∧
@@ -58,14 +58,14 @@ def LoAt (rows : List E) (w c t : Nat) (g : Nat → BitVec 64) : Prop :=
 
 /-- **The row `hi` about to be read**: `lo` read, `hi` the second half's row `t` (region 5, ghost
 48). -/
-def PIhh (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PIhh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t ∧
     t < chunkLen rows.length w c - w ∧ g 48 = g 42 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g
 
 /-- **The product's operands**: `lo`, `s = lo + hi` (XMM1, ghosts 52, 53, and R14, 55); the output's
 slot (region 5, ghost 56). -/
-def PIb (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PIb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t ∧
     g 56 = g 43 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g ∧
@@ -190,7 +190,7 @@ theorem fresh_out (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c 
     rcases reg0_cases hpre hA hc hr2' hb2 with ⟨-, rfl, rfl⟩ | ⟨-, hn2, -, hm⟩
     · refine apart_blk (by decide) hblk (by decide) fun i hi => ?_
       obtain ⟨hS0, hS1⟩ := stack_facts hpre
-      have h176 := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+      have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
       have hfr : (rspOf m0 - BitVec.ofNat 64 176 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 176 + i := by
         rw [toNat_add_ofNat _ _ (by omega), h176]
       obtain ⟨h1, h2, -⟩ := frame_ok hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)
@@ -202,7 +202,7 @@ theorem fresh_out (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c 
 
 omit [Host] in
 /-- `Bs` across a leaf that writes neither the block nor the runtime's memory. -/
-theorem Bs.frame {g : Nat → BitVec 64} {d d' : MachineData} {c t : Nat}
+theorem Bs.frame [Kraken.Labels] {g : Nat → BitVec 64} {d d' : MachineData} {c t : Nat}
     (h : Bs rt σ0 m0 rows w r g d c t) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Wr σ0 m0 a) (hdf : d'.df = d.df) :
     Bs rt σ0 m0 rows w r g d' c t := by

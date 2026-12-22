@@ -15,7 +15,7 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk wfro_of usizeAt_of_bytes bytes_of_usizeAt word_at)
+open ProverAsm.Bus.X64 (RtAt NewBlk wfro_of usizeAt_of_bytes bytes_of_usizeAt word_at)
 
 set_option Elab.async false
 
@@ -130,7 +130,6 @@ theorem reg0_cases (hpre : FoldRowsPre rt S σ0 rows w r m0)
 
 /-! ## The runtime along the function -/
 
-omit [Host] in
 /-- The runtime owns no byte the function only reads. -/
 theorem mine_not_own {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}
     (h : Mine σ0 S m0 a) : ¬σ.own a := fun ho =>
@@ -163,7 +162,7 @@ theorem inLim_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
   simp only [rs0, List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
   have h17 := (base0 hA hc).1
-  have hlo := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   rw [h17, hlo] at h1 h2
   omega
 
@@ -173,8 +172,10 @@ theorem rtAt_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
-  hrt.frame (hm.sameOutside_within hA.wf hw) fun _ ha =>
-    frame_not_own hpre hS hrt (inLim_frame hpre hS hA hc hl ha).1 (inLim_frame hpre hS hA hc hl ha).2
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun _ ha =>
+    frame_not_own hpre hS hrt (inLim_frame hpre hS hA hc hl ha).1 (inLim_frame hpre hS hA hc hl ha).2)
+    fun l hl' i hi ha => (pre_rt hpre).2.2.2.2.2 l hl' i hi
+      (frame_stack hpre hS (inLim_frame hpre hS hA hc hl ha).1 (inLim_frame hpre hS hA hc hl ha).2)
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) :

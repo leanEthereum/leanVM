@@ -22,7 +22,7 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -41,7 +41,7 @@ def zv (h : BitVec 64) : BitVec 64 := (h + h) ^^^ h
 
 /-- **The product's coefficients**: the reductions of `c0, c1` (low words 64, 65, high words 62,
 63) and `c2` (60, 61) are `r·s`'s limbs. -/
-def PL1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t + 1 ∧
     g 56 = g 43 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g ∧
@@ -49,7 +49,7 @@ def PL1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : N
     red (g 60) (g 61) = lw2 (r * sOf rows w c t)
 
 /-- **`c0, c1` reduced but for `z`** (ghosts 66, 67). -/
-def PL2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PL2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t + 1 ∧
     g 56 = g 43 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g ∧

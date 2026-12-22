@@ -96,7 +96,14 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.noWrap
 /-- The frame with the return slot holds no byte of the runtime's GOT slots. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.gotApart
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : GotApart (fragBase m) (size + 8) :=
-  h.2.2.2.2.2.2
+  h.2.2.2.2.2
+
+/-- The pool's memory and a dispatch's statics are apart from the frame, the regions `rs`, the stack, the
+runtime's memory and its GOT slots. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.sharedApart
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) :
+    SharedApart σ Sf pool wp T cell sc ((fragBase m, size + 8) :: rs) m :=
+  h.2.2.2.2.1
 
 /-- A frame byte by its address: from 8 below RSP to `size` above it. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff
