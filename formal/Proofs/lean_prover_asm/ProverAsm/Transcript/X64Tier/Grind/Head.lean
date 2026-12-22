@@ -496,7 +496,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     · refine DispatchRt.of_agree ⟨hinv', hlive', hgot'⟩ he.ready hk2 (fun q hq hq0 => ?_) hkl
         (fun q hq => ?_)
       · have hoff : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q := by
-          rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
+          rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
           · exact shared_off he (.inl (.inl h))
           · exact shared_off he (.inl (.inr (.inl (InRange.mono h (by decide)))))
           · exact shared_off he (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
@@ -628,7 +628,7 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
         r ∈ c.sc.blocks c.T)
       exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
         h⟩ hq
-  · rcases hr with h | h | h | h | h | ⟨i, hi, h⟩
+  · rcases hr with (h | h | h | h | h) | ⟨i, hi, h⟩
     · exact off hq (.inl (.inl (hrt.2.2.2.1 q h)))
     · exact off hq (.inl (.inr (.inl (InRange.mono h (by decide)))))
     · exact off hq (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
@@ -776,7 +776,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
           rw [hg' 18 (by decide) (by decide) (by decide),
             (Env.base_eq (env := afterTls.envAt k g st.data) (r := 2) rfl).symm.trans
               (hA.m.labels topologyLabel 2 rfl)]
-          exact hnot (by decide) fun h => he.itReads (.inr (.inl h))
+          exact hnot (by decide) fun h => he.itReads (.inl (.inr (.inl h)))
         | 3, _ => exact absurd rfl hne
         | r2 + 4, hb2 => simp at hb2
       · obtain rfl : i = 0 := by omega

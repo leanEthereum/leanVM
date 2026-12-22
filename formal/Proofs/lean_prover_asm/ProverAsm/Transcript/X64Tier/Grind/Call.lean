@@ -217,6 +217,12 @@ before the growth does. -/
 def OldAt [Kraken.Labels] (c : Call) (d : MachineData) : Prop :=
   ∀ q, InRegions c.old q → d.dmem.get? q = c.m0.dmem.get? q
 
+/-- **The `ProverState` past its `FiatShamirState` as at the entry**: the proof's and the openings'
+`Vec` headers, which nothing before the proof's growth writes. -/
+def TailAt (c : Call) (d : MachineData) : Prop :=
+  ∀ i, 240 ≤ i → i < psSize →
+    d.dmem.get? (c.ps + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.ps + BitVec.ofNat 64 i)
+
 /-- **No byte of the stack, the tables, the state or its blocks is in a worker's scratch.** -/
 theorem Entry.not_scratch [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
     (hreg : InRegions (c.stk :: c.rest) q) {i : Nat} (hi : i < c.T)

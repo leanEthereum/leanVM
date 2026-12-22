@@ -56,8 +56,9 @@ theorem it_rt {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineDa
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (by simpa using hr : r ∈ c.sc.blocks c.T)
       exact (he.shared _ hg).1 ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), h⟩
-  · rcases hr with h | h
-    · exact .inl (hrt.2.2.2.1 _ h)
+  · rcases hr with (h | h) | h
+    · exact .inl (.inl (hrt.2.2.2.1 _ h))
+    · exact .inl (.inr h)
     · exact .inr h
 
 end

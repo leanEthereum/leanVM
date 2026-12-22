@@ -217,31 +217,34 @@ theorem PoolAt.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (h : PoolA
     hS (fun i hi ↦ .inr (inRange_add (by decide) hi)) h13⟩
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
-(`PoolReads`), and the mapped memory, to a runtime that keeps the live blocks and owns only what it
-owned or was unmapped. -/
+(`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' live lines live and owns
+of their cells only what it owned or was unmapped. -/
 theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
     (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off d q → (d.get? q).isSome → d'.get? q = d.get? q)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+    (hlive : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∈ σ.live →
+      lineBlock (sc.lines i) ∈ σ'.live)
+    (hown : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → σ'.own q →
+      σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' := by
   obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
   have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ by
     by_contra h
     exact hq h
   refine ⟨TopologyAt.of_agree htopo fun i hi ↦
-      hag _ (.inr (.inl (inRange_add (by decide) hi))) (TopologyAt.mapped htopo i hi),
+      hag _ (.inl (.inr (.inl (inRange_add (by decide) hi)))) (TopologyAt.mapped htopo i hi),
     PoolAt.of_agree hpool fun q hq ↦ hag q (by
       rcases hq with h | h | h
-      · exact .inl h
-      · exact .inr (.inr (.inl h))
-      · exact .inr (.inr (.inr (.inr (.inl h))))),
-    ⟨w0, hw0.of_agree fun i hi ↦ hag _ (.inr (.inr (.inr (.inl (inRange_add (by decide) hi)))))
+      · exact .inl (.inl h)
+      · exact .inl (.inr (.inr (.inl h)))
+      · exact .inl (.inr (.inr (.inr (.inr h))))),
+    ⟨w0, hw0.of_agree fun i hi ↦ hag _ (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hi))))))
       (hw0.1 i hi)⟩,
     fun i hi ↦ ?_⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
-  refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr (.inr (.inr (.inr (.inr ⟨i, hi,
-      inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlive _ (hl hpos), hdj, fun q hq ho ↦ ?_⟩
-  rcases hown q ho with h | h
+  refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr ⟨i, hi,
+      inRange_add (by decide) hj⟩) hm), fun hpos ↦ hlive i hi hpos (hl hpos), hdj, fun q hq ho ↦ ?_⟩
+  rcases hown i hi q hq ho with h | h
   · exact hno q hq h
   · have := hs.2.2.2.2.2.2.2.2 _ hq
     rw [eq_add_off] at this
@@ -261,9 +264,9 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime}
   have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
     have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hq
     rw [eq_add_off] at hm
-    exact hag q (.inl (.inr (.inl hq))) hm
+    exact hag q (.inl (.inl (.inr (.inl hq)))) hm
   refine ⟨hrt', fun b hb _ _ ↦ hlive ▸ hb,
-    PoolReady.of_agree h hk hag (fun b hb ↦ hlive ▸ hb) hown,
+    PoolReady.of_agree h hk hag (fun _ _ _ hb ↦ hlive ▸ hb) (fun _ _ q _ hq ↦ hown q hq),
     fun q hq ↦ (poolMem_congr harr q).mp hq,
     fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb ↦ absurd (hlive ▸ hb) hnb,
     fun q hq ↦ ?_⟩
@@ -288,10 +291,54 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ
   have harr : ∀ q, InRange wp (workerBytes * T) q → m2.dmem.get? q = m1.dmem.get? q := fun q hq ↦ by
     have hm := hready.2.1.2.2.2.2.2.2.2.2.2.1 _ hq
     rw [eq_add_off] at hm
-    exact hag q (.inl (.inr (.inl hq))) hm
+    exact hag q (.inl (.inl (.inr (.inl hq)))) hm
   exact ⟨ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk hw (fun q h ↦ (hW q h).1) hgot, hlive,
-    PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
+    PoolReady.of_agree hready hk hag (fun _ _ _ hb ↦ hb) (fun _ _ _ _ hq ↦ .inl hq),
     fun q hq ↦ hpm q ((poolMem_congr harr q).mp hq), hl, hn, ho⟩
+
+/-- **A call that swaps live blocks is a call that dispatches** that frees the blocks `old` and keeps
+the scratches' lines: the runtime at `σ'` in the new memory, the mapped bytes `PoolReady` reads kept,
+the mapped memory kept, the live blocks `old` swapped for `new` (`LiveSwap`), `new`'s bytes not live
+before from the runtime's memory, unmapped memory or `old`, the runtime owning only what it owned,
+was unmapped or `old`, and no live scratch line and no scratch cell in `old` (a grown `Vec`'s
+`do_reserve_and_handle`). -/
+theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_swap {rt : Runtime} {σ σ' : RtState}
+    {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {m m' : MachineData}
+    {old new : List (BitVec 64 × Nat)}
+    (hrt' : RtAt rt σ' m'.dmem) (h : PoolReady σ T p wp cell sc m.dmem) (hk : Kept m.dmem m'.dmem)
+    (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off m.dmem q → (m.dmem.get? q).isSome →
+      m'.dmem.get? q = m.dmem.get? q)
+    (hswap : ProverAsm.Statement.TranscriptTier.LiveSwap σ σ' old new)
+    (hnew : ∀ b ∈ new, b ∉ σ.live → ∀ q, InRange b.1 b.2 q →
+      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions old q)
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions old q)
+    (hlines : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∉ old)
+    (hcells : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q →
+      ¬ InRegions old q) :
+    DispatchRt rt σ σ' p wp cell T sc old sc.lines m m' := by
+  have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
+    have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hq
+    rw [eq_add_off] at hm
+    exact hag q (.inl (.inl (.inr (.inl hq)))) hm
+  refine ⟨hrt', fun b hb _ hbo ↦ (hswap b).mpr (.inl ⟨hb, hbo⟩),
+    PoolReady.of_agree h hk hag (fun i hi hpos hb ↦ (hswap _).mpr (.inl ⟨hb, hlines i hi hpos⟩))
+      (fun i hi q hq ho ↦ ?_),
+    fun q hq ↦ (poolMem_congr harr q).mp hq,
+    fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩
+  · rcases hown q ho with h | h | h
+    · exact .inl h
+    · exact .inr h
+    · exact absurd h (hcells i hi q hq)
+  · rcases (hswap b).mp hb with ⟨hb', -⟩ | hbn
+    · exact absurd hb' hnb
+    rcases hnew b hbn hnb q hq with h | h | h
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inr h
+  · rcases hown q hq with h | h | ⟨r, hr, h⟩
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr ⟨r, List.mem_append_left _ hr, h⟩)
 
 end
 

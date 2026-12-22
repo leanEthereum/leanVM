@@ -828,7 +828,7 @@ theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
       scW.tbs scW.off (dmT e) (BitVec.ofNat 64 tbA + 0) := by
   have hit : InRegions [(BitVec.ofNat 64 tbA + 0, 1)] (BitVec.ofNat 64 tbA + 0) :=
     ⟨_, List.mem_singleton_self _, by simp [InRange]⟩
-  rintro (h | h | h | h | h | ⟨i, hi, h⟩)
+  rintro ((h | h | h | h | h) | ⟨i, hi, h⟩)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange]) poolRegs (by decide +kernel)
       (poolMem_of he h)
   · rw [topo_eq] at h
