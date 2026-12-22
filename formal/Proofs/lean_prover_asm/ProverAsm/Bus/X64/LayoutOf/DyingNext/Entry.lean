@@ -240,6 +240,99 @@ theorem callee_rtPre (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) 
     rw [rsp_sub hS0] at hap
     omega
 
+
+/-! ## `free` of a tree block -/
+
+omit [Host] in
+/-- Two different blocks of a list of pairwise apart blocks are apart. -/
+theorem apart_of_mem {l : List (BitVec 64 × Nat)} (h : l.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2)
+    {x y : BitVec 64 × Nat} (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : Apart x.1 x.2 y.1 y.2 := by
+  induction l with
+  | nil => cases hx
+  | cons z t ih =>
+    rw [List.pairwise_cons] at h
+    rcases List.mem_cons.mp hx with rfl | hx' <;> rcases List.mem_cons.mp hy with rfl | hy'
+    · exact absurd rfl hne
+    · exact h.1 y hy'
+    · have := h.1 x hx'; unfold Apart at this ⊢; omega
+    · exact ih h.2 hx' hy'
+
+omit [Host] in
+/-- A block not among the erased stays. -/
+theorem mem_foldl_erase {x : BitVec 64 × Nat} :
+    ∀ {F L : List (BitVec 64 × Nat)}, x ∈ L → x ∉ F → x ∈ F.foldl List.erase L
+  | [], _, hx, _ => hx
+  | f :: F, L, hx, hxF => by
+    rw [List.foldl_cons]
+    exact mem_foldl_erase (List.mem_erase_of_ne (fun h => hxF (by subst h; exact List.mem_cons_self)) |>.mpr hx)
+      (fun h => hxF (List.mem_cons_of_mem _ h))
+
+/-- **`free`'s precondition** for a tree block not yet freed. -/
+theorem free_pre (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ : RtState}
+    {F : List (BitVec 64 × Nat)} {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
+    (hk : Kept m0.dmem d.dmem) (hF : ∀ f ∈ F, f ∈ fr.blocks) (hrt : RtI rt σ0 m0 F σ d)
+    (hkeep : Keep m0 fr.blocks F d) {x : BitVec 64 × Nat} (hx : x ∈ fr.blocks) (hxF : x ∉ F)
+    (hrdi : reg d .rdi = x.1) (hdf : d.df = false) : FreePre rt Sr σ x.2 d ∧ d.df = false := by
+  obtain ⟨-, -, -, hmap, hnw, -⟩ := blk_facts hpre hx
+  refine ⟨⟨callee_rtPre hpre hSr hd hk hF hrt, .inr ⟨?_, fun i hi => ?_, by rw [hrdi]; exact hnw⟩⟩, hdf⟩
+  · rw [hrdi, hrt.2.2]
+    exact mem_foldl_erase ((pre_parts hpre).2.2.2.2.1 x hx) hxF
+  · rw [hrdi, hkeep x hx hxF i hi]; exact hmap i hi
+
+/-- **After `free` of a tree block**: the memory with it freed. -/
+theorem mem_free (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ : RtState}
+    {F : List (BitVec 64 × Nat)} {d d' : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
+    (hk : Kept m0.dmem d.dmem) (hF : ∀ f ∈ F, f ∈ fr.blocks) (hrt : RtI rt σ0 m0 F σ d)
+    (hkeep : Keep m0 fr.blocks F d) {x : BitVec 64 × Nat} (hx : x ∈ fr.blocks)
+    (hrdi : reg d .rdi = x.1) (hpost : FreePost rt Sr σ x.2 d d') (hdf : d'.df = false) :
+    Mem rt σ0 m0 fr.blocks (F ++ [x]) d' ∧
+      ∃ σ', RtPost rt Sr σ σ' (InRange x.1 x.2) d d' := by
+  obtain ⟨-, -, -, -, -, hx0, -⟩ := blk_facts hpre hx
+  obtain ⟨σ', hcase⟩ := hpost
+  rw [hrdi] at hcase
+  obtain ⟨-, hrp, hlive⟩ := hcase.resolve_left fun h => hx0 h.1
+  have hpw := blk_apart hpre
+  refine ⟨⟨hdf, ⟨σ', ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, fun a ha => ?_, ?_⟩, fun b hb hbF i hi => ?_⟩,
+    σ', hrp⟩
+  · rcases hrp.2.2.2.2.1 a ha with h | h | h
+    · rcases hrt.2.1 a h with h | h | ⟨f, hf, hin⟩
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr ⟨f, List.mem_append_left _ hf, hin⟩)
+    · exact .inr (.inl (LayoutTables.unm_of_kept hk h))
+    · exact .inr (.inr ⟨x, by simp, h⟩)
+  · rw [hlive, hrt.2.2, List.foldl_append]; rfl
+  · have hbF' : b ∉ F := fun h => hbF (List.mem_append_left _ h)
+    have hbx : b ≠ x := fun h => hbF (by simp [h])
+    obtain ⟨⟨-, hapS⟩, hownb, -, hmapb, hnwb, -⟩ := blk_facts hpre hb
+    have hlt := blk_lt hpre hb
+    rw [← hkeep b hb hbF' i hi]
+    refine hrp.2.2.2.1 _ fun h => ?_
+    have hin : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 i) := inRange_off hi hlt
+    have hbn := inRange_nat hnwb hin
+    rcases h with h | h | h | h
+    · rcases hrt.2.1 _ h with h | h | ⟨f, hf, hinf⟩
+      · exact hownb i hi h
+      · have := hmapb i hi; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+      · have hfb : f ≠ b := fun he => hbF' (he ▸ hf)
+        have hap := apart_of_mem hpw (hF f hf) hb hfb
+        obtain ⟨-, -, -, -, hnwf, -⟩ := blk_facts hpre (hF f hf)
+        have := inRange_nat hnwf hinf
+        unfold Apart at hap; omega
+    · obtain ⟨hS0, hS1⟩ := stack_bounds hpre
+      have hs := (callee_out hpre hSr hd h).2.2
+      unfold scratchRet at hs
+      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
+      unfold Apart at hapS
+      rw [rsp_sub hS0] at hapS
+      omega
+    · have hap := apart_of_mem hpw hb hx hbx
+      obtain ⟨-, -, -, -, hnwx, -⟩ := blk_facts hpre hx
+      have := inRange_nat hnwx h
+      unfold Apart at hap; omega
+    · have := hk _ (hmapb i hi)
+      rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+
 end
 
 end
