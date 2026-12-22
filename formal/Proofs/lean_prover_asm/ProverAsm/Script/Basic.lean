@@ -113,6 +113,12 @@ theorem map_bind (S : Script α) (f : α → β) (g : β → Script γ) :
 
 open LeanVM.Protocol.Compile.VerifierProgram (sampleChallenges sampleChallenge)
 
+@[simp] theorem vret_bind (a : α) (f : α → VerifierProgram β) :
+    (VerifierProgram.ret a).bind f = f a := rfl
+
+@[simp] theorem vpure_bind (a : α) (f : α → VerifierProgram β) :
+    (pure a : VerifierProgram α).bind f = f a := rfl
+
 /-- Sequencing of verifier programs is associative. -/
 theorem vbind_assoc (P : VerifierProgram α) (f : α → VerifierProgram β)
     (g : β → VerifierProgram γ) : (P.bind f).bind g = P.bind fun a ↦ (f a).bind g := by
@@ -124,6 +130,21 @@ theorem vbind_assoc (P : VerifierProgram α) (f : α → VerifierProgram β)
   | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
   | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
+
+theorem vbind_ret (P : VerifierProgram α) : P.bind VerifierProgram.ret = P := by
+  induction P with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih => exact congrArg VerifierProgram.read (funext ih)
+  | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
+  | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
+  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
+  | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
+
+/-- `vbind_assoc` with the outer sequencing written `>>=`, as `do` blocks write it. -/
+theorem vbind_assoc' (P : VerifierProgram α) (f : α → VerifierProgram β)
+    (g : β → VerifierProgram γ) : (P.bind f >>= g) = P.bind fun a ↦ (f a).bind g :=
+  vbind_assoc P f g
 
 theorem sampleChallenges_succ_bind (n : Nat) (k : List E → VerifierProgram α) :
     (sampleChallenges (n + 1)).bind k =

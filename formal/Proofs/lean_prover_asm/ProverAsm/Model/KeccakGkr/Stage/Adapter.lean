@@ -1,15 +1,16 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Layer.Model
-public import ProverAsm.Model.KeccakGkr.Open.Witness
+public import ProverAsm.Model.KeccakGkr.Open.Reduction
 public import ProverAsm.Model.Orch.Model
 
 /-!
 # The Keccak GKR stage's models, joined
 
-The Keccak GKR's models come in two parts: `Witness::from_committed`, `Witness::prove` and
-`open::open` (`ProverAsm.Model.KeccakGkr`, the opening's library), which take the layer's prover as
-a parameter, and `prove_layer` (`ProverAsm.Model.KeccakGkr.Layer`), which reads the witness
+The Keccak GKR's models come in three parts: the witness (`Witness.WitnessM`,
+`Witness.fromCommitted`, the witness's library), `Witness::prove` and `open::open`
+(`ProverAsm.Model.KeccakGkr`, the opening's library), which take the layer's prover as a
+parameter, and `prove_layer` (`ProverAsm.Model.KeccakGkr.Layer`), which reads the witness
 through a view (`LayerWitness`) and the scratch's padding rows. This module joins them as the Rust
 does:
 
@@ -33,8 +34,8 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.Kecc
 
 /-! ## The boundary types -/
 
-/-- The orchestration's `keccak_gkr::Shape` as the stage's. -/
-def toGkrShape (sh : ProverAsm.Model.Orch.Shape) : ProverAsm.Model.KeccakGkr.Shape :=
+/-- The orchestration's `keccak_gkr::Shape` as the witness's. -/
+def toGkrShape (sh : ProverAsm.Model.Orch.Shape) : ProverAsm.Model.KeccakGkr.Witness.Shape :=
   ⟨sh.nLog, sh.depth⟩
 
 /-- The orchestration's `keccak_gkr::OutputClaim` as the stage's. -/
@@ -50,14 +51,11 @@ def ofGkrOpening (o : ProverAsm.Model.KeccakGkr.Opening) : ProverAsm.Model.Orch.
 
 /-- **What `prove_layer` reads of a `Witness`**: its shape, its written blocks, and
 `Witness::layer`, block `g` of the state round `r` applies χ to, sliced. -/
-def layerView (w : ProverAsm.Model.KeccakGkr.Witness) : Layer.LayerWitness :=
+def layerView (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) : Layer.LayerWitness :=
   ⟨⟨w.shape.nLog, w.shape.depth⟩, w.written, fun r g k ↦ (w.layer r g k).toNat⟩
 
-@[simp] theorem layerView_written (w : ProverAsm.Model.KeccakGkr.Witness) :
+@[simp] theorem layerView_written (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) :
     (layerView w).written = w.written := rfl
-
-@[simp] theorem layerView_nBlocks (w : ProverAsm.Model.KeccakGkr.Witness) :
-    (layerView w).shape.nBlocks = w.shape.nBlocks := rfl
 
 /-! ## The scratch's padding rows -/
 
@@ -75,7 +73,8 @@ def layersThreaded (W : Layer.LayerWitness) (pads : Nat → Array Layer.Row) :
 
 /-- **The layer's prover `Witness::prove` runs**: `prove_layer` on the witness's view, from the
 scratch's first padding rows. -/
-def stageLayer (w : ProverAsm.Model.KeccakGkr.Witness) : Nat → KeccakClaim → Script KeccakClaim :=
+def stageLayer (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) :
+    Nat → KeccakClaim → Script KeccakClaim :=
   fun step claim ↦ Layer.proveLayer (layerView w) (initialPads (layerView w).shape) step claim
 
 /-- A layer whose witness has a padding block rebuilds the padding rows, so it reads none it
