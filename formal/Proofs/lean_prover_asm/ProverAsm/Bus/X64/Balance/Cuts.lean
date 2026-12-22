@@ -35,7 +35,7 @@ stack arguments: from 2464 bytes below the return address to 72 above it, so tha
 `o + 8` of region 0 and the stack argument `k` (from `1`) is at `2464 + 8 k`. As `Commit.X64.Keep`'s start, the
 start cut `c0` is written out (`Cut2.entry`'s region 0 stops at the return address): `Cut2.entryGot`'s, region 0
 widened over the arguments, their words the ghosts `23` to `30`. Region 1 is the result's 120 bytes at RDI; 2 to 6
-the GOT slots of `malloc`, `memcpy`, `memset`, `free`, `syscall` (ghosts 18 to 22).
+the GOT slots of `malloc`, `free`, `memcpy`, `memset`, `syscall` (ghosts 18 to 22, in `runtimeSyms`' order).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -48,7 +48,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 abbrev fsz : Nat := 2464
 
 /-- The GOT slots the code calls through. -/
-def gotSyms : List Label := ["malloc", "memcpy", "memset", "free", "syscall"]
+def gotSyms : List Label := ["malloc", "free", "memcpy", "memset", "syscall"]
 
 /-- The stack arguments' words: argument `k + 1` the ghost `23 + k`. -/
 def argW : List Write := (List.range 8).map fun k => ⟨0, fsz + 8 + 8 * k, 8, .var (23 + k)⟩
