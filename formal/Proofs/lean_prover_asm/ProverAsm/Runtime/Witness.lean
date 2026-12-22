@@ -2,6 +2,8 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Runtime.Drain
+public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.GPowersSite
 
 /-!
 # The contracts' hypotheses can hold, and their conclusions are not empty
@@ -30,35 +32,13 @@ open NativeRustcX64 ProverAsm.Runtime
 def trivialRuntime : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
 
 /-- `n` bytes of `v` stored little-endian at `a`. -/
-def store (d : DataMem) (a : BitVec 64) (v : Nat) : Nat → DataMem
-  | 0 => d
-  | n + 1 => (store d a v n).insert (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))
+def store (d : DataMem) (a : BitVec 64) (v : Nat) (n : Nat) : DataMem :=
+  writeBytes d a (fun i ↦ UInt8.ofNat (v / 256 ^ i)) n
 
-theorem store_zero (d : DataMem) (a : BitVec 64) (v : Nat) : store d a v 0 = d := rfl
-
-theorem store_succ (d : DataMem) (a : BitVec 64) (v n : Nat) :
-    store d a v (n + 1) = (store d a v n).insert (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n)) :=
-  rfl
-
-attribute [irreducible] store
-
-theorem get?_store (d : DataMem) (a p : BitVec 64) (v : Nat) :
-    ∀ n, n ≤ 2 ^ 64 → (store d a v n).get? p =
-      if (p - a).toNat < n then some (UInt8.ofNat (v / 256 ^ (p - a).toNat)) else d.get? p
-  | 0, _ => by simp [store_zero]
-  | n + 1, hn => by
-    rw [store_succ, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert,
-      ← Std.ExtHashMap.get?_eq_getElem?, get?_store d a p v n (by omega)]
-    by_cases h : (p - a).toNat = n
-    · have : (a + BitVec.ofNat 64 n == p) = true := by
-        simp only [beq_iff_eq]; bv_omega
-      rw [ite_eq_left this, ite_eq_left (by omega), h]
-    · have : ¬ (a + BitVec.ofNat 64 n == p) = true := by
-        simp only [beq_iff_eq]; bv_omega
-      rw [ite_eq_right this]
-      by_cases h' : (p - a).toNat < n
-      · rw [ite_eq_left h', ite_eq_left (by omega)]
-      · rw [ite_eq_right h', ite_eq_right (by omega)]
+theorem get?_store (d : DataMem) (a p : BitVec 64) (v : Nat) (n : Nat) (hn : n ≤ 2 ^ 64) :
+    (store d a v n).get? p =
+      if (p - a).toNat < n then some (UInt8.ofNat (v / 256 ^ (p - a).toNat)) else d.get? p :=
+  get?_writeBytes d a p _ n hn
 
 theorem get?_store_in {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2 ^ 64)
     (h : (p - a).toNat < n) :
@@ -69,32 +49,12 @@ theorem get?_store_out {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2
     (h : ¬ (p - a).toNat < n) : (store d a v n).get? p = d.get? p := by
   rw [get?_store _ _ _ _ _ hn, ite_eq_right h]
 
-theorem wordOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
-    (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = d'.get? (a + BitVec.ofNat 64 i)) :
-    wordOf d a n = wordOf d' a n := by
-  unfold wordOf
-  congr 1
-  exact List.map_congr_left fun i hi ↦ by rw [h i (List.mem_range.mp hi)]
-
-theorem digits_sum (v : Nat) : ∀ n,
-    ((List.range n).map fun i ↦ v / 256 ^ i % 256 * 256 ^ i).sum = v % 256 ^ n
-  | 0 => by simp [Nat.mod_one]
-  | n + 1 => by
-    rw [List.range_succ, List.map_append, List.sum_append, digits_sum v n, Nat.mod_pow_succ]
-    simp [Nat.mul_comm]
-
 /-- A store holds its word. -/
 theorem wordAt_store_self (d : DataMem) (a : BitVec 64) {v n : Nat} (hn : n < 2 ^ 64)
-    (hv : v < 256 ^ n) : WordAt (store d a v n) a n v := by
-  have e : ∀ i < n, (store d a v n).get? (a + BitVec.ofNat 64 i) =
-      some (UInt8.ofNat (v / 256 ^ i)) := fun i hi ↦ by
+    (hv : v < 256 ^ n) : WordAt (store d a v n) a n v :=
+  wordAt_of_digits hv fun i hi ↦ by
     have : (a + BitVec.ofNat 64 i - a).toNat = i := by bv_omega
     rw [get?_store_in (by omega) (by omega), this]
-  refine ⟨fun i hi ↦ by rw [e i hi]; rfl, ?_⟩
-  unfold wordOf
-  rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
-    (fun i hi ↦ by rw [e i (List.mem_range.mp hi)]; simp),
-    digits_sum, Nat.mod_eq_of_lt hv]
 
 /-- A store elsewhere keeps a word. -/
 theorem wordAt_store_other {d : DataMem} {a b : BitVec 64} {n m v w : Nat} (hm : m ≤ 2 ^ 64)
@@ -207,21 +167,30 @@ theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 16
 theorem stackOk1 : StackOk m1 144 := by
   refine ⟨?_, ?_, fun i hi ↦ poolMem_stack _ ?_⟩ <;> simp only [rspOf, rsp1] <;> bv_omega
 
-/-- `drain`'s precondition holds. -/
-theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 := by
-  refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
-    (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
-    (change WordAt poolMem _ _ _; unfold poolMem; word_at)
+/-- `drain`'s precondition holds, with `jobHyps`' invariant and a stack apart from the job's
+environment word. -/
+theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#64 8 ∧
+    ∀ p, scratch m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
+  refine ⟨?_, ?_, fun p hp ↦ ?_⟩
+  · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
+      (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
+      (change WordAt poolMem _ _ _; unfold poolMem; word_at)
+  · have h : WordAt poolMem 0x4200#64 8 0x5000 := by unfold poolMem; word_at
+    exact h.1
+  · simp only [scratch, InRange, rspOf, rsp1, drainFrame] at hp ⊢
+    bv_omega
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
-renaming. -/
+renaming, and as its invariant that the job's environment word is mapped. -/
 theorem jobHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+      InvFrame (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ False) ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
       AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
+    fun _ _ h hk _ i hi ↦ hk _ (h i hi), fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim,
+    fun _ _ _ _ ↦ rfl⟩
 
 /-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
 at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims
@@ -252,14 +221,16 @@ theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
-      Linearizable (σ := DataMem) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ d ↦ d) 1 :=
+      Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
+        (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl, linearizable_one fun _ _ ↦ rfl⟩
 
 /-! ### A job that is not linearizable
 
 Each claim adds one to a shared counter, then copies the counter to its worker's output. Run
-whole, the first claim reads `1` and the second `2`; interleaved, both read `2`. -/
+whole, the first claim reads `1` and the second `2`; interleaved, both read `2`. The claims keep no
+local state. -/
 
 /-- The counter and the two workers' outputs. -/
 abbrev St := Nat × Nat × Nat
@@ -269,9 +240,10 @@ def bump : St → St := fun x ↦ (x.1 + 1, x.2)
 def copyOut (w : Nat) : St → St := fun x ↦
   if w = 0 then (x.1, x.1, x.2.2) else (x.1, x.2.1, x.1)
 
-def twoSteps (c : Claim) : List (St → St) := [bump, copyOut c.worker]
+def twoSteps (c : Claim) : List (St × Unit → St × Unit) :=
+  [fun s ↦ (bump s.1, ()), fun s ↦ (copyOut c.worker s.1, ())]
 
-def twoEff (c : Claim) : St → St := runSteps (twoSteps c)
+def twoEff (c : Claim) (x : St) : St := (runSteps (twoSteps c) (x, ())).1
 
 def ca : Claim := ⟨0, 1, 0⟩
 def cb : Claim := ⟨1, 2, 1⟩
@@ -292,15 +264,43 @@ theorem perm_two {π : List Claim} (h : π.Perm [ca, cb]) : π = [ca, cb] ∨ π
     · exact absurd rfl hxy
 
 /-- **`Linearizable` rejects a job whose claims see each other's steps**, from every state. -/
-theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps twoEff 2 := by
+theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps (fun _ ↦ ()) twoEff 2 := by
   intro ⟨_, h⟩
   have ht : Tiles 2 0 2 [ca, cb] := by simp [Tiles, ca, cb]
-  have hw : workerSteps twoSteps 2 [ca, cb] = [[bump, copyOut 0], [bump, copyOut 1]] := rfl
-  have hi : Interleaving (workerSteps twoSteps 2 [ca, cb]) [bump, bump, copyOut 0, copyOut 1] := by
+  let lift (c : Claim) (i : Nat) := liftStep (L := Unit) c ((twoSteps c).getD i id)
+  have hw : workerSteps twoSteps 2 [ca, cb] = [[lift ca 0, lift ca 1], [lift cb 0, lift cb 1]] :=
+    rfl
+  have hi : Interleaving (workerSteps twoSteps 2 [ca, cb])
+      [lift ca 0, lift cb 0, lift ca 1, lift cb 1] := by
     rw [hw]
     exact .step 0 rfl (.step 1 rfl (.step 0 rfl (.step 1 rfl (.nil (by simp)))))
   obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0) trivial
   rcases perm_two hp with rfl | rfl <;> revert he <;> decide
+
+/-- `g_powers`'s site hypotheses hold together: one word at `0x10000`, the `WORKER_ID` word at
+`0x8000`. -/
+theorem gPowersHyps :
+    (0x10000#64).toNat + 8 * 1 < 2 ^ 64 ∧
+      ∀ i < 8, ¬ InRange 0x10000#64 (8 * 1) (0x8000#64 + BitVec.ofNat 64 i) := by
+  refine ⟨by decide, fun i hi ↦ ?_⟩
+  simp only [InRange]
+  bv_omega
+
+/-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten. -/
+theorem gPowersPost_rejects (gw : Nat → BitVec 64) :
+    ¬ GPowersPost gw 0x10000#64 1 16 m0 m0 := by
+  intro ⟨h, _⟩
+  have hf : ¬ DrainFrame 16 m0 0x10000#64 := by
+    simp only [DrainFrame, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0]
+    decide
+  have e := h _ hf
+  rw [ite_eq_left (by simp only [InRange]; decide)] at e
+  revert e
+  change ¬ (mem.get? 0x10000#64 = _)
+  rw [mem, get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+    get?_store_out (by decide) (by decide), Std.ExtHashMap.get?_eq_getElem?,
+    Std.ExtHashMap.getElem?_empty]
+  exact fun h ↦ nomatch h
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
 theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by

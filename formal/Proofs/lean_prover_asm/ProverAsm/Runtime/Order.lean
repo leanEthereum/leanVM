@@ -10,7 +10,8 @@ order (`Reorder`). If concurrent claims commute (`Commute`), every such order gi
 order (`runClaims_reorder`); if they commute up to a relation that the claims respect, it gives the
 run in index order up to that relation (`runClaims_reorder_upTo`). `ProverAsm.Runtime.Drain` applies
 them to `drain`'s contract. `Tiles.runClaims_loop` takes the claims of a loop body over a tiling to the
-loop over the tiled range: the shape of `for_each`, whose claims run their tasks in order.
+loop over the tiled range: the shape of `for_each`, whose claims run their tasks in order. Every
+claim of a tiling is one that the trampoline's contract covers (`Tiles.claimOf`).
 -/
 
 namespace ProverAsm.Runtime
@@ -63,6 +64,19 @@ theorem Tiles.worker_lt {T c n : Nat} {cs : List Claim} (h : Tiles T c n cs) :
     intro k' hk'
     rcases List.mem_cons.mp hk' with rfl | hk'
     · exact hw
+    · exact ih ht k' hk'
+
+/-- **Every claim of a tiling is one that the dispatch makes**: nonempty, ending by the last task,
+and run by one of the workers. -/
+theorem Tiles.claimOf {T c n : Nat} {cs : List Claim} (h : Tiles T c n cs) :
+    ∀ k ∈ cs, ClaimOf T n k := by
+  induction cs generalizing c with
+  | nil => simp
+  | cons k ks ih =>
+    obtain ⟨hs, hlt, hle, hw, ht⟩ := h
+    intro k' hk'
+    rcases List.mem_cons.mp hk' with rfl | hk'
+    · exact ⟨by omega, hle, hw⟩
     · exact ih ht k' hk'
 
 /-- **Any order that keeps each worker's claims in order gives the run in index order**, when
@@ -120,14 +134,53 @@ theorem runSteps_append {σ : Type} (l r : List (σ → σ)) (d : σ) :
   | nil => rfl
   | cons f l ih => exact ih (f d)
 
-/-- The steps of the claims, one after the other, are their effects one after the other. -/
-theorem runSteps_flatMap {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
-    (h : ∀ c d, runSteps (steps c) d = eff c d) :
-    ∀ (cs : List Claim) (d : σ), runSteps (cs.flatMap steps) d = runClaims eff cs d
-  | [], _ => rfl
-  | c :: cs, d => by
-    rw [List.flatMap_cons, runSteps_append, h, runSteps_flatMap h cs]
-    rfl
+/-- A claim's steps, lifted to every claim's local state, run its own steps on its own local
+state and leave the others'. -/
+theorem runSteps_lift {σ L : Type} (c : Claim) :
+    ∀ (fs : List (σ × L → σ × L)) (s : σ × (Claim → L)),
+      runSteps (fs.map (liftStep c)) s =
+        ((runSteps fs (s.1, s.2 c)).1,
+          fun c' ↦ if c' = c then (runSteps fs (s.1, s.2 c)).2 else s.2 c')
+  | [], s => by
+    simp only [List.map_nil, runSteps]
+    refine Prod.ext rfl (funext fun c' ↦ ?_)
+    by_cases h : c' = c
+    · subst h; simp
+    · simp [h]
+  | f :: fs, s => by
+    simp only [List.map_cons, runSteps]
+    rw [runSteps_lift c fs]
+    have e : (liftStep c f s).2 c = (f (s.1, s.2 c)).2 := by simp [liftStep]
+    have e1 : (liftStep c f s).1 = (f (s.1, s.2 c)).1 := rfl
+    rw [e, e1]
+    refine Prod.ext rfl (funext fun c' ↦ ?_)
+    by_cases h : c' = c
+    · simp [h]
+    · simp [h, liftStep]
+
+/-- The steps of distinct claims, one after the other, each from its claim's starting local
+state, are their effects one after the other. -/
+theorem runSteps_flatMap {σ L : Type} {steps : Claim → List (σ × L → σ × L)} {l0 : Claim → L}
+    {eff : Claim → σ → σ} (h : ∀ c d, (runSteps (steps c) (d, l0 c)).1 = eff c d) :
+    ∀ (cs : List Claim) (d : σ) (ls : Claim → L), cs.Nodup → (∀ c ∈ cs, ls c = l0 c) →
+      (runSteps (cs.flatMap fun c ↦ (steps c).map (liftStep c)) (d, ls)).1 = runClaims eff cs d
+  | [], _, _, _, _ => rfl
+  | c :: cs, d, ls, hn, hl => by
+    obtain ⟨hc, hn⟩ := List.nodup_cons.mp hn
+    rw [List.flatMap_cons, runSteps_append, runSteps_lift]
+    simp only
+    rw [hl c (List.mem_cons_self ..), h, runSteps_flatMap h cs _ _ hn (fun c' hc' ↦ ?_)]
+    · rfl
+    · have : c' ≠ c := fun e ↦ hc (e ▸ hc')
+      simp only [this, ite_false]
+      exact hl c' (List.mem_cons_of_mem _ hc')
+
+/-- The claims of a tiling are distinct. -/
+theorem Tiles.nodup {T c n : Nat} {cs : List Claim} (h : Tiles T c n cs) : cs.Nodup :=
+  h.pairwise.imp_of_mem fun ha _ hab e ↦ by
+    subst e
+    have := (h.claimOf _ ha).1
+    rcases hab <;> omega
 
 /-- The only interleaving of one list is that list. -/
 theorem Interleaving.single {α : Type} {l ι : List α} (h : Interleaving [l] ι) : ι = l := by
@@ -144,8 +197,9 @@ theorem Interleaving.single {α : Type} {l ι : List α} (h : Interleaving [l] �
     | succ i => simp at hi
 
 /-- With one worker, every claim of a tiling is the worker's. -/
-theorem workerSteps_one {σ : Type} (steps : Claim → List (σ → σ)) {c n : Nat} {cs : List Claim}
-    (h : Tiles 1 c n cs) : workerSteps steps 1 cs = [cs.flatMap steps] := by
+theorem workerSteps_one {σ L : Type} (steps : Claim → List (σ × L → σ × L)) {c n : Nat}
+    {cs : List Claim} (h : Tiles 1 c n cs) :
+    workerSteps steps 1 cs = [cs.flatMap fun c ↦ (steps c).map (liftStep c)] := by
   have hf : cs.filter (·.worker == 0) = cs := List.filter_eq_self.mpr fun k hk ↦ by
     have := h.worker_lt k hk
     simp only [beq_iff_eq]
@@ -153,11 +207,12 @@ theorem workerSteps_one {σ : Type} (steps : Claim → List (σ → σ)) {c n : 
   simp [workerSteps, hf]
 
 /-- **A job on one worker is linearizable** from every state, in index order. -/
-theorem linearizable_one {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
-    (h : ∀ c d, runSteps (steps c) d = eff c d) : Linearizable (fun _ ↦ True) Eq steps eff 1 :=
+theorem linearizable_one {σ L : Type} {steps : Claim → List (σ × L → σ × L)} {l0 : Claim → L}
+    {eff : Claim → σ → σ} (h : ∀ c d, (runSteps (steps c) (d, l0 c)).1 = eff c d) :
+    Linearizable (fun _ ↦ True) Eq steps l0 eff 1 :=
   ⟨h, fun _ _ cs ht ι hι d _ ↦ ⟨cs, List.Perm.refl cs, by
     rw [workerSteps_one steps ht] at hι
-    rw [hι.single, runSteps_flatMap h]⟩⟩
+    rw [hι.single, runSteps_flatMap h cs d l0 ht.nodup fun _ _ ↦ rfl]⟩⟩
 
 /-- A loop of `body` over the tasks of a claim, in order: what `for_each`'s range closure runs. -/
 def loopEff {σ : Type} (body : Nat → σ → σ) (c : Claim) (d : σ) : σ :=

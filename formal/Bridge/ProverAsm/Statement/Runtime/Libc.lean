@@ -8,7 +8,9 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 The prover calls these C functions through their global offset table (GOT) slots (`callq
 *memcpy@GOTPCREL(%rip)`, `GotAt` in `Elf/X64/Spec/Got.lean`) or their procedure linkage table
 entries. Each contract is a `Spec` at the function's label, with a stack budget of `S` bytes below
-RSP that the function may overwrite (`UpToScratch`):
+RSP that the function may overwrite (`UpToScratch`). `memcpy`, `memmove` and `memset` take and
+leave the direction flag clear (`m.df = false`), as the System V ABI requires at a call and a
+return:
 
 - `memcpy`, `memset`: the signature verifiers' contracts (`MemcpyPre`, `MemcpyPost`, `MemsetPre`,
   `MemsetPost` of `Elf/X64/Spec/Mem.lean`), with the scratch stack.
@@ -20,8 +22,8 @@ RSP that the function may overwrite (`UpToScratch`):
   `tls_index` at RDI. The first call on a thread may allocate the block, in the runtime's memory.
 - `log10` (the C math library): no effect on memory; the result in XMM0 is not stated.
 
-None of them says anything about the vector registers or the direction flag beyond what its
-postcondition states, so a call keeps neither.
+None of them says anything about the vector registers beyond what its postcondition states, so a
+call keeps none, and the others say nothing about the direction flag.
 -/
 
 namespace ProverAsm.Runtime
@@ -32,11 +34,13 @@ open NativeRustcX64
 
 /-- `memcpy`'s contract with the scratch stack. -/
 def MemcpySpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S) (UpToScratch S MemcpyPost)
+  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false)
+    (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memset`'s contract with the scratch stack. -/
 def MemsetSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S) (UpToScratch S MemsetPost)
+  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false)
+    (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- `memmove(dest, src, n)`'s precondition (RDI, RSI, RDX): the stack, the two byte strings data
 memory that does not wrap around, and the destination apart from the return address. The two may
@@ -55,7 +59,8 @@ def MemmovePost (m m' : MachineData) : Prop :=
 
 /-- `memmove`'s contract with the scratch stack. -/
 def MemmoveSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memmove") (MemmovePre S) (UpToScratch S MemmovePost)
+  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ m.df = false)
+    (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `bcmp(a, b, n)`'s precondition (RDI, RSI, RDX): the stack, and the two byte strings data memory
 that does not wrap around. -/

@@ -11,9 +11,10 @@ worker's claims in order, up to the job's renaming `Same` of the blocks that the
 during the dispatch. If concurrent claims commute up to `Same`, that is the run in index order up to
 `Same` (`DrainPost.inOrder`, from `runClaims_reorder_upTo`), and a call site's model that does not
 depend on where the blocks are sees exactly that run (`DrainPost.inOrder_model`). For claims that do
-not allocate, `Same` is equality (`upToBlocks_eq`). For a linearizable job, `drain` runs the claims
-in some order (`DrainPostAnyOrder`), and a model that does not depend on that order sees the run in
-index order (`DrainPost.ofLinearizable`).
+not allocate, `Same` is equality (`upToBlocks_eq`). The job's invariant, which the trampoline's
+contract assumes, holds at the start of every claim (`InvFrame.runClaims`). For a linearizable job,
+`drain` runs the claims in some order (`DrainPostAnyOrder`), and a model that does not depend on
+that order sees the run in index order (`DrainPost.ofLinearizable`).
 -/
 
 namespace ProverAsm.Runtime
@@ -21,6 +22,18 @@ namespace ProverAsm.Runtime
 open NativeRustcX64
 
 @[expose] public section
+
+/-- **The job's invariant holds at the start of every claim**: claims that write only their
+footprints and keep mapped memory mapped keep an invariant that reads none of those footprints,
+whatever claims run before. -/
+theorem InvFrame.runClaims {Inv : DataMem → Prop} {W : Claim → BitVec 64 → Prop}
+    {eff : Claim → DataMem → DataMem} (h : InvFrame Inv W)
+    (hw : ∀ c d, SameOutside d (eff c d) (W c)) (hk : ∀ c d, Kept d (eff c d)) :
+    ∀ (cs : List Claim) (d : DataMem), Inv d → Inv (runClaims eff cs d)
+  | [], _, hd => hd
+  | c :: cs, d, hd =>
+    InvFrame.runClaims h hw hk cs (eff c d)
+      (h d _ hd (hk c d) fun p hp ↦ hw c d p fun h' ↦ hp ⟨c, h'⟩)
 
 /-- Equality is a renaming of no block, for claims that do not allocate. -/
 theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
