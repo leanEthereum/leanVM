@@ -94,6 +94,26 @@ theorem GotSlots.frame [Kraken.Labels] {σ : RtState} {d d' : DataMem} (h : GotS
     GotSlots σ d' :=
   ⟨fun l hl => ⟨(h.1 l hl).1.of_agree (he l hl), (h.1 l hl).2⟩, h.2⟩
 
+/-- A routine that leaves the runtime at `σ` and writes only the runtime's memory, its scratch
+stack, `G` apart from the GOT slots, and unmapped bytes, keeping mapped bytes mapped: its
+`RtPost`. -/
+theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+    {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : Saved m m') (hk : Kept m.dmem m'.dmem)
+    (hinv : rt.Inv σ m'.dmem)
+    (hso : SameOutside m.dmem m'.dmem
+      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone))
+    (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
+    RtPost rt S σ σ G m m' := by
+  obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
+  refine ⟨hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h, GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
+  rintro (h | h | h | h)
+  · exact (hg.1 l hl).2.2 i hi h
+  · exact hgo l hl i hi (scratch_scratchRet h)
+  · exact hG l hl i hi h
+  · have hm := (hg.1 l hl).1.1 i hi
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+
 /-- **The GOT slots across a call into the runtime**: the call writes only the runtime's memory,
 its scratch stack, `G` apart from the slots, and unmapped bytes; the runtime takes no slot byte,
 and the live blocks after it are apart from the slots. -/
