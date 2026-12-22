@@ -259,12 +259,12 @@ def EMulSpec (S : Nat) : Prop :=
   ∀ x y, Spec (Kraken.label! eMulLabel) (EMulPre S x y) (EMulPost S x y)
 
 /-- `E::square(out, x)`'s precondition, with `S` bytes of stack: its constant at its label (`squareRodata`);
-RDI the 24 bytes of the result, RSI the operand `x`; both off the stack; the result apart from `x` (Rust's
-return slot does not alias an argument) and from the constant. -/
+RDI the 24 bytes of the result, RSI the operand `x`; both off the stack; the result apart from the constant. The
+result may overlap `x`: the code loads all of `x` before its first store. -/
 def ESquarePre (S : Nat) (x : E) (m : MachineData) : Prop :=
   StackOk m S ∧ Statement.TablesAt m S squareRodata ∧ EsAt m.dmem (reg m .rsi) [x] ∧
     Mapped m.dmem (reg m .rdi) 24 ∧ OffStack m S (reg m .rdi) 24 ∧ OffStack m S (reg m .rsi) 24 ∧
-    Apart (reg m .rdi) 24 (reg m .rsi) 24 ∧ Statement.ApartTables (reg m .rdi) 24 squareRodata
+    Statement.ApartTables (reg m .rdi) 24 squareRodata
 
 /-- `E::square`'s postcondition: the callee-saved registers kept, the square `x * x` at RDI, memory changed only
 there and on the scratch stack; the direction flag kept. -/

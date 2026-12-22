@@ -302,10 +302,10 @@ theorem load_limb [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : E} 
   rw [hb]
   exact bytes_of_usizeAt (esAt_limb hx j) i hi
 
-/-- A stored limb: its eight bytes at offset `8j` of region 1, at `a`. -/
+/-- A stored limb: its eight bytes at offset `8j` of region `r`, at `a`. -/
 theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : MachineData}
-    (hm : Match env Sy d) (hr1 : env.regions[1]? = some (a, 24)) {j : Fin 3} {v : Sym} {w : BitVec 64}
-    (hw : ∀ t < 8, findWrite 1 (8 * j.val + t) Sy.mem = some (v, t)) (hv : v.eval env = w) :
+    (hm : Match env Sy d) {r : Nat} (hr1 : env.regions[r]? = some (a, 24)) {j : Fin 3} {v : Sym}
+    {w : BitVec 64} (hw : ∀ t < 8, findWrite r (8 * j.val + t) Sy.mem = some (v, t)) (hv : v.eval env = w) :
     UsizeAt d.dmem (a + BitVec.ofNat 64 (8 * j.val)) w.toNat := by
   refine usizeAt_of_bytes fun t ht => ?_
   rw [word_at hm hr1 (by omega) hw t ht, hv]

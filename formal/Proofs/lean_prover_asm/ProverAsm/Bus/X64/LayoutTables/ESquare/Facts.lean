@@ -7,10 +7,10 @@ public import ProverAsm.Bus.X64.LayoutTables.Kit
 /-!
 # `E::square`'s entry facts
 
-From `ESquarePre`: the entry cut's regions (the frame, `out`, `x` and the constant at its label,
-`entry_regions`) are well formed (`entry_wf`: `out` apart from the frame, `x` and the constant; the
-frame from `x` and the constant; `x` and the constant read-only), the constant holds its words
-(`entry_words`) and is 16-byte aligned (`entry_bounds`).
+From `ESquarePre`: the entry cut's regions (the frame, `x` and the constant at its label,
+`entry_regions`) are well formed (`entry_wf`: the frame apart from `x` and the constant, both read-only),
+the constant holds its words (`entry_words`) and is 16-byte aligned (`entry_bounds`). `out`, a region from
+`ld` on, is data memory, apart from the frame and the constant (`out_apart`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.ESquare
@@ -35,20 +35,20 @@ abbrev g0 (m0 : MachineData) : Nat → BitVec 64 := entryG m0 48 labs
 /-- The constant's address. -/
 abbrev cst : BitVec 64 := (Kraken.label! ".LCPI1161_0").toBitVec
 
-/-- **The entry's regions**: the frame, 48 bytes below the return address and it, `out`, `x`, the
-constant. -/
+/-- The constant's base ghost. -/
+theorem g0_18 : g0 m0 18 = cst := by
+  unfold g0 entryG
+  rw [dite_eq_left ⟨by decide, by decide⟩]
+  rfl
+
+/-- **The entry's regions**: the frame, 48 bytes below the return address and it, `x`, the constant. -/
 theorem entry_regions {d : MachineData} :
     (entry.envAt k (g0 m0) d).regions =
-      [(rspOf m0 - BitVec.ofNat 64 48, 56), (reg m0 .rdi, 24), (reg m0 .rsi, 24), (cst, 16)] := by
-  show [(g0 m0 17, 56), (g0 m0 5, 24), (g0 m0 4, 24), (g0 m0 18, 16)] = _
+      [(rspOf m0 - BitVec.ofNat 64 48, 56), (reg m0 .rsi, 24), (cst, 16)] := by
+  show [(g0 m0 17, 56), (g0 m0 4, 24), (g0 m0 18, 16)] = _
   have h17 : g0 m0 17 = rspOf m0 - BitVec.ofNat 64 48 := by rw [g0, entryG_low (by decide)]; rfl
-  have h5 : g0 m0 5 = reg m0 .rdi := by rw [g0, entryG_low (by decide)]; exact fixedG_reg m0 48 .rdi
   have h4 : g0 m0 4 = reg m0 .rsi := by rw [g0, entryG_low (by decide)]; exact fixedG_reg m0 48 .rsi
-  have h18 : g0 m0 18 = cst := by
-    unfold g0 entryG
-    rw [dite_eq_left ⟨by decide, by decide⟩]
-    rfl
-  rw [h17, h5, h4, h18]
+  rw [h17, h4, g0_18]
 
 /-- The constant: its bytes, off the stack, aligned. -/
 theorem cst_at (hpre : ESquarePre S x m0) : Statement.TableAt m0 S (".LCPI1161_0", List.replicate 16 0x55) :=
@@ -65,24 +65,28 @@ theorem off_frame (hpre : ESquarePre S x m0) (hS : 48 ≤ S) {b : BitVec 64} {n 
   rw [rsp_sub (by omega)]
   omega
 
-/-- **The entry is well formed.** -/
-theorem entry_wf (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
-  obtain ⟨-, ⟨hcm, hcnw, hcap⟩, -⟩ := cst_at hpre
-  change Mapped m0.dmem cst 16 at hcm
+/-- The constant is apart from the frame. -/
+theorem cst_frame (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : Apart cst 16 (rspOf m0 - BitVec.ofNat 64 48) 56 := by
+  obtain ⟨-, ⟨-, hcnw, hcap⟩, -⟩ := cst_at hpre
   change NoWrap cst 16 at hcnw
   change Apart cst 16 (Statement.stackOf m0 S) (S + 8) at hcap
-  have hFO := off_frame hpre hS hpre.2.2.2.2.1
+  obtain ⟨hS0, -, -⟩ := hpre.1
+  unfold Apart Statement.stackOf at hcap
+  unfold Apart
+  unfold NoWrap at hcnw
+  rw [rsp_sub hS0] at hcap
+  rw [rsp_sub (by omega)]
+  omega
+
+/-- **The entry is well formed.** -/
+theorem entry_wf (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
+  obtain ⟨-, ⟨hcm, hcnw, -⟩, -⟩ := cst_at hpre
+  change Mapped m0.dmem cst 16 at hcm
+  change NoWrap cst 16 at hcnw
   have hFX := off_frame hpre hS hpre.2.2.2.2.2.1
-  obtain ⟨⟨hS0, hS1, hmapS⟩, -, hx, hmapO, hoO, hoX, hOX, hOT⟩ := hpre
-  have hOC := hOT _ (List.mem_singleton.mpr rfl)
+  have hFC := cst_frame hpre hS
+  obtain ⟨⟨hS0, hS1, hmapS⟩, -, hx, -, -, hoX, -⟩ := hpre
   have hlo := rsp_sub (x := rspOf m0) (n := 48) (by omega)
-  have hFC : Apart cst 16 (rspOf m0 - BitVec.ofNat 64 48) 56 := by
-    unfold Apart Statement.stackOf at hcap
-    unfold Apart
-    unfold NoWrap at hcnw
-    rw [rsp_sub hS0] at hcap
-    rw [hlo]
-    omega
   have hmapF : Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 48) 56 := fun i hi => by
     have := hmapS (S - 48 + i) (by omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 + i) =
@@ -95,38 +99,35 @@ theorem entry_wf (hpre : ESquarePre S x m0) (hS : 48 ≤ S) : (entry.envAt k (g0
   · rw [entry_regions] at hb
     match r, hb with
     | 0, hb => cases hb; show _ + 56 ≤ _; rw [hlo]; omega
-    | 1, hb => cases hb; exact hoO.1
-    | 2, hb => cases hb; exact hoX.1
-    | 3, hb => cases hb; exact hcnw
+    | 1, hb => cases hb; exact hoX.1
+    | 2, hb => cases hb; exact hcnw
   · rw [entry_regions] at hb
     match r, hb with
     | 0, hb => cases hb; exact hmapF
-    | 1, hb => cases hb; exact hmapO
-    | 2, hb => cases hb; exact esAt_mapped hx
-    | 3, hb => cases hb; exact hcm
-  · have hro' : r ∉ [2, 3] := hro
+    | 1, hb => cases hb; exact esAt_mapped hx
+    | 2, hb => cases hb; exact hcm
+  · have hro' : r ∉ [1, 2] := hro
     rw [entry_regions] at hb hb'
-    unfold Apart at hFO hFX hFC hOX hOC
-    simp only [List.length_replicate] at hOC
+    unfold Apart at hFX hFC
     match r, r', hb, hb' with
     | 0, 1, hb, hb' => cases hb; cases hb'; omega
     | 0, 2, hb, hb' => cases hb; cases hb'; omega
-    | 0, 3, hb, hb' => cases hb; cases hb'; omega
-    | 1, 0, hb, hb' => cases hb; cases hb'; omega
-    | 1, 2, hb, hb' => cases hb; cases hb'; omega
-    | 1, 3, hb, hb' => cases hb; cases hb'; omega
     | 0, 0, _, _ => exact absurd rfl hne
-    | 1, 1, _, _ => exact absurd rfl hne
+    | 1, _, _, _ => simp at hro'
     | 2, _, _, _ => simp at hro'
-    | 3, _, _, _ => simp at hro'
+
+/-- **`out`** is apart from the frame and the constant. -/
+theorem out_apart (hpre : ESquarePre S x m0) (hS : 48 ≤ S) :
+    Apart (reg m0 .rdi) 24 (rspOf m0 - BitVec.ofNat 64 48) 56 ∧ Apart (reg m0 .rdi) 24 cst 16 :=
+  ⟨off_frame hpre hS hpre.2.2.2.2.1, hpre.2.2.2.2.2.2 _ (List.mem_singleton.mpr rfl)⟩
 
 /-- **The constant's words at the entry.** -/
 theorem entry_words (hpre : ESquarePre S x m0) :
-    ∀ w ∈ labW, ∀ i < w.n,
+    ∀ w ∈ labW 2, ∀ i < w.n,
       m0.dmem.get? ((entry.envAt k (g0 m0) m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
         some (byteOf (w.v.eval (entry.envAt k (g0 m0) m0)) i) := by
-  have hb : (entry.envAt k (g0 m0) m0).base 3 = cst := by
-    show (((entry.envAt k (g0 m0) m0).regions[3]?).map (·.1)).getD 0 = _
+  have hb : (entry.envAt k (g0 m0) m0).base 2 = cst := by
+    show (((entry.envAt k (g0 m0) m0).regions[2]?).map (·.1)).getD 0 = _
     rw [entry_regions]; rfl
   have hbytes := (cst_at hpre).1
   have hv : ∀ i < 8, byteOf (BitVec.ofNat 64 0x5555555555555555) i = 85 := by decide
@@ -139,15 +140,15 @@ theorem entry_words (hpre : ESquarePre S x m0) :
 
 /-- **The constant is 16-byte aligned.** -/
 theorem entry_bounds (hpre : ESquarePre S x m0) :
-    ∀ q ∈ alignW, (q.1.eval (entry.envAt k (g0 m0) m0)).toNat < q.2 := by
-  have hb : (entry.envAt k (g0 m0) m0).base 3 = cst := by
-    show (((entry.envAt k (g0 m0) m0).regions[3]?).map (·.1)).getD 0 = _
+    ∀ q ∈ alignW 2, (q.1.eval (entry.envAt k (g0 m0) m0)).toNat < q.2 := by
+  have hb : (entry.envAt k (g0 m0) m0).base 2 = cst := by
+    show (((entry.envAt k (g0 m0) m0).regions[2]?).map (·.1)).getD 0 = _
     rw [entry_regions]; rfl
   have hal : cst.toNat % Statement.tableAlign ".LCPI1161_0" = 0 := (cst_at hpre).2.2
   intro q hq
   simp only [alignW, alignFactAt, List.mem_singleton] at hq
   subst hq
-  show (BinOp.apply .and .W64 ((entry.envAt k (g0 m0) m0).base 3 + BitVec.ofInt 64 0)
+  show (BinOp.apply .and .W64 ((entry.envAt k (g0 m0) m0).base 2 + BitVec.ofInt 64 0)
     (BitVec.ofNat 64 15)).toNat < 1
   rw [and15_toNat, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, hb]
   have : Statement.tableAlign ".LCPI1161_0" = 16 := by decide
