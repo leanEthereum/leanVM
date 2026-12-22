@@ -71,6 +71,7 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | popcnt dst src => exact ok_popcnt dst src
   | lzcnt dst src => exact ok_lzcnt dst src
   | tzcnt dst src => exact ok_tzcnt dst src
+  | bsr dst src => exact ok_bsr dst src
   | blsr dst src => exact ok_blsr dst src
   | bt base offset =>
     cases base with
