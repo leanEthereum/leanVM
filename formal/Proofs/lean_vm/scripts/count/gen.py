@@ -22,12 +22,13 @@ written under `LeanVM/Guest/`. `CMD` is one of
   and `Count/Words.lean`, every function's words by index (`wSB`, `wSK`; `Count/Instances.lean`
   instantiates the budget's hypotheses with them);
 * `deployed`: `Count/Deployed*.lean`, the numbers of `Budget.deployedBudget Bv` (`deployed.py`);
-* `all`: `callees`, `words`, `cnt`, `static`, `ratiov`, `vscount` and `deployed`.
+* `modules`: the modules under `Count/` that the rule files' `count_modules` write whole;
+* `all`: `callees`, `words`, `cnt`, `static`, `ratiov`, `vscount`, `modules` and `deployed`.
 
 The functions are named by the rule files `scripts/core-mode/fn/<f>.py` (`fnrules`, read through `vscount`), as
 tables by stable name (`STATIC`: the entry function's statically bounded callees, `RATIOV`, `COUNT_SHAPE`,
 `RATIO_WORDS`, `COUNT_OM`) and hooks (`count_arms`, `count_static`, `count_walk`, `count_words_by_name`,
-`count_parts`); this module names none.
+`count_parts`, `count_roots`, `count_modules`); this module names none.
 
 The checker is `checker.py`, a mirror of `Memory/Static.lean`; `--cache` keeps the parsed core IR. The
 functions are named by the compiler's names here and printed into Lean by their index (`Core.FnId`, `G.fid`).
@@ -67,8 +68,9 @@ def ratiov_roots():
 
 
 def fam_roots(g):
-    """Every family's certificates' roots (`vscount.roots`)."""
-    return [n for f in vscount.families() for n in vscount.roots(g, f)]
+    """Every family's certificates' roots (`vscount.roots`), and those the rule files' `count_roots` add."""
+    return ([n for f in vscount.families() for n in vscount.roots(g, f)]
+            + [n for ns in vscount.fnrules.each('count_roots', g) for n in ns])
 
 
 class G:
@@ -429,6 +431,14 @@ def cmd_deployed(g, fams=None):
     deployed.write(g, {P: c for _, P, _, _, c in fams}, OPS)
 
 
+def cmd_modules(g):
+    """The modules under `Count/` the rule files' `count_modules` write whole, each `(name, text)`."""
+    for mods in vscount.fnrules.each('count_modules', g):
+        for name, text in mods:
+            genfiles.write(os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', name + '.lean'), text)
+            print('modules: wrote Count/%s.lean' % name)
+
+
 def show(c):
     if c is None: return '-'
     if c[0] == 'stat':
@@ -475,7 +485,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('lean_vm')
     ap.add_argument('cmd', choices=['report', 'callees', 'loops', 'words', 'cnt', 'static', 'ratiov', 'vscount', 'deployed',
-                                    'all'])
+                                    'modules', 'all'])
     ap.add_argument('--cache', default=None)
     a = ap.parse_args()
     g = G(a.lean_vm, a.cache)
@@ -489,6 +499,7 @@ def main():
     elif a.cmd == 'vscount':
         vscount.write(g, OPS)
     elif a.cmd == 'deployed': cmd_deployed(g)
+    elif a.cmd == 'modules': cmd_modules(g)
     else:
         cmd_callees(g)
         cmd_loops(g)
@@ -498,6 +509,7 @@ def main():
         cmd_static(g, w, fams)
         ratio.write(g, ratiov_roots(), opdef, fam='RatioV', CH=24, W=450, two=True)
         vscount.write(g, OPS)
+        cmd_modules(g)
         cmd_deployed(g, fams)
 
 
