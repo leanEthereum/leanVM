@@ -20,7 +20,7 @@ namespace ProverAsm.Commit.X64.Finish
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Commit.MerkleProgressProgress
-open ProverAsm.Bus.X64.Coarsen (rsp_sub unm_of_kept eq64 sub64 df_leaf)
+open ProverAsm.Bus.X64.Coarsen (rsp_sub unm_of_kept eq64 add64 sub64 df_leaf)
 
 set_option Elab.async false
 
@@ -273,7 +273,9 @@ theorem dso (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c : Cu
     · exact .inr (.inr h)
 
 /-- The edge from `dA` to `dH`: the outer box, its entries. -/
-def σdA : List (Nat × Sym) := [(19, .load 1 0 8), (20, .load 1 0 8), (21, .load 1 8 8)]
+def σdA : List (Nat × Sym) :=
+  [(19, .bin .sub .W64 (.bin .add .W64 (.load 1 0 8) (.lit 8)) (.lit 8)), (20, .load 1 0 8),
+    (21, .load 1 8 8)]
 
 /-- **At `dA`**: the return when there is no level, else level 0 at `dH`. -/
 theorem da_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S)
@@ -312,8 +314,10 @@ theorem da_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
       simp only [SBool.eval, Sym.eval, hl8, ProverAsm.Bus.X64.Coarsen.and64] at this
       exact ofNat_ne0 this
     have e19 : gOf σdA (dA.envAt k g st.data) 19 = up + BitVec.ofNat 64 (16 * 0) := by
-      show (dA.envAt k g st.data).load 1 0 8 = _
-      rw [hl0, BitVec.ofNat_toNat, BitVec.setWidth_eq, Nat.mul_zero, BitVec.add_zero]
+      show BinOp.apply .sub .W64 (BinOp.apply .add .W64 ((dA.envAt k g st.data).load 1 0 8)
+        (BitVec.ofNat 64 8)) (BitVec.ofNat 64 8) = _
+      rw [sub64, add64, BitVec.add_sub_cancel, hl0, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+        Nat.mul_zero, BitVec.add_zero]
     have e20 : gOf σdA (dA.envAt k g st.data) 20 = up := by
       show (dA.envAt k g st.data).load 1 0 8 = _
       rw [hl0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -333,7 +337,8 @@ theorem da_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
         rtIn_leaf hrt hS hX hA hreg hm (lim := []) (by decide +kernel) (by decide) hσ, hl⟩⟩)
 
 /-- The edge from `dH` or `dC` to `dH`: the next level's entry, one entry fewer left. -/
-def σdN : List (Nat × Sym) := [(19, .ptr 3 16), (21, .bin .sub .W64 (.var 21) (.lit 1))]
+def σdN : List (Nat × Sym) :=
+  [(19, .bin .sub .W64 (.ptr 3 24) (.lit 8)), (21, .bin .sub .W64 (.var 21) (.lit 1))]
 
 /-- A leaf's ghosts below 18 are the cut's. -/
 theorem gOf_low {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
@@ -356,9 +361,10 @@ theorem next_at (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c 
   have hb3 : (c.envAt k g st.data).regions[3]? = some (g 19, 16) := by
     show (c.regions g)[3]? = _; rw [Cut.regions_get, hrs]; rfl
   have e19 : gOf σdN (c.envAt k g st.data) 19 = up + BitVec.ofNat 64 (16 * (j + 1)) := by
-    show (c.envAt k g st.data).base 3 + BitVec.ofInt 64 16 = _
-    rw [Env.base_eq hb3, h19, BitVec.add_assoc, show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl,
-      ← BitVec.ofNat_add, show 16 * j + 16 = 16 * (j + 1) by omega]
+    show BinOp.apply .sub .W64 ((c.envAt k g st.data).base 3 + BitVec.ofInt 64 24) (BitVec.ofNat 64 8) = _
+    rw [sub64, Env.base_eq hb3, h19,
+      show BitVec.ofInt 64 24 = BitVec.ofNat 64 16 + BitVec.ofNat 64 8 from rfl, ← BitVec.add_assoc,
+      BitVec.add_sub_cancel, BitVec.add_assoc, ← BitVec.ofNat_add, show 16 * j + 16 = 16 * (j + 1) by omega]
   have e20 : gOf σdN (c.envAt k g st.data) 20 = up := (gOf_low rfl).trans h20
   have e21 : (gOf σdN (c.envAt k g st.data) 21).toNat = ups.length - (j + 1) := by
     show (BinOp.apply .sub .W64 (g 21) (BitVec.ofNat 64 1)).toNat = _
