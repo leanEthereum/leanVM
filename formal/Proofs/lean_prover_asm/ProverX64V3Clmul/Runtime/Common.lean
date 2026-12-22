@@ -16,7 +16,9 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
 - `RtPre.of_same`: the runtime's precondition survives the caller's writes outside the runtime's
   memory and the scratch stack, with RSP unchanged.
 - `retOf_congr`: the return address of states with the same RSP and the same bytes there.
+- `RtPre.of_push`: the runtime's precondition after a push.
 - `df_then`: the direction flag kept along a run, where every step keeps it (`DfKept`).
+- `inRange_iff`: `InRange` as an interval of `toNat`s.
 - `inRange_add`: the bytes from an address are in its range.
 - `BytesAt.of_same`, `bytesOf_congr`: bytes read where memory is the same.
 -/
@@ -60,6 +62,36 @@ theorem RtPre.of_same {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineDat
   ⟨StackOk.of_same h.1 hr hk, rt.inv_frame σ _ _ h.2.1 fun p hp ↦ hw p fun hW ↦ hown p hW hp, h.2.2.1,
     fun p hp ↦ h.2.2.2 p (by rwa [scratch_congr hr] at hp)⟩
 
+/-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
+memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
+theorem RtPre.of_push {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+    (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
+    (hk : Kept m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
+    RtPre rt S σ m' := by
+  obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc⟩ := h
+  unfold scratch at hsc
+  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p ?_ hp, hla, fun p hp ↦ hsc p ?_⟩
+  · rw [StackOk, hr]
+    clear hinv hla hsc hw
+    generalize rspOf m = r at *
+    have hj : (r - BitVec.ofNat 64 j).toNat = r.toNat - j := by
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+    refine ⟨by omega, by omega, fun i hi ↦ hk _ ?_⟩
+    have := hmap i (by omega)
+    rwa [show r - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =
+      r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
+        rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
+  · clear hinv hla hsc hw hmap hk
+    generalize rspOf m = r at *
+    unfold InRange at hW ⊢
+    bv_omega
+  · unfold scratch at hp
+    rw [hr] at hp
+    unfold InRange at hp ⊢
+    rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S] at hp
+    omega
+
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
 theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineState}
@@ -86,6 +118,15 @@ theorem bytesOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
     NativeRustcX64.bytesOf d' a n = NativeRustcX64.bytesOf d a n := by
   unfold NativeRustcX64.bytesOf
   exact List.map_congr_left fun i hi ↦ by rw [hs i (List.mem_range.mp hi)]
+
+/-- `InRange` on addresses that do not wrap around, as an interval of `toNat`s. -/
+theorem inRange_iff {a q : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) :
+    InRange a n q ↔ a.toNat ≤ q.toNat ∧ q.toNat < a.toNat + n := by
+  unfold InRange
+  rw [BitVec.toNat_sub]
+  have := q.isLt
+  have := a.isLt
+  constructor <;> intro h' <;> omega
 
 /-- The bytes `[a, a + n)` are all of `InRange a n`'s. -/
 theorem inRange_add {a : BitVec 64} {n i : Nat} (hn : n < 2 ^ 64) (hi : i < n) :
