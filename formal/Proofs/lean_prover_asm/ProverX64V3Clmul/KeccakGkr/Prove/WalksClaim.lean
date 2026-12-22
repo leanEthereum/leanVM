@@ -42,6 +42,12 @@ end
 
 public section
 
+/-- `w199`'s leaves: the stop, `fill_eq_doubling(instance, 4, mu, 16)`. -/
+theorem w199_ok : w199.S0.reg .rsp = some (.ptr 0 16) ∧ w199.S1.reg .rsp = some (.ptr 0 8) ∧
+    w199.S1.reg .rdi = some (.var 41) ∧ w199.S1.reg .rsi = some (.lit 4) ∧
+    w199.S1.reg .rdx = some (.var 47) ∧ w199.S1.reg .rcx = some (.lit 16) ∧
+    writesWithin w199.S1 lim0 = true := by
+  heavy_decide
 theorem e207 : callOk2 [] [] [] c199 c207 8 w199.S1 lim0 [cstk] [] = true := by
   heavy_decide
 theorem e207_cov :
