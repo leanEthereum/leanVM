@@ -91,7 +91,8 @@ public section
 
 theorem numOk_of {N : Nat} (h : N ∈ chunkCounts) : NumOk N := by
   simp only [chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl <;>
+    simp [NumOk, frame, frameBytes, pushed, locals, colsOff, wordsOff, nibR, limbR, halfR, outR]
 
 theorem sub_add_ofNat (a W : BitVec 64) {c : Nat} (hc : c < 2 ^ 64) :
     (a - (W + BitVec.ofNat 64 c)).toNat = ((a - W).toNat + (2 ^ 64 - c)) % 2 ^ 64 := by
@@ -107,6 +108,12 @@ theorem add_sub_self (W : BitVec 64) {o : Nat} (ho : o < 2 ^ 64) :
 theorem frame_sub (F : BitVec 64) {x y : Nat} (hx : F.toNat + x < 2 ^ 64) (hy : F.toNat + y < 2 ^ 64) :
     (F + BitVec.ofNat 64 x - (F + BitVec.ofNat 64 y)).toNat = (x + (2 ^ 64 - y)) % 2 ^ 64 := by
   rw [BitVec.toNat_sub, toNat_add_ofNat _ _ hx, toNat_add_ofNat _ _ hy]
+  omega
+
+theorem nw_add (W : BitVec 64) {a n : Nat} (h : W.toNat + a + n ≤ 2 ^ 64) (hn : 0 < n) :
+    NoWrap (W + BitVec.ofNat 64 a) n := by
+  unfold NoWrap
+  rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
 /-- An address that `W + c` misses by its 256 bytes when `W` misses it by 1536. -/
@@ -179,9 +186,54 @@ theorem wb_eq {nibs : Nat → Nat → Nat → UInt8} {cols : Nat → Nat → UIn
   rw [show x / 512 = k' by omega, show x % 512 / 256 = h by omega,
     show x % 256 = x - 512 * k' - 256 * h by omega]
 
-theorem toBytes_getElem (x : E) {i : Nat} (hi : i < 24) (h : i < (E.toBytes x).length) :
-    (E.toBytes x)[i] = ProverAsm.Mle.byteOf x i := by
-  interval_cases i <;> rfl
+/-- **The words' buffer after limb `kk`**: the two halves' stores over the limbs below. -/
+theorem merge_limb {nibs : Nat → Nat → Nat → UInt8} {cols : Nat → Nat → UInt8} {N x kk : Nat}
+    (hkk : kk < 3) (hx : x < 2 ^ 64) (old : Option UInt8) :
+    (if (x + (2 ^ 64 - (512 * kk + 256))) % 2 ^ 64 < 256 then
+        some (trByte (columnAcc nibs cols N kk 1) ((x + (2 ^ 64 - (512 * kk + 256))) % 2 ^ 64))
+      else if (x + (2 ^ 64 - 512 * kk)) % 2 ^ 64 < 256 then
+        some (trByte (columnAcc nibs cols N kk 0) ((x + (2 ^ 64 - 512 * kk)) % 2 ^ 64))
+      else if x < 512 * kk then some (wb nibs cols N x) else old) =
+      if x < 512 * (kk + 1) then some (wb nibs cols N x) else old := by
+  by_cases h1 : 512 * kk + 256 ≤ x ∧ x < 512 * kk + 512
+  · rw [ite_eq_left (by omega), ite_eq_left (by omega), wb_eq kk 1 (by omega) (by decide),
+      show (x + (2 ^ 64 - (512 * kk + 256))) % 2 ^ 64 = x - 512 * kk - 256 * 1 by omega]
+  rw [ite_eq_right (by omega)]
+  by_cases h0 : 512 * kk ≤ x ∧ x < 512 * kk + 256
+  · rw [ite_eq_left (by omega), ite_eq_left (by omega), wb_eq kk 0 (by omega) (by decide),
+      show (x + (2 ^ 64 - 512 * kk)) % 2 ^ 64 = x - 512 * kk - 256 * 0 by omega]
+  rw [ite_eq_right (by omega)]
+  by_cases h2 : x < 512 * kk
+  · rw [ite_eq_left h2, ite_eq_left (by omega)]
+  · rw [ite_eq_right h2, ite_eq_right (by omega)]
+
+theorem toBytes_getElem (x : E) : ∀ i (h : i < (E.toBytes x).length),
+    (E.toBytes x)[i] = ProverAsm.Mle.byteOf x i
+  | 0, _ => rfl
+  | 1, _ => rfl
+  | 2, _ => rfl
+  | 3, _ => rfl
+  | 4, _ => rfl
+  | 5, _ => rfl
+  | 6, _ => rfl
+  | 7, _ => rfl
+  | 8, _ => rfl
+  | 9, _ => rfl
+  | 10, _ => rfl
+  | 11, _ => rfl
+  | 12, _ => rfl
+  | 13, _ => rfl
+  | 14, _ => rfl
+  | 15, _ => rfl
+  | 16, _ => rfl
+  | 17, _ => rfl
+  | 18, _ => rfl
+  | 19, _ => rfl
+  | 20, _ => rfl
+  | 21, _ => rfl
+  | 22, _ => rfl
+  | 23, _ => rfl
+  | _ + 24, h => absurd h (by simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes])
 
 theorem length_toBytes (x : E) : (E.toBytes x).length = 24 := rfl
 
@@ -195,7 +247,7 @@ theorem foldColumns_byte (bf : BitFoldM) (cols : Nat → Nat → UInt8) (N : Nat
   have hk : i / 8 < 3 := by omega
   simp only [foldColumns, eOfWords]
   generalize i / 8 = k' at hk ⊢
-  interval_cases k' <;> simp [limbOf]
+  rcases (show k' = 0 ∨ k' = 1 ∨ k' = 2 by omega) with rfl | rfl | rfl <;> rfl
 
 end
 
@@ -219,6 +271,10 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   set F := reg m .rsp with hF
   set W := F + BitVec.ofNat 64 (wordsOff N) with hW
   have hFW : W.toNat = F.toNat + wordsOff N := by rw [hW, toNat_add_ofNat _ _ (by omega)]
+  have hnwW : ∀ c, c + 256 ≤ 1536 → NoWrap (W + BitVec.ofNat 64 c) 256 := fun c hc ↦
+    nw_add W (by omega) (by decide)
+  have hk0 : 512 * kk + 256 ≤ 1536 := by omega
+  have hk1 : 512 * kk + 256 + 256 ≤ 1536 := by omega
   -- Addresses far from the words' buffer keep the cut's bytes.
   have hfarC : ∀ q < 64 * N, 1536 ≤ (F + BitVec.ofNat 64 (colsOff N + q) - W).toNat := by
     intro q hq
@@ -261,11 +317,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   refine (col_loop (N := N) (k := kk) T.in_c0 T.ok_c0 T.lab_c0 ⟨hnc, hna⟩ hN0 hN64 (by simp) cols nibs
     s1 hpc1 (by simpa using hcx1) ?_ (by rw [hnw1]; exact hnwN) ?_ ?_
     (by rw [h01, hmm0]; exact hin.mask) hacc1).bind
-    fun s2 ⟨hpc2, -, -, hr2, h02, hacc2, hmem2, hdf2⟩ ↦ ?_
-  rotate_left
-  · unfold NoWrap
-    rw [hcw1, toNat_add_ofNat _ _ (by omega)]
-    omega
+    fun s2 ⟨hpc2, _, _, hr2, h02, hacc2, hmem2, hdf2⟩ ↦ ?_
+  · rw [hcw1]
+    exact nw_add F (by omega) (by omega)
   · intro j hj p hp
     rw [hcw1, hmem1, BitVec.add_assoc, ← BitVec.ofNat_add, hfar0 _ (hfarC _ (by omega)),
       Nat.mul_zero, Nat.zero_add, ← Nat.add_assoc]
@@ -282,11 +336,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
     ac_rfl
   -- The transpose of half 0.
   refine (tr_block (A := columnAcc nibs cols N kk 0) T.in_t0 T.ok_t0 s2 hpc2 ?_ ?_ hacc2).bind
-    fun s3 ⟨h3a, -, h03, hmem3, hdf3⟩ ↦ ?_
-  rotate_left
-  · unfold NoWrap
-    rw [htw0, toNat_add_ofNat _ _ (by omega)]
-    omega
+    fun s3 ⟨h3a, _, h03, hmem3, hdf3⟩ ↦ ?_
+  · rw [htw0]
+    exact hnwW _ hk0
   · intro i hi
     rw [htw0, hmem2, hmem1, hmem, BitVec.add_assoc, ← BitVec.ofNat_add]
     split
@@ -310,11 +362,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   refine (col_loop (N := N) (k := kk) T.in_c1 T.ok_c1 T.lab_c1 ⟨hnc, hna⟩ hN0 hN64 (by simp) cols nibs
     s3 hpc3 (by simpa using hax3) ?_ (by rw [hnw3]; exact hnwN) ?_ ?_
     (by rw [h03, h02, h01, hmm0]; exact hin.mask) hacc3).bind
-    fun s4 ⟨hpc4, -, -, hr4, h04, hacc4, hmem4, hdf4⟩ ↦ ?_
-  rotate_left
-  · unfold NoWrap
-    rw [hcw3, toNat_add_ofNat _ _ (by omega)]
-    omega
+    fun s4 ⟨hpc4, _, _, hr4, h04, hacc4, hmem4, hdf4⟩ ↦ ?_
+  · rw [hcw3]
+    exact nw_add F (by omega) (by omega)
   · intro j hj p hp
     rw [hcw3, BitVec.add_assoc, ← BitVec.ofNat_add,
       show colsOff N + 32 + (64 * j + p) = colsOff N + (64 * j + (32 + p)) by omega,
@@ -331,11 +381,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
     ac_rfl
   -- The transpose of half 1.
   refine (tr_block (A := columnAcc nibs cols N kk 1) T.in_t1 T.ok_t1 s4 hpc4 ?_ ?_ hacc4).mono
-    fun s5 ⟨-, h5b, h05, hmem5, hdf5⟩ ↦ ?_
-  rotate_left
-  · unfold NoWrap
-    rw [htw1, toNat_add_ofNat _ _ (by omega)]
-    omega
+    fun s5 ⟨_, h5b, h05, hmem5, hdf5⟩ ↦ ?_
+  · rw [htw1]
+    exact hnwW _ hk1
   · intro i hi
     rw [htw1, hmem4, hmem3, htw0, hmem2, hmem1, hmem, BitVec.add_assoc, ← BitVec.ofNat_add]
     split
@@ -356,8 +404,7 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   refine ⟨?_, ?_, ?_, fun r h1 h2 h3 h4 ↦ ?_, ?_, fun a ↦ ?_, ?_⟩
   · rw [hpc5, hlimb4]
     by_cases h3 : kk + 1 = 3
-    · rw [ite_eq_left (hcond.mpr h3), ite_eq_left h3]
-      rfl
+    · rw [ite_eq_left (hcond.mpr h3), ite_eq_left h3, TailFacts.oMv]
     · rw [ite_eq_right (fun e ↦ h3 (hcond.mp e)), ite_eq_right h3, T.lab_hd]
   · rw [hlimb5, hlimb4, ← BitVec.ofNat_add]
     congr 1
@@ -370,14 +417,7 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   · rw [h05, h04, h03, h02, h01, hmm0]
   · rw [hmem5, htw1, hmem4, hmem3, htw0, hmem2, hmem1, hmem,
       sub_add_ofNat a W (c := 512 * kk + 256) (by omega), sub_add_ofNat a W (c := 512 * kk) (by omega)]
-    have hx := (a - W).isLt
-    generalize (a - W).toNat = x at hx ⊢
-    split_ifs <;>
-      first
-      | rfl
-      | omega
-      | (rw [wb_eq kk 1 (by omega) (by decide)]; congr 2; omega)
-      | (rw [wb_eq kk 0 (by omega) (by decide)]; congr 2; omega)
+    exact merge_limb hkk (a - W).isLt _
   · rw [hdf5, hdf4, hdf3, hdf2, hdf1, hdf]
 
 /-- **The limb loop**: from the cut's head to the `movq`, the words' buffer written. -/
@@ -421,6 +461,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     have := R0.isLt
     omega
   set W := F + BitVec.ofNat 64 (wordsOff N) with hW
+  have hFn' : (reg m .rsp).toNat = R0.toNat - frameBytes N := hFn
   -- Bytes of the frame are scratch; scratch is mapped.
   have hscr : ∀ y < frameBytes N, scratch m0 S (F + BitVec.ofNat 64 y) := fun y hy ↦ by
     unfold scratch InRange
@@ -434,7 +475,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
   have hnibBF := hc.nibAt
   obtain ⟨-, -, -, -, hnibNw, hnibB⟩ := hnibBF
   have hnibNs : ∀ o < 1536 * N, ¬ scratch m0 S (nib + BitVec.ofNat 64 o) := fun o ho hs ↦ by
-    refine (hread _ (.inl (.inr (.inl ?_)))).1 ?_
+    refine (hread (nib + BitVec.ofNat 64 o) (.inl (.inr (.inl ?_)))).1 ?_
     · unfold InRange
       rw [add_sub_self _ (by unfold NoWrap at hnibNw; omega)]
       omega
@@ -446,20 +487,24 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     refine
       { num := ⟨hN0, hN64, hfr, hcw, hcl, hwl, hp4, hna, hnc, hns, hla, hlc, hls, hln, hha, hhc, hhs,
           hhl, hhn, hoa, hoc, hos, hol, hon, hlp, hnp, hop, hsp⟩
-        fnw := by omega
+        fnw := by
+          show F.toNat + frameBytes N + 8 ≤ 2 ^ 64
+          omega
         colsAt := hc.cols
         nibAt := fun e he h hh i hi ↦ ?_
         nibNw := by unfold NoWrap at hnibNw; omega
         nibOut := fun o ho ↦ ?_
         wMap := fun i hi ↦ by
-          rw [hW, BitVec.add_assoc, ← BitVec.ofNat_add]
+          show (m.dmem.get? (F + BitVec.ofNat 64 (wordsOff N) + BitVec.ofNat 64 i)).isSome
+          rw [BitVec.add_assoc, ← BitVec.ofNat_add]
           exact hmapF _ (by omega)
         mask := hc.mask
         halfV := hc.halfReg }
     · rw [hc.same _ (hnibNs _ (by omega))]
       exact hnibB e he h hh i hi
-    · by_contra hlt
-      push_neg at hlt
+    · show 1536 ≤ (nib + BitVec.ofNat 64 o - W).toNat
+      by_contra hlt
+      have hlt' : (nib + BitVec.ofNat 64 o - W).toNat < 1536 := by omega
       refine hnibNs o ho ?_
       have e : nib + BitVec.ofNat 64 o = F + BitVec.ofNat 64 (wordsOff N +
           (nib + BitVec.ofNat 64 o - W).toNat) := by
@@ -470,9 +515,9 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
   -- The cut is the limb loop's first head.
   have hL0 : LimbAt N m nib (colsOf N cs.toArray n slots start) (bitFoldNew ws.toArray).nibbles 0
       (Host.addrOf (k + head N)) st :=
-    ⟨hc.pc, by rw [hc.limbReg]; rfl, by rw [hc.nibReg]; rfl, fun _ _ _ _ _ ↦ rfl, rfl,
-      fun a ↦ by simp, rfl⟩
-  refine (limb_loop T hin hL0).bind fun s ⟨hpcs, -, -, hrs, -, hmems, hdfs⟩ ↦ ?_
+    ⟨hc.pc, by rw [hc.limbReg], by rw [hc.nibReg], fun _ _ _ _ _ ↦ rfl, rfl,
+      fun a ↦ by simp; rfl, rfl⟩
+  refine (limb_loop T hin hL0).bind fun s ⟨hpcs, _, _, hrs, _, hmems, hdfs⟩ ↦ ?_
   have hrspS : reg s.data .rsp = F := hrs _ (by decide) (by decide) (Ne.symm hls) (Ne.symm hns)
   have houtS : reg s.data (outR N) = out := (hrs _ hoa hoc hol hon).trans hc.outReg
   have hwS : ∀ y < 1536, s.data.dmem.get? (W + BitVec.ofNat 64 y) =
@@ -484,35 +529,35 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     rw [hW, toNat_add_ofNat _ _ (by omega)]
     omega
   -- `out` and the words' buffer are apart.
+  have hob : outBytes = 1536 := rfl
+  have hFW : W.toNat = F.toNat + wordsOff N := by
+    rw [hW, toNat_add_ofNat _ _ (by omega)]
   have hapW : Apart (reg s6.data (outR N)) 1536 W 1536 := by
     rw [hr6 _ hoa, houtS]
     unfold Apart
     unfold NoWrap at hnwo
+    rw [hob] at hnwo
     by_contra hc'
-    push_neg at hc'
     by_cases hle : out.toNat ≤ W.toNat
     · refine hout W ?_ ?_
-      · unfold InRange
-        rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr hle)]
-        exact Nat.sub_lt_left_of_lt_add hle hc'.1
+      · show (W - out).toNat < outBytes
+        rw [hob, BitVec.toNat_sub]
+        omega
       · rw [hW]
         exact hscr _ (by omega)
-    · push_neg at hle
-      refine hout out ?_ ?_
-      · unfold InRange
-        rw [BitVec.sub_self, BitVec.toNat_zero]
+    · refine hout out ?_ ?_
+      · show (out - out).toNat < outBytes
+        rw [BitVec.sub_self, BitVec.toNat_zero, hob]
         decide
       · have e : out = F + BitVec.ofNat 64 (wordsOff N + (out.toNat - W.toNat)) := by
           apply BitVec.eq_of_toNat_eq
-          rw [toNat_add_ofNat _ _ (by rw [hW, toNat_add_ofNat _ _ (by omega)] at hc'; omega)]
-          rw [hW, toNat_add_ofNat _ _ (by omega)] at hle hc' ⊢
+          rw [toNat_add_ofNat _ _ (by omega)]
           omega
         rw [e]
-        exact hscr _ (by rw [hW, toNat_add_ofNat _ _ (by omega)] at hc' hle; omega)
+        exact hscr _ (by omega)
   -- The `F192` loop.
   refine (f192_loop (B := W) T.in_fl T.ok_fl T.lab_fl hos s6 hpc6 hrax6 ?_ ?_ ?_ ?_ ?_ hapW).bind
-    fun s7 ⟨hpc7, -, -, hr7, hmem7, hdf7⟩ ↦ ?_
-  rotate_left
+    fun s7 ⟨hpc7, _, _, hr7, hmem7, hdf7⟩ ↦ ?_
   · rw [hr6 _ (by decide), hrspS, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
   · intro i hi
     rw [hmem6, hwS i hi]
@@ -528,38 +573,44 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     exact hnwo
   have hout6 : reg s6.data (outR N) = out := (hr6 _ hoa).trans houtS
   have hrsp7 : reg s7.data .rsp = F := ((hr7 _ (by decide) (Ne.symm hos)).trans (hr6 _ (by decide))).trans hrspS
-  -- Bytes of the frame and the return address: as at the cut.
+  -- Bytes of the frame and the return address: outside `out`, and as at the cut above the words.
+  have hnotout : ∀ y, y < frameBytes N + 8 → ¬ (F + BitVec.ofNat 64 y - out).toNat < 1536 := by
+    intro y hy hlt
+    by_cases hyf : y < frameBytes N
+    · exact hout _ hlt (hscr y hyf)
+    · have hp : (F + BitVec.ofNat 64 y).toNat = R0.toNat + (y - frameBytes N) := by
+        rw [toNat_add_ofNat _ _ (by omega)]
+        omega
+      unfold Apart at hapo
+      unfold NoWrap at hnwo
+      rw [hob] at hapo hnwo
+      rw [BitVec.toNat_sub, hp] at hlt
+      have := out.isLt
+      omega
   have hfr7 : ∀ y, wordsOff N + 1536 ≤ y → y < frameBytes N + 8 →
       s7.data.dmem.get? (F + BitVec.ofNat 64 y) = m.dmem.get? (F + BitVec.ofNat 64 y) := by
     intro y hy1 hy2
-    have hy : (F + BitVec.ofNat 64 y - out).toNat ≥ 1536 ∨ True := .inr trivial
-    rw [hmem7, hout6, hmem6, hmems, hW, frame_sub F (by omega) (by omega),
-      ite_eq_right (by omega)]
-    rw [ite_eq_right]
-    intro hlt
-    -- Inside `out`: but the frame's top is scratch or the return address.
-    by_cases hyf : y < frameBytes N
-    · exact hout _ hlt (hscr y hyf)
-    · unfold Apart at hapo
-      rw [show F + BitVec.ofNat 64 y = R0 + BitVec.ofNat 64 (y - frameBytes N) by
-        rw [hFv]; bv_omega] at hlt
-      unfold InRange at hlt
-      unfold NoWrap at hnwo
-      rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega)] at hlt
-      omega
+    rw [hmem7, hout6, ite_eq_right (hnotout y hy2), hmem6, hmems,
+      frame_sub (reg m .rsp) (by omega) (by omega), ite_eq_right (by omega)]
   -- The epilogue.
   refine (ep_block T.in_ep T.ok_ep s7 hpc7 ?_ ?_).mono
     fun s8 ⟨hpc8, hrsp8, hpush8, hr8, hmem8, hdf8⟩ ↦ .inl ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  rotate_left
   · unfold NoWrap
-    rw [hrsp7, toNat_add_ofNat _ _ (by omega)]
+    rw [hrsp7]
     omega
   · intro i hi
-    rw [hrsp7, BitVec.add_assoc, ← BitVec.ofNat_add, hfr7 _ (by omega) (by omega)]
-    exact hmapF _ (by omega)
+    by_cases hi' : wordsOff N + 1536 ≤ i
+    · rw [hrsp7, hfr7 _ hi' (by omega)]
+      exact hmapF _ (by omega)
+    · rw [hrsp7, hmem7, hout6, hmem6, hmems]
+      split
+      · rfl
+      · split
+        · rfl
+        · exact hmapF _ (by omega)
   -- The return address.
-  · have hR : F + BitVec.ofNat 64 (locals N + 8 * (pushed N).length) = R0 := by
-      rw [hFv, show locals N + 8 * (pushed N).length = frameBytes N by omega, BitVec.sub_add_cancel]
+  · have hR : F + BitVec.ofNat 64 (frameBytes N) = R0 := by
+      rw [hFv, BitVec.sub_add_cancel]
     have hm0R : Mapped m0.dmem R0 8 := fun i hi ↦
       hmap0 _ (by
         rw [show R0 + BitVec.ofNat 64 i - (R0 - BitVec.ofNat 64 S) = BitVec.ofNat 64 (S + i) by
@@ -568,8 +619,10 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     rw [hpc8, hrsp7, hR, retOf_eq_word, word_eq' hm0R]
     congr 2
     refine ProverAsm.Runtime.wordOf_congr fun i hi ↦ ?_
-    rw [← hR, BitVec.add_assoc, ← BitVec.ofNat_add, hfr7 _ (by omega) (by omega), hR]
-    refine (hc.same _ fun hs ↦ ?_).symm
+    have e : R0 + BitVec.ofNat 64 i = F + BitVec.ofNat 64 (frameBytes N + i) := by
+      rw [← hR, BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [e, hfr7 _ (by omega) (by omega), ← e]
+    refine hc.same _ fun hs ↦ ?_
     unfold scratch InRange at hs
     rw [show R0 + BitVec.ofNat 64 i - (R0 - BitVec.ofNat 64 S) = BitVec.ofNat 64 (S + i) by bv_omega,
       BitVec.toNat_ofNat] at hs
@@ -578,32 +631,37 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     rw [hrsp8, hrsp7, hFv, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
   -- `out`.
   · intro q hq i hi
-    rw [length_toBytes] at hi
-    rw [hmem8, hmem7, hout6, show (off out (24 * q) + BitVec.ofNat 64 i) = out + BitVec.ofNat 64 (24 * q + i) by
-        simp only [off]; rw [BitVec.add_assoc, ← BitVec.ofNat_add],
-      add_sub_self _ (by omega), ite_eq_left (by omega), toBytes_getElem _ hi,
-      foldGroup_getD_eq N ws.toArray (by simp [hlen]) _ _ _ _ (by omega)]
-    unfold f192Byte
-    rw [show (24 * q + i) % 24 / 8 = i / 8 by omega, show (24 * q + i) / 24 = q by omega,
+    have hi' : i < 24 := by rwa [length_toBytes] at hi
+    rw [hmem8, hmem7, hout6, show (ProverAsm.Statement.Commit.off out (24 * q) + BitVec.ofNat 64 i) =
+        out + BitVec.ofNat 64 (24 * q + i) by
+        simp only [ProverAsm.Statement.Commit.off]; rw [BitVec.add_assoc, ← BitVec.ofNat_add],
+      add_sub_self _ (by omega), ite_eq_left (by omega), toBytes_getElem _ _ (by rw [length_toBytes]; omega)]
+    dsimp only
+    rw [foldGroup_getD_eq N ws.toArray (by simp [hlen]) _ _ _ _ (by omega)]
+    rw [f192Byte, show (24 * q + i) % 24 / 8 = i / 8 by omega, show (24 * q + i) / 24 = q by omega,
       show (24 * q + i) % 8 = i % 8 by omega]
     have hmapw : Mapped s6.data.dmem (W + BitVec.ofNat 64 (512 * (i / 8) + 8 * q)) 8 := fun b hb ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add, hmem6, hwS _ (by omega)]
       rfl
     have hb := byteOf_wordOf' hmapw (i := i % 8) (Nat.mod_lt _ (by decide))
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hmem6, hwS _ (by omega)] at hb
-    rw [← Option.some.inj hb]
+    have hb2 : some (wb (bitFoldNew ws.toArray).nibbles (colsOf N cs.toArray n slots start) N
+        (512 * (i / 8) + 8 * q + i % 8)) = some (Sym.byteOf (BitVec.ofNat 64
+          (wordOf s6.data.dmem (W + BitVec.ofNat 64 (512 * (i / 8) + 8 * q)) 8)) (i % 8)) := by
+      rw [← hb, BitVec.add_assoc, ← BitVec.ofNat_add, hmem6, hwS _ (by omega)]
+    rw [← hb2]
     congr 1
     apply UInt8.toBitVec_inj.mp
     rw [foldColumns_byte _ _ _ (by omega) (by omega), wb_eq (i / 8) (q / 32) (by omega) (by omega)]
     unfold trByte
     rw [show 512 * (i / 8) + 8 * q + i % 8 - 512 * (i / 8) - 256 * (q / 32) = 8 * (q % 32) + i % 8 by omega,
       show (8 * (q % 32) + i % 8) % 8 = i % 8 by omega, show (8 * (q % 32) + i % 8) / 8 = q % 32 by omega]
-    rfl
   -- Memory elsewhere.
   · intro p hp
     simp only [not_or] at hp
-    rw [hmem8, hmem7, hout6, ite_eq_right hp.1, hmem6, hmems, ite_eq_right ?_, hc.same p hp.2]
+    rw [hmem8, hmem7, hout6, ite_eq_right (show ¬ (p - out).toNat < 1536 from hp.1), hmem6, hmems,
+      ite_eq_right ?_, hc.same p hp.2]
     intro hlt
+    have hlt' : (p - W).toNat < 1536 := hlt
     refine hp.2 ?_
     have e : p = F + BitVec.ofNat 64 (wordsOff N + (p - W).toNat) := by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc, ← hW, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -614,15 +672,15 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
   · refine ⟨fun r hr ↦ ?_, Kept.trans hc.mapped fun a ha ↦ ?_⟩
     · have hra : r ≠ .rax := fun h ↦ by rw [h] at hr; exact absurd hr (by decide)
       have hrc : r ≠ .rcx := fun h ↦ by rw [h] at hr; exact absurd hr (by decide)
-      have hrs : r ≠ .rsp := fun h ↦ by rw [h] at hr; exact absurd hr (by decide)
+      have hrsp' : r ≠ .rsp := fun h ↦ by rw [h] at hr; exact absurd hr (by decide)
       by_cases hp : r ∈ pushed N
       · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hp
         have := hpush8 i hi
-        rw [List.getD_eq_getElem _ _ hi] at this
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some] at this
         show reg s8.data _ = reg m0 _
         rw [this, hrsp7]
         have hw := (hc.pushes i hi).2
-        rw [List.getD_eq_getElem _ _ hi] at hw
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some] at hw
         have e : F + BitVec.ofNat 64 (locals N + 8 * ((pushed N).length - 1 - i)) =
             rspOf m0 - BitVec.ofNat 64 (8 * (i + 1)) := by
           rw [hFv]
@@ -631,7 +689,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add, hfr7 _ (by omega) (by omega)], e, hw,
           BitVec.ofNat_toNat, BitVec.setWidth_eq]
       · show reg s8.data r = reg m0 r
-        rw [hr8 r hrs hp, hr7 r hra (fun h ↦ hp (h ▸ hop)), hr6 r hra,
+        rw [hr8 r hrsp' hp, hr7 r hra (fun h ↦ hp (h ▸ hop)), hr6 r hra,
           hrs r hra hrc (fun h ↦ hp (h ▸ hlp)) (fun h ↦ hp (h ▸ hnp)), hc.kept r hr hp]
     · rw [hmem8, hmem7]
       split
@@ -646,10 +704,10 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
 theorem tailSpec (hN : N ∈ chunkCounts) (hp : PlacedN N k) : TailSpec N k S := by
   simp only [chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at hN
   rcases hN with rfl | rfl | rfl | rfl
-  · exact tailSpec_of (tailFacts8 hp) (by decide)
-  · exact tailSpec_of (tailFacts16 hp) (by decide)
-  · exact tailSpec_of (tailFacts32 hp) (by decide)
-  · exact tailSpec_of (tailFacts64 hp) (by decide)
+  · exact tailSpec_of (tailFacts8 hp) (numOk_of (by decide))
+  · exact tailSpec_of (tailFacts16 hp) (numOk_of (by decide))
+  · exact tailSpec_of (tailFacts32 hp) (numOk_of (by decide))
+  · exact tailSpec_of (tailFacts64 hp) (numOk_of (by decide))
 
 end
 

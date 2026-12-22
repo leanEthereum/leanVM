@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HdBlock
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.F192Loop
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Cuts
+public import Elf.X64.Sym.Cfg.Frame
 
 /-!
 # `fold_group`'s last two blocks, run by the symbolic executor (x86-64)
@@ -28,41 +29,22 @@ def mvOk (blk : List Directive) : Bool :=
       allRegs.all fun r ↦ r == .rax || S.reg r == some (.reg r)
   | none => false
 
-/-- The epilogue's start: region 0 the frame's top, `locals N` above RSP, read-only. -/
-def epS (N : Nat) : SState :=
-  (initRo [0] [8 * (pushed N).length + 8]).withAlias (.reg .rsp) 0 (-(locals N : Int))
+/-- The epilogue's start: region 0 the frame from RSP, `frameBytes N + 8` bytes (the return
+address last), read-only; RSP its base. -/
+def epS (N : Nat) : SState := initRo [0] [frameBytes N + 8] [(.rsp, .ptr 0 0)]
 
-/-- The forms RSP plus `c` may take. -/
-def rspCands (c : Nat) : List Sym :=
-  [mkAdd64 (.reg .rsp) (.lit c), .bin .add .W64 (.reg .rsp) (.lit c),
-    .bin .add .W64 (.lit c) (.reg .rsp)]
-
-/-- **The check of the epilogue**: it returns to the frame's word at `8 np`, writes nothing, RSP
-`frameBytes N + 8` higher, pushed register `i` the word at `8 (np - 1 - i)`, the others kept. -/
+/-- **The check of the epilogue**: it returns to the frame's word at `frameBytes N`, writes
+nothing, RSP `frameBytes N + 8` up the frame, pushed register `i` the word at
+`locals N + 8 (np - 1 - i)`, the others kept. -/
 def epOk (blk : List Directive) (N : Nat) : Bool :=
   match exec blk (epS N) with
   | some (S, x) =>
-    x == .ret (.load 0 (8 * (pushed N).length) 8) && S.mem.isEmpty &&
-    (match S.reg .rsp with
-      | some v => decide (v ∈ rspCands (frameBytes N + 8))
-      | none => false) &&
+    x == .ret (.load 0 (frameBytes N) 8) && S.mem.isEmpty &&
+    S.reg .rsp == some (.ptr 0 ((frameBytes N + 8 : Nat) : Int)) &&
     (List.range (pushed N).length).all (fun i ↦ S.reg ((pushed N).getD i .rax) ==
-      some (.load 0 (8 * ((pushed N).length - 1 - i)) 8)) &&
-    allRegs.all fun r ↦ r == .rsp || decide (r ∈ pushed N) || S.reg r == some (.reg r)
+      some (.load 0 (locals N + 8 * ((pushed N).length - 1 - i)) 8)) &&
+    allRegs.all fun r ↦ r == .rsp || (pushed N).any (· == r) || S.reg r == some (.reg r)
   | none => false
-
-end
-
-public section
-
-theorem eval_rspCands [Kraken.Labels] {env : Env} {c : Nat} {v : Sym} (h : v ∈ rspCands c) :
-    v.eval env = env.regs .rsp + BitVec.ofNat 64 c := by
-  simp only [rspCands, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl
-  · rw [eval_mkAdd64]
-    rfl
-  · rfl
-  · exact BitVec.add_comm _ _
 
 end
 
@@ -97,16 +79,15 @@ theorem mv_block {blk : List Directive} {off : Nat} (hk : blk.IsInfixAt Host.pro
       · exact absurd (Reg64.eq_of_beq h) h1
       · exact hm'.regs r _ h
 
-/-- **The epilogue**, checked by `epOk`: it returns to the word at `RSP + locals + 8 np`, the
+/-- **The epilogue**, checked by `epOk`: it returns to the word at `RSP + frameBytes N`, the
 pushed registers the words below it. -/
 theorem ep_block {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.prog off)
     (hok : epOk blk N = true) (st : MachineState) (hpc : st.pc = Host.addrOf off)
-    (hnw : NoWrap (reg st.data .rsp + BitVec.ofNat 64 (locals N)) (8 * (pushed N).length + 8))
-    (hmap : Mapped st.data.dmem (reg st.data .rsp + BitVec.ofNat 64 (locals N))
-      (8 * (pushed N).length + 8)) :
+    (hnw : NoWrap (reg st.data .rsp) (frameBytes N + 8))
+    (hmap : Mapped st.data.dmem (reg st.data .rsp) (frameBytes N + 8)) :
     Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Int64.ofBitVec (BitVec.ofNat 64 (ProverAsm.Runtime.wordOf st.data.dmem
-        (reg st.data .rsp + BitVec.ofNat 64 (locals N + 8 * (pushed N).length)) 8)) ∧
+        (reg st.data .rsp + BitVec.ofNat 64 (frameBytes N)) 8)) ∧
       reg st'.data .rsp = reg st.data .rsp + BitVec.ofNat 64 (frameBytes N + 8) ∧
       (∀ i < (pushed N).length, reg st'.data ((pushed N).getD i .rax) =
         BitVec.ofNat 64 (ProverAsm.Runtime.wordOf st.data.dmem (reg st.data .rsp +
@@ -122,9 +103,9 @@ theorem ep_block {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.p
     obtain ⟨⟨⟨⟨hx, hm0⟩, hsp⟩, hpu⟩, hr⟩ := hok
     subst hx
     set m := st.data
-    set T := reg m .rsp + BitVec.ofNat 64 (locals N) with hT
-    let env : Env := { Env.ofMachine m [(T, 8 * (pushed N).length + 8)] with roRegions := [0] }
-    have hb0 : env.base 0 = T := rfl
+    let env : Env :=
+      { Env.ofMachine m [(reg m .rsp, frameBytes N + 8)] with roRegions := [0] }
+    have hreg0 : env.regions[0]? = some (reg m .rsp, frameBytes N + 8) := rfl
     have hwf : env.WFRo := by
       refine Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ ?_
       intro r r' b b' l l' hro _ h1 _
@@ -133,34 +114,26 @@ theorem ep_block {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.p
         List.not_mem_nil, or_false] at hro this
       omega
     have hm : Match env (epS N) m := by
-      have hm0 : Match env (initRo [0] [8 * (pushed N).length + 8]) m :=
-        match_ofMachine_ro ⟨rfl, trivial⟩ trivial trivial trivial trivial
-      refine hm0.withAlias ?_
-      rw [hb0, hT]
-      show reg m .rsp = _
-      rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, BitVec.add_assoc (reg m .rsp),
-        BitVec.add_right_neg, BitVec.add_zero]
+      refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+      show reg m .rsp = (Sym.ptr 0 ((0 : Nat) : Int)).eval env
+      rw [eval_ptr hreg0, BitVec.add_zero]
     -- A load of the region is the word of memory there.
     have hld : ∀ o, (Sym.load 0 o 8).eval env = BitVec.ofNat 64 (ProverAsm.Runtime.wordOf m.dmem
-        (reg m .rsp + BitVec.ofNat 64 (locals N + o)) 8) := fun o ↦ by
+        (reg m .rsp + BitVec.ofNat 64 o) 8) := fun o ↦ by
       show env.load 0 o 8 = _
-      rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb0, hT, BitVec.add_assoc, ← BitVec.ofNat_add]
+      rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
       rfl
     refine ProverX64V3Clmul.Pool.exec_at_ro hk hres hwf (fun l hl ↦ by cases hl) hpc hm
       fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun i hi ↦ ?_, fun r h1 h2 ↦ ?_,
         Match.dmem_eq_ro hm' hwf hm0, hm'.df⟩
     · simp only [PcOk] at hpc'
       rw [hpc', hld]
-    · cases hs : S.reg .rsp with
-      | none => rw [hs] at hsp; cases hsp
-      | some v =>
-        rw [hs] at hsp
-        rw [NativeRustcX64.reg, hm'.regs _ _ hs, eval_rspCands (of_decide_eq_true hsp)]
-        rfl
+    · rw [NativeRustcX64.reg, hm'.regs _ _ hsp, eval_ptr hreg0]
     · rw [NativeRustcX64.reg, hm'.regs _ _ (hpu i hi), hld]
     · rcases hr r (mem_allRegs r) with (h | h) | h
       · exact absurd (Reg64.eq_of_beq h) h1
-      · exact absurd (of_decide_eq_true h) h2
+      · obtain ⟨x, hx, hxr⟩ := List.any_eq_true.mp h
+        exact absurd (Reg64.eq_of_beq hxr ▸ hx) h2
       · exact hm'.regs r _ h
 
 end
