@@ -138,15 +138,18 @@ theorem coordBal_offsetCoord_coordOf (base : Nat) (f : Form) (hf : Layout.Shaped
     simp only [List.cons.injEq]
     exact ⟨hF t (by simp), hF t₂ (by simp), List.map_congr_left fun x hx ↦ hF x (by simp [hx])⟩
 
-/-- **A table's bus block of `layout_of`** (`blockOf`) is the bus model's (`tableBlock`). -/
+/-- **A table's bus block of `layout_of`** (`blockOf`) is the bus model's (`tableBlock`), each
+form's terms in key order. -/
 theorem blockOf_bal {heights rows : List Nat} {b : BusBlock}
     (hb : b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++
       (busBlocks heights rows).2.2) :
     blockBal (Layout.blockOf b) = Bus.Balance.tableBlock b := by
   simp only [blockBal, Layout.blockOf, Bus.Balance.tableBlock, List.map_map,
     Bus.Balance.Block.mk.injEq, true_and]
-  exact List.map_congr_left fun f hf ↦
-    coordBal_offsetCoord_coordOf _ f (Layout.busBlocks_shaped heights rows b hb f hf)
+  refine List.map_congr_left fun f hf ↦ ?_
+  have hs := Layout.busBlocks_shaped heights rows b hb f hf
+  exact coordBal_offsetCoord_coordOf _ _
+    fun t ht ↦ hs t ((Layout.Verifier.FormRs.ofForm_perm f).mem_iff.1 ht)
 
 /-! ## `block_owners` -/
 
@@ -369,13 +372,18 @@ def busFormEval (f : BusForm) (col : Nat → E) : E :=
     sumE (f.prods.map fun (i, j, k) ↦ k * col i * col j)
 
 /-- **Lane A's relation between the verifier's bus result and the Rust's bus proof**: the same
-claims and point, and each of the Rust's forms (`forms[tree][table]`) means the verifier's form of
-its table and tree (`forms[table][tree]`). -/
+claims and point; each of the Rust's forms (`forms[tree][table]`) means the verifier's form of
+its table and tree (`forms[table][tree]`); and each has a coefficient a column of its table and
+products of its table's columns (`BusForm::new(width)`, `accumulate_form`). -/
 def busRelA (a : BusResult) (b : BusProof) : Prop :=
   b.claims = a.claims.map ColumnClaim.ofSpec ∧ b.point = a.point ∧
-    ∀ s < nTrees, ∀ t < tables.length, ∀ col : Nat → E,
+    (∀ s < nTrees, ∀ t < tables.length, ∀ col : Nat → E,
       busFormEval ((b.forms.getD s []).getD t default) col =
-        ((a.forms.getD t []).getD s {}).evaluate col
+        ((a.forms.getD t []).getD s {}).evaluate col) ∧
+    ∀ s < nTrees, ∀ t < tables.length,
+      ((b.forms.getD s []).getD t default).coeffs.length = (tables.getD t default).width ∧
+        ∀ p ∈ ((b.forms.getD s []).getD t default).prods,
+          p.1 < (tables.getD t default).width ∧ p.2.1 < (tables.getD t default).width
 
 /-- `Stages.busClaims` of `busRelA`. -/
 theorem busClaims_busRelA (a : BusResult) (b : BusProof) (h : busRelA a b) :

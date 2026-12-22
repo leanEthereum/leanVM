@@ -1,47 +1,115 @@
 module
 
 public import ProverAsm.Model.OrchA.Layout
+public import ProverAsm.Model.Merkle.Ood.Commit
+public import ProverAsm.Model.Merkle.Ood.Sample
 
 /-!
-# The commitment's contracts
+# The commitment's contracts, from `commit_keeping`'s and `ood_sample`'s models
 
 The orchestration's contracts on `pcs::commit`'s callees (`Stages.whirCommit`, `oodSample`): the
 committed matrix is the specification's word of the witness's stack (`stackWordFast`), and the
 out-of-domain sample `oodFast`.
 
-The Rust's stack `q` is the specification's stack cut at the placed columns' lanes
-(`witness::alloc_stack`: `StackShape::committed_len` words, `2^mu` in the specification), the
-rest of which is zero (`StackPrefix`). Lane A's models of the two callees are still to come
-(`whir::commit`: the NTT drivers' encode and the Merkle builder; `pcs::ood::ood_sample`), so their
-statements are hypotheses here (`CommitSpec`, `OodSpec`), each at a stack the size the
-specification gives it (`stack_size`), as is the witness build's (`StackPrefix` of `w.q`).
+The glue: the Rust's stack `q` is `n_lanes ≤ 64` whole lane blocks of the specification's stack,
+which is zero past them (`StackCut`, `witness::alloc_stack`'s `committed_len`).
+`Callees.whirCommit` is `whirCommitA`, the rows `commit_keeping` hashes (`Merkle.encodeBuf`, each
+behind `64 - row_words` zero words, `Merkle.stackWord_eq`); `Callees.oodSample` is `oodSampleA`,
+the OOD model (`Merkle.oodSample_eq`) with `mle_eval_par`'s meaning `MleSpec`.
 -/
 
 namespace ProverAsm.Model.OrchA
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Protocol.Verifier
-open LeanVM.Extraction ProverAsm.Model.Orch
+open LeanVM.Extraction LeanVM.Protocol.Compile ProverAsm.Model.Orch
 
 @[expose] public section
 
 variable {T : Types}
 
-/-- **The Rust's stack `q` is the specification's `stack` cut**: its words are the first of
-`stack`'s, and `stack` is zero past them. -/
-def StackPrefix (q stack : Array K) : Prop :=
-  q.size ≤ stack.size ∧ q = stack.extract 0 q.size ∧ ∀ i, q.size ≤ i → stack.getD i 0 = 0
+/-- **The Rust's stack `q` cuts the specification's `stack` of `2^μ` words**: `n ≤ 64` whole lane
+blocks of `2^(μ-6)` words, `stack` agreeing with `q` (zero past it). -/
+def StackCut (q stack : Array K) (μ : Nat) : Prop :=
+  ∃ n ≤ 64, q.size = n * 2 ^ (μ - 6) ∧ ∀ i, stack.getD i 0 = q.getD i 0
 
-/-- **`whir::commit`'s word** (`Callees.whirCommit`): on a cut of a stack of `2^μ` words, the
-specification's word of the stack (the NTT drivers' and the Merkle commit's models prove it). -/
-def CommitSpec (C : Callees T) : Prop :=
-  ∀ μ ρ (q stack : Array K), StackPrefix q stack → stack.size = 2 ^ μ →
-    C.whirCommit q μ ρ = stackWordFast μ ρ stack
+/-! ## The commitment -/
 
-/-- **`pcs::ood::ood_sample`** (`Callees.oodSample`): on a cut of a stack of `2^μ` words,
-`oodFast`'s sample of the stack, as a claim on the whole stack (the OOD model proves it). -/
-def OodSpec (C : Callees T) : Prop :=
-  ∀ μ (q stack : Array K), StackPrefix q stack → stack.size = 2 ^ μ →
-    C.oodSample q μ = (oodFast μ stack).map fun ood ↦ ⟨0, ood.1, ood.2⟩
+/-- **`whir::commit`'s matrix** (`Callees.whirCommit`) at the stack's log-size `μ` and the rate
+`ρ`: row `p` of the codeword `commit_keeping` encodes, behind `64 - row_words` zero words, as its
+builder hashes it; no row past the codeword's `2^(μ-6+ρ)`. -/
+def whirCommitA (q : Array K) (μ ρ : Nat) : Word := fun p ↦
+  let nLanes := q.size >>> (μ - 6)
+  let rowWords := Merkle.rowWordsOf nLanes
+  if p < 2 ^ (μ - 6 + ρ) then
+    List.replicate (64 - rowWords) 0 ++ (List.range rowWords).map fun lane ↦
+      Merkle.encodeBuf (Ntt.AdditiveNtt.standard (μ - 6 + ρ)) q nLanes rowWords (μ - 6) ρ p lane
+  else List.replicate 64 0
+
+theorem size_ntt (tws : Array (Array K)) (κ R : Nat) (msg : Array K) :
+    (ntt tws κ R msg).size = 2 ^ (κ + R) := by
+  unfold ntt
+  suffices ∀ i (a : Array K), a.size = 2 ^ (κ + R) → (ntt.go tws κ R i a).size = 2 ^ (κ + R) from
+    this κ _ (by simp)
+  intro i
+  induction i with
+  | zero => intro a h; exact h
+  | succ i ih =>
+    intro a _
+    rw [ntt.go]
+    exact ih _ (by simp [nttStage, nttStage.nttStageAt])
+
+/-- Past the codeword, the specification's word is zero. -/
+theorem stackWordFast_out (μ R : Nat) (stack : Array K) {p : Nat} (hp : 2 ^ (μ - 6 + R) ≤ p) :
+    stackWordFast μ R stack p = List.replicate 64 0 := by
+  show ((List.range 64).map fun u ↦ ((stackCodes μ R stack).getD u #[]).getD p 0).reverse = _
+  have : ∀ u ∈ List.range 64, ((stackCodes μ R stack).getD u #[]).getD p 0 = 0 := by
+    intro u hu
+    rw [Merkle.getD_stackCodes μ R stack (List.mem_range.1 hu), Array.getD_eq_getD_getElem?,
+      Array.getElem?_eq_none (by rw [size_ntt]; omega)]
+    rfl
+  rw [List.map_congr_left this]
+  simp
+
+/-- **The commitment's word** (`Stages.whirCommit`): `commit_keeping`'s rows are the
+specification's word of the stack, on a stack of `2^μ` words, `μ - 6 + ρ ≤ 63`. -/
+theorem whirCommitA_eq {q stack : Array K} {μ : Nat} (ρ : Nat) (hcut : StackCut q stack μ)
+    (hN : μ - 6 + ρ ≤ 63) : whirCommitA q μ ρ = stackWordFast μ ρ stack := by
+  obtain ⟨n, hn, hsize, hpre⟩ := hcut
+  have hlanes : q.size >>> (μ - 6) = n := by
+    rw [Nat.shiftRight_eq_div_pow, hsize, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
+  obtain ⟨h1, h2⟩ := Merkle.rowWordsOf_bounds hn
+  funext p
+  unfold whirCommitA
+  dsimp only
+  rw [hlanes]
+  split
+  · rename_i hp
+    exact (Merkle.stackWord_eq hsize hpre hN h1 h2 hp).symm
+  · rename_i hp
+    exact (stackWordFast_out μ ρ stack (by omega)).symm
+
+/-! ## The out-of-domain sample -/
+
+/-- **`mle_eval_par`'s meaning**: a stack's multilinear at `z`, the stack zero-padded to
+`2^|z|` words. -/
+def MleSpec (mle : Array K → List E → E) : Prop :=
+  ∀ q z, mle q z = mleK (Array.ofFn (n := 2 ^ z.length) fun i ↦ q.getD i 0) z
+
+/-- **`pcs::ood::ood_sample` as the orchestration calls it** (`Callees.oodSample`): the OOD model,
+its claim as the orchestration's. -/
+def oodSampleA (mle : Array K → List E → E) (q : Array K) (μ : Nat) : Script Orch.StackClaim :=
+  (Merkle.oodSample mle q μ).map fun c ↦ ⟨c.offset, c.lowPoint, c.value⟩
+
+/-- **The out-of-domain sample** (`Stages.oodSample`) on a stack of `2^μ` words. -/
+theorem oodSampleA_eq {mle : Array K → List E → E} (hmle : MleSpec mle) {q stack : Array K}
+    {μ : Nat} (hcut : StackCut q stack μ) (hsize : stack.size = 2 ^ μ) :
+    oodSampleA mle q μ = (oodFast μ stack).map fun ood ↦ ⟨0, ood.1, ood.2⟩ := by
+  obtain ⟨-, -, -, hpre⟩ := hcut
+  rw [oodSampleA, Merkle.oodSample_eq mle q stack μ hsize hpre (fun z _ ↦ hmle q z)]
+  simp only [Script.map, Script.bind_assoc]
+  rfl
+
+/-! ## The witness's stack -/
 
 private theorem size_fold {n : Nat} (f : (i : Nat) → i < n → Array K → Array K)
     (hf : ∀ i h s, (f i h s).size = s.size) (s : Array K) : (Nat.fold n f s).size = s.size := by
@@ -80,23 +148,25 @@ theorem witness_stack_size {prog : LeanIsaProgram} {input : PublicInput}
     · cases h
   · cases h
 
-/-- **The commitment** (`Stages.whirCommit`), from `whir::commit`'s statement and the witness
-build's stack. -/
-theorem whirCommit_of (C : Callees T) (hcommit : CommitSpec C) {prog : LeanIsaProgram}
-    {input : PublicInput} {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness}
-    (hW : witness? prog input t = some W) {w : Orch.Witness T} (hq : StackPrefix w.q W.stack)
-    (ρ : Nat) :
-    C.whirCommit w.q W.layout.stackLog ρ = stackWordFast W.layout.stackLog ρ W.stack :=
-  hcommit _ ρ _ _ hq (witness_stack_size hW)
+/-! ## The contracts -/
 
-/-- **The out-of-domain sample** (`Stages.oodSample`), from `ood_sample`'s statement and the
-witness build's stack. -/
-theorem oodSample_of (C : Callees T) (hood : OodSpec C) {prog : LeanIsaProgram}
-    {input : PublicInput} {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness}
-    (hW : witness? prog input t = some W) {w : Orch.Witness T} (hq : StackPrefix w.q W.stack) :
-    C.oodSample w.q W.layout.stackLog =
-      (oodFast W.layout.stackLog W.stack).map fun ood ↦ ⟨0, ood.1, ood.2⟩ :=
-  hood _ _ _ hq (witness_stack_size hW)
+/-- **The commitment's contracts** (`Stages.whirCommit`, `oodSample`): given that the
+orchestration's `whir::commit` and `ood_sample` are lane A's models (`hwhir`, `hood`, with
+`mle_eval_par`'s meaning `hmle`), that the witness build's stack cuts the witness's (`hq`, the
+witness build's model), a stack of at most `2^maxLogStack` words (`prove_execution`'s check) and a
+rate of at most `4` (`cpu::prove`'s). -/
+theorem commit_of (C : Callees T) (hwhir : C.whirCommit = whirCommitA)
+    {mle : Array K → List E → E} (hood : C.oodSample = oodSampleA mle) (hmle : MleSpec mle)
+    {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
+    {W : LeanVM.Prover.Witness} (hW : witness? prog input t = some W) {w : Orch.Witness T}
+    (hq : StackCut w.q W.stack W.layout.stackLog) (hμ : W.layout.stackLog ≤ Whir.maxLogStack)
+    {ρ : Nat} (hρ : ρ ≤ 4) :
+    C.whirCommit w.q W.layout.stackLog ρ = stackWordFast W.layout.stackLog ρ W.stack ∧
+      C.oodSample w.q W.layout.stackLog =
+        (oodFast W.layout.stackLog W.stack).map fun ood ↦ ⟨0, ood.1, ood.2⟩ := by
+  have : Whir.maxLogStack = 30 := rfl
+  rw [hwhir, hood]
+  exact ⟨whirCommitA_eq ρ hq (by omega), oodSampleA_eq hmle hq (witness_stack_size hW)⟩
 
 end
 
