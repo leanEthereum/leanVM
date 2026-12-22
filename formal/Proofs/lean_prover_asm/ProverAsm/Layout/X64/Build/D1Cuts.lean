@@ -10,9 +10,9 @@ It checks `IN_TASK` clear (else `panic_fmt`, 1296) and sets it, then reads `TOPO
 words or fewer than two threads it fills the buffer inline (363 to 525); else it publishes the job in the pool,
 wakes the workers (540 to 570), calls `drain` (271) and joins (272 to 338).
 
-Its cuts have the dispatch's regions (`rsD`, 0 to 13), from `cD` on. The wake loop's add worker `t + 1` (region
+Its cuts have the dispatch's regions (`rsD`, 0 to 19), from `cD` on. The wake loop's add worker `t + 1` (region
 14, ghost 88, `wp + 24 t + 24`, the counter RBP `24 t` ghost 89, the limit RBX `24 (T - 1)` ghost 90) and, for a
-parked started worker, its thread's parker word (region 15, ghost 91, the handle ghost 92 plus `40`). The workers'
+parked started worker, its thread's parker word (region 21, ghost 91, the handle ghost 92 plus `40`). The workers'
 array, the parker words and the `Pool` are the pool's memory, outer memory: those regions are born.
 -/
 
@@ -36,12 +36,12 @@ def cD : Cut2 where
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyD
-  born := [12]
+  born := [rPool]
   labels := labs1
   ro := roD
 
-/-- `cD` as the edge from `cT` gives it: the words of S1's regions only. Its new regions' words (the statics, the
-constant, the `Pool`) are facts at that edge. -/
+/-- `cD` as the edge from `cT` gives it: S1's words only. The statics' words and those of its new regions (the
+`Pool`, the constant) are facts at that edge. -/
 def cDb : Cut2 := { cD with words := inW ++ w1 ++ wJ ++ wTask }
 
 /-! ## The publication -/
@@ -57,11 +57,11 @@ lock's "was panicking", `0`) and `120(%rsp)` (the lock's address, the `Pool` plu
 counters zeroed, the dispatch lock taken (`1`) and not poisoned, the panic lock free and not poisoned, no payload,
 the workers. -/
 def wPub : List Write :=
-  [⟨0, 88, 4, .lit 0⟩, ⟨0, 128, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨12, 128, 8, .lit 0⟩, ⟨12, 256, 8, .lit 0⟩,
-    ⟨12, 384, 8, .lit 0⟩,
-    ⟨12, 512, 8, .ptr 0 328⟩, ⟨12, 520, 8, .label gPowersVt⟩, ⟨12, 528, 8, tasksS⟩, ⟨12, 536, 4, .lit 1⟩,
-    ⟨12, 540, 1, .lit 0⟩, ⟨12, 544, 4, .lit 0⟩, ⟨12, 548, 1, .lit 0⟩, ⟨12, 552, 8, .lit 0⟩, ⟨12, 576, 8, .var 86⟩,
-    ⟨12, 584, 8, nThreads⟩]
+  [⟨0, 88, 4, .lit 0⟩, ⟨0, 128, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨rPool, 128, 8, .lit 0⟩, ⟨rPool, 256, 8, .lit 0⟩,
+    ⟨rPool, 384, 8, .lit 0⟩,
+    ⟨rPool, 512, 8, .ptr 0 328⟩, ⟨rPool, 520, 8, .label gPowersVt⟩, ⟨rPool, 528, 8, tasksS⟩, ⟨rPool, 536, 4, .lit 1⟩,
+    ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩, ⟨rPool, 548, 1, .lit 0⟩, ⟨rPool, 552, 8, .lit 0⟩, ⟨rPool, 576, 8, .var 86⟩,
+    ⟨rPool, 584, 8, nThreads⟩]
 
 /-! ## The wake loop -/
 
@@ -71,9 +71,9 @@ def regsW : List (Reg64 × Sym) :=
     (.r15, .var 22)]
 
 /-- Worker `t + 1` at the counter. -/
-def aliasW : List (Sym × Nat × Int) := aliasD ++ [(.bin .add .W64 (.var 86) (.var 89), 14, -24)]
+def aliasW : List (Sym × Nat × Int) := aliasD ++ [(.bin .add .W64 (.var 86) (.var 89), 20, -24)]
 
-/-- **The wake loop's head** (`.LBB325_81`, 551): worker `t + 1` (region 14). -/
+/-- **The wake loop's head** (`.LBB325_81`, 551): worker `t + 1` (region 20). -/
 def cWH : Cut2 where
   i := 551
   rs := rsD ++ [(88, 24)]
@@ -82,22 +82,22 @@ def cWH : Cut2 where
   bounds := boundsD
   aliases := aliasW
   dirty := dirtyD
-  born := [12, 14]
+  born := [rPool, 20]
   labels := labs1
-  ro := roD ++ [14]
+  ro := roD ++ [20]
 
-/-- **A parked started worker** (559): RSI its thread's handle (ghost 92), its parker word (region 15). -/
+/-- **A parked started worker** (559): RSI its thread's handle (ghost 92), its parker word (region 21). -/
 def cWP : Cut2 where
   i := 559
   rs := rsD ++ [(88, 24), (91, 4)]
   regs := regsW ++ [(.rsi, .var 92)]
   words := wFr ++ wStatics ++ wPub
   bounds := boundsD
-  aliases := aliasW ++ [(.var 92, 15, -40)]
+  aliases := aliasW ++ [(.var 92, 21, -40)]
   dirty := dirtyD
-  born := [12, 14, 15]
+  born := [rPool, 20, 21]
   labels := labs1
-  ro := roD ++ [14]
+  ro := roD ++ [20]
 
 /-- **After the futex wake** (570). -/
 def cWF : Cut2 where
@@ -108,7 +108,7 @@ def cWF : Cut2 where
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyD
-  born := [12]
+  born := [rPool]
   labels := labs1
   ro := roD
 
@@ -123,7 +123,7 @@ def cS : Cut2 where
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyD
-  born := [12]
+  born := [rPool]
   labels := labs1
   ro := roD
   ret := 272
@@ -131,10 +131,10 @@ def cS : Cut2 where
 /-- The `Pool` at `drain`'s return (`JoinAt`): `entry` and `exited` `0`, the dispatch lock taken, the panic lock
 free, no payload; `drain` writes only below `entry`. -/
 def wJoin : List Write :=
-  [⟨0, 88, 4, .lit 0⟩, ⟨0, 128, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨12, 256, 8, .lit 0⟩, ⟨12, 384, 8, .lit 0⟩,
-    ⟨12, 536, 4, .lit 1⟩,
-    ⟨12, 540, 1, .lit 0⟩, ⟨12, 544, 4, .lit 0⟩, ⟨12, 548, 1, .lit 0⟩, ⟨12, 552, 8, .lit 0⟩, ⟨12, 576, 8, .var 86⟩,
-    ⟨12, 584, 8, nThreads⟩]
+  [⟨0, 88, 4, .lit 0⟩, ⟨0, 128, 8, .bin .add .W64 (.var 83) (.lit 536)⟩, ⟨rPool, 256, 8, .lit 0⟩, ⟨rPool, 384, 8, .lit 0⟩,
+    ⟨rPool, 536, 4, .lit 1⟩,
+    ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩, ⟨rPool, 548, 1, .lit 0⟩, ⟨rPool, 552, 8, .lit 0⟩, ⟨rPool, 576, 8, .var 86⟩,
+    ⟨rPool, 584, 8, nThreads⟩]
 
 /-- **After `drain`** (272): the join. -/
 def cJ : Cut2 where
@@ -145,7 +145,7 @@ def cJ : Cut2 where
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyD
-  born := [12]
+  born := [rPool]
   labels := labs1
   ro := roD
 

@@ -13,8 +13,8 @@ loop, 607 to 618) and the `27` input words' (`malloc` of 648 bytes at 621, then 
 823). A failed `malloc` ends at `handle_error`. The segment's second part, from `c829`, places the stacked
 columns.
 
-Every cut has the dispatch's regions (`rsD`, 0 to 13); the output words' 864 bytes (region 14, ghost 98) from
-`c578` on, the input words' 648 (region 15, ghost 99) from `c622` on, both born. Ghosts from 93: `steps` (the
+Every cut has the dispatch's regions (`rsD`, 0 to 19); the output words' 864 bytes (region 20, ghost 98) from
+`c578` on, the input words' 648 (region 21, ghost 99) from `c622` on, both born. Ghosts from 93: `steps` (the
 `Layout`'s word at `104(%rsp)`, masked by `63`, 93), `q`'s length and buffer (94, 95), `2^steps` (96), a block's
 size `8 · 2^steps` (97), `log2` of the memory's length (100), the output blocks (101 to 136), the input blocks
 (137 to 163). `σOf` reads an edge's ghosts off its leaf.
@@ -44,7 +44,7 @@ def σOfX (ex : List Nat) (B : Cut2) (S : SState) : List (Nat × Sym) :=
       | _ => none
     | none => []
   let fromW := B.words.filterMap fun w => match w.v with
-    | .var j => if 93 ≤ j ∧ j ∉ ex ∧ w.r < 14 ∧ w.n = 8 then
+    | .var j => if 93 ≤ j ∧ j ∉ ex ∧ w.r < 20 ∧ w.n = 8 then
         match findWrite w.r w.off (S.mem ++ S.known) with
         | some (v, 0) => if v == .var j then none else some (j, v)
         | _ => none
@@ -86,22 +86,22 @@ def wS2 (steps q : Bool) : List Write :=
 
 /-- The output words' first `k` `Vec`s (`2^steps`, block `101 + j`, `2^steps`). -/
 def wOut (k : Nat) : List Write :=
-  (List.range k).flatMap fun j => [⟨14, 24 * j, 8, .var 96⟩, ⟨14, 24 * j + 8, 8, .var (101 + j)⟩,
-    ⟨14, 24 * j + 16, 8, .var 96⟩]
+  (List.range k).flatMap fun j => [⟨20, 24 * j, 8, .var 96⟩, ⟨20, 24 * j + 8, 8, .var (101 + j)⟩,
+    ⟨20, 24 * j + 16, 8, .var 96⟩]
 
 /-- The input words' first `k` `Vec`s. -/
 def wIn (k : Nat) : List Write :=
-  (List.range k).flatMap fun j => [⟨15, 24 * j, 8, .var 96⟩, ⟨15, 24 * j + 8, 8, .var (137 + j)⟩,
-    ⟨15, 24 * j + 16, 8, .var 96⟩]
+  (List.range k).flatMap fun j => [⟨21, 24 * j, 8, .var 96⟩, ⟨21, 24 * j + 8, 8, .var (137 + j)⟩,
+    ⟨21, 24 * j + 16, 8, .var 96⟩]
 
 /-- The regions: the dispatch's, the output words' (14), the input words' (15). -/
 def rsS2 (o i : Bool) : List (Nat × Nat) := rsD ++ (if o then [(98, 864)] else []) ++ (if i then [(99, 648)] else [])
 
 /-- The dirty ranges: S1's, the `Pool`, `IN_TASK`, the new blocks whole. -/
 def dirtyS2 (o i : Bool) : List (Nat × Nat × Nat) :=
-  dirtyD ++ (if o then [(14, 0, 864)] else []) ++ (if i then [(15, 0, 648)] else [])
+  dirtyD ++ (if o then [(20, 0, 864)] else []) ++ (if i then [(21, 0, 648)] else [])
 
-/-- A cut of the allocations: its directive, registers, words, whether it has region 14 and 15, its `ret`. -/
+/-- A cut of the allocations: its directive, registers, words, whether it has region 20 and 21, its `ret`. -/
 def cutS2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (o j : Bool) (ret : Nat) : Cut2 where
   i := i
   rs := rsS2 o j
@@ -110,7 +110,7 @@ def cutS2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (o j : Boo
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyS2 o j
-  born := [12] ++ (if o then [14] else []) ++ (if j then [15] else [])
+  born := [rPool] ++ (if o then [20] else []) ++ (if j then [21] else [])
   labels := labs1
   ro := roD
   ret := ret
@@ -124,21 +124,21 @@ def c534 : Cut2 :=
 /-- **`q` allocated** (`.LBB325_86`, 574): `malloc` of the output words' 864 bytes next. -/
 def c574 : Cut2 := cutS2 574 [(.r14, .ptr 1 0)] (wS2 false true) false false 578
 
-/-- **After the output words' `malloc`** (578): RAX region 14. -/
-def c578 : Cut2 := cutS2 578 [(.rax, .ptr 14 0), (.r14, .ptr 1 0)] (wS2 false true) true false 0
+/-- **After the output words' `malloc`** (578): RAX region 20. -/
+def c578 : Cut2 := cutS2 578 [(.rax, .ptr 20 0), (.r14, .ptr 1 0)] (wS2 false true) true false 0
 
 /-- The allocation loops' registers: R12 the output words, R13 `2^steps`, R15 the blocks' size. -/
-def regsL : List (Reg64 × Sym) := [(.r12, .ptr 14 0), (.r13, .var 96), (.r15, .var 97)]
+def regsL : List (Reg64 × Sym) := [(.r12, .ptr 20 0), (.r13, .var 96), (.r15, .var 97)]
 
 /-- **The output loop's head** (`.LBB325_91`, 607) at block `k`: RBX `k`, R14 the `Vec`'s capacity word's next,
 RBP `log2` of the memory's length. -/
 def cL (k : Nat) : Cut2 :=
-  cutS2 607 (regsL ++ [(.rbx, .lit k), (.r14, .ptr 14 (24 * k + 16)), (.rbp, .var 100)]) (wS2 true true ++ wOut k)
+  cutS2 607 (regsL ++ [(.rbx, .lit k), (.r14, .ptr 20 (24 * k + 16)), (.rbp, .var 100)]) (wS2 true true ++ wOut k)
     true false 610
 
 /-- **After block `k`'s `malloc`** (610): RAX the block (ghost `101 + k`). -/
 def cR (k : Nat) : Cut2 :=
-  cutS2 610 (regsL ++ [(.rax, .var (101 + k)), (.rbx, .lit k), (.r14, .ptr 14 (24 * k + 16)), (.rbp, .var 100)])
+  cutS2 610 (regsL ++ [(.rax, .var (101 + k)), (.rbx, .lit k), (.r14, .ptr 20 (24 * k + 16)), (.rbp, .var 100)])
     (wS2 true true ++ wOut k) true false 622
 
 /-- The allocations' words from the input words' `malloc` on: `log2` of the memory's length at `2144(%rsp)`, all
@@ -146,10 +146,10 @@ def cR (k : Nat) : Cut2 :=
 def wS2I : List Write := wS2 true true ++ [⟨0, 2152, 8, .var 100⟩] ++ wOut 36
 
 /-- The words from the input blocks on: the output words at `72(%rsp)` and the input words at `896(%rsp)`. -/
-def wS2U : List Write := wS2I ++ [⟨0, 80, 8, .ptr 14 0⟩, ⟨0, 904, 8, .ptr 15 0⟩]
+def wS2U : List Write := wS2I ++ [⟨0, 80, 8, .ptr 20 0⟩, ⟨0, 904, 8, .ptr 21 0⟩]
 
-/-- **After the input words' `malloc`** (622): RAX region 15. -/
-def c622 : Cut2 := cutS2 622 (regsL ++ [(.rax, .ptr 15 0)]) wS2I true true 640
+/-- **After the input words' `malloc`** (622): RAX region 21. -/
+def c622 : Cut2 := cutS2 622 (regsL ++ [(.rax, .ptr 21 0)]) wS2I true true 640
 
 /-- The unrolled input blocks' `malloc`s' return directives. -/
 def retsU : List Nat :=
@@ -158,11 +158,11 @@ def retsU : List Nat :=
 
 /-- **After input block `j`'s `malloc`**: RAX the block (ghost `137 + j`), RBX the input words. -/
 def cU (j : Nat) : Cut2 :=
-  cutS2 (retsU.getD j 0) (regsL ++ [(.rax, .var (137 + j)), (.rbx, .ptr 15 0)])
+  cutS2 (retsU.getD j 0) (regsL ++ [(.rax, .var (137 + j)), (.rbx, .ptr 21 0)])
     (wS2U ++ wIn j) true true (retsU.getD (j + 1) 0)
 
-/-- **The allocations' end** (829): every `Vec` of the output and input words. -/
-def c829 : Cut2 := cutS2 829 [] (wS2U ++ wIn 27) true true 0
+/-- **The allocations' end** (829): every `Vec` of the output and input words, RBX the input words, R13 `2^steps`. -/
+def c829 : Cut2 := cutS2 829 [(.rbx, .ptr 21 0), (.r13, .var 96)] (wS2U ++ wIn 27) true true 0
 
 /-- The allocations' cuts' directives. -/
 def cutsS2 : List Nat := [534, 574, 578, 607, 610, 622, 829] ++ retsU ++ stopSites

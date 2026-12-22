@@ -17,7 +17,7 @@ With fewer than `4097` words or fewer than two threads the dispatch runs `g_powe
   501, `c501`), four words a turn.
 
 `g_powers`' buffer has a runtime length `8 n`, so it is no region: the words a fill's turn writes are (the
-`CfgSlice` technique), region 14 at RDX or R9, born each turn (the buffer is a heap block, outer memory). Ghosts
+`CfgSlice` technique), region 20 at RDX or R9, born each turn (the buffer is a heap block, outer memory). Ghosts
 from 93: the task `t` (93), the `div`'s quotient and remainder (94, 95), the seed (96), the square (97), the
 exponent's halves (98, 99), the chunk's pointer and length (100, 101), the turn's words (103), the remainder's
 count (104), the fill's `8 len - 8` (105), the chunk's end (106).
@@ -55,7 +55,7 @@ def c377 : Cut2 where
   bounds := boundsD
   aliases := aliasD
   dirty := dirtyD
-  born := [12]
+  born := [18]
   labels := labs1
   ro := roD
 
@@ -80,27 +80,27 @@ def c444 : Cut2 :=
 def c466 : Cut2 :=
   { c377 with i := 466, regs := regsI ++ [(.rax, .var 96), (.rdx, .var 100), (.rcx, .var 101)] }
 
-/-- The fill's regions: the dispatch's, and the turn's words (region 14, ghost 103), born. -/
+/-- The fill's regions: the dispatch's, and the turn's words (region 20, ghost 103), born. -/
 def rsF (n : Nat) : List (Nat × Nat) := rsD ++ [(103, n)]
 
-/-- **The fill's remainder loop** (`.LBB325_71`, 479): R9 the turn's word (region 14), R11 the words left times
+/-- **The fill's remainder loop** (`.LBB325_71`, 479): R9 the turn's word (region 20), R11 the words left times
 `8` (ghost 104), R10 `8 len - 8` (ghost 105); R14 is scratch. -/
 def c479 : Cut2 :=
   { c377 with
     i := 479
     rs := rsF 8
     regs := (regsI.filter fun q => q.1 != .r14) ++
-      [(.rax, .var 96), (.rdx, .var 100), (.rcx, .var 101), (.r9, .ptr 14 0), (.r11, .var 104), (.r10, .var 105)]
-    born := [12, 14] }
+      [(.rax, .var 96), (.rdx, .var 100), (.rcx, .var 101), (.r9, .ptr 20 0), (.r11, .var 104), (.r10, .var 105)]
+    born := [18, 20] }
 
-/-- **The fill's unrolled loop** (`.LBB325_75`, 501): R9 the turn's four words (region 14), RCX the chunk's end
+/-- **The fill's unrolled loop** (`.LBB325_75`, 501): R9 the turn's four words (region 20), RCX the chunk's end
 (ghost 106). -/
 def c501 : Cut2 :=
   { c377 with
     i := 501
     rs := rsF 32
-    regs := regsI ++ [(.rax, .var 96), (.r9, .ptr 14 0), (.rcx, .var 106)]
-    born := [12, 14] }
+    regs := regsI ++ [(.rax, .var 96), (.r9, .ptr 20 0), (.rcx, .var 106)]
+    born := [18, 20] }
 
 /-- **An edge's ghosts from its leaf `S`**: each of `B`'s ghosts from 93 on that a register or a vector register's
 lane holds, or a region's base a register points to, is the leaf's value there. -/
@@ -126,17 +126,17 @@ def cutI : Nat → Option Cut2
   | 339 => some c339 | 377 => some c377 | 436 => some c436 | 444 => some c444 | 466 => some c466
   | 479 => some c479 | 501 => some c501 | _ => none
 
-/-- A walk's writes from `A`: D1's dirty ranges, and the turn's words where `A` has them (region 14). -/
+/-- A walk's writes from `A`: D1's dirty ranges, and the turn's words where `A` has them (region 20). -/
 def limI (A : Cut2) : List (Nat × Nat × Nat) :=
-  dirtyD ++ if 14 < A.rs.length then [(14, 0, sizeAt A.toCut 14)] else []
+  dirtyD ++ if 20 < A.rs.length then [(20, 0, sizeAt A.toCut 20)] else []
 
 /-- **A leaf of a walk from `A` is an edge** to the inline path's cut at its directive, its ghosts `σOf`, the
-regions from 14 on new; `A`'s dirty ranges and the walk's writes but the turn's words (heap bytes, `g_powers`'
+regions from 20 on new; `A`'s dirty ranges and the walk's writes but the turn's words (heap bytes, `g_powers`'
 buffer) in the target's. -/
 def leafOkI (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i => match cutI i with
-    | some B => edgeOk2 (σOf B lf.S) A B 14 lf.S (limI A) &&
+    | some B => edgeOk2 (σOf B lf.S) A B 20 lf.S (limI A) &&
         (A.dirty ++ dirtyD).all (covered (σOf B lf.S) [] A B)
     | none => false
   | _ => false
