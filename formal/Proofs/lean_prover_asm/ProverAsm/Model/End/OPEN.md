@@ -15,6 +15,17 @@
 | `KeccakBuildA C w blocks W steps` | `ProverAsm/Model/End/Count.lean:119` | `cpu::build`'s Keccak data: `steps_eq`, `reduction` (`keccak::shape` of the steps), `column` (the `q_keccak` window is `Blocks::place`'s column), `qKeccak` (that window is the specification's `qkeccak` column) | lane A, OrchGlueA | `prover-fv/a-orchglue` |
 | `LayerCalleeEnds layer steps col freshR` | `ProverAsm/Model/End/Keccak.lean:80` | the words-level `prove_layer` is the layer model's `stageLayer` on the rebuilt witness; it rests on `PowerBasis::new(s)` succeeding (`prover.rs:778`) | KgkrTail | `prover-fv/b-kgkr-layer` |
 
+## The bytes and the failures
+
+`ProverAsm.Model.End.proveBytes_spec` (`ProverAsm/Model/End/Bytes.lean:153`) states what `cpu::prove`'s bytes (`proveBytes`: the model's transcript run from the seed, `GrindFailed` where a grind finds no nonce) are against the statement, case by case, as `ProverAsm.Model.Shim.ProveSpec` asks of them (the end statement's `ProveOutcome`). The executor's cases (an invalid rate, unconstrained reads, a fault with the statement's code at its `pc`) come from `ExecOrch.prove_outcome`, unconditionally on the valid input's preconditions. The bytes' cases rest on two hypotheses:
+
+| Hypothesis | Statement | Discharged by | Open |
+|---|---|---|---|
+| `hScript` | where `Exec.execute` gives `t` at a rate in `1..=4` and the model makes the transcript `S`, `LeanVM.Prover.prove` over Keccak-f[1600] in `Id` is the run of `S` from the seed | `modelProve_eq_specProve_all`'s second conclusion, with `F := keccakF1600`, `m := Id`, on its hypotheses | that the execution has a witness (`witness? prog input t = some W`) wherever the model makes a transcript; `witness?` refuses a committed size past `maxCommitted`, a failed `buildLayout`, or a trace without the public boundary, where the statement's proof is `none` |
+| `hfit` | where `Exec.execute` gives `t` and `execute_with` the run `exec`, a witness of `t` makes `exec`'s stack fit (`LayoutFits`) | lane A's `layout_of` against `buildLayout` (the `LayoutFits` row above, stated from the witness) | yes, lane A |
+
+Merging `proveBytes_spec` into the shim's `ProveSpec` (`ProverAsm/Model/Shim/Output.lean`, branch `prover-fv/b-shim`) waits on the Kraken pin: `b-shim`'s end statement (`Bridge/ProverAsm/Statement`) needs `Kraken.X64.WP`, which `b-orch`'s pin lacks, until `prover-fv/main` takes Bridge's port.
+
 ## Preconditions of a valid input
 
 These are hypotheses of `Execute.executeOnce_spec` (`ProverAsm/Model/Execute/Arms.lean:46`). They are not open work; they state what a valid call is.
