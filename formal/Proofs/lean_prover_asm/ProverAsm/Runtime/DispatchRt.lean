@@ -216,22 +216,12 @@ theorem PoolAt.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (h : PoolA
       rw [hag q (.inl ((hpm q).mp hq)) (h12 q ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
     hS (fun i hi ↦ .inr (inRange_add (by decide) hi)) h13⟩
 
-/-- **The bytes `PoolReady` reads**: the pool's memory, `TOPOLOGY`'s 20 bytes (`topoBytes`), the 12 of
-`POOL` (its word and its `Once` state), the dispatcher's `WORKER_ID` at `cell`, `GLOBAL_PANIC_COUNT`, and
-the workers' `SCRATCH` cells. The statics' padding (`DispatchStatics` takes `TOPOLOGY`'s and `POOL`'s
-whole 24 and 16 bytes) is not among them: it may be unmapped, and the runtime may then take it. -/
-def PoolReads (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches)
-    (d : DataMem) (q : BitVec 64) : Prop :=
-  PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) 12 q ∨
-    InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨
-    ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
-
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
 (`PoolReads`), and the mapped memory, to a runtime that keeps the live blocks and owns only what it
 owned or was unmapped. -/
 theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
-    (hag : ∀ q, PoolReads p wp T cell sc d q → (d.get? q).isSome → d'.get? q = d.get? q)
+    (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off d q → (d.get? q).isSome → d'.get? q = d.get? q)
     (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' := by
   obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
@@ -265,7 +255,7 @@ kept, the live blocks the same, and the runtime owning only what it owned or was
 theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_agree {rt : Runtime} {σ σ' : RtState}
     {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {m m' : MachineData}
     (hrt' : RtAt rt σ' m'.dmem) (h : PoolReady σ T p wp cell sc m.dmem) (hk : Kept m.dmem m'.dmem)
-    (hag : ∀ q, PoolReads p wp T cell sc m.dmem q → (m.dmem.get? q).isSome → m'.dmem.get? q = m.dmem.get? q)
+    (hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off m.dmem q → (m.dmem.get? q).isSome → m'.dmem.get? q = m.dmem.get? q)
     (hlive : σ'.live = σ.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) :
     DispatchRt rt σ σ' p wp cell T sc [] sc.lines m m' := by
   have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
@@ -288,11 +278,11 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ
     {lines' : Nat → BitVec 64 × Nat} {m m1 m2 : MachineData}
     (h : DispatchRt rt σ σ' p wp cell T sc f lines' m m1) (hk : Kept m1.dmem m2.dmem)
     {W : BitVec 64 → Prop} (hw : SameOutside m1.dmem m2.dmem W)
-    (hW : ∀ q, W q → ¬ σ'.own q ∧ ¬ PoolReads p wp T cell { sc with lines := lines' } m1.dmem q)
+    (hW : ∀ q, W q → ¬ σ'.own q ∧ ¬ PoolReads p wp T cell sc.tbs sc.off m1.dmem q)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
     DispatchRt rt σ σ' p wp cell T sc f lines' m m2 := by
   obtain ⟨hrt, hlive, hready, hpm, hl, hn, ho⟩ := h
-  have hag : ∀ q, PoolReads p wp T cell { sc with lines := lines' } m1.dmem q →
+  have hag : ∀ q, PoolReads p wp T cell sc.tbs sc.off m1.dmem q →
       (m1.dmem.get? q).isSome → m2.dmem.get? q = m1.dmem.get? q :=
     fun q hq _ ↦ hw q fun h ↦ (hW q h).2 hq
   have harr : ∀ q, InRange wp (workerBytes * T) q → m2.dmem.get? q = m1.dmem.get? q := fun q hq ↦ by
