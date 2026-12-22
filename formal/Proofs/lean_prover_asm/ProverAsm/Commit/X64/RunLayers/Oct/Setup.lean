@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Oct.Radix
 public import ProverAsm.Commit.X64.RunLayers.Div
+public import ProverAsm.Commit.X64.RunLayers.Loop
 public import ProverAsm.Commit.X64.RunLayers.Oct.Stop
 public meta import ProverAsm.Commit.X64.RunLayers.Oct.Cuts
 public meta import ProverAsm.Commit.X64.RunLayers.Div
@@ -583,21 +584,14 @@ theorem c163_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g 
 
 /-! ## To the loop -/
 
-/-- Row `i` of slab `s` of the block. -/
-def orow (a : OctArgs) (s i : Nat) : BitVec 64 := a.blk + BitVec.ofNat 64 (8 * ((s * a.e + i) * a.n))
-
-/-- Row `i` of slab `s` of the source's block at `p`. -/
-def osrow (a : OctArgs) (p : BitVec 64) (s i : Nat) : BitVec 64 :=
-  p + BitVec.ofNat 64 (8 * (a.start + (s * a.e + i) * a.n))
-
 /-- Group `i`'s rows: the index (`57`), the block's eight rows (`60` to `67`), the source's row `0`
 (`59`) and, with a source, its rows `1` to `7` in the frame. -/
 def GrpG (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (i : Nat) : Prop :=
-  g 57 = BitVec.ofNat 64 i ∧ (∀ s < 8, g (60 + s) = orow a s i) ∧
+  g 57 = BitVec.ofNat 64 i ∧ (∀ s < 8, g (60 + s) = a.shape.row s i) ∧
     match a.src with
     | none => g 59 = 0
-    | some (p, _) => g 59 = osrow a p 0 i ∧ ∀ s, 1 ≤ s → s < 8 →
-        wordOf d.dmem (fBase 1384 m0 + BitVec.ofNat 64 (832 + 8 * s)) 8 = (osrow a p s i).toNat
+    | some (p, _) => g 59 = a.shape.srow p 0 i ∧ ∀ s, 1 ≤ s → s < 8 →
+        wordOf d.dmem (fBase 1384 m0 + BitVec.ofNat 64 (832 + 8 * s)) 8 = (a.shape.srow p s i).toNat
 
 /-- At the loop's head from the setup: group `0` next. -/
 def P302S (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
@@ -648,16 +642,6 @@ theorem eval_plus {E : Env} (hs8 : slab8.eval E = BitVec.ofNat 64 (8 * (a.e * a.
       show 8 * (s * (a.e * a.n)) + 8 * (a.e * a.n) = 8 * ((s + 1) * (a.e * a.n)) by
         rw [Nat.add_mul, Nat.one_mul]; omega]
 
-omit [Host] in
-theorem orow_zero (a : OctArgs) (s : Nat) :
-    orow a s 0 = a.blk + BitVec.ofNat 64 (8 * (s * (a.e * a.n))) := by
-  rw [orow, Nat.add_zero, Nat.mul_assoc]
-
-omit [Host] in
-theorem osrow_zero (a : OctArgs) (p : BitVec 64) (s : Nat) :
-    osrow a p s 0 = p + BitVec.ofNat 64 (8 * a.start) + BitVec.ofNat 64 (8 * (s * (a.e * a.n))) := by
-  rw [osrow, Nat.add_zero, Nat.mul_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
-
 /-- The cuts `c182`'s walk reaches. -/
 def After182 (k S : Nat) (a : OctArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c302 (P302S S a m0) g st) ∨
@@ -681,8 +665,8 @@ theorem c182_step (h : OctPre S a m0) (hS : 1600 ≤ S) (hp : Placed code k) {g 
   have eblk : blkS.eval E = a.blk := by
     show BinOp.apply .add .W64 (g 49) (BinOp.apply .mul .W64 (g 43) (BitVec.ofNat 64 8)) = a.blk
     rw [add64, mul64, h49, h43, ← BitVec.ofNat_mul, OctArgs.blk, Nat.mul_comm]
-  have hrows : ∀ s < 8, gOf σ302 E (60 + s) = orow a s 0 := fun s hs => by
-    rw [orow_zero, ← eblk, ← eval_plus hs8]
+  have hrows : ∀ s < 8, gOf σ302 E (60 + s) = a.shape.row s 0 := fun s hs => by
+    rw [Shape.row_zero, OctArgs.shape_blk, OctArgs.shape_q, OctArgs.shape_n, ← eblk, ← eval_plus hs8]
     obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨
       s = 5 ∨ s = 6 ∨ s = 7 := by omega
     all_goals rfl
@@ -735,9 +719,9 @@ theorem c182_step (h : OctPre S a m0) (hS : 1600 ≤ S) (hp : Placed code k) {g 
     rw [hs]
     refine ⟨?_, fun s h1 h8 => ?_⟩
     · show g 46 = _
-      rw [h46, hsB, osrow, Nat.zero_mul, Nat.zero_add, Nat.zero_mul, Nat.add_zero]
+      rw [h46, hsB, Shape.srow_zero, OctArgs.shape_start, Nat.zero_mul, Nat.mul_zero, BitVec.add_zero]
     · rw [word_write hm hR4 (o := 832 + 8 * s) (by omega) (w182_src s h1 h8), eval_plus hs8,
-        show (Sym.var 46).eval E = g 46 from rfl, h46, hsB, osrow_zero]
+        show (Sym.var 46).eval E = g 46 from rfl, h46, hsB, Shape.srow_zero, OctArgs.shape_start, OctArgs.shape_q, OctArgs.shape_n]
   · obtain ⟨c0, -⟩ := hc
     have c0' : (!CmpOp.apply .eq .W64 (g 48) (BitVec.ofNat 64 0)) = false := c0
     exact .done _ (.inr (to_su h hS hA h0R h4R hb0 hG hm hpc e182_2940s (by decide) c182_2940 rfl rfl
