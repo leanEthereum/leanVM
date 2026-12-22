@@ -122,6 +122,7 @@ theorem squeeze_point_from_completeAt (fs : FnId → ℕ) (cert : FnId → V →
 
 /-- The pointer of `opening_message__L{n}_L1`'s returned run. -/
 def omRunP : ℕ → ℕ
+  | 2 => 66
   | 4 => 93
   | 8 => 142
   | 16 => 240
@@ -133,7 +134,9 @@ theorem om_ok : ∀ n, (n, 1) ∈ omDeployed → RunLeafOk (omName (n, 1)) [(1, 
     (omRunP n - 22) (omRunP n + 1) 2 13 := by
   intro n hn
   simp only [omDeployed, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, and_true] at hn
-  rcases hn with rfl | rfl | rfl | rfl
+  rcases hn with rfl | rfl | rfl | rfl | rfl
+  · exact runLeafOk_of (coreProgram_find?_nth (n := omName (2, 1)) (j := idx% «opening_message__L2_L1»)
+      (f := fn% «opening_message__L2_L1») (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
   · exact runLeafOk_of (coreProgram_find?_at (n := omName (4, 1)) (j := idx% «opening_message__L4_L1»)
       (f := Fn.«opening_message__L4_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
   · exact runLeafOk_of (coreProgram_find?_at (n := omName (8, 1)) (j := idx% «opening_message__L8_L1»)

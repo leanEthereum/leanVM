@@ -369,6 +369,14 @@ private theorem om_iff (n : ℕ) (hn : n + 1 < 64) (rd : Reader) (rets : List E)
   · rintro ⟨xs, hl, h1, h2, nn, hn, ws, hw, p, hp, hr⟩
     exact ⟨xs, hl, h1, h2, nn, hn, ws, hw, p, hp, hr.symm⟩
 
+private theorem om_holds_2 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (omName (2, 1)) args rets ↔ MeaningOpeningMessage 2 1 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_nth (n := omName (2, 1)) (j := idx% «opening_message__L2_L1»)
+    (f := fn% «opening_message__L2_L1») (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
+    first | exact om_iff 2 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
 private theorem om_holds_4 (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd (omName (4, 1)) args rets ↔ MeaningOpeningMessage 4 1 rd args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (4, 1)) (j := idx% «opening_message__L4_L1»)
@@ -408,7 +416,8 @@ def opening_message_Spec : Prop := opening_message_SpecP coreProgram
 theorem opening_message_holds : opening_message_Spec := by
   intro p hp
   simp only [omDeployed, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl
+  rcases hp with rfl | rfl | rfl | rfl | rfl
+  · exact om_holds_2
   · exact om_holds_4
   · exact om_holds_8
   · exact om_holds_16

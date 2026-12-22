@@ -23,7 +23,7 @@ import Mathlib.Tactic.Ring
 `1 + p_j` and `p_j`, folds the `2^log_len` message words pairwise at `p_0`, then each level at
 `p_j`, and returns the last value: `multilinearEval msg point`. Its expansion: `ffW j`
 per weight, `ff0` per pair of the first level (with its loads), `ffPairs` per later level
-(threaded by `ffLevels`); `ffBody L fin` is equal to the four specializations by kernel
+(threaded by `ffLevels`); `ffBody L fin` is equal to the five specializations by kernel
 evaluation.
 -/
 
@@ -462,21 +462,20 @@ theorem fold_final_msg_iff {name : FnId} {f : Fn} (L fin : ℕ)
   ⟨fold_final_msg_sound_aux L fin hfind hparams hbody hfin rd args rets,
     fold_final_msg_complete_aux L fin hfind hparams hbody hfin hend rd args rets⟩
 
-/-- The last value `fin` of `fold_final_msg__L{i + 2}`, its body `ffBody (i + 1) fin`. -/
-private def ffFin (i : ℕ) : ℕ := [22, 42, 78, 146].getD i 0
+/-- The last value `fin` of `fold_final_msg__L{i + 1}`, its body `ffBody i fin`. -/
+private def ffFin (i : ℕ) : ℕ := [10, 22, 42, 78, 146].getD i 0
 
-/-- The deployed `fold_final_msg__L{n}`, `2 ≤ n ≤ 5`, are the template. -/
+/-- The deployed `fold_final_msg__L{n}`, `1 ≤ n ≤ 5`, are the template. -/
 private theorem fold_final_msg_found :
-    coreRunB (idxs% «fold_final_msg__L» 2 6) (fun i ↦ (foldFinalMsgNames.getD i default).1)
+    coreRunB (idxs% «fold_final_msg__L» 1 6) (fun i ↦ (foldFinalMsgNames.getD i default).1)
       (shapeB [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")]
-        fun i ↦ ffBody (i + 1) (ffFin i)) = true := by
+        fun i ↦ ffBody i (ffFin i)) = true := by
   decide +kernel
 
-/-- Specialization `i` is `fold_final_msg__L{i + 2}`, and its last value ends its levels. -/
-private theorem fold_final_msg_levels : ∀ i < 4, (foldFinalMsgNames.getD i default).2 = i + 2 ∧
-    (ffLevels (i + 1) 1 (6 + 4 * (i + 1) + 5 * 2 ^ (i + 1))
-      (ffOut0 (6 + 4 * (i + 1)) (2 ^ (i + 1)))).2 = [.n (ffFin i)] ∧
-    ffEnd (i + 1) (6 + 4 * (i + 1) + 5 * 2 ^ (i + 1)) (2 ^ (i + 1)) ≤ ffFin i + 1 := by
+/-- Specialization `i` is `fold_final_msg__L{i + 1}`, and its last value ends its levels. -/
+private theorem fold_final_msg_levels : ∀ i < 5, (foldFinalMsgNames.getD i default).2 = i + 1 ∧
+    (ffLevels i 1 (6 + 4 * i + 5 * 2 ^ i) (ffOut0 (6 + 4 * i) (2 ^ i))).2 = [.n (ffFin i)] ∧
+    ffEnd i (6 + 4 * i + 5 * 2 ^ i) (2 ^ i) ≤ ffFin i + 1 := by
   decide +kernel
 
 /-- **`fold_final_msg`'s core IR is its meaning**, every specialization. -/
@@ -486,7 +485,7 @@ theorem fold_final_msg_holds : fold_final_msg_Spec := by
   obtain ⟨_, hf, hpar, hb⟩ := coreRunB_shape fold_final_msg_found hi
   obtain ⟨h2, hfin, hend⟩ := fold_final_msg_levels i hi
   rw [← List.getD_eq_getElem _ default hi, h2]
-  exact fold_final_msg_iff (i + 1) (ffFin i) hf hpar hb hfin hend rd args rets
+  exact fold_final_msg_iff i (ffFin i) hf hpar hb hfin hend rd args rets
 
 end
 end LeanVM.Guest.B1
