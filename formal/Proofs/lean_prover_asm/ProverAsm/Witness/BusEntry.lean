@@ -428,7 +428,7 @@ theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r �
 theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
   intro i hi
   obtain rfl : i = 0 := by omega
-  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij⟩
+  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
   rw [show scratchCell (scr.tbs 0) scr.off = sc by decide]
   exact ⟨⟨mapped_of (holdE 10 (by decide)) 8 (by decide), (word0E 10 (by decide) 8 (by decide)).trans (by decide)⟩,
     ⟨mapped_of (holdE 11 (by decide)) 8 (by decide), (word0E 11 (by decide) 8 (by decide)).trans (by decide)⟩,
