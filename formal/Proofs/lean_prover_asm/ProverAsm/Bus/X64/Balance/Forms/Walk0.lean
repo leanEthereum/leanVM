@@ -43,9 +43,9 @@ sym_walk wZ05 := run code jumpTargets fcuts (cZ 0 5).i (cZ 0 5).S
 theorem wS_ok : callChk [] [(.rax, 201)] cS (cM 0) 7 wS.S0 [(0, 0, 2416)] [(.rdi, .lit 432)] = true := by
   decide +kernel
 
-/-- Side 0's null test: the panic, the block. -/
+/-- Side 0's null test: the panic, the block (without the spans' words, `cB0n`). -/
 theorem wM0_ok : stopChk wM0.S0 = true ∧
-    edgeChk [(78, .var 201)] (cM 0) (cB 0) 7 wM0.S1 [] = true := by
+    edgeChk [(78, .var 201)] (cM 0) cB0n 7 wM0.S1 [] = true := by
   decide +kernel
 
 theorem wB0_ok : callChk [] [(.rax, 200)] (cB 0) (cA 0 0) 9 wB0.S0 limB [(.rdi, .lit 360), (.rsi, .lit 8)] = true := by
