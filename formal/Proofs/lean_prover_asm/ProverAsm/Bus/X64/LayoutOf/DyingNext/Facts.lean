@@ -95,12 +95,24 @@ theorem blk_apart (hpre : DyingNextPre rt S σ0 fr m0) :
   exact hpw.2.2
 
 
-/-- A byte a leaf may write: the frame's 72 bytes from 64 below the entry's RSP, the result's 24,
-the iterator's 72. -/
-def StdW (m0 : MachineData) (a : BitVec 64) : Prop :=
+/-- A byte of the frame's 72 bytes from 64 below the entry's RSP, the result's 24 or the
+iterator's 72. -/
+def Wide (m0 : MachineData) (a : BitVec 64) : Prop :=
   ((rspOf m0).toNat - 64 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8) ∨
     ((reg m0 .rdi).toNat ≤ a.toNat ∧ a.toNat < (reg m0 .rdi).toNat + 24) ∨
     ((reg m0 .rsi).toNat ≤ a.toNat ∧ a.toNat < (reg m0 .rsi).toNat + 72)
+
+/-- A byte a leaf may write: the frame's 64 bytes below the entry's RSP, the result's 24, the
+iterator's front handle (its first 32) and its length (64 to 72). -/
+def StdW (m0 : MachineData) (a : BitVec 64) : Prop :=
+  ((rspOf m0).toNat - 64 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) ∨
+    ((reg m0 .rdi).toNat ≤ a.toNat ∧ a.toNat < (reg m0 .rdi).toNat + 24) ∨
+    ((reg m0 .rsi).toNat ≤ a.toNat ∧ a.toNat < (reg m0 .rsi).toNat + 32) ∨
+    ((reg m0 .rsi).toNat + 64 ≤ a.toNat ∧ a.toNat < (reg m0 .rsi).toNat + 72)
+
+omit [Host] in
+theorem StdW.wide {a : BitVec 64} (h : StdW m0 a) : Wide m0 a := by
+  unfold StdW at h; unfold Wide; omega
 
 omit [Host] in
 /-- An address in a range that does not wrap. -/
@@ -111,7 +123,7 @@ theorem inRange_nat {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange 
 /-- **A byte a leaf may write**: data memory at the entry, not the runtime's, in no tree block and
 no GOT slot, not outer memory. -/
 theorem stdW_facts (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {a : BitVec 64}
-    (h : StdW m0 a) :
+    (h : Wide m0 a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬InBlocks fr.blocks a ∧
       (∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) ∧ ¬Out σ0 S m0 fr.blocks a := by
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
@@ -166,10 +178,11 @@ theorem stdW_facts (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {a : Bit
 /-- The cut has the standard regions (`rs0`) and the GOT slot's label. -/
 def Std (c : Cut2) : Bool := c.rs.take 4 == rs0 && c.labels == [(gotLabel "free", 3)]
 
-/-- A leaf's writes are in the frame, the result or the iterator, each within its region. -/
+/-- A leaf's writes are in the frame below the return address, the result, or the iterator's front
+handle or length. -/
 def StdLim (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 72)) || (q.1 == 1 && decide (q.2.2 ≤ 24)) ||
-    (q.1 == 2 && decide (q.2.2 ≤ 72))
+  lim.all fun q => (q.1 == 0 && decide (q.2.2 ≤ 64)) || (q.1 == 1 && decide (q.2.2 ≤ 24)) ||
+    (q.1 == 2 && (decide (q.2.2 ≤ 32) || (decide (64 ≤ q.2.1) && decide (q.2.2 ≤ 72))))
 
 variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st : MachineState}
@@ -206,14 +219,16 @@ theorem std_lim (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
   simp only [StdLim, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hl
   have h64 : 64 ≤ (rspOf m0).toNat := by omega
-  rcases hl q hq with (⟨hq0, hq1⟩ | ⟨hq0, hq1⟩) | ⟨hq0, hq1⟩ <;> rw [hq0] at hb'
+  rcases hl q hq with (⟨hq0, hq1⟩ | ⟨hq0, hq1⟩) | ⟨hq0, hq1 | ⟨hq1, hq2⟩⟩ <;> rw [hq0] at hb'
   · rw [r0] at hb'; cases hb'
     rw [LayoutTables.rsp_sub h64] at h1 h2
     exact .inl ⟨by omega, by omega⟩
   · rw [r1] at hb'; cases hb'
     exact .inr (.inl ⟨by omega, by omega⟩)
   · rw [r2] at hb'; cases hb'
-    exact .inr (.inr ⟨by omega, by omega⟩)
+    exact .inr (.inr (.inl ⟨by omega, by omega⟩))
+  · rw [r2] at hb'; cases hb'
+    exact .inr (.inr (.inr ⟨by omega, by omega⟩))
 
 
 omit [Host] in
@@ -248,14 +263,14 @@ theorem mem_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
   refine ⟨hm.df.trans hdf, ⟨σ, ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun h => ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot hso fun l hl i hi h =>
-      (stdW_facts hpre hS (hW _ h)).2.2.2.1 l hl i hi rfl⟩, hown, hlive⟩, fun b hb hbF i hi => ?_⟩
-  · obtain ⟨hmap, hn0, hnb, -, -⟩ := stdW_facts hpre hS (hW a h)
+      (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive⟩, fun b hb hbF i hi => ?_⟩
+  · obtain ⟨hmap, hn0, hnb, -, -⟩ := stdW_facts hpre hS (hW a h).wide
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩
     · exact hn0 h'
     · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hmap; cases hmap
     · exact hnb ⟨f, hF f hf, hin⟩
   · rw [← hkeep b hb hbF i hi]
-    exact hso _ fun h => (stdW_facts hpre hS (hW _ h)).2.2.1 ⟨b, hb, inRange_off hi (blk_lt hpre hb)⟩
+    exact hso _ fun h => (stdW_facts hpre hS (hW _ h).wide).2.2.1 ⟨b, hb, inRange_off hi (blk_lt hpre hb)⟩
 
 
 /-- A range apart from the runtime's GOT slots is apart from `free`'s. -/
