@@ -39,6 +39,11 @@ The code's other paths cannot be taken under the contract:
 Stack: the frame is 192 bytes (the return address, six pushes, 136 bytes of locals); a recursive
 call enters 192 bytes below the caller's entry RSP, so a subtree of height `h` needs
 `192 * (h + 1)` bytes and the runtime's `Sr` below the deepest frame (`cloneStack`).
+
+The caller, `verifier::layout::tables`, calls it once: the `vec![constant(E::ZERO); n]` of
+`Flushes::constraints`, inlined, clones the one-term form it has just built in a fresh leaf
+(`malloc(544)`, length `1`) with RDX `0` (`xorl %edx, %edx`). There `h = 0` and `count n = 1`, so
+`count n < 2 ^ 64` holds and the stack is `cloneStack Sr 0 = Sr + 192`.
 -/
 
 @[expose] public section
@@ -76,13 +81,16 @@ def ClonePre (rt : Runtime) (S : Nat) (σ : RtState) (h : Nat) (par : Option (Bi
     (∀ b ∈ n.blocks, b ∈ σ.live) ∧ Regions σ m S ((out, 24) :: n.blocks)
 
 /-- `clone_subtree`'s return: memory changed only in the result, the runtime's memory, the stack and
-what was unmapped; the runtime takes none of the result. The result is the root `n'` of a copy at
-height `h`, the parent's link of a root, holding the subtree's count and entries; the blocks the
-copy owns are the call's new live blocks; the direction flag clear. -/
+what was unmapped; the runtime takes none of the result, and owns only what it owned or what was
+unmapped at the entry (the call gives it nothing: `NewBlocks` makes the new blocks the copy's, not
+the runtime's). The result is the root `n'` of a copy at height `h`, the parent's link of a root,
+holding the subtree's count and entries; the blocks the copy owns are the call's new live blocks;
+the direction flag clear. -/
 def ClonePost (rt : Runtime) (S : Nat) (σ : RtState) (h : Nat) (n : Node) (m m' : MachineData) :
     Prop :=
   let out := reg m .rdi
-  ∃ σ' n' bs, RtPost rt S σ σ' (InRange out 24) m m' ∧ (∀ p, InRange out 24 p → ¬ σ'.own p) ∧
+  ∃ σ' n' bs, RtPost rt S σ σ' (InRange out 24) m m' ∧ (∀ p, InRange out 24 p → ¬σ'.own p) ∧
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     UsizeAt m'.dmem out n'.addr.toNat ∧ UsizeAt m'.dmem (off out 8) h ∧
     UsizeAt m'.dmem (off out 16) (count n) ∧ NodeAt m'.dmem h none n' ∧ n'.entries = n.entries ∧
     bs.Perm n'.blocks ∧ NewBlocks S σ σ' m m' bs ∧ m'.df = false
