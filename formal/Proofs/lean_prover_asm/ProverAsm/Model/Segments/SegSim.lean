@@ -62,8 +62,10 @@ structure MergeView (E : List Event) (own : Nat → Bool) (ownEnd : Nat → Cell
   /-- The own cells as the segment ends, installed before the events. -/
   ownEnd : ∀ evs k, evs <+: E → own k = true → (ownEnd k).state = .written →
     (record evs).Has k (ownEnd k).word
-  /-- The own cells' links as the segment ends, installed before the events. -/
-  ownLinks : ∀ evs k j, evs <+: E → own k = true → j ∈ ownLinks k → (record evs).Conn k j
+  /-- The links between own cells as the segment ends, installed before the events (a link to
+  another cell comes with a `link` event). -/
+  ownLinks : ∀ evs k j, evs <+: E → own k = true → own j = true → j ∈ ownLinks k →
+    (record evs).Conn k j
 
 /-- The context of a segment's simulation: the serial state at its first iteration, its final
 events and own cells, what the merge gives, and the shared table. -/
