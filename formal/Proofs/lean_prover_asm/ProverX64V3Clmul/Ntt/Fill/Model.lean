@@ -26,13 +26,13 @@ def stageOf (gp : Gathered) (P : BitVec 64) (L nLanes : Nat) : Stage :=
 def msgWord (msg : Array K) (w : Nat) : BitVec 64 := (msg.getD w 0).lane.toBitVec
 
 theorem fillWord_stageFill (gp : Gathered) (msg : Array K) (P : BitVec 64) (L nLanes tb o i : Nat) {j : Nat}
-    (hj : j < 64) (h0 : (0 : K).lane = 0) :
+    (hj : j < 64) :
     fillWord (stageOf gp P L nLanes) (msgWord msg) (8 * tb) o i j =
       (stageFill gp msg nLanes tb o i j).lane.toBitVec := by
   have h8 : j / 8 % 8 = j / 8 := Nat.mod_eq_of_lt (by omega)
   simp only [fillWord, stageOf, stageFill, laneWord, Gathered.step, msgWord, h8]
   by_cases h : 8 * o + j % 8 < gp.numNtts - nLanes
-  · simp only [h, ↓reduceIte, h0]
+  · simp only [h, ↓reduceIte]
     rfl
   · simp only [h, ↓reduceIte]
 

@@ -18,7 +18,18 @@ word `(row_words - 1 - lane) · msg_rows + row` of the message, or zero while th
 (`lane < row_words - n_lanes`): `fillWord`. It calls nothing but its assertions' panics.
 
 The precondition states the function's assertions (`FillArgs`), as its caller (`GatheredPass::run`) has
-them, so the panics are not reached and the contract is a `Spec`. It uses `fillStack` bytes of stack
+them, so the panics are not reached and the contract is a `Spec`. They are caller obligations: the proof of
+`transform` (through `GatheredPass::run`) shows each from its own state, never as a hypothesis of
+`TransformPre`. With `rows = len / 64`:
+
+- `len = 64 · rows`: the stage is whole rows of 64 words;
+- `8 · octet + 8 ≤ row_words`: the octet's lanes are within a row;
+- `n_lanes ≤ row_words`: the data lanes are within a row;
+- `log_step < 64`: the shift by it is exact;
+- `0 < rows → t0 + (rows - 1) · 2^log_step + 8 ≤ msg_rows`: the residues' rows are within a lane block;
+- `n_lanes · msg_rows ≤ msg.len()`: the lane blocks are within the message.
+
+It uses `fillStack` bytes of stack
 (six pushes and 136 bytes of locals), reads the 48 bytes of `Stage` and the message's words, and writes
 only `stage`'s `8 · len` bytes and its stack.
 -/
