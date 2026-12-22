@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the six proof
-# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_vm_asm`) as .github/workflows/lean.yml
+# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the seven proof
+# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_vm_asm`, `lean_prover_asm`) as .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build that reads
 # them writes them (`regen-guest.sh`), so
 # `statement`, `lean_vm`, `leanvm` and `lean` need cargo; `lean_sig_asm`, `lean_vm_asm` and `lean` need rustup, for
 # the pinned assembly (`Bridge/rustc/build.sh --check`, `Bridge/rustc_vm/build.sh --check`). `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [lean_vm_asm] [leanvm]
-#   (default: all seven; `lean` is the first six, the first three built together first, and `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [lean_vm_asm] [lean_prover_asm] [leanvm]
+#   (default: all eight; `lean` is the first seven, the first three built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -212,18 +212,23 @@ build() {
 }
 
 # Check the listed declarations in the workspace that built them, or in lean_vm's workspace
-# after `together`.
+# after `together`. A first argument `--allow-native` also allows `native_decide`'s auxiliary axioms (`lean_prover_asm` in
+# development mode, `tools/AxiomFootprint.lean`).
 axioms_in=""
 axioms() {
   if once test:axiom-footprint; then
     step "axiom footprint: its planted axioms"
     bash tools/test-axiom-footprint.sh >&2 || fail "the axiom footprint check misses a planted axiom"
   fi
-  bg "$1: axiom footprint" axioms_of "$@"
+  local dir=$1
+  [ "$1" = --allow-native ] && dir=$2
+  bg "$dir: axiom footprint" axioms_of "$@"
 }
 axioms_of() {
+  local native=()
+  if [ "$1" = --allow-native ]; then native=(--allow-native); shift; fi
   local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
-  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
+  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "${native[@]}" "$dir" "$modules" "$@")
 }
 
 # Each executable of project $1 reaches none of the statement's slow definitions, and each module below its source
@@ -472,6 +477,27 @@ lean_vm_asm() {
   replay Bridge Proofs/lean_vm_asm
 }
 
+# The Rust-shaped models of the prover's components and their equivalences to `Spec/Prover` (`lean_prover_asm`), a
+# workspace of its own that requires `common`, whose modules its build writes too.
+lean_prover_asm() {
+  local axioms_in=""
+  # Lake can rebuild local dependencies in place, so finish the checks of their previous builds first.
+  if wants common || wants lean_vm; then wait_bg; fi
+  no_escapes Proofs/lean_prover_asm
+  lakefiles
+  cache_get Proofs/lean_prover_asm
+  build Proofs/lean_prover_asm 'ProverAsm'
+  # Development mode: `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
+  axioms --allow-native Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm)" \
+    ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
+    ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
+    ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
+    ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
+    ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
+    ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels heavy_decide_sum heavy_decide_ne
+  replay Proofs/lean_prover_asm
+}
+
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
   leanvm-execute guest-run aggregate-diff test-runs)
@@ -638,12 +664,12 @@ prover_diff() {
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_vm_asm) ;;
+    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_vm_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -654,7 +680,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_vm | elf | lean_sig_asm | lean_vm_asm | leanvm) "$p" ;;
+    together | statement | common | lean_vm | elf | lean_sig_asm | lean_vm_asm | lean_prover_asm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done
