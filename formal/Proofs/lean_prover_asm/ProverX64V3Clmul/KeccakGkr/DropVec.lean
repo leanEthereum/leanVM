@@ -455,7 +455,7 @@ theorem Tail.get_got (B : Tail rt S σ m0 mp d st) (hd : d <+: upTo slots lenBV.
   have ha : (gotAddr "free" + BitVec.ofNat 64 j).toNat = (gotAddr "free").toNat + j :=
     toNat_add_of_lt (by omega)
   refine B.get_eq V P ((V.pre.2.2.2.2.1.1 "free" (by decide)).2.2 j hj) (fun h ↦ ?_)
-    (fun ⟨b, hb, h⟩ ↦ V.pre.2.2.2.2.1.2 b (V.sp.live (hd.subset hb)) "free" (by decide) j hj h)
+    (fun ⟨b, hb, h⟩ ↦ V.pre.2.2.2.2.1.2.1 b (V.sp.live (hd.subset hb)) "free" (by decide) j hj h)
     (V.got.mapped (List.mem_singleton_self _) j hj)
   rw [scratchRet_iff V.T V.top, ha] at h
   omega
