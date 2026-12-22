@@ -415,15 +415,16 @@ theorem mle_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
     {w0 : Nat} {vt : BitVec 64} (ev : DataMem → Nat → BitVec 192) {y : MleLayout} (hok : MleOk y)
     (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec S y.T (mleJob y vt) cell (MleInv y) (MleJ y) (mleEff ev y) Eq) :
+    (hjob : JobSpec S y.T (mleJob y vt) cell (MleInv y) (MleJ y) (fun _ _ ↦ True) (mleEff ev y) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ MleJ y p)
       (MlePost ev y S) := by
   have he := mle_commute ev hev hcell hok
   intro m hP
-  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
-    (mle_invFrame y) (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m hP).mono ?_
+  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
+    (mle_invFrame y) (readyFrame_true _) (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo

@@ -390,15 +390,16 @@ theorem fill_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S 
     {T w0 : Nat} {vt : BitVec 64} (mul : BitVec 192 → BitVec 192 → BitVec 192) {y : FillLayout}
     (hok : FillOk y)
     (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec S T (fillJob y vt) cell (FillInv y) (FillJ y) (fillEff mul y) Eq) :
+    (hjob : JobSpec S T (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ FillJ y p)
       (FillPost mul y S) := by
   have he := fill_commute mul hok hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (fill_confined mul hok hcell)
-    (fill_invFrame y) (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m hP).mono ?_
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (fill_confined mul hok hcell)
+    (fill_invFrame y) (readyFrame_true _) (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo

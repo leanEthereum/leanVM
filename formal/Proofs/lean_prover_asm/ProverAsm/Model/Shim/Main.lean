@@ -364,7 +364,7 @@ theorem start_okOr {x : Input} {A : Areas} (hv : ValidInput x) (he : Encodes x A
 valid input's words, `start` returns but where an allocation fails the decoded program `d`, and for
 every iteration order of its hint map the model of `execute_once` on the plan `Plan::new` builds
 (`planNew`) halts with the statement's execution or fails as it fails (`executeOnce_compiled`). -/
-theorem start_executeOnce {T : Type} [GPowTable T] [LawfulGPowTable T] {x : Input} {A : Areas}
+theorem start_executeOnce {x : Input} {A : Areas}
     (hv : ValidInput x) (he : Encodes x A) (hmf : x.adv.mainFrame < 2 ^ 32)
     {pI pH pA pNB pNL pS pE pV : Nat}
     (hI : AreaOk pI A.instructions.length 8) (hH : AreaOk pH A.hints.length 8)
@@ -379,20 +379,20 @@ theorem start_executeOnce {T : Type} [GPowTable T] [LawfulGPowTable T] {x : Inpu
             m.mem.len = 2 ^ e.logMemorySize ∧
             ∀ i : Fin (2 ^ e.logMemorySize), m.mem.word i = e.memory i)
           (fun m ↦ m.unconstrainedReads ≠ #[])
-          (executeOnce T (planNew (p.decoded.compiled hints') p.decoded.witness).1
+          (executeOnce Hints.GPow (planNew (p.decoded.compiled hints') p.decoded.witness).1
             p.decoded.witness p.decoded.publicInput)
           (Exec.execute x.prog x.input x.adv) := by
   obtain ⟨p, hd, hmf', hwit, hpub, -, -, hall⟩ := start_okOr hv he hmf hI hH hA hNB hNL hS hE hV
   refine ⟨p, hd, fun hints' hp ↦ ?_⟩
   obtain ⟨hgood, henc, hex⟩ := hall hints' hp
-  have := executeOnce_compiled (T := T) hgood henc hv.1 (pi := x.input)
+  have := executeOnce_compiled hgood henc hv.1 (pi := x.input)
     (witness := p.decoded.witness) (by rw [hwit]; exact hv.2.2.2.2)
   rw [hex] at this
   rw [hpub]
   exact this
 
 /-- **`start_executeOnce` on `InputAt`**: the input `x` at `inp`, whose words are valid. -/
-theorem start_executeOnce_inputAt {T : Type} [GPowTable T] [LawfulGPowTable T]
+theorem start_executeOnce_inputAt
     {R : BitVec 64 → Prop} {dm : DataMem} {inp : BitVec 64} {x : Input}
     (hi : InputAt R dm inp x) (hv : ValidInput x) :
     ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (p : Program),
@@ -402,12 +402,12 @@ theorem start_executeOnce_inputAt {T : Type} [GPowTable T] [LawfulGPowTable T]
             m.mem.len = 2 ^ e.logMemorySize ∧
             ∀ i : Fin (2 ^ e.logMemorySize), m.mem.word i = e.memory i)
           (fun m ↦ m.unconstrainedReads ≠ #[])
-          (executeOnce T (planNew (p.decoded.compiled hints') p.decoded.witness).1
+          (executeOnce Hints.GPow (planNew (p.decoded.compiled hints') p.decoded.witness).1
             p.decoded.witness p.decoded.publicInput)
           (Exec.execute x.prog x.input x.adv) := by
   obtain ⟨-, -, hmf, A, pI, pH, pA, pNB, pNL, pS, pE, pV, he, -, hI, hH, hA, hNB, hNL, hS, hE,
     hV⟩ := hi
-  obtain ⟨p, hd, h⟩ := start_executeOnce (T := T) hv he hmf (AreaOk.of_wordArea hI)
+  obtain ⟨p, hd, h⟩ := start_executeOnce hv he hmf (AreaOk.of_wordArea hI)
     (AreaOk.of_wordArea hH) (AreaOk.of_wordArea hA) (AreaOk.of_byteArea hNB)
     (AreaOk.of_wordArea hNL) (AreaOk.of_wordArea hS) (AreaOk.of_wordArea hE)
     (AreaOk.of_wordArea hV)

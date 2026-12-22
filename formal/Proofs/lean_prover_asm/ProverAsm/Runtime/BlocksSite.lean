@@ -252,7 +252,7 @@ bytes. -/
 theorem blocks_site [Host] {S : Nat} (hd : DrainSpecRaceFree S cell) (h : BlocksOk rg decode Rd cell)
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} (hinv : InvFrame Inv (blocksW rg))
-    (hjob : JobSpec S T job cell Inv J (blocksEff rg decode val) (sameOff H)) :
+    (hjob : JobSpec S T job cell Inv J (fun _ _ ↦ True) (blocksEff rg decode val) (sameOff H)) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ J p)
@@ -260,8 +260,9 @@ theorem blocks_site [Host] {S : Nat} (hd : DrainSpecRaceFree S cell) (h : Blocks
   have hu := blocks_upToBlocks (val := val) h hH
   have he := commuteUpTo_sameOff H (blocks_commute (val := val) h)
   intro m hP
-  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ hu hjob (blocks_confined h) hinv (blocks_raceFree h)
-    (fun _ h ↦ h.elim) he m hP).mono ?_
+  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ hu hjob (blocks_confined h) hinv (readyFrame_true _)
+    (blocks_raceFree h) (fun _ h ↦ h.elim) he m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, hs, hso⟩, hsv⟩ := hpost.inOrder hu he
@@ -516,7 +517,7 @@ theorem bufs_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S 
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     (hn : ∀ b ∈ bs, b.G ≤ job.tasks) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (blocksW (bufsRanges bs)))
-    (hjob : JobSpec S T job cell Inv J (blocksEff (bufsRanges bs) decode val) (sameOff H)) :
+    (hjob : JobSpec S T job cell Inv J (fun _ _ ↦ True) (blocksEff (bufsRanges bs) decode val) (sameOff H)) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ J p)
@@ -638,7 +639,7 @@ theorem run_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
     {ws rs : List (BitVec 64 × Nat)}
     (hjob : JobSpec S T (forEachJob runTrampoline data vt nBlocks) cell
       (SiteInv ws rs (runBufs col slots nBlocks extent)) (SiteJ ws rs (runBufs col slots nBlocks extent))
-      (blocksEff (bufsRanges (runBufs col slots nBlocks extent)) decode val) (sameOff H)) :
+      (fun _ _ ↦ True) (blocksEff (bufsRanges (runBufs col slots nBlocks extent)) decode val) (sameOff H)) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline data vt nBlocks) cell 0 w0 m ∧
         SiteInv ws rs (runBufs col slots nBlocks extent) m.dmem ∧
@@ -672,7 +673,7 @@ theorem fromCommitted_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRa
     {ws rs : List (BitVec 64 × Nat)}
     (hjob : JobSpec S T (forEachJob fromCommittedTrampoline data vt written) cell
       (SiteInv ws rs [extBuf ext written]) (SiteJ ws rs [extBuf ext written])
-      (blocksEff (bufsRanges [extBuf ext written]) decode val) (sameOff H)) :
+      (fun _ _ ↦ True) (blocksEff (bufsRanges [extBuf ext written]) decode val) (sameOff H)) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob fromCommittedTrampoline data vt written) cell 0 w0 m ∧
         SiteInv ws rs [extBuf ext written] m.dmem ∧

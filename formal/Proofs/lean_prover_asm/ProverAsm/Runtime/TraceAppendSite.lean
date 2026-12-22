@@ -295,7 +295,7 @@ theorem append_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree 
     {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
     (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
-    (hjob : JobSpec S T (appendJob k data vt n) cell Inv J (appendEff k chunkPtr bytes pos len n)
+    (hjob : JobSpec S T (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
       Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
@@ -433,7 +433,7 @@ theorem append_site_env [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceF
     {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec S T (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
-      (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
+      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         ∀ p, scratch m (S + drainFrame) p → ¬ L.J k p)
