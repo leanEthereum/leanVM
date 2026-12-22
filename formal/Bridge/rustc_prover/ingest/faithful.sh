@@ -30,4 +30,7 @@ clang --target=$target -c "$tmp/ingested.s" -o "$tmp/ingested.o"
 nm=$(tool llvm-nm)
 extern=()
 while read -r sym; do extern+=(--allow-extern "$sym"); done < <("$nm" -u "$tmp/ingested.o" | awk '{ print $2 }')
-python3 -B "$formal/Proofs/lean_vm_asm/ingest/compare.py" "${extern[@]}" "$tmp/rustc.o" "$tmp/ingested.o"
+# Every function `prover-names.txt` marks ingested is compared: a function the print leaves out fails.
+entries=()
+while read -r sym; do entries+=(--entry "$sym"); done < <(awk '!/^#/ && $4 == 1 { print $1 }' "$here/prover-names.txt")
+python3 -B "$formal/Proofs/lean_vm_asm/ingest/compare.py" "${entries[@]}" "${extern[@]}" "$tmp/rustc.o" "$tmp/ingested.o"

@@ -163,9 +163,14 @@ roots = ["ProverAsm.Top"]
 
 class RustTests(unittest.TestCase):
     def test_the_rust_selects_its_readers(self):
-        for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "guests/lean_ethereum.py"):
+        for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "crates/prover/dispatch/x.rs",
+                     "crates/tiers/x86v4/pcs/Cargo.toml", "guests/lean_ethereum.py", ".cargo/config.toml"):
             self.assertEqual(select(path), READERS, path)
-        self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm"})
+        self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm", "prover_asm"})
+        for path in ("crates/prover/pcs/src/lib.rs", "crates/prover/parallel/Cargo.toml", "crates/isa/src/lib.rs",
+                     "crates/verifier/src/lib.rs", "crates/tiers/x86v3clmul/primitives/Cargo.toml", "Cargo.toml",
+                     "Cargo.lock"):
+            self.assertEqual(select(path), READERS | {"prover_asm"}, path)
         self.assertEqual(select("crates/lean_xmss/src/lib.rs"), READERS | {"sig_asm"})
         self.assertEqual(select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm"})
         self.assertEqual(
@@ -174,7 +179,8 @@ class RustTests(unittest.TestCase):
         self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer.hex"), READERS | {"sig_asm"})
         self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer_rejects.hex"), READERS | {"sig_asm"})
         self.assertEqual(select("bench/src/main.rs"), RUST)
-        self.assertEqual(select("scripts/tier-rustc"), RUST)
+        self.assertEqual(select("scripts/tier-rustc"), RUST | {"prover_asm"})
+        self.assertEqual(select("scripts/other.sh"), RUST)
 
 
 class WorkflowTests(unittest.TestCase):
