@@ -7,6 +7,7 @@ public import ProverAsm.Witness.X64.Tramp.Glue
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Witness.X64.Tramp.RtTrack
 
 /-!
 # `run`'s trampoline: what each cut carries
@@ -81,18 +82,20 @@ def fr : BitVec 64 := ((x.rsp0 - 48#64) &&& 18446744073709551584#64) - 1312#64
 /-- The claim's stack's lowest byte. -/
 def lo : BitVec 64 := x.rsp0 - BitVec.ofNat 64 x.S
 
-/-- **The outer memory**: the claim's stack below the frame's region (a callee's stack), and the
-memory the runtime owned at the entry. -/
-def Out (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.σ0.own p
+/-- The column's blocks of tasks `[a, b)`. -/
+def Cols (a b : Nat) (p : BitVec 64) : Prop :=
+  ∃ t, a ≤ t ∧ t < b ∧ ColBlock x.col x.n x.slots t p
+
+/-- **The outer memory**: the claim's stack below the frame's region (a callee's stack), the
+memory the runtime owned at the entry, and the column's blocks of the claim's tasks (which the
+`lanes` closure writes). -/
+def Out (p : BitVec 64) : Prop :=
+  InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.σ0.own p ∨ x.Cols x.start x.stop p
 
 /-- The environment's words (`runWords`, no extent). -/
 def ws : List (BitVec 64 × Nat) :=
   runWords x.data x.c x.w x.dp x.sl x.cp x.pd x.written x.depth x.nInputs x.n x.slots x.inp x.col
     x.pad x.padLen none
-
-/-- The column's blocks of tasks `[a, b)`. -/
-def Cols (a b : Nat) (p : BitVec 64) : Prop :=
-  ∃ t, a ≤ t ∧ t < b ∧ ColBlock x.col x.n x.slots t p
 
 end Ctx
 
@@ -274,34 +277,17 @@ def TaskG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 section
 variable [Kraken.Labels]
 
-/-- **The runtime now**: at some `σ` in memory, the workers' scratches in place, the live blocks the
-entry's and `bs` (the claim's allocations), and the runtime owning only what it owned at the entry
-or what was not data memory then. -/
-def RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  ∃ σ : RtState, RtAt x.rt σ d ∧ TlsScratch σ x.T x.tbs x.off x.lines d ∧ σ.live = bs ++ x.σ0.live ∧
-    ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p
+/-- **The runtime now** of the claim (`Tramp.RtNow`): from the runtime at the entry, with the
+claim's live blocks `bs`. -/
+abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  Tramp.RtNow x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 bs d
 
-/-- **The runtime survives a write off it**: a change of memory, keeping mapped memory mapped, in
-bytes that are not the runtime's at the entry, were data memory then, are no GOT slot's and in no
-worker's scratch. -/
+/-- **The runtime survives a write off it** (`Tramp.RtNow.frame`). -/
 theorem RtNow.frame {x : Ctx} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : RtNow x bs d)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p) :
-    RtNow x bs d' := by
-  obtain ⟨σ, hrt, htls, hlive, hown⟩ := h
-  have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp ho ↦ by
-    rcases hown p ho with h | h
-    · exact (hW p hp).1 h
-    · exact (hW p hp).2.1 h
-  refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun h ↦ notOwn p h hp,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi h ↦ (hW _ h).2.2.2.1 l hl i hi (inRange_one.mpr rfl)⟩,
-    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ (hW _ h).2.2.2.2 i hi
-      (Or.inl (by
-        rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-        simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown⟩
+    RtNow x bs d' :=
+  Tramp.RtNow.frame h hk hs hW
 
 /-- A byte between the claim's stack's bottom and its return address is on it. -/
 theorem Ok.stackOf {x : Ctx} (hx : Ok x) {a : BitVec 64} (h1 : x.lo.toNat ≤ a.toNat)
@@ -403,27 +389,6 @@ theorem closureByte {x : Ctx} {j : Nat} (hj : j < 56) :
   · exact key 48 (by omega) (by omega) _ (m (x.c + 48#64, x.pd.toNat)
       (by simp [runWords])) rfl
 
-/-- A byte of a word of the environment: data memory at the entry, off the claim's stack and the
-runtime, no outer byte. -/
-theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.ws) {i : Nat}
-    (hi : i < 8) :
-    (x.m0.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome ∧
-      ¬ scratchRet x.m0 x.S (q.1 + BitVec.ofNat 64 i) ∧
-      OffRt x.σ0 x.T x.tbs x.off x.lines (q.1 + BitVec.ofNat 64 i) ∧
-      ¬ x.Out (q.1 + BitVec.ofNat 64 i) := by
-  refine ⟨(hx.words q hq).1 i hi, hx.wordsOff q hq i hi, hx.offWords q hq i hi, ?_⟩
-  rintro (h | h)
-  · exact hx.wordsOff q hq i hi (by
-      have hfr := hx.fr_toNat
-      have hlo := hx.lo_toNat
-      have hst := hx.stack
-      unfold StackOk at hst
-      have : (x.fr - 8#64 - x.lo).toNat = x.fr.toNat - 8 - x.lo.toNat := by
-        simp only [Ctx.lo, Ctx.rsp0] at *; bv_omega
-      simp only [scratchRet, InRange, Ctx.rsp0, Ctx.lo] at *
-      omega)
-  · exact (hx.offWords q hq i hi).1 h
-
 /-- Block `t`'s words of the column are the column's. -/
 theorem Ok.colBlock_in {x : Ctx} (hx : Ok x) {t : Nat} (ht : t < x.nBlocks) {p : BitVec 64}
     (h : ColBlock x.col x.n x.slots t p) : InRange x.col (8 * (x.slots * x.n)) p := by
@@ -443,6 +408,28 @@ theorem Ok.colBlock_in {x : Ctx} (hx : Ok x) {t : Nat} (ht : t < x.nBlocks) {p :
   rw [e] at hp
   have := p.isLt
   omega
+
+/-- A byte of a word of the environment: data memory at the entry, off the claim's stack and the
+runtime, no outer byte. -/
+theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.ws) {i : Nat}
+    (hi : i < 8) :
+    (x.m0.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome ∧
+      ¬ scratchRet x.m0 x.S (q.1 + BitVec.ofNat 64 i) ∧
+      OffRt x.σ0 x.T x.tbs x.off x.lines (q.1 + BitVec.ofNat 64 i) ∧
+      ¬ x.Out (q.1 + BitVec.ofNat 64 i) := by
+  refine ⟨(hx.words q hq).1 i hi, hx.wordsOff q hq i hi, hx.offWords q hq i hi, ?_⟩
+  rintro (h | h | ⟨t, -, ht, hp⟩)
+  · exact hx.wordsOff q hq i hi (by
+      have hfr := hx.fr_toNat
+      have hlo := hx.lo_toNat
+      have hst := hx.stack
+      unfold StackOk at hst
+      have : (x.fr - 8#64 - x.lo).toNat = x.fr.toNat - 8 - x.lo.toNat := by
+        simp only [Ctx.lo, Ctx.rsp0] at *; bv_omega
+      simp only [scratchRet, InRange, Ctx.rsp0, Ctx.lo] at *
+      omega)
+  · exact (hx.offWords q hq i hi).1 h
+  · exact hx.wordsCol q hq i hi (hx.colBlock_in (by have := hx.stopLe; omega) hp)
 
 /-! ## The regions -/
 

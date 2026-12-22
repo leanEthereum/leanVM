@@ -33,8 +33,9 @@ open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 
 @[expose] public section
 
-/-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 44, 69, 98, 507, 514, 586, 718, 749, 26, 34, 846]
+/-- The cuts the walks stop at; `896`, `900`, `919` and `924` are the failed checks' and
+allocations' calls of stop entries (`ProverAsm.Witness.X64.Tramp.Run.Stops`). -/
+def cuts : List Nat := [10, 44, 69, 98, 507, 514, 586, 718, 749, 26, 34, 846, 896, 900, 919, 924]
 
 /-- The entry: the pushes' 48 bytes and the return address (region 0), the data word (region 1,
 RDI), the GOT slots of `calloc` and `free`. -/

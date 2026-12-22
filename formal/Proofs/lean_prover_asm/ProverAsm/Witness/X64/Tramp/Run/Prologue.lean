@@ -187,22 +187,26 @@ theorem entry_out (hx : Ok x) {r : Nat} {b : BitVec 64} {n : Nat}
   intro ho
   rcases entry_regions h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
   · rw [g0_17] at ho
-    rcases ho with ho | ho
+    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
     · rw [(hx.pushByte hi).1] at ho
       exact lowOff _ (by omega) (by omega) ho
     · exact (hx.offStack _ (hx.pushByte hi).2).1 ho
+    · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).1 (hx.pushByte hi).2
   · rw [g0_5 hx] at ho
-    rcases ho with ho | ho
+    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
     · exact hx.wordsOff _ data_mem i hi (hx.outLow ho)
     · exact (hx.offWords _ data_mem i hi).1 ho
+    · exact hx.wordsCol _ data_mem i hi (hx.colBlock_in (by have := hx.stopLe; omega) ho)
   · rw [g0_18] at ho
-    rcases ho with ho | ho
+    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
     · exact hx.gotOffStack calloc_mem hi (hx.outLow ho) rfl
     · exact (hx.rtAt.2.2.1 _ calloc_mem).2.2 i hi ho
+    · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).2.2.1 _ calloc_mem i hi (inRange_one.mpr rfl)
   · rw [g0_19] at ho
-    rcases ho with ho | ho
+    rcases ho with ho | ho | ⟨t, -, ht, ho⟩
     · exact hx.gotOffStack free_mem hi (hx.outLow ho) rfl
     · exact (hx.rtAt.2.2.1 _ free_mem).2.2 i hi ho
+    · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).2.2.1 _ free_mem i hi (inRange_one.mpr rfl)
 
 theorem entry_at (hx : Ok x) :
     At2 k x.m0 48 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ :=
@@ -299,9 +303,10 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
         · rw [e21]
           exact apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
             (clos j hj).1 (e ▸ frameIn i hi)
-      · rcases ho with ho | ho
+      · rcases ho with ho | ho | ⟨t, -, ht, ho⟩
         · exact (hx.frameByte hi).2.2 ho
         · exact (hx.stackOff (frameIn i hi)).1 ho
+        · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).1 (frameIn i hi)
     · rw [e21]
       refine ⟨fun i hi ↦ hk _ (clos i hi).2.1, hx.closure, fun r2 b2 n2 hne hb2 hro ↦ ?_,
         fun _ i hi ↦ (clos i hi).2.2, fun h ↦ by cases h⟩
@@ -327,7 +332,8 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
     have := hx.fr_toNat.1
     omega
   · refine ⟨⟨e20, e21⟩, ?_, hm.df.trans hx.df⟩
-    have h0 : RtNow x [] x.m0.dmem := ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h⟩
+    have h0 : RtNow x [] x.m0.dmem := ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h,
+      fun _ hb ↦ by cases hb⟩
     refine h0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
     simp only [List.mem_singleton] at hq
     subst hq

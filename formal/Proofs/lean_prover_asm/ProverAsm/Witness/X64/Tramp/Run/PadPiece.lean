@@ -41,7 +41,7 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
   subst hS
   obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩, hwr⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
-  obtain ⟨σ, hrtσ, -, -, hown⟩ := hrt
+  obtain ⟨σ, hrtσ, -, -, hown, -⟩ := hrt
   have hk : Kept x.m0.dmem st.data.dmem := hA.kept
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat
@@ -514,9 +514,9 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]
           exact inRange_add (by have := hx.padLen_eq; omega)
         have hoff := hx.padOff _ hin
-        refine hx.byteAtBase hA rfl rfl f20 (fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h)
-          hoff.1 (fun hc ↦ ?_) ?_ ?_
-        · obtain ⟨e1, j1⟩ := eq_add_of_inRange hc
+        have hnc : ¬ InRange x.col (8 * (x.slots * x.n))
+            (x.pad + BitVec.ofNat 64 (8 * (512 * s' + i)) + BitVec.ofNat 64 j) := fun hc ↦ by
+          obtain ⟨e1, j1⟩ := eq_add_of_inRange hc
           obtain ⟨e2, j2⟩ := eq_add_of_inRange hin
           have hcp := hx.colPad
           have hnw1 := hx.colNoWrap
@@ -526,9 +526,12 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
           have a1 := (inRange_iff hnw1).mp hc
           have a2 := (inRange_iff hnw2).mp hin
           omega
-        · rintro (h | h)
+        refine hx.byteAtBase hA rfl rfl f20 (fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h)
+          hoff.1 hnc ?_ ?_
+        · rintro (h | h | ⟨t, -, ht', h⟩)
           · exact hoff.1 (hx.outLow h)
           · exact hoff.2.1 h
+          · exact hnc (hx.colBlock_in (by have := hx.stopLe; omega) h)
         · obtain ⟨e, hj'⟩ := eq_add_of_inRange hin
           rw [e]
           exact hx.padMapped _ hj'
