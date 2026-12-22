@@ -97,7 +97,7 @@ theorem GPowersInv.envAt [Kraken.Labels] {data e v base : BitVec 64} {n : Nat} {
 
 /-- The job that the dispatch publishes. -/
 def gPowersJob [Kraken.Labels] (data vt : BitVec 64) (n : Nat) : Job :=
-  ⟨data, vt, (n + 4096 - 1) / 4096, label gPowersTrampoline⟩
+  ⟨data, vt, (n + 4096 - 1) / 4096, Kraken.label! gPowersTrampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
 theorem gPowers_jobAt [Kraken.Labels] {d : DataMem} {p data vt : BitVec 64} {n : Nat} (h0 : data ≠ 0)
