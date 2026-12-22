@@ -252,6 +252,7 @@ bytes. -/
 theorem blocks_site [Host] {S : Nat} (hd : DrainSpecRaceFree S cell) (h : BlocksOk rg decode Rd cell)
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} (hinv : InvFrame Inv (blocksW rg))
+    (hinvS : InvSame (sameOff H) Inv)
     (hjob : JobSpec S T job cell Inv J (fun _ _ ↦ True) (blocksEff rg decode val) (sameOff H)) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
@@ -260,8 +261,8 @@ theorem blocks_site [Host] {S : Nat} (hd : DrainSpecRaceFree S cell) (h : Blocks
   have hu := blocks_upToBlocks (val := val) h hH
   have he := commuteUpTo_sameOff H (blocks_commute (val := val) h)
   intro m hP
-  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ hu hjob (blocks_confined h) hinv (readyFrame_true _)
-    (blocks_raceFree h) (fun _ h ↦ h.elim) he m
+  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ hu hjob (blocks_confined h) hinv (readyFrame_true _)
+    hinvS (readySame_true _) (freeFrame_none _ _ _) (blocks_raceFree h) (fun _ h ↦ h.elim) he m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
@@ -498,6 +499,17 @@ theorem siteInv_frame {ws rs : List (BitVec 64 × Nat)} {bs : List Buf} (hb : Bu
   exact ⟨fun w hw ↦ (h.words w hw).of_agree (fun i hi ↦ hout _ (fun b hb' ↦ h.apart w hw b hb' i hi)),
     fun r hr i hi ↦ hk _ (h.reads r hr i hi), fun b hb' i hi ↦ hk _ (h.bufs b hb' i hi), h.apart⟩
 
+/-- **The invariant reads no byte of the heap's scratch `H`**: when `H` holds no byte of the job's
+words, regions and buffers, memories that agree outside `H` meet the invariant together. -/
+theorem siteInv_sameOff {ws rs : List (BitVec 64 × Nat)} {bs : List Buf} {H : BitVec 64 → Prop}
+    (hHw : ∀ w ∈ ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
+    (hHr : ∀ r ∈ rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
+    (hHb : ∀ b ∈ bs, ∀ i < b.size, ¬ H (b.base + BitVec.ofNat 64 i)) :
+    InvSame (sameOff H) (SiteInv ws rs bs) := fun d d' hs h ↦
+  ⟨fun w hw ↦ (h.words w hw).of_agree (fun i hi ↦ (hs _ (hHw w hw i hi)).symm),
+    fun r hr i hi ↦ by rw [← hs _ (hHr r hr i hi)]; exact h.reads r hr i hi,
+    fun b hb i hi ↦ by rw [← hs _ (hHb b hb i hi)]; exact h.bufs b hb i hi, h.apart⟩
+
 /-- After a block dispatch over buffers: every byte of a buffer is `val x p`, every other byte as
 it was, outside the scratch stack, the counter and the heap's scratch `H`. -/
 def BufsPost (bs : List Buf) {I : Type} (decode : DataMem → I) (val : I → BitVec 64 → UInt8)
@@ -516,14 +528,14 @@ theorem bufs_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S 
     (hcellR : ∀ i < 8, ¬ Rd (cell + BitVec.ofNat 64 i))
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     (hn : ∀ b ∈ bs, b.G ≤ job.tasks) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
-    (hinv : InvFrame Inv (blocksW (bufsRanges bs)))
+    (hinv : InvFrame Inv (blocksW (bufsRanges bs))) (hinvS : InvSame (sameOff H) Inv)
     (hjob : JobSpec S T job cell Inv J (fun _ _ ↦ True) (blocksEff (bufsRanges bs) decode val) (sameOff H)) :
     Spec (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (BufsPost bs decode val S H) := by
   intro m hP
-  refine (blocks_site hd (blocksOk_bufs hb hR hdec hcell hcellR) hH hinv hjob m hP).mono ?_
+  refine (blocks_site hd (blocksOk_bufs hb hR hdec hcell hcellR) hH hinv hinvS hjob m hP).mono ?_
   rintro st ⟨hpc, hsp, hpost, hsv⟩
   refine ⟨hpc, hsp, fun p hp hpH ↦ ?_, hsv⟩
   rw [hpost p hp hpH]
@@ -637,6 +649,9 @@ theorem run_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
     (hcellR : ∀ i < 8, ¬ Rd (cell + BitVec.ofNat 64 i))
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {data vt : BitVec 64}
     {ws rs : List (BitVec 64 × Nat)}
+    (hHw : ∀ w ∈ ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
+    (hHr : ∀ r ∈ rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
+    (hHb : ∀ b ∈ runBufs col slots nBlocks extent, ∀ i < b.size, ¬ H (b.base + BitVec.ofNat 64 i))
     (hjob : JobSpec S T (forEachJob runTrampoline data vt nBlocks) cell
       (SiteInv ws rs (runBufs col slots nBlocks extent)) (SiteJ ws rs (runBufs col slots nBlocks extent))
       (fun _ _ ↦ True) (blocksEff (bufsRanges (runBufs col slots nBlocks extent)) decode val) (sameOff H)) :
@@ -645,7 +660,8 @@ theorem run_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
         SiteInv ws rs (runBufs col slots nBlocks extent) m.dmem ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs (runBufs col slots nBlocks extent) p)
       (BufsPost (runBufs col slots nBlocks extent) decode val S H) := by
-  refine bufs_site hd hb hR hdec hcell hcellR hH (fun b hb' ↦ ?_) (siteInv_frame hb) hjob
+  refine bufs_site hd hb hR hdec hcell hcellR hH (fun b hb' ↦ ?_) (siteInv_frame hb)
+    (siteInv_sameOff hHw hHr hHb) hjob
   cases extent with
   | none =>
     simp only [runBufs, List.mem_singleton] at hb'
@@ -671,6 +687,9 @@ theorem fromCommitted_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRa
     (hcellR : ∀ i < 8, ¬ Rd (cell + BitVec.ofNat 64 i))
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {data vt : BitVec 64}
     {ws rs : List (BitVec 64 × Nat)}
+    (hHw : ∀ w ∈ ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
+    (hHr : ∀ r ∈ rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
+    (hHb : ∀ b ∈ [extBuf ext written], ∀ i < b.size, ¬ H (b.base + BitVec.ofNat 64 i))
     (hjob : JobSpec S T (forEachJob fromCommittedTrampoline data vt written) cell
       (SiteInv ws rs [extBuf ext written]) (SiteJ ws rs [extBuf ext written])
       (fun _ _ ↦ True) (blocksEff (bufsRanges [extBuf ext written]) decode val) (sameOff H)) :
@@ -680,7 +699,7 @@ theorem fromCommitted_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRa
         ∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs [extBuf ext written] p)
       (BufsPost [extBuf ext written] decode val S H) := by
   refine bufs_site hd hb (fun b hb' ↦ ?_) hdec (fun b hb' ↦ ?_) hcellR hH (fun b hb' ↦ ?_)
-    (siteInv_frame hb) hjob
+    (siteInv_frame hb) (siteInv_sameOff hHw hHr hHb) hjob
   all_goals (simp only [List.mem_singleton] at hb'; subst hb')
   · exact hR
   · exact hcell

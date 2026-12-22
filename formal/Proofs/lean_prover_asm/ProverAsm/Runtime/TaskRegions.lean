@@ -338,8 +338,8 @@ theorem regions_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree
       (RegionsPost f n S) := by
   have he := regions_commute h
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (regions_confined h) hinv
-    (readyFrame_true _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ (upToBlocks_eq _) hjob (regions_confined h) hinv
+    (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
   rintro st ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩

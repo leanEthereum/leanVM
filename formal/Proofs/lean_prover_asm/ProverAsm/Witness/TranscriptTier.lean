@@ -291,7 +291,7 @@ theorem stackOk_dm (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x700000
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m :=
-  ⟨stackOk_dm m hd hr hn, trivial, (fun _ hb ↦ by simp [σ1] at hb), fun _ _ h ↦ h⟩
+  ⟨stackOk_dm m hd hr hn, trivial, ⟨fun _ hb ↦ by simp [σ1] at hb, List.Pairwise.nil⟩, fun _ _ h ↦ h⟩
 
 theorem blocks_nil (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d : DataMem) :
     BlocksLive σ1 d (h.block size) := by
