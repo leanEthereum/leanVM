@@ -91,6 +91,26 @@ theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineDat
   simp only [beq_iff_eq] at this
   exact hregs r _ this
 
+/-- A word of `n` bytes is below `256 ^ n`. -/
+theorem wordOfN_lt (d : DataMem) (a : BitVec 64) (n : Nat) : wordOf d a n < 256 ^ n := by
+  unfold wordOf
+  induction n with
+  | zero => simp only [List.range_zero, List.map_nil, List.sum_nil, Nat.pow_zero, Nat.lt_one_iff]
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton,
+      Nat.pow_succ]
+    have := ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat_lt
+    have h := Nat.mul_le_mul_right (256 ^ n) (Nat.le_of_lt_succ this)
+    omega
+
+theorem wordAt_lt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) : v < 256 ^ n :=
+  h.2 ▸ wordOfN_lt d a n
+
+/-- A region's first word, as a load at offset `0`. -/
+theorem load0_eval [Kraken.Labels] {env : Env} {r n v : Nat}
+    (h : WordAt env.mem0 (env.base r) n v) : (Sym.load r 0 n).eval env = BitVec.ofNat 64 v :=
+  load_eval (by rw [show env.base r + BitVec.ofNat 64 0 = env.base r from BitVec.add_zero _]; exact h)
+
 /-! ## Ranges -/
 
 /-- **Two ranges apart**: the first does not wrap, the second is not empty, and none of its bytes lies in
@@ -247,6 +267,22 @@ theorem MemAt.get_reads [Kraken.Labels] {m : MachineData} {F : FixupsLayout} {D 
     (h : MemAt m F D d) {p : BitVec 64} (hr : F.Reads p) (hf : ¬ InFrame m p) :
     d.get? p = m.dmem.get? p :=
   (h.out p hf).trans (h.reads p hr)
+
+/-! ## Leaves -/
+
+/-- The leaf's RSP: the frame's offset `8`. -/
+theorem leaf_rsp [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {S : SState} (hm : Match (fenv m st rs ro) S st')
+    (h : S.reg .rsp = some (.ptr 0 8)) : rspOf st' = stackBelow m 200 := by
+  rw [rspOf, hm.regs .rsp _ h, stackBelow_200]
+  rfl
+
+/-- The frame stays mapped. -/
+theorem leaf_frame [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {S : SState} (hm : Match (fenv m st rs ro) S st')
+    (hwf : (fenv m st rs ro).WFRo) (hf : Mapped st.dmem (stackBelow m 208) 216) :
+    Mapped st'.dmem (stackBelow m 208) 216 :=
+  fun i hi ↦ hm.kept_ro hwf _ (hf i hi)
 
 end
 

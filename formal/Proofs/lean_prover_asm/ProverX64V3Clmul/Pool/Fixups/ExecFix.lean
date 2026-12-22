@@ -13,9 +13,6 @@ open ProverX64V3Clmul.Execute.ExecuteRunClosure02
 set_option Elab.async false
 
 sym_walk wFix := run code (jumpTable code) cuts 94 fixS
-sym_walk wGrp := run code (jumpTable code) cuts 102 grpS
-sym_walk wBit := run code (jumpTable code) cuts 109 bitS
-sym_walk wCmp := run code (jumpTable code) cuts 116 cmpS
 sym_walk wDisp := run code (jumpTable code) cuts 133 dispS
 sym_walk wArm0 := run code (jumpTable code) cuts 147 (armS 112)
 sym_walk wArm1 := run code (jumpTable code) cuts 231 (armS 120)

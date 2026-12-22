@@ -67,31 +67,31 @@ def frameS : SState := init [216] frameRsp
 /-- At a fixup's head: the frame, region 1 the fixup's ten bytes it reads (R8). -/
 def fixS : SState := initRo [1] [216, 10] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
 
-/-- Two lanes of all ones: XMM0, the `EMPTY` group. -/
-def onesL : List Sym := [.lit 18446744073709551615, .lit 18446744073709551615]
-
 /-- The lanes of the group in region 1. -/
 def grpL : List Sym := [.load 1 0 8, .load 1 8 8]
 
-/-- XMM1's lanes, as they are. -/
+/-- XMM0's, XMM1's and XMM2's lanes, as they are: the probe's walks know the vector registers only
+by their atoms. -/
+def x0L : List Sym := mkLanes 8 (Sym.vreg .mm0)
+
 def h2L : List Sym := mkLanes 8 (Sym.vreg .mm1)
+
+def x2L : List Sym := mkLanes 8 (Sym.vreg .mm2)
+
+/-- `S` with XMM0 to XMM2 their atoms. -/
+def withX (S : SState) : SState := ((S.setVReg .mm0 x0L).setVReg .mm1 h2L).setVReg .mm2 x2L
 
 /-- At a group: the frame, region 1 the group's 16 control bytes at `RBP + (RDI & R10)`. -/
 def grpS : SState :=
-  ((initRo [1] [216, 16] frameRsp [] []
-    [(mkAdd64 (.reg .rbp) (mkBin .and .W64 (.reg .rdi) (.reg .r10)), 1, 0)]).setVReg .mm0 onesL).setVReg
-    .mm1 h2L
+  withX (initRo [1] [216, 16] frameRsp [] []
+    [(mkAdd64 (.reg .rbp) (mkBin .and .W64 (.reg .rdi) (.reg .r10)), 1, 0)])
 
-/-- At a matching byte: the frame, region 1 the group at `RBP + RDI`, in XMM2. -/
-def bitS : SState :=
-  (((initRo [1] [216, 16] frameRsp [] [] [(mkAdd64 (.reg .rbp) (.reg .rdi), 1, 0)]).setVReg .mm0
-    onesL).setVReg .mm1 h2L).setVReg .mm2 grpL
+/-- At a matching byte: the frame. -/
+def bitS : SState := withX frameS
 
-/-- At the key's comparison: `bitS` and region 2 the bucket's key, 48 below `RBP + R11`. -/
+/-- At the key's comparison: the frame, region 1 the bucket's key, 48 below `RBP + R11`. -/
 def cmpS : SState :=
-  (((initRo [1, 2] [216, 16, 4] frameRsp [] []
-      [(mkAdd64 (.reg .rbp) (.reg .rdi), 1, 0), (mkAdd64 (.reg .rbp) (.reg .r11), 2, 48)]).setVReg .mm0
-    onesL).setVReg .mm1 h2L).setVReg .mm2 grpL
+  withX (initRo [1] [216, 4] frameRsp [] [] [(mkAdd64 (.reg .rbp) (.reg .r11), 1, 48)])
 
 /-- The jump table's index: the fixup's table, zero-extended. -/
 def tblSym : Sym := .un (.zext .W8) .W32 (.load 2 9 1)
