@@ -23,8 +23,7 @@ position's windows and the row's fold in the path's record, then calls
   and `RunIf`; `WalkRecs`: the records of the paths walked so far;
 * `MeaningPcsSameDigest`: `pcs_same_digest`, a node's cells and a sibling's are one digest;
 * `PathPre`, `PathAt`: what `pcs_path` starts from at the `j`-th path, and what it establishes of
-  a walked path; `pathOf`: the walked path of the guest's cells; `WalkedIf`: the window walk at
-  given siblings;
+  a walked path; `pathOf`: the walked path of the guest's cells;
 * **`MeaningPcsPath c w cd`**: from `PathPre` there is a walked path of tie `c` of which `PathAt`
   holds: it passes the guest's checks among the paths before it (`Walked.Ok`) and its record is
   the one at `rec`;
@@ -115,14 +114,6 @@ def PathAt (w cd : ℕ) (rd : Reader) (rec cap flags : E) (j : ℕ) (ws : List W
 cap. -/
 def pathOf (w c o q : ℕ) (row : List K) (sibs : List Digest320) : Walked :=
   walkedBy treeHash (qw * w) (Tie.ofCode c) o ⟨q, row, sibs⟩
-
-/-- **The window walk at the siblings `sibs`** (what `MeaningPcsWalkIf` gives of the siblings it
-names): `w` windows of them, the node above read through `top`, each window's run in `rec`. -/
-def WalkedIf (rd : Reader) (w : ℕ) (d : Digest320) (q : ℕ) (rec top : E)
-    (sibs : List Digest320) : Prop :=
-  sibs.length = qw * w ∧ NodeIf rd top (climbNode d q sibs (qw * w)) ∧
-    ∀ i < w, ∃ run : E, LoadHolds rd rec i run ∧
-      RunIf rd run (climbNode d q sibs (qw * i)) (pathWindow q i) ((sibs.drop (qw * i)).take qw)
 
 /-- **`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`** at the tie `c`, of a level of `w`
 windows below a cap of depth `cd`. From `PathPre`, there is a walked path at that position, of that
