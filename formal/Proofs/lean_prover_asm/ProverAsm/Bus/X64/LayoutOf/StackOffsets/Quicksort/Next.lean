@@ -144,6 +144,20 @@ theorem fresh_of (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     · exact absurd hbr hnb
     · exact .inl (.inr (.inr (hv i hi)))
 
+/-- A byte of the frame below the return address is in a frame cut's dirty range. -/
+theorem frameByte_dirty (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {B : Cut2}
+    (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty) {g' : Nat → BitVec 64} {d : MachineData}
+    (e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128) {a : BitVec 64} (ha : FrameByte m0 a) :
+    InLim (B.envAt k g' d) B.dirty a := by
+  obtain ⟨hS0, -⟩ := stack_facts hpre
+  have hb : (rspOf m0 - BitVec.ofNat 64 128).toNat = (rspOf m0).toNat - 128 :=
+    Coarsen.rsp_sub (by omega)
+  refine ⟨(0, 0, 128), hdB, g' 17, 136, ?_, ?_, ?_⟩
+  · show (B.regions g')[0]? = _
+    rw [Cut.regions_get, hcB.1]; rfl
+  · rw [e17, hb]; simp only; have := ha.1; omega
+  · rw [e17, hb]; simp only; have := ha.2; omega
+
 omit [Host] in
 theorem ww_of_edgeOkF {k0 : Nat} {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {lim : List (Nat × Nat × Nat)} (h : edgeOkF k0 σ' A B p Sy lim = true) :
@@ -175,15 +189,8 @@ theorem next_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     show (sv σ' 17).eval _ = _
     rw [fixed_sv hfx (by decide)]
     rfl
-  have hframe : ∀ a, FrameByte m0 a → InLim (B.envAt k g' st'.data) B.dirty a := fun a ha => by
-    obtain ⟨hS0, -⟩ := stack_facts hpre
-    have hb : (rspOf m0 - BitVec.ofNat 64 128).toNat = (rspOf m0).toNat - 128 :=
-      Coarsen.rsp_sub (by omega)
-    refine ⟨(0, 0, 128), hdB, g' 17, 136, ?_, ?_, ?_⟩
-    · show (B.regions g')[0]? = _
-      rw [Cut.regions_get, hcB.1]; rfl
-    · rw [e17, hb]; simp only; have := ha.1; omega
-    · rw [e17, hb]; simp only; have := ha.2; omega
+  have hframe : ∀ a, FrameByte m0 a → InLim (B.envAt k g' st'.data) B.dirty a :=
+    fun a ha => frameByte_dirty hpre hS hcB hdB e17 ha
   refine hA.nextF hm hpc hok (fresh_of hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) hreg hba) hal hbd
     (fun a h => ?_) ⟨(Coarsen.df_leaf hm).trans hdf,
       inv_leaf hpre hS hA hcA hregA.bornVS hm hww hinv, hreg, hba, hQ⟩

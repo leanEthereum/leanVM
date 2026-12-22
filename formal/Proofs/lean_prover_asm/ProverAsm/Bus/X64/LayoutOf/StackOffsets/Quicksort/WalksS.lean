@@ -135,6 +135,34 @@ theorem okT1Ia : edgeOkF 18 (σIa 1) t1 ia 5 wT1.S2 (writable t1) = true := by
 
 theorem okXR : exitOk 128 x.toCut wX.S0 (.var 16) [] = true := by decide +kernel
 
+/-! ## The calls' arguments -/
+
+/-- A call's arguments: RSP the frame's base, RDI, RSI, RDX, RCX. -/
+def Args (S : SState) (rdi rsi rdx rcx : Sym) : Prop :=
+  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some rdi ∧ S.reg .rsi = some rsi ∧
+    S.reg .rdx = some rdx ∧ S.reg .rcx = some rcx
+
+instance (S : SState) (rdi rsi rdx rcx : Sym) : Decidable (Args S rdi rsi rdx rcx) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
+/-- `sizes`' pointer and length, `c`'s words, as `sort4_stable` takes them. -/
+abbrev spL : Sym := .load 4 0 8
+abbrev slenL : Sym := .load 4 8 8
+
+theorem argsSs : Args wSs.S2 (.var 22) scrN spL slenL := by decide +kernel
+theorem argsK1 : Args wK1.S0 (add64 (.var 22) (.lit 32)) (add64 (.lit 32) scrN) spL slenL := by
+  decide +kernel
+theorem argsK2 : Args wK2.S0 scrN (.lit 8) (.var 3) cAddr := by decide +kernel
+theorem argsK3 : Args wK3.S0 vHalf (add64 scrN (.lit 64)) spL slenL := by decide +kernel
+theorem argsK4 : Args wK4.S0 (add64 (.var 22) (add64 (mul8 half) (.lit 32))) (add64 (.lit 96) scrN)
+    spL slenL := by decide +kernel
+theorem argsK5 : Args wK5.S0 (add64 scrN (.lit 64)) (.lit 8) scrH cAddr := by decide +kernel
+theorem argsK6 : Args wK6.S1 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsS4 : Args wS4.S1 (.var 22) (.var 3) spL slenL := by decide +kernel
+theorem argsJ1 : Args wJ1.S0 vHalf scrH spL slenL := by decide +kernel
+theorem argsJ2 : Args wJ2.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+theorem argsT1 : Args wT1.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
