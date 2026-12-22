@@ -165,6 +165,4 @@ theorem gotPairwise_of [Kraken.Labels] {base : Nat}
   rw [h l hl, h l' hl']
   omega
 
-end
-
 end ProverAsm.Runtime
