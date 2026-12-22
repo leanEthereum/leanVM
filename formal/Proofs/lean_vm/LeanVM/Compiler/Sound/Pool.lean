@@ -1,8 +1,7 @@
 /-
   LeanVM.Compiler.Sound.Pool
 
-  The valuation by places, the facts an instruction gives about frame words, and what the pools
-  of a scope claim.
+  The valuation by places, and the facts an instruction gives about frame words.
 -/
 
 module
@@ -13,15 +12,13 @@ public import LeanVM.Compiler.Place
 public import LeanVM.Core.Loc
 
 /-!
-# Frame words, places and pools
+# Frame words and places
 
 * `wd L fp o` is the word of frame cell `o` (`0` if the cell is no memory), and `valP L fp locs`
   the valuation by places: a value is the word of its cell, or for an `addr` pointer the word of
   its cell times `g^exp`.
 * `holds_*`: what `Core.Holds` of each resolved instruction says about `wd`. The memory is one
   fixed image, so a fact about a cell, once an instruction has checked it, stays.
-* `PoolOK`: every entry of a scope's pools names a cell that holds the pooled relation (P3). It
-  holds of the scope a function starts with, and it is the invariant of the placement walk.
 -/
 
 namespace LeanVM.Compiler
@@ -77,13 +74,20 @@ theorem word_limbsOf (c : E) : Core.word (limbsOf c).1 (limbsOf c).2.1 (limbsOf 
   show E.ofLimbs _ _ _ = c
   rw [limbsOf, ofBits_lane, ofBits_lane, ofBits_lane, ofLimbs_limb]
 
-theorem word_gpow {e : ℕ} (he : e < 2 ^ 128) :
-    Core.word (gpowLimbs e).1 (gpowLimbs e).2.1 (gpowLimbs e).2.2 = ofK (addressOfIndex e) := by
-  show E.ofLimbs (K.ofBits (gpowBits e)) (K.ofBits 0) (K.ofBits 0) = _
-  rw [gpowBits_eq, ofBits_toNat, gpowK_eq he, ofK_eq_ofLimbs]
-  rfl
+/-- A word of one lane. -/
+theorem word_low (a : ℕ) : Core.word a 0 0 = ofK (K.ofBits a) := by
+  rw [ofK_eq_ofLimbs]; rfl
+
+theorem ofBits_one : ofK (K.ofBits 1) = 1 := by rw [← word_low, word_one]
+
+theorem gpowBits_ok {e : ℕ} (he : e < 1048576) : K.ofBits (gpowBits e) = addressOfIndex e := by
+  rw [gpowBits_eq, ofBits_toNat, gpowK_eq (lt_trans he (by decide))]
 
 theorem ofK_one : ofK (1 : K) = 1 := map_one (algebraMap K E)
+
+theorem ofK_gpow_zero : ofK (addressOfIndex 0) = 1 := by rw [addressOfIndex, pow_zero, ofK_one]
+
+theorem mul_gpow_zero (w : E) : w = w * ofK (addressOfIndex 0) := by rw [ofK_gpow_zero, mul_one]
 
 theorem isInK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
 
@@ -135,44 +139,6 @@ theorem holds_deref_fp {p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off
   obtain ⟨pw, v, hp, hK, ho, hr⟩ := h
   rw [wd_of_read hp]
   exact ⟨hK, hr⟩
-
-/-! ## Pools -/
-
-/-- **What the pools of a scope claim** (P3): every entry's cell holds the pooled relation on
-its key's cells. `main`'s frame is at `1`, where its pooled `1` is its own pointer. -/
-structure PoolOK (L : MemoryImage κ) (fp : K) (sc : Scope) : Prop where
-  consts : ∀ k o, sc.consts.get? k = some o → wd L fp o = Core.word k.1 k.2.1 k.2.2
-  xors : ∀ k o, sc.xors.get? k = some o → wd L fp o = wd L fp k.1 + wd L fp k.2
-  muls : ∀ k o, sc.muls.get? k = some o → wd L fp o = wd L fp k.1 * wd L fp k.2
-  loads : ∀ k o, sc.loads.get? k = some o →
-    IsInK (wd L fp k.1) ∧ L.read ((wd L fp k.1).limb 0 * addressOfIndex k.2) = some (wd L fp o)
-  mats : ∀ c l, sc.mats.get? c = some l → ∀ p ∈ l,
-    wd L fp p.2 = wd L fp c * ofK (addressOfIndex p.1)
-  selfFp : ∀ o, sc.selfFp = some o → wd L fp o = ofK fp
-
-/-- Places only grow, and a value's place never changes (P1). -/
-def Sub (m₁ m₂ : VMap Loc) : Prop := ∀ (v : V) (l : Loc), m₁[v]? = some l → m₂[v]? = some l
-
-theorem Sub.refl (m : VMap Loc) : Sub m m := fun _ _ h => h
-
-theorem Sub.trans {m₁ m₂ m₃ : VMap Loc} (h₁ : Sub m₁ m₂) (h₂ : Sub m₂ m₃) : Sub m₁ m₃ :=
-  fun v l h => h₂ v l (h₁ v l h)
-
-theorem Sub.insert {m : VMap Loc} {v : V} (l : Loc) (h : m.contains v = false) :
-    Sub m (m.insert v l) := by
-  intro a la ha
-  rw [KMap.getElem?_insert]
-  split
-  · next heq =>
-    subst heq
-    rw [KMap.getElem?_eq_none_of_contains_eq_false h] at ha
-    cases ha
-  · exact ha
-
-/-- Under the final places, a value placed during the walk has its place's word. -/
-theorem valP_of_sub {m F : VMap Loc} (h : Sub m F) {v : V} {l : Loc}
-    (hv : m[v]? = some l) : valP L fp F v = locVal L fp l := by
-  rw [valP, h v l hv]
 
 end
 end LeanVM.Compiler

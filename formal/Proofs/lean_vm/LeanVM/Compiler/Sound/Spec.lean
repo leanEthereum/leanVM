@@ -10,6 +10,7 @@ public import LeanVM.Compiler.Sound.Lowered
 public import LeanVM.Compiler.Sound.Pool
 public import LeanVM.Compiler.Sound.Fills
 public import LeanVM.Compiler.Compile
+public import LeanVM.Core.Memory.SizeTotal
 
 /-!
 # What the back end's correctness says
@@ -28,9 +29,10 @@ gives that. `Obl` is the hypothesis in the form today's cut obligations have: at
 For a function with no `match`, no `dispatch` and no precondition asked, it is true
 (`oblList_of_selFree`).
 
-**A compiled program on a memory** (`World`): the traced functions, their labelled code and jump
-table slots (`Compiled`: what `lowerProgram` returned, padded to `2 ^ logSize`), one memory image
-and the preconditions `U` the callers are asked for.
+**A compiled program on a memory** (`World`): the traced functions, their placed functions and
+the jump table slots, one memory image and the preconditions `U` the callers are asked for.
+`Compiled` is what the proofs take of the placed functions and the slots: facts of the lists and,
+per function, `PlacedOk`. Nothing in it says how they were found.
 
 * `World.vf g fp` is the valuation by places of function `g` at frame `fp` (`valP`);
 * `World.Pre g fp` is `g`'s precondition: `g` is a function other than `main`, the jump tables
@@ -44,10 +46,11 @@ and the preconditions `U` the callers are asked for.
 
 * (a) per pass: assembly is `Compiler.assemble_fetch` and `layout_consecutive`, emission is
   `PStmt.sem_of_run` with `emitFn_ops`, `emitFn_fills`, both proved, composed in
-  `lowered_sound`; placement is `PlaceFnSound`.
+  `lowered_sound`; placement is `PlacedSound`, of a placed function that is given: a check of it
+  (`CheckT.chkBT`) proves it.
 * (b) per function: `FnSound`, the contract `FunSpecLtReached` of `W.Pre`, `W.Post` for runs
   shorter than `n + 1` from all contracts for runs shorter than `n`.
-* (c) whole program: `ProgramSound`, a halting run from `(g^0, 1)` makes `main`'s body hold.
+* (c) whole program: `program_sound`, a halting run from `(g^0, 1)` makes `main`'s body hold.
 -/
 
 namespace LeanVM.Compiler
@@ -178,38 +181,73 @@ structure PlaceEnv {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx) (C : CallRel)
   or no call is asked for at all (`U` holds nowhere). -/
   consts : (∀ x ∈ constsOf ctx.loops ctx.id, wd Γ.L fp (2 + x.1) = x.2) ∨ ∀ g a, ¬ U g a
 
-/-- **Placement is sound** at one function: whenever `placeFn` succeeds, on any trace, a memory
-that has the meaning of the placed body at a frame (`PStmt.SemList`), with the program around as
-`PlaceEnv` says and the function's obligations, satisfies the core body under the valuation by
+/-- **A placed function is sound**: a memory that has the meaning of the placed body at a frame
+(`PStmt.SemList`), with the program around as `PlaceEnv` says, the slots `slots` holding the
+body's fills, and the function's obligations, satisfies the core body under the valuation by
 places, and the parameters are the argument words. `kret` receives the return words where the
 body returns: the run went on from the frame's return registers (`kretP`), or the function is
 `main`. -/
-def PlaceFnSound (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
-    (tf : TracedFn) : Prop :=
-  ∀ (pf : Placed) (tables' : Tables), placeFn loops sigs tables tf = .ok (pf, tables') →
-    ∀ {κ : ℕ} (Γ : Site κ) (fp : K) (C : CallRel) (U : FnId → List E → Prop)
-      (slots : Array KVal) (N : Prop) (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop)
-      (kret : List E → Prop),
-      PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize pf.fn.body) →
-      FillsIn slots (blockFills tf.core.id pf.fn.body 0) → SharedIn slots tables' →
-      ((loops[tf.core.id]?).any (·.registered) = true →
-        wd Γ.L fp (2 + (sigOf tf).1) = ofK fp) →
-      PStmt.SemList Γ fp pf.fn.body 0 N kj kretP khalt →
-      OblList C U Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True →
-      (tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) →
-      tf.core.params.map (valP Γ.L fp pf.locs) = frameWords Γ.L fp 2 (sigOf tf).1 ∧
-        Stmt.HoldsList C Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True kret
+def PlacedSound (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) (tf : TracedFn)
+    (pf : Placed) : Prop :=
+  ∀ {κ : ℕ} (Γ : Site κ) (fp : K) (C : CallRel) (U : FnId → List E → Prop) (N : Prop)
+    (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop) (kret : List E → Prop),
+    PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize pf.fn.body) →
+    FillsIn slots (blockFills tf.core.id pf.fn.body 0) →
+    ((loops[tf.core.id]?).any (·.registered) = true →
+      wd Γ.L fp (2 + (sigOf tf).1) = ofK fp) →
+    PStmt.SemList Γ fp pf.fn.body 0 N kj kretP khalt →
+    OblList C U Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True →
+    (tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) →
+    tf.core.params.map (valP Γ.L fp pf.locs) = frameWords Γ.L fp 2 (sigOf tf).1 ∧
+      Stmt.HoldsList C Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True kret
+
+mutual
+/-- The values of the `return`s of a statement. -/
+def retS : Stmt → List (List V)
+  | .ret vs => [vs]
+  | .ite _ z n => retL z ++ retL n
+  | .match_ _ arms => retA arms
+  | _ => []
+
+/-- The values of the `return`s of a block. -/
+def retL : List Stmt → List (List V)
+  | [] => []
+  | s :: ss => retS s ++ retL ss
+
+/-- The values of the `return`s of arms. -/
+def retA : List (List Stmt) → List (List V)
+  | [] => []
+  | a :: as => retL a ++ retA as
+end
+
+/-- **What the proofs take of a placed function** `pf` of `tf`, in a program of loop table `loops`
+and signatures `sigs` whose jump table slots are `slots`: its frame size, its body's closing
+`return`, its soundness, the parameters and the returned values in the calling convention's cells,
+a frame that holds those cells (with a registered loop helper's own pointer), and no call of
+`main`. -/
+structure PlacedOk (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) (tf : TracedFn)
+    (pf : Placed) : Prop where
+  frameLt : pf.fn.frameSize < 2 ^ 64
+  ret : ∃ vs, tf.core.body.getLast? = some (.ret vs)
+  sound : PlacedSound loops sigs slots tf pf
+  params : ∀ k (hk : k < tf.core.params.length),
+    pf.locs[tf.core.params[k]]? = some (.cell (2 + k))
+  rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
+    pf.locs[vs[k]]? = some (.cell (2 + tf.core.params.length + k))
+  size : 2 + tf.core.params.length + tf.rets +
+    (if (loops[tf.core.id]?).any (·.registered) then 1 else 0) ≤ pf.fn.frameSize
+  callees : ∀ g ∈ Memory.Stmt.blockCallees tf.core.body, g ≠ 1
 
 /-! ## A compiled program on a memory -/
 
 /-- A frame in a memory of `2^κ` words: `fp = g^a`, `a < 2^κ`. -/
 def InMem (κ : ℕ) (fp : K) : Prop := ∃ a < 2 ^ κ, fp = addressOfIndex a
 
-/-- A compiled program on a memory: the traced functions, their labelled code and jump table
+/-- A compiled program on a memory: the traced functions, their placed functions and jump table
 slots, the padded size, the memory, and the preconditions callers are asked for. -/
 structure World (κ : ℕ) where
   p : List TracedFn
-  fns : List Lowered
+  placed : List Placed
   slots : Array KVal
   logSize : ℕ
   hl : logSize ≤ maxLogBytecode
@@ -220,9 +258,27 @@ namespace World
 
 variable {κ : ℕ} (W : World κ)
 
-/-- The code is what the back end compiles the functions to, padded to `2 ^ logSize` slots. -/
-def Compiled : Prop :=
-  lowerProgram W.p = .ok (W.fns, W.slots) ∧ (assemble W.fns W.slots).size = 2 ^ W.logSize
+/-- The labelled code: the placed functions', emitted. -/
+def fns : List Lowered := W.placed.map fun pf => (emitFn pf.fn).1
+
+/-- `pf` is the program's placed function of `tf`. -/
+def PlacedAs (tf : TracedFn) (pf : Placed) : Prop := pf ∈ W.placed ∧ pf.fn.id = tf.core.id
+
+/-- **The placed functions are the program's, compiled**: `main` first and no loop helper, distinct
+names other than the jump tables', a placed function of each name in the same order, the slots
+filled with the arms' entries, the constant parameters right of the program, the code padded to
+`2 ^ logSize` slots, and every function placed as the proofs need (`PlacedOk`). -/
+structure Compiled : Prop where
+  main : (W.p.map (·.core.id)).head? = some 1
+  noTables : 0 ∉ W.p.map (·.core.id)
+  nodup : (W.p.map (·.core.id)).Nodup
+  mainNoLoop : ((loopTable W.p)[1]?).any (·.registered) = false
+  names : W.placed.map (·.fn.id) = W.p.map (·.core.id)
+  fills : FillsIn W.slots (fillsOf W.placed)
+  consts : ConstsOk (constsOf (loopTable W.p)) (W.p.map (·.core)) = true
+  size : (assemble W.fns W.slots).size = 2 ^ W.logSize
+  fn : ∀ tf ∈ W.p, ∀ pf, W.PlacedAs tf pf →
+    PlacedOk (loopTable W.p) (sigTable W.p) W.slots tf pf
 
 /-- The program, as the statement reads an assembled program's functions. -/
 def prog : LeanIsaProgram := (assemble W.fns W.slots).program W.logSize W.hl
@@ -235,12 +291,6 @@ def ent (g : FnId) : ℕ := W.layout.entry.getD g 0
 
 /-- The core program. -/
 def core : Core.Program := W.p.map (·.core)
-
-/-- The placed functions. -/
-def placed : List Placed :=
-  match placeProgram W.p with
-  | .ok r => r.1
-  | .error _ => []
 
 /-- The places of a function's values. -/
 def locs (g : FnId) : VMap Loc :=
@@ -311,12 +361,7 @@ def MainHolds : Prop := ∃ tf ∈ W.p, tf.core.id = 1 ∧ W.BodyHolds tf 1
 
 end World
 
-/-- **(a), placement, for every trace**: `placeFn` is sound whatever the trace (`placeSound`). -/
-def PlaceSoundStmt : Prop :=
-  ∀ (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : TracedFn),
-    PlaceFnSound loops sigs tables tf
-
-/-- **(b), for every program**: every function other than `main` of a compiled program whose
+/-- **For every program**: every function other than `main` of a compiled program whose
 obligations hold is compiled correctly, where the callers' preconditions carry the constant
 parameters. -/
 def FnSoundStmt : Prop :=

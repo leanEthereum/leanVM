@@ -1,8 +1,7 @@
 /-
   LeanVM.Compiler.Piece
 
-  The check of one function's placement, emission and assembly against given bytecode, which the
-  kernel evaluates function by function on a whole program.
+  What placement and emission give of a program's functions, as data (`FnOut`), and what the assembly reads of it.
 -/
 
 module
@@ -11,20 +10,13 @@ public import LeanVM.Compiler.Assemble
 public import LeanVM.Compiler.Place
 
 /-!
-# A function's piece
+# A program's functions as data
 
-`pieceOk loops sigs l t tf o pc0 frame cf` places the traced function `tf` from the jump tables `t`,
-emits it, and checks what that gives against `o` and the compiled function `cf`:
-
-* the jump tables after it are `t.after o`: `o.len` slots, and the shared tables `o.shared` made
-  before `t`'s (only the new ones are compared: placement only adds to the front, `placeFn_tables`);
-* the jump table slots it fills are `o.fills`, as `(slot, instruction)` of its own code;
-* its frame size and code size are `o.frame` and `o.size`;
-* `cf` is it, at entry `pc0`: its name, entry, length, and its code resolved at the layout `l`
-  with frame size `frame` (`main`'s frame holds the jump tables too) and cut in chunks.
-
-`Sound/Piece.lean` proves what a success says (`pieceOk_spec`) and composes the pieces of a
-program into `lowerProgram`'s result and the assembled functions.
+`FnOut` records what placement and emission give of one function: the jump tables' length after it, the shared tables it
+makes, the jump table slots it fills, its frame and code sizes. From the records of a program's functions, `tablesEnd`
+is the jump tables after them, `layoutInfo` of `infoOfOuts` their layout, `slotsOfOuts` the jump tables' slots, and
+`slotsOk`, `progChecks`, `jtHead` and `jtPartOk` are the checks of the slots, of the names and of `__jump_tables`'
+bytecode. `Sound/Assembled.lean` proves what they say.
 -/
 
 namespace LeanVM.Compiler
@@ -50,17 +42,6 @@ structure FnOut where
 /-- The jump tables after a function that gives `o`. -/
 def Tables.after (t : Tables) (o : FnOut) : Tables := ⟨o.len, o.shared ++ t.shared⟩
 
-/-- A jump table slot filled with instruction `i` of the function. -/
-def fillIs : Fill → Nat × Nat → Bool
-  | (s, .at _ i), (s', i') => s == s' && i == i'
-  | _, _ => false
-
-/-- Two lists, element by element. -/
-def allPairs {α β : Type} (r : α → β → Bool) : List α → List β → Bool
-  | [], [] => true
-  | a :: as, b :: bs => r a b && allPairs r as bs
-  | _, _ => false
-
 /-- A lowered function as the layout reads it: name, number of instructions, frame size. -/
 def infoOf (f : Lowered) : FnId × Nat × Nat := (f.id, f.code.size, f.frameSize)
 
@@ -80,32 +61,7 @@ def jtOf (base : Nat) (slots : Array KVal) : Lowered :=
 def fillsOfOut (tf : TracedFn) (o : FnOut) : List Fill :=
   o.fills.map fun x => (x.1, KVal.at tf.core.id x.2)
 
-/-- **A function's piece**, its placement also passing the test `extra` on the placed locations:
-placed from `t` and emitted, the function gives `o`, and resolved at the layout `l` from `pc0` with
-frame size `frame` it is `cf`. -/
-def pieceOkWith (extra : VMap Loc → Bool) (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout)
-    (t : Tables) (tf : TracedFn) (o : FnOut) (pc0 frame : Nat) (cf : CompiledFunction) : Bool :=
-  match placeFn loops sigs t tf with
-  | .error _ => false
-  | .ok (pf, t') =>
-      let e := emitFn pf.fn
-      t'.len == o.len && t'.shared.length == o.shared.length + t.shared.length &&
-        decide (t'.shared.take o.shared.length = o.shared) && allPairs fillIs e.2.toList o.fills &&
-        pf.fn.frameSize == o.frame && e.1.code.size == o.size && decide (cf.name = "") &&
-        cf.entryPc == pc0 && cf.instructionCount == o.size &&
-        decide (chunked (resolvedFn l pc0 { e.1 with frameSize := frame }) = cf.chunks) &&
-        extra pf.locs
-
-/-- **A function's piece**: placed from `t` and emitted, the function gives `o`, and resolved at
-the layout `l` from `pc0` with frame size `frame` it is `cf`. -/
-def pieceOk (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) (t : Tables) (tf : TracedFn)
-    (o : FnOut) (pc0 frame : Nat) (cf : CompiledFunction) : Bool :=
-  pieceOkWith (fun _ => true) loops sigs l t tf o pc0 frame cf
-
-/-! ## A program's pieces -/
-
-/-- The jump tables after the first `j` functions, from none. -/
-def tablesAt (os : List FnOut) (j : Nat) : Tables := (os.take j).foldl Tables.after {}
+/-! ## A program's tables, layout and slots -/
 
 /-- The jump tables after every function. -/
 def tablesEnd (os : List FnOut) : Tables := os.foldl Tables.after {}
@@ -174,40 +130,6 @@ def progChecks (p : List TracedFn) (loops : Loops) : Bool :=
 /-- No compiled function. -/
 def noFunction : CompiledFunction := ⟨"", 0, 0, []⟩
 
-/-- **The piece of function `j`** of the program `p`, which gives `os`, compiled to `cfs` (the
-functions past `__jump_tables`), at the layout `l`. -/
-def pieceAt (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) (p : List TracedFn)
-    (os : List FnOut) (cfs : List CompiledFunction) (j : Nat) : Bool :=
-  let n := (tablesEnd os).len
-  pieceOk loops sigs l (tablesAt os j) (p.getD j default) (os.getD j default)
-    (n + ((os.take j).map (·.size)).sum) ((framesOf n os).getD j 0) (cfs.getD j noFunction)
-
-/-- `pieceAt`, its placement also passing the test `extra j` on the placed locations. -/
-def pieceAtWith (extra : Nat → VMap Loc → Bool) (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout)
-    (p : List TracedFn) (os : List FnOut) (cfs : List CompiledFunction) (j : Nat) : Bool :=
-  let n := (tablesEnd os).len
-  pieceOkWith (extra j) loops sigs l (tablesAt os j) (p.getD j default) (os.getD j default)
-    (n + ((os.take j).map (·.size)).sum) ((framesOf n os).getD j 0) (cfs.getD j noFunction)
-
-/-- The pieces of functions `a` to `b - 1`. -/
-def piecesIn (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) (p : List TracedFn)
-    (os : List FnOut) (cfs : List CompiledFunction) (a b : Nat) : Bool :=
-  (List.range' a (b - a)).all (pieceAt loops sigs l p os cfs)
-
-/-- `piecesIn`, the placement of each function `j` also passing the test `extra j` on its placed
-locations. -/
-def piecesInWith (extra : Nat → VMap Loc → Bool) (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout)
-    (p : List TracedFn) (os : List FnOut) (cfs : List CompiledFunction) (a b : Nat) : Bool :=
-  (List.range' a (b - a)).all (pieceAtWith extra loops sigs l p os cfs)
-
-/-- The locations function `j` of `p` is placed at, from the jump tables the functions before it
-leave: none if its placement fails. -/
-def placedLocsAt (loops : Loops) (sigs : FMap (Nat × Nat)) (p : List TracedFn) (os : List FnOut)
-    (j : Nat) : VMap Loc :=
-  match placeFn loops sigs (tablesAt os j) (p.getD j default) with
-  | .ok r => r.1.locs
-  | .error _ => {}
-
 /-- Chunk `k` of `__jump_tables`, `main`'s frame from `base`, resolved at the layout `l`: one `SET`
 a slot. -/
 def jtChunk (l : Layout) (base : Nat) (slots : Array KVal) (k : Nat) : List OffsetInstruction :=
@@ -236,8 +158,6 @@ def jtHead (slots : Array KVal) (cf : CompiledFunction) : Bool :=
   cf.name == "" && cf.entryPc == 0 && cf.instructionCount == slots.size &&
     cf.chunks.length == (slots.size + chunkSize - 1) / chunkSize &&
     cf.chunks.all (·.length ≤ chunkSize)
-
-
 
 end
 end LeanVM.Compiler

@@ -233,7 +233,8 @@ theorem callSem_of_run {n : ℕ}
 mutual
 /-- **A run through a placed statement's instructions has its meaning.** -/
 theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
-    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (s : PStmt) (pos k : ℕ) (next : Prop) (kj : E → E → Prop)
+    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (s : PStmt) (pos k : ℕ) (next : Prop)
+    (kj : E → E → Prop)
     (kret : Prop) (khalt : E → E → Prop), CodeAt code pos (stmtOps s pos) → k ≤ n →
     SafeAt prog Γ fp k pos → NextOK prog Γ fp k (pos + stmtSize s) next → JumpOK prog Γ k kj →
     RetOK prog Γ fp k kret → JumpOK prog Γ k khalt → PStmt.Sem Γ fp s pos next kj kret khalt
@@ -373,7 +374,8 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
 
 /-- A run through a block's instructions has its meaning. -/
 theorem PStmt.semList_of_run (hL : Loaded prog Γ code) {n : ℕ}
-    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (b : List PStmt) (pos k : ℕ) (next : Prop) (kj : E → E → Prop)
+    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (b : List PStmt) (pos k : ℕ)
+    (next : Prop) (kj : E → E → Prop)
     (kret : Prop) (khalt : E → E → Prop), CodeAt code pos (blockOps b pos) → k ≤ n →
     SafeAt prog Γ fp k pos → NextOK prog Γ fp k (pos + blockSize b) next → JumpOK prog Γ k kj →
     RetOK prog Γ fp k kret → JumpOK prog Γ k khalt → PStmt.SemList Γ fp b pos next kj kret khalt
@@ -388,7 +390,8 @@ theorem PStmt.semList_of_run (hL : Loaded prog Γ code) {n : ℕ}
 
 /-- A run entering the stages of a chain by a jump has the meaning of the arm it enters. -/
 theorem PStmt.stagesJump_of_run (hL : Loaded prog Γ code) {n : ℕ}
-    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (ss : List (List (List PStmt))) (pos k : ℕ) (next kret : Prop)
+    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (ss : List (List (List PStmt)))
+    (pos k : ℕ) (next kret : Prop)
     (khalt : E → E → Prop), CodeAt code pos (stagesOps ss pos) → k ≤ n →
     NextOK prog Γ fp k (pos + stagesSize ss) next → RetOK prog Γ fp k kret → JumpOK prog Γ k khalt →
     ∀ d f, SafeReached prog Γ.L k ⟨d.limb 0, f.limb 0⟩ →
@@ -408,7 +411,8 @@ theorem PStmt.stagesJump_of_run (hL : Loaded prog Γ code) {n : ℕ}
 
 /-- A run entering the arms of a stage by a jump has the meaning of the arm it enters. -/
 theorem PStmt.armsJump_of_run (hL : Loaded prog Γ code) {n : ℕ}
-    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (as : List (List PStmt)) (pos k : ℕ) (kj : E → E → Prop)
+    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) : ∀ (as : List (List PStmt)) (pos k : ℕ)
+    (kj : E → E → Prop)
     (kret : Prop) (khalt : E → E → Prop), CodeAt code pos (armsOps as pos) → k ≤ n →
     (∀ k' ≤ k, ∀ d f, SafeReached prog Γ.L k' ⟨d.limb 0, f.limb 0⟩ → kj d f) →
     RetOK prog Γ fp k kret → JumpOK prog Γ k khalt →

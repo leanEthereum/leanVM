@@ -1,7 +1,7 @@
 /-
   LeanVM.Compiler.Sound.Main
 
-  The back end is correct: per function and for the whole program.
+  The code of a compiled program (`World.Compiled`) is sound: per function and for the whole program.
 -/
 
 module
@@ -10,7 +10,7 @@ public import LeanVM.Compiler.Sound.Program
 import LeanVM.Semantics.Lemmas
 
 /-!
-# The back end's correctness
+# The soundness of a compiled program
 -/
 
 namespace LeanVM.Compiler
@@ -26,11 +26,8 @@ variable {κ : ℕ} {W : World κ}
 theorem World.names (hW : W.Compiled) :
     W.fns.map (·.id) = W.p.map (·.core.id) ∧ (W.p.map (·.core.id)).Nodup ∧
       0 ∉ W.p.map (·.core.id) ∧ (W.p.map (·.core.id)).head? = some 1 := by
-  obtain ⟨placed, tables, hpp, hfns, -, -⟩ := lowerProgram_ok hW.1
-  obtain ⟨hmain, hjt, hnd, -, hpf⟩ := placeProgram_ok hpp
-  obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
-  refine ⟨?_, hnd, hjt, hmain⟩
-  rw [hfns, ← forall₂_names hall, List.map_map]
+  refine ⟨?_, hW.nodup, hW.noTables, hW.main⟩
+  rw [World.fns, ← hW.names, List.map_map]
   rfl
 
 theorem World.nodup (hW : W.Compiled) : ((withTables W.fns W.slots).1.map (·.id)).Nodup := by
@@ -43,7 +40,7 @@ theorem FnAt.entry (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : L
     W.ent tf.core.id = totalSize pre ∧ totalSize pre + f.code.size ≤ 2 ^ W.logSize - 1 ∧
       f.code.size = blockSize pf.fn.body := by
   have hnd := World.nodup hW
-  refine ⟨?_, (assemble_fetch hnd hat.split W.hl hW.2).2, ?_⟩
+  refine ⟨?_, (assemble_fetch hnd hat.split W.hl hW.size).2, ?_⟩
   · have := layout_entry (withTables W.fns W.slots).2 hnd hat.split
     rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.name, this]
     rfl
@@ -62,13 +59,62 @@ theorem eq_of_name {p : List TracedFn} (hnd : (p.map (·.core.id)).Nodup) {tf tf
 theorem World.slots_lt (hW : W.Compiled) (hne : W.fns ≠ []) : W.slots.size < 2 ^ 30 := by
   have h1 := slots_le_total W.slots hne
   have h2 := assemble_size_gt W.fns W.slots
-  rw [hW.2] at h2
+  rw [hW.size] at h2
   have h3 := W.logSize_le
   split at h1
   · next he =>
     have : W.slots.size = 0 := by simpa using he
     omega
   · omega
+
+/-- **Every entry of the layout is inside the code.** -/
+theorem World.ent_lt (hW : W.Compiled) (g : FnId) : W.ent g < 2 ^ 128 := by
+  have hnd := World.nodup hW
+  have h30 := W.logSize_le
+  have hsz := assemble_size_gt W.fns W.slots
+  rw [hW.size] at hsz
+  have hfold := layout_fold (withTables W.fns W.slots).1 {} {} 0
+  unfold World.ent World.layout layoutOf
+  rw [layout_eq, KMap.getD_eq_getD_getElem?]
+  by_cases hg : g ∈ (withTables W.fns W.slots).1.map (·.id)
+  · obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
+    obtain ⟨pre, post, hsplit⟩ := List.append_of_mem hf
+    have hnp : f.id ∉ post.map (·.id) := by
+      have := hnd
+      rw [hsplit, List.map_append, List.map_cons] at this
+      exact (List.nodup_cons.mp (List.nodup_append.mp this).2.1).1
+    have he := (hfold.2.2 pre f post hsplit hnp).1
+    simp only at he ⊢
+    rw [he, Option.getD_some]
+    have : totalSize pre ≤ totalSize (withTables W.fns W.slots).1 := by
+      rw [hsplit, totalSize_append]; omega
+    omega
+  · have he := (hfold.2.1 g hg).1
+    simp only at he ⊢
+    rw [he]
+    simp
+
+/-- **The layout's frame of a function but `main`** is its placed frame: `main` comes first, and
+its frame alone takes the jump tables. -/
+theorem World.layout_frame_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
+    (hpa : W.PlacedAs tf pf) (hm : tf.core.id ≠ 1) :
+    W.layout.frame.getD tf.core.id 0 = pf.fn.frameSize := by
+  obtain ⟨hmem, hname⟩ := hpa
+  obtain ⟨l, r, hlr⟩ := List.append_of_mem hmem
+  have hsplit : W.fns = l.map (fun pf => (emitFn pf.fn).1) ++
+      (emitFn pf.fn).1 :: r.map (fun pf => (emitFn pf.fn).1) := by
+    rw [World.fns, hlr, List.map_append, List.map_cons]
+  have hl : l ≠ [] := by
+    rintro rfl
+    have h1 := hW.main
+    rw [← hW.names, hlr] at h1
+    simp only [List.nil_append, List.map_cons, List.head?_cons, Option.some.injEq] at h1
+    exact hm (hname ▸ h1)
+  obtain ⟨pre', hs'⟩ := withTables_keep W.slots hsplit (by simpa using hl)
+  have hfr := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hs'
+  have hn : (emitFn pf.fn).1.id = tf.core.id := hname
+  rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hn, hfr]
+  rfl
 
 /-- **What a function's code is given of the program around it** (`PlaceEnv`), the jump tables
 written and its constant parameters holding their words. -/
@@ -127,15 +173,12 @@ theorem placeEnv_of (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : 
 theorem World.params_vf (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (fp : K) :
     tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp 2 (sigOf tf).1 := by
   obtain ⟨pf, pre, post, f, hat⟩ := fnAt_of_mem hW htf
-  obtain ⟨ti, ti', hplace, -⟩ := hat.placed
-  obtain ⟨st', hrun, rfl, -, -, -, -⟩ := placeFn_ok hplace
-  have hp := placeBody_params W.L rfl hrun
   rw [World.vf, hat.locs]
   apply List.ext_getElem (by simp [frameWords, sigOf])
   intro k h1 _
   have hk : k < tf.core.params.length := by simpa using h1
   simp only [List.getElem_map, frameWords, List.getElem_range]
-  exact valP_of_cell (hp k hk)
+  simp only [valP, hat.ok.params k hk, locVal]
 
 /-- A word the frame's arguments hold at position `k` is the word of its cell `2 + k`. -/
 theorem frameWords_cell {L : MemoryImage κ} {fp : K} {n : ℕ} {x : ℕ × E}
@@ -170,24 +213,23 @@ theorem body_of_run (hW : W.Compiled) (hUc : W.ConstsIn) {tf : TracedFn} (htf : 
           (tf.core.id = 1 ∨ ∃ k' < k, ∃ rg, retRegs W.L fp = some rg ∧
             SafeReached W.prog W.L k' rg)) := by
   obtain ⟨pf, pre, post, f, hat⟩ := fnAt_of_mem hW htf
-  obtain ⟨ti, ti', hplace, hshared⟩ := hat.placed
   obtain ⟨hent, -, -⟩ := hat.entry hW
   rw [hent] at hs
   have env := placeEnv_of hW hat hjt hfp fun x hx => frameWords_cell (hUc _ _ hU x hx)
-  have hsem := lowered_sound W.L (World.nodup hW) hat.split hat.code W.hl hW.2 W.Pre W.Post hC hk hs
+  have hsem := lowered_sound W.L (World.nodup hW) hat.split hat.code W.hl hW.size W.Pre W.Post hC hk hs
     (next := True) (kj := fun _ _ => True)
     (kret := ∃ k' < k, ∃ rg, retRegs W.L fp = some rg ∧ SafeReached W.prog W.L k' rg)
     (khalt := fun _ _ => True) (fun _ _ _ => trivial) (fun _ _ _ _ _ => trivial)
     (fun k' hk' rg hr hs' => ⟨k', hk', rg, hr, hs'⟩) (fun _ _ _ _ _ => trivial)
   have hvf : W.vf tf.core.id fp = valP W.L fp pf.locs := by rw [World.vf, hat.locs]
   rw [hvf]
-  obtain ⟨hparams, hbody⟩ := placeFn_sound pf ti' hplace _ fp W.C W.U W.slots True
+  obtain ⟨hparams, hbody⟩ := hat.ok.sound _ fp W.C W.U True
     (fun _ _ => True) _ (fun _ _ => True)
     (fun rs => rs = frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2 ∧
       (tf.core.id = 1 ∨ ∃ k' < k, ∃ rg, retRegs W.L fp = some rg ∧
-        SafeReached W.prog W.L k' rg)) env hat.fills hshared hself hsem
+        SafeReached W.prog W.L k' rg)) env hat.fills hself hsem
     (hvf ▸ hobl fp hfp hU) (fun h => ⟨rfl, h⟩)
-  obtain ⟨-, -, -, -, -, -, vs, hvs⟩ := placeFn_ok hplace
+  obtain ⟨vs, hvs⟩ := hat.ok.ret
   exact ⟨hparams, holdsList_ret_any hvs hbody⟩
 
 /-- A frame whose return registers are read is in the memory. -/
@@ -223,9 +265,7 @@ theorem fn_sound_plain (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) {tf 
 
 /-- `main` is no loop helper. -/
 theorem main_not_registered (hW : W.Compiled) : ¬W.registered 1 := by
-  obtain ⟨placed, tables, hpp, -⟩ := lowerProgram_ok hW.1
-  have := (placeProgram_ok hpp).2.2.2.1
-  rw [World.registered, this]
+  rw [World.registered, hW.mainNoLoop]
   exact Bool.false_ne_true
 
 /-- **`__jump_tables` writes the jump tables**: a run from `(g^0, 1)` reaches `main`'s entry at
@@ -273,7 +313,7 @@ theorem jt_of_run (hW : W.Compiled) {k : ℕ}
       rw [show m.id = ({ m with frameSize := m.frameSize + W.slots.size }  : Lowered).id from rfl,
         hentry]
       simp [totalSize]
-    have hL := loaded_of_assemble W.L hndw hsplit0 W.hl hW.2 W.Pre W.Post
+    have hL := loaded_of_assemble W.L hndw hsplit0 W.hl hW.size W.Pre W.Post
     obtain ⟨k', hk', hseg, hs'⟩ := seg_run hL _ 0 k (fun o ho => by
       simp only [opsOf, List.mem_map, Array.mem_toList_iff, Array.mem_map] at ho
       obtain ⟨_, ⟨_, _, rfl⟩, rfl⟩ := ho

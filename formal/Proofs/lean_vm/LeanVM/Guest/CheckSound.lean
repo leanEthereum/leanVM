@@ -109,7 +109,7 @@ theorem nth_eq {α : Type} {l : List α} {n : ℕ} {d : α} (h : n < l.length) :
 
 theorem limb_ofK0 (a : K) : (ofK a).limb 0 = a := by simp
 
-theorem char2 (a b : E) : a + (a + b) = b := by
+theorem add_add_self (a b : E) : a + (a + b) = b := by
   rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]
 
 theorem eq_imm_of_limbs {x : E} {k0 k1 k2 : ℕ} (h0 : limbNat x 0 = k0) (h1 : limbNat x 1 = k1)
@@ -150,10 +150,10 @@ theorem perm3_sound {x y z p q r : ℕ} (h : perm3 x y z p q r = true) {vX vY : 
     ⟨⟨rfl, rfl⟩, rfl⟩) | ⟨⟨rfl, rfl⟩, rfl⟩) | ⟨⟨rfl, rfl⟩, rfl⟩
   · rw [wd_of hx, wd_of hy, wd_of hz]
   · rw [wd_of hx, wd_of hy, wd_of hz, add_comm]
-  · rw [wd_of hx, wd_of hy, wd_of hz, char2]
-  · rw [wd_of hx, wd_of hy, wd_of hz, add_comm vX, char2]
-  · rw [wd_of hx, wd_of hy, wd_of hz, add_comm, char2]
-  · rw [wd_of hx, wd_of hy, wd_of hz, add_comm (vX + vY), add_comm vX, char2]
+  · rw [wd_of hx, wd_of hy, wd_of hz, add_add_self]
+  · rw [wd_of hx, wd_of hy, wd_of hz, add_comm vX, add_add_self]
+  · rw [wd_of hx, wd_of hy, wd_of hz, add_comm, add_add_self]
+  · rw [wd_of hx, wd_of hy, wd_of hz, add_comm (vX + vY), add_comm vX, add_add_self]
 
 theorem xorIn_sound (hB : BookHolds L fp B) {o p q r : ℕ} (h : xorIn B o p q r = true) :
     wd L fp r = wd L fp p + wd L fp q := by
@@ -965,7 +965,8 @@ theorem envOf_holds {env : List (ℕ × Sym)}
     (h : ∀ p ∈ env, L.read (fp * addressOfIndex p.1) = some (p.2.val fp)) : EnvHolds L fp (envOf
         env) := by
   unfold envOf
-  suffices ∀ (l : List (ℕ × Sym)) (t : Trie Sym), EnvHolds L fp t → (∀ p ∈ l, L.read (fp * addressOfIndex p.1) = some (p.2.val fp)) →
+  suffices ∀ (l : List (ℕ × Sym)) (t : Trie Sym), EnvHolds L fp t →
+      (∀ p ∈ l, L.read (fp * addressOfIndex p.1) = some (p.2.val fp)) →
       EnvHolds L fp (l.foldl (fun t p ↦ t.set p.2 envDepth p.1) t) from this env .nil EnvHolds.nil h
   intro l
   induction l with
@@ -1622,7 +1623,8 @@ def RetWords (L : MemoryImage κ) (fp : K) (X : Fx) (Kb : ℕ) (rs : List E) : P
 
 /-- What a walk of runs with at most `K` steps assumes: its context, the jump table, and every
 function's contract for runs shorter than `K`. -/
-structure WalkEnv (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
+structure WalkEnv (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop)
+    (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
     (Kb : ℕ) : Prop where
   hyp : WalkHyp L fp f X
   jt : JTHolds X.G L
@@ -1659,7 +1661,8 @@ theorem ChainArr.mono {x : ℕ} {succ : List ℕ} {k k' : ℕ} (h : ChainArr L f
 /-- **What the walk of a block from a position gives**: the block's core semantics under the
 check's valuation, with any continuation the run's arrival at the join, or at a chained `match`'s
 arm, gives; the pending atoms; and that the run arrives at the join, or at the arm. -/
-def WalkGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def WalkGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ)
+    (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (ss : List Core.Stmt) (st : CS) (P : List Core.Atom) : Prop :=
   ∀ k (N : Prop), PosOk L fp f X Kb st k → chkL X ss st P ≠ .fail →
     (∀ J, chkL X ss st P = .join J → ∀ k', k' ≤ k → SegRun L fp f X Kb J k' → N) →
@@ -1674,7 +1677,8 @@ theorem pendOk_sound (W : WalkEnv Prog cert A L fp f X Kb) {st : CS} {k : ℕ} (
   fun a ha ↦ atomOk_sound W.hyp.ctx.pows hp.book hp.psi (List.all_eq_true.mp h a ha)
 
 /-- What the rest of a walk gives from the join `J`, at `k2 ≤ k` steps. -/
-def RestGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def RestGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ)
+    (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (r : Res) (ss : List Core.Stmt) (N : Prop) (P : List Core.Atom) (k : ℕ) : Prop :=
   Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
     (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧

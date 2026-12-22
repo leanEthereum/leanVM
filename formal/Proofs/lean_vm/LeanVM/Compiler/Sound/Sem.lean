@@ -24,8 +24,8 @@ It is read off the instructions alone, so it claims nothing the instructions do 
 a jump goes depends on what its cells hold, which emission does not know: every continuation of a
 taken jump is under the hypotheses that name its target (the target cell holds the pc meant, the
 frame cell holds this frame's pointer, a callee's frame holds the return registers, the callee's
-precondition holds). Placement discharges them from the facts of the instructions before
-(`Sound.Place`), and `PStmt.sem_of_run` proves the meaning of a run with no invariant at all.
+precondition holds). The soundness check discharges them from the facts of the instructions before
+(`Check/Sound/`), and `PStmt.sem_of_run` proves the meaning of a run with no invariant at all.
 
 * a straight-line instruction is `Core.Holds` of its resolved form;
 * `ite`: the branch taken by the condition word, the `else` block entered at its own pc;
@@ -65,6 +65,27 @@ def Site.tgt (q : ℕ) : E := ofK (addressOfIndex (Γ.pc0 + q))
 /-- The instructions `ops`, none a jump, the first at instruction `pos`, hold. -/
 def SegHolds (ops : List LOp) (pos : ℕ) : Prop :=
   ∀ i (h : i < ops.length), Holds Γ.L (Γ.pc0 + pos + i) fp (Γ.R ops[i])
+
+variable {Γ fp} in
+/-- A run of instructions holds if its first does and the rest from the next position. -/
+theorem segHolds_cons {o : LOp} {os : List LOp} {pos : ℕ} :
+    SegHolds Γ fp (o :: os) pos ↔
+      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) ∧ SegHolds Γ fp os (pos + 1) := by
+  constructor
+  · intro h
+    refine ⟨h 0 (Nat.zero_lt_succ _), fun i hi => ?_⟩
+    have := h (i + 1) (Nat.succ_lt_succ hi)
+    have e : Γ.pc0 + (pos + 1) + i = Γ.pc0 + pos + (i + 1) := by omega
+    rw [e]
+    exact this
+  · rintro ⟨h0, h1⟩ i hi
+    cases i with
+    | zero => exact h0
+    | succ i =>
+        have := h1 i (Nat.lt_of_succ_lt_succ hi)
+        have e : Γ.pc0 + (pos + 1) + i = Γ.pc0 + pos + (i + 1) := by omega
+        rw [e] at this
+        exact this
 
 /-- A `JUMP`: its three cells hold words of `K`; `fall` if the condition is zero, else `taken`
 of the target words. -/

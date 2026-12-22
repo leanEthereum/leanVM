@@ -1,37 +1,35 @@
 /-
   LeanVM.Compiler.Sound
 
-  The Lean back end's correctness: the end theorems, checked against their statements, and their
+  What is proved of the Lean back end: the end theorems, checked against their statements, and their
   axioms.
 -/
 
 module
 
 public import LeanVM.Compiler.Sound.Consts
-public import LeanVM.Compiler.Sound.Cut
 public import LeanVM.Compiler.Sound.Hints
+public import LeanVM.Compiler.Sound.OfCheck
 
 /-!
-# The back end's correctness
+# What is proved of the back end
 
-The compiler's back end in Lean (`Compiler.Place`, `Emit`, `Assemble`) is correct, control flow
-included, for every trace: `placeSound` proves `PlaceSoundStmt`, and the end statements hold for
-every program (`fnSound`, `programSound`).
+Emission and assembly (`Compiler.Emit`, `Assemble`) are proved correct, control flow included. Placement
+(`Compiler.Place`) is not: each placed function is checked instead. The end statements (`fnSound`, `programSound`)
+hold for a program whose placed functions pass (`World.Compiled`), whatever wrote them.
 
 By pass:
 
 * **assembly** (`Sound/Asm.lean`): `assemble_fetch`, the program holds at `entry + i` the
   resolved instruction `i` of each function; `layout_consecutive`; `gpowTable_spec`;
 * **hints** (`Sound/Hints.lean`): `assemble_dropHints`, `layoutOf_dropHints`, the program and the
-  layout read no hint, so every theorem here holds whatever advice the provers' executors follow
-  (`Complete/AllocSel.lean`: a dispatch's hint reserves the frame of the callee it selects);
+  layout read no hint, so every theorem here holds whatever advice the provers' executors follow;
 * **emission** (`Sound/Ops.lean`, `Fills.lean`, `Sem.lean`, `Run.lean`): `emitFn_ops`,
   `emitFn_fills`, `emitBlockSize`; `PStmt.sem_of_run`, a halting run through a placed statement's
   instructions has its meaning, calls by the callees' contracts at fewer steps; `lowered_sound`
   composes it with assembly;
-* **placement** (`Sound/Pool.lean` to `Fn.lean`): `placeAtom_spec` (every atom), `placeBlock_lays`
-  (every statement and block, chains of `match`es included, `Sound/Chain.lean`), `placeFn_sound`
-  (`PlaceFnSound` on every trace), `placeSound`.
+* **placement** (`Sound/Means.lean`, `Nodes.lean`, `Branches.lean`, `Check/Sound/Fn.lean`): placed statements that pass
+  the check mean their core statements, chains of `match`es included.
 
 And composed (`Sound/Program.lean`, `Main.lean`, `Consts.lean`):
 
@@ -44,15 +42,11 @@ And composed (`Sound/Program.lean`, `Main.lean`, `Consts.lean`):
 * `World.params_vf`: at every frame, a function's parameters are its argument words under the
   valuation by places.
 
-And a program's equation by pieces (`Sound/Piece.lean`, `Compiles.lean`): `pieceOk_spec`, what a
-kernel-checked piece of one function says, and `compiles_of_pieces`, a program compiled from the
-pieces of its functions and checks on numbers (`lowerProgram` succeeds and the assembled functions
-are the given ones); `placed_locs_of_pieces`, `world_locs_of_pieces`, the places of each function's values; and a
-function's piece from parts, its walk cut between top-level statements (`Sound/Cut.lean`,
-`pieceAt_of_cut`).
+And a program from its placed functions as data (`Sound/Assembled.lean`, `Placed.lean`, `OfCheck.lean`): the program
+assembled from placed functions that pass the checks is `World.Compiled` (`PlacedProgram.compiled`).
 
-No certificate enters: the hypotheses are that `lowerProgram` succeeded (`World.Compiled`, its
-constant parameters checked), the memory is within the address space, and the functions'
+The hypotheses are that the placed functions are sound and their code the program's
+(`World.Compiled`), the memory is within the address space, and the functions'
 obligations (`World.Obligations`: selectors in range and callees' preconditions, each given what
 precedes it).
 -/
@@ -64,8 +58,6 @@ example : EmitBlockSize := emitBlockSize
 example {κ : ℕ} (W : World κ) (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) (tf : TracedFn)
     (htf : tf ∈ W.p) (hne : tf.core.id ≠ 1) (hobl : W.Obligations tf) : W.FnSound tf :=
   fn_sound hW hκ hUc htf hne hobl
-
-example : PlaceSoundStmt := placeSound
 
 example : FnSoundStmt := fnSound
 
@@ -111,22 +103,6 @@ example : ProgramSoundStmt := programSound
 #guard_msgs in
 #print axioms LeanVM.Compiler.lowered_sound
 
-/-- info: 'LeanVM.Compiler.placeAtom_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.placeAtom_spec
-
-/-- info: 'LeanVM.Compiler.placeBlock_lays' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.placeBlock_lays
-
-/-- info: 'LeanVM.Compiler.placeFn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.placeFn_sound
-
-/-- info: 'LeanVM.Compiler.placeSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.placeSound
-
 /-- info: 'LeanVM.Compiler.fn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.fn_sound
@@ -159,23 +135,3 @@ example : ProgramSoundStmt := programSound
 /-- info: 'LeanVM.Compiler.World.params_vf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.World.params_vf
-
-/-- info: 'LeanVM.Compiler.pieceOk_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.pieceOk_spec
-
-/-- info: 'LeanVM.Compiler.compiles_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.compiles_of_pieces
-
-/-- info: 'LeanVM.Compiler.placed_locs_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.placed_locs_of_pieces
-
-/-- info: 'LeanVM.Compiler.world_locs_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.world_locs_of_pieces
-
-/-- info: 'LeanVM.Compiler.pieceAt_of_cut' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Compiler.pieceAt_of_cut

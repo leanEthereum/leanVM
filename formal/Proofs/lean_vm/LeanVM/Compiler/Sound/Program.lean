@@ -1,13 +1,14 @@
 /-
   LeanVM.Compiler.Sound.Program
 
-  What a compiled program is made of: the checks its compilation passed, each function's
-  placement, and where its code lies in the assembled program.
+  What a compiled program is made of: each function placed, and where its code lies in the
+  assembled program.
 -/
 
 module
 
-public import LeanVM.Compiler.Sound.Fn
+public import LeanVM.Compiler.Sound.Spec
+public import LeanVM.Core.Lemmas
 
 /-!
 # The parts of a compiled program
@@ -52,6 +53,14 @@ end
 
 end
 
+/-- A block ending in a `return` holds whatever follows it. -/
+theorem holdsList_ret_any {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {vs : List V}
+    (h : ss.getLast? = some (.ret vs)) {next next' : Prop} {kret : List E → Prop}
+    (hl : Stmt.HoldsList C rd σ ss next kret) : Stmt.HoldsList C rd σ ss next' kret := by
+  obtain ⟨init, rfl⟩ := List.getLast?_eq_some_iff.mp h
+  rw [holdsList_append] at hl ⊢
+  exact hl
+
 /-! ## Signatures -/
 
 theorem sigTable_fold : ∀ (p : List TracedFn) (m : FMap (ℕ × ℕ)) (g : FnId)
@@ -81,30 +90,7 @@ theorem isCallee_get {p : List TracedFn} {g : FnId} {a r : ℕ}
   simp only [isCallee, Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at h
   exact ⟨h.1, sigTable_get h.2⟩
 
-/-! ## The functions' placements -/
-
-/-- Each function was placed, from some state of the jump tables whose shared tables are among
-the program's. -/
-theorem placeFns_spec {loops : Loops} {sigs : FMap (ℕ × ℕ)} :
-    ∀ (l : List TracedFn) (t : Tables) {pls : List Placed} {t' : Tables},
-      placeFns loops sigs l t = .ok (pls, t') → TablesLe t t' ∧
-        List.Forall₂ (fun tf pf => ∃ ti ti', placeFn loops sigs ti tf = .ok (pf, ti') ∧
-          TablesLe ti' t') l pls
-  | [], t, pls, t', h => by
-      rw [placeFns] at h
-      cases h
-      exact ⟨TablesLe.refl _, .nil⟩
-  | tf :: rest, t, pls, t', h => by
-      rw [placeFns] at h
-      split at h
-      · cases h
-      · next pf t1 hpf =>
-        split at h
-        · cases h
-        · next pfs t2 hrest =>
-          cases h
-          obtain ⟨hle, hall⟩ := placeFns_spec rest t1 hrest
-          exact ⟨(placeFn_tables hpf).trans hle, .cons ⟨t, t1, hpf, hle⟩ hall⟩
+/-! ## Distinct names -/
 
 theorem namesDistinct_go : ∀ (l : List FnId) (seen : FMap Unit), namesDistinct.go l seen = true →
     l.Nodup ∧ ∀ n ∈ l, seen.get? n = none
@@ -129,62 +115,6 @@ theorem namesDistinct_go : ∀ (l : List FnId) (seen : FMap Unit), namesDistinct
 theorem namesDistinct_nodup {l : List FnId} (h : namesDistinct l = true) : l.Nodup :=
   (namesDistinct_go l {} h).1
 
-theorem placeProgram_ok {p : List TracedFn} {placed : List Placed} {tables : Tables}
-    (h : placeProgram p = .ok (placed, tables)) :
-    (p.map (·.core.id)).head? = some 1 ∧ 0 ∉ p.map (·.core.id) ∧
-      (p.map (·.core.id)).Nodup ∧ ((loopTable p)[1]?).any (·.registered) = false ∧
-      placeFns (loopTable p) (sigTable p) p {} = .ok (placed, tables) := by
-  unfold placeProgram at h
-  split at h
-  · cases h
-  · next h1 =>
-    split at h
-    · cases h
-    · next h2 =>
-      split at h
-      · cases h
-      · next h3 =>
-        split at h
-        · cases h
-        · next h4 =>
-          exact ⟨by simpa using h1, by simpa using h2,
-            namesDistinct_nodup (by simpa using h3), by simpa using h4, h⟩
-
-theorem slotsHold_spec {slots : Array KVal} {fills : List Fill}
-    {shared : List (List FnId × ℕ)} (h : slotsHold slots fills shared = true) :
-    FillsIn slots fills ∧ ∀ p ∈ shared, ∀ j (hj : j < p.1.length),
-      slots[p.2 + j]? = some (.entry p.1[j]) := by
-  simp only [slotsHold, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  refine ⟨h.1, fun p hp j hj => ?_⟩
-  exact h.2 p hp (p.1[j], j) (List.mem_iff_getElem.mpr ⟨j, by simpa using hj, by simp⟩)
-
-theorem lowerProgram_ok {p : List TracedFn} {fns : List Lowered} {slots : Array KVal}
-    (h : lowerProgram p = .ok (fns, slots)) :
-    ∃ placed tables, placeProgram p = .ok (placed, tables) ∧
-      fns = placed.map (fun pf => (emitFn pf.fn).1) ∧ FillsIn slots (fillsOf placed) ∧
-      SharedIn slots tables := by
-  unfold lowerProgram at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  · next placed tables hp =>
-    by_cases hs : slotsHold (tableSlots tables.len (fillsOf placed).toArray tables.entries)
-        (fillsOf placed) tables.shared = true
-    · simp only [hs, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Except.ok.injEq,
-        Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨placed, tables, hp, rfl, (slotsHold_spec hs).1, (slotsHold_spec hs).2⟩
-    · simp [hs] at h
-
-/-- **A lowered program's constant parameters are right of it.** -/
-theorem lowerProgram_consts {p : List TracedFn} {r : List Lowered × Array KVal}
-    (h : lowerProgram p = .ok r) : ConstsOk (constsOf (loopTable p)) (p.map (·.core)) = true := by
-  unfold lowerProgram at h
-  split at h
-  · cases h
-  · next hc => simpa using hc
-
 /-! ## Where a function's code lies -/
 
 /-- A function of the lowered program is a function of the laid out one, with its name and code,
@@ -206,6 +136,19 @@ theorem withTables_split {fns : List Lowered} (slots : Array KVal) {pre post : L
       split
       · exact ⟨m :: pre, f, rfl, rfl, rfl, Nat.le_refl _, Nat.le_add_right _ _⟩
       · exact ⟨_ :: _ :: pre, f, rfl, rfl, rfl, Nat.le_refl _, Nat.le_add_right _ _⟩
+
+/-- A function past the first keeps its frame size when `main`'s frame takes the tables. -/
+theorem withTables_keep {fns pre post : List Lowered} {f : Lowered} (slots : Array KVal)
+    (h : fns = pre ++ f :: post) (hpre : pre ≠ []) :
+    ∃ pre', (withTables fns slots).1 = pre' ++ f :: post := by
+  subst h
+  cases pre with
+  | nil => exact absurd rfl hpre
+  | cons m pre =>
+      simp only [List.cons_append, withTables]
+      split
+      · exact ⟨m :: pre, rfl⟩
+      · exact ⟨_ :: _ :: pre, rfl⟩
 
 /-- The laid out functions have distinct names. -/
 theorem withTables_nodup {fns : List Lowered} (slots : Array KVal)
@@ -243,13 +186,12 @@ theorem find?_of_nodup {α : Type} (key : α → FnId) : ∀ (l : List α) (x : 
 
 /-! ## A function of a compiled program -/
 
-/-- **A function of a compiled program**: its placement, its code in the laid out program, the
+/-- **A function of a compiled program**: what holds of its placed function, its code in the laid out program, the
 slots its `match`es filled and its places. -/
 structure FnAt {κ : ℕ} (W : World κ) (tf : TracedFn) (pf : Placed) (pre post : List Lowered)
     (f : Lowered) : Prop where
   mem : tf ∈ W.p
-  placed : ∃ ti ti', placeFn (loopTable W.p) (sigTable W.p) ti tf = .ok (pf, ti') ∧
-    SharedIn W.slots ti'
+  ok : PlacedOk (loopTable W.p) (sigTable W.p) W.slots tf pf
   split : (withTables W.fns W.slots).1 = pre ++ f :: post
   name : f.id = tf.core.id
   code : opsOf f.code = blockOps pf.fn.body 0
@@ -257,58 +199,47 @@ structure FnAt {κ : ℕ} (W : World κ) (tf : TracedFn) (pf : Placed) (pre post
   frame : f.frameSize < 2 ^ 64 + W.slots.size
   locs : W.locs tf.core.id = pf.locs
 
-theorem placeFn_name {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables}
-    {tf : TracedFn} {pf : Placed} (h : placeFn loops sigs t tf = .ok (pf, t')) :
-    pf.fn.id = tf.core.id ∧ pf.fn.frameSize < 2 ^ 64 := by
-  obtain ⟨st', -, rfl, -, hlt, -⟩ := placeFn_ok h
-  exact ⟨rfl, hlt⟩
+/-- Every function of a compiled program is placed. -/
+theorem World.Compiled.exists_placed {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn}
+    (htf : tf ∈ W.p) : ∃ pf, W.PlacedAs tf pf := by
+  have hmem : tf.core.id ∈ W.placed.map (·.fn.id) := by
+    rw [hW.names]
+    exact List.mem_map_of_mem htf
+  obtain ⟨pf, hpf, hname⟩ := List.mem_map.mp hmem
+  exact ⟨pf, hpf, hname⟩
 
-/-- The names of the placed functions are the functions' names. -/
-theorem forall₂_names {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t' : Tables} :
-    ∀ {l : List TracedFn} {pls : List Placed},
-      List.Forall₂ (fun tf pf => ∃ ti ti', placeFn loops sigs ti tf = .ok (pf, ti') ∧
-        TablesLe ti' t') l pls → pls.map (·.fn.id) = l.map (·.core.id)
-  | _, _, .nil => rfl
-  | _, _, .cons ⟨_, _, h, _⟩ hrest => by
-      simp only [List.map_cons, (placeFn_name h).1, forall₂_names hrest]
+/-- **A placed function of a compiled program is a function of it**: its code and slots as `FnAt`
+says. -/
+theorem fnAt_of_placedAs {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
+    (htf : tf ∈ W.p) (hpa : W.PlacedAs tf pf) : ∃ pre post f, FnAt W tf pf pre post f := by
+  have hok := hW.fn tf htf pf hpa
+  obtain ⟨hmem, hname⟩ := hpa
+  obtain ⟨l, r, hlr⟩ := List.append_of_mem hmem
+  have hsplit : W.fns = l.map (fun pf => (emitFn pf.fn).1) ++
+      (emitFn pf.fn).1 :: r.map (fun pf => (emitFn pf.fn).1) := by
+    rw [World.fns, hlr, List.map_append, List.map_cons]
+  obtain ⟨pre', f', hs', hname', hcode, -, hframe⟩ := withTables_split W.slots hsplit
+  refine ⟨pre', _, f', htf, hok, hs', hname'.trans hname, ?_, fun x hx => ?_, ?_, ?_⟩
+  · rw [hcode]
+    exact emitFn_ops _
+  · refine hW.fills x ?_
+    simp only [fillsOf, List.mem_flatMap]
+    refine ⟨pf, hmem, ?_⟩
+    rw [emitFn_fills, hname]
+    exact hx
+  · have : (emitFn pf.fn).1.frameSize = pf.fn.frameSize := rfl
+    have := hok.frameLt
+    omega
+  · have := find?_of_nodup (fun pf : Placed => pf.fn.id) W.placed pf
+      (by rw [hW.names]; exact hW.nodup) hmem
+    simp only [World.locs]
+    rw [← hname, this]
 
 /-- Every function of a compiled program is one. -/
 theorem fnAt_of_mem {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) :
-    ∃ pf pre post f, FnAt W tf pf pre post f := by
-  obtain ⟨placed, tables, hpp, hfns, hfill, hshared⟩ := lowerProgram_ok hW.1
-  obtain ⟨-, -, hnd, -, hpf⟩ := placeProgram_ok hpp
-  obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
-  obtain ⟨hlen, hget⟩ := forall₂_getElem hall
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp htf
-  have hi' : i < placed.length := hlen ▸ hi
-  obtain ⟨ti, ti', hplace, hle⟩ := hget i hi hi'
-  have hsplit : W.fns = (placed.take i).map (fun pf => (emitFn pf.fn).1) ++
-      (emitFn placed[i].fn).1 :: (placed.drop (i + 1)).map (fun pf => (emitFn pf.fn).1) := by
-    have e : placed = placed.take i ++ placed[i] :: placed.drop (i + 1) := by
-      rw [← List.drop_eq_getElem_cons hi', List.take_append_drop]
-    rw [hfns]
-    conv_lhs => rw [e]
-    rw [List.map_append, List.map_cons]
-  obtain ⟨pre', f', hs', hname, hcode, -, hframe⟩ := withTables_split W.slots hsplit
-  have hpn := placeFn_name hplace
-  refine ⟨placed[i], pre', _, f', htf, ⟨ti, ti', hplace, hshared.of_le hle⟩, hs', ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hname]
-    exact hpn.1
-  · rw [hcode]
-    exact emitFn_ops _
-  · intro x hx
-    refine hfill x ?_
-    simp only [fillsOf, List.mem_flatMap]
-    refine ⟨placed[i], List.getElem_mem hi', ?_⟩
-    rw [emitFn_fills, hpn.1]
-    exact hx
-  · have : (emitFn placed[i].fn).1.frameSize = placed[i].fn.frameSize := rfl
-    omega
-  · have hplaced : W.placed = placed := by simp [World.placed, hpp]
-    have hnd' : (placed.map (·.fn.id)).Nodup := by rw [forall₂_names hall]; exact hnd
-    have := find?_of_nodup (fun pf : Placed => pf.fn.id) placed placed[i] hnd' (List.getElem_mem hi')
-    simp only [World.locs, hplaced]
-    rw [← hpn.1, this]
+    ∃ pf pre post f, FnAt W tf pf pre post f :=
+  let ⟨pf, hpa⟩ := hW.exists_placed htf
+  ⟨pf, fnAt_of_placedAs hW htf hpa⟩
 
 end
 end LeanVM.Compiler

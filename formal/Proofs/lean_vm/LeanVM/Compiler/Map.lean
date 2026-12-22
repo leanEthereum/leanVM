@@ -317,15 +317,6 @@ theorem get?_insert (m : PMap α) (k : ℕ × ℕ) (a : α) (k' : ℕ × ℕ) :
     cases m.t.get k1' <;> by_cases h2 : k2' = k2 <;> simp [h2, Trie.get_set]
   · simp [h1]
 
-theorem get?_insertIfNew (m : PMap α) (k : ℕ × ℕ) (a : α) (k' : ℕ × ℕ) :
-    (m.insertIfNew k a).get? k' = if k' = k ∧ m.get? k = none then some a else m.get? k' := by
-  unfold insertIfNew
-  split
-  · next h => simp [h]
-  · next h =>
-    rw [get?_insert]
-    by_cases e : k' = k <;> simp [e, h]
-
 end PMap
 
 /-- A map keyed by triples of `ℕ` (a word's three limbs): a trie of `PMap`s. -/
@@ -354,25 +345,6 @@ def insertIfNew (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) : TMap α :=
   | none => m.insert k a
 
 @[simp] theorem get?_empty (k : ℕ × ℕ × ℕ) : ({} : TMap α).get? k = none := rfl
-
-theorem get?_insert (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) (k' : ℕ × ℕ × ℕ) :
-    (m.insert k a).get? k' = if k' = k then some a else m.get? k' := by
-  obtain ⟨k1, k2⟩ := k
-  obtain ⟨k1', k2'⟩ := k'
-  simp only [get?, insert, Trie.get_set, Prod.mk.injEq]
-  by_cases h1 : k1' = k1
-  · subst h1
-    cases h : m.t.get k1' <;> simp [PMap.get?_insert]
-  · simp [h1]
-
-theorem get?_insertIfNew (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) (k' : ℕ × ℕ × ℕ) :
-    (m.insertIfNew k a).get? k' = if k' = k ∧ m.get? k = none then some a else m.get? k' := by
-  unfold insertIfNew
-  split
-  · next h => simp [h]
-  · next h =>
-    rw [get?_insert]
-    by_cases e : k' = k <;> simp [e, h]
 
 end TMap
 
@@ -431,11 +403,6 @@ theorem get?_insert (m : KMap κ α) (k : κ) (a : α) (k' : κ) :
 @[simp] theorem getElem?_insert (m : KMap κ α) (k : κ) (a : α) (k' : κ) :
     (m.insert k a)[k']? = if k' = k then some a else m[k']? :=
   get?_insert m k a k'
-
-theorem getElem?_eq_none_of_contains_eq_false {m : KMap κ α} {k : κ} (h : m.contains k = false) :
-    m[k]? = none := by
-  rw [getElem?_eq]
-  simpa [contains] using h
 
 theorem getD_eq_getD_getElem? (m : KMap κ α) (k : κ) (d : α) : m.getD k d = (m[k]?).getD d := rfl
 
@@ -521,12 +488,6 @@ def appendList (r : Rev α) (l : List α) : Rev α := l.foldl push r
 
 theorem size_eq_length (r : Rev α) : r.size = r.toList.length := by
   rw [r.size_eq, toList, List.length_reverse]
-
-theorem back?_eq (r : Rev α) : r.back? = r.toList.getLast? := by
-  simp [back?, toList, List.getLast?_reverse]
-
-theorem toList_pop (r : Rev α) : r.pop.toList = r.toList.dropLast := by
-  simp [pop, toList, List.dropLast_reverse]
 
 theorem isEmpty_eq (r : Rev α) : r.isEmpty = r.toList.isEmpty := by
   simp [isEmpty, toList]

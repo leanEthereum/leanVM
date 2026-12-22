@@ -14,9 +14,9 @@ public import LeanVM.Compiler.Sound.Main
 
 The precondition a table asks of callers is `UOf T R X`: the signature's bounds and relations
 (`SigPre`, the relations' meaning `R`), and for the functions whose signature is marked `ext` a
-further precondition `X` the analysis never discharges. In a compiled program whose `World.U` is that, the located call relation `W.C` meets
-every postcondition the analysis checks (`World.post_of_chk`: a callee's frame was entered with
-its precondition, `World.entered_pre`), and a function the analysis accepts has its obligations
+further precondition `X` the analysis never discharges. In a compiled program whose `World.U` is that, the located call
+relation `W.C` meets every postcondition the analysis checks (`World.post_of_chk`: a callee's frame was entered with its
+precondition, `World.entered_pre`), and a function the analysis accepts has its obligations
 (`World.obligations_of_chk`).
 -/
 

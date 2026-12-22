@@ -24,7 +24,7 @@ public import LeanVM.Compiler.Sound.Main
   is within the world's (`World.c_withConsts`); its obligations follow from the world's
   (`World.obligations_withConsts`), the parameters being the frame's argument words
   (`World.params_vf`); with the back end's table (`constsOf (loopTable W.p)`, right of the program
-  by `lowerProgram_consts`) its callers' preconditions carry the constant parameters
+  by `World.Compiled.consts`) its callers' preconditions carry the constant parameters
   (`World.ConstsIn`).
 * `program_sound`: `program_sound_of` at the world with the back end's table, its `main` body
   back at the world: a compiled program is sound with no precondition about its constant
@@ -222,9 +222,10 @@ theorem program_sound {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64
     (hobl : ∀ tf ∈ W.p, W.Obligations tf)
     (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1))
     {k : ℕ} (hs : Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩) : W.MainHolds := by
-  have hT := lowerProgram_consts hW.1
+  have hT := hW.consts
   obtain ⟨tf, htf, hn, hp, hb⟩ := program_sound_of (W := W.withConsts (constsOf (loopTable W.p)))
-    hW hκ World.constsIn_withConsts
+    ⟨hW.main, hW.noTables, hW.nodup, hW.mainNoLoop, hW.names, hW.fills, hW.consts, hW.size, hW.fn⟩ hκ
+    World.constsIn_withConsts
     (fun tf htf => World.obligations_withConsts hW hT htf (hobl tf htf))
     (fun tf htf hn => ⟨hU tf htf hn, by rw [ConstsOk.main hT]; intro x hx; cases hx⟩) hs
   exact ⟨tf, htf, hn, hp, holdsList_mono World.c_withConsts _ id (fun _ h => h) hb⟩

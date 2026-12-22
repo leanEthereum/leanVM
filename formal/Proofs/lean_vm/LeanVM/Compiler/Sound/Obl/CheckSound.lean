@@ -564,9 +564,6 @@ variable {R : Nat → Reader → E → Prop} {T : Tab} {κ : ℕ} {L : MemoryIma
   {C : CallRel}
   {U : FnId → List E → Prop}
 
-theorem bnd_arm {x : V} {n : Nat} (h : Bnd (σ x) n) :
-    ∃ j, j < n ∧ σ x = ofK (addressOfIndex j) := h
-
 mutual
 /-- **A statement the analysis accepts has its obligations**, the hypotheses before it holding:
 what follows it may use that it held. -/
