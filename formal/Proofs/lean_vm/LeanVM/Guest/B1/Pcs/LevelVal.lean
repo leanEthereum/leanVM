@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelKids
 public import LeanVM.Guest.B1.Pcs.FlatExact
-public import LeanVM.Guest.B1.Pcs.GluedLeaves
 import LeanVM.Guest.B1.Bits.GrindData
 import Mathlib.Tactic.IntervalCases
 
@@ -189,6 +188,17 @@ theorem levelVal_gcVals {rd : Reader} {W : LevelWords} :
   fun k h2 hk ↦ levelVal_gc h2 (by rw [gcLen_queryGrind] at hk; exact hk)
 
 /-! ## The body -/
+
+private theorem load_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
+    (hq : (b, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E} (hv : ws.getD k 0 = v) :
+    LoadHolds rd (ptr b) k v := by
+  rw [← hv, List.getD_eq_getElem _ _ hk]
+  exact h (b, ws) hq k hk
+
+private theorem load_of_memL_add {rd : Reader} {L : Layout} (h : MemL rd L) {b j : ℕ}
+    {ws : List E} (hq : (b + j, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E}
+    (hv : ws.getD k 0 = v) : LoadHolds rd (ptr b) (j + k) v :=
+  loadHolds_ptr_add.mp (load_of_memL h hq hk hv)
 
 private theorem stream_at {rd : Reader} {L : Layout} (hL : MemL rd L) {curE : ℕ}
     {ws tl : List E} (hm : (curE, ws ++ tl) ∈ L) {m : ℕ} (hlen : ws.length = m) {j : ℕ}
