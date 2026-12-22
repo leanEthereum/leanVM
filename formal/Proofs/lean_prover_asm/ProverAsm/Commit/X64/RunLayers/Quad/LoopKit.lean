@@ -23,7 +23,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Model.Ntt ProverAsm.Statement.Commit
 open LeanVM.Parameters
-open ProverAsm.Commit.X64.RunLayers.Lone (ult64 eq64 and64 add64 mul64)
+open ProverAsm.Commit.X64.RunLayers.Lone (kAt_load)
 
 set_option Elab.async false
 
@@ -598,6 +598,135 @@ theorem regions_hi {B : Cut} {X : List (Nat × Nat)} (hB : B.rs = rs13 ++ X) (g 
   rw [Cut.regions_get, hB, List.getElem?_append_right (by rw [hl]; omega), hl,
     Nat.add_sub_cancel_left]
 
+/-- **The source's block as at the entry**, at a loop cut whose writable bytes are in the block or
+scratch. -/
+theorem src_same (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
+    (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
+    ∀ i < 8 * a.be, st.data.dmem.get? (srcBlk a p + BitVec.ofNat 64 i) =
+      m0.dmem.get? (srcBlk a p + BitVec.ofNat 64 i) := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  obtain ⟨hsnw, hso, hap, hsm⟩ := src_toNat h hs
+  have hnw := blk_nw h
+  have hg := frame_geom 680 (m0 := m0) (by omega)
+  unfold Apart at hap
+  intro i hi
+  have hx : (srcBlk a p + BitVec.ofNat 64 i).toNat = (srcBlk a p).toNat + i :=
+    toNat_add_ofNat _ _ (by omega)
+  have hnb : ¬InRange a.blk (8 * a.be) (srcBlk a p + BitVec.ofNat 64 i) := by
+    rw [inRange_iff hnw, hx]; omega
+  have hns : ¬scratch m0 S (srcBlk a p + BitVec.ofNat 64 i) := by
+    rw [scratch_iff hS0, hx]; omega
+  refine hA.frame _ fun hc => ?_
+  rcases hc with hc | hc | hc | hc
+  · exact (hd _ hc).elim hnb hns
+  · exact hnb hc
+  · rcases hc with hc | hc
+    · rw [out_iff hS0 (by omega), hx] at hc; omega
+    · exact hnb hc
+  · have hm := hsm i hi
+    unfold Unm at hc
+    rw [Option.isNone_iff_eq_none.mp hc] at hm
+    cases hm
+
+omit [Host] in
+/-- **A word of the block's rows' chunks at lane `c`** (regions `13` to `16`), not yet done: the
+input's, without a source. -/
+theorem ld_blk [Kraken.Labels] {E : Env} {d0 : DataMem} {i c : Nat}
+    (hreg : ∀ s < 4, E.regions[13 + s]? = some (qrow a s i + BitVec.ofNat 64 (8 * c), 64))
+    (hrows : QRows a d0 E.mem0 i c) (hi : i < a.q) (hc : c + 8 ≤ a.n) (hs : a.src = none)
+    {s h t : Nat} (hs4 : s < 4) (hh : h < 2) (ht : t < 4) :
+    K.ofLane (UInt64.ofBitVec (E.load (13 + s) (32 * h + 8 * t) 8)) = xin a d0 i (c + 4 * h + t) s := by
+  rw [kAt_load (hreg s hs4), qrow_chunk, addr_add,
+    show 8 * ((s * a.q + i) * a.n + c) + (32 * h + 8 * t) = 8 * ((s * a.q + i) * a.n + (c + 4 * h + t))
+      by ring]
+  have he := (hrows i hi (c + 4 * h + t) (by omega) s hs4).2 (by unfold Lone.Done; omega)
+  unfold qblkAt at he
+  rw [he, xin, qinAt, QuadArgs.inPtr, hs, Option.map_none, Option.getD_none, QuadArgs.blk, addr_add]
+  congr 2
+  ring
+
+/-- **A word of the source's rows' chunks at lane `c`** (regions `17` to `20`): the input's. -/
+theorem ld_src (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
+    (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) {i c : Nat}
+    (hreg : ∀ s < 4, (A.regions g)[17 + s]? = some (srow a p s i + BitVec.ofNat 64 (8 * c), 64))
+    (hi : i < a.q) (hc : c + 8 ≤ a.n) {s h t : Nat} (hs4 : s < 4) (hh : h < 2) (ht : t < 4) :
+    K.ofLane (UInt64.ofBitVec ((A.envAt k g st.data).load (17 + s) (32 * h + 8 * t) 8)) =
+      xin a m0.dmem i (c + 4 * h + t) s := by
+  rw [kAt_load (env := A.envAt k g st.data) (hreg s hs4), srow_chunk, addr_add,
+    show 8 * ((s * a.q + i) * a.n + c) + (32 * h + 8 * t) = 8 * ((s * a.q + i) * a.n + (c + 4 * h + t))
+      by ring]
+  have hw := qword_in a (r := s * a.q + i) (l := c + 4 * h + t) (slab_row_lt hs4 hi) (by omega)
+  have he : kAt st.data.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * h + t)))) =
+      kAt m0.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * h + t)))) := by
+    unfold kAt
+    rw [wordOf_congr fun j hj => by
+      have := src_same h hS hA hd hs (8 * ((s * a.q + i) * a.n + (c + 4 * h + t)) + j) (by omega)
+      rwa [← addr_add] at this]
+  show kAt st.data.dmem _ = _
+  rw [he, xin, qinAt, QuadArgs.inPtr, hs, Option.map_some, Option.getD_some, srcBlk, addr_add]
+  congr 2
+  ring
+
+/-- **A leaf into a cut of the block's chunks at lane `c`** (`rsD`, `alD`: `c330`, `c405`, `c432`),
+from a loop cut: the chunks' ghosts `ChunkG`, the rows' `LaneG`. -/
+theorem to_rsD (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : QuadBase S a m0 st.data)
+    (hG : G11 a m0 g) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOkF 18 σ A B 13 Sy lim = true)
+    (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    (hcov : ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨
+        InRange a.blk (8 * a.be) x)
+    (hBrs : B.rs = rsD) (hBbd : B.bounds = bnds) (hBal : B.aliases = alD)
+    (hBborn : B.born = [13, 14, 15, 16]) (hBro : B.ro = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12])
+    (hlow : ∀ j < 29, gOf σ (A.envAt k g st.data) j = g j) {s : Bool} {i c : Nat} (hi : i < a.q)
+    (hc : c + 8 ≤ a.n) (hL : LaneG a (gOf σ (A.envAt k g st.data)) s i c)
+    (hch : ChunkG a (gOf σ (A.envAt k g st.data)) i c)
+    (hQ : QuadBase S a m0 st'.data → G11 a m0 (gOf σ (A.envAt k g st.data)) →
+      Q (gOf σ (A.envAt k g st.data)) st'.data) :
+    ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' st' := by
+  let g' := gOf σ (A.envAt k g st.data)
+  have hX : B.rs = rs13 ++ [(64, 64), (65, 64), (66, 64), (67, 64)] := hBrs
+  obtain ⟨-, h42, h43, h44, h45, h58, -⟩ := hL
+  refine to_lp h hS hA hb hG hm hpc hok hlim hcov hX hBbd hBal hlow fun hb' _ hR' => ⟨?_, ?_, hQ hb' ?_⟩
+  · refine fresh_chunks h hS (hA.kept.trans (hm.kept_ro hA.wf)) hR' (by rw [hBro]; decide) hi hc
+      fun r b n hr hb => ?_
+    obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
+    rw [regions_hi hX] at hb
+    rw [hBborn, hBro]
+    rcases j with _ | _ | _ | _ | j <;> simp at hb <;> obtain ⟨rfl, rfl⟩ := hb
+    exacts [⟨rfl, .inl ⟨0, by decide, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
+      ⟨rfl, .inl ⟨1, by decide, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
+      ⟨rfl, .inl ⟨2, by decide, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
+      ⟨rfl, .inl ⟨3, by decide, rfl, by decide, by decide, hch 3 (by decide)⟩⟩]
+  · have hbase : ∀ j < 4, (B.envAt k g' st'.data).base (13 + j) = g' (64 + j) := fun j hj => by
+      apply Env.base_eq (n := 64)
+      show (B.regions g')[13 + j]? = _
+      rw [regions_hi hX]
+      interval_cases j <;> rfl
+    have ha8 : ∀ j < 4, (a8 (42 + j)).eval (B.envAt k g' st'.data) = g' (64 + j) := fun j hj => by
+      rw [a8_eval (c := c) rfl h58]
+      refine Eq.trans ?_ (hch j hj).symm
+      interval_cases j
+      exacts [congrArg (· + _) h42, congrArg (· + _) h43, congrArg (· + _) h44, congrArg (· + _) h45]
+    intro q hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl <;>
+      rw [show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero]
+    · exact (ha8 0 (by decide)).trans (hbase 0 (by decide)).symm
+    · exact (ha8 1 (by decide)).trans (hbase 1 (by decide)).symm
+    · exact (ha8 2 (by decide)).trans (hbase 2 (by decide)).symm
+    · exact (ha8 3 (by decide)).trans (hbase 3 (by decide)).symm
+  · exact G11_of hG hlow
+
 omit [Host] in
 /-- `num_ntts` below a literal, from the code's test. -/
 theorem n_ult {g : Nat → BitVec 64} (h56 : g 56 = BitVec.ofNat 64 a.n) (hn : a.n < 2 ^ 64) {x : Nat}
@@ -616,6 +745,24 @@ theorem and_zero {x : BitVec 64} (b : Bool)
   rw [eq64, and64, BitVec.and_self] at hb
   subst hb
   simp
+
+
+omit [Host] in
+/-- **A twiddle the code tests zero** (ghost `29 + j`): it is zero. -/
+theorem tws_zero {g : Nat → BitVec 64} {j : Nat} (hg : g (29 + j) = (a.tws.getD j 0).lane.toBitVec)
+    (hc : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g (29 + j)) (g (29 + j))) (BitVec.ofNat 64 0) =
+      true) : a.tws.getD j 0 = 0 :=
+  K.ext (hg.symm.trans ((and_zero _ hc).mpr rfl) |>.trans rfl)
+
+omit [Host] in
+/-- **The second stage skipped**, its twiddle zero: the lanes after it are the first stage's. -/
+theorem S2L_of_S1L {d0 : DataMem} {g : Nat → BitVec 64} {i c : Nat} (h1 : a.tws.getD 1 0 = 0)
+    (hS1 : S1L a d0 g i c) : S2L a d0 g i c := fun r hr w hw t ht => by
+  rw [hS1 r hr w hw t ht]
+  split_ifs with h0
+  · subst h0
+    rw [h1, bfly_fst, zero_mul, add_zero]
+  · rfl
 
 end
 
