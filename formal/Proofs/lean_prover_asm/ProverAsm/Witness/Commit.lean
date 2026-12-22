@@ -6,6 +6,7 @@ public import NativeRustc.Bytes
 public import NativeProver.Transcript.Bytes
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Witness.TranscriptTier
+public import ProverAsm.Contract.Commit.MleEvalPar
 
 /-!
 # The commitment's preconditions hold together
@@ -21,6 +22,7 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
 - `ood_pre`: `OodPre` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an empty proof;
+- `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar;
 - `fragmentFrame_prove`: `FragmentFrame` at `proveCommitLoc`'s values, `prove_execution`'s `2888`-byte frame apart
   from the runtime's GOT slots (`commit_pre` and `ood_pre` take an 8-byte frame).
 
@@ -302,6 +304,7 @@ abbrev rspRo : BitVec 64 := 0x730008
 abbrev rspC : BitVec 64 := 0x750000
 abbrev rspO : BitVec 64 := 0x760000
 abbrev rspSt : BitVec 64 := 0x770008
+abbrev rspM : BitVec 64 := 0x780008
 
 /-- `FROBENIUS`'s bytes, irreducible: the deciders on the memory's regions would otherwise compute its 768 words. -/
 @[irreducible] def frobW : List UInt8 := frobeniusBytes
@@ -390,7 +393,9 @@ def ents : List Ent := [
   -- `FROBENIUS`.
   (0x81000, 6144, frobW),
   -- `keccak_f`'s round constants.
-  (0x82800, 192, rcW)] ++
+  (0x82800, 192, rcW),
+  -- `mle_eval_par`: its stack, result, table of two words, point of one scalar.
+  (rspM, 8, w 0), (0x64000, 24, z 24), (0x65000, 16, ks 2), (0x66000, 24, z 24)] ++
   -- The vtables' `call` slots.
   vtEnts 0x90000 vtC
 
@@ -417,7 +422,8 @@ def lay : List (BitVec 64 × Nat) := [
   (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
   (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
-  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192)] ++ vtLay 0x90000 vtC.length
+  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
+  (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24)] ++ vtLay 0x90000 vtC.length
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
   rw [ents, List.map_append, vtEnts_lay]
@@ -1016,6 +1022,33 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x610
     scratchPre _ (by decide),
     panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafe _ (by decide)⟩
+
+/-! ## `mle_eval_par` -/
+
+open ProverAsm.Contract.Commit.MleEvalPar in
+def sM : MachineData :=
+  { regs := { rsp := UInt64.ofBitVec rspM, rdi := 0x64000, rsi := 0x65000, rdx := 2, rcx := 0x66000, r8 := 1 },
+    dmem := dm }
+
+open ProverAsm.Contract.Commit.MleEvalPar in
+theorem mleRegions_m : mleRegions sM (zs 2).length [(0 : E)].length =
+    [(0x64000, 24), (0x65000, 16), (0x66000, 24)] := rfl
+
+open ProverAsm.Contract.Commit.MleEvalPar in
+/-- **`mle_eval_par`'s preconditions hold**: a table of two words, a point of one scalar, `2 ≤ 2^1`. -/
+theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] sM := by
+  refine ⟨rfl, by decide,
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sM 107 (by decide) rfl rfl (by decide) (by decide)),
+    poolReady, ⟨noWrap_of (by decide), hold 109 (by decide)⟩, by decide, ?_, by decide, by decide,
+    mapped_of (hold 108 (by decide)) 24 (by decide), tablesAt_of sM rfl _ _ (by decide), vtablesAt_ood,
+    rodataSafe _ (by decide), ?_, ?_, ?_, ?_⟩
+  · have h : HoldsAt dm 0x66000 (z 24) := hold 110 (by decide)
+    rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
+  · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
+  · rw [mleRegions_m]; exact scratchPre _ (by decide)
+  · rw [mleRegions_m]
+    exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+  · rw [mleRegions_m]; exact sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
 
 /-! ## `standard` -/
 
