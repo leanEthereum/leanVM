@@ -99,6 +99,8 @@ HEAPC.update({k + s: "a pointer run's needed offsets not from `0` (`rngOf`): a r
 # (leanPCS's paths: a path record's cells are needed from a later offset, and a merged path dispatches on its part)
 HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`), and a dispatch that is no match of calls"
               for k in fnrules.names('pcs_path')})
+# (leanPCS's tree of a level: its two top-level dispatches, on the cap's and on the window count's selector)
+HEAPC.update({k: 'a top-level dispatch whose arms return values' for k in fnrules.names('pcs_tree')})
 
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
