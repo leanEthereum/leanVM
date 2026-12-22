@@ -297,9 +297,9 @@ theorem gD2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
   have hrod := rod_leaf hpre hS hA hA0 (by decide) hm hw (by decide)
   have hun : (rD2.recs.all fun q => untouched wGD2.S0 0 q.1 q.2) = true := gD2_writes
   have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun (by decide)
-  exact g_formAdd (rk := { rJ with fs := [(56, nextPc)] }) hadd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl
-    (by decide) (by decide) (fun _ => rfl) (prod_sorted _ _ _) hA hm hpc hF hrod (by decide) (by decide) gD2_call
-    (by decide) hr1 hr2 hr3 hr4 (by decide) (by decide)
+  exact g_formAdd (rk := { rJ with fs := [(56, nextPc)] }) hadd hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl
+    rfl rfl (by decide) (prod_sorted _ _ _) hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod
+    (by decide) (by decide) gD2_call (by decide) hr1 hr2 hr3 hr4 (by decide) (by decide)
 
 end
 

@@ -228,7 +228,7 @@ theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
         InRegions ((s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) ++ (formBlocks t0 ++ formBlocks t1)) a :=
       fun h => h.imp fun y hy => ⟨List.mem_append_left _ hy.1, hy.2⟩
     refine ⟨{ s with forms := [] }, (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) ++
-      (formBlocks t0 ++ formBlocks t1), ⟨ht, hcol, fun f hf => absurd hf (by simp), rfl,
+      (formBlocks t0 ++ formBlocks t1), [], ⟨ht, hcol, fun f hf => absurd hf (by simp), rfl,
       fun i h => absurd h (Nat.not_lt_zero _)⟩, by rw [hb, List.append_assoc]; exact List.perm_append_comm,
       cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
     beta_reduce at hq
@@ -238,7 +238,7 @@ theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
     obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
     refine ⟨σ', (bP'.block 24 ++ bL'.block 24 ++ stateDerivedFresh sP sL c) ++ (formBlocks t0 ++ formBlocks t1), _,
       hpost, fun a h => ?_, fun a h hg => ?_, ⟨_, _, formBlocks t0 ++ formBlocks t1, hswap, .refl _, .refl _⟩,
-      fun b hb i hi => ?_, hdf2, fun hat2 => ?_⟩
+      fun b hb i hi => ?_, hdf2, fun _ hat2 => ?_⟩
     · rcases h with h | h
       · exact .inl ⟨(280, 48), List.mem_cons_self, by rw [← hrdi]; exact h⟩
       · exact .inr (hgone h)
@@ -262,7 +262,7 @@ theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
       have hfl2 := hfl.pair (d' := d2.dmem) (fun i hi => absurd hi (by simp))
         (fun i hi => absurd hi (by simp)) (by rw [hP, hL]; exact fun p ⟨r, hr, _⟩ => by cases hr) hvP hvL hbyP hbyL
         hfP hfL
-      refine ⟨⟨s.t, s.cols, s.names, ⟨⟨bP', s.fl.push.rows ++ [sP]⟩, ⟨bL', s.fl.pull.rows ++ [sL]⟩⟩, []⟩,
+      refine ⟨⟨s.t, s.cols, s.names, ⟨⟨bP', s.fl.push.rows ++ [sP]⟩, ⟨bL', s.fl.pull.rows ++ [sL]⟩⟩, [], s.vecs⟩,
         ⟨hat2.1, hat2.2.1, fun f hf => ?_, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
       · obtain rfl := Option.some.inj hf
         exact ⟨hfl2, hcP, hcL⟩

@@ -379,7 +379,8 @@ theorem GP.keep {n : Nat} {g g' : Nat → BitVec 64} (h : GP n g)
 `s` before (`r`), the instance names those the call keeps (`rk`, their memory `sk`) and the blocks of the others,
 which the call takes (`gone`). The contract (`Pc`, `Qc`, for each runtime state) writes the caller's bytes `G`: the
 frame's ranges `ws` and bytes of `gone`; it owns none of them but `gone`'s, swaps `gone` for the blocks `bs` it
-hands out (`SwapLive`, up to blocks `X` it keeps in both), and leaves the records `r'` (the instance's `hQ` builds them from `rk`). `B` keeps `A`'s
+hands out (`SwapLive`, up to blocks `X` it keeps in both), and leaves the records `r'` (the instance's `hQ` builds
+them from `rk` and the blocks `Y` of the other records, which the call neither takes nor writes). `B` keeps `A`'s
 first `p` regions, the others born in the blocks the code is filling. `GFacts` at `B`, with the ghosts the call
 keeps. -/
 theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
@@ -407,10 +408,10 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       (∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, NewBlk σ0 m0 σ st1.data x.1 x.2) →
       GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
-    (hQ : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∃ sk gone, GAt rk st1.data.dmem (fr0 m0) sk ∧
-      (s.blocks r).Perm (gone ++ sk.blocks rk) ∧
+    (hQ : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∃ sk gone Y, GAt rk st1.data.dmem (fr0 m0) sk ∧
+      (s.blocks r).Perm (gone ++ (Y ++ sk.blocks rk)) ∧
       (∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
-        ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: sk.blocks rk) (b + BitVec.ofNat 64 i)) ∧
+        ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: (Y ++ sk.blocks rk)) (b + BitVec.ofNat 64 i)) ∧
       ∀ σ d2, Qc σ s st1.data d2 → ∃ σ' bs G,
         RtPost rt Sr σ σ' G st1.data d2 ∧
         (∀ a, G a → (∃ w ∈ ws, InRange (fr0 m0 + BitVec.ofNat 64 w.1) w.2 a) ∨ InRegions gone a) ∧
@@ -419,7 +420,8 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
         d2.df = false ∧
-        (GAt rk d2.dmem (fr0 m0) sk → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ sk.blocks rk)))
+        (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
+          ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
@@ -428,7 +430,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpk⟩ := hF
   beta_reduce at hperm hnb
-  obtain ⟨sk, gone, hsk, hsplit, hbK, hQ'⟩ := hQ s hat
+  obtain ⟨sk, gone, Y, hsk, hsplit, hbK, hQ'⟩ := hQ s hat
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -439,7 +441,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     exact BitVec.add_zero _
   have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
   -- the blocks: `gone`, and the others `K`
-  let K := padF g ++ (g 22, 624) :: sk.blocks rk
+  let K := padF g ++ (g 22, 624) :: (Y ++ sk.blocks rk)
   have hLK : (padF g ++ (g 22, 624) :: s.blocks r).Perm (gone ++ K) := List.perm_iff_count.mpr fun a => by
     have := hsplit.count_eq a
     simp only [K, List.count_append, List.count_cons] at this ⊢
@@ -493,9 +495,8 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     · obtain ⟨y, hy, hya⟩ := hK
       exact (newBlk_byte (S := S) hnbK ⟨y, List.mem_append_right _ hy, hya⟩).2.2.1 (hWm hw h)
     · exact hgoneK h hK
-  have hat2 : GAt rk st2.data.dmem (fr0 m0) sk := by
-    refine hsk.move (fun a ha => hpost.2.2.2.1 a fun h => ?_) fun q hq i hi => hpost.2.2.2.1 _ fun h => ?_
-    · obtain ⟨y, hy, hya⟩ := ha
+  have hagK : Agree st1.data.dmem st2.data.dmem (Y ++ sk.blocks rk) := fun a ha => hpost.2.2.2.1 a fun h => by
+      obtain ⟨y, hy, hya⟩ := ha
       have hyK : y ∈ K := List.mem_append_right _ (List.mem_cons_of_mem _ hy)
       have hyl := hliveK y (List.mem_append_right _ hyK)
       rcases h with h | h | h | h
@@ -506,22 +507,24 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       · have := (newBlk_byte (S := S) hnbK ⟨y, List.mem_append_right _ hyK, hya⟩).2.2.2
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
-    · have hq2 := hrec2 q hq
-      have hmine : Mine σ0 S m0 (off (fr0 m0) q.1 + BitVec.ofNat 64 i) := by
-        rw [off, addr_add]
-        exact frame_mine hpre hS (by omega)
-      rcases h with h | h | h | h
-      · exact hmine.not_own hrt h
-      · exact (callee_out hpre hSr hrsp1 h).2 hmine rfl
-      · rcases hGw _ h with ⟨w, hw, h⟩ | h
-        · obtain ⟨h1, h2⟩ := hWr hw h
-          rw [off, addr_add, frame_off hpre hS (by omega)] at h1 h2
-          rcases hrec q hq w hw with h' | h' <;> omega
-        · exact (hgoneB h).2 hmine
-      · have := hk0 _ hmine.1
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-  obtain ⟨s', hat', hs'⟩ := hext hat2
+  have hat2 : GAt rk st2.data.dmem (fr0 m0) sk := by
+    refine hsk.move (hagK.mono fun _ h => List.mem_append_right _ h) fun q hq i hi => hpost.2.2.2.1 _ fun h => ?_
+    have hq2 := hrec2 q hq
+    have hmine : Mine σ0 S m0 (off (fr0 m0) q.1 + BitVec.ofNat 64 i) := by
+      rw [off, addr_add]
+      exact frame_mine hpre hS (by omega)
+    rcases h with h | h | h | h
+    · exact hmine.not_own hrt h
+    · exact (callee_out hpre hSr hrsp1 h).2 hmine rfl
+    · rcases hGw _ h with ⟨w, hw, h⟩ | h
+      · obtain ⟨h1, h2⟩ := hWr hw h
+        rw [off, addr_add, frame_off hpre hS (by omega)] at h1 h2
+        rcases hrec q hq w hw with h' | h' <;> omega
+      · exact (hgoneB h).2 hmine
+    · have := hk0 _ hmine.1
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  obtain ⟨s', hat', hs'⟩ := hext (hagK.mono fun _ h => List.mem_append_left _ h) hat2
   have hg22 : gC σs res [] (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
   -- the live blocks after: `bs` in `gone`'s place
   obtain ⟨old, new, X, hs0, hgo, hbs⟩ := hsw
@@ -572,10 +575,11 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
       · exact .inl (List.mem_append_left _ hx)
       have := (hs'.cons (g 22, 624)).mem_iff.mp hx
       simp only [List.mem_cons, List.mem_append] at this
-      rcases this with rfl | h | h
+      rcases this with rfl | h | h | h
       · exact .inl (List.mem_append_right _ List.mem_cons_self)
       · exact .inr h
-      · exact .inl (List.mem_append_right _ (List.mem_cons_of_mem _ h))
+      · exact .inl (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ h)))
+      · exact .inl (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ h)))
     rcases hx' with hx' | hx'
     · exact ((hnbK x (List.mem_append_right _ hx')).2.2 i hi).1
     · rcases hH x hx' i hi with h | h | h
@@ -627,13 +631,13 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     (fun σ _ => hspec σ) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF (by simpa using ho') hok hcv
     hrsp
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
-    (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], hat, .refl _,
+    (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
       hbl s hat, fun σ d2 hq => ?_⟩) hQg
   obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
   exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hext⟩
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ => hext⟩
 
 /-! ## `malloc` -/
 

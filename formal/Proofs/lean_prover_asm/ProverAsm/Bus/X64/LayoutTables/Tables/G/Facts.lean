@@ -44,11 +44,13 @@ def T5At (d : DataMem) (fr : BitVec 64) (t : T5) : Prop :=
     TableAt d (off fr 920) (tab 2) t.set ∧ TableAt d (off fr 88) (tab 3) t.deref ∧
     TableAt d (off fr 1832) (tab 5) t.keccak
 
-/-- What G has built at a cut: JUMP's columns (`named`), JUMP's `Flushes` so far, the forms on the frame. -/
+/-- What G has built at a cut: JUMP's columns (`named`), JUMP's `Flushes` so far, the forms on the frame, the
+`Vec<Form>`s on the frame (offset, forms). -/
 structure GRecs where
   named : Bool := false
   fl : Option FlushesRs := none
   fs : List (Nat × FormRs) := []
+  vs : List (Nat × List FormRs) := []
 
 /-- The memory of G's records. -/
 structure GShape where
@@ -57,25 +59,34 @@ structure GShape where
   names : List Buf
   fl : FlushesShape
   forms : List (Option Node)
+  vecs : List FormsShape
 
 /-- The blocks of the records `r` has. -/
 def GShape.blocks (r : GRecs) (s : GShape) : List (BitVec 64 × Nat) :=
-  s.t.blocks ++ (if r.named then s.cols.block 24 ++ s.names.flatMap (·.block 1) else []) ++
+  (s.t.blocks ++ s.vecs.flatMap FormsShape.blocks) ++
+    (if r.named then s.cols.block 24 ++ s.names.flatMap (·.block 1) else []) ++
     (if r.fl.isSome then s.fl.blocks else []) ++ s.forms.flatMap formBlocks
 
 /-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
 abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
 
-/-- G's records on the frame at `fr`. -/
+/-- The `Vec<Form>`s `r` has on the frame at `fr`. -/
+def VecsAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
+  s.vecs.length = r.vs.length ∧
+    ∀ i (h : i < r.vs.length) (h' : i < s.vecs.length), FormsAt d (off fr r.vs[i].1) r.vs[i].2 s.vecs[i]
+
+/-- G's records on the frame at `fr`: the five `Table`s and the `Vec<Form>`s, JUMP's columns, JUMP's `Flushes`,
+the forms. -/
 def GAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
-  T5At d fr s.t ∧ (r.named = true → ColumnsAt d (off fr 872) jumpColumnsRs s.cols s.names) ∧
+  (T5At d fr s.t ∧ VecsAt r d fr s) ∧ (r.named = true → ColumnsAt d (off fr 872) jumpColumnsRs s.cols s.names) ∧
     (∀ f, r.fl = some f → FlushesAt d (off fr 280) f s.fl ∧ FlCap s.fl) ∧ s.forms.length = r.fs.length ∧
     ∀ i (h : i < r.fs.length) (h' : i < s.forms.length), FormAt d (off fr r.fs[i].1) r.fs[i].2 s.forms[i]
 
-/-- The frame's records `r` has (offset, bytes): the five `Table`s, JUMP's columns, JUMP's `Flushes`, the forms. -/
+/-- The frame's records `r` has (offset, bytes): the five `Table`s, JUMP's columns, JUMP's `Flushes`, the forms, the
+`Vec<Form>`s. -/
 def GRecs.recs (r : GRecs) : List (Nat × Nat) :=
   [(1176, 104), (1032, 104), (920, 104), (88, 104), (1832, 104)] ++ (if r.named then [(872, 24)] else []) ++
-    (if r.fl.isSome then [(280, 48)] else []) ++ r.fs.map fun f => (f.1, 24)
+    (if r.fl.isSome then [(280, 48)] else []) ++ r.fs.map (fun f => (f.1, 24)) ++ r.vs.map fun v => (v.1, 24)
 
 /-! ## The facts -/
 
@@ -156,12 +167,18 @@ theorem T5At.move {d d' : DataMem} {fr : BitVec 64} {t : T5} (h : T5At d fr t) (
 theorem GAt.move {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h : GAt r d fr s)
     (hb : Agree d d' (s.blocks r)) (hr : ∀ q ∈ r.recs, Same d d' (off fr q.1) (off fr q.1) q.2) :
     GAt r d' fr s := by
-  obtain ⟨ht, hc, hf, hl, hfs⟩ := h
+  obtain ⟨⟨ht, hvl, hvs⟩, hc, hf, hl, hfs⟩ := h
   have hm : ∀ {l : List (BitVec 64 × Nat)}, (∀ x ∈ l, x ∈ s.blocks r) → Agree d d' l := fun hl => hb.mono hl
-  refine ⟨ht.move (hm fun x hx => by simp [GShape.blocks, hx]) fun o ho => hr (o, 104) (by
+  refine ⟨⟨ht.move (hm fun x hx => by simp [GShape.blocks, hx]) fun o ho => hr (o, 104) (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-      rcases ho with rfl | rfl | rfl | rfl | rfl <;> simp [GRecs.recs]), fun hn => ?_, fun f hfl => ?_, hl,
-    fun i h h' => ?_⟩
+      rcases ho with rfl | rfl | rfl | rfl | rfl <;> simp [GRecs.recs]), hvl, fun i h h' => ?_⟩, fun hn => ?_,
+    fun f hfl => ?_, hl, fun i h h' => ?_⟩
+  · refine (hvs i h h').move (hr (r.vs[i].1, 24) (by
+      simp only [GRecs.recs, List.mem_append, List.mem_map]
+      exact .inr ⟨r.vs[i], List.getElem_mem h, rfl⟩)) (hm fun x hx => ?_)
+    have : x ∈ s.vecs.flatMap FormsShape.blocks := List.mem_flatMap.mpr ⟨_, List.getElem_mem h', hx⟩
+    simp only [GShape.blocks, List.mem_append]
+    tauto
   · exact (hc hn).move (hr (872, 24) (by simp [GRecs.recs, hn])) (hm fun x hx => by
       simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto)
   · have hs : r.fl.isSome = true := by rw [hfl]; rfl
@@ -169,7 +186,7 @@ theorem GAt.move {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h :
       simp only [GShape.blocks, hs, ite_true, List.mem_append]; tauto), (hf f hfl).2⟩
   · refine (hfs i h h').move (hr (r.fs[i].1, 24) (by
       simp only [GRecs.recs, List.mem_append, List.mem_map]
-      exact .inr ⟨r.fs[i], List.getElem_mem h, rfl⟩)) (hm fun x hx => ?_)
+      exact .inl (.inr ⟨r.fs[i], List.getElem_mem h, rfl⟩))) (hm fun x hx => ?_)
     simp only [GShape.blocks, List.mem_append, List.mem_flatMap]
     exact .inr ⟨s.forms[i], List.getElem_mem h', hx⟩
 

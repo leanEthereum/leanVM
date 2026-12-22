@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Pre
-public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Kit
 
 /-!
 # `tables`' phase G: `<Form as Add>::add` of the last two records
@@ -33,12 +33,12 @@ theorem GAt.pop2 {rk : GRecs} {a b : Nat × FormRs} {d : DataMem} {fr : BitVec 6
     ∃ s0 t0 t1, GAt rk d fr s0 ∧ FormAt d (off fr a.1) a.2 t0 ∧ FormAt d (off fr b.1) b.2 t1 ∧
       s.forms = s0.forms ++ [t0, t1] ∧ s0.forms.length = rk.fs.length ∧
       GShape.blocks { rk with fs := rk.fs ++ [a, b] } s = GShape.blocks rk s0 ++ (formBlocks t0 ++ formBlocks t1) := by
-  obtain ⟨t, cols, names, fl, forms⟩ := s
+  obtain ⟨t, cols, names, fl, forms, vecs⟩ := s
   obtain ⟨ht, hc, hfl, hl, hfs⟩ := h
   simp only [List.length_append, List.length_cons, List.length_nil] at hl hfs
   obtain ⟨l0, t0, t1, rfl, hl0⟩ := List.split_two hl
   have hn : rk.fs.length < (l0 ++ [t0, t1]).length := by simp [hl0]
-  refine ⟨⟨t, cols, names, fl, l0⟩, t0, t1, ⟨ht, hc, hfl, hl0, fun i hi hi' => ?_⟩, ?_, ?_, rfl, hl0,
+  refine ⟨⟨t, cols, names, fl, l0, vecs⟩, t0, t1, ⟨ht, hc, hfl, hl0, fun i hi hi' => ?_⟩, ?_, ?_, rfl, hl0,
     by simp [GShape.blocks, List.flatMap_append, List.append_assoc]⟩
   · have := hfs i (by simp; omega) (by simp; omega)
     simp only [List.getElem_append_left hi, List.getElem_append_left hi'] at this
@@ -57,30 +57,33 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`<Form as Add>::add` of G's last two records** `f` (sorted, at the frame's `os`) and `f2` (at `ox`), from a cut
-`A` of G (no blocks besides the result's buffer) to `B`: their sum a record at the frame's `od`. -/
+`A` of G to `B`, which keeps `A`'s first `p` regions, the blocks the code is filling `padF g`: their sum a record at
+the frame's `od`. -/
 theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
-    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG)
-    (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
-    (hbn : BornG A = true) (hborn : ∀ j ∈ A.born, j = 6) (h6 : ∀ g, (A.regions g)[6]? = some (g 22, 624))
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
+    (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
+    (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {rk : GRecs} {od os ox : Nat} {f f2 : FormRs}
-    (hfs : f.Sorted) {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState}
-    {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hfs : f.Sorted) {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call formAddLabel B.i))
-    (hF : GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } [] g st1.data)
+    (hF : GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } (padF g) g st1.data)
+    (hbl : ∀ s, GAt rk st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
+      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks rk) (b + BitVec.ofNat 64 i))
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(od, 24), (os, 24), (ox, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
     {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 [] [] [] A B 10 Sy lim
+    (hok : callOk2 [] [] [] A B p Sy lim
       ([(od, 24), (os, 24), (ox, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
     (hcv : (A.dirty ++ lim ++ [(od, 24), (os, 24), (ox, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
-      (coveredP [] (exOf [] []) A B 10) = true)
+      (coveredP [] (exOf [] []) A B p) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 od))
     (hrsi : Sy.reg .rsi = some (.ptr 0 os)) (hrdx : Sy.reg .rdx = some (.ptr 0 ox))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
-      (GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(od, f.add f2)] } []) g' st2) st1 := by
+      (GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(od, f.add f2)] } (padF g')) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hreg : ∀ (r : Reg64) (o : Nat), Sy.reg r = some (.ptr 0 o) →
       reg st1.data r = fr0 m0 + BitVec.ofNat 64 o := fun r o hr => by
@@ -96,27 +99,27 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     rw [hst, ← hl0]
     simp
   refine Eventually.mono (g_callG (Sr := formAddStack Sa) (l := formAddLabel) (B := B) (σs := []) (res := [])
-    (padF := fun _ => []) (rk := rk) (r' := { rk with fs := rk.fs ++ [(od, f.add f2)] })
+    (padF := padF) (rk := rk) (r' := { rk with fs := rk.fs ++ [(od, f.add f2)] })
     (ws := [(od, 24), (os, 24), (ox, 24)])
     (Pc := fun σ s => FormAddPre rt (formAddStack Sa) σ f f2 (s.forms.getD rk.fs.length none)
       (s.forms.getD (rk.fs.length + 1) none))
     (Qc := fun σ s => FormAddPost rt (formAddStack Sa) σ f f2 (s.forms.getD rk.fs.length none)
       (s.forms.getD (rk.fs.length + 1) none))
-    (fun σ s => hadd _ σ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr (by decide) hBr hAl hBal hBb hbn hA hm hpc hF
+    (fun σ s => hadd _ σ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA hm hpc hF
     (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- `add`'s precondition
     obtain ⟨s0, t0, t1, -, hf0, hf1, hst, hl0, hbs⟩ := hat.pop2
     obtain ⟨e0, e1⟩ := hget hst hl0
-    have hsub : ∀ x ∈ formBlocks t0 ++ formBlocks t1, x ∈ [] ++ (g 22, 624) ::
+    have hsub : ∀ x ∈ formBlocks t0 ++ formBlocks t1, x ∈ padF g ++ (g 22, 624) ::
         GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s := fun x hx => by
       rw [hbs]
-      exact List.mem_cons_of_mem _ (List.mem_append_right _ hx)
+      exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ hx))
     have hsl : (formBlocks t0 ++ formBlocks t1).Sublist
-        ([] ++ (g 22, 624) :: GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s) := by
-      rw [hbs, List.nil_append]
-      exact (List.sublist_append_right _ _).cons _
+        (padF g ++ (g 22, 624) :: GShape.blocks { rk with fs := rk.fs ++ [(os, f), (ox, f2)] } s) := by
+      rw [hbs]
+      exact ((List.sublist_append_right _ _).cons _).trans (List.sublist_append_right _ _)
     show FormAddPre rt (formAddStack Sa) σ f f2 (s.forms.getD rk.fs.length none)
       (s.forms.getD (rk.fs.length + 1) none) st1.data
     rw [e0, e1]
@@ -126,18 +129,14 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
   · -- the call takes the two forms' blocks and leaves the other records
     obtain ⟨s0, t0, t1, hat0, -, -, hst, hl0, hbs⟩ := hat.pop2
     obtain ⟨e0, e1⟩ := hget hst hl0
-    refine ⟨s0, formBlocks t0 ++ formBlocks t1, hat0, by rw [hbs]; exact List.perm_append_comm,
-      fun j hj b sz hb i hi => ?_, fun σ d2 hq => ?_⟩
-    · obtain rfl := hborn j hj
-      rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact ⟨_, List.mem_cons_self, inRange_add hi⟩
+    refine ⟨s0, formBlocks t0 ++ formBlocks t1, [], hat0, by rw [hbs]; exact List.perm_append_comm,
+      hbl s0 hat0, fun σ d2 hq => ?_⟩
     · beta_reduce at hq
       rw [e0, e1] at hq
       obtain ⟨σ', n', hpost, hform, hswap, hhand, -, -, hno, hdf2⟩ := hq
       refine ⟨σ', formBlocks n', _, hpost, fun a h => ?_, fun a h hg => ?_,
         ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩,
-        fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun hat2 => ?_⟩
+        fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩
       · rcases h with h | h | h | h
         · exact .inl ⟨(od, 24), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
         · exact .inl ⟨(os, 24), List.mem_cons_of_mem _ List.mem_cons_self, by rw [← hrsi1]; exact h⟩

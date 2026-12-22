@@ -39,12 +39,12 @@ abbrev eightLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106"
 
 /-- Phase G's cut directives: each call's return, each `malloc`'s null test's other side, and `dPair`. -/
 def cutsG : List Nat :=
-  [2848, 2853, 2885, 2919, 2938, 2940, 2951, 2953, 2969, 2973, 2977, 2981, 2983, 2985, 2996, 2998, 3009, 3011, 3013, 3023,
-    3025, 3037, 3041, 3043, 3045, 3049, 3051, 3062, 3066, 3072, 3075, 3077, 3080, 3082, 3086, 3088, 3101, 3103, 3108, 3110, 3123,
-    3125, 3130, 3132, 3145, 3147, 3159, 3161, 3196, 3199, 3201, 3210, 3212, 3231, 3234, 3236, 3246, 3248, 3267, 3270,
-    3272, 3282, 3284, 3303, 3306, 3308, 3311, 3313, 3317, 3319, 3332, 3334, 3345, 3347, 3362, 3364, 3366, 3375, 3377,
-    3390, 3392, 3396, 3398, 3413, 3426, 3428, 3441, 3443, 3450, 3465, 3467, 3470, 3472, 3493, 3495, 3497, 3500, 3502,
-    3523, 3527]
+  [2848, 2853, 2885, 2919, 2938, 2940, 2951, 2953, 2969, 2973, 2977, 2981, 2983, 2985, 2996, 2998, 3009, 3011, 3013,
+    3023, 3025, 3037, 3041, 3043, 3045, 3049, 3051, 3062, 3066, 3072, 3075, 3077, 3080, 3082, 3086, 3088, 3099, 3101,
+    3103, 3108, 3110, 3121, 3123, 3125, 3130, 3132, 3143, 3145, 3147, 3156, 3159, 3161, 3189, 3196, 3199, 3201, 3210,
+    3212, 3223, 3231, 3234, 3236, 3246, 3248, 3259, 3267, 3270, 3272, 3282, 3284, 3295, 3303, 3306, 3308, 3311, 3313,
+    3317, 3319, 3330, 3332, 3334, 3345, 3347, 3358, 3362, 3364, 3366, 3375, 3377, 3388, 3390, 3392, 3396, 3398, 3409,
+    3413, 3426, 3428, 3441, 3443, 3450, 3465, 3467, 3470, 3472, 3493, 3495, 3497, 3500, 3502, 3523, 3527]
 
 /-- The regions every cut of G has: phase H's, then the label regions `E::ONE`, `.LCPI1172_22`, `.Lanon….106`. -/
 def rsG : List (Nat × Nat) := rsH ++ [(45, 24), (46, 32), (47, 24)]
@@ -235,6 +235,269 @@ def gA4 : Cut2 := cutG 3066 regs3 (jumpW ++ pcW) (ret := 3072)
 
 /-- After `state_derived(pc, fp, next pc, next fp)`: JUMP's `Flushes` its first row; `malloc(120)` returns to 3075. -/
 def gS : Cut2 := cutG 3072 regs3 (kept9W ++ kept5W ++ pcW) (ret := 3075)
+
+/-! ## The operand vector and `bytecode`
+
+`bytecode`'s operands `[col(o_c, 0), col(o_d, 0), col(o_f, 0), constant(E::ZERO), constant(E::ZERO)]`: their
+buffer from `malloc(120)` (ghost 52, region 10, R15), the three `col`s built inline as above (their key's buffer
+region 11, their leaf region 12) and records at the frame's 56, 24 and 200, the first constant's leaf (region 11)
+a record at the frame's 408; each record's height word `0` kept on the frame (`htW`), which the leaf from `gB17`
+copies into the buffer with the forms. That leaf writes the second constant into the buffer and the vector's
+header at the frame's 1144 (`gV`). -/
+
+/-- The words every cut has from `state_derived` until `bytecode`. -/
+def opW : List Write := kept9W ++ kept5W ++ pcW
+
+/-- The height words `0` of the forms at the frame's offsets `os`. -/
+def htW (os : List Nat) : List Write := os.map fun o => ⟨0, o + 8, 8, .lit 0⟩
+
+/-- The registers while the operands' buffer is filled: `fp`, `o_c`, `b`, the buffer (R15). -/
+def regsV : List (Reg64 × Sym) := regs3 ++ [(.r15, .ptr 10 0)]
+
+/-- After `malloc(120)` for the operands' buffer; `handle_alloc_error` returns to 3773. -/
+def gM9 : Cut2 := cutG 3075 (regs3 ++ [(.rax, .var 52)]) opW (ret := 3773)
+
+/-- The buffer (region 10); `malloc(8)` returns to 3080. -/
+def gB9 : Cut2 := cutG 3077 (regs3 ++ [(.rax, .ptr 10 0)]) opW [(52, 120)] (ret := 3080)
+
+/-- After `malloc(8)` for `col(o_c, 0)`'s key; `handle_alloc_error` returns to 4110. -/
+def gM10 : Cut2 := cutG 3080 (regsV ++ [(.rax, .var 48)]) opW [(52, 120)] (ret := 4110)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3086. -/
+def gB10 : Cut2 := cutG 3082 (regsV ++ [(.rax, .ptr 11 0)]) opW [(52, 120), (48, 8)] (ret := 3086)
+
+/-- After `malloc(544)`, the key `[o_c]` in its buffer (RBX); `handle_alloc_error` returns to 4115. -/
+def gM11 : Cut2 := cutG 3086 (regsV ++ [(.rbx, .ptr 11 0), (.rax, .var 49)]) (opW ++ [⟨11, 0, 8, .var 33⟩])
+  [(52, 120), (48, 8)] (ret := 4115)
+
+/-- The leaf (region 12). -/
+def gB11 : Cut2 := cutG 3088 (regsV ++ [(.rbx, .ptr 11 0), (.rax, .ptr 12 0)]) (opW ++ [⟨11, 0, 8, .var 33⟩])
+  [(52, 120), (48, 8), (49, 544)]
+
+/-- `col(o_c, 0)` a record at the frame's 56; `malloc(8)` returns to 3101. -/
+def gD4 : Cut2 := cutG 3099 regsV (opW ++ htW [56]) [(52, 120)] (ret := 3101)
+
+/-- After `malloc(8)` for `col(o_d, 0)`'s key; `handle_alloc_error` returns to 4120. -/
+def gM12 : Cut2 := cutG 3101 (regsV ++ [(.rax, .var 48)]) (opW ++ htW [56]) [(52, 120)] (ret := 4120)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3108. -/
+def gB12 : Cut2 := cutG 3103 (regsV ++ [(.rax, .ptr 11 0)]) (opW ++ htW [56]) [(52, 120), (48, 8)] (ret := 3108)
+
+/-- After `malloc(544)`, the key `[o_d]` in its buffer; `handle_alloc_error` returns to 4125. -/
+def gM13 : Cut2 := cutG 3108 (regsV ++ [(.rbx, .ptr 11 0), (.rax, .var 49)])
+  (opW ++ htW [56] ++ [⟨11, 0, 8, .var 34⟩]) [(52, 120), (48, 8)] (ret := 4125)
+
+/-- The leaf (region 12). -/
+def gB13 : Cut2 := cutG 3110 (regsV ++ [(.rbx, .ptr 11 0), (.rax, .ptr 12 0)])
+  (opW ++ htW [56] ++ [⟨11, 0, 8, .var 34⟩]) [(52, 120), (48, 8), (49, 544)]
+
+/-- `col(o_d, 0)` a record at the frame's 24; `malloc(8)` returns to 3123. -/
+def gD5 : Cut2 := cutG 3121 regsV (opW ++ htW [56, 24]) [(52, 120)] (ret := 3123)
+
+/-- After `malloc(8)` for `col(o_f, 0)`'s key; `handle_alloc_error` returns to 4130. -/
+def gM14 : Cut2 := cutG 3123 (regsV ++ [(.rax, .var 48)]) (opW ++ htW [56, 24]) [(52, 120)] (ret := 4130)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3130. -/
+def gB14 : Cut2 := cutG 3125 (regsV ++ [(.rax, .ptr 11 0)]) (opW ++ htW [56, 24]) [(52, 120), (48, 8)] (ret := 3130)
+
+/-- After `malloc(544)`, the key `[o_f]` in its buffer; `handle_alloc_error` returns to 4135. -/
+def gM15 : Cut2 := cutG 3130 (regsV ++ [(.rbx, .ptr 11 0), (.rax, .var 49)])
+  (opW ++ htW [56, 24] ++ [⟨11, 0, 8, .var 35⟩]) [(52, 120), (48, 8)] (ret := 4135)
+
+/-- The leaf (region 12). -/
+def gB15 : Cut2 := cutG 3132 (regsV ++ [(.rbx, .ptr 11 0), (.rax, .ptr 12 0)])
+  (opW ++ htW [56, 24] ++ [⟨11, 0, 8, .var 35⟩]) [(52, 120), (48, 8), (49, 544)]
+
+/-- `col(o_f, 0)` a record at the frame's 200; `malloc(544)` returns to 3145. -/
+def gD6 : Cut2 := cutG 3143 regsV (opW ++ htW [56, 24, 200]) [(52, 120)] (ret := 3145)
+
+/-- After `malloc(544)` for the first constant's leaf; `handle_alloc_error` returns to 4140. -/
+def gM16 : Cut2 := cutG 3145 (regsV ++ [(.rax, .var 49)]) (opW ++ htW [56, 24, 200]) [(52, 120)] (ret := 4140)
+
+/-- The leaf (region 11). -/
+def gB16 : Cut2 := cutG 3147 (regsV ++ [(.rax, .ptr 11 0)]) (opW ++ htW [56, 24, 200]) [(52, 120), (49, 544)]
+
+/-- `constant(E::ZERO)` a record at the frame's 408; `malloc(544)` returns to 3159. -/
+def gD7 : Cut2 := cutG 3156 regsV (opW ++ htW [56, 24, 200, 408]) [(52, 120)] (ret := 3159)
+
+/-- After `malloc(544)` for the second constant's leaf; `handle_alloc_error` returns to 4145. -/
+def gM17 : Cut2 := cutG 3159 (regsV ++ [(.rax, .var 49)]) (opW ++ htW [56, 24, 200, 408]) [(52, 120)] (ret := 4145)
+
+/-- The leaf (region 11). -/
+def gB17 : Cut2 := cutG 3161 (regsV ++ [(.rax, .ptr 11 0)]) (opW ++ htW [56, 24, 200, 408]) [(52, 120), (49, 544)]
+
+/-- The operands a record at the frame's 1144; `bytecode` returns to 3196. -/
+def gV : Cut2 := cutG 3189 regs3 opW (ret := 3196)
+
+/-- After `bytecode(pc, cnt_bc, OP_JUMP, operands)`: JUMP's `Flushes` its second row; `malloc(16)` returns to
+3199. -/
+def gBC : Cut2 := cutG 3196 regs3 opW (ret := 3199)
+
+/-! ## The three `memory_cols`
+
+Each `memory_cols(prod(fp, o, 0), cnt, &[v])` builds its address inline (a key's buffer, region 10, the key
+`[min(fp, o), max(fp, o)]` the ghosts 50 and 51, and a leaf, region 11), makes it a record at the frame's 408
+(`gD8`, `gD9`, `gD10`, its height word `0` known), writes the column `v` at the frame's 200 and calls
+`memory_cols`, which takes the address. -/
+
+/-- The registers until the second `memory_cols`' key: `fp` (R12), `b` (R14). -/
+def regs2 : List (Reg64 × Sym) := [(.r12, .var 32), (.r14, .var 39)]
+
+/-- After `malloc(16)` for `prod(fp, o_c, 0)`'s key; `handle_alloc_error` returns to 3773. -/
+def gM18 : Cut2 := cutG 3199 (regs3 ++ [(.rax, .var 48)]) opW (ret := 3773)
+
+/-- The key's buffer (region 10); `malloc(544)` returns to 3210. -/
+def gB18 : Cut2 := cutG 3201 (regs3 ++ [(.rax, .ptr 10 0)]) opW [(48, 16)] (ret := 3210)
+
+/-- After `malloc(544)`, the key in its buffer (R15); `handle_alloc_error` returns to 4150. -/
+def gM19 : Cut2 := cutG 3210 (regs2 ++ [(.r15, .ptr 10 0), (.rax, .var 49)]) (opW ++ keyBdW) [(48, 16)]
+  (ret := 4150)
+
+/-- The leaf (region 11). -/
+def gB19 : Cut2 := cutG 3212 (regs2 ++ [(.r15, .ptr 10 0), (.rax, .ptr 11 0)]) (opW ++ keyBdW) [(48, 16), (49, 544)]
+
+/-- `prod(fp, o_c, 0)` a record at the frame's 408; `memory_cols` returns to 3231. -/
+def gD8 : Cut2 := cutG 3223 regs2 (opW ++ [⟨0, 416, 8, .lit 0⟩]) (ret := 3231)
+
+/-- After the first `memory_cols`; `malloc(16)` returns to 3234. -/
+def gMC1 : Cut2 := cutG 3231 regs2 opW (ret := 3234)
+
+/-- After `malloc(16)` for `prod(fp, o_d, 0)`'s key; `handle_alloc_error` returns to 3773. -/
+def gM20 : Cut2 := cutG 3234 (regs2 ++ [(.rax, .var 48)]) opW (ret := 3773)
+
+/-- The key's buffer (region 10); `malloc(544)` returns to 3246. -/
+def gB20 : Cut2 := cutG 3236 (regs2 ++ [(.rax, .ptr 10 0)]) opW [(48, 16)] (ret := 3246)
+
+/-- After `malloc(544)`, the key in its buffer; `handle_alloc_error` returns to 4155. -/
+def gM21 : Cut2 := cutG 3246 (regs2 ++ [(.r15, .ptr 10 0), (.rax, .var 49)]) (opW ++ keyBdW) [(48, 16)]
+  (ret := 4155)
+
+/-- The leaf (region 11). -/
+def gB21 : Cut2 := cutG 3248 (regs2 ++ [(.r15, .ptr 10 0), (.rax, .ptr 11 0)]) (opW ++ keyBdW) [(48, 16), (49, 544)]
+
+/-- `prod(fp, o_d, 0)` a record at the frame's 408; `memory_cols` returns to 3267. -/
+def gD9 : Cut2 := cutG 3259 regs2 (opW ++ [⟨0, 416, 8, .lit 0⟩]) (ret := 3267)
+
+/-- After the second `memory_cols`; `malloc(16)` returns to 3270. -/
+def gMC2 : Cut2 := cutG 3267 regs2 opW (ret := 3270)
+
+/-- After `malloc(16)` for `prod(fp, o_f, 0)`'s key; `handle_alloc_error` returns to 3773. -/
+def gM22 : Cut2 := cutG 3270 (regs2 ++ [(.rax, .var 48)]) opW (ret := 3773)
+
+/-- The key's buffer (region 10); `malloc(544)` returns to 3282. -/
+def gB22 : Cut2 := cutG 3272 (regs2 ++ [(.rax, .ptr 10 0)]) opW [(48, 16)] (ret := 3282)
+
+/-- After `malloc(544)`, the key in its buffer, R12 reused; `handle_alloc_error` returns to 4160. -/
+def gM23 : Cut2 := cutG 3282 [(.r14, .var 39), (.r15, .ptr 10 0), (.rax, .var 49)] (opW ++ keyBdW) [(48, 16)]
+  (ret := 4160)
+
+/-- The leaf (region 11). -/
+def gB23 : Cut2 := cutG 3284 [(.r14, .var 39), (.r15, .ptr 10 0), (.rax, .ptr 11 0)] (opW ++ keyBdW)
+  [(48, 16), (49, 544)]
+
+/-- `prod(fp, o_f, 0)` a record at the frame's 408; `memory_cols` returns to 3303. -/
+def gD10 : Cut2 := cutG 3295 [(.r14, .var 39)] (opW ++ [⟨0, 416, 8, .lit 0⟩]) (ret := 3303)
+
+/-- After the third `memory_cols`: JUMP's `Flushes` its fifth row; `malloc(48)` returns to 3306. -/
+def gMC3 : Cut2 := cutG 3303 [(.r14, .var 39)] opW (ret := 3306)
+
+/-! ## `constraints`' two forms
+
+`constraints(vec![col(b, 0) + prod(cond, w, 0), prod(cond, b, 0) + col(cond, 0)])`, inlined: the vector's buffer
+from `malloc(48)` (ghost 52, region 10, R15), each one-term form built inline (its key's buffer region 11, its leaf
+region 12) and made a record at the frame's 200 or 408, the two sums at the frame's 56 and 24. -/
+
+/-- The registers while the constraints' buffer is filled: `b` (R14), the buffer (R15). -/
+def regsC : List (Reg64 × Sym) := [(.r14, .var 39), (.r15, .ptr 10 0)]
+
+/-- A two-column key's words in region 11 (ghosts 50, 51). -/
+def keyBdW11 : List Write := [⟨11, 0, 8, .var 50⟩, ⟨11, 8, 8, .var 51⟩]
+
+/-- After `malloc(48)` for the constraints' buffer; `handle_alloc_error` returns to 3773. -/
+def gM24 : Cut2 := cutG 3306 [(.r14, .var 39), (.rax, .var 52)] opW (ret := 3773)
+
+/-- The buffer (region 10); `malloc(8)` returns to 3311. -/
+def gB24 : Cut2 := cutG 3308 [(.r14, .var 39), (.rax, .ptr 10 0)] opW [(52, 48)] (ret := 3311)
+
+/-- After `malloc(8)` for `col(b, 0)`'s key; `handle_alloc_error` returns to 4165. -/
+def gM25 : Cut2 := cutG 3311 (regsC ++ [(.rax, .var 48)]) opW [(52, 48)] (ret := 4165)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3317. -/
+def gB25 : Cut2 := cutG 3313 (regsC ++ [(.rax, .ptr 11 0)]) opW [(52, 48), (48, 8)] (ret := 3317)
+
+/-- After `malloc(544)`, the key `[b]` in its buffer (RBX); `handle_alloc_error` returns to 4170. -/
+def gM26 : Cut2 := cutG 3317 (regsC ++ [(.rbx, .ptr 11 0), (.rax, .var 49)]) (opW ++ [⟨11, 0, 8, .var 39⟩])
+  [(52, 48), (48, 8)] (ret := 4170)
+
+/-- The leaf (region 12). -/
+def gB26 : Cut2 := cutG 3319 (regsC ++ [(.rbx, .ptr 11 0), (.rax, .ptr 12 0)]) (opW ++ [⟨11, 0, 8, .var 39⟩])
+  [(52, 48), (48, 8), (49, 544)]
+
+/-- `col(b, 0)` a record at the frame's 200; `malloc(16)` returns to 3332. -/
+def gD11 : Cut2 := cutG 3330 regsC opW [(52, 48)] (ret := 3332)
+
+/-- After `malloc(16)` for `prod(cond, w, 0)`'s key; `handle_alloc_error` returns to 4175. -/
+def gM27 : Cut2 := cutG 3332 (regsC ++ [(.rax, .var 48)]) opW [(52, 48)] (ret := 4175)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3345. -/
+def gB27 : Cut2 := cutG 3334 (regsC ++ [(.rax, .ptr 11 0)]) opW [(52, 48), (48, 16)] (ret := 3345)
+
+/-- After `malloc(544)`, the key `[min(w, cond), max(w, cond)]` (ghosts 50, 51) in its buffer (R12), `cond` in
+R13; `handle_alloc_error` returns to 4180. -/
+def gM28 : Cut2 := cutG 3345 (regsC ++ [(.r13, .var 36), (.r12, .ptr 11 0), (.rax, .var 49)]) (opW ++ keyBdW11)
+  [(52, 48), (48, 16)] (ret := 4180)
+
+/-- The leaf (region 12). -/
+def gB28 : Cut2 := cutG 3347 (regsC ++ [(.r13, .var 36), (.r12, .ptr 11 0), (.rax, .ptr 12 0)]) (opW ++ keyBdW11)
+  [(52, 48), (48, 16), (49, 544)]
+
+/-- `prod(cond, w, 0)` a record at the frame's 408; `<Form as Add>::add` returns to 3362. -/
+def gD12 : Cut2 := cutG 3358 (regsC ++ [(.r13, .var 36)]) opW [(52, 48)] (ret := 3362)
+
+/-- After `<Form as Add>::add` into the frame's 56: `col(b, 0) + prod(cond, w, 0)`; `malloc(16)` returns to 3364. -/
+def gA5 : Cut2 := cutG 3362 (regsC ++ [(.r13, .var 36)]) opW [(52, 48)] (ret := 3364)
+
+/-- After `malloc(16)` for `prod(cond, b, 0)`'s key; `handle_alloc_error` returns to 4185. -/
+def gM29 : Cut2 := cutG 3364 (regsC ++ [(.r13, .var 36), (.rax, .var 48)]) opW [(52, 48)] (ret := 4185)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3375. -/
+def gB29 : Cut2 := cutG 3366 (regsC ++ [(.r13, .var 36), (.rax, .ptr 11 0)]) opW [(52, 48), (48, 16)] (ret := 3375)
+
+/-- The registers from 3371 on, R14 reused: `cond` (R13), the buffer (R15). -/
+def regsC2 : List (Reg64 × Sym) := [(.r13, .var 36), (.r15, .ptr 10 0)]
+
+/-- After `malloc(544)`, the key `[min(b, cond), max(b, cond)]` in its buffer (R12); `handle_alloc_error` returns to
+4190. -/
+def gM30 : Cut2 := cutG 3375 (regsC2 ++ [(.r12, .ptr 11 0), (.rax, .var 49)]) (opW ++ keyBdW11)
+  [(52, 48), (48, 16)] (ret := 4190)
+
+/-- The leaf (region 12). -/
+def gB30 : Cut2 := cutG 3377 (regsC2 ++ [(.r12, .ptr 11 0), (.rax, .ptr 12 0)]) (opW ++ keyBdW11)
+  [(52, 48), (48, 16), (49, 544)]
+
+/-- `prod(cond, b, 0)` a record at the frame's 200; `malloc(8)` returns to 3390. -/
+def gD13 : Cut2 := cutG 3388 regsC2 opW [(52, 48)] (ret := 3390)
+
+/-- After `malloc(8)` for `col(cond, 0)`'s key; `handle_alloc_error` returns to 4195. -/
+def gM31 : Cut2 := cutG 3390 (regsC2 ++ [(.rax, .var 48)]) opW [(52, 48)] (ret := 4195)
+
+/-- The key's buffer (region 11); `malloc(544)` returns to 3396. -/
+def gB31 : Cut2 := cutG 3392 (regsC2 ++ [(.rax, .ptr 11 0)]) opW [(52, 48), (48, 8)] (ret := 3396)
+
+/-- After `malloc(544)`, the key `[cond]` in its buffer (RBX); `handle_alloc_error` returns to 4200. -/
+def gM32 : Cut2 := cutG 3396 (regsC2 ++ [(.rbx, .ptr 11 0), (.rax, .var 49)]) (opW ++ [⟨11, 0, 8, .var 36⟩])
+  [(52, 48), (48, 8)] (ret := 4200)
+
+/-- The leaf (region 12). -/
+def gB32 : Cut2 := cutG 3398 (regsC2 ++ [(.rbx, .ptr 11 0), (.rax, .ptr 12 0)]) (opW ++ [⟨11, 0, 8, .var 36⟩])
+  [(52, 48), (48, 8), (49, 544)]
+
+/-- `col(cond, 0)` a record at the frame's 408; `<Form as Add>::add` returns to 3413. -/
+def gD14 : Cut2 := cutG 3409 [(.r15, .ptr 10 0)] opW [(52, 48)] (ret := 3413)
+
+/-- After `<Form as Add>::add` into the frame's 24: `prod(cond, b, 0) + col(cond, 0)`; `malloc(544)` returns to
+3426. -/
+def gA6 : Cut2 := cutG 3413 [(.r15, .ptr 10 0)] opW [(52, 48)] (ret := 3426)
 
 end
 
