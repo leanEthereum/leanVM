@@ -6,11 +6,15 @@ public import ProverAsm.Transcript.X64Tier.DuplexMid
 /-!
 # `FiatShamirState::duplex` of the x86v3clmul tier meets its contract
 
-**`duplex_correct`**: the ingested `duplex(out, fs)`, placed, meets `DuplexSpec`
-(`DuplexCorrect`): from its entry, with the stack, the round constants, a state of `sponge` at RSI
-and 24 bytes at RDI as `DuplexPre` asks, it returns with the state `duplexed` and the challenge of
-the permutation's output at RDI, having written only them and its scratch stack, the callee-saved
-registers kept. `keccak_f` is inlined: `duplex` calls nothing.
+**`duplex_raw_correct`**: the ingested `duplex(out, fs)`, placed, meets `DuplexRawSpec`
+(`DuplexRawCorrect`): from its entry, with the stack, the round constants, a state with any lanes at
+RSI and 24 bytes at RDI as `DuplexRawPre` asks, it returns with the permutation of the lanes, nothing
+waiting and the ground kept at RSI and the challenge of the permutation's output at RDI, having
+written only them and its scratch stack, the callee-saved registers and the direction flag kept.
+`keccak_f` is inlined: `duplex` calls nothing.
+
+**`duplex_correct`**: so it meets `DuplexSpec` (`DuplexCorrect`), its case of a sponge's state
+(`duplexSpec_of_raw`).
 
 The run, by its cuts (`Duplex.node`): the prologue's walk to the loop's head (`entry_edge`), then
 from each cut the walk to the next, a round further (`round_edge`), until the last turn's second
@@ -22,6 +26,7 @@ namespace ProverAsm.Transcript.X64Tier.Duplex
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Transcript.FiatShamirStateDuplex (code)
 
 public section
@@ -35,13 +40,13 @@ theorem node_odd (q : Nat) : node (2 * q + 1) = mid q := by
   omega
 
 section
-variable [Host] {k : Nat} {sponge : LeanVM.Protocol.Compile.Sponge} {m0 : MachineData}
+variable [Host] {k : Nat} {ground : Option E} {lanes : KeccakState} {n : Nat} {m0 : MachineData}
 
 /-- **From a cut**: the machine returns, or reaches the next cut, a round further. -/
-theorem node_step (hp : Placed code k) (hpre : DuplexPre sponge m0) {j : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At k m0 296 (node j) Xd (Fact sponge j) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done sponge m0 st' ∨ ∃ j' g',
-      At k m0 296 (node j') Xd (Fact sponge j') g' st' ∧ 24 - j' < 24 - j) st := by
+theorem node_step (hp : Placed code k) (hpre : DuplexRawPre ground lanes n m0) {j : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k m0 296 (node j) Xd (Fact lanes j) g st) :
+    Eventually (step1 Host.exe) (fun st' => Done ground lanes m0 st' ∨ ∃ j' g',
+      At k m0 296 (node j') Xd (Fact lanes j') g' st' ∧ 24 - j' < 24 - j) st := by
   have hj := hA.p.1
   obtain ⟨q, rfl | rfl⟩ : ∃ q, j = 2 * q ∨ j = 2 * q + 1 := ⟨j / 2, by omega⟩
   · rw [node_even] at hA
@@ -63,19 +68,36 @@ theorem node_step (hp : Placed code k) (hpre : DuplexPre sponge m0) {j : Nat}
       exact walk_then hp runX hA.wf (by simp [AllOf, Stop.RetOk]) hA.pc (match_exitS hA.m)
         ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (exit_post hpre hA hm hpc chkX)), trivial⟩
 
-/-- **`duplex` meets its contract.** -/
-theorem duplex_spec (hp : Placed code k) : DuplexSpec := by
-  intro sponge m0 hpre
+/-- **`duplex` meets its contract on raw lanes.** -/
+theorem duplex_raw_spec (hp : Placed code k) : DuplexRawSpec := by
+  intro ground lanes n m0 hpre
   have hl : Kraken.label! duplexSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have hA : At k m0 296 entry Xd (fun _ _ => True) (fixedG m0 296) ⟨m0, Host.addrOf k⟩ :=
     At.entry (wf_entry hpre).toWFRo trivial
   refine At.walk hp hA runE (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have h0 : At k m0 296 (node 0) Xd (Fact sponge 0) _ st' := entry_edge hpre hA hm hpc chkE
-  exact Cfg.spec (node := node) (X := fun _ => Xd) (fact := Fact sponge) (μ := fun j _ _ => 24 - j)
+  have h0 : At k m0 296 (node 0) Xd (Fact lanes 0) _ st' := entry_edge hpre hA hm hpc chkE
+  exact Cfg.spec (node := node) (X := fun _ => Xd) (fact := Fact lanes) (μ := fun j _ _ => 24 - j)
     (fun _ _ _ h => node_step hp hpre h) h0
 
+omit [Host] in
+/-- **`DuplexSpec` is `DuplexRawSpec`'s case** of a sponge's state: its ground, its input's lanes,
+its count. -/
+theorem duplexSpec_of_raw [Host] (h : DuplexRawSpec) : DuplexSpec := by
+  intro sponge m0 hpre
+  have hr := h sponge.ground (duplexInput sponge) sponge.pending.length m0
+    ⟨hpre.1, hpre.2.1, hpre.2.2.1, FsAt.raw hpre.2.2.2.1, hpre.2.2.2.2⟩
+  simp only [DuplexPost, duplexed_eq]
+  exact hr
+
+/-- **`duplex` meets its contract.** -/
+theorem duplex_spec (hp : Placed code k) : DuplexSpec := duplexSpec_of_raw (duplex_raw_spec hp)
+
 end
+
+/-- **`duplex`'s ingested code, placed, meets its contract on raw lanes.** -/
+theorem duplex_raw_correct (k : Nat) : DuplexRawCorrect (fun [Host] => Placed code k) :=
+  fun hp => duplex_raw_spec hp
 
 /-- **`duplex`'s ingested code, placed, meets its contract.** -/
 theorem duplex_correct (k : Nat) : DuplexCorrect (fun [Host] => Placed code k) :=

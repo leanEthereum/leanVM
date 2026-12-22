@@ -22,8 +22,8 @@ frame at 152). At a head or a mid each lane is a ghost (`20 + i`) and each colum
 (`45 + x`); the regions are the frame, the state, the round constants (region 2, at their label by
 `rcAlias`) and the 24 bytes at RDI (region 3).
 
-`Fact sponge j` is the invariant after `j` rounds: the lanes the first `j` rounds of Keccak-f[1600]
-on `duplexInput sponge`. The epilogue reads `xmm0`, which no cut knows: its walk starts from
+`Fact lanes j` is the invariant after `j` rounds: the lanes the first `j` rounds of Keccak-f[1600]
+on the state's lanes (`duplexInput sponge` for a state of `sponge`). The epilogue reads `xmm0`, which no cut knows: its walk starts from
 `mid 11` with the vector register's lanes its own atoms (`exitS`, `Match.withVReg`).
 -/
 
@@ -179,10 +179,10 @@ def Xd (g : Nat → BitVec 64) (a : BitVec 64) : Prop :=
 
 /-- **The invariant after `j` rounds**: ghost 18 the round constants' label, the lanes the first
 `j` rounds of the state's input, the parities theirs. -/
-def Fact [Kraken.Labels] (sponge : Sponge) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) :
+def Fact [Kraken.Labels] (lanes : KeccakState) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  j < 24 ∧ g 18 = rcAt ∧ lanesG g = afterRounds (duplexInput sponge) j ∧
-    parG g = parities u64Ops (lanesG g)
+  j < 24 ∧ g 18 = rcAt ∧ lanesG g = afterRounds lanes j ∧
+    parG g = parities u64Ops (lanesG g) ∧ d.df = false
 
 end
 
@@ -200,13 +200,28 @@ theorem BytesAt.left {d : DataMem} {a : BitVec 64} {xs ys : List UInt8}
 theorem duplexed_eq (s : Sponge) :
     duplexed s = ⟨keccakF1600 (duplexInput s), [], s.ground⟩ := rfl
 
-/-- The lanes of a state of `sponge`: `duplexInput sponge` at byte 32. -/
-theorem FsAt.lanes {d : DataMem} {a : BitVec 64} {s : Sponge} (h : FsAt d a s) :
-    BytesAt d (a + BitVec.ofNat 64 32) (lanesBytes (duplexInput s)) := by
+/-- A state of `sponge` is a raw state of its ground, its input's lanes and its count. -/
+theorem FsAt.raw {d : DataMem} {a : BitVec 64} {s : Sponge} (h : FsAt d a s) :
+    RawFsAt d a s.ground (duplexInput s) s.pending.length := by
   obtain ⟨B, ⟨-, spare, hsp, rfl⟩, hat⟩ := h
+  exact ⟨spare, hsp, hat⟩
+
+/-- The lanes of a raw state, at byte 32. -/
+theorem RawFsAt.lanes {d : DataMem} {a : BitVec 64} {ground : Option E} {lanes : KeccakState}
+    {n : Nat} (h : RawFsAt d a ground lanes n) :
+    BytesAt d (a + BitVec.ofNat 64 32) (lanesBytes lanes) := by
+  obtain ⟨spare, hsp, hat⟩ := h
   have hd := BytesAt.drop hat 32
   rw [List.append_assoc, List.drop_left' (NativeProver.Transcript.length_groundBytes _ hsp)] at hd
   exact BytesAt.left hd
+
+/-- The 240 bytes of a raw state are mapped. -/
+theorem RawFsAt.mapped {d : DataMem} {a : BitVec 64} {ground : Option E} {lanes : KeccakState}
+    {n : Nat} (h : RawFsAt d a ground lanes n) : Mapped d a stateSize := by
+  obtain ⟨spare, hsp, hat⟩ := h
+  have := BytesAt.mapped hat
+  rwa [List.length_append, List.length_append, NativeProver.Transcript.length_groundBytes _ hsp,
+    NativeProver.Transcript.length_lanesBytes, length_wordBytes] at this
 
 /-- The bytes of a write whose value is `w`. -/
 theorem get?_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
@@ -246,11 +261,11 @@ theorem head_rs (k : Nat) : (head k).rs = cutRs := rfl
 theorem mid_rs (k : Nat) : (mid k).rs = cutRs := rfl
 
 section
-variable [Kraken.Labels] {sponge : Sponge} {m0 : MachineData}
+variable [Kraken.Labels] {ground : Option E} {lanes : KeccakState} {n : Nat} {m0 : MachineData}
 
 /-- The regions of the precondition: the stack, the round constants, the state, RDI's bytes,
 apart, none wrapping. -/
-theorem pre_geo (hpre : DuplexPre sponge m0) :
+theorem pre_geo (hpre : DuplexRawPre ground lanes n m0) :
     (NoWrap (rspOf m0 - BitVec.ofNat 64 296) 304 ∧ NoWrap rcAt 192 ∧ NoWrap (reg m0 .rsi) 240 ∧
       NoWrap (reg m0 .rdi) 24) ∧
     Apart (rspOf m0 - BitVec.ofNat 64 296) 304 rcAt 192 ∧
@@ -258,13 +273,13 @@ theorem pre_geo (hpre : DuplexPre sponge m0) :
     Apart (rspOf m0 - BitVec.ofNat 64 296) 304 (reg m0 .rdi) 24 ∧
     Apart rcAt 192 (reg m0 .rsi) 240 ∧ Apart rcAt 192 (reg m0 .rdi) 24 ∧
     Apart (reg m0 .rsi) 240 (reg m0 .rdi) 24 :=
-  disjoint4_iff.mp hpre.2.2.2.2
+  disjoint4_iff.mp hpre.2.2.2.2.2
 
 /-- The stack's base. -/
-theorem pre_base (hpre : DuplexPre sponge m0) :
+theorem pre_base (hpre : DuplexRawPre ground lanes n m0) :
     (rspOf m0 - BitVec.ofNat 64 296).toNat = (rspOf m0).toNat - 296 := by
-  have h1 := hpre.1.1
-  have h2 := hpre.1.2.1
+  have h1 := hpre.2.1.1
+  have h2 := hpre.2.1.2.1
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   simp only [duplexStack] at h1
   omega
@@ -281,7 +296,7 @@ theorem frame_eq {g : Nat → BitVec 64} (hf : Fixed m0 296 g) :
   hf.base_eq
 
 /-- A byte apart from the stack, the state and RDI's bytes is outside `Xd`. -/
-theorem not_xd (hpre : DuplexPre sponge m0) {g : Nat → BitVec 64} (hf : Fixed m0 296 g)
+theorem not_xd (hpre : DuplexRawPre ground lanes n m0) {g : Nat → BitVec 64} (hf : Fixed m0 296 g)
     {a : BitVec 64} {n i : Nat} (hnw : NoWrap a n) (hi : i < n)
     (h0 : Apart a n (rspOf m0 - BitVec.ofNat 64 296) 304)
     (h1 : Apart a n (reg m0 .rsi) 240) (h3 : Apart a n (reg m0 .rdi) 24) :
@@ -296,13 +311,13 @@ theorem not_xd (hpre : DuplexPre sponge m0) {g : Nat → BitVec 64} (hf : Fixed 
     exact not_inRange_of_apart h3 hnw nO hi h
 
 /-- The round constants stay at their label: `duplex` writes only `Xd`. -/
-theorem table_kept (hpre : DuplexPre sponge m0) {d : DataMem} {g : Nat → BitVec 64}
+theorem table_kept (hpre : DuplexRawPre ground lanes n m0) {d : DataMem} {g : Nat → BitVec 64}
     (hf : Fixed m0 296 g) (hfr : SameOutside m0.dmem d (Xd g)) :
     BytesAt d rcAt Statement.Keccak.rcBytes := by
   obtain ⟨⟨-, nR, -, -⟩, aSR, -, -, aRF, aRO, -⟩ := pre_geo hpre
   intro i hi
   have hi' : i < 192 := by rwa [Scalar.rcBytes_length] at hi
-  rw [hfr _ (not_xd hpre hf nR hi' aSR.symm aRF aRO), hpre.2.1 i hi]
+  rw [hfr _ (not_xd hpre hf nR hi' aSR.symm aRF aRO), hpre.2.2.1 i hi]
 
 omit [Kraken.Labels] in
 /-- A write of a walk within the frame's first 296 bytes is in `Xd`. -/
@@ -324,18 +339,18 @@ theorem xd_of_lim {c : Cut} (hc0 : (c.rs[0]?) = some (17, 304)) {g : Nat → Bit
 end
 
 section
-variable [Host] {k : Nat} {sponge : Sponge} {m0 : MachineData}
+variable [Host] {k : Nat} {ground : Option E} {lanes : KeccakState} {n : Nat} {m0 : MachineData}
 
 /-- **An edge between rounds**: from a cut after `j` rounds, a leaf `EdgeChk` passes is at `B`
 after `j + 1`. -/
 theorem round_edge {A B : Cut} {j : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     {S : SState} {σ : List (Nat × Sym)} (hAr : A.rs = cutRs) (hBr : B.rs = cutRs)
-    (hBa : B.aliases = rcAlias) (hBb : B.bounds = []) (hpre : DuplexPre sponge m0)
-    (hA : At k m0 296 A Xd (Fact sponge j) g st) (hm : Match (A.envAt k g st.data) S st'.data)
+    (hBa : B.aliases = rcAlias) (hBb : B.bounds = []) (hpre : DuplexRawPre ground lanes n m0)
+    (hA : At k m0 296 A Xd (Fact lanes j) g st) (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hc : EdgeChk σ A B S (8 * j)) (hj : j + 1 < 24) :
-    At k m0 296 B Xd (Fact sponge (j + 1)) (gOf σ (A.envAt k g st.data)) st' := by
+    At k m0 296 B Xd (Fact lanes (j + 1)) (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨hok, h18, hnf⟩ := hc
-  obtain ⟨-, hg18, hlanes, hpar⟩ := hA.p
+  obtain ⟨-, hg18, hlanes, hpar, hdf⟩ := hA.p
   have hfx : σ.all (fun q => decide (18 ≤ q.1)) = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.1.1
@@ -355,7 +370,8 @@ theorem round_edge {A B : Cut} {j : Nat} {g : Nat → BitVec 64} {st st' : Machi
     (alias_ok hBr hBa (hg18'.trans hg18)) (fun q hq => by rw [hBb] at hq; cases hq)
     (fun a ha => xd_of_lim (by rw [hAr]; rfl) hA.wf (hg 17 (by decide)) (hg _ (by decide))
       (hg _ (by decide)) ha)
-    ⟨by omega, hg18'.trans hg18, by rw [hl', hlanes, afterRounds_succ _ (by omega)], hp'⟩
+    ⟨by omega, hg18'.trans hg18, by rw [hl', hlanes, afterRounds_succ _ (by omega)], hp',
+      hm.df.trans hdf⟩
 
 omit [Host] in
 /-- The entry's regions: the frame, the state and RDI's bytes. -/
@@ -364,11 +380,11 @@ theorem entry_regions (g : Nat → BitVec 64) (d : MachineData) (ret : BitVec 64
 
 /-- **The entry's environment is well formed**: the frame, the state and RDI's bytes are mapped,
 do not wrap and are apart. -/
-theorem wf_entry (hpre : DuplexPre sponge m0) : (entry.envAt k (fixedG m0 296) m0).WF := by
+theorem wf_entry (hpre : DuplexRawPre ground lanes n m0) : (entry.envAt k (fixedG m0 296) m0).WF := by
   obtain ⟨⟨nS, -, nF, nO⟩, -, aSF, aSO, -, -, aFO⟩ := pre_geo hpre
-  have hfs := FsAt.mapped hpre.2.2.1
-  have hout := hpre.2.2.2.1
-  have hsmap := hpre.1.2.2
+  have hfs := RawFsAt.mapped hpre.2.2.2.1
+  have hout := hpre.2.2.2.2.1
+  have hsmap := hpre.2.1.2.2
   have h17 : fixedG m0 296 17 = rspOf m0 - BitVec.ofNat 64 296 := rfl
   have h4 : fsG (fixedG m0 296) = reg m0 .rsi := fixedG_reg m0 296 .rsi
   have h5 : outG (fixedG m0 296) = reg m0 .rdi := fixedG_reg m0 296 .rdi
@@ -398,15 +414,15 @@ theorem wf_entry (hpre : DuplexPre sponge m0) : (entry.envAt k (fixedG m0 296) m
 /-- **The loop's entry**: the prologue's leaf, by `EntryChk`, is at the head before the first
 round. -/
 theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
-    (hpre : DuplexPre sponge m0)
+    (hpre : DuplexRawPre ground lanes n m0)
     (hA : At k m0 296 entry Xd (fun _ _ => True) (fixedG m0 296) ⟨m0, Host.addrOf k⟩)
     (hm : Match (entry.envAt k (fixedG m0 296) m0) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (head 0).i)) (hc : EntryChk σ S) :
-    At k m0 296 (head 0) Xd (Fact sponge 0) (gOf σ (entry.envAt k (fixedG m0 296) m0)) st' := by
+    At k m0 296 (head 0) Xd (Fact lanes 0) (gOf σ (entry.envAt k (fixedG m0 296) m0)) st' := by
   obtain ⟨hok, h18, hld, hpar⟩ := hc
   obtain ⟨⟨nS, nR, nF, nO⟩, aSR, aSF, aSO, aRF, aRO, aFO⟩ := pre_geo hpre
   have hrmap : Mapped m0.dmem rcAt 192 := by
-    have := BytesAt.mapped hpre.2.1
+    have := BytesAt.mapped hpre.2.2.1
     rwa [Scalar.rcBytes_length] at this
   set E := entry.envAt k (fixedG m0 296) m0
   have hfx : σ.all (fun q => decide (18 ≤ q.1)) = true := by
@@ -422,13 +438,13 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
   have h5 : outG (gOf σ E) = reg m0 .rdi := (hg _ (by decide)).trans (fixedG_reg m0 296 .rdi)
   have h17 : gOf σ E 17 = rspOf m0 - BitVec.ofNat 64 296 := hg 17 (by decide)
   have hE1 : E.base 1 = reg m0 .rsi := fixedG_reg m0 296 .rsi
-  have hfl : BytesAt E.mem0 (E.base 1 + BitVec.ofNat 64 32) (lanesBytes (duplexInput sponge)) := by
+  have hfl : BytesAt E.mem0 (E.base 1 + BitVec.ofNat 64 32) (lanesBytes lanes) := by
     rw [hE1]
-    exact FsAt.lanes hpre.2.2.1
-  have hlane : ∀ i (h : i < 25), Rel E inNF[i] (duplexInput sponge)[i] := fun i h => by
+    exact RawFsAt.lanes hpre.2.2.2.1
+  have hlane : ∀ i (h : i < 25), Rel E inNF[i] lanes[i] := fun i h => by
     simp only [Rel, inNF, Vector.getElem_ofFn, NF.eval, Sym.eval]
     rw [NativeRustcProverX64.Transcript.Sample.load_lane hfl h, lane_eq _ _ h]
-  have hl : lanesG (gOf σ E) = duplexInput sponge := by
+  have hl : lanesG (gOf σ E) = lanes := by
     apply Vector.ext
     intro i h
     have := hlane i h
@@ -438,7 +454,7 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
       [(g' 17, 304), (fsG g', 240), (g' 18, 192), (outG g', 24)] := fun g' => rfl
   refine hA.next hm hpc hok (fun r hr2 b n hb => ?_) (alias_ok rfl rfl hg18) (fun q hq => by cases hq)
     (fun a ha => xd_of_lim rfl hA.wf (hg 17 (by decide)) (hg _ (by decide)) (hg _ (by decide)) ha)
-    ⟨by decide, hg18, hl, ?_⟩
+    ⟨by decide, hg18, hl, ?_, hm.df.trans hpre.1⟩
   · rw [hr] at hb
     match r, hr2, hb with
     | 2, _, hb =>
@@ -455,7 +471,7 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
     | 3, _, hb =>
       cases hb
       rw [h5]
-      refine ⟨hpre.2.2.2.1, nO, fun r2 b2 n2 hne hb2 _ => ?_⟩
+      refine ⟨hpre.2.2.2.2.1, nO, fun r2 b2 n2 hne hb2 _ => ?_⟩
       rw [hr] at hb2
       match r2, hne, hb2 with
       | 0, _, hb2 => cases hb2; rw [h17]; exact aSO.symm
@@ -483,19 +499,20 @@ theorem match_exitS {g : Nat → BitVec 64} {st : MachineState}
   rfl
 
 /-- `duplex`'s return. -/
-abbrev Done (sponge : Sponge) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ DuplexPost sponge m0 st.data
+abbrev Done (ground : Option E) (lanes : KeccakState) (m0 : MachineData) (st : MachineState) :
+    Prop :=
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ DuplexRawPost ground lanes m0 st.data
 
 /-- **The return**: from the cut after 23 rounds, a `ret` leaf `ExitChk` passes returns with the
 state `duplexed` and the challenge at RDI, having written only them and the scratch stack. -/
 theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
-    (hpre : DuplexPre sponge m0) (hA : At k m0 296 (mid 11) Xd (Fact sponge 23) g st)
+    (hpre : DuplexRawPre ground lanes n m0) (hA : At k m0 296 (mid 11) Xd (Fact lanes 23) g st)
     (hm : Match ((mid 11).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((mid 11).envAt k g st.data)))
-    (hc : ExitChk S) : Done sponge m0 st' := by
+    (hc : ExitChk S) : Done ground lanes m0 st' := by
   obtain ⟨hx, hlanes, hcw, hc0, hout⟩ := hc
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hx
-  obtain ⟨-, hg18, hl, hpar⟩ := hA.p
+  obtain ⟨-, hg18, hl, hpar, hdf⟩ := hA.p
   obtain ⟨⟨nS, -, nF, nO⟩, -, aSF, aSO, -, -, aFO⟩ := pre_geo hpre
   set E := (mid 11).envAt k g st.data
   have hreg : E.regions = [(g 17, 304), (fsG g, 240), (g 18, 192), (outG g, 24)] :=
@@ -505,7 +522,7 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
     NativeRustcX64.KeccakF.load_rc (i := 23) (by rw [hb2]; exact table_kept hpre hA.fixed hA.frame)
       (by decide)
   have hv : E.vars = g := rfl
-  set F := keccakF1600 (duplexInput sponge)
+  set F := keccakF1600 lanes
   have hF : roundLanes (lanesG E.vars) (keccakRC.getD 23 0) = F := by
     rw [hv, hl, ← afterRounds_succ _ (by decide), afterRounds_24]
   have hpar' : parG E.vars = parities u64Ops (lanesG E.vars) := by rw [hv]; exact hpar
@@ -546,27 +563,27 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
       have := (outG g).isLt
       omega
   -- The state.
-  obtain ⟨B, ⟨hlen4, spare, hsp, hB⟩, hat⟩ := hpre.2.2.1
-  have hgl : (groundBytes sponge.ground spare).length = 32 :=
-    NativeProver.Transcript.length_groundBytes sponge.ground hsp
-  have hground : BytesAt st'.data.dmem (reg m0 .rsi) (groundBytes sponge.ground spare) := by
+  obtain ⟨spare, hsp, hat⟩ := hpre.2.2.2.1
+  have hgl : (groundBytes ground spare).length = 32 :=
+    NativeProver.Transcript.length_groundBytes ground hsp
+  have hat0 : BytesAt m0.dmem (reg m0 .rsi) (groundBytes ground spare) :=
+    BytesAt.left (ys := lanesBytes lanes) (BytesAt.left (ys := wordBytes n.toUInt64) hat)
+  have hground : BytesAt st'.data.dmem (reg m0 .rsi) (groundBytes ground spare) := by
     intro i hi
-    rw [hgl] at hi
-    rw [hso _ (fun h => ?_), hat i (by rw [hB]; simp only [List.length_append]; omega)]
-    · simp only [hB, List.append_assoc]
-      rw [List.getElem_append_left]
-    · rcases h with h | h | h
-      · rw [frame_eq hA.fixed] at h
-        exact not_inRange_of_apart aSF.symm nF nS (by omega : i < 240) (InRange.mono h (by decide))
-      · rw [hfs] at h
-        have nF' := nF
-        unfold InRange at h
-        unfold NoWrap at nF'
-        rw [BitVec.toNat_sub, toNat_add_ofNat (reg m0 .rsi) i (by omega),
-          toNat_add_ofNat (reg m0 .rsi) 32 (by omega)] at h
-        omega
-      · rw [hou] at h
-        exact not_inRange_of_apart aFO nF nO (by omega : i < 240) h
+    have hi' : i < 32 := by rwa [hgl] at hi
+    rw [hso _ (fun h => ?_), hat0 i hi]
+    rcases h with h | h | h
+    · rw [frame_eq hA.fixed] at h
+      exact not_inRange_of_apart aSF.symm nF nS (by omega : i < 240) (InRange.mono h (by decide))
+    · rw [hfs] at h
+      have nF' := nF
+      unfold InRange at h
+      unfold NoWrap at nF'
+      rw [BitVec.toNat_sub, toNat_add_ofNat (reg m0 .rsi) i (by omega),
+        toNat_add_ofNat (reg m0 .rsi) 32 (by omega)] at h
+      omega
+    · rw [hou] at h
+      exact not_inRange_of_apart aFO nF nO (by omega : i < 240) h
   have hwrite : ∀ {o t : Nat}, WholeAt S 1 o → t < 8 → o + t < 240 →
       st'.data.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 (o + t)) =
         some (byteOf ((wordV S 1 o).eval E) t) := fun hw ht hn => by
@@ -584,15 +601,15 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
       rfl
     · rw [ite_eq_right hj16, ← eval_toNF, NF.eq_of_beq (hn (by omega)), hm3 j hj]
   have hcount : BytesAt st'.data.dmem (reg m0 .rsi + BitVec.ofNat 64 232)
-      (wordBytes ((duplexed sponge).pending.length.toUInt64)) := by
+      (wordBytes ((0 : Nat).toUInt64)) := by
     intro t ht
     rw [length_wordBytes] at ht
     rw [addr_add, hwrite hcw ht (by omega), hc0]
-    simp only [duplexed_eq, List.length_nil, wordBytes_toBitVec, List.getElem_map, List.getElem_range]
+    simp only [wordBytes_toBitVec, List.getElem_map, List.getElem_range]
     rfl
-  have hfs' : FsAt st'.data.dmem (reg m0 .rsi) (duplexed sponge) := by
-    refine ⟨_, ⟨by rw [duplexed_eq]; simp [rateScalars], spare, hsp, rfl⟩, ?_⟩
-    rw [duplexed_eq, NativeProver.Transcript.duplexInput_nil]
+  have hfs' : FsAt st'.data.dmem (reg m0 .rsi) { state := F, pending := [], ground := ground } := by
+    refine ⟨_, ⟨by simp [rateScalars], spare, hsp, rfl⟩, ?_⟩
+    rw [NativeProver.Transcript.duplexInput_nil]
     refine BytesAt.append (BytesAt.append hground ?_) ?_
     · rw [hgl]
       exact hZ
@@ -610,8 +627,8 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
       rw [length_wordBytes] at ht
       rw [addr_add, hwo hl ht, he]
       simp only [wordBytes_toBitVec, List.getElem_map, List.getElem_range]
-  have hc' : BytesAt st'.data.dmem (reg m0 .rdi) (challengeOf (duplexed sponge).state).toBytes := by
-    rw [duplexed_eq, NativeProver.Transcript.toBytes_challengeOf]
+  have hc' : BytesAt st'.data.dmem (reg m0 .rdi) (challengeOf F).toBytes := by
+    rw [NativeProver.Transcript.toBytes_challengeOf]
     have w0 := hword (l := 0) (by decide) (w := Keccak.lane F 0 ^^^ Keccak.lane F 3) (by
       simp only [outNF, eval_mkXor, hm3 0 (by decide), hm3 3 (by decide), UInt64.toBitVec_xor])
     have w1 := hword (l := 1) (by decide) (w := Keccak.lane F 1 ^^^ Keccak.lane F 3) (by
@@ -624,7 +641,7 @@ theorem exit_post {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
       exact w1
     · rw [List.length_append, length_wordBytes, length_wordBytes]
       exact w2
-  refine ⟨h1, h2, hc', hfs', hso.mono fun q hq => ?_, h3⟩
+  refine ⟨h1, h2, hc', hfs', hso.mono fun q hq => ?_, h3, hm.df.trans hdf⟩
   rcases hq with h | h | h
   · refine .inr (.inr ?_)
     unfold scratch
