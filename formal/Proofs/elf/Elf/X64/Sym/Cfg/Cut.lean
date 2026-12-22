@@ -187,12 +187,22 @@ theorem rmap_spec (hv : GOk σ ex (A.env g d ret) g') {r r' : Nat} (h : rmap σ 
       · cases h
   · cases h
 
-/-- Rewrite `B`'s value by `σ` into `A`'s environment. -/
+/-- `B`'s region `r`'s base ghost under `σ`, outside `ex`: the base of a region new at the edge
+(a realigned frame) as the value `σ` gives it. -/
+def baseSub (σ : List (Nat × Sym)) (ex : List Nat) (B : Cut) (r : Nat) : Option Sym :=
+  match B.rs[r]? with
+  | some (v, _) => if ex.contains v then none else some (sv σ v)
+  | none => none
+
+/-- Rewrite `B`'s value by `σ` into `A`'s environment. A pointer into a region of `A` is that
+pointer; a pointer to the base of a region new at the edge is its base ghost's value. -/
 def tsub (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) : Sym → Option Sym
   | .lit n => some (.lit n)
   | .var j => if ex.contains j then none else some (sv σ j)
   | .label l => some (.label l)
-  | .ptr r o => (rmap σ ex A B r).map fun r' => .ptr r' o
+  | .ptr r o => match rmap σ ex A B r with
+    | some r' => some (.ptr r' o)
+    | none => if o = 0 then baseSub σ ex B r else none
   | .bin op w a b => match tsub σ ex A B a, tsub σ ex A B b with
     | some a', some b' => some (.bin op w a' b')
     | _, _ => none
@@ -223,10 +233,28 @@ theorem tsub_eval (hv : GOk σ ex (A.env g d ret) g') :
   | .ptr r o, e', h => by
     unfold tsub at h
     cases hr : rmap σ ex A B r with
-    | none => rw [hr] at h; cases h
+    | none =>
+      rw [hr] at h
+      simp only at h
+      split at h
+      · rename_i ho
+        subst ho
+        unfold baseSub at h
+        split at h
+        · rename_i v nB hB
+          split at h
+          · cases h
+          · rename_i hx
+            cases h
+            show (B.env g' d' ret').base r + BitVec.ofInt 64 0 = _
+            rw [Env.base_eq (env := B.env g' d' ret') (b := g' v) (n := nB)
+              (by show (B.regions g')[r]? = _; rw [Cut.regions_get, hB]; rfl), hv v (by simpa using hx)]
+            exact BitVec.add_zero _
+        · cases h
+      · cases h
     | some r' =>
       rw [hr] at h
-      simp only [Option.map_some, Option.some.injEq] at h
+      simp only [Option.some.injEq] at h
       subst h
       obtain ⟨b, nB, nA, hB, hA⟩ := rmap_spec hv hr
       show (B.env g' d' ret').base r + _ = (A.env g d ret).base r' + _
