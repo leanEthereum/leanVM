@@ -164,9 +164,9 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     have h03 : Apart (fb m0) 248 X.p poolBytes :=
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦ hfr_ns _ hin (hPsh (hPm j hj))
     have h31 : Apart X.p poolBytes (addrOf poolLabel) poolStaticBytes :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.statics _ (.inl hin) (hPS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hPS i hi)
     have h32 : Apart X.p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.statics _ (.inl hin) (hGS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01

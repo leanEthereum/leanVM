@@ -103,7 +103,7 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       ⟨fun i hi ↦ by
         obtain rfl : i = 0 := (by omega)
         show (d.get? (X.it + BitVec.ofNat 64 0)).isSome = true
-        rw [BitVec.add_zero]; exact hitM, hpub.itNw⟩, trivial⟩ fun q q' b b' n n' hq hne h1 h2 ↦ ?_
+        rw [BitVec.add_zero]; exact hitM, X.it.isLt⟩, trivial⟩ fun q q' b b' n n' hq hne h1 h2 ↦ ?_
     have hq3 := (List.getElem?_eq_some_iff.mp h1).1
     have hq3' := (List.getElem?_eq_some_iff.mp h2).1
     simp only [env, Env.ofMachine, List.length_cons, List.length_nil] at hq3 hq3'
@@ -160,8 +160,7 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
         simp only [env, Env.ofMachine, List.getElem?_cons_zero, List.getElem?_cons_succ,
           Option.some.injEq, Prod.mk.injEq] at hb
         obtain ⟨rfl, rfl⟩ := hb
-        have := hpub.itNw
-        unfold NoWrap at this
+        have := X.it.isLt
         simp at h1 h2
         exact hq (BitVec.eq_of_toNat_eq (by omega))
     have hset : st'.data.dmem.get? X.it = some 1 := by
