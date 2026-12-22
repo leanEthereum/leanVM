@@ -3,11 +3,11 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Small
 
 /-!
-# `stack_offsets`: the sort's calls
+# `stack_offsets`: the call of `insertion_sort_shift_left`
 
-`si_step` and `sd_step`: `insertion_sort_shift_left` below 21 sizes and `driftsort_main` from 21,
-by their contracts (`InsertionSpec`, `DriftsortSpec`): the order's buffer, filled with `0..n`,
-becomes the model's order (`sorted_eq_order`).
+`si_step`: below 21 sizes, `insertion_sort_shift_left` by its contract (`InsertionSpec`): the order's
+buffer, filled with `0..n`, becomes the model's order (`sorted_eq_order`). `driftsort_main`'s call,
+from 21 sizes, is `Drift`'s.
 
 A callee entered 80 bytes below the entry's RSP sees three kinds of bytes, pairwise apart and each
 apart from its stack (`apart_of_disj`): the frame above its return slot (`FrHi`), the bytes the
@@ -27,8 +27,6 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk wSi := run code (jumpTable code) cuts si.i si.S
-
-sym_walk wSd := run code (jumpTable code) cuts sd.i sd.S
 
 /-- Two ranges whose bytes have disjoint properties are apart. -/
 theorem apart_of_disj {P Q : BitVec 64 → Prop} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
