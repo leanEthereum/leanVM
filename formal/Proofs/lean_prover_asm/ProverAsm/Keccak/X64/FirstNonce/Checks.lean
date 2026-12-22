@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Heavy
+public import ProverAsm.Keccak.X64.FirstNonce.EdgeFast
+public meta import ProverAsm.Keccak.X64.FirstNonce.EdgeFast
 public import ProverAsm.Keccak.X64.FirstNonce.WalksA
 public import ProverAsm.Keccak.X64.FirstNonce.WalksB
 public meta import ProverAsm.Keccak.X64.FirstNonce.WalksA
@@ -15,8 +17,12 @@ import all ProverAsm.Keccak.X64.FirstNonce.WalksB
 Each walk's leaf is at its target cut under its substitution (`edgeOk2`), returns (`exitOk`), and
 its lanes' normal forms are the model's (`ProverAsm.Keccak.X64.Norm`): a batch's state the
 template with lane `at` XORed with the nonce (`inNF`), a round the model's round over `nfOps` with
-the round constant a literal, the tested lanes the last two rounds' lane 3 (`testNF`). One
-`heavy_decide` per family, but one per edge of the batches and the rounds.
+the round constant a literal, the tested lanes the last two rounds' lane 3 (`testNF`).
+
+The kernel decides the edges in their fast form (`edgeOkF`, `FirstNonce/EdgeFast.lean`), each
+substitution's ghosts from its least (`k0`); an edge into a batch's head once, for lane `at` 0
+(`edgeOkF_aliases`). One `heavy_decide` per edge of the batches and the rounds, whose checks hold
+some GB of the kernel's caches each, and per family otherwise.
 -/
 
 namespace ProverAsm.Keccak.X64.FirstNonce
@@ -64,8 +70,8 @@ def foundS (j : Nat) : Sym := if j = 0 then .var firstG else .bin .add .W64 (.va
 
 /-- The substitution's lanes are `L`'s, and its parities theirs when `par`. -/
 def NfOk (σ : List (Nat × Sym)) (L : Nat → Vector NF 25) (par : Bool) : Prop :=
-  ∀ l < 4, (∀ i (h : i < 25), NF.beq (toNF (sv σ (laneG i l))) (L l)[i] = true) ∧
-    (par = true → ∀ x (h : x < 5), NF.beq (toNF (sv σ (parG x l))) (parities (nfOps .zero) (L l))[x] = true)
+  ∀ l < 4, (∀ i (h : i < 25), NF.beq (toNF (svK σ (laneG i l))) (L l)[i] = true) ∧
+    (par = true → ∀ x (h : x < 5), NF.beq (toNF (svK σ (parG x l))) (parities (nfOps .zero) (L l))[x] = true)
 
 instance (σ : List (Nat × Sym)) (L : Nat → Vector NF 25) (par : Bool) : Decidable (NfOk σ L par) :=
   inferInstanceAs (Decidable (∀ l < 4, _))
@@ -74,12 +80,25 @@ end
 
 /-! ## The prologue -/
 
-public theorem chkE : edgeOk2 σf entry frameC 7 wE.S0 [(0, 0, 24)] = true := by heavy_decide
+/-- The batch's head at lane `at` `p` is lane 0's but for R9's alias. -/
+theorem batch_eq (p : Nat) : batch p = { batch 0 with aliases := [(.var r9G, 7, 896 + 32 * p)] } := rfl
+
+/-- An edge into the batch's head, checked for lane 0. -/
+theorem edge_batch {k0 : Nat} {σ : List (Nat × Sym)} {A : Cut2} {S : SState}
+    (h : edgeOkF k0 σ A (batch 0) 8 S limF = true) (p : Nat) : edgeOk2 σ A (batch p) 8 S limF = true :=
+  edgeOk2_of_edgeOkF (by rw [batch_eq, edgeOkF_aliases]; exact h)
+
+theorem chkEF : edgeOkF 23 σf entry frameC 7 wE.S0 [(0, 0, 24)] = true := by heavy_decide
+
+public theorem chkE : edgeOk2 σf entry frameC 7 wE.S0 [(0, 0, 24)] = true := edgeOk2_of_edgeOkF chkEF
 
 public theorem chkFret : exitOk 24 frameC.toCut wF.S0 (.var 16) [] = true ∧ wF.S0.reg .rax = some (.lit 0) := by
   heavy_decide
 
-public theorem chkFB : ∀ p < 25, edgeOk2 (σB wF.S2) frameC (batch p) 8 wF.S2 limF = true := by heavy_decide
+theorem chkFBF : edgeOkF 30 (σB wF.S2) frameC (batch 0) 8 wF.S2 limF = true := by heavy_decide
+
+public theorem chkFB : ∀ p < 25, edgeOk2 (σB wF.S2) frameC (batch p) 8 wF.S2 limF = true :=
+  fun p _ => edge_batch chkFBF p
 
 public theorem chkFr9 : wF.S2.reg .r9 =
     some (.bin .add .W64 (.lit 896) (.bin .add .W64 (.ptr 7 0) (.bin .shl .W64 (.var 4) (.lit 5)))) := by
@@ -94,9 +113,21 @@ public theorem chkFr9 : wF.S2.reg .r9 =
 
 /-- Batch `p`'s edge into the rounds, its states the template with the nonces. -/
 abbrev EdgeB (p : Nat) : Prop :=
-  edgeOk2 (sigmaOf (outB p) headLoc headPar) (batch p) (head 0) 8 (outB p) limF = true ∧
+  edgeOkF 100 (sigmaOf (outB p) headLoc headPar) (batch p) (head 0) 8 (outB p) limF = true ∧
     NfOk (sigmaOf (outB p) headLoc headPar) (inNF p) true
 
+/-- Turn `k`'s first round. -/
+abbrev EdgeH (k : Nat) : Prop :=
+  edgeOkF 100 (sigmaOf (outH k) midLoc []) (head k) (mid k) 8 (outH k) limF = true ∧
+    NfOk (sigmaOf (outH k) midLoc []) (roundH (2 * k)) false
+
+/-- Turn `k`'s second round. -/
+abbrev EdgeM (k : Nat) : Prop :=
+  edgeOkF 100 (sigmaOf (outM k) headLoc headPar) (mid k) (if k < 10 then head (k + 1) else post) 8
+      (outM k) limF = true ∧
+    NfOk (sigmaOf (outM k) headLoc headPar) (roundM (2 * k + 1)) true
+
+end
 
 theorem chkB0 : EdgeB 0 := by heavy_decide
 theorem chkB1 : EdgeB 1 := by heavy_decide
@@ -124,7 +155,31 @@ theorem chkB22 : EdgeB 22 := by heavy_decide
 theorem chkB23 : EdgeB 23 := by heavy_decide
 theorem chkB24 : EdgeB 24 := by heavy_decide
 
-theorem chkB : ∀ p < 25, EdgeB p
+theorem chkH0 : EdgeH 0 := by heavy_decide
+theorem chkH1 : EdgeH 1 := by heavy_decide
+theorem chkH2 : EdgeH 2 := by heavy_decide
+theorem chkH3 : EdgeH 3 := by heavy_decide
+theorem chkH4 : EdgeH 4 := by heavy_decide
+theorem chkH5 : EdgeH 5 := by heavy_decide
+theorem chkH6 : EdgeH 6 := by heavy_decide
+theorem chkH7 : EdgeH 7 := by heavy_decide
+theorem chkH8 : EdgeH 8 := by heavy_decide
+theorem chkH9 : EdgeH 9 := by heavy_decide
+theorem chkH10 : EdgeH 10 := by heavy_decide
+
+theorem chkM0 : EdgeM 0 := by heavy_decide
+theorem chkM1 : EdgeM 1 := by heavy_decide
+theorem chkM2 : EdgeM 2 := by heavy_decide
+theorem chkM3 : EdgeM 3 := by heavy_decide
+theorem chkM4 : EdgeM 4 := by heavy_decide
+theorem chkM5 : EdgeM 5 := by heavy_decide
+theorem chkM6 : EdgeM 6 := by heavy_decide
+theorem chkM7 : EdgeM 7 := by heavy_decide
+theorem chkM8 : EdgeM 8 := by heavy_decide
+theorem chkM9 : EdgeM 9 := by heavy_decide
+theorem chkM10F : EdgeM 10 := by heavy_decide
+
+theorem chkBF : ∀ p < 25, EdgeB p
   | 0, _ => chkB0
   | 1, _ => chkB1
   | 2, _ => chkB2
@@ -151,25 +206,8 @@ theorem chkB : ∀ p < 25, EdgeB p
   | 23, _ => chkB23
   | 24, _ => chkB24
   | _ + 25, h => absurd h (by omega)
-/-- Turn `k`'s first round. -/
-abbrev EdgeH (k : Nat) : Prop :=
-  edgeOk2 (sigmaOf (outH k) midLoc []) (head k) (mid k) 8 (outH k) limF = true ∧
-    NfOk (sigmaOf (outH k) midLoc []) (roundH (2 * k)) false
 
-
-theorem chkH0 : EdgeH 0 := by heavy_decide
-theorem chkH1 : EdgeH 1 := by heavy_decide
-theorem chkH2 : EdgeH 2 := by heavy_decide
-theorem chkH3 : EdgeH 3 := by heavy_decide
-theorem chkH4 : EdgeH 4 := by heavy_decide
-theorem chkH5 : EdgeH 5 := by heavy_decide
-theorem chkH6 : EdgeH 6 := by heavy_decide
-theorem chkH7 : EdgeH 7 := by heavy_decide
-theorem chkH8 : EdgeH 8 := by heavy_decide
-theorem chkH9 : EdgeH 9 := by heavy_decide
-theorem chkH10 : EdgeH 10 := by heavy_decide
-
-theorem chkH : ∀ k < 11, EdgeH k
+theorem chkHF : ∀ k < 11, EdgeH k
   | 0, _ => chkH0
   | 1, _ => chkH1
   | 2, _ => chkH2
@@ -182,24 +220,8 @@ theorem chkH : ∀ k < 11, EdgeH k
   | 9, _ => chkH9
   | 10, _ => chkH10
   | _ + 11, h => absurd h (by omega)
-/-- Turn `k`'s second round, but the last turn's. -/
-abbrev EdgeM (k : Nat) : Prop :=
-  edgeOk2 (sigmaOf (outM k) headLoc headPar) (mid k) (head (k + 1)) 8 (outM k) limF = true ∧
-    NfOk (sigmaOf (outM k) headLoc headPar) (roundM (2 * k + 1)) true
 
-
-theorem chkM0 : EdgeM 0 := by heavy_decide
-theorem chkM1 : EdgeM 1 := by heavy_decide
-theorem chkM2 : EdgeM 2 := by heavy_decide
-theorem chkM3 : EdgeM 3 := by heavy_decide
-theorem chkM4 : EdgeM 4 := by heavy_decide
-theorem chkM5 : EdgeM 5 := by heavy_decide
-theorem chkM6 : EdgeM 6 := by heavy_decide
-theorem chkM7 : EdgeM 7 := by heavy_decide
-theorem chkM8 : EdgeM 8 := by heavy_decide
-theorem chkM9 : EdgeM 9 := by heavy_decide
-
-theorem chkM : ∀ k < 10, EdgeM k
+theorem chkMF : ∀ k < 11, EdgeM k
   | 0, _ => chkM0
   | 1, _ => chkM1
   | 2, _ => chkM2
@@ -210,20 +232,49 @@ theorem chkM : ∀ k < 10, EdgeM k
   | 7, _ => chkM7
   | 8, _ => chkM8
   | 9, _ => chkM9
-  | _ + 10, h => absurd h (by omega)
-end
+  | 10, _ => chkM10F
+  | _ + 11, h => absurd h (by omega)
+
+public theorem chkB : ∀ p < 25, edgeOk2 (sigmaOf (outB p) headLoc headPar) (batch p) (head 0) 8 (outB p) limF = true ∧
+    NfOk (sigmaOf (outB p) headLoc headPar) (inNF p) true :=
+  fun p hp => ⟨edgeOk2_of_edgeOkF (chkBF p hp).1, (chkBF p hp).2⟩
+
+public theorem chkH : ∀ k < 11, edgeOk2 (sigmaOf (outH k) midLoc []) (head k) (mid k) 8 (outH k) limF = true ∧
+    NfOk (sigmaOf (outH k) midLoc []) (roundH (2 * k)) false :=
+  fun k hk => ⟨edgeOk2_of_edgeOkF (chkHF k hk).1, (chkHF k hk).2⟩
+
+public theorem chkM : ∀ k < 10, edgeOk2 (sigmaOf (outM k) headLoc headPar) (mid k) (head (k + 1)) 8 (outM k) limF = true ∧
+    NfOk (sigmaOf (outM k) headLoc headPar) (roundM (2 * k + 1)) true := fun k hk => by
+  have h := chkMF k (by omega)
+  simp only [EdgeM, hk, ↓reduceIte] at h
+  exact ⟨edgeOk2_of_edgeOkF h.1, h.2⟩
 
 public theorem chkM10 : edgeOk2 (sigmaOf (outM 10) headLoc headPar) (mid 10) post 8 (outM 10) limF = true ∧
-    NfOk (sigmaOf (outM 10) headLoc headPar) (roundM 21) true := by heavy_decide
+    NfOk (sigmaOf (outM 10) headLoc headPar) (roundM 21) true :=
+  ⟨edgeOk2_of_edgeOkF chkM10F.1, chkM10F.2⟩
 
 /-! ## The test -/
 
+theorem chkPF : edgeOkF 62 (σT wP.S0) post (test 0) 8 wP.S0 limF = true ∧
+    (∀ l < 4, NF.beq (toNF (svK (σT wP.S0) (testG l))) (testNF l) = true) := by heavy_decide
+
 public theorem chkP : edgeOk2 (σT wP.S0) post (test 0) 8 wP.S0 limF = true ∧
-    (∀ l < 4, NF.beq (toNF (sv (σT wP.S0) (testG l))) (testNF l) = true) := by heavy_decide
+    (∀ l < 4, NF.beq (toNF (sv (σT wP.S0) (testG l))) (testNF l) = true) :=
+  ⟨edgeOk2_of_edgeOkF chkPF.1, fun l hl => svK_eq (σT wP.S0) (testG l) ▸ chkPF.2 l hl⟩
 
 public theorem chkPrdi : wP.S0.reg .rdi = some (.bin .shl .W32
     (.ite (SBool.cmp .ult .W64 (.bin .sub .W64 (.var 2) (.var firstG)) (.lit 4)).not (.lit 4)
       (.bin .sub .W64 (.var 2) (.var firstG))) (.lit 3)) := by heavy_decide
+
+theorem chkTF : ∀ j < 4,
+    (exitOk 24 (test j).toCut (sT j 0) (.var 16) limF = true ∧ (sT j 0).reg .rax = some (.lit 1) ∧
+      (sT j 0).reg .rdx = some (foundS j)) ∧
+    (j < 3 → edgeOkF 62 (σN (sT j 1)) (test j) (test (j + 1)) 8 (sT j 1) limF = true ∧
+      (sT j 1).reg .rdi = some (.bin .add .W64 (.lit 18446744073709551608) (.var rdiG))) ∧
+    edgeOkF 60 (σX (sT j 2)) (test j) (batch 0) 8 (sT j 2) limF = true ∧
+    (sT j 2).reg .rdx = some nxtS ∧
+    (exitOk 24 (test j).toCut (sT j 3) (.var 16) limF = true ∧ (sT j 3).reg .rax = some (.lit 0)) := by
+  heavy_decide
 
 public theorem chkT : ∀ j < 4,
     (exitOk 24 (test j).toCut (sT j 0) (.var 16) limF = true ∧ (sT j 0).reg .rax = some (.lit 1) ∧
@@ -232,7 +283,9 @@ public theorem chkT : ∀ j < 4,
       (sT j 1).reg .rdi = some (.bin .add .W64 (.lit 18446744073709551608) (.var rdiG))) ∧
     (∀ p < 25, edgeOk2 (σX (sT j 2)) (test j) (batch p) 8 (sT j 2) limF = true) ∧
     (sT j 2).reg .rdx = some nxtS ∧
-    (exitOk 24 (test j).toCut (sT j 3) (.var 16) limF = true ∧ (sT j 3).reg .rax = some (.lit 0)) := by
-  heavy_decide
+    (exitOk 24 (test j).toCut (sT j 3) (.var 16) limF = true ∧ (sT j 3).reg .rax = some (.lit 0)) :=
+  fun j hj => by
+    obtain ⟨h0, hN, hX, h2, h3⟩ := chkTF j hj
+    exact ⟨h0, fun h => ⟨edgeOk2_of_edgeOkF (hN h).1, (hN h).2⟩, fun p _ => edge_batch hX p, h2, h3⟩
 
 end ProverAsm.Keccak.X64.FirstNonce

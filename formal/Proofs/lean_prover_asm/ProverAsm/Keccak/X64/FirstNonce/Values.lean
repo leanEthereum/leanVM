@@ -51,7 +51,7 @@ theorem lanes_of_nfOk {σ : List (Nat × Sym)} {L : Nat → Vector NF 25} {par :
     (hA : ∀ i (h : i < 25), Rel E (L l)[i] A[i]) :
     lanes4 (gOf σ E) l = A ∧ (par = true → pars4 (gOf σ E) l = parities u64Ops A) := by
   have hval : ∀ i (h : i < 25), gOf σ E (laneG i l) = A[i].toBitVec := fun i h => by
-    rw [gOf, ← eval_toNF, NF.eq_of_beq ((hnf l hl).1 i h)]
+    rw [gOf, ← svK_eq, ← eval_toNF, NF.eq_of_beq ((hnf l hl).1 i h)]
     exact hA i h
   refine ⟨?_, fun hp => ?_⟩
   · apply Vector.ext
@@ -60,7 +60,7 @@ theorem lanes_of_nfOk {σ : List (Nat × Sym)} {L : Nat → Vector NF 25} {par :
   · apply Vector.ext
     intro x h
     simp only [pars4, Vector.getElem_ofFn]
-    rw [gOf, ← eval_toNF, NF.eq_of_beq ((hnf l hl).2 hp x h)]
+    rw [gOf, ← svK_eq, ← eval_toNF, NF.eq_of_beq ((hnf l hl).2 hp x h)]
     have := rel_parities E hA .zero x h
     rw [Rel] at this
     rw [this, UInt64.ofBitVec_toBitVec]
