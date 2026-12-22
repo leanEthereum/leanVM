@@ -23,9 +23,11 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 The levels' loop, the two levels and the final level have a contract that names no set, only the stream's link
 (`streamSem`); `pcs_open` has none and calls three of them. So no contract in sight asks anything written, and
-their obligations are the slot counts alone: each call site's callee has no contract or is one of the four with
+their obligations are the slot counts alone: each call site's callee has no contract or is on `streamKnown` with
 the site's counts (`stream_sites`, the kernel's check of the five bodies), and each of the four has its
-parameters' count and its `ret` statements' (`stream_own`).
+parameters' count and its `ret` statements' (`stream_own`). `streamKnown` is the four rows and `calleeKnown`, the
+callees with a contract registered elsewhere: such a registration makes `stream_sites` false until the callee is
+listed there.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
@@ -34,8 +36,14 @@ open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.
 
 @[expose] public section
 
-/-- The linked functions with their contracts' slot counts. -/
-def streamKnown : List (FnId × ℕ × ℕ) := sems.map fun e ↦ (e.1, e.2.np, e.2.nr)
+/-- **The callees of the five bodies that have a contract of another function's registry**, each `(g, np, nr)`:
+none today. A row registered for a callee of `pcs_open`, its levels' loop, a level or the final level is listed
+here, with its case in `callee_known`. -/
+def calleeKnown : List (FnId × ℕ × ℕ) := []
+
+/-- The contracts in sight of the five bodies, with their slot counts: the linked functions' rows, then
+`calleeKnown`. -/
+def streamKnown : List (FnId × ℕ × ℕ) := (sems.map fun e ↦ (e.1, e.2.np, e.2.nr)) ++ calleeKnown
 
 end
 
@@ -51,13 +59,21 @@ theorem sem_quiet {e : FnId × SemC} (he : e ∈ sems) :
   simp only [sems, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl <;> exact ⟨fun _ _ _ h ↦ h, fun _ _ _ h ↦ h⟩
 
+/-- **The contracts on `calleeKnown`**: the registry's have those counts and no entry set. -/
+theorem callee_known : ∀ k ∈ calleeKnown, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 ∧
+    ∀ rd ws y, ¬ S.pre rd ws y := by
+  intro k hk
+  cases hk
+
 /-- **The contracts on `streamKnown`**: the registry's have those counts and no entry set. -/
 theorem stream_known : ∀ k ∈ streamKnown, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 ∧
     ∀ rd ws y, ¬ S.pre rd ws y := by
   intro k hk S hS
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hk
-  obtain rfl : e.2 = S := Option.some.inj ((sem_entry he).symm.trans hS)
-  exact ⟨rfl, rfl, (sem_quiet he).1⟩
+  rcases List.mem_append.mp hk with hk | hk
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hk
+    obtain rfl : e.2 = S := Option.some.inj ((sem_entry he).symm.trans hS)
+    exact ⟨rfl, rfl, (sem_quiet he).1⟩
+  · exact callee_known k hk S hS
 
 /-- **The call sites of the five bodies meet the contracts' slot counts.** -/
 theorem stream_sites : sitesXB (semSiteB streamKnown) (fn% «pcs_open_loop0»).body = true ∧

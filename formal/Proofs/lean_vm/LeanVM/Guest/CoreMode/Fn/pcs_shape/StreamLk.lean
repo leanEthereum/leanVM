@@ -13,6 +13,8 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Fam
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.StreamSem
 public import LeanVM.Guest.CoreMode.Gen.FnFams
 public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorQ
+public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorFam
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorOpen
 import LeanVM.Guest.Memory.SizeTotal
