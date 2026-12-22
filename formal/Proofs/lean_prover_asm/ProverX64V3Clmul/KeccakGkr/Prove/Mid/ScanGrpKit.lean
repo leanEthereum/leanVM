@@ -247,7 +247,7 @@ theorem grp_write (he : Entry c) {k j : Nat} {gs : List (Nat × List Nat)}
 
 /-- The ghosts the groups' facts read: `ScanK`'s (below `64`), the tables' (`67`, `70`, `103` to
 `106`), the groups' (`72`, `100` to `102`). -/
-def GrpKeep (g g' : Nat → BitVec 64) : Prop :=
+@[expose] def GrpKeep (g g' : Nat → BitVec 64) : Prop :=
   (∀ i < 64, g' i = g i) ∧ ∀ i ∈ [67, 70, 72, 100, 101, 102, 103, 104, 105, 106], g' i = g i
 
 omit [Kraken.Labels] in
