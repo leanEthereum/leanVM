@@ -258,8 +258,8 @@ def OnceLockAt (d : DataMem) (q : BitVec 64) (fp : Option (BitVec 64 × Nat)) : 
 
 /-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear, RSP `8` modulo `16`; the
 `OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`); the `call_mut` slot of the closure's vtable, which
-`Once::call` calls through, holding the closure (`ClaimOnceVtableAt`); the two off the stack, apart, none of the
-runtime's and apart from its GOT slots; at RSI the closure's capture, the flags' count `n > 0`. The word is `3` or
+`Once::call` calls through, holding the closure (`ClaimOnceVtableAt`); at RSI the closure's capture, the flags'
+count `n > 0`; the three off the stack, apart, none of the runtime's and apart from its GOT slots. The word is `3` or
 `0`, never `1` (running): the sequential view of std's `Once::call` (`OnceCallSpec`), whose calls on one `Once`
 linearize at the initializer's store of `0`, so a claim racing another thread's finds the flags initialized by
 it. -/
@@ -267,7 +267,7 @@ def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     OnceLockAt m.dmem (reg m .rdi) fp ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S [(reg m .rdi, 24), claimOnceSlot] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
+    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 8), claimOnceSlot] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the

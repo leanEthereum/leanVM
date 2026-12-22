@@ -297,10 +297,15 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       obtain ⟨⟨hsoff, hsown, hsgot⟩, hsap⟩ := slot_regions h
       have hs1 : (rspOf s1.data - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr := by
         rw [hrsp, rsp_sub (by rw [hrsp0]; omega), hrsp0]
+      have hfz : fsz = 16528 := rfl
+      have hS0f : fsz + Sr ≤ (rspOf m0).toNat := by omega
+      have hrsiN : (reg s1.data .rsi).toNat = (rspOf m0).toNat - fsz + 24 := by
+        rw [hrsi, toNat_add_ofNat _ _ (by rw [hrsp0]; omega), hrsp0]
       refine ⟨callee_rtPre hrt hX hSr hrsp hk0 hσ1, (df_leaf hm).trans hdf, ?_, ?_, ?_,
         ⟨(apre_vtable h).1.of_agree fun i hi =>
           mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (slot_mine h hi), (apre_vtable h).2⟩,
-        ⟨fun r hr => ?_, .cons (fun r hr => ?_) (List.pairwise_singleton _ _)⟩, hcntU, ?_⟩
+        ⟨fun r hr => ?_, .cons (fun r hr => ?_) (.cons (fun r hr => ?_) (List.pairwise_singleton _ _))⟩,
+        hcntU, ?_⟩
       · rw [hrsp, hrsp0]; have := apre_align h; simp only [fsz] at hS ⊢; omega
       · rw [hrdi]; intro i hi; rw [addr_add]
         exact hk0 _ (apre_pmap h (288 + i) (show 288 + i < 328 by omega))
@@ -311,8 +316,18 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
           rw [addr_add]
           exact mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (p_mine h (show 304 + i < 328 by omega))
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl
-        swap
+        rcases hr with rfl | rfl | rfl
+        rotate_left
+        · -- the closure's capture: `absorb`'s frame slot, the blocks' count
+          refine ⟨⟨by unfold NoWrap; dsimp only; omega, by
+            unfold Apart; dsimp only; rw [hrsiN, hs1]; omega⟩, fun i hi => ?_,
+            fun l hl i hi hin => ?_⟩
+          · dsimp only at hi ⊢
+            exact (stack_ok hrt (frame_stack hrt hS (by rw [toNat_add_ofNat _ _ (by omega), hrsiN]; omega)
+              (by rw [toNat_add_ofNat _ _ (by omega), hrsiN]; omega))).2
+          · dsimp only at hin
+            rw [inRange_iff (by omega), hrsiN] at hin
+            exact hrt.2.2.2.2.2 l hl i hi (frame_stack hrt hS (by omega) (by omega))
         · refine ⟨⟨hsoff.1, ?_⟩, hsown, hsgot⟩
           have h2 := hsoff.2
           unfold Apart at h2 ⊢
@@ -332,14 +347,27 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
           exact gotApart_off ((apre_regions h).1 _ (List.mem_append_left _
             (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 (by dsimp only [builderBytes]; omega)
             (by dsimp only [builderBytes]; omega)
-      · rw [List.mem_singleton] at hr
-        subst hr
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         have hb := hsap _ (show (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups none xs by
           simp [aRs, builderRegions])
-        rw [hrdi]
-        unfold Apart at hb ⊢
-        dsimp only [builderBytes, claimOnceSlot] at hb ⊢
-        rw [hq]
+        rcases hr with rfl | rfl
+        · rw [hrdi]
+          unfold Apart
+          dsimp only
+          rw [hq, hrsiN]
+          omega
+        · rw [hrdi]
+          unfold Apart at hb ⊢
+          dsimp only [builderBytes, claimOnceSlot] at hb ⊢
+          rw [hq]
+          omega
+      · rw [List.mem_singleton] at hr
+        subst hr
+        have h2 := hsoff.2
+        unfold Apart at h2 ⊢
+        rw [rsp_sub hS0] at h2
+        dsimp only [claimOnceSlot] at h2 ⊢
+        rw [hrsiN]
         omega
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
