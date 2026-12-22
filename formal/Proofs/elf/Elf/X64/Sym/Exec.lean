@@ -1213,6 +1213,17 @@ def cmpeqByteSym (a b : List Sym) (p : Nat) : Sym :=
 def cmpeqBLanes (k : Nat) (a b : List Sym) : List Sym :=
   mkLanes k (assembleLane (cmpeqByteSym a b))
 
+/-- Byte `p` of `VPCMPGTB`'s result, zero-extended: `0xff` where the signed byte `p` of `a` is
+greater than that of `b`, else zero. The signed order of bytes is the unsigned order of the bytes with
+their top bit flipped. -/
+def cmpgtByteSym (a b : List Sym) (p : Nat) : Sym :=
+  mkIte (mkCmp .ult .W8 (mkBin .xor .W64 (laneByte b p) (.lit 0x80))
+    (mkBin .xor .W64 (laneByte a p) (.lit 0x80))) (.lit 0xff) (.lit 0)
+
+/-- The lanes of `VPCMPGTB` of the lanes `a` and `b`. -/
+def cmpgtBLanes (k : Nat) (a b : List Sym) : List Sym :=
+  mkLanes k (assembleLane (cmpgtByteSym a b))
+
 /-- A qword lane of `VPCMPEQQ`: all ones where the qwords are equal. -/
 def cmpeqQ (x y : Sym) : Sym := mkIte (mkCmp .eq .W64 x y) (.lit 18446744073709551615) (.lit 0)
 
@@ -1459,6 +1470,13 @@ def addLanes (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
   match n with
   | .W64 => some (zipL k (mkBin .add .W64) a b)
   | .W32 => some (zip32 k (mkBin .add .W32) a b)
+  | _ => none
+
+/-- A lane-wise subtraction (`VPSUB`) of qwords or dwords. -/
+def subLanes (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
+  match n with
+  | .W64 => some (zipL k (mkBin .sub .W64) a b)
+  | .W32 => some (zip32 k (mkBin .sub .W32) a b)
   | _ => none
 
 /-- A lane-wise rotation right by an immediate (`VPROR`) of qwords or dwords. -/
@@ -1774,6 +1792,9 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovsStore n dst src, S => VStep.movOut n (.mem dst) src S
   | _, .vmovlpsStore dst src, S => VStep.movOut .W64 (.mem dst) src S
   | _, .vmovsMerge .W64 dst src1 src2, S => VStep.movsMerge dst src1 src2 S
+  | w, .vpsub n dst src1 src2, S => VStep.vex2 (subLanes n (vlanes w)) dst src1 src2 S
+  | w, .vpcmpgt .W8 dst src1 src2, S =>
+    VStep.vex2 (fun a b => some (cmpgtBLanes (vlanes w) a b)) dst src1 src2 S
   | w, .vpcmpeq n dst src1 src2, S => match VStep.onesSelf dst src1 src2 S with
     | some r => some r
     | none => match n with
