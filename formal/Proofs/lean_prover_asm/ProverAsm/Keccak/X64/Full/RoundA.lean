@@ -16,7 +16,7 @@ The loop's first 194 instructions (`blkA`): θ from the column parities in `parR
 head in iteration `k < 12`, the lanes at `inLoc`.
 
 - `chainA`: the second round's start describes this round's end (`rebase`), the round writes only
-  the frame;
+  `fullLim` of the frame and keeps the registers of `keepRegs`;
 - `nfA`, `lanesA`: each output lane (at `outLoc`) is the model's round, in the normal form and in
   value;
 - `specA`: the machine runs the block from any state `startA k` describes.
@@ -89,12 +89,13 @@ public theorem runA : ∀ k < 12, exec blkA (startA k) = some (outA k, .fall) :=
   | 11, _ => exact a11.run
 
 /-- **The second round's start describes the first round's end** over the machine's atoms
-(`rebase`), the output lanes and round constants there, and the run writes only the frame. -/
+(`rebase`), the output lanes and round constants there; the run writes only `fullLim` of the frame and
+keeps the registers of `keepRegs`. -/
 public theorem chainA : ∀ k < 12,
     rebaseOk (outA k) (startB k) = true ∧ (∀ i (h : i < 25), locOk (outA k) outLoc[i] = true) ∧
     (outA k).regions[1]? = some 192 ∧
     (∀ i < 24, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
-    writesWithin (outA k) frameLim = true :=
+    writesWithin (outA k) fullLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
   by heavy_decide
 
 theorem nfA_beq : ∀ k < 12, ∀ j < 4, ∀ i (h : i < 25),

@@ -40,6 +40,15 @@ theorem fullBlk_length : fullBlk.length = 439 := b45_length
 /-- The loop's label. -/
 def fullLabel : Label := ".LLanesHashManyFromStateUninit_32"
 
+/-- The bytes of the frame the loop writes: its spill slots. -/
+def fullLim : List (Nat × Nat × Nat) :=
+  [(0, 0, 96), (0, 128, 416), (0, 448, 608), (0, 768, 1056), (0, 1440, 1472)]
+
+/-- The general-purpose registers the loop keeps: all but RSP, RDI (its counter) and RCX (the
+round constants' table). -/
+def keepRegs : List Reg64 :=
+  [.rax, .rbx, .rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
+
 /-- Iteration `k`'s state before either round. -/
 def base (k : Nat) : SState :=
   initRo [1, 2, 3] [frameSize, 192, 32, 32]

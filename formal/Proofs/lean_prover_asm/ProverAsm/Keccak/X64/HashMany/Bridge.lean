@@ -280,14 +280,15 @@ theorem full_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
       st'.pc = Host.addrOf (p + (Full.fullOff + 439)) ∧
       (∀ j : Fin 4, proj j (lanesV (envOf E st'.data) Full.inLoc) =
         keccakF1600 (proj j (lanesV E Full.inLoc))) ∧
-      Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E frameLim))
+      Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E Full.fullLim) ∧
+      ∀ r ∈ Full.keepRegs, st'.data.regs.get64 r = st.data.regs.get64 r)
       st := by
   obtain ⟨hm', hwf'⟩ := match_ren hA.m hA.wf (fun _ => rfl) rfl rfl (fun _ => rfl) hok
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + Full.fullOff) := hi ▸ hA.pc
   subst hpc
   exact (Full.permute_spec hp hwf' hrc hm' hpar).mono
-    fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso⟩ => ⟨hw, hm, hpc, hL, hk, hso⟩
+    fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hkr⟩
 
 open ProverAsm.Model.Keccak in
 /-- **The loop of the last block from a cut at its head**: the cut's machine runs the loop and the

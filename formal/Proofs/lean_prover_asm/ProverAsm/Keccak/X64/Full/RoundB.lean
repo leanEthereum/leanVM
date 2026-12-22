@@ -100,13 +100,13 @@ public theorem runB : ∀ k < 12, exec blkB (startB k) = some (outB k, exitB k) 
 
 /-- **The next iteration's head (after the loop at `k = 11`) describes the second round's end**
 over the machine's atoms (`rebase`), the output lanes, parities and round constants there, and the
-run writes only the frame. -/
+run writes only `fullLim` of the frame and keeps the registers of `keepRegs`. -/
 public theorem chainB : ∀ k < 12,
     rebaseOk (outB k) (startA (k + 1)) = true ∧ (∀ i (h : i < 25), locOk (outB k) inLoc[i] = true) ∧
     (∀ x (h : x < 5), ((outB k).vreg parReg[x]).isSome = true) ∧
     (outB k).regions[1]? = some 192 ∧
     (∀ i < 24, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
-    writesWithin (outB k) frameLim = true :=
+    writesWithin (outB k) fullLim = true ∧ keepRegs.all (fun r => (outB k).reg r == some (.reg r)) :=
   by heavy_decide
 
 theorem nfB_beq : ∀ k < 12, ∀ j < 4,
