@@ -44,7 +44,7 @@ def P1P (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **After call `n`**: the first `n` partial words at ghosts 80 on, after the last also at ghosts 84
 to 86. -/
 def McP (n : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ G, PwBase m0 g d G ∧ (∀ j < 4, g (94 + j) = g (200 + 4 * wordsN m0 + j)) ∧ 0 < partN m0 ∧
+  ∃ G, PwBase m0 g d G ∧ (∀ j < 4, g (94 + j) = g (200 + 4 * wordsN m0 + j)) ∧
     (∀ j < n, g (80 + j) = partW m0 G j) ∧ (n = 4 → ∀ j < 3, g (84 + j) = partW m0 G j)
 
 /-- **At the padding's head**: lane `w` of the four states with the partial words XORed in at
