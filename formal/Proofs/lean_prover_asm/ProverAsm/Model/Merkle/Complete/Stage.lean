@@ -12,7 +12,8 @@ turn. `Stage N lanes fuel level n done st` says what a store holds when the grou
 each unit's count is its done groups' arrivals, and the units above are in the same `Stage`, a unit
 done when all its groups are. `complete_stage` proves that one more group's `complete` keeps it,
 whatever the order of the groups: the count of its unit reaches the unit exactly when the group is
-its last, as `Progress::arrive` returns true for exactly one arrival per unit.
+its last, as `Progress::arrive` returns true for exactly one arrival per unit; and that the group's
+`complete` is safe (`CompleteOk`, `complete`'s precondition): its groups written, its counts at most a unit.
 
 The tree has `N = 2^h` leaves and the groups are powers of two; the batch width `lanes` is at most
 `512`, so a unit of `UNIT` nodes climbs at least one level before it arrives and a count is never
@@ -211,9 +212,23 @@ theorem complete_succ_ne {fuel : Nat} {st : Builder} {level first n : Nat} (hw :
       else st2 := by
   rw [complete, ite_eq_right hw]; rfl
 
+/-- The unfolding of `CompleteOk` below the whole level. -/
+theorem completeOk_succ_ne {fuel : Nat} {st : Builder} {level first n : Nat} (hw : n ≠ st.width level) :
+    CompleteOk π (fuel + 1) st level first n ↔
+      (∀ i, first ≤ i → i < first + n → (st.nodes level i).isSome) ∧
+      let H := climbHeight st.lanes n
+      let st1 := st.climb π level first n H
+      let unit := min unitNodes (st1.width (level + H))
+      let count := st1.units (level + H) ((first >>> H) / unit) + (n >>> H)
+      let st2 : Builder := { st1 with units := fun l u ↦
+        if l = level + H ∧ u = (first >>> H) / unit then count else st1.units l u }
+      count < 2 ^ 64 ∧ (count = unit → CompleteOk π fuel st2 (level + H) ((first >>> H) - (first >>> H) % unit) unit) := by
+  rw [CompleteOk, ite_eq_right hw]; rfl
+
 /-- **One more group's `complete` keeps the `Stage`**, in any order of the groups: group `g` of
 `2^k` nodes of `level`, written and not done yet, completes into the `Stage` with `g` done, and
-nothing written is unwritten. -/
+nothing written is unwritten; and that `complete` is safe (`CompleteOk`: every group it climbs written, every
+count it adds into below `2^64`, at most a unit). -/
 theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) :
     ∀ (fuel level k : Nat) (done : Nat → Bool) (st : Builder) (g : Nat),
       st.numLeaves = N → st.lanes = lanes → level + k ≤ h →
@@ -221,7 +236,8 @@ theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl 
       (∀ i, g * 2 ^ k ≤ i → i < (g + 1) * 2 ^ k → st.Written level i) →
       Grows st (complete π fuel st level (g * 2 ^ k) (2 ^ k)) ∧
         Stage N lanes fuel level (2 ^ k) (fun x ↦ done x || x == g)
-          (complete π fuel st level (g * 2 ^ k) (2 ^ k))
+          (complete π fuel st level (g * 2 ^ k) (2 ^ k)) ∧
+        CompleteOk π fuel st level (g * 2 ^ k) (2 ^ k)
   | 0, _, _, _, _, _, _, _, _, hS, _, _, _ => hS.elim
   | fuel + 1, level, k, done, st, g, hst, hlanes, hk, hS, hg, hgr, hw => by
     have hwidth : st.width level = N >>> level := by rw [width, hst]
@@ -236,8 +252,11 @@ theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl 
         rw [complete, ite_eq_left (hn.trans hwidth.symm), Nat.log2_two_pow]
       have hcl := climb_written (π := π) k level 0 (2 ^ k) st (Nat.dvd_zero _) (Nat.dvd_refl _)
         (fun i _ h2 ↦ hw i (by omega) (by omega))
+      have hok : CompleteOk π (fuel + 1) st level (0 * 2 ^ k) (2 ^ k) := by
+        rw [CompleteOk, ite_eq_left (hn.trans hwidth.symm)]
+        exact ⟨fun i h1 h2 ↦ hw i (by omega) (by omega), trivial⟩
       rw [hc]
-      refine ⟨hcl.1, ?_⟩
+      refine ⟨hcl.1, ?_, hok⟩
       rw [Stage, ite_eq_left hn]
       intro _ d hd i hi
       rw [Nat.log2_two_pow] at hd
@@ -273,7 +292,7 @@ theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl 
       have hcla := climb_lanes (π := π) st level (g * 2 ^ k) (2 ^ k) H
       have hwc : (st.climb π level (g * 2 ^ k) (2 ^ k) H).width (level + H) = N >>> (level + H) := by
         rw [width, hcn, hst]
-      rw [complete_succ_ne hnw']
+      rw [complete_succ_ne hnw', completeOk_succ_ne hnw']
       simp only [hlanes, hH, hwc, hunit', hf1, hf2, hu, hfirst]
       generalize st.climb π level (g * 2 ^ k) (2 ^ k) H = st1 at hcl hcu hcn hcla ⊢
       -- The count: the done groups of `g`'s unit, `g` now among them.
@@ -328,6 +347,15 @@ theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl 
         refine ⟨fun g' hd d hd' i hi hi' ↦ h23 _ _ (hnew1 g' hd d hd' i hi hi'), fun u ↦ ?_, ?_⟩
         · rw [hu23, hnew2]
         · rw [← hd']; exact hS'
+      -- The group is written; its count is at most a unit.
+      have hwOk : ∀ i, g * 2 ^ k ≤ i → i < g * 2 ^ k + 2 ^ k → (st.nodes level i).isSome :=
+        fun i h1 h2 ↦ hw i h1 (by rw [Nat.succ_mul]; exact h2)
+      have hcvlt : cv < 2 ^ 64 := by
+        have h1 := unitCount_le (2 ^ s) (fun x ↦ done x || x == g) (g / 2 ^ s)
+        have h2 : 2 ^ m ≤ unitNodes := hunit' ▸ Nat.min_le_left _ _
+        have h3 : cv ≤ 2 ^ m := by rw [← hcv, hsm, Nat.mul_comm (2 ^ s)]; exact Nat.mul_le_mul_left _ h1
+        have : unitNodes = 1024 := rfl
+        omega
       by_cases hfull : cv = 2 ^ m
       · -- The last group of its unit: the unit completes in turn.
         rw [ite_eq_left hfull]
@@ -365,7 +393,7 @@ theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl 
             exact hnew1 _ hd H (Nat.le_refl _) i
               (by rw [two_pow_mul_div hHk]; exact Nat.div_mul_le_self _ _)
               (by rw [two_pow_mul_div hHk, Nat.succ_mul]; omega))
-        refine ⟨Grows.trans hg2 ih.1, hstage _ _ ih.1 ?_ hdone'.symm ih.2⟩
+        refine ⟨Grows.trans hg2 ih.1, hstage _ _ ih.1 ?_ hdone'.symm ih.2.1, hwOk, hcvlt, fun _ ↦ ih.2.2⟩
         refine complete_units _ _ _ _ _ _ ?_
         rcases hm' with hm' | hm'
         · left
@@ -375,7 +403,7 @@ theorem complete_stage {N h lanes : Nat} (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl 
           rw [width, hst2n, shiftRight_two_pow hN (by omega)]; congr 1; omega
       · -- Not the last: the units above are unchanged.
         rw [ite_eq_right hfull]
-        refine ⟨hg2, hstage st2 _ (Grows.refl _) rfl ?_ hmono⟩
+        refine ⟨hg2, hstage st2 _ (Grows.refl _) rfl ?_ hmono, hwOk, hcvlt, fun h ↦ absurd h hfull⟩
         funext u
         by_cases hug : u = g / 2 ^ s
         · subst hug

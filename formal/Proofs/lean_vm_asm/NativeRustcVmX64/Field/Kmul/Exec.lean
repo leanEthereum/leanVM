@@ -46,7 +46,7 @@ public theorem c4 : (r4.out.reg .rcx).map (fun v ↦ Lin.checkRev 64 v (.var 2))
   decide +kernel
 
 public theorem c5 : (r5.out.reg .rax).map (fun v ↦ Lin.check 64 v
-    (reduceS (Lin.clmulLowS (.reg .rdi) (.reg .rsi)) (shrS (.var 3) 1))) = some true := by
+    (Lin.reduceS (Lin.clmulLowS (.reg .rdi) (.reg .rsi)) (shrS (.var 3) 1))) = some true := by
   decide +kernel
 
 public theorem r1_exit : r1.exit = .fall := by decide +kernel

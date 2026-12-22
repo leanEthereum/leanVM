@@ -238,7 +238,7 @@ theorem absorb_stage (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {st
     subst hc0
     rw [Nat.sub_zero] at hS1 ⊢
     exact (complete_stage hN hl0 hl 64 0 b done _ k (by simp [hst]) (by simp [hlanes]) (by omega) hS1 hk
-      (by omega) (fun i h1 h2 ↦ hh2 i h1 (by rwa [Nat.succ_mul] at h2))).2
+      (by omega) (fun i h1 h2 ↦ hh2 i h1 (by rwa [Nat.succ_mul] at h2))).2.1
   · -- The chunks: `2^q` leaves each, `q = min b 8`.
     have hq : min (2 ^ b) scratchLeaves = 2 ^ min b 8 := by
       show min (2 ^ b) (2 ^ 8) = _
@@ -269,7 +269,7 @@ theorem absorb_stage (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {st
       Stage.mono hS1 hsc.1 fun j _ _ ↦ by rw [hw2]
     rw [Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, two_pow_mul_div hcb, Nat.pow_div hcb (by decide)]
     refine (complete_stage hN hl0 hl 64 c (b - c) done st2 k hst2 hlanes2 (by omega) hS2 hk
-      (by rwa [show h - c - (b - c) = h - b by omega]) fun i h1 h2 ↦ ?_).2
+      (by rwa [show h - c - (b - c) = h - b by omega]) fun i h1 h2 ↦ ?_).2.1
     -- Node `i` of level `c` tops chunk `k'` of the block.
     generalize hq : min b 8 = q at hsc hcq hqb
     have hp : 0 < 2 ^ (q - c) := Nat.two_pow_pos _
