@@ -158,10 +158,11 @@ structure GroupEnc (R : LaneReps) where
   rep : ∀ d a g, BytesAt d a (enc g) → GroupAt R d a (some g)
 
 /-- The `SplitEq` at `a` is `eq`, with its `lo8` (the word `48`): `lo` eight entries at a time, as
-`F192x8`s whose bytes mean their lanes through `R`. -/
+`F192x8`s whose bytes mean their lanes through `R`; the header's 80 bytes and `lo8`'s buffer not
+wrapping. -/
 def SplitEq8At (R : LaneReps) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
-  SplitEqAt d a eq ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
-    ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
+  SplitEqAt d a eq ∧ NoWrap a 80 ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
+    NoWrap p (192 * (eq.lo.size / 8)) ∧ ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
 
 /-! ## `round_message_scalar`'s window -/
 
@@ -288,13 +289,15 @@ def VInputOk (x : Vertical.Input) : Prop :=
 
 /-- The task's environment at `env`, seven words: the task list's `Vec` (`(tree, first group)`s,
 `vfoldTasks`), the `SplitEq`, the three trees' output counts, their identity's runs coarsened once
-(three `Vec`s), the three inputs, the challenge as an `F192x8`, the three outputs' addresses. -/
+(three `Vec`s), the three inputs, the challenge as an `F192x8`, the three outputs' addresses; each object the code
+reads not wrapping (the env block, the headers, the arrays of words). -/
 def VFoldEnvAt (R : LaneReps) (d : DataMem) (env : BitVec 64) (inputs : Fin 3 → Vertical.Input) (r : E)
     (eq : SplitEq) (dst : Fin 3 → BitVec 64) : Prop :=
   let tasks := vfoldTasks (vNOut inputs)
   ∃ tv e n o i x q tp : BitVec 64, PtrAt d env tv ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) n ∧
     PtrAt d (off env 24) o ∧ PtrAt d (off env 32) i ∧ PtrAt d (off env 40) x ∧ PtrAt d (off env 48) q ∧
-    VecAt d tv tp tasks.length ∧
+    VecAt d tv tp tasks.length ∧ NoWrap env 56 ∧ NoWrap tv 24 ∧ NoWrap tp (16 * tasks.length) ∧
+    NoWrap n 24 ∧ NoWrap o 72 ∧ NoWrap i 120 ∧ NoWrap x 192 ∧ NoWrap q 24 ∧
     (∀ k (h : k < tasks.length), UsizeAt d (off tp (16 * k)) tasks[k].1 ∧
       UsizeAt d (off tp (16 * k + 8)) tasks[k].2) ∧
     SplitEq8At R d e eq ∧ X8At R d x (fun _ ↦ r) ∧
