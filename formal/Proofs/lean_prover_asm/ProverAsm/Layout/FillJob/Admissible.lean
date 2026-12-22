@@ -17,7 +17,7 @@ co-designed repair (the old shape admits counterexamples to `UpToBlocks.congr`, 
 
 namespace ProverAsm.Contract.Layout
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64 ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Witness.Tables (TableKind)
 
 @[expose] public section
