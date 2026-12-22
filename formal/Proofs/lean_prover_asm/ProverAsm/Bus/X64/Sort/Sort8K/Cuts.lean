@@ -47,6 +47,8 @@ structure Shape where
   aliasesM : Nat → List (Sym × Nat × Int)
   /-- The panic block. -/
   panic : Nat
+  /-- The callee-saved register the code never writes, kept at every cut. -/
+  keep : Reg64
 
 variable (s : Shape)
 
@@ -66,7 +68,7 @@ def at1g (g : Nat) (x : Sym) : Sym := .bin .add .W64 (at1 x) (.lit g)
 def ca (i g : Nat) : Cut2 where
   i := i
   rs := rs0
-  regs := s.regsA g
+  regs := s.regsA g ++ [(s.keep, .var s.keep.idx)]
   words := s.pushW
   dirty := [(0, 0, 40)]
   ro := [1]
@@ -76,7 +78,7 @@ def ca (i g : Nat) : Cut2 where
 def cb (i g : Nat) : Cut2 where
   i := i
   rs := rs0
-  regs := s.regsB g
+  regs := s.regsB g ++ [(s.keep, .var s.keep.idx)]
   words := s.pushW
   dirty := [(0, 0, 40)]
   ro := [1]
@@ -89,7 +91,7 @@ def rsM : List (Nat × Nat) := [(17, 48), (4, 128), (3, 128), (26, 16), (27, 16)
 def cm (j : Nat) : Cut2 where
   i := s.iM j
   rs := rsM
-  regs := s.regsM j
+  regs := s.regsM j ++ [(s.keep, .var s.keep.idx)]
   words := s.pushW
   dirty := [(0, 0, 40)]
   ro := [2, 3, 4, 5, 6]

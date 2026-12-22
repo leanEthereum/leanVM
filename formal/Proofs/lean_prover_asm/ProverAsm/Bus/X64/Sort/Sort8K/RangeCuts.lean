@@ -63,6 +63,7 @@ def shape : Shape where
   regsM := regsM
   aliasesM := aliasesM
   panic := 246
+  keep := .rbp
 
 /-! ## The edges' ghosts -/
 
