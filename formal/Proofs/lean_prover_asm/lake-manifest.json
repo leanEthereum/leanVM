@@ -3,6 +3,16 @@
   "packagesDir": ".lake/packages",
   "packages": [
     {
+      "type": "path",
+      "scope": "",
+      "name": "bridge",
+      "manifestFile": "lake-manifest.json",
+      "inherited": false,
+      "dir": "../../Bridge",
+      "copy": false,
+      "configFile": "lakefile.toml"
+    },
+    {
       "url": "https://github.com/leanprover-community/mathlib4",
       "type": "git",
       "subDir": null,
@@ -35,14 +45,14 @@
       "copy": false
     },
     {
-      "url": "https://github.com/codygunton/kraken",
+      "url": "https://github.com/kevaundray/kraken",
       "type": "git",
       "subDir": null,
       "scope": "",
-      "rev": "21b3e543ec61a17a5ed63d5b32e52947d0547ab9",
+      "rev": "6930e39c710ac5e5307612e985f97520858023ab",
       "name": "Kraken",
       "manifestFile": "lake-manifest.json",
-      "inputRev": "21b3e543ec61a17a5ed63d5b32e52947d0547ab9",
+      "inputRev": "6930e39c710ac5e5307612e985f97520858023ab",
       "inherited": false,
       "configFile": "lakefile.toml"
     },
@@ -223,7 +233,7 @@
       "configFile": "lakefile.toml"
     }
   ],
-  "name": "«lean-prover-asm»",
+  "name": "\u00ablean-prover-asm\u00bb",
   "lakeDir": ".lake",
   "fixedToolchain": false
 }
