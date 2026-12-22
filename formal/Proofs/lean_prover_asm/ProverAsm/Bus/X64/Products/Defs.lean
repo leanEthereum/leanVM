@@ -488,13 +488,15 @@ end SlotView
 /-- **A `drain_into_slots` job's contract**, trampoline `i`, `tasks` tasks on the `y.T` workers'
 slots: from the map closure's environment `P`, read from the bytes `inputs` apart from the slots, a
 claim writes each of its tasks' outputs (`out`, its bytes `W`, apart from the rest) and folds their
-values `val` into its worker's slot. -/
+values `val` into its worker's slot. Every byte of `inputs` and `W` is mapped: the closures' `TaskPre`
+needs their outputs mapped, and `__tls_get_addr`'s `RtPost` may change unmapped bytes. -/
 def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView)
     (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop) (inputs : BitVec 64 → Prop)
     (val : Nat → List E) (out : Nat → DataMem → DataMem) (W : BitVec 64 → Prop) : Prop :=
   ∀ tbs, JobSpec rt S y.T tbs dtp ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell
     (fun d ↦ y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧
-      ∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p)
+      (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧
+      ∀ p, inputs p ∨ W p → (d.get? p).isSome)
     (fun p ↦ y.J cell p ∨ RodataBytes p ∨ inputs p ∨ W p) (fun _ _ ↦ True)
     (fun c d ↦ y.slotEff val c (loopEff out c d)) Eq (fun _ ↦ [])
 
