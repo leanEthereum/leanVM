@@ -65,16 +65,16 @@ theorem top4_eval [Kraken.Labels] {E : Env} (h41 : E.vars 41 = BitVec.ofNat 64 (
   rw [add64, mul64, h41, ← BitVec.ofNat_mul, Nat.mul_comm 8]
 
 /-- The cuts `c294`'s walk reaches. -/
-def After294 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c239 (P239 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st)
+def After294 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st ∧ μ294 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c239 (P239 S a m0) g st ∧ μHead a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st ∧ μ311 a g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **Four lanes on the add path.** -/
 theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st) :
-    Eventually (step1 Host.exe) (After294 k S a m0) st := by
+    Eventually (step1 Host.exe) (After294 k S a m0 (μ294 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, j, hj, c, hrow, hc4, hc16, hcn, h74, h75, h76, h77, h72, h73,
     hrows⟩ := hA.p
   have hn4 : 4 * (a.n / 4) ≤ a.n := Nat.mul_div_le _ _
@@ -82,6 +82,8 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hbnw := blk_nw h
   have hbe := (nums a h).1
+  have t74 : (g 74).toNat = c - 16 * (a.n / 16) := by
+    rw [h74, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans (pre_parts h).2.2.1
   have hRA := R_two (B := c294.toCut) rfl h17 h5 hG
@@ -156,10 +158,10 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       congr 2
       omega
     obtain ⟨-, -, p1, p2, p3⟩ := place h hj (show c + 4 + 4 ≤ a.n by omega) (by decide) g72' g73'
-    refine .done _ (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e294_294 hlim
+    refine .done _ (.inr (.inl (At2.split (to_loop h hS hA hb0 hG hm hpc e294_294 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 32)]) rfl c294_294
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
     · show BinOp.apply .add .W64 (g 76) (BinOp.apply .mul .W64 (gOf σ294_294 E 74)
         (BitVec.ofNat 64 8)) = _
       rw [s13, show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero]
@@ -168,9 +170,13 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       rw [show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero, g73b, ← s13, add64,
         add64, h77]
       ac_rfl
-    · exact ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 4, hrow.of_low hl, by omega, by omega,
+    · refine ⟨⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 4, hrow.of_low hl, by omega, by omega,
         by omega, g74', h75, h76, h77, g72b.trans (by rw [hl 38 (by omega)]),
-        g73b.trans (by rw [hl 39 (by omega)]), hchunk hm w294_0 (writes_of_edgeOkF e294_294)⟩
+        g73b.trans (by rw [hl 39 (by omega)]), hchunk hm w294_0 (writes_of_edgeOkF e294_294)⟩, ?_⟩
+      unfold μ294
+      refine rowM_same (hl 30 (by omega)) ?_ (by omega)
+      rw [g74', t74, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      omega
   · -- the row's end, the last row pair: the return
     have hj1 := (lastRow hadd hrow hj hhw hc.1).mpr rfl
     have hne := (hend _ hc.2.1).mpr rfl
@@ -189,10 +195,11 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     have hr := hchunk hm w294_2 (writes_of_edgeOkF e294_239)
     rw [show c + 4 = a.n by omega] at hr
     have hl : ∀ i < 30, gOf σNext E i = g i := fun i hi => gOf_below hi (by decide)
-    exact .done _ (.inr (.inr (.inl (to_c239 h hS hA hb0 hG hm hpc e294_239 hlim
+    exact .done _ (.inr (.inr (.inl (At2.split (to_c239 h hS hA hb0 hG hm hpc e294_239 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 32)]) rfl c294_239
         (fun x hx => hblk (by decide) x hx))
-      (fun i hi => hl i (by omega)) fun hb' hG' => next_row hb' hG' hadd htw (by omega) hrow hj1 hr))))
+      (fun i hi => hl i (by omega)) fun hb' hG' => ⟨next_row hb' hG' hadd htw (by omega) hrow hj1 hr,
+        rowM_next hrow.1 (next30 hrow.1) hj hhw _ _⟩)))))
   · -- the last lanes, one at a time
     have hne : a.n ≠ 4 * (a.n / 4) := fun he => by
       have := (hend _ hc.1).mp he
@@ -210,10 +217,10 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       rw [Nat.add_mul, Nat.mul_comm a.half a.n]
       ring
     obtain ⟨-, -, p1, p2, p3⟩ := place h hj (show c + 4 + 1 ≤ a.n by omega) (by decide) et eb
-    refine .done _ (.inr (.inr (.inr (to_loop h hS hA hb0 hG hm hpc e294_311 hlim
+    refine .done _ (.inr (.inr (.inr (At2.split (to_loop h hS hA hb0 hG hm hpc e294_311 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 32)]) rfl c294_311
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
     · show BinOp.apply .add .W64 (top4S.eval E) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = top4S.eval E + _
       rw [add64, mul64]
@@ -222,7 +229,10 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
         (BitVec.ofNat 64 8)) = bot4S.eval E + _
       rw [add64, mul64]
       simp
-    · refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 4, hrow.of_low hl, by omega, by omega,
+    · refine ⟨?_, by
+        unfold μ311 μ294
+        exact rowM_same (hl 30 (by omega)) (by rw [t74]; omega) (by rw [t74]; omega)⟩
+      refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 4, hrow.of_low hl, by omega, by omega,
         ?_, ?_, ?_, rfl, ?_, rfl, hchunk hm w294_3 (writes_of_edgeOkF e294_311)⟩
       · show BitVec.ofNat 64 0 = _
         rw [hcl, Nat.sub_self]

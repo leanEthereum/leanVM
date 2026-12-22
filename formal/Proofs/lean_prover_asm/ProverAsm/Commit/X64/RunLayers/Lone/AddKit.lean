@@ -523,6 +523,12 @@ on. -/
 def σNext : List (Nat × Sym) := [(30, .bin .add .W64 (.var 30) (.lit 1)),
   (37, .bin .add .W64 (.var 46) (.var 37)), (38, .bin .add .W64 (.var 46) (.var 38))]
 
+/-- Row pair `j + 1` at the next row's head. -/
+theorem next30 {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {j : Nat}
+    (h30 : g 30 = BitVec.ofNat 64 j) : gOf σNext (A.envAt k g d) 30 = BitVec.ofNat 64 (j + 1) := by
+  show BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1) = _
+  rw [add64, h30, ← BitVec.ofNat_add]
+
 /-- **The next row's head** after row pair `j`'s last lane, from an add loop's cut `A`. -/
 theorem next_row {A : Cut2} {g : Nat → BitVec 64} {d d' : MachineData}
     {j : Nat} (hb : LoneBase S a m0 d') (hG : G11 a m0 (gOf σNext (A.envAt k g d))) (hadd : AddG a g)

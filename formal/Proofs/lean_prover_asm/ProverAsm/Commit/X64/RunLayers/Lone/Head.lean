@@ -80,6 +80,77 @@ abbrev HB (a : LoneArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ x
 def Fin [Host] (S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LonePost S a m0 st.data) ∨ AtStop st
 
+/-! ## The measure
+
+From `c22` on, the closure's cuts go down in a measure: `c22`, then `c45`, then the row pairs in
+order, each at the positions of its cuts. A row pair's measure is the row pairs from it on (ghost
+`30` its index), times a width `W = 4n + 8` above every position, less its position. The positions:
+`c109` and `c239` `0` (a row's head); `c125` `1 + c` and the add loop's cuts `1 + c`, with `c` the lanes
+done (in ghosts `48`, `71`, `74`, `81`); the row tail's cuts `n + 2` to `n + 5`. -/
+
+/-- The measure's width per row pair, above every position. -/
+def Wd (a : LoneArgs) : Nat := 4 * a.n + 8
+
+/-- **The measure at a cut of row pair `g 30`** at position `p`. -/
+def rowM (a : LoneArgs) (g : Nat → BitVec 64) (p : Nat) : Nat :=
+  (a.half - (g 30).toNat) * Wd a + (Wd a - 1 - p)
+
+/-- A row pair's measure, below `c45`'s. -/
+theorem rowM_lt (a : LoneArgs) (g : Nat → BitVec 64) (p : Nat) :
+    rowM a g p < (a.half + 1) * Wd a := by
+  have := Nat.mul_le_mul_right (Wd a) (Nat.sub_le a.half (g 30).toNat)
+  have : 0 < Wd a := by unfold Wd; omega
+  unfold rowM
+  rw [Nat.add_one_mul]
+  omega
+
+/-- **On in a row pair.** -/
+theorem rowM_same {a : LoneArgs} {g g' : Nat → BitVec 64} {p p' : Nat} (h30 : g' 30 = g 30)
+    (hp : p < p') (hW : p ≤ a.n + 5) : rowM a g' p' < rowM a g p := by
+  unfold rowM Wd at *
+  rw [h30]
+  omega
+
+/-- **The next row pair.** -/
+theorem rowM_next {a : LoneArgs} {g g' : Nat → BitVec 64} {j : Nat}
+    (h30 : g 30 = BitVec.ofNat 64 j) (h30' : g' 30 = BitVec.ofNat 64 (j + 1)) (hj : j < a.half)
+    (hh : a.half < 2 ^ 64) (p p' : Nat) : rowM a g' p' < rowM a g p := by
+  have : 0 < Wd a := by unfold Wd; omega
+  unfold rowM
+  rw [h30, h30', BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+    Nat.mod_eq_of_lt (by omega), show a.half - j = a.half - (j + 1) + 1 by omega, Nat.add_one_mul]
+  omega
+
+/-- The measure at a row's head (`c109`, `c239`). -/
+def μHead (a : LoneArgs) (g : Nat → BitVec 64) : Nat := rowM a g 0
+
+/-- The measure at `c125`: `c` lanes done (ghost `48`). -/
+def μ125 (a : LoneArgs) (g : Nat → BitVec 64) : Nat := rowM a g (1 + (g 48).toNat)
+
+/-- The measure at the row tail's cut `i` of four (`c168`, `c180`, `c203`, `c211`). -/
+def μTail (a : LoneArgs) (i : Nat) (g : Nat → BitVec 64) : Nat := rowM a g (a.n + 2 + i)
+
+/-- The measure at `c265`: `16 (n / 16) - c` lanes left of the sixteen-lane part (ghost `71`). -/
+def μ265 (a : LoneArgs) (g : Nat → BitVec 64) : Nat :=
+  rowM a g (1 + 16 * (a.n / 16) - (g 71).toNat)
+
+/-- The measure at `c294`: `c - 16 (n / 16)` lanes since the sixteen-lane part (ghost `74`). -/
+def μ294 (a : LoneArgs) (g : Nat → BitVec 64) : Nat :=
+  rowM a g (1 + 16 * (a.n / 16) + (g 74).toNat)
+
+/-- The measure at `c311`: `c - 4 (n / 4)` lanes since the four-lane part (ghost `81`). -/
+def μ311 (a : LoneArgs) (g : Nat → BitVec 64) : Nat :=
+  rowM a g (1 + 4 * (a.n / 4) + (g 81).toNat)
+
+/-- **A cut's facts and a bound on its ghosts**, from a cut with the facts and the bound together. -/
+theorem At2.split [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {B : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {R : (Nat → BitVec 64) → Prop} {st : MachineState}
+    (h : ∃ g', At2 k m0 fsz Out H B (fun g d => Q g d ∧ R g) g' st) :
+    ∃ g', At2 k m0 fsz Out H B Q g' st ∧ R g' :=
+  let ⟨g', hA⟩ := h
+  ⟨g', ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩, hA.p.2⟩
+
 /-- No pair of rows or no lane: every pair done. -/
 theorem Rows.of_empty {a : LoneArgs} {d0 d : DataMem} {j c : Nat} (h : a.half = 0 ∨ a.n = 0) :
     Rows a d0 d j c := fun r hr l hl => by omega

@@ -81,17 +81,17 @@ section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
 
 /-- The cuts `c125`'s walk reaches. -/
-def After125 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c125 (P125 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st)
+def After125 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c125 (P125 S a m0) g st ∧ μ125 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st ∧ μHead a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st ∧ μTail a 0 g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **Four lanes on the mul path.** -/
 theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c125 (P125 S a m0) g st) :
-    Eventually (step1 Host.exe) (After125 k S a m0) st := by
+    Eventually (step1 Host.exe) (After125 k S a m0 (μ125 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, j, hj, c, hrow, hc4, hcn, h48, h49, h50, h51, h52, hrows⟩ := hA.p
   obtain ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩ := hmul
   have hn4 : 4 * (a.n / 4) ≤ a.n := Nat.mul_div_le _ _
@@ -99,6 +99,8 @@ theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hbnw := blk_nw h
   have hbe := (nums a h).1
+  have t48 : (g 48).toNat = c := by
+    rw [h48, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans (pre_parts h).2.2.1
   have hRA := R_two (B := c125.toCut) rfl h17 h5 hG
@@ -189,17 +191,22 @@ theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     have hs : ∀ q : Nat, BinOp.apply .add .W64 (g q) (BinOp.apply .mul .W64
         (gOf σ125_125 E 48) (BitVec.ofNat 64 8)) = g q + BitVec.ofNat 64 (8 * (c + 4)) := fun q => by
       rw [add64, mul64, g48', ← BitVec.ofNat_mul, Nat.mul_comm]
-    refine .done _ (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e125_125 hlim
+    refine .done _ (.inr (.inl (At2.split (to_loop h hS hA hb0 hG hm hpc e125_125 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(13, 0, 32), (14, 0, 32)]) rfl c125_125
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
     · show BinOp.apply .add .W64 (g 37) (BinOp.apply .mul .W64 (gOf σ125_125 E 48)
         (BitVec.ofNat 64 8)) = _
       rw [hs, g50', show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero]
     · show BinOp.apply .add .W64 (g 38) (BinOp.apply .mul .W64 (gOf σ125_125 E 48)
         (BitVec.ofNat 64 8)) = _
       rw [hs, g51', show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero]
-    · refine ⟨⟨hb', hG'⟩, hmul.of_low hl, htw, j, hj, c + 4, hrow.of_low hl, by omega, by omega,
+    · refine ⟨?_, by
+        unfold μ125
+        refine rowM_same (hl 30 (by omega)) ?_ (by rw [t48]; omega)
+        rw [g48', t48, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        omega⟩
+      refine ⟨⟨hb', hG'⟩, hmul.of_low hl, htw, j, hj, c + 4, hrow.of_low hl, by omega, by omega,
         g48', ?_, g50', g51', h52, hchunk hm t125_1 b125_1 (writes_of_edgeOkF e125_125)
           fun x hx => .inl hx⟩
       show BinOp.apply .add .W64 (g 49) (BitVec.ofNat 64 1) = _
@@ -224,11 +231,11 @@ theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     have hr := hchunk hm t125_3 b125_3 (writes_of_edgeOkF e125_109) fun x hx => .inl hx
     rw [show c + 4 = a.n by omega] at hr
     have hl : ∀ i < 30, gOf σNext E i = g i := fun i hi => gOf_below hi (by decide)
-    exact .done _ (.inr (.inr (.inl (to_row h hS hA hb0 hG hm hpc e125_109 hlim
+    exact .done _ (.inr (.inr (.inl (At2.split (to_row h hS hA hb0 hG hm hpc e125_109 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(13, 0, 32), (14, 0, 32)]) rfl c125_109
         (fun x hx => hblk (by decide) x hx))
       rfl rfl rfl (fun i hi => hl i (by omega)) fun hb' hG' =>
-        mul_next hb' hG' hmul htw hrow hj1 hr))))
+        ⟨mul_next hb' hG' hmul htw hrow hj1 hr, rowM_next hrow.1 (next30 hrow.1) hj hhw _ _⟩)))))
   · -- the row's tail
     have hm4 : 0 < a.n % 4 := by
       have := (hmod _ hc.1).not.mpr (by simp)
@@ -264,7 +271,9 @@ theorem c125_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       (fun x hx => ?_) (fun d2 x hx => ?_) (fun d2 i hi => (gC_nil _ _ _ _).trans (hl i hi))
       hrs hrd hrsi hrdx z125_168 hj ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩
       hrow htw hm4 hr hsrc (by show g 45 = _; rw [h45]) (fun d2 => ?_) (fun d2 => rfl)).mono
-      fun _ h => .inr (.inr (.inr h))
+      fun _ ⟨g', hA', h30⟩ => .inr (.inr (.inr ⟨g', hA', by
+        unfold μTail μ125
+        exact rowM_same h30 (by rw [t48]; omega) (by rw [t48]; omega)⟩))
     · by_cases hr13 : r < 13
       · rw [hR13 r hr13] at hr
         exact R13_outB h hS hr hi (.inl hx)

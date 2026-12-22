@@ -73,23 +73,25 @@ theorem top16_eval [Kraken.Labels] {E : Env} (h40 : E.vars 40 = BitVec.ofNat 64 
   rw [add64, mul64, h40, ← BitVec.ofNat_mul, Nat.mul_comm 8]
 
 /-- The cuts `c265`'s walk reaches. -/
-def After265 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c265 (P265 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c239 (P239 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st)
+def After265 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c265 (P265 S a m0) g st ∧ μ265 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c239 (P239 S a m0) g st ∧ μHead a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st ∧ μ294 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st ∧ μ311 a g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **Sixteen lanes on the add path.** -/
 theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c265 (P265 S a m0) g st) :
-    Eventually (step1 Host.exe) (After265 k S a m0) st := by
+    Eventually (step1 Host.exe) (After265 k S a m0 (μ265 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, j, hj, c, hrow, hc16, hcn, h72, h70, h71, h73, hrows⟩ := hA.p
   have hn16 : 16 * (a.n / 16) ≤ a.n := Nat.mul_div_le _ _
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hbnw := blk_nw h
   have hbe := (nums a h).1
+  have t71 : (g 71).toNat = 16 * (a.n / 16) - c := by
+    rw [h71, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans (pre_parts h).2.2.1
   have hRA := R_two (B := c265.toCut) rfl h17 h5 hG
@@ -156,11 +158,15 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       rw [sub64, add64, h70, BitVec.sub_eq_add_neg,
         show -BitVec.ofNat 64 18446744073709551488 = 128#64 from by decide]
       ac_rfl
+    have g71' : gOf σ265_265 E 71 = BitVec.ofNat 64 (16 * (a.n / 16) - (c + 16)) := by
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (g 71) = _
+      rw [add64, h71, show (18446744073709551600 : Nat) = 2 ^ 64 - 16 from rfl,
+        add_neg_ofNat (by omega) (by omega) (by decide), Nat.sub_sub]
     obtain ⟨-, -, p1, p2, p3⟩ := place h hj (show c + 16 + 16 ≤ a.n by omega) (by decide) g72' g73'
-    refine .done _ (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e265_265 hlim
+    refine .done _ (.inr (.inl (At2.split (to_loop h hS hA hb0 hG hm hpc e265_265 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_265
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
     · rw [show BitVec.ofInt 64 96 = 96#64 from by decide]
       exact g70'
     · show BinOp.apply .add .W64 (gOf σ265_265 E 70) (gOf σ265_265 E 39) = _
@@ -169,14 +175,16 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
         BinOp.apply .add .W64 (g 73) (BitVec.ofNat 64 128) + 96#64
       rw [add64, add64, h73]
       ac_rfl
-    · refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 16, hrow.of_low hl, by omega, by omega,
-        ?_, g70', ?_, ?_, hchunk hm w265_0 (writes_of_edgeOkF e265_265)⟩
+    · refine ⟨?_, by
+        unfold μ265
+        refine rowM_same (hl 30 (by omega)) ?_ (by omega)
+        rw [g71', t71, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        omega⟩
+      refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 16, hrow.of_low hl, by omega, by omega,
+        ?_, g70', g71', ?_, hchunk hm w265_0 (writes_of_edgeOkF e265_265)⟩
       · show BinOp.apply .add .W64 (g 72) (BitVec.ofNat 64 128) = gOf σ265_265 E 38 + _
         rw [add64, hl 38 (by omega), h72, addr_add]
         congr 2
-      · show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (g 71) = _
-        rw [add64, h71, show (18446744073709551600 : Nat) = 2 ^ 64 - 16 from rfl,
-          add_neg_ofNat (by omega) (by omega) (by decide), Nat.sub_sub]
       · show BinOp.apply .add .W64 (g 73) (BitVec.ofNat 64 128) =
           BinOp.apply .add .W64 (g 72) (BitVec.ofNat 64 128) + gOf σ265_265 E 39
         rw [add64, add64, h73, hl 39 (by omega)]
@@ -199,11 +207,12 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     have hr := hchunk hm w265_2 (writes_of_edgeOkF e265_239)
     rw [show c + 16 = a.n by omega] at hr
     have hl : ∀ i < 30, gOf σNext E i = g i := fun i hi => gOf_below hi (by decide)
-    refine .done _ (.inr (.inr (.inl (to_c239 h hS hA hb0 hG hm hpc e265_239 hlim
+    refine .done _ (.inr (.inr (.inl (At2.split (to_c239 h hS hA hb0 hG hm hpc e265_239 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_239
         (fun x hx => hblk (by decide) x hx))
-      (fun i hi => hl i (by omega)) fun hb' hG' => ?_))))
-    exact next_row hb' hG' hadd htw (by omega) hrow hj1 hr
+      (fun i hi => hl i (by omega)) fun hb' hG' => ?_)))))
+    exact ⟨next_row hb' hG' hadd htw (by omega) hrow hj1 hr,
+      rowM_next hrow.1 (next30 hrow.1) hj hhw _ _⟩
   · -- one lane at a time
     have htl := (htail _ hc.1).mpr rfl
     have hne : a.n ≠ 16 * (a.n / 16) := fun he => by
@@ -223,10 +232,10 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       rw [Nat.add_mul, Nat.mul_comm a.half a.n]
       ring
     obtain ⟨-, -, p1, p2, p3⟩ := place h hj (show c + 16 + 1 ≤ a.n by omega) (by decide) et eb
-    refine .done _ (.inr (.inr (.inr (.inr (to_loop h hS hA hb0 hG hm hpc e265_311 hlim
+    refine .done _ (.inr (.inr (.inr (.inr (At2.split (to_loop h hS hA hb0 hG hm hpc e265_311 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_311
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))))
     · show BinOp.apply .add .W64 (top16S.eval E) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = top16S.eval E + _
       rw [add64, mul64]
@@ -235,7 +244,10 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
         (BitVec.ofNat 64 8)) = bot16S.eval E + _
       rw [add64, mul64]
       simp
-    · refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 16, hrow.of_low hl, by omega, by omega,
+    · refine ⟨?_, by
+        unfold μ311 μ265
+        exact rowM_same (hl 30 (by omega)) (by rw [t71]; omega) (by rw [t71]; omega)⟩
+      refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 16, hrow.of_low hl, by omega, by omega,
         ?_, ?_, ?_, rfl, ?_, rfl, hchunk hm w265_3 (writes_of_edgeOkF e265_311)⟩
       · show BitVec.ofNat 64 0 = _
         congr 1
@@ -269,10 +281,10 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       rw [Nat.add_mul, Nat.mul_comm a.half a.n]
       ring
     obtain ⟨-, -, p1, p2, p3⟩ := place h hj (show c + 16 + 4 ≤ a.n by omega) (by decide) et eb
-    refine .done _ (.inr (.inr (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e265_294 hlim
+    refine .done _ (.inr (.inr (.inr (.inl (At2.split (to_loop h hS hA hb0 hG hm hpc e265_294 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_294
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))))
     · show BinOp.apply .add .W64 (top16S.eval E) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = top16S.eval E + _
       rw [add64, mul64]
@@ -281,7 +293,10 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
         (BitVec.ofNat 64 8)) = bot16S.eval E + _
       rw [add64, mul64]
       simp
-    · refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 16, hrow.of_low hl, by omega, by omega,
+    · refine ⟨?_, by
+        unfold μ294 μ265
+        exact rowM_same (hl 30 (by omega)) (by rw [t71]; omega) (by rw [t71]; omega)⟩
+      refine ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, c + 16, hrow.of_low hl, by omega, by omega,
         by omega, ?_, ?_, ?_, rfl, ?_, rfl, hchunk hm w265_4 (writes_of_edgeOkF e265_294)⟩
       · show BitVec.ofNat 64 0 = _
         congr 1

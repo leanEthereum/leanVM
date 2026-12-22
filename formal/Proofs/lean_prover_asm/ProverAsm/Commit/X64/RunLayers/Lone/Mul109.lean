@@ -59,17 +59,17 @@ section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
 
 /-- The cuts `c109`'s walk reaches. -/
-def After109 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c125 (P125 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st)
+def After109 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st ∧ μHead a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c125 (P125 S a m0) g st ∧ μ125 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st ∧ μTail a 0 g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **From a mul loop's row head.** -/
 theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st) :
-    Eventually (step1 Host.exe) (After109 k S a m0) st := by
+    Eventually (step1 Host.exe) (After109 k S a m0 (μHead a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, j, hj, hrow, hrows⟩ := hA.p
   obtain ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩ := hmul
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -113,7 +113,7 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After109 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+      Eventually (step1 Host.exe) (After109 k S a m0 (μHead a g)) st' := fun hw hl _ _ hm hpc hrsp =>
     (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w109
     ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
@@ -136,10 +136,11 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     have hr := hsame hm (writes_of_edgeOkF e109_109) (by decide)
     rw [show (0 : Nat) = a.n by omega] at hr
     have hl : ∀ i < 30, gOf σNext E i = g i := fun i hi => gOf_below hi (by decide)
-    exact .done _ (.inr (.inl (to_row h hS hA hb0 hG hm hpc e109_109
+    exact .done _ (.inr (.inl (At2.split (to_row h hS hA hb0 hG hm hpc e109_109
       (fun x hx => (not_inLim_nil hx).elim)
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c109_109 hx)) rfl rfl rfl
-      (fun i hi => hl i (by omega)) fun hb' hG' => mul_next hb' hG' hmul htw hrow hj1 hr)))
+      (fun i hi => hl i (by omega)) fun hb' hG' => ⟨mul_next hb' hG' hmul htw hrow hj1 hr,
+        rowM_next hrow.1 (next30 hrow.1) hj hhw _ _⟩))))
   · -- `n < 4`: the row's tail
     have hm4 : 0 < a.n % 4 := by
       have := (hmod _ hc.1).not.mpr (by simp)
@@ -163,7 +164,9 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       (fun d2 x hx => .inl (covered_all (gC_gok _ _ _ _ _) c109_168 hx))
       (fun d2 i hi => (gC_nil _ _ _ _).trans (hl i hi))
       hrs hrd hrsi hrdx z109_168 hj hmul hrow htw hm4 hr hsrc (by show g 45 = _; rw [h45])
-      (fun d2 => ?_) (fun d2 => rfl)).mono fun _ h => .inr (.inr (.inr h))
+      (fun d2 => ?_) (fun d2 => rfl)).mono fun _ ⟨g', hA', h30⟩ => .inr (.inr (.inr ⟨g', hA', by
+        unfold μTail μHead
+        exact rowM_same h30 (by omega) (by omega)⟩))
     show BinOp.apply .add .W64 (g 47) (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (g 30) (g 31))
       (BitVec.ofNat 64 8)) = _
     rw [hjn, add64, mul64, h47, ← BitVec.ofNat_mul, addr_add]
@@ -181,10 +184,10 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
       rw [Nat.add_zero]
       exact hrow.2.2
     obtain ⟨-, -, p1, p2, p3⟩ := place h hj (show 0 + 4 ≤ a.n by omega) (by decide) f50 f51
-    refine .done _ (.inr (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e109_125
+    refine .done _ (.inr (.inr (.inl (At2.split (to_loop h hS hA hb0 hG hm hpc e109_125
       (fun x hx => (not_inLim_nil hx).elim)
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c109_125 hx))
-      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
     · show BinOp.apply .add .W64 (g 37) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = g 37 + _
       rw [add64, mul64]
@@ -193,7 +196,10 @@ theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
         (BitVec.ofNat 64 8)) = g 38 + _
       rw [add64, mul64]
       simp
-    · refine ⟨⟨hb', hG'⟩, hmul.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega, rfl, rfl,
+    · refine ⟨?_, by
+        unfold μ125 μHead
+        exact rowM_same (hl 30 (by omega)) (by omega) (by omega)⟩
+      refine ⟨⟨hb', hG'⟩, hmul.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega, rfl, rfl,
         ?_, ?_, hjn, hsame hm (writes_of_edgeOkF e109_125) (by decide)⟩
       · show g 37 = g 37 + _
         simp

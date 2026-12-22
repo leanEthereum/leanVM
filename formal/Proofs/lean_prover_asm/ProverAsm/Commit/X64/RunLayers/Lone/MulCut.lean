@@ -488,15 +488,17 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
       a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n)))
     (h54 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 54 = src.eval (A.envAt k g st.data)) :
     Eventually (step1 Host.exe)
-      (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g' s) st1 := by
+      (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g' s ∧ g' 30 = g 30) st1 := by
   have hbe := (nums a h).1
   have hjn := Nat.mul_le_mul_right a.n (show j + 1 ≤ a.half by omega)
   rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm a.half a.n] at hjn
   have hn4 : 4 * (a.n / 4) + a.n % 4 = a.n := by omega
-  refine buf_call hmc hSm h hS hA hb hG hR hnout hm hpc rfl rfl rfl rfl hok hlim hcov
+  refine (buf_call hmc hSm h hS hA hb hG hR hnout hm hpc rfl rfl rfl rfl hok hlim hcov
+    (Q := fun g' d => P168 S a m0 g' d ∧ g' 30 = g 30)
     (fun d2 i hi => hlow d2 i (by omega)) hrsp hrdi hrsi hrdx hzw (by omega) (by omega) (by omega) hsrc hlen
-    fun d2 hb2 hG2 hblk2 hbuf => ?_
+    fun d2 hb2 hG2 hblk2 hbuf => ?_).mono fun _ h => At2.split h
   have hlow2 := hlow d2
+  refine ⟨?_, hlow2 30 (by omega)⟩
   refine ⟨⟨hb2, hG2⟩, hmul.of_low fun i hi => hlow2 i (by omega), htw, hr4, j, hj,
     hrow.of_low fun i hi => hlow2 i (by omega), h53 d2, (h54 d2).trans hsrc,
     hrows.frame fun i hi => hblk2 i hi, fun i hi => ?_⟩

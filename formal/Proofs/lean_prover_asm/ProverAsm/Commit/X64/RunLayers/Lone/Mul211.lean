@@ -39,14 +39,14 @@ def P211 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d 
   P11 S a m0 g d ∧ MulG a g ∧ a.tw ≠ 0 ∧ ∃ j < a.half, MulRow a g j ∧ Rows a m0.dmem d.dmem j a.n
 
 /-- The cuts `c211`'s walk reaches. -/
-def After211 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st)
+def After211 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st ∧ μHead a g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **From a mul row's end.** -/
 theorem c211_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c211 (P211 S a m0) g st) :
-    Eventually (step1 Host.exe) (After211 k S a m0) st := by
+    Eventually (step1 Host.exe) (After211 k S a m0 (μTail a 3 g)) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, j, hj, hrow, hrows⟩ := hA.p
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   let E := c211.envAt k g st.data
@@ -70,11 +70,12 @@ theorem c211_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       have := (hlast _ hc.1).not.mpr (by simp)
       omega
     have hl : ∀ i < 30, gOf σNext E i = g i := fun i hi => gOf_below hi (by decide)
-    exact .done _ (.inr (to_row h hS hA hb0 hG hm hpc e211_109
+    exact .done _ (.inr (At2.split (to_row h hS hA hb0 hG hm hpc e211_109
       (fun x hx => (not_inLim_nil hx).elim)
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c211_109 hx)) rfl rfl rfl
       (fun i hi => hl i (by omega)) fun hb' hG' =>
-        mul_next hb' hG' hmul htw hrow hj1 (hsame hm (writes_of_edgeOkF e211_109))))
+        ⟨mul_next hb' hG' hmul htw hrow hj1 (hsame hm (writes_of_edgeOkF e211_109)),
+          rowM_next hrow.1 (next30 hrow.1) hj hhw _ _⟩)))
 
 end
 

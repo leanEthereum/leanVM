@@ -85,16 +85,16 @@ theorem rows_toNat (h : LonePre S a m0) {g : Nat → BitVec 64} {j : Nat} (hj : 
   rw [hadd.2.2.1, toNat_add_ofNat _ _ (by omega), h1]
 
 /-- The cuts `c239`'s walk reaches. -/
-def After239 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c265 (P265 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st) ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st)
+def After239 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
+  Fin S a m0 st ∨ (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c265 (P265 S a m0) g st ∧ μ265 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c294 (P294 S a m0) g st ∧ μ294 a g < M) ∨
+    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c311 (P311 S a m0) g st ∧ μ311 a g < M)
 
 set_option maxHeartbeats 1000000 in
 /-- **From an add loop's row head.** -/
 theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c239 (P239 S a m0) g st) :
-    Eventually (step1 Host.exe) (After239 k S a m0) st := by
+    Eventually (step1 Host.exe) (After239 k S a m0 (μHead a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, hn, j, hj, hrow, hrows⟩ := hA.p
   have hR := R_of rfl h hA hG
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -109,7 +109,7 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually (step1 Host.exe) (After239 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+      Eventually (step1 Host.exe) (After239 k S a m0 (μHead a g)) st' := fun hw hl _ _ hm hpc hrsp =>
     (stop_fin hp hA hR hm hw hl hpc hrsp).mono fun _ h => .inl h
   have hult : ∀ m < 2 ^ 64, (!CmpOp.apply .ult .W64 (g 31) (BitVec.ofNat 64 m)) = true ↔ m ≤ a.n :=
     fun m hm => by
@@ -127,19 +127,25 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
   · -- sixteen lanes at a time
     have h16 : 16 ≤ a.n := (hult 16 (by decide)).mp hc.1
     have hl := h17 (σ := σ239_265) (by decide)
-    refine .done _ (.inr (.inl (to_cut h hS hA hb0 hG hm hpc e239_265
+    refine .done _ (.inr (.inl (At2.split (to_cut h hS hA hb0 hG hm hpc e239_265
       (fun x hx => (not_inLim_nil hx).elim)
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c239_265 hx)) rfl rfl
-      (fun i hi => hl i (by omega)) fun hb' hG' hR' => ?_)))
+      (fun i hi => hl i (by omega)) fun hb' hG' hR' => ?_))))
     have hRB := R_two (B := c265.toCut) rfl ((hl 17 (by omega)).trans hA.fixed.base_eq)
       ((hl 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'
     have e73 : gOf σ239_265 E 73 = g 38 + g 39 := add64 _ _
     have hnh : 16 ≤ a.n * a.half := Nat.le_trans h16 (Nat.le_mul_of_pos_right _ (by omega))
     refine ⟨fresh_pair h hS (hk hm) hRB rfl (by show a.blk.toNat ≤ (g 38).toNat; omega)
       (by rw [e73]; show (g 38).toNat + 128 ≤ _; omega) (by rw [e73]; omega), fun q hq => ?_,
-      ⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega,
+      ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega,
       by show g 38 = g 38 + _; simp, by show g 37 = g 38 + _; exact hrow.2.2, by
-        show g 40 = _; rw [hadd.2.2.2.1]; simp, e73, hsame hm (by heavy_decide)⟩
+        show g 40 = _; rw [hadd.2.2.2.1]; simp, e73, hsame hm (by heavy_decide)⟩,
+      by
+        unfold μ265 μHead
+        refine rowM_same (hl 30 (by omega)) ?_ (by omega)
+        show 0 < 1 + 16 * (a.n / 16) - (g 40).toNat
+        rw [hadd.2.2.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        omega⟩
     rcases List.mem_append.mp hq with hq | hq
     · exact cellAl_ok h hR' hb' q hq
     · have hb13 : (c265.envAt k (gOf σ239_265 E) st'.data).base 13 = g 38 := by
@@ -162,10 +168,10 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       exact absurd hcf (by decide)
     have h4 : 4 ≤ a.n := (hult 4 (by decide)).mp hc.2.1
     have hl := h17 (σ := σ239_294) (by decide)
-    refine .done _ (.inr (.inr (.inl (to_cut h hS hA hb0 hG hm hpc e239_294
+    refine .done _ (.inr (.inr (.inl (At2.split (to_cut h hS hA hb0 hG hm hpc e239_294
       (fun x hx => (not_inLim_nil hx).elim)
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c239_294 hx)) rfl rfl
-      (fun i hi => hl i (by omega)) fun hb' hG' hR' => ?_))))
+      (fun i hi => hl i (by omega)) fun hb' hG' hR' => ?_)))))
     have hRB := R_two (B := c294.toCut) rfl ((hl 17 (by omega)).trans hA.fixed.base_eq)
       ((hl 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'
     have e73 : gOf σ239_294 E 73 = g 38 + g 39 := add64 _ _
@@ -174,11 +180,12 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     have hn16 : a.n / 16 = 0 := by omega
     refine ⟨fresh_pair h hS (hk hm) hRB rfl (by show a.blk.toNat ≤ (g 38).toNat; omega)
       (by rw [e73]; show (g 38).toNat + 32 ≤ _; omega) (by rw [e73]; omega), fun q hq => ?_,
-      ⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega, by omega,
+      ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega, by omega,
       by show (0#64 : BitVec 64) = _; rw [hn16],
       by show g 41 = _; rw [hadd.2.2.2.2.1, hn16]; rfl,
       by show g 38 = g 38 + _; rw [hn16]; simp, e77,
-      by show g 38 = g 38 + _; simp, e73, hsame hm (by heavy_decide)⟩
+      by show g 38 = g 38 + _; simp, e73, hsame hm (by heavy_decide)⟩,
+      by unfold μ294 μHead; exact rowM_same (hl 30 (by omega)) (by omega) (by omega)⟩
     rcases List.mem_append.mp hq with hq | hq
     · exact cellAl_ok h hR' hb' q hq
     · have hb13 : (c294.envAt k (gOf σ239_294 E) st'.data).base 13 = g 38 := by
@@ -201,10 +208,10 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       rw [(hult 4 (by decide)).mpr h'] at hcf
       exact absurd hcf (by decide)
     have hl := h17 (σ := σ239_311) (by decide)
-    refine .done _ (.inr (.inr (.inr (to_cut h hS hA hb0 hG hm hpc e239_311
+    refine .done _ (.inr (.inr (.inr (At2.split (to_cut h hS hA hb0 hG hm hpc e239_311
       (fun x hx => (not_inLim_nil hx).elim)
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c239_311 hx)) rfl rfl
-      (fun i hi => hl i (by omega)) fun hb' hG' hR' => ?_))))
+      (fun i hi => hl i (by omega)) fun hb' hG' hR' => ?_)))))
     have hRB := R_two (B := c311.toCut) rfl ((hl 17 (by omega)).trans hA.fixed.base_eq)
       ((hl 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'
     have e73 : gOf σ239_311 E 73 = g 38 + g 39 := add64 _ _
@@ -213,11 +220,12 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     have hn4 : a.n / 4 = 0 := by omega
     refine ⟨fresh_pair h hS (hk hm) hRB rfl (by show a.blk.toNat ≤ (g 38).toNat; omega)
       (by rw [e73]; show (g 38).toNat + 8 ≤ _; omega) (by rw [e73]; omega), fun q hq => ?_,
-      ⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, by omega, hn,
+      ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, by omega, hn,
       by show (0#64 : BitVec 64) = _; rw [hn4],
       by show g 31 = _; rw [hadd.1, hn4]; rfl,
       by show g 38 = g 38 + _; rw [hn4]; simp, e79,
-      by show g 38 = g 38 + _; simp, e73, hsame hm (by heavy_decide)⟩
+      by show g 38 = g 38 + _; simp, e73, hsame hm (by heavy_decide)⟩,
+      by unfold μ311 μHead; exact rowM_same (hl 30 (by omega)) (by omega) (by omega)⟩
     rcases List.mem_append.mp hq with hq | hq
     · exact cellAl_ok h hR' hb' q hq
     · have hb13 : (c311.envAt k (gOf σ239_311 E) st'.data).base 13 = g 38 := by
