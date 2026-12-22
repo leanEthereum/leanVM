@@ -19,6 +19,7 @@ defaultTargets = [
   "ProverAsmModelBus",
   "ProverAsmModelWhir",
   "ProverAsmModelGkr",
+  "ProverAsmModelTable",
 ]
 
 [leanOptions]
