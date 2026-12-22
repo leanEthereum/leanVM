@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Sound.Shift
 public import Elf.X64.Sym.Sound.Control
 public import Elf.X64.Sym.Sound.Carry
 public import Elf.X64.Sym.Sound.Bit
+public import Elf.X64.Sym.Sound.Vec
 
 /-!
 # The symbolic executor is sound
@@ -12,7 +13,8 @@ public import Elf.X64.Sym.Sound.Bit
 `Sym.exec_sound`: where the symbolic executor runs a block `ds` placed at directive `k` of the
 program from a symbolic state `S` to `S'` with exit `x`, the machine, from any state `S`
 describes at the block's address, inevitably reaches a state `S'` describes, at the pc `x` says
-(`PcOk`, with the address after the block for a fall-through or an untaken branch). A block that
+(`PcOk`, with the address after the block for a fall-through or an untaken branch), scalar and
+vector instructions alike (`stepOp_ok`, `stepAvx_ok`). A block that
 ends in a call pushes the environment's return address `env.ret`, which must be the address after
 the block. `Sym.match_init`: the initial symbolic state of a machine state describes it.
 -/
@@ -86,7 +88,10 @@ theorem stepD_ok_ro {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsIn
       cases aw with
       | W64 => exact stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h hret
       | _ => cases h
-    | avx _ _ _ => cases h
+    | avx aw w op =>
+      cases aw with
+      | W64 => exact stepAvx_ok op S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h
+      | _ => cases h
   | byteArray _ => cases h
   | word _ _ => cases h
 
@@ -199,6 +204,7 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
   outside a _ := by rw [hmem]
   known := by intro w h; cases h
   roRegions := hro.symm
+  vregs := by intro r ls h; cases h
 
 end
 

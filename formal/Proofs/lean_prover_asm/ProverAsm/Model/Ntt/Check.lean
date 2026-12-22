@@ -1,6 +1,5 @@
 import ProverAsm.Model.Ntt.Fused
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The NTT model on concrete inputs
@@ -11,7 +10,7 @@ check takes `standard(6)` as an argument, computed once where the check is run, 
 copies of the specification's NTT and of the model compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover.Ntt ProverAsm.Model.Ntt
+fast_copy_modules_complete ProverAsm.Model.Ntt
 
 namespace ProverAsm.Model.Ntt.Check
 
