@@ -6,8 +6,8 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.WalksP1
 /-!
 # `quicksort`'s partition loop: its head
 
-`lp_step`: at the limit `0`, eager `drift::sort` sorts `cur` (`d0`, then the return); from `64` words
-`median3_rec` picks the pivot (`m3r`); below, the median of `cur`'s words `0`, `4 (n / 8)`,
+`lp_step`: at the limit `0` to eager `drift::sort`'s call (`dc`; `dc_step`: it sorts `cur`, `d0`);
+from `64` words `median3_rec` picks the pivot (`m3r`); below, `cur`'s words `0`, `4 (n / 8)`,
 `7 (n / 8)` after their bounds checks (`md`).
 -/
 
