@@ -113,7 +113,7 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 /-! ## The labels and the memory -/
 
 /-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, every
-other label at `0x1800`. -/
+other Kraken.label! at `0x1800`. -/
 def labelAddr (l : Label) : Int64 :=
   if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
   else if l = ".LCPI202_1" then 0x1200 else if l = ".LCPI202_2" then 0x1300
@@ -121,7 +121,8 @@ def labelAddr (l : Label) : Int64 :=
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700
   else if l = poolLabel then 0x1780 else 0x1800
 
-instance labels : Kraken.Labels := ⟨fun l ↦ some (labelAddr l)⟩
+/-- Every GOT slot at `0x1528`, the vtable's word holding `0x1800`, every runtime symbol's label. -/
+instance labels : Kraken.Labels := ⟨fun l ↦ some (if l.endsWith "@GOTPCREL" then 0x1528 else labelAddr l)⟩
 
 /-- RSP at entry, and the stack below it. -/
 abbrev rsp0 : Nat := 0x6FFFFFF8
@@ -309,9 +310,22 @@ theorem stackOk_dm {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rs
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
+theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
+  have key : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0x1800 := by decide +kernel
+  refine ⟨fun l hl ↦ ⟨?_, (show NoWrap 0x1528#64 8 by unfold NoWrap; decide), fun _ _ h ↦ h⟩, fun _ hb ↦ by simp [σ1] at hb⟩
+  rw [key l hl]
+  exact wordIdx 8 rfl rfl
+
 theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
-    (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m :=
-  ⟨stackOk_dm m hd hr hn, trivial, ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1]⟩, fun _ _ h ↦ h⟩
+    (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m := by
+  refine ⟨stackOk_dm m hd hr hn, trivial,
+    ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1], fun _ hb ↦ by simp [σ1] at hb⟩,
+    fun _ _ h ↦ h, hd ▸ gotSlots e, fun l hl i hi h ↦ ?_⟩
+  rw [show gotAddr l = 0x1528#64 from
+    (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = 0x1528#64) l hl] at h
+  simp only [scratchRet, InRange, hr] at h
+  simp only [stackBytes] at hn
+  bv_omega
 
 theorem blocks_nil (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d : DataMem) :
     BlocksLive σ1 d (h.block size) := by
@@ -585,6 +599,21 @@ theorem poolAt : PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) 2 (dmT 1) 
     · exact isSome_of_mapped (n := 4) (mapped_of (holdsIdx (e := 1) 43 rfl) (by decide)) hq
     · exact isSome_of_mapped (n := 4) (mapped_of (holdsIdx (e := 1) 44 rfl) (by decide)) hq
 
+/-- The closure's vtable is none of the pool's memory. -/
+theorem vtable_off_pool {e : UInt64} (he : e.toNat ≤ 1) : ∀ i < 48,
+    ¬ PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e)
+      (addrOf grindVtableLabel + BitVec.ofNat 64 i) := by
+  intro i hi hq
+  unfold PoolMem at hq
+  rw [vtable_eq] at hq
+  rcases hq with hq | hq | ⟨j, hj, -, hq⟩
+  · simp only [InRange, poolBytes, poolA] at hq; bv_omega
+  · simp only [InRange, workerBytes, wpA] at hq; bv_omega
+  · change InRange (BitVec.ofNat 64 (wordOf (dmT e) _ 8) + _) 4 _ at hq
+    rw [worker_handle j (by omega)] at hq
+    obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
+    all_goals simp only [InRange, threadParker] at hq; bv_omega
+
 /-- `grind`'s precondition on the memory with `1 + e` workers, given the pool's when there are two
 or more. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
@@ -601,7 +630,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
     by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
-    fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
+    vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
   rw [hforb]
   unfold GrindShared PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq

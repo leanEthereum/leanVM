@@ -17,7 +17,7 @@ import LeanVM.Guest.Memory.GuestWf
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory.LowDef
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 

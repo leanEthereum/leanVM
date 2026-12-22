@@ -1,6 +1,6 @@
 module
 
-public import Bridge.Elf.X64.Spec.Mem
+public import Bridge.Elf.X64.Spec.Got
 
 /-!
 # What the runtime's contracts share
@@ -8,7 +8,7 @@ public import Bridge.Elf.X64.Spec.Mem
 The prover's machine code calls code that its proofs do not cover: the C library (`memcpy`, the
 allocator, `syscall`), the loader (`__tls_get_addr`) and the thread pool's dispatch
 (`parallel::drain`). Each such callee has a contract, a `NativeRustcX64.Spec` hypothesis at the
-callee's label (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, collected in
+callee's Kraken.label! (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, collected in
 `Runtime.lean`). This module holds what the contracts share:
 
 - Words: `wordOf d a n` is the little-endian number in the `n` bytes from `a`, and `WordAt d a n v`
@@ -73,28 +73,68 @@ byte. -/
 def LiveDisjoint (σ : RtState) : Prop :=
   σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
-/-- No live heap block holds a byte that the runtime owns, and the live blocks are pairwise apart
-(`LiveDisjoint`). -/
-def LiveApart (σ : RtState) : Prop :=
-  (∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧ LiveDisjoint σ
+/-- Every live heap block is data memory in `d` that does not wrap around, at a nonzero address:
+the allocator hands out only such blocks (a null pointer is a failure), and memory once mapped
+stays mapped. -/
+def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
+  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0
+
+/-- No live heap block holds a byte that the runtime owns, the live blocks are pairwise apart
+(`LiveDisjoint`), and each is data memory in `d` that does not wrap around (`LiveMapped`). -/
+def LiveApart (σ : RtState) (d : DataMem) : Prop :=
+  (∀ b ∈ σ.live, ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧ LiveDisjoint σ ∧ LiveMapped σ d
+
+/-- The runtime's functions that the prover calls through their GOT slots
+(`callq *sym@GOTPCREL(%rip)` in the pinned assembly). `__tls_get_addr` is called through its
+procedure linkage table entry, so it is not one. -/
+def runtimeSyms : List Label :=
+  ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset", "bcmp",
+    "syscall", "log10", "__cxa_thread_atexit_impl"]
+
+/-- The `n` bytes from `a` hold no byte of the runtime's GOT slots. -/
+def GotApart [Kraken.Labels] (a : BitVec 64) (n : Nat) : Prop :=
+  ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange a n (gotAddr l + BitVec.ofNat 64 i)
+
+/-- **The runtime's GOT slots**: the slot of each of `runtimeSyms` (`gotAddr`) is data memory that
+holds the function's address, does not wrap around, and is neither the runtime's memory nor in a
+live heap block. -/
+def GotSlots [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
+  (∀ l ∈ runtimeSyms, WordAt d (gotAddr l) 8 (Kraken.Labels.label! l).toBitVec.toNat ∧
+    NoWrap (gotAddr l) 8 ∧ ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) ∧
+    ∀ b ∈ σ.live, GotApart b.1 b.2
+
+/-- **The runtime's state in memory `d`**: its invariant holds for `σ`, the live blocks are apart
+from its memory and from each other, and mapped (`LiveApart`), and its GOT slots hold its functions
+(`GotSlots`). `RtPre` is this with a stack; code that calls no runtime function itself (the pool's
+dispatch) keeps it. -/
+def RtAt [Kraken.Labels] (rt : Runtime) (σ : RtState) (d : DataMem) : Prop :=
+  rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d
+
+/-- The runtime's GOT slots are off the call's stack: the `S` bytes below RSP and the return
+address. -/
+def GotOffStack [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
+  ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ scratchRet m S (gotAddr l + BitVec.ofNat 64 i)
 
 /-- A call into the runtime: the stack has `S` bytes below RSP, which with the return address are
-apart from the runtime's memory, the runtime's invariant holds for `σ`, and the live blocks are
-apart from the runtime's memory and from each other. -/
-def RtPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ ∧ ∀ p, scratchRet m S p → ¬ σ.own p
+apart from the runtime's memory, the runtime's invariant holds for `σ`, the live blocks are apart
+from the runtime's memory and from each other, and mapped, and the runtime's GOT slots hold its
+functions (`GotSlots`), off the stack (`GotOffStack`). -/
+def RtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ m.dmem ∧ (∀ p, scratchRet m S p → ¬ σ.own p) ∧
+    GotSlots σ m.dmem ∧ GotOffStack m S
 
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
-`σ'`, the live blocks are apart from the runtime's memory and from each other, and the runtime owns
-only what it owned, what was unmapped, and `G`. -/
-def RtPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
+`σ'`, the live blocks are apart from the runtime's memory and from each other and mapped, and the
+runtime owns only what it owned, what was unmapped, and `G`. The runtime's GOT slots still hold its
+functions. -/
+def RtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
-  Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧
+  Saved m m' ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem
       (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem
 
 /-- The runtime keeps every live heap block live. -/
 def KeepsLive (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, b ∈ σ'.live

@@ -13,7 +13,7 @@ public import LeanVM.Guest.Logic
 public import Security.GuestSoundness
 public import LeanVM.Guest.Data.Functions
 import LeanVM.Semantics.Lemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 public import LeanVM.Guest.OffsetWord
 

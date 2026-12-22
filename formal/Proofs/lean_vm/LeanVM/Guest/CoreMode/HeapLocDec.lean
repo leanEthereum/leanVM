@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapLoc
 public import LeanVM.Guest.CoreMode.HeapFact
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring

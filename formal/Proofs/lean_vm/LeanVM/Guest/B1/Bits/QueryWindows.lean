@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Linarith

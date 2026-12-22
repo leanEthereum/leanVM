@@ -9,7 +9,7 @@ module
 import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # Flat blocks

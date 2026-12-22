@@ -7,13 +7,13 @@ public import ProverAsm.Keccak.X64.Norm
 
 `keccak256_x86v3clmul::lanes::hash_many_from_state_uninit` permutes four Keccak states at once, a
 YMM register or a 32-byte stack slot holding one lane of each (`ProverAsm.Model.Keccak.avx2Ops`).
-Its loop `.LBB169_66` (block `b51` of the ingested code) runs two rounds an iteration, 11
+Its loop `.LBB203_66` (block `b51` of the ingested code) runs two rounds an iteration, 11
 iterations (`ProverAsm.Model.Keccak.permuteFirstRow`'s pairs, the last two rounds after the loop):
 `RoundA` the first round of an iteration, `RoundB` the second.
 
 `base k` is the state both rounds start from in iteration `k`: region 0 the stack frame from the
 aligned RSP, region 1 the round constants at RDX with RCX at `8 + 16 * k`, regions 2 and 3 the byte
-masks `vpshufb` rotates with (`.LCPI169_0`, `.LCPI169_1`). `inLoc` is where the lanes are at the
+masks `vpshufb` rotates with (`.LCPI203_0`, `.LCPI203_1`). `inLoc` is where the lanes are at the
 loop's head (and at its end), `outLoc` where the first round leaves them; `parReg` holds the column
 parities at the loop's head. `lanes_of_nf`: a lane whose normal form is the model's round has the
 value of the round on words.
@@ -35,7 +35,7 @@ def slotL (o : Nat) : List Sym := (List.range 4).map fun j => .load 0 (o + 8 * j
 /-- Iteration `k`'s state before either round. -/
 def base (k : Nat) : SState :=
   initRo [1, 2, 3] [1472, 192, 32, 32] [(.rsp, .ptr 0 0), (.rcx, .lit (8 + 16 * k)), (.rdx, .ptr 1 0)]
-      (labels := [(".LCPI169_0", 2), (".LCPI169_1", 3)])
+      (labels := [(".LCPI203_0", 2), (".LCPI203_1", 3)])
     |>.withBound (alignFact 0 32).1 (alignFact 0 32).2
     |>.withBound (alignFact 2 32).1 (alignFact 2 32).2
     |>.withBound (alignFact 3 32).1 (alignFact 3 32).2

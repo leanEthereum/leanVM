@@ -187,8 +187,6 @@ ALLOWED = {
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
         "`sym_block` and `sym_part` expand to an `#eval` from their own quotations",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):

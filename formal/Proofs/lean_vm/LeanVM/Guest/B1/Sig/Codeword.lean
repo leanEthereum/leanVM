@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.Value.Tower
 public import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Linarith

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
+public import ProverAsm.Contract.Bus.Balance
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -13,7 +14,11 @@ One memory `dmE` and one entry state per contract on which every hypothesis of t
 - `table_pre`: `TablePre` of `table_sumcheck::prove` on the six tables `ProverAsm.Witness.Bus.six` (one of
   height `2^4` with two columns and a product of them) at a point of four coordinates.
 
-Both on the runtime whose invariant always holds, owning nothing, the leaves' buffers live; one started thread;
+- `balance_pre`: `BalancePre` of `leaf::prove_balance` on the layout `Lb` (a memory of one row, a bytecode of one
+  tuple of sixteen zero words, no tables, so the framework's three pushes and three pulls and no counts), five empty
+  columns, the inputs the regions `inEnts` (their bytes alone, `inputsAt_of`) and the `ProverState` of the others.
+
+All on the runtime whose invariant always holds, owning nothing, the leaves' buffers live; one started thread;
 the thread's scratch empty; a `ProverState` with nothing waiting, an empty proof and no openings; no thread
 panicked, the data they read none of the runtime's or the pool's. The labels (`labelTab`) put `TOPOLOGY`, `POOL`,
 `GLOBAL_PANIC_COUNT`, the round constants and the entry points' constants apart, each constant aligned as
@@ -41,12 +46,24 @@ def labelTab : List (Label × Int64) :=
     (".LCPI384_0", 0x80000), (".LCPI384_1", 0x80040), (".LCPI384_2", 0x80080), (".LCPI384_3", 0x800C0),
     (".LCPI384_4", 0x80100), (".LCPI384_5", 0x80140), (".LCPI384_6", 0x80180), (".LCPI384_7", 0x801C0),
     (".LCPI384_8", 0x80200), (oneLabel, 0x82000),
+    (".LCPI308_0", 0x83000), (".LCPI311_0", 0x83040), (".LCPI394_0", 0x83080), (".LCPI396_0", 0x830C0),
+    (".LCPI398_0", 0x83100), (".LCPI398_1", 0x83140), (".LCPI398_2", 0x83180), (".LCPI398_3", 0x831C0),
+    (".LCPI400_0", 0x83200), (".LCPI400_1", 0x83240), (".LCPI402_0", 0x83280), (".LCPI404_0", 0x832C0),
+    (".LCPI758_0", 0x83300), (".LCPI758_1", 0x83340), (".LCPI759_0", 0x83380), (".LCPI355_0", 0x833C0),
+    (".LCPI356_0", 0x83400), (".LCPI357_0", 0x83440), (".LCPI358_0", 0x83480), (".LCPI747_0", 0x834C0),
+    (".LCPI751_0", 0x83500), (".LCPI761_0", 0x83540),
     (".LCPI336_0", 0x81000), (".LCPI336_1", 0x81040), (".LCPI336_2", 0x81080), (".LCPI336_3", 0x810C0),
-    (".LCPI336_5", 0x81100), (".LCPI336_6", 0x81140), (".LCPI336_7", 0x81180)]
+    (".LCPI336_5", 0x81100), (".LCPI336_6", 0x81140), (".LCPI336_7", 0x81180),
+    (".LCPI332_0", 0x84000), (".LCPI332_1", 0x84010), (".LCPI332_2", 0x84020), (".LCPI332_3", 0x84028),
+    (".LCPI332_5", 0x84030), (".LCPI332_6", 0x84040), (".LCPI332_7", 0x84050), (".LCPI382_0", 0x84060),
+    (".LCPI382_1", 0x84080), (".LCPI382_2", 0x840A0), (".LCPI383_0", 0x840B0), (".LCPI385_0", 0x840C0),
+    (".LCPI386_0", 0x840D0), (".LCPI756_0", 0x840E0), (".LCPI763_1", 0x840F0), (".LCPI763_2", 0x84100),
+    (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
+    (".LCPI1167_4", 0x84158)]
 
-/-- The labels of `labelTab`, every other at `0x90000`. -/
+/-- The labels of `labelTab`, every other at `0x90000`; every GOT slot at `0x91000`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
-  label? l := some <| (labelTab.lookup l).getD 0x90000
+  label? l := some <| if l.endsWith "@GOTPCREL" then 0x91000 else (labelTab.lookup l).getD 0x90000
 
 theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -101,6 +118,99 @@ def tbufs (i : Nat) : TableInputBufs :=
 def inBytes (b : TableInputBufs) (t : TableInputData) : List UInt8 :=
   hdr t.coeffs.length b.coeffs t.coeffs.length ++ hdr t.prods.length b.prods t.prods.length ++
     t.constant.toBytes ++ w b.slice.toNat ++ w t.cols.length ++ w t.tau
+
+/-! ## `prove_balance`'s arguments -/
+
+open ProverAsm.Model.Bus.Balance ProverAsm.Contract.Bus.Balance
+
+/-- The layout: a memory of one row, a bytecode of one tuple of sixteen zero words, no tables' blocks, so the
+sides are the framework's blocks alone (three pushes, three pulls, no counts). -/
+def Lb : LeanVM.Protocol.Verifier.Layout :=
+  { logMemory := 0, logBytecode := 0, bytecode := List.replicate 16 0, push := [], pull := [], count := [],
+    placements := [], stackLog := 0, stackLanes := 0, tableLogHeights := [] }
+
+/-- The push side's block `i`, the pull side's. -/
+def pushB (i : Nat) : Block := (sidesOf Lb).1.getD i default
+def pullB (i : Nat) : Block := (sidesOf Lb).2.1.getD i default
+
+/-- A `Coord`'s 32 bytes (not a `Sum`): the variant's index, its fields, padding. -/
+def coordBytes : Coord → List UInt8
+  | .const v => w 0 ++ v.toBytes ++ z 16
+  | .col i => w 1 ++ w i ++ z 16
+  | .scaled i k => w 2 ++ w i ++ k.toBytes ++ z 8
+  | .prod i j k => w 3 ++ w i ++ w j ++ k.toBytes
+  | .index => w 4 ++ z 24
+  | .publicCol s => w 5 ++ w s ++ z 16
+  | .sum _ => z 32
+
+/-- A `Coord` that is not a `Sum`, its words below `2^64`. -/
+def coordOk : Coord → Bool
+  | .const _ => true
+  | .col i => decide (i < 2 ^ 64)
+  | .scaled i _ => decide (i < 2 ^ 64)
+  | .prod i j _ => decide (i < 2 ^ 64 ∧ j < 2 ^ 64)
+  | .index => true
+  | .publicCol s => decide (s < 2 ^ 64)
+  | .sum _ => false
+
+/-- A `Block`'s 40 bytes: its `coords` (capacity the length) at `ptr`, `kappa`, `rows`. -/
+def blkBytes (ptr : BitVec 64) (b : Block) : List UInt8 :=
+  hdr b.coords.length ptr b.coords.length ++ w b.kappa ++ w b.rows
+
+/-- Where the arguments are: the result, the push and pull blocks, the blocks' coordinates (side `s`, block `i`),
+the columns' words, their slice, the bytecode, the owners and their buffers, the spans. -/
+abbrev rspB : BitVec 64 := 0x720000
+abbrev resB : BitVec 64 := 0x200000
+abbrev pushA : BitVec 64 := 0x210000
+abbrev pullA : BitVec 64 := 0x211000
+def cbA (s i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x220000 + 0x3000 * s + 0x1000 * i)
+def colBufsB : List (BitVec 64) := [0x240000, 0x240008, 0x240010, 0x240018, 0x240020]
+abbrev colsSl : BitVec 64 := 0x241000
+abbrev bcA : BitVec 64 := 0x242000
+abbrev ownA : BitVec 64 := 0x243000
+def ownBuf (s : Nat) : BitVec 64 := BitVec.ofNat 64 (0x244000 + 0x100 * s)
+abbrev spanA : BitVec 64 := 0x245000
+
+/-- The five columns' slice: each an empty column. -/
+def colsSlBytes : List UInt8 := colBufsB.flatMap fun c ↦ w c.toNat ++ w 0
+
+/-- The owners: the push's and the pull's three `none`s, the counts' none. -/
+def ownBytes : List UInt8 := hdr 3 (ownBuf 0) 3 ++ hdr 3 (ownBuf 1) 3 ++ hdr 0 8 0
+
+/-- The spans. -/
+def spanBytes : List UInt8 := tableSpans.flatMap fun p ↦ w p.1 ++ w p.2
+
+/-- The stack: the return address, the count blocks' length, the columns' slice and count, the bytecode and its
+length, the owners, the spans, the `ProverState`. -/
+def stackB : List UInt8 :=
+  w 0 ++ w 0 ++ w colsSl.toNat ++ w 5 ++ w bcA.toNat ++ w 16 ++ w ownA.toNat ++ w spanA.toNat ++ w psA.toNat
+
+/-- The bytes the inputs occupy, and what they hold. -/
+def inEnts : List Ent := [
+  (pushA, 40, blkBytes (cbA 0 0) (pushB 0)), (off pushA 40, 40, blkBytes (cbA 0 1) (pushB 1)),
+  (off pushA 80, 40, blkBytes (cbA 0 2) (pushB 2)),
+  (pullA, 40, blkBytes (cbA 1 0) (pullB 0)), (off pullA 40, 40, blkBytes (cbA 1 1) (pullB 1)),
+  (off pullA 80, 40, blkBytes (cbA 1 2) (pullB 2)),
+  (cbA 0 0, 96, (pushB 0).coords.flatMap coordBytes), (cbA 0 1, 192, (pushB 1).coords.flatMap coordBytes),
+  (cbA 0 2, 512, (pushB 2).coords.flatMap coordBytes),
+  (cbA 1 0, 96, (pullB 0).coords.flatMap coordBytes), (cbA 1 1, 192, (pullB 1).coords.flatMap coordBytes),
+  (cbA 1 2, 512, (pullB 2).coords.flatMap coordBytes),
+  (colsSl, 80, colsSlBytes), (bcA, 128, Lb.bytecode.flatMap K.toBytes),
+  (ownA, 72, ownBytes), (ownBuf 0, 72, z 72), (ownBuf 1, 72, z 72), (spanA, 96, spanBytes)]
+
+/-- The constants `prove_balance` reads beyond `prove_products_with`'s, `table_sumcheck::prove`'s: at their labels
+(`labelTab`), each aligned as `tableAlign` asks. -/
+def balConsts : List Ent := [
+  (0x84000, 8, wordsLE [2 ^ 63]), (0x84010, 16, wordsLE [2 ^ 63, 2 ^ 63]), (0x84020, 8, wordsLE [63]),
+  (0x84028, 8, wordsLE [1]), (0x84030, 16, wordsLE [0, 1]), (0x84040, 16, reduceNibbles),
+  (0x84050, 4, [1, 0, 0, 0]), (0x84060, 16, reduceNibbles64), (0x84080, 32, reduceNibbles ++ reduceNibbles),
+  (0x840A0, 16, reduceNibbles), (0x840B0, 16, reduceNibbles), (0x840C0, 16, reduceNibbles),
+  (0x840D0, 16, reduceNibbles), (0x840E0, 16, reduceNibbles), (0x840F0, 16, reduceNibbles),
+  (0x84100, 4, [1, 0, 0, 0]), (0x84120, 32, wordsLE [0, 1, 2, 3]), (0x84140, 8, wordsLE [4]),
+  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16])]
+
+/-- `prove_balance`'s stack and result. -/
+def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 
 /-! ## The memory -/
 
@@ -158,7 +268,22 @@ def entsE : List Ent := [
   (tbA 4, 24, es oneRow.coeffs), (off (tbA 4) 0x200, 16, w (off (tbA 4) 0x300).toNat ++ w 1),
   (off (tbA 4) 0x300, 8, ks 1),
   (tbA 5, 24, es oneRow.coeffs), (off (tbA 5) 0x200, 16, w (off (tbA 5) 0x300).toNat ++ w 1),
-  (off (tbA 5) 0x300, 8, ks 1)]
+  (off (tbA 5) 0x300, 8, ks 1),
+  -- The callees' constants: 85 on.
+  (0x83000, 32, reduceNibbles ++ reduceNibbles), (0x83040, 32, reduceNibbles ++ reduceNibbles),
+  (0x83080, 32, reduceNibbles ++ reduceNibbles), (0x830C0, 32, reduceNibbles ++ reduceNibbles),
+  (0x83100, 32, wordsLE [0, 1, 0, 0]), (0x83140, 32, wordsLE [0, 0, 1, 0]), (0x83180, 32, wordsLE [1, 0, 0, 1]),
+  (0x831C0, 32, reduceNibbles ++ reduceNibbles), (0x83200, 8, wordsLE [1]),
+  (0x83240, 32, reduceNibbles ++ reduceNibbles), (0x83280, 32, reduceNibbles ++ reduceNibbles),
+  (0x832C0, 32, reduceNibbles ++ reduceNibbles), (0x83300, 32, reduceNibbles ++ reduceNibbles),
+  (0x83340, 16, reduceNibbles), (0x83380, 32, reduceNibbles ++ reduceNibbles),
+  (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
+  (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
+  (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
+  -- The runtime's GOT slot.
+  (0x91000, 8, w 0x90000)] ++
+  -- `prove_balance`'s constants, stack, result, inputs.
+  (balConsts ++ balStack ++ inEnts)
 
 theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -261,8 +386,30 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
 /-- The runtime: it owns nothing; the trees' buffers are live. -/
 def σE : RtState := ⟨fun _ ↦ False, (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
 
-theorem rtPreE (m : MachineData) (h : StackOk m 0) : RtPre rt 0 σE m :=
-  ⟨h, trivial, ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide⟩, fun _ _ h ↦ h⟩
+/-- A region's bytes are mapped. -/
+theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.1)) : Mapped dmE b.1 b.2 := by
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
+  exact mapped_of (holdE i hi) _ (entsE_len _ he).ge
+
+/-- Region `e` of the memory holds its bytes. -/
+theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
+  rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
+
+theorem gotSlotsE : GotSlots σE dmE := by
+  have h := holdM' (0x91000, 8, w 0x90000) (by decide +kernel)
+  exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
+    ⟨mapped_of h 8 (by decide +kernel), (wordOf_base h 8 (by decide +kernel)).trans (by decide +kernel)⟩
+    (by decide) (fun _ h ↦ h) (by decide +kernel)
+
+theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
+    RtPre rt 0 σE m :=
+  ⟨h, trivial,
+    ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
+      ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
+        (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 by decide) b hb⟩⟩,
+    fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
     (hd : m.dmem = dmE) (hl : 8 ≤ entsE[i].2.2.length) (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64) : StackOk m 0 := by
@@ -271,15 +418,17 @@ theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf
   exact mapped_of (holdE i hi) 8 hl
 
 theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r ∈ rs, OffStackD m 0 r.1 r.2)
-    (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat) :
+    (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
+    (h3 : ∀ r ∈ rs, 0x91008 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
-  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h⟩, h2⟩
+  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
+    (h3 r hr)⟩, h2⟩
 
 /-- The scratch: its cell at `sc`, its lines empty. -/
 theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
   intro i hi
   obtain rfl : i = 0 := by omega
-  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij⟩
+  refine ⟨?_, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
   rw [show scratchCell (scr.tbs 0) scr.off = sc by decide]
   exact ⟨⟨mapped_of (holdE 10 (by decide)) 8 (by decide), (word0E 10 (by decide) 8 (by decide)).trans (by decide)⟩,
     ⟨mapped_of (holdE 11 (by decide)) 8 (by decide), (word0E 11 (by decide) 8 (by decide)).trans (by decide)⟩,
@@ -414,11 +563,11 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
 theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
-  refine ⟨rfl, rtPreE _ (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
+  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -471,12 +620,12 @@ theorem tallAt : TableInputAt dmE (off inA (tableInputBytes * 0)) (tbufs 0) tall
 /-- **`table_sumcheck::prove`'s precondition holds**, on the six tables at a point of four coordinates and one
 thread. -/
 theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
-  refine ⟨rfl, rtPreE _ (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
+  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
     ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt
   · exact oneRowAt 1 (by decide) (holdE 60 (by decide)) (holdE 70 (by decide))
@@ -500,6 +649,235 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
       (usizeAt_slice (holdE 83 (by decide)) 8 1 (by decide) (by decide) (by decide)) (holdE 84 (by decide))
       (by decide)
 
-end ProverAsm.Witness.BusEntry
+/-! ## `prove_balance` -/
 
-end
+theorem length_K (v : K) : v.toBytes.length = 8 := NativeRustc.length_wordBytes _
+
+theorem length_coordBytes (c : Coord) : (coordBytes c).length = 32 := by
+  cases c <;> simp [coordBytes, length_w, length_K]
+
+/-- A `Coord` other than a `Sum`, its 32 bytes held, is in memory. -/
+theorem coordAt_of {d : DataMem} {a : BitVec 64} {c : Coord} (hc : coordOk c = true)
+    (h : HoldsAt d a (coordBytes c)) : CoordAt d a c := by
+  cases c with
+  | const v =>
+    obtain ⟨h12, -⟩ := holdsAt_append (show HoldsAt d a (w 0 ++ v.toBytes ++ z 16) from h)
+    obtain ⟨h1, h2⟩ := holdsAt_append h12
+    simp only [length_w] at h2
+    simp only [CoordAt]
+    exact ⟨⟨by decide, h1⟩, h2⟩
+  | col i =>
+    simp only [coordOk, decide_eq_true_eq] at hc
+    obtain ⟨h12, -⟩ := holdsAt_append (show HoldsAt d a (w 1 ++ w i ++ z 16) from h)
+    obtain ⟨h1, h2⟩ := holdsAt_append h12
+    simp only [length_w] at h2
+    simp only [CoordAt]
+    exact ⟨⟨by decide, h1⟩, ⟨hc, h2⟩⟩
+  | scaled i k =>
+    simp only [coordOk, decide_eq_true_eq] at hc
+    obtain ⟨h123, -⟩ := holdsAt_append (show HoldsAt d a (w 2 ++ w i ++ k.toBytes ++ z 8) from h)
+    obtain ⟨h12, h3⟩ := holdsAt_append h123
+    obtain ⟨h1, h2⟩ := holdsAt_append h12
+    simp only [length_w, List.length_append, Nat.reduceAdd] at h2 h3
+    simp only [CoordAt]
+    exact ⟨⟨by decide, h1⟩, ⟨hc, h2⟩, h3⟩
+  | prod i j k =>
+    simp only [coordOk, decide_eq_true_eq] at hc
+    obtain ⟨h123, h4⟩ := holdsAt_append (show HoldsAt d a (w 3 ++ w i ++ w j ++ k.toBytes) from h)
+    obtain ⟨h12, h3⟩ := holdsAt_append h123
+    obtain ⟨h1, h2⟩ := holdsAt_append h12
+    simp only [length_w, List.length_append, Nat.reduceAdd] at h2 h3 h4
+    simp only [CoordAt]
+    exact ⟨⟨by decide, h1⟩, ⟨hc.1, h2⟩, ⟨hc.2, h3⟩, h4⟩
+  | index =>
+    obtain ⟨h1, -⟩ := holdsAt_append (show HoldsAt d a (w 4 ++ z 24) from h)
+    simp only [CoordAt]
+    exact ⟨by decide, h1⟩
+  | publicCol s =>
+    simp only [coordOk, decide_eq_true_eq] at hc
+    obtain ⟨h12, -⟩ := holdsAt_append (show HoldsAt d a (w 5 ++ w s ++ z 16) from h)
+    obtain ⟨h1, h2⟩ := holdsAt_append h12
+    simp only [length_w] at h2
+    simp only [CoordAt]
+    exact ⟨⟨by decide, h1⟩, hc, h2⟩
+  | sum cs => simp [coordOk] at hc
+
+/-- The `Coord`s, their bytes held end to end, are in memory. -/
+theorem coordsAt_of {d : DataMem} : ∀ (cs : List Coord) {p : BitVec 64}, (∀ c ∈ cs, coordOk c = true) →
+    HoldsAt d p (cs.flatMap coordBytes) → CoordsAt d p cs
+  | [], _, _, _ => by simp only [CoordsAt]
+  | c :: cs, p, hs, h => by
+    rw [List.flatMap_cons] at h
+    obtain ⟨h1, h2⟩ := holdsAt_append h
+    rw [length_coordBytes] at h2
+    simp only [CoordsAt]
+    exact ⟨coordAt_of (hs c List.mem_cons_self) h1,
+      coordsAt_of cs (fun c hc ↦ hs c (List.mem_cons_of_mem _ hc)) h2⟩
+
+/-- A `Block`'s 40 bytes, its coordinates in memory, are the `Block`. -/
+theorem blockAt_of {d : DataMem} {a ptr : BitVec 64} {b : Block} (h : HoldsAt d a (blkBytes ptr b))
+    (hok : HdrOk b.coords.length ptr b.coords.length) (hc : CoordsAt d ptr b.coords) (hk : b.kappa < 2 ^ 64)
+    (hr : b.rows < 2 ^ 64) : BlockAt d a b := by
+  obtain ⟨h12, g3⟩ := holdsAt_append h
+  obtain ⟨g1, g2⟩ := holdsAt_append h12
+  simp only [List.length_append, length_hdr, length_w, Nat.reduceAdd] at g2 g3
+  exact ⟨⟨ptr, (vecAt_of g1 hok).1, hc⟩, ⟨hk, g2⟩, ⟨hr, g3⟩⟩
+
+theorem holdM (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := holdM' e he
+
+theorem holdIn (i : Nat) (h : i < inEnts.length) : HoldsAt dmE inEnts[i].1 inEnts[i].2.2 :=
+  holdM _ (List.mem_append_right _ (List.mem_append_right _ (List.getElem_mem h)))
+
+theorem holdStack : HoldsAt dmE rspB stackB :=
+  holdM (rspB, 72, stackB) (List.mem_append_right _ (List.mem_append_left _ (by simp [balStack])))
+
+theorem holdRes : HoldsAt dmE resB (z 120) :=
+  holdM (resB, 120, z 120) (List.mem_append_right _ (List.mem_append_left _ (by simp [balStack])))
+
+/-! ### The entry state -/
+
+/-- `prove_balance`'s arguments: the layout `Lb`, five empty columns, the inputs the regions `inEnts`, the
+transcript. -/
+def aB : BalanceArgs :=
+  ⟨Lb, List.replicate 5 [], colBufsB, fun p ↦ InRegions (inEnts.map fun e ↦ (e.1, e.2.1)) p, psE⟩
+
+def sB : MachineData :=
+  { regs := { rsp := UInt64.ofBitVec rspB, rdi := UInt64.ofBitVec resB, rsi := UInt64.ofBitVec pushA,
+              rdx := 3, rcx := UInt64.ofBitVec pullA, r8 := 3, r9 := 0 },
+    dmem := dmE }
+
+/-- The stack word `k`. -/
+theorem stackArgB (k : Nat) (hk : k < 9) :
+    stackArg sB k = ((List.range 8).map fun i ↦ (stackB.getD (8 * k + i) 0).toNat * 256 ^ i).sum :=
+  wordOf_at holdStack (8 * k) 8 (by have : stackB.length = 72 := by decide +kernel
+                                    omega)
+
+theorem stackArg1 : stackArg sB 1 = 0 := by rw [stackArgB 1 (by decide)]; decide +kernel
+theorem stackArg2 : stackArg sB 2 = 0x241000 := by rw [stackArgB 2 (by decide)]; decide +kernel
+theorem stackArg3 : stackArg sB 3 = 5 := by rw [stackArgB 3 (by decide)]; decide +kernel
+theorem stackArg4 : stackArg sB 4 = 0x242000 := by rw [stackArgB 4 (by decide)]; decide +kernel
+theorem stackArg5 : stackArg sB 5 = 16 := by rw [stackArgB 5 (by decide)]; decide +kernel
+theorem stackArg6 : stackArg sB 6 = 0x243000 := by rw [stackArgB 6 (by decide)]; decide +kernel
+theorem stackArg7 : stackArg sB 7 = 0x245000 := by rw [stackArgB 7 (by decide)]; decide +kernel
+theorem stackArg8 : stackArg sB 8 = 0x120000 := by rw [stackArgB 8 (by decide)]; decide +kernel
+
+section inputs
+
+variable {d : DataMem} (hI : ∀ i (h : i < inEnts.length), HoldsAt d inEnts[i].1 inEnts[i].2.2)
+include hI
+
+theorem pushBlocksAt : BlocksAt d pushA (sidesOf Lb).1 := by
+  intro i hi
+  have : i < 3 := hi
+  obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+  · exact blockAt_of (b := pushB 0) (hI 0 (by decide)) (by decide)
+      (coordsAt_of _ (by decide) (hI 6 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pushB 1) (hI 1 (by decide)) (by decide)
+      (coordsAt_of _ (by decide) (hI 7 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pushB 2) (hI 2 (by decide)) (by decide)
+      (coordsAt_of _ (by decide) (hI 8 (by decide))) (by decide) (by decide)
+
+theorem pullBlocksAt : BlocksAt d pullA (sidesOf Lb).2.1 := by
+  intro i hi
+  have : i < 3 := hi
+  obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+  · exact blockAt_of (b := pullB 0) (hI 3 (by decide)) (by decide)
+      (coordsAt_of _ (by decide) (hI 9 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pullB 1) (hI 4 (by decide)) (by decide)
+      (coordsAt_of _ (by decide) (hI 10 (by decide))) (by decide) (by decide)
+  · exact blockAt_of (b := pullB 2) (hI 5 (by decide)) (by decide)
+      (coordsAt_of _ (by decide) (hI 11 (by decide))) (by decide) (by decide)
+
+theorem colsAtB : ColsAt d colsSl colBufsB (List.replicate 5 []) := by
+  refine ⟨noWrap_of (by decide), by decide, fun i hi ↦ ?_⟩
+  have : i < 5 := by simpa using hi
+  obtain rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
+  all_goals first
+    | exact ⟨usizeAt_slice (hI 12 (by decide)) _ _ (by decide +kernel) (by decide +kernel) (by decide),
+        usizeAt_slice (hI 12 (by decide)) _ 0 (by decide +kernel) (by decide +kernel) (by decide),
+        by decide +revert, by decide +revert, noWrap_of (by decide +revert), fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
+
+theorem ownersAtB : OwnersAt d ownA (ownersOfLayout Lb) := by
+  have ho := hI 14 (by decide)
+  obtain ⟨h01, h2⟩ := holdsAt_append ho
+  obtain ⟨h0, h1⟩ := holdsAt_append h01
+  simp only [length_hdr, List.length_append, Nat.reduceAdd] at h1 h2
+  refine ⟨by decide, fun s hs ↦ ?_⟩
+  have : s < 3 := hs
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · refine ⟨ownBuf 0, (vecAt_of h0 (by decide)).1, fun b hb ↦ ?_⟩
+    have : b < 3 := hb
+    obtain rfl | rfl | rfl : b = 0 ∨ b = 1 ∨ b = 2 := by omega
+    all_goals exact usizeAt_slice (hI 15 (by decide)) _ 0 (by decide +kernel) (by decide +kernel) (by decide)
+  · refine ⟨ownBuf 1, (vecAt_of h1 (by decide)).1, fun b hb ↦ ?_⟩
+    have : b < 3 := hb
+    obtain rfl | rfl | rfl : b = 0 ∨ b = 1 ∨ b = 2 := by omega
+    all_goals exact usizeAt_slice (hI 16 (by decide)) _ 0 (by decide +kernel) (by decide +kernel) (by decide)
+  · exact ⟨8, (vecAt_of h2 (by decide)).1, fun b hb ↦ absurd hb (Nat.not_lt_zero _)⟩
+
+theorem spansAtB : PairsAt d spanA tableSpans := by
+  intro i hi
+  have : i < 6 := hi
+  obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
+  all_goals exact ⟨usizeAt_slice (hI 17 (by decide)) _ _ (by decide +kernel +revert) (by decide +kernel +revert) (by decide +kernel +revert),
+    usizeAt_slice (hI 17 (by decide)) _ _ (by decide +kernel +revert) (by decide +kernel +revert) (by decide +kernel +revert)⟩
+
+/-- **The inputs in memory**, from the bytes of the regions `inEnts` alone. -/
+theorem inputsAt_of : aB.InputsAt sB d := by
+  unfold BalanceArgs.InputsAt
+  refine ⟨pushBlocksAt hI, by decide, pullBlocksAt hI, by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [stackArg1]; rfl
+  · rw [stackArg2]; exact colsAtB hI
+  · rw [stackArg3]; rfl
+  · rw [stackArg4]; exact ⟨noWrap_of (by decide), hI 13 (by decide)⟩
+  · rw [stackArg5]; decide +kernel
+  · rw [stackArg6]; exact ownersAtB hI
+  · rw [stackArg7]; exact spansAtB hI
+
+end inputs
+
+theorem stackOkB : StackOk sB 0 := by
+  refine ⟨Nat.zero_le _, by decide, ?_⟩
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
+  exact mapped_of holdStack 8 (by decide +kernel)
+
+/-- **`prove_balance`'s precondition holds**, on the layout `Lb` (a memory of one row, a bytecode of one tuple,
+no tables), five empty columns, and one thread. -/
+theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
+  have hps : BitVec.ofNat 64 (stackArg sB 8) = psA := by rw [stackArg8]; rfl
+  have hrdi : reg sB .rdi = resB := rfl
+  unfold BalancePre
+  dsimp only
+  rw [hps, hrdi]
+  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
+    mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by decide, ?_, by decide,
+    psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
+    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
+    rodataSafeE _ (by decide), ?_⟩
+  · intro d hd
+    refine inputsAt_of fun i h ↦ fun j hj ↦ ?_
+    have hn := layOkE.1 (inEnts[i].1, inEnts[i].2.1) (List.mem_map.mpr ⟨_,
+      List.mem_append_right _ (List.mem_append_right _ (List.getElem_mem h)), rfl⟩)
+    have hr : InRegions (inEnts.map fun e ↦ (e.1, e.2.1)) (inEnts[i].1 + BitVec.ofNat 64 j) := by
+      refine ⟨(inEnts[i].1, inEnts[i].2.1), List.mem_map.mpr ⟨_, List.getElem_mem h, rfl⟩, ?_⟩
+      have hl := entsE_len inEnts[i] (List.mem_append_right _ (List.mem_append_right _ (List.getElem_mem h)))
+      have e : inEnts[i].1 + BitVec.ofNat 64 j - inEnts[i].1 = BitVec.ofNat 64 j := by bv_omega
+      simp only [InRange, e, BitVec.toNat_ofNat]
+      rw [Nat.mod_eq_of_lt (by omega)]
+      omega
+    rw [hd _ hr]
+    exact holdIn i h j hj
+  · intro i hi
+    simp only [aB, Lb, List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    split <;> rfl
+  · intro q ⟨r, hr, hq⟩
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hr
+    have hm : e ∈ entsE := List.mem_append_right _ (List.mem_append_right _ he)
+    refine ⟨regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩, fun h ↦ h, ?_, ?_, ?_⟩
+    · exact regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩
+    · simp [scratch, InRange]
+    · exact mapped_inRange (mapped_of (holdM e hm) e.2.1 (entsE_len e hm).ge) hq
+
+end ProverAsm.Witness.BusEntry
