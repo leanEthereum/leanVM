@@ -227,23 +227,6 @@ theorem commit_match1 {S' : Nat} {m : MachineData} {F cp gp R D W v8 v16 v24 : B
     rw [Nat.zero_add, h.got.byte (List.mem_singleton_self _) hi]
     rfl
 
-omit [Kraken.Labels] in
-theorem wC1_lim : writesWithin wC1.S0 [(0, 0, 8), (0, 88, 96), (0, 616, 688)] = true := by
-  decide +kernel
-
-omit [Kraken.Labels] in
-theorem wC1_w88 : ∀ i < 8, findWrite 0 (88 + i) wC1.S0.mem = some (.load 1 0 8, i) := by
-  decide +kernel
-omit [Kraken.Labels] in
-theorem wC1_w680 : ∀ i < 8, findWrite 0 (680 + i) wC1.S0.mem = some (.var 30, i) := by
-  decide +kernel
-omit [Kraken.Labels] in
-theorem wC1_w648 : ∀ i < 8, findWrite 0 (648 + i) wC1.S0.mem = some (dS, i) := by
-  decide +kernel
-omit [Kraken.Labels] in
-theorem wC1_w616 : ∀ i < 8, findWrite 0 (616 + i) wC1.S0.mem = some (tS, i) := by
-  decide +kernel
-
 /-- **The destination**, as the first walk forms it. -/
 theorem eval_dS1 {S' : Nat} {m : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
     {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (ret : BitVec 64) :

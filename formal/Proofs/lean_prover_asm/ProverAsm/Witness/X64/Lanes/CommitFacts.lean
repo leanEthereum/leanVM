@@ -19,33 +19,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closur
 
 @[expose] public section
 
-/-- `-64`, the mask of a 64-byte alignment. -/
-def M64 : Nat := 18446744073709551552
-
-def gS' : Sym := .bin .shl .W64 (.load 2 0 8) (.lit 12)
-def rowS : Sym :=
-  .bin .add .W64 (.load 1 0 8) (.bin .mul .W64 (.bin .mul .W64 (.load 1 8 8) (.load 0 80 8)) (.lit 8))
-def baseS : Sym := .bin .add .W64 gS' rowS
-def wS9 : Sym := .bin .shl .W64 (.var 18) (.lit 9)
-/-- The destination. -/
-def dS : Sym := .bin .add .W64 baseS wS9
-/-- Its distance to the next 64-byte boundary. -/
-def hS : Sym := .bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.lit 63) (.bin .add .W64 wS9 baseS)) (.lit M64)) dS
-def tS : Sym := .bin .sub .W64 (.lit 512) hS
-/-- The loop's bound. -/
-def bS : Sym := .bin .and .W32 tS (.lit M64)
-
-/-- The aligned destination, as `wC2` computes it. -/
-def aS : Sym :=
-  .bin .and .W64 (.bin .add .W64 (.bin .mul .W64 (.load 0 24 8) (.var 51))
-    (.bin .add .W64 (.var 62) (.bin .add .W64 (.load 0 88 8) (.load 0 32 8)))) (.lit M64)
-/-- The source of the aligned chunks. -/
-def svS : Sym :=
-  .bin .add .W64 (.load 0 680 8) (.bin .sub .W64 (.bin .sub .W64
-    (.bin .add .W64 aS (.bin .mul .W64 (.var 51) (.load 0 16 8))) (.load 0 88 8)) (.var 62))
-
-def orS : Sym := .bin .or .W64 (.var 61) (.var 60)
-
 /-- The distance of `d` to the next multiple of 64. -/
 def hOf (d : Nat) : Nat := (64 - d % 64) % 64
 
@@ -53,28 +26,6 @@ def hOf (d : Nat) : Nat := (64 - d % 64) % 64
 def bOf (h : Nat) : Nat := (512 - h) / 64 * 64
 
 end
-
-public theorem wC1_regs : wC1.S0.reg .rdi = some dS ∧ wC1.S0.reg .rsi = some (.ptr 0 104) ∧
-    wC1.S0.reg .rdx = some hS ∧ wC1.S0.reg .rbx = some hS ∧ wC1.S0.reg .r12 = some bS ∧
-    wC1.S0.reg .r13 = some gS' ∧ wC1.S0.reg .r15 = some (.load 1 8 8) ∧
-    wC1.S0.reg .rsp = some (.ptr 0 0) ∧ wC1.S0.reg .rbp = some (.reg .rbp) ∧
-    wC1.S0.reg .r14 = some (.reg .r14) := by decide +kernel
-
-public theorem wC1_mem : wC1.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 648, 8, dS⟩, ⟨0, 616, 8, tS⟩,
-    ⟨0, 680, 8, .var 30⟩, ⟨0, 88, 8, .load 1 0 8⟩] := by decide +kernel
-
-public theorem wC2_regs : wC2.S0.reg .rax = some aS ∧ wC2.S0.reg .r15 = some svS ∧
-    wC2.S0.reg .rcx = some (.lit 0) ∧ wC2.S0.reg .r12 = some (.var 61) ∧
-    wC2.S0.reg .rbx = some (.var 60) ∧ wC2.S0.reg .r13 = some (.load 0 680 8) ∧
-    wC2.S0.reg .rsp = some (.ptr 0 8) ∧ wC2.S0.reg .rbp = some (.reg .rbp) ∧
-    wC2.S0.reg .r14 = some (.reg .r14) ∧ wC2.S0.mem = [] := by decide +kernel
-
-public theorem wC3_regs : wC3.S0.reg .rdi = some (.bin .add .W64 orS (.load 0 648 8)) ∧
-    wC3.S0.reg .rsi = some (.bin .add .W64 (.lit 96) (.bin .add .W64 (.ptr 0 8) orS)) ∧
-    wC3.S0.reg .rdx = some (.bin .and .W32 (.load 0 616 8) (.lit 63)) ∧
-    wC3.S0.reg .rsp = some (.ptr 0 0) ∧ wC3.S0.reg .r13 = some (.reg .r13) ∧
-    wC3.S0.reg .rbp = some (.reg .rbp) ∧ wC3.S0.reg .r14 = some (.reg .r14) ∧
-    wC3.S0.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 
 public section
 

@@ -28,15 +28,6 @@ theorem wCL_leaves : ∃ c, run code (jumpTable code) [loopAt, loopOut] loopAt c
     c = .cmp .ult .W64 (.bin .add .W64 (.lit 64) (.var 71)) (.var 61) := by
   exact ⟨_, wCL, rfl⟩
 
-theorem wCL_bytes : ∀ i < 64, findWrite 0 i wCL.S0.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
-  decide +kernel
-
-theorem wCL_regs : wCL.S0.reg .rcx = some (.bin .add .W64 (.lit 64) (.var 71)) ∧
-    ∀ r ∈ allRegs, r ≠ .rcx → r ≠ .rdx → wCL.S0.reg r = cLT.S.reg r := by
-  decide +kernel
-
-theorem wCL_within : writesWithin wCL.S0 [(0, 0, 64)] = true := by decide +kernel
-
 section
 variable [Kraken.Labels]
 
