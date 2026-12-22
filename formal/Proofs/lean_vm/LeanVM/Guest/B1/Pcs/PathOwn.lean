@@ -168,7 +168,7 @@ theorem ownWalk (hok : p.Ok treeHash cap flag depth height ws j) {n : ℕ}
       rw [← hok.window_node (v := v) (r := qw) (by have := hwin v hv; omega) le_rfl] at h
       rw [ite_eq_right (Nat.succ_ne_zero v), Nat.add_sub_cancel, Nat.mul_succ]
       exact h
-  exact ⟨htop, fun v hv ↦ shakeWindow_rel (pathWindow_lt_64 _ _) (length_windowSibs (hwin v hv))
+  exact ⟨htop, fun v hv ↦ shakeWindow_rel (pathWindow_lt _ _) (length_windowSibs (hwin v hv))
     (htop v hv.le) (hruns v hv)⟩
 
 end Own

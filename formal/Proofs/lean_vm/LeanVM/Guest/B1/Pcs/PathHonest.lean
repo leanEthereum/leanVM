@@ -284,7 +284,7 @@ theorem pwWin_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins re
     (hcall : C (shakeWindowNames.getD (pathWindow q v) 0)
       [if v = 0 then σ leaf else run (v - 1) * gen ^ pcsTop] [run v]) :
     BlockIn C rd σ L (pwWinT leaf wins rec c v) := by
-  have hk64 := pathWindow_lt_64 q v
+  have hk64 := pathWindow_lt q v
   have w0 := hσ.win_eq hv
   have w1 : σ (.n (pwAt c v + 1)) = word (2 ^ 63) 0 := hσ v hv 1 (by omega) (fun _ ↦ by omega)
   have w2 : σ (.n (pwAt c v + 2)) = (rcLow rd (pathWindow q v) 64).1 :=
@@ -322,7 +322,7 @@ theorem pwWin_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins re
       refine blockIn_cons.mpr ⟨stmtIn_atom rfl c5, blockIn_cons.mpr ⟨stmtIn_atom rfl ?_,
         blockIn_nil⟩⟩
       show σ (.n (pwAt c v + 6)) = σ (.n (pwRun c (v - 1))) * σ (.n (pwAt c v + 5))
-      rw [c6, c5, hσ.run_eq (show v - 1 < w by omega), pcsTopW_eq_gen]
+      rw [c6, c5, hσ.run_eq (show v - 1 < w by omega), pcsTopW_eq]
   · refine blockIn_cons.mpr ⟨stmtIn_of rfl ?_, blockIn_cons.mpr ⟨?_, blockIn_nil⟩⟩
     · have hlen : pathWindow q v < shakeWindowNames.length := by
         rw [shakeWindowNames_length]
