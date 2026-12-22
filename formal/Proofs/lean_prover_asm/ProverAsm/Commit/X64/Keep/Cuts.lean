@@ -259,15 +259,23 @@ def cP : Cut2 where
 /-- `log_inv_rate`'s low six bits, the shift count of `1 << log_inv_rate`. -/
 def rate63 : Sym := .bin .and .W32 (.var 22) (.lit 63)
 
+/-- The windows' rows over `n_rows`, `(1 << rate63) >> b` (`b` the by-halves flag, ghost 38): `2^(ρ - b)`. -/
+def heldS : Sym := .bin .shr .W64 (.bin .shl .W64 (.lit 1) rate63) (.var 38)
+
+/-- The window's word count, `n_rows · row_words · heldS` (ghosts 34, 33; `imulq`, wrapping). -/
+def wordsS : Sym := .bin .mul .W64 (.bin .mul .W64 (.var 34) (.var 33)) heldS
+
+/-- The window's bytes, `malloc`'s size: `wordsS · 8`. -/
+def bytesS : Sym := .bin .mul .W64 wordsS (.lit 8)
+
 /-- **After `malloc`** of the window's words (3497): RAX the block (ghost 42), RBX `rate63`, RBP `n_rows`,
-R13 the windows of the domain's half or whole (`(1 << rate63) >> defer`), R14 `1 << rate63`, R15 the defer flag;
-the window's word count at `104` (`112`, ghost 43). -/
+R13 the windows of the domain's half or whole (`heldS`), R14 `1 << rate63`, R15 the by-halves flag; the
+window's word count at `104` (`112`, ghost 43). -/
 def cM : Cut2 where
   i := 3497
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rax, .var 42), (.rbx, rate63), (.rbp, .var 34),
-    (.r13, .bin .shr .W64 (.bin .shl .W64 (.lit 1) rate63) (.var 38)), (.r14, .bin .shl .W64 (.lit 1) rate63),
-    (.r15, .var 38)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 42), (.rbx, rate63), (.rbp, .var 34), (.r13, heldS),
+    (.r14, .bin .shl .W64 (.lit 1) rate63), (.r15, .var 38)]
   words := fixedW ++ inW ++ setupW ++ [builderW, ⟨0, 128, 8, .var 25⟩, ⟨0, 112, 8, .var 43⟩]
   dirty := dirtyF
   labels := labsF

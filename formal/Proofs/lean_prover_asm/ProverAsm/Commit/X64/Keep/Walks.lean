@@ -225,6 +225,26 @@ theorem wD_ok : edgeOk2 (σPlit (xS (.var 45))) cD cP 5 wD.S0 [] = true ∧
     (cD.dirty ++ []).all (covered (σPr (.var 45)) [] cD cP) = true := by
   decide +kernel
 
+/-! ### The window's buffer: `cP` to `cM` -/
+
+/-- `wP`'s leaves: the panics (7211, 7851) and `handle_error` (3487) with RSP as at the start; `malloc`'s call with
+the window's bytes in RDI, RSP the callees' return slot. -/
+theorem wP_regs : wP.S0.reg .rsp = some (.ptr 0 8) ∧ wP.S1.reg .rsp = some (.ptr 0 8) ∧
+    wP.S5.reg .rsp = some (.ptr 0 8) ∧ wP.S4.reg .rdi = some bytesS ∧ wP.S4.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- `cM`'s ghost from `cP`: the window's word count (43). -/
+def σM : List (Nat × Sym) := [(43, wordsS)]
+
+/-- The writes of `wP`'s path to `malloc`: the callees' return slot, the word count at `104` (`+ 8`). -/
+def limP : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 112, 120)]
+
+/-- **`malloc`'s call to `cM`**: RAX the block (ghost 42), `malloc` writing nothing of the frame; `cP`'s and the
+walk's ranges in `cM`'s dirty ones. -/
+theorem wP_ok : callOk2 σM [(.rax, 42)] [] cP cM 5 wP.S4 limP [] [] = true ∧
+    (cP.dirty ++ limP ++ []).all (covered σM [42] cP cM) = true ∧ writesWithin wP.S4 limP = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Keep

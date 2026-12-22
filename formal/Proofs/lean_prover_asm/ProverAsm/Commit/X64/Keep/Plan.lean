@@ -54,12 +54,14 @@ def PD (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt σ0 T sc lanes m0 g d ∧ g 45 = BitVec.ofNat 64 (planParLog T (codeLogOf m0))
 
-/-- **The facts at `cP`**: `PQ`'s, RBP `2^61 - 1` (44), and the by-halves flag (38) `0`, or `1` when the plan
-rebuilds from the lanes. -/
+/-- The by-halves flag (ghost 38): `0`, or `1` when the plan rebuilds from the lanes. -/
+abbrev FlagOk (T : Nat) (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
+  g 38 = 0#64 ∨ g 38 = 1#64 ∧ RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)
+
+/-- **The facts at `cP`**: `PQ`'s, RBP `2^61 - 1` (44), and the by-halves flag (38). -/
 def PP (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PQ rt σ0 T sc lanes m0 g d ∧ g 44 = BitVec.ofNat 64 2305843009213693951 ∧
-    (g 38 = 0#64 ∨ g 38 = 1#64 ∧ RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0))
+  PQ rt σ0 T sc lanes m0 g d ∧ g 44 = BitVec.ofNat 64 2305843009213693951 ∧ FlagOk T m0 g
 
 theorem PQ.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PQ rt σ0 T sc lanes m0 g d) (he : ∀ j, j < 35 → g' j = g j) :
