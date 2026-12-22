@@ -406,7 +406,7 @@ theorem scratchAt0 : Runtime.ScratchAt dm (scratchCell tbW 0x30C00) line0 :=
 theorem tlsScratch : TlsScratch σ0 1 scW.tbs scW.off scW.lines dm := by
   intro i hi
   obtain rfl : i = 0 := by omega
-  exact ⟨scratchAt0, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij⟩
+  exact ⟨scratchAt0, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
 
 theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
   have hw : ∀ i (hi : i < groups[0].length) n (hn : n ≤ groups[0][i].2.2.length), Mapped dm groups[0][i].1 n :=
