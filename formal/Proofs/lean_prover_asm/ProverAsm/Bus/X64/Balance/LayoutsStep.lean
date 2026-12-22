@@ -89,7 +89,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 /-- **The side's ghosts**: its slice the entry's, its length the side's block count. -/
 theorem side_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
     (hargs : ArgsG g m0) {l : Nat} (hl : l < 3) :
     g (sG l) = sideP m0 l ∧ (g (lG l)).toNat = (sideBs a l).length := by
   have hin := pre_inputs h (d := m0.dmem) fun _ _ => rfl
@@ -105,7 +105,7 @@ theorem side_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
 /-- **A cut's regions at a call**, the start's: none of the runtime's at `σ`, none on the callee's stack. -/
 theorem regs_off (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
     (hrs : A.rs = rsF) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d)
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
@@ -145,7 +145,7 @@ result dirty) with `PLy l`: to `cL l` with `PLy (l + 1)`, or `layout` stops. -/
 theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     (hSr : Sr + fsz ≤ S) {l n : Nat} (hl : l < 3) {A : Cut2} (hrs : A.rs = rsF) (hlab : A.labels = labsF)
     (hdirty : A.dirty = dirtyF) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) A (PLy rt σ0 m0 a n l) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (PLy rt σ0 m0 a n l) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call leafLayoutLabel (76 + 4 * l)))
     (hrdiS : Sy.reg .rdi = some (.ptr 0 ((1304 + 32 * l : Nat) : Int)))
@@ -155,7 +155,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
     (hcov : (A.dirty ++ limE ++ climL l).all (covered [] (exOf [] (resL l)) A (cL l)) = true)
     (hw : writesWithin Sy limE = true) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cL l) (PLy rt σ0 m0 a n (l + 1)) g' st') ∨
+      (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cL l) (PLy rt σ0 m0 a n (l + 1)) g' st') ∨
         AtStop st') st1 := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h
@@ -316,10 +316,10 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T poo
 in the frame, or a stop. -/
 theorem layouts_step (hp : Placed code k) (hlay : LeafLayoutSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g' st') st := by
-  have hA0 : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c75 (PLy rt σ0 m0 a n 0) g st :=
+      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g' st') st := by
+  have hA0 : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c75 (PLy rt σ0 m0 a n 0) g st :=
     { hA with p := ply_of_p75 hA.p }
   refine At2.walk hp hA0 (cuts := cutsA) (jt := jumpTargets) w75 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.bind (layout_call hlay h hS hSr (l := 0) (by decide) (A := c75) rfl rfl rfl hA0 hm hpc w_args.1 w_args.2.1

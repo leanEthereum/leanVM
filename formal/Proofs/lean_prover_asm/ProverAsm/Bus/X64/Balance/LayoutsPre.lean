@@ -331,7 +331,7 @@ frame, the result or a born region: none of the runtime's, the scratches', the p
 stack arguments and the result. -/
 theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n))
@@ -354,8 +354,12 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hsc : ¬InRegions (sc.regions T) ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     fun hs => pre_scratch h _ hs ⟨_, hyL, hin⟩
   have hpool := ((pre_safe h) _ (List.mem_append_left _ hy) i hi).2
+  have hap : ∀ x ∈ preRs m0 a, ¬InRange x.1 x.2 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
+    fun x hx hq => not_inRange_of_apart (tables_apart h (List.mem_append_left _ hx) hy)
+      ((pre_regs h).1 x (List.mem_append_left _ (List.mem_append_left _ hx))).1.1 hoff.1 hin hq
   refine byte_kept h hS hA hrs hl hd (fun ⟨x, hx, hq⟩ => ?_) (hown i hi) hret
-    (not_out_of (hown i hi) hsc hpool hret hmap) hmap
+    (not_out_of (hown i hi) hsc hpool (fun ⟨x, hx, hq⟩ =>
+      hap x (List.mem_append_right _ (List.mem_cons_of_mem _ hx)) hq) hret hmap) hmap
   have hx' : x ∈ preRs m0 a ++ balanceBlocks m0 a := by
     refine List.mem_append_left _ ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -368,7 +372,7 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
 theorem leaf_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {c : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st) (h0 : c.rs[0]? = some (17, fsz + 72))
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
     st1.data.dmem.get? p = st.data.dmem.get? p :=
