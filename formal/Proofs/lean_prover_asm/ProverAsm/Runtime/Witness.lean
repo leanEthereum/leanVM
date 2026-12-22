@@ -361,7 +361,7 @@ def σH : RtState := ⟨σ0.own, [(0x4200#64, 8)]⟩
 
 /-- **A job's heap with one block**: `drain`'s state of `drainState` with the environment word
 live meets `RtAt` and `TlsScratch` with the job's heap `[(0x4200, 8)]` in place and off `drain`'s
-stack (`HeapPre`), which reads only that word (`HeapReads`). -/
+stack (`HeapPre`), which reads nothing (`HeapReads`). -/
 theorem heapState :
     RtAt trivialRuntime σH m1.dmem ∧
       TlsScratch σH 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1.dmem ∧
