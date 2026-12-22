@@ -67,13 +67,13 @@ variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
 
 /-- **The window's facts across writes** to the stack but the template, or to `IN_TASK`, with the
-ghosts but `36` and `37` kept. -/
+ghosts below `36` kept. -/
 theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP : Pl c n g d)
     (hg5 : g 5 = c.ps) (hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ q, W q → (InRange c.stk.1 c.stk.2 q ∧ ¬InRange (g 17 + BitVec.ofNat 64 424) 200 q) ∨
       q = c.it)
-    (hg : ∀ j, j ≠ 36 → j ≠ 37 → g' j = g j) : Pl c n g' d' := by
+    (hg : ∀ j, j < 36 → g' j = g j) : Pl c n g' d' := by
   obtain ⟨hfs, hdf0, htm, hpos, h34, hn, h32, h33, hno, σ', lines', hrt⟩ := hP
   have hito := it_off he
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
@@ -81,7 +81,7 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
     show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨?_, hdf.trans hdf0, ?_, ?_, ?_, hn, ?_, ?_, hno, σ', lines', ?_⟩
-  · rw [hg 5 (by decide) (by decide), hg5]
+  · rw [hg 5 (by decide), hg5]
     rw [hg5] at hfs
     refine FsAt.keep hfs hs fun i hi h => ?_
     have hi' : i < psSize := Nat.lt_of_lt_of_le hi (by decide)
@@ -91,7 +91,7 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
         (List.mem_append_right _ (List.mem_cons_self ..))), ?_⟩
       rw [← e]
       exact inRange_add _ hi'
-  · rw [hg 17 (by decide) (by decide)]
+  · rw [hg 17 (by decide)]
     have hl := length_lanesBytes (tmplOf c.sponge)
     unfold lanesSize at hl
     refine BytesAt.keep htm hs fun i hi h => ?_
@@ -103,10 +103,10 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
         rw [addr_add]; exact inRange_add _ (by omega)
       rw [hg17] at h' ⊢
       exact (frame_in he h').1
-  · rw [hg 30 (by decide) (by decide)]; exact hpos
-  · rw [hg 34 (by decide) (by decide)]; exact h34
-  · rw [hg 32 (by decide) (by decide)]; exact h32
-  · rw [hg 33 (by decide) (by decide)]; exact h33
+  · rw [hg 30 (by decide)]; exact hpos
+  · rw [hg 34 (by decide)]; exact h34
+  · rw [hg 32 (by decide)]; exact h32
+  · rw [hg 33 (by decide)]; exact h33
   · refine hrt.keep hk hs (fun q h => ?_) fun l hl i hi h => ?_
     · rcases hW q h with ⟨hst, -⟩ | rfl
       · obtain ⟨j, hj, rfl⟩ := InRange.exists hst
@@ -176,7 +176,7 @@ theorem pl_keep {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   have hb3 : (win.envAt k g st.data).regions[3]? = some (g 34, 1) := rfl
   have hnw0 : NoWrap (g 17) 680 := by rw [hg17]; unfold NoWrap; omega
   refine pl_frame he hA.p.1 (hA.fixed.regs .rdi) hg17 (hm.kept_ro hA.wf) hm.df
-    (hm.sameOutside_within hA.wf hlim) (fun q h => ?_) fun j h36 _ => hg j h36
+    (hm.sameOutside_within hA.wf hlim) (fun q h => ?_) fun j hj => hg j (by omega)
   rcases inLim_cons h with h | h
   · have h' := inLim_single (r := 0) (lo := 72) (hi := 160) hb0
       (by unfold NoWrap at hnw0 ⊢; omega) h

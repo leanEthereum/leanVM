@@ -152,7 +152,7 @@ theorem join_spec (hp : Placed code k) {n : Nat} {g : Nat → BitVec 64} {st : M
       (fun q hq => by cases hq)
       (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
         (h.elim id False.elim))) ⟨Pl.next (pl_frame he hP (hA.fixed.regs .rdi) hg17 (hm.kept_ro hA.wf)
-          hm.df hs (fun q h => .inr ?_) (g' := g) fun _ _ _ => rfl) hg' hn1 ?_ ?_
+          hm.df hs (fun q h => .inr ?_) (g' := g) fun _ _ => rfl) hg' hn1 ?_ ?_
           (hmiss (by
             have := hc.2.1
             simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, beq_iff_eq] at this
@@ -197,6 +197,81 @@ theorem join_spec (hp : Placed code k) {n : Nat} {g : Nat → BitVec 64} {st : M
       change (joinW.envAt k g st.data).load 0 88 8 = _
       rw [hl88, hf]; rfl
     | some i => exact kC i hf st' hl
+
+/-- **After the hit batch's `first_nonce`** (`afterBatch`): window `n`'s facts, its first hitting
+task `i`, that batch's first passing nonce `x`, in RDX (ghost 38), the tag `1` (ghost 37). -/
+def Pb [Kraken.Labels] (c : Call) (n i : Nat) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Pl c n g d ∧ (List.range 512).find? (winPred c n) = some i ∧
+    firstPassing (tmplOf c.sponge) (posOf c.sponge) ⟨BitVec.ofNat 64 ((512 * n + i) * 64)⟩
+      ⟨BitVec.ofNat 64 ((512 * n + i) * 64 + 64)⟩ (grindMask Whir.queryGrindingBits) = some x ∧
+    g 37 = 1#64 ∧ g 38 = x.toBitVec
+
+/-- **The join's `first_nonce`** on the window's first hitting batch: `afterBatch`, with its nonce. -/
+theorem join_call (hFN : FirstNonceSpec) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st) {i : Nat}
+    (hf : (List.range 512).find? (winPred c n) = some i) {st1 : MachineState}
+    (hl : Leaf.Holds (joinW.envAt k g st.data) k
+      ⟨[(.cmp .eq .W64 (.load 0 88 8) (.lit 18446744073709551615), false)], wJoinW.S2,
+        .call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 275⟩ st1) :
+    Eventually (step1 Host.exe)
+      (fun st2 => ∃ g' x, At2 k c.m0 672 (Out c) NoH afterBatch (Pb c n i x) g' st2) st1 := by
+  obtain ⟨hm, -, hpc⟩ := hl
+  obtain ⟨hP, hbest⟩ := hA.p
+  have h33 := hP.2.2.2.2.2.2.2.1
+  have hi := List.mem_range.mp (List.mem_of_find?_eq_some hf)
+  have hl88 : (joinW.envAt k g st.data).load 0 88 8 = BitVec.ofNat 64 i := by
+    have : (joinW.envAt k g st.data).load 0 88 8 =
+        BitVec.ofNat 64 (((List.range 512).find? (winPred c n)).getD usizeMax) := load_of_wordAt hbest
+    rwa [hf, Option.getD_some] at this
+  have hval : BinOp.apply .add .W64 (BitVec.ofNat 64 (512 * n)) (BitVec.ofNat 64 i) =
+      BinOp.apply .add .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 (512 * n)) := by
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.add_comm]
+  have hiN : (BitVec.ofNat 64 i).toNat = i := by rw [BitVec.toNat_ofNat]; omega
+  have hb0 : (joinW.envAt k g st.data).regions[0]? = some (g 17, 680) := rfl
+  have hb3 : (joinW.envAt k g st.data).regions[3]? = some (g 34, 1) := rfl
+  have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have hB := base_toNat he
+  have h1 := he.stack.1
+  have h34 := hP.2.2.2.2.1
+  refine (fn_call he hFN (A := joinW) (B := afterBatch) rfl rfl rfl hA hP hm hpc rfl
+    (res := [(.rax, 37), (.rdx, 38)]) (lim := [(0, 0, 8), (3, 0, 1)]) (by decide +kernel)
+    (by decide +kernel) rfl rfl rfl (by simp) (by decide +kernel) (fun a h => ?_) rfl rfl rfl rfl
+    (t := i) ?_ ?_).mono fun st2 ⟨g', hA'⟩ => ?_
+  · rcases inLim_cons h with h | h
+    · exact .inl (inLim_single (r := 0) (lo := 0) (hi := 8) hb0
+        (by rw [hg17]; unfold NoWrap; omega) h)
+    · have h' := inLim_single (r := 3) (lo := 0) (hi := 1) hb3 (by
+        unfold NoWrap; have := (g 34).isLt; omega) h
+      obtain ⟨j, hj, rfl⟩ := InRange.exists h'
+      obtain rfl : j = 0 := by omega
+      exact .inr (by rw [BitVec.add_zero, h34])
+  · show st1.data.regs.get64 .rdx = _
+    rw [hm.regs .rdx _ rfl]
+    show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 33) ((joinW.envAt k g st.data).load 0 88 8))
+      (BitVec.ofNat 64 6) = _
+    rw [hl88, h33, hval, GrindClaim.rdx_val, hiN]
+  · show st1.data.regs.get64 .rcx = _
+    rw [hm.regs .rcx _ rfl]
+    show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 33)
+      ((joinW.envAt k g st.data).load 0 88 8)) (BitVec.ofNat 64 6)) (BitVec.ofNat 64 64) = _
+    rw [hl88, h33, hval, GrindClaim.rcx_val, hiN]
+  obtain ⟨hPl, -, hgc, hout⟩ := hA'.p
+  have h37 : g' 37 = reg st2.data .rax := by rw [hgc]; simp [gC]
+  have h38 : g' 38 = reg st2.data .rdx := by rw [hgc]; simp [gC]
+  have hhit : winPred c n i = true := List.find?_some hf
+  unfold FnOut at hout
+  have e : winPred c n i = (firstPassing (tmplOf c.sponge) (posOf c.sponge)
+      ⟨BitVec.ofNat 64 ((512 * n + i) * 64)⟩ ⟨BitVec.ofNat 64 ((512 * n + i) * 64 + 64)⟩
+      (grindMask Whir.queryGrindingBits)).isSome := rfl
+  rw [e] at hhit
+  revert hout hhit
+  cases hx : firstPassing (tmplOf c.sponge) (posOf c.sponge) ⟨BitVec.ofNat 64 ((512 * n + i) * 64)⟩
+    ⟨BitVec.ofNat 64 ((512 * n + i) * 64 + 64)⟩ (grindMask Whir.queryGrindingBits) with
+  | none => intro _ h; exact absurd h (by decide)
+  | some x =>
+    intro hout _
+    exact ⟨g', x, { hA' with p := ⟨hPl, hf, hx, h37.trans hout.1, h38.trans hout.2⟩ }⟩
 
 /-- **The window loop**: from window `n`'s head, each window scanned (one thread) or dispatched
 (`kD`, `DispatchSpec`'s block) to its join, which goes on to the next window's head or leaves the
