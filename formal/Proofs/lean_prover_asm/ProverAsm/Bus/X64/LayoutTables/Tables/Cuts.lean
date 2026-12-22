@@ -386,6 +386,31 @@ theorem h347_writes : copiesExit.all (fun c => copied wH347.S0 6 c.1 0 c.2.1 c.2
     wordsExit.all (fun w => wrote wH347.S0 w.1 w.2.1 w.2.2) = true := by
   decide +kernel
 
+/-- The records the drops keep (offset, bytes): phase H's, JUMP's flushes at 280, and the four temporaries'
+headers. -/
+def recsD : List (Nat × Nat) := recsH 280 ++ [(408, 24), (432, 24), (200, 24), (224, 24)]
+
+/-- **The drops' leaves leave the records alone.** -/
+theorem dPair_writes : (recsD.all fun q => untouched wDPair.S0 0 q.1 q.2) = true := by decide +kernel
+
+theorem dD1_writes : (recsD.all fun q => untouched wDD1.S0 0 q.1 q.2 && untouched wDD1.S1 0 q.1 q.2) = true := by
+  decide +kernel
+
+theorem dF1_writes : (recsD.all fun q => untouched wDF1.S0 0 q.1 q.2) = true := by decide +kernel
+
+theorem dD2_writes : (recsD.all fun q => untouched wDD2.S0 0 q.1 q.2 && untouched wDD2.S1 0 q.1 q.2) = true := by
+  decide +kernel
+
+theorem dF2_writes : (recsD.all fun q => untouched wDF2.S0 0 q.1 q.2) = true := by decide +kernel
+
+theorem dD3_writes : (recsD.all fun q => untouched wDD3.S0 0 q.1 q.2 && untouched wDD3.S1 0 q.1 q.2) = true := by
+  decide +kernel
+
+theorem dF3_writes : (recsD.all fun q => untouched wDF3.S0 0 q.1 q.2) = true := by decide +kernel
+
+theorem dD4_writes : (recsD.all fun q => untouched wDD4.S0 0 q.1 q.2 && untouched wDD4.S1 0 q.1 q.2) = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutTables.Tables

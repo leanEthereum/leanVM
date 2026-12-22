@@ -26,7 +26,8 @@ places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_
 `.LCPI203_1`, `twiddle`'s `.LCPI638_0`, `standard`'s `.LCPI615_0` to `.LCPI615_12`, `run_layers`' closures'
 `.LCPI635_0`, `.LCPI636_0` and `.LCPI637_0`, the opening's `.LCPI648_2` and `.LCPI660_2`, and the bus's `.LCPI384_0`,
 `.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6`, `.LCPI308_0` and the other
-32-byte constants of its lists (`Statement/Bus/Layout.lean`), and `Flushes::state_derived`'s `.LCPI1181_0`; `16` for those
+32-byte constants of its lists (`Statement/Bus/Layout.lean`), `Flushes::state_derived`'s `.LCPI1181_0` and the 32-byte
+constants of `flushesRodata`; `16` for those
 it reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`:
 `standard`'s `.LCPI615_15`, `F64::inv`'s `.LCPI747_0`, the
 opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`,
@@ -45,6 +46,9 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI664_1", ".LCPI664_2", ".LCPI664_3", ".LCPI664_4", ".LCPI664_5", ".LCPI664_6", ".LCPI664_7",
       ".LCPI664_8", ".LCPI668_0", ".LCPI669_0", ".LCPI685_0", ".LCPI688_0", ".LCPI688_6", ".LCPI690_0",
       ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0", ".LCPI1181_0",
+      ".LCPI1182_0", ".LCPI1184_0", ".LCPI1187_0", ".LCPI1188_0", ".LCPI1191_0", ".LCPI1194_0",
+      ".LCPI1189_0", ".LCPI1189_1", ".LCPI1189_2", ".LCPI1189_3", ".LCPI1189_4", ".LCPI1189_5", ".LCPI1189_6",
+      ".LCPI1189_7", ".LCPI1189_8", ".LCPI1189_9", ".LCPI1189_10", ".LCPI1189_11",
       ".LCPI1172_0", ".LCPI1172_1", ".LCPI1172_2", ".LCPI1172_3", ".LCPI1172_4", ".LCPI1172_5", ".LCPI1172_6",
       ".LCPI1172_7", ".LCPI1172_8", ".LCPI1172_9", ".LCPI1172_10", ".LCPI1172_11", ".LCPI1172_12", ".LCPI1172_13",
       ".LCPI1172_14", ".LCPI1172_15", ".LCPI1172_16", ".LCPI1172_17", ".LCPI1172_18", ".LCPI1172_19",

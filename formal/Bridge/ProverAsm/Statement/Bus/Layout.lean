@@ -197,6 +197,63 @@ def squareRodata : List (Label × List UInt8) := [(".LCPI1161_0", List.replicate
 dangling pointer `8`, length `0`). -/
 def stateDerivedRodata : List (Label × List UInt8) := [(".LCPI1181_0", wordsLE [0, 0, 8, 0])]
 
+/-- The constants of `Flushes::bytecode`, `memory`, `memory_if_any` and `memory_cols`, `layout_limb`, `flushes_arith`
+and `flushes_keccak`'s two closures (`limb`, `placed`), as the pinned assembly holds them: each function's first 32
+bytes of a `constant` leaf (`.LCPI1182_0`, `.LCPI1184_0`, `.LCPI1187_0`, `.LCPI1188_0`, `.LCPI1191_0`, `.LCPI1194_0`,
+as `stateDerivedRodata`'s); `SEP_BYTECODE`, `E::new(4, 0, 0)` (`.Lanon….57`); `limb`'s `keccak_cell_lanes(false)`,
+the cells' `(Some(lo), Some(hi))` (`.LCPI1189_*`, cell 8's `(Some(16), None)` built in code); `placed`'s
+`out(window_word(s))` for `s + 6` in `0..=24` (its switch table, `0` where `s` is odd). -/
+def flushesRodata : List (Label × List UInt8) :=
+  [(".LCPI1182_0", wordsLE [0, 0, 8, 0]), (".LCPI1184_0", wordsLE [0, 0, 8, 0]),
+    (".LCPI1187_0", wordsLE [0, 0, 8, 0]), (".LCPI1188_0", wordsLE [0, 0, 8, 0]),
+    (".LCPI1191_0", wordsLE [0, 0, 8, 0]), (".LCPI1194_0", wordsLE [0, 0, 8, 0]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.57", wordsLE [4, 0, 0]),
+    (".LCPI1189_0", wordsLE [1, 0, 1, 1]), (".LCPI1189_1", wordsLE [1, 2, 1, 3]),
+    (".LCPI1189_2", wordsLE [1, 4, 1, 5]), (".LCPI1189_3", wordsLE [1, 6, 1, 7]),
+    (".LCPI1189_4", wordsLE [1, 8, 1, 9]), (".LCPI1189_5", wordsLE [1, 10, 1, 11]),
+    (".LCPI1189_6", wordsLE [1, 12, 1, 13]), (".LCPI1189_7", wordsLE [1, 14, 1, 15]),
+    (".LCPI1189_8", wordsLE [1, 17, 1, 18]), (".LCPI1189_9", wordsLE [1, 19, 1, 20]),
+    (".LCPI1189_10", wordsLE [1, 21, 1, 22]), (".LCPI1189_11", wordsLE [1, 23, 1, 24]),
+    (".Lswitch.table._RNCNvNtCs2L9M1WNSt1a_8verifier6layout14flushes_keccaks6_0B5_",
+      [69, 0, 70, 0, 71, 0, 43, 0, 72, 0, 73, 0, 74, 0, 44, 0, 75, 0, 76, 0, 77, 0, 68, 0, 78])]
+
+/-- `ARITH_COLUMNS` (`verifier::layout`), the table of 15 `&str`s at `arithColumnsLabel` (`.data.rel.ro`, 240
+bytes, each name's address then its length), which `flushes_arith`'s `cols` reads: the names' labels and bytes, in
+the table's order. -/
+def arithColumnNames : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", [0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", [0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.239", [0x6f, 0x5f, 0x61]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.240", [0x6f, 0x5f, 0x62]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.225", [0x6f, 0x5f, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.243", [0x76, 0x61, 0x5f, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.244", [0x76, 0x61, 0x5f, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.245", [0x76, 0x61, 0x5f, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.246", [0x76, 0x62, 0x5f, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.247", [0x76, 0x62, 0x5f, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.248", [0x76, 0x62, 0x5f, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.241", [0x63, 0x6e, 0x74, 0x5f, 0x61]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.242", [0x63, 0x6e, 0x74, 0x5f, 0x62]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.232", [0x63, 0x6e, 0x74, 0x5f, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63])]
+
+/-- `ARITH_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
+def arithColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.249"
+
+/-- `flushes_arith`'s `TOWER_LANES`, its three `&[(usize, usize)]`s' pairs, in the table's order. -/
+def towerLanesSlices : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.250", wordsLE [0, 0, 1, 2, 2, 1]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.251", wordsLE [0, 1, 1, 0, 1, 2, 2, 1, 2, 2]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.252", wordsLE [0, 2, 1, 1, 2, 0, 2, 2])]
+
+/-- `TOWER_LANES`' label: relocated data (each slice's address, then its length in pairs), stated as
+`LayoutTables.RefTableAt`, not as bytes. -/
+def towerLanesLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.253"
+
+/-- `flushes_arith`'s own read-only data: `ARITH_COLUMNS`' names and `TOWER_LANES`' slices (`pc` and `fp` are
+`KECCAK_HEAD`'s too, in `tablesRodata`). -/
+def flushesArithRodata : List (Label × List UInt8) := arithColumnNames ++ towerLanesSlices
+
 /-- `KECCAK_HEAD` (`verifier::layout`), the table of 18 `&str`s at `keccakHeadLabel` (`.data.rel.ro`, 288 bytes:
 each name's address, then its length): the names' labels and bytes, in the table's order. -/
 def keccakHeadNames : List (Label × List UInt8) :=
@@ -220,7 +277,7 @@ def keccakHeadNames : List (Label × List UInt8) :=
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.282", [0x66, 0x69, 0x6c, 0x6c, 0x5f, 0x61])]
 
 /-- `KECCAK_HEAD`'s label: relocated data (each pair's first word a name's address), stated as
-`LayoutTables.KeccakHeadAt`, not as bytes. -/
+`LayoutTables.RefTableAt`, not as bytes. -/
 def keccakHeadLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.283"
 
 /-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores

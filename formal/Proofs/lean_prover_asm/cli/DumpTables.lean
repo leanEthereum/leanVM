@@ -46,5 +46,8 @@ def main : IO UInt32 := do
   dump "clmulRodata" Bus.clmulRodata
   dump "layoutConsts" Bus.layoutConsts
   dump "squareRodata" Bus.squareRodata
+  dump "stateDerivedRodata" Bus.stateDerivedRodata
   dump "tablesRodata" Bus.tablesRodata
+  dump "flushesRodata" Bus.flushesRodata
+  dump "flushesArithRodata" Bus.flushesArithRodata
   return 0
