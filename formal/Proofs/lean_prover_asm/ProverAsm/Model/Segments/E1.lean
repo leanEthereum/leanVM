@@ -707,7 +707,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
   have hownEq : ∀ k, y.own k = true → t.1.cells k = y.mem.cells k := by
     intro k hk
     have ho := (hown k).1 hk
-    rw [hm.cellsNow k (Or.inl hk)]
+    rw [hm.cellsNow (by rw [hbs, bounds_length]; omega) k (Or.inl hk)]
     refine segInit_cells_congr (hsiOff k fun j hj h ↦ ?_).symm
     have := owns_unique Ar hq (by omega) hc h ho
     omega

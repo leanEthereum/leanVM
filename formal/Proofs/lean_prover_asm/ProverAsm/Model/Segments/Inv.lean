@@ -49,7 +49,8 @@ structure MergeRel (p : Prediction Arg) (bs : List Nat) (gs : List SegOut) (c : 
     (s0 s' m t : WalkState T) : Prop where
   cellsOut : ∀ k, ¬ Later p bs c k → m.1.cells k = t.1.cells k
   cellsLater : ∀ k, Later p bs c k → m.1.cells k = s'.1.cells k
-  cellsNow : ∀ k, SegCells p bs c k → t.1.cells k = (segInit s0 p bs c).1.1.cells k
+  cellsNow : c + 1 < bs.length → ∀ k, SegCells p bs c k →
+    t.1.cells k = (segInit s0 p bs c).1.1.cells k
   cellsAfter : ∀ k, Later p bs (c + 1) k → ¬ SegCells p bs c k → t.1.cells k = s0.1.cells k
   used : m.1.used = t.1.used
   counts : m.1.counts = t.1.counts
@@ -114,7 +115,7 @@ theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p :
   refine
     { cellsOut := fun k hk ↦ hcells k (fun ⟨j, hj, hj', hk'⟩ ↦ hk ⟨j, hj, hj', hk'⟩)
       cellsLater := fun _ _ ↦ rfl
-      cellsNow := fun k _ ↦ by rw [segInit_zero]; rfl
+      cellsNow := fun _ k _ ↦ by rw [segInit_zero]; rfl
       cellsAfter := fun _ _ _ ↦ rfl
       used := hused
       counts := hcounts
