@@ -1,6 +1,9 @@
 module
 
 public import Elf.X64.Sym.Cfg.Cut2
+public import ProverAsm.Bus.X64.Products.Closure.KitFacts
+public meta import Lean.Elab.Command
+meta import Lean.Elab.Deriving.ToExpr
 
 /-!
 # The closures' kit: a cut from a walk's leaf
@@ -13,6 +16,12 @@ a reduction) and every lane at the locations `force` (a product's unreduced coef
 next walk reduces) becomes a ghost, numbered from `fresh`, the same value the same ghost. The edge's
 `σ` gives each new ghost its value in the leaf, so that `edgeOk2` holds of the leaf by
 construction (each check still decided).
+
+`deriveFacts` gives the new ghosts their facts (`Fact`): an accumulator's word by its place, an
+unreduced product's word by its network, a limb by its leaves; the kept ghosts' facts carried. The
+edge checks them (`factsOk`), so that the derivation is only an oracle. `lit_def` makes a cut, a
+`σ` or facts a literal definition, so that a walk from it and its checks do not reduce the
+derivation.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Closure
@@ -92,6 +101,75 @@ def absCut (A : Cut2) (S : SState) (i : Nat) (regs : List Reg64) (vregs : List R
   let (vs, st2) := absVregs force vregs S st1
   let (ws, st3) := absWords force words S st2
   ({ A with i := i, regs := rs, vregs := vs, words := ws }, st3.2)
+
+/-- The ghosts a cut's values name. -/
+def symVars : Sym → List Nat
+  | .var j => [j]
+  | .bin _ _ a b => symVars a ++ symVars b
+  | .un _ _ a => symVars a
+  | _ => []
+
+/-- The ghosts a cut names. -/
+def cutVars (B : Cut2) : List Nat :=
+  (B.regs.flatMap fun p => symVars p.2) ++ (B.vregs.flatMap fun p => p.2.flatMap symVars) ++
+    B.words.flatMap fun w => symVars w.v
+
+/-- The facts of `B`'s ghosts: the source's kept, each new one by its value in `σ` (an accumulator's
+word by its place `accAt`, a product's unreduced word among `prods`, a limb by its leaves). -/
+def deriveFacts {A : Type} [DecidableEq A] (R : Arith A) (prods : List A) (F : List (Nat × Fact A))
+    (σ : List (Nat × Sym)) (B : Cut2) (accAt : Nat → Nat → Option (Nat × Nat × Nat)) : List (Nat × Fact A) :=
+  let vs := cutVars B
+  let kept := F.filter fun q => vs.contains q.1 && (σ.lookup q.1).isNone
+  let acc := B.words.filterMap fun w => match w.v, accAt w.r w.off with
+    | .var j, some (k, c, q) => if (σ.lookup j).isSome then some (j, Fact.acc k c q) else none
+    | _, _ => none
+  let rest := σ.filterMap fun p =>
+    if acc.any (·.1 == p.1) then none else
+    let net := match termsD (leafOf R F) p.2 with
+      | some l => prods.findSome? fun P => (List.range 3).findSome? fun m => (List.range 4).findSome? fun i =>
+          [false, true].findSome? fun hi => match netOf R P m i hi with
+            | some l' => if isZeroD (l ++ l') then some (Fact.net P m i hi) else none
+            | none => none
+      | none => none
+    match net with
+    | some f => some (p.1, f)
+    | none => match opsD (leafOf R F) p.2 with
+      | some (.at a m i :: l) =>
+        let as := l.filterMap fun d => match d with
+          | .at b m' i' => if m' == m && i' == i then some b else none
+          | .word _ => none
+        if as.length == l.length then some (p.1, Fact.lim (a :: as) m i) else none
+      | _ => none
+  kept ++ acc ++ rest
+
+end
+
+deriving instance Lean.ToExpr for Cut
+deriving instance Lean.ToExpr for Cut2
+
+public meta section
+
+open Lean Elab Command
+
+/-- Adds `name : T := v`, the value of `v` as a literal. -/
+def addLitDef {T : Type} [ToExpr T] (name : Name) (v : T) : CommandElabM Unit := do
+  let declName := (← getCurrNamespace) ++ name
+  liftTermElabM do
+    addDecl (.defnDecl (mkDefinitionValEx declName [] (toTypeExpr T) (toExpr v) .abbrev .safe []))
+    compileDecls #[declName]
+
+end
+
+/-- `lit_def name : T := v`: the definition `name : T`, `v`'s value as a literal. -/
+syntax (name := litDef) "lit_def " ident " : " term " := " term : command
+
+open Lean in
+macro_rules
+  | `(lit_def $n : $T := $t) =>
+    `(#eval show Lean.Elab.Command.CommandElabM Unit from
+        ProverAsm.Bus.X64.Products.Closure.addLitDef (T := $T) $(quote n.getId) ($t))
+
+@[expose] public section
 
 end
 
