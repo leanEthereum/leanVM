@@ -48,17 +48,6 @@ theorem got18 (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std 
   rw [Env.base_eq (env := A.envAt k g st.data) h3] at hl
   exact hl
 
-omit [Host] in
-/-- A ghost `σ` does not give. -/
-theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) : σ.lookup j = none := by
-  induction σ with
-  | nil => rfl
-  | cons q t ih =>
-    obtain ⟨a, b⟩ := q
-    have ha : a ≠ j := h _ List.mem_cons_self
-    simp only [List.lookup_cons, show (j == a) = false from beq_eq_false_iff_ne.mpr ha.symm]
-    exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
-
 /-- The kept memory at a leaf. -/
 theorem kept_leaf {Out : BitVec 64 → Prop} (hA : At2 k m0 64 Out Hn A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) : Kept m0.dmem st'.data.dmem :=

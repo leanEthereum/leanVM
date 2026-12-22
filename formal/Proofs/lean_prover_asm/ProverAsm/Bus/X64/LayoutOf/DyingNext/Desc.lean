@@ -5,11 +5,10 @@ public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Edge
 /-!
 # `dying_next`: a step of a descent
 
-A descent's node (`NodeD`) at height `r + 1` holds its first child at 544 (`nodeD_succ`), which
-leads to the same leaf edge at height `r`; at height `0` the node is that edge's leaf
-(`nodeD_zero`). `desc_step`: a leaf of one load `movq 544(%node), %node` and no write, from a cut
-with the node as region 4 to a cut with the child as region 4: shared by the descents' loops by 8
-(`rx`, `zx`, `nx`), each cut instantiating it with its own walk and checks.
+A descent's node (`NodeD`, `Descent.lean`) at height `r + 1` holds its first child at 544, which
+leads to the same leaf edge at height `r`. `desc_step`: a leaf of one load `movq 544(%node), %node`
+and no write, from a cut with the node as region 4 to a cut with the child as region 4: shared by
+the descents' loops by 8 (`rx`, `zx`, `nx`), each cut instantiating it with its own walk and checks.
 -/
 
 @[expose] public section
@@ -20,56 +19,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables
 open ProverX64V3Clmul.Verifier.FieldEDyingNext
-
-/-! ## Descents' nodes -/
-
-section
-variable {D : DataMem} {bs F : List (BitVec 64 × Nat)} {tgt : BitVec 64 × Nat}
-
-/-- **A step down** from a descent's node at height `r + 1`: its block (640 bytes) is live, its first
-child's address at 544, a descent's node at height `r`, whose block is live, of 640 bytes above a
-leaf. -/
-theorem nodeD_succ {r : Nat} {a : BitVec 64} (h : NodeD D bs F tgt (r + 1) a) :
-    Live bs F (a, 640) ∧ ∃ a', UsizeAt D (off a 544) a'.toNat ∧ NodeD D bs F tgt r a' ∧
-      Live bs F (a', if r = 0 then 544 else 640) := by
-  obtain ⟨c, par, rfl, hS, ht, hL⟩ := h
-  obtain ⟨-, hd⟩ := descend hS
-  obtain ⟨c', h1, h2, h3, h4, h5⟩ := hd (by omega)
-  refine ⟨hL _ h5, c'.addr, h1, ⟨c', _, rfl, h2, h3 ▸ ht, fun b hb => hL b (h4 b hb)⟩, ?_⟩
-  simp only [Nat.add_sub_cancel] at h2
-  obtain ⟨hd0, hd1⟩ := descend h2
-  split
-  · exact hL _ (h4 _ (hd0 (by assumption)).2)
-  · obtain ⟨-, -, -, -, -, h⟩ := hd1 (by omega)
-    exact hL _ (h4 _ h)
-
-/-- **At height `0`** the node is the leaf of the target edge, at its first edge. -/
-theorem nodeD_zero {a : BitVec 64} (h : NodeD D bs F tgt 0 a) : tgt = (a, 0) ∧ Live bs F (a, 544) := by
-  obtain ⟨c, par, rfl, hS, ht, hL⟩ := h
-  obtain ⟨hd0, -⟩ := descend hS
-  obtain ⟨h1, h2⟩ := hd0 rfl
-  exact ⟨ht ▸ h1, hL _ h2⟩
-
-/-- A descent's node in agreeing memory is one. -/
-theorem nodeD_mono {bs' F' : List (BitVec 64 × Nat)} (hL : ∀ b, Live bs F b → Live bs' F' b)
-    {r : Nat} {a : BitVec 64} (h : NodeD D bs F tgt r a) : NodeD D bs' F' tgt r a := by
-  obtain ⟨c, par, h1, h2, h3, h4⟩ := h
-  exact ⟨c, par, h1, h2, h3, fun b hb => hL b (h4 b hb)⟩
-
-/-- **A descent's node above a leaf** holds, at 544, the edge word of the next step. -/
-theorem slot_next {r : Nat} {a : BitVec 64} (h : NodeD D bs F tgt (r + 1) a) :
-    SlotD D bs F tgt (r + 1) (a + BitVec.ofNat 64 544) := by
-  obtain ⟨hL, a', h544, ⟨c, par, rfl, hS, ht, hcL⟩, -⟩ := nodeD_succ h
-  exact ⟨by omega, ⟨(a, 640), hL, 544, by simp, rfl⟩, c, par, h544, hS, ht, hcL⟩
-
-/-- **An edge word's node** is a descent's node, one step down. -/
-theorem slot_node {r : Nat} {a : BitVec 64} (h : SlotD D bs F tgt (r + 1) a) :
-    ∃ c : Node, UsizeAt D a c.addr.toNat ∧ NodeD D bs F tgt r c.addr ∧
-      ∃ b, Live bs F b ∧ ∃ o, o + 8 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o := by
-  obtain ⟨-, hb, c, par, hu, hS, ht, hL⟩ := h
-  exact ⟨c, hu, ⟨c, par, rfl, hS, ht, hL⟩, hb⟩
-
-end
 
 /-! ## A leaf that writes nothing -/
 
@@ -96,32 +45,6 @@ theorem load_live {F : List (BitVec 64 × Nat)}
     (hr : (A.regions g)[r]? = some (b.1, n)) (ho : o + 8 ≤ b.2) (h : UsizeAt m0.dmem (off b.1 o) v) :
     (A.envAt k g st.data).load r o 8 = BitVec.ofNat 64 v :=
   load_usize (by rw [base_of (env := A.envAt k g st.data) hr]; exact keep_usize hM hb.1 hb.2 ho h)
-
-omit [Host] in
-/-- A ghost `σ` does not give is the cut's. -/
-theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
-    gOf σ env j = env.vars j := by
-  simp only [gOf, sv, h, Option.getD_none, Sym.eval]
-
-/-- A ghost `σ` does not give is the cut's ghost. -/
-theorem gOf_cut {σ : List (Nat × Sym)} {c : Cut2} {d : MachineData} {j : Nat} (h : σ.lookup j = none) :
-    gOf σ (c.envAt k g d) j = g j :=
-  gOf_none h
-
-omit [Host] in
-/-- A ghost `σ` gives. -/
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {v : Sym}
-    (h : σ.lookup j = some v) : gOf σ env j = v.eval env := by
-  simp only [gOf, sv, h, Option.getD_some]
-
-omit [Host] in
-/-- A ghost `σ` gives as a region's base. -/
-theorem gOf_ptr [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j r : Nat} {b : BitVec 64} {n : Nat}
-    (h : σ.lookup j = some (.ptr r 0)) (hr : env.regions[r]? = some (b, n)) : gOf σ env j = b := by
-  rw [gOf_some h]
-  show env.base r + BitVec.ofInt 64 0 = b
-  rw [Env.base_eq hr]
-  exact BitVec.add_zero _
 
 /-- **A leaf of a descent's step**: it loads the node's first child (`σ` gives ghost 19) and writes
 nothing; the next cut has the child as region 4, of `nB` bytes. -/

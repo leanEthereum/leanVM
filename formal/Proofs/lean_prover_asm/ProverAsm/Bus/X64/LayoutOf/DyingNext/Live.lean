@@ -11,7 +11,8 @@ The tree's links are read in the entry's memory; at the return the live shape mu
 memory then, which agrees with the entry's on the live blocks (`Agree`): `shapeAt_congr`,
 `frontAt_congr`. The live blocks are pairwise apart, so no two are equal and no two nodes share an
 address (`nodup_of_apart`, `fst_inj`), and there are at most `2^64` of them (`length_le`); the
-path's blocks are among them (`pathBlocks_subperm`).
+path's blocks are among them (`pathBlocks_subperm`). The blocks not freed are as at the entry
+(`Keep`); a block's bytes are in its range (`inRange_off`, `inRange_nat`).
 -/
 
 @[expose] public section
@@ -19,6 +20,37 @@ path's blocks are among them (`pathBlocks_subperm`).
 namespace ProverAsm.Bus.X64.LayoutOf.DyingNext
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Statement.Commit ProverAsm.Bus.X64.LayoutTables
+
+/-! ## Blocks and ranges -/
+
+/-- The blocks of `bs` not freed (`F`) are as at the entry. -/
+def Keep (m0 : MachineData) (bs F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
+  ∀ b ∈ bs, b ∉ F → ∀ i < b.2, d.dmem.get? (b.1 + BitVec.ofNat 64 i) = m0.dmem.get? (b.1 + BitVec.ofNat 64 i)
+
+/-- An address in a range that does not wrap. -/
+theorem inRange_nat {b a : BitVec 64} {n : Nat} (hnw : NoWrap b n) (h : InRange b n a) :
+    b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n :=
+  (inRange_iff hnw).mp h
+
+/-- A block's byte is in the block. -/
+theorem inRange_off {b : BitVec 64} {n i : Nat} (hi : i < n) (hn : n < 2 ^ 64) :
+    InRange b n (b + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [LayoutTables.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
+  exact hi
+
+/-- Two different blocks of a list of pairwise apart blocks are apart. -/
+theorem apart_of_mem {l : List (BitVec 64 × Nat)} (h : l.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2)
+    {x y : BitVec 64 × Nat} (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : Apart x.1 x.2 y.1 y.2 := by
+  induction l with
+  | nil => cases hx
+  | cons z t ih =>
+    rw [List.pairwise_cons] at h
+    rcases List.mem_cons.mp hx with rfl | hx' <;> rcases List.mem_cons.mp hy with rfl | hy'
+    · exact absurd rfl hne
+    · exact h.1 y hy'
+    · have := h.1 x hx'; unfold Apart at this ⊢; omega
+    · exact ih h.2 hx' hy'
 
 /-! ## Agreeing memory -/
 
