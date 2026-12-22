@@ -42,9 +42,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-/-- The entry: the frame's 40 bytes below the return address. -/
-def entry : Cut2 := Cut2.entry 40 [] [] []
-
 /-- The return address and the pushed callee-saved registers. -/
 def pushW : List Write :=
   [⟨0, 40, 8, .var 16⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩, ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩,
@@ -55,6 +52,9 @@ def fr : Nat × Nat := (17, 48)
 
 /-- The frame's dirty bytes. -/
 def frD : List (Nat × Nat × Nat) := [(0, 0, 40)]
+
+/-- The entry: the frame's 40 bytes below the return address, the pushes' bytes dirty. -/
+def entry : Cut2 := { Cut2.entry 40 [] [] [] with dirty := frD }
 
 /-- RSP: the scratch, below the frame. -/
 def spS : Sym := .ptr 0 (-1152)

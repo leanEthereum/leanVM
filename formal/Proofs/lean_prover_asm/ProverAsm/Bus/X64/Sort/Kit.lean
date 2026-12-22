@@ -371,6 +371,81 @@ theorem fresh (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) {areas : Li
   · rw [addr_add] at hout
     exact (off_frame hpre hS hoff (i := o + i) (by omega)).2 hout
 
+/-- **A cut's regions beyond the frame are new at an edge, some born on the stack**: a region not born inside an area
+of `areas` (off the stack, data memory at the entry), a born one inside the stack below the frame (the outer memory);
+two of one kind apart unless both are read-only. -/
+theorem fresh_born (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) {areas : List (BitVec 64 × Nat)}
+    (har : ∀ x ∈ areas, OffStack m0 S x.1 x.2 ∧ Mapped m0.dmem x.1 x.2) {B : Cut2}
+    {g' : Nat → BitVec 64} {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    (h0 : (B.regions g')[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8))
+    (hx : ∀ r b n, 1 ≤ r → (B.regions g')[r]? = some (b, n) → 0 < n ∧
+      (r ∉ B.born → ∃ x ∈ areas, ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o) ∧
+      (r ∈ B.born → ∃ o, o + n ≤ S - F ∧ b = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o))
+    (hap : ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (B.regions g')[r]? = some (b, n) →
+      (B.regions g')[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → (r ∈ B.born ↔ r2 ∈ B.born) →
+      Apart b n b2 n2) :
+    Fresh2 m0 d (Out S F m0) B g' 1 := by
+  obtain ⟨hS0, hS1⟩ := stack_bounds hpre
+  have hsb : ∀ o, o ≤ S → (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o).toNat = (rspOf m0).toNat - S + o :=
+    fun o ho => by rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  -- where each region lies: a born one on the stack below the frame, another off the stack
+  have hwhere : ∀ r b n, 1 ≤ r → (B.regions g')[r]? = some (b, n) →
+      (r ∈ B.born ∧ (rspOf m0).toNat - S ≤ b.toNat ∧ b.toNat + n ≤ (rspOf m0).toNat - F) ∨
+      (r ∉ B.born ∧ OffStack m0 S b n ∧ ∃ x ∈ areas, ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o) := by
+    intro r b n hr hb
+    obtain ⟨hn, hnb, hbb⟩ := hx r b n hr hb
+    by_cases hrb : r ∈ B.born
+    · obtain ⟨o, ho, rfl⟩ := hbb hrb
+      exact .inl ⟨hrb, by rw [hsb o (by omega)]; omega, by rw [hsb o (by omega)]; omega⟩
+    · obtain ⟨x, hxm, o, ho, rfl⟩ := hnb hrb
+      obtain ⟨⟨hnw, hapS⟩, -⟩ := har x hxm
+      unfold NoWrap at hnw
+      unfold Apart at hapS
+      have hb' : (x.1 + BitVec.ofNat 64 o).toNat = x.1.toNat + o := toNat_add_ofNat _ _ (by omega)
+      refine .inr ⟨hrb, ⟨by unfold NoWrap; rw [hb']; omega, ?_⟩, x, hxm, o, ho, rfl⟩
+      unfold Apart
+      rw [hb']
+      omega
+  intro r hr b n hb
+  obtain ⟨hn, hnb, hbb⟩ := hx r b n hr hb
+  have hap' : ∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) →
+      Apart b n b2 n2 := fun r2 b2 n2 hne hb2 hro' => by
+    by_cases h2 : 1 ≤ r2
+    · by_cases hk2 : r ∈ B.born ↔ r2 ∈ B.born
+      · exact hap r r2 _ _ b2 n2 hr h2 (Ne.symm hne) hb hb2 hro' hk2
+      · rcases hwhere r b n hr hb with ⟨h1, h2', h3⟩ | ⟨h1, ⟨-, h2'⟩, -⟩ <;>
+          rcases hwhere r2 b2 n2 h2 hb2 with ⟨h1', h2'', h3'⟩ | ⟨h1', ⟨-, h2''⟩, -⟩
+        · exact absurd (iff_of_true h1 h1') hk2
+        · unfold Apart at h2'' ⊢; rw [rsp_sub hS0] at h2''; omega
+        · unfold Apart at h2' ⊢; rw [rsp_sub hS0] at h2'; omega
+        · exact absurd (iff_of_false h1 h1') hk2
+    · obtain rfl : r2 = 0 := by omega
+      rw [h0, Option.some.injEq, Prod.mk.injEq] at hb2
+      obtain ⟨rfl, rfl⟩ := hb2
+      unfold Apart
+      rw [rsp_sub (by omega)]
+      rcases hwhere r b n hr hb with ⟨-, h2', h3⟩ | ⟨-, ⟨-, h2'⟩, -⟩
+      · omega
+      · unfold Apart at h2'; rw [rsp_sub hS0] at h2'; omega
+  by_cases hrb : r ∈ B.born
+  · obtain ⟨o, ho, rfl⟩ := hbb hrb
+    refine ⟨fun i hi => ?_, by unfold NoWrap; rw [hsb o (by omega)]; omega, hap', fun h => absurd hrb h,
+      fun _ i hi => .inl ?_⟩
+    · rw [addr_add]
+      exact hk _ (hpre.1.1.2.2 (o + i) (by omega))
+    · unfold Out
+      rw [inRange_iff (by rw [rsp_sub hS0]; omega), addr_add, hsb _ (by omega), rsp_sub hS0]
+      omega
+  · obtain ⟨x, hxm, o, ho, rfl⟩ := hnb hrb
+    obtain ⟨hoff, hmapx⟩ := har x hxm
+    have hnw := hoff.1
+    unfold NoWrap at hnw
+    have hb' : (x.1 + BitVec.ofNat 64 o).toNat = x.1.toNat + o := toNat_add_ofNat _ _ (by omega)
+    refine ⟨fun i hi => hk _ (by rw [addr_add]; exact hmapx _ (by omega)), by unfold NoWrap; rw [hb']; omega, hap',
+      fun _ i hi hout => ?_, fun h => absurd h hrb⟩
+    rw [addr_add] at hout
+    exact (off_frame hpre hS hoff (i := o + i) (by omega)).2 hout
+
 /-- The entry's ghosts. -/
 abbrev g0 (m0 : MachineData) (F : Nat) : Nat → BitVec 64 := entryG m0 F []
 
