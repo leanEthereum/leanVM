@@ -92,9 +92,10 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
           InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
           RtMem σ T lines m.dmem q)) ∧
       Saved m m' ∧ m'.df = false := by
-  obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
+  obtain ⟨⟨cs, π, d, _σ', _l, ht, hr, hs, hso, -⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
-    ht.pairwise hr _), hso⟩, hsv.1, hsv.2.1⟩
+    ht.pairwise hr _),
+    fun q hq ↦ hso q fun h ↦ hq (h.imp_right (·.imp_right (·.imp_right And.left)))⟩, hsv⟩
 
 /-- **A call site's model of memory sees the claims run in index order**: a model `abs` that does
 not depend on where the allocator put the blocks (it is the same on states that `Same` relates)
@@ -133,8 +134,9 @@ theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
         (fun q ↦ scratch m (S + drainFrame) q ∨
           InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
           RtMem σ T lines m.dmem q) := by
-  obtain ⟨⟨cs, π, d, ht, hp, hs, hso⟩, -⟩ := h
-  exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp), hso⟩
+  obtain ⟨⟨cs, π, d, _σ', _l, ht, hp, hs, hso, -⟩, -⟩ := h
+  exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp),
+    fun q hq ↦ hso q fun h ↦ hq (h.imp_right (·.imp_right (·.imp_right And.left)))⟩
 
 end
 

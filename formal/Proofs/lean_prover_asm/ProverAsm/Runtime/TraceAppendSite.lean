@@ -302,7 +302,7 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
       Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
@@ -311,7 +311,8 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   intro m hP
   refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
-  rintro st ⟨hpc, hsp, hpost, hsv⟩
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost, hsv⟩
   exact ⟨hpc, hsp, appendBytes_of_tasksRun hc hr hpost, hsv⟩
 
 /-- **The inline path**: with fewer than two tasks or threads, `for_each` runs the closure on all
@@ -320,10 +321,11 @@ contract on the claim `[0, n)` (`ClaimPost`, as `JobSpec`'s), it leaves the tabl
 dispatch does, outside the scratch stack and the memory the runtime may change. -/
 theorem append_inline {S w n : Nat} {k : RowKind} {chunkPtr : Nat → BitVec 64} {cell : BitVec 64}
     {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
-    (hr : RowsApart k chunkPtr (pos n) cell) {σ : RtState} {T : Nat}
-    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
-    (h : ClaimPost S (appendEff k chunkPtr bytes pos len n) Eq σ T lines ⟨0, n, w⟩ m m') :
-    AppendBytes k chunkPtr bytes pos n (fun p ↦ scratch m S p ∨ RtMem σ T lines m.dmem p) m.dmem
+    (hr : RowsApart k chunkPtr (pos n) cell) {σ σ' : RtState} {T : Nat}
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : ClaimPost S (appendEff k chunkPtr bytes pos len n) Eq σ σ' T lines lines' ⟨0, n, w⟩ m
+      m') :
+    AppendBytes k chunkPtr bytes pos n (RtFrame S σ σ' T lines lines' m) m.dmem
       m'.dmem ∧ Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv⟩
@@ -445,7 +447,7 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
       (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
