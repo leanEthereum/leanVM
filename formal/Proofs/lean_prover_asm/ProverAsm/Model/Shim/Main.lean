@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Shim.Lists
 public import ProverAsm.Model.Execute.Execute
+public import ProverAsm.Model.Shim.Stack
 
 /-!
 # The shim's decoder on a valid input
@@ -19,8 +20,10 @@ instruction's tuple passes the verifier's check of its slots).
 (`Compiled.Good`) and encodes the statement's program (`Compiled.Encodes`); `execute_advice_eq`:
 the advice it exports gives `Exec.execute` the same execution as the statement's advice.
 
-`start_okOr`, `start_executeOnce`, `start_executeOnce_inputAt`: `start` on the input's words
-returns the decoded program, and the model of `execute_once` on the plan `Plan::new` builds
+`start_okOr`: `start` on the input's words returns the program: the decoded one, whose stacked
+bytecode (`Program::new`'s, `stackBytecode`) is the specification's `bytecodeWords`
+(`stackBytecode_map`, in `Stack.lean`) and whose `log2_strict(prog.len())` is the program's
+`logSize`. `start_executeOnce`, `start_executeOnce_inputAt`: with the program returned, the model of `execute_once` on the plan `Plan::new` builds
 computes the statement's `execute` (`executeOnce_compiled`).
 -/
 
@@ -206,65 +209,6 @@ theorem decode_okOr (hg : GInj) {x : Input} {A : Areas} (hv : ValidInput x) (he 
   rw [hpub]
   exact OkOr.pure _
 
-/-! ## `Program::new` -/
-
-theorem gPowWord_lt : ∀ k < 6, gPowWord k = 2 ^ k := by decide +kernel
-
-theorem gPowWord_zero : gPowWord 0 = 1 := gPowWord_lt 0 (by omega)
-theorem gPowWord_one : gPowWord 1 = 2 := gPowWord_lt 1 (by omega)
-theorem gPowWord_two : gPowWord 2 = 4 := gPowWord_lt 2 (by omega)
-theorem gPowWord_three : gPowWord 3 = 8 := gPowWord_lt 3 (by omega)
-theorem gPowWord_four : gPowWord 4 = 16 := gPowWord_lt 4 (by omega)
-theorem gPowWord_five : gPowWord 5 = 32 := gPowWord_lt 5 (by omega)
-
-/-- An instruction's tuple passes the verifier's check of its slots. -/
-theorem encode_valid (op : Op) : ∃ t, encode op = some t ∧
-    instructionValid (fun s ↦ if 3 ≤ s then t.getD (s - 3) 0 else 0) = true := by
-  cases op with
-  | xor a b c =>
-    refine ⟨_, rfl, ?_⟩
-    simp [instructionValid, List.range, List.range.loop, gPowWord_zero]
-  | mul a b c =>
-    refine ⟨_, rfl, ?_⟩
-    simp [instructionValid, List.range, List.range.loop, gPowWord_one]
-  | jump a b c =>
-    refine ⟨_, rfl, ?_⟩
-    simp [instructionValid, List.range, List.range.loop, gPowWord_four]
-  | set o k =>
-    refine ⟨_, rfl, ?_⟩
-    simp [instructionValid, List.range, List.range.loop, gPowWord_two]
-  | deref o1 o2 o3 mode =>
-    refine ⟨_, rfl, ?_⟩
-    cases mode <;> simp [instructionValid, List.range, List.range.loop, gPowWord_three]
-  | keccak m tail b8 cap out x flags =>
-    have hv := (decodeFlags_word flags).2
-    simp only [encode, hv, ↓reduceIte]
-    refine ⟨_, rfl, ?_⟩
-    simp [instructionValid, List.range, List.range.loop, gPowWord_five, hv]
-
-theorem isPowerOfTwo_two_pow : ∀ n : Nat, (2 ^ n).isPowerOfTwo
-  | 0 => Nat.isPowerOfTwo_one
-  | n + 1 => by
-    rw [Nat.pow_succ]; exact Nat.isPowerOfTwo_mul_two_of_isPowerOfTwo (isPowerOfTwo_two_pow n)
-
-/-- **`Program::new`'s checks pass** on the instructions of a program of `2^n < 2^30`. -/
-theorem programNew_okOr {ops : List Op} {n : Nat} (hn : ops.length = 2 ^ n) (hlog : n < 30) :
-    OkOr (programNew ops) () := by
-  unfold programNew
-  have hm := OkOr.mapM (f := fun op ↦ match encode op with
-      | some t => (Pure.pure t : Dec (List Nat))
-      | none => fail badProgram) (g := fun op ↦ (encode op).getD []) ops fun op _ ↦ by
-    obtain ⟨t, ht, -⟩ := encode_valid op
-    rw [ht]
-    exact OkOr.pure t
-  refine hm.bind ?_
-  refine OkOr.check (not_not.mpr ⟨hn ▸ isPowerOfTwo_two_pow n, ?_, ?_⟩) badProgram
-  · rw [hn]; exact Nat.pow_le_pow_right (by omega) (by omega)
-  · refine List.all_eq_true.mpr fun t ht ↦ ?_
-    obtain ⟨op, -, rfl⟩ := List.mem_map.mp ht
-    obtain ⟨t, het, hv⟩ := encode_valid op
-    simpa [het] using hv
-
 /-! ## The compiled program -/
 
 /-- The compiled program of valid decoded instructions and hints, in any iteration order of the
@@ -308,22 +252,6 @@ theorem compiled_spec {x : Input} (hv : ValidInput x) {ops : List Op}
     simpa using h1.symm
 
 /-! ## The same execution -/
-
-/-- With distinct keys, `lookup` finds exactly the entries. -/
-theorem lookup_eq_some_iff {l : List (Nat × List Exec.Hint)}
-    (hd : l.Pairwise fun a b ↦ a.1 ≠ b.1) {pc : Nat} {v : List Exec.Hint} :
-    l.lookup pc = some v ↔ (pc, v) ∈ l := by
-  induction l with
-  | nil => simp
-  | cons e es ih =>
-    obtain ⟨k, w⟩ := e
-    rw [List.pairwise_cons] at hd
-    by_cases h : pc = k
-    · subst h
-      have hn : ∀ v, (pc, v) ∉ es := fun v hv ↦ hd.1 _ hv rfl
-      simp [hn, eq_comm]
-    · have hb : (pc == k) = false := beq_false_of_ne h
-      simp [List.lookup, hb, ih hd.2, h]
 
 /-- Lists of distinct keys with the same nonempty entries look the same, an absent key as `[]`. -/
 theorem lookup_getD_eq {l₁ l₂ : List (Nat × List Exec.Hint)}
@@ -411,19 +339,22 @@ theorem start_okOr {x : Input} {A : Areas} (hv : ValidInput x) (he : Encodes x A
     (hNB : AreaOk pNB (ProverAsm.Statement.nameBytes A.names).length 1)
     (hNL : AreaOk pNL A.names.length 8) (hS : AreaOk pS A.streams.length 8)
     (hE : AreaOk pE A.entries.length 8) (hV : AreaOk pV A.values.length 8) :
-    ∃ d : Decoded,
-      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) d ∧
-      d.mainFrame = x.adv.mainFrame ∧ d.witness = x.adv.streams ∧
-      d.publicInput = (x.input.word0, x.input.word1) ∧
-      ∀ hints', hints'.Perm d.hints → (d.compiled hints').Good ∧
-        (d.compiled hints').Encodes x.prog ∧
-        Exec.execute x.prog x.input ((d.compiled hints').advice d.witness) =
+    ∃ p : Program,
+      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) p ∧
+      p.decoded.mainFrame = x.adv.mainFrame ∧ p.decoded.witness = x.adv.streams ∧
+      p.decoded.publicInput = (x.input.word0, x.input.word1) ∧
+      p.stacked.map kOf = (bytecodeWords x.prog).toArray ∧
+      log2Strict p.decoded.prog.length = x.prog.logSize ∧
+      ∀ hints', hints'.Perm p.decoded.hints → (p.decoded.compiled hints').Good ∧
+        (p.decoded.compiled hints').Encodes x.prog ∧
+        Exec.execute x.prog x.input ((p.decoded.compiled hints').advice p.decoded.witness) =
           Exec.execute x.prog x.input x.adv := by
   obtain ⟨hs, ops, hperm, hpw, hmap, hfits, hcount, hok⟩ :=
     decode_okOr gInj hv he hmf hI hH hA hNB hNL hS hE hV
   have hlen : ops.length = 2 ^ x.prog.logSize := by simpa using congrArg List.length hmap
-  refine ⟨⟨ops, hs.map fun e ↦ (e.1, e.2.map RHint.ofExec), x.adv.mainFrame, x.adv.streams,
-    (x.input.word0, x.input.word1)⟩, ?_, rfl, rfl, rfl, fun hints' hp ↦ ?_⟩
+  refine ⟨⟨⟨ops, hs.map fun e ↦ (e.1, e.2.map RHint.ofExec), x.adv.mainFrame, x.adv.streams,
+    (x.input.word0, x.input.word1)⟩, stackBytecode (ops.map fun op ↦ (encode op).getD [])⟩,
+    ?_, rfl, rfl, rfl, stackBytecode_map hmap, log2Strict_eq hmap, fun hints' hp ↦ ?_⟩
   · unfold start
     exact hok.bind ((programNew_okOr hlen hv.1).bind (OkOr.pure _))
   · obtain ⟨hgood, henc⟩ := compiled_spec hv hperm hpw hmap hfits hcount hp
@@ -441,20 +372,21 @@ theorem start_executeOnce {T : Type} [GPowTable T] [LawfulGPowTable T] {x : Inpu
     (hNB : AreaOk pNB (ProverAsm.Statement.nameBytes A.names).length 1)
     (hNL : AreaOk pNL A.names.length 8) (hS : AreaOk pS A.streams.length 8)
     (hE : AreaOk pE A.entries.length 8) (hV : AreaOk pV A.values.length 8) :
-    ∃ d : Decoded,
-      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) d ∧
-      ∀ hints', hints'.Perm d.hints →
+    ∃ p : Program,
+      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) p ∧
+      ∀ hints', hints'.Perm p.decoded.hints →
         Outcome (fun m e ↦ m.unconstrainedReads = #[] ∧ m.cycles = e.stepCount ∧
             m.mem.len = 2 ^ e.logMemorySize ∧
             ∀ i : Fin (2 ^ e.logMemorySize), m.mem.word i = e.memory i)
           (fun m ↦ m.unconstrainedReads ≠ #[])
-          (executeOnce T (planNew (d.compiled hints') d.witness).1 d.witness d.publicInput)
+          (executeOnce T (planNew (p.decoded.compiled hints') p.decoded.witness).1
+            p.decoded.witness p.decoded.publicInput)
           (Exec.execute x.prog x.input x.adv) := by
-  obtain ⟨d, hd, hmf', hwit, hpub, hall⟩ := start_okOr hv he hmf hI hH hA hNB hNL hS hE hV
-  refine ⟨d, hd, fun hints' hp ↦ ?_⟩
+  obtain ⟨p, hd, hmf', hwit, hpub, -, -, hall⟩ := start_okOr hv he hmf hI hH hA hNB hNL hS hE hV
+  refine ⟨p, hd, fun hints' hp ↦ ?_⟩
   obtain ⟨hgood, henc, hex⟩ := hall hints' hp
   have := executeOnce_compiled (T := T) hgood henc hv.1 (pi := x.input)
-    (witness := d.witness) (by rw [hwit]; exact hv.2.2.2.2)
+    (witness := p.decoded.witness) (by rw [hwit]; exact hv.2.2.2.2)
   rw [hex] at this
   rw [hpub]
   exact this
@@ -463,22 +395,38 @@ theorem start_executeOnce {T : Type} [GPowTable T] [LawfulGPowTable T] {x : Inpu
 theorem start_executeOnce_inputAt {T : Type} [GPowTable T] [LawfulGPowTable T]
     {R : BitVec 64 → Prop} {dm : DataMem} {inp : BitVec 64} {x : Input}
     (hi : InputAt R dm inp x) (hv : ValidInput x) :
-    ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (d : Decoded),
-      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) d ∧
-      ∀ hints', hints'.Perm d.hints →
+    ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (p : Program),
+      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) p ∧
+      ∀ hints', hints'.Perm p.decoded.hints →
         Outcome (fun m e ↦ m.unconstrainedReads = #[] ∧ m.cycles = e.stepCount ∧
             m.mem.len = 2 ^ e.logMemorySize ∧
             ∀ i : Fin (2 ^ e.logMemorySize), m.mem.word i = e.memory i)
           (fun m ↦ m.unconstrainedReads ≠ #[])
-          (executeOnce T (planNew (d.compiled hints') d.witness).1 d.witness d.publicInput)
+          (executeOnce T (planNew (p.decoded.compiled hints') p.decoded.witness).1
+            p.decoded.witness p.decoded.publicInput)
           (Exec.execute x.prog x.input x.adv) := by
   obtain ⟨-, -, hmf, A, pI, pH, pA, pNB, pNL, pS, pE, pV, he, -, hI, hH, hA, hNB, hNL, hS, hE,
     hV⟩ := hi
-  obtain ⟨d, hd, h⟩ := start_executeOnce (T := T) hv he hmf (AreaOk.of_wordArea hI)
+  obtain ⟨p, hd, h⟩ := start_executeOnce (T := T) hv he hmf (AreaOk.of_wordArea hI)
     (AreaOk.of_wordArea hH) (AreaOk.of_wordArea hA) (AreaOk.of_byteArea hNB)
     (AreaOk.of_wordArea hNL) (AreaOk.of_wordArea hS) (AreaOk.of_wordArea hE)
     (AreaOk.of_wordArea hV)
-  exact ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, d, hd, h⟩
+  exact ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, p, hd, h⟩
+
+/-- **`start_okOr` on `InputAt`**: the input `x` at `inp`, whose words are valid. -/
+theorem start_inputAt {R : BitVec 64 → Prop} {dm : DataMem} {inp : BitVec 64} {x : Input}
+    (hi : InputAt R dm inp x) (hv : ValidInput x) :
+    ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (p : Program),
+      OkOr (start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A)) p ∧
+      p.stacked.map kOf = (bytecodeWords x.prog).toArray ∧
+      log2Strict p.decoded.prog.length = x.prog.logSize := by
+  obtain ⟨-, -, hmf, A, pI, pH, pA, pNB, pNL, pS, pE, pV, he, -, hI, hH, hA, hNB, hNL, hS, hE,
+    hV⟩ := hi
+  obtain ⟨p, hd, -, -, -, hb, hl, -⟩ := start_okOr hv he hmf (AreaOk.of_wordArea hI)
+    (AreaOk.of_wordArea hH) (AreaOk.of_wordArea hA) (AreaOk.of_byteArea hNB)
+    (AreaOk.of_wordArea hNL) (AreaOk.of_wordArea hS) (AreaOk.of_wordArea hE)
+    (AreaOk.of_wordArea hV)
+  exact ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, p, hd, hb, hl⟩
 
 /-- **A valid input never gets `BAD_INPUT` or `BAD_PROGRAM`**: for every allocation oracle `start`
 fails only with `ALLOC_FAILED`. -/
@@ -492,7 +440,7 @@ theorem start_error_allocFailed {x : Input} {A : Areas} (hv : ValidInput x) (he 
     (o : List Bool) (s : Nat)
     (h : start (Header.ofInput x A pI pH pA pNB pNL pS pE pV) (Contents.ofAreas A) o = .error s) :
     s = allocFailed := by
-  obtain ⟨d, hd, -⟩ := start_okOr hv he hmf hI hH hA hNB hNL hS hE hV
+  obtain ⟨p, hd, -⟩ := start_okOr hv he hmf hI hH hA hNB hNL hS hE hV
   rcases hd o with ⟨o', hv'⟩ | hv'
   · have := hv'.symm.trans h
     exact absurd this (by simp)
