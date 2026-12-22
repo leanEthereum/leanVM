@@ -2270,7 +2270,8 @@ noncomputable def Fn.«pcs_keccak_tail__L2».csig : Mode.Sig :=
     [6, 7, 8], [], [], [], [], [], [], [], [], []⟩
 noncomputable def Fn.«pcs_ood_coordinate».csig : Mode.Sig :=
   ⟨Fn.«pcs_ood_coordinate».entry, [0, 1, 2, 3, 4, 5, 6, 7], none, [⟨0, 0, [((.fr 2), 1), ((.fr 7),
-    1)]⟩], [], [], [8], [], [], [], [], [], [], [], [], []⟩
+    1)]⟩], [⟨⟨0, 0, [((.fr 2), 1)]⟩, (.num 0), (.num 256), 1, 0⟩], [], [8], [], [], [], [], [], [],
+    [], [], []⟩
 noncomputable def Fn.«pcs_open_loop0».csig : Mode.Sig :=
   ⟨Fn.«pcs_open_loop0».entry, [0, 1, 2, 3, 4, 5, 6, 7], (some 8), [⟨0, 0, [((.fr 2), 10), ((.fr 4),
     1)]⟩, ⟨0, 1, [((.fr 2), 10), ((.fr 4), 1)]⟩, ⟨0, 2, [((.fr 2), 10), ((.fr 4), 1)]⟩, ⟨0, 3,
