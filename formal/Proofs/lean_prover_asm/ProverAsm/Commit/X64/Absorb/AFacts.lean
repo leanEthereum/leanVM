@@ -92,7 +92,7 @@ theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
 theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
     GotAt m0 S (aRsP m0 st np up ups fp xs) absorbGot ∧
       ∀ l ∈ absorbGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
-  obtain ⟨hg, ho⟩ := gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
+  obtain ⟨hg, ho⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions (syms := absorbGot) (apre_rt h) (apre_regions h)
     (by simp [absorbGot, runtimeSyms])
   refine ⟨hg.areas fun a ha => ?_, ho⟩
   obtain ⟨ha, hpos⟩ := List.mem_filter.mp ha

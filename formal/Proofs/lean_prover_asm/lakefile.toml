@@ -63,6 +63,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
+  "ProverAsmMerkleX64",
 ]
 
 [leanOptions]
@@ -563,3 +564,9 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
+# The Merkle builder's x86-64 contracts, run by the symbolic executor's cut framework (`ProverAsm/Commit/X64`).
+[[lean_lib]]
+name = "ProverAsmMerkleX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Merkle.+"]
