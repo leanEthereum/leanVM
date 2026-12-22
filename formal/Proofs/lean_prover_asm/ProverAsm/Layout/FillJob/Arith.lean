@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Kit
+public import ProverAsm.Layout.FillJob.Pieces
 public import Bridge.ProverX64V3Clmul.Code.Witness.Closure0Closure24
 
 /-!
@@ -15,7 +16,7 @@ trampoline for both `Arith` tables (`tableFillVtables`' first). Its frame, from 
 - `128`, `136`, `144`, `152`, `160` the environment's words `wo`, `clo`, `np`, `pad`, `hp`; `168` the claim's stop;
 - `200` `32 t` (stored after the padding's copy); `344` the block's buffer, `15 · 32` words.
 
-Per task: the padding block copied into the buffer (`memcpy` of `3840` bytes, directive `62`); the block closure
+Per task: the padding block copied into the buffer (`memcpy` of `3840` bytes); the block closure
 (`FillBlockSpec`, directives `arithHd` to `arithTl`: the guard `32 t < nRows` and the rows, `cols`' closure
 inlined); each window of the height streamed (`memcpy` of the unaligned head, `vmovntdq` of the aligned middle,
 `memcpy` of the tail); `sfence` and the epilogue after the last task.
@@ -33,10 +34,10 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 /-- The trampoline's code. -/
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure24.code
 
-/-- The block closure's piece: from the guard's `subq %rbx, %rax` after `200(%rsp)` is stored (`67`) to
-`.LBB454_104`, the streaming's head (`748`). -/
+/-- The block closure's piece: from the guard's `subq %rbx, %rax` after `200(%rsp)` is stored to `.LBB454_104`, the
+streaming's head. Indices into the ingested `code`, not lines of the `.s` file (`FillPieces`); `arith_pin` checks them. -/
 def arithHd : Nat := 67
-def arithTl : Nat := 748
+def arithTl : Nat := 730
 
 /-- The frame's size from RSP, and the buffer's offset. -/
 def frameSize : Nat := 4184
@@ -61,5 +62,10 @@ def ArithBlockSpec [Host] [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop :=
     (FrameAt isXor)
 
 end
+
+open ProverAsm.Contract.Layout.FillPieces in
+/-- The directive after `arithHd` is the guard's `jbe` to `.LBB454_104`, at `arithTl`. -/
+public theorem arith_pin : (jccTo code (arithHd + 1) ".LClosure0Closure24_104" &&
+    labelAt code arithTl ".LClosure0Closure24_104") = true := by decide +kernel
 
 end ProverAsm.Contract.Layout.FillJobArith
