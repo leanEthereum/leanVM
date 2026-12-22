@@ -681,6 +681,48 @@ theorem vecOk_unpackW16 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
   · exact eval_laneByte ha hs
   · exact eval_laneByte hb hs
 
+/-- `VPUNPCKLBW`'s and `VPUNPCKHBW`'s lanes. -/
+theorem vecOk_unpackW8 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
+    {a b : BitVec w.bits} (hF : unpackLanes high .W8 (vlanes w) la lb = some r)
+    (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W8.toLaneWidth.bits ≤ w.bits) :
+    VecOk env r (BitVec.unpack Width.W8.toLaneWidth high a b h) := by
+  simp only [unpackLanes, Option.some.injEq] at hF
+  subst hF
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  refine vecOk_assemble fun p hp => ?_
+  rw [BitVec.unpack, lane_ofLanes w .W8 _ h p (by simp only [LaneWidth.bits]; omega), unpackBByte]
+  simp only [LaneWidth.bits, beq_iff_eq, Nat.reduceDiv, Nat.reduceMul]
+  have hs : 8 * (16 * (p / 16) + (if high then 8 else 0) + p % 16 / 2) + 8 ≤ w.bits := by
+    cases high <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+  by_cases h2 : p % 2 = 0
+  · simp only [h2, ↓reduceIte]
+    rw [eval_laneByte ha hs]
+  · simp only [h2, ↓reduceIte]
+    rw [eval_laneByte hb hs]
+
+/-- `VPUNPCKLDQ`'s and `VPUNPCKHDQ`'s lanes. -/
+theorem vecOk_unpackW32 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
+    {a b : BitVec w.bits} (hF : unpackLanes high .W32 (vlanes w) la lb = some r)
+    (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W32.toLaneWidth.bits ≤ w.bits) :
+    VecOk env r (BitVec.unpack Width.W32.toLaneWidth high a b h) := by
+  simp only [unpackLanes, Option.some.injEq] at hF
+  subst hF
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  have hk := bits_eq_lanes w
+  refine VecOk.ofDwords (vlanes w) hk fun i hi => ?_
+  rw [dw32_eq_lane, BitVec.unpack, lane_ofLanes w .W32 _ h i (by simp only [LaneWidth.bits]; omega),
+    unpackDWord]
+  simp only [LaneWidth.bits, beq_iff_eq, Nat.reduceDiv, Nat.reduceMul]
+  have hs : 32 * (4 * (i / 4) + (if high then 2 else 0) + i % 4 / 2) + 32 ≤ w.bits := by
+    cases high <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+  by_cases h2 : i % 2 = 0
+  · simp only [h2, ↓reduceIte]
+    rw [← ha.dw32 hs] 
+    cases high <;> rfl
+  · simp only [h2, ↓reduceIte]
+    rw [← hb.dw32 hs]
+    cases high <;> rfl
+
 /-- `VPUNPCKLQDQ`'s and `VPUNPCKHQDQ`'s lanes. -/
 theorem vecOk_unpackLanes {w : AvxWidth} {high : Bool} {n : Width} {la lb r : List Sym}
     {a b : BitVec w.bits} (hF : unpackLanes high n (vlanes w) la lb = some r)
@@ -691,8 +733,14 @@ theorem vecOk_unpackLanes {w : AvxWidth} {high : Bool} {n : Width} {la lb r : Li
   by_cases h16 : n = .W16
   · subst h16
     exact vecOk_unpackW16 hF ha hb h
-  cases n <;> first | exact absurd rfl h16 | skip
-  all_goals simp only [unpackLanes, Option.some.injEq, reduceCtorEq] at hF
+  by_cases h8 : n = .W8
+  · subst h8
+    exact vecOk_unpackW8 hF ha hb h
+  by_cases h32 : n = .W32
+  · subst h32
+    exact vecOk_unpackW32 hF ha hb h
+  cases n <;> first | exact absurd rfl h16 | exact absurd rfl h8 | exact absurd rfl h32 | skip
+  all_goals simp only [unpackLanes, Option.some.injEq] at hF
   subst hF
   refine VecOk.mkLanes (vlanes w) hk fun i hi => ?_
   rw [lane64_eq_lane, BitVec.unpack, lane_ofLanes w .W64 _ _ i (lt_lanes hi)]

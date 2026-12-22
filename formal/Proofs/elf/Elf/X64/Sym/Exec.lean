@@ -1538,12 +1538,23 @@ def rorLanes (n : Width) (k : Nat) (c : BitVec 8) (a : List Sym) : Option (List 
   | .W32 => some (map32 k (fun x => mkBin .ror .W32 x (.lit (c.toNat % 32))) a)
   | _ => none
 
-/-- The lanes of an unpack of qwords (`VPUNPCKLQDQ`, `VPUNPCKHQDQ`). -/
+/-- Byte `p` of an unpack of bytes (`BitVec.unpack .W8`), zero-extended: within each 128-bit block,
+the bytes of the low (or with `high` the high) half of `a` and `b` alternately, `a` first. -/
+def unpackBByte (high : Bool) (a b : List Sym) (p : Nat) : Sym :=
+  laneByte (if p % 2 = 0 then a else b) (16 * (p / 16) + (if high then 8 else 0) + p % 16 / 2)
+
+/-- Dword `i` of an unpack of dwords (`BitVec.unpack .W32`): within each 128-bit block, the dwords of
+the low (or with `high` the high) half of `a` and `b` alternately, `a` first. -/
+def unpackDWord (high : Bool) (a b : List Sym) (i : Nat) : Sym :=
+  dword (if i % 2 = 0 then a else b) (4 * (i / 4) + (if high then 2 else 0) + i % 4 / 2)
+
+/-- The lanes of an unpack of bytes, words, dwords or qwords (`VPUNPCKL`, `VPUNPCKH`). -/
 def unpackLanes (high : Bool) (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
   match n with
   | .W64 => some (mkLanes k (unpackLane high a b))
   | .W16 => some (mkLanes k (assembleLane (unpackWByte high a b)))
-  | _ => none
+  | .W8 => some (mkLanes k (assembleLane (unpackBByte high a b)))
+  | .W32 => some (ofDwords k (unpackDWord high a b))
 
 /-- The lanes of a dword blend (`VPBLENDD`): dword `i` from `b` where bit `i mod 8` of `imm` is
 set. -/

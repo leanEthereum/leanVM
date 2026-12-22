@@ -802,4 +802,43 @@ example : ((exec [vins (.vpalignr (Y .mm3) (Y .mm0) (Y .mm1) (.int64 0))] alnS).
     (·.1.vreg .mm3)) = some (some [.var 4, .var 5, .var 6, .var 7]) := by
   decide +kernel
 
+/-! ## `VPUNPCKLBW`, `VPUNPCKHBW`, `VPUNPCKLDQ` and `VPUNPCKHDQ` -/
+example : ((exec [vins (.vpunpckl .W8 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x228922ab22cd22ef, .lit 0x1101112311451167, .lit 0x664b665a66696678, .lit 0x550f551e552d553c]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckl .W8 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x228922ab22cd22ef, .lit 0x1101112311451167]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckh .W8 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x4476445444324410, .lit 0x33fe33dc33ba3398, .lit 0x8844883388228811, .lit 0x7788777777667755]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckh .W8 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x4476445444324410, .lit 0x33fe33dc33ba3398]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckl .W32 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x2222222289abcdef, .lit 0x1111111101234567, .lit 0x666666664b5a6978, .lit 0x555555550f1e2d3c]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckl .W32 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x2222222289abcdef, .lit 0x1111111101234567]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckh .W32 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x4444444476543210, .lit 0x33333333fedcba98, .lit 0x8888888844332211, .lit 0x7777777788776655]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckh .W32 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x4444444476543210, .lit 0x33333333fedcba98]) := by
+  decide +kernel
+
+/-- Dwords unpack as dword values of the source lanes: symbolic lanes give `dword` expressions. -/
+example : ((exec [vins (w := .W128) (.vpunpckl .W32 (X .mm3) (X .mm0) (X .mm1))] alnS).map
+    (·.1.vreg .mm3)) = some (some [join32 (dword [.var 0, .var 1] 0) (dword [.var 4, .var 5] 0),
+      join32 (dword [.var 0, .var 1] 1) (dword [.var 4, .var 5] 1)]) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops
