@@ -1425,6 +1425,12 @@ def clmulLane (a b : List Sym) (imm : BitVec 8) (j : Nat) : Sym :=
 def unpackLane (high : Bool) (a b : List Sym) (i : Nat) : Sym :=
   vlaneAt (if i % 2 = 0 then a else b) (2 * (i / 2) + if high then 1 else 0)
 
+/-- Byte `p` of an unpack of words (`BitVec.unpack .W16`), zero-extended: within each 128-bit block,
+the words of the low (or with `high` the high) half of `a` and `b` alternately, `a` first. -/
+def unpackWByte (high : Bool) (a b : List Sym) (p : Nat) : Sym :=
+  laneByte (if (p / 2) % 2 = 0 then a else b)
+    (16 * (p / 16) + (if high then 8 else 0) + 2 * (p % 16 / 4) + p % 2)
+
 /-- Lane `i` of a permutation of qwords (`BitVec.permuteQwords`) of the `k` lanes of `a`. -/
 def permqLane (k : Nat) (a : List Sym) (imm : BitVec 8) (i : Nat) : Sym :=
   vlaneAt (mkLanes k (vlaneAt a)) (4 * (i / 4) + (imm.toNat >>> (2 * (i % 4))) % 4)
@@ -1507,6 +1513,7 @@ def rorLanes (n : Width) (k : Nat) (c : BitVec 8) (a : List Sym) : Option (List 
 def unpackLanes (high : Bool) (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
   match n with
   | .W64 => some (mkLanes k (unpackLane high a b))
+  | .W16 => some (mkLanes k (assembleLane (unpackWByte high a b)))
   | _ => none
 
 /-- The lanes of a dword blend (`VPBLENDD`): dword `i` from `b` where bit `i mod 8` of `imm` is
@@ -1563,6 +1570,14 @@ def pextrq (dst : Dst .W64) (src : AvxReg .W128) (imm : ConstExpr) (S : SState) 
   let ls ← S.vreg src.base
   let k ← imm8 imm
   let S' ← S.writeDst dst (vlaneAt ls (k.toNat % 2))
+  fall S'
+
+/-- `VPEXTRD dst, src, imm` to a 32-bit register or memory: dword `imm` modulo 4 of `src`. -/
+def pextrd (dst : Dst .W32) (src : AvxReg .W128) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let ls ← S.vreg src.base
+  let k ← imm8 imm
+  let S' ← S.writeDst dst (dword ls (k.toNat % 4))
   fall S'
 
 /-- `VMOVQ` between vector registers: lane 0, the lanes above cleared. -/
@@ -1758,6 +1773,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovOut n dst src, S | _, .movOut n dst src, S => VStep.movOut n dst src S
   | _, .vmovq dst src, S => VStep.movq dst src S
   | _, .vpextr .W64 (dw := .W64) dst src imm, S => VStep.pextrq dst src imm S
+  | _, .vpextr .W32 (dw := .W32) dst src imm, S => VStep.pextrd dst src imm S
   | _, .vzeroupper, S => fall S.zeroUpper
   | w, .vpxor dst src1 src2, S => match VStep.xorSelf dst src1 src2 S with
     | some r => some r

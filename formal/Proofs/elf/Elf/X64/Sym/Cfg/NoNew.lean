@@ -12,7 +12,10 @@ unmapped. Its facts at each cut can hold it, and it removes `Unm` from the frame
 
 - `NoNew.of_match`: a walk keeps it (it writes only in its regions, which are data memory);
 - `NoNew.of_sameOutside`: a callee keeps it when what it changes was data memory;
-- `SameOutside.drop_unm`: with it, `Unm` leaves a frame.
+- `NoNew.of_regions`: so does a run that changes only bytes of an environment's regions;
+- `SameOutside.drop_unm`: with it, `Unm` leaves a frame;
+- `At2.of_and`, `At2.and_fact`: a cut's facts `P ∧ Q` split and joined, for a callee's step that
+  proves `NoNew` with the facts and for a table of cuts whose facts carry it.
 -/
 
 namespace NativeRustcX64.Sym.Cfg
@@ -47,7 +50,35 @@ theorem NoNew.of_match {m0 d m : MachineData} {env : Env} {S : SState} (h : NoNe
   rw [← Env.addr_in_ro hwf hr h1, hmem, h0] at hmap
   exact absurd hmap (by decide)
 
+omit [Kraken.Labels] in
+/-- **A change inside `env`'s regions keeps `NoNew`**: they are data memory of `d`. -/
+theorem NoNew.of_regions {m0 d d' : MachineData} {env : Env} (h : NoNew m0 d) (hwf : env.WFRo)
+    (hmem : env.mem0 = d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ a, R a → ∃ (r : Nat) (b : BitVec 64) (sz : Nat), env.regions[r]? = some (b, sz) ∧
+      b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + sz) : NoNew m0 d' :=
+  h.of_sameOutside hs fun a ha => by
+    obtain ⟨r, b, sz, hr, h1, h2⟩ := hR a ha
+    have hmap := hwf.mapped r b sz hr (a.toNat - b.toNat) (by omega)
+    rwa [← Env.addr_in_ro hwf hr h1, hmem] at hmap
+
 end
+
+/-- A cut's facts that are a conjunction, split: a callee's step (`At2.call`) proves `NoNew` with the
+cut's facts. -/
+theorem At2.of_and [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (h : At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st) :
+    At2 k m0 fsz Out H A P g st ∧ Q g st.data :=
+  ⟨⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩, h.p.2⟩
+
+/-- A fact joined to a cut's facts: the facts of a table of cuts (`Cfg.spec2`) with `NoNew`. -/
+theorem At2.and_fact [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (h : At2 k m0 fsz Out H A P g st) (hq : Q g st.data) :
+    At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st :=
+  ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p, hq⟩
 
 /-- **`Unm` leaves a frame** when the bytes the entry did not map are still unmapped. -/
 theorem SameOutside.drop_unm {m0 d : MachineData} {R : BitVec 64 → Prop}

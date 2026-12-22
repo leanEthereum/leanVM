@@ -673,4 +673,30 @@ example : ((exec [vins (w := .W256) (.vpbroadcast .W32 (Y .mm3) (.mem (at_ 4)))]
 example : exec [vins (w := .W128) (.vpbroadcast .W32 (X .mm3) (.mem (at_ 61)))] startMem = none := by
   rfl
 
+/-! ## `VPUNPCKLWD`, `VPUNPCKHWD` and `VPEXTRD` -/
+
+/-- Words interleaved, `a` first, in each 128-bit block: the low four (high four) words of each half. -/
+example : ((exec [vins (.vpunpckl .W16 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x222289ab2222cdef, .lit 0x1111012311114567, .lit 0x66664b5a66666978, .lit 0x55550f1e55552d3c]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckh .W16 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x4444765444443210, .lit 0x3333fedc3333ba98, .lit 0x8888443388882211, .lit 0x7777887777776655]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckl .W16 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x222289ab2222cdef, .lit 0x1111012311114567]) := by
+  decide +kernel
+
+/-- `VPEXTRD $3`: dword 3 into the 32-bit register, zero-extended into the 64-bit one. -/
+example : ((exec [vins (w := .W128) (.vpextr .W32 (.reg (.low .rax .W32)) (.xmm .mm0) (.int64 3))]
+    (startLit.setReg .rax (some (.lit 0xffffffffffffffff)))).map (·.1.reg .rax)) =
+    some (some (.lit 0xfedcba98)) := by
+  decide +kernel
+
+/-- The index is taken modulo 4. -/
+example : ((exec [vins (w := .W128) (.vpextr .W32 (.reg (.low .rax .W32)) (.xmm .mm0) (.int64 4))]
+    startLit).map (·.1.reg .rax)) = some (some (.lit 0x89abcdef)) := by
+  decide +kernel
+
 end NativeRustcX64.Sym.Test.Ops
