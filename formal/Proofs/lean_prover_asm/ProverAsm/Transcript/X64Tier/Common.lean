@@ -406,7 +406,7 @@ theorem fsAt_stored [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
 ghosts but those of `ex`, which the return gives; `B`'s registers are the callee-saved ones as the
 leaf has them and RSP 8 above, its words the leaf's, its first `p` regions `A`'s, the leaf's writes
 in `lim`. -/
-def retOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) (S : SState)
+@[expose] def retOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) (S : SState)
     (lim : List (Nat × Nat × Nat)) : Bool :=
   σ.all (fun q => decide (18 ≤ q.1)) && ex.all (fun j => decide (18 ≤ j)) &&
     B.regs.all (fun q => (calleeSaved q.1 && regOk σ ex A B S q) ||
