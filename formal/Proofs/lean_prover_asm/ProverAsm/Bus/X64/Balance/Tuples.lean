@@ -87,6 +87,9 @@ theorem cov61 : ((c61.dirty ++ limT).filter (·.1 != 7)).all (covered σ61 [] c6
 theorem cov75 : ((c61.dirty ++ limT).filter (·.1 != 7)).all (covered [] [] c61 c75) = true := by decide +kernel
 theorem lim7 : ∀ q ∈ c61.dirty ++ limT, q.1 = 7 → q.2.1 = 0 ∧ q.2.2 = 16 := by decide +kernel
 
+theorem w_within : writesWithin w46.S1 limE = true ∧ writesWithin w61.S0 limT = true ∧
+    writesWithin w61.S1 limT = true := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Balance

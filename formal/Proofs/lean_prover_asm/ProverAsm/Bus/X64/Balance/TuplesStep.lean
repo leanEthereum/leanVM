@@ -342,6 +342,119 @@ theorem body_leaf (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
 
 end
 
+theorem sub_apply (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by simp [BinOp.apply, low, ext]
+theorem add_apply (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by simp [BinOp.apply, low, ext]
+
+/-- The block's test: RAX (ghost 33) and itself, zero or not. -/
+theorem nz_cond [Kraken.Labels] {env : Env} (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 33) (.var 33)) (.lit 0)).eval env = false) :
+    env.vars 33 ≠ 0 := by
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low, ext, BitVec.and_self] at h
+  simpa using h
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+
+/-- **Round the loop**: from 61 before tuple `kk`, at 61 before `kk + 1`, or at 75 after the sixteenth. -/
+theorem step61 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {n kk : Nat}
+    (hn : 0 < n) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n kk) g st) :
+    Eventually (step1 Host.exe) (fun st' =>
+      (kk + 1 < 16 ∧ ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 n (kk + 1)) g' st') ∨
+      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 n) g' st') st := by
+  obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hlive, hnb⟩, h27, hk, h34, h37, h38, h39, h41, htup⟩ := hA.p
+  have hn16 : n * 16 < 2 ^ 64 := h27 ▸ (g 27).isLt
+  have hM : n ≤ (16 - kk) * n := Nat.le_mul_of_pos_left n (by omega)
+  -- the test: `n` at most the length left after the tuple
+  have hcond : ∀ {b : Bool}, ((SBool.cmp .ult .W64 (.bin .shr .W64 (.var 27) (.lit 4))
+        (.bin .sub .W64 (.var 38) (.bin .shr .W64 (.var 27) (.lit 4)))).or
+      (.cmp .eq .W64 (.bin .shr .W64 (.var 27) (.lit 4))
+        (.bin .sub .W64 (.var 38) (.bin .shr .W64 (.var 27) (.lit 4))))).eval (c61.envAt k g st.data) = b →
+      decide (n ≤ (16 - kk) * n - n) = b := by
+    intro b hb
+    rw [le_cond] at hb
+    have e1 : (Sym.bin .shr .W64 (.var 27) (.lit 4)).eval (c61.envAt k g st.data) = BitVec.ofNat 64 n := shr_n h27
+    have e2 : (Sym.bin .sub .W64 (.var 38) (.bin .shr .W64 (.var 27) (.lit 4))).eval (c61.envAt k g st.data) =
+        g 38 - BitVec.ofNat 64 n := by
+      show BinOp.apply .sub .W64 (g 38) ((Sym.bin .shr .W64 (.var 27) (.lit 4)).eval _) = _
+      rw [e1, sub_apply]
+    rw [e1, e2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega),
+      h38] at hb
+    exact hb
+  -- the ghosts the edges leave
+  have g61 : ∀ j ∈ [26, 27, 33, 41], gOf σ61 (c61.envAt k g st.data) j = g j := fun j hj =>
+    gOf_none (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; rcases hj with rfl | rfl | rfl | rfl <;> rfl)
+  have g0 : ∀ j, gOf [] (c61.envAt k g st.data) j = g j := fun j => gOf_none rfl
+  have hb7 : (c61.envAt k g st.data).base 7 = g 34 := Env.base_eq (c61_r7 g)
+  -- a byte of the dirty ranges: carried, or in the block
+  have hcov : ∀ {σ : List (Nat × Sym)} {B : Cut2} {d' : MachineData} {g' : Nat → BitVec 64},
+      ((c61.dirty ++ limT).filter (·.1 != 7)).all (covered σ [] c61 B) = true →
+      GOk σ [] (c61.envAt k g st.data) g' →
+      ∀ x, InLim (c61.envAt k g st.data) (c61.dirty ++ limT) x ∨ Hp σ0 m0 g x →
+        InLim (B.envAt k g' d') B.dirty x ∨ Hp σ0 m0 g' x := by
+    intro σ B d' g' hc hv x hx
+    rcases hx with hl | hx
+    · rcases inLim_split hl 7 with hl | ⟨q, hq, hq7, b, sz, hb, h1, h2⟩
+      · exact .inl (covered_all hv hc hl)
+      · obtain ⟨hq1, hq2⟩ := lim7 q hq hq7
+        rw [show (c61.envAt k g st.data).regions = c61.regions g from rfl, c61_r7] at hb
+        cases hb
+        rw [hq1] at h1
+        rw [hq2] at h2
+        rw [h34] at h1 h2
+        exact .inr (tuple_hp hnb hk (by omega) (by omega))
+    · exact .inr hx
+  refine At2.walk hp hA (cuts := cutsA) (jt := jumpTargets) w61 ⟨trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- round the loop
+    have hc1 := hcond hc.1
+    have hk1 : kk + 1 < 16 := by
+      have := of_decide_eq_true hc1
+      by_contra hc'
+      have h1 : 16 - kk = 1 := by omega
+      rw [h1, Nat.one_mul, Nat.sub_self] at this
+      omega
+    obtain ⟨hrt', hnb', htup'⟩ := body_leaf h hS hA hm w_within.2.1 w61_writes.1 hrt hlive hnb
+    have e34 : gOf σ61 (c61.envAt k g st.data) 34 = g 33 + BitVec.ofNat 64 (16 * (kk + 1)) := by
+      show BinOp.apply .sub .W64 ((c61.envAt k g st.data).base 7 + BitVec.ofInt 64 24) (BitVec.ofNat 64 8) = _
+      rw [sub_apply, hb7, h34, tup_next]
+    refine .done _ (.inl ⟨hk1, _, hA.next (B := c61) (σ := σ61) (p := 7) (lim := limT) hm hpc e61_61
+      (fresh_win h hS (by decide) (by decide) (fun r hr => regions_keep hA rfl rfl rfl (by decide) hr)
+        (c61_r7 _) (by decide) (by rw [e34]; exact hnb'.sub (by omega) (by decide)))
+      (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov cov61 fun _ _ => rfl) ?_⟩)
+    rw [← g61 33 (by decide)] at e34
+    refine ⟨⟨(hm.df).trans hdf, hargs.gOf (by decide), ?_, ?_, σ1, hrt', ?_, ?_⟩, ?_, hk1, e34, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [g61 33 (by decide)]; exact h33
+    · rw [g61 33 (by decide)]; exact h16
+    · rw [g61 33 (by decide)]; exact hlive
+    · rw [g61 33 (by decide)]; exact hnb'
+    · rw [g61 27 (by decide)]; exact h27
+    · show BinOp.apply .add .W64 (g 37) (BitVec.ofNat 64 1) = _
+      rw [add_apply, h37, ← BitVec.ofNat_add]
+    · show (BinOp.apply .sub .W64 (g 38) (BinOp.apply .shr .W64 (g 27) (BitVec.ofNat 64 4))).toNat = _
+      rw [sub_apply, shr_n h27, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h38,
+        show 16 - kk = (16 - (kk + 1)) + 1 by omega, Nat.succ_mul, Nat.add_sub_cancel]
+    · show BinOp.apply .add .W64 (g 41) (g 39) = _
+      rw [add_apply, h41, h39, g61 26 (by decide), col_next]
+    · exact (g61 41 (by decide)).trans h41
+    · rw [g61 33 (by decide), g61 26 (by decide)]
+      exact fun j hj => htup' j hj
+  · -- out of the loop: the sixteenth tuple
+    have hc1 := hcond hc.1
+    have hk1 : kk = 15 := by
+      have := of_decide_eq_false hc1
+      by_contra hc'
+      have h2 : 2 * n ≤ (16 - kk) * n := Nat.mul_le_mul_right n (by omega)
+      omega
+    obtain ⟨hrt', hnb', htup'⟩ := body_leaf h hS hA hm w_within.2.2 w61_writes.2 hrt hlive hnb
+    refine .done _ (.inr ⟨_, hA.next (B := c75) (σ := []) (p := 7) (lim := limT) hm hpc e61_75 (fresh2_none (by decide))
+      (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov cov75 fun _ _ => rfl) ?_⟩)
+    rw [show gOf [] (c61.envAt k g st.data) = g from funext g0]
+    subst hk1
+    exact ⟨⟨(hm.df).trans hdf, hargs, h33, h16, σ1, hrt', hlive, hnb'⟩, h27, htup'⟩
+
+end
+
 end
 
 end ProverAsm.Bus.X64.Balance
