@@ -578,11 +578,11 @@ def ChunksJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fi
     (fun p ↦ y.J p ∨ RodataBytes p ∨ inputs p) (fun _ _ ↦ True) (y.eff vals) Eq (fun _ ↦ [])
 
 /-- **`fold_scalar`'s job** (trampoline `4`): windows of `R` rows, `4·R` scalars a chunk, the
-window's closure environment at `e`, reached by the chain `w0 → a`, `a → b`, `a + 8 → c`, `c → R`,
-`b → e`. -/
+window's closure environment at `e`, reached by the chain `w0 → a`, `a → b`, `b → p`, `b + 8 → c`,
+`c → R`, `p → e`. -/
 def FoldScalarJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
-  ∀ (y : ChunksView) vt (a b c e : BitVec 64) R fullRows identity values r inputs,
-    y.chain = [(y.w0, a.toNat), (a, b.toNat), (off a 8, c.toNat), (c, R), (b, e.toNat)] →
+  ∀ (y : ChunksView) vt (a b p c e : BitVec 64) R fullRows identity values r inputs,
+    y.chain = [(y.w0, a.toNat), (a, b.toNat), (b, p.toNat), (off b 8, c.toNat), (c, R), (p, e.toNat)] →
     y.width = 4 * R → y.len = 4 * fullRows → y.dst.toNat % 8 = 0 → Sorted identity → 0 < R →
     2 * fullRows ≤ values.size / 4 → 24 * values.size < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 4 y vt (fun d ↦ FoldWindowEnvAt d e identity values r) inputs
