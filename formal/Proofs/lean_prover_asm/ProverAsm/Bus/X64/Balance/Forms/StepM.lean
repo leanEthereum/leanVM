@@ -56,7 +56,7 @@ theorem fresh_blk (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (hlen : B.rs.length = 9) (hborn : 8 ∈ B.born) (hpos : ∀ x ∈ B.rs, 0 < x.2) {b : BitVec 64} {n : Nat}
     (hn : 0 < n) (hb : (B.regions g')[8]? = some (b, n)) (hmap : Mapped d'.dmem b n) (hnw : NoWrap b n)
     (hnew : ∀ i < n, σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) :
-    Fresh2 m0 d' (Out σ0 S pool wp T sc m0) B g' 8 := by
+    Fresh2 m0 d' (Out σ0 S pool wp T sc a m0) B g' 8 := by
   refine fresh2_new hlen hborn hb hmap hnw (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_
   · have hr2 : r2 < 8 := by have := regions_lt hb2; omega
     obtain ⟨r', nA, -, hA, hle⟩ := inherited hv hinh hr2 hb2
@@ -82,16 +82,16 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 the block (ghost `78 + s`) RAX's (ghost 201): `PB s`. -/
 theorem null_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {B : Cut2}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cM s) (PM rt S σ0 m0 a X s) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cM s) (PM rt S σ0 m0 a X s) g st)
     (hreg : ∀ L, RegOk σ0 S m0 (cM s) entryRs g L) {Sy : SState}
     (hm : Match ((cM s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) (hnz : g 201 ≠ 0)
     {p : Nat} (hok : edgeChk [(78 + s, .var 201)] (cM s) B p Sy [] = true)
     (hfr : ∀ σ, NewBlk σ0 m0 σ st'.data (g 201) 432 → InputsKept a m0 st'.data.dmem →
-      Fresh2 m0 st'.data (Out σ0 S pool wp T sc m0) B (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) p)
+      Fresh2 m0 st'.data (Out σ0 S pool wp T sc a m0) B (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) st'.data) =
       (B.envAt k (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : B.bounds = []) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) B (PB rt S σ0 m0 a X s)
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PB rt S σ0 m0 a X s)
       (gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data)) st' := by
   simp only [edgeChk, Bool.and_eq_true] at hok
   obtain ⟨⟨he2, hcov⟩, hl⟩ := hok

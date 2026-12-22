@@ -79,6 +79,11 @@ theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decid
 
 theorem addrE_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide
 
+theorem addrE_panic : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
+
+/-- The statics' bytes a dispatch reads: `TOPOLOGY`'s, `POOL`'s, `WORKER_ID` at `0x6000`, `GLOBAL_PANIC_COUNT`. -/
+def staticE : List (BitVec 64 × Nat) := [(0x2000, topoBytes), (0x3000, poolStaticBytes), (0x6000, 8), (0x3800, 8)]
+
 /-! ## The arguments -/
 
 /-- A word's 24-byte `Vec` header: capacity, pointer, length. -/
@@ -548,18 +553,21 @@ theorem poolMemE_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dmE q) : InRegi
 /-- **The pool's memory and the statics are safe**, at `m` with no stack, from the regions `rs`: their regions,
 below the GOT, apart from the stack's return address, the scratch and `rs`. -/
 theorem sharedApartE (m : MachineData) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dmE)
-    (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 0, 0 + 8)])
-    (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ rs)) :
+    (hst : RegionsApart (poolLay ++ staticE) [(rspOf m - BitVec.ofNat 64 0, 0 + 8)])
+    (hrs : RegionsApart (poolLay ++ staticE) (scr.regions 1 ++ rs)) :
     SharedApart σE 0 0x4000 0x5000 1 0x6000 scr rs m := by
   have hp : ∀ q, PoolMem 0x4000 0x5000 1 m.dmem q → InRegions poolLay q := fun q h ↦ poolMemE_in (hd ▸ h)
-  have hs : ∀ q, DispatchStatics 0x6000 q → InRegions staticLay q := fun _ h ↦ statics_in addrE_topology addrE_pool h
-  refine ⟨fun q h1 h2 ↦ regionsApart_of poolLay staticLay (by decide) q (hp q h1) (hs q h2), fun q hq ↦ ?_⟩
-  have hin : InRegions (poolLay ++ staticLay) q :=
+  have hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange 0x6000 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q → InRegions staticE q :=
+    fun _ h ↦ statics_in addrE_topology addrE_pool addrE_panic h
+  refine ⟨fun q h1 h2 ↦ regionsApart_of poolLay staticE (by decide) q (hp q h1) (hs q h2),
+    by rw [addrE_topology]; unfold NoWrap; decide, by rw [addrE_pool]; unfold NoWrap; decide, fun q hq ↦ ?_⟩
+  have hin : InRegions (poolLay ++ staticE) q :=
     hq.elim (fun h ↦ inRegions_append_left (hp q h)) fun h ↦ inRegions_append_right (hs q h)
   refine ⟨fun h ↦ hst q hin ⟨_, List.mem_singleton_self _, h⟩, fun h ↦ h, ?_, hrs q hin⟩
   obtain ⟨r, hr, hq'⟩ := hin
   have h1 : r.1.toNat + r.2 ≤ 0x91000 :=
-    (show ∀ r ∈ poolLay ++ staticLay, r.1.toNat + r.2 ≤ 0x91000 by decide) r hr
+    (show ∀ r ∈ poolLay ++ staticE, r.1.toNat + r.2 ≤ 0x91000 by decide) r hr
   have hb : q.toNat + 1 ≤ 0x91000 := by
     simp only [InRange, BitVec.toNat_sub] at hq'
     have := r.1.isLt

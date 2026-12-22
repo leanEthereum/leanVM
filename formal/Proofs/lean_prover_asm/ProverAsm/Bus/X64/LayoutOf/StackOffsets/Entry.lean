@@ -70,7 +70,7 @@ theorem rest_facts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
     (∀ x ∈ rs, NoWrap x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 ∧ ∀ i < x.2, Mine σ0 S m0 (x.1 + BitVec.ofNat 64 i)) ∧
       rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
-  obtain ⟨-, hmap, -, -, -, -, -, ⟨hall, -⟩, ⟨hpools, hpp, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, hmap, -, -, -, -, -, ⟨hall, -⟩, -, ⟨hpools, hpp, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hgot, -⟩ := pre_got hpre
   obtain ⟨⟨hnwr, -⟩, -⟩ := hall (reg m0 .rdi, 32) (by simp)
   refine ⟨fun x hx => ?_, ?_⟩
@@ -154,7 +154,7 @@ theorem pool_byte (hpre : StackOffsetsPre rt S σ0 sizes m0) {p : Label × List 
     (hp : p ∈ poolWords) {t : Nat} (ht : t < p.2.length) {i : Nat} (hi : i < 8) :
     m0.dmem.get? (labelAddr p.1 + BitVec.ofNat 64 (8 * t + i)) =
       some (byteOf (BitVec.ofNat 64 p.2[t]) i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
   have := ProverAsm.Bus.X64.bytes_of_usizeAt ((hpools p hp).1.2 t ht) i hi
   rwa [off, addr_add] at this
 
@@ -214,7 +214,7 @@ theorem entry_at (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) :
       obtain ⟨h1, -⟩ := entry_facts hpre hS
       have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
       rw [entry_regions] at hr'
-      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) (pre_parts hpre).2.2.2.2.2.2.2.2.2
+      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) (pre_parts hpre).2.2.2.2.2.2.2.2.2.2
 
 end
 

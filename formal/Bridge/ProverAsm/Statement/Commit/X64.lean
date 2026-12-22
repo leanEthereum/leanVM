@@ -171,17 +171,25 @@ def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
   TopologyAt T d ∧ PoolAt pool wp T d ∧ (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0) ∧
     TlsScratch σ T sc.tbs sc.off sc.lines d
 
-/-- **The memory a dispatch reads and keeps, safe from the call's other writes**: the pool's memory is none of
-the statics (`DispatchStatics`); and no byte of the pool's memory or the statics (`DispatchShared`) is on the
-`S` bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
+/-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
+(`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
+dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes). The pool's memory is none
+of the other four; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 do not wrap around; and no byte read is on the `S`
+bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
 `malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
 claim may regrow), or in one of the regions `rs` the call writes. Without it a call could overwrite
 `TOPOLOGY`, `POOL`, the pool or the dispatcher's `WORKER_ID`, and the next dispatch read another pool
-(`DispatchRt`). `GLOBAL_PANIC_COUNT` is `PanicFree`'s and `RodataSafe`'s. -/
+(`DispatchRt`). The statics' padding (`TOPOLOGY`'s last 4 bytes, `POOL`'s last 4) is not covered: in the
+whole pinned assembly every reference to `TOPOLOGY` and `POOL` is at a fixed offset within `[0, 20)` and
+`[0, 12)`; the only sites that take their address are the cold `OnceLock::initialize` paths, which run only
+when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. -/
 def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
     (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  (∀ q, PoolMem pool wp T m.dmem q → ¬ DispatchStatics cell q) ∧
-    ∀ q, DispatchShared pool wp T cell m.dmem q →
+  (∀ q, PoolMem pool wp T m.dmem q →
+      ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+        InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) ∧
+    NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
+    ∀ q, DispatchReads pool wp T cell m.dmem q →
       ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes
@@ -889,17 +897,17 @@ def SlotsAt (slots : List (BitVec 64 × Nat × Nat)) (d : DataMem) : Prop :=
 /-- **The enclosing function's frame at a fragment's start**: the `size` bytes from RSP (the frame the
 function's prologue allocated, its slots the fragment reads and writes) are data memory, do not wrap, and
 with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's and in no
-worker's scratch; `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do not
-wrap; the pool's memory and the statics a dispatch reads are off the `S` bytes of stack its callees may write
-and the return address, none of the runtime's, and apart from the frame and the regions `rs` the fragment
-writes (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
+worker's scratch; the pool's memory and the statics a dispatch reads are off the `S` bytes of stack its callees
+may write and the return address, none of the runtime's, and apart from the frame and the regions `rs` the
+fragment writes, and `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do
+not wrap (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
 `Regions` ask of the frame's slots they are given). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
-    NoWrap (addrOf topologyLabel) 20 ∧ SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
+    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
     GotApart f (size + 8)
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:

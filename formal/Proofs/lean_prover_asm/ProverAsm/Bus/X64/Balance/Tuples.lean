@@ -34,12 +34,12 @@ def c61 : Cut2 where
   ret := 76
 
 /-- **Before `layout` of the push side** (75): RDI the layout's place in the frame (`1296(%rsp)`), RSI and RDX the push
-blocks (ghost 4) and their count (3), RBX the count too. -/
+blocks (ghost 4) and their count (3), RBX the count and R12 the blocks too. -/
 def c75 : Cut2 where
   i := 75
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 0 1304), (.rsi, .var 4), (.rdx, .var 3), (.rbx, .var 3), (.r15, .var 2),
-    (.rbp, .var 8)]
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 0 1304), (.rsi, .var 4), (.rdx, .var 3), (.rbx, .var 3), (.r12, .var 4),
+    (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW ++ [blkW]
   dirty := dirtyF
   labels := labsF
@@ -71,6 +71,24 @@ theorem e46_61 : edgeOk2 σ46 c46 c61 7 w46.S1 limE = true := by decide +kernel
 theorem e61_61 : edgeOk2 σ61 c61 c61 7 w61.S0 limT = true := by decide +kernel
 theorem e61_75 : edgeOk2 [] c61 c75 7 w61.S1 limT = true := by decide +kernel
 theorem e46_75 : edgeOk2 [] c46 c75 7 w46.S2 limE = true := by decide +kernel
+
+/-- The walks' panic leaf (`malloc`'s null): RSP 8 into the frame. -/
+theorem w46_rsp : w46.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
+/-- The fill's writes, in both leaves of `w61`: the tuple's address (ghost 39) at 0, its length at 8. -/
+theorem w61_writes : (∀ t < 8, findWrite 7 t w61.S0.mem = some (.var 39, t) ∧
+      findWrite 7 (8 + t) w61.S0.mem = some (.bin .shr .W64 (.var 27) (.lit 4), t)) ∧
+    ∀ t < 8, findWrite 7 t w61.S1.mem = some (.var 39, t) ∧
+      findWrite 7 (8 + t) w61.S1.mem = some (.bin .shr .W64 (.var 27) (.lit 4), t) := by decide +kernel
+
+/-- The edges' dirty ranges: the frame's and the result's carried; a tuple's region left behind (the block). -/
+theorem cov46 : (c46.dirty ++ limE).all (covered σ46 [] c46 c61) = true := by decide +kernel
+theorem cov61 : ((c61.dirty ++ limT).filter (·.1 != 7)).all (covered σ61 [] c61 c61) = true := by decide +kernel
+theorem cov75 : ((c61.dirty ++ limT).filter (·.1 != 7)).all (covered [] [] c61 c75) = true := by decide +kernel
+theorem lim7 : ∀ q ∈ c61.dirty ++ limT, q.1 = 7 → q.2.1 = 0 ∧ q.2.2 = 16 := by decide +kernel
+
+theorem w_within : writesWithin w46.S1 limE = true ∧ writesWithin w61.S0 limT = true ∧
+    writesWithin w61.S1 limT = true := by decide +kernel
 
 end
 

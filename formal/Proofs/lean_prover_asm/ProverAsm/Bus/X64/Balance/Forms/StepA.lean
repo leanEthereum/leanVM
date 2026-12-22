@@ -84,7 +84,7 @@ them. -/
 theorem regOk_blk {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (h : BalancePre rt S σ0 T pool wp cell sc a m0)
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st) {s : Nat}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st) {s : Nat}
     {ext : List (Nat × Nat)} (hrs : A.rs = rsBlk s ++ ext) (hlab : A.labels = c0.labels)
     (h29 : g 29 = spansAt m0) {L : List (BitVec 64 × Nat)} (h8 : (g (78 + s), 432) ∈ L)
     (hext : ∀ x ∈ ext, (g x.1, x.2) ∈ L) : RegOk σ0 S m0 A entryRs g L := by
@@ -112,7 +112,7 @@ from `K`. -/
 theorem leaf_keep {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H A P g st) {Lw K : List (BitVec 64 × Nat)} {σ : RtState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st) {Lw K : List (BitVec 64 × Nat)} {σ : RtState}
     (hreg : RegOk σ0 S m0 A entryRs g Lw) (hB : Blocks σ0 m0 σ st.data (Lw ++ K)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk A entryRs lim = true) :
@@ -137,7 +137,7 @@ finished tables' blocks `Lt` and the older sides' `Lo`; the leaf keeps `Lo`'s by
 that keeps the blocks' bytes, `Lt`'s tables (`hcur`). -/
 theorem alloc_cA (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     {s t : Nat} (hs3 : s < 3) (ht : t < 6) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) A P g st)
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st)
     (h0 : A.rs[0]? = some (17, fsz + 72)) (hdf : st.data.df = false) (hargs : ArgsG g m0)
     {Lt Lo : List (BitVec 64 × Nat)} {σ : RtState}
     (hreg : RegOk σ0 S m0 A entryRs g (Lt ++ [(g (78 + s), 432)] ++ Lo))
@@ -152,7 +152,7 @@ theorem alloc_cA (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
     (hcur : ∀ (d' : DataMem) (d2 : MachineData),
       (∀ q, InBlk (Lt ++ [(g (78 + s), 432)] ++ Lo) q → d'.get? q = st1.data.dmem.get? q) →
       CurOk d' Lt (gC σv [(.rax, 200)] [] (A.envAt k g st.data) d2) t) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA s t)
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA s t)
       (PA rt S σ0 m0 a X s t) (gC σv [(.rax, 200)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   subst hl
   obtain ⟨hw0, hwt⟩ := wd_pos ht
@@ -192,12 +192,12 @@ theorem alloc_cA (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
 /-- **From a side's forms' block to its first `__rust_alloc`**: `cB s` with `PB s` to `cA s 0` with `PA s 0`. -/
 theorem alloc_cB (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     {s : Nat} (hs3 : s < 3) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB s) (PB rt S σ0 m0 a X s) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB s) (PB rt S σ0 m0 a X s) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match ((cB s).envAt k g st.data) Sy st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok ((cB s).envAt k g st.data) k st1 (.call l i)) (hl : l = rustAllocLabel)
     (hi : (cA s 0).i = i)
     (hok : callChk [] [(.rax, 200)] (cB s) (cA s 0) 9 Sy limB [(.rdi, .lit (24 * wd 0)), (.rsi, .lit 8)] = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA s 0)
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA s 0)
       (PA rt S σ0 m0 a X s 0) g st2) st1 := by
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hLc, hb16⟩ := hA.p
   subst hLc
@@ -214,14 +214,14 @@ theorem alloc_cB (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
 zeroing the coefficients' last element (`hz`), to `cA s (t + 1)` with `PA s (t + 1)`. -/
 theorem alloc_cZ (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     {s t : Nat} (hs3 : s < 3) (ht : t < 5) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ s t) (PZ rt S σ0 m0 a X s t) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ s t) (PZ rt S σ0 m0 a X s t) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match ((cZ s t).envAt k g st.data) Sy st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok ((cZ s t).envAt k g st.data) k st1 (.call l i)) (hl : l = rustAllocLabel)
     (hi : (cA s (t + 1)).i = i)
     (hok : callChk [(210 + t, .ptr 9 0)] [(.rax, 200)] (cZ s t) (cA s (t + 1)) 9 Sy (limZ t)
       [(.rdi, .lit (24 * wd (t + 1))), (.rsi, .lit 8)] = true)
     (hz : zeroOrKeep Sy 9 (24 * wd t) (24 * wd t - 24) = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA s (t + 1))
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA s (t + 1))
       (PA rt S σ0 m0 a X s (t + 1)) g st2) st1 := by
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hb16, Lt, hLc, hcur, hal8, hnz, hby⟩ := hA.p
   subst hLc
@@ -265,16 +265,16 @@ theorem alloc_cZ (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
 /-- Side 0's first `__rust_alloc`. -/
 theorem step_cB0 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 0)
       (PA rt S σ0 m0 a X 0 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wB0 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cB hral hSr h (by decide) hA hm hpc rfl rfl wB0_ok, trivial⟩
 
 theorem step_cZ00 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 0 0) (PZ rt S σ0 m0 a X 0 0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 1)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 0 0) (PZ rt S σ0 m0 a X 0 0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 1)
       (PA rt S σ0 m0 a X 0 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ00 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 0) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ00_ok
@@ -282,8 +282,8 @@ theorem step_cZ00 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ01 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 0 1) (PZ rt S σ0 m0 a X 0 1) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 2)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 0 1) (PZ rt S σ0 m0 a X 0 1) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 2)
       (PA rt S σ0 m0 a X 0 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ01 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 1) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ01_ok
@@ -291,8 +291,8 @@ theorem step_cZ01 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ02 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 0 2) (PZ rt S σ0 m0 a X 0 2) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 3)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 0 2) (PZ rt S σ0 m0 a X 0 2) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 3)
       (PA rt S σ0 m0 a X 0 3) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ02 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 2) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ02_ok
@@ -300,8 +300,8 @@ theorem step_cZ02 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ03 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 0 3) (PZ rt S σ0 m0 a X 0 3) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 4)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 0 3) (PZ rt S σ0 m0 a X 0 3) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 4)
       (PA rt S σ0 m0 a X 0 4) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ03 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 3) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ03_ok
@@ -309,8 +309,8 @@ theorem step_cZ03 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ04 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 0 4) (PZ rt S σ0 m0 a X 0 4) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 5)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 0 4) (PZ rt S σ0 m0 a X 0 4) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 5)
       (PA rt S σ0 m0 a X 0 5) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ04 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 4) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ04_ok
@@ -319,16 +319,16 @@ theorem step_cZ04 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 /-- Side 1's first `__rust_alloc`. -/
 theorem step_cB1 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 0)
       (PA rt S σ0 m0 a X 1 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wB1 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cB hral hSr h (by decide) hA hm hpc rfl rfl wB1_ok, trivial⟩
 
 theorem step_cZ10 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 1 0) (PZ rt S σ0 m0 a X 1 0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 1)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 1 0) (PZ rt S σ0 m0 a X 1 0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 1)
       (PA rt S σ0 m0 a X 1 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ10 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 0) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ10_ok
@@ -336,8 +336,8 @@ theorem step_cZ10 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ11 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 1 1) (PZ rt S σ0 m0 a X 1 1) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 2)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 1 1) (PZ rt S σ0 m0 a X 1 1) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 2)
       (PA rt S σ0 m0 a X 1 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ11 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 1) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ11_ok
@@ -345,8 +345,8 @@ theorem step_cZ11 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ12 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 1 2) (PZ rt S σ0 m0 a X 1 2) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 3)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 1 2) (PZ rt S σ0 m0 a X 1 2) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 3)
       (PA rt S σ0 m0 a X 1 3) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ12 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 2) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ12_ok
@@ -354,8 +354,8 @@ theorem step_cZ12 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ13 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 1 3) (PZ rt S σ0 m0 a X 1 3) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 4)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 1 3) (PZ rt S σ0 m0 a X 1 3) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 4)
       (PA rt S σ0 m0 a X 1 4) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ13 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 3) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ13_ok
@@ -363,8 +363,8 @@ theorem step_cZ13 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ14 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 1 4) (PZ rt S σ0 m0 a X 1 4) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 5)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 1 4) (PZ rt S σ0 m0 a X 1 4) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 5)
       (PA rt S σ0 m0 a X 1 5) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ14 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 4) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ14_ok
@@ -373,16 +373,16 @@ theorem step_cZ14 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 /-- Side 2's first `__rust_alloc`. -/
 theorem step_cB2 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 0)
       (PA rt S σ0 m0 a X 2 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wB2 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cB hral hSr h (by decide) hA hm hpc rfl rfl wB2_ok, trivial⟩
 
 theorem step_cZ20 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 0) (PZ rt S σ0 m0 a X 2 0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 1)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 0) (PZ rt S σ0 m0 a X 2 0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 1)
       (PA rt S σ0 m0 a X 2 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ20 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 0) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ20_ok
@@ -390,8 +390,8 @@ theorem step_cZ20 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ21 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 1) (PZ rt S σ0 m0 a X 2 1) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 2)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 1) (PZ rt S σ0 m0 a X 2 1) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 2)
       (PA rt S σ0 m0 a X 2 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ21 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 1) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ21_ok
@@ -399,8 +399,8 @@ theorem step_cZ21 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ22 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 2) (PZ rt S σ0 m0 a X 2 2) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 3)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 2) (PZ rt S σ0 m0 a X 2 2) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 3)
       (PA rt S σ0 m0 a X 2 3) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ22 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 2) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ22_ok
@@ -408,8 +408,8 @@ theorem step_cZ22 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ23 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 3) (PZ rt S σ0 m0 a X 2 3) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 4)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 3) (PZ rt S σ0 m0 a X 2 3) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 4)
       (PA rt S σ0 m0 a X 2 4) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ23 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 3) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ23_ok
@@ -417,8 +417,8 @@ theorem step_cZ23 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
 
 theorem step_cZ24 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ 2 4) (PZ rt S σ0 m0 a X 2 4) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 5)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ 2 4) (PZ rt S σ0 m0 a X 2 4) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 5)
       (PA rt S σ0 m0 a X 2 5) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ24 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ => alloc_cZ (t := 4) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ24_ok

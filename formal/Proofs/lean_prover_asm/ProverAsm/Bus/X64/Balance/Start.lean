@@ -93,13 +93,19 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
+/-- `Regions` of a prefix of the regions. -/
+theorem regions_left {σ : RtState} {m : MachineData} {S : Nat} {l1 l2 : List (BitVec 64 × Nat)}
+    (h : Regions σ m S (l1 ++ l2)) : Regions σ m S l1 :=
+  ⟨fun r hr => h.1 r (List.mem_append_left _ hr), (List.pairwise_append.mp h.2).1⟩
+
 /-- What the start needs of `BalancePre`. -/
 theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
-        a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) := by
+        (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++
+          ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact ⟨hdf, hrt, hmapR, h72, hmapA, hreg⟩
+  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg⟩
 
 /-- The stack arguments' facts `Regions` gives. -/
 theorem args_facts {rs : List (BitVec 64 × Nat)} (h : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: rs)) :
@@ -138,7 +144,7 @@ theorem pre_got (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
 apart. -/
 theorem start_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) :
     (∀ x ∈ startRegions m0, NoWrap x.1 x.2 ∧ Mapped m0.dmem x.1 x.2 ∧
-      ∀ i < x.2, ¬Out σ0 S pool wp T sc m0 (x.1 + BitVec.ofNat 64 i)) ∧
+      ∀ i < x.2, ¬Out σ0 S pool wp T sc a m0 (x.1 + BitVec.ofNat 64 i)) ∧
     (startRegions m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   obtain ⟨hgot, hgown⟩ := pre_got h
   obtain ⟨-, hrt, hmapR, h72, hmapA, hreg⟩ := pre_frame h
@@ -155,7 +161,7 @@ theorem start_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   unfold NoWrap at hnwR
   -- a byte of a start region, neither the runtime's nor below the frame, is not outer memory
   have hout : ∀ p : BitVec 64, ¬σ0.own p → ¬((rspOf m0).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - fsz) →
-      InRegions (startRegions m0) p → ¬Out σ0 S pool wp T sc m0 p := fun p ho hb hin hp => by
+      InRegions (startRegions m0) p → ¬Out σ0 S pool wp T sc a m0 p := fun p ho hb hin hp => by
     rcases hp with hp | hi | ⟨-, hn⟩
     · exact ho hp
     · exact hb (by rw [inRange_iff (by rw [hlo]; omega), hlo] at hi; omega)
@@ -248,16 +254,19 @@ theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : 
     have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
     exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
 
-/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
-of the pool's. -/
-theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
-    ¬Out σ0 S pool wp T sc m0 p := by
-  obtain ⟨-, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+/-- **A byte is not outer memory** when it is none of the runtime's, of the scratches', of the pool's, of the
+`ProverState`'s, off the stack and data memory at the entry. -/
+theorem not_out_of {p : BitVec 64} (hown : ¬σ0.own p) (hsc : ¬InRegions (sc.regions T) p)
+    (hpool : ¬PoolMem pool wp T m0.dmem p) (hps : ¬InRegions (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p)
+    (hret : ¬scratchRet m0 S p) (hmap : (m0.dmem.get? p).isSome) :
+    ¬Out σ0 S pool wp T sc a m0 p := by
   have hS : ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n p := fun n hn hi =>
     hret (Nat.lt_of_lt_of_le hi hn)
-  rintro (ho | hi | ⟨hd, -⟩)
+  rintro (ho | hi | ⟨hd | hd, -⟩)
   · exact hown ho
   · exact hS _ (by omega) hi
+  swap
+  · exact hps hd
   · rcases hd with hs | ho | hu | hpm | (⟨i, hi, hin⟩ | ho | hu)
     · exact hS _ (by omega) hs
     · exact hown ho
@@ -270,6 +279,14 @@ theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitV
     · exact hown ho
     · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
 
+/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
+of the pool's. -/
+theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬Out σ0 S pool wp T sc a m0 p := by
+  obtain ⟨hrs, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  exact not_out_of hown hsc hpool (fun ⟨r, hr, hq⟩ =>
+    hrs ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), hq⟩) hret hmap
+
 end
 
 section
@@ -281,7 +298,7 @@ function's address (`c0.i = 0` of code placed at `k`), entered from `m0` with `f
 any facts `P` that hold at the start. -/
 theorem start_at {k : Nat} (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG m0) m0) :
-    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c0 P (startG m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c0 P (startG m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   obtain ⟨hf, hpw⟩ := start_facts h hS
   obtain ⟨hgot, -⟩ := pre_got h
   obtain ⟨-, hrt, -, h72, hmapA, -⟩ := pre_frame h

@@ -72,13 +72,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 `memset(block, 0, 24 n_t - 24)`, the run is at `cZ s t` with `PZ s t`. -/
 theorem memset_cZ (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
     {s t : Nat} (ht : t < 6) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA s t) (PA rt S σ0 m0 a X s t) g st)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA s t) (PA rt S σ0 m0 a X s t) g st)
     (hnz : g 200 ≠ 0) {Sy : SState} {st1 : MachineState} (hm : Match ((cA s t).envAt k g st.data) Sy st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok ((cA s t).envAt k g st.data) k st1 (.call l i)) (hl : l = "memset")
     (hi : (cZ s t).i = i)
     (hok : callChk [] [] (cA s t) (cZ s t) 9 Sy limB
       [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit (24 * wd t - 24))] = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cZ s t)
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cZ s t)
       (PZ rt S σ0 m0 a X s t) g st2) st1 := by
   subst hl
   have hS : fsz ≤ S := by omega
@@ -173,7 +173,7 @@ theorem memset_cZ (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre 
     refine ⟨⟨hsav.1, hk2⟩, hs2.1.1, hs2.1.2.1.1, fun q hq => ?_, fun _ h => .inl h, hs2.1.2.1.2⟩
     refine (hsc q fun h => hq (.inr (.inl h))).trans (hso q fun h => hq (.inr (.inr (.inl ?_))))
     rwa [hrdi, hrdx] at h
-  have hG : ∀ q, InRange (g 200) (24 * wd t - 24) q → Out σ0 S pool wp T sc m0 q ∨ Unm m0 q := fun q hq => by
+  have hG : ∀ q, InRange (g 200) (24 * wd t - 24) q → Out σ0 S pool wp T sc a m0 q ∨ Unm m0 q := fun q hq => by
     have := (inRange_iff hcbnw).mp (hsub q hq)
     obtain ⟨j, hj, rfl⟩ := addr_of_range this.1 this.2
     exact (hnew j hj).imp_left .inl
@@ -236,8 +236,8 @@ theorem memset_cZ (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S) (h : BalancePre 
 
 theorem step_cA00 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 0) (PA rt S σ0 m0 a X 0 0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 0) (PA rt S σ0 m0 a X 0 0) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 0 0) (PZ rt S σ0 m0 a X 0 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA00 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 0) hset hSr h (by decide) hA
@@ -248,8 +248,8 @@ theorem step_cA00 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA01 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 1) (PA rt S σ0 m0 a X 0 1) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 1) (PA rt S σ0 m0 a X 0 1) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 0 1) (PZ rt S σ0 m0 a X 0 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA01 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 1) hset hSr h (by decide) hA
@@ -260,8 +260,8 @@ theorem step_cA01 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA02 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 2) (PA rt S σ0 m0 a X 0 2) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 2) (PA rt S σ0 m0 a X 0 2) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 0 2) (PZ rt S σ0 m0 a X 0 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA02 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 2) hset hSr h (by decide) hA
@@ -272,8 +272,8 @@ theorem step_cA02 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA03 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 3) (PA rt S σ0 m0 a X 0 3) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 3) (PA rt S σ0 m0 a X 0 3) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 0 3) (PZ rt S σ0 m0 a X 0 3) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA03 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 3) hset hSr h (by decide) hA
@@ -284,8 +284,8 @@ theorem step_cA03 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA04 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 4) (PA rt S σ0 m0 a X 0 4) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 4) (PA rt S σ0 m0 a X 0 4) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 0 4) (PZ rt S σ0 m0 a X 0 4) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA04 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 4) hset hSr h (by decide) hA
@@ -296,8 +296,8 @@ theorem step_cA04 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA05 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 0 5) (PA rt S σ0 m0 a X 0 5) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 0 5) (PA rt S σ0 m0 a X 0 5) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA05 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 5) hset hSr h (by decide) hA
@@ -308,8 +308,8 @@ theorem step_cA05 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA10 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 0) (PA rt S σ0 m0 a X 1 0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 0) (PA rt S σ0 m0 a X 1 0) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 1 0) (PZ rt S σ0 m0 a X 1 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA10 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 0) hset hSr h (by decide) hA
@@ -320,8 +320,8 @@ theorem step_cA10 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA11 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 1) (PA rt S σ0 m0 a X 1 1) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 1) (PA rt S σ0 m0 a X 1 1) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 1 1) (PZ rt S σ0 m0 a X 1 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA11 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 1) hset hSr h (by decide) hA
@@ -332,8 +332,8 @@ theorem step_cA11 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA12 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 2) (PA rt S σ0 m0 a X 1 2) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 2) (PA rt S σ0 m0 a X 1 2) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 1 2) (PZ rt S σ0 m0 a X 1 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA12 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 2) hset hSr h (by decide) hA
@@ -344,8 +344,8 @@ theorem step_cA12 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA13 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 3) (PA rt S σ0 m0 a X 1 3) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 3) (PA rt S σ0 m0 a X 1 3) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 1 3) (PZ rt S σ0 m0 a X 1 3) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA13 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 3) hset hSr h (by decide) hA
@@ -356,8 +356,8 @@ theorem step_cA13 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA14 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 4) (PA rt S σ0 m0 a X 1 4) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 4) (PA rt S σ0 m0 a X 1 4) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 1 4) (PZ rt S σ0 m0 a X 1 4) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA14 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 4) hset hSr h (by decide) hA
@@ -368,8 +368,8 @@ theorem step_cA14 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA15 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 1 5) (PA rt S σ0 m0 a X 1 5) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 1 5) (PA rt S σ0 m0 a X 1 5) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA15 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 5) hset hSr h (by decide) hA
@@ -380,8 +380,8 @@ theorem step_cA15 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA20 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 0) (PA rt S σ0 m0 a X 2 0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 0) (PA rt S σ0 m0 a X 2 0) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 2 0) (PZ rt S σ0 m0 a X 2 0) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA20 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 0) hset hSr h (by decide) hA
@@ -392,8 +392,8 @@ theorem step_cA20 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA21 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 1) (PA rt S σ0 m0 a X 2 1) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 1) (PA rt S σ0 m0 a X 2 1) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 2 1) (PZ rt S σ0 m0 a X 2 1) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA21 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 1) hset hSr h (by decide) hA
@@ -404,8 +404,8 @@ theorem step_cA21 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA22 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 2) (PA rt S σ0 m0 a X 2 2) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 2) (PA rt S σ0 m0 a X 2 2) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 2 2) (PZ rt S σ0 m0 a X 2 2) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA22 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 2) hset hSr h (by decide) hA
@@ -416,8 +416,8 @@ theorem step_cA22 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA23 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 3) (PA rt S σ0 m0 a X 2 3) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 3) (PA rt S σ0 m0 a X 2 3) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 2 3) (PZ rt S σ0 m0 a X 2 3) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA23 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 3) hset hSr h (by decide) hA
@@ -428,8 +428,8 @@ theorem step_cA23 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA24 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 4) (PA rt S σ0 m0 a X 2 4) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 4) (PA rt S σ0 m0 a X 2 4) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 2 4) (PZ rt S σ0 m0 a X 2 4) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA24 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 4) hset hSr h (by decide) hA
@@ -440,8 +440,8 @@ theorem step_cA24 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz �
 
 theorem step_cA25 (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cA 2 5) (PA rt S σ0 m0 a X 2 5) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cA 2 5) (PA rt S σ0 m0 a X 2 5) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
       (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st) st :=
   At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA25 ⟨rfl, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 5) hset hSr h (by decide) hA
