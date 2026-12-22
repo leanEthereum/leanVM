@@ -85,7 +85,7 @@ private theorem prefix_after_call (c : Ctx a s0 level ba b w m0) {d d' : Mem 64}
   · exact NativeRustcVm.Apart.not_inRange_add ht hin.1.2 c.tnw hj hw
 
 private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hsc : ∀ a s cc, Spec (label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s cc, Spec (Kraken.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s cc) (SumcheckPlainPost a s cc))
     {st : MachineState} {folded : Array EW} {s4 : TState}
     (hpc : st.pc = Host.addrOf (k + b20Offset)) (hl : Live m0 st.data folded)
@@ -310,7 +310,7 @@ private theorem copiedClaim (c : Ctx a s0 level ba b w m0) {st18 st19 : MachineD
     exact hw
 
 public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hsc : ∀ a s cc, Spec (label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsc : ∀ a s cc, Spec (Kraken.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s cc) (SumcheckPlainPost a s cc))
     {st : MachineState} {folded : Array EW} {s4 : TState}
     (hpc : st.pc = Host.addrOf (k + b18Offset)) (hl : Live m0 st.data folded)

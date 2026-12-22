@@ -64,11 +64,11 @@ private theorem packed_word : ∀ w < 36,
     (NativeRustcVm.Data.keccakOutputWindows.drop (8 * w)).take 8 = winWords w := by
   decide +kernel
 
-theorem output_region_size [Labels] : outputWindowsRegion.size = 2304 := by
+theorem output_region_size [Kraken.Labels] : outputWindowsRegion.size = 2304 := by
   change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304
   decide +kernel
 
-variable [Labels] {m0 st : MachineData} {inst segment output : Array EW}
+variable [Kraken.Labels] {m0 st : MachineData} {inst segment output : Array EW}
 
 abbrev recordAddr (w : Nat) : BitVec 64 := outputWindowsAddr + BitVec.ofNat 64 (64 * w)
 
@@ -85,7 +85,7 @@ theorem record_read (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 
   refine ⟨⟨Mapped.kept' hm hb.kept, hn⟩, hb.bytesAt (pre_areas hpre) hpre.1 hr ?_ hslice⟩
   exact hroom
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The `sub #35; cmn #6` carry tests whether word `w` has a second window. -/
 theorem carry_second {w : Nat} (hw : w < 36) :
     (CmpOp.apply .addC .W64 (BitVec.ofNat 64 w - 35#64) 6#64 = true) ↔ twoWins w := by

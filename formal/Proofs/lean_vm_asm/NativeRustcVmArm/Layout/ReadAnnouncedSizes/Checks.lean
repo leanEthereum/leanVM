@@ -56,11 +56,11 @@ structure Regs (m0 st : MachineData) : Prop where
 variable [Host] {k : Nat}
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryOffset) NativeRustcVmArm.Vm.ReadAnnouncedSizes.entry_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryOffset) NativeRustcVmArm.Vm.ReadAnnouncedSizes.entry_at
 theorem lbl_12 (hp : Placed code k) :
-    Labels.label label_12 = Host.addrOf (k + b15Offset) := hp.label (j := b15Offset) label_12_at
+    Kraken.Labels.label! label_12 = Host.addrOf (k + b15Offset) := hp.label (j := b15Offset) label_12_at
 theorem lbl_13 (hp : Placed code k) :
-    Labels.label label_13 = Host.addrOf (k + b16Offset) := hp.label (j := b16Offset) label_13_at
+    Kraken.Labels.label! label_13 = Host.addrOf (k + b16Offset) := hp.label (j := b16Offset) label_13_at
 
 /-- The postcondition, reached. -/
 abbrev Post (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
@@ -182,7 +182,7 @@ theorem high_check {ds : List Directive} {kk o : Nat} {l : Label} {S1 : SState}
     (hpc : st.pc = Host.addrOf kk) (hM : Mid m0 xs D st.data) {u v : UInt64}
     (hu : WordAt st.data.dmem (fbase m0 288 + BitVec.ofNat 64 o) u)
     (hv : WordAt st.data.dmem (fbase m0 288 + BitVec.ofNat 64 (o + 8)) v) {R : MachineState → Prop}
-    (hne : ∀ s, s.pc = Labels.label l → Mid m0 xs D s.data → ¬(u = 0 ∧ v = 0) → Eventually (step1 Host.exe) R s)
+    (hne : ∀ s, s.pc = Kraken.Labels.label! l → Mid m0 xs D s.data → ¬(u = 0 ∧ v = 0) → Eventually (step1 Host.exe) R s)
     (heq : ∀ s, s.pc = Host.addrOf (kk + ds.length) → Mid m0 xs D s.data → (u = 0 ∧ v = 0) →
       Eventually (step1 Host.exe) R s) : Eventually (step1 Host.exe) R st := by
   obtain ⟨hwf, hm⟩ := fr_match hpre hM.fr

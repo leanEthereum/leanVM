@@ -86,7 +86,7 @@ theorem hasherAt_keepC {r : Run} {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC
   exact ⟨b, hk a b (by omega) (by omega) hb, hh⟩
 
 section
-variable [Labels] {r : Run} {m m₁ : MachineData} {S : SState}
+variable [Kraken.Labels] {r : Run} {m m₁ : MachineData} {S : SState}
 
 /-- A register's 8 bytes stored. -/
 theorem bytesAt_reg8 (hm : Match (r.env m) S m₁) {o : Nat} {y : XReg} (ho : o + 8 ≤ 16960)

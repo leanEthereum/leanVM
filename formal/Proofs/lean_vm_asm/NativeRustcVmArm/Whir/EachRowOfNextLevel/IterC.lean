@@ -14,7 +14,7 @@ public section
 
 variable [Host] {k j : Nat} {m0 d d' : MachineData} {a : Region} {q : BitVec 64} {rows : RowsW}
 
-abbrev mulSpec := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev mulSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 omit [Host] in
 theorem keepEW {p z : BitVec 64} {n : Nat} {x : EW} (hx : EWAt d.dmem p x)

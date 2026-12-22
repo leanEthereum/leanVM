@@ -22,7 +22,7 @@ open NativeRustcVm (addr_add_add addr_add_zero)
 
 public section
 
-abbrev PushSpec [Host] := ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel)
+abbrev PushSpec [Host] := ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel)
   (PushClaimPre cs) (PushClaimPost cs)
 
 section
@@ -214,7 +214,7 @@ private theorem push_eq (hj : j < (claimsOf ev i).length)
 
 /-- Run `push_claim` on the evaluation at the current table pointer and branch on its result. -/
 private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
-    (hfailLabel : Labels.label label_37 = Host.addrOf (k + b49Offset))
+    (hfailLabel : Kraken.Labels.label! label_37 = Host.addrOf (k + b49Offset))
     (hi : i < 6) (hj : j < (valsOf ev i).size) {m : MachineData} (h : LoopAt R ev cs m0 i j m)
     (hn : isVirtualColumn (globalColumnBasesW.getD i 0 + j) = false)
     (hfail : ∀ m', InFrame m0 m' → m'.regs.X0 = 0 →
@@ -305,7 +305,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
 
 /-- A nonempty suffix of a table, through either the next table or the failure exit. -/
 theorem loop (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
-    (hfailLabel : Labels.label label_37 = Host.addrOf (k + b49Offset)) (hi : i < 6)
+    (hfailLabel : Kraken.Labels.label! label_37 = Host.addrOf (k + b49Offset)) (hi : i < 6)
     (hnext : ∀ m, PrefixAt ev cs m0 i (valsOf ev i).size m →
       Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + je)⟩)
     (hfail : ∀ m, InFrame m0 m → m.regs.X0 = 0 → ¬cs.size + (tableColumnClaims ev).size ≤ claimCap →

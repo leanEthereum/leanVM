@@ -87,7 +87,7 @@ theorem size4 (x : BitVec 64) : ((x.toNat + 4).toUInt64).toBitVec = x + BitVec.o
 /-! ## Copies -/
 
 /-- **A word a block copied**: region `rd`'s eight bytes at `od` are region `rr`'s at `os`. -/
-theorem copied [Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem copied [Kraken.Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine st rs vars ret) S st') {rd rr od os : Nat} {bd bs : BitVec 64}
     {szd szs : Nat} (hbd : rs[rd]? = some (bd, szd)) (hbs : rs[rr]? = some (bs, szs))
@@ -104,7 +104,7 @@ theorem copied [Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
   rw [← off_add, ← off_add, h1 i hi', h2 i hi']
 
 /-- **Words a block copied** (`CopyW`). -/
-theorem copied_words [Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem copied_words [Kraken.Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine st rs vars ret) S st') {rd rr od os nw : Nat} {bd bs : BitVec 64}
     {szd szs : Nat} (hbd : rs[rd]? = some (bd, szd)) (hbs : rs[rr]? = some (bs, szs))
@@ -194,7 +194,7 @@ structure Cp (m0 m : MachineData) (j : Nat) (st : MachineData) : Prop where
   kept : Kept m.dmem st.dmem
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData}
 
 theorem nB_le (h : BytecodeSharePre a s0 m0) : nB m0 ≤ 63 := (pre_parts h).2.2.2.2.2.1
 

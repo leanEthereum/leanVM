@@ -31,10 +31,10 @@ def slots : Slots := [(216, .r14), (208, .rbx)]
 
 def entryS : SState :=
   (init [232, 32, 8] [(.rsp, .ptr 0 224), (.rsi, .ptr 1 0)] [] []
-    [(.gotSlot "memset", 2, 0)]).withKnownBytes 2 0 8 (.label "memset")
+    [(.label "memset@GOTPCREL", 2, 0)]).withKnownBytes 2 0 8 (.label "memset")
 def pubS : SState := init [232, 32] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
 def gotS (symbol : Label) : SState :=
-  (init [232, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot symbol, 1, 0)]).withKnownBytes 1 0 8
+  (init [232, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel symbol), 1, 0)]).withKnownBytes 1 0 8
     (.label symbol)
 def bodyS : SState := init [232] [(.rsp, .ptr 0 8)]
 

@@ -54,7 +54,7 @@ theorem writesIn_of_pro {F o : Nat} {sl : Slots} {S : SState} (h : ProOk F o sl 
   simp only [ProOk, Bool.and_eq_true] at h
   exact h.1.2
 
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- Bytes of the frame a block does not write are kept. -/
 theorem keep_frame {F : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
@@ -153,7 +153,7 @@ theorem written_frame2 {F : Nat} {x : BitVec 64} {n : Nat} {vars : Nat → BitVe
     omega
   | r + 2, hb => simp at hb
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A block's writes** in the frame environment with one more region `x`: below the frame's
 offset `F`, or in the first `hi` bytes of `x`. -/
 theorem written_frame_hi {F : Nat} {x : BitVec 64} {n hi : Nat} {vars : Nat → BitVec 64}
@@ -175,7 +175,7 @@ theorem written_frame_hi {F : Nat} {x : BitVec 64} {n hi : Nat} {vars : Nat → 
     rw [inRange_iff' (hnw.mono hhi)]
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The low byte of a value whose low byte was replaced. -/
 theorem low8_merge (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
   apply BitVec.eq_of_getLsbD_eq
@@ -186,7 +186,7 @@ theorem low8_merge (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y
   rw [BitVec.getLsbD_append]
   simp [hi8, show i < 64 by omega]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `test %al, %al` of a `bool` AL: zero exactly when it is `false`. -/
 theorem testAl_eq (x : BitVec 64) :
     (CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x x) (BitVec.ofNat 64 0)) =

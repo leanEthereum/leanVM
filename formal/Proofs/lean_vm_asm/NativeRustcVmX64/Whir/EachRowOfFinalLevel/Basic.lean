@@ -60,7 +60,7 @@ variable {a : Region} {q : BitVec 64} {rows : RowsW} {mu : Nat} {m0 m d : Machin
 
 theorem qs_size : (qsOf m0).size = (reg m0 .rdx).toNat := by simp [qsOf, eachRowArgs, wordSlice]
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem lay (h : EachRowFinalPre a q rows mu m0) : EachRow.Lay m0 F A N :=
   ⟨h.1.1, by decide, by decide, h.1.2.1.1, h.1.2.1.2⟩
@@ -107,7 +107,7 @@ theorem got_nw (h : EachRowFinalPre a q rows mu m0) : ∀ p ∈ AllInputs a q m0
 
 abbrev Scratch (m0 : MachineData) := EachRow.Hit m0 F N 88 2448
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The spill words are all below the scratch buffers. -/
 theorem Low.keep {d d' : DataMem} (hl : EachRow.Lay m0 F A N) (hs : SameOutside d d' (Scratch m0))
     (hp : Low m0 d) : Low m0 d' := by
@@ -135,12 +135,12 @@ theorem reg_word {old : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVe
     (hr : T.reg r = some (.load 0 o 8)) (hw : saved m0 old.dmem o v) : reg m r = v :=
   (rv hm hr).trans (NativeRustcVmX64.Arrays.load_word hw)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem same_input (hl : EachRow.Lay m0 F A N) {o : Nat} (hf : FR m0 o m) {x : BitVec 64} {n : Nat}
     (hin : WhirIn m0 x n N) : NativeRustcVm.Layout.Same m0.dmem m.dmem x n :=
   hf.input_same hl hin fun _ _ h ↦ h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frame_apart (hl : EachRow.Lay m0 F A N) {x : BitVec 64} {n o c : Nat}
     (hin : WhirIn m0 x n N) (hoc : o + c ≤ F) : Apart (loc m0 o) c x n := by
   have h0 := hl.apart0 hin.2
@@ -150,7 +150,7 @@ theorem frame_apart (hl : EachRow.Lay m0 F A N) {x : BitVec 64} {n o c : Nat}
   rw [e]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem local_apart (hl : EachRow.Lay m0 F A N) {l n r c : Nat}
     (hl' : l + n ≤ F) (hr : r + c ≤ F) (hd : l + n ≤ r ∨ r + c ≤ l) :
     Apart (loc m0 l) n (loc m0 r) c := by
@@ -177,7 +177,7 @@ theorem got_callee (h : EachRowFinalPre a q rows mu m0) {N' : Nat} (hf : FR m0 0
       have := hl.le; have := hl.sp; omega
   · obtain ⟨r, hr, h0, h1⟩ := he
     exact ⟨r, List.mem_cons_of_mem _ hr, h0, h1⟩
-omit [Labels] in
+omit [Kraken.Labels] in
 
 /-- Each specialized callee writes only its bounded local results and its own stack. -/
 theorem call_scratch (hl : EachRow.Lay m0 F A N) (hf : FR m0 0 m) {N' : Nat} (hle : F + N' ≤ N)
@@ -215,7 +215,7 @@ theorem direct_call [Host] {k j Sc : Nat} {st : MachineState} {R : MachineState 
     (hmem : onlyCallSlot T = true)
     (hwf : (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec).WF)
     (hm : Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) B st.data)
-    (hspec : Spec (label l) P Q)
+    (hspec : Spec (Kraken.label! l) P Q)
     (hpre : ∀ mc, Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
       FR m0 0 mc → SameOutside st.data.dmem mc.dmem (EachRow.Hit m0 F N 88 88) → P mc)
     (hpost : ∀ mc d, Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →

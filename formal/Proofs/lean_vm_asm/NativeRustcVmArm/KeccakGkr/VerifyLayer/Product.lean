@@ -61,7 +61,7 @@ private structure ProductMem (m0 : MachineData) (a : Region) (p : Array EW) (s�
   product : EWsAt m.dmem (loc m0 104) p.toList
   spills : WordsAt m.dmem (loc m0 48) (spillValues m0)
 
-private structure ProductInv [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW)
+private structure ProductInv [Kraken.Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW)
     (p : Array EW) (s₁ : TState) (j : Nat) (m : MachineData) : Prop where
   mem : ProductMem m0 a p s₁ m
   coeffByte : bv m .X8 = BitVec.ofNat 64 (24 * j)
@@ -520,7 +520,7 @@ private abbrev productStable : List XReg := [.X19, .X22, .X23, .X25, .X26, .X28]
 private abbrev productAcc : List XReg := [.X20, .X21, .X24]
 
 private theorem product_step (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hsize : p.size = 47) {st : MachineState} {j : Nat} (hj : j < 47)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hi : ProductInv m0 a c p s₁ j st.data)
     {R : MachineState → Prop}
@@ -558,7 +558,7 @@ private theorem product_step (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have hN : frameBytes + ewMulStack ≤ verifyLayerStack := by decide
   have hA := (ctx h).outOk (hf2.at_ h) hN (show 1744 + 24 ≤ frameBytes by decide)
   have hB := (ctx h).outOk (hf2.at_ h) hN (show (104 + 24 * j) + 24 ≤ frameBytes by unfold frameBytes; omega)
-  have hp6 : st2.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
+  have hp6 : st2.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧
       retOf st2.data = Host.addrOf (k + b6Offset) := by simpa only [PcOk, Nat.add_assoc, b5_next] using hp2
   refine mul_call h hf2 hmul (o := 2824) (by decide) hp6 hx0 hM hP
     (by change NoWrap (bv st2.data .X1) 24; rw [hx1]; exact hA.2.1)
@@ -622,7 +622,7 @@ private theorem product_step (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     simpa only [Nat.add_assoc, b6_next] using (branch_at hp4).2 (by rw [hc, hn]; exact decide_eq_false hne)
 
 private theorem product_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hsize : p.size = 47) {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b16Offset) → ProductInv m0 a c p s₁ 47 st.data →
       Eventually (step1 Host.exe) R st) :
@@ -642,7 +642,7 @@ private theorem product_loop (hp : Placed code k) (h : VerifyLayerPre a s c m0)
 
 /-- Run the exact projection from the successful transcript read to block 16. -/
 public theorem product_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hi : AtProduct m0 a p s₁ st.data) (hread : (readScalars 47).run s = some (p, s₁))
     {R : MachineState → Prop}

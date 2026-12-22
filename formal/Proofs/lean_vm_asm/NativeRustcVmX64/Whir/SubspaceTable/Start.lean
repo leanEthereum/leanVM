@@ -50,7 +50,7 @@ theorem hb11 (hp : Placed code k) : b11.IsInfixAt Host.prog (k + NativeRustcVmX6
 
 /-- **The table's first pair** (`b9` to `b11`): at the turns' head (`OInv 0`) or, `μ = 0`, at
 the copy. -/
-theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
+theorem first (hp : Placed code k) (hkinv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset)) (hI : Init m0 (muOf m0) st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset) ∧ OInv m0 0 s.data) ∨

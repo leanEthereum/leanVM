@@ -23,7 +23,7 @@ variable [Host] {k : Nat}
 
 /-- **A call of `Hasher::update`** on the hasher at the frame's offset 200. -/
 theorem upd_step {lbl : Label}
-    (hupdate : Spec (Labels.label lbl) UpdatePre UpdatePost) {m0 m : MachineData}
+    (hupdate : Spec (Kraken.Labels.label! lbl) UpdatePre UpdatePost) {m0 m : MachineData}
     (hpre : TreeFoldPre m0) {z w : Nat} {cur : List UInt8} (hinv : Inv m0 z w cur m)
     {a D : List UInt8} (hh : Keccak.HasherHolds (bytesOf m.dmem (fr m0 + 200#64) 344) a)
     {b : List Directive} {off off' : Nat} (hb : b.IsInfixAt Host.prog (k + off))

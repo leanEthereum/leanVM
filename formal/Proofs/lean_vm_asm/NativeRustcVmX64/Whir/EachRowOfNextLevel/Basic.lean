@@ -127,11 +127,11 @@ theorem frame_le : F ≤ N := by decide
 
 theorem slot_bounds : ∀ p ∈ slots, 2176 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
-theorem lay [Labels] (h : EachRowNextPre a q rows m0) : EachRow.Lay m0 F 8 N :=
+theorem lay [Kraken.Labels] (h : EachRowNextPre a q rows m0) : EachRow.Lay m0 F 8 N :=
   ⟨h.1.1, frame_le, by decide, h.1.2.1.1, h.1.2.1.2⟩
 
 /-- The projections used by all five call sites. -/
-structure Ctx [Labels] (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : MachineData) : Prop where
+structure Ctx [Kraken.Labels] (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : MachineData) : Prop where
   pre : EachRowNextPre a q rows m0
   geo : EachRow.Lay m0 F 8 N
   rin : WhirIn m0 (reg m0 .rcx) rowsBytes N
@@ -147,30 +147,30 @@ structure Ctx [Labels] (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW)
   apart : Apart (bat m0) 24 (pow m0) 24
   apartIns : ∀ r ∈ eachRowInputs a q m0 ++ [(lam m0, 24)], Apart (bat m0) 24 r.1 r.2 ∧ Apart (pow m0) 24 r.1 r.2
 
- theorem ctx [Labels] (h : EachRowNextPre a q rows m0) : Ctx a q rows m0 := by
+ theorem ctx [Kraken.Labels] (h : EachRowNextPre a q rows m0) : Ctx a q rows m0 := by
   obtain ⟨⟨hs, args, rr, rin, ain, pin, qin, ln, alpha, clos⟩, lin, bin, vin, b0, v1, ha, hai, got⟩ := h
   exact ⟨⟨⟨hs, args, rr, rin, ain, pin, qin, ln, alpha, clos⟩, lin, bin, vin, b0, v1, ha, hai, got⟩,
     ⟨hs, frame_le, by decide, args.1, args.2⟩, rin, ain, pin, qin, ln, alpha, clos, lin, bin, vin, ha, hai⟩
 
- theorem read_frame [Labels] (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d) (ret : BitVec 64) :
+ theorem read_frame [Kraken.Labels] (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d) (ret : BitVec 64) :
     (envAt m0 d [] ret).WF :=
   EachRow.envE_wf c.geo le_rfl fr.kept (by simp) (List.pairwise_singleton _ _)
 
- theorem match_body [Labels] (fr : FR m0 8 d) (ret : BitVec 64) : Match (envAt m0 d [] ret) bodyS d :=
+ theorem match_body [Kraken.Labels] (fr : FR m0 8 d) (ret : BitVec 64) : Match (envAt m0 d [] ret) bodyS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨fr.match_rsp, trivial⟩ trivial trivial trivial
 
- theorem rv [Labels] {env : Env} {S : SState} {r : Reg64} {v : Sym} (hm : Match env S d)
+ theorem rv [Kraken.Labels] {env : Env} {S : SState} {r : Reg64} {v : Sym} (hm : Match env S d)
     (hr : S.reg r = some v) : reg d r = v.eval env := hm.regs _ _ hr
 
  theorem keeps_reg {S : SState} {rs : List Reg64} (h : keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
     S.reg r = some (.reg r) := of_decide_eq_true (by simpa [keeps, List.all_eq_true] using
       (List.all_eq_true.mp h r hr))
 
- theorem keep_reg [Labels] {m : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+ theorem keep_reg [Kraken.Labels] {m : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {rs : List Reg64} (hm : Match (envAt m0 m rest ret) S d)
     (hk : keeps S rs = true) {r : Reg64} (hr : r ∈ rs) : reg d r = reg m r := rv hm (keeps_reg hk hr)
 
- theorem fixedWord [Labels] {m : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+ theorem fixedWord [Kraken.Labels] {m : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {o : Nat} {w : UInt64} (hw : WordAt m.dmem (loc m0 o) w) :
     (Sym.load 0 o 8).eval (envAt m0 m rest ret) = w.toBitVec := load_ofMachine (r := 0) rfl hw
 

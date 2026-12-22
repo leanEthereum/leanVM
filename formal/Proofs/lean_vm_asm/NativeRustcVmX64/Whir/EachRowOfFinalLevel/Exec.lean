@@ -22,7 +22,7 @@ abbrev slots : List (Nat × Reg64) :=
   [(2448, .rbx), (2456, .r12), (2464, .r13), (2472, .r14), (2480, .r15), (2488, .rbp)]
 
 abbrev entryS : SState :=
-  (init [F + 8 + A, 8] [(.rsp, .ptr 0 F)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
+  (init [F + 8 + A, 8] [(.rsp, .ptr 0 F)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
 
 abbrev frameS : SState := init [F + 8] [(.rsp, .ptr 0 8)]
 abbrev closureS : SState := init [F + 8, 24] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]

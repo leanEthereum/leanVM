@@ -53,7 +53,7 @@ theorem next_lane (hp : Placed code k) {l : Nat} {s : MachineState}
     · rw [hd, show 64 * (l + 1) = 64 * l + 64 by omega]; exact h.g
 
 theorem lanes_loop (hp : Placed code k) (hpre : LinearTransposePre ws m0)
-    (hpi : Spec (Labels.label NativeRustcVmArm.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost)
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost)
     {l : Nat} {s : MachineState} (hpc : s.pc = Host.addrOf (k + b1Offset)) (h : Head m0 ws l s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b5Offset) ∧ GDone m0 ws s'.data) s :=
   Sym.loop (fun n s ↦ ∃ l, n = 25 - l ∧ s.pc = Host.addrOf (k + b1Offset) ∧ Head m0 ws l s.data)

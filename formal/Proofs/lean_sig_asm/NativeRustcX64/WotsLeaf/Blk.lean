@@ -16,13 +16,13 @@ open NativeRustc NativeRustcX64.Sym
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem pc_cond {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Labels.label l else next := h
+    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Kraken.Labels.label! l else next := h
 
 theorem pc_true {env : Env} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Labels.label l := h
+    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Kraken.Labels.label! l := h
 
 theorem pc_false {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond (.lit false) l) next st) : st.pc = next := h
@@ -58,7 +58,7 @@ theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : s
 /-- **A label of the function** is the address of the block it starts. -/
 theorem labelAt (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Sphincs.WotsLeaf.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pc j := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = r.pc j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 

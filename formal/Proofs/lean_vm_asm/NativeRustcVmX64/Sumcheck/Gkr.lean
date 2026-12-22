@@ -180,12 +180,12 @@ private theorem exit_fail (hp : Pinned v k) (h : Input v a s x pt n m0) {st : Ma
 
 /-- The semantics of either pinned point-fed sumcheck entry. -/
 theorem point_spec (hp : Pinned v k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (h : Input v a s x pt n m0) :
-    Eventually (step1 Host.exe) (Goal v a s x pt n m0) ⟨m0, Labels.label (entry v)⟩ := by
+    Eventually (step1 Host.exe) (Goal v a s x pt n m0) ⟨m0, Kraken.Labels.label! (entry v)⟩ := by
   have finish : ∀ st, st.pc = pc v k 11 ∧ Done v a s x pt n m0 st.data →
       Eventually (step1 Host.exe) (Goal v a s x pt n m0) st := by
     rintro ⟨d, z⟩ ⟨hz, hd⟩
@@ -230,12 +230,12 @@ public section
 
 /-- GKR's sumcheck, with its ABI's point slice and stack-passed slots and round count. -/
 theorem sumcheckGkr_spec [Host] {k : Nat} (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW) (n : Nat) :
-    Spec (Labels.label entryLabel) (SumcheckGkrPre a s x pt n) (SumcheckGkrPost a s x pt n) := by
+    Spec (Kraken.Labels.label! entryLabel) (SumcheckGkrPre a s x pt n) (SumcheckGkrPost a s x pt n) := by
   intro m0 h
   obtain ⟨ha, hg, hc, hlen, hpt, hnw, hpS, hpT, hpSl, hn, ht, hsl, hpC, hcA⟩ := h
   exact Point.point_spec (v := .gkr) hp hrp hsq hpe

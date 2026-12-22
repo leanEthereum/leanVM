@@ -15,7 +15,7 @@ open LeanVM.Parameters NativeRustcVmX64.Layout.Ladder
 @[expose] public section
 
 /-- At the final setup block: the copied levels, their count, and the first fold. -/
-structure AtB49 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB49 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   out : Outs a s layout cs m0 st.dmem
@@ -32,7 +32,7 @@ end
 
 public section
 
-theorem eval_not_ult [Labels] {env : Env} (X : Sym) {c : Nat} (hc : c < 2 ^ 64) :
+theorem eval_not_ult [Kraken.Labels] {env : Env} (X : Sym) {c : Nat} (hc : c < 2 ^ 64) :
     (SBool.not (.cmp .ult .W64 X (.lit c))).eval env = !decide ((X.eval env).toNat < c) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BitVec.ult, BitVec.toNat_ofNat]
   rw [Nat.mod_eq_of_lt hc]
@@ -59,7 +59,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 
 /-- `memcpy` copies all six physical slots; the model count determines the active prefix. -/
 theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hp : Placed code k) (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b45Offset))
     (hA : AtB45 a s layout target cs value ls m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b49Offset) →

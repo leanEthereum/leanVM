@@ -19,25 +19,25 @@ theorem fb_byte {o n i : Nat} (hi : i < n) (ho : o + n ≤ 2096) :
   rw [← off_off]
   exact inRange_off_self hi (by omega)
 
-theorem apartFb [Labels] (h : GkrStepPre a s0 g0 m0) {o n o' n' : Nat}
+theorem apartFb [Kraken.Labels] (h : GkrStepPre a s0 g0 m0) {o n o' n' : Nat}
     (h1 : o + n ≤ 2096) (h2 : o' + n' ≤ 2096) (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
     Apart (off (fb m0) o) n (off (fb m0) o') n' := by
   unfold Apart
   rw [fb_off_toNat h.1 N_ge (by omega), fb_off_toNat h.1 N_ge (by omega)]
   omega
 
-theorem readFb [Labels] (h : GkrStepPre a s0 g0 m0) {c : Nat} {d : MachineData} (fr : FR m0 c d)
+theorem readFb [Kraken.Labels] (h : GkrStepPre a s0 g0 m0) {c : Nat} {d : MachineData} (fr : FR m0 c d)
     {Nc o n : Nat} (hle : 2096 - c + Nc ≤ gkrStepStack) (ho : c + 8 ≤ o) (hon : o + n ≤ 2096) :
     Readable d (off (fb m0) o) n ∧ OffStack d (off (fb m0) o) n Nc := by
   have hw := outFb h fr hle ho hon
   exact ⟨⟨hw.1, hw.2.1⟩, hw.2.2.2.2.1⟩
 
-theorem loadFb [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem loadFb [Kraken.Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {o : Nat} {w : UInt64} (hw : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
     (Sym.load 0 o 8).eval (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret) = w.toBitVec :=
   load_ofMachine (r := 0) rfl hw
 
-theorem keepB [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem keepB [Kraken.Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {r : Nat} (hwf : (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d 2096 rest (fun _ ↦ 0) ret) S d') (hmid : MidOk 2096 r slots S = true)
     {o : Nat} {bs : List UInt8} (hle : o + bs.length ≤ 2096)
@@ -47,7 +47,7 @@ theorem keepB [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {re
   keep_frame hwf hm (writesIn_of_mid hmid) (by omega) hmiss h
 
 /-- Preserve a local field element across a call that writes a disjoint local result. -/
-theorem keepLocalEW [Labels] (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {c Nc o dst n : Nat}
+theorem keepLocalEW [Kraken.Labels] (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {c Nc o dst n : Nat}
     (fr : FR m0 c d) (hle : 2096 - c + Nc ≤ gkrStepStack)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow d Nc) Nc q ∨ NativeRustcVm.InRange (off (fb m0) dst) n q))
@@ -99,8 +99,8 @@ private theorem squeeze_pre (h : GkrStepPre a s0 g0 m0) {d : MachineData} (fr : 
 
 /-- The prologue squeezes a challenge and evaluates the three current values at it. -/
 theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (cont : ∀ d, AtPE a s0 g0 m0 d → Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨d, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

@@ -146,7 +146,7 @@ private theorem blockLow {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {
         (by omega)).own q (by simpa only [off_zero] using hq'))
 
 private theorem runMulCall (h : RingPsiPre m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {env : Env} {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hp : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) (hc : Ctx m 0 st.data)
     {j : Nat} (hj : j < 8) (hdi : reg st.data .rdi = tmp m) (hsi : reg st.data .rsi = gp m j)
@@ -200,7 +200,7 @@ private theorem evalSum {E : Env} {r : Reg64} {o : Nat} {first : Bool} {a b : UI
     exact hb
 
 private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     (j : Fin 8) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + sqOff j)) (hc : Ctx m 8 st.data)
     (hl : Live m j (partialPsi m j).1 (j.val != 0) st.data)
@@ -298,7 +298,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
     · exact load_ofMachine (o := 32) rfl ht2
 
 private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 7) {st : MachineState} {R : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + mulOff j)) (hc : Ctx m 8 st.data)
     (hl : Live m j (partialPsi m (j.val + 1)).1 true st.data)
@@ -381,9 +381,9 @@ private theorem finish (h : RingPsiPre m) (hp : Placed code k) {st : MachineStat
     exact (hso p (fun h' ↦ hq (.inl h'))).trans (hc.same p (fun h' ↦ hq (.inr h')))
 
 public theorem ringPsi_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost := by
   intro m h
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hwf := bareWF (ret := ret) h (fun _ hp ↦ hp)

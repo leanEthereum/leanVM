@@ -35,9 +35,9 @@ variable [Host] {k : Nat}
 
 /-- **`SpongeW::absorb_nonce` meets its contract.** -/
 theorem absorbNonce_spec (hp : Placed code k)
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x))
-    (hdup : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp)) (sp : SpongeW) (nonce : EW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp nonce) (AbsorbNoncePost sp nonce) := by
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x))
+    (hdup : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp)) (sp : SpongeW) (nonce : EW) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp nonce) (AbsorbNoncePost sp nonce) := by
   rintro m0 ⟨hst, hrc, ⟨hmap, hnw, hapS, hapR⟩, hsp, hx, hxn, hxP, hxS⟩
   set p := m0.regs.X0.toBitVec with hpdef
   have hN : absorbNonceStack = 464 := rfl

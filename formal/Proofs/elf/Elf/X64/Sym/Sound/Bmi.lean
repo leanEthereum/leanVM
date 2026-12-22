@@ -1,0 +1,170 @@
+module
+
+public import Elf.X64.Sym.Sound.Data
+public import Elf.X64.Sym.Sound.VecOps
+
+/-!
+# BMI instructions are sound
+
+`OpOk` for `SHLX`, `SHRX`, `SARX`, `RORX`, `ANDN`, `MULX`, `POPCNT` and `LZCNT`: the symbolic step's operands, values
+and flags are Kraken's, whatever Kraken chooses for the flags it leaves undefined. Ported from
+Tom Wambsgans's pull request 909.
+-/
+
+namespace NativeRustcX64.Sym
+
+public section
+
+variable [Kraken.Labels] {env : Env} {w : Width}
+
+omit [Kraken.Labels] in
+/-- A shift count of width `w` is the register of that width's, masked. -/
+theorem shiftCount_low (w : Width) (y : BitVec 64) :
+    shiftCount w y = (low w y).toNat &&& shiftMask w := by
+  have h5 : ∀ x : Nat, x &&& 0x1f = x % 2 ^ 5 := fun x => Nat.and_two_pow_sub_one_eq_mod x 5
+  have h6 : ∀ x : Nat, x &&& 0x3f = x % 2 ^ 6 := fun x => Nat.and_two_pow_sub_one_eq_mod x 6
+  unfold shiftCount
+  cases w <;> simp only [shiftMask, toNat_low, Width.bits, h5, h6] <;> omega
+
+omit [Kraken.Labels] in
+theorem ofInt_mul_unsigned {n : Nat} (x y : BitVec n) :
+    BitVec.ofInt n (x.unsigned * y.unsigned) = x * y := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.unsigned, BitVec.toNat_mul, ← Int.natCast_mul, BitVec.ofInt_natCast,
+    BitVec.toNat_ofNat]
+
+/-- The flags of `ANDN`: CF clear, OF clear, ZF and SF of the result. -/
+theorem flagsOk_andn {r : Sym} {v : w.type} (hr : r.eval env = ext w v) (st : StatusFlags) :
+    FlagsOk env (logicFlags w r) { st with cf := false, zf := v == 0, sf := v.msb, of := false } := by
+  refine ⟨fun b hb => ?_, fun b hb => ?_, fun b hb => ?_, fun b hb => ?_⟩ <;> cases hb
+  · rfl
+  · rw [eval_mkCmp]
+    simp only [CmpOp.apply, hr, low_ext, Sym.eval, low_zero]
+    rfl
+  · rw [eval_mkMsb, hr, low_ext]
+  · rfl
+
+/-- A shift by a register count whose value is `F` of the source and the masked count. -/
+theorem shiftX_ok (op : BinOp) (F : w.type → Nat → w.type)
+    (hF : ∀ x y, op.apply w x y = ext w (F (low w x) (shiftCount w y))) {dst : Reg w}
+    {src : RegOrMem w} {cnt : Reg w} {S S' : SState} {x : Exit} {m : MachineData}
+    (hwf : env.WFRo) (hm : Match env S m) (h : Step.shiftX op dst src cnt S = some (S', x))
+    (p : Std.Rco Int64) :
+    (src.interp m p (fun a s =>
+      Kraken.Effects.done ⟨s.setReg dst (F a ((s.regs.get cnt).toNat &&& shiftMask w)), p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [Step.shiftX, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, n, hn, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  refine hm.readRM hwf ha p (done_fall (hm.setR hS ?_))
+  rw [eval_mkBin, hF, hm.getR hn, shiftCount_low]
+
+theorem ok_shlx (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) : OpOk env (.shlx dst src cnt) :=
+  fun _ _ _ _ p hwf hm h _ => by
+    cases w <;> exact shiftX_ok .shl (· <<< ·) (fun _ _ => rfl) hwf hm h p
+
+theorem ok_shrx (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) : OpOk env (.shrx dst src cnt) :=
+  fun _ _ _ _ p hwf hm h _ => by
+    cases w <;> exact shiftX_ok .shr (·.ushiftRight ·) (fun _ _ => rfl) hwf hm h p
+
+theorem ok_sarx (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) : OpOk env (.sarx dst src cnt) :=
+  fun _ _ _ _ p hwf hm h _ => by
+    cases w <;> exact shiftX_ok .sar (·.sshiftRight ·) (fun _ _ => rfl) hwf hm h p
+
+theorem ok_rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) : OpOk env (.rorx dst src imm) := by
+  intro S S' x m p hwf hm h _
+  change Step.rorx dst src imm S = some (S', x) at h
+  simp only [Step.rorx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, k, hk, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  refine done_fall (hm.setR hS ?_)
+  have hk' : (low .W8 (BitVec.ofNat 64 (i.toBitVec.take 8).toNat)).toNat = (i.toBitVec.take 8).toNat := by
+    rw [toNat_low, BitVec.toNat_ofNat]
+    have := (i.toBitVec.take 8).isLt
+    simp only [Width.bits] at this ⊢
+    omega
+  rw [eval_mkBin]
+  simp only [BinOp.apply, shiftCount, Sym.eval, hk']
+  cases w <;> rfl
+
+/-- `PDEP`/`PEXT`: the value is `F` of the source and the mask. -/
+theorem bitsX_ok (op : BinOp) (F : w.type → w.type → w.type)
+    (hF : ∀ x y, op.apply w x y = ext w (F (low w x) (low w y))) {dst src : Reg w}
+    {mask : RegOrMem w} {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo)
+    (hm : Match env S m) (h : Step.bitsX op dst src mask S = some (S', x)) (p : Std.Rco Int64) :
+    (mask.interp m p (fun y s => Kraken.Effects.done ⟨s.setReg dst (F (s.regs.get src) y), p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [Step.bitsX, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨y, hy, a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  refine hm.readRM hwf hy p (done_fall (hm.setR hS ?_))
+  rw [eval_mkBin, hF, hm.getR ha]
+
+theorem ok_pdep (dst src : Reg w) (mask : RegOrMem w) : OpOk env (.pdep dst src mask) :=
+  fun _ _ _ _ p hwf hm h _ => bitsX_ok .pdep (·.pdep ·) (fun _ _ => rfl) hwf hm h p
+
+theorem ok_pext (dst src : Reg w) (mask : RegOrMem w) : OpOk env (.pext dst src mask) :=
+  fun _ _ _ _ p hwf hm h _ => bitsX_ok .pext (·.pext ·) (fun _ _ => rfl) hwf hm h p
+
+theorem ok_andn (dst src1 : Reg w) (src2 : RegOrMem w) : OpOk env (.andn dst src1 src2) := by
+  intro S S' x m p hwf hm h _
+  change Step.andn dst src1 src2 S = some (S', x) at h
+  simp only [Step.andn, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨b, hb, a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  have hr : (mkBin .and w (mkUn .not w a) b).eval env =
+      ext w (~~~m.regs.get src1 &&& low w (b.eval env)) := by
+    rw [eval_mkBin, eval_mkUn, hm.getR ha]
+    simp only [BinOp.apply, UnOp.apply, low_ext]
+  unfold Operation.interp
+  refine hm.readRM hwf hb p ?_
+  exact fun st => done_fall ((hm.setFlags (logicFlags w _) (flagsOk_andn hr st)).setR hS hr)
+
+theorem ok_mulx (hi lo : Reg w) (src : RegOrMem w) : OpOk env (.mulx hi lo src) := by
+  intro S S' x m p hwf hm h _
+  change Step.mulx hi lo src S = some (S', x) at h
+  simp only [Step.mulx, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨a, ha, b, hb, S₁, hS₁, S₂, hS₂, rfl, rfl⟩ := h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have h₁ : (mkBin .mul w a b).eval env = ext w (BitVec.ofInt w.bits
+      ((low w (a.eval env)).unsigned * (m.regs.get (.low .rdx w)).unsigned)) := by
+    rw [eval_mkBin, hm.getR hb, ofInt_mul_unsigned]
+    rfl
+  have h₂ : (mkBin .mulhi w a b).eval env = ext w (BitVec.ofInt w.bits
+      (((low w (a.eval env)).unsigned * (m.regs.get (.low .rdx w)).unsigned) >>> w.bits)) := by
+    rw [eval_mkBin, hm.getR hb]
+    rfl
+  exact done_fall ((hm.setR hS₁ h₁).setR hS₂ h₂)
+
+theorem ok_popcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.popcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .popcnt dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .popcnt w a).eval env = ext w (low w (a.eval env)).cpop := by rw [eval_mkUn]; rfl
+  exact done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨false, false, false, low w (a.eval env) == 0, false, false⟩)).setR hS hv)
+
+theorem ok_lzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.lzcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .clz dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .clz w a).eval env = ext w (low w (a.eval env)).clz := by rw [eval_mkUn]; rfl
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).clz == 0, st.sf, st.of⟩)).setR hS hv)
+
+end
+
+end NativeRustcX64.Sym

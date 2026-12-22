@@ -62,7 +62,7 @@ theorem claim_of_same {p : BitVec 64} {c : KeccakClaimW}
     NativeRustcVm.Layout.BufEWAt.of_same h.2.2 (hs.sub (o := pointOff) (k := 728) (by decide)) (by decide)⟩
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 private theorem weight_push (hpre : VerifyKeccakPre a s inst values m) (hs : PushOnly m d d')
     {j n : Nat} (hj : j < scratchBytes) (hn : j + n ≤ scratchBytes) :
@@ -142,7 +142,7 @@ variable [Host] {k : Nat}
 
 /-- The placed pair for layer `j` either rejects or updates exactly the running claim. -/
 theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hvl : ∀ tr c, Spec (Labels.label NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
+    (hvl : ∀ tr c, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyLayer.entryLabel)
       (VerifyLayerPre a tr c) (VerifyLayerPost a tr c))
     (j : Fin 12) (h : LayerCarry m a tr first claim committed inputs j d)
     (hfirst : first.point.size = inst.size - 4 + 1)

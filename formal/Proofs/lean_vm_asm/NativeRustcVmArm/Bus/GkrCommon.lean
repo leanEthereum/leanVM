@@ -28,7 +28,7 @@ open NativeRustcVmArm.Sumcheck (Ctx At)
 public section
 
 section
-variable [Labels] {m0 m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
+variable [Kraken.Labels] {m0 m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
   {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
 /-- The entry's context. -/
@@ -84,8 +84,8 @@ theorem Fr.callSpec [Host] {m0 : MachineData} {F N : Nat} {slots : List (Nat × 
     {R : MachineState → Prop} (h : Fr m0 F N slots keep outs st.data)
     (hN : N ≤ m0.regs.SP.toNat) (hle : F + N' ≤ N) (hkeep : ∀ r ∈ keep, calleeSaved r = true)
     (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F) (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q)
-    (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem
       (fun q ↦ InRange (stackBelow st.data N') N' q ∨ outs q) ∧ Saved st.data m')
     (cont : ∀ m2, Fr m0 F N slots keep outs m2 → Q st.data m2 →
@@ -109,8 +109,8 @@ theorem Fr.callLocal [Host] {m0 : MachineData} {F N : Nat} {slots : List (Nat ×
     (hsl : ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ F) (honF : o + n ≤ F)
     (hfr : ∀ q, outs q → ¬InRange (base m0 F) F q)
     (hX : ∀ q, X q → outs q ∨ InRange (base m0 F + BitVec.ofNat 64 o) n q)
-    (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem
       (fun q ↦ InRange (stackBelow st.data N') N' q ∨ X q) ∧ Saved st.data m')
     (cont : ∀ m2, Fr m0 F N slots keep outs m2 → Q st.data m2 →
@@ -200,7 +200,7 @@ theorem not_loc {m0 : MachineData} {F : Nat} (hF : F ≤ m0.regs.SP.toNat) {o n 
 
 /-- **A byte no write of a block covers**: at `j` in region `r`, every write of the block in
 region `r` apart from it, every other one within its region (`sizes`). -/
-theorem not_written [Labels] {env : Env} {S : SState} (hwf : env.WF) {sizes : List Nat}
+theorem not_written [Kraken.Labels] {env : Env} {S : SState} (hwf : env.WF) {sizes : List Nat}
     (hsz : env.regions.map Prod.snd = sizes) {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {j : Nat} (hj : j < sz)
     (hw : ∀ w ∈ S.mem, (w.r = r ∧ (w.off + w.n ≤ j ∨ j < w.off)) ∨
@@ -223,7 +223,7 @@ theorem not_written [Labels] {env : Env} {S : SState} (hwf : env.WF) {sizes : Li
 
 /-- **Bytes a block kept**: at `o` in region `r`, the block's writes apart from the `L` bytes
 there. -/
-theorem keep_block [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem keep_block [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) {sizes : List Nat} (hsz : env.regions.map Prod.snd = sizes) {r : Nat}
     {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {o L : Nat}
     (hL : o + L ≤ sz)
@@ -270,7 +270,7 @@ theorem at_pc [Host] {st : MachineState} {pc : Int64} (h : st.pc = pc) {R : Mach
   exact H
 
 /-- A state in the frame with a second region at the address `x` in register `r`. -/
-theorem match_frameW [Labels] {m0 m : MachineData} {F N : Nat} (hS : StackOk m0 N) (hF : F ≤ N)
+theorem match_frameW [Kraken.Labels] {m0 m : MachineData} {F N : Nat} (hS : StackOk m0 N) (hF : F ≤ N)
     (h16 : F % 16 = 0) (hsp : m.regs.SP.toBitVec = base m0 F) {r : XReg} {n : Nat}
     {x : BitVec 64} (hx : (m.regs.getXReg r).toBitVec = x) :
     Match (Env.ofMachine m [(base m0 F, F), (x, n)])
@@ -289,13 +289,13 @@ theorem okWord_bit (b : Bool) : (low .W32 (okWord b).toBitVec).getLsbD 0 = b := 
   cases b <;> decide
 
 /-- A register a block set to a register's value. -/
-theorem reg_of [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem reg_of [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {r r' : XReg} (hm : Match (Env.ofMachine m rs) S m') (h : S.reg r = some (.reg r')) :
     m'.regs.getXReg r = m.regs.getXReg r' :=
   UInt64.toBitVec_inj.mp (hm.regs r _ h)
 
 /-- A register a block set to a literal. -/
-theorem reg_lit [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem reg_lit [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {r : XReg} {n : Nat} (hm : Match (Env.ofMachine m rs) S m') (h : S.reg r = some (.lit n)) :
     (m'.regs.getXReg r).toBitVec = BitVec.ofNat 64 n :=
   hm.regs r _ h

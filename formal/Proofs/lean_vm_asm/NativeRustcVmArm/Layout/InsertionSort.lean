@@ -94,7 +94,7 @@ theorem Base.x3 {m0 st : MachineData} (h : Base m0 st) : st.regs.X3 = m0.regs.X3
   h.regs .X3 (by simp [keepRegs])
 
 /-- **A block** keeping the registers and SP, writing only in `order`, keeps the frame. -/
-theorem Base.step [Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S0 S1 : SState}
+theorem Base.step [Kraken.Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S0 S1 : SState}
     (hb : Base m0 st) (hm0 : Match (Env.ofMachine st rs) S0 st)
     (hm : Match (Env.ofMachine st rs) S1 st') (hwf : (Env.ofMachine st rs).WF)
     (hk : (keepRegs.all fun r ↦ (S0.reg r).isSome && S1.reg r == S0.reg r) = true)
@@ -124,7 +124,7 @@ theorem toNat_toUInt64 {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toNat = x := by
 /-! ## Blocks -/
 
 /-- `[p, i, lsl #3]`'s address. -/
-theorem idx_eval [Labels] (env : Env) (p i : XReg) :
+theorem idx_eval [Kraken.Labels] (env : Env) (p i : XReg) :
     (idx p i).eval env = env.regs p + BitVec.ofNat 64 (8 * (env.regs i).toNat) := by
   rw [show idx p i = .bin .add .W64 (.reg p) (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg i)) from rfl]
   sym_simp
@@ -136,7 +136,7 @@ theorem idx_eval [Labels] (env : Env) (p i : XReg) :
     Int.toNat_natCast, Nat.mul_comm]
 
 /-- `p + (i << 3)`. -/
-theorem shl3_eval [Labels] (env : Env) (p i : XReg) :
+theorem shl3_eval [Kraken.Labels] (env : Env) (p i : XReg) :
     (shl3 p i).eval env = env.regs p + BitVec.ofNat 64 (8 * (env.regs i).toNat) := by
   simp only [shl3]
   sym_simp
@@ -166,29 +166,29 @@ theorem reg_of {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S1 : SStat
   Arrays.reg_of hm h
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryOffset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entry_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryOffset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entry_at
 theorem lbl_2 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b2Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b2Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_2_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b2Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b2Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_2_at
 theorem lbl_3 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b3Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b3Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_3_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b3Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b3Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_3_at
 theorem lbl_5 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b5Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b5Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_5_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b5Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b5Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_5_at
 theorem lbl_7 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b7Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b7Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_7_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b7Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b7Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_7_at
 theorem lbl_8 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b8Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b8Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_8_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b8Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b8Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_8_at
 theorem lbl_9 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_9 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b9Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b9Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_9_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_9 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b9Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b9Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_9_at
 theorem lbl_10 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b10Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b10Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_10_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b10Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b10Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_10_at
 theorem lbl_12 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_12 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b13Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b13Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_12_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_12 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b13Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b13Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_12_at
 theorem lbl_13 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b14Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b14Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_13_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b14Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b14Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_13_at
 theorem lbl_14 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b15Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b15Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_14_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b15Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b15Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_14_at
 theorem lbl_16 (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_16 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b18Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b18Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_16_at
+    Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_16 = Host.addrOf (k + NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b18Offset) := hp.label (j := NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.b18Offset) NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.label_16_at
 
 /-! ## The comparison `lt a b` (`b5`-`b14`) -/
 
@@ -207,7 +207,7 @@ structure Cmp (m0 : MachineData) (D : Mem 64) (i j : Nat) (a b : UInt64) (st : M
   x12 : st.regs.X12 = b
 
 omit [Host] in
-theorem Cmp.step [Labels] {m0 st st' : MachineData} {D : Mem 64} {i j : Nat} {a b : UInt64}
+theorem Cmp.step [Kraken.Labels] {m0 st st' : MachineData} {D : Mem 64} {i j : Nat} {a b : UInt64}
     {rs : List (BitVec 64 × Nat)} {S0 S1 : SState} (hc : Cmp m0 D i j a b st)
     (hm0 : Match (Env.ofMachine st rs) S0 st) (hm : Match (Env.ofMachine st rs) S1 st')
     (hwf : (Env.ofMachine st rs).WF)
@@ -804,7 +804,7 @@ theorem arr0 {m0 : MachineData} (hpre : InsertionSortPre m0) : Arr m0 (acc m0 0)
 
 /-- **`insertion_sort` meets its contract.** -/
 theorem insertionSort_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   have hb0 : Base m0 m0 := ⟨fun _ _ ↦ rfl, rfl, fun _ _ ↦ rfl, fun _ h ↦ h⟩

@@ -117,7 +117,7 @@ theorem Out.snoc {i : Nat} {d d' : MachineData} (h : Out rows m0 k i d)
     exact hw
 
 /-- `memExtend` of `i`, `i < 2^60`. -/
-theorem outAddr_eval [Labels] {env : Env} {i : Nat} (hi : i < 64) (h2 : env.regs .X2 = out m0)
+theorem outAddr_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 64) (h2 : env.regs .X2 = out m0)
     (h8 : env.regs .X8 = BitVec.ofNat 64 i) :
     outAddr.eval env = off (out m0) (8 * i) + BitVec.ofInt 64 0 := by
   simp only [outAddr, Sym.eval, h2, h8, memExt3, add64, toNat_ofNat_lt (show i < 2 ^ 64 by omega)]

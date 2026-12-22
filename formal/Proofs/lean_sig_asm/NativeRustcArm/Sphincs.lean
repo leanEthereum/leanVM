@@ -69,10 +69,10 @@ abbrev frameCtxBytes : List UInt8 := tableAt frameLabel Sphincs.rodata
 abbrev roundConstsBytes : List UInt8 := rcTable
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := rcAddr
 
 /-- Address of `FRAME` in `.rodata`. -/
-abbrev frameCtxAddr [Labels] : BitVec 64 := (label frameLabel).toBitVec
+abbrev frameCtxAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! frameLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
@@ -175,7 +175,7 @@ private theorem verify_correct_aux
         --    data-memory byte becomes unmapped.
         CalleeSavedAndMemKept initState finalState.data)
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
-      ⟨initState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
+      ⟨initState, Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
@@ -270,7 +270,7 @@ theorem verify_confined_aux
         -- D. Callee-saved ABI preservation (X19 to X29, SP, and mapped memory kept).
         CalleeSavedAndMemKept confinedState finalState.data)
       -- Entry machine state: restricted memory `confinedState`, PC at `sphincs_verify`.
-      ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [(stackBottomAddr initState sphincsStackSize, sphincsStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),

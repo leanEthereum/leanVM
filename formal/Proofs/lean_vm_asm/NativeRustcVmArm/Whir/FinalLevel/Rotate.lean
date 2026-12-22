@@ -16,7 +16,7 @@ open NativeRustcVmArm.Transcript (load_ofMachine load_of_wordAt wordAt_write)
 
 public section
 
-structure RotData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : WhirStateW)
+structure RotData [Kraken.Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : WhirStateW)
     (folded tail : Array EW) (claim : EW) (s5 : TState) : Prop where
   fr : FFr m0 m
   x19 : m.regs.X19 = m0.regs.X5
@@ -39,7 +39,7 @@ structure RotData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : 
 
 @[expose] def rotRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
 
-theorem RotData.saved [Labels] {a m0 m m' w folded tail claim s5}
+theorem RotData.saved [Kraken.Labels] {a m0 m m' w folded tail claim s5}
     (h : RotData a m0 m w folded tail claim s5) (hf : FFr m0 m')
     (hk : ∀ r ∈ rotRegs, m'.regs.getXReg r = m.regs.getXReg r)
     (hf' : EWsAt m'.dmem (loc m0 32) folded.toList)
@@ -102,10 +102,10 @@ private theorem buf_eq {d : DataMem} {p : BitVec 64} {xs : List EW} (h : BufEWAt
     NativeRustcVm.ewsOf_of_ewsAt h.2.2]
 
 private theorem rotate_extend (c : Ctx a s0 level ba b w m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     {st : MachineState} {next : Int64} {folded tail xs ys : Array EW} {claim : EW} {s5 : TState}
     {p : BitVec 64} (h : RotData a m0 st.data w folded tail claim s5)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0.toBitVec = loc m0 1352) (x1 : st.data.regs.X1.toBitVec = p)
     (x2 : st.data.regs.X2.toNat = ys.size) (hbuf : BufEWAt st.data.dmem (loc m0 1352) 30 xs.toList)
     (hys : EWsAt st.data.dmem p ys.toList) (hin : WhirIn m0 p (24 * ys.size) finalLevelStack)
@@ -135,7 +135,7 @@ private theorem rotate_extend (c : Ctx a s0 level ba b w m0)
   exact cont m' (h.call c hf' hle (by decide) (by decide) (effect m' hq) hq.2.2) hv.1 hv.2
 
 private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hbw : ∀ ba' b', Spec (Labels.label NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
+    (hbw : ∀ ba' b', Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b28Offset)) (h : RotData a m0 st.data w folded tail claim s5)
     (hbuf : BufEWAt st.data.dmem (loc m0 1352) 30
@@ -222,8 +222,8 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 
 /-- Rotate by taking the suffix after the lane folds, then the prefix before them. -/
 theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hbw : ∀ ba' b', Spec (Labels.label NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hbw : ∀ ba' b', Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b24Offset)) (h : RotData a m0 st.data w folded tail claim s5)
     (hdiff : st.data.regs.X2.toNat = (w.alphas ++ tail).size - m0.regs.X6.toNat)

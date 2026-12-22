@@ -27,7 +27,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- The extension starts from an empty bus point buffer and copies the certified GKR point. -/
 theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {d0 : Mem 64} {m : MachineData} (hf : Body m0 m) (T : SideTrack m0 d0 m.dmem)
     {res : BusResultW} {s : TState} (hr : (verifyBusBalance L).run s0 = some (res,s))
     (ts : TStateAt d0 m0.regs.X0.toBitVec a s) (cl : ClaimsWAt d0 m0.regs.X3.toBitVec res.claims)
@@ -193,7 +193,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
           Nat.add_zero, bytecodePointCap, busPointCap] using bcp)
         (by simpa only [busBytecodeValueOff_eq, busPointValue, off, NativeRustcVm.addr_add_add] using bcv)
     have keepTC := TF.keepClaims h ts cl
-    have returnPc : Labels.label label_24 = Host.addrOf (k+b56Offset) :=
+    have returnPc : Kraken.Labels.label! label_24 = Host.addrOf (k+b56Offset) :=
       hp.label (label_of_infix b56_in_code rfl)
     simp only [PcOk] at hpcl
     refine at_pc (hpcl.trans returnPc) (exit_spec hp h hfl ?_ ?_)

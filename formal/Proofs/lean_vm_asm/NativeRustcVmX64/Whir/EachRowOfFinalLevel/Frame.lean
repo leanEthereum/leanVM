@@ -66,13 +66,13 @@ structure Fr (m0 : MachineData) (F N : Nat) (slots : List (Nat × Reg64))
 
 /-- The ordinary frame plus a read-only loader slot. -/
 def gotFrameS (F A : Nat) (l : Label) : SState :=
-  (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 /-- The frame without the arguments, a read-only loader slot (region 1) and an input of `n`
 bytes (region 2) at `rx`. -/
 def gotInS (F n : Nat) (rx : Reg64) (l : Label) : SState :=
-  (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 end
@@ -169,7 +169,7 @@ theorem Lay.apart0 (h : Lay m0 F A N) {a : BitVec 64} {n : Nat} (hin : OffStack 
   rw [hb]
   omega
 
-theorem eval_ptr0 [Labels] {m : MachineData} {A' : Nat} {rest : List (BitVec 64 × Nat)}
+theorem eval_ptr0 [Kraken.Labels] {m : MachineData} {A' : Nat} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (envE m0 m F A' rest vars ret) =
       stackBelow m0 F + BitVec.ofNat 64 o := by
@@ -229,7 +229,7 @@ theorem Fr.ofMem {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {o o'
   kept p hp := by rw [hd]; exact h.kept p hp
 
 /-- RSP in a body, as region 0's offset `o`. -/
-theorem Fr.match_rsp [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {o : Nat}
+theorem Fr.match_rsp [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {o : Nat}
     {m : MachineData} (h : Fr m0 F N slots outs o m) {A' : Nat} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
     m.regs.get64 .rsp = (Sym.ptr 0 (o : Int)).eval (envE m0 m F A' rest vars ret) := by
@@ -237,7 +237,7 @@ theorem Fr.match_rsp [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 �
   exact h.rsp
 
 /-- Loader bytes preserved by the row body's declared writable footprint. -/
-theorem Fr.got_bytes [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
+theorem Fr.got_bytes [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
     {o : Nat} {m : MachineData} {areas : List (BitVec 64 × Nat)} {symbols : List Label}
     (h : Fr m0 F N slots outs o m) (hl : Lay m0 F A N)
     (hg : GotAt m0 N areas symbols) (hnw : ∀ a ∈ areas, NoWrap a.1 a.2)
@@ -248,7 +248,7 @@ theorem Fr.got_bytes [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 �
     (fun h => Or.inr (hout p h)))))
 
 /-- An indirect call reads its actual loader slot, disjoint also from stack arguments. -/
-theorem Fr.got_env [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
+theorem Fr.got_env [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
     {m : MachineData} {areas : List (BitVec 64 × Nat)} {symbols : List Label} {l : Label}
     (h : Fr m0 F N slots outs 8 m) (hl : Lay m0 F A N)
     (hg : GotAt m0 N areas symbols) (hnw : ∀ a ∈ areas, NoWrap a.1 a.2)
@@ -285,7 +285,7 @@ theorem Fr.got_env [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → 
       exact ⟨fun i hi => h.kept _ (hg.mapped hlmem i hi), hg0.2.1⟩)
       (List.pairwise_pair.mpr hap), ?_⟩
   have hm : Match (envE m0 m F A [(gotAddr l, 8)] (fun _ => 0) ret)
-      (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]) m :=
+      (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]) m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.match_rsp, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes
@@ -295,7 +295,7 @@ theorem Fr.got_env [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → 
 
 /-- An indirect call reads its loader slot while a block reads an input `x` (`n` bytes, apart from
 the stack and the loader slot) through `rx`. -/
-theorem Fr.got_in [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
+theorem Fr.got_in [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
     {m : MachineData} {areas : List (BitVec 64 × Nat)} {symbols : List Label} {l : Label}
     {rx : Reg64} {x : BitVec 64} {n : Nat}
     (h : Fr m0 F N slots outs 8 m) (hl : Lay m0 F A N)
@@ -325,7 +325,7 @@ theorem Fr.got_in [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → P
         · exact hap
         · exact hx0, List.pairwise_pair.mpr hxg⟩), ?_⟩
   have hm : Match (envE m0 m F 0 [(gotAddr l, 8), (x, n)] (fun _ => 0) ret)
-      (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.gotSlot l, 1, 0)]) m :=
+      (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.label (gotLabel l), 1, 0)]) m :=
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
       ⟨h.match_rsp, by
         show m.regs.get64 rx = x + BitVec.ofInt 64 0
@@ -338,7 +338,7 @@ theorem Fr.got_in [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → P
     (h.got_bytes hl hg hnw hout l hlmem i hi).trans (hg.byte hlmem hi)
 
 /-- The callee's protected areas are subranges of the row body's stack or input areas. -/
-theorem Fr.got_callee [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
+theorem Fr.got_callee [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
     {m : MachineData} {areas areas' : List (BitVec 64 × Nat)} {symbols : List Label} {N' : Nat}
     (h : Fr m0 F N slots outs 0 m) (hl : Lay m0 F A N)
     (hg : GotAt m0 N areas symbols) (hnw : ∀ a ∈ areas, NoWrap a.1 a.2)
@@ -354,7 +354,7 @@ theorem Fr.got_callee [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 �
     rw [hd, hl.baseN] <;> have := hl.sp <;> omega
 
 /-- **A block without writes**, RSP at offset `o'` after it. -/
-theorem Fr.ofBlock [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {o o' : Nat}
+theorem Fr.ofBlock [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {o o' : Nat}
     {m m' : MachineData} (h : Fr m0 F N slots outs o m) {A' : Nat}
     {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (envE m0 m F A' rest vars ret).WF) (hm : Match (envE m0 m F A' rest vars ret) S m')
@@ -430,7 +430,7 @@ theorem keep_frame (hl : Lay m0 F A N) (hlh : lo ≤ hi) (hhi : hi ≤ F) {d d' 
       exact hl.not_hit hlh hhi (by omega) (by omega)
 
 /-- **A block's writes** in region 0, in the call slot or within `[lo, hi)`. -/
-theorem hit_of_block [Labels] (hl : Lay m0 F A N) (hlh : lo ≤ hi) (hhi : hi ≤ F)
+theorem hit_of_block [Kraken.Labels] (hl : Lay m0 F A N) (hlh : lo ≤ hi) (hhi : hi ≤ F)
     {A' : Nat} {m m' : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Match (envE m0 m F A' rest vars ret) S m')
     (hwf : (envE m0 m F A' rest vars ret).WF)
@@ -607,7 +607,7 @@ theorem load_arg {m : MachineData} {A' : Nat} {rest : List (BitVec 64 × Nat)}
 
 /-- **After the prologue**, at its call: a block from the entry, region 0's writes below `F`, the
 slots written with the entry's registers, RSP at the frame's base. -/
-theorem Fr.ofPrologue [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
+theorem Fr.ofPrologue [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop}
     {A' : Nat} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hl : Lay m0 F A N) (hA : A' ≤ A) (hm : Match (envE m0 m0 F A' [] vars ret) S m)
     (hsp : S.reg .rsp = some (.ptr 0 0))
@@ -655,7 +655,7 @@ theorem load_ret {m : MachineData} {A' : Nat} {rest : List (BitVec 64 × Nat)}
 each slot's register from the frame, every callee-saved register among the slots, RSP `8` above
 the return address, ending in `ret`: back at the entry's return address, RSP 8 above the entry's,
 the callee-saved registers the entry's, memory changed only in the stack and the outputs. -/
-theorem Fr.exit [Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {A' : Nat}
+theorem Fr.exit [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 64 → Prop} {A' : Nat}
     {m : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st : MachineState} {next : Int64} (hl : Lay m0 F A N) (h : Fr m0 F N slots outs 8 m)
     (hwf : (envE m0 m F A' rest vars ret).WF)

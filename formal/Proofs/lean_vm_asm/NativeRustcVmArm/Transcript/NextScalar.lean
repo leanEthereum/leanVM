@@ -86,7 +86,7 @@ theorem finish_none (hp : Placed code k) {a : NativeRustcVm.Region} {s : TState}
 
 /-- **`TState::next_scalar` meets its contract.** -/
 theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s)
       (NextScalarPost a s) := by
   rintro m0 ⟨-, hts, -, ⟨hom, hon, hoT, hoA, -, -⟩⟩
   set t := m0.regs.X1.toBitVec with htdef

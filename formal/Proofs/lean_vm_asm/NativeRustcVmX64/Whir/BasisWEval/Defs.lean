@@ -56,7 +56,7 @@ structure Vals where
   value : EW
 
 /-- **The precondition**, the basis's data `v` named. -/
-structure In [Labels] (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) : Prop where
+structure In [Kraken.Labels] (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) : Prop where
   pre : BasisWEvalPre ba b m0
   log : v.L.stackLog ≤ 30
   layout : LayoutWAt m0.dmem ba.layout v.L
@@ -92,7 +92,7 @@ public section
 
 variable {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v : Vals}
 
-theorem in_of_pre [Labels] (h : BasisWEvalPre ba b m0) : ∃ v, In m0 ba b v := by
+theorem in_of_pre [Kraken.Labels] (h : BasisWEvalPre ba b m0) : ∃ v, In m0 ba b v := by
   obtain ⟨L, target, coeffs, kp, slices, cs, z, value, hlog, hL, hR, hK, hC, hO, heq⟩ :=
     h.2.1.data.holds
   exact ⟨⟨L, target, coeffs, kp, slices, cs, z, value⟩, h, hlog, hL, hR, hK, hC, hO, heq⟩
@@ -110,50 +110,50 @@ theorem slots_c16 : ∀ p ∈ slots, 16 ≤ p.1 ∧ 24 + 0 ≤ p.1 ∧ p.1 + 8 �
 /-- The weight callees write one 32-byte option below the saved slots. -/
 theorem slots_c0 : ∀ p ∈ slots, 0 ≤ p.1 ∧ 200 + 32 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by decide
 
-theorem In.stackOk [Labels] (h : In m0 ba b v) : StackOk m0 basisWEvalStack := h.pre.1
+theorem In.stackOk [Kraken.Labels] (h : In m0 ba b v) : StackOk m0 basisWEvalStack := h.pre.1
 
-theorem In.hN [Labels] (h : In m0 ba b v) : basisWEvalStack ≤ (rspOf m0).toNat := h.pre.1.1
+theorem In.hN [Kraken.Labels] (h : In m0 ba b v) : basisWEvalStack ≤ (rspOf m0).toNat := h.pre.1.1
 
 /-! ## Inputs -/
 
 /-- The `BasisW`. -/
-theorem In.basis [Labels] (h : In m0 ba b v) : WhirIn m0 (reg m0 .rsi) basisBytes basisWEvalStack :=
+theorem In.basis [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 (reg m0 .rsi) basisBytes basisWEvalStack :=
   h.pre.2.2.1.1
 
-theorem In.area [Labels] (h : In m0 ba b v) {r : NativeRustcVm.Region} (hr : r ∈ ba.regions) :
+theorem In.area [Kraken.Labels] (h : In m0 ba b v) {r : NativeRustcVm.Region} (hr : r ∈ ba.regions) :
     WhirIn m0 r.addr r.size basisWEvalStack :=
   (h.pre.2.2.1.2.2 r hr).1
 
-theorem In.scales [Labels] (h : In m0 ba b v) : WhirIn m0 ba.scales (24 * ba.count) basisWEvalStack :=
+theorem In.scales [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 ba.scales (24 * ba.count) basisWEvalStack :=
   h.area (r := ⟨ba.scales, 24 * ba.count⟩) (by simp [BasisAddrs.regions])
 
-theorem In.layoutIn [Labels] (h : In m0 ba b v) : WhirIn m0 ba.layout layoutBytes basisWEvalStack :=
+theorem In.layoutIn [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 ba.layout layoutBytes basisWEvalStack :=
   h.area (r := ⟨ba.layout, layoutBytes⟩) (by unfold BasisAddrs.regions; exact .tail _ (.head _))
 
-theorem In.ringIn [Labels] (h : In m0 ba b v) : WhirIn m0 ba.ring ringWBytes basisWEvalStack :=
+theorem In.ringIn [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 ba.ring ringWBytes basisWEvalStack :=
   h.area (r := ⟨ba.ring, ringWBytes⟩) (by
     unfold BasisAddrs.regions; exact .tail _ (.tail _ (.head _)))
 
-theorem In.keccakIn [Labels] (h : In m0 ba b v) : WhirIn m0 ba.keccak outBytes basisWEvalStack :=
+theorem In.keccakIn [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 ba.keccak outBytes basisWEvalStack :=
   h.area (r := ⟨ba.keccak, outBytes⟩) (by
     unfold BasisAddrs.regions; exact .tail _ (.tail _ (.tail _ (.head _))))
 
-theorem In.claimsIn [Labels] (h : In m0 ba b v) : WhirIn m0 ba.claims claimsBytes basisWEvalStack :=
+theorem In.claimsIn [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 ba.claims claimsBytes basisWEvalStack :=
   h.area (r := ⟨ba.claims, claimsBytes⟩) (by
     unfold BasisAddrs.regions; exact .tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
 
-theorem In.oodIn [Labels] (h : In m0 ba b v) : WhirIn m0 ba.ood eqClaimBytes basisWEvalStack :=
+theorem In.oodIn [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 ba.ood eqClaimBytes basisWEvalStack :=
   h.area (r := ⟨ba.ood, eqClaimBytes⟩) (by
     unfold BasisAddrs.regions; exact .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
 
-theorem In.point [Labels] (h : In m0 ba b v) : SliceOk m0 (reg m0 .rdx) (reg m0 .rcx) basisWEvalStack :=
+theorem In.point [Kraken.Labels] (h : In m0 ba b v) : SliceOk m0 (reg m0 .rdx) (reg m0 .rcx) basisWEvalStack :=
   h.pre.2.2.2.2.1
 
-theorem In.out [Labels] (h : In m0 ba b v) : WhirIn m0 (reg m0 .rdi) 32 basisWEvalStack :=
+theorem In.out [Kraken.Labels] (h : In m0 ba b v) : WhirIn m0 (reg m0 .rdi) 32 basisWEvalStack :=
   h.pre.2.2.2.2.2.1
 
 /-- The areas the blocks read together are apart. -/
-theorem In.aparts [Labels] (h : In m0 ba b v) :
+theorem In.aparts [Kraken.Labels] (h : In m0 ba b v) :
     NativeRustcVm.Apart (reg m0 .rsi) basisBytes ba.keccak outBytes ∧
       NativeRustcVm.Apart (reg m0 .rsi) basisBytes ba.claims claimsBytes ∧
       NativeRustcVm.Apart (reg m0 .rsi) basisBytes ba.ood eqClaimBytes ∧
@@ -186,17 +186,17 @@ theorem apart_sub {a b : BitVec 64} {n m o n' o' m' : Nat} (h : NativeRustcVm.Ap
 section
 variable {o : Nat} {st : MachineData}
 
-theorem In.frame_noWrap [Labels] (h : In m0 ba b v) : NativeRustcVm.NoWrap (fb m0) 344 :=
+theorem In.frame_noWrap [Kraken.Labels] (h : In m0 ba b v) : NativeRustcVm.NoWrap (fb m0) 344 :=
   NativeRustcVmX64.Transcript.frame_noWrap h.stackOk stack_le.2.2.2.2.2
 
 /-- The frame is mapped in a state that kept the entry's bytes. -/
-theorem In.frame_mapped [Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) :
+theorem In.frame_mapped [Kraken.Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) :
     NativeRustcVm.Mapped st.dmem (fb m0) 344 :=
   NativeRustcVm.Transcript.Mapped.keeps (NativeRustcVmX64.Transcript.frame_mapped h.stackOk
     stack_le.2.2.2.2.2) hk
 
 /-- An input is apart from the frame. -/
-theorem In.frame_apart [Labels] (h : In m0 ba b v) {a : BitVec 64} {n : Nat}
+theorem In.frame_apart [Kraken.Labels] (h : In m0 ba b v) {a : BitVec 64} {n : Nat}
     (ha : WhirIn m0 a n basisWEvalStack) : NativeRustcVm.Apart a n (fb m0) 344 :=
   apart_frame ha.2 h.hN stack_le.2.2.2.2.2
 
@@ -207,7 +207,7 @@ theorem mapped_of (hk : Kept m0.dmem st.dmem) {a : BitVec 64} {n : Nat}
   ⟨NativeRustcVm.Transcript.Mapped.keeps h.1.1 hk, h.1.2⟩
 
 /-- **An input reads as at the entry** in a state of the frame. -/
-theorem In.same_of [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a : BitVec 64} {n : Nat}
+theorem In.same_of [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a : BitVec 64} {n : Nat}
     (ha : WhirIn m0 a n basisWEvalStack) : Same m0.dmem st.dmem a n := by
   have hS := h.stackOk
   refine Same.of_sameOutside hf.same fun j hj hq ↦ ?_
@@ -217,7 +217,7 @@ theorem In.same_of [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a : BitVec 64}
   · exact hq
 
 /-- A block's environment with the frame and `rest`, inputs pairwise apart: well formed. -/
-theorem In.wf [Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {rest : List (BitVec 64 × Nat)}
+theorem In.wf [Kraken.Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {rest : List (BitVec 64 × Nat)}
     (hin : ∀ x ∈ rest, WhirIn m0 x.1 x.2 basisWEvalStack)
     (hap : rest.Pairwise fun x y ↦ NativeRustcVm.Apart x.1 x.2 y.1 y.2) {ret : BitVec 64} :
     (envB m0 st rest ret).WF :=
@@ -225,23 +225,23 @@ theorem In.wf [Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {rest : Li
     (List.Pairwise.cons (fun x hx ↦ Apart.symm' (h.frame_apart (hin x hx))) hap)
 
 /-- The frame alone. -/
-theorem In.wf0 [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {ret : BitVec 64} : (envB m0 st [] ret).WF :=
+theorem In.wf0 [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {ret : BitVec 64} : (envB m0 st [] ret).WF :=
   h.wf hf.frame.kept (by simp) List.Pairwise.nil
 
 /-- The frame and one input. -/
-theorem In.wf1 [Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {a : BitVec 64} {n : Nat}
+theorem In.wf1 [Kraken.Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {a : BitVec 64} {n : Nat}
     (ha : WhirIn m0 a n basisWEvalStack) {ret : BitVec 64} : (envB m0 st [(a, n)] ret).WF :=
   h.wf hk (by simpa using ha) (List.pairwise_singleton _ _)
 
 /-- The frame and two inputs, apart. -/
-theorem In.wf2 [Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {a a' : BitVec 64} {n n' : Nat}
+theorem In.wf2 [Kraken.Labels] (h : In m0 ba b v) (hk : Kept m0.dmem st.dmem) {a a' : BitVec 64} {n n' : Nat}
     (ha : WhirIn m0 a n basisWEvalStack) (ha' : WhirIn m0 a' n' basisWEvalStack)
     (hap : NativeRustcVm.Apart a n a' n') {ret : BitVec 64} :
     (envB m0 st [(a, n), (a', n')] ret).WF :=
   h.wf hk (by simp [ha, ha']) (List.pairwise_pair.mpr hap)
 
 /-- The body's state: RSP at offset `o`. -/
-theorem match_body [Labels] (hf : Fb m0 o st) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem match_body [Kraken.Labels] (hf : Fb m0 o st) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {sizes : List Nat} (hsz : RegionsOk sizes ((fb m0, 344) :: rest)) :
     Match (envB m0 st rest ret) (init sizes [(.rsp, .ptr 0 (o : Int))]) st :=
   match_ofMachine hsz ⟨hf.frame.rsp_eval, trivial⟩ trivial trivial trivial
@@ -253,10 +253,10 @@ end
 section
 variable {o : Nat} {st : MachineData}
 
-theorem In.layoutAt [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) : LayoutWAt st.dmem ba.layout v.L :=
+theorem In.layoutAt [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) : LayoutWAt st.dmem ba.layout v.L :=
   NativeRustcVm.Tables.LayoutWAt.of_same h.layout (h.same_of hf h.layoutIn)
 
-theorem In.claimsAt [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) : ClaimsWAt st.dmem ba.claims v.cs :=
+theorem In.claimsAt [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) : ClaimsWAt st.dmem ba.claims v.cs :=
   NativeRustcVm.Tables.ClaimsWAt.of_same h.claims (h.same_of hf h.claimsIn)
 
 /-- The `BasisW`'s words. -/
@@ -265,38 +265,38 @@ abbrev basisWords (ba : BasisAddrs) : List UInt64 :=
     UInt64.ofBitVec ba.ring, UInt64.ofBitVec ba.keccak, UInt64.ofBitVec ba.claims,
     UInt64.ofBitVec ba.ood]
 
-theorem In.wordsAt [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) :
+theorem In.wordsAt [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) :
     NativeRustcVm.WordsAt st.dmem (reg m0 .rsi) (basisWords ba) :=
   NativeRustcVm.Tables.WordsAt.of_same h.pre.2.1.words (h.same_of hf h.basis)
     (by simp [basisBytes])
 
 /-- Word `i` of the `BasisW` in a state of the frame. -/
-theorem In.word [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) (i : Nat) (hi : i < 7) :
+theorem In.word [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) (i : Nat) (hi : i < 7) :
     NativeRustcVm.WordAt st.dmem (off (reg m0 .rsi) (8 * i))
       ((basisWords ba)[i]'(by simpa using hi)) :=
   (h.wordsAt hf).getElem (by simpa using hi)
 
 /-- Word `i` of the `BasisW` at the entry. -/
-theorem In.word0 [Labels] (h : In m0 ba b v) (i : Nat) (hi : i < 7) :
+theorem In.word0 [Kraken.Labels] (h : In m0 ba b v) (i : Nat) (hi : i < 7) :
     NativeRustcVm.WordAt m0.dmem (off (reg m0 .rsi) (8 * i))
       ((basisWords ba)[i]'(by simpa using hi)) :=
   h.pre.2.1.words.getElem (by simpa using hi)
 
-theorem count_lt [Labels] (h : In m0 ba b v) : ba.count < 2 ^ 64 := h.pre.2.1.count_lt
+theorem count_lt [Kraken.Labels] (h : In m0 ba b v) : ba.count < 2 ^ 64 := h.pre.2.1.count_lt
 
-theorem In.scalesAt [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) :
+theorem In.scalesAt [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) :
     NativeRustcVm.EWsAt st.dmem ba.scales b.scales.toList :=
   NativeRustcVm.Tables.EWsAt.of_same h.pre.2.1.scales (h.same_of hf h.scales)
     (by rw [Array.length_toList, h.pre.2.1.scales_size])
 
 /-- The elements of an input read as at the entry. -/
-theorem In.ewsOf_eq [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a : BitVec 64} {n N : Nat}
+theorem In.ewsOf_eq [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a : BitVec 64} {n N : Nat}
     (ha : WhirIn m0 a N basisWEvalStack) (hn : 24 * n ≤ N) :
     NativeRustcVm.ewsOf st.dmem a n = NativeRustcVm.ewsOf m0.dmem a n :=
   NativeRustcVm.ewsOf_congr fun i hi ↦ h.same_of hf ha i (by omega)
 
 /-- The point, as at the entry. -/
-theorem In.xpt_eq [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a n : BitVec 64}
+theorem In.xpt_eq [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {a n : BitVec 64}
     (ha : a = reg m0 .rdx) (hn : n = reg m0 .rcx) : slice st a n = xpt m0 := by
   subst ha hn
   unfold slice xpt slice
@@ -363,7 +363,7 @@ theorem sAt_lt {sc : Array EW} {j : Nat} (hj : j < sc.size) : sAt sc j = sc[j] :
   rw [sAt, Array.getElem?_eq_getElem hj, Option.getD_some]
 
 /-- **The value**: the scales against the weights met, then the out-of-domain claim's. -/
-theorem In.eval_eq [Labels] (h : In m0 ba b v) :
+theorem In.eval_eq [Kraken.Labels] (h : In m0 ba b v) :
     b.eval (xpt m0) = dot b.scales ((ws v (xpt m0) v.cs.size).push (eqEval v.z (xpt m0))) := by
   obtain ⟨sc, cl⟩ := b
   have he : cl = stackClaims v.L v.target v.kp v.coeffs v.cs v.z v.value := h.eq
@@ -388,7 +388,7 @@ theorem scale_beq {s : BitVec 64} {c j : Nat} (hnw : NativeRustcVm.NoWrap s (24 
     rcases hpos with hbase | hend <;> omega
 
 /-- The scales do not reach `2 ^ 64` or do not start at `0`. -/
-theorem In.scalesPos [Labels] (h : In m0 ba b v) :
+theorem In.scalesPos [Kraken.Labels] (h : In m0 ba b v) :
     0 < ba.scales.toNat ∨ ba.scales.toNat + 24 * ba.count < 2 ^ 64 := by
   have hs : NativeRustcVm.Apart ba.scales (24 * ba.count) (stackBelow m0 basisWEvalStack)
     (basisWEvalStack + 8) := h.scales.2
@@ -397,7 +397,7 @@ theorem In.scalesPos [Labels] (h : In m0 ba b v) :
   omega
 
 /-- The scales' pointer against their end: equal once `j` scales are taken. -/
-theorem In.scale_beq [Labels] (h : In m0 ba b v) (j : Nat) :
+theorem In.scale_beq [Kraken.Labels] (h : In m0 ba b v) (j : Nat) :
     ((off ba.scales (24 * min j ba.count)) == (off ba.scales (24 * ba.count))) =
       decide (ba.count ≤ j) :=
   BasisWEval.scale_beq h.scales.1.2 h.scalesPos
@@ -406,7 +406,7 @@ section
 variable {o : Nat} {st : MachineData}
 
 /-- Scale `j` in a state of the frame. -/
-theorem In.scaleAt [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {j : Nat} (hj : j < ba.count) :
+theorem In.scaleAt [Kraken.Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {j : Nat} (hj : j < ba.count) :
     NativeRustcVm.WordAt st.dmem (off (sA ba j) 0) (sAt b.scales j).c0 ∧
       NativeRustcVm.WordAt st.dmem (off (sA ba j) 8) (sAt b.scales j).c1 ∧
       NativeRustcVm.WordAt st.dmem (off (sA ba j) 16) (sAt b.scales j).c2 := by
@@ -417,7 +417,7 @@ theorem In.scaleAt [Labels] (h : In m0 ba b v) (hf : Fb m0 o st) {j : Nat} (hj :
   exact ⟨by simpa [sA, off] using he.1, by simpa [sA, off] using he.2.1, by simpa [sA, off] using he.2.2⟩
 
 /-- Scale `j`'s 24 bytes: an input area. -/
-theorem In.scaleIn [Labels] (h : In m0 ba b v) {j : Nat} (hj : j < ba.count) :
+theorem In.scaleIn [Kraken.Labels] (h : In m0 ba b v) {j : Nat} (hj : j < ba.count) :
     WhirIn m0 (sA ba j) 24 basisWEvalStack :=
   WhirIn.sub h.scales (by omega)
 

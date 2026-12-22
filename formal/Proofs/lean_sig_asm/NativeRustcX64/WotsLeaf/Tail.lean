@@ -18,7 +18,7 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The stack area is apart from the output. -/
 theorem not_out_of_area (hpre : r.Pre) {p : BitVec 64} (h : r.StackArea p) :
@@ -51,7 +51,7 @@ theorem b39_rsp : (Hasher.Finalize.after b39 noneS).reg .rsp = some (.ptr 0 0) :
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **A block writing only the output** changes only the output's bytes. -/
 theorem written_out (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}

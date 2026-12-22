@@ -51,11 +51,11 @@ private theorem noWrites {S : SState} (hm : S.mem = []) :
   rw [hm] at hw
   exact (List.not_mem_nil hw).elim
 
-private theorem keepOutput [Labels] {d d' : MachineData} (hd : d'.dmem = d.dmem)
+private theorem keepOutput [Kraken.Labels] {d d' : MachineData} (hd : d'.dmem = d.dmem)
     (ho : localWord m d 128 (out m)) : localWord m d' 128 (out m) :=
   keepWord ho (fun i _ _ ↦ congrArg (·.get? (off (fb m) i)) hd)
 
-private theorem pairLane [Labels] {env : Env} {S : SState} {d : MachineData} {r : Reg64}
+private theorem pairLane [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {r : Reg64}
     {o p : Nat} {a b : BitVec 64} (hm : Match env S d)
     (hr : S.reg r = some (.bin .xor .W64 (.bin .xor .W64 (.reg r) (.load 1 o 8)) (.load 1 p 8)))
     (h₀ : env.load 1 o 8 = a) (h₁ : env.load 1 p 8 = b) :
@@ -115,7 +115,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m) (hz : nR m = 
     rw [eval_not, eval_cmp_eq, hx, eval_lit, lastPair hi]
     by_cases hd : i + 1 = 32 <;> simp [hd]
   change st'.pc = (if (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 48) (.reg .rax)) (.lit 1536))).eval env
-    then Labels.label label_14 else Host.addrOf (k + b5Offset + b5.length)) at hpc'
+    then Kraken.Labels.label! label_14 else Host.addrOf (k + b5Offset + b5.length)) at hpc'
   simp only [hmore, decide_eq_true_eq] at hpc'
   by_cases hd : i + 1 = 32
   · rw [ite_eq_right (not_not_intro hd), show k + b5Offset + b5.length = k + b6Offset by

@@ -74,7 +74,7 @@ end
 /-! ## The values `b0` computes -/
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 /-- `subs; csel lo`: the saturating difference. -/
 theorem eval_satSub (r s : XReg) :
@@ -246,14 +246,14 @@ theorem slice_low {m : MachineData} {a n : UInt64} {v : Nat} {n' : UInt64}
   apply Array.ext (by simp) fun i h1 h2 ↦ by simp
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem reg_of {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : XReg} {v : Sym} (he : S.reg r = some v) {w : UInt64} (hw : v.eval env = w.toBitVec) :
     m.regs.getXReg r = w :=
   UInt64.toBitVec_inj.mp ((hm.regs r v he).trans hw)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keep_regs {S : SState}
     (h25 : S.reg .X25 = some (.reg .X25)) (h26 : S.reg .X26 = some (.reg .X26))
     (h27 : S.reg .X27 = some (.reg .X27)) (h28 : S.reg .X28 = some (.reg .X28))
@@ -277,7 +277,7 @@ theorem hb {ds : List Directive} {j : Nat} (h : ds.IsInfixAt code j) (hne : ds �
 
 /-- **The prologue and `eq_eval_fn`** (`b0`). -/
 theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
       EqEvalFnOfProgramEvaluatePost)
     {R : MachineState → Prop}
     (cont : ∀ m1, Mid1 m0 m1 → Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b1Offset)⟩) :

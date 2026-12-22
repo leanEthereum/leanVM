@@ -24,7 +24,7 @@ variable [Host] {k : Nat} {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0
 
 /-- **After the checks** (`b11`, `b12`, `build_layout`). -/
 theorem from11 (hp : Placed code k)
-    (hbl : ∀ bc, Spec (Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
+    (hbl : ∀ bc, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
     (h : ReadAnnouncedSizesPre bc a s m0) {xs : Array EW} {s1 : TState}
     (hrs : (readScalars 8).run s = some (xs, s1)) (hall : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b11Offset)) (hM : Mid a m0 xs s1 st.data) :

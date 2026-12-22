@@ -27,7 +27,7 @@ theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 24144 := by
   rfl
 
 
-variable [Labels] {a : Region} {m0 st : MachineData}
+variable [Kraken.Labels] {a : Region} {m0 st : MachineData}
 
 theorem Geo.inT (g : Geo a m0) {p : BitVec 64} (hp : InRange m0.regs.X0.toBitVec tstateBytes p) :
     m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 728 :=

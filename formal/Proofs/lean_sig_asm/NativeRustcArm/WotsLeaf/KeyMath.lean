@@ -25,7 +25,7 @@ theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
     omega
 
 /-- **A load**: the little-endian number of the bytes. -/
-theorem env_load_eq [Labels] (env : Env) (r off n : Nat) :
+theorem env_load_eq [Kraken.Labels] (env : Env) (r off n : Nat) :
     env.load r off n =
       BitVec.ofNat 64 (leNat (bytesOf env.mem0 (env.base r + BitVec.ofNat 64 off) n)) := by
   unfold Env.load
@@ -36,13 +36,13 @@ theorem env_load_eq [Labels] (env : Env) (r off n : Nat) :
   intro i _
   rw [add_ofNat_add]
 
-theorem uint64_ofBitVec_load [Labels] (env : Env) (r off : Nat) :
+theorem uint64_ofBitVec_load [Kraken.Labels] (env : Env) (r off : Nat) :
     UInt64.ofBitVec (env.load r off 8) =
       UInt64.ofNat (leNat (bytesOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8)) := by
   rw [env_load_eq]
   rfl
 
-theorem uint32_ofNat_load [Labels] (env : Env) (r off : Nat) :
+theorem uint32_ofNat_load [Kraken.Labels] (env : Env) (r off : Nat) :
     UInt32.ofNat (env.load r off 4).toNat =
       UInt32.ofNat (leNat (bytesOf env.mem0 (env.base r + BitVec.ofNat 64 off) 4)) := by
   rw [env_load_eq, BitVec.toNat_ofNat]

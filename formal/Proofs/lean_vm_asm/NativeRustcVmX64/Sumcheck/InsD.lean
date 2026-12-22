@@ -143,11 +143,11 @@ theorem shifted_dom {ps : List UInt64} {j : Nat} :
   · have := (List.getElem?_eq_some_iff.mp hw).1; omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Environments -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wf0 (h : InsDPre ps m0) {d : MachineData} {o : Nat} {sl : Slots}
     (hf : Frame m0 48 sl o d) : (frameEnv m0 d 48 []).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped (pre_stack h) le_rfl) hf.kept,
@@ -157,7 +157,7 @@ theorem match_reg {d : MachineData} (hf : Frame m0 48 slots 0 d) :
     Match (frameEnv m0 d 48 []) regS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's environment with region 1 the `sz` bytes at offset `o` of the words. -/
 theorem wf1 (h : InsDPre ps m0) {d : MachineData} (hf : Frame m0 48 slots 0 d) {o sz : Nat}
     (hsz : 0 < sz) (hle : o + sz ≤ 1808) : (frameEnv m0 d 48 [(off (reg m0 .rdi) o, sz)]).WF := by
@@ -179,7 +179,7 @@ theorem wf1 (h : InsDPre ps m0) {d : MachineData} (hf : Frame m0 48 slots 0 d) {
       (off (reg m0 .rdi) o).toNat + sz ≤ (stackBelow m0 48).toNat
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The words apart from the frame's bytes. -/
 theorem arr_frame (h : InsDPre ps m0) :
     ∀ q, NativeRustcVm.InRange (stackBelow m0 48) 48 q →
@@ -198,7 +198,7 @@ theorem chunk_write (h : InsDPre ps m0) {d d' : MachineData} {S : SState} {o sz 
   have hs := sameOutside_touch (wf1 h hf hsz hle) hm (r := 1) rfl hhi hS
   exact hs q fun ht ↦ hq (Or.inl (touch_chunk hle ht))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `Cm`'s footprint after words of the words changed. -/
 theorem so_words {d d' : MachineData} {W : Nat → Prop}
     (hso : NativeRustcVm.SameOutside m0.dmem d.dmem (fun q ↦
@@ -319,7 +319,7 @@ theorem at12 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
 /-! ## The shift -/
 
 omit [Host] in
-theorem keep_reg [Labels] {env : Env} {S S' : SState} {d d' : MachineData} (hm : Match env S d)
+theorem keep_reg [Kraken.Labels] {env : Env} {S S' : SState} {d d' : MachineData} (hm : Match env S d)
     (hm' : Match env S' d') {r : Reg64} (h : S'.reg r = S.reg r) (hs : (S.reg r).isSome) :
     reg d' r = reg d r := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
@@ -872,7 +872,7 @@ theorem scan (hp : Placed code k) (h : InsDPre ps m0) :
 /-! ## The function -/
 
 theorem insD_spec (hp : Placed code k) (ps : List UInt64) :
-    Spec (Labels.label entryLabel) (InsDPre ps) (InsDPost ps) := by
+    Spec (Kraken.Labels.label! entryLabel) (InsDPre ps) (InsDPost ps) := by
   intro m0 h
   have hlt := pre_lt h
   have hwf0 := wf0 h (Frame.entry (F := 48) (m0 := m0))

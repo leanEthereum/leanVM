@@ -38,7 +38,7 @@ structure PMid (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x22 : (st.regs.getXReg .X22).toBitVec = fa m0 480
   x23 : (st.regs.getXReg .X23).toBitVec = fa m0 8
 
-theorem eval_reg_eq [Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {r : XReg} {n : Nat}
+theorem eval_reg_eq [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {r : XReg} {n : Nat}
     (h : (m.regs.getXReg r).toNat = n) (hn : n < 2 ^ 64) :
     (Sym.reg r).eval (Env.ofMachine m rs) = BitVec.ofNat 64 n := by
   show (m.regs.getXReg r).toBitVec = _

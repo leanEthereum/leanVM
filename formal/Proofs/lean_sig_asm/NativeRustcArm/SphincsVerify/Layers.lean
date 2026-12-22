@@ -99,7 +99,7 @@ theorem Run.layer2 (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
       (v2 := .un (.ubfm 5 31) .W32 (.load 0 12 4)) (by decide) (by decide) (by decide)]
     exact r.key2_eq hK.2.2.2.2.1
   · exact r.copy20 hm₁ (o := 16056) (a := 7512) (by omega) (by decide) (by decide) (by decide) hs hbs
-  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+  · have hl99 : Kraken.Labels.label! ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
       r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
     refine r.layerRest hp hpre hc (l := 2) (kn := kn1) (knC := kn1) (kn' := kn1) (by decide) hK₂ hk₂ stable_kn1
       hLeaf hkey₂ Sphincs.SphincsVerify.b78_in_code Sphincs.SphincsVerify.b78_next
@@ -127,7 +127,7 @@ theorem Run.layer1 (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
       (v2 := .un (.ubfm 5 9) .W32 (.load 0 16 8)) (by decide) (by decide) (by decide)]
     exact r.key1_eq hK.2.2.1
   · exact r.copy20 hm₁ (o := 16056) (a := 7512) (by omega) (by decide) (by decide) (by decide) hs hbs
-  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+  · have hl99 : Kraken.Labels.label! ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
       r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
     refine r.layerRest hp hpre hc (l := 1) (kn := kn1) (knC := kn1) (kn' := kn1) (by decide) hK₂ hk₂ stable_kn1
       hLeaf hkey₂ Sphincs.SphincsVerify.b75_in_code Sphincs.SphincsVerify.b75_next
@@ -154,7 +154,7 @@ theorem Run.layer0 (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
       (by decide) (by decide) (by decide)]
     exact r.key0_eq hK.2.2.2.1 hK.2.2.2.2.2
   · exact hkb 16056 s (by omega) (by rw [hs]; decide) hbs
-  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+  · have hl99 : Kraken.Labels.label! ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
       r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
     refine r.layerRest hp hpre hc (l := 0) (kn := kn0) (knC := knC0) (kn' := kn1) (by decide) hK₂ hk₂
       stable_knC0

@@ -29,8 +29,8 @@ abbrev Goal [Host] (ps : List UInt64) (m : MachineData) (st : MachineState) :=
   st.pc = retOf m ∧ InsDPost ps m st.data
 
 section
-variable [Labels] {ps : List UInt64} {m : MachineData}
-omit [Labels] in
+variable [Kraken.Labels] {ps : List UInt64} {m : MachineData}
+omit [Kraken.Labels] in
 private theorem chunkWF (h : InsDPre ps m) {d : MachineData} (hc : Cm m d) {o n : Nat}
     (hle : o + n ≤ 1808) (hn : 0 < n) :
     (Env.ofMachine d [(off (ptr m) o, n)]).WF := by
@@ -43,7 +43,7 @@ private theorem chunkWF (h : InsDPre ps m) {d : MachineData} (hc : Cm m d) {o n 
   exact Env.wf_of ⟨⟨Mapped.keeps hm hc.saved.2.2,
     by show (off (ptr m) o).toNat + n ≤ 2 ^ 64; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem shifted_bound {j i : Nat} {w : UInt64} (h : shifted ps j i = some w) :
     i ≤ ps.length := by
   unfold shifted at h
@@ -135,7 +135,7 @@ private theorem regWF (d : MachineData) : (Env.ofMachine d []).WF :=
   Env.wf_of trivial List.Pairwise.nil
 
 omit [Host] in
-private theorem regMatch [Labels] (d : MachineData) : Match (Env.ofMachine d []) regS d :=
+private theorem regMatch [Kraken.Labels] (d : MachineData) : Match (Env.ofMachine d []) regS d :=
   match_ofMachine trivial rfl trivial trivial trivial trivial
 
 private theorem nextPc {st : MachineState} {o n o' : Nat} (h : o + n = o')
@@ -143,7 +143,7 @@ private theorem nextPc {st : MachineState} {o n o' : Nat} (h : o + n = o')
   rw [hpc, Nat.add_assoc, h]
 
 omit [Host] in
-private theorem symKeep [Labels] {d d' : MachineData} {env : Env} {S S' : SState}
+private theorem symKeep [Kraken.Labels] {d d' : MachineData} {env : Env} {S S' : SState}
     (hm : Match env S d) (hm' : Match env S' d') {rs : List XReg}
     (hS : ∀ r ∈ allXRegs, S.reg r = some (.reg r))
     (hS' : ∀ r ∈ allXRegs, rs.contains r = false → S'.reg r = S.reg r) :
@@ -153,7 +153,7 @@ private theorem symKeep [Labels] {d d' : MachineData} {env : Env} {S S' : SState
   exact Match.reg_eq hm hm' (hS r all) ((hS' r all hr).trans (hS r all))
 
 omit [Host] in
-private theorem noWrite [Labels] {d d' : MachineData} {R : List (BitVec 64 × Nat)}
+private theorem noWrite [Kraken.Labels] {d d' : MachineData} {R : List (BitVec 64 × Nat)}
     {S S' : SState} {rs : List XReg} (hc : Cm m d)
     (hwf : (Env.ofMachine d R).WF) (hm : Match (Env.ofMachine d R) S d)
     (hm' : Match (Env.ofMachine d R) S' d')
@@ -566,11 +566,11 @@ decreasing_by omega
 
 /-- `ins_d` inserts one position into the array unless its first non-smaller entry equals it. -/
 theorem insD_spec (hp : Placed code c) (ps : List UInt64) :
-    Spec (Labels.label entryLabel) (InsDPre ps) (InsDPost ps) := by
+    Spec (Kraken.Labels.label! entryLabel) (InsDPre ps) (InsDPost ps) := by
   intro m h
   have hf := regWF m
   have hm := regMatch m
-  have hpc : (⟨m, Labels.label entryLabel⟩ : MachineState).pc = Host.addrOf (c + b0Offset) :=
+  have hpc : (⟨m, Kraken.Labels.label! entryLabel⟩ : MachineState).pc = Host.addrOf (c + b0Offset) :=
     hp.label entry_at
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hf hpc hm fun st hm' hpc' ↦ ?_
   obtain ⟨⟨hmem, hkeep, hk⟩, hx8, hx9⟩ := ok_b0

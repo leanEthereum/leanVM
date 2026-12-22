@@ -20,7 +20,7 @@ open NativeRustcArm NativeRustcArm.Sym
 
 @[expose] public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The frame's environment: region 0 the `F` bytes from `b`. -/
 abbrev envF (b : BitVec 64) (F : Nat) (m : MachineData) : Env := Env.ofMachine m [(b, F)]
@@ -68,7 +68,7 @@ theorem not_written {env : Env} {S : SState} {a : BitVec 64}
   have := h w hw b sz hb
   omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem eval_loc {s : Sym} (hs : isLoc s = true) (m : MachineData) (b : BitVec 64) (F : Nat)
     (rs : List (BitVec 64 × Nat)) (vars : Nat → BitVec 64) :

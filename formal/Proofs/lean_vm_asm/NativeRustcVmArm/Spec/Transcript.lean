@@ -84,7 +84,7 @@ def readDigestStack : Nat := 96 + absorbStack
 def readCommitmentStack : Nat := 128 + readDigestStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## Footprints -/
 

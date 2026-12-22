@@ -121,7 +121,7 @@ public section
 
 variable {m0 : MachineData}
 
-theorem envS_vars [Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
+theorem envS_vars [Kraken.Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {m : MachineData} {ret : BitVec 64} : (envS m0 m F rs vals ret).vars = vals := rfl
 
 /-! ## The layout -/
@@ -183,7 +183,7 @@ theorem frame232 : stackBelow m0 224 + BitVec.ofInt 64 232 = argA m0 := by
   rw [show (232 : Int) = ((224 + 8 : Nat) : Int) from rfl, Field.frame_rsp]
 
 /-- The aliases `al` hold in every state's environment. -/
-theorem al_ok [Labels] {m : MachineData} {s : Ev} {ret : BitVec 64} :
+theorem al_ok [Kraken.Labels] {m : MachineData} {s : Ev} {ret : BitVec 64} :
     ∀ x r o, al.lookup x = some (r, o) →
       x.eval (envS m0 m 224 (rsE m0) (vv m0 s) ret) =
         (envS m0 m 224 (rsE m0) (vv m0 s) ret).base r + BitVec.ofInt 64 o := by
@@ -199,7 +199,7 @@ theorem al_ok [Labels] {m : MachineData} {s : Ev} {ret : BitVec 64} :
 /-! ## Reads of the read-only windows -/
 
 section
-variable [Labels] {T : SState} {vals : Nat → BitVec 64} {m : MachineData}
+variable [Kraken.Labels] {T : SState} {vals : Nat → BitVec 64} {m : MachineData}
 
 /-- **The words' word `4`** (region `2`). -/
 theorem load2 (h : P m0) (hB : Bnd m0 224 NE (rsE m0) wr T vals m) {vals' : Nat → BitVec 64}
@@ -244,12 +244,12 @@ def Free (m0 : MachineData) (q : BitVec 64) : Prop :=
 /-- Memory at the free addresses is the entry's. -/
 def Same (m0 m : MachineData) : Prop := ∀ q, Free m0 q → m.dmem.get? q = m0.dmem.get? q
 
-theorem same_of_bnd [Labels] {T : SState} {vals : Nat → BitVec 64} {m : MachineData}
+theorem same_of_bnd [Kraken.Labels] {T : SState} {vals : Nat → BitVec 64} {m : MachineData}
     (hB : Bnd m0 224 NE (rsE m0) wr T vals m) : Same m0 m :=
   fun q hq ↦ hB.same q fun h ↦ h.elim hq.1 hq.2
 
 /-- **A block keeps them.** -/
-theorem same_block [Labels] (h : P m0) {T S : SState} {vals : Nat → BitVec 64} {ret : BitVec 64}
+theorem same_block [Kraken.Labels] (h : P m0) {T S : SState} {vals : Nat → BitVec 64} {ret : BitVec 64}
     {m mc : MachineData} (hB : Bnd m0 224 NE (rsE m0) wr T vals m)
     (hm : Match (envS m0 m 224 (rsE m0) vals ret) S mc)
     (hwr : S.mem.all (writeOk 224 ((224 + 8) :: (rsE m0).map Prod.snd) wr) = true) :

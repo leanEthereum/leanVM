@@ -57,7 +57,7 @@ structure Geo (sp t p aw al rc : Nat) : Prop where
   pR : p + 35344 ≤ rc ∨ rc + 192 ≤ p
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The entry's register and stack arguments, and the memory they describe. -/
 structure Ctx (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
@@ -172,7 +172,7 @@ theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 theorem slots_ge : ∀ p ∈ slots, 2208 ≤ p.1 := by decide
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {w : WhirStateW} {alphas : Array EW} {m : MachineData}
 
 namespace Ctx

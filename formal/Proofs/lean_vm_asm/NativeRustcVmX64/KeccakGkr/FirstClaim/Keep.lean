@@ -61,12 +61,12 @@ theorem zeros_spec {S : SState} {lo n : Nat} (h : zeros S lo n = true) {q : Nat}
 variable {inst segment outputWeights : Array EW} {m0 : MachineData}
 
 /-- A frame word loaded. -/
-theorem load_frame [Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem load_frame [Kraken.Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {o : Nat} {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fbA m0) o) w) :
     (frameEnv m0 d 1328 [(argA m0, 16)] vars ret).load 0 o 8 = w.toBitVec :=
   load_of_wordAt h
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A callee's stack from RSP at the frame's base. -/
 theorem sb_call (h : PreOk inst segment outputWeights m0) {st : MachineData}

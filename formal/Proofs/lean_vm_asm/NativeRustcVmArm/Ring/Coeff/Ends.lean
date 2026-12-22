@@ -24,7 +24,7 @@ private theorem start_match (h : P m0) (hf : CFr m0 m) : Match (Env.ofMachine m 
     (by simpa [Sym.eval] using hf.sp) trivial trivial trivial trivial
 
 theorem step_entry (hp : Placed code k) (h : P m0)
-    (hs : Spec (Labels.label Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {R : MachineState → Prop}
+    (hs : Spec (Kraken.Labels.label! Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {R : MachineState → Prop}
     (cont : ∀ m', Head m0 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b2Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k+b0Offset)⟩ := by
   have hwf : (Env.ofMachine m0 [(fb m0,288)]).WF :=
@@ -123,7 +123,7 @@ theorem step_tail {p : Nat} (h : P m0) (hp : Placed code k) (b : SqD m0 p 7 m) :
   unfold Produced at ho
   rw [← rc_succ_fst b.lt] at ho
   have z : ((Sym.reg .X22).eval (envB m0 p m)).toNat = 8 - p := b.x22
-  change st.pc = (if _ then Labels.label label_1 else Host.addrOf (k+b18Offset+b18.length)) at hpc
+  change st.pc = (if _ then Kraken.Labels.label! label_1 else Host.addrOf (k+b18Offset+b18.length)) at hpc
   have hh : ((SBool.cmp .eq .W64 (.reg .X22) (.lit 1)).not.eval (envB m0 p m)) = decide (p+1 < 8) := by
     simp only [SBool.eval, CmpOp.apply, Sym.low_W64]
     have hz : (Sym.reg .X22).eval (envB m0 p m) = BitVec.ofNat 64 (8-p) := by
@@ -135,7 +135,7 @@ theorem step_tail {p : Nat} (h : P m0) (hp : Placed code k) (b : SqD m0 p 7 m) :
     interval_cases p <;> decide
   rw [hh] at hpc
   by_cases hn : p+1 < 8
-  · have hlabel : Labels.label label_1 = Host.addrOf (k+b2Offset) := hp.label label_1_at
+  · have hlabel : Kraken.Labels.label! label_1 = Host.addrOf (k+b2Offset) := hp.label label_1_at
     have hpc' : st.pc = Host.addrOf (k+b2Offset) := by simpa [hn, hlabel] using hpc
     refine .done _ (.inl ⟨hpc', ?_⟩)
     refine ⟨⟨hf, hn, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩

@@ -79,7 +79,7 @@ theorem CallArea.union {R S : BitVec 64 → Prop} (h : CallArea m0 F N L W R)
     hq.elim (h.spared i hi hi') (hs.spared i hi hi')⟩
 
 /-- The symbolic writes give an exact same-outside fact for the chosen regions. -/
-theorem writesOutside [Labels] {E : Env} {S : SState} (hm : Match E S d) (hwf : E.WF)
+theorem writesOutside [Kraken.Labels] {E : Env} {S : SState} (hm : Match E S d) (hwf : E.WF)
     {R : BitVec 64 → Prop}
     (permit : ∀ w ∈ S.mem, ∀ b sz, E.regions[w.r]? = some (b, sz) →
       ∀ p : BitVec 64, b.toNat + w.off ≤ p.toNat → p.toNat < b.toNat + w.off + w.n → R p) :
@@ -90,14 +90,14 @@ theorem writesOutside [Labels] {E : Env} {S : SState} (hm : Match E S d) (hwf : 
   exact hp (permit w hw b sz hb p h1 h2)
 
 /-- A block that writes only the first `n` frame bytes. -/
-theorem lowFrame [Labels] {G : MachineData} {rest : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
+theorem lowFrame [Kraken.Labels] {G : MachineData} {rest : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {n : Nat}
     (hwf : (frameEnv m0 G F rest vals ret).WF) (hm : Match (frameEnv m0 G F rest vals ret) S d)
     (hn : n ≤ F + 8) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n) :
     SameOutside G.dmem d.dmem (InRange (stackBelow m0 F) n) :=
   sameOutside_low hwf hm (r := 0) rfl hn hw
 
-theorem Body.block [Labels] {rest : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64} {ret : BitVec 64}
+theorem Body.block [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {vals : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {o o' : Nat} (h : Body m0 F N slots W o d)
     (hwf : (frameEnv m0 d F rest vals ret).WF) (hm : Match (frameEnv m0 d F rest vals ret) S d')
     (hs : MidOk F o' slots S = true) (hle : ∀ p ∈ slots, p.1 + 8 ≤ F)

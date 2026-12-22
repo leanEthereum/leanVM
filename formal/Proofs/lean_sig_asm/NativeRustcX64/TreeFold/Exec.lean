@@ -22,7 +22,7 @@ def entryS : SState := initRo [1, 2] [600, 24, 20] [(.rsp, .ptr 0 592), (.rdx, .
 def headS : SState :=
   (initRo [1, 2] [600, 20, 8]
     [(.rsp, .ptr 0 8), (.rbp, .ptr 0 200), (.r14, .ptr 0 108), (.r15, .ptr 1 0)]
-    (aliases := [(.gotSlot "memset", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
+    (aliases := [(.label "memset@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
 
 /-- Between the calls: the frame, RSP at 8, RBP the hasher. -/
 def midS : SState := initRo [] [600] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 200)]

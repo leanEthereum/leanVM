@@ -94,15 +94,15 @@ private theorem word_keep {m0 m m1 : MachineData} {a : BitVec 64}
 
 /-- **`EW::square` returns the model's square.** -/
 theorem ewSquare_spec (hp : Placed code k)
-    (hksq : Spec (Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost := by
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost := by
   intro m0 hpre
   obtain ⟨hok, hrOut, hoOut, hrIn, hoIn⟩ := hpre
   have g : Geo m0 32 ewSquareStack := ⟨hok, rfl, by decide⟩
   let a := ewOf m0.dmem m0.regs.X1.toBitVec
   have ha : EWAt m0.dmem m0.regs.X1.toBitVec a := ewAt_readable hrIn
   have hin := frameApart g hoIn
-  rw [show Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel =
     Host.addrOf (k + NativeRustcVmArm.Vm.EWSquare.b0Offset) from
     hp.label (j := NativeRustcVmArm.Vm.EWSquare.entryOffset) entry_at]
   refine prologue_data (used := used) (slots := slots) (r := .X1) g hrIn hin rfl

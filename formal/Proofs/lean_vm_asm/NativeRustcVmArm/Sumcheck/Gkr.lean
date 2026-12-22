@@ -26,9 +26,9 @@ variable [Host] {k : Nat}
 
 /-- **The loop**: from the head, the exit on a rejection or `.L7` after the last round. -/
 theorem loop_spec (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {a : NativeRustcVm.Region} {s : TState} {claim : EW} {pt : Array EW} {n : Nat} {m0 : MachineData}
     (hpre : GPre a s claim pt n m0) {i : Nat}
     {m : MachineData} (hi : Inv a s claim pt n m0 i m) :
@@ -53,16 +53,16 @@ theorem loop_spec (hp : Placed code k)
 
 /-- **`sumcheck` with `gkr_step`'s closure: its contract.** -/
 theorem sumcheckGkr_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel) (SumcheckGkrPre a s claim pt) (SumcheckGkrPost a s claim pt) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel) (SumcheckGkrPre a s claim pt) (SumcheckGkrPost a s claim pt) := by
   intro m0 hpre0
   let n := m0.regs.X7.toNat
   have hpre : GPre a s claim pt n m0 := ⟨hpre0, rfl⟩
-  rw [show Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryOffset) NativeRustcVmArm.Vm.SumcheckOfGkrStep.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryOffset) NativeRustcVmArm.Vm.SumcheckOfGkrStep.entry_at]
   have fin : ∀ st : MachineState, Goal a s claim pt n m0 k st →
       Eventually (step1 Host.exe)
         (fun st' ↦ st'.pc = retOf m0 ∧ SumcheckGkrPost a s claim pt m0 st'.data) st := by

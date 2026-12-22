@@ -20,7 +20,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 @[expose] public section
 
 /-- The scales and the preserved inputs after `powers`. -/
-structure AtB24 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB24 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   out : Outs a s layout cs m0 st.dmem
@@ -48,7 +48,7 @@ theorem arg_add (m0 : MachineData) (j : Nat) :
   exact this
 
 /-- The stack arguments' aliases. -/
-theorem argAl_ok [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem argAl_ok [Kraken.Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
     AllOf (fun p ↦ p.1.eval (frameEnv m0 d 560 ((rspOf m0 + 8#64, 24) :: rest) vars ret) =
       (frameEnv m0 d 560 ((rspOf m0 + 8#64, 24) :: rest) vars ret).base p.2.1 +
@@ -68,7 +68,7 @@ theorem argAl_ok [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)}
     exact arg_add m0 16
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -152,7 +152,7 @@ theorem Parts.runOut (h : Parts a s layout target coefficients point slices cs z
 
 /-- `b23` installs the scales' count and calls `powers`. -/
 theorem powers_b23 (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hpow : Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hp : Placed code k) (hpow : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b23Offset))
     (hA : AtB23 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b24Offset) → AtB24 a s layout cs m0 st'.data →

@@ -21,9 +21,9 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : Bus
   {m0 : MachineData} {k : Nat}
 
 theorem mid1 (hp : Placed code k)
-    (hpow : Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hsum : ∀ a s heights bus, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
     (h : TablePhasePre a s L bus m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (fr : St m0 8 st.data)

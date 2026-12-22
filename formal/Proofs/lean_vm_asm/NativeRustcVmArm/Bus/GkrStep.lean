@@ -21,20 +21,20 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {k : N
 
 /-- `gkr_step` meets its contract on both supported strides. -/
 theorem gkrStep_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hsc : ∀ s c pt, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsc : ∀ s c pt, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel)
       (SumcheckGkrPre a s c pt) (SumcheckGkrPost a s c pt))
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hpr : Spec (Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
-    (hsm : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hpr : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
+    (hsm : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
       MleOfMultilinearEvalPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel) (GkrStepPre a s0 g0) (GkrStepPost a s0 g0) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel) (GkrStepPre a s0 g0) (GkrStepPost a s0 g0) := by
   intro m0 h
-  rw [show Labels.label NativeRustcVmArm.Vm.GkrStep.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.GkrStep.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := entryOffset) entry_at]
   exact head_spec hp h hsq hpe hsc hms fun _ _ _ _ _ hi ↦
     children_spec hp h hrs hpr hpe hsm (fun _ _ _ _ _ _ he ↦ suffix_spec hp h hmle he) hi

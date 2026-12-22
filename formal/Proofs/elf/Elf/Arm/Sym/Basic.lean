@@ -123,7 +123,7 @@ def CmpOp.apply : CmpOp → (w : RegWidth) → BitVec 64 → BitVec 64 → Bool
   | .addC, w, x, y => (low w x + low w y).unsigned != (low w x).unsigned + (low w y).unsigned
   | .addV, w, x, y => (low w x + low w y).signed != (low w x).signed + (low w y).signed
 
-variable [Labels]
+variable [Kraken.Labels]
 
 mutual
 
@@ -134,7 +134,7 @@ def Sym.eval (env : Env) : Sym → BitVec 64
   | .sp => env.sp
   | .var i => env.vars i
   | .ptr r off => env.base r + BitVec.ofInt 64 off
-  | .label l => (Labels.label l).toBitVec
+  | .label l => (Kraken.Labels.label! l).toBitVec
   | .load r off n => env.load r off n
   | .loadx r off idx n => env.load r (off + (idx.eval env).toNat) n
   | .bin op w a b => op.apply w (a.eval env) (b.eval env)
@@ -222,7 +222,7 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
     ∃ b : BitVec 64, env.regions[r]? = some (b, n) ∧ (al = true → b.toNat % 16 = 0)
   mem : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
     m.dmem.get? (b + BitVec.ofNat 64 i) = memByte env S.mem r b i
-  labels : ∀ l r, S.labels.lookup l = some r → env.base r = (Labels.label l).toBitVec
+  labels : ∀ l r, S.labels.lookup l = some r → env.base r = (Kraken.Labels.label! l).toBitVec
   bounds : ∀ x n, (x, n) ∈ S.bounds → (x.eval env).toNat < n
   aliases : ∀ x r o, S.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o
   outside : ∀ a, env.Outside a → m.dmem.get? a = env.mem0.get? a
@@ -232,9 +232,9 @@ return address in X30 (`retOf`). -/
 def PcOk (env : Env) (x : Exit) (next : Int64) (st : MachineState) : Prop :=
   match x with
   | .fall => st.pc = next
-  | .jump l => st.pc = Labels.label l
-  | .cond c l => st.pc = if c.eval env then Labels.label l else next
-  | .call l => st.pc = Labels.label l ∧ retOf st.data = next
+  | .jump l => st.pc = Kraken.Labels.label! l
+  | .cond c l => st.pc = if c.eval env then Kraken.Labels.label! l else next
+  | .call l => st.pc = Kraken.Labels.label! l ∧ retOf st.data = next
   | .ret => st.pc = retOf st.data
 
 /-- The environment of a machine state: its registers, SP, flags and memory, and the regions. -/

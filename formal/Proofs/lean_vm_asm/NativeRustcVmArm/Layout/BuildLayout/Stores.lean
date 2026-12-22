@@ -36,7 +36,7 @@ omit [Host] in
 theorem cs21_callee : ∀ r ∈ XReg.X21 :: cs, calleeSaved r = true := by decide
 
 omit [Host] in
-theorem lay_match [Labels] {m0 : MachineData} {st : MachineData} (h22 : st.regs.getXReg .X22 = m0.regs.X3) {o : Int}
+theorem lay_match [Kraken.Labels] {m0 : MachineData} {st : MachineData} (h22 : st.regs.getXReg .X22 = m0.regs.X3) {o : Int}
     (h21 : (st.regs.getXReg .X21).toBitVec = ll m0 + BitVec.ofInt 64 o) :
     Match (Env.ofMachine st [(ll m0, 128)]) (layS o) st :=
   match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
@@ -45,7 +45,7 @@ theorem lay_match [Labels] {m0 : MachineData} {st : MachineData} (h22 : st.regs.
 
 /-- **The stores** `b9` to `b14`. -/
 theorem stores (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {bc : Nat}
+    (hbl : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) {bc : Nat}
     {m0 : MachineData} (hF : Facts bc m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b9Offset))
     (hbd : Bd m0 st.data) (h22 : st.data.regs.getXReg .X22 = m0.regs.X3) {R : MachineState → Prop}
     (cont : ∀ st6 : MachineState, st6.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b15Offset) → Bd m0 st6.data →

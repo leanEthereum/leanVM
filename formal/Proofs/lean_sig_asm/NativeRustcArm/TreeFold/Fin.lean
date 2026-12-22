@@ -24,7 +24,7 @@ variable [Host] {k : Nat}
 
 theorem fin_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {kids adrsB A : List UInt8}
     (hp : Placed code k)
-    (hfin : Spec (Labels.label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre FinalizePost)
+    (hfin : Spec (Kraken.Labels.label! NativeRustcArm.Common.Finalize.entryLabel) FinalizePre FinalizePost)
     (hg : Geo m0) (hst : StackOk m0 treeFoldStack) (hrc : RcAt m0 treeFoldStack)
     (hmid : Mid m0 kids adrsB x21 x23 A m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (hdat : st.data = m) :

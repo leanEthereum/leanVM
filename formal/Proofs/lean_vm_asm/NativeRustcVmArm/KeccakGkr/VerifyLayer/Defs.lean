@@ -37,7 +37,7 @@ abbrev Body (m0 m : MachineData) : Prop := Fr m0 frameBytes verifyLayerStack slo
 abbrev runL (s : TState) (c : KeccakClaimW) (m : MachineData) : Option (KeccakClaimW × TState) :=
   (verifyKeccakLayer m.regs.X1.toNat m.regs.X2.toNat c).run s
 
-def Goal [Labels] (a : Region) (s : TState) (c : KeccakClaimW) (m : MachineData)
+def Goal [Kraken.Labels] (a : Region) (s : TState) (c : KeccakClaimW) (m : MachineData)
     (st : MachineState) : Prop := st.pc = retOf m ∧ VerifyLayerPost a s c m st.data
 
 end
@@ -60,7 +60,7 @@ theorem range_sub {b : BitVec 64} {o n N : Nat} (hnw : NativeRustcVm.NoWrap b N)
   exact NativeRustcVm.inRange_add (by omega) (by unfold NativeRustcVm.NoWrap at hnw; omega)
 
 section
-variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 m : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 m : MachineData}
 
 abbrev writable (m : MachineData) : List Region :=
   [⟨tA m, tstateBytes⟩, ⟨cA m, claimBytes⟩, ⟨sA m, scratchBytes⟩]
@@ -159,8 +159,8 @@ theorem call_foot [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : Mach
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {N o n : Nat}
     (hn : frameBytes + N ≤ verifyLayerStack) (hon : o + n ≤ localBytes)
     {X : BitVec 64 → Prop} (hx : ∀ q, X q → outs m0 q ∨ InRange (loc m0 o) n q)
-    (hs : Spec (Labels.label l) P Q) {next : Int64}
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hp : P st.data)
+    (hs : Spec (Kraken.Labels.label! l) P Q) {next : Int64}
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hp : P st.data)
     {R : MachineState → Prop}
     (hq : ∀ m', Q st.data m' →
       SameOutside st.data.dmem m'.dmem (fun q ↦ InRange (stackBelow st.data N) N q ∨ X q) ∧ Saved st.data m')

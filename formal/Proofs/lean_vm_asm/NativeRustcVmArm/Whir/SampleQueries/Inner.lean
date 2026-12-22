@@ -73,7 +73,7 @@ private theorem push_written {st : MachineData} {c : Nat} (hwf : (pushEnv m st c
     exact .inr ((Sym.inRange_iff (hwf.noWrap _ _ _ hb') (a := q)).mpr ⟨by omega, by omega⟩)
 
 omit [Host] in
-private theorem spill_load [Labels] {st : MachineData} (hw : WordAt st.dmem (fA m) m.regs.X0) :
+private theorem spill_load [Kraken.Labels] {st : MachineData} (hw : WordAt st.dmem (fA m) m.regs.X0) :
     (frameEnv m st).load 0 0 8 = m.regs.X0.toBitVec := by
   apply Top.load_wordAt
   change WordAt st.dmem (fA m + BitVec.ofNat 64 0) m.regs.X0
@@ -123,7 +123,7 @@ private theorem reload (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : 
 
 /-- Either write one window and repeat, or restore the transcript for the next challenge. -/
 theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m)
-    (hqb : Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     {j r n i : Nat} {s : TState} {qs : List UInt64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (hi : Inner a s0 m j r s qs n i st.data) :
     Eventually (step1 Host.exe) (fun u ↦
@@ -263,7 +263,7 @@ theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     · intro he; exact word_bits (by omega : st3.data.regs.X28.toNat = 1)
   simp only [PcOk] at hp4
   sym_simp at hp4
-  change st4.pc = (if (!(st3.data.regs.X28.toBitVec == 1#64)) = true then Labels.label ".LSampleQueries_9"
+  change st4.pc = (if (!(st3.data.regs.X28.toBitVec == 1#64)) = true then Kraken.Labels.label! ".LSampleQueries_9"
     else Host.addrOf (k + b12Offset + b12.length)) at hp4
   have etest : (st3.data.regs.X28.toBitVec == 1#64) = decide (i + 1 = n) := by
     apply Bool.eq_iff_iff.mpr

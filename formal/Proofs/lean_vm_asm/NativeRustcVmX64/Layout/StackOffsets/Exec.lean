@@ -42,7 +42,7 @@ def idx (p i : Reg64) : Sym := .bin .add .W64 (.reg p) (.bin .mul .W64 (.reg i) 
 
 /-- At the entry: RSP at the frame's offset `928`. -/
 def entryS : SState :=
-  (init [936, 8] [(.rsp, .ptr 0 928)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [936, 8] [(.rsp, .ptr 0 928)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 /-- In the body: RSP at offset `8`. -/
 def bodyS : SState := init [936] [(.rsp, .ptr 0 8)]

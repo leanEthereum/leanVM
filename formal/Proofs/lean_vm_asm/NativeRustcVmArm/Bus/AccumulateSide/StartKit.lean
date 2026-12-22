@@ -32,7 +32,7 @@ def frameworkValues (SL : BusLayoutW) (m0 : MachineData) : Nat → UInt64
   | 29 => (onF SL m0 SL.framework.size).c2
   | i => sv m0 i
 
-abbrev FrameworkReady [Labels] (SL : BusLayoutW) (m0 m : MachineData) : Prop :=
+abbrev FrameworkReady [Kraken.Labels] (SL : BusLayoutW) (m0 m : MachineData) : Prop :=
   St m0 (frameworkValues SL m0) frameworkSlots m
 
 /-- In the nonempty known sum, the original register arguments are spilled before the first call. -/
@@ -63,11 +63,11 @@ def onesSlots : List (Sym × Nat) :=
     (.load 0 96 8, 12), (.load 0 104 8, 2), (.load 0 112 8, 13), (.load 0 136 8, 1),
     (.load 0 144 8, 5), (.load 0 40 8, 0), (.load 0 152 8, 4)]
 
-abbrev OnesReady [Labels] (SL : BusLayoutW) (m0 m : MachineData) : Prop :=
+abbrev OnesReady [Kraken.Labels] (SL : BusLayoutW) (m0 m : MachineData) : Prop :=
   St m0 (frameworkValues SL m0) onesSlots m
 
 /-- A framework step may change its stack, not the forms array. -/
-theorem keep_forms [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+theorem keep_forms [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
     {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
     (h : Pre L rows bl Fm SL m0) {d d' : DataMem}
     (hs : SameOutside d d' (InRange (stackBelow m0 N) N))
@@ -82,7 +82,7 @@ theorem keep_forms [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
     (he.sub (by rw [formsBytes, nTables_eq_six, show formBufBytes = 7912 by decide]; omega))
 
 /-- Confine framework block writes to the entry's stack. -/
-theorem frameworkWrites [Labels] {m0 m m' : MachineData} {A : Nat}
+theorem frameworkWrites [Kraken.Labels] {m0 m m' : MachineData} {A : Nat}
     {rs : List (BitVec 64 × Nat)} {S : SState} (hS : StackOk m0 N)
     (hm : Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S m')
     (hwf : (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF) (hw : wrOk S = true) :
@@ -130,7 +130,7 @@ structure SelectorArgs (m0 m : MachineData) (o : Nat) (p : LeanVM.Protocol.Verif
     else (stackArg m0 40).toBitVec + BitVec.ofNat 64 (24 * p.variableCount)
   length : m.regs.X4.toNat = (stackArg m0 48).toNat - p.variableCount
 
-theorem selectorArgs [Labels] {m0 m : MachineData} {o : Nat}
+theorem selectorArgs [Kraken.Labels] {m0 m : MachineData} {o : Nat}
     {env : Env} {S : SState} (hm : Match env S m) {n a s i : Sym}
     {p : LeanVM.Protocol.Verifier.Placement}
     (hn : (n.eval env).toNat = (stackArg m0 48).toNat)
@@ -156,17 +156,17 @@ theorem selectorArgs [Labels] {m0 m : MachineData} {o : Nat}
     (hm.regs .X3 _ h3).trans hptr,
     (congrArg BitVec.toNat (hm.regs .X4 _ h4)).trans hcnt⟩
 
-theorem slotValue [Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V : Nat → UInt64}
+theorem slotValue [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V : Nat → UInt64}
     {D : List (Sym × Nat)} (h : Holds rs V D m) {s : Sym} {i : Nat} (hi : (s, i) ∈ D) :
     UInt64.ofBitVec (s.eval (Env.ofMachine m rs)) = V i := h _ hi
 
-theorem slotBits [Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V : Nat → UInt64}
+theorem slotBits [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V : Nat → UInt64}
     {D : List (Sym × Nat)} (h : Holds rs V D m) {s : Sym} {i : Nat} (hi : (s, i) ∈ D) :
     s.eval (Env.ofMachine m rs) = (V i).toBitVec := by
   have e := congrArg UInt64.toBitVec (slotValue h hi)
   rwa [UInt64.toBitVec_ofBitVec] at e
 
-theorem narrowDesc [Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V : Nat → UInt64}
+theorem narrowDesc [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V : Nat → UInt64}
     {D E : List (Sym × Nat)} (h : Holds rs V D m) (he : E.all (D.contains ·) = true) :
     Holds rs V E m :=
   fun p hp ↦ h p (List.contains_iff_mem.mp (List.all_eq_true.mp he p hp))
@@ -176,7 +176,7 @@ abbrev fwAddress (m0 : MachineData) : BitVec 64 := m0.regs.X7.toBitVec + 16#64
 abbrev fwRegions (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(base m0 F, F), (fwAddress m0, 48)]
 
-theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Nat}
+theorem wfFramework [Kraken.Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Nat}
     {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
     (h : Pre L rows bl Fm SL m0) (hk : Kept m0.dmem m.dmem) :
     (Env.ofMachine m (fwRegions m0)).WF := by
@@ -204,7 +204,7 @@ theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Na
     rw [ha]
     omega
 
-theorem matchFramework [Labels] {m0 m : MachineData} (h : StackOk m0 N)
+theorem matchFramework [Kraken.Labels] {m0 m : MachineData} (h : StackOk m0 N)
     (hsp : m.regs.SP.toBitVec = base m0 F)
     (ha : m.regs.X23 = sv m0 18) : Match (Env.ofMachine m (fwRegions m0)) sW m := by
   have hb : (m.regs.getXReg .X23).toBitVec = fwAddress m0 := by
@@ -219,7 +219,7 @@ theorem matchFramework [Labels] {m0 m : MachineData} (h : StackOk m0 N)
   rw [hsp]
   simp [Sym.eval, fwRegions]
 
-theorem frameworkWords [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Nat}
+theorem frameworkWords [Kraken.Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Nat}
     {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
     (h : Pre L rows bl Fm SL m0) (hf : Fr m0 F N slots keep (outs m0) m)
     {j : Nat} (hj : j < SL.framework.size) :
@@ -246,7 +246,7 @@ theorem frameworkWords [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array
 theorem callFwSelector [Host] {m0 m : MachineData} {L : LayoutW} {rows : Array Nat}
     {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
     (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < SL.framework.size) {ds : List Directive} {i : Nat}
     {S : SState} (hp : ds.IsInfixAt Host.prog i)

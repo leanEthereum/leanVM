@@ -19,11 +19,11 @@ open LeanVM.Protocol.KeccakHash
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The call targets and the hasher's buffer the step keeps in registers. -/
 def Funcs (m : MachineData) : Prop :=
-  RegIs m .rbx (Labels.label "memset").toBitVec ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
+  RegIs m .rbx (Kraken.Labels.label! "memset").toBitVec ∧ RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧
     RegIs m .r14 (r.off 728)
 
 /-- **A step's head** (`b9`): chain `i`'s value `v` (20 bytes) at `112`, the position `pos` in R13,
@@ -39,7 +39,7 @@ def RegsS (m : MachineData) : Prop :=
 
 variable {r}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toBitVec_seed (r : Run) : r.seedPtr.toNat.toUInt64.toBitVec = r.seedPtr := by
   show BitVec.ofNat 64 r.seedPtr.toNat = r.seedPtr
   simp
@@ -50,7 +50,7 @@ theorem seedEval {m : MachineData} {x : List UInt8} (hS : r.ChainKeep x m) {vars
     (Sym.load 0 192 8).eval (r.envS m vars ret) = r.seedPtr := by
   rw [loadWordS hS.2.2.2.1, toBitVec_seed]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_seedR (r : Run) : r.seed.length = 20 := by
   simp [Run.seed, bytesOf]
 

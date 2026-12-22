@@ -72,7 +72,7 @@ private theorem shift3 (x : BitVec 64) : x <<< 3 = x * 8#64 := by
   simp only [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_mul]
   rfl
 
-private theorem setupAddr [Labels] {m d : MachineData} {r : RowsW} {P : BitVec 64}
+private theorem setupAddr [Kraken.Labels] {m d : MachineData} {r : RowsW} {P : BitVec 64}
     {a : NativeRustcVm.Region} (g : Input m a r P) (s : Whole m r P d) :
     fullBaseSym.eval (frameEnv m d 352 []) = fullReg m r P 0 .X19 := by
   have hw : width r ≤ 64 := by obtain ⟨_, hr⟩ := g.ra; exact hr.width_le

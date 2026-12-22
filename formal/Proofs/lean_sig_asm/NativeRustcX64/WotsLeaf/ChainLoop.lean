@@ -113,7 +113,7 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     simp only [BinOp.apply, low_W64, ext_W64, CmpOp.apply]
     rw [show (i.toUInt64.toBitVec) = BitVec.ofNat 64 i from rfl, ofNat_succ,
       beq_ofNat (by omega) (by decide)]
-  have hpc' : st.pc = if decide (i + 1 = 40) = true then Labels.label ".LWotsLeaf_23"
+  have hpc' : st.pc = if decide (i + 1 = 40) = true then Kraken.Labels.label! ".LWotsLeaf_23"
       else r.pcAt b7Offset := by
     rw [← hcond]
     exact pc_cond_c hpc

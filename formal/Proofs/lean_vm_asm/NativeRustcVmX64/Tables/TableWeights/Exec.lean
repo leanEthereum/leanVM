@@ -45,7 +45,7 @@ def eqS : SState := init [408, 24] [(.rsp, .ptr 0 8)] [] []
 def postMulS (j : Nat) : SState := init [408] [(.rsp, .ptr 0 8), (.rbx, .ptr 0 (woff j))] [] [] []
 
 def copyS : SState :=
-  (init [408, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
+  (init [408, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
 
 def WrW (S : SState) (o : Nat) (v : Sym) : Prop :=

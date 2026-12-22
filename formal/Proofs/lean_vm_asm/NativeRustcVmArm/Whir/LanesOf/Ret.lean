@@ -38,13 +38,13 @@ theorem goto {R : MachineState → Prop} {pc : Int64} {s : MachineState} (h : s.
   exact H
 
 omit [Host] in
-theorem pc_taken [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {s : MachineState}
-    (h : PcOk env (.cond c l) next s) (hc : c.eval env = true) : s.pc = Labels.label l := by
+theorem pc_taken [Kraken.Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {s : MachineState}
+    (h : PcOk env (.cond c l) next s) (hc : c.eval env = true) : s.pc = Kraken.Labels.label! l := by
   simp only [PcOk, hc, ↓reduceIte] at h
   exact h
 
 omit [Host] in
-theorem pc_fall [Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {s : MachineState}
+theorem pc_fall [Kraken.Labels] {env : Env} {c : SBool} {l : Label} {next : Int64} {s : MachineState}
     (h : PcOk env (.cond c l) next s) (hc : c.eval env = false) : s.pc = next := by
   simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte] at h
   exact h

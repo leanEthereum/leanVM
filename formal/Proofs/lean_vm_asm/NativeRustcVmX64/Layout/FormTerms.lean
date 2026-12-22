@@ -48,7 +48,7 @@ variable [Host] {k : Nat}
 
 /-- **`form_terms`' contract.** -/
 theorem formTerms_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost := by
   rintro m ⟨hst, hR⟩
   have hF := hR.bytesAt .forms
   have hT := hR.bytesAt .terms
@@ -76,10 +76,10 @@ theorem formTerms_spec (hp : Placed code k) :
   have hwf := Transcript.frame_wf (m0 := m) (d := m) (F := 0) (rest := [(rodataAddr .forms, 11632)])
     (vars := fun _ ↦ 0) (ret := 0) hfr (hrest m rfl) hap
   have hlbl : (frameEnv m m 0 [(rodataAddr .forms, 11632)]).base 1 =
-      (Labels.label (NativeRustcVmX64.itemLabel .forms)).toBitVec := rfl
+      (Kraken.Labels.label! (NativeRustcVmX64.itemLabel .forms)).toBitVec := rfl
   have hm : Match (frameEnv m m 0 [(rodataAddr .forms, 11632)]) entryS m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨rsp_ptr0 rfl, trivial⟩ ⟨hlbl, trivial⟩ trivial trivial
-  rw [show Labels.label NativeRustcVmX64.Vm.FormTerms.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormTerms.b0Offset) from hp.label NativeRustcVmX64.Vm.FormTerms.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.FormTerms.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormTerms.b0Offset) from hp.label NativeRustcVmX64.Vm.FormTerms.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm fun st hm1 hpc ↦ ?_
   obtain ⟨hk1, hmem1, hsp1, hdi1⟩ := after_eq run_b0 ▸ ok_b0
   have hd1 : st.data.dmem = m.dmem := hm1.dmem_eq hwf hmem1

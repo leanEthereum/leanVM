@@ -58,7 +58,7 @@ theorem ofBytes_four (a b c d : UInt8) : BitVec.ofInt 64 (Int.ofBytes [a, b, c, 
   interval_cases i <;> simp
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The tree**: `digestInt [a, b, c, d] 25`, the digest bytes `22 .. 25` big-endian cut to 25
 bits. -/
@@ -153,7 +153,7 @@ theorem idx_eq_digest (r : Run) :
   rfl
 
 /-- **The tree from the index**: the index shifted right by 5. -/
-theorem tree_of_idx [Labels] (r : Run) (env : Env) (hx : env.regs .X22 = r.idx.toBitVec) :
+theorem tree_of_idx [Kraken.Labels] (r : Run) (env : Env) (hx : env.regs .X22 = r.idx.toBitVec) :
     (Sym.un (.ubfm 5 63) .W64 (.reg .X22)).eval env = r.tree0.toBitVec := by
   have e := r.idx_toNat_eq
   have h1 := r.tree0_toNat_lt

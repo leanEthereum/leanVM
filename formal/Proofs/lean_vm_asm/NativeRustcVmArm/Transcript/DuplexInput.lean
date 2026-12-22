@@ -33,7 +33,7 @@ theorem load_count {m : MachineData} {sp : SpongeW}
   load_of_wordAt hsp.n_pending
 
 /-- **A rate lane** as the paths store it. -/
-theorem lane_eval [Labels] {m : MachineData} {sp : SpongeW} (hsp : SpongeAt m.dmem m.regs.X0.toBitVec sp)
+theorem lane_eval [Kraken.Labels] {m : MachineData} {sp : SpongeW} (hsp : SpongeAt m.dmem m.regs.X0.toBitVec sp)
     {i : Nat} (hi : i < 16) :
     UInt64.ofBitVec ((laneSym sp.pending.size i).eval (envOf m)) = sp.duplexInput[i]'(by omega) := by
   rw [duplexInput_lt sp hi]
@@ -104,7 +104,7 @@ theorem finish {m0 : MachineData} {sp : SpongeW} (hsp : SpongeAt m0.dmem m0.regs
 
 /-- **`SpongeW::duplex_input` meets its contract.** -/
 theorem duplexInput_spec (hp : Placed code k) (sp : SpongeW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SpongeWDuplexInput.entryLabel) (DuplexInputPre sp) (DuplexInputPost sp) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWDuplexInput.entryLabel) (DuplexInputPre sp) (DuplexInputPost sp) := by
   rintro m0 ⟨-, ⟨hmap, hnw, -, -⟩, hsp⟩
   have hwf : (envOf m0).WF :=
     Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)

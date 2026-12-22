@@ -59,7 +59,7 @@ theorem length_kept (r : Run) :
   ⟨length_keyMem r, length_sigMem' r, length_be32 _, length_wordBytes _, length_wordBytes _⟩
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- **A call changing scratch bytes keeps what the chains keep.** -/
 theorem Keep.of_call (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
@@ -146,7 +146,7 @@ theorem split20 (bs : List UInt8) :
     List.take_append_drop]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **20 bytes copied** between two regions by two 8-byte and one 4-byte loads and stores. -/
 theorem copy20 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
@@ -251,7 +251,7 @@ theorem Keep.of_writes (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     hkb (by omega) hK.ends, hreg h19 hK.x19, hreg h23 hK.x23, hreg h24 hK.x24,
     hreg h26 hK.x26⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The ends so far, appended to. -/
 theorem Keep.extend {x E e : List UInt8} {m : MachineData} (hK : Keep r x E m)
     (h : BytesAt m.dmem (r.off 4456) (E ++ e)) : Keep r x (E ++ e) m :=

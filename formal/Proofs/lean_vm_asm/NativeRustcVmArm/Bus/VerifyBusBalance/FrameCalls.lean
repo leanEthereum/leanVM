@@ -73,7 +73,7 @@ theorem slice_of_ewsAt {m : MachineData} {p n : UInt64} {xs : Array EW}
   rw [Array.length_toList] at this
   rw [hn, this]
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- **A local of the frame** for a callee using `N'` bytes. -/
 theorem loc_inOk (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
@@ -82,7 +82,7 @@ theorem loc_inOk (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
     InOk m (loc m0 o) n N' :=
   Bus.local_ok (pre_stack h) hle hon hfr.kept hfr.sp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Two disjoint ranges of the frame are apart. -/
 theorem loc_apart' {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o n o' n' : Nat}
     (h1 : o + n ≤ 7168) (h2 : o' + n' ≤ 7168) (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
@@ -93,7 +93,7 @@ theorem loc_apart' {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o
   rw [loc_toNat hS (by omega), loc_toNat hS (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A block's bytes: sixteen. -/
 theorem length_blocks (bl : List NativeRustcVm.Data.Block) :
     (bl.flatMap NativeRustcVm.Data.Block.bytes).length = 16 * bl.length :=
@@ -143,7 +143,7 @@ theorem ro_ok (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
   obtain ⟨hb, hnw, hap⟩ := hR it
   exact ⟨hb, ⟨⟨hb.mapped, hnw⟩, hap⟩, pre_busR h it⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word the frame holds at `o` is the stack argument `o`. -/
 theorem stackArg_of {m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 7168) {o : Nat}
     {v : UInt64} (hw : NativeRustcVm.WordAt m.dmem (loc m0 o) v) : stackArg m o = v := by

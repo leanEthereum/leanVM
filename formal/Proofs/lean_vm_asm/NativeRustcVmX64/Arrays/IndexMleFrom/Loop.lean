@@ -36,8 +36,8 @@ structure Inv (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   acc : EWAt d.dmem (out m) (fold m i).1
   gen : EWAt d.dmem (scratch m) (fold m i).2
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SquareSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SquareSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 
 end
 
@@ -68,7 +68,7 @@ private theorem keep_saved {d d' : MachineData}
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact h _ rfl
 
-private theorem regsFrom [Labels] {env : Env} {S : SState} {d d' : MachineData} {rs : List Reg64}
+private theorem regsFrom [Kraken.Labels] {env : Env} {S : SState} {d d' : MachineData} {rs : List Reg64}
     (hm : Match env S d') (henv : env.regs = d.regs.get64)
     (hr : ∀ r ∈ rs, S.reg r = some (.reg r)) : ∀ r ∈ rs, reg d' r = reg d r := by
   intro r h
@@ -76,7 +76,7 @@ private theorem regsFrom [Labels] {env : Env} {S : SState} {d d' : MachineData} 
   change reg d' r = env.regs r at he
   rwa [henv] at he
 
-private theorem mulKeeps [Labels] {env : Env} {S : SState} {d d' : MachineData} {r : Reg64}
+private theorem mulKeeps [Kraken.Labels] {env : Env} {S : SState} {d d' : MachineData} {r : Reg64}
     (hm : Match env S d') (henv : env.regs = d.regs.get64) (hr : regsAre S (mulRegs r)) :
     ∀ r ∈ [Reg64.rbx, .r14, .r12, .r15, .r13], reg d' r = reg d r := by
   refine regsFrom hm henv fun r h ↦ hr (r, .reg r) ?_
@@ -99,14 +99,14 @@ private theorem pointAt (g : Geo m) {d : MachineData} {i : Nat} (hi : i < len m)
   · exact NativeRustcVm.Apart.not_inRange_add (Apart.symm' g.dstPts) hRd g.dst.2.1 hj' hp
   · exact NativeRustcVm.Apart.not_inRange_add (Apart.symm' g.tmpPts) hRd g.tmp.2.1 hj' hp
 
-private theorem loadLimb [Labels] {env : Env} {r o n : Nat} {b : BitVec 64}
+private theorem loadLimb [Kraken.Labels] {env : Env} {r o n : Nat} {b : BitVec 64}
     {w : UInt64} (hb : env.regions[r]? = some (b, n))
     (hw : NativeRustcVm.WordAt env.mem0 (off b o) w) : env.load r o 8 = w.toBitVec := by
   apply load_of_wordAt (env := env)
   rw [Env.base_eq hb]
   exact hw
 
-private theorem loadLeft [Labels] {env : Env} {S : SState} {d : MachineData} {r o n : Nat}
+private theorem loadLeft [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {r o n : Nat}
     {b a : BitVec 64} {x : EW} (hm : Match env S d) (hb : env.regions[r]? = some (b, n))
     (ha : env.regions[0]? = some (a, 120)) (hx : EWAt env.mem0 (off b o) x)
     (hw : words S 0 (leftArg r o)) : EWAt d.dmem (off a 16) (1 + x) := by
@@ -119,7 +119,7 @@ private theorem loadLeft [Labels] {env : Env} {S : SState} {d : MachineData} {r 
   rw [NativeRustcVmX64.Arrays.ewArg_xor_lo] at he
   exact he
 
-private theorem copyEW [Labels] {env : Env} {S : SState} {d : MachineData} {r o n t j l : Nat}
+private theorem copyEW [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {r o n t j l : Nat}
     {b a : BitVec 64} {x : EW} (hm : Match env S d) (hb : env.regions[r]? = some (b, n))
     (ha : env.regions[t]? = some (a, l)) (hj : j + 24 ≤ l) (hx : EWAt env.mem0 (off b o) x)
     (hw : words S t [(j, .load r o 8), (j + 8, .load r (o + 8) 8), (j + 16, .load r (o + 16) 8)]) :
@@ -146,7 +146,7 @@ private theorem localSetup (g : Geo m) {st : MachineState} (fr : St m 8 st.data)
     (hpc : st.pc = Host.addrOf kk) {R : MachineState → Prop}
     (cont : ∀ st1 : MachineState, St m 0 st1.data →
        Match (frameEnv m st.data F rs (fun _ ↦ 0) (Host.addrOf (kk + D.length)).toBitVec) S' st1.data →
-       (st1.pc = Labels.label l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
+       (st1.pc = Kraken.Labels.label! l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
        NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (stk m) →
        Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 mm hp ↦ ?_
@@ -159,7 +159,7 @@ private theorem mulLocal (g : Geo m) (hmul : MulSpec) {st : MachineState} (fr : 
     (hRdx : reg st.data .rdx = off (fb m) 16)
     (ha : Readable m a 24) (hsa : OffStack m a 24 N)
     (hx : EWAt st.data.dmem a x) (hy : EWAt st.data.dmem (off (fb m) 16) y)
-    {next : Int64} (hp : st.pc = Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    {next : Int64} (hp : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = next → St m 8 st2.data →
       EWAt st2.data.dmem (off (fb m) 40) (x * y) → NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (stk m) →

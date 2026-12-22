@@ -50,7 +50,7 @@ theorem findWrite_padW (j : Nat) : findWrite 0 j [padW] =
     rw [ite_neg' (by omega)]
 
 /-- A write's footprint in the frame, as numbers. -/
-theorem written_frame [Labels] {m0 : MachineData} {env : Env} {S : SState} {p : BitVec 64}
+theorem written_frame [Kraken.Labels] {m0 : MachineData} {env : Env} {S : SState} {p : BitVec 64}
     {lo hi : Nat} (h0 : env.regions[0]? = some (frAt m0, 376))
     (hS : ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) (hw : Written env S p) :
     (frAt m0).toNat + lo ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + hi := by
@@ -62,7 +62,7 @@ theorem written_frame [Labels] {m0 : MachineData} {env : Env} {S : SState} {p : 
   omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A byte of the state after `b2b`**, from the frame's bytes before it. -/
 theorem b2b_byte {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
@@ -114,8 +114,8 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the copies**: the block holds the input then zeros. -/
 theorem block_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : HashPre m0) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + b2Offset) ∧ ∃ m1, Pro m0 m1 ∧ Fr m0 m1 st.data ∧
@@ -139,7 +139,7 @@ theorem block_spec (hp : Placed code k)
     (match_ofMachine (m := m0) (regions := [(frAt m0, 376), (gotAddr "memset", 8)])
       (vars := fun _ => 0) (ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec)
       (sregions := [376, 8]) (known := [(.rsp, .ptr 0 368)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "memset", 1, 0)]) ⟨rfl, rfl, trivial⟩
+      (aliases := [(.label "memset@GOTPCREL", 1, 0)]) ⟨rfl, rfl, trivial⟩
       ⟨by
         simp only [Sym.eval]
         show spAt m0 = spAt m0 - 368#64 + 368#64
@@ -236,7 +236,7 @@ theorem block_spec (hp : Placed code k)
     (match_ofMachine (m := d2) (regions := [(frAt m0, 376), (gotAddr "memcpy", 8)])
       (vars := fun _ => 0) (ret := (Host.addrOf (k + b1Offset + b1.length)).toBitVec)
       (sregions := [376, 8]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "memcpy", 1, 0)]) ⟨rfl, rfl, trivial⟩
+      (aliases := [(.label "memcpy@GOTPCREL", 1, 0)]) ⟨rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; exact hfr2.rsp, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩).withKnownBytes fun i hi => by
         simp only [Nat.zero_add]
@@ -335,7 +335,7 @@ theorem block_spec (hp : Placed code k)
 
 /-- **The final block absorbed**: `PAD_FIRST`, `PAD_LAST`, the lanes copied, `keccak_f`. -/
 theorem final_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : HashPre m0) (hpro : Pro m0 m1) (hfr : Fr m0 m1 m)
     (hst : Stage m0 m false) :
     Eventually (step1 Host.exe)

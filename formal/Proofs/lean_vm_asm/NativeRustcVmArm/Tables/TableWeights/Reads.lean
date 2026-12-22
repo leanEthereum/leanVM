@@ -11,7 +11,7 @@ open NativeVm.Model
 
 public section
 
-variable [Labels] {m0 d : MachineData}
+variable [Kraken.Labels] {m0 d : MachineData}
 
 theorem matchFrame (h : StackOk m0 tableWeightsStack) (f : Frame m0 F slots d) :
     Match (EnvAt m0 d) frameS d :=
@@ -40,7 +40,7 @@ theorem matchEq (h : StackOk m0 tableWeightsStack) (f : Live m0 d) {c : Nat} (hx
     ⟨by change rg d .X21 = off (off (ep m0) (24 * c)) 16
         rw [off_off]; exact hx.x21, trivial⟩ trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem inputLoad {p : BitVec 64} {v : EW} (h : NativeRustcVm.EWAt d.dmem p v) (l : Fin 3) :
     (EnvAt m0 d [(p, 24)]).load 1 (8 * l.val) 8 = (limb v l).toBitVec := by
   fin_cases l

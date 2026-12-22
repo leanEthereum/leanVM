@@ -63,7 +63,7 @@ theorem load0 {m0 d : MachineData} {F : Nat} {rest : List (BitVec 64 × Nat)}
 theorem toBitVec_ofBitVec' (x : BitVec 64) : (UInt64.ofBitVec x).toBitVec = x := rfl
 
 /-- The frame's words left alone by a block. -/
-theorem FW.block [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem FW.block [Kraken.Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 d 272 rest vars ret).WF) (hm : Match (frameEnv m0 d 272 rest vars ret) S d')
     (hin : writesIn S = true) {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 280)
@@ -90,7 +90,7 @@ theorem FW.call {m0 d d' : MachineData} {R : BitVec 64 → Prop} (hb : Bd m0 272
     (hL p hp).2 (hRo p hp) (h p hp)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- The entry's context. -/
@@ -126,7 +126,7 @@ theorem args_noWrap (h : TableTermsPre a s heights forms m0) : NativeRustcVm.NoW
 theorem ev_noWrap (h : TableTermsPre a s heights forms m0) :
     NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := (Pre.evs h).2.1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem tableEvals_size_eq : tableEvalsBytes = 24144 := by decide +kernel
 
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
@@ -228,7 +228,7 @@ theorem outs_not_in (h : TableTermsPre a s heights forms m0) {x : BitVec 64} {n 
   · exact NativeRustcVm.Apart.not_inRange (hr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL]))
       hr.1.2 (ev_noWrap h) hx hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An input is apart from the stack arguments. -/
 theorem in_args {x : BitVec 64} {n : Nat} (hr : ReadIn m0 x n N (wsL m0)) :
     NativeRustcVm.Apart x n (argA m0) 24 :=
@@ -271,7 +271,7 @@ theorem args_same (h : TableTermsPre a s heights forms m0) {o : Nat} {d : Machin
   have := spN h
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem tables_length : (NativeRustcVm.Data.Item.bytes .tables).length = 192 := by
   rw [tables_bytes, NativeRustcVm.Transcript.length_flatMap_wordBytes, tablesWords_length]
 

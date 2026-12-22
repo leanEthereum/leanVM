@@ -179,11 +179,11 @@ def resultFrom (l : Nat) (s : List UInt8) : Bool :=
 
 /-- **The precondition**: the stack, the round constants, `FRAME` in rustc's data, and the three
 raw-byte input buffers (`pk`, `msg`, `sig`) in place, apart from the stack. -/
-def Pre [Labels] : Prop :=
+def Pre [Kraken.Labels] : Prop :=
   StackOk r.m0 sphincsStack ∧ RcAt r.m0 sphincsStack ∧
-    BytesAt r.m0.dmem (label frameLabel).toBitVec NativeRustc.Sphincs.frame ∧
-    NoWrap (label frameLabel).toBitVec 20 ∧
-    Apart (label frameLabel).toBitVec 20 (stackBelow r.m0 sphincsStack) sphincsStack ∧
+    BytesAt r.m0.dmem (Kraken.label! frameLabel).toBitVec NativeRustc.Sphincs.frame ∧
+    NoWrap (Kraken.label! frameLabel).toBitVec 20 ∧
+    Apart (Kraken.label! frameLabel).toBitVec 20 (stackBelow r.m0 sphincsStack) sphincsStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkBytes ∧ NoWrap r.pkPtr 40 ∧
     Apart r.pkPtr 40 (stackBelow r.m0 sphincsStack) sphincsStack ∧
     BytesAt r.m0.dmem r.msgPtr r.msgBytes ∧ NoWrap r.msgPtr 40 ∧
@@ -291,8 +291,8 @@ variable [NativeRustcArm.Host]
 /-- **The contracts of the two functions the layers call**: `wots_leaf` and `tree_fold` at their
 entries. -/
 def LayerCallees : Prop :=
-  Spec (label NativeRustcArm.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost ∧
-    Spec (label NativeRustcArm.Sphincs.TreeFold.entryLabel) TreeFoldPre TreeFoldPost
+  Spec (Kraken.label! NativeRustcArm.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost ∧
+    Spec (Kraken.label! NativeRustcArm.Sphincs.TreeFold.entryLabel) TreeFoldPre TreeFoldPost
 
 /-- **Every callee's contract**: the six shared functions' and the layers'. -/
 def AllCallees : Prop := Callees ∧ LayerCallees

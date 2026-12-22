@@ -60,13 +60,13 @@ structure Body (m0 st : MachineData) : Prop where
 abbrev wsOf (m0 : MachineData) : List Region := [⟨outA m0, 8 + claimBytes⟩, ⟨wA m0, weightsBytes⟩]
 
 /-- The regions `first_claim` reads. -/
-abbrev rsOf [Labels] (m0 : MachineData) (n : Nat) : List Region :=
+abbrev rsOf [Kraken.Labels] (m0 : MachineData) (n : Nat) : List Region :=
   [ewsRegion (reg m0 .rsi) n, ewsRegion (reg m0 .rcx) keccakSegmentBits,
     ewsRegion (reg m0 .r8) keccakOutputWords, ewsRegion (reg m0 .r9) 1,
     ewsRegion (stackArg m0 0) 1, outputWindowsRegion, argsRegion m0 2]
 
 /-- **The precondition's facts.** -/
-structure PreOk [Labels] (inst segment outputWeights : Array EW) (m0 : MachineData) : Prop where
+structure PreOk [Kraken.Labels] (inst segment outputWeights : Array EW) (m0 : MachineData) : Prop where
   st : StackOk m0 firstClaimStack
   args : ArgsOk m0 2
   sz : inst.size = (reg m0 .rdx).toNat
@@ -128,15 +128,15 @@ end
 
 public section
 
-variable [Labels] {inst segment outputWeights : Array EW} {m0 d : MachineData}
+variable [Kraken.Labels] {inst segment outputWeights : Array EW} {m0 d : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem stack_eq : firstClaimStack = 1624 := by decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_le : ∀ p ∈ slots, 1280 ≤ p.1 ∧ p.1 + 8 ≤ 1328 := by decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 1328 := fun p hp ↦ (slots_le p hp).2
 
 theorem preOk (h : FirstClaimPre inst segment outputWeights m0) :
@@ -243,7 +243,7 @@ theorem fb_off (h : PreOk inst segment outputWeights m0) {j : Nat} (hj : j ≤ 1
   have := (nums h).r1; have := (nums h).r2
   rw [toNat_off (by rw [fbA_toNat h]; omega), fbA_toNat h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `InRange` as numbers. -/
 theorem inR {a q : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
     (h : NativeRustcVm.InRange a n q) : a.toNat ≤ q.toNat ∧ q.toNat < a.toNat + n :=
@@ -350,7 +350,7 @@ theorem load_arg (h : PreOk inst segment outputWeights m0)
   show rspOf m0 + 8#64 + BitVec.ofNat 64 (8 * i) = _
   rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes of the frame kept** where memory changed only at untouched frame offsets and off the
 frame. -/
 theorem keep_loc {d₁ d₂ : DataMem}
@@ -434,7 +434,7 @@ theorem keep_touch (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMe
       (show o + i < 1328 + 8 by omega) e
     omega) hb
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Every write of a block in one region within `[lo, hi)`. -/
 theorem withinR_spec {S : SState} {r lo hi : Nat} (h : withinR S r lo hi = true) :
     ∀ w ∈ S.mem, w.r = r ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi := by
@@ -444,7 +444,7 @@ theorem withinR_spec {S : SState} {r lo hi : Nat} (h : withinR S r lo hi = true)
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   exact ⟨this.1.1, this.1.2, this.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem within_spec {S : SState} {lo hi : Nat} (h : within S lo hi = true) :
     ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi :=
   withinR_spec h
@@ -475,7 +475,7 @@ theorem low_stk (h : PreOk inst segment outputWeights m0) {q : BitVec 64} (hq : 
   rw [low_iff h] at hq
   exact ⟨by omega, by omega⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A body kept by a block not writing memory. -/
 theorem Body.of_mem (hb : Body m0 d) {d' : MachineData} (hf : Frame m0 1328 slots 8 d')
     (hd : d'.dmem = d.dmem) : Body m0 d' :=
@@ -527,7 +527,7 @@ theorem keep_off_w (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMe
     refine w_not_stk h (off_in (by unfold NativeRustcVm.NoWrap; omega) hon hq) ⟨?_, ?_⟩ <;>
       rw [show a + BitVec.ofNat 64 i = off a i from rfl, toNat_off (by omega)] <;> omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ews_len (xs : List EW) : (xs.flatMap NativeRustcVm.ewBytes).length = 24 * xs.length :=
   NativeRustcVm.Transcript.length_flatMap_ewBytes xs
 

@@ -56,7 +56,7 @@ theorem within_range {r p : Region} (h : Within r p) (hn : NativeRustcVm.NoWrap 
   rw [inRange_iff' hn]
   omega
 
-variable [Labels] {m d : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Kraken.Labels] {m d : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 abbrev outerStack (m : MachineData) := stackRegion m verifyKeccakStack
 

@@ -33,7 +33,7 @@ abbrev s1Q (s : TState) (Q : Array UInt64) (root : RootW) : TState :=
   { s with proof := s.proof.take (s.proof.length - nB Q root) }
 
 /-- **After the rows**: the `Rows` in the frame at `32`, the `TState` the state after them. -/
-structure RS [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure RS [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d

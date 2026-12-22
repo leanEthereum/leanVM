@@ -99,7 +99,7 @@ theorem missAll_spec {os : List Nat} {S : SState} (h : missAll os S = true) {o :
   · exact .inr h1
 
 /-- **Across a block** whose writes miss the words. -/
-theorem FW.block [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem FW.block [Kraken.Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 st 560 rest vars ret).WF)
     (hm : Match (frameEnv m0 st 560 rest vars ret) S st') (hin : writesIn S = true)
@@ -110,7 +110,7 @@ theorem FW.block [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)
 
 /-- **Across a block** whose writes miss the words at the offsets `os` (`L`'s, given
 explicitly so that `missAll` is decided on literals). -/
-theorem FW.block_os [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem FW.block_os [Kraken.Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 st 560 rest vars ret).WF)
     (hm : Match (frameEnv m0 st 560 rest vars ret) S st') (hin : writesIn S = true)
@@ -124,13 +124,13 @@ theorem le_of_map {L : List (Nat × UInt64)} (os : List Nat) (hos : L.map (·.1)
   h p.1 (hos ▸ List.mem_map.mpr ⟨p, hp, rfl⟩)
 
 /-- A register a block keeps: its value in the block's start state. -/
-theorem regKeep [Labels] {d m : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem regKeep [Kraken.Labels] {d m : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Match (Env.ofMachine d rs vs ret) S m) (r : Reg64)
     (h : S.reg r = some (.reg r)) : reg m r = reg d r :=
   hm.regs r _ h
 
 /-- **A block's write** of `v` at offset `o` of the frame. -/
-theorem fw_write [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem fw_write [Kraken.Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (frameEnv m0 st 560 rest vars ret) S st') {o : Nat} (ho : o + 8 ≤ 568) {v : Sym}
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
@@ -159,7 +159,7 @@ theorem FW.one {m0 : MachineData} {d : Mem 64} {o : Nat} {v : UInt64}
   FW.cons h (FW.nil _ _)
 
 /-- The three limbs of an `EW`, loaded from one symbolic region. -/
-theorem ew_loads [Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem ew_loads [Kraken.Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {r n o : Nat} {b : BitVec 64} (hb : rs[r]? = some (b, n)) {x : EW}
     (h : NativeRustcVm.EWAt d.dmem (off b o) x) :
     (Env.ofMachine d rs vs ret).load r o 8 = x.c0.toBitVec ∧

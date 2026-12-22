@@ -37,12 +37,12 @@ theorem Wrote.find {r : Nat} {ws : List (Nat × Sym)} {S : SState} (h : Wrote r 
     {v : Sym} (hp : (o, v) ∈ ws) : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i) :=
   h _ hp
 
-theorem Keeps.reg [Labels] {rs : List Reg64} {S : SState} (h : Keeps rs S) {env : Env}
+theorem Keeps.reg [Kraken.Labels] {rs : List Reg64} {S : SState} (h : Keeps rs S) {env : Env}
     {m : MachineData} (hm : Match env S m) {r : Reg64} (hr : r ∈ rs) :
     m.regs.get64 r = env.regs r :=
   hm.regs r _ (h r hr)
 
-theorem Keeps.reg' [Labels] {rs : List Reg64} {S : SState} (h : Keeps rs S) {d : MachineData}
+theorem Keeps.reg' [Kraken.Labels] {rs : List Reg64} {S : SState} (h : Keeps rs S) {d : MachineData}
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {m : MachineData} (hm : Match (Env.ofMachine d regions vars ret) S m) {r : Reg64}
     (hr : r ∈ rs) : NativeRustcX64.reg m r = NativeRustcX64.reg d r :=

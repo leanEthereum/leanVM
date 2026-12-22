@@ -16,7 +16,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 /-- The non-final dispatch passes the current rate/count and next fold/rate by register,
 and passes the old challenge length, residual domain and work address by value on the stack. -/
 theorem next_step (hp : Placed code k0)
-    (hnl : ∀ a s level w alphas, Spec (Labels.label NativeRustcVmX64.Vm.NextLevel.entryLabel)
+    (hnl : ∀ a s level w alphas, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.NextLevel.entryLabel)
       (NextLevelPre a s level w alphas) (NextLevelPost a s level w alphas))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {rs : Array EW} {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b5Offset))

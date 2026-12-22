@@ -110,12 +110,12 @@ theorem Geo.okF (g : Geo m0 F N) : StackOk m0 F := by
       toNat_add_ofNat _ _ (by rw [g.base]; have := g.top; have := g.sp; have := g.le; omega),
       g.base] <;> have := g.sp <;> have := g.le <;> omega
 
-theorem Geo.wf [Labels] (g : Geo m0 F N) (hk : Kept m0.dmem m.dmem) {vars : Nat → BitVec 64}
+theorem Geo.wf [Kraken.Labels] (g : Geo m0 F N) (hk : Kept m0.dmem m.dmem) {vars : Nat → BitVec 64}
     {ret : BitVec 64} : (frameEnv m0 m F vars ret).WF :=
   frame_wf g.okF hk
 
 /-- An address a write of the frame's first `n` bytes covers. -/
-theorem written_frame [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+theorem written_frame [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     {n : Nat} (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n) {a : BitVec 64}
     (h : Written (frameEnv m0 m F vars ret) S a) :
     (stackBelow m0 F).toNat ≤ a.toNat ∧ a.toNat < (stackBelow m0 F).toNat + n := by
@@ -215,7 +215,7 @@ theorem Geo.ret_same (g : Geo m0 F N) (hso : SameOutside m0.dmem m.dmem (InRange
   omega
 
 /-- RSP at the frame's offset `F` is the entry's. -/
-theorem frame_top [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} :
+theorem frame_top [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (Sym.ptr 0 ((F : Nat) : Int)).eval (frameEnv m0 m F vars ret) = rspOf m0 := by
   show stackBelow m0 F + BitVec.ofInt 64 ((F + 0 : Nat) : Int) = _
   rw [frame_rsp, BitVec.add_zero]
@@ -261,7 +261,7 @@ theorem prologue (g : Geo m0 F N) {vars : Nat → BitVec 64} {ds : List Directiv
 
 omit [Host] in
 /-- The frame's environment describes a state between prologue and epilogue at `midS F`. -/
-theorem match_mid [Labels] (hF : Fr m0 m1 F N 8 used m) {vars : Nat → BitVec 64}
+theorem match_mid [Kraken.Labels] (hF : Fr m0 m1 F N 8 used m) {vars : Nat → BitVec 64}
     {ret : BitVec 64} : Match (frameEnv m0 m F vars ret) (midS F) m :=
   match_ofMachine ⟨rfl, trivial⟩
     ⟨show rspOf m = stackBelow m0 F + BitVec.ofInt 64 ((8 : Nat) : Int) by
@@ -311,7 +311,7 @@ theorem block (g : Geo m0 F N) (hF : Fr m0 m1 F N 8 used m) {vars : Nat → BitV
 theorem call {env : Env} {l : Label} {next : Int64} {st : MachineState} (g : Geo m0 F N)
     (hF : Fr m0 m1 F N 0 used st.data) (hpc : PcOk env (.call l) next st) {S : Nat}
     (hS : F + S ≤ N) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) (hP : StackOk st.data S → P st.data)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) (hP : StackOk st.data S → P st.data)
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m S) S) ∧ Saved m m')
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Q st.data st'.data → Fr m0 m1 F N 8 used st'.data →
@@ -322,7 +322,7 @@ theorem call {env : Env} {l : Label} {next : Int64} {st : MachineState} (g : Geo
 
 omit [Host] in
 /-- A pushed register's slot holds it. -/
-theorem load_slot [Labels] (hF : Fr m0 m1 F N 8 used m) {slots : List (Reg64 × Nat)}
+theorem load_slot [Kraken.Labels] (hF : Fr m0 m1 F N 8 used m) {slots : List (Reg64 × Nat)}
     (hsl : Slots m0 m1 F slots) {vars : Nat → BitVec 64} {ret : BitVec 64} {p : Reg64 × Nat}
     (hp : p ∈ slots) : (frameEnv m0 m F vars ret).load 0 p.2 8 = m0.regs.get64 p.1 := by
   obtain ⟨h8, hle, hbs⟩ := hsl p hp

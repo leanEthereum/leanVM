@@ -49,7 +49,7 @@ theorem mul_pre {o l r : Nat} {x y : EW} (hst : StackOk m0 N) (hb : BodyAt m0 0 
   · rw [si]; exact hx
   · rw [dx]; exact hy
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem arg_word {rest : List (BitVec 64 × Nat)} {ret v : BitVec 64} {T : SState} {r : Reg64} {o : Nat}
     (hm : Match (checkEnv m0 old rest ret) T d) (hr : T.reg r = some (word o))
@@ -66,26 +66,26 @@ theorem arg_reg {env : Env} {T : SState} {r s : Reg64} (hm : Match env T d) (hr 
 variable [Host]
 
 theorem check_mle_spec
-    (hs : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost) (lhs rhs : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       (fun m ↦ MleOfMultilinearEvalPre m ∧ slice m (reg m .rdx) (reg m .rcx) = lhs ∧
         slice m (reg m .r8) (reg m .r9) = rhs)
       (ArithmeticPost mleStack (multilinearEval lhs rhs)) := by
   intro m ⟨hp, hl, hr⟩
   exact (hs m hp).mono fun st ⟨hpc, hsp, hv, hc, hsv⟩ ↦ ⟨hpc, hsp, by rwa [hl, hr] at hv, hc, hsv⟩
 
-theorem check_eq_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel)
+theorem check_eq_spec (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel)
       EqEvalPre EqEvalPost) (lhs rhs : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel)
       (BinaryPre eqEvalStack lhs rhs) (ArithmeticPost eqEvalStack (eqEval lhs rhs)) := by
   intro m ⟨hst, hl, hr, ho, ha, hb, el, er⟩
   exact (hs m ⟨hst, hl, hr, ho, ha, hb⟩).mono fun st ⟨hpc, hsp, hv, hc, hsv⟩ ↦
     ⟨hpc, hsp, by rwa [el, er] at hv, hc, hsv⟩
 
-theorem check_dot_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel)
+theorem check_dot_spec (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel)
       DotPre DotPost) (lhs rhs : Array EW) (hpos : 0 < min lhs.size rhs.size) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel)
       (BinaryPre dotStack lhs rhs) (ArithmeticPost dotStack (dot lhs rhs)) := by
   intro m ⟨hst, hl, hr, ho, ha, hb, el, er⟩
   have hn : 0 < min (reg m .rdx).toNat (reg m .r8).toNat := by
@@ -93,8 +93,8 @@ theorem check_dot_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLab
   exact (hs m ⟨hst, hl, hr, ho, ha, hb, hn⟩).mono fun st ⟨hpc, hsp, hv, hc, hsv⟩ ↦
     ⟨hpc, hsp, by rwa [el, er] at hv, hc, hsv⟩
 
-theorem check_mul_spec (hs : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (lhs rhs : EW) : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel)
+theorem check_mul_spec (hs : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (lhs rhs : EW) : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel)
       (fun m ↦ EWMulPre m ∧ EWAt m.dmem (reg m .rsi) lhs ∧ EWAt m.dmem (reg m .rdx) rhs)
       (ArithmeticPost ewMulStack (lhs * rhs)) := by
   intro m ⟨hp, hl, hr⟩

@@ -27,17 +27,17 @@ variable [Host] {k : Nat}
 
 /-- `table_sumcheck` meets its contract. -/
 theorem tableSumcheck_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s c, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s c, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s c) (SumcheckPlainPost a s c))
-    (hw : Spec (Labels.label NativeRustcVmArm.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
-    (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmArm.Vm.TableTerms.entryLabel)
+    (hw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
+    (htt : ∀ a s heights forms, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
     {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW} :
-    Spec (Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel) (TableSumcheckPre a s heights bus)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableSumcheck.entryLabel) (TableSumcheckPre a s heights bus)
       (TableSumcheckPost a s heights bus) := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.TableSumcheck.entryOffset) NativeRustcVmArm.Vm.TableSumcheck.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.TableSumcheck.entryOffset) NativeRustcVmArm.Vm.TableSumcheck.entry_at]
   have hpre' := hpre
   obtain ⟨hS, hrc, -, hts0, htok, -, -, -, -, -, hH, -⟩ := hpre'
   have cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1008 :=

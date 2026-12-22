@@ -16,7 +16,7 @@ set_option linter.concreteInstances false
 public section
 
 abbrev ReadOneSpec [Host] (a : NativeRustcVm.Region) :=
-  ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
+  ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s)
 
 structure BeforeCounters (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW) (beta : EW)
     (d : Mem 64) : Prop extends ClaimCore m0 L w pt tv beta d where
@@ -61,7 +61,7 @@ private theorem keepOne (h : VerifyBusBalancePre a s0 L m0) {ivs : List (Nat × 
 
 private theorem readOne (h : VerifyBusBalancePre a s0 L m0) (hspec : ReadOneSpec a)
     {s : TState} {t : MachineState} {next : Int64} (hf : St m0 80 t.data)
-    (hpc : t.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel ∧ retOf t.data = next)
+    (hpc : t.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalar.entryLabel ∧ retOf t.data = next)
     (ht : TStateAt t.data.dmem (reg m0 .rdi) a s) (edi : reg t.data .rdi = loc m0 272)
     (esi : reg t.data .rsi = reg m0 .rdi) {R : MachineState → Prop}
     (cont : ∀ u, St m0 88 u → OptEWAt u.dmem (loc m0 272) ((readScalar.run s).map (·.1)) →

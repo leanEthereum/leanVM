@@ -39,7 +39,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
 abbrev Bod (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 288 NS slots (outs m0) o d
 
 /-- The contract's postcondition, reached. -/
-abbrev Goal [Labels] (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
+abbrev Goal [Kraken.Labels] (bc : Nat) (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ReadAnnouncedSizesPost bc a s m0 st.data
 
@@ -74,7 +74,7 @@ theorem pc_false {pc x y : Int64} {b : Bool} (h : pc = if b = true then x else y
     (hb : b = false) : pc = y := by subst hb; simpa using h
 
 section
-variable [Labels] {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
+variable [Kraken.Labels] {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem pre_parts (h : ReadAnnouncedSizesPre bc a s m0) :
     StackOk m0 NS ∧ RcAt m0 NS ∧ RodataAt m0 NS ∧ TStateAt m0.dmem (tA m0) a s ∧
@@ -197,7 +197,7 @@ theorem wf0 (h : ReadAnnouncedSizesPre bc a s m0) {d : MachineData} (hk : Kept m
     (ret : BitVec 64) : (frameEnv m0 d 288 [] (fun _ ↦ 0) ret).WF :=
   frame_wf' (ctx h).stack F_le hk (by simp) (List.pairwise_singleton _ _)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ld0 {d : MachineData} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)} {o : Nat}
     {w : UInt64} (hw : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
     (frameEnv m0 d 288 rest (fun _ ↦ 0) ret).load 0 o 8 = w.toBitVec :=
@@ -218,7 +218,7 @@ theorem step0 (h : ReadAnnouncedSizesPre bc a s m0) {d d' : MachineData} {o o' :
   ⟨hb.step (ctx h).stack F_le hwf hm hmid slots_le (outs := []) (by rw [WrOk, hmem]; rfl) nofun,
     hm.dmem_eq hwf hmem⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Limb words of scalar `i`. -/
 theorem Mid.word {s1 : TState} {xs : Array EW} {d : MachineData} (hM : Mid a m0 xs s1 d) {i : Nat}
     (hi : i < 8) :
@@ -242,15 +242,15 @@ end
 variable [Host] {k : Nat} {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b0Offset) := hp.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entry_at
+    Kraken.Labels.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b0Offset) := hp.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entry_at
 theorem lbl_13 (hp : Placed code k) :
-    Labels.label label_13 = Host.addrOf (k + b15Offset) := hp.label label_13_at
+    Kraken.Labels.label! label_13 = Host.addrOf (k + b15Offset) := hp.label label_13_at
 theorem lbl_14 (hp : Placed code k) :
-    Labels.label label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
+    Kraken.Labels.label! label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
 theorem lbl_15 (hp : Placed code k) :
-    Labels.label label_15 = Host.addrOf (k + label_15Offset) := hp.label label_15_at
+    Kraken.Labels.label! label_15 = Host.addrOf (k + label_15Offset) := hp.label label_15_at
 theorem lbl_17 (hp : Placed code k) :
-    Labels.label label_17 = Host.addrOf (k + b17Offset) := hp.label label_17_at
+    Kraken.Labels.label! label_17 = Host.addrOf (k + b17Offset) := hp.label label_17_at
 
 theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := by rw [h]
 
@@ -320,7 +320,7 @@ theorem check (h : ReadAnnouncedSizesPre bc a s m0) {ds : List Directive} {kk o 
     (hpc : st.pc = Host.addrOf kk) (hM : Mid a m0 xs s1 st.data) {u v : UInt64}
     (hu : NativeRustcVm.WordAt st.data.dmem (off (fb m0) o) u)
     (hv : NativeRustcVm.WordAt st.data.dmem (off (fb m0) (o + 8)) v) {R : MachineState → Prop}
-    (hne : ∀ st', st'.pc = Labels.label l → Mid a m0 xs s1 st'.data → ¬ (u = 0 ∧ v = 0) →
+    (hne : ∀ st', st'.pc = Kraken.Labels.label! l → Mid a m0 xs s1 st'.data → ¬ (u = 0 ∧ v = 0) →
       Eventually (step1 Host.exe) R st')
     (heq : ∀ st', st'.pc = Host.addrOf (kk + ds.length) → Mid a m0 xs s1 st'.data → u = 0 ∧ v = 0 →
       Eventually (step1 Host.exe) R st') :

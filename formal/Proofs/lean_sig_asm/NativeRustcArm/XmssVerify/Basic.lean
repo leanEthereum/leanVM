@@ -140,7 +140,7 @@ loads. -/
 def framedContextLabel : String := ".Lanon.810959939c50a2dc974efe8625271b19.0"
 
 /-- The address of `FRAME`. -/
-def framedContextAddr [Labels] : BitVec 64 := (label framedContextLabel).toBitVec
+def framedContextAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! framedContextLabel).toBitVec
 
 /-! ## A run -/
 
@@ -193,7 +193,7 @@ def digest : List UInt8 := messageDigest r.sig.randomizer r.pp r.pk.merkleRoot r
 
 /-- **The precondition**: the stack, the round constants, the three raw-byte input buffers
 (`pk`, `msg`, `sig`) and the first 16 bytes of `FRAME` at its label in place, apart from the stack. -/
-def Pre [Labels] : Prop :=
+def Pre [Kraken.Labels] : Prop :=
   StackOk r.m0 xmssStack ∧ RcAt r.m0 xmssStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 40 ∧
     Apart r.pkPtr 40 (stackBelow r.m0 xmssStack) xmssStack ∧

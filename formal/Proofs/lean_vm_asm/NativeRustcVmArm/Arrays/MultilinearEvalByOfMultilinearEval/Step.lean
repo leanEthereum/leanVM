@@ -128,35 +128,35 @@ private theorem testPC (hp : Placed code k) (j : Fin 4) {st : MachineData} {t : 
   rcases finCases4 j with h | h | h | h <;> subst j <;> cases b
   · change t.pc = Host.addrOf (k + b13Offset)
     have hh := (pc_cond (show t.pc = if (testCond 0).eval (frameEnv m st F) then
-        Labels.label label_17 else Host.addrOf (k + b13Offset) from hpc)).2
+        Kraken.Labels.label! label_17 else Host.addrOf (k + b13Offset) from hpc)).2
     exact hh (by rw [hb]; decide)
   · change t.pc = Host.addrOf (k + b26Offset)
     have hh := (pc_cond (show t.pc = if (testCond 0).eval (frameEnv m st F) then
-        Labels.label label_17 else Host.addrOf (k + b13Offset) from hpc)).1 hb
+        Kraken.Labels.label! label_17 else Host.addrOf (k + b13Offset) from hpc)).1 hb
     exact hh.trans (hp.label (j := b26Offset) label_17_at)
   · change t.pc = Host.addrOf (k + b17Offset)
     have hh := (pc_cond (show t.pc = if (testCond 1).eval (frameEnv m st F) then
-        Labels.label label_18 else Host.addrOf (k + b17Offset) from hpc)).2
+        Kraken.Labels.label! label_18 else Host.addrOf (k + b17Offset) from hpc)).2
     exact hh (by rw [hb]; decide)
   · change t.pc = Host.addrOf (k + b27Offset)
     have hh := (pc_cond (show t.pc = if (testCond 1).eval (frameEnv m st F) then
-        Labels.label label_18 else Host.addrOf (k + b17Offset) from hpc)).1 hb
+        Kraken.Labels.label! label_18 else Host.addrOf (k + b17Offset) from hpc)).1 hb
     exact hh.trans (hp.label (j := b27Offset) label_18_at)
   · change t.pc = Host.addrOf (k + b21Offset)
     have hh := (pc_cond (show t.pc = if (testCond 2).eval (frameEnv m st F) then
-        Labels.label label_19 else Host.addrOf (k + b21Offset) from hpc)).2
+        Kraken.Labels.label! label_19 else Host.addrOf (k + b21Offset) from hpc)).2
     exact hh (by rw [hb]; decide)
   · change t.pc = Host.addrOf (k + b28Offset)
     have hh := (pc_cond (show t.pc = if (testCond 2).eval (frameEnv m st F) then
-        Labels.label label_19 else Host.addrOf (k + b21Offset) from hpc)).1 hb
+        Kraken.Labels.label! label_19 else Host.addrOf (k + b21Offset) from hpc)).1 hb
     exact hh.trans (hp.label (j := b28Offset) label_19_at)
   · change t.pc = Host.addrOf (k + b33Offset)
     have hh := (pc_cond (show t.pc = if !((testCond 3).eval (frameEnv m st F)) then
-        Labels.label label_24 else Host.addrOf (k + b25Offset) from hpc)).1 (by rw [hb]; decide)
+        Kraken.Labels.label! label_24 else Host.addrOf (k + b25Offset) from hpc)).1 (by rw [hb]; decide)
     exact hh.trans (hp.label (j := b33Offset) label_24_at)
   · change t.pc = Host.addrOf (k + b25Offset)
     have hh := (pc_cond (show t.pc = if !((testCond 3).eval (frameEnv m st F)) then
-        Labels.label label_24 else Host.addrOf (k + b25Offset) from hpc)).2
+        Kraken.Labels.label! label_24 else Host.addrOf (k + b25Offset) from hpc)).2
     exact hh (by rw [hb]; decide)
 
 private theorem testVal (j : Fin 4) {st : MachineData} {b : UInt8}
@@ -169,7 +169,7 @@ private theorem testVal (j : Fin 4) {st : MachineData} {b : UInt8}
 
 /-- Higher-level flag tests: advance to the next unrolled carry or make the entry wait. -/
 private theorem upper (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
     {st : MachineState} {i : Nat} (hi : i < count m) (j : Fin 4) (hj : j.val + 1 < dim m)
     (hpc : st.pc = Host.addrOf (k + testOff j)) (hl : Loop m i st.data)
     {v : EW} (hv : EWAt st.data.dmem (out m) v)
@@ -203,7 +203,7 @@ termination_by 4 - j.val
 decreasing_by omega
 
 public theorem outer (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
     {st : MachineState} {i : Nat} (hi : i < count m) (hpos : 0 < dim m)
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (hl : Loop m i st.data)
     (hstream : stream (point m) ((entries m).drop i) (pending m st.data) = target m) :

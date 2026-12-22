@@ -60,7 +60,7 @@ theorem add_scale (B S : EW) (v : UInt64) :
 variable [Host] {k : Nat}
 
 private theorem prodPair (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {c : Cx} {a : Nat} {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a 0 S)) (I11 m0 c a S) st) :
     Eventually (step1 Host.exe) (At m0 144 NB k b16Offset (rs0 m0) wr t16
@@ -99,7 +99,7 @@ private theorem prodPair (hp : Placed code k) (h : ProgramBlockValuePre m0)
 
 /-- **A value's product** (`b14`–`b17`): back at `b3` with the next value, or to `b22`. -/
 theorem prodStep (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {c : Cx} (hic : c.i < c.cnt) (hc64 : c.cnt < 2 ^ 64) {a : Nat} {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a 0 S)) (I11 m0 c a S) st) :
     Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨

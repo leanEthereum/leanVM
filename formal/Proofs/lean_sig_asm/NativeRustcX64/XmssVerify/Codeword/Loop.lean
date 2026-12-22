@@ -19,7 +19,7 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 /-- **At turn `j` of the digits' loop**: the frame, the key and the signature, the digest at
 `440`, `be32(e)` at `12`, the leaf index's bytes at `276`, the first `2 j` digits at `2736`; RSI
 `2 j`, RDX `4 j`, R15 `P`'s address. -/
-def AtDigits [Labels] (r : Run) (j : Nat) (m : MachineData) : Prop :=
+def AtDigits [Kraken.Labels] (r : Run) (j : Nat) (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 440) r.digest ∧
     BytesAt m.dmem (r.off 12) (be32 r.e) ∧ BytesAt m.dmem (r.off 276) (u32Bytes r.e) ∧
     BytesAt m.dmem (r.off 2736) (digitsPre r.digest (2 * j)) ∧
@@ -40,7 +40,7 @@ theorem ofInt_ofBytes_single (b : UInt8) : BitVec.ofInt 64 (Int.ofBytes [b]) = B
   simp [leNat]
 
 /-- **The digest's byte `i`**, loaded from `440 + i`. -/
-theorem load_digest_byte [Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
+theorem load_digest_byte [Kraken.Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
     (ret : BitVec 64) (hD : BytesAt m.dmem (r.off 440) r.digest) {i : Nat} (hi : i < 32) :
     (r.env m vars ret).load 0 (440 + i) 1 = BitVec.ofNat 64 (r.digest.getD i 0).toNat := by
   have hl := BytesAt.slice hD i 1

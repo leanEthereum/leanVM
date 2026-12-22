@@ -85,11 +85,11 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m d d' : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {m d d' : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem hF : 144 ≤ sampleQueriesStack := Nat.le_add_right _ _
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
 
 theorem stack (h : SampleQueriesPre a s m) : StackOk m sampleQueriesStack := h.1.1
@@ -161,7 +161,7 @@ theorem buf_frame (h : SampleQueriesPre a s m) {qs : List UInt64} {L : Nat} (hL 
     exact (context h).ofr _ (.inl (inRange_off_self (by unfold queryBufBytes; omega) (by omega)))
       (Transcript.inRange_mono hq hL)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A saved local below offset 96 survives disjoint writes in the frame and the calls. -/
 theorem local_keep {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     {o : Nat} {v : UInt64} (hv : WordAt d.dmem (loc m o) v)

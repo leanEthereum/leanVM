@@ -14,14 +14,14 @@ open NativeRustcVm.Transcript (off off_add off_zero toNat_off tstateBytes TState
 
 public section
 
-variable [Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW} {n o : Nat}
+variable [Kraken.Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW} {n o : Nat}
 
 abbrev tRegion (m : MachineData) : Region := ⟨reg m .rdi, tstateBytes⟩
 abbrev sRegion (m : MachineData) : Region := ⟨keccakScratch m, NativeRustcVm.KeccakGkr.scratchBytes⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem transcript_mem : tRegion m ∈ frontWrites m := by simp [tRegion, keccakWrites]
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem scratch_mem : sRegion m ∈ frontWrites m := by simp [sRegion, keccakWrites]
 theorem proof_mem : a ∈ outerReads m a inst values := by simp [outerReads]
 theorem rc_mem : rcRegion ∈ outerReads m a inst values := by simp [outerReads, keccakTables]
@@ -41,7 +41,7 @@ theorem localOk (g : CallGeometry (s := s) m d a inst values n o) {j k : Nat}
     (hj : o + 8 ≤ j) (hk : j + k ≤ frameSize + 8) (hp : 0 < k) : (fLocal m j k).Ok d.dmem :=
   within_ok (g.localRegion hj hk hp).1 (g.parentOk List.mem_cons_self)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem localBelowSlots (h : StackOk m verifyKeccakStack) {j k : Nat} (hk : j + k ≤ 3760) :
     Within (fLocal m j k) (fLocal m 0 3760) := by
   have hN : (frontBase m).toNat + 3816 ≤ 2 ^ 64 := frontNoWrap h
@@ -112,7 +112,7 @@ theorem tapeKeep (g : CallGeometry (s := s) m d a inst values n o) {tr : TState}
   · obtain ⟨hn, ht', ha'⟩ := hout r hr
     exact ⟨NativeRustcVm.Apart.not_inRange ht' hn ht hq, NativeRustcVm.Apart.not_inRange ha' hn ha hq⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Source data as the slice argument passed to an array function. -/
 theorem readSlice {xs : Array EW} {d : MachineData} {p k : BitVec 64}
     (hn : k.toNat = xs.size) (hx : NativeRustcVm.EWsAt d.dmem p xs.toList) : slice d p k = xs := by

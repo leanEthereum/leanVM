@@ -45,7 +45,7 @@ theorem mapped_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : B
 
 /-- **Bytes stored from loads**: where the newest write of each byte of `o .. o + n` in region
 `r` is a load of the bytes `o' .. o' + n` of region `r'` (`copies`), they hold what those held. -/
-theorem copy [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem copy [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (B, sz)) (hle : o + n ≤ sz) (hc : copies S.mem r o r' o' n = true)
     {bs : List UInt8} (hl : bs.length = n)
@@ -66,7 +66,7 @@ theorem copy [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env
   · cases hc
 
 /-- **A store of a literal** `v` of `n` bytes: its bytes. -/
-theorem bytesAt_lit [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem bytesAt_lit [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n v : Nat} {B : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (B, sz))
     (ho : o + n ≤ sz) (hw : ∀ i < n, findWrite r (o + i) S.mem = some (.lit v, i)) {bs : List UInt8}
     (hbs : (List.range n).map (byteOf (BitVec.ofNat 64 v)) = bs) :
@@ -75,7 +75,7 @@ theorem bytesAt_lit [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Ma
   rwa [show Sym.eval env (.lit v) = BitVec.ofNat 64 v from rfl, hbs] at this
 
 /-- **A frame and one more region** make a well-formed environment. -/
-theorem Run.wf_frame_ext [Labels] (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
+theorem Run.wf_frame_ext [Kraken.Labels] (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
     {x : BitVec 64} {k : Nat} (hm : Mapped m.dmem x k) (hw : NoWrap x k)
     (hA : Apart x k (stackBelow r.m0 sphincsStack) sphincsStack) (vars : Nat → BitVec 64) :
     (Env.ofMachine m [(r.base, 16960), (x, k)] vars).WF := by

@@ -14,7 +14,7 @@ open NativeRustcVm.Transcript (off off_add off_off off_zero toNat_off)
 
 public section
 
-theorem atoms_eq [Labels] {env : Env} {S : SState} {d : MachineData} {rs : List Reg64}
+theorem atoms_eq [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {rs : List Reg64}
     (hm : Match env S d) (h : atoms S rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg d r = env.regs r := by
   have he := List.all_eq_true.mp h r hr

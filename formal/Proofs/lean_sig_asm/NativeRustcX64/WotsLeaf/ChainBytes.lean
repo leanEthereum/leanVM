@@ -77,14 +77,14 @@ theorem copy_slice_c {r : Run} {d d' : DataMem} {o o' n c : Nat} {bs : List UInt
 
 /-! ## Writes -/
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- The newest write covering each of the `n` bytes at `o` in region `r` is `v`'s, from its byte
 0 (decided on a literal state). -/
 @[expose] def covers_c (ws : List Write) (r o n : Nat) (v : Sym) : Bool :=
   (List.range n).all fun i ↦ findWrite r (o + i) ws == some (v, i)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_of_covers_c {ws : List Write} {r o n : Nat} {v : Sym}
     (h : covers_c ws r o n v = true) : ∀ i < n, findWrite r (o + i) ws = some (v, i) := by
   intro i hi
@@ -164,7 +164,7 @@ theorem Match.withWrite_c {env : Env} {S : SState} {m : MachineData} (hm : Match
       simp only [memByte, findWrite, hc, ↓reduceIte]
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem off_add_ofInt_c {r : Run} (a : Nat) {c : Int} {b : Nat} (h : (a : Int) + c = b) :
     r.off a + BitVec.ofInt 64 c = r.off b := by
   unfold Run.off
@@ -172,7 +172,7 @@ theorem off_add_ofInt_c {r : Run} (a : Nat) {c : Int} {b : Nat} (h : (a : Int) +
   have hb : BitVec.ofNat 64 b = BitVec.ofInt 64 (b : Int) := by simp
   rw [BitVec.add_assoc, ha, hb, ← BitVec.ofInt_add, h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem off_zero'_c (r : Run) : r.off 0 = r.base := by simp [Run.off]
 
 /-- **A block writing only region `k`** changes only its bytes. -/
@@ -230,14 +230,14 @@ theorem reg_same {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
 
 /-! ## Values stored by the step's blocks -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem byteOf_trunc (w : Width) (x : BitVec 64) {t : Nat} (ht : t < w.bytes) :
     byteOf (UnOp.apply .trunc w x) t = byteOf x t := by
   have h : UnOp.apply .trunc w x = ext w (low w x) := rfl
   rw [h]
   exact NativeRustcX64.InlineTh.byteOf_ext_low w x ht
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem zext_W32 (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) :
     UnOp.apply (.zext w) .W32 x = ext w (low w x) := by
   apply BitVec.eq_of_getLsbD_eq
@@ -246,7 +246,7 @@ theorem zext_W32 (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) :
   simp [hi]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem byteOf_trunc_zext (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) {t : Nat}
     (ht : t < w.bytes) :
     byteOf (UnOp.apply .trunc w (UnOp.apply (.zext w) .W32 x)) t = byteOf x t := by
@@ -274,14 +274,14 @@ theorem bytesAt_write_trunc8_zext {env : Env} {S : SState} {m : MachineData} (hm
   rw [this]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A frame word as the bytes a literal store writes. -/
 theorem wordAt_lit {m : MachineData} {o c : Nat} (h : r.WordAt m o c.toUInt64) :
     BytesAt m.dmem (r.off o) ((List.range 8).map (byteOf (BitVec.ofNat 64 c))) := by
   rw [bytes_word]
   exact h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word's bytes loaded: the word. -/
 theorem ofInt_ofBytes_wordBytes_c (v : UInt64) :
     BitVec.ofInt 64 (Int.ofBytes (wordBytes v)) = v.toBitVec := by
@@ -296,7 +296,7 @@ theorem ofInt_ofBytes_wordBytes_c (v : UInt64) :
   simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wordAt_of_lit {r : Run} {m : MachineData} {o c : Nat}
     (h : BytesAt m.dmem (r.off o) ((List.range 8).map (byteOf (BitVec.ofNat 64 c)))) :
     r.WordAt m o c.toUInt64 := by

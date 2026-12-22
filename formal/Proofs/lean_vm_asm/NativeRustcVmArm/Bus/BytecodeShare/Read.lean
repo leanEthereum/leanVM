@@ -34,7 +34,7 @@ theorem R0.call {m0 m m' : MachineData} (h : R0 m0 m)
     (hcs .X21 rfl).trans h.x21, (hcs .X22 rfl).trans h.x22,
     (hcs .X23 rfl).trans h.x23, (hcs .X24 rfl).trans h.x24⟩
 
-theorem R0.block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem R0.block [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (h : R0 m0 m) (hm : Match (Env.ofMachine m rs) S m')
     (hk : ([.X19, .X20, .X21, .X22, .X23, .X24] : List XReg).all
       (fun r ↦ S.reg r == some (.reg r)) = true) : R0 m0 m' := by
@@ -48,10 +48,10 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k :
 
 /-- **A call to `read_scalar`** into the `Option<EW>` at SP + 120. -/
 theorem rs_call (h : BytecodeSharePre a s0 m0)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {s : TState} {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 672 bytecodeShareStack slots keep (outsT m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = base m0 672 + BitVec.ofNat 64 120)
     (h1 : st.data.regs.X1 = m0.regs.X1) (hts : TStateAt st.data.dmem m0.regs.X1.toBitVec a s)
     (cont : ∀ m2, Fr m0 672 bytecodeShareStack slots keep (outsT m0) m2 →
@@ -122,13 +122,13 @@ abbrev loc (m0 : MachineData) (o : Nat) := base m0 672 + BitVec.ofNat 64 o
 
 /-- The entry loads its first share, or returns `none` on a failed read. -/
 theorem enter (hp : Placed code k)
-    (hrs : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     (cont : ∀ {m0 st : MachineData} {sh : EW} {s1 : TState},
       BytecodeSharePre a s0 m0 → FrameT m0 st → R0 m0 st →
       NativeRustcVm.EWAt st.dmem (loc m0 128) sh → TStateAt st.dmem m0.regs.X1.toBitVec a s1 →
       readScalar.run s0 = some (sh, s1) →
       Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b2Offset)⟩) :
-    Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s0) (BytecodeSharePost a s0) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s0) (BytecodeSharePost a s0) := by
   intro m0 h
   obtain ⟨hS, hrc, hts0, htok, -⟩ := pre_parts h
   have hN : bytecodeShareStack ≤ m0.regs.SP.toNat := hS.2.1
@@ -136,7 +136,7 @@ theorem enter (hp : Placed code k)
     ctx_of hS hrc hts0 htok N_ge rfl
   have hwf := Bus.wf_env0 hS (F := 672) N_ge
   have hm : Match (Bus.env0 m0 672) entryS m0 := Bus.match_entry hS N_ge rfl
-  rw [show Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BytecodeShare.entryOffset) NativeRustcVmArm.Vm.BytecodeShare.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BytecodeShare.entryOffset) NativeRustcVmArm.Vm.BytecodeShare.entry_at]
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   have hfr : Fr m0 672 bytecodeShareStack slots keep (outsT m0) st.data :=
     Fr.ofPrologue hN N_ge hm1 hwf rfl (by decide) slots_le (by decide) (by decide)

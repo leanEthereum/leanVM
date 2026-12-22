@@ -36,7 +36,7 @@ theorem subs_carry {n : Nat} (x y : BitVec n) :
     simp only [h1, decide_eq_false h, Bool.not_false, beq_iff_eq]
     omega
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 @[simp] theorem eval_subsFlags (w : RegWidth) (a b : Sym) :
     (subsFlags w a b).eval env =
@@ -61,8 +61,8 @@ variable [Labels] (env : Env)
     StatusFlags.from_result]
   rfl
 
-omit [Labels] in
-theorem eval_nzcvFlags [Labels] (nzcv : Nat) : (nzcvFlags nzcv).eval env = StatusFlags.ofNat nzcv :=
+omit [Kraken.Labels] in
+theorem eval_nzcvFlags [Kraken.Labels] (nzcv : Nat) : (nzcvFlags nzcv).eval env = StatusFlags.ofNat nzcv :=
   rfl
 
 @[simp] theorem eval_SFlags_ite (c : SBool) (f g : SFlags) :

@@ -54,7 +54,7 @@ def outsOf (rs : List (BitVec 64 × Nat)) (wr : Nat → Bool) (q : BitVec 64) : 
 
 /-- **Between blocks**: the template describes the machine state, whose memory is the entry's but
 in the stack and the writable arrays. -/
-structure Bnd [Labels] (m0 : MachineData) (F N : Nat) (rs : List (BitVec 64 × Nat)) (wr : Nat → Bool)
+structure Bnd [Kraken.Labels] (m0 : MachineData) (F N : Nat) (rs : List (BitVec 64 × Nat)) (wr : Nat → Bool)
     (T : SState) (vals : Nat → BitVec 64) (m : MachineData) : Prop where
   mt : ∀ ret, Match (envS m0 m F rs vals ret) T m
   same : SameOutside m0.dmem m.dmem (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr q)
@@ -66,7 +66,7 @@ def tpl (sizes : List Nat) (known : List (Reg64 × Sym)) (ws : List Write)
   { init sizes known [] bounds aliases with mem := ws }
 
 /-- The template's aliases hold in the environment. -/
-def AliasesOk [Labels] (T : SState) (env : Env) : Prop :=
+def AliasesOk [Kraken.Labels] (T : SState) (env : Env) : Prop :=
   ∀ x r o, T.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o
 
 /-- A block's write is in the frame below the return address or in a writable array (`sizes` the
@@ -255,7 +255,7 @@ theorem load_eq_wordOf (env : Env) (r off : Nat) :
 /-! ## Templates -/
 
 /-- **A template's `Match`** from its registers' and writes' values. -/
-theorem match_tpl [Labels] {env : Env} {T : SState} {m : MachineData}
+theorem match_tpl [Kraken.Labels] {env : Env} {T : SState} {m : MachineData}
     (hmem0 : env.mem0 = m.dmem) (hfl : env.flags = m.status)
     (hregs : ∀ r v, T.reg r = some v → m.regs.get64 r = v.eval env)
     (hflags : T.flags = atomFlags)
@@ -265,7 +265,8 @@ theorem match_tpl [Labels] {env : Env} {T : SState} {m : MachineData}
     (hw : ∀ r b sz j v t, env.regions[r]? = some (b, sz) → j < sz →
       findWrite r j T.mem = some (v, t) →
       m.dmem.get? (b + BitVec.ofNat 64 j) = some (byteOf (v.eval env) t))
-    (hknown : T.known = [] := by rfl) (hro : T.roRegions = env.roRegions := by rfl) :
+    (hknown : T.known = [] := by rfl) (hro : T.roRegions = env.roRegions := by rfl)
+    (hvregs : T.vregs = [] := by rfl) (hdf : m.df = env.df := by rfl) :
     Match env T m where
   regs := hregs
   flags := by
@@ -286,6 +287,11 @@ theorem match_tpl [Labels] {env : Env} {T : SState} {m : MachineData}
   outside a _ := by rw [hmem0]
   known := by rw [hknown]; intro w hw; cases hw
   roRegions := hro
+  vregs r ls h := by
+    unfold SState.vreg at h
+    rw [hvregs] at h
+    cases h
+  df := hdf
 
 variable {m0 : MachineData} {F N : Nat} {rs : List (BitVec 64 × Nat)} {wr : Nat → Bool}
 
@@ -334,7 +340,7 @@ theorem Lay.wf (h : Lay m0 F N rs) {m : MachineData} (hk : Kept m0.dmem m.dmem)
     exact List.Pairwise.cons (fun e he ↦ h.frame_apart he) h.disj
 
 /-- A read-only GOT region extends a layout without adding a writable area. -/
-theorem Lay.withGot [Labels] {l : Label} (h : Lay m0 F N rs)
+theorem Lay.withGot [Kraken.Labels] {l : Label} (h : Lay m0 F N rs)
     (hg : GotAt m0 N rs [l]) : Lay m0 F N (rs ++ [(gotAddr l, 8)]) := by
   refine ⟨h.ok, h.le, h.f8, ?_, ?_⟩
   · have hall : ∀ a ∈ rs ++ [(gotAddr l, 8)],
@@ -518,7 +524,7 @@ theorem regLink_spec {call : Bool} {S' : SState} {r : Reg64} {v : Sym} {a : List
     · cases h
 
 /-- A register of the template from the block's result, in a step without a call. -/
-theorem reg_link_jump [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
+theorem reg_link_jump [Kraken.Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     {L : List (Nat × Sym)} (hL : rlinks false S' T' = some L) (hm : Match env S' m)
     (hbase : ∀ r, env'.base r = env.base r) (hregs : ∀ r, env'.regs r = m.regs.get64 r)
     (hvals : ∀ p ∈ L, p.2.eval env = env'.vars p.1) :
@@ -542,7 +548,7 @@ theorem reg_link_jump [Labels] {env env' : Env} {S' T' : SState} {m : MachineDat
 /-- **A template in another environment**: the machine state a block's result `S'` describes in
 `env`, the template `T'` (`tplOk`, linked to `S'` by `L`, `LW`) describes in any `env'` of the same
 machine state whose region `0` is `env`'s, whose variables are the links' values. -/
-theorem match_links [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
+theorem match_links [Kraken.Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     (hm : Match env S' m) (hok : tplOk T' = true) {L LW : List (Nat × Sym)}
     (hL : rlinks false S' T' = some L) (hLW : wlinks S' T'.mem = some LW)
     (hregs : ∀ r, env'.regs r = m.regs.get64 r) (hmem : env'.mem0 = m.dmem)
@@ -552,13 +558,15 @@ theorem match_links [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     (hregions : ∀ (r n : Nat), T'.regions[r]? = some n → ∃ b, env'.regions[r]? = some (b, n))
     (hlab : T'.labels = []) (hbd : ∀ x n, (x, n) ∈ T'.bounds → (x.eval env').toNat < n)
     (hal : AliasesOk T' env') (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = env'.roRegions := by rfl) : Match env' T' m := by
+    (hro : T'.roRegions = env'.roRegions := by rfl) (hvregs : T'.vregs = [] := by rfl)
+    (hdf : m.df = env'.df := by rfl) :
+    Match env' T' m := by
   simp only [tplOk, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hokr, hokw⟩ := hok
   have hb0 : ∀ o, (Sym.ptr 0 o).eval env' = (Sym.ptr 0 o).eval env := by
     intro o
     simp only [Sym.eval, Env.base, h0]
-  refine match_tpl (hknown := hknown) (hro := hro) hmem hfl ?_ hflags hregions hlab hbd hal ?_
+  refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) (hdf := hdf) hmem hfl ?_ hflags hregions hlab hbd hal ?_
   · intro r v hv
     obtain ⟨a, ha, haL⟩ := rlinks_spec hL hv
     have hk := hokr r (mem_allRegs r)
@@ -594,7 +602,7 @@ theorem match_links [Labels] {env env' : Env} {S' T' : SState} {m : MachineData}
     exact congrArg (fun x ↦ some (byteOf x t)) (hvals p (List.mem_append_right _ hpL))
 
 /-- Change only the symbolic layout between blocks, retaining the original write footprint. -/
-theorem Bnd.relayout [Labels] {m : MachineData} {T T' : SState}
+theorem Bnd.relayout [Kraken.Labels] {m : MachineData} {T T' : SState}
     {vals vals' : Nat → BitVec 64} {rs' : List (BitVec 64 × Nat)} {wr' : Nat → Bool}
     (hB : Bnd m0 F N rs wr T vals m)
     (hok : tplOk T' = true) {L LW : List (Nat × Sym)}
@@ -609,15 +617,16 @@ theorem Bnd.relayout [Labels] {m : MachineData} {T T' : SState}
     (hal : ∀ ret, AliasesOk T' (envS m0 m F rs' vals' ret))
     (houts : ∀ q, outsOf rs wr q → outsOf rs' wr' q)
     (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Bnd m0 F N rs' wr' T' vals' m :=
   ⟨fun ret => match_links (hB.mt ret) hok hL hLW (fun _ => rfl) rfl rfl rfl
-      (hvals ret) hflags (regions_envS hsizes) hlab (hbd ret) (hal ret) hknown hro,
+      (hvals ret) hflags (regions_envS hsizes) hlab (hbd ret) (hal ret) hknown hro hvregs,
     fun q hq => hB.same q (fun h => hq (h.elim Or.inl (fun h => Or.inr (houts q h)))),
     hB.kept⟩
 
 /-- Seed a slot's bytes in a template after proving them from the loader and frame. -/
-theorem Bnd.withKnownBytes [Labels] {m : MachineData} {T : SState}
+theorem Bnd.withKnownBytes [Kraken.Labels] {m : MachineData} {T : SState}
     {vals : Nat → BitVec 64} {r off n : Nat} {v : Sym}
     (hB : Bnd m0 F N rs wr T vals m)
     (hb : ∀ ret, ∀ i < n,
@@ -664,12 +673,13 @@ theorem jumpStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     (cont : ∀ st, PcOk (envS m0 m F rs vals 0) x (Host.addrOf (k + ds.length)) st →
       Bnd m0 F N rs wr T' vals' st.data → Match (envS m0 m F rs vals 0) S' st.data →
       Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   have hwf := h.wf hB.kept (vals := vals) (ret := 0)
   refine exec_then hk hrun hwf (fun l hl ↦ absurd hl (hx l)) (hB.mt 0) fun st hm hpc ↦
     cont st hpc ⟨fun ret ↦ ?_, ?_, fun p hp ↦ hm.kept hwf p (hB.kept p hp)⟩ hm
-  · refine match_tpl (hknown := hknown) (hro := hro) rfl rfl (reg_link_jump hL hm (fun _ ↦ rfl) (fun _ ↦ rfl)
+  · refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) rfl rfl (reg_link_jump hL hm (fun _ ↦ rfl) (fun _ ↦ rfl)
       (fun p hp ↦ hvals 0 p (List.mem_append_left _ hp))) hfl (regions_envS hsz) hlab
       (hbd st.data ret) (hal st.data ret) ?_
     intro r b sz j v t hb hj hf
@@ -695,7 +705,7 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     (hk : ds.IsInfixAt Host.prog k) (hrun : exec ds T = some (S', .call l))
     (hwr : S'.mem.all (writeOk F ((F + 8) :: rs.map Prod.snd) wr) = true) (hsp : S'.reg .rsp = some (.ptr 0 0))
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {S : Nat} (hS : F + S ≤ N)
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {S : Nat} (hS : F + S ≤ N)
     (hP : ∀ mc, Match (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec) S' mc →
       Kept m0.dmem mc.dmem → StackOk mc S → P mc)
     {W : BitVec 64 → Prop}
@@ -722,7 +732,8 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
       (∃ mc, Match (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec) S' mc ∧
         rspOf mc = stackBelow m0 F ∧ Q mc st.data) →
       Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
+    (hro : T'.roRegions = [] := by rfl)
+    (hvregs : T'.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   let ra := (Host.addrOf (k + ds.length)).toBitVec
   have hwf := h.wf hB.kept (vals := vals) (ret := ra)
@@ -742,7 +753,7 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     fun st' hpc' hrsp2 hqc ↦ cont st' hpc' ⟨fun ret ↦ ?_, ?_, fun p hp ↦ (hQ _ _ hqc).2.2 p (hkept p hp)⟩
       ⟨st.data, hm, hrsp, hqc⟩
   · obtain ⟨hso, hsv⟩ := hQ _ _ hqc
-    refine match_tpl (hknown := hknown) (hro := hro) rfl rfl ?_ hfl (regions_envS hsz) hlab (hbd st'.data ret) (hal st'.data ret) ?_
+    refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) rfl rfl ?_ hfl (regions_envS hsz) hlab (hbd st'.data ret) (hal st'.data ret) ?_
     · intro r v hv
       obtain ⟨a, ha, haL⟩ := rlinks_spec hL hv
       rcases regLink_spec ha with ⟨-, rfl, rfl, -⟩ | ⟨hnr, hr | ⟨i, rfl, -, hr⟩ |

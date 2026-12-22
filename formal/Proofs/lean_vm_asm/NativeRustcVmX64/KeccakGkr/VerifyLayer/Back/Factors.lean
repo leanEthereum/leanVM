@@ -53,7 +53,7 @@ theorem back_slice {d : MachineData} {b n : BitVec 64} {xs : Array EW}
 
 
 /-- The scratch area and the stack do not alias. -/
-theorem scratch_slice_ok [Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64 → Prop}
+theorem scratch_slice_ok [Kraken.Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → outs m q) {d : MachineData} (hb : Body m W 0 d)
     {N o n : Nat} (hN : 3920 + N ≤ verifyLayerStack) (ho : o < 168960) (hn : o + n ≤ 168960) :
     Readable d (off (sA m) o) n ∧ OffStack d (off (sA m) o) n N := by
@@ -73,7 +73,7 @@ theorem scratch_slice_ok [Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64
     rw [g.sa ho, g.sbN, stack_eq]
     omega
 
-private theorem scratch_not_stack [Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
+private theorem scratch_not_stack [Kraken.Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
     (hq : InRange (sA m) 168960 q) : ¬InRange (stackBelow m verifyLayerStack) verifyLayerStack q := by
   have g := geo_of hpre
   have hs := g.hss
@@ -84,7 +84,7 @@ private theorem scratch_not_stack [Labels] (hpre : VerifyLayerPre a s c m) {q : 
   omega
 
 /-- A write restricted to this function's stack preserves any represented scratch subarray. -/
-theorem keep_scratch [Labels] (hpre : VerifyLayerPre a s c m) {d d' : DataMem}
+theorem keep_scratch [Kraken.Labels] (hpre : VerifyLayerPre a s c m) {d d' : DataMem}
     {R : BitVec 64 → Prop} (hR : ∀ q, R q → InRange (stackBelow m verifyLayerStack) verifyLayerStack q)
     (hs : SameOutside d d' R) {o : Nat} {xs : Array EW} (hn : o + 24 * xs.size ≤ 168960)
     (hx : EWsAt d (off (sA m) o) xs.toList) : EWsAt d' (off (sA m) o) xs.toList := by
@@ -94,7 +94,7 @@ theorem keep_scratch [Labels] (hpre : VerifyLayerPre a s c m) {d d' : DataMem}
     (inRange_of_off (geo_of hpre).hs hn (NativeRustcVm.inRange_add hi (by omega))) (hR _ hq)
 
 /-- The slice kernel writes neither the transcript sponge nor any proof byte. -/
-theorem scratch_not_t [Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
+theorem scratch_not_t [Kraken.Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
     (hq : InRange (sA m) 168960 q) : ¬InRange (tA m) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have g := geo_of hpre
   have hta := pre_apart hpre (w := ⟨sA m, scratchBytes⟩) (by simp) (r := a) (by simp)
@@ -107,7 +107,7 @@ theorem scratch_not_t [Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
   omega
 
 /-- `Changes` from a local call, with the callee stack and its output both in our stack. -/
-theorem local_call_frame [Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64 → Prop}
+theorem local_call_frame [Kraken.Labels] (hpre : VerifyLayerPre a s c m) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → outs m q) {mc d : MachineData} (hb : Body m W 0 mc)
     {N o n : Nat} (hN : 3920 + N ≤ verifyLayerStack) (ho : 8 ≤ o) (hn : o + n ≤ 3872)
     (hso : Changes mc d N (backLoc m o) n) (hsv : Saved mc d) (hsp : rspOf d = rspOf mc + 8#64) :
@@ -144,7 +144,7 @@ theorem C4.keep {d d' : MachineData} (h : C4 m a c ch pt lp t v ss d) (hb : Body
 end
 
 /-- The arithmetic blocks in this phase leave the three claim registers untouched. -/
-public theorem keep_value_regs [Labels] {m d d' : MachineData} {ex : List (BitVec 64 × Nat)}
+public theorem keep_value_regs [Kraken.Labels] {m d d' : MachineData} {ex : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (envB m d ex vars ret) S d')
     (h12 : S.reg .r12 = some (.reg .r12)) (h15 : S.reg .r15 = some (.reg .r15))
@@ -164,7 +164,7 @@ variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : K
 
 /-- The lane factors use the five high coordinates of the cubic point. -/
 private theorem lane_kernel (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h4 : C4 m a c ch pt lp t v ss d) (hbx4 : reg d .rbx = sliceAddr m)
     (hs4 : EWsAt d.dmem (sliceAddr m) (sliceEq lp).toList)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
@@ -237,7 +237,7 @@ private theorem lane_kernel (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
 
 /-- The bit positions use the six low coordinates of the cubic point. -/
 theorem slice_kernel (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h1 : C4 m a c ch pt lp t v ss d) (hbx1 : reg d .rbx = sliceAddr m)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
       Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :

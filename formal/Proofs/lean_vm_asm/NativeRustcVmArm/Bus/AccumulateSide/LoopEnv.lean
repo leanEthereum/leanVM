@@ -15,7 +15,7 @@ public section
 abbrev tableLayoutRegions (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(base m0 F, F), (m0.regs.X6.toBitVec, 128)]
 
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+variable [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 theorem tableLayoutWf (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.dmem) :

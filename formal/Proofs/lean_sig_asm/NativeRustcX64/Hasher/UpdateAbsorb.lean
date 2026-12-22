@@ -19,7 +19,7 @@ open NativeRustcX64.Common.Update NativeRustcX64.KeccakF NativeRustcX64.Hasher
 @[expose] public section
 
 /-- After `keccak_f`: the state absorbed the full buffer. -/
-structure Absorbed [Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
+structure Absorbed [Kraken.Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
   frame : Frame m0 m
   le : c ≤ nOf m0
   rbx : reg m .rbx = BitVec.ofNat 64 (nOf m0 - c)
@@ -55,7 +55,7 @@ variable [Host] {k : Nat}
 
 /-- **Absorbing a full buffer.** -/
 theorem absorb_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} {Hc : List UInt8}
     (hfu : Full m0 c Hc m) :
     Eventually (step1 Host.exe)

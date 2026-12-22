@@ -54,7 +54,7 @@ theorem length_digits (E : List UInt8) : (digits E).length = 40 := by simp [digi
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **The sum's value**: the digits' sum. -/
 theorem sum_value {m : MachineData} (vars : Nat → BitVec 64) (ret : BitVec 64) {E : List UInt8}

@@ -26,12 +26,12 @@ private theorem frameRegions {m : MachineData} (hs : StackOk m leanvmVerifyStack
 private theorem frameTop (m : MachineData) : m.regs.SP.toBitVec = frameOf m + BitVec.ofInt 64 48 := by
   rw [frameOf, show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 from rfl, BitVec.sub_add_cancel]
 
-private theorem xreg [Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+private theorem xreg [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {r : XReg} {v : Sym} (h : Match (Env.ofMachine m rs) S st)
     (hs : S.reg r = some v) : (st.regs.getXReg r).toBitVec = v.eval (Env.ofMachine m rs) :=
   h.regs r _ hs
 
-private theorem callState [Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64}
+private theorem callState [Kraken.Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64}
     {pub : Vector UInt64 4} {m st dst : MachineData} (hs : StackOk m leanvmVerifyStack)
     (hr : Ready a bytes words pub m st) (hx30 : st.regs.X30 = m.regs.X30)
     (hm : Match (Env.ofMachine st [(frameOf m, 48)]) (after b12 allocS) dst) :
@@ -91,7 +91,7 @@ private theorem stackWrites {a : Entry.Areas} {m : MachineData} (hs : StackOk m 
     InAny [⟨a.work.toBitVec, workAreaBytes⟩, stackR m leanvmVerifyStack] q :=
   ⟨stackR m leanvmVerifyStack, List.mem_cons_of_mem _ List.mem_cons_self, (inRange_below hs.2.1).2 hq⟩
 
-private theorem afterVerify [Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64}
+private theorem afterVerify [Kraken.Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64}
     {pub : Vector UInt64 4} {m st dst : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m)
     (hchk : Checks a bytes.length words.length)
     (hc : CallState a bytes words pub m st) (hpost : VerifyPost bytes st dst) :
@@ -137,7 +137,7 @@ variable [Host] {k : Nat}
 
 /-- Allocate the frame, run the real `verify` call, and restore the caller's SP and X30. -/
 public theorem callVerify (hp : Placed code k)
-    (hver : ∀ a bytes, Spec (Labels.label NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes) (VerifyPost bytes))
+    (hver : ∀ a bytes, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes) (VerifyPost bytes))
     {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4}
     {m : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (hr : Ready a bytes words pub m st.data)

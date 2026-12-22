@@ -32,7 +32,7 @@ theorem ctx_call (h : P m0) (b : EvalCtx m0 m) {N o n : Nat} (hN : 1712+N ≤ ri
     keep_call h b.fr hN b.images (n := 1536) (by rw [NativeRustcVm.length_ewsBytes, imgs_length]) (by decide) hs hk⟩
 
 /-- The arithmetic blocks write only the scratch, not the ordered image array. -/
-theorem eval_block [Labels] (h : P m0) (b : EvalCtx m0 m) {S : SState} (hm : Match (envT m0 m) S m')
+theorem eval_block [Kraken.Labels] (h : P m0) (b : EvalCtx m0 m) {S : SState} (hm : Match (envT m0 m) S m')
     (hsp : S.sp = midT.sp) (h19 : S.reg .X19 = some (.reg .X19)) (h20 : S.reg .X20 = some (.reg .X20))
     (h27 : S.reg .X27 = some (.reg .X27)) (h28 : S.reg .X28 = some (.reg .X28))
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off+w.n ≤ 1632 ∧ (w.off+w.n ≤ 48 ∨ 1584 ≤ w.off)) : EvalCtx m0 m' :=
@@ -42,7 +42,7 @@ theorem eval_block [Labels] (h : P m0) (b : EvalCtx m0 m) {S : SState} (hm : Mat
       (fun w hh ↦ ⟨(hw w hh).1, (hw w hh).2.2⟩)⟩
 
 /-- A witness copied by three limb stores into the scratch area. -/
-theorem copy_scratch [Labels] {S : SState} (hm : Match (envT m0 m) S m') {src dst : Nat}
+theorem copy_scratch [Kraken.Labels] {S : SState} (hm : Match (envT m0 m) S m') {src dst : Nat}
     (hd : dst+24 ≤ 1712) (hw : S.mem = [⟨0,dst+16,8,.load 0 (src+16) 8⟩,
       ⟨0,dst+8,8,.load 0 (src+8) 8⟩,⟨0,dst,8,.load 0 src 8⟩])
     {v : EW} (hv : NativeRustcVm.EWAt m.dmem (atF m0 src) v) : NativeRustcVm.EWAt m'.dmem (atF m0 dst) v := by
@@ -53,7 +53,7 @@ theorem copy_scratch [Labels] {S : SState} (hm : Match (envT m0 m) S m') {src ds
 variable [Host]
 
 theorem call_sq (h : P m0) (b : EvalCtx m0 m)
-    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     {a c lo n count : Nat} (ha : a+24 ≤ 1712) (hc : c+24 ≤ 1712) (ho : lo+n ≤ 1632)
     (hw : ∀ q, InRange (atF m0 a) 24 q ∨ InRange (atF m0 c) 24 q → InRange (atF m0 lo) n q)
     (hk : ∀ i < 1536, ¬ (InRange (atF m0 a) 24 (atF m0 48 + BitVec.ofNat 64 i) ∨
@@ -86,7 +86,7 @@ theorem call_sq (h : P m0) (b : EvalCtx m0 m)
   cases st with | mk d p => cases hpc'; exact cont d hC he hq.2.2.1 hd
 
 theorem step_poly (h : P m0) (b : EvalCtx m0 m)
-    (hs : Spec (Labels.label Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hs : Spec (Kraken.Labels.label! Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {i : Nat} {ds : List Directive} {S : SState} (hk : ds.IsInfixAt Host.prog i)
     (hr : exec ds midT = some (S,.call Vm.PolyEval.entryLabel))
     (h0 : S.reg .X0 = some (.ptr 0 1608)) (h1 : S.reg .X1 = some (.ptr 0 48))
@@ -141,7 +141,7 @@ theorem step_poly (h : P m0) (b : EvalCtx m0 m)
     exact cont d hb' hz' hout fun r hr ↦ (hq.2.2.1 r hr).trans ((hm.regs r _ (hrg r hr)) |> UInt64.toBitVec_inj.mp)
 
 theorem step_sq2 (h : P m0) (b : EvalCtx m0 m)
-    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
     {i count : Nat} (hcnt : count < 2 ^ 64) {ds : List Directive} {S : SState} (hk : ds.IsInfixAt Host.prog i)
     (hr : exec ds midT = some (S,.call Vm.EWSqIter.entryLabel))
     (h0 : S.reg .X0 = some (.ptr 0 1584)) (h1 : S.reg .X1 = some (.lit count))
@@ -183,7 +183,7 @@ theorem step_sq2 (h : P m0) (b : EvalCtx m0 m)
     · exact avoid_range h (by decide : 24+24 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by decide)) hj hh'
 
 theorem step_mul (h : P m0) (b : EvalCtx m0 m)
-    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hs : Spec (Kraken.Labels.label! Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i p : Nat} (hp : p < 8) {ds : List Directive} {S : SState} (hk : ds.IsInfixAt Host.prog i)
     (hr : exec ds midT = some (S,.call Vm.EWMul.entryLabel))
     (h0 : S.reg .X0 = some (.ptr 0 0))

@@ -20,11 +20,11 @@ open NativeRustcVm (WordAt WordsAt addr_add_add addr_add_zero)
 @[expose] public section
 
 /-- The row `r - 1` of `QUERY_LEVELS`. -/
-def lvBase [Labels] (m : MachineData) : BitVec 64 :=
+def lvBase [Kraken.Labels] (m : MachineData) : BitVec 64 :=
   rodataAddr .queryLevels + BitVec.ofNat 64 (120 * (m.regs.X2.toNat - 1))
 
 /-- The environment from the entry, inside the window. -/
-def envA [Labels] (m : MachineData) : Env :=
+def envA [Kraken.Labels] (m : MachineData) : Env :=
   Env.ofMachine m [(m.regs.X0.toBitVec, 160), (lvBase m, 120)]
 
 end
@@ -42,7 +42,7 @@ theorem sub_ult (x : BitVec 64) (c n : Nat) (hc : c < 2 ^ 32) (hn : n < 2 ^ 32) 
   omega
 
 /-- The window's check, as `b0` computes it. -/
-theorem window_eval [Labels] {env : Env} {m : MachineData} (h1 : env.regs .X1 = m.regs.X1.toBitVec)
+theorem window_eval [Kraken.Labels] {env : Env} {m : MachineData} (h1 : env.regs .X1 = m.regs.X1.toBitVec)
     (h2 : env.regs .X2 = m.regs.X2.toBitVec) :
     (SBool.ite (.cmp .ult .W64 (.bin .sub .W64 (.reg .X2) (.lit 1)) (.lit 4))
       (.not (.cmp .ult .W64 (.bin .sub .W64 (.reg .X1) (.lit 16)) (.lit 15))) (.lit true)).eval env =
@@ -72,7 +72,7 @@ theorem ge_table : ∀ μ < 31, ∀ c ∈ [20, 24, 28],
   decide +kernel
 
 /-- `μ ≥ c`, signed, as `b1`, `b3`, `b5` compute it. -/
-theorem ge_eval [Labels] {env : Env} {μ : Nat} (hμ : μ < 31)
+theorem ge_eval [Kraken.Labels] {env : Env} {μ : Nat} (hμ : μ < 31)
     (h1 : env.regs .X1 = BitVec.ofNat 64 μ) {c : Nat} (hc : c ∈ [20, 24, 28]) :
     ((SBool.msb .W64 (.bin .sub .W64 (.reg .X1) (.lit c))).beq
       (.cmp .subV .W64 (.reg .X1) (.lit c))).eval env = decide (c ≤ μ) := by

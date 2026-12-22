@@ -57,7 +57,7 @@ private theorem backs :
 variable [Host] {m : MachineData} {k : Nat}
 
 private theorem turn (hp : Placed code k) (h : RingWeightPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost) {n i : Nat} {s : MachineState}
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost) {n i : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b14Offset)) (hI : MulInv m n i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Keeps m s.data s'.data mulGuard ∧
       reg s'.data .rbx = reg s.data .rbx ∧ reg s'.data .rbp = reg s.data .rbp ∧ reg s'.data .r15 = reg s.data .r15 ∧
@@ -174,7 +174,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
 
 /-- The nonempty dot-product loop leaves its complete product in the sret slot. -/
 theorem multiplyAll (hp : Placed code k) (h : RingWeightPre m)
-    (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost) {n : Nat} {s : MachineState}
+    (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost) {n : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b14Offset)) (hI : MulInv m n 0 s.data) :
     Eventually (step1 Host.exe) (fun fin ↦ fin.pc = Host.addrOf (k + b16Offset) ∧ Ctx m 8 fin.data ∧
       localEW m fin.data 8 (term m n) ∧ PowAt m fin.data (P m n) ∧ Keeps m s.data fin.data mulGuard ∧

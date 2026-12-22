@@ -53,7 +53,7 @@ theorem getElem_getD (l : List UInt8) {p : Nat} (h : p < l.length) : l[p] = l.ge
   simp [List.getD_eq_getElem?_getD, h]
 
 /-- The `n` bytes of a load are a slice of the region's bytes. -/
-theorem map_byteOf_load [Labels] (env : Env) {r off n N : Nat} (hN : off + n ≤ N) (hn : n ≤ 8) :
+theorem map_byteOf_load [Kraken.Labels] (env : Env) {r off n N : Nat} (hN : off + n ≤ N) (hn : n ≤ 8) :
     (List.range n).map (byteOf (env.load r off n)) =
       ((bytesOf env.mem0 (env.base r) N).drop off).take n := by
   apply List.ext_getElem (by simp [length_bytesOf]; omega)
@@ -64,7 +64,7 @@ theorem map_byteOf_load [Labels] (env : Env) {r off n N : Nat} (hN : off + n ≤
     getElem_getD _ hl, getD_bytesOf _ _ (by omega)]
 
 /-- The `n` bytes of a load, as `bytesOf` reads them. -/
-theorem map_byteOf_load' [Labels] (env : Env) {r off n : Nat} (hn : n ≤ 8) :
+theorem map_byteOf_load' [Kraken.Labels] (env : Env) {r off n : Nat} (hn : n ≤ 8) :
     (List.range n).map (byteOf (env.load r off n)) =
       bytesOf env.mem0 (env.base r + BitVec.ofNat 64 off) n := by
   apply List.ext_getElem (by simp [length_bytesOf])
@@ -112,7 +112,7 @@ theorem natOfBytes_eq_leNat (l : List UInt8) : Nat.ofBytes l = leNat l := by
     omega
 
 /-- A load is the number of the region's little-endian bytes. -/
-theorem load_eq_leNat [Labels] (env : Env) (r off n : Nat) :
+theorem load_eq_leNat [Kraken.Labels] (env : Env) (r off n : Nat) :
     env.load r off n =
       BitVec.ofNat 64 (leNat (bytesOf env.mem0 (env.base r + BitVec.ofNat 64 off) n)) := by
   unfold Env.load

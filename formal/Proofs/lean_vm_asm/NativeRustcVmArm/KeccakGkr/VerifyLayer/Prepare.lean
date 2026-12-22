@@ -19,9 +19,9 @@ variable [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- The remapped generator's instance weights are written to the layer's local buffer. -/
 theorem instance_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
     {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.InstanceWeights.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.InstanceWeights.entryLabel ∧ retOf st.data = next)
     (ho : st.data.regs.X0.toBitVec = loc m0 1352) (hi : st.data.regs.X1.toBitVec = loc m0 3712)
     {ch : EW} (hch : EWAt st.data.dmem (loc m0 3712) ch) {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' → BufEWAt m'.dmem (loc m0 1352) 16 (keccakInstanceWeights ch).toList →
@@ -78,9 +78,9 @@ theorem instance_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Bo
 
 /-- `sum_e` sums exactly the supplied cubic slice and writes a local scalar. -/
 theorem sum_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
     {o : Nat} (hon : o + 24 ≤ localBytes) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SumE.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel ∧ retOf st.data = next)
     (ho : st.data.regs.X0.toBitVec = loc m0 o)
     {xs : Array EW} (hn : st.data.regs.X2.toNat = xs.size) (hsize : xs.size ≤ 16)
     (hx : EWsAt st.data.dmem st.data.regs.X1.toBitVec xs.toList)
@@ -114,9 +114,9 @@ theorem sum_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0
 
 /-- The native Horner evaluator uses the 47 product coefficients and the lifted point. -/
 theorem poly_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel ∧ retOf st.data = next)
     (ho : st.data.regs.X0.toBitVec = loc m0 2488)
     (ha : st.data.regs.X1.toBitVec = loc m0 104)
     (hn : st.data.regs.X2.toNat = 47)
@@ -166,10 +166,10 @@ private theorem just_local {m m' : MachineData} {N : Nat} {b : BitVec 64} {n : N
 
 /-- Get the instance weights, their sum `κ`, and the evaluated product for the fixed sumcheck. -/
 theorem prepare_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hi : Spec (Labels.label NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hi : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b33Offset)) (hb : Body m0 st.data)
     {xs : Array EW} (hsize : xs.size = 47) (hx : EWsAt st.data.dmem (loc m0 104) xs.toList)
     {ch : EW} (hch : EWAt st.data.dmem (loc m0 3712) ch)

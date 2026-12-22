@@ -90,8 +90,8 @@ theorem next (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
 
 /-- `eq_kernel` meets its exact callable contract. -/
 theorem eqKernel_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) EqKernelPre EqKernelPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) EqKernelPre EqKernelPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   obtain ⟨hS, h64, -, ⟨⟨hmO, hnO⟩, hoO⟩, -⟩ := id hpre

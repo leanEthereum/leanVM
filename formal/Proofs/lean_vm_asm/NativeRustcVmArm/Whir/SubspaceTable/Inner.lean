@@ -24,8 +24,8 @@ public section
 variable [Host] {k : Nat}
 
 /-- **A word of the layer's loop.** -/
-theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+theorem inner_step (hp : Placed code k) (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {t j : Nat} {st : MachineData}
     (hI : IInv m0 t j st) :
     Eventually (step1 Host.exe)
@@ -199,7 +199,7 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       rw [decide_eq_false_iff_not, BitVec.toNat_ofNat]
       omega
     simp only [hne, Bool.not_false, ↓reduceIte] at hpc5
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b13Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b13Offset) NativeRustcVmArm.Vm.SubspaceTable.label_11_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b13Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b13Offset) NativeRustcVmArm.Vm.SubspaceTable.label_11_at
     exact .done _ (.inl ⟨⟨hT5, x21', hLd ▸ hlay5, e19', e29', by omega, by omega⟩,
       hpc5.trans hl⟩)
 

@@ -33,8 +33,8 @@ structure AtProduct (m0 : MachineData) (a : Region) (p : Array EW) (s : TState) 
 
 /-- Run through the read of the product, or return the model's rejection. -/
 theorem entry_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hr : Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hr : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (cont : ∀ st p s', st.pc = Host.addrOf (k + b3Offset) → AtProduct m0 a p s' st.data →
       (readScalars 47).run s = some (p, s') → Eventually (step1 Host.exe) (Goal a s c m0) st) :
@@ -46,7 +46,7 @@ theorem entry_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     hm hwf rfl (by decide) slots_hi (by decide) (fun _ hw ↦ by cases hw)
   have hx0 : st.data.regs.X0.toBitVec = loc m0 104 := hm.regs .X0 _ rfl
   have hx2 : st.data.regs.X2.toNat = 1128 := congrArg BitVec.toNat (hm.regs .X2 (.lit 1128) rfl)
-  have hcall : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧
+  have hcall : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧
       retOf st.data = Host.addrOf (k + b1Offset) := hc
   refine zero_call h hb hz (o := 104) (n := 1128) (by decide) hcall hx0 hx2 fun m1 hb1 hg hk hmem ↦ ?_
   have hts : TStateAt m1.dmem (tA m0) a s := by
@@ -65,7 +65,7 @@ theorem entry_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       ((hg .X21 rfl).trans (reg_of hm (r := .X21) (r' := .X0) rfl)))
   have hxP : st2.data.regs.X1.toBitVec = loc m0 104 := hm2.regs .X1 _ rfl
   have hnP : st2.data.regs.X2.toNat = 47 := congrArg BitVec.toNat (hm2.regs .X2 (.lit 47) rfl)
-  have hread : st2.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧
+  have hread : st2.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel ∧
       retOf st2.data = Host.addrOf (k + b2Offset) := hc2
   refine read_call h hb2 ht2 hr (o := 104) (n := 47) (by decide) hread hxT hxP hnP
     fun m3 hb3 h0 hout hs hmem3 ↦ ?_
@@ -79,7 +79,7 @@ theorem entry_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       have hv : m3.regs.getXReg .X0 = 0 := by rw [hrun] at h0; exact h0
       simp only [Sym.eval, SBool.eval, Env.ofMachine, hv]
       decide)
-    have he : Labels.label label_37 = Host.addrOf (k + b76Offset) :=
+    have he : Kraken.Labels.label! label_37 = Host.addrOf (k + b76Offset) :=
       hp.label (j := b76Offset) label_37_at
     have hrunL : runL s c m0 = none := by unfold runL; rw [run_rest]; exact hrun ▸ rfl
     refine exit hp h (hbr.trans he) hb4 ?_ fun _ _ ht ↦ by rw [hrunL] at ht; cases ht

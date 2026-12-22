@@ -45,12 +45,12 @@ variable [Host]
 
 /-- **`keccak256_words::<hash_words's closure>` meets its contract.** -/
 theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWords.code k)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel)
       Keccak256WordsHashPre Keccak256WordsHashPost := by
   intro m0 hpre
   obtain ⟨hstk, hrc, hmw, hnw, hmo, hno, hapw, hapo, hapor, hgot⟩ := hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   have hK : keccak256WordsStack = 704 := rfl
   have hK4 : keccakFStack = 480 := rfl

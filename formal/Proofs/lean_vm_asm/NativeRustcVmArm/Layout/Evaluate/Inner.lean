@@ -19,7 +19,7 @@ private theorem keepOuter {s t : MachineData} {rs : List XReg}
     ∀ r ∈ outer, t.regs.getXReg r = s.regs.getXReg r :=
   fun r hr ↦ h r (List.mem_append_right _ hr)
 
-private theorem rowAddr [Labels] {m : MachineData} {env : Env} {c : Nat} (hc : c < 2 ^ 16)
+private theorem rowAddr [Kraken.Labels] {m : MachineData} {env : Env} {c : Nat} (hc : c < 2 ^ 16)
     (hx : env.regs .X8 = BitVec.ofNat 64 c) (hrow : env.regs .X21 = m.regs.X3.toBitVec)
     (h24 : env.regs .X29 = 24#64) :
     (Sym.bin .add .W64 (.bin .mul .W64 (.un .trunc .W32 (.reg .X8)) (.un .trunc .W32 (.reg .X29)))
@@ -134,7 +134,7 @@ private theorem keepCopy {m0 st st' : MachineData} {rest : List (BitVec 64 × Na
   rfl
 
 private theorem call_product
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {f : FormW} {m0 : MachineData} {i j : Nat} (hF : Facts f m0) {st : MachineState}
     {env : Env} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.EWMul.entryLabel) next st)
@@ -168,7 +168,7 @@ private theorem call_product
     ((congrArg UInt64.toBitVec (hsv.1 .X28 rfl)).trans hnext)
 
 theorem inner_step (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {f : FormW} {m0 : MachineData} {i j : Nat} {st : MachineState}
     (hF : Facts f m0) (hI : AtInner k f m0 i j st) :
     Eventually (step1 Host.exe) (fun s ↦ AtAdd k f m0 i s ∨ AtInner k f m0 i (j + 1) s) st := by

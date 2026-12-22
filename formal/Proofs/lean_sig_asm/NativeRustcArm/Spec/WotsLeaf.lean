@@ -25,7 +25,7 @@ open NativeRustc
 def wotsLeafStack : Nat := 2336 + hashStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `wots_leaf`'s precondition. -/
 def WotsLeafPre (m : MachineData) : Prop :=

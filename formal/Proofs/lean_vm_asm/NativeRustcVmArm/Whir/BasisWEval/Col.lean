@@ -134,7 +134,7 @@ private theorem col_scale (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st 
       (congrArg UInt64.toNat (g .X29 (by decide) (by simp [live]))).trans hl.x29, hptr, hval⟩
   by_cases hj : ba.count ≤ j
   · have p14 : s.pc = Host.addrOf (k + b14Offset) :=
-      (by simpa only [hj, decide_true, ↓reduceIte] using hp1 : s.pc = Labels.label label_11).trans
+      (by simpa only [hj, decide_true, ↓reduceIte] using hp1 : s.pc = Kraken.Labels.label! label_11).trans
         (hp.label label_11_at)
     refine zeroScale hp h b14_in_code (by decide) run_b14 p14 hf (by decide) (o := 200) hj
       (by decide) (by decide +kernel) (next := .reg .X28) (by unfold ScaleWrites; decide +kernel)

@@ -31,7 +31,7 @@ decreasing_by have := p.lt; omega
 
 /-- The placed routine meets the exact cubic table-weights and output-frame contract. -/
 theorem table_weights_spec (hp : Placed code k) (hmul : MulSpec) (hmcp : CopySpec) :
-    Spec (Labels.label entryLabel) TableWeightsPre TableWeightsPost := by
+    Spec (Kraken.Labels.label! entryLabel) TableWeightsPre TableWeightsPost := by
   intro m hpre
   exact entry hp hpre (fun _ pc p ↦ weightLoop hp hmul hmcp hpre pc p)
     (fun _ pc p ↦ copyOut hp hmcp hpre pc p)

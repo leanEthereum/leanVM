@@ -32,8 +32,8 @@ abbrev writesOnly (S : SState) (os : List Nat) : Prop :=
 abbrev winWord (S : SState) (r o : Nat) (x : Sym) : Prop :=
   ∀ i < 8, findWrite r (o + i) S.mem = some (x, i)
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev KmulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev KmulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
 
 end
 

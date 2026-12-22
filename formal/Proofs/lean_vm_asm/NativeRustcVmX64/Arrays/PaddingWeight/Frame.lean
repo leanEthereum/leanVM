@@ -21,7 +21,7 @@ abbrev Fr (m s : MachineData) := Body m 192 paddingWeightStack slots (out m) 24 
 abbrev Word (m : MachineData) (d : DataMem) (o : Nat) (v : BitVec 64) :=
   WordAt d (sc m o) (UInt64.ofBitVec v)
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 theorem frame_le : 192 ≤ paddingWeightStack := by unfold paddingWeightStack; omega
 theorem call_le : 192 + ewMulStack ≤ paddingWeightStack := Nat.le_refl _
@@ -31,15 +31,15 @@ theorem frame_nat {m : MachineData} (hS : StackOk m paddingWeightStack) {o : Nat
   have hn : (fb m).toNat + 200 ≤ 2 ^ 64 := frame_noWrap (stackOk_mono hS frame_le)
   exact toNat_add_ofNat _ _ (by omega)
 
-theorem word_write [Labels] {m₀ m : MachineData} {env : Env} {T : SState} {o : Nat} {s : Sym}
+theorem word_write [Kraken.Labels] {m₀ m : MachineData} {env : Env} {T : SState} {o : Nat} {s : Sym}
     (hm : Match env T m) (he : env.regions[0]? = some (fb m₀, 200)) (ho : o + 8 ≤ 200)
     (hw : Writes T o s) : Word m₀ m.dmem o (s.eval env) := wordAt_of_write hm he ho hw
 
-theorem word_keep [Labels] {m₀ m : MachineData} {env : Env} {T : SState} {o : Nat} {v : BitVec 64}
+theorem word_keep [Kraken.Labels] {m₀ m : MachineData} {env : Env} {T : SState} {o : Nat} {v : BitVec 64}
     (hm : Match env T m) (he : env.regions[0]? = some (fb m₀, 200)) (ho : o + 8 ≤ 200)
     (hw : Misses T o 8) (hv : Word m₀ env.mem0 o v) : Word m₀ m.dmem o v := wordAt_keep hm he ho hw hv
 
-theorem ew_keep [Labels] {m₀ m : MachineData} {env : Env} {T : SState} {o : Nat} {v : EW}
+theorem ew_keep [Kraken.Labels] {m₀ m : MachineData} {env : Env} {T : SState} {o : Nat} {v : EW}
     (hm : Match env T m) (he : env.regions[0]? = some (fb m₀, 200)) (ho : o + 24 ≤ 200)
     (hw : Misses T o 24) (hv : EWAt env.mem0 (sc m₀ o) v) : EWAt m.dmem (sc m₀ o) v := by
   exact bytesAt_keep hm he (by simpa only [NativeRustcVm.length_ewBytes] using ho)

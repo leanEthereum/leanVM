@@ -106,7 +106,7 @@ theorem load_rc {r i : Nat} (hb : BytesAt env.mem0 (env.base r) rcBytes) (hi : i
     getD_wordsBytes, show (8 * i + k) / 8 = i by omega, show (8 * i + k) % 8 = k by omega]
 
 /-- A round constant loaded through a subregion of the table. -/
-theorem load_rc_at [Labels] {r i off : Nat}
+theorem load_rc_at [Kraken.Labels] {r i off : Nat}
     (hb : BytesAt env.mem0 rcAddr rcBytes)
     (ha : env.base r + BitVec.ofNat 64 off = rcAddr + BitVec.ofNat 64 (8 * i))
     (hi : i < 24) : env.load r off 8 = (keccakRC.getD i 0).toBitVec := by

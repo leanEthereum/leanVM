@@ -19,16 +19,16 @@ variable [Host] {k : Nat}
 
 /-- The placed iterator returns the model verdict, with no writes outside its stack. -/
 theorem eachRowFinal_spec (hp : Placed code k)
-    (hmemset : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hlanes : Spec (label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
-    (hsat : Spec (label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
-    (hnov : Spec (label NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
+    (hmemset : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hlanes : Spec (Kraken.label! NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.label! NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hsat : Spec (Kraken.label! NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hnov : Spec (Kraken.label! NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
     (a : Region) (q : BitVec 64) (rows : RowsW) (mu : Nat)
-    (hleaf : Spec (label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)) :
-    Spec (label entryLabel) (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu) := by
+    (hleaf : Spec (Kraken.label! NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)) :
+    Spec (Kraken.label! entryLabel) (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu) := by
   intro m0 hpre
-  rw [show label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have loop : ∀ n j m, (qsOf m0).size - j = n → Iter rows mu m0 j m →
       Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
     intro n

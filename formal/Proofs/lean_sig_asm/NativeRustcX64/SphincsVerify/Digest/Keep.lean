@@ -54,7 +54,7 @@ def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- The known registers of a state hold their values. -/
-def KnownOK [Labels] (r : Run) (m : MachineData) (ret : BitVec 64) (k : List (Reg64 × Sym)) :
+def KnownOK [Kraken.Labels] (r : Run) (m : MachineData) (ret : BitVec 64) (k : List (Reg64 × Sym)) :
     Prop :=
   AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) ret)) k
 
@@ -63,9 +63,9 @@ end
 public section
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A callee-saved register stays through a call. -/
 theorem regIs_of_saved {m m' : MachineData} (hS : Saved m m') {y : Reg64} {v : BitVec 64}
     (hy : calleeSaved y = true) (h : Run.RegIs m y v) : Run.RegIs m' y v := by
@@ -146,7 +146,7 @@ theorem Run.frame_match (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame
     Match (r.env m (fun _ ↦ 0) ret) (Run.frameState k) m :=
   r.match_frame hpre hF hk trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes in memory, two pieces.** -/
 theorem bytesAt_append {d : DataMem} {a : BitVec 64} {xs ys : List UInt8} (hx : BytesAt d a xs)
     (hy : BytesAt d (a + BitVec.ofNat 64 xs.length) ys) : BytesAt d a (xs ++ ys) := by
@@ -158,7 +158,7 @@ theorem bytesAt_append {d : DataMem} {a : BitVec 64} {xs ys : List UInt8} (hx : 
     have := hy (i - xs.length) (by simp at hi; omega)
     rwa [addr_add, Nat.add_sub_cancel' (by omega)] at this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's bytes `xs` at `o`, `ys` right after. -/
 theorem bytesAt_cat {d : DataMem} {o k o' : Nat} {xs ys : List UInt8}
     (hx : BytesAt d (r.off o) xs) (hl : xs.length = k) (ho : o + k = o')
@@ -191,7 +191,7 @@ theorem Run.frameCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
     {m : MachineData} (hK : Keep r m) (hk : KnownOK r m (r.pc j').toBitVec k)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc j').toBitVec) S' m₁ → r.AtCall m₁ →
       r.Inputs m₁ → KB r S' m m₁ → P m₁ ∧
       ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → Q m₁ m₂ →
@@ -242,7 +242,7 @@ theorem Run.frameFall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
 /-- **A label of the function** is the address of the block it starts. -/
 theorem Run.label_of_block (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k)
     {b : List Directive} {j : Nat} (hb : b.IsInfixAt Sphincs.SphincsVerify.code j) {l : Label}
-    {b' : List Directive} (h : b = .label l :: b') : Labels.label l = r.pc j := by
+    {b' : List Directive} (h : b = .label l :: b') : Kraken.Labels.label! l = r.pc j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 

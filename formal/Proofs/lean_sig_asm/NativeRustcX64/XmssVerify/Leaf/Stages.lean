@@ -34,7 +34,7 @@ ends' copy at `1136`. -/
   Mid r ends m ∧ Run.RegIs m .r14 (r.off 2736) ∧ BytesAt m.dmem (r.off 440) (adrs 1 r.e 0 0) ∧
     HasherAt r m 2736 x
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- The bytes of a literal a block writes. -/
 theorem bytes_lit (env : Env) (n c : Nat) :
     (List.range n).map (byteOf ((Sym.lit c).eval env)) =

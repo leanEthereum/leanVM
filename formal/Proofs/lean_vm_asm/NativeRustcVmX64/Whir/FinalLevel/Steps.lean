@@ -36,7 +36,7 @@ private theorem ok_b41 : MidOk 2256 8 slots out41 = true ∧ out41.mem = [] ∧
 theorem body_some (r : Reg64) : (body.reg r).isSome = true := by cases r <;> decide
 
 /-- A block whose registers are its start's leaves the machine's registers. -/
-theorem regs_same [Labels] {env : Env} {S : SState} {d d' : MachineData} (hm0 : Match env body d)
+theorem regs_same [Kraken.Labels] {env : Env} {S : SState} {d d' : MachineData} (hm0 : Match env body d)
     (hm : Match env S d') (hS : S.regs = body.regs) : ∀ r, reg d' r = reg d r := fun r ↦ by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (body_some r)
   exact Match.reg_eq hm0 hm hv (by unfold SState.reg at hv ⊢; rw [hS]; exact hv)
@@ -46,7 +46,7 @@ theorem al_trunc (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 256 = x.to
   show x.toNat % 2 ^ 32 % 2 ^ 64 % 256 = _
   omega
 
-theorem cAl_eval [Labels] (env : Env) :
+theorem cAl_eval [Kraken.Labels] (env : Env) :
     cAl.eval env = decide ((env.regs .rax).toNat % 256 = 0) := by
   simp only [SBool.eval, Sym.eval]
   exact testAl_eq _
@@ -57,7 +57,7 @@ theorem okWord_toNat (b : Bool) : (okWord b).toNat = if b then 1 else 0 := by
 /-- A block's label is its address. -/
 theorem label_of_infix [Host] {F bl : List Directive} {k j : Nat} {l : Label} (hp : Placed F k)
     (hb : bl.IsInfixAt F j) (h0 : bl[0]? = some (.label l)) :
-    Labels.label l = Host.addrOf (k + j) := by
+    Kraken.Labels.label! l = Host.addrOf (k + j) := by
   apply hp.label
   cases bl with
   | nil => simp at h0
@@ -67,12 +67,12 @@ theorem label_of_infix [Host] {F bl : List Directive} {k j : Nat} {l : Label} (h
     exact h0
 
 /-- The machine state of the body (RSP at `40`) is `body`'s. -/
-theorem match_body [Labels] {m0 d : MachineData} (hf : Fr m0 8 d) {ret : BitVec 64} :
+theorem match_body [Kraken.Labels] {m0 d : MachineData} (hf : Fr m0 8 d) {ret : BitVec 64} :
     Match (argEnv m0 d 2256 24 [] (fun _ ↦ 0) ret) body d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨Frame.rsp_evalA hf.frame, trivial⟩ trivial trivial trivial
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array EW} {m0 : MachineData}
 
 namespace Ctx
@@ -149,7 +149,7 @@ theorem got_rc (_c : Ctx a s level ba b w rounds m0) :
 
 end Ctx
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's changes are the contract's. -/
 theorem changes_of {m0 d : MachineData} (hs : Sm m0 d) :
     ChangesIn m0 d finalLevelStack [⟨pA m0, whirBytes⟩, ⟨tA m0, tstateBytes⟩] :=
@@ -175,7 +175,7 @@ theorem test_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
     (hal : (reg st.data .rax).toNat % 256 = (okWord x).toNat) :
     Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
-      st'.pc = if x then Host.addrOf (k + j + 2) else Labels.label l) st := by
+      st'.pc = if x then Host.addrOf (k + j + 2) else Kraken.Labels.label! l) st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
   have hm := match_body hf (ret := 0)
   refine exec_at (infix_of hb (by intro h; rw [h] at hlen; cases hlen) hp) hx hwf nofun hpc hm
@@ -193,7 +193,7 @@ theorem cond_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + j)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
-      st'.pc = if cnd.eval (argEnv m0 st.data 2256 24 [] (fun _ ↦ 0) 0) then Labels.label l
+      st'.pc = if cnd.eval (argEnv m0 st.data 2256 24 [] (fun _ ↦ 0) 0) then Kraken.Labels.label! l
         else Host.addrOf (k + j + bl.length)) st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
   have hm := match_body hf (ret := 0)
@@ -268,11 +268,11 @@ theorem none41 (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : M
       (by unfold ChangesIn; rw [h4]; exact changes_of hf.same), h5⟩
 
 /-- `NativeRustcVmX64.Vm.FinalLevel.label_25`'s address. -/
-theorem l25 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.FinalLevel.label_25 = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b41Offset) :=
+theorem l25 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.FinalLevel.label_25 = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b41Offset) :=
   label_of_infix hp b41_in_code rfl
 
 /-- `NativeRustcVmX64.Vm.FinalLevel.label_26`'s address. -/
-theorem l26 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.FinalLevel.label_26 = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b42Offset) :=
+theorem l26 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.FinalLevel.label_26 = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b42Offset) :=
   label_of_infix hp b42_in_code rfl
 
 

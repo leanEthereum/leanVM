@@ -88,7 +88,7 @@ private theorem frameArg {m0 m : MachineData} (hS : StackOk m0 S) (hfr : Fr m0 m
     change m0.regs.SP.toNat - 144 - ewMulStack + ewMulStack ≤ m0.regs.SP.toNat - 144 + o
     omega
 
-private theorem load_ew [Labels] {env : Env} {r o : Nat} {v : EW}
+private theorem load_ew [Kraken.Labels] {env : Env} {r o : Nat} {v : EW}
     (h : EWAt env.mem0 (env.base r + BitVec.ofNat 64 o) v) :
     env.load r o 8 = v.c0.toBitVec ∧ env.load r (o + 8) 8 = v.c1.toBitVec ∧
       env.load r (o + 16) 8 = v.c2.toBitVec := by
@@ -97,7 +97,7 @@ private theorem load_ew [Labels] {env : Env} {r o : Nat} {v : EW}
   rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, NativeRustcVm.addr_add_add] at h2
   exact ⟨load_word h0, load_word h1, load_word h2⟩
 
-private theorem store_ew [Labels] {env : Env} {st : MachineData} {state : SState} {r o : Nat}
+private theorem store_ew [Kraken.Labels] {env : Env} {st : MachineData} {state : SState} {r o : Nat}
     {a : BitVec 64} {size : Nat} {v : EW} {s₀ s₁ s₂ : Sym}
     (hm : Match env state st) (hr : env.regions[r]? = some (a, size)) (hle : o + 24 ≤ size)
     (f₀ : ∀ i < 8, findWrite r (o + i) state.mem = some (s₀, i))
@@ -147,7 +147,7 @@ private theorem finish (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0
   exact hfr.same p (fun hp ↦ hp.elim (fun ⟨_, hm, _⟩ ↦ List.not_mem_nil hm) (fun hp ↦ hnot (.inr hp)))
 
 private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {st : MachineState} (hi : i < cnt m0) (hs : Inv m0 i st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) :
     Eventually (step1 Host.exe) (fun t ↦ Goal m0 t ∨ (i + 1 < cnt m0 ∧
@@ -304,7 +304,7 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
     exact congrArg (fun n ↦ m0.regs.X3.toBitVec + BitVec.ofNat 64 n) (by omega)
 
 private theorem loop (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
     ∀ n i (st : MachineState), cnt m0 - i = n → i < cnt m0 → Inv m0 i st.data →
       st.pc = Host.addrOf (k + b2Offset) → Eventually (step1 Host.exe) (Goal m0) st := by
   intro n
@@ -318,10 +318,10 @@ private theorem loop (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
 
 /-- `eq_eval_fn` meets its contract at the ingested function's placement. -/
 theorem eqEvalFn_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost := by
   intro m0 h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have hf := frame_readable h.1
   let env := Env.ofMachine m0 [(fb m0, 144)]
   have hwf : env.WF := wf_one hf.1 hf.2
@@ -347,7 +347,7 @@ theorem eqEvalFn_spec (hp : Placed code k)
     rw [Whir.bv_beq_toNat, hn]
     rfl
   simp only [PcOk] at hpc
-  change t.pc = (if (SBool.cmp .eq .W64 nS (.lit 0)).eval env = true then Labels.label label_3
+  change t.pc = (if (SBool.cmp .eq .W64 nS (.lit 0)).eval env = true then Kraken.Labels.label! label_3
     else Host.addrOf (k + b0Offset + b0.length)) at hpc
   rw [hc] at hpc
   by_cases hz : cnt m0 = 0

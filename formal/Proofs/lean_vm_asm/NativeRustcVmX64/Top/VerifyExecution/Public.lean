@@ -40,7 +40,7 @@ abbrev KeccakCont [Host] (k : Nat) (a : Region) (m0 : MachineData) (bus : BusRes
           (Done a m0 ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs ev).run s)) st
 
 /-- The public input is readable, apart from the callee's stack and its two outputs. -/
-private theorem pubIn [Labels] {a : Region} {m0 d : MachineData} (h : AtCall m0 d)
+private theorem pubIn [Kraken.Labels] {a : Region} {m0 d : MachineData} (h : AtCall m0 d)
     (g : Geo a m0) {N : Nat} (hN : N ≤ 17568) :
     ReadIn d (reg m0 .rcx) 32 N [⟨reg m0 .rdi, tstateBytes⟩,
       ⟨off (reg m0 .r8) workClaimsOff, claimsBytes⟩] := by
@@ -56,7 +56,7 @@ variable [Host] {k : Nat}
 
 /-- **The public input**, from `b12`: failure or continued verification with its claims. -/
 theorem callPublic (hp : Placed code k)
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
+    (hpi : ∀ a s layout pub cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)

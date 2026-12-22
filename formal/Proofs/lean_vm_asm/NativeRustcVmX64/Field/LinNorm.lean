@@ -53,7 +53,7 @@ end
 
 public section
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_andD (n : Nat) (s : Sym) :
     (andD n s).eval env = s.eval env &&& BitVec.ofNat 64 n := by
@@ -74,7 +74,7 @@ theorem eval_shlD {k : Nat} (hk : k < 64) (s : Sym) : (shlD k s).eval env = s.ev
     simp only [Sym.eval, or_apply, iha, ihb, BitVec.shiftLeft_or_distrib]
   | case2 s _ => simp only [Sym.eval, shl_apply _ hk]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem zext16_apply (x : BitVec 64) :
     UnOp.apply (.zext .W16) .W32 x = x &&& BitVec.ofNat 64 0xFFFF := by
   have hm : ∀ i < 64, (BitVec.ofNat 64 0xFFFF).getLsbD i = decide (i < 16) := by decide +kernel

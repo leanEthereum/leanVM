@@ -35,7 +35,7 @@ theorem check_x0 : (match exec b0 (frameS 0) with
   decide +kernel
 
 /-- The block's result in X0. -/
-theorem ksquare_val [Labels] {env : Env} {m : MachineData} {S' : SState} {x : Exit}
+theorem ksquare_val [Kraken.Labels] {env : Env} {m : MachineData} {S' : SState} {x : Exit}
     (hrun : exec b0 (frameS 0) = some (S', x)) (hm : Match env S' m) :
     (m.regs.getXReg .X0).toBitVec = NativeRustcVm.Field.ksquare (env.regs .X0) := by
   have hc := check_x0
@@ -47,10 +47,10 @@ theorem ksquare_val [Labels] {env : Env} {m : MachineData} {S' : SState} {x : Ex
 
 /-- **`ksquare` returns the model's square.** -/
 theorem ksquare_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost := by
   have hk : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.FieldKsquare.b0Offset) :=
     b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)
-  have hl : Labels.label NativeRustcVmArm.Vm.FieldKsquare.entryLabel =
+  have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel =
       Host.addrOf (k + NativeRustcVmArm.Vm.FieldKsquare.b0Offset) :=
     hp.label (j := NativeRustcVmArm.Vm.FieldKsquare.entryOffset)
       NativeRustcVmArm.Vm.FieldKsquare.entry_at

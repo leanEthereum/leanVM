@@ -79,7 +79,7 @@ private theorem count_init (g : Geo m) :
 
 /-- The placed x64 `index_mle_from` meets the precise two-output contract. -/
 theorem indexMleFrom_spec (hp : Placed code k) (hmul : MulSpec) (hsq : SquareSpec) :
-    Spec (Labels.label entryLabel) IndexMleFromPre IndexMleFromPost := by
+    Spec (Kraken.Labels.label! entryLabel) IndexMleFromPre IndexMleFromPost := by
   intro m hpre
   rw [hp.label entry_at]
   have g := geo hpre

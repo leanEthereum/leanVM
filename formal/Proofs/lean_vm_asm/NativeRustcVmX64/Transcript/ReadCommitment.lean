@@ -71,7 +71,7 @@ abbrev Out (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **A call of `read_digest`** from the frame, its output at `fb + 40`. -/
 theorem call_read
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadDigest.entryLabel) (ReadDigestPre a s) (ReadDigestPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadDigest.entryLabel) (ReadDigestPre a s) (ReadDigestPost a s))
     {a : NativeRustcVm.Region} {m0 : MachineData} (hst : StackOk m0 readCommitmentStack)
     (hrc : RcAt m0 readCommitmentStack) (htok : TStateOk m0 (reg m0 .rdi) a readCommitmentStack)
     (hgot : GotAt m0 readCommitmentStack [(reg m0 .rdi, tstateBytes),
@@ -325,9 +325,9 @@ theorem push_run (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 readC
 
 /-- The native commitment reader registers precisely the digest observed by `read_digest`. -/
 theorem readCommitment_spec (hp : Placed code k)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadDigest.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadDigest.entryLabel)
       (ReadDigestPre a s) (ReadDigestPost a s)) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
       (ReadCommitmentPre a s) (ReadCommitmentPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, hroots, hgot⟩
   set t := reg m0 .rdi

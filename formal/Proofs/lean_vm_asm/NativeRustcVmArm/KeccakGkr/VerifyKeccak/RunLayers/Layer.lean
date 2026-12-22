@@ -15,18 +15,18 @@ open LeanVM.Protocol.Verifier (keccakInputBase keccakInputWords keccakDepth)
 
 public section
 
-abbrev VerifyLayer [Host] := ∀ a s c, Spec (Labels.label NativeRustcVmArm.Vm.VerifyLayer.entryLabel)
+abbrev VerifyLayer [Host] := ∀ a s c, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyLayer.entryLabel)
   (VerifyLayerPre a s c) (VerifyLayerPost a s c)
 
 section
-variable [Labels] {m0 m m' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Kraken.Labels] {m0 m m' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 private abbrev tR (m0 : MachineData) : Region := ⟨tA m0, tstateBytes⟩
 private abbrev cR (m0 : MachineData) : Region := ⟨loc m0 1392, claimBytes⟩
 private abbrev wR (m0 : MachineData) : Region := ⟨scA m0, scratchBytes⟩
 private abbrev sideR (m0 : MachineData) : List Region := [tR m0, wR m0]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem side_mem {r : Region} (hr : r ∈ sideR m0) : r ∈ outputs m0 := by
   simp only [sideR, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl <;> simp [outputs]
@@ -36,7 +36,7 @@ private theorem read_mem {r : Region} (hr : r ∈ [a, rcRegion, projectRegion, r
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [inputs]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem layer_le : 3792 + verifyLayerStack ≤ verifyKeccakStack := by decide
 
 private theorem layer_areas (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)

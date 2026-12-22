@@ -41,7 +41,7 @@ theorem keyOfMem_congr {d d' : DataMem} {p : BitVec 64} (h : bytesOf d p 24 = by
 
 namespace Run
 
-variable [Labels] (r : Run)
+variable [Kraken.Labels] (r : Run)
 
 /-- **The key struct is kept** when its 24 bytes are. -/
 theorem keyKept (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
@@ -75,7 +75,7 @@ at `24`. -/
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A stable value is the same in two states that keep the index's words. -/
 theorem eval_stable {v : Sym} (hv : Stable v) {m m' : MachineData} (hK : Keep r m)
@@ -88,7 +88,7 @@ theorem eval_stable {v : Sym} (hv : Stable v) {m m' : MachineData} (hK : Keep r 
 end Run
 
 /-- **Registers the block keeps through a call** are known after it. -/
-theorem knownOK_of_call {r : Run} [Labels] {m m₁ m₂ : MachineData} {S' : SState}
+theorem knownOK_of_call {r : Run} [Kraken.Labels] {m m₁ m₂ : MachineData} {S' : SState}
     (hm : Match (r.env m) S' m₁) (hS : Saved m₁ m₂) (hK : Keep r m) (hK' : Keep r m₂) :
     ∀ {kn : RegVals}, (∀ p ∈ kn, Stable p.2) → SymRegs S' kn → KnownOK r m₂ kn
   | [], _, _ => trivial

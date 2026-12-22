@@ -194,37 +194,37 @@ theorem fall_next (v : Variant) (j : Fin 13) :
     cases v <;> decide +kernel
   exact hn j
 
-theorem entry_at (hp : Pinned v k) : Labels.label (entry v) = Host.addrOf (k + offB v 0) := by
+theorem entry_at (hp : Pinned v k) : Kraken.Labels.label! (entry v) = Host.addrOf (k + offB v 0) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.entry_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.entry_at
 
-theorem loopLabel_at (hp : Pinned v k) : Labels.label (loopLabel v) = Host.addrOf (k + offB v 2) := by
+theorem loopLabel_at (hp : Pinned v k) : Kraken.Labels.label! (loopLabel v) = Host.addrOf (k + offB v 2) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.label_2_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.label_2_at
 
-theorem missing_at (hp : Pinned v k) : Labels.label (missing v) = Host.addrOf (k + offB v 5) := by
+theorem missing_at (hp : Pinned v k) : Kraken.Labels.label! (missing v) = Host.addrOf (k + offB v 5) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.label_3_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.label_3_at
 
-theorem polyLabel_at (hp : Pinned v k) : Labels.label (polyLabel v) = Host.addrOf (k + offB v 6) := by
+theorem polyLabel_at (hp : Pinned v k) : Kraken.Labels.label! (polyLabel v) = Host.addrOf (k + offB v 6) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.label_5_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.label_5_at
 
-theorem failLabel_at (hp : Pinned v k) : Labels.label (failLabel v) = Host.addrOf (k + offB v 12) := by
+theorem failLabel_at (hp : Pinned v k) : Kraken.Labels.label! (failLabel v) = Host.addrOf (k + offB v 12) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.label_6_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.label_6_at
 
-theorem doneLabel_at (hp : Pinned v k) : Labels.label (doneLabel v) = Host.addrOf (k + offB v 11) := by
+theorem doneLabel_at (hp : Pinned v k) : Kraken.Labels.label! (doneLabel v) = Host.addrOf (k + offB v 11) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.label_8_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.label_8_at
 
-theorem retLabel_at (hp : Pinned v k) : Labels.label (retLabel v) = Host.addrOf (k + offB v 13) := by
+theorem retLabel_at (hp : Pinned v k) : Kraken.Labels.label! (retLabel v) = Host.addrOf (k + offB v 13) := by
   cases v
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfGkrStep.label_9_at
   · exact hp.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.label_9_at

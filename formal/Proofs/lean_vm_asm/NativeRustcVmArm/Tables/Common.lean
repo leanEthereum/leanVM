@@ -42,7 +42,7 @@ theorem load8 (env : Env) (r o : Nat) :
   funext i
   rw [addr_add]
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A word of a region after a block**: its symbolic load's value. -/
 theorem match_wordOf (hm : Match env S m) (hwf : env.WF) {r o : Nat} {b : BitVec 64} {sz : Nat}
@@ -78,14 +78,14 @@ theorem match_wordOf_keep (hm : Match env S m) (hwf : env.WF) {r o : Nat} {b : B
   show env.load r o 8 = _
   rw [load8, Env.base_eq hb]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `cmp x, #v` unsigned below: `x < v`. -/
 theorem cmp_ult_lit (x : UInt64) (v : Nat) (hv : v < 2 ^ 64) :
     CmpOp.ult.apply .W64 x.toBitVec (BitVec.ofNat 64 v) = decide (x.toNat < v) := by
   simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `cmp x, #v` equal: `x = v`. -/
 theorem cmp_eq_lit (x : UInt64) (v : Nat) (hv : v < 2 ^ 64) :
     CmpOp.eq.apply .W64 x.toBitVec (BitVec.ofNat 64 v) = decide (x.toNat = v) := by
@@ -94,11 +94,11 @@ theorem cmp_eq_lit (x : UInt64) (v : Nat) (hv : v < 2 ^ 64) :
     Nat.mod_eq_of_lt hv]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toNat_toUInt64 {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by
   simpa [Nat.toUInt64] using h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `x - v` of a word at least `v`. -/
 theorem sub_lit (x : BitVec 64) (v : Nat) (h : v ≤ x.toNat) :
     (BinOp.apply .sub .W64 x (BitVec.ofNat 64 v)).toNat = x.toNat - v := by
@@ -107,7 +107,7 @@ theorem sub_lit (x : BitVec 64) (v : Nat) (h : v ≤ x.toNat) :
   rw [Nat.mod_eq_of_lt (show v < 2 ^ 64 by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `x + v` without overflow. -/
 theorem add_lit (x : BitVec 64) (v : Nat) (h : x.toNat + v < 2 ^ 64) :
     (BinOp.apply .add .W64 x (BitVec.ofNat 64 v)).toNat = x.toNat + v := by

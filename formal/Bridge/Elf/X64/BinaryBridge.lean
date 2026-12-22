@@ -23,7 +23,8 @@ fillers):
 - `verifyX64Elf_layout`: a layout theorem. From the structural part of an accepted layout
   (`X64ElfLayout.structuralOk`) it proves that the `Host` built by `mkX64Host` holds every code
   function at its address in the layout (`Placed`), resolves every `.rodata` label to its address
-  in the layout, and maps each GOT slot through `lay.lookupGot`. It does not use the ELF bytes:
+  in the layout, and resolves each GOT slot's label (`gotLabel`) to its address in `lay.gotAddrs`.
+  It does not use the ELF bytes:
   the byte checks of `verifyX64ElfBytes` are executable checks that no theorem uses.
 - `checkLinkedElfX64`: self-discovering entry point that locates callees, `.rodata` tables, GOT
   slots, and exact per-instruction byte sizes directly from `.symtab` (or entry hints) and decoded
@@ -78,12 +79,21 @@ def x64RodataFlatSec (lbl : Label) (bs : List UInt8) (vaddr : Nat) : FlatSec Ins
   dirSizes := [1, 1]
   byteLen  := bs.length
 
-/-- Unsorted code and `.rodata` sections from `spec` and `lay`. -/
+/-- Build a `FlatSec` for the GOT slot of symbol `sym`: its label `sym@GOTPCREL` (`gotLabel`), where
+Kraken resolves a `sym@GOTPCREL(%rip)` operand, and the 8-byte word that holds `sym`'s address. -/
+def x64GotFlatSec (sym : Label) (vaddr : Nat) : FlatSec Instr ConstExpr where
+  vaddr    := vaddr
+  prog     := [.label (gotLabel sym), .word 8 (.label sym)]
+  dirSizes := [1, 1]
+  byteLen  := 8
+
+/-- Unsorted code, `.rodata` and GOT sections from `spec` and `lay`. -/
 def X64ElfLayout.rawSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).map
     (fun ((fn, va), szs) => x64CodeFlatSec va fn.2 szs) ++
-  (spec.rodataSecs.zip lay.rodataAddrs).map
-    (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va)
+  ((spec.rodataSecs.zip lay.rodataAddrs).map
+    (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va) ++
+  lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va))
 
 /-- Address-sorted code and `.rodata` sections from `spec` and `lay`. -/
 def X64ElfLayout.sortedSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
@@ -93,14 +103,15 @@ def X64ElfLayout.sortedSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List 
 def X64ElfLayout.flatProg (spec : X64ElfSpec) (lay : X64ElfLayout) : Program :=
   flattenProg (.int64 0) (lay.sortedSections spec)
 
-/-- Single Kraken `Layout` over `lay.flatProg spec`, backed by a balanced `NatTree`. -/
-@[instance_reducible]
-def X64ElfLayout.flatLayout (spec : X64ElfSpec) (lay : X64ElfLayout) : Layout :=
+/-- The sizes of Kraken's layout of `lay.flatProg spec`, backed by a balanced `NatTree`: an
+instruction's and an alignment's size are both the directive's entry. -/
+def X64ElfLayout.flatLayout (spec : X64ElfSpec) (lay : X64ElfLayout) : Sizes :=
   let secs := lay.sortedSections spec
   let tree := NatTree.ofList (flattenDirSizes secs)
   { start := flatStartAddr secs
     instrSize := fun i => max 1 (tree.get i)
-    instrSize_pos := fun _ => by omega }
+    instrSize_pos := fun _ => by omega
+    alignSize := fun i => max 1 (tree.get i) }
 
 /-- Compute all `(label, vaddr)` pairs inside one x86-64 function from its verified instruction sizes. -/
 def x64ProgramLabels (vaddr : Nat) : Program → List Nat → List (Label × Nat)
@@ -108,14 +119,20 @@ def x64ProgramLabels (vaddr : Nat) : Program → List Nat → List (Label × Nat
   | .label l :: ds, szs => (l, vaddr) :: x64ProgramLabels vaddr ds szs
   | .instr _ :: ds, s :: szs => x64ProgramLabels (vaddr + s) ds szs
   | .instr _ :: ds, [] => x64ProgramLabels vaddr ds []
+  | .align _ _ :: ds, s :: szs => x64ProgramLabels (vaddr + s) ds szs
+  | .align _ _ :: ds, [] => x64ProgramLabels vaddr ds []
   | .byteArray arr :: ds, szs => x64ProgramLabels (vaddr + arr.size) ds szs
   | .word n _ :: ds, szs => x64ProgramLabels (vaddr + n) ds szs
+  | .nops n :: ds, szs => x64ProgramLabels (vaddr + n) ds szs
+  | .nop _ :: ds, s :: szs => x64ProgramLabels (vaddr + s) ds szs
+  | .nop _ :: ds, [] => x64ProgramLabels vaddr ds []
 
 /-- Build the complete label-to-vaddr lookup table for `spec` and `lay`. -/
 def X64ElfLayout.labelTable (spec : X64ElfSpec) (lay : X64ElfLayout) : List (Label × Nat) :=
   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).flatMap
     (fun ((fn, va), szs) => x64ProgramLabels va fn.2 szs) ++
-  (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => (rd.1, va))
+  (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => (rd.1, va)) ++
+  lay.gotAddrs.map (fun (sym, va) => (gotLabel sym, va))
 
 /-- Lookup a GOT slot virtual address in `lay.gotAddrs`. -/
 def X64ElfLayout.lookupGot (lay : X64ElfLayout) (l : Label) : Option Nat :=
@@ -153,7 +170,6 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
       throw s!"symbol `{sym}` is exported in .dynsym"
   let labels := lay.labelTable spec
   let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
-  let lookupGot := lay.lookupGot
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     let totalSize := expectedSzs.foldl (· + ·) 0
     if vaddr % functionAlign != 0 then
@@ -164,7 +180,7 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
       throw s!"dynamic relocation overlaps verified code section `{name}` at {hexNat vaddr}"
     let some slice := elf.vaddrToSlice vaddr totalSize
       | throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) not in any PT_LOAD segment"
-    let decodedSzs ← matchX64Program slice vaddr prog lookupLabel lookupGot spec.allowExt
+    let decodedSzs ← matchX64Program slice vaddr prog lookupLabel spec.allowExt
     if decodedSzs != expectedSzs then
       throw s!"instruction-size mismatch in `{name}` at {hexNat vaddr}"
   for ((lbl, expectedBytes), vaddr) in spec.rodataSecs.zip lay.rodataAddrs do
@@ -177,7 +193,7 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
     if slice.data.toList != expectedBytes then
       throw s!"rodata byte mismatch for `{lbl}` at {hexNat vaddr}"
   for sym in spec.gotSyms do
-    let some slotVaddr := lookupGot sym
+    let some slotVaddr := lay.lookupGot sym
       | throw s!"missing GOT slot address for `{sym}`"
     let some targetVaddr := lookupLabel sym
       | throw s!"missing target label address for GOT symbol `{sym}`"
@@ -212,13 +228,19 @@ def extractRipAddrRef (nextPc : Nat) (a1 a2 : AddrExpr) : Option (Label × Nat) 
     | none => none
   | _, _, _ => none
 
-/-- Extract any GOT slot reference from a matched `(expected, decoded)` `AddrExpr` pair. -/
+/-- The symbol of a GOT slot's label `sym@GOTPCREL` (`gotLabel`). -/
+def gotSymOf? (l : Label) : Option Label :=
+  match l.splitOn "@GOTPCREL" with
+  | [sym, ""] => some sym
+  | _ => none
+
+/-- Extract any GOT slot reference `sym@GOTPCREL(%rip)` from a matched `(expected, decoded)`
+`AddrExpr` pair, as the symbol and the slot's address. -/
 def extractGotAddrRef (nextPc : Nat) (a1 a2 : AddrExpr) : Option (Label × Nat) :=
   match a1.base, a2.base, a1.disp, a2.disp with
-  | some .rip, some .rip, .sub (.gotSlot lbl) .after_current_instruction, .int64 disp
-  | some .rip, some .rip, .gotSlot lbl, .int64 disp =>
-    let slotVa := (Int64.ofNat nextPc + disp).toBitVec.toNat
-    some (lbl, slotVa)
+  | some .rip, some .rip, .sub (.label lbl) .after_current_instruction, .int64 disp
+  | some .rip, some .rip, .label lbl, .int64 disp =>
+    (gotSymOf? lbl).map fun sym => (sym, (Int64.ofNat nextPc + disp).toBitVec.toNat)
   | _, _, _, _ => none
 
 /-- Extract any RIP-relative `.rodata` or GOT reference from a matched `(RegOrMem, RegOrMem)` pair. -/
@@ -253,8 +275,8 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
       Except String (List Nat × List (String × Nat) × List (Label × Nat) × List (Label × Nat))
     | [] => pure (sizesRev.reverse, calls, gots, rodatas)
     | .label _ :: ds => go off sizesRev calls gots rodatas ds
-    | .instr (.regular _ _ (.nopalign align _)) :: ds => do
-      if align == 0 then throw "zero nopalign alignment"
+    | .align align (some 0x90) :: ds => do
+      if align == 0 then throw "zero alignment"
       let curPc := vaddr + off
       let padLen := (align - (curPc % align)) % align
       if padLen == 0 || !checkNopPadding slice off padLen then
@@ -364,7 +386,7 @@ def x64FuncCopies (elf : File) (prog : Program) (fnMap : List (String × Nat))
             else
               match prefix2.head?, decodeX64Instr elf.bytes filePos va with
               | some firstIns, .ok (dec0, len0) =>
-                len0 > 0 && x64InstrMatches firstIns dec0 va (va + len0) (fun _ => none) (fun _ => none) (fun _ => true)
+                len0 > 0 && x64InstrMatches firstIns dec0 va (va + len0) (fun _ => none) (fun _ => true)
               | _, _ => false
           if quickOk then
             match scanX64Func elf va prog with
@@ -378,12 +400,11 @@ def x64FuncCopies (elf : File) (prog : Program) (fnMap : List (String × Nat))
                 if callsOk then
                   match elf.vaddrToSlice va totalSz with
                   | some slice =>
-                    let localLabels := x64ProgramLabels va prog szs
+                    let localLabels := x64ProgramLabels va prog szs ++
+                      gots.map fun (sym, slot) => (gotLabel sym, slot)
                     let lookupLocal (l : Label) : Option Nat :=
                       (localLabels.find? (fun p => p.1 == l)).map (·.2)
-                    let lookupGotLocal (l : Label) : Option Nat :=
-                      (gots.find? (fun p => p.1 == l)).map (·.2)
-                    match matchX64Program slice va prog lookupLocal lookupGotLocal (fun _ => true) with
+                    match matchX64Program slice va prog lookupLocal (fun _ => true) with
                     | .ok _ => hits := va :: hits
                     | .error _ => pure ()
                   | none => pure ()
@@ -472,9 +493,9 @@ def x64ProgramAt (elf : File) (va : Nat) (prog : Program) : Bool :=
     match elf.vaddrToSlice va (szs.foldl (· + ·) 0) with
     | none => false
     | some slice =>
-      let localLabels := x64ProgramLabels va prog szs
+      let localLabels := x64ProgramLabels va prog szs ++ gots.map fun (sym, slot) => (gotLabel sym, slot)
       match matchX64Program slice va prog (fun l => (localLabels.find? (fun p => p.1 == l)).map (·.2))
-          (fun l => (gots.find? (fun p => p.1 == l)).map (·.2)) (fun _ => true) with
+          (fun _ => true) with
       | .ok _ => true
       | .error _ => false
 
@@ -576,16 +597,16 @@ theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64
 def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
     Host where
   prog := lay.flatProg spec
-  layout := lay.flatLayout spec
-  gotSlot := fun l => Int64.ofNat ((lay.lookupGot l).getD 0)
+  layout := (lay.flatLayout spec).toLayout _
   addr_determines_offset := by
+    rw [Sizes.toLayout_apply]
     by_cases hne : lay.sortedSections spec = []
     · intro j k _
-      simp [X64ElfLayout.flatProg, hne, flattenProg, Kraken.Layout.apply, Kraken.Executable.sizeBefore]
+      simp [X64ElfLayout.flatProg, hne, flattenProg, Sizes.apply, Kraken.Executable.sizeBefore]
     · have hst' := hst
       simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
-      exact flatSecsOk_addr_determines_offset (lay.flatLayout spec) (.int64 0)
-        (lay.sortedSections spec) hne rfl hst'.1.2
+      exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
+        (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
 
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :
@@ -623,23 +644,71 @@ private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
     {j : Nat} (hj : j < spec.rodataSecs.length) :
     x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈ lay.rawSections spec := by
   apply List.mem_append_right
+  apply List.mem_append_left
   have hj' : j < (spec.rodataSecs.zip lay.rodataAddrs).length := by
     simp [List.length_zip, hlenR, hj]
   refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
   simp [List.getElem_zip]
 
+private theorem mem_rawSections_got (spec : X64ElfSpec) (lay : X64ElfLayout) {sym : Label}
+    {va : Nat} (h : (sym, va) ∈ lay.gotAddrs) : x64GotFlatSec sym va ∈ lay.rawSections spec :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨(sym, va), h, rfl⟩))
+
+private theorem mem_of_lookupGot {lay : X64ElfLayout} {l : Label} {a : Nat}
+    (h : lay.lookupGot l = some a) : (l, a) ∈ lay.gotAddrs := by
+  obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp h
+  have hl := List.find?_some hp
+  simp only [beq_iff_eq] at hl
+  rw [← hl]
+  exact List.mem_of_find?_eq_some hp
+
+/-- A section `[.label l, …]` of the sorted sections puts `l` at the section's address. -/
+private theorem label_of_headSec (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) {s : FlatSec Instr ConstExpr}
+    (hs : s ∈ lay.sortedSections spec) {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) :
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l = Int64.ofNat s.vaddr := by
+  have hst' := hst
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
+  obtain ⟨⟨_, hflatOk⟩, _⟩ := hst'
+  have hnodup := mkX64Host_nodup spec lay hst
+  let host := mkX64Host spec lay hst
+  let secs := lay.sortedSections spec
+  obtain ⟨m, hm, hsec_eq⟩ := List.mem_iff_getElem.mp hs
+  have hinf : secs[m].prog.IsInfixAt host.prog (flatOffsetOf secs m) :=
+    flat_isInfixAt (ConstExpr.int64 0) secs m hm
+  have hlen0 : 0 < secs[m].prog.length := by
+    change 0 < (lay.sortedSections spec)[m].prog.length
+    rw [hsec_eq, hp]; simp
+  have hl0 : secs[m].prog[0] = .label l := by
+    change (lay.sortedSections spec)[m].prog[0]'(by rw [hsec_eq, hp]; simp) = _
+    simp only [hsec_eq, hp, List.getElem_cons_zero]
+  obtain ⟨hk0, hget0⟩ := isInfixAt_getElem hinf hlen0
+  have hfind : host.prog.findIdx? (· = .label l) = some (flatOffsetOf secs m) := by
+    simpa [Nat.add_zero] using findIdx?_label_of_nodup host.prog hnodup hk0 (hget0.trans hl0)
+  have hlbl : @Kraken.Labels.label! (@instLabelsOfHost host) l =
+      @Host.addrOf host (flatOffsetOf secs m) :=
+    @label_eq_addrOf host l (flatOffsetOf secs m) hfind
+  have haddr : @Host.addrOf host (flatOffsetOf secs m) = Int64.ofNat secs[m].vaddr := by
+    have h := flatSecsOk_addrOf (lay.flatLayout spec) (.int64 0) secs rfl hflatOk hm
+    rw [← Sizes.toLayout_apply] at h
+    exact h
+  rw [hlbl, haddr]
+  change Int64.ofNat (lay.sortedSections spec)[m].vaddr = _
+  rw [hsec_eq]
+
 /-- **Layout theorem for a structurally checked layout.** If `lay.structuralOk spec`, the `Host`
 that `mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns`
-(`Placed`), resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT
-slot through `lay.lookupGot`. -/
+(`Placed`), resolves every `.rodata` label to its address in `lay.rodataAddrs`, and resolves the
+GOT slot label of each symbol of `lay.gotAddrs` (`gotLabel`) to its slot's address. -/
 theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :
     let host := mkX64Host spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
-      @Labels.label (@instLabelsOfHost host) spec.rodataSecs[j].1 =
+      @Kraken.Labels.label! (@instLabelsOfHost host) spec.rodataSecs[j].1 =
         Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
-    (∀ l, @Labels.gotSlot (@instLabelsOfHost host) l = Int64.ofNat ((lay.lookupGot l).getD 0)) := by
+    (∀ l a, lay.lookupGot l = some a →
+      @Kraken.Labels.label! (@instLabelsOfHost host) (gotLabel l) = Int64.ofNat a) := by
   dsimp only
   have hst' := hst
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
@@ -647,7 +716,7 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
   have hnodup := mkX64Host_nodup spec lay hst
   let host := mkX64Host spec lay hst
   let secs := lay.sortedSections spec
-  refine ⟨?_, ?_, fun _ => rfl⟩
+  refine ⟨?_, ?_, fun l a hl => ?_⟩
   · intro i hi
     have hmem : x64CodeFlatSec lay.codeAddrs[i] spec.codeFns[i].2 lay.instrSizes[i] ∈ secs :=
       (mem_sortByVaddr _ _).mpr (mem_rawSections_code spec lay hlenC hlenS hi)
@@ -664,35 +733,21 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
       | label l =>
         obtain ⟨hkj, hget⟩ := isInfixAt_getElem hinf hj
         exact findIdx?_label_of_nodup host.prog hnodup hkj (hget.trans hd)
-      | instr _ => trivial
-      | byteArray _ => trivial
-      | word _ _ => trivial
+      | instr _ | byteArray _ | word _ _ | align _ _ | nop _ | nops _ => trivial
   · intro j hj
-    have hmem : x64RodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈ secs :=
-      (mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj)
-    obtain ⟨m, hm, hsec_eq⟩ := List.mem_iff_getElem.mp hmem
-    have hinf : secs[m].prog.IsInfixAt host.prog (flatOffsetOf secs m) :=
-      flat_isInfixAt (ConstExpr.int64 0) secs m hm
-    have hlen0 : 0 < secs[m].prog.length := by rw [hsec_eq]; simp [x64RodataFlatSec]
-    have hl0 : secs[m].prog[0] = .label spec.rodataSecs[j].1 := by grind [x64RodataFlatSec]
-    obtain ⟨hk0, hget0⟩ := isInfixAt_getElem hinf hlen0
-    have hfind : host.prog.findIdx? (· = .label spec.rodataSecs[j].1) = some (flatOffsetOf secs m) := by
-      simpa [Nat.add_zero] using findIdx?_label_of_nodup host.prog hnodup hk0 (hget0.trans hl0)
-    have hlbl : @Labels.label (@instLabelsOfHost host) spec.rodataSecs[j].1 =
-        @Host.addrOf host (flatOffsetOf secs m) :=
-      @label_eq_addrOf host spec.rodataSecs[j].1 (flatOffsetOf secs m) hfind
-    have haddr : @Host.addrOf host (flatOffsetOf secs m) = Int64.ofNat secs[m].vaddr :=
-      flatSecsOk_addrOf (lay.flatLayout spec) (.int64 0) secs rfl hflatOk hm
     have hgetD : lay.rodataAddrs.getD j 0 = lay.rodataAddrs[j] := by
       have hj' : j < lay.rodataAddrs.length := by omega
       simp [List.getD, hj']
-    rw [hlbl, haddr, hsec_eq, hgetD]
-    rfl
+    rw [hgetD]
+    exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj))
+      (rest := [_]) rfl
+  · exact label_of_headSec spec lay hst
+      ((mem_sortByVaddr _ _).mpr (mem_rawSections_got spec lay (mem_of_lookupGot hl))) (rest := [_]) rfl
 
 /-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
 `mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`),
-resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT slot through
-`lay.lookupGot`. The proof uses only `lay.structuralOk spec` (`X64ElfLayout.structuralOk_layout`),
+resolves every `.rodata` label to its address in `lay.rodataAddrs`, and resolves the GOT slot label
+of each symbol of `lay.gotAddrs` to its slot's address. The proof uses only `lay.structuralOk spec` (`X64ElfLayout.structuralOk_layout`),
 so the theorem is a fact about the layout `lay` and says nothing about `elfBytes`: the byte checks
 of `verifyX64ElfBytes` (decoded instructions, `.rodata` contents, GOT relocations, segment
 permissions) are executable checks that no theorem uses. -/
@@ -702,9 +757,10 @@ theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X6
     let host := mkX64Host spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
-      @Labels.label (@instLabelsOfHost host) spec.rodataSecs[j].1 =
+      @Kraken.Labels.label! (@instLabelsOfHost host) spec.rodataSecs[j].1 =
         Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
-    (∀ l, @Labels.gotSlot (@instLabelsOfHost host) l = Int64.ofNat ((lay.lookupGot l).getD 0)) :=
+    (∀ l a, lay.lookupGot l = some a →
+      @Kraken.Labels.label! (@instLabelsOfHost host) (gotLabel l) = Int64.ofNat a) :=
   X64ElfLayout.structuralOk_layout spec lay (verifyX64Elf_structuralOk hok)
 
 /-- Soundness of the self-discovering entry point `checkLinkedElfX64`. -/

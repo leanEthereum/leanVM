@@ -20,7 +20,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
 @[expose] public section
 
 /-- At `b4`, round `i`'s polynomial `msg` read, the state `s1`, the first `i` challenges `xs`. -/
-structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData) (i : Nat) (xs msg : Array EW)
+structure Mid [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData) (i : Nat) (xs msg : Array EW)
     (s1 : TState) (m : MachineData) : Prop where
   fr : FrP m0 8 m
   lt : i < nP m0
@@ -49,7 +49,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineDa
 
 /-- **A round's polynomial**: from the head, a rejection's exit or `b4` with the polynomial. -/
 theorem head_spec (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hpre : SumcheckPlainPre a s x m0) {i : Nat} {m : MachineData} (hi : Inv a s x m0 i m) :
     Eventually (step1 Host.exe)
       (fun st ↦ Goal a s x m0 k st ∨
@@ -58,7 +58,7 @@ theorem head_spec (hp : Placed code k)
   have g := geo hpre
   obtain ⟨c, hc, xs, si, hrun, hsz, hxs, hts⟩ := hi.run
   have hlt := hi.lt
-  have hl3 : Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.label_3 = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b8Offset) :=
+  have hl3 : Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.label_3 = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b8Offset) :=
     hp.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.label_3_at
   -- `b2`: `eq = None`, `sumcheck_round_poly`.
   have hwf2 := wf_envB hpre hi.fr (Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset + b2.length)).toBitVec

@@ -74,7 +74,7 @@ theorem split20 (v : List UInt8) (h : v.length = 20) :
   conv_lhs => rw [← List.take_of_length_le (show v.length ≤ 8 + (8 + 4) by omega)]
   rw [List.take_add, List.take_add, List.drop_drop]
 
-theorem load_one [Labels] {env : Env} {r off : Nat} {b : UInt8}
+theorem load_one [Kraken.Labels] {env : Env} {r off : Nat} {b : UInt8}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) [b]) :
     env.load r off 1 = BitVec.ofNat 64 b.toNat := by
   rw [Env.load_of_bytesAt (n := 1) rfl h]
@@ -82,7 +82,7 @@ theorem load_one [Labels] {env : Env} {r off : Nat} {b : UInt8}
   simp
 
 /-- `5 i`, from RAX the chain `i`. -/
-theorem five_eval [Labels] {env : Env} {i : Nat}
+theorem five_eval [Kraken.Labels] {env : Env} {i : Nat}
     (h : env.regs .rax = BitVec.ofNat 64 i) : five.eval env = BitVec.ofNat 64 (5 * i) := by
   show BinOp.apply .add .W64 (env.regs .rax) (BinOp.apply .mul .W64 (env.regs .rax)
     (BitVec.ofNat 64 4)) = _
@@ -94,7 +94,7 @@ theorem five_eval [Labels] {env : Env} {i : Nat}
   omega
 
 /-- A frame word loaded in an environment whose region 0 starts at the frame's base. -/
-theorem load0_word [Labels] {r : Run} {m : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem load0_word [Kraken.Labels] {r : Run} {m : MachineData} {rest : List (BitVec 64 × Nat)}
     {n : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {o : Nat} {w : UInt64}
     (h : BytesAt m.dmem (r.off o) (wordBytes w)) :
     (Env.ofMachine m ((r.off 0, n) :: rest) vars ret).load 0 o 8 = w.toBitVec := by
@@ -108,7 +108,7 @@ theorem load0_word [Labels] {r : Run} {m : MachineData} {rest : List (BitVec 64 
 
 section
 
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **An indexed load's bytes**: the frame's at the index's offset. -/
 theorem bytes_loadx {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {o k n : Nat}
@@ -154,14 +154,14 @@ theorem reg_same {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
     m'.regs.get64 y = m.regs.get64 y :=
   hm.regs y _ h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem regIs_same {m m' : MachineData} {y : Reg64} (he : m'.regs.get64 y = m.regs.get64 y)
     {v : BitVec 64} (h : Run.RegIs m y v) : Run.RegIs m' y v := by
   unfold Run.RegIs reg at *
   rw [he]
   exact h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A change of the frame's bytes** where `R` says keeps the kept bytes, where `R` misses them. -/
 theorem KeepRest.of_change {x E : List UInt8} (hx : x.length = 80) {m m' : MachineData}
     (hK : KeepRest r x E m) {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)

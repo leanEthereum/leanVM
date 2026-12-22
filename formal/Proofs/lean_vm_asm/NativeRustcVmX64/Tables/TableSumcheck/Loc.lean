@@ -56,7 +56,7 @@ theorem locs_get' {m0 : MachineData} {L : List (Nat × Nat)} {r : Nat} {p : Nat 
   rw [List.getElem?_map, h]
   rfl
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **The environment is well formed**: its regions in the frame, apart. -/
@@ -91,7 +91,7 @@ theorem loc_wf (h : TableSumcheckPre a s heights bus m0) {d : MachineData}
       rw [e, e'] at this
       omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte a block over parts of the frame wrote: in a part, below its end. -/
 theorem written_loc {d : MachineData} {L : List (Nat × Nat)} {Sy : SState} (hwf : (LE m0 d L).WF)
     (hin : InLocs L Sy) {q : BitVec 64} (hq : Written (LE m0 d L) Sy q) :

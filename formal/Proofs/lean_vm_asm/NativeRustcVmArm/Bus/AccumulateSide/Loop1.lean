@@ -16,13 +16,13 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ 56 := by
+theorem tableCountBound [Kraken.Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ 56 := by
   have ht := h.sl.tables.1
   rw [h.sl_size] at ht
   exact ht
 
 omit [Host] in
-theorem tableCountWord [Labels] (h : Pre L rows bl Fm SL m0) : m0.regs.X5 = bl.length.toUInt64 := by
+theorem tableCountWord [Kraken.Labels] (h : Pre L rows bl Fm SL m0) : m0.regs.X5 = bl.length.toUInt64 := by
   rw [← h.count, Nat.toUInt64, UInt64.ofNat_toNat]
 
 private theorem prepValues {i : Nat} (hi : i < 30) :
@@ -37,12 +37,12 @@ private theorem prepValues {i : Nat} (hi : i < 30) :
     rcases this with rfl | rfl | rfl <;> rfl
 
 omit [Host] in
-theorem tableAdd [Labels] (env : Env) (a b : Sym) :
+theorem tableAdd [Kraken.Labels] (env : Env) (a b : Sym) :
     (Sym.bin .add .W64 a b).eval env = a.eval env + b.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 omit [Host] in
-theorem tableSub [Labels] (env : Env) (a b : Sym) :
+theorem tableSub [Kraken.Labels] (env : Env) (a b : Sym) :
     (Sym.bin .sub .W64 a b).eval env = a.eval env - b.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 

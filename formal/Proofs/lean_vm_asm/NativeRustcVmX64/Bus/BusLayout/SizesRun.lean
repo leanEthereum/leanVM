@@ -52,13 +52,13 @@ theorem Body.call_frame {m0 st st' : MachineData} {N : Nat} (hst : StackOk m0 N)
         (show (fb m0).toNat + 1968 ≤ 2 ^ 64 by omega) (by omega) h)
     · exact (inRange_callee hsp htop hrsp0 hFS h).1
 
-theorem and_self_eval [Labels] {env : Env} {x : Nat} (hx : (env.regs .r14).toNat = x) :
+theorem and_self_eval [Kraken.Labels] {env : Env} {x : Nat} (hx : (env.regs .r14).toNat = x) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)).eval env =
       decide (x = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   exact beq_of_toNat hx (toNat_ofNat_lt (by decide))
 
-theorem eq_lit_eval [Labels] {env : Env} {x c : Nat} (hc : c < 2 ^ 64)
+theorem eq_lit_eval [Kraken.Labels] {env : Env} {x c : Nat} (hc : c < 2 ^ 64)
     (hx : (env.regs .r14).toNat = x) :
     (SBool.cmp .eq .W64 (.reg .r14) (.lit c)).eval env = decide (x = c) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64]
@@ -182,7 +182,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
 
 /-- **The sizes**: from the entry to `NativeRustcVmX64.Vm.BusLayout.label_16`. -/
 theorem sizes_run (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     (hpre : BusLayoutPre L bl m0) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧

@@ -29,8 +29,8 @@ structure LocalArgs (m0 m : MachineData) (v : EW) : Prop where
 and transcript. -/
 theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     {s₁ : TState} {pt lp : Array EW} {ch v : EW}
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hr : Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hr : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s₁) (ReadScalarsPost a s₁))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b42Offset)) (hb : Body m0 st.data)
     (ht : TStateAt st.data.dmem (tA m0) a s₁) (hv : EWAt st.data.dmem (loc m0 2832) v)
@@ -89,7 +89,7 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   | none =>
     have hz0 : m3.regs.getXReg .X0 = 0 := by rw [hR] at hret; exact hret
     have hpc' := hbr.1 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, hz0]; decide)
-    have he : Labels.label label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
+    have he : Kraken.Labels.label! label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
     have hnil : runL s c m0 = none := by rw [hrun, rest5, hR]; rfl
     exact reject hp h (hpc'.trans he) hb5 hnil
   | some out =>

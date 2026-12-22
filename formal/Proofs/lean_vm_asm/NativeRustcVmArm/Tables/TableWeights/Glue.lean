@@ -51,7 +51,7 @@ theorem wfRead (h : StackOk m0 tableWeightsStack) (hk : Kept m0.dmem d.dmem)
   Env.wf_of ⟨⟨fmap h hk, frame_nw h⟩, hr, trivial⟩
     (List.pairwise_pair.mpr (Apart.symm' (apart_frame ha h.2.1 frame_le)))
 
-theorem frameSP [Labels] (hf : Frame m0 F slots d) :
+theorem frameSP [Kraken.Labels] (hf : Frame m0 F slots d) :
     d.regs.SP.toBitVec = (Sym.ptr 0 0).eval (EnvAt m0 d rs) :=
   hf.sp.trans (eval_ptr00 (EnvAt m0 d rs) rfl).symm
 
@@ -85,9 +85,9 @@ theorem fw_ewAt {o : Nat} {v : EW} (h : EWAt d.dmem (off (fb m0) o) v) (l : Fin 
   · exact hh1
   · exact hh2
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem load_fw (o : Nat) : (EnvAt m0 d rs).load 0 o 8 = fw m0 d o := by
   rw [load8]; rfl
 
@@ -136,7 +136,7 @@ theorem Cfg.block (h : Cfg m0 d) (hm : Match (EnvAt m0 d rs) S d') (hwf : (EnvAt
   exact (keepWord hm hwf (by change p.1 + 8 ≤ 368; rw [hi]; have := i.isLt; omega)
     (hi.symm ▸ hkeep i)).trans (h.fields p hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Updated weight cells are assembled from the three word writes certified by the executor. -/
 theorem weightsBlock (map : Mapped d'.dmem (fb m0) F) {c j' : Nat}
     (hw : ∀ i : Fin 6, ∀ l : Fin 3, fw m0 d' (weightOff i + 8 * l.val) =

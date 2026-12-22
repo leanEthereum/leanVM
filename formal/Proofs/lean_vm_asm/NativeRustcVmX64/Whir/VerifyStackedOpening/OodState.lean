@@ -25,7 +25,7 @@ def claimOf (s : TState) (layout : LayoutW) (target : EW) (cs : Array ColumnClai
   accOf s layout target cs value (cntOf layout cs)
 
 /-- The final target addition and the ladder call are next. -/
-structure AtB43 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB43 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   out : Outs a s layout cs m0 st.dmem

@@ -34,7 +34,7 @@ abbrev bodyS : SState := fr 8
 
 /-- The GOT slot is ordinary memory; its eight bytes identify the actual callee. -/
 def gotS (o : Nat) (l : Label) : SState :=
-  (fr o [8] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes 1 0 8 (.label l)
+  (fr o [8] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes 1 0 8 (.label l)
 
 /-- The argument register points at the third limb of the element. -/
 def tripleS (r : Reg64) : SState := fr 8 [24] [] [] [(.reg r, 1, 16)]
@@ -42,7 +42,7 @@ def tripleS (r : Reg64) : SState := fr 8 [24] [] [] [(.reg r, 1, 16)]
 def claimS (p : Sym) : SState := fr 8 [1144] [] [] [(p, 1, 0)]
 
 def claimCopyS : SState :=
-  (fr 8 [1144, 8] [] [] [(.load 0 128 8, 1, 0), (.gotSlot "memcpy", 2, 0)]).withKnownBytes
+  (fr 8 [1144, 8] [] [] [(.load 0 128 8, 1, 0), (.label "memcpy@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "memcpy")
 
 /-- The round constant for the given segment, using the step spilled at offset 40. -/

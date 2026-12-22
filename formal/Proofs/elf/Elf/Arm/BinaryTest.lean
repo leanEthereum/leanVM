@@ -102,7 +102,7 @@ theorem miniElf_layout :
     let hst := verifyArmElf_structuralOk miniElf_verified
     let host := mkArmHost miniSpec miniLay hst
     (∃ k, @Placed host miniProg k) ∧
-    @Labels.label (@NativeRustcArm.instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
+    @Kraken.Labels.label! (@NativeRustcArm.instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
   have ⟨hP, hR⟩ := verifyArmElf_layout miniSpec miniElf miniLay miniElf_verified
   exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
 

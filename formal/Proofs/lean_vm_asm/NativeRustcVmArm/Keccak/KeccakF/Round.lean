@@ -88,7 +88,7 @@ theorem round_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
         (by rw [length_rcBytes]; rfl) hA.rc
     · exact fun p hp => (same_region hm' hwf hb0 (by decide) p hp).trans (hA.same p hp)
     · exact fun p h => hm'.kept hwf p (hA.kept p h)
-  · have hlab : Labels.label NativeRustcVmArm.Vm.KeccakF.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b2Offset) := hp.label (j := NativeRustcVmArm.Vm.KeccakF.b2Offset) NativeRustcVmArm.Vm.KeccakF.label_1_at
+  · have hlab : Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b2Offset) := hp.label (j := NativeRustcVmArm.Vm.KeccakF.b2Offset) NativeRustcVmArm.Vm.KeccakF.label_1_at
     simp only [PcOk] at hpc
     rw [hpc, hlab]
     sym_simp

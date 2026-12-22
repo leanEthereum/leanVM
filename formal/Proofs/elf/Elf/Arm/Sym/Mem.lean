@@ -76,14 +76,14 @@ theorem findWrite_filter {r i : Nat} (p : Write → Bool) (ws : List Write)
 
 /-! ## Regions -/
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Env.base_eq {r : Nat} {b : BitVec 64} {n : Nat} (h : env.regions[r]? = some (b, n)) :
     env.base r = b := by
   simp [Env.base, h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem access_spec {a : Sym} {n r o : Nat} (h : S.access a n = some (r, o)) :
     ∃ o' sz al, S.toPtr a = some (r, o') ∧ (o' : Int) = o ∧ S.regions[r]? = some (sz, al) ∧
       o + n ≤ sz := by
@@ -154,7 +154,7 @@ theorem Match.access (hm : Match env S m) {a : Sym} {n r o : Nat} (h : S.access 
   refine ⟨b, sz, hb, hle, ?_⟩
   rw [hm.toPtr hp, Env.base_eq hb, ho, BitVec.ofInt_natCast]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem addr_add (b : BitVec 64) (o i : Nat) :
     b + BitVec.ofNat 64 o + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (o + i) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
@@ -170,7 +170,7 @@ theorem Match.get?_some (hm : Match env S m) (hwf : env.WF) {r : Nat} {b : BitVe
 
 /-! ## Loads -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toNat_ofInt_ofBytes (bs : List UInt8) (hn : bs.length ≤ 8) :
     ((BitVec.ofInt 64 (Int.ofBytes bs)).toNat : Int) = Int.ofBytes bs := by
   obtain ⟨h0, h1⟩ := ofBytes_nonneg_lt bs
@@ -196,7 +196,7 @@ theorem memByte_eq (hwf : env.WF) {ws : List Write} {r : Nat} {b : BitVec 64} {s
     revert this
     cases env.mem0.get? (b + BitVec.ofNat 64 j) <;> simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem natOfBytes_lt (bs : List UInt8) : Nat.ofBytes bs < 2 ^ (8 * bs.length) := by
   have := (ofBytes_nonneg_lt bs).2
   rw [ofBytes_natCast] at this
@@ -273,7 +273,7 @@ theorem Match.load_mem0 (hm : Match env S m) (hwf : env.WF) {r o n : Nat} {b : B
     have h3 : ((2 ^ (8 * n) : Nat) : Int) = 2 ^ (8 * n) := by rw [Int.natCast_pow]; rfl
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_none_of_all {r j : Nat} {ws : List Write} (h : ws.all (·.r != r) = true) :
     findWrite r j ws = none := by
   induction ws with
@@ -283,7 +283,7 @@ theorem findWrite_none_of_all {r j : Nat} {ws : List Write} (h : ws.all (·.r !=
     rw [findWrite_cons, ite_neg (fun hc => h.1 hc.1)]
     exact ih (by simpa using h.2)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] {l : List (α × β)} {a : α} {b : β}
     (h : l.lookup a = some b) : (a, b) ∈ l := by
   induction l with
@@ -432,7 +432,7 @@ theorem Match.loadSym (hm : Match env S m) (hwf : env.WF) {r o n : Nat} {b : Bit
       rw [eval_assemble (Env.base_eq hb), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       exact ⟨hgen, hlt⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_none_of_apart {r j o M n : Nat} {ws : List Write}
     (h : ws.all (fun w => w.r != r || w.off + w.n ≤ o || o + M + n ≤ w.off) = true)
     (hj1 : o ≤ j) (hj2 : j < o + M + n) : findWrite r j ws = none := by
@@ -446,13 +446,13 @@ theorem findWrite_none_of_apart {r j o M n : Nat} {ws : List Write}
 
 /-! ## Addresses -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ofInt_signed_add (x : BitVec 64) (off : Int) :
     BitVec.ofInt 64 (x.signed + off) = x + BitVec.ofInt 64 off := by
   rw [BitVec.ofInt_add, BitVec.signed, BitVec.ofInt_toInt]
 
 theorem constInt_spec {c : ConstExpr} {off : Int} (h : constInt c = some off) (p : Std.Rco Int64) :
-    (c.interp p).toInt = off := by
+    (c.interp! p).toInt = off := by
   cases c <;> cases h
   rfl
 

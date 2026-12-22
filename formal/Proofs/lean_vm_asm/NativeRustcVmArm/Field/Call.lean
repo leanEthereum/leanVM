@@ -185,7 +185,7 @@ theorem Fr.call (g : Geo m0 F N) (h : Fr m0 m1 F N used m) {S : Nat} (hS : F + S
 
 /-- **After a block** without memory accesses, run from `init [] .sp`, keeping SP and the
 callee-saved registers outside `used`. -/
-theorem Fr.block [Labels] (h : Fr m0 m1 F N used m) {S : SState}
+theorem Fr.block [Kraken.Labels] (h : Fr m0 m1 F N used m) {S : SState}
     (hm : Match (Env.ofMachine m []) S m') (hmem : S.mem = []) (hsp : S.sp = .sp)
     (hk : keepsExcept used S = true) : Fr m0 m1 F N used m' := by
   have hd : m'.dmem = m.dmem := hm.dmem_eq (Env.wf_nil m) hmem

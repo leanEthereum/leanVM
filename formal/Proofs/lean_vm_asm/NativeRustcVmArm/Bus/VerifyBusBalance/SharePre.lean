@@ -38,7 +38,7 @@ structure ClaimScalars (m0 : MachineData) (mem : Array EW) (mf bf : EW) (d : Mem
   bfAt : NativeRustcVm.EWAt d (loc m0 7024) bf
 
 /-- All five column claims have been appended. The next block calls `bytecode_share`. -/
-structure AtShare [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtShare [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w pt tv mem : Array EW) (beta mf bf : EW) (s : TState) (m : MachineData) : Prop where
   fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m
   run : (verifyBusBalance L).run s0 =
@@ -58,7 +58,7 @@ structure AtShare [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW
   cl : ClaimsWAt m.dmem m0.regs.X3.toBitVec (claimsOf L pt mem mf bf)
 
 /-- The fourth phase starts with the completed framework claims, share, and both indices. -/
-structure AtFinal [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtFinal [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w pt tv mem : Array EW) (beta mf bf share : EW) (bp : Array EW) (bv : EW) (s : TState)
     (m : MachineData) : Prop where
   fr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m

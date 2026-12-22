@@ -16,7 +16,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 /-- The ring switch's weighted target starts the accumulation, with or without column claims. -/
 theorem first_b15 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {R : MachineState → Prop}
     (cont : ∀ st, Tgt a s layout target cs value m0 0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b22Offset)⟩)

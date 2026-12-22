@@ -20,7 +20,7 @@ variable [Host] {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
 
 /-- b75 writes the complete cubic result and copies the new fixed-capacity RMFE buffer. -/
 theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
     (live : TailOutputs m a ch pt lp t beta s6 d)
     (hv : EWAt d.dmem (localAddr m 16) (beta * (t.getD 1 0 + beta * t.getD 2 0)))
@@ -49,7 +49,7 @@ theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨live.body.rsp, trivial⟩ trivial trivial
         ⟨by change E.load 0 128 8 = cA m + BitVec.ofInt 64 0; rw [hC]; simp,
-          by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+          by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi'
       have hB := ((live.body.got_bytes h (fun _ h ↦ h) "memcpy" (by simp) i hi').trans
         (hgot.byte (by simp) hi'))

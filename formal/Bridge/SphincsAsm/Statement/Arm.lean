@@ -60,10 +60,10 @@ abbrev roundConstsSize : Nat := roundConstsBytes.length
 abbrev sphincsStackSize : Nat := 19888
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcArm.roundConstantsLabel).toBitVec
 
 /-- Address of the framed context in `.rodata`. -/
-abbrev frameAddr [Labels] : BitVec 64 := (label NativeRustcArm.frameLabel).toBitVec
+abbrev frameAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcArm.frameLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -125,7 +125,7 @@ def VerifyCorrect : Prop :=
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState sphincsStackSize) sphincsStackSize) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
 
 /-- Full correctness with every byte outside the declared stack, input, and `.rodata` regions unmapped. -/
 def VerifyConfined : Prop :=
@@ -171,7 +171,7 @@ def VerifyConfined : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState sphincsStackSize) sphincsStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
 
 /-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + sphincsStackSize`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
@@ -219,7 +219,7 @@ def WrapperBoolConfined : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.Bool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.Bool.entryLabel⟩
 
 /-- Invalid pointer/length rejection by AArch64 `sphincs_verify_checked`, confined to empty data memory. -/
 def WrapperCheckedInvalid : Prop :=
@@ -239,7 +239,7 @@ def WrapperCheckedInvalid : Prop :=
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         finalState.data.dmem = confinedState.dmem ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.Checked.entryLabel⟩
 
 /-- Valid pointer/length execution of AArch64 `sphincs_verify_checked`, composed with `VerifyConfined`. -/
 def WrapperCheckedValidConfined : Prop :=
@@ -281,7 +281,7 @@ def WrapperCheckedValidConfined : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.Checked.entryLabel⟩
 
 /-- Full-memory correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify_bool`. -/
 def WrapperBoolCorrect : Prop :=
@@ -313,7 +313,7 @@ def WrapperBoolCorrect : Prop :=
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Wrapper.Bool.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Wrapper.Bool.entryLabel⟩
 
 /-- Full-memory invalid pointer/length rejection by AArch64 `sphincs_verify_checked`. -/
 def WrapperCheckedInvalidCorrect : Prop :=
@@ -331,7 +331,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         SameOutside initState.dmem finalState.data.dmem (fun _ => False) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Wrapper.Checked.entryLabel⟩
 
 /-- Full-memory valid pointer/length execution of AArch64 `sphincs_verify_checked`. -/
 def WrapperCheckedValidCorrect : Prop :=
@@ -366,7 +366,7 @@ def WrapperCheckedValidCorrect : Prop :=
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Wrapper.Checked.entryLabel⟩
 
 /-- **The end theorems of the AArch64 leanSPHINCS machine-code verifier and bindings wrappers.** -/
 structure Theorems : Prop where

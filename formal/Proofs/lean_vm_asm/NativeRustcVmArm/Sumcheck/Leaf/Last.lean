@@ -196,7 +196,7 @@ private theorem stepLast (hp : Placed code c) (h : StackOk m keccak256WordsLeafS
 
 private theorem loopLast (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m)
     (g : Input m a r P)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     (i : Fin 17) {st : MachineState} (hpc : st.pc = Host.addrOf (c + (lastCode i).test.pos))
     (s : AtLast m r P i.val st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m ∧ Keccak256WordsLeafPost r m s.data) st := by
@@ -245,7 +245,7 @@ decreasing_by omega
 /-- The last rate block follows `nBlocks` whole blocks. -/
 theorem absorbLast (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m)
     (g : Input m a r P)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c + b13Offset)) (hb : Body m st.data)
     (s : Last m r P st.data)
     (hL : LanesAt st.data.dmem m (Keccak.lane (wordBlocks (word r (k m)) (nBlocks r)))) :

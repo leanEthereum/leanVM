@@ -25,7 +25,7 @@ theorem adrs_leaf (e : UInt32) :
   simp only [adrs, List.append_assoc]
   rfl
 
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- **A block of the leaf**, ending in a call, writing neither the inputs nor the carried
 bytes. -/

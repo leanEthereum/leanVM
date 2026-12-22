@@ -19,12 +19,12 @@ variable [Host] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m
 branch both call `push_claim`; the nonzero branch skips the call and advances the same cursor. -/
 structure LoopCode (R : Regs) (t : Nat) (lLoop lPush lAdv lEnd lFail : Label)
     (bitPc skipPc skipNext callNext : Int64) : Prop where
-  guard : PlacedStep regsS (.cond (overBitmap R (base t)) lPush) (NoWrite []) (Labels.label lLoop) bitPc
+  guard : PlacedStep regsS (.cond (overBitmap R (base t)) lPush) (NoWrite []) (Kraken.Labels.label! lLoop) bitPc
   bitmap : PlacedStep (BitmapS R (base t)) (.cond bitmapZero lPush) (NoWrite [.rax]) bitPc skipPc
   skip : PlacedStep regsS (.jump lAdv) (NoWrite []) skipPc skipNext
-  push : PlacedStep (midS F) (.call Vm.PushClaim.entryLabel) (PushOk R (base t)) (Labels.label lPush) callNext
-  check : PlacedStep regsS (.cond failed lFail) (NoWrite []) callNext (Labels.label lAdv)
-  advance : PlacedStep regsS (.cond (atEnd R) lEnd) (AdvanceOk R) (Labels.label lAdv) (Labels.label lLoop)
+  push : PlacedStep (midS F) (.call Vm.PushClaim.entryLabel) (PushOk R (base t)) (Kraken.Labels.label! lPush) callNext
+  check : PlacedStep regsS (.cond failed lFail) (NoWrite []) callNext (Kraken.Labels.label! lAdv)
+  advance : PlacedStep regsS (.cond (atEnd R) lEnd) (AdvanceOk R) (Kraken.Labels.label! lAdv) (Kraken.Labels.label! lLoop)
 
 private theorem failed_eval (st : MachineData) : failed.eval (Env.ofMachine st []) =
     decide ((reg st .rax).toNat % 256 = 0) := by
@@ -40,7 +40,7 @@ private theorem advance_step {R : Regs} {t j : Nat} {pc next : Int64} {lEnd : La
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (j + 1)).toArray))
     {Q : MachineState → Prop}
     (cont : ∀ st', LoopAt ev cs m0 R t (j + 1) st'.data →
-      st'.pc = (if j + 1 = cnt ev t then Labels.label lEnd else next) →
+      st'.pc = (if j + 1 = cnt ev t then Kraken.Labels.label! lEnd else next) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   let env := Env.ofMachine st.data []
   have hcnt := cnt_le hpre ht
@@ -83,20 +83,20 @@ private theorem advance_step {R : Regs} {t j : Nat} {pc next : Int64} {lEnd : La
 theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
     {bitPc skipPc skipNext callNext : Int64}
     (code : LoopCode R t lLoop lPush lAdv lEnd lFail bitPc skipPc skipNext callNext)
-    (hpush : ∀ xs, Spec (Labels.label Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
+    (hpush : ∀ xs, Spec (Kraken.Labels.label! Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6)
-    (hfail : ∀ st, st.pc = Labels.label lFail → Bd m0 st.data → ¬Fits ev cs →
+    (hfail : ∀ st, st.pc = Kraken.Labels.label! lFail → Bd m0 st.data → ¬Fits ev cs →
       Eventually (step1 Host.exe) (Goal ev cs m0) st)
-    (hdone : ∀ st, st.pc = Labels.label lEnd → LoopAt ev cs m0 R t (cnt ev t) st.data →
+    (hdone : ∀ st, st.pc = Kraken.Labels.label! lEnd → LoopAt ev cs m0 R t (cnt ev t) st.data →
       Eventually (step1 Host.exe) (Goal ev cs m0) st)
-    {st0 : MachineState} (hpc0 : st0.pc = Labels.label lLoop)
+    {st0 : MachineState} (hpc0 : st0.pc = Kraken.Labels.label! lLoop)
     (hL0 : LoopAt ev cs m0 R t 0 st0.data) (hn : 0 < cnt ev t) :
     Eventually (step1 Host.exe) (Goal ev cs m0) st0 := by
-  refine Sym.loop (fun c st ↦ st.pc = Labels.label lLoop ∧ ∃ j, j < cnt ev t ∧ cnt ev t - j = c ∧
+  refine Sym.loop (fun c st ↦ st.pc = Kraken.Labels.label! lLoop ∧ ∃ j, j < cnt ev t ∧ cnt ev t - j = c ∧
     LoopAt ev cs m0 R t j st.data) (fun c st ⟨hpc, j, hj, hc, hL⟩ ↦ ?_) ⟨hpc0, 0, hn, rfl, hL0⟩
   let P := fun st ↦ Goal ev cs m0 st ∨ ∃ c' < c,
-    st.pc = Labels.label lLoop ∧ ∃ j', j' < cnt ev t ∧ cnt ev t - j' = c' ∧ LoopAt ev cs m0 R t j' st.data
-  have adv : ∀ st, st.pc = Labels.label lAdv → Cursor ev m0 R t j st.data →
+    st.pc = Kraken.Labels.label! lLoop ∧ ∃ j', j' < cnt ev t ∧ cnt ev t - j' = c' ∧ LoopAt ev cs m0 R t j' st.data
+  have adv : ∀ st, st.pc = Kraken.Labels.label! lAdv → Cursor ev m0 R t j st.data →
       ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (j + 1)).toArray) →
       Eventually (step1 Host.exe) P st := by
     intro st' hp cur cl
@@ -107,7 +107,7 @@ theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
       exact Eventually.mono (hdone st'' hp' hl) fun _ hh ↦ Or.inl hh
     · rw [ite_eq_right h] at hp'
       exact .done _ (Or.inr ⟨cnt ev t - (j + 1), by omega, hp', j + 1, by omega, rfl, hl⟩)
-  have real : ∀ st, st.pc = Labels.label lPush → LoopAt ev cs m0 R t j st.data →
+  have real : ∀ st, st.pc = Kraken.Labels.label! lPush → LoopAt ev cs m0 R t j st.data →
       isVirtualColumn (base t + j) = false → Eventually (step1 Host.exe) P st := by
     intro st' hp hl hreal
     refine push_step code.push hpush hpre ht hj hreal hp hl fun st'' hp' cur result ↦ ?_

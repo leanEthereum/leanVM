@@ -40,7 +40,7 @@ private theorem wf {m d : MachineData} {ret : BitVec 64} (h : ColumnWeightPre m)
     (pairwise3 (args_apart hst hargs (by decide) frame_le) hap.symm hoa.symm)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 private theorem alias_arg {m d : MachineData} {ret : BitVec 64} (j : Nat) :
     (Sym.ptr 0 ((1608 + j : Nat) : Int)).eval (env m d ret) =
@@ -107,11 +107,11 @@ private theorem return_tag {m d : MachineData} {st : MachineState} {S : SState} 
 /-- `column_weight` meets its contract. The equality evaluator writes after reading both inputs,
 so the output may overlap `x` just as permitted by the caller contract. -/
 public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
-    (hsp : Spec (Labels.label NativeRustcVmX64.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel)
+    (hsp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel)
       (fun m ↦ StackOk m eqEvalStack ∧ SliceOk m (reg m .rsi) (reg m .rdx) eqEvalStack ∧
         SliceOk m (reg m .rcx) (reg m .r8) eqEvalStack ∧ EWResultOk m eqEvalStack) EqEvalPost) :
-    Spec (Labels.label entryLabel) ColumnWeightPre ColumnWeightPost := by
+    Spec (Kraken.Labels.label! entryLabel) ColumnWeightPre ColumnWeightPost := by
   intro m h
   have hdata := h
   obtain ⟨hst, hargs, hpt, hx, ⟨ho, hos, _⟩, hlt⟩ := hdata

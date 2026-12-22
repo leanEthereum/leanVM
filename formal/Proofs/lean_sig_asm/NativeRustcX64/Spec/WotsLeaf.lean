@@ -26,7 +26,7 @@ and stack (the deepest callee; `keccak256::hash`, `Hasher::update` and `keccak_f
 def wotsLeafStack : Nat := 48 + 2360 + 8 + finalizeStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `wots_leaf`'s precondition. -/
 def WotsLeafPre (m : MachineData) : Prop :=

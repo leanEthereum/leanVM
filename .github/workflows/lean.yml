@@ -341,3 +341,19 @@ jobs:
       cold: ${{ inputs.cold == true }}
       run: ${{ needs.changes.outputs.vm_asm != 'false' }}
       replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+
+  # The machine-code proofs of the prover's transcript (`formal/Bridge`, their statements, and
+  # `formal/Proofs/lean_prover_asm`, over `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`): their build and every
+  # check of it, in their own workflow. The job id names the check.
+  lean-prover-asm-formalization:
+    needs: changes
+    # Skipped inside the called workflow (`run`), not here: a skipped caller would report the check under another
+    # name than `lean-prover-asm-formalization / proofs`.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/prover-asm-proofs.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      run: ${{ needs.changes.outputs.prover_asm != 'false' }}
+      # Empty, so the full build, unless every change is to a model library (`.github/scripts/affected.py`).
+      targets: ${{ needs.changes.outputs.prover_asm_targets }}
+      replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}

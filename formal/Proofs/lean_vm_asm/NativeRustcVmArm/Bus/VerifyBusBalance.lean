@@ -40,31 +40,31 @@ variable [Host] {k : Nat}
 
 /-- **`verify_bus_balance` meets its contract.** -/
 theorem verifyBusBalance_spec (hp : Placed code k)
-    (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
+    (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hgkr : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s) (VerifyGkrPost a s))
-    (hrss : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hgkr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s) (VerifyGkrPost a s))
+    (hrss : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s)
       (ReadScalarsPost a s))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
-    (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
-    (hbs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hpcl : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
+    (hbs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s)
       (BytecodeSharePost a s))
-    (hext67 : Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
+    (hext67 : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
       (BufEWExtendPost 67))
-    (hidx : Spec (Labels.label NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
-    (hkp : Spec (Labels.label NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
-    (hfp : Spec (Labels.label NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
+    (hidx : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hkp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kpow.entryLabel) KpowPre KpowPost)
+    (hfp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
+    (hacc : ∀ L rows bl F SL, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)) :
-    ∀ a s L, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)) :
+    ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
       (VerifyBusBalancePost a s L) := by
   intro a s0 L m0 h
-  rw [show Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyBusBalance.entryOffset) NativeRustcVmArm.Vm.VerifyBusBalance.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyBusBalance.entryOffset) NativeRustcVmArm.Vm.VerifyBusBalance.entry_at]
   refine head_spec hp h hbl hmc (fun _ A ↦ challenges_spec hp h hms hmc hsc hsq hgkr ?_ A)
   intro w pt tv beta s m A
   exact claims_spec hp h hms hrss hrs hpcl hbs hext67 hidx hkp

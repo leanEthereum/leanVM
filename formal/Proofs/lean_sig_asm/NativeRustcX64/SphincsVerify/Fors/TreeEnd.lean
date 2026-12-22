@@ -205,10 +205,10 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
         Nat.mod_eq_of_lt (by omega)] at this
       exact this
     · intro h; rw [h]
-  have key : st₃.pc = if c + 1 = 17 then r.pc b70Offset else Labels.label ".LSphincsVerify_5" := by
+  have key : st₃.pc = if c + 1 = 17 then r.pc b70Offset else Kraken.Labels.label! ".LSphincsVerify_5" := by
     rw [pc_cond hpc₃]
     show (if (!(CmpOp.apply .eq .W64 (st₂.data.regs.get64 .r13) (BitVec.ofNat 64 17))) = true then
-      Labels.label ".LSphincsVerify_5" else r.pc (b69Offset + (b69.take 5).length +
+      Kraken.Labels.label! ".LSphincsVerify_5" else r.pc (b69Offset + (b69.take 5).length +
         ((b69.drop 5).take 5).length + (b69.drop 10).length)) = _
     rw [show st₂.data.regs.get64 .r13 = BitVec.ofNat 64 (c + 1) from hr13₂]
     show (if (!(BitVec.ofNat 64 (c + 1) == BitVec.ofNat 64 17)) = true then _ else _) = _

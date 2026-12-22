@@ -34,7 +34,7 @@ open NativeRustcVmX64.Sumcheck.InsD (add64 mul64 keep_reg)
 
 @[expose] public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The frame's base. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 336
@@ -98,7 +98,7 @@ public section
 
 theorem stk_eq : keccak256WordsLeafStack = 816 := rfl
 
-variable [Labels]
+variable [Kraken.Labels]
 
 variable {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVec 64}
 
@@ -197,7 +197,7 @@ theorem frame_of_write {o : Nat} {d d' : MachineData} (hf : Frame m0 336 slots o
     exact hf.ret j hj
 
 /-- The lanes' bytes, in the stack the function uses. -/
-theorem stk_lanes [Labels] {a : NativeRustcVm.Region} {rows : RowsW} {P : BitVec 64}
+theorem stk_lanes [Kraken.Labels] {a : NativeRustcVm.Region} {rows : RowsW} {P : BitVec 64}
     (g : Geo a rows m0 P) {q : BitVec 64} (h : NativeRustcVm.InRange (off (fb m0) 88) 200 q) :
     Stk m0 q := by
   have hnw := g.lanes_nw
@@ -229,7 +229,7 @@ theorem lane_notTop {c : Nat} (hc : c < 25) {j : Nat} (hj1 : 288 ≤ j) (hj2 : j
 /-! ## Registers -/
 
 /-- **The registers a block keeps.** -/
-theorem keepR [Labels] {env : Env} {S0 S : SState} {d d' : MachineData} {rs : List Reg64}
+theorem keepR [Kraken.Labels] {env : Env} {S0 S : SState} {d d' : MachineData} {rs : List Reg64}
     (hm0 : Match env S0 d) (hm : Match env S d') (hk : KeepOk S0 S rs)
     (hs : ∀ r ∈ allRegs, (S0.reg r).isSome) :
     ∀ r, rs.contains r = false → reg d' r = reg d r :=
@@ -261,7 +261,7 @@ theorem cs_keep {d d' : MachineData} {rs : List Reg64}
 /-! ## Bytes a block keeps -/
 
 /-- **Bytes of the frame** at `[lo, hi)` a block in the frame's environment does not write. -/
-theorem bytes_keep [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem bytes_keep [Kraken.Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m0 d 336 rest vars ret).WF)
     (hm : Match (frameEnv m0 d 336 rest vars ret) S d') (hin : writesIn S = true) {lo hi : Nat}
@@ -323,7 +323,7 @@ theorem low8_ite (c : Bool) :
   cases c <;> rfl
 
 /-- **`setb`, `setae`, `or`, `jne`**: a word below the zeros or past the count. -/
-theorem zeroC_eval [Labels] {env : Env} {i : Sym} {r : Reg64} {n z W : Nat} (hn : n < 2 ^ 64)
+theorem zeroC_eval [Kraken.Labels] {env : Env} {i : Sym} {r : Reg64} {n z W : Nat} (hn : n < 2 ^ 64)
     (hz : z < 2 ^ 64) (hW : W < 2 ^ 64) (hi : i.eval env = BitVec.ofNat 64 n)
     (hbx : env.regs .rbx = BitVec.ofNat 64 z) (h15 : env.regs .r15 = BitVec.ofNat 64 W) :
     (zeroC i r).eval env = decide (n < z ∨ W ≤ n) := by
@@ -337,7 +337,7 @@ theorem zeroC_eval [Labels] {env : Env} {i : Sym} {r : Reg64} {n z W : Nat} (hn 
     · simp [h1, h2]; omega
 
 /-- **`cmp`, `jbe`**: `x ≤ y`. -/
-theorem leC_eval [Labels] {env : Env} {x y : Sym} {n n' : Nat} (hn : n < 2 ^ 64)
+theorem leC_eval [Kraken.Labels] {env : Env} {x y : Sym} {n n' : Nat} (hn : n < 2 ^ 64)
     (hn' : n' < 2 ^ 64) (hx : x.eval env = BitVec.ofNat 64 n) (hy : y.eval env = BitVec.ofNat 64 n') :
     (leC x y).eval env = decide (n ≤ n') := by
   simp only [leC, SBool.eval, hx, hy]

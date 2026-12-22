@@ -164,7 +164,7 @@ def digest : List UInt8 := messageDigest r.sig.randomizer r.pp r.pk.merkleRoot r
 
 /-- **The precondition**: the stack, the round constants, the key, message and signature buffers
 apart from the stack, and the two loader-provided GOT slots. -/
-def Pre [Labels] : Prop :=
+def Pre [Kraken.Labels] : Prop :=
   StackOk r.m0 xmssStack ∧ RcAt r.m0 xmssStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 40 ∧
     Apart r.pkPtr 40 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
@@ -219,9 +219,9 @@ def beReg : BitVec 64 := BitVec.ofNat 64 (leNat (be32 r.e))
 /-- **At `b4`** (after the parse): R13 the signature's address, R12 the key's, RBX the message's,
 R14 `memcpy`, RBP `be32(e)` (`beReg`), R15 `P`'s address; the root's address at `16`, `be32(e)`
 at `12`, `e`'s bytes at `276`. -/
-def AtDigest [Labels] (m : MachineData) : Prop :=
+def AtDigest [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ RegIs m .r13 r.sigPtr ∧ RegIs m .r12 r.pkPtr ∧
-    RegIs m .rbx r.msgPtr ∧ RegIs m .r14 (Labels.label "memcpy").toBitVec ∧
+    RegIs m .rbx r.msgPtr ∧ RegIs m .r14 (Kraken.Labels.label! "memcpy").toBitVec ∧
     RegIs m .rbp r.beReg ∧ RegIs m .r15 (r.off 180) ∧
     r.WordAt m 16 (UInt64.ofBitVec (r.pkPtr + 20#64)) ∧ BytesAt m.dmem (r.off 12) (be32 r.e) ∧
     BytesAt m.dmem (r.off 276) (u32Bytes r.e)
@@ -235,10 +235,10 @@ def AtCodeword (m : MachineData) : Prop :=
 
 /-- **At `b12`, chain 0**, the codeword's digits `x` at `72`, `be32(e)` at `12`: RAX the chain,
 R13 the step's hasher's buffer (`1336`), R12 `memcpy`, RBP `memset`, R15 `P`'s address. -/
-def AtChains [Labels] (x : List UInt8) (m : MachineData) : Prop :=
+def AtChains [Kraken.Labels] (x : List UInt8) (m : MachineData) : Prop :=
   x.length = 80 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧ BytesAt m.dmem (r.off 12) (be32 r.e) ∧
     BytesAt m.dmem (r.off 72) x ∧ RegIs m .rax 0 ∧ RegIs m .r13 (r.off 1336) ∧
-    RegIs m .r12 (Labels.label "memcpy").toBitVec ∧ RegIs m .rbp (Labels.label "memset").toBitVec ∧
+    RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧ RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec ∧
     RegIs m .r15 (r.off 180)
 
 /-- **At `b45`, the chain ends** at `2736`, `be32(e)` at `12`, R15 `P`'s address. -/

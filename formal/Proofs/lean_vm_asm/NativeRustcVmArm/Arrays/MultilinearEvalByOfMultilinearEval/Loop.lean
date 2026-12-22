@@ -91,12 +91,12 @@ theorem Loop.move {i : Nat} (h : Loop m i s) (hb : MleFrame.Body m t)
       rw [NativeRustcVm.addr_add]; exact hbytes _ (by omega) (by omega)]
     exact h.p3
 
-theorem frame_match [Labels] (hS : StackOk m N) (hb : MleFrame.Body m s) :
+theorem frame_match [Kraken.Labels] (hS : StackOk m N) (hb : MleFrame.Body m s) :
     Match (frameEnv m s F) frameS s :=
   match_ofMachine ⟨rfl, fun _ ↦ frameAlign hS, trivial⟩ (by rw [hb.sp]; simp [Sym.eval])
     trivial trivial trivial trivial
 
-theorem out_match [Labels] (hS : StackOk m N) (hb : MleFrame.Body m s)
+theorem out_match [Kraken.Labels] (hS : StackOk m N) (hb : MleFrame.Body m s)
     (ho : s.regs.X19.toBitVec = out m) :
     Match (Env.ofMachine s [(fb m, F), (out m, 24)]) outS s :=
   match_ofMachine ⟨rfl, fun _ ↦ frameAlign hS, rfl, nofun, trivial⟩

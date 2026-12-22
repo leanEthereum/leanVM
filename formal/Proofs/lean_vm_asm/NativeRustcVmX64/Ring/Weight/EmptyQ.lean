@@ -72,7 +72,7 @@ abbrev EmptyDone (m : MachineData) (k : Nat) (s : MachineState) :=
   s.pc = Host.addrOf (k + b26Offset) ∧ Ctx m 8 s.data ∧ localWord m s.data 128 (out m) ∧ total s.data = T m 64
 
 private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
     {n : Nat} {s : MachineState} (hn : n < 64) (hpc : s.pc = Host.addrOf (k + b22Offset))
     (I : EmptyInv m n s.data) : Eventually (step1 Host.exe) (fun s' ↦
       EmptyDone m k s' ∨ (s'.pc = Host.addrOf (k + b22Offset) ∧ n + 1 < 64 ∧ EmptyInv m (n + 1) s'.data)) s := by
@@ -175,7 +175,7 @@ private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
     · exact (hm''.regs .r12 _ h12).trans (wordLoad h80)
 
 private theorem loopEmpty (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b22Offset)) (I : EmptyInv m 0 s.data) :
     Eventually (step1 Host.exe) (EmptyDone m k) s := by
   refine Sym.loop (fun t st ↦ st.pc = Host.addrOf (k + b22Offset) ∧
@@ -188,7 +188,7 @@ private theorem loopEmpty (hp : Placed code k) (h : RingWeightPre m)
 
 /-- Run the empty-`q` coefficient path, then return through the common epilogue. -/
 theorem emptyQPath (hp : Placed code k) (h : RingWeightPre m)
-    (hsq : Spec (Labels.label sqLabel) EWSquarePre EWSquarePost) {st : MachineState}
+    (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b21Offset)) (hc : Ctx m 8 st.data)
     (hnr : 0 < nR m) (hnq : nQ m = 0) (hr12 : reg st.data .r12 = cPtr m)
     (hbytes : localWord m st.data 72 (BitVec.ofNat 64 (24 * nR m)))

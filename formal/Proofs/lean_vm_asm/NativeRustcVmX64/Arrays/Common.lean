@@ -99,7 +99,7 @@ theorem ewOf_loads (env : Env) (r off : Nat) :
   simp only [load8_eq, ewArg, ewOf, UInt64.ofBitVec_toBitVec, addr_add]
 
 /-- An element loaded into three registers from a region of an environment. -/
-theorem ew_of_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem ew_of_loads [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {lo mid hi : Reg64} {r off : Nat} (hlo : S.reg lo = some (.load r off 8))
     (hmid : S.reg mid = some (.load r (off + 8) 8))
     (hhi : S.reg hi = some (.load r (off + 16) 8)) :
@@ -258,7 +258,7 @@ theorem inSlots_false {slots : List (Nat × Reg64)} {r : Reg64} (h : r ∉ slots
 @[expose] def freeRegs (slots : List (Nat × Reg64)) : List Reg64 :=
   calleeRegs.filter fun r ↦ !inSlots slots r
 
-theorem regs_eq_of [Labels] {env : Env} {S₀ S₁ : SState} {m m' : MachineData}
+theorem regs_eq_of [Kraken.Labels] {env : Env} {S₀ S₁ : SState} {m m' : MachineData}
     (hm : Match env S₀ m) (hm' : Match env S₁ m') {rs : List Reg64}
     (h : keepsRegs S₀ S₁ rs = true) : ∀ r ∈ rs, reg m' r = reg m r := by
   intro r hr
@@ -275,7 +275,7 @@ theorem free_mem {slots : List (Nat × Reg64)} {r : Reg64} (hr : calleeSaved r =
 
 /-- **A block that writes nothing and keeps RSP and the free callee-saved registers** keeps a
 body. -/
-theorem Body.of_block [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.of_block [Kraken.Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {env : Env} {S₀ S₁ : SState} (hb : Body m0 F S slots oa on st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsAll S₀ S₁ (freeRegs slots) = true) :
@@ -325,7 +325,7 @@ theorem not_inRange_below {b : BitVec 64} {n j : Nat} (hn : n ≤ b.toNat)
 
 /-- **The entry block**: from the entry (`Field.frameS F`), the prologue's pushes in their slots,
 the other callee-saved registers untouched, RSP at offset `8` make a body. -/
-theorem Body.of_entry [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.of_entry [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S' : SState}
     (hS : StackOk m0 S) (hF : F ≤ S) (hm : Match (frameEnv m0 m0 F vars ret) S' st)
     (hsp : S'.reg .rsp = some (.ptr 0 8))
@@ -350,7 +350,7 @@ theorem Body.wf {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)} 
   frame_wf (stackOk_mono hS hF) hb.kept
 
 /-- A body in its frame environment, RSP at offset `8` (`Field.midS`). -/
-theorem Body.mid_match [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.mid_match [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hb : Body m0 F S slots oa on st) : Match (frameEnv m0 st F vars ret) (midS F) st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
@@ -445,7 +445,7 @@ theorem offStack_apart_frame {m : MachineData} {a : BitVec 64} {N F S : Nat}
 The result fits either in the locals below the saved slots, or in the caller's output. -/
 theorem Body.callEW [Host] {label : Label} {C : Nat} {Pre : MachineData → Prop}
     {value : MachineData → EW}
-    (hcallee : Spec (Labels.label label) Pre
+    (hcallee : Spec (Kraken.Labels.label! label) Pre
       (fun m m' ↦ NativeRustcVm.EWAt m'.dmem (reg m .rdi) (value m) ∧
         Changes m m' C (reg m .rdi) 24 ∧ Saved m m'))
     {m0 st : MachineData} {F S L : Nat} {slots : List (Nat × Reg64)} {oa : BitVec 64} {on : Nat}
@@ -535,7 +535,7 @@ theorem find?_none {slots : List (Nat × Reg64)} {r : Reg64}
 
 /-- **The epilogue's registers**, run from a body in its frame environment: the entry's
 callee-saved registers. -/
-theorem Body.restored [Labels] {m0 st m : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.restored [Kraken.Labels] {m0 st m : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S₁ : SState}
     (hb : Body m0 F S slots oa on st) (hm : Match (frameEnv m0 st F vars ret) S₁ m)
     (hr : restoredRegs slots S₁ = true) : ∀ r, calleeSaved r = true → reg m r = reg m0 r := by
@@ -557,7 +557,7 @@ theorem Body.restored [Labels] {m0 st m : MachineData} {F S : Nat} {slots : List
 
 /-- **The epilogue**: run from a body in its frame environment, it returns to the entry's return
 address with RSP 8 above the entry's and the entry's callee-saved registers. -/
-theorem Body.done [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.done [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S₁ : SState}
     {st' : MachineState} {next : Int64} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S)
     (hF : F ≤ S) (hm : Match (frameEnv m0 st F vars ret) S₁ st'.data)
@@ -654,7 +654,7 @@ abbrev elemEnv (m0 st : MachineData) (F : Nat) (a : BitVec 64) (i : Nat)
 
 /-- **A body at element `i`** of a region off the stack: the environment is well formed and the
 body's state matches `elemS F x o` when `x` is the element's address plus `o`. -/
-theorem Body.at_elem [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.at_elem [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {a : BitVec 64} {n i : Nat} {ret : BitVec 64}
     (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hF : F ≤ S)
     (hr : Readable m0 a (24 * n)) (ho : OffStack m0 a (24 * n) S) (hi : i < n) {x : Sym} {o : Nat}
@@ -667,7 +667,7 @@ theorem Body.at_elem [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (N
         rw [hx, BitVec.ofInt_natCast]; rfl, trivial⟩⟩
 
 /-- A body reading element `i` of a slice: the element is the three words from region 1. -/
-theorem Body.elem [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.elem [Kraken.Labels] {m0 st : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {a : BitVec 64} {n i : Nat} {ret : BitVec 64}
     (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hF : F ≤ S)
     (hA : SliceIn m0 S oa on a n) (hi : i < n) {x : Sym} {o : Nat}
@@ -738,7 +738,7 @@ theorem written_region {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {n k :
 
 /-- **A block storing into region 1** of a body's environment, inside the outputs, keeping RSP
 and the free callee-saved registers, keeps the body. -/
-theorem Body.of_store [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
+theorem Body.of_store [Kraken.Labels] {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × Reg64)}
     {oa : BitVec 64} {on : Nat} {b : BitVec 64} {n : Nat} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S₀ S₁ : SState} (hb : Body m0 F S slots oa on st)
     (hwf : (Env.ofMachine st [(stackBelow m0 F, F + 8), (b, n)] vars ret).WF)
@@ -769,7 +769,7 @@ theorem Body.of_store [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : Li
 
 /-- **A block writing the frame below the pushed registers** (region 0, below offset `L`), keeping
 RSP and the free callee-saved registers, keeps a body. -/
-theorem Body.of_frame [Labels] {m0 st st' : MachineData} {F S L : Nat}
+theorem Body.of_frame [Kraken.Labels] {m0 st st' : MachineData} {F S L : Nat}
     {slots : List (Nat × Reg64)} {oa : BitVec 64} {on : Nat} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S₀ S₁ : SState} (hb : Body m0 F S slots oa on st)
     (hS : StackOk m0 S) (hF : F ≤ S)
@@ -816,7 +816,7 @@ theorem retOf_congr {m m' : MachineData} (hr : rspOf m' = rspOf m)
 
 /-- **A stored word**: where the newest writes of `v` cover the 8 bytes at `o` in region `r`, they
 hold `v`'s value. -/
-theorem wordAt_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
     NativeRustcVm.WordAt m.dmem (b + BitVec.ofNat 64 o) (UInt64.ofBitVec (v.eval env)) := by
@@ -826,7 +826,7 @@ theorem wordAt_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm 
   exact this
 
 /-- **Bytes kept**: bytes in region `r` that no write of the block covers keep their values. -/
-theorem bytesAt_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem bytesAt_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) {bs : List UInt8}
     (hle : o + bs.length ≤ sz) (h : firstOverlap r o bs.length S.mem = none)
     (h0 : BytesAt env.mem0 (b + BitVec.ofNat 64 o) bs) :
@@ -838,7 +838,7 @@ theorem bytesAt_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : M
   exact h0 i hi
 
 /-- **A word kept** by a block whose writes miss it. -/
-theorem wordAt_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz)
     (h : firstOverlap r o 8 S.mem = none) {w : UInt64}
     (h0 : NativeRustcVm.WordAt env.mem0 (b + BitVec.ofNat 64 o) w) :
@@ -907,7 +907,7 @@ theorem ewArg_xor_lo (a b c d : BitVec 64) : ewArg (a ^^^ d) b c = ewArg d 0#64 
   rw [ew_add_comm, ← ewArg_xor, BitVec.xor_zero, BitVec.xor_zero]
 
 /-- A stored element is represented by its three consecutive limb words. -/
-theorem ewAt_of_writes [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem ewAt_of_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz)
     {u v w : Sym} (hu : ∀ i < 8, findWrite r (o + i) S.mem = some (u, i))
     (hv : ∀ i < 8, findWrite r (o + 8 + i) S.mem = some (v, i))
@@ -923,7 +923,7 @@ theorem ewAt_of_writes [Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 /-! ## Evaluating the executor's values -/
 
 section
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem eval_reg (r : Reg64) : (Sym.reg r).eval env = env.regs r := rfl
 
@@ -950,7 +950,7 @@ theorem eval_shl_lit (a : Sym) {j : Nat} (hj : j < 64) :
     show j < 2 ^ 8; omega)]
   exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 6) (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word index converted to a cubic-element byte offset by `shl 3; lea (x,x,2)`. -/
 theorem ewBytesOffset (x : BitVec 64) :
     (x <<< 3) + (x <<< 3) * 2#64 = BitVec.ofNat 64 (24 * x.toNat) := by
@@ -962,7 +962,7 @@ theorem ewBytesOffset (x : BitVec 64) :
   congr 1
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A cubic element's offset as calculated by `lea (x,x,2); lea (,x,8)`. -/
 theorem ewBytesIndex (x : BitVec 64) :
     (x + x * 2#64) * 8#64 = BitVec.ofNat 64 (24 * x.toNat) := by
@@ -1071,7 +1071,7 @@ theorem sub8_beq_zero {a : Nat} (ha : a < 2 ^ 64) :
 
 /-- The bytes no write of a block covers, with writes only in region 0 below `k0` and region 1
 below `k1`. -/
-theorem same01 [Labels] {st m : MachineData} {a0 a1 : BitVec 64} {n0 n1 k0 k1 : Nat}
+theorem same01 [Kraken.Labels] {st m : MachineData} {a0 a1 : BitVec 64} {n0 n1 k0 k1 : Nat}
     {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine st ((a0, n0) :: (a1, n1) :: rs)) S m)
     (hwf : (Env.ofMachine st ((a0, n0) :: (a1, n1) :: rs)).WF) (hk0 : k0 ≤ n0) (hk1 : k1 ≤ n1)

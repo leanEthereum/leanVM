@@ -34,7 +34,7 @@ private theorem trunc32 (x : BitVec 64) (hx : x.toNat < 2 ^ 32) : UnOp.apply .tr
 
 /-- The prologue's lane registers are preserved by the `keccak_pi` call. -/
 theorem lane_step (hp : Placed code k) (hpre : LinearTransposePre ws m0)
-    (hpi : Spec (Labels.label NativeRustcVmArm.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost)
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost)
     {l : Nat} {s : MachineState} (hpc : s.pc = Host.addrOf (k + b1Offset)) (h : Head m0 ws l s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧ AfterLane m0 ws l s'.data) s := by
   have hl := h.regs.lt

@@ -76,7 +76,7 @@ theorem checks (hp : Placed code k) {bc : Nat} {m0 : MachineData} (hF : Facts bc
       ⟨by show _ = rp m0 + BitVec.ofInt 64 0; rw [Layout.ofInt_zero, BitVec.add_zero]
           exact congrArg UInt64.toBitVec h21, trivial⟩ trivial trivial trivial
   have ld := fun {t : Nat} (ht : t < 6) ↦ row_load hF hbd ht
-  have L11 : Labels.label NativeRustcVmArm.Vm.BuildLayout.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b20Offset) := hp.label (j := NativeRustcVmArm.Vm.BuildLayout.b20Offset) NativeRustcVmArm.Vm.BuildLayout.label_11_at
+  have L11 : Kraken.Labels.label! NativeRustcVmArm.Vm.BuildLayout.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b20Offset) := hp.label (j := NativeRustcVmArm.Vm.BuildLayout.b20Offset) NativeRustcVmArm.Vm.BuildLayout.label_11_at
   have kb : ∀ {S' : SState} {st' : MachineData},
       Match (Env.ofMachine st.data [(fb m0, 1808), (rp m0, 48)]) S' st' →
       keepsAll rowsS S' keptRegs = true → Bd m0 st' := fun hm' hk ↦

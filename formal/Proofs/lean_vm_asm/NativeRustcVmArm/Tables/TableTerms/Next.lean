@@ -52,7 +52,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region}
 /-- **The weighted sum** (`b8`, `EW::mul`): the forms' sum times the table's weight, at the
 frame's byte `128`. -/
 theorem mul_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {R : MachineState → Prop} {i : Nat} (hi : i < 6) {f : EW} {o : Array (Array EW × Array EW)}
     {s' : TState} {xs : Array EW} {m : MachineData} (H : It a m0 i f o xs s' m)
     (hfd : EWAt m.dmem (base m0 272 + BitVec.ofNat 64 152) (smF forms m0 i xs))
@@ -92,7 +92,7 @@ theorem mul_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     exact NativeRustcVm.ewAt_of_mapped wrd.1
   have hsum : EWAt st.data.dmem st.data.regs.X2.toBitVec (smF forms m0 i xs) := by
     rw [e2, hd8]; exact hfd
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧
       retOf st.data = Host.addrOf (k + b9Offset) :=
     ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, b8_next]))⟩
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 272 + BitVec.ofNat 64 128) 24 q)

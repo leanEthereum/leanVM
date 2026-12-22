@@ -20,16 +20,16 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 /-- **The registers a level's hasher keeps**: R15 `memcpy`, R12 hasher A (`9944`), RBX its buffer
 (`10144`). -/
-structure LR [Labels] (r : Run) (m : MachineData) : Prop where
-  r15 : Run.RegIs m .r15 (Labels.label "memcpy").toBitVec
+structure LR [Kraken.Labels] (r : Run) (m : MachineData) : Prop where
+  r15 : Run.RegIs m .r15 (Kraken.Labels.label! "memcpy").toBitVec
   r12 : Run.RegIs m .r12 (r.off 9944)
   rbx : Run.RegIs m .rbx (r.off 10144)
 
-theorem HRx.lr [Labels] {r : Run} {c : Nat} {m : MachineData} (h : HR r c m) : LR r m :=
+theorem HRx.lr [Kraken.Labels] {r : Run} {c : Nat} {m : MachineData} (h : HR r c m) : LR r m :=
   ⟨h.r15, h.r12, h.rbx⟩
 
 /-- **At `b41`**: hasher A zero, the level's data, the registers. -/
-structure N1 [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
+structure N1 [Kraken.Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep1 r c z m
   hz : z < 10
@@ -52,7 +52,7 @@ theorem b40_infix :
 
 omit [Host] in
 /-- The node's address from the opening's and the height. -/
-theorem eval_nodeAddr [Labels] (hpre : r.Pre) {c z : Nat} (hz : z < 10) (hc : c < 17) :
+theorem eval_nodeAddr [Kraken.Labels] (hpre : r.Pre) {c z : Nat} (hz : z < 10) (hc : c < 17) :
     BinOp.apply .add .W64 (r.off (2188 + 220 * c)) (BinOp.apply .mul .W64
       (BinOp.apply .add .W64 (BitVec.ofNat 64 z) (BinOp.apply .mul .W64 (BitVec.ofNat 64 z)
         (BitVec.ofNat 64 4))) (BitVec.ofNat 64 4)) = r.off (2188 + 220 * c + 20 * z) := by
@@ -66,7 +66,7 @@ theorem eval_nodeAddr [Labels] (hpre : r.Pre) {c z : Nat} (hz : z < 10) (hc : c 
 
 omit [Host] in
 /-- The signature's image pointer plus the index variable. -/
-theorem eval_raxS [Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {k : Nat} :
+theorem eval_raxS [Kraken.Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {k : Nat} :
     raxS.eval (r.env m (fun _ ↦ BitVec.ofNat 64 k) ret) = r.off (2188 + k) := by
   show BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 2188) (BitVec.ofNat 64 k) = _
   simp only [BinOp.apply, low_W64, ext_W64]

@@ -26,19 +26,19 @@ theorem apart_sub {a b : BitVec 64} {n m o k : Nat} (h : Apart a n b m) (hnw : N
   unfold Apart at h ⊢
   omega
 
-theorem rodataApart_sub [Labels] {a : BitVec 64} {n o k : Nat}
+theorem rodataApart_sub [Kraken.Labels] {a : BitVec 64} {n o k : Nat}
     (h : NativeRustcVm.RodataApart rodataAddr a n) (hnw : NoWrap a n) (hk : o + k ≤ n) :
     NativeRustcVm.RodataApart rodataAddr (a + BitVec.ofNat 64 o) k := fun t ↦
   apart_sub (h t) hnw hk
 
-theorem outOk_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
+theorem outOk_sub [Kraken.Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : OutOk m t a x n N) (hk : o + k ≤ n) :
     OutOk m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨NativeRustcVm.Mapped.sub h.1 hk, NativeRustcVm.NoWrap.sub h.2.1 hk, apart_sub h.2.2.1 h.2.1 hk,
     apart_sub h.2.2.2.1 h.2.1 hk, apart_sub h.2.2.2.2.1 h.2.1 hk,
     apart_sub h.2.2.2.2.2 h.2.1 hk⟩
 
-theorem whirOut_sub [Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
+theorem whirOut_sub [Kraken.Labels] {m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {x : BitVec 64}
     {n N o k : Nat} (h : WhirOut m t a x n N) (hk : o + k ≤ n) :
     WhirOut m t a (x + BitVec.ofNat 64 o) k N :=
   ⟨outOk_sub h.1 hk, rodataApart_sub h.2 h.1.2.1 hk⟩
@@ -49,7 +49,7 @@ theorem whirIn_sub {m : MachineData} {x : BitVec 64} {n N o k : Nat} (h : WhirIn
     apart_sub h.2 h.1.2 hk⟩
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
   {F : Nat} {sl : List (Nat × XReg)} {kp : List XReg} {st : MachineData} {N' : Nat}
 
@@ -93,7 +93,7 @@ theorem basisIn {x o : BitVec 64} {n : Nat} (h : BasisIn m0 x ba whirLevelsStack
 
 end Ctx
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The callee-saved registers kept keep `Regs`. -/
 theorem Regs.saved {len : Nat} {st st' : MachineData} (h : Regs m0 len st)
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
@@ -106,7 +106,7 @@ theorem Regs.saved {len : Nat} {st st' : MachineData} (h : Regs m0 len st)
   x24 := by rw [hcs .X24 rfl]; exact h.x24
   x25 := (hcs .X25 rfl).trans h.x25
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Registers and memory kept keep `Regs`. -/
 theorem Regs.congr {len : Nat} {st st' : MachineData} (h : Regs m0 len st)
     (he : ∀ r, st'.regs.getXReg r = st.regs.getXReg r) : Regs m0 len st' :=
@@ -128,7 +128,7 @@ theorem Ctx.stackArg_ok (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineDa
   unfold Apart at ht ⊢
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem changesFor {st st' : MachineData} {N : Nat}
     (ht : st.regs.X0.toBitVec = tA m0) {p : BitVec 64} {size : Nat}
     (hp : p = pA m0) (hsize : size ≤ whirBytes)
@@ -164,12 +164,12 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 
 /-- **`fold_rounds`** at level `k`: the run rejected (`0`), or `Mid k` (`1`). -/
 theorem fold_call
-    (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
+    (hfr : ∀ a s w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
       (FoldRoundsPost a s w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hh : Head a s0 levels b claim m0 k s w st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRounds.entryLabel ∧ retOf st.data = next)
     (hx0 : st.data.regs.X0 = m0.regs.X0) (hx1 : st.data.regs.X1.toNat = foldAt k)
     (hx2 : st.data.regs.X2 = m0.regs.X6)
     (hx26 : (st.data.regs.getXReg .X26).toNat = alphasAt k)

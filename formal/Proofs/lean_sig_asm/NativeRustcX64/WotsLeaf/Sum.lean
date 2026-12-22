@@ -40,7 +40,7 @@ theorem zext8_toNat (x : BitVec 64) : (UnOp.apply (.zext .W8) .W32 x).toNat = x.
   omega
 
 /-- **A sum's value**: the sum of its loads, modulo `2⁶⁴`. -/
-theorem sumOf_eval [Labels] (env : Env) (e : Sym) :
+theorem sumOf_eval [Kraken.Labels] (env : Env) (e : Sym) :
     ∀ os, sumOf e = some os →
       (e.eval env).toNat = (os.map fun o ↦ (env.load 0 o 1).toNat).sum % 2 ^ 64 := by
   fun_induction sumOf e with
@@ -74,7 +74,7 @@ theorem sumOf_eval [Labels] (env : Env) (e : Sym) :
 address at `80`. -/
 def digS : SState :=
   ((Sym.init (frameSizes ++ [20, 24, 20]) [(.rsp, .ptr 0 0)] [] []
-    (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0),
+    (Run.frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0),
       (.load 0 80 8, 5, 0)])).withKnownBytes 2 0 8 (.label "memcpy")).withKnownBytes 3 0 8
     (.label "memset")
 

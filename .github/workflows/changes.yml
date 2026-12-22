@@ -16,6 +16,11 @@ on:
         value: ${{ jobs.affected.outputs.sig_asm }}
       vm_asm:
         value: ${{ jobs.affected.outputs.vm_asm }}
+      prover_asm:
+        value: ${{ jobs.affected.outputs.prover_asm }}
+      # The libraries of `formal/Proofs/lean_prover_asm` that `prover_asm`'s job builds, or empty for all of them.
+      prover_asm_targets:
+        value: ${{ jobs.affected.outputs.prover_asm_targets }}
       rust:
         value: ${{ jobs.affected.outputs.rust }}
       bench:
@@ -35,6 +40,8 @@ jobs:
       lean_vm: ${{ steps.affected.outputs.lean_vm }}
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
       vm_asm: ${{ steps.affected.outputs.vm_asm }}
+      prover_asm: ${{ steps.affected.outputs.prover_asm }}
+      prover_asm_targets: ${{ steps.affected.outputs.prover_asm_targets }}
       rust: ${{ steps.affected.outputs.rust }}
       bench: ${{ steps.affected.outputs.bench }}
     steps:

@@ -16,19 +16,19 @@ namespace NativeRustcX64
 public section
 
 /-- The GOT bytes in the representation used by symbolic memory. -/
-theorem GotAt.byte [Labels] {m : MachineData} {n : Nat}
+theorem GotAt.byte [Kraken.Labels] {m : MachineData} {n : Nat}
     {areas : List (BitVec 64 × Nat)} {symbols : List Label} (h : GotAt m n areas symbols)
     {l : Label} (hl : l ∈ symbols) {i : Nat} (hi : i < 8) :
     m.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (Sym.byteOf (Labels.label l).toBitVec i) := by
+      some (Sym.byteOf (Kraken.Labels.label! l).toBitVec i) := by
   have hb := (h.1 l hl).1 i (by simpa only [Int.toBytes_length] using hi)
-  have hv := Sym.toBytes_setWidth (Labels.label l).toBitVec 8 i hi
+  have hv := Sym.toBytes_setWidth (Kraken.Labels.label! l).toBitVec 8 i hi
   simp only [BitVec.setWidth_eq] at hv
   rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi)] at hv
   exact hb.trans hv
 
 /-- Every byte of a GOT slot is ordinary mapped memory. -/
-theorem GotAt.mapped [Labels] {m : MachineData} {n : Nat}
+theorem GotAt.mapped [Kraken.Labels] {m : MachineData} {n : Nat}
     {areas : List (BitVec 64 × Nat)} {symbols : List Label} (h : GotAt m n areas symbols)
     {l : Label} (hl : l ∈ symbols) : Mapped m.dmem (gotAddr l) 8 := by
   intro i hi
@@ -44,7 +44,7 @@ theorem Apart.not_inRange {a b : BitVec 64} {n k i : Nat}
   omega
 
 /-- A callee that writes only the protected stack and areas cannot change any GOT byte. -/
-theorem GotAt.unchanged [Labels] {m m' : MachineData} {n : Nat}
+theorem GotAt.unchanged [Kraken.Labels] {m m' : MachineData} {n : Nat}
     {areas : List (BitVec 64 × Nat)} {symbols : List Label}
     (h : GotAt m n areas symbols) (hstack : StackOk m n)
     (hareas : ∀ a ∈ areas, NoWrap a.1 a.2)

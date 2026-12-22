@@ -21,7 +21,7 @@ abbrev pointWords (second : Bool) (ch : EW) : List (Nat × UInt64) := if second 
 
 end
 
-private theorem load_frame [Labels] (m : MachineData) (b p : BitVec 64) (o : Nat) :
+private theorem load_frame [Kraken.Labels] (m : MachineData) (b p : BitVec 64) (o : Nat) :
     (Sym.load 0 o 8).eval (Env.ofMachine m [(b, 896), (p, 32)]) =
       (NativeRustcVm.wordOf m.dmem (b + BitVec.ofNat 64 o)).toBitVec := by
   show Env.load _ 0 o 8 = _
@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW}
 /-- The selected digest pair is interpolated at the sampled element. The point and challenge
 survive the call, and the next block sees the interpolant at frame offset 776. -/
 theorem interpolate (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub cs m0)
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (second : Bool) {m : MachineData} (hi : Body a s L cur m0 m)
     (hch : NativeRustcVm.EWAt m.dmem (base m0 896 + 8#64) s.sponge.squeeze.1)

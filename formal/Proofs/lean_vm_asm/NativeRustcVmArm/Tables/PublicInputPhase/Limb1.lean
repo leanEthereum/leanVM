@@ -21,7 +21,7 @@ private abbrev valOf (pub : Vector UInt64 4) (ch : EW) (limb : Option Bool) : EW
   | some second => limbValue pub ch (limbIndex second)
   | none => 0
 
-private abbrev valAddr [Labels] (m0 : MachineData) (limb : Option Bool) : BitVec 64 := match limb with
+private abbrev valAddr [Kraken.Labels] (m0 : MachineData) (limb : Option Bool) : BitVec 64 := match limb with
   | some _ => base m0 896 + 776#64
   | none => rodataAddr .zero
 
@@ -51,7 +51,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW}
   {pub : Vector UInt64 4} {cs cur : Array ColumnClaimW} {m0 : MachineData}
 
 private theorem push_here (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub cs m0)
-    (hpush : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
+    (hpush : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     (limb : Option Bool) {m : MachineData} (hi : Body a s L cur m0 m)
     (hv : NativeRustcVm.EWAt m.dmem (valAddr m0 limb) (valOf pub s.sponge.squeeze.1 limb))
     (hch : NativeRustcVm.EWAt m.dmem (base m0 896 + 8#64) s.sponge.squeeze.1)
@@ -141,7 +141,7 @@ private theorem push_here (hp : Placed code k) (hpre : PublicInputPhasePre a s L
       (NativeRustcVm.inRange_add (by omega) (by omega))
 
 private theorem push_limb (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub cs m0)
-    (hpush : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
+    (hpush : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     (second : Bool) (hc : cur.size = cs.size + limbIndex second) {m : MachineData}
     (hi : Body a s L cur m0 m)
     (hv : NativeRustcVm.EWAt m.dmem (base m0 896 + 776#64) (limbValue pub s.sponge.squeeze.1 (limbIndex second)))
@@ -194,9 +194,9 @@ private theorem push_limb (hp : Placed code k) (hpre : PublicInputPhasePre a s L
 
 /-- The two interpolants and the zero are appended in column order. -/
 public theorem append_claims (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub cs m0)
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
-    (hpush : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
+    (hpush : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     {m : MachineData} (hi : Body a s L cs m0 m)
     (hch : NativeRustcVm.EWAt m.dmem (base m0 896 + 8#64) s.sponge.squeeze.1)
     (hpt : Bus.FrameWords m.dmem (base m0 896) ptTail) :

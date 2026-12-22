@@ -142,9 +142,9 @@ termination_by SL.framework.size - j
 theorem front (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec) :
     Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
       St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
-      ⟨m0, Labels.label entryLabel⟩ := by
+      ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   have hknown : Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
-      St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m0, Labels.label entryLabel⟩ := by
+      St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
     refine Eventually.bind (entry hp h) fun ⟨d, pc⟩ ⟨hbranch, hs⟩ ↦ ?_
     rcases hbranch with ⟨hpc, hi⟩ | ⟨hpc, hi⟩
     · simp only at hpc hs; subst pc

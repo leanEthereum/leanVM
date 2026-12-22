@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.FirstClaim NativeRust
 
 /-- The GOT slot supplying the indirect callee. -/
 def gotS (l : Label) : SState :=
-  (init [1336, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes 1 0 8 (.label l)
+  (init [1336, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes 1 0 8 (.label l)
 
 def copyRetS : SState := init [1336, 16] [(.rsp, .ptr 0 8), (.r12, .label "memcpy")] [] [] argAliases
 

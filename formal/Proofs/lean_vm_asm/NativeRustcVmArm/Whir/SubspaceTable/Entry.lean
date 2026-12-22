@@ -117,7 +117,7 @@ theorem words (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subspaceT
   exact hloop
 
 /-- Initialize the layer in the specialized domain supplied by the verifier. -/
-theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem entry (hp : Placed code k) (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     Eventually (step1 Host.exe)
       (fun s ↦ Init m0 (muOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset))
@@ -248,7 +248,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
   · -- `b4`: the unrolled loop
     simp only [show ¬8 * muOf m0 - 8 < 24 by omega, decide_false, Bool.not_false,
       ↓reduceIte] at hpc5
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b4Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b4Offset) NativeRustcVmArm.Vm.SubspaceTable.label_3_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b4Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b4Offset) NativeRustcVmArm.Vm.SubspaceTable.label_3_at
     have hk6 : b4.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine exec_at hk6 run_b4 (Env.wf_nil _) (hpc5.trans hl) (match_nil _) fun s6 hm7 hpc6 ↦ ?_
     have hb4 := after_eq run_b4 ▸ b4_keeps
@@ -361,7 +361,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
       show s7.data.regs.X8.toBitVec.toNat = n4Of m0 from hD.x8] at hpc8
     by_cases heq : muOf m0 = n4Of m0
     · simp only [heq, decide_true, ↓reduceIte] at hpc8
-      have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b9Offset) NativeRustcVmArm.Vm.SubspaceTable.label_8_at
+      have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b9Offset) NativeRustcVmArm.Vm.SubspaceTable.label_8_at
       exact .done _ ⟨heq ▸ hI8, hpc8.trans hl⟩
     · simp only [heq, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc8
       have := n4Of_le m0
@@ -392,7 +392,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
         by rw [show s6.data.regs.X21 = s5.data.regs.X21 from r6 .X21 (by simp)]; exact hI5.x21,
         by rw [show s6.data.regs.X24 = s5.data.regs.X24 from r6 .X24 (by simp)]; exact hI5.x24,
         hmu⟩
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b7Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b7Offset) NativeRustcVmArm.Vm.SubspaceTable.label_6_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b7Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b7Offset) NativeRustcVmArm.Vm.SubspaceTable.label_6_at
     have hpc6' : s6.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b7Offset) := hpc6.trans hl
     obtain ⟨d6, pc6⟩ := s6
     simp only at hpc6'

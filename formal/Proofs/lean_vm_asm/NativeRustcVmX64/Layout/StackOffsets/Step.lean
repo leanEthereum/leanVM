@@ -39,13 +39,13 @@ theorem sub4 (a b c e : Reg64) : ∀ r ∈ cs, r ∈ a :: b :: c :: e :: cs := f
   List.mem_cons_of_mem _ (sub3 b c e _ h)
 
 /-- A register a block keeps (`Keeps`). -/
-theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem kreg [Kraken.Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) : reg d' r = reg d r :=
   keeps_reg hm h hr
 
 /-- The registers `Regs` reads, kept by a block keeping the callee-saved registers. -/
-theorem Regs.keep [Labels] {m0 d d' : MachineData} {rs0 : List (BitVec 64 × Nat)}
+theorem Regs.keep [Kraken.Labels] {m0 d d' : MachineData} {rs0 : List (BitVec 64 × Nat)}
     {vs : Nat → BitVec 64} {ret : BitVec 64} {Sy : SState} (h : Regs m0 d)
     (hm : Match (Env.ofMachine d rs0 vs ret) Sy d') {rs : List Reg64} (hK : Keeps Sy rs = true)
     (hs : ∀ r ∈ cs, r ∈ rs) : Regs m0 d' :=

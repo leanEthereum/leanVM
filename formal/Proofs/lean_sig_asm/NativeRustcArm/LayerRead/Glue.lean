@@ -322,7 +322,7 @@ theorem leNat_wordBytes (x : UInt64) :
 
 /-! ## After a block -/
 
-variable [Labels] {env : Sym.Env} {S : Sym.SState} {m : MachineData}
+variable [Kraken.Labels] {env : Sym.Env} {S : Sym.SState} {m : MachineData}
 
 /-- A byte a block stored from a load: the environment's byte the load read. -/
 theorem Sym.Match.get?_load (hm : Sym.Match env S m) {r j : Nat} {b : BitVec 64} {sz : Nat}
@@ -336,21 +336,21 @@ theorem Sym.Match.get?_load (hm : Sym.Match env S m) {r j : Nat} {b : BitVec 64}
   simp only [Sym.eval]
   rw [Sym.byteOf_load hu hk]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem pairwise3 {α : Type} {R : α → α → Prop} {a b c : α} (hab : R a b) (hac : R a c)
     (hbc : R b c) : [a, b, c].Pairwise R := by
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
   exact ⟨⟨hab, hac⟩, hbc⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem pairwise4 {α : Type} {R : α → α → Prop} {a b c d : α} (hab : R a b) (hac : R a c)
     (had : R a d) (hbc : R b c) (hbd : R b d) (hcd : R c d) : [a, b, c, d].Pairwise R := by
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
   exact ⟨⟨hab, hac, had⟩, ⟨hbc, hbd⟩, hcd⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Apart.symm {a a' : BitVec 64} {n n' : Nat} (h : Apart a n a' n') : Apart a' n' a n :=
   Or.symm h
 
@@ -415,7 +415,7 @@ theorem Sym.Match.sameOutside_in (hm : Sym.Match env S m) (hwf : env.WF) {rs : L
     have hnw := hwf.noWrap w.r b sz hb
     exact ⟨w.r, hr, b, sz, hb, (Sym.inRange_iff hnw).mpr ⟨by omega, by omega⟩⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An address apart from every region is outside them. -/
 theorem Sym.Env.outside_of {p : BitVec 64}
     (h : Sym.AllOf (fun e : BitVec 64 × Nat => e.1.toNat + e.2 ≤ p.toNat ∨ p.toNat < e.1.toNat)
@@ -425,7 +425,7 @@ theorem Sym.Env.outside_of {p : BitVec 64}
   simp only at this
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An address apart from every region is outside them. -/
 theorem Sym.Env.outside_of_apart {p : BitVec 64}
     (h : Sym.AllOf (fun e : BitVec 64 × Nat => Apart e.1 e.2 p 1) env.regions) : env.Outside p := by
@@ -435,7 +435,7 @@ theorem Sym.Env.outside_of_apart {p : BitVec 64}
   simp only at this
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem allOf_map_range {α : Type} {P : α → Prop} {f : Nat → α} :
     ∀ {n : Nat}, (∀ j < n, P (f j)) → Sym.AllOf P ((List.range n).map f)
   | 0, _ => trivial

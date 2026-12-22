@@ -37,7 +37,7 @@ theorem SameOutside.mono {d d' : DataMem} {R R' : BitVec 64 → Prop} (h : SameO
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A frame byte outside `a .. a + n` is not in it. -/
 theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 2408) (ho : o < 2408)
@@ -176,7 +176,7 @@ theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a : Nat}
 
 /-! ## Postconditions -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `memset(a, c, n)`**: the `n` bytes `c`, the rest kept. -/
 theorem memset_out {m m' : MachineData} {a n : Nat} (h0 : RegIs m .rdi (r.off a))
     (h2 : (reg m .rdx).toNat = n) (h : MemsetPost m m') :
@@ -186,7 +186,7 @@ theorem memset_out {m m' : MachineData} {a n : Nat} (h0 : RegIs m .rdi (r.off a)
   rw [h2, show reg m .rdi = r.off a from h0] at h
   exact ⟨h.2.1, SameOutside.mono h.2.2.1 fun _ hp ↦ Or.inl hp, h.2.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `memcpy(a, b, n)`**: the `n` bytes from `b`, the rest kept. -/
 theorem memcpy_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .rdi (r.off a))
     (h1 : RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = n) (h : MemcpyPost m m') :
@@ -196,7 +196,7 @@ theorem memcpy_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .rdi (r.off 
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = r.off b from h1] at h
   exact ⟨h.2.1, SameOutside.mono h.2.2.1 fun _ hp ↦ Or.inl hp, h.2.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `Hasher::update(a, b, n)`**: the hasher has absorbed the `n` bytes from `b` too, the
 rest kept. -/
 theorem update_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .rdi (r.off a))
@@ -210,7 +210,7 @@ theorem update_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .rdi (r.off 
 
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `Hasher::finalize(o, a)`**: the 32 bytes at `o` the hasher's digest, the rest kept. -/
 theorem finalize_out {m m' : MachineData} {o a : Nat} (h0 : RegIs m .rdi (r.off o))
     (h1 : RegIs m .rsi (r.off a)) (h : FinalizePost m m') :
@@ -220,7 +220,7 @@ theorem finalize_out {m m' : MachineData} {o a : Nat} (h0 : RegIs m .rdi (r.off 
   rw [show reg m .rdi = r.off o from h0, show reg m .rsi = r.off a from h1] at h
   exact ⟨h.1, h.2.1, h.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `keccak256::hash(o, d, n)`**: the 32 bytes at `o` the digest, the rest kept. -/
 theorem hash_out {m m' : MachineData} {o d n : Nat} (h0 : RegIs m .rdi (r.off o))
     (h1 : RegIs m .rsi (r.off d)) (h2 : (reg m .rdx).toNat = n) (h : HashPost m m') :
@@ -230,7 +230,7 @@ theorem hash_out {m m' : MachineData} {o d n : Nat} (h0 : RegIs m .rdi (r.off o)
   rw [h2, show reg m .rdi = r.off o from h0, show reg m .rsi = r.off d from h1] at h
   exact ⟨h.1, h.2.1, h.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `keccak_f(a)`**: the 200 bytes at `a` permuted, the rest kept. -/
 theorem keccakF_out {m m' : MachineData} {a : Nat} (h0 : RegIs m .rdi (r.off a))
     (h : KeccakFPost m m') :

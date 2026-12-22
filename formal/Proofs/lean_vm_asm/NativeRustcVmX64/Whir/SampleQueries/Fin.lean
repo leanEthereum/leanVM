@@ -48,7 +48,7 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (htot : qs.length + r = count m) (hmodel : ModelAt m s0 j r s qs)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) :
     Eventually (step1 Host.exe) (fun d ↦
-      d.pc = (if j + 1 = count m then Labels.label label_14 else Labels.label label_4) ∧
+      d.pc = (if j + 1 = count m then Kraken.Labels.label! label_14 else Kraken.Labels.label! label_4) ∧
       Outer m a s0 (j + 1) (r - nOf m r) (sq s).2
         (qs ++ (chunk (depth m) (sq s).1 (nOf m r)).toList) d.data) st := by
   have hc := hh.ch
@@ -91,7 +91,7 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     rw [hd]
     simpa only [chunk_take_all] using hh.buf
   change d.pc = (if !((env m st.data).load 0 16 8 + 1#64 == (env m st.data).load 0 48 8) then
-    Labels.label label_4 else Host.addrOf (k + b12Offset + b12.length)) at hpc'
+    Kraken.Labels.label! label_4 else Host.addrOf (k + b12Offset + b12.length)) at hpc'
   rw [hjl, hfl, uinc] at hpc'
   have he := uinj (n := j + 1) (m := count m) (by omega) (by omega)
   by_cases hj' : j + 1 = count m
@@ -105,7 +105,7 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     obtain ⟨hbe, hde⟩ := noWrites h hb hwf' hm' (by decide) (by decide)
     have keep : ∀ t ∈ [Reg64.rbx, .r15, .rbp, .r12, .r13, .rax, .rcx, .r14], reg e.data t = reg d.data t :=
       fun t ht ↦ hm'.regs _ _ (kept_spec (by decide) ht)
-    have hpe' : e.pc = Labels.label label_14 := hpe
+    have hpe' : e.pc = Kraken.Labels.label! label_14 := hpe
     exact ⟨by simpa only [hj', ite_true] using hpe', ⟨hbe,
       ⟨(keep .rbx (by simp)).trans hh'.static.out, (keep .r15 (by simp)).trans hh'.static.dep,
         (keep .rbp (by simp)).trans hh'.static.regPer, (keep .r12 (by simp)).trans hh'.static.fuel,
@@ -123,9 +123,9 @@ theorem advanceEmpty (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
     (hh : EmptyChunk m a j r s qs st.data) (hj : j < count m) (hr : r ≠ 0) (hz : per m = 0)
     (htot : qs.length + r = count m) (hmodel : ModelAt m s0 j r s qs)
-    (hpc : st.pc = Labels.label label_10) :
+    (hpc : st.pc = Kraken.Labels.label! label_10) :
     Eventually (step1 Host.exe) (fun d ↦
-      d.pc = (if j + 1 = count m then Labels.label label_14 else Labels.label label_4) ∧
+      d.pc = (if j + 1 = count m then Kraken.Labels.label! label_14 else Kraken.Labels.label! label_4) ∧
       Outer m a s0 (j + 1) r (sq s).2 qs d.data) st := by
   have hc := hh.challenge
   have hwf : (env m st.data).WF := (context h).wf0 hc.body.fr.kept
@@ -153,9 +153,9 @@ theorem advanceEmpty (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     vrax, vrcx, (hm.regs _ (.reg .r14) (by decide)).trans hh.r14, by omega, htot,
     hd.symm ▸ hc.ts, hd.symm ▸ hh.buf, ?_⟩⟩
   · change d.pc = (if !((env m st.data).load 0 16 8 + 1#64 == reg st.data .r12) then
-      Labels.label label_4 else Host.addrOf (k + b15Offset + b15.length)) at hpc'
+      Kraken.Labels.label! label_4 else Host.addrOf (k + b15Offset + b15.length)) at hpc'
     have he := uinj (n := j + 1) (m := count m) (by omega) (by omega)
-    have hlabel : Labels.label label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
+    have hlabel : Kraken.Labels.label! label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
     rw [hjl, hh.r12, uinc, Nat.add_assoc, b15_next, ← hlabel] at hpc'
     by_cases hj' : j + 1 = count m
     · simpa only [hj', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, ite_true] using hpc'

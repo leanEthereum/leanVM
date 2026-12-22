@@ -33,7 +33,7 @@ private structure GlueCall (a : Region) (m : MachineData) (w : WhirStateW) (ood 
 private theorem glueEnter (hp : Placed code k) (c : PrefixInput a s level w m)
     {t : TState} {st : MachineState} (pc : st.pc = Host.addrOf (k + b17Offset))
     (h : Batched a m w ood v qs lam bt t st.data) {R : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Labels.label NativeRustcVmX64.Vm.GlueLevel.entryLabel →
+    (cont : ∀ st', st'.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.GlueLevel.entryLabel →
       retOf st'.data = Host.addrOf (k + b18Offset) → GlueCall a m w ood qs v lam bt t st'.data →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have ctx := c.tailCtx
@@ -104,7 +104,7 @@ private theorem glueEnter (hp : Placed code k) (c : PrefixInput a s level w m)
 
 /-- Commit exactly one staged glue record and return a successful verdict. -/
 theorem glueTail (hp : Placed code k) (c : PrefixInput a s level w m)
-    (hgl : ∀ w p qs, Spec (Labels.label NativeRustcVmX64.Vm.GlueLevel.entryLabel)
+    (hgl : ∀ w p qs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GlueLevel.entryLabel)
       (GlueLevelPre w p qs) (GlueLevelPost w p qs))
     {t : TState} {st : MachineState} (pc : st.pc = Host.addrOf (k + b17Offset))
     (h : Batched a m w ood v qs lam bt t st.data)
@@ -162,11 +162,11 @@ theorem glueTail (hp : Placed code k) (c : PrefixInput a s level w m)
 
 /-- Continue from the squeezed λ to the committed next level or an ordinary rejection. -/
 theorem finishNext (hp : Placed code k)
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s Q, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
-    (her : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel)
+    (her : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel)
       (EachRowNextPre a q rows) (EachRowNextPost rows))
-    (hgl : ∀ w p qs, Spec (Labels.label NativeRustcVmX64.Vm.GlueLevel.entryLabel)
+    (hgl : ∀ w p qs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GlueLevel.entryLabel)
       (GlueLevelPre w p qs) (GlueLevelPost w p qs))
     (hpre : NextLevelPre a s level w alphas m) {st : MachineState} {t : TState}
     (pc : st.pc = Host.addrOf (k + b12Offset))

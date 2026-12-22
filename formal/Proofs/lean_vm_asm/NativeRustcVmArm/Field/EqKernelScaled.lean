@@ -205,7 +205,7 @@ private theorem allLevels (hp : Placed code k) {m : MachineData} (hpre : EqKerne
   refine next_level hcheck9 hpre (by decide) (by omega) p b hk fun st p b hk ↦ ?_
   by_cases h : 9 = np m
   · exact hnext 9 h st (by simpa [h] using p) b.body b.size hk
-  · have p9 : st.pc = Host.addrOf (k + b11Offset) := (by simpa [h] using p : st.pc = Labels.label label_8).trans
+  · have p9 : st.pc = Host.addrOf (k + b11Offset) := (by simpa [h] using p : st.pc = Kraken.Labels.label! label_8).trans
       (hp.label label_8_at)
     have f9 : LaterFill 9 (Host.addrOf (k + b11Offset)) (Host.addrOf (k + b12Offset)) :=
       placedBlock hp b11_in_code (by decide) rfl rfl (by decide +kernel)
@@ -214,7 +214,7 @@ private theorem allLevels (hp : Placed code k) {m : MachineData} (hpre : EqKerne
       placedBlock hp b17_in_code (by decide) rfl rfl (by decide +kernel)
     refine next_level c10 hpre (by decide) (by omega) p (b rfl) hk fun st p b hk ↦ ?_
     by_cases h : 10 = np m
-    · exact hnext 10 h st ((by simpa [h] using p : st.pc = Labels.label label_7).trans
+    · exact hnext 10 h st ((by simpa [h] using p : st.pc = Kraken.Labels.label! label_7).trans
         (hp.label label_7_at)) b.body b.size hk
     · have p10 : st.pc = Host.addrOf (k + b18Offset) := by simpa [h] using p
       have f10 : LaterFill 10 (Host.addrOf (k + b18Offset)) (Host.addrOf (k + b19Offset)) :=
@@ -224,7 +224,7 @@ private theorem allLevels (hp : Placed code k) {m : MachineData} (hpre : EqKerne
         placedBlock hp b24_in_code (by decide) rfl rfl (by decide +kernel)
       refine next_level c11 hpre (by decide) (by omega) p (b rfl) hk fun st p b hk ↦ ?_
       by_cases h : 11 = np m
-      · exact hnext 11 h st ((by simpa [h] using p : st.pc = Labels.label label_7).trans
+      · exact hnext 11 h st ((by simpa [h] using p : st.pc = Kraken.Labels.label! label_7).trans
           (hp.label label_7_at)) b.body b.size hk
       · have p11 : st.pc = Host.addrOf (k + b25Offset) := by simpa [h] using p
         have f11 : LaterFill 11 (Host.addrOf (k + b25Offset)) (Host.addrOf (k + b26Offset)) :=
@@ -234,7 +234,7 @@ private theorem allLevels (hp : Placed code k) {m : MachineData} (hpre : EqKerne
           placedBlock hp b31_in_code (by decide) rfl rfl (by decide +kernel)
         refine next_level c12 hpre (by decide) (by omega) p (b rfl) hk fun st p b hk ↦ ?_
         by_cases h : 12 = np m
-        · exact hnext 12 h st ((by simpa [h] using p : st.pc = Labels.label label_7).trans
+        · exact hnext 12 h st ((by simpa [h] using p : st.pc = Kraken.Labels.label! label_7).trans
             (hp.label label_7_at)) b.body b.size hk
         · have p12 : st.pc = Host.addrOf (k + b32Offset) := by simpa [h] using p
           have f12 : LaterFill 12 (Host.addrOf (k + b32Offset)) (Host.addrOf (k + b33Offset)) :=
@@ -261,9 +261,9 @@ private theorem entryFacts :
 
 /-- The placed ARM leaf returns exactly the model's scaled equality kernel. -/
 theorem eqKernelScaled_spec (hp : Placed code k)
-    (hek : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hfill : FillSpec) (hmul : MulSpec) :
-    Spec (Labels.label entryLabel) EqKernelScaledPre EqKernelScaledPost := by
+    Spec (Kraken.Labels.label! entryLabel) EqKernelScaledPre EqKernelScaledPost := by
   intro m hpre
   have hn := nums hpre
   have hS : StackOk m 848 := hpre.1
@@ -273,7 +273,7 @@ theorem eqKernelScaled_spec (hp : Placed code k)
   have hnp := hn.np13
   have hfb := hn.fbv; have hsp := hn.sp
   have := m.regs.SP.toNat_lt
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   obtain ⟨wsl, wmem, sp0, r0⟩ := entryFacts
   have hex : exec b0 entS = some (after b0 entS, .call NativeRustcVmArm.Vm.EqKernel.entryLabel) := by decide +kernel
   obtain ⟨hwf, hm⟩ := entry_match (S := 848) (F := 128) hS (by decide) (by decide)
@@ -365,7 +365,7 @@ theorem eqKernelScaled_spec (hp : Placed code k)
   simp only [PcOk, hcond, decide_eq_true_eq] at p4
   by_cases hl : np m < 9
   · have hpn : plain m = np m := Nat.min_eq_left (by omega)
-    exact epi hp hpre ((by simpa only [hl, ite_true] using p4 : s4.pc = Labels.label label_28).trans
+    exact epi hp hpre ((by simpa only [hl, ite_true] using p4 : s4.pc = Kraken.Labels.label! label_28).trans
       (hp.label label_28_at)) hb4 h04 hs (by rw [← hpn, hd4, hd3]; exact hk2)
   · have hpn : plain m = 8 := Nat.min_eq_right (by omega)
     have r4 (r : XReg) (hr : r ∈ calleeRegs) (hne : r ≠ .X19) (v : Sym) (hv : (r,v) ∈ entryRegs) :=

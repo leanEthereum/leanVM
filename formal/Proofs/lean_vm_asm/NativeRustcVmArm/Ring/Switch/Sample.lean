@@ -37,13 +37,13 @@ theorem arr_of_sample {d : Mem 64} {b : BitVec 64} {xs : Array EW}
 variable [Host] {k : Nat} {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 private theorem sample_call (h : RingSwitchPre a s m0) {st : MachineState} {next : Int64}
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s)) {s1 : TState} (hG : G1 a s1 m0 st.data)
     {o : Nat} (ho : o < 464) (hle : o + 192 ≤ 464)
     (hslots : ∀ p ∈ slots, p.1 + 8 ≤ 464 ∧ (p.1 + 8 ≤ o ∨ o + 192 ≤ p.1))
     (h0 : st.data.regs.X0 = m0.regs.X0) (h1 : st.data.regs.X1.toBitVec = off (fb m0) o)
     (h2 : st.data.regs.X2.toNat = 8)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ m xs s2, (sampleChallenges 8).run s1 = some (xs, s2) → xs.size = 8 →
       G1 a s2 m0 m → NativeRustcVm.EWsAt m.dmem (off (fb m0) o) xs.toList →
@@ -81,7 +81,7 @@ private theorem sample_call (h : RingSwitchPre a s m0) {st : MachineState} {next
 
 /-- The challenges `f` and `g`, sampled in order. -/
 theorem stepSample (hp : Placed code k) (h : RingSwitchPre a s m0)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s)) {m : MachineData} (hG : G1 a s m0 m)
     {R : MachineState → Prop}
     (cont : ∀ m' f g s1 s2, (sampleChallenges 8).run s = some (f, s1) →

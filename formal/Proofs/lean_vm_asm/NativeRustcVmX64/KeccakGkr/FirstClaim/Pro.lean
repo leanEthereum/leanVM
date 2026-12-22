@@ -198,7 +198,7 @@ theorem initialize_weights (hp : Placed code k) (hpre : FirstClaimPre inst segme
     fun st' hm hc' ↦ ?_
   obtain ⟨hmid, hmem, hax, hdx⟩ := ok_b2
   have he : st'.data.dmem = st.data.dmem := hm.dmem_eq hwf hmem
-  exact .done _ ⟨(show st'.pc = Labels.label label_16 from hc').trans (label_of_infix hp b5_in_code rfl),
+  exact .done _ ⟨(show st'.pc = Kraken.Labels.label! label_16 from hc').trans (label_of_infix hp b5_in_code rfl),
     hb.of_mem (Frame.of_block hb.frame hwf hm hmid slots_le') he, he ▸ ha,
     (fun i hi ↦ by
       rw [he]

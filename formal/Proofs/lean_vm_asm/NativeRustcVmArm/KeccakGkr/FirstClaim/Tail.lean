@@ -33,7 +33,7 @@ private theorem extract_from (xs : Array EW) (n : Nat) :
 
 variable {inst segment output : Array EW} {m0 st st' : MachineData}
 
-private theorem keep_mu [Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
+private theorem keep_mu [Kraken.Labels] (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     (hmu : BufEWAt st.dmem (fbA m0 + BitVec.ofNat 64 104) 16 (eqKernel (inst.extract 0 4)).toList)
     {n : Nat} (hn : n < 2 ^ 63) {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (fbA m0 + BitVec.ofNat 64 496) 728 p ∨ InRange (stackBelow st n) n p) :
@@ -46,7 +46,7 @@ variable [Host] {k : Nat}
 
 /-- Save the instance buffer length, then zero the point buffer. -/
 private theorem init_buffers (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b24Offset)) (h : MDone m0 inst output s.data) :
     Eventually (step1 Host.exe) (fun s' => s'.pc = Host.addrOf (k + b25Offset) ∧
       ClaimCtx m0 output s'.data ∧ s'.data.regs.X24.toNat = inst.size - 4 ∧
@@ -96,9 +96,9 @@ private theorem init_buffers (hp : Placed code k) (hpre : FirstClaimPre inst seg
 
 /-- Append the instance suffix followed by the single segment coordinate. -/
 public theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel)
       (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b24Offset)) (h : MDone m0 inst output s.data) :
     Eventually (step1 Host.exe)
       (fun s' => s'.pc = Host.addrOf (k + b29Offset) ∧ PDone m0 inst segment output s'.data) s := by

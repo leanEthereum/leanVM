@@ -76,12 +76,12 @@ theorem bv_of_toNat {x : UInt64} {n : Nat} (h : x.toNat = n) : x.toBitVec = BitV
 /-- The point's length as `b18` reads it: below `64`, itself. -/
 abbrev lenS : Sym := .ite (.cmp .ult .W64 (.load 0 3456 8) (.lit 64)) (.load 0 3456 8) (.lit 0)
 
-theorem ite_len [Labels] {env : Env} {n : Nat} (hl : env.load 0 3456 8 = BitVec.ofNat 64 n)
+theorem ite_len [Kraken.Labels] {env : Env} {n : Nat} (hl : env.load 0 3456 8 = BitVec.ofNat 64 n)
     (hn : n < 64) : lenS.eval env = BitVec.ofNat 64 n := by
   simp only [Sym.eval, SBool.eval, hl, ult_ofNat (a := n) (b := 64) (by omega) (by decide),
     decide_eq_true hn, ↓reduceIte]
 
-theorem ite_min [Labels] {env : Env} {x : XReg} {L : Sym} {a n : Nat}
+theorem ite_min [Kraken.Labels] {env : Env} {x : XReg} {L : Sym} {a n : Nat}
     (hx : env.regs x = BitVec.ofNat 64 a) (hL : L.eval env = BitVec.ofNat 64 n) (ha : a < 2 ^ 64)
     (hn : n < 2 ^ 64) :
     (Sym.ite (.cmp .ult .W64 (.reg x) L) (.reg x) L).eval env = BitVec.ofNat 64 (min a n) := by
@@ -98,10 +98,10 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- **`read_scalar(out, t)`** from the frame, the output at `5048`. -/
 theorem rs_call (h : VerifyBusBalancePre a s0 L m0)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0.toBitVec = loc m0 5048) (x1 : st.data.regs.X1 = m0.regs.X0)
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
     (cont : ∀ m2, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m2 →
@@ -138,11 +138,11 @@ theorem rs_call (h : VerifyBusBalancePre a s0 L m0)
 
 /-- Push one claim, directly reading its EW coefficient from a frame slot. -/
 theorem pc_call (h : VerifyBusBalancePre a s0 L m0)
-    (hpcl : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel)
+    (hpcl : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel)
       (PushClaimPre cs) (PushClaimPost cs))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel ∧ retOf st.data = next)
     {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem m0.regs.X3.toBitVec cs)
     (hcs : cs.size < claimCap) {pt : Array EW}
     (hpt : NativeRustcVm.EWsAt st.data.dmem (loc m0 3464) pt.toList) (hpsz : pt.size ≤ 63)
@@ -264,7 +264,7 @@ theorem Pushing.of_call (h : VerifyBusBalancePre a s0 L m0)
 
 omit [Host] in
 /-- The return value of each proved push is one; both compiled success tests fall through. -/
-theorem claims_ok_test [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat))
+theorem claims_ok_test [Kraken.Labels] (m : MachineData) (rs : List (BitVec 64 × Nat))
     (h : m.regs.X0 = 1) :
     ((SBool.cmp .eq .W32 (.reg .X0) (.lit 0)).eval (Env.ofMachine m rs) = false) ∧
     ((SBool.bit .W32 (.reg .X0) 0).not.eval (Env.ofMachine m rs) = false) := by

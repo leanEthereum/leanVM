@@ -19,7 +19,7 @@ variable [Host]
 
 /-- **`wots_leaf` meets its contract.** -/
 theorem wots_leaf_spec {k : Nat} (hp : Placed code k) (hc : Callees) :
-    Spec (Labels.label entryLabel) WotsLeafPre WotsLeafPost :=
+    Spec (Kraken.Labels.label! entryLabel) WotsLeafPre WotsLeafPost :=
   wots_leaf_spec_of_step step_spec hp hc
 
 end

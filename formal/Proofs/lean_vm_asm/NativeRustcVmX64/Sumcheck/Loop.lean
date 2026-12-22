@@ -47,7 +47,7 @@ def High (m0 : MachineData) (F lo : Nat) (q : BitVec 64) : Prop :=
 
 /-- A sumcheck's geometry: its precondition (`SumcheckOk`, `N` bytes of stack), a frame of
 `F` bytes above its callees' stacks, its slots between `lo` and `F`. -/
-structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData) (t out addr : BitVec 64)
+structure Geo [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : MachineData) (t out addr : BitVec 64)
     (count n N F : Nat) (slots : Slots) (lo : Nat) : Prop where
   ok : SumcheckOk a s m0 t out addr count n N
   le : F + sumcheckCallStack ≤ N
@@ -57,7 +57,7 @@ structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (x : EW) (m0 : Ma
 
 /-- **The loop's frame**, RSP at offset `o`: the memory changed only in the stack, the `TState`
 and the slots. -/
-structure SF [Labels] (m0 : MachineData) (t sl : BitVec 64) (n N F : Nat) (slots : Slots) (o : Nat)
+structure SF [Kraken.Labels] (m0 : MachineData) (t sl : BitVec 64) (n N F : Nat) (slots : Slots) (o : Nat)
     (d : MachineData) : Prop where
   frame : Frame m0 F slots o d
   same : NativeRustcVm.SameOutside m0.dmem d.dmem (LChg m0 N t sl n)
@@ -144,7 +144,7 @@ theorem sumcheckOut_some {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region}
   ⟨ho, fun xs' c' s'' h ↦ by cases h; exact hxs, fun x s'' h ↦ by cases h; exact hts⟩
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 d d' : MachineData} {t out sl : BitVec 64}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 d d' : MachineData} {t out sl : BitVec 64}
   {count n N F : Nat} {slots : Slots} {lo o : Nat}
 
 namespace Geo

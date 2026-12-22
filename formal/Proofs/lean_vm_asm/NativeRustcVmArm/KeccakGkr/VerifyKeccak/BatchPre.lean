@@ -54,7 +54,7 @@ theorem frame_in (hs : StackOk m0 verifyKeccakStack) {q : BitVec 64}
   exact (Sym.inRange_iff (base_noWrap hn)).mpr (by rw [base_toNat hn]; omega)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- An operation on frame locals does not change the transcript or its proof bytes. -/
 theorem frame_keeps_t (hpre : VerifyKeccakPre a s inst values m0) {d d' : Mem 64} {t : TState}
@@ -128,13 +128,13 @@ variable [Host] {k : Nat}
 
 /-- Execute one of the transcript sampling calls into a local buffer. -/
 theorem sampleLocal (hpre : VerifyKeccakPre a s inst values m0)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s)) {st : MachineState} {next : Int64}
     (hb : Body m0 st.data) (hr : BatchRegs m0 st.data) {t : TState} (ht : TStateAt st.data.dmem (tA m0) a t)
     {o n : Nat} (hle : o + 24 * n ≤ 3712)
     (e0 : st.data.regs.X0.toBitVec = tA m0) (e1 : st.data.regs.X1.toBitVec = loc m0 o)
     (e2 : st.data.regs.X2.toNat = n)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop}
     (cont : ∀ m xs t', Body m0 m → BatchRegs m0 m → (sampleChallenges n).run t = some (xs, t') →
       xs.size = n → EWsAt m.dmem (loc m0 o) xs.toList → TStateAt m.dmem (tA m0) a t' →
@@ -167,8 +167,8 @@ theorem sampleLocal (hpre : VerifyKeccakPre a s inst values m0)
 
 /-- Enter the frame, initialize the word point, then sample it. -/
 theorem sampleWords (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s)) {R : MachineState → Prop}
     (cont : ∀ m xs sj, Body m0 m → BatchRegs m0 m →
       (sampleChallenges 7).run s = some (xs, sj) → xs.size = 7 →
@@ -214,7 +214,7 @@ theorem sampleWords (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
   have e0 : st1.data.regs.X0.toBitVec = loc m0 8 := hm1.regs .X0 (.ptr 0 8) rfl
   have e2 : st1.data.regs.X2.toNat = 168 :=
     congrArg UInt64.toNat (UInt64.toBitVec_inj.mp (hm1.regs .X2 (.lit 168) rfl))
-  have hpc' : st1.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧
+  have hpc' : st1.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b2Offset) := by
     simpa only [PcOk, Nat.add_assoc, b1_next] using hpc1
   refine hf.leafIn hn (N' := 0) (lo := 8) (n := 168) frame_le (by decide) keep_cs (by decide)

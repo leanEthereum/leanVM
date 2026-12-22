@@ -35,21 +35,21 @@ public section
 
 variable {k : Nat} {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v : Vals}
 
-theorem In.claimIn [Labels] (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) :
+theorem In.claimIn [Kraken.Labels] (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) :
     WhirIn m0 (cA ba i) 904 basisWEvalStack := by
   have hle := h.claims.len_le
   unfold claimCap at hle
   exact WhirIn.sub h.claimsIn (by unfold claimsBytes columnClaimBytes columnClaimValueOff pointCap claimCap; omega)
 
-theorem In.claimAt [Labels] (h : In m0 ba b v) {o : Nat} {d : MachineData} (hf : Fb m0 o d) {i : Nat}
+theorem In.claimAt [Kraken.Labels] (h : In m0 ba b v) {o : Nat} {d : MachineData} (hf : Fb m0 o d) {i : Nat}
     (hi : i < v.cs.size) : ColumnClaimAt d.dmem (cA ba i) v.cs[i] :=
   (h.claimsAt hf).claims i hi
 
-theorem In.placeIn [Labels] (h : In m0 ba b v) {c : Nat} (hc : c < columnCountW) :
+theorem In.placeIn [Kraken.Labels] (h : In m0 ba b v) {c : Nat} (hc : c < columnCountW) :
     WhirIn m0 (pA ba c) 24 basisWEvalStack :=
   WhirIn.sub h.layoutIn (by unfold layoutBytes placementBytes; omega)
 
-theorem In.placeAt [Labels] (h : In m0 ba b v) {o : Nat} {d : MachineData} (hf : Fb m0 o d) {c : Nat}
+theorem In.placeAt [Kraken.Labels] (h : In m0 ba b v) {o : Nat} {d : MachineData} (hf : Fb m0 o d) {c : Nat}
     (hc : c < columnCountW) : PlacementWAt d.dmem (pA ba c) (v.L.placements[c]'(by
       rw [(h.layoutAt hf).placements_size]; exact hc)) :=
   (h.layoutAt hf).placements c _
@@ -62,7 +62,7 @@ theorem getD_ge {L : LayoutW} {c : Nat} (hc : L.placements.size ≤ c) :
     (L.placements[c]?).getD none = none := by
   rw [Array.getElem?_eq_none hc]; rfl
 
-theorem col3_eval [Labels] {env : Env} {c : Nat} (hr : env.regs .rax = BitVec.ofNat 64 c) :
+theorem col3_eval [Kraken.Labels] {env : Env} {c : Nat} (hr : env.regs .rax = BitVec.ofNat 64 c) :
     col3.eval env = BitVec.ofNat 64 (3 * c) := by
   simp only [col3, Sym.eval, BinOp.apply, low_W64, ext_W64, hr]
   calc
@@ -76,7 +76,7 @@ theorem pA_eval (ba : BasisAddrs) (c : Nat) :
   change off (off ba.layout 128) (3 * c * 8) = _
   rw [off_off, pA]
   congr 1; omega
-private theorem place_eval [Labels] {env : Env} {c : Nat} (hs : env.regs .rsi = off ba.layout 128)
+private theorem place_eval [Kraken.Labels] {env : Env} {c : Nat} (hs : env.regs .rsi = off ba.layout 128)
     (hr : env.regs .rax = BitVec.ofNat 64 c) : placeSym.eval env = pA ba c := by
   change env.regs .rsi + col3.eval env * 8#64 = _
   rw [hs, col3_eval hr]
@@ -88,7 +88,7 @@ theorem Mid.skip {i : Nat} {d : MachineData} (hm : Mid m0 ba b v i i d)
   have hw : ws v (xpt m0) (i + 1) = ws v (xpt m0) i := by rw [ws_succ _ _ hm.ilt, hn]
   exact ⟨hm.outer, hw ▸ hm.acc, hm.ilt, hm.r12, hm.r14, hm.rsi, hm.rcx⟩
 
-private theorem Mid.nil [Labels] {i j : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
+private theorem Mid.nil [Kraken.Labels] {i j : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
     (h : Mid m0 ba b v i j d) (hf : Fb m0 24 d') (hwf : (envB m0 d rest 0).WF)
     (hm : Match (envB m0 d rest 0) S d') (hmem : S.mem = [])
     (hk : ∀ r ∈ [.r15, .r13, .rbp, .r12, .r14, .rsi, .rcx], reg d' r = reg d r) : Mid m0 ba b v i j d' :=

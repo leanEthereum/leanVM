@@ -34,7 +34,7 @@ theorem length_chainEnds (m0 : MachineData) : (chainEnds m0).length = 800 := by
   rw [this]
   simp
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The round constants are as at the entry. -/
 theorem rc_of_same {m0 m : MachineData} (hpre : WotsLeafPre m0) (hs : SameOutside m0.dmem m.dmem (ChgW m0)) :
@@ -73,7 +73,7 @@ variable [Host]
 /-- **`wots_leaf` meets its contract**, given the chains' and the leaf's regions. -/
 theorem wots_leaf_spec_of (hCh : ChainsSpec) (hLf : LeafSpec) {k : Nat}
     (hp : Placed code k) (hc : Callees) :
-    Spec (Labels.label entryLabel) WotsLeafPre WotsLeafPost := by
+    Spec (Kraken.Labels.label! entryLabel) WotsLeafPre WotsLeafPost := by
   intro m0 hpre
   rw [hp.label entry_at]
   obtain ⟨-, -, -, -, -, hhash⟩ := id hc

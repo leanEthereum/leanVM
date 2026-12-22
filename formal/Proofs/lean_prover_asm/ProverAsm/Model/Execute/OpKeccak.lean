@@ -7,7 +7,7 @@ public import ProverAsm.Model.Execute.Hints
 
 The `KECCAK` arm of the model's `runOp` (`ProverAsm.Model.Execute.Model`) simulates the
 statement's (`Exec.runOp`, `formal/Spec/Prover/Execute.lean`) under `StRelG` and `OpRel`
-(`runOp_keccak`):
+(`runOp_keccakE`, failing alike; `runOp_keccak` forgets the faults):
 
 * the cells: the model's `cellAt` is the statement's, its fault `outOfMemory` (`cellAt_eq`); the
   seventeen read cells `cellAt (cellAt fp o) s` are `cellAt fp (o + s)` (`cellAt_cellAt`), the
@@ -97,6 +97,18 @@ theorem keccakReads_bad {rm : Mem T} (h : Mem.Bad rm) {cs : List Nat} {x}
   unfold Mem.Bad at *
   rw [hl, Ne, Array.append_eq_empty_iff]
   exact fun h' ↦ h h'.1
+
+/-- `keccakReads` fails only on a word whose top limb is not zero. -/
+theorem keccakReads_error : ∀ {rm : Mem T} {cs : List Nat} {e : Fault},
+    keccakReads rm cs = .error e → e = .keccakInput
+  | _, [], _, h => by cases h
+  | rm, c :: cs, e, h => by
+    simp only [keccakReads, bind, Except.bind] at h
+    split_ifs at h
+    · cases h; rfl
+    · split at h
+      · cases h; exact keccakReads_error (by assumption)
+      · cases h
 
 /-- `keccakReads` against the statement's reads of the same cells: where those succeed, the model
 fails if a word's top limb is not zero, else reads their two low limbs, related to the statement's
@@ -237,15 +249,15 @@ private theorem ensure_of_put {sm sm' : Exec.Mem} {c : Nat} {v : E} (h : sm.put 
 /-- `putCounted`, its count dropped, is the statement's `put`. -/
 theorem putCounted_mem_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
     (a : Nat) (v : E) :
-    Sim (fun _ ↦ False) (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g)
+    SimE' (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g)
       (do let (_, m) ← rm.putCounted a v; pure m) (sm.put a v) := by
-  have hp := H.put (c := a) (v := v) h
-  unfold Sim at hp ⊢
+  have hp := put_simE H (c := a) (v := v) h
+  unfold SimE' SimE SimG at hp ⊢
   simp only [Mem.putCounted, bind, Except.bind]
   rcases hs : sm.put a v with e | sm'
   · rw [hs] at hp
-    rcases hp with ⟨e, he⟩ | ⟨_, _, hf⟩
-    · exact .inl ⟨e, by rw [he]⟩
+    rcases hp with ⟨e, he, hm⟩ | ⟨_, _, _, hf⟩
+    · exact .inl ⟨e, by rw [he], hm⟩
     · exact hf.elim
   · rw [hs] at hp
     obtain ⟨rm', he, hrel, hg⟩ := hp
@@ -257,24 +269,24 @@ theorem putCounted_mem_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} (h : Me
 theorem foldlM_sim {α : Type} {G : Mem T → α → Except Fault (Mem T)}
     {F : Exec.Mem → α → Except Exec.Fault Exec.Mem}
     (hs : ∀ {rm sm} x, MemRel rm sm →
-      Sim (fun _ ↦ False) (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g) (G rm x) (F sm x)) :
+      SimE' (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g) (G rm x) (F sm x)) :
     ∀ (l : List α) {rm : Mem T} {sm : Exec.Mem}, MemRel rm sm →
-      Sim (fun _ ↦ False) (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g) (l.foldlM G rm)
+      SimE' (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g) (l.foldlM G rm)
         (l.foldlM F sm)
   | [], rm, sm, h => ⟨rm, rfl, h, rfl⟩
   | x :: l, rm, sm, h => by
     have hx := hs x h
-    unfold Sim at hx ⊢
+    unfold SimE' SimE SimG at hx ⊢
     simp only [List.foldlM_cons, bind, Except.bind]
     rcases hF : F sm x with e | sm'
     · rw [hF] at hx
-      rcases hx with ⟨e, he⟩ | ⟨_, _, hf⟩
-      · exact .inl ⟨e, by rw [he]⟩
+      rcases hx with ⟨e, he, hm⟩ | ⟨_, _, _, hf⟩
+      · exact .inl ⟨e, by rw [he], hm⟩
       · exact hf.elim
     · rw [hF] at hx
       obtain ⟨rm', he, hrel, hg⟩ := hx
       have hl := foldlM_sim hs l hrel
-      unfold Sim at hl
+      unfold SimE' SimE SimG at hl
       rw [he]
       dsimp only
       split at hl
@@ -328,7 +340,7 @@ covered. -/
 theorem keccakWrite_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} {cells : List Nat}
     (h : MemRel rm (cells.foldl Exec.Mem.ensure sm)) (fp out : Nat) (flags : KeccakFlags)
     (output : KeccakState) :
-    Sim (fun _ ↦ False) (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g)
+    SimE' (fun rm' sm' ↦ MemRel rm' sm' ∧ rm'.g = rm.g)
       (keccakWrite rm (fp + out) flags output)
       (do
         let m ← match flags.place with
@@ -351,9 +363,9 @@ theorem keccakWrite_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} {cells : L
       (fun k ↦ cellsOfState output flags.outOdd ⟨k % 13, Nat.mod_lt _ (by decide)⟩) d m k)]
     refine foldlM_sim (fun {rm' sm'} j hrel ↦ ?_) _ h
     rw [cellAt_eq, ← cellAt_add]
-    show Sim _ _ (do let (_, m) ← rm'.putCounted (← _) _; pure m) _
-    cases Exec.cellAt (fp + out) j
-    · exact .inl ⟨_, rfl⟩
+    show SimE' _ (do let (_, m) ← rm'.putCounted (← _) _; pure m) _
+    cases hc : Exec.cellAt (fp + out) j
+    · rw [Exec.cellAt_error hc]; exact .inl ⟨_, rfl, .inr rfl⟩
     · exact putCounted_mem_sim H hrel _ _
   · have hw : flags.written = placedCells c := by
       simp only [KeccakFlagBits.written, hp]
@@ -361,10 +373,10 @@ theorem keccakWrite_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} {cells : L
       funext fun a ↦ (H.word h).trans (congrFun (peek_foldl_ensure sm cells) a)
     rw [hw, mapM_mapError _ (cellAt_eq (fp + out)), hpeek]
     simp only [← cellAt_add]
-    rcases (List.range (placedCells c)).mapM (Exec.cellAt (fp + out)) with e | outs
-    · exact .inl ⟨_, rfl⟩
+    rcases hc : (List.range (placedCells c)).mapM (Exec.cellAt (fp + out)) with e | outs
+    · rw [mapM_error (fun _ _ h ↦ Exec.cellAt_error h) hc]; exact .inl ⟨_, rfl, .inr rfl⟩
     · rw [mapError_ok, ok_bind, ok_bind, bind_pure_eq_map]
-      show Sim _ _ ((outs.zip (placeValue (outs.map _) output c)).foldlM _ rm) (Except.map _ _)
+      show SimE' _ ((outs.zip (placeValue (outs.map _) output c)).foldlM _ rm) (Except.map _ _)
       rw [zip_placeValue, List.foldlM_map, ← foldlM_foldl_ensure]
       · refine foldlM_sim (fun {rm' sm'} p hrel ↦ ?_) _ h
         obtain ⟨a, k⟩ := p
@@ -419,27 +431,27 @@ theorem keccakWrite_bad {rm rm' : Mem T} (h : Mem.Bad rm) {base : Nat} {flags : 
 /-! ## The arm -/
 
 /-- Bind past related results, the continuations possibly past an unwritten read. -/
-theorem sim_bind_bad {ε ε' α β γ δ : Type} {bad : γ → Prop} {R : α → β → Prop}
-    {S : γ → δ → Prop} {re : Except ε α} {se : Except ε' β} {f : α → Except ε γ}
-    {f' : β → Except ε' δ} (h : Sim' R re se) (hf : ∀ a b, R a b → Sim bad S (f a) (f' b)) :
-    Sim bad S (re >>= f) (se >>= f') := by
+theorem sim_bind_bad {α β γ δ : Type} {bad : γ → Prop} {R : α → β → Prop}
+    {S : γ → δ → Prop} {re : Except Fault α} {se : Except Exec.Fault β} {f : α → Except Fault γ}
+    {f' : β → Except Exec.Fault δ} (h : SimE' R re se) (hf : ∀ a b, R a b → SimE bad S (f a) (f' b)) :
+    SimE bad S (re >>= f) (se >>= f') := by
   cases se with
   | error e =>
-    obtain ⟨e, rfl⟩ | ⟨_, _, ⟨⟩⟩ := h
-    exact .inl ⟨e, rfl⟩
+    obtain ⟨e, rfl, hm⟩ | ⟨_, _, _, ⟨⟩⟩ := h
+    exact .inl ⟨e, rfl, hm⟩
   | ok b =>
     obtain ⟨a, rfl, hab⟩ := h
     exact hf a b hab
 
 /-- The cell checks agree, at cell `b + o`. -/
 private theorem cellAt_sim_eq (b o : Nat) :
-    Sim' (fun c c' ↦ c = b + o ∧ c' = b + o) (cellAt b o) (Exec.cellAt b o) := by
+    SimE' (fun c c' ↦ c = b + o ∧ c' = b + o) (cellAt b o) (Exec.cellAt b o) := by
   unfold cellAt runAt Exec.cellAt maxCells Exec.maxCells
   split_ifs
-  · exact sim_pure ⟨rfl, rfl⟩
+  · exact simG_pure ⟨rfl, rfl⟩
   · omega
   · omega
-  · exact sim_throw _ _
+  · exact simE_throw rfl
 
 /-- `keccakInput` on the words of a list of seventeen fails if one's top limb is not zero. -/
 private theorem keccakInput_getD_none (flags : KeccakFlags) {ws : List E} (hlen : ws.length = 17)
@@ -454,11 +466,11 @@ private theorem keccakInput_getD_none (flags : KeccakFlags) {ws : List E} (hlen 
 /-- **The `KECCAK` arm.** Under `StRelG`, the model's `KECCAK` simulates the statement's decoded
 one (`OpRel`): where the statement succeeds, the model does, related; where it fails, the model
 fails or has read an unwritten cell. -/
-theorem runOp_keccak [GPowTable T] [LawfulGPowTable T] (H : MemFacts T) {names : Array String}
+theorem runOp_keccakE [GPowTable T] [LawfulGPowTable T] (H : MemFacts T) {names : Array String}
     {C : Exec.Ctx} {plan : Plan} {ks : Array KeccakState} {m : Mem T} {r : Run} {s : Exec.St}
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     {op' : Exec.Op} (h : StRelG names C m r s) (hop : OpRel (.keccak mo tail b8 cap out x flags) op') :
-    Sim (fun y ↦ Mem.Bad y.1) (fun y s' ↦ StRelG names C y.1 y.2.1 s')
+    SimE (fun y ↦ Mem.Bad y.1) (fun y s' ↦ StRelG names C y.1 y.2.1 s')
       (runOp plan ks m r (.keccak mo tail b8 cap out x flags)) (Exec.runOp C s op') := by
   rcases hop with _ | _ | _ | _ | _ | ⟨_, _, _, _, _, _, _, ins, hins⟩
   have hfp : r.fp = s.fp := h.1.fp
@@ -474,8 +486,8 @@ theorem runOp_keccak [GPowTable T] [LawfulGPowTable T] (H : MemFacts T) {names :
   refine sim_bind_bad (R := fun c c' ↦ c = c' ∧ c'.length = 17) ?_ ?_
   · rw [hcells]
     rcases hc : ins.toList.mapM (Exec.cellAt s.fp) with e | cs
-    · exact .inl ⟨_, rfl⟩
-    · exact sim_pure ⟨rfl, (mapM_length hc).trans (by simp [hins])⟩
+    · rw [mapM_error (fun _ _ h ↦ Exec.cellAt_error h) hc]; exact .inl ⟨_, rfl, .inr rfl⟩
+    · exact simG_pure ⟨rfl, (mapM_length hc).trans (by simp [hins])⟩
   rintro cells _ ⟨rfl, hlen⟩
   have hinp := keccakInputOf_eq flags
   have hnone : ∀ ws : List E, ws.length = 17 → ¬(∀ w ∈ ws, w.c2 = 0) →
@@ -487,6 +499,10 @@ theorem runOp_keccak [GPowTable T] [LawfulGPowTable T] (H : MemFacts T) {names :
   revert hr
   rcases hw : cells.mapM s.mem.read with e | ws <;> dsimp only <;> intro hr
   · -- an unwritten read: the model fails or is past it
+    obtain ⟨c, rfl⟩ : ∃ c, e = .unwrittenRead c :=
+      ⟨_, mapM_error (P := fun e ↦ ∃ c, e = .unwrittenRead c)
+        (fun _ _ h ↦ ⟨_, Exec.Mem.read_error h⟩) hw |>.choose_spec⟩
+    refine simE_of_unwritten ?_
     rcases hr with ⟨e', he⟩ | ⟨⟨reads, rm'⟩, hy, hb⟩
     · rw [he]; exact .inl ⟨e', rfl⟩
     · rw [hy, ok_bind (reads, rm')]
@@ -507,23 +523,32 @@ theorem runOp_keccak [GPowTable T] [LawfulGPowTable T] (H : MemFacts T) {names :
     dsimp only
     rw [hinp ws hz]
     rcases inp' (fun c ↦ ws.getD c.val 0) with _ | input
-    · exact .inl ⟨_, rfl⟩
+    · exact .inl ⟨_, rfl, .inr rfl⟩
     dsimp only
     refine sim_bind_bad (R := fun c _ ↦ c = s.fp + out)
       (hfp ▸ (cellAt_sim_eq s.fp out).mono (fun _ h ↦ h) fun _ _ h ↦ h.1) ?_
     rintro base _ rfl
-    refine (sim_bind (R := fun m' s' ↦ StRelG names C m' r s') ?_ fun m' s' h' ↦ sim_pure
-      ⟨{ h'.1 with pc := congrArg (· + 1) h'.1.pc }, h'.2⟩).mono (fun _ h ↦ h.elim) fun _ _ h ↦ h
+    refine simG_bind' (R := fun m' s' ↦ StRelG names C m' r s') ?_ fun m' s' h' ↦ simG_pure
+      ⟨{ h'.1 with pc := congrArg (· + 1) h'.1.pc }, h'.2⟩
     unfold Exec.St.withMem
     dsimp only
     rw [← bind_pure (keccakWrite rm' (s.fp + out) flags (keccakF1600 input))]
-    exact sim_bind (keccakWrite_sim H hrel s.fp out flags _) fun m' sm' ⟨hm', hg'⟩ ↦
-      sim_pure ⟨{ h.1 with mem := hm' }, by rw [hg', hg]; exact h.2⟩
+    exact simG_bind' (keccakWrite_sim H hrel s.fp out flags _) fun m' sm' ⟨hm', hg'⟩ ↦
+      simG_pure ⟨{ h.1 with mem := hm' }, by rw [hg', hg]; exact h.2⟩
   · -- a top limb not zero: both fail
     rw [ite_eq_right hz] at hr
     obtain ⟨e', he⟩ := hr
     rw [he, hnone ws ((mapM_length hw).trans hlen) hz]
-    exact .inl ⟨e', rfl⟩
+    exact .inl ⟨e', rfl, by rw [keccakReads_error he]; exact .inr rfl⟩
+
+/-- **The `KECCAK` arm**, failing together. -/
+theorem runOp_keccak [GPowTable T] [LawfulGPowTable T] (H : MemFacts T) {names : Array String}
+    {C : Exec.Ctx} {plan : Plan} {ks : Array KeccakState} {m : Mem T} {r : Run} {s : Exec.St}
+    {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
+    {op' : Exec.Op} (h : StRelG names C m r s) (hop : OpRel (.keccak mo tail b8 cap out x flags) op') :
+    Sim (fun y ↦ Mem.Bad y.1) (fun y s' ↦ StRelG names C y.1 y.2.1 s')
+      (runOp plan ks m r (.keccak mo tail b8 cap out x flags)) (Exec.runOp C s op') :=
+  (runOp_keccakE H h hop).sim
 
 private theorem bind_eq_ok {ε α β : Type} {X : Except ε α} {f : α → Except ε β} {b : β}
     (h : (X >>= f) = .ok b) : ∃ a, X = .ok a ∧ f a = .ok b := by

@@ -88,7 +88,7 @@ theorem lanes_of_words {A : KeccakState}
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A frame-only block keeps the saved slots and all bytes outside the stack. -/
 theorem Body.frameStep (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)

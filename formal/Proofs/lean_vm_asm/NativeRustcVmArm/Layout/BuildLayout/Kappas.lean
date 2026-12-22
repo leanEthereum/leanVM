@@ -124,7 +124,7 @@ theorem ite9 (x : BitVec 64) {inst : Decidable (((!x.ult (BitVec.ofNat 64 9)) &&
 
 /-- **`b15` and `column_kappas`.** -/
 theorem kappas (hp : Placed code k)
-    (hck : Spec (Labels.label NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
+    (hck : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
     {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {lm lb : Nat} {rows : Array Nat}
     (hrs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b15Offset)) (hbd : Bd m0 st.data)

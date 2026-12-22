@@ -125,7 +125,7 @@ theorem frame_add (m0 : MachineData) :
   simp only [frame, stackBelow, keccakFStack]
   exact BitVec.sub_add_cancel _ _
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A word written**: where the newest write over the 8 bytes at `o` in region `r` is one
 write of `v` there, they are `v`'s word. -/

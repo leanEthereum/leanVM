@@ -236,7 +236,7 @@ theorem Live.move (h : Live m j qv d) (hf : Stable m d')
     (congrArg UInt64.toBitVec (hr .X20 rfl)).trans h.rem⟩
 
 /-- Preserve the environmental and loop registers across a block that writes nothing. -/
-theorem Live.block [Labels] (h : Live m j qv d) {env : Env} {S S' : SState}
+theorem Live.block [Kraken.Labels] (h : Live m j qv d) {env : Env} {S S' : SState}
     (hm : Match env S d) (hm' : Match env S' d') (hwf : env.WF) (hd : env.mem0 = d.dmem)
     (hk : keepsRegs S S' liveRegs = true) (hmem : S'.mem = []) : Live m j qv d' := by
   have he : freeRegs slots = [] := by decide +kernel

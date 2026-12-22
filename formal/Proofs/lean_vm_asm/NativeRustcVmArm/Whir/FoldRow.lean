@@ -132,11 +132,11 @@ private theorem exit (hp : Placed code k) (pre : FoldRowPre m) (h : Round m (rou
   have ho : s.data.regs.X19.toBitVec = out m := (hm.regs .X19 (.reg .X19) rfl).trans h.o
   simp only [PcOk] at pc
   sym_simp at pc
-  change s.pc = (if st.regs.X21.toBitVec == 0#64 then Labels.label label_10
+  change s.pc = (if st.regs.X21.toBitVec == 0#64 then Kraken.Labels.label! label_10
     else Host.addrOf (k + b9Offset + b9.length)) at pc
   rw [bv_beq_toNat, show st.regs.X21.toBitVec.toNat = _ from h.n] at pc
   by_cases hn : size m (rounds m) = 0
-  · have hb : s.pc = Labels.label label_10 := by simpa [hn] using pc
+  · have hb : s.pc = Kraken.Labels.label! label_10 := by simpa [hn] using pc
     exact atPC (hb.trans (hp.label label_10_at)) (zeroResult hp pre hf ho hn)
   · have hn' : k + b9Offset + b9.length = k + b10Offset := by rw [Nat.add_assoc]; rfl
     have hb : s.pc = Host.addrOf (k + b10Offset) := by simpa [hn, hn'] using pc
@@ -145,10 +145,10 @@ private theorem exit (hp : Placed code k) (pre : FoldRowPre m) (h : Round m (rou
 
 /-- `fold_row` returns the exact recurrence's value, touching only its stack, result and lanes. -/
 theorem foldRow_spec (hp : Placed code k)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (label NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost := by
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.FoldRow.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRow.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label NativeRustcVmArm.Vm.FoldRow.entry_at]
   exact toResult hp hpre hmul (fun _ h ↦ exit hp hpre h)
 

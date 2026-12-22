@@ -64,7 +64,7 @@ theorem blocks_bytes_length (l : List NativeRustcVm.Data.Block) :
     omega
 
 /-- A block's writes in the frame. -/
-theorem writeOk_frame [Labels] {env : Env} {outs : BitVec 64 → Prop} {S : SState}
+theorem writeOk_frame [Kraken.Labels] {env : Env} {outs : BitVec 64 → Prop} {S : SState}
     (h : (S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 7168)) = true) :
     ∀ w ∈ S.mem, WriteOk env 7168 [] outs w := fun w hw ↦ by
   have := List.all_eq_true.mp h w hw
@@ -72,7 +72,7 @@ theorem writeOk_frame [Labels] {env : Env} {outs : BitVec 64 → Prop} {S : SSta
   exact .inl ⟨this.1, this.2, by simp⟩
 
 /-- A register a block set to another plus a literal, the other the frame's byte `o`. -/
-theorem reg_add [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem reg_add [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     {x y : XReg} {c o : Nat} (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hx : S.reg x = some (.bin .add .W64 (.reg y) (.lit c)))
     (hy : (m.regs.getXReg y).toBitVec = loc m0 o) :
@@ -86,7 +86,7 @@ end
 /-! ## The layout, the `TState` -/
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- **The layout** (X1) in a state of the frame. -/
 theorem lay_at (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
@@ -138,10 +138,10 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 /-- **`bus_layout(out, fw, n, blocks, len, layout)`** from the frame, the output at `5048`: the
 side's layout, of the framework sizes `fw`. -/
 theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
-    (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
+    (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
     {side : Nat} {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     (hl1 : 1 ≤ (sideBlocks side).length) (hl2 : (sideBlocks side).length ≤ maxBlocks)
@@ -196,10 +196,10 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
 
 /-- **`memcpy(loc dst, loc src, n)`** within the frame, below the slots. -/
 theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
     {dst src n : Nat} (hd : dst + n ≤ 7072) (hs : src + n ≤ 7168)
     (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (x0 : st.data.regs.X0.toBitVec = loc m0 dst) (x1 : st.data.regs.X1.toBitVec = loc m0 src)
@@ -233,10 +233,10 @@ theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
 
 /-- Zeroing a caller-local slot keeps the frame's saved registers and outside bytes. -/
 theorem ms_call (h : VerifyBusBalancePre a s0 L m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
     {o n : Nat} (hon : o + n ≤ 7072)
     (x0 : st.data.regs.X0.toBitVec = loc m0 o) (x2 : st.data.regs.X2.toNat = n)
     (cont : ∀ m2, Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m2 →
@@ -263,7 +263,7 @@ end
 /-! ## After the layouts -/
 
 public section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The state before sampling: the three layouts and the live argument registers. -/
 structure AtSamples (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)

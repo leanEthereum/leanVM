@@ -43,7 +43,7 @@ abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 4352 529
 abbrev κ (m0 : MachineData) (c : Nat) : Nat := (natsOf m0 (reg m0 .rsi) columnCountW).getD c 0
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (m0 : MachineData) : Prop where
@@ -88,7 +88,7 @@ theorem kappasBytes_eq : kappasBytes = 1680 := rfl
 theorem placementsBytes_eq : placementsBytes = 5040 := rfl
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 theorem Facts.of_pre (h : PlacementsOfPre m0) : Facts m0 :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
@@ -188,7 +188,7 @@ theorem kap_same (hF : Facts m0) {oo : Nat} {d : MachineData} (hb : B m0 oo d) {
     have : (kk m0).toNat + kappasBytes ≤ 2 ^ 64 := hF.kr.2
     exact hb.same _ (hF.kk_out (inRange_off_self (by omega) (by rw [kappasBytes_eq] at this; omega)))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 210) :
     κ m0 c = (wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c))).toNat := by
   simp [natsOf, NativeRustcVm.wordsOf, columnCountW, hc]
@@ -266,11 +266,11 @@ theorem eq8 {x : BitVec 64} {b v : Nat} (hx : x.toNat = b) (hb : b < 256) :
     simp only [Width.bits] at this
     omega
 
-theorem ult_eval [Labels] (env : Env) (a b : Sym) :
+theorem ult_eval [Kraken.Labels] (env : Env) (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
 
-theorem eq_eval [Labels] (env : Env) (a b : Sym) :
+theorem eq_eval [Kraken.Labels] (env : Env) (a b : Sym) :
     (SBool.cmp .eq .W64 a b).eval env = decide ((a.eval env).toNat = (b.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]
   by_cases h : a.eval env = b.eval env
@@ -278,7 +278,7 @@ theorem eq_eval [Labels] (env : Env) (a b : Sym) :
   · simp only [beq_eq_false_iff_ne.mpr h]
     exact (decide_eq_false fun h' ↦ h (BitVec.eq_of_toNat_eq h')).symm
 
-theorem test_eval' [Labels] (env : Env) (a : Sym) :
+theorem test_eval' [Kraken.Labels] (env : Env) (a : Sym) :
     (SBool.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)).eval env = decide ((a.eval env).toNat = 0) := by
   rw [eq_eval]
   simp [Sym.eval, BinOp.apply]
@@ -312,7 +312,7 @@ theorem u64_of {v : BitVec 64} {t : Nat} (h : v.toNat = t) : UInt64.ofBitVec v =
   rw [UInt64.toNat_ofBitVec, UInt64.toNat_ofNat', h, Nat.mod_eq_of_lt (by omega)]
 
 /-- `p + 8 i`. -/
-theorem idx_eval [Labels] (env : Env) (p i : Reg64) :
+theorem idx_eval [Kraken.Labels] (env : Env) (p i : Reg64) :
     (idx p i).eval env = env.regs p + BitVec.ofNat 64 (8 * (env.regs i).toNat) := by
   simp only [idx, Sym.eval, BinOp.apply, low_W64, ext_W64]
   congr 1
@@ -341,13 +341,13 @@ theorem word_keep {m0 : MachineData} {d d' : Mem 64} {o : Nat} {v : UInt64}
     exact hs _ (hX i hi8)
 
 /-- A register a block keeps (`Keeps`). -/
-theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
+theorem kreg [Kraken.Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) : reg d' r = reg d r :=
   keeps_reg hm h hr
 
 /-- **A frame word a block does not write**: its writes in the frame, off the word. -/
-theorem Facts.word_block [Labels] {m0 : MachineData} (hF : Facts m0) {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem Facts.word_block [Kraken.Labels] {m0 : MachineData} (hF : Facts m0) {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {Sy : SState}
     (hwf : (frameEnv m0 d 4352 rest vars ret).WF) (hm : Match (frameEnv m0 d 4352 rest vars ret) Sy d')
     {o : Nat} (ho : o + 8 ≤ 4352)
@@ -413,7 +413,7 @@ theorem runGot (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {
       gotS st.data := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, frameEnv] using
         (hF.got_bytes hb "memset" (by simp) i hi).trans (hF.got.byte (by simp) hi)

@@ -51,7 +51,7 @@ theorem leavesBytes_succ (H : List UInt8) (c : Nat) :
   simp [Native.Keccak.wordsBytes]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The loop's byte indices are below `30`. -/
 theorem bix_lt (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
@@ -80,7 +80,7 @@ theorem add10_eval (env : Env) {c : Nat} (hx : env.regs .r13 = BitVec.ofNat 64 (
   sym_simp
   rw [hx, Nat.mul_succ, BitVec.ofNat_add, BitVec.add_comm]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte of region 0 holding `H`. -/
 theorem load_byte {env : Env} {H : List UInt8} (h : BytesAt env.mem0 (env.base 0) H) {k : Nat}
     (hk : k < H.length) : env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec := by
@@ -96,7 +96,7 @@ theorem load_byte {env : Env} {H : List UInt8} (h : BytesAt env.mem0 (env.base 0
 end
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- The loop's regions are well formed. -/
 theorem loop_wf (hpre : r.Pre) {m : MachineData} (hK : Keep r m) {c : Nat} (hc : c < 17) :

@@ -46,7 +46,7 @@ def fS (o : Nat) : SState := init [7176] [(.rsp, .ptr 0 (o : Int))]
 
 /-- The frame and the loader slot for an indirect memory call. -/
 def gotS (l : Label) : SState :=
-  (init [7176, 8] [(.rsp, .ptr 0 88)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [7176, 8] [(.rsp, .ptr 0 88)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 abbrev copyS := gotS "memcpy"

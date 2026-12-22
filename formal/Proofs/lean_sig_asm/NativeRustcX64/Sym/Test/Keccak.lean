@@ -48,7 +48,7 @@ theorem round0_spec [Host] {k : Nat} (hk : b1.IsInfixAt Host.prog k) {env : Env}
     (hwf : env.WF) {m : MachineData} (hm : Match env (atRound 0) m) :
     Eventually (step1 Host.exe) (fun st =>
       Match env ((exec b1 (atRound 0)).map (·.1) |>.getD (atRound 0)) st.data ∧
-      st.pc = Labels.label NativeRustcX64.Common.KeccakF.label_1) ⟨m, Host.addrOf k⟩ := by
+      st.pc = Kraken.Labels.label! NativeRustcX64.Common.KeccakF.label_1) ⟨m, Host.addrOf k⟩ := by
   refine NativeRustcX64.Eventually.mono (exec_sound hk round0_exec hwf nofun hm)
     fun st ⟨hm', hpc⟩ => ⟨by rw [round0_exec]; exact hm', ?_⟩
   simp only [PcOk, SBool.eval, ite_true] at hpc

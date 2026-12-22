@@ -37,7 +37,7 @@ public section
 variable {m0 : MachineData}
 
 /-- `out`'s word `0` and element at `8` kept by a block that writes none of `out`. -/
-theorem optEW_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem optEW_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[1]? = some (oA m0, 32)) (hno : S.mem.all (fun w ↦ w.r != 1) = true)
     {x : Option EW} (h : OptEWAt env.mem0 (oA m0) x) : OptEWAt m.dmem (oA m0) x := by
   have k0 : ∀ {w : UInt64}, WordAt env.mem0 (oA m0) w → WordAt m.dmem (oA m0) w := fun hw ↦ by
@@ -83,7 +83,7 @@ theorem exit14 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 
 omit [Host] in
 /-- `out`'s tag `0` stored. -/
-theorem none_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem none_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[1]? = some (oA m0, 32)) (hw : ∀ i < 8, findWrite 1 i S.mem = some (.lit 0, i)) :
     OptEWAt m.dmem (oA m0) none := by
   have := wordAt_write hm (o := 0) hb (by decide) fun i hi ↦ by rw [Nat.zero_add]; exact hw i hi

@@ -104,12 +104,12 @@ variable [Host]
 
 /-- Interpolate the two digest limbs at the challenge, leaving the result at frame offset 776. -/
 theorem mle_call
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     {m1 : MachineData} (hS : StackOk m1 publicInputPhaseStack) {st : MachineState}
     {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m1 896 publicInputPhaseStack slots keep (fun _ ↦ False) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = base m1 896 + 776#64) (h1 : st.data.regs.X1.toNat = 2)
     (h2 : st.data.regs.X2.toBitVec = base m1 896 + 800#64) (h3 : st.data.regs.X3.toNat = 2)
     (h4 : st.data.regs.X4.toBitVec = base m1 896 + 8#64) (h5 : st.data.regs.X5.toNat = 1) {x y ch : EW}
@@ -160,12 +160,12 @@ theorem mle_call
 
 /-- Append a claim at the assembled point, returning the callee's capacity decision. -/
 theorem push_call
-    (hpush : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
+    (hpush : ∀ cs, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     {m1 : MachineData} (hS : StackOk m1 publicInputPhaseStack) {cA vA : BitVec 64}
     (hcR : Readable m1 cA claimsBytes) (hcO : OffStack m1 cA claimsBytes publicInputPhaseStack)
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hfr : Fr m1 896 publicInputPhaseStack slots keep (fun _ ↦ False) st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel ∧ retOf st.data = next)
     (h0 : st.data.regs.X0.toBitVec = cA) {col : Nat} (h1 : st.data.regs.X1.toNat = col)
     (h2 : st.data.regs.X2.toBitVec = base m1 896 + 32#64) {L : LayoutW}
     (h3 : st.data.regs.X3.toNat = max (vcOf L) 1) (hn : vcOf L ≤ 31)

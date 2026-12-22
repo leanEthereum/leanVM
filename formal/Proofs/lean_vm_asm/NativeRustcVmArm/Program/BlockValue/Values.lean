@@ -38,7 +38,7 @@ variable [Host] {k : Nat}
 
 private theorem callKmul {env : Env} {next : Int64} {st : MachineState}
     {R : MachineState → Prop} (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     (hfr : Fr m0 st.data) {a : Nat} (hc : WordAt st.data.dmem (cA m0) a.toUInt64)
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.Kmul.entryLabel) next st)
     (cont : ∀ t, t.pc = next → Fr m0 t.data → Saved st.data t.data →
@@ -58,7 +58,7 @@ private theorem callKmul {env : Env} {next : Int64} {st : MachineState}
 
 /-- The three base-field products form one scaled value; the loop adds it to the block sum. -/
 theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {cnt i a : Nat} {B : EW} {v : UInt64} {s : EW} {st : MachineData} (hM : MSt m0 cnt i a B v s st)
     (hr : res m0 = (prog m0).valuesSum (lowOf m0) (cnt - (i + 1)) a (B + EW.scale v s))
     (hnext : ∀ st', i + 1 < cnt → Cm m0 cnt (i + 1) a (B + EW.scale v s) st' →
@@ -248,7 +248,7 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
 
 /-- **The values' loop**, from value `i` at the word `a`: to the result. -/
 theorem vals (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) {cnt : Nat} :
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost) {cnt : Nat} :
     ∀ (d : Nat) {i a : Nat} {B : EW} {st : MachineData}, cnt - i = d → Cm m0 cnt i a B st →
       st.regs.X22 = 4 → res m0 = (prog m0).valuesSum (lowOf m0) (cnt - i) a B →
       Eventually (step1 Host.exe) (Goal m0) ⟨st, Host.addrOf (k + b3Offset)⟩ := by

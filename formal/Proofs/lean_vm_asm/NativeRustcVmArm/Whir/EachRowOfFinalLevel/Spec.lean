@@ -43,11 +43,11 @@ private theorem exit (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m) 
     exact hf.same p hp
 
 private theorem iter (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (hlanes : Spec (label NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (label NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
-    (hsat : Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
-    (hnov : Spec (label NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
-    (hleaf : Spec (label NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
+    (hlanes : Spec (Kraken.label! NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.label! NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hsat : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hnov : Spec (Kraken.label! NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
+    (hleaf : Spec (Kraken.label! NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
     (h : Inv m rows mu j d)
     (more : ∀ d', j < n m → Inv m rows mu (j + 1) d' →
       Eventually (step1 Host.exe) (Done m rows mu) ⟨d', Host.addrOf (k + b2Offset)⟩) :
@@ -59,11 +59,11 @@ private theorem iter (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hR : s.data.regs.X20.toBitVec = remain m j := (hm.regs .X20 (.reg .X8) rfl).trans h.rem
   simp only [PcOk] at pc
   sym_simp at pc
-  change s.pc = (if d.regs.X8.toBitVec == 0#64 then Labels.label label_7 else
+  change s.pc = (if d.regs.X8.toBitVec == 0#64 then Kraken.Labels.label! label_7 else
     Host.addrOf (k + b2Offset + b2.length)) at pc
   rw [h.rem, remZero pre h.bound] at pc
   by_cases hj : j = n m
-  · have hb : s.pc = Labels.label label_7 := by simpa [hj] using pc
+  · have hb : s.pc = Kraken.Labels.label! label_7 := by simpa [hj] using pc
     have hpass : passes m rows mu = true := EachRow.all_of (by rw [query_size, ← hj]) h.passed
     exact atPC (hb.trans (hp.label label_7_at)) (exit hp pre hf (by rw [hR, remZero pre h.bound, hpass]; simp [hj]))
   · have hj' : j < n m := by have := h.bound; omega
@@ -103,17 +103,17 @@ private theorem iter (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
 /-- The final iterator checks each authenticated row against the residual at that query,
 returns failure on a missing or mismatched row, and writes only its stack. -/
 theorem eachRowFinal_spec (hp : Placed code k)
-    (hmemset : Spec (label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hlanes : Spec (label NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
-    (hfold : Spec (label NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
-    (hsat : Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
-    (hnov : Spec (label NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
+    (hmemset : Spec (Kraken.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hlanes : Spec (Kraken.label! NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
+    (hfold : Spec (Kraken.label! NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
+    (hsat : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hnov : Spec (Kraken.label! NativeRustcVmArm.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost)
     (a : Region) (q : BitVec 64) (rows : RowsW) (mu : Nat)
-    (hleaf : Spec (label NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)) :
-    Spec (label NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel) (EachRowFinalPre a q rows mu)
+    (hleaf : Spec (Kraken.label! NativeRustcVmArm.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows)) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel) (EachRowFinalPre a q rows mu)
       (EachRowFinalPost rows mu) := by
   intro m pre
-  rw [show Labels.label NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label NativeRustcVmArm.Vm.EachRowOfFinalLevel.entry_at]
   refine entry hp pre hmemset ?_
   have loop : ∀ l j d, n m - j = l → Inv m rows mu j d →

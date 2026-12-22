@@ -52,7 +52,7 @@ private theorem saved_core {d d' : MachineData} (h : Saved d d')
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl
 
-private theorem atomKeep [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+private theorem atomKeep [Kraken.Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine d rs) S d') {regs : List XReg}
     (h : regs.all (fun r ↦ S.reg r == some (.reg r)) = true) :
     ∀ r ∈ regs, d'.regs.getXReg r = d.regs.getXReg r :=
@@ -76,9 +76,9 @@ public section
 variable [Host] {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData} {k : Nat}
 
 private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hc : ∀ a s ns, Spec (Labels.label NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
+    (hc : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {root : RootW} {rows : RowsW} (j : Nat) (hj : j < root.height)
     {ns : List NodeW} {sr : TState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b20Offset)) (h : LevelAt a m0 root rows j ns sr st.data)
@@ -92,7 +92,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     exact decide_eq_true (Nat.lt_succ_of_le hn)
   refine readRegs hp b20_in_code (by simp [b20]) run_b20 rfl rfl h.core.frame hpc fun st1 hm1 hd1 hf1 hpc1 ↦ ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc1
-  change st1.pc = (if !st.data.regs.X20.toBitVec.ult 227#64 then Labels.label label_21
+  change st1.pc = (if !st.data.regs.X20.toBitVec.ult 227#64 then Kraken.Labels.label! label_21
     else Host.addrOf (k + b20Offset + b20.length)) at hpc1
   simp only [ht, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b20_next] at hpc1
   have keep1 := atomKeep hm1 (regs := [.X8, .X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by decide)
@@ -155,7 +155,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact keep4 _ (by simp))
   have x04 := (hm4.regs .X0 (.reg .X28) rfl).trans core3.x28
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc4
-  change st4.pc = (if !(st3.data.regs.X0.toBitVec == 1#64) then Labels.label label_21
+  change st4.pc = (if !(st3.data.regs.X0.toBitVec == 1#64) then Kraken.Labels.label! label_21
     else Host.addrOf (k + b22Offset + b22.length)) at hpc4
   cases he : (climbLevel ns).run sr with
   | none =>
@@ -190,7 +190,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       rw [hModel, he]; rfl
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at hpc5
     change st5.pc = (if !(st4.data.regs.X27.toBitVec == st4.data.regs.X21.toBitVec + 1#64)
-      then Labels.label label_17 else Host.addrOf (k + b23Offset + b23.length)) at hpc5
+      then Kraken.Labels.label! label_17 else Host.addrOf (k + b23Offset + b23.length)) at hpc5
     rw [x274, x214, ← show BitVec.ofNat 64 (j + 1) = BitVec.ofNat 64 j + 1#64 from BitVec.ofNat_add j 1] at hpc5
     by_cases hj' : j + 1 = root.height
     · simp only [hj', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b23_next] at hpc5
@@ -212,7 +212,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
         · rw [toBits_eq x205, heq]; rfl
       simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc6
       change st6.pc = (if st5.data.regs.X20.toBitVec.ult 226#64 || st5.data.regs.X20.toBitVec == 226#64
-        then Labels.label label_24 else Host.addrOf (k + b24Offset + b24.length)) at hpc6
+        then Kraken.Labels.label! label_24 else Host.addrOf (k + b24Offset + b24.length)) at hpc6
       rw [bound] at hpc6
       have pc6 := hpc6.trans (hp.label label_24_at)
       have d63 := hd6.trans d53
@@ -243,9 +243,9 @@ termination_by root.height - j
 
 /-- From the completed leaf array at `b18`, climb and check the root, returning the rows or `None`. -/
 theorem tail_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hc : ∀ a s ns, Spec (Labels.label NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
+    (hc : ∀ a s ns, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {root : RootW} {rows : RowsW} {leaves : List NodeW} {sr : TState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b18Offset)) (hf : BodyAt m0 st.data)
     (hrows : RowsAt st.data.dmem (off (fb m0) 32) a (merkle m0) rows)
@@ -268,7 +268,7 @@ theorem tail_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have l0 : (frameEnv m0 st1.data frameBytes []).load 0 0 8 = root.digest[0].toBitVec :=
     load_ofMachine (o := 0) rfl (by rw [off_zero, hd1]; exact root0 hroot)
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc1
-  change st1.pc = (if st.data.regs.X27.toBitVec == 0#64 then Labels.label label_23
+  change st1.pc = (if st.data.regs.X27.toBitVec == 0#64 then Kraken.Labels.label! label_23
     else Host.addrOf (k + b18Offset + b18.length)) at hpc1
   by_cases hh : root.height = 0
   · rw [toBits_eq h27, hh] at hpc1

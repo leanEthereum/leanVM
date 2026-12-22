@@ -40,9 +40,9 @@ theorem memExt3_ofNat {x : BitVec 64} {i : Nat} (hx : x.toNat = i) :
 variable [Host] {k : Nat}
 
 /-- **A turn.** -/
-theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (label NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
-    (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
+theorem outer_step (hp : Placed code k) (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.label! NativeRustcVmArm.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hkinv : Spec (Kraken.label! NativeRustcVmArm.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {t : Nat} {st : MachineData}
     (hO : OInv m0 t st) :
     Eventually (step1 Host.exe)
@@ -283,7 +283,7 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     · have := htab; rwa [hlast] at this
     · rw [e25, hlast]
   · simp only [hlast, decide_false, Bool.not_false, ↓reduceIte] at hpc6
-    have hl : Labels.label NativeRustcVmArm.Vm.SubspaceTable.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b12Offset) NativeRustcVmArm.Vm.SubspaceTable.label_10_at
+    have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset) := hp.label (j := NativeRustcVmArm.Vm.SubspaceTable.b12Offset) NativeRustcVmArm.Vm.SubspaceTable.label_10_at
     have hlay6' : WordsAt s6.data.dmem (fbOf m0 + BitVec.ofNat 64 16)
         (layerAt (muOf m0) (t + 1)) := by rw [hLd]; exact hlay6
     exact .done _ (.inl ⟨⟨hTn (by omega), e21', hlay6'⟩, hpc6.trans hl, by omega⟩)

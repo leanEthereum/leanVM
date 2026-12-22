@@ -40,7 +40,7 @@ end
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 st st' : MachineData}
 
 theorem row_preFacts (h : KeccakOpenPre a s inst first claim iw m0) : RowPre m0 inst first claim := by
@@ -54,14 +54,14 @@ theorem read_bytes (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 
     NativeRustcVm.BytesAt st.dmem (off r.addr o) bs :=
   hb.bytesAt (pre_areas h) h.1 hr hle hm
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Two nested slices of apart regions remain apart. -/
 theorem sub_apart_rows {r w : Region} {d : DataMem} {o n o' n' : Nat}
     (h : Apart r.addr r.size w.addr w.size) (hr : r.Ok d) (hw : w.Ok d)
     (ho : o + n ≤ r.size) (ho' : o' + n' ≤ w.size) (hn : 0 < n) (hn' : 0 < n') :
     Apart (off r.addr o) n (off w.addr o') n' := Apart.sub h hr.2 hw.2 ho ho' hn hn'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A read-only region at the size and offset required by a caller. -/
 theorem rows_sub_ok {r : Region} {d : DataMem} {o n : Nat} (h : r.Ok d) (hle : o + n ≤ r.size) :
     (⟨off r.addr o, n⟩ : Region).Ok d := sub_ok h hle
@@ -89,7 +89,7 @@ theorem rows_slice_stack (h : KeccakOpenPre a s inst first claim iw m0) (hb : Bo
     hle (Nat.zero_add _).le hn (by decide)
   rwa [NativeRustcVm.addr_add_zero] at hp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An array slice is represented by the corresponding slice of its bytes. -/
 theorem rows_extract {d : DataMem} {b : BitVec 64} {xs : Array EW} (h : EWsAt d b xs.toList)
     (i j : Nat) : EWsAt d (off b (24 * i)) (xs.extract i j).toList := by

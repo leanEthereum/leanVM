@@ -134,7 +134,7 @@ theorem b29_parts (hp : Placed code c0) :
 
 /-- **`b29`**: the padding, the last permutation, then `b30`. -/
 theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b29Offset))
     (h : LB rows m0 P 17 st.data) :
     Eventually (step1 Host.exe) (Goal rows m0) st := by
@@ -232,7 +232,7 @@ theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
 
 /-- **From `b28`**: the row whole, the last block's lane loop, the padding, the output. -/
 theorem tail28 (hp : Placed code c0) (g : Geo a rows m0 P)
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c0 + b28Offset))
     (h : At28 rows m0 P st.data) :
     Eventually (step1 Host.exe) (Goal rows m0) st := by

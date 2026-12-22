@@ -47,7 +47,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v :
 
 /-- The prologue and the first scale, up to the ring claim's call block. -/
 theorem entry (hp : Placed code k) (h : In m0 ba b v)
-    (hpl : ∀ L, Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
+    (hpl : ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
       (LayoutWPlacementPost L)) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + b4Offset) → A4 m0 ba b v st.data →
       Eventually (step1 Host.exe) R st) :

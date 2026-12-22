@@ -105,7 +105,7 @@ theorem wf (h : PreOk m0 segment weights slots) (hk : Kept m0.dmem d.dmem)
 theorem wf_frame (h : PreOk m0 segment weights slots) (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} :
     (frameEnv m0 d frameBytes [] (fun _ ↦ 0) ret).WF := wf h hk (by simp) (by simp)
 
-theorem match_body [Labels] (hf : Frame m0 frameBytes savedSlots 8 d) {ret : BitVec 64} :
+theorem match_body [Kraken.Labels] (hf : Frame m0 frameBytes savedSlots 8 d) {ret : BitVec 64} :
     Match (frameEnv m0 d frameBytes [] (fun _ ↦ 0) ret) bodyS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
 
@@ -114,7 +114,7 @@ theorem Ctx.step {o o' : Nat} (h : Ctx m0 o d) (hf : Frame m0 frameBytes savedSl
     (hW : ∀ q, W q → Out m0 q) :
     Ctx m0 o' d' := ⟨hf, fun q hq ↦ (hs q (fun hw ↦ hq (hW q hw))).trans (h.outside q hq)⟩
 
-theorem Ctx.of_block [Labels] {o o' : Nat} (h : PreOk m0 segment weights slots)
+theorem Ctx.of_block [Kraken.Labels] {o o' : Nat} (h : PreOk m0 segment weights slots)
     (hc : Ctx m0 o d) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
     (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
@@ -123,33 +123,33 @@ theorem Ctx.of_block [Labels] {o o' : Nat} (h : PreOk m0 segment weights slots)
   hc.step (hc.frame.of_block hwf hm hmid slots_le) (sameOutside_low hwf hm rfl (by decide) hw)
     (fun _ hq ↦ Or.inr (frame_in_stack h hq))
 
-theorem Ctx.of_pure [Labels] {o o' : Nat} (hc : Ctx m0 o d)
+theorem Ctx.of_pure [Kraken.Labels] {o o' : Nat} (hc : Ctx m0 o d)
     {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
     (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
     (hmid : MidOk frameBytes o' savedSlots s = true) (hmem : s.mem = []) : Ctx m0 o' d' :=
   ⟨hc.frame.of_block hwf hm hmid slots_le, hm.dmem_eq hwf hmem ▸ hc.outside⟩
 
-theorem frame_reg [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} (r : Reg64) :
+theorem frame_reg [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} (r : Reg64) :
     (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).regs r = reg d r := rfl
 
-theorem matchedReg [Labels] {env : Env} {s : SState} (hm : Match env s d')
+theorem matchedReg [Kraken.Labels] {env : Env} {s : SState} (hm : Match env s d')
     {r : Reg64} {v : Sym} (h : s.reg r = some v) : reg d' r = v.eval env :=
   hm.regs _ _ h
 
-theorem fw_read [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem fw_read [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {o : Nat} {v : BitVec 64} (h : FWord m0 d o v) :
     (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).load 0 o 8 = v := by
   rw [load_of_wordAt h, UInt64.toBitVec_ofBitVec]
 
-theorem fw_write [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem fw_write [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {s : SState} {o : Nat} {v : Sym}
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
     (ho : o + 8 ≤ 360) (hw : WordSet s 0 o v) :
     FWord m0 d' o (v.eval (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret)) :=
   wordAt_write hm rfl ho hw
 
-theorem fw_keep [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem fw_keep [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {s : SState} {o : Nat} {v : BitVec 64}
     (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
@@ -252,7 +252,7 @@ abbrev MulWrite (m0 d : MachineData) (q : BitVec 64) : Prop :=
 /-- Every field product goes into the same three-word temporary above the return slot. -/
 theorem call_mul [Host] {env : Env} {next : Int64} {st : MachineState}
     {R : MachineState → Prop} (h : PreOk m0 segment weights slots) (hc : Ctx m0 0 st.data)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st)
     (hout : reg st.data .rdi = off (fb m0) 8)
     (hl : EWArgOk st.data (reg st.data .rsi) ewMulStack)

@@ -21,12 +21,12 @@ abbrev trRegion (m : MachineData) : Region := ⟨reg m .rdi, tstateBytes⟩
 abbrev layerWs (m : MachineData) : List Region :=
   [trRegion m, runningRegion m, scratchRegion m]
 
-abbrev layerRs [Labels] (a : Region) : List Region :=
+abbrev layerRs [Kraken.Labels] (a : Region) : List Region :=
   [a, rcRegion, projectRegion, rhoRegion, embedRegion, yInvRegion]
 abbrev layerChanges (m : MachineData) : List Region :=
   [trRegion m, runningRegion m, layerRegion (keccakScratch m)]
 
-variable [Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Kraken.Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 abbrev LayerGeometry (m d : MachineData) (a : Region) (s : TState) (inst values : Array EW) :=
   CallGeometry (s := s) m d a inst values verifyLayerStack callOff
@@ -98,7 +98,7 @@ theorem LayerGeometry.layerWithin (g : LayerGeometry m d a s inst values) :
   within_off (Areas.ok (outer_areas g.outer) (r := scratchRegion m) (by simp [keccakWrites])).2
     (by decide) (by decide)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem stay {r : Region} {rs : List Region} (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (InAny rs))
     (hn : NativeRustcVm.NoWrap r.addr r.size) (hn' : ∀ w ∈ rs, NativeRustcVm.NoWrap w.addr w.size)
     (ha : ∀ w ∈ rs, NativeRustcVm.Apart r.addr r.size w.addr w.size) :

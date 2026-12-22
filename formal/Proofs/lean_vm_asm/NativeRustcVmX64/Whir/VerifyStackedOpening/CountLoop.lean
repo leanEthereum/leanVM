@@ -21,7 +21,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 @[expose] public section
 
 /-- **After the pairs**, at `NativeRustcVmX64.Vm.VerifyStackedOpening.label_11`. -/
-structure AtB15 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+structure AtB15 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   cb : CB a s cs m0 st
   rax : reg st .rax = off (layA m0) 128
@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {cs : Array ColumnClaimW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {cs : Array ColumnClaimW}
   {m0 : MachineData}
 
 /-- The loop's blocks from their literal state. -/

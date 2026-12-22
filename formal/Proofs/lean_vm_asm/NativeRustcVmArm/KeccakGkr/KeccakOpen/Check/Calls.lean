@@ -38,10 +38,10 @@ sym_block run_b46 := exec b46 frameS
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost
-abbrev EqSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost
-abbrev MleSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev DotSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost
+abbrev EqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost
+abbrev MleSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
   MleOfMultilinearEvalPre MleOfMultilinearEvalPost
 
 variable [Host] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
@@ -109,7 +109,7 @@ theorem leaf {env : Env} {st : MachineState} {next : Int64} {l : Label} {n o : N
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : KeccakOpenPre a s inst first claim iw m) (hs : State m orig gamma value st.data)
     (hle : F + n ≤ N) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
-    (hpc : PcOk env (.call l) next st) (spec : Spec (Labels.label l) P Q) (hpre : P st.data)
+    (hpc : PcOk env (.call l) next st) (spec : Spec (Kraken.Labels.label! l) P Q) (hpre : P st.data)
     (hres : ∀ z, Q st.data z → EWAt z.dmem (loc m o) v ∧
       SameOutside st.data.dmem z.dmem (Clobber m st.data n o) ∧ Saved st.data z)
     (cont : ∀ z, z.pc = next → State m orig gamma value z.data → EWAt z.data.dmem (loc m o) v →
@@ -145,7 +145,7 @@ theorem mul {env : Env} {st : MachineState} {next : Int64} {o p q : Nat} {x y : 
 theorem eval₂ {env : Env} {st : MachineState} {next : Int64} {l : Label} {n o : Nat}
     {f : Array EW → Array EW → EW} {b c : BitVec 64} {xs ys : Array EW}
     (h : KeccakOpenPre a s inst first claim iw m) (hle : F + n ≤ N)
-    (spec : Spec (Labels.label l)
+    (spec : Spec (Kraken.Labels.label! l)
       (fun z ↦ StackOk z n ∧ SliceOk z z.regs.X1 z.regs.X2 n ∧ SliceOk z z.regs.X3 z.regs.X4 n ∧
         Readable z z.regs.X0.toBitVec 24 ∧ OffStack z z.regs.X0.toBitVec 24 n)
       (fun z z' ↦ EWAt z'.dmem z.regs.X0.toBitVec (f (slice z z.regs.X1 z.regs.X2) (slice z z.regs.X3 z.regs.X4)) ∧
@@ -168,7 +168,7 @@ theorem eval₂ {env : Env} {st : MachineState} {next : Int64} {l : Label} {n o 
 /-- `dot`: `eval₂`'s ABI, both slices nonempty. -/
 theorem evalDot {env : Env} {st : MachineState} {next : Int64} {o : Nat} {b c : BitVec 64}
     {xs ys : Array EW} (h : KeccakOpenPre a s inst first claim iw m) (hle : F + dotStack ≤ N)
-    (spec : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (spec : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
     (hs : State m orig gamma value st.data)
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.Dot.entryLabel) next st)
     (sx : Source m orig b xs) (sy : Source m orig c ys) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)

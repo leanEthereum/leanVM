@@ -60,17 +60,17 @@ def knownGot (l : Label) : List Write := [⟨2, 0, 8, .label l⟩]
 /-- At the entry. -/
 def entryS : SState :=
   (init [392, 344, 8] [(.rsp, .ptr 0 384)]
-    (aliases := [(.gotSlot "memcpy", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
 
 /-- After the first `memcpy`. -/
 def copyS : SState :=
   (init [392, 344, 8] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
-    (aliases := [(.gotSlot "memset", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
+    (aliases := [(.label "memset@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
 
 /-- After `memset`. -/
 def setS : SState :=
   (init [392, 344, 8] [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r14, .ptr 1 200)]
-    (aliases := [(.gotSlot "memcpy", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
+    (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
 
 /-- The address `8(%rsp,%r15)`. -/
 def padAddr : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rsp) (.reg .r15)) (.lit 8)

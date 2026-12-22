@@ -6,7 +6,9 @@ public meta import Kraken.X64.Parser
 /-!
 # x86-64 assembly ingestion during elaboration
 
-Loop alignment with bytes is retained as Kraken's `.align` directives; panic entries become `ud2`.
+Loop alignment with bytes is retained as Kraken's `.align` directives, with the fill `0x90`: in a code
+section the assembler pads with no-op instructions, which `checkNopPadding` checks in the linked
+bytes, and Kraken runs through an alignment only with a no-op fill. Panic entries become `ud2`.
 -/
 
 open Ingest
@@ -26,7 +28,7 @@ public meta def x64 : Arch Instr ConstExpr where
     if l.startsWith ".cfi_" then pure none
     else match l.splitOn " " with
       | [".p2align", n] => match n.toNat? with
-        | some k => pure (some s!".align {2 ^ k}")
+        | some k => pure (some s!".align {2 ^ k}, 0x90")
         | none => throw s!"unexpected directive {l}"
       | _ => throw s!"unexpected directive {l}"
   -- LLVM writes a `rep` string move with its prefix and implicit operands spelled out; Kraken's
@@ -55,6 +57,12 @@ public meta def vmZeroAligns : String := "rustc_vm/ingest/vm-x86_64.aligns"
 elab "ingest_x64_vm " ns:str path:str : command =>
   Ingest.elaborateModule x64 ns.getString path.getString "rustc_vm/vm/asm/vm-x86_64.s" #["leanvm"]
     (some "rustc_vm/ingest/vm-names.txt") (zeroAlignsFile := some vmZeroAligns)
+
+/-- One function of the `x86v3clmul` prover pin (`rustc_prover/build.sh` writes the assembly, `rustc_prover/ingest/
+wrappers.sh` the alignment table), in `ProverX64V3Clmul.<dir>.<short>`. -/
+elab "ingest_x64_prover " dir:str fnSym:str short:str : command =>
+  Ingest.elaborateFnFrom x64 "rustc_prover/shim/asm/prover-x86v3clmul.s" "rustc_prover/ingest/prover-x86_64.aligns"
+    "ProverX64V3Clmul" dir.getString fnSym.getString short.getString
 
 elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
   Ingest.elaborateSingleFn x64 stem.getString "x86_64" ns.getString dir.getString fnSym.getString short.getString

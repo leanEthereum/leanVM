@@ -13,7 +13,7 @@ set_option linter.concreteInstances false
 
 @[expose] public section
 
-abbrev checkEnv [Labels] (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
+abbrev checkEnv [Kraken.Labels] (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
   frameEnv m0 d F rest (fun _ ↦ 0) ret
 
 abbrev slotA (m0 : MachineData) (o : Nat) : BitVec 64 := off (fbA m0) (o + 8)
@@ -110,10 +110,10 @@ theorem check_slot_apart (hst : StackOk m0 N) {o : Nat} (ho : o + 32 ≤ F)
   rw [he]
   omega
 
-theorem check_match [Labels] {ret : BitVec 64} (hb : Body m0 d) : Match (checkEnv m0 d [] ret) checkS d :=
+theorem check_match [Kraken.Labels] {ret : BitVec 64} (hb : Body m0 d) : Match (checkEnv m0 d [] ret) checkS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
 
-private theorem check_write_ret [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {T : SState}
+private theorem check_write_ret [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {T : SState}
     (hst : StackOk m0 N) (hwf : (checkEnv m0 d rest ret).WF) (hm : Match (checkEnv m0 d rest ret) T d')
     (hw : CheckWrites 8 T) : CheckKeep m0 [] d d' := by
   refine ⟨fun q hq ↦ hm.get?_mem0 hwf fun hwq ↦ hq ?_, ?_, hm.kept hwf⟩
@@ -178,7 +178,7 @@ theorem check_call [Host] {k j o : Nat} {st : MachineState} {R : MachineState �
     (hexec : exec ds B = some (T, .call l)) (hmid : MidOk F 0 slots T = true) (hw : CheckWrites 8 T)
     (hwf : (checkEnv m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec).WF)
     (hmatch : Match (checkEnv m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) B st.data)
-    (hspec : Spec (Labels.label l) P (ArithmeticPost S v)) (ho : o + 32 ≤ 400)
+    (hspec : Spec (Kraken.Labels.label! l) P (ArithmeticPost S v)) (ho : o + 32 ≤ 400)
     (hdi : ∀ mc, Match (checkEnv m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
       reg mc .rdi = slotA m0 o)
     (hpre : ∀ mc, Match (checkEnv m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →

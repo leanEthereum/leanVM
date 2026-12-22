@@ -22,7 +22,7 @@ import Bridge.NativeRustcX64.Wrapper.Code.Checked
 Lists every instruction form of the eleven proved `NativeRustcX64` programs (the nine cores and the
 two wrappers): its operation, its width and the shape of its operands (registers only, an
 immediate, a memory operand, a `%rip`-relative operand). Evaluates Kraken's `Instr.interp` on each
-fuzzed form across a deterministic boundary operand and flag matrix under dual `Effects.undefined`
+fuzzed form across a deterministic boundary operand and flag matrix under dual `Kraken.Effects.undefined`
 seeds (`0` and `2^64 - 1`) to derive the exact defined-flag mask (`CF`, `PF`, `AF`, `ZF`, `SF`,
 `OF`), and emits JSON test vectors, with the required and the fuzzed forms, for
 `fuzz_kraken_x64.py` to execute on physical x86-64 silicon. Control flow (`jmp`, `call`, `ret`) and
@@ -45,7 +45,7 @@ def opKey : Instr → Option String
   | .regular _ w op =>
     let ws := toString w.bits
     match op with
-    | .jmp _ | .call _ | .ret | .nop _ | .nopalign _ _ => none
+    | .jmp _ | .call _ | .ret | .nop => none
     | .mov _ _ => some s!"mov_{ws}"
     | .push _ => some s!"push_{ws}"
     | .pop _ => some s!"pop_{ws}"
@@ -120,7 +120,7 @@ def allStatusMask : UInt64 := 0x8d5
 stack of a `push`, `pop` pair). -/
 def evalSeq (instrs : List Instr) (regs : Reg64s) (sf : StatusFlags) (seed : UInt64) :
     Except String MachineData :=
-  let labels : Labels := { label := fun _ => 0, gotSlot := fun _ => 0 }
+  let labels : Labels := { label? := fun _ => some 0 }
   let rsp : UInt64 := 0x7fff_0000
   let stack : DataMem := (List.range 64).foldl (fun m i => m.insert (BitVec.ofNat 64 (rsp.toNat - 64 + i)) 0) ∅
   instrs.foldlM (init := { regs := { regs with rsp := rsp }, status := sf, dmem := stack }) fun data instr =>
@@ -131,11 +131,15 @@ where
     | .require_exec_access _ ok => go (ok ())
     | .require_read_access _ ok => go (ok ())
     | .require_write_access _ ok => go (ok ())
-    | @Effects.undefined _ t cont => go (cont (t.from_hash seed))
+    | @Kraken.Effects.undefined _ _ t cont => go (cont (t.from_hash seed))
     | .unimplemented msg => .error s!"unimplemented: {msg}"
     | .nonmem_load _ addr _ _ => .error s!"load from unwritten memory at {addr}"
     | .nonmem_store _ addr _ _ => .error s!"store to unwritten memory at {addr}"
     | .gp_unaligned addr w => .error s!"#GP unaligned {addr} width {w}"
+    | .nonmem_rmw _ addr _ _ _ => .error s!"rmw of unwritten memory at {addr}"
+    | .divide_error => .error "#DE divide error"
+    | .invalid_opcode => .error "#UD invalid opcode"
+    | .unaligned_sp sp => .error s!"unaligned rsp {sp}"
 
 inductive CaseKind where
   | binop

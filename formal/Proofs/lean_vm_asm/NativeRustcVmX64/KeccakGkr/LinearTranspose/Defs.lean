@@ -53,7 +53,7 @@ def Out (m0 : MachineData) (q : BitVec 64) : Prop :=
     NativeRustcVm.InRange (stackBelow m0 linearTransposeStack) linearTransposeStack q
 
 /-- **The precondition's numbers.** -/
-structure PreOk [Labels] (m0 : MachineData) (ws : Array EW) : Prop where
+structure PreOk [Kraken.Labels] (m0 : MachineData) (ws : Array EW) : Prop where
   st : StackOk m0 linearTransposeStack
   rho : RhoAt m0
   sz : ws.size = 1600
@@ -117,7 +117,7 @@ theorem slots_ge : ∀ p ∈ slots, 16 ≤ p.1 := by decide
 theorem stack_side {a r n : Nat} (h : a + n ≤ r - 64 ∨ r - 64 + (64 + 8) ≤ a) (h64 : 64 ≤ r) :
     a + n ≤ r - 64 ∨ r + 8 ≤ a := by omega
 
-theorem preOk [Labels] (h : LinearTransposePre ws m0) : PreOk m0 ws := by
+theorem preOk [Kraken.Labels] (h : LinearTransposePre ws m0) : PreOk m0 ws := by
   have hst := h.1
   have hrho := h.2.1
   have hsz := h.2.2.1
@@ -183,7 +183,7 @@ theorem Frame.keep {o : Nat} (hf : Frame m0 64 slots o d) (hk : Kept d.dmem d'.d
     exact hf.ret j hj
 
 /-- **An element of the weights**, in a state changed only in `Out`. -/
-theorem w_at [Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat}
+theorem w_at [Kraken.Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat}
     (hi : i < 1600) : NativeRustcVm.EWAt d.dmem (off (wA m0) (24 * i)) (ws.getD i 0) := by
   have h' := ewsAt_getD h.wAt (i := i) (by rw [h.sz]; exact hi)
   refine bytesAt_congr h' fun j hj ↦ hs _ fun hO ↦ ?_
@@ -212,7 +212,7 @@ theorem rho_word {l : Nat} (hl : l < 25) :
   interval_cases l <;> decide
 
 /-- `KECCAK_RHO` in a state changed only in `Out`. -/
-theorem rho_at [Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) :
+theorem rho_at [Kraken.Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) :
     NativeRustcVm.BytesAt d.dmem rhoAddr rhoBytes := by
   refine bytesAt_congr h.rho fun j hj ↦ hs _ fun hO ↦ ?_
   rw [rhoBytes_length] at hj
@@ -228,7 +228,7 @@ theorem rho_at [Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dme
   · rw [stack_eq, inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), hq, hsb] at hO; omega
 
 /-- **ρ of a lane**, loaded as a `u32`. -/
-theorem load_rho [Labels] {env : Env} {r : Nat} (hb : env.base r = rhoAddr)
+theorem load_rho [Kraken.Labels] {env : Env} {r : Nat} (hb : env.base r = rhoAddr)
     (h : NativeRustcVm.BytesAt env.mem0 rhoAddr rhoBytes) {l : Nat} (hl : l < 25) :
     env.load r (4 * l) 4 = BitVec.ofNat 64 (keccakRhoW.getD l 0) := by
   rw [← rho_word hl]
@@ -243,7 +243,7 @@ theorem load_rho [Labels] {env : Env} {r : Nat} (hb : env.base r = rhoAddr)
 /-! ## Positions -/
 
 /-- The LEA index for an element in a 64-position lane. -/
-theorem posS_eval [Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 32) :
+theorem posS_eval [Kraken.Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 32) :
     ((posS x).eval env).toNat = 3 * ((x.eval env).toNat % 64) := by
   let p := Sym.bin .and .W32 (.un .trunc .W32 x) (.lit 63)
   have hp : (p.eval env).toNat = (x.eval env).toNat % 64 := by
@@ -259,7 +259,7 @@ theorem posS_eval [Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 
   omega
 
 /-- The byte offset within that lane. -/
-theorem bytePosS_eval [Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 32) :
+theorem bytePosS_eval [Kraken.Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 32) :
     ((bytePosS x).eval env).toNat = 24 * ((x.eval env).toNat % 64) := by
   simp only [bytePosS, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul,
     posS_eval env x hx, show (8#64).toNat = 8 from rfl]
@@ -326,7 +326,7 @@ theorem out_list {D : DataMem} {a : BitVec 64} (h : ElemsAt D a (oF ws) 1600) :
   exact this
 
 /-- A register the block left as its atom. -/
-theorem atoms_eq [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem atoms_eq [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rs : List Reg64} (h : atoms S rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg m r = env.regs r := by
   unfold atoms at h
@@ -345,7 +345,7 @@ theorem regOk_rsp {S : SState} (h : regOk S = true) : S.reg .rsp = some (.reg .r
   exact h.2
 
 /-- A register holding another's atom plus a literal, by `isAddLit`. -/
-theorem isAddLit_eval [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem isAddLit_eval [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r r' : Reg64} {c : Nat} (h : isAddLit (S.reg r) r' c = true) :
     reg m r = env.regs r' + BitVec.ofNat 64 c := by
   unfold isAddLit at h

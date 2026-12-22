@@ -18,7 +18,7 @@ variable [Host] {m : MachineData} {k : Nat} {lp : Array EW} {b : EW} {before : D
   {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 private theorem slices_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : Geo m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {i : Nat} (hi : i < 25) {R : MachineState → Prop}
     (done : ∀ d', WRun m before lp b (64 * (i + 1)) d' → SliceHead m d' i 64 (laneFactor lp b i) →
       Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
@@ -34,7 +34,7 @@ private theorem slices_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     · exact done d' h' (hz' ▸ hd')
 
 private theorem lanes_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : Geo m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hIn : WInputs m lp b before) {R : MachineState → Prop}
     (done : ∀ d', WRun m before lp b 1600 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
     ∀ n i d, 25 - i = n → i < 25 → WRun m before lp b (64 * i) d → LaneHead m d i →
@@ -53,7 +53,7 @@ private theorem lanes_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) 
 those 1600 cubic values, and the transcript and every high frame byte except the result pointer
 are preserved. -/
 theorem weights_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {d : MachineData} (hb : Body m (wFront m) 8 d) (hlp : lp.size = 11)
     (hbeta : EWAt d.dmem (off (wBase m) 552) b)
     (hlanes : EWsAt d.dmem (off (wBase m) 576) (laneEq lp).toList)

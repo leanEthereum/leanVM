@@ -17,29 +17,29 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Hasher Na
 
 public section
 
-variable [Labels] {env : Env} {m0 m st : MachineData} {z : Nat} {cur : List UInt8}
+variable [Kraken.Labels] {env : Env} {m0 m st : MachineData} {z : Nat} {cur : List UInt8}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem leafIdx_lt (m : MachineData) : leafIdx m < 2 ^ 32 := by
   have := leNat_lt (bytesOf m.dmem (kAt m + 16#64) 4)
   rw [length_bytesOf] at this
   exact this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keyOf_leaf (m : MachineData) : (keyOf m).leaf.toNat = leafIdx m := by
   have h := leafIdx_lt m
   unfold leafIdx at h ⊢
   show (UInt32.ofNat (leNat (bytesOf m.dmem (kAt m + 16#64) 4))).toNat = _
   rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bytesAt_cat {d : DataMem} {a a₂ : BitVec 64} {l₁ l₂ : List UInt8} (h₁ : BytesAt d a l₁)
     (h₂ : BytesAt d a₂ l₂) (e : a + BitVec.ofNat 64 l₁.length = a₂) : BytesAt d a (l₁ ++ l₂) :=
   bytesAt_append h₁ (e ▸ h₂)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_be32 (x : UInt32) : (be32 x).length = 4 := rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_be64 (x : UInt64) : (be64 x).length = 8 := rfl
 
 /-- The address `b1` writes at offset 42. -/
@@ -124,19 +124,19 @@ theorem adr_bytes (hinv : Inv m0 z z cur m) (hz : z < 32)
   simp only [levelAdrs, adrs, List.append_assoc, List.cons_append]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_levelAdrs (key : OtsKey) (z : Nat) : (levelAdrs key z).length = 22 := by
   simp [levelAdrs, adrs, length_be32, length_be64]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_childrenOf (key : OtsKey) {cur sib : List UInt8} (hc : cur.length = 20)
     (hs : sib.length = 20) (z : Nat) : (childrenOf key cur sib z).length = 40 := by
   unfold childrenOf
   split <;> simp [hc, hs]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem decide_true_of {P : Prop} [Decidable P] (h : P) : decide P = true := decide_eq_true h
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem decide_false_of {P : Prop} [Decidable P] (h : ¬P) : decide P = false := decide_eq_false h
 
 /-- The children `b1` writes at offset 88. -/

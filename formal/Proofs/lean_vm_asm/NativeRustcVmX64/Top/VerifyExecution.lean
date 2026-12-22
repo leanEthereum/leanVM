@@ -20,32 +20,32 @@ variable [Host] {k : Nat}
 
 /-- `verify_execution` meets its contract from those of its callees. -/
 theorem verifyExecution_spec (hp : Placed code k)
-    (hras : ∀ n a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel)
+    (hras : ∀ n a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel)
       (ReadAnnouncedSizesPre n a s) (ReadAnnouncedSizesPost n a s))
-    (hcs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.CommitStack.entryLabel)
+    (hcs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.CommitStack.entryLabel)
       (CommitStackPre a s) (CommitStackPost a s))
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadOod.entryLabel)
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadOod.entryLabel)
       (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+    (hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
-    (htp : ∀ a s layout bus, Spec (Labels.label NativeRustcVmX64.Vm.TablePhase.entryLabel)
+    (htp : ∀ a s layout bus, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TablePhase.entryLabel)
       (TablePhasePre a s layout bus) (TablePhasePost a s layout bus))
-    (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
+    (htc : ∀ evals cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
       (TableColumnClaimsPre evals cs) (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
+    (hpi : ∀ a s layout pub cs, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
-    (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
+    (hkp : ∀ a s layout evals, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingSwitch.entryLabel)
       (RingSwitchPre a s) (RingSwitchPost a s))
     (hvso : ∀ a s layout target coefficients point slices cs z value,
-      Spec (Labels.label NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     (a : Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel) (VerifyExecutionPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel) (VerifyExecutionPre a s)
       (VerifyExecutionPost a s) := by
   intro m0 hpre
   rw [lbl_entry hp]

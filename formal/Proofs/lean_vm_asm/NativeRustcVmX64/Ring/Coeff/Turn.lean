@@ -176,7 +176,7 @@ theorem endTurn (h : RingCoefficientsPre m) (hp : Placed code k) {p : Nat} (hp' 
     rw [hs.bases.idx, ← BitVec.ofNat_add, show 24 + 24 * p = 24 * (p + 1) by omega]
   have hpc' : fin.pc = if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset) := by
     change fin.pc = if (24#64 + reg st.data .r12 != 192#64) then
-      Labels.label NativeRustcVmX64.Vm.RingCoefficients.label_1 else Host.addrOf (k + b18Offset + b18.length) at hf
+      Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.label_1 else Host.addrOf (k + b18Offset + b18.length) at hf
     rw [hf, hs.bases.idx, loopTest ⟨p, hp'⟩, hp.label NativeRustcVmX64.Vm.RingCoefficients.label_1_at]
     rw [Nat.add_assoc, show label_1Offset = b2Offset from rfl, show b18Offset + b18.length = b19Offset from rfl]
     simp only [decide_eq_true_eq]

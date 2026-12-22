@@ -54,21 +54,21 @@ theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : s
 /-- **A label of the function** is the address of the block it starts. -/
 theorem labelAt (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Xmss.XmssVerify.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pc j := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = r.pc j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 
 end
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A conditional exit's pc. -/
 theorem pc_cond {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Labels.label l else next := h
+    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Kraken.Labels.label! l else next := h
 
 theorem pc_true {env : Env} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Labels.label l := h
+    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Kraken.Labels.label! l := h
 
 theorem pc_false {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond (.lit false) l) next st) : st.pc = next := h
@@ -124,7 +124,7 @@ theorem x1_zero {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m'
   rw [UInt64.toNat_toUInt8]
   exact (congrArg (· % 256) this).trans rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A callee-saved register after a call.** -/
 theorem RegIs.of_saved {m m' : MachineData} (hS : Saved m m') {y : XReg}
     (hy : calleeSaved y = true) {v : BitVec 64} (h : Run.RegIs m y v) : Run.RegIs m' y v := by
@@ -144,13 +144,13 @@ theorem known_lit {m : MachineData} {vars : Nat → BitVec 64} {y : XReg} {c : N
     (h : Run.RegIs m y (BitVec.ofNat 64 c)) :
     (m.regs.getXReg y).toBitVec = (Sym.lit c).eval (r.env m vars) := h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem allOf_append {α : Type} {P : α → Prop} :
     ∀ {a : List α} {b : List α}, AllOf P a → AllOf P b → AllOf P (a ++ b)
   | [], _, _, hb => hb
   | _ :: _, _, ha, hb => ⟨ha.1, allOf_append ha.2 hb⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- No write of `S` in the region-0 bytes `o .. o + n` (`Run.noWriteIn`) is none in a part. -/
 theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n = true)
     (h1 : o ≤ o') (h2 : o' + n' ≤ o + n) : Run.noWriteIn S o' n' = true := by
@@ -215,7 +215,7 @@ end
 /-! ## Writes of a block -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A state with a write the memory already holds**: where `S` has no write, the state with
 `v`'s low `n` bytes at `o` in region `r` describes `m` too, when `m` has those bytes there. -/
@@ -264,7 +264,7 @@ theorem match_withLit {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {S 
 @[expose] def covers (ws : List Write) (r o n : Nat) (v : Sym) : Bool :=
   (List.range n).all fun i ↦ findWrite r (o + i) ws == some (v, i)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_of_covers {ws : List Write} {r o n : Nat} {v : Sym}
     (h : covers ws r o n v = true) : ∀ i < n, findWrite r (o + i) ws = some (v, i) := by
   intro i hi
@@ -309,7 +309,7 @@ theorem carry {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {x
   rw [byteOf_load h2 hn, ← addr_add, hb t h2]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The low 4 bytes of a `u32`'s number are its little-endian bytes. -/
 theorem bytes_u32 (x : UInt32) :
     (List.range 4).map (byteOf (BitVec.ofNat 64 x.toNat)) = u32Bytes x := by

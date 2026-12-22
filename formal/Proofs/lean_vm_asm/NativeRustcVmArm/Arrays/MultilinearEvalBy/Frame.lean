@@ -77,7 +77,7 @@ theorem sameOut (hb : Body m st) : Changes m st N (out m) 24 :=
     simp only [List.mem_singleton] at hr; subst r; exact .inl h) .inr)
 
 
-theorem blockFrame [Labels] (hS : StackOk m N) (hb : Body m st)
+theorem blockFrame [Kraken.Labels] (hS : StackOk m N) (hb : Body m st)
     {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState}
     (hm₀ : Match (Env.ofMachine st ((fb m, F) :: rs)) S₀ st)
     (hm : Match (Env.ofMachine st ((fb m, F) :: rs)) S₁ t)
@@ -93,7 +93,7 @@ theorem blockFrame [Labels] (hS : StackOk m N) (hb : Body m st)
       (by decide : 0 + 1632 ≤ F) hb.2 hi (.inl (by omega))
     simpa using he
 
-theorem blockOut [Labels] (hS : StackOk m N) (hb : Body m st)
+theorem blockOut [Kraken.Labels] (hS : StackOk m N) (hb : Body m st)
     (ho : OffStack m (out m) 24 N) (hor : Readable m (out m) 24)
     {S₀ S₁ : SState} {rs : List (BitVec 64 × Nat)}
     (hm₀ : Match (Env.ofMachine st ((fb m, F) :: (out m, 24) :: rs)) S₀ st)
@@ -108,7 +108,7 @@ theorem blockOut [Labels] (hS : StackOk m N) (hb : Body m st)
   exact Arrays.not_inRange_of_apart
     (Whir.apart_frame ho (by decide : F ≤ N) hS.2.1).symm (frameRead hS).2 hor.2 (by omega)
 
-theorem keepFrame [Labels] (hb : Body m st) {env : Env} {S₀ S₁ : SState}
+theorem keepFrame [Kraken.Labels] (hb : Body m st) {env : Env} {S₀ S₁ : SState}
     (hm₀ : Match env S₀ st) (hm : Match env S₁ t) (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hsp : S₁.sp = S₀.sp) (hmem : S₁.mem = []) : Body m t :=
   hb.of_regs hm₀ hm hwf hd (by simp [keepsRegs, noFree, hsp]) hmem
@@ -133,7 +133,7 @@ theorem frameApart (hS : StackOk m N) {a : BitVec 64} {n : Nat} (ha : OffStack m
 theorem frameAlign (hS : StackOk m N) : (fb m).toNat % 16 = 0 :=
   Arrays.frame_aligned hS (by decide : F ≤ N) rfl
 
-theorem frameByte [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {j : Nat}
+theorem frameByte [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {j : Nat}
     (hm : Match (Env.ofMachine st ((fb m, F) :: rs)) S t)
     (hwf : (Env.ofMachine st ((fb m, F) :: rs)).WF) (hj : j < F)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ (j < w.off ∨ w.off + w.n ≤ j)) :
@@ -149,7 +149,7 @@ theorem frameByte [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {j : Nat}
   rw [e] at h1 h2
   omega
 
-theorem outKeepsFrame [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {j : Nat}
+theorem outKeepsFrame [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {j : Nat}
     (hS : StackOk m N) (ha : OffStack m (out m) 24 N)
     (hm : Match (Env.ofMachine st ((fb m, F) :: (out m, 24) :: rs)) S t)
     (hwf : (Env.ofMachine st ((fb m, F) :: (out m, 24) :: rs)).WF) (hj : j < F)
@@ -158,7 +158,7 @@ theorem outKeepsFrame [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {j : 
   Whir.same_region hm hwf (r := 1) rfl hw _ (Arrays.not_inRange_of_apart
     (frameApart hS ha) (hwf.noWrap 0 _ _ rfl) (hwf.noWrap 1 _ _ rfl) hj)
 
-theorem writeEW [Labels] {env : Env} {S : SState} {r o n : Nat} {a : BitVec 64}
+theorem writeEW [Kraken.Labels] {env : Env} {S : SState} {r o n : Nat} {a : BitVec 64}
     {x : EW} {s₀ s₁ s₂ : Sym}
     (hm : Match env S t) (ha : env.regions[r]? = some (a, n)) (ho : o + 24 ≤ n)
     (f₀ : ∀ i < 8, findWrite r (o + i) S.mem = some (s₀, i))
@@ -176,7 +176,7 @@ theorem writeEW [Labels] {env : Env} {S : SState} {r o n : Nat} {a : BitVec 64}
   · exact hw1
   · exact hw2
 
-theorem loadEW [Labels] {env : Env} {r o : Nat} {v : EW}
+theorem loadEW [Kraken.Labels] {env : Env} {r o : Nat} {v : EW}
     (h : EWAt env.mem0 (loc (env.base r) o) v) :
     env.load r o 8 = v.c0.toBitVec ∧ env.load r (o + 8) 8 = v.c1.toBitVec ∧
       env.load r (o + 16) 8 = v.c2.toBitVec := by
@@ -185,7 +185,7 @@ theorem loadEW [Labels] {env : Env} {r o : Nat} {v : EW}
   rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, NativeRustcVm.addr_add] at h2
   exact ⟨Whir.load_word h0, Whir.load_word h1, Whir.load_word h2⟩
 
-theorem byteWrite [Labels] {env : Env} {S : SState} {r o n : Nat} {a : BitVec 64} {v : Nat}
+theorem byteWrite [Kraken.Labels] {env : Env} {S : SState} {r o n : Nat} {a : BitVec 64} {v : Nat}
     (hm : Match env S t) (ha : env.regions[r]? = some (a, n)) (ho : o < n)
     (hv : v < 256) (hw : findWrite r o S.mem = some (.lit v, 0)) :
     t.dmem.get? (loc a o) = some (UInt8.ofNat v) := by

@@ -197,13 +197,13 @@ private abbrev statePtr (m0 : MachineData) := reg m0 .rdx
 private abbrev stepN (m0 : MachineData) := (reg m0 .rsi).toNat
 private abbrev pointOff (m0 : MachineData) (i : Nat) : Nat := 80 + 24 * stepN m0 + 24 * i
 
-private theorem point_range [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem point_range [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {lo n : Nat} (hle : lo + n ≤ 1592) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (statePtr m0) lo) n q) :
     NativeRustcVm.InRange (statePtr m0) gkrStateBytes q :=
   inRange_of_off (pre_gk h).2.1 hle hq
 
-private theorem keep_point [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem keep_point [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d d' : Mem 64} {lo n : Nat} (hle : lo + n ≤ 1592) (hn : 0 < n)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (statePtr m0) lo) n))
     {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ lo)
@@ -215,7 +215,7 @@ private theorem keep_point [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     toNat_off (by omega), toNat_off (by omega)] at hq
   omega
 
-private theorem keep_source [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem keep_source [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d d' : Mem 64} {lo n : Nat} (hle : lo + n ≤ 1592)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (statePtr m0) lo) n))
     {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2096)
@@ -226,7 +226,7 @@ private theorem keep_source [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     exact fb_not_outs h (by omega) (.inr (point_range h hle hq))
 
 /-- Local writes to the GKR output do not touch the stack frame or its saved slots. -/
-private theorem point_frame [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem point_frame [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d d' : MachineData} (fr : FR m0 24 d) (hsp : rspOf d' = rspOf d)
     (hk : ∀ r, calleeSaved r = true → reg d' r = reg d r) (hkp : Kept d.dmem d'.dmem)
     {lo n : Nat} (hle : lo + n ≤ 1592)
@@ -249,7 +249,7 @@ private theorem point_frame [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
 private abbrev copyRegions (m0 : MachineData) (lo src width : Nat) : List (BitVec 64 × Nat) :=
   [(off (statePtr m0) lo, width), (off (fb m0) src, width)]
 
-private theorem wf_copy [Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
+private theorem wf_copy [Kraken.Labels] {a s0 g0 m0} (h : GkrStepPre a s0 g0 m0)
     {d : MachineData} (fr : FR m0 24 d) {lo src width : Nat} (hp : lo + width ≤ 1592)
     (hf : src + width ≤ 2096) (hw : 0 < width) :
     (Env.ofMachine d (copyRegions m0 lo src width)).WF := by
@@ -277,7 +277,7 @@ private theorem array_ew {d : Mem 64} {b : BitVec 64} {xs : Array EW} (h : Nativ
   rwa [Array.getElem_toList] at e
 
 /-- All three words are copied in their original order, independent of instruction order. -/
-private theorem copy_ew [Labels] {d : MachineData} {env : Env} {S : SState} (hm : Match env S d)
+private theorem copy_ew [Kraken.Labels] {d : MachineData} {env : Env} {S : SState} (hm : Match env S d)
     {r r' o o' n n' : Nat} {b b' : BitVec 64} {x : EW}
     (hb : env.regions[r]? = some (b, n)) (hb' : env.regions[r']? = some (b', n'))
     (hlo : o' + 24 ≤ n') (hv : NativeRustcVm.EWAt env.mem0 (off b o) x)
@@ -316,7 +316,7 @@ private structure CopyS (a : NativeRustcVm.Region) (m0 : MachineData) (xs y vs :
   copied : ∀ j (hj : j < xs.size), j < i →
     NativeRustcVm.EWAt d.dmem (off (statePtr m0) (pointOff m0 j)) xs[j]
 
-private theorem CopyS.block [Labels] {a m0 xs y vs s i d d'} (h : CopyS a m0 xs y vs s i d)
+private theorem CopyS.block [Kraken.Labels] {a m0 xs y vs s i d d'} (h : CopyS a m0 xs y vs s i d)
     (fr : FR m0 24 d') (hmem : d'.dmem = d.dmem) {env S}
     (hm : Match env S d') (hreg : ∀ r, env.regs r = reg d r)
     (hk : Keeps S keepCopy = true) : CopyS a m0 xs y vs s i d' := by
@@ -333,7 +333,7 @@ private theorem CopyS.block [Labels] {a m0 xs y vs s i d d'} (h : CopyS a m0 xs 
   · rw [hmem]; exact h.copied
 
 /-- A contiguous window of challenge slots was written, preserving the prefix and other regions. -/
-private theorem CopyS.advance [Labels] {a s0 g0 m0 xs y vs s i d d' width}
+private theorem CopyS.advance [Kraken.Labels] {a s0 g0 m0 xs y vs s i d d' width}
     (h : GkrStepPre a s0 g0 m0) (cs : CopyS a m0 xs y vs s i d)
     (hw : 0 < width) (hi : i + width ≤ xs.size)
     (hsp : rspOf d' = rspOf d) (hkp : Kept d.dmem d'.dmem)

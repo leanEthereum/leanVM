@@ -46,20 +46,20 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 /-- `jbe` to at most `5`. -/
 @[expose] def cJbe (v : Sym) : SBool := (SBool.cmp .ult .W64 v (.lit 5)).or (SBool.cmp .eq .W64 v (.lit 5))
 
-theorem eval_cJa [Labels] {env : Env} {v : Sym} {x : Nat} (hv : (v.eval env).toNat = x) :
+theorem eval_cJa [Kraken.Labels] {env : Env} {v : Sym} {x : Nat} (hv : (v.eval env).toNat = x) :
     (cJa v).eval env = decide (5 < x) := by
   simp only [cJa, SBool.eval, CmpOp.apply, low_W64, Sym.eval]
   rw [ult_of_toNat hv (toNat_ofNat_lt (by decide)), beq_of_toNat hv (toNat_ofNat_lt (by decide))]
   by_cases h1 : x < 5 <;> by_cases h2 : x = 5 <;> simp [h1, h2] <;> omega
 
-theorem eval_cJbe [Labels] {env : Env} {v : Sym} {x : Nat} (hv : (v.eval env).toNat = x) :
+theorem eval_cJbe [Kraken.Labels] {env : Env} {v : Sym} {x : Nat} (hv : (v.eval env).toNat = x) :
     (cJbe v).eval env = decide (x ≤ 5) := by
   simp only [cJbe, SBool.eval, CmpOp.apply, low_W64, Sym.eval]
   rw [ult_of_toNat hv (toNat_ofNat_lt (by decide)), beq_of_toNat hv (toNat_ofNat_lt (by decide))]
   by_cases h1 : x < 5 <;> by_cases h2 : x = 5 <;> simp [h1, h2] <;> omega
 
 /-- A block writing only offsets `lo` to `hi` of region `r`, as a range. -/
-theorem sameOutside_sub [Labels] {env : Env} {S : SState} {m : MachineData} (hwf : env.WF)
+theorem sameOutside_sub [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hwf : env.WF)
     (hm : Match env S m) {r : Nat} {b : BitVec 64} {sz lo hi : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hhi : hi ≤ sz)
     (hS : ∀ w ∈ S.mem, w.r = r ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) :

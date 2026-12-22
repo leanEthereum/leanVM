@@ -18,13 +18,13 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 
 /-- The final call's `μ ≤ 5` and basis rotation bounds follow from the deployed ladder. -/
 theorem final_call (hp : Placed code k0)
-    (hfl : ∀ a s level ba b w, Spec (Labels.label NativeRustcVmArm.Vm.FinalLevel.entryLabel)
+    (hfl : ∀ a s level ba b w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FinalLevel.entryLabel)
       (FinalLevelPre a s level ba b w) (FinalLevelPost a s level b w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {st0 : MachineData} {st : MachineState} (hm : Mid a s0 levels b claim m0 rate k s w st0)
     (hf : WFr m0 st.data) (hts : TStateAt st.data.dmem (tA m0) a s)
     (hwa : WhirAt st.data.dmem (pA m0) w) (hk : k + 1 = levels.length)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.FinalLevel.entryLabel ∧
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.FinalLevel.entryLabel ∧
       retOf st.data = Host.addrOf (k0 + b5Offset))
     (hx0 : st.data.regs.X0 = m0.regs.X0) (hx1 : st.data.regs.X1.toNat = k)
     (hx2 : st.data.regs.X2.toNat = rate + 3 * k)

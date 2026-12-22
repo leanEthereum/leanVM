@@ -14,9 +14,9 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : EW} {e : Option EW} {m0 : MachineData}
 
 abbrev ReadTailSpec := ∀ a s,
-  Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
+  Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
 
-abbrev SumSpec := Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost
+abbrev SumSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost
 
 /-- Read the tail at offset `o`, passing the exact changed range to the continuation. -/
 theorem readTail (h : RoundPolyPre a s c e m0) (hrs : ReadTailSpec)

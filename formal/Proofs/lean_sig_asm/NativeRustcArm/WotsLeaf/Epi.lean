@@ -25,12 +25,12 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseO0 (m m0 : MachineData) : (Env.ofMachine m (regsO m0)).base 0 = frA m0 :=
   Env.base_ofMachine m _ _ rfl
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseO1 (m m0 : MachineData) : (Env.ofMachine m (regsO m0)).base 1 = outA m0 :=
   Env.base_ofMachine m _ _ rfl
 
@@ -116,7 +116,7 @@ theorem epilogue (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m
   · rw [hdm]; exact hk
 
 omit [Host] in
-theorem written_out [Labels] {m m0 : MachineData} {S : SState} {a : BitVec 64}
+theorem written_out [Kraken.Labels] {m m0 : MachineData} {S : SState} {a : BitVec 64}
     (hS : S.mem = [⟨1, 0, 1, .lit 0⟩]) (h : Written (Env.ofMachine m (regsO m0)) S a) :
     a = outA m0 := by
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := h

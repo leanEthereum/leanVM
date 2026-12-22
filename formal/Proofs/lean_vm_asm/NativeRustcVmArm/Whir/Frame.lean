@@ -33,7 +33,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **`frameWrites` gives `WriteOk`**, the regions `wr` being outputs. -/
 theorem writeOk_of {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {F : Nat}

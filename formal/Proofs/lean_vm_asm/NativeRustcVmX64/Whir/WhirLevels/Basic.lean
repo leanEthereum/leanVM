@@ -62,7 +62,7 @@ abbrev runAll (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
 abbrev w48 (m0 : MachineData) : UInt64 := .ofBitVec (1#64 - reg m0 .r9)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The entry's facts**, the levels the ladder of `logN` at the rate exponent `rate`. -/
 structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (ba : BasisAddrs)
@@ -178,7 +178,7 @@ theorem final_le : 144 + finalLevelStack ≤ whirLevelsStack := by
 theorem frame_le : 144 ≤ whirLevelsStack := by unfold whirLevelsStack; omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {o : Nat}
 
 theorem Ctx.of_pre (h : WhirLevelsPre a s0 levels ba b claim m0) :

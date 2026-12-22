@@ -25,14 +25,14 @@ variable [Host] {k : Nat}
 
 /-- **`table_sumcheck` meets its contract.** -/
 theorem tableSumcheck_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x)
       (SumcheckPlainPost a s x))
-    (hw : Spec (Labels.label NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
-    (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel)
+    (hw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
+    (htt : ∀ a s heights forms, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
     {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW} :
-    Spec (Labels.label NativeRustcVmX64.Vm.TableSumcheck.entryLabel) (TableSumcheckPre a s heights bus)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableSumcheck.entryLabel) (TableSumcheckPre a s heights bus)
       (TableSumcheckPost a s heights bus) := by
   intro m0 h
   rw [lbl_entry hp]

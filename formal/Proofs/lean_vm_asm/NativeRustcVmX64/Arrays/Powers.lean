@@ -61,7 +61,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
   exact ⟨hpc'', hrsp, by rw [hd, powers_eq]; exact ha, fun p h ↦ by rw [hd]; exact hb.same p h, hsv⟩
 
 private theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {s : MachineState} (hpre : PowersPre m)
     (hpc : s.pc = Host.addrOf (k + b2Offset)) (hI : Inv m i s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
@@ -215,7 +215,7 @@ private theorem turn (hp : Placed code k)
     simp only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by decide] at hpc4
     rw [eval_not, eval_cmp_eq, eval_reg, eval_add, eval_lit, eval_reg] at hpc4
     change s4.pc = (if (!(reg s3.data .r13 == 24#64 + reg s3.data .rbp)) = true then
-      Labels.label label_2 else Host.addrOf (k + b4Offset)) at hpc4
+      Kraken.Labels.label! label_2 else Host.addrOf (k + b4Offset)) at hpc4
     rw [e3 .r13 rfl rfl rfl rfl, e3 .rbp rfl rfl rfl rfl, hI.r13, hI.rbp, hnext,
       ofNat_beq (by omega) (by omega)] at hpc4
     obtain ⟨hT, hNo⟩ := pc_cond hpc4
@@ -231,8 +231,8 @@ private theorem turn (hp : Placed code k)
 
 /-- `powers` fills the output slice with successive cubic powers of the base. -/
 public theorem powers_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost := by
   intro m hpre
   rw [hp.label entry_at]
   have hS := hpre.1

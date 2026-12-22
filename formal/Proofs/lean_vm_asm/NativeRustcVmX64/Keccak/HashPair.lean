@@ -39,7 +39,7 @@ theorem bv_sub_toNat {a : BitVec 64} {n : Nat} (h : n ≤ a.toNat) :
   rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn]; exact h), hn]
 
 /-- Word `i` of a digest, loaded from a region holding it. -/
-theorem load_digest [Labels] {env : Env} {r : Nat} {D : LeanVM.Protocol.Digest256}
+theorem load_digest [Kraken.Labels] {env : Env} {r : Nat} {D : LeanVM.Protocol.Digest256}
     (h : NativeRustcVm.WordsAt env.mem0 (env.base r) D.toList) {i : Nat} (hi : i < 4) :
     env.load r (8 * i) 8 = (D.toList.getD i 0).toBitVec := by
   apply load_wordAt
@@ -58,7 +58,7 @@ theorem bytesAt_words {d : DataMem} {a : BitVec 64} {ws : List UInt64}
     KeccakF.getElem_eq_getD', show ws.flatMap NativeRustcVm.wordBytes =
       Native.Keccak.wordsBytes ws from rfl, Native.Keccak.Proof.getD_wordsBytes]
 
-theorem keeps_saved [Labels] {env : Env} {S0 S : SState} {m0 m m' : MachineData}
+theorem keeps_saved [Kraken.Labels] {env : Env} {S0 S : SState} {m0 m m' : MachineData}
     (hs0 : Saved m0 m) (hm0 : Match env S0 m) (hm : Match env S m') (hwf : env.WF)
     (hd : m.dmem = env.mem0) (hk : keeps S0 S = true) : Saved m0 m' := by
   have hs := Match.saved hm0 hm hwf hd hk
@@ -69,12 +69,12 @@ variable [Host]
 set_option linter.unusedSimpArgs false in
 /-- **`hash_pair` meets its contract.** -/
 theorem hashPair_spec {k : Nat} (hp : Placed Vm.HashPair.code k)
-    (hkw : Spec (Labels.label NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel) Keccak256WordsHashPre
+    (hkw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel) Keccak256WordsHashPre
       Keccak256WordsHashPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.HashPair.entryLabel) HashPairPre HashPairPost := by
   intro m0 hpre
   obtain ⟨hstk, hrc, hml, hnl, hmr, hnr, hmo, hno, hapl, hapr, hapo, hapor, hgot⟩ := hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.HashPair.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.HashPair.b0Offset) from hp.label NativeRustcVmX64.Vm.HashPair.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.HashPair.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.HashPair.b0Offset) from hp.label NativeRustcVmX64.Vm.HashPair.entry_at]
   have hK : hashPairStack = 784 := rfl
   have hK' : keccak256WordsStack = 704 := rfl
   obtain ⟨hle, hsnw, hsm⟩ := hstk

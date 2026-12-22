@@ -55,14 +55,14 @@ structure FrameAt (m0 st : MachineData) : Prop where
   claims : fw m0 st 24 = reg m0 .rsi
 
 /-- The loop either retains the bitmap's address or, in the final table, the success byte. -/
-def Extra [Labels] (R : Regs) (st : MachineData) : Prop :=
+def Extra [Kraken.Labels] (R : Regs) (st : MachineData) : Prop :=
   match R with
   | .direct => True
   | .held | .heldAlt => reg st .rbx = rodataAddr .keccakVirtual
   | .last => (reg st .rbp).toNat % 256 = 1
 
 /-- The value cursor and loop frame, shared by the read, push and advance blocks. -/
-structure Cursor [Labels] (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Regs)
+structure Cursor [Kraken.Labels] (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Regs)
     (t j : Nat) (st : MachineData) : Prop where
   frame : FrameAt m0 st
   a : reg st R.a = valAddr m0 t + BitVec.ofNat 64 (24 * j)
@@ -73,13 +73,13 @@ structure Cursor [Labels] (ev : Array (Array EW × Array EW)) (m0 : MachineData)
   extra : Extra R st
 
 /-- At the head, the claims in memory are exactly the filtered prefix. -/
-structure LoopAt [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
+structure LoopAt [Kraken.Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
     (m0 : MachineData) (R : Regs) (t j : Nat) (st : MachineData) : Prop
     extends Cursor ev m0 R t j st where
   claims : ClaimsWAt st.dmem (reg m0 .rsi) (cs ++ (pre ev t j).toArray)
 
 /-- The contract, reached. -/
-abbrev Goal [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW) (m0 : MachineData)
+abbrev Goal [Kraken.Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TableColumnClaimsPost ev cs m0 st.data
 
@@ -113,7 +113,7 @@ theorem FrameAt.congr {m0 st st' : MachineData} (h : FrameAt m0 st)
   ⟨h.body.congr_frame hsp hd, by unfold fw; rw [hd]; exact h.evals,
     by unfold fw; rw [hd]; exact h.claims⟩
 
-theorem Extra.congr [Labels] {R : Regs} {st st' : MachineData} (h : Extra R st)
+theorem Extra.congr [Kraken.Labels] {R : Regs} {st st' : MachineData} (h : Extra R st)
     (hk : ∀ r ∈ (match R with | .direct => [] | .held | .heldAlt => [Reg64.rbx] | .last => [Reg64.rbp]),
       reg st' r = reg st r) : Extra R st' := by
   cases R
@@ -125,7 +125,7 @@ theorem Extra.congr [Labels] {R : Regs} {st st' : MachineData} (h : Extra R st)
   · simp only [Extra] at h ⊢
     rw [hk .rbp (by simp)]; exact h
 
-theorem Cursor.congr [Labels] {ev m0 R t j st st'} (h : Cursor ev m0 R t j st)
+theorem Cursor.congr [Kraken.Labels] {ev m0 R t j st st'} (h : Cursor ev m0 R t j st)
     (hr : ∀ r, calleeSaved r = true → reg st' r = reg st r)
     (hf : FrameAt m0 st') : Cursor ev m0 R t j st' :=
   ⟨hf, (hr _ (by cases R <;> decide)).trans h.a, (hr _ (by cases R <;> decide)).trans h.remaining,
@@ -133,7 +133,7 @@ theorem Cursor.congr [Labels] {ev m0 R t j st st'} (h : Cursor ev m0 R t j st)
     (hr _ (by cases R <;> decide)).trans h.c,
     h.extra.congr fun r hm ↦ hr _ (by cases R <;> simp_all [calleeSaved])⟩
 
-theorem LoopAt.congr [Labels] {ev cs m0 R t j st st'} (h : LoopAt ev cs m0 R t j st)
+theorem LoopAt.congr [Kraken.Labels] {ev cs m0 R t j st st'} (h : LoopAt ev cs m0 R t j st)
     (hr : ∀ r, calleeSaved r = true → reg st' r = reg st r)
     (hsp : rspOf st' = rspOf st) (hd : st'.dmem = st.dmem) : LoopAt ev cs m0 R t j st' :=
   ⟨h.toCursor.congr hr (h.frame.congr hsp hd), by rw [hd]; exact h.claims⟩
@@ -144,7 +144,7 @@ theorem base_lt {t : Nat} : base t < 100 := by
 
 /-! ## The evaluations -/
 
-variable [Labels] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
+variable [Kraken.Labels] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
 theorem pre_parts (h : TableColumnClaimsPre ev cs m0) :
     StackOk m0 N ∧ ReadIn m0 (reg m0 .rdi) tableEvalsBytes N [⟨reg m0 .rsi, claimsBytes⟩] ∧
@@ -200,7 +200,7 @@ theorem frame_keep {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     (hp : ¬InRange (stackBelow m0 F) L p) : st'.dmem.get? p = st.dmem.get? p :=
   hm.get?_mem0 hwf fun h ↦ hp (written_region0 rfl hwf hL hw h)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem fw_congr {st st' : MachineData} (o : Nat)
     (h : ∀ i < 8, st'.dmem.get? (stackBelow m0 F + BitVec.ofNat 64 (o + i)) =
       st.dmem.get? (stackBelow m0 F + BitVec.ofNat 64 (o + i))) :

@@ -57,7 +57,7 @@ theorem weights_next_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verif
       rw [NativeRustcVm.addr_add_add, show 1536 * i + 1536 = 1536 * (i + 1) by omega] at h'
       exact h'
   change st.pc = (if !(18446744073709551552#64 + (wEnv m d).load 0 56 8 == 0#64)
-    then Labels.label label_34 else Host.addrOf (k + b72Offset)) at hpc
+    then Kraken.Labels.label! label_34 else Host.addrOf (k + b72Offset)) at hpc
   rw [hcmp] at hpc
   by_cases hn : i + 1 = 25
   · have hs : st.pc = Host.addrOf (k + b72Offset) := by simpa [hn] using hpc

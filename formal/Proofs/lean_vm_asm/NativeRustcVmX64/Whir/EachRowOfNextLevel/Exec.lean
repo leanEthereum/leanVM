@@ -25,7 +25,7 @@ abbrev frameBytes : Nat := 2240
 
 def slots : Slots := [(2216, .rbp), (2208, .r15), (2200, .r14), (2192, .r13), (2184, .r12), (2176, .rbx)]
 def entryS : SState :=
-  (init [frameBytes, 8] [(.rsp, .ptr 0 F)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [frameBytes, 8] [(.rsp, .ptr 0 F)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 def bodyS : SState := init [frameBytes] [(.rsp, .ptr 0 8)]
 def queryAddr : Sym := .bin .add .W64 (.load 0 80 8) (.reg .r13)

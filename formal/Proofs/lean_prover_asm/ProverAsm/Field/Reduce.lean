@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Field.Clmul
+import ProverAsm.Heavy
+public meta import Kraken.X64.SIMD
+public meta import Spec.Field
 
 /-!
 # `gf2_64.rs`'s reductions are `K`'s product
@@ -117,7 +120,7 @@ theorem reduce_clmul (x y : K) :
 /-- `spillTable`'s bytes. -/
 theorem spillTable_eq : ∀ n : Fin 16,
     spillTable.lane 8 n = ((n.val ^^^ n.val <<< 1 ^^^ n.val <<< 3 ^^^ n.val <<< 4 : ℕ) : BitVec 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- The high word of `h · 0x1B` is `K.tailHigh h`, its low word `K.tailLow h`. -/
 theorem clmul_reductionConstant (h : UInt64) :
@@ -142,7 +145,7 @@ theorem shuffleBytes_spillTable (s : UInt64) (hs : s.toNat < 16) :
   have hall : ∀ n : Fin 16,
       BitVec.shuffleBytes (w := .W128) spillTable ((BitVec.ofNat 64 n).setWidth 128) =
         (K.tailLow (UInt64.ofNat n)).toBitVec.setWidth 128 := by
-    decide +kernel
+    heavy_decide
   have := hall ⟨s.toNat, hs⟩
   rwa [show UInt64.ofNat s.toNat = s from UInt64.ofNat_toNat,
     show BitVec.ofNat 64 s.toNat = s.toBitVec from BitVec.ofNat_toNat 64 s.toBitVec] at this

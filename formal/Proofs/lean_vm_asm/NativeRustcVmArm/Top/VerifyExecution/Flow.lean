@@ -23,7 +23,7 @@ open NativeRustcVm (Region)
 public section
 
 section
-variable [Labels] {a : Region} {m0 st : MachineData}
+variable [Kraken.Labels] {a : Region} {m0 st : MachineData}
 
 /-- What `verify_execution` ends in, its walk's result `r`: returned to the caller, X0 `r`'s
 success, the `TState` its last state, memory changed only where `Writable`, the callee-saved
@@ -175,11 +175,11 @@ theorem hb24 (hp : Placed code k) : b24.IsInfixAt Host.prog (k + NativeRustcVmAr
 theorem hb25 (hp : Placed code k) : b25.IsInfixAt Host.prog (k + b25Offset) :=
   b25_in_code.trans hp.1 (by simp [b25])
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyExecution.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyExecution.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b0Offset) :=
   hp.label (j := entryOffset) entry_at
-theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
+theorem lbl_13 (hp : Placed code k) : Kraken.Labels.label! label_13 = Host.addrOf (k + b24Offset) :=
   hp.label (j := b24Offset) label_13_at
-theorem lbl_14 (hp : Placed code k) : Labels.label label_14 = Host.addrOf (k + b25Offset) :=
+theorem lbl_14 (hp : Placed code k) : Kraken.Labels.label! label_14 = Host.addrOf (k + b25Offset) :=
   hp.label (j := b25Offset) label_14_at
 
 
@@ -241,7 +241,7 @@ private theorem branchTo (g : Geo a m0) {ds : List Directive} {j : Nat} {S₁ : 
     {r : Option (Unit × TState)} (hnone : b = false → r = none)
     (onFail : b = false → ∀ st' : MachineState, At m0 st'.data →
       (∀ x, st'.data.regs.getXReg x = st.data.regs.getXReg x) →
-      st'.pc = Labels.label dst → Eventually (step1 Host.exe) (Done a m0 none) st')
+      st'.pc = Kraken.Labels.label! dst → Eventually (step1 Host.exe) (Done a m0 none) st')
     (cont : b = true → ∀ st' : MachineState, At m0 st'.data →
       (∀ x, st'.data.regs.getXReg x = st.data.regs.getXReg x) → st'.data.dmem = st.data.dmem →
       st'.pc = Host.addrOf (k + j + ds.length) → Eventually (step1 Host.exe) (Done a m0 r) st') :

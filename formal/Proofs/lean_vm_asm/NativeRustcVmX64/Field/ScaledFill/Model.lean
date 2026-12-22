@@ -58,7 +58,7 @@ theorem mulX_toBitVec (u : UInt64) : (mulX u).toBitVec = NativeRustcVm.Field.tim
     UInt64.toBitVec_sub, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight]
   rfl
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- **The forms of a window**: its entries' and next power's limbs, from the power's. -/
 theorem window_forms {pr : EW → UInt64} (hpr : LimbProj pr) {q : EW} {f : Form}

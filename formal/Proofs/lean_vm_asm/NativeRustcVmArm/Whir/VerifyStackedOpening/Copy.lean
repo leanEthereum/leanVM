@@ -20,7 +20,7 @@ open LeanVM.Parameters
 @[expose] public section
 
 /-- **At `b35`**: the levels at the frame's byte 160, their count in X5. -/
-structure AtB35 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtB35 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   com : Common a s layout cs m0 st
@@ -68,7 +68,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 /-- **From `b33`** to `b35`: the levels copied, their count checked. -/
 theorem copy_b33 (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {R : MachineState → Prop}
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {R : MachineState → Prop}
     (cont : ∀ st, AtB35 a s layout target cs value ls m0 st →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b35Offset)⟩)
     {st : MachineData} (hb : AtB33 a s layout target cs value ls m0 st) :

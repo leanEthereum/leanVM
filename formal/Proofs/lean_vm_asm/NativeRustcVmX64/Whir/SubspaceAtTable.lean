@@ -34,7 +34,7 @@ theorem eight_mul (x : BitVec 64) :
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
   omega
 
-theorem ptr_eval [Labels] {m0 st : MachineData} {F : Nat} {vars : Nat → BitVec 64}
+theorem ptr_eval [Kraken.Labels] {m0 st : MachineData} {F : Nat} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (frameEnv m0 st F vars ret) = stackBelow m0 F + BitVec.ofNat 64 o :=
   by show stackBelow m0 F + BitVec.ofInt 64 (o : Int) = _; rw [ofInt_ofNat]
@@ -60,7 +60,7 @@ abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
   s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ SubspaceAtTablePost m0 s.data
 
 /-- **After the loop**: the count, the copy, the epilogue. -/
-theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+theorem finish (hp : Placed code k) (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset)) (hD : Done m0 st.data) :
     Eventually (step1 Host.exe) (Post m0) st := by
@@ -169,11 +169,11 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
 
 /-- **`subspace_at_table` meets its contract.** -/
 theorem subspaceAtTable_spec (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
-    (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hn31, htin, houtin, hap, hgot⟩ := hpre'
@@ -184,7 +184,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hS1 := hS.1
   have hS2 := hS.2.1
-  rw [show Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b0Offset) from hp.label NativeRustcVmX64.Vm.SubspaceAtTable.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b0Offset) from hp.label NativeRustcVmX64.Vm.SubspaceAtTable.entry_at]
   -- `b0a`: the prologue
   have hwf0 := frame_wf (m := m0) (vars := fun _ ↦ 0) (ret := 0) (stackOk_mono hS hF)
     fun _ h ↦ h
@@ -282,7 +282,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   rw [eval_test, eval_reg, Env.ofMachine_regs, show st3.data.regs.get64 .rbx = reg m0 .rdx from
     e3 .rbx (by simp)] at hpc4
   obtain ⟨hT, hF4⟩ := Arrays.pc_cond hpc4
-  have hl3 : Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.label_3 = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset) := hp.label NativeRustcVmX64.Vm.SubspaceAtTable.label_3_at
+  have hl3 : Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceAtTable.label_3 = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset) := hp.label NativeRustcVmX64.Vm.SubspaceAtTable.label_3_at
   by_cases hn0 : nOf m0 = 0
   · have hz : (reg m0 .rdx == BitVec.ofNat 64 0) = true := by
       rw [bv_beq_toNat]; simp [← hnn, hn0]

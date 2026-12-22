@@ -150,7 +150,7 @@ theorem word_keep {d d' : DataMem} {a : BitVec 64} {w : UInt64} {R : BitVec 64 �
   NativeRustcVm.BytesAt.of_sameOutside h hs (fun i hi => hn i (by rwa [NativeRustcVm.length_wordBytes] at hi))
 
 /-- A symbolically executed block whose writes are confined to one region. -/
-theorem same_region [Labels] {e : Env} {S : SState} {s : MachineData} (hm : Match e S s) (hwf : e.WF)
+theorem same_region [Kraken.Labels] {e : Env} {S : SState} {s : MachineData} (hm : Match e S s) (hwf : e.WF)
     {r : Nat} {b : BitVec 64} {N lo hi : Nat} (hb : e.regions[r]? = some (b, N))
     (h : ∀ w ∈ S.mem, w.r = r ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) :
     SameOutside e.mem0 s.dmem (fun p => b.toNat + lo ≤ p.toNat ∧ p.toNat < b.toNat + hi) := by

@@ -52,10 +52,10 @@ def hashStack : Nat := 400 + keccakFStack
 def stackBelow (m : MachineData) (n : Nat) : BitVec 64 := m.regs.SP.toBitVec - BitVec.ofNat 64 n
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The address of the round constants. -/
-def rcAddr : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
+def rcAddr : BitVec 64 := (Kraken.label! NativeRustcArm.roundConstantsLabel).toBitVec
 
 /-- The round constants are at their label, apart from the `n` bytes below SP. -/
 def RcAt (m : MachineData) (n : Nat) : Prop :=

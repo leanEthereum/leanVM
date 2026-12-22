@@ -32,16 +32,16 @@ variable [Host] {k : Nat}
 
 /-- **`BasisW::eval`'s contract.** -/
 theorem basisWEval_spec (hp : Placed code k)
-    (hpl : ∀ L, Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
+    (hpl : ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
       (LayoutWPlacementPost L))
-    (hrcw : Spec (Labels.label NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost)
-    (hcw : Spec (Labels.label NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) (ba : BasisAddrs) (b : BasisW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b) := by
+    (hrcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost)
+    (hcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) (ba : BasisAddrs) (b : BasisW) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b) := by
   intro m0 hpre
   obtain ⟨v, h⟩ := in_of_pre hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BasisWEval.b0Offset) from hp.label NativeRustcVmX64.Vm.BasisWEval.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.BasisWEval.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BasisWEval.b0Offset) from hp.label NativeRustcVmX64.Vm.BasisWEval.entry_at]
   have hend : ∀ st : MachineState, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BasisWEval.b22Offset) → End m0 ba b v st.data →
       Eventually (step1 Host.exe) (Goal m0 b) st :=
     fun st hpc he ↦ ood_scale hp h hpc he fun st' hpc' ha hs ↦ finish hp h heq hmul hpc' ha hs

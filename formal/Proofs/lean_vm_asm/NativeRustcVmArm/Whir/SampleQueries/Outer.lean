@@ -103,7 +103,7 @@ private theorem dispatch (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st 
   have e8 : k + b8Offset + b8.length = k + b9Offset := by rw [Nat.add_assoc, b8_next]
   simp only [PcOk] at hp'
   sym_simp at hp'
-  change u.pc = (if (st.data.regs.X24.toBitVec == 0#64) = true then Labels.label ".LSampleQueries_5"
+  change u.pc = (if (st.data.regs.X24.toBitVec == 0#64) = true then Kraken.Labels.label! ".LSampleQueries_5"
     else Host.addrOf (k + b8Offset + b8.length)) at hp'
   simp only [beq_iff_eq, word_zero_iff, hfixed.per] at hp'
   by_cases hz : 192 / dep m = 0
@@ -127,7 +127,7 @@ private theorem dispatch (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st 
 
 /-- At b6, return if all positions were written; otherwise run the real squeeze call. -/
 theorem outerStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset))
     {j r : Nat} {s : TState} {qs : List UInt64} (ho : Outer a s0 m j r s qs st.data) :
     Eventually (step1 Host.exe) (fun u ↦ Goal a s0 m u ∨ (u.pc = Host.addrOf (k + b5Offset) ∧
@@ -140,7 +140,7 @@ theorem outerStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have e6 : k + b6Offset + b6.length = k + b7Offset := by rw [Nat.add_assoc, b6_next]
   simp only [PcOk] at hp1
   sym_simp at hp1
-  change st1.pc = (if (st.data.regs.X27.toBitVec == 0#64) = true then Labels.label ".LSampleQueries_12"
+  change st1.pc = (if (st.data.regs.X27.toBitVec == 0#64) = true then Kraken.Labels.label! ".LSampleQueries_12"
     else Host.addrOf (k + b6Offset + b6.length)) at hp1
   simp only [beq_iff_eq, word_zero_iff, ho.remaining] at hp1
   by_cases hr : r = 0

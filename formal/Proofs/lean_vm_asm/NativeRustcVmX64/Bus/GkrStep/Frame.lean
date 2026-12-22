@@ -73,7 +73,7 @@ theorem le0 : 2096 + sumcheckGkrStack ≤ gkrStepStack := by
   omega
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem pre_stack (h : GkrStepPre a s0 g0 m0) : StackOk m0 gkrStepStack := h.1
 theorem pre_rc (h : GkrStepPre a s0 g0 m0) : RcAt m0 gkrStepStack := h.2.1
@@ -149,13 +149,13 @@ theorem wfS (h : GkrStepPre a s0 g0 m0) {d : MachineData} (hk : Kept m0.dmem d.d
   subst hx
   exact ⟨Mapped.keeps (pre_gk h).1 hk, (pre_gk h).2.1⟩
 
-omit [Labels] in
-theorem match_head [Labels] {d : MachineData} (fr : FR m0 24 d) (ret : BitVec 64) :
+omit [Kraken.Labels] in
+theorem match_head [Kraken.Labels] {d : MachineData} (fr : FR m0 24 d) (ret : BitVec 64) :
     Match (frameEnv m0 d 2096 [] (fun _ ↦ 0) ret) headS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
-omit [Labels] in
-theorem match_sS [Labels] {d : MachineData} (fr : FR m0 24 d) (hbx : reg d .rbx = reg m0 .rdx)
+omit [Kraken.Labels] in
+theorem match_sS [Kraken.Labels] {d : MachineData} (fr : FR m0 24 d) (hbx : reg d .rbx = reg m0 .rdx)
     (ret : BitVec 64) :
     Match (frameEnv m0 d 2096 [(reg m0 .rdx, 1592)] (fun _ ↦ 0) ret) sS d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, known_ptr rfl hbx, trivial⟩
@@ -328,16 +328,16 @@ end
 /-! ## Blocks -/
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keeps_reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64}
     (hr : r ∈ rs) : S.reg r = some (.reg r) := by
   unfold Keeps at h
   rw [List.all_eq_true] at h
   simpa using h r hr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem cs_mem {r : Reg64} (h : calleeSaved r = true) : r ∈ cs6 := by
   cases r <;> first | exact absurd h (by decide) | simp [cs6]
 
@@ -353,7 +353,7 @@ theorem rv {d d' : MachineData} {rs' : List (BitVec 64 × Nat)} {vars : Nat → 
     {v : Sym} (h : S.reg r = some v) : reg d' r = v.eval (Env.ofMachine d rs' vars ret) :=
   hm.regs _ _ h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem W0_spec {S : SState} {ivs : List (Nat × Nat)} (h : W0 S ivs = true) :
     ∀ w ∈ S.mem, w.r = 0 ∧ ∃ p ∈ ivs, p.1 ≤ w.off ∧ w.off + w.n ≤ p.2 := by
   intro w hw
@@ -363,7 +363,7 @@ theorem W0_spec {S : SState} {ivs : List (Nat × Nat)} (h : W0 S ivs = true) :
   simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true, decide_eq_true_eq] at this
   exact this
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem W01_spec {S : SState} {ivs : List (Nat × Nat)} {lo hi : Nat} (h : W01 S ivs lo hi = true) :
     ∀ w ∈ S.mem, (w.r = 0 ∧ ∃ p ∈ ivs, p.1 ≤ w.off ∧ w.off + w.n ≤ p.2) ∨
       (w.r = 1 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) := by
@@ -439,7 +439,7 @@ theorem FR.block_nil (h : GkrStepPre a s0 g0 m0) {o o' : Nat} {d d' : MachineDat
     (hmem : S.mem = []) : FR m0 o' d' ∧ d'.dmem = d.dmem :=
   ⟨(Fr.block0 fr (pre_stack h) N_ge hwf hm hmid slots_le (by simp [hmem])).1, hm.dmem_eq hwf hmem⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A stack argument a block wrote in the frame, RSP at offset `c`. -/
 theorem stackArg_of {d : MachineData} {c : Nat} (hrsp : rspOf d = off (fb m0) c) {i : Nat}
     {w : UInt64} (hw : NativeRustcVm.WordAt d.dmem (off (fb m0) (c + 8 + 8 * i)) w) :
@@ -451,7 +451,7 @@ theorem stackArg_of {d : MachineData} {c : Nat} (hrsp : rspOf d = off (fb m0) c)
 end
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The registers kept through the sumcheck and reads of the three children. -/
 structure Regs (m0 : MachineData) (xs : Array EW) (d : MachineData) : Prop where
@@ -461,7 +461,7 @@ structure Regs (m0 : MachineData) (xs : Array EW) (d : MachineData) : Prop where
   rbp : (reg d .rbp).toNat = 2 ^ (reg m0 .rsi).toNat
   r12 : (reg d .r12).toNat = xs.size
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Regs.call {m0 d d' : MachineData} {xs : Array EW} (h : Regs m0 xs d)
     (hs : ∀ r, calleeSaved r = true → reg d' r = reg d r) : Regs m0 xs d' :=
   ⟨(hs .rbx rfl).trans h.rbx, (hs .r14 rfl).trans h.r14, (hs .r15 rfl).trans h.r15,

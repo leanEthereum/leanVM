@@ -77,8 +77,8 @@ private theorem ewArg_one : ewArg 1#64 0#64 0#64 = 1 := by decide +kernel
 
 /-- **`eq_kernel` meets its contract.** -/
 theorem eqKernel_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost := by
   intro m0 hpre
   rw [lbl_entry hp]
   have hpre' := hpre

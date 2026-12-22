@@ -27,23 +27,23 @@ def Keep2 (r : Run) (d : DataMem) : Prop :=
 
 /-- **At `b3`**: the chain values at `4976`, the path at `1136`; the registers `Regs`, RBP
 `be32(e)`, R14 `memcpy`. -/
-def LS3 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS3 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Keep2 r m.dmem ∧ BytesAt m.dmem (r.off 4976) (slice r.sigB 24 1600) ∧
     BytesAt m.dmem (r.off 1136) (slice r.sigB 1624 640) ∧ Regs r m ∧ Run.RegIs m .rbp r.beReg ∧
-    Run.RegIs m .r14 (Labels.label "memcpy").toBitVec
+    Run.RegIs m .r14 (Kraken.Labels.label! "memcpy").toBitVec
 
 /-- **At `b4`**: the chain values at `4976`, the path at `4336`; the registers of `LS3`. -/
-def LS4 (r : Run) [Labels] (m : MachineData) : Prop :=
+def LS4 (r : Run) [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ Keep2 r m.dmem ∧ BytesAt m.dmem (r.off 4976) (slice r.sigB 24 1600) ∧
     BytesAt m.dmem (r.off 4336) (slice r.sigB 1624 640) ∧ Regs r m ∧ Run.RegIs m .rbp r.beReg ∧
-    Run.RegIs m .r14 (Labels.label "memcpy").toBitVec
+    Run.RegIs m .r14 (Kraken.Labels.label! "memcpy").toBitVec
 
 end
 
 public section
 
 /-- **`be32(e)` in RBP**: `movl 12(%rsp), %ebp` loads `r.beReg`. -/
-theorem load_beReg (r : Run) [Labels] {m : MachineData}
+theorem load_beReg (r : Run) [Kraken.Labels] {m : MachineData}
     (h : BytesAt m.dmem (r.off 12) (be32 r.e)) {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (Sym.load 0 12 4).eval (envIn r m vars ret) = r.beReg := by
   show Env.load _ 0 12 4 = _

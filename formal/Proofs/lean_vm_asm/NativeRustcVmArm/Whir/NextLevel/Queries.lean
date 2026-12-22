@@ -43,10 +43,10 @@ sym_block suffix_b11 := exec b11 fS
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 m m' : MachineData} {point : Array EW} {qs : Array UInt64}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The entire fresh glue slot fits in the state. -/
 theorem glueSpan (hroom : w.glued.size < gluedCap) :
     gluedOff + 8 + gluedBytes * w.glued.size + gluedBytes ≤ stateBytes := by
@@ -54,7 +54,7 @@ theorem glueSpan (hroom : w.glued.size < gluedCap) :
   change w.glued.size < 5 at hroom
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- State preservation also preserves the uncommitted point and query buffers. -/
 theorem Payload.agree (hp : Payload m0 w point qs m.dmem) (hroom : w.glued.size < gluedCap)
     (ha : Agree m.dmem m'.dmem (pA m0) stateBytes (fun _ ↦ False)) : Payload m0 w point qs m'.dmem := by
@@ -70,7 +70,7 @@ theorem Payload.agree (hp : Payload m0 w point qs m.dmem) (hroom : w.glued.size 
     change 760 + 2576 * w.glued.size + 760 + 1816 ≤ 13640
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Equality on a represented region disjoint from all writes. -/
 theorem regionAgree {d d' : Mem 64} {p : BitVec 64} {n : Nat} {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hn : n ≤ 2 ^ 64) (hR : ∀ q, R q → ¬ InRange p n q) :
@@ -168,7 +168,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- Prepare the challenge's output pointer, squeeze it and retain the decoded queries. -/
 theorem squeeze_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hsqz : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsqz : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {s8 : TState} (hpc : st.pc = Host.addrOf (k + b11Offset))
     (hf : NFr m0 st.data) (hr : QueryRegs m0 w st.data)
     (hpay : Payload m0 w point qs st.data.dmem) (hv : EWAt st.data.dmem (loc m0 0) v)

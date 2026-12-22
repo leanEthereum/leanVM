@@ -94,7 +94,7 @@ theorem iv_progOf (m : MachineData) (p n : UInt64) (hn : 4 ≤ n.toNat) :
 end
 
 /-- `VerifyPre`'s addresses as numbers. -/
-public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
+public structure Geo [Kraken.Labels] (a : Region) (m0 : MachineData) : Prop where
   s : 19200 ≤ m0.regs.SP.toBitVec.toNat
   al : m0.regs.SP.toBitVec.toNat % 16 = 0
   sb : (m0.regs.SP.toBitVec - BitVec.ofNat 64 verifyStack).toNat = m0.regs.SP.toBitVec.toNat - 19200
@@ -126,7 +126,7 @@ public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
 
 public section
 
-theorem geo_of [Labels] {a : Region} {bytes : List UInt8} {m0 : MachineData}
+theorem geo_of [Kraken.Labels] {a : Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) : Geo a m0 := by
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨-, haN⟩, ⟨-, hpN⟩,
     ⟨-, hpubN⟩, ⟨-, hwN⟩, hdis, hdis', -⟩ := hpre
@@ -160,7 +160,7 @@ theorem geo_of [Labels] {a : Region} {bytes : List UInt8} {m0 : MachineData}
 end
 
 public section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- After `seed`: the body of the frame, the arguments in the callee-saved registers, and the
 seed's lanes in the temporary. -/
@@ -200,7 +200,7 @@ theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + b4Offset) :=
 
 /-- **`verify` up to `seed`.** -/
 theorem stageA (hp : Placed code k)
-    (hseed : Spec (Labels.label NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost)
+    (hseed : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost)
     {a : Region} {bytes : List UInt8} {m0 : MachineData} (hpre : VerifyPre a bytes m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.Verify.b1Offset) ∧
       SA m0 st.data) ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.Verify.b0Offset)⟩ := by
@@ -365,7 +365,7 @@ private theorem mem_argRegs (r : XReg) : r ∈ argRegs ↔
   simp [argRegs]
 
 omit [Host] in
-private theorem copyArgs [Labels] {env : Env} {S S' : SState} {d d' : MachineData}
+private theorem copyArgs [Kraken.Labels] {env : Env} {S S' : SState} {d d' : MachineData}
     (hm : Match env S d) (hm' : Match env S' d')
     (hk : ∀ r ∈ argRegs, S.reg r = some (.reg r) ∧ S'.reg r = some (.reg r)) :
     ∀ r ∈ argRegs, d'.regs.getXReg r = d.regs.getXReg r :=
@@ -385,8 +385,8 @@ private theorem protectedAcrossCopy (r : XReg) (hr : calleeSaved r = true)
 set_option maxHeartbeats 600000 in
 /-- The frame's two memory calls initialize the sponge at SP + 8. -/
 private theorem stageSponge (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {a : Region} {bytes : List UInt8} {m0 : MachineData} (hpre : VerifyPre a bytes m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset)) (hSA : SA m0 st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b3Offset) ∧
@@ -535,7 +535,7 @@ private theorem word_b3 {st2 st3 : MachineData} {F : BitVec 64}
 set_option maxHeartbeats 1000000 in
 /-- `b3` completes the transcript with the proof slice and empty roots, then calls the walk. -/
 private theorem stageB (hp : Placed code k)
-    (hve : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
+    (hve : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
       (VerifyExecutionPre a s) (VerifyExecutionPost a s))
     {a : Region} {bytes : List UInt8} {m0 : MachineData} (hpre : VerifyPre a bytes m0)
     {dSeed : MachineData} (hSA : SA m0 dSeed)
@@ -748,13 +748,13 @@ theorem verdict_eq (x : BitVec 64) (b e : Bool) (hx : UInt64.ofBitVec x = okWord
 
 /-- **`verify` meets its contract.** -/
 theorem verify_spec (hp : Placed code k)
-    (hseed : Spec (Labels.label NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hve : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
+    (hseed : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hve : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
       (VerifyExecutionPre a s) (VerifyExecutionPost a s))
     (a : Region) (bytes : List UInt8) :
-    Spec (Labels.label NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
       (VerifyPost bytes) := by
   intro m0 hpre
   unfold NativeRustcVmArm.Vm.Verify.entryLabel

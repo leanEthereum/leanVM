@@ -24,7 +24,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 theorem match_side (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
     {known : List (XReg × Sym)}
@@ -34,7 +34,7 @@ theorem match_side (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : B
     (by change m.regs.SP.toBitVec = base m0 7168 + 0#64; rw [BitVec.add_zero]; exact hf.sp)
     hr trivial trivial trivial
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem SideRegs.keep {m m' : MachineData} {pt : Array EW}
     (h : SideRegs m0 m pt) (hr : RegsEq sideRegs m m') : SideRegs m0 m' pt := by
   exact ⟨(hr .X19 (by simp [sideRegs])).trans h.bus, (hr .X20 (by simp [sideRegs])).trans h.layout,
@@ -42,7 +42,7 @@ theorem SideRegs.keep {m m' : MachineData} {pt : Array EW}
     (congrArg UInt64.toBitVec (hr .X22 (by simp [sideRegs]))).trans h.point,
     (congrArg UInt64.toBitVec (hr .X23 (by simp [sideRegs]))).trans h.buf⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem regs_saved {m m' : MachineData} (h : Saved m m') : RegsEq sideRegs m m' :=
   regsEq_call h.1 (by decide)
 
@@ -71,12 +71,12 @@ theorem write_ew {m m' : MachineData} {S : SState} {r : Nat} {b : BitVec 64} {si
   rw [e2, UInt64.ofBitVec_toBitVec] at h2
   simpa only [NativeRustcVm.ewAt_iff, off, NativeRustcVm.addr_add_add] using And.intro h0 (And.intro h1 h2)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem WordValues.sub {S : SState} {r : Nat} {xs ys : List (Nat × Sym)} (h : WordValues S r xs)
     (hy : ∀ p ∈ ys, p ∈ xs) : WordValues S r ys :=
   List.all_eq_true.mpr fun p hp ↦ List.all_eq_true.mp h p (hy p hp)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem RegValues.sub {S : SState} {xs ys : List (XReg × Sym)} (h : RegValues S xs)
     (hy : ∀ p ∈ ys, p ∈ xs) : RegValues S ys :=
   List.all_eq_true.mpr fun p hp ↦ List.all_eq_true.mp h p (hy p hp)
@@ -116,7 +116,7 @@ theorem acc_ready {m m' : MachineData} {S : SState} {pt : Array EW}
     rw [← UInt64.toNat_toBitVec, reg_lit hm (r := .X5) (n := nb) (hr.get (by simp [accRegs])), ← hn]
     exact NativeRustcVm.toNat_ofNat_of_lt (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Read the values used by the side calls from their untouched intervals. -/
 theorem ClaimInputs.sideKeep {d d' : Mem 64} {w pt tv : Array EW} {beta : EW}
     (h : ClaimInputs m0 L w pt tv beta d) (hk : KeepIv sharedIv m0 d d') : ClaimInputs m0 L w pt tv beta d' := by
@@ -137,7 +137,7 @@ theorem ClaimInputs.sideKeep {d d' : Mem 64} {w pt tv : Array EW} {beta : EW}
       (hk.sameIn (lo := 3000) (hi := 5048) (n := 1512) (by decide) (by decide) (by decide))
       (by rw [Array.length_toList]; omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ClaimScalars.sideKeep {d d' : Mem 64} {mem : Array EW} {mf bf : EW}
     (h : ClaimScalars m0 mem mf bf d) (hk : KeepIv sharedIv m0 d d') : ClaimScalars m0 mem mf bf d' := by
   refine ⟨NativeRustcVm.Tables.EWsAt.of_same h.memAt
@@ -148,7 +148,7 @@ theorem ClaimScalars.sideKeep {d d' : Mem 64} {mem : Array EW} {mf bf : EW}
   · exact NativeRustcVm.Layout.EWAt.of_same h.bfAt
       (hk.sameIn (lo := 7000) (hi := 7072) (n := 24) (by decide) (by decide) (by decide)) le_rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem tv_at {m : MachineData} {w pt tv : Array EW} {beta : EW}
     (I : ClaimInputs m0 L w pt tv beta m.dmem) {i : Nat} (hi : i < 3) :
     NativeRustcVm.EWAt m.dmem (loc m0 (3384+24*i)) (tv.getD i 0) := by

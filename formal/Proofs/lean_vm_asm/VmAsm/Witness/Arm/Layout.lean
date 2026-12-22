@@ -45,7 +45,7 @@ public theorem allPlaced : AllPlaced :=
   (lay.structuralOk_layout vmArmElfSpec lay_structuralOk).1
 
 public theorem tableAddress (i : Nat) (hi : i < NativeRustcVmArm.tableLabels.length) :
-    (label NativeRustcVmArm.tableLabels[i]).toBitVec =
+    (Kraken.label! NativeRustcVmArm.tableLabels[i]).toBitVec =
       BitVec.ofNat 64 (lay.rodataAddrs.getD i 0) := by
   have h := (lay.structuralOk_layout vmArmElfSpec lay_structuralOk).2 i (by
     simpa only [vmArmElfSpec, List.length_map] using hi)
@@ -60,9 +60,11 @@ private theorem flatAddrLowerBound (spec : ArmElfSpec) (l : ArmElfLayout)
   have hok := hst
   simp only [ArmElfLayout.structuralOk, Bool.and_eq_true] at hok
   have hno : Host.exe.startAddr.toBitVec.toNat +
-      Host.exe.sizeBefore Host.exe.program.length < 2 ^ 64 :=
-    flatSecsOk_noWrap (l.flatLayout spec) (.int64 0)
-      (l.sortedSections spec) hne rfl hok.1.2
+      Host.exe.sizeBefore Host.exe.program.length < 2 ^ 64 := by
+    have h := flatSecsOk_noWrap (l.flatLayout spec) (.int64 0) (l.sortedSections spec) hne rfl hok.1.2
+    dsimp only at h
+    rw [← Sizes.toLayout_apply] at h
+    exact h
   have hj := sizeBefore_le_total Host.exe j
   change Host.exe.startAddr.toBitVec.toNat ≤
     (Host.exe.startAddr + Int64.ofNat (Host.exe.sizeBefore j)).toBitVec.toNat

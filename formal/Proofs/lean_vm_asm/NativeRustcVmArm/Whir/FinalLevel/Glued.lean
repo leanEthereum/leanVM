@@ -17,7 +17,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : LeanVM.Paramet
   {b : BasisW} {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 private theorem loop (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {folded tail : Array EW} {claim : EW} {s5 : TState}
     (done : ∀ u : MachineState, u.pc = Host.addrOf (k + b37Offset) →
       FinalData a m0 u.data w folded tail claim s5 →
@@ -38,7 +38,7 @@ private theorem loop (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 /-- The basis weight is available before `b30`. A zero glued count goes directly to the terminal
 call; a nonzero count consumes exactly that many 2576-byte records. -/
 theorem glued (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b30Offset)) (h : FinalData a m0 st.data w folded tail claim s5)
     (h29 : st.data.regs.X29.toBitVec = pA m0) (h26 : st.data.regs.X26.toNat = (w.alphas ++ tail).size)
@@ -106,7 +106,7 @@ theorem glued (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     rfl
   simp only [PcOk] at hpu
   change u.pc = (if (SBool.cmp .eq .W64 cnt (.lit 0)).eval (fenv m0 st.data [(pA m0, 760)]) = true
-    then Labels.label label_22 else Host.addrOf (k + b30Offset + b30.length)) at hpu
+    then Kraken.Labels.label! label_22 else Host.addrOf (k + b30Offset + b30.length)) at hpu
   have hb : (SBool.cmp .eq .W64 cnt (.lit 0)).eval (fenv m0 st.data [(pA m0, 760)]) = decide (n = 0) := by
     simp only [SBool.eval, CmpOp.apply, low_W64]
     rw [bv_beq_toNat, vcount]

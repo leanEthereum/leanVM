@@ -111,7 +111,7 @@ theorem shiftCount_lit : ∀ (w : Width) (j : Nat), j < w.bits →
   intro w
   cases w <;> decide +kernel
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 theorem memByte_append_none {L ws : List Write} {r i : Nat} {b : BitVec 64}
     (h : findWrite r i L = none) : memByte env (L ++ ws) r b i = memByte env ws r b i := by
@@ -348,7 +348,7 @@ theorem Match.storeSlots (hm : Match env S m) (hwf : env.WFRo) {a u x : Sym} {n 
     have := le_toNat_sub k (b + BitVec.ofNat 64 (o + s * X)) n (by omega) (by omega)
     omega
   refine ⟨hm.regs, hm.flags, hm.regions, fun r' b' sz' hb' i hi => ?_, hm.labels,
-    hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions⟩
+    hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions, hm.vregs, hm.df⟩
   · have hK : (b' + BitVec.ofNat 64 i).toNat = b'.toNat + i :=
       toNat_add_ofNat b' i (by have := hwf.noWrap r' b' sz' hb'; omega)
     show _ = memByte env ((List.range B).map (slotWrite S.mem r o s n x u) ++ S.mem) r' b' i
@@ -509,7 +509,7 @@ theorem Match.storeAt (hm : Match env S m) (hwf : env.WFRo) {a u : Sym} {n : Nat
         have := le_toNat_sub k (b + BitVec.ofNat 64 o) n (by omega) (by omega)
         omega
       refine ⟨hm.regs, hm.flags, hm.regions, fun r' b' sz' hb' i hi => ?_, hm.labels,
-        hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions⟩
+        hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions, hm.vregs, hm.df⟩
       · have hK : (b' + BitVec.ofNat 64 i).toNat = b'.toNat + i :=
           toNat_add_ofNat b' i (by have := hwf.noWrap r' b' sz' hb'; omega)
         by_cases hin : r' = r ∧ o ≤ i ∧ i < o + n

@@ -66,10 +66,10 @@ abbrev framedContextBytes : List UInt8 :=
 abbrev xmssStackSize : Nat := 7200
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcArm.roundConstantsLabel).toBitVec
 
 /-- Address of the framed context in `.rodata`. -/
-abbrev framedContextAddr [Labels] : BitVec 64 := (label framedContextLabel).toBitVec
+abbrev framedContextAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! framedContextLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -128,7 +128,7 @@ def VerifyCorrect : Prop :=
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState xmssStackSize) xmssStackSize) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
 
 /-- Full correctness with every byte outside the declared stack, input, and `.rodata` regions unmapped. -/
 def VerifyConfined : Prop :=
@@ -171,7 +171,7 @@ def VerifyConfined : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState xmssStackSize) xmssStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
 
 /-- Total stack bytes below entry SP used by the AArch64 wrappers. -/
 abbrev wrapperStackSize : Nat := 16 + xmssStackSize
@@ -217,7 +217,7 @@ def WrapperBoolConfined : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
 
 /-- Invalid pointer/length rejection by AArch64 `xmss_verify_checked`, confined to empty data memory. -/
 def WrapperCheckedInvalid : Prop :=
@@ -237,7 +237,7 @@ def WrapperCheckedInvalid : Prop :=
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         finalState.data.dmem = confinedState.dmem ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
 /-- Valid pointer/length execution of AArch64 `xmss_verify_checked`, composed with `verify_confined`. -/
 def WrapperCheckedValidConfined : Prop :=
@@ -277,7 +277,7 @@ def WrapperCheckedValidConfined : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
 /-- Full-memory correctness, write framing, and AAPCS64 ABI preservation of AArch64 `xmss_verify_bool`. -/
 def WrapperBoolCorrect : Prop :=
@@ -307,7 +307,7 @@ def WrapperBoolCorrect : Prop :=
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
 
 /-- Full-memory invalid pointer/length rejection by AArch64 `xmss_verify_checked`. -/
 def WrapperCheckedInvalidCorrect : Prop :=
@@ -325,7 +325,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         SameOutside initState.dmem finalState.data.dmem (fun _ => False) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
 /-- Full-memory valid pointer/length execution of AArch64 `xmss_verify_checked`. -/
 def WrapperCheckedValidCorrect : Prop :=
@@ -358,7 +358,7 @@ def WrapperCheckedValidCorrect : Prop :=
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
-      ⟨initState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
 /-- **The end theorems of the AArch64 leanXMSS machine-code verifier and bindings wrappers.** -/
 structure Theorems : Prop where

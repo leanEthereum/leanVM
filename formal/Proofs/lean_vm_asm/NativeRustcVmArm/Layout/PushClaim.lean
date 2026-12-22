@@ -28,7 +28,7 @@ theorem ofInt_neg8 : (BitVec.ofInt 64 (-8)).toNat = 2 ^ 64 - 8 := by
 
 theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
 
-theorem ptr_zero_eval [Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
+theorem ptr_zero_eval [Kraken.Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
   simp [Sym.eval]
 
 /-- The prologue's save slots. -/
@@ -154,7 +154,7 @@ theorem full (hp : Placed code k) (cs : Array ColumnClaimW) (m : MachineData)
 set_option maxHeartbeats 400000 in
 /-- **Room**: `b0`, `b1`, the call, then `b2` and `b3` or `b5`. -/
 theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
     (m : MachineData) (hpre : PushClaimPre cs m) (hn : cs.size < claimCap) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ PushClaimPost cs m st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.PushClaim.b0Offset)⟩ := by
@@ -483,11 +483,11 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
 
 /-- **`push_claim`'s contract.** -/
 theorem pushClaim_spec (hp : Placed code k)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
     (cs : Array ColumnClaimW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs) := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.PushClaim.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.PushClaim.entryOffset) NativeRustcVmArm.Vm.PushClaim.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.PushClaim.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.PushClaim.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.PushClaim.entryOffset) NativeRustcVmArm.Vm.PushClaim.entry_at]
   by_cases hn : cs.size < claimCap
   · exact room hp cs hext m hpre hn
   · obtain ⟨-, hC, ⟨hcm, hcn⟩, -⟩ := hpre

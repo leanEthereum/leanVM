@@ -190,7 +190,7 @@ theorem Lanes.extend {f : Nat → EW} {c w : Nat} (h : Lanes m0 f c st)
     rwa [show c + (j - c) = j by omega] at this
 
 /-- A lane a block wrote: three consecutive words. -/
-theorem Match.ewAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.ewAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz) {v0 v1 v2 : Sym}
     (hw0 : ∀ i < 8, findWrite r (o + i) S.mem = some (v0, i))
@@ -213,7 +213,7 @@ theorem load_row (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o t : Nat}
   rw [addr_add, show 8 * o + 8 * t = 8 * (o + t) by omega, row_word hpre hfr ht]
 
 /-- A row word a block loaded: `load 0 off 8`, `off` the word `t`'s. -/
-theorem load_eval [Labels] (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o t off : Nat}
+theorem load_eval [Kraken.Labels] (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o t off : Nat}
     {rest : List (BitVec 64 × Nat)} {n : Nat} (hoff : off = 8 * t) (ht : o + t < lenOf m0) :
     UInt64.ofBitVec ((Sym.load 0 off 8).eval
       (Env.ofMachine st ((rowOf m0 + BitVec.ofNat 64 (8 * o), n) :: rest))) = rowW m0 (o + t) := by
@@ -241,7 +241,7 @@ theorem wf_two (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o n c n' : Nat}
   omega
 
 /-- A block writing lanes keeps a body: its writes in region `1`, the lanes from lane `c`. -/
-theorem Fr.of_lanes [Labels] {env : Env} {S₀ S₁ : SState} (hpre : LanesOfPre m0) (hb : Fr m0 st)
+theorem Fr.of_lanes [Kraken.Labels] {env : Env} {S₀ S₁ : SState} (hpre : LanesOfPre m0) (hb : Fr m0 st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsRegs S₀ S₁ (freeRegs []) = true) {c n len : Nat}
     (hr : env.regions[1]? = some (outOf m0 + BitVec.ofNat 64 (24 * c), n)) (hlen : len ≤ n)
@@ -253,19 +253,19 @@ theorem Fr.of_lanes [Labels] {env : Env} {S₀ S₁ : SState} (hpre : LanesOfPre
     (fun _ hq ↦ absurd hq List.not_mem_nil)
 
 /-- A register-only block keeps a body. -/
-theorem Fr.of_regsS [Labels] {S₁ : SState} (hb : Fr m0 st)
+theorem Fr.of_regsS [Kraken.Labels] {S₁ : SState} (hb : Fr m0 st)
     (hm : Match (Env.ofMachine st []) S₁ st') (hk : keepsRegs regsS S₁ (freeRegs []) = true)
     (hmem : S₁.mem = []) : Fr m0 st' :=
   hb.of_regs (match_nil st) hm (Env.wf_nil _) rfl hk hmem
 
 /-- A register a block kept. -/
-theorem reg_kept [Labels] {regions : List (BitVec 64 × Nat)} {S : SState}
+theorem reg_kept [Kraken.Labels] {regions : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine st regions) S st') {r : XReg} (h : S.reg r = some (.reg r)) :
     st'.regs.getXReg r = st.regs.getXReg r :=
   UInt64.toBitVec_inj.mp ((hm.regs r _ h).trans rfl)
 
 /-- A register-only block keeps a body's lanes and registers. -/
-theorem Body.of_regsS [Labels] {f : Nat → EW} {c : Nat} {S₁ : SState} (hb : Body m0 f c st)
+theorem Body.of_regsS [Kraken.Labels] {f : Nat → EW} {c : Nat} {S₁ : SState} (hb : Body m0 f c st)
     (hm : Match (Env.ofMachine st []) S₁ st') (hk : keepsRegs regsS S₁ (freeRegs []) = true)
     (hmem : S₁.mem = []) (h1 : S₁.reg .X1 = some (.reg .X1)) (h3 : S₁.reg .X3 = some (.reg .X3))
     (h30 : S₁.reg .X30 = some (.reg .X30)) : Body m0 f c st' where
@@ -327,7 +327,7 @@ theorem shl_apply (x : BitVec 64) (n : Nat) :
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mul_comm]
 
 /-- Level `0`'s lane `c`: the row's word `o + u`, `0`. -/
-theorem revL_of [Labels] {env : Env} {m0 : MachineData} {o u c : Nat}
+theorem revL_of [Kraken.Labels] {env : Env} {m0 : MachineData} {o u c : Nat}
     (h : o + u = lenOf m0 - 1 - c) :
     (⟨rowW m0 (o + u), UInt64.ofBitVec ((Sym.lit 0).eval env),
       UInt64.ofBitVec ((Sym.lit 0).eval env)⟩ : EW) = revL m0 c := by

@@ -37,7 +37,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The step's state with the length cell holding `n` describes the machine that holds it. -/
 theorem matchL {m0 mc m : MachineData} {j : Nat} (hpre : WotsLeafPre m0) (hG : SG m0 mc m j)

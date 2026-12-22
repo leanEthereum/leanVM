@@ -171,7 +171,7 @@ variable [Host] {k : Nat}
 
 /-- The final doubling is unconditional once both residual guards permit it. -/
 private theorem final_doubling (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32)
     (hw : 4 < wn m0) (hn : 16 < cnt m0) {st : MachineState}
     (hfr : NFrame m0 st.data) (hf : BasisFit m0 st.data finalInputs)
@@ -201,7 +201,7 @@ private theorem final_doubling (hp : Placed code k)
 
 /-- The basis-building control flow implements precisely the early-stop conditions. -/
 theorem build_basis (hp : Placed code k)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32)
     {st : MachineState} (hfr : NFrame m0 st.data) (hf : BasisFit m0 st.data BasisView.entry)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) :

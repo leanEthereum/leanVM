@@ -30,14 +30,14 @@ theorem frameWf_arg (h : Frame m F N slots outs st) (hs : StackOk m N) (hf : F �
   Env.wf_of ⟨frameRead h hs hf, h.readable ha.1, trivial⟩
     (List.pairwise_pair.mpr (apart_frame ha.2 hf hs.2.1).symm)
 
-theorem frameMatch [Labels] (h : Frame m F N slots outs st) (hs : StackOk m N)
+theorem frameMatch [Kraken.Labels] (h : Frame m F N slots outs st) (hs : StackOk m N)
     (hf : F ≤ N) (hal : F % 16 = 0) :
     Match (frameEnv m st F) (init [(F, true)] (.ptr 0 0)) st :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs hf hal, trivial⟩
     (by change st.regs.SP.toBitVec = stackBelow m F + 0#64; rw [BitVec.add_zero]; exact h.sp)
     trivial trivial trivial trivial
 
-theorem frameMatch_arg [Labels] (h : Frame m F N slots outs st) (hs : StackOk m N)
+theorem frameMatch_arg [Kraken.Labels] (h : Frame m F N slots outs st) (hs : StackOk m N)
     (hf : F ≤ N) (hal : F % 16 = 0) {a : BitVec 64} {n : Nat} {r : XReg} {j : Int}
     (hr : (st.regs.getXReg r).toBitVec = a + BitVec.ofInt 64 j) :
     Match (frameEnv m st F [(a, n)]) (init [(F, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 j)]) st :=
@@ -94,7 +94,7 @@ theorem loadEW {env : Env} {r o : Nat} {x : EW}
     load_word (by simpa only [← off_off] using h2)⟩
 
 /-- Read the three contiguous stores that wrote a field element. -/
-theorem writeEW [Labels] {env : Env} {S : SState} {r o sz : Nat} {b : BitVec 64}
+theorem writeEW [Kraken.Labels] {env : Env} {S : SState} {r o sz : Nat} {b : BitVec 64}
     (hm : Match env S st) (hb : env.regions[r]? = some (b, sz)) (hsz : o + 24 ≤ sz)
     (v0 v1 v2 : Sym)
     (h0 : ∀ i < 8, findWrite r (o + i) S.mem = some (v0, i))

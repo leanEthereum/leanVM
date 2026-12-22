@@ -23,7 +23,7 @@ private structure Ready (m s : MachineData) : Prop where
   regs : ∀ r ∈ argRegs, reg s r = reg m r
   flags : ∀ k < 64, s.dmem.get? (flag m k) = some 0
 
-private theorem Ready.keep [Labels] {m s t : MachineData} {S : SState} (h : Ready m s)
+private theorem Ready.keep [Kraken.Labels] {m s t : MachineData} {S : SState} (h : Ready m s)
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack)
     (hm : Match (Env.ofMachine s []) S t)
     (hmem : S.mem = []) (hregs : keepsRegs regsS S (.rsp :: .rbx :: argRegs) = true) : Ready m t := by

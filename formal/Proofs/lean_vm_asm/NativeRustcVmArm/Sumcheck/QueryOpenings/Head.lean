@@ -84,7 +84,7 @@ private theorem sortFootprints (hpre : QueryOpeningsPre a s Q m0)
 
 /-- The opening either rejects or reaches a row descriptor and the post-read transcript. -/
 theorem head_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
     (reject : ∀ st, st.pc = Host.addrOf (k + b25Offset) → BodyAt m0 st.data →
       st.data.regs.X0.toBitVec = result m0 → (queryOpenings m0.regs.X2.toNat Q).run s = none →
       Eventually (step1 Host.exe) (Fin a s Q m0) st)

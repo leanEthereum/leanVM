@@ -33,9 +33,9 @@ public section
 
 variable {k : Nat} {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v : Vals}
 
-private theorem In.kpLen [Labels] (h : In m0 ba b v) : v.kp.toList.length ≤ 36 := h.keccak.1.1
+private theorem In.kpLen [Kraken.Labels] (h : In m0 ba b v) : v.kp.toList.length ≤ 36 := h.keccak.1.1
 
-private theorem In.ringGot [Labels] (h : In m0 ba b v) {d : MachineData} (hf : Fb m0 0 d) :
+private theorem In.ringGot [Kraken.Labels] (h : In m0 ba b v) {d : MachineData} (hf : Fb m0 0 d) :
     GotAt d ringClaimWeightStack [(off (fb m0) 200, 32), (off ba.keccak 8, 24 * v.kp.toList.length),
       (off ba.ring 24, 24 * coeffCount), (reg m0 .rdx, 24 * (reg m0 .rcx).toNat),
       (rspOf d + 8#64, 16)] ["memset"] := by
@@ -75,7 +75,7 @@ private theorem In.ringGot [Labels] (h : In m0 ba b v) {d : MachineData} (hf : F
       simpa only [off_zero] using apart_sub f g.2.1 h.frame_noWrap
         (by decide : 0 + 8 ≤ 8) (by decide : 8 + 16 ≤ 344)
 
-private theorem rcx4_eval [Labels] {env : Env} {c K : BitVec 64}
+private theorem rcx4_eval [Kraken.Labels] {env : Env} {c K : BitVec 64}
     (hc : c.toNat < 37) (h1 : env.load 2 0 8 = c) (h2 : env.load 1 32 8 = K) :
     rcx4.eval env = off K 8 := by
   have hb : CmpOp.apply .ult .W64 c 37#64 = true := by
@@ -86,7 +86,7 @@ private theorem rcx4_eval [Labels] {env : Env} {c K : BitVec 64}
 
 /-- The ring-switched claim's contribution before scaling. -/
 theorem ring_call [Host] (hp : Placed code k) (h : In m0 ba b v)
-    (hrcw : Spec (Labels.label NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost)
+    (hrcw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset)) (ha : A4 m0 ba b v st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b5Offset) → A5 m0 ba b v st'.data →

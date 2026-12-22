@@ -18,7 +18,7 @@ abbrev gOff (j : Nat) := 64 + 24 * j
 abbrev rowKey : Sym := mkAdd64 (.reg .rbx) (mkBin .mul .W64 (.reg .r12) (.lit 8))
 abbrev fKey : Sym := mkAdd64 (.load 0 56 8) (.reg .r12)
 abbrev entry : SState := (init [312, 8] [(.rsp, .ptr 0 304)] [] []
-  [(.gotSlot "memcpy", 1, 0)]).withKnownBytes 1 0 8 (.label "memcpy")
+  [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes 1 0 8 (.label "memcpy")
 abbrev plain : SState := init [312] [(.rsp, .ptr 0 8)]
 abbrev firstMul : SState := init [312] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 8)]
 abbrev products : SState := init [312, 192] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 8)] [] [] [(rowKey, 1, 0)]

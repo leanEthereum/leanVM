@@ -226,7 +226,7 @@ theorem slots_ok : ∀ p ∈ slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
 theorem freeRegs_slots : freeRegs slots = [] := by decide
 
-theorem KeptBut.reg_eq [Labels] {st st' : MachineData} {rs : List Reg64} {S : SState}
+theorem KeptBut.reg_eq [Kraken.Labels] {st st' : MachineData} {rs : List Reg64} {S : SState}
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hk : KeptBut S rs) (hm : Match (Env.ofMachine st regions vars ret) S st')
     {r : Reg64} (hr : r ∉ rs) : reg st' r = reg st r := by

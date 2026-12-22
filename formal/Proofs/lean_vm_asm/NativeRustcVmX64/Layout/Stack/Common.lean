@@ -33,7 +33,7 @@ public section
 variable {m0 d d' : MachineData} {F : Nat} {slots : Slots}
 
 /-- **A tail call's epilogue** restores the registers: `Saved`, RSP the entry's. -/
-theorem tail_restored [Labels] {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem tail_restored [Kraken.Labels] {o : Nat} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hf : Frame m0 F slots o d)
     (hwf : (frameEnv m0 d F rest vars ret).WF)
     (hm : Match (frameEnv m0 d F rest vars ret) S d') (hl : slotsLoaded slots S = true)
@@ -64,7 +64,7 @@ theorem retOf_eq {o : Nat} (hf : Frame m0 F slots o d) (hd : d'.dmem = d.dmem)
     rw [hd, ← frame_add F j]; exact hf.ret j hj
 
 /-- **Words written**: each pair of `WritesW r l S`, a word at its offset of region `r`. -/
-theorem wordAt_writesW [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_writesW [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {l : List (Nat × Sym)}
     (hW : WritesW r l S = true) {o : Nat} {v : Sym} (hov : (o, v) ∈ l) (hle : o + 8 ≤ sz) :
     NativeRustcVm.WordAt m.dmem (off b o) (UInt64.ofBitVec (v.eval env)) := by
@@ -80,7 +80,7 @@ theorem wordAt_nat {d : DataMem} {a : BitVec 64} {x : UInt64} {n : Nat}
   rw [← hx, show x.toNat.toUInt64 = x from UInt64.toNat.inj (by simp)]; exact h
 
 /-- Region `i`'s base plus a nonnegative offset. -/
-theorem eval_ptr_off [Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem eval_ptr_off [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {i n : Nat} {b : BitVec 64}
     (hb : regions[i]? = some (b, n)) (o : Nat) :
     (Sym.ptr i (o : Int)).eval (Env.ofMachine m regions vars ret) = off b o := by

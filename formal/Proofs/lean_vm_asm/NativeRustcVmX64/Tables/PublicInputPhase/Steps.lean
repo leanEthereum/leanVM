@@ -19,7 +19,7 @@ open NativeRustcVm.Layout (ClaimsWAt claimsBytes claimCap)
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
   {cs : Array ColumnClaimW} {m0 : MachineData}
 
 /-- The public input region's environment is well formed. -/

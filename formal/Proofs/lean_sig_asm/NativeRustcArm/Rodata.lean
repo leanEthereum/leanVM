@@ -22,7 +22,7 @@ public theorem Common.rc_data : dataAt NativeRustcArm.roundConstantsLabel Native
 public theorem rcTable_eq : rcTable = rcBytes := tableAt_of_dataAt Common.rc_data
 
 /-- A loader that put rustc's round-constants table at its label, apart from the stack, meets `RcAt`. -/
-public theorem RcAt.of_table [Labels] {m : MachineData} {n : Nat} (hb : BytesAt m.dmem rcAddr rcTable)
+public theorem RcAt.of_table [Kraken.Labels] {m : MachineData} {n : Nat} (hb : BytesAt m.dmem rcAddr rcTable)
     (hw : NoWrap rcAddr rcTable.length) (ha : Apart rcAddr rcTable.length (stackBelow m n) n) :
     RcAt m n := by
   have hlen : rcTable.length = 192 := by rw [rcTable_eq]; decide +kernel

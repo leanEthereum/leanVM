@@ -23,7 +23,7 @@ end
 public section
 
 /-- The prologue's shifted add and bitfield move give the initial byte count. -/
-theorem initial_eval [Labels] (e : Env) : initial.eval e = remaining (e.regs .X2).toNat 0 := by
+theorem initial_eval [Kraken.Labels] (e : Env) : initial.eval e = remaining (e.regs .X2).toNat 0 := by
   simp only [initial, remaining, Nat.sub_zero, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, shiftW]
   apply BitVec.eq_of_toNat_eq
   simp only [evalUBFM, show ¬ (60 % 64 ≥ 61 % 64) by decide, ite_false,
@@ -41,7 +41,7 @@ theorem advance {n i : Nat} (hi : i < n) : remaining n i - 24#64 = remaining n (
   rw [show 24 * (n - i) = 24 * (n - (i + 1)) + 24 by omega, BitVec.ofNat_add, BitVec.add_sub_cancel]
 
 /-- A nonzero remainder means there is another element, without a modular alias. -/
-theorem more_eval [Labels] {e : Env} {n i : Nat} (hx : e.regs .X21 = remaining n i)
+theorem more_eval [Kraken.Labels] {e : Env} {n i : Nat} (hx : e.regs .X21 = remaining n i)
     (hi : i < n) (hn : 24 * n ≤ 2 ^ 64) : more.eval e = decide (i + 1 ≠ n) := by
   have hrem : 24 * (n - i) < 2 ^ 64 := by omega
   have heq : (remaining n i == 24#64) = decide (i + 1 = n) := by

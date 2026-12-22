@@ -32,9 +32,9 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem baseF (m m0 : MachineData) : (Env.ofMachine m (regsF m0)).base 0 = frA m0 :=
   Env.base_ofMachine m _ _ rfl
 
@@ -50,7 +50,7 @@ theorem wfF {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m.dm
   show (frA m0).toNat + 2336 ≤ 2 ^ 64
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem inRange_sub {F : BitVec 64} {o o' n n' : Nat} {a : BitVec 64} (hF : F.toNat + 2336 ≤ 2 ^ 64)
     (hon : o + n ≤ 2336) (h : o ≤ o' ∧ o' + n' ≤ o + n)
     (hr : InRange (F + BitVec.ofNat 64 o') n' a) : InRange (F + BitVec.ofNat 64 o) n a := by
@@ -99,9 +99,9 @@ theorem not_chg {m0 : MachineData} {a : BitVec 64} {n : Nat} (g : Geo m0)
   · rw [inRange_stack g, hai] at h
     omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word's value: the little-endian number of its bytes. -/
 theorem toNat_eq_leNat (y : BitVec 64) : y.toNat = leNat ((List.range 8).map (byteOf y)) := by
   have hb := Sym.ofBytes_byteOf y 0 8
@@ -127,7 +127,7 @@ theorem load_wordB {m0 m : MachineData} {regions : List (BitVec 64 × Nat)} {o :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.isLt]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keyOfMem_congr {d d' : DataMem} {p : BitVec 64}
     (h : ∀ i < 24, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
     keyOfMem d' p = keyOfMem d p := by
@@ -141,13 +141,13 @@ theorem keyOfMem_congr {d d' : DataMem} {p : BitVec 64}
     rwa [← addr_add_add] at this
   rw [h1, h2, h3]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem same_chg {m0 m m' : MachineData} (h1 : SameOutside m0.dmem m.dmem (ChgW m0)) {R : BitVec 64 → Prop}
     (h2 : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → ChgW m0 p) :
     SameOutside m0.dmem m'.dmem (ChgW m0) := fun p hp ↦ by
   rw [h2 p fun h ↦ hp (hR p h), h1 p hp]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes kept** outside two ranges of the frame. -/
 theorem keep_two {d d' : DataMem} {F : BitVec 64} {o1 n1 o2 n2 c : Nat} {bs : List UInt8}
     (hF : F.toNat + 2336 ≤ 2 ^ 64) (hon1 : o1 + n1 ≤ 2336) (hon2 : o2 + n2 ≤ 2336)

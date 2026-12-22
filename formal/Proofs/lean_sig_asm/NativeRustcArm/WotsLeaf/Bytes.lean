@@ -162,7 +162,7 @@ theorem BytesAt.left {d : DataMem} {a : BitVec 64} {bs cs : List UInt8}
 
 /-! ## A literal write the memory has -/
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A state with a write the memory already holds**: where `S` has no write, the state with
 `v`'s low `n` bytes at `o` in region `r` describes `m` too, when `m` has those bytes there. -/
@@ -201,7 +201,7 @@ theorem Match.withWrite {env : Env} {S : SState} {m : MachineData} (hm : Match e
 @[expose] def covers (ws : List Write) (r o n : Nat) (v : Sym) : Bool :=
   (List.range n).all fun i ↦ findWrite r (o + i) ws == some (v, i)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_of_covers {ws : List Write} {r o n : Nat} {v : Sym}
     (h : covers ws r o n v = true) : ∀ i < n, findWrite r (o + i) ws = some (v, i) := by
   intro i hi
@@ -241,14 +241,14 @@ theorem bytesAt_write_val {env : Env} {S : SState} {m : MachineData} (hm : Match
 
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Bytes side by side at offsets from one base. -/
 theorem BytesAt.cat' {d : DataMem} {a : BitVec 64} {o o' : Nat} {A B : List UInt8}
     (h1 : BytesAt d (a + BitVec.ofNat 64 o) A) (h2 : BytesAt d (a + BitVec.ofNat 64 o') B)
     (ho : o' = o + A.length) : BytesAt d (a + BitVec.ofNat 64 o) (A ++ B) :=
   BytesAt.append h1 (by rw [addr_add_add, ← ho]; exact h2)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A list in three slices. -/
 theorem split3 (L : List UInt8) {a b c : Nat} (h : L.length = a + b + c) :
     (L.drop 0).take a ++ ((L.drop a).take b ++ (L.drop (a + b)).take c) = L := by
@@ -262,7 +262,7 @@ theorem split3 (L : List UInt8) {a b c : Nat} (h : L.length = a + b + c) :
     · congr 1; omega
     · congr 1; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes of a load. -/
 theorem bytes_load {env : Env} {r off n : Nat} (hn : n ≤ 8) :
     (List.range n).map (byteOf (env.load r off n)) =
@@ -274,7 +274,7 @@ theorem bytes_load {env : Env} {r off n : Nat} (hn : n ≤ 8) :
   simp only [NativeRustcArm.bytesOf, List.getElem_map, List.getElem_range]
   rw [addr_add_add]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sum_le_of_forall (l : List Nat) (c : Nat) (h : ∀ x ∈ l, x ≤ c) : l.sum ≤ l.length * c := by
   induction l with
   | nil => simp

@@ -26,7 +26,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 
 omit [Host] in
 /-- The stack argument's word is unchanged in a state of the frame. -/
-theorem Parts.arg_same [Labels]
+theorem Parts.arg_same [Kraken.Labels]
     (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : VFr m0 st) :
     NativeRustcVm.wordOf st.dmem (m0.regs.SP.toBitVec + BitVec.ofNat 64 0) =
@@ -51,7 +51,7 @@ theorem Parts.arg_same [Labels]
 theorem b35_step (hp : Placed code k)
     (h : Parts a s layout target coefficients point slices cs z value m0) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, AtCall a s layout target cs value ls m0 st.data →
-      st.pc = Labels.label NativeRustcVmArm.Vm.WhirLevels.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b36Offset) →
+      st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.WhirLevels.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b36Offset) →
       Eventually (step1 Host.exe) R st)
     {st : MachineData} (hb : AtB35 a s layout target cs value ls m0 st) :
     Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b35Offset)⟩ := by
