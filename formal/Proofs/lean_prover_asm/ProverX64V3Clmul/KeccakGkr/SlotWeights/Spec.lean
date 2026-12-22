@@ -246,7 +246,7 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   refine ⟨⟨fun r hr ↦ (hsv2.1 r hr).trans (hcs' r hr), hf1.1.trans hsv2.2⟩, hdf2, σ', g 25,
     Frame.drop_gift ((hR1.frame.trans hf2).mono (fun p hp ↦ hp.elim id fun h ↦ .inl (by
       unfold scratch at h ⊢; rw [hrsp1] at h; exact h)) fun _ h ↦ h) fun p hp ↦ ?_,
-    w0, w8, w16, fun e he ↦ ?_, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_, l', ?_, hR1.born,
+    w0, w8, w16, fun e he ↦ ?_, hL.bal, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_, l', ?_, hR1.born,
     fun i hi p hp hin ↦ ?_, fun hT q hq ↦ ?_⟩
   · rw [hrdi1] at hp
     exact (hR1.blocks _ List.mem_cons_self).2 p hp

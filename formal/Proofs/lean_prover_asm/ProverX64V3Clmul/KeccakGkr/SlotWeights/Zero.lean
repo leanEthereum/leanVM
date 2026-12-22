@@ -51,6 +51,7 @@ structure LoopF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
   slot : g 24 = BitVec.ofNat 64 sh.slotLog
   slotLe : sh.slotLog ≤ 10
   bne : g 25 ≠ 0
+  bal : (g 25).toNat % 8 = 0
   run : Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d
   apart : Apart (g 22) (24 * nOf sh c) (g 25) (24 * lenOf sh)
 
@@ -168,17 +169,17 @@ theorem LoopF.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk) (hW : ∀ p, Wk p → Fr m0 p ∨ Hb sh g p) :
     LoopF rt S σ X lines D m0 sh c g' d' := by
-  obtain ⟨⟨h18, h19, h20⟩, hdf0, h21, h23, h22, hv, h24, hL, h25, hrun, hap⟩ := h
+  obtain ⟨⟨h18, h19, h20⟩, hdf0, h21, h23, h22, hv, h24, hL, h25, h25a, hrun, hap⟩ := h
   have hnw1 := (Run.block hrun (List.mem_cons_of_mem _ List.mem_cons_self)).2.1
   rw [← hg 22 (by decide) (by decide), ← hg 25 (by decide) (by decide)] at hrun hap
   rw [← hg 22 (by decide) (by decide)] at hv h22
-  rw [← hg 25 (by decide) (by decide)] at h25 hnw1
+  rw [← hg 25 (by decide) (by decide)] at h25 h25a hnw1
   have hW' : ∀ p, Wk p → Fr m0 p ∨ InRange (g' 25) (24 * lenOf sh) p := fun p hp ↦ by
     rw [hg 25 (by decide) (by decide)]; exact hW p hp
   refine ⟨⟨?_, ?_, ?_⟩, hdf.trans hdf0, by rw [hg 21 (by decide) (by decide)]; exact h21,
     by rw [hg 23 (by decide) (by decide)]; exact h23, h22,
     entries_keep hpre hrun List.mem_cons_self hap hnw1 hv hs hW',
-    by rw [hg 24 (by decide) (by decide)]; exact h24, hL, h25,
+    by rw [hg 24 (by decide) (by decide)]; exact h24, hL, h25, h25a,
     Run.step hpre hrun hk hs fun p hp ↦ (hW' p hp).imp id fun h ↦
       ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩, hap⟩
   · rw [hg 18 (by decide) (by decide)]; exact h18
@@ -207,9 +208,9 @@ theorem zero_entries {env : Env} {Sx : SState} {m : MachineData} (hm : Match env
 theorem PM.loopF {g : Nat → BitVec 64} (h : PM rt S σ X lines D m0 sh c g d) (hne : g 25 ≠ 0) :
     LoopF rt S σ X lines D m0 sh c g d := by
   obtain ⟨hl, hdf, h21, h23, h22, hv, h24, hL, hres⟩ := h
-  rcases hres with ⟨h0, -⟩ | ⟨-, hrun, hap⟩
+  rcases hres with ⟨h0, -⟩ | ⟨-, hal, hrun, hap⟩
   · exact absurd h0 hne
-  · exact ⟨hl, hdf, h21, h23, h22, hv, h24, hL, hne, hrun, hap⟩
+  · exact ⟨hl, hdf, h21, h23, h22, hv, h24, hL, hne, hal, hrun, hap⟩
 
 omit [Kraken.Labels] in
 /-- A cut whose regions start with the base regions has them first. -/

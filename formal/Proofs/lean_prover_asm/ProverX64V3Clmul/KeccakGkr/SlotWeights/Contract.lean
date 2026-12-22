@@ -33,7 +33,8 @@ stack none of the dispatch's shared bytes, and `D` every byte the dispatch may w
 `SwPost rt S σ X lines D sh c first count`: the callee-saved registers and mapped memory kept, the
 direction flag clear; `out` holds `(64·2^slot_log, buf, 64·2^slot_log)`, entry `i` at `buf + 24 i`
 the model's `slotWeights`; the run's effect a `Frame` from the entry that writes the stack, `out`
-and `D`, and hands the runtime only the workers' scratches' lines; `buf`'s block live, its bytes the
+and `D`, and hands the runtime only the workers' scratches' lines; `buf` `8`-aligned, its block
+live, its bytes the
 runtime's, unmapped or the old lines' at the entry; the live blocks of positive size kept but the
 old lines; the dispatch's shared memory again, its new lines from the runtime's memory, unmapped
 memory or `D` and none of `buf`, the workers' array unchanged.
@@ -178,7 +179,7 @@ def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     WordAt m'.dmem (out + 16#64) 8 len ∧
     (∀ i < len, EAt m'.dmem (buf + BitVec.ofNat 64 (24 * i))
       ((slotWeights sh c first count).getD i 0)) ∧
-    (buf, 24 * len) ∈ σ'.live ∧
+    buf.toNat % 8 = 0 ∧ (buf, 24 * len) ∈ σ'.live ∧
     (∀ i < 24 * len, σ.own (buf + BitVec.ofNat 64 i) ∨
       (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone ∨ oldLine (buf + BitVec.ofNat 64 i)) ∧
     (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧

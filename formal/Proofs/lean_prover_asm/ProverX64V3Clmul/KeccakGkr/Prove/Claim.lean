@@ -43,6 +43,7 @@ the run holding `muM`. -/
 structure P207 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
+  al43 : (g 43).toNat % 8 = 0
   ne : g 47 ≠ 0
   pv : PV c ((g 47, 384) :: clBl c g) (vs170 c g ++ [((g 47).toNat, muM c)]) g d
 
@@ -365,7 +366,7 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
     rw [hA.fixed.base_eq]
   · rw [hg]
     have hmuL := muM_length he
-    refine ⟨hG, hP.w1600, hne, hV2.pk, hV2.pos, fun v hv ↦ ?_, fun q hq ↦ ?_⟩
+    refine ⟨hG, hP.w1600, hP.al43, hne, hV2.pk, hV2.pos, fun v hv ↦ ?_, fun q hq ↦ ?_⟩
     · rcases List.mem_append.mp hv with hv | hv
       · exact hV2.vals v hv
       · rw [List.mem_singleton] at hv

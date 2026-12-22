@@ -37,6 +37,7 @@ of the run holding `eq` of the instance, nonzero and `8`-aligned. -/
 structure P244 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
+  al43 : (g 43).toNat % 8 = 0
   pv : PV c ((g 52, 24 * (g 51).toNat) :: clBl c g)
     (vs170 c g ++ [((g 52).toNat, (eqM c).toList)]) g d
   eqLen : g 53 = BitVec.ofNat 64 (eqM c).size ∧ (eqM c).size ≤ (g 51).toNat ∧
@@ -267,7 +268,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hA : At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g' st') st := by
-  obtain ⟨hG, hw, hV, hmu, hfv⟩ := hA.p
+  obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW1576⟩ := w227_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hmuL := muM_length he
@@ -439,7 +440,8 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact hown j hj)
     hnb hdf2 (nv := (eqM c).toList) ?_ (by rw [hmL])
   · refine ⟨hG.regh fun i hi ↦ hk i (by simp at hi; omega) (by simp at hi; omega)
-        (by simp at hi; omega), hw, ?_, ⟨?_, by rw [hsz, hN51], by rw [hN51]; omega⟩,
+        (by simp at hi; omega), hw, by rw [hk 43 (by decide) (by decide) (by decide)]; exact h43,
+      ?_, ⟨?_, by rw [hsz, hN51], by rw [hN51]; omega⟩,
       ⟨by rw [g52]; exact hbne, by rw [g52]; exact hbal⟩,
       by rw [Mu0, hk 49 (by decide) (by decide) (by decide), hk 50 (by decide) (by decide)
         (by decide), hk 48 (by decide) (by decide) (by decide)]; exact hmu,

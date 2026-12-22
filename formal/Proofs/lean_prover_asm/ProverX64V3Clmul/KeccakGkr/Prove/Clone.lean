@@ -52,9 +52,11 @@ structure P156 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0 ∧
       PV c ((g 43, 24 * c.output.weights.length) :: ptBl c g) [((g 38).toNat, pointM c)] g d)
 
-/-- **The weights cloned** (`c163`, `c170`). -/
+/-- **The weights cloned** (`c163`, `c170`): the clone's pointer `8`-aligned (`malloc`'s, or the
+empty `Vec`'s dangling `8`). -/
 def P170 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PG c g ∧ g 44 = BitVec.ofNat 64 c.output.weights.length ∧ PV c (clBl c g) (vs170 c g) g d
+  PG c g ∧ g 44 = BitVec.ofNat 64 c.output.weights.length ∧ (g 43).toNat % 8 = 0 ∧
+    PV c (clBl c g) (vs170 c g) g d
 
 /-- **Before the third division** (`c181`): `depth` at most `12`, AX `24` (ghost `59`), the
 quotient's ghost `46`. -/
@@ -71,6 +73,7 @@ a block of the run of `384` bytes. -/
 structure P199 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
+  al43 : (g 43).toNat % 8 = 0
   res : (g 47 = 0 ∧ PV c (clBl c g) (vs170 c g) g d) ∨
     (g 47 ≠ 0 ∧ (g 47).toNat % 8 = 0 ∧ PV c ((g 47, 384) :: clBl c g) (vs170 c g) g d)
 
@@ -203,7 +206,8 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     have h43 : g' 43 = BitVec.ofNat 64 8 := rfl
     have h44 : g' 44 = BitVec.ofNat 64 c.output.weights.length := hl40
     have hwb : wBl c g' = [] := by unfold wBl; simp [h0]
-    refine ⟨hG.regh fun i hi ↦ hk' i (by simp at hi; omega) (by simp at hi; omega), h44, ?_⟩
+    refine ⟨hG.regh fun i hi ↦ hk' i (by simp at hi; omega) (by simp at hi; omega), h44,
+      by rw [h43]; rfl, ?_⟩
     rw [clBl, hwb, List.nil_append, hpb]
     have hw0 : c.output.weights = [] := List.eq_nil_of_length_eq_zero h0
     refine ⟨(hV'.regh hkg).pk, hV'.pos, fun v hv ↦ ?_, fun q ⟨v, hv, i, hi, hq⟩ ↦ ?_⟩
@@ -333,7 +337,7 @@ theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
       (fun p hp ↦ .inr ⟨⟨_, hbl, hdst p hp⟩,
         fun b hb ↦ hrun1.headApart hV1.pk.disj (List.mem_cons_of_mem _ hb) (hdst p hp),
         fun hv ↦ hrun1.headApart hV1.pk.disj hptB (hdst p hp) (hpt p hv)⟩)
-      (fun d hVd hcopy hsame ↦ ⟨hG, hP.g44, ?_⟩)).mono fun _ h ↦ .inr ⟨_, h⟩
+      (fun d hVd hcopy hsame ↦ ⟨hG, hP.g44, hal, ?_⟩)).mono fun _ h ↦ .inr ⟨_, h⟩
   · -- the precondition
     refine memcpyPre_mk (hrun1.rtPre he hr1).1 (fun i hi ↦ ?_) (fun i hi ↦ ?_) ?_ ?_
       (by rw [hn]; omega) (fun i hi hin ↦ ?_) (fun i hi hin ↦ ?_)
@@ -372,24 +376,25 @@ theorem c163_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st') st := by
-  obtain ⟨hG, h44, hV⟩ := hA.p
+  obtain ⟨hG, h44, h43, hV⟩ := hA.p
   refine At2.walk hp hA w163 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact .done _ ⟨_, edge_step (B := c170) he hA rfl hm hpc w163_ok e170b e170b_cov
     (fun q hq ↦ by cases hq) rfl (by decide) rfl rfl fun hk hs hdf ↦
-      ⟨hG, h44, hV.write he (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb))
+      ⟨hG, h44, h43, hV.write he (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb))
         hk hs (fun p hp ↦ hp) hdf⟩⟩
 
 
 /-- `P170` with other ghosts, the same at `30`, `31`, `35` to `41`, `43`, `44`. -/
 theorem P170.regh {g g' : Nat → BitVec 64} {d : MachineData} (h : P170 c g d)
     (hk : ∀ i ∈ [30, 31, 35, 36, 37, 38, 39, 40, 41, 43, 44], g' i = g i) : P170 c g' d := by
-  obtain ⟨hG, h44, hV⟩ := h
+  obtain ⟨hG, h44, h43, hV⟩ := h
   have hcl : clBl c g' = clBl c g := by
     unfold clBl wBl
     rw [ptBl_regh fun i hi ↦ hk i (by simp at hi ⊢; omega), hk 43 (by simp)]
   have hvs : vs170 c g' = vs170 c g := by
     unfold vs170; rw [hk 38 (by simp), hk 43 (by simp)]
-  refine ⟨hG.regh fun i hi ↦ hk i (by simp at hi ⊢; omega), (hk 44 (by simp)).trans h44, ?_⟩
+  refine ⟨hG.regh fun i hi ↦ hk i (by simp at hi ⊢; omega), (hk 44 (by simp)).trans h44,
+    by rw [hk 43 (by simp)]; exact h43, ?_⟩
   rw [hcl, hvs]
   exact hV.regh fun i hi ↦ hk i (by simp at hi ⊢; omega)
 
@@ -406,7 +411,7 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 47)] []) A c199) = true) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st1 := by
-  obtain ⟨hG, h44, hV⟩ := hP
+  obtain ⟨hG, h44, h43, hV⟩ := hP
   have hn : (reg st1.data .rdi).toNat = 384 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl
   refine (malloc_step (B := c199) he hmal hA hA0 hE hV
@@ -422,7 +427,8 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
     rw [ptBl_regh fun i hi ↦ hk' i (by simp at hi; omega), hk' 43 (by decide)]
   have hvs : vs170 c g' = vs170 c g := by
     unfold vs170; rw [hk' 38 (by decide), hk' 43 (by decide)]
-  refine ⟨hG.regh fun i hi ↦ hk' i (by simp at hi; omega), hw, ?_⟩
+  refine ⟨hG.regh fun i hi ↦ hk' i (by simp at hi; omega), hw,
+    by rw [hk' 43 (by decide)]; exact h43, ?_⟩
   rw [hcl, hvs]
   rw [hn] at hres
   exact hres
@@ -436,7 +442,7 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       (∃ g', At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g' st') ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st := by
   have hP := hA.p
-  obtain ⟨hG, h44, hV⟩ := hP
+  obtain ⟨hG, h44, h43, hV⟩ := hP
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hw63 := (weights_vec he).choose_spec.2.2.2
   obtain ⟨w0, r1, r2, r3, rd3, wW3⟩ := w170_ok
@@ -465,7 +471,7 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       rcases hq with rfl | rfl
       · exact Ne.symm h1
       · exact Ne.symm h2
-    refine ⟨P170.regh ⟨hG, h44, hV.write he
+    refine ⟨P170.regh ⟨hG, h44, h43, hV.write he
         (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) hk hs (fun p hp ↦ hp)
         hdf⟩ fun i hi ↦ hk' i (by simp at hi; omega) (by simp at hi; omega), h1,
       quotS_eval h30 hdvd hd0, isZ24_eval w170_z⟩
@@ -481,10 +487,10 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 theorem c181_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st') st := by
-  obtain ⟨⟨hG, h44, hV⟩, -, h46, h59⟩ := hA.p
+  obtain ⟨⟨hG, h44, h43, hV⟩, -, h46, h59⟩ := hA.p
   exact div_step (j := 46) (r := .rcx) hp he code_181 rfl rfl (Nat.le_refl _) rfl rfl rfl e182
     e182_cov hA hV.pk.g30 h46 (by rw [hA.m.regs .rax (.var 59) rfl]; exact h59)
-    fun d hd hdf ↦ ⟨⟨hG, h44, hV.of_dmem he
+    fun d hd hdf ↦ ⟨⟨hG, h44, h43, hV.of_dmem he
       (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) hd hdf⟩, h46⟩
 
 /-- **From `c182`**: the `mu` table's `malloc`, or a stop. -/

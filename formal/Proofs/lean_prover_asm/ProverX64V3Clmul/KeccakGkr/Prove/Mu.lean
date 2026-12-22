@@ -46,6 +46,7 @@ frame at code offset `576`. -/
 structure P218 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
+  al43 : (g 43).toNat % 8 = 0
   ne : g 47 ≠ 0
   pv : PV c ((g 47, 384) :: clBl c g) (vs170 c g ++ [((g 47).toNat, muM c)]) g d
   mu0 : Mu0 c g
@@ -55,6 +56,7 @@ structure P218 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
 structure P220 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
+  al43 : (g 43).toNat % 8 = 0
   pv : PV c (clBl c g) (vs170 c g) g d
   mu0 : Mu0 c g
   rest : FVal c 576 ((muM c).drop 1) d
@@ -63,6 +65,7 @@ structure P220 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
 structure P227 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
+  al43 : (g 43).toNat % 8 = 0
   pv : PV c (clBl c g) (vs170 c g) g d
   mu0 : Mu0 c g
   rest : FVal c 1584 ((muM c).drop 1) d
@@ -337,7 +340,7 @@ theorem c207_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
     (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g' st') st := by
-  obtain ⟨hG, hw, hne, hV⟩ := hA.p
+  obtain ⟨hG, hw, h43, hne, hV⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW⟩ := w207_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hmuL := muM_length he
@@ -449,7 +452,8 @@ theorem c207_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
     have hV' : PV c ((g' 47, 384) :: clBl c g') (vs170 c g' ++ [((g' 47).toNat, muM c)]) g' d := by
       rw [h47, hcl, hvs]; exact hVd
     refine ⟨hG.regh fun i hi ↦ hk i (by simp at hi; omega) (by simp at hi; omega)
-        (by simp at hi; omega), hw, by rw [h47]; exact hne, hV', hm0, ?_⟩
+        (by simp at hi; omega), hw, by rw [hk 43 (by decide) (by decide) (by decide)]; exact h43,
+      by rw [h47]; exact hne, hV', hm0, ?_⟩
     -- `mu[1..]` copied.
     have hsl := elemsAt_drop hmu1 (k := 1) (by rw [hmuL]; decide)
     refine elemsE_copy hsl (by rw [fr_toNat he (by decide), List.length_drop, hmuL]; omega)
@@ -468,7 +472,7 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st') st := by
-  obtain ⟨hG, hw, hne, hV, hmu, hfv⟩ := hA.p
+  obtain ⟨hG, hw, h43, hne, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, cW, cW16⟩ := w218_ok
   have hmuL := muM_length he
   set bl := (g 47, 384) :: clBl c g with hbl
@@ -553,7 +557,7 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
           (.inl ⟨q, hq', b, sz, hb, hlo, hhi⟩)).elim .inl fun h ↦ .inr (.inl h)
     · exact h.elim
   · rw [hg]
-    refine ⟨hG, hw, PV.free he (hV1.restrict fun v hv ↦ List.mem_append_left _ hv) hrun1 hsg' hr1
+    refine ⟨hG, hw, h43, PV.free he (hV1.restrict fun v hv ↦ List.mem_append_left _ hv) hrun1 hsg' hr1
       (Frame.of_post hpost) hl hdf2 fun p hv ↦ ?_,
       hmu, hfv1.keepOut hpost.2.2.2.1 fun t ht1 ht2 hx ↦ ?_⟩
     · rcases vs170_bytes he hv with h | h
@@ -574,7 +578,7 @@ theorem c220_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st') st := by
-  obtain ⟨hG, hw, hV, hmu, hfv⟩ := hA.p
+  obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW2⟩ := w220_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hmuL := muM_length he
@@ -613,7 +617,7 @@ theorem c220_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
     exact frame_of_inRange hp
   refine memcpy_step (B := c227) he hmc hA rfl hV hsg hm hpc cW r0 (List.mem_cons_self)
     (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) e227 e227_cov rfl (by decide) rfl rfl ?_
-    (fun p hp ↦ .inl ?_) fun d hVd hcopy _ ↦ ⟨hG, hw, hVd, hmu, ?_⟩
+    (fun p hp ↦ .inl ?_) fun d hVd hcopy _ ↦ ⟨hG, hw, h43, hVd, hmu, ?_⟩
   · refine memcpyPre_mk (hrun1.rtPre he hr1).1 (fun i hi ↦ ?_) (fun i hi ↦ ?_) ?_ ?_
       (by rw [hrdx]; decide) (fun i hi hin ↦ ?_) (fun i hi hin ↦ ?_)
     · rw [hrdi, add_add_ofNat]
