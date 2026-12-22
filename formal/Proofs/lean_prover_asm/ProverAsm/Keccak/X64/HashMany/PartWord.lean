@@ -164,6 +164,20 @@ def σpd (S : SState) : List (Nat × Sym) := (List.range 4).map fun j => (90 + j
 /-- No partial word: the head's test. -/
 def partZero : SBool := .cmp .eq .W64 (.bin .and .W64 (slotV 1136) (slotV 1136)) (.lit 0)
 
+/-- Call `j`'s source (from 0): input `j`'s bytes after its whole words. -/
+def srcS : Nat → Sym
+  | 0 => .bin .add .W64 grpS (slotV 1088)
+  | 1 => .bin .add .W64 (slotV 1072) grpS
+  | 2 => .bin .add .W64 (slotV 1064) grpS
+  | _ => .bin .add .W64 (slotV 1056) grpS
+
+/-- The arguments of call `j` at its leaf `S`: the frame's word at `1280`, zeroed, the source, the
+partial word's bytes; RSP the return address's slot. -/
+def argsOk (j : Nat) (S : SState) : Bool :=
+  S.reg .rdi == some (.ptr 9 1280) && S.reg .rsi == some (srcS j) && S.reg .rdx == some (slotV 1136) &&
+    S.reg .rsp == some (.ptr 9 (-8)) &&
+    (List.range 8).all fun t => findWrite 9 (1280 + t) S.mem == some (.lit 0, t)
+
 /-- The walk `l0` after the head's load: to the padding's head with no partial word, or to the
 first call. -/
 def pwOk0 (l0 : List Leaf) : Bool :=
@@ -171,13 +185,13 @@ def pwOk0 (l0 : List Leaf) : Bool :=
     (l0.find? (·.stop == .at 994)).any (fun lf => lf.conds.head? == some (partZero, true)) &&
     edgeOkF 90 σpz p1C padC 11 (leafSt l0 (.at 994)) pwLim &&
     callOkF [] [] [(9, 1280, 80)] p1C (mcC 1) 11 (leafSt l0 (.call "memcpy" 308)) pwLim
-      [(9, 1280, 1288)] []
+      [(9, 1280, 1288)] [] && argsOk 0 (leafSt l0 (.call "memcpy" 308))
 
 /-- The walk `l` after call `j` (1 to 3) to the next call, returning to `r`. -/
 def pwOkC (j r : Nat) (σ : List (Nat × Sym)) (l : List Leaf) : Bool :=
   l.all (fun lf => retIs r lf.stop) && l.all (pwLeaf l [.call "memcpy" r]) &&
     callOkF σ [] [(9, 1280, 79 + j + 1)] (mcC j) (mcC (j + 1)) 11 (leafSt l (.call "memcpy" r))
-      pwLim [(9, 1280, 1288)] []
+      pwLim [(9, 1280, 1288)] [] && argsOk j (leafSt l (.call "memcpy" r))
 
 /-- The last call's leaf: the blended words are the partial words. -/
 def pwOk3 (l3 : List Leaf) : Bool :=
