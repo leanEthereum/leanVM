@@ -17,6 +17,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Statemen
 open ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit
 open ProverAsm.Model.Keccak.Sponge
 
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
 @[expose] public section
 
 /-- The tail's whole words' end: `blk + (tail & 248)`. -/
@@ -97,6 +100,123 @@ theorem pw_slots (h3 : (E.vars 3).toNat = L) (h4 : 4 * L < 2 ^ 64) :
     simp only [Nat.mod_eq_of_lt h32, Nat.mod_eq_of_lt h64, Nat.mod_eq_of_lt (show 7 < 2 ^ 32 by omega),
       and7 _ hml]
     omega
+
+/-- **The partial word's bounds checks' forms** hold over `len` and the whole words' end. -/
+theorem pw_atoms (h3 : (E.vars 3).toNat = L) (h4 : 4 * L < 2 ^ 64) :
+    AtomOk pwAtom E L (136 * (L / 136) + 8 * (L % 136 / 8)) := by
+  have hs := pw_slots h3 h4
+  dsimp only at hs
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9⟩ := hs
+  have hdm := Nat.div_add_mod L 136
+  have h8 := Nat.div_add_mod (L % 136) 8
+  have hml := Nat.mod_lt L (show 136 > 0 by decide)
+  intro s f h
+  unfold pwAtom at h
+  by_cases c1 : s = .var 3
+  · simp only [c1, ↓reduceIte] at h; cases h; subst c1; simp only [Lin.val]
+    show ((E.vars 3).toNat : Int) = _; rw [h3]; omega
+  simp only [c1, ↓reduceIte] at h
+  by_cases c2 : s = slotV 1088
+  · simp only [c2, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c2, e1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c2, ↓reduceIte] at h
+  by_cases c3 : s = slotV 1072
+  · simp only [c3, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c3, e2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c3, ↓reduceIte] at h
+  by_cases c4 : s = slotV 1064
+  · simp only [c4, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c4, e3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c4, ↓reduceIte] at h
+  by_cases c5 : s = slotV 1056
+  · simp only [c5, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c5, e4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c5, ↓reduceIte] at h
+  by_cases c6 : s = slotV 1080
+  · simp only [c6, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c6, e5, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c6, ↓reduceIte] at h
+  by_cases c7 : s = slotV 648
+  · simp only [c7, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c7, e6, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c7, ↓reduceIte] at h
+  by_cases c8 : s = slotV 640
+  · simp only [c8, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c8, e7, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c8, ↓reduceIte] at h
+  by_cases c9 : s = slotV 632
+  · simp only [c9, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c9, e8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c9, ↓reduceIte] at h
+  by_cases c10 : s = slotV 1136
+  · simp only [c10, ↓reduceIte] at h; cases h; simp only [Lin.val]
+    rw [c10, e9, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  simp only [c10, ↓reduceIte] at h
+  cases h
+
+end
+
+section
+variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
+
+/-- **A leaf at a cut of the partial word**: `A` and `B` over the partial word's regions, dirty
+ranges and bounds, under `σ` that keeps the ghosts below 50 and the return address's slot. -/
+theorem next_pw {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {S' : SState}
+    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 11 S' pwLim = true)
+    (hArs : A.rs = pwRs) (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
+    (hbd : ∀ q ∈ frameC.bounds, q ∈ A.S.bounds)
+    (hBrs : B.rs = pwRs) (hBd : B.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
+    (hBb : B.bounds = frameC.bounds) (hBal : B.aliases = [(.ptr 9 (-8), 10, 0)])
+    (hlow : ∀ j < 50, sv σ j = .var j) (h64 : sv σ 64 = .var 64)
+    (h6440 : g 64 = g 40 - BitVec.ofNat 64 8)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out S m0) (outH m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have hg : ∀ j, (j < 50 ∨ j = 64) → gOf σ (A.envAt k g st.data) j = g j := fun j hj => by
+    rcases hj with hj | rfl
+    · simp only [gOf, hlow j hj]; rfl
+    · simp only [gOf, h64]; rfl
+  have hreg : ∀ r < 11, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[r]? =
+      (A.envAt k g st.data).regions[r]? := by
+    intro r hr
+    show (B.regions _)[r]? = (A.regions g)[r]?
+    rw [Cut.regions_get, Cut.regions_get, hArs, hBrs, pwRs_eq]
+    match r, hr with
+    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ =>
+      simp only [rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+        List.getElem?_cons_zero, Option.map_some]
+      rw [hg _ (by decide)]
+  have hbase : ∀ r < 11, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r =
+      (A.envAt k g st.data).base r := fun r hr => by unfold Env.base; rw [hreg r hr]
+  obtain ⟨-, a9, a10, -⟩ := pw_regions (c := A.toCut) hArs g
+  refine hA.next (B := B) hm hpc hok (fresh2_none (by rw [hBrs, pwRs_eq]; decide)) ?_ ?_ ?_ hP
+  · intro q hq
+    rw [hBal, List.mem_singleton] at hq
+    subst hq
+    show Env.base _ 9 + BitVec.ofInt 64 (-8) = Env.base _ 10 + BitVec.ofInt 64 0
+    rw [hbase 9 (by decide), hbase 10 (by decide), Env.base_eq a9, Env.base_eq a10, h6440,
+      show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide, ← BitVec.sub_eq_add_neg,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · intro q hq
+    rw [hBb] at hq
+    have h0 := hA.m.bounds _ _ (hbd q hq)
+    simp only [frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> simp only [alignFact, Sym.eval] at h0 ⊢
+    · rw [hbase 9 (by decide)]; exact h0
+    · rw [hbase 3 (by decide)]; exact h0
+    · rw [hbase 4 (by decide)]; exact h0
+  · rintro a (h | h)
+    · refine .inl (inLim_mono (fun q hq _ => ?_) h)
+      simp only [hAd, pwLim, hBd, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hq ⊢
+      rcases hq with rfl | rfl | rfl | rfl | rfl
+      · exact ⟨by simp, hreg 0 (by decide)⟩
+      · exact ⟨by simp, hreg 9 (by decide)⟩
+      · exact ⟨by simp, hreg 10 (by decide)⟩
+      · exact ⟨by simp, hreg 9 (by decide)⟩
+      · exact ⟨by simp, hreg 10 (by decide)⟩
+    · exact .inr h
 
 end
 
