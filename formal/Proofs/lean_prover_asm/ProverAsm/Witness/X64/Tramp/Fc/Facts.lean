@@ -121,6 +121,25 @@ structure Ok (x : Ctx) : Prop where
   offWords : ∀ q ∈ x.ws, ∀ i < 8, OffRt x.σ0 x.T x.tbs x.off x.lines (q.1 + BitVec.ofNat 64 i)
   offStack : ∀ p, scratchRet x.m0 x.S p → OffRt x.σ0 x.T x.tbs x.off x.lines p
   df : x.m0.df = false
+  /-- The extent: `written` blocks of `25` rounds of `12800` words, data memory that does not
+  wrap, off the claim's stack and the runtime, apart from the environment's words. -/
+  extNoWrap : NoWrap x.ext (8 * (25 * (12800 * x.written)))
+  extMapped : Mapped x.m0.dmem x.ext (8 * (25 * (12800 * x.written)))
+  extOff : ∀ p, InRange x.ext (8 * (25 * (12800 * x.written))) p →
+    ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
+  wordsExt : ∀ q ∈ x.ws, ∀ i < 8,
+    ¬ InRange x.ext (8 * (25 * (12800 * x.written))) (q.1 + BitVec.ofNat 64 i)
+  /-- The committed column: `25` lanes of `n` words, at most its length, data memory that does
+  not wrap, off the claim's stack and the runtime, apart from the extent. -/
+  lenLe : 25 * x.n ≤ x.len
+  blocks : 512 * x.written ≤ x.n
+  colNoWrap : x.cm.toNat + 200 * x.n ≤ 2 ^ 64
+  colMapped : Mapped x.m0.dmem x.cm (200 * x.n)
+  colOff : ∀ p, InRange x.cm (200 * x.n) p →
+    ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
+  colExt : Apart x.cm (200 * x.n) x.ext (8 * (25 * (12800 * x.written)))
+  /-- Each slot's two words do not wrap. -/
+  slotNoWrap : ∀ t < x.written, NoWrap (x.arr + BitVec.ofNat 64 (16 * t)) 16
 
 end
 
@@ -368,6 +387,32 @@ def ExtDone (x : Ctx) (a b : Nat) (d : DataMem) : Prop :=
   ∀ t, a ≤ t → t < b → ∀ r < 25, ∀ k < 12800,
     WordAt d (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t) * 12800 + k))) 8
       (fcVal x ((r * x.written + t) * 12800 + k)).toNat
+
+/-- A byte of an extent word of block `t < written` is the extent's. -/
+theorem extWord_in {x : Ctx} {t r k j : Nat} (ht : t < x.written) (hr : r < 25) (hk : k < 12800)
+    (hj : j < 8) :
+    InRange x.ext (8 * (25 * (12800 * x.written)))
+      (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t) * 12800 + k)) + BitVec.ofNat 64 j) := by
+  have hle : 8 * ((r * x.written + t) * 12800 + k) + j < 8 * (25 * (12800 * x.written)) := by
+    have h1 : r * x.written + t + 1 ≤ 25 * x.written := by
+      have := Nat.mul_le_mul_right x.written (show r + 1 ≤ 25 by omega)
+      rw [Nat.add_mul, Nat.one_mul] at this
+      omega
+    have h2 := Nat.mul_le_mul_right 12800 h1
+    rw [Nat.add_mul, Nat.one_mul] at h2
+    rw [Nat.mul_comm 12800 x.written, ← Nat.mul_assoc]
+    omega
+  unfold InRange
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel,
+    BitVec.toNat_ofNat]
+  omega
+
+/-- **The finished blocks stay** under a change of memory off the extent. -/
+theorem ExtDone.frame {x : Ctx} {a b : Nat} (hb : b ≤ x.written) {d d' : DataMem} (h : ExtDone x a b d)
+    {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → ¬ InRange x.ext (8 * (25 * (12800 * x.written))) p) : ExtDone x a b d' :=
+  fun t h1 h2 r hr k hk ↦ WordAt.of_sameOutside (h t h1 h2 r hr k hk) hs fun j hj _ hw ↦
+    hW _ hw (extWord_in (by omega) hr hk hj)
 
 end
 
