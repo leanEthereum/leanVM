@@ -16,7 +16,7 @@ leaves of a few hundred writes costs the kernel seconds per edge (`first_nonce`'
 (`hiK`), must cover the word from its start with the word's value; then every byte is that write's
 (`findWrite_some`). The word's region and value go through the substitution by `svKm k0`: `sv` by
 `Nat.beq`, and a ghost below `k0` itself, `edgeOkF` checking that every ghost `σ` gives is from
-`k0 ≥ 18` (`k0 = 18` always fits). Compiled code (`native_decide`) runs the readable forms
+`k0 ≥ 18` (`k0 = 18` always fits). Compiled code (`heavy_decide`'s compiled mode) runs the readable forms
 (`@[csimp]`).
 
 - `edgeOk2_of_edgeOkF`: the fast check implies `edgeOk2`;

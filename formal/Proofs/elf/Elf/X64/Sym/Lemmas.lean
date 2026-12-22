@@ -74,6 +74,9 @@ theorem get64_set64_self (regs : Reg64s) (r : Reg64) (v : BitVec 64) :
     (regs.set64 r v).get64 r = v := by
   cases r <;> rfl
 
+theorem set64_get64_self (regs : Reg64s) (r : Reg64) : regs.set64 r (regs.get64 r) = regs := by
+  cases r <;> rfl
+
 theorem get64_set64_ne (regs : Reg64s) {r r' : Reg64} (v : BitVec 64) (h : r ≠ r') :
     (regs.set64 r v).get64 r' = regs.get64 r' := by
   cases r <;> cases r' <;> first | rfl | exact absurd rfl h

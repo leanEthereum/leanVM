@@ -388,7 +388,7 @@ theorem mR_rsi : reg mR .rsi = 0x10002100#64 := rfl
 theorem mI_rdi : reg mI .rdi = 0x10001000#64 := rfl
 theorem mI_rsi : reg mI .rsi = 0x10000000#64 := rfl
 
-theorem rcAddr_eq : rcAddr = 0x1000#64 := by heavy_decide
+theorem rcAddr_eq : rcAddr = 0x1000#64 := by decide +kernel
 
 /-- `grind`'s entry: the state at RDI. -/
 def mG : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10000000 }, dmem := dm }
@@ -400,7 +400,7 @@ theorem mG_rdi : reg mG .rdi = 0x10000000#64 := rfl
 macro "disj" : tactic => `(tactic| (
   try simp only [stackRegion, mD_rsp, mO_rsp, mR_rsp, mI_rsp, mD_rdi, mD_rsi, mO_rdi, mO_rsi,
     mR_rdi, mR_rsi, mI_rdi, mI_rsi, mG_rsp, mG_rdi]
-  exact disjoint_of _ (by heavy_decide)))
+  exact disjoint_of _ (by decide +kernel)))
 
 
 theorem rcAt : RcAt dm := by
@@ -465,11 +465,11 @@ theorem tablesAt {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000
   intro t ht
   simp only [firstNonceTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl
-  · exact tableAt_of hd hr hn 2 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 3 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 4 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 5 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 6 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 2 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 3 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 4 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 5 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 6 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 set_option maxHeartbeats 4000000 in
 theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
@@ -494,7 +494,7 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
   rw [hs]
   have h : (((0x70000000#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack + 8) ::
       tableRegions firstNonceTables ++ env0.reads (BitVec.ofNat 64 dataA)).all fun r ↦
-        segsOk [(env0.best.toNat, 8), (r.1.toNat, r.2)]) = true := by heavy_decide
+        segsOk [(env0.best.toNat, 8), (r.1.toNat, r.2)]) = true := by decide +kernel
   intro r hr
   exact disjoint_of _ (by simpa using List.all_eq_true.mp h r hr)
 
@@ -527,11 +527,11 @@ theorem tlsMapped : Mapped dm (BitVec.ofNat 64 tlsA) 16 := by
         BitVec.ofNat 64 (i - 8) := by simp only [tlsA]; bv_omega
     rw [e, h1 _ (by omega)]; rfl
 
-theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by heavy_decide
-theorem panic_eq : panicCountAddr = 0x1700#64 := by heavy_decide
-theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by heavy_decide
-theorem pool_eq : addrOf poolLabel = 0x1780#64 := by heavy_decide
-theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by heavy_decide
+theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by decide +kernel
+theorem panic_eq : panicCountAddr = 0x1700#64 := by decide +kernel
+theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by decide +kernel
+theorem pool_eq : addrOf poolLabel = 0x1780#64 := by decide +kernel
+theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by decide +kernel
 
 theorem topologyAt : TopologyAt 1 dm := by
   unfold TopologyAt; rw [topo_eq]
@@ -566,19 +566,19 @@ theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofN
   unfold GrindShared PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
   rcases hq with (hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq | hq | hq | hq | hq
-  · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 wpA, workerBytes * 1) hq _ (by heavy_decide)
+  · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 wpA, workerBytes * 1) hq _ (by decide +kernel)
   · obtain rfl : i = 0 := by omega
     rw [hw] at hq
     exact not_inRegions_of (BitVec.ofNat 64 0x30000000 + BitVec.ofNat 64 threadParker, 4) hq _
-      (by heavy_decide)
-  · exact not_inRegions_of (0x1600#64, 24) hq _ (by heavy_decide)
-  · exact not_inRegions_of (0x1780#64, 16) hq _ (by heavy_decide)
-  · exact not_inRegions_of (0x1700#64, 8) hq _ (by heavy_decide)
-  · exact not_inRegions_of (0x1500#64, 48) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by heavy_decide)
+      (by decide +kernel)
+  · exact not_inRegions_of (0x1600#64, 24) hq _ (by decide +kernel)
+  · exact not_inRegions_of (0x1780#64, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
+  · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
 
 end ProverAsm.Witness.TranscriptTier
 

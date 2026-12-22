@@ -304,7 +304,7 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
-      Eq) :
+      Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -494,7 +494,7 @@ theorem AppendInv.of_blocks {k : RowKind} {L : AppendLayout} {σ : RtState} {d :
     AppendInv k L d := by
   obtain ⟨hf, hsrc⟩ := hb.fits hl
   have lt : ∀ {a : BitVec 64} {n : Nat}, (∃ b ∈ σ.live, InBlock b a n) → n < 2 ^ 64 :=
-    fun ⟨b, hb', hi⟩ ↦ hi.lt (hl b hb').2.1 (hl b hb').2.2
+    fun ⟨b, hb', hi⟩ ↦ hi.lt (hl b hb').2.1 (hl b hb').2.2.1
   refine ⟨henv, fun i h0 hi ↦ ?_, hsrc, fun t ht ↦ lt (hb.src t ht), fun t ht ↦ lt (hb.offs t ht),
     hf, hap⟩
   have hc := hb.chunk _ (hf.chunk i h0 hi)
@@ -584,7 +584,7 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
-      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
+      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧

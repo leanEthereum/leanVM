@@ -355,6 +355,41 @@ theorem drainState :
       bv_omega⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
+/-- `σ0` with one live block, the job's environment word at `0x4200`, which the job keeps as its
+heap. -/
+def σH : RtState := ⟨σ0.own, [(0x4200#64, 8)]⟩
+
+/-- **A job's heap with one block**: `drain`'s state of `drainState` with the environment word
+live meets `RtAt` and `TlsScratch` with the job's heap `[(0x4200, 8)]` in place and off `drain`'s
+stack (`HeapPre`), which reads nothing (`HeapReads`). -/
+theorem heapState :
+    RtAt trivialRuntime σH m1.dmem ∧
+      TlsScratch σH 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1.dmem ∧
+      HeapPre (16 + drainFrame) σH 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty)
+        (fun _ ↦ [(0x4200#64, 8)]) m1 ∧
+      HeapReads (InRange 0x4200#64 8) (fun _ ↦ [(0x4200#64, 8)]) := by
+  obtain ⟨-, ⟨-, -, hg⟩, htls, hoff⟩ := drainState
+  have hb : ∀ b ∈ σH.live, b = (0x4200#64, 8) := fun b hb ↦ List.mem_singleton.1 hb
+  refine ⟨⟨trivial, ⟨fun b hb' i hi ↦ ?_, List.pairwise_singleton _ _, fun b hb' ↦ ?_⟩,
+      hg.1, fun b hb' l hl i hi h ↦ ?_, hg.2.2⟩,
+    fun i hi ↦ ⟨(htls i hi).1, fun h ↦ absurd h (by simp [scratchEmpty]), (htls i hi).2.2.1,
+      (htls i hi).2.2.2⟩,
+    ⟨fun b hb' ↦ ⟨hb', fun p hp ↦ ?_⟩, fun b hb' p hp hs ↦ ?_⟩, fun _ _ _ ↦ rfl⟩
+  · obtain rfl := hb b hb'
+    simp only [σH, σ0]
+    bv_omega
+  · obtain rfl := hb b hb'
+    exact ⟨drainPre.2.1, by unfold NoWrap; decide, by decide, by decide⟩
+  · obtain rfl := hb b hb'
+    have := (got_labels l hl).2
+    rw [gotAddr_add hl i] at h
+    simp only [InRange] at h
+    bv_omega
+  · obtain rfl := hb b hb'
+    exact hoff p (.inl hp)
+  · obtain rfl := hb b hb'
+    exact drainPre.2.2 p hs hp
+
 /-- The memory of `m1` with `TOPOLOGY`'s performance workers `0` and efficiency workers `1`: with
 every label at `0x3000`, `GLOBAL_PANIC_COUNT` is then `0` and the 4 bytes at `POOL + 8` (its `Once`
 word) `1`, not complete. -/
@@ -611,7 +646,7 @@ environment word, mapped and not the runtime's), outside the stack, the counter 
 runtime may change, with the runtime at `drainState`'s `σ0`. -/
 theorem drainPost_rejects :
     ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0
-      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1
+      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) m1
       { m1 with dmem := store poolMem 0x4200#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, _, _, hd, hs, _⟩, _⟩
   subst hd

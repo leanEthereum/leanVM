@@ -30,8 +30,8 @@ not race and commute (`mle_confined`, `mle_raceFree`).
 
 The job's invariant (`MleInv`) is the environment's words, the slots and the tables mapped, the
 slots not wrapping around and apart from the tables, and the trampoline's 16-byte constant
-`.LCPI756_0`; the job's bytes (`MleJ`) are those. The invariant reads no byte that a claim writes
-(`mle_invFrame`).
+`.LCPI756_0` in place; the job's bytes (`MleJ`) are those. The invariant reads no byte that a
+claim writes (`mle_invFrame`).
 
 `mle_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one hypothesis
 left: the machine proof of the trampoline), `drain` changes no byte outside the slots, the scratch
@@ -62,6 +62,19 @@ def mleEval : Label := "_RNCNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multiline
 
 /-- The row evaluation's 16-byte constant (`.rodata.cst16`), which it reads by `vmovdqa`. -/
 def mleConst : Label := ".LCPI756_0"
+
+/-- The constant's contents in the pinned assembly, little-endian: `G_SPILL_256`'s low 16 bytes
+`0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195`. -/
+def mleConstWord : Nat := 0xc3d8eef59982b4af6c77415a362d1b00
+
+/-- The `tls_index` of the trampoline's local-dynamic access to `WORKER_ID` (`…@TLSLD`), which it
+passes to `__tls_get_addr`. -/
+def mleTlsIndex : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
+/-- `WORKER_ID`'s offset in its module's block of thread-local storage (`…@DTPOFF`). -/
+def mleWorkerDtpoff : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def MleVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
@@ -129,8 +142,10 @@ structure MleOk (y : MleLayout) : Prop where
   tp_lt : y.tp.toNat + 8 * y.tl < 2 ^ 64
 
 /-- The job's invariant: the environment's words and the byte `low_vars`, the layout's conditions,
-the slots and the tables mapped, the constant mapped and 16-aligned, and the words, the byte and the
-constant not wrapping around and apart from the slots. -/
+the slots and the tables mapped, the constant in place and 16-aligned, the `tls_index` of `WORKER_ID`
+(offset `0`, local-dynamic) mapped, the words, the byte, the constant and the `tls_index` not
+wrapping around and apart from the slots, and the groups of words the code reads together (the
+environment, the view, the captures, the vectors' headers) not wrapping around. -/
 structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
   words : ∀ w ∈ y.words, WordAt d w.1 8 w.2
   lv_byte : WordAt d y.lvp 1 y.lv
@@ -140,16 +155,25 @@ structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
   low_mapped : Mapped d y.wp (192 * y.W8)
   table_mapped : Mapped d y.tp (8 * y.tl)
   const_mapped : Mapped d (addrOf mleConst) 16
+  const_val : WordAt d (addrOf mleConst) 16 mleConstWord
   const_aligned : (addrOf mleConst).toNat % 16 = 0
   words_apart : ∀ w ∈ y.words, w.1.toNat + 8 ≤ 2 ^ 64 ∧
     ∀ i < 8, ¬ y.Slots (w.1 + BitVec.ofNat 64 i)
   lv_apart : ¬ y.Slots y.lvp
   const_apart : ∀ i < 16, ¬ y.Slots (addrOf mleConst + BitVec.ofNat 64 i)
+  tls_mapped : Mapped d (addrOf mleTlsIndex) 16
+  tls_noWrap : NoWrap (addrOf mleTlsIndex) 16
+  tls_off : WordAt d (addrOf mleTlsIndex + 8#64) 8 0
+  tls_apart : ∀ i < 16, ¬ y.Slots (addrOf mleTlsIndex + BitVec.ofNat 64 i)
+  groups_noWrap : y.data.toNat + 16 ≤ 2 ^ 64 ∧ y.s.toNat + 24 ≤ 2 ^ 64 ∧ y.mc.toNat + 40 ≤ 2 ^ 64 ∧
+    y.highV.toNat + 24 ≤ 2 ^ 64 ∧ y.lowV.toNat + 24 ≤ 2 ^ 64
 
-/-- The job's bytes, which the trampoline's stack must not hold. -/
-def MleJ [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop :=
+/-- The job's bytes, which the trampoline's stack must not hold, and which are not the runtime's:
+those the invariant names, and the running thread's `WORKER_ID` at `cell`, which the trampoline
+reads after its call of `__tls_get_addr`. -/
+def MleJ [Kraken.Labels] (y : MleLayout) (cell : BitVec 64) (p : BitVec 64) : Prop :=
   y.Slots p ∨ y.Reads p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
-    InRange (addrOf mleConst) 16 p
+    InRange (addrOf mleConst) 16 p ∨ InRange (addrOf mleTlsIndex) 16 p ∨ InRange cell 8 p
 
 /-- The job that the dispatch publishes. -/
 def mleJob [Kraken.Labels] (y : MleLayout) (vt : BitVec 64) : Job :=
@@ -330,8 +354,35 @@ theorem mle_invFrame [Kraken.Labels] (y : MleLayout) : InvFrame (MleInv y) (mleW
       rw [BitVec.add_zero]; exact hout _ h.lv_apart,
     h.ok, fun i hi ↦ hk _ (h.slots_mapped i hi), fun i hi ↦ hk _ (h.high_mapped i hi),
     fun i hi ↦ hk _ (h.low_mapped i hi), fun i hi ↦ hk _ (h.table_mapped i hi),
-    fun i hi ↦ hk _ (h.const_mapped i hi), h.const_aligned, h.words_apart, h.lv_apart,
-    h.const_apart⟩
+    fun i hi ↦ hk _ (h.const_mapped i hi),
+    h.const_val.of_agree fun i hi ↦ hout _ (h.const_apart i hi), h.const_aligned, h.words_apart,
+    h.lv_apart, h.const_apart, fun i hi ↦ hk _ (h.tls_mapped i hi), h.tls_noWrap,
+    h.tls_off.of_agree fun i hi ↦ hout _ (by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact h.tls_apart (8 + i) (by omega)), h.tls_apart, h.groups_noWrap⟩
+
+/-- The invariant reads only the words, the byte `low_vars`, the constant and the `tls_index` (and
+what it needs mapped): a memory that keeps mapped memory mapped and agrees on those bytes keeps
+it. -/
+theorem MleInv.of_agree [Kraken.Labels] {y : MleLayout} {d d' : DataMem} (h : MleInv y d)
+    (hk : Kept d d')
+    (ha : ∀ p, ((∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
+      InRange (addrOf mleConst) 16 p ∨ InRange (addrOf mleTlsIndex) 16 p) →
+      d'.get? p = d.get? p) : MleInv y d' := by
+  have hin : ∀ (a : BitVec 64) (n i : Nat), i < n → InRange a n (a + BitVec.ofNat 64 i) :=
+    fun a n i hi ↦ by
+      rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+  exact ⟨fun w hw ↦ (h.words w hw).of_agree fun i hi ↦ ha _ (.inl ⟨w, hw, hin _ _ _ hi⟩),
+    h.lv_byte.of_agree fun i hi ↦ ha _ (.inr (.inl (hin _ _ _ hi))),
+    h.ok, fun i hi ↦ hk _ (h.slots_mapped i hi), fun i hi ↦ hk _ (h.high_mapped i hi),
+    fun i hi ↦ hk _ (h.low_mapped i hi), fun i hi ↦ hk _ (h.table_mapped i hi),
+    fun i hi ↦ hk _ (h.const_mapped i hi),
+    h.const_val.of_agree fun i hi ↦ ha _ (.inr (.inr (.inl (hin _ _ _ hi)))), h.const_aligned,
+    h.words_apart, h.lv_apart, h.const_apart, fun i hi ↦ hk _ (h.tls_mapped i hi), h.tls_noWrap,
+    h.tls_off.of_agree fun i hi ↦ ha _ (.inr (.inr (.inr (by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hin _ _ _ (by omega))))), h.tls_apart, h.groups_noWrap⟩
 
 theorem mle_commute (ev : DataMem → Nat → BitVec 192) {y : MleLayout} {cell : BitVec 64}
     (hev : EvLocal y ev)
@@ -426,19 +477,20 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {w0 : Nat} {vt : BitVec 64} (ev : DataMem → Nat → BitVec 192) {y : MleLayout} (hok : MleOk y)
     (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y) (fun _ _ ↦ True) (mleEff ev y) Eq) :
+    (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
+      (mleEff ev y) Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs off lines m.dmem ∧
-        (∀ p, MleJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ y.T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ MleJ y p)
+        (∀ p, MleJ y cell p ∨ scratchRet m (S + drainFrame) p → OffRt σ y.T tbs off lines p) ∧
+        ∀ p, scratchRet m (S + drainFrame) p → ¬ MleJ y cell p)
       (MlePost ev y S σ lines) := by
   have he := mle_commute ev hev hcell hok
   intro m hP
-  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
+  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl) (mle_confined ev hev hcell hok)
     (mle_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
   refine fun st hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩

@@ -101,12 +101,17 @@ class Machine:
     A vector register is a sparse map of qword lanes; a lane read before it is written is the domain's
     `livein` value. `xmm` and `ymm` writes clear the lanes above, as VEX does."""
 
-    def __init__(self, dom, consts):
-        self.dom, self.consts = dom, consts
+    def __init__(self, dom, consts, forward=False):
+        """With `forward`, a load of a stack slot the program stored reads the stored value, a store may be
+        unaligned (`vmovdqu`) and a load through a pointer aligned: the programs of `field_x4p`."""
+        self.dom, self.consts, self.forward = dom, consts, forward
         self.gpr, self.vec = {}, {}
         self.written_g, self.written_v = {}, {}
         self.reads = []          # first reads, in order: ("v", reg, lane) or ("g", reg)
         self.stores = []         # (offset, width in qwords, lanes)
+        self.store_aligned = []  # whether each store is `vmovdqa`
+        self.store_keys = []     # the address key of each store: the stack, or (`forward`) a pointer
+        self.aligned = set()     # the (address key, displacement) of the aligned loads
         self.store_steps = []
         self.loads = {}          # (address key, displacement) -> byte width
         self.load_widths = {}    # (address key, displacement) -> the byte widths of its loads
@@ -159,8 +164,20 @@ class Machine:
             self.rips[m[0]] = 8 * n
             return [self.dom.rip(m[0], k) for k in range(n)]
         key, disp = self.address(op)
-        if aligned and key != ("rsp", None, 1):
+        if aligned and key != ("rsp", None, 1) and not self.forward:
             raise Unhandled("an aligned load through a pointer")
+        if self.forward and key == ("rsp", None, 1):
+            hit = [st for st, k in zip(self.stores, self.store_keys)
+                   if k == key and disp < st[0] + 8 * st[1] and st[0] < disp + 8 * n]
+            if hit:
+                off, w, lanes = hit[-1]
+                if off != disp or w != n or any(st[0] != off for st in hit):
+                    raise Unhandled("a load of part of a stored slot")
+                if aligned:
+                    self.aligned.add((key, disp))
+                return list(lanes)
+        if aligned:
+            self.aligned.add((key, disp))
         self.loads[(key, disp)] = max(8 * n, self.loads.get((key, disp), 0))
         self.load_widths.setdefault((key, disp), set()).add(8 * n)
         self.load_steps.append((key, disp, self.step))
@@ -210,12 +227,17 @@ class Machine:
             self.wv(vreg(dst)[1], self.operand_lanes(src, self.width(dst), aligned=mn != "vmovdqu"))
             return
         m = mem(dst)
-        if m is None or m[1] != "rsp" or m[2] is not None or not vreg(src):
+        if m is None or not vreg(src) or ((m[1] != "rsp" or m[2] is not None) and not self.forward):
             raise Unhandled("a store through a pointer")
-        if mn != "vmovdqa":
+        if mn != "vmovdqa" and not self.forward:
             raise Unhandled("an unaligned store")
+        key, disp = self.address(dst)
         n = self.width(src)
-        self.stores.append((int(m[0] or 0), n, [self.rv(vreg(src)[1], k) for k in range(n)]))
+        self.stores.append((disp, n, [self.rv(vreg(src)[1], k) for k in range(n)]))
+        self.store_aligned.append(mn == "vmovdqa")
+        self.store_keys.append(key)
+        if mn == "vmovdqa" and key != ("rsp", None, 1):
+            self.aligned.add((key, disp))
         self.store_steps.append(self.step)
 
     i_vmovdqu = i_vmovdqa
@@ -686,12 +708,9 @@ def varkey(atom, x4):
     return atom
 
 
-def analyse_site(site, consts, rng):
-    x4 = site.shape == "F192x4 mul"
-    sym = Sym()
-    m = Machine(sym, consts)
-    m.run(site.body)
-    tables = set()      # ("v", reg) of a live-in register, or ("rip", label)
+def find_tables(sym, consts, x4):
+    """The `vpshufb` tables: ("v", reg) of a live-in register, or ("rip", label)."""
+    tables = set()
     for lanes in sym.tables:
         for lane in lanes:
             atoms = list(lane) if lane is not None else []
@@ -705,6 +724,15 @@ def analyse_site(site, consts, rng):
                 tables.add(("rip", a[1]))
             else:
                 tables.add(("v", a[2]))
+    return tables
+
+
+def analyse_site(site, consts, rng):
+    x4 = site.shape == "F192x4 mul"
+    sym = Sym()
+    m = Machine(sym, consts)
+    m.run(site.body)
+    tables = find_tables(sym, consts, x4)
     prods = []
     for x, y, _ in sym.products:
         if x is None or y is None:
@@ -712,7 +740,7 @@ def analyse_site(site, consts, rng):
         if any(a[0] in ("imm", "rip") for a in x | y) or not x or not y:
             raise Unhandled("constant operand")
         pair = (frozenset(varkey(a, x4) for a in x), frozenset(varkey(a, x4) for a in y))
-        if pair not in prods:
+        if pair not in prods and pair[::-1] not in prods:
             prods.append(pair)
     if len(prods) != 6:
         raise Unhandled(f"{len(prods)} distinct products, not six")
@@ -986,7 +1014,7 @@ def addr_str(key, disp):
     d = f"({disp})" if disp < 0 else f"{disp}"
     if index:
         return f"addrIdx s.regs.{base}.toBitVec s.regs.{index}.toBitVec {scale} {d}"
-    return f"s.regs.{base}.toBitVec + " + (f"({disp} : Int64).toBitVec" if disp < 0 else d)
+    return f"s.regs.{base}.toBitVec " + (f"- {-disp}" if disp < 0 else f"+ {disp}")
 
 
 def prog_text(body):
@@ -1000,6 +1028,8 @@ def clobbers(m):
 
 
 def render(site, data, ns_prefix):
+    if data.get("pair"):
+        return render_pair(data["site"], data, ns_prefix)
     x4 = data["x4"]
     start, end = site.body[0][0], site.body[-1][0]
     n = len(site.body)
@@ -1165,6 +1195,248 @@ def render(site, data, ns_prefix):
     return tag, text
 
 
+# --- Two interleaved `F192x4` products --------------------------------------------------------------------------
+
+STACK = ("rsp", None, 1)
+
+
+def pair_sides(side, g):
+    """The sides of a product's variables, `a b` for the first, `c d` for the second."""
+    return {k: v + 2 * g for k, v in side.items()}
+
+
+def simulate_pair(site, f, side, tables, consts, rng, alias):
+    """Run the program of two products on random coefficients, a shared factor's (`alias`) the first product's;
+    each store's (product, coefficient) or None for another value, and the results left in registers, if every
+    trial agrees, else None."""
+    found = None
+    for trial in range(4):
+        coef = [[[rng.getrandbits(64) for _ in range(4)] for _ in range(3)] for _ in range(4)]
+        for t, s0 in alias.items():
+            coef[t] = coef[s0]
+        junk = {}
+
+        def init(atom):
+            if atom[0] in ("mem", "in") and not (atom[0] == "in" and atom[1] == "g"):
+                key, lane = varkey(atom, True), atom[3]
+                if atom[0] == "in" and ("v", atom[2]) in tables:
+                    data = GSPILL16 * 2
+                    return int.from_bytes(data[8 * (lane % 2):8 * (lane % 2) + 8], "little")
+            else:
+                key, lane = atom, 0
+            if key in f:
+                return form_value(f[key], side[key], coef, lane)
+            return junk.setdefault((key, lane), rng.getrandbits(64))
+
+        mm = Machine(Conc(init, consts), consts, forward=True)
+        mm.run(site.body)
+        refs = [[ref_mul([coef[2 * g][i][e] for i in range(3)], [coef[2 * g + 1][i][e] for i in range(3)])
+                 for e in range(4)] for g in range(2)]
+        tags = []
+        for off, n, lanes in mm.stores:
+            hit = [(g, k) for g in range(2) for k in range(3) if lanes == [refs[g][e][k] for e in range(4)]]
+            tags.append(hit[0] if hit else None)
+        # A result no store holds, in a register at the end.
+        regs = []
+        for g in range(2):
+            for k in range(3):
+                if (g, k) in tags:
+                    continue
+                want = [refs[g][e][k] for e in range(4)]
+                rs = sorted((mm.written_v[r], r) for r in mm.written_v if [mm.vec[r].get(e) for e in range(4)] == want)
+                if rs:
+                    regs.append(((g, k), rs[-1][1]))
+        res = (tuple(tags), tuple(regs))
+        if found is not None and found != res:
+            return None
+        found = res
+    return found
+
+
+def covered(res, gs=(0, 1)):
+    """Whether the stores and the registers of `simulate_pair`'s result hold every coefficient of the products
+    `gs`."""
+    tags, regs = res
+    have = {t for t in tags if t} | {gk for gk, _ in regs}
+    return all((g, k) in have for g in gs for k in range(3))
+
+
+def analyse_pair(site, consts, rng, line_root):
+    """Two `F192x4` products whose programs interleave, as one program."""
+    sym = Sym()
+    m = Machine(sym, consts, forward=True)
+    steps = []
+    clmul = sym.clmul
+
+    def tagged(x, y, imm_, j):
+        steps.append(m.step)
+        return clmul(x, y, imm_, j)
+    sym.clmul = tagged
+    m.run(site.body)
+    tables = find_tables(sym, consts, True)
+    if len([t for t in tables if t[0] == "rip"]) > 1:
+        raise Unhandled("two tables")
+    groups = []
+    for root in site.roots:
+        prods = []
+        for (x, y, _), st in zip(sym.products, steps):
+            if line_root.get(site.body[st][0]) != root:
+                continue
+            if x is None or y is None:
+                raise Unhandled("a product of a computed value")
+            if any(a[0] in ("imm", "rip") for a in x | y) or not x or not y:
+                raise Unhandled("constant operand")
+            pair = (frozenset(varkey(a, True) for a in x), frozenset(varkey(a, True) for a in y))
+            if pair not in prods and pair[::-1] not in prods:
+                prods.append(pair)
+        if len(prods) != 6:
+            raise Unhandled(f"{len(prods)} distinct products, not six")
+        for kx, ky in prods:
+            if any(v[0] == "in" and v[1] == "v" and ("v", v[2]) in tables for v in kx | ky):
+                raise Unhandled("a table is a product operand")
+        groups.append(prods)
+    # The products may share a factor (`a * b` and `c * b`): a variable both read is one side of both.
+    vs = [set().union(*[x | y for x, y in ps]) for ps in groups]
+    shared = vs[0] & vs[1]
+    if len(m.stores) < 6 or any(st[1] != 4 for st in m.stores):
+        raise Unhandled("fewer than six stores")
+    slots = []
+    for (off, _, _), key in zip(m.stores, m.store_keys):
+        if (key, off) not in slots:
+            slots.append((key, off))
+    if any(ka == kb and abs(a - b) < 32 for i, (ka, a) in enumerate(slots) for kb, b in slots[i + 1:]):
+        raise Unhandled("stores to overlapping slots")
+    if any(key != STACK and any(lk == STACK and ls > ss for lk, _, ls in m.load_steps)
+           for key, ss in zip(m.store_keys, m.store_steps)):
+        raise Unhandled("a stack load after a store through a pointer")
+    rank = {v: i for i, v in enumerate(livein_vars(m, True))}
+    cands = [candidates(ps, rank, True) for ps in groups]
+
+    def merged(trial):
+        """Both products' forms and sides. A variable both products read is a factor they share: the second
+        product's side of it is the first's (`alias`, `{2 + t: s}`), and it has one form in both."""
+        ff, ss = dict(trial[0][0]), dict(trial[0][1])
+        alias = {}
+        for k in shared:
+            if ff[k] != trial[1][0][k] or alias.setdefault(trial[1][1][k], ss[k]) != ss[k]:
+                return None
+        for k, v in trial[1][0].items():
+            if k not in shared:
+                ff[k], ss[k] = v, alias.get(trial[1][1][k], trial[1][1][k])
+        return ff, ss, alias
+    chosen = None
+    # The cheapest forms first (`candidates` sorts them); a bound keeps the search to seconds.
+    for side0, f0, side1, f1 in itertools.product(cands[0][1], cands[0][0][:6], cands[1][1], cands[1][0][:6]):
+        mg = merged([(f0, pair_sides(side0, 0)), (f1, pair_sides(side1, 1))])
+        if mg is None:
+            continue
+        res = simulate_pair(site, mg[0], mg[1], tables, consts, rng, mg[2])
+        if res is not None and covered(res):
+            chosen = mg
+            break
+    if chosen is None:
+        raise Unhandled("no mapping reproduces the products")
+    f, side, alias = chosen
+    res = simulate_pair(site, f, side, tables, consts, rng, alias)
+    if res is None or not covered(res):
+        raise Unhandled("no mapping reproduces the products")
+    tags, inregs = res
+    order = livein_vars(m, True)
+    mems = [(f[k], side[k], k) for k in f if k[0] == "mem"]
+    regs = [(f[k], side[k], k) for k in order if k in f and k[0] == "in"]
+    items = sorted(regs + mems, key=lambda t: (t[1], t[0], order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
+    hal = any(a and k == STACK for a, k in zip(m.store_aligned, m.store_keys)) or any(key == STACK for key, _ in m.aligned)
+    return dict(pair=True, items=items, dead=dead_loads(m, f, True), tables=tables, tags=tags, inregs=inregs, slots=slots,
+                hal=hal, m=m, alias=alias)
+
+
+def render_pair(site, data, ns_prefix):
+    m = data["m"]
+    start, end = site.body[0][0], site.body[-1][0]
+    n = len(site.body)
+    tag = f"X4_{start}"
+    pname, tname = f"s{start}Prog", f"s{start}_spec"
+    gs, vs = clobbers(m)
+    vname = lambda mask, sd: " ^^^ ".join(f"{'abcd'[sd]} {i}" for i in range(3) if mask >> i & 1)
+    hy, hn, holds = [], [], []
+    cnt = [0, 0, 0, 0]
+    for mask, sd, key in data["items"]:
+        nm = f"h{'abcd'[sd]}{cnt[sd]}"
+        cnt[sd] += 1
+        val = vname(mask, sd)
+        if key[0] == "in":
+            hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{key[2]} ⸩) = {val})")
+            hn.append(nm)
+        elif key[1] == STACK:
+            hy.append(f"({nm} : Mem.loadInt s.dmem ({addr_str(key[1], key[2])}) 32 = some ({val}).toInt)")
+            hn.append(nm)
+        else:
+            holds.append(f"(32, {addr_str(key[1], key[2])}, ({val}).toInt)")
+    params = ""
+    for i, (key, disp, bits) in enumerate(data["dead"]):
+        params += f"    (d{i} : BitVec {bits})\n"
+        if key == STACK:
+            hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
+            hn.append(f"hd{i}")
+        else:
+            holds.append(f"({bits // 8}, {addr_str(key, disp)}, d{i}.toInt)")
+    for r in sorted(t[1] for t in data["tables"] if t[0] == "v"):
+        hy.append(f"(hT{r} : s.zmms.get (⸨reg| %ymm{r} ⸩) = gSpillTable .W256)")
+        hn.append(f"hT{r}")
+    for t in sorted(t[1] for t in data["tables"] if t[0] == "rip"):
+        holds.append(f"(32, (Kraken.label! \"{t}\").toBitVec, (gSpillTable .W256).toInt)")
+        hy.append(f"(htal : isAligned 32 (Kraken.label! \"{t}\").toBitVec = true)")
+        hn.append("htal")
+    for i, (key, disp) in enumerate(sorted(k for k in m.aligned if k[0] != STACK)):
+        hy.append(f"(hpal{i} : isAligned 32 ({addr_str(key, disp)}) = true)")
+        hn.append(f"hpal{i}")
+    dm, w = "s.dmem", 0
+    for (off, _, _), key, t in zip(m.stores, m.store_keys, data["tags"]):
+        if t is None:
+            val, w = f"(w {w}).toInt", w + 1
+        else:
+            val = f"{'vu'[t[0]]}{t[1]}.toInt"
+        dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} ({addr_str(key, off)}) 32 {val}"
+    mm_line = "(∀ r : RegMm, " + " → ".join(f"r ≠ .mm{v}" for v in vs) + " → z.get512 r = s.zmms.get512 r)"
+    out = ["module\n", "public import ProverAsm.FieldLanes64.Tactic\n",
+           "/-! Two variants of `F192x4 * F192x4` of the pinned assembly whose programs interleave, proved by "
+           "`field_x4p`. -/\n",
+           f"namespace {ns_prefix}.{tag}\n",
+           "open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.FieldLanes\n"
+           "  ProverAsm.FieldLanes64.Tactic Kraken.Stack\n",
+           "@[expose] public section\n",
+           f"/-- Lines {start} to {end} of the pinned `prover-x86v3clmul.s`. -/\n"
+           f"def {pname} : Program := ⸨prog|\n{prog_text(site.body)}⸩\n"]
+    thm = [f"set_option maxHeartbeats {HEARTBEATS * (n // LONG + 1)} in\n"
+           f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
+           "    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) ("
+           + " ".join(x for i, x in enumerate("abcd") if i not in data["alias"]) + " : Fin 3 → BitVec 256)\n"
+           "    (R : Mem 64 → Prop)" + (" (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)" if data["hal"] else "") + "\n"
+           + params]
+    thm += [f"    {h}\n" for h in hy]
+    k = sum(t is None for t in data["tags"])
+    thm.append("    (hmem : OwnedL [" + ", ".join(f"(32, {addr_str(k, o)})" for k, o in data["slots"])
+               + "]\n      (HoldsL [" + ", ".join(holds) + "] R) s.dmem)\n")
+    # A stored coefficient is a variable `v i` (`u i` for the second product), equal to the product's; one left
+    # in a register is that register's value.
+    stored = sorted({t for t in data["tags"] if t})
+    cd = ["abcd"[data["alias"].get(t, t)] for t in (2, 3)]
+    mul = ["(F192x4.mul ⟨a⟩ ⟨b⟩).regs", f"(F192x4.mul ⟨{cd[0]}⟩ ⟨{cd[1]}⟩).regs"]
+    facts = [f"{'vu'[g]}{i} = {mul[g]} {i}" for g, i in stored]
+    facts += [f"z.get (⸨reg| %ymm{r} ⸩) = {mul[g]} {i}" for (g, i), r in data["inregs"]]
+    thm.append("    (hpost : ∀ (z : RegZmms) (" + " ".join(f"{'vu'[g]}{i}" for g, i in stored) + " : BitVec 256)"
+               + (f" (w : Fin {k} → BitVec 256)" if k else "")
+               + ",\n      " + " → ".join(facts) + " →\n"
+               f"      {mm_line} →\n"
+               "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
+               f"        {{ s with zmms := z, dmem := ({dm}) }}).All post) :\n")
+    thm.append(f"    (Directives.interp (List.zipWith Kraken.Sized.mk {pname} (List.ofFn n)) s pc ret).All post := by\n")
+    thm.append(f"  field_x4p {pname} hpost hmem {'hal ' if data['hal'] else ''}{len(stored)} {k} {len(facts)} "
+               f"[{', '.join(hn)}]\n")
+    out += ["".join(thm), "end\n", f"end {ns_prefix}.{tag}\n"]
+    return tag, "\n".join(out)
+
+
 # --- The sites ----------------------------------------------------------------------------------------------------
 
 NS = "ProverAsm.FieldLanes64.Sites"
@@ -1203,18 +1475,52 @@ def find_sites(lines):
             continue
         body = cut(funcs, where[lo][0], lo, hi, {l for l, r in line_root.items() if r != root}, sites.sums, shape[0])
         out.append(Site(shape[0], body, root))
+        out[-1].func = funcs[where[lo][0]][1]
     return out, consts, line_root
 
 
+def merge(first, second):
+    """The program of two sites whose programs interleave: the instructions from the first's first to the last
+    one of either."""
+    pos = {no: k for k, (no, _, _) in enumerate(first.func)}
+    k1 = max(pos[first.body[-1][0]], pos[second.body[-1][0]])
+    site = Site(first.shape, first.func[pos[first.body[0][0]]:k1 + 1], first.root)
+    site.roots = (first.root, second.root)
+    return site
+
+
 def generate(lines, rng):
-    """Each site's tag, program and either its module's data or the reason it is not handled."""
+    """Each site's tag, program and either its module's data or the reason it is not handled. Two `F192x4` sites
+    whose programs interleave share one module (`field_x4p`)."""
     sites, consts, line_root = find_sites(lines)
+    byroot = {s.root: s for s in sites}
+    pair_rng, pairs = random.Random(1), {}
+
+    def partners(site):
+        return {line_root[no] for no, _, _ in site.body if line_root.get(no, site.root) != site.root}
     results = []
     for site in sites:
         try:
-            others = [no for no, _, _ in site.body if line_root.get(no, site.root) != site.root]
+            others = partners(site)
             if others:
-                raise Unhandled("interleaved with another site")
+                p = byroot.get(next(iter(others))) if len(others) == 1 else None
+                if p is None or p.shape != "F192x4 mul" or site.shape != "F192x4 mul" or partners(p) != {site.root}:
+                    raise Unhandled("interleaved with another site")
+                first, second = sorted([site, p], key=lambda x: x.body[0][0])
+                key = (first.root, second.root)
+                if key not in pairs:
+                    merged = merge(first, second)
+                    try:
+                        data = analyse_pair(merged, consts, pair_rng, line_root)
+                        data["site"] = merged
+                        pairs[key] = (data, None)
+                    except Unhandled as e:
+                        pairs[key] = (None, str(e))
+                data, err = pairs[key]
+                if err:
+                    raise Unhandled("interleaved, " + err)
+                results.append((site, data, None))
+                continue
             results.append((site, analyse_site(site, consts, rng), None))
         except Unhandled as e:
             results.append((site, None, str(e)))
@@ -1279,10 +1585,11 @@ def main():
     GEN.mkdir(parents=True, exist_ok=True)
     for old in GEN.glob("*.lean"):
         old.unlink()
-    written = 0
+    written, done = 0, set()
     for site, tag, data in handled:
-        if tag in known or (tag in TACTIC_GAPS and not args.with_gaps):
+        if tag in known or tag in done or (tag in TACTIC_GAPS and not args.with_gaps):
             continue
+        done.add(tag)
         (GEN / f"{tag}.lean").write_text(render(site, data, NS + ".Gen")[1])
         written += 1
     total = collections.Counter(s.shape for s, _, _ in results)
