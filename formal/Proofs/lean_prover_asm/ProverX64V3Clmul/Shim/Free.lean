@@ -109,6 +109,44 @@ theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
         (buf_leaf he hrs hA.fixed hlim hsame hlen hbs)
       exact (steady_buf' he hj).calm.1 (hfreshG _ hG)
 
+/-- The ghosts of an edge under no substitution: the source's. -/
+theorem gOf_nil {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
+    gOf [] (A.envAt k g d) = g := rfl
+
+omit [Host] in
+/-- A test of a ghost against `0`. -/
+theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
+    (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = (env.vars j == 0#64) := by
+  show (low .W64 (env.vars j) == low .W64 (BitVec.ofNat 64 0)) = _
+  simp [low]
+
+/-- **An edge to `B`**: a leaf of `A` at `B`, under `σ`, its new regions (from `p`) given, `P'`
+from the runtime, the direction flag and the buffer's bytes. -/
+theorem next_edge (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {todo : List HeapBlock} {dh : DataMem}
+    (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
+    (hm : Match (A.envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + B.i))
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p S lim = true) (hlim : limOk A lim = true)
+    (hcv : (A.dirty ++ lim).all (covered σ [] A B) = true)
+    (hfr : Fresh2 c.m0 s1.data c.Out B (gOf σ (A.envAt c.k g s.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data) =
+      (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data)).toNat < q.2)
+    (hP : Rt c todo dh s1.data.dmem → s1.data.df = false →
+      (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s1.data.dmem c.buf bs) →
+      P' (gOf σ (A.envAt c.k g s.data)) s1.data) :
+    At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 := by
+  have hw : writesWithin S lim = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  obtain ⟨hrt1, -, hsame⟩ := leaf_rt he hrs hA hm hw hlim hrt
+  refine At2.next hA hm hpc hok hfr hal hbd (fun a h ↦ ?_) (hP hrt1 (hm.df.trans hdf)
+    fun bs hlen hbs ↦ buf_leaf he hrs hA.fixed hlim hsame hlen hbs)
+  exact .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcv (h.elim id False.elim))
+
 end
 
 end
