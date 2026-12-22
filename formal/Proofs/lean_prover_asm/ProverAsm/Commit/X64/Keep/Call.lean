@@ -259,7 +259,7 @@ theorem call_notPool (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     {σ : RtState} {d1 : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) {G : BitVec 64 → Prop} (hG : ∀ a, G a → SlotW m0 a) :
     ∀ a, (σ.own a ∨ scratch d1 Sr a ∨ G a ∨ (d1.dmem.get? a).isNone) → (d1.dmem.get? a).isSome →
-      ¬ PoolReads pool wp T cell sc d1.dmem a := by
+      ¬ PoolReads pool wp T cell sc.tbs sc.off d1.dmem a := by
   intro a ha hm
   rcases ha with ho | hs | hg | hu
   · exact not_poolReads h (by omega) hrt (.inl ho)

@@ -58,7 +58,7 @@ def FreshK (σ0 σ : RtState) (m0 : MachineData) (b : BitVec 64 × Nat) (d : Mac
 dispatch maps, is what it was. -/
 theorem poolMem_back {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d d' : DataMem}
     (h : PoolReady σ T pool wp cell sc d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc d a) {q : BitVec 64}
+    (hP : ∀ a, W a → (d.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d a) {q : BitVec 64}
     (hq : PoolMem pool wp T d' q) : PoolMem pool wp T d q :=
   (ProverX64V3Clmul.Runtime.poolMem_congr (fun x hx => hs x fun hw => by
     have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hx
@@ -71,7 +71,7 @@ theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : Bi
     {m0 d d' : MachineData} (h : RtK rt σ0 T pool wp cell sc m0 σ d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i)
-    (hP : ∀ a, W a → (d.dmem.get? a).isSome → ¬ PoolReads pool wp T cell sc d.dmem a) :
+    (hP : ∀ a, W a → (d.dmem.get? a).isSome → ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem a) :
     RtK rt σ0 T pool wp cell sc m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2.1,
@@ -99,7 +99,7 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
     (hk : Kept m0.dmem d1.dmem) (hpost : RtPost rt Sr σ σ' G d1 d2) (hng : NoGift σ σ' d1)
     (hkl : KeepsLive σ σ')
     (hP : ∀ a, (σ.own a ∨ scratch d1 Sr a ∨ G a ∨ (d1.dmem.get? a).isNone) → (d1.dmem.get? a).isSome →
-      ¬ PoolReads pool wp T cell sc d1.dmem a)
+      ¬ PoolReads pool wp T cell sc.tbs sc.off d1.dmem a)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → σ.own p ∨ (d1.dmem.get? p).isNone) :
     RtK rt σ0 T pool wp cell sc m0 σ' d2 := by
   have hs := hpost.2.2.2.1
@@ -377,7 +377,7 @@ theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
 
 /-- **The bytes the pool ready for a dispatch reads are data memory.** -/
 theorem poolReads_mapped {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d : DataMem}
-    (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc d q) :
+    (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off d q) :
     (d.get? q).isSome := by
   obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
   rcases hq with hq | hq | hq | hq | hq | ⟨i, hi, hq⟩
@@ -408,12 +408,12 @@ theorem not_poolReads {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool w
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
     {d : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) {a : BitVec 64}
     (ha : σ.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ SlotW m0 a) :
-    ¬ PoolReads pool wp T cell sc d.dmem a := by
+    ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem a := by
   intro hq
   have hfr : SlotW m0 a → Fragment.InFrag m0 2888 a := slotW_frag h
   obtain ⟨-, -, hF, hRt, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO⟩ := h
   have hstk : StackOk m0 S := hRt.1
-  have hq0 : PoolReads pool wp T cell sc m0.dmem a := by
+  have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem a := by
     rcases hq with h1 | h1
     · exact .inl (hrt.2.2.2.2.2.2.1 a h1)
     · exact .inr h1
