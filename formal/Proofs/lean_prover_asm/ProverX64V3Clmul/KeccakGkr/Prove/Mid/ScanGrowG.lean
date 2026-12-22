@@ -99,7 +99,7 @@ theorem grow_step (he : Entry c)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1
       (.call ProverAsm.Runtime.X64.GrowOneKg.growOneSym B.i))
-    (hW : writesWithin S lim0 = true) (hWm : writesWithin S limMu = true)
+    (hWm : writesWithin S limMu = true)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hrdi : S.reg .rdi = some (.ptr 0 104))
     (hnw : ∀ t < 16, findWrite 0 (104 + t) S.mem = none) {r : Reg64}
     (hok : callOk2 (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] A B 8 S lim0
@@ -112,7 +112,8 @@ theorem grow_step (he : Entry c)
       (regOf S r).eval (A.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n))
     (hfull : g 102 = g 100) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH B (PGp c t) g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH B (PGp c t) g' st2 ∧
+        g' 71 = (regOf S r).eval (A.envAt k g st.data)) ∨ AtStop st2) st1 := by
   obtain ⟨hk, hp, j, gs, hgd, hj, h71⟩ := hA.p
   let env := A.envAt k g st.data
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hE.rs]; rfl
@@ -225,7 +226,8 @@ theorem grow_step (he : Entry c)
   refine (At2.callS (Stp := AtStop) (B := B) (P' := PGp c t) (H' := NoH) hA hm hpc
     (hgo σc h) hpre rfl (σ := σgrow S r) (res := []) (resM := [(0, 104, 100), (0, 112, 101)])
     (p := 8) (lim := lim0) (clim := [cstk, (0, 104, 120)]) (cp := []) (Rc := RcOf c env) hok
-    fun st2 hpost ↦ ?_).mono fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
+    fun st2 hpost ↦ ?_).mono fun st2 h ↦
+      h.elim (fun h ↦ .inl ⟨_, h, by simp [gC, σgrow, sv]⟩) .inr
   obtain ⟨σ2, h', hrp, hraw2, hcap2, -, -, hbl2, hbytes, hlv, hmv, hno2, -, hdf2⟩ := hpost
   have hf := Frame.of_post hrp
   set g' := gC (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] env st2.data with hg'
@@ -354,7 +356,11 @@ theorem grow_step (he : Entry c)
       simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range] at hb
       rw [hb]
       obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hmap
-      simp [hv]
+      have hv' : st1.data.dmem[g 101 + BitVec.ofNat 64 i]? = some v := hv
+      show some (st1.data.dmem[g 101 + BitVec.ofNat 64 i]?.getD 0) =
+        st1.data.dmem[g 101 + BitVec.ofNat 64 i]?
+      rw [hv']
+      rfl
     · have := (hbl2 _ (by rw [hnbE]; exact List.mem_singleton_self _)).2.2
       unfold NoWrap at this
       simp only at this
@@ -365,7 +371,43 @@ theorem grow_step (he : Entry c)
   have hn64 : (slotsM c t).length - j < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _)
     (Nat.lt_of_le_of_lt (hp t ht).le (slotsCap g t).isLt)
   obtain ⟨h73, h71'⟩ := hsz _ h71 (by omega) hn64
-  sorry
+  have hgs1 : grpSize ((slotsM c t).length - j) ≤ (slotsM c t).length - j := grpSize_le (by omega)
+  -- What `grow_one` may write: the `RawVecInner` (code `104` to `120`) and the old buffer.
+  have hWx : ∀ p, (InRange (reg st1.data .rdi) 16 p ∨ InRegions (h.block 24) p) →
+      InLim env [cstk, (0, 104, 120)] p ∨ (∃ b ∈ bl, InRange b.1 b.2 p) ∨ Out c p ∨ Unm c.m0 p :=
+    fun p hp ↦ by
+      rcases hp with hp | ⟨x, hx, hin⟩
+      · refine .inl ⟨(0, 104, 120), by simp, c.base, 2016, hb0, ?_⟩
+        rw [hrdi1, ProverX64V3Clmul.Runtime.inRange_iff (by rw [hrdiN]; omega), hrdiN] at hp
+        show c.base.toNat + 104 ≤ p.toNat ∧ p.toNat < c.base.toNat + 120
+        omega
+      · exact .inr (.inl ⟨x, hgb x hx, hin⟩)
+  refine ⟨callEff_rt he hA hA0 hk01 hr hr1 (clim := [cstk, (0, 104, 120)]) (by simp) hWx
+      (fun p hp ↦ .inl (regByte he hA hE hp)) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _,
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro q hq
+    cases hq
+  · exact fresh2_none (by rw [hBrs, rs0_eq]; decide)
+  · intro q hq
+    rw [hBal] at hq
+    cases hq
+  rotate_left
+  · intro a ha
+    exact (covered_cov (gC_gok (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] env st2.data) hcv
+      (H' := NoH g') (fun a h ↦ h) a ha).elim .inl fun h ↦ .inr (.inl h)
+  · refine ⟨by rw [hgrps]; exact hsc.congr e64, (hp1.keep hpT).congr eT, j, gs, hgd', hj, ?_,
+      by rw [hg71, h71'], ?_⟩
+    · rw [hg73, h73, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    · rw [hg100, hcapN]
+      omega
+  intro q hq
+  rw [hBbd, List.mem_singleton] at hq
+  subst hq
+  refine align0 he ?_
+  show (B.regions g')[0]? = _
+  rw [Cut.regions_get, hBrs]
+  show some (g' 17, 2016) = _
+  rw [hkeepG 17 (by decide) (by decide) (by decide) (by decide), hA.fixed.base_eq]
 
 end
 

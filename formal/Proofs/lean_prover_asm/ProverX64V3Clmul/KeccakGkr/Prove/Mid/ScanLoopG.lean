@@ -194,7 +194,7 @@ theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st') ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' ∧ g' 71 = g 71) st := by
   obtain ⟨w0, w1, w2, p0, p1, p2⟩ := w605_ok
   obtain ⟨r0, r1a, r1b, r2a, r2b⟩ := w605_regs
   have henv : (c605.envAt k g st.data).vars = g := rfl
@@ -272,7 +272,7 @@ theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     rw [← h72', Function.update_eq_self] at hgd
     obtain ⟨hk2, hp2⟩ := scan_congr (keep_of (env := c605.envAt k g st.data) hσ).1 (keep_of (env := c605.envAt k g st.data) hσ).2 hk' hp'
     refine .done _ (.inr (.inr ⟨_, edge_stepO (B := c616) (PB := P616 c) he hA rfl rfl hm hpc e605_616 e605_616_cov
-      (by simp) rfl (by decide) rfl rfl h8 ⟨hk2, hp2, _, _, hgd, by omega, ?_⟩⟩))
+      (by simp) rfl (by decide) rfl rfl h8 ⟨hk2, hp2, _, _, hgd, by omega, ?_⟩, gOf_keep (by simp)⟩))
     rw [gOf_keep (by simp)]
     show g 71 = _
     rw [h71, Nat.sub_sub]
@@ -281,7 +281,7 @@ theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 theorem c673_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' ∧ g' 71 = g 71) st := by
   obtain ⟨w0, p0⟩ := w673_ok
   obtain ⟨r0a, r0b⟩ := w673_regs
   have henv : (c673.envAt k g st.data).vars = g := rfl
@@ -332,7 +332,7 @@ theorem c673_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     rw [← h72', Function.update_eq_self] at hgd
     obtain ⟨hk2, hp2⟩ := scan_congr (keep_of (env := c673.envAt k g st.data) hσ).1 (keep_of (env := c673.envAt k g st.data) hσ).2 hk' hp'
     refine .done _ (.inr ⟨_, edge_stepO (B := c684) (PB := P684 c) he hA rfl rfl hm hpc e673_684 e673_684_cov
-      (by simp) rfl (by decide) rfl rfl h8 ⟨hk2, hp2, _, _, hgd, by omega, ?_⟩⟩)
+      (by simp) rfl (by decide) rfl rfl h8 ⟨hk2, hp2, _, _, hgd, by omega, ?_⟩, gOf_keep (by simp)⟩)
     rw [gOf_keep (by simp)]
     show g 71 = _
     rw [h71, Nat.sub_sub]
