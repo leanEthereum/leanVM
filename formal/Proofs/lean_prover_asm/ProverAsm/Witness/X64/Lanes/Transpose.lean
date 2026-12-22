@@ -39,18 +39,20 @@ public theorem transpose_spec {k : Nat} (hp : Placed code k) {m : MachineData} (
       (∀ r ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r14, .r15], st.data.regs.get64 r = m.regs.get64 r) ∧
       st.data.regs.get64 .rcx = word m.dmem (rspOf m + BitVec.ofNat 64 48) ∧
       word st.data.dmem (rspOf m + BitVec.ofNat 64 88) = m.regs.get64 .rax + 1#64 ∧
-      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216))
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216) ∧
+      Kept m.dmem st.data.dmem ∧ st.data.df = m.df)
       ⟨m, Host.addrOf (k + gatherAt)⟩ := by
   refine (gather_spec hp h).bind fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
-  obtain ⟨hpc1, -, h1, hs1, hb1, hax1, h141, hsi1, hk1, ho1⟩ := hst1
-  simp only at hpc1 hs1 hb1 hax1 h141 hsi1 hk1 ho1
+  obtain ⟨hpc1, -, h1, hs1, hb1, hax1, h141, hsi1, hk1, ho1, hkm1, hdf1⟩ := hst1
+  simp only at hpc1 hs1 hb1 hax1 h141 hsi1 hk1 ho1 hkm1 hdf1
   subst hpc1
   refine (swaps_spec hp h1).mono fun st hst ↦ ?_
-  obtain ⟨hpc, hs, hb, hk, hcx, h88, ho⟩ := hst
+  obtain ⟨hpc, hs, hb, hk, hcx, h88, ho, hkm, hdf⟩ := hst
   rw [hs1] at hs hb ho hcx h88
   have hnw : (rspOf m).toNat + 1216 ≤ 2 ^ 64 := by have := h.noWrap; simp only [frameSize] at this; omega
-  refine ⟨hpc, hs, fun z hz c hc ↦ ?_, fun r hr ↦ ?_, ?_, by rw [h88, hsi1], ?_⟩
+  refine ⟨hpc, hs, fun z hz c hc ↦ ?_, fun r hr ↦ ?_, ?_, by rw [h88, hsi1], ?_, hkm1.trans hkm,
+    hdf.trans hdf1⟩
   · obtain ⟨a1, a2, a3⟩ := transpose_src hz hc
     rw [hb z hz c hc, hb1 _ a1 _ a2, a3]
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
