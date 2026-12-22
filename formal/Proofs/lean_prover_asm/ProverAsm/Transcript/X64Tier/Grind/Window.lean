@@ -39,7 +39,7 @@ include he
 /-- **The thread's `IN_TASK` byte, after calls that dispatch**: none of the runtime's, none of the
 bytes `PoolReady` reads. -/
 theorem it_rt {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) :
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.dtpoff c.T c.sc [] lines' c.m0 d) :
     ¬σ'.own c.it ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))

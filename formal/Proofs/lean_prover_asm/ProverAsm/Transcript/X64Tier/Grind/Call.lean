@@ -72,7 +72,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   tables : TablesAt c.m0 c.n firstNonceTables
   ground : c.sponge.ground = none
   noPanics : NoPanics c.m0.dmem
-  ready : PoolReady c.σ c.T c.p c.wp c.cell c.sc c.m0.dmem
+  ready : PoolReady c.σ c.T c.p c.wp c.cell c.dtpoff c.sc c.m0.dmem
   poolPre : 2 ≤ c.T → PoolPre c.p c.wp c.T c.it c.cell c.σ c.m0.dmem
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes

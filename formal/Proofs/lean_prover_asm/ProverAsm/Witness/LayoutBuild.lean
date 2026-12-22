@@ -453,9 +453,11 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (holdB 9 (by decide)) 8 (by decide),
-    (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratchB⟩
+theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 0x2000 scr dmB := by
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one ?_ ?_ (fun _ h ↦ h)
+    addr_topology addr_pool (by rw [addr_gpc]; decide) gotAddr_B (by decide) (by decide),
+    ⟨0, mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
+    tlsScratchB⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -483,6 +485,8 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
         exact absurd this (by decide)
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
+  · rintro ⟨-, hz⟩
+    exact absurd ((wordB 8 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- No byte of the read-only data is the runtime's or the pool's. -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by

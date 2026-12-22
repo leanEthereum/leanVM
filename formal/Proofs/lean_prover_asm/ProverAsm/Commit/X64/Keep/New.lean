@@ -42,9 +42,9 @@ def PN (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (
 
 /-- **The start's arguments** as the ghosts hold them: `log_inv_rate` (22), `log_n` (25), the message's length
 (24) `n_lanes · 2^(log_n - 6)`, with `CommitPre`'s bounds. -/
-theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
     {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) :
     (startG m0 22).toNat = proveCommitLoc.rate m0 ∧ (startG m0 25).toNat = proveCommitLoc.logN m0 ∧
     (startG m0 24).toNat = nLanesOf m0 * 2 ^ (proveCommitLoc.logN m0 - 6) ∧ 6 ≤ proveCommitLoc.logN m0 ∧
     codeLogOf m0 < 64 ∧ 1 ≤ nLanesOf m0 ∧ nLanesOf m0 ≤ 64 := by
@@ -61,7 +61,7 @@ theorem start_vals {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell dtpoff : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
 theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
@@ -83,7 +83,7 @@ theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`new`'s call to `cN`**: from `w0`'s leaf at the call, `new`'s contract (with `Sr + 8 ≤ S` bytes of stack)
 returns at `cN` with `PN`, or the run stops. -/
-theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+theorem new_call (h : CommitPre rt S σ0 T pool wp cell dtpoff sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hnew : NewSpec rt Sr lanes) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
