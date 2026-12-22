@@ -54,7 +54,7 @@ include hnw hag
 
 /-- **A coefficients' block**, in a memory that agrees on the blocks. -/
 theorem CoefOk.keep {p : BitVec 64} {n : Nat} (h : CoefOk d L p n) : CoefOk d' L p n :=
-  ⟨h.1, h.2.1, bytes_keep hag h.1 (hnw _ h.1) (o := 0) (by simp) (by simp) h.2.2⟩
+  ⟨h.1, h.2.1, h.2.2.1, bytes_keep hag h.1 (hnw _ h.1) (o := 0) (by simp) (by simp) h.2.2.2⟩
 
 /-- **A finished table**, its form in the block `(b, 432)` of `L`, in a memory that agrees on the blocks. -/
 theorem FormOk.keep {b p : BitVec 64} {t : Nat} (ht : t < 6) (hb : (b, 432) ∈ L) (h : FormOk d b t p) :
