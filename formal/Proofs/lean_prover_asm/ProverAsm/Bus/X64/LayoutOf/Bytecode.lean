@@ -1,7 +1,8 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.RawVec
 public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
@@ -80,6 +81,7 @@ end
 /-! ## The contract -/
 
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.RawVec
 
 /-- `layout_of`'s closure `bytecode_block`. -/
 def blockLabel : Label :=
@@ -97,7 +99,8 @@ def BlockPre (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UInt
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ (reg m .rsi).toNat = lb ∧ lb < 64 ∧
     cnt.length = 32 ∧ BytesAt m.dmem (reg m .rdx) cnt ∧ Mapped m.dmem (reg m .rdi) 40 ∧
     Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧
-    LayoutOf.GotOwn σ S [(reg m .rdi, 40), (reg m .rdx, 32)] LayoutOf.reserveGot m
+    GotAt m S [(reg m .rdi, 40), (reg m .rdx, 32)] reserveGot ∧
+    ProverAsm.Statement.TranscriptTier.NotOwned σ (gotRegions reserveGot) ∧ m.df = false
 
 /-- The coordinates `[Const(SEP_BYTECODE), Index, count, Public(3), .., Public(15)]` from `q`, 32
 bytes each: a tag word, then the separator `4`, the count's bytes `cnt`, a public column's slot. -/
@@ -150,19 +153,20 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
 were, or the new live block of 96 bytes. -/
 def Ppost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 19 = 0 ∧ σ1.live = σ0.live) ∨
+  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 19 = 0 ∧ σ1.live = σ0.live) ∨
     (g 19 ≠ 0 ∧ σ1.live = (g 19, 96) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 19) 96))
 
 /-- At `blk`: the new block of 96 bytes at ghost 19. -/
 def Pblk (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 19, 96) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 19) 96
+  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 19, 96) :: σ0.live ∧
+    NewBlk σ0 m0 σ1 d (g 19) 96
 
 /-- After `do_reserve_and_handle`: the `Vec`'s block of `32 · cap` bytes at ghost 21 (capacity ghost
 20), the one new live block. -/
 def Ppost2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ σ2.live = (g 21, (g 20).toNat * 32) :: σ0.live ∧
+  d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ σ2.live = (g 21, (g 20).toNat * 32) :: σ0.live ∧
     NewBlk σ0 m0 σ2 d (g 21) ((g 20).toNat * 32) ∧ 16 ≤ (g 20).toNat ∧
     (g 20).toNat * 32 < 2 ^ 63 ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0
 
@@ -249,7 +253,7 @@ theorem frame_ent {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt
     rw [toNat_add_ofNat _ _ (by omega), hlo]
   refine ⟨hpre.1.1.2.2 i hi, fun ho => ?_, fun ho => ?_⟩
   · by_cases hlt : i < S
-    · exact hpre.1.2.2.2 _ (by unfold scratch InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hlt) ho
+    · exact hpre.1.2.2.2 _ (by unfold scratchRet InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; omega) ho
     · have := hpre.2.1 (i - S) (by omega)
       apply this
       have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i =
@@ -261,7 +265,7 @@ theorem frame_ent {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt
   · rcases ho with ho | ho
     · exact absurd ho (by
         by_cases hlt : i < S
-        · exact hpre.1.2.2.2 _ (by unfold scratch InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hlt)
+        · exact hpre.1.2.2.2 _ (by unfold scratchRet InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; omega)
         · intro ho'
           apply hpre.2.1 (i - S) (by omega)
           have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i =
@@ -303,11 +307,14 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  obtain ⟨⟨hrs, hpw⟩, ⟨hgot, hgown⟩⟩ := And.intro hpre.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2
+  obtain ⟨⟨hrs, hpw⟩, ⟨hgot, hgown, -⟩⟩ := And.intro hpre.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2
+  have hgm : ∀ j < 8, ¬σ0.own (off (gotAddr "malloc") j) := fun j hj =>
+    hgown _ ⟨(gotAddr "malloc", 8), by simp [gotRegions, reserveGot], by
+      unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     List.pairwise_cons] at hrs hpw
   obtain ⟨⟨⟨hnwo, hapo⟩, hono⟩, ⟨⟨hnwc, hapc⟩, honc⟩⟩ := hrs
-  obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp [LayoutOf.reserveGot])
+  obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp [reserveGot])
   have hgo := hareas (reg m0 .rdi, 40) (by simp)
   have hgc := hareas (reg m0 .rdx, 32) (by simp)
   unfold Apart at hapo hapc hapg hgo hgc hpw
@@ -322,8 +329,7 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       ⟨hnwc, fun i hi => arg_ent hpre hS hnwc (by unfold Apart; rw [hlo]; exact hapc)
         hpre.2.2.2.2.2.2.2.1 honc hi⟩,
       ⟨hnwg, fun i hi => arg_ent hpre hS hnwg (by unfold Apart; rw [hlo]; exact hapg)
-        (fun j hj => GotAt.mapped hgot (by simp [LayoutOf.reserveGot]) j hj)
-        (hgown "malloc" (by simp [LayoutOf.reserveGot])) hi⟩⟩
+        (fun j hj => GotAt.mapped hgot (by simp [reserveGot]) j hj) hgm hi⟩⟩
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
   · simp only [rs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
@@ -427,16 +433,21 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
       rw [hrsp, he]
       exact this
     · exact hso1 a fun h => (hlim a h).2.1 ha
-    · have hb := scratch_below (Sr := Sr) hpre hS hrsp ha
-      refine hpre.1.2.2.2 a ?_ ho
-      unfold scratch
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at hb ⊢
+    · refine hpre.1.2.2.2 a ?_ ho
+      unfold scratchRet at ha ⊢
+      rw [hrsp] at ha
+      have h2 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
+      have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 Sr).toNat =
+          (rspOf m0).toNat - 64 - Sr := by rw [rsp_sub (by omega), h2]
+      rw [inRange_iff (by omega), h3] at ha
+      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) hPc rfl (σ := []) (res := [(.rax, 19)])
+  have hdf1 : st1.data.df = false := hm.df.trans hpre.2.2.2.2.2.2.2.2.2.2.2
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hdf1⟩ rfl (σ := []) (res := [(.rax, 19)])
     (resM := []) (p := 3) (lim := [(0, 0, 64)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σ1, hal⟩
+  intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
   refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
       (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => h.elim)
@@ -451,7 +462,7 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     · exact he.2.2 (scratch_out hpre hS hrsp h)
     · exact h
   · have h19 : gC [] [(.rax, 19)] [] (entry.envAt k (g0 m0) m0) st2.data 19 = reg st2.data .rax := rfl
-    refine ⟨σ1, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_⟩
+    refine ⟨hdf2, σ1, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2 a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
@@ -532,7 +543,7 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
       (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) a fun ⟨q, hq, _⟩ => by cases hq
     have hg : gOf [] (post.envAt k g st.data) = g := rfl
-    obtain ⟨σ1, hrt, hcase⟩ := hA.p
+    obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
     have h19 : g 19 ≠ 0 := by
       intro h0
       have hc1 : (SBool.cmp CmpOp.eq Width.W64 (.bin BinOp.and Width.W64 (.var 19) (.var 19))
@@ -565,7 +576,7 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
         · exact .inl (.inl h)
         · exact .inr (Option.isNone_iff_eq_none.mp h)
     · rw [hg]
-      exact ⟨σ1, hrt.of_eq hsame, hl, hnb'⟩
+      exact ⟨hm.df.trans hdf, σ1, hrt.of_eq hsame, hl, hnb'⟩
 
 omit [Host] in
 /-- The word whose bytes are `x`'s is `x`. -/
@@ -630,7 +641,7 @@ theorem below_ok {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt 
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
   refine ⟨hpre.1.1.2.2 i hi, hpre.1.2.2.2 _ ?_⟩
-  unfold scratch
+  unfold scratchRet
   rw [inRange_iff (by omega), hlo]
   rw [toNat_add_ofNat _ _ (by omega), hlo] at h ⊢
   omega
