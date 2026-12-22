@@ -91,7 +91,16 @@ theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64
   have hb16 : b16.IsInfixAt Host.prog (k + lookups.flatten.length) := by
     rw [lookups_length]
     exact b16_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine chain_then hwf lookups hk (execChain_of_part lookup.run) hc hm0 rfl fun st1 hm1 hpc1 ↦ ?_
+  obtain ⟨cs, hx, he⟩ := execPath_of_part lookup.run
+  have hB : condsB cs = condsB ((List.range 16).map fun p ↦ (condS p, false)) :=
+    (Exit.cond.inj (he.symm.trans lookup_exit)).1
+  have hcs : ∀ p ∈ cs, p.1.eval env = p.2 := condsB_eval (by
+    rw [hB]
+    exact condsB_eval_of fun p hp ↦ by
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      exact hc (condS q) (List.mem_map_of_mem hq))
+  refine path_then hwf (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
+    fun st1 hm1 hpc1 ↦ ?_
   refine exec_at hb16 finish.run hwf (fun _ h ↦ by rw [finish_exit] at h; cases h) hpc1
     (Match.withBounds hm1 hlt) fun st2 hm2 hpc2 ↦ .done _ ?_
   rw [finish_exit] at hpc2
