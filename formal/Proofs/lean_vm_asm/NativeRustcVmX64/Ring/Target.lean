@@ -28,7 +28,7 @@ private lemma finalMatch (h : Match (E m0 m 0) (input 32) m) : Match (EOut m0 m)
     hbase.known, hbase.roRegions, fun r ls h' => by
       unfold SState.vreg at h'
       rw [show retS.vregs = [] from rfl] at h'
-      cases h'⟩
+      cases h', hbase.df⟩
   · intro r u hu
     have hr : (input 32).reg r = some u := hu
     have he := finalRegs r (mem_allRegs r)
