@@ -39,6 +39,21 @@ theorem rmw_All {S S' : SState} {m : MachineData} (hm : Match env S m) (hwf : en
   rw [ofInt_toNat_low, hop]
   exact hret hm1
 
+/-- **A read-modify-write whose operation refuses** (`op` of the word is none): memory is unchanged,
+`ret` gets the old word and the machine. -/
+theorem rmw_none_All {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo)
+    {A : BitVec 64} {a old : Sym} (hA : a.eval env = A) (hl : S.loadAt a w.bytes = some old)
+    {op : w.type → Option w.type} (hop : op (low w (old.eval env)) = none)
+    {ret : w.type → MachineData → Effects} {post : MachineState → Prop}
+    (hret : (ret (low w (old.eval env)) m).All post) : (m.rmw A w op ret).All post := by
+  obtain ⟨hld, hlt⟩ := hm.loadAt hwf hl (bytes_le w)
+  rw [hA] at hld
+  unfold MachineData.rmw Kraken.Effects.rmw
+  rw [Kraken.Effects.All_require_read_access, Kraken.Effects.All_require_write_access, hld]
+  dsimp only
+  rw [ofInt_toNat_low, hop]
+  exact hret
+
 theorem ok_lockInc (a : AddrExpr) : OpOk env (.lock .inc a : Operation w) := by
   intro S S' x m p hwf hm h _
   change Step.lockIncDec w true a S = some (S', x) at h
@@ -94,6 +109,52 @@ theorem ok_lockCmpxchg (src : Reg w) (a : AddrExpr) : OpOk env (.lock (.cmpxchg 
     cases hb
     simp [StatusFlags.from_result, SBool.eval]
   · cases h
+
+/-- **`lock cmpxchg`, either way**: the machine reaches the state where RAX is the word, with the store, or
+the other one, according to `c`. -/
+theorem ok_lockCmpxchgFork {src : Reg w} {a : AddrExpr} {S St Sf : SState} {c : SBool}
+    {m : MachineData} (p : Std.Rco Int64) (hwf : env.WFRo) (hm : Match env S m)
+    (h : Step.lockCmpxchgFork src a S = some (St, Sf, c)) :
+    ((Operation.lock (.cmpxchg src) a : Operation w).interp p m
+      (fun m' => .done ⟨m', p.upper⟩) (fun a m' => .done ⟨m', a⟩)).All
+      (fun st => ((Match env St st.data ∧ c.eval env = true) ∨ (Match env Sf st.data ∧ c.eval env = false)) ∧
+        st.pc = p.upper) := by
+  simp only [Step.lockCmpxchgFork, Option.bind_eq_bind, Option.bind_eq_some_iff,
+    Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨xa, hx, acc, hacc, old, hold, v, hv, S₁, hS, S₂, hS2, rfl, rfl, rfl⟩ := h
+  have hA := hm.addr hx p
+  have hrax : m.regs.get (Reg.low .rax w) = low w (acc.eval env) :=
+    hm.getR (by simpa [SState.getR] using hacc)
+  have hsrc : m.regs.get src = low w (v.eval env) := hm.getR hv
+  obtain ⟨-, hlt⟩ := hm.loadAt hwf hold (bytes_le w)
+  have hc : (mkCmp .eq w acc old).eval env = (low w (acc.eval env) == low w (old.eval env)) := by
+    rw [eval_mkCmp]
+    rfl
+  unfold Operation.interp
+  by_cases hq : (low w (acc.eval env) == low w (old.eval env)) = true
+  · have heq : low w (old.eval env) = low w (acc.eval env) := (beq_iff_eq.mp hq).symm
+    refine rmw_All hm hwf hA.symm hold hS
+      (op := fun a => if a == m.regs.get (Reg.low .rax w) then some (m.regs.get src) else none)
+      (by rw [hrax, hsrc, heq]; simp) fun hm1 => ?_
+    refine ⟨.inl ⟨?_, by rw [hc]; exact hq⟩, rfl⟩
+    simp only [hrax, heq, beq_self_eq_true, ite_true]
+    refine hm1.setFlags _ ⟨nofun, fun b hb => ?_, nofun, nofun⟩
+    cases hb
+    simp [StatusFlags.from_result, SBool.eval]
+  · have hq' : (low w (acc.eval env) == low w (old.eval env)) = false := by simpa using hq
+    have hne : low w (old.eval env) ≠ low w (acc.eval env) := fun h' => by
+      rw [h'] at hq'; simp at hq'
+    refine rmw_none_All hm hwf hA.symm hold
+      (op := fun a => if a == m.regs.get (Reg.low .rax w) then some (m.regs.get src) else none)
+      (by rw [hrax]; simp [hne]) ?_
+    refine ⟨.inr ⟨?_, by rw [hc]; exact hq'⟩, rfl⟩
+    simp only [hrax, beq_iff_eq, hne, ite_false]
+    refine (hm.setR hS2 (ext_low_of_lt w hlt).symm).setFlags _ ⟨nofun, fun b hb => ?_, nofun, nofun⟩
+    cases hb
+    simp only [StatusFlags.from_result, SBool.eval]
+    have : low w (acc.eval env) - low w (old.eval env) ≠ 0 := fun h0 =>
+      hne ((bv_sub_eq_zero _ _).mp h0).symm
+    simpa using this
 
 theorem ok_xchgMem (a : AddrExpr) (src : Reg w) : OpOk env (.xchg (.mem a) src : Operation w) := by
   intro S S' x m p hwf hm h _

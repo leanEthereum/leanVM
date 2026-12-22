@@ -923,6 +923,19 @@ def lockCmpxchgEq (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × 
     fall (S'.setFlags { cf := none, zf := some (.lit true), sf := none, of := none })
   else none
 
+/-- `LOCK CMPXCHG src, a` in general: two states and the condition `c` that RAX is the word at `a`. Where
+`c` holds, `src` is stored there and ZF is set; where not, memory is as it was, RAX is the word
+(zero-extended at 32 bits) and ZF is clear. The other flags are unknown. -/
+def lockCmpxchgFork (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × SState × SBool) := do
+  let x ← S.addr a
+  let acc ← S.getR (.low .rax w)
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  let St ← S.storeAt x w.bytes v
+  let Sf ← S.setR (.low .rax w) old
+  some (St.setFlags { cf := none, zf := some (.lit true), sf := none, of := none },
+    Sf.setFlags { cf := none, zf := some (.lit false), sf := none, of := none }, mkCmp .eq w acc old)
+
 /-- `XCHG src, (a)`: the word at `a` to `src`, `src` to the word (atomic without a lock prefix). -/
 def xchgMem (a : AddrExpr) (src : Reg w) (S : SState) : Option (SState × Exit) := do
   let x ← S.addr a
@@ -1735,6 +1748,12 @@ def stepCallVal : Directive → SState → Option (SState × Sym)
 /-- A `jmp` through a symbolic target (a tail call `jmpq *40(%r8)`): the address it goes to. -/
 def stepJmpVal : Directive → SState → Option Sym
   | .instr (.regular .W64 _ (.jmp t)), S => Step.jmpVal t S
+  | _, _ => none
+
+/-- A `lock cmpxchg` whose exchange is not known to succeed (`stepD` follows only where RAX is, symbolically,
+the word): the state where RAX is the word, the state where it is not, and the condition that it is. -/
+def stepCmpxchg : Directive → SState → Option (SState × SState × SBool)
+  | .instr (.regular .W64 _ (.lock (.cmpxchg src) a)), S => Step.lockCmpxchgFork src a S
   | _, _ => none
 
 /-- **The symbolic executor**: the block `ds` run on `S`, and how it ends. Only its last directive

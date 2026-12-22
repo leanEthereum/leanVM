@@ -190,6 +190,31 @@ theorem stepJmpVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).Is
     | avx _ _ _ => cases h
   | _ => cases h
 
+/-- **A `lock cmpxchg` that may fail** (`stepCmpxchg`): the machine reaches the next directive in the state
+where RAX is the word, with the store (`c` true), or in the other (`c` false). -/
+theorem stepCmpxchg_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+    {S St Sf : SState} {c : SBool} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : stepCmpxchg d S = some (St, Sf, c)) :
+    Eventually (step1 Host.exe) (fun st =>
+      ((Match env St st.data ∧ c.eval env = true) ∨ (Match env Sf st.data ∧ c.eval env = false)) ∧
+        st.pc = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hdp
+  cases d with
+  | instr i =>
+    cases i with
+    | regular aw w op =>
+      cases aw with
+      | W64 =>
+        cases op with
+        | lock o a =>
+          cases o with
+          | cmpxchg src => exact ok_lockCmpxchgFork (p := ⟨Host.addrOf k, Host.addrOf k.succ⟩) hwf hm h
+          | _ => cases h
+        | _ => cases h
+      | _ => cases h
+    | avx _ _ _ => cases h
+  | _ => cases h
+
 /-- **The symbolic executor is sound** under `Env.WFRo`. -/
 theorem exec_sound_ro {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
