@@ -50,8 +50,8 @@ structure MemEquiv (m m' : Mem T) : Prop where
   counts : m'.counts = m.counts
   /-- A link of `m'` to another cell is a path of `m`'s links. -/
   linksIn : ∀ x y, y ∈ m'.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ m.links a) x y
-  /-- A cell linked to itself in `m'` has a link in `m`. -/
-  linksSelf : ∀ x, x ∈ m'.links x → ∃ z, z ∈ m.links x
+  /-- A cell linked to itself in `m'` is linked in `m`. -/
+  linksSelf : ∀ x, x ∈ m'.links x → (m.cells x).state = .linked
   /-- A cell linked to itself in `m` has a link in `m'`. -/
   linksSelfOut : ∀ x, x ∈ m.links x → ∃ z, z ∈ m'.links x
   /-- A link of `m` is a path of `m'`'s links. -/
@@ -62,6 +62,29 @@ structure MemEquiv (m m' : Mem T) : Prop where
 
 /-- `MemEquiv` on the memories, and the same run and Keccak steps. -/
 def WalkRel (x y : WalkState T) : Prop := MemEquiv x.1 y.1 ∧ y.2 = x.2
+
+omit [GPowTable T] [LawfulGPowTable T] in
+/-- A linked cell is in a class without a value. -/
+theorem MemRel.pending_of_linked {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {x : Nat}
+    (hx : (rm.cells x).state = .linked) : sm.Pending x := by
+  rw [h.state] at hx
+  unfold Execute.sstate at hx
+  split at hx
+  · cases hx
+  · rename_i hg
+    split at hx
+    · rename_i hk
+      obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 hk
+      exact ⟨k, hk, by rw [← Exec.Mem.get_of_clsOf hk, hg]⟩
+    · cases hx
+
+omit [GPowTable T] [LawfulGPowTable T] in
+/-- A cell linked to itself is linked. -/
+theorem MemRel.linked_of_self {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm) {x : Nat}
+    (hx : x ∈ rm.links x) : (rm.cells x).state = .linked := by
+  obtain ⟨⟨k, hk, hv⟩, -⟩ := h.links x x hx
+  rw [h.state, Execute.sstate_of_get_none (by rw [Exec.Mem.get_of_clsOf hk, hv]), hk]
+  rfl
 
 omit [GPowTable T] [LawfulGPowTable T] in
 /-- The relation to the statement's memory reads the links only as sets. -/
@@ -76,8 +99,7 @@ theorem MemRel.of_equiv {rm rm' : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
   links x y hy := by
     by_cases hxy : x = y
     · subst hxy
-      obtain ⟨z, hz⟩ := he.linksSelf x hy
-      exact ⟨(h.links x z hz).1, rfl⟩
+      exact ⟨MemRel.pending_of_linked h (he.linksSelf x hy), rfl⟩
     have ht := he.linksIn x y hy hxy
     clear hy hxy
     induction ht with
