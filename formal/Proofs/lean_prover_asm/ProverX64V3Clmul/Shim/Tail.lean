@@ -133,6 +133,115 @@ theorem leaf_ptr0 {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
   rw [hm.regs r _ h]
   exact eval_ptr (base0 hA0 hfx d _) o
 
+omit [Host] in
+theorem apart_nat {R F S B J : Nat} (hb : B = R - F) (hr : F + S ≤ R)
+    (hh : R - F - S + (S + F + 8) ≤ J ∨ J + 64 ≤ R - F - S) (hF : F = 912 := by rfl) :
+    B + 424 + 216 ≤ J ∨ J + 64 ≤ B + 424 := by
+  omega
+
+/-- A byte of the stack, the callees' to the return address, is not fresh. -/
+theorem stack_not_fresh (he : EntryHyp c x R) {a : BitVec 64}
+    (h : InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) a) : ¬ c.Fresh a := by
+  have := he.rsp
+  have hs := stack_toNat he
+  obtain ⟨j, hj, rfl⟩ := inRange_exists (by unfold NoWrap; omega) h
+  obtain ⟨h1, h2⟩ := stack_byte he hj
+  exact Ctx.not_fresh h1 h2
+
+/-- The hint map drop's jump table is apart from the stack. -/
+theorem hjt_stack (he : EntryHyp c x R) :
+    (c.base - BitVec.ofNat 64 c.S).toNat + (c.S + frameSize + 8) ≤ c.hjt.toNat ∨
+      c.hjt.toNat + 64 ≤ (c.base - BitVec.ofNat 64 c.S).toNat :=
+  he.hintsJtApart _ objs_stack
+
+/-- The hint map drop's jump table's bytes are held. -/
+theorem hjt_held (he : EntryHyp c x R) {i : Nat} (hi : i < 64) :
+    c.Held (c.hjt + BitVec.ofNat 64 i) := by
+  have hap := hjt_stack he
+  have hnw : NoWrap c.hjt 64 := he.hintsJt.2.1
+  refine ⟨he.hintsJt.1 i hi, he.hintsJtOwn i hi, fun hB ↦ ?_⟩
+  have := he.rsp
+  have hs := stack_toNat he
+  unfold Ctx.Below at hB
+  unfold NoWrap at hnw
+  rw [inRange_iff (by omega), hs, toNat_add_ofNat _ _ (by omega)] at hB
+  rw [hs] at hap
+  omega
+
+/-- **The hint map drop's jump table's bytes** at a cut past `start`, after a leaf that writes the
+frame's first `8` bytes, are the entry's. -/
+theorem hjt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s)
+    (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) [(0, 0, 8)] a →
+      s1.data.dmem.get? a = s.data.dmem.get? a) {i : Nat} (hi : i < 64) :
+    s1.data.dmem.get? (c.hjt + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.hjt + BitVec.ofNat 64 i) := by
+  have hap := hjt_stack he
+  have hnw : NoWrap c.hjt 64 := he.hintsJt.2.1
+  have := he.rsp
+  have hs := stack_toNat he
+  have hb := Ctx.base_toNat he
+  have hfs : frameSize = 912 := rfl
+  unfold NoWrap at hnw
+  have ht := toNat_add_ofNat c.hjt i (by omega)
+  have hapB := he.hintsJtApart (c.buf, c.cap) (by simp [Ctx.objs])
+  have hapO := he.hintsJtApart (c.outp, 32) (by simp [Ctx.objs])
+  have hnwB : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
+  have hnwO : NoWrap c.outp 32 := he.noWrap (c.outp, 32) (by simp [Ctx.objs])
+  unfold Apart at hapB hapO
+  unfold NoWrap at hnwB hnwO
+  simp only at hapB hapO
+  rw [hsame _ fun ⟨q, hq, b', sz, hb', h1, h2⟩ ↦ by
+    simp only [List.mem_singleton] at hq
+    subst hq
+    dsimp only at hb' h1 h2
+    have h0 : (A.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
+      base0 hA0 hA.fixed s.data _
+    rw [h0, Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, -⟩ := hb'
+    rw [hs] at hap
+    omega]
+  refine hA.frame _ fun h ↦ ?_
+  rcases h with ⟨q, hq, b', sz, hb', h1, h2⟩ | h | (h | h | h) | h
+  · rw [hdirty] at hq
+    simp only [dirty0, List.mem_cons, List.mem_nil_iff, or_false] at hq
+    have h0 : (A.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
+      base0 hA0 hA.fixed s.data _
+    have hr2 : (A.envAt c.k g s.data).regions[2]? = some (c.outp, 32) := base2 hA2 hA.fixed s.data _
+    rcases hq with rfl | rfl <;> dsimp only at hb' h1 h2
+    · rw [h0, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, -⟩ := hb'
+      rw [hs] at hap
+      omega
+    · rw [hr2, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, -⟩ := hb'
+      omega
+  · exact h
+  · exact he.hintsJtOwn i hi h
+  · unfold Ctx.Below at h
+    rw [inRange_iff (by rw [hs]; omega), hs] at h
+    rw [hs] at hap
+    omega
+  · rw [inRange_iff (by omega)] at h
+    omega
+  · have : (c.m0.dmem.get? (c.hjt + BitVec.ofNat 64 i)).isSome := he.hintsJt.1 i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- `HintsJtAt` in memory that agrees with it on the table's bytes. -/
+theorem hintsJtAt_congr {d d' : DataMem} (h : HintsJtAt d)
+    (hag : ∀ i < 64, d'.get? ((Kraken.label! hintsJtLabel).toBitVec + BitVec.ofNat 64 i) =
+      d.get? ((Kraken.label! hintsJtLabel).toBitVec + BitVec.ofNat 64 i)) : HintsJtAt d' := by
+  obtain ⟨hm, hnw, hj⟩ := h
+  refine ⟨fun i hi ↦ by rw [hag i hi]; exact hm i hi, hnw, fun j hjl ↦ ?_⟩
+  obtain ⟨v, hb, hv⟩ := hj j hjl
+  refine ⟨v, fun i hi ↦ ?_, hv⟩
+  simp only [List.length_map, List.length_range] at hi
+  rw [addr_add, hag _ (by omega), ← addr_add]
+  exact hb i (by simpa using hi)
+
 /-- **The program's drop**: from `lWfreed`'s leaf at the call of the drop glue, its contract
 (`ProgramDropSpec`), to `lDropped`, the runtime with nothing left to give back. -/
 theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
@@ -175,14 +284,62 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
       rw [toNat_add_ofNat _ _ (by omega)] at hhi
       omega
   have hblive : ∀ b ∈ r.bl, b ∈ σ.live := fun b hb ↦ (ht1.2 b (by simpa using hb)).1
+  have := he.rsp
+  have hs := stack_toNat he
+  have hb := Ctx.base_toNat he
+  have hhap := hjt_stack he
+  rw [hs] at hhap
+  have hnwJ : NoWrap c.hjt 64 := he.hintsJt.2.1
+  unfold NoWrap at hnwJ
+  have hrdiT : (c.base + BitVec.ofNat 64 424).toNat = c.base.toNat + 424 :=
+    toNat_add_ofNat _ _ (by omega)
+  -- The frame's bytes from `424`, and the callees' stack with the return address, are the stack's.
+  have hinS : ∀ a, (InRange (c.base + BitVec.ofNat 64 424) 216 a ∨ scratchRet s1.data c.S a) →
+      InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) a := by
+    intro a h
+    rw [inRange_iff (by rw [hs]; omega), hs]
+    rcases h with h | h
+    · rw [inRange_iff (by rw [hrdiT]; omega), hrdiT] at h
+      omega
+    · unfold scratchRet at h
+      rw [hrsp1, inRange_iff (by rw [hs]; omega), hs] at h
+      omega
   have hpre : ProgramDropPre PR c.rt c.S σ r.program r.bl s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ht1.1, hblive, ?_⟩
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ht1.1, hblive, ?_,
+      hintsJtAt_congr he.hintsJt fun i hi ↦ hjt_kept he rfl rfl rfl hA hsame hi, ?_, ?_,
+      he.hintsJtGot, ?_⟩
     · rw [hrdi1]
       refine hr.programAt
         (prog_at hA0 hA hr (progW_mk st) fun i hi ↦ hkeep _ (by omega) (by omega))
         fun b hb i hi ↦ (ht1.2 b (by simpa using hb)).2.2 i hi
     · rw [hrdi1]
-      exact callerObj_frame he hn1 hk1 hrsp1 (by decide) (by decide) (by decide)
+      intro q hq
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact callerObj_frame he hn1 hk1 hrsp1 (by decide) (by decide) (by decide) _
+          (List.mem_singleton_self _)
+      · refine ⟨fun i hi ↦ hk1 _ (he.hintsJt.1 i hi), he.hintsJt.2.1,
+          fun i hi ↦ ⟨fun h ↦ (hjt_held he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
+        simp only at hi
+        have := hinS _ (.inr h)
+        rw [← Ctx.hjt.eq_1 c] at this
+        rw [inRange_iff (by rw [hs]; omega), hs, toNat_add_ofNat c.hjt i (by omega)] at this
+        omega
+    · rw [hrdi1, ← Ctx.hjt.eq_1 c]
+      unfold Apart
+      rw [hrdiT]
+      exact apart_nat hb he.rsp.1 hhap
+    · rw [hrdi1]
+      intro l hl i hi h
+      exact he.gotApart _ objs_stack l hl i hi (hinS _ (.inl h))
+    · intro b hb i hi
+      have hf : c.Fresh (b.1 + BitVec.ofNat 64 i) := (ht1.2 b (by simpa using hb)).2.1 i hi
+      rw [hrdi1]
+      refine ⟨fun h ↦ stack_not_fresh he (hinS _ (.inl h)) hf, fun h ↦ ?_,
+        fun h ↦ stack_not_fresh he (hinS _ (.inr h)) hf⟩
+      rw [← Ctx.hjt.eq_1 c] at h
+      obtain ⟨j, hj, he'⟩ := inRange_exists (show NoWrap c.hjt 64 from hnwJ) h
+      exact (hjt_held he hj).not_fresh (he' ▸ hf)
   have hg' : ∀ d j, gC [] [] [] ((lWfreed L st).envAt c.k g s.data) d j = g j := fun _ _ ↦ rfl
   refine Eventually.mono (At2.call hA hm hpc (hdrop σ r.program r.bl) hpre hdi (σ := [])
     (res := []) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
