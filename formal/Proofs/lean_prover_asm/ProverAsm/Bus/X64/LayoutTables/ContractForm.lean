@@ -57,8 +57,9 @@ variable [Kraken.Labels]
 /-- `add(self, other)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`; RSI and RDX the forms
 `self` and `other` moved in, holding `f` and `g`, their trees `tf` and `tg`, whose blocks are live, `f` sorted
 (`FormRs.Sorted`, as `add_scaled` needs); the result, the two forms, the stack and the trees' blocks pairwise apart,
-the first three none of the runtime's and apart from its GOT slots; `E::ONE` and `clmul`'s and `E::square`'s constants (which `add_scaled`'s `weight * coefficient`
-reads), apart from the three forms. -/
+the first three none of the runtime's and apart from its GOT slots; `E::ONE` and `clmul`'s and `E::square`'s
+constants (which `add_scaled`'s `weight * coefficient` reads), apart from the three forms and the trees' blocks
+(`add_scaled` writes `self`'s). -/
 def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m : MachineData) :
     Prop :=
   let rs := [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)]
@@ -66,8 +67,9 @@ def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : O
   RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem (reg m .rsi) f tf ∧ f.Sorted ∧ FormAt m.dmem (reg m .rdx) g tg ∧
     BlocksLive σ m.dmem blocks ∧ (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: blocks) ∧
-    ConstsAt σ S rs [(oneLabel, eNew 1 0 0)] m ∧
-    ∀ ts ∈ [clmulRodata, squareRodata], Statement.TablesAt m S ts ∧ (∀ b ∈ rs, Statement.ApartTables b.1 b.2 ts) ∧
+    ConstsAt σ S (rs ++ blocks) [(oneLabel, eNew 1 0 0)] m ∧
+    ∀ ts ∈ [clmulRodata, squareRodata], Statement.TablesAt m S ts ∧
+      (∀ b ∈ rs ++ blocks, Statement.ApartTables b.1 b.2 ts) ∧
       ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `add`'s postcondition: the runtime goes to some `σ'`, memory changes only in the three forms, the two trees'
