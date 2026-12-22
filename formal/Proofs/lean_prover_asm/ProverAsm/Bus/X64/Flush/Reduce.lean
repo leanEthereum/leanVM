@@ -168,7 +168,7 @@ theorem r_spec [Kraken.Labels] (n : Fin 95 → Nat) (s : MachineData) (pc : Int6
     (hh1 : BitVec.lane 128 1 (BitVec.take s.zmms.zmm1 256) = pair (q 10 2) (q 10 3))
     (hl0 : BitVec.take s.zmms.zmm0 128 = pair (q 11 0) (q 11 1))
     (hh0 : BitVec.lane 128 1 (BitVec.take s.zmms.zmm0 256) = pair (q 11 2) (q 11 3))
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI404_0").toBitVec 32 = some (gSpillTable .W256).toInt)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI404_0").toBitVec 32 = some ((gSpillTable .W256).toNat : Int))
     (htal : isAligned 32 (Kraken.label! ".LCPI404_0").toBitVec = true)
     (hpost : ∀ z : RegZmms, z.get512 .mm0 = BitVec.zeroExtend 512 (gSpillTable .W256) →
       z.get512 .mm9 = BitVec.zeroExtend 512 (pair (red q 0) (red q 1)) →
@@ -181,7 +181,7 @@ theorem r_spec [Kraken.Labels] (n : Fin 95 → Nat) (s : MachineData) (pc : Int6
     (Directives.interp (List.zipWith Kraken.Sized.mk rProg (List.ofFn n)) s pc ret).All post := by
   simp only [rProg, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons, List.zipWith_nil_left]
   iterate 95
-    field_step [hl4, hh4, hl3, hh3, hl6, hh6, hl8, hh8, hl7, hh7, hl9, hh9, hl10, hh10, hl5, hh5, hl2, hh2, hl11, hh11, hl1, hh1, hl0, hh0, ht, htal, take_zeroExtend_128, take_1_8, toNat_1_8, xor_pair, mapLanes_pair, unpack_lo_pair, unpack_hi_pair, packedBinOp_pair, shuffleDwords_238_pair, lane_pair_zero, lane_pair_one, imm_238, take_238_8]
+    field_step [hl4, hh4, hl3, hh3, hl6, hh6, hl8, hh8, hl7, hh7, hl9, hh9, hl10, hh10, hl5, hh5, hl2, hh2, hl11, hh11, hl1, hh1, hl0, hh0, ht, htal, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq, take_zeroExtend_128, take_1_8, toNat_1_8, xor_pair, mapLanes_pair, unpack_lo_pair, unpack_hi_pair, packedBinOp_pair, shuffleDwords_238_pair, lane_pair_zero, lane_pair_one, imm_238, take_238_8]
   rw [Directives.interp]
   simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at hpost
   refine hpost _ rfl ?_ ?_ ?_ ?_ ?_ ?_ <;>
