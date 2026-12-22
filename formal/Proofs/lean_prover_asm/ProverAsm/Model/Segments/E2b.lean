@@ -39,15 +39,15 @@ variable {T : Type}
 
 /-- The record of a memory: its links as edges, its written cells' words as values, its
 `used`. -/
-public def absOf (rm : Mem T) : Abs :=
+@[expose] public def absOf (rm : Mem T) : Abs :=
   ⟨fun x y ↦ y ∈ rm.links x, fun x v ↦ rm.isWritten x = true ∧ rm.word x = v, rm.used⟩
 
 /-- The operations the events `evs` replay, in order. -/
-public def eventOps (evs : List Event) : List MemOp := evs.filterMap Event.op?
+@[expose] public def eventOps (evs : List Event) : List MemOp := evs.filterMap Event.op?
 
 /-- **The record of the merge** after the events `evs`: `mergeMem0'`'s record, with the events'
 operations. -/
-public def mergeRecord (m : Mem T) (seg : Segment) (evs : List Event) : Abs :=
+@[expose] public def mergeRecord (m : Mem T) (seg : Segment) (evs : List Event) : Abs :=
   (absOf (mergeMem0' m seg)).addAll (eventOps evs)
 
 /-! ## Writes and links of the memory -/

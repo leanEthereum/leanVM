@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Segments.Step
 public import ProverAsm.Model.Segments.SegWalk
 public import ProverAsm.Model.Segments.MergeMem
+public import ProverAsm.Model.Segments.E2b
 
 /-!
 # The merge's invariant at the next segment (E3)
@@ -568,9 +569,6 @@ theorem covers_of_sub {R s : Abs} {X : Nat → Prop} (hsub : Sub s R)
       · exact ht
 
 /-! ## The merge's record -/
-
-/-- The operations of a list of events. -/
-def eventOps (evs : List Event) : List MemOp := evs.filterMap Event.op?
 
 theorem eventOps_append (evs evs' : List Event) :
     eventOps (evs ++ evs') = eventOps evs ++ eventOps evs' := List.filterMap_append
