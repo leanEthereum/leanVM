@@ -644,6 +644,8 @@ theorem exec_sB : proveBuildLoc.exec sB = ex := by
 
 theorem blocks_sB : proveBuildLoc.blocks sB = bk := rfl
 
+theorem program_sB : proveBuildLoc.program sB = pg := rfl
+
 /-- The arguments hold in a memory holding the input regions' bytes. -/
 theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsAt d ins (z 48))
     (hex : HoldsAt d ex (execWs.flatMap w)) (hbc : HoldsAt d bc (z 8)) (hbk : HoldsAt d bk (bkWs.flatMap w))
@@ -766,13 +768,13 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
     (mapped_of h_lay 208 (by rw [length_ws]; decide))) (mapped_of h_fr2 248 (by simp))
 
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
-while it writes: the execution, the `Blocks`. -/
+while it writes: the execution, the `Blocks`, the program's header. -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
     buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) =
-    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] ++
+    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24), (pg, 24)] ++
       vtB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht, buildReads, exec_sB, blocks_sB, vt_B]
+  rw [ht, buildReads, exec_sB, blocks_sB, program_sB, vt_B]
   decide
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
@@ -869,6 +871,7 @@ theorem build_pre :
   all_goals try rw [buildReads]
   all_goals try rw [exec_sB]
   all_goals try rw [blocks_sB]
+  all_goals try rw [program_sB]
   all_goals try rw [vt_B]
   · exact fun b hb ↦ hb
   · exact regionsB sB 8 _ (by heavy_decide) (by heavy_decide) (by heavy_decide)

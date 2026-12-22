@@ -339,10 +339,11 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
   ExecAt d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧ BlocksAt d (loc.blocks m) a.blocksBuf a.blocks ∧
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
-/-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes and the steps'
-`Blocks`' 24. -/
+/-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes, the steps'
+`Blocks`' 24 and the program's `Vec<Op>` header's 24 (its buffer word, read by the tables' loop at directive
+`2049`). -/
 def buildReads (loc : BuildLoc) (m : MachineData) : List (BitVec 64 × Nat) :=
-  [(loc.exec m, 296), (loc.blocks m, 24)]
+  [(loc.exec m, 296), (loc.blocks m, 24), (loc.program m, 24)]
 
 /-- The vtables the fragment and its callees read after a call that allocates or dispatches, with their sizes
 (`vtableRegions`): the jobs' it and the tables' fills publish (`dispatchVtables`, 48 bytes each); the five distinct
