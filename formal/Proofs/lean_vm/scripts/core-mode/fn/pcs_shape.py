@@ -1,7 +1,7 @@
 """`pcs_shape`'s contracts (`sigc.py`): its specializations `pcs_shape__L{i}`, each writing the shape record of the
 opening of `2^(PCS_MIN_VARIABLES + i)` words; and the rows family of the functions that read that record
 (`row_fam`, the mirror of `CoreMode/Fn/pcs_shape/RowDefs.lean`'s `rowFam` over `RowData.lean`'s `rows`)."""
-from sigseed import sig, cell
+from sigseed import sig, cell, num, run
 import fnrules
 
 _CONSTS = {}
@@ -27,8 +27,17 @@ def _cells(i):
     return sorted(out)
 
 
-# `pcs_shape(shape)`: the record's cells written, constants; it returns one word.
-CONTRACTS = {k: sig(range(3), None, [3], post=[cell(o, [(2, 1)]) for o in _cells(i)])
+def _runs(i):
+    """The record's rows as runs over the levels, a field each, the variables a level leaves but at the final one:
+    what a loop over the levels reads up to its bound."""
+    levels = fnrules.guest_arr('PCS_LEVELS')[i]
+    col = lambda f, n: run(cell(_C('PCS_HEAD') + _C(f), [(2, 1)]), num(0), num(n), _C('PCS_LS'), 0)
+    return [col(f, levels) for f in ('LS_Q', 'LS_QB', 'LS_QR', 'LS_SQZ', 'LS_GRIND', 'LS_PAIR', 'LS_W', 'LS_CAP')] + \
+        [col(f, levels - 1) for f in ('LS_MUSEL', 'LS_MU') if levels > 1]
+
+
+# `pcs_shape(shape)`: the record's cells written, constants, its rows also as runs; it returns one word.
+CONTRACTS = {k: sig(range(3), None, [3], post=[cell(o, [(2, 1)]) for o in _cells(i)], postR=_runs(i))
              for k, (i,) in fnrules.shapes('pcs_shape').items()}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

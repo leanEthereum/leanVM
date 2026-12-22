@@ -11,7 +11,7 @@ import fnrules
 from sigseed import cell, num, ex, run, prun, lt, sig
 
 _C = fnrules.guest_const
-_PCS_LV, _PCS_LS = _C('PCS_LV'), _C('PCS_LS')
+_PCS_LV, _PCS_LS, _FOLD = _C('PCS_LV'), _C('PCS_LS'), _C('PCS_FOLD')
 # what a level reads of its record: the pointer to its sponge, its cursor, its claim and its root
 _LV = [_C(k) for k in ('LV_FS', 'LV_CURSOR', 'LV_CLAIM', 'LV_ROOT_LO', 'LV_ROOT_HI')]
 # what a level reads of its shape row
@@ -35,13 +35,14 @@ def _loop0():
     """Its loop over the levels (`xl, last, chain, levels, pt, tabs`): record `xl` of `chain` read, its pointer to a
     sponge with the sponge's cells behind it (a pointer run of one point), the shape rows from `xl` on, the window
     tables; each level's record cells and the next record's start written, the next record's pointer with its
-    sponge."""
+    sponge, and each level's `PCS_FOLD` challenges at `pt·g·xl^PCS_FOLD`."""
     over = lambda o, k, s: run(cell(k, [(o, 1)]), ex(2), ex(3), s, 0)
     row = run(cell(_C('LV_FS'), [(2, _PCS_LV), (4, 1)]), num(0), num(1), 1, 0)
     nxt = over(4, _PCS_LV + _C('LV_FS'), _PCS_LV)
     return sig(range(8), 8, [], pre=[cell(k, [(2, _PCS_LV), (4, 1)]) for k in _LV],
                preR=_tabs(7) + [over(5, k, _PCS_LS) for k in _LS] + [row], term=[lt(ex(2), ex(3))],
-               postL=[over(4, k, _PCS_LV) for k in _OUT], preP=[prun(row, _SP)],
+               postL=[over(4, k, _PCS_LV) for k in _OUT] + [over(6, 1 + j, _FOLD) for j in range(_FOLD)],
+               preP=[prun(row, _SP)],
                postLP=[prun(nxt, range(_C('KECCAK_STATE')))])
 
 
@@ -64,6 +65,16 @@ def arg_bound(k, x):
     if fnrules.I.callee(k) == 'pcs_open' and x == fnrules.val('pcs_open', 'rest'):
         return fnrules.guest_const('PCS_MAX_VARIABLES') - fnrules.guest_const('PCS_FOLD_0') + 1
     return None
+
+# ---- its heap certificate split at the size selector (`CoreMode.heapOkC`, `HCert.arms`): each size's arm checked with
+# its own `pcs_shape` arm's cells, the shape rows its loops read
+
+def split(k):
+    """`(x, n)`: the size selector `nsel`, its first parameter, and its arms."""
+    if fnrules.I.callee(k) != 'pcs_open':
+        return None
+    return fnrules.I.CORE[k][0][0], _C('PCS_N_SIZES')
+
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
