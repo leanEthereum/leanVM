@@ -36,7 +36,7 @@ compares the two leaves' nodes, not the rows. No hash is computed.
 * `fullOpenings_rebuilt`: each one's position, its nodes and siblings below the level its path
   stops at, and its leaf (`LeafOf`, read with `LeafOf.map_eq`);
 * `CapOk.of_heap`: the cap's checks from their form on the cap's nodes numbered from the root;
-  `WalkOk.congr`: the walk's checks read the cap at its leaves only.
+  `WalkOk.congr`: the walk's checks read the cap at its flagged leaves only.
 
 The owner's index is below the path's own, so the induction is on the order of the walk: a path's
 opening is rebuilt from those of the paths before it.
@@ -224,15 +224,15 @@ def WalkOk (cap : ℕ → ℕ → Digest320) (flag : ℕ → ℕ → Prop) (dept
     (ws : List Walked) : Prop :=
   ∀ (j : ℕ) (w : Walked), ws[j]? = some w → w.Ok H cap flag depth height ws j
 
-/-- **The walk's checks read the cap at its leaves only**: they pass on any cap with the same
-leaves, flagged where these are. -/
+/-- **The walk's checks read the cap at its flagged leaves only**: they pass on any cap that
+flags these leaves and has their nodes. -/
 theorem WalkOk.congr {cap cap' : ℕ → ℕ → Digest320} {flag flag' : ℕ → ℕ → Prop}
     {depth height : ℕ} {ws : List Walked} (h : WalkOk H cap flag depth height ws)
-    (hcap : ∀ i, cap depth i = cap' depth i) (hflag : ∀ i, flag depth i → flag' depth i) :
+    (hleaf : ∀ i, flag depth i → flag' depth i ∧ cap' depth i = cap depth i) :
     WalkOk H cap' flag' depth height ws := fun j w hw ↦ by
   obtain ⟨hlt, hs, hn, ht⟩ := h j w hw
   have hreach : w.Reaches cap flag depth → w.Reaches cap' flag' depth := fun hr ↦
-    ⟨hflag _ hr.1, (hcap _).symm.trans hr.2⟩
+    ⟨(hleaf _ hr.1).1, (hleaf _ hr.1).2.trans hr.2⟩
   refine ⟨hlt, hs, hn, ?_⟩
   rcases htie : w.tie with _ | _ | _ | d
   · rw [htie] at ht
