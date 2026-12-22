@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.child_claim_list_digest
+import LeanVM.Guest.Data.ValNames.«child_claim_list_digest__L»
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.KernelRfl
@@ -41,98 +41,114 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append spliceS ccHonest ccHi
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
 /-! ## The body -/
 
-noncomputable def ccPre : List Stmt := (fn% «child_claim_list_digest»).body.takeWhile notIte
-noncomputable def ccIt : Stmt := ((fn% «child_claim_list_digest»).body.dropWhile notIte).headD (.ret [])
-noncomputable def ccPost : List Stmt := (((fn% «child_claim_list_digest»).body.dropWhile notIte).drop 1).dropLast
-noncomputable def ccZ : List Stmt := (iteParts ccIt).2.1
-noncomputable def ccN : List Stmt := (iteParts ccIt).2.2
-noncomputable def ccNpre : List Stmt := ccN.takeWhile notIte
-noncomputable def ccM : List Stmt := (iteParts (ccN.getLastD (.ret []))).2.1
-noncomputable def ccA : List Stmt := (iteParts (ccN.getLastD (.ret []))).2.2
+/-- `child_claim_list_digest`'s core function at a compiled size. -/
+noncomputable def ccFn (W : ListFns) : Fn := W.pick (fn% «child_claim_list_digest__L5») (fn% «child_claim_list_digest__L3»)
+
+/-- Its link map at a compiled size. -/
+noncomputable def ccdMap (W : ListFns) : Map CcdName := W.pick ccdMap5 ccdMap3
+
+/-- **The core function is linked to `ccdRef`**, at a compiled size. -/
+theorem ccd_linked (hW : W ∈ listFnsAll) : (ccdMap W).checkC (ccFn W) (ccdRef W) = true := by
+  rcases W.eq_of_mem hW with rfl | rfl
+  · exact ccd_linked5
+  · exact ccd_linked3
+
+noncomputable def ccPre (W : ListFns) : List Stmt := (ccFn W).body.takeWhile notIte
+noncomputable def ccIt (W : ListFns) : Stmt := ((ccFn W).body.dropWhile notIte).headD (.ret [])
+noncomputable def ccPost (W : ListFns) : List Stmt := (((ccFn W).body.dropWhile notIte).drop 1).dropLast
+noncomputable def ccZ (W : ListFns) : List Stmt := (iteParts (ccIt W)).2.1
+noncomputable def ccN (W : ListFns) : List Stmt := (iteParts (ccIt W)).2.2
+noncomputable def ccNpre (W : ListFns) : List Stmt := (ccN W).takeWhile notIte
+noncomputable def ccM (W : ListFns) : List Stmt := (iteParts ((ccN W).getLastD (.ret []))).2.1
+noncomputable def ccA (W : ListFns) : List Stmt := (iteParts ((ccN W).getLastD (.ret []))).2.2
 
 /-- The branch's condition, `n_g + 1`. -/
-abbrev ccC : V := .n (val% «child_claim_list_digest» "s1#1")
+abbrev ccC : V := .n (valf% «child_claim_list_digest» "s1#1")
 /-- The walk's condition, `child_mono + g`. -/
-abbrev ccC2 : V := .n (val% «child_claim_list_digest» "s1.e.s2#1")
+abbrev ccC2 : V := .n (valf% «child_claim_list_digest» "s1.e.s2#1")
 
-theorem cc_find : coreProgram.find? fn_idx% «child_claim_list_digest» = some fn% «child_claim_list_digest» :=
-  coreProgram_find?_nth (j := idx% «child_claim_list_digest») (f := fn% «child_claim_list_digest»)
-    (by kernel_rfl)
+theorem cc_find (hW : W ∈ listFnsAll) : coreProgram.find? W.childDigest = some (ccFn W) := by
+  rcases W.eq_of_mem hW with rfl | rfl
+  · exact find% «child_claim_list_digest__L5»
+  · exact find% «child_claim_list_digest__L3»
 
-theorem cc_body : (fn% «child_claim_list_digest»).body =
-    (ccPre ++ .ite ccC ccZ (ccNpre ++ [.ite ccC2 ccM ccA]) :: ccPost) ++
-      [.ret [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")]] := by
-  kernel_rfl
+theorem cc_body (hW : W ∈ listFnsAll) : (ccFn W).body =
+    ((ccPre W) ++ .ite ccC (ccZ W) ((ccNpre W) ++ [.ite ccC2 (ccM W) (ccA W)]) :: (ccPost W)) ++
+      [.ret [.n (valf% «child_claim_list_digest» "s2#0"), .n (valf% «child_claim_list_digest» "s2#0[1]")]] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> kernel_rfl
 
-theorem cc_not_loop : coreProgram.loop fn_idx% «child_claim_list_digest» = false := by decide +kernel
+theorem cc_not_loop (hW : W ∈ listFnsAll) : coreProgram.loop W.childDigest = false := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- The empty list's run. -/
-noncomputable def ccSel0 : List Stmt := ccPre ++ .ite ccC [] [] :: (ccZ ++ ccPost)
+noncomputable def ccSel0 (W : ListFns) : List Stmt := (ccPre W) ++ .ite ccC [] [] :: ((ccZ W) ++ (ccPost W))
 /-- The gap walk's run. -/
-noncomputable def ccSelM : List Stmt := ccPre ++ .ite ccC [] [] :: (ccNpre ++ .ite ccC2 [] [] :: ccM ++ ccPost)
+noncomputable def ccSelM (W : ListFns) : List Stmt := (ccPre W) ++ .ite ccC [] [] :: ((ccNpre W) ++ .ite ccC2 [] [] :: (ccM W) ++ (ccPost W))
 /-- The walk by hinted indices' run. -/
-noncomputable def ccSelA : List Stmt := ccPre ++ .ite ccC [] [] :: (ccNpre ++ .ite ccC2 [] [] :: ccA ++ ccPost)
+noncomputable def ccSelA (W : ListFns) : List Stmt := (ccPre W) ++ .ite ccC [] [] :: ((ccNpre W) ++ .ite ccC2 [] [] :: (ccA W) ++ (ccPost W))
 
-private theorem cc_shape : brFlatL (ccPre ++ .ite ccC ccZ (ccNpre ++ [.ite ccC2 ccM ccA]) :: ccPost) = true ∧
-    ccPre.all notIte = true ∧ ccPost.all notIte = true ∧ ccZ.all notIte = true ∧ ccNpre.all notIte = true ∧
-    ccM.all notIte = true ∧ ccA.all notIte = true ∧ ccSel0.all notDisp = true ∧ ccSelM.all notDisp = true ∧
-    ccSelA.all notDisp = true := by
-  decide +kernel
+private theorem cc_shape (hW : W ∈ listFnsAll) : brFlatL ((ccPre W) ++ .ite ccC (ccZ W) ((ccNpre W) ++ [.ite ccC2 (ccM W) (ccA W)]) :: (ccPost W)) = true ∧
+    (ccPre W).all notIte = true ∧ (ccPost W).all notIte = true ∧ (ccZ W).all notIte = true ∧ (ccNpre W).all notIte = true ∧
+    (ccM W).all notIte = true ∧ (ccA W).all notIte = true ∧ (ccSel0 W).all notDisp = true ∧ (ccSelM W).all notDisp = true ∧
+    (ccSelA W).all notDisp = true := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
-theorem cc_walk (σ : Val) : walk σ (fn% «child_claim_list_digest»).body =
-    .ret ((if σ ccC = 0 then ccSel0 else if σ ccC2 = 0 then ccSelM else ccSelA).flatMap (flEvs σ))
-      [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")] := by
-  obtain ⟨hb, h1, h2, h3, h4, h5, h6, d0, d1, d2⟩ := cc_shape
-  have hs : selL σ (ccPre ++ .ite ccC ccZ (ccNpre ++ [.ite ccC2 ccM ccA]) :: ccPost) =
-      if σ ccC = 0 then ccSel0 else if σ ccC2 = 0 then ccSelM else ccSelA := by
+theorem cc_walk (hW : W ∈ listFnsAll) (σ : Val) : walk σ (ccFn W).body =
+    .ret ((if σ ccC = 0 then (ccSel0 W) else if σ ccC2 = 0 then (ccSelM W) else (ccSelA W)).flatMap (flEvs σ))
+      [.n (valf% «child_claim_list_digest» "s2#0"), .n (valf% «child_claim_list_digest» "s2#0[1]")] := by
+  obtain ⟨hb, h1, h2, h3, h4, h5, h6, d0, d1, d2⟩ := cc_shape hW
+  have hs : selL σ ((ccPre W) ++ .ite ccC (ccZ W) ((ccNpre W) ++ [.ite ccC2 (ccM W) (ccA W)]) :: (ccPost W)) =
+      if σ ccC = 0 then (ccSel0 W) else if σ ccC2 = 0 then (ccSelM W) else (ccSelA W) := by
     rw [selL_append, selL_of_notIte σ _ h1, selL, selS, selL_of_notIte σ _ h2, selL_of_notIte σ _ h3,
       selL_append, selL_of_notIte σ _ h4, selL_ite, selL_of_notIte σ _ h5, selL_of_notIte σ _ h6]
     unfold ccSel0 ccSelM ccSelA
     split_ifs <;> simp
-  have hd : ∀ t ∈ selL σ (ccPre ++ .ite ccC ccZ (ccNpre ++ [.ite ccC2 ccM ccA]) :: ccPost), DispOk σ t := by
+  have hd : ∀ t ∈ selL σ ((ccPre W) ++ .ite ccC (ccZ W) ((ccNpre W) ++ [.ite ccC2 (ccM W) (ccA W)]) :: (ccPost W)), DispOk σ t := by
     rw [hs]
     split_ifs
     exacts [dispOk_of d0, dispOk_of d1, dispOk_of d2]
-  rw [cc_body, walk_selL_ret σ _ _ hb hd, hs]
+  rw [cc_body hW, walk_selL_ret σ _ _ hb hd, hs]
 
-theorem ccSel_parts : ccSel0.all Core.Stmt.flat = true ∧ ccSelM.all Core.Stmt.flat = true ∧
-    ccSelA.all Core.Stmt.flat = true ∧
-    ccSel0.filterMap Main.Stmt.addrS = [] ∧ ccSelM.filterMap Main.Stmt.addrS = [] ∧
-    ccSelA.filterMap Main.Stmt.addrS = [] ∧
-    ccSel0.filterMap Main.Stmt.allocSz = [] ∧ ccSelM.filterMap Main.Stmt.allocSz = [] ∧
-    ccSelA.filterMap Main.Stmt.allocSz = [] ∧
-    ccSel0.all B1.noLoadIte = true ∧ ccSelM.all B1.noLoadIte = true ∧ ccSelA.all B1.noLoadIte = true ∧
-    ccSel0.filterMap B1.Stmt.loadS = [] ∧ ccSelM.filterMap B1.Stmt.loadS = [] ∧
-    ccSelA.filterMap B1.Stmt.loadS = [] ∧
-    ccSel0.all flatND = true ∧ ccSelM.all flatND = true ∧ ccSelA.all flatND = true := by
-  decide +kernel
+theorem ccSel_parts (hW : W ∈ listFnsAll) : (ccSel0 W).all Core.Stmt.flat = true ∧ (ccSelM W).all Core.Stmt.flat = true ∧
+    (ccSelA W).all Core.Stmt.flat = true ∧
+    (ccSel0 W).filterMap Main.Stmt.addrS = [] ∧ (ccSelM W).filterMap Main.Stmt.addrS = [] ∧
+    (ccSelA W).filterMap Main.Stmt.addrS = [] ∧
+    (ccSel0 W).filterMap Main.Stmt.allocSz = [] ∧ (ccSelM W).filterMap Main.Stmt.allocSz = [] ∧
+    (ccSelA W).filterMap Main.Stmt.allocSz = [] ∧
+    (ccSel0 W).all B1.noLoadIte = true ∧ (ccSelM W).all B1.noLoadIte = true ∧ (ccSelA W).all B1.noLoadIte = true ∧
+    (ccSel0 W).filterMap B1.Stmt.loadS = [] ∧ (ccSelM W).filterMap B1.Stmt.loadS = [] ∧
+    (ccSelA W).filterMap B1.Stmt.loadS = [] ∧
+    (ccSel0 W).all flatND = true ∧ (ccSelM W).all flatND = true ∧ (ccSelA W).all flatND = true := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
-theorem ccSel_calls : ccSel0.filterMap Main.Stmt.callS = [] ∧
-    ccSelM.filterMap Main.Stmt.callS = [(none, fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")],
-        [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"),
-          .n (val% «child_claim_list_digest» "rest")]),
-      (none, fn_idx% «child_claim_list_mono», [.n (val% «child_claim_list_digest» "entries_ptr"),
-          .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"),
-          .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"),
-          .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
-        [.n (val% «child_claim_list_digest» "d0@1"), .n (val% «child_claim_list_digest» "d1@1")])] ∧
-    ccSelA.filterMap Main.Stmt.callS = [(none, fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")],
-        [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"),
-          .n (val% «child_claim_list_digest» "rest")]),
-      (none, fn_idx% «child_claim_list_any», [.n (val% «child_claim_list_digest» "entries_ptr"),
-          .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"),
-          .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"),
-          .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
-        [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")])] := by
-  decide +kernel
+theorem ccSel_calls (hW : W ∈ listFnsAll) : (ccSel0 W).filterMap Main.Stmt.callS = [] ∧
+    (ccSelM W).filterMap Main.Stmt.callS = [(none, fn_idx% «list_split», [.n (valf% «child_claim_list_digest» "n_g")],
+        [.n (valf% «child_claim_list_digest» "bigs"), .n (valf% «child_claim_list_digest» "groups"),
+          .n (valf% «child_claim_list_digest» "rest")]),
+      (none, W.mono, [.n (valf% «child_claim_list_digest» "entries_ptr"),
+          .n (valf% «child_claim_list_digest» "region"), .n (valf% «child_claim_list_digest» "base"),
+          .n (valf% «child_claim_list_digest» "limit_g"), .n (valf% «child_claim_list_digest» "bigs"),
+          .n (valf% «child_claim_list_digest» "groups"), .n (valf% «child_claim_list_digest» "rest")],
+        [.n (valf% «child_claim_list_digest» "d0@1"), .n (valf% «child_claim_list_digest» "d1@1")])] ∧
+    (ccSelA W).filterMap Main.Stmt.callS = [(none, fn_idx% «list_split», [.n (valf% «child_claim_list_digest» "n_g")],
+        [.n (valf% «child_claim_list_digest» "bigs"), .n (valf% «child_claim_list_digest» "groups"),
+          .n (valf% «child_claim_list_digest» "rest")]),
+      (none, W.any, [.n (valf% «child_claim_list_digest» "entries_ptr"),
+          .n (valf% «child_claim_list_digest» "region"), .n (valf% «child_claim_list_digest» "base"),
+          .n (valf% «child_claim_list_digest» "limit_g"), .n (valf% «child_claim_list_digest» "bigs"),
+          .n (valf% «child_claim_list_digest» "groups"), .n (valf% «child_claim_list_digest» "rest")],
+        [.n (valf% «child_claim_list_digest» "d0@2"), .n (valf% «child_claim_list_digest» "d1@2")])] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- The runs' skeletons: nothing for the empty list; the split, the hint, the walk. -/
-theorem ccSel_pops : ccSel0.filterMap popSD = [] ∧
-    ccSelM.filterMap popSD = [none, some ("child_mono", .stack [.n (val% «child_claim_list_digest» "mono")]), none] ∧
-    ccSelA.filterMap popSD = [none, some ("child_mono", .stack [.n (val% «child_claim_list_digest» "mono")]), none] := by
-  decide +kernel
+theorem ccSel_pops (hW : W ∈ listFnsAll) : (ccSel0 W).filterMap popSD = [] ∧
+    (ccSelM W).filterMap popSD = [none, some ("child_mono", .stack [.n (valf% «child_claim_list_digest» "mono")]), none] ∧
+    (ccSelA W).filterMap popSD = [none, some ("child_mono", .stack [.n (valf% «child_claim_list_digest» "mono")]), none] := by
+  rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-! ## The valuation of the names -/
 
@@ -141,33 +157,35 @@ def ccRho (e reg base lim ng b g r mono d0 d1 : E) (run : ℕ → E) : CcdName �
   | .e => e | .reg => reg | .base => base | .lim => lim | .ng => ng | .b => b | .g => g | .r => r
   | .mono => mono | .d0 => d0 | .d1 => d1 | .res _ j => [d0, d1].getD j 0 | .run j => run j
 
-theorem ccσ (ρ : CcdName → E) :
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "entries_ptr")) = ρ .e ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "region")) = ρ .reg ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "base")) = ρ .base ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "limit_g")) = ρ .lim ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "n_g")) = ρ .ng ∧
-    ccdMap.sig ρ ccC = ρ .ng + word 1 0 ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "bigs")) = ρ .b ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "groups")) = ρ .g ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "rest")) = ρ .r ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "mono")) = ρ .mono ∧
-    ccdMap.sig ρ ccC2 = ρ .mono + word 2 0 ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "d0@1")) = ρ (.res 0 0) ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "d1@1")) = ρ (.res 0 1) ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "d0@2")) = ρ (.res 1 0) ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "d1@2")) = ρ (.res 1 1) :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
+theorem ccσ (hW : W ∈ listFnsAll) (ρ : CcdName → E) :
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "entries_ptr")) = ρ .e ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "region")) = ρ .reg ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "base")) = ρ .base ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "limit_g")) = ρ .lim ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "n_g")) = ρ .ng ∧
+    (ccdMap W).sig ρ ccC = ρ .ng + word 1 0 ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "bigs")) = ρ .b ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "groups")) = ρ .g ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "rest")) = ρ .r ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "mono")) = ρ .mono ∧
+    (ccdMap W).sig ρ ccC2 = ρ .mono + word 2 0 ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "d0@1")) = ρ (.res 0 0) ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "d1@1")) = ρ (.res 0 1) ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "d0@2")) = ρ (.res 1 0) ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "d1@2")) = ρ (.res 1 1) := by
+  rcases W.eq_of_mem hW with rfl | rfl <;>
+  exact ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl⟩
 
 /-- The returned words are the digest's names. -/
-theorem ccσ_rets (ρ : CcdName → E) :
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "s2#0")) = ρ .d0 ∧
-    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "s2#0[1]")) = ρ .d1 :=
-  ⟨by kernel_rfl, by kernel_rfl⟩
+theorem ccσ_rets (hW : W ∈ listFnsAll) (ρ : CcdName → E) :
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "s2#0")) = ρ .d0 ∧
+    (ccdMap W).sig ρ (.n (valf% «child_claim_list_digest» "s2#0[1]")) = ρ .d1 := by
+  rcases W.eq_of_mem hW with rfl | rfl <;>
+  exact ⟨by kernel_rfl, by kernel_rfl⟩
 
-theorem ccd_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd ccdRef.body :=
+theorem ccd_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd (ccdRef W).body :=
   ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl,
     ⟨⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩, ⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩⟩,
     trivial⟩, trivial⟩
@@ -194,24 +212,24 @@ theorem completeAtDTBR_nameValid {k : ℕ} {f : FnId} {Lin : Layout} {args : Lis
     ⟨t, ht, hT rd t rets Lout ho ht.1 ht.2.1 hT'⟩⟩
 
 /-- The walk's function. -/
-def walkF (mono : Bool) : FnId := if mono then fn_idx% «child_claim_list_mono» else fn_idx% «child_claim_list_any»
+def walkF (W : ListFns) (mono : Bool) : FnId := if mono then W.mono else W.any
 
 /-- The run on `n` claims and the walk `mono`. -/
-noncomputable def ccSelOf (mono : Bool) (n : ℕ) : List Stmt :=
-  if n = 0 then ccSel0 else if mono then ccSelM else ccSelA
+noncomputable def ccSelOf (W : ListFns) (mono : Bool) (n : ℕ) : List Stmt :=
+  if n = 0 then (ccSel0 W) else if mono then (ccSelM W) else (ccSelA W)
 
 /-- `child_claim_list_digest`'s callees: `list_split`, the walk. -/
-noncomputable def ccKids (Lin : Layout) (eP rg L n : ℕ) (base : E) (mono : Bool) (d0 d1 : E) : List Kid :=
+noncomputable def ccKids (W : ListFns) (Lin : Layout) (eP rg L n : ℕ) (base : E) (mono : Bool) (d0 d1 : E) : List Kid :=
   if n = 0 then [] else
     [⟨fn_idx% «list_split», true, [gen ^ n], [], Returns [gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]⟩,
-      ⟨walkF mono, true, [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)],
+      ⟨walkF W mono, true, [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)],
         Lin, Returns [d0, d1]⟩]
 
 /-- What the tree's valuation exposes: the honest words, its calls, its skeleton's entries. -/
-def CcQ (mono : Bool) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
-  ccQH n (ccHint mono) σ ∧ flatCalls (ccSelOf mono n) σ = ccCallsM mono n σ ∧
+def CcQ (W : ListFns) (mono : Bool) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
+  ccQH n (ccHint mono) σ ∧ flatCalls (ccSelOf W mono n) σ = ccCallsM W mono n σ ∧
     (σ ccC = 0 ↔ n = 0) ∧ (n ≠ 0 → (σ ccC2 = 0 ↔ mono = true)) ∧ ∀ ks : List (List Pop),
-      spliceS rd σ ((ccSelOf mono n).filterMap popSD) ks =
+      spliceS rd σ ((ccSelOf W mono n).filterMap popSD) ks =
         if n = 0 then [] else ks.headD [] ++ ("child_mono", [ccHint mono]) :: ks.tail.headD []
 
 theorem ccHint_ne (mono : Bool) : ccHint mono + word 2 0 = 0 ↔ mono = true := by
@@ -221,48 +239,48 @@ theorem ccHint_ne (mono : Bool) : ccHint mono + word 2 0 = 0 ↔ mono = true := 
 
 /-- **`cc_completeAt` by a tree satisfying `Every Q`**, `Q` holding at the node, on `list_split`'s valid trees and
 the walk's. -/
-theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
+theorem cc_completeAtQ (hW : W ∈ listFnsAll) (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
     {ws : List Pop} {WB : ℕ} {SB : FnId → ℕ} (hn : n < 2 ^ 23)
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) (d0 d1 : E)
     (hd : n = 0 → [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []))
-    {Q : Reader → FnId → Val → Prop} (hQcc : ∀ rd σ, Q rd fn_idx% «child_claim_list_digest» σ)
+    {Q : Reader → FnId → Val → Prop} (hQcc : ∀ rd σ, Q rd W.childDigest σ)
     (hQs : ∀ rd (t : Tree) args rets, t.name = fn_idx% «list_split» → t.Valid coreProgram rd args rets →
       t.Every (Q rd))
-    (hW : n ≠ 0 → CompleteAtDTBR fs cert κ (walkF mono) Lin
+    (hWk : n ≠ 0 → CompleteAtDTBR fs cert κ (walkF W mono) Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
       (Returns [d0, d1])
-      (fun rd t => ((if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws) ∧ t.Every (Q rd))
+      (fun rd t => ((if mono then monoHonest W n else anyHonest W n) t ∧ t.pops coreProgram rd = ws) ∧ t.Every (Q rd))
       WB) :
-    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
+    CompleteAtDTBR fs cert κ W.childDigest Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
       (Returns [d0, d1])
-      (fun rd t => (ccHonestH n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws) ∧
+      (fun rd t => (ccHonestH W n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws) ∧
         t.Every (Q rd))
-      (if n = 0 then fs fn_idx% «child_claim_list_digest» else
-        fs fn_idx% «child_claim_list_digest» + (SB fn_idx% «list_split» + (WB + 0))) := by
+      (if n = 0 then fs W.childDigest else
+        fs W.childDigest + (SB fn_idx% «list_split» + (WB + 0))) := by
   have hn' : n = claimBig * bigsOf n + claimGroup * groupsOf n + n % claimGroup := by
     simp only [bigsOf, groupsOf, claimBig, claimGroup]; omega
-  obtain ⟨f0, fM, fA, a0, aM, aA, b0, bM, bA, l0, lM, lA, o0, oM, oA, n0, nM, nA⟩ := ccSel_parts
-  have hparts : (ccSelOf mono n).all Core.Stmt.flat = true ∧ (ccSelOf mono n).filterMap Main.Stmt.addrS = [] ∧
-      (ccSelOf mono n).filterMap Main.Stmt.allocSz = [] ∧ (ccSelOf mono n).all B1.noLoadIte = true ∧
-      (ccSelOf mono n).filterMap B1.Stmt.loadS = [] ∧ (ccSelOf mono n).all flatND = true := by
+  obtain ⟨f0, fM, fA, a0, aM, aA, b0, bM, bA, l0, lM, lA, o0, oM, oA, n0, nM, nA⟩ := ccSel_parts hW
+  have hparts : (ccSelOf W mono n).all Core.Stmt.flat = true ∧ (ccSelOf W mono n).filterMap Main.Stmt.addrS = [] ∧
+      (ccSelOf W mono n).filterMap Main.Stmt.allocSz = [] ∧ (ccSelOf W mono n).all B1.noLoadIte = true ∧
+      (ccSelOf W mono n).filterMap B1.Stmt.loadS = [] ∧ (ccSelOf W mono n).all flatND = true := by
     unfold ccSelOf; split_ifs
     exacts [⟨f0, a0, b0, l0, o0, n0⟩, ⟨fM, aM, bM, lM, oM, nM⟩, ⟨fA, aA, bA, lA, oA, nA⟩]
   obtain ⟨hst, haddrs, hall, hnl, hlds, hnd⟩ := hparts
   let Ts : Reader → List (Tree → Prop) := fun rd => if n = 0 then [] else
     [fun t => t.pops coreProgram rd = [("signers_split", [gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)])] ∧
         t.Every (Q rd),
-      fun t => ((if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws) ∧ t.Every (Q rd)]
-  have key := completeAt_selDTBRK (fs := fs) (cert := cert) cc_find cc_not_loop κ Lin
-    [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n] [d0, d1] (pre := ccSelOf mono n)
-    (vs := [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")])
-    hst haddrs [] (fun _ => []) (fun _ => List.Forall₂.nil) (fun _ => ccKids Lin eP rg L n base mono d0 d1)
-    (CcQ mono n) Ts (if n = 0 then [] else [SB fn_idx% «list_split», WB])
-    (kidsBoundL fs (ccKids Lin eP rg L n base mono d0 d1) (if n = 0 then [] else [SB fn_idx% «list_split», WB]))
+      fun t => ((if mono then monoHonest W n else anyHonest W n) t ∧ t.pops coreProgram rd = ws) ∧ t.Every (Q rd)]
+  have key := completeAt_selDTBRK (fs := fs) (cert := cert) (cc_find hW) (cc_not_loop hW) κ Lin
+    [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n] [d0, d1] (pre := ccSelOf W mono n)
+    (vs := [.n (valf% «child_claim_list_digest» "s2#0"), .n (valf% «child_claim_list_digest» "s2#0[1]")])
+    hst haddrs [] (fun _ => []) (fun _ => List.Forall₂.nil) (fun _ => ccKids W Lin eP rg L n base mono d0 d1)
+    (CcQ W mono n) Ts (if n = 0 then [] else [SB fn_idx% «list_split», WB])
+    (kidsBoundL fs (ccKids W Lin eP rg L n base mono d0 d1) (if n = 0 then [] else [SB fn_idx% «list_split», WB]))
     (fun _ => by
       by_cases h0 : n = 0
       · simp only [ccKids, h0, ↓reduceIte]; trivial
       · simp only [ccKids, Ts, h0, ↓reduceIte]
-        refine ⟨fun _ => ?_, fun _ => hW h0, trivial⟩
+        refine ⟨fun _ => ?_, fun _ => hWk h0, trivial⟩
         have := list_split_completeAtDTB (fs := fs) (cert := cert) (κ := κ) (a := bigsOf n) (b := groupsOf n)
           (c := n % claimGroup) (by omega) (by simp only [bigsOf, bigFramesCap]; omega)
           (by simp only [groupsOf, bigGroups]; omega) (by simp only [claimGroup]; omega) hLS
@@ -290,15 +308,15 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
     · obtain ⟨σ, ks, rfl, hQ, hcs, hlen, hkT⟩ := hH
       obtain ⟨hQa, hfc, hC1, hC2, hsk⟩ := hQ
       obtain ⟨fn', hf', -, es, vs, hw, -, -, hk⟩ := hv
-      rw [cc_find] at hf'
+      rw [cc_find hW] at hf'
       obtain rfl := Option.some.inj hf'
-      have hcs' := hcs _ es vs cc_find hw
+      have hcs' := hcs _ es vs (cc_find hW) hw
       rw [hcs', hfc] at hk
       rw [hfc] at hkT hlen
       have hw' := hw
-      rw [cc_walk] at hw'
+      rw [cc_walk hW] at hw'
       obtain ⟨rfl, -⟩ := Out.ret.inj hw'
-      have hsel : (if σ ccC = 0 then ccSel0 else if σ ccC2 = 0 then ccSelM else ccSelA) = ccSelOf mono n := by
+      have hsel : (if σ ccC = 0 then (ccSel0 W) else if σ ccC2 = 0 then (ccSelM W) else (ccSelA W)) = ccSelOf W mono n := by
         unfold ccSelOf
         by_cases h0 : n = 0
         · rw [ite_eq_left (hC1.mpr h0), ite_eq_left h0]
@@ -306,7 +324,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
           cases mono
           · rw [ite_eq_right (fun h => absurd ((hC2 h0).mp h) (by simp))]; rfl
           · rw [ite_eq_left ((hC2 h0).mpr rfl)]; rfl
-      rw [Tree.pops_node cc_find hw, hsel, splice_flatND _ hnd, hsk]
+      rw [Tree.pops_node (cc_find hW) hw, hsel, splice_flatND _ hnd, hsk]
       by_cases h0 : n = 0
       · simp only [ccCallsM, h0, ↓reduceIte] at hk hkT hlen
         obtain rfl : ks = [] := by
@@ -315,7 +333,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         refine ⟨⟨⟨σ, [], rfl, hQa, fun fn es' vs' hf hw'' => (hcs fn es' vs' hf hw'').trans hfc, ?_, ?_⟩, ?_⟩,
           Tree.every_node.mpr ⟨hQcc rd σ, by rw [Tree.EveryKids]; trivial⟩⟩
         · simp [ccCallsM, h0]
-        · rw [show ccCallsM mono n σ = [] by simp [ccCallsM, h0]]; trivial
+        · rw [show ccCallsM W mono n σ = [] by simp [ccCallsM, h0]]; trivial
         · simp [ccPopsW, h0]
       · simp only [ccCallsM, h0, ↓reduceIte] at hk hkT hlen
         obtain ⟨k1, k2, rfl⟩ : ∃ k1 k2, ks = [k1, k2] := by
@@ -349,22 +367,22 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]; rfl) fun _ => rfl⟩
     · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
   set ρ := ccRho (gen ^ eP) (gen ^ rg) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run with hρ
-  obtain ⟨s0, s1, s2, s3, s4, sC, s5, s6, s7, sm, sC2, r1, r1', r2, r2'⟩ := ccσ ρ
-  obtain ⟨rq0, rq1⟩ := ccσ_rets ρ
+  obtain ⟨s0, s1, s2, s3, s4, sC, s5, s6, s7, sm, sC2, r1, r1', r2, r2'⟩ := ccσ hW ρ
+  obtain ⟨rq0, rq1⟩ := ccσ_rets hW ρ
   simp only [hρ, ccRho] at s0 s1 s2 s3 s4 sC s5 s6 s7 sm sC2 r1 r1' r2 r2' rq0 rq1
-  set σ := ccdMap.sig ρ with hσ
+  set σ := (ccdMap W).sig ρ with hσ
   have hC : σ ccC = 0 ↔ n = 0 := by rw [sC, word_one]; exact gen_add_one_eq_zero (by omega)
   have hC2 : σ ccC2 = 0 ↔ mono = true := by rw [sC2]; exact ccHint_ne mono
-  obtain ⟨-, -, -, -, -, -, -, d0', dM', dA'⟩ := cc_shape
-  obtain ⟨c0', cM', cA'⟩ := ccSel_calls
-  obtain ⟨q0, qM, qA⟩ := ccSel_pops
-  have hfc : flatCalls (ccSelOf mono n) σ = ccCallsM mono n σ := by
+  obtain ⟨-, -, -, -, -, -, -, d0', dM', dA'⟩ := cc_shape hW
+  obtain ⟨c0', cM', cA'⟩ := ccSel_calls hW
+  obtain ⟨q0, qM, qA⟩ := ccSel_pops hW
+  have hfc : flatCalls (ccSelOf W mono n) σ = ccCallsM W mono n σ := by
     unfold flatCalls ccCallsM ccSelOf ccWalkCall
     split_ifs with h0 hm
     · rw [filterMap_callSF _ d0', c0']; rfl
     · rw [filterMap_callSF _ dM', cM']; rfl
     · rw [filterMap_callSF _ dA', cA']; rfl
-  have hcm : CallsMatch σ (flatCalls (ccSelOf mono n) σ) (ccKids Lin eP rg L n base mono d0 d1) outs := by
+  have hcm : CallsMatch σ (flatCalls (ccSelOf W mono n) σ) (ccKids W Lin eP rg L n base mono d0 d1) outs := by
     rw [hfc]
     by_cases h0 : n = 0
     · simp only [ccKids, ccCallsM, h0, ↓reduceIte] at ho ⊢
@@ -380,7 +398,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         · unfold ccWalkCall; split_ifs <;> simp [s0, s1, s2, s3, s5, s6, s7, hb, hg, hr]
         · rw [(h2 rfl).1]; unfold ccWalkCall; split_ifs <;> simp [r1, r1', r2, r2']
   -- the walk's relation, from its placed tree
-  have hRel : n ≠ 0 → coreProgram.Rel rd (walkF mono)
+  have hRel : n ≠ 0 → coreProgram.Rel rd (walkF W mono)
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)] [d0, d1] := by
     intro h0
     obtain ⟨hb, hg, hr⟩ := hnz h0
@@ -396,7 +414,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
       simp only [List.map_cons, List.map_nil, s0, s1, s2, s3, s5, s6, s7, hb, hg, hr, r1, r1', r2, r2', htn,
         List.getD_cons_zero, List.getD_cons_succ] at this
       simpa [walkF] using this
-  have hsat : Cmd.SatList rd ρ ccdRef.body := by
+  have hsat : Cmd.SatList rd ρ (ccdRef W).body := by
     by_cases h0 : n = 0
     · subst h0
       refine ⟨⟨?_, fun _ => hsp rfl, fun h => ?_⟩, trivial⟩
@@ -428,11 +446,11 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         · have hm : mono = false := by cases mono; rfl; exact absurd ((ccHint_ne true).mpr rfl) h
           subst hm
           exact ⟨hR, rfl, rfl, trivial⟩
-  obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (m := ccdMap) (pos := []) (kret := fun x => x = [d0, d1])
-    ccd_linked rfl hsat rfl (ccd_callsOk rd)
+  obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (m := (ccdMap W)) (pos := []) (kret := fun x => x = [d0, d1])
+    (ccd_linked hW) rfl hsat rfl (ccd_callsOk rd)
   refine ⟨σ, hp, ?_, hh, by simp [hall], by simp [hall, bases], hcm, ?_, ⟨s4, fun h => ?_, fun h1 => ?_⟩, hfc, hC,
     fun _ => hC2, fun ks => ?_⟩
-  · rw [cc_walk]
+  · rw [cc_walk hW]
     unfold ccSelOf
     by_cases h0 : n = 0
     · rw [ite_eq_left (hC.mpr h0), ite_eq_left h0]
@@ -457,45 +475,45 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
 /-- **`child_claim_list_digest` is complete, placed, on the walk `mono`, by a tree of honest shape popping the
 split, the hint and the walk's entries `ws`**, given the walk complete with its pops `ws` and its relation on
 the memory. -/
-theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
+theorem cc_completeAt (hW : W ∈ listFnsAll) (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
     {ws : List Pop} {WB : ℕ} {SB : FnId → ℕ} (hn : n < 2 ^ 23)
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) (d0 d1 : E)
     (hd : n = 0 → [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []))
-    (hW : n ≠ 0 → CompleteAtDTBR fs cert κ (walkF mono) Lin
+    (hWk : n ≠ 0 → CompleteAtDTBR fs cert κ (walkF W mono) Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
-      (Returns [d0, d1]) (fun rd t => (if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws)
+      (Returns [d0, d1]) (fun rd t => (if mono then monoHonest W n else anyHonest W n) t ∧ t.pops coreProgram rd = ws)
       WB) :
-    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
+    CompleteAtDTBR fs cert κ W.childDigest Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
       (Returns [d0, d1])
-      (fun rd t => ccHonestH n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws)
-      (if n = 0 then fs fn_idx% «child_claim_list_digest» else
-        fs fn_idx% «child_claim_list_digest» + (SB fn_idx% «list_split» + (WB + 0))) :=
-  (cc_completeAtQ mono hκ hn hLS d0 d1 hd (Q := fun _ _ _ => True) (fun _ _ => trivial)
+      (fun rd t => ccHonestH W n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws)
+      (if n = 0 then fs W.childDigest else
+        fs W.childDigest + (SB fn_idx% «list_split» + (WB + 0))) :=
+  (cc_completeAtQ hW mono hκ hn hLS d0 d1 hd (Q := fun _ _ _ => True) (fun _ _ => trivial)
     (fun _ t _ _ _ _ => Tree.every_true t)
-    fun h0 => (hW h0).mono le_rfl fun _ t h => ⟨h, Tree.every_true t⟩).mono le_rfl fun _ _ h => h.1
+    fun h0 => (hWk h0).mono le_rfl fun _ t h => ⟨h, Tree.every_true t⟩).mono le_rfl fun _ _ h => h.1
 
 /-! ## The walk by hinted indices -/
 
 /-- The empty list's digest is the empty string's. -/
-theorem cc_empty {n : ℕ} {cells : List E} {d0 d1 : E} (hl : cells.length = claimCells * n)
+theorem cc_empty {n : ℕ} {cells : List E} {d0 d1 : E} (hl : cells.length = nc * n)
     (hd : [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 (Keccak.cellsBytes cells))) :
     n = 0 → [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []) := fun h0 => by
   rw [hd, List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero] : cells.length = 0)]
   rfl
 
 /-- **`child_claim_list_digest` is complete on the walk by hinted indices.** -/
-theorem childDigestAny_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestAny fs cert := by
+theorem childDigestAny_ok (hW : W ∈ listFnsAll) (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestAny W fs cert := by
   intro κ Lin eP rg L n base o cells SB hκ hn hl hcs hL hmem hR2 hR3 hLS d0 d1 hd
-  exact cc_completeAt false hκ hn hLS d0 d1 (cc_empty hl hd)
-    (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hl hcs
+  exact cc_completeAt hW false hκ hn hLS d0 d1 (cc_empty hl hd)
+    (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB hW fs cert (Nat.pos_of_ne_zero h0) hn hL hl hcs
       hmem
       hR2 hR3 hd) hκ)
 
 /-- **`child_claim_list_digest` is complete on the gap walk.** -/
-theorem childDigestMono_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestMono fs cert := by
+theorem childDigestMono_ok (hW : W ∈ listFnsAll) (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestMono W fs cert := by
   intro κ Lin eP rg L n base o cells SB hκ hn hl hcs hL hinc hend hmem hR2 hR3 hLS d0 d1 hd
-  exact cc_completeAt true hκ hn hLS d0 d1 (cc_empty hl hd)
-    (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB fs cert hn hL hl hcs hmem hinc hend
+  exact cc_completeAt hW true hκ hn hLS d0 d1 (cc_empty hl hd)
+    (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB hW fs cert hn hL hl hcs hmem hinc hend
       hR2 hR3 hd) hκ)
 
 end
