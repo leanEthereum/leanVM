@@ -27,7 +27,8 @@ cap's leaves.
   (`LeanPcs.WalkOk`), each opens a query, and a path at the position of the path before has that
   path's fold;
 * **`pathsOut_of_queries`**: with a cap that holds the flagged leaves, the level's paths
-  (`PathsOut`), from which `treeOpens_of_paths` opens the level's tree.
+  (`PathsOut`), from which `treeOpens_of_paths` opens the level's tree; `pathsOut_of_queries_idx`
+  names each query's walk index and its mark.
 -/
 
 @[expose] public section
@@ -104,10 +105,12 @@ def MeaningPcsQueries (base folds w cd n : ℕ) (rd : Reader) (ws : List Walked)
 
 /-! ## The level's paths -/
 
-/-- **The level's paths from `pcs_queries`**, on a cap `capK`, `flagK` that passes its checks and
-holds the leaves the walk flags: the walk index of each query, by the marks, with the rebuilt
-opening's position and fold in the query's record (`PathsOut`). -/
-theorem pathsOut_of_queries {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
+/-- **The level's paths from `pcs_queries`, the walk index of each query named**, on a cap `capK`,
+`flagK` that passes its checks and holds the leaves the walk flags: there are slots `sl`, the
+query each walked path opens, such that query `s` is the walked path `sl.idxOf s`, whose mark
+`g^(sl.idxOf s)` lies in the query's record, with the rebuilt opening's position and fold there
+(`PathsOut`). -/
+theorem pathsOut_of_queries_idx {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
     {leaves reached eqw queries tabs nG : E} {rets : List E}
     (hm : MeaningPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, nG] rets)
     {root : Digest320} {capK : ℕ → ℕ → Digest320} {flagK : ℕ → ℕ → Prop}
@@ -118,8 +121,10 @@ theorem pathsOut_of_queries {base folds w cd n : ℕ} {rd : Reader} {ws : List W
     (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
     (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
     {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
-    ∃ slots : List ℕ, PathsOut rd queries base alphas (qw * w) (qw * w + cd) (rowLen base folds)
-      capK flagK positions ws slots := by
+    ∃ sl : List ℕ,
+      (∀ s < n, sl.idxOf s < n ∧ LoadHolds rd queries (qMark + s) (gen ^ sl.idxOf s)) ∧
+      PathsOut rd queries base alphas (qw * w) (qw * w + cd) (rowLen base folds)
+        capK flagK positions ws ((List.range n).map sl.idxOf) := by
   obtain ⟨-, -, hlen, hwalk, sl, hsl, hopens, hsame⟩ := hm
   have hwalk' : WalkOk treeHash capK flagK (qw * w) (qw * w + cd) ws := hwalk.congr treeHash hleaf
   have hdle : qw * w ≤ qw * w + cd := Nat.le_add_right _ _
@@ -171,8 +176,10 @@ theorem pathsOut_of_queries {base folds w cd n : ℕ} {rd : Reader} {ws : List W
   have hslot : ∀ j < n, ((List.range n).map sl.idxOf).getD j 0 = sl.idxOf j := fun j hj ↦ by
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj, Option.map_some,
       Option.getD_some]
-  refine ⟨(List.range n).map sl.idxOf, hwalk', fun p hp ↦ ?_, by rw [List.length_map,
+  refine ⟨sl, fun s hs ↦ ⟨(hidx s hs).1, ?_⟩, hwalk', fun p hp ↦ ?_, by rw [List.length_map,
     List.length_range, hpl], fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_⟩
+  · have := (hopens _ (hidx s hs).1).2.2.1
+    rwa [(hidx s hs).2] at this
   · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hp
     have := (hopens j (by rw [← hlen]; exact hj)).2.2.2.2
     rwa [List.getD_eq_getElem _ _ hj] at this
@@ -187,6 +194,25 @@ theorem pathsOut_of_queries {base folds w cd n : ℕ} {rd : Reader} {ws : List W
     obtain ⟨f, hf, -, hfold⟩ := key j hjn
     rw [hslot j hjn, hf]
     exact hfold
+
+/-- **The level's paths from `pcs_queries`**, on a cap `capK`, `flagK` that passes its checks and
+holds the leaves the walk flags: the walk index of each query, by the marks, with the rebuilt
+opening's position and fold in the query's record (`PathsOut`). -/
+theorem pathsOut_of_queries {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
+    {leaves reached eqw queries tabs nG : E} {rets : List E}
+    (hm : MeaningPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, nG] rets)
+    {root : Digest320} {capK : ℕ → ℕ → Digest320} {flagK : ℕ → ℕ → Prop}
+    (hcap : CapOk treeHash root (qw * w) (qw * w + cd) capK flagK)
+    (hleaf : ∀ i, capLeafFlag rd reached (qw * w) i →
+      flagK (qw * w) i ∧ capK (qw * w) i = capLeafAt rd leaves (qw * w) i)
+    (hd : qw * w + cd ≤ 64) (hn : n < ordG) {positions : List ℕ} (hpl : positions.length = n)
+    (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
+    (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
+    {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
+    ∃ slots : List ℕ, PathsOut rd queries base alphas (qw * w) (qw * w + cd) (rowLen base folds)
+      capK flagK positions ws slots :=
+  have ⟨_, _, h⟩ := pathsOut_of_queries_idx hm hcap hleaf hd hn hpl hp64 hpos hal hE
+  ⟨_, h⟩
 
 end LeanVM.Guest.B1.Pcs
 
