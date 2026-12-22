@@ -242,14 +242,14 @@ def f2454 : List (Nat × Nat × Nat × Nat) :=
     (576, 9, 1, 1), (608, 10, 3, 0), (672, 12, 7, 0), (704, 11, 5, 0), (736, 11, 4, 1),
     (768, 10, 3, 1), (928, 10, 2, 1), (960, 0, 5, 0), (992, 11, 5, 1), (1088, 0, 6, 0)]
 
-def c2454 (s : Bool) : Cut2 := tlCut 2454 s y2454 f2454
+def c2454 (s : Bool) : Cut2 := { tlCut 2454 s y2454 f2454 with ret := 2489 }
 
 /-- **The outputs with `r ≥ 4`** (`c2454B`): also the block's rows' first halves at lane `c`
 (regions `14` to `21`), which the stores write whole. -/
 def c2454B (s : Bool) : Cut2 :=
   { tlCut 2454 s y2454 f2454 with
     rs := rs14 ++ tlX false, aliases := cellAl ++ tlAl false, dirty := halfD,
-    born := (List.range 8).map (14 + ·), ro := tlRo false }
+    born := (List.range 8).map (14 + ·), ro := tlRo false, ret := 2534 }
 
 /-- The block's rows' first halves at lane `c`, as the edge into `c2454B` sets them. -/
 def chσ : List (Nat × Sym) := (List.range 8).map fun j => (94 + j, a8 (60 + j))
