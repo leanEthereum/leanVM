@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Field.Powers.Exec
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
+public import Elf.X64.Sym.Div
+public import Spec.Keccak
 public meta import ProverX64V3Clmul.Field.Powers.Exec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
 
@@ -246,6 +248,23 @@ def rsiS : Sym :=
 /-- `eq_table`'s point's length. -/
 def rdxS : Sym := .bin .sub .W64 (.load 2 16 8) pvS
 
+/-- The division's quotient, AL zero-extended. -/
+def qS : Sym := .un (.zext .W8) .W32 (.reg .rax)
+
+/-- `5 q`. -/
+def q5S : Sym := .bin .add .W64 qS (.bin .mul .W64 qS (.lit 4))
+
+/-- `slot_log`: `64 - lzcnt(25 q - 1)`. -/
+def slotS : Sym :=
+  .bin .sub .W64 (.lit 64) (.un .clz .W64 (.bin .sub .W64 (.bin .add .W64 q5S (.bin .mul .W64 q5S (.lit 4)))
+    (.lit 1)))
+
+/-- `slotS`'s value at `q`. -/
+def slotF (q : BitVec 64) : BitVec 64 :=
+  let q5 := BinOp.apply .add .W64 q (BinOp.apply .mul .W64 q 4)
+  BinOp.apply .sub .W64 64 (UnOp.apply .clz .W64
+    (BinOp.apply .sub .W64 (BinOp.apply .add .W64 q5 (BinOp.apply .mul .W64 q5 4)) 1))
+
 /-- Before the division: AX. -/
 def σD : List (Nat × Sym) := [(55, regOf wE.S0 .rax)]
 
@@ -305,11 +324,36 @@ theorem ok_entry : callOk2 [] [] eqRes entryC eC 6 wEntry.S1 lim0 [(0, 40, 64)] 
 theorem ok_entry_fail : edgeOkF 18 [] entryC sC 1 wEntry.S0 lim0 = true ∧
     (entryC.dirty ++ lim0).all (covered [] [] entryC sC) = true := by heavy_decide
 
-theorem ok_wE_div : edgeOkF 18 σD eC d0C 6 wE.S0 lim0 = true := by heavy_decide
+theorem ok_wE_div : edgeOkF 18 σD eC d0C 6 wE.S0 lim0 = true ∧
+    (eC.dirty ++ lim0).all (covered σD [] eC d0C) = true ∧
+    regOf wE.S0 .rax = .un (.zext .W8) .W32 (.bin .merge .W8 (.reg .rax) (.lit 24)) := by
+  heavy_decide
 
-theorem ok_wE_malloc : callOk2 σS0 [(.rax, 25)] [] eC mC 6 wE.S1 lim0 [] [] = true := by heavy_decide
+theorem ok_wE_malloc : callOk2 σS0 [(.rax, 25)] [] eC mC 6 wE.S1 lim0 [] [] = true ∧
+    (eC.dirty ++ lim0 ++ []).all (covered σS0 (exOf [(.rax, 25)] []) eC mC) = true ∧
+    writesWithin wE.S1 lim0 = true ∧ regOf wE.S1 .r14 = .lit 0 := by heavy_decide
 
-theorem ok_wD : callOk2 σS [(.rax, 25)] [] d1C mC 6 wD.S0 lim0 [] [] = true := by heavy_decide
+theorem ok_wD : callOk2 σS [(.rax, 25)] [] d1C mC 6 wD.S0 lim0 [] [] = true ∧
+    (d1C.dirty ++ lim0 ++ []).all (covered σS (exOf [(.rax, 25)] []) d1C mC) = true ∧
+    writesWithin wD.S0 lim0 = true ∧ regOf wD.S0 .r14 = slotS ∧
+    wD.S0.reg .rdi = some (.bin .shl .W64 (.lit 1536) slotS) := by heavy_decide
+
+theorem ok_div_cov : (d0C.dirty ++ lim0).all (covered [] [] d0C d1C) = true := by heavy_decide
+
+/-- Directive `30` is `divb %r15b`. -/
+theorem code_30 : OpenSlotWeights.code[30]? = some (divbDir .r15) := by heavy_decide
+
+/-- **`slot_log` as the code computes it**: `64 - lzcnt(25 q - 1)` is `log2Ceil (25 q)` for the
+quotients `q` of `24` by a depth up to `24`, and `1536 << slot_log` is `24 · 64 · 2^slot_log`. -/
+theorem slotF_table : ∀ q < 25, 0 < q →
+    slotF (BitVec.ofNat 64 q) = BitVec.ofNat 64 (LeanVM.log2Ceil (25 * q)) ∧
+      LeanVM.log2Ceil (25 * q) ≤ 10 := by heavy_decide
+
+/-- `64 << L` and `1536 << L` for `L ≤ 10`. -/
+theorem shl_table : ∀ L ≤ 10, BinOp.apply .shl .W64 (BitVec.ofNat 64 64) (BitVec.ofNat 64 L) =
+      BitVec.ofNat 64 (64 * 2 ^ L) ∧
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 1536) (BitVec.ofNat 64 L) =
+      BitVec.ofNat 64 (24 * (64 * 2 ^ L)) := by heavy_decide
 
 theorem ok_wM : edgeOkF 18 σZ0 mC zC 6 wM.S1 lim0 = true := by heavy_decide
 
