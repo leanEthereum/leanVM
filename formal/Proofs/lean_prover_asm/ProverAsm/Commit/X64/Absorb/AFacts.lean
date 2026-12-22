@@ -57,19 +57,21 @@ theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
   h.2.2.2.2.2.2.2.1
 theorem apre_first (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
     (reg m0 .rsi).toNat = first := h.2.2.2.2.2.2.2.2.1
+theorem apre_firstN (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    first ≤ st.numLeaves := h.2.2.2.2.2.2.2.2.2.1
 theorem apre_len (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
-    (reg m0 .rcx).toNat = xs.length := h.2.2.2.2.2.2.2.2.2.1
+    (reg m0 .rcx).toNat = xs.length := h.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_xs (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
-    KsAt m0.dmem (reg m0 .rdx) xs := h.2.2.2.2.2.2.2.2.2.2.1
+    KsAt m0.dmem (reg m0 .rdx) xs := h.2.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_lenB (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
-    8 * xs.length < 2 ^ 63 := h.2.2.2.2.2.2.2.2.2.2.2.1
+    8 * xs.length < 2 ^ 63 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_tables (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
-    ProverAsm.Statement.TablesAt m0 S absorbTables := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+    ProverAsm.Statement.TablesAt m0 S absorbTables := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_regions (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
     Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
-    AbsorbGot σ0 S (aRs m0 st np up ups fp xs) m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    AbsorbGot σ0 S (aRs m0 st np up ups fp xs) m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 end
 
