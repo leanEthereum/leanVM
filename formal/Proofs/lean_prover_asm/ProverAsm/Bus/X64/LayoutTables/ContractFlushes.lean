@@ -21,7 +21,7 @@ namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 
 /-- `<verifier::layout::Flushes>::state_derived`. -/
 def stateDerivedLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13state_derived"
@@ -79,7 +79,7 @@ def StateDerivedPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP l
       [constant sepStateRs, col (reg m .rsi).toNat 0, col (reg m .rdx).toNat 0] sL ∧
     let fresh := stateDerivedFresh sP sL c
     BlocksLive σ' m'.dmem (bP'.block 24 ++ bL'.block 24) ∧
-    LiveSwap σ σ' old (bP'.block 24 ++ bL'.block 24 ++ fresh) ∧
+    SwapLive σ σ' old (bP'.block 24 ++ bL'.block 24 ++ fresh) ∧
     (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
     (∀ b ∈ fresh, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
@@ -183,7 +183,7 @@ def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (
   ∃ σ' b' ts', RtPost rt S σ σ' (fun a ↦ InRange v 24 a ∨ InRegions (b.block 24) a) m m' ∧
     VecHdrAt m'.dmem v b' (l + fs.length) ∧ 24 * b'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem b'.ptr (bytesOf m.dmem b.ptr (24 * l)) ∧ FormSliceAt m'.dmem (off b'.ptr (24 * l)) fs ts' ∧
-    BlocksLive σ' m'.dmem (b'.block 24) ∧ LiveSwap σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
+    BlocksLive σ' m'.dmem (b'.block 24) ∧ SwapLive σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
     (b' = b ∨ ∀ x ∈ b'.block 24, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
     (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (fun _ ↦ False) m m' x.1 x.2) ∧
     (ts'.flatMap formBlocks).Pairwise (fun x y ↦ Apart x.1 x.2 y.1 y.2) ∧ m'.df = false
@@ -237,11 +237,11 @@ def CountedClosurePre (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64
 runtime's memory, the stack, the counter's tree's blocks and what was unmapped (`RtPost`, the counter's tree given
 back); the result a `Vec<Form>` holding `pre ++ fc :: suf` in the blocks `sh` (a copy of each tree, the counter's
 too), the call's new live blocks, handed out of the runtime's memory or unmapped memory and pairwise apart; the
-counter's tree freed (`LiveSwap`); the direction flag clear. -/
+counter's tree freed (`SwapLive`); the direction flag clear. -/
 def CountedClosurePost (rt : Runtime) (S : Nat) (σ : RtState) (pre suf : List FormRs) (fc : FormRs)
     (tc : Option Node) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (fun a ↦ InRange (reg m .rdi) 24 a ∨ InRegions (formBlocks tc) a) m m' ∧
-    FormsAt m'.dmem (reg m .rdi) (pre ++ fc :: suf) sh ∧ LiveSwap σ σ' (formBlocks tc) sh.blocks ∧
+    FormsAt m'.dmem (reg m .rdi) (pre ++ fc :: suf) sh ∧ SwapLive σ σ' (formBlocks tc) sh.blocks ∧
     (∀ b ∈ sh.blocks, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
     sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false
 
