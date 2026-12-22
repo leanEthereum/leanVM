@@ -232,14 +232,20 @@ theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {commitment : C
 
 /-! ## Fold rounds -/
 
+/-- **The reader is a memory image's**, of `2^κ` words, `11 ≤ κ ≤ 32`: what a grind's window range
+checks ask (`grind_check`). -/
+def GrindImage (rd : Reader) : Prop := ∃ κ, 11 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
+
 /-- **`pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g)`** at a grind of `bits` bits:
-through a pointer naming the sponge `S`, on the window table, for `rounds_g = g^rounds`, the Spec's
-`foldRounds` reads the words `xs` at the cursor from `⟨S, []⟩` and returns the challenges `as`,
-stored at `alphas`, and the claim `claim'`; the function returns a pointer naming the sponge after
-them, the cursor past `xs` and `claim'`. -/
+on a memory image (`GrindImage`), through a pointer naming the sponge `S`, on the window table, for
+`rounds_g = g^rounds` with `rounds` below the order of `g`, the Spec's `foldRounds` reads the words
+`xs` at the cursor from `⟨S, []⟩` and returns the challenges `as`, stored at `alphas`, and the
+claim `claim'`; the function returns a pointer naming the sponge after them, the cursor past `xs`
+and `claim'`. -/
 def MeaningPcsFoldRounds (bits : ℕ) (rd : Reader) : List E → List E → Prop
   | [fs0, cursor, claim, alphas, tabs, roundsG], rets =>
-      ∀ (S : KeccakState) (rounds : ℕ), PtrOf rd fs0 S → WinTabs rd tabs → roundsG = gen ^ rounds →
+      ∀ (S : KeccakState) (rounds : ℕ), GrindImage rd → PtrOf rd fs0 S → WinTabs rd tabs →
+        rounds < ordG → roundsG = gen ^ rounds →
         ∃ (xs as : List E) (claim' : E) (S' : KeccakState) (fs' : E),
           ReadsAt rd cursor xs ∧ ReadsAt rd alphas as ∧
           RunsTo (foldRounds bits rounds claim) ⟨S, []⟩ xs (as, claim') ⟨S', []⟩ ∧
