@@ -12,6 +12,7 @@ The contracts of `ProverAsm.Statement.Keccak` (`Bridge/ProverAsm/Statement/Kecca
 entry point's result on the specification's Keccak (`Keccak/Spec.lean`). The machine proofs reach
 the Rust-shaped models (`ProverAsm.Model.Keccak.Sponge`). These lemmas join the two:
 
+- `spongeFrom_zero`: from the zero state `spongeFrom` is `keccak256`;
 - `hashMany_eq`: `hash_many_from_state_uninit`'s model is `hashMany`, for `n` inputs of `len` bytes;
 - `firstNonce_eq_firstPassing`: `first_nonce`'s model at `out = 3` is `firstPassing`, for `at < 25`;
 - `linearSliced_eq`: `positions::linear`'s model on `[u64; 8]` with the lane-wise XOR, read from and
@@ -30,6 +31,11 @@ open ProverAsm.Model.Keccak ProverAsm.Model.Keccak.Sponge ProverAsm.Statement.Ke
 /-! ## The sponge -/
 
 theorem spongeFrom_eq : spongeFrom = Merkle.hashFromState keccakF1600 := rfl
+
+/-- **From the zero state `spongeFrom` is the specification's `keccak256`**: the bridge for the
+statement's redefinition of the sponge. -/
+theorem spongeFrom_zero (data : List UInt8) : spongeFrom (Vector.replicate 25 0) data = keccak256 data :=
+  rfl
 
 /-- **`hash_many_from_state_uninit`'s model is `hashMany`.** -/
 theorem hashMany_eq (data : List UInt8) (len : Nat) (state : KeccakState) (n : Nat)
