@@ -94,14 +94,20 @@ theorem RunAt.runIf {run : E} {node : Digest320} {q : ℕ} {sibs : List Digest32
 
 /-! ## The leaves and the window walk -/
 
+/-- **What a leaf's call leaves of the row `row`**, at the base `base` and `folds` fold rounds: the
+row has the level's width, its leaf's node is read through `leaf`, and its fold at any challenges
+with the eq table `eqw` is in the query's fold cell. -/
+def LeafIf (rd : Reader) (base folds : ℕ) (eqw query leaf : E) (row : List K) : Prop :=
+  row.length = rowLen base folds ∧ NodeIf rd leaf (leafDigest row) ∧
+    ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
+      LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
+
 /-- **`pcs_leaf0(eqw, query)`** (`base = 1`) **and `pcs_leaf1`** (`base = 0`), at `folds` fold
 rounds: there is a row of the level's width whose leaf's node is read through the returned pointer,
-and whose fold at any challenges with the eq table `eqw` is in the query's fold cell. -/
+and whose fold at any challenges with the eq table `eqw` is in the query's fold cell (`LeafIf`). -/
 def MeaningPcsLeafIf (base folds : ℕ) (rd : Reader) : List E → List E → Prop
   | [eqw, query], rets => ∃ (row : List K) (leaf : E), rets = [leaf] ∧
-      row.length = rowLen base folds ∧ NodeIf rd leaf (leafDigest row) ∧
-      ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
-        LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
+      LeafIf rd base folds eqw query leaf row
   | _, _ => False
 
 /-- **`shake_window(node, k)` and `shake_part`**, of `levels` levels whose order bits are `k`'s:

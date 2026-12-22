@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.ShakeBody
 public import LeanVM.Guest.B1.Pcs.ShakeCells
-public import LeanVM.Guest.B1.Pcs.Paths
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Opening.QueriesLeaf
@@ -18,16 +17,15 @@ import LeanVM.Guest.CoreLemmas
 /-!
 # A window's levels (`shake_window`, `shake_part`)
 
-`shakeSibs k levels σ` is the siblings a frame holds: each level's hinted cells read as a digest
-(`sibOf`).
+The siblings and the nodes a frame holds are `ShakeFrame.lean`'s `shakeSibs k levels σ` and
+`shakeNodeIn k r σ`.
 
 * `shLevel_sound`: a level whose node cells hold a node `d` hashes it with its sibling on the side
   its bit names: the sibling's cells are its digest's (`digestSib`), and the first three cells its
   `KECCAK` writes are the node above (`digestOdd`).
 * `shakeLevelsA_sound`: the body's atoms, on a node `d` read through the parameter, leave a run of
   the frame's siblings from `d` behind the run's address (`RunIf`).
-* `shakeNodeIn`, `shakeNodeAbove`: the path's nodes read off the frame, and `shakeNodeIn_eq`: they
-  are `d` climbed along the frame's siblings.
+* `shakeNodeIn_eq`: the nodes read off the frame are `d` climbed along the frame's siblings.
 * `shakeLevels_holds`: the body returns that address; `shakeLevels_call`: the same of a call under a
   call relation unfolding at a frame map, the siblings read off the callee's frame.
 * **`shake_window_holds`, `shake_part_holds`**: every specialization's relation gives
@@ -46,20 +44,6 @@ local macro "sh_atoms" : tactic => `(tactic| (repeat' apply allAtoms_cons) <;> e
 @[expose] public section
 
 variable {rd : Reader} {σ : Val}
-
-/-- **The siblings a frame holds**: level `r`'s hinted cells read as a digest. -/
-def shakeSibs (k levels : ℕ) (σ : Val) : List Digest320 :=
-  (List.range levels).map fun r ↦
-    sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2)))
-
-@[simp] theorem length_shakeSibs (k levels : ℕ) (σ : Val) :
-    (shakeSibs k levels σ).length = levels := by
-  simp [shakeSibs]
-
-theorem getElem_shakeSibs (k levels : ℕ) (σ : Val) {r : ℕ} (hr : r < (shakeSibs k levels σ).length) :
-    (shakeSibs k levels σ)[r] =
-      sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))) := by
-  simp [shakeSibs]
 
 /-! ## Atoms -/
 
@@ -323,14 +307,6 @@ theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤
     interval_cases j <;> rfl
 
 /-! ## The nodes in the frame -/
-
-/-- **The node entering level `r`, read off a frame**: the cells loaded through the parameter at
-level `0`, else the first three cells the `KECCAK` of the level before wrote. -/
-def shakeNodeIn (k r : ℕ) (σ : Val) : Digest320 :=
-  nodeOfCells (σ (.n (shNode k r 0))) (σ (.n (shNode k r 1))) (σ (.n (shNode k r 2)))
-
-/-- **The node above level `r`, read off a frame**: the first three cells its `KECCAK` wrote. -/
-def shakeNodeAbove (k r : ℕ) (σ : Val) : Digest320 := shakeNodeIn k (r + 1) σ
 
 /-- **The frame's nodes are the path's**: on a node `d` read through the parameter, the node
 entering level `r` is `d` climbed `r` levels along the frame's siblings. -/

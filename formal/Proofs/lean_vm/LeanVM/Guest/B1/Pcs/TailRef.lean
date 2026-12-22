@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Pcs.HashChain
 public import LeanVM.Guest.Ref.Link
+import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -38,6 +41,15 @@ open LeanVM.Protocol.Verifier (gen)
 @[expose] public section
 
 variable {rd : Reader}
+
+/-- `PCS_TAILS`: the tails' specializations, `sel = j + 9 odd` with `j < 9`. -/
+abbrev pcsTails : ℕ := guest_const% PCS_TAILS
+
+/-- The cell of the message's end within the last block, at the tail `sel`. -/
+abbrev tailJ (sel : ℕ) : ℕ := sel % 9
+
+/-- Whether the tail `sel` absorbs a whole block before the last. -/
+abbrev tailOdd (sel : ℕ) : Bool := decide (9 ≤ sel)
 
 /-! ## The words a tail absorbs -/
 

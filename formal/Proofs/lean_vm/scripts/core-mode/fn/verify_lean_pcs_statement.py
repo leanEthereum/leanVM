@@ -56,6 +56,10 @@ def count_modules(g):
         ds = [st for st in g.fns[g.by[vscount.L(f)]]['body'] if st[0] == 'dispatch']
         o.append('/-- The arms of `%s`\'s dispatch %d, by %s. -/\ndef %s : List FnId := %s\n'
                  % (f, k, what, name, vscount.lst(g.fid(n) for n in ds[k][2])))
+    fold = [st for st in g.fns[g.by[vscount.L('pcs_level__L1_L6')]]['body'] if st[0] == 'dispatch'][0][2]
+    loops = [next(st[2] for st in g.fns[g.by[a]]['body'] if st[0] == 'callIf') for a in fold]
+    o.append('/-- The loops of `pcsFoldArms`, a fold round an iteration, in their order. -/\n'
+             'def pcsFoldLoops : List FnId := %s\n' % vscount.lst(g.fid(n) for n in loops))
     return [('PcsCountData', _HDR + '\n'.join(o) + '\nend\nend LeanVM.Guest.Count\n')]
 
 
@@ -85,4 +89,5 @@ open LeanVM.Guest.Core
 OWN = [
     'LeanVM/Guest/Budget/PcsShape.lean',
     'LeanVM/Guest/Budget/PcsCount.lean',
+    'LeanVM/Guest/Budget/PcsLeafWords.lean',
 ]
