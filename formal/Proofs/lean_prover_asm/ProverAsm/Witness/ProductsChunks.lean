@@ -149,10 +149,10 @@ theorem usize_w {d : DataMem} {a : BitVec 64} {n : Nat} {rest : List UInt8} (h :
 theorem inv_of {y : ChunksView} (hsub : ∀ e ∈ wordEnts y, e ∈ entsC)
     (hw : ∀ x ∈ y.words, x.2 < 2 ^ 64 ∧ x.1.toNat + 8 ≤ 2 ^ 64 ∧ ∀ i < 8, ¬ y.Dst (x.1 + BitVec.ofNat 64 i))
     (hdst : (y.dst, 24 * y.len, z (24 * y.len)) ∈ entsC) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
-    (hpos : 0 < y.width) : y.Inv dmC :=
+    (hpos : 0 < y.width) (hw0 : NoWrap y.w0 16) (hv : NoWrap y.v 24) : y.Inv dmC :=
   ⟨fun x hx ↦ ⟨ProverAsm.Bus.X64.wordAt_of_usizeAt
       (usizeAt_of (hold (hsub _ (List.mem_map.mpr ⟨x, hx, rfl⟩))) (hw x hx).1), (hw x hx).2⟩,
-    mapped_of (hold hdst) _ (by simp), hnw, hpos⟩
+    mapped_of (hold hdst) _ (by simp), hnw, hpos, hw0, hv⟩
 
 /-- **The constants in place**: `BusEntry`'s, apart from the jobs' regions. -/
 theorem rodataIn : RodataIn dmC := by
@@ -211,14 +211,15 @@ theorem envF {d : DataMem} (hI : ∀ e ∈ inF, HoldsAt d e.1 e.2.2) :
 `FoldScalarJobSpec` (`R = 1`, one full row, `e` the window's environment), on one task. -/
 theorem foldScalar_inv :
     fsY.chain = [(fsY.w0, aF.toNat), (aF, bF.toNat), (bF, pF.toNat), (off bF 8, cF.toNat), (cF, 1),
-      (pF, eF.toNat)] ∧ fsY.width = 4 * 1 ∧ fsY.len = 4 * 1 ∧ fsY.dst.toNat % 8 = 0 ∧
+      (pF, eF.toNat)] ∧ NoWrap bF 16 ∧ fsY.width = 4 * 1 ∧ fsY.len = 4 * 1 ∧ fsY.dst.toNat % 8 = 0 ∧
     Sorted identityF ∧ 2 * 1 ≤ valuesF.size / 4 ∧ 24 * valuesF.size < 2 ^ 63 ∧ fsY.tasks = 1 ∧
     (fsY.Inv dmC ∧ RodataIn dmC ∧
       Reads (inputsOf inF) (fun d ↦ FoldWindowEnvAt (inputsOf inF) d eF identityF valuesF rF) dmC ∧
       ∀ p, inputsOf inF p ∨ RodataBytes p → ¬ fsY.Dst p) := by
-  refine ⟨rfl, rfl, rfl, by decide, ⟨by simp [identityF], by simp [identityF]⟩, by decide, by decide,
+  refine ⟨rfl, by unfold NoWrap; decide, rfl, rfl, by decide, ⟨by simp [identityF], by simp [identityF]⟩, by decide, by decide,
     by decide, ⟨inv_of (by decide +kernel) (by unfold ChunksView.Dst InRange; decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide), rodataIn,
+      (by decide +kernel) (by decide +kernel) (by decide) (by unfold NoWrap; decide)
+      (by unfold NoWrap; decide), rodataIn,
       fun d hd ↦ envF fun e he ↦ hold_of inF_sub hd he, dst_apart (regionsApart_of _ _ (by decide +kernel))⟩⟩
 
 /-! ## `next_level`'s invariant -/
@@ -229,13 +230,14 @@ theorem inN_sub : ∀ e ∈ inN, e ∈ entsC := by decide +kernel
 on one task. -/
 theorem nextLevel_inv :
     nlY.chain = [(nlY.w0, aN.toNat), (aN, hN.toNat), (hN, cpN.toNat), (off hN 8, curN.length)] ∧
-    nlY.width = 512 ∧ nlY.dst.toNat % 8 = 0 ∧ 4 * nlY.len ≤ curN.length ∧ 24 * curN.length < 2 ^ 63 ∧
+    NoWrap hN 16 ∧ nlY.width = 512 ∧ nlY.dst.toNat % 8 = 0 ∧ 4 * nlY.len ≤ curN.length ∧ 24 * curN.length < 2 ^ 63 ∧
     nlY.tasks = 1 ∧
     (nlY.Inv dmC ∧ RodataIn dmC ∧ Reads (inputsOf inN) (fun d ↦ EsAt d cpN curN) dmC ∧
       ∀ p, inputsOf inN p ∨ RodataBytes p → ¬ nlY.Dst p) := by
-  refine ⟨rfl, rfl, by decide, by decide, by decide, by decide,
+  refine ⟨rfl, by unfold NoWrap; decide, rfl, by decide, by decide, by decide, by decide,
     ⟨inv_of (by decide +kernel) (by unfold ChunksView.Dst InRange; decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide), rodataIn,
+      (by decide +kernel) (by decide +kernel) (by decide) (by unfold NoWrap; decide)
+      (by unfold NoWrap; decide), rodataIn,
       fun d hd ↦ ⟨by unfold NoWrap; decide, hold_of inN_sub hd (e := (cpN, 96, es curN)) (by decide)⟩,
       dst_apart (regionsApart_of _ _ (by decide +kernel))⟩⟩
 
