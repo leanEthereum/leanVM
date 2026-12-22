@@ -140,12 +140,23 @@ def TaskPost (S : Nat) (outs : List (BitVec 64 × Nat)) (Q : DataMem → Prop) (
 /-- The `[F192; 4]` at `a` is `v`. -/
 def MsgAt (d : DataMem) (a : BitVec 64) (v : Msg) : Prop := EsAt d a (List.ofFn v)
 
-/-- A `Vec<Range<usize>>` at `a` holding `rs`. -/
-def RangesVecAt (d : DataMem) (a : BitVec 64) (rs : List (Nat × Nat)) : Prop :=
-  ∃ p, VecAt d a p rs.length ∧ RangesAt d p rs
+/-- The `n` bytes from `a` are among the bytes `inp` a closure reads (`TaskPre`'s `inputs`): a
+closure's environment names each object its code reads, so that the objects lie apart from the stack
+and the outputs. -/
+def Within (inp : BitVec 64 → Prop) (a : BitVec 64) (n : Nat) : Prop := ∀ i < n, inp (off a i)
 
-/-- A `Vec<F192>` at `a` holding `v`. -/
-def EVecAt (d : DataMem) (a : BitVec 64) (v : Array E) : Prop := ∃ p, VecEAt d a p v.toList
+/-- A `Vec<Range<usize>>` at `a` holding `rs`, its header and buffer within `inp`. -/
+def RangesVecAt (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (rs : List (Nat × Nat)) : Prop :=
+  ∃ p, VecAt d a p rs.length ∧ RangesAt d p rs ∧ Within inp a 24 ∧ Within inp p (16 * rs.length)
+
+/-- A `Vec<F192>` at `a` holding `v`, its header and buffer within `inp`. -/
+def EVecAt (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (v : Array E) : Prop :=
+  ∃ p, VecEAt d a p v.toList ∧ Within inp a 24 ∧ Within inp p (24 * v.size)
+
+/-- The `SplitEq` at `a` is `eq`, its header and `lo`'s and `hi`'s buffers within `inp`. -/
+def SplitEqIn (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
+  SplitEqAt d a eq ∧ Within inp a 80 ∧ ∃ lp hp, VecEAt d a lp eq.lo.toList ∧
+    VecEAt d (off a 24) hp eq.hi.toList ∧ Within inp lp (24 * eq.lo.size) ∧ Within inp hp (24 * eq.hi.size)
 
 /-- The word at `a` points to `b`. -/
 def PtrAt (d : DataMem) (a b : BitVec 64) : Prop := UsizeAt d a b.toNat
@@ -159,10 +170,12 @@ structure GroupEnc (R : LaneReps) where
 
 /-- The `SplitEq` at `a` is `eq`, with its `lo8` (the word `48`): `lo` eight entries at a time, as
 `F192x8`s whose bytes mean their lanes through `R`; the header's 80 bytes and `lo8`'s buffer not
-wrapping, the buffer 32-aligned (`F192x8`'s alignment, which the readers' `vmovdqa` needs). -/
-def SplitEq8At (R : LaneReps) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
-  SplitEqAt d a eq ∧ NoWrap a 80 ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
-    NoWrap p (192 * (eq.lo.size / 8)) ∧ p.toNat % 32 = 0 ∧ ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
+wrapping, the buffer 32-aligned (`F192x8`'s alignment, which the readers' `vmovdqa` needs); the
+header and the buffers within `inp` (`SplitEqIn`). -/
+def SplitEq8At (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
+  SplitEqIn inp d a eq ∧ NoWrap a 80 ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
+    NoWrap p (192 * (eq.lo.size / 8)) ∧ p.toNat % 32 = 0 ∧ Within inp p (192 * (eq.lo.size / 8)) ∧
+    ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
 
 /-! ## `round_message_scalar`'s window -/
 
@@ -176,13 +189,14 @@ def rmsWindow (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) 
 
 /-- The window's environment at `env`, five words: the window width `R`, the full pairs, the
 identity's runs, the `SplitEq`, and the summand's environment, whose word holds the rows' `Vec`; each
-object the code reads not wrapping (the env block, the words, the headers). -/
-def RmsEnvAt (d : DataMem) (env : BitVec 64) (R fullPairs : Nat) (identity : List (Nat × Nat))
-    (eq : SplitEq) (values : Array E) : Prop :=
+object the code reads not wrapping (the env block, the words, the headers) and within `inp`. -/
+def RmsEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (R fullPairs : Nat)
+    (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E) : Prop :=
   ∃ a b c e w v : BitVec 64, PtrAt d env a ∧ PtrAt d (off env 8) b ∧ PtrAt d (off env 16) c ∧
     PtrAt d (off env 24) e ∧ PtrAt d (off env 32) w ∧ UsizeAt d a R ∧ UsizeAt d b fullPairs ∧
-    RangesVecAt d c identity ∧ SplitEqAt d e eq ∧ PtrAt d w v ∧ EVecAt d v values ∧ NoWrap env 40 ∧
-    NoWrap a 8 ∧ NoWrap b 8 ∧ NoWrap c 24 ∧ NoWrap e 80 ∧ NoWrap w 8 ∧ NoWrap v 24
+    RangesVecAt inp d c identity ∧ SplitEqIn inp d e eq ∧ PtrAt d w v ∧ EVecAt inp d v values ∧
+    NoWrap env 40 ∧ NoWrap a 8 ∧ NoWrap b 8 ∧ NoWrap c 24 ∧ NoWrap e 80 ∧ NoWrap w 8 ∧ NoWrap v 24 ∧
+    Within inp env 40 ∧ Within inp a 8 ∧ Within inp b 8 ∧ Within inp w 8
 
 /-- The window's entry state: the window `index` in RDX, its first pair at most the full pairs; the
 identity's runs sorted (`runs` finds the first by `partition_point`); `eq`'s low bits below `64`
@@ -191,7 +205,7 @@ within the rows (`SplitEq::sum`'s block end `((p >> loBits) + 1) << loBits` is a
 wraps to a loop without end at a pair of `2 ^ 63`). -/
 def RmsPre [Kraken.Labels] (S : Nat) (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq)
     (values : Array E) (index : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  TaskPre S inputs (fun d ↦ RmsEnvAt d (reg m .rsi) R fullPairs identity eq values)
+  TaskPre S inputs (fun d ↦ RmsEnvAt inputs d (reg m .rsi) R fullPairs identity eq values)
       [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = index ∧ 0 < R ∧ R ≤ 2 ^ 10 ∧ index * R ≤ fullPairs ∧ 24 * values.size < 2 ^ 63 ∧
     Sorted identity ∧ eq.loBits < 64 ∧ 8 * fullPairs ≤ values.size
@@ -207,16 +221,18 @@ def RmsSpec [Host] (S : Nat) : Prop :=
 
 /-- The task's environment at `env`, eight words: the pairs, the folded rows, the identity's runs,
 the rows' `Vec`, the challenge, the identity pairs' runs, the `SplitEq`, the output's address; each
-object the code reads not wrapping (the env block, the words, the headers, the challenge). -/
-def FamsEnvAt (d : DataMem) (env : BitVec 64) (pairs rows : Nat) (identity : List (Nat × Nat))
-    (values : Array E) (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) :
-    Prop :=
+object the code reads not wrapping (the env block, the words, the headers, the challenge) and within
+`inp`. -/
+def FamsEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (pairs rows : Nat)
+    (identity : List (Nat × Nat)) (values : Array E) (r : E) (identityPairs : List (Nat × Nat))
+    (eq : SplitEq) (dst : BitVec 64) : Prop :=
   ∃ a b c v x ip e o : BitVec 64, PtrAt d env a ∧ PtrAt d (off env 8) b ∧ PtrAt d (off env 16) c ∧
     PtrAt d (off env 24) v ∧ PtrAt d (off env 32) x ∧ PtrAt d (off env 40) ip ∧ PtrAt d (off env 48) e ∧
-    PtrAt d (off env 56) o ∧ UsizeAt d a pairs ∧ UsizeAt d b rows ∧ RangesVecAt d c identity ∧
-    EVecAt d v values ∧ BytesAt d x r.toBytes ∧ RangesVecAt d ip identityPairs ∧ SplitEqAt d e eq ∧
-    PtrAt d o dst ∧ NoWrap env 64 ∧ NoWrap a 8 ∧ NoWrap b 8 ∧ NoWrap c 24 ∧ NoWrap v 24 ∧ NoWrap x 24 ∧
-    NoWrap ip 24 ∧ NoWrap e 80 ∧ NoWrap o 8
+    PtrAt d (off env 56) o ∧ UsizeAt d a pairs ∧ UsizeAt d b rows ∧ RangesVecAt inp d c identity ∧
+    EVecAt inp d v values ∧ BytesAt d x r.toBytes ∧ RangesVecAt inp d ip identityPairs ∧
+    SplitEqIn inp d e eq ∧ PtrAt d o dst ∧ NoWrap env 64 ∧ NoWrap a 8 ∧ NoWrap b 8 ∧ NoWrap c 24 ∧
+    NoWrap v 24 ∧ NoWrap x 24 ∧ NoWrap ip 24 ∧ NoWrap e 80 ∧ NoWrap o 8 ∧ Within inp env 64 ∧
+    Within inp a 8 ∧ Within inp b 8 ∧ Within inp x 24 ∧ Within inp o 8
 
 /-- The rows task `index` publishes: `3072 · index` bytes into the output. -/
 def famsOut (dst : BitVec 64) (r : E) (eq : SplitEq) (values : Array E) (rows pairs : Nat)
@@ -231,7 +247,7 @@ most the scalars (`SplitEq::sum`'s 64-bit block end wraps at a pair of `2 ^ 63`)
 def FamsPre [Kraken.Labels] (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  TaskPre S inputs (fun d ↦ FamsEnvAt d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
+  TaskPre S inputs (fun d ↦ FamsEnvAt inputs d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
       [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m ∧
     (reg m .rdx).toNat = index ∧ 16 * index < pairs ∧ 24 * values.size < 2 ^ 63 ∧ Sorted identity ∧
     Sorted identityPairs ∧ dst.toNat % 8 = 0 ∧ eq.loBits < 64 ∧ pairs ≤ values.size
@@ -249,14 +265,15 @@ def FamsSpec [Host] (S : Nat) : Prop :=
 
 /-- The task's environment at `env`: the word of the groups' count, the `SplitEq`'s address, the
 identity's runs and the rows as slices (an address and a length each); the env block and the count's
-word not wrapping. -/
-def VMessageEnvAt (R : LaneReps) (d : DataMem) (env : BitVec 64) (values : Array E)
-    (ones : List (Nat × Nat)) (eq : SplitEq) : Prop :=
+word not wrapping; each object the code reads within `inp`. -/
+def VMessageEnvAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
+    (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) : Prop :=
   ∃ g e op vp : BitVec 64, PtrAt d env g ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) op ∧
     NoWrap env 48 ∧ NoWrap g 8 ∧
     UsizeAt d (off env 24) ones.length ∧ PtrAt d (off env 32) vp ∧ UsizeAt d (off env 40) values.size ∧
-    UsizeAt d g ((values.size + 63) / 64) ∧ SplitEq8At R d e eq ∧ RangesAt d op ones ∧
-    EsAt d vp values.toList
+    UsizeAt d g ((values.size + 63) / 64) ∧ SplitEq8At R inp d e eq ∧ RangesAt d op ones ∧
+    EsAt d vp values.toList ∧ Within inp env 48 ∧ Within inp g 8 ∧ Within inp op (16 * ones.length) ∧
+    Within inp vp (24 * values.size)
 
 /-- The `SplitEq` fits the groups: the code shifts a group by `loBits - 3` modulo `64` (`shrx`,
 `bzhi`), the model by `loBits - 3`, and every block a task flushes is below `hi`'s size
@@ -268,7 +285,7 @@ def EqFits (eq : SplitEq) (groups : Nat) : Prop :=
 identity's runs sorted (the code finds a group's run by binary search, `partition_point`). -/
 def VMessagePre [Kraken.Labels] (R : LaneReps) (S : Nat) (values : Array E) (ones : List (Nat × Nat))
     (eq : SplitEq) (task : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  TaskPre S inputs (fun d ↦ VMessageEnvAt R d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
+  TaskPre S inputs (fun d ↦ VMessageEnvAt R inputs d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = task ∧ task * Vertical.TASK < (values.size + 63) / 64 ∧
     24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones
 
@@ -282,13 +299,17 @@ def VMessageSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
 /-! ## `vertical::fold`'s task -/
 
 /-- The `vertical::Input` at `a` (40 bytes) is `x`: its `Data`'s tag (`0` rows, `1` groups) at `0`
-and its slice at `8`, the identity's runs as a slice at `24`. -/
-def InputAt (R : LaneReps) (d : DataMem) (a : BitVec 64) (x : Vertical.Input) : Prop :=
+and its slice at `8`, the identity's runs as a slice at `24`; the slices within `inp`. -/
+def InputAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (x : Vertical.Input) :
+    Prop :=
   (match x.data with
-    | .rows v => WordAt d a 4 0 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) v.size ∧ EsAt d p v.toList
+    | .rows v => WordAt d a 4 0 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) v.size ∧
+      EsAt d p v.toList ∧ Within inp p (24 * v.size)
     | .groups gs => WordAt d a 4 1 ∧ ∃ p, PtrAt d (off a 8) p ∧ UsizeAt d (off a 16) gs.size ∧
-      NoWrap p (1536 * gs.size) ∧ ∀ i (h : i < gs.size), GroupAt R d (off p (1536 * i)) gs[i]) ∧
-    ∃ p, PtrAt d (off a 24) p ∧ UsizeAt d (off a 32) x.ones.length ∧ RangesAt d p x.ones
+      NoWrap p (1536 * gs.size) ∧ Within inp p (1536 * gs.size) ∧
+      ∀ i (h : i < gs.size), GroupAt R d (off p (1536 * i)) gs[i]) ∧
+    ∃ p, PtrAt d (off a 24) p ∧ UsizeAt d (off a 32) x.ones.length ∧ RangesAt d p x.ones ∧
+      Within inp p (16 * x.ones.length)
 
 /-- What a fold's input must satisfy for the code to read it as the model: its runs sorted (the code's
 `covered` is `partition_point`, a binary search), and every group of `.groups` that the runs do not
@@ -300,21 +321,23 @@ def VInputOk (x : Vertical.Input) : Prop :=
 /-- The task's environment at `env`, seven words: the task list's `Vec` (`(tree, first group)`s,
 `vfoldTasks`), the `SplitEq`, the three trees' output counts, their identity's runs coarsened once
 (three `Vec`s), the three inputs, the challenge as an `F192x8`, the three outputs' addresses; each object the code
-reads not wrapping (the env block, the headers, the arrays of words); the challenge 32-aligned
-(`vmovaps`). -/
-def VFoldEnvAt (R : LaneReps) (d : DataMem) (env : BitVec 64) (inputs : Fin 3 → Vertical.Input) (r : E)
-    (eq : SplitEq) (dst : Fin 3 → BitVec 64) : Prop :=
+reads not wrapping (the env block, the headers, the arrays of words) and within `inp`; the challenge
+32-aligned (`vmovaps`). -/
+def VFoldEnvAt (R : LaneReps) (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
+    (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq) (dst : Fin 3 → BitVec 64) : Prop :=
   let tasks := vfoldTasks (vNOut inputs)
   ∃ tv e n o i x q tp : BitVec 64, PtrAt d env tv ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) n ∧
     PtrAt d (off env 24) o ∧ PtrAt d (off env 32) i ∧ PtrAt d (off env 40) x ∧ PtrAt d (off env 48) q ∧
     VecAt d tv tp tasks.length ∧ NoWrap env 56 ∧ NoWrap tv 24 ∧ NoWrap tp (16 * tasks.length) ∧
     NoWrap n 24 ∧ NoWrap o 72 ∧ NoWrap i 120 ∧ NoWrap x 192 ∧ NoWrap q 24 ∧ x.toNat % 32 = 0 ∧
+    Within inp env 56 ∧ Within inp tv 24 ∧ Within inp tp (16 * tasks.length) ∧ Within inp n 24 ∧
+    Within inp o 72 ∧ Within inp i 120 ∧ Within inp x 192 ∧ Within inp q 24 ∧
     (∀ k (h : k < tasks.length), UsizeAt d (off tp (16 * k)) tasks[k].1 ∧
       UsizeAt d (off tp (16 * k + 8)) tasks[k].2) ∧
-    SplitEq8At R d e eq ∧ X8At R d x (fun _ ↦ r) ∧
+    SplitEq8At R inp d e eq ∧ X8At R d x (fun _ ↦ r) ∧
     ∀ t : Fin 3, UsizeAt d (off n (8 * t.val)) (Vertical.nOutOf inputs t) ∧
-      RangesVecAt d (off o (24 * t.val)) (coarsen (inputs t).ones 1) ∧
-      InputAt R d (off i (40 * t.val)) (inputs t) ∧ PtrAt d (off q (8 * t.val)) (dst t)
+      RangesVecAt inp d (off o (24 * t.val)) (coarsen (inputs t).ones 1) ∧
+      InputAt R inp d (off i (40 * t.val)) (inputs t) ∧ PtrAt d (off q (8 * t.val)) (dst t)
 
 /-- The groups task `i` folds: its tree `t`'s output groups from `first`, those the identity's runs
 do not cover. -/
@@ -334,7 +357,7 @@ def vfoldOut (dst : Fin 3 → BitVec 64) (j : Fin 3 × Nat) : BitVec 64 × Nat :
 def VFoldPre [Kraken.Labels] (R : LaneReps) (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
     (eq : SplitEq) (dst : Fin 3 → BitVec 64) (i : Nat) (inp : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
-  TaskPre S inp (fun d ↦ VFoldEnvAt R d (reg m .rsi) inputs r eq dst)
+  TaskPre S inp (fun d ↦ VFoldEnvAt R inp d (reg m .rsi) inputs r eq dst)
       ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst)) m ∧
     (reg m .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧ ∀ t, (dst t).toNat % 32 = 0 ∧
       EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t)
@@ -352,19 +375,20 @@ def VFoldSpec [Host] (R : LaneReps) (enc : GroupEnc R) (S : Nat) : Prop :=
 
 /-- The window's environment at `env`: the identity's runs, and the row fold's environment, two
 words: the rows' `Vec`, the challenge; each object the code reads not wrapping (the env block, the
-fold's environment, the headers, the challenge). -/
-def FoldWindowEnvAt (d : DataMem) (env : BitVec 64) (identity : List (Nat × Nat)) (values : Array E)
-    (r : E) : Prop :=
+fold's environment, the headers, the challenge) and within `inp`. -/
+def FoldWindowEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (identity : List (Nat × Nat))
+    (values : Array E) (r : E) : Prop :=
   ∃ c f v x : BitVec 64, PtrAt d env c ∧ PtrAt d (off env 8) f ∧ PtrAt d f v ∧ PtrAt d (off f 8) x ∧
-    RangesVecAt d c identity ∧ EVecAt d v values ∧ BytesAt d x r.toBytes ∧ NoWrap env 16 ∧ NoWrap c 24 ∧
-    NoWrap f 16 ∧ NoWrap v 24 ∧ NoWrap x 24
+    RangesVecAt inp d c identity ∧ EVecAt inp d v values ∧ BytesAt d x r.toBytes ∧ NoWrap env 16 ∧
+    NoWrap c 24 ∧ NoWrap f 16 ∧ NoWrap v 24 ∧ NoWrap x 24 ∧ Within inp env 16 ∧ Within inp f 16 ∧
+    Within inp x 24
 
 /-- The window's entry state: the first row `base` in RSI, the output's `4·n` slots at RDX, RCX; the
 identity's runs sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed
 blocks as `rest & 56`). -/
 def FoldWindowPre [Kraken.Labels] (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (base n : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  TaskPre S inputs (fun d ↦ FoldWindowEnvAt d (reg m .rdi) identity values r)
+  TaskPre S inputs (fun d ↦ FoldWindowEnvAt inputs d (reg m .rdi) identity values r)
       [(reg m .rdx, 24 * (4 * n))] m ∧
     (reg m .rsi).toNat = base ∧ (reg m .rcx).toNat = 4 * n ∧ 2 * (base + n) ≤ values.size / 4 ∧
     24 * values.size < 2 ^ 63 ∧ Sorted identity ∧ (reg m .rdx).toNat % 8 = 0
@@ -480,7 +504,7 @@ def RmsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
     Sorted identity → eq.loBits < 64 → 8 * fullPairs ≤ values.size → 0 < R →
     R ≤ 2 ^ 10 → 24 * values.size < 2 ^ 63 →
     SlotJobSpec rt S dtp cell 1 y vt ((fullPairs + R - 1) / R)
-      (fun d ↦ RmsEnvAt d y.env R fullPairs identity eq values) inputs
+      (fun d ↦ RmsEnvAt inputs d y.env R fullPairs identity eq values) inputs
       (fun i ↦ List.ofFn (rmsWindow R fullPairs identity eq values i)) (fun _ d ↦ d) (fun _ ↦ False)
 
 /-- The output rows of `fold_and_message_scalar`'s tasks, `128` scalars a task from `dst`. -/
@@ -495,7 +519,7 @@ def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
     NoWrap dst (24 * (4 * rows)) →
     let task := LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
     SlotJobSpec rt S dtp cell 2 y vt ((pairs + 15) / 16)
-      (fun d ↦ FamsEnvAt d y.env pairs rows identity values r identityPairs eq dst) inputs
+      (fun d ↦ FamsEnvAt inputs d y.env pairs rows identity values r identityPairs eq dst) inputs
       (fun i ↦ List.ofFn (task i).2)
       (fun i d ↦ putBytes d (off dst (3072 * i)) ((task i).1.toList.flatMap E.toBytes)) (famsRows dst rows)
 
@@ -505,7 +529,7 @@ def VMessageJobSpec [Host] (R : LaneReps) (rt : Runtime) (S dtp : Nat) (cell : B
   ∀ (y : SlotView) vt values ones eq inputs, y.stride = 128 → y.k = 4 → 24 * values.size < 2 ^ 63 →
     EqFits eq ((values.size + 63) / 64) → Sorted ones →
     SlotJobSpec rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
-      (fun d ↦ VMessageEnvAt R d y.env values ones eq) inputs
+      (fun d ↦ VMessageEnvAt R inputs d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ d ↦ d) (fun _ ↦ False)
 
 /-- The output groups of every tree. -/
@@ -520,7 +544,7 @@ def VFoldJobSpec [Host] (R : LaneReps) (enc : GroupEnc R) (rt : Runtime) (S dtp 
     (∀ t : Fin 3, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t)) → (∀ t, (dst t).toNat % 32 = 0) →
     (∀ t, EqFits eq (Vertical.nOutOf inputs t)) → (∀ t, VInputOk (inputs t)) →
     SlotJobSpec rt S dtp cell 0 y vt (vfoldTasks (vNOut inputs)).length
-      (fun d ↦ VFoldEnvAt R d y.env inputs r eq dst) inp
+      (fun d ↦ VFoldEnvAt R inp d y.env inputs r eq dst) inp
       (fun i ↦ (List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t))
       (fun i d ↦ (vfoldGroups inputs i).foldl (fun d j ↦
         putBytes d (vfoldOut dst j).1 (enc.enc (Vertical.foldGroup inputs (Vertical.splat r) j.1 j.2))) d)
@@ -589,7 +613,7 @@ def FoldScalarJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : P
     y.chain = [(y.w0, a.toNat), (a, b.toNat), (off a 8, c.toNat), (c, R), (b, e.toNat)] →
     y.width = 4 * R → y.len = 4 * fullRows → y.dst.toNat % 8 = 0 → Sorted identity → 0 < R →
     2 * fullRows ≤ values.size / 4 → 24 * values.size < 2 ^ 63 →
-    ChunksJobSpec rt S dtp cell 4 y vt (fun d ↦ FoldWindowEnvAt d e identity values r) inputs
+    ChunksJobSpec rt S dtp cell 4 y vt (fun d ↦ FoldWindowEnvAt inputs d e identity values r) inputs
       fun t ↦ (LayerState.foldedRows values r identity (t * R) (min R (fullRows - t * R))).toList
 
 /-- **`next_level`'s job** (trampoline `5`): chunks of `512` products, the level `cur` at `cp`,
