@@ -7,10 +7,11 @@ public import NativeRustcX64.Hasher.Bytes
 # An edge between `first_nonce`'s cuts after the prologue
 
 Every cut after the prologue has the same regions (`rsM`), ranges written (`dirtyM`) and bounds
-(`boundsM`), and every edge writes the frame alone (`limF`). `mainEdge` is `At2.next` for such an
-edge: no region is new, the written ranges carry over, the bounds hold by `Base`; what is left is
-the target's facts and aliases. `stackFrame_step`: memory stays the entry's outside the stack, the
-frame inside it (`alignedBase_bounds`).
+(`boundsM`), and every edge writes the frame alone (`limF`). `mainEdge` is `At2.next` for an edge
+into such a cut from one with the same regions and fewer ranges written (the prologue's end has
+written only the pushes): no region is new, the written ranges carry over, the bounds hold by
+`Base`; what is left is the target's facts and aliases. `stackFrame_step`: memory stays the entry's
+outside the stack, the frame inside it (`alignedBase_bounds`).
 -/
 
 namespace ProverAsm.Keccak.X64.FirstNonce
@@ -133,7 +134,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {A B : Cut2} {g : Nat → BitVec 64
 of the main layout. -/
 theorem mainEdge (hA : At2 k m0 24 Out0 H0 A P g st)
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
-    (hok : edgeOk2 σ A B 8 S limF = true) (hAr : A.rs = rsM) (hAd : A.dirty = dirtyM)
+    (hok : edgeOk2 σ A B 8 S limF = true) (hAr : A.rs = rsM) (hAd : ∀ q ∈ A.dirty, q ∈ dirtyM)
     (hBr : B.rs = rsM) (hBd : B.dirty = dirtyM) (hBb : B.bounds = boundsM) (hσ : KeepsRegions σ)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -162,13 +163,14 @@ theorem mainEdge (hA : At2 k m0 24 Out0 H0 A P g st)
     simp only [boundsM, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl <;> exact and31_lt (hb _ (by simp))
   · rcases h with h | h
-    · rw [hAd, show dirtyM ++ limF = dirtyM ++ [(7, 0, 2624)] from rfl] at h
-      left
+    · left
       rw [hBd]
       obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
       refine ⟨q, ?_, b, sz, by rw [hreg]; exact hb, h1, h2⟩
-      simp only [dirtyM, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
-      rcases hq with (h | h) | h <;> simp [h]
+      rcases List.mem_append.mp hq with hq | hq
+      · exact hAd q hq
+      · simp only [limF, List.mem_singleton] at hq
+        simp [hq, dirtyM]
     · exact h.elim
 
 end

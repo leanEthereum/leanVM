@@ -136,7 +136,7 @@ theorem lanes_step {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackO
     .done _ ⟨gOf (sigmaOf S L P) (A.envAt k g st.data), ?_, ?_⟩, trivial⟩
   · have hbase := base_step_same hAr hst hB hA.wf hm (writes_of_edge hok) (lt100_ne_first_sigmaOf S L P)
       (sigmaOf_lookup S L P (by decide))
-    refine mainEdge hA hm hpc hok hAr hAd hBr hBd hBb (keeps_sigmaOf S L P)
+    refine mainEdge hA hm hpc hok hAr (fun q hq => hAd ▸ hq) hBr hBd hBb (keeps_sigmaOf S L P)
       (fun q hq => by rw [hBa] at hq; cases hq) ⟨hbase, fun _ _ l hl => ?_, fun h => by omega⟩ hB.al
     obtain ⟨hl1, hl2⟩ := lanes_of_nfOk hnf hl (hrel l hl)
     have hst' := stOf_eq (m0 := m0) (firstG_sigmaOf S L P (E := A.envAt k g st.data)) l
