@@ -1,0 +1,133 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Path
+
+/-!
+# `dying_next`: loads, a leaf's words, conditions
+
+- `load_bytes`, `load_usize`, `load_word`: what a load from a region reads.
+- `usize_wrote`, `usize_kept`: a `usize` a leaf wrote, or one it left as the cut had it.
+- `cmp_eq`, `cmp_ult`, `and_self`, `zext16`: the conditions' operations on values.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Bus.X64.LayoutOf.DyingNext
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Bus.X64.LayoutTables
+
+/-! ## Loads -/
+
+/-- **A load of bytes** that are `x`'s: its low `n` bytes. -/
+theorem load_bytes [Kraken.Labels] {env : Env} {r off n : Nat} {x : BitVec 64}
+    (h : ∀ i < n, env.mem0.get? (env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i) =
+      some (byteOf x i)) :
+    env.load r off n = BitVec.ofNat 64 (x.toNat % 2 ^ (8 * n)) := by
+  have hbs : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) ((List.range n).map (byteOf x)) := by
+    intro i hi
+    simp only [List.length_map, List.length_range] at hi
+    rw [h i hi, List.getElem_map, List.getElem_range]
+  rw [Env.load_of_bytesAt (by simp) hbs]
+  have := ofBytes_byteOf x 0 n
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
+  rw [this, BitVec.ofInt_natCast]
+
+/-- **A load of a `usize`.** -/
+theorem load_usize [Kraken.Labels] {env : Env} {r off v : Nat}
+    (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 off) v) :
+    env.load r off 8 = BitVec.ofNat 64 v := by
+  rw [load_bytes (bytes_of_usizeAt h), BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide),
+    Nat.mod_eq_of_lt h.1]
+
+/-- **A load of a word** of `n` bytes. -/
+theorem load_word [Kraken.Labels] {env : Env} {r off n v : Nat} (hn : n ≤ 8)
+    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) (hv : v < 2 ^ (8 * n)) :
+    env.load r off n = BitVec.ofNat 64 v := by
+  have hv64 : v < 2 ^ 64 := Nat.lt_of_lt_of_le hv (Nat.pow_le_pow_right (by decide) (by omega))
+  rw [load_bytes (x := BitVec.ofNat 64 v) fun i hi => by
+    rw [WordAt.byte h hi, byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv64, Nat.pow_mul]]
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv64, Nat.mod_eq_of_lt hv]
+
+/-- A region's base is its ghost. -/
+theorem base_of [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
+    (h : env.regions[r]? = some (b, n)) : env.base r = b := Env.base_eq h
+
+/-! ## A leaf's words -/
+
+/-- **A `usize` a leaf wrote** at `off` of region `r`. -/
+theorem usize_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+    {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
+    (hoff : o + 8 ≤ n) (hw : ∀ t < 8, findWrite r (o + t) Sy.mem = some (v, t)) :
+    UsizeAt m.dmem (off b o) (v.eval env).toNat :=
+  usizeAt_of_bytes fun t ht => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (o + t) (by omega)]
+    unfold memByte
+    rw [hw t ht]
+
+/-- **Bytes a leaf left**: as the cut's memory had them. -/
+theorem kept_bytes [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+    {r : Nat} {b : BitVec 64} {n o w : Nat} (hb : env.regions[r]? = some (b, n))
+    (hoff : o + w ≤ n) (hw : ∀ t < w, findWrite r (o + t) Sy.mem = none) :
+    ∀ t < w, m.dmem.get? (off b o + BitVec.ofNat 64 t) =
+      env.mem0.get? (off b o + BitVec.ofNat 64 t) := fun t ht => by
+  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (o + t) (by omega)]
+  unfold memByte
+  rw [hw t ht]
+
+/-- **A `usize` a leaf left.** -/
+theorem usize_kept [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+    {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]? = some (b, n))
+    (hoff : o + 8 ≤ n) (hw : ∀ t < 8, findWrite r (o + t) Sy.mem = none)
+    (h : UsizeAt env.mem0 (off b o) v) : UsizeAt m.dmem (off b o) v :=
+  UsizeAt.of_eq h (kept_bytes hm hb hoff hw)
+
+/-! ## Operations -/
+
+theorem cmp_eq (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
+  simp [CmpOp.apply, low]
+
+theorem cmp_ult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
+  simp [CmpOp.apply, low, BitVec.ult]
+
+theorem and_self (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
+  simp [BinOp.apply, low, ext]
+
+theorem add_eq (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
+  simp [BinOp.apply, low, ext]
+
+theorem sub_eq (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by
+  simp [BinOp.apply, low, ext]
+
+theorem and_eq (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by
+  simp [BinOp.apply, low, ext]
+
+theorem mul_eq (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
+  simp [BinOp.apply, low, ext]
+
+/-- `movzwl`: a value below `2^16` zero-extended. -/
+theorem zext16 {v : Nat} (hv : v < 2 ^ 16) :
+    UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 v) = BitVec.ofNat 64 v := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  omega
+
+/-- `cmpl $1`, the low 32 bits of a `usize`. -/
+theorem cmp32_one (v : Nat) :
+    CmpOp.apply .eq .W32 (BitVec.ofNat 64 (v % 2 ^ 32)) (BitVec.ofNat 64 1) = (v % 2 ^ 32 == 1) := by
+  simp only [CmpOp.apply, low, Width.bits]
+  rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
+    omega
+  · intro h
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    omega
+
+end ProverAsm.Bus.X64.LayoutOf.DyingNext
+
+end

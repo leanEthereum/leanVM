@@ -19,7 +19,7 @@ The iterator's front at the entry is `fr`. With an entry left it is the edge aft
   that frees the path (`PZ`, `PZl`, `PZa`, `PZc`), the result (`PZf`).
 
 A descent's node (`NodeD`) or edge word (`SlotD`) leads to the target leaf edge in `r` loads from
-it; its subtree's blocks are live and not freed.
+it; its subtree's blocks are live and not freed (`Live`).
 -/
 
 @[expose] public section
@@ -52,19 +52,22 @@ def Split (d : DataMem) (n : Node) (h k : Nat) (pre : List Step) (s : Step) (pos
 /-- The first `j` of the path's blocks. -/
 def freedTo (n : Node) (k j : Nat) : List (BitVec 64 × Nat) := ((path n k).take j).map Step.blk
 
-/-- **A descent's node** at `a`: its subtree's first leaf edge is `tgt`, at height `r`; its blocks
-among `L`. -/
-def NodeD (D : DataMem) (L : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat) (r : Nat)
-    (a : BitVec 64) : Prop :=
-  ∃ c par, c.addr = a ∧ ShapeAt D r par c ∧ frontEdge c 0 = tgt ∧ ∀ b ∈ nodeBlocks c, b ∈ L
+/-- A block live at the entry and not freed. -/
+def Live (bs F : List (BitVec 64 × Nat)) (b : BitVec 64 × Nat) : Prop := b ∈ bs ∧ b ∉ F
 
-/-- **A descent's edge word** at `a`, in a block of `L`: it holds a node `NodeD` at height
-`r - 1`. -/
-def SlotD (D : DataMem) (L : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat) (r : Nat)
+/-- **A descent's node** at `a`: its subtree's first leaf edge is `tgt`, at height `r`; its blocks
+live and not freed. -/
+def NodeD (D : DataMem) (bs F : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat) (r : Nat)
     (a : BitVec 64) : Prop :=
-  0 < r ∧ (∃ b ∈ L, ∃ o, o + 8 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o) ∧
+  ∃ c par, c.addr = a ∧ ShapeAt D r par c ∧ frontEdge c 0 = tgt ∧ ∀ b ∈ nodeBlocks c, Live bs F b
+
+/-- **A descent's edge word** at `a`, in a block live and not freed: it holds a node `NodeD` at
+height `r - 1`. -/
+def SlotD (D : DataMem) (bs F : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat) (r : Nat)
+    (a : BitVec 64) : Prop :=
+  0 < r ∧ (∃ b, Live bs F b ∧ ∃ o, o + 8 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o) ∧
     ∃ c par, UsizeAt D a c.addr.toNat ∧ ShapeAt D (r - 1) par c ∧ frontEdge c 0 = tgt ∧
-      ∀ b ∈ nodeBlocks c, b ∈ L
+      ∀ b ∈ nodeBlocks c, Live bs F b
 
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
@@ -91,12 +94,12 @@ def PRt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def PRd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h, BaseA rt σ0 m0 fr n h 0 [] g d ∧ fr = .root n h ∧ g 24 = BitVec.ofNat 64 h ∧
     (g 21).toNat < (g 22).toNat ∧ g 22 = g 24 &&& 7#64 ∧
-    NodeD m0.dmem (nodeBlocks n) (frontEdge n 0) (h - (g 21).toNat) (g 19)
+    NodeD m0.dmem fr.blocks [] (frontEdge n 0) (h - (g 21).toNat) (g 19)
 
 /-- `rx j`: the lazy root's descent by 8, the node (19) at height `left - j`. -/
 def PRx (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h, BaseA rt σ0 m0 fr n h 0 [] g d ∧ fr = .root n h ∧ 8 ∣ (g 22).toNat ∧ 8 ≤ (g 22).toNat ∧
-    NodeD m0.dmem (nodeBlocks n) (frontEdge n 0) ((g 22).toNat - j) (g 19)
+    NodeD m0.dmem fr.blocks [] (frontEdge n 0) ((g 22).toNat - j) (g 19)
 
 /-- `cl`: the climb, at the path's `j`th node (19), its height `j` (21). -/
 def PCl (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -130,14 +133,14 @@ def BaseN (n : Node) (h k : Nat) (pre : List Step) (s : Step) (post : List Step)
 def PNr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h k pre s post, BaseN rt σ0 m0 fr n h k pre s post g d ∧
     (g 27).toNat < (g 28).toNat ∧ g 28 = g 21 &&& 7#64 ∧
-    SlotD m0.dmem (restBlocks n (k + 1)) (frontEdge n (k + 1)) ((g 21).toNat - (g 27).toNat) (g 26)
+    SlotD m0.dmem fr.blocks (pre.map Step.blk) (frontEdge n (k + 1)) ((g 21).toNat - (g 27).toNat) (g 26)
 
 /-- `nx j`: the descent by 8: at `j = 0` the edge word (26), else the node (19). -/
 def PNx (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h k pre s post, BaseN rt σ0 m0 fr n h k pre s post g d ∧
     8 ∣ (g 29).toNat ∧ 8 ≤ (g 29).toNat ∧
-    if j = 0 then SlotD m0.dmem (restBlocks n (k + 1)) (frontEdge n (k + 1)) (g 29).toNat (g 26)
-    else NodeD m0.dmem (restBlocks n (k + 1)) (frontEdge n (k + 1)) ((g 29).toNat - j) (g 19)
+    if j = 0 then SlotD m0.dmem fr.blocks (pre.map Step.blk) (frontEdge n (k + 1)) (g 29).toNat (g 26)
+    else NodeD m0.dmem fr.blocks (pre.map Step.blk) (frontEdge n (k + 1)) ((g 29).toNat - j) (g 19)
 
 /-! ## None left -/
 
@@ -150,12 +153,12 @@ def BaseB (F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
 def PZd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h, fr = .root n h ∧ count n = 0 ∧ BaseB rt σ0 m0 fr [] d ∧ g 24 = BitVec.ofNat 64 h ∧
     (g 21).toNat < (g 22).toNat ∧ g 22 = g 24 &&& 7#64 ∧
-    NodeD m0.dmem (nodeBlocks n) (frontEdge n 0) (h - (g 21).toNat) (g 19)
+    NodeD m0.dmem fr.blocks [] (frontEdge n 0) (h - (g 21).toNat) (g 19)
 
 /-- `zx j`: by 8. -/
 def PZx (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ n h, fr = .root n h ∧ count n = 0 ∧ BaseB rt σ0 m0 fr [] d ∧ 8 ∣ (g 22).toNat ∧
-    8 ≤ (g 22).toNat ∧ NodeD m0.dmem (nodeBlocks n) (frontEdge n 0) ((g 22).toNat - j) (g 19)
+    8 ≤ (g 22).toNat ∧ NodeD m0.dmem fr.blocks [] (frontEdge n 0) ((g 22).toNat - j) (g 19)
 
 /-- `z`: the path's `j`th node (19), the first `j` freed. -/
 def PZ (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -179,7 +182,8 @@ def PZc (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `zf`: the step's blocks freed, the front taken, no result. -/
 def PZf (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseB rt σ0 m0 fr fr.step.2.2 d ∧ fr.step.1 = .taken ∧ fr.step.2.1 = none
+  BaseB rt σ0 m0 fr fr.step.2.2 d ∧ (∀ f ∈ fr.step.2.2, f ∈ fr.blocks) ∧ fr.step.1 = .taken ∧
+    fr.step.2.1 = none
 
 end
 
