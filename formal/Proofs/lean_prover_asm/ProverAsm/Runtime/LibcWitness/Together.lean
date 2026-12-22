@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Host
+public import ProverAsm.Runtime.LibcWitness.OnceCall
 public import Bridge.ProverAsm.Statement.Runtime
 
 /-!
@@ -45,7 +46,7 @@ theorem contracts_hold (S : Nat) (cell : BitVec 64) (off : Nat) :
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
     tlsGetAddr_spec hp host_dfKept wrt, tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,
     topologyInit_spec hp host_topo, poolInit_spec hp host_topo host_pool host_panic,
-    drain_spec hp host_dfKept⟩
+    drain_spec hp host_dfKept, onceCall_spec hp host_dfKept⟩
 
 /-! ## A state the runtime's precondition holds of -/
 
