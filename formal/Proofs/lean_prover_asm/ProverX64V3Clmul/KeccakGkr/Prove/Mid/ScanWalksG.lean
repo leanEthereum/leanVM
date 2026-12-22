@@ -105,8 +105,8 @@ theorem e605_702 : edgeOkF 18 [(102, regOf w605s.S0 .r14)] c605 c702 8 w605s.S0 
 theorem e605_702_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w605s.S0 .r14)] [] c605 c702) = true := by
   heavy_decide
 
-theorem e605_684 : edgeOkF 18 [(102, regOf w605s.S1 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] c605 c684 8 w605s.S1 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
-theorem e605_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w605s.S1 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] [] c605 c684) = true := by
+theorem e605_684 : edgeOkF 18 [(102, regOf w605s.S0 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] c605 c684 8 w605s.S1 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
+theorem e605_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w605s.S0 .r14), (71, regOf w605s.S1 .r15), (72, regOf w605s.S1 .r13)] [] c605 c684) = true := by
   heavy_decide
 
 theorem e605_616 : edgeOkF 18 [(102, regOf w605s.S2 .r12), (72, regOf w605s.S2 .r14)] c605 c616 8 w605s.S2 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
@@ -117,8 +117,8 @@ theorem e673_702 : edgeOkF 18 [(102, regOf w673s.S0 .r14)] c673 c702 8 w673s.S0 
 theorem e673_702_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w673s.S0 .r14)] [] c673 c702) = true := by
   heavy_decide
 
-theorem e673_684 : edgeOkF 18 [(102, regOf w673s.S1 .r14), (72, regOf w673s.S1 .r13)] c673 c684 8 w673s.S1 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
-theorem e673_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w673s.S1 .r14), (72, regOf w673s.S1 .r13)] [] c673 c684) = true := by
+theorem e673_684 : edgeOkF 18 [(102, regOf w673s.S0 .r14), (72, regOf w673s.S0 .r13)] c673 c684 8 w673s.S0 ((lim0 ++ [(8, 0, 24)])) = true := by heavy_decide
+theorem e673_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered [(102, regOf w673s.S0 .r14), (72, regOf w673s.S0 .r13)] [] c673 c684) = true := by
   heavy_decide
 
 
@@ -159,8 +159,8 @@ theorem w605_ok : writesWithin w605s.S0 limG = true ∧ writesWithin w605s.S1 li
     PushW w605s.S2 0 = true := by
   heavy_decide
 
-theorem w673_ok : writesWithin w673s.S0 limG = true ∧ writesWithin w673s.S1 limG = true ∧
-    PushW w673s.S0 1 = true ∧ PushW w673s.S1 1 = true := by
+/-- `w673s`'s two leaves (to `702` and `684`) share their state `S0`. -/
+theorem w673_ok : writesWithin w673s.S0 limG = true ∧ PushW w673s.S0 1 = true := by
   heavy_decide
 
 end
