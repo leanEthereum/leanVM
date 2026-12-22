@@ -58,6 +58,17 @@ theorem allReady_true (T : Nat) (job : Job) (c : Nat) (d : DataMem) :
     AllReady T job c (fun _ _ ↦ True) d :=
   fun _ _ _ ↦ trivial
 
+/-- A job that keeps no heap block meets `HeapPre`. -/
+theorem heapPre_nil [Kraken.Labels] {S : Nat} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {lines : Nat → BitVec 64 × Nat} {m : MachineData} :
+    HeapPre S σ T tbs off lines (fun _ ↦ []) m :=
+  ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩
+
+/-- A job that keeps no heap block meets `JobHeap`. -/
+theorem jobHeap_nil [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines : Nat → BitVec 64 × Nat} {d : DataMem} : JobHeap σ T tbs off lines (fun _ ↦ []) d :=
+  fun _ h ↦ (nomatch h)
+
 /-- Memory that agrees everywhere is the same memory. -/
 theorem eq_of_sameOutside_none {d d' : DataMem} (h : SameOutside d d' (fun _ ↦ False)) : d' = d :=
   Std.ExtHashMap.ext_getElem? fun p ↦ by
@@ -83,55 +94,60 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
     {Free : BitVec 64 → Prop} [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
     {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines m m') :
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') :
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q)) ∧
       Saved m m' ∧ m'.df = false := by
-  obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
+  obtain ⟨⟨cs, π, d, _σ', _l, ht, hr, hs, hso, -⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
-    ht.pairwise hr _), hso⟩, hsv.1, hsv.2.1⟩
+    ht.pairwise hr _),
+    fun q hq ↦ hso q fun h ↦ hq (h.imp_right (·.imp_right (·.imp_right And.left)))⟩, hsv⟩
 
 /-- **A call site's model of memory sees the claims run in index order**: a model `abs` that does
 not depend on where the allocator put the blocks (it is the same on states that `Same` relates)
-takes the memory that `drain` leaves, outside the scratch stack, the counter and `Free`, to its
-value on the claims' run in index order. -/
+takes the memory that `drain` leaves, outside the scratch stack, the counter, `Free` and `RtMem`, to
+its value on the claims' run in index order. -/
 theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
     [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
     {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines m m') :
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q) := by
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, -⟩ := h.inOrder hu he
   exact ⟨cs, d, ht, habs _ _ hs, hso⟩
 
 /-- **A linearizable dispatch's model is the run in index order**: a model `abs` of memory that does
 not depend on where the allocator put the blocks, and that gives the same value on the claims of a
 tiling run in any order, takes the memory that `drain` leaves for a linearizable job, outside the
-scratch stack, the counter and `Free`, to its value on the claims' run in index order. -/
+scratch stack, the counter, `Free` and `RtMem`, to its value on the claims' run in index order. -/
 theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Free : BitVec 64 → Prop}
     [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
     {m m' : MachineData} (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
     (hord : ∀ cs π, Tiles T c job.tasks cs → π.Perm cs →
       abs (runClaims eff π m.dmem) = abs (runClaims eff cs m.dmem))
-    (h : DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines m m') :
+    (h : DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q) := by
-  obtain ⟨⟨cs, π, d, ht, hp, hs, hso⟩, -⟩ := h
-  exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp), hso⟩
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q) := by
+  obtain ⟨⟨cs, π, d, _σ', _l, ht, hp, hs, hso, -⟩, -⟩ := h
+  exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp),
+    fun q hq ↦ hso q fun h ↦ hq (h.imp_right (·.imp_right (·.imp_right And.left)))⟩
 
 end
 

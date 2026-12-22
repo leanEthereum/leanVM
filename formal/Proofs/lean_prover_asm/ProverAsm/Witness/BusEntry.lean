@@ -45,13 +45,13 @@ def labelTab : List (Label × Int64) :=
     (Keccak.rcLabel, 0x3900),
     (".LCPI384_0", 0x80000), (".LCPI384_1", 0x80040), (".LCPI384_2", 0x80080), (".LCPI384_3", 0x800C0),
     (".LCPI384_4", 0x80100), (".LCPI384_5", 0x80140), (".LCPI384_6", 0x80180), (".LCPI384_7", 0x801C0),
-    (".LCPI384_8", 0x80200), (oneLabel, 0x82000),
+    (".LCPI384_8", 0x80200), (oneLabel, 0x82000), (".Lanon.fa7bb112913a791c48da4d7d7df50f96.153", 0x82040),
     (".LCPI308_0", 0x83000), (".LCPI311_0", 0x83040), (".LCPI394_0", 0x83080), (".LCPI396_0", 0x830C0),
     (".LCPI398_0", 0x83100), (".LCPI398_1", 0x83140), (".LCPI398_2", 0x83180), (".LCPI398_3", 0x831C0),
     (".LCPI400_0", 0x83200), (".LCPI400_1", 0x83240), (".LCPI402_0", 0x83280), (".LCPI404_0", 0x832C0),
     (".LCPI758_0", 0x83300), (".LCPI758_1", 0x83340), (".LCPI759_0", 0x83380), (".LCPI355_0", 0x833C0),
     (".LCPI356_0", 0x83400), (".LCPI357_0", 0x83440), (".LCPI358_0", 0x83480), (".LCPI747_0", 0x834C0),
-    (".LCPI751_0", 0x83500), (".LCPI761_0", 0x83540),
+    (".LCPI751_0", 0x83500), (".LCPI761_0", 0x83540), (frobeniusLabel, 0x85000),
     (".LCPI336_0", 0x81000), (".LCPI336_1", 0x81040), (".LCPI336_2", 0x81080), (".LCPI336_3", 0x810C0),
     (".LCPI336_5", 0x81100), (".LCPI336_6", 0x81140), (".LCPI336_7", 0x81180),
     (".LCPI332_0", 0x84000), (".LCPI332_1", 0x84010), (".LCPI332_2", 0x84020), (".LCPI332_3", 0x84028),
@@ -61,9 +61,13 @@ def labelTab : List (Label × Int64) :=
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
     (".LCPI1167_4", 0x84158)]
 
-/-- The labels of `labelTab`, every other at `0x90000`; every GOT slot at `0x91000`, holding `0x90000`. -/
+/-- The labels of `labelTab`, every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at
+`0x91000 + 8 j`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
-  label? l := some <| if l.endsWith "@GOTPCREL" then 0x91000 else (labelTab.lookup l).getD 0x90000
+  label? l := some <| if isGot l then gotSlotAt 0x91000 l else (labelTab.lookup l).getD 0x90000
+
+/-- The GOT's 12 words, each `0x90000`. -/
+def gotE : List UInt8 := (List.replicate 12 (w 0x90000)).flatten
 
 theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -87,7 +91,7 @@ def heapE : TranscriptTier.PsHeap := ⟨⟨0, 1⟩, ⟨0, 8⟩, []⟩
 def psE : PsArgs := ⟨sponge, [], [], heapE⟩
 
 /-- `prove_products_with`'s stack, result and `Leaves`; tree `t`'s buffers at `bufA t`. -/
-abbrev rspP : BitVec 64 := 0x700000
+abbrev rspP : BitVec 64 := 0x700008
 abbrev resA : BitVec 64 := 0x100000
 abbrev lvA : BitVec 64 := 0x110000
 def bufA (t : Nat) : BitVec 64 := BitVec.ofNat 64 (0x111000 + 0x1000 * t)
@@ -102,7 +106,7 @@ def lvBytes (b : LeavesBufs) (l : LeafVecs) : List UInt8 :=
     hdr b.sixteens.2 b.sixteens.1 l.sixteens.length ++ hdr b.ones.2 b.ones.1 l.ones.length
 
 /-- `table_sumcheck::prove`'s stack, result, inputs and point; table `i`'s data at `tbA i`. -/
-abbrev rspT : BitVec 64 := 0x710000
+abbrev rspT : BitVec 64 := 0x710008
 abbrev tresA : BitVec 64 := 0x130000
 abbrev inA : BitVec 64 := 0x140000
 abbrev zA : BitVec 64 := 0x150000
@@ -159,7 +163,7 @@ def blkBytes (ptr : BitVec 64) (b : Block) : List UInt8 :=
 
 /-- Where the arguments are: the result, the push and pull blocks, the blocks' coordinates (side `s`, block `i`),
 the columns' words, their slice, the bytecode, the owners and their buffers, the spans. -/
-abbrev rspB : BitVec 64 := 0x720000
+abbrev rspB : BitVec 64 := 0x720008
 abbrev resB : BitVec 64 := 0x200000
 abbrev pushA : BitVec 64 := 0x210000
 abbrev pullA : BitVec 64 := 0x211000
@@ -207,12 +211,17 @@ def balConsts : List Ent := [
   (0x840A0, 16, reduceNibbles), (0x840B0, 16, reduceNibbles), (0x840C0, 16, reduceNibbles),
   (0x840D0, 16, reduceNibbles), (0x840E0, 16, reduceNibbles), (0x840F0, 16, reduceNibbles),
   (0x84100, 4, [1, 0, 0, 0]), (0x84120, 32, wordsLE [0, 1, 2, 3]), (0x84140, 8, wordsLE [4]),
-  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16])]
+  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16]),
+  -- `QuaternaryLayerState`'s fold's four `F192::ONE`s, which `prove_products_with` reads too.
+  (0x82040, 96, wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])]
 
 /-- `prove_balance`'s stack and result. -/
 def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 
 /-! ## The memory -/
+
+/-- `FROBENIUS`'s region. -/
+def frobEntE : Ent := (0x85000, 6144, frobW)
 
 /-- The regions. -/
 def entsE : List Ent := [
@@ -225,7 +234,7 @@ def entsE : List Ent := [
   -- `GLOBAL_PANIC_COUNT`, the round constants: 8, 9.
   (0x3800, 8, w 0), (0x3900, 192, Keccak.rcBytes),
   -- The scratch's cell, its lines empty: 10 to 14.
-  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 1, [0]),
+  (sc, 8, w 0), (off sc 8, 8, w 0), (off sc 16, 8, w 0x40), (off sc 24, 8, w 0), (off sc 32, 8, [0, 0, 0, 0, 0, 0, 0, 0]),
   -- The `ProverState`: 15 to 21.
   (psA, 240, spongeBytes), (off psA 240, 8, w 0), (off psA 248, 8, w 1), (off psA 256, 8, w 0),
   (off psA 264, 8, w 0), (off psA 272, 8, w 8), (off psA 280, 8, w 0),
@@ -280,10 +289,10 @@ def entsE : List Ent := [
   (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
   (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
-  -- The runtime's GOT slot.
-  (0x91000, 8, w 0x90000)] ++
-  -- `prove_balance`'s constants, stack, result, inputs.
-  (balConsts ++ balStack ++ inEnts)
+  -- The runtime's 12 GOT slots.
+  (0x91000, 96, gotE)] ++
+  -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
+  ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
 theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -397,10 +406,9 @@ theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
 theorem gotSlotsE : GotSlots σE dmE := by
-  have h := holdM' (0x91000, 8, w 0x90000) (by decide +kernel)
+  have h := holdM' (0x91000, 96, gotE) (by decide +kernel)
   exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
-    ⟨mapped_of h 8 (by decide +kernel), (wordOf_base h 8 (by decide +kernel)).trans (by decide +kernel)⟩
-    (by decide) (fun _ h ↦ h) (by decide +kernel)
+    (gotWords_of h (by decide) (by decide +kernel)) (by decide) (fun _ h ↦ h) (by decide +kernel)
 
 theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
     RtPre rt 0 σE m :=
@@ -408,7 +416,7 @@ theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h :
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
-        (show ∀ b ∈ σE.live, b.1 ≠ 0 by decide) b hb⟩⟩,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 by decide) b hb⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
@@ -419,7 +427,7 @@ theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf
 
 theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r ∈ rs, OffStackD m 0 r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
-    (h3 : ∀ r ∈ rs, 0x91008 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
+    (h3 : ∀ r ∈ rs, 0x91060 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
   ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (by decide +kernel) (h1 r hr).1 (by decide)
     (h3 r hr)⟩, h2⟩
@@ -436,7 +444,14 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
     ⟨0, ⟨mapped_of (holdE 13 (by decide)) 8 (by decide), (word0E 13 (by decide) 8 (by decide)).trans (by decide)⟩,
       le_refl _⟩,
     ⟨0, ⟨mapped_of (holdE 14 (by decide)) 1 (by decide), (word0E 14 (by decide) 1 (by decide)).trans (by decide)⟩,
-      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
+    mapped_cell fun k hk ↦ by
+      interval_cases k
+      · exact mapped_of (holdE 10 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 11 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 12 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 13 (by decide)) 8 (by decide)
+      · exact mapped_of (holdE 14 (by decide)) 8 (by decide)⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
@@ -527,6 +542,20 @@ theorem tablesAtE (m : MachineData) (hd : m.dmem = dmE) (ts : List (Label × Lis
   have hno := layOkE.1 _ (List.mem_map.mpr ⟨_, hm, rfl⟩)
   exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hno, hs⟩, hal⟩
 
+/-- `FROBENIUS` at `0x85000`, its bytes the stored ones by definition, not decided. -/
+theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6144 (stackOf m 0) 8) :
+    TablesAt m 0 frobeniusTables := by
+  intro t ht
+  obtain rfl := List.mem_singleton.mp ht
+  have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
+  have hm : frobEntE ∈ entsE := List.mem_append_right _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))))
+  have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
+    rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
+  have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x85000 := by decide
+  rw [TableAt, BufAt, hd, ha, hl]
+  exact ⟨hh, ⟨mapped_of hh _ hl.ge, by unfold NoWrap; decide, hs⟩, by decide⟩
+
 /-! ## `prove_products_with` -/
 
 /-- Its arguments: three trees of depth `4`, each sixteen identities of which nine are stored. -/
@@ -563,7 +592,7 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
 theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
-  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
+  refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
@@ -620,10 +649,11 @@ theorem tallAt : TableInputAt dmE (off inA (tableInputBytes * 0)) (tbufs 0) tall
 /-- **`table_sumcheck::prove`'s precondition holds**, on the six tables at a point of four coordinates and one
 thread. -/
 theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
-  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
+  refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
-    ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
+    ⟨tablesAt_append (tablesAtE _ rfl tableConsts (by unfold Apart; decide))
+      (frobeniusAtE _ rfl (by unfold Apart; decide)), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
@@ -850,7 +880,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   unfold BalancePre
   dsimp only
   rw [hps, hrdi]
-  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
+  refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
     mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by decide, ?_, by decide,
     psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),

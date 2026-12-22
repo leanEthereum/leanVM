@@ -184,18 +184,21 @@ def eqRodata : List (Label × List UInt8) :=
   [(".LCPI758_0", reduceNibbles ++ reduceNibbles), (".LCPI758_1", reduceNibbles),
     (".LCPI759_0", reduceNibbles ++ reduceNibbles)]
 
-/-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, its callees' (`gkrRodata`,
-`eqRodata`). -/
+/-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, four `F192::ONE`s that
+`QuaternaryLayerState`'s fold reads as a slice (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.153`), its callees'
+(`gkrRodata`, `eqRodata`). -/
 def productsRodata : List (Label × List UInt8) :=
   [(".LCPI384_0", wordsLE [0, 0, 8, 0]), (".LCPI384_1", wordsLE [8, 0, 0, 8]),
     (".LCPI384_2", wordsLE [0, 8]), (".LCPI384_3", wordsLE [0, 8, 0, 0]),
     (".LCPI384_4", wordsLE [0, 0, 1, 0]), (".LCPI384_5", reduceNibbles ++ reduceNibbles),
     (".LCPI384_6", reduceNibbles), (".LCPI384_7", wordsLE [0, 0, 1, 0]),
-    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0])] ++ gkrRodata ++ eqRodata
+    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.153", wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])] ++
+    gkrRodata ++ eqRodata
 
-/-- `table_sumcheck::prove`'s constants: its own (`.LCPI336_*`), `F192::ONE`, its callees' (`.LCPI355_0` to
-`.LCPI358_0`, the field's and the multilinear library's, `eqRodata`). -/
-def tableRodata : List (Label × List UInt8) :=
+/-- `table_sumcheck::prove`'s constant pools: its own (`.LCPI336_*`), `F192::ONE`, its callees' (`.LCPI355_0` to
+`.LCPI358_0`, the field's, `F64::inv`'s `.LCPI747_0` and the multilinear library's, `eqRodata`). -/
+def tableConsts : List (Label × List UInt8) :=
   [(".LCPI336_0", wordsLE [1, 2, 3, 4]), (".LCPI336_1", wordsLE [4]),
     (".LCPI336_2", wordsLE [2 ^ 63]), (".LCPI336_3", wordsLE [8]),
     (".LCPI336_5", reduceNibbles), (".LCPI336_6", reduceNibbles ++ reduceNibbles),
@@ -203,6 +206,10 @@ def tableRodata : List (Label × List UInt8) :=
     (".LCPI355_0", reduceNibbles ++ reduceNibbles), (".LCPI356_0", reduceNibbles ++ reduceNibbles),
     (".LCPI357_0", reduceNibbles ++ reduceNibbles), (".LCPI358_0", reduceNibbles ++ reduceNibbles),
     (".LCPI747_0", reduceNibbles64), (".LCPI751_0", reduceNibbles), (".LCPI761_0", reduceNibbles)] ++ eqRodata
+
+/-- `table_sumcheck::prove`'s read-only data: its constant pools (`tableConsts`) and `FROBENIUS`, which `F64::inv`
+reads (`Commit.X64.frobeniusTables`). -/
+def tableRodata : List (Label × List UInt8) := tableConsts ++ frobeniusTables
 
 /-- `leaf::prove_balance`'s constants: its own (`.LCPI332_*`), its callees' (the leaves' fill, `push_terms`,
 `accumulate_form`, the multilinear library's, the verifier's `stack_offsets`) and `prove_products_with`'s. -/

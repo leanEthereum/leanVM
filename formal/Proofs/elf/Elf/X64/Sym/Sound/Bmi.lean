@@ -123,6 +123,49 @@ theorem ok_andn (dst src1 : Reg w) (src2 : RegOrMem w) : OpOk env (.andn dst src
   refine hm.readRM hwf hb p ?_
   exact fun st => done_fall ((hm.setFlags (logicFlags w _) (flagsOk_andn hr st)).setR hS hr)
 
+omit [Kraken.Labels] in
+theorem take8_low (w : Width) (y : BitVec 64) : (low w y).take 8 = low .W8 y := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.take, BitVec.extractLsb'_toNat, Nat.shiftRight_zero, toNat_low]
+  cases w <;> simp only [Width.bits] <;> omega
+
+/-- The flags of `BZHI`: CF `cf`, OF clear, ZF and SF of the result. -/
+theorem flagsOk_bmi {r : Sym} {v : w.type} (hr : r.eval env = ext w v) {cf : SBool} {c : Bool}
+    (hc : c = cf.eval env) (st : StatusFlags) :
+    FlagsOk env (resultFlags w r (some cf) (some (.lit false)))
+      { st with cf := c, zf := v == 0, sf := v.msb, of := false } := by
+  refine ⟨fun b hb => ?_, fun b hb => ?_, fun b hb => ?_, fun b hb => ?_⟩ <;> cases hb
+  · exact hc
+  · rw [eval_mkCmp]
+    simp only [CmpOp.apply, hr, low_ext, Sym.eval, low_zero]
+    rfl
+  · rw [eval_mkMsb, hr, low_ext]
+  · rfl
+
+theorem ok_bzhi (dst : Reg w) (src : RegOrMem w) (index : Reg w) : OpOk env (.bzhi dst src index) := by
+  intro S S' x m p hwf hm h _
+  change Step.bzhi dst src index S = some (S', x) at h
+  simp only [Step.bzhi, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, n, hn, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  have h8 : (m.regs.get index).take 8 = low .W8 (n.eval env) := by rw [hm.getR hn, take8_low]
+  have hr : (mkBin .bzhi w a n).eval env = ext w
+      (((low w (a.eval env)).setWidth ((m.regs.get index).take 8).toNat).setWidth w.bits) := by
+    rw [eval_mkBin, h8]
+    rfl
+  have hc : decide (w.bits ≤ ((m.regs.get index).take 8).toNat) =
+      (mkNot (mkCmp .ult .W8 n (.lit w.bits))).eval env := by
+    have hb : (low .W8 (BitVec.ofNat 64 w.bits)).toNat = w.bits := by cases w <;> rfl
+    rw [eval_mkNot, eval_mkCmp, h8]
+    simp only [CmpOp.apply, Sym.eval, BitVec.ult, hb]
+    by_cases hx : (low .W8 (n.eval env)).toNat < w.bits
+    · simp only [hx, decide_true, Bool.not_true, decide_eq_false_iff_not, Nat.not_le]
+    · simp only [hx, decide_false, Bool.not_false, decide_eq_true_eq]
+      omega
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_bmi hr hc st)).setR hS hr)
+
 theorem ok_mulx (hi lo : Reg w) (src : RegOrMem w) : OpOk env (.mulx hi lo src) := by
   intro S S' x m p hwf hm h _
   change Step.mulx hi lo src S = some (S', x) at h
@@ -164,6 +207,38 @@ theorem ok_lzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.lzcnt dst src) :=
   have hv : (mkUn .clz w a).eval env = ext w (low w (a.eval env)).clz := by rw [eval_mkUn]; rfl
   exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
     ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).clz == 0, st.sf, st.of⟩)).setR hS hv)
+
+theorem ok_tzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.tzcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .ctz dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .ctz w a).eval env = ext w (low w (a.eval env)).ctz := by rw [eval_mkUn]; rfl
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).ctz == 0, st.sf, st.of⟩)).setR hS hv)
+
+theorem eval_eq_zero (a : Sym) : (mkCmp .eq w a (.lit 0)).eval env = (low w (a.eval env) == 0) := by
+  rw [eval_mkCmp]
+  simp only [CmpOp.apply, Sym.eval, low_zero]
+  rfl
+
+theorem ok_blsr (dst : Reg w) (src : RegOrMem w) : OpOk env (.blsr dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.blsr dst src S = some (S', x) at h
+  simp only [Step.blsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  have hr : (mkBin .and w a (mkBin .sub w a (.lit 1))).eval env =
+      ext w (low w (a.eval env) &&& (low w (a.eval env) - 1)) := by
+    rw [eval_mkBin, eval_mkBin]
+    simp only [BinOp.apply, Sym.eval, low_ext, low_one]
+    rfl
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_bmi hr (eval_eq_zero a).symm st)).setR hS hr)
 
 end
 

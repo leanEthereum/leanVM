@@ -117,7 +117,7 @@ theorem blockLog_of_pre [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Na
     {J : BitVec 64 → Prop} {m : MachineData}
     (h : TransformPre rt S σ T pool wp cell sc a j J m) :
     BlockFits a (a.blockLog T) := by
-  obtain ⟨-, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
   rw [blockLog_eq]
   exact blockLog_chosen T a (by omega) hs hsN
     (hwin.imp_right fun h ↦ ⟨h.1, (rebuildsFromLanes_iff _ _ _ _).2 h.2⟩)

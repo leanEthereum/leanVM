@@ -108,6 +108,7 @@ def BinOp.apply : BinOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 6
   | .clmulhi, w, x, y => ext w ((BitVec.clmul x y >>> 64).setWidth w.bits)
   | .pdep, w, x, y => ext w ((low w x).pdep (low w y))
   | .pext, w, x, y => ext w ((low w x).pext (low w y))
+  | .bzhi, w, x, y => ext w (((low w x).setWidth (low .W8 y).toNat).setWidth w.bits)
 
 /-- A double-precision shift's value: the destination when the count is zero. -/
 def TernOp.apply : TernOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64
@@ -135,6 +136,7 @@ def UnOp.apply : UnOp → (w : Width) → BitVec 64 → BitVec 64
   | .bytes t n, _, x => bytesOf x t n
   | .popcnt, w, x => ext w (low w x).cpop
   | .clz, w, x => ext w (low w x).clz
+  | .ctz, w, x => ext w (low w x).ctz
 
 /-- A comparison's value. -/
 def CmpOp.apply : CmpOp → (w : Width) → BitVec 64 → BitVec 64 → Bool

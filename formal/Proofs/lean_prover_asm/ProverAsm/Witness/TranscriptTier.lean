@@ -121,8 +121,13 @@ def labelAddr (l : Label) : Int64 :=
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700
   else if l = poolLabel then 0x1780 else 0x1800
 
-/-- Every GOT slot at `0x1528`, the vtable's word holding `0x1800`, every runtime symbol's label. -/
-instance labels : Kraken.Labels := ⟨fun l ↦ some (if l.endsWith "@GOTPCREL" then 0x1528 else labelAddr l)⟩
+/-- The GOT slot of the `j`-th of `runtimeSyms` at `0x1800 + 8 j` (`gotSegs`), holding `0x1800`, every
+runtime symbol's label. -/
+instance labels : Kraken.Labels := ⟨fun l ↦ some (if isGot l then gotSlotAt 0x1800 l else labelAddr l)⟩
+
+/-- The GOT's 12 words, each `0x1800`. -/
+def gotSegs : List (BitVec 64 × List UInt8) :=
+  (List.range 12).map fun j ↦ (BitVec.ofNat 64 (0x1800 + 8 * j), wordBytes 0x1800)
 
 /-- RSP at entry, and the stack below it. -/
 abbrev rsp0 : Nat := 0x6FFFFFF8
@@ -214,7 +219,7 @@ def segsT (e : UInt64) : List (BitVec 64 × List UInt8) :=
     (BitVec.ofNat 64 wpA, workersV),
     (0x1780#64, wordBytes (UInt64.ofNat poolA)), (0x1788#64, wordBytes 0),
     (BitVec.ofNat 64 poolA, poolV),
-    (0x30000028#64, wordBytes 0), (0x30001028#64, wordBytes 0) ]
+    (0x30000028#64, wordBytes 0), (0x30001028#64, wordBytes 0) ] ++ gotSegs
 
 /-- The memory. Irreducible: unifying `m.dmem` with `dmT e` otherwise unfolds `storeAll` (seconds
 per unification); `holds` is the one place that opens it. -/
@@ -232,8 +237,11 @@ theorem segs_lengths (e : UInt64) : (segsT e).map (fun s ↦ (s.1.toNat, s.2.len
       (psA + 280, 8), (outA, 24), (xA, 24), (rootA, 32), (tlsA, 8), (tlsA + 8, 8), (tbA, 1), (cellA, 8),
       (dataA, 8), (dataA + 8, 8), (ctxA, 8), (ctxA + 8, 8), (innerA, 8), (innerA + 8, 8),
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
-      (wpA, 48), (0x1780, 8), (0x1788, 8), (poolA, 640), (0x30000028, 8), (0x30001028, 8) ] := by
-  simp only [segsT, poolV, workersV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
+      (wpA, 48), (0x1780, 8), (0x1788, 8), (poolA, 640), (0x30000028, 8), (0x30001028, 8),
+      (0x1800, 8), (0x1808, 8), (0x1810, 8), (0x1818, 8), (0x1820, 8), (0x1828, 8), (0x1830, 8),
+      (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8) ] := by
+  simp only [segsT, gotSegs, List.range_succ, List.range_zero, List.nil_append,
+    List.cons_append, poolV, workersV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
     NativeProver.Transcript.length_digestBytes, NativeProver.Transcript.length_lanesBytes,
     List.length_cons, List.length_nil, BitVec.toNat_ofNat]
@@ -310,19 +318,39 @@ theorem stackOk_dm {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rs
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
+theorem gotAddr_eqT {l : Label} (hl : l ∈ runtimeSyms) :
+    gotAddr l = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l) :=
+  (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l)) l hl
+
+/-- The slot of the `j`-th of `runtimeSyms` is the `j`-th word of `gotSegs`. -/
+theorem gotAddr_mem {l : Label} (hl : l ∈ runtimeSyms) :
+    (gotAddr l, wordBytes 0x1800) ∈ gotSegs := by
+  rw [gotAddr_eqT hl]
+  exact List.mem_map.mpr ⟨_, List.mem_range.mpr (runtimeSyms_idxOf_lt l hl), rfl⟩
+
+theorem toNat_gotAddrT {l : Label} (hl : l ∈ runtimeSyms) :
+    (gotAddr l).toNat = 0x1800 + 8 * runtimeSyms.idxOf l := by
+  have := runtimeSyms_idxOf_lt l hl
+  rw [gotAddr_eqT hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+
 theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
   have key : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0x1800 := by decide +kernel
-  refine ⟨fun l hl ↦ ⟨?_, (show NoWrap 0x1528#64 8 by unfold NoWrap; decide), fun _ _ h ↦ h⟩, fun _ hb ↦ by simp [σ1] at hb⟩
-  rw [key l hl]
-  exact wordIdx 8 rfl rfl
+  refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp [σ1] at hb,
+    gotPairwise_of (base := 0x1800) fun _ hl ↦ toNat_gotAddrT hl⟩
+  · rw [key l hl]
+    exact wordAt8 (holds (List.mem_append_right _ (gotAddr_mem hl)))
+  · have := runtimeSyms_idxOf_lt l hl
+    unfold NoWrap
+    rw [toNat_gotAddrT hl]
+    omega
 
 theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m := by
   refine ⟨stackOk_dm m hd hr hn, trivial,
     ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1], fun _ hb ↦ by simp [σ1] at hb⟩,
     fun _ _ h ↦ h, hd ▸ gotSlots e, fun l hl i hi h ↦ ?_⟩
-  rw [show gotAddr l = 0x1528#64 from
-    (by decide +kernel : ∀ l ∈ runtimeSyms, gotAddr l = 0x1528#64) l hl] at h
+  have := runtimeSyms_idxOf_lt l hl
+  rw [gotAddr_eqT hl] at h
   simp only [scratchRet, InRange, hr] at h
   simp only [stackBytes] at hn
   bv_omega
@@ -480,12 +508,12 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
   have e10 : WordAt dm (BitVec.ofNat 64 laneA) 8 0 := wordIdx 36 rfl rfl
   have e11 : WordAt dm (BitVec.ofNat 64 bitsA) 1 17 := wordAt1 (holdsIdx 37 rfl)
   have e12 : WordAt dm (BitVec.ofNat 64 bestA) 8 0 := wordIdx 38 rfl rfl
-  have hj : ∀ p, scratch mC grindClaimStack p → ¬ GrindJ env0 (BitVec.ofNat 64 dataA) p := by
+  have hj : ∀ p, scratchRet mC grindClaimStack p → ¬ GrindJ env0 (BitVec.ofNat 64 dataA) p := by
     intro p hp
-    have hp' : InRange (0x6FFFFFF8#64 - BitVec.ofNat 64 grindClaimStack) grindClaimStack p := by
-      unfold scratch at hp; rwa [mC_rsp] at hp
-    exact not_inRegions_of (0x6FFFFFF8#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack) hp' _
-      (by decide +kernel)
+    unfold scratchRet at hp
+    rw [mC_rsp] at hp
+    exact not_inRegions_of (0x6FFFFFF8#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack + 8)
+      hp _ (by decide +kernel)
   have h : ((env0.reads (BitVec.ofNat 64 dataA) ++ tableRegions firstNonceTables).all fun r ↦
       segsOk [(env0.best.toNat, 8), (r.1.toNat, r.2)]) = true := by decide +kernel
   refine ⟨rfl, rfl, rfl, by decide, stackOk_dm _ rfl rfl (by decide), hj,
