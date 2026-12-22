@@ -30,7 +30,7 @@ stack; the `Vec`'s 24 bytes neither the runtime's nor on the scratch stack. -/
 def ReservePre (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : List UInt8)
     (m : MachineData) : Prop :=
   let a := reg m .rdi
-  RtPre rt S σ m ∧ BytesVecAt σ m.dmem a h bytes ∧ (reg m .rsi).toNat = bytes.length ∧
+  m.df = false ∧ RtPre rt S σ m ∧ BytesVecAt σ m.dmem a h bytes ∧ (reg m .rsi).toNat = bytes.length ∧
     Disjoint [(a, vecSize), stackRegion m S] ∧ NotOwned σ [(a, vecSize)]
 
 /-- `do_reserve_and_handle`'s postcondition: the runtime goes to some `σ'`, memory changes only in
@@ -41,7 +41,8 @@ def ReservePost (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : Li
   let a := reg m .rdi
   ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block 1) p) m m' ∧
     BytesVecAt σ' m'.dmem a h' bytes ∧ bytes.length + (reg m .rdx).toNat ≤ h'.cap.toNat ∧
-    LiveSwap σ σ' (h.block 1) (h'.block 1) ∧ Moved S σ σ' m m' (h.block 1) (h'.block 1)
+    LiveSwap σ σ' (h.block 1) (h'.block 1) ∧ Moved S σ σ' m m' (h.block 1) (h'.block 1) ∧
+    m'.df = false
 
 /-- **The contract of `do_reserve_and_handle`** on a `Vec<u8>`, for every runtime state, `Vec` and
 contents. -/

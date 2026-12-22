@@ -27,8 +27,10 @@ queue), permutes (`duplex`), keeps the challenge as the ground one and sends the
 The pool's trampoline is the closure's `Fn::call` (`grindClaimSym`), called with the environment
 and a range of tasks (RDI, RSI, RDX): it scans its tasks in order, stops at one at or past the
 shared word `best` or at its first batch that holds a passing nonce, which it takes into `best` by
-an atomic minimum (`findScan`; `GrindClaimSpec`). Its `FnOnce::call_once` shim is the vtable's other
-slot, which `drain` does not call.
+an atomic minimum (`findScan`; `GrindClaimSpec`). Its precondition has the shape of the pool's
+`ClaimPre`: the job's invariant `GrindInv` (the environment, the tables, `best` mapped) and a stack
+apart from the job's bytes `GrindJ`. Its `FnOnce::call_once` shim is the vtable's other slot,
+which `drain` does not call.
 
 The post-state is the specification's search on the state's sponge: `findNonceM` finds the nonce
 the state then binds (`absorbNonce`) and sends. The model's `ProverState.grind` and the site lemma
@@ -101,17 +103,40 @@ def GrindEnv.reads (e : GrindEnv) (data : BitVec 64) : List Region :=
 /-- The closure's stack: seven pushes, then a call of `first_nonce`. -/
 abbrev grindClaimStack : Nat := 56 + 8 + firstNonceStack
 
-/-- The closure's precondition on tasks `start .. stop` with `best` holding `b`: the stack,
-`first_nonce`'s tables, the environment at RDI, a lane below `25` and fewer than `64` bits, nonces
-below `2^64`; `best` apart from the stack, the tables and what the closure reads. -/
+/-- The tables hold their bytes at their labels, aligned and not wrapping around: `TablesAt`
+without the stack. -/
+def TablesHeld [Labels] (d : DataMem) (ts : List (Label × List UInt8)) : Prop :=
+  ∀ t ∈ ts, BytesAt d (label t.1).toBitVec t.2 ∧ NoWrap (label t.1).toBitVec t.2.length ∧
+    (label t.1).toBitVec.toNat % tableAlign t.1 = 0
+
+/-- The job's bytes: `best`, what the closure reads and `first_nonce`'s tables. -/
+def grindJobRegions [Labels] (e : GrindEnv) (data : BitVec 64) : List Region :=
+  (e.best, 8) :: e.reads data ++ tableRegions firstNonceTables
+
+/-- The bytes of `grindJobRegions`, which a claim's stack must not hold (the pool's `J`). -/
+def GrindJ [Labels] (e : GrindEnv) (data : BitVec 64) (p : BitVec 64) : Prop :=
+  InRegions (grindJobRegions e data) p
+
+/-- **The grind job's invariant** (the pool's `Inv`), what every claim reads and the dispatcher sets
+up before `drain`: the environment at `data`, `best` data memory, `first_nonce`'s tables, a lane
+below `25` and fewer than `64` bits, the window's nonces below `2^64`, and `best` apart from what
+the closure reads and from the tables. It reads no byte of `best`'s but its mapping, so the
+claims' writes keep it. -/
+def GrindInv [Labels] (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat)
+    (d : DataMem) : Prop :=
+  GrindEnvAt d data e tmpl pos bits w ∧ Mapped d e.best 8 ∧ TablesHeld d firstNonceTables ∧
+    pos < 25 ∧ bits < 64 ∧ (w + 512) * 64 + 64 < 2 ^ 64 ∧
+    ∀ r ∈ e.reads data ++ tableRegions firstNonceTables, Disjoint [(e.best, 8), r]
+
+/-- The closure's precondition on tasks `start .. stop` (`stop ≤ 512`, a window) with `best`
+holding `b`, in the shape of the pool's `ClaimPre`: the environment at RDI, the job's invariant,
+the stack, apart from the job's bytes. -/
 def GrindClaimPre [Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
     (m : MachineData) : Prop :=
-  (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ StackOk m grindClaimStack ∧
-    TablesAt m grindClaimStack firstNonceTables ∧
-    GrindEnvAt m.dmem (reg m .rdi) e tmpl pos bits w ∧ WordAt m.dmem e.best 8 b ∧
-    pos < 25 ∧ bits < 64 ∧ (w + stop) * 64 + 64 < 2 ^ 64 ∧
-    ∀ r ∈ stackRegion m grindClaimStack :: tableRegions firstNonceTables ++ e.reads (reg m .rdi),
-      Disjoint [(e.best, 8), r]
+  let data := reg m .rdi
+  m.df = false ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ stop ≤ 512 ∧
+    StackOk m grindClaimStack ∧ (∀ p, scratch m grindClaimStack p → ¬ GrindJ e data p) ∧
+    GrindInv data e tmpl pos bits w m.dmem ∧ WordAt m.dmem e.best 8 b
 
 /-- The closure's postcondition: `best` holds its scan of the tasks (`findScan`), each task `i` the
 batch `w + i`; memory changes only there and on the scratch stack. -/
@@ -121,12 +146,19 @@ def GrindClaimPost (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop 
       (findScan (fun i ↦ batchHits tmpl pos (grindMask bits) (w + i))
         (List.range' start (stop - start)) b) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange e.best 8 p ∨ scratch m grindClaimStack p) ∧
-    Saved m m'
+    Saved m m' ∧ m'.df = false
 
 /-- **The grind closure's contract.** -/
 def GrindClaimSpec [Host] : Prop :=
   ∀ e tmpl pos bits w b start stop, Spec (label grindClaimSym)
     (GrindClaimPre e tmpl pos bits w b start stop) (GrindClaimPost e tmpl pos bits w b start stop)
+
+/-- The job a window's dispatch publishes: the environment at `data`, the closure's vtable, `512`
+tasks, the closure's `call`. With `GrindInv` as `Inv`, `GrindJ` as `J`, and the effect that
+writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`; the claims synchronize
+through `best`'s atomic minimum, so the dispatch takes `DrainSpecLinearizable`. -/
+def grindJob [Labels] (data : BitVec 64) : Job :=
+  ⟨data, addrOf grindVtableLabel, 512, label grindClaimSym⟩
 
 /-! ## `ProverState::grind` -/
 
@@ -191,7 +223,7 @@ def GrindPost [Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : Rt
       (fun q ↦ InRange ps psSize q ∨ InRegions (h.proof.block 1) q ∨ PoolMem p wp T m.dmem q ∨
         InRange (tb + dtpoff) 1 q) m m' ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
-    WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧
+    WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧ m'.df = false ∧
     ((grindFound sponge = none ∧ (reg m' .rax).setWidth 8 = 1 ∧ pv = h.proof ∧
         bytesOf m'.dmem ps psSize = bytesOf m.dmem ps psSize ∧
         ProverStateAt σ' m'.dmem ps sponge proof openings h) ∨
