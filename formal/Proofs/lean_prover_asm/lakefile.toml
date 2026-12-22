@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverX64V3ClmulShim",
 ]
 
 [leanOptions]
@@ -451,3 +452,9 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
+[[lean_lib]]
+name = "ProverX64V3ClmulShim"
+roots = []
+globs = ["ProverX64V3Clmul.Shim.+"]

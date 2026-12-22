@@ -54,14 +54,93 @@ abbrev EntryTypes (Trace Block : Type) : Types :=
 
 /-! ## The Rust values in memory -/
 
-/-- The Rust values the entry's callees pass, as predicates on memory (the pinned compiler's
-layouts, which `start`'s and `cpu::prove`'s proofs fix): a `Program` of `216` bytes at an address;
-a witness element, `(String, Vec<Vec<F192>>)`, `48` bytes; and `cpu::prove`'s result. -/
-structure ProgramRepr (Trace Block : Type) where
-  programAt : DataMem → BitVec 64 → ProverAsm.Model.Shim.Program → Prop
+/-- A heap block the allocator handed out: its address and its byte count. -/
+abbrev HeapBlock := BitVec 64 × Nat
+
+/-- The 8-byte word `k` of the value at `a`, little-endian. -/
+def fieldOf (d : DataMem) (a : BitVec 64) (k : Nat) : Nat :=
+  ProverAsm.Runtime.wordOf d (a + BitVec.ofNat 64 (8 * k)) 8
+
+/-- A `Vec`'s buffer of elements of `size` bytes: a block of `size · cap` bytes at `ptr`, unless
+its capacity `cap` is `0` (then it owns no block). -/
+def vecBlock (size cap ptr : Nat) : List HeapBlock :=
+  if cap = 0 then [] else [(BitVec.ofNat 64 ptr, size * cap)]
+
+/-- The buffers of the `n` `Vec<F192>` from the `i`th of the array at `v` (`(cap, ptr, len)`,
+24 bytes each), in `drop`'s order. -/
+def innerBlocks (d : DataMem) (v : BitVec 64) (i n : Nat) : List HeapBlock :=
+  (List.range' i n).flatMap fun j ↦
+    vecBlock 24 (fieldOf d (v + BitVec.ofNat 64 (24 * j)) 0)
+      (fieldOf d (v + BitVec.ofNat 64 (24 * j)) 1)
+
+/-- The blocks of the witness element `(String, Vec<Vec<F192>>)` at `e` (48 bytes: the name's
+`(cap, ptr, len)` at `0`, the columns' at `24`), in `drop`'s order: the name's, each column's, the
+columns' array. -/
+def elemBlocks (d : DataMem) (e : BitVec 64) : List HeapBlock :=
+  vecBlock 1 (fieldOf d e 0) (fieldOf d e 1) ++
+    innerBlocks d (BitVec.ofNat 64 (fieldOf d e 4)) 0 (fieldOf d e 5) ++
+    vecBlock 24 (fieldOf d e 3) (fieldOf d e 4)
+
+/-- The blocks of the `n` witness elements from the `i`th of the array at `w`, in `drop`'s order. -/
+def elemsBlocks (d : DataMem) (w : BitVec 64) (i n : Nat) : List HeapBlock :=
+  (List.range' i n).flatMap fun j ↦ elemBlocks d (w + BitVec.ofNat 64 (48 * j))
+
+/-- The blocks of the witness `Vec` at `h` (`(cap, ptr, len)`), in `drop`'s order: its elements',
+then its buffer. -/
+def witnessBlocks (d : DataMem) (h : BitVec 64) : List HeapBlock :=
+  elemsBlocks d (BitVec.ofNat 64 (fieldOf d h 1)) 0 (fieldOf d h 2) ++
+    vecBlock 48 (fieldOf d h 0) (fieldOf d h 1)
+
+/-- The shape of the witness `Vec` at `h` that its `drop` reads: the `Vec` and each element's
+columns within their capacities. -/
+def WitnessShape (d : DataMem) (h : BitVec 64) : Prop :=
+  fieldOf d h 2 ≤ fieldOf d h 0 ∧ ∀ i < fieldOf d h 2,
+    fieldOf d (BitVec.ofNat 64 (fieldOf d h 1) + BitVec.ofNat 64 (48 * i)) 5 ≤
+      fieldOf d (BitVec.ofNat 64 (fieldOf d h 1) + BitVec.ofNat 64 (48 * i)) 3
+
+/-- The Rust values `start` returns and `cpu::prove` reads, as predicates on memory (the pinned
+compiler's layouts, which `start`'s and `cpu::prove`'s proofs fix):
+
+* `progOf d bs p bl`: the 216 bytes `bs` of a `Program` hold `p`, its heap the blocks `bl`; it
+  depends on memory only in `bl` (`progOf_frame`).
+* `witnessElem d e x`: the witness element `(String, Vec<Vec<F192>>)` at `e` holds `x`; it depends
+  on memory only in its 48 bytes and its blocks (`witnessElem_frame`). -/
+structure ProgramRepr where
+  progOf : DataMem → List UInt8 → ProverAsm.Model.Shim.Program → List HeapBlock → Prop
+  progOf_frame : ∀ {d d' : DataMem} {bs : List UInt8} {p : ProverAsm.Model.Shim.Program}
+    {bl : List HeapBlock}, progOf d bs p bl →
+    (∀ b ∈ bl, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
+    progOf d' bs p bl
   witnessElem : DataMem → BitVec 64 → String × List (List E) → Prop
-  resultAt : DataMem → BitVec 64 →
-    Except (ProveError (EntryTypes Trace Block)) (List UInt8) → Prop
+  witnessElem_frame : ∀ {d d' : DataMem} {e : BitVec 64} {x : String × List (List E)},
+    witnessElem d e x →
+    (∀ i < 48, d'.get? (e + BitVec.ofNat 64 i) = d.get? (e + BitVec.ofNat 64 i)) →
+    (∀ b ∈ elemBlocks d e, ∀ i < b.2,
+      d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
+    witnessElem d' e x
+
+/-- A `Program` at `a` holding `p`, its heap the blocks `bl`: its 216 bytes and `progOf`. -/
+def ProgramRepr.programAt (PR : ProgramRepr) (d : DataMem) (a : BitVec 64)
+    (p : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) : Prop :=
+  ∃ bs : List UInt8, bs.length = 216 ∧ BytesAt d a bs ∧ PR.progOf d bs p bl
+
+/-- **A `Program`'s copy**: its 216 bytes copied from `a` to `a'`, its heap's blocks unchanged,
+the copy holds the same program. -/
+theorem ProgramRepr.programAt_copy {PR : ProgramRepr} {d d' : DataMem} {a a' : BitVec 64}
+    {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} (h : PR.programAt d a p bl)
+    (hc : ∀ i < 216, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
+    (hb : ∀ b ∈ bl, ∀ i < b.2,
+      d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
+    PR.programAt d' a' p bl := by
+  obtain ⟨bs, hlen, hbs, hp⟩ := h
+  exact ⟨bs, hlen, fun i hi ↦ (hc i (hlen ▸ hi)).trans (hbs i hi), PR.progOf_frame hp hb⟩
+
+/-- The blocks `bl` were handed out since `m`, the runtime at `σ` then (each byte the runtime's or
+not data memory in `m`), each once, and are live at `σ'`. -/
+def Owned (σ : ProverAsm.Runtime.RtState) (m : MachineData) (σ' : ProverAsm.Runtime.RtState)
+    (bl : List HeapBlock) : Prop :=
+  bl.Nodup ∧ ∀ b ∈ bl, b ∈ σ'.live ∧ ∀ i < b.2,
+    σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone
 
 /-- `Started`'s layout in `start`'s result slot (`Result<Started<'_>, u32>`, `240 + 8 + 48`
 bytes): the program at `0` (its first word the niche `-1` of the error), the witness `Vec` at
@@ -71,15 +150,45 @@ def startedWitness : Nat := 216
 def startedOut : Nat := 240
 def startedPublic : Nat := 248
 
+/-- `cpu::ProveError`'s variants but `Execution`, as the first word of `cpu::prove`'s result: the
+niche `2^63 + k` of the `Execution`'s site `String`'s capacity. -/
+def errTag (k : Nat) : Nat := 2 ^ 63 + k
+
+/-- A fault's variant: its status less `32`. -/
+def faultIdx (f : Execute.Fault) : Nat := ProverAsm.Model.Shim.faultStatusOf f - 32
+
+/-- **`cpu::prove`'s result at `res`** (`Result<(Vec<u8>, Stats), ProveError>`), its heap the
+blocks `bl`: the proof's bytes (the niche `-1`, then the `Vec<u8>`'s `(cap, ptr, len)`), or an
+error: `Execution`'s site `String` at `0` (its capacity below `2^63`), its fault's variant at `24`
+(a `u32`), a `Witness` fault's `String` at `32`, its `pc` at `96` (a `u32`);
+`UnconstrainedReads`' `Vec<u32>` at `8`; the others the tag alone. -/
+def ResultAt {T : Types} (pcOf : T.ExecError → Nat) (faultOf : T.ExecError → Execute.Fault)
+    (d : DataMem) (res : BitVec 64) :
+    Except (ProveError T) (List UInt8) → List HeapBlock → Prop
+  | .ok bytes, bl => fieldOf d res 0 = 2 ^ 64 - 1 ∧ fieldOf d res 3 = bytes.length ∧
+    bytes.length ≤ fieldOf d res 1 ∧ BytesAt d (BitVec.ofNat 64 (fieldOf d res 2)) bytes ∧
+    bl = vecBlock 1 (fieldOf d res 1) (fieldOf d res 2)
+  | .error (.invalidRate _), bl => fieldOf d res 0 = errTag 0 ∧ bl = []
+  | .error (.execution e), bl => fieldOf d res 0 < 2 ^ 63 ∧
+    fieldOf d res 3 % 2 ^ 32 = faultIdx (faultOf e) ∧ fieldOf d res 12 % 2 ^ 32 = pcOf e ∧
+    bl = vecBlock 1 (fieldOf d res 0) (fieldOf d res 1) ++
+      (if faultIdx (faultOf e) = 5 then vecBlock 1 (fieldOf d res 4) (fieldOf d res 5) else [])
+  | .error (.unconstrainedReads _), bl => fieldOf d res 0 = errTag 2 ∧
+    bl = vecBlock 4 (fieldOf d res 1) (fieldOf d res 2)
+  | .error (.witnessOutOfRange _), bl => fieldOf d res 0 = errTag 3 ∧ bl = []
+  | .error .grindFailed, bl => fieldOf d res 0 = errTag 4 ∧ bl = []
+
 /-! ## The contracts -/
 
 open ProverAsm.Statement in
 /-- **`start`'s post-state**: on the input `x`'s areas `A` (the words `start` reads, `Encodes x A`
-with the areas' counts and pointers `pI … pV`) and some allocation oracle `o`, the slot `res`
-holds `start`'s failure `s`, or the program it returned, its witness, the output's address and the
-public input. -/
-def StartPost (PR : ProgramRepr Trace Block) (x : Input) (outp res : BitVec 64)
-    (m' : MachineData) : Prop :=
+with the areas' counts and pointers `pI … pV`) and some allocation oracle `o`, the slot `res` in
+`d'` holds `start`'s failure `s`, or the program it returned with its heap's blocks `bl`, its
+witness, the output's address and the public input; the program's and the witness's blocks were
+handed out since the call `m` (the runtime at `σ`) and are live at `σ'`. -/
+def StartPost (PR : ProgramRepr) (x : Input) (outp res : BitVec 64)
+    (σ : ProverAsm.Runtime.RtState) (m : MachineData) (σ' : ProverAsm.Runtime.RtState)
+    (d' : DataMem) : Prop :=
   ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o : List Bool),
     Encodes x A ∧ x.adv.mainFrame < 2 ^ 32 ∧
     ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8 ∧
@@ -93,26 +202,30 @@ def StartPost (PR : ProgramRepr Trace Block) (x : Input) (outp res : BitVec 64)
     match ProverAsm.Model.Shim.start
         (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
         (ProverAsm.Model.Shim.Contents.ofAreas A) o with
-    | .error s =>
-      NatAt (fun _ ↦ True) m'.dmem res 8 (2 ^ 64 - 1) ∧
-        NatAt (fun _ ↦ True) m'.dmem (at' res 8) 4 s
-    | .ok (program, _) =>
-      PR.programAt m'.dmem res program ∧
-        VecAt (fun _ ↦ True) 48 8 PR.witnessElem m'.dmem (at' res startedWitness)
+    | .error s => fieldOf d' res 0 = 2 ^ 64 - 1 ∧ fieldOf d' res 1 % 2 ^ 32 = s
+    | .ok (program, _) => fieldOf d' res 0 ≠ 2 ^ 64 - 1 ∧ ∃ bl,
+      PR.programAt d' res program bl ∧
+        VecAt (fun _ ↦ True) 48 8 PR.witnessElem d' (at' res startedWitness)
           program.decoded.witness ∧
-        NatAt (fun _ ↦ True) m'.dmem (at' res startedOut) 8 outp.toNat ∧
-        F192At (fun _ ↦ True) m'.dmem (at' res startedPublic) program.decoded.publicInput.1 ∧
-        F192At (fun _ ↦ True) m'.dmem (at' res (startedPublic + 24)) program.decoded.publicInput.2
+        WitnessShape d' (at' res startedWitness) ∧
+        fieldOf d' res (startedOut / 8) = outp.toNat ∧
+        F192At (fun _ ↦ True) d' (at' res startedPublic) program.decoded.publicInput.1 ∧
+        F192At (fun _ ↦ True) d' (at' res (startedPublic + 24)) program.decoded.publicInput.2 ∧
+        Owned σ m σ' (bl ++ witnessBlocks d' (at' res startedWitness))
 
 open ProverAsm.Statement in
 /-- **`cpu::prove`'s post-state** for the call the entry makes: on `ProgramAt` of `program` (the
 entry's copy of it, RSI), the witness slice (RDX, RCX), the public input (R8) and the rate `ρ`
-(R9), the result slot (RDI) holds `proveBytes` of that program: the orchestration's `Orch.prove`
-on `program`, its witness and public input, then the transcript's bytes. -/
-def CpuProvePost (PR : ProgramRepr Trace Block) (C : Callees (EntryTypes Trace Block))
-    (x : Input) (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (res : BitVec 64)
-    (m' : MachineData) : Prop :=
-  PR.resultAt m'.dmem res (proveBytes C x.prog x.input program program.decoded.witness ρ)
+(R9), the result slot `res` (RDI) in `d'` holds `proveBytes` of that program (the orchestration's
+`Orch.prove` on `program`, its witness and public input, then the transcript's bytes), its blocks
+handed out since the call `m` (the runtime at `σ`) and live at `σ'`. -/
+def CpuProvePost (C : Callees (EntryTypes Trace Block)) (x : Input)
+    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (res : BitVec 64)
+    (σ : ProverAsm.Runtime.RtState) (m : MachineData) (σ' : ProverAsm.Runtime.RtState)
+    (d' : DataMem) : Prop :=
+  ∃ bl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
+      (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) d' res
+      (proveBytes C x.prog x.input program program.decoded.witness ρ) bl ∧ Owned σ m σ' bl
 
 /-! ## The entry -/
 
