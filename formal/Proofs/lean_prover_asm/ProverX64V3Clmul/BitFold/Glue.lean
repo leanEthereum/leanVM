@@ -40,21 +40,28 @@ theorem rsp_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     rfl
   rw [show rspOf d' = _ from hm.regs .rsp _ hs, eval_ptr hb, hA.fixed.base_eq]
 
-/-- **The base regions are clean**: the frame, the result, the GOT slots. -/
+/-- **The base regions are clean**, at ghosts placing them: the frame, the result, the GOT slots. -/
+theorem base_clean_of (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
+    (hrs : B.rs = baseRs ++ more) {g : Nat → BitVec 64} (h17 : g 17 = c.base) (h5 : g 5 = c.out)
+    (h18 : g 18 = gotAddr "malloc") (h19 : g 19 = gotAddr "memset") (h20 : g 20 = gotAddr "memcpy")
+    {r : Nat} (hr : r < 5) {b : BitVec 64} {n : Nat} (hb : (B.regions g)[r]? = some (b, n)) :
+    Clean c b n := by
+  rw [Cut.regions_get, hrs, List.getElem?_append_left (by simp [baseRs]; omega)] at hb
+  match r, hr, hb with
+  | 0, _, hb => cases hb; rw [h17]; exact he.frame_clean
+  | 1, _, hb => cases hb; rw [h5]; exact he.out_clean
+  | 2, _, hb => cases hb; rw [h18]; exact he.got_clean (by decide)
+  | 3, _, hb => cases hb; rw [h19]; exact he.got_clean (by decide)
+  | 4, _, hb => cases hb; rw [h20]; exact he.got_clean (by decide)
+
+/-- **The base regions are clean** at a cut: the frame, the result, the GOT slots. -/
 theorem base_clean (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ more)
     (hlab : A.labels = gotLs) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 frameSize (Out c) H A P g st) {r : Nat} (hr : r < 5) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) : Clean c b n := by
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts hrs hlab hA
-  have hb' : (A.regions g)[r]? = some (b, n) := hb
-  rw [Cut.regions_get, hrs, List.getElem?_append_left (by simp [baseRs]; omega)] at hb'
-  match r, hr, hb' with
-  | 0, _, hb' => cases hb'; rw [h17]; exact he.frame_clean
-  | 1, _, hb' => cases hb'; rw [h5]; exact he.out_clean
-  | 2, _, hb' => cases hb'; rw [h18]; exact he.got_clean (by decide)
-  | 3, _, hb' => cases hb'; rw [h19]; exact he.got_clean (by decide)
-  | 4, _, hb' => cases hb'; rw [h20]; exact he.got_clean (by decide)
+  exact base_clean_of he hrs h17 h5 h18 h19 h20 hr hb
 
 /-- **The runtime after a leaf** whose writes are in the ranges `lim`, each in a region whose bytes
 are safe. -/
@@ -178,6 +185,35 @@ theorem align_ok (he : Entry c) {env : Env} {n : Nat} (h0 : env.regions[0]? = so
   rw [toNat_add_ofNat _ _ (by omega), show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod]
   omega
+
+/-- **The weights are as at the entry** at a cut whose dirty ranges are in the frame or in blocks
+handed out. -/
+theorem weights_same (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (hH : ∀ a, H g a → False)
+    (hd : ∀ q ∈ A.dirty, ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) → q.2.2 ≤ n ∧
+      ((b = c.base ∧ n = frameSize + 8) ∨ ∀ i < n, Heapish c (b + BitVec.ofNat 64 i))) :
+    ∀ i < 24 * c.len, st.data.dmem.get? (c.w + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? (c.w + BitVec.ofNat 64 i) := by
+  intro i hi
+  have hwc := he.w_clean
+  have hap := he.apart_frame he.woff
+  refine hA.frame _ fun h => ?_
+  rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
+  · obtain ⟨hle, hfr | hheap⟩ := hd q hq b sz hb
+    · obtain ⟨rfl, rfl⟩ := hfr
+      unfold Apart at hap
+      have := toNat_add_ofNat c.w i (by have := hwc.1; unfold NoWrap at this; omega)
+      omega
+    · obtain ⟨t, ht, hteq⟩ := addr_of_range (b := b) (a := c.w + BitVec.ofNat 64 i) (n := sz)
+        (by omega) (by omega)
+      exact heapish_not_clean (hheap t ht) hwc hi hteq.symm
+  · exact hH _ h
+  · exact hwc.2.2 i hi h
+  · have := hwc.2.1 i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    exact absurd this (by decide)
 
 end
 
