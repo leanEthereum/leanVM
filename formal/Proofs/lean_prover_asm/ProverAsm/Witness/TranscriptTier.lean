@@ -585,6 +585,21 @@ theorem poolAt : PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) 2 (dmT 1) 
     · exact isSome_of_mapped (n := 4) (mapped_of (holdsIdx (e := 1) 43 rfl) (by decide)) hq
     · exact isSome_of_mapped (n := 4) (mapped_of (holdsIdx (e := 1) 44 rfl) (by decide)) hq
 
+/-- The closure's vtable is none of the pool's memory. -/
+theorem vtable_off_pool {e : UInt64} (he : e.toNat ≤ 1) : ∀ i < 48,
+    ¬ PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e)
+      (addrOf grindVtableLabel + BitVec.ofNat 64 i) := by
+  intro i hi hq
+  unfold PoolMem at hq
+  rw [vtable_eq] at hq
+  rcases hq with hq | hq | ⟨j, hj, -, hq⟩
+  · simp only [InRange, poolBytes, poolA] at hq; bv_omega
+  · simp only [InRange, workerBytes, wpA] at hq; bv_omega
+  · change InRange (BitVec.ofNat 64 (wordOf (dmT e) _ 8) + _) 4 _ at hq
+    rw [worker_handle j (by omega)] at hq
+    obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
+    all_goals simp only [InRange, threadParker] at hq; bv_omega
+
 /-- `grind`'s precondition on the memory with `1 + e` workers, given the pool's when there are two
 or more. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
@@ -601,7 +616,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
     by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
-    fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
+    vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
   rw [hforb]
   unfold GrindShared PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
