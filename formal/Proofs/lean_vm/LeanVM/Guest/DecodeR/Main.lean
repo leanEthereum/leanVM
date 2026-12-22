@@ -365,7 +365,7 @@ def rawPcsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
   let pc := mw T d L (val% «main» "pc_table")
   let op := (mw T d L (val% «main» "pcs_opened")).limb 0
   (pcsAtR d L (pc.limb 0) (slotIn tp.1 tp.2 (base + j)),
-    pcsWitR T d L dl₀ (frR d (fn_idx% «verify_lean_pcs_statement»)
+    pcsWitR T d L (frR d (fn_idx% «verify_lean_pcs_statement»)
       [pc * gen ^ (Digest.pcsCells * slotIn tp.1 tp.2 (base + j)), tabsR T d L]
       [gen ^ (gLogR d dl₀ (wordR d L (op * addressOfIndex (j + 1))) -
         gLogR d dl₀ (wordR d L (op * addressOfIndex j)))]))

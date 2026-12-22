@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«pcs_queries__L_loop0»
 /-!
 # A raw leanPCS statement's claims and openings, off the sites
 
-`pcsWitR T d L dl₀ fo` reads what a `verify_lean_pcs_statement` call checked (`B1.Pcs.pcsWitOf`:
+`pcsWitR T d L fo` reads what a `verify_lean_pcs_statement` call checked (`B1.Pcs.pcsWitOf`:
 each claim's bytes with its opening's proof) off its frame `fo`, the dictionary `d` an argument and
 every frame word at the sites' cells:
 
@@ -89,7 +89,7 @@ def partFrameR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pw : Array E) (dd
       (partLevels (logGTR d (pw.getD 14 0) pcsPartArms))]
 
 /-- **The walked path of tie `c` and `w` windows off `pcs_path`'s frame `fo`** (`pathWitness`). -/
-def pathWitnessR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (c w : ℕ)
+def pathWitnessR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c w : ℕ)
     (fo : Option K) (q : ℕ) (row : List K) : Walked :=
   let pw := siteWords d L fo T.pcsPathWords (ppPlace c w * pcsPathReads) pcsPathReads
   let fs := if c < 2 then walkFramesR T d L pw w 0 else if c = 2 then []
@@ -97,7 +97,7 @@ def pathWitnessR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → O
   { leafIndex := q
     leaf := row
     tie := Tie.ofCode c
-    owner := if 3 ≤ c then gLogR d dl₀ (pw.getD 1 0) else 0
+    owner := if 3 ≤ c then idxLogR d (pw.getD 1 0) else 0
     siblings := fs.flatMap fun f ↦ f.2.1
     nodes := (match fs with
         | [] => nodeOfCells (pw.getD 17 0) (pw.getD 18 0) (pw.getD 19 0)
@@ -112,12 +112,12 @@ def leafRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i : ℕ) (fo : Opti
 def lvKind (i : ℕ) : ℕ := if i = 0 then 0 else 1
 
 /-- **The `j`-th walked path of level `i`** (`walkedAt`), off the loop's frame at `g^j`. -/
-def walkedAtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (i w : ℕ)
+def walkedAtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
     (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) : Walked :=
   let lw := siteWords d L (frR d (queriesLoopFn i w) (gen ^ j :: la) []) T.pcsLoopWords
     ((lvKind i * 4 + (w - 1)) * 3) 3
   let tie := logGTR d (lw.getD 2 0) (pcsTies w)
-  pathWitnessR T d L dl₀ tie w
+  pathWitnessR T d L tie w
     (frR d (pcsPathName tie w)
       [lw.getD 1 0, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves,
         reached]
@@ -126,12 +126,12 @@ def walkedAtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Opti
     (leafRowR T d L i (frR d (leafFn i) [eqw, lw.getD 0 0] [lw.getD 1 0]))
 
 /-- The walked paths `j, j + 1, …`, `n` of them. -/
-def walkedsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (i w : ℕ)
+def walkedsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
     (links eqw tabs leaves reached : E) (la : List E) : ℕ → ℕ → List Walked
   | 0, _ => []
   | n + 1, j =>
-    walkedAtR T d L dl₀ i w links eqw tabs leaves reached la j ::
-      walkedsR T d L dl₀ i w links eqw tabs leaves reached la n (j + 1)
+    walkedAtR T d L i w links eqw tabs leaves reached la j ::
+      walkedsR T d L i w links eqw tabs leaves reached la n (j + 1)
 
 /-- A node off its three cells at `p·g^off` (`nodeAtOff`). -/
 def nodeAtR (d : Dict) (L : MemoryImage κ) (p : E) (off : ℕ) : Digest320 :=
@@ -175,16 +175,16 @@ def fullFromP (depth : ℕ) (ws : List Walked) :
 
 /-- **One opening a sampled query**, queries `q, q + 1, …`, `n` of them: the rebuilt opening its
 mark names. -/
-def queryMarksR (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (full : Array LeanPcs.Opening)
+def queryMarksR (d : Dict) (L : MemoryImage κ) (full : Array LeanPcs.Opening)
     (queries : E) : ℕ → ℕ → List LeanPcs.Opening
   | 0, _ => []
   | n + 1, q =>
-    full.getD (gLogR d dl₀ (wordR d L (queries.limb 0 * addressOfIndex (qMark + q)))) default ::
-      queryMarksR d L dl₀ full queries n (q + 1)
+    full.getD (idxLogR d (wordR d L (queries.limb 0 * addressOfIndex (qMark + q)))) default ::
+      queryMarksR d L full queries n (q + 1)
 
 /-- **The paths `pcs_queries` walked at level `i` of `2^n` words** (`pcsWalkOf`), off `pcs_tree`'s
 words `tw`: its cap, the cap's flags and its eq table. -/
-def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n i : ℕ)
+def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
     (tw : Array E) (queries tabs : E) : List Walked :=
   let w := levelWindows n i
   let cd := levelCapDepth n i
@@ -194,22 +194,22 @@ def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
   let eqw := tw.getD 2 0 * gen ^ (2 ^ levelFolds i - 2)
   let qws := siteWords d L (frR d (queriesFn i w) [leaves, reached, eqw, queries, tabs, nG] [0])
     T.pcsQueriesWords ((lvKind i * 4 + (w - 1)) * 2) 2
-  walkedsR T d L dl₀ i w (qws.getD 0 0) eqw tabs leaves reached
+  walkedsR T d L i w (qws.getD 0 0) eqw tabs leaves reached
     [nG, qws.getD 0 0, queries, qws.getD 1 0, eqw, tabs, leaves, reached] (levelQueries n i) 0
 
 /-- **The phase of level `i` of `2^n` words off `pcs_tree`'s frame `ft`** (`pcsPhaseOf`). -/
-def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n i : ℕ)
+def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
     (ft : Option K) (queries tabs : E) : List LeanPcs.Opening :=
   let tw := siteWords d L ft T.pcsTreeWords (lvKind i * 3) 3
-  let ws := pcsWalkR T d L dl₀ n i tw queries tabs
-  queryMarksR d L dl₀
+  let ws := pcsWalkR T d L n i tw queries tabs
+  queryMarksR d L
     (fullFromP (qw * levelWindows n i) ws
       (withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws) []).toArray
     queries (levelQueries n i) 0
 
 /-- **The phase of level `i` of the opening of `2^n` words** (`pcsLevelOf`), off `pcs_open`'s
 words `ow`: its chain, shape, point, stream and `pcs_final`'s returns. -/
-def pcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n : ℕ)
+def pcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
     (ow : Array E) (tabs : E) (i : ℕ) : List LeanPcs.Opening :=
   let lv := levelRecPtr (ow.getD 0 0) i
   let ls := levelShapePtr (ow.getD 1 0) i
@@ -217,7 +217,7 @@ def pcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Opti
   if i + 1 < levelCount n then
     let lw := siteWords d L (frR d (levelFn i) [lv, ls, pt, tabs] []) T.pcsLevelWords
       (lvKind i * 4) 4
-    pcsPhaseR T d L dl₀ n i
+    pcsPhaseR T d L n i
       (frR d (treeFn i) (lw.getD 0 0 :: pt :: tabs :: treeShapeArgs n i)
         [lw.getD 1 0, lw.getD 2 0, lw.getD 3 0])
       (lw.getD 0 0) tabs
@@ -226,16 +226,16 @@ def pcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Opti
       (frR d (fn_idx% «pcs_final») [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
         [ow.getD 4 0, ow.getD 5 0])
       T.pcsWords 13 4
-    pcsPhaseR T d L dl₀ n i
+    pcsPhaseR T d L n i
       (frR d (treeFn i) (lw.getD 0 0 :: pt :: tabs :: treeShapeArgs n i)
         [lw.getD 1 0, lw.getD 2 0, lw.getD 3 0])
       (lw.getD 0 0) tabs
 
 /-- The phases of levels `i, i + 1, …`, `m` of them. -/
-def pcsLevelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (n : ℕ)
+def pcsLevelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
     (ow : Array E) (tabs : E) : ℕ → ℕ → List (List LeanPcs.Opening)
   | 0, _ => []
-  | m + 1, i => pcsLevelR T d L dl₀ n ow tabs i :: pcsLevelsR T d L dl₀ n ow tabs m (i + 1)
+  | m + 1, i => pcsLevelR T d L n ow tabs i :: pcsLevelsR T d L n ow tabs m (i + 1)
 
 /-- **A claim's bytes** (`LeanPcs.claimBytes` at the rate exponent `1`), its point a list. -/
 def claimBytesL (n : ℕ) (root : Digest320) (ood : E) (point : List E) (value : E) : Bytes :=
@@ -252,7 +252,7 @@ def digestAtLanesR (d : Dict) (L : MemoryImage κ) (p : E) : Digest320 :=
 
 /-- **One claim of a statement and its opening** (`pcsOpeningOf`), off its `pcs_claim_opening`
 call at `hl`. -/
-def pcsOpeningR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+def pcsOpeningR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (hl tabs : E) : Bytes × Proof :=
   let cw := siteWords d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] []) T.pcsWords 3 4
   let n := pcsMinVars + logGTR d (cw.getD 0 0) pcsNSizes
@@ -265,21 +265,27 @@ def pcsOpeningR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Op
       (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 6)),
     proofOfRead n (digestAtLanesR d L (cw.getD 2 0))
       (wordsFromR d L ((ow.getD 3 0).limb 0) (openScalars n))
-      (pcsLevelsR T d L dl₀ n ow tabs (levelCount n) 0))
+      (pcsLevelsR T d L n ow tabs (levelCount n) 0))
 
 /-- Claims `c, c + 1, …` of a statement, `m` of them. -/
-def pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+def pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (hl tabs : E) : ℕ → ℕ → List (Bytes × Proof)
   | 0, _ => []
   | m + 1, c =>
-    pcsOpeningR T d L dl₀ (hashPtr hl c) tabs :: pcsOpeningsR T d L dl₀ hl tabs m (c + 1)
+    pcsOpeningR T d L (hashPtr hl c) tabs :: pcsOpeningsR T d L hl tabs m (c + 1)
 
 /-- **The claims and openings a `verify_lean_pcs_statement` call checked, off its frame `fo`**
 (`pcsWitOf`). -/
-def pcsWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (fo : Option K) :
+def pcsWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     List (Bytes × Proof) :=
   let vw := siteWords d L fo T.pcsWords 0 3
-  pcsOpeningsR T d L dl₀ (vw.getD 0 0) (vw.getD 1 0) (logGTR d (vw.getD 2 0) pcsMaxClaims + 1) 0
+  pcsOpeningsR T d L (vw.getD 0 0) (vw.getD 1 0) (logGTR d (vw.getD 2 0) pcsMaxClaims + 1) 0
+
+/-- **The small index off the lane table is the witness's** (`idxLog`). -/
+theorem idxLogR_idxLog {d : Dict} (hls : Lanes512 d) {dl₀ : K → Option ℕ}
+    (hdl : DiscreteLogSpec (dlR d dl₀)) (x : E) : idxLogR d x = idxLog x := by
+  rw [hls.idxLogR_eq hdl, gLogR_eq hdl]
+  rfl
 
 /-! ## A frame's words at a site -/
 
@@ -372,7 +378,7 @@ theorem pathWitness_data (c w : ℕ) (rd : Reader) (V : FrameMap) (σ : Val) (q 
       { leafIndex := q
         leaf := row
         tie := Tie.ofCode c
-        owner := if 3 ≤ c then Main.gLog (σ (.n (ppOwner (c - 3)))) else 0
+        owner := if 3 ≤ c then idxLog (σ (.n (ppOwner (c - 3)))) else 0
         siblings := ((pathFrames V σ c w).map frameData).flatMap fun f ↦ f.2.1
         nodes := (match (pathFrames V σ c w).map frameData with
             | [] => pathLeafNode σ c w
@@ -407,7 +413,7 @@ theorem pwUp_n (k0 v : ℕ) : pwUp ppLeaf k0 v = .n (pwUp ppLeaf k0 v).idx := by
 
 section Path
 
-variable (d : Dict) (hls : Lanes256 d) (L : MemoryImage κ) {c w : ℕ} {σ : Val} {pw : Array E}
+variable (d : Dict) (hls : Lanes512 d) (L : MemoryImage κ) {c w : ℕ} {σ : Val} {pw : Array E}
 include hls
 
 /-- **The walked windows off the sites are the witness's** (`walkFrames`). -/
@@ -434,7 +440,7 @@ theorem walkFramesR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPat
       hpw (2 + 3 * v + 0 + 1) (by rw [hR]; omega), hpw (2 + 3 * v + 0 + 2) (by rw [hR]; omega),
       show 2 + 3 * v + 0 + 1 = 2 + 3 * v + 1 from rfl,
       show 2 + 3 * v + 0 + 2 = 2 + 3 * v + 2 from rfl, h0, h1, h2, ← pwUp_n,
-      hls.logGTR_eq (b := 2 ^ qw) (by rw [hq]; omega)]
+      hls.lanes256.logGTR_eq (b := 2 ^ qw) (by rw [hq]; omega)]
     have hk := logGTWith_lt gLanes (σ (.n (pwAt (pathK0 c) v))) (b := 2 ^ qw) (by rw [hq]; omega)
     rw [logGTWith_gLanes] at hk ⊢
     generalize logGT (σ (.n (pwAt (pathK0 c) v))) (2 ^ qw) = k at hk ⊢
@@ -498,7 +504,7 @@ theorem partFrameR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPath
     dsimp only
     rw [hpw 14 (by rw [hR]; omega), hpw 15 (by rw [hR]; omega), hpw 16 (by rw [hR]; omega),
       pcsPathVal_14 hc3 hb, pcsPathVal_15 hc3 hb, pcsPathVal_16 hc3 hb,
-      hls.logGTR_eq (b := pcsPartArms) (by decide)]
+      hls.lanes256.logGTR_eq (b := pcsPartArms) (by decide)]
     have ha := logGTWith_lt gLanes (σ (.n (ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w))))
       (b := pcsPartArms) (by decide)
     rw [logGTWith_gLanes] at ha ⊢
@@ -518,7 +524,7 @@ theorem partFrameR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPath
 its specialization's cells. -/
 theorem pathWitnessR_eq {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (hw1 : 1 ≤ w)
     (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) (args rets : List E) (q : ℕ) (row : List K) :
-    pathWitnessR cellTabs d L dl₀ c w (frR d (pcsPathName c w) args rets) q row =
+    pathWitnessR cellTabs d L c w (frR d (pcsPathName c w) args rets) q row =
       pathWitness c w (rdR d L) (framesR d L) (framesR d L (pcsPathName c w) args rets) q
         row := by
   have hR : pcsPathReads = 20 := rfl
@@ -559,11 +565,11 @@ theorem pathWitnessR_eq {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d
           walkFramesR_eq d hls L hpw (by rw [hn]; exact hI) (ppI w (c - 3)) 0 (by rw [hn]; omega),
           hk, partFrameR_eq d hls L hpw (by omega), walkFrames, List.range_eq_range']
   -- the owner
-  have ho : (if 3 ≤ c then gLogR d dl₀ (pw.getD 1 0) else 0) =
-      if 3 ≤ c then Main.gLog (σ (.n (ppOwner (c - 3)))) else 0 := by
+  have ho : (if 3 ≤ c then idxLogR d (pw.getD 1 0) else 0) =
+      if 3 ≤ c then idxLog (σ (.n (ppOwner (c - 3)))) else 0 := by
     by_cases h3 : 3 ≤ c
     · rw [ite_eq_left h3, ite_eq_left h3, hpw 1 (by rw [hR]; omega), pcsPathVal_owner h3,
-        gLogR_eq hdl]
+        idxLogR_idxLog hls hdl]
     · rw [ite_eq_right h3, ite_eq_right h3]
   -- the leaf's node, where no frame is read
   have hleaf : 2 ≤ c → nodeOfCells (pw.getD 17 0) (pw.getD 18 0) (pw.getD 19 0) =
@@ -594,7 +600,7 @@ end Path
 
 section Level
 
-variable (d : Dict) (hls : Lanes256 d) (L : MemoryImage κ) {dl₀ : K → Option ℕ}
+variable (d : Dict) (hls : Lanes512 d) (L : MemoryImage κ) {dl₀ : K → Option ℕ}
   (hdl : DiscreteLogSpec (dlR d dl₀))
 
 /-- **A row off the sites is the witness's** (`leafRow`). -/
@@ -629,7 +635,7 @@ include hls hdl in
 /-- **The `j`-th walked path off the sites is the witness's** (`walkedAt`). -/
 theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) :
-    walkedAtR cellTabs d L dl₀ i w links eqw tabs leaves reached la j =
+    walkedAtR cellTabs d L i w links eqw tabs leaves reached la j =
       walkedAt (rdR d L) (framesR d L) i w links eqw tabs leaves reached la j := by
   generalize hσ' : framesR d L (queriesLoopFn i w) (gen ^ j :: la) [] = σ
   have hσ : ∀ v, σ (.n v) = fwR d L (frR d (queriesLoopFn i w) (gen ^ j :: la) [])
@@ -645,7 +651,7 @@ theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
   have hT : pcsTies w ≤ 256 := by show 3 + 6 * w ≤ 256; omega
   unfold walkedAtR walkedAt
   dsimp only
-  rw [hσ', hlw 0 (by omega), hlw 1 (by omega), hlw 2 (by omega), hls.logGTR_eq hT]
+  rw [hσ', hlw 0 (by omega), hlw 1 (by omega), hlw 2 (by omega), hls.lanes256.logGTR_eq hT]
   have htie := logGTWith_lt gLanes (σ (.n (pcsLoopVals.getD 2 0))) (b := pcsTies w)
     (by show 0 < 3 + 6 * w; omega)
   rw [logGTWith_gLanes] at htie ⊢
@@ -657,7 +663,7 @@ theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
 include hls hdl in
 theorem walkedsR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     (links eqw tabs leaves reached : E) (la : List E) : ∀ n j,
-    walkedsR cellTabs d L dl₀ i w links eqw tabs leaves reached la n j =
+    walkedsR cellTabs d L i w links eqw tabs leaves reached la n j =
       (List.range' j n).map (walkedAt (rdR d L) (framesR d L) i w links eqw tabs leaves reached la)
   | 0, _ => rfl
   | n + 1, j => by
@@ -669,7 +675,7 @@ include hls hdl in
 at its specialization's cells. -/
 theorem pcsWalkR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindows n i ≤ 4)
     (args rets : List E) (queries tabs : E) :
-    pcsWalkR cellTabs d L dl₀ n i
+    pcsWalkR cellTabs d L n i
         (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3) 3)
         queries tabs =
       pcsWalkOf (rdR d L) (framesR d L) n i (framesR d L (treeFn i) args rets) queries tabs := by
@@ -790,24 +796,24 @@ theorem fullFromP_eq (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (ws 
 
 section Phase
 
-variable (d : Dict) (hls : Lanes256 d) (L : MemoryImage κ) {dl₀ : K → Option ℕ}
+variable (d : Dict) (hls : Lanes512 d) (L : MemoryImage κ) {dl₀ : K → Option ℕ}
   (hdl : DiscreteLogSpec (dlR d dl₀))
 
-include hdl in
+include hls hdl in
 theorem queryMarksR_eq (full : List LeanPcs.Opening) (queries : E) : ∀ n q,
-    queryMarksR d L dl₀ full.toArray queries n q = (List.range' q n).map fun q ↦
-      full.getD (Main.gLog (memRead (rdR d L) queries (qMark + q))) default
+    queryMarksR d L full.toArray queries n q = (List.range' q n).map fun q ↦
+      full.getD (idxLog (memRead (rdR d L) queries (qMark + q))) default
   | 0, _ => rfl
   | n + 1, q => by
     rw [queryMarksR, queryMarksR_eq full queries n (q + 1), List.range'_succ, List.map_cons,
-      List.getD_toArray, gLogR_eq hdl]
+      List.getD_toArray, idxLogR_idxLog hls hdl]
     rfl
 
 include hls hdl in
 /-- **A level's phase off the sites is the witness's** (`pcsPhaseOf`). -/
 theorem pcsPhaseR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindows n i ≤ 4)
     (args rets : List E) (queries tabs : E) :
-    pcsPhaseR cellTabs d L dl₀ n i (frR d (treeFn i) args rets) queries tabs =
+    pcsPhaseR cellTabs d L n i (frR d (treeFn i) args rets) queries tabs =
       pcsPhaseOf (rdR d L) (framesR d L) n i (framesR d L (treeFn i) args rets) queries tabs := by
   have hσ : ∀ v, framesR d L (treeFn i) args rets (.n v) =
       fwR d L (frR d (treeFn i) args rets) (cellOf (treeFn i) v) :=
@@ -820,7 +826,7 @@ theorem pcsPhaseR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWind
       (t := 0) (by omega)
   unfold pcsPhaseR pcsPhaseOf
   dsimp only
-  rw [pcsWalkR_eq d hls L hdl hw1 hw4, hcap, queryMarksR_eq d L hdl,
+  rw [pcsWalkR_eq d hls L hdl hw1 hw4, hcap, queryMarksR_eq d hls L hdl,
     fullFromP_eq (capLevel (capNode (rdR d L)
       (framesR d L (treeFn i) args rets (.n (treeCapVal i))))
       (qw * levelWindows n i) (levelCapDepth n i)) (qw * levelWindows n i)
@@ -847,7 +853,7 @@ include hls hdl in
 /-- **A level's phase of an opening off the sites is the witness's** (`pcsLevelOf`). -/
 theorem pcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow : Array E}
     (how : OpenWords ow σo) (tabs : E) {i : ℕ} (hi : i < levelCount n) :
-    pcsLevelR cellTabs d L dl₀ n ow tabs i = pcsLevelOf (rdR d L) (framesR d L) n σo tabs i := by
+    pcsLevelR cellTabs d L n ow tabs i = pcsLevelOf (rdR d L) (framesR d L) n σo tabs i := by
   obtain ⟨h0, h1, h2, -, h4, h5⟩ := how
   obtain ⟨hw1, hw4⟩ := levelWindows_range h16 h32 hi
   unfold pcsLevelR pcsLevelOf
@@ -909,7 +915,7 @@ theorem pcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow
 include hls hdl in
 theorem pcsLevelsR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow : Array E}
     (how : OpenWords ow σo) (tabs : E) : ∀ m i, i + m ≤ levelCount n →
-    pcsLevelsR cellTabs d L dl₀ n ow tabs m i =
+    pcsLevelsR cellTabs d L n ow tabs m i =
       (List.range' i m).map (pcsLevelOf (rdR d L) (framesR d L) n σo tabs)
   | 0, _, _ => rfl
   | m + 1, i, h => by
@@ -935,7 +941,7 @@ theorem claimBytesL_eq (n : ℕ) (point crec : E) :
 include hls hdl in
 /-- **A claim and its opening off the sites are the witness's** (`pcsOpeningOf`). -/
 theorem pcsOpeningR_eq (hl tabs : E) :
-    pcsOpeningR cellTabs d L dl₀ hl tabs = pcsOpeningOf (rdR d L) (framesR d L) hl tabs := by
+    pcsOpeningR cellTabs d L hl tabs = pcsOpeningOf (rdR d L) (framesR d L) hl tabs := by
   generalize hσc' : framesR d L (fn_idx% «pcs_claim_opening») [hl, tabs] [] = σc
   have hσc : ∀ v, σc (.n v) = fwR d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] [])
       (cellOf (fn_idx% «pcs_claim_opening») v) := fun v ↦ by
@@ -956,7 +962,7 @@ theorem pcsOpeningR_eq (hl tabs : E) :
     siteWords_getD d L hσc hrun (t := 3) (by omega)
   unfold pcsOpeningR pcsOpeningOf
   dsimp only
-  rw [hσc', c0, c1, c2, c3, hls.logGTR_eq (b := pcsNSizes) (by decide)]
+  rw [hσc', c0, c1, c2, c3, hls.lanes256.logGTR_eq (b := pcsNSizes) (by decide)]
   have hm := logGTWith_lt gLanes (σc (.n (val% «pcs_claim_opening» "nsel"))) (b := pcsNSizes)
     (by decide)
   rw [logGTWith_gLanes] at hm ⊢
@@ -995,7 +1001,7 @@ theorem pcsOpeningR_eq (hl tabs : E) :
 
 include hls hdl in
 theorem pcsOpeningsR_eq (hl tabs : E) : ∀ m c,
-    pcsOpeningsR cellTabs d L dl₀ hl tabs m c =
+    pcsOpeningsR cellTabs d L hl tabs m c =
       (List.range' c m).map fun c ↦ pcsOpeningOf (rdR d L) (framesR d L) (hashPtr hl c) tabs
   | 0, _ => rfl
   | m + 1, c => by
@@ -1005,7 +1011,7 @@ theorem pcsOpeningsR_eq (hl tabs : E) : ∀ m c,
 include hls hdl in
 /-- **Off the frame map's frame, the reader is `pcsWitOf`.** -/
 theorem pcsWitR_eq (args rets : List E) :
-    pcsWitR cellTabs d L dl₀ (frR d (fn_idx% «verify_lean_pcs_statement») args rets) =
+    pcsWitR cellTabs d L (frR d (fn_idx% «verify_lean_pcs_statement») args rets) =
       pcsWitOf (rdR d L) (framesR d L (fn_idx% «verify_lean_pcs_statement») args rets)
         (framesR d L) := by
   generalize hσ' : framesR d L (fn_idx% «verify_lean_pcs_statement») args rets = σ
@@ -1025,7 +1031,7 @@ theorem pcsWitR_eq (args rets : List E) :
     siteWords_getD d L hσ hrun (t := 2) (by omega)
   unfold pcsWitR pcsWitOf
   dsimp only
-  rw [v0, v1, v2, hls.logGTR_eq (b := pcsMaxClaims) (by decide), pcsOpeningsR_eq d hls L hdl,
+  rw [v0, v1, v2, hls.lanes256.logGTR_eq (b := pcsMaxClaims) (by decide), pcsOpeningsR_eq d hls L hdl,
     ← List.range_eq_range']
   rfl
 

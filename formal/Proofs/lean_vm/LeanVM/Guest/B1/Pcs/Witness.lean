@@ -94,6 +94,18 @@ abbrev pcsTieLevel : ℕ := guest_const% PCS_TIE_LEVEL
 /-- The ties `pcs_queries` dispatches on at `w` windows. -/
 abbrev pcsTies (w : ℕ) : ℕ := pcsTieLevel + qw * w
 
+/-- **A small index off its word**: the exponent `Main.gLog x` if it is below `512`, else `0`. The
+witness reads by it the two indices among a level's walked paths, a sampled query's mark and a
+merged path's owner. A level has at most `292` queries (`LeanPcs.level_bounds`). -/
+noncomputable def idxLog (x : E) : ℕ := if Main.gLog x < 512 then Main.gLog x else 0
+
+theorem idxLog_eq_gLog {x : E} (h : Main.gLog x < 512) : idxLog x = Main.gLog x := by
+  simp [idxLog, h]
+
+theorem idxLog_lt (x : E) : idxLog x < 512 := by
+  unfold idxLog
+  split <;> omega
+
 /-! ## The specializations -/
 
 /-- `pcs_level`'s specialization of level `i`. -/
@@ -226,7 +238,7 @@ noncomputable def pathWitness (c w : ℕ) (_rd : Reader) (V : FrameMap) (σ : Va
   { leafIndex := q
     leaf := row
     tie := Tie.ofCode c
-    owner := if 3 ≤ c then Main.gLog (σ (.n (ppOwner (c - 3)))) else 0
+    owner := if 3 ≤ c then idxLog (σ (.n (ppOwner (c - 3)))) else 0
     siblings := fs.flatMap fun f ↦ frameSibs f.1 f.2.1 f.2.2
     nodes := (match fs with
         | [] => pathLeafNode σ c w
@@ -302,7 +314,7 @@ noncomputable def pcsPhaseOf (rd : Reader) (V : FrameMap) (n i : ℕ) (σt : Val
   let full := fullOpenings (capLevel (capNode rd (σt (.n (treeCapVal i)))) (qw * w) cd)
     (qw * w) (qw * w + cd) (pcsWalkOf rd V n i σt queries tabs)
   (List.range (levelQueries n i)).map fun q ↦
-    full.getD (Main.gLog (memRead rd queries (qMark + q))) default
+    full.getD (idxLog (memRead rd queries (qMark + q))) default
 
 /-- The arguments of level `i`'s `pcs_tree` call after its queries, its point and the tables: its
 queries' count, its cap's depth from `PCS_CAP_MIN` and its windows less one, each in the exponent
