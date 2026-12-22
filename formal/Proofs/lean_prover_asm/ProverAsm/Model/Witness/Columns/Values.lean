@@ -71,6 +71,26 @@ theorem stateSlotsAt_eq (R : Array (Array K)) (h : Nat) (blocks : Array KeccakSt
     · rw [laneK_zeroState, cellAt_ge (by omega)]
     · rfl
 
+/-- **The committed states are `write_committed`'s column**: a column `col` of lanes whose slot `s`
+of step `x` is lane `s mod 25` of step `x`'s input after `depth · (s / 25)` rounds (the conclusion
+of the Keccak reduction's `writeCommitted_col`, at `slots = 50`, `depth = 12`) holds, as words,
+`stateSlotsAt`, the values `Blocks::place` writes. -/
+theorem stateSlotsAt_of_col (inputs : Array KeccakState) (n slots depth : Nat) (col : Nat → UInt64)
+    (hslots : slots = qkeccakSlots) (hdepth : depth = keccakDepth)
+    (hcol : ∀ {s x : Nat}, s < slots → x < n → col (s * n + x) =
+      Keccak.lane (roundsOf 0 (depth * (s / 25)) (inputs[x]?.getD zeroState)) (s % 25))
+    {x : Nat} (hx : x < n) {k : Nat} (hk : k < qkeccakSlots) :
+    K.ofLane (col (k * n + x)) = (stateSlotsAt inputs x)[k] := by
+  subst hslots hdepth
+  rw [hcol hk hx, keccakDepth_eq]
+  rw [qkeccakSlots_eq] at hk
+  simp only [stateSlotsAt, Vector.getElem_ofFn, Array.getD_eq_getD_getElem?]
+  split_ifs with h25
+  · rw [show k / 25 = 0 by omega, show k % 25 = k by omega]
+    rfl
+  · rw [show k / 25 = 1 by omega, show k % 25 = k - 25 by omega]
+    rfl
+
 /-- A memory cell's values are the memory's columns' words. -/
 theorem cellValues_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (r : Run)
     (hr : RunAgrees img acc r) (logs : List Nat) {i : Nat} (hi : i < 2 ^ κ) {c : Nat} (hc : c < 4) :
