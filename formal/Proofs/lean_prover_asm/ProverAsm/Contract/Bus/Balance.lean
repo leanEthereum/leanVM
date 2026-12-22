@@ -153,7 +153,8 @@ scratch at `sc` holding `line` (`ScratchPre`); the result's 120 bytes at RDI map
 bytes `inputs`, apart from the scratch, which no write of the call may reach (the inputs'
 predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
 least the framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked
-(`PanicFree`); the direction flag clear.
+(`PanicFree`); the counter and the round constants none of the runtime's or the pool's (`RodataSafe`); the direction
+flag clear.
 The regions are apart, off the stack, none of the runtime's. -/
 def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : BalanceArgs) (m : MachineData) : Prop :=
@@ -166,6 +167,7 @@ def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool 
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧
     Regions σ m S rs ∧ ScratchPre σ sc line rs m.dmem ∧ PanicFree S (rs ++ scratchRegions sc line) m ∧
+    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem busShared ∧
     ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (scratchRegions sc line) p ∧
       ¬ scratch m S p ∧ (m.dmem.get? p).isSome
 

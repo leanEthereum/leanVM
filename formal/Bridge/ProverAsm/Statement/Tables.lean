@@ -1,6 +1,7 @@
 module
 
 public import Bridge.Elf.X64.Spec.Mem
+public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
 # The read-only data the prover's entry points read
@@ -8,14 +9,16 @@ public import Bridge.Elf.X64.Spec.Mem
 A contract of an entry point whose code reads read-only data (the constant pools `.LCPI<n>_<k>`, tables
 `.Lanon…`) takes it as a hypothesis: each table, a label and its bytes, holds them at the label's address,
 apart from the stack and aligned as the code's loads need (`TableAt`, `TablesAt`). The Keccak contracts
-(`Statement/Keccak/Contracts.lean`) and the commitment's (`Statement/Commit/X64.lean`) share these.
+(`Statement/Keccak/Contracts.lean`) and the commitment's (`Statement/Commit/X64.lean`) share these. A contract whose
+call allocates or dispatches also takes the data it reads to be none of the runtime's and none of the pool's
+(`RodataSafe`), which those calls may write.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Statement
 
-open NativeRustcX64
+open NativeRustcX64 ProverAsm.Runtime
 
 /-- The alignment a table's address needs: `32` for the tables the code reads with an aligned 32-byte move
 (`vmovdqa`, which faults on a misaligned address in Kraken's semantics as on the machine), which the assembly
@@ -62,6 +65,12 @@ def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : 
   ∀ t ∈ ts, Apart a len (label t.1).toBitVec t.2.length
 
 end
+
+/-- **Read-only data no call can write**: no byte of the regions `rs` (the tables a contract reads,
+`GLOBAL_PANIC_COUNT`, the round constants) is the runtime's or the memory of the pool at `pool` with `T` workers at
+`wp`, which the allocator's calls (`RtPost`) and a dispatch (`DispatchMem`) may write. -/
+def RodataSafe (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ r ∈ rs, ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T d (r.1 + BitVec.ofNat 64 i)
 
 end ProverAsm.Statement
 
