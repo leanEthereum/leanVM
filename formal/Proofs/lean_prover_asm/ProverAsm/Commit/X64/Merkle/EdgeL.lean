@@ -18,8 +18,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Commit.MerkleBuilderNew
 
-set_option maxRecDepth 100000
-
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 

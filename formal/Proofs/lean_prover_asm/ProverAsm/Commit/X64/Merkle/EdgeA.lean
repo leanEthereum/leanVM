@@ -20,8 +20,6 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverAsm.Model.Merkle ProverX64V3Clmul.Commit.MerkleBuilderNew
 open ProverAsm.Statement.Transcript (lanesBytes)
 
-set_option maxRecDepth 100000
-
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
@@ -74,13 +72,13 @@ theorem step1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   refine At2.walk hp hA wA ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS299 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS299 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · -- no zero block, `Staged`
     rintro st' ⟨hm, hc, hpc⟩
     have ha := args_of hW hc.2.2.2.2.1 hc.2.2.2.1

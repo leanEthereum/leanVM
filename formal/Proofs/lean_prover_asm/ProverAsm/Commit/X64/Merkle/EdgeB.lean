@@ -19,8 +19,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Commit.MerkleBuilderNew
 
-set_option maxRecDepth 100000
-
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
@@ -79,7 +77,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       decide) hreg (notGot_frame hpre (by omega) hA.fixed (.inl rfl))
   refine At2.walk hp hA wB ⟨trivial, trivial, trivial, rfl, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS293 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS293 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · -- levels below the top: `cL` at level `0`
     rintro st' ⟨hm, hc, hpc⟩
     have hbx := hboxc hc.2.1

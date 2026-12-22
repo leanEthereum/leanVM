@@ -20,8 +20,6 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverAsm.Model.Merkle ProverX64V3Clmul.Commit.MerkleBuilderNew
 open ProverAsm.Statement.Transcript (lanesBytes)
 
-set_option maxRecDepth 100000
-
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
@@ -128,7 +126,7 @@ theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       rw [hsub]
       omega
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by decide)).mono fun _ h => .inl (.inr h)
+    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h => .inl (.inr h)
   · -- the last call, `Staged`
     rintro st1 ⟨hm, hc, hpc⟩
     have hst := hlast hc.2.2.1
