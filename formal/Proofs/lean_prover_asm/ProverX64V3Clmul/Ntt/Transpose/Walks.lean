@@ -1,0 +1,225 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transpose.Cuts
+public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.EdgeFast
+public meta import ProverX64V3Clmul.Ntt.Transpose.Cuts
+public meta import Elf.X64.Sym.WalkCmd
+public meta import Bridge.ProverX64V3Clmul.Code.Ntt.TransposeLaneMajorClosure0Closure0
+
+/-!
+# `transpose_lane_major`'s task closure: the walks between its cuts
+
+Each walk from a cut (`ProverX64V3Clmul.Ntt.Transpose.Cuts`) to the next cuts, calls and stops,
+checked by the kernel, and each leaf's edge to the cut it reaches (`edgeOk2`, a call's `callOk2`,
+the return's `exitOk`). The two divisions of the task's head (`div`, which the executor does not
+follow) are continued from the state `step_div` leaves (`wD64`, `wD32`, ghosts `50` and `51` the
+quotient and the remainder). The leaves that no run reaches have no edge: a tile past the output's
+chunks (`t` at least their count, a tile of length `0`), `row_words` or `tile_rows` zero (`.L…_47`
+from `.L…_13` or `.L…_18` straight, `.L…_38`). The calls of stop entries are walks of their own
+from a stack of one word (`stT`, `wS411` to `wS426`).
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transpose
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The state after a division of the task's head: RAX and RDX ghosts `50` and `51`. -/
+def afterDiv (S : SState) : SState :=
+  ((S.setReg .rax (some (.var 50))).setReg .rdx (some (.var 51))).setFlags unknownFlags
+
+/-- A stop site's state: RSP at the base of a one-word region (where the call pushes its return
+address). -/
+def stT : SState := init [8] [(.rsp, .ptr 0 8)]
+
+sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
+theorem wEntry_1 :
+    callOk2 ([(20, .load 1 0 8)]) [(.rax, 42)] [] entry c15 4 wEntry.S1 [(0, 0, 176)] [] [] = true := by
+  decide +kernel
+theorem wEntry_0 : exitOk 176 entry.toCut wEntry.S0 (.var 16) [(0, 0, 176)] = true := by decide +kernel
+
+sym_walk w15 := run code (jumpTable code) cuts c15.i c15.S
+theorem w15_0 :
+    edgeOk2 ([(29, .bin .add .W64 (.var 42) (.label "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL@DTPOFF"))]) c15 c16 4 w15.S0 [] = true := by
+  decide +kernel
+
+sym_walk w16 := run code (jumpTable code) cuts c16.i c16.S
+theorem w16_0 :
+    edgeOk2 ([(21, .load 4 0 8), (22, .load 4 8 8), (41, .bin .add .W64 (.var 42) (.bin .add .W64 (.label "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL@DTPOFF") (.lit 8)))]) c16 c17 5 w16.S0 [] = true := by
+  decide +kernel
+
+sym_walk w17 := run code (jumpTable code) cuts c17.i c17.S
+theorem w17_0 :
+    edgeOk2 ([(23, .load 5 0 8), (30, .var 4)]) c17 head 7 w17.S0 [(0, 8, 88)] = true := by
+  decide +kernel
+
+sym_walk wHead := run code (jumpTable code) cuts head.i head.S
+
+sym_walk wD64 := run code (jumpTable code) cuts 53 (afterDiv wHead.S2)
+theorem wD64_5 :
+    callOk2 ([(25, .load 7 8 8), (24, .load 7 0 8), (28, .load 7 48 8), (43, .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30))) (.load 6 8 8))) (.load 6 8 8) (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30)))), (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, .bin .add .W64 (.load 6 0 8) (.bin .shl .W64 (.bin .mul .W64 (.load 6 8 8) (.var 30)) (.lit 3)))]) [] [] head c365 9 wD64.S5 [(0, 0, 120)] [] [] = true := by
+  decide +kernel
+theorem wD64_7 :
+    edgeOk2 ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30))) (.load 6 8 8))) (.load 6 8 8) (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30)))), (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, .bin .add .W64 (.load 6 0 8) (.bin .shl .W64 (.bin .mul .W64 (.load 6 8 8) (.var 30)) (.lit 3)))]) head c98 9 wD64.S7 [(0, 24, 120)] = true := by
+  decide +kernel
+
+sym_walk wD32 := run code (jumpTable code) cuts 59 (afterDiv wHead.S1)
+theorem wD32_5 :
+    callOk2 ([(25, .load 7 8 8), (24, .load 7 0 8), (28, .load 7 48 8), (43, .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30))) (.load 6 8 8))) (.load 6 8 8) (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30)))), (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, .bin .add .W64 (.load 6 0 8) (.bin .shl .W64 (.bin .mul .W64 (.load 6 8 8) (.var 30)) (.lit 3)))]) [] [] head c365 9 wD32.S5 [(0, 0, 120)] [] [] = true := by
+  decide +kernel
+theorem wD32_7 :
+    edgeOk2 ([(28, .load 7 48 8), (25, .load 7 8 8), (24, .load 7 0 8), (43, .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30))) (.load 6 8 8))) (.load 6 8 8) (.bin .sub .W64 (.load 6 16 8) (.bin .mul .W64 (.load 6 8 8) (.var 30)))), (26, .load 7 16 8), (34, .load 7 24 8), (35, .load 7 32 8), (27, .load 7 40 8), (44, .bin .add .W64 (.load 6 0 8) (.bin .shl .W64 (.bin .mul .W64 (.load 6 8 8) (.var 30)) (.lit 3)))]) head c98 9 wD32.S7 [(0, 24, 120)] = true := by
+  decide +kernel
+
+sym_walk w365 := run code (jumpTable code) cuts c365.i c365.S
+theorem w365_0 :
+    edgeOk2 ([]) c365 c98 9 w365.S0 [(8, 32, 33)] = true := by
+  decide +kernel
+
+sym_walk w98 := run code (jumpTable code) cuts c98.i c98.S
+theorem w98_3 :
+    edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, .bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 43) (.lit 8))), (52, .bin .add .W64 (.load 8 16 8) (.bin .mul .W64 (.load 10 0 8) (.lit 8))), (53, .bin .sub .W64 (.bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 43) (.lit 8))) (.bin .mul .W64 (.load 10 0 8) (.lit 8))), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)]) c98 c192 14 w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
+  decide +kernel
+theorem w98_7 :
+    edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, .bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 43) (.lit 8))), (52, .bin .add .W64 (.load 8 16 8) (.bin .mul .W64 (.load 10 0 8) (.lit 8))), (53, .bin .sub .W64 (.bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 43) (.lit 8))) (.bin .mul .W64 (.load 10 0 8) (.lit 8))), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)]) c98 c192 14 w98.S7 [(0, 16, 128), (8, 0, 32)] = true := by
+  decide +kernel
+theorem w98_8 :
+    callOk2 ([(69, .load 8 24 8), (70, .bin .sub .W64 (.bin .shr .W64 (.bin .add .W64 (.var 43) (.lit 7)) (.lit 3)) (.load 8 24 8))]) [] [] c98 c379 14 w98.S8 [(0, 0, 104), (8, 0, 8)] [(8, 8, 24)] [] = true := by
+  decide +kernel
+theorem w98_9 :
+    edgeOk2 ([(69, .load 8 24 8), (73, .load 8 24 8), (70, .bin .sub .W64 (.bin .shr .W64 (.bin .add .W64 (.var 43) (.lit 7)) (.lit 3)) (.load 8 24 8))]) c98 c117 14 w98.S9 [(0, 16, 104), (8, 0, 8)] = true := by
+  decide +kernel
+
+sym_walk w379 := run code (jumpTable code) cuts c379.i c379.S
+theorem w379_0 :
+    edgeOk2 ([(73, .load 8 24 8)]) c379 c117 14 w379.S0 [] = true := by
+  decide +kernel
+
+sym_walk w117 := run code (jumpTable code) cuts c117.i c117.S
+theorem w117_0 :
+    edgeOk2 ([(45, .bin .add .W64 (.load 8 16 8) (.bin .shl .W64 (.var 73) (.lit 6))), (46, .var 73)]) c117 c138 14 w117.S0 [] = true := by
+  decide +kernel
+theorem w117_1 :
+    callOk2 ([(72, .load 8 16 8)]) [] [] c117 c132 14 w117.S1 [(0, 0, 8)] [] [] = true := by
+  decide +kernel
+
+sym_walk w132 := run code (jumpTable code) cuts c132.i c132.S
+theorem w132_0 :
+    edgeOk2 ([(45, .bin .add .W64 (.lit 18446744073709551552) (.bin .add .W64 (.var 72) (.bin .shl .W64 (.bin .add .W64 (.var 73) (.var 70)) (.lit 6)))), (46, .bin .sub .W64 (.bin .add .W64 (.var 70) (.var 73)) (.lit 1))]) c132 c138 14 w132.S0 [] = true := by
+  decide +kernel
+
+sym_walk w138 := run code (jumpTable code) cuts c138.i c138.S
+theorem w138_3 :
+    edgeOk2 ([(55, .load 8 16 8), (47, .lit 0), (48, .load 8 16 8), (49, .bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 43) (.lit 8))), (52, .bin .add .W64 (.load 8 16 8) (.bin .mul .W64 (.load 10 0 8) (.lit 8))), (53, .bin .sub .W64 (.bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 43) (.lit 8))) (.bin .mul .W64 (.load 10 0 8) (.lit 8))), (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)]) c138 c192 14 w138.S3 [(0, 16, 128), (8, 24, 32), (14, 0, 64)] = true := by
+  decide +kernel
+
+sym_walk w192 := run code (jumpTable code) cuts c192.i c192.S
+theorem w192_3 :
+    edgeOk2 ([]) c192 c306 14 w192.S3 [] = true := by
+  decide +kernel
+theorem w192_4 :
+    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)), (48, .bin .add .W64 (.lit 8) (.var 48)), (49, .bin .add .W64 (.lit 18446744073709551608) (.var 49)), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, .bin .add .W64 (.lit 18446744073709551608) (.var 53))]) c192 c192 14 w192.S3 [] = true := by
+  decide +kernel
+theorem w192_5 :
+    edgeOk2 ([(58, .bin .add .W64 (.var 34) (.bin .mul .W64 (.bin .add .W64 (.bin .mul .W64 (.var 36) (.var 30)) (.bin .mul .W64 (.bin .add .W64 (.var 37) (.un .not .W64 (.var 47))) (.load 12 0 8))) (.lit 8))), (56, .var 48), (57, .var 49), (59, .bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.var 36) (.lit 8)))]) c192 c240 15 w192.S4 [] = true := by
+  decide +kernel
+theorem w192_6 :
+    edgeOk2 ([]) c192 c306 14 w192.S5 [] = true := by
+  decide +kernel
+theorem w192_7 :
+    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)), (48, .bin .add .W64 (.lit 8) (.var 48)), (49, .bin .add .W64 (.lit 18446744073709551608) (.var 49)), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, .bin .add .W64 (.lit 18446744073709551608) (.var 53))]) c192 c192 14 w192.S5 [] = true := by
+  decide +kernel
+theorem w192_8 :
+    edgeOk2 ([]) c192 c306 14 w192.S6 [(14, 0, 8)] = true := by
+  decide +kernel
+theorem w192_9 :
+    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)), (48, .bin .add .W64 (.lit 8) (.var 48)), (49, .bin .add .W64 (.lit 18446744073709551608) (.var 49)), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, .bin .add .W64 (.lit 18446744073709551608) (.var 53))]) c192 c192 14 w192.S6 [(14, 0, 8)] = true := by
+  decide +kernel
+theorem w192_10 :
+    edgeOk2 ([(56, .var 52), (57, .var 53)]) c192 c210 15 w192.S7 [(14, 0, 8)] = true := by
+  decide +kernel
+
+sym_walk w210 := run code (jumpTable code) cuts c210.i c210.S
+theorem w210_0 :
+    edgeOk2 ([(56, .bin .add .W64 (.bin .mul .W64 (.var 37) (.lit 8)) (.ptr 15 0)), (57, .bin .sub .W64 (.var 57) (.bin .mul .W64 (.var 37) (.lit 8)))]) c210 c210 15 w210.S0 [(15, 0, 8)] = true := by
+  decide +kernel
+theorem w210_1 :
+    edgeOk2 ([]) c210 c306 14 w210.S1 [(15, 0, 8)] = true := by
+  decide +kernel
+theorem w210_2 :
+    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)), (48, .bin .add .W64 (.lit 8) (.var 48)), (49, .bin .add .W64 (.lit 18446744073709551608) (.var 49)), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, .bin .add .W64 (.lit 18446744073709551608) (.var 53))]) c210 c192 14 w210.S1 [(15, 0, 8)] = true := by
+  decide +kernel
+
+sym_walk w240 := run code (jumpTable code) cuts c240.i c240.S
+theorem w240_0 :
+    edgeOk2 ([]) c240 c306 14 w240.S0 [(15, 0, 8)] = true := by
+  decide +kernel
+theorem w240_1 :
+    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)), (48, .bin .add .W64 (.lit 8) (.var 48)), (49, .bin .add .W64 (.lit 18446744073709551608) (.var 49)), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, .bin .add .W64 (.lit 18446744073709551608) (.var 53))]) c240 c192 14 w240.S0 [(15, 0, 8)] = true := by
+  decide +kernel
+theorem w240_2 :
+    edgeOk2 ([(58, .ptr 16 8), (56, .bin .add .W64 (.bin .mul .W64 (.var 37) (.lit 8)) (.ptr 15 0)), (57, .bin .sub .W64 (.var 57) (.bin .mul .W64 (.var 37) (.lit 8))), (59, .bin .add .W64 (.var 59) (.lit 18446744073709551608))]) c240 c240 15 w240.S1 [(15, 0, 8)] = true := by
+  decide +kernel
+theorem w240_3 :
+    edgeOk2 ([]) c240 c306 14 w240.S2 [(15, 0, 8)] = true := by
+  decide +kernel
+theorem w240_4 :
+    edgeOk2 ([(55, .bin .add .W64 (.var 55) (.lit 8)), (47, .bin .add .W64 (.var 47) (.lit 1)), (48, .bin .add .W64 (.lit 8) (.var 48)), (49, .bin .add .W64 (.lit 18446744073709551608) (.var 49)), (52, .bin .add .W64 (.lit 8) (.var 52)), (53, .bin .add .W64 (.lit 18446744073709551608) (.var 53))]) c240 c192 14 w240.S2 [(15, 0, 8)] = true := by
+  decide +kernel
+
+sym_walk w306 := run code (jumpTable code) cuts c306.i c306.S
+theorem w306_0 :
+    edgeOk2 ([]) c306 c23 14 w306.S0 [] = true := by
+  decide +kernel
+theorem w306_1 :
+    callOk2 ([(60, .ite (.cmp .ult .W64 (.bin .shl .W64 (.var 43) (.lit 3)) (.bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.var 44) (.lit 56)) (.lit 18446744073709551552)) (.var 44))) (.bin .shl .W64 (.var 43) (.lit 3)) (.bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.var 44) (.lit 56)) (.lit 18446744073709551552)) (.var 44))), (61, .bin .sub .W64 (.bin .shl .W64 (.var 43) (.lit 3)) (.ite (.cmp .ult .W64 (.bin .shl .W64 (.var 43) (.lit 3)) (.bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.var 44) (.lit 56)) (.lit 18446744073709551552)) (.var 44))) (.bin .shl .W64 (.var 43) (.lit 3)) (.bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.var 44) (.lit 56)) (.lit 18446744073709551552)) (.var 44))))]) [] [] c306 c322 14 w306.S1 [(0, 0, 8)] [] [] = true := by
+  decide +kernel
+
+sym_walk w23 := run code (jumpTable code) cuts c23.i c23.S
+theorem w23_0 :
+    callOk2 ([]) [] [] c23 c30 14 w23.S0 [(0, 0, 8)] [] [] = true := by
+  decide +kernel
+
+sym_walk w322 := run code (jumpTable code) cuts c322.i c322.S
+theorem w322_0 :
+    callOk2 ([]) [] [] c322 c354 14 w322.S0 [(0, 0, 8)] [] [] = true := by
+  decide +kernel
+theorem w322_1 :
+    edgeOk2 ([(67, .bin .add .W64 (.var 44) (.var 60)), (68, .bin .add .W64 (.var 60) (.var 54)), (66, .bin .and .W64 (.var 61) (.lit 18446744073709551552)), (62, .bin .add .W64 (.var 44) (.var 60)), (63, .bin .add .W64 (.lit 32) (.bin .add .W64 (.var 60) (.var 54))), (64, .bin .add .W64 (.lit 32) (.bin .add .W64 (.var 60) (.var 44))), (65, .lit 0)]) c322 c334 14 w322.S1 [] = true := by
+  decide +kernel
+
+sym_walk w334 := run code (jumpTable code) cuts c334.i c334.S
+theorem w334_0 :
+    edgeOk2 ([(67, .bin .add .W64 (.var 67) (.lit 64)), (68, .bin .add .W64 (.var 68) (.lit 64)), (65, .bin .add .W64 (.lit 64) (.var 65))]) c334 c334 14 w334.S0 [(14, 0, 64)] = true := by
+  decide +kernel
+theorem w334_1 :
+    callOk2 ([]) [] [] c334 c354 14 w334.S1 [(0, 0, 8), (14, 0, 64)] [] [] = true := by
+  decide +kernel
+
+sym_walk w354 := run code (jumpTable code) cuts c354.i c354.S
+theorem w354_0 :
+    edgeOk2 ([]) c354 c30 14 w354.S0 [] = true := by
+  decide +kernel
+
+sym_walk w30 := run code (jumpTable code) cuts c30.i c30.S
+theorem w30_1 :
+    edgeOk2 ([(30, .bin .add .W64 (.var 30) (.lit 1))]) c30 head 9 w30.S1 [(8, 0, 8)] = true := by
+  decide +kernel
+theorem w30_0 : exitOk 176 c30.toCut w30.S0 (.var 16) [(8, 0, 8)] = true := by decide +kernel
+
+-- The calls of `slice_index_fail`, `panic_already_borrowed`, `panic_access_error` and
+-- `panic_const_div_by_zero`.
+sym_walk wS411 := run code (jumpTable code) [] 411 stT
+sym_walk wS420 := run code (jumpTable code) [] 420 stT
+sym_walk wS423 := run code (jumpTable code) [] 423 stT
+sym_walk wS426 := run code (jumpTable code) [] 426 stT
+
+end
+
+end ProverX64V3Clmul.Ntt.Transpose
