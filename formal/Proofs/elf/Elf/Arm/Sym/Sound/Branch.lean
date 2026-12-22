@@ -2,6 +2,8 @@ module
 
 public import Elf.Arm.Sym.Operand
 
+open Kraken.AArch64 (Operation)
+
 /-!
 # Branches, `ADRP` and `NOP` are sound
 

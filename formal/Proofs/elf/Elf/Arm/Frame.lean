@@ -6,6 +6,8 @@ public import Elf.MemMono
 import all Kraken.AArch64.Semantics
 import all Kraken.AArch64.OmniSemantics
 
+open Kraken.AArch64 (Operation)
+
 /-!
 # Data-memory monotonicity and framing for AArch64 `Host`
 

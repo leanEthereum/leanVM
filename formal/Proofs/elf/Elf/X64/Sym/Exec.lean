@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym.Basic
 
+open Kraken.X64 (Operation)
+
 /-!
 # The symbolic executor
 

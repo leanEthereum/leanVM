@@ -3,6 +3,8 @@ module
 public import ProverAsm.FieldLanes64.Seq
 public import ProverAsm.FieldE.Equiv
 
+open Kraken.X64 (Operation)
+
 /-!
 # An inlined `F192` product of the pinned assembly, on Kraken's semantics
 

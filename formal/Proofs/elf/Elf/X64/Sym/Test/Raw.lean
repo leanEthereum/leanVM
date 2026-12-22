@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym
 
+open Kraken.X64 (Operation)
+
 /-!
 # Raw rustc x86 forms
 

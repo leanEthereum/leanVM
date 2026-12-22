@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym.Sound
 
+open Kraken.X64 (Operation)
+
 /-!
 # `rep movsq` with the direction flag clear
 

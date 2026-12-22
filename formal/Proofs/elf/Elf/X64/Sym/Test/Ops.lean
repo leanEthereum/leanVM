@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym
 
+open Kraken.X64 (Operation)
+
 /-!
 # Vector moves, shuffles and shifts through the x86-64 symbolic executor
 

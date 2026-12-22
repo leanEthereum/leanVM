@@ -5,6 +5,8 @@ public meta import Lean.Elab.Tactic
 import all Kraken.Mem
 import all Kraken.Separation
 
+open Kraken.X64 (Operation)
+
 /-!
 # One tactic for every variant of an inlined field product
 

@@ -20,6 +20,8 @@ import Bridge.SphincsAsm.Statement.X64
 import Bridge.NativeRustcX64.Code.Xmss.XmssVerify
 import Bridge.XmssAsm.Statement.X64
 
+open Kraken.X64 (Operation)
+
 /-!
 # Concrete x86-64 Kraken `Host` Executor & Hardware Trace Verifier
 

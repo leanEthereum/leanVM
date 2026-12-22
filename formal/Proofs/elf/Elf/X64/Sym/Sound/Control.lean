@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym.Operand
 
+open Kraken.X64 (Operation)
+
 /-!
 # Stack and control instructions are sound
 

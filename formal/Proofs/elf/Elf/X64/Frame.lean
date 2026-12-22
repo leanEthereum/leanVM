@@ -5,6 +5,8 @@ public import Elf.MemMono
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
+open Kraken.X64 (Operation)
+
 /-!
 # Data-memory monotonicity and framing for x86-64 `Host`
 

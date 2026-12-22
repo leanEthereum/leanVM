@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.Memmove
 
+open Kraken.X64 (Operation)
+
 /-!
 # `bcmp`, `syscall`, `log10` and `__tls_get_addr` meet their contracts
 

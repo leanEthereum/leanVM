@@ -4,6 +4,8 @@ public import Elf.X64.Sym
 public import Elf.X64.RepMovs
 public import Elf.X64.Frame
 
+open Kraken.X64 (Operation)
+
 /-!
 # Small checks of the x86-64 symbolic executor
 

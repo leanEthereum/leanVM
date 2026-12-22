@@ -4,6 +4,8 @@ public import Elf.X64.Sym
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
+open Kraken.X64 (Operation)
+
 /-!
 # `pdep` by a register, beside the symbolic executor (x86-64)
 
