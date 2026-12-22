@@ -4,7 +4,8 @@
 Usage: wrappers.py USES REJECTED DEMANGLER OUT
 
 Writes, under OUT (Bridge's directory), `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` for each function of a component
-(`gaps.py`'s rules; not the standard library or the runtime) whose every instruction Kraken parses, and
+(`gaps.py`'s rules; not the standard library or the runtime) and each function of `RUNTIME` whose every instruction
+Kraken parses, and
 `rustc_prover/ingest/prover-names.txt`: each component function's symbol, its Lean name, its directory and whether it
 is ingested.
 """
@@ -21,6 +22,19 @@ from gaps import RULES, component  # noqa: E402
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
         "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool"}
 TIER = "_x86v3clmul"
+
+# Standard-library functions compiled into a component's crate that the proofs prove against a contract of their own
+# (`ProverAsm/Statement/RawVec.lean`): symbol and Lean name, in `Runtime`.
+RUNTIME = [
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "ReserveCore"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+     "FinishGrowCore"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul", "ReserveFiatShamir"),
+    ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
+     "FinishGrowFiatShamir"),
+]
 
 
 def camel(word: str) -> str:
@@ -99,6 +113,8 @@ def main() -> None:
             name = f"{base}{k}"
         taken[(d, name)] = sym
         rows.append((sym, name, d, parses[sym], demangled[sym]))
+    for sym, name in RUNTIME:
+        rows.append((sym, name, "Runtime", parses[sym], demangled[sym]))
 
     code = os.path.join(out, "ProverX64V3Clmul", "Code")
     for sym, name, d, ok, dm in rows:
