@@ -16,7 +16,7 @@ length `n` in RSI, `out` at RDX with its length `2^n` in RCX. Below `2^16` entri
 dispatches `out[h·2^10 + l] = high[h]·low[l]` on the pool (`fillJob`), then frees both.
 
 The dispatch reads the thread's and the pool's shared memory (`Disp`, `DispAt`): `TOPOLOGY`
-(`num_threads()` is `T`), `IN_TASK` (at `tb` plus its `@DTPOFF` `dtp`, which the `tls_index` holds),
+(`num_threads()` is `T`), `IN_TASK` (at `tb` plus the `tls_index`'s offset word `dtp` plus its `@DTPOFF`),
 `WORKER_ID` (at `cell`, worker `w0`), with `T ≥ 2` the pool at `p` (`PoolPre`), the workers'
 scratches (`TlsScratch`), the closure's vtable and the trampoline's constant. It may write the
 pool's memory, `IN_TASK` and the workers' scratch lines (`dispW`), and hands them to the runtime
@@ -52,8 +52,8 @@ def levelBytes : Nat := 240
 def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10 + 1) + Sc
 
 /-- **The dispatch's parameters**, the same at every level: `T` threads, the pool at `p` with its
-workers at `wp`, the dispatching thread's block of thread-local storage `tb` with `IN_TASK` at
-`dtp` in it, `WORKER_ID` at `cell` holding `w0`, the workers' blocks `tbs` and `SCRATCH`'s
+workers at `wp`, the dispatching thread's block of thread-local storage `tb`, the `tls_index`'s offset word
+`dtp` (`IN_TASK` at `tb + dtp + @DTPOFF`), `WORKER_ID` at `cell` holding `w0`, the workers' blocks `tbs` and `SCRATCH`'s
 `@DTPOFF` `off`. -/
 structure Disp where
   T : Nat
@@ -68,10 +68,11 @@ structure Disp where
 
 namespace Disp
 
-/-- `IN_TASK`'s address. -/
-def it (X : Disp) : BitVec 64 := X.tb + BitVec.ofNat 64 X.dtp
-
 variable [Kraken.Labels]
+
+/-- `IN_TASK`'s address: `__tls_get_addr`'s result on the `tls_index` (the thread's block plus the
+index's offset word `dtp`), plus `IN_TASK`'s `@DTPOFF`. -/
+def it (X : Disp) : BitVec 64 := X.tb + BitVec.ofNat 64 X.dtp + addrOf inTaskDtpoff
 
 /-- **The bytes the dispatch may write**: with `T ≥ 2` the pool's memory, `IN_TASK`, and the
 workers' scratch lines. -/

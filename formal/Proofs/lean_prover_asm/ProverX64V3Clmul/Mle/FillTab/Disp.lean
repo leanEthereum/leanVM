@@ -20,7 +20,6 @@ public section
 
 variable [Kraken.Labels]
 
-omit [Kraken.Labels] in
 /-- `W` reads only the workers' array. -/
 theorem Disp.W_congr {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
