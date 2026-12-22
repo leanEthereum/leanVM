@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.Loop1
 public import ProverX64V3Clmul.Shim.Loop2
 import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.Cuts

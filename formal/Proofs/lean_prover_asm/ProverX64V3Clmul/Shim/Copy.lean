@@ -241,6 +241,69 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     rw [hd i (by simp; omega), hbytes i hi]
     rfl
 
+/-- **Past `memcpy`**: the proof's buffer given back (or none), the first drop loop, the status
+`0`. -/
+theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s) :
+    Eventually (step1 Host.exe) (Final C c x) s := by
+  obtain ⟨bs, hres, hle, hp, hbuf⟩ := hA.p
+  obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
+  have hW := hp.W_ok hres
+  simp only [show ¬ c.cap < bs.length by omega, ↓reduceIte] at hW
+  have hgw : GW r (r.W C c x).length (r.W C c x).faultPc g := by rw [hW]; exact hp.gw
+  have hst : (r.W C c x).status = 0 := by rw [hW]; rfl
+  refine At2.walk H.hp hA wAfterMemcpy ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ ↦ ?_, fun _ ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- No buffer to give back.
+    have h1 : resF g 1 = 0 := by
+      have := hc.1
+      beta_reduce at this
+      rw [and0_var (g := g) (k := 1) rfl] at this
+      simpa using this
+    have hrt := hp.rt
+    rw [hrb, h1] at hrt
+    have h := to_entry H.he (L := L1) (st := false) rfl hA (by simpa [vecBlock] using hrt) hp.agree
+      hp.df hm hpc (σ := []) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
+      (by heavy_decide) (by rw [gOf_nil]; exact hgw) (by simpa using hst)
+      (fun bs' h ↦ by rw [hW] at h; cases h; exact ⟨hle, hbuf⟩)
+    rw [gOf_nil] at h
+    exact entry1 H.he H.hr H.hp H.hfree H.hdrop h
+  · -- The proof's buffer's `free`.
+    have h1 : resF g 1 ≠ 0 := by
+      have := hc.1
+      beta_reduce at this
+      rw [and0_var (g := g) (k := 1) rfl] at this
+      simpa using this
+    have hrt := hp.rt
+    have hrb' : rb = [(BitVec.ofNat 64 (resF g 2), 1 * resF g 1)] := by
+      rw [hrb]; simp [vecBlock, h1]
+    rw [hrb'] at hrt
+    refine (free_call H.he H.hfree (B := lEntry L1 false) (P' := PEntry C c x r false) rfl rfl hA hrt
+      hp.df hm hpc rfl (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl) (by heavy_decide)
+      List.mem_cons_self ?_ (sg := []) (by heavy_decide) (by heavy_decide)
+      (fun r' bb n h6 hr' ↦ absurd (regions_lt hr') (by simp [afterMemcpy, mk, baseRs]; omega))
+      (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
+      fun s2 hrt2 hdf hb ↦ ?_).bind fun _ h ↦ entry1 H.he H.hr H.hp H.hfree H.hdrop
+        (by rwa [gOf_nil] at h)
+    · refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
+      simp [resF, eval_var]
+    · rw [gOf_nil]
+      rw [List.singleton_append, List.erase_cons_head] at hrt2
+      exact ⟨Rt.dh hrt2 hp.agree, hdf, hgw.wptr, hgw.wlen, hgw.wcap, hgw.prog, hgw.len, hgw.fpc,
+        hgw.lt, hst, fun bs' h ↦ by
+          rw [hW] at h
+          cases h
+          exact ⟨hle, hb bs hle hbuf⟩⟩
+
+/-- **Past `cpu::prove`, to the entry's end.** -/
+theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s) :
+    Eventually (step1 Host.exe) (Final C c x) s :=
+  afterProve_final H (fun _ _ h ↦ okPath_final H (fun _ _ h ↦ fits_final H
+    (fun _ _ h ↦ copied_final H h) h) h) hA
+
 end
 
 end
