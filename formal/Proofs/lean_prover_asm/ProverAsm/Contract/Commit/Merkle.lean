@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Merkle.Complete.Stage
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 
 /-!
 # The Merkle builder's machine-code contracts, on the model
@@ -160,11 +161,13 @@ def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves ro
     (reg m .rsi).toNat = numLeaves ∧ (reg m .rdx).toNat = rowWords ∧ (reg m .rcx).toNat = dataWords ∧
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
-/-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
+/-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
+flag clear; the result written, not given to the runtime (`NoGift`). -/
 def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
-  ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ KeepsLive σ σ' ∧
+  ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
+    KeepsLive σ σ' ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
     ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
 
@@ -213,14 +216,15 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
 `first / n`); the direction flag clear; memory changed only in the builder's regions, the new flags, the
 runtime's memory and the stack, and in the builder only in the slots of the nodes the model holds, the
-counters, the `OnceLock` and the block's flag (`BuilderWrites`). -/
+counters, the `OnceLock` and the block's flag (`BuilderWrites`); the builder's regions written, not given to
+the runtime (`NoGift`). -/
 def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
   let rows := rowsOf st.leaves.rowBytes xs
   let st' := st.absorb keccakF1600 first rows
   ∃ σ' fp', RtPost rt S σ σ' (InRegions (builderRegions (reg m .rdi) np up ups fp st)) m m' ∧
-    KeepsLive σ σ' ∧ m'.df = false ∧
+    NoGift σ σ' m ∧ KeepsLive σ σ' ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st' np up ups (some fp') ∧
     FlagsAt m'.dmem st' (some fp') (fun g ↦ done g || g == first / rows.length) ∧
     SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ scratch m S q ∨ (m.dmem.get? q).isNone ∨
@@ -335,12 +339,13 @@ def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block; the builder's other blocks are taken back. -/
+block; the builder's other blocks are taken back; the runtime owns none of the result. -/
 def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
   ∃ σ' t np', st.finish = some t ∧
     RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
+    ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
     ∃ n, (np', n) ∈ σ'.live ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
 

@@ -340,7 +340,7 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
         have := hbytes i (by rw [length_flatMap_digest]; show i < 32 * (levelsOf t _).length; rw [hnl]; exact hi)
         rw [this]; rfl)
       (hσ.2.1.1 _ hnp i hi) (hstk i hi) (hnotD hnw hapD i hi)
-  refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], σ2, t, np', hf, ?_, ?_, 32 * lenOf st,
+  refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], σ2, t, np', hf, ?_, ?_, ?_, 32 * lenOf st,
     hsurv _ hnp (by omega) hapD, fun b hb => hlive b (hsub b hb)⟩
   · -- the runtime, across `finish` and the drop
     have hX : ∀ a, Xf st np a → InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a :=
@@ -362,6 +362,22 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
         · exact .inr (.inr (.inr (hX a ha)))
     exact RtPost.trans h01 hpost hrsp le_rfl
       (fun a ⟨x, hx, hin⟩ => .inr ⟨x, (dblk h hfp hx).2.1, hin⟩) hS0
+  · -- the runtime owns none of the result: `finish` leaves it the caller's and the drop gives back
+    -- only the blocks it frees
+    intro a ha ho
+    obtain ⟨x, hx, hin⟩ := ha
+    rw [List.mem_singleton] at hx
+    subst hx
+    have hi : (a - reg m0 .rdi).toNat < 40 := hin
+    have ha : a = reg m0 .rdi + BitVec.ofNat 64 (a - reg m0 .rdi).toNat := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    rw [ha] at ho
+    rcases hpost.2.2.2.2.1 _ ho with h1 | h1 | h1
+    · exact hσ.not_mine (q_mineF h hi) h1
+    · have hm : (d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (a - reg m0 .rdi).toNat)).isSome :=
+        hsv.2 _ (q_mineF h hi).1
+      rw [Option.isNone_iff_eq_none.mp h1] at hm; cases hm
+    · exact hnotD hnwq (fun x hx _ => (dblk h hfp hx).2.2.2.1) _ hi h1
   · -- the tree
     obtain ⟨r0, r8, r16, r24, r32⟩ := hres
     refine ⟨⟨lenOf st, UsizeAt.of_eq r0 fun i hi => ?_, UsizeAt.of_eq r8 (hqo 8 (by decide)),
