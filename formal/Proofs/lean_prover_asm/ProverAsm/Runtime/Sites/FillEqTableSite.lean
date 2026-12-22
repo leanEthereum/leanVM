@@ -367,11 +367,11 @@ theorem fill_commute (mul : BitVec 192 → BitVec 192 → BitVec 192) {y : FillL
 /-! ## The site -/
 
 /-- The output after the dispatch: every byte of the `n` entries at `base` is the entry's, read
-from `m`'s tables, every other byte as it was, outside the scratch stack and the counter; the
+from `m`'s tables, every other byte as it was, outside `drain`'s unstated bytes (`DrainFrame`); the
 callee-saved registers are kept. -/
-def FillPost (mul : BitVec 192 → BitVec 192 → BitVec 192) (y : FillLayout) (S : Nat)
-    (m m' : MachineData) : Prop :=
-  (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p =
+def FillPost (mul : BitVec 192 → BitVec 192 → BitVec 192) (y : FillLayout) (S : Nat) (σ : RtState)
+    (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p =
     if y.Out p then some (fillByte mul y m.dmem p) else m.dmem.get? p) ∧ Saved m m' ∧ m'.df = false
 
 /-- The chunks of all the tasks cover the output. -/
@@ -400,7 +400,7 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, FillJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ FillJ y p)
-      (FillPost mul y S) := by
+      (FillPost mul y S σ T lines) := by
   have he := fill_commute mul hok hcell
   intro m hP
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob (fill_confined mul hok hcell)
@@ -411,7 +411,9 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), fillEff, ht.runClaims_loop, Nat.sub_zero, get?_fillTasks mul hok]
+  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id))), fillEff, ht.runClaims_loop, Nat.sub_zero,
+    get?_fillTasks mul hok]
   have hiff : FInTasks y 0 (0 + (fillJob y vt).tasks) p ↔ y.Out p := by
     simp only [FInTasks, FillLayout.Out, InRange, Nat.zero_add, fillJob]
     rw [fLo_tasks hok]
@@ -421,10 +423,11 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   · rw [ite_eq_right (fun h' ↦ h (hiff.mp h')), ite_eq_right h]
 
 /-- **Entry `j` of the output is `fillEntry`** of the tables `drain` was entered with, when its
-bytes are outside the scratch stack and the counter. -/
-theorem FillPost.entry {mul : BitVec 192 → BitVec 192 → BitVec 192} {y : FillLayout} {S : Nat}
-    {m m' : MachineData} (hok : FillOk y) (h : FillPost mul y S m m') {j : Nat} (hj : j < y.n)
-    (hf : ∀ i < 24, ¬ DrainFrame S m (y.base + BitVec.ofNat 64 (24 * j + i))) :
+bytes are outside `DrainFrame`. -/
+theorem FillPost.entry {mul : BitVec 192 → BitVec 192 → BitVec 192} {y : FillLayout} {S T : Nat}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (hok : FillOk y)
+    (h : FillPost mul y S σ T lines m m') {j : Nat} (hj : j < y.n)
+    (hf : ∀ i < 24, ¬ DrainFrame S σ T lines m (y.base + BitVec.ofNat 64 (24 * j + i))) :
     WordAt m'.dmem (y.base + BitVec.ofNat 64 (24 * j)) 24 (fillEntry mul y m.dmem j).toNat := by
   have hb := hok.base_lt
   refine wordAt_of_digits (BitVec.isLt (fillEntry mul y m.dmem j)) fun i hi ↦ ?_

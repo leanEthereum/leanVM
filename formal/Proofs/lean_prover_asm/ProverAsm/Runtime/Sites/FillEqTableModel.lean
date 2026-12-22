@@ -66,7 +66,8 @@ theorem fieldMul_encE (a b : E) : fieldMul (encE a) (encE b) = encE (a * b) := b
 (at least `2^16` entries) at `lp` and `hp`, entry `j` of the output after the dispatch stores entry
 `j` of `fill_eq_table`'s model, for any chunk width and any buffer `out`. -/
 theorem fill_site_model {threads : Nat} {r : List E} {seed : E} (out : Buf E) {y : FillLayout}
-    {S : Nat} {m m' : MachineData} (hok : FillOk y) (h : FillPost fieldMul y S m m')
+    {S : Nat} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hok : FillOk y) (h : FillPost fieldMul y S σ T lines m m')
     (hr : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ eqLowVars)
     (hH : y.H = 2 ^ (r.length - eqLowVars))
     (hlow : ∀ l < y.L, word192 m.dmem (y.lp + BitVec.ofNat 64 (24 * l)) =
@@ -74,7 +75,7 @@ theorem fill_site_model {threads : Nat} {r : List E} {seed : E} (out : Buf E) {y
     (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + BitVec.ofNat 64 (24 * k)) =
       encE (fillEqTable threads (r.drop eqLowVars) seed uninit k))
     {j : Nat} (hj : j < y.n)
-    (hf : ∀ i < 24, ¬ DrainFrame S m (y.base + BitVec.ofNat 64 (24 * j + i))) :
+    (hf : ∀ i < 24, ¬ DrainFrame S σ T lines m (y.base + BitVec.ofNat 64 (24 * j + i))) :
     WordAt m'.dmem (y.base + BitVec.ofNat 64 (24 * j)) 24
       (encE (fillEqTable threads r seed out j)).toNat := by
   have hw := FillPost.entry hok h hj hf
@@ -104,7 +105,8 @@ theorem fill_site_model {threads : Nat} {r : List E} {seed : E} (out : Buf E) {y
 /-- **The output is `seed·eq(r, ·)`**: entry `j` stores `seed·eqWeight r j`, the specification's
 `eqTable r` scaled by `seed` (`fillEqTable_eq`). -/
 theorem fill_site_eq {threads : Nat} {r : List E} {seed : E} {y : FillLayout}
-    {S : Nat} {m m' : MachineData} (hok : FillOk y) (h : FillPost fieldMul y S m m')
+    {S : Nat} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hok : FillOk y) (h : FillPost fieldMul y S σ T lines m m')
     (hr : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ eqLowVars)
     (hH : y.H = 2 ^ (r.length - eqLowVars))
     (hlow : ∀ l < y.L, word192 m.dmem (y.lp + BitVec.ofNat 64 (24 * l)) =
@@ -112,7 +114,7 @@ theorem fill_site_eq {threads : Nat} {r : List E} {seed : E} {y : FillLayout}
     (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + BitVec.ofNat 64 (24 * k)) =
       encE (fillEqTable threads (r.drop eqLowVars) seed uninit k))
     {j : Nat} (hj : j < y.n)
-    (hf : ∀ i < 24, ¬ DrainFrame S m (y.base + BitVec.ofNat 64 (24 * j + i))) :
+    (hf : ∀ i < 24, ¬ DrainFrame S σ T lines m (y.base + BitVec.ofNat 64 (24 * j + i))) :
     WordAt m'.dmem (y.base + BitVec.ofNat 64 (24 * j)) 24 (encE (seed * eqWeight r j)).toNat := by
   have hw := fill_site_model uninit hok h hr hL hH hlow hhigh hj hf
   have hn : y.n = 2 ^ r.length := by

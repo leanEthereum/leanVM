@@ -89,7 +89,8 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q)) ∧
       Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
@@ -97,8 +98,8 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
 
 /-- **A call site's model of memory sees the claims run in index order**: a model `abs` that does
 not depend on where the allocator put the blocks (it is the same on states that `Same` relates)
-takes the memory that `drain` leaves, outside the scratch stack, the counter and `Free`, to its
-value on the claims' run in index order. -/
+takes the memory that `drain` leaves, outside the scratch stack, the counter, `Free` and `RtMem`, to
+its value on the claims' run in index order. -/
 theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
@@ -110,14 +111,15 @@ theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q) := by
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, -⟩ := h.inOrder hu he
   exact ⟨cs, d, ht, habs _ _ hs, hso⟩
 
 /-- **A linearizable dispatch's model is the run in index order**: a model `abs` of memory that does
 not depend on where the allocator put the blocks, and that gives the same value on the claims of a
 tiling run in any order, takes the memory that `drain` leaves for a linearizable job, outside the
-scratch stack, the counter and `Free`, to its value on the claims' run in index order. -/
+scratch stack, the counter, `Free` and `RtMem`, to its value on the claims' run in index order. -/
 theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Free : BitVec 64 → Prop}
     [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
@@ -129,7 +131,8 @@ theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q) := by
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, π, d, ht, hp, hs, hso⟩, -⟩ := h
   exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp), hso⟩
 

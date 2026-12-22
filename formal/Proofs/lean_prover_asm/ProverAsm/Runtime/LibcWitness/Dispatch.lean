@@ -37,11 +37,12 @@ theorem jmp_rax {j : Nat} (hk : dr3.IsInfixAt Host.prog j) (s : MachineData)
 there is at most one, and memory is their effects up to `Same` but for the scratch stack and the
 counter. -/
 def DrainDone (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (m : MachineData) (st : MachineState) : Prop :=
+    (Same : DataMem → DataMem → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     (∃ cs : List Claim, Tiles T c job.tasks cs ∧ ∃ d, Same d (runClaims eff cs m.dmem) ∧
       SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
-        InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧
+        InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ RtMem σ T lines m.dmem q)) ∧
     Saved m st.data ∧ st.data.df = false
 
 omit [Host] in
@@ -88,9 +89,10 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     (hoff : ∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs dtpoff lines p)
     (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) :
     Eventually (step1 Host.exe)
-      (fun st => DrainDone S T job c eff Same m st ∧ DrainRt rt T tbs dtpoff σ lines m st.data)
+      (fun st => DrainDone S T job c eff Same σ lines m st ∧
+        DrainRt rt T tbs dtpoff σ lines m st.data)
       ⟨m, Kraken.label! drainLabel⟩ := by
-  obtain ⟨hstk, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
+  obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
   have hV : job.vtable.toNat + 48 ≤ 2 ^ 64 := hnwV
   have hstk0 := stackOk_zero hstk
@@ -117,7 +119,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
       have hsr : ∀ q, scratchRet st.data S q → scratchRet m (S + drainFrame) q := fun q hq =>
         scratch_mono hstk (Nat.le_add_right _ _) (by unfold scratchRet at hq ⊢; rwa [hr] at hq)
       have hcp : ClaimPre S job cell Inv J Ready cl st.data := by
-        refine ⟨h6, h7, h8, ?_, fun q hq => hJ q (hsr q hq),
+        refine ⟨h6, h7, h8, ?_, by rw [hr]; exact halign, fun q hq => hJ q (hsr q hq),
           by rw [h2]; exact hcell, by rw [h2]; exact hinv,
           by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
         · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
@@ -126,7 +128,9 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
           ⟨hcp, by rw [h2]; exact hrt, by rw [h2]; exact htls,
             fun q hq => hoff q (hq.imp_right (hsr q))⟩)
         fun st' ⟨g1, g2, ⟨⟨d, hd1, hd2⟩, g4, g5⟩, gr⟩ => ⟨⟨?_, by rw [g2, hr], ⟨[cl], ?_, d, ?_,
-          fun q hq => hd2 q fun hs => hq (.inl (scratch_mono' hstk (Nat.le_add_right _ _) ?_))⟩,
+          fun q hq => hd2 q fun hs => hs.elim
+            (fun hs => hq (.inl (scratch_mono' hstk (Nat.le_add_right _ _) ?_)))
+            (fun hs => hq (.inr (.inr (by rwa [h2] at hs))))⟩,
           h4.trans g4, g5⟩, by unfold DrainRt at gr ⊢; rwa [h2] at gr⟩
       · rw [g1]
         exact retOf_eq hr fun i _ => by rw [h2]
@@ -266,16 +270,19 @@ omit [Host] in
 /-- `drain`'s claims in `DrainDone` meet a contract's form: the one claim (or none) in its own
 order, memory outside the scratch stack and the counter, so outside `Free` too. -/
 theorem drainDone_post {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem}
-    {Same : DataMem → DataMem → Prop} {m : MachineData} {st : MachineState}
-    (h : DrainDone S T job c eff Same m st) (Free : BitVec 64 → Prop) {O : List Claim → List Claim → Prop}
+    {Same : DataMem → DataMem → Prop} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+    {m : MachineData} {st : MachineState} (h : DrainDone S T job c eff Same σ lines m st)
+    (Free : BitVec 64 → Prop) {O : List Claim → List Claim → Prop}
     (hO : ∀ cs, O cs cs) :
     st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ cs π d, Tiles T c job.tasks cs ∧ O cs π ∧ Same d (runClaims eff π m.dmem) ∧
         SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          RtMem σ T lines m.dmem q)) ∧
       Saved m st.data ∧ st.data.df = false :=
   let ⟨g1, g2, ⟨cs, ht, d, hs, hso⟩, g4, g5⟩ := h
-  ⟨g1, g2, ⟨cs, cs, d, ht, hO cs, hs, fun q hq => hso q fun h' => hq (h'.elim .inl (.inr ∘ .inl))⟩,
+  ⟨g1, g2, ⟨cs, cs, d, ht, hO cs, hs, fun q hq => hso q fun h' =>
+    hq (h'.elim .inl fun h' => .inr (h'.elim .inl (.inr ∘ .inr)))⟩,
     g4, g5⟩
 
 /-- **`drain` meets its contract**, both routes: its one claim (or none) is a tiling in every

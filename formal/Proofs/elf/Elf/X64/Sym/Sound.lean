@@ -63,6 +63,8 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | sarx dst src cnt => exact ok_sarx dst src cnt
   | rorx dst src imm => exact ok_rorx dst src imm
   | andn dst src1 src2 => exact ok_andn dst src1 src2
+  | pdep dst src mask => exact ok_pdep dst src mask
+  | pext dst src mask => exact ok_pext dst src mask
   | mulx hi lo src => exact ok_mulx hi lo src
   | popcnt dst src => exact ok_popcnt dst src
   | lzcnt dst src => exact ok_lzcnt dst src
