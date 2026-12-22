@@ -225,10 +225,21 @@ is by the epilogue `Sx`. -/
   ∀ r, calleeSaved r = true → (∃ o, (r, o) ∈ F.saved) ∨
     (st.data.regs.get64 r = m0.regs.get64 r ∧ Sx.reg r = some (.reg r))
 
+omit [Host] in
+/-- `Cover` from its statement. -/
+theorem Cover.of {F : Fr} {m0 : MachineData} {st : MachineState} {Sx : SState}
+    (h : ∀ r, calleeSaved r = true → (∃ o, (r, o) ∈ F.saved) ∨
+      (st.data.regs.get64 r = m0.regs.get64 r ∧ Sx.reg r = some (.reg r))) : Cover F m0 st Sx := h
+
 /-- The drop's end: back at the entry's return address, RSP 8 above, `Post`. -/
 @[expose] def Done (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (all : List Blk) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data
+
+/-- What `Done` says: the return, RSP 8 above the entry's, `Post`. -/
+theorem Done.spec {F : Fr} {rt : Runtime} {S : Nat} {σ : RtState} {all : List Blk} {m0 : MachineData}
+    {st : MachineState} (h : Done F rt S σ all m0 st) :
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post F rt S σ all m0 st.data := h
 
 section
 variable {d : List Blk} {st : MachineState}
