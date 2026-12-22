@@ -57,6 +57,7 @@ structure MergeRel (p : Prediction Arg) (bs : List Nat) (gs : List SegOut) (c : 
   reads : m.1.unwrittenReads = t.1.unwrittenReads
   linksIn : ∀ x y, y ∈ m.1.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ t.1.links a) x y
   linksSelf : ∀ x, x ∈ m.1.links x → ∃ z, z ∈ t.1.links x
+  linksSelfOut : ∀ x, x ∈ t.1.links x → ∃ z, z ∈ m.1.links x
   linksOut : ∀ x y, y ∈ t.1.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m.1.links a) x y
   pages : t.1.used ≤ t.1.pages * Execute.page → m.1.used ≤ m.1.pages * Execute.page
   g : m.1.g = s0.1.g
@@ -122,6 +123,7 @@ theorem mergeInv_start {plan : Plan} {threads : Nat} {s v s' : WalkState T} {p :
       reads := hreads
       linksIn := fun x y hy _ ↦ .single (hlinks ▸ hy)
       linksSelf := fun x hx ↦ ⟨x, hlinks ▸ hx⟩
+      linksSelfOut := fun x hx ↦ ⟨x, hlinks ▸ hx⟩
       linksOut := fun x y hy ↦ .single (hlinks ▸ hy)
       pages := fun h ↦ by
         rw [hpages, hused]
@@ -162,6 +164,7 @@ theorem mergeInv_fin [LawfulGPowTable T] {plan : Plan} {threads : Nat} {v : Walk
         counts := hm.counts
         linksIn := hm.linksIn
         linksSelf := hm.linksSelf
+        linksSelfOut := hm.linksSelfOut
         linksOut := hm.linksOut
         reads := hm.reads
         pages := hm.pages }

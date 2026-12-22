@@ -168,7 +168,7 @@ theorem executeAsSeg_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : P
   have hst : StRelG names C rm2 (run0 plan) σ0 :=
     ⟨⟨hrel2, hdl, rfl, rfl, hmf, rfl, hstr, show 0 < maxCells from Nat.two_pow_pos 28,
       show adv.mainFrame ≤ maxCells by rw [← hmf]; omega⟩, hinv2⟩
-  have hc2 : rm2.Clean := by
+  have hc2 : rm2.SerialOk := by
     rw [hstart] at hrm2
     rcases h1 : ((Mem.new (GPowTable.new (max (plan.prog.size + 2) adv.mainFrame) : T)).ensure
         (max adv.mainFrame 2 - 1)).put 0 pi.word0 with e | m1
@@ -179,9 +179,7 @@ theorem executeAsSeg_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : P
       · rw [h2] at hrm2; cases hrm2
       · rw [h2] at hrm2
         cases hrm2
-        have h0 : (Mem.new (GPowTable.new (max (plan.prog.size + 2) adv.mainFrame) : T)).Clean :=
-          fun _ _ ↦ rfl
-        exact Mem.Clean.put (Mem.Clean.put (Mem.Clean.ensure h0 _) h1) h2
+        exact ((Mem.serialOk_new _).ensure _).put h1 |>.put h2
   have hL := loops_spec hg A hP hsz hpos hD hl (σ := σ0) (.inl hst) (.inr hc2)
   have hrun : specRun C σ0 = Exec.loop C Exec.maxSteps σ0 := by
     show Exec.loop C (Execute.maxSteps - 0) σ0 = _

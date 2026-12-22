@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Model.Segments.Ready
 public import ProverAsm.Model.Execute.Walk
-public import ProverAsm.Model.Segments.SerialClean
+public import ProverAsm.Model.Segments.SerialInv
 
 /-!
 # The run with segments against the statement's executor
@@ -52,6 +52,8 @@ structure MemEquiv (m m' : Mem T) : Prop where
   linksIn : ∀ x y, y ∈ m'.links x → x ≠ y → Relation.TransGen (fun a b ↦ b ∈ m.links a) x y
   /-- A cell linked to itself in `m'` has a link in `m`. -/
   linksSelf : ∀ x, x ∈ m'.links x → ∃ z, z ∈ m.links x
+  /-- A cell linked to itself in `m` has a link in `m'`. -/
+  linksSelfOut : ∀ x, x ∈ m.links x → ∃ z, z ∈ m'.links x
   /-- A link of `m` is a path of `m'`'s links. -/
   linksOut : ∀ x y, y ∈ m.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m'.links a) x y
   reads : m'.unwrittenReads = m.unwrittenReads
@@ -246,6 +248,22 @@ theorem Mem.Clean.of_rel {x y : WalkState T} (h : x.1.Clean) (hr : WalkRel x y) 
   rw [hr.1.cells]
   exact h c (hr.1.used ▸ hc)
 
+omit [GPowTable T] [LawfulGPowTable T] in
+/-- `WalkRel` keeps `SerialOk`: the cells and the highest count are the serial ones, and a
+linked cell's link is a path of links from it, or a link to itself, which `linksSelfOut` keeps. -/
+theorem Mem.SerialOk.of_rel {x y : WalkState T} (h : x.1.SerialOk) (hr : WalkRel x y) :
+    y.1.SerialOk := by
+  refine ⟨Mem.Clean.of_rel h.1 hr, fun k ↦ ?_, fun k hk ↦ ?_⟩
+  · rw [hr.1.cells, hr.1.counts]; exact h.2.1 k
+  · rw [hr.1.cells] at hk
+    obtain ⟨z, hz⟩ := h.2.2 k hk
+    by_cases hkz : k = z
+    · subst hkz; exact hr.1.linksSelfOut k hz
+    · rcases Relation.reflTransGen_iff_eq_or_transGen.1 (hr.1.linksOut k z hz) with e | ht
+      · exact absurd e.symm hkz
+      · obtain ⟨w, hw, -⟩ := Relation.TransGen.head'_iff.1 ht
+        exact ⟨w, hw⟩
+
 /-- A serial piece from a state past an unwritten read ends past it. -/
 theorem Reaches.bad (A : Arms T) {x t : WalkState T} (h : Reaches (execInterp plan) x t)
     (hb : Execute.Mem.Bad x.1) : Execute.Mem.Bad t.1 := by
@@ -350,7 +368,7 @@ good g-power table, where `v` is related to a statement's state; and past an unw
 def DispatchSoundRel (names : Array String) (C : Exec.Ctx) (plan : Plan)
     (M : SegMachine (WalkState T) ExecError Arg G) (threads : Nat) : Prop :=
   DispatchSound (execDriver plan) M threads fun v w t ↦
-    (∀ σ, StRelG names C v.1 v.2.1 σ → v.1.Clean → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g) ∧
+    (∀ σ, StRelG names C v.1 v.2.1 σ → v.1.SerialOk → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g) ∧
     (Execute.Mem.Bad v.1 → Execute.Mem.Bad w.1)
 
 /-- What `segments::run` returns, against the statement's run from `σ`. -/
@@ -390,20 +408,20 @@ include hg A hP hsz hpos hD
 read or with nothing past `used`. -/
 theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T))}
     (h : Loops (execDriver plan) M threads s r) :
-    ∀ {σ : Exec.St}, Tracks names C s σ → (Execute.Mem.Bad s.1 ∨ s.1.Clean) →
+    ∀ {σ : Exec.St}, Tracks names C s σ → (Execute.Mem.Bad s.1 ∨ s.1.SerialOk) →
       LoopsSim names C σ r := by
   have hrc : ∀ {x t : WalkState T}, Reaches (execDriver plan).toInterp x t →
-      (Execute.Mem.Bad x.1 ∨ x.1.Clean) → (Execute.Mem.Bad t.1 ∨ t.1.Clean) :=
-    fun hx hc ↦ hc.imp (Reaches.bad A hx) (reaches_clean hx)
+      (Execute.Mem.Bad x.1 ∨ x.1.SerialOk) → (Execute.Mem.Bad t.1 ∨ t.1.SerialOk) :=
+    fun hx hc ↦ hc.imp (Reaches.bad A hx) (reaches_serialOk hx)
   have hwc : ∀ {stop : Stop} {x t : WalkState T} {b : Bool},
       Walk (execDriver plan).toInterp stop x (.ok (b, t)) →
-      (Execute.Mem.Bad x.1 ∨ x.1.Clean) → (Execute.Mem.Bad t.1 ∨ t.1.Clean) := by
+      (Execute.Mem.Bad x.1 ∨ x.1.SerialOk) → (Execute.Mem.Bad t.1 ∨ t.1.SerialOk) := by
     intro stop x t b hx hc
     rcases hc with hb | hc
     · rcases Walk.bad A hx hb with ⟨e, he⟩ | ⟨b', y, hy, hby⟩
       · cases he
       · cases hy; exact .inl hby
-    · exact .inr (walk_clean hx hc)
+    · exact .inr (walk_serialOk hx hc)
   have hw : ∀ {stop : Stop} {x res}, Walk (execDriver plan).toInterp stop x res →
       ∀ {σ : Exec.St}, Tracks names C x σ → WalkSim names C σ res :=
     fun hx _ hσ ↦ walk_tracks hg A hP hsz hpos hx hσ
@@ -414,12 +432,12 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
   -- A pass of the loop from a state `t` tracked against `σ`.
   have hbody : ∀ {t : WalkState T} {o : Outcome (WalkState T) ExecError},
       body (execDriver plan) M threads t o → ∀ {σ : Exec.St}, Tracks names C t σ →
-      (Execute.Mem.Bad t.1 ∨ t.1.Clean) →
+      (Execute.Mem.Bad t.1 ∨ t.1.SerialOk) →
       match o with
       | .err _ => SpecFails C σ
       | .brk u => LoopsSim names C σ (.ok (some u))
       | .cont w => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C w σ' ∧
-          (Execute.Mem.Bad w.1 ∨ w.1.Clean)
+          (Execute.Mem.Bad w.1 ∨ w.1.SerialOk)
       | .abort => True := by
     intro t o hb σ hσ hc
     obtain ⟨q, hq, ho⟩ := hb
@@ -440,10 +458,11 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
         have hcv := hrc hs hc
         refine ⟨σ', hev.trans he', ?_⟩
         rcases hv with hvr | ⟨hvb, _⟩
-        · have hvc : v.1.Clean := hcv.resolve_left fun hb ↦ hb hvr.1.mem.reads
+        · have hvc : v.1.SerialOk := hcv.resolve_left fun hb ↦ hb hvr.1.mem.reads
           obtain ⟨hwr, hgw⟩ := hrel σv hvr hvc
-          have hcw : Execute.Mem.Bad w.1 ∨ w.1.Clean :=
-            (hrc ht' (.inr hvc)).imp (fun hb ↦ Mem.Bad.of_rel hb hwr) fun h ↦ Mem.Clean.of_rel h hwr
+          have hcw : Execute.Mem.Bad w.1 ∨ w.1.SerialOk :=
+            (hrc ht' (.inr hvc)).imp (fun hb ↦ Mem.Bad.of_rel hb hwr)
+              fun h ↦ Mem.SerialOk.of_rel h hwr
           rcases ht'' with hrl | ⟨hbad, hf⟩
           · exact ⟨.inl (StRelG.of_rel hrl hwr hgw), hcw⟩
           · exact ⟨.inr ⟨Mem.Bad.of_rel hbad hwr, hf⟩, hcw⟩
@@ -478,7 +497,7 @@ statement's `σ`, under the merge's claim, it fails where the statement's run fa
 state related to the statement's final state, or, past an unwritten read, where the statement's
 run fails. -/
 theorem executeAs_spec {s0 : WalkState T} {σ : Exec.St} (h0 : StRelG names C s0.1 s0.2.1 σ)
-    (h0c : s0.1.Clean) {r : Except ExecError (WalkState T)} (h : ExecuteAs (execDriver plan) M threads true s0 r) :
+    (h0c : s0.1.SerialOk) {r : Except ExecError (WalkState T)} (h : ExecuteAs (execDriver plan) M threads true s0 r) :
     LoopsSim names C σ (r.map some) := by
   obtain ⟨o, ho, hr⟩ := h
   have hl := loops_spec hg A hP hsz hpos hD ho (.inl h0) (.inr h0c)
