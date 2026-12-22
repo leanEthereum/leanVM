@@ -93,6 +93,11 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
+/-- `Regions` of a prefix of the regions. -/
+theorem regions_left {σ : RtState} {m : MachineData} {S : Nat} {l1 l2 : List (BitVec 64 × Nat)}
+    (h : Regions σ m S (l1 ++ l2)) : Regions σ m S l1 :=
+  ⟨fun r hr => h.1 r (List.mem_append_left _ hr), (List.pairwise_append.mp h.2).1⟩
+
 /-- What the start needs of `BalancePre`. -/
 theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
@@ -100,7 +105,7 @@ theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
         (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++
           ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact ⟨hdf, hrt, hmapR, h72, hmapA, hreg⟩
+  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg⟩
 
 /-- The stack arguments' facts `Regions` gives. -/
 theorem args_facts {rs : List (BitVec 64 × Nat)} (h : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: rs)) :

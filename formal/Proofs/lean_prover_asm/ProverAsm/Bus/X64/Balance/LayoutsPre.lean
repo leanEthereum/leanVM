@@ -174,7 +174,7 @@ theorem pre_tables (h : BalancePre rt S σ0 T pool wp cell sc a m0) : TablesAt m
 theorem pre_scratch (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     RegionsApart (sc.regions T) (preRs m0 a ++ balanceBlocks m0 a ++ tableRegions balanceRodata) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hs, -⟩ := h
-  exact hs
+  exact fun p hp hq => hs p hp (hq.elim fun r hr => ⟨r, List.mem_append_left _ hr.1, hr.2⟩)
 
 theorem pre_safe (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     RodataSafe σ0 pool wp T m0.dmem (tableRegions balanceRodata ++ ProverAsm.Statement.Bus.X64.busShared) := by

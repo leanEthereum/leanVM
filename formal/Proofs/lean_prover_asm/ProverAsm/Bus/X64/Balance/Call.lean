@@ -392,6 +392,14 @@ theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
       ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  exact regions_left hreg
+
+/-- **The entry's regions with the round constants**, which `duplex` reads. -/
+theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
+      ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata ++
+        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
   exact hreg
 
 /-- The tables' regions are apart from the regions before them. -/
