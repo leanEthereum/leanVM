@@ -13,7 +13,16 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Data
 public import LeanVM.Guest.CoreMode.Gen.FnData
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.SemSites
 public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 import LeanVM.Guest.CoreMode.Fam.SemReg
+import LeanVM.Guest.CoreMode.Fn.pcs_glued.Data
+import LeanVM.Guest.CoreMode.Fam.PcsLevelSemAt
+import LeanVM.Guest.CoreMode.Fn.pcs_open.Loop0Ret
+import LeanVM.Guest.CoreMode.Fn.pcs_open.CallLoop1
+import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
+import LeanVM.Guest.B1.Pcs.Closing
+import LeanVM.Guest.B1.Pcs.LevelBody
+import LeanVM.Guest.B1.Pcs.OpenBody
 import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
@@ -27,12 +36,14 @@ row's (`rowKnown`), so nothing is asked written before a call, and a row's oblig
 own return set (`row_semF`, the set as a hypothesis). Each call site's callee has no contract or is listed with the
 site's counts (`stream_sites`, the kernel's check of the five bodies), and each of the four has its parameters'
 count and its `ret` statements' (`stream_own`). `pcs_open`'s body sees the rows and `calleeKnown`, the callees with
-a contract registered elsewhere: such a registration makes `stream_sites` false until the callee is listed there.
+a contract registered elsewhere (`pcs_open_loop1`): such a registration makes `stream_sites` false until the callee is
+listed there.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
 open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
 
 @[expose] public section
 
@@ -40,9 +51,10 @@ open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.
 def rowKnown : List (FnId × ℕ × ℕ) := sems.map fun e ↦ (e.1, e.2.np, e.2.nr)
 
 /-- **The callees of `pcs_open`'s body that have a contract of another function's registry**, each `(g, np, nr)`:
-none today. A row registered for such a callee is listed here, with its case in `callee_known` and in `pcs_open`'s
+the loop over the glued weights, `pcs_open_loop1`. A row registered for such a callee is listed here, with its case in
+`callee_known` and in `pcs_open`'s
 case of `streamSem_ok`. -/
-def calleeKnown : List (FnId × ℕ × ℕ) := []
+def calleeKnown : List (FnId × ℕ × ℕ) := [(fn_idx% «pcs_open_loop1», 7, 0)]
 
 /-- The contracts in sight of `pcs_open`'s body, with their slot counts: the rows, then `calleeKnown`. -/
 def streamKnown : List (FnId × ℕ × ℕ) := rowKnown ++ calleeKnown
@@ -60,6 +72,82 @@ theorem sem_pre {e : FnId × SemC} (he : e ∈ sems) : ∀ rd ws y, ¬ e.2.pre r
   simp only [sems, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl <;> exact fun _ _ _ h ↦ h
 
+/-- `pcs_open_loop1`'s contract in the registry (`Fn/pcs_glued/Data.lean`'s row). -/
+theorem sem_gluedLoop : FnReg.semOf fn_idx% «pcs_open_loop1» = some gluedLoopSem :=
+  semOf_of_mem (FnReg.sems_of_pcs_glued _ (by simp [Own.pcs_glued.sems]))
+
+/-- **The registry's static guarantees are keyed by distinct functions.** -/
+theorem semPosts_nodup : (FnReg.semPosts.map (·.1)).Nodup := by decide +kernel
+
+/-- A row of `semPosts` is its function's in the registry. -/
+theorem post_entry {e : FnId × List (FnId × List CCell × List CRun)} (he : e ∈ semPosts) :
+    FnReg.semPostOf e.1 = e.2 := by
+  rw [FnReg.semPostOf, lookup_of_mem semPosts_nodup (FnReg.semPosts_of_pcs_shape e he)]
+  rfl
+
+/-- **Core data's signatures have the listed guarantees**: the form of `SemFnOk`'s hypothesis. -/
+def PostsOk (Cf : CFun) (L : List (FnId × List CCell × List CRun)) : Prop :=
+  ∀ p ∈ L, (∀ x ∈ p.2.1, x ∈ (Cf.sigOf p.1).post) ∧ ∀ q ∈ p.2.2, q ∈ (Cf.sigOf p.1).postR
+
+private theorem foldArmIds_eq : foldArmIds = foldArms := rfl
+
+/-- The fold arms' run, as the levels' return obligations take it. -/
+private theorem fold_posts {Cf : CFun} (h : PostsOk Cf foldPosts) :
+    ∀ g ∈ foldArms, Own.pcs_level.countRun 3 0 5 ∈ (Cf.sigOf g).postR := fun g hg ↦
+  (h (g, [], [Own.pcs_level.countRun 3 0 5])
+    (List.mem_map.mpr ⟨g, by rw [foldArmIds_eq]; exact hg, rfl⟩)).2 _ List.mem_cons_self
+
+/-- The closing arms' cells. -/
+private theorem closing_posts {Cf : CFun} (h : PostsOk Cf closingPosts) :
+    ∀ k (hk : k < closingTable.length), ∀ j < k + 1,
+      (⟨[(3, 1)], j⟩ : CCell) ∈ (Cf.sigOf closingTable[k].2).post := by
+  intro k hk j hj
+  have hk5 : k < 5 := hk
+  have he : closingIds.getD k 0 = closingTable[k].2 := by interval_cases k <;> rfl
+  exact (congrArg (fun g ↦ (⟨[(3, 1)], j⟩ : CCell) ∈ (Cf.sigOf g).post) he).mp
+    ((h (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [])
+      (List.mem_map.mpr ⟨k, List.mem_range.mpr hk5, rfl⟩)).1 _
+        (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))
+
+/-- The out-of-domain point's cells, in `squeeze_point_from`'s two smallest sizes. -/
+private theorem point_cells {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < 2, ∀ j < m + pcsMuMin,
+    (⟨[(2, 1)], j⟩ : CCell) ∈ (Cf.sigOf (spfName (m + pcsMuMin))).post := by
+  intro m hm j hj
+  have hmem : (spfName (m + pcsMuMin), (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell),
+      ([] : List CRun)) ∈ pointPosts :=
+    List.mem_map.mpr ⟨m, List.mem_range.mpr (lt_trans hm (by decide)), by simp [hm]⟩
+  exact (h _ hmem).1 _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
+
+/-- The out-of-domain point's run, in `squeeze_point_from`'s sizes from the third on. -/
+private theorem point_runs {Cf : CFun} (h : PostsOk Cf pointPosts) : ∀ m < pcsMus, 2 ≤ m →
+    slotRun 2 (m + pcsMuMin) ∈ (Cf.sigOf (spfName (m + pcsMuMin))).postR := by
+  intro m hm hm2
+  have hmem : (spfName (m + pcsMuMin), ([] : List CCell), [slotRun 2 (m + pcsMuMin)]) ∈ pointPosts :=
+    List.mem_map.mpr ⟨m, List.mem_range.mpr hm, by simp [Nat.not_lt.mpr hm2]⟩
+  exact (h _ hmem).2 _ List.mem_cons_self
+
+/-- The positions' runs, by pair. -/
+private theorem positions_posts {Cf : CFun} (h : PostsOk Cf positionsPosts) :
+    ∀ p < pcsPairs, ∀ q ∈ positionsRuns (192 / pairDepth p),
+      q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR := fun p hp q hq ↦
+  (h (specId levelPositionsS [pairDepth p, pairCap p], [], positionsRuns (192 / pairDepth p))
+    (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)).2 q hq
+
+/-- A tree's folds. -/
+private theorem tree_post {Cf : CFun} {t : FnId} (h : PostsOk Cf [treePost t]) :
+    Own.pcs_level.countRun 0 qFold 3 ∈ (Cf.sigOf t).postR :=
+  (h (treePost t) List.mem_cons_self).2 _ List.mem_cons_self
+
+/-- `plus_one_run`'s arms' runs. -/
+private theorem plus_posts {Cf : CFun} (h : PostsOk Cf plusPosts) : ∀ a (ha : a < plusOneArms.length),
+    Own.pcs_open.plusOneRun (pcsMinVars + a) ∈ (Cf.sigOf plusOneArms[a]).postR := by
+  intro a ha
+  have ha' : a < pcsNSizes := by simpa [plusOneArms] using ha
+  have he : plusOneArms[a] = plusOneRunNames.getD (pcsMinVars + a) 0 := by simp [plusOneArms]
+  exact (congrArg (fun g ↦ Own.pcs_open.plusOneRun (pcsMinVars + a) ∈ (Cf.sigOf g).postR) he).mpr
+    ((h (plusOneRunNames.getD (pcsMinVars + a) 0, [], [Own.pcs_open.plusOneRun (pcsMinVars + a)])
+      (List.mem_map.mpr ⟨a, List.mem_range.mpr ha', rfl⟩)).2 _ List.mem_cons_self)
+
 /-- **The rows' contracts**: the registry's have those counts and no entry set. -/
 theorem row_known : ∀ k ∈ rowKnown, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 ∧
     ∀ rd ws y, ¬ S.pre rd ws y := by
@@ -70,8 +158,10 @@ theorem row_known : ∀ k ∈ rowKnown, ∀ S, FnReg.semOf k.1 = some S → S.np
 
 /-- **The contracts on `calleeKnown`**: the registry's have those counts. -/
 theorem callee_known : ∀ k ∈ calleeKnown, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 := by
-  intro k hk
-  cases hk
+  intro k hk S hS
+  obtain rfl := List.mem_singleton.mp hk
+  obtain rfl : gluedLoopSem = S := Option.some.inj (sem_gluedLoop.symm.trans hS)
+  exact ⟨rfl, rfl⟩
 
 /-- **The contracts on `streamKnown`**: the registry's have those counts. -/
 theorem stream_known : ∀ k ∈ streamKnown, ∀ S, FnReg.semOf k.1 = some S → S.np = k.2.1 ∧ S.nr = k.2.2 := by
@@ -120,33 +210,60 @@ theorem row_semF {e : FnId × SemC} (he : e ∈ sems) {Cf : CFun} (hfind : coreP
   · obtain rfl := hown S hS
     exact hret es vs hw y hy
 
-/-- **Their semantic contracts' obligations**: the four with a row (`row_semF`, no return set today), and
-`pcs_open`, whose callees with a contract are rows. -/
-theorem streamSem_ok : ∀ c ∈ semFns, SemFnOk c := by
+/-- **Their semantic contracts' obligations**, given `pcs_shape`'s meaning: the four with a row (`row_semF`), each
+return set written at return (`open_loop0_ret`, `pcs_level0_ret`, `pcs_level_ret`, `pcs_final_ret`, on the callees'
+static guarantees of `semPosts`); and `pcs_open`, which has no contract: a callee of it with one is a row, which asks
+nothing written, or `pcs_open_loop1`, whose entry set is written before its call (`open_call_loop1`). -/
+theorem streamSem_ok (hSh : ShapeSound) : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_cons, List.not_mem_nil, or_false] at hc
   obtain ⟨h0, h1, h2, h3, h4⟩ := stream_sites
+  have hnil : ∀ {l : List CRun}, (∀ q ∈ l, false = true) → l = [] := fun h ↦
+    List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (h q hq)
   rcases hc with rfl | rfl | rfl | rfl | rfl
-  all_goals
-    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ _
-    have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)
-    have hxpost' : Cf.xpost = [] :=
-      List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)
-  · have hfn : Cf.fn = fn% «pcs_open_loop0» := Option.some.inj (hfind.symm.trans (find% «pcs_open_loop0»))
-    exact row_semF (e := (_, streamLoopSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h0) hxpre' hxpost'
-      fun _ _ _ _ hy ↦ False.elim hy
-  · have hfn : Cf.fn = fn% «pcs_level__L1_L6» :=
+  · intro r _ I _ σ bufs kids _ Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ hB
+    have hfn : Cf.fn = fn% «pcs_open_loop0» := Option.some.inj (hfind.symm.trans (find% «pcs_open_loop0»))
+    exact row_semF (e := (_, streamLoopSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h0)
+      (hnil hxpre) (hnil hxpost)
+      (Own.pcs_open.open_loop0_ret hfind
+        (by rw [hsm]; exact sem_entry (e := (_, streamLevelSem)) (by simp [sems])) rfl
+        (by rw [hsm]; exact sem_entry (e := (_, streamLoopSem)) (by simp [sems])) rfl hB.holds)
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hposts σ' hag _ hB
+    have hfn : Cf.fn = fn% «pcs_level__L1_L6» :=
       Option.some.inj (hfind.symm.trans (find% «pcs_level__L1_L6»))
-    exact row_semF (e := (_, streamFirstSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h1) hxpre' hxpost'
-      fun _ _ _ _ hy ↦ False.elim hy
-  · have hfn : Cf.fn = fn% «pcs_level__L0_L5» :=
+    have hp : PostsOk Cf firstPosts := fun p hm ↦ hposts p
+      ((congrArg (p ∈ ·) (post_entry (e := (fn_idx% «pcs_level__L1_L6», firstPosts)) (by simp [semPosts]))).mpr hm)
+    exact row_semF (e := (_, streamFirstSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h1)
+      (hnil hxpre) (hnil hxpost)
+      (Own.pcs_level.pcs_level0_ret (shapeQ_all hSh hr I hI) hIt hfind hag hB
+        (fold_posts fun p hm ↦ hp p (by simp [firstPosts, hm]))
+        (point_cells fun p hm ↦ hp p (by simp [firstPosts, hm]))
+        (point_runs fun p hm ↦ hp p (by simp [firstPosts, hm]))
+        (positions_posts fun p hm ↦ hp p (by simp [firstPosts, hm]))
+        (tree_post fun p hm ↦ hp p (List.mem_append_right _ hm)))
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hposts σ' hag _ hB
+    have hfn : Cf.fn = fn% «pcs_level__L0_L5» :=
       Option.some.inj (hfind.symm.trans (find% «pcs_level__L0_L5»))
-    exact row_semF (e := (_, streamLevelSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h2) hxpre' hxpost'
-      fun _ _ _ _ hy ↦ False.elim hy
-  · have hfn : Cf.fn = fn% «pcs_final» := Option.some.inj (hfind.symm.trans (find% «pcs_final»))
-    exact row_semF (e := (_, streamFinalSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h3) hxpre' hxpost'
-      fun _ _ _ _ hy ↦ False.elim hy
-  · -- `pcs_open`: no contract of its own; a callee with one is a row, which asks nothing written
+    have hp : PostsOk Cf levelPosts := fun p hm ↦ hposts p
+      ((congrArg (p ∈ ·) (post_entry (e := (fn_idx% «pcs_level__L0_L5», levelPosts)) (by simp [semPosts]))).mpr hm)
+    exact row_semF (e := (_, streamLevelSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h2)
+      (hnil hxpre) (hnil hxpost)
+      (Own.pcs_level.pcs_level_ret (shapeQ_all hSh hr I hI) hIt hfind hag hB
+        (fold_posts fun p hm ↦ hp p (by simp [levelPosts, hm]))
+        (point_cells fun p hm ↦ hp p (by simp [levelPosts, hm]))
+        (point_runs fun p hm ↦ hp p (by simp [levelPosts, hm]))
+        (positions_posts fun p hm ↦ hp p (by simp [levelPosts, hm]))
+        (tree_post fun p hm ↦ hp p (List.mem_append_right _ hm)))
+  · intro r _ I _ σ bufs kids _ Cf hfind hsm hxpre hxpost _ _ hposts σ' _ _ hB
+    have hfn : Cf.fn = fn% «pcs_final» := Option.some.inj (hfind.symm.trans (find% «pcs_final»))
+    have hp : PostsOk Cf finalPosts := fun p hm ↦ hposts p
+      ((congrArg (p ∈ ·) (post_entry (e := (fn_idx% «pcs_final», finalPosts)) (by simp [semPosts]))).mpr hm)
+    exact row_semF (e := (_, streamFinalSem)) (by simp [sems]) hfind hsm (by rw [hfn]; exact h3)
+      (hnil hxpre) (hnil hxpost)
+      (Own.pcs_level.pcs_final_ret hfind hB (fold_posts fun p hm ↦ hp p (by simp [finalPosts, hm]))
+        (closing_posts fun p hm ↦ hp p (by simp [finalPosts, hm])))
+  · -- `pcs_open`: no contract of its own
+    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hposts σ' hag _ hB
     have hfn : Cf.fn = fn% «pcs_open» := Option.some.inj (hfind.symm.trans (find% «pcs_open»))
     have hs4 : sitesXB (semSiteB streamKnown) Cf.fn.body = true := by rw [hfn]; exact h4
     have hnone : ∀ S, FnReg.semOf Cf.fn.id = some S → False := fun S hS ↦ by
@@ -154,15 +271,26 @@ theorem streamSem_ok : ∀ c ∈ semFns, SemFnOk c := by
       have h := semOf_isNone fn_idx% «pcs_open»
       rw [hS, stream_own.2] at h
       cases h
+    have hp : PostsOk Cf plusPosts := fun p hm ↦ hposts p
+      ((congrArg (p ∈ ·) (post_entry (e := (fn_idx% «pcs_open», plusPosts)) (by simp [semPosts]))).mpr hm)
     refine semF_sites hsm hs4 stream_known (fun S hS ↦ (hnone S hS).elim)
       (fun g _ pre args rets es vs S hw hS y hy ↦ ?_)
       (fun pre args es vs S _ hS ↦ (hnone S (by rw [← hsm]; exact hS)).elim)
       (fun es vs S _ hS ↦ (hnone S (by rw [← hsm]; exact hS)).elim)
-      (fun q hq ↦ by rw [hxpre'] at hq; cases hq) hxpost'
+      (fun q hq ↦ by rw [hnil hxpre] at hq; cases hq) (hnil hxpost)
     have hS' : FnReg.semOf g = some S := by rw [← hsm]; exact hS
     rcases List.mem_append.mp (site_known hs4 hw hS') with hk | hk
     · exact ((row_known _ hk S hS').2.2 _ _ _ hy).elim
-    · cases hk
+    · -- the glued weights' loop: its entry set is written before the call
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (List.mem_singleton.mp hk)
+      obtain rfl : gluedLoopSem = S := Option.some.inj (sem_gluedLoop.symm.trans hS')
+      obtain ⟨n, hsz, hns⟩ := open_size hSh hr hI hIt
+      exact Own.pcs_open.open_call_loop1 hfind hB.holds
+        (by rw [hsm]; exact sem_entry (e := (_, streamFirstSem)) (by simp [sems])) rfl
+        (by rw [hsm]; exact sem_entry (e := (_, streamLoopSem)) (by simp [sems])) rfl
+        (by rw [hsm]; exact sem_entry (e := (_, streamFinalSem)) (by simp [sems])) rfl
+        (plus_posts hp) (by rw [hag (.n 5) (by decide)]; exact hsz)
+        (by rw [hag (.n 0) (by decide)]; exact hns) pre args rets es vs hw y hy
 
 end
 

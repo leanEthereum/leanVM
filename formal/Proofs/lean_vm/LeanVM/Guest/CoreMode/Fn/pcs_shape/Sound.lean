@@ -29,7 +29,7 @@ theorem shapeSound : ShapeSound := fun _ hi _ _ _ h ↦ (B1.Pcs.pcs_shape_sound 
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := rowFams_ok shapeSound
 
 /-- **The linked functions' semantic contracts' obligations** (`streamSem_ok`). -/
-theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := streamSem_ok
+theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := streamSem_ok shapeSound
 
 /-- **The linked stream's families** (`streamLk_ok`). -/
 theorem lkFams_ok : ∀ c ∈ lkFams, LkFnOk c := streamLk_ok shapeSound

@@ -14,13 +14,18 @@ public import LeanVM.Guest.Core
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
+public import LeanVM.Guest.CoreMode.Fam.PcsStaticRuns
+public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.B1.Pcs.Shape
+public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.CoreMode LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
 
 @[expose] public section
 
@@ -68,19 +73,22 @@ def lkLoops : List (FnId × ℕ) :=
 def streamSem (np nr h : ℕ) (post : Reader → List E → K → Prop) : SemC :=
   ⟨np, nr, fun _ _ _ ↦ False, post, some (h, streamCell, streamCap)⟩
 
-/-- The contract of the levels' loop, `pcs_open_loop0`: one hop below `pcs_open`. -/
-def streamLoopSem : SemC := streamSem 6 0 1 fun _ _ _ ↦ False
+/-- The contract of the levels' loop, `pcs_open_loop0`: one hop below `pcs_open`; at return the cells of the levels
+from its counter on (`levelLoopPost`). -/
+def streamLoopSem : SemC := streamSem 6 0 1 levelLoopPost
 
-/-- The contract of level `0`, `pcs_level__L1_L6`: one hop below `pcs_open`. -/
-def streamFirstSem : SemC := streamSem 4 0 1 fun _ _ _ ↦ False
+/-- The contract of level `0`, `pcs_level__L1_L6`: one hop below `pcs_open`; at return its record's cells
+(`levelPost 0`). -/
+def streamFirstSem : SemC := streamSem 4 0 1 (levelPost 0)
 
-/-- The contract of the levels between, `pcs_level__L0_L5`: one hop below the loop, two below `pcs_open`. -/
-def streamLevelSem : SemC := streamSem 4 0 2 fun _ _ _ ↦ False
+/-- The contract of the levels between, `pcs_level__L0_L5`: one hop below the loop, two below `pcs_open`; at return
+its record's cells and its challenges (`levelPost pcsFold`). -/
+def streamLevelSem : SemC := streamSem 4 0 2 (levelPost pcsFold)
 
-/-- The contract of the final level, `pcs_final`: one hop below `pcs_open`. -/
-def streamFinalSem : SemC := streamSem 5 2 1 fun _ _ _ ↦ False
+/-- The contract of the final level, `pcs_final`: one hop below `pcs_open`; at return its challenges (`finalPost`). -/
+def streamFinalSem : SemC := streamSem 5 2 1 finalPost
 
-/-- **Their semantic contracts** (`FnReg.semOf`): the stream linked. -/
+/-- **Their semantic contracts** (`FnReg.semOf`): the stream linked, and what each gives written at return. -/
 def sems : List (FnId × SemC) :=
   [(fn_idx% «pcs_open_loop0», streamLoopSem), (fn_idx% «pcs_level__L1_L6», streamFirstSem),
     (fn_idx% «pcs_level__L0_L5», streamLevelSem), (fn_idx% «pcs_final», streamFinalSem)]
@@ -93,6 +101,68 @@ def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
     (fn_idx% «pcs_level__L0_L5», (fun _ ↦ false), fun _ ↦ false),
     (fn_idx% «pcs_final», (fun _ ↦ false), fun _ ↦ false),
     (fn_idx% «pcs_open», (fun _ ↦ false), fun _ ↦ false)]
+
+/-! ## The static guarantees the return sets rest on (`FnReg.semPostOf`) -/
+
+/-- The fold rounds' arms, by grind bits. -/
+def foldArmIds : List FnId :=
+  [fn_idx% «pcs_fold_rounds__L0», fn_idx% «pcs_fold_rounds__L1», fn_idx% «pcs_fold_rounds__L2»,
+    fn_idx% «pcs_fold_rounds__L3», fn_idx% «pcs_fold_rounds__L4», fn_idx% «pcs_fold_rounds__L5»,
+    fn_idx% «pcs_fold_rounds__L6», fn_idx% «pcs_fold_rounds__L7», fn_idx% «pcs_fold_rounds__L8»,
+    fn_idx% «pcs_fold_rounds__L9», fn_idx% «pcs_fold_rounds__L10», fn_idx% «pcs_fold_rounds__L11»,
+    fn_idx% «pcs_fold_rounds__L12», fn_idx% «pcs_fold_rounds__L13», fn_idx% «pcs_fold_rounds__L14»,
+    fn_idx% «pcs_fold_rounds__L15», fn_idx% «pcs_fold_rounds__L16»]
+
+/-- The closing rounds' arms, by rounds from one. -/
+def closingIds : List FnId :=
+  [fn_idx% «pcs_closing__L1», fn_idx% «pcs_closing__L2», fn_idx% «pcs_closing__L3»,
+    fn_idx% «pcs_closing__L4», fn_idx% «pcs_closing__L5»]
+
+/-- Each fold arm guarantees the challenges' run at `alphas`, below `rounds_g`'s exponent. -/
+def foldPosts : List (FnId × List CCell × List CRun) :=
+  foldArmIds.map fun g ↦ (g, [], [⟨⟨[(3, 1)], 0⟩, 1, .num 0, .val 5⟩])
+
+/-- The closing's arm of `k + 1` rounds guarantees the `k + 1` cells at `tail`. -/
+def closingPosts : List (FnId × List CCell × List CRun) :=
+  (List.range 5).map fun k ↦ (closingIds.getD k 0, (List.range (k + 1)).map fun j ↦ ⟨[(3, 1)], j⟩, [])
+
+/-- `squeeze_point_from`'s arm of `mu` words guarantees them at `point`: as cells in its two smallest sizes, as one
+run from the third on. -/
+def pointPosts : List (FnId × List CCell × List CRun) :=
+  (List.range pcsMus).map fun m ↦ (spfName (m + pcsMuMin),
+    (if m < 2 then (List.range (m + pcsMuMin)).map fun j ↦ (⟨[(2, 1)], j⟩ : CCell) else []),
+    (if m < 2 then [] else [slotRun 2 (m + pcsMuMin)]))
+
+/-- `level_positions`' arm of a pair guarantees the positions' runs at `queries`. -/
+def positionsPosts : List (FnId × List CCell × List CRun) :=
+  (List.range pcsPairs).map fun p ↦
+    (specId levelPositionsS [pcsTab Data.arr_PCS_PAIR_DEPTH p, pcsTab Data.arr_PCS_PAIR_CAP p], [],
+      positionsRuns (192 / pcsTab Data.arr_PCS_PAIR_DEPTH p))
+
+/-- A tree guarantees the folds' run past the positions, below `n_g`'s exponent. -/
+def treePost (t : FnId) : FnId × List CCell × List CRun := (t, [], [⟨⟨[(0, 1)], qFold⟩, 1, .num 0, .val 3⟩])
+
+/-- `plus_one_run`'s arm of a size guarantees the run of as many cells at `out`. -/
+def plusPosts : List (FnId × List CCell × List CRun) :=
+  (List.range (guest_const% PCS_N_SIZES)).map fun a ↦
+    (plusOneRunNames.getD (pcsMinVars + a) 0, [], [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num (pcsMinVars + a)⟩])
+
+/-- What level `0`'s return obligation cites of its callees. -/
+def firstPosts : List (FnId × List CCell × List CRun) :=
+  foldPosts ++ pointPosts ++ positionsPosts ++ [treePost fn_idx% «pcs_tree__L1_L6»]
+
+/-- What a level between's return obligation cites of its callees. -/
+def levelPosts : List (FnId × List CCell × List CRun) :=
+  foldPosts ++ pointPosts ++ positionsPosts ++ [treePost fn_idx% «pcs_tree__L0_L5»]
+
+/-- What the final level's return obligation cites of its callees. -/
+def finalPosts : List (FnId × List CCell × List CRun) := foldPosts ++ closingPosts
+
+/-- **The callees' static guarantees their obligations cite** (`FnReg.semPostOf`): the levels' and the final
+level's at return, `pcs_open`'s before it enters the glued weights' loop. -/
+def semPosts : List (FnId × List (FnId × List CCell × List CRun)) :=
+  [(fn_idx% «pcs_level__L1_L6», firstPosts), (fn_idx% «pcs_level__L0_L5», levelPosts),
+    (fn_idx% «pcs_final», finalPosts), (fn_idx% «pcs_open», plusPosts)]
 
 end
 
