@@ -1,6 +1,5 @@
 import ProverAsm.Model.Gkr.Products.Model
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The products' prover on concrete trees
@@ -12,7 +11,7 @@ specification's fold and round on their own. The checks run on the copies of the
 and the model compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover.Mle Spec.Prover.Gkr ProverAsm.Model.Gkr
+fast_copy_modules_complete ProverAsm.Model.Gkr
 
 namespace ProverAsm.Model.Gkr.Check
 

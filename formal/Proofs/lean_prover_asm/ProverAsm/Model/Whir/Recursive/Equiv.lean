@@ -191,26 +191,30 @@ theorem tailLoop_bind {β : Type} (g : Script β) :
       rw [← foldPairsA_two r f hf, ← foldPairsA_two r w hw]
       rfl
 
-/-- What the lanes owe: their message on the wire, their fold and their finish are the
-specification's on their tables `tab st = (w, p)`. -/
-structure LanesSpec {σ : Type} (L : LaneRounds σ) (tab : σ → Array E × Array E) : Prop where
-  message : ∀ st, [(L.message st).u0, (L.message st).u2] = wire none (prodRound (tab st))
-  fold : ∀ st r, tab (L.fold st r) = prodFold (tab st) r
-  finish : ∀ st, L.finish st = ((tab st).2, (tab st).1)
+/-- What the lanes owe, on the states `inv` that the rounds reach: while the tables `tab st = (w, p)`
+have more than `2^n` entries, their message on the wire and their fold are the specification's (and
+the fold stays in `inv`); once they have `2^n`, their finish is the tables. -/
+structure LanesSpec {σ : Type} (L : LaneRounds σ) (tab : σ → Array E × Array E) (inv : σ → Prop) (n : Nat) :
+    Prop where
+  message : ∀ st, inv st → 2 ^ n < (tab st).1.size →
+    [(L.message st).u0, (L.message st).u2] = wire none (prodRound (tab st))
+  fold : ∀ st r, inv st → 2 ^ n < (tab st).1.size → inv (L.fold st r) ∧ tab (L.fold st r) = prodFold (tab st) r
+  finish : ∀ st, inv st → (tab st).1.size = 2 ^ n → L.finish st = ((tab st).2, (tab st).1)
 
 /-- **Level `0`'s rounds on the lanes are the specification's rounds** on their tables. -/
-theorem level0Loop_bind {σ β : Type} (L : LaneRounds σ) (tab : σ → Array E × Array E)
-    (hL : LanesSpec L tab) (f : σ × E × List E → Script β) (g : Array E × Array E → Script β) :
-    ∀ k m st claim rs, (tab st).1.size = 2 ^ m → (tab st).2.size = 2 ^ m → k ≤ m →
-      (∀ st' c rs', (tab st').1.size = 2 ^ (m - k) → (tab st').2.size = 2 ^ (m - k) →
+theorem level0Loop_bind {σ β : Type} (L : LaneRounds σ) (tab : σ → Array E × Array E) (inv : σ → Prop)
+    (n : Nat) (hL : LanesSpec L tab inv n) (f : σ × E × List E → Script β) (g : Array E × Array E → Script β) :
+    ∀ k m st claim rs, inv st → (tab st).1.size = 2 ^ m → (tab st).2.size = 2 ^ m → n + k = m →
+      (∀ st' c rs', inv st' → (tab st').1.size = 2 ^ (m - k) → (tab st').2.size = 2 ^ (m - k) →
         f (st', c, rs') = g (tab st')) →
       (level0Loop L k st claim rs).bind f =
         (sumcheckBy prodRound prodFold (List.replicate k none) (tab st)).bind fun r ↦ g r.2
-  | 0, m, st, claim, rs, h1, h2, _, hfg => by
+  | 0, m, st, claim, rs, hi, h1, h2, _, hfg => by
     show f (st, claim, rs) = g (tab st)
-    exact hfg st claim rs (by simpa using h1) (by simpa using h2)
-  | k + 1, m, st, claim, rs, h1, h2, hle, hfg => by
-    rw [sumcheck_succ_bind, ← hL.message st, ← sendMsg_eq]
+    exact hfg st claim rs hi (by simpa using h1) (by simpa using h2)
+  | k + 1, m, st, claim, rs, hi, h1, h2, hnk, hfg => by
+    have hlt : 2 ^ n < (tab st).1.size := by rw [h1]; exact Nat.pow_lt_pow_right (by decide) (by omega)
+    rw [sumcheck_succ_bind, ← hL.message st hi hlt, ← sendMsg_eq]
     rw [level0Loop, Script.bind_assoc]
     refine Script.bind_congr fun _ ↦ ?_
     show Script.sample _ = Script.sample _
@@ -218,13 +222,14 @@ theorem level0Loop_bind {σ β : Type} (L : LaneRounds σ) (tab : σ → Array E
     funext r
     simp only [Script.ret_bind]
     have hm : 0 < m := by omega
+    obtain ⟨hi', hf⟩ := hL.fold st r hi hlt
     have h1' : (tab (L.fold st r)).1.size = 2 ^ (m - 1) := by
-      rw [hL.fold]; simp only [prodFold]; rw [size_foldPairsA, h1, two_pow_div_two hm]
+      rw [hf]; simp only [prodFold]; rw [size_foldPairsA, h1, two_pow_div_two hm]
     have h2' : (tab (L.fold st r)).2.size = 2 ^ (m - 1) := by
-      rw [hL.fold]; simp only [prodFold]; rw [size_foldPairsA, h2, two_pow_div_two hm]
-    rw [← hL.fold]
-    exact level0Loop_bind L tab hL f g k (m - 1) _ _ _ h1' h2' (by omega)
-      fun st' c rs' h1 h2 ↦ hfg st' c rs' (by rw [h1]; congr 1; omega) (by rw [h2]; congr 1; omega)
+      rw [hf]; simp only [prodFold]; rw [size_foldPairsA, h2, two_pow_div_two hm]
+    rw [← hf]
+    exact level0Loop_bind L tab inv n hL f g k (m - 1) _ _ _ hi' h1' h2' (by omega)
+      fun st' c rs' hi'' h1 h2 ↦ hfg st' c rs' hi'' (by rw [h1]; congr 1; omega) (by rw [h2]; congr 1; omega)
 
 /-! ## A level after its rounds -/
 
@@ -330,10 +335,12 @@ theorem levelLoop_eq (chunkOf : Nat → Nat) (nLanes : Nat) :
           hfit'
 
 /-- **`recursive_prover_with_prepared_basis` is the specification's levels**: from lanes whose
-rounds are the specification's on their tables `tab st0 = (w, p)` of `2^log_n` entries, for any
-target, committed lanes and glue chunk sizes, over a ladder that fits the stack. -/
+rounds are the specification's on their tables `tab st0 = (w, p)` of `2^log_n` entries until level
+`0`'s rounds leave `2^n` (`hn`), from a state `st0` in `inv`, for any target, committed lanes and
+glue chunk sizes, over a ladder that fits the stack. -/
 theorem recursiveProver_eq {σ : Type} (config : List Whir.Level) (logN : Nat) (L : LaneRounds σ)
-    (tab : σ → Array E × Array E) (hL : LanesSpec L tab) (st0 : σ) (target : E) (nLanes : Nat)
+    (tab : σ → Array E × Array E) (inv : σ → Prop) (n : Nat) (hL : LanesSpec L tab inv n) (st0 : σ)
+    (hinv : inv st0) (hn : ∀ l ∈ config.head?, n + l.fold = logN) (target : E) (nLanes : Nat)
     (chunkOf : Nat → Nat) (h1 : (tab st0).1.size = 2 ^ logN) (h2 : (tab st0).2.size = 2 ^ logN)
     (hfit : Fits logN config) :
     recursiveProver config logN L st0 target nLanes chunkOf = levelsA logN config (tab st0).1 (tab st0).2 := by
@@ -342,12 +349,13 @@ theorem recursiveProver_eq {σ : Type} (config : List Whir.Level) (logN : Nat) (
   | level0 :: rest, ⟨hfold, hdepth, hfit'⟩ =>
     rw [levelsA_cons, foldRoundsA, Script.bind_assoc]
     show (level0Loop L level0.fold st0 target []).bind _ = _
-    refine level0Loop_bind L tab hL _ (fun wp ↦ afterFolds (logN - level0.fold) level0 rest wp.1 wp.2)
-      level0.fold logN st0 target [] h1 h2 hfold fun st' c rs' h1' h2' ↦ ?_
+    have hn0 := hn level0 rfl
+    refine level0Loop_bind L tab inv n hL _ (fun wp ↦ afterFolds (logN - level0.fold) level0 rest wp.1 wp.2)
+      level0.fold logN st0 target [] hinv h1 h2 hn0 fun st' c rs' hi' h1' h2' ↦ ?_
     show (match L.finish st' with
       | (p, w) => levelLoop chunkOf nLanes (level0 :: rest) true p w rs' c
           (2 ^ (logN - level0.fold + level0.logInvRate))) = _
-    rw [hL.finish]
+    rw [hL.finish st' hi' (by rw [h1']; congr 1; omega)]
     show levelBody chunkOf nLanes true level0 rest (tab st').2 (tab st').1 rs' c
       (2 ^ (logN - level0.fold + level0.logInvRate)) (levelLoop chunkOf nLanes rest false) = _
     match rest, hfit' with
@@ -411,14 +419,15 @@ table (`basisTableA`, `stackTableA`), as `openingFast` runs `levelsA`. -/
 theorem recursiveProver_openingLevels {σ : Type} (μ R : Nat) (config : List Whir.Level)
     (hcfg : Whir.ladder μ R = some config) (stack : Array K) (scales : List E)
     (claims : List ClaimDesc) (L : LaneRounds σ) (tab : σ → Array E × Array E)
-    (hL : LanesSpec L tab) (st0 : σ) (htab : tab st0 = (basisTableA μ scales claims, stackTableA μ stack))
-    (target : E) (nLanes : Nat) (chunkOf : Nat → Nat) :
+    (inv : σ → Prop) (n : Nat) (hL : LanesSpec L tab inv n) (st0 : σ) (hinv : inv st0)
+    (hn : ∀ l ∈ config.head?, n + l.fold = μ)
+    (htab : tab st0 = (basisTableA μ scales claims, stackTableA μ stack)) (target : E) (nLanes : Nat) (chunkOf : Nat → Nat) :
     recursiveProver config μ L st0 target nLanes chunkOf =
       levelsA μ config (basisTableA μ scales claims) (stackTableA μ stack) := by
   have h1 : (basisTableA μ scales claims).size = 2 ^ μ := by
     unfold basisTableA; split <;> simp
   have h2 : (stackTableA μ stack).size = 2 ^ μ := by simp [stackTableA]
-  rw [recursiveProver_eq config μ L tab hL st0 target nLanes chunkOf (by rw [htab]; exact h1)
+  rw [recursiveProver_eq config μ L tab inv n hL st0 hinv hn target nLanes chunkOf (by rw [htab]; exact h1)
     (by rw [htab]; exact h2) (fits_of_ladder μ R config hcfg), htab]
 
 end ProverAsm.Model.Whir.Recursive

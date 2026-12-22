@@ -113,14 +113,13 @@ theorem foldedRows_toList {v : Array E} {ones : List (Nat × Nat)} {n : Nat} (h 
   rw [List.mem_range'_1] at hrow
   exact foldRow_toList r (by omega)
 
-/-- **`fold_scalar` represents the folded table**, its identity runs coarsened. -/
-theorem foldScalar_rep {V : VerticalKernels} (threads : Nat) (r : E) (st : LayerState V)
+/-- **`fold_scalar` writes every row's fold, in order**, window by window. -/
+theorem foldScalar_toList {V : VerticalKernels} (threads : Nat) (r : E) (st : LayerState V)
     (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
     (hn : st.logicalRows % 2 = 0) :
-    Rep (st.foldScalar threads r).values (coarsen st.ones 1) (st.logicalRows / 2) ∧
-      fullT (st.foldScalar threads r).values (st.logicalRows / 2) =
-        foldStride 2 r (fullT st.values st.logicalRows) := by
-  apply fullT_folded h hn r
+    (st.foldScalar threads r).values.toList =
+      (List.range (4 * ((st.values.size / 4 + 1) / 2))).map
+        fun i ↦ foldValue st.values r (i / 4) (i % 4) := by
   rw [← flatMap_rows4]
   have hm : (st.values.size / 4 + 1) / 2 = st.values.size / 4 / 2 + st.values.size / 4 % 2 := by
     omega
@@ -157,6 +156,15 @@ theorem foldScalar_rep {V : VerticalKernels} (threads : Nat) (r : E) (st : Layer
       Array.toList_ofFn, List.ofFn_succ]
     have : ¬ 8 * (st.values.size / 4 / 2) + 8 ≤ st.values.size := by omega
     simp [this]
+
+/-- **`fold_scalar` represents the folded table**, its identity runs coarsened. -/
+theorem foldScalar_rep {V : VerticalKernels} (threads : Nat) (r : E) (st : LayerState V)
+    (h : Rep st.values st.ones st.logicalRows) (hs : Sorted st.ones)
+    (hn : st.logicalRows % 2 = 0) :
+    Rep (st.foldScalar threads r).values (coarsen st.ones 1) (st.logicalRows / 2) ∧
+      fullT (st.foldScalar threads r).values (st.logicalRows / 2) =
+        foldStride 2 r (fullT st.values st.logicalRows) :=
+  fullT_folded h hn r _ (foldScalar_toList threads r st h hs hn)
 
 end ProverAsm.Model.Gkr
 
