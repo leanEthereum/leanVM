@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "99f0fb79a29e6c5054d7ecfa032d397f0867a524451dba6fb7f5b0ca90cdaa46"),
+        (14, "25453fc855770d6b72b4bc096582fa608d6a3234fe6129a06be564f1203615c9"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3566,6 +3566,28 @@ fn forged_lean_pcs_hints_are_rejected() {
             "a forged hint",
         );
     }
+}
+
+/// The guest refuses a node whose raw statements hold more claims than the size budget admits, which `aggregate`
+/// refuses first: here a statement of 16 claims and one of 1, past the budget's check.
+#[test]
+fn the_guest_refuses_too_many_raw_openings() {
+    let opening = openings(0..1).remove(0);
+    let statements = vec![vec![opening.clone(); 16], vec![opening]];
+    assert_eq!(
+        aggregate_pcs(&[], statements.clone(), OutputClaims::All).err(),
+        Some(AggregateError::InvalidInput("the node exceeds the size budget"))
+    );
+    super::node::OVER_BUDGET.with(|over| over.set(true));
+    let refused = refusal(
+        aggregate_pcs(&[], statements, OutputClaims::All),
+        "17 raw openings",
+    );
+    assert_refused_at(
+        &refused,
+        "main",
+        "assert log(pcs_opened[n_raw_p_g]) < PCS_MAX_OPENINGS + 1",
+    );
 }
 
 // ------------------------------------------------------------------ leanPCS openings in the guest

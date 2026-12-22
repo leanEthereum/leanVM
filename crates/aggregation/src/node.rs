@@ -32,7 +32,19 @@ use std::sync::{Mutex, PoisonError};
 /// claims fits one node. The test `print_pcs_opening_costs` prints what an opening of each size takes of the guest's
 /// run.
 pub const RAW_PCS_WEIGHT: usize = 12_500;
-const _: () = assert!(RAW_PCS_WEIGHT * lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT <= 200_000);
+const _: () = assert!(RAW_PCS_WEIGHT * lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT <= NODE_BUDGET);
+
+/// The most a node weighs.
+pub(super) const NODE_BUDGET: usize = 200_000;
+
+/// The most raw leanPCS openings of a node, which the budget admits and the guest checks (`PCS_MAX_OPENINGS`).
+pub(super) const MAX_RAW_PCS_OPENINGS: usize = NODE_BUDGET / RAW_PCS_WEIGHT;
+
+#[cfg(test)]
+thread_local! {
+    /// Whether the next node this thread aggregates skips the size budget, for a test of what the guest refuses.
+    pub(super) static OVER_BUDGET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
@@ -146,7 +158,9 @@ pub fn aggregate(
         + 100 * raw_lean_sphincs.len()
         + RAW_PCS_WEIGHT * raw_openings
         + child_claims;
-    if weight > 200_000 {
+    #[cfg(test)]
+    let weight = if OVER_BUDGET.with(|over| over.replace(false)) { 0 } else { weight };
+    if weight > NODE_BUDGET {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
     }
     let cover = plan_coverage(

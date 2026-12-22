@@ -613,7 +613,8 @@ PCS_RUN = PCS_TOP + KECCAK_STATE
 # A path's part of a window, its first L levels, 0 < L < QW, is dispatched on 2^L - 2 + the levels' order bits.
 PCS_PART_ARMS = 2 ** QW - 2
 # A path's record: the runs of the windows it hashes, then its position's windows, its row's fold, its leaf's node,
-# and g^(the levels below the cap it does not hash).
+# and its rest, g^(the levels below the cap it does not hash): a path hashes the levels from its leaf's up to one, so
+# it has hashed the level d levels below the cap's leaves exactly when its rest is at most d.
 REC_WINS = PCS_WINDOWS
 REC_FOLD = PCS_WINDOWS + 1
 REC_LEAF = PCS_WINDOWS + 2
@@ -664,6 +665,7 @@ PCS_STATEMENT_TAG_1 = PCS_STATEMENT_TAG_1_PLACEHOLDER
 PCS_OOD_HEAD = PCS_OOD_HEAD_PLACEHOLDER
 PCS_OOD_LEN = PCS_OOD_LEN_PLACEHOLDER
 PCS_N_SIZES = PCS_MAX_VARIABLES - PCS_MIN_VARIABLES + 1
+PCS_MAX_OPENINGS = PCS_MAX_OPENINGS_PLACEHOLDER      # the most claims of a node's raw statements together
 PCS_CLAIM_REC = 15                                  # the cells `pcs_claim` writes to `out`
 PCS_ELEMS_CAP = PCS_MAX_VARIABLES + 2               # ood, the point, the value
 PCS_PAIRS_CAP = PCS_ELEMS_CAP // 2                  # element pairs, a loop iteration each
@@ -2363,6 +2365,7 @@ def pcs_claim(nsel, tabs, point, oodp, out):
     el = HeapBuf(PCS_ELEMS_CAP)
     cells = HeapBuf(PCS_CELLS_CAP)
     carry = HeapBuf(PCS_PAIRS_CAP + 1)
+    assert log(nsel) < PCS_N_SIZES
     root = StackBuf(5)
     hint_witness(root, "pcs_root")
     # The root's bytes at its three alignments: lanes, the claim's (from byte 2) and the OOD input's (from byte 13).
@@ -2377,7 +2380,9 @@ def pcs_claim(nsel, tabs, point, oodp, out):
         hi5[i] = b
         lo6[i] = c
         hi2[i] = d
-    ng = nsel * GEN ** PCS_MIN_VARIABLES
+    size = StackBuf(1)
+    size[0] = nsel * GEN ** PCS_MIN_VARIABLES
+    ng = size[0]
     n_value = tabs[ng]
     cells[GEN ** 0] = PCS_VERSION + n_value * GEN ** 8 + lo6[0] * GEN ** 16 + Y_TOWER * (hi2[0] + lo6[1] * GEN ** 16)
     cells[GEN] = hi2[1] + lo6[2] * GEN ** 16 + Y_TOWER * (hi2[2] + lo6[3] * GEN ** 16)
@@ -4554,6 +4559,7 @@ def pcs_walk(leaf, wins, rec, w: Const):
     up = leaf
     for v in unroll(0, w):
         window = wins[GEN ** v]
+        assert log(window) < PCS_WINDOW_ARMS
         walked = match(log(window), range(0, PCS_WINDOW_ARMS), lambda k: shake_window(up, k))
         rec[GEN ** v] = walked
         up = walked * GEN ** PCS_TOP
@@ -4627,11 +4633,18 @@ def pcs_same(leaf, rec, prev, w: Const):
 @inline
 def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
     # A path of w windows that parts from the one before it, prev, d levels below the cap's leaves, at bit b of
-    # window i: there the path before goes left and this one right, so this one's node at that level is the sibling
-    # of an earlier path's, and from there up the two paths are one. It is hashed up to that node only, i windows
-    # then the bits below b of the next (`shake_part`). The earlier path whose sibling the node is, the owner, is
-    # hinted: an earlier one, hashed past that level, at a position this one parts from at the same bit. Its sibling
-    # there is this node.
+    # window i: there the path before goes left and this one right, and above that level the two paths are one. This
+    # path is hashed up to its node at that level only, i windows then the bits below b of the next (`shake_part`),
+    # and that node is the right sibling of an earlier path's: the owner's, hinted as g^(its place in the level's
+    # walk). The checks on the owner: it is an earlier path (its place is below this one's), it hashed that level (its
+    # rest is at most d), and this path's position parts from its position at the same bit, the owner's bit 0 and
+    # this one's 1, so the owner's node at that level is the left child of the same parent. The owner hashed that
+    # parent from its own node and its hinted sibling there, which must be this path's node (`pcs_same_digest`).
+    # So this node is authenticated as the owner's sibling is: the owner's hashes go on from that parent, up to the
+    # cap or to the level where the owner itself meets a path before it, whose place is lower. Each step of that
+    # chain goes to an earlier path and a higher level, and the first path is hashed up to the cap, so it ends at a
+    # cap leaf. The honest owner is the first path in position order under that parent, the one path that hashes
+    # it: the last path before this one whose rest is at most d.
     above = const(d // QW)
     i = const(w - 1 - above)
     b = const(QW - 1 - d % QW)
@@ -4653,6 +4666,7 @@ def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
             for sq in unroll(0, b + 1):
                 power = power * power
             part = wins[GEN ** i] / power * INV_GEN * INV_GEN
+        assert log(part) < PCS_PART_ARMS
         run = match(log(part), range(0, PCS_PART_ARMS), lambda a: shake_part(node, a))
         rec[GEN ** i] = run
         node = run * GEN ** (PCS_BLK * b)
@@ -4676,7 +4690,11 @@ def pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c: Const, w: Const):
 
 def pcs_cap_node(node, kid):
     # The cap node at `node` is the hash of its children, the six cells at `kid`: the left one as it lies, the
-    # right one's lanes moved to the even layout, before the padding.
+    # right one's lanes moved to the even layout, before the padding. Each child's first cell holds its first lane
+    # in its high limb and nothing below it.
+    l0 = kid[GEN ** 0]
+    r0 = kid[GEN ** 3] * Y_INV
+    assert_in_k(l0 * Y_INV, r0)
     r1, r2 = split_limbs(kid[GEN ** 4])
     r3, r4 = split_limbs(kid[GEN ** 5])
     tail = StackBuf(4)
@@ -4687,7 +4705,7 @@ def pcs_cap_node(node, kid):
     out = StackBuf(KECCAK_STATE)
     for j in unroll(0, 3):
         out[j] = node[GEN ** j]
-    keccak_row([kid[GEN ** 0], kid[GEN ** 1], kid[GEN ** 2], kid[GEN ** 3] * Y_INV + Y_TOWER * r1, tail[0], tail[1], tail[2], tail[3], PCS_CLOSE_HI], out, odd=1, out_odd=1, state=1)
+    keccak_row([l0, kid[GEN ** 1], kid[GEN ** 2], r0 + Y_TOWER * r1, tail[0], tail[1], tail[2], tail[3], PCS_CLOSE_HI], out, odd=1, out_odd=1, state=1)
     return
 
 
@@ -4756,6 +4774,8 @@ def pcs_tree(queries, alphas, tabs, n_g, nodes_g, capsel, wsel, base: Const, fol
     eqs = HeapBuf(GEN ** (2 ** (folds + 1) - 2))
     cap = HeapBuf(nodes_g ** 6)
     flags = HeapBuf(nodes_g ** 2)
+    assert log(capsel) < PCS_CAPS
+    assert log(wsel) < PCS_WINDOWS
     eqtree(alphas, eqs, folds)
     eqw = eqs * GEN ** (2 ** folds - 2)
     hinted = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(cap, flags, c + PCS_CAP_MIN))
@@ -4837,6 +4857,9 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     wsel = ls[GEN ** LS_W]
     ood = HeapBuf(PCS_MU_CAP)
     queries = HeapBuf(4 * LIG_POS_CAP)
+    assert log(grind_g) < PCS_GRIND_ARMS
+    assert log(musel) < PCS_MUS
+    assert log(pair) < PCS_PAIRS
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** folds, b))
     rate = StackBuf(8)
     root_lo, cursor = fs_next(rate, 0, cursor)
@@ -4915,6 +4938,9 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     final_msg = HeapBuf(2 ** PCS_YR_CAP)
     hs = HeapBuf(2 ** PCS_YR_CAP)
     queries = HeapBuf(4 * LIG_POS_CAP)
+    assert log(grind_g) < PCS_GRIND_ARMS
+    assert log(yrsel) < PCS_YR_CAP
+    assert log(pair) < PCS_PAIRS
     fs0, cursor, claim = match(log(grind_g), range(0, PCS_GRIND_ARMS), lambda b: pcs_fold_rounds(fs0, cursor, claim, pt, tabs, GEN ** PCS_FOLD, b))
     word0, pow0, fs0, cursor = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: opening_message(fs0, cursor, final_msg, 2 ** (y + 1), 1))
     grind_check(pow0, tabs, QUERY_GRIND_BITS)
@@ -4984,6 +5010,7 @@ def pcs_glued(lv, ls, pts, pts1, acc):
     invs = HeapBuf(PCS_MU_CAP)
     row = HeapBuf(PCS_MU_CAP)
     oc = HeapBuf(PCS_MU_CAP + 1)
+    assert log(musel) < PCS_MUS
     filled = match(log(musel), range(0, PCS_MUS), lambda m: pcs_vanish_invs(invs, m + PCS_MU_MIN))
     scaled, after, zero = pcs_basis_row(pts, row, invs, scale, mu_g)
     h, h_fold = match(log(musel), range(0, PCS_MUS), lambda m: level_residual(queries, row, lam_inv, qb, qr, m + PCS_MU_MIN))
@@ -5032,6 +5059,7 @@ def pcs_open(nsel, crec, point, oodp, tabs):
     chain = HeapBuf(PCS_LV * (PCS_MAX_LEVELS + 1))
     acc = HeapBuf(2 * PCS_MAX_LEVELS)
     eqc = HeapBuf(4 * (PCS_MAX_VARIABLES + 1))
+    assert log(nsel) < PCS_N_SIZES
     shaped = match(log(nsel), range(0, PCS_N_SIZES), lambda i: pcs_shape(shape, i))
     hint_witness(stream[0:PCS_STREAM_CAP], "pcs_stream")
     # The sponge's first permutation takes the seed as its first lanes, from the zero state; the first challenge
@@ -5046,7 +5074,9 @@ def pcs_open(nsel, crec, point, oodp, tabs):
     chain[GEN ** LV_ROOT_LO] = crec[GEN ** 0] + Y_TOWER * crec[GEN ** 1] + Y_SQ * crec[GEN ** 2]
     chain[GEN ** LV_ROOT_HI] = crec[GEN ** 3] + Y_TOWER * crec[GEN ** 4]
     levels = shape * GEN ** PCS_HEAD
-    last = shape[GEN ** SH_MID] * GEN
+    final = StackBuf(1)
+    final[0] = shape[GEN ** SH_MID] * GEN
+    last = final[0]
     pcs_level(chain, levels, pt, tabs, 1, PCS_FOLD_0)
     for xl in mul_range(GEN, last):
         pcs_level(chain * xl ** PCS_LV, levels * xl ** PCS_LS, pt * GEN * xl ** PCS_FOLD, tabs, 0, PCS_FOLD)
@@ -6073,15 +6103,17 @@ def pcs_claim_opening(hl, tabs):
 
 def verify_lean_pcs_statement(slot, tabs):
     # A raw statement: its claims, g^(their count - 1) hinted, 1 to PCS_MAX_CLAIMS of them, each with its opening
-    # verified, and the statement of their hashes written to the slot (`pcs_statement`).
+    # verified, and the statement of their hashes written to the slot (`pcs_statement`). Returns g^(their count).
     last = hint_witness("pcs_claims")
     assert log(last) < PCS_MAX_CLAIMS
     hl = HeapBuf(5 * PCS_MAX_CLAIMS)
-    n_claims = last * GEN
+    count = StackBuf(1)
+    count[0] = last * GEN
+    n_claims = count[0]
     for xc in mul_range(1, n_claims):
         pcs_claim_opening(hl * xc ** 5, tabs)
     hashed = match(log(last), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement(hl, slot, i + 1))
-    return
+    return n_claims
 
 # ================================ LeanDA ===============================
 # Hash the encoded rows and build the membership vector from the challenge, then check
@@ -6325,6 +6357,9 @@ def main():
     child_carried_size = n_children_g ** DEFER_STMT_CELLS
     written_size = n_children_g * GEN
 
+    # The claims of the raw leanPCS statements so far, in the exponent, one cell a statement.
+    pcs_opened = HeapBuf(n_raw_p_g * GEN)
+
     # ---- the claim lists ----
     g_squares = exponent_tables()
 
@@ -6377,11 +6412,15 @@ def main():
         assert log(off_hint) < log(lean_sphincs_slots_g)
         sp_cover[off_hint] = n_raw_x_g * xj
         verify_lean_sphincs(lean_sphincs_table * (off_hint ** CLAIM_CELLS), tabs)
+    # A node's raw statements hold PCS_MAX_OPENINGS claims at most: their counts multiply up in the exponent.
+    pcs_opened[GEN ** 0] = GEN ** 0
     for xp in mul_range(1, n_raw_p_g):
         off_hint = hint_witness("pcs_raw_index")
         assert log(off_hint) < log(pc_slots_g)
         pc_cover[off_hint] = n_raw_x_g * n_raw_s_g * xp
-        verify_lean_pcs_statement(pc_table * (off_hint ** PCS_CELLS), tabs)
+        n_claims = verify_lean_pcs_statement(pc_table * (off_hint ** PCS_CELLS), tabs)
+        pcs_opened[xp * GEN] = pcs_opened[xp] * n_claims
+    assert log(pcs_opened[n_raw_p_g]) < PCS_MAX_OPENINGS + 1
 
     # ---- data availability ----
     # One DA digest per child, read off its statement below, then the node's own:
