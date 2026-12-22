@@ -602,6 +602,115 @@ theorem word_zero_of_memRel {u : Mem T} {σ : Exec.Mem} (h : MemRel u σ) {k : N
   · rfl
   · rw [hg] at hs; exact absurd hs hk
 
+omit [SharedGPowTable T] in
+/-- **A segment starts clean**: past `used`, segment `c` sees its predicted arguments, written,
+or the dispatch start's cells, unwritten; the earlier segments' cells there it sees as another's. -/
+theorem segInit_cleanY (Ar : Arms T) {plan : Plan} {threads : Nat} {s v si : WalkState T}
+    {p : Prediction Arg} {n c : Nat}
+    (hq : prep (execDriver plan) threads s (.ready p n v)) (hcv : v.1.Clean)
+    (hc : c < segmentCount n threads)
+    (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
+      SegCells p (bounds n (segmentCount n threads)) j k) (dispatchStart plan v p n).1 si.1) :
+    (toSegMem (segInit si p (bounds n (segmentCount n threads)) c)).Clean := by
+  set segs := segmentCount n threads with hsegs
+  set bs := bounds n segs with hbs
+  set s0 := dispatchStart plan v p n with hs0
+  set y := toSegMem (segInit si p bs c) with hy
+  have hown : ∀ k, y.own k = true ↔ p.Owns (bound n segs c) (bound n segs (c + 1)) k :=
+    fun k ↦ ownIn_segOwn hc
+  have hnext : ∀ k, inRange y.seg.next k = true ↔ p.InNext (bound n segs (c + 1)) k := by
+    intro k
+    simp only [hy, toSegMem, segInit, inRange, hbs, bounds_getD (Nat.succ_le_of_lt hc : c + 1 ≤ _),
+      Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, Prediction.InNext]
+  have hforeign : ∀ k j, j < segs → p.Owns (bound n segs j) (bound n segs (j + 1)) k →
+      inRange y.seg.next k = false → y.foreign k = true := by
+    intro k j hj h hn
+    have hl := owns_low h
+    have hp := parLo_le hj h
+    simp only [SegMem.foreign, hn, Bool.not_false, Bool.true_and, Bool.and_eq_true, Nat.ble_eq]
+    exact ⟨hl, hp⟩
+  have hmemOff : ∀ k, y.own k = false → y.mem.cells k = si.1.cells k := by
+    intro k hk
+    refine (segInit_frame si p bs c).1.1 k fun h ↦ ?_
+    have := (hown k).2 (segCells_owns hq hc h)
+    rw [hk] at this
+    cases this
+  have hsiOff : ∀ k, (∀ j, j < c → ¬ p.Owns (bound n segs j) (bound n segs (j + 1)) k) →
+      si.1.cells k = s0.1.cells k := by
+    intro k hk
+    refine hsi.1 k fun hx ↦ ?_
+    obtain ⟨j, -, hj, h⟩ := hx
+    exact hk j (by omega) (segCells_owns hq (by omega) h)
+  have hused : si.1.used = v.1.used := by
+    have := congrArg Mem.used hsi.2
+    exact this
+  -- Past `used`, segment `c` sees its arguments, written, or the dispatch start's
+  -- cells, unwritten; the earlier segments' cells there it sees as another's.
+  have hargW : ∀ x ∈ predArgs p (bs.getD c 0), x.2.state = .written := by
+    intro x hx
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+    exact (prep_args hq a ha).2
+  have hm' : ∀ i, v.1.used ≤ i → si.1.cells i = Cell.unwritten ∨
+      (y.foreign i = true ∧ y.own i = false) := by
+    intro i hi
+    by_cases hE : ∃ j, j < c ∧ p.Owns (bound n segs j) (bound n segs (j + 1)) i
+    · obtain ⟨j, hj, h⟩ := hE
+      have hown' : y.own i = false := by
+        cases ho : y.own i
+        · rfl
+        · have := owns_unique Ar hq (by omega) hc h ((hown i).1 ho)
+          omega
+      refine .inr ⟨hforeign i j (by omega) h ?_, hown'⟩
+      cases hn : inRange y.seg.next i
+      · rfl
+      · exact (next_not_owns Ar hq hc hj.le ((hnext i).1 hn) h).elim
+    · left
+      rw [hsiOff i fun j hj h ↦ hE ⟨j, hj, h⟩]
+      exact hcv i hi
+  have hyused : y.mem.used = v.1.used := by
+    have := congrArg Mem.used (segInit_frame si p bs c).1.2
+    exact this.trans hused
+  refine ⟨fun i hi ↦ ?_, fun _ _ h ↦ by simp [hy, toSegMem, segInit] at h⟩
+  have hi' : v.1.used ≤ i := by
+    unfold SegMem.used at hi
+    rw [← hyused]
+    exact le_trans (le_max_right _ _) hi
+  unfold SegMem.view
+  cases ho : y.own i
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    show (y.fresh i).state ≠ .linked
+    unfold SegMem.fresh
+    rcases hf : (y.seg.seeds.find? (·.1 == i)).map (·.2) with _ | seed
+    · rw [hf]
+      dsimp only
+      by_cases hn : inRange y.seg.next i = true
+      · simp [hn, Cell.unwritten]
+      by_cases hfo : y.foreign i = true
+      · simp [hfo, Cell.unwritten]
+      have hn' : inRange y.seg.next i = false := by simpa using hn
+      have hfo' : y.foreign i = false := by simpa using hfo
+      simp only [hn', hfo', Bool.or_false, Bool.false_eq_true, ↓reduceIte]
+      split
+      · rw [hmemOff i ho]
+        rcases hm' i hi' with h | ⟨h, -⟩
+        · rw [h]; simp [Cell.unwritten]
+        · rw [h] at hfo'; cases hfo'
+      · simp [Cell.unwritten]
+    · rw [hf]
+      obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 hf
+      have hmem := List.mem_of_find?_eq_some hx
+      simp only [hy, toSegMem, segInit, List.mem_filter] at hmem
+      rw [hargW x hmem.1]
+      simp
+  · simp only [↓reduceIte]
+    rcases segInit_cells_cases si p bs c i with h | ⟨x, hx, h⟩
+    · rw [show y.mem.cells i = si.1.cells i from h]
+      rcases hm' i hi' with h' | ⟨-, h'⟩
+      · rw [h']; simp [Cell.unwritten]
+      · rw [ho] at h'; cases h'
+    · rw [show y.mem.cells i = x.2 from h, hargW x hx]
+      simp
+
 /-- **E1: a segment's start against the serial state.** For segment `c` of a dispatch from `v`,
 whose merges so far reached `m`, related (`MergeRel`) to the serial `t`: the segment's machine at
 its start, `segInit si`, is in the lockstep relation with `t`'s memory, for any record of the merge
@@ -789,7 +898,7 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
         show ownIn (segInit si p bs c).2.2.1.own k = ownIn g.2.1.own k
         rw [(segWalk_frame hw).1]
       cleanU := hct
-      cleanY := ?_
+      cleanY := segInit_cleanY Ar hq hcv hc hsi
       tableU := htab
       shared := ?_
       sharedInv := ?_
@@ -853,72 +962,6 @@ theorem segSim_init (Ar : Arms T) {plan : Plan} {threads : Nat}
         exact word_zero_of_memRel hσt hnw
       · rw [← hs]
         rfl
-  · -- cleanY: past `used`, segment `c` sees its arguments, written, or the dispatch start's
-    -- cells, unwritten; the earlier segments' cells there it sees as another's.
-    have hargW : ∀ x ∈ predArgs p (bs.getD c 0), x.2.state = .written := by
-      intro x hx
-      obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
-      exact (prep_args hq a ha).2
-    have hm' : ∀ i, v.1.used ≤ i → si.1.cells i = Cell.unwritten ∨
-        (y.foreign i = true ∧ y.own i = false) := by
-      intro i hi
-      by_cases hE : ∃ j, j < c ∧ p.Owns (bound n segs j) (bound n segs (j + 1)) i
-      · obtain ⟨j, hj, h⟩ := hE
-        have hown' : y.own i = false := by
-          cases ho : y.own i
-          · rfl
-          · have := owns_unique Ar hq (by omega) hc h ((hown i).1 ho)
-            omega
-        refine .inr ⟨hforeign i j (by omega) h ?_, hown'⟩
-        cases hn : inRange y.seg.next i
-        · rfl
-        · exact (next_not_owns Ar hq hc hj.le ((hnext i).1 hn) h).elim
-      · left
-        rw [hsiOff i fun j hj h ↦ hE ⟨j, hj, h⟩]
-        exact hcv i hi
-    have hyused : y.mem.used = v.1.used := by
-      have := congrArg Mem.used (segInit_frame si p bs c).1.2
-      exact this.trans hused
-    refine ⟨fun i hi ↦ ?_, fun _ _ h ↦ by simp [hy, toSegMem, segInit] at h⟩
-    have hi' : v.1.used ≤ i := by
-      unfold SegMem.used at hi
-      rw [← hyused]
-      exact le_trans (le_max_right _ _) hi
-    unfold SegMem.view
-    cases ho : y.own i
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      show (y.fresh i).state ≠ .linked
-      unfold SegMem.fresh
-      rcases hf : (y.seg.seeds.find? (·.1 == i)).map (·.2) with _ | seed
-      · rw [hf]
-        dsimp only
-        by_cases hn : inRange y.seg.next i = true
-        · simp [hn, Cell.unwritten]
-        by_cases hfo : y.foreign i = true
-        · simp [hfo, Cell.unwritten]
-        have hn' : inRange y.seg.next i = false := by simpa using hn
-        have hfo' : y.foreign i = false := by simpa using hfo
-        simp only [hn', hfo', Bool.or_false, Bool.false_eq_true, ↓reduceIte]
-        split
-        · rw [hmemOff i ho]
-          rcases hm' i hi' with h | ⟨h, -⟩
-          · rw [h]; simp [Cell.unwritten]
-          · rw [h] at hfo'; cases hfo'
-        · simp [Cell.unwritten]
-      · rw [hf]
-        obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 hf
-        have hmem := List.mem_of_find?_eq_some hx
-        simp only [hy, toSegMem, segInit, List.mem_filter] at hmem
-        rw [hargW x hmem.1]
-        simp
-    · simp only [↓reduceIte]
-      rcases segInit_cells_cases si p bs c i with h | ⟨x, hx, h⟩
-      · rw [show y.mem.cells i = si.1.cells i from h]
-        rcases hm' i hi' with h' | ⟨-, h'⟩
-        · rw [h']; simp [Cell.unwritten]
-        · rw [ho] at h'; cases h'
-      · rw [show y.mem.cells i = x.2 from h, hargW x hx]
-        simp
   · -- shared: the segment's table is the dispatch's.
     have h1 := congrArg Mem.g (segInit_frame si p bs c).1.2
     have h2 := congrArg Mem.g hsi.2

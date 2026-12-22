@@ -797,7 +797,7 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     -- the merge (E2)
     (hm : segMerge m g p (bs.getD (c + 1) 0) last = some m')
     (hR0e : ∀ a b, (ctx.view.record []).edge a b ↔ b ∈ (mergeMem0' m.1 g.2.1).links a)
-    (hR0v : ∀ a v, (ctx.view.record []).val a v ↔
+    (hR0v : ∀ a v, (ctx.view.record []).val a v →
       (m.1.cells a).state = .written ∧ (m.1.cells a).word = v)
     (hE2 : ∀ m1, g.2.1.events.toList.foldlM (replay (mergeSkip g.2.1 last))
         (mergeMem0 m.1 g.2.1) = some m1 →
@@ -959,8 +959,8 @@ theorem mergeRel_of_merge {p : Prediction Arg} {bs : List Nat} {gs : List SegOut
     · exact (hlink b a h).symm
   have hval : ∀ a v, (¬ L a ∨ (H a ∧ P a)) → R.val a v → s.Has a v := by
     intro a v ha h
-    rw [hRe, addAll_val, hR0v] at h
-    rcases h with ⟨hw, rfl⟩ | h
+    rw [hRe, addAll_val] at h
+    rcases h.imp_left (hR0v a v) with ⟨hw, rfl⟩ | h
     · by_cases hc : Later p bs c a
       · rcases ha with ha | ha
         · -- one of segment `c`'s own cells, as it ended
