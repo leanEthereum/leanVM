@@ -24,7 +24,7 @@ transcript; the bytes `cpu::prove` returns are that transcript run from the spon
   execution has a witness exactly when the run's stack fits.
 * `proveBytes_spec`: the statement's account of `cpu::prove`'s bytes, case by case, the shape of
   the end statement's `ProveOutcome` as `ProverAsm.Model.Shim.ProveSpec` asks it: the executor's
-  cases from `ExecOrch.prove_outcome`, the bytes' from the two above.
+  cases from `ExecOrch.prove_outcome_seg`, the bytes' from the two above.
 -/
 
 namespace ProverAsm.Model.End

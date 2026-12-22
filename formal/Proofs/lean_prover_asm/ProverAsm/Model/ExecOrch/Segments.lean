@@ -8,22 +8,23 @@ public import ProverAsm.Model.Execute.Arms
 /-!
 # `cpu::prove` with `execute_with` running parallel segments
 
-`ExecutesAs` (`Prove.lean`) asks `execute_with` to be `execute_once`'s serial run. With segments
-(`cpu/segments.rs`), `execute_with` is `execute_as` with segments (`Segments.ExecuteAsSeg`), which
-is not the serial run: its memory's pages may differ (the merge reserves in its own order), and
-where the statement fails its error need not be the serial run's. What it does compute is
+With segments (`cpu/segments.rs`), `execute_with` is `execute_as` with segments
+(`Segments.ExecuteAsSeg`), which is not `execute_once`'s serial run (`Execute.executeOnce`): its
+memory's pages may differ (the merge reserves in its own order), and where the statement fails its
+error need not be the serial run's. What it does compute is
 `Exec.execute`, failing alike, in the sense `executeOnce_simE` gives for the serial run
 (`Segments.executeAsSeg_simE`), under the merge's claim (`DispatchSoundRel`, proved by
 `Segments.dispatchSoundRel_segMachine`: `dispatchSoundRel_of`).
 
 * `SegExecutesAs`: the callee `execute_with` returns what `execute_as` with segments returns, and
   the lanes that run's `KECCAK` steps read.
-* `prove_spec_of`, `prove_outcome_of`: `prove_spec`'s and `prove_outcome`'s conclusions from any
-  run that `execute_with` returns and that computes `Exec.execute` in `executeOnce_spec`'s sense,
-  or fails alike with it in `executeOnce_simE`'s (`RunSimE`).
-* `runSimE_seg`: the run with segments fails alike.
-* `prove_spec_seg`, `prove_spec_ok_seg`, `prove_outcome_seg`: `prove_spec`, `prove_spec_ok` and
-  `prove_outcome` with `SegExecutesAs` in place of `ExecutesAs`.
+* `prove_spec_of`, `prove_outcome_of`: `cpu::prove` on any run that `execute_with` returns
+  (`ExecutesAs`) and that computes `Exec.execute` in `executeOnce_spec`'s sense, or fails alike
+  with it in `executeOnce_simE`'s (`RunSimE`).
+* `runSimE_seg`, `segExecutesAs_ok`: the run with segments fails alike, and where `Exec.execute`
+  gives an execution `execute_with` returns one carrying it.
+* `prove_spec_seg`, `prove_spec_ok_seg`, `prove_outcome_seg`: `cpu::prove` with `execute_with` the
+  run with segments: on the statement's execution, through `prove_execution`, and its outcomes.
 -/
 
 namespace ProverAsm.Model.ExecOrch
@@ -45,8 +46,8 @@ def SegExecutesAs (T : Type) [Execute.GPowTable T] [Segments.SharedGPowTable T]
   ∃ res, Segments.ExecuteAsSeg T plan (Segments.segMachine plan) threads hints input res ∧
     ExecutesAs C program hints input res
 
-/-- **`prove_spec`'s conclusion from any run `r` that `execute_with` returns and that computes
-`Exec.execute`** as `executeOnce_spec` states for the serial run. -/
+/-- **`cpu::prove` on any run `r` that `execute_with` returns and that computes `Exec.execute`**
+as `executeOnce_spec` states for the serial run (`prove_spec_seg`'s conclusion). -/
 theorem prove_spec_of {prog : LeanIsaProgram} {pi : PublicInput} {adv : Exec.Advice}
     {witness : List (String × List (List E))} {program : Program}
     {r : Except Execute.ExecError Execute.Execution}
@@ -100,8 +101,9 @@ abbrev RunSimE (prog : LeanIsaProgram) (pi : PublicInput) (adv : Exec.Advice)
       ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
     r (Exec.execute prog pi adv)
 
-/-- **`prove_outcome`'s conclusion from any run `r` that `execute_with` returns and that fails
-alike with `Exec.execute`** as `executeOnce_simE` states for the serial run. -/
+/-- **`cpu::prove`'s outcomes on any run `r` that `execute_with` returns and that fails alike
+with `Exec.execute`** as `executeOnce_simE` states for the serial run (`prove_outcome_seg`'s
+conclusion). -/
 theorem prove_outcome_of {prog : LeanIsaProgram} {pi : PublicInput} {adv : Exec.Advice}
     {witness : List (String × List (List E))} {program : Program}
     {r : Except Execute.ExecError Execute.Execution}
@@ -244,8 +246,10 @@ theorem segExecutesAs_ok {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog
   obtain ⟨tr, htr⟩ := hex
   exact ⟨x, tr, htr, h1, h2, h3, h4, h5⟩
 
-/-- **`cpu::prove` on the statement's execution, with segments.** As `prove_spec`, with
-`execute_with` the run with segments (`SegExecutesAs`):
+/-- **`cpu::prove` on the statement's execution, with segments.** At a rate in `1..=4`, on a
+program of fewer than `2^30` instructions with streams of distinct names, from a plan of its
+tabulated program (`PlanRel`, `StreamRel`, the `main` frame), with `execute_with` the run with
+segments (`SegExecutesAs`):
 
 * when `Exec.execute` gives the execution `e`, `cpu::prove` is `prove_execution` on an execution
   that carries `e` (`Carries`), with the lanes of the run's `KECCAK` steps;
@@ -273,7 +277,9 @@ theorem prove_spec_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.l
     (Execute.SimG.sim (runSimE_seg hlog hC hP hstr hmf hw hres)) (fun _ _ h ↦ h) fun _ h ↦ h) hρ
 
 /-- **`cpu::prove` on the statement's execution, through `prove_execution`, with segments.** As
-`prove_spec_ok`, with `execute_with` the run with segments. -/
+`prove_spec_seg`, when `Exec.execute` gives `e`: `cpu::prove` refuses the stack as out of range, or
+returns the transcript of `prove_execution` (`proveScript`) on the witness built from an execution
+carrying `e`, with its statistics. -/
 theorem prove_spec_ok_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
     {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
@@ -306,10 +312,19 @@ theorem prove_spec_ok_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : pro
       ↓reduceIte, hmu]
   · exact .inr ⟨Nat.le_of_not_lt hmu, proveExecution_of_fits C hx.1 (Nat.le_of_not_lt hmu)⟩
 
-/-- **`cpu::prove`'s outcomes against `Exec.execute`, with segments.** As `prove_outcome`, with
-`execute_with` the run with segments (`SegExecutesAs`): an
-`Execution` error only where `Exec.execute` fails at the model's `pc` with a fault of that code,
-or on an unwritten cell. -/
+/-- **`cpu::prove`'s outcomes against `Exec.execute`**, the model-level cases of the end statement's
+`ProveOutcome` (`Bridge/ProverAsm/Statement/Prove.lean`), on a valid input whose `execute_with` is
+the run with segments (`SegExecutesAs`):
+
+* `InvalidRate` (`INVALID_RATE`) exactly at a rate outside `1..=4`;
+* `UnconstrainedReads` (`UNCONSTRAINED_READS`) only at a valid rate where `Exec.execute` fails on
+  an unwritten cell (`Input.ReadsUnwritten`);
+* `Execution` (a `FAULT_*`, the fault's code `32` to `41`) only at a valid rate where
+  `Exec.execute` fails at the model's `pc` with a fault of that code, or on an unwritten cell
+  (`Input.FaultsWith`);
+* `WitnessOutOfRange` and a transcript (`OK`, `BUFFER_TOO_SMALL`, or `GRIND_FAILED` when the
+  transcript's grind finds no nonce) only at a valid rate where `Exec.execute` gives an execution,
+  the transcript `prove_execution`'s on an execution carrying it. -/
 theorem prove_outcome_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
     {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
     {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
