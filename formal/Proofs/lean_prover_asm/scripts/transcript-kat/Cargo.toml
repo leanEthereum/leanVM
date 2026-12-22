@@ -1,0 +1,12 @@
+# The known answers of the prover's transcript (`crates/fiat_shamir_prover`), which `check-transcript-kat` runs the
+# Lean specification on. The crates are this repository's.
+[package]
+name = "transcript-kat"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+fiat_shamir_prover = { path = "../../../../../crates/fiat_shamir_prover" }
+keccak256 = { path = "../../../../../crates/keccak256" }
+verifier = { path = "../../../../../crates/verifier" }
