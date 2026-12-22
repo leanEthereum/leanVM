@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Field.Inv.Contract
 public import ProverX64V3Clmul.Field.Inv.Ops
 public meta import ProverX64V3Clmul.Field.Inv.Ops
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
@@ -148,6 +150,87 @@ def σ8 : List (Nat × Sym) := [(36, sqT (.var 35))]
 def σ9 : List (Nat × Sym) := [(37, sqT (.var 36))]
 def σ10 : List (Nat × Sym) := [(38, sqT (.var 37))]
 def σ11 : List (Nat × Sym) := [(39, mulT (.var 38) (.var 23))]
+
+end
+
+
+@[expose] public section
+
+/-- `RSI` at a call of `frobenius` on table `j` of `FROBENIUS`. -/
+def frobAt : Nat → Sym
+  | 0 => .label frobLabel
+  | j => .bin .add .W64 (.label frobLabel) (.lit (2048 * j))
+
+end
+
+/-! ## The walks' leaves at the next cut
+
+Each walk's leaf state is a definition of this module (`sym_walk`), so the checks on it are here. -/
+
+public section
+
+theorem ok_wEntry : edgeOk2 σ0 entryC c1 3 wEntry.S0 lim0 = true ∧
+    (entryC.dirty ++ lim0).all (covered σ0 [] entryC c1) = true := by heavy_decide
+
+theorem ok_w1 : edgeOk2 σ1 c1 c2 3 w1.S0 lim0 = true ∧
+    (c1.dirty ++ lim0).all (covered σ1 [] c1 c2) = true := by heavy_decide
+
+theorem ok_w2 : edgeOk2 σ2 c2 c3 3 w2.S0 lim0 = true ∧
+    (c2.dirty ++ lim0).all (covered σ2 [] c2 c3) = true := by heavy_decide
+
+theorem ok_w3 : edgeOk2 σ3 c3 c4 3 w3.S0 lim0 = true ∧
+    (c3.dirty ++ lim0).all (covered σ3 [] c3 c4) = true := by heavy_decide
+
+theorem ok_w4 : edgeOk2 σ4 c4 c5 3 w4.S0 lim0 = true ∧
+    (c4.dirty ++ lim0).all (covered σ4 [] c4 c5) = true := by heavy_decide
+
+theorem ok_w5 : edgeOk2 σ5 c5 c6 3 w5.S0 lim0 = true ∧
+    (c5.dirty ++ lim0).all (covered σ5 [] c5 c6) = true := by heavy_decide
+
+theorem ok_w6 : edgeOk2 σ6 c6 c7 3 w6.S0 lim0 = true ∧
+    (c6.dirty ++ lim0).all (covered σ6 [] c6 c7) = true := by heavy_decide
+
+theorem ok_wp4 : edgeOk2 σp4 p4 c8 3 wp4.S0 lim0 = true ∧
+    (p4.dirty ++ lim0).all (covered σp4 [] p4 c8) = true := by heavy_decide
+
+theorem ok_w8 : edgeOk2 σ8 c8 c9 3 w8.S0 lim0 = true ∧
+    (c8.dirty ++ lim0).all (covered σ8 [] c8 c9) = true := by heavy_decide
+
+theorem ok_w9 : edgeOk2 σ9 c9 c10 3 w9.S0 lim0 = true ∧
+    (c9.dirty ++ lim0).all (covered σ9 [] c9 c10) = true := by heavy_decide
+
+theorem ok_w10 : edgeOk2 σ10 c10 c11 3 w10.S0 lim0 = true ∧
+    (c10.dirty ++ lim0).all (covered σ10 [] c10 c11) = true := by heavy_decide
+
+theorem ok_w11 : edgeOk2 σ11 c11 c12 3 w11.S0 lim0 = true ∧
+    (c11.dirty ++ lim0).all (covered σ11 [] c11 c12) = true := by heavy_decide
+
+theorem ok_w7 : callOk2 σ7 [(.rax, 28)] [] c7 p1 3 w7.S0 lim0 [] [] = true ∧
+    writesWithin w7.S0 lim0 = true ∧
+    (c7.dirty ++ lim0 ++ []).all (covered σ7 (exOf [(.rax, 28)] []) c7 p1) = true ∧
+    w7.S0.reg .rsp = some (.ptr 0 0) ∧ w7.S0.reg .rsi = some (frobAt 0) ∧
+    w7.S0.reg .rdi = some (mulT (.var 27) (.var 23)) := by heavy_decide
+
+theorem ok_wp1 : callOk2 σp1 [(.rax, 30)] [] p1 p2 3 wp1.S0 lim0 [] [] = true ∧
+    writesWithin wp1.S0 lim0 = true ∧
+    (p1.dirty ++ lim0 ++ []).all (covered σp1 (exOf [(.rax, 30)] []) p1 p2) = true ∧
+    wp1.S0.reg .rsp = some (.ptr 0 0) ∧ wp1.S0.reg .rsi = some (frobAt 1) ∧
+    wp1.S0.reg .rdi = some (mulT (.var 28) (.var 29)) := by heavy_decide
+
+theorem ok_wp2 : callOk2 σp2 [(.rax, 32)] [] p2 p3 3 wp2.S0 lim0 [] [] = true ∧
+    writesWithin wp2.S0 lim0 = true ∧
+    (p2.dirty ++ lim0 ++ []).all (covered σp2 (exOf [(.rax, 32)] []) p2 p3) = true ∧
+    wp2.S0.reg .rsp = some (.ptr 0 0) ∧ wp2.S0.reg .rsi = some (frobAt 2) ∧
+    wp2.S0.reg .rdi = some (mulT (.var 30) (.var 31)) := by heavy_decide
+
+theorem ok_wp3 : callOk2 ([] : List (Nat × Sym)) [(.rax, 34)] [] p3 p4 3 wp3.S0 lim0 [] [] = true ∧
+    writesWithin wp3.S0 lim0 = true ∧
+    (p3.dirty ++ lim0 ++ []).all (covered ([] : List (Nat × Sym)) (exOf [(.rax, 34)] []) p3 p4) = true ∧
+    wp3.S0.reg .rsp = some (.ptr 0 0) ∧ wp3.S0.reg .rsi = some (frobAt 1) ∧
+    wp3.S0.reg .rdi = some (mulT (.var 32) (.var 33)) := by heavy_decide
+
+theorem ok_w12 : exitOk 96 c12.toCut w12.S0 (.var 16) lim0 = true ∧
+    w12.S0.reg .rax = some (sqT (.var 39)) := by heavy_decide
 
 end
 

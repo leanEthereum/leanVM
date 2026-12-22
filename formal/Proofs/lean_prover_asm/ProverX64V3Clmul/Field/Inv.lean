@@ -85,7 +85,7 @@ theorem gC_sv [Kraken.Labels] {σ : List (Nat × Sym)} {r j : Nat} (h : j ≠ r)
 theorem edge0 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH entryC (Facts (reg m0 .rdi) []) g st) : Reach k m0 c1 l1 st :=
   At2.walk hp hA wEntry ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ0) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_wEntry.1 ok_wEntry.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l1, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl
@@ -96,7 +96,7 @@ theorem edge0 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge1 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c1 (Facts (reg m0 .rdi) l1) g st) : Reach k m0 c2 l2 st :=
   At2.walk hp hA w1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ1) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w1.1 ok_w1.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l2, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl
@@ -107,7 +107,7 @@ theorem edge1 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge2 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c2 (Facts (reg m0 .rdi) l2) g st) : Reach k m0 c3 l3 st :=
   At2.walk hp hA w2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ2) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w2.1 ok_w2.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l3, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl
@@ -118,7 +118,7 @@ theorem edge2 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge3 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c3 (Facts (reg m0 .rdi) l3) g st) : Reach k m0 c4 l4 st :=
   At2.walk hp hA w3 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ3) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w3.1 ok_w3.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l4, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl
@@ -129,7 +129,7 @@ theorem edge3 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge4 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c4 (Facts (reg m0 .rdi) l4) g st) : Reach k m0 c5 l5 st :=
   At2.walk hp hA w4 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ4) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w4.1 ok_w4.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l5, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -142,7 +142,7 @@ theorem edge4 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge5 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c5 (Facts (reg m0 .rdi) l5) g st) : Reach k m0 c6 l6 st :=
   At2.walk hp hA w5 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ5) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w5.1 ok_w5.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l6, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -155,7 +155,7 @@ theorem edge5 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge6 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c6 (Facts (reg m0 .rdi) l6) g st) : Reach k m0 c7 l7 st :=
   At2.walk hp hA w6 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ6) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w6.1 ok_w6.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l7, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -168,7 +168,7 @@ theorem edge6 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edgeP4 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH p4 (Facts (reg m0 .rdi) lp4) g st) : Reach k m0 c8 l8 st :=
   At2.walk hp hA wp4 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σp4) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_wp4.1 ok_wp4.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l8, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -181,7 +181,7 @@ theorem edgeP4 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st
 theorem edge8 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c8 (Facts (reg m0 .rdi) l8) g st) : Reach k m0 c9 l9 st :=
   At2.walk hp hA w8 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ8) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w8.1 ok_w8.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l9, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -194,7 +194,7 @@ theorem edge8 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge9 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c9 (Facts (reg m0 .rdi) l9) g st) : Reach k m0 c10 l10 st :=
   At2.walk hp hA w9 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ9) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w9.1 ok_w9.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l10, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -207,7 +207,7 @@ theorem edge9 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st 
 theorem edge10 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c10 (Facts (reg m0 .rdi) l10) g st) : Reach k m0 c11 l11 st :=
   At2.walk hp hA w10 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ10) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w10.1 ok_w10.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l11, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -220,7 +220,7 @@ theorem edge10 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st
 theorem edge11 (hp : Placed code k) (hL : Layout m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out m0) NoH c11 (Facts (reg m0 .rdi) l11) g st) : Reach k m0 c12 l12 st :=
   At2.walk hp hA w11 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, op_next (σ := σ11) hL hA hm hpc
-    (by heavy_decide) (by heavy_decide) (by decide) rfl rfl rfl (by
+    ok_w11.1 ok_w11.2 (by decide) rfl rfl rfl (by
     intro p hp
     simp only [l12, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl
@@ -233,10 +233,10 @@ theorem callEdge1 (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Fro
     (hA : At2 k m0 96 (Out m0) NoH c7 (Facts (reg m0 .rdi) l7) g st) : Reach k m0 p1 lp1 st := by
   refine At2.walk hp hA w7 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 27) (.var 23)).eval (c7.envAt k g st.data) :=
-    hm.regs .rdi _ (by heavy_decide)
+    hm.regs .rdi _ ok_w7.2.2.2.2.2
   refine Eventually.mono (call_next (σ := σ7) (j := 0) (r := 28) (e := 63) hpre hpF (by decide) hA hm hpc
-    rfl rfl rfl rfl rfl rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide)
-    (by decide) (by heavy_decide) (by heavy_decide) (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 27) (e := 56) (by decide)) (fact_of hA (j := 23) (e := 7) (by decide))) ?_)
+    rfl rfl rfl rfl rfl rfl ok_w7.1 ok_w7.2.1 ok_w7.2.2.1 (by decide)
+    (by decide) ok_w7.2.2.2.1 ok_w7.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 27) (e := 56) (by decide)) (fact_of hA (j := 23) (e := 7) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
   intro d2 hrax p hp
   simp only [lp1, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -254,10 +254,10 @@ theorem callEdge2 (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Fro
     (hA : At2 k m0 96 (Out m0) NoH p1 (Facts (reg m0 .rdi) lp1) g st) : Reach k m0 p2 lp2 st := by
   refine At2.walk hp hA wp1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 28) (.var 29)).eval (p1.envAt k g st.data) :=
-    hm.regs .rdi _ (by heavy_decide)
+    hm.regs .rdi _ ok_wp1.2.2.2.2.2
   refine Eventually.mono (call_next (σ := σp1) (j := 1) (r := 30) (e := 2 ^ 12 - 1) hpre hpF (by decide) hA hm hpc
-    rfl rfl rfl rfl rfl rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide)
-    (by decide) (by heavy_decide) (by heavy_decide) (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 28) (e := 63 * 2 ^ 6) (by decide)) (fact_of hA (j := 29) (e := 63) (by decide))) ?_)
+    rfl rfl rfl rfl rfl rfl ok_wp1.1 ok_wp1.2.1 ok_wp1.2.2.1 (by decide)
+    (by decide) ok_wp1.2.2.2.1 ok_wp1.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 28) (e := 63 * 2 ^ 6) (by decide)) (fact_of hA (j := 29) (e := 63) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
   intro d2 hrax p hp
   simp only [lp2, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -275,10 +275,10 @@ theorem callEdge3 (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Fro
     (hA : At2 k m0 96 (Out m0) NoH p2 (Facts (reg m0 .rdi) lp2) g st) : Reach k m0 p3 lp3 st := by
   refine At2.walk hp hA wp2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 30) (.var 31)).eval (p2.envAt k g st.data) :=
-    hm.regs .rdi _ (by heavy_decide)
+    hm.regs .rdi _ ok_wp2.2.2.2.2.2
   refine Eventually.mono (call_next (σ := σp2) (j := 2) (r := 32) (e := 2 ^ 24 - 1) hpre hpF (by decide) hA hm hpc
-    rfl rfl rfl rfl rfl rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide)
-    (by decide) (by heavy_decide) (by heavy_decide) (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 30) (e := (2 ^ 12 - 1) * 2 ^ 12) (by decide)) (fact_of hA (j := 31) (e := 2 ^ 12 - 1) (by decide))) ?_)
+    rfl rfl rfl rfl rfl rfl ok_wp2.1 ok_wp2.2.1 ok_wp2.2.2.1 (by decide)
+    (by decide) ok_wp2.2.2.2.1 ok_wp2.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 30) (e := (2 ^ 12 - 1) * 2 ^ 12) (by decide)) (fact_of hA (j := 31) (e := 2 ^ 12 - 1) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
   intro d2 hrax p hp
   simp only [lp3, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -298,10 +298,10 @@ theorem callEdge4 (hpre : InvPre m0) (hp : Placed code k) (hpF : Placed Gf264Fro
     (hA : At2 k m0 96 (Out m0) NoH p3 (Facts (reg m0 .rdi) lp3) g st) : Reach k m0 p4 lp4 st := by
   refine At2.walk hp hA wp3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrdi : st1.data.regs.get64 .rdi = (mulT (.var 32) (.var 33)).eval (p3.envAt k g st.data) :=
-    hm.regs .rdi _ (by heavy_decide)
+    hm.regs .rdi _ ok_wp3.2.2.2.2.2
   refine Eventually.mono (call_next (σ := ([] : List (Nat × Sym))) (j := 1) (r := 34) (e := 2 ^ 48 - 1) hpre hpF (by decide) hA hm hpc
-    rfl rfl rfl rfl rfl rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by decide)
-    (by decide) (by heavy_decide) (by heavy_decide) (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 32) (e := (2 ^ 24 - 1) * 2 ^ 24) (by decide)) (fact_of hA (j := 33) (e := 2 ^ 24 - 1) (by decide))) ?_)
+    rfl rfl rfl rfl rfl rfl ok_wp3.1 ok_wp3.2.1 ok_wp3.2.2.1 (by decide)
+    (by decide) ok_wp3.2.2.2.1 ok_wp3.2.2.2.2.1 (by rw [hrdi]; exact kOf_mulT (fact_of hA (j := 32) (e := (2 ^ 24 - 1) * 2 ^ 24) (by decide)) (fact_of hA (j := 33) (e := 2 ^ 24 - 1) (by decide))) ?_)
     fun st2 h ↦ ⟨_, h⟩
   intro d2 hrax p hp
   simp only [lp4, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -333,10 +333,10 @@ theorem exit_step (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64
     Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ InvPost m0 st'.data) st := by
   refine At2.walk hp hA w12 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := lim0) (by heavy_decide)
+  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := lim0) ok_w12.1
   refine .done _ ⟨h1, h2, ?_, h4.mono fun q h ↦ ?_, h3⟩
   · have hr : reg st'.data .rax = (sqT (.var 39)).eval (c12.envAt k g st.data) :=
-      hm.regs .rax _ (by heavy_decide)
+      hm.regs .rax _ ok_w12.2
     apply ProverX64V3Clmul.Pool.GPowers.kOf_injective
     rw [hr, kOf_sqT (fact_of hA (j := 39) (e := 2 ^ 63 - 1) (by decide)), kOf_inv64_pow]
     norm_num

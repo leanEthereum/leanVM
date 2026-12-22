@@ -21,15 +21,6 @@ open ProverX64V3Clmul.Calib.Frobenius (TableAt FrobeniusPre)
 open ProverX64V3Clmul.Field.Frobenius
 open ProverAsm.Runtime (addrOf)
 
-@[expose] public section
-
-/-- `RSI` at the `j`th table of `FROBENIUS`. -/
-def frobAt : Nat → Sym
-  | 0 => .label frobLabel
-  | j => .bin .add .W64 (.label frobLabel) (.lit (2048 * j))
-
-end
-
 public section
 
 /-! ## Addresses -/
