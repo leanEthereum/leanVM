@@ -21,6 +21,10 @@ requires at a call and a return:
 - `__tls_get_addr`: RAX is the thread's block of thread-local storage plus the offset in the
   `tls_index` at RDI. The first call on a thread may allocate the block, in the runtime's memory.
 - `log10` (the C math library): no effect on memory; the result in XMM0 is not stated.
+- `__cxa_thread_atexit_impl`: records a thread-local's destructor, in the runtime's memory, to run
+  at the thread's exit. `std`'s `thread_local::destructors::linux_like::register`, which the first
+  use of a thread-local with a destructor calls (the NTT's scratch, `ScratchAt`), tail-calls it
+  through its GOT slot when the slot is not null, as in the pinned link.
 
 None of them says anything about the vector registers beyond what its postcondition states, so a
 call keeps none, and the others say nothing about the direction flag.
@@ -109,6 +113,13 @@ def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 stated. -/
 def Log10Spec [Host] (S : Nat) : Prop :=
   Spec (Kraken.label! "log10") (fun m ↦ StackOk m S) (NoEffectPost S)
+
+/-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
+destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
+stack. EAX (`0`, or an error that `register` ignores) is not stated. -/
+def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (label "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ') ∧ m'.df = false)
 
 end
 
