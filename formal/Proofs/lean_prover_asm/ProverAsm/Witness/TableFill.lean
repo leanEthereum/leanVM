@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverAsm.Witness.LayoutBuild
 public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.LayoutBuild
+public meta import ProverAsm.Contract.Layout.BuildCallees
 
 /-!
 # The fills' jobs' environments and a built `TABLES` hold
@@ -16,7 +17,9 @@ fill writes before its dispatch, and of `g_pow`'s `TABLES` once built, hold, so 
   trace row; the context at `0x10000`, its trace at `0x11000`, the environments from `0x100000`, `0x200000` and
   `0x300000`;
 - `gPowTables_built`: `GPowTablesAt` with `TABLES` built (the `Once` word `0`), its two buffers at `0x1000000` and
-  `0x2000000`, live, holding `g^i` and `g^(2^16·i)`. The labels are `Witness.LayoutBuild`'s (`TABLES` at `0x7000`).
+  `0x2000000`, live, holding `g^i` and `g^(2^16·i)`. The labels are `Witness.LayoutBuild`'s (`TABLES` at `0x7000`);
+- `fillRel_built`: `FillRel` of `SET`'s environment there, from the same memory: `TABLES`' buffers apart from the job's
+  bytes and the window, so the fills' jobs' `Same` and invariant hold of a memory with `TABLES` built.
 
 The memory is the bytes of a list of apart regions (`storeAll`); the padding blocks and the powers are lists of
 words, read back by `holdsAt_flatMap`, so no check decides over their bytes.
@@ -342,6 +345,69 @@ theorem gPowTables_built : GPowTablesAt σG dmF := by
       usz_ws h_gpt 4 _ (by decide) (by decide) (by decide) (by decide), usz_ws h_gpt 5 _ (by decide) (by decide) (by decide) (by decide),
       le_refl _, by decide, ⟨by unfold NoWrap; rw [hl]; decide, h_buf 1 (by decide)⟩⟩
   | k + 2, h => exact absurd h (by omega)
+
+/-! ## A memory of a fill's dispatch -/
+
+/-- `GPowTablesMem` is monotone in what it asks of the buffers. -/
+theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d)
+    (hl : ∀ b, L b → L' b) : GPowTablesMem L' d := by
+  unfold GPowTablesMem at h ⊢
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨h1, h2, h3, h4.imp_right fun ⟨hw, hk⟩ ↦ ⟨hw, fun k hk' ↦ ?_⟩⟩
+  obtain ⟨buf, cap, a1, a2, a3, a4, a5, a6⟩ := hk k hk'
+  exact ⟨buf, cap, a1, a2, a3, a4, hl _ a5, a6⟩
+
+/-- A region below `0x1000000`, or from `0x3000000` on without wrapping, holds no byte of `[0x1000000, 0x3000000)`. -/
+theorem not_inRange_mid {r : BitVec 64 × Nat} {p : BitVec 64}
+    (hr : r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
+    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x3000000) : ¬ InRange r.1 r.2 p := by
+  unfold InRange
+  rw [BitVec.toNat_sub]
+  have := r.1.isLt
+  omega
+
+theorem not_inRegions_mid {rs : List (BitVec 64 × Nat)} {p : BitVec 64}
+    (hr : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
+    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x3000000) : ¬ InRegions rs p :=
+  fun ⟨r, hm, hin⟩ ↦ not_inRange_mid (hr r hm) hp1 hp2 hin
+
+/-- The windows of the height are windows. -/
+theorem mem_fillColRegions {kind : TableKind} {a : FillArgs} {r : BitVec 64 × Nat}
+    (h : r ∈ fillColRegions kind a) : ∃ w ∈ a.windows, r = (w.1, 8 * a.height) := by
+  simp only [fillColRegions, fillCols, List.map_map, List.mem_map, List.mem_filter] at h
+  obtain ⟨x, ⟨hx, -⟩, rfl⟩ := h
+  exact ⟨x.1, List.of_mem_zip hx |>.1, rfl⟩
+
+/-- The read-only data the fills' claims read is below `0x1000000`. -/
+theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.toNat + r.2 ≤ 0x1000000 := by
+  heavy_decide
+
+/-- **`SET`'s fill's first environment is a memory of the dispatch from `dmF`** (`FillRel`), with `TABLES` built:
+its buffers, at `0x1000000` and `0x2000000`, are apart from the job's bytes and the window. -/
+theorem fillRel_built : FillRel .set (envF 0) argsF dmF dmF := by
+  refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, fun _ _ _ _ ↦ rfl⟩
+  have hp : 0x1000000 ≤ (b.1 + BitVec.ofNat 64 i).toNat ∧ (b.1 + BitVec.ofNat 64 i).toNat < 0x3000000 := by
+    have e1 : (0x1000000 : BitVec 64).toNat = 0x1000000 := rfl
+    have e2 : (0x2000000 : BitVec 64).toNat = 0x2000000 := rfl
+    simp only [σG, List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl <;> simp only at hi ⊢ <;> rw [BitVec.toNat_add, BitVec.toNat_ofNat] <;> omega
+  have hw : ∀ r ∈ argsF.regions, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by
+    decide
+  refine ⟨?_, not_inRegions_mid (fun r hr ↦ ?_) hp.1 hp.2⟩
+  · rintro (h | h | h | h)
+    · exact not_inRegions_mid hw hp.1 hp.2 h
+    · obtain ⟨r, hr, hin⟩ := h
+      rcases List.mem_append.mp hr with hr | hr
+      · have : ∀ r ∈ fillEnvRegions .set (envF 0), r.1.toNat + r.2 ≤ 0x1000000 := by decide
+        exact not_inRange_mid (.inl (this r hr)) hp.1 hp.2 hin
+      · exact not_inRange_mid (.inl (fillRodata_low r hr)) hp.1 hp.2 hin
+    · exact h
+    · rw [addr_gpt] at h
+      exact not_inRange_mid (r := ((0x7000 : BitVec 64), 56)) (.inl (by decide)) hp.1 hp.2 h
+  · obtain ⟨w, hw', rfl⟩ := mem_fillColRegions hr
+    simp only [argsF, List.mem_cons, List.not_mem_nil, or_false] at hw'
+    subst hw'
+    decide
 
 end ProverAsm.Witness.TableFill
 
