@@ -179,6 +179,11 @@ theorem levelTables {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < leve
   of_decide_eq_true (List.all_eq_true.mp (Bool.and_eq_true_iff.mp (tablesCheck_of h16 h32)).2 i
     (List.mem_range.mpr hi))
 
+/-- A level's queries are fewer than `2^PCS_QBITS`. -/
+theorem levelQueries_lt {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
+    levelQueries n i < 512 :=
+  (levelTables h16 h32 hi).2.1
+
 end LeanVM.Guest.B1.Pcs
 
 end
