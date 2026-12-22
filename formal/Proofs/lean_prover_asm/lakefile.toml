@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverAsmWitnessX64",
 ]
 
 [leanOptions]
@@ -449,3 +450,11 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The Keccak GKR witness's machine code (`x86v3clmul`): a bit-level normal form of the symbolic
+# executor's values for the witness's bit transposes, and the proofs of its `block` closures and
+# dispatch trampolines.
+[[lean_lib]]
+name = "ProverAsmWitnessX64"
+roots = []
+globs = ["ProverAsm.Witness.X64.+"]
