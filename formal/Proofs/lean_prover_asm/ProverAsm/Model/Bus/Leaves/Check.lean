@@ -1,6 +1,5 @@
 import ProverAsm.Model.Bus.Leaves.Frame
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The leaf builder on concrete buses
@@ -11,7 +10,7 @@ products of four and sixteen against the leaves'; the runs of padding leaves aga
 the copies compiled with the fields' fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover.Bus ProverAsm.Model.Bus.Leaves
+fast_copy_modules_complete ProverAsm.Model.Bus.Leaves
 
 namespace ProverAsm.Model.Bus.Leaves.Check
 
