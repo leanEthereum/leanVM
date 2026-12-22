@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Vc
 import LeanVM.Guest.Value.Bits
+public import LeanVM.Guest.Memory.LowDef
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
 
@@ -34,9 +35,14 @@ dispatches on the count `mu` of variables the level leaves:
   `pcs_residual_slow` the unfactored sum where a coordinate is zero (`slowVal`);
 * `eq_prefix_chain` gives `λ Π_t (ood_t + 1 + x_t)`, the out-of-domain claim's weight.
 
-`glued_terms` (`Whir/Finish.lean`) is the identity that makes these the Spec's weights:
-**`pcs_glued_sound`**, `MeaningPcsGlued` from the function's relation, at every level before the
-final one of every size.
+`glued_terms` (`Whir/Finish.lean`) is the identity that makes these the Spec's weights
+(`glued_values`): **`pcs_glued_sound`**, `MeaningPcsGlued` from the function's relation, at every
+level before the final one of every size.
+
+**`pcs_glued_complete`** is the converse on a memory holding the honest words: the level's glued
+part, its shape, the closing point's coordinates plus one, the four cells of `acc` with the values
+`GluedOut` states, the function's buffers at given pointers, and the relations of the three callees
+that own buffers (`pcs_basis_row`, `level_residual`, `pcs_residual_slow`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -88,6 +94,53 @@ theorem batched_eq (d : LevelData) (i : ℕ) (hl : (d.folds i).length = d.querie
   refine h.trans (Finset.sum_congr rfl fun k hk ↦ ?_)
   have hk' : k < (d.folds i).length := by rw [hl]; exact Finset.mem_range.mp hk
   rw [one_mul, List.getD_eq_getElem _ _ hk', List.getD_eq_getElem _ _ hk']
+
+/-- **A level's two cells**: the weights and the batch `GluedOut` states are the sums `pcs_glued`
+forms, of the scale `λ² λ^Q`, the two chains (`resAllN`), the slow sum and the out-of-domain chain.
+-/
+theorem glued_values {Q m : ℕ} (hm : m < 21) (d : LevelData) (i : ℕ) {li : E} {x : List E}
+    (hli : d.lam ≠ 0 → li = d.lam⁻¹) (hql : d.queries.length = Q)
+    (hfl : (d.folds i).length = d.queries.length) (hzl : d.oodPoint.length = m + 6)
+    (hxl : x.length = m + 6) (a0 a1 : E) :
+    a0 + d.lam * eqEval d.oodPoint x +
+        d.lam * d.lam * inducedWeight (m + 6) d.queries (powers d.lam Q) x =
+      a0 + (d.lam * d.lam * d.lam ^ Q * ∏ t ∈ Finset.range (m + 6),
+            (x.getD t 0 * word (vanishInv (lrVo (m + 6) + t)) 0)) *
+          (resAllN Q (m + 6) (lrVo (m + 6)) (dZN (lrVo (m + 6)) (m + 6) fun t ↦ x.getD t 0)
+            (fun k ↦ eOfNat (d.queries.getD k 0)) (fun k ↦ (d.folds i).getD k 0) li).1 +
+          slowVal Q (m + 6) (lrVo (m + 6)) (fun k ↦ eOfNat (d.queries.getD k 0))
+            (fun t ↦ x.getD t 0) d.lam (zeroOf (∏ t ∈ Finset.range (m + 6), x.getD t 0)) +
+          prefixProd d.lam d.oodPoint (x.map (1 + ·)) (m + 6) ∧
+    a1 + d.lam * d.lam * d.batched i * x.prod =
+      a1 + d.lam * d.lam * d.lam ^ Q * (∏ t ∈ Finset.range (m + 6), x.getD t 0) *
+        (resAllN Q (m + 6) (lrVo (m + 6)) (dZN (lrVo (m + 6)) (m + 6) fun t ↦ x.getD t 0)
+          (fun k ↦ eOfNat (d.queries.getD k 0)) (fun k ↦ (d.folds i).getD k 0) li).2 := by
+  have hO : prefixProd d.lam d.oodPoint (x.map (1 + ·)) (m + 6) =
+      d.lam * ∏ t ∈ Finset.range (m + 6), (1 + d.oodPoint.getD t 0 + x.getD t 0) := by
+    rw [prefixProd_eq_prod _ _ _ _ (by omega) (by rw [List.length_map]; omega)]
+    refine congrArg (d.lam * ·) (Finset.prod_congr rfl fun t ht ↦ ?_)
+    rw [List.getD_eq_getElem (x.map (1 + ·)) 0 (by
+      rw [List.length_map]; have := Finset.mem_range.mp ht; omega), List.getElem_map,
+      List.getD_eq_getElem x 0 (by have := Finset.mem_range.mp ht; omega)]
+    ring
+  obtain ⟨T1, T2, T3⟩ := glued_terms (Q := Q) (mu := m + 6) (vo := lrVo (m + 6)) (by omega)
+    (vanish_val (vanish_cols (m + 6) (by omega))) (vanish_inv (vanish_cols (m + 6) (by omega)))
+    (lam := d.lam) (li := li) (fun h0 ↦ by rw [hli h0, mul_inv_cancel₀ h0]) hql
+    (d.folds i) hzl hxl
+  have hB := batched_eq d i hfl
+  rw [hql] at hB T1
+  rw [hO]
+  exact ⟨by linear_combination -T1 - T3, by linear_combination (d.lam * d.lam * x.prod) * hB - T2⟩
+
+/-- **A range check on a memory defined below `2^κ`**: `g^e` is below `g·g^K`, `e ≤ K < 2^κ`. -/
+theorem low_rangeChecked {κ : ℕ} {rd : Reader} (hl : LowDef κ rd) {e K : ℕ} (he : e ≤ K)
+    (hK : K < 2 ^ κ) : RangeChecked rd (gen ^ e) (gen ^ K) := by
+  have a : ∀ a, (gen ^ a).limb 0 * addressOfIndex 0 = addressOfIndex a := fun a ↦ by
+    rw [gen_pow_eq_ofK, Main.addr_ofK, Nat.add_zero]
+  obtain ⟨t1, h1⟩ := Option.isSome_iff_exists.mp (hl e (by omega))
+  obtain ⟨t2, h2⟩ := Option.isSome_iff_exists.mp (hl (K - e) (by omega))
+  exact ⟨gen ^ (K - e), t1, t2, ⟨gen_pow_isInK e, by rw [a]; exact h1⟩,
+    by rw [← pow_add, Nat.add_sub_cancel' he], ⟨gen_pow_isInK _, by rw [a]; exact h2⟩⟩
 
 /-! ## `pcs_glued` -/
 
@@ -188,46 +241,113 @@ theorem pcs_glued_sound {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 
   obtain rfl := readsAt_unique hB hpts1 (by rw [hbl, List.length_map, hxl])
   rw [loadHolds_mul_gen_pow, Nat.add_zero] at hocmu
   obtain rfl := loadHolds_unique hocmu (hc (m + 6) le_rfl)
-  have hO : prefixProd g.lam d.oodPoint (x.map (1 + ·)) (m + 6) =
-      g.lam * ∏ t ∈ Finset.range (m + 6), (1 + d.oodPoint.getD t 0 + x.getD t 0) := by
-    rw [prefixProd_eq_prod _ _ _ _ (by omega) (by rw [List.length_map]; omega)]
-    refine congrArg (g.lam * ·) (Finset.prod_congr rfl fun t ht ↦ ?_)
-    rw [List.getD_eq_getElem (x.map (1 + ·)) 0 (by
-      rw [List.length_map]; have := Finset.mem_range.mp ht; omega), List.getElem_map,
-      List.getD_eq_getElem x 0 (by have := Finset.mem_range.mp ht; omega)]
-    ring
-  -- the identity
-  obtain ⟨T1, T2, T3⟩ := glued_terms (Q := Q) (mu := m + 6) (vo := lrVo (m + 6)) (by omega)
-    (vanish_val (vanish_cols (m + 6) (by omega))) (vanish_inv (vanish_cols (m + 6) (by omega)))
-    (lam := d.lam) (li := g.lamInv) (fun h0 ↦ by rw [hgli h0, mul_inv_cancel₀ h0]) hql
-    (d.folds i) hzl hxl
-  have hB' := batched_eq d i hqa.1
-  rw [hql] at hB'
-  rw [hgl] at hO hacc2
+  obtain ⟨e2, e3⟩ := glued_values hlt1 d i hgli hql hqa.1 hzl hxl a0' a1'
+  rw [hgl] at hacc2
   rw [hgs] at hacc2 hacc3
-  rw [hql]
-  refine ⟨?_, ?_⟩
-  · rw [hO] at hacc2
-    have e : a0' + d.lam * eqEval d.oodPoint x +
-        d.lam * d.lam * inducedWeight (m + 6) d.queries (powers d.lam Q) x =
-        a0' + (d.lam * d.lam * d.lam ^ Q * ∏ t ∈ Finset.range (m + 6),
-            (x.getD t 0 * word (vanishInv (lrVo (m + 6) + t)) 0)) *
-          (resAllN Q (m + 6) (lrVo (m + 6)) (dZN (lrVo (m + 6)) (m + 6) fun t ↦ x.getD t 0)
-            (fun k ↦ eOfNat (d.queries.getD k 0)) (fun k ↦ (d.folds i).getD k 0) g.lamInv).1 +
-          slowVal Q (m + 6) (lrVo (m + 6)) (fun k ↦ eOfNat (d.queries.getD k 0))
-            (fun t ↦ x.getD t 0) d.lam (zeroOf (∏ t ∈ Finset.range (m + 6), x.getD t 0)) +
-          d.lam * ∏ t ∈ Finset.range (m + 6), (1 + d.oodPoint.getD t 0 + x.getD t 0) := by
-      rw [hql] at T1
-      linear_combination -T1 - T3
-    rw [e]
-    exact hacc2
-  · have e : a1' + d.lam * d.lam * d.batched i * x.prod =
-        a1' + d.lam * d.lam * d.lam ^ Q * (∏ t ∈ Finset.range (m + 6), x.getD t 0) *
-          (resAllN Q (m + 6) (lrVo (m + 6)) (dZN (lrVo (m + 6)) (m + 6) fun t ↦ x.getD t 0)
-            (fun k ↦ eOfNat (d.queries.getD k 0)) (fun k ↦ (d.folds i).getD k 0) g.lamInv).2 := by
-      linear_combination (d.lam * d.lam * x.prod) * hB' - T2
-    rw [e]
-    exact hacc3
+  rw [hql, e2, e3]
+  exact ⟨hacc2, hacc3⟩
+
+/-- **`pcs_glued` is complete**, at every level `i` before the final one of `2^n` words,
+`16 ≤ n ≤ 32`: on a memory defined below `2^κ`, `6 ≤ κ`, that holds the level's glued part `g` of
+what it read and drew `d`, its shape, the closing point's coordinates `x` each plus one at `pts1`,
+the inverses and the out-of-domain chain at the pointers `invs` and `oc` of its buffers, and the
+four cells of `acc`, the two it writes with the values `GluedOut` states; and on the relations of
+`pcs_basis_row`, of the level's `level_residual` and of its `pcs_residual_slow` at their honest
+arguments and returns, which read the coordinates at `pts` and the row at `row`. -/
+theorem pcs_glued_complete {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
+    {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {lv ls pts pts1 acc : E}
+    (d : LevelData) (g : LevelGlue) (x : List E) (hg : LevelGlueAt rd lv g) (hgl : g.lam = d.lam)
+    (hgli : d.lam ≠ 0 → g.lamInv = d.lam⁻¹)
+    (hgs : g.scale = d.lam * d.lam * d.lam ^ d.queries.length)
+    (hgood : ReadsAt rd g.ood d.oodPoint) (hqa : QueriesAt rd g.queries d.queries (d.folds i))
+    (hzl : d.oodPoint.length = levelVars n i) (hql : d.queries.length = levelQueries n i)
+    (hsh : LevelShapeAt rd ls n i) (hxl : x.length = levelVars n i)
+    (hpts1 : ReadsAt rd pts1 (x.map (1 + ·))) {invs row oc : E}
+    (hinvs : ∀ t < levelVars n i,
+      LoadHolds rd invs t (word (vanishInv (lrVo (levelVars n i) + t)) 0))
+    (hoc : ∀ j ≤ levelVars n i,
+      LoadHolds rd oc j (prefixProd d.lam d.oodPoint (x.map (1 + ·)) j))
+    (hbr : coreProgram.Rel rd fn_idx% «pcs_basis_row»
+      [pts, row, invs, g.scale, gen ^ levelVars n i]
+      [g.scale * ∏ t ∈ Finset.range (levelVars n i),
+          (x.getD t 0 * word (vanishInv (lrVo (levelVars n i) + t)) 0),
+        ∏ t ∈ Finset.range (levelVars n i), x.getD t 0,
+        zeroOf (∏ t ∈ Finset.range (levelVars n i), x.getD t 0)])
+    (hlr : coreProgram.Rel rd (lrNames.getD (levelVars n i - pcsMuMin) 0)
+      [g.queries, row, g.lamInv, gen ^ (levelQueries n i / resBatch),
+        gen ^ (levelQueries n i % resBatch)]
+      [(resAllN (levelQueries n i) (levelVars n i) (lrVo (levelVars n i))
+          (dZN (lrVo (levelVars n i)) (levelVars n i) fun t ↦ x.getD t 0)
+          (fun k ↦ eOfNat (d.queries.getD k 0)) (fun k ↦ (d.folds i).getD k 0) g.lamInv).1,
+        (resAllN (levelQueries n i) (levelVars n i) (lrVo (levelVars n i))
+          (dZN (lrVo (levelVars n i)) (levelVars n i) fun t ↦ x.getD t 0)
+          (fun k ↦ eOfNat (d.queries.getD k 0)) (fun k ↦ (d.folds i).getD k 0) g.lamInv).2])
+    (hslow : coreProgram.Rel rd (slowNames.getD (levelVars n i - pcsMuMin) 0)
+      [g.queries, pts, d.lam, zeroOf (∏ t ∈ Finset.range (levelVars n i), x.getD t 0),
+        gen ^ (levelQueries n i / resBatch), gen ^ (levelQueries n i % resBatch)]
+      [slowVal (levelQueries n i) (levelVars n i) (lrVo (levelVars n i))
+        (fun k ↦ eOfNat (d.queries.getD k 0)) (fun t ↦ x.getD t 0) d.lam
+        (zeroOf (∏ t ∈ Finset.range (levelVars n i), x.getD t 0))])
+    {a0 a1 : E} (ha0 : LoadHolds rd acc 0 a0) (ha1 : LoadHolds rd acc 1 a1)
+    (ha2 : LoadHolds rd acc 2 (a0 + d.lam * eqEval d.oodPoint x +
+      d.lam * d.lam * inducedWeight (levelVars n i) d.queries (powers d.lam d.queries.length) x))
+    (ha3 : LoadHolds rd acc 3 (a1 + d.lam * d.lam * d.batched i * x.prod)) :
+    coreProgram.Rel rd fn_idx% «pcs_glued» [lv, ls, pts, pts1, acc] [] := by
+  obtain ⟨g1, g2, g3, g4, g5⟩ := hg
+  obtain ⟨-, sQb, sQr, -, -, -, -, -, -, sMu⟩ := hsh
+  obtain ⟨sMusel, sMug⟩ := sMu hi
+  obtain ⟨-, hQlt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
+    levelTables h16 h32 (show i < levelCount n by omega)
+  obtain ⟨hmu6, hmu27⟩ := hmu hi
+  generalize levelVars n i = mu at *
+  generalize levelQueries n i = Q at *
+  obtain ⟨m, rfl⟩ : ∃ m, mu = m + 6 := ⟨mu - 6, (Nat.sub_add_cancel hmu6).symm⟩
+  have hm : m < 21 := by
+    have : m + 6 < 6 + 21 := hmu27
+    omega
+  have hmm : m + 6 - pcsMuMin = m := Nat.add_sub_cancel (n := m) (m := 6)
+  rw [hmm] at sMusel hlr hslow
+  have h64 : 64 ≤ 2 ^ κ := (show 64 = 2 ^ 6 by rfl) ▸ Nat.pow_le_pow_right (by decide) hκ
+  have hQb : Q / resBatch ≤ 63 := by
+    have h9 : Q < 2 ^ 9 := hQlt
+    have h8 : Q / 8 ≤ 63 := by omega
+    exact h8
+  have hQr : Q % resBatch ≤ 7 := by
+    have h8 : Q % 8 ≤ 7 := by omega
+    exact h8
+  -- the four range checks
+  obtain ⟨y1, t1, u1, c1, d1, f1⟩ := low_rangeChecked hl (show m ≤ 20 by omega) (by omega)
+  obtain ⟨y2, t2, u2, c2, d2, f2⟩ := low_rangeChecked hl (show m + 6 ≤ 26 by omega) (by omega)
+  obtain ⟨y3, t3, u3, c3, d3, f3⟩ := low_rangeChecked hl hQb (by omega)
+  obtain ⟨y4, t4, u4, c4, d4, f4⟩ := low_rangeChecked hl hQr (by omega)
+  -- the callees without buffers
+  have hvan := vanishInvs_complete hm hinvs
+  have hep : coreProgram.Rel rd fn_idx% «eq_prefix_chain»
+      [oc, g.lam, g.ood, pts1, gen ^ (m + 6)] [] :=
+    (eq_prefix_chain_holds rd _ _).mpr ⟨rfl, low_rangeChecked hl (by omega) (by omega), m + 6,
+      by omega, rfl, d.oodPoint, x.map (1 + ·), hzl, by rw [List.length_map, hxl], hgood, hpts1,
+      fun j hj ↦ hgl ▸ hoc j hj⟩
+  -- the two cells written
+  obtain ⟨e2, e3⟩ := glued_values hm d i hgli hql hqa.1 hzl hxl a0 a1
+  rw [hql, e2] at ha2
+  rw [e3] at ha3
+  rw [← hgl] at hslow
+  rw [rel_iff_fnSem (find% «pcs_glued»)]
+  vc []
+  refine ⟨g.queries, g1, g.lam, g2, g.lamInv, g3, g.scale, g4, g.ood, g5, gen ^ m, sMusel,
+    gen ^ (m + 6), sMug, gen ^ (Q / resBatch), sQb, gen ^ (Q % resBatch), sQr,
+    y1, t1, c1, (word_two_pow (a := 20) (by decide)).trans d1, u1, f1,
+    y2, t2, c2, (word_two_pow (a := 26) (by decide)).trans d2, u2, f2,
+    y3, t3, c3, (word_two_pow (a := 63) (by decide)).trans d3, u3, f3,
+    y4, t4, c4, (word_two_pow (a := 7) (by decide)).trans d4, u4, f4,
+    invs, 0, ⟨m, gen_pow_eq_ofK m, hm, List.getD_eq_getElem vanishInvsNames 0 hm ▸ hvan⟩,
+    row, _, _, _, hbr, _, _, ⟨m, gen_pow_eq_ofK m, hm, List.getD_eq_getElem lrNames 0 hm ▸ hlr⟩,
+    _, ⟨m, gen_pow_eq_ofK m, hm, List.getD_eq_getElem slowNames 0 hm ▸ hslow⟩, oc, hep, a0, ha0,
+    _, (loadHolds_mul_gen_pow rd oc _ 0 _).mpr (hoc (m + 6) le_rfl), ?_, a1, ha1, ?_, trivial⟩
+  · rw [hgs, hql, hgl]
+    exact ha2
+  · rw [hgs, hql]
+    exact ha3
 
 end
 end LeanVM.Guest.B1.Pcs
