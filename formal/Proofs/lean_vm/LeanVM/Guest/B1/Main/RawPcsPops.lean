@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.RawPcsPops
 
-  The entries every valid tree of `main`'s raw leanPCS statements' loop (`main_loop5`) pops: per statement, its slot
-  (`pcs_raw_index`), then its `verify_lean_pcs_statement` call's.
+  The entries every valid tree of `main`'s raw leanPCS statements' loop (`main_loop5`) pops: per statement, its slot (`pcs_raw_index`), then its `verify_lean_pcs_statement` call's.
 -/
 
 module
