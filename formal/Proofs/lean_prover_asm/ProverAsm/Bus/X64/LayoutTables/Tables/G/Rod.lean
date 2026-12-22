@@ -145,7 +145,7 @@ theorem jumpStrs (hpre : TablesPre rt S σ0 m0) {d : DataMem} (hd : ∀ a, Rod �
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hown : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hr : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2
+  have hr : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hsub := jumpColumnNames_rs.2.1
   obtain ⟨hlen, h⟩ := strsAt_ref hr hT hsub jumpColumnNames_utf8.1 jumpColumnNames_utf8.2
   refine ⟨hlen, fun i hi hi' => ?_⟩

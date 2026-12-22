@@ -186,7 +186,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hJ : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2
+  have hJ : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hzip : ∀ i (h : i < nl.length) (h' : i < ns.length),
       nl[i].2 = ns[i].utf8ByteSize ∧ ns[i].toUTF8.toList.length = ns[i].utf8ByteSize ∧
         nl[i].2 < 18446744073709551616 ∧ (nl[i].1, ns[i].toUTF8.toList) ∈ tablesRodata := fun i h h' =>

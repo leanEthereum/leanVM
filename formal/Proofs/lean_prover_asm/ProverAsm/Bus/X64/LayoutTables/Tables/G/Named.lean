@@ -34,7 +34,7 @@ theorem jump_ro (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtS
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hJ : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2
+  have hJ : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hro : ∀ {b n}, Statement.BufAt m0 S b n → (∀ i < n, ¬σ0.own (off b i)) →
       Mapped d1.dmem b n ∧ OffStack d1 Sr b n ∧ (∀ i < n, ¬σ.own (off b i)) ∧
         ∀ w ∈ [(fr0 m0 + BitVec.ofNat 64 o, 24)], Apart b n w.1 w.2 := fun hb hown => by

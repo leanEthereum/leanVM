@@ -37,6 +37,6 @@
     {"name": "layout::flushes_arith", "entry_match": "8verifier6layout13flushes_arith", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "stateDerivedRodata", "flushesRodata", "flushesArithRodata"], "note": "`ARITH_COLUMNS` and `TOWER_LANES` are relocated data, stated as `RefTableAt`", "clean": false},
     {"name": "flushes_keccak::{closure} (limb)", "entry_match": "14flushes_keccaks4_0B5_", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "flushesRodata"], "note": "`E::ONE` is stated as `ConstsAt` (`layoutConsts` gates its bytes)", "clean": true},
     {"name": "flushes_keccak::{closure} (placed)", "entry_match": "14flushes_keccaks6_0B5_", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "flushesRodata"], "note": "`E::ONE` is stated as `ConstsAt` (`layoutConsts` gates its bytes)", "clean": true},
-    {"name": "layout::tables", "entry_match": "8verifier6layout6tables", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "tablesRodata"], "note": "its own constants are `tablesRodata`; its callees' beyond `prod`'s are not stated yet", "clean": false}
+    {"name": "layout::tables", "entry_match": "8verifier6layout6tables", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "tablesRodata", "stateDerivedRodata", "flushesRodata"], "note": "its own constants are `tablesRodata`; its callees' are `prod`'s and the `Flushes` methods' (`stateDerivedRodata`, `flushesRodata`)", "clean": false}
   ]
 }
