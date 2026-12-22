@@ -235,46 +235,67 @@ noncomputable def linkB (hc : FnId → HCert) (f : FnId) (fn : Fn) : Bool :=
 noncomputable def semDOf (xpreOf xpostOf : FnId → List CRun) : HeapModed.SemD :=
   ⟨CoreMode.FnReg.semOf, xpreOf, xpostOf, fun f ↦ CoreMode.FnReg.vgLoops.lookup f⟩
 
+section
+variable {p : FnId → List V → List V → Bool}
+
+mutual
+/-- `Res.sitesB` holds of every statement of the block, nested ones included. -/
+theorem sitesB_stmtsOf : ∀ {ss : List Stmt}, Res.sitesB p ss = true → ∀ t ∈ stmtsOf ss, Res.sitesS p t = true
+  | [], _, _, ht => by simp [stmtsOf] at ht
+  | s :: ss, h, t, ht => by
+    obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp (show (Res.sitesS p s && Res.sitesB p ss) = true from h)
+    rw [stmtsOf, List.mem_cons, List.mem_append] at ht
+    rcases ht with rfl | ht | ht
+    exacts [h1, sitesS_stmtsSub h1 t ht, sitesB_stmtsOf h2 t ht]
+
+theorem sitesS_stmtsSub : ∀ {s : Stmt}, Res.sitesS p s = true → ∀ t ∈ Bridge.stmtsSub s, Res.sitesS p t = true
+  | .ite _ z n, h, t, ht => by
+    obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp (show (Res.sitesB p z && Res.sitesB p n) = true from h)
+    rw [Bridge.stmtsSub, List.mem_append] at ht
+    rcases ht with ht | ht
+    exacts [sitesB_stmtsOf h1 t ht, sitesB_stmtsOf h2 t ht]
+  | .match_ _ arms, h, t, ht => sitesA_stmtsArms (as := arms) h t (by rwa [Bridge.stmtsSub] at ht)
+  | .atom _, _, _, ht | .call .., _, _, ht | .callIf .., _, _, ht | .dispatch .., _, _, ht | .ret _, _, _, ht => by
+    simp [Bridge.stmtsSub] at ht
+
+theorem sitesA_stmtsArms : ∀ {as : List (List Stmt)}, Res.sitesA p as = true → ∀ t ∈ Bridge.stmtsArms as,
+    Res.sitesS p t = true
+  | [], _, _, ht => by simp [Bridge.stmtsArms] at ht
+  | a :: as, h, t, ht => by
+    obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp (show (Res.sitesB p a && Res.sitesA p as) = true from h)
+    rw [Bridge.stmtsArms, List.mem_append] at ht
+    rcases ht with ht | ht
+    exacts [sitesB_stmtsOf h1 t ht, sitesA_stmtsArms h2 t ht]
+end
+
+/-- `Res.sitesB` holds of every callee, at some arguments and returns. -/
+theorem sitesB_calledIn {ss : List Stmt} (h : Res.sitesB p ss = true) {g : FnId} (hg : HeapModed.CalledIn g ss) :
+    ∃ a r, p g a r = true := by
+  obtain ⟨t, ht, a, r, hcs⟩ := hg
+  have := sitesB_stmtsOf h t ht
+  cases t with
+  | call g' a' r' => obtain ⟨rfl, -, -⟩ := hcs; exact ⟨_, _, this⟩
+  | callIf c g' a' => obtain ⟨rfl, -, -⟩ := hcs; exact ⟨_, _, this⟩
+  | dispatch x fs a' r' => exact ⟨_, _, List.all_eq_true.mp this g hcs.1⟩
+  | _ => exact hcs.elim
+
+end
+
 /-- No callee of the body has a semantic contract. -/
 noncomputable def calleesNoSemB (body : List Stmt) : Bool :=
-  (stmtsOf body).all fun s ↦ match s with
-    | .call g _ _ => (CoreMode.FnReg.semOf g).isNone
-    | .callIf _ g _ => (CoreMode.FnReg.semOf g).isNone
-    | .dispatch _ fs _ _ => fs.all fun g ↦ (CoreMode.FnReg.semOf g).isNone
-    | _ => true
+  Res.sitesB (fun g _ _ ↦ (CoreMode.FnReg.semOf g).isNone) body
 
 theorem calleesNoSem {body : List Stmt} (h : calleesNoSemB body = true) {g : FnId} (hg : HeapModed.CalledIn g body) :
     CoreMode.FnReg.semOf g = none := by
-  obtain ⟨t, ht, a, r, hcs⟩ := hg
-  have := List.all_eq_true.mp h t ht
-  cases t with
-  | call g' a' r' => obtain ⟨rfl, -, -⟩ := hcs; simpa using this
-  | callIf c g' a' => obtain ⟨rfl, -, -⟩ := hcs; simpa using this
-  | dispatch x fs a' r' =>
-    obtain ⟨hg, -, -⟩ := hcs
-    simpa using List.all_eq_true.mp this g hg
-  | _ => exact hcs.elim
+  obtain ⟨_, _, h⟩ := sitesB_calledIn h hg
+  exact Option.isNone_iff_eq_none.mp h
 
 /-- No call of `f` among the statements. -/
-noncomputable def noCallB (f : FnId) (ss : List Stmt) : Bool :=
-  (stmtsOf ss).all fun s ↦ match s with
-    | .call g _ _ => g != f
-    | .callIf _ g _ => g != f
-    | .dispatch _ fs _ _ => !fs.contains f
-    | _ => true
+noncomputable def noCallB (f : FnId) (ss : List Stmt) : Bool := Res.sitesB (fun g _ _ ↦ g != f) ss
 
-theorem noCall_of {f : FnId} {ss : List Stmt} (h : noCallB f ss = true) : ¬ HeapModed.CalledIn f ss := by
-  rintro ⟨t, ht, a, r, hcs⟩
-  have := List.all_eq_true.mp h t ht
-  cases t with
-  | call g' a' r' => obtain ⟨rfl, -, -⟩ := hcs; simp at this
-  | callIf c g' a' => obtain ⟨rfl, -, -⟩ := hcs; simp at this
-  | dispatch x fs a' r' =>
-    obtain ⟨hg, -, -⟩ := hcs
-    simp only [Bool.not_eq_true'] at this
-    rw [List.contains_iff_mem.mpr hg] at this
-    cases this
-  | _ => exact hcs.elim
+theorem noCall_of {f : FnId} {ss : List Stmt} (h : noCallB f ss = true) : ¬ HeapModed.CalledIn f ss := fun hg ↦ by
+  obtain ⟨_, _, h⟩ := sitesB_calledIn h hg
+  simp at h
 
 /-- The values of the frame runs among the statements `ss` are among the named values `N`. -/
 noncomputable def faNamedAt (N : Compiler.VMap Unit) (ss : List Stmt) : Bool :=
