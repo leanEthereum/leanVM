@@ -1,8 +1,12 @@
 module
 
 public import ProverX64V3Clmul.Shim.Drop.Run
+public meta import ProverX64V3Clmul.Shim.Drop.Run
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace2
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.TraceTraceTrace2
+public import ProverAsm.Heavy
 
 /-!
 # `drop_glue::<Trace>`'s blocks, run by the symbolic executor (x86-64)
@@ -25,7 +29,7 @@ Last, from directive `150`, the bytecode counts' `Vec`: its capacity's test, the
 `free` on its buffer (`153`) or the return (`160`).
 
 `Facts C` collects what each block's run does, from the states below; `facts1` and `facts2` check
-them for the two instances by the kernel.
+them for the two instances (`heavy_decide`).
 -/
 
 namespace ProverX64V3Clmul.Shim.Drop.Trace
@@ -91,7 +95,7 @@ abbrev cz (o : Nat) : SBool := .cmp .eq .W64 (.load 1 o 8) (.lit 0)
 abbrev lRegs : List Reg64 := [.rsp, .rbx, .rbp, .r12, .r13, .r14, .r15]
 
 /-- **Row `j`'s blocks** (`0 < j` for the head). -/
-abbrev RowChk (C : TCode) (j : Nat) : Prop :=
+def RowChk (C : TCode) (j : Nat) : Prop :=
   rs j + 24 ≤ C.code.length ∧
   C.code[rs j + 9]? = some (.label (C.lbl (4 + 7 * j))) ∧
   C.code[rs j + 13]? = some (.label (C.lbl (2 + 7 * j))) ∧
@@ -120,7 +124,7 @@ abbrev RowChk (C : TCode) (j : Nat) : Prop :=
     S'.reg .rsp = some (.ptr 0 0) ∧ keeps tS S' = true ∧ S'.reg .rdi = some (.reg .r14))
 
 /-- **The prologue and the end.** -/
-abbrev EndChk (C : TCode) : Prop :=
+def EndChk (C : TCode) : Prop :=
   C.code.length = 167 ∧ C.code[0]? = some (.label C.entry) ∧ C.code[160]? = some (.label (C.lbl 43)) ∧
   Runs (sl C.code 0 11) eS (fun S' x ↦ x = .cond (tz 16) (C.lbl 5) ∧
     (∀ x ∈ tF.saved, ∀ j < 8, findWrite 0 (x.2 + j) S'.mem = some (.reg x.1, j)) ∧
@@ -138,7 +142,15 @@ abbrev EndChk (C : TCode) : Prop :=
     (∀ x ∈ tF.saved, S'.reg x.1 = some (.load 0 x.2 8)) ∧ S'.reg .rbp = some (.reg .rbp))
 
 /-- **What the proof needs of a `TCode`**: its rows' blocks and its prologue's and end's. -/
-abbrev Facts (C : TCode) : Prop := (∀ j < 6, RowChk C j) ∧ EndChk C
+def Facts (C : TCode) : Prop := (∀ j < 6, RowChk C j) ∧ EndChk C
+
+set_option synthInstance.maxSize 1024 in
+instance (C : TCode) (j : Nat) : Decidable (RowChk C j) := by unfold RowChk; infer_instance
+
+set_option synthInstance.maxSize 1024 in
+instance (C : TCode) : Decidable (EndChk C) := by unfold EndChk; infer_instance
+
+instance (C : TCode) : Decidable (Facts C) := by unfold Facts; infer_instance
 
 /-- `drop_glue::<Trace>` as `Execute.TraceTraceTrace`. -/
 def code1 : TCode where
@@ -156,9 +168,9 @@ end
 
 public section
 
-theorem facts1 : Facts code1 := by decide +kernel
+theorem facts1 : Facts code1 := by heavy_decide
 
-theorem facts2 : Facts code2 := by decide +kernel
+theorem facts2 : Facts code2 := by heavy_decide
 
 end
 
