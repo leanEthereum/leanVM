@@ -183,14 +183,12 @@ theorem levelShape_q {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
   obtain ⟨h, -⟩ := h
   exact h
 
-/-- The cells of a level past its pair, whose count the guest's record fixes. -/
+/-- A level's windows and cap depth, as its cells hold them. -/
 theorem levelShape_rest {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
     LoadHolds rd ls lsW (gen ^ (levelWindows n l - 1)) ∧
       LoadHolds rd ls lsCap (gen ^ (levelCapDepth n l - pcsCapMin)) := by
-  obtain ⟨-, -, -, -, -, -, h⟩ := h
-  first
-    | exact ⟨h.1, h.2.1⟩
-    | exact ⟨h.2.1, h.2.2.1⟩
+  obtain ⟨-, -, -, -, -, -, hw, hcap, -⟩ := h
+  exact ⟨hw, hcap⟩
 
 theorem levelShape_cap {ls : E} {n l : ℕ} (h : LevelShapeAt rd ls n l) :
     LoadHolds rd ls lsCap (gen ^ (levelCapDepth n l - pcsCapMin)) := (levelShape_rest h).2
@@ -322,11 +320,11 @@ theorem open_loop (hS : ShapeSound) (hr : r.Ok) (K : KidCtx r I J fn_idx% «pcs_
     obtain ⟨w, hw1, hw2⟩ := loadMulIs_sound hc1 hat
     have hmid := loadHolds_unique hw1 (SizeAt.head hsz).1
     have h3 : σ (.n 3) = σI openShape * gen ^ pcsHead := by
-      rw [K.words hJt hfn (by rw [hps]; rfl) e3, prodIs_sound hc3 hat, pow_zero, mul_one]
+      rw [K.words hJt hfn (k := 3) (by rw [hps]; rfl) e3, prodIs_sound hc3 hat, pow_zero, mul_one]
     have h0 : σ (.n 0) = gen ^ j0 := by
-      rw [K.words hJt hfn (by rw [hps]; rfl) e0, constIs_sound hc0 hat]
+      rw [K.words hJt hfn (k := 0) (by rw [hps]; rfl) e0, constIs_sound hc0 hat]
     have h1 : σ (.n 1) = gen ^ (levelCount n - 1) := by
-      rw [K.words hJt hfn (by rw [hps]; rfl) e1, hw2, hmid, ← pow_add]
+      rw [K.words hJt hfn (k := 1) (by rw [hps]; rfl) e1, hw2, hmid, ← pow_add]
       congr 1
       omega
     have hj64 : j0 < 64 := by
@@ -357,9 +355,9 @@ theorem loop_again (hr : r.Ok) (K : KidCtx r I J fI σI fnI es vs c) (hfI : core
   obtain ⟨p0, prest, i0, hps', hargs, hi0, -⟩ := loop_tail hfI hl hnc K.hw K.hh hci (K.callee hJt)
   rw [hps] at hps'
   obtain ⟨rfl, rfl⟩ := List.cons.inj hps'
-  have w0 : σ (.n 0) = σI i0 := K.words hJt hfI (by rw [hps]; rfl) (by rw [hargs]; rfl)
-  have w1 : σ (.n 1) = σI (.n 1) := K.words hJt hfI (by rw [hps]; rfl) (by rw [hargs]; rfl)
-  have w3 : σ (.n 3) = σI (.n 3) := K.words hJt hfI (by rw [hps]; rfl) (by rw [hargs]; rfl)
+  have w0 : σ (.n 0) = σI i0 := K.words hJt hfI (k := 0) (by rw [hps]; rfl) (by rw [hargs]; rfl)
+  have w1 : σ (.n 1) = σI (.n 1) := K.words hJt hfI (k := 1) (by rw [hps]; rfl) (by rw [hargs]; rfl)
+  have w3 : σ (.n 3) = σI (.n 3) := K.words hJt hfI (k := 3) (by rw [hps]; rfl) (by rw [hargs]; rfl)
   have h0' : σ (.n 0) = gen ^ (l + 1) := by
     rw [w0, hi0, h0, ← Value.gen_pow_eq_ofK, pow_one, pow_succ]
   have hlv := SizeAt.levels hsz
