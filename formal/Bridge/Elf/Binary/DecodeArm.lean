@@ -600,6 +600,22 @@ def decodeArmWord (pc : Nat) (word : UInt32) : Except String Instr := do
       if isSub then return ⟨w, .MSUB rd rn rm ra⟩
       else return ⟨w, .MADD rd rn rm ra⟩
 
+    -- UMADDL (including UMULL when Ra=31): sf=1, bits[30:29]=00, bits[24:21]=1101, bit15=0.
+    if sf && bit word 28 && bits word 30 29 == 0 && bits word 24 21 == 0b1101 && !bit word 15 then
+      let rm := decodeRegOrZr .W32 (bits word 20 16)
+      let ra := decodeRegOrZr .W64 (bits word 14 10)
+      let rn := decodeRegOrZr .W32 (bits word 9 5)
+      let rd := decodeRegOrZr .W64 (bits word 4 0)
+      return ⟨.W64, .UMADDL rd rn rm ra⟩
+
+    -- UMULH: sf=1, bits[30:29]=00, bits[24:21]=1110, bit15=0, Ra=31.
+    if sf && bit word 28 && bits word 30 29 == 0 && bits word 24 21 == 0b1110 &&
+        bits word 15 10 == 0b011111 then
+      let rm := decodeRegOrZr .W64 (bits word 20 16)
+      let rn := decodeRegOrZr .W64 (bits word 9 5)
+      let rd := decodeRegOrZr .W64 (bits word 4 0)
+      return ⟨.W64, .UMULH rd rn rm⟩
+
     err "unsupported Data Processing Register instruction"
 
   -- All other encodings (including FP/SIMD `op0 = x111` and SVE `op0 = 0010`) are rejected!

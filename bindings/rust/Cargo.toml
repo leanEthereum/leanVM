@@ -12,7 +12,7 @@ categories = ["cryptography"]
 
 [features]
 default = ["aggregation"]
-aggregation = ["dep:aggregation", "dep:lean_vm", "dep:allocator"]
+aggregation = ["dep:aggregation", "dep:lean_vm", "dep:allocator", "dep:proved-vm"]
 
 [dependencies]
 getrandom = "0.3"
@@ -26,6 +26,10 @@ thiserror = "2.0.21"
 
 [target.'cfg(unix)'.dependencies]
 allocator = { workspace = true, optional = true }
+
+# The proved leanVM verifier, linked where its assembly is: elsewhere `Aggregate::from_bytes` runs `crates/verifier`.
+[target.'cfg(all(target_os = "linux", target_pointer_width = "64", target_endian = "little", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+proved-vm = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.12", default-features = false, features = ["std"] }

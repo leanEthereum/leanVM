@@ -475,6 +475,7 @@ dependencies = [
  "lean_xmss",
  "proptest",
  "proved-sphincs",
+ "proved-vm",
  "thiserror",
 ]
 
@@ -654,6 +655,10 @@ version = "0.1.0"
 dependencies = [
  "keccak256",
 ]
+
+[[package]]
+name = "leanvm-native-vm"
+version = "0.1.0"
 
 [[package]]
 name = "libc"
@@ -961,11 +966,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "proved-build"
+version = "0.0.0"
+
+[[package]]
 name = "proved-sphincs"
 version = "0.0.0"
 dependencies = [
  "lean_sphincs",
  "lean_xmss",
+ "proved-build",
+]
+
+[[package]]
+name = "proved-vm"
+version = "0.0.0"
+dependencies = [
+ "leanvm-native-vm",
+ "proved-build",
 ]
 
 [[package]]
