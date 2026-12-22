@@ -519,7 +519,7 @@ that writes the stack and the bytes the dispatch may write (`X.W lines`), and gi
 scratch lines; the live blocks of positive size kept but those lines; the dispatch's shared memory
 again with the lines `lines'`, from the runtime's memory, unmapped memory or `X.W lines`; the
 workers' array unchanged. The run's blocks, of positive size, stay; the new blocks `nb`, live, their
-bytes the runtime's or unmapped at the call and none of the new lines', join them. -/
+bytes the runtime's, unmapped or the lines' at the call and none of the new lines', join them. -/
 theorem RunAt.dispatch (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtState}
     {W' : BitVec 64 → Prop}
     (hf : Frame c.rt σc σ2 W'
@@ -533,7 +533,8 @@ theorem RunAt.dispatch (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : Rt
       d'.dmem.get? q = d.dmem.get? q)
     (hpos : ∀ b ∈ bl, 0 < b.2) {nb : List Region}
     (hnb : ∀ b ∈ nb, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
-      (σc.own p ∨ (d.dmem.get? p).isNone) ∧
+      (σc.own p ∨ (d.dmem.get? p).isNone ∨
+        ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
         ∀ i < c.X.T, ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p) :
     RunAt c lines' (nb ++ bl) sp' σ2 d' := by
   have hfc : ∀ q, c.X.Fixed d'.dmem q ↔ c.X.Fixed d.dmem q := Disp.fixed_congr harr
@@ -608,15 +609,29 @@ theorem RunAt.dispatch (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : Rt
     · exact he.not_oldLine_of_live hb hnl (inRange_first hp) h'
   · -- the blocks
     rcases List.mem_append.mp hb with hb | hb
-    · exact ⟨(hnb b hb).1, fun p hp ↦ h.born ((hnb b hb).2 p hp).1⟩
+    · refine ⟨(hnb b hb).1, fun p hp ↦ ?_⟩
+      rcases ((hnb b hb).2 p hp).1 with h' | h' | h'
+      · exact h.born (.inl h')
+      · exact h.born (.inr h')
+      · exact hcur p h'
     · exact ⟨hkeep b (h.blocks b hb).1 (hpos b hb) (hblL b hb), (h.blocks b hb).2⟩
   · -- the blocks are off the shared bytes and the transcript
     rcases List.mem_append.mp hb with hb | hb
     · obtain ⟨hbp, hnl⟩ := (hnb b hb).2 p hp
-      refine ⟨fun hs ↦ ?_, (h.off_of_born he hbp).2⟩
-      rcases hsh' p hs with hs | ⟨i, hi, hin⟩
-      · exact (h.off_of_born he hbp).1 hs
-      · exact hnl i hi hin
+      rcases hbp with hbp | hbp | hbp
+      · refine ⟨fun hs ↦ ?_, (h.off_of_born he (.inl hbp)).2⟩
+        rcases hsh' p hs with hs | ⟨i, hi, hin⟩
+        · exact (h.off_of_born he (.inl hbp)).1 hs
+        · exact hnl i hi hin
+      · refine ⟨fun hs ↦ ?_, (h.off_of_born he (.inr hbp)).2⟩
+        rcases hsh' p hs with hs | ⟨i, hi, hin⟩
+        · exact (h.off_of_born he (.inr hbp)).1 hs
+        · exact hnl i hi hin
+      · obtain ⟨i, hi, hin⟩ := hbp
+        refine ⟨fun hs ↦ ?_, fun hps ↦ h.stackX p (.inr hps) (hcurS p ⟨i, hi, hin⟩)⟩
+        rcases Disp.shared_iff.mp hs with hs | ⟨j, hj, hjn⟩
+        · exact h.disp.linesApart i hi p hin ((hfc p).mp hs)
+        · exact hnl j hj hjn
     · exact ⟨hblS b hb p hp, (h.blOff b hb p hp).2⟩
   · -- the new lines' bytes
     rcases hnew' i hi p hp with h' | h' | h'
