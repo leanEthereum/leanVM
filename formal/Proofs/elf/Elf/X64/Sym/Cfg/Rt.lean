@@ -24,6 +24,8 @@ open ProverAsm.Runtime
 
 @[expose] public section
 
+variable [Kraken.Labels]
+
 /-- **A call into the runtime is a `CallEff`.** `hown`, `hscr` and `hG` put the runtime's memory, the
 scratch stack and the gift in the outer memory or where the entry had no data memory; the caller's
 regions are data memory before the call and apart from all three (`hmapped`, `happ`). -/
