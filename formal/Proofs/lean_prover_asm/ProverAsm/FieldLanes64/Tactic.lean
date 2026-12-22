@@ -328,6 +328,10 @@ theorem lane_spill_high (d : BitVec 128) :
       gSpillOf (d.lane 64 1 >>> 60) := by
   rw [← take_64_eq_lane, spill_high]
 
+/-- A summand twice cancels: the step of `cancelProof`. -/
+theorem xor_cancel_left' {w : Nat} (x y : BitVec w) : x ^^^ (x ^^^ y) = y := by
+  rw [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
+
 /-! ## Canonical `xor` arguments, products to variables -/
 
 open Lean Meta Elab Tactic
@@ -344,6 +348,17 @@ meta def sortXor (e : Expr) : Expr :=
     let f := e.appFn!.appFn!
     let ls := (xorLeaves e).qsort (fun a b => a.lt b)
     ls.pop.foldr (fun x acc => mkApp2 f x acc) ls.back!
+  else e
+
+/-- `sortXor e` with each pair of equal summands removed (an input a site's hypotheses add to two of its reads,
+`(c 0 ^^^ e0) ^^^ e0`); `sortXor e` itself when every summand cancels. -/
+meta def canonXor (e : Expr) : Expr :=
+  if e.isAppOfArity ``HXor.hXor 6 then
+    let f := e.appFn!.appFn!
+    let ls := (xorLeaves e).qsort (fun a b => a.lt b)
+    let odd := ls.foldl (fun (acc : Array Expr) x => if acc.back? == some x then acc.pop else acc.push x) #[]
+    if odd.isEmpty || odd.size == ls.size then sortXor e
+    else odd.pop.foldr (fun x acc => mkApp2 f x acc) odd.back!
   else e
 
 /-- The functions whose arguments are put in canonical form: the products, and the lane operations
@@ -377,9 +392,27 @@ meta def lemmaProof (name : Name) (e : Expr) : MetaM (Option (Expr × Expr)) := 
         x.mvarId!.assign (← mkDecideProof (← instantiateMVars p))
   return some (← instantiateMVars (mkAppN lem xs), ← instantiateMVars rhs)
 
-/-- `e` with its `xor`-tree arguments sorted, and a product's two operands ordered. -/
+/-- A proof that the sorted `xor` tree `e` (summed from the right) is its summands of odd multiplicity summed from
+the right, and that sum; `true` when it is zero. -/
+meta partial def cancelProof (e : Expr) : MetaM (Expr × Expr × Bool) := do
+  unless e.isAppOfArity ``HXor.hXor 6 do return (e, ← mkEqRefl e, false)
+  let fx := e.appFn!
+  let x := fx.appArg!
+  let (r, pr, zero) ← cancelProof e.appArg!
+  let motive ← withLocalDeclD `z (← inferType r) fun z => mkLambdaFVars #[z] (mkApp fx z)
+  let p1 ← mkCongrArg motive pr
+  let e1 := mkApp fx r
+  let step (lem : Name) (z : Bool) : MetaM (Expr × Expr × Bool) := do
+    let some (p2, rhs) ← lemmaProof lem e1 | throwError "cancelProof: {lem} does not apply to {e1}"
+    return (rhs, ← mkEqTrans p1 p2, z)
+  if zero then step ``BitVec.xor_zero false
+  else if r == x then step ``BitVec.xor_self true
+  else if r.isAppOfArity ``HXor.hXor 6 && r.appFn!.appArg! == x then step ``xor_cancel_left' false
+  else return (e1, p1, false)
+
+/-- `e` with its `xor`-tree arguments sorted, equal summands cancelled, and a product's two operands ordered. -/
 meta def canonical (e : Expr) : MetaM Expr := do
-  let args := e.getAppArgs.map sortXor
+  let args := e.getAppArgs.map canonXor
   let n := args.size
   if e.isAppOfArity ``BitVec.clmulQwords 4 then
     let imm := args[n - 1]!
@@ -397,8 +430,16 @@ meta def acProof (a b : Expr) : MetaM Expr := do
   Lean.Meta.AC.rewriteUnnormalizedRefl pf.mvarId!
   instantiateMVars pf
 
+/-- A proof of `a = canonXor a`: `ac_rfl`'s normalization to the sorted tree, then the cancellations. -/
+meta def xorProof (a b : Expr) : MetaM Expr := do
+  let s := sortXor a
+  if s == b then return ← acProof a b
+  let (r, q, _) ← cancelProof s
+  unless r == b do throwError "xorProof: {s} cancels to {r}, not {b}"
+  mkEqTrans (← acProof a s) q
+
 /-- A proof of `e = c`, `e` and `c` applications of one function whose differing arguments are
-`xor` trees equal up to order, argument by argument. -/
+`xor` trees equal up to order and cancellation, argument by argument. -/
 meta def argsProof (e c : Expr) : MetaM Expr := do
   let f := e.getAppFn
   let mut cur := e.getAppArgs
@@ -407,7 +448,7 @@ meta def argsProof (e c : Expr) : MetaM Expr := do
     let a := cur[i]!
     let b := c.getArg! i
     if a == b then continue
-    let p ← acProof a b
+    let p ← xorProof a b
     let motive ← withLocalDeclD `z (← inferType a) fun z =>
       mkLambdaFVars #[z] (mkAppN f (cur.set! i z))
     pf ← mkEqTrans pf (← mkCongrArg motive p)
@@ -599,7 +640,8 @@ macro_rules
       ← `(isAligned_zero32), ← `(Nat.reducePow), ← `(Nat.reduceMod), ← `(beq_self_eq_true),
       ← `(loadInt_storeInt_self), ← `(BitVec.ofInt_ofBytes_toBytes 256 32 rfl), ← `(loadInt_storeInt_apart), ← `(add_sub_add), ← `(add_sub_sub), ← `(sub_sub_add), ← `(sub_sub_sub), ← `(BitVec.reduceAdd),
       ← `(BitVec.reduceSub), ← `(BitVec.reduceToNat), ← `(and_self), ← `(Nat.reduceAdd), ← `(Nat.reduceLeDiff),
-      ← `(Nat.reduceLT), ← `(BitVec.toNat_neg), ← `(Nat.reduceSub)]
+      ← `(Nat.reduceLT), ← `(BitVec.toNat_neg), ← `(Nat.reduceSub), ← `(Width.bytes), ← `(Nat.cast_one),
+      ← `(Nat.cast_ofNat)]
     let align ← match hal with
       | some h => `(tactic| first | exact absurd h' (by decide) | (rw [isAligned_add_of $h]; decide) | assumption)
       | none => `(tactic| first | exact absurd h' (by decide) | assumption)
@@ -611,11 +653,12 @@ macro_rules
     `(tactic| set_option maxRecDepth 8000 in (
     simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits, addrIdx]
       at $[$hs:ident]*
+    simp -failIfUnchanged only [addrIdx] at $hmem:ident
     have $hH:ident := holdsAll_of $hmem
     simp +decide only [HoldsAll, Nat.reducePow, true_implies] at $hH:ident
     simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
       List.zipWith_nil_left]
-    simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
+    simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil, addrIdx] at $hpost:ident
     field_loop
       (refine All_storeAvx_ownedL_mem $hmem (by simp) (fun h' ↦ by $align:tactic) (fun $hmem ↦ ?_))
       (first | field_step [$all,*, $hH:ident _ $hmem] | field_step [$all,*])

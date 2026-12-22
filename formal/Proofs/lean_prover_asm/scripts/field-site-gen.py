@@ -108,6 +108,7 @@ class Machine:
         self.gpr, self.vec = {}, {}
         self.written_g, self.written_v = {}, {}
         self.reads = []          # first reads, in order: ("v", reg, lane) or ("g", reg)
+        self.read_steps = []     # the step of each first read
         self.stores = []         # (offset, width in qwords, lanes)
         self.store_aligned = []  # whether each store is `vmovdqa`
         self.store_keys = []     # the address key of each store: the stack, or (`forward`) a pointer
@@ -123,6 +124,7 @@ class Machine:
     def rg(self, name):
         if name not in self.gpr:
             self.reads.append(("g", name))
+            self.read_steps.append(self.step)
             self.gpr[name] = self.dom.livein(("in", "g", name))
         return self.gpr[name]
 
@@ -134,6 +136,7 @@ class Machine:
         lanes = self.vec.setdefault(reg, {})
         if lane not in lanes:
             self.reads.append(("v", reg, lane))
+            self.read_steps.append(self.step)
             lanes[lane] = self.dom.livein(("in", "v", reg, lane))
         return lanes[lane]
 
@@ -580,8 +583,9 @@ def cut(funcs, fi, lo, hi, others, sums, shape):
 
 # --- Solving the forms ---------------------------------------------------------------------------------------------
 
-def gf2_solutions(rows, nvars):
-    """Every solution of `rows` (each (mask of variables, bit)) as a list of bits, or [] when inconsistent."""
+def gf2_reduce(rows):
+    """The reduced rows of `rows` (each (mask of variables, bit)) by pivot variable, or None when inconsistent;
+    a pivot's row holds no other pivot."""
     pivots = {}
     for m, b in rows:
         for p, (pm, pb) in pivots.items():
@@ -590,7 +594,7 @@ def gf2_solutions(rows, nvars):
                 b ^= pb
         if m == 0:
             if b:
-                return []
+                return None
             continue
         p = m.bit_length() - 1
         for q in list(pivots):
@@ -598,6 +602,26 @@ def gf2_solutions(rows, nvars):
             if pm >> p & 1:
                 pivots[q] = (pm ^ m, pb ^ b)
         pivots[p] = (m, b)
+    return pivots
+
+
+def gf2_atoms(rows, nvars):
+    """The solution of `rows` in which each free variable is a value of its own (an atom): each variable's bit and
+    the free variables its value adds, or None when inconsistent."""
+    pivots = gf2_reduce(rows)
+    if pivots is None:
+        return None
+    sol = [(0, frozenset([v])) for v in range(nvars)]
+    for p, (m, b) in pivots.items():
+        sol[p] = (b, frozenset(v for v in range(nvars) if v != p and m >> v & 1))
+    return sol
+
+
+def gf2_solutions(rows, nvars):
+    """Every solution of `rows` (each (mask of variables, bit)) as a list of bits, or [] when inconsistent."""
+    pivots = gf2_reduce(rows)
+    if pivots is None:
+        return []
     free = [v for v in range(nvars) if v not in pivots]
     if len(free) > 4:
         raise Unhandled("underdetermined operand forms")
@@ -638,9 +662,11 @@ def grow(g, prods, node):
                                 changed = True
 
 
-def candidates(prods, rank, x4):
+def candidates(prods, rank, x4, atoms=False):
     """The assignments of a coefficient mask to each variable, for which the products are Karatsuba's, and the
-    side (0 for `a`, 1 for `b`) of each variable; the side of the first product's first operand is 0."""
+    side (0 for `a`, 1 for `b`) of each variable; the side of the first product's first operand is 0. With `atoms`,
+    the forms are (mask, atoms): a variable the products leave free is an atom, a value of its own, and the others
+    add the atoms of their sums (a factor's coefficient read as the `xor` of two inputs)."""
     keys = sorted({v for x, y in prods for v in x | y}, key=lambda v: rank.get(v, len(rank)))
     idx = {v: i for i, v in enumerate(keys)}
 
@@ -671,6 +697,20 @@ def candidates(prods, rank, x4):
     n = len(keys)
     sols = []
     for perm in itertools.permutations(MASKS):
+        if atoms:
+            planes = []
+            for bit in range(3):
+                rows = [(sum(1 << idx[v] for v in s), m >> bit & 1)
+                        for (x, y), m in zip(prods, perm) for s in (x, y)]
+                planes.append(gf2_atoms(rows, n))
+            if not all(planes) or not any(planes[0][i][1] for i in range(n)):
+                continue
+            forms = [(sum(planes[bit][i][0] << bit for bit in range(3)), tuple(keys[j] for j in sorted(planes[0][i][1])))
+                     for i in range(n)]
+            cost = (sum(bin(m).count("1") + len(a) for m, a in forms), [m for m, _ in forms],
+                    [len(a) for _, a in forms])
+            sols.append((cost, dict(zip(keys, forms))))
+            continue
         planes = []
         for bit in range(3):
             rows = []
@@ -1207,14 +1247,15 @@ def pair_sides(side, g):
 
 def simulate_pair(site, f, side, tables, consts, rng, alias):
     """Run the program of two products on random coefficients, a shared factor's (`alias`) the first product's;
-    each store's (product, coefficient) or None for another value, and the results left in registers, if every
-    trial agrees, else None."""
+    each store's (product, coefficient, accumulator) or None for another value, and the results left in registers
+    ((product, coefficient), register, accumulator), if every trial agrees, else None. A form is (mask, atoms); an
+    accumulator is the set of atoms or other inputs (at most two) that the program adds to the coefficient."""
     found = None
     for trial in range(4):
         coef = [[[rng.getrandbits(64) for _ in range(4)] for _ in range(3)] for _ in range(4)]
         for t, s0 in alias.items():
             coef[t] = coef[s0]
-        junk = {}
+        junk, av = {}, {}
 
         def init(atom):
             if atom[0] in ("mem", "in") and not (atom[0] == "in" and atom[1] == "g"):
@@ -1225,27 +1266,71 @@ def simulate_pair(site, f, side, tables, consts, rng, alias):
             else:
                 key, lane = atom, 0
             if key in f:
-                return form_value(f[key], side[key], coef, lane)
+                mask, atoms = f[key]
+                v = form_value(mask, side[key], coef, lane)
+                for a in atoms:
+                    v ^= av.setdefault((a, lane), rng.getrandbits(64))
+                return v
             return junk.setdefault((key, lane), rng.getrandbits(64))
 
         mm = Machine(Conc(init, consts), consts, forward=True)
         mm.run(site.body)
         refs = [[ref_mul([coef[2 * g][i][e] for i in range(3)], [coef[2 * g + 1][i][e] for i in range(3)])
                  for e in range(4)] for g in range(2)]
-        tags = []
-        for off, n, lanes in mm.stores:
-            hit = [(g, k) for g in range(2) for k in range(3) if lanes == [refs[g][e][k] for e in range(4)]]
-            tags.append(hit[0] if hit else None)
-        # A result no store holds, in a register at the end.
+        # The values of the inputs, by lane: those of a form, and the others (`junk`).
+        values = {}
+        for key in f:
+            if key[0] == "in" and key[1] == "v":
+                values[key] = tuple(init(("in", "v", key[2], e)) for e in range(4))
+            elif key[0] == "mem":
+                values[key] = tuple(init(("mem", key[1], key[2] + 8 * e, e)) for e in range(4))
+        lanes_of = collections.defaultdict(dict)
+        for (a, lane), v in junk.items():
+            lanes_of[a][lane] = v
+        values.update({a: tuple(ls[e] for e in range(4)) for a, ls in lanes_of.items() if len(ls) == 4})
+        by_value = {}
+        for a, v in values.items():
+            by_value.setdefault(v, a)
+
+        def acc(lanes, want):
+            """The inputs (at most two) the program adds to `want` to leave `lanes`, or None."""
+            if any(x is None for x in lanes):
+                return None
+            d = tuple(x ^ y for x, y in zip(lanes, want))
+            if not any(d):
+                return frozenset()
+            if d in by_value:
+                return frozenset([by_value[d]])
+            for (a, va), (b, vb) in itertools.combinations(values.items(), 2):
+                if tuple(x ^ y for x, y in zip(va, vb)) == d:
+                    return frozenset([a, b])
+            return None
+
+        def hits(lanes):
+            out = []
+            for g in range(2):
+                for k in range(3):
+                    s = acc(lanes, [refs[g][e][k] for e in range(4)])
+                    if s is not None:
+                        out.append((len(s), (g, k, s)))
+            return min(out, key=lambda t: t[0])[1] if out else None
+        tags = [hits(lanes) for _, _, lanes in mm.stores]
+        # A result no store holds, in a register at the end: the last written.
         regs = []
+        stored = {t[:2] for t in tags if t}
         for g in range(2):
             for k in range(3):
-                if (g, k) in tags:
+                if (g, k) in stored:
                     continue
                 want = [refs[g][e][k] for e in range(4)]
-                rs = sorted((mm.written_v[r], r) for r in mm.written_v if [mm.vec[r].get(e) for e in range(4)] == want)
+                rs = []
+                for r in mm.written_v:
+                    s = acc([mm.vec[r].get(e) for e in range(4)], want)
+                    if s is not None:
+                        rs.append((mm.written_v[r], -len(s), r, s))
                 if rs:
-                    regs.append(((g, k), rs[-1][1]))
+                    _, _, r, s = max(rs, key=lambda t: t[:3])
+                    regs.append(((g, k), r, s))
         res = (tuple(tags), tuple(regs))
         if found is not None and found != res:
             return None
@@ -1257,7 +1342,7 @@ def covered(res, gs=(0, 1)):
     """Whether the stores and the registers of `simulate_pair`'s result hold every coefficient of the products
     `gs`."""
     tags, regs = res
-    have = {t for t in tags if t} | {gk for gk, _ in regs}
+    have = {t[:2] for t in tags if t} | {gk for gk, _, _ in regs}
     return all((g, k) in have for g in gs for k in range(3))
 
 
@@ -1309,8 +1394,33 @@ def analyse_pair(site, consts, rng, line_root):
     if any(key != STACK and any(lk == STACK and ls > ss for lk, _, ls in m.load_steps)
            for key, ss in zip(m.store_keys, m.store_steps)):
         raise Unhandled("a stack load after a store through a pointer")
-    rank = {v: i for i, v in enumerate(livein_vars(m, True))}
-    cands = [candidates(ps, rank, True) for ps in groups]
+    # A pointer load the frame holds is apart from the slots the program owns: a load of a stored slot would make
+    # the statement's memory hypothesis false.
+    if any(lk != STACK and lk == sk and d < off + 32 and off < d + w
+           for (lk, d), w in m.loads.items() for sk, off in slots):
+        raise Unhandled("a pointer load of a slot the program stores to")
+    # The inputs in the order the program first reads them, registers and loads: a variable read earlier is the
+    # free one, an atom, when the products leave one of a sum free.
+    first = sorted([(st, 0, i, ("in", "g", r[1]) if r[0] == "g" else ("in", "v", r[1]))
+                    for i, (r, st) in enumerate(zip(m.reads, m.read_steps))]
+                   + [(st, 1, i, ("mem", key, disp)) for i, (key, disp, st) in enumerate(m.load_steps)])
+    rank = {}
+    for *_, v in first:
+        rank.setdefault(v, len(rank))
+    cands = []
+    for ps in groups:
+        try:
+            plain = candidates(ps, {v: i for i, v in enumerate(livein_vars(m, True))}, True)
+        except Unhandled:
+            plain = ([], None)
+        try:
+            atoms = candidates(ps, rank, True, atoms=True)
+        except Unhandled:
+            atoms = ([], None)
+        if not plain[0] and not atoms[0]:
+            raise Unhandled("the products are not Karatsuba's")
+        sides = plain[1] or atoms[1]
+        cands.append(([{k: (v, ()) for k, v in f.items()} for f in plain[0]], atoms[0], sides))
 
     def merged(trial):
         """Both products' forms and sides. A variable both products read is a factor they share: the second
@@ -1325,14 +1435,19 @@ def analyse_pair(site, consts, rng, line_root):
                 ff[k], ss[k] = v, alias.get(trial[1][1][k], trial[1][1][k])
         return ff, ss, alias
     chosen = None
-    # The cheapest forms first (`candidates` sorts them); a bound keeps the search to seconds.
-    for side0, f0, side1, f1 in itertools.product(cands[0][1], cands[0][0][:6], cands[1][1], cands[1][0][:6]):
-        mg = merged([(f0, pair_sides(side0, 0)), (f1, pair_sides(side1, 1))])
-        if mg is None:
-            continue
-        res = simulate_pair(site, mg[0], mg[1], tables, consts, rng, mg[2])
-        if res is not None and covered(res):
-            chosen = mg
+    # The cheapest forms first (`candidates` sorts them), then a product's forms with atoms (a factor read as a
+    # sum of inputs, an accumulator); a bound keeps the search to seconds.
+    for pass_ in range(2):
+        fs_ = [c[0][:6] if pass_ == 0 or not c[1] else c[1][:6] for c in cands]
+        for side0, f0, side1, f1 in itertools.product(cands[0][2], fs_[0], cands[1][2], fs_[1]):
+            mg = merged([(f0, pair_sides(side0, 0)), (f1, pair_sides(side1, 1))])
+            if mg is None:
+                continue
+            res = simulate_pair(site, mg[0], mg[1], tables, consts, rng, mg[2])
+            if res is not None and covered(res):
+                chosen = mg
+                break
+        if chosen:
             break
     if chosen is None:
         raise Unhandled("no mapping reproduces the products")
@@ -1341,13 +1456,21 @@ def analyse_pair(site, consts, rng, line_root):
     if res is None or not covered(res):
         raise Unhandled("no mapping reproduces the products")
     tags, inregs = res
+    if len({t[:2] for t in tags if t}) != len({t for t in tags if t}):
+        raise Unhandled("a coefficient stored with two accumulators")
+    dead = dead_loads(m, f, True)
+    named = set(f) | {("mem", key, disp) for key, disp, _ in dead}
+    if any(a not in named and not (a[0] == "in" and a[1] == "v")
+           for s in [t[2] for t in tags if t] + [s for _, _, s in inregs] for a in s):
+        raise Unhandled("an accumulator of another input")
     order = livein_vars(m, True)
     mems = [(f[k], side[k], k) for k in f if k[0] == "mem"]
     regs = [(f[k], side[k], k) for k in order if k in f and k[0] == "in"]
-    items = sorted(regs + mems, key=lambda t: (t[1], t[0], order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
+    items = sorted(regs + mems, key=lambda t: (t[1], t[0][0], len(t[0][1]),
+                                               order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
     hal = any(a and k == STACK for a, k in zip(m.store_aligned, m.store_keys)) or any(key == STACK for key, _ in m.aligned)
-    return dict(pair=True, items=items, dead=dead_loads(m, f, True), tables=tables, tags=tags, inregs=inregs, slots=slots,
-                hal=hal, m=m, alias=alias)
+    return dict(pair=True, items=items, dead=dead, tables=tables, tags=tags, inregs=inregs, slots=slots,
+                hal=hal, m=m, alias=alias, rank=rank)
 
 
 def render_pair(site, data, ns_prefix):
@@ -1357,13 +1480,42 @@ def render_pair(site, data, ns_prefix):
     tag = f"X4_{start}"
     pname, tname = f"s{start}Prog", f"s{start}_spec"
     gs, vs = clobbers(m)
-    vname = lambda mask, sd: " ^^^ ".join(f"{'abcd'[sd]} {i}" for i in range(3) if mask >> i & 1)
+    # The atoms: a dead load is `d i`, another input `e i`, named in the order of the hypotheses.
+    names = {("mem", key, disp): f"d{i}" for i, (key, disp, _) in enumerate(data["dead"])}
+    atom_params = []
+
+    def atom(a):
+        if a not in names:
+            names[a] = f"e{len(atom_params)}"
+            atom_params.append(a)
+        return names[a]
+    for (_, atoms), _, _ in data["items"]:
+        for a in atoms:
+            atom(a)
+    forms = {k: (form, sd) for form, sd, k in data["items"]}
+    accs = [t[2] for t in data["tags"] if t] + [s for _, _, s in data["inregs"]]
+    for s in accs:
+        for a in sorted(s, key=lambda a: data["rank"].get(a, len(data["rank"]))):
+            if a not in forms:
+                atom(a)
+
+    def vname(form, sd):
+        mask, atoms = form
+        return " ^^^ ".join([f"{'abcd'[sd]} {i}" for i in range(3) if mask >> i & 1] + [names[a] for a in atoms])
+
+    def acc_str(s):
+        """The inputs an accumulator adds, by their values: a form's, or the input's name."""
+        parts = []
+        for a in sorted(s, key=lambda a: data["rank"].get(a, len(data["rank"]))):
+            v = vname(*forms[a]) if a in forms else names[a]
+            parts.append(f"({v})" if "^^^" in v else v)
+        return "".join(f"{p} ^^^ " for p in parts)
     hy, hn, holds = [], [], []
     cnt = [0, 0, 0, 0]
-    for mask, sd, key in data["items"]:
+    for form, sd, key in data["items"]:
         nm = f"h{'abcd'[sd]}{cnt[sd]}"
         cnt[sd] += 1
-        val = vname(mask, sd)
+        val = vname(form, sd)
         if key[0] == "in":
             hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{key[2]} ⸩) = {val})")
             hn.append(nm)
@@ -1376,10 +1528,17 @@ def render_pair(site, data, ns_prefix):
     for i, (key, disp, bits) in enumerate(data["dead"]):
         params += f"    (d{i} : BitVec {bits})\n"
         if key == STACK:
-            hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
-            hn.append(f"hd{i}")
+            # `hl`, as the hypotheses of the fourth factor are `hd`.
+            hy.append(f"(hl{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
+            hn.append(f"hl{i}")
         else:
             holds.append(f"({bits // 8}, {addr_str(key, disp)}, d{i}.toInt)")
+    if atom_params:
+        params += "    (" + " ".join(names[a] for a in atom_params) + " : BitVec 256)\n"
+    for a in atom_params:
+        if a not in forms:
+            hy.append(f"(h{names[a]} : s.zmms.get (⸨reg| %ymm{a[2]} ⸩) = {names[a]})")
+            hn.append(f"h{names[a]}")
     for r in sorted(t[1] for t in data["tables"] if t[0] == "v"):
         hy.append(f"(hT{r} : s.zmms.get (⸨reg| %ymm{r} ⸩) = gSpillTable .W256)")
         hn.append(f"hT{r}")
@@ -1419,12 +1578,13 @@ def render_pair(site, data, ns_prefix):
                + "]\n      (HoldsL [" + ", ".join(holds) + "] R) s.dmem)\n")
     # A stored coefficient is a variable `v i` (`u i` for the second product), equal to the product's; one left
     # in a register is that register's value.
-    stored = sorted({t for t in data["tags"] if t})
+    stored = sorted({t for t in data["tags"] if t}, key=lambda t: t[:2])
     cd = ["abcd"[data["alias"].get(t, t)] for t in (2, 3)]
     mul = ["(F192x4.mul ⟨a⟩ ⟨b⟩).regs", f"(F192x4.mul ⟨{cd[0]}⟩ ⟨{cd[1]}⟩).regs"]
-    facts = [f"{'vu'[g]}{i} = {mul[g]} {i}" for g, i in stored]
-    facts += [f"z.get (⸨reg| %ymm{r} ⸩) = {mul[g]} {i}" for (g, i), r in data["inregs"]]
-    thm.append("    (hpost : ∀ (z : RegZmms) (" + " ".join(f"{'vu'[g]}{i}" for g, i in stored) + " : BitVec 256)"
+    facts = [f"{'vu'[g]}{i} = {acc_str(s)}{mul[g]} {i}" for g, i, s in stored]
+    facts += [f"z.get (⸨reg| %ymm{r} ⸩) = {acc_str(s)}{mul[g]} {i}" for (g, i), r, s in data["inregs"]]
+    thm.append("    (hpost : ∀ (z : RegZmms)"
+               + (" (" + " ".join(f"{'vu'[g]}{i}" for g, i, _ in stored) + " : BitVec 256)" if stored else "")
                + (f" (w : Fin {k} → BitVec 256)" if k else "")
                + ",\n      " + " → ".join(facts) + " →\n"
                f"      {mm_line} →\n"
