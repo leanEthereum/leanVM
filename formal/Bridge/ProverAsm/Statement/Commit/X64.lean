@@ -897,17 +897,17 @@ def SlotsAt (slots : List (BitVec 64 × Nat × Nat)) (d : DataMem) : Prop :=
 /-- **The enclosing function's frame at a fragment's start**: the `size` bytes from RSP (the frame the
 function's prologue allocated, its slots the fragment reads and writes) are data memory, do not wrap, and
 with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's and in no
-worker's scratch; `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do not
-wrap; the pool's memory and the statics a dispatch reads are off the `S` bytes of stack its callees may write
-and the return address, none of the runtime's, and apart from the frame and the regions `rs` the fragment
-writes (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
+worker's scratch; the pool's memory and the statics a dispatch reads are off the `S` bytes of stack its callees
+may write and the return address, none of the runtime's, and apart from the frame and the regions `rs` the
+fragment writes, and `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do
+not wrap (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
 `Regions` ask of the frame's slots they are given). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
-    NoWrap (addrOf topologyLabel) 20 ∧ SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
+    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
     GotApart f (size + 8)
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
