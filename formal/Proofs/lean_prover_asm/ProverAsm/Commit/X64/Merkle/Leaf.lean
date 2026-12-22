@@ -69,18 +69,23 @@ theorem zeros_write (hm : Match env S d) {r o n : Nat} {b : BitVec 64} {sz : Nat
   show some (byteOf (BitVec.ofNat 64 0) (j % 8)) = some 0
   simp [byteOf]
 
+/-- **A byte the leaf did not write** is as the environment held it. -/
+theorem kept_get (hm : Match env S d) {r o n : Nat} {b : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) (hw : keptOk S r o n = true)
+    {j : Nat} (hj : j < n) :
+    d.dmem.get? (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) =
+      env.mem0.get? (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
+  have h := beq_iff_eq.mp (List.all_eq_true.mp hw j (List.mem_range.mpr hj))
+  rw [addr_add, hm.mem r b sz hb (o + j) (by omega)]
+  unfold memByte
+  rw [h]
+
 /-- **Bytes the leaf did not write** are as the environment held them. -/
 theorem kept_write (hm : Match env S d) {r o n : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) (hw : keptOk S r o n = true)
     {bs : List UInt8} (hn : bs.length = n) (hsrc : BytesAt env.mem0 (b + BitVec.ofNat 64 o) bs) :
-    BytesAt d.dmem (b + BitVec.ofNat 64 o) bs := by
-  intro j hj
-  have h := beq_iff_eq.mp (List.all_eq_true.mp hw j (List.mem_range.mpr (hn ▸ hj)))
-  rw [addr_add, hm.mem r b sz hb (o + j) (by omega)]
-  unfold memByte
-  rw [h]
-  show env.mem0.get? (b + BitVec.ofNat 64 (o + j)) = _
-  rw [← addr_add]
+    BytesAt d.dmem (b + BitVec.ofNat 64 o) bs := fun j hj => by
+  rw [kept_get hm hb hle hw (hn ▸ hj)]
   exact hsrc j hj
 
 /-- **A copy the leaf wrote** of the environment's words at `src` in the same region. -/
