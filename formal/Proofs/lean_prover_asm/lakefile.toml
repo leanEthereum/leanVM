@@ -53,6 +53,7 @@ defaultTargets = [
   "ProverX64V3ClmulField",
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
+  "ProverX64V3ClmulKeccakGkr",
 ]
 
 [leanOptions]
@@ -479,3 +480,10 @@ globs = ["ProverX64V3Clmul.Trace.+"]
 name = "ProverX64V3ClmulMle"
 roots = []
 globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]
+
+# The machine proofs of the Keccak GKR's carry-less kernels' out-of-line functions
+# (`keccak_gkr::{skip_clmul, basis}`) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulKeccakGkr"
+roots = []
+globs = ["ProverX64V3Clmul.KeccakGkr.+"]
