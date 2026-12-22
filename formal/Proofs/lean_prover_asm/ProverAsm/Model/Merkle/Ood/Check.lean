@@ -20,12 +20,46 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile 
 /-- A message of `n` words. -/
 def message (n : Nat) : Array K := Array.ofFn (n := n) fun i ↦ K.ofBits (i.val * 0x9e3779b97f4a7c15 + 3)
 
+/-- `hatAt` from row `c` alone: `hatAt` reads `hatTable`, whose `64` rows each take an inversion in
+`K`, so that any use of it computes all of them. -/
+def hatAtRow (c n : Nat) : K :=
+  let row := hatRow c
+  (List.range 64).foldl (fun acc m ↦ if n.testBit m then acc + row.getD m 0 else acc) 0
+
+theorem hatAtRow_eq (c n : Nat) (hc : c < 64) : hatAtRow c n = hatAt c n := by
+  have h : hatTable.getD c #[] = hatRow c := by
+    rw [hatTable, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hc]
+    rfl
+  simp only [hatAtRow, hatAt, h]
+
+/-- `nttTwiddles` from `hatAtRow`. -/
+def twiddlesRow (N κ : Nat) : Array (Array K) :=
+  Array.ofFn (n := κ) fun i ↦
+    Array.ofFn (n := 2 ^ (N - (i.val + 1))) fun b ↦ hatAtRow i.val (b.val * 2 ^ (i.val + 1))
+
+theorem twiddlesRow_eq (N κ : Nat) (hκ : κ ≤ 64) : twiddlesRow N κ = nttTwiddles N κ := by
+  unfold twiddlesRow nttTwiddles stageTwiddles
+  refine congrArg Array.ofFn (funext fun i ↦ congrArg Array.ofFn (funext fun b ↦ ?_))
+  exact hatAtRow_eq _ _ (by omega)
+
+/-- `stackCodes` on `twiddlesRow`'s twiddles: the same codewords (`codesWith_eq`) without
+`hatTable`'s `64` inversions, of which a small stack needs the first few rows. -/
+def codesWith (μ R : Nat) (stack : Array K) : Array (Array K) :=
+  let κ := μ - 6
+  let tws := twiddlesRow (κ + R) κ
+  Array.ofFn (n := 64) fun u ↦
+    ntt tws κ R (Array.ofFn (n := 2 ^ κ) fun v ↦ stack.getD (v.val + 2 ^ κ * u.val) 0)
+
+theorem codesWith_eq (μ R : Nat) (hμ : μ - 6 ≤ 64) (stack : Array K) :
+    codesWith μ R stack = stackCodes μ R stack := by
+  simp only [codesWith, stackCodes, twiddlesRow_eq _ _ hμ]
+
 /-- The tree of `message (nLanes·2^(logN-6))` committed at the rate `2^-R`, blocks of `2^b` in
 `order`: whether it finishes with `buildTreeM`'s root of the stack's word. -/
 def checkCommit (logN R nLanes b : Nat) (order : List Nat) : Bool :=
   let msg := message (nLanes * 2 ^ (logN - 6))
-  -- `stackWordFast logN R msg`, its lanes' codewords computed once.
-  let codes := stackCodes logN R msg
+  -- `stackWordFast logN R msg`, its lanes' codewords computed once (`codesWith_eq`).
+  let codes := codesWith logN R msg
   match commitKeeping keccakF1600 msg logN R 4 b order with
   | none => false
   | some t => t.root ==

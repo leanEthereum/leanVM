@@ -14,7 +14,7 @@ Rust-shaped models describe, stated on them:
   (`frameworkPush … ++ L.push.map tableBlock`, `ownersOf`, `tableSpans`): the transcript runs the model's
   `proveBalance` with the specification's leaves, whose moves are `busFast`'s (`proveBalance_transcript`, from the
   model's `proveBalance_eq_busFast`), and the result holds the model's `BusProof`.
-- `gkr::coarsen(ones, shift) -> Vec<Range<usize>>`: the model's `coarsen`.
+- `gkr::coarsen(ones, 1) -> Vec<Range<usize>>` (the shift folded in): the model's `coarsen` by one level.
 
 Layouts, from the pinned toolchain's `-Zprint-type-sizes` on `lean_vm_core_x86v3clmul` with the tier's flags, which
 lists each type's fields by offset, the discriminants a word (2026-12-22); the variants' indices from the jump table
@@ -133,10 +133,7 @@ structure BalanceArgs where
   cols : List (List K)
   colBufs : List (BitVec 64)
   inputs : BitVec 64 → Prop
-  sponge : Sponge
-  proof : List UInt8
-  buf : BitVec 64
-  cap0 : Nat
+  ps : PsArgs
 
 /-- The instance's columns as the models index them. -/
 def BalanceArgs.colsA (a : BalanceArgs) : Array (Array K) := (a.cols.map List.toArray).toArray
@@ -151,43 +148,50 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
   OwnersAt d (BitVec.ofNat 64 (stackArg m 6)) (ownersOfLayout a.L) ∧
   PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
 
-/-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up; the result's 120
-bytes at RDI mapped; the inputs in memory, in the bytes `inputs`, which no write of the call may reach (the inputs'
+/-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
+scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the
+inputs in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs'
 predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
-least the framework's five columns; the `ProverState` at the eighth stack word, its proof's buffer a live heap
-block. The regions are apart, off the stack, none of the runtime's. -/
+least the framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked
+(`PanicFree`); the counter and the round constants none of the runtime's or the pool's (`RodataSafe`); the direction
+flag clear.
+The regions are apart, off the stack, none of the runtime's. -/
 def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (tls : BitVec 64 → Prop) (a : BalanceArgs) (m : MachineData) : Prop :=
+    (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
-  let rs := [(reg m .rdi, 120), (ps, proverStateBytes), (a.buf, a.cap0)]
-  RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
+  let rs := (reg m .rdi, 120) :: a.ps.regions ps
+  m.df = false ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
     Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
     a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
-    ProverStateAt m.dmem ps a.buf a.sponge a.proof ∧ (a.buf, a.cap0) ∈ σ.live ∧ a.proof.length ≤ a.cap0 ∧
-    Regions σ m S rs ∧ (∀ p, tls p → ¬ InRegions rs p) ∧
-    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ tls p ∧ ¬ scratch m S p ∧ (m.dmem.get? p).isSome
+    PsPre σ ps a.ps m.dmem ∧
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
+    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem busShared ∧
+    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
+      ¬ scratch m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
 specification's leaves, to the `BusProof` the result holds (its moves are `busFast`'s,
-`proveBalance_transcript`); every live block but the proof's buffer kept; memory changed only in the result, the
-`ProverState`, the proof's buffer and where code that dispatches may write. -/
+`proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratches'
+lines kept; memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
+write; the direction flag clear. -/
 def BalancePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
-    (tls : BitVec 64 → Prop) (a : BalanceArgs) (m m' : MachineData) : Prop :=
+    (sc : Scratches) (a : BalanceArgs) (m m' : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   ∃ σ' bp sp' bytes,
     transcriptRun (proveBalance (sidesOf a.L).1 (sidesOf a.L).2.1 (sidesOf a.L).2.2 a.colsA
-      a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.sponge =
-        some (bp, sp', bytes) ∧
-    FreesPost rt S σ σ' pool wp T tls
-      (InRegions [(reg m .rdi, 120), (ps, proverStateBytes), (a.buf, a.cap0)]) [(a.buf, a.cap0)] m m' ∧
-    TranscriptPost S σ σ' ps a.buf a.cap0 sp' a.proof bytes m m' ∧ BusProofAt m'.dmem (reg m .rdi) bp
+      a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.ps.sponge =
+        some (bp, sp', bytes) ∧ m'.df = false ∧
+    FreesPost rt S σ σ' pool wp T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
+    PsPost S σ σ' (InRegions (a.ps.proofBlock ++ sc.blocks T)) ps a.ps sp' bytes m m' ∧
+    BusProofAt m'.dmem (reg m .rdi) bp
 
-/-- **`prove_balance`'s contract**, on a pool of `T` threads. -/
-def BalanceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a, SpecOrStop (Kraken.label! proveBalanceLabel)
-    (BalancePre rt S σ T pool wp cell tls a) (BalancePost rt S σ T pool wp tls a)
+/-- **`prove_balance`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
+`tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
+def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveBalanceLabel)
+    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp sc a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
 leaves, leaves the sponge and appends the bytes that `busFast`'s does. -/
@@ -204,24 +208,24 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-! ## `gkr::coarsen` -/
 
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
-the runs `ones` at RSI, RDX; `shift < 64` in RCX. -/
-def CoarsenPre (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (shift : Nat)
-    (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
-    RangesAt m.dmem (reg m .rsi) ones ∧ (reg m .rcx).toNat = shift ∧ shift < 64 ∧
+the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
+`1` (it reads no RCX). -/
+def CoarsenPre (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m : MachineData) : Prop :=
+  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
+    RangesAt m.dmem (reg m .rsi) ones ∧
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
 
-/-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen`, in a fresh heap block. -/
-def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (shift : Nat)
-    (m m' : MachineData) : Prop :=
-  let out := ProverAsm.Model.Gkr.coarsen ones shift
-  ∃ σ' p cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
+/-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
+block; the direction flag clear. -/
+def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
+  let out := ProverAsm.Model.Gkr.coarsen ones 1
+  ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
-    Owned S σ σ' m m' p (16 * cap)
+    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ones shift, SpecOrStop (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones shift) (CoarsenPost rt S σ ones shift)
+  ∀ σ ones, SpecOrStop (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
 
 /-! ## The theorems -/
 
@@ -230,11 +234,14 @@ structure Frames where
   rt : Nat
   balance : Nat
   coarsen : Nat
+  /-- The offset of the dispatcher's `SCRATCH` in its block of thread-local storage (`@DTPOFF`). -/
+  scratchOff : Nat
 
 /-- **The x86-64 contracts of the bus balance and its model-shaped callees**, on any host placing the pinned
 functions (`placed`) and under the runtime's contracts. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
-  balance : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → BalanceSpec rt F.balance
+  balance : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+    BalanceSpec rt F.balance cell tb F.scratchOff
   coarsen : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → CoarsenSpec rt F.coarsen
 
 end ProverAsm.Contract.Bus.Balance

@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 
 /-!
 # The bus's values in memory
@@ -17,16 +18,23 @@ and the table sumcheck take and return:
   `Vec<F192>` at `0`, `prods` a `Vec<(usize, usize, F192)>` at `24`, 40 bytes a product, `constant` at `48`) at
   `0`; `cols` (a `&[&[F64]]`, its address and length) at `72`; `tau` at `88`.
 - `ClaimsAt`: a `table_sumcheck::Claims`, 48 bytes: `chi` at `0`, `evals` at `24`, each a `Vec<F192>`.
-- `ProverStateAt`: a `fiat_shamir_prover::ProverState`, its sponge (`Transcript.X64.StateAt`) and its proof's
-  bytes (`Commit.ProofBytesAt`).
+- `productsRodata`, `tableRodata`, `productsIntoRodata`: the read-only constants each function loads
+  (`.rodata.cst*`), as `TablesAt` (`Statement/Tables.lean`) takes them, their alignments in `tableAlign`.
+
+The `ProverState` is the transcript's (`TranscriptTier.ProverStateAt`), whose contracts the entry points call
+(`add_scalar`, `FiatShamirState::duplex`).
 
 Words are little-endian. The predicates name the buffers' addresses, which the contracts' footprints use.
+
+**At the H2 rebase.** `EsAt`, `VecEAt`, `RangesAt`, `ProdsAt` and `ColsAt` duplicate lane B's
+`Statement/Layout.lean` (`VecAt R size align elem` and its element predicates): switch to lane B's then, as
+`Commit/Layout.lean` does.
 -/
 
 namespace ProverAsm.Statement.Bus
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit.X64 LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -141,15 +149,36 @@ abbrev claimsBytes : Nat := 48
 def ClaimsAt (d : DataMem) (p cp ep : BitVec 64) (chi evals : List E) : Prop :=
   VecEAt d p cp chi ∧ VecEAt d (off p 24) ep evals
 
-/-! ## The prover's transcript -/
+/-! ## Read-only constants -/
 
-/-- Bytes of a `ProverState`. -/
-abbrev proverStateBytes : Nat := 288
+/-- The little-endian bytes of the words `ws`. -/
+def wordsLE (ws : List Nat) : List UInt8 := ws.flatMap fun w ↦ wordBytes w.toUInt64
 
-/-- **The `ProverState` at `ps`**: its sponge is a state of `sponge` with no grind's challenge waiting, and its
-proof so far is `proof`, in the buffer at `buf`. -/
-def ProverStateAt (d : DataMem) (ps buf : BitVec 64) (sponge : Sponge) (proof : List UInt8) : Prop :=
-  Transcript.X64.StateAt d ps sponge ∧ sponge.ground = none ∧ ProofBytesAt d ps buf proof
+/-- The sixteen-byte lookup table (`vpshufb`) the field library's carry-less product reduces with, as the pinned
+assembly holds it. -/
+def reduceNibbles : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+
+/-- `F192::ONE`'s 24 bytes, which `prove_products_with` and `table_sumcheck::prove` load (unaligned moves), as the
+pinned assembly places them (`.p2align 3`). -/
+def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+
+/-- `gkr::prove_products_with`'s constants (`.LCPI384_*`, `F192::ONE`). -/
+def productsRodata : List (Label × List UInt8) :=
+  [(".LCPI384_0", wordsLE [0, 0, 8, 0]), (".LCPI384_1", wordsLE [8, 0, 0, 8]),
+    (".LCPI384_2", wordsLE [0, 8]), (".LCPI384_3", wordsLE [0, 8, 0, 0]),
+    (".LCPI384_4", wordsLE [0, 0, 1, 0]), (".LCPI384_5", reduceNibbles ++ reduceNibbles),
+    (".LCPI384_6", reduceNibbles), (".LCPI384_7", wordsLE [0, 0, 1, 0]),
+    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0])]
+
+/-- `table_sumcheck::prove`'s constants (`.LCPI336_*`, `F192::ONE`). -/
+def tableRodata : List (Label × List UInt8) :=
+  [(".LCPI336_0", wordsLE [1, 2, 3, 4]), (".LCPI336_1", wordsLE [4]),
+    (".LCPI336_2", wordsLE [2 ^ 63]), (".LCPI336_3", wordsLE [8]),
+    (".LCPI336_5", reduceNibbles), (".LCPI336_6", reduceNibbles ++ reduceNibbles),
+    (".LCPI336_7", [1, 0, 0, 0]), (oneLabel, wordsLE [1, 0, 0])]
+
+/-- `gkr::products_into`'s constant (`.LCPI308_0`). -/
+def productsIntoRodata : List (Label × List UInt8) := [(".LCPI308_0", reduceNibbles ++ reduceNibbles)]
 
 end
 

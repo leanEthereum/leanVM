@@ -1,0 +1,78 @@
+module
+
+public import Bridge.ProverAsm.Statement.Runtime.Basic
+
+/-!
+# The threads' scratch
+
+Each thread of the pool keeps a scratch for the NTT's passes between calls: the thread-local
+`ntt::scratch::SCRATCH` of `with_scratch`, a `RefCell<Vec<Line>>` (`ScratchAt`). Its lines are a
+heap block that the passes grow (`realloc`) and never free while the thread lives. Every worker has
+its own, in its own block of thread-local storage (`TlsScratch`).
+
+A dispatch runs every claim on the dispatcher in its sequential view (`ProverAsm.Runtime.DrainSpec`),
+so in that view the claims grow the dispatcher's scratch, where in the concurrent run each grows its
+own worker's. What a scratch holds between passes is no result: a job that uses it names the
+workers' scratches, with the runtime's memory they may grow into, as the memory the dispatch leaves
+unstated (`Free` in `DrainSpecRaceFree`, `ScratchFree` here).
+-/
+
+namespace ProverAsm.Runtime
+
+open NativeRustcX64
+
+@[expose] public section
+
+/-- Bytes of a thread's `SCRATCH`, the thread-local `RefCell<Vec<Line>>`, with its state byte. -/
+def scratchCellBytes : Nat := 40
+
+/-- Bytes of a `Line`, eight words, 64-byte aligned. -/
+def lineBytes : Nat := 64
+
+/-- **A thread's scratch at `cell`, its lines' buffer `line`** (an address and a capacity in
+lines): the 40 bytes of `SCRATCH` (`.tdata`, the pinned assembly's
+`…with_scratch7SCRATCH…VAL`, read at `@DTPOFF` and `@DTPOFF+8`, its state byte at `@DTPOFF+32`)
+hold the `RefCell`'s borrow flag `0` (no pass holds it between calls), its `Vec<Line>`'s capacity at
+`8`, buffer at `16` and length at `24`, at most the capacity, and the thread-local's state byte at
+`32`: `0` (alive) or `1` (initial, as `.tdata` holds it: the first use registers the thread's
+destructor, `CxaThreadAtexitSpec`, and sets it to `0`; the destroyed state `2` panics). The buffer
+is 64-byte aligned, does not wrap around and is data memory; with capacity `0` it is the dangling
+`0x40` and holds nothing. -/
+def ScratchAt (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
+  WordAt d cell 8 0 ∧ WordAt d (cell + 8#64) 8 line.2 ∧ WordAt d (cell + 16#64) 8 line.1.toNat ∧
+    (∃ len, WordAt d (cell + 24#64) 8 len ∧ len ≤ line.2) ∧
+    (∃ s, WordAt d (cell + 32#64) 1 s ∧ (s = 0 ∨ s = 1)) ∧
+    line.1.toNat % lineBytes = 0 ∧ NoWrap line.1 (lineBytes * line.2) ∧
+    Mapped d line.1 (lineBytes * line.2)
+
+/-- The heap block a scratch's lines occupy, in bytes. -/
+def lineBlock (line : BitVec 64 × Nat) : BitVec 64 × Nat := (line.1, lineBytes * line.2)
+
+/-- The bytes a scratch at `cell` with the lines `line` occupies: the cell and the lines. -/
+def scratchRegions (cell : BitVec 64) (line : BitVec 64 × Nat) : List (BitVec 64 × Nat) :=
+  [(cell, scratchCellBytes), lineBlock line]
+
+/-- The `SCRATCH` of the thread whose block of thread-local storage is at `tb`, `off` its
+`@DTPOFF`. -/
+def scratchCell (tb : BitVec 64) (off : Nat) : BitVec 64 := tb + BitVec.ofNat 64 off
+
+/-- **The workers' scratches**: worker `i < T`'s block of thread-local storage is at `tbs i` (the
+dispatcher's, worker `0`, is the contracts' `tb`), its `SCRATCH` holds the lines `lines i`, a live
+heap block unless empty, and the scratches of two workers are apart. -/
+def TlsScratch (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
+  ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
+    (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
+    ∀ j < T, i ≠ j → ∀ r ∈ scratchRegions (scratchCell (tbs i) off) (lines i),
+      ∀ r' ∈ scratchRegions (scratchCell (tbs j) off) (lines j), Apart r.1 r.2 r'.1 r'.2
+
+/-- **What the workers' scratches may change in a dispatch**: their cells and lines, and the
+memory the runtime owns or that is unmapped, from which a pass regrows its lines. -/
+def ScratchFree (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) : Prop :=
+  (∃ i < T, ∃ r ∈ scratchRegions (scratchCell (tbs i) off) (lines i), InRange r.1 r.2 p) ∨
+    σ.own p ∨ (d.get? p).isNone
+
+end
+
+end ProverAsm.Runtime
