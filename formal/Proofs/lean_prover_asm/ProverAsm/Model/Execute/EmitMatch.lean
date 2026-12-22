@@ -109,24 +109,25 @@ def InsOf : LeanIsaInstruction → Exec.Op → Prop
   | _, _ => False
 
 /-- **What `lean_vm`'s soundness of the executor gives of a step**, from the state `u` its
-instruction runs from, against the statement's step `st` of the re-run on the final image `img`
+instruction runs from and the state `v` it gives, against the statement's step `st` of the re-run on the final image `img`
 (`2^κ` cells, indexed by `memIdx`) of the program `prog` decoded as `C`:
 
 * `step`: `st` is `⟨g^pc, g^fp, pc, ins⟩` of `u` (`traceSteps`, `runSteps_eq`);
 * `pcLt`: `pc` lies in the program;
 * `ins`: the instruction at `pc` decodes to `C`'s (`decode_ok`, `ctx_of_spec`);
-* `readU`: a cell `u` holds a value of holds it in the image (`Final.get`, the memories growing to
+* `readU`, `readV`: the image holds the value a cell of `u` or of `v` holds (`Final.get`, the memories growing to
   the final one, `loop_spec`'s `le`);
 * `exec`: the instruction runs on the image from `⟨g^pc, g^fp⟩` (`step_spec`'s `exec` on the
   final image, `final_image`);
 * `idxSound`, `κle`: `memIdx` indexes a word at `i` only if it is `g^i`, and the image has at most
   `2^28` cells (`powIndex`, `image_log`). -/
 structure PartFacts (prog : LeanIsaProgram) (C : Exec.Ctx) (memIdx : Std.HashMap UInt64 Nat)
-    {κ : Nat} (img : MemoryImage κ) (u : Exec.St) (st : Step) : Prop where
+    {κ : Nat} (img : MemoryImage κ) (u v : Exec.St) (st : Step) : Prop where
   step : st = ⟨g ^ u.pc, g ^ u.fp, u.pc, Trace.insAt prog u.pc⟩
   pcLt : u.pc < 2 ^ prog.logSize
   ins : ∀ op, C.ops[u.pc]? = some op → InsOf (Trace.insAt prog u.pc) op
   readU : ∀ c x, u.mem.get c = some x → ∃ h : c < 2 ^ κ, img ⟨c, h⟩ = x
+  readV : ∀ c x, v.mem.get c = some x → ∃ h : c < 2 ^ κ, img ⟨c, h⟩ = x
   exec : (executeWith (readIn memIdx img) ⟨g ^ u.pc, g ^ u.fp⟩ (Trace.insAt prog u.pc)).isSome
   idxSound : ∀ x i, Extraction.gLogIn memIdx κ x = some i → g ^ i.val = x
   κle : κ ≤ 28
@@ -153,7 +154,7 @@ structure EmitArms (T : Type) [GPowTable T] [LawfulGPowTable T] : Prop where
     {prog : LeanIsaProgram} {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ}
     {st : Step}, plan.prog.size ≤ 2 ^ 29 → plan.prog[r.pc]? = some op → C.ops[u.pc]? = some op' →
     OpRel op op' → StRelG names C m r u →
-    Exec.runOp C u op' = .ok v → runOp plan ks m r op = .ok x → PartFacts prog C memIdx img u st →
+    Exec.runOp C u op' = .ok v → runOp plan ks m r op = .ok x → PartFacts prog C memIdx img u v st →
     Trace.Matches memIdx img prog (plan.prog.map Op.toTables) st (emitOf prog m r op)
 
 /-! ## The loop -/
@@ -248,11 +249,12 @@ statement's loop completes (`loopParts`), with what `lean_vm` gives of each step
 against the statement's steps `steps`, the steps `walk` hands the trace match `steps` one to one. -/
 theorem walkEmits_matches (hg : GInj) (A : Arms T) (EA : EmitArms T) {names : Array String}
     {C : Exec.Ctx} {plan : Plan} (hP : PlanRel names plan C) (hsz : plan.prog.size ≤ 2 ^ 29)
-    (hpos : 0 < plan.prog.size) {prog : LeanIsaProgram} {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ} :
+    (hpos : 0 < plan.prog.size) {prog : LeanIsaProgram} {memIdx : Std.HashMap UInt64 Nat} {κ : Nat}
+    {img : MemoryImage κ} :
     ∀ (n : Nat) {ks : Array KeccakState} {m : Mem T} {r : Run} {s : Exec.St},
       StRelG names C m r s → s.steps + n = maxSteps →
       ∀ {parts : List (Exec.St × Exec.St)}, loopParts C n s = .ok parts →
-      ∀ {steps : List Step}, List.Forall₂ (fun p st ↦ PartFacts prog C memIdx img p.1 st)
+      ∀ {steps : List Step}, List.Forall₂ (fun p st ↦ PartFacts prog C memIdx img p.1 p.2 st)
         parts steps →
       List.Forall₂ (Trace.Matches memIdx img prog (plan.prog.map Op.toTables)) steps
         (walkEmits plan prog .never ks m r)

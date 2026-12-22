@@ -5,12 +5,12 @@ public import ProverAsm.Model.Execute.EmitMatch
 /-!
 # Each arm hands the trace the statement's step
 
-`emitArms`: every instruction arm's `emitOf` matches the statement's step (`EmitArms`). The step's
+`emitArms`: every instruction arm's `emitOf` matches the statement's step (`EmitArms`), the
+`KECCAK` arm given (`KeccakEmit`, proved in `EmitKeccak`). The step's
 `pc`, `fp`, slot and instruction come from `PartFacts.step` (`matches_mk`); the cells its reads
 count resolve in the final image because the instruction runs on it (`PartFacts.exec`), each the
 cell `fp + o` the Rust names (`resolve`). A `DEREF`'s second cell is the one the pointer names,
-which the Rust finds by its g-power table (`derefTarget_eq`); a `KECCAK`'s fill limbs are the
-statement's (`keccakFills`).
+which the Rust finds by its g-power table (`derefTarget_eq`).
 -/
 
 namespace ProverAsm.Model.Execute
@@ -267,7 +267,8 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 32) : (UInt32.ofNat n).toNat = n :
 /-- **A step matches the statement's** once its cells, its fill limbs and the cells the fill reads
 do: the `pc`, `fp`, slot and instruction are `PartFacts.step`'s. -/
 theorem matches_mk {prog : LeanIsaProgram} {C : Exec.Ctx} {memIdx : Std.HashMap UInt64 Nat}
-    {κ : Nat} {img : MemoryImage κ} {u : Exec.St} {st : Step} (hf : PartFacts prog C memIdx img u st)
+    {κ : Nat} {img : MemoryImage κ} {u v : Exec.St} {st : Step}
+    (hf : PartFacts prog C memIdx img u v st)
     {code : Array Witness.Tables.Op} {m : Mem T} {r : Run} {op : Op} (hpc : r.pc = u.pc)
     (hfp : r.fp = u.fp) (hpc32 : r.pc < 2 ^ 32) (hfp32 : r.fp < 2 ^ 32)
     (hcode : code.getD r.pc default = op.toTables)
@@ -310,7 +311,7 @@ theorem code_getD {plan : Plan} {r : Run} {op : Op} (h : plan.prog[r.pc]? = some
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, h]; rfl
 
 /-- A read of `g^fp · g^o` the image answers is of cell `fp + o`. -/
-theorem cell_of_read (hg : GInj) (hf : PartFacts prog C memIdx img u st) {o : Nat}
+theorem cell_of_read (hg : GInj) (hf : PartFacts prog C memIdx img u v st) {o : Nat}
     (hlt : u.fp + o < Exec.maxCells) (h : (readIn memIdx img (g ^ u.fp * g ^ o)).isSome) :
     (Extraction.gLogIn memIdx κ (g ^ u.fp * g ^ o)).map Fin.val = some (u.fp + o) ∧
       u.fp + o < 2 ^ κ := by
@@ -319,7 +320,7 @@ theorem cell_of_read (hg : GInj) (hf : PartFacts prog C memIdx img u st) {o : Na
   exact ⟨by rw [he]; rfl, hc⟩
 
 /-- The `XOR` arm. -/
-theorem emit_xor (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Plan} {m : Mem T}
+theorem emit_xor (hg : GInj) (hf : PartFacts prog C memIdx img u v st) {plan : Plan} {m : Mem T}
     {r : Run} {a b c : Nat} (hpc : r.pc = u.pc) (hfp : r.fp = u.fp) (hpc32 : r.pc < 2 ^ 32)
     (hcode : plan.prog[r.pc]? = some (.xor a b c)) (hC : C.ops[u.pc]? = some (.xor a b c))
     (hx : Exec.runOp C u (.xor a b c) = .ok v) :
@@ -347,7 +348,7 @@ theorem emit_xor (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Pla
     rcases ho with rfl | rfl <;> omega
 
 /-- The `MUL` arm. -/
-theorem emit_mul (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Plan} {m : Mem T}
+theorem emit_mul (hg : GInj) (hf : PartFacts prog C memIdx img u v st) {plan : Plan} {m : Mem T}
     {r : Run} {a b c : Nat} (hpc : r.pc = u.pc) (hfp : r.fp = u.fp) (hpc32 : r.pc < 2 ^ 32)
     (hcode : plan.prog[r.pc]? = some (.mul a b c)) (hC : C.ops[u.pc]? = some (.mul a b c))
     (hx : Exec.runOp C u (.mul a b c) = .ok v) :
@@ -375,7 +376,7 @@ theorem emit_mul (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Pla
     rcases ho with rfl | rfl <;> omega
 
 /-- The `SET` arm. -/
-theorem emit_set (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Plan} {m : Mem T}
+theorem emit_set (hg : GInj) (hf : PartFacts prog C memIdx img u v st) {plan : Plan} {m : Mem T}
     {r : Run} {o : Nat} {k : E} (hpc : r.pc = u.pc) (hfp : r.fp = u.fp) (hpc32 : r.pc < 2 ^ 32)
     (hcode : plan.prog[r.pc]? = some (.set o k)) (hC : C.ops[u.pc]? = some (.set o k))
     (hx : Exec.runOp C u (.set o k) = .ok v) :
@@ -397,7 +398,7 @@ theorem emit_set (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Pla
     simp [Op.toTables, Witness.Tables.Op.readOffsets] at ho'
 
 /-- The `JUMP` arm. -/
-theorem emit_jump (hg : GInj) (hf : PartFacts prog C memIdx img u st) {plan : Plan} {m : Mem T}
+theorem emit_jump (hg : GInj) (hf : PartFacts prog C memIdx img u v st) {plan : Plan} {m : Mem T}
     {r : Run} {a b c : Nat} (hpc : r.pc = u.pc) (hfp : r.fp = u.fp) (hpc32 : r.pc < 2 ^ 32)
     (hcode : plan.prog[r.pc]? = some (.jump a b c)) (hC : C.ops[u.pc]? = some (.jump a b c))
     (hx : Exec.runOp C u (.jump a b c) = .ok v) :
@@ -429,7 +430,7 @@ theorem guard_some {P : Prop} [Decidable P] {a : Unit} (h : (guard P : Option Un
   simp [guard, hp] at h
 
 /-- A read the image answers names a cell of the image whose power it is. -/
-theorem resolve_any (hf : PartFacts prog C memIdx img u st) {x : K}
+theorem resolve_any (hf : PartFacts prog C memIdx img u v st) {x : K}
     (h : (readIn memIdx img x).isSome) :
     ∃ i : Fin (2 ^ κ), Extraction.gLogIn memIdx κ x = some i ∧ g ^ i.val = x := by
   unfold readIn at h
@@ -438,7 +439,7 @@ theorem resolve_any (hf : PartFacts prog C memIdx img u st) {x : K}
   | some i => exact ⟨i, rfl, hf.idxSound _ _ hi⟩
 
 /-- The `DEREF` arm: its second cell is the one the pointer names. -/
-theorem emit_deref (hg : GInj) (hf : PartFacts prog C memIdx img u st) [LawfulGPowTable T]
+theorem emit_deref (hg : GInj) (hf : PartFacts prog C memIdx img u v st) [LawfulGPowTable T]
     {names : Array String} {plan : Plan} {m : Mem T} {r : Run} {o1 o2 o3 : Nat} {mode : DerefMode}
     (hrel : StRelG names C m r u) (hpc32 : r.pc < 2 ^ 32)
     (hcode : plan.prog[r.pc]? = some (.deref o1 o2 o3 mode))
@@ -511,7 +512,7 @@ structure KeccakEmit (T : Type) [GPowTable T] [LawfulGPowTable T] : Prop where
     OpRel (.keccak mo tail b8 cap out x flags) (.keccak ins out flags) → StRelG names C m r u →
     Exec.runOp C u (.keccak ins out flags) = .ok v →
     runOp plan ks m r (.keccak mo tail b8 cap out x flags) = .ok y →
-    PartFacts prog C memIdx img u st →
+    PartFacts prog C memIdx img u v st →
     Trace.Matches memIdx img prog (plan.prog.map Op.toTables) st
       (emitOf prog m r (.keccak mo tail b8 cap out x flags))
 
