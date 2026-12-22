@@ -20,7 +20,7 @@ Table `k`'s weights are `wM c k` (table `0` `committed_weights`, buffer `61`; ta
 output's `block_weights`, buffer `54`: `wBuf g k`), its count of weighted slots so far `slotsCnt g k`
 (ghost `67` or `70`). `TblDone c k`: table `k` scanned, its `Vec` holds `slotsM c k`.
 
-The lemmas: `blk702_eq` (`P702`'s blocks are `scanBl`'s), `ScanK.congr` (only ghosts below `100`),
+The lemmas: `blk702_eq` (`P702`'s blocks are `scanBl`'s), `ScanK.congr` (only ghosts below `64`),
 `ScanK.keep`, `ScanK.write` (across the function's writes on the stack), `ScanK.sub` (fewer blocks),
 `TblDone.keep`, `TblDone.congr`, the layouts `usizesAt_nil`, `usizesAt_snoc`, `groupsAt_nil`,
 `groupsAt_snoc`, and the model's `groupsM_eq` (the groups: table `0`'s, then table `1`'s).
@@ -118,9 +118,11 @@ theorem groupsM_eq : groupsM c = tblGroups c 0 ++ tblGroups c 1 := by
     show List.range 2 = [0, 1] from rfl]
   simp [tblGroups, grps, slotsM]
 
+omit [Kraken.Labels] in
 theorem grps_nil (k : Nat) : grps k [] = [] := by
   simp [grps, ProverAsm.Model.KeccakGkr.splitGroups_nil]
 
+omit [Kraken.Labels] in
 /-- **A group off the slots left** `l.drop j`: its first `grpSize` of them. -/
 theorem grps_drop {k : Nat} {l : List Nat} {j : Nat} (hj : j < l.length) :
     grps k (l.drop j) = (k, (l.drop j).take (grpSize (l.length - j))) ::
@@ -141,7 +143,7 @@ variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineDa
 omit [Kraken.Labels] in
 theorem capBl_of_ne {p cap : BitVec 64} {size : Nat} (h : cap ≠ 0) :
     capBl p cap size = [(p, size * cap.toNat)] := by
-  simp [capBl, h]
+  rw [capBl, ite_eq_right_of_eq_false _ _ (eq_false h)]
 
 omit [Kraken.Labels] in
 theorem capBl_zero {p : BitVec 64} {size : Nat} : capBl p 0 size = [] := by
@@ -151,37 +153,43 @@ theorem capBl_zero {p : BitVec 64} {size : Nat} : capBl p 0 size = [] := by
 theorem blk702_eq : blk702 c g = scanBl c g (tblBl g 0 ++ tblBl g 1 ++ grpBl g) := by
   simp [blk702, scanBl, tblBl, grpBl, slotsBuf, slotsCap, List.append_assoc]
 
-omit [Kraken.Labels] in
 theorem keptBl_sub_scanBl {ex : List Region} : ∀ b ∈ keptBl c g, b ∈ scanBl c g ex :=
   fun _ hb ↦ List.mem_append_left _ hb
 
-omit [Kraken.Labels] in
 theorem segBl_scanBl {ex : List Region} : ∀ b ∈ segBl c g, b ∈ scanBl c g ex := fun b hb ↦ by
   simp [scanBl, keptBl, hb]
 
-omit [Kraken.Labels] in
 theorem cw_scanBl {ex : List Region} : (g 61, 24 * (g 60).toNat) ∈ scanBl c g ex := by
   simp [scanBl]
 
-omit [Kraken.Labels] in
 theorem ex_scanBl {ex : List Region} : ∀ b ∈ ex, b ∈ scanBl c g ex := fun b hb ↦ by
   simp [scanBl, hb]
 
-omit [Kraken.Labels] in
 /-- The scans' blocks with fewer extra blocks. -/
 theorem scanBl_sublist {ex ex' : List Region} (h : ex'.Sublist ex) :
     (scanBl c g ex').Sublist (scanBl c g ex) :=
   List.Sublist.append_left (h.cons_cons _) _
 
 omit [Kraken.Labels] in
-theorem keptBl_congr' (e : ∀ i < 100, g' i = g i) : keptBl c g' = keptBl c g := by
+/-- `MidK` reads only ghosts below `64`. -/
+theorem MidK.congr64 (h : MidK c g d) (e : ∀ i < 64, g' i = g i) : MidK c g' d := by
+  have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
+  have e35 := e 35 (by decide); have e36 := e 36 (by decide); have e37 := e 37 (by decide)
+  have e38 := e 38 (by decide); have e39 := e 39 (by decide); have e43 := e 43 (by decide)
+  have e51 := e 51 (by decide); have e52 := e 52 (by decide); have e53 := e 53 (by decide)
+  exact ⟨h.df, e30.trans h.g30, e31.trans h.g31, e56.trans h.g56, by rw [e36]; exact h.seg,
+    e37.trans h.segLen, by rw [e35]; exact h.segCap, fun h0 ↦ e35.trans (h.segCap0 h0),
+    by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
+    h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
+
+omit [Kraken.Labels] in
+theorem keptBl_congr64 (e : ∀ i < 64, g' i = g i) : keptBl c g' = keptBl c g := by
   simp only [keptBl, segBl, e 35 (by decide), e 36 (by decide), e 38 (by decide),
     e 43 (by decide), e 51 (by decide), e 52 (by decide)]
 
-omit [Kraken.Labels] in
-theorem scanBl_congr {ex : List Region} (e : ∀ i < 100, g' i = g i) :
+theorem scanBl_congr {ex : List Region} (e : ∀ i < 64, g' i = g i) :
     scanBl c g' ex = scanBl c g ex := by
-  simp only [scanBl, keptBl_congr' e, e 60 (by decide), e 61 (by decide)]
+  simp only [scanBl, keptBl_congr64 e, e 60 (by decide), e 61 (by decide)]
 
 end
 
@@ -192,11 +200,11 @@ public section
 variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
   {ex ex' : List Region}
 
-/-- `ScanK` reads only ghosts below `100`. -/
-theorem ScanK.congr (h : ScanK c ex g d) (e : ∀ i < 100, g' i = g i) : ScanK c ex g' d := by
+/-- `ScanK` reads only ghosts below `64`. -/
+theorem ScanK.congr (h : ScanK c ex g d) (e : ∀ i < 64, g' i = g i) : ScanK c ex g' d := by
   have e54 := e 54 (by decide); have e55 := e 55 (by decide); have e60 := e 60 (by decide)
   have e61 := e 61 (by decide); have e62 := e 62 (by decide)
-  exact ⟨h.k.congr100 e, by rw [scanBl_congr e]; exact h.run, by rw [e61]; exact h.cw,
+  exact ⟨h.k.congr64 e, by rw [scanBl_congr e]; exact h.run, by rw [e61]; exact h.cw,
     by rw [e62, e60]; exact h.cwLen, by rw [e54]; exact h.bw, e55.trans h.bwLen⟩
 
 /-- `ScanK` with fewer blocks. -/
@@ -215,7 +223,7 @@ theorem ScanK.keep (h : ScanK c ex g d) (hag : AgreeBl (scanBl c g ex) d.dmem d'
   { h with
     k := h.k.keep (hag.of_sub keptBl_sub_scanBl) hmu hdf
     run := hrun
-    cw := sliceE_keepCap h.cw (by simpa using h.cwLen.2.1) (hag _ cw_scanBl) }
+    cw := sliceE_keepCap h.cw (by simpa using h.cwLen.2.1) (hag (g 61, 24 * (g 60).toNat) cw_scanBl) }
 
 /-- **`ScanK` across the function's own writes** `W` on the call's stack, missing the first claim's
 `mu`. -/
@@ -311,13 +319,14 @@ theorem TblDone.congr (h : TblDone c k g d) (e : ∀ i ∈ [67, 70, 103, 104, 10
     simp only [slotsCnt, e 67 (by simp), e 70 (by simp)]
   exact ⟨hb ▸ h.slots, hc ▸ h.le, hn ▸ h.cnt⟩
 
+omit [Kraken.Labels] in
 theorem tblBl_congr (e : ∀ i ∈ [67, 70, 103, 104, 105, 106], g' i = g i) (k : Nat) :
     tblBl g' k = tblBl g k := by
   simp only [tblBl, slotsBuf, slotsCap, e 103 (by simp), e 104 (by simp), e 105 (by simp),
     e 106 (by simp)]
 
 /-- An empty table (capacity `0`, the dangling buffer): scanned. -/
-theorem tblDone_empty (h0 : slotsM c k = []) (hcap : slotsCap g k = 0) (hn : slotsCnt g k = 0) :
+theorem tblDone_empty (h0 : slotsM c k = []) (hn : slotsCnt g k = 0) :
     TblDone c k g d :=
   ⟨by rw [h0]; exact usizesAt_nil, by rw [h0]; simp, by rw [hn, h0]; rfl⟩
 

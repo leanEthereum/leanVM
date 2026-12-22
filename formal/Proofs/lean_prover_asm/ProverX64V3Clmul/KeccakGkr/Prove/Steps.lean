@@ -365,7 +365,7 @@ the ranges `lim`, `B`'s new regions from `p` on fresh (`hfr`), its aliases and b
 frame's alignment given; `B`'s facts from memory kept but in `lim`. -/
 theorem edge_stepX (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat}
     {lim : List (Nat × Nat × Nat)}
