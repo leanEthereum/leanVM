@@ -87,7 +87,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   let E := c193.envAt k g st.data
   have hRE : E.regions = R13 a m0 ++ [] := hR.trans (List.append_nil _).symm
   have hR4 : E.regions[4]? = some (fBase 680 m0, 680) := by rw [hRE]; rfl
-  have hscr := frames_scr h hS hRE (lim := [(4, 0, 680)]) (by decide)
+  have hscr := frames_scr (R := R13 a m0) h hS rfl rfl hRE (lim := [(4, 0, 680)]) (by decide)
   have hlim : ∀ x, InLim E [(4, 0, 680)] x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x :=
     fun x hx => .inr (hscr x hx)
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
@@ -109,7 +109,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     | some q =>
       obtain ⟨p, len⟩ := q
       rintro ⟨h46, -⟩
-      exact absurd (h46.symm.trans h0) (srow_ne h hs hi (by decide) hn0)
+      exact absurd (h46.symm.trans h0) (srow_ne h hs hi (by simp) hn0)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w193
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1482 (by simp [stopEntries]) hm hpc (by decide),
@@ -121,7 +121,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the tail, no source
     obtain ⟨c0, c1, -⟩ := hc
-    have hn8 := (n_ult h56 hnw (by decide) _ c0).mpr rfl
+    have hn8 := (ult_ofNat h56 hnw (by decide) _ c0).mpr rfl
     have hs := hnone ((and_zero _ c1).mpr rfl)
     have h46 : g 46 = 0 := (and_zero _ c1).mpr rfl
     refine .done _ (.inr (.inr ⟨false, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229n hlim
@@ -135,7 +135,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     exact ⟨h41, h42, h43, h44, h45, rfl, rfl, h46, rfl⟩
   · -- the inner loop, no source
     obtain ⟨c0, c1, -⟩ := hc
-    have hn8 := (n_ult h56 hnw (by decide) _ c0).not.mpr (by simp)
+    have hn8 := (ult_ofNat h56 hnw (by decide) _ c0).not.mpr (by simp)
     have hs := hnone ((and_zero _ c1).mpr rfl)
     have h46 : g 46 = 0 := (and_zero _ c1).mpr rfl
     refine .done _ (.inr (.inl ⟨false, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306n hlim
@@ -179,7 +179,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     have c0' : CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8) = false := by
       have : (!CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8)) = true := c0
       simpa using this
-    have hn8 := (n_ult h56 hnw (by decide) _ c0').not.mpr (by simp)
+    have hn8 := (ult_ofNat h56 hnw (by decide) _ c0').not.mpr (by simp)
     refine .done _ (.inr (.inl ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306s hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_306s hx)) rfl rfl rfl
       (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hq.of_low hb' hlow rfl rfl, i, hi, 0, by omega,
@@ -189,7 +189,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     have c0' : CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8) = true := by
       have : (!CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8)) = false := c0
       simpa using this
-    have hn8 := (n_ult h56 hnw (by decide) _ c0').mpr rfl
+    have hn8 := (ult_ofNat h56 hnw (by decide) _ c0').mpr rfl
     refine .done _ (.inr (.inr ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229s hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_229s hx)) rfl rfl rfl
       (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hq.of_low hb' hlow rfl rfl, i, hi, 0,

@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
 /-!
 # The radix-8 closure: its panic blocks
 
-Each panic block (`panics`) loads its arguments and calls `slice_index_fail` or `panic_fmt`, a stop
+Each panic block (`panics`) loads its arguments and calls `slice_index_fail`, `unwrap_failed`, `panic` or `panic_fmt`, a stop
 entry: its walk from `pcut`, for `stop_of` and `At2.stop` (`RunLayers/Layout.lean`).
 -/
 
@@ -31,5 +31,13 @@ sym_walk wP3030 := run code (jumpTable code) [] 3030 (pcut 3030 3035).S
 sym_walk wP2988 := run code (jumpTable code) [] 2988 (pcut 2988 2991).S
 sym_walk wP3013 := run code (jumpTable code) [] 3013 (pcut 3013 3018).S
 sym_walk wP174 := run code (jumpTable code) [] 174 (pcut 174 178).S
+sym_walk wP2955 := run code (jumpTable code) [] 2955 (pcut 2955 2960).S
+sym_walk wP2960 := run code (jumpTable code) [] 2960 (pcut 2960 2964).S
+sym_walk wP2964 := run code (jumpTable code) [] 2964 (pcut 2964 2970).S
+sym_walk wP2970 := run code (jumpTable code) [] 2970 (pcut 2970 2976).S
+sym_walk wP2976 := run code (jumpTable code) [] 2976 (pcut 2976 2982).S
+sym_walk wP2982 := run code (jumpTable code) [] 2982 (pcut 2982 2988).S
+sym_walk wP2991 := run code (jumpTable code) [] 2991 (pcut 2991 2998).S
+sym_walk wP2998 := run code (jumpTable code) [] 2998 (pcut 2998 3002).S
 
 end ProverAsm.Commit.X64.RunLayers.Oct

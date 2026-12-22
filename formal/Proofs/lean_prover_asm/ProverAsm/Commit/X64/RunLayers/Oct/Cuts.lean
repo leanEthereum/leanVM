@@ -314,6 +314,12 @@ def loopW : List Write :=
     [⟨4, 448, 8, .var 30⟩, ⟨4, 8, 8, .var 31⟩, ⟨4, 32, 8, .var 51⟩, ⟨4, 512, 8, .var 52⟩,
       ⟨4, 832, 8, eS⟩] ++ fixW ++ bcW ++ grpW
 
+/-- `x` less `num_ntts`. -/
+def subN (x : Nat) : Sym := .bin .sub .W64 (.var x) nnS
+
+/-- `x`, `n` words on. -/
+def plusN (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 nnS (.lit 8))
+
 def c302 : Cut2 where
   i := 302
   rs := rs14
@@ -325,6 +331,50 @@ def c302 : Cut2 where
   dirty := [(0, 0, 48), (4, 0, 1384)]
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+/-! ## A group's lanes
+
+From the group's head the code keeps the group's index at `568(%rsp)` (ghost `57`), `chunks_exact`'s
+first counter less `n` at `1080(%rsp)` (`58`), and the source's next row `0` at `912(%rsp)` (`93`; `0`
+without a source). With a source (`s`) it also keeps the group's source rows `1` to `7` at `496(%rsp)`
+down to `448(%rsp)` (ghosts `79` to `85`) and the next group's at `832(%rsp)` to `880(%rsp)` (`86` to
+`92`). The inner loop's head `c492` (`.LBB635_54`) has lane `c` (RDI, ghost `76`) next with
+`c + 8 ≤ n`, and with a source rows `6` and `7` at lane `c` in RAX and RCX (`77`, `78`); the tail's head
+`c367` (`.LBB635_48`) has lane `c` in R13; `c287` (`.LBB635_345`) is the group done. -/
+
+/-- The source's rows in the frame: the group's and the next group's. -/
+def srcW : List Write :=
+  (List.range 7).map (fun j => ⟨4, 504 - 8 * j, 8, .var (79 + j)⟩) ++
+    (List.range 7).map fun j => ⟨4, 840 + 8 * j, 8, .var (86 + j)⟩
+
+/-- A group's frame words, with a source (`s`) or without. -/
+def lnW (s : Bool) : List Write :=
+  loopW ++ [⟨4, 576, 8, .var 57⟩, ⟨4, 1088, 8, .var 58⟩, ⟨4, 920, 8, .var 93⟩] ++
+    (if s then srcW else [])
+
+/-- The registers a group's cuts keep. -/
+def lnRegs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rbx, .var 59), (.r12, .var 65), (.r14, nnS),
+    (.r10, .var 31), (.r11, .var 32), (.r15, .var 30)]
+
+/-- A group's cut at `i`, its own registers `rs`. -/
+def lnCut (i : Nat) (s : Bool) (rs : List (Reg64 × Sym)) : Cut2 where
+  i := i
+  rs := rs14
+  regs := lnRegs ++ rs
+  words := lnW s
+  bounds := bnds
+  aliases := cellAl
+  dirty := [(0, 0, 48), (4, 0, 1384)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+def c492 (s : Bool) : Cut2 :=
+  lnCut 492 s ([(.rdi, .var 76), (.r8, .var 51)] ++ if s then [(.rax, .var 77), (.rcx, .var 78)] else [])
+
+def c367 (s : Bool) : Cut2 := lnCut 367 s [(.r13, .var 76), (.r8, .var 51)]
+
+def c287 (s : Bool) : Cut2 := lnCut 287 s [(.rcx, .var 57)]
 
 /-- The return's block (`.LBB635_346`). -/
 def c2940 : Cut2 where
@@ -340,12 +390,16 @@ def c2940 : Cut2 where
 
 /-- The panic blocks' labels: `slice_index_fail` (`3002`, `3006`, `3010`, `3018`) and
 `panic_bounds_check` (`3021`, `3025`, `3030`) of the prologue; the setup's `unwrap_failed`
-(`2988`), `panic_fmt` (`3013`) and the inline `panic_fmt` of `num_ntts = 0` (`174`). -/
-def panics : List Nat := [3002, 3006, 3010, 3018, 3021, 3025, 3030, 2988, 3013, 174]
+(`2988`), `panic_fmt` (`3013`) and the inline `panic_fmt` of `num_ntts = 0` (`174`); the loop's
+`slice_index_fail` (`2955`, `2991`), `unwrap_failed` (`2960`, `2998`) and `panic` (`2964`, `2970`,
+`2976`, `2982`). -/
+def panics : List Nat :=
+  [3002, 3006, 3010, 3018, 3021, 3025, 3030, 2988, 3013, 174, 2955, 2960, 2964, 2970, 2976, 2982,
+    2991, 2998]
 
 /-- The cuts the walks stop at. -/
 def cuts : List Nat :=
-  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 302, 2940] ++ panics
+  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 287, 302, 367, 492, 2940] ++ panics
 
 end
 

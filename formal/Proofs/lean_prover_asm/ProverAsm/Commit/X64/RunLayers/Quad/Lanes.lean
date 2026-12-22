@@ -223,7 +223,7 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
       fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
       fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
     · obtain ⟨c0, -⟩ := hc
-      exact (srow_ne h hs hi (by decide) hn0 (h46.symm.trans ((and_zero _ c0).mpr rfl))).elim
+      exact (srow_ne h hs hi (by simp) hn0 (h46.symm.trans ((and_zero _ c0).mpr rfl))).elim
     · let g' := gOf σ320 E
       have hsrc : SrcG a g' i c := ⟨p, len, hs, fun r hr => by
         interval_cases r
@@ -242,24 +242,24 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
           chunk_σ (E := E) sv320 h58 h42 h43 h44 h45, fun _ => hsrc,
           rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt g' rfl rfl⟩))))
-      · refine fresh_chunks h hS (hk hm) hR' (by decide) hi hc fun r b n hr hb => ?_
+      · refine fresh_chunks h hS R13_ok (hk hm) hR' (nR := 13) rfl (by decide) hi hc (by decide) fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
         have hch := chunk_σ (E := E) sv320 h58 h42 h43 h44 h45
         obtain ⟨p', len', hs', hsr⟩ := hsrc
         rw [hs] at hs'
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs')
-        rw [regions_hi (B := c320.toCut)
+        rw [regions_hi (B := c320.toCut) (rs := rs13)
           (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)])
-          rfl] at hb
+          rfl (m := 13) rfl] at hb
         rcases j with _ | _ | _ | _ | _ | _ | _ | _ | j <;> simp at hb <;> obtain ⟨rfl, rfl⟩ := hb
-        exacts [⟨rfl, .inl ⟨0, by decide, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨1, by decide, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨2, by decide, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
-          ⟨rfl, .inl ⟨3, by decide, rfl, by decide, by decide, hch 3 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨0, by decide, rfl, by decide, by decide, p, len, hs, hsr 0 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨1, by decide, rfl, by decide, by decide, p, len, hs, hsr 1 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨2, by decide, rfl, by decide, by decide, p, len, hs, hsr 2 (by decide)⟩⟩,
-          ⟨rfl, .inr ⟨3, by decide, rfl, by decide, by decide, p, len, hs, hsr 3 (by decide)⟩⟩]
+        exacts [⟨rfl, .inl ⟨0, by simp, rfl, by decide, by decide, hch 0 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨1, by simp, rfl, by decide, by decide, hch 1 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨2, by simp, rfl, by decide, by decide, hch 2 (by decide)⟩⟩,
+          ⟨rfl, .inl ⟨3, by simp, rfl, by decide, by decide, hch 3 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨0, by simp, rfl, by decide, by decide, p, len, hs, hsr 0 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨1, by simp, rfl, by decide, by decide, p, len, hs, hsr 1 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨2, by simp, rfl, by decide, by decide, p, len, hs, hsr 2 (by decide)⟩⟩,
+          ⟨rfl, .inr ⟨3, by simp, rfl, by decide, by decide, p, len, hs, hsr 3 (by decide)⟩⟩]
       · obtain ⟨p', len', hs', hsr⟩ := hsrc
         rw [hs] at hs'
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs')
@@ -351,7 +351,8 @@ theorem c330_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have hreg : ∀ r < 4, E.regions[13 + r]? = some (a.shape.row r i + BitVec.ofNat 64 (8 * c), 64) :=
     fun r hr => by
     show (c330.regions g)[13 + r]? = _
-    rw [regions_hi (B := c330.toCut) (X := [(64, 64), (65, 64), (66, 64), (67, 64)]) rfl]
+    rw [regions_hi (B := c330.toCut) (rs := rs13) (X := [(64, 64), (65, 64), (66, 64), (67, 64)]) rfl
+      (m := 13) rfl]
     have := hch r hr
     interval_cases r <;> exact congrArg (fun x => some (x, 64)) this
   have hld : ∀ r < 4, ∀ w < 2, ∀ t < 4, kOf (ld 13 r w t) E = xin a m0.dmem i (c + 4 * w + t) r :=
@@ -393,8 +394,9 @@ theorem c320_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   obtain ⟨p, len, hs, hsr⟩ := hsg rfl
   have hreg : ∀ r < 4, (c320.regions g)[17 + r]? =
       some (a.shape.srow p r i + BitVec.ofNat 64 (8 * c), 64) := fun r hr => by
-    rw [show 17 + r = 13 + (4 + r) by omega, regions_hi (B := c320.toCut)
-      (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)]) rfl]
+    rw [show 17 + r = 13 + (4 + r) by omega, regions_hi (B := c320.toCut) (rs := rs13)
+      (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)]) rfl
+      (m := 13) rfl]
     have := hsr r hr
     interval_cases r <;> exact congrArg (fun x => some (x, 64)) this
   have hR := rsX_R (B := c320.toCut)
@@ -404,13 +406,13 @@ theorem c320_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   have hd : ∀ x, InLim (c320.envAt k g st.data) c320.dirty x →
       InRange a.blk (8 * a.be) x ∨ scratch m0 S x := by
     rintro x ⟨q, hq', b, sz, hb, hlo, hhi⟩
-    have hfr := frames_scr (E := c320.envAt k g st.data) h hS hR
+    have hfr := frames_scr (R := R13 a m0) (E := c320.envAt k g st.data) h hS rfl rfl hR
       (lim := [(0, 0, 48), (4, 0, 680)]) (by decide)
     have hch' : ∀ r < 4, (c320.regions g)[13 + r]? = some (b, sz) → q.2.2 ≤ 64 →
         InRange a.blk (8 * a.be) x := fun r hr hb' hq2 => by
-      rw [regions_hi (B := c320.toCut)
+      rw [regions_hi (B := c320.toCut) (rs := rs13)
         (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)])
-        rfl] at hb'
+        rfl (m := 13) rfl] at hb'
       have hcr := hch r hr
       have he : b = a.shape.row r i + BitVec.ofNat 64 (8 * c) ∧ sz = 64 := by
         interval_cases r <;> simp only [List.getElem?_cons_zero, List.getElem?_cons_succ,
