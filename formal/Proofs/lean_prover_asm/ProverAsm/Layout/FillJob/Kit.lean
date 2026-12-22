@@ -131,7 +131,7 @@ end
 
 /-! ## `TABLES`' buffers -/
 
-section
+@[expose] public section
 variable [Kraken.Labels]
 
 omit [Kraken.Labels] in
@@ -179,7 +179,7 @@ its directives: the buffer becomes the model's block (`blockOut`), the runtime s
 `TABLES`), and memory changes only on the stack, in the trampoline's frame but its live slots, in `TABLES`' 56 bytes
 and in the runtime's memory. It is proof-internal: the trusted surface is `FillJobSpec`. -/
 
-section
+@[expose] public section
 open ProverAsm.Model.Witness.Tables (FillCtx Buf colsBlock arithRow setRowOf derefRow jumpBlock keccakBlock)
 open ProverAsm.Statement.Commit (KsAt)
 
@@ -218,9 +218,9 @@ with the workers' scratches in place, the job's heap in place and off the stack,
 the stack off the runtime's state and the stack apart from the job's bytes. -/
 def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
     (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (y : FillEnv) (a : FillArgs) (Arena Free : BitVec 64 → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (y : FillEnv) (a : FillArgs) (d0 : DataMem) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (t : Nat) (m : MachineData) : Prop :=
-  FrameAt y a t m ∧ FillInv kind y a Arena Free m.dmem ∧
+  FrameAt y a t m ∧ FillInv kind y a d0 m.dmem ∧
     BufAt m.dmem (rspOf m + BitVec.ofNat 64 bufOff) (padBuf kind) ∧ t * runRows < a.height ∧
     StackOk m S ∧ m.df = false ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
     HeapPre S σ T tbs off lines gPowBlocks m ∧
@@ -249,9 +249,9 @@ with a frame of `frameSize` bytes from RSP, the buffer at `bufOff`, the live slo
 `FrameAt`, on every job, task and runtime state. -/
 def FillBlockSpec [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
     (keep : List (Nat × Nat)) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) : Prop :=
-  ∀ T tbs off y a Arena Free σ lines t,
+  ∀ T tbs off y a d0 σ lines t,
     ProverAsm.Statement.Commit.X64.FragmentOrStop (Host.addrOf (k + hd)) (Host.addrOf (k + tl))
-      (FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Arena Free σ lines t)
+      (FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a d0 σ lines t)
       (FillBlockPost rt S frameSize bufOff keep kind T tbs off a σ lines t)
 
 end
