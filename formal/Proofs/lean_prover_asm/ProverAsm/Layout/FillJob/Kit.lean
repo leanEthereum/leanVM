@@ -218,7 +218,10 @@ variable [Kraken.Labels]
 kind's live slots: the environment's words, the task), the job's invariant, the padding block in the buffer at
 `bufOff`, a task of the height, `S` bytes of stack below the frame, the direction flag clear, the runtime at `σ`
 with the workers' scratches in place, the job's heap in place and off the stack, the job's bytes, the frame and
-the stack off the runtime's state and the stack apart from the job's bytes. -/
+the stack off the runtime's state and the stack apart from the job's bytes; the frame mapped, not wrapping and apart
+from `TABLES`' buffers; RSP 16-byte aligned (each trampoline is entered with RSP `8` modulo `16`, then pushes 48
+bytes and subtracts `8` modulo `16` more: `4096 + 88`, `2328`, `4096 + 72`, `3928`; `KECCAK`'s aligns RSP down to
+`32`). -/
 def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
     (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (y : FillEnv) (a : FillArgs) (d0 : DataMem) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
@@ -228,7 +231,9 @@ def FillBlockPre (rt : Runtime) (S frameSize bufOff : Nat) (kind : TableKind)
     StackOk m S ∧ m.df = false ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
     HeapPre S σ T tbs off lines gPowBlocks m ∧
     (∀ p, FillJ kind y a p ∨ scratchRet m S p ∨ InRange (rspOf m) frameSize p → OffRt σ T tbs off lines p) ∧
-    ∀ p, scratchRet m S p ∨ InRange (rspOf m) frameSize p → ¬ FillJ kind y a p
+    (∀ p, scratchRet m S p ∨ InRange (rspOf m) frameSize p → ¬ FillJ kind y a p) ∧
+    Mapped m.dmem (rspOf m) frameSize ∧ NoWrap (rspOf m) frameSize ∧ (rspOf m).toNat % 16 = 0 ∧
+    ∀ b ∈ gPowBlocks m.dmem, ∀ p, InRange b.1 b.2 p → ¬ InRange (rspOf m) frameSize p
 
 /-- Where the block closure's piece ends, from `m` to `m'`: RSP and the direction flag as before, memory kept
 mapped; block `t` in the buffer (`blockOut`); the frame's live slots `keep` (offsets and byte counts) and the
