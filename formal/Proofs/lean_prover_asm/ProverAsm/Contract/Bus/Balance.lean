@@ -207,24 +207,35 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 
 /-! ## `gkr::coarsen` -/
 
+/-- The C functions `coarsen` and its callee `do_reserve_and_handle` (`finish_grow`) call through their GOT
+slots. -/
+@[expose] def coarsenGot : List Label := ["malloc", "realloc", "posix_memalign", "memcpy", "free"]
+
+/-- The loader's GOT slots of `coarsenGot` hold their functions' addresses, apart from the stack, the result and
+the runs, none of them the runtime's. (To go once the runtime's contracts state the slots.) -/
+@[expose] def CoarsenGot [Kraken.Labels] (σ : RtState) (S : Nat) (ones : List (Nat × Nat)) (m : MachineData) : Prop :=
+  GotAt m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)] coarsenGot ∧
+    ∀ l ∈ coarsenGot, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
+
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
-the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
-`1` (it reads no RCX). -/
-def CoarsenPre (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m : MachineData) : Prop :=
+the runs `ones` at RSI, RDX; the loader's GOT slots of `coarsenGot`; the direction flag clear (it calls `malloc`).
+The pinned code has the shift folded in, `1` (it reads no RCX). -/
+@[expose] def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
+    (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
+    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)] ∧ CoarsenGot σ S ones m
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
 block; the direction flag clear. -/
-def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
+@[expose] def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
   ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
 
 /-- **`coarsen`'s contract.** -/
-def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+@[expose] def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ones, SpecOrStop (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
 
 /-! ## The theorems -/
