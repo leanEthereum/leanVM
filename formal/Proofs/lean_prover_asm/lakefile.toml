@@ -441,3 +441,10 @@ globs = ["ProverAsm.Model.OrchA.+"]
 [[lean_lib]]
 name = "ProverAsmModelShim"
 globs = ["ProverAsm.Model.Shim.+"]
+
+# The machine proof of `g_powers`'s trampoline (the pool's `call` method of its dispatch closure) on the
+# `x86v3clmul` prover pin, against the runtime's `JobSpec` (`ProverAsm.Runtime.GPowersSite`).
+[[lean_lib]]
+name = "ProverX64V3ClmulPool"
+roots = []
+globs = ["ProverX64V3Clmul.Pool.+"]
