@@ -1,6 +1,7 @@
 module
 
 public import Spec.Prover.Bus
+public import ProverAsm.Model.Layout.Verifier.Form
 
 /-!
 # The bus balance, as the Rust proves it
@@ -120,10 +121,13 @@ def offsetCoord (base : Nat) : Coord → Coord
   | .sum cs => .sum (cs.map (offsetAtom base))
   | c => offsetAtom base c
 
-/-- `layout_of`'s `table_block`: the block of a flush or a count column of table `b.owner`. -/
+/-- `layout_of`'s `table_block`: the block of a flush or a count column of table `b.owner`, each
+form's terms in key order, as the verifier's `Form` (a `BTreeMap`) holds them
+(`Layout.Verifier.FormRs.ofForm`). -/
 def tableBlock (b : BusBlock) : Block :=
   ⟨b.logRows, b.rows, b.coordinates.map fun f ↦
-    offsetCoord (globalColumnBases.getD b.owner 0) (coordOfForm f)⟩
+    offsetCoord (globalColumnBases.getD b.owner 0)
+      (coordOfForm ⟨(ProverAsm.Model.Layout.Verifier.FormRs.ofForm f).terms⟩)⟩
 
 /-- `block_owners`: a side's framework blocks own nothing, a table's block is its table's, with
 the table's first column. -/

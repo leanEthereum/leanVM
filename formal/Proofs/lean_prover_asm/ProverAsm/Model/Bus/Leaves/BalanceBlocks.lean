@@ -6,14 +6,12 @@ public import ProverAsm.Model.Bus.Leaves.Witness
 # The Balance model's blocks are the Layout model's
 
 The Balance model builds `prove_balance`'s blocks itself (`Balance.frameworkPush`, `tableBlock`).
-As this model's blocks (`ofBalanceBlock`) its framework blocks are this model's
-(`ofBalance_frameworkPush`, `ofBalance_frameworkPull`), and its table blocks take each form's
-coordinate as `coordOf` does on the form's terms as given (`ofBalance_tableBlock`), so they meet
-`TableHyp` too. So `build_leaves` on the blocks `prove_balance` reads computes the leaves
-`proveBalance_eq_busFast_witness` takes as `specLeaves` (`buildLeaves_balance_witness`).
-
-`layout_of` takes the forms' terms in key order (the Layout model's `blockOf`), `tableBlock` as
-given: the coordinates differ as terms of a `Sum`, not in value.
+As this model's blocks (`ofBalanceBlock`) they are the Layout model's (`ofBalance_frameworkPush`,
+`ofBalance_frameworkPull`, `ofBalance_tableBlock`): `coordOfForm` and `coordOf` agree on every
+shaped form, both reading its terms in key order. So the sides `prove_balance` hands
+`build_leaves` are `balanceSides` (`balance_sides_witness`), and `buildLeaves_busFast_witness`
+covers them: `build_leaves` computes the leaves `proveBalance_eq_busFast_witness` takes as
+`specLeaves` (`busLeaves_specLeaves`).
 -/
 
 @[expose] public section
@@ -104,16 +102,17 @@ theorem ofBalance_coordOfForm (base : Nat) (f : Form) (hf : ProverAsm.Model.Layo
       ofLayout, ofBalanceList_eq, ofLayoutList_eq, List.map_map, Function.comp_def] at hmap ⊢
     rw [hmap]
 
-/-- **The Balance model's table block** takes each form's coordinate as `coordOf` does on the terms
-as given. -/
+/-- **The Balance model's table block is the Layout model's.** -/
 theorem ofBalance_tableBlock {heights rows : List Nat} {b : BusBlock}
     (hb : b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++ (busBlocks heights rows).2.2) :
-    ofBalanceBlock (ProverAsm.Model.Bus.Balance.tableBlock b) = blockWith layoutCoord b := by
-  simp only [ofBalanceBlock, ProverAsm.Model.Bus.Balance.tableBlock, blockWith, List.map_map, Block.mk.injEq,
-    true_and]
+    ofBalanceBlock (ProverAsm.Model.Bus.Balance.tableBlock b) = ofLayoutBlock (ProverAsm.Model.Layout.blockOf b) := by
+  simp only [ofBalanceBlock, ProverAsm.Model.Bus.Balance.tableBlock, ofLayoutBlock, ProverAsm.Model.Layout.blockOf,
+    List.map_map, Block.mk.injEq, true_and]
   apply List.map_congr_left
   intro f hf
-  exact ofBalance_coordOfForm _ f (ProverAsm.Model.Layout.busBlocks_shaped heights rows b hb f hf)
+  have hs := ProverAsm.Model.Layout.busBlocks_shaped heights rows b hb f hf
+  exact ofBalance_coordOfForm _ _
+    fun t ht ↦ hs t ((ProverAsm.Model.Layout.Verifier.FormRs.ofForm_perm f).mem_iff.mp ht)
 
 theorem ofBalance_bytecodeBlock (lb : Nat) (count : BCoord) :
     ofBalanceBlock (ProverAsm.Model.Bus.Balance.bytecodeBlock lb count) = bytecodeBlock lb (ofBalance count) := by
@@ -142,47 +141,33 @@ theorem busLeaves_specLeaves (layout : Layout) (cols : Array (Array K)) (w : Lis
       (ProverAsm.Model.Bus.Balance.specLeaves layout cols w β).2.1,
       (ProverAsm.Model.Bus.Balance.specLeaves layout cols w β).2.2] := rfl
 
-/-- **`build_leaves` on `prove_balance`'s blocks computes `specLeaves`**: for `witness? prog input t
-= some W`, at any fingerprint, tree `s` of `build_leaves` on the Balance model's sides of `W` (as
-this model's blocks) holds side `s` of `specLeaves W.layout W.cols w β`, the leaves
-`proveBalance_eq_busFast_witness` takes. -/
-theorem buildLeaves_balance_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    {W : Witness} (h : witness? prog input t = some W) (w : List E) (β : E) {s : Nat} (hs : s < 3) :
-    let L := (busLeaves W.layout W.cols w β).getD s #[]
-    let out := buildLeaves (busSides
+/-- **The sides `prove_balance` hands `build_leaves` are `balanceSides`**: for `witness? prog input t
+= some W`, the Balance model's sides of `W`, as this model's blocks, are those of
+`buildLeaves_busFast_witness`, which so holds of them. -/
+theorem balance_sides_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
+    {W : Witness} (h : witness? prog input t = some W) (w : List E) (β : E) :
+    busSides
       ((ProverAsm.Model.Bus.Balance.frameworkPush W.layout.logMemory W.layout.logBytecode ++
         W.layout.push.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock)
       ((ProverAsm.Model.Bus.Balance.frameworkPull W.layout.logMemory W.layout.logBytecode ++
         W.layout.pull.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock)
-      ((W.layout.count.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock) w.toArray β)
-      W.cols (publicCols W.layout.bytecode.toArray) s
-    let n := out.values.size
-    (∀ p < n, out.values[p]? = some (some (L.getD p 1))) ∧ (∀ p, n ≤ p → L.getD p 1 = 1) ∧
-      out.fours.size = (n + 3) / 4 ∧
-      (∀ q < (n + 3) / 4, out.fours[q]? = some (some (target4 (fun p ↦ L.getD p 1) q))) ∧
-      out.sixteens.size = (n + 15) / 16 ∧
-      (∀ q < (n + 15) / 16, out.sixteens[q]? = some (some (target4 (target4 (fun p ↦ L.getD p 1)) q))) ∧
-      (∀ r ∈ out.ones, ∀ p, r.1 ≤ p → p < r.2 → L.getD p 1 = 1) ∧ out.ones.Pairwise (fun a b ↦ a.1 ≤ b.1) := by
-  obtain ⟨⟨logMemory, hbl⟩, hsize⟩ := witness_build h
+      ((W.layout.count.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock) w.toArray β =
+    balanceSides W.layout (tableBlocks W.layout.push) (tableBlocks W.layout.pull) (tableBlocks W.layout.count)
+      w β := by
+  obtain ⟨⟨logMemory, hbl⟩, -⟩ := witness_build h
   obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some hbl
   have hmem : ∀ b ∈ W.layout.push ++ W.layout.pull ++ W.layout.count,
       b ∈ (busBlocks W.layout.tableLogHeights W.rows).1 ++ (busBlocks W.layout.tableLogHeights W.rows).2.1 ++
         (busBlocks W.layout.tableLogHeights W.rows).2.2 := by
     rw [hB]; exact fun b hb ↦ hb
   have conv : ∀ l : List BusBlock, (∀ b ∈ l, b ∈ W.layout.push ++ W.layout.pull ++ W.layout.count) →
-      (l.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock = l.map (blockWith layoutCoord) := by
+      (l.map ProverAsm.Model.Bus.Balance.tableBlock).map ofBalanceBlock = tableBlocks l := by
     intro l hl
     rw [List.map_map]
     exact List.map_congr_left fun b hb ↦ ofBalance_tableBlock (hmem b (hl b hb))
-  have hyp := fun b hb ↦
-    tableHyp_blockWith layoutCoord_ok W.cols (publicCols W.layout.bytecode.toArray) hsize (hmem b hb)
   rw [List.map_append, List.map_append, ofBalance_frameworkPush, ofBalance_frameworkPull,
     conv _ (fun b hb ↦ by simp [hb]), conv _ (fun b hb ↦ by simp [hb]), conv _ (fun b hb ↦ by simp [hb])]
-  exact buildLeaves_busFast W.layout W.cols w β _ _ _ (by omega)
-    (by rw [Bus.Balance.witness_bytecode_length h, Nat.mul_comm]) (Bus.Balance.witness_bytecode_zero h)
-    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
-    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb]))
-    (forall₂_map_self _ _ fun b hb ↦ hyp b (by simp [hb])) hs
+  rfl
 
 end ProverAsm.Model.Bus.Leaves
 
