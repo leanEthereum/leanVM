@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Tables.TableSumcheck.Swap
-public import NativeRustcVmX64.Bus.BytecodeShare.Model
+public import NativeRustcVm.Sumcheck.Size
 
 /-! Initialize and finish the in-place reversal. Zero or one challenge skips the loop. -/
 

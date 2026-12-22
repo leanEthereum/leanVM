@@ -15,6 +15,7 @@ import LeanVM.Guest.B1.VerifySub.H.TermCtx
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.KeccakClaims.Sound
+import LeanVM.Guest.B1.KeccakClaims.Weights
 import LeanVM.Guest.B1.Tables.VtC.AHon
 import LeanVM.Protocol.Verifier.EqKernel
 
@@ -36,11 +37,11 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 theorem kcCs_length (S : KeccakState) : (kcCs S).length = keccakOutputWords := by
-  rw [kcCs, List.length_take, eqKernel_length, kcRs, vs_squeezeN_length]
+  rw [kcCs, List.length_take, kcPowers_length]
   decide +kernel
 
 theorem kcEs_length (S : KeccakState) : (kcEs S).length = keccakInputWords := by
-  rw [kcEs, List.length_take, List.length_drop, eqKernel_length, kcRs, vs_squeezeN_length]
+  rw [kcEs, List.length_drop, kcPowers_length]
   decide +kernel
 
 namespace ChildSegs
@@ -70,7 +71,7 @@ theorem kc_hon (hbl : bytecode.length = 2 ^ 23) :
   have h5 : S.s5.Sim ⟨S.vtSt, []⟩ := (S.H_run (S.s4_pend hbl)).2.2.1
   have hr := (runsTo_keccakClaims S.vtSt S.kOuts S.kIns).sim h5 (Fs.Sim.refl _)
   obtain ⟨ea, et, -⟩ := Tables.runsTo_det S.runKc hr S.c5 (r1 := []) (r2 := []) (by rw [S.xsKc_nil])
-  exact ⟨ea, et.1, et.2.trans (squeezeN_pend _ _ rfl)⟩
+  exact ⟨ea, et.1, et.2.trans (show (kcRs S.vtSt).2.pend = [] from rfl)⟩
 
 /-- **`verify_keccak`'s callee on an honest child** within `Bvk`, exact at every node. -/
 theorem vk_kidOk (hbl : bytecode.length = 2 ^ 23) {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ Bvk : ℕ}

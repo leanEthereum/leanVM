@@ -305,8 +305,8 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     exact (show (u.data.regs.getXReg .X23).toBitVec = _ from I.regs.x23) ▸ hw
   have w72 : WordAt v.data.dmem (loc m0 72) (UInt64.ofBitVec (iwA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 72)
-      (v := .bin .add .W64 (.reg .X20) (.lit 167040)) rfl (by decide) (by decide +kernel)
-    have he : (Sym.bin .add .W64 (.reg .X20) (.lit 167040)).eval (Env.ofMachine u.data [(fbA m0, 448)]) =
+      (v := .bin .add .W64 (.reg .X20) (.lit 166752)) rfl (by decide) (by decide +kernel)
+    have he : (Sym.bin .add .W64 (.reg .X20) (.lit 166752)).eval (Env.ofMachine u.data [(fbA m0, 448)]) =
         iwA m0 := by
       sym_simp
       rw [Env.ofMachine_regs, show (u.data.regs.getXReg .X20).toBitVec = _ from I.regs.x20]

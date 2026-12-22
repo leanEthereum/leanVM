@@ -100,8 +100,8 @@ theorem verifyLayer : ∀ a s c, Spec (label NativeRustcVmX64.Vm.VerifyLayer.ent
 
 theorem verifyKeccak : ∀ a s inst values, Spec (label NativeRustcVmX64.Vm.VerifyKeccak.entryLabel)
     (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) :=
-  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (memset hP) (sampleChallenges hP)
-    (eqKernel hP) (dot hP) (readScalar hP) (firstClaim hP) (memcpy hP) (verifyLayer hP) (keccakOpen hP)
+  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (squeeze hP) (sampleChallenges hP)
+    (powers hP) (dot hP) (readScalar hP) (firstClaim hP) (memcpy hP) (verifyLayer hP) (keccakOpen hP)
 
 end
 

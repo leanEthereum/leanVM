@@ -67,9 +67,9 @@ end LeanVM.Guest.B1.Tables
 /-!
 # `busRest` as a run
 
-`vtBus`: the bus result `busRest` returns for the framework words `memory`, `mf`, `bf`, the
-bytecode's share and the slot sumcheck's point. `vt_busRest_run`: from any sponge `s`, `busRest`
-reads the five words and the bytecode share's, and returns `vtBus`.
+`vtBus`: the bus result `busRest` returns for the framework words `memory`, `mf`, `bf`, the slot
+point and the bytecode's value there. `vt_busRest_run`: from any sponge `s`, `busRest` reads the
+five words and the value, and returns `vtBus`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -116,46 +116,50 @@ def vtAcc2 (layout : Layout) (weights : List E) (beta : E) (point memory : List 
   accumulateSide (vtAcc1 layout weights beta point memory mf bf share tv0 tv1).1 2 layout.count
     (busLayout [] layout.count) [] [1] 0 point tv2
 
-/-- **The bus result**, the bytecode's share `share`, the slot sumcheck's point `slots` and the
-bytecode's value `bv` there. -/
+/-- **The bus result**, the slot weights `weights`, the slot point `slots` and the bytecode's
+value `bv` there, which is also its share of a leaf. -/
 def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues memory : List E)
-    (mf bf share : E) (slots : List E) (bv : E) : BusResult :=
+    (mf bf : E) (slots : List E) (bv : E) : BusResult :=
   ⟨vtBusClaims layout point memory mf bf, point.take layout.logBytecode ++ slots, bv, point,
-    (vtAcc2 layout weights beta point memory mf bf share (treeValues.getD 0 0)
+    (vtAcc2 layout weights beta point memory mf bf bv (treeValues.getD 0 0)
       (treeValues.getD 1 0) (treeValues.getD 2 0)).1,
-    [(vtAcc0 layout weights beta point memory share (treeValues.getD 0 0)).2,
-      (vtAcc1 layout weights beta point memory mf bf share (treeValues.getD 0 0)
+    [(vtAcc0 layout weights beta point memory bv (treeValues.getD 0 0)).2,
+      (vtAcc1 layout weights beta point memory mf bf bv (treeValues.getD 0 0)
         (treeValues.getD 1 0)).2,
-      (vtAcc2 layout weights beta point memory mf bf share (treeValues.getD 0 0)
+      (vtAcc2 layout weights beta point memory mf bf bv (treeValues.getD 0 0)
         (treeValues.getD 1 0) (treeValues.getD 2 0)).2]⟩
 
-/-- **`busRest` as a run**: the five framework words, then the bytecode share's run (`bcWords`,
-to the share, the point and the value `bv`, which `ev` accepts). -/
+/-- **`busRest` as a run**: the five framework words and the bytecode's value `bv`, which `ev`
+accepts at the slot point `slots`. -/
 theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (weights : List E) (beta : E) (point treeValues : List E) (memory : List E)
-    (hm : memory.length = 3) (mf bf share bv : E) (slots bcWords : List E) (s s' : Fs)
-    (hsh : RunsTo (bytecodeShare weights (point.take layout.logBytecode))
-      (s.absorbAll (memory ++ [mf, bf]) dsObserve) bcWords
-      (share, point.take layout.logBytecode ++ slots, bv) s')
+    (slots : List E) (beta : E) (point treeValues : List E) (memory : List E)
+    (hm : memory.length = 3) (mf bf bv : E) (s : Fs)
     (hbv : BytecodeAt ev layout.bytecode (point.take layout.logBytecode ++ slots) bv) :
-    RunsTo (busRest ev layout weights beta point treeValues) s (memory ++ [mf, bf] ++ bcWords)
-      (vtBus layout weights beta point treeValues memory mf bf share slots bv) s' := by
+    RunsTo (busRest ev layout slots beta point treeValues) s (memory ++ [mf, bf, bv])
+      (vtBus layout (eqKernel slots) beta point treeValues memory mf bf slots bv)
+      (s.absorbAll (memory ++ [mf, bf, bv]) dsObserve) := by
   have h1 := runsTo_readN s memory
   rw [hm] at h1
   have h2 := runsTo_readE (s.absorbAll memory dsObserve) mf
   have h3 := runsTo_readE ((s.absorbAll memory dsObserve).absorb mf dsObserve) bf
-  have hs : s.absorbAll (memory ++ [mf, bf]) dsObserve =
-      ((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve := by
+  have h4 := runsTo_readE (((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve)
+    bv
+  have hs : s.absorbAll (memory ++ [mf, bf, bv]) dsObserve =
+      (((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve).absorb bv
+        dsObserve := by
     simp [Fs.absorbAll, List.foldl_append]
-  rw [hs] at hsh
+  rw [hs]
   have h5 := vt_runsTo_const (p := ev layout.bytecode (point.take layout.logBytecode ++ slots) bv)
-    hbv s'
-  have h6 := runsTo_ret (vtBus layout weights beta point treeValues memory mf bf share slots bv) s'
-  have hx : memory ++ [mf, bf] ++ bcWords = memory ++ ([mf] ++ ([bf] ++ (bcWords ++ ([] ++ [])))) := by
+    hbv ((((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve).absorb bv
+      dsObserve)
+  have h6 := runsTo_ret (vtBus layout (eqKernel slots) beta point treeValues memory mf bf slots bv)
+    ((((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve).absorb bv
+      dsObserve)
+  have hx : memory ++ [mf, bf, bv] = memory ++ ([mf] ++ ([bf] ++ ([bv] ++ ([] ++ [])))) := by
     simp
   rw [hx]
   unfold busRest
-  exact h1.bind (h2.bind (h3.bind (hsh.bind (h5.bind h6))))
+  exact h1.bind (h2.bind (h3.bind (h4.bind (h5.bind h6))))
 
 end
 end LeanVM.Guest.B1.Tables

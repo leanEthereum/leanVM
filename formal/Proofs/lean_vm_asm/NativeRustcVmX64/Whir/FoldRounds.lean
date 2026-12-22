@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Whir.FoldRounds.Exit
 public import NativeRustcVmX64.Whir.State
-public import NativeRustcVmX64.Bus.BytecodeShare.Model
+public import NativeRustcVm.Sumcheck.Size
 
 namespace NativeRustcVmX64.Whir.FoldRounds
 
@@ -205,7 +205,7 @@ theorem foldRounds_spec (hp : Placed code k)
     change r.map _ = some ((w', alphas), s') at hv
     obtain ⟨⟨⟨xs, claim⟩, s'₀⟩, hr, he⟩ := Option.map_eq_some_iff.mp hv
     cases he
-    have hlen := NativeRustcVmX64.Bus.BytecodeShare.sumcheckPlain_size hr
+    have hlen := NativeRustcVm.Sumcheck.sumcheckPlain_size hr
     exact ⟨fold_state h hh (post hd) hse hlen (hclaim _ (by rw [hr]; rfl)) (hdata.2.1 _ _ _ hr),
       (hdata.2.2 _ _ hr).frame hkept (epilogue_keeps_t h) hse⟩
   · intro q hq

@@ -73,7 +73,7 @@ theorem claimPt (hpre : VerifyLayerPre a s c m) {o : Nat} {d : MachineData}
       omega
     · have hh := g.hcsc
       change InRange (off (sA m) 161280) 1536 _ at hx
-      have hx' := (Sym.inRange_iff g.hs).mp (inRange_of_off g.hs (by decide : 161280 + 1536 ≤ 168960) hx)
+      have hx' := (Sym.inRange_iff g.hs).mp (inRange_of_off g.hs (by decide : 161280 + 1536 ≤ 167400) hx)
       omega
 
 /-- Sumcheck writes confined to its actual three local outputs and the transcript. -/

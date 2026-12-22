@@ -20,7 +20,7 @@ private theorem layers_remaining (hp : Placed code k) (hpre : VerifyKeccakPre a 
     (hfirst : first.point.size = inst.size - 4 + 1)
     (cont : ∀ tr c d, LayerCarry m a tr first c committed inputs 12 d →
       run s inst values m = (keccakOpen (reg m .rsi).toNat inst first c committed inputs).run tr →
-      Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b41Offset)⟩)
+      Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b39Offset)⟩)
     (n : Nat) : ∀ j : Nat, j + n = 12 → ∀ tr c d, LayerCarry m a tr first c committed inputs j d →
     run s inst values m = (afterLayers (reg m .rsi).toNat j inst first c committed inputs).run tr →
     Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + layerOffset j)⟩ := by
@@ -45,8 +45,8 @@ theorem layersStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     (hmod : run s inst values m = (afterFirst (reg m .rsi).toNat inst first committed inputs).run tr)
     (cont : ∀ tr c d, LayerCarry m a tr first c committed inputs 12 d →
       run s inst values m = (keccakOpen (reg m .rsi).toNat inst first c committed inputs).run tr →
-      Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b41Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b17Offset)⟩ :=
+      Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b39Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b15Offset)⟩ :=
   layers_remaining hp hpre hvl hfirst cont 12 0 rfl tr first d h
     (hmod.trans (by rw [afterLayers_start]))
 

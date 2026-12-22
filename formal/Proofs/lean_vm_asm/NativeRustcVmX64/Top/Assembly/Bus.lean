@@ -4,7 +4,6 @@ public import NativeRustcVmX64.Top.Assembly.Layout
 public import NativeRustcVmX64.Top.Assembly.Sumcheck
 public import NativeRustcVmX64.Bus.Fingerprints
 public import NativeRustcVmX64.Bus.BlockForm
-public import NativeRustcVmX64.Bus.BytecodeShare
 public import NativeRustcVmX64.Bus.GkrStep
 public import NativeRustcVmX64.Bus.GkrLayers
 public import NativeRustcVmX64.Bus.VerifyGkr
@@ -34,11 +33,6 @@ theorem fingerprints : Spec (label NativeRustcVmX64.Vm.Fingerprints.entryLabel) 
 theorem blockForm : Spec (label NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost :=
   Bus.BlockForm.blockForm_spec (placed_BlockForm hP) (formTerms hP) (formBufAddScaled hP)
 
-theorem bytecodeShare :
-    ∀ a s, Spec (label NativeRustcVmX64.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s) (BytecodeSharePost a s) :=
-  fun a _ ↦ Bus.BytecodeShare.bytecodeShare_spec (placed_BytecodeShare hP) (readScalar hP a)
-    (sumcheckPlain hP a) (eqKernel hP) (dot hP) (ewMul hP) (memset hP)
-
 theorem gkrStep : ∀ a s g, Spec (label NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g) :=
   fun a _ _ ↦ Bus.GkrStep.gkrStep_spec (placed_GkrStep hP) (memset hP)
     (squeeze hP) (polyEval hP) (sumcheckGkr hP a) (readScalars hP a) (prodE hP)
@@ -65,7 +59,7 @@ theorem verifyBusBalance : ∀ a s L, Spec (label NativeRustcVmX64.Vm.VerifyBusB
     (VerifyBusBalancePost a s L) :=
   Bus.VerifyBusBalance.verifyBusBalance_spec (placed_VerifyBusBalance hP) (busLayout hP)
     (memcpy hP) (memset hP) (sampleChallenges hP) (squeeze hP) (verifyGkr hP)
-    (readScalars hP) (readScalar hP) (pushClaim hP) (bytecodeShare hP) (bufEW67Extend hP)
+    (readScalars hP) (readScalar hP) (pushClaim hP) (eqKernel hP) (bufEW67Extend hP)
     (kpow hP) (indexMleFrom hP) (fingerprints hP) (accumulateSide hP) (bufEW63Extend hP)
 
 end

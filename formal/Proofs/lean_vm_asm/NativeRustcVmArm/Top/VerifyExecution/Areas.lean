@@ -41,7 +41,7 @@ private abbrev keccakRead (a : Region) (m : MachineData) : List Region :=
 
 private abbrev keccakWritten (m : MachineData) : List Region :=
   let w := m.regs.X4.toBitVec
-  [⟨m.regs.X0.toBitVec, 728⟩, ⟨off w 371480, 168960⟩, ⟨off w 328272, 2408⟩]
+  [⟨m.regs.X0.toBitVec, 728⟩, ⟨off w 371480, 167400⟩, ⟨off w 328272, 2408⟩]
 
 private theorem keccakRead_eq (a : Region) (m : MachineData) :
     keccakRead a m =
@@ -81,7 +81,7 @@ private theorem keccakMapped (h : At m0 st) (g : Geo a m0) {s : TState}
     List.mem_nil_iff, or_false] at hr
   rcases hr with (rfl | rfl | rfl) | ((rfl | rfl) | hr)
   · exact hts.footprint.1
-  · exact h.readable g (o := 371480) (n := 168960) (by omega) (by omega)
+  · exact h.readable g (o := 371480) (n := 167400) (by omega) (by omega)
   · exact h.readable g (o := 328272) (n := 2408) (by omega) (by omega)
   · exact hts.footprint.2.1
   · exact h.readable g (o := 159480) (n := 24144) (by omega) (by omega)
@@ -126,7 +126,7 @@ private theorem keccakReadApart (h : At m0 st) (g : Geo a m0) {s : TState}
       (fun it ↦ ((h.rodataAt g hN).apart it).symm)
   · exact apartKeccakReads hts.footprint.2.2
       (g.apartWT (o := 159480) (n := 24144) (by omega) (by omega)).symm g.rt
-  · exact keccakWorkReadApart g (o := 371480) (n := 168960) (by omega) (by omega) (by omega)
+  · exact keccakWorkReadApart g (o := 371480) (n := 167400) (by omega) (by omega) (by omega)
   · exact keccakWorkReadApart g (o := 328272) (n := 2408) (by omega) (by omega) (by omega)
 
 /-- The scratch area and Keccak output are distinct outputs, separated from

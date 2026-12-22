@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Entry2
 public import NativeRustcVm.Layout.RepLemmas
-public import NativeRustcVmX64.Bus.BytecodeShare.Model
+public import NativeRustcVm.Sumcheck.Size
 
 namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 
@@ -51,7 +51,7 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     exact (fail hp h.stack (he.trans hfail) hb).mono fun u hu ↦ Or.inl ⟨by simp [prefixRun, hr], hu⟩
   | some result =>
     obtain ⟨⟨pt, v⟩, s1⟩ := result
-    have hptSize : pt.size = inst.size + qkeccakSlotBits := NativeRustcVmX64.Bus.BytecodeShare.sumcheckPlain_size hr
+    have hptSize : pt.size = inst.size + qkeccakSlotBits := NativeRustcVm.Sumcheck.sumcheckPlain_size hr
     have hop : NativeRustcVm.WordAt st.data.dmem (valueA m0) 1 ∧
         NativeRustcVm.EWAt st.data.dmem (off (valueA m0) 8) v := by
       have := hI.out.1

@@ -5,7 +5,7 @@ public import Spec.Verifier.Lib
 /-!
 # Phase 6: `KECCAK`'s validity, by GKR over its rounds
 
-The table's claims on output and input words are batched by a single equality table. The output
+The table's claims on output and input words are batched by the powers of one challenge. The output
 word windows give the bit weights of the first claim. Each layer reduces the claim on a round's
 output to a claim on its input. The final sumcheck batches the states reached by GKR, the committed
 outputs and the input word windows. It leaves one point and the slices of `q_keccak` there.
@@ -178,11 +178,11 @@ def verifyKeccak (logSteps : Nat) (inst : Array EW) (output inputs : Array EW ×
   let claim ← keccakLayers logSteps first
   keccakOpen logSteps inst first claim committed inputs
 
-/-- Batch the table's output and input word evaluations at one word-index challenge. -/
+/-- Batch the table's output word evaluations, then its input ones, by one challenge's powers. -/
 def keccakClaims (out input : Array EW) : VM ((Array EW × EW) × (Array EW × EW)) := do
-  let weights := eqKernel (← sampleChallenges keccakWordBits)
+  let weights := powers (← sampleChallenge) (keccakOutputWords + keccakInputWords)
   let outputWeights := weights.extract 0 keccakOutputWords
-  let inputWeights := weights.extract keccakInputBase (keccakInputBase + keccakInputWords)
+  let inputWeights := weights.extract keccakOutputWords (keccakOutputWords + keccakInputWords)
   pure ((keccakOutputWeights outputWeights, dot outputWeights out),
     (inputWeights, dot inputWeights input))
 

@@ -12,7 +12,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeRustcVmX64.Layout.BuildFrame NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model
 open LeanVM.Protocol.Verifier
 open NativeRustcVm (Region EWsAt WordAt EWAt)
-open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes weightsBytes scratchBytes wordEqOff)
+open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes weightsBytes scratchBytes wordWeightsOff)
 open NativeRustcVm.Transcript (off off_add TStateAt tstateBytes)
 open NativeRustcVm.Layout (Same)
 
@@ -43,15 +43,15 @@ variable [Host] {k : Nat} {m d d' : MachineData} {a : Region} {s tr : TState}
   {Q : MachineState → Prop}
 
 private theorem first_arg {c : MachineData} {ret : BitVec 64}
-    (hm : Match (frontEnv m d [] ret) (after b12 bodyS) c) (hb : FrontBody m 16 c)
+    (hm : Match (frontEnv m d [] ret) (after b10 bodyS) c) (hb : FrontBody m 16 c)
     {i : Nat} (hi : i < 2) {v : Sym}
-    (hw : ∀ j < 8, findWrite 0 (24 + 8 * i + j) (after b12 bodyS).mem = some (v, j)) :
+    (hw : ∀ j < 8, findWrite 0 (24 + 8 * i + j) (after b10 bodyS).mem = some (v, j)) :
     stackArg c i = v.eval (frontEnv m d [] ret) := by
   have hr := hb.fr.sp
   unfold stackArg
   rw [hr, off_add, show 16 + (8 + 8 * i) = 24 + 8 * i by omega,
     NativeRustcVm.wordOf_of_wordAt (wordAt_write hm
-      (r := 0) (o := 24 + 8 * i) (sz := 3816) (b := frontBase m) rfl (by omega) hw), UInt64.toBitVec_ofBitVec]
+      (r := 0) (o := 24 + 8 * i) (sz := 3672) (b := frontBase m) rfl (by omega) hw), UInt64.toBitVec_ofBitVec]
 
 omit [Host] in
 private theorem claim_args {c : MachineData} (h : StackOk m verifyKeccakStack) (hb : FrontBody m 16 c) :
@@ -68,7 +68,7 @@ private theorem claim_args {c : MachineData} (h : StackOk m verifyKeccakStack) (
   rw [hb.fr.sp]
   change NativeRustcVm.Mapped c.dmem (off (frontBase m) 16 + BitVec.ofNat 64 8) 16 ∧ _
   refine ⟨by rw [off_add]; exact mapped_off hmap (o := 24) (by decide), ?_⟩
-  have hN : (stackBelow m frameSize).toNat + 3816 ≤ 2 ^ 64 := hn
+  have hN : (stackBelow m frameSize).toNat + 3672 ≤ 2 ^ 64 := hn
   rw [NativeRustcVm.Transcript.toNat_off (by omega)]
   omega
 
@@ -115,19 +115,19 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     (hc : EWAt d.dmem (off (frontBase m) (runningOff + 8)) committed)
     (cont : ∀ d', let c := keccakFirstClaim inst seg (keccakOutputWeights ow, ov) committed
       CopyCore m a tr c committed inputs d' → ClaimAt d'.dmem (off (frontBase m) (runningOff + 8)) c →
-      reg d' .r15 = off (frontBase m) inputValueOff → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b12Offset)⟩ := by
-  let E := frontEnv m d [] (Host.addrOf (k + b13Offset)).toBitVec
+      reg d' .r12 = off (frontBase m) inputValueOff → reg d' .r15 = keccakScratch m → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b12Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b10Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b11Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
-  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.2.2.1
-  refine frontBlock hp hpre.1 h.frame b12_in_code (by decide) front_b12 hwf (frontMatchBody h.frame)
-    (fun _ _ ↦ by rw [b12_next]) (after_eq front_b12 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
-  · rw [← after_eq front_b12] at hw
+  obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.1
+  refine frontBlock hp hpre.1 h.frame b10_in_code (by decide) front_b10 hwf (frontMatchBody h.frame)
+    (fun _ _ ↦ by rw [b10_next]) (after_eq front_b10 ▸ hmid) (fun w hw ↦ ?_) fun st hb hm hpc ↦ ?_
+  · rw [← after_eq front_b10] at hw
     exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
-  rw [← after_eq front_b12] at hm
+  rw [← after_eq front_b10] at hm
   have g : CallGeometry (s := s) m st.data a inst values firstClaimStack 16 := geom hpre hb (by decide) (by decide +kernel)
   have hdi : reg st.data .rdi = off (frontBase m) runningOff :=
-    (hm.regs .rdi (.ptr 0 152) (by decide +kernel)).trans (eval_ptr0 runningOff)
+    (hm.regs .rdi (.ptr 0 176) (by decide +kernel)).trans (eval_ptr0 runningOff)
   have hsi : reg st.data .rsi = reg m .rdx :=
     (hm.regs .rsi (.load 0 48 8) (by decide +kernel)).trans (load_of_wordAt h.spill.instAddr)
   have hdx : reg st.data .rdx = reg m .rsi :=
@@ -147,11 +147,11 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     obtain ⟨hl0, hl1, hl2⟩ := hc
     rw [NativeRustcVm.Transcript.off_off] at hl1 hl2
     have limb {i j : Nat} {w : UInt64} (h : WordAt d.dmem (off (frontBase m) j) w)
-        (hi : i + 8 ≤ 3816)
-        (hw : ∀ l < 8, findWrite 0 (i + l) (after b12 bodyS).mem = some (.load 0 j 8, l)) :
+        (hi : i + 8 ≤ 3672)
+        (hw : ∀ l < 8, findWrite 0 (i + l) (after b10 bodyS).mem = some (.load 0 j 8, l)) :
         WordAt st.data.dmem (off (frontBase m) i) w := by
       have he := load_of_wordAt (env := E) (r := 0) h
-      have hW := wordAt_write hm (r := 0) (o := i) (sz := 3816) (b := frontBase m) rfl hi hw
+      have hW := wordAt_write hm (r := 0) (o := i) (sz := 3672) (b := frontBase m) rfl hi hw
       change WordAt st.data.dmem (off (frontBase m) i) (UInt64.ofBitVec (E.load 0 j 8)) at hW
       rwa [he, UInt64.ofBitVec_toBitVec] at hW
     rw [NativeRustcVm.Transcript.off_off, NativeRustcVm.Transcript.off_off]
@@ -176,7 +176,7 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
       NativeRustcVm.Tables.EWsAt.of_same hI (front_read hpre hb hi) (by rw [Array.length_toList]; rfl),
       hl, NativeRustcVm.Tables.EWsAt.of_same hseg (block_local_same hwf hm (by decide +kernel)
         (j := segmentOff) (n := 24) (by decide) (by decide +kernel)) (by rw [Array.length_toList, hl]; decide),
-      h.outLen, NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hS.sub (o := wordEqOff) (k := 24 * keccakOutputWords) (by decide +kernel))
+      h.outLen, NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hS.sub (o := wordWeightsOff) (k := 24 * keccakOutputWords) (by decide +kernel))
         (by rw [Array.length_toList, h.outLen]), hAreas, hGot⟩
   have hcomm : firstCommitted st.data = committed := by
     unfold firstCommitted
@@ -186,7 +186,7 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     unfold firstOutputValue
     rw [h9]
     exact NativeRustcVm.ewOf_of_ewAt hO
-  rw [b12_next] at hpc
+  rw [b10_next] at hpc
   refine call_then hpc (hfc inst seg ow) hP fun fin hpc' hsp hpost ↦ ?_
   unfold FirstClaimPost at hpost
   dsimp only at hpost
@@ -223,26 +223,27 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   have hwf' : E'.WF := fr_wf0 hf hpre.1 frame_le
   have hm' : Match E' firstReturnS fin.data := match_ofMachine ⟨rfl, trivial⟩
     ⟨hf.fr.rsp_eval, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b13_in_code (by decide) hp) front_b13 hwf' nofun hpc' hm'
+  refine exec_at (infix_of b11_in_code (by decide) hp) front_b11 hwf' nofun hpc' hm'
     fun fin' mfin hpc'' ↦ ?_
-  obtain ⟨hF, hmem'⟩ := front_frames.2.2.2.2.2.2.2.2.1
-  have hf' := hf.of_read hwf' mfin (after_eq front_b13 ▸ hF) front_slots_le (after_eq front_b13 ▸ hmem')
-  have hD : fin'.data.dmem = fin.data.dmem := mfin.dmem_eq hwf' (after_eq front_b13 ▸ hmem')
+  obtain ⟨hF, hmem'⟩ := front_frames.2.2.2.2.2.2.1
+  have hf' := hf.of_read hwf' mfin (after_eq front_b11 ▸ hF) front_slots_le (after_eq front_b11 ▸ hmem')
+  have hD : fin'.data.dmem = fin.data.dmem := mfin.dmem_eq hwf' (after_eq front_b11 ▸ hmem')
   have hl' := load1_of_tag (env := E') (r := 0) (o := runningOff) (Or.inr rfl) htag
-  have hTest : (SBool.cmp .eq .W8 (.load 0 152 1) (.lit 0)).eval E' = false := by
-    change (low .W8 (E'.load 0 152 1) == 0#8) = false
-    change E'.load 0 152 1 = 1#64 at hl'
+  have hTest : (SBool.cmp .eq .W8 (.load 0 176 1) (.lit 0)).eval E' = false := by
+    change (low .W8 (E'.load 0 176 1) == 0#8) = false
+    change E'.load 0 176 1 = 1#64 at hl'
     rw [hl']
     decide
-  have he : fin'.pc = Host.addrOf (k + b14Offset) := by
-    simpa only [PcOk, hTest, Bool.false_eq_true, ite_false, Nat.add_assoc, b13_next] using hpc''
-  have hr (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r15]) : reg fin'.data r = reg d r :=
+  have he : fin'.pc = Host.addrOf (k + b12Offset) := by
+    simpa only [PcOk, hTest, Bool.false_eq_true, ite_false, Nat.add_assoc, b11_next] using hpc''
+  have hr (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r12, .r15]) : reg fin'.data r = reg d r :=
     (keeps_reg mfin (by decide +kernel) hr).trans ((hsv.1 r cr).trans (keeps_reg hm (by decide +kernel) hr))
   show Eventually (step1 Host.exe) Q ⟨fin'.data, fin'.pc⟩
   rw [he]
   refine cont _ ⟨hf', hD ▸ ht', ⟨hD ▸ hspills.log, hD ▸ hspills.instAddr⟩,
     hD ▸ hcomm', hD ▸ hinput, hD ▸ hIw, h.inLen, hD ▸ hweights,
-    (hr .rbx rfl (by simp)).trans h.transcriptReg⟩ ?_ ((hr .r15 rfl (by simp)).trans h.inputReg)
+    (hr .rbx rfl (by simp)).trans h.transcriptReg⟩ ?_ ((hr .r12 rfl (by simp)).trans h.inputReg)
+      ((hr .r15 rfl (by simp)).trans h.scratchCopy)
   rw [hD]
   simpa only [NativeRustcVm.Transcript.off_off] using hclaim
 

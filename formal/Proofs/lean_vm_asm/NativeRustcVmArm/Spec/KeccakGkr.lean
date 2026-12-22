@@ -56,7 +56,7 @@ namespace NativeRustcVmArm
 open NativeRustcArm NativeVm.Model LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcVm.Transcript
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt KeccakOutAt rowsFlat claimBytes scratchBytes
-  weightsBytes weightsOff rowsOff outBytes eqOff wordEqOff)
+  weightsBytes weightsOff rowsOff outBytes eqOff wordWeightsOff)
 open NativeRustcVm (Region Disjoint InAny)
 
 @[expose] public section
@@ -87,8 +87,8 @@ def verifyLayerStack : Nat :=
       (max (max polyEvalStack eqKernelStack) (max dotStack linearTransposeStack)))) ewMulStack
 /-- The `verify_keccak` frame plus the largest of its callees' stacks. -/
 def verifyKeccakStack : Nat :=
-  3792 + max (max sampleChallengesStack readScalarStack)
-    (max (max (max firstClaimStack verifyLayerStack) keccakOpenStack) (max eqKernelStack dotStack))
+  3648 + max (max squeezeStack (max sampleChallengesStack readScalarStack))
+    (max (max (max firstClaimStack verifyLayerStack) keccakOpenStack) (max powersStack dotStack))
 /-- `keccak_phase` tail-calls `verify_keccak` without its own frame. -/
 def keccakPhaseStack : Nat := verifyKeccakStack
 
@@ -262,7 +262,7 @@ def KeccakOpenPre (a : Region) (s : TState) (inst : Array EW) (first claim : Kec
     (inputWeights : Array EW) (m : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let ip := m.regs.X1.toBitVec; let sc := openScratch m
   let fp := m.regs.X3.toBitVec; let cp := m.regs.X4.toBitVec
-  let iw := off sc (wordEqOff + 24 * keccakInputBase)
+  let iw := off sc (wordWeightsOff + 24 * keccakOutputWords)
   StackOk m keccakOpenStack ∧ RcAt m keccakOpenStack ∧ InputWindowsAt m ∧
     TStateAt m.dmem t a s ∧ inst.size = m.regs.X2.toNat ∧ 4 ≤ inst.size ∧ inst.size ≤ 30 ∧
     NativeRustcVm.EWsAt m.dmem ip inst.toList ∧

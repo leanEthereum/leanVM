@@ -51,7 +51,7 @@ private theorem scanWF (hpre : VerifyLayerPre a s c m0) {d : MachineData}
     rw [NativeRustcVm.Transcript.off_off]
     exact g.sa (by omega)
   have hs := g.hs; have hss := g.hss; have hN := g.hN; have ht := g.top; have hfb := g.fbN
-  have hok := areas_ok (pre_areas hpre) (r := ⟨sA m0, 168960⟩)
+  have hok := areas_ok (pre_areas hpre) (r := ⟨sA m0, 167400⟩)
     (.inl (by simp [NativeRustcVm.KeccakGkr.scratchBytes]))
   refine wf1 (pre_stack hpre) hb (fun j hj ↦ ?_) (by
     change (off (oldWeights m0) (24 * i)).toNat + 24 ≤ 2 ^ 64
@@ -61,7 +61,7 @@ private theorem scanWF (hpre : VerifyLayerPre a s c m0) {d : MachineData}
     rw [NativeRustcVm.Transcript.off_off]
     change (d.dmem.get? (off (off (sA m0) w) (24 * i + j))).isSome = true
     rw [NativeRustcVm.Transcript.off_off]
-    exact hb.fr.kept _ (hok.1 _ (by change w + (24 * i + j) < 168960; omega))
+    exact hb.fr.kept _ (hok.1 _ (by change w + (24 * i + j) < 167400; omega))
   · change NativeRustcVm.Apart (stackBelow m0 frameBytes) 3928 (off (oldWeights m0) (24 * i)) 24
     unfold NativeRustcVm.Apart
     rw [hfb, hbase]

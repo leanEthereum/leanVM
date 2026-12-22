@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Spec.KeccakGkr
 public import NativeRustcVmX64.Layout.BuildFrame
 
-/-! The 3768-byte body frame, plus the 32-byte outgoing argument area and the call
+/-! The 3624-byte body frame, plus the 32-byte outgoing argument area and the call
 return slot at its base. All local offsets are relative to that base. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
@@ -12,17 +12,17 @@ open NativeRustcX64 NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFra
 open NativeVm.Model NativeRustcVm.KeccakGkr
 open NativeRustcVm.Transcript (TStateAt)
 open NativeRustcVm (Region WordAt EWAt EWsAt)
-open LeanVM.Protocol.Verifier (keccakInputBase keccakInputWords)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords)
 
 @[expose] public section
 
-abbrev frameSize : Nat := 3808
+abbrev frameSize : Nat := 3664
 abbrev bodyOff : Nat := 40
 abbrev callOff : Nat := 32
 
 /-- The nonvolatile registers saved by the prologue. -/
 def frontSlots : Slots :=
-  [(3800, .rbp), (3792, .r15), (3784, .r14), (3776, .r13), (3768, .r12), (3760, .rbx)]
+  [(3656, .rbp), (3648, .r15), (3640, .r14), (3632, .r13), (3624, .r12), (3616, .rbx)]
 
 abbrev frontBase (m : MachineData) := stackBelow m frameSize
 abbrev frontWrites (m : MachineData) :=
@@ -31,17 +31,17 @@ abbrev frontWrites (m : MachineData) :=
 abbrev FrontBody (m : MachineData) (o : Nat) (d : MachineData) :=
   Bd m frameSize verifyKeccakStack frontSlots (NativeRustcVm.InAny (frontWrites m)) o d
 
-abbrev runningOff : Nat := 152
-abbrev firstOff : Nat := 1472
-abbrev stageOff : Nat := 2616
+abbrev runningOff : Nat := 176
+abbrev firstOff : Nat := 1328
+abbrev stageOff : Nat := 2472
 abbrev logOff : Nat := 40
 abbrev instOff : Nat := 48
 abbrev segmentOff : Nat := 56
 abbrev committedOff : Nat := 80
 abbrev outputValueOff : Nat := 104
-abbrev inputValueOff : Nat := 128
-abbrev wordPointOff : Nat := 1304
-abbrev inputWeightsOff : Nat := wordEqOff + 24 * keccakInputBase
+abbrev inputValueOff : Nat := 152
+abbrev challengeOff : Nat := 128
+abbrev inputWeightsOff : Nat := wordWeightsOff + 24 * keccakOutputWords
 
 /-- The values the layer calls do not change. -/
 structure LayerFixed (m : MachineData) (first : KeccakClaimW) (committed : EW)
@@ -66,9 +66,9 @@ structure LayerCarry [Labels] (m : MachineData) (a : Region) (tr : TState) (firs
   fixed : LayerFixed m first committed inputs d.dmem
   pointLen : claim.point.size = first.point.size
   transcriptReg : reg d .rbx = reg m .rdi
-  inputReg : reg d .r13 = off (frontBase m) inputValueOff
-  scratchReg : reg d .r14 = keccakScratch m
-  runningReg : reg d .r15 = off (frontBase m) runningOff
+  inputReg : reg d .rbp = off (frontBase m) inputValueOff
+  scratchReg : reg d .r15 = keccakScratch m
+  runningReg : reg d .r12 = off (frontBase m) runningOff
 
 /-- The model from the first claim onward. -/
 def afterFirst (logSteps : Nat) (inst : Array EW) (first : KeccakClaimW) (committed : EW)

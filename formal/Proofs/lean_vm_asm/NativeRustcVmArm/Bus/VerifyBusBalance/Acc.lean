@@ -15,7 +15,7 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 @[expose] public section
 
 abbrev scratch (m0 : MachineData) : BitVec 64 := off m0.regs.X2.toBitVec busScratchOff
-abbrev Body (m0 m : MachineData) := Fr m0 7168 verifyBusBalanceStack slots keep (outs m0) m
+abbrev Body (m0 m : MachineData) := Fr m0 7072 verifyBusBalanceStack slots keep (outs m0) m
 
 def accWrites (m0 : MachineData) (o : Nat) : List (BitVec 64 × Nat) :=
   [(loc m0 o, 32), (m0.regs.X2.toBitVec, formsBytes), (scratch m0, formBufBytes)]
@@ -65,7 +65,7 @@ theorem apart_scratch (h : VerifyBusBalancePre a s0 L m0) {p : BitVec 64} {n : N
 
 /-- The caller's bus is disjoint from any local in this frame. -/
 theorem bus_apart (h : VerifyBusBalancePre a s0 L m0) {n o n' : Nat} (hn : n ≤ busBytes)
-    (hon : o + n' ≤ 7168) : Apart m0.regs.X2.toBitVec n (loc m0 o) n' := by
+    (hon : o + n' ≤ 7072) : Apart m0.regs.X2.toBitVec n (loc m0 o) n' := by
   have hS := pre_stack h
   have hap := (pre_bus h).2.2.2.2.1
   have e := Sumcheck.toNat_stackBelow hS.2.1
@@ -88,19 +88,19 @@ theorem acc_input (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {o n : N
   · exact apart_scratch h hbus
 
 theorem acc_local (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {o p n : Nat} (ho : o + 32 ≤ 7168) (hn : p + n ≤ 7168) (hd : p + n ≤ o ∨ o + 32 ≤ p) :
+    {o p n : Nat} (ho : o + 32 ≤ 7072) (hn : p + n ≤ 7072) (hd : p + n ≤ o ∨ o + 32 ≤ p) :
     AccInput m0 m o (loc m0 p) n :=
   acc_input h (loc_inOk h hf le_acc hn) (loc_apart' (pre_stack h) hn ho hd)
     (bus_apart h le_rfl hn).symm
 
 theorem acc_ro (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {o : Nat} (ho : o + 32 ≤ 7168) (it : NativeRustcVm.Data.Item) :
+    {o : Nat} (ho : o + 32 ≤ 7072) (it : NativeRustcVm.Data.Item) :
     AccInput m0 m o (rodataAddr it) it.bytes.length :=
   acc_input h (ro_ok h hf le_acc it).2.1 (loc_rodataApart h ho it).symm (ro_ok h hf le_acc it).2.2.symm
 
 /-- Byte ranges of the bus are valid for any of the side callees. -/
 theorem bus_local (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {N o n : Nat} (hle : 7168 + N ≤ verifyBusBalanceStack) (hn : o + n ≤ busBytes) :
+    {N o n : Nat} (hle : 7072 + N ≤ verifyBusBalanceStack) (hn : o + n ≤ busBytes) :
     InOk m (off m0.regs.X2.toBitVec o) n N := by
   have hb := pre_bus h
   have hnw : NativeRustcVm.NoWrap m0.regs.X2.toBitVec busBytes := hb.2.1
@@ -129,7 +129,7 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side o ol : Nat} {it : NativeRustcVm.Data.Item} (A : AccReady m0 st.data side o ol it)
     (hside : side < 3) (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    (ho : o + 32 ≤ 7072) (hol : ol + busLayoutBytes ≤ o) (hlo : 64 ≤ o)
+    (ho : o + 32 ≤ 6976) (hol : ol + busLayoutBytes ≤ o) (hlo : 64 ≤ o)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
     {F : Array (Array FormW)} (hF : FormsAt st.data.dmem m0.regs.X2.toBitVec F)

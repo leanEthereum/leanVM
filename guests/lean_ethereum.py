@@ -231,13 +231,6 @@ KECCAK_IWIN_END = KECCAK_IWIN_END_PLACEHOLDER
 KECCAK_IWIN_SCALE = KECCAK_IWIN_SCALE_PLACEHOLDER
 KECCAK_IWIN_WORD = KECCAK_IWIN_WORD_PLACEHOLDER
 KECCAK_IWIN_SLOT = KECCAK_IWIN_SLOT_PLACEHOLDER
-# The word challenge batching the table's claims (keccak_claims): its variables, and where the input words' weights
-# start, the output words' at 0.
-KECCAK_WORD_BITS = KECCAK_WORD_BITS_PLACEHOLDER
-KECCAK_INPUT_BASE = KECCAK_INPUT_BASE_PLACEHOLDER
-WORD_LOW_BITS = KECCAK_WORD_BITS - 2  # the word index's challenges in its eq table, the top two weighing quarters
-WORD_QUARTER = 2 ** WORD_LOW_BITS
-WORD_LOW_OFF = 2 ** WORD_LOW_BITS - 2
 KECCAK_LOCAL_BITS = KECCAK_Z_BITS + KECCAK_LANE_BITS
 LANE_OFF = 2 ** KECCAK_LANE_BITS - 2  # where a frame eqtree's last level starts
 KECCAK_IOTA_BITS = 7   # iota flips slices 2^i - 1 of lane 0 only
@@ -2443,13 +2436,14 @@ def padding_weight(rows, zeta, tau: Const):
     return (1 + top) * pad, lead, rest
 
 
-def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idxc_tab, gkr_leaves, bc_point, stream):
+def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idxc_tab, gkr_leaves, stream):
     # Settle the bus against the six tables, in four steps: certify each side's
     # leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE
     # table sumcheck they all reduce to, and bind the public input. Pooled claims land
-    # in claim_pool, the reduced point in `chi` and the bytecode sumcheck's in
-    # `bc_point`; the batch's round count g^n, the bytecode value there (the deferred
-    # claim) and the PI point come back.
+    # in claim_pool, the reduced point in `chi`; the batch's round count g^n, the
+    # bytecode value at (zeta, a), a the fingerprint's slot point (verify_sub's
+    # bc_point; fp_w is its eq table), the deferred claim, and the PI point come
+    # back.
     #
     # Bus-leaf packing offsets, for the selector certification. Each side's blocks
     # tile its leaf cube, block b at offset_b, and offsets accumulate as
@@ -2509,9 +2503,9 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
     # committed-coordinate values ride the stream (observed, pooled); Index
     # coordinates use the factored index MLE; and the program's whole share of a
     # bytecode leaf, its slots being aligned with the tuple, is ONE sum over the
-    # slots of the stacked polynomial at ζ_lo, which rides the stream after the
-    # framework values and a sumcheck reduces to one evaluation, the deferred claim
-    # (doc sec:e2e-bc).
+    # slots of the stacked polynomial at ζ_lo, weighed by fp_w[x] = eq(a, x): the
+    # stacked polynomial at (ζ_lo, a), which rides the stream after the
+    # framework values, the deferred claim (doc sec:e2e-bc).
     #
     # Pull's blocks mirror push's (same kappas, same offsets, generator-asserted
     # pairing) and share zeta, so each pull block REUSES its push twin's eq_hi and
@@ -2646,7 +2640,7 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
                                 block_index_mle[GEN ** b] = coord_val
                     if COORD_TYPE[ci] == COORD_KIND_PUBLIC:
                         # The public slots carry no value of their own here: their
-                        # weighted sum IS bc_share, added once per block below
+                        # weighted sum IS bc_value, added once per block below
                         # (push and pull share zeta, so both get the same one).
                         coord_vals[ci] = 0
                         block_has_public = 1
@@ -2656,42 +2650,13 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
         public_eqs[s] = public_eq
 
     # ---- the bytecode's share (verifier::bus) ----
-    # S = sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, after the
-    # framework values, then a sumcheck over x, low bit first, of degree two: each
-    # round sends c0 and c2, and the first round's two join S in the rate.
-    bc_msg = StackBuf(3)  # S, then the first round's c0 and c2
-    for j in unroll(0, 3):
-        if const((N_FRESH + j) % 4 == 0):
-            sp = fs_perm(sp, rate, 4)
-            rate = StackBuf(8)
-        bc_word, cursor = fs_next(rate, (N_FRESH + j) % 4, cursor)
-        bc_msg[j] = bc_word
-    bc_share = bc_msg[0]
-    sp, bc_r = squeeze(sp, rate, (N_FRESH + 2) % 4 + 1)
-    bc_point[GEN ** 0] = bc_r
-    bc_claim = bc_msg[1] + bc_r * (bc_share + (1 + bc_r) * bc_msg[2])
-    bfs0 = fs_ptr(sp)
-    for x in unroll(1, N_TUPLE_BITS):
-        bfs0, cursor, bc_claim, bc_r = plain_round(bfs0, cursor, bc_claim)
-        bc_point[GEN ** x] = bc_r
-    # It ends on fp_w's multilinear at bc_point times P(ζ_lo, bc_point), the value read
-    # next, which the deferred claim pins. fp_w folds a round at a time: round j's
-    # 2^(3 - j) values from offset N_TUPLE_SLOTS - 2^(4 - j).
-    sp = bfs0
-    rate = StackBuf(8)
-    bc_value, cursor = fs_next(rate, 0, cursor)
-    w_fold = StackBuf(N_TUPLE_SLOTS - 1)
-    r0 = bc_point[GEN ** 0]
-    for i in unroll(0, N_TUPLE_SLOTS // 2):
-        w_lo = fp_w[GEN ** (2 * i)]
-        w_fold[i] = w_lo + r0 * (w_lo + fp_w[GEN ** (2 * i + 1)])
-    for j in unroll(1, N_TUPLE_BITS):
-        rj = bc_point[GEN ** j]
-        for i in unroll(0, 2 ** (N_TUPLE_BITS - 1 - j)):
-            w_lo = w_fold[N_TUPLE_SLOTS - 2 ** (N_TUPLE_BITS + 1 - j) + 2 * i]
-            w_hi = w_fold[N_TUPLE_SLOTS - 2 ** (N_TUPLE_BITS + 1 - j) + 2 * i + 1]
-            w_fold[N_TUPLE_SLOTS - 2 ** (N_TUPLE_BITS - j) + i] = w_lo + rj * (w_lo + w_hi)
-    assert bc_claim == w_fold[N_TUPLE_SLOTS - 2] * bc_value
+    # sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, fp_w[x] being
+    # eq(a, x), is P(ζ_lo, a): one value after the framework values,
+    # which the deferred claim pins.
+    if const(N_FRESH % 4 == 0):
+        sp = fs_perm(sp, rate, 4)
+        rate = StackBuf(8)
+    bc_value, cursor = fs_next(rate, N_FRESH % 4, cursor)
 
     # ---- the sides' framework decomposition ----
     # Per side, what its tables' blocks owe: its GKR leaf value less the framework
@@ -2718,7 +2683,7 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
                 else:
                     acc += block_eq_hi[b] * (beta + inner_sum)
         if const(s != COUNT_SIDE):
-            acc += public_eqs[s] * bc_share
+            acc += public_eqs[s] * bc_value
         # The table sumcheck sums a table block's form phi over every row, padding
         # rows included, whose leaves are 1 instead: the difference, (1 - phi(p_j))
         # times the table's pad_weight, is public and joins the padding mass.
@@ -2770,8 +2735,8 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
     # zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap
     # there is prover-chosen.
     assert log(g_bus_mu / g_zc_n) < COUNT_BITS
-    # xi, the bytecode value waiting.
-    sp, zc_xi = squeeze(sp, rate, 1)
+    # xi, the last N_FRESH % 4 framework values and the bytecode value waiting in the rate.
+    sp, zc_xi = squeeze(sp, rate, N_FRESH % 4 + 1)
     zc_xi_pows = StackBuf(N_GKR_TREES)
     zc_xi_pows[0] = 1
     for k in unroll(1, N_GKR_TREES):
@@ -3289,50 +3254,24 @@ def keccak_plain_rounds(sp, cursor, value, point, n: Const):
 
 def keccak_claims(sp, words, weights):
     # The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched
-    # by the eq table e of KECCAK_WORD_BITS fresh challenges into a claim on the output words, weighed by e from 0, and
-    # one on the input words, weighed by e from KECCAK_INPUT_BASE: what the Keccak reduction takes. `words` are the
-    # table's column evaluations from its output words on, the output words then the input words. Writes the output
-    # words' weights into `weights`, then the input words' from KECCAK_OUT_WORDS on, and returns the sponge and what the
-    # input words and the output words sum to under them.
+    # by the powers of one fresh challenge r_word into a claim on the output words, word w weighing r_word^w, and one on
+    # the input words, word v weighing r_word^(KECCAK_OUT_WORDS + v): what the Keccak reduction takes. `words` are the
+    # table's column evaluations from its output words on, the output words then the input words. Writes each word's
+    # weight into `weights`, in the same order, and returns the sponge and what the input words and the output words
+    # sum to under them.
     no_rate = StackBuf(8)
-    r_w = HeapBuf(KECCAK_WORD_BITS)
-    for i in unroll(0, KECCAK_WORD_BITS):
-        sp, r = squeeze(sp, no_rate, 0)
-        r_w[GEN ** i] = r
-    # The weight of word index i is e_i = eq(r_w, i): the eq table of the low WORD_LOW_BITS challenges, times the top
-    # two's quarter weight, which multiplies a quarter's sum once.
-    lows = StackBuf(2 ** (WORD_LOW_BITS + 1) - 2)
-    eqtree_frame(r_w, lows, WORD_LOW_BITS, 2 ** WORD_LOW_BITS)
-    r_a = r_w[GEN ** WORD_LOW_BITS]
-    r_b = r_w[GEN ** (WORD_LOW_BITS + 1)]
-    quarters = StackBuf(4)
-    quarters[0] = (1 + r_a) * (1 + r_b)
-    quarters[1] = r_a * (1 + r_b)
-    quarters[2] = (1 + r_a) * r_b
-    quarters[3] = r_a * r_b
+    sp, r_word = squeeze(sp, no_rate, 0)
     out_value = 0
     in_value = 0
-    for q in unroll(0, 4):
-        part = 0
-        used = 0
-        for w in unroll(0, KECCAK_OUT_WORDS):
-            if const(w // WORD_QUARTER == q):
-                used = 1
-                low = lows[WORD_LOW_OFF + w % WORD_QUARTER]
-                weights[GEN ** w] = quarters[q] * low
-                part += low * words[GEN ** w]
-        if const(used == 1):
-            out_value += quarters[q] * part
-        part = 0
-        used = 0
-        for v in unroll(0, KECCAK_IN_WORDS):
-            if const((KECCAK_INPUT_BASE + v) // WORD_QUARTER == q):
-                used = 1
-                low = lows[WORD_LOW_OFF + (KECCAK_INPUT_BASE + v) % WORD_QUARTER]
-                weights[GEN ** (KECCAK_OUT_WORDS + v)] = quarters[q] * low
-                part += low * words[GEN ** (KECCAK_OUT_WORDS + v)]
-        if const(used == 1):
-            in_value += quarters[q] * part
+    power = 1
+    for w in unroll(0, KECCAK_OUT_WORDS + KECCAK_IN_WORDS):
+        weights[GEN ** w] = power
+        if const(w // KECCAK_OUT_WORDS == 0):
+            out_value += power * words[GEN ** w]
+        else:
+            in_value += power * words[GEN ** w]
+        if const(w + 1 != KECCAK_OUT_WORDS + KECCAK_IN_WORDS):
+            power *= r_word
     return fs_ptr(sp), in_value, out_value
 
 
@@ -3340,8 +3279,8 @@ def verify_keccak(sp, cursor, tau_g, rho, weights, in_value, out_value, z_vals, 
     # KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down
     # to the committed states, every segment at once, then one opening of them. The last segment's output is the
     # permutation's: the table's claim on it at its point rho[..tau] (`keccak_claims`) weighs its words by `weights`'
-    # first KECCAK_OUT_WORDS, e, and sums to out_value, and the prover sends the committed outputs' part. Its claim on
-    # the input words, weighed by e from KECCAK_OUT_WORDS on and summing to in_value at rho, is opened with them. The
+    # first KECCAK_OUT_WORDS and sums to out_value, and the prover sends the committed outputs' part. Its claim on
+    # the input words, weighed by the rest of `weights` and summing to in_value at rho, is opened with them. The
     # opening leaves 64 slices of q_keccak, `slices`, at the point written to `z_vals`: the step, tau coordinates,
     # then the slot.
     # tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
@@ -3890,22 +3829,27 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     ood_z = HeapBuf(MAX_STACK_LOG)
     fs_out = fs_ptr(sp)
     fs0 = match(log(size_sel), range(0, LIG_N_LOG_SIZES), lambda s: squeeze_point_from(fs_out, z_first, ood_z, LIG_MIN_LOG_SIZE + s))
-    # The value's permutation draws the first fingerprint weight.
+    # The value's permutation draws the first fingerprint challenge.
     rate = StackBuf(8)
     ood_value, cursor = fs_next(rate, 0, cursor)
-    sp, w0 = squeeze(fs0, rate, 1)
+    sp, a0 = squeeze(fs0, rate, 1)
 
     # ---- bus challenges ----
-    # A tuple is fingerprinted linearly: slot x weighs its own challenge fp_w[x] (doc
-    # sec:gp). The bus GKR's root-most layer is never its last, the push depth being at
-    # least BUS_MIN_MU, its least over executions of this bytecode.
+    # A tuple is fingerprinted linearly: slot x weighs fp_w[x] = eq(bc_point, x), of
+    # N_TUPLE_BITS challenges (doc sec:gp), so the program's share of a bytecode leaf
+    # is the stacked bytecode at (ζ_lo, bc_point). The bus GKR's root-most layer is
+    # never its last, the push depth being at least BUS_MIN_MU, its least over
+    # executions of this bytecode.
     assert log(g_bus_mu * INV_GEN ** BUS_MIN_MU) < SIZE_BITS
     no_rate = StackBuf(8)
-    fp_w = HeapBuf(N_TUPLE_SLOTS)
-    fp_w[GEN ** 0] = w0
-    for x in unroll(1, N_TUPLE_SLOTS):
-        sp, wx = squeeze(sp, no_rate, 0)
-        fp_w[GEN ** x] = wx
+    bc_point = HeapBuf(N_TUPLE_BITS)
+    bc_point[GEN ** 0] = a0
+    for x in unroll(1, N_TUPLE_BITS):
+        sp, ax = squeeze(sp, no_rate, 0)
+        bc_point[GEN ** x] = ax
+    fp_tree = HeapBuf(2 * N_TUPLE_SLOTS - 2)
+    eqtree(bc_point, fp_tree, N_TUPLE_BITS)
+    fp_w = fp_tree * GEN ** (N_TUPLE_SLOTS - 2)
     sp, beta = squeeze(sp, no_rate, 0)
 
     # ---- ONE GKR grand product: every tree batched ----
@@ -3916,8 +3860,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     idx_tab = HeapBuf(SIZE_BITS)  # INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
     for t in unroll(0, SIZE_BITS):
         idx_tab[GEN ** t] = INDEX_MLE_FACTORS[t]
-    bc_point = HeapBuf(N_TUPLE_BITS)
-    fs0, cursor, g_zc_n, bc_value, rm, col_eval_words = verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idx_tab, gkr_leaves, bc_point, stream)
+    fs0, cursor, g_zc_n, bc_value, rm, col_eval_words = verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idx_tab, gkr_leaves, stream)
 
     # ---- KECCAK validity, by GKR over the rounds ----
     tau_keccak_g = dims_g[GEN ** (TABLE_KECCAK + 1)]  # the KECCAK table's certified tau

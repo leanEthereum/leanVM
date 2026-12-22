@@ -31,10 +31,10 @@ abbrev PushOnly (m d d' : MachineData) :=
 theorem push_local (hS : StackOk m verifyKeccakStack) (hs : PushOnly m d d')
     {j n : Nat} (hj : bodyOff ≤ j) (hn : j + n ≤ frameSize + 8) :
     Same d.dmem d'.dmem (off (frontBase m) j) n := by
-  have hw : (frontBase m).toNat + 3816 ≤ 2 ^ 64 := frontNoWrap hS
+  have hw : (frontBase m).toNat + 3672 ≤ 2 ^ 64 := frontNoWrap hS
   refine Same.of_sameOutside hs fun i hi hq ↦ ?_
   have ho : callOff + 8 ≤ 2 ^ 64 := by decide
-  have hi' : j + i < 2 ^ 64 := by change j + n ≤ 3816 at hn; omega
+  have hi' : j + i < 2 ^ 64 := by change j + n ≤ 3672 at hn; omega
   rw [NativeRustcVm.Transcript.off_add, NativeRustcVm.Transcript.inRange_off_iff hi' ho] at hq
   change 40 ≤ j at hj
   change 32 ≤ j + i ∧ j + i < 32 + 8 at hq
@@ -52,7 +52,7 @@ theorem push_external (hS : StackOk m verifyKeccakStack) (hs : PushOnly m d d')
     unfold NativeRustcVm.NoWrap at *
     omega
   refine Same.of_sameOutside hs fun i hi hq ↦ ?_
-  exact ap.not_inRange_add nr hn hi (off_in hn (o := callOff) (n := 8) (by change 32 + 8 ≤ 3816; decide) hq)
+  exact ap.not_inRange_add nr hn hi (off_in hn (o := callOff) (n := 8) (by change 32 + 8 ≤ 3672; decide) hq)
 
 /-- Refinement of a cubic claim across a byte-preserving range. -/
 theorem claim_of_same {p : BitVec 64} {c : KeccakClaimW}
@@ -227,7 +227,7 @@ theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
   cases hr : (verifyKeccakLayer (reg m .rsi).toNat j claim).run tr with
   | none =>
     simp only [hr, Option.isSome_none, Bool.not_false, ↓reduceIte] at hpc''
-    have he := label_of_infix hp b43_in_code rfl
+    have he := label_of_infix hp b42_in_code rfl
     obtain ⟨d'', pc''⟩ := st''
     simp only at hpc'' hb''
     subst pc''
@@ -239,12 +239,12 @@ theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     have ⟨hts, hcl, hwt⟩ := hRes c' tr' hr
     have hf' := g.fixedAfter hWrites (fixed_push hpre hso h.fixed)
     have hreg (r : Reg64) (hr : calleeSaved r = true)
-        (h₁ : r ∈ [.rbx, .r13, .r14]) (h₂ : r ∈ [.rbx, .r13, .r14, .r15]) :
+        (h₁ : r ∈ [.rbx, .rbp, .r15]) (h₂ : r ∈ [.rbx, .rbp, .r15, .r12]) :
         reg st''.data r = reg d r :=
       (keeps_reg hm'' cert.preserved.2 h₂).trans ((hSaved.1 r hr).trans (keeps_reg hm cert.preserved.1 h₁))
-    have hr15 : reg st''.data .r15 = off (frontBase m) runningOff :=
-      (keeps_reg hm'' cert.preserved.2 (r := .r15) (by simp)).trans
-      ((hSaved.1 .r15 rfl).trans ((hm.regs _ _ cert.callR15).trans (eval_ptr0 runningOff)))
+    have hr15 : reg st''.data .r12 = off (frontBase m) runningOff :=
+      (keeps_reg hm'' cert.preserved.2 (r := .r12) (by simp)).trans
+      ((hSaved.1 .r12 rfl).trans ((hm.regs _ _ cert.callR12).trans (eval_ptr0 runningOff)))
     have hz := (NativeRustcVm.KeccakGkr.keccakLayer_point_size hr).trans h.pointLen
     rw [Nat.add_assoc, cert.testNext] at hpc''
     obtain ⟨d'', pc''⟩ := st''
@@ -253,8 +253,8 @@ theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     exact cont tr' c' d'' ⟨hb'', by rw [hd'']; exact hts, by rw [hd'']; exact hcl,
       by rw [hd'']; exact hwt, by rw [hd'']; exact hf', hz,
       (hreg .rbx rfl (by simp) (by simp)).trans h.transcriptReg,
-      (hreg .r13 rfl (by simp) (by simp)).trans h.inputReg,
-      (hreg .r14 rfl (by simp) (by simp)).trans h.scratchReg, hr15⟩
+      (hreg .rbp rfl (by simp) (by simp)).trans h.inputReg,
+      (hreg .r15 rfl (by simp) (by simp)).trans h.scratchReg, hr15⟩
       (hmod.trans (afterLayers_some hj hr))
 
 end

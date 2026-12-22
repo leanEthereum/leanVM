@@ -267,8 +267,6 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
         ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),
         ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
-        ("KECCAK_WORD_BITS", &verifier::KECCAK_WORD_BITS),
-        ("KECCAK_INPUT_BASE", &verifier::KECCAK_INPUT_BASE),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),

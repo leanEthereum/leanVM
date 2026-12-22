@@ -19,7 +19,7 @@ import LeanVM.Guest.B1.Common.Run
 `deferredFlat c bytecode pi` is `deferringVerifierProgram c bytecode pi` (`deferred_eq`) with its
 phases grouped as `verify_sub` runs them: the announced sizes (`readAnnouncedSizes`), the stack's
 commitment and its out-of-domain sample (`readOod`: the point, the value), the bus's depth check,
-slot weights and `β`, the bus's GKR (`gkrPhase`,
+slot point and `β`, the bus's GKR (`gkrPhase`,
 `verify_bus_gkr`), the bus's rest, the table sumcheck and the public input (`tablesSeg`,
 `verify_tables`), the `KECCAK` table's claims and the Keccak reduction (`keccakPhaseClaims`,
 `keccak_claims` and `verify_keccak`), the ring switch (its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
@@ -43,13 +43,13 @@ abbrev busDepth (layout : Layout) : ℕ :=
 /-- The bytecode evaluation that checks nothing. -/
 def noCheck : List K → List E → E → VerifierProgram Unit := fun _ _ _ ↦ VerifierProgram.ret ()
 
-/-- `verifyBusBalance` as the weights and `β`, `gkrPhase` and `busRest` without a check. -/
+/-- `verifyBusBalance` as the slot point and `β`, `gkrPhase` and `busRest` without a check. -/
 theorem verifyBusBalance_split (layout : Layout) :
     verifyBusBalance layout =
-      (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun weights ↦
+      (VerifierProgram.sampleChallenges busBits).bind fun slotPoint ↦
       VerifierProgram.sampleChallenge.bind fun beta ↦
       (Tables.gkrPhase (busDepth layout)).bind fun r ↦
-        Tables.busRest noCheck layout weights beta r.2.1 r.2.2 := by
+        Tables.busRest noCheck layout slotPoint beta r.2.1 r.2.2 := by
   simp only [verifyBusBalance, Tables.gkrPhase, Tables.busRest, noCheck, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
@@ -59,10 +59,10 @@ def stackClaims (layout : Layout) (claims : List ColumnClaim) (target : E)
     (weight : List E → E) (ood : StackClaim) : List StackClaim :=
   ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout) ++ [ood]
 
-/-- The bus's slot weights and `β`. -/
+/-- The bus's slot point and `β`. -/
 def busChallenges : VerifierProgram (List E × E) :=
-  (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun weights ↦
-  VerifierProgram.sampleChallenge.bind fun beta ↦ VerifierProgram.ret (weights, beta)
+  (VerifierProgram.sampleChallenges busBits).bind fun slotPoint ↦
+  VerifierProgram.sampleChallenge.bind fun beta ↦ VerifierProgram.ret (slotPoint, beta)
 
 /-- **The deferring verifier's program, regrouped.** -/
 def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : VerifierProgram Bool :=
@@ -89,9 +89,9 @@ theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
 
 /-- `tablesSeg ev`: the check-free `busRest`, `ev` at the claim it returns, then the rest. -/
 theorem tablesSeg_check (ev : List K → List E → E → VerifierProgram Unit) (L : Layout)
-    (pi : Digest256) (weights : List E) (beta : E) (point tv : List E) :
-    Tables.tablesSeg ev L pi weights beta point tv =
-      (Tables.busRest noCheck L weights beta point tv).bind fun bus ↦
+    (pi : Digest256) (slotPoint : List E) (beta : E) (point tv : List E) :
+    Tables.tablesSeg ev L pi slotPoint beta point tv =
+      (Tables.busRest noCheck L slotPoint beta point tv).bind fun bus ↦
         (ev L.bytecode bus.bytecodePoint bus.bytecodeValue).bind fun _ ↦
         (tablePhaseClaims L bus).bind fun claims ↦ (publicInputPhase L pi).bind fun pc ↦
           VerifierProgram.ret (bus, claims ++ pc) := by
@@ -100,10 +100,10 @@ theorem tablesSeg_check (ev : List K → List E → E → VerifierProgram Unit) 
 
 /-- **A run of `tablesSeg` with the claimed check** is the check-free run, its bus at the claim. -/
 theorem runId_tablesSeg_claimed {c : BytecodeClaim} {L : Layout} {pi : Digest256}
-    {weights : List E} {beta : E} {point tv : List E} {st : TypedState}
+    {slotPoint : List E} {beta : E} {point tv : List E} {st : TypedState}
     {r : (BusResult × List ColumnClaim) × TypedState} :
-    runId (Tables.tablesSeg (claimedBytecodeValue c) L pi weights beta point tv) st = some r ↔
-      runId (Tables.tablesSeg noCheck L pi weights beta point tv) st = some r ∧
+    runId (Tables.tablesSeg (claimedBytecodeValue c) L pi slotPoint beta point tv) st = some r ↔
+      runId (Tables.tablesSeg noCheck L pi slotPoint beta point tv) st = some r ∧
         r.1.1.bytecodePoint = c.bytecodePoint ∧ r.1.1.bytecodeValue = c.bytecodeValue := by
   -- the rest returns the bus it is given
   have htail : ∀ (bus : BusResult) st1 r, runId ((tablePhaseClaims L bus).bind fun claims ↦
@@ -117,7 +117,7 @@ theorem runId_tablesSeg_claimed {c : BytecodeClaim} {L : Layout} {pi : Digest256
     rw [e] at h
     rw [← Option.some.inj h]
   rw [tablesSeg_check, tablesSeg_check, run_bind, run_bind]
-  cases runId (Tables.busRest noCheck L weights beta point tv) st with
+  cases runId (Tables.busRest noCheck L slotPoint beta point tv) st with
   | none => simp
   | some p =>
     obtain ⟨bus, st1⟩ := p
@@ -133,19 +133,19 @@ theorem runId_tablesSeg_claimed {c : BytecodeClaim} {L : Layout} {pi : Digest256
 
 /-- A carried run of `tablesSeg` with the claimed check is a check-free one. -/
 theorem RunsTo.tablesSeg_noCheck {c : BytecodeClaim} {L : Layout} {pi : Digest256}
-    {weights : List E} {beta : E} {point tv : List E} {s s' : Fs} {xs : List E}
+    {slotPoint : List E} {beta : E} {point tv : List E} {s s' : Fs} {xs : List E}
     {bc : BusResult × List ColumnClaim}
-    (h : RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi weights beta point tv) s xs bc s') :
-    RunsTo (Tables.tablesSeg noCheck L pi weights beta point tv) s xs bc s' := by
+    (h : RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi slotPoint beta point tv) s xs bc s') :
+    RunsTo (Tables.tablesSeg noCheck L pi slotPoint beta point tv) s xs bc s' := by
   intro sp hs rest os roots
   obtain ⟨sp', hs', e⟩ := h sp hs rest os roots
   exact ⟨sp', hs', (runId_tablesSeg_claimed.1 e).1⟩
 
 /-- A carried run of `tablesSeg` with the claimed check, from a sponge, returns the claim. -/
 theorem RunsTo.tablesSeg_claim {c : BytecodeClaim} {L : Layout} {pi : Digest256}
-    {weights : List E} {beta : E} {point tv : List E} {s s' : Fs} {xs : List E}
+    {slotPoint : List E} {beta : E} {point tv : List E} {s s' : Fs} {xs : List E}
     {bc : BusResult × List ColumnClaim}
-    (h : RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi weights beta point tv) s xs bc s')
+    (h : RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi slotPoint beta point tv) s xs bc s')
     {sp : Sponge} (hs : s.Carries sp) :
     bc.1.bytecodePoint = c.bytecodePoint ∧ bc.1.bytecodeValue = c.bytecodeValue := by
   obtain ⟨_, -, e⟩ := h sp hs [] [] []
@@ -153,11 +153,11 @@ theorem RunsTo.tablesSeg_claim {c : BytecodeClaim} {L : Layout} {pi : Digest256}
 
 /-- A check-free carried run of `tablesSeg` returning the claim runs with the claimed check. -/
 theorem RunsTo.tablesSeg_claimed {c : BytecodeClaim} {L : Layout} {pi : Digest256}
-    {weights : List E} {beta : E} {point tv : List E} {s s' : Fs} {xs : List E}
+    {slotPoint : List E} {beta : E} {point tv : List E} {s s' : Fs} {xs : List E}
     {bc : BusResult × List ColumnClaim}
-    (h : RunsTo (Tables.tablesSeg noCheck L pi weights beta point tv) s xs bc s')
+    (h : RunsTo (Tables.tablesSeg noCheck L pi slotPoint beta point tv) s xs bc s')
     (hc : bc.1.bytecodePoint = c.bytecodePoint ∧ bc.1.bytecodeValue = c.bytecodeValue) :
-    RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi weights beta point tv) s xs bc s' := by
+    RunsTo (Tables.tablesSeg (claimedBytecodeValue c) L pi slotPoint beta point tv) s xs bc s' := by
   intro sp hs rest os roots
   obtain ⟨sp', hs', e⟩ := h sp hs rest os roots
   exact ⟨sp', hs', runId_tablesSeg_claimed.2 ⟨e, hc⟩⟩

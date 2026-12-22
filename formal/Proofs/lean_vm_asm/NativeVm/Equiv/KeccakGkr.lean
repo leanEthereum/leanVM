@@ -3,6 +3,7 @@ module
 public import NativeVm.Equiv.KeccakPure
 public import NativeVm.Equiv.Transcript
 import NativeVm.Equiv.KeccakGkr.LayerWeights
+import NativeVm.Math.Tables.Model
 public import Spec.Verifier.Lib
 
 /-!
@@ -37,12 +38,21 @@ private theorem sim_keccakClaims (out input : Array EW) :
       (Verifier.keccakClaims (out.toList.map EW.toE) (input.toList.map EW.toE))
       (fun a b ↦ wordClaimToSpec a.1 = b.1 ∧ wordClaimToSpec a.2 = b.2) := by
   unfold Model.keccakClaims Verifier.keccakClaims
-  refine Sim.bind (Sim.sampleChallenges _) fun wordPoint wordPoint' hword ↦ ?_
-  obtain ⟨rfl, -⟩ := hword
+  refine Sim.bind Sim.sampleChallenge fun rWord rWord' hword ↦ ?_
+  subst hword
   refine Sim.pure ?_
+  have hinput : ((Verifier.powers rWord.toE
+      (Verifier.keccakOutputWords + Verifier.keccakInputWords)).drop
+        Verifier.keccakOutputWords).take Verifier.keccakInputWords =
+      (Verifier.powers rWord.toE (Verifier.keccakOutputWords + Verifier.keccakInputWords)).drop
+        Verifier.keccakOutputWords :=
+    List.take_of_length_le (by
+      rw [← toList_map_powers, List.length_drop, List.length_map, Array.length_toList,
+        Math.Tables.powers_size]
+      omega)
   simp only [wordClaimToSpec, keccakOutputWeights_eq, toE_dot, Array.toList_extract,
     List.extract_eq_take_drop, List.map_take, List.map_drop, List.drop_zero, Nat.sub_zero,
-    Nat.add_sub_cancel_left, toList_map_eqKernel, and_self]
+    Nat.add_sub_cancel_left, toList_map_powers, hinput, and_self]
 
 theorem sim_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaimW) :
     Sim (Model.verifyKeccakLayer logSteps step claim)

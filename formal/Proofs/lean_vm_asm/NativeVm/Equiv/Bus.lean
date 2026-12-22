@@ -12,8 +12,8 @@ public import Spec.Verifier.Lib
 `verifyBusBalance` (`NativeVm/Model/Bus.lean`) against the statement's on the layout's
 `LayoutW.toSpec`, the result related through `BusResultW.toSpec` (the bytecode's point and the value
 claimed there included; the verifier checks it last). The transcript's steps compose their
-simulations, the GKR walk is `Sim.verifyGkrGrandProducts`, the bytecode's share
-`Sim.bytecodeShare`; the leaf decomposition is pure (`NativeVm/Equiv/BusPure.lean`).
+simulations, the GKR walk is `Sim.verifyGkrGrandProducts`; the leaf decomposition is pure
+(`NativeVm/Equiv/BusPure.lean`).
 -/
 
 @[expose] public section
@@ -47,22 +47,6 @@ theorem busLayout_depth_ge (logMemory logBytecode : ℕ) (blocks : Array BusBloc
   · rw [Array.getD_eq_getD_getElem?, Array.getElem?_append_left (by simp)]
     rfl
 
-theorem Sim.bytecodeShare (ws bl : Array EW) :
-    Sim (Model.bytecodeShare ws bl)
-      (Verifier.bytecodeShare (ws.toList.map EW.toE) (bl.toList.map EW.toE))
-      fun a b ↦ (a.1.toE = b.1 ∧ a.2.1.toList.map EW.toE = b.2.1 ∧ a.2.2.toE = b.2.2) ∧
-        a.2.1.size = bl.size + Verifier.busBits := by
-  unfold Model.bytecodeShare Verifier.bytecodeShare Model.sumcheckPlain
-  refine Sim.bind Sim.readScalar fun sh sh' hsh ↦ ?_
-  refine Sim.bind (Sim.sumcheckSized hsh _ (by simp)) ?_
-  rintro ⟨x, cl⟩ ⟨x', cl'⟩ ⟨⟨hx, hcl⟩, hxs⟩
-  refine Sim.bind Sim.readScalar fun v v' hv ↦ ?_
-  refine Sim.bind (Sim.require ?_) fun _ _ _ ↦
-    Sim.pure ⟨⟨hsh, by simp [hx], hv⟩, by simp only at hxs; simp [hxs, Verifier.busBits]⟩
-  rw [EW.beq_iff_toE, EW.toE_mul, toE_dot, toList_map_eqKernel]
-  simp only at hx hcl ⊢
-  rw [hx, hcl, hv]
-
 /-- **Phase 3** (`verifyBusBalance`); the bytecode's point has the bytecode's log-length. -/
 theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) :
     Sim (Model.verifyBusBalance layout) (Verifier.verifyBusBalance (layout.toSpec bytecode))
@@ -73,12 +57,12 @@ theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) :
   have hcount := busLayout_toSpec #[] layout.count
   unfold Model.verifyBusBalance Verifier.verifyBusBalance
   simp only [LayoutW.toSpec, ← hpush, ← hpull, ← hcount]
-  refine Sim.bind (Sim.sampleChallenges _) fun w w' ⟨hw, _⟩ ↦ ?_
+  refine Sim.bind (Sim.sampleChallenges _) fun sp sp' ⟨hsp, hsps⟩ ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun b b' hb ↦ ?_
   refine Sim.bind (Sim.verifyGkrGrandProducts _) ?_
   rintro ⟨cr, pt, tv⟩ ⟨cr', pt', tv'⟩ ⟨hcr, hpt, htv, hpts⟩
   simp only at hcr hpt htv hpts ⊢
-  subst hw hb hcr hpt htv
+  subst hsp hb hcr hpt htv
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · rw [bne_iff_ne, ne_eq, ne_eq, ← EW.toE_zero, EW.toE_inj]
   refine Sim.bind (Sim.readScalars 3) fun m m' ⟨hm, _⟩ ↦ ?_
@@ -88,22 +72,22 @@ theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) :
   have hlow : ∀ n, List.take n (pt.toList.map EW.toE) = (pt.extract 0 n).toList.map EW.toE := by
     intro n; simp [Array.toList_extract, List.extract_eq_take_drop, List.map_take]
   simp only [hlow]
-  refine Sim.bind (Sim.bytecodeShare _ _) ?_
-  rintro ⟨sh, bp, v⟩ ⟨sh', bp', v'⟩ ⟨⟨hsh, hbp, hv⟩, hbps⟩
-  simp only at hsh hbp hv hbps ⊢
-  subst hsh hbp hv
+  refine Sim.bind Sim.readScalar fun v v' hv ↦ ?_
+  subst hv
+  simp only [← toList_map_eqKernel]
   refine Sim.pure ⟨?_, ?_⟩
   swap
-  · rw [hbps, Array.size_extract]
+  · rw [List.length_map, Array.length_toList] at hsps
+    rw [Array.size_append, hsps, Array.size_extract]
     omega
   have hf0 : formsToSpec (tablesW.map fun _ ↦ #[#[], #[], #[]]) =
       Verifier.tables.map fun _ ↦ [{}, {}, {}] := by
     simp [formsToSpec, tablesW, Function.comp_def]
     exact Or.inr rfl
-  have hfp0 := fingerprints_toSpec w m (pt.extract 0 layout.logMemory)
-    (pt.extract 0 layout.logBytecode) sh (Model.gpow 0) 1 1
-  have hfp1 := fingerprints_toSpec w m (pt.extract 0 layout.logMemory)
-    (pt.extract 0 layout.logBytecode) sh (Model.gpow (2 ^ layout.logBytecode - 1)) mf bf
+  have hfp0 := fingerprints_toSpec (Model.eqKernel sp) m (pt.extract 0 layout.logMemory)
+    (pt.extract 0 layout.logBytecode) v (Model.gpow 0) 1 1
+  have hfp1 := fingerprints_toSpec (Model.eqKernel sp) m (pt.extract 0 layout.logMemory)
+    (pt.extract 0 layout.logBytecode) v (Model.gpow (2 ^ layout.logBytecode - 1)) mf bf
   simp only [toE_gpow, EW.toE_one] at hfp0 hfp1
   rw [accumulateSide_eq hf0 rfl rfl hfp0 rfl rfl rfl (getD_toE tv 0).symm,
     accumulateSide_eq rfl rfl rfl hfp1 rfl rfl rfl (getD_toE tv 1).symm,

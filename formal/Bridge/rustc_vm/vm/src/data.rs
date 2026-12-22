@@ -2901,8 +2901,6 @@ pub const KECCAK_INPUT_WINDOWS: [[(usize, usize, usize, usize); 2]; 27] = [[(52,
     [(54, 0, 48, 0), (0, 0, 0, 0)]];
 pub const KECCAK_OUT: usize = 43;
 pub const KECCAK_INW: usize = 79;
-pub const KECCAK_WORD_BITS: usize = 7;
-pub const KECCAK_INPUT_BASE: usize = 48;
 /// `rmfeEmbed`, as words.
 pub const RMFE_EMBED: [u64; 16] = [0x000000000040c50b,
     0x00000000007f79f2,

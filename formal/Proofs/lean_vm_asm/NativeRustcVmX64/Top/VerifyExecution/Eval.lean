@@ -178,7 +178,7 @@ theorem callEval (hp : Placed code k)
           simp only [NativeRustcX64.Apart, h8n, hfo 48 (by decide),
             show bytecodePointOff + 8 = 149936 by decide +kernel,
             hwo 149936 (by decide), workLowOff, workScaledOff,
-            hwo 540440 (by decide), hwo 737048 (by decide)]
+            hwo 538880 (by decide), hwo 735488 (by decide)]
           clear * - hwN hwS hbS hwb hbN hF h8 hsz
           omega
   refine call_then hpc1 hpe hpre fun st2 hpc2 hrsp2 hpost ↦ ?_

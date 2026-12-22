@@ -95,7 +95,7 @@ impl Sponge {
 
 /// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS an
 /// error is `N / |E|`, with no list factor as the root's OOD sample binds the commitment to one polynomial: `N < 2^64`
-/// (at most the bus fingerprint's `2^mu`, `mu <= MAX_STACKED_LOG`) and `|E| = 2^192`, so no such message grinds.
+/// (at most the bus fingerprint's `2^(mu + 2)`, `mu <= MAX_STACKED_LOG`) and `|E| = 2^192`, so no such message grinds.
 pub const SECURITY_BITS: u32 = 128;
 
 /// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order

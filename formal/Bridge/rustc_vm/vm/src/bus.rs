@@ -141,33 +141,6 @@ fn accumulate_side(
     Some(tree_value + known + ones_padding + padding_rows)
 }
 
-/// `bytecodeShare`: the share, its sumcheck over the slot, the value; the bytecode point into
-/// `point` (its length returned), the share and the value.
-#[inline(never)]
-fn bytecode_share(
-    t: &mut TState,
-    weights: &[EW],
-    bytecode_low: &[EW],
-    point: &mut [EW; BUS_POINT_CAP + BUS_BITS],
-) -> Option<(EW, usize, EW)> {
-    let share = t.read_scalar()?;
-    let mut slot_point = [ZERO; BUS_BITS];
-    let claim = t.sumcheck_plain(share, 3, &mut slot_point)?;
-    let value = t.read_scalar()?;
-    let mut kernel = [ZERO; 1 << BUS_BITS];
-    eq_kernel(&slot_point, &mut kernel)?;
-    require(claim == dot(&kernel, weights) * value)?;
-    let n = bytecode_low.len() + BUS_BITS;
-    let (head, tail) = point.get_mut(..n)?.split_at_mut_checked(bytecode_low.len())?;
-    for (slot, &v) in head.iter_mut().zip(bytecode_low) {
-        *slot = v;
-    }
-    for (slot, &v) in tail.iter_mut().zip(&slot_point) {
-        *slot = v;
-    }
-    Some((share, n, value))
-}
-
 /// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
 /// to `claims`.
 #[inline(never)]
@@ -176,8 +149,10 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     let push_layout = bus_layout(&framework_log_rows, &PUSH_BLOCKS, layout)?;
     let pull_layout = bus_layout(&framework_log_rows, &PULL_BLOCKS, layout)?;
     let count_layout = bus_layout(&[], &COUNT_BLOCKS, layout)?;
+    let mut slot_point = [ZERO; BUS_BITS];
+    t.sample_challenges(&mut slot_point);
     let mut weights = [ZERO; 1 << BUS_BITS];
-    t.sample_challenges(&mut weights);
+    eq_kernel(&slot_point, &mut weights)?;
     let beta = t.sample_challenge();
     let mut gkr = GkrStateW { values: [ZERO; N_TREES], point: Buf { len: 0, items: [ZERO; BUS_POINT_CAP] } };
     let count_root = verify_gkr_grand_products(t, push_layout.depth, &mut gkr)?;
@@ -195,14 +170,15 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     push_claim(claims, MEMORY_2, memory_low, memory[2])?;
     push_claim(claims, MEMORY_FINAL_COUNTERS, memory_low, memory_final)?;
     push_claim(claims, BYTECODE_FINAL_COUNTERS, bytecode_low, bytecode_final)?;
-    let mut bytecode_point = [ZERO; BUS_POINT_CAP + BUS_BITS];
-    let (share, n, value) = bytecode_share(t, &weights, bytecode_low, &mut bytecode_point)?;
-    bus.bytecode_point.set(bytecode_point.get(..n)?)?;
+    // The program's share of a bytecode leaf: its value at `bytecode_low`, then the slot point.
+    let value = t.read_scalar()?;
+    bus.bytecode_point.set(bytecode_low)?;
+    bus.bytecode_point.extend(&slot_point)?;
     bus.bytecode_value = value;
     let memory_index = index_mle(memory_low);
     let bytecode_index = index_mle(bytecode_low);
     let fp = |pc, memory_count, bytecode_count| {
-        fingerprints(&weights, &memory, &memory_index, &bytecode_index, share, pc, memory_count, bytecode_count)
+        fingerprints(&weights, &memory, &memory_index, &bytecode_index, value, pc, memory_count, bytecode_count)
     };
     let pc_final = gpow((1u64 << layout.log_bytecode) - 1);
     for row in bus.forms.iter_mut() {

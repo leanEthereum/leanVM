@@ -52,9 +52,9 @@ private theorem keep_squeeze_slices (hpre : VerifyLayerPre a s c m) {d d' : Mach
   have hcap : (sliceEq lp).size = 64 := by simp [sliceEq, NativeVm.Math.Keccak.eqKernel_size, hlsz]
   refine NativeRustcVm.BytesAt.of_sameOutside h hso fun i hi hh ↦ ?_
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hcap] at hi
-  have hp := inRange_of_off g.hs (show 161280 + 1536 ≤ 168960 by decide)
+  have hp := inRange_of_off g.hs (show 161280 + 1536 ≤ 167400 by decide)
     (NativeRustcVm.inRange_add hi (by decide : 1536 ≤ 2 ^ 64))
-  change InRange (sA m) 168960 (sliceAddr m + BitVec.ofNat 64 i) at hp
+  change InRange (sA m) 167400 (sliceAddr m + BitVec.ofNat 64 i) at hp
   have hstack : ¬InRange (stackBelow m verifyLayerStack) verifyLayerStack
       (sliceAddr m + BitVec.ofNat 64 i) := by
     have hsep := g.hss
@@ -86,7 +86,7 @@ theorem beta (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hflo := frSame_blk (o := 48) (n := 88) hwf hm (by decide +kernel) (by decide) (by decide +kernel)
   have hfhi := frSame_blk (o := 192) (n := 2552) hwf hm (by decide +kernel) (by decide) (by decide +kernel)
   have ht := back_tape_blk hpre hwf hm (by decide +kernel) (by decide +kernel) h.tape
-  have hsl : 161280 + 24 * (sliceEq lp).size ≤ 168960 := by simp [sliceEq, NativeVm.Math.Keccak.eqKernel_size, h.lsz]
+  have hsl : 161280 + 24 * (sliceEq lp).size ≤ 167400 := by simp [sliceEq, NativeVm.Math.Keccak.eqKernel_size, h.lsz]
   have hslice := keep_scratch hpre (fun _ hw ↦ (written_chg (W := fun _ ↦ False) g
     (by decide +kernel) (hex0 (by decide +kernel)) hw).elim id False.elim) (hm.sameOutside hwf) hsl h.slices
   have hdi : reg st.data .rdi = backLoc m 552 := (hm.regs .rdi _ rfl).trans (eval_ptr0 552)

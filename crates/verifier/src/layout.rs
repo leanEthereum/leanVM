@@ -996,6 +996,24 @@ mod tests {
         }
     }
 
+    /// Slot 0 of every table's pushed and pulled tuple is the same constant, a separator: the bus's padding leaves are
+    /// nonzero only because of it (Proposition prop:pad).
+    #[test]
+    fn slot_zero_is_a_separator() {
+        for (table, t) in tables().iter().enumerate() {
+            for (push, pull) in t.flushes.push().iter().zip(t.flushes.pull()) {
+                let separator = |form: &Form| {
+                    assert!(
+                        form.terms.keys().all(Vec::is_empty),
+                        "table {table}: slot 0 reads a column"
+                    );
+                    form.evaluate(&[])
+                };
+                assert_eq!(separator(&push[0]), separator(&pull[0]), "table {table}");
+            }
+        }
+    }
+
     #[test]
     fn column_kappa_sources_are_the_stack() {
         // The guest's sources evaluate to the stack's log sizes on the stacked columns, and to `None` on the others.

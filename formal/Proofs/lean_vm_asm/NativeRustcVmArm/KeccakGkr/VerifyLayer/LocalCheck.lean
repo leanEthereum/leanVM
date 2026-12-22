@@ -786,9 +786,9 @@ private theorem dot_step (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have szR := laneRow_size szW hj
   have off_bound : inOff m0 ≤ 38400 := by unfold inOff; split <;> decide
   have hWspan : inOff m0 + 24 * c.weights.size ≤ scratchBytes := by
-    rw [szW]; change inOff m0 + 24 * 1600 ≤ 168960; omega
+    rw [szW]; change inOff m0 + 24 * 1600 ≤ 167400; omega
   have hRowSpan : (inOff m0 + 1536 * j) + 24 * (laneRow c.weights j).size ≤ scratchBytes := by
-    rw [szR]; change inOff m0 + 1536 * j + 24 * 64 ≤ 168960; omega
+    rw [szR]; change inOff m0 + 1536 * j + 24 * 64 ≤ 167400; omega
   have hZspan : eqOff + 24 * (sliceEq p).size ≤ scratchBytes := by rw [szZ]; decide
   have weightAt : EWsAt st.data.dmem (layerInputWeights m0) c.weights.toList := by
     rw [input_at]
@@ -1144,10 +1144,10 @@ private theorem eq_transcript_sep (h : VerifyLayerPre a s c m0) :
     ws_ro h (w := ⟨sA m0, scratchBytes⟩) (r := a) (by simp) (by simp)
   have hn : (sA m0).toNat + scratchBytes ≤ 2 ^ 64 := (ws_ok h (w := ⟨sA m0, scratchBytes⟩) (by simp)).2
   have he : (off (sA m0) eqOff).toNat = (sA m0).toNat + eqOff :=
-    NativeRustcVm.toNat_add_ofNat (by change (sA m0).toNat + 168960 ≤ 2 ^ 64 at hn; change _ + 161280 < _; omega)
+    NativeRustcVm.toNat_add_ofNat (by change (sA m0).toNat + 167400 ≤ 2 ^ 64 at hn; change _ + 161280 < _; omega)
   have hs : (sA m0).toNat ≤ (off (sA m0) eqOff).toNat := by rw [he]; omega
   have ht : (off (sA m0) eqOff).toNat + 1536 ≤ (sA m0).toNat + scratchBytes := by
-    rw [he]; change (sA m0).toNat + 161280 + 1536 ≤ (sA m0).toNat + 168960; omega
+    rw [he]; change (sA m0).toNat + 161280 + 1536 ≤ (sA m0).toNat + 167400; omega
   exact ⟨(NativeRustcVm.Apart.mono_right ha hs ht).symm,
     (NativeRustcVm.Apart.mono_right ha'.symm hs ht).symm⟩
 

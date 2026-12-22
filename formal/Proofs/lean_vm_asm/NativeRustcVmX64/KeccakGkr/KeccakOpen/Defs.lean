@@ -11,7 +11,7 @@ namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeVm.Model LeanVM.Protocol.Verifier
 open NativeRustcVm (Region InAny)
-open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff eqOff rowsOff wordEqOff outBytes)
+open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff eqOff rowsOff wordWeightsOff outBytes)
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ abbrev oA (m0 : MachineData) : BitVec 64 := openOut m0
 abbrev slotsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) eqOff
 abbrev inputsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) rowsOff
 abbrev committedA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (rowsOff + 1536)
-abbrev inputWeightsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (wordEqOff + 24 * keccakInputBase)
+abbrev inputWeightsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (wordWeightsOff + 24 * keccakOutputWords)
 
 /-- The non-stack, immutable regions appearing in `KeccakOpenPre`. -/
 abbrev reads [Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=

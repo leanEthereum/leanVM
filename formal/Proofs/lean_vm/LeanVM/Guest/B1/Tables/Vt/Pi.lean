@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The table evaluations
 
-`vt_eval`: evaluation `k`'s read at `col_eval_words` (the cursor `cursor@5`), packing and copy, on
+`vt_eval`: evaluation `k`'s read at `col_eval_words` (the cursor `cursor@2`), packing and copy, on
 the window `VtF` (`vtEval_inF`, `vtPerm_inF`: the evaluations and permutations lie in it).
 `vt_evals`: from the state `S` whose cells `8 .. 12` the first permutation reads, the words
 absorbed up to permutation `j` leave the state permutation `j` reads (`vt_evalFs`: after all of
@@ -64,7 +64,7 @@ theorem vtPerm_inF : ∀ j < vtNPerm, vtFLo ≤ (vtPermData.getD j (0, 0)).1 ∧
 
 /-- **Evaluation `k`.** -/
 theorem vt_eval {rd : Reader} {σ : Val} (h : VtF rd σ) {k : ℕ} (hk : k < vtNEv) :
-    LoadHolds rd (σ (.n (val% «verify_tables» "cursor@5"))) k (σ (.n (vtEvB k))) ∧
+    LoadHolds rd (σ (.n (val% «verify_tables» "cursor@2"))) k (σ (.n (vtEvB k))) ∧
       FsPackOk σ (.n (vtEvB k)) (vtEvB k + 1) dsObserve ∧
       σ (.n (vtEvB k + 9)) = σ (.n (vtEvB k)) := by
   rw [vtEvB_eq]
@@ -229,17 +229,17 @@ theorem vt_cap_capOf {rd : Reader} {σ : Val} (h : VtF rd σ) {S : KeccakState}
 evaluations reads. -/
 theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
     (hc : (vtStateIn 0).map σ = capOf S) :
-    σ (.n (val% «verify_tables» "challenge@3")) = (vtEvalFs S σ).squeeze.1 ∧
-      StateAt rd (σ (.n (val% «verify_tables» "s87#0"))) (vtEvalFs S σ).squeeze.2.state ∧
-      σ (.n (val% «verify_tables» "s87#0[1]")) = σ (.n (val% «verify_tables» "cursor@5")) * gen ^ vtNEv ∧
-      σ (.n (val% «verify_tables» "s87#0[2]")) = σ (.n (val% «verify_tables» "g_zc_n")) ∧
-      σ (.n (val% «verify_tables» "s87#0[3]")) = σ (.n (val% «verify_tables» "x@9")) ∧
-      σ (.n (val% «verify_tables» "s87#0[4]")) = σ (.n (val% «verify_tables» "challenge@3")) ∧
-      σ (.n (val% «verify_tables» "s87#0[5]")) = σ (.n (val% «verify_tables» "cursor@5")) ∧
+    σ (.n (val% «verify_tables» "challenge@2")) = (vtEvalFs S σ).squeeze.1 ∧
+      StateAt rd (σ (.n (val% «verify_tables» "s73#0"))) (vtEvalFs S σ).squeeze.2.state ∧
+      σ (.n (val% «verify_tables» "s73#0[1]")) = σ (.n (val% «verify_tables» "cursor@2")) * gen ^ vtNEv ∧
+      σ (.n (val% «verify_tables» "s73#0[2]")) = σ (.n (val% «verify_tables» "g_zc_n")) ∧
+      σ (.n (val% «verify_tables» "s73#0[3]")) = σ (.n (val% «verify_tables» "x@6")) ∧
+      σ (.n (val% «verify_tables» "s73#0[4]")) = σ (.n (val% «verify_tables» "challenge@2")) ∧
+      σ (.n (val% «verify_tables» "s73#0[5]")) = σ (.n (val% «verify_tables» "cursor@2")) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) nPooled (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0),
-        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@3"))]) ∧
+        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@2"))]) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 1) (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
-        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]) ∧
+        ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@2"))]) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 2) 0 := by
   have hz := vt_padRun h
   obtain ⟨S', hc', he⟩ := vt_evalFs h.toF hz hc
@@ -251,8 +251,8 @@ theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
       hl v (List.mem_append_left _ hv)), hc'])
       (permHolds_of (length_vtIns (by decide) _) hk).1
   rw [← he] at hr
-  obtain ⟨_, hch⟩ := h.sliceAt (pos% «verify_tables» "challenge@3~0")
-    (challengeT (.n vtLastOut) (.n (vtLastOut + 1)) (val% «verify_tables» "challenge@3~0")) (by decide +kernel)
+  obtain ⟨_, hch⟩ := h.sliceAt (pos% «verify_tables» "challenge@2~0")
+    (challengeT (.n vtLastOut) (.n (vtLastOut + 1)) (val% «verify_tables» "challenge@2~0")) (by decide +kernel)
   rw [holds_challengeT] at hch
   have ha := h.atomAt vtPtrAt (.frameAddr (.n vtPtr) (vRun vtLastOut 13)) vtPtr_check
   have hst := addrT_stateAt (by simp) ha hr
@@ -261,35 +261,35 @@ theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   rw [holds_splitLimbsT] at s6 s7
   obtain ⟨⟨-, l6, -, -, h6⟩, -⟩ := s6
   obtain ⟨⟨-, l7, -, -, h7⟩, -⟩ := s7
-  have a0 := h.atomAt (pos% «verify_tables» "s81#0") (.add (.n (val% «verify_tables» "s81#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))) (by decide +kernel)
-  have a1 := h.atomAt (pos% «verify_tables» "s81#1") (.mul (.n (val% «verify_tables» "s81#1")) (.n (val% «verify_tables» "challenge@3")) (.n (val% «verify_tables» "s81#0"))) (by decide +kernel)
-  have a2 := h.atomAt (pos% «verify_tables» "s81#2") (.add (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s81#1"))) (by decide +kernel)
-  have a3 := h.atomAt (pos% «verify_tables» "s81#2" + 1) (.load (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "claim_pool")) nPooled) (by decide +kernel)
-  have b0 := h.atomAt (pos% «verify_tables» "s83#0") (.add (.n (val% «verify_tables» "s83#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))) (by decide +kernel)
-  have b1 := h.atomAt (pos% «verify_tables» "s83#1") (.mul (.n (val% «verify_tables» "s83#1")) (.n (val% «verify_tables» "challenge@3")) (.n (val% «verify_tables» "s83#0"))) (by decide +kernel)
-  have b2 := h.atomAt (pos% «verify_tables» "s83#2") (.add (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s83#1"))) (by decide +kernel)
-  have b3 := h.atomAt (pos% «verify_tables» "s83#2" + 1) (.load (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "claim_pool")) (nPooled + 1)) (by decide +kernel)
-  have z0 := h.atomAt (pos% «verify_tables» "s85#0") (.const (.n (val% «verify_tables» "s85#0")) (word 0 0)) (by decide +kernel)
-  have z1 := h.atomAt (pos% «verify_tables» "s85#0" + 1) (.load (.n (val% «verify_tables» "s85#0")) (.n (val% «verify_tables» "claim_pool")) (nPooled + 2)) (by decide +kernel)
-  have r0 := h.atomAt (pos% «verify_tables» "s87#0") (.copy (.n (val% «verify_tables» "s87#0")) (.n vtPtr)) (by decide +kernel)
-  have c1 := h.atomAt (pos% «verify_tables» "s87#2") (.const (.n (val% «verify_tables» "s87#2")) (word 31158272 0)) (by decide +kernel)
-  have m1 := h.atomAt (pos% «verify_tables» "s87#3") (.mul (.n (val% «verify_tables» "s87#3")) (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "s87#2"))) (by decide +kernel)
-  have r1 := h.atomAt (pos% «verify_tables» "s87#3" + 1) (.copy (.n (val% «verify_tables» "s87#0[1]")) (.n (val% «verify_tables» "s87#3"))) (by decide +kernel)
-  have r2 := h.atomAt (pos% «verify_tables» "s87#3" + 2) (.copy (.n (val% «verify_tables» "s87#0[2]")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have r3 := h.atomAt (pos% «verify_tables» "s87#3" + 3) (.copy (.n (val% «verify_tables» "s87#0[3]")) (.n (val% «verify_tables» "x@9"))) (by decide +kernel)
-  have r4 := h.atomAt (pos% «verify_tables» "s87#3" + 4) (.copy (.n (val% «verify_tables» "s87#0[4]")) (.n (val% «verify_tables» "challenge@3"))) (by decide +kernel)
-  have r5 := h.atomAt (pos% «verify_tables» "s87#3" + 5) (.copy (.n (val% «verify_tables» "s87#0[5]")) (.n (val% «verify_tables» "cursor@5"))) (by decide +kernel)
+  have a0 := h.atomAt (pos% «verify_tables» "s67#0") (.add (.n (val% «verify_tables» "s67#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))) (by decide +kernel)
+  have a1 := h.atomAt (pos% «verify_tables» "s67#1") (.mul (.n (val% «verify_tables» "s67#1")) (.n (val% «verify_tables» "challenge@2")) (.n (val% «verify_tables» "s67#0"))) (by decide +kernel)
+  have a2 := h.atomAt (pos% «verify_tables» "s67#2") (.add (.n (val% «verify_tables» "s67#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s67#1"))) (by decide +kernel)
+  have a3 := h.atomAt (pos% «verify_tables» "s67#2" + 1) (.load (.n (val% «verify_tables» "s67#2")) (.n (val% «verify_tables» "claim_pool")) nPooled) (by decide +kernel)
+  have b0 := h.atomAt (pos% «verify_tables» "s69#0") (.add (.n (val% «verify_tables» "s69#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))) (by decide +kernel)
+  have b1 := h.atomAt (pos% «verify_tables» "s69#1") (.mul (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "challenge@2")) (.n (val% «verify_tables» "s69#0"))) (by decide +kernel)
+  have b2 := h.atomAt (pos% «verify_tables» "s69#2") (.add (.n (val% «verify_tables» "s69#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s69#1"))) (by decide +kernel)
+  have b3 := h.atomAt (pos% «verify_tables» "s69#2" + 1) (.load (.n (val% «verify_tables» "s69#2")) (.n (val% «verify_tables» "claim_pool")) (nPooled + 1)) (by decide +kernel)
+  have z0 := h.atomAt (pos% «verify_tables» "s71#0") (.const (.n (val% «verify_tables» "s71#0")) (word 0 0)) (by decide +kernel)
+  have z1 := h.atomAt (pos% «verify_tables» "s71#0" + 1) (.load (.n (val% «verify_tables» "s71#0")) (.n (val% «verify_tables» "claim_pool")) (nPooled + 2)) (by decide +kernel)
+  have r0 := h.atomAt (pos% «verify_tables» "s73#0") (.copy (.n (val% «verify_tables» "s73#0")) (.n vtPtr)) (by decide +kernel)
+  have c1 := h.atomAt (pos% «verify_tables» "s73#2") (.const (.n (val% «verify_tables» "s73#2")) (word 31158272 0)) (by decide +kernel)
+  have m1 := h.atomAt (pos% «verify_tables» "s73#3") (.mul (.n (val% «verify_tables» "s73#3")) (.n (val% «verify_tables» "cursor@2")) (.n (val% «verify_tables» "s73#2"))) (by decide +kernel)
+  have r1 := h.atomAt (pos% «verify_tables» "s73#3" + 1) (.copy (.n (val% «verify_tables» "s73#0[1]")) (.n (val% «verify_tables» "s73#3"))) (by decide +kernel)
+  have r2 := h.atomAt (pos% «verify_tables» "s73#3" + 2) (.copy (.n (val% «verify_tables» "s73#0[2]")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
+  have r3 := h.atomAt (pos% «verify_tables» "s73#3" + 3) (.copy (.n (val% «verify_tables» "s73#0[3]")) (.n (val% «verify_tables» "x@6"))) (by decide +kernel)
+  have r4 := h.atomAt (pos% «verify_tables» "s73#3" + 4) (.copy (.n (val% «verify_tables» "s73#0[4]")) (.n (val% «verify_tables» "challenge@2"))) (by decide +kernel)
+  have r5 := h.atomAt (pos% «verify_tables» "s73#3" + 5) (.copy (.n (val% «verify_tables» "s73#0[5]")) (.n (val% «verify_tables» "cursor@2"))) (by decide +kernel)
   simp only [Atom.Holds] at a0 a1 a2 a3 b0 b1 b2 b3 z0 z1 r0 c1 m1 r1 r2 r3 r4 r5
-  have hc0 : σ (.n (val% «verify_tables» "challenge@3")) = (vtEvalFs S σ).squeeze.1 := runOf_challenge hr hch.1
+  have hc0 : σ (.n (val% «verify_tables» "challenge@2")) = (vtEvalFs S σ).squeeze.1 := runOf_challenge hr hch.1
   refine ⟨hc0, by rw [r0]; exact hst, by rw [r1, m1, c1, vtWNEv], r2, r3, r4, r5, ?_, ?_, ?_⟩
-  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@3"))] =
-        σ (.n (val% «verify_tables» "s81#2")) := by
+  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@2"))] =
+        σ (.n (val% «verify_tables» "s67#2")) := by
       rw [a2, a1, a0, ← l6, ← l7]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring
     rw [e]; exact a3
-  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))] =
-        σ (.n (val% «verify_tables» "s83#2")) := by
+  · have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@2"))] =
+        σ (.n (val% «verify_tables» "s69#2")) := by
       rw [b2, b1, b0, ← h6, ← h7]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring

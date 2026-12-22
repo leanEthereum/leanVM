@@ -173,7 +173,7 @@ theorem gkrLayers_roots : ∀ n st, KeepsRoots (gkrLayers n st)
     · exact KeepsRoots.bind (gkrStep_roots _ _) fun _ ↦ gkrLayers_roots n _
 
 theorem verifyBusBalance_roots (layout : LayoutW) : KeepsRoots (verifyBusBalance layout) := by
-  unfold verifyBusBalance verifyGkrGrandProducts bytecodeShare
+  unfold verifyBusBalance verifyGkrGrandProducts
   keeps
   exact gkrLayers_roots _ _
 

@@ -15,29 +15,29 @@ open NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm.KeccakGkr (WeightsAt KeccakOutAt claimBytes weightsOff
-  weightsBytes scratchBytes outBytes eqOff rowsOff wordEqOff)
-open LeanVM.Protocol.Verifier (keccakInputBase keccakInputWords)
+  weightsBytes scratchBytes outBytes eqOff rowsOff wordWeightsOff)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords)
 
 private abbrev scr (m0 : MachineData) : Region := ⟨scA m0, scratchBytes⟩
-private abbrev frm (m0 : MachineData) : Region := ⟨base m0 3792, 3792⟩
+private abbrev frm (m0 : MachineData) : Region := ⟨base m0 3648, 3648⟩
 private abbrev tRegion (m0 : MachineData) : Region := ⟨tA m0, tstateBytes⟩
 private abbrev oRegion (m0 : MachineData) : Region := ⟨outA m0, outBytes⟩
 private abbrev subR (r : Region) (o n : Nat) : Region := ⟨off r.addr o, n⟩
-private abbrev wordInputOff : Nat := wordEqOff + 24 * keccakInputBase
+private abbrev wordInputOff : Nat := wordWeightsOff + 24 * keccakOutputWords
 private abbrev wordInputLen : Nat := 24 * keccakInputWords
 
 private abbrev openW (m0 : MachineData) : List Region :=
   [tRegion m0, oRegion m0] ++ openScratchWrites (scA m0)
 
 private abbrev frameReads (m0 : MachineData) : List Region :=
-  [⟨loc m0 248, claimBytes⟩, ⟨loc m0 1392, claimBytes⟩,
-    ⟨loc m0 3688, 24⟩, ⟨loc m0 200, 24⟩, ⟨base m0 3792, 8⟩]
+  [⟨loc m0 104, claimBytes⟩, ⟨loc m0 1248, claimBytes⟩,
+    ⟨loc m0 3544, 24⟩, ⟨loc m0 56, 24⟩, ⟨base m0 3648, 8⟩]
 
 private abbrev openR [Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=
-  [a, ewsRegion (instA m0) inst.size, ⟨loc m0 248, claimBytes⟩, ⟨loc m0 1392, claimBytes⟩,
+  [a, ewsRegion (instA m0) inst.size, ⟨loc m0 104, claimBytes⟩, ⟨loc m0 1248, claimBytes⟩,
     ⟨scA m0, weightsBytes⟩, subR (scr m0) weightsOff weightsBytes,
     subR (scr m0) wordInputOff wordInputLen, rcRegion, inputWindowsRegion,
-    ⟨loc m0 3688, 24⟩, ⟨loc m0 200, 24⟩, ⟨base m0 3792, 8⟩]
+    ⟨loc m0 3544, 24⟩, ⟨loc m0 56, 24⟩, ⟨base m0 3648, 8⟩]
 
 private def Within (r s : Region) : Prop :=
   s.addr.toNat ≤ r.addr.toNat ∧ r.addr.toNat + r.size ≤ s.addr.toNat + s.size
@@ -96,17 +96,17 @@ private theorem openAreas [Labels] {a : Region} {s : TState} {inst values : Arra
   have hs : StackOk m0 verifyKeccakStack := hpre.1
   have ha := mainAreas hpre
   have hn := hs.2.1
-  have hOpen : 3792 + keccakOpenStack ≤ verifyKeccakStack := by decide
+  have hOpen : 3648 + keccakOpenStack ≤ verifyKeccakStack := by decide
   have hsok : (scr m0).Ok m0.dmem := KeccakGkr.Areas.ok ha (.inl (by simp [outputs]))
   have hsn := hsok.2
-  have hfrn : NativeRustcVm.NoWrap (base m0 3792) 3792 := base_noWrap (by omega)
+  have hfrn : NativeRustcVm.NoWrap (base m0 3648) 3648 := base_noWrap (by omega)
   have hframe : (frm m0).Ok m0.dmem := ⟨frame_mapped hs frame_le, hfrn⟩
   have callee {r : Region} (h : Apart (stackBelow m0 verifyKeccakStack) verifyKeccakStack r.addr r.size) :
       Apart (stackBelow m keccakOpenStack) keccakOpenStack r.addr r.size :=
     (hf.apart hn h.symm hOpen).symm
   have callee_frame : Apart (stackBelow m keccakOpenStack) keccakOpenStack (frm m0).addr (frm m0).size := by
     simpa only [loc, NativeRustcVm.addr_add_zero] using
-      stack_apart_loc (o := 0) (k := 3792) hs hf hOpen (by decide)
+      stack_apart_loc (o := 0) (k := 3648) hs hf hOpen (by decide)
   have scratchApart {o n o' n' : Nat} (h0 : o + n ≤ scratchBytes) (h1 : o' + n' ≤ scratchBytes)
       (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
       Apart (off (scA m0) o) n (off (scA m0) o') n' :=
@@ -134,7 +134,7 @@ private theorem openAreas [Labels] {a : Region} {s : TState} {inst values : Arra
     · exact ⟨subOk hframe (by decide), subWithin hfrn (by decide) (by decide)⟩
     · exact ⟨subOk hframe (by decide), subWithin hfrn (by decide) (by decide)⟩
     · exact ⟨subOk hframe (by decide), subWithin hfrn (by decide) (by decide)⟩
-    · have hlen : 8 ≤ 3792 := by decide
+    · have hlen : 8 ≤ 3648 := by decide
       exact ⟨⟨hframe.1.mono hlen, hframe.2.mono hlen⟩, le_rfl, Nat.add_le_add_left hlen _⟩
   have readClass {r : Region} (hr : r ∈ openR a inst m0) :
       r ∈ inputs a inst values m0 ∨ r ∈ frameReads m0 ∨
@@ -218,16 +218,16 @@ theorem runOpen (hp : Placed code k)
       m'.regs.X0 = okWord ((keccakOpen inst.size inst first claim committed (iw, input)).run s').isSome →
       (∀ pt sl s'', (keccakOpen inst.size inst first claim committed (iw, input)).run s' =
         some ((pt, sl), s'') → TStateAt m'.dmem (tA m0) a s'' ∧ KeccakOutAt m'.dmem (outA m0) pt sl) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b45Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b41Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b43Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b39Offset)⟩ := by
   have hs : StackOk m0 verifyKeccakStack := hpre.1
   have ha := mainAreas hpre
   have hN := hs.2.1
-  have hOpen : 3792 + keccakOpenStack ≤ verifyKeccakStack := by decide
-  have hfn : NativeRustcVm.NoWrap (base m0 3792) 3792 := base_noWrap (frame_le.trans hN)
-  have hAn : NativeRustcVm.NoWrap (base m0 3792) 8 := hfn.mono (by decide)
+  have hOpen : 3648 + keccakOpenStack ≤ verifyKeccakStack := by decide
+  have hfn : NativeRustcVm.NoWrap (base m0 3648) 3648 := base_noWrap (frame_le.trans hN)
+  have hAn : NativeRustcVm.NoWrap (base m0 3648) 8 := hfn.mono (by decide)
   have hwf := body_wf hs hl.body
-  refine exec_then (b41_in_code.trans hp.1 (by simp [b41])) e41 hwf (body_match hs hl.body)
+  refine exec_then (b39_in_code.trans hp.1 (by simp [b39])) e39 hwf (body_match hs hl.body)
     fun st hm hpc ↦ ?_
   have hf' : Body m0 st.data :=
     body_step hs hl.body hwf hm rfl (by decide) (keeps_frame (S := bodyS) (by decide))
@@ -238,32 +238,32 @@ theorem runOpen (hp : Placed code k)
   have x2 : st.data.regs.X2.toNat = inst.size := by
     obtain ⟨-, -, -, -, -, -, -, -, hsz, -⟩ := hpre
     exact (congrArg UInt64.toNat ((Bus.Gkr.reg_of (r := .X2) (r' := .X21) hm rfl).trans hl.regs.x21)).trans hsz.symm
-  have x3 : st.data.regs.X3.toBitVec = loc m0 248 := match_loc (r := .X3) (o := 248) hm rfl
-  have x4 : st.data.regs.X4.toBitVec = loc m0 1392 := match_loc (r := .X4) (o := 1392) hm rfl
-  have x5 : st.data.regs.X5.toBitVec = loc m0 3688 := match_loc (r := .X5) (o := 3688) hm rfl
-  have x6 : st.data.regs.X6.toBitVec = loc m0 200 := match_loc (r := .X6) (o := 200) hm rfl
+  have x3 : st.data.regs.X3.toBitVec = loc m0 104 := match_loc (r := .X3) (o := 104) hm rfl
+  have x4 : st.data.regs.X4.toBitVec = loc m0 1248 := match_loc (r := .X4) (o := 1248) hm rfl
+  have x5 : st.data.regs.X5.toBitVec = loc m0 3544 := match_loc (r := .X5) (o := 3544) hm rfl
+  have x6 : st.data.regs.X6.toBitVec = loc m0 56 := match_loc (r := .X6) (o := 56) hm rfl
   have osc : openScratch st.data = scA m0 :=
     congrArg UInt64.toBitVec ((Bus.Gkr.reg_of (r := .X7) (r' := .X19) hm rfl).trans hl.regs.x19)
   have oo : openOut st.data = outA m0 := by
     have h := Sumcheck.Match.wordAt_write hm (r := 0) (o := 0) (v := .reg .X25) rfl
       (by decide) (by decide)
-    have hw : NativeRustcVm.WordAt st.data.dmem (base m0 3792) m0.regs.X7 := by
+    have hw : NativeRustcVm.WordAt st.data.dmem (base m0 3648) m0.regs.X7 := by
       have h25 : m.regs.getXReg .X25 = m0.regs.X7 := hl.regs.x25
       simpa only [NativeRustcVm.addr_add_zero, Sym.eval, Env.ofMachine_regs, h25,
         UInt64.ofBitVec_toBitVec] using h
     unfold openOut
     rw [hf'.sp, NativeRustcVm.wordOf_of_wordAt hw]
     rfl
-  have hsame : SameOutside m.dmem st.data.dmem (InRange (base m0 3792) 8) :=
+  have hsame : SameOutside m.dmem st.data.dmem (InRange (base m0 3648) 8) :=
     NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun _ hq ↦
       KeccakGkr.Written.inRange_le (r := 0) rfl (hwf.noWrap 0 _ _ rfl) (by decide) (by decide) hq
   have outside {r : Region} (hw : r ∈ outputs m0 ∨ r ∈ inputs a inst values m0) :
-      Apart r.addr r.size (base m0 3792) 8 := by
+      Apart r.addr r.size (base m0 3648) 8 := by
     have hr : Apart r.addr r.size (stackBelow m0 verifyKeccakStack) verifyKeccakStack :=
       hw.elim (KeccakGkr.Areas.apart_stack ha) fun h ↦ (KeccakGkr.Areas.stack_rs ha h).symm
     exact NativeRustcVm.Apart.mono_right (apart_frame hN frame_le hr) le_rfl (by omega)
   have unchanged {r : Region} (hnw : NativeRustcVm.NoWrap r.addr r.size)
-      (hap : Apart r.addr r.size (base m0 3792) 8) :
+      (hap : Apart r.addr r.size (base m0 3648) 8) :
       NativeRustcVm.Layout.Same m.dmem st.data.dmem r.addr r.size :=
     NativeRustcVm.Layout.Same.of_sameOutside hsame fun j hj hq ↦
       NativeRustcVm.Apart.not_inRange hap hnw hAn
@@ -271,10 +271,10 @@ theorem runOpen (hp : Placed code k)
   have keepOut {r : Region} (hr : r ∈ outputs m0) :
       NativeRustcVm.Layout.Same m.dmem st.data.dmem r.addr r.size :=
     unchanged (KeccakGkr.Areas.ok ha (.inl hr)).2 (outside (.inl hr))
-  have keepLocal {o n : Nat} (hlen : o + n ≤ 3792) (hlo : 8 ≤ o) :
+  have keepLocal {o n : Nat} (hlen : o + n ≤ 3648) (hlo : 8 ≤ o) :
       NativeRustcVm.Layout.Same m.dmem st.data.dmem (loc m0 o) n := by
-    have hr : Apart (loc m0 o) n (base m0 3792) 8 := by
-      change Apart (base m0 3792 + BitVec.ofNat 64 o) n (base m0 3792) 8
+    have hr : Apart (loc m0 o) n (base m0 3648) 8 := by
+      change Apart (base m0 3648 + BitVec.ofNat 64 o) n (base m0 3648) 8
       have h := NativeRustcVm.apart_of_le (o' := 0) (n' := 8) hfn hlen (by decide) (.inr hlo)
       rw [NativeRustcVm.addr_add_zero] at h
       exact h
@@ -326,8 +326,8 @@ theorem runOpen (hp : Placed code k)
     · exact NativeRustcVm.Tables.EWsAt.of_same hl.inputsAt (scm.sub (o := wordInputOff) (k := wordInputLen) (by decide))
         (by rw [Array.length_toList, hl.inputSize])
   have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.KeccakOpen.entryLabel ∧
-      retOf st.data = Host.addrOf (k + b42Offset) := by
-    have hnext : k + b41Offset + b41.length = k + b42Offset := by rw [Nat.add_assoc, b41_next]
+      retOf st.data = Host.addrOf (k + b40Offset) := by
+    have hnext : k + b39Offset + b39.length = k + b40Offset := by rw [Nat.add_assoc, b39_next]
     simpa only [PcOk, hnext] using hpc
   refine Fr.leafAt hf' hN (N' := keccakOpenStack) hOpen keep_cs slots_fit
     (fun _ hq ↦ body_outside hs ha hq) (hko a s' inst first claim iw) hpc' hpre'
@@ -349,7 +349,7 @@ theorem runOpen (hp : Placed code k)
   · obtain ⟨hr, hres, -, -⟩ := hq
     simp only [committed', input'] at hr
     simp only [x0, oo, committed', input'] at hres
-    refine exec_then (b42_in_code.trans hp.1 (by simp [b42])) e42 (Env.wf_nil _)
+    refine exec_then (b40_in_code.trans hp.1 (by simp [b40])) e40 (Env.wf_nil _)
       (body_regs_match m') fun next hm' hpc45 ↦ ?_
     have hd := hm'.dmem_eq (Env.wf_nil _) rfl
     have hx : next.data.regs.X0 = m'.regs.X0 := UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl)
@@ -358,9 +358,9 @@ theorem runOpen (hp : Placed code k)
       simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl <;> exact ⟨_, rfl, rfl⟩)
     simp only [PcOk] at hpc45
-    rw [hp.label label_21_at] at hpc45
+    rw [hp.label label_20_at] at hpc45
     obtain ⟨d, pc⟩ := next
-    have hpc' : pc = Host.addrOf (k + b45Offset) := hpc45
+    have hpc' : pc = Host.addrOf (k + b43Offset) := hpc45
     subst pc
     exact cont d hn' (hx.trans hr) (by rw [hd]; exact hres)
 

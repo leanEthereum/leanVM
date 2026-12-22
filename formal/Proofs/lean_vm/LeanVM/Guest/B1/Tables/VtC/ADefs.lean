@@ -141,7 +141,7 @@ end LeanVM.Guest.B1.Tables
 
 `VtBases`: the state run `fs0` points at and the caller's buffers' addresses (the cursor, `zeta`, `dims_g`,
 `table_rows`, `g_squares` (the exponent table), `fp_w`, `claim_pool`, `chi`, `idxc_tab`,
-`gkr_leaves`, `bc_point`, `stream`). `VtHonest.args`: the 17
+`gkr_leaves`, `stream`). `VtHonest.args`: the 16
 arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 130 allocations' values,
 in order (`vt_allocs`, by the kernel); `VtHonest.sizes`, `VtHonest.ownW tr`: their sizes and honest words, the
 round records naming the sponge states by `tr`.
@@ -225,7 +225,6 @@ structure VtBases where
   chi : ℕ
   idxc : ℕ
   leaves : ℕ
-  bcp : ℕ
   stream : ℕ
   own : ℕ
 
@@ -249,7 +248,7 @@ theorem vt_allocs : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun 
     vtAllocVars.map V.n := by decide +kernel
 
 /-- The cursor the table sumcheck's rounds start at: past the bytecode's value. -/
-noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex (B.cur + 15))
+noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex (B.cur + 6))
 
 namespace VtHonest
 
@@ -273,7 +272,7 @@ noncomputable def args : List E :=
     ofK (addressOfIndex B.zeta), gen ^ H.μ, ofK (addressOfIndex B.dims), ofK (addressOfIndex B.rows),
     ofK (addressOfIndex B.sq), ofK (addressOfIndex B.fpw), H.beta, ofK (addressOfIndex B.pool),
     ofK (addressOfIndex B.chi), ofK (addressOfIndex B.idxc), ofK (addressOfIndex B.leaves),
-    ofK (addressOfIndex B.bcp), ofK (addressOfIndex B.stream)]
+    ofK (addressOfIndex B.stream)]
 
 /-- `dims_g`'s words. -/
 noncomputable def dimsW : List E := gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)
@@ -298,7 +297,7 @@ noncomputable def chiW : List E := zcChis H.Sz H.target H.xsR H.n
 noncomputable def linL : TLay :=
   [(B.fsE, cellsList H.S), (B.cur, H.curW), (B.zeta, H.point), (B.dims, H.dimsW), (B.rows, H.rows.map eOfNat),
     (B.sq, expTableWordsW), (B.fpw, H.weights), (B.pool, H.poolW), (B.chi, H.chiW),
-    (B.idxc, vtIdxcW), (B.leaves, H.values), (B.bcp, H.slots)]
+    (B.idxc, vtIdxcW), (B.leaves, H.values)]
 
 /-- **The caller's buffers**, the state run `fs0` points at holding any `S₀` (`verify_tables` reads
 only its capacity cells). -/
@@ -333,8 +332,8 @@ noncomputable def ownW (tr : ℕ → E) : List (List E) :=
         List.replicate (35 - (H.n + 1)) 0]
 
 /-- Where the tables' column evaluations start in the stream: after the framework's five words,
-the bytecode share's ten and the table sumcheck's rounds. -/
-def cewAt : ℕ := 15 + 3 * H.n
+the bytecode's value and the table sumcheck's rounds. -/
+def cewAt : ℕ := 6 + 3 * H.n
 
 /-- **What `verify_tables` returns**: a pointer to a run of the state after the public input's
 challenge, the cursor past its words, `g^n`, the bytecode's value, the public input's challenge and

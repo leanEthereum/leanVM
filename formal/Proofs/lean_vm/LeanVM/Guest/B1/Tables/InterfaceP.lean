@@ -21,12 +21,12 @@ public import LeanVM.Guest.Data.NameStrings
 # `verify_tables`: the interface
 
 `verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w,
-beta, claim_pool, chi, idxc_tab, gkr_leaves, bc_point, stream)` (`G` the guest
+beta, claim_pool, chi, idxc_tab, gkr_leaves, stream)` (`G` the guest
 `guests/lean_ethereum.py` and `V` `Spec/Verifier/Bus.lean`) settles the bus against the
 `N_TABLES` tables: it certifies each side's blocks' offsets by a hinted order of its block groups
 (`busLayout`), certifies every table's log-height to be `max (log2Ceil rows) floor` (by
-`padding_weight`), reads the framework's `N_BUS_CLAIMS` column claims, reduces the bytecode's share of its
-leaf by the slot sumcheck to one value of the stacked bytecode (`bytecodeShare`), decomposes the
+`padding_weight`), reads the framework's `N_BUS_CLAIMS` column claims and the bytecode's share of its
+leaf, the stacked bytecode's value at the slot point, decomposes the
 three GKR leaf values (`accumulateSide`), runs the one table sumcheck after its `ξ`
 (`tablePhase`) and binds the public input (`publicInputPhase`). Every claim is sent: the bus's
 `N_BUS_CLAIMS` values and the public input's three are pooled (`claim_pool`, the first `nBusClaims`
@@ -34,9 +34,9 @@ slots and the three from `nPooled`); the tables' `N_COL_EVALS` column evaluation
 stream holds them, and the function returns their address (`col_eval_words`).
 
 What it runs is `tablesSeg`: `verifyBusBalance` after the GKR walk (`busRest`), `tablePhase`,
-`publicInputPhase`. The bytecode's value at the slot sumcheck's point is read from the stream and
-returned, the point left at `bc_point`: the deferred claim `verify_sub` exports. For every check
-`ev` of the fixed polynomial that accepts that value at that point, the run is the specification's.
+`publicInputPhase`. The bytecode's value at the slot point is read from the stream and
+returned: the deferred claim `verify_sub` exports. For every check `ev` of the fixed polynomial
+that accepts that value at that point, the run is the specification's.
 
 * `padding_weight_Spec`: `padding_weight__L{τ}(rows, zeta)` holds exactly when
   `rows` is an integer word `n ≤ 2^τ`; it returns `paddingWeight (zeta[..τ]) n` and the two words
@@ -99,11 +99,12 @@ def layoutOf (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) : Layo
 
 /-! ## The programs -/
 
-/-- `verifyBusBalance` after the GKR walk and its count root's check, from its slot
-weights, `β`, point and values: the framework's claims, the bytecode's share and its sumcheck, the
-check `ev` of the stacked bytecode at the sumcheck's point, and the leaf decomposition. -/
+/-- `verifyBusBalance` after the GKR walk and its count root's check, from its slot point,
+`β`, point and values: the framework's claims, the bytecode's share (the stacked bytecode's value
+at the slot point), its check `ev`, and the leaf decomposition. -/
 def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (weights : List E) (beta : E) (point treeValues : List E) : VerifierProgram BusResult := do
+    (slotPoint : List E) (beta : E) (point treeValues : List E) : VerifierProgram BusResult := do
+  let weights := eqKernel slotPoint
   let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
@@ -118,9 +119,9 @@ def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : La
       memory) ++
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
-  let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow
-  ev layout.bytecode bytecodePoint value
-  let fp := fingerprints weights memory memoryLow bytecodeLow share
+  let value ← VerifierProgram.readScalar
+  ev layout.bytecode (bytecodeLow ++ slotPoint) value
+  let fp := fingerprints weights memory memoryLow bytecodeLow value
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
   let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) 1 1)
@@ -129,15 +130,15 @@ def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : La
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout [] [1] 0 point
     (treeValues.getD 2 0)
-  return ⟨claims, bytecodePoint, value, point, forms3, [total0, total1, total2]⟩
+  return ⟨claims, bytecodeLow ++ slotPoint, value, point, forms3, [total0, total1, total2]⟩
 
 /-- What `verify_tables` runs: the bus after GKR, the table phase and the public input's binding,
 on the claim list (`verifyExecutionClaims`); the bus result and every column claim, the bus's, the
 tables', the public input's. -/
 def tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (publicInput : Digest256) (weights : List E) (beta : E) (point treeValues : List E) :
+    (publicInput : Digest256) (slotPoint : List E) (beta : E) (point treeValues : List E) :
     VerifierProgram (BusResult × List ColumnClaim) := do
-  let bus ← busRest ev layout weights beta point treeValues
+  let bus ← busRest ev layout slotPoint beta point treeValues
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
   return (bus, claims ++ publicClaims)
@@ -230,42 +231,38 @@ def ExpTablesAt (rd : Reader) (sq : E) : Prop :=
   ReadsAt rd sq gSquaresList ∧ ReadsAt rd (sq * gen ^ rankKeysAt) rankKeysList ∧
     ReadsAt rd (sq * gen ^ sideTabAt) sideTabList ∧ WinTabs rd (sq * gen ^ winTabAt)
 
-/-- `N_TUPLE_SLOTS`: the fingerprint's slot weights. -/
-abbrev nTupleSlots : ℕ := 2 ^ busBits
-
 /-- The index MLE's factors `verify_sub` leaves at `idxc_tab`: `1 + g^(2^t)`, `t < SIZE_BITS`. -/
 def idxcList : List E := (List.range sizeBits).map fun t ↦ 1 + gen ^ 2 ^ t
 
-/-- **What `verify_sub` establishes before `verify_tables`**, for the public input
-`pi`, the memory's log-size `logMem`, the slot weights `weights`, the GKR point and values: the
-public input's cells; the point at `zeta`, `g_bus_mu = g^|point|`; `dims_g = [g^log_mem, …]`, the
-memory's and the tables' (`nTables`); the
-exponent tables (`ExpTablesAt`); `fp_w` the sixteen slot weights; the index MLE's factors at `idxc_tab`; `gkr_leaves` the three GKR values. -/
-def TablesPre (pi : Digest256) (logMem : ℕ) (weights point values : List E) (rd : Reader) :
+/-- **What `verify_sub` establishes before `verify_tables`**, for the public input `pi`, the
+memory's log-size `logMem`, the slot point `slotPoint`, the GKR point and values: the public
+input's cells; the point at `zeta`, `g_bus_mu = g^|point|`; `dims_g = [g^log_mem, …]`, the
+memory's and the tables' (`nTables`); the exponent tables (`ExpTablesAt`); `fp_w` the slot weights
+`eq(slotPoint, ·)`; the index MLE's factors at `idxc_tab`; `gkr_leaves` the three GKR values. -/
+def TablesPre (pi : Digest256) (logMem : ℕ) (slotPoint point values : List E) (rd : Reader) :
     List E → Prop
-  | [_, _, pi0, pi1, zeta, gmu, dims, _, sq, fpw, _, _, _, idxc, leaves, _, _] =>
+  | [_, _, pi0, pi1, zeta, gmu, dims, _, sq, fpw, _, _, _, idxc, leaves, _] =>
       (pi0, pi1) = digestHalves pi ∧ ReadsAt rd zeta point ∧ gmu = gen ^ point.length ∧
       point.length < 33 ∧ 1 ≤ logMem ∧ logMem ≤ 32 ∧
       (∃ ds : List E, ds.length = nTables ∧ ReadsAt rd dims (gen ^ logMem :: ds)) ∧
-      ExpTablesAt rd sq ∧ weights.length = nTupleSlots ∧
-      ReadsAt rd fpw weights ∧ ReadsAt rd idxc idxcList ∧ values.length = nTrees ∧
+      ExpTablesAt rd sq ∧ slotPoint.length = busBits ∧
+      ReadsAt rd fpw (eqKernel slotPoint) ∧ ReadsAt rd idxc idxcList ∧ values.length = nTrees ∧
       ReadsAt rd leaves values
   | _ => False
 
 /-- **`verify_tables`' outcome**, from the state `S` the pointer `fs0` names:
 the row counts `rows` are integer words in `table_rows`, and their log-heights, below `31`, in
-`dims_g`; for the layout they give: `bc_point` holds the slot sumcheck's point, the bytecode's
-point being the GKR point's low `logBytecode` coordinates then it; for every check `ev` that
-accepts the returned value `bv` there, from `S` the words `xs` at the cursor run `tablesSeg` to
+`dims_g`; for the layout they give and every check `ev` that accepts the returned value `bv` at
+the bus result's bytecode point, from `S` the words `xs` at the cursor run `tablesSeg` to
 the bus result and the column claims, ending at a state `S'` with nothing waiting; of the
 `N_CLAIMS` claims, the bus's `N_BUS_CLAIMS` values and the public input's three
 are in `claim_pool` (its first slots, and the three from `nPooled`) and the tables' `N_COL_EVALS` at
 `col_eval_words`; `TCtx` holds of them; and the function returns a pointer to a run of `S'`, the cursor
 past `xs`, `g^n` (the table sumcheck's rounds), `bv`, the public input's challenge and
 `col_eval_words`. -/
-def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (weights point values : List E)
+def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (slotPoint point values : List E)
     (rd : Reader) : List E → List E → Prop
-  | [fs0, cur, _, _, zeta, gmu, dims, rows, _, _, beta, pool, chi, _, _, bcp, _],
+  | [fs0, cur, _, _, zeta, gmu, dims, rows, _, _, beta, pool, chi, _, _, _],
       [t', cur', gzcn, bv, rm, cew] =>
       ∀ S : KeccakState, PtrOf rd fs0 S →
       ∃ (xs : List E) (S' : KeccakState) (rowsN : List ℕ) (bus : BusResult)
@@ -273,10 +270,9 @@ def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (weights point
         rowsN.length = nTables ∧ ReadsAt rd rows (rowsN.map eOfNat) ∧
         ReadsAt rd dims (gen ^ logMem :: (tableHeightsOf rowsN).map (gen ^ ·)) ∧
         (∀ h ∈ tableHeightsOf rowsN, h < 31) ∧ ReadsAt rd cur xs ∧
-        (∃ slots : List E, slots.length = busBits ∧ ReadsAt rd bcp slots ∧
-          bus.bytecodePoint = point.take (layoutOf bytecode logMem rowsN).logBytecode ++ slots) ∧
+        bus.bytecodePoint = point.take (layoutOf bytecode logMem rowsN).logBytecode ++ slotPoint ∧
         (∀ ev, BytecodeAt ev bytecode bus.bytecodePoint bv →
-          RunsTo (tablesSeg ev (layoutOf bytecode logMem rowsN) pi weights beta point values)
+          RunsTo (tablesSeg ev (layoutOf bytecode logMem rowsN) pi slotPoint beta point values)
             ⟨S, []⟩ xs (bus, claims) ⟨S', []⟩) ∧
         claims.length = nClaims ∧
         ReadsAt rd pool ((claims.take nBusClaims).map (·.value)) ∧
@@ -289,10 +285,10 @@ def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (weights point
 /-- **`verify_tables` is sound**, for the guest's own bytecode words
 `bytecode`. -/
 def verify_tables_SpecP (P : Program) (bytecode : List K) (rd : Reader) : Prop :=
-  ∀ pi logMem weights point values args rets,
-    TablesPre pi logMem weights point values rd args →
+  ∀ pi logMem slotPoint point values args rets,
+    TablesPre pi logMem slotPoint point values rd args →
     P.Rel rd fn_idx% «verify_tables» args rets →
-      TablesOut bytecode pi logMem weights point values rd args rets
+      TablesOut bytecode pi logMem slotPoint point values rd args rets
 
 end
 end LeanVM.Guest.B1.Tables

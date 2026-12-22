@@ -13,7 +13,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
 open NativeRustcVmArm.Sumcheck (Ctx At frAt)
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Transcript (tstateBytes TStateAt)
-open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff rowsOff eqOff wordEqOff outBytes off)
+open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff rowsOff eqOff wordWeightsOff outBytes off)
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -23,7 +23,7 @@ abbrev loc (m : MachineData) (o : Nat) : BitVec 64 := fbA m + BitVec.ofNat 64 o
 abbrev tA (m : MachineData) : BitVec 64 := m.regs.X0.toBitVec
 abbrev oA (m : MachineData) : BitVec 64 := openOut m
 abbrev scA (m : MachineData) : BitVec 64 := openScratch m
-abbrev iwA (m : MachineData) : BitVec 64 := off (scA m) (wordEqOff + 24 * keccakInputBase)
+abbrev iwA (m : MachineData) : BitVec 64 := off (scA m) (wordWeightsOff + 24 * keccakOutputWords)
 abbrev eqA (m : MachineData) : BitVec 64 := off (scA m) eqOff
 abbrev inRowA (m : MachineData) : BitVec 64 := off (scA m) rowsOff
 abbrev comRowA (m : MachineData) : BitVec 64 := off (scA m) (rowsOff + 1536)

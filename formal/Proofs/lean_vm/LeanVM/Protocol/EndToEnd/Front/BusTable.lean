@@ -42,8 +42,8 @@ noncomputable instance (w : BusWit) : Decidable (w.Shaped I layout) := Classical
 
 /-- **The bus phase, then the table sumcheck**: from the commitment's doom to the table seam on
 the wire. Its lead is the fingerprint challenges' error. The side conditions are the bus phase's
-(`busThenSpec`: the GKR's, the bytecode share's `hs`) and the table phase's (`tablePhaseSpec`: `ξ`'s
-error with the follower's `hxi`, the rounds' `he3`). -/
+(`busThenSpec`: the GKR's) and the table phase's (`tablePhaseSpec`: `ξ`'s error with the
+follower's `hxi`, the rounds' `he3`). -/
 noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (fid : ∀ w : BusWit, w.Shaped I layout → w.alphas.length = 2 ^ busBits →
       TableFid I hI input layout colOf w) (hd : I.d ≤ 2)
@@ -51,11 +51,10 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (hμ : I.μBus ≠ 0)
     (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
-    (hlb : layout.logBytecode ≤ I.μBus) (o₀ : ∀ i, TheOracle I i)
+    (hlb : layout.logBytecode ≤ I.μBus)
     (hlt : abError I L₀ < 1)
     (he4 : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax)
-    (hs : roundError 1 2 + 0 ≤ εmax)
     {T : ℝ≥0∞} (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : xiError L₀ +
       sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T ≤ εmax) :
@@ -66,7 +65,7 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (fun w h16 ↦ if hw : w.Shaped I layout then
       tablePhaseSpec I hI cands input layout colOf w (fid w hw h16) hd hfin hcard he3 hTf
     else specOfFalse fun _ hp ↦ hw ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩)
-    hfin hcard hμ hdepth hbc hlb o₀ hlt he4 hT hlam hs
+    hfin hcard hμ hdepth hbc hlb hlt he4 hT hlam
 
 /-! ## The commitment's doom at the leanISA instance -/
 

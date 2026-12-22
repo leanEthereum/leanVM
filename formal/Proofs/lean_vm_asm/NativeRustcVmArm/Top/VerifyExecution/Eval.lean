@@ -236,8 +236,8 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
     (e0 : st.regs.X0.toBitVec = off (evalFrame m0) 16)
     (e1 : st.regs.X1 = m0.regs.X1) (e2 : st.regs.X2 = m0.regs.X2)
     (e3 : st.regs.X3.toBitVec = off m0.regs.X4.toBitVec 149936)
-    (e4 : st.regs.X4.toNat ≤ 67) (e5 : st.regs.X5.toBitVec = off m0.regs.X4.toBitVec 540440)
-    (e6 : st.regs.X6.toBitVec = off m0.regs.X4.toBitVec 737048) : ProgramEvaluatePre st := by
+    (e4 : st.regs.X4.toNat ≤ 67) (e5 : st.regs.X5.toBitVec = off m0.regs.X4.toBitVec 538880)
+    (e6 : st.regs.X6.toBitVec = off m0.regs.X4.toBitVec 735488) : ProgramEvaluatePre st := by
   have hN : programEvaluateStack ≤ 17984 := by decide
   have hp : 149936 + 24 * st.regs.X4.toNat ≤ 151544 := by omega
   have hF := evalFrame_toNat g
@@ -285,25 +285,25 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
 
 private def EvalWrites (m0 st : MachineData) (q : BitVec 64) : Prop :=
   InRange (off (evalFrame m0) 16) 32 q ∨
-  InRange (off m0.regs.X4.toBitVec 540440) (24 * lowCount) q ∨
-  InRange (off m0.regs.X4.toBitVec 737048) scaledBytes q ∨
+  InRange (off m0.regs.X4.toBitVec 538880) (24 * lowCount) q ∨
+  InRange (off m0.regs.X4.toBitVec 735488) scaledBytes q ∨
   InRange (stackBelow st programEvaluateStack) programEvaluateStack q
 
 private theorem evalWrites_where (g : Geo a m0) {st : MachineData} (h : At m0 st) {q : BitVec 64}
     (hq : EvalWrites m0 st q) :
     (m0.regs.SP.toBitVec.toNat - 18128 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toBitVec.toNat - 144 + 48) ∨
-      InRange (off m0.regs.X4.toBitVec 540440) 247296 q := by
+      InRange (off m0.regs.X4.toBitVec 538880) 247296 q := by
   have hs := g.s
   have hF := evalFrame_toNat g
   have hsl := m0.regs.SP.toBitVec.isLt
   have hN : programEvaluateStack ≤ 17984 := by decide
   have hl : 24 * lowCount = 196608 := rfl
   have hc : scaledBytes = 50688 := rfl
-  have ha := g.wAddr (o := 540440) (by decide)
+  have ha := g.wAddr (o := 538880) (by decide)
   have hn : (off (evalFrame m0) 16).toNat + 32 ≤ 2 ^ 64 := by
     rw [toNat_addr (by rw [hF]; omega), hF]
     omega
-  have hwide := (inRange_nat (p := q) (show (off m0.regs.X4.toBitVec 540440).toNat + 247296 ≤ 2 ^ 64 by rw [ha]; have := g.wN; omega)).mpr
+  have hwide := (inRange_nat (p := q) (show (off m0.regs.X4.toBitVec 538880).toNat + 247296 ≤ 2 ^ 64 by rw [ha]; have := g.wN; omega)).mpr
   have ho : (off (evalFrame m0) 16).toNat = m0.regs.SP.toBitVec.toNat - 144 + 16 := by rw [toNat_addr (by rw [hF]; omega), hF]
   rcases hq with hq | hq | hq | hq
   · have hr := (inRange_nat hn).mp hq
@@ -361,8 +361,8 @@ theorem callEval (hp : Placed code k)
     have hr : st1.data.regs.X4.toBitVec = bus.bytecodePoint.toList.length.toUInt64.toBitVec :=
       (hm1.regs .X4 (.ite valid (.load 1 149928 8) (.lit 0)) rfl).trans (hi.trans hld)
     rw [← UInt64.toNat_toBitVec, hr, UInt64.toNat_toBitVec, hdCount]
-  have e5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 540440 := hm1.regs .X5 (.ptr 1 540440) rfl
-  have e6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 737048 := hm1.regs .X6 (.ptr 1 737048) rfl
+  have e5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 538880 := hm1.regs .X5 (.ptr 1 538880) rfl
+  have e6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 735488 := hm1.regs .X6 (.ptr 1 735488) rfl
   have e22 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 := hm1.regs .X22 (.ptr 1 149928) rfl
   have hprog : progOf st1.data m0.regs.X1 m0.regs.X2 = progOf m0 m0.regs.X1 m0.regs.X2 := by
     have hw := h1.bc g (NativeRustcVm.length_wordsOf ..) (wordsAt_wordsOf g.mB)

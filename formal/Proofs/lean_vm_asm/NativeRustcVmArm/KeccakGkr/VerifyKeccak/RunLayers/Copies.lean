@@ -13,8 +13,8 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm.VerifyKeccak
 open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open NativeRustcVm (Region InAny EWsAt addr_add_add addr_add_zero)
-open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt scratchBytes weightsOff weightsBytes wordEqOff claimBytes)
-open LeanVM.Protocol.Verifier (keccakInputBase keccakInputWords)
+open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt scratchBytes weightsOff weightsBytes wordWeightsOff claimBytes)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords)
 
 public section
 
@@ -64,7 +64,7 @@ private theorem copyLocal (hmemcpy : Memcpy) {ds : List Directive} {j : Nat} {S 
     (hm0 : S.mem = []) (hsp : S.sp = .ptr 0 0) (hkeep : Keeps bodyS S = true)
     (hargs : ∀ st, Match (bodyEnv m0 m) S st →
       st.regs.X0.toBitVec = loc m0 dst ∧ st.regs.X1.toBitVec = loc m0 src ∧ st.regs.X2.toNat = claimBytes)
-    (hdst : dst + claimBytes ≤ 3712) (hsrc : src + claimBytes ≤ 3712)
+    (hdst : dst + claimBytes ≤ 3568) (hsrc : src + claimBytes ≤ 3568)
     (hap : dst + claimBytes ≤ src ∨ src + claimBytes ≤ dst)
     (cont : ∀ m', Body m0 m' → LayerRegs m0 m' →
       NativeRustcVm.BytesAt m'.dmem (loc m0 dst) (bytesOf m.dmem (loc m0 src) claimBytes) →
@@ -106,9 +106,9 @@ theorem claim_same {d d' : DataMem} {p : BitVec 64} (h : ClaimAt d p first)
 
 omit [Host] in
 private theorem frameCopySame (hs : StackOk m0 verifyKeccakStack)
-    {d d' : DataMem} {dst n : Nat} (hd : dst + n ≤ 3792)
+    {d d' : DataMem} {dst n : Nat} (hd : dst + n ≤ 3648)
     (hc : SameOutside d d' (InRange (loc m0 dst) n)) :
-    SameOutside d d' (InRange (base m0 3792) 3792) := by
+    SameOutside d d' (InRange (base m0 3648) 3648) := by
   refine NativeRustcVm.SameOutside.mono hc fun q hq ↦ ?_
   have hw := base_noWrap (m0 := m0) (frame_le.trans hs.2.1)
   exact NativeRustcVmArm.Transcript.inRange_sub hw (by
@@ -141,7 +141,7 @@ theorem sc_ok [Labels] (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a i
 private theorem copy_ts (hs : StackOk m0 verifyKeccakStack)
     (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0))
     {d d' : DataMem} (ht : TStateAt d (tA m0) a sj) (hk : Kept d d')
-    (hc : SameOutside d d' (InRange (base m0 3792) 3792)) :
+    (hc : SameOutside d d' (InRange (base m0 3648) 3648)) :
     TStateAt d' (tA m0) a sj := by
   have htMem : (⟨tA m0, tstateBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
   have haMem : a ∈ inputs a inst values m0 := by simp [inputs]
@@ -154,7 +154,7 @@ private theorem copy_ts (hs : StackOk m0 verifyKeccakStack)
 private theorem frameCopy_scratch (hs : StackOk m0 verifyKeccakStack)
     (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0))
     {d d' : DataMem} {o n : Nat} (hon : o + n ≤ scratchBytes)
-    (hc : SameOutside d d' (InRange (base m0 3792) 3792)) :
+    (hc : SameOutside d d' (InRange (base m0 3648) 3648)) :
     Same d d' (off (scA m0) o) n := by
   refine Same.of_sameOutside hc fun j hj hq ↦ ?_
   have hw : NativeRustcVm.NoWrap (scA m0) scratchBytes := (sc_ok ha).2
@@ -175,34 +175,34 @@ theorem match_litNat {env : Env} {st : MachineData} {S : SState} {r : XReg} {n :
   rw [← UInt64.toNat_toBitVec, hm.regs r _ hr]
   simp only [Sym.eval, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-/-- Save the fixed claim at 248 and initialize the running claim at 1392. -/
+/-- Save the fixed claim at 104 and initialize the running claim at 1248. -/
 theorem runCopies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0) (hcp : Memcpy)
     (h : BeforeCopies a inst m0 m sj first iw inputValue committed)
     (cont : ∀ m', LayerState a inst m0 m' sj first first iw inputValue committed →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b17Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b14Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b15Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b12Offset)⟩ := by
   have hs := hpre.1
   have ha := mainAreas hpre
-  refine copyLocal hcp (dst := 2544) (src := 1400) (b14_in_code.trans hp.1 (by simp [b14])) e14
+  refine copyLocal hcp (dst := 2400) (src := 1256) (b12_in_code.trans hp.1 (by simp [b12])) e12
     hs ha h.body h.regs rfl rfl (by decide) (fun st hm ↦ ?_) (by decide) (by decide) (by decide)
     fun m1 hb1 hr1 hc1 hw1 hk1 ↦ ?_
-  · refine ⟨match_loc (r := .X0) (o := 2544) hm rfl, ?_,
+  · refine ⟨match_loc (r := .X0) (o := 2400) hm rfl, ?_,
       match_litNat (r := .X2) hm rfl (by decide : claimBytes < 2 ^ 64)⟩
-    have e23 : (bodyEnv m0 m).regs .X23 = loc m0 1392 := h.returnPtr
+    have e21 : (bodyEnv m0 m).regs .X23 = loc m0 1248 := h.returnPtr
     have he := hm.regs .X1 _ rfl
     sym_simp at he
-    exact he.trans (by rw [e23]; exact addr_add_add _ _ _)
+    exact he.trans (by rw [e21]; exact addr_add_add _ _ _)
   have temp1 := claim_copy h.firstAt hc1
-  refine copyLocal hcp (dst := 248) (src := 2544) (b15_in_code.trans hp.1 (by simp [b15])) e15
+  refine copyLocal hcp (dst := 104) (src := 2400) (b13_in_code.trans hp.1 (by simp [b13])) e13
     hs ha hb1 hr1 rfl rfl (by decide)
-    (fun _ hm ↦ ⟨match_loc (r := .X0) (o := 248) hm rfl, match_loc (r := .X1) (o := 2544) hm rfl,
+    (fun _ hm ↦ ⟨match_loc (r := .X0) (o := 104) hm rfl, match_loc (r := .X1) (o := 2400) hm rfl,
       match_litNat (r := .X2) hm rfl (by decide : claimBytes < 2 ^ 64)⟩)
     (by decide) (by decide) (by decide) fun m2 hb2 hr2 hc2 hw2 hk2 ↦ ?_
   have first2 := claim_copy temp1 hc2
   have temp2 := claim_same temp1 (local_same hs (by decide) (by decide) (by decide) hw2)
-  refine copyLocal hcp (dst := 1392) (src := 2544) (b16_in_code.trans hp.1 (by simp [b16])) e16
+  refine copyLocal hcp (dst := 1248) (src := 2400) (b14_in_code.trans hp.1 (by simp [b14])) e14
     hs ha hb2 hr2 rfl rfl (by decide)
-    (fun _ hm ↦ ⟨match_loc (r := .X0) (o := 1392) hm rfl, match_loc (r := .X1) (o := 2544) hm rfl,
+    (fun _ hm ↦ ⟨match_loc (r := .X0) (o := 1248) hm rfl, match_loc (r := .X1) (o := 2400) hm rfl,
       match_litNat (r := .X2) hm rfl (by decide : claimBytes < 2 ^ 64)⟩)
     (by decide) (by decide) (by decide) fun m3 hb3 hr3 hc3 hw3 hk3 ↦ ?_
   have first3 := claim_same first2 (local_same hs (by decide) (by decide) (by decide) hw3)
@@ -215,17 +215,17 @@ theorem runCopies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     rw [show off (scA m0) 0 = scA m0 from addr_add_zero _] at hs0
     exact ⟨h.firstWeights.1, NativeRustcVm.Tables.EWsAt.of_same h.firstWeights.2 hs0
       (by rw [Array.length_toList, h.firstWeights.1]; decide)⟩
-  have hiw := frameCopy_scratch hs ha (o := wordEqOff + 24 * keccakInputBase)
+  have hiw := frameCopy_scratch hs ha (o := wordWeightsOff + 24 * keccakOutputWords)
     (n := 24 * keccakInputWords) (by decide) hframe
-  have local_eq {o : Nat} (ho : o + 24 ≤ 3792)
-      (h1 : 3688 ≤ o ∨ o + 24 ≤ 2544) (h2 : 1392 ≤ o ∨ o + 24 ≤ 248)
-      (h3 : 2536 ≤ o ∨ o + 24 ≤ 1392) : Same m.dmem m3.dmem (loc m0 o) 24 :=
+  have local_eq {o : Nat} (ho : o + 24 ≤ 3648)
+      (h1 : 3544 ≤ o ∨ o + 24 ≤ 2400) (h2 : 1248 ≤ o ∨ o + 24 ≤ 104)
+      (h3 : 2392 ≤ o ∨ o + 24 ≤ 1248) : Same m.dmem m3.dmem (loc m0 o) 24 :=
     (local_same hs (by decide) ho h1 hw1).trans
       ((local_same hs (by decide) ho h2 hw2).trans (local_same hs (by decide) ho h3 hw3))
   have hin := EWAt.of_same h.inputAt (local_eq (by decide) (by decide) (by decide) (by decide)) le_rfl
   have hcomm := EWAt.of_same h.committedAt (local_eq (by decide) (by decide) (by decide) (by decide)) le_rfl
-  have hnext : b14Offset + b14.length + b15.length + b16.length = b17Offset := rfl
-  rw [show k + b14Offset + b14.length + b15.length + b16.length = k + b17Offset by omega]
+  have hnext : b12Offset + b12.length + b13.length + b14.length = b15Offset := rfl
+  rw [show k + b12Offset + b12.length + b13.length + b14.length = k + b15Offset by omega]
   exact cont m3 ⟨hb3, hr3, hts, first3, claim3, hfw,
     NativeRustcVm.Tables.EWsAt.of_same h.inputsAt hiw (by rw [Array.length_toList, h.inputSize]),
     h.inputSize, h.firstSize, h.firstSize, hin, hcomm⟩

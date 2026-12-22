@@ -61,18 +61,17 @@ def vsFramesL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
     (none, .inl fn_idx% «certify_placement», vsNsV [131, 4], vsNsV [337, 338]),
     (none, .inl fn_idx% «log2_ceil_in_the_exponent__L16_L34», vsNsV [337, 4], vsNsV [339]),
     (none, .inr (.n 341, vsSqpNames), vsNsV [363, 361, 362], vsNsV [364]),
-    (none, .inl fn_idx% «verify_bus_gkr», vsNsV [658, 660, 316, 317, 25], vsNsV [661, 662, 663]),
-    (none, .inl fn_idx% «verify_tables», vsNsV [661, 662, 0, 1, 317, 316, 119, 26, 4, 401, 657, 6, 664, 665, 663,
-      700, 25], vsNsV [701, 702, 703, 704, 705, 706]),
-    (some (.n 712), .inl fn_idx% «verify_sub_loop0», vsNsV [713, 707, 710, 664], []),
-    (none, .inl fn_idx% «keccak_claims», vsNsV [701, 716, 714], vsNsV [717, 718, 719]),
-    (none, .inl fn_idx% «verify_keccak», vsNsV [717, 702, 707, 710, 714, 718, 719, 708, 709, 25],
-      vsNsV [720, 721, 722]),
-    (none, .inl fn_idx% «ring_switch_target», vsNsV [709, 984], vsNsV [1498]),
-    (none, .inr (.n 341, vsOpenNames), vsNsV [114, 2113, 2112, 331, 334, 337, 721, 2115, 4],
-      vsNsV [2116, 2117, 2118, 2119, 2120]),
-    (none, .inl fn_idx% «check_opening_terminal», vsNsV [4, 317, 664, 705, 316, 703, 120, 707, 131, 1514, 338, 708,
-      985, 2117, 2118, 2119, 2120, 2116, 362, 339], [])]
+    (none, .inl fn_idx% «verify_bus_gkr», vsNsV [521, 523, 316, 317, 25], vsNsV [524, 525, 526]),
+    (none, .inl fn_idx% «verify_tables», vsNsV [524, 525, 0, 1, 317, 316, 119, 26, 4, 564, 520, 6, 527, 528, 526, 25], vsNsV [565, 566, 567, 568, 569, 570]),
+    (some (.n 576), .inl fn_idx% «verify_sub_loop0», vsNsV [577, 571, 574, 527], []),
+    (none, .inl fn_idx% «keccak_claims», vsNsV [565, 580, 578], vsNsV [581, 582, 583]),
+    (none, .inl fn_idx% «verify_keccak», vsNsV [581, 566, 571, 574, 578, 582, 583, 572, 573, 25],
+      vsNsV [584, 585, 586]),
+    (none, .inl fn_idx% «ring_switch_target», vsNsV [573, 848], vsNsV [1362]),
+    (none, .inr (.n 341, vsOpenNames), vsNsV [114, 1977, 1976, 331, 334, 337, 585, 1979, 4],
+      vsNsV [1980, 1981, 1982, 1983, 1984]),
+    (none, .inl fn_idx% «check_opening_terminal», vsNsV [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338, 572,
+      849, 1981, 1982, 1983, 1984, 1980, 362, 339], [])]
 
 theorem vs_framesSk : vsCPre.filterMap vsFrameSk = vsFramesL := by decide +kernel
 
@@ -138,8 +137,8 @@ structure VsOracleVals (bs : List ℕ) (a : ℕ × ℕ × ℕ) (outs : List (Lis
     (vsNsV (vsRetVarsV.getD j [])).map σ = (outs.getD j ([], [])).1
   alloc : ∀ i < 17, σ (.n (vsAllocVars.getD i 0)) = ptr (vb bs i)
   run1 : σ (.n 363) = ptr a.1
-  run2 : σ (.n 658) = ptr a.2.1
-  run3 : σ (.n 2113) = ptr a.2.2
+  run2 : σ (.n 521) = ptr a.2.1
+  run3 : σ (.n 1977) = ptr a.2.2
 
 /-- **The body's values the frames pass** on an honest child, own buffers at `bs`, exponent tables at
 `sqE`, the callees' results `outs` (of `verify_tables`' results, its state's run and cursor). -/
@@ -153,13 +152,13 @@ structure VsBodyVals {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   stack : σ (.n 337) = gen ^ Tables.stackTotal S.kappas
   spfSel : σ (.n 341) = gen ^ (S.μs - 20)
   oodCh : σ (.n 361) = challengeOf S.oodSt
-  gkrCur : σ (.n 660) = ptr (ChildSegs.cG bs)
-  vtSt : σ (.n 701) = ptr (stAt (outs.getD 7 ([], [])) 0)
-  vtCur : σ (.n 702) = ptr (S.cK bs)
-  tau : σ (.n 707) = gen ^ S.τ
-  loopIf : σ (.n 712) ≠ 0 ↔ S.τ ≠ 0
-  one713 : σ (.n 713) = 1
-  kcCur : σ (.n 716) = ptr (S.cL bs)
+  gkrCur : σ (.n 523) = ptr (ChildSegs.cG bs)
+  vtSt : σ (.n 565) = ptr (stAt (outs.getD 7 ([], [])) 0)
+  vtCur : σ (.n 566) = ptr (S.cK bs)
+  tau : σ (.n 571) = gen ^ S.τ
+  loopIf : σ (.n 576) ≠ 0 ↔ S.τ ≠ 0
+  one577 : σ (.n 577) = 1
+  kcCur : σ (.n 580) = ptr (S.cL bs)
 
 /-- **The values the frames of the non-slot callees pass**, on an honest child: own buffers at `bs`,
 exponent tables at `sqE`, frame runs at `a`, the callees' results `outs`. -/
@@ -283,26 +282,26 @@ theorem vs_frame6 : FrameOk σ (vsFrame σ 6) (kidAt (S.kids bs sqE a Q) [] outs
     have h := vs_outAt S ho hlen (j := 6) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   obtain ⟨q, b, S', -, hq, -⟩ := hO
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 6 (by norm_num) (by rw [hq]; simp [vsRetVarsV])
-  show [σ (.n 658), σ (.n 660), σ (.n 316), σ (.n 317), σ (.n 25)] =
+  show [σ (.n 521), σ (.n 523), σ (.n 316), σ (.n 317), σ (.n 25)] =
     [ptr a.2.1, ptr (ChildSegs.cG bs), gen ^ S.d, ptr (vb bs 5), ptr (vb bs 1)]
   rw [V.run2, V.gkrCur, V.depth, vs_al S V (i := 5) (n := 317) (by norm_num) rfl,
     vs_al S V (i := 1) (n := 25) (by norm_num) rfl]
 
 theorem vs_frame8 : FrameOk σ (vsFrame σ 8) (kidAt (S.kids bs sqE a Q) [] outs 8) (outs.getD 8 ([], [])) := by
   have ek : kidAt (S.kids bs sqE a Q) [] outs 8 =
-      ⟨fn_idx% «verify_sub_loop0», decide (S.τ ≠ 0), [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 8)],
-        [(vb bs 8, S.kPt.take S.τ), (vb bs 13, S.kPt.take S.τ)], Returns []⟩ := by
+      ⟨fn_idx% «verify_sub_loop0», decide (S.τ ≠ 0), [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 9)],
+        [(vb bs 9, S.kPt.take S.τ), (vb bs 13, S.kPt.take S.τ)], Returns []⟩ := by
     rw [vs_kidAt_take]; rfl
   refine frameOk_of rfl ek rfl (decide_eq_decide.mpr V.loopIf) (fun _ ↦ ?_) fun ht ↦ ?_
-  · show [σ (.n 713), σ (.n 707), σ (.n 710), σ (.n 664)] = [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 8)]
-    rw [V.one713, V.tau, vs_al S V (i := 13) (n := 710) (by norm_num) rfl, vs_al S V (i := 8) (n := 664) (by norm_num) rfl]
+  · show [σ (.n 577), σ (.n 571), σ (.n 574), σ (.n 527)] = [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 9)]
+    rw [V.one577, V.tau, vs_al S V (i := 13) (n := 574) (by norm_num) rfl, vs_al S V (i := 9) (n := 527) (by norm_num) rfl]
   · have hO : Returns [] (outs.getD 8 ([], [])).1 (outs.getD 8 ([], [])).2 := by
       have h := vs_outAt S ho hlen (j := 8) (by norm_num) (by rw [ek]; exact ht); rw [ek] at h; exact h
     rw [hO.1]; rfl
 
 /-- `keccak_claims`' results: its state's run, the two dot products. -/
-theorem vs_kcRets : σ (.n 717) = ptr (stAt (outs.getD 9 ([], [])) 0) ∧
-    σ (.n 718) = dot (kcEs S.vtSt) S.kIns ∧ σ (.n 719) = dot (kcCs S.vtSt) S.kOuts := by
+theorem vs_kcRets : σ (.n 581) = ptr (stAt (outs.getD 9 ([], [])) 0) ∧
+    σ (.n 582) = dot (kcEs S.vtSt) S.kIns ∧ σ (.n 583) = dot (kcCs S.vtSt) S.kOuts := by
   have ek : kidAt (S.kids bs sqE a Q) [] outs 9 = (S.kids bs sqE a Q).getD 9 noKid (outs.take 9) :=
     vs_kidAt_take _ _ _
   have hO : RunOut S.kcSt [] [dot (kcEs S.vtSt) S.kIns, dot (kcCs S.vtSt) S.kOuts] (outs.getD 9 ([], [])).1
@@ -329,10 +328,10 @@ theorem vs_frame9 : FrameOk σ (vsFrame σ 9) (kidAt (S.kids bs sqE a Q) [] outs
     have h := vs_outAt S ho hlen (j := 9) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   obtain ⟨q, hq, -⟩ := hO
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 9 (by norm_num) (by rw [hq]; simp [vsRetVarsV])
-  show [σ (.n 701), σ (.n 716), σ (.n 714)] =
+  show [σ (.n 565), σ (.n 580), σ (.n 578)] =
     [ptr (stAt (ChildSegs.vtRes (outs.take 9)) 0), ptr (S.cL bs), ptr (vb bs 14)]
   rw [ChildSegs.vtRes, vs_take_getDV outs (by norm_num : 7 < 9), V.vtSt, V.kcCur,
-    vs_al S V (i := 14) (n := 714) (by norm_num) rfl]
+    vs_al S V (i := 14) (n := 578) (by norm_num) rfl]
 
 theorem vs_frame10 : FrameOk σ (vsFrame σ 10) (kidAt (S.kids bs sqE a Q) [] outs 10) (outs.getD 10 ([], [])) := by
   have ek : kidAt (S.kids bs sqE a Q) [] outs 10 =
@@ -351,13 +350,13 @@ theorem vs_frame10 : FrameOk σ (vsFrame σ 10) (kidAt (S.kids bs sqE a Q) [] ou
   obtain ⟨q, -, -, hq, -⟩ := hO
   obtain ⟨k1, k2, k3⟩ := vs_kcRets S V ho hlen
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 10 (by norm_num) (by rw [hq]; simp [vsRetVarsV])
-  show [σ (.n 717), σ (.n 702), σ (.n 707), σ (.n 710), σ (.n 714), σ (.n 718), σ (.n 719), σ (.n 708),
-      σ (.n 709), σ (.n 25)] =
+  show [σ (.n 581), σ (.n 566), σ (.n 571), σ (.n 574), σ (.n 578), σ (.n 582), σ (.n 583), σ (.n 572),
+      σ (.n 573), σ (.n 25)] =
     [ptr (stAt (ChildSegs.kcRes (outs.take 10)) 0), ptr (S.cK bs), gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 14),
       dot (kcEs S.vtSt) S.kIns, dot (kcCs S.vtSt) S.kOuts, ptr (vb bs 11), ptr (vb bs 12), ptr (vb bs 1)]
   rw [ChildSegs.kcRes, vs_take_getDV outs (by norm_num : 9 < 10), k1, k2, k3, V.vtCur, V.tau,
-    vs_al S V (i := 13) (n := 710) (by norm_num) rfl, vs_al S V (i := 14) (n := 714) (by norm_num) rfl,
-    vs_al S V (i := 11) (n := 708) (by norm_num) rfl, vs_al S V (i := 12) (n := 709) (by norm_num) rfl,
+    vs_al S V (i := 13) (n := 574) (by norm_num) rfl, vs_al S V (i := 14) (n := 578) (by norm_num) rfl,
+    vs_al S V (i := 11) (n := 572) (by norm_num) rfl, vs_al S V (i := 12) (n := 573) (by norm_num) rfl,
     vs_al S V (i := 1) (n := 25) (by norm_num) rfl]
 
 theorem vs_frame11 : FrameOk σ (vsFrame σ 11) (kidAt (S.kids bs sqE a Q) [] outs 11) (outs.getD 11 ([], [])) := by
@@ -368,8 +367,8 @@ theorem vs_frame11 : FrameOk σ (vsFrame σ 11) (kidAt (S.kids bs sqE a Q) [] ou
   have hO : (outs.getD 11 ([], [])).1 = [S.rs.1] := by
     have h := vs_outAt S ho hlen (j := 11) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 11 (by norm_num) (by rw [hO, List.length_singleton]; rfl)
-  show [σ (.n 709), σ (.n 984)] = [ptr (vb bs 12), ptr (vb bs 15)]
-  rw [vs_al S V (i := 12) (n := 709) (by norm_num) rfl, vs_al S V (i := 15) (n := 984) (by norm_num) rfl]
+  show [σ (.n 573), σ (.n 848)] = [ptr (vb bs 12), ptr (vb bs 15)]
+  rw [vs_al S V (i := 12) (n := 573) (by norm_num) rfl, vs_al S V (i := 15) (n := 848) (by norm_num) rfl]
 
 /-- **The frames match the callees** on an honest child, from the values the frames pass and the slots'
 frames' match. -/

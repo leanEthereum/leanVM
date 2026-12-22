@@ -15,7 +15,7 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 @[expose] public section
 
 abbrev sideRegions (m0 : MachineData) : List (BitVec 64 × Nat) :=
-  [(base m0 7168, 7168), (m0.regs.X2.toBitVec, 153560)]
+  [(base m0 7072, 7072), (m0.regs.X2.toBitVec, 153560)]
 abbrev sideEnv (m0 m : MachineData) : Env := Env.ofMachine m (sideRegions m0)
 abbrev StackWrite (m0 : MachineData) (q : BitVec 64) : Prop :=
   InRange (stackBelow m0 verifyBusBalanceStack) verifyBusBalanceStack q
@@ -46,14 +46,14 @@ theorem side_wf (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body
 theorem side_block (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf : Body m0 m)
     {S S' : SState} (hm : Match (sideEnv m0 m) S m) (hm' : Match (sideEnv m0 m) S' m')
     (hsp : S'.sp = S.sp) {hi lo localMax : Nat} (hhi : hi ≤ 153560)
-    (hwrite : FitsWrites S' localMax hi lo = true) (hle : localMax ≤ 7072 := by decide) : Body m0 m' ∧
+    (hwrite : FitsWrites S' localMax hi lo = true) (hle : localMax ≤ 6976 := by decide) : Body m0 m' ∧
       SameOutside m.dmem m'.dmem (fun q ↦ StackWrite m0 q ∨ BusWrite m0 lo (hi-lo) q) := by
   have hS := pre_stack h
   have hwf := side_wf h hf
   have hn := hS.2.1
   have hN := N_ge
   have hnw : m0.regs.X2.toBitVec.toNat + 153560 ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
-  have hw : ∀ w ∈ S'.mem, (w.r = 0 ∧ w.off + w.n ≤ 7072) ∨
+  have hw : ∀ w ∈ S'.mem, (w.r = 0 ∧ w.off + w.n ≤ 6976) ∨
       (w.r = 1 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) := by
     intro w hw
     have H := List.all_eq_true.mp hwrite w hw
@@ -77,7 +77,7 @@ theorem side_block (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf 
     obtain ⟨w, hw', b, sz, hb, h1, h2⟩ := hq'
     rcases hw w hw' with ⟨hr, hend⟩ | ⟨hr, hlo, hend⟩
     · rw [hr] at hb
-      change some (base m0 7168, 7168) = some (b,sz) at hb
+      change some (base m0 7072, 7072) = some (b,sz) at hb
       cases hb
       exact .inl (Bus.frame_inRange hn hN ((Sym.inRange_iff (base_noWrap (by omega))).mpr
         ⟨by omega, by omega⟩))
@@ -141,11 +141,11 @@ theorem block_side_write (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {lo
   omega
 
 theorem side_callee (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {Nc : Nat} (hh : 7168 + Nc ≤ verifyBusBalanceStack) {q : BitVec 64}
+    {Nc : Nat} (hh : 7072 + Nc ≤ verifyBusBalanceStack) {q : BitVec 64}
     (hq : InRange (stackBelow m Nc) Nc q) : StackWrite m0 q := by
   have hN := (pre_stack h).2.1
   have hm : Nc ≤ m.regs.SP.toNat := (hf.stackOk (pre_stack h) rfl hh).2.1
-  have hspf : m.regs.SP.toNat = m0.regs.SP.toNat - 7168 := by
+  have hspf : m.regs.SP.toNat = m0.regs.SP.toNat - 7072 := by
     rw [← UInt64.toNat_toBitVec, hf.sp, base_toNat (by omega)]
   change InRange (base m Nc) Nc q at hq
   change InRange (base m0 verifyBusBalanceStack) verifyBusBalanceStack q
@@ -221,8 +221,8 @@ theorem SideTrack.keepBytecode {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L m
 
 /-- Intervals disjoint from the accumulator's result keep their contents. -/
 theorem acc_keep (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf : Body m0 m)
-    {o : Nat} (ho : o+32 ≤ 7168) {ivs : List (Nat × Nat)}
-    (hb : ivs.all (fun p ↦ decide (p.2 ≤ 7168)) = true)
+    {o : Nat} (ho : o+32 ≤ 7072) {ivs : List (Nat × Nat)}
+    (hb : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true)
     (hm : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o+32 ≤ p.1)) = true)
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m accumulateSideStack)
       accumulateSideStack q ∨ AccWritten m0 o q)) : KeepIv ivs m0 m.dmem m'.dmem := by
@@ -235,7 +235,7 @@ theorem acc_keep (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf : 
   · exact outs_not_frame h _ (.inr (.inl (bus_sub (pre_bus h).2.1 (by rfl) hq))) (loc_in j hi)
 
 theorem acc_track (h : VerifyBusBalancePre a s0 L m0) {start : Mem 64} {m m' : MachineData}
-    (hf : Body m0 m) (T : SideTrack m0 start m.dmem) {o : Nat} (ho : o + 32 ≤ 7168)
+    (hf : Body m0 m) (T : SideTrack m0 start m.dmem) {o : Nat} (ho : o + 32 ≤ 7072)
     (hm : sharedIv.all (fun p ↦ decide (p.2 ≤ o) || decide (o+32 ≤ p.1)) = true)
     (sv : Saved m m') (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m accumulateSideStack)
       accumulateSideStack q ∨ AccWritten m0 o q)) : SideTrack m0 start m'.dmem := by

@@ -12,13 +12,13 @@ namespace NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm.VerifyKeccak
 open NativeRustcVm.Transcript NativeRustcVm.Layout NativeVm.Model
-open LeanVM.Protocol.Verifier (keccakSegmentBits keccakOutputWords keccakInputWords keccakInputBase)
+open LeanVM.Protocol.Verifier (keccakSegmentBits keccakOutputWords keccakInputWords)
 open NativeRustcVm (Region InAny EWsAt EWAt Apart NoWrap)
-open NativeRustcVm.KeccakGkr (scratchBytes wordEqOff)
+open NativeRustcVm.KeccakGkr (scratchBytes wordWeightsOff)
 
 @[expose] public section
 
-abbrev owAddr (m0 : MachineData) := wordEqA m0
+abbrev owAddr (m0 : MachineData) := wordWeightsA m0
 
 def CommitRun (s : TState) (inst values : Array EW) (m0 : MachineData) (sj : TState)
     (first : KeccakClaimW) (inputWeights : Array EW) (inputValue committed : EW) : Prop :=
@@ -36,11 +36,11 @@ structure AfterDots (a : Region) (s : TState) (inst values : Array EW) (m0 m : M
     (sj : TState) (ow iw : Array EW) (outValue inputValue : EW) : Prop where
   body : Body m0 m
   regs : BatchRegs m0 m
-  x26 : m.regs.X26.toNat = wordEqOff
+  x26 : m.regs.X26.toNat = wordWeightsOff
   ts : TStateAt m.dmem (tA m0) a sj
   rows : CommitRows m0 m ow iw
-  outAt : EWAt m.dmem (loc m0 176) outValue
-  inputAt : EWAt m.dmem (loc m0 200) inputValue
+  outAt : EWAt m.dmem (loc m0 32) outValue
+  inputAt : EWAt m.dmem (loc m0 56) inputValue
   run : (verifyKeccakWords m0.regs.X1.toNat inst values).run s =
     (verifyKeccak inst.size inst (keccakOutputWeights ow, outValue) (iw, inputValue)).run sj
 
@@ -51,13 +51,13 @@ public section
 variable {m0 m m' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 /-- A local lies in the entire `verify_keccak` stack. -/
-theorem local_in (hs : StackOk m0 verifyKeccakStack) {o n : Nat} (h : o + n ≤ 3792)
+theorem local_in (hs : StackOk m0 verifyKeccakStack) {o n : Nat} (h : o + n ≤ 3648)
     {q : BitVec 64} (hq : InRange (loc m0 o) n q) : InRange (base m0 verifyKeccakStack) verifyKeccakStack q :=
   frame_in hs (NativeRustcVm.InRange.of_sub hq (base_noWrap (frame_le.trans hs.2.1)) h)
 
 /-- Changes below a call's SP are inside `verify_keccak`'s stack. -/
 theorem callee_in (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m) {N : Nat}
-    (hN : 3792 + N ≤ verifyKeccakStack) {q : BitVec 64} (hq : InRange (stackBelow m N) N q) :
+    (hN : 3648 + N ≤ verifyKeccakStack) {q : BitVec 64} (hq : InRange (stackBelow m N) N q) :
     InRange (base m0 verifyKeccakStack) verifyKeccakStack q := by
   have hn := hN.trans hs.2.1
   rw [stackBelow_eq hb.sp hn, NativeRustcVmArm.inRange_iff,
@@ -68,7 +68,7 @@ theorem callee_in (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m) {N : Nat}
 /-- A block's writes inhabit one contiguous local. -/
 theorem block_localSame [Labels] (hs : StackOk m0 verifyKeccakStack)
     {S : SState} (hm : Match (bodyEnv m0 m) S m') (hwf : (bodyEnv m0 m).WF) {o n : Nat}
-    (hn : o + n ≤ 3792) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n) :
+    (hn : o + n ≤ 3648) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n) :
     SameOutside m.dmem m'.dmem (InRange (loc m0 o) n) := by
   intro p hp
   refine hm.get?_mem0 hwf fun ⟨w, hw', z, sz, hz, hlo, hhi⟩ => hp ?_
@@ -83,8 +83,8 @@ theorem block_localSame [Labels] (hs : StackOk m0 verifyKeccakStack)
 
 /-- Local bytes survive a callee writing another local and/or an external output. -/
 theorem local_bytes_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
-    {r o n N : Nat} {bs : List UInt8} (hr : r + bs.length ≤ 3792) (ho : o + n ≤ 3792)
-    (hN : 3792 + N ≤ verifyKeccakStack) (hap : r + bs.length ≤ o ∨ o + n ≤ r)
+    {r o n N : Nat} {bs : List UInt8} (hr : r + bs.length ≤ 3648) (ho : o + n ≤ 3648)
+    (hN : 3648 + N ≤ verifyKeccakStack) (hap : r + bs.length ≤ o ∨ o + n ≤ r)
     (hx : NativeRustcVm.BytesAt m.dmem (loc m0 r) bs) {R : BitVec 64 → Prop}
     (hm : SameOutside m.dmem m'.dmem R) (hR : ∀ q, R q → InRange (loc m0 o) n q ∨
       InRange (stackBelow m N) N q ∨ InAny (outputs m0) q) :
@@ -106,8 +106,8 @@ theorem local_bytes_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb 
 
 /-- The extension-word case of `local_bytes_keep`. -/
 theorem local_ew_keep [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
-    {r o n N : Nat} (hr : r + 24 ≤ 3792) (ho : o + n ≤ 3792)
-    (hN : 3792 + N ≤ verifyKeccakStack) (hap : r + 24 ≤ o ∨ o + n ≤ r)
+    {r o n N : Nat} (hr : r + 24 ≤ 3648) (ho : o + n ≤ 3648)
+    (hN : 3648 + N ≤ verifyKeccakStack) (hap : r + 24 ≤ o ∨ o + n ≤ r)
     {x : EW} (hx : EWAt m.dmem (loc m0 r) x) {R : BitVec 64 → Prop}
     (hm : SameOutside m.dmem m'.dmem R) (hR : ∀ q, R q → InRange (loc m0 o) n q ∨
       InRange (stackBelow m N) N q ∨ InAny (outputs m0) q) : EWAt m'.dmem (loc m0 r) x :=
