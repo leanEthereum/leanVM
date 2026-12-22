@@ -22,7 +22,8 @@ mapping (which register or stack slot holds which coefficient) alone:
   result): `hmem` owns the stored slots (`OwnedL`) and the table (`Holds`), and a load after a store reads the
   table through `hmem` (`loadInt_ownedL`) and another slot past the stores (`loadInt_storeInt_apart`);
 - the value goal: the model is unfolded and `canonicalize` brings both sides to one form, each
-  product's operands' `xor` summands sorted and a commutative product's operands ordered, each
+  product's operands' `xor` summands sorted (a summand twice cancelled, `cancelProof`) and a
+  commutative product's operands ordered, each
   product replaced by a variable, then the arguments of the lane operations of the reductions
   sorted the same way (`vpaddq x, x` as `x << 1`); `ac_rfl` closes the two `xor` sums.
 -/

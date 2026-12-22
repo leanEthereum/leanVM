@@ -17,12 +17,16 @@
    `field_x4` call.
 
 An `E` site that adds the product into a value it reads (an accumulator `c`, its three qwords in registers or memory)
-is stated as `c + a * b`. A site the pass cannot handle gets a reason. The pass does not handle sites that accumulate
-in another form or in `F192x4`, that multiply by constants, that interleave with another site, that store a general register or store through a pointer, that write an address register, or that run through
-control flow. It handles loads from the stack and through pointers (`Mem.loadInt` hypotheses at the initial
-registers' addresses), and aligned stores of vector registers to the stack: `F192x4` spills (`field_x4s`), and `E`
-spills and results stored there (`field_es`). A site that stores owns its slots (`OwnedL`) and its table (`Holds`),
-so that a load after a store reads the table or another slot.
+is stated as `c + a * b`. Two `F192x4` sites whose programs interleave are one program (`field_x4p`), and so is one
+`F192x4` site that loads a slot it stored; there a factor's coefficient may be read as the `xor` of two inputs (one
+of them a value of its own, an atom `e i`), and a result the program adds inputs to is stated as their sum with the
+product's coefficient. A site the pass cannot handle gets a reason. The pass does not handle sites that multiply by
+constants, that interleave with more than one site, that store a general register or store through a pointer to a
+slot they load, that write an address register, or that run through control flow. It handles loads from the stack
+and through pointers (`Mem.loadInt` hypotheses at the initial registers' addresses), and aligned stores of vector
+registers to the stack: `F192x4` spills (`field_x4s`), and `E` spills and results stored there (`field_es`). A site
+that stores owns its slots (`OwnedL`) and its table (`Holds`), so that a load after a store reads the table or
+another slot.
 
 The modules go to `FieldLanes64/Sites/Gen/`, which git ignores: run this script before building
 `ProverAsmFieldLanes64Gen`. The modules of `FieldLanes64/Sites/` that are committed (the regression set) are not
