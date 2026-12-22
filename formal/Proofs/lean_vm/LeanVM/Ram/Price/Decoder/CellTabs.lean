@@ -59,6 +59,16 @@ structure TabsSmall (T : CellTabs) : Prop where
   l0Row : Small T.l0Row
   l0Rows : Small T.l0Rows
   oqFnFirst : Small T.oqFnFirst
+  pcsWords : Small T.pcsWords
+  pcsLevelWords : Small T.pcsLevelWords
+  pcsTreeWords : Small T.pcsTreeWords
+  pcsQueriesWords : Small T.pcsQueriesWords
+  pcsLoopWords : Small T.pcsLoopWords
+  pcsLeaf0Row : Small T.pcsLeaf0Row
+  pcsLeaf1Row : Small T.pcsLeaf1Row
+  pcsPathWords : Small T.pcsPathWords
+  pcsWindowWords : Small T.pcsWindowWords
+  pcsPartWords : Small T.pcsPartWords
 
 theorem cellTabs_small : TabsSmall cellTabs where
   main := small_of_all (l := Guest.Sites.mainRowCells) (by decide +kernel)
@@ -81,6 +91,16 @@ theorem cellTabs_small : TabsSmall cellTabs where
   l0Row := small_of_all (l := Guest.Sites.l0RowCellsCells) (by decide +kernel)
   l0Rows := small_of_all (l := Guest.Sites.l0RowsCellsCells) (by decide +kernel)
   oqFnFirst := small_of_all (l := Guest.Sites.oqFnFirstCells) (by decide +kernel)
+  pcsWords := small_of_all (l := Guest.Sites.pcsWordsCells) (by decide +kernel)
+  pcsLevelWords := small_of_all (l := Guest.Sites.pcsLevelWordsCells) (by decide +kernel)
+  pcsTreeWords := small_of_all (l := Guest.Sites.pcsTreeWordsCells) (by decide +kernel)
+  pcsQueriesWords := small_of_all (l := Guest.Sites.pcsQueriesWordsCells) (by decide +kernel)
+  pcsLoopWords := small_of_all (l := Guest.Sites.pcsLoopWordsCells) (by decide +kernel)
+  pcsLeaf0Row := small_of_all (l := Guest.Sites.pcsLeaf0RowCells) (by decide +kernel)
+  pcsLeaf1Row := small_of_all (l := Guest.Sites.pcsLeaf1RowCells) (by decide +kernel)
+  pcsPathWords := small_of_all (l := Guest.Sites.pcsPathWordsCells) (by decide +kernel)
+  pcsWindowWords := small_of_all (l := Guest.Sites.pcsWindowWordsCells) (by decide +kernel)
+  pcsPartWords := small_of_all (l := Guest.Sites.pcsPartWordsCells) (by decide +kernel)
 
 end
 

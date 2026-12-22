@@ -28,9 +28,11 @@ namespace LeanVM.Ram.End
 
 open LeanVM.Ram.Lang (MachineProgram)
 
-/-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
+/-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts and
+from `verify_lean_pcs_statement`'s completeness on a raw statement (`PcsStatementComplete`). -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)
-    (hS : StackFacts) (FD : DecoderFacts PD fun t ↦ Guest.End.decode t.memory) :
+    (hS : StackFacts) (FD : DecoderFacts PD fun t ↦ Guest.End.decode t.memory)
+    (hpcsC : LeanVM.Guest.EndExec.PcsStatementComplete) :
     Security.Theorems (leanVmKnowledgeExtractor := compile PE)
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness :=
@@ -38,7 +40,7 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
   leanVmCompleteness := LeanVM.completeness_of_vcv LeanVM.completeness_holds_vcv
   guestKnowledgeSoundness := guestKnowledge_of_decode decoderObligations_hold FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
-  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
+  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds hpcsC
   batchingSound := LeanVM.Guest.Batch.batchingSound_holds
 
 /--

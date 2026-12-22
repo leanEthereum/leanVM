@@ -26,7 +26,7 @@ cell after them (`pcs_pack`), writes the cell after the whole cells (the last la
 else zero), hashes the cells (`pcs_keccak`), and writes the first hash's two cells and the low limb
 of the second's first to `slot`.
 
-* `pkRef`, `ppRef`: `pcs_pack`'s loop and `pcs_pack`; `PackAt`, `PackM`: their meanings
+* `pkRef`, `ppRef`: `pcs_pack`'s loop and `pcs_pack`; `PackWordAt`, `PackM`: their meanings
   (`pkRef_semC`, `ppRef_sem`); `packAt_iff`: on lanes that are words of `K`, an iteration writes
   `pairCell`.
 * `snRef`: `pcs_statement`, its callees' relations a parameter; `StatementAt`: its meaning at a
@@ -81,7 +81,7 @@ def pkRef (self : FnId) (R : Reader → List E → List E → Prop) : Func PkNam
 
 /-- **An iteration of `pcs_pack`** at `x`: the two lanes at `lanes · x²`, as one cell at
 `cells · x`. -/
-def PackAt (rd : Reader) (lanes cells x : E) : Prop :=
+def PackWordAt (rd : Reader) (lanes cells x : E) : Prop :=
   ∃ lo hi, LoadHolds rd (lanes * (x * x)) 0 lo ∧ LoadHolds rd (lanes * (x * x)) 1 hi ∧
     LoadHolds rd (cells * x) 0 (lo + y * hi)
 
@@ -90,7 +90,7 @@ def PackAt (rd : Reader) (lanes cells x : E) : Prop :=
 theorem pkRef_semC {C : CallRel} (self : FnId) (R : Reader → List E → List E → Prop)
     (x n cells lanes : E) :
     (pkRef self R).SemC C rd [x, n, cells, lanes] [] ↔
-      PackAt rd lanes cells x ∧ IsInK (x * gen + n) ∧
+      PackWordAt rd lanes cells x ∧ IsInK (x * gen + n) ∧
         (x * gen + n ≠ 0 → C self [x * gen, n, cells, lanes] []) := by
   have hn : ∀ ρ : PkName → E, pkNext.eval ρ = ρ .x * gen := fun ρ => by
     rw [pkNext, Tm.eval, Tm.eval, Tm.eval, word_gen]
@@ -152,13 +152,13 @@ theorem ppRef_sem (loop : FnId) (R : Reader → List E → List E → Prop) (lan
 iteration `j < m` holds. -/
 def PackM (rd : Reader) : List E → List E → Prop
   | [lanes, cells, ng], rets => rets = [] ∧ ∃ m < ordG, ng = gen ^ m ∧
-      ∀ j < m, PackAt rd lanes cells (gen ^ j)
+      ∀ j < m, PackWordAt rd lanes cells (gen ^ j)
   | _, _ => False
 
 /-- **An iteration over lanes that are words of `K`** writes their pair's cell. -/
 theorem packAt_iff {lanes cells : E} {ls : List UInt64}
     (hrd : ReadsAt rd lanes (ls.map fun w => ofK (K.ofLane w))) {j : ℕ} (hj : 2 * j + 1 < ls.length) :
-    PackAt rd lanes cells (gen ^ j) ↔ LoadHolds rd cells j (pairCell ls j) := by
+    PackWordAt rd lanes cells (gen ^ j) ↔ LoadHolds rd cells j (pairCell ls j) := by
   have h0 : LoadHolds rd lanes (2 * j) (ofK (K.ofLane (ls.getD (2 * j) 0))) := by
     have := hrd (2 * j) (by rw [List.length_map]; omega)
     rwa [List.getElem_map, ← List.getD_eq_getElem _ 0] at this
@@ -168,7 +168,7 @@ theorem packAt_iff {lanes cells : E} {ls : List UInt64}
   have e : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
   have hc : ofK (K.ofLane (ls.getD (2 * j) 0)) + y * ofK (K.ofLane (ls.getD (2 * j + 1) 0)) =
       pairCell ls j := ofK_add_y_mul_ofK _ _
-  simp only [PackAt, e, loadHolds_mul_gen_pow, Nat.add_zero]
+  simp only [PackWordAt, e, loadHolds_mul_gen_pow, Nat.add_zero]
   constructor
   · rintro ⟨lo, hi, hl, hh, hw⟩
     rwa [loadHolds_unique hl h0, loadHolds_unique hh h1, hc] at hw

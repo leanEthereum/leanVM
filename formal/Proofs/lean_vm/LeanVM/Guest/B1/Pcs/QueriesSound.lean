@@ -113,11 +113,11 @@ theorem leafSound : LeafSound := by
 
 /-- **`pcs_queries` is sound with its walked paths named**, at level `i` and `w` windows, the paths
 by `pw`: on a memory image, under a call relation `C ≤ Rel` unfolding at `V`, a valuation `σ`
-holding the body of the specialisation on `[leaves, reached, eqw, queries, tabs, g^n]`, the records
-naming positions of depth `QW · w + cd` and the split tables at `tabs`, gives its meaning at
-`pcsWalkWith pw …`, the loop's arguments off `σ`. -/
+holding the body of the specialisation on `[leaves, reached, eqw, queries, tabs, g^n]`, `n < 512`,
+the records naming positions of depth `QW · w + cd` and the split tables at `tabs`, gives its
+meaning at `pcsWalkWith pw …`, the loop's arguments off `σ`. -/
 def pcs_queries_sound_SpecP (pw : PathWitness) (i w : ℕ) : Prop :=
-  ∀ (cd n : ℕ), 2 ≤ cd → cd ≤ 8 → n < 2 ^ 32 → ∀ {κ : ℕ}, κ ≤ 32 →
+  ∀ (cd n : ℕ), 2 ≤ cd → cd ≤ 8 → n < 512 → ∀ {κ : ℕ}, κ ≤ 32 →
     ∀ (L : MemoryImage κ) (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap),
       UnfoldsVP coreProgram rd C V → CallRel.Le C (coreProgram.Rel rd) →
     ∀ (fm : Fn) (σ : Val) (leaves reached eqw queries tabs : E) (rets : List E),
@@ -236,7 +236,7 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
     (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP coreProgram rd C V) (hCle : CallRel.Le C (coreProgram.Rel rd))
     {i w cd n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hcd : 2 ≤ cd) (hcd8 : cd ≤ 8) (hn1 : 1 ≤ n)
-    (hn : n < 2 ^ 32) {τ : Val} (hA : BlockOkC C rd τ (pqLoopA (levelBase i) w))
+    (hn : n < 512) {τ : Val} (hA : BlockOkC C rd τ (pqLoopA (levelBase i) w))
     (hnl : τ pqNLast = gen ^ (n - 1))
     (hrecs : QueryRecsOk rd (τ pqQueries) n (qw * w + cd) cd)
     (hT : SplitTabs rd (τ pqTabs)) {j : ℕ} (hx : τ pqXi = gen ^ j) (hj : j < n)
@@ -276,7 +276,8 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
   have hrec : τ pqRec = pathRecPtr (τ pqLinks) j := by
     rw [hrecP, hprev, pathRecPtr, mul_assoc, ← pow_add, Nat.mul_add, Nat.mul_one]
   -- the slot
-  obtain ⟨slot, hslot, hq, hmark⟩ := oqSlot_sound hκ hrd hn1 hn (queries := pqQueries)
+  obtain ⟨slot, hslot, hq, hmark⟩ := oqSlot_sound hκ hrd hn1 (lt_trans hn (by decide))
+    (queries := pqQueries)
     (nLast := pqNLast) (mark := pqXi) (k := pqSlot)
     (fun a ha ↦ hA.atom (pqLoopA_mem_slot ha)) hnl
   have hq' : τ pqQuery = τ pqQueries * gen ^ slot := hq
@@ -348,8 +349,8 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
   have hP' := hP j ws folds q (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf]))
     (τ (.n pqW)) (τ pqFold) (by
       rw [p0, p1, p2, p3, p4, p5]
-      exact ⟨hlen, rfl, lt_trans hj (lt_trans hn (by decide)), rfl, rfl, hfirst, hws, hin, hq2,
-        hT, hnode, l2, hrun, l4, l5⟩)
+      exact ⟨hlen, rfl, lt_trans hj hn, rfl, rfl, hfirst, hws, hin, hq2, hT, hnode, l2, hrun, l4,
+        l5⟩)
   rw [p1, p6, p7] at hP'
   -- the walked path off the frames is `pw`'s
   have hw : walkedOn pw rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ =
@@ -513,7 +514,7 @@ theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
           gen ^ levelQueries n i] [r] := by
   intro σt queries tabs r hG hrecs hT hc
   obtain ⟨κ, -, hκ, L, hrd⟩ := hG
-  obtain ⟨-, hQ, -, -, -, -, -, -, hcd1, hcd2, -, hw1, hw2, hdep, -⟩ := levelTables h16 h32 hi
+  obtain ⟨-, -, -, -, -, -, -, -, hcd1, hcd2, -, hw1, hw2, hdep, -⟩ := levelTables h16 h32 hi
   have hcd2' : 2 ≤ levelCapDepth n i := le_trans (by decide) hcd1
   have hcd8 : levelCapDepth n i ≤ 8 := by
     have h : pcsCapMin + pcsCaps ≤ 9 := by decide
@@ -521,9 +522,8 @@ theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
   rw [← hdep, Nat.add_comm (levelCapDepth n i)] at hrecs
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
   have h := pcs_queries_sound pathBodySound leafSound i hw1 (le_trans hw2 (by decide))
-    (levelCapDepth n i) (levelQueries n i) hcd2' hcd8
-    (lt_of_lt_of_le hQ (Nat.pow_le_pow_right (by decide) (by decide))) hκ L rd hrd C V hU hC fn _
-    _ _ _ _ _ _ hfind hpar hbody hrecs hT
+    (levelCapDepth n i) (levelQueries n i) hcd2' hcd8 (levelQueries_lt h16 h32 hi) hκ L rd hrd C V
+    hU hC fn _ _ _ _ _ _ _ hfind hpar hbody hrecs hT
   obtain rfl : r = 0 := by simpa using h.1
   exact h
 

@@ -1,0 +1,92 @@
+module
+
+public import LeanVM.Ram.Decoder.PcsWalk
+public import LeanVM.Ram.Decoder.CompiledSigs
+public import LeanVM.Guest.DecodeR.Pcs
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledReplay
+import LeanVM.Ram.Decoder.CompiledFlat
+
+/-!
+# The fast decoder compiled: a raw leanPCS statement's claims and openings
+
+`Guest/DecodeR/Pcs.lean`: a frame's words at a site (`siteWords`), a hashed window's data
+(`shakeDataR`), a walked path (`pathWitnessR`, `walkedAtR`), a level's walked paths and its phase
+of openings (`pcsWalkR`, `pcsPhaseR`, `pcsLevelR`), a claim with its opening (`pcsOpeningR`) and
+a statement's (`pcsWitR`). The opening's proof is written by the walk of
+`Ram/Decoder/PcsWalk.lean` (`proofOfRead_eq`).
+-/
+
+namespace LeanVM.Ram.Decoder
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+
+@[expose] public section
+
+/-- `proofOfRead` is the walk the program runs. -/
+theorem proofOfRead_eq (n : ℕ) (root : LeanPcs.Digest320) (xs : List E)
+    (os : List (List LeanPcs.Opening)) :
+    LeanPcs.proofOfRead n root xs os = Pcs.proofOfReadK n root xs os :=
+  (Pcs.proofOfReadK_eq n root xs os).symm
+
+ram_rewrite proofOfRead_eq
+
+ram_enc LeanPcs.Tie
+ram_enc LeanPcs.Walked
+
+-- The recursions compiled on demand here, by the parameter they decrease.
+ram_measure LeanVM.Guest.DecodeR.walkFramesR := fun _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.walkedsR := fun _ _ _ _ _ _ _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.capPathR := fun _ _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.withCapR := fun _ _ _ _ _ _ ws ↦ ws.length
+ram_measure LeanVM.Guest.DecodeR.fullFromP := fun _ _ ps _ ↦ ps.length
+ram_measure LeanVM.Guest.DecodeR.queryMarksR := fun _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.pcsLevelsR := fun _ _ _ _ _ _ _ m _ ↦ m
+ram_measure LeanVM.Guest.DecodeR.pcsOpeningsR := fun _ _ _ _ _ _ m _ ↦ m
+
+ram_compile siteWordsC := @siteWords
+
+ram_compile shakeDataRC := @shakeDataR
+
+ram_compile walkFramesRC := @walkFramesR
+
+ram_compile partFrameRC := @partFrameR
+
+ram_compile pathWitnessRC := @pathWitnessR
+
+ram_compile leafRowRC := @leafRowR
+
+ram_compile walkedAtRC := @walkedAtR
+
+ram_compile walkedsRC := @walkedsR
+
+ram_compile capPathRC := @capPathR
+
+ram_compile withCapRC := @withCapR
+
+ram_compile fullStepPC := fullStepP
+
+ram_compile fullFromPC := fullFromP
+
+ram_compile queryMarksRC := @queryMarksR
+
+ram_compile pcsWalkRC := @pcsWalkR
+
+ram_compile pcsPhaseRC := @pcsPhaseR
+
+ram_compile pcsLevelRC := @pcsLevelR
+
+ram_compile pcsLevelsRC := @pcsLevelsR
+
+ram_compile claimBytesLC := claimBytesL
+
+ram_compile pcsOpeningRC := @pcsOpeningR
+
+ram_compile pcsOpeningsRC := @pcsOpeningsR
+
+ram_compile pcsWitRC := @pcsWitR
+
+end
+
+end LeanVM.Ram.Decoder

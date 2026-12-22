@@ -6,13 +6,15 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Ram.Decoder.CompiledSigs
 public import LeanVM.Ram.Decoder.CompiledReplay
 public import LeanVM.Ram.Decoder.CompiledLog
+public import LeanVM.Ram.Decoder.CompiledPcs
 import LeanVM.Guest.Fast.DiscreteLog
 import LeanVM.Ram.Compiler
 
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry
 
-The witness (`decWitR`: the children of their walks, the raw checks, the direct DA check), the
+The witness (`decWitR`: the children of their walks, the raw checks, the raw leanPCS statements,
+the direct DA check), the
 decoder from a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary
 returned and the children's walks from the bytecode's length, `kidOutsK`; `decodeSitesD_snd`), and
 the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
@@ -34,6 +36,7 @@ open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 -- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
 ram_measure LeanVM.Guest.Fast.squaresFrom := fun _ n ↦ n
 ram_measure LeanVM.Guest.Fast.powsFrom := fun _ n ↦ n
+ram_measure LeanVM.Guest.DecodeR.rawPcsListR := fun _ _ _ _ _ _ _ n _ ↦ n
 
 ram_compile decKidRC := @decKidR
 
@@ -42,6 +45,10 @@ ram_compile kidsRC := @kidsR
 ram_compile rawXmssRC := @rawXmssR
 
 ram_compile rawSphincsRC := @rawSphincsR
+
+ram_compile rawPcsRC := @rawPcsR
+
+ram_compile rawPcsListRC := @rawPcsListR
 
 ram_compile daOptRC := @daOptR
 

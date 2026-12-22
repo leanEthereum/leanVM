@@ -208,9 +208,9 @@ theorem openLoop0_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
   refine ⟨?_, fun hlt ↦ ?_⟩
   · rw [m10, m9, m8, m7, m6, m15, m14, m13, m12, m11, m21, m20, m19, m18, m17, c16, e0, e2, e3,
       e4, e5, word_gen] at hcall
-    rw [gen_pow_stride pcsLv j, gen_pow_stride pcsLs j, pow_add, gen_pow_stride pcsFold j,
-      pow_one, show pcsLv = 10 from rfl, show pcsLs = 10 from rfl, show pcsFold = 5 from rfl]
-    convert hcall using 3 <;> ring
+    rw [gen_pow_stride pcsLv j, pow_add, gen_pow_stride pcsFold j, pow_one,
+      show pcsLv = 10 from rfl, show pcsFold = 5 from rfl]
+    convert hcall using 3 <;> ring_nf
   · have hne : σ (.n 24) ≠ 0 := by
       rw [a24, m23, c22, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
@@ -248,10 +248,9 @@ theorem openLoop1_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
   refine ⟨?_, fun hlt ↦ ?_⟩
   · rw [m16, m15, m14, m13, m12, m21, m20, m19, m18, m17, m22, m23, m11, m10, m9, m8, m25, m24,
       c7, e0, e2, e3, e4, e5, e6, word_two_pow (by decide)] at hcall
-    rw [gen_pow_stride pcsLv j, gen_pow_stride pcsLs j, pow_add, gen_pow_stride pcsFold j,
-      gen_pow_stride 2 j, show pcsLv = 10 from rfl, show pcsLs = 10 from rfl,
-      show pcsFold = 5 from rfl]
-    convert hcall using 3 <;> ring
+    rw [gen_pow_stride pcsLv j, pow_add, gen_pow_stride pcsFold j, gen_pow_stride 2 j,
+      show pcsLv = 10 from rfl, show pcsFold = 5 from rfl]
+    convert hcall using 3 <;> ring_nf
   · have hne : σ (.n 28) ≠ 0 := by
       rw [a28, m27, c26, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
@@ -577,6 +576,7 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
     (by show _ = claim.value + s0.squeeze.1 * commitment.oodValue; rfl) rfl hchain hfin
     (by
       show (gluedTerms n fd 0 ds + (eqEval _ _ + s0.squeeze.1 * eqEval _ _)) * res = _
+      rw [show levelFold 0 = pcsFold0 by decide]
       rw [heps] at hacc
       linear_combination hacc)
   refine ⟨rfl, ?_⟩
@@ -591,10 +591,12 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
       ds.flatMap (·.xs) ++ fd.xs := by
     rw [← hxsl]
     exact readN_of_readsAt hxs
+  have hlast := pcsLevelOf_final (rd := rd) (V := V) (n := n) σ tabs
+  rw [← hm, hcl, hres] at hlast
   have hphases : (List.range (levelCount n)).map (pcsLevelOf rd V n σ tabs) =
       ds.map (·.phase) ++ [fd.phase] := by
     rw [← hmL, List.range_succ, List.map_append, List.map_singleton, hchain.phases, hdsl,
-      List.range_eq_range', hphf, pcsLevelOf_final σ tabs]
+      List.range_eq_range', hphf, hlast]
   rw [hread, hphases]
   exact hrun
 

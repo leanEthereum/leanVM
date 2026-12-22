@@ -31,8 +31,8 @@ of the guest's cells (`pathOf`) that `pcs_same`, `pcs_reach` and `pcs_merge` are
 * `walkFrames_along`: the frames of a window walk, along the walk's siblings (`pwSibs`).
 * `pathWitness_eq`: the witness's path is `pathOf` at an owner and siblings, where its frames are
   along the siblings and its leaf's node is the row's when it hashes no level.
-* **`pathBodySound`**: `PathBodySound pathWitness`. The owner's exponent is read by `Main.gLog`,
-  right below `2^34` (`PathPre.small`), and each dispatch's arm by `logGT`.
+* **`pathBodySound`**: `PathBodySound pathWitness`. The owner's exponent is read by `idxLog`,
+  right below `512` (`PathPre.small`), and each dispatch's arm by `logGT`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -184,7 +184,7 @@ siblings `sibs`: where the hinted owner's exponent is `o`, the path's frames are
 the row's leaf, and, when it hashes no level, the cells the body loads are the leaf's node's. -/
 theorem pathWitness_eq {c w : ℕ} {V : FrameMap} {q o : ℕ} {row : List K}
     {sibs : List Digest320} (hs : sibs.length = (Tie.ofCode c).hashed (qw * w))
-    (ho : (if 3 ≤ c then Main.gLog (σ (.n (ppOwner (c - 3)))) else 0) = o)
+    (ho : (if 3 ≤ c then idxLog (σ (.n (ppOwner (c - 3)))) else 0) = o)
     (hfs : FramesAlong (leafDigest row) q (pathFrames V σ c w) sibs)
     (h0 : sibs = [] → pathLeafNode σ c w = leafDigest row) :
     pathWitness c w rd V σ q row = pathOf w c o q row sibs := by
@@ -276,9 +276,11 @@ public theorem pathBodySound : PathBodySound pathWitness := by
       have hW1 := pcsWalk_walked hU hWk hpre.node hwins
       have hF1 := walkFrames_along hU hpre.node hWk hwins
       obtain ⟨hno, hpt⟩ := hk _ hW1
-      have ho : (if 3 ≤ 3 + d then Main.gLog (σ (.n (ppOwner (3 + d - 3)))) else 0) = o := by
+      have ho512 : o < 512 := lt_trans hoj hpre.small
+      have hg : Main.gLog (gen ^ o) = o := Main.gLog_gen_pow (lt_trans ho512 (by decide))
+      have ho : (if 3 ≤ 3 + d then idxLog (σ (.n (ppOwner (3 + d - 3)))) else 0) = o := by
         rw [ite_eq_left (Nat.le_add_right 3 d), Nat.add_sub_cancel_left, hown,
-          Main.gLog_gen_pow (lt_trans hoj hpre.small)]
+          idxLog_eq_gLog (by rw [hg]; exact ho512), hg]
       have hpf : pathFrames V σ (3 + d) w =
           walkFrames V σ (ppMergeK d) (ppI w d) ++ partFrame V σ d w := by
         rw [pathFrames, ite_eq_right h2, ite_eq_right h3, Nat.add_sub_cancel_left]

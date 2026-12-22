@@ -129,7 +129,7 @@ theorem pcs_absorb_loop_iff (rd : Reader) (pg msg chain : E) :
         ⟨(pcs_absorb_pair_iff rd _ _).mpr hB, hK, hnext⟩)))
 
 /-- `abRef`'s call names the loop's relation. -/
-private theorem ab_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
+theorem ab_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
     (abRef fn_idx% «pcs_absorb_loop0»
       fun rd => coreProgram.Rel rd fn_idx% «pcs_absorb_loop0»).body :=
   (Cmd.callsOk_append _ _).mpr ⟨(Cmd.callsOk_append _ _).mpr ⟨⟨trivial, trivial⟩,

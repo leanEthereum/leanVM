@@ -106,7 +106,7 @@ walk of the verifier's skeleton a pass a level, `decoderBytesF`): its bytes are 
 
 * `decWitR_eq`: off a dictionary whose logarithm is a logarithm, `decWitR` of the children's walks
   is `decWitN` at the frame map `framesR` (what `decodeR` reads);
-* `decodeSites_eq_decodeR`: on a lane table of `2^8` to `2^63` powers, `decodeSites = decodeR`;
+* `decodeSites_eq_decodeR`: on a lane table of `2^9` to `2^63` powers, `decodeSites = decodeR`;
 * **`decodeSites_eq`**: on a valid execution of the guest, `decodeSites` is `End.decode`.
 -/
 
@@ -200,7 +200,7 @@ theorem kidOutR_eq {d : Dict} (hls : Lanes256 d) (dl₀ : K → Option ℕ) (L :
 
 section Witness
 
-variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (hls : Lanes256 d)
+variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (hls : Lanes512 d)
   (L : MemoryImage κ)
 include hdl hls
 
@@ -214,7 +214,7 @@ theorem decKidR_eq (bytecode : List K) (c : ℕ) :
       kidBytesN bytecode (rdR d L) (framesR d L (fn_idx% verify_sub)
         (subArgs (rdR d L) (End.mainValWith (rdR d L)) c) []) (framesR d L)
         (cursorLenWith (dlR d dl₀)) := by
-    rw [kidOutR_eq hls]
+    rw [kidOutR_eq hls.lanes256]
     rfl
   rw [decKidR, decKid, kidStmtR_eq hdl L, hp, readCells_eq d L, limb0_mul_gen_pow, mw_eq d L]
 
@@ -282,7 +282,7 @@ theorem decWitR_eq (bytecode : List K) :
   dsimp only
   rw [h1, rawXmssR_eq, rawSphincsR_eq, ← List.range_eq_range', ← List.range_eq_range']
   simp only [xmssCheckR_eq]
-  simp only [sphincsCheckR_eq hls]
+  simp only [sphincsCheckR_eq hls.lanes256]
   rw [NodeWitness.mk.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
@@ -312,10 +312,10 @@ noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : Lean
     (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[9]"))) 0
   ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs d L dl₀ outs⟩
 
-/-- **On a lane table of `2^8` to `2^63` powers, `decodeSites` is `decodeR`.** -/
+/-- **On a lane table of `2^9` to `2^63` powers, `decodeSites` is `decodeR`.** -/
 theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (prog : LeanIsaProgram) (L : MemoryImage κ)
-    (S : ℕ) (hm : max κ prog.logSize < 64) (h8 : 8 ≤ prog.logSize) :
+    (S : ℕ) (hm : max κ prog.logSize < 64) (h9 : 9 ≤ prog.logSize) :
     decodeSites d dl₀ prog L S = decodeR d dl₀ prog L S := by
   have hN : 2 ^ max κ prog.logSize ≤ 2 ^ 64 - 1 := by
     have := Nat.pow_le_pow_right (show 0 < 2 by omega) (show max κ prog.logSize ≤ 63 by omega)
@@ -324,10 +324,10 @@ theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d 
   have hd := (tables_replayR dl₀ prog L genPows S Registers.initial h0 hc0).1
   unfold decodeSites decodeR
   dsimp only
-  have h256 : 256 ≤ 2 ^ max κ prog.logSize :=
-    Nat.pow_le_pow_right (show 0 < 2 by omega) (show 8 ≤ max κ prog.logSize by omega)
+  have h512 : 512 ≤ 2 ^ max κ prog.logSize :=
+    Nat.pow_le_pow_right (show 0 < 2 by omega) (show 9 ≤ max κ prog.logSize by omega)
   rw [decIvR_eq, decStmtR_eq (dlR_spec hd hN hdl),
-    decWitR_eq (dlR_spec hd hN hdl) ⟨_, hd, hN, h256⟩]
+    decWitR_eq (dlR_spec hd hN hdl) ⟨_, hd, hN, h512⟩]
 
 /-- **On a valid execution of the guest, `decodeSites` is `End.decode`**, for any fallback logarithm
 and any dictionary whose two tables are empty. -/

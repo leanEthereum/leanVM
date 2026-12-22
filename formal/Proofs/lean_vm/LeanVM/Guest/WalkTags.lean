@@ -20,7 +20,8 @@ A function's precondition names tuples of its frame cells in relations by tag (`
   windows the walks of `opening_first` and of `opening_queries`' loops dispatch on
   (`lean_ethereum.py`), which `opening_queries` hands them;
 * `tagTabs = 2^21`: `WinTabs` on `[tabs]`, the window table `open_stacked__L{m}` takes as an
-  argument, which its decodes and grinds read;
+  argument, which its decodes and grinds read, and which the leanPCS opening's functions pass from
+  `main`'s raw loop down to `level_positions`;
 * `lqTag n pd`, above `2^21`: `QWins` at path depth `pd` on `[queries]` and `n_last = g^n`, a
   constant of `level_queries`, which `open_stacked` assumes at the rate's arm of its dispatch
   (`Check.selTag`, below `2^26`).

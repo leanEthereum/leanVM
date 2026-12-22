@@ -84,7 +84,7 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
       fun c _ => claimCells_length c.toClaim]
     simp [hData, MainData.Y, Digest.claimCells]
   · rw [length_flatMap_const _ LeanVM.Guest.Prover.pcsStatementCells Digest.pcsCells
-      fun c _ => pCells_length c]
+      fun c _ => pcsStatementCells_length c]
     simp [hData, MainData.P]
   · exact length_hCover
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]

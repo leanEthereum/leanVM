@@ -264,33 +264,6 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
     · refine ⟨W + c + 1, ?_, Or.inr (Or.inl rW1)⟩
       rw [hV.aNext]; exact hW' 1
 
-/-- **A loop `g` complete from every counter within its chain's words**, from each iteration complete given the rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
-theorem loopChain_complete {k : ℕ} {g : FnId} {Lin : Layout} {argsOf : ℕ → List E}
-    {T : ℕ → ℕ → Reader → Tree → Prop} {K : ℕ → ℕ} {nk : ℕ}
-    (hstep : ∀ t c Bt, c + 1 + t = nk →
-      (c + 1 < nk → CompleteAtLR fs cert k g Lin (argsOf (c + 1)) (Returns []) (T t (c + 1)) (· ≤ Bt)) →
-      CompleteAtLR fs cert k g Lin (argsOf c) (Returns []) (T (t + 1) c)
-        (· ≤ fs g + (if c + 1 < nk then Bt else fs (tailKey g)) + K c)) :
-    ∀ c < nk, CompleteAtDTBR fs cert k g Lin (argsOf c) (Returns []) (T (nk - c) c)
-      (loopChainB fs g K (nk - c - 1) c) := by
-  have key : ∀ t c, c + 1 + t = nk →
-      CompleteAtLR fs cert k g Lin (argsOf c) (Returns []) (T (t + 1) c) (· ≤ loopChainB fs g K t c) := by
-    intro t
-    induction t with
-    | zero =>
-      intro c hc
-      refine (hstep 0 c 0 hc fun h => absurd h (by omega)).mono (fun x hx => le_of_le_of_eq hx ?_)
-        fun _ _ ht => ht
-      simp only [loopChainB, show ¬ c + 1 < nk by omega, ↓reduceIte]
-    | succ t ih =>
-      intro c hc
-      refine (hstep (t + 1) c _ hc fun _ => ih (c + 1) (by omega)).mono (fun x hx => le_of_le_of_eq hx ?_)
-        fun _ _ ht => ht
-      simp only [loopChainB, show c + 1 < nk by omega, ↓reduceIte]
-  intro c hc
-  rw [show nk - c = nk - c - 1 + 1 by omega]
-  exact (key (nk - c - 1) c (by omega)).toDTBR
-
 /-- **`main_loop6` is complete within its chain's words, placed, its trees exposed**: each iteration's callees within their bounds, their trees satisfying predicates of the memory. -/
 theorem l5_completeAtTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))

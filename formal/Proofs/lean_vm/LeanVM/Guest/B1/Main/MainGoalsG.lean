@@ -233,13 +233,13 @@ theorem tableP_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ}
     ReadsAt rd (gen ^ (hPos iv s w fs fp 3 + pcsCells * t)) (LeanVM.Guest.Prover.pcsStatementCells c) := by
   obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
   rw [pow_add]
-  exact B1.Main.readsAt_flatMap_of (w := pcsCells) _ (fun a _ => pCells_length a)
+  exact B1.Main.readsAt_flatMap_of (w := pcsCells) _ (fun a _ => pcsStatementCells_length a)
     (hOwn_reads h (i := 3) (by omega)) t htl
 
 theorem tableP_region {t k : ℕ} (ht : t < rP s w) (hk : k < pcsCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 3 + pcsCells * t + k) :=
   table_region (f := LeanVM.Guest.Prover.pcsStatementCells) (by omega) rfl
-    (fun a _ => pCells_length a) (by simpa using ht) hk
+    (fun a _ => pcsStatementCells_length a) (by simpa using ht) hk
 
 /-! ## The chain of the claims opened -/
 

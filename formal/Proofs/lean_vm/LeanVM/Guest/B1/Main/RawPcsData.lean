@@ -6,8 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.InterfaceC
+public import LeanVM.Guest.Core
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Digest.ListFns
+public import Spec.Guest.Prover
+import LeanVM.Guest.ClaimCells
 
 /-!
 # The raw leanPCS statements' data
@@ -15,16 +19,23 @@ public import LeanVM.Guest.B1.Digest.ListFns
 `RawPData nrp P nrx nrs cv tb op sq Lin`: what `main_loop5` needs of its caller's words `Lin`, for `nrp` raw statements after `nrx` raw leanXMSS and `nrs` raw leanSPHINCS signatures. `P` is the leanPCS region's size, `cv` its first coverage word, `tb` the leanPCS table's first word, `op` the first word of the chain `pcs_opened`, `sq` the exponent table's.
 
 Per raw statement `j < nrp`: its slot below `P`; its statement `st j`, the statement of its claims' bytes, each claim with an accepted opening (`wj j`); the claims of the first `j` statements together, `opened j`. On every memory holding `Lin`: the coverage word at `cv + slot j` is `g^(nrx + nrs + j)`, the three cells at `tb + PCS_CELLS · slot j` are the statement's, cell `j` of the chain is `g^(opened j)` for `j ≤ nrp`, and the exponent table is at `sq`. Those words are among `Lin`'s.
+
+`pcsStatementCells_length`: a leanPCS statement's cells are `PCS_CELLS`.
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Digest (pcsCells)
 
 @[expose] public section
+
+/-- A leanPCS statement's cells are three. -/
+theorem pcsStatementCells_length (st : LeanPcs.Statement) :
+    (LeanVM.Guest.Prover.pcsStatementCells st).length = pcsCells := by
+  simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, Node.length_pcsStatementBytes]
 
 /-- **The raw leanPCS statements' honest data.** -/
 structure RawPData (nrp P nrx nrs cv tb op sq : ℕ) (Lin : Layout) where

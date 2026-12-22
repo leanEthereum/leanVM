@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.Budget.ClosedDefs
 public import LeanVM.Guest.Budget.DeployedBudget
+public import LeanVM.Guest.B1.Pcs.Placed
 
 namespace LeanVM.Guest.EndExec
 
@@ -22,6 +23,12 @@ open LeanVM.Prover.Exec
 open scoped ENNReal
 
 @[expose] public section
+
+/-- **`verify_lean_pcs_statement` is complete on a raw statement's claims and openings**, at the
+deployed instance (`B1.Pcs.PcsCompleteW`): what the guest's completeness takes of the leanPCS
+verifier's functions. -/
+abbrev PcsStatementComplete : Prop :=
+  B1.Pcs.PcsCompleteW B2C.fs B2C.cert B1.Pcs.pcsHints B1.Pcs.pcsT B1.Pcs.pcsB
 
 /-- **Every node within the budget has a reference run** (`Ref.Ok`): its run on the honest memory valid, within the
 executor's `maxSteps` steps (`refRunExists`, `CoreMode/Fam/Ref.lean`). -/
