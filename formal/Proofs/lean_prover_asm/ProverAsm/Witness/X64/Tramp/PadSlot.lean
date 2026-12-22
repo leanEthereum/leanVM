@@ -737,6 +737,188 @@ public structure Mid (x : PadCtx) (s : Nat) (d d4 : MachineData) : Prop where
 
 end
 
+/-! ## The copy's tail and the next slot -/
+
+section
+variable [Kraken.Labels] {x : PadCtx}
+
+/-- The tail's bytes. -/
+@[expose] public def PadCtx.tl (x : PadCtx) (s : Nat) : Nat := (4096 - x.h s) % 64
+
+/-- The ghosts at the loop's exit. -/
+@[expose] public def xVars (x : PadCtx) (s : Nat) : Nat → BitVec 64 :=
+  vf [(42, BitVec.ofNat 64 (x.h s)), (43, 4096#64 - BitVec.ofNat 64 (x.h s)),
+    (61, BitVec.ofNat 64 (x.B s))]
+
+/-- What the tail writes: its bytes, `memcpy`'s scratch and the return slot. -/
+@[expose] public def W2 (x : PadCtx) (s : Nat) (p : BitVec 64) : Prop :=
+  InRange (x.D s + BitVec.ofNat 64 (x.h s + x.B s)) (x.tl s) p ∨
+    x.F.toNat - x.S ≤ p.toNat ∧ p.toNat < x.F.toNat + 8
+
+omit [Kraken.Labels] in
+theorem tl_add {s : Nat} (N : SlotNums x s) : x.h s + x.B s + x.tl s = 4096 := N.hB
+
+omit [Kraken.Labels] in
+theorem tl_lt (s : Nat) : x.tl s < 64 := Nat.mod_lt _ (by decide)
+
+/-- Slot `s`'s block and padding lanes miss `Fr`. -/
+theorem slot_Fr (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
+    ∀ i < 4096, ¬ x.Fr (x.D s + BitVec.ofNat 64 i) ∧ ¬ x.Fr (x.P s + BitVec.ofNat 64 i) := by
+  intro i hi
+  have := N.dB; have := N.dC; have := N.pB; have := N.pN
+  have hcs := hx.colStk; have hps := hx.padStk; have := hx.colN; have := hx.padN
+  have hsk := stk_toNat hx; have hF := F_toNat hx; have := hx.fS
+  unfold Apart at hcs hps
+  have e1 : (x.D s + BitVec.ofNat 64 i).toNat = (x.D s).toNat + i := toNat_add_ofNat_of (by omega)
+  have e2 : (x.P s + BitVec.ofNat 64 i).toNat = (x.P s).toNat + i := toNat_add_ofNat_of (by omega)
+  unfold PadCtx.Fr
+  rw [e1, e2]
+  omega
+
+/-- The tail's writes are the slot's. -/
+theorem W2_sub (hx : PadOk x) {s : Nat} {p : BitVec 64} (hp : W2 x s p) :
+    InRange (x.D s + BitVec.ofNat 64 (x.h s + x.B s)) (x.tl s) p ∨ x.Fr p := by
+  rcases hp with hp | hp
+  · exact .inl hp
+  · right; unfold PadCtx.Fr; have := F_toNat hx; omega
+
+/-- The frame's words from offset `8` miss the tail's writes. -/
+theorem W2_frame (hx : PadOk x) {s : Nat} (N : SlotNums x s) {o : Nat} (h8 : 8 ≤ o) (ho : o < 1320) :
+    ¬ W2 x s (x.F + BitVec.ofNat 64 o) := by
+  have := slot_inCol N; have := tl_add N; have := N.dC; have := N.dB
+  have hfo := frame_toNat hx ho
+  rintro (h | h)
+  · by_cases h0 : x.tl s = 0
+    · rw [h0] at h; unfold InRange at h; omega
+    have hD : (x.D s + BitVec.ofNat 64 (x.h s + x.B s)).toNat = (x.D s).toNat + (x.h s + x.B s) :=
+      toNat_add_ofNat_of (by have := hx.colN; omega)
+    refine notCol hx (X := x.D s + BitVec.ofNat 64 (x.h s + x.B s)) (len := x.tl s) (by omega)
+      (by omega) (frame_inStk hx ho) h
+  · omega
+
+/-- The GOT slot misses the slot's writes. -/
+theorem got_miss (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
+    ∀ i < 8, ¬ (InRange (x.D s) 4096 (gotAddr "memcpy" + BitVec.ofNat 64 i) ∨
+      x.Fr (gotAddr "memcpy" + BitVec.ofNat 64 i)) := by
+  intro i hi
+  have := N.dB; have := N.dC
+  have hgc := hx.gotCol; have hgs := hx.gotStk; have hgn := hx.gotN; have := hx.colN
+  have hsk := stk_toNat hx; have hF := F_toNat hx; have := hx.fS; have := hx.fN
+  unfold Apart at hgc hgs; unfold NoWrap at hgn
+  have e : (gotAddr "memcpy" + BitVec.ofNat 64 i).toNat = (gotAddr "memcpy").toNat + i :=
+    toNat_add_ofNat_of (by omega)
+  rintro (h | h)
+  · rw [inRange_iff (by omega), e] at h; omega
+  · unfold PadCtx.Fr at h; rw [e] at h; omega
+
+/-- The head's words miss the slot's writes. -/
+theorem heads_miss2 (hx : PadOk x) {s : Nat} (N : SlotNums x s) {w : Nat × BitVec 64} (hw : w ∈ x.heads)
+    {i : Nat} (hi : i < 8) :
+    ¬ (InRange (x.D s) 4096 (x.F + BitVec.ofNat 64 (w.1 + i)) ∨ x.Fr (x.F + BitVec.ofNat 64 (w.1 + i))) := by
+  have := heads_off w hw
+  have hl : w.1 + i < 1320 := by omega
+  have := frame_toNat hx hl
+  rintro (h | h)
+  · exact notCol hx N.dC N.dB (frame_inStk hx hl) h
+  · unfold PadCtx.Fr at h; have := hx.fS; have := F_toNat hx; omega
+
+omit [Kraken.Labels] in
+theorem inRange_le {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hn : n ≤ n') : InRange a n' p := by
+  unfold InRange at *; omega
+
+/-- The tail's destination `D'` and source `P'`: where they are. -/
+theorem tail_geo (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
+    let D' := x.D s + BitVec.ofNat 64 (x.h s + x.B s)
+    let P' := x.P s + BitVec.ofNat 64 (x.h s + x.B s)
+    NoWrap D' (x.tl s) ∧ NoWrap P' (x.tl s) ∧ Apart D' (x.tl s) P' (x.tl s) ∧
+      Apart D' (x.tl s) x.F 8 ∧
+      (∀ i < x.tl s, ¬ InRange (x.F - BitVec.ofNat 64 x.S) x.S (D' + BitVec.ofNat 64 i)) ∧
+      (∀ i < x.tl s, ¬ (x.F.toNat ≤ (P' + BitVec.ofNat 64 i).toNat ∧
+        (P' + BitVec.ofNat 64 i).toNat < x.F.toNat + 8)) ∧
+      (∀ p, InRange D' (x.tl s) p → InRange (x.D s) 4096 p) := by
+  intro D' P'
+  have := N.dB; have := N.dC; have := N.pB; have := N.pN; have hab := tl_add N
+  have hcs := hx.colStk; have hps := hx.padStk; have := hx.colN; have := hx.padN
+  have hcp := hx.colPad
+  have hsk := stk_toNat hx; have hsc := scratch_toNat hx; have hF := F_toNat hx; have := hx.fS
+  have := hx.fN
+  unfold Apart at hcs hps hcp
+  have hl : x.h s + x.B s < 2 ^ 64 := by omega
+  have eD : D'.toNat = ((x.D s).toNat + (x.h s + x.B s)) % 2 ^ 64 := by
+    show (x.D s + _).toNat = _; rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := x.h s + x.B s) hl]
+  have eP : P'.toNat = ((x.P s).toNat + (x.h s + x.B s)) % 2 ^ 64 := by
+    show (x.P s + _).toNat = _; rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := x.h s + x.B s) hl]
+  by_cases h0 : x.tl s = 0
+  · rw [h0]
+    refine ⟨by unfold NoWrap; omega, by unfold NoWrap; omega, by unfold Apart; omega, ?_,
+      fun i hi ↦ absurd hi (Nat.not_lt_zero _), fun i hi ↦ absurd hi (Nat.not_lt_zero _),
+      fun p hp ↦ by unfold InRange at hp; omega⟩
+    unfold Apart; omega
+  have eD' : D'.toNat = (x.D s).toNat + (x.h s + x.B s) := by rw [eD]; omega
+  have eP' : P'.toNat = (x.P s).toNat + (x.h s + x.B s) := by rw [eP]; omega
+  refine ⟨by unfold NoWrap; omega, by unfold NoWrap; omega, by unfold Apart; omega,
+    by unfold Apart; omega, fun i hi ↦ ?_, fun i hi ↦ ?_, fun p hp ↦ ?_⟩
+  · have e : (D' + BitVec.ofNat 64 i).toNat = D'.toNat + i := toNat_add_ofNat_of (by omega)
+    exact not_inRange (by omega) (by rw [e]; omega)
+  · have e : (P' + BitVec.ofNat 64 i).toNat = P'.toNat + i := toNat_add_ofNat_of (by omega)
+    rw [e]; omega
+  · rw [inRange_iff (by omega)] at hp ⊢; omega
+
+theorem slot_noWrap4096 (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
+    NoWrap (x.D s) 4096 ∧ NoWrap (x.P s) 4096 ∧ Apart (x.D s) 4096 (x.P s) 4096 := by
+  have := N.dB; have := N.dC; have := N.pB; have := N.pN; have := hx.colPad
+  have := hx.padN; have := hx.colN
+  unfold Apart at *; unfold NoWrap; omega
+
+omit [Kraken.Labels] in
+/-- Slot `s`'s padding lanes from offset `o` are mapped. -/
+theorem P_mapped {s : Nat} (N : SlotNums x s) {dd : DataMem} (h : Mapped dd x.pad (8 * x.padLen))
+    {o n' : Nat} (hle : o + n' ≤ 4096) : Mapped dd (x.P s + BitVec.ofNat 64 o) n' := by
+  have h1 := N.pN; have h2 := N.pB
+  unfold PadCtx.P
+  rw [add_ofNat_add]
+  exact h.shift (by omega)
+
+omit [Kraken.Labels] in
+/-- `s + 1` as the code compares it with the slot count. -/
+theorem succ_beq {s n : Nat} (hs : s < n) (hn : n < 2 ^ 64) :
+    (BitVec.ofNat 64 s + 1#64 == BitVec.ofNat 64 n) = decide (s + 1 = n) := by
+  rw [show BitVec.ofNat 64 s + 1#64 = BitVec.ofNat 64 (s + 1) by rw [BitVec.ofNat_add]]
+  by_cases h : s + 1 = n
+  · subst h; simp
+  · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq]
+    intro he
+    have := congrArg BitVec.toNat he
+    rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt hn] at this
+    exact h this
+
+/-- The stack at RSP `F`. -/
+theorem stack_F (hx : PadOk x) {m : MachineData} (hr : rspOf m = x.F)
+    (hstk : Mapped m.dmem (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)) :
+    StackOk m 0 ∧ StackOk m x.S := by
+  have hF := F_toNat hx; have := hx.fS; have := hx.fN
+  refine ⟨⟨Nat.zero_le _, by rw [hr]; omega, fun i hi ↦ ?_⟩, ⟨by rw [hr]; omega, by rw [hr]; omega, ?_⟩⟩
+  · rw [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
+    exact frame_mapped hx hstk i (by omega)
+  · rw [hr, scratch_eq]
+    exact fun i hi ↦ hstk i (by omega)
+
+omit [Kraken.Labels] in
+/-- The next slot's places. -/
+theorem D_succ (s : Nat) : x.D (s + 1) = x.D s + BitVec.ofNat 64 (8 * x.n) := by
+  unfold PadCtx.D
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2
+  ring
+
+omit [Kraken.Labels] in
+theorem P_succ (s : Nat) : x.P (s + 1) = x.P s + 4096#64 := by
+  unfold PadCtx.P
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2
+
+end
+
 section
 variable [Host] {k : Nat} {x : PadCtx}
 
@@ -938,6 +1120,204 @@ theorem slot_copy1 (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x) {s
   · exact (hreg4 .rbx (by decide) (by decide)).trans (hm3.regs _ _ M6)
   · have := wr (o := 200) (by decide) L15
     simpa only [Sym.eval, BinOp.apply, low_W64, ext_W64, v30] using this
+
+/-- **A slot's tail**: from the loop's exit, `memcpy` of the tail, then the slot loop's head for
+`s + 1`, or the task's end after the last slot. -/
+theorem slot_tail (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x) {s : Nat}
+    {d d4 : MachineData} (h : SlotHead x s d) (hpad : 512 * (s + 1) ≤ x.padLen) (M : Mid x s d d4) :
+    Eventually (step1 Host.exe) (fun st ↦ SlotStep x s d st.data ∧
+      ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
+        (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd))))
+      ⟨d4, Host.addrOf (k + padLoopOut)⟩ := by
+  have N := slotNums hx h.slot hpad
+  obtain ⟨nwD', nwP', apDP', apDF, scD', retP', subD'⟩ := tail_geo hx N
+  obtain ⟨nw4D, nw4P, ap4⟩ := slot_noWrap4096 hx N
+  have hab := tl_add N
+  have hsame4 : SameOutside d.dmem d4.dmem (fun p ↦ InRange (x.D s) 4096 p ∨ x.Fr p) :=
+    M.same.mono fun p hp ↦ hp.imp_left fun h' ↦ inRange_le h' (by omega)
+  have got4 : BytesAt d4.dmem (gotAddr "memcpy")
+      (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt) :=
+    fun i hi ↦ (hsame4 _ (got_miss hx N i (by simpa [Int.toBytes_length] using hi))).trans (h.got i hi)
+  have stk4 := fun i hi ↦ M.kept _ (h.stk i hi)
+  set env := xT.env d4 (rGot x) (xVars x s) (Host.addrOf (k + 837)).toBitVec with henv
+  have hwf : env.WFRo := rGot_wf hx stk4 got4 rfl
+  have v42 : env.vars 42 = BitVec.ofNat 64 (x.h s) := by
+    show xVars x s 42 = _; simp only [xVars, vf, List.lookup, Nat.reduceBEq, Option.getD_some]
+  have v43 : env.vars 43 = 4096#64 - BitVec.ofNat 64 (x.h s) := by
+    show xVars x s 43 = _; simp only [xVars, vf, List.lookup, Nat.reduceBEq, Option.getD_some]
+  have v61 : env.vars 61 = BitVec.ofNat 64 (x.B s) := by
+    show xVars x s 61 = _; simp only [xVars, vf, List.lookup, Nat.reduceBEq, Option.getD_some]
+  have hm4 : Match env xT.S d4 := by
+    refine Tpl.match_of (by simp [RegionsOk, rGot, xT]) (fun p hp ↦ ?_) (fun p hp ↦ by simp [xT] at hp)
+      (fun p hp ↦ by simp [xT] at hp) (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by simp [xT] at hp)
+    · simp only [xT, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl
+      · exact M.rsp.trans (by rw [rsp_eval, F_add_8])
+      · exact M.r13.trans v42.symm
+      · exact M.r12.trans v43.symm
+      · exact M.rbx.trans v61.symm
+    · simp only [xT, List.mem_singleton] at hp
+      subst hp
+      exact got_alias
+    · simp only [xT, List.mem_singleton] at hw
+      subst hw
+      exact got_known got4 hi
+  refine walk_then hp wX hwf ⟨rfl, trivial⟩ rfl hm4 ⟨fun st5 hl ↦ ?_, trivial⟩
+  obtain ⟨hm5, -, hpc5⟩ := hl
+  obtain ⟨X1, X2, X3, X4, X5, X6⟩ := wX_leaf
+  have e16 : env.load 0 16 8 = x.D s := load_of_wordAt (by rw [base0, mem0_env]; exact M.w16)
+  have e8 : env.load 0 8 8 = x.P s := load_of_wordAt (by rw [base0, mem0_env]; exact M.w8)
+  have hbh : bhE.eval env = BitVec.ofNat 64 (x.h s + x.B s) := by
+    show BinOp.apply .or .W64 (env.vars 61) (env.vars 42) = _
+    rw [v61, v42]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    exact or_add N.hBmod (by have := nw4D; unfold NoWrap at this; have := N.hB; omega) N.hlt
+  have hrdi5 : reg st5.data .rdi = x.D s + BitVec.ofNat 64 (x.h s + x.B s) := by
+    refine (hm5.regs _ _ X3).trans ?_
+    show BinOp.apply .add .W64 (bhE.eval env) (env.load 0 16 8) = _
+    rw [hbh, e16]; simp only [BinOp.apply, low_W64, ext_W64]; exact BitVec.add_comm _ _
+  have hrsi5 : reg st5.data .rsi = x.P s + BitVec.ofNat 64 (x.h s + x.B s) := by
+    refine (hm5.regs _ _ X4).trans ?_
+    show BinOp.apply .add .W64 (bhE.eval env) (env.load 0 8 8) = _
+    rw [hbh, e8]; simp only [BinOp.apply, low_W64, ext_W64]; exact BitVec.add_comm _ _
+  have h4096 : (4096#64 - BitVec.ofNat 64 (x.h s)).toNat = 4096 - x.h s := by
+    have := N.hlt
+    rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by simp; omega)),
+      toNat_ofNat_lt (a := x.h s) (by omega)]
+    rfl
+  have hrdx5 : (reg st5.data .rdx).toNat = x.tl s := by
+    show (st5.data.regs.get64 .rdx).toNat = _
+    rw [hm5.regs _ _ X5]
+    show (BinOp.apply .and .W32 (env.vars 43) (BitVec.ofNat 64 63)).toNat = _
+    rw [v43, tail32 (r := 4096#64 - BitVec.ofNat 64 (x.h s)) (by rw [h4096]; omega), h4096,
+      toNat_ofNat_lt (Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide))]
+    rfl
+  have hrsp5 : rspOf st5.data = x.F := (hm5.regs _ _ X1).trans (by
+    show x.F + BitVec.ofInt 64 0 = x.F; simp)
+  have k45 : Kept d4.dmem st5.data.dmem := hm5.kept_ro hwf
+  have s45 : SameOutside d4.dmem st5.data.dmem (fun a ↦ x.F.toNat ≤ a.toNat ∧ a.toNat < x.F.toNat + 8) :=
+    (hm5.sameOutside_within hwf X6).mono fun a ha ↦ by
+      obtain ⟨q, hq, h1, h2⟩ := within_frame (x := x) rfl (by simp) ha
+      simp only [List.mem_singleton] at hq
+      subst hq
+      exact ⟨h1, h2⟩
+  have kd5 : Kept d.dmem st5.data.dmem := M.kept.trans k45
+  have ⟨st0, stS⟩ := stack_F hx hrsp5 (fun i hi ↦ kd5 _ (h.stk i hi))
+  have srcMap : Mapped st5.data.dmem (x.P s + BitVec.ofNat 64 (x.h s + x.B s)) (x.tl s) :=
+    P_mapped N (fun i hi ↦ kd5 _ (h.padMap i hi)) (by omega)
+  have dstMap : Mapped st5.data.dmem (x.D s + BitVec.ofNat 64 (x.h s + x.B s)) (x.tl s) := by
+    have hD := N.dN; have hdb := N.dB
+    unfold PadCtx.D; rw [add_ofNat_add]
+    exact (h.colMap.shift (by omega)).of_kept kd5
+  have hpre : MemcpyPre st5.data := by
+    show StackOk st5.data 0 ∧ Mapped st5.data.dmem (reg st5.data .rdi) (reg st5.data .rdx).toNat ∧
+      Mapped st5.data.dmem (reg st5.data .rsi) (reg st5.data .rdx).toNat ∧
+      NoWrap (reg st5.data .rdi) (reg st5.data .rdx).toNat ∧
+      NoWrap (reg st5.data .rsi) (reg st5.data .rdx).toNat ∧
+      Apart (reg st5.data .rdi) (reg st5.data .rdx).toNat (reg st5.data .rsi) (reg st5.data .rdx).toNat ∧
+      Apart (reg st5.data .rdi) (reg st5.data .rdx).toNat (rspOf st5.data) 8
+    rw [hrdi5, hrsi5, hrdx5, hrsp5]
+    exact ⟨st0, dstMap, srcMap, nwD', nwP', apDP', apDF⟩
+  refine call_leaf hpc5 hmc ⟨hpre, stS, hm5.df.trans M.df⟩ fun st6 hpc6 hrsp6 ⟨hut, hdf6⟩ ↦ ?_
+  obtain ⟨c56, s56, k56, sv56⟩ := Copied.of_memcpy hut (by rw [hrsi5, hrdx5]; exact srcMap)
+    (fun i hi ↦ by
+      rw [hrdx5] at hi; rw [hrdi5]
+      show ¬ InRange (rspOf st5.data - BitVec.ofNat 64 x.S) x.S _
+      rw [hrsp5]; exact scD' i hi)
+  rw [hrdi5, hrsi5, hrdx5] at c56
+  rw [hrdi5, hrdx5] at s56
+  simp only [ProverAsm.Runtime.scratch, hrsp5] at s56
+  have s46 : SameOutside d4.dmem st6.data.dmem (W2 x s) := (s45.trans s56).mono fun p hp ↦ by
+    have hsc := scratch_toNat hx; have hF := F_toNat hx; have := hx.fS; have := hx.fN
+    rcases hp with hp | hp | hp
+    · exact .inr ⟨by omega, hp.2⟩
+    · exact .inl hp
+    · right; rw [inRange_iff (by omega), hsc] at hp; omega
+  have c46 := Copied.pre s45 c56 retP'
+  have k46 : Kept d4.dmem st6.data.dmem := k45.trans k56
+  -- Directive 837: back to the slot loop's head or out.
+  have hrsp6' : rspOf st6.data = x.F + 8#64 := by rw [hrsp6, hrsp5]
+  have stk6 : Mapped st6.data.dmem (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312) :=
+    fun i hi ↦ k46 _ (stk4 i hi)
+  have hwf6 := rF_wf hx stk6 (t := m2T) (vars := fun _ ↦ 0) (ret := 0)
+  have hm6 : Match (m2T.env st6.data (rF x) (fun _ ↦ 0) 0) m2T.S st6.data := by
+    refine Tpl.match_of (by simp [RegionsOk, rF, m2T]) (fun p hp ↦ ?_) (fun p hp ↦ by simp [m2T] at hp)
+      (fun p hp ↦ by simp [m2T] at hp) (fun p hp ↦ by simp [m2T] at hp) (fun w hw ↦ by simp [m2T] at hw)
+      (fun p hp ↦ by simp [m2T] at hp)
+    simp only [m2T, List.mem_singleton] at hp
+    subst hp
+    exact hrsp6'.trans rsp_evalF.symm
+  -- The words at 837.
+  have w6 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 1320 → WordAt d4.dmem (x.F + BitVec.ofNat 64 o) 8 v →
+      WordAt st6.data.dmem (x.F + BitVec.ofNat 64 o) 8 v := fun h8 ho hw ↦
+    wordAt_keep hw s46 fun i hi ↦ W2_frame hx N (by omega) (by omega)
+  set env6 := m2T.env st6.data (rF x) (fun _ ↦ 0) 0
+  have ld : ∀ {o : Nat} {v : BitVec 64}, 8 ≤ o → o + 8 ≤ 1320 →
+      WordAt d4.dmem (x.F + BitVec.ofNat 64 o) 8 v.toNat → env6.load 0 o 8 = v := fun h8 ho hw ↦
+    load_of_wordAt (by rw [rF_base, mem0_env]; exact w6 h8 ho hw)
+  have hd : ∀ {w : Nat × BitVec 64}, w ∈ x.heads → env6.load 0 w.1 8 = w.2 := fun hw ↦
+    ld (by have := heads_off _ hw; omega) (by have := heads_off _ hw; omega) (M.words _ hw)
+  -- The slot's copy.
+  have s4' : SameOutside d4.dmem st6.data.dmem
+      (fun p ↦ InRange (x.D s + BitVec.ofNat 64 (x.h s + x.B s)) (x.tl s) p ∨ x.Fr p) :=
+    s46.mono fun p hp ↦ W2_sub hx hp
+  obtain ⟨c06, s06⟩ := Copied.joinW M.copied M.same c46 s4' (by rw [hab]; exact nw4D)
+    (by rw [hab]; exact nw4P) (by rw [hab]; exact ap4) (fun i hi ↦ slot_Fr hx N i (by omega))
+  rw [hab] at c06 s06
+  have k06 : Kept d.dmem st6.data.dmem := M.kept.trans k46
+  have rbp6 : reg st6.data .rbp = reg d .rbp := (sv56 .rbp rfl).trans ((hm5.regs _ _ X2).trans M.rbp)
+  have l200 : env6.load 0 200 8 = BitVec.ofNat 64 s + 1#64 := ld (by decide) (by decide) M.w200
+  have l88 : env6.load 0 88 8 = BitVec.ofNat 64 x.slots := hd (w := (88, BitVec.ofNat 64 x.slots)) (by simp only [PadCtx.heads]; simp)
+  have l56 : env6.load 0 56 8 = 4096#64 - BitVec.ofNat 64 (8 * x.n) :=
+    hd (w := (56, 4096#64 - BitVec.ofNat 64 (8 * x.n))) (by simp only [PadCtx.heads]; simp)
+  have l64 : env6.load 0 64 8 = BitVec.ofNat 64 (8 * x.n) := hd (w := (64, BitVec.ofNat 64 (8 * x.n))) (by simp only [PadCtx.heads]; simp)
+  have l232 : env6.load 0 232 8 = x.P s - x.D s := ld (by decide) (by decide) M.w232
+  have l168 : env6.load 0 168 8 = x.D s + 63#64 := ld (by decide) (by decide) M.w168
+  have hbeq := succ_beq h.slot hx.slotsLt
+  have got6 : BytesAt st6.data.dmem (gotAddr "memcpy")
+      (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt) :=
+    fun i hi ↦ (s06 _ (got_miss hx N i (by simpa [Int.toBytes_length] using hi))).trans (h.got i hi)
+  obtain ⟨Q0, Q1, Q2, Q3, Q4, Q5⟩ := wM2_leaf
+  have common : ∀ st7 : MachineState, Match env6 wM2.S0 st7.data → SlotStep x s d st7.data ∧
+      st7.data.dmem = st6.data.dmem := fun st7 hm7 ↦ by
+    have hmem7 : st7.data.dmem = st6.data.dmem := hm7.dmem_eq_ro hwf6 Q0
+    refine ⟨⟨hmem7 ▸ c06, hmem7 ▸ s06, hmem7 ▸ k06, (hm7.regs _ _ Q1).trans (rsp_evalF.trans F_add_8),
+      (hm7.regs _ _ Q2).trans rbp6, hm7.df.trans hdf6, hpad⟩, hmem7⟩
+  refine walk_then hp wM2 hwf6 ⟨trivial, trivial, trivial⟩ hpc6 hm6
+    ⟨fun st7 ⟨hm7, hc7, hpc7⟩ ↦ ?_, fun st7 ⟨hm7, hc7, hpc7⟩ ↦ ?_, trivial⟩
+  · obtain ⟨hstep, hmem7⟩ := common st7 hm7
+    have hc1 := hc7.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hc1
+    rw [l200, l88, hbeq] at hc1
+    have hlt : s + 1 < x.slots := by
+      have := h.slot
+      simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hc1
+      omega
+    refine .done _ ⟨hstep, .inl ⟨hlt, hpc7, ?_⟩⟩
+    refine ⟨hstep.rsp, hstep.df, ?_, ?_, ?_, fun w hw ↦ hmem7 ▸ w6 (by have := heads_off _ hw; omega)
+      (by have := heads_off _ hw; omega) (M.words w hw), hlt, hpad,
+      hmem7 ▸ stk6, hmem7 ▸ fun i hi ↦ k06 _ (h.colMap i hi), hmem7 ▸ fun i hi ↦ k06 _ (h.padMap i hi),
+      hmem7 ▸ got6⟩
+    · refine (hm7.regs _ _ Q3).trans ?_
+      show env6.load 0 200 8 = _
+      rw [l200, BitVec.ofNat_add]
+    · refine (hm7.regs _ _ Q5).trans ?_
+      show BinOp.apply .add .W64 (env6.load 0 64 8) (env6.load 0 168 8) = _
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [l64, l168, D_succ]
+      ring
+    · refine (hm7.regs _ _ Q4).trans ?_
+      show BinOp.apply .add .W64 (env6.load 0 56 8) (env6.load 0 232 8) = _
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [l56, l232, D_succ, P_succ]
+      ring
+  · obtain ⟨hstep, -⟩ := common st7 hm7
+    have hc1 := hc7.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hc1
+    rw [l200, l88, hbeq] at hc1
+    have heq : s + 1 = x.slots := by
+      simpa only [Bool.not_eq_false', decide_eq_true_eq] using hc1
+    exact .done _ ⟨hstep, .inr ⟨heq, hpc7⟩⟩
 
 end
 
