@@ -23,11 +23,11 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The second half's counters, `n` words, `p` presorted, at its word `i`: `i` (ghost 24), `8 p`
-(25), `8 - 8 (i - p)` (26), the scratch's word `n / 2 + i - p` (27), `v`'s word `n / 2 + i` (28), the
+(25), `8 + 8 p - 8 i` (26), the scratch's word `n / 2 + i - p` (27), `v`'s word `n / 2 + i` (28), the
 scratch's word `n / 2 + i - 1` (29). -/
 def Idx2 (m0 : MachineData) (n p i : Nat) (g : Nat → BitVec 64) : Prop :=
   g 24 = BitVec.ofNat 64 i ∧ g 25 = BitVec.ofNat 64 (8 * p) ∧
-    g 26 = BitVec.ofNat 64 8 - BitVec.ofNat 64 (8 * (i - p)) ∧
+    g 26 = BitVec.ofNat 64 (8 + 8 * p) - BitVec.ofNat 64 (8 * i) ∧
     g 27 = reg m0 .rdx + BitVec.ofNat 64 (8 * (n / 2 + (i - p))) ∧
     g 28 = reg m0 .rdi + BitVec.ofNat 64 (8 * (n / 2 + i)) ∧
     g 29 = reg m0 .rdx + BitVec.ofNat 64 (8 * (n / 2 + i - 1))

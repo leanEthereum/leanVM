@@ -42,14 +42,20 @@ theorem cond_half (h : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {p : Nat
   show CmpOp.apply .ult .W64 (BitVec.ofNat 64 p) (half.eval E) = _
   rw [ev_half h hn, ult_nat hp (by omega)]
 
+/-- `n - n / 2`, the second half's length. -/
+theorem ev_rest (h : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+    (Sym.bin .sub .W64 (.var 23) half).eval E = BitVec.ofNat 64 (n - n / 2) := by
+  show BinOp.apply .sub .W64 (E.vars 23) (half.eval E) = _
+  have hs : BitVec.ofNat 64 n = BitVec.ofNat 64 (n - n / 2) + BitVec.ofNat 64 (n / 2) := by
+    rw [← BitVec.ofNat_add, Nat.sub_add_cancel (Nat.div_le_self _ _)]
+  rw [ev_half h hn, h, Coarsen.sub64, hs, BitVec.add_sub_cancel]
+
 /-- `p < n - n / 2`, `p` the value of `a`. -/
 theorem cond_rest_of (h : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {a : Sym} {p : Nat}
     (ha : a.eval E = BitVec.ofNat 64 p) (hp : p < 2 ^ 64) :
     (SBool.cmp .ult .W64 a (.bin .sub .W64 (.var 23) half)).eval E = decide (p < n - n / 2) := by
-  show CmpOp.apply .ult .W64 (a.eval E) (BinOp.apply .sub .W64 (E.vars 23) (half.eval E)) = _
-  have hs : BitVec.ofNat 64 n = BitVec.ofNat 64 (n - n / 2) + BitVec.ofNat 64 (n / 2) := by
-    rw [← BitVec.ofNat_add, Nat.sub_add_cancel (Nat.div_le_self _ _)]
-  rw [ha, ev_half h hn, h, Coarsen.sub64, hs, BitVec.add_sub_cancel, ult_nat hp (by omega)]
+  show CmpOp.apply .ult .W64 (a.eval E) ((Sym.bin .sub .W64 (.var 23) half).eval E) = _
+  rw [ha, ev_rest h hn, ult_nat hp (by omega)]
 
 theorem cond_rest (h : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {p : Nat} (hp : p < 2 ^ 64) :
     (SBool.cmp .ult .W64 (.lit p) (.bin .sub .W64 (.var 23) half)).eval E =
@@ -135,8 +141,8 @@ theorem to_ja (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     rw [ev_mul8, ev_half (by rw [Coarsen.envAt_vars, e23, rsi_eq hpre]) (by omega), ofNat_mul8']
   have hx : Idx2 m0 xs.length p p g' := by
     refine ⟨hpr, hpr8, ?_, ?_, ?_, ?_⟩
-    · show BitVec.ofNat 64 8 = BitVec.ofNat 64 8 - BitVec.ofNat 64 (8 * (p - p))
-      rw [Nat.sub_self]; rfl
+    · show BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 + 8 * p) - BitVec.ofNat 64 (8 * p)
+      rw [BitVec.ofNat_add, BitVec.add_sub_cancel]
     · show (add64 (.var 3) (mul8 half)).eval E = _
       rw [ev_add, ehalf, Nat.sub_self, Nat.add_zero]; show g' 3 + _ = _; rw [e3]
     · show (add64 (add64 (.var 22) (mul8 half)) (mul8 pres)).eval E = _
