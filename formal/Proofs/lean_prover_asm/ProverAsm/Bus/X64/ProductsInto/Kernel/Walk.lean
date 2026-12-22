@@ -97,6 +97,19 @@ theorem prodQ3 : prodOk (fun g => List.lookup g (σOf wP2.S0 q3)) (vecsOf st3)
     (fun h i m => .var (abG h m + i)) (fun h i m => .var (cdG h m + i)) = true := by
   decide +kernel
 
+/-- The edges' ghosts are `20` on. -/
+theorem keysE : (σOf wE.S0 q1).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
+theorem keysQ1 : (σOf wQ1.S0 p1).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
+theorem keysP1 : (σOf wP1.S0 q2).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
+theorem keysQ2 : (σOf wQ2.S0 p2).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
+theorem keysP2 : (σOf wP2.S0 q3).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
+
+/-- `a·b`'s ghosts carried through `q2` and `p2`. -/
+theorem keepP1 : (List.range 24).all (fun j => (σOf wP1.S0 q2).lookup (20 + j) == some (.var (20 + j))) = true := by
+  decide +kernel
+theorem keepQ2 : (List.range 24).all (fun j => (σOf wQ2.S0 p2).lookup (20 + j) == some (.var (20 + j))) = true := by
+  decide +kernel
+
 theorem okQ3 : exitOk 392 q3.toCut wQ3.S0 (.var 16) [(0, 0, 392), (1, 0, 192)] = true := by decide +kernel
 
 end

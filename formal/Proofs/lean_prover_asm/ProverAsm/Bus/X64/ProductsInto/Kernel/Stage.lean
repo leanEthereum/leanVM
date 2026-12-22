@@ -68,7 +68,7 @@ theorem redOk_mem {t : Nat → Option Sym} {l : List (Nat × Nat × List Sym × 
   · cases this
 
 /-- The products' lane `p`: `at8 X p · at8 Y p`. -/
-@[expose] abbrev pr (X Y : Fin 8 → E) (p : Nat) : E := at8 X p * at8 Y p
+abbrev pr (X Y : Fin 8 → E) (p : Nat) : E := at8 X p * at8 Y p
 
 /-- A stage's unreduced words: each pair of a vector reduces to its product's limb. -/
 @[expose] def QF (st : Stage) (X Y : Fin 8 → E) (g : Nat → BitVec 64) : Prop :=
