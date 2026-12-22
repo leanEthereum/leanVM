@@ -182,7 +182,7 @@ def argsOk (j : Nat) (S : SState) : Bool :=
 first call. -/
 def pwOk0 (l0 : List Leaf) : Bool :=
   l0.all (fun lf => retIs 308 lf.stop) && l0.all (pwLeaf l0 [.at 994, .call "memcpy" 308]) &&
-    (l0.find? (·.stop == .at 994)).any (fun lf => lf.conds.head? == some (partZero, true)) &&
+    l0.all (fun lf => lf.stop != .at 994 || lf.conds.head? == some (partZero, true)) &&
     edgeOkF 90 σpz p1C padC 11 (leafSt l0 (.at 994)) pwLim &&
     callOkF [] [] [(9, 1280, 80)] p1C (mcC 1) 11 (leafSt l0 (.call "memcpy" 308)) pwLim
       [(9, 1280, 1288)] [] && argsOk 0 (leafSt l0 (.call "memcpy" 308))
@@ -195,7 +195,7 @@ def pwOkC (j r : Nat) (σ : List (Nat × Sym)) (l : List Leaf) : Bool :=
 
 /-- The last call's leaf: the blended words are the partial words. -/
 def pwOk3 (l3 : List Leaf) : Bool :=
-  ((σ4 (leafSt l3 (.call "memcpy" 352))).take 3).zipIdx.all (fun e => unblend e.1.2 == .var (80 + e.2))
+  (List.range 3).all fun i => unblend (sv (σ4 (leafSt l3 (.call "memcpy" 352))) (84 + i)) == .var (80 + i)
 
 /-- The walk `l4` after the last call, to the padding's head, the gathered lanes. -/
 def pwOk4 (l4 : List Leaf) : Bool :=
