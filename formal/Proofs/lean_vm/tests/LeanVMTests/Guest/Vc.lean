@@ -272,18 +272,18 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 191)) =
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 191) (by decide +kernel) rfl (by decide +kernel)
 
-/-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
-example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
+/-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[13]`. -/
+example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 13
     .cell).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[89]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 125)) =
-    some (OffsetInstruction.keccak 77 78 88 82 91 96 92 89 92 92
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[119]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 174)) =
+    some (OffsetInstruction.keccak 107 108 118 112 121 126 122 119 122 122
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 125) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 174) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
@@ -507,10 +507,11 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
-at, each child's proof by `VerifySub.vsBytesOf`. -/
+at, each child's proof by `VerifySub.vsBytesOf`, each raw leanPCS statement's claims and openings by
+`Pcs.pcsWitOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = B1.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
-      (B1.VerifySub.vsBytesOf bytecode) := by
+      (B1.VerifySub.vsBytesOf bytecode) B1.Pcs.pcsWitOf := by
   rw [decode_eq hκ]
 
 end
