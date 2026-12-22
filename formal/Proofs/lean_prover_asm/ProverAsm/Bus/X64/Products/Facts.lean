@@ -554,16 +554,17 @@ theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-! ## A callee's stack -/
 
-/-- A callee entered with RSP the local area's base `l` (`LocOk`) and `Sr` bytes of stack: its
-stack and return address are the function's, below its frame. -/
+/-- A callee entered by a call from the local area's base `l` (`LocOk`), RSP `l - 8`, with `Sr`
+bytes of stack: its stack and return address are the function's, below its frame. -/
 theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l)
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l - 8#64)
     {x : BitVec 64} (hx : scratchRet d Sr x) :
     scratchRet m0 S x ∧ x.toNat < (rspOf m0).toNat - 48 := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
   obtain ⟨-, hl1, hl2⟩ := hl
+  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   unfold scratchRet at hx
   rw [hd, inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hx
   rw [scratchRet_iff hs]
@@ -571,29 +572,31 @@ theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-- A callee's scratch stack is outer memory. -/
 theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l)
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l - 8#64)
     {x : BitVec 64} (hx : scratch d Sr x) : Out σ0 S m0 a x := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
   obtain ⟨-, hl1, hl2⟩ := hl
+  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   unfold scratch at hx
   rw [hd, inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hx
   exact .inr (.inl ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩))
 
-/-- **A callee's runtime precondition**, entered with RSP the local area's base. -/
+/-- **A callee's runtime precondition**, entered by a call from the local area's base. -/
 theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
-    (hd : rspOf d = l) (hk : Kept m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
   have hl' := hl
   obtain ⟨-, hl1, hl2⟩ := hl'
+  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   refine ⟨⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun x hx ho => ?_,
     hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
   · have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-        rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - Sr + i - ((rspOf m0).toNat - S)) := by
+        rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - 8 - Sr + i - ((rspOf m0).toNat - S)) := by
       apply BitVec.eq_of_toNat_eq
       rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
         toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
