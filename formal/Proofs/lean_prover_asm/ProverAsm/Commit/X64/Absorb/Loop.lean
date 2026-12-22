@@ -70,6 +70,7 @@ theorem wI_call_regs : wI.S0.reg .rdi = some (.var 38) ∧
 def σK : List (Nat × Sym) :=
   [(42, .bin .shr .W64 (.var 42) (.lit 1)), (44, .bin .shl .W64 (.bin .shr .W64 (.var 42) (.lit 1)) (.lit 5))]
 theorem eK_ww : writesWithin wI.S0 limF = true := by decide +kernel
+theorem eK_ww96 : writesWithin wI.S0 lim96 = true := by decide +kernel
 theorem eK_ok : callOk2 σK [] [] cI cK 3 wI.S0 limF climS [] = true := by decide +kernel
 theorem eK_cov : (cI.dirty ++ limF ++ climS).all (covered σK (exOf [] []) cI cK) = true := by decide +kernel
 

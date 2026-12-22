@@ -225,6 +225,38 @@ theorem frameAt_toNat (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o : Nat} (ho :
   rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
 
 omit [Kraken.Labels] in
+/-- The frame's byte `o + x`, as a number. -/
+theorem frameAt_add_toNat (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o x : Nat} (hx : o + x < fsz + 8) :
+    (frameAt m0 o + BitVec.ofNat 64 x).toNat = (rspOf m0).toNat - fsz + o + x := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  have hf := frameAt_toNat hrt hS (o := o) (by omega)
+  rw [toNat_add_ofNat _ _ (by rw [hf]; omega), hf]
+
+omit [Kraken.Labels] in
+/-- **A byte of the frame's first `n` bytes**, for a region `0` at the frame: below offset `n`. -/
+theorem inLim_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {env : Env}
+    (hb0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8)) {n : Nat} {a : BitVec 64}
+    (ha : InLim env [(0, 0, n)] a) :
+    (rspOf m0).toNat - fsz ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - fsz + n := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
+  rw [List.mem_singleton] at hq
+  subst hq
+  rw [hb0] at hb
+  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
+  rw [rsp_sub (by omega)] at h1 h2
+  exact ⟨by simpa using h1, h2⟩
+
+omit [Kraken.Labels] in
+/-- A byte of the frame, by its address, is on the entry's stack. -/
+theorem frame_scratch_of {a : BitVec 64} (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S)
+    (h1 : (rspOf m0).toNat - fsz ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : scratchRet m0 S a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  unfold scratchRet
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+omit [Kraken.Labels] in
 /-- **The frame's bytes are apart from what is off the stack.** -/
 theorem frame_apart (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o len : Nat} (ho : o + len ≤ fsz + 8) (hl : 0 < len)
     {b : BitVec 64} {m : Nat} (hoff : OffStack m0 S b m) : Apart (frameAt m0 o) len b m := by

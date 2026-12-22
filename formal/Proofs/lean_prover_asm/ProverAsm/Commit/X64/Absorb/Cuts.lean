@@ -187,7 +187,8 @@ def cH : Cut2 where
   ro := [2]
   ret := 224
 
-/-- After a chunk's `LeafHasher::hash`: the builder (RBX), the chunk's index at `48(%rsp)`. -/
+/-- After a chunk's `LeafHasher::hash`: the builder (RBX), the chunk's index at `48(%rsp)`; an uncut tree's
+`memcpy` (which a cut tree's chunk never reaches) returns to 208. -/
 def cL : Cut2 where
   i := 224
   rs := rs3
@@ -197,6 +198,7 @@ def cL : Cut2 where
   dirty := dirtyO
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
+  ret := 208
 
 /-- The climb's loop head: the level's nodes (RAX, ghost 38) and the next level's (R14, 39), the nodes'
 count (R12, 42), the levels left (RBX, 43); `hash_many_from_state_uninit` returns to 246. -/
