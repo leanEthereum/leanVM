@@ -180,7 +180,7 @@ structure Compiled.Good (cp : Compiled) : Prop where
   pcs : (cp.hints.map (·.1)).Nodup
   pcLt : ∀ e ∈ cp.hints, e.1 < cp.prog.size
   noPrint : ∀ e ∈ cp.hints, ∀ h ∈ e.2, h.isPrint = false
-  count : (cp.hints.flatMap (·.2)).length < noMark
+  count : (cp.hints.flatMap (·.2)).length ≤ noMark
 
 end
 
