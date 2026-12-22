@@ -68,6 +68,21 @@ theorem keccakPhase_eq (layout : LeanVM.Protocol.Verifier.Layout) (ev : List (Li
   rw [Script.vbind_assoc]
   rfl
 
+/-- **The verifier's reduction returns `64` slices.** -/
+theorem vreturns_verifyKeccak_slices {logSteps : Nat} {inst : List E} {output inputs : List E × E}
+    {r : List E × List E} (h : VReturns (verifyKeccak logSteps inst output inputs) r) :
+    r.2.length = 64 := by
+  unfold verifyKeccak at h
+  obtain ⟨_, -, h⟩ := Script.vreturns_bind' h
+  obtain ⟨_, -, h⟩ := Script.vreturns_bind' h
+  obtain ⟨_, -, h⟩ := Script.vreturns_bind' h
+  obtain ⟨_, -, h⟩ := Script.vreturns_bind' h
+  obtain ⟨⟨point, value⟩, -, h⟩ := Script.vreturns_bind' h
+  obtain ⟨slices, hs, h⟩ := Script.vreturns_bind' h
+  obtain ⟨_, -, h⟩ := Script.vreturns_bind' h
+  cases h
+  exact Script.vreturns_readScalars hs
+
 /-- **The stages' contracts, up to the verifier's failure**, for `prove_execution` on the program
 `program` with the witness `w`, against the specification's witness `W` at the rate `ρ`; `busRel`
 relates the verifier's bus result to the Rust's `leaf::BusProof` (the Rust's forms list a product
@@ -108,7 +123,7 @@ structure Stages (C : Callees T) (logBytecode : Nat) (program : T.Program) (w : 
       FollowsUpTo (fun k o ↦ o = openingOf k) (keccakVerifier W.layout ev zs)
         (w.keccakReduction.prove C (qKeccakOf w) (outputClaimOf C zs (claimsOf ev)))
   openBatch : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
-    ∀ point slices, C.openBatch W.layout.stackLog ρ w.q points
+    ∀ point slices, slices.length = 64 → C.openBatch W.layout.stackLog ρ w.q points
         ⟨(W.layout.placement qkeccak).index, [⟨point, some slices⟩]⟩ =
       (ringFast point slices).bind fun r ↦
         openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs)
@@ -171,12 +186,14 @@ theorem proveScript_agree_honestScript (C : Callees T) {logBytecode : Nat} {prog
   obtain ⟨hzs', hzs'', -⟩ := hzs
   subst zs' zs''
   rw [keccakRest_eq, ← h.keccakMoves b hb xi ev hev zs]
-  refine ((h.keccakFollows b hb xi ev hev zs).sim_alongside _).bind_agree fun k k' k'' hk ↦ ?_
-  obtain ⟨hk', hk''⟩ := hk
+  refine ((h.keccakFollows b hb xi ev hev zs).sim_alongside _).returns.bind_agree
+    fun k k' k'' hk ↦ ?_
+  obtain ⟨⟨hk', hk''⟩, hkr⟩ := hk
   subst k' k''
   -- the stacked opening
-  rw [tail_eq C h.placements hL h.openBatch ood hood b bp (h.busClaims b bp hrel).1
-    (h.busShape b hb) ev hshape r k]
+  rw [tail_eq C h.placements hL k
+    (fun p d hpd ↦ h.openBatch p d hpd k.1 k.2 (vreturns_verifyKeccak_slices hkr)) ood hood b bp
+    (h.busClaims b bp hrel).1 (h.busShape b hb) ev hshape r]
   exact Agree.refl _ _
 
 /-- **The specification's prover runs `prove_execution`'s transcript**, from the stages' contracts

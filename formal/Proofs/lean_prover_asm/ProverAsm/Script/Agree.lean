@@ -38,6 +38,42 @@ inductive VReturns : VerifierProgram α → α → Prop
   | query {i : Nat} {ps : List Nat} {k : List (List K) → VerifierProgram α} (rows : List (List K))
       {a : α} : VReturns (k rows) a → VReturns (.query i ps k) a
 
+/-- A value of `P.bind f` is a value of `f a` for a value `a` of `P`. -/
+theorem vreturns_bind {P : VerifierProgram α} {f : α → VerifierProgram β} {b : β}
+    (h : VReturns (P.bind f) b) : ∃ a, VReturns P a ∧ VReturns (f a) b := by
+  induction P with
+  | ret a => exact ⟨a, .ret a, h⟩
+  | fail => cases h
+  | read k ih =>
+    cases h with
+    | read x h => obtain ⟨a, ha, hb⟩ := ih x h; exact ⟨a, .read x ha, hb⟩
+  | sample k ih =>
+    cases h with
+    | sample c h => obtain ⟨a, ha, hb⟩ := ih c h; exact ⟨a, .sample c ha, hb⟩
+  | grind bits k ih =>
+    cases h with
+    | grind h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .grind ha, hb⟩
+  | commit h w r k ih =>
+    cases h with
+    | commit h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit ha, hb⟩
+  | query i ps k ih =>
+    cases h with
+    | query rows h => obtain ⟨a, ha, hb⟩ := ih rows h; exact ⟨a, .query rows ha, hb⟩
+
+/-- `vreturns_bind`, the sequencing written `>>=`. -/
+theorem vreturns_bind' {P : VerifierProgram α} {f : α → VerifierProgram β} {b : β}
+    (h : VReturns (P >>= f) b) : ∃ a, VReturns P a ∧ VReturns (f a) b := vreturns_bind h
+
+/-- `n` reads return `n` values. -/
+theorem vreturns_readScalars : ∀ {n : Nat} {xs : List E},
+    VReturns (VerifierProgram.readScalars n) xs → xs.length = n
+  | 0, _, h => by cases h; rfl
+  | n + 1, _, h => by
+    obtain ⟨x, -, h⟩ := vreturns_bind h
+    obtain ⟨ys, hys, h⟩ := vreturns_bind h
+    cases h
+    simp [vreturns_readScalars hys]
+
 /-! ## Agreement -/
 
 /-- **`S` and `S'` agree along `P`**: they are equal, or `P` has returned or failed, or both make

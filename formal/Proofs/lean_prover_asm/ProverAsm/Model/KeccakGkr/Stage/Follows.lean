@@ -233,6 +233,7 @@ theorem followsUpTo_layers (col : Nat → K) (P : Nat) :
 
 /-! ## The reduction -/
 
+
 /-- **`keccakProve` returning its opening**: the same moves, the opening `openProveRet`'s. -/
 def keccakProveRet (col : Nat → K) (P : Nat) (inst : List E) (output inputs : List E × E) :
     Script Opening :=
