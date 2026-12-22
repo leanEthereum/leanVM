@@ -304,7 +304,7 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hr : RowsApart k chunkPtr (pos n) cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
-      Eq) :
+      Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -584,7 +584,7 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {T w0 : Nat} {k : RowKind} {vt : BitVec 64} {L : AppendLayout} (hc : Consecutive L.pos L.len)
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
-      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
+      (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -597,34 +597,6 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
 
 end
 
-/-
-The link to the Rust-shaped model of `cpu::trace` (`ProverAsm.Model.Trace.Rows`, on the union pin),
-for a module added once the model libraries and this one share a pin (H2). With the dispatch's task
-data the model's (`n` the model's task count, `pos` and `len` its tasks' starts and lengths, the
-bytes of row `i` the encoding `enc` of the model's `rowAt`), a row after the dispatch is the
-encoding of the model's in-order `append` (`append_pool_capacity`, whose tiled side
-`traceAppend_deterministic` evaluates):
-
-theorem append_site_model {α β : Type} [Row α] [Inhabited α] (k : RowKind)
-    (enc : α → Nat → UInt8) (r : Rows α) (parts : List (β × Array UInt32)) (rows : β → Rows α)
-    {chunkPtr : Nat → BitVec 64} {S T : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-    {m m' : MachineData}
-    (h : AppendPost k chunkPtr
-      (fun i ↦ enc (Rows.rowAt (Rows.blocks parts rows) r.len i))
-      (Rows.taskPos (Rows.tasksOf r.len (Rows.blocks parts rows))
-        (r.len + Rows.total (Rows.blocks parts rows)))
-      (Rows.tasks r.len parts rows).1.size S σ T lines m m')
-    {cs π : List Claim} (ht : Tiles T 0 (Rows.tasks r.len parts rows).1.size cs)
-    (hr : Reorder cs π) {i b : Nat} (hi0 : r.len ≤ i)
-    (hin : i < r.len + Rows.total (Rows.blocks parts rows)) (hb : b < k.size)
-    (hf : ¬ DrainFrame S σ T lines m (rowAddr k chunkPtr i + BitVec.ofNat 64 b)) :
-    m'.dmem.get? (rowAddr k chunkPtr i + BitVec.ofNat 64 b) =
-      some (enc (Rows.view ((Rows.tasks r.len parts rows).1.foldl Rows.runTask
-        (Rows.capacity r.chunks (Rows.tasks r.len parts rows).2)) i) b)
-
-Proof: `AppendBytes.row` of `h.1` (with `tasks_consecutive` for `pos 0 = r.len` and `pos n`), then
-`append_pool_capacity r parts rows ht hr` rewrites the in-order view to the tiled run, which
-`traceAppend_deterministic` (with `tasks_consecutive`) evaluates to `rowAt` on `[r.len, pos n)`.
--/
+/- The link to the model of `cpu::trace`: `ProverAsm.Model.Trace.Rows.append_site_model`. -/
 
 end ProverAsm.Runtime
