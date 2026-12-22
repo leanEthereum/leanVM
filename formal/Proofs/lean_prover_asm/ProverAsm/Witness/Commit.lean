@@ -1,20 +1,16 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
-public import ProverAsm.Model.Ntt.Twiddles
 public import XmssAsm.Witness.Mem
 public import NativeRustc.Bytes
 
 /-!
-# The commitment's statements mean what they say
+# The commitment's table has a memory
 
-- `nttAt_exists`: for every `dim ≤ 63` a memory holds the table of `standard(dim)` (`NttAt`), so the
-  hypothesis that the contracts of `twiddle`, `run_layers`, `transform`, `rows` take of the table, and the
-  result `standard` and `commit_keeping` promise, are not vacuous.
-- `twiddleOf_eq`: the twiddle `twiddle`'s contract returns is the Rust-shaped model's
-  (`ProverAsm.Model.Ntt.AdditiveNtt.twiddle` of `standard(dim)`), by the model's `twiddle_eq`.
-- `stagesBetween_eq_ntt`, `beforeDeepAt_all`: the stages the contracts of `run_layers` and `transform` run are
-  the specification's `ntt`: all of them, from the replicated message, give `codewordAt`.
+`nttAt_exists`: for every `dim ≤ 63` a memory holds the table of `standard(dim)` (`NttAt`), so the hypothesis that
+the contracts of `twiddle`, `run_layers`, `transform`, `rows` take of the table, and the result `standard` and
+`commit_keeping` promise, are not vacuous. That the contracts' values are the models' is
+`ProverAsm.Contract.Commit.Equiv`.
 -/
 
 public section
@@ -115,37 +111,6 @@ theorem nttAt_exists (dim : Nat) (hdim : dim ≤ 63) : ∃ (d : DataMem) (q e t 
     exact holdsAt_storeBytes _ _ _ (by omega)
   · refine holdsAt_storeBytes_other ?_ (by omega) (by omega) (by omega)
     exact holdsAt_storeBytes _ _ _ (by omega)
-
-/-! ## The twiddle is the model's -/
-
-/-- **`twiddle`'s contract returns the model's twiddle** of `standard(dim)`. -/
-theorem twiddleOf_eq (dim layer block : Nat) (hdim : dim ≤ 63) (hl : layer < dim) (hb : block < 2 ^ layer) :
-    twiddleOf dim layer block = (ProverAsm.Model.Ntt.AdditiveNtt.standard dim).twiddle layer block := by
-  rw [ProverAsm.Model.Ntt.twiddle_eq dim layer block hdim hl hb, twiddleOf,
-    show dim - layer - 1 + 1 = dim - layer by omega]
-
-/-! ## The stages are the specification's transform -/
-
-/-- `ntt`'s stages are `stagesBetween`'s down to stage `0`. -/
-theorem stagesBetween_eq_go (κ R : Nat) : ∀ k ≤ κ, ∀ a : Array K,
-    stagesBetween (κ + R) 0 k a = ntt.go (nttTwiddles (κ + R) κ) κ R k a
-  | 0, _, _ => rfl
-  | k + 1, hk, a => by
-    have htw : (nttTwiddles (κ + R) κ).getD k #[] = stageTwiddles (κ + R) k := by
-      simp [nttTwiddles, Array.getD_eq_getD_getElem?, show k < κ by omega]
-    simp only [stagesBetween, Nat.not_lt_zero, ↓reduceIte, ntt.go, htw]
-    exact stagesBetween_eq_go κ R k (by omega) _
-
-/-- **Every stage, from the replicated message, is the specification's `ntt`.** -/
-theorem stagesBetween_eq_ntt (κ R : Nat) (lane : Array K) :
-    stagesBetween (κ + R) 0 κ (replicated (κ + R) R lane) = ntt (nttTwiddles (κ + R) κ) κ R lane := by
-  rw [ntt, ← stagesBetween_eq_go κ R κ (le_refl _), replicated, Nat.add_sub_cancel]
-
-/-- **The codeword before no deep layer is the codeword**: `beforeDeepAt` with every layer before the deep
-pass is `codewordAt`. -/
-theorem beforeDeepAt_all (κ R : Nat) (lane : Nat → Array K) (r l : Nat) :
-    beforeDeepAt (κ + R) R (κ + R) lane r l = codewordAt (κ + R) R lane r l := by
-  rw [beforeDeepAt, codewordAt, Nat.sub_self, Nat.add_sub_cancel, stagesBetween_eq_ntt]
 
 end ProverAsm.Witness.Commit
 
