@@ -122,6 +122,18 @@ theorem Rows.xor_step {a : LoneArgs} {d0 d d' : DataMem} {j c m : Nat} (h : Rows
     rw [htop, hbt, hd]
     exact h r hr l hl
 
+/-- A word of row `r` is before or after `m` words from lane `c` of row `q`, when not among them. -/
+theorem word_apart {n r l q c m : Nat} (hl : l < n) (hcm : c + m ≤ n)
+    (h : ¬(r = q ∧ c ≤ l ∧ l < c + m)) : r * n + l < q * n + c ∨ q * n + c + m ≤ r * n + l := by
+  rcases Nat.lt_trichotomy r q with hr | rfl | hr
+  · have := Nat.mul_le_mul_right n (show r + 1 ≤ q by omega)
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+  · omega
+  · have := Nat.mul_le_mul_right n (show q + 1 ≤ r by omega)
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+
 /-! ## The loops' regions: chunks of the block -/
 
 section

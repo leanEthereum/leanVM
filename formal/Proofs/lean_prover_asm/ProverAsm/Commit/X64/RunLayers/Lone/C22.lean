@@ -316,6 +316,8 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   let E := c22.envAt k g st.data
+  have hlf := lim_frames (E := E) h hS (by show (c22.regions g)[0]? = _; rw [hR]; rfl)
+    (by show (c22.regions g)[4]? = _; rw [hR]; rfl)
   have V := vals13 (B := c22.toCut) (ret := (Host.addrOf (k + c22.ret)).toBitVec) h hR hb0
   have V7 : (Sym.load 7 0 8).eval E = BitVec.ofNat 64 a.be := V.1
   have V9 : (Sym.load 9 0 8).eval E = BitVec.ofNat 64 a.half := V.2.1
@@ -355,12 +357,12 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
     have hc0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 9 0 8).eval E)
         ((Sym.load 9 0 8).eval E)) (BitVec.ofNat 64 0) = true := hc.1
     rw [eq64, and64, V9, BitVec.and_self] at hc0
-    exact .done _ (.inl (ret_fin h hS hA hR hb0 hm hpc x22_3 (by decide)
+    exact .done _ (.inl (ret_fin hA hb0 hm hpc x22_3 (hlf _ (by decide))
       (Rows.of_empty (.inl (ofNat_eq_zero hhw hc0)))))
   · -- `n = 0` on the add path: the return
     have hc0 : CmpOp.apply .eq .W64 ((Sym.load 10 0 8).eval E) (BitVec.ofNat 64 0) = true := hc.1
     rw [eq64, V10] at hc0
-    exact .done _ (.inl (ret_fin h hS hA hR hb0 hm hpc x22_4 (by decide)
+    exact .done _ (.inl (ret_fin hA hb0 hm hpc x22_4 (hlf _ (by decide))
       (Rows.of_empty (.inr (ofNat_eq_zero hnw hc0)))))
   · -- the add loop's head
     obtain ⟨hcn, hctw, hch, -, -, -, hcs, -⟩ := hc

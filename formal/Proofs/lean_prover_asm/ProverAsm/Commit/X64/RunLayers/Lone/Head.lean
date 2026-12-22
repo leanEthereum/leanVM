@@ -260,23 +260,31 @@ theorem to_head (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2}
 
 /-! ## The leaves that end the closure -/
 
-/-- **A `ret` leaf** at a cut with `R13`'s regions, every pair of rows done: `LonePost`. -/
-theorem ret_fin (h : LonePre S a m0) (hS : 400 ≤ S) {Out' : BitVec 64 → Prop}
+/-- The writes of a leaf at a cut whose regions `0` and `4` are the frames, in the frames: on the
+stack. -/
+theorem lim_frames (h : LonePre S a m0) (hS : 400 ≤ S) {E : Env}
+    (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
+    (h4 : E.regions[4]? = some (fBase m0, 296)) :
+    ∀ lim : List (Nat × Nat × Nat), (∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 48) ∨ (q.1 = 4 ∧ q.2.2 ≤ 296)) →
+      ∀ x, InLim E lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x :=
+  fun _ hl _ hx => .inr (scr_of_inLim h hS h0 (.inl h4) hl hx)
+
+/-- **A `ret` leaf**, every pair of rows done, the leaf's writes in the block or on the stack:
+`LonePost`. -/
+theorem ret_fin {Out' : BitVec 64 → Prop}
     {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 Out' H' A P g st) (hR : A.regions g = R13 a m0)
-    (hb : LoneBase S a m0 st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hA : At2 k m0 48 Out' H' A P g st) (hb : LoneBase S a m0 st.data) {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
     {lim : List (Nat × Nat × Nat)} (hok : exitOk 48 A.toCut Sy (.var 16) lim = true)
-    (hl : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 48) ∨ (q.1 = 4 ∧ q.2.2 ≤ 296))
+    (hl : ∀ x, InLim (A.envAt k g st.data) lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
     (hrows : Rows a m0.dmem st'.data.dmem a.half 0) : Fin S a m0 st' := by
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc hok
   have hw : writesWithin Sy lim = true := by
     simp only [exitOk, Bool.and_eq_true] at hok
     exact hok.2
-  have hb' := base_step hb rfl rfl hA.wf hm hw fun x hx => .inr (scr_of_inLim h hS
-    (by show (A.regions g)[0]? = _; rw [hR]; rfl) (.inl (by show (A.regions g)[4]? = _; rw [hR]; rfl))
-    hl hx)
+  have hb' := base_step hb rfl rfl hA.wf hm hw hl
   exact .inl ⟨h1, h2, Rows.post hrows, hb'.2, h3, hb'.1⟩
 
 /-- **A leaf at a panic block** of a cut with `R13`'s regions, RSP 8 into the frame. -/
