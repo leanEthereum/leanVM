@@ -1,12 +1,14 @@
 name: Linked-ELF checkers for AArch64 hosts
 
-# The two linked-ELF checkers (`check-linked-elf-x64`, `check-linked-elf-arm`) built on an AArch64
-# runner, as the artifact `check-linked-elf-bins-aarch64`: the artifact `check-linked-elf-bins`
-# holds x86-64 programs, which an `ubuntu-24.04-arm` job cannot run. It builds the two executables
-# only, not the proofs: the jobs that build `check-linked-elf-bins` check the proofs and scan the
-# sources. `bindings-ci.yml` and `bindings-release.yml` call it.
+# Build the leanSPHINCS, leanXMSS and leanVM linked-ELF checkers for AArch64 runners. The x86-64 artifacts
+# cannot run there. This workflow builds the executables only, not the proofs.
 on:
   workflow_call:
+    inputs:
+      cold:
+        description: Build without restoring or saving the Lake build
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,27 +19,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Restore the Lake build
+        if: '!inputs.cold'
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
           path: |
             formal/Proofs/elf/.lake
             formal/Proofs/lean_sig_asm/.lake
+            formal/Proofs/lean_vm_asm/.lake/build
             !formal/Proofs/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build
             formal/Bridge/.lake
-          key: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
-          restore-keys: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
+          key: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_vm_asm/lean-toolchain', 'formal/Proofs/lean_vm_asm/lake-manifest.json', 'formal/Proofs/lean_vm_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Proofs/lean_vm_asm/**/*.lean', 'formal/Bridge/rustc_vm/vm/asm/**', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
+          restore-keys: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/lean_vm_asm/lean-toolchain', 'formal/Proofs/lean_vm_asm/lake-manifest.json', 'formal/Proofs/lean_vm_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Proofs/lean_sig_asm
           use-github-cache: false
+          use-mathlib-cache: ${{ inputs.cold && 'false' || 'auto' }}
           build: false
       - name: Build pure Lean linked-ELF verifiers
         run: |
           (cd formal/Proofs/elf && lake build Bridge.Elf.Binary.Elf64 Bridge.Elf.Binary.DecodeX64 Bridge.Elf.Binary.DecodeArm Bridge.Elf.X64.BinaryBridge Bridge.Elf.Arm.BinaryBridge)
           (cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
+          (cd formal/Proofs/lean_vm_asm && lake build check-linked-elf-vm-x64 check-linked-elf-vm-arm)
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins-aarch64
@@ -47,13 +53,21 @@ jobs:
             formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
             formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-vm-bins-aarch64
+          path: |
+            formal/Proofs/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-x64
+            formal/Proofs/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
+          if-no-files-found: error
       - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && !inputs.cold
         uses: actions/cache/save@v4
         with:
           path: |
             formal/Proofs/elf/.lake
             formal/Proofs/lean_sig_asm/.lake
+            formal/Proofs/lean_vm_asm/.lake/build
             !formal/Proofs/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build

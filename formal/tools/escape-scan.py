@@ -93,7 +93,7 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # The benign uses of the restricted words, by file (its path in the repository) and word, with the reason. None of
 # these files sets an option but `Elab.async`, so every `addDecl` here runs under the options of the
 # command that called it, which the searches above see; and none elaborates text or syntax it did not
-# build from its own quotations, but `DataLit.lean`'s literals, `sym_block`'s own term and the
+# build from its own quotations, but `DataLit.lean`'s literals, the symbolic executor commands' terms and the
 # modules that `Bridge.RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
@@ -184,17 +184,17 @@ ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
-        "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
+        "`sym_block` and `sym_part` expand to an `#eval` from their own quotations",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
-        "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
+        "parses the symbolic executor command's own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
-        "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
+        "adds safe literal definitions for `sym_part` and theorems by `Eq.refl`, checked by the kernel",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
-        "as `Elf/X64/Sym/Tactic.lean`",
+        "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
-        "as `Elf/X64/Sym/Tactic.lean`",
+        "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
-        "as `Elf/X64/Sym/Tactic.lean`",
+        "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
         "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",

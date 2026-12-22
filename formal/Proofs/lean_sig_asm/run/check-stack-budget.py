@@ -11,6 +11,7 @@ five-digit number in it (`22320` or `22,320`) other than a size (`10002-byte`) n
 Lean values, and the values it must state appear with their architecture: both `wrapperStackSize` values, except in
 `rustc/sphincs.rs`, which states both `sphincsStackSize` values. Lean docstrings are not checked:
 they cite the constants instead of the numbers.
+In the bindings README, only the signature `wrapperStackSize` paragraph is checked.
 
 The copies of leanXMSS's budget are `XMSS_COPIES`, each with the values it states: `xmssStackSize`
 of both architectures, `wrapperStackSize` of both, or all four. Its values have four digits, as
@@ -153,6 +154,22 @@ def xmss_self_test(xmss: list[int], xmss_all: set[int]) -> None:
     assert stray(other, xmss_all) == [], other
 
 
+def signature_budget_paragraph(text: str) -> str:
+    paragraphs = [p for p in text.split("\n\n") if "`wrapperStackSize` bytes of stack" in p]
+    if len(paragraphs) != 1:
+        raise ValueError(f"expected one signature wrapperStackSize paragraph, found {len(paragraphs)}")
+    return paragraphs[0]
+
+
+def copy_problems(rel: str, text: str, allowed: dict[str, set[int]], required: dict[str, int]) -> list[str]:
+    if rel == "bindings/README.md":
+        try:
+            text = signature_budget_paragraph(text)
+        except ValueError as exc:
+            return [str(exc)]
+    return problems(text, allowed, required)
+
+
 def self_test(allowed: dict[str, set[int]], wrappers: dict[str, int]) -> None:
     x, a = wrappers["x86-64"], wrappers["aarch64"]
     good = f"{x:,} on x86-64 and {a} on AArch64"
@@ -169,6 +186,14 @@ def self_test(allowed: dict[str, set[int]], wrappers: dict[str, int]) -> None:
     assert problems(swapped, allowed, wrappers), swapped
     bare = f"{x} and {a}"
     assert problems(bare, allowed, wrappers), bare
+    readme = "bindings/README.md"
+    signature = "The proved wrapper uses `wrapperStackSize` bytes of stack: "
+    vm = "\n\nThe VM uses 18,768 bytes of stack and 100,196 working words."
+    assert copy_problems(readme, signature + good + vm, allowed, wrappers) == []
+    assert copy_problems(readme, signature + stale + vm, allowed, wrappers)
+    assert copy_problems(readme, signature + missing + vm, allowed, wrappers)
+    assert copy_problems(readme, vm, allowed, wrappers)
+    assert copy_problems(readme, signature + good + "\n\n" + signature + good, allowed, wrappers)
 
 
 def main() -> int:
@@ -188,7 +213,7 @@ def main() -> int:
     failed = False
     for rel in COPIES:
         required = callees if rel in CALLEE_ONLY else wrappers
-        for p in problems((REPO / rel).read_text(), allowed, required):
+        for p in copy_problems(rel, (REPO / rel).read_text(), allowed, required):
             print(f"error: {rel}: {p}", file=sys.stderr)
             failed = True
     for rel, which in XMSS_COPIES.items():
