@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Execute.Arms
+public import ProverAsm.Model.Execute.LoopKeccaks
 
 /-!
 # `keccak_steps`: one lane state per `KECCAK` step
@@ -29,39 +30,9 @@ def Op.isKeccak : Op → Bool
   | .keccak .. => true
   | _ => false
 
-/-- Whether a statement's instruction is a `KECCAK`. -/
-def execIsKeccak : Exec.Op → Bool
-  | .keccak .. => true
-  | _ => false
-
 theorem OpRel.isKeccak {op : Op} {op' : Exec.Op} (h : OpRel op op') :
     op.isKeccak = execIsKeccak op' := by
   cases h <;> rfl
-
-/-- **The `KECCAK` steps of the statement's loop** `Exec.loop C n s`: the steps it takes whose
-instruction is a `KECCAK`, up to its halt or its first failure. -/
-def loopKeccaks (C : Exec.Ctx) : Nat → Exec.St → Nat
-  | n, s =>
-    if s.pc = C.ops.size - 1 ∧ s.fp = 0 then 0
-    else if C.ops.size - 1 < s.pc then 0
-    else match n with
-      | 0 => 0
-      | n + 1 =>
-        match Exec.step C s with
-        | .ok s' => (if execIsKeccak (C.ops[s.pc]?.getD default) then 1 else 0) + loopKeccaks C n s'
-        | .error _ => 0
-
-/-- **The `KECCAK` steps of `Exec.execute prog pi adv`**: its loop's (`loopKeccaks`), from the state
-`Exec.execute` starts it in. -/
-def execKeccaks (prog : LeanIsaProgram) (pi : PublicInput) (adv : Exec.Advice) : Nat :=
-  match Exec.Ctx.of prog adv with
-  | .error _ => 0
-  | .ok C =>
-    match (Exec.Mem.put ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ 0 pi.word0).bind
-        (·.put 1 pi.word1) with
-    | .error _ => 0
-    | .ok mem => loopKeccaks C Exec.maxSteps
-        ⟨mem, Exec.Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩
 
 /-! ## A step's lanes -/
 

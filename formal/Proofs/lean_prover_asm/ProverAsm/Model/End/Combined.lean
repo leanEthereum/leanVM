@@ -29,7 +29,7 @@ GKR's and lane A's models. On a valid input whose `execute_with` is `execute_onc
 (`withKeccakModels`): `cpu::prove`'s model returns a transcript, and `LeanVM.Prover.prove` is that
 transcript run from the sponge's seed, given the open work: the stack's bound (`LayoutFits`),
 the run's facts and lane A's open models (`RunA`), `cpu::build`'s Keccak data (`KeccakBuildA`),
-the executor's lanes (`KeccakStepsCount`), the replay's counts (`OpCountsAgree`). -/
+the replay's `KECCAK` steps (`ReplayKeccaks`). -/
 theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Block))
     {committed : ProverAsm.Model.KeccakGkr.Witness.Buf} {len : Nat}
     {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
@@ -61,8 +61,7 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
       (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program hints
         (input.word0, input.word1) exec)
       (C₀.executeWith program hints (input.word0, input.word1)).2 W steps)
-    (hcount : KeccakStepsCount G plan hints (input.word0, input.word1) t)
-    (hagree : OpCountsAgree t) :
+    (hkec : ReplayKeccaks prog input adv t) :
     let C := withKeccakModels C₀ committed len freshW freshR
     let w := witnessOfRun C program hints (input.word0, input.word1) exec
     let S := proveScript C (C.logBytecode program) program w (input.word0, input.word1) ρ
@@ -77,7 +76,7 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
   obtain ⟨x, hx, -⟩ := hspec
   exact modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
     (laneAStages_of _ hM hW hρ.2 hfit hR)
-    (keccakBuildEnds_of hB (lanes_length_of C₀ hx hex hW hcount hagree))
+    (keccakBuildEnds_of hB (lanes_length_of C₀ hlog hC hP hstr hmf hw hx hex he hW hkec))
 
 end
 

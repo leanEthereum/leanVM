@@ -39,7 +39,7 @@ theorem ScratchAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell
     (hr : ∀ i < scratchCellBytes,
       (d.get? (cell + BitVec.ofNat 64 i)).isSome → ¬ R (cell + BitVec.ofNat 64 i)) :
     ScratchAt d' cell line := by
-  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs32⟩, hal, hnw, hmap⟩ := h
+  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs32⟩, hal, hnw, hmap, hcm⟩ := h
   have off : ∀ k n, k + n ≤ scratchCellBytes → ∀ i < n,
       (d.get? (cell + BitVec.ofNat 64 k + BitVec.ofNat 64 i)).isSome →
         ¬ R (cell + BitVec.ofNat 64 k + BitVec.ofNat 64 i) := fun k n hkn i hi hm ↦ by
@@ -50,7 +50,8 @@ theorem ScratchAt.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell
   exact ⟨h0.of_sameOutside hs h0', h8.of_sameOutside hs (off 8 8 (by decide)),
     h16.of_sameOutside hs (off 16 8 (by decide)),
     ⟨len, h24.of_sameOutside hs (off 24 8 (by decide)), hlen⟩,
-    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide)), hs32⟩, hal, hnw, fun i hi ↦ hk _ (hmap i hi)⟩
+    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide)), hs32⟩, hal, hnw, fun i hi ↦ hk _ (hmap i hi),
+    fun i hi ↦ hk _ (hcm i hi)⟩
 
 /-- The scratch a thread starts with holds no lines. -/
 theorem not_inScratch_empty_lines {p : BitVec 64} :

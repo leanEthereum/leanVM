@@ -177,6 +177,16 @@ tactics unfold it to the form the semantics leaves. -/
 def addrIdx (x y : BitVec 64) (c : Int) (d : Int64) : BitVec 64 :=
   BitVec.ofInt 64 (x.toInt + y.toInt * c + d.toInt)
 
+/-- `lea (, %r, 2), %d`: `r · 2`, read as `r << 1`. -/
+theorem lea_times2' (x : BitVec 64) : BitVec.ofInt 64 (x.toInt * 2) = x <<< 1 := by
+  rw [BitVec.ofInt_mul, BitVec.ofInt_toInt]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_mul, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofInt]
+  rfl
+
+theorem lea_times2 (x : BitVec 64) : BitVec.ofInt 64 (x.toInt * 2 + (0 : Int64).toInt) = x <<< 1 := by
+  rw [Int64.toInt_zero, Int.add_zero, lea_times2']
+
 /-! ## Lanes -/
 
 /-- `vpaddq x, x` is `x << 1` per qword, on `ymm` registers. -/
@@ -392,7 +402,7 @@ elab_rules : tactic
 macro "field_close_x4" : tactic => `(tactic| (
   simp only [F192x4.mul, Mixed4.reduce, F192x4.mulUnreduced, FieldLanes.karatsuba, FieldLanes.fold,
     FieldLanes.clmul,
-    reduceHalves256, reduceLanes256]
+    reduceHalves, reduceLanes]
   funext k
   fin_cases k <;>
   simp only [Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Matrix.cons_val_zero, Matrix.cons_val_one,
@@ -496,24 +506,26 @@ macro_rules
       getLsbD_17_4, getLsbD_1_0, getLsbD_1_4, ite_true, unpack_lo_pair, unpack_hi_pair,
       show 60 < 64 from by decide, show 3 < 64 from by decide, mapLanes_pair, packedBinOp_pair,
       shuffleBytes_gSpill_60, lane_pair_zero, lane_pair_one, Width.toLaneWidth,
-      UInt64.toBitVec_ofBitVec, BitVec.setWidth_eq, lea_double, lea_times8, Nat.reduceDiv,
+      UInt64.toBitVec_ofBitVec, BitVec.setWidth_eq, lea_double, lea_times8, lea_times2, lea_times2', Nat.reduceDiv,
       Nat.reduceMod, Nat.cast_one, Nat.cast_ofNat, Int.zero_add, drop_zero_64, spill_high,
       toNat_0_8, beq_self_eq_true, Nat.zero_mod, take_0_8, take_1_8, take_238_8, take_3_8,
       take_60_8, toNat_1_8, Nat.one_mod, $ls,*]))
 
-/-- Close `F192.toE ⟨c0, c1, c2⟩ = a.toE * b.toE` for a site's limbs by the normal form. -/
+/-- Close `F192.toE ⟨c0, c1, c2⟩ = a.toE * b.toE`, or `= c.toE + a.toE * b.toE` for a site that accumulates,
+for a site's limbs by the normal form. -/
 macro "field_close_e" : tactic => `(tactic| (
   simp only [Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, UInt64.toBitVec_ofBitVec,
     drop_zero_64, take_64_self, RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
     take_zeroExtend_128, lane_pair_zero, lane_pair_one]
   rw [← toE_mul]
+  try rw [← toE_add]
   congr 1
-  simp only [FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes, F192.mk.injEq,
+  simp only [F192.add, FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes, F192.mk.injEq,
     take_64_eq_lane, add_self_eq_shiftLeft_one, reduce_body', lane_spill_high, spill_high]
   refine ⟨?_, ?_, ?_⟩ <;> simp only [lane_xor, lane_spill_high] <;> canonicalize <;>
   first | ac_rfl |
     (simp only [← reduce_body', BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add,
-      Nat.reduceAdd, BitVec.xor_assoc]; ac_rfl)))
+      Nat.reduceAdd, BitVec.xor_assoc] <;> ac_rfl)))
 
 /-- A site of shape `E mul`, on Kraken's semantics: `prog` the site's program, `hpost` its
 continuation, `hs` the hypotheses of the site's mapping (`xmm` registers as `pair`s, general
