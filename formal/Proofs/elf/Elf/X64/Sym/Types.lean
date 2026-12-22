@@ -34,6 +34,9 @@ inductive BinOp
   /-- The low and the high 64 bits of the carry-less product of the two 64-bit operands
   (Kraken's `BitVec.clmul`, the lanes of `PCLMULQDQ`'s result), truncated to the width. -/
   | clmul | clmulhi
+  /-- Parallel bit deposit and extract (`PDEP`, `PEXT`; Kraken's `BitVec.pdep`, `BitVec.pext`): the
+  first operand is the source, the second the mask. -/
+  | pdep | pext
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/

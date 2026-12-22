@@ -266,7 +266,7 @@ theorem match_tpl [Kraken.Labels] {env : Env} {T : SState} {m : MachineData}
       findWrite r j T.mem = some (v, t) →
       m.dmem.get? (b + BitVec.ofNat 64 j) = some (byteOf (v.eval env) t))
     (hknown : T.known = [] := by rfl) (hro : T.roRegions = env.roRegions := by rfl)
-    (hvregs : T.vregs = [] := by rfl) :
+    (hvregs : T.vregs = [] := by rfl) (hdf : m.df = env.df := by rfl) :
     Match env T m where
   regs := hregs
   flags := by
@@ -291,6 +291,7 @@ theorem match_tpl [Kraken.Labels] {env : Env} {T : SState} {m : MachineData}
     unfold SState.vreg at h
     rw [hvregs] at h
     cases h
+  df := hdf
 
 variable {m0 : MachineData} {F N : Nat} {rs : List (BitVec 64 × Nat)} {wr : Nat → Bool}
 
@@ -557,14 +558,15 @@ theorem match_links [Kraken.Labels] {env env' : Env} {S' T' : SState} {m : Machi
     (hregions : ∀ (r n : Nat), T'.regions[r]? = some n → ∃ b, env'.regions[r]? = some (b, n))
     (hlab : T'.labels = []) (hbd : ∀ x n, (x, n) ∈ T'.bounds → (x.eval env').toNat < n)
     (hal : AliasesOk T' env') (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = env'.roRegions := by rfl) (hvregs : T'.vregs = [] := by rfl) :
+    (hro : T'.roRegions = env'.roRegions := by rfl) (hvregs : T'.vregs = [] := by rfl)
+    (hdf : m.df = env'.df := by rfl) :
     Match env' T' m := by
   simp only [tplOk, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hokr, hokw⟩ := hok
   have hb0 : ∀ o, (Sym.ptr 0 o).eval env' = (Sym.ptr 0 o).eval env := by
     intro o
     simp only [Sym.eval, Env.base, h0]
-  refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) hmem hfl ?_ hflags hregions hlab hbd hal ?_
+  refine match_tpl (hknown := hknown) (hro := hro) (hvregs := hvregs) (hdf := hdf) hmem hfl ?_ hflags hregions hlab hbd hal ?_
   · intro r v hv
     obtain ⟨a, ha, haL⟩ := rlinks_spec hL hv
     have hk := hokr r (mem_allRegs r)
