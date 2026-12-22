@@ -283,7 +283,7 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveB
     exact lab_rod h hS (List.mem_append_left _ (List.mem_append_left _ hv)) (vt_mapped h _ hv)
   simp only [labR, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact stat _ 20 (fun i hi => .inr (.inl (inR _ hi))) h.frame.2.2.2.2.1
+  · exact stat _ 20 (fun i hi => .inr (.inl (inR _ hi))) h.frame.sharedApart.2.1
       (ProverAsm.Commit.X64.Keep.TopologyAt.mapped h.2.2.2.2.1.1)
   · refine stat _ 12 (fun i hi => .inr (.inr (.inl (inR _ hi)))) h.frame.sharedApart.2.2.1 ?_
     intro j hj

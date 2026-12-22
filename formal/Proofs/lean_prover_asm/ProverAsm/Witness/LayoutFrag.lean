@@ -107,8 +107,7 @@ theorem frameL_eq : proveLayoutOfLoc.frame sL = [(0x100000, 144), (0x100098, 40)
 theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLayoutOfLoc sL := by
   have hm : Mapped dmL rspL 2888 := mapped_of (holdL 1 (by decide)) 2888 (by decide)
   have h3 : HoldsAt dmL execL (z 24 ++ w 1 ++ z 264) := holdL 3 (by decide)
-  refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩,
-    by rw [addr_topology]; exact noWrap_of (by decide), ?_,
+  refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩, ?_,
     gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide)),
     fun _ _ ⟨_, hr, _⟩ ↦ by simp [Scratches.regions] at hr⟩,
     ⟨⟨Nat.zero_le _, by decide, by
@@ -119,8 +118,8 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
     exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in)
-      (fun _ ↦ statics_in addr_topology addr_pool addr_panic) (by rw [addr_topology]; exact noWrap_of (by decide))
-      (by rw [addr_pool]; exact noWrap_of (by decide))
+      (fun _ ↦ statics_in addr_topology addr_pool addr_panic)
+      (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
   · intro r hr

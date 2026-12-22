@@ -1209,6 +1209,26 @@ equal, else zero. -/
 def cmpeqByteSym (a b : List Sym) (p : Nat) : Sym :=
   mkIte (mkCmp .eq .W64 (laneByte a p) (laneByte b p)) (.lit 0xff) (.lit 0)
 
+/-- Byte `p` of `BitVec.alignBytes hi lo imm` (`c` the immediate), zero-extended: within each 16-byte block,
+`hi` above `lo`, shifted right by `c` bytes. -/
+def alignByteSym (hi lo : List Sym) (c : Nat) (p : Nat) : Sym :=
+  if p % 16 + c < 16 then laneByte lo (16 * (p / 16) + (p % 16 + c))
+  else if p % 16 + c < 32 then laneByte hi (16 * (p / 16) + (p % 16 + c) - 16)
+  else .lit 0
+
+/-- Qword lane `j` of `BitVec.alignBytes hi lo imm` for `imm = 8 c'`: within each 128-bit block the
+qword `j % 2 + c'` of `lo` then `hi`, the source lane as it is; zero shifted in past them. -/
+def alignQLane (hi lo : List Sym) (c' j : Nat) : Sym :=
+  if j % 2 + c' < 2 then vlaneAt lo (2 * (j / 2) + (j % 2 + c'))
+  else if j % 2 + c' < 4 then vlaneAt hi (2 * (j / 2) + (j % 2 + c') - 2)
+  else .lit 0
+
+/-- The lanes of `VPALIGNR` and `VPSRLDQ` (`BitVec.alignBytes`): a shift by whole qwords moves the lanes
+as they are (`alignQLane`), any other is built byte by byte. -/
+def alignBLanes (k : Nat) (hi lo : List Sym) (c : Nat) : List Sym :=
+  if c % 8 = 0 then mkLanes k (alignQLane hi lo (c / 8))
+  else mkLanes k (assembleLane (alignByteSym hi lo c))
+
 /-- The lanes of `VPCMPEQB` of the lanes `a` and `b`. -/
 def cmpeqBLanes (k : Nat) (a b : List Sym) : List Sym :=
   mkLanes k (assembleLane (cmpeqByteSym a b))
@@ -1474,6 +1494,15 @@ def shiftLanes (left : Bool) (n : Width) (k c : Nat) (a : List Sym) : Option (Li
     else mkLanes k fun _ => .lit 0)
   | _ => none
 
+/-- The dword `k` of a vector of the literal lanes `ms`, taken modulo `2 * n` (`VPERMD`'s index). -/
+def permIdx (ms : List Nat) (n k : Nat) : Nat := (ms.getD (k / 2) 0 / 2 ^ (32 * (k % 2)) % 2 ^ 32) % (2 * n)
+
+/-- The lanes of `VPERMD` of the `k` lanes of the data `lb` by the index lanes `la`, if each is a literal:
+dword `i` is the dword of `lb` that the index's dword `i` picks (modulo the number of dwords). -/
+def permdLanes (k : Nat) (la lb : List Sym) : Option (List Sym) := do
+  let ms ← litLanes (mkLanes k (vlaneAt la))
+  some (ofDwords k fun i => dword lb (permIdx ms k i))
+
 /-- The lanes of `VSHUFPS` (`BitVec.shufflePairs .W32`) of the lanes `a` and `b`: in each 128-bit block,
 the low two dwords from `a` and the high two from `b`, each picked by two bits of `imm`. -/
 def shufpsLanes (k : Nat) (imm : BitVec 8) (a b : List Sym) : List Sym :=
@@ -1509,12 +1538,23 @@ def rorLanes (n : Width) (k : Nat) (c : BitVec 8) (a : List Sym) : Option (List 
   | .W32 => some (map32 k (fun x => mkBin .ror .W32 x (.lit (c.toNat % 32))) a)
   | _ => none
 
-/-- The lanes of an unpack of qwords (`VPUNPCKLQDQ`, `VPUNPCKHQDQ`). -/
+/-- Byte `p` of an unpack of bytes (`BitVec.unpack .W8`), zero-extended: within each 128-bit block,
+the bytes of the low (or with `high` the high) half of `a` and `b` alternately, `a` first. -/
+def unpackBByte (high : Bool) (a b : List Sym) (p : Nat) : Sym :=
+  laneByte (if p % 2 = 0 then a else b) (16 * (p / 16) + (if high then 8 else 0) + p % 16 / 2)
+
+/-- Dword `i` of an unpack of dwords (`BitVec.unpack .W32`): within each 128-bit block, the dwords of
+the low (or with `high` the high) half of `a` and `b` alternately, `a` first. -/
+def unpackDWord (high : Bool) (a b : List Sym) (i : Nat) : Sym :=
+  dword (if i % 2 = 0 then a else b) (4 * (i / 4) + (if high then 2 else 0) + i % 4 / 2)
+
+/-- The lanes of an unpack of bytes, words, dwords or qwords (`VPUNPCKL`, `VPUNPCKH`). -/
 def unpackLanes (high : Bool) (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
   match n with
   | .W64 => some (mkLanes k (unpackLane high a b))
   | .W16 => some (mkLanes k (assembleLane (unpackWByte high a b)))
-  | _ => none
+  | .W8 => some (mkLanes k (assembleLane (unpackBByte high a b)))
+  | .W32 => some (ofDwords k (unpackDWord high a b))
 
 /-- The lanes of a dword blend (`VPBLENDD`): dword `i` from `b` where bit `i mod 8` of `imm` is
 set. -/
@@ -1578,6 +1618,34 @@ def pextrd (dst : Dst .W32) (src : AvxReg .W128) (imm : ConstExpr) (S : SState) 
   let ls ← S.vreg src.base
   let k ← imm8 imm
   let S' ← S.writeDst dst (dword ls (k.toNat % 4))
+  fall S'
+
+/-- `VPSRAD dst, src, imm`: each dword arithmetically shifted right by the immediate, from 31 on by 31. -/
+def vsrad (dst : AvxDst w) (src : AvxRegOrMem w) (count : AvxShiftCount) (S : SState) :
+    Option (SState × Exit) := do
+  let c ← countImm count
+  let a ← S.readV src
+  let S' ← S.writeV dst (map32 (vlanes w) (fun x => mkBin .sar .W32 x (.lit (min c 31))) a)
+  fall S'
+
+/-- `VPMOVSXDQ dst, src` from a vector register of at most four dwords: each dword sign-extended to a
+qword. -/
+def pmovsxdq {sw : AvxWidth} (dst : AvxReg w) (src : AvxRegOrMem sw) (S : SState) :
+    Option (SState × Exit) :=
+  match src with
+  | .avx r => do
+    if vlanes w ≤ 4 then
+      let ls ← S.vreg r.base
+      fall (S.setVReg dst.base (mkLanes (vlanes w) fun j => mkUn (.sext .W32) .W64 (dword ls j)))
+    else none
+  | .mem _ => none
+
+/-- `VPSRLDQ dst, src, imm`: each 16-byte block shifted right by `imm` bytes, zero from 16 up. -/
+def vsrldq (dst : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readV src
+  let k ← imm8 imm
+  let S' ← S.writeV dst (alignBLanes (vlanes w) [] a k.toNat)
   fall S'
 
 /-- `VMOVQ` between vector registers: lane 0, the lanes above cleared. -/
@@ -1843,6 +1911,12 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovsStore n dst src, S => VStep.movOut n (.mem dst) src S
   | _, .vmovlpsStore dst src, S => VStep.movOut .W64 (.mem dst) src S
   | _, .vmovsMerge .W64 dst src1 src2, S => VStep.movsMerge dst src1 src2 S
+  | w, .vpermd dst src1 src2, S => VStep.vex2 (permdLanes (vlanes w)) dst src1 src2 S
+  | _, .vpsra .W32 dst src count, S => VStep.vsrad dst src count S
+  | _, .vpmovsx .W32 .W64 dst src, S => VStep.pmovsxdq dst src S
+  | w, .vpalignr dst src1 src2 imm, S =>
+    VStep.vex2 (fun hi lo => withImm imm fun k => some (alignBLanes (vlanes w) hi lo k.toNat)) dst src1 src2 S
+  | _, .vpsrldq dst src imm, S => VStep.vsrldq dst src imm S
   | w, .vpmull n dst src1 src2, S => VStep.vex2 (mulLanes n (vlanes w)) dst src1 src2 S
   | w, .vpmaxu .W32 dst src1 src2, S =>
     VStep.vex2 (fun a b => some (zip32 (vlanes w) maxuDword a b)) dst src1 src2 S

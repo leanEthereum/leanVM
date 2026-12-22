@@ -808,14 +808,14 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
     exact absurd this (by decide)
 
 /-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
-`GLOBAL_PANIC_COUNT` at `gpc`, and `WORKER_ID` at `cell`. -/
+`GLOBAL_PANIC_COUNT` at `pc`, and `WORKER_ID` at `cell`. -/
 theorem statics_in [Kraken.Labels] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
-    (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {gpc : BitVec 64} (hg : addrOf globalPanicCountLabel = gpc)
+    (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {pc : BitVec 64} (hpc : addrOf globalPanicCountLabel = pc)
     {cell q : BitVec 64}
     (h : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) :
-    InRegions [(0x2000, topoBytes), (0x3000, poolStaticBytes), (cell, 8), (gpc, 8)] q := by
-  rw [ht, hp, hg] at h
+    InRegions [(0x2000, topoBytes), (0x3000, poolStaticBytes), (cell, 8), (pc, 8)] q := by
+  rw [ht, hp, hpc] at h
   rcases h with hq | hq | hq | hq
   · exact ⟨_, List.mem_cons_self .., hq⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), hq⟩
@@ -831,10 +831,10 @@ theorem inRegions_append_right {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64
     InRegions (rs ++ rs') q :=
   let ⟨r, hr, hq⟩ := h; ⟨r, List.mem_append_right _ hr, hq⟩
 
-/-- **The bytes a dispatch reads are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes apart:
-the pool's memory in the regions `PL`, the statics a dispatch reads in `SL`, apart from each other, none of the
-runtime's, above the GOT and not wrapping, and apart from the stack and the return address, the scratches and
-`rs`; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 not wrapping. -/
+/-- **The pool's memory and the statics are safe**, at any labels with the runtime's GOT slots at `g`, `8` bytes
+apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `SL` (`TOPOLOGY`'s and `POOL`'s
+not wrapping), apart from each other, none of the runtime's, above the GOT and not wrapping, and apart from the
+stack and the return address, the scratches and `rs`. -/
 theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
     {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
     (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
@@ -867,7 +867,7 @@ theorem sharedApart_of (S : Nat) (m : MachineData) (rs : List (BitVec 64 × Nat)
     SharedApart σ S 0x4000 0x5000 1 0x6000 scr rs m :=
   sharedApart_regions poolLay staticLay (fun _ h ↦ poolMem_in (hd ▸ h))
     (fun _ ↦ statics_in addr_topology addr_pool addr_panic)
-    (by rw [addr_topology]; unfold NoWrap; decide) (by rw [addr_pool]; unfold NoWrap; decide)
+    (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
     (regionsApart_of _ _ (by decide)) hst hrs (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
 
 def sTr : MachineData :=
@@ -887,7 +887,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 
 /-- **`transform`'s preconditions hold, with a sink.** -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) (fun _ ↦ []) sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, ht,
@@ -908,12 +908,32 @@ theorem transform_pre :
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_tables ht) mapped_panic),
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, fun _ _ h ↦ h,
-    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) (fun _ h ↦ h.elim) _ _,
+    fun _ _ _ ↦ rfl, ⟨fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim⟩⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   · rw [aTr_regions]; exact regionsApart_of _ _ (by decide)
+
+/-- **The sink's job clauses at a claim** (`SinkSpec`'s stack, `J` and `H` clauses): the pool's trampoline has
+them from its own contract, the stack off `J` from `ClaimPre`, `J` off the runtime from `OffRt`, the heap
+live from `JobHeap`. -/
+theorem sinkJob_clauses {S : Nat} {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {Ready : Claim → DataMem → Prop} {c : Claim} {m : MachineData} {σ' : RtState} {T : Nat}
+    {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
+    (hc : ClaimPre S job cell Inv J Ready c m) (ho : ∀ p, J p ∨ scratchRet m S p → OffRt σ' T tbs off lines p)
+    (hh : HeapPre S σ' T tbs off lines H m) :
+    (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ'.own p ∧ GotApart p 1) ∧ ∀ b ∈ H m.dmem, b ∈ σ'.live :=
+  ⟨hc.2.2.2.2.2.1, fun p hp ↦ ⟨(ho p (.inl hp)).1, (ho p (.inl hp)).2.1⟩, fun b hb ↦ (hh.1 b hb).1⟩
+
+/-- **The sink's rows clauses hold** for `transform`'s witness: the window's words, as the rows of a call. -/
+theorem sinkRows_clauses :
+    OffStack sTr 0 0x31000 16 ∧ (∀ i < 16, ¬ σ.own (off 0x31000 i)) ∧ GotApart 0x31000 16 ∧
+      ∀ i < 16, ¬ (fun _ ↦ False : BitVec 64 → Prop) (off 0x31000 i) := by
+  have h := regions_of sTr 0 [(0x31000, 16)] (by decide) (by simp) (by decide)
+  obtain ⟨h1, h2, h3⟩ := h.1 _ List.mem_cons_self
+  exact ⟨h1, h2, h3, fun _ _ h ↦ h⟩
 
 /-! ## `rows` -/
 
@@ -981,7 +1001,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
     (hss : RegionsApart [(rspOf m - BitVec.ofNat 64 0, 0 + 8)] (scr.regions 1)) :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m := by
   refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩,
-      by rw [addr_topology]; unfold NoWrap; decide, sharedApart_of 0 m _ hd hst hrs,
+      sharedApart_of 0 m _ hd hst hrs,
       gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega)),
       fun p hp ↦ hss p ⟨_, List.mem_singleton_self _, hp⟩⟩
   · rw [hd, hr]; exact mapped_of (hold i hi) size hl

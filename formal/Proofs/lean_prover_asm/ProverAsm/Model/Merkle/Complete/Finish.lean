@@ -220,79 +220,111 @@ theorem absorb_fields (st : Builder) (first : Nat) (rows : List (List UInt8)) :
   · simp
   · rw [scratch_with]; simp
 
-/-- **One more block's `absorb` keeps the `Stage`** of the blocks at the cut `c`: block `k` of
-`2^b` leaves, not absorbed yet, absorbs into the `Stage` with `k` done. A cut tree's block holds
-whole chunks of at least a leaf group (`c ≤ b`, `c ≤ 8`, so `2^c` divides `SCRATCH_LEAVES`). -/
-theorem absorb_stage (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {st : Builder} {c b k : Nat}
+/-- A cut block's chunks: `min (2^b) SCRATCH_LEAVES` leaves, `2^min b 8`. -/
+theorem min_scratch (b : Nat) : min (2 ^ b) scratchLeaves = 2 ^ min b 8 := by
+  show min (2 ^ b) (2 ^ 8) = _
+  rcases Nat.le_total b 8 with h8 | h8
+  · rw [Nat.min_eq_left (Nat.pow_le_pow_right (by decide) h8), Nat.min_eq_left h8]
+  · rw [Nat.min_eq_right (Nat.pow_le_pow_right (by decide) h8), Nat.min_eq_right h8]
+
+/-- **A cut block's `complete`**: block `k` of `2^b` leaves, not absorbed yet, hashed and its chunks of
+`2^min b 8` leaves climbed to the cut `c` (`st2`, which keeps every written node), completes its `2^(b - c)` nodes of level `c` safely, keeping
+every written node, into the `Stage` with `k` done. A cut tree's block holds whole chunks of at least a leaf
+group (`c ≤ b`, `c ≤ 8`, so `2^c` divides `SCRATCH_LEAVES`). -/
+theorem absorb_cut (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {st : Builder} {c b k : Nat}
     {done : Nat → Bool} {rows : List (List UInt8)} (hst : st.numLeaves = N) (hlanes : st.lanes = lanes)
     (hc : st.cut = c) (hcb : c ≤ b) (hc8 : c ≤ 8) (hb : b ≤ h) (hrows : rows.length = 2 ^ b)
     (hS : Stage N lanes 64 c (2 ^ (b - c)) done st) (hk : done k = false) (hkr : k < 2 ^ (h - b)) :
-    Stage N lanes 64 c (2 ^ (b - c)) (fun x ↦ done x || x == k) (st.absorb π (k * 2 ^ b) rows) := by
+    let st2 := (List.range (2 ^ b / 2 ^ min b 8)).foldl (scratchStep π (k * 2 ^ b) (2 ^ min b 8))
+      (st.hashLeaves π (k * 2 ^ b) rows)
+    Grows st st2 ∧ Grows st2 (complete π 64 st2 c (k * 2 ^ (b - c)) (2 ^ (b - c))) ∧
+      Stage N lanes 64 c (2 ^ (b - c)) (fun x ↦ done x || x == k) (complete π 64 st2 c (k * 2 ^ (b - c)) (2 ^ (b - c))) ∧
+      CompleteOk π 64 st2 c (k * 2 ^ (b - c)) (2 ^ (b - c)) := by
+  dsimp only
   obtain ⟨hh1, hh2⟩ := hashLeaves_written (π := π) st (k * 2 ^ b) rows
   rw [hrows] at hh2
   have hS1 : Stage N lanes 64 c (2 ^ (b - c)) done (st.hashLeaves π (k * 2 ^ b) rows) :=
     Stage.mono hS hh1 fun j _ _ ↦ by rw [hashLeaves_units]
+  -- The chunks: `2^q` leaves each, `q = min b 8`.
+  have hcq : c ≤ min b 8 := by omega
+  have hqb : min b 8 ≤ b := Nat.min_le_left _ _
+  have hsc := scratch_written (π := π) c (min b 8) (k * 2 ^ b) hcq
+    (Nat.dvd_trans (Nat.pow_dvd_pow 2 hqb) (Nat.dvd_mul_left _ _))
+    (List.range (2 ^ b / 2 ^ min b 8)) (st.hashLeaves π (k * 2 ^ b) rows) (by rw [hashLeaves_cut, hc])
+    (fun k' hk' i h1 h2 ↦ by
+      rw [List.mem_range, Nat.pow_div hqb (by decide)] at hk'
+      refine hh2 i (Nat.le_trans (Nat.le_add_right _ _) h1) (Nat.lt_of_lt_of_le h2 ?_)
+      have : (k' + 1) * 2 ^ min b 8 ≤ 2 ^ b :=
+        calc (k' + 1) * 2 ^ min b 8 ≤ 2 ^ (b - min b 8) * 2 ^ min b 8 := Nat.mul_le_mul_right _ hk'
+          _ = 2 ^ b := by rw [← Nat.pow_add]; congr 1; omega
+      rw [Nat.succ_mul] at this
+      omega)
+  have hw2 := scratch_with (π := π) (k * 2 ^ b) (2 ^ min b 8) (List.range (2 ^ b / 2 ^ min b 8))
+    (st.hashLeaves π (k * 2 ^ b) rows)
+  generalize (List.range (2 ^ b / 2 ^ min b 8)).foldl (scratchStep π (k * 2 ^ b) (2 ^ min b 8))
+    (st.hashLeaves π (k * 2 ^ b) rows) = st2 at hsc hw2 ⊢
+  have hst2 : st2.numLeaves = N := by rw [hw2]; simp [hst]
+  have hlanes2 : st2.lanes = lanes := by rw [hw2]; simp [hlanes]
+  have hS2 : Stage N lanes 64 c (2 ^ (b - c)) done st2 :=
+    Stage.mono hS1 hsc.1 fun j _ _ ↦ by rw [hw2]
+  refine ⟨hh1.trans hsc.1, complete_stage hN hl0 hl 64 c (b - c) done st2 k hst2 hlanes2 (by omega) hS2 hk
+    (by rwa [show h - c - (b - c) = h - b by omega]) fun i h1 h2 ↦ ?_⟩
+  -- Node `i` of level `c` tops chunk `k'` of the block.
+  generalize hq : min b 8 = q at hsc hcq hqb
+  have hp : 0 < 2 ^ (q - c) := Nat.two_pow_pos _
+  have he : 2 ^ (b - c) = 2 ^ (b - q) * 2 ^ (q - c) := by rw [← Nat.pow_add]; congr 1; omega
+  generalize hk' : (i - k * 2 ^ (b - c)) / 2 ^ (q - c) = k'
+  have hk1 := Nat.div_add_mod' (i - k * 2 ^ (b - c)) (2 ^ (q - c))
+  have hk2 := Nat.mod_lt (i - k * 2 ^ (b - c)) hp
+  rw [hk'] at hk1
+  have hkq : k' < 2 ^ (b - q) := by
+    rw [← hk', Nat.div_lt_iff_lt_mul hp, ← he, Nat.succ_mul] at *
+    omega
+  have e1 : ∀ x, k * 2 ^ b + x * 2 ^ q = (k * 2 ^ (b - c) + x * 2 ^ (q - c)) * 2 ^ c := by
+    intro x
+    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add,
+      Nat.sub_add_cancel hcb, Nat.sub_add_cancel hcq]
+  have hpc : 0 < 2 ^ c := Nat.two_pow_pos _
+  refine hsc.2 k' (List.mem_range.mpr (by rwa [Nat.pow_div hqb (by decide)])) i ?_ ?_
+  · rw [e1, Nat.mul_div_cancel _ hpc]
+    rw [Nat.succ_mul] at h2
+    omega
+  · rw [Nat.add_assoc, show k' * 2 ^ q + 2 ^ q = (k' + 1) * 2 ^ q by rw [Nat.succ_mul], e1,
+      Nat.mul_div_cancel _ hpc, Nat.succ_mul]
+    omega
+
+/-- **One more block's `absorb` keeps every written node and the `Stage`** of the blocks at the cut `c`:
+block `k` of `2^b` leaves, not absorbed yet, absorbs into the `Stage` with `k` done. A cut tree's block holds
+whole chunks of at least a leaf group (`c ≤ b`, `c ≤ 8`, so `2^c` divides `SCRATCH_LEAVES`). -/
+theorem absorb_safe (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {st : Builder} {c b k : Nat}
+    {done : Nat → Bool} {rows : List (List UInt8)} (hst : st.numLeaves = N) (hlanes : st.lanes = lanes)
+    (hc : st.cut = c) (hcb : c ≤ b) (hc8 : c ≤ 8) (hb : b ≤ h) (hrows : rows.length = 2 ^ b)
+    (hS : Stage N lanes 64 c (2 ^ (b - c)) done st) (hk : done k = false) (hkr : k < 2 ^ (h - b)) :
+    Grows st (st.absorb π (k * 2 ^ b) rows) ∧
+      Stage N lanes 64 c (2 ^ (b - c)) (fun x ↦ done x || x == k) (st.absorb π (k * 2 ^ b) rows) := by
   rw [absorb_eq, hrows, hc]
   split
   · rename_i hc0
     subst hc0
-    rw [Nat.sub_zero] at hS1 ⊢
-    exact (complete_stage hN hl0 hl 64 0 b done _ k (by simp [hst]) (by simp [hlanes]) (by omega) hS1 hk
-      (by omega) (fun i h1 h2 ↦ hh2 i h1 (by rwa [Nat.succ_mul] at h2))).2.1
-  · -- The chunks: `2^q` leaves each, `q = min b 8`.
-    have hq : min (2 ^ b) scratchLeaves = 2 ^ min b 8 := by
-      show min (2 ^ b) (2 ^ 8) = _
-      rcases Nat.le_total b 8 with h8 | h8
-      · rw [Nat.min_eq_left (Nat.pow_le_pow_right (by decide) h8), Nat.min_eq_left h8]
-      · rw [Nat.min_eq_right (Nat.pow_le_pow_right (by decide) h8), Nat.min_eq_right h8]
-    rw [hq]
-    have hcq : c ≤ min b 8 := by omega
-    have hqb : min b 8 ≤ b := Nat.min_le_left _ _
-    have hsc := scratch_written (π := π) c (min b 8) (k * 2 ^ b) hcq
-      (Nat.dvd_trans (Nat.pow_dvd_pow 2 hqb) (Nat.dvd_mul_left _ _))
-      (List.range (2 ^ b / 2 ^ min b 8)) (st.hashLeaves π (k * 2 ^ b) rows) (by rw [hashLeaves_cut, hc])
-      (fun k' hk' i h1 h2 ↦ by
-        rw [List.mem_range, Nat.pow_div hqb (by decide)] at hk'
-        refine hh2 i (Nat.le_trans (Nat.le_add_right _ _) h1) (Nat.lt_of_lt_of_le h2 ?_)
-        have : (k' + 1) * 2 ^ min b 8 ≤ 2 ^ b :=
-          calc (k' + 1) * 2 ^ min b 8 ≤ 2 ^ (b - min b 8) * 2 ^ min b 8 := Nat.mul_le_mul_right _ hk'
-            _ = 2 ^ b := by rw [← Nat.pow_add]; congr 1; omega
-        rw [Nat.succ_mul] at this
-        omega)
-    have hw2 := scratch_with (π := π) (k * 2 ^ b) (2 ^ min b 8) (List.range (2 ^ b / 2 ^ min b 8))
-      (st.hashLeaves π (k * 2 ^ b) rows)
-    generalize (List.range (2 ^ b / 2 ^ min b 8)).foldl (scratchStep π (k * 2 ^ b) (2 ^ min b 8))
-      (st.hashLeaves π (k * 2 ^ b) rows) = st2 at hsc hw2 ⊢
-    have hst2 : st2.numLeaves = N := by rw [hw2]; simp [hst]
-    have hlanes2 : st2.lanes = lanes := by rw [hw2]; simp [hlanes]
-    have hS2 : Stage N lanes 64 c (2 ^ (b - c)) done st2 :=
-      Stage.mono hS1 hsc.1 fun j _ _ ↦ by rw [hw2]
-    rw [Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, two_pow_mul_div hcb, Nat.pow_div hcb (by decide)]
-    refine (complete_stage hN hl0 hl 64 c (b - c) done st2 k hst2 hlanes2 (by omega) hS2 hk
-      (by rwa [show h - c - (b - c) = h - b by omega]) fun i h1 h2 ↦ ?_).2.1
-    -- Node `i` of level `c` tops chunk `k'` of the block.
-    generalize hq : min b 8 = q at hsc hcq hqb
-    have hp : 0 < 2 ^ (q - c) := Nat.two_pow_pos _
-    have he : 2 ^ (b - c) = 2 ^ (b - q) * 2 ^ (q - c) := by rw [← Nat.pow_add]; congr 1; omega
-    generalize hk' : (i - k * 2 ^ (b - c)) / 2 ^ (q - c) = k'
-    have hk1 := Nat.div_add_mod' (i - k * 2 ^ (b - c)) (2 ^ (q - c))
-    have hk2 := Nat.mod_lt (i - k * 2 ^ (b - c)) hp
-    rw [hk'] at hk1
-    have hkq : k' < 2 ^ (b - q) := by
-      rw [← hk', Nat.div_lt_iff_lt_mul hp, ← he, Nat.succ_mul] at *
-      omega
-    have e1 : ∀ x, k * 2 ^ b + x * 2 ^ q = (k * 2 ^ (b - c) + x * 2 ^ (q - c)) * 2 ^ c := by
-      intro x
-      rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add,
-        Nat.sub_add_cancel hcb, Nat.sub_add_cancel hcq]
-    have hpc : 0 < 2 ^ c := Nat.two_pow_pos _
-    refine hsc.2 k' (List.mem_range.mpr (by rwa [Nat.pow_div hqb (by decide)])) i ?_ ?_
-    · rw [e1, Nat.mul_div_cancel _ hpc]
-      rw [Nat.succ_mul] at h2
-      omega
-    · rw [Nat.add_assoc, show k' * 2 ^ q + 2 ^ q = (k' + 1) * 2 ^ q by rw [Nat.succ_mul], e1,
-        Nat.mul_div_cancel _ hpc, Nat.succ_mul]
-      omega
+    obtain ⟨hh1, hh2⟩ := hashLeaves_written (π := π) st (k * 2 ^ b) rows
+    rw [hrows] at hh2
+    rw [Nat.sub_zero] at hS ⊢
+    obtain ⟨hg, hS', -⟩ := complete_stage hN hl0 hl 64 0 b done _ k (by simp [hst]) (by simp [hlanes]) (by omega)
+      (Stage.mono hS hh1 fun j _ _ ↦ by rw [hashLeaves_units]) hk (by omega)
+      (fun i h1 h2 ↦ hh2 i h1 (by rwa [Nat.succ_mul] at h2))
+    exact ⟨hh1.trans hg, hS'⟩
+  · rw [min_scratch, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, two_pow_mul_div hcb,
+      Nat.pow_div hcb (by decide)]
+    obtain ⟨h1, h2, hS', -⟩ := absorb_cut hN hl0 hl hst hlanes hc hcb hc8 hb hrows hS hk hkr
+    exact ⟨h1.trans h2, hS'⟩
+
+/-- **One more block's `absorb` keeps the `Stage`** (`absorb_safe`). -/
+theorem absorb_stage (hN : N = 2 ^ h) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {st : Builder} {c b k : Nat}
+    {done : Nat → Bool} {rows : List (List UInt8)} (hst : st.numLeaves = N) (hlanes : st.lanes = lanes)
+    (hc : st.cut = c) (hcb : c ≤ b) (hc8 : c ≤ 8) (hb : b ≤ h) (hrows : rows.length = 2 ^ b)
+    (hS : Stage N lanes 64 c (2 ^ (b - c)) done st) (hk : done k = false) (hkr : k < 2 ^ (h - b)) :
+    Stage N lanes 64 c (2 ^ (b - c)) (fun x ↦ done x || x == k) (st.absorb π (k * 2 ^ b) rows) :=
+  (absorb_safe hN hl0 hl hst hlanes hc hcb hc8 hb hrows hS hk hkr).2
 
 /-! ## Every block -/
 

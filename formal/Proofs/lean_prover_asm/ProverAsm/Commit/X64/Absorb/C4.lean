@@ -26,8 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk w4 := run code (jumpTable code) cuts c4.i c4.S
-sym_walk wD58 := run code (jumpTable code) cuts 59 (afterDiv w4.S5)
-sym_walk wD144 := run code (jumpTable code) cuts 145 (afterDiv w4.S4)
+sym_walk wD58 := run code (jumpTable code) cuts 59 (afterDiv 40 41 w4.S5)
+sym_walk wD144 := run code (jumpTable code) cuts 145 (afterDiv 40 41 w4.S4)
 sym_walk w4P279 := run code (jumpTable code) cuts 279 w4.S0
 sym_walk w4P308 := run code (jumpTable code) cuts 308 w4.S2
 sym_walk w4P147 := run code (jumpTable code) cuts 147 w4.S3

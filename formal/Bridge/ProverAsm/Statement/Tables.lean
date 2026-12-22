@@ -7,7 +7,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 # The read-only data the prover's entry points read
 
 A contract of an entry point whose code reads read-only data (the constant pools `.LCPI<n>_<k>`, tables
-`.Lanon…`) takes it as a hypothesis: each table, a Kraken.label! and its bytes, holds them at the label's address,
+`.Lanon…`) takes it as a hypothesis: each table, a label and its bytes, holds them at the label's address,
 apart from the stack and aligned as the code's loads need (`TableAt`, `TablesAt`). The Keccak contracts
 (`Statement/Keccak/Contracts.lean`) and the commitment's (`Statement/Commit/X64.lean`) share these. A contract whose
 call allocates or dispatches also takes the data it reads to be none of the runtime's and none of the pool's
@@ -26,7 +26,8 @@ places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_
 `.LCPI203_1`, `twiddle`'s `.LCPI638_0`, `standard`'s `.LCPI615_0` to `.LCPI615_12`, `run_layers`' closures'
 `.LCPI635_0`, `.LCPI636_0` and `.LCPI637_0`, the opening's `.LCPI648_2` and `.LCPI660_2`, and the bus's `.LCPI384_0`,
 `.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6`, `.LCPI308_0` and the other
-32-byte constants of its lists (`Statement/Bus/Layout.lean`); `16` for those
+32-byte constants of its lists (`Statement/Bus/Layout.lean`), `Flushes::state_derived`'s `.LCPI1181_0` and the 32-byte
+constants of `flushesRodata`; `16` for those
 it reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`:
 `standard`'s `.LCPI615_15`, `F64::inv`'s `.LCPI747_0`, the
 opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`,
@@ -35,8 +36,7 @@ opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus
 `.LCPI256_0` to `.LCPI256_7` at 32 and `.LCPI223_0`, `.LCPI227_0`, `.LCPI253_0`, `.LCPI254_0`, `.LCPI259_0` at 16;
 the transpose masks of `keccak_gkr`'s `block` closures (`.LCPI207_4`, `.LCPI209_4`, `.LCPI213_4`, `.LCPI214_4`) at 32
 and the witness build's `.LCPI325_0` at 16; the tables' fills' `.LCPI420_0`, `.LCPI420_1` and
-`KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `clmul`'s `.LCPI1155_1` to `.LCPI1155_3`, `.LCPI420_3` to
-`.LCPI420_5` and `.LCPI426_0` at 16;
+`KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `.LCPI420_3` to `.LCPI420_5` and `.LCPI426_0` at 16;
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=
@@ -54,8 +54,15 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0",
       ".LCPI256_0", ".LCPI256_1", ".LCPI256_2", ".LCPI256_3", ".LCPI256_4", ".LCPI256_5", ".LCPI256_6",
       ".LCPI256_7", ".LCPI207_4", ".LCPI209_4", ".LCPI213_4", ".LCPI214_4", ".LCPI420_0", ".LCPI420_1",
-      ".LCPI418_0", ".LCPI418_1", ".LCPI418_2", ".LCPI418_3", ".LCPI418_4", ".LCPI418_5"] then 32
-  else if l ∈ [".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
+      ".LCPI418_0", ".LCPI418_1", ".LCPI418_2", ".LCPI418_3", ".LCPI418_4", ".LCPI418_5", ".LCPI1181_0",
+      ".LCPI1182_0", ".LCPI1184_0", ".LCPI1187_0", ".LCPI1188_0", ".LCPI1191_0", ".LCPI1194_0",
+      ".LCPI1189_0", ".LCPI1189_1", ".LCPI1189_2", ".LCPI1189_3", ".LCPI1189_4", ".LCPI1189_5", ".LCPI1189_6",
+      ".LCPI1189_7", ".LCPI1189_8", ".LCPI1189_9", ".LCPI1189_10", ".LCPI1189_11",
+      ".LCPI1172_0", ".LCPI1172_1", ".LCPI1172_2", ".LCPI1172_3", ".LCPI1172_4", ".LCPI1172_5", ".LCPI1172_6",
+      ".LCPI1172_7", ".LCPI1172_8", ".LCPI1172_9", ".LCPI1172_10", ".LCPI1172_11", ".LCPI1172_12", ".LCPI1172_13",
+      ".LCPI1172_14", ".LCPI1172_15", ".LCPI1172_16", ".LCPI1172_17", ".LCPI1172_18", ".LCPI1172_19",
+      ".LCPI1172_20", ".LCPI1172_21", ".LCPI1172_22"] then 32
+  else if l ∈ [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1161_0", ".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5",
       ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
       ".LCPI751_0", ".LCPI756_0", ".LCPI758_1", ".LCPI761_0", ".LCPI763_1",
@@ -64,7 +71,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI677_0", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI690_1", ".LCPI693_0", ".LCPI720_1",
       ".LCPI723_1", ".LCPI764_1",
       ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0", ".LCPI325_0",
-      ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0"] then 16 else 1
+      ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
