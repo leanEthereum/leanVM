@@ -239,6 +239,22 @@ theorem PoolReads.congr {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : N
     (hq : PoolReads p wp T cell tbs off d' q) : PoolReads p wp T cell tbs off d q :=
   hq.imp_left (Or.imp_left (poolMem_congr h q).mp)
 
+/-- **The bytes the pool reads are data memory** where it is ready for a dispatch. -/
+theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
+    (h : PoolReady σ T p wp cell sc d) {q : BitVec 64} (hq : PoolReads p wp T cell sc.tbs sc.off d q) :
+    (d.get? q).isSome := by
+  obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
+  have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n → InRange a n q → (d.get? q).isSome := fun hm hin => by
+    have := hm _ hin
+    rwa [eq_add_off] at this
+  rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
+  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q h
+  · exact hm (TopologyAt.mapped htopo) h
+  · exact hm (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool) h
+  · exact hm hw0.1 h
+  · exact hm (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool).1 h
+  · exact hm (htls i hi).1.2.2.2.2.2.2.2.2 h
+
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
 (`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' lines live and owns no
 byte of a `SCRATCH` cell it did not own or that was unmapped. -/
