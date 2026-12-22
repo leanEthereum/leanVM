@@ -28,6 +28,7 @@ defaultTargets = [
   "ProverAsmRuntimeSchemas",
   "ProverAsmScript",
   "ProverAsmModelKeccakGkrOpen",
+  "ProverAsmModelKeccakGkrClmul",
 ]
 
 [leanOptions]
@@ -310,3 +311,10 @@ globs = ["ProverAsm.Script.+"]
 name = "ProverAsmModelKeccakGkrOpen"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
+
+# The Keccak GKR prover's carry-less kernels (`keccak_gkr::{clmul, skip_clmul, basis, protocol}`):
+# their models on `ymm` lanes, and the models' equivalence to `Spec/Prover/KeccakLayer.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrClmul"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
