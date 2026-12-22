@@ -7,6 +7,7 @@ public import Mathlib.Algebra.Algebra.Defs
 public import Mathlib.Algebra.CharP.Defs
 public import Mathlib.Algebra.Field.Basic
 public import Mathlib.Data.Fintype.Pi
+public meta import Spec.Field
 import Common.FieldBridgeK
 import Common.FieldModulus
 import Mathlib.Tactic.ReduceModChar

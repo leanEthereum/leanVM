@@ -2,6 +2,8 @@ module
 
 public import Common.FieldBridgeK
 import Mathlib.Tactic.LinearCombination
+public meta import CompPoly.Fields.Binary.BF64.Impl
+public meta import CompPoly.Fields.Binary.BF64.Ext3
 
 /-!
 # The modulus of `E`

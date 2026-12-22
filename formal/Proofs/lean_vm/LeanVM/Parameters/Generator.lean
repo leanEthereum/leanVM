@@ -14,6 +14,7 @@ import LeanVM.Parameters.PohligHellman
 public import Spec.Field
 public import Common.FieldLaws
 import Mathlib.FieldTheory.Finite.Basic
+public meta import LeanVM.Parameters.PohligHellman
 
 /-!
 # The generator `g` and exponent addressing

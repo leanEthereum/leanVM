@@ -12,6 +12,7 @@ import Common.FieldLaws
 import Mathlib.Tactic.FinCases
 public import Spec.LeanIsa
 public import LeanVM.Guest.Compiled
+public meta import LeanVM.Guest.Compiled
 
 /-!
 # Offset-form bytecode
