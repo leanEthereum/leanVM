@@ -9,8 +9,9 @@ public import ProverAsm.Witness.Commit
 One memory `dm` and entry states on which all the hypotheses on the entry state of
 `open_batch_mixed_whir_stacked` (`Statement.Whir.X64.OpenPre`), `recursive_prover_with_prepared_basis`
 (`Contract.Whir.RecPre`), level 0's rounds and the other fragments (`RoundsPre`, `ProjectPre`, `LiftPre`,
-`InducePre`, `BasisPre`, `RingPre`) hold, so none of them is vacuous: `open_pre`, `rec_pre`, `rounds_pre`,
-`project_pre`, `lift_pre`, `induce_pre`, `basis_pre`, `ring_pre`. The instance is the smallest stack the ladder admits
+`InducePre`, `BasisPre`, `RingPre`), and `whir_lanes::fold_rows`'s (`FoldRowsPre`), hold, so none of them is
+vacuous: `open_pre`, `rec_pre`, `rounds_pre`, `project_pre`, `lift_pre`, `induce_pre`, `basis_pre`, `ring_pre`,
+`foldRows_pre`. The instance is the smallest stack the ladder admits
 (`μ = 16`, `ρ = 1`): one lane of `2^10` zero words, no column or out-of-domain claim, the ring claim at
 the default placement with 64 zero slices, the basis with no term.
 
@@ -953,6 +954,24 @@ theorem ring_pre : RingPre rt S0 σ0 ringLoc sponge ⟨aRingClaim, aPoint, aSlic
     by decide, mapped_of (hold 17 (by decide) 2 (by decide)) 24 (by decide),
     mapped_of (hold 17 (by decide) 1 (by decide)) 4608 (by decide), regions_of mF S0 _ (by decide) (by decide) (by decide),
     fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil⟩
+
+/-! ## `whir_lanes::fold_rows` -/
+
+/-- `fold_rows` on no rows, width `1`, the challenge `0` at `aTarget`, its result at `aOut`, on `mR`'s stack. -/
+def mFR : MachineData :=
+  { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aOut, rsi := UInt64.ofBitVec aW, rdx := 0,
+              rcx := 1, r8 := UInt64.ofBitVec aTarget },
+    dmem := dm }
+
+/-- **`fold_rows`' entry hypotheses hold**, its table `.LCPI693_0` among the callees' at its label. -/
+theorem foldRows_pre : FoldRowsPre rt S0 σ0 [] 1 0 mFR := by
+  have hts : ∀ t ∈ foldRowsTables, t ∈ allTables := by decide +kernel
+  refine ⟨rtPre mFR rfl (by unfold GotOffStack scratchRet InRange; decide)
+      ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (S0 + 8) (by decide)⟩,
+    by decide, rfl, tablesAt_of mFR rfl (by decide) _ hts, fun _ _ _ _ h ↦ h,
+    apartTables_of _ hts [(aOut, 24)] (by decide) _ (List.mem_singleton_self _),
+    mapped_of (hold 17 (by decide) 0 (by decide)) 24 (by decide), esNil _ (by decide), rfl, rfl, by decide,
+    by decide, hold 9 (by decide) 3 (by decide), regions_of mFR S0 _ (by decide) (by decide) (by decide)⟩
 
 end ProverAsm.Witness.WhirPre
 
