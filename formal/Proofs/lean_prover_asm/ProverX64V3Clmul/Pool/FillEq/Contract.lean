@@ -21,7 +21,8 @@ behaviour as hypotheses, each a statement about the machine from a placed addres
   128-bit blocks) and their pairwise `xor`s in YMM4 to YMM6 (`RowRegs h`), YMM0, the general
   registers, memory and the direction flag unchanged;
 - `GroupSpec k`: from `L19` with `RowRegs h` and `G_SPILL_256` in YMM0, the four words `l i` of
-  24 bytes from `R8 + R15 - 64`, to `b21`'s `addq $96, %r15`, with the 96 bytes from
+  24 bytes from `R8 + R15 - 64`, and those 96 bytes and the 96 from `R10 + R15 - 64` apart and
+  not wrapping around, to `b21`'s `addq $96, %r15`, with the 96 bytes from
   `R10 + R15 - 64` the four products `fieldMul h (l i)`, every other byte, the general registers,
   YMM0, `RowRegs h` and the direction flag unchanged;
 - `VzSpec k`: `b24`'s `vzeroupper`, the general registers, memory and the direction flag
@@ -73,6 +74,10 @@ def GroupSpec [Host] (k : Nat) : Prop :=
     (∀ i < 4, WordAt st.data.dmem (reg st.data .r8 + reg st.data .r15 - 64#64 +
       BitVec.ofNat 64 (24 * i)) 24 (l i).toNat) →
     Mapped st.data.dmem (reg st.data .r10 + reg st.data .r15 - 64#64) 96 →
+    (reg st.data .r8 + reg st.data .r15 - 64#64).toNat + 96 ≤ 2 ^ 64 →
+    (reg st.data .r10 + reg st.data .r15 - 64#64).toNat + 96 ≤ 2 ^ 64 →
+    Apart (reg st.data .r8 + reg st.data .r15 - 64#64) 96
+      (reg st.data .r10 + reg st.data .r15 - 64#64) 96 →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b21Offset + 87) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       st'.data.zmms.get (.ymm .mm0) = gSpill ∧ RowRegs h st'.data.zmms ∧

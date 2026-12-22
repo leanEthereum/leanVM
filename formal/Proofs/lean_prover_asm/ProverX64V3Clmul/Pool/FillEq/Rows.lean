@@ -187,8 +187,37 @@ theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y :
     have hom : Mapped st.data.dmem (reg st.data .r10 + reg st.data .r15 - 64#64) 96 := by
       rw [hoaddr]
       exact hw.mapped (GPowers.mapped_sub houtm hhi)
+    -- The four entries of `low` and the 96 bytes of output: no wrap, apart.
+    have hla0 : reg st.data .r8 + reg st.data .r15 - 64#64 = y.lp + BitVec.ofNat 64 (24 * (4 * q)) := by
+      have := hladdr 0
+      rwa [show BitVec.ofNat 64 (24 * 0) = 0#64 from rfl, BitVec.add_zero,
+        show 4 * q + 0 = 4 * q by omega] at this
+    have hlp := hok.lp_lt
+    have hlaN : (reg st.data .r8 + reg st.data .r15 - 64#64).toNat = y.lp.toNat + 96 * q := by
+      rw [hla0, BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    have hoaN : (reg st.data .r10 + reg st.data .r15 - 64#64).toNat = y.base.toNat + (24 * E + 96 * q) := by
+      rw [hoaddr, BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    have hap : Apart (reg st.data .r8 + reg st.data .r15 - 64#64) 96
+        (reg st.data .r10 + reg st.data .r15 - 64#64) 96 := by
+      unfold Apart
+      rw [hlaN, hoaN]
+      by_contra hc
+      let p : BitVec 64 := BitVec.ofNat 64 (max (y.lp.toNat + 96 * q) (y.base.toNat + (24 * E + 96 * q)))
+      have hpn : p.toNat = max (y.lp.toNat + 96 * q) (y.base.toNat + (24 * E + 96 * q)) := by
+        simp only [p, BitVec.toNat_ofNat]
+        omega
+      refine hok.apart p ?_ (.inr ?_)
+      · simp only [FillLayout.Out, InRange]
+        rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by rw [hpn]; omega)), hpn]
+        omega
+      · simp only [InRange]
+        rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by rw [hpn]; omega)), hpn]
+        omega
     refine Eventually.bind (hv.group st hrow
-      (fun i ↦ word192 d0 (y.lp + BitVec.ofNat 64 (24 * (4 * q + i)))) hpc hz0 hrr hlw hom)
+      (fun i ↦ word192 d0 (y.lp + BitVec.ofNat 64 (24 * (4 * q + i)))) hpc hz0 hrr hlw hom
+      (by rw [hlaN]; omega) (by rw [hoaN]; omega) hap)
       fun st1 ⟨hpc1, hregs1, hdf1, hz1, hrr1, hd1⟩ ↦ ?_
     have hw1 : Written y d0 st1.data.dmem lo (24 * E + 96 * q + 96) := by
       rw [hd1, hoaddr]
