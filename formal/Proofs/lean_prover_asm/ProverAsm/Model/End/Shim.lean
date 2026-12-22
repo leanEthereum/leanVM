@@ -24,6 +24,8 @@ open ProverAsm.Model.Orch ProverAsm.Model.ExecOrch ProverAsm.Model.OrchA
 
 @[expose] public section
 
+variable {Trace Block : Type}
+
 /-- The shim's program as the orchestration's: its stacked bytecode, as `K` words. -/
 def shimStacked (p : ProverAsm.Model.Shim.Program) : Array K :=
   p.stacked.map ProverAsm.Model.Shim.kOf
