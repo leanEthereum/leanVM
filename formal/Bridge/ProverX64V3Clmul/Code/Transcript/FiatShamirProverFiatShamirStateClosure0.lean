@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Transcript" "_RNCINvCsbEINLP2WzYj_8parallel10find_firstNCNCNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtBM_15FiatShamirState5grinds_00E0BM_" "FiatShamirProverFiatShamirStateClosure0"
+ingest_x64_prover "Transcript" "_RNCINvCsbEINLP2WzYj_8parallel10find_firstNCNCNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtBM_15FiatShamirState5grinds_00E0BM_" "FiatShamirProverFiatShamirStateClosure0" "FiatShamirProverFiatShamirStateClosure0"

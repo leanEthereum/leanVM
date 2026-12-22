@@ -89,9 +89,11 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   elaborateSource path source
 
 /-- Ingest one function from the package-relative assembly `asm`, with the zero-padding alignment table `aligns`,
-directly into the current module. -/
+directly into the current module: all its modules, or with `part` only the one named `part` of the function split
+into parts (`fnModules` with `split`): `Names`, `Part<p>`, or `short` for the function's module that joins them. -/
 def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (asm aligns ns dir fnSym short : String) : CommandElabM Unit := do
+    (base : Arch I C) (asm aligns ns dir fnSym short : String) (lbl : String := short)
+    (part : Option String := none) : CommandElabM Unit := do
   let assembly ← IO.FS.readFile (← packageFile asm)
   let zeros ← IO.FS.readFile (← packageFile aligns)
   let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
@@ -99,10 +101,16 @@ def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let some rawFn := fns.find? (fun f => f.name == fnSym)
     | throwError "{asm}: missing function {fnSym}"
   let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
-  let fn ← ingestFunction arch (← getEnv) names rawFn
-  let (files, _) := fnModules arch dir fn
-  for (p, src) in files do
-    elaborateSource p src
+  let fn ← ingestFunction arch (← getEnv) names rawFn (some lbl)
+  let (files, _) := fnModules arch dir fn (split := part.isSome)
+  match part with
+  | none => for (p, src) in files do elaborateSource p src
+  | some m =>
+    let mod := s!"{ns}.Code.{dir}.{short}"
+    let path := modPath (if m == short then mod else s!"{mod}.{m}")
+    let some (_, src) := files.find? (·.1 == path)
+      | throwError "{fnSym} has no module {path}; run the ingestion's ingest/wrappers.sh"
+    elaborateSource path src
 
 /-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
 def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]

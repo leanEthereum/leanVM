@@ -74,11 +74,11 @@ def lookupTable (w : Nat → E) : Buf E :=
 def lookupTables (weights : Array E) (j : Nat) : Buf E :=
   lookupTable fun t ↦ weights.getD (8 * j + t) 0
 
-private theorem subsetSum_zero (w : Nat → E) : subsetSum w 0 = 0 := by
+theorem subsetSum_zero (w : Nat → E) : subsetSum w 0 = 0 := by
   simp [subsetSum]
 
 /-- Removing the lowest set bit `k` of `v` removes `w k` from its subset sum. -/
-private theorem subsetSum_clear (w : Nat → E) {v : Nat} (hv : v ≠ 0) (h256 : v < 256) :
+theorem subsetSum_clear (w : Nat → E) {v : Nat} (hv : v ≠ 0) (h256 : v < 256) :
     subsetSum w v = subsetSum w (v ^^^ 2 ^ trailingZeros v) + w (trailingZeros v) := by
   set k := trailingZeros v
   have hk : v.testBit k = true := testBit_trailingZeros v hv

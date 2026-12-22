@@ -10,7 +10,7 @@ public import LeanVM.Guest.Emit.Emit
 public import LeanVM.Guest.CheckSound
 import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

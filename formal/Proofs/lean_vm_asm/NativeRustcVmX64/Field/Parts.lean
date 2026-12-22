@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import Elf.X64.Sym.Tactic
 public meta import Elf.X64.Sym.Tactic
 

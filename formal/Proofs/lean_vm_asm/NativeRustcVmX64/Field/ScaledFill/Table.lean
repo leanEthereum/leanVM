@@ -15,7 +15,7 @@ its symbolic expressions are checked against the three projections of `Scaled.wi
 namespace NativeRustcVmX64.Field.ScaledFill
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Vm.ScaledFill
-  NativeRustcVmX64.Field NativeRustcVmX64.Arrays NativeRustcVmX64.Field.Lin
+  NativeRustcVmX64.Field NativeRustcVmX64.Arrays NativeRustcX64.Sym.Lin
   NativeRustcVmX64.Field.LinS
 open NativeRustcVm (WordAt EWsAt EWAt ewOf)
 

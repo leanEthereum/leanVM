@@ -157,6 +157,22 @@ jobs:
           ./ingest/aligns.sh --check
           ./ingest/shared.sh
           ./ingest/faithful.sh
+      # The `x86v3clmul` prover pin, as `check-all.sh`'s `lean_prover_asm`: its assembly (not committed, over the file
+      # limit) at the hash `SHA256SUMS` pins, its ingestion wrappers up to date, their build, and each ingested function's
+      # bytes and relocations rustc's (`rustc_prover/ingest/faithful.sh`). `build.sh` compiles offline: the repository's
+      # `Cargo.lock` holds every registry crate of `rustc_prover/Cargo.lock`, at the same versions.
+      - name: Check the prover pin's ingestion against rustc's assembly
+        if: inputs.targets == ''
+        working-directory: formal
+        run: |
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' Bridge/rustc_prover/rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal --target x86_64-unknown-linux-gnu
+          (cd .. && cargo "+$toolchain" fetch --locked)
+          Bridge/rustc_prover/build.sh
+          git diff --exit-code -- Bridge/rustc_prover/SHA256SUMS
+          Bridge/rustc_prover/ingest/wrappers.sh --check
+          (cd Bridge && lake build ProverX64V3ClmulCode)
+          Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a flipped byte of the known answers, and a changed statement that still elaborates
       # against its proofs. A hypothesis that no proof uses is listed there as one.

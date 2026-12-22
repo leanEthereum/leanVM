@@ -4,7 +4,9 @@
 Usage: forms.py ASM OUT_DIR
 
 Writes OUT_DIR/forms.txt, one normalized instruction per line (labels and symbols renamed, numbers collapsed, so
-that lines differing only there share a form), and OUT_DIR/uses.tsv: form (its tab written as two spaces), function symbol, count.
+that lines differing only there share a form), OUT_DIR/uses.tsv: form (its tab written as two spaces), function symbol, count,
+and OUT_DIR/calls.tsv: caller, callee, for each function and each symbol it calls or tail-jumps to directly or through
+its GOT slot (`*sym@GOTPCREL(%rip)`).
 """
 
 import collections
@@ -44,6 +46,7 @@ def normalize(line: str) -> str:
 def main() -> None:
     asm, out = sys.argv[1], sys.argv[2]
     uses: collections.Counter = collections.Counter()
+    calls: set[tuple[str, str]] = set()
     fn = None
     for raw in open(asm, encoding="utf-8"):
         line = raw.rstrip("\n")
@@ -56,12 +59,21 @@ def main() -> None:
         if not body.startswith("\t") or body.startswith("\t."):
             continue
         uses[(normalize(body.strip()), fn)] += 1
+        words = body.split()
+        if len(words) == 2 and words[0] in ("call", "callq", "jmp", "jmpq"):
+            target = words[1]
+            if target.startswith("*") and target.endswith("@GOTPCREL(%rip)"):
+                target = target[1:]
+            if not target.startswith(("*", ".L")):
+                calls.add((fn, target.split("@", 1)[0]))
     forms = sorted({f for f, _ in uses})
     with open(f"{out}/forms.txt", "w", encoding="utf-8") as f:
         f.writelines(form + "\n" for form in forms)
     with open(f"{out}/uses.tsv", "w", encoding="utf-8") as f:
         for (form, fn_), n in sorted(uses.items()):
             f.write(f"{form.replace(chr(9), '  ')}\t{fn_}\t{n}\n")
+    with open(f"{out}/calls.tsv", "w", encoding="utf-8") as f:
+        f.writelines(f"{a}\t{b}\n" for a, b in sorted(calls))
     print(f"{len(forms)} forms, {sum(uses.values())} instructions", file=sys.stderr)
 
 

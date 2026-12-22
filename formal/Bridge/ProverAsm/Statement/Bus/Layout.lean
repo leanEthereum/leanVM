@@ -1,0 +1,228 @@
+module
+
+public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+
+/-!
+# The bus's values in memory
+
+The byte layouts, at the pinned compiler's offsets (`formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s`,
+the field accesses of `gkr::prove_products_with` and `table_sumcheck::prove`), of the values that the batched GKR
+and the table sumcheck take and return:
+
+- `EsAt`, `VecEAt`: `F192` scalars, 24 bytes each, its three limbs (`E.toBytes`); a `Vec<F192>`.
+- `LeavesAt`: a `gkr::Leaves`, 96 bytes: `values` at `0`, `fours` at `24`, `sixteens` at `48` (each a
+  `Vec<F192>`), `ones` at `72` (a `Vec<Range<usize>>`, 16 bytes a run, its start then its end).
+- `ProductsAt`: a `gkr::Products`, 96 bytes: `point` (a `Vec<F192>`) at `0`, `values` (`[F192; 3]`) at `24`.
+- `TableInputAt`: a `table_sumcheck::TableInput`, 96 bytes: `form` (a `leaf::BusForm`, 72 bytes: `coeffs` a
+  `Vec<F192>` at `0`, `prods` a `Vec<(usize, usize, F192)>` at `24`, 40 bytes a product, `constant` at `48`) at
+  `0`; `cols` (a `&[&[F64]]`, its address and length) at `72`; `tau` at `88`.
+- `ClaimsAt`: a `table_sumcheck::Claims`, 48 bytes: `chi` at `0`, `evals` at `24`, each a `Vec<F192>`.
+- `productsRodata`, `tableRodata`, `productsIntoRodata`: the read-only constants each function loads
+  (`.rodata.cst*`), as `TablesAt` (`Statement/Tables.lean`) takes them, their alignments in `tableAlign`.
+
+The `ProverState` is the transcript's (`TranscriptTier.ProverStateAt`), whose contracts the entry points call
+(`add_scalar`, `FiatShamirState::duplex`).
+
+Words are little-endian. The predicates name the buffers' addresses, which the contracts' footprints use.
+
+**At the H2 rebase.** `EsAt`, `VecEAt`, `RangesAt`, `ProdsAt` and `ColsAt` duplicate lane B's
+`Statement/Layout.lean` (`VecAt R size align elem` and its element predicates): switch to lane B's then, as
+`Commit/Layout.lean` does.
+-/
+
+namespace ProverAsm.Statement.Bus
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit.X64 LeanVM.Protocol.KeccakHash
+
+@[expose] public section
+
+/-! ## Scalars and vectors -/
+
+/-- The scalars `xs` from `a`, 24 bytes each, not wrapping around. -/
+def EsAt (d : DataMem) (a : BitVec 64) (xs : List E) : Prop :=
+  NoWrap a (24 * xs.length) ∧ BytesAt d a (xs.flatMap E.toBytes)
+
+/-- A `Vec<F192>` at `a` holding `xs` in the buffer at `ptr`. -/
+def VecEAt (d : DataMem) (a ptr : BitVec 64) (xs : List E) : Prop :=
+  VecAt d a ptr xs.length ∧ EsAt d ptr xs
+
+/-- The runs `rs` (`Range<usize>`s) from `a`, 16 bytes each, its start then its end. -/
+def RangesAt (d : DataMem) (a : BitVec 64) (rs : List (Nat × Nat)) : Prop :=
+  NoWrap a (16 * rs.length) ∧
+    ∀ i (h : i < rs.length), UsizeAt d (off a (16 * i)) rs[i].1 ∧ UsizeAt d (off a (16 * i + 8)) rs[i].2
+
+/-! ## The GKR's leaves and result -/
+
+/-- A tree's leaves as `gkr::Leaves` holds them: the leaves stored (a prefix of the leaf level), the products of
+four and of sixteen of them (prefixes of the levels two and four above), the runs of identity leaves. -/
+structure LeafVecs where
+  values : List E
+  fours : List E
+  sixteens : List E
+  ones : List (Nat × Nat)
+
+/-- The heap blocks of a `Leaves`: each buffer's address and capacity, in the order of the fields. -/
+structure LeavesBufs where
+  values : BitVec 64 × Nat
+  fours : BitVec 64 × Nat
+  sixteens : BitVec 64 × Nat
+  ones : BitVec 64 × Nat
+
+/-- The heap blocks (address, bytes) a `Leaves` owns, those of nonzero capacity. -/
+def LeavesBufs.blocks (b : LeavesBufs) : List (BitVec 64 × Nat) :=
+  [(b.values.1, 24 * b.values.2), (b.fours.1, 24 * b.fours.2), (b.sixteens.1, 24 * b.sixteens.2),
+    (b.ones.1, 16 * b.ones.2)].filter fun r ↦ 0 < r.2
+
+/-- Bytes of a `Leaves`. -/
+abbrev leavesBytes : Nat := 96
+
+/-- **The `Leaves` at `p`** holding `l` in the buffers `b`, each `Vec`'s capacity the buffer's. -/
+def LeavesAt (d : DataMem) (p : BitVec 64) (b : LeavesBufs) (l : LeafVecs) : Prop :=
+  (VecEAt d p b.values.1 l.values ∧ UsizeAt d p b.values.2) ∧
+    (VecEAt d (off p 24) b.fours.1 l.fours ∧ UsizeAt d (off p 24) b.fours.2) ∧
+    (VecEAt d (off p 48) b.sixteens.1 l.sixteens ∧ UsizeAt d (off p 48) b.sixteens.2) ∧
+    (VecAt d (off p 72) b.ones.1 l.ones.length ∧ UsizeAt d (off p 72) b.ones.2 ∧ RangesAt d b.ones.1 l.ones)
+
+/-- Bytes of a `Products`. -/
+abbrev productsBytes : Nat := 96
+
+/-- **The `Products` at `p`**: the point in the buffer at `ptr`, then the three trees' values there. -/
+def ProductsAt (d : DataMem) (p ptr : BitVec 64) (point values : List E) : Prop :=
+  VecEAt d p ptr point ∧ EsAt d (off p 24) values ∧ values.length = 3
+
+/-! ## The table sumcheck's inputs and claims -/
+
+/-- A table's input as `TableInput` holds it: its log-height, its committed columns, and its summand
+`constant + Σ_c coeffs[c]·col_c + Σ_(a, b, q) q·col_a·col_b` (a `leaf::BusForm`). -/
+structure TableInputData where
+  tau : Nat
+  cols : List (List K)
+  coeffs : List E
+  prods : List (Nat × Nat × E)
+  constant : E
+  deriving Inhabited
+
+/-- The products `ps` from `a`, 40 bytes each: the two columns, then the coefficient. -/
+def ProdsAt (d : DataMem) (a : BitVec 64) (ps : List (Nat × Nat × E)) : Prop :=
+  NoWrap a (40 * ps.length) ∧ ∀ i (h : i < ps.length),
+    UsizeAt d (off a (40 * i)) ps[i].1 ∧ UsizeAt d (off a (40 * i + 8)) ps[i].2.1 ∧
+      BytesAt d (off a (40 * i + 16)) ps[i].2.2.toBytes
+
+/-- The columns `cols` as a `&[&[F64]]` from `a`, the columns' words at `cs`: each column a slice, its address
+and length. -/
+def ColsAt (d : DataMem) (a : BitVec 64) (cs : List (BitVec 64)) (cols : List (List K)) : Prop :=
+  NoWrap a (16 * cols.length) ∧ cs.length = cols.length ∧ ∀ i (h : i < cols.length),
+    UsizeAt d (off a (16 * i)) (cs.getD i 0).toNat ∧ UsizeAt d (off a (16 * i + 8)) cols[i].length ∧
+      cs.getD i 0 ≠ 0 ∧ (cs.getD i 0).toNat % 8 = 0 ∧ KsAt d (cs.getD i 0) cols[i]
+
+/-- Where a `TableInput`'s data is: its coefficients' and products' buffers, its slice of columns, each
+column's words. -/
+structure TableInputBufs where
+  coeffs : BitVec 64
+  prods : BitVec 64
+  slice : BitVec 64
+  cols : List (BitVec 64)
+  deriving Inhabited
+
+/-- The memory a `TableInput` holding `t` in the buffers `b` reads: its buffers, its slice, its columns. -/
+def TableInputBufs.regions (b : TableInputBufs) (t : TableInputData) : List (BitVec 64 × Nat) :=
+  (b.coeffs, 24 * t.coeffs.length) :: (b.prods, 40 * t.prods.length) :: (b.slice, 16 * t.cols.length) ::
+    (b.cols.zip t.cols).map fun c ↦ (c.1, 8 * c.2.length)
+
+/-- Bytes of a `TableInput`. -/
+abbrev tableInputBytes : Nat := 96
+
+/-- **The `TableInput` at `p`** holding `t` in the buffers `b`. -/
+def TableInputAt (d : DataMem) (p : BitVec 64) (b : TableInputBufs) (t : TableInputData) : Prop :=
+  VecEAt d p b.coeffs t.coeffs ∧ (VecAt d (off p 24) b.prods t.prods.length ∧ ProdsAt d b.prods t.prods) ∧
+    BytesAt d (off p 48) t.constant.toBytes ∧
+    (UsizeAt d (off p 72) b.slice.toNat ∧ UsizeAt d (off p 80) t.cols.length ∧ b.slice ≠ 0 ∧
+      b.slice.toNat % 8 = 0 ∧ ColsAt d b.slice b.cols t.cols) ∧
+    UsizeAt d (off p 88) t.tau
+
+/-- Bytes of a `Claims`. -/
+abbrev claimsBytes : Nat := 48
+
+/-- **The `Claims` at `p`**: the point `chi` and the evaluations `evals`, in the buffers `cp` and `ep`. -/
+def ClaimsAt (d : DataMem) (p cp ep : BitVec 64) (chi evals : List E) : Prop :=
+  VecEAt d p cp chi ∧ VecEAt d (off p 24) ep evals
+
+/-! ## Read-only constants -/
+
+/-- The little-endian bytes of the words `ws`. -/
+def wordsLE (ws : List Nat) : List UInt8 := ws.flatMap fun w ↦ wordBytes w.toUInt64
+
+/-- The sixteen-byte lookup table (`vpshufb`) the field library's carry-less product reduces with, as the pinned
+assembly holds it. -/
+def reduceNibbles : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+
+/-- `F192::ONE`'s 24 bytes, which `prove_products_with` and `table_sumcheck::prove` load (unaligned moves), as the
+pinned assembly places them (`.p2align 3`). -/
+def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+
+/-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
+def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
+
+/-- `gkr::products_into`'s constants: its own (`.LCPI308_0`) and its pool closure's (`.LCPI311_0`). -/
+def productsIntoRodata : List (Label × List UInt8) :=
+  [(".LCPI308_0", reduceNibbles ++ reduceNibbles), (".LCPI311_0", reduceNibbles ++ reduceNibbles)]
+
+/-- The constants of the GKR's layers that `prove_products_with` runs (`QuaternaryLayerState`, `vertical`) and of
+`products_into`. -/
+def gkrRodata : List (Label × List UInt8) :=
+  productsIntoRodata ++
+    [(".LCPI394_0", reduceNibbles ++ reduceNibbles), (".LCPI396_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI398_0", wordsLE [0, 1, 0, 0]), (".LCPI398_1", wordsLE [0, 0, 1, 0]), (".LCPI398_2", wordsLE [1, 0, 0, 1]),
+    (".LCPI398_3", reduceNibbles ++ reduceNibbles), (".LCPI400_0", wordsLE [1]),
+    (".LCPI400_1", reduceNibbles ++ reduceNibbles), (".LCPI402_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI404_0", reduceNibbles ++ reduceNibbles)]
+
+/-- The constants of the multilinear library's `fill_eq_doubling` and of the pool's chunked `for_each`. -/
+def eqRodata : List (Label × List UInt8) :=
+  [(".LCPI758_0", reduceNibbles ++ reduceNibbles), (".LCPI758_1", reduceNibbles),
+    (".LCPI759_0", reduceNibbles ++ reduceNibbles)]
+
+/-- `gkr::prove_products_with`'s constants: its own (`.LCPI384_*`), `F192::ONE`, four `F192::ONE`s that
+`QuaternaryLayerState`'s fold reads as a slice (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.153`), its callees'
+(`gkrRodata`, `eqRodata`). -/
+def productsRodata : List (Label × List UInt8) :=
+  [(".LCPI384_0", wordsLE [0, 0, 8, 0]), (".LCPI384_1", wordsLE [8, 0, 0, 8]),
+    (".LCPI384_2", wordsLE [0, 8]), (".LCPI384_3", wordsLE [0, 8, 0, 0]),
+    (".LCPI384_4", wordsLE [0, 0, 1, 0]), (".LCPI384_5", reduceNibbles ++ reduceNibbles),
+    (".LCPI384_6", reduceNibbles), (".LCPI384_7", wordsLE [0, 0, 1, 0]),
+    (".LCPI384_8", wordsLE [1]), (oneLabel, wordsLE [1, 0, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.153", wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])] ++
+    gkrRodata ++ eqRodata
+
+/-- `table_sumcheck::prove`'s constant pools: its own (`.LCPI336_*`), `F192::ONE`, its callees' (`.LCPI355_0` to
+`.LCPI358_0`, the field's, `F64::inv`'s `.LCPI747_0` and the multilinear library's, `eqRodata`). -/
+def tableConsts : List (Label × List UInt8) :=
+  [(".LCPI336_0", wordsLE [1, 2, 3, 4]), (".LCPI336_1", wordsLE [4]),
+    (".LCPI336_2", wordsLE [2 ^ 63]), (".LCPI336_3", wordsLE [8]),
+    (".LCPI336_5", reduceNibbles), (".LCPI336_6", reduceNibbles ++ reduceNibbles),
+    (".LCPI336_7", [1, 0, 0, 0]), (oneLabel, wordsLE [1, 0, 0]),
+    (".LCPI355_0", reduceNibbles ++ reduceNibbles), (".LCPI356_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI357_0", reduceNibbles ++ reduceNibbles), (".LCPI358_0", reduceNibbles ++ reduceNibbles),
+    (".LCPI747_0", reduceNibbles64), (".LCPI751_0", reduceNibbles), (".LCPI761_0", reduceNibbles)] ++ eqRodata
+
+/-- `table_sumcheck::prove`'s read-only data: its constant pools (`tableConsts`) and `FROBENIUS`, which `F64::inv`
+reads (`Commit.X64.frobeniusTables`). -/
+def tableRodata : List (Label × List UInt8) := tableConsts ++ frobeniusTables
+
+/-- `leaf::prove_balance`'s constants: its own (`.LCPI332_*`), its callees' (the leaves' fill, `push_terms`,
+`accumulate_form`, the multilinear library's, the verifier's `stack_offsets`) and `prove_products_with`'s. -/
+def balanceRodata : List (Label × List UInt8) :=
+  [(".LCPI332_0", wordsLE [2 ^ 63]), (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63]), (".LCPI332_2", wordsLE [63]),
+    (".LCPI332_3", wordsLE [1]), (".LCPI332_5", wordsLE [0, 1]), (".LCPI332_6", reduceNibbles),
+    (".LCPI332_7", [1, 0, 0, 0]), (".LCPI382_0", reduceNibbles64), (".LCPI382_1", reduceNibbles ++ reduceNibbles),
+    (".LCPI382_2", reduceNibbles), (".LCPI383_0", reduceNibbles), (".LCPI385_0", reduceNibbles),
+    (".LCPI386_0", reduceNibbles), (".LCPI751_0", reduceNibbles), (".LCPI756_0", reduceNibbles),
+    (".LCPI761_0", reduceNibbles), (".LCPI763_1", reduceNibbles), (".LCPI763_2", [1, 0, 0, 0]),
+    (".LCPI1167_0", wordsLE [0, 1, 2, 3]), (".LCPI1167_1", wordsLE [4]), (".LCPI1167_2", wordsLE [8]),
+    (".LCPI1167_3", wordsLE [12]), (".LCPI1167_4", wordsLE [16])] ++ productsRodata
+
+end
+
+end ProverAsm.Statement.Bus

@@ -107,12 +107,9 @@ example : (exec blkLit startLit).map
   rw [blkLit_exec]
   rfl
 
-/-- A word shift by 16 or more clears every lane; a shift right of words is not followed. -/
+/-- A word shift by 16 or more clears every lane. -/
 example : (exec [vins (.vpsll .W16 (Y .mm4) (Y .mm0) (imm 16))] startLit).map
     (fun r => r.1.vreg .mm4) = some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
-  rfl
-
-example : exec [vins (.vpsrl .W16 (Y .mm4) (Y .mm0) (imm 3))] startLit = none := by
   rfl
 
 /-- A fence changes nothing. -/
@@ -471,7 +468,7 @@ example : ((exec [vins (.vshufp .W32 (Y .mm5) (Y .mm0) (Y .mm1) (.int64 228))] s
       .lit 0x7777777788888888]) := by
   rfl
 
-/-! ## Atomics: `LOCK INC/DEC`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
+/-! ## Atomics: `LOCK INC/DEC`, `LOCK XADD`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
 
 /-- A 64- or 32-bit operation. -/
 def aop {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w op)
@@ -491,6 +488,18 @@ example : ((exec [aop (w := .W32) (.lock .dec (at_ 8))] startAt).map
     (fun r => (loadSym r.1.mem 0 8 4, r.1.flags.zf))) =
     some (.bin .sub .W32 (.load 0 8 4) (.lit 1),
       some (.cmp .eq .W32 (.bin .sub .W32 (.load 0 8 4) (.lit 1)) (.lit 0))) := by
+  rfl
+
+/-- `lock xaddq %rbx, 40(%rdi)`: the word plus 7 into the word, the old word into RBX, the flags unknown; and
+at 32 bits. -/
+example : ((exec [aop (w := .W64) (.lock (.xadd (.low .rbx .W64)) (at_ 40))] startAt).map
+    (fun r => (loadSym r.1.mem 0 40 8, r.1.reg .rbx, r.1.flags.zf))) =
+    some (.bin .add .W64 (.load 0 40 8) (.lit 7), some (.load 0 40 8), none) := by
+  rfl
+
+example : ((exec [aop (w := .W32) (.lock (.xadd (.low .rbx .W32)) (at_ 40))] startAt).map
+    (fun r => (loadSym r.1.mem 0 40 4, r.1.reg .rbx))) =
+    some (.bin .add .W32 (.load 0 40 4) (.lit 7), some (.load 0 40 4)) := by
   rfl
 
 /-- `xchgq %rbx, 16(%rdi)`: 7 into the word, the word into RBX; and at 32 bits. -/
@@ -554,6 +563,140 @@ example : ((exec [bsrDir .W32] ((init [] [(.rbx, .lit 0xc0000100), (.rax, .lit 0
 /-- A symbolic source: RAX a conditional on `src = 0`, ZF that condition. -/
 example : ((exec [bsrDir .W64] ((init [] [(.rbx, .var 0), (.rax, .lit 99)])))).map
     (fun r => r.1.flags.zf) = some (some (.cmp .eq .W64 (.var 0) (.lit 0))) := by
+  decide +kernel
+
+/-! ## `vpmaskmovq` load with a mask from the bits of a subset, lanes past the region
+
+The span loops of the standard proof build the mask as `(subset >>> (k + j)) <<< 63`, a symbolic
+lane `j` for each lane, and load at `8 + 8 * (i + j)`, which for the lanes not selected is past the
+end of the region. Only the selected lanes are read, so the proof gives a bound on the index
+guarded by each lane's condition (`ite c i 0 < B`), and the load is placed with that. -/
+
+/-- The mask lane `j`: bit `j` of the subset `var 0` at the shift `var 2 + j`, in the top bit. -/
+def subsetLane (j : Nat) : Sym :=
+  mkBin .shl .W64 (mkIte (mkCmp .ult .W64 (.var (2 + j)) (.lit 64))
+    (mkBin .shr .W64 (.var 0) (.var (2 + j))) (.lit 0)) (.lit 63)
+
+def subsetLd : AddrExpr := ⟨some (.reg .r15), some ⟨.r12, .W64⟩, .int64 8⟩
+
+def subsetSt (bounds : List (Sym × Nat)) : SState :=
+  (init [200] [(.r15, .ptr 0 0), (.r12, .var 1)] [] bounds).setVReg .mm10
+    (mkLanes 4 subsetLane)
+
+def subsetGuards : List (Sym × Nat) :=
+  (List.range 4).map fun j => (.ite (mkMsb .W64 (subsetLane j)) (.var 1) (.lit 0), 20)
+
+def subsetLoad : Directive := vins (.vpmaskmovLoad .W64 (.ymm .mm10) (.ymm .mm10) subsetLd)
+
+/-- With the guarded bounds the load is placed, every lane the conditional of its top bit. -/
+example : ((exec [subsetLoad] (subsetSt subsetGuards)).map fun r => (r.1.vreg .mm10).map (·.length)) =
+    some (some 4) := by
+  decide +kernel
+
+/-- With no bound on the index it is not (the lanes may be read). -/
+example : (exec [subsetLoad] (subsetSt [])).isNone := by
+  decide +kernel
+
+/-! ## `VPMULUDQ` -/
+
+def muludqSt : SState :=
+  ((init []).setVReg .mm1 [.lit 0x1_0000_0003, .lit 0xffffffff, .var 0, .lit 7]).setVReg .mm2
+    [.lit 0x5_0000_0004, .lit 0xffffffff, .lit 6, .var 1]
+
+/-- The low dwords only, as a qword: `3 * 4`, `(2^32-1)^2`, and symbolic lanes masked. -/
+example : ((exec [vins (.vpmuludq (Y .mm0) (Y .mm1) (Y .mm2))] muludqSt).map
+    fun r => (r.1.vreg .mm0).map (·.take 2)) =
+    some (some [.lit 12, .lit 0xfffffffe00000001]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpmuludq (Y .mm0) (Y .mm1) (Y .mm2))] muludqSt).map
+    fun r => (r.1.vreg .mm0).map (·.drop 2 |>.length)) = some (some 2) := by
+  decide +kernel
+
+/-! ## `VPSRLW` -/
+
+/-- Each 16-bit word shifted right by 4, nothing crossing into the word below. -/
+example : ((exec [vins (.vpsrl .W16 (X .mm0) (X .mm0) (imm 4))]
+      ((init [] []).setVReg .mm0 [.lit 0xabcd_1234_ffff_0001, .lit 0x8000_0000_0010_000f])).map
+    fun r => (r.1.vreg .mm0).map (·.take 2)) =
+    some (some [.lit 0x0abc_0123_0fff_0000, .lit 0x0800_0000_0001_0000]) := by
+  decide +kernel
+
+/-! ## `VPCMPGTB` and `VPSUBQ` (128-bit) -/
+
+def gtSt : SState :=
+  ((init [] []).setVReg .mm5 [.lit 0x7f80ff010080fe7f, .lit 0x80017fff00ff0001]).setVReg .mm6 [.lit 0x80017fff00ff0001, .lit 0x7f80ff010080fe7f]
+
+/-- Signed bytes: `0x80` is below `0x7f`, `0xff` below `0x01`; equal bytes give zero. -/
+example : ((exec [vins (w := .W128) (.vpcmpgt .W8 (X .mm3) (X .mm5) (X .mm6))] gtSt).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xff0000ff000000ff, .lit 0xffff0000ffff00]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpsub .W64 (X .mm3) (X .mm5) (X .mm6))] gtSt).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xff7f7f01ff81fe7e, .lit 0x8080fe007e0182]) := by
+  decide +kernel
+
+/-- A symbolic lane of a subtraction is the subtraction; the literal one stays exact. -/
+example : ((exec [vins (w := .W128) (.vpsub .W64 (X .mm3) (X .mm5) (X .mm6))]
+    (((init [] []).setVReg .mm5 [.var 0, .lit 5]).setVReg .mm6 [.lit 3, .lit 9])).map
+    (·.1.vreg .mm3)) = some (some [mkBin .sub .W64 (.var 0) (.lit 3), .lit 0xfffffffffffffffc]) := by
+  decide +kernel
+
+/-! ## 128-bit dword operations: `VPINSRD`, `VPMULLD`, `VPMAXUD`, `VPBROADCASTD` -/
+
+/-- `VPINSRD $2`: dword 2 of the source replaced by the low dword of RBX, the rest kept. -/
+example : ((exec [vins (w := .W128) (.vpinsr .W32 (.xmm .mm3) (.xmm .mm0) (.reg (.low .rbx .W32)) (.int64 2))]
+    (startLit.setReg .rbx (some (.lit 0xaabbccdd11223344)))).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x123456789abcdef, .lit 0xfedcba9811223344]) := by
+  decide +kernel
+
+/-- `VPMULLD`: the low 32 bits of each dword product. -/
+example : ((exec [vins (w := .W128) (.vpmull .W32 (X .mm3) (X .mm0) (X .mm2))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x94706a0a90f2a521, .lit 0xdd413a404cae7310]) := by
+  decide +kernel
+
+/-- `VPMAXUD`: the larger dword, unsigned. -/
+example : ((exec [vins (w := .W128) (.vpmaxu .W32 (X .mm3) (X .mm0) (X .mm2))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x123456789abcdef, .lit 0xfedcba9876553211]) := by
+  decide +kernel
+
+/-- `VPBROADCASTD`: the low dword of a register in every dword; from memory, a load of four bytes,
+inside the region. -/
+example : ((exec [vins (w := .W128) (.vpbroadcast .W32 (X .mm3) (X .mm0))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x89abcdef89abcdef, .lit 0x89abcdef89abcdef]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W256) (.vpbroadcast .W32 (Y .mm3) (.mem (at_ 4)))] startMem).map
+    (fun r => (r.1.vreg .mm3).map (·.length))) = some (some 4) := by
+  rfl
+
+example : exec [vins (w := .W128) (.vpbroadcast .W32 (X .mm3) (.mem (at_ 61)))] startMem = none := by
+  rfl
+
+/-! ## `VPUNPCKLWD`, `VPUNPCKHWD` and `VPEXTRD` -/
+
+/-- Words interleaved, `a` first, in each 128-bit block: the low four (high four) words of each half. -/
+example : ((exec [vins (.vpunpckl .W16 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x222289ab2222cdef, .lit 0x1111012311114567, .lit 0x66664b5a66666978, .lit 0x55550f1e55552d3c]) := by
+  decide +kernel
+
+example : ((exec [vins (.vpunpckh .W16 (Y .mm3) (Y .mm0) (Y .mm1))] startLit).map (·.1.vreg .mm3)) =
+    some (some [.lit 0x4444765444443210, .lit 0x3333fedc3333ba98, .lit 0x8888443388882211, .lit 0x7777887777776655]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpunpckl .W16 (X .mm3) (X .mm0) (X .mm1))] startLit).map
+    (·.1.vreg .mm3)) = some (some [.lit 0x222289ab2222cdef, .lit 0x1111012311114567]) := by
+  decide +kernel
+
+/-- `VPEXTRD $3`: dword 3 into the 32-bit register, zero-extended into the 64-bit one. -/
+example : ((exec [vins (w := .W128) (.vpextr .W32 (.reg (.low .rax .W32)) (.xmm .mm0) (.int64 3))]
+    (startLit.setReg .rax (some (.lit 0xffffffffffffffff)))).map (·.1.reg .rax)) =
+    some (some (.lit 0xfedcba98)) := by
+  decide +kernel
+
+/-- The index is taken modulo 4. -/
+example : ((exec [vins (w := .W128) (.vpextr .W32 (.reg (.low .rax .W32)) (.xmm .mm0) (.int64 4))]
+    startLit).map (·.1.reg .rax)) = some (some (.lit 0x89abcdef)) := by
   decide +kernel
 
 end NativeRustcX64.Sym.Test.Ops

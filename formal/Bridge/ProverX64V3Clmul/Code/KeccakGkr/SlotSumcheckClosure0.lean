@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "KeccakGkr" "_RNCNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open13slot_sumcheck0B5_" "SlotSumcheckClosure0"
+ingest_x64_prover "KeccakGkr" "_RNCNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open13slot_sumcheck0B5_" "SlotSumcheckClosure0" "SlotSumcheckClosure0"

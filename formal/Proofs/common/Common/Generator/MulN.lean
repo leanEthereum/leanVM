@@ -1,5 +1,5 @@
 /-
-  Common.Generator.MulN (a copy of lean_vm's `LeanVM.Parameters.MulN`)
+  Common.Generator.MulN
 
   The product of `K` on its words in `ℕ`, for the kernel.
 -/
@@ -106,6 +106,13 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, reduce_toNat, hhi, hlo]
   exact Nat.mod_eq_of_lt (by rw [← hhi, ← hlo, ← reduce_toNat]; exact UInt64.toNat_lt _)
+
+/-- **A product of `K` on its words**: the form a kernel decision multiplies by native operations on
+`ℕ`, rather than bit by bit through `BitVec`. -/
+theorem K.mul_eq_ofBits_mulN (a b : K) :
+    a * b = K.ofBits (mulN a.toBitVec.toNat b.toBitVec.toNat) := by
+  rw [ofBits_mulN]
+  congr 1 <;> exact K.ext (by simp)
 
 end
 

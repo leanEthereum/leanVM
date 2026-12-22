@@ -11,7 +11,7 @@ import Spec.Schemes.LeanDa
 public import LeanVM.Guest.B1.Common.Basic
 public import Spec.Verifier.Layout
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Data.List.GetD
 
 /-!

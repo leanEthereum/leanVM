@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Mode.Abs
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 public import LeanVM.Guest.OffsetWord

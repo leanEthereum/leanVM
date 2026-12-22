@@ -489,6 +489,9 @@ lean_vm_asm() {
 # `Bridge` (which `lean_sig_asm` and `lean_vm_asm` replay when they run too), and of their Kraken closure, is replayed
 # through the kernel.
 #
+# `field-sites.py --check` and `field-site-gen.py --check-known` read the pinned assembly that `build.sh` writes, so
+# they run after it; they take seconds.
+#
 # Not run here: `Bridge/rustc/build-transcript.sh --check`, `scripts/transcript-kat.sh --check` and the pin part of
 # `test-gates-mutation-transcript.sh`. They compile `crates/fiat_shamir_prover/src/state.rs`, the split of the
 # prover's state that #1205 made and this tree does not have (its crate is `crates/prover/fiat_shamir_prover`); the
@@ -516,19 +519,35 @@ lean_prover_asm() {
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
+  step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
+  python3 -I lake-build.py Bridge ProverX64V3ClmulCode || fail "lean_prover_asm: the ingested prover functions do not build"
+  step "lean_prover_asm: the ingested prover functions are rustc's (rustc_prover/ingest/faithful.sh)"
+  Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip || fail "lean_prover_asm: an ingested prover function is not rustc's (faithful.sh)"
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
-    check-transcript-kat || fail "lean_prover_asm: an executable"
+    check-transcript-kat dump-tables || fail "lean_prover_asm: an executable"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
+  step "lean_prover_asm: the field sites of the pinned assembly (field-sites.py --check, field-site-gen.py --check-known)"
+  python3 -I Proofs/lean_prover_asm/scripts/field-sites.py --check ||
+    fail "lean_prover_asm: FieldLanes64/SITES.md is stale (field-sites.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/field-site-gen.py --check-known ||
+    fail "lean_prover_asm: a committed module of FieldLanes64/Sites is not what field-site-gen.py writes"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
   Proofs/lean_prover_asm/ingest/faithful.sh || fail "lean_prover_asm: an ingested program is not rustc's (faithful.sh)"
+  # The pinned prover assembly is not committed (`Bridge/rustc_prover/build.sh` writes it): the check runs when it is
+  # there, and always with `RODATA_CLOSURE=1`.
+  if [[ -f Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s || -n ${RODATA_CLOSURE:-} ]]; then
+    step "lean_prover_asm: the contracts state the read-only data their entries read (rodata.sh --check: labels, alignments and bytes)"
+    Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null ||
+      fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
+  fi
   step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh, but its pin part)"
   Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns kat statement >&2 ||
     fail "lean_prover_asm: a gate accepts a mutant"
@@ -655,7 +674,7 @@ public_closure() {
     Proofs/lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
     Proofs/lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
-    LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
+    LeanVM.Protocol.Field Common.Generator.MulN LeanVM.Guest.KeccakBytes
 }
 # lean_vm's checks that read no build but their executable, once it is built (`exes`)
 lean_vm_runs() {

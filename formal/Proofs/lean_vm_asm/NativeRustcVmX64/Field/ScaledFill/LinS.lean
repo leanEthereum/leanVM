@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import NativeRustcVm.Field.Rust
 import NativeRustcVmX64.Field.EWSquare
 
@@ -16,7 +16,7 @@ bit, `sarF`) and the 32-bit mask by a literal below `2 ^ 32`; `linS_sound`: its 
 
 namespace NativeRustcVmX64.Field.LinS
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field.Lin
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Lin
 
 @[expose] public section
 
