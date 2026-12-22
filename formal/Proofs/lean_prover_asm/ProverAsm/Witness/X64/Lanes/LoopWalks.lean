@@ -66,7 +66,7 @@ end
 callee-saved registers kept, the writes in the frame and the pushes. -/
 public theorem wP_regs : wP.S0.reg .rax = some (.lit 0) ∧ wP.S0.reg .rsp = some subS ∧
     wP.S0.reg .rbp = some (.ptr 1 40) ∧ wP.S0.vreg .mm9 = some mask8Lanes ∧
-    writesWithin wP.S0 [(0, 0, 1248), (1, 0, 48)] = true := by heavy_decide
+    writesWithin wP.S0 [(0, 0, 1248), (1, 0, 48)] = true := by decide +kernel
 
 public theorem wP_frame : (∀ i < 8, findWrite 0 (8 + i) wP.S0.mem =
       some (.bin .mul .W64 (.var 82) (.lit 18446744073709551416), i)) ∧
@@ -74,14 +74,14 @@ public theorem wP_frame : (∀ i < 8, findWrite 0 (8 + i) wP.S0.mem =
     (∀ i < 8, findWrite 0 (32 + i) wP.S0.mem = some (mm25S, i)) ∧
     (∀ i < 8, findWrite 0 (48 + i) wP.S0.mem = some (.var 80, i)) ∧
     (∀ i < 8, findWrite 0 (56 + i) wP.S0.mem = some (.var 81, i)) ∧
-    (∀ i < 8, findWrite 0 (64 + i) wP.S0.mem = some (.var 83, i)) := by heavy_decide
+    (∀ i < 8, findWrite 0 (64 + i) wP.S0.mem = some (.var 83, i)) := by decide +kernel
 
 public theorem wP_pushes : (∀ i < 8, findWrite 1 (0 + i) wP.S0.mem = some (.reg .rbx, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) wP.S0.mem = some (.reg .r12, i)) ∧
     (∀ i < 8, findWrite 1 (16 + i) wP.S0.mem = some (.reg .r13, i)) ∧
     (∀ i < 8, findWrite 1 (24 + i) wP.S0.mem = some (.reg .r14, i)) ∧
     (∀ i < 8, findWrite 1 (32 + i) wP.S0.mem = some (.reg .r15, i)) ∧
-    (∀ i < 8, findWrite 1 (40 + i) wP.S0.mem = some (.reg .rbp, i)) := by heavy_decide
+    (∀ i < 8, findWrite 1 (40 + i) wP.S0.mem = some (.reg .rbp, i)) := by decide +kernel
 
 /-- The lane head's leaf: RAX `0`, R13 the rows' frame offset, R14 `4096·l`, the frame's words at
 `24`, `40` and `72`, YMM9 and the callee-saved rest kept. -/
@@ -89,11 +89,11 @@ public theorem wLH_regs : wLH.S0.reg .rax = some (.lit 0) ∧ wLH.S0.reg .rsp = 
     wLH.S0.reg .r13 = some (.ptr 0 96) ∧
     wLH.S0.reg .r14 = some (.bin .shl .W64 (.bin .shl .W64 (.var 84) (.lit 6)) (.lit 6)) ∧
     wLH.S0.reg .rbp = some (.reg .rbp) ∧ wLH.S0.vreg .mm9 = some mask8Lanes ∧
-    writesWithin wLH.S0 [(0, 24, 32), (0, 40, 48), (0, 72, 80)] = true := by heavy_decide
+    writesWithin wLH.S0 [(0, 24, 32), (0, 40, 48), (0, 72, 80)] = true := by decide +kernel
 
 public theorem wLH_frame : (∀ i < 8, findWrite 0 (24 + i) wLH.S0.mem = some (.lit 63, i)) ∧
     (∀ i < 8, findWrite 0 (40 + i) wLH.S0.mem = some (.bin .add .W64 (.var 84) (.lit 1), i)) ∧
     (∀ i < 8, findWrite 0 (72 + i) wLH.S0.mem =
-      some (.bin .add .W64 (.load 0 32 8) (.var 84), i)) := by heavy_decide
+      some (.bin .add .W64 (.load 0 32 8) (.var 84), i)) := by decide +kernel
 
 end ProverAsm.Witness.X64.Lanes

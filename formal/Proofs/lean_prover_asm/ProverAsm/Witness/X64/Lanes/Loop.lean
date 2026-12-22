@@ -125,7 +125,7 @@ theorem loop_match {m : MachineData} {A Sv : BitVec 64} {B c : Nat} (h : LoopOk 
 
 end
 
-theorem cLT_some : ∀ r ∈ allRegs, (cLT.S.reg r).isSome = true := by heavy_decide
+theorem cLT_some : ∀ r ∈ allRegs, (cLT.S.reg r).isSome = true := by decide +kernel
 
 public section
 

@@ -155,44 +155,44 @@ public theorem wC1_regs : wC1.S0.reg .rdi = some dS ∧ wC1.S0.reg .rsi = some (
     wC1.S0.reg .rdx = some hS ∧ wC1.S0.reg .rbx = some hS ∧ wC1.S0.reg .r12 = some bS ∧
     wC1.S0.reg .r13 = some gS' ∧ wC1.S0.reg .r15 = some (.load 1 8 8) ∧
     wC1.S0.reg .rsp = some (.ptr 0 0) ∧ wC1.S0.reg .rbp = some (.reg .rbp) ∧
-    wC1.S0.reg .r14 = some (.reg .r14) := by heavy_decide
+    wC1.S0.reg .r14 = some (.reg .r14) := by decide +kernel
 
 public theorem wC1_mem : wC1.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 648, 8, dS⟩, ⟨0, 616, 8, tS⟩,
-    ⟨0, 680, 8, .var 30⟩, ⟨0, 88, 8, .load 1 0 8⟩] := by heavy_decide
+    ⟨0, 680, 8, .var 30⟩, ⟨0, 88, 8, .load 1 0 8⟩] := by decide +kernel
 
 public theorem wC2_regs : wC2.S0.reg .rax = some aS ∧ wC2.S0.reg .r15 = some svS ∧
     wC2.S0.reg .rcx = some (.lit 0) ∧ wC2.S0.reg .r12 = some (.var 61) ∧
     wC2.S0.reg .rbx = some (.var 60) ∧ wC2.S0.reg .r13 = some (.load 0 680 8) ∧
     wC2.S0.reg .rsp = some (.ptr 0 8) ∧ wC2.S0.reg .rbp = some (.reg .rbp) ∧
-    wC2.S0.reg .r14 = some (.reg .r14) ∧ wC2.S0.mem = [] := by heavy_decide
+    wC2.S0.reg .r14 = some (.reg .r14) ∧ wC2.S0.mem = [] := by decide +kernel
 
 public theorem wC3_regs : wC3.S0.reg .rdi = some (.bin .add .W64 orS (.load 0 648 8)) ∧
     wC3.S0.reg .rsi = some (.bin .add .W64 (.lit 96) (.bin .add .W64 (.ptr 0 8) orS)) ∧
     wC3.S0.reg .rdx = some (.bin .and .W32 (.load 0 616 8) (.lit 63)) ∧
     wC3.S0.reg .rsp = some (.ptr 0 0) ∧ wC3.S0.reg .r13 = some (.reg .r13) ∧
     wC3.S0.reg .rbp = some (.reg .rbp) ∧ wC3.S0.reg .r14 = some (.reg .r14) ∧
-    wC3.S0.mem = [⟨0, 0, 8, .retAddr⟩] := by heavy_decide
+    wC3.S0.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 
 public theorem wC1_lim : writesWithin wC1.S0 [(0, 0, 8), (0, 88, 96), (0, 616, 688)] = true := by
-  heavy_decide
+  decide +kernel
 
 public theorem wC1_w88 : ∀ i < 8, findWrite 0 (88 + i) wC1.S0.mem = some (.load 1 0 8, i) := by
-  heavy_decide
+  decide +kernel
 public theorem wC1_w680 : ∀ i < 8, findWrite 0 (680 + i) wC1.S0.mem = some (.var 30, i) := by
-  heavy_decide
+  decide +kernel
 public theorem wC1_w648 : ∀ i < 8, findWrite 0 (648 + i) wC1.S0.mem = some (dS, i) := by
-  heavy_decide
+  decide +kernel
 public theorem wC1_w616 : ∀ i < 8, findWrite 0 (616 + i) wC1.S0.mem = some (tS, i) := by
-  heavy_decide
+  decide +kernel
 
 public theorem wCL_bytes : ∀ i < 64, findWrite 0 i wCL.S0.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
-  heavy_decide
+  decide +kernel
 
 public theorem wCL_regs : wCL.S0.reg .rcx = some (.bin .add .W64 (.lit 64) (.var 71)) ∧
     ∀ r ∈ allRegs, r ≠ .rcx → r ≠ .rdx → wCL.S0.reg r = cLT.S.reg r := by
-  heavy_decide
+  decide +kernel
 
-public theorem wCL_within : writesWithin wCL.S0 [(0, 0, 64)] = true := by heavy_decide
+public theorem wCL_within : writesWithin wCL.S0 [(0, 0, 64)] = true := by decide +kernel
 
 /-- The back edge's leaf to the word loop's head: RAX the frame word `88` (`w + 1`), R13 `512` less,
 the frame word `24` `512` more, YMM9 the mask. -/
@@ -203,7 +203,7 @@ public theorem wC4_S0 : wC4.S0.reg .rax = some (.load 0 96 8) ∧ wC4.S0.reg .rs
     wC4.S0.vreg .mm9 = some [.lit mask8, .lit mask8, .lit mask8, .lit mask8] ∧
     writesWithin wC4.S0 [(0, 32, 40)] = true ∧
     (∀ i < 8, findWrite 0 (32 + i) wC4.S0.mem = some (.bin .add .W64 (.lit 512) (.load 0 32 8), i)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The back edge's leaf to the lane loop's head: RAX the frame word `40` (`l + 1`), the frame
 words `8`, `16` and `24` stepped, YMM9 the mask. -/
@@ -214,13 +214,13 @@ public theorem wC4_S1 : wC4.S1.reg .rax = some (.load 0 48 8) ∧ wC4.S1.reg .rs
     (∀ i < 8, findWrite 0 (16 + i) wC4.S1.mem =
       some (.bin .add .W64 (.lit 18446744073709551608) (.load 0 16 8), i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) wC4.S1.mem = some (.bin .add .W64 (.lit 8) (.load 0 24 8), i)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The return's leaf: the pushed registers popped. -/
 public theorem wC4_S2 : wC4.S2.reg .rsp = some (.ptr 1 56) ∧ wC4.S2.reg .rbx = some (.load 1 0 8) ∧
     wC4.S2.reg .r12 = some (.load 1 8 8) ∧ wC4.S2.reg .r13 = some (.load 1 16 8) ∧
     wC4.S2.reg .r14 = some (.load 1 24 8) ∧ wC4.S2.reg .r15 = some (.load 1 32 8) ∧
     wC4.S2.reg .rbp = some (.load 1 40 8) ∧ writesWithin wC4.S2 [(0, 16, 40)] = true := by
-  heavy_decide
+  decide +kernel
 
 end ProverAsm.Witness.X64.Lanes
