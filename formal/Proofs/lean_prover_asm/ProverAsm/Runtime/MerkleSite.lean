@@ -202,14 +202,14 @@ theorem merkle_obligations {L : Type} {cx : Ctx} {p base units : BitVec 64} {upt
     (first T : Nat) :
     let Rep := RepL p base units uptr N cut d0 Free Out Loc
     let eff := fun c d ↦ (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1
-    LinearizableL (Ctx.MPreL cx Rep l0) (MerkleSame base uptr N cut Free) (Ctx.mStepsL cstep first)
+    Linearizable (Ctx.MPreL cx Rep l0) (MerkleSame base uptr N cut Free) (Ctx.mStepsL cstep first)
         l0 eff T ∧
       (∀ a b, MerkleSame base uptr N cut Free a b →
         merkleView base uptr N cut Free a = merkleView base uptr N cut Free b) ∧
       ∀ c n (cs π : List Claim) d, Tiles T c n cs → π.Perm cs → Ctx.MPreL cx Rep l0 d →
         merkleView base uptr N cut Free (runClaims eff π d) =
           merkleView base uptr N cut Free (runClaims eff cs d) :=
-  ⟨Ctx.LinearizableL.mono (Ctx.sim_linearizableL hs l0 first T) fun _ _ h ↦ merkleSame_of_rep h,
+  ⟨Ctx.linearizable_mono (Ctx.sim_linearizableL hs l0 first T) fun _ _ h ↦ merkleSame_of_rep h,
     fun _ _ h ↦ merkleView_same h,
     fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs merkleView_reads ht hp hd⟩
 

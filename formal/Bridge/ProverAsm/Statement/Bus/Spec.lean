@@ -14,8 +14,9 @@ sponge (`transcriptRun`), and the scripts are the specification's:
 
 - the batched GKR over three product trees, `gkrA` (`Spec/Prover/Gkr.lean`), on the trees whose leaves the three
   `Leaves` hold (`LeavesOf`);
-- the table sumcheck, `tableFast` after its `ξ` (`tableSumcheckA`, `Spec/Prover/Table.lean`), on the tables' summands
-  as monomials (`busFormTerms`) and their columns lifted to `E`.
+- the table sumcheck, `tableFast` after its `ξ` (`tableSumcheckA`, from `tableRounds` of `Spec/Prover/Table.lean`),
+  on the tables' summands as monomials (`busFormTerms`) and their columns lifted to `E`, to the point it binds and
+  the evaluations it sends.
 -/
 
 namespace ProverAsm.Statement.Bus
@@ -70,17 +71,13 @@ def busFormTerms (t : TableInputData) : List (List Nat × E) :=
 def tableColsA (ts : List TableInputData) : Array (Array (Array E)) :=
   (ts.map fun t ↦ (t.cols.map fun c ↦ (c.map ofK).toArray).toArray).toArray
 
-/-- **The table sumcheck** on the tables `ts` at the bus's point `zeta`: `tableFast`'s rounds over `n = max τ_t`
-variables, from every table's columns and weight one, then every table's evaluations, which are its value. -/
-def tableSumcheckA (zeta : List E) (ts : List TableInputData) : Script (List E) :=
-  let logs := ts.map (·.tau)
-  let n := logs.foldl max 0
-  let terms := (ts.map busFormTerms).toArray
-  let F0 := tableColsA ts
-  let sigma := tableSigmas zeta logs terms F0
-  (sumcheckBy (tableRound zeta logs terms sigma) (tableFold zeta logs) (List.replicate n none)
-    ⟨F0, Array.replicate 6 1, n⟩).bind fun r ↦
-    (Script.sendList (tableEvals r.2)).bind fun _ ↦ .ret (tableEvals r.2)
+/-- **The table sumcheck** on the tables `ts` at the bus's point `zeta`: `tableFast`'s rounds (`tableRounds`) from
+every table's columns, then every table's evaluations; its value is the point `chi` the rounds bound, coordinate `m`
+the challenge of the round binding `m` (the reversed challenges: the highest coordinate is bound first), and the
+evaluations sent. -/
+def tableSumcheckA (zeta : List E) (ts : List TableInputData) : Script (List E × List E) :=
+  (tableRounds zeta (ts.map (·.tau)) (ts.map busFormTerms).toArray (tableColsA ts)).bind fun r ↦
+    (Script.sendList (tableEvals r.2)).bind fun _ ↦ .ret (r.1.reverse, tableEvals r.2)
 
 /-- A table's claims at the sumcheck's point `chi`: its point `chi[..τ]` and its columns' evaluations there. -/
 def tableClaim (chi : List E) (t : TableInputData) : List E × List E :=
