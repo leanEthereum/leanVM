@@ -107,12 +107,30 @@ def _relations(k):
     return ('lt', ('val', n_last), ('val', n_g)), ('lt', ('val', n_g), ('mono', (((n_last, 1),), 2)))
 
 
+# a level's queries are fewer than this (`n_g = g^n`, `1 <= n < Q_CAP`, at every honest instance)
+Q_CAP = 512
+
+
+def arg_bound_mono(k, x):
+    """The exponent bound of the argument `n_last`, the level's count less one, which bounds its loop's runs: its family
+    proves the residual."""
+    c = counts(k)
+    return Q_CAP if c is not None and x == c[1] else None
+
+
+def _capped(k, r):
+    """`e(n_last) < n`, `Q_CAP - 1 <= n`."""
+    c = counts(k)
+    return c is not None and r[0] == 'lt' and r[1] == ('val', c[1]) and r[2][0] == 'num' and Q_CAP - 1 <= r[2][1] < 2 ** 62
+
+
 def fam(k, r):
     """Its own family (`CoreMode.Own.pcs_queries.fams`): under a dispatch arm `c > 0` of the tie, `0 < e(xi)`; anywhere,
     the count of the level's queries and the count less one."""
     if r[0] == 'under' and _tied(k, r[1]) and r[2] == ('lt', ('num', 0), ('val', dispatch(k)[0])):
         return True
-    return (r[2] if r[0] == 'under' else r) in _relations(k)
+    q = r[2] if r[0] == 'under' else r
+    return q in _relations(k) or _capped(k, q)
 
 
 def fact(EM, base):
@@ -134,7 +152,7 @@ def fact(EM, base):
 
 
 if not _P.SEMANTIC:
-    del fam, fact
+    del fam, fact, arg_bound_mono
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
