@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmContractCommit",
   "ProverAsmCommitKeepX64",
   "ProverAsmLayoutFragX64",
+  "ProverAsmLayoutBuildX64",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -292,6 +293,13 @@ globs = ["ProverAsm.Commit.X64.Keep.+"]
 name = "ProverAsmLayoutFragX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Frag.+"]
+
+# `layout::build` inlined into `cpu::prove_execution` (`ProverAsm/Layout/X64/Build*`), the fragment of
+# `Contract.Layout.BuildSpec`, through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmLayoutBuildX64"
+roots = []
+globs = ["ProverAsm.Layout.X64.Build.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
