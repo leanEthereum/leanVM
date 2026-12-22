@@ -82,7 +82,6 @@ abbrev lsQr : ℕ := guest_const% LS_QR
 abbrev lsSqz : ℕ := guest_const% LS_SQZ
 abbrev lsGrind : ℕ := guest_const% LS_GRIND
 abbrev lsPair : ℕ := guest_const% LS_PAIR
-abbrev lsNodes : ℕ := guest_const% LS_NODES
 abbrev lsW : ℕ := guest_const% LS_W
 abbrev lsMusel : ℕ := guest_const% LS_MUSEL
 abbrev lsMu : ℕ := guest_const% LS_MU
@@ -201,17 +200,16 @@ def ShapeHeadAt (rd : Reader) (shape : E) (n : ℕ) : Prop :=
     LoadHolds rd shape shRest (gen ^ (n - pcsFold0))
 
 /-- **Level `i`'s cells of the shape record** for `2^n` words, at `ls`: its queries, whole and by
-batches of `RES_BATCH`, its squeezes, its fold grind, its pair, its cap's leaves, its windows less
-one, its cap's depth from `PCS_CAP_MIN`, and, before the final level, the variables it leaves, from
+batches of `RES_BATCH`, its squeezes less two, its fold grind, its pair, its windows less one, its
+cap's depth from `PCS_CAP_MIN`, and, before the final level, the variables it leaves, from
 `PCS_MU_MIN` and whole. -/
 def LevelShapeAt (rd : Reader) (ls : E) (n i : ℕ) : Prop :=
   LoadHolds rd ls lsQ (gen ^ levelQueries n i) ∧
     LoadHolds rd ls lsQb (gen ^ (levelQueries n i / pcsResBatch)) ∧
     LoadHolds rd ls lsQr (gen ^ (levelQueries n i % pcsResBatch)) ∧
-    LoadHolds rd ls lsSqz (gen ^ levelSqueezes n i) ∧
+    LoadHolds rd ls lsSqz (gen ^ (levelSqueezes n i - 2)) ∧
     LoadHolds rd ls lsGrind (gen ^ levelFoldGrind n i) ∧
     LoadHolds rd ls lsPair (gen ^ levelPair n i) ∧
-    LoadHolds rd ls lsNodes (gen ^ 2 ^ levelCapDepth n i) ∧
     LoadHolds rd ls lsW (gen ^ (levelWindows n i - 1)) ∧
     LoadHolds rd ls lsCap (gen ^ (levelCapDepth n i - pcsCapMin)) ∧
     (i + 1 < levelCount n →
