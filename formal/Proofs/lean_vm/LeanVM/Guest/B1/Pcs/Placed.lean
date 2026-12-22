@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Pcs.InterfaceC
 public import LeanVM.Guest.Budget.PcsShape
 public import LeanVM.Guest.Memory.GuestWords
 public import LeanVM.Guest.Budget.BoundedE
+public import LeanVM.Guest.B1.KeccakGkr.FlatGB
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.Pcs.Streams
 import LeanVM.Protocol.Pcs.Claim
@@ -29,7 +30,8 @@ function, all of one form, `PlacedAt f Lin args Out S ps`:
 * the call takes at most the words of its shape (`Shp.eval true wcertOf B2C.fs`), at the deployed
   frame sizes and certificates, on memories defined below `2^16`.
 
-`PlacedT S ps` is the tree's predicate, the one of `PcsCompleteW` at a shape.
+`PlacedT S ps` is the tree's predicate, the one of `PcsCompleteW` at a shape. `PlacedAtF` is the
+same with the caller's words and the output read at the callee's frame pointer.
 
 * `CompleteAtDTBR.placedLeaf`, `placedLoop`: a leaf's or a loop's lemma, from its completeness with
   its pops and its exactness: the shape follows from the call's words;
@@ -64,6 +66,23 @@ def PlacedAt (f : FnId) (Lin : Layout) (args : List E) (Out : List E → Layout 
   ∃ v, S.eval true wcertOf LeanVM.Guest.B2C.fs = some v ∧
     CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 f Lin args Out (PlacedT S ps) v
 
+/-- **`PlacedAt`, the caller's words and the output read at the callee's frame pointer**
+(`CompleteAtFBT`): for a function that leaves, in the caller's memory, pointers into its own block
+(`pcs_level`, whose record holds its sponge's, its queries' and its out-of-domain point's). `Lin fp`
+is what the call reads and writes of the caller's memory when its frame is at `fp`, `Out fp` what it
+returns then. -/
+def PlacedAtF (f : FnId) (Lin : ℕ → Layout) (args : List E) (Out : ℕ → List E → Layout → Prop)
+    (S : Shp) (ps : List Pop) : Prop :=
+  ∃ v, S.eval true wcertOf LeanVM.Guest.B2C.fs = some v ∧
+    CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 f Lin args Out (PlacedT S ps) v
+
+/-- `PlacedAt` is `PlacedAtF` at words and an output fixed before the frame pointer. -/
+theorem PlacedAt.toF {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+    {S : Shp} {ps : List Pop} (h : PlacedAt f Lin args Out S ps) :
+    PlacedAtF f (fun _ ↦ Lin) args (fun _ ↦ Out) S ps :=
+  let ⟨v, hv, hc⟩ := h
+  ⟨v, hv, hc⟩
+
 /-- **A leaf's placed lemma from its completeness with its pops and its exactness**: its shape
 holds of every valid tree at its words, whose arguments the shape's exponents name. -/
 theorem CompleteAtDTBR.placedLeaf {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
@@ -96,9 +115,9 @@ theorem CompleteAtDTBR.placedLoop {fs : FnId → ℕ} {cert : FnId → V → ℕ
 
 /-! ## The statement's instance -/
 
-/-- The sizes of the claims of a statement, in order: each one's variables, the second byte of its
-bytes. -/
-def pcsSizes (w : List (Bytes × Proof)) : List ℕ := w.map fun o ↦ (o.1.getD 1 0).toNat
+/-- The sizes of the claims of a statement, in order: `Budget.claimSizes`, each one's variables as
+the second byte of its bytes. -/
+abbrev pcsSizes (w : List (Bytes × Proof)) : List ℕ := claimSizes w
 
 /-- **The shape of a statement's check**, at its claims' sizes: `PcsCompleteW`'s `T`. -/
 def pcsT (w : List (Bytes × Proof)) (t : Tree) : Prop :=
@@ -116,12 +135,12 @@ def pcsHints (_st : LeanPcs.Statement) (w : List (Bytes × Proof)) : List Pop :=
 theorem pcsSizes_bounds {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) :
     ∀ n ∈ pcsSizes w, 16 ≤ n ∧ n ≤ 32 := by
   intro n hn
-  obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hn
+  obtain ⟨o, ho, rfl⟩ := List.mem_map.mp (show n ∈ w.map fun o ↦ claimSize o.1 from hn)
   have hs := LeanPcs.pcsRead_isSome o.1 o.2
   rw [hv o ho] at hs
   obtain ⟨⟨m, read⟩, hr⟩ := Option.isSome_iff_exists.mp hs
   obtain ⟨commitment, claim, -, -, h16, h32, hb, -⟩ := LeanPcs.pcsRead_eq_some hr
-  rw [← hb, LeanPcs.claimBytes_eq]
+  rw [claimSize, ← hb, LeanPcs.claimBytes_eq]
   have hm : m.toUInt8.toNat = m := by
     rw [Nat.toUInt8, UInt8.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by omega)
