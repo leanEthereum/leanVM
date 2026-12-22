@@ -30,7 +30,7 @@ open LeanVM.CostMachine (Op limbs)
 /-- The guest's entry pcs are distinct: one function at most at a pc's code. -/
 theorem countP_pcCode_le_one (k : ℕ) :
     (List.range nFns).countP (fun j ↦ decide (Guest.DecoderTables.pcCode j = k)) ≤ 1 := by
-  have hlen : Guest.DecoderTables.guestEntriesList.length = nFns := by decide +kernel
+  have hlen : Guest.DecoderTables.guestEntriesList.length = nFns := by native_decide
   have hn : Guest.DecoderTables.guestEntriesList.Nodup :=
     (List.isChain_iff_pairwise.mp Guest.DecoderTables.guestEntriesList_chain).imp Nat.ne_of_lt
   by_cases h0 : ∃ j0 ∈ List.range nFns, Guest.DecoderTables.pcCode j0 = k
@@ -115,7 +115,7 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
   have := mul256_lt (Nat.lt_of_lt_of_le hv2 hP)
   refine (Price.limbs_le (m := 2 + 3 * na + 1 + 3 * nr + 4 + 1) (by omega) ?_).trans (by omega)
   dsimp only
-  rw [tagKey_eq (by decide)]
+  rw [tagKey_eq (by native_decide)]
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) this
 
 theorem dict_entry_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ} (hj : j < nFns) :

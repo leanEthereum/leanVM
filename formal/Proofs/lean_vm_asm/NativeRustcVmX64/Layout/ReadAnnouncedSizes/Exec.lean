@@ -69,17 +69,17 @@ public theorem ok_b0 : ProOk 288 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 56) ∧ (after b0 entryS).reg .rdx = some (.lit 192) ∧
     (after b0 entryS).reg .r12 = some (.reg .rdi) ∧ (after b0 entryS).reg .r13 = some (.ptr 0 56) ∧
     (after b0 entryS).reg .rbx = some (.reg .rdx) ∧ (after b0 entryS).reg .r15 = some (.reg .rsi) ∧
-    (after b0 entryS).reg .r14 = some (.lit 0) := by decide +kernel
+    (after b0 entryS).reg .r14 = some (.lit 0) := by native_decide
 public theorem exit_b1 : exec b1 frS = some (after b1 frS, .call NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) :=
   run_b1.trans (by rw [after_eq run_b1])
 public theorem ok_b1 : MidOk 288 0 slots (after b1 frS) = true ∧ WrOk (after b1 frS) [] = true ∧
     (∀ w ∈ (after b1 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b1 frS).reg .rdi = some (.reg .r12) ∧ (after b1 frS).reg .rsi = some (.reg .r13) ∧
-    (after b1 frS).reg .rdx = some (.lit 8) ∧ Keeps (after b1 frS) [.rbx, .r14, .r15] = true := by decide +kernel
+    (after b1 frS).reg .rdx = some (.lit 8) ∧ Keeps (after b1 frS) [.rbx, .r14, .r15] = true := by native_decide
 public theorem exit_b2 : exec b2 frS = some (after b2 frS, .cond cAl label_14) :=
   run_b2.trans (by rw [after_eq run_b2]; rfl)
 public theorem ok_b2 : MidOk 288 8 slots (after b2 frS) = true ∧ (after b2 frS).mem = [] ∧
-    Keeps (after b2 frS) [.rbx, .r14, .r15] = true := by decide +kernel
+    Keeps (after b2 frS) [.rbx, .r14, .r15] = true := by native_decide
 public theorem exit_b3 : exec b3 frS = some (after b3 frS, .cond (cnz 64) label_13) :=
   run_b3.trans (by rw [after_eq run_b3]; rfl)
 public theorem exit_b4 : exec b4 frS = some (after b4 frS, .cond (cnz 88) label_13) :=
@@ -103,7 +103,7 @@ public theorem ok_b3_b10 : OkC (after b3 frS) ∧
     OkC (after b7 frS) ∧
     OkC (after b8 frS) ∧
     OkC (after b9 frS) ∧
-    OkC (after b10 frS) := by decide +kernel
+    OkC (after b10 frS) := by native_decide
 public theorem exit_b11 : exec b11 frS = some (after b11 frS, .cond c11 label_17) :=
   run_b11.trans (by rw [after_eq run_b11]; rfl)
 public theorem ok_b11 : MidOk 288 8 slots (after b11 frS) = true ∧ WrOk (after b11 frS) [] = true ∧
@@ -111,38 +111,38 @@ public theorem ok_b11 : MidOk 288 8 slots (after b11 frS) = true ∧ WrOk (after
     (∀ t < 6, ∀ i < 8, findWrite 0 (8 + 8 * t + i) (after b11 frS).mem =
       some (.load 0 (80 + 24 * t) 8, i)) ∧
     (after b11 frS).reg .r12 = some (.load 0 224 8) ∧ (after b11 frS).reg .rsi = some (.load 0 56 8) ∧
-    Keeps (after b11 frS) [.rbx, .r15] = true := by decide +kernel
+    Keeps (after b11 frS) [.rbx, .r15] = true := by native_decide
 public theorem exit_b12 : exec b12 frS = some (after b12 frS, .call NativeRustcVmX64.Vm.BuildLayout.entryLabel) :=
   run_b12.trans (by rw [after_eq run_b12])
 public theorem ok_b12 : MidOk 288 0 slots (after b12 frS) = true ∧ WrOk (after b12 frS) [] = true ∧
     (∀ w ∈ (after b12 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b12 frS).reg .rdx = some (.ptr 0 8) ∧ (after b12 frS).reg .rdi = some (.reg .r15) ∧
-    (after b12 frS).reg .rcx = some (.reg .rbx) ∧ Keeps (after b12 frS) [.rsi, .rbx, .r12] = true := by decide +kernel
+    (after b12 frS).reg .rcx = some (.reg .rbx) ∧ Keeps (after b12 frS) [.rsi, .rbx, .r12] = true := by native_decide
 public theorem exit_b13 : exec b13 frS = some (after b13 frS, .cond cAl label_17) :=
   run_b13.trans (by rw [after_eq run_b13]; rfl)
 public theorem ok_b13 : MidOk 288 8 slots (after b13 frS) = true ∧ (after b13 frS).mem = [] ∧
-    Keeps (after b13 frS) [.rbx, .r12] = true := by decide +kernel
+    Keeps (after b13 frS) [.rbx, .r12] = true := by native_decide
 public theorem exit_b14 : exec b14 layS = some (after b14 layS, .jump label_15) :=
   run_b14.trans (by rw [after_eq run_b14])
 public theorem ok_b14 : MidOk 288 8 slots (after b14 layS) = true ∧ (after b14 layS).mem = [] ∧
-    (after b14 layS).reg .r14 = some ax14 ∧ Keeps (after b14 layS) [.r12] = true := by decide +kernel
+    (after b14 layS).reg .r14 = some ax14 ∧ Keeps (after b14 layS) [.r12] = true := by native_decide
 public theorem exit_b15 : exec b15 frS = some (after b15 frS, .fall) :=
   run_b15.trans (by rw [after_eq run_b15])
 public theorem ok_b15 : MidOk 288 8 slots (after b15 frS) = true ∧ (after b15 frS).mem = [] ∧
-    (after b15 frS).reg .r14 = some (.lit 0) := by decide +kernel
+    (after b15 frS).reg .r14 = some (.lit 0) := by native_decide
 public theorem exit_b16 : exec b16 frS = some (after b16 frS, .ret (.load 0 288 8)) :=
   run_b16.trans (by rw [after_eq run_b16])
 public theorem ok_b16 : EpiOk 288 slots (after b16 frS) = true ∧ (after b16 frS).mem = [] ∧
-    (after b16 frS).reg .rax = some (.reg .r14) ∧ (after b16 frS).reg .rdx = some (.reg .r12) := by decide +kernel
+    (after b16 frS).reg .rax = some (.reg .r14) ∧ (after b16 frS).reg .rdx = some (.reg .r12) := by native_decide
 public theorem exit_b16d : exec b16d frS = some (after b16d frS, .ret (.load 0 288 8)) :=
   run_b16d.trans (by rw [after_eq run_b16d])
 public theorem ok_b16d : EpiOk 288 slots (after b16d frS) = true ∧ (after b16d frS).mem = [] ∧
-    (after b16d frS).reg .rax = some (.reg .r14) ∧ (after b16d frS).reg .rdx = some (.reg .r12) := by decide +kernel
+    (after b16d frS).reg .rax = some (.reg .r14) ∧ (after b16d frS).reg .rdx = some (.reg .r12) := by native_decide
 public theorem exit_b17 : exec b17 frS = some (after b17 frS, .jump label_15) :=
   run_b17.trans (by rw [after_eq run_b17])
 public theorem ok_b17 : MidOk 288 8 slots (after b17 frS) = true ∧ (after b17 frS).mem = [] ∧
-    (after b17 frS).reg .r14 = some (.lit 0) := by decide +kernel
-public theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 288 := by decide
-public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+    (after b17 frS).reg .r14 = some (.lit 0) := by native_decide
+public theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 288 := by native_decide
+public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 end NativeRustcVmX64.Layout.ReadAnnouncedSizes

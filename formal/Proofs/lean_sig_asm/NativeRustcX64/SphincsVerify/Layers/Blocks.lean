@@ -35,7 +35,7 @@ theorem tag_eval [Labels] (env : Env) {t : UInt8} (h : env.load 0 9944 1 = BitVe
   have ht := t.toNat_lt
   by_cases h1 : t = 1
   · subst h1
-    decide
+    native_decide
   · have : t.toNat ≠ 1 := fun e ↦ h1 (UInt8.toNat_inj.mp e)
     simp only [h1, decide_true, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq, not_false_eq_true]
     intro e

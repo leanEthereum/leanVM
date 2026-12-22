@@ -252,7 +252,7 @@ theorem completeness_holds_vcv : CompletenessVcv := by
       fun w ↦ w.1.1.Valid ∧ w.1.2 = false :=
     rfl
   have h3 := Rom.prEvent_romExperiment_le_powPot (bits := Whir.queryGrindingBits) (fuel := 2 ^ 25)
-    (by decide)
+    (by native_decide)
     (by norm_num) A' proveThenVerify hA' isTotalQueryBound_proveThenVerify CompletenessChoice.Valid
     fun ℓ c hc _ hrej ↦ by
       rw [proveThenVerify_valid hc.1 hc.2.1 hc.2.2, simulateQ_bind] at hrej

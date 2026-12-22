@@ -40,21 +40,21 @@ public theorem b0_entry : (∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 96) ∧
-    (after b0 entryS).reg .rsp = some (.ptr 0 8) := by decide +kernel
+    (after b0 entryS).reg .rsp = some (.ptr 0 8) := by native_decide
 
 public theorem b1_call : keepsRegs (midS 96) (after b1 (midS 96)) (freeRegs slots) = true ∧
     (after b1 (midS 96)).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after b1 (midS 96)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by decide +kernel
+    (∀ w ∈ (after b1 (midS 96)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by native_decide
 
 public theorem b2_keeps : keepsAll (midS 96) (after b2 (midS 96)) (freeRegs slots) = true ∧
-    (after b2 (midS 96)).mem = [] := by decide +kernel
+    (after b2 (midS 96)).mem = [] := by native_decide
 
 public theorem store_keeps : keepsRegs outS (after storeResult outS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after storeResult outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
+    (∀ w ∈ (after storeResult outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by native_decide
 
 public theorem return_restores : restores slots 96 (after returnResult (midS 96)) = true ∧
-    (after returnResult (midS 96)).mem = [] := by decide +kernel
+    (after returnResult (midS 96)).mem = [] := by native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by native_decide
 
 end NativeRustcVmX64.Arrays.Dot

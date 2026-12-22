@@ -57,7 +57,7 @@ theorem keepTailWeights (h : VerifyLayerPre a s c m) (cx : KeccakClaimW)
   have hl := g.lN; have hsc := g.hcsc; have hs' := g.hs; have hss := g.hss
   have hN := g.hN; have htop := g.top
   have hlen : (cx.weights.toList.flatMap NativeRustcVm.ewBytes).length = 38400 := by
-    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hw.1]; decide
+    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hw.1]; native_decide
   refine ⟨hw.1, fun i hi ↦ (hs _ ?_).trans (hw.2 i hi)⟩
   have hi' : i < 38400 := hlen ▸ hi
   have hwAddr : (off (lA m) i).toNat = (sA m).toNat + (38400 + i) := by

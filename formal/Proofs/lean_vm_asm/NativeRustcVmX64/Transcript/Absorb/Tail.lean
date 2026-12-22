@@ -17,7 +17,7 @@ open NativeRustcVm.Transcript NativeVm.Model
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by native_decide
 
 /-- The absorb's outputs: the sponge and the stack. -/
 abbrev Out (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -50,8 +50,8 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
   set p := reg m0 .rdi with hpdef
   set n := sp0.pending.size with hndef
   let a := reg m0 .rsi
-  have hfnw := frame_noWrap (F := 32) hst (by decide)
-  have hxF := apart_frame hxS hst.1 (show 32 ≤ absorbStack by decide)
+  have hfnw := frame_noWrap (F := 32) hst (by native_decide)
+  have hxF := apart_frame hxS hst.1 (show 32 ≤ absorbStack by native_decide)
   have hxs : NativeRustcVm.EWAt st.data.dmem a x := by
     apply NativeRustcVm.BytesAt.of_sameOutside hx hso
     intro i hi h
@@ -63,7 +63,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
     · exact not_inRange_of_apart hxS hxn (frame_noWrap hst le_rfl) hq (inRange_mono h (by omega))
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 32) (rest := [(p, 368), (a, 24)])
     (vars := fun _ ↦ 0) (ret := 0)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, hfnw⟩
     (by
       intro b hb
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -95,7 +95,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
       { sp0 with pending := sp0.pending.push (x, .ofBitVec (reg m0 .rdx)) } := by
     refine hsp.push (by unfold LeanVM.Protocol.Compile.rateScalars; omega) hA ?_
       ⟨ewAt_iff.mpr ⟨?_, ?_, ?_⟩, ?_⟩
-    · have h := wordAt_write hm4 (r := 1) (o := 328) (b := p) (sz := 368) rfl (by decide) hwc
+    · have h := wordAt_write hm4 (r := 1) (o := 328) (b := p) (sz := 368) rfl (by native_decide) hwc
       exact h
     · have h := wordAt_write hm4 (r := 1) (o := 200 + 32 * n ) (b := p) (sz := 368) rfl (by omega) hw0
       have he : e.load 2 0 8 = x.c0.toBitVec :=
@@ -118,7 +118,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
       rwa [off_off, show 200 + 32 * n + 24 = 224 + 32 * n by omega]
   -- `b4`: the epilogue.
   have hwf4 := frame_wf (m0 := m0) (d := st4.data) (F := 32) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf4.kept, hfnw⟩ (by simp)
+    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf4.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf4 nofun
     (hpc4.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.SpongeWAbsorb.b3_next))
@@ -128,7 +128,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
   obtain ⟨hsv5, hrsp5⟩ := Frame.epilogue hf4 hwf4 hm5 hepi
   have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq hwf4 hmem5
   simp only [PcOk] at hpc5
-  refine .done _ ⟨by rw [hpc5]; exact hf4.load_ret hst (by decide), hrsp5, hd5 ▸ hsp4,
+  refine .done _ ⟨by rw [hpc5]; exact hf4.load_ret hst (by native_decide), hrsp5, hd5 ▸ hsp4,
     fun q hq ↦ ?_, hsv5⟩
   rw [hd5, hs4 q fun h ↦ hq (Or.inl (inRange_of_touch hnw h))]
   exact hso q hq

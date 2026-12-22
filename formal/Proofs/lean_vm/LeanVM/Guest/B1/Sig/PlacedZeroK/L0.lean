@@ -13,31 +13,31 @@ namespace LeanVM.Guest.B1.Sig.PlacedZero
 
 @[expose] public section
 
-theorem l_chunk_0 : lChunk 0 := by decide +kernel
+theorem l_chunk_0 : lChunk 0 := by native_decide
 
-theorem l_chunk_1 : lChunk 1 := by decide +kernel
+theorem l_chunk_1 : lChunk 1 := by native_decide
 
-theorem l_chunk_2 : lChunk 2 := by decide +kernel
+theorem l_chunk_2 : lChunk 2 := by native_decide
 
-theorem l_chunk_3 : lChunk 3 := by decide +kernel
+theorem l_chunk_3 : lChunk 3 := by native_decide
 
-theorem l_chunk_4 : lChunk 4 := by decide +kernel
+theorem l_chunk_4 : lChunk 4 := by native_decide
 
-theorem l_chunk_5 : lChunk 5 := by decide +kernel
+theorem l_chunk_5 : lChunk 5 := by native_decide
 
-theorem l_chunk_6 : lChunk 6 := by decide +kernel
+theorem l_chunk_6 : lChunk 6 := by native_decide
 
-theorem l_chunk_7 : lChunk 7 := by decide +kernel
+theorem l_chunk_7 : lChunk 7 := by native_decide
 
-theorem l_chunk_8 : lChunk 8 := by decide +kernel
+theorem l_chunk_8 : lChunk 8 := by native_decide
 
-theorem l_chunk_9 : lChunk 9 := by decide +kernel
+theorem l_chunk_9 : lChunk 9 := by native_decide
 
-theorem l_chunk_10 : lChunk 10 := by decide +kernel
+theorem l_chunk_10 : lChunk 10 := by native_decide
 
-theorem l_chunk_11 : lChunk 11 := by decide +kernel
+theorem l_chunk_11 : lChunk 11 := by native_decide
 
-theorem l_chunk_12 : lChunk 12 := by decide +kernel
+theorem l_chunk_12 : lChunk 12 := by native_decide
 
 end
 

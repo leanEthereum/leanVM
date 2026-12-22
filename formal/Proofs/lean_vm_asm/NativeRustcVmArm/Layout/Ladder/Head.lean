@@ -48,7 +48,7 @@ theorem window_eval [Labels] {env : Env} {m : MachineData} (h1 : env.regs .X1 = 
       (.not (.cmp .ult .W64 (.bin .sub .W64 (.reg .X1) (.lit 16)) (.lit 15))) (.lit true)).eval env =
       !decide (Whir.Admissible m.regs.X1.toNat m.regs.X2.toNat) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, h1, h2, Sym.low_W64]
-  rw [sub_ult _ _ _ (by decide) (by decide), sub_ult _ _ _ (by decide) (by decide)]
+  rw [sub_ult _ _ _ (by native_decide) (by native_decide), sub_ult _ _ _ (by native_decide) (by native_decide)]
   have e1 : m.regs.X1.toBitVec.toNat = m.regs.X1.toNat := rfl
   have e2 : m.regs.X2.toBitVec.toNat = m.regs.X2.toNat := rfl
   rw [e1, e2]
@@ -69,7 +69,7 @@ theorem window_eval [Labels] {env : Env} {m : MachineData} (h1 : env.regs .X1 = 
 theorem ge_table : ∀ μ < 31, ∀ c ∈ [20, 24, 28],
     (((BinOp.apply .sub .W64 (BitVec.ofNat 64 μ) (BitVec.ofNat 64 c))).msb ==
       CmpOp.apply .subV .W64 (BitVec.ofNat 64 μ) (BitVec.ofNat 64 c)) = decide (c ≤ μ) := by
-  decide +kernel
+  native_decide
 
 /-- `μ ≥ c`, signed, as `b1`, `b3`, `b5` compute it. -/
 theorem ge_eval [Labels] {env : Env} {μ : Nat} (hμ : μ < 31)
@@ -118,16 +118,16 @@ theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   · simp only [PcOk] at hpc2
     exact hpc2.trans (retOf_of_x30 hm2 rfl rfl)
   · rw [ladder_none hadm]
-    have w := Layout.Match.wordAt_write hm2 (r := 0) (o := 0) (v := .lit 0) rfl (by decide)
-      (by decide)
+    have w := Layout.Match.wordAt_write hm2 (r := 0) (o := 0) (v := .lit 0) rfl (by native_decide)
+      (by native_decide)
     rw [addr_add_zero] at w
     exact w
-  · have hs := Layout.Match.sameOutside_regions hm2 hwf (by decide)
+  · have hs := Layout.Match.sameOutside_regions hm2 hwf (by native_decide)
     intro p hp'
     refine hs p fun ⟨e, he, h⟩ ↦ hp' ?_
     obtain rfl := List.mem_singleton.mp he
     exact .inl h
-  · exact Match.saved hm hm2 hwf rfl (by decide)
+  · exact Match.saved hm hm2 hwf rfl (by native_decide)
 
 /-- **At `b9`**: the registers, from a run of `b0` to `b8` that wrote nothing and kept the frame. -/
 theorem r9_of {m st : MachineData} (hwf : (envA m).WF) (hm0 : Match (envA m) entryS m)
@@ -158,9 +158,9 @@ theorem r9_of {m st : MachineData} (hwf : (envA m).WF) (hm0 : Match (envA m) ent
     exact add_lit_toNat m.regs.X2.toBitVec c (by
       show m.regs.X2.toNat + c < 2 ^ 64; omega)
   refine ⟨(hm.dmem_eq hwf hmem), Match.saved hm0 hm hwf rfl hkeep, ?_, ?_, ?_,
-    hlit h13 (by omega), ?_, ?_, fun h ↦ ⟨hlit (h3 h).1 (by decide), hadd (h3 h).2 (by decide)⟩,
-    fun h ↦ ⟨hlit (h4 h).1 (by decide), hadd (h4 h).2 (by decide)⟩,
-    fun h ↦ ⟨hlit (h5 h).1 (by decide), hadd (h5 h).2 (by decide)⟩⟩
+    hlit h13 (by omega), ?_, ?_, fun h ↦ ⟨hlit (h3 h).1 (by native_decide), hadd (h3 h).2 (by native_decide)⟩,
+    fun h ↦ ⟨hlit (h4 h).1 (by native_decide), hadd (h4 h).2 (by native_decide)⟩,
+    fun h ↦ ⟨hlit (h5 h).1 (by native_decide), hadd (h5 h).2 (by native_decide)⟩⟩
   · apply UInt64.toBitVec_inj.mp
     rw [show st.regs.X0 = st.regs.getXReg .X0 from rfl, hm.regs _ _ h0, ptr_zero_eval]
     rfl
@@ -276,7 +276,7 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
         have c8 := pc_cond hpc8 (hn ▸ hc8)
         simp only [Bool.false_eq_true, ↓reduceIte] at c8
         rw [NativeRustcVmArm.Vm.Ladder.b8_length, NativeRustcVmArm.Vm.Ladder.b8Length] at c8
-        exact cont s8 c8 (r9_of hwf hm hadm hm8 (by decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
+        exact cont s8 c8 (r9_of hwf hm hadm hm8 (by native_decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
           (fun _ ↦ ⟨rfl, rfl⟩) (fun _ ↦ ⟨rfl, rfl⟩) (fun _ ↦ ⟨rfl, rfl⟩))
       · have hn : nOf μ = 5 := by unfold nOf; split_ifs <;> omega
         rw [hμ] at hn
@@ -291,7 +291,7 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
         have c8 := pc_cond hpc8 (hn ▸ hc8)
         simp only [Bool.false_eq_true, ↓reduceIte] at c8
         rw [NativeRustcVmArm.Vm.Ladder.b8_length, NativeRustcVmArm.Vm.Ladder.b8Length] at c8
-        exact cont s8 c8 (r9_of hwf hm hadm hm8 (by decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
+        exact cont s8 c8 (r9_of hwf hm hadm hm8 (by native_decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
           (fun _ ↦ ⟨rfl, rfl⟩) (fun _ ↦ ⟨rfl, rfl⟩) (fun h ↦ absurd h (by omega)))
     · have hn : nOf μ = 4 := by unfold nOf; split_ifs <;> omega
       rw [hμ] at hn
@@ -306,7 +306,7 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       have c8 := pc_cond hpc8 (hn ▸ hc8)
       simp only [Bool.false_eq_true, ↓reduceIte] at c8
       rw [NativeRustcVmArm.Vm.Ladder.b8_length, NativeRustcVmArm.Vm.Ladder.b8Length] at c8
-      exact cont s8 c8 (r9_of hwf hm hadm hm8 (by decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
+      exact cont s8 c8 (r9_of hwf hm hadm hm8 (by native_decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
         (fun _ ↦ ⟨rfl, rfl⟩) (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega)))
   · have hn : nOf μ = 3 := by unfold nOf; split_ifs <;> omega
     rw [hμ] at hn
@@ -321,7 +321,7 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     have c8 := pc_cond hpc8 (hn ▸ hc8)
     simp only [Bool.false_eq_true, ↓reduceIte] at c8
     rw [NativeRustcVmArm.Vm.Ladder.b8_length, NativeRustcVmArm.Vm.Ladder.b8Length] at c8
-    exact cont s8 c8 (r9_of hwf hm hadm hm8 (by decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
+    exact cont s8 c8 (r9_of hwf hm hadm hm8 (by native_decide) rfl rfl rfl rfl (by rw [hn]; rfl) rfl rfl
       (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega)))
 
 end

@@ -88,7 +88,7 @@ def vsPiOfN (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) : Rea
 /-- `open_stacked`'s specializations are the functions `openStackedIdx m`. -/
 theorem openNames_eq :
     openNames = (List.range ligNSizes).map fun m ↦ canonIndex (openStackedIdx m) := by
-  decide +kernel
+  native_decide
 
 theorem gIdx_eq_logGT (N : ℕ) (hN : N ≤ 256) (x : E) : gIdx N x = logGT x N := by
   rw [← logG_eq_logGT _ hN]
@@ -116,15 +116,15 @@ theorem canon_getD {l : List ℕ} (h : ∀ f ∈ l, canonIndex f = f) (z : ℕ) 
   · rw [List.getD_eq_getElem _ _ hz]
     exact h _ (List.getElem_mem hz)
   · rw [List.getD_eq_default _ _ (by omega)]
-    decide
+    native_decide
 
 /-- `level0_row`'s specializations are functions' indices. -/
 theorem canon_level0Row (z : ℕ) : canonIndex (level0RowFns.getD z 1) = level0RowFns.getD z 1 :=
-  canon_getD (by decide +kernel) z
+  canon_getD (by native_decide) z
 
 /-- `level0_rows`' specializations are functions' indices. -/
 theorem canon_level0Rows (z : ℕ) : canonIndex (level0RowsFns.getD z 1) = level0RowsFns.getD z 1 :=
-  canon_getD (by decide +kernel) z
+  canon_getD (by native_decide) z
 
 theorem oqsOfN_eq (s : Oq) (odd first loop N : ℕ) (rd : Reader) (σ : Val) (Fm : FrameMap) :
     oqsOfN s odd first loop N rd σ (fun k ↦ Fm (canonIndex k)) =

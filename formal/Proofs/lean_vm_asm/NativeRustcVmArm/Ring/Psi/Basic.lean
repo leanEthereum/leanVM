@@ -55,10 +55,10 @@ variable {m0 m : MachineData}
 theorem stack_le (hp : RingPsiPre m0) : ringPsiStack ≤ m0.regs.SP.toNat := hp.1.2.1
 
 theorem fb_ok (hp : RingPsiPre m0) : Readable m0 (fb m0) 112 :=
-  ⟨frame_mapped hp.1 (by decide), base_noWrap (Nat.le_trans (by decide) (stack_le hp))⟩
+  ⟨frame_mapped hp.1 (by native_decide), base_noWrap (Nat.le_trans (by native_decide) (stack_le hp))⟩
 
 theorem apart_fb (hp : RingPsiPre m0) {a n} (h : OffStack m0 a n ringPsiStack) :
-    NativeRustcArm.Apart a n (fb m0) 112 := apart_frame (stack_le hp) (by decide) h
+    NativeRustcArm.Apart a n (fb m0) 112 := apart_frame (stack_le hp) (by native_decide) h
 
 theorem outs_off (hp : RingPsiPre m0) {q} (hq : outs m0 q) : ¬NativeRustcArm.InRange (fb m0) 112 q := by
   intro hf
@@ -67,9 +67,9 @@ theorem outs_off (hp : RingPsiPre m0) {q} (hq : outs m0 q) : ¬NativeRustcArm.In
 theorem tmp_arg (hp : RingPsiPre m0) (h : PFr m0 m) {N : Nat} (hN : 112 + N ≤ ringPsiStack) :
     Readable m (tmp m0) 24 ∧ OffStack m (tmp m0) 24 N := by
   have ho := (fb_ok hp).2
-  have hfb := base_toNat (m0 := m0) (F := 112) (Nat.le_trans (by decide) (stack_le hp))
+  have hfb := base_toNat (m0 := m0) (F := 112) (Nat.le_trans (by native_decide) (stack_le hp))
   refine ⟨⟨fun i hi ↦ h.kept _ (Mapped.sub (fb_ok hp).1 (by decide : 8 + 24 ≤ 112) i hi),
-    NoWrap.sub ho (by decide)⟩, ?_⟩
+    NoWrap.sub ho (by native_decide)⟩, ?_⟩
   rw [OffStack, stackBelow_eq h.sp (by have := stack_le hp; omega)]
   apply Or.inr
   rw [base_toNat (by have := stack_le hp; omega), NativeRustcVm.toNat_add_ofNat (by unfold NativeRustcArm.NoWrap at ho; omega), hfb]

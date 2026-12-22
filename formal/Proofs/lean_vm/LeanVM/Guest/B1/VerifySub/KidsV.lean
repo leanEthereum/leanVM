@@ -54,30 +54,30 @@ theorem KidOk.exact {κ : ℕ} {k : KidD} {b : ℕ} {P : Reader → Tree → Pro
 /-! ## The callees exact on every valid tree -/
 
 theorem vbg_exactFree : ExactFreeG fn_idx% «verify_bus_gkr» :=
-  exactFreeG_of (j := idx% «verify_bus_gkr») (by decide +kernel)
+  exactFreeG_of (j := idx% «verify_bus_gkr») (by native_decide)
 
 theorem rst_exactFree : ExactFreeG fn_idx% «ring_switch_target» :=
-  exactFreeG_of (j := idx% «ring_switch_target») (by decide +kernel)
+  exactFreeG_of (j := idx% «ring_switch_target») (by native_decide)
 
 theorem kc_exactFree : ExactFreeG fn_idx% «keccak_claims» :=
-  exactFreeG_of (j := idx% «keccak_claims») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_claims») (by native_decide)
 
 theorem loop0_exactFree : ExactFreeG fn_idx% «verify_sub_loop0» :=
-  exactFreeG_of (j := idx% «verify_sub_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «verify_sub_loop0») (by native_decide)
 
 theorem spf_exactFree {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) : ExactFreeG (spfName μ) := by
   interval_cases μ
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L20») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L21») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L22») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L23») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L24») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L25») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L26») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L27») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L28») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L29») (by decide +kernel)
-  · exact exactFreeG_of (j := idx% «squeeze_point_from__L30») (by decide +kernel)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L20») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L21») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L22») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L23») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L24») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L25») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L26») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L27») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L28») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L29») (by native_decide)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L30») (by native_decide)
 
 /-! ## The honest child's facts -/
 
@@ -203,10 +203,10 @@ theorem vs_kidsDepBPRE {bytecode : List K} {iv : Digest256} {c : Child} {S : Chi
     (hk : ∀ j ∈ vsSlotKids, KidOk fs cert κ ((S.kids bs sqE a Q).getD j noKid) (b j) (P j)) :
     KidsDepBPR fs cert κ (S.kids bs sqE a Q) (vsBsE fs S.μs S.τ Krho Bg B14 W b) (vsPsE P) :=
   ⟨S.gpwRate_kidE κ bs sqE a Q hg, S.gpwMem_kidE κ bs sqE a Q hg, ChildSegs.lceL0_kidE κ bs sqE a Q H (by omega),
-    hk 3 (by decide), ChildSegs.lceL16_kidE κ bs sqE a Q H (by omega), S.spf_kidE κ bs sqE a Q hfit,
-    ChildSegs.vbg_kidE κ bs sqE a Q H hfit hinj (by omega) W, hk 7 (by decide),
-    S.rho_kidE κ bs sqE a Q hT htk hτ hτ64, S.kc_kidE κ bs sqE a Q hfit, hk 10 (by decide),
-    ChildSegs.rst_kidE κ bs sqE a Q H hl14, hk 12 (by decide), hk 13 (by decide), trivial⟩
+    hk 3 (by native_decide), ChildSegs.lceL16_kidE κ bs sqE a Q H (by omega), S.spf_kidE κ bs sqE a Q hfit,
+    ChildSegs.vbg_kidE κ bs sqE a Q H hfit hinj (by omega) W, hk 7 (by native_decide),
+    S.rho_kidE κ bs sqE a Q hT htk hτ hτ64, S.kc_kidE κ bs sqE a Q hfit, hk 10 (by native_decide),
+    ChildSegs.rst_kidE κ bs sqE a Q H hl14, hk 12 (by native_decide), hk 13 (by native_decide), trivial⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

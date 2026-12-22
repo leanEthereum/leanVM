@@ -159,7 +159,7 @@ theorem word_step (hp : Placed code k) (hpre : MemcpyPre m) (h8 : m.regs.X2.toNa
     rw [h]
     congr 1
     show byteOf (env.load 1 0 8) j = _
-    rw [byteOf_load hj (by decide), Env.base_ofMachine _ _ _ rfl, Env.ofMachine_mem0, Nat.zero_add,
+    rw [byteOf_load hj (by native_decide), Env.base_ofMachine _ _ _ rfl, Env.ofMachine_mem0, Nat.zero_add,
       addr_add, src_same hpre (by omega) (by omega) hI.same]
   have hout : ∀ a : BitVec 64, ¬(m.regs.X0.toBitVec.toNat + i ≤ a.toNat ∧ a.toNat < m.regs.X0.toBitVec.toNat + i + 8) →
       st'.data.dmem.get? a = st.data.dmem.get? a := by
@@ -265,7 +265,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemcpyPre m) {i : Nat} {st : Mach
     rw [h]
     congr 1
     show byteOf (env.load 1 0 1) j = _
-    rw [byteOf_load hj (by decide), Env.base_ofMachine _ _ _ rfl, Env.ofMachine_mem0, Nat.zero_add,
+    rw [byteOf_load hj (by native_decide), Env.base_ofMachine _ _ _ rfl, Env.ofMachine_mem0, Nat.zero_add,
       addr_add, src_same hpre (by omega) (by omega) hI.same]
   have hout : ∀ a : BitVec 64, ¬(m.regs.X0.toBitVec.toNat + i ≤ a.toNat ∧
       a.toNat < m.regs.X0.toBitVec.toNat + i + 1) → st'.data.dmem.get? a = st.data.dmem.get? a := by

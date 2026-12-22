@@ -26,7 +26,7 @@ theorem wfFrame (hpre : QueryOpeningsPre a s Q m0) (hd : BodyAt m0 d) :
 /-- The frame at SP. -/
 theorem matchFrame (hpre : QueryOpeningsPre a s Q m0)
     (hf : Frame m0 frameBytes slots d) : Match (frameEnv m0 d frameBytes []) frameS d :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 frame_le (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 frame_le (by native_decide), trivial⟩
     (hf.sp.trans (eval_ptr rfl).symm) trivial trivial trivial trivial
 
 /-- The external result is apart from the local frame. -/
@@ -56,7 +56,7 @@ theorem ret26 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : Mach
       (List.pairwise_singleton _ _)
   refine exec_at (infix_of b26_in_code (by simp [b26]) hp) run_b26 hwf hpc (matchFrame hpre hf)
     fun st' hm' hpc' ↦ .done _ ?_
-  obtain ⟨hsv, hsl⟩ := Frame.epilogue hf hwf hm' (by decide)
+  obtain ⟨hsv, hsl⟩ := Frame.epilogue hf hwf hm' (by native_decide)
   have hx30 : st'.data.regs.X30 = m0.regs.X30 := hsl (120, .X30) (by simp [slots])
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
   refine ⟨by simp only [PcOk] at hpc'; rw [hpc']; simp only [retOf, hx30], ?_⟩
@@ -72,7 +72,7 @@ theorem reject25 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : M
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
   have hout := pre_result hpre
   have hmap : Mapped st.data.dmem (result m0) 8 := fun i hi ↦
-    hf.frame.kept _ (hout.1 i (hi.trans_le (by decide)))
+    hf.frame.kept _ (hout.1 i (hi.trans_le (by native_decide)))
   let env := Env.ofMachine st.data [(result m0, 8)]
   have hwf : env.WF :=
     Env.wf_of ⟨⟨hmap, NativeRustcVm.NoWrap.mono hout.2.1 (by decide : 8 ≤ rowsBytes)⟩, trivial⟩
@@ -81,13 +81,13 @@ theorem reject25 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : M
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨known_ptr rfl hx0, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b25_in_code (by simp [b25]) hp) run_b25 hwf hpc hm fun st' hm' hpc' ↦ ?_
   have hz : WordAt st'.data.dmem (result m0) 0 := by
-    have hw := wordAt_write hm' (r := 0) (o := 0) (b := result m0) (sz := 8) rfl (by decide)
-      (v := .lit 0) (by decide)
+    have hw := wordAt_write hm' (r := 0) (o := 0) (b := result m0) (sz := 8) rfl (by native_decide)
+      (v := .lit 0) (by native_decide)
     rwa [off_zero] at hw
   have hsw : SameOutside st.data.dmem st'.data.dmem (InRange (result m0) rowsBytes) :=
-    NativeRustcVm.SameOutside.mono (sameOutside_region hwf hm' (r := 0) rfl (by decide))
-      fun _ hq ↦ inRange_mono hq (by decide)
-  have hsv := hm.saved hm' hwf rfl (by decide)
+    NativeRustcVm.SameOutside.mono (sameOutside_region hwf hm' (r := 0) rfl (by native_decide))
+      fun _ hq ↦ inRange_mono hq (by native_decide)
+  have hsv := hm.saved hm' hwf rfl (by native_decide)
   have hf' := hf.frame.call hsv hsw (fun _ ↦ result_not_frame hpre) (frame_no_wrap hpre) slots_le
   have hs : SameOutside m0.dmem st'.data.dmem (Out m0) :=
     fun q hq ↦ (hsw q (hq ∘ Or.inl)).trans (hf.same q (hq ∘ Work.out))
@@ -122,8 +122,8 @@ theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     rfl
   have hz := pre_result hpre
   have src : Mapped st1.data.dmem (off (fb m0) 32) rowsBytes :=
-    hd1.symm ▸ mapped_off (frame_mapped_at hpre hf) (by decide)
-  have snw : NoWrap (off (fb m0) 32) rowsBytes := NativeRustcVm.NoWrap.sub (frame_no_wrap hpre) (by decide)
+    hd1.symm ▸ mapped_off (frame_mapped_at hpre hf) (by native_decide)
+  have snw : NoWrap (off (fb m0) 32) rowsBytes := NativeRustcVm.NoWrap.sub (frame_no_wrap hpre) (by native_decide)
   have hmcPre : MemcpyPre st1.data := by
     unfold MemcpyPre
     rw [dx, sx, nx]
@@ -134,7 +134,7 @@ theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     refine ⟨hd1.symm ▸ Mapped.keeps hz.1 hf.frame.kept, src, hz.2.1, snw,
       NativeRustcVm.Apart.mono_right (result_apart_frame hpre) ?_ ?_⟩ <;> rw [hsrc]
     · omega
-    · have hsize : 32 + rowsBytes ≤ frameBytes := by decide
+    · have hsize : 32 + rowsBytes ≤ frameBytes := by native_decide
       omega
   change Eventually (step1 Host.exe) (Fin a s Q m0) ⟨st1.data, st1.pc⟩
   rw [hpc1.1]
@@ -149,7 +149,7 @@ theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     change SameOutside st1.data.dmem st2.data.dmem (InRange st1.data.regs.X0.toBitVec st1.data.regs.X2.toNat) at hs2
     rwa [dx, nx, hd1] at hs2
   have hkept : Kept st.data.dmem st2.data.dmem := hd1 ▸ hsv.2.2
-  have hf1 : Frame m0 frameBytes slots st1.data := Frame.of_block hf.frame hwf hm1 (by decide) slots_le
+  have hf1 : Frame m0 frameBytes slots st1.data := Frame.of_block hf.frame hwf hm1 (by native_decide) slots_le
   have hf2 := hf1.call hsv (hd1.symm ▸ hs') (fun _ ↦ result_not_frame hpre) (frame_no_wrap hpre) slots_le
   have hA := hts.footprint.2.1.2
   have hT := hts.footprint.1.2
@@ -173,7 +173,7 @@ theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hwf2 : env.WF := Env.wf_of trivial .nil
   refine exec_at (infix_of b36_in_code (by simp [b36]) hp) run_b36 hwf2 hpc2 hm2 fun st3 hm3 hpc3 ↦ ?_
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf2 rfl
-  have hf3 := hf2.call (hm2.saved hm3 hwf2 rfl (by decide))
+  have hf3 := hf2.call (hm2.saved hm3 hwf2 rfl (by native_decide))
     (R := fun _ ↦ False) (by rw [hd3]; exact fun _ _ ↦ rfl) (fun _ h ↦ False.elim h) (frame_no_wrap hpre) slots_le
   simp only [PcOk] at hpc3
   refine ret26 hp hpre (hpc3.trans (hp.label label_22_at)) hf3 (hd3.symm ▸ hsFin) ?_ ?_

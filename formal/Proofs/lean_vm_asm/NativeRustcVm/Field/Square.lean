@@ -71,16 +71,16 @@ theorem Spread.step {s : Nat} {a x m : BitVec 64} (hx : Spread (2 * s) a x)
 theorem spread_init (a : BitVec 64) : Spread 32 a (a &&& 0x00000000FFFFFFFF#64) := by
   intro k hk
   have hm : ∀ k < 64, (0x00000000FFFFFFFF#64).getLsbD k = decide (k % (2 * 32) < 32) := by
-    decide +kernel
+    native_decide
   have hi : spreadIdx 32 k = k := by unfold spreadIdx; omega
   rw [BitVec.getLsbD_and, hm k hk, hi, Bool.and_comm]
 
 /-- **`spread`**: the bits of `a` one at every other position. -/
 theorem spread_spread (a : BitVec 64) : Spread 1 a (spread a) :=
-  ((((((spread_init a).step (s := 16) (by decide +kernel) (by decide +kernel)).step (s := 8)
-    (by decide +kernel) (by decide +kernel)).step (s := 4) (by decide +kernel)
-    (by decide +kernel)).step (s := 2) (by decide +kernel) (by decide +kernel)).step (s := 1)
-    (by decide +kernel) (by decide +kernel))
+  ((((((spread_init a).step (s := 16) (by native_decide) (by native_decide)).step (s := 8)
+    (by native_decide) (by native_decide)).step (s := 4) (by native_decide)
+    (by native_decide)).step (s := 2) (by native_decide) (by native_decide)).step (s := 1)
+    (by native_decide) (by native_decide))
 
 theorem getLsbD_spread (a : BitVec 64) {k : Nat} (hk : k < 64) :
     (spread a).getLsbD k = (decide (k % 2 = 0) && a.getLsbD (k / 2)) := by
@@ -99,7 +99,7 @@ theorem coeff_mul_self (p : (ZMod 2)[X]) (k : ℕ) :
   simp [Nat.dvd_iff_mod_eq_zero]
 
 theorem zb_inj {x y : Bool} (h : zb x = zb y) : x = y := by
-  cases x <;> cases y <;> first | rfl | exact absurd h (by decide)
+  cases x <;> cases y <;> first | rfl | exact absurd h (by native_decide)
 
 /-- The low word of the carry-less square is `spread a`. -/
 theorem spread_eq_clmul_fst (a : BitVec 64) : spread a = (clmul a a).1 := by

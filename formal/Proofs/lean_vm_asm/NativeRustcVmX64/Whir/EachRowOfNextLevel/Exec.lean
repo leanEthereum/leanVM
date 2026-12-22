@@ -106,17 +106,17 @@ public theorem ok_b0 :
       S.reg .r15 = some (.reg .rdx) ∧ S.reg .rdi = some (.ptr 0 1664) ∧
       S.reg .rsi = some (.lit 0) ∧ S.reg .rdx = some (.lit 512) ∧
       WordW 0 56 (.reg .rdi) S ∧ WordW 0 64 (.reg .r8) S ∧ WordW 0 72 (.reg .r9) S ∧
-      WordW 0 80 (.reg .rsi) S ∧ WordW 0 88 (.reg .rcx) S := by decide +kernel
+      WordW 0 80 (.reg .rsi) S ∧ WordW 0 88 (.reg .rcx) S := by native_decide
 
 public theorem ok_b1 :
     let S := after b1 bodyS
     MidOk F 8 slots S = true ∧ writes S [(0, 96, 1632)] ∧
-      keeps S [.r15] = true ∧ S.reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by decide +kernel
+      keeps S [.r15] = true ∧ S.reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by native_decide
 
 public theorem ok_b2Arg :
     let S := after b2Arg bodyS
     MidOk F 8 slots S = true ∧ S.mem = [] ∧ keeps S [.r15] = true ∧
-      S.reg .rax = some (.load 0 2232 8) := by decide +kernel
+      S.reg .rax = some (.load 0 2232 8) := by native_decide
 
 public theorem ok_b2 :
     let S := after b2Rest closureS
@@ -124,36 +124,36 @@ public theorem ok_b2 :
       S.reg .rbp = some (.load 1 0 8) ∧ S.reg .r14 = some (.load 1 8 8) ∧
       S.reg .r15 = some (.bin .shl .W64 (.reg .r15) (.lit 3)) ∧ S.reg .r13 = some (.lit 0) ∧
       S.reg .r12 = some (.ptr 0 1664) ∧ WordW 0 40 (.load 1 16 8) S ∧
-      WordW 0 48 (.bin .shl .W64 (.reg .r15) (.lit 3)) S := by decide +kernel
+      WordW 0 48 (.bin .shl .W64 (.reg .r15) (.lit 3)) S := by native_decide
 
 public theorem ok_b3 :
     let S := after b3 queryS
     MidOk F 0 slots S = true ∧ writes S [(0, 0, 8)] ∧ keeps S loopRegs = true ∧
       S.reg .rbx = some (.load 1 0 8) ∧ S.reg .rsi = some (.load 1 0 8) ∧
-      S.reg .rdi = some (.load 0 88 8) ∧ S.reg .rdx = some (.reg .r12) := by decide +kernel
+      S.reg .rdi = some (.load 0 88 8) ∧ S.reg .rdx = some (.reg .r12) := by native_decide
 
 public theorem ok_b4 :
     let S := after b4 bodyS
-    MidOk F 8 slots S = true ∧ S.mem = [] ∧ keeps S (.rdx :: .rbx :: loopRegs) = true := by decide +kernel
+    MidOk F 8 slots S = true ∧ S.mem = [] ∧ keeps S (.rdx :: .rbx :: loopRegs) = true := by native_decide
 
 public theorem ok_b5 :
     let S := after b5 bodyS
     MidOk F 0 slots S = true ∧ writes S [(0, 0, 8)] ∧ keeps S (.rbx :: .rdx :: .r15 :: stable) = true ∧
       S.reg .rdi = some (.load 0 56 8) ∧ S.reg .rsi = some (.reg .r12) ∧
-      S.reg .r12 = some (.ptr 0 96) ∧ S.reg .rcx = some (.ptr 0 96) := by decide +kernel
+      S.reg .r12 = some (.ptr 0 96) ∧ S.reg .rcx = some (.ptr 0 96) := by native_decide
 
 public theorem ok_b6 :
     let S := after b6 bodyS
     MidOk F 0 slots S = true ∧ writes S [(0, 0, 8)] ∧ keeps S (.rbx :: loopRegs) = true ∧
       S.reg .rdi = some (.ptr 0 1640) ∧ S.reg .rsi = some (.reg .r12) ∧ S.reg .rdx = some (.reg .rax) ∧
-      S.reg .rcx = some (.load 0 64 8) ∧ S.reg .r8 = some (.load 0 72 8) := by decide +kernel
+      S.reg .rcx = some (.load 0 64 8) ∧ S.reg .r8 = some (.load 0 72 8) := by native_decide
 
 public theorem ok_b7 :
     let S := after b7 batchS
     MidOk F 0 slots S = true ∧ writes S [(0, 0, 8), (0, 1632, 1640)] ∧ keeps S [.r14, .r13] = true ∧
       S.reg .rbp = some (.ptr 1 0) ∧ S.reg .rbx = some (.load 1 0 8) ∧ S.reg .r15 = some (.load 1 8 8) ∧
       S.reg .r12 = some (.load 1 16 8) ∧ S.reg .rdi = some (.ptr 0 16) ∧ S.reg .rsi = some (.reg .r14) ∧
-      S.reg .rdx = some (.ptr 0 1640) := by decide +kernel
+      S.reg .rdx = some (.ptr 0 1640) := by native_decide
 
 public theorem ok_b8 :
     let S := after b8 batchS
@@ -161,22 +161,22 @@ public theorem ok_b8 :
       S.reg .rbp = some (.ptr 1 0) ∧ S.reg .r15 = some (.load 0 48 8) ∧ S.reg .r12 = some (.ptr 0 1664) ∧
       S.reg .rdi = some (.ptr 0 16) ∧ S.reg .rsi = some (.reg .r14) ∧ S.reg .rdx = some (.load 0 40 8) ∧
       WordW 1 0 (batchLimb .rbx 16) S ∧ WordW 1 8 (batchLimb .r15 24) S ∧
-      WordW 1 16 (batchLimb .r12 32) S := by decide +kernel
+      WordW 1 16 (batchLimb .r12 32) S := by native_decide
 
 public theorem ok_b9 :
     let S := after b9 powerS
     MidOk F 8 slots S = true ∧ writes S [(1, 0, 24)] ∧ keeps S [.rbp, .r15, .r12] = true ∧
       S.reg .r14 = some (.ptr 1 0) ∧ S.reg .r13 = some (.bin .add .W64 (.lit 8) (.reg .r13)) ∧
-      WordW 1 0 (.load 0 16 8) S ∧ WordW 1 8 (.load 0 24 8) S ∧ WordW 1 16 (.load 0 32 8) S := by decide +kernel
+      WordW 1 0 (.load 0 16 8) S ∧ WordW 1 8 (.load 0 24 8) S ∧ WordW 1 16 (.load 0 32 8) S := by native_decide
 
 public theorem ok_b10 :
     let S := after b10 bodyS
-    MidOk F 8 slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by decide +kernel
+    MidOk F 8 slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by native_decide
 public theorem ok_b11 :
     let S := after b11 bodyS
-    MidOk F 8 slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.lit 0) := by decide +kernel
+    MidOk F 8 slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.lit 0) := by native_decide
 public theorem ok_b12 :
     let S := after b12 bodyS
-    EpiOk F slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.reg .rax) := by decide +kernel
+    EpiOk F slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.reg .rax) := by native_decide
 
 end NativeRustcVmX64.Whir.EachRowOfNextLevel

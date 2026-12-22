@@ -75,56 +75,56 @@ public theorem b0a_entry : (∀ p ∈ slots, p.1 + 8 ≤ 336 ∧
     (∀ r ∈ freeRegs slots, (after b0a entryS).reg r = some (.reg r)) ∧
     (∀ w ∈ (after b0a entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 336) ∧
     (after b0a entryS).reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b0b_call : keepsRegs (gotMidS 336 "memset") (after b0b (gotMidS 336 "memset")) (freeRegs slots) = true ∧
     (after b0b (gotMidS 336 "memset")).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b0b (gotMidS 336 "memset")).mem, w.r = 0 ∧ w.off + w.n ≤ 32) := by
-  decide +kernel
+  native_decide
 
 public theorem b0a_args : ∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx],
     (after b0a entryS).reg r = some (.reg r) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_write : keepsRegs (midS 336) (after b1 (midS 336)) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after b1 (midS 336)).mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 24) := by
-  decide +kernel
+  native_decide
 
 public theorem b2_keeps : keepsAll (midS 336) (after b2 (midS 336)) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b3_call : keepsRegs ldS (after b3 ldS) (freeRegs slots) = true ∧
     (after b3 ldS).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b3 ldS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b4a_write : keepsRegs stS (after b4a stS) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after b4a stS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b4b_call : keepsRegs (midS 336) (after b4b (midS 336)) (freeRegs slots) = true ∧
     (after b4b (midS 336)).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b4b (midS 336)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b5_call : keepsRegs (midS 336) (after b5 (midS 336)) (freeRegs slots) = true ∧
     (after b5 (midS 336)).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b5 (midS 336)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b6_keeps : keepsAll regsS (after b6 regsS) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b7_call : keepsRegs (gotMidS 336 "memcpy") (after b7 (gotMidS 336 "memcpy")) (freeRegs slots) = true ∧
     (after b7 (gotMidS 336 "memcpy")).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b7 (gotMidS 336 "memcpy")).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 32 ≤ w.off) ∧
       w.off + w.n ≤ 40) := by
-  decide +kernel
+  native_decide
 
 public theorem b8_restores : restores slots 336 (after b8 (midS 336)) = true ∧
     (after b8 (midS 336)).mem = [] := by
-  decide +kernel
+  native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 288 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 288 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by native_decide
 
 end NativeRustcVmX64.Whir.SubspaceAtTable

@@ -86,7 +86,7 @@ theorem immOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 k1 k2 : ℕ} {k : Imm}
 /-! ## An emitted instruction's meaning -/
 
 theorem modeEq_eq {m m' : DerefMode} (h : modeEq m m' = true) : m = m' := by
-  cases m <;> cases m' <;> first | rfl | exact absurd h (by decide)
+  cases m <;> cases m' <;> first | rfl | exact absurd h (by native_decide)
 
 /-- **An emitted instruction says its relation** where the run passed the code's instruction that
 agrees with it. -/

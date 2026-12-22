@@ -33,14 +33,14 @@ theorem weights_next_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verif
   have hm : Match (wEnv m d) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   refine weights_local_block g hS h.body (o := 8) (blk hp b71_in_code (by simp [b71])) e71 (by intro l h; cases h)
-    hm (by decide +kernel) (by decide +kernel) fun st hs hpc hb hloc hmap hfr ↦ ?_
-  have he := h.localStep g hb hloc hmap (hfr 64 8 (by decide) (by decide +kernel)) (by omega)
+    hm (by native_decide) (by native_decide) fun st hs hpc hb hloc hmap hfr ↦ ?_
+  have he := h.localStep g hb hloc hmap (hfr 64 8 (by native_decide) (by native_decide)) (by omega)
   have hcount : (wEnv m d).load 0 56 8 = BitVec.ofNat 64 (1600 - 64 * i) := wRead hHd.count
   have hidx : (wEnv m d).load 0 48 8 = BitVec.ofNat 64 i := wRead hHd.laneIdx
   have hdec : 18446744073709551552#64 + (wEnv m d).load 0 56 8 =
       BitVec.ofNat 64 (1600 - 64 * (i + 1)) := hcount ▸ decrement hi
   have hcmp : (18446744073709551552#64 + (wEnv m d).load 0 56 8 == 0#64) = decide (i + 1 = 25) := by
-    rw [hdec, NativeRustcX64.Sym.ofNat_beq (X := 1600 - 64 * (i + 1)) (k := 0) (by omega) (by decide)]
+    rw [hdec, NativeRustcX64.Sym.ofNat_beq (X := 1600 - 64 * (i + 1)) (k := 0) (by omega) (by native_decide)]
     have hh : 1600 - 64 * (i + 1) = 0 ↔ i + 1 = 25 := by omega
     simp only [hh]
   have hHw : LaneHead m st.data (i + 1) := by

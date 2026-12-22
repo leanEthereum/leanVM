@@ -60,7 +60,7 @@ end
 public section
 
 theorem slot_of (r : XReg) (hr : calleeSaved r = true) : ∃ p ∈ slotList, p.2 = r := by
-  cases r <;> first | exact absurd hr (by decide) | decide
+  cases r <;> first | exact absurd hr (by native_decide) | native_decide
 
 variable [Host] {k : Nat}
 
@@ -180,19 +180,19 @@ theorem exit_none (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre 
     rw [hm1.get?_mem0 hwf (fun h ↦ hfo (p.1 + i) (by omega) (hwo h))]
     exact this
   have hout : BytesAt st.data.dmem (outA m0) [0] := by
-    have := bytesAt_write_val hm1 hb1 (by decide) hcov
+    have := bytesAt_write_val hm1 hb1 (by native_decide) hcov
     simp only [List.range_one, List.map_cons, List.map_nil] at this
     rw [show outA m0 + BitVec.ofNat 64 0 = outA m0 by simp] at this
     exact (show byteOf (Sym.eval (Env.ofMachine m (regsO m0)) (.lit 0)) 0 = 0 by
       show byteOf (BitVec.ofNat 64 0) 0 = 0
-      decide) ▸ this
+      native_decide) ▸ this
   have hs2 : SameOutside m.dmem st.data.dmem (InRange (outA m0) 61) := fun q hq ↦
     hm1.get?_mem0 hwf fun hw ↦ hq (by
       have := hwo hw
       subst this
       unfold InRange
       rw [BitVec.sub_self]
-      decide)
+      native_decide)
   have hk1 : Kept m0.dmem st.data.dmem := fun q hq ↦ hm1.kept hwf q (hE.kept q hq)
   have hsame : SameOutside m0.dmem st.data.dmem (ChgW m0) :=
     same_chg hE.same hs2 (fun p hp' ↦ Or.inl hp')

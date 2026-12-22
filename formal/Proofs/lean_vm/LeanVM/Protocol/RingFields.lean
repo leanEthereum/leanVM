@@ -61,7 +61,7 @@ theorem bf64_eq_sum_bits (a : BF64) :
   have hg : BF64.toQuot g.toBF = AdjoinRoot.root BF64.basePoly := by
     rw [show g.toBF = BF64.ofBitVec (BitVec.ofNat 64 2) from rfl, BF64.toQuot, BF64.toPolyBF64,
       BF64.toBitVec_ofBitVec,
-      show BitVec.ofNat 64 2 = (1 <<< 1 : BitVec 64) by decide,
+      show BitVec.ofNat 64 2 = (1 <<< 1 : BitVec 64) by native_decide,
       BinaryField.toPoly_one_shiftLeft 1 (by norm_num), pow_one, AdjoinRoot.mk_X]
   have hsum : ∀ (s : Finset (Fin 64)) (f : Fin 64 → BF64),
       BF64.toQuot (∑ i ∈ s, f i) = ∑ i ∈ s, BF64.toQuot (f i) := fun s f ↦ by
@@ -119,7 +119,7 @@ private theorem frob_sum {R : Type*} [CommRing R] [ExpChar R 2] {n : ℕ} (x : R
 /-- Kernel check: `x^(2^d) ≠ x` for `0 < d < 64`. -/
 private theorem g_frob_ne : ∀ d : Fin 64, d.val ≠ 0 → g ^ 2 ^ d.val ≠ g := by
   have h : ∀ d : Fin 64, d.val ≠ 0 → K.ofBits (powLoopN 64 1 2 (2 ^ d.val)) ≠ K.ofBits 2 := by
-    decide +kernel
+    native_decide
   intro d hd
   rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 _ (Nat.pow_lt_pow_right (by norm_num) d.isLt)]
   exact h d hd

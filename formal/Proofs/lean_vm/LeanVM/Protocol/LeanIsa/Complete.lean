@@ -165,11 +165,11 @@ theorem inwCol_stackOf (v : Fin 27) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
       (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x 2)
         (cellOf (tableAt w 5) x 3) (cellOf (tableAt w 5) x 4))[v] := by
-  rw [column_inwCol, state_stackOf, word_stackOf prog s w _ (by decide) x,
-    word_stackOf prog s w _ (by decide) x, word_stackOf prog s w _ (by decide) x,
-    keccakWitness_getElem prog s w _ (by decide) _ x.isLt,
-    keccakWitness_getElem prog s w _ (by decide) _ x.isLt,
-    keccakWitness_getElem prog s w _ (by decide) _ x.isLt]
+  rw [column_inwCol, state_stackOf, word_stackOf prog s w _ (by native_decide) x,
+    word_stackOf prog s w _ (by native_decide) x, word_stackOf prog s w _ (by native_decide) x,
+    keccakWitness_getElem prog s w _ (by native_decide) _ x.isLt,
+    keccakWitness_getElem prog s w _ (by native_decide) _ x.isLt,
+    keccakWitness_getElem prog s w _ (by native_decide) _ x.isLt]
   rfl
 
 /-! ## Rows of the two blocks -/
@@ -222,7 +222,7 @@ theorem eq_of_ofWitness (hs : Sizes.ofWitness w = some s) :
 theorem sizes_of_satisfiedBy {input : PublicInput} (h : SatisfiedBy prog input w) :
     ∃ s, Sizes.ofWitness w = some s := by
   unfold Sizes.ofWitness
-  have hp : 0 < (imageOf w.data).1 := lt_of_lt_of_le (by decide) h.caps.minLogMem_le
+  have hp : 0 < (imageOf w.data).1 := lt_of_lt_of_le (by native_decide) h.caps.minLogMem_le
   simp only [hp, dite_true]
   exact ⟨_, rfl⟩
 
@@ -376,7 +376,7 @@ private theorem bytecodeRows_stackOf {input : PublicInput} (h : SatisfiedBy prog
   have hcell : ∀ i : Fin (2 ^ prog.logSize),
       cell prog (witnessSizes w hp) (stackOf prog (witnessSizes w hp) w) bfcntCol i =
         ((bytecodeBlockRows w)[i.val]'(by rw [hlen]; exact i.isLt))[1]?.getD 0 :=
-    fun i ↦ (column_stackOf prog (witnessSizes w hp) w bfcntCol (by decide) i).trans
+    fun i ↦ (column_stackOf prog (witnessSizes w hp) w bfcntCol (by native_decide) i).trans
       ((Vector.getElem_ofFn _).trans (cellOf_eq _ _ _))
   rw [hrows, bytecodeBlockRowsOf]
   refine congrArg List.ofFn (funext fun i ↦ ?_)
@@ -414,7 +414,7 @@ private theorem memLimb_stackOf {input : PublicInput} (h : SatisfiedBy prog inpu
 private theorem image_words {input : PublicInput} (h : SatisfiedBy prog input w)
     (h0 : 0 < 2 ^ (imageOf w.data).1) (h1 : 1 < 2 ^ (imageOf w.data).1) :
     (imageOf w.data).2 ⟨0, h0⟩ = input.word0 ∧ (imageOf w.data).2 ⟨1, h1⟩ = input.word1 := by
-  have hκ : (imageOf w.data).1 < 64 := lt_of_le_of_lt h.caps.le_maxLogMem (by decide)
+  have hκ : (imageOf w.data).1 < 64 := lt_of_le_of_lt h.caps.le_maxLogMem (by native_decide)
   have e0 := (MemoryImage.read_gpow hκ (imageOf w.data).2 ⟨0, h0⟩).symm.trans h.word0_eq
   have e1 := (MemoryImage.read_gpow hκ (imageOf w.data).2 ⟨1, h1⟩).symm.trans h.word1_eq
   exact ⟨Option.some.inj e0, Option.some.inj e1⟩
@@ -652,7 +652,7 @@ theorem witnessOf_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
   have hA := agrees_stackOf h hs
   have hκ : s.logMem < 64 := by
     obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
-    exact lt_of_le_of_lt h.caps.le_maxLogMem (by decide)
+    exact lt_of_le_of_lt h.caps.le_maxLogMem (by native_decide)
   have hr : ∀ j, s.rows j ≤ UInt64.size := by
     obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
     exact fun j ↦ (opTable w j).length_le

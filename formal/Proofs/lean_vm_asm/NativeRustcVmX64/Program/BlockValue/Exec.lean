@@ -100,7 +100,7 @@ public theorem f_b0 :
         (12, Sym.var 12)]
       [(0, Sym.reg (Reg64.rbp)), (1, Sym.reg (Reg64.r15)), (2, Sym.reg (Reg64.r14)), (3, Sym.reg (Reg64.r13)), (4,
         Sym.reg (Reg64.r12)), (5, Sym.reg (Reg64.rbx))] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b1`. -/
 public theorem f_b1 :
@@ -108,7 +108,7 @@ public theorem f_b1 :
       [(10, Sym.var 10), (9, Sym.var 9), (8, Sym.var 8), (13, Sym.var 13), (14, Sym.bin (BinOp.add) (Width.W64)
         (Sym.var 14) (Sym.lit 1)), (11, Sym.var 11), (12, Sym.var 12), (15, Sym.load 3 0 8)]
       [(0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b2`. -/
 public theorem f_b2 :
@@ -117,7 +117,7 @@ public theorem f_b2 :
         Sym.var 11), (12, Sym.var 12), (28, Sym.lit 0), (18, Sym.lit 0)]
       [(16, Sym.lit 0), (15, Sym.var 15), (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4,
         Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b21`. -/
 public theorem f_b21 :
@@ -125,7 +125,7 @@ public theorem f_b21 :
       [(17, Sym.lit 0), (10, Sym.var 10), (9, Sym.var 9), (8, Sym.var 8), (13, Sym.var 13), (14, Sym.var 14), (11,
         Sym.var 11), (12, Sym.var 12), (28, Sym.lit 0), (18, Sym.lit 0)]
       [(0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b3`. -/
 public theorem f_b3 :
@@ -134,7 +134,7 @@ public theorem f_b3 :
         (11, Sym.var 11), (12, Sym.var 12), (28, Sym.var 28), (18, Sym.var 18)]
       [(16, Sym.var 16), (15, Sym.var 15), (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4,
         Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b4`. -/
 public theorem f_b4 :
@@ -144,7 +144,7 @@ public theorem f_b4 :
         Sym.var 28), (18, Sym.var 18), (19, Sym.load 3 0 8)]
       [(16, Sym.var 16), (15, Sym.var 15), (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4,
         Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b5`. -/
 public theorem f_b5 :
@@ -153,7 +153,7 @@ public theorem f_b5 :
         (Sym.lit 2) (Sym.var 14)), (11, Sym.var 11), (12, Sym.var 12), (20, Sym.load 3 0 8)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b6`. -/
 public theorem f_b6 :
@@ -162,7 +162,7 @@ public theorem f_b6 :
         Sym.var 11), (12, Sym.var 12), (20, Sym.var 20), (29, Sym.lit 0), (22, Sym.lit 0)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b13`. -/
 public theorem f_b13 :
@@ -171,7 +171,7 @@ public theorem f_b13 :
         Sym.var 11), (12, Sym.var 12), (29, Sym.lit 0), (22, Sym.lit 0)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b7`. -/
 public theorem f_b7 :
@@ -180,7 +180,7 @@ public theorem f_b7 :
         (11, Sym.var 11), (12, Sym.var 12), (20, Sym.var 20), (29, Sym.var 29), (22, Sym.var 22)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b8`. -/
 public theorem f_b8 :
@@ -192,7 +192,7 @@ public theorem f_b8 :
         (Sym.lit 4)), (29, Sym.var 29), (22, Sym.var 22)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b9`. -/
 public theorem f_b9 :
@@ -202,7 +202,7 @@ public theorem f_b9 :
         Sym.var 20), (23, Sym.var 23), (25, Sym.var 25), (24, Sym.var 24), (29, Sym.var 29), (22, Sym.var 22)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b10`. -/
 public theorem f_b10 :
@@ -214,7 +214,7 @@ public theorem f_b10 :
         (22, Sym.bin (BinOp.xor) (Width.W64) (Sym.var 22) (Sym.load 3 8 8))]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b11`. -/
 public theorem f_b11 :
@@ -224,7 +224,7 @@ public theorem f_b11 :
         Sym.var 29), (22, Sym.var 22)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b12`. -/
 public theorem f_b12 :
@@ -233,7 +233,7 @@ public theorem f_b12 :
         (11, Sym.var 11), (12, Sym.var 12), (29, Sym.var 29), (22, Sym.var 22)]
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- The first scalar product, for limb `0`. -/
 public theorem f_b14 :
@@ -243,7 +243,7 @@ public theorem f_b14 :
       [(16, Sym.var 16), (15, Sym.var 15), (19, Sym.var 19), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28),
         (13, Sym.var 13), (8, Sym.var 8), (12, Sym.var 12), (11, Sym.var 11), (10, Sym.var 10), (0, Sym.var 0),
         (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- The second scalar product, for limb `1`. -/
 public theorem f_b15 :
@@ -252,7 +252,7 @@ public theorem f_b15 :
       [(6, Sym.var 6), (15, Sym.var 15), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28), (13, Sym.var 13),
         (8, Sym.var 8), (12, Sym.var 12), (11, Sym.var 11), (10, Sym.var 10), (0, Sym.var 0), (1, Sym.var 1), (2,
         Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- The third scalar product, for limb `2`. -/
 public theorem f_b16 :
@@ -261,7 +261,7 @@ public theorem f_b16 :
       [(6, Sym.var 6), (15, Sym.var 15), (17, Sym.var 17), (18, Sym.var 18), (28, Sym.var 28), (13, Sym.var 13),
         (8, Sym.var 8), (12, Sym.var 12), (11, Sym.var 11), (10, Sym.var 10), (0, Sym.var 0), (1, Sym.var 1), (2,
         Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- Add the three products and loop if another value remains. -/
 public theorem f_b17 :
@@ -272,7 +272,7 @@ public theorem f_b17 :
         (Sym.var 7))]
       [(16, Sym.var 27), (15, Sym.var 15), (0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4,
         Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b18`. -/
 public theorem f_b18 :
@@ -280,79 +280,79 @@ public theorem f_b18 :
       [(17, Sym.var 17), (10, Sym.var 10), (9, Sym.var 9), (8, Sym.var 8), (13, Sym.var 13), (14, Sym.var 14),
         (11, Sym.var 11), (12, Sym.var 12), (28, Sym.var 28), (18, Sym.var 18)]
       [(0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b22`. -/
 public theorem f_b22 :
     JOk 144 b22 t21 t19 (Exit.jump NativeRustcVmX64.Vm.ProgramBlockValue.label_7) sz0 wr
       [(6, Sym.lit 1), (13, Sym.var 13)]
       [(0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
 /-- `b19`. -/
 public theorem f_b19 :
     JOk 144 b19 t18 t19 (Exit.fall) sz0 wr
       [(6, Sym.lit 0), (13, Sym.var 13)]
       [(0, Sym.var 0), (1, Sym.var 1), (2, Sym.var 2), (3, Sym.var 3), (4, Sym.var 4), (5, Sym.var 5)] = true := by
-  decide +kernel
+  native_decide
 
-public theorem sw_tE0_tE : SwOk tE0 tE = true := by decide +kernel
-public theorem sw_tA0_tA1 : SwOk tA0 tA1 = true := by decide +kernel
-public theorem sw_tA2_tA2p : SwOk tA2 tA2' = true := by decide +kernel
-public theorem sw_tA2_tA20 : SwOk tA2 tA20 = true := by decide +kernel
-public theorem sw_t5_t4 : SwOk t5 t4 = true := by decide +kernel
-public theorem sw_t4p_t5b : SwOk t4' t5b = true := by decide +kernel
-public theorem sw_t6_t6p : SwOk t6 t6' = true := by decide +kernel
-public theorem sw_t13_t8 : SwOk t13 t8 = true := by decide +kernel
-public theorem sw_t15w_t15 : SwOk t15w t15 = true := by decide +kernel
-public theorem sw_t9p_t10 : SwOk t9' t10 = true := by decide +kernel
-public theorem sw_t15L_t15 : SwOk t15L t15 = true := by decide +kernel
-public theorem sw_t15L_t11a : SwOk t15L t11a = true := by decide +kernel
-public theorem sw_tA0_t18 : SwOk tA0 t18 = true := by decide +kernel
-public theorem sw_t5_t18 : SwOk t5 t18 = true := by decide +kernel
-public theorem sw_t4p_t18 : SwOk t4' t18 = true := by decide +kernel
-public theorem sw_t13_t18 : SwOk t13 t18 = true := by decide +kernel
-public theorem sw_t9p_t18 : SwOk t9' t18 = true := by decide +kernel
+public theorem sw_tE0_tE : SwOk tE0 tE = true := by native_decide
+public theorem sw_tA0_tA1 : SwOk tA0 tA1 = true := by native_decide
+public theorem sw_tA2_tA2p : SwOk tA2 tA2' = true := by native_decide
+public theorem sw_tA2_tA20 : SwOk tA2 tA20 = true := by native_decide
+public theorem sw_t5_t4 : SwOk t5 t4 = true := by native_decide
+public theorem sw_t4p_t5b : SwOk t4' t5b = true := by native_decide
+public theorem sw_t6_t6p : SwOk t6 t6' = true := by native_decide
+public theorem sw_t13_t8 : SwOk t13 t8 = true := by native_decide
+public theorem sw_t15w_t15 : SwOk t15w t15 = true := by native_decide
+public theorem sw_t9p_t10 : SwOk t9' t10 = true := by native_decide
+public theorem sw_t15L_t15 : SwOk t15L t15 = true := by native_decide
+public theorem sw_t15L_t11a : SwOk t15L t11a = true := by native_decide
+public theorem sw_tA0_t18 : SwOk tA0 t18 = true := by native_decide
+public theorem sw_t5_t18 : SwOk t5 t18 = true := by native_decide
+public theorem sw_t4p_t18 : SwOk t4' t18 = true := by native_decide
+public theorem sw_t13_t18 : SwOk t13 t18 = true := by native_decide
+public theorem sw_t9p_t18 : SwOk t9' t18 = true := by native_decide
 
 
 /-! The blocks that leave the cursor alone. -/
 
 public theorem nc_b0 : (after b0 tE).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b2 : (after b2 tA2').mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b21 : (after b21 tA20).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b3 : (after b3 t5).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b6 : (after b6 t6').mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b13 : (after b13 t6').mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b7 : (after b7 t13).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b9 : (after b9 t15).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b10 : (after b10 t10).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b11 : (after b11 t11a).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b12 : (after b12 t13).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b14 : (after b14 t11).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b15 : (after b15 t15c).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b16 : (after b16 t16).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b17 : (after b17 t17).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b18 : (after b18 t5).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b22 : (after b22 t21).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 public theorem nc_b19 : (after b19 t18).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 
 /-- The blocks that store the cursor: `at + 1` (`b1`, `b4`, `b8`), `at + 2` (`b5`). -/
 public theorem f_cellW :
@@ -360,14 +360,14 @@ public theorem f_cellW :
     (∀ i < 8, findWrite 1 i (after b4 t4).mem = some (.bin .add .W64 (.var 14) (.lit 1), i)) ∧
     (∀ i < 8, findWrite 1 i (after b5 t5b).mem = some (.bin .add .W64 (.lit 2) (.var 14), i)) ∧
     (∀ i < 8, findWrite 1 i (after b8 t8).mem = some (.bin .add .W64 (.var 14) (.lit 1), i)) := by
-  decide +kernel
+  native_decide
 
 /-- `b22` stores the block's limbs at `out + 8`, `out + 16`, `out + 24`. -/
 public theorem f_outW : ∀ i < 8,
     findWrite 2 (8 + i) (after b22 t21).mem = some (.var 17, i) ∧
       findWrite 2 (16 + i) (after b22 t21).mem = some (.var 18, i) ∧
       findWrite 2 (24 + i) (after b22 t21).mem = some (.var 28, i) := by
-  decide +kernel
+  native_decide
 
 /-- `b20`, the epilogue: the tag stored, the pushed registers restored, the return. -/
 public theorem f_b20 :
@@ -380,7 +380,7 @@ public theorem f_b20 :
     (∀ i < 8, findWrite 2 i (after b20 t19).mem = some (.var 6, i)) ∧
     (∀ j < 24, findWrite 2 (8 + j) (after b20 t19).mem = none) ∧
     (after b20 t19).mem.all (fun w ↦ w.r != 1) = true := by
-  decide +kernel
+  native_decide
 
 
 /-- The coefficient and the sum's three limbs, passed to the scalar products. -/
@@ -391,6 +391,6 @@ public theorem f_kmulArgs :
     t15c.reg .rdx = some (.reg .rdx) ∧ t16.reg .rdx = some (.reg .rdx) ∧
     t17.reg .rdx = some (.reg .rdx) ∧ t15c.reg .rax = some (.var 6) ∧
     t16.reg .rax = some (.var 7) ∧ t17.reg .rax = some (.var 30) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Program.BlockValue

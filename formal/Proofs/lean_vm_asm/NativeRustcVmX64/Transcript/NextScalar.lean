@@ -144,7 +144,7 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   obtain ⟨hk2, hmem2, hax2, hr2⟩ := ok_b1
   have hK2 : Same m0 st2.data :=
     hK1.trans (Same.of_block (hwfT st1.data hK1.dmem) (hmT st1.data hK1) hm2 hk2 hmem2
-      fun r hr ↦ ⟨hr2 r (mem_allRegs r) (by revert hr; revert r; decide), by revert hr; revert r; decide⟩)
+      fun r hr ↦ ⟨hr2 r (mem_allRegs r) (by revert hr; revert r; native_decide), by revert hr; revert r; decide⟩)
   have hrax2 : reg st2.data .rax = s.proof.length.toUInt64.toBitVec :=
     (hm2.regs .rax _ hax2).trans hlen'
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, hlen'] at hpc2

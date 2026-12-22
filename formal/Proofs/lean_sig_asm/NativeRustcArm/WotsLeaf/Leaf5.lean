@@ -169,7 +169,7 @@ theorem stage41 (hp : Placed code k) {m0 m : MachineData} {D : List UInt8} (hpre
   · intro q hq
     have h1 : 2240 ≤ q.1 ∧ q.1 + 8 ≤ 2336 := by
       simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     exact keep_fo hpre (by simp [wordB]; omega) (Or.inr (by omega)) hso (hL.slots q hq)
   · exact same_chg hL.same hso (fun p hp ↦ hp.elim (fun h ↦ Or.inl h) (fun h ↦ chg_sub g (by omega) h))
   · exact fun q hq ↦ hm1'.kept hwf q (hL.kept q hq)

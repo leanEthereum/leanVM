@@ -39,7 +39,7 @@ window. -/
 theorem ladder_isSome {μ logInvRate : ℕ} (h : Admissible μ logInvRate) :
     (ladder μ logInvRate).isSome := by
   have key : ∀ μ < maxLogStack + 1, ∀ r < 5, Admissible μ r → (ladder μ r).isSome :=
-    by decide +kernel
+    by native_decide
   obtain ⟨h1, h2⟩ := admissible_bounded h
   exact key μ h1 logInvRate h2 h
 

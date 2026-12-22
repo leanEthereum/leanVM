@@ -29,7 +29,7 @@ theorem lanesOpened (hp : Placed code k) (hlanes : lanesSpec) (h : Ctx a q rows 
   have hw0 := EachRow.frameWf hI.frame h.stk frame_le
   have hm0 := frameMatch h.stk hI.frame
   refine exec_then (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b5 hw0 hm0 fun s1 hm1 pc1 ↦ ?_
-  have f1 : FR m0 s1.data := hI.frame.of_regs hm0 hm1 hw0 rfl (by decide +kernel) rfl
+  have f1 : FR m0 s1.data := hI.frame.of_regs hm0 hm1 hw0 rfl (by native_decide) rfl
   have mem1 : s1.data.dmem = d.dmem := hm1.dmem_eq hw0 rfl
   have x0 : s1.data.regs.X0 = m0.regs.X0 := UInt64.toBitVec_inj.mp ((hm1.regs .X0 (.load 0 16 8) rfl).trans
     (slot_load (env := envAt m0 d) (r := 0) hI.frame.frame (.head _)))
@@ -41,7 +41,7 @@ theorem lanesOpened (hp : Placed code k) (hlanes : lanesSpec) (h : Ctx a q rows 
       WhirIn _ s1.data.regs.X3.toBitVec lanesBytes 0 ∧ Apart s1.data.regs.X3.toBitVec lanesBytes s1.data.regs.X1.toBitVec (8 * s1.data.regs.X2.toNat)
     rw [x1, x2, x3]
     have hb : 40 + 8 * ws.size ≤ F := by change ws.size ≤ 64 at hlim; change 40 + 8 * ws.size ≤ 2240; omega
-    refine ⟨hlim, EachRow.localIn f1 h.stk hb frame_le (by decide), EachRow.localIn f1 h.stk (by decide) frame_le (by decide), .inr ?_⟩
+    refine ⟨hlim, EachRow.localIn f1 h.stk hb frame_le (by native_decide), EachRow.localIn f1 h.stk (by native_decide) frame_le (by native_decide), .inr ?_⟩
     have hf : (fb m0).toNat + 2240 ≤ 2 ^ 64 := frame_nw h.stk
     rw [toNat_off (by omega), toNat_off (by omega)]
     change ws.size ≤ 64 at hlim
@@ -55,9 +55,9 @@ theorem lanesOpened (hp : Placed code k) (hlanes : lanesSpec) (h : Ctx a q rows 
   subst pc2
   rw [x0, hls] at len vals
   rw [x3] at hc vals
-  obtain ⟨f2, mem2⟩ := callTemp (o := 552) (n := lanesBytes) (s := lanesOfStack) h.stk f1 (by decide)
-    (by decide) (by decide) hc hsv
-  have c1 := hI.cur.block hm0 hm1 (by decide +kernel)
+  obtain ⟨f2, mem2⟩ := callTemp (o := 552) (n := lanesBytes) (s := lanesOfStack) h.stk f1 (by native_decide)
+    (by native_decide) (by native_decide) hc hsv
+  have c1 := hI.cur.block hm0 hm1 (by native_decide)
   have c2 := c1.call hsv
   have a2 : Acc m0 d2 b w := (show Acc m0 s1.data b w from ⟨mem1 ▸ hI.acc.batAt, mem1 ▸ hI.acc.powAt⟩).keepStack h mem2
   change Eventually (step1 Host.exe) R ⟨d2, Host.addrOf (k + (b5Offset + b5.length))⟩
@@ -80,7 +80,7 @@ theorem foldLanes (hp : Placed code k) (hfold : foldSpec) (h : Ctx a q rows m0)
   have hw2 := EachRow.frameWf f2 h.stk frame_le
   have hm2 := frameMatch h.stk f2
   refine exec_then (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b6 hw2 hm2 fun s3 hm3 pc3 ↦ ?_
-  have f3 : FR m0 s3.data := f2.of_regs hm2 hm3 hw2 rfl (by decide +kernel) rfl
+  have f3 : FR m0 s3.data := f2.of_regs hm2 hm3 hw2 rfl (by native_decide) rfl
   have mem3 : s3.data.dmem = d.dmem := hm3.dmem_eq hw2 rfl
   have y0 : s3.data.regs.X0.toBitVec = foldAddr m0 := (hm3.regs .X0 _ rfl).trans (by
     simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64]
@@ -92,13 +92,13 @@ theorem foldLanes (hp : Placed code k) (hfold : foldSpec) (h : Ctx a q rows m0)
     (slot_load (env := envAt m0 d) (r := 0) f2.frame (.tail _ (.head _))))
   have y4 : s3.data.regs.X4 = m0.regs.X5 := UInt64.toBitVec_inj.mp ((hm3.regs .X4 (.load 0 32 8) rfl).trans
     (slot_load (env := envAt m0 d) (r := 0) f2.frame (.tail _ (.tail _ (.head _)))))
-  have hle : F + foldRowStack ≤ N := by decide
+  have hle : F + foldRowStack ≤ N := by native_decide
   have hpre3 : FoldRowPre s3.data := by
     change StackOk _ foldRowStack ∧ WhirIn _ s3.data.regs.X0.toBitVec 24 foldRowStack ∧
       WhirIn _ s3.data.regs.X1.toBitVec lanesBytes foldRowStack ∧ _
     rw [y0, y1, y2, y3, y4]
-    refine ⟨f3.stackOk h.stk (by decide) hle, EachRow.localIn f3 h.stk (by decide) hle (by decide),
-      EachRow.localIn f3 h.stk (by decide) hle (by decide), EachRow.argIn f3 h.stk h.alph hle, ?_, lanes_bound hlim _⟩
+    refine ⟨f3.stackOk h.stk (by native_decide) hle, EachRow.localIn f3 h.stk (by native_decide) hle (by native_decide),
+      EachRow.localIn f3 h.stk (by native_decide) hle (by native_decide), EachRow.argIn f3 h.stk h.alph hle, ?_, lanes_bound hlim _⟩
     exact NativeRustcVmArm.Transcript.Apart.symm' (apartFrameSub h.stk h.alph.2 (by decide : 552 + lanesBytes ≤ F))
   have hα : slice s3.data s3.data.regs.X3 s3.data.regs.X4 = alphasOf m0 := by
     rw [y3, y4]
@@ -118,9 +118,9 @@ theorem foldLanes (hp : Placed code k) (hfold : foldSpec) (h : Ctx a q rows m0)
     (fun r hr p hx ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl
-      · exact tempAddr h.stk (o := 2096) (n := 24) (by decide) (by decide) hx
-      · exact tempAddr h.stk (o := 552) (n := lanesBytes) (by decide) (by decide) hx) hc4 hsv4
-  have c3 := c2.block hm2 hm3 (by decide +kernel)
+      · exact tempAddr h.stk (o := 2096) (n := 24) (by native_decide) (by native_decide) hx
+      · exact tempAddr h.stk (o := 552) (n := lanesBytes) (by native_decide) (by native_decide) hx) hc4 hsv4
+  have c3 := c2.block hm2 hm3 (by native_decide)
   have a4 : Acc m0 d4 b w := (show Acc m0 s3.data b w from ⟨mem3 ▸ a2.batAt, mem3 ▸ a2.powAt⟩).keepStack h mem4
   change Eventually (step1 Host.exe) R ⟨d4, Host.addrOf (k + (b6Offset + b6.length))⟩
   rw [b6_next]

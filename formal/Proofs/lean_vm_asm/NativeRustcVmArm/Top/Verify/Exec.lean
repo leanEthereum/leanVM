@@ -46,59 +46,59 @@ sym_block run_b4 := exec b4 bodyS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 736 ≤ w.off ∧ w.off + w.n ≤ 1072 := by
-  decide +kernel
+  native_decide
 
 public theorem b0_words : ∀ q < 4, ∀ i < 8, findWrite 0 ((736 + 8 * q) + i) (after b0 entryS).mem =
     some (.load 1 (8 * q) 8, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_regs : ∀ r ∈ [XReg.X26, .X27, .X28],
     (after b0 entryS).reg r = some (.reg r) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_args : (after b0 entryS).reg .X0 = some (.ptr 0 768) ∧
     (after b0 entryS).reg .X1 = some (.ptr 0 736) ∧ (after b0 entryS).reg .X2 = some (.reg .X2) ∧
     (after b0 entryS).reg .X19 = some (.reg .X5) ∧ (after b0 entryS).reg .X20 = some (.reg .X2) ∧
     (after b0 entryS).reg .X21 = some (.ptr 1 0) ∧ (after b0 entryS).reg .X22 = some (.reg .X1) ∧
     (after b0 entryS).reg .X23 = some (.reg .X4) ∧ (after b0 entryS).reg .X24 = some (.reg .X3) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_keeps :
-    keepsRegs bodyS (after b1 bodyS) (calleeRegs.filter (· != .X25)) = true := by decide +kernel
+    keepsRegs bodyS (after b1 bodyS) (calleeRegs.filter (· != .X25)) = true := by native_decide
 
 public theorem b1_mem : ∀ w ∈ (after b1 bodyS).mem, w.r = 0 ∧ 968 ≤ w.off ∧ w.off + w.n ≤ 992 := by
-  decide +kernel
+  native_decide
 
-public theorem b2_keeps : keepsRegs copiedS (after b2 copiedS) calleeRegs = true := by decide +kernel
+public theorem b2_keeps : keepsRegs copiedS (after b2 copiedS) calleeRegs = true := by native_decide
 
 public theorem b2_mem : ∀ w ∈ (after b2 copiedS).mem, w.r = 0 ∧ 232 ≤ w.off ∧ w.off + w.n ≤ 240 := by
-  decide +kernel
+  native_decide
 
-public theorem b3_keeps : keepsRegs bodyS (after b3 bodyS) calleeRegs = true := by decide +kernel
+public theorem b3_keeps : keepsRegs bodyS (after b3 bodyS) calleeRegs = true := by native_decide
 
 public theorem b3_mem : ∀ w ∈ (after b3 bodyS).mem, w.r = 0 ∧ 376 ≤ w.off ∧ w.off + w.n ≤ 736 := by
-  decide +kernel
+  native_decide
 
 public theorem b3_words :
     (∀ i < 8, findWrite 0 (728 + i) (after b3 bodyS).mem = some (.lit 0, i)) ∧
     (∀ i < 8, findWrite 0 (376 + i) (after b3 bodyS).mem = some (.reg .X24, i)) ∧
     (∀ i < 8, findWrite 0 (384 + i) (after b3 bodyS).mem = some (.reg .X23, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b3_args : (after b3 bodyS).reg .X0 = some (.ptr 0 8) ∧
     (after b3 bodyS).reg .X1 = some (.reg .X21) ∧ (after b3 bodyS).reg .X2 = some (.reg .X22) ∧
     (after b3 bodyS).reg .X3 = some (.reg .X20) ∧ (after b3 bodyS).reg .X4 = some (.reg .X19) := by
-  decide +kernel
+  native_decide
 
 public theorem b4_x0 : (after b4 bodyS).reg .X0 = some (.ite
     (SBool.cmp .eq .W64 (.load 0 384 8) (.lit 0)).not (.lit 0) (.un .trunc .W32 (.reg .X0))) := by
-  decide +kernel
+  native_decide
 
 public theorem b4_restores : restores slots 1072 (after b4 bodyS) = true ∧
     (after b4 bodyS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Top.Verify

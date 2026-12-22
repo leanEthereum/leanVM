@@ -82,8 +82,8 @@ theorem u2_spec (hp : Placed code k)
   have g := geo_of hpre
   have hpre' := hpre
   obtain ⟨-, -, -, -, -, -, hms, -⟩ := hpre'
-  refine mid_update hupdate hpre hmid (hb2 hp) (by decide +kernel) run_b2 ?_ rfl rfl rfl rfl
-    (by decide) rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (d := sAt m0) ?_
+  refine mid_update hupdate hpre hmid (hb2 hp) (by native_decide) run_b2 ?_ rfl rfl rfl rfl
+    (by native_decide) rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (d := sAt m0) ?_
     (fun i hi => hmid.inv.kept _ (hms i hi)) g.sd (Or.inl g.sst) ?_
   · have h := b2_mem
     rwa [after_eq run_b2] at h
@@ -105,8 +105,8 @@ theorem u3_spec (hp : Placed code k)
   have g := geo_of hpre
   have hf := fr_toNat g
   have h42 : (fr m0 + 42#64).toNat = (fr m0).toNat + 42 := toNat_add_ofNat' (by have := g.s8; omega)
-  refine mid_update hupdate hpre hmid (hb3 hp) (by decide +kernel) run_b3 ?_ rfl rfl rfl rfl
-    (by decide) rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (d := fr m0 + 42#64) ?_
+  refine mid_update hupdate hpre hmid (hb3 hp) (by native_decide) run_b3 ?_ rfl rfl rfl rfl
+    (by native_decide) rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (d := fr m0 + 42#64) ?_
     (mapped_of_stack hpre g hmid.inv.kept (by omega) (by omega)) (by have := g.s8; omega)
     (Or.inr ⟨by omega, by omega⟩) ?_
   · have h := b3_mem
@@ -131,8 +131,8 @@ theorem u4_spec (hp : Placed code k)
   have h88 : (fr m0 + 88#64).toNat = (fr m0).toNat + 88 := toNat_add_ofNat' (by have := g.s8; omega)
   have hl := length_childrenOf (keyOf m0) hmid.inv.curlen
     (show (sibOf m0 z).length = 20 from length_bytesOf ..) z
-  refine mid_update hupdate hpre hmid (hb4 hp) (by decide +kernel) run_b4 ?_ rfl rfl rfl rfl
-    (by decide) rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (d := fr m0 + 88#64) ?_
+  refine mid_update hupdate hpre hmid (hb4 hp) (by native_decide) run_b4 ?_ rfl rfl rfl rfl
+    (by native_decide) rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (d := fr m0 + 88#64) ?_
     (mapped_of_stack hpre g hmid.inv.kept (by omega) (by omega)) (by have := g.s8; omega)
     (Or.inr ⟨by omega, by omega⟩) ?_
   · have h := b4_mem

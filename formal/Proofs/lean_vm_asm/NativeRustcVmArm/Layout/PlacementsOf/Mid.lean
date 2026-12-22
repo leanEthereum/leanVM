@@ -166,9 +166,9 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
     rw [hI.x21, hbl, hn]; rfl
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [show (Env.ofMachine st2.data []).regs .X21 = _ from e22, ofNat_ult' (by omega) (by decide)]
+  rw [show (Env.ofMachine st2.data []).regs .X21 = _ from e22, ofNat_ult' (by omega) (by native_decide)]
     at hpc3
-  have hpc3' := pc_of ((Arrays.pc_cond hpc3).2 (by decide))
+  have hpc3' := pc_of ((Arrays.pc_cond hpc3).2 (by native_decide))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b9Offset + b9.length = k + NativeRustcVmArm.Vm.PlacementsOf.b10Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b9_next])
   -- `b10`: `stack_offsets`
   refine regs_step (infix_of b10_in_code (by simp [b10]) hp) run_b10 (rk run_b10) hb3 hpc3'
@@ -215,7 +215,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
       have := hF.κ_le (lt_of_mem_blockList hc)
       omega
   have hpre : StackOffsetsPre st4.data := by
-    refine ⟨stackOk_body hS hb4 (by decide) hle, by rw [x1], ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨stackOk_body hS hb4 (by native_decide) hle, by rw [x1], ?_, ?_, ?_, ?_, ?_⟩
     · rw [x0, x1]; exact frame_readable hF hb4 (by omega)
     · rw [x0, x1]; exact frame_apart_callee (F := 4352) hS hb4.sp hle (by omega)
     · rw [x2, x3]; exact frame_readable hF hb4 (by omega)
@@ -225,7 +225,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
   obtain ⟨hres, hch, hsv5⟩ := hpost
   have hcond : st4.data.regs.X1.toNat ≤ st4.data.regs.X3.toNat ∧
       OffsetsFit (natsOf st4.data st4.data.regs.X0 st4.data.regs.X1.toNat) := by
-    rw [hsizes, x1, x3]; exact ⟨by decide, fit (κ m0) fun c hc ↦ hF.κ_le hc⟩
+    rw [hsizes, x1, x3]; exact ⟨by native_decide, fit (κ m0) fun c hc ↦ hF.κ_le hc⟩
   rw [ite_eq_left hcond] at hres
   obtain ⟨r0, r1, rw5⟩ := hres
   rw [hsizes, ow_snd] at r1
@@ -238,7 +238,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
         exact ⟨.inr a1, a2⟩
       · exact ⟨.inr (callee_stack (F := 4352) hS hb4.sp hle hp),
           callee_not_top hF.sp (by have := hS.2.1; omega) hb4.sp hp⟩)
-    hsv5 slots_top (by decide) hF.sp
+    hsv5 slots_top (by native_decide) hF.sp
   -- `b11`: `Some`
   refine regs_step (infix_of b11_in_code (by simp [b11]) hp) run_b11 (rk run_b11) hb5
     (pc_of hpc5 rfl) fun st6 hm6 hpc6 hb6 hd6 hr6 ↦ ?_
@@ -247,7 +247,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
   sym_simp at hpc6
   have e0 : (Env.ofMachine st5.data []).regs .X0 = 1#64 := congrArg UInt64.toBitVec r0
   rw [e0] at hpc6
-  have hpc6' := pc_of ((Arrays.pc_cond hpc6).2 (by decide))
+  have hpc6' := pc_of ((Arrays.pc_cond hpc6).2 (by native_decide))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b11Offset + b11.length = k + NativeRustcVmArm.Vm.PlacementsOf.b12Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b11_next])
   -- `b12`: the total's log-size kept, `offsets` zeroed
   refine regs_step (infix_of b12_in_code (by simp [b12]) hp) run_b12 (rk run_b12) hb6 hpc6'
@@ -277,7 +277,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
   simp only [PcOk] at hpc9
   sym_simp at hpc9
   rw [show (Env.ofMachine st8.data []).regs .X21 = _ from e22'] at hpc9
-  have hpc9' := pc_of ((Arrays.pc_cond hpc9).2 (by decide))
+  have hpc9' := pc_of ((Arrays.pc_cond hpc9).2 (by native_decide))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b13Offset + b13.length = k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b13_next])
   -- `b14`: to `.L10`
   refine regs_step (infix_of b14_in_code (by simp [b14]) hp) run_b14 (rk run_b14) hb9 hpc9'

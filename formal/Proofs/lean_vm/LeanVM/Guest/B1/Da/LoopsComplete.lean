@@ -80,7 +80,7 @@ theorem dv_loops_body : Fn.body (coreProgram.getD idx% «da_verify_loop0» defau
     Fn.body (coreProgram.getD idx% «da_pad_loop0» default) = padLPre ++
       tailAt fn_idx% «da_pad_loop0» 10 3 ∧
     Fn.body (coreProgram.getD idx% «da_verify_blob_loop0» default) = cellLBody := by
-  refine ⟨stmtsEqb_sound ?_, stmtsEqb_sound ?_, stmtsEqb_sound ?_⟩ <;> decide +kernel
+  refine ⟨stmtsEqb_sound ?_, stmtsEqb_sound ?_, stmtsEqb_sound ?_⟩ <;> native_decide
 
 theorem dv_loops_shape :
     (loopShapeF (coreProgram.getD idx% «da_verify_loop0» default) fn_idx% «da_verify_loop0» = true ∧
@@ -88,7 +88,7 @@ theorem dv_loops_shape :
     (loopShapeF (coreProgram.getD idx% «da_pad_loop0» default) fn_idx% «da_pad_loop0» = true ∧
       (coreProgram.getD idx% «da_pad_loop0» default).params.length = 4) ∧
     (coreProgram.getD idx% «da_verify_blob_loop0» default).params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")] := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Da
@@ -153,7 +153,7 @@ theorem padL_block {x N roots nb : E}
     roots * (nb * nb) * (x * x), word 8002054802297438051 4108169256045952147,
     word 12830724869163462953 1721925254677230945, word 2 0, x * word 2 0,
     x * word 2 0 + N, word 2 0, x * word 2 0], by rw [params_of_shape hs hl]; rfl, ?_⟩
-  rw [loopPre_of_body dv_loops_body.2.1 (by decide)]
+  rw [loopPre_of_body dv_loops_body.2.1 (by native_decide)]
   intro st hst
   simp only [padLPre, stepAtC, List.cons_append, List.nil_append, List.mem_cons,
     List.not_mem_nil, or_false] at hst

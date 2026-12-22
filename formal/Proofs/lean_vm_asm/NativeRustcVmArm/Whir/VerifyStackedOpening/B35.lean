@@ -36,7 +36,7 @@ theorem Parts.arg_same [Labels]
   unfold NoWrap at hnw
   rw [NativeRustcVm.addr_add_add, Nat.zero_add] at hq
   have hin : InRange m0.regs.SP.toBitVec 8 (m0.regs.SP.toBitVec + BitVec.ofNat 64 i) :=
-    NativeRustcVm.inRange_add hi (by decide)
+    NativeRustcVm.inRange_add hi (by native_decide)
   have hN := h.hN
   have hsp : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
   rcases hq with hq | hq | hq | hq
@@ -65,15 +65,15 @@ theorem b35_step (hp : Placed code k)
   -- `b35a`
   let envA := Env.ofMachine st [(base m0 560, 560), (m0.regs.SP.toBitVec, 8)]
   have hwfA : envA.WF :=
-    Env.wf_of ⟨⟨fun i hi ↦ hc.fr.kept _ (Ring.frame_mapped h.wt.1 (by rw [stack_eq]; decide) i hi),
+    Env.wf_of ⟨⟨fun i hi ↦ hc.fr.kept _ (Ring.frame_mapped h.wt.1 (by rw [stack_eq]; native_decide) i hi),
         base_noWrap (by omega)⟩, ⟨fun i hi ↦ hc.fr.kept _ (h.arg.1 i hi), h.arg.2⟩, trivial⟩
       (List.pairwise_pair.mpr (by
         show Apart (base m0 560) 560 m0.regs.SP.toBitVec 8
         have hsp : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
         unfold Apart; left; rw [h.base_toNat', hsp]; omega))
   have hmA : Match envA argS st :=
-    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned h.wt.1 (by rw [stack_eq]; decide) rfl, rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned h.wt.1 (by rw [stack_eq]; native_decide) rfl, rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hc.fr.sp]; simp [Sym.eval]) trivial trivial trivial
       ⟨by
         show base m0 560 + BitVec.ofInt 64 560 = m0.regs.SP.toBitVec + BitVec.ofInt 64 0
@@ -99,7 +99,7 @@ theorem b35_step (hp : Placed code k)
   have hpnw : NoWrap (pA m0) whirBytes := h.po.1.2.1
   let envB := Env.ofMachine stA.data [(base m0 560, 560), (pA m0, 760)]
   have hwfB : envB.WF :=
-    Env.wf_of ⟨⟨fun i hi ↦ hfA.kept _ (Ring.frame_mapped h.wt.1 (by rw [stack_eq]; decide) i hi),
+    Env.wf_of ⟨⟨fun i hi ↦ hfA.kept _ (Ring.frame_mapped h.wt.1 (by rw [stack_eq]; native_decide) i hi),
         base_noWrap (by omega)⟩,
       ⟨fun i hi ↦ hfA.kept _ (h.po.1.1 i (by rw [hwB]; omega)),
         NativeRustcVm.NoWrap.mono hpnw (by rw [hwB]; omega)⟩, trivial⟩
@@ -112,16 +112,16 @@ theorem b35_step (hp : Placed code k)
   have hb0 : envB.base 0 = base m0 560 := rfl
   have hb1 : envB.regions[1]? = some (pA m0, 760) := rfl
   have hmB : Match envB whir2S stA.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned h.wt.1 (by rw [stack_eq]; decide) rfl, rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned h.wt.1 (by rw [stack_eq]; native_decide) rfl, rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hfA.sp]; simp [Sym.eval])
       ⟨by show (stA.data.regs.getXReg .X6).toBitVec = _; rw [e6]; simp [Sym.eval], trivial⟩
       trivial trivial trivial
   refine exec_at hkb run_b35b hwfB hpcA hmB fun stB hmB' hpcB ↦ ?_
   have hfB : OFr m0 (outsF m0) stB.data :=
     Fr.ofBlockW (Fr.mono_outs hfA fun _ hq ↦ outs_outsF hq) hmB hmB' hwfB rfl rfl
-      (fun _ h ↦ absurd h (by simp)) rfl (by rw [stack_eq]; decide) h.hN slots_le
-      (writeOk_of hmB' (wr := [1]) (by decide) fun r hr b sz hbr i hi ↦ by
+      (fun _ h ↦ absurd h (by simp)) rfl (by rw [stack_eq]; native_decide) h.hN slots_le
+      (writeOk_of hmB' (wr := [1]) (by native_decide) fun r hr b sz hbr i hi ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         subst hr
         rw [hb1, Option.some.injEq, Prod.mk.injEq] at hbr
@@ -130,7 +130,7 @@ theorem b35_step (hp : Placed code k)
           have := hpnw; unfold NoWrap at this; omega)))
   have hsB : SameOutside stA.data.dmem stB.data.dmem (InRange (pA m0) whirBytes) :=
     NativeRustcVm.SameOutside.mono (hmB'.sameOutside hwfB) fun q hq ↦ by
-      have := written_r hwfB hb1 (by decide) hq
+      have := written_r hwfB hb1 (by native_decide) hq
       unfold InRange at this ⊢
       rw [hwB]
       omega
@@ -199,7 +199,7 @@ theorem b35_step (hp : Placed code k)
     exact NativeRustcVm.Apart.not_inRange (h.sc8_apart (NativeRustcVm.Apart.symm h.psc)) h.sc8_nw
       hpnw (NativeRustcVm.inRange_add hi (by unfold NoWrap at this; omega)) hq
   have hfwb : FW stB.data.dmem m0 (basisWords layout cs m0) :=
-    fw_block' hmB' hwfB rfl [104, 112, 120, 128, 136, 144, 152] rfl (by decide)
+    fw_block' hmB' hwfB rfl [104, 112, 120, 128, 136, 144, 152] rfl (by native_decide)
       (by show FW stA.data.dmem m0 _; rw [hdA]; exact hb.fwb)
   have hlv : LevelsAt stB.data.dmem (loc m0 160) ls :=
     levelsAt_keep hlvA hlen hsB fun j hj hq ↦ by
@@ -210,11 +210,11 @@ theorem b35_step (hp : Placed code k)
     (fw_ew_load (env := envB) (o := 80) rfl (by
       change NativeRustcVm.EWAt stA.data.dmem _ _
       rw [hdA]; exact hb.claim)).2.2
-  have w0 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 0) (by decide) (v := .reg .X8) (by decide)
-  have w8 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 8) (by decide) (v := .reg .X9) (by decide)
-  have w16 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 16) (by decide) (v := .load 0 96 8) (by decide)
-  have w24 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 24) (by decide) (v := .lit 0) (by decide)
-  have w752 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 752) (by decide) (v := .lit 0) (by decide)
+  have w0 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 0) (by native_decide) (v := .reg .X8) (by native_decide)
+  have w8 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 8) (by native_decide) (v := .reg .X9) (by native_decide)
+  have w16 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 16) (by native_decide) (v := .load 0 96 8) (by native_decide)
+  have w24 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 24) (by native_decide) (v := .lit 0) (by native_decide)
+  have w752 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hmB' hb1 (o := 752) (by native_decide) (v := .lit 0) (by native_decide)
   have hws : WhirStateAt stB.data.dmem (pA m0) ⟨claimOf s layout target cs value, #[], #[]⟩ := by
     refine ⟨NativeRustcVm.ewAt_iff.mpr ⟨?_, ?_, ?_⟩,
       ⟨by simp, w24, fun i hi ↦ absurd hi (by simp)⟩, by simp, w752, fun i hi ↦ absurd hi (by simp)⟩

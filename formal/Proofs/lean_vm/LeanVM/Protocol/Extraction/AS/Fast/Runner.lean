@@ -386,13 +386,13 @@ theorem candidateD_eq {d : Dict} (hm : Fresh d tagMem) (hc : Fresh d tagCode)
     · have hm' : ∀ a, gLogD (powTableD tagCode (powTableD tagMem d (2 ^ layout.logMemory) 0 1)
           (2 ^ prog.logSize) 0 1) tagMem layout.logMemory a = addressIndex? layout.logMemory a :=
         fun a ↦ by
-          rw [← gLogD_powTableD (by decide) hκ hm a]
-          exact gLogD_congr (keeps_powTableD (t := tagCode) (by decide) _ _ _ _ tagMem (by decide)
+          rw [← gLogD_powTableD (by native_decide) hκ hm a]
+          exact gLogD_congr (keeps_powTableD (t := tagCode) (by native_decide) _ _ _ _ tagMem (by native_decide)
             (by simp)) _ _
       have hc' : ∀ a, gLogD (powTableD tagCode (powTableD tagMem d (2 ^ layout.logMemory) 0 1)
           (2 ^ prog.logSize) 0 1) tagCode prog.logSize a = addressIndex? prog.logSize a :=
-        gLogD_powTableD (by decide) (logSize_lt prog)
-          ((keeps_powTableD (by decide) _ _ _ _).fresh (by decide) (by simp) hc)
+        gLogD_powTableD (by native_decide) (logSize_lt prog)
+          ((keeps_powTableD (by native_decide) _ _ _ _).fresh (by native_decide) (by simp) hc)
       rw [haltLoopD_eq hκ hm' hc']
       cases haltLoopVec _ _ _ _ _ _ _ _ <;> rfl
     · rfl

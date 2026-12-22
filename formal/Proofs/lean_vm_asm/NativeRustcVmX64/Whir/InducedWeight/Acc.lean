@@ -15,7 +15,7 @@ public section
 
 abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
-private theorem mul_le : F + ewMulStack ≤ N := by decide
+private theorem mul_le : F + ewMulStack ≤ N := by native_decide
 
 private theorem sameEnd {n i : Nat} (hmax : 8 * n ≤ 2 ^ 64) (hlo : 0 < i) (hhi : i ≤ n) :
     BitVec.ofNat 64 (8 * i) = BitVec.ofNat 64 (8 * n) ↔ i = n := by
@@ -53,7 +53,7 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc, b6_next]) hpc hf.mid_match
     fun s1 hm hp1 ↦ ?_
   rw [Nat.add_assoc, b6_next] at hp1
-  have hfoot : CallFoot (midS F) (after b6 (midS F)) := by unfold CallFoot; decide +kernel
+  have hfoot : CallFoot (midS F) (after b6 (midS F)) := by unfold CallFoot; native_decide
   have hfoot1 := after_eq run_b6 ▸ hfoot
   have hsp := rsp_call hm hfoot1.2.1
   have hk := fun p h ↦ hm.kept hwf p (hf.kept p h)
@@ -93,26 +93,26 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
       (by rw [show loc m 56 = loc m 40 + 16#64 from (addr_add _ 40 16).symm]; exact hb2)
   have hpre : EWMulPre s1.data := by
     refine ⟨stackOk_callee hS hk hsp mul_le, ?_, ?_, ?_⟩
-    · rw [h0]; exact ewArg (localIn hS hk hsp (by decide) (by decide) (by decide) mul_le)
-    · rw [h1]; exact ewArg (localIn hS hk hsp (by decide) (by decide) (by decide) mul_le)
+    · rw [h0]; exact ewArg (localIn hS hk hsp (by native_decide) (by native_decide) (by native_decide) mul_le)
+    · rw [h1]; exact ewArg (localIn hS hk hsp (by native_decide) (by native_decide) (by native_decide) mul_le)
     · rw [h2]; exact ewArg (whirIn_callee hLam hS hk hsp mul_le)
   have hLam0 : EWAt m.dmem (reg m .r8) (quantum m) := NativeRustcVm.ewAt_of_mapped hLam.1.1
   have hLam1 : EWAt s1.data.dmem (reg m .r8) (quantum m) := fun i hi ↦ by
     have hj : i < 24 := by simpa only [NativeRustcVm.length_ewBytes] using hi
     have he := NativeRustcVmX64.Whir.Leaf.get?_of_frame hm hwf rfl
-      (fun w h ↦ ⟨(hfoot1.2.2 w h).1, le_trans (hfoot1.2.2 w h).2 (by decide)⟩)
+      (fun w h ↦ ⟨(hfoot1.2.2 w h).1, le_trans (hfoot1.2.2 w h).2 (by native_decide)⟩)
       hS frame_le hLam.2 hLam.1.2 i hj
     change _ = st.data.dmem.get? _ at he
     exact he.trans ((hf.get?_arg hS hLam (by simp) i hj).trans (hLam0 i hi))
-  refine callLocal hmul hf hS mul_le (o := 152) (n := 24) (by decide) hwf hf.mid_match hm hp1 hfoot1 hpre
+  refine callLocal hmul hf hS mul_le (o := 152) (n := 24) (by native_decide) hwf hf.mid_match hm hp1 hfoot1 hpre
     (fun _ ⟨_, hs, hv⟩ ↦ ⟨hv, h0 ▸ hs⟩) fun s2 hp2 hfr2 ⟨hv, hs, hsv⟩ ↦ ?_
   rw [h0] at hs
-  rw [h0, h1, h2, ewOf_of_ewAt (kEW (keep 16 24 (by decide) (by decide)) h.weight), ewOf_of_ewAt hLam1] at hv
+  rw [h0, h1, h2, ewOf_of_ewAt (kEW (keep 16 24 (by native_decide) (by native_decide)) h.weight), ewOf_of_ewAt hLam1] at hv
   have hv : EWAt s2.data.dmem (loc m 152) (acc m (j + 1)).2 := by rw [hstep]; exact hv
   have kc (o n : Nat) (hle : o + n ≤ F + 8) (ha : 152 + 24 ≤ o ∨ o + n ≤ 152) :=
-    keepCall hS hsp mul_le (o := o) (l := n) (by decide) (by decide) hle ha hs
-  have fixed2 := h.fixed.keep hfr2 ((keep 64 48 (by decide) (by decide)).trans (kc 64 48 (by decide) (by decide)))
-    ((keep 728 504 (by decide) (by decide)).trans (kc 728 504 (by decide) (by decide)))
+    keepCall hS hsp mul_le (o := o) (l := n) (by native_decide) (by native_decide) hle ha hs
+  have fixed2 := h.fixed.keep hfr2 ((keep 64 48 (by native_decide) (by native_decide)).trans (kc 64 48 (by native_decide) (by native_decide)))
+    ((keep 728 504 (by native_decide) (by native_decide)).trans (kc 728 504 (by native_decide) (by native_decide)))
   have rptr : reg s2.data .r15 = off (reg m .rdx) (8 * (j + 1)) := (hsv.1 .r15 rfl).trans hr15
   have r13 := (hsv.1 .r13 rfl).trans hf0
   have r12 := (hsv.1 .r12 rfl).trans hf1
@@ -126,12 +126,12 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
   have keep3 (o n : Nat) (h40 : 40 ≤ o) (he : o + n ≤ F + 8) :=
     keepBlock hm3 hwf2 (o := o) (n := n) (rfl : e2.regions[0]? = some (fb m, F + 8)) he
       (by intro w hw; have hh : w.r = 0 ∧ w.off + w.n ≤ 40 := by
-            have ok : ∀ w ∈ (after b7 (midS F)).mem, w.r = 0 ∧ w.off + w.n ≤ 40 := by decide +kernel
+            have ok : ∀ w ∈ (after b7 (midS F)).mem, w.r = 0 ∧ w.off + w.n ≤ 40 := by native_decide
             exact (after_eq run_b7 ▸ ok) w hw
           exact ⟨hh.1, .inl (hh.2.trans h40)⟩)
   have hf3 : Fr m s3.data := stepWrite hS hfr2 hfr2.mid_match hm3 hwf2 rfl rfl
-    (by decide +kernel) (by decide +kernel)
-  have fixed3 := fixed2.keep hf3 (keep3 64 48 (by decide) (by decide)) (keep3 728 504 (by decide) (by decide))
+    (by native_decide) (by native_decide)
+  have fixed3 := fixed2.keep hf3 (keep3 64 48 (by native_decide) (by native_decide)) (keep3 728 504 (by native_decide) (by native_decide))
   have cmp : (SBool.cmp .eq .W64 (.reg .r15) (.load 0 88 8)).eval e2 = decide (j + 1 = (qs m).size) := by
     simp only [SBool.eval, CmpOp.apply, low_W64, eval_reg, eval_load, load2 fixed2.endPtr]
     change (reg s2.data .r15 == off (reg m .rdx) (8 * (qs m).size)) = _
@@ -153,9 +153,9 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
       simpa only [hj, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b7_next] using hp3
     obtain ⟨hv0, hv1, hv2⟩ := NativeRustcVm.ewAt_iff.mp hv
     have hpow : EWAt s3.data.dmem (loc m 16) (acc m (j + 1)).2 := by
-      have hw := ewAt_of_writes hm3 (r := 0) (o := 16) (b := fb m) (sz := F + 8) rfl (by decide)
+      have hw := ewAt_of_writes hm3 (r := 0) (o := 16) (b := fb m) (sz := F + 8) rfl (by native_decide)
         (u := .load 0 152 8) (v := .load 0 160 8) (w := .load 0 168 8)
-        (by decide +kernel) (by decide +kernel) (by decide +kernel)
+        (by native_decide) (by native_decide) (by native_decide)
       rw [eval_load, eval_load, eval_load, load2 hv0,
         load2 (show WordAt s2.data.dmem (loc m 160) _ from by rw [show loc m 160 = loc m 152 + 8#64 from (addr_add _ 152 8).symm]; exact hv1),
         load2 (show WordAt s2.data.dmem (loc m 168) _ from by rw [show loc m 168 = loc m 152 + 16#64 from (addr_add _ 152 16).symm]; exact hv2)] at hw

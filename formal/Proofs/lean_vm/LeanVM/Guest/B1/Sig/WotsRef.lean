@@ -71,7 +71,7 @@ def thIns (c0 t a : Tm X) (tail x0 x1 : List (Tm X)) : List (Tm X) :=
   [c0, t, a, kn 0] ++ tail ++ [kClose] ++ zeroRun ++ x0 ++ x1
 
 /-- The placed write at byte `p`, even: the flags' `c = p / 2`. -/
-def placeAt (p : ℕ) : Fin 8 := ⟨p / 2 % 8, Nat.mod_lt _ (by decide)⟩
+def placeAt (p : ℕ) : Fin 8 := ⟨p / 2 % 8, Nat.mod_lt _ (by native_decide)⟩
 
 /-- `adrs_words(w2, w3)`: the address words `w2` and `w3` where cell 2 holds them, one constant: `w2`'s
 last byte at bit `40`, `BE32(w3)` at bits `48` to `80`. -/

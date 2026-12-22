@@ -96,24 +96,24 @@ private def afterCall (p : Pass) (i : Fin 3) : Nat :=
   if h : i.val + 1 < 3 then p.callOff ⟨i.val + 1, h⟩ else p.store
 
 private theorem call_next (p : Pass) (i : Fin 3) : p.callOff i + (p.callBlock i).length = afterCall p i := by
-  cases p <;> rcases fin3_cases i with rfl | rfl | rfl <;> decide
+  cases p <;> rcases fin3_cases i with rfl | rfl | rfl <;> native_decide
 
-private theorem write_next (p : Pass) : p.store + p.storeBlock.length = p.exit := by cases p <;> decide
+private theorem write_next (p : Pass) : p.store + p.storeBlock.length = p.exit := by cases p <;> native_decide
 
 private theorem call_nonempty (p : Pass) (i : Fin 3) : p.callBlock i ≠ [] := by
-  revert i; cases p <;> decide
+  revert i; cases p <;> native_decide
 
 private theorem call_no_write (p : Pass) (i : Fin 3) : (rd p i).mem = [] := by
-  revert i; cases p <;> decide +kernel
+  revert i; cases p <;> native_decide
 
 private theorem call_keep_sp (p : Pass) (i : Fin 3) : keepsAll (bstate p) (rd p i) [] = true := by
-  revert i; cases p <;> decide +kernel
+  revert i; cases p <;> native_decide
 
 private theorem write_words (p : Pass) : ∀ i < 8,
     findWrite 1 (0 + i) (wr p).mem = some (.bin .eor .W64 (.reg p.res0) (.reg p.old0), i) ∧
     findWrite 1 (8 + i) (wr p).mem = some (.bin .eor .W64 (.reg p.res1) (.reg p.old1), i) ∧
     findWrite 1 (16 + i) (wr p).mem = some (.bin .eor .W64 (.reg .X0) (.reg p.old2), i) := by
-  cases p <;> decide +kernel
+  cases p <;> native_decide
 
 private theorem prepare₀ (p : Pass) :
     (rd p 0).reg .X0 = some (.bin .lslv .W64 p.bit (.reg p.shift)) ∧
@@ -122,15 +122,15 @@ private theorem prepare₀ (p : Pass) :
     (rd p 0).reg p.old0 = some (.load 1 0 8) ∧ (rd p 0).reg p.old1 = some (.load 1 8 8) ∧
     (rd p 0).reg p.old2 = some (.load 1 16 8) ∧
     (rd p 0).reg p.shift = some (.bin .add .W64 (.reg p.shift) (.lit 1)) := by
-  cases p <;> decide +kernel
+  cases p <;> native_decide
 
 private theorem prepare₁ (p : Pass) :
     (rd p 1).reg .X0 = some (.reg p.mask) ∧ (rd p 1).reg .X1 = some (.reg .X29) ∧
-    (rd p 1).reg p.res0 = some (.reg .X0) := by cases p <;> decide +kernel
+    (rd p 1).reg p.res0 = some (.reg .X0) := by cases p <;> native_decide
 
 private theorem prepare₂ (p : Pass) :
     (rd p 2).reg .X0 = some (.reg p.mask) ∧ (rd p 2).reg .X1 = some (.reg .X26) ∧
-    (rd p 2).reg p.res1 = some (.reg .X0) := by cases p <;> decide +kernel
+    (rd p 2).reg p.res1 = some (.reg .X0) := by cases p <;> native_decide
 
 private def Pass.keeps (p : Pass) (i : Fin 3) : List XReg :=
   [p.ptr, .X26, .X29] ++ p.extra ++
@@ -139,7 +139,7 @@ private def Pass.keeps (p : Pass) (i : Fin 3) : List XReg :=
 
 private theorem call_keeps (p : Pass) (i : Fin 3) :
     (p.keeps i).all (fun r ↦ ((bstate p).reg r).isSome && (rd p i).reg r == (bstate p).reg r && calleeSaved r) = true := by
-  revert i; cases p <;> decide +kernel
+  revert i; cases p <;> native_decide
 
 private theorem shl_one {n : Nat} (hn : n < 64) :
     UInt64.ofBitVec (BinOp.apply .lslv .W64 (1#64) (BitVec.ofNat 64 n)) =
@@ -235,8 +235,8 @@ private theorem kstart (p : Pass) (i : Fin 3) (hp : Placed code k)
   refine exec_at ((call_in p i).trans hp.1 (call_nonempty p i)) (call_run p i) hwf hpc hm fun u hu hpu ↦ ?_
   have hbu := hb.of_block hm hu hwf rfl all_slots (call_keep_sp p i)
   have hdm : u.data.dmem = st.data.dmem := hu.dmem_eq hwf (call_no_write p i)
-  refine call_then hpu hkmul (hbu.stackOk h.1 (by decide) (by decide)) fun v hpv hv ↦ ?_
-  have hbv := hbu.call h.1 (n := kmulStack) (by decide) (fun p hh ↦ (slots_le p hh).2)
+  refine call_then hpu hkmul (hbu.stackOk h.1 (by native_decide) (by native_decide)) fun v hpv hv ↦ ?_
+  have hbv := hbu.call h.1 (n := kmulStack) (by native_decide) (fun p hh ↦ (slots_le p hh).2)
     (wsOff_of_areas (pre_areas h) h.1) hv.2.1 (fun _ hh ↦ Or.inl hh) hv.2.2
   have hf : stackBelow u.data kmulStack = mulBase m + BitVec.ofNat 64 (ewMulStack - kmulStack) := by
     unfold stackBelow mulBase
@@ -251,7 +251,7 @@ private theorem kstart (p : Pass) (i : Fin 3) (hp : Placed code k)
   · rw [← hdm]; exact hv.2.2.2.2
   · rw [← hdm]
     exact NativeRustcVm.SameOutside.mono hv.2.1 (fun q hh ↦
-      inRange_mono (hf ▸ hh) (by decide))
+      inRange_mono (hf ▸ hh) (by native_decide))
   · intro r hr
     have h := List.all_eq_true.mp (call_keeps p i) r hr
     simp only [Bool.and_eq_true, beq_iff_eq] at h
@@ -302,7 +302,7 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     rw [← e, ea]
     exact Apart.sub (o := keccakOpenStack - 448) (n := 448)
       (o' := 1536 + 24 * (win.fromBit + j)) (n' := 24) h (noWrap_stackBelow hpre.1) hfull
-      (by decide) (show 1536 + 24 * (win.fromBit + j) + 24 ≤ 3072 by omega) (by decide) (by decide)
+      (by native_decide) (show 1536 + 24 * (win.fromBit + j) + 24 ≤ 3072 by omega) (by native_decide) (by native_decide)
   have hmatch : ∀ {d : MachineData}, Body m d → (d.regs.getXReg p.ptr).toBitVec = a' →
       (benv m d a').WF ∧ Match (benv m d a') (bstate p) d := by
     intro d hb hx
@@ -310,7 +310,7 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
       (List.Pairwise.cons (by simp only [List.mem_singleton, forall_eq]; exact hap)
         (List.pairwise_singleton _ _)), ?_⟩
     exact match_ofMachine
-      ⟨rfl, fun _ ↦ frame_aligned hpre.1 (F := 448) (by decide) rfl, rfl, nofun, trivial⟩
+      ⟨rfl, fun _ ↦ frame_aligned hpre.1 (F := 448) (by native_decide) rfl, rfl, nofun, trivial⟩
       (by rw [hb.sp]; simp [Sym.eval]) ⟨by
         change (d.regs.getXReg p.ptr).toBitVec = a' + 0#64
         rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
@@ -400,12 +400,12 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     fun q hq ↦ (mx q hq).trans ((mw q hq).trans (mv q hq))
   have bitX : SameOutside st.data.dmem x.data.dmem (BitWrites m) :=
     NativeRustcVm.SameOutside.mono sameX (fun _ hh ↦ .inl hh)
-  have xStop := word_keep_bits hpre (o := 144) (by decide) h.stop bitX
+  have xStop := word_keep_bits hpre (o := 144) (by native_decide) h.stop bitX
   obtain ⟨wfx, mmx⟩ := hmatch bx xptr
-  refine exec_at ((write_in p).trans hp.1 (by cases p <;> decide)) (write_run p) wfx
+  refine exec_at ((write_in p).trans hp.1 (by cases p <;> native_decide)) (write_run p) wfx
     (by cases p <;> exact px) mmx fun y my py ↦ .done _ ?_
   have hwrites : ∀ q, Written (benv m x.data a') (wr p) q → InRange a' 24 q :=
-    fun _ ↦ Written.inRange_le (r := 1) rfl hk.2 (show 24 ≤ 24 by decide) (by cases p <;> decide)
+    fun _ ↦ Written.inRange_le (r := 1) rfl hk.2 (show 24 ≤ 24 by native_decide) (by cases p <;> native_decide)
   have hy : SameOutside x.data.dmem y.data.dmem (InRange a' 24) :=
     fun q hq ↦ my.sameOutside wfx q (fun hh ↦ hq (hwrites q hh))
   have hwithin : ∀ q, InRange a' 24 q → InRange (comRowA m) 1536 q :=
@@ -413,10 +413,10 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
   have hwins : ∀ q, InRange a' 24 q → NativeRustcVm.InAny (wsOf m) q := by
     intro q hq
     have hr : InRange (off (inRowA m) 1536) 1536 q := by rw [comRow_split]; exact hwithin q hq
-    exact ⟨_, mem_rows, inRange_mono hr (show 1536 + 1536 ≤ 3072 by decide)⟩
+    exact ⟨_, mem_rows, inRange_mono hr (show 1536 + 1536 ≤ 3072 by native_decide)⟩
   have by' := bx.write hpre.1 frame_le (fun p hh ↦ (slots_le p hh).2) (wsOff_of_areas (pre_areas hpre) hpre.1)
-    mmx my wfx rfl all_slots (by cases p <;> decide) fun q hq ↦ hwins q (hwrites q hq)
-  have hnew := KeccakGkr.Match.ewAt_write my (r := 1) (o := 0) rfl (by decide)
+    mmx my wfx rfl all_slots (by cases p <;> native_decide) fun q hq ↦ hwins q (hwrites q hq)
+  have hnew := KeccakGkr.Match.ewAt_write my (r := 1) (o := 0) rfl (by native_decide)
     (fun i hi ↦ (write_words p i hi).1) (fun i hi ↦ (write_words p i hi).2.1)
     (fun i hi ↦ (write_words p i hi).2.2)
   rw [addr_add_zero] at hnew
@@ -449,7 +449,7 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
   have keep {r : XReg} (hr : r ∈ [.X26, .X29] ++ p.extra) :
       (y.data.regs.getXReg r).toBitVec = (st.data.regs.getXReg r).toBitVec := by
     have e : ∀ r ∈ [.X26, .X29] ++ p.extra, (wr p).reg r = some (.reg r) := by
-      cases p <;> decide +kernel
+      cases p <;> native_decide
     rw [my.regs r _ (e r hr)]
     have hs : ∀ i : Fin 3, r ∈ p.keeps i := by
       intro i
@@ -458,17 +458,17 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     exact congrArg UInt64.toBitVec ((sx r (hs 2)).trans ((sw r (hs 1)).trans (sv r (hs 0))))
   have yone : y.data.regs.X24.toBitVec = 1#64 := by
     cases p
-    · exact (my.regs .X24 (.reg .X24) (by decide)).trans (rx .X24 rfl (.lit 1) (by decide))
-    · exact my.regs .X24 (.lit 1) (by decide)
-  refine ⟨?_, ⟨by', (my.regs _ (.ptr 1 24) (by cases p <;> decide)).trans hnext,
-    word_keep_bits hpre (by decide) xStop bitY,
-    (my.regs _ (.reg p.shift) (by cases p <;> decide)).trans xShift,
+    · exact (my.regs .X24 (.reg .X24) (by native_decide)).trans (rx .X24 rfl (.lit 1) (by native_decide))
+    · exact my.regs .X24 (.lit 1) (by native_decide)
+  refine ⟨?_, ⟨by', (my.regs _ (.ptr 1 24) (by cases p <;> native_decide)).trans hnext,
+    word_keep_bits hpre (by native_decide) xStop bitY,
+    (my.regs _ (.reg p.shift) (by cases p <;> native_decide)).trans xShift,
     fun _ ↦ yone,
     fun e ↦ by
       subst e
       exact UInt64.toBitVec_inj.mp ((keep (r := .X28) (by simp [Pass.extra])).trans
         (congrArg UInt64.toBitVec (h.c0r rfl))),
-    fun e ↦ word_keep_bits hpre (by decide) (h.c0m e) (fun q hq ↦ (bitY q hq).trans (bitX q hq)),
+    fun e ↦ word_keep_bits hpre (by native_decide) (h.c0m e) (fun q hq ↦ (bitY q hq).trans (bitX q hq)),
     UInt64.toBitVec_inj.mp ((keep (r := .X29) (by simp)).trans (congrArg UInt64.toBitVec h.c1)),
     UInt64.toBitVec_inj.mp ((keep (r := .X26) (by simp)).trans (congrArg UInt64.toBitVec h.c2)),
     fun e ↦ by subst e; exact (keep (r := .X22) (by simp [Pass.extra])).trans (h.x22 rfl),

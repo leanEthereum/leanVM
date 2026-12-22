@@ -38,7 +38,7 @@ theorem rv_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
   have hm : Match (Env.ofMachine st [(rowOf m0 + BitVec.ofNat 64 (8 * o), 32),
       (outOf m0 + BitVec.ofNat 64 (24 * (4 * j)), 96)]) revS st :=
     match_ofMachine
-      ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+      ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
       ⟨by
         show st.regs.X13.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * o) + BitVec.ofNat 64 16
         rw [hL.x13, addr_add, show 8 * o + 16 = 8 * lenOf m0 - 16 - 32 * j by omega],
@@ -50,14 +50,14 @@ theorem rv_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
   have hk := after_eq run_b8 ▸ b8_keeps
   have hfr := hb.fr.of_lanes hpre hm hm' hwf rfl hk.1 (c := 4 * j) rfl le_rfl hk.2 (by omega)
   have hsame := same_region hm' hwf (r := 1) rfl hk.2
-  have w0 := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by decide) (v0 := .load 0 24 8)
-    (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
-  have w1 := Match.ewAt_write hm' (r := 1) (o := 24) rfl (by decide) (v0 := .load 0 16 8)
-    (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
-  have w2 := Match.ewAt_write hm' (r := 1) (o := 48) rfl (by decide) (v0 := .load 0 8 8)
-    (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
-  have w3 := Match.ewAt_write hm' (r := 1) (o := 72) rfl (by decide) (v0 := .load 0 0 8)
-    (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
+  have w0 := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by native_decide) (v0 := .load 0 24 8)
+    (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
+  have w1 := Match.ewAt_write hm' (r := 1) (o := 24) rfl (by native_decide) (v0 := .load 0 16 8)
+    (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
+  have w2 := Match.ewAt_write hm' (r := 1) (o := 48) rfl (by native_decide) (v0 := .load 0 8 8)
+    (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
+  have w3 := Match.ewAt_write hm' (r := 1) (o := 72) rfl (by native_decide) (v0 := .load 0 0 8)
+    (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
   rw [load_eval hpre hb.fr (t := 3) rfl (by omega), addr_add, revL_of (c := 4 * j + 0) (by omega),
     show 24 * (4 * j) + 0 = 24 * (4 * j + 0) by omega] at w0
   rw [load_eval hpre hb.fr (t := 2) rfl (by omega), addr_add, revL_of (c := 4 * j + 1) (by omega),
@@ -86,7 +86,7 @@ theorem rv_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
         (outOf m0 + BitVec.ofNat 64 (24 * (4 * j)), 96)])) = decide (j + 1 ≠ qOf m0) := by
     sym_simp
     rw [Env.ofMachine_regs, bv_beq_toNat, toNat_sub_ofNat (by rw [h14]; unfold qOf; omega), h14,
-      toNat_ofNat_lt (by decide)]
+      toNat_ofNat_lt (by native_decide)]
     by_cases h : j + 1 = qOf m0
     · simp [h]; omega
     · simp [h]; unfold qOf at h ⊢; omega
@@ -144,7 +144,7 @@ theorem rv1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) 
     (outOf m0 + BitVec.ofNat 64 (24 * i), 24)]
   have hwf : env.WF := wf_two hpre hb.fr (by omega) (by omega) (by omega) (by omega)
   have hm : Match env rev1S st := match_ofMachine
-    ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+    ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
     ⟨by show _ = rowOf m0 + BitVec.ofNat 64 (8 * o) + BitVec.ofNat 64 0; rw [NativeRustcVm.addr_add_zero]; exact hL.x9,
       by show _ = outOf m0 + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 0; rw [NativeRustcVm.addr_add_zero]; exact hL.x8,
       trivial⟩
@@ -153,8 +153,8 @@ theorem rv1_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) 
   have hk := after_eq run_b11 ▸ b11_keeps
   have hfr := hb.fr.of_lanes hpre hm hm' hwf rfl hk.1 (c := i) rfl le_rfl hk.2 (by omega)
   have hsame := same_region hm' hwf (r := 1) rfl hk.2
-  have w := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by decide) (v0 := .load 0 0 8)
-    (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
+  have w := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by native_decide) (v0 := .load 0 0 8)
+    (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
   rw [load_eval hpre hb.fr (t := 0) rfl (by omega), NativeRustcVm.addr_add_zero,
     revL_of (c := i + 0) (by omega), show 24 * i = 24 * (i + 0) by omega] at w
   have hl : Lanes m0 (revL m0) (i + 1) s.data :=

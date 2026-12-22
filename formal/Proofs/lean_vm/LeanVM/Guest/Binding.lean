@@ -98,7 +98,7 @@ theorem deferredBytes_inj {l l' : List E} (h : deferredBytes l = deferredBytes l
     omega
   simp only [deferredBytes] at h
   obtain ⟨hb, -⟩ := List.append_inj h (by rw [length_flatMap_eBytes, length_flatMap_eBytes, hn])
-  exact flatMap_inj (n := 24) (by decide) length_eBytes (fun _ _ ↦ eBytes_inj) hb
+  exact flatMap_inj (n := 24) (by native_decide) length_eBytes (fun _ _ ↦ eBytes_inj) hb
 
 /-- **A list of claims' bytes determine it**, for claims whose bytes have one positive length and
 determine the claim. -/
@@ -109,12 +109,12 @@ theorem claimListPreimage_inj {Claim : Type} {f : Claim → List UInt8} {n : ℕ
 
 theorem xmssPreimage_inj {l l' : List LeanXmssClaim}
     (h : claimListPreimage LeanXmssClaim.bytes l = claimListPreimage LeanXmssClaim.bytes l') : l = l' :=
-  claimListPreimage_inj (by decide) LeanXmssClaim.length_bytes LeanXmssClaim.bytes_injective h
+  claimListPreimage_inj (by native_decide) LeanXmssClaim.length_bytes LeanXmssClaim.bytes_injective h
 
 theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
     (h : claimListPreimage LeanSphincsClaim.bytes l = claimListPreimage LeanSphincsClaim.bytes l') :
     l = l' :=
-  claimListPreimage_inj (by decide) LeanSphincsClaim.length_bytes LeanSphincsClaim.bytes_injective h
+  claimListPreimage_inj (by native_decide) LeanSphincsClaim.length_bytes LeanSphincsClaim.bytes_injective h
 
 /-- Two deferred claims with the same words are equal. -/
 theorem toWords_inj {c c' : BytecodeClaim} (h : c.toWords = c'.toWords) : c = c' := by

@@ -61,7 +61,7 @@ def ffKey (x : ℕ × FnId) : List ℕ := [x.1]
 /-- Every entry of `ffTable` is the specialization of its numbers. -/
 theorem ff_names : ∀ e ∈ ffTable, ffKey e.2 ∈ finalFoldsS.map (·.1) ∧
     e.1 = specId finalFoldsS (ffKey e.2) := by
-  decide +kernel
+  native_decide
 
 theorem ff_mem (mu : ℕ) (loop : FnId) :
     (finalFoldsName mu, mu, loop) ∈ ffTable ↔ (mu, loop) ∈ ffTable.map (·.2) :=

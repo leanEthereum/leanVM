@@ -38,7 +38,7 @@ end
 
 public section
 
-theorem slots_ge : ∀ p ∈ slots, 272 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 272 ≤ p.1 := by native_decide
 
 /-- Every body block's own stores are below the saved-register slots. Calls are
 accounted for separately through their contracts. -/
@@ -50,12 +50,12 @@ theorem body_writes_ok :
       after b17 sF, after b18 sW, after b19 sF, after b20 sF, after b21 sL, after b22 sA,
       after b23 sP, after b24 sB, after b25 sF, after b26 sB, after b27 sT, after b28 sF,
       after b29 sQ, after b30 sF, after b31 sF, after b32 sF, after b33 sF, after b34 sF,
-      after b35 sF].all wrOk) = true := by decide +kernel
+      after b35 sF].all wrOk) = true := by native_decide
 
 /-- The success payload and the common success/rejection tag use only the 32-byte output. -/
 theorem return_writes_ok :
     ([after b36a sA, after b36b s36b, after b36c s36c, after b37 sF, after b38 sE].all fun s ↦
-      s.mem.all fun w ↦ w.r == 1 && decide (w.off + w.n ≤ 32)) = true := by decide +kernel
+      s.mem.all fun w ↦ w.r == 1 && decide (w.off + w.n ≤ 32)) = true := by native_decide
 
 /-- A description's other table. -/
 theorem Holds.congrV [Labels] {rs : List (BitVec 64 × Nat)} {V V' : Nat → UInt64}
@@ -188,7 +188,7 @@ theorem St.run (hS : StackOk m0 N) {A : Nat} {rs : List (BitVec 64 × Nat)} {sz 
       St m0 V (D' ++ E) st.data → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ :=
   exec_then hk hrun hwf hm fun st hm' hpc ↦ cont st hm' hpc
-    ⟨Fr.blockA hfr hS.2.1 (by decide) hm' hwf hsp (fun w hw' ↦ by
+    ⟨Fr.blockA hfr hS.2.1 (by native_decide) hm' hwf hsp (fun w hw' ↦ by
         have := List.all_eq_true.mp hw w hw'
         simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
         exact ⟨this.1, by have hF : F = 368 := rfl; omega,
@@ -202,9 +202,9 @@ theorem outs_frame [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRu
     ∀ q, outs m0 q → ¬InRange (base m0 F) F q := by
   intro q hq hq'
   have hdisj (a : BitVec 64) (n : Nat) (hok : InOk m0 a n N) (hin : InRange a n q) : False := by
-    have hA := apart_frame h.stack.2.1 (show F ≤ N by decide) hok.2
+    have hA := apart_frame h.stack.2.1 (show F ≤ N by native_decide) hok.2
     rw [Sym.inRange_iff hok.1.2] at hin
-    rw [Sym.inRange_iff (Bus.frame_mapped h.stack (show F ≤ N by decide)).2] at hq'
+    rw [Sym.inRange_iff (Bus.frame_mapped h.stack (show F ≤ N by native_decide)).2] at hq'
     unfold Apart at hA
     omega
   rcases hq with hq | hq

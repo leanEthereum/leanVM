@@ -41,13 +41,13 @@ end Run
 
 /-- `b39`'s writes. -/
 theorem b39_mem : ∀ w ∈ (Hasher.Finalize.after b39 noneS).mem, w.r = 2 ∧ w.off + w.n ≤ 61 := by
-  decide +kernel
+  native_decide
 
 theorem b39_cov : covers (Hasher.Finalize.after b39 noneS).mem 2 0 1 (.lit 0) = true := by
-  decide +kernel
+  native_decide
 
 theorem b39_rsp : (Hasher.Finalize.after b39 noneS).reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  native_decide
 
 namespace Run
 
@@ -89,8 +89,8 @@ theorem none_exit (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     · trivial
     · refine ⟨Run.alias8 r, ?_, ?_, trivial⟩
       · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-        rw [show BitVec.ofInt 64 (-16) = -16#64 by decide,
-          show BitVec.ofInt 64 0 = 0#64 by decide]
+        rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide,
+          show BitVec.ofInt 64 0 = 0#64 by native_decide]
         bv_omega
       · have := load_word (env := r.noneEnv m (fun _ ↦ 0) 0) (r := r) (o := 184)
           (w := UInt64.ofBitVec r.outPtr) (n := frameRegion) rfl (by exact h216)
@@ -124,7 +124,7 @@ theorem none_exit (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
       exact (hm1.sameOutside hwf p fun h ↦ hp (Or.inl (hwr p h))).trans
         (hF.2.2.1 p fun h ↦ hp (Or.inr h))
   have hb := bytesAt_write_val hm1 (r := 2) (o := 0) (n := 1) (b := r.outPtr) (sz := 61) rfl
-    (by decide) hcov
+    (by native_decide) hcov
   have hb' : BytesAt st.data.dmem r.outPtr [0] := by
     simpa [byteOf, Sym.eval] using hb
   exact pc_at (by rw [hpc, b39_next]; rfl) (epilogueO r hp hpre st.data hFO hb')

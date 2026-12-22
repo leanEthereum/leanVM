@@ -89,14 +89,14 @@ private theorem stackRange_value : stackRange = (0x70000000 - 19344, 19344) := b
 
 private theorem ranges_order : (tableRanges ++ callerRanges ++ [stackRange]).Pairwise before := by
   rw [callerRanges_values, stackRange_value]
-  decide +kernel
+  native_decide
 
 private theorem ranges_fit : ∀ r ∈ tableRanges ++ callerRanges ++ [stackRange],
     r.1.toNat + r.2 ≤ 2 ^ 64 := by
   have h : (tableRanges ++ callerRanges ++ [stackRange]).all
       (fun r => decide (r.1.toNat + r.2 ≤ 2 ^ 64)) = true := by
     rw [callerRanges_values, stackRange_value]
-    decide +kernel
+    native_decide
   exact fun r hr => of_decide_eq_true (List.all_eq_true.mp h r hr)
 
 private theorem range_mem_table (l : Label) (hl : l ∈ NativeRustcVmArm.tableLabels) :
@@ -131,7 +131,7 @@ private theorem caller_entry : NativeVm.Entry.EntryPre state.dmem (ctxOf state) 
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
 
 private theorem stack_ok : StackOk state stackSize := by
-  refine ⟨by decide, by decide, fun i hi => ?_⟩
+  refine ⟨by native_decide, by native_decide, fun i hi => ?_⟩
   have h := bytes_at in_stack i (List.length_replicate ▸ hi)
   change ((load buffers).get? (stackBuffer.1 + BitVec.ofNat 64 i)).isSome
   rw [h]; rfl
@@ -139,7 +139,7 @@ private theorem stack_ok : StackOk state stackSize := by
 private theorem state_ret_outside (j : Nat) : retOf state ≠ Host.addrOf j := by
   intro h
   have heq := congrArg (fun x : Int64 => x.toBitVec.toNat) h
-  have hret : (retOf state).toBitVec.toNat = 0x10000 := by decide
+  have hret : (retOf state).toBitVec.toNat = 0x10000 := by native_decide
   rw [hret] at heq
   have hbound := addrLowerBound j
   omega
@@ -178,7 +178,7 @@ public theorem hypotheses_hold_together :
       NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
       NativeVm.Entry.AreasOk a bytes.length :=
   ⟨allPlaced, Caller.proofBytes, Caller.bytecode, Caller.pubWords, Caller.areas, state,
-    ⟨caller_entry, by decide, stack_ok, (fun _ _ k _ j _ => state_ret_outside (k + j)),
+    ⟨caller_entry, by native_decide, stack_ok, (fun _ _ k _ j _ => state_ret_outside (k + j)),
       tables_readable, (fun _ hr _ => caller_apart hr)⟩, Caller.entryChecks⟩
 
 /-- **The theorems of `VmAsm.Arm.theorems_hold` apply on the witness.** Each field of the end

@@ -141,7 +141,7 @@ theorem tableLogHeights_keccak :
 
 /-- The memory columns are committed. -/
 theorem not_isVirtual_memCol (i : Fin 4) : ¬ IsVirtual (memCol i) := by
-  revert i; decide
+  revert i; native_decide
 
 /-- The public point of the program is the instance's line point. -/
 theorem pubPoint_eq (r : E) :

@@ -304,7 +304,7 @@ theorem carry_eq {mle point : List EW} {i : Nat} (hi : i < mle.length) :
 
 theorem pend_none (mle point : List EW) : Pend mle point 0 fun _ ↦ none := by
   intro k _
-  rw [Nat.zero_div, Nat.zero_mod, ite_eq_right (by decide)]
+  rw [Nat.zero_div, Nat.zero_mod, ite_eq_right (by native_decide)]
 
 /-- **The stream is the model**: from entry `i` on (`Pend` after `i` entries, no entry yet at the
 last level), the stream's value is the last level's first entry, or `0`. -/

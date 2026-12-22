@@ -148,7 +148,7 @@ theorem wOr {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeVal
 theorem wNot {t : Term} {a : UInt64} {c : ℕ} (h : Runs P env t (encodeValue a) c) :
     Runs P env (.primitive .bitwiseXor [t, .literal (.nat 18446744073709551615)])
       (encodeValue (~~~a)) (c + Price.word) :=
-  (word₂ h (Runs.val _) a.toNat_lt (by decide)
+  (word₂ h (Runs.val _) a.toNat_lt (by native_decide)
     (by rw [enc_word, uint64_toNat_not]; rfl)).of_eq (by omega)
 
 /-- `a <<< b`: `(a <<< (b &&& 63)) &&& (2^64 - 1)`. -/
@@ -158,12 +158,12 @@ theorem wShl {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeVa
         [u, .literal (.nat 63)]], .literal (.nat 18446744073709551615)])
       (encodeValue (a <<< b)) (c + d + 3 * Price.word) := by
   have ha := a.toNat_lt
-  have hs : b.toNat &&& 63 < 64 := Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
+  have hs : b.toNat &&& 63 < 64 := Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide)
   have hl : a.toNat <<< (b.toNat &&& 63) < 2 ^ 128 := by
     rw [Nat.shiftLeft_eq]
     exact Nat.lt_of_lt_of_le (Nat.mul_lt_mul_of_lt_of_le ha
       (Nat.pow_le_pow_right (by omega) (Nat.le_of_lt hs)) (Nat.two_pow_pos _)) (by norm_num)
-  have hm := word₂ (o := .bitwiseAnd) hb (Runs.val (.nat 63)) b.toNat_lt (by decide) rfl
+  have hm := word₂ (o := .bitwiseAnd) hb (Runs.val (.nat 63)) b.toNat_lt (by native_decide) rfl
   have hv : scalarResult .bitwiseAnd (a.toNat <<< (b.toNat &&& 63)) 18446744073709551615 =
       some (encodeValue (a <<< b)) := by
     rw [enc_word, UInt64.toNat_shiftLeft]
@@ -174,8 +174,8 @@ theorem wShl {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeVa
   have e1 := Price.op_le_word (o := .shiftLeft)
     (Price.opPrice_le_four (o := .shiftLeft) (by omega) (by omega) hl)
   have e2 := Price.op_le_word (o := .bitwiseAnd) (Price.opPrice_le_four (o := .and)
-    (b := 18446744073709551615) hl (by decide)
-    (Nat.lt_of_le_of_lt Nat.and_le_right (by decide)))
+    (b := 18446744073709551615) hl (by native_decide)
+    (Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide)))
   omega
 
 /-- `a >>> b`: `a >>> (b &&& 63)`. -/
@@ -183,8 +183,8 @@ theorem wShr {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeVa
     (hb : Runs P env u (encodeValue b) d) :
     Runs P env (.primitive .shiftRight [t, .primitive .bitwiseAnd [u, .literal (.nat 63)]])
       (encodeValue (a >>> b)) (c + d + 2 * Price.word) := by
-  have hs : b.toNat &&& 63 < 64 := Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
-  have hm := word₂ (o := .bitwiseAnd) hb (Runs.val (.nat 63)) b.toNat_lt (by decide) rfl
+  have hs : b.toNat &&& 63 < 64 := Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide)
+  have hm := word₂ (o := .bitwiseAnd) hb (Runs.val (.nat 63)) b.toNat_lt (by native_decide) rfl
   refine (word₂ h hm a.toNat_lt (by omega) ?_).of_eq (by omega)
   rw [enc_word, UInt64.toNat_shiftRight, show (63 : ℕ) = 2 ^ 6 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod]; rfl
@@ -372,7 +372,7 @@ theorem u8ToUInt64 {t : Term} {a : UInt8} {c : ℕ} (h : Runs P env t (encodeVal
 theorem u64ToUInt8 {t : Term} {a : UInt64} {c : ℕ} (h : Runs P env t (encodeValue a) c) :
     Runs P env (.primitive .bitwiseAnd [t, .literal (.nat 255)]) (encodeValue a.toUInt8)
       (c + Price.word) :=
-  (word₂ h (Runs.val _) a.toNat_lt (by decide) (by
+  (word₂ h (Runs.val _) a.toNat_lt (by native_decide) (by
     rw [enc_u8, UInt64.toNat_toUInt8]
     show some (MachineValue.nat _) = _
     rw [show (255 : ℕ) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod])).of_eq (by omega)

@@ -17,28 +17,28 @@ open LeanVM.Guest.Ref
 public section
 
 theorem x_piece_22 : xPiece 22 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_23 : xPiece 23 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_24 : xPiece 24 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_25 : xPiece 25 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_26 : xPiece 26 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 
 /-- The owners' numbers ascend (`Owners.lean`). -/
 theorem x_ascending : ascending xMap.ent 0 = true := by
   rw [Map.ent, ← Core.flatR_eq]
-  decide +kernel
+  native_decide
 
 /-- No two values own one name. -/
 theorem x_distinct : distinct xMap.ent 0 = true :=
-  distinct_of_ascending _ 0 0 x_ascending (by decide)
+  distinct_of_ascending _ 0 0 x_ascending (by native_decide)
 
 /-- The starting values own the starting names. -/
 theorem x_pre : xMap.uses 0 xPre = some xK0 ∧ ownersAt xMap xPreOwners = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Sig

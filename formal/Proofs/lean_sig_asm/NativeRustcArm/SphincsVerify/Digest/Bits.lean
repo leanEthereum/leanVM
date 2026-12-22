@@ -113,7 +113,7 @@ theorem lsrv_bit_W32 {L : BitVec 64} {x : UInt8} (hL : L = BitVec.ofNat 64 x.toN
   simp only [Nat.mod_eq_of_lt (show x.toNat < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show x.toNat < 2 ^ 32 by omega),
     Nat.mod_eq_of_lt (show x.toNat / 2 ^ (s % 32) < 2 ^ 64 by omega)]
-  have : x.toNat / 2 ^ (s % 32) % 2 < 2 := Nat.mod_lt _ (by decide)
+  have : x.toNat / 2 ^ (s % 32) % 2 < 2 := Nat.mod_lt _ (by native_decide)
   omega
 
 theorem lsrv_bit_W64 {L : BitVec 64} {x : UInt8} (hL : L = BitVec.ofNat 64 x.toNat) (s : Nat) :
@@ -126,7 +126,7 @@ theorem lsrv_bit_W64 {L : BitVec 64} {x : UInt8} (hL : L = BitVec.ofNat 64 x.toN
   rw [show (1 : BitVec 64).toNat = 1 from rfl, Nat.and_one_is_mod]
   have h1 : x.toNat % 2 ^ 64 = x.toNat := by omega
   rw [h1]
-  have : x.toNat / 2 ^ (s % 64) % 2 < 2 := Nat.mod_lt _ (by decide)
+  have : x.toNat / 2 ^ (s % 64) % 2 < 2 := Nat.mod_lt _ (by native_decide)
   omega
 
 /-- **Bit `10 c + j` of `h_msg`** (the bytes `h` region 0 holds), turn `c` of the loop. -/
@@ -140,11 +140,11 @@ theorem t_eval [Labels] (env : Env) (h : List UInt8) {c : Nat} (hc : c < 17) {j 
     sym_simp
     rw [hx, RegWidth.bits]
     first
-    | rw [lsrv_bit_W32 (hb _ (by clear hx hb; revert c; decide))]
-    | rw [lsrv_bit_W64 (hb _ (by clear hx hb; revert c; decide))]
+    | rw [lsrv_bit_W32 (hb _ (by clear hx hb; revert c; native_decide))]
+    | rw [lsrv_bit_W64 (hb _ (by clear hx hb; revert c; native_decide))]
     congr 4
-    · congr 1; clear hx hb; revert c; decide
-    · clear hx hb; revert c; decide
+    · congr 1; clear hx hb; revert c; native_decide
+    · clear hx hb; revert c; native_decide
 
 /-- `digest_fields`' bit, by division. -/
 theorem digestBit_eq (d : List UInt8) (p : Nat) :

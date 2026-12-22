@@ -47,16 +47,16 @@ theorem ALive.keep {o o' : Nat} {d d' : MachineData} (h : ALive m0 a c p s1 o d)
     (hsize : (segK m0 c).size ≤ 4) : ALive m0 a c p s1 o' d' := by
   obtain ⟨w, hw, hv⟩ := h.accHi
   have hw₁ {i v} (ho : 40 ≤ i) (hi : i + 8 ≤ 120) (h : WordAt d.dmem (localAddr m0 i) v) :
-      WordAt d'.dmem (localAddr m0 i) v := (h₁.sub ho hi).word h (by decide)
+      WordAt d'.dmem (localAddr m0 i) v := (h₁.sub ho hi).word h (by native_decide)
   have hw₂ {i v} (ho : 128 ≤ i) (hi : i + 8 ≤ 216) (h : WordAt d.dmem (localAddr m0 i) v) :
-      WordAt d'.dmem (localAddr m0 i) v := (h₂.sub ho hi).word h (by decide)
-  refine ⟨hb, ht, h₄.ews h.prod (by rw [Array.length_toList, h.psize]; decide), h.psize,
-    ⟨hw₁ (by decide) (by decide) h.args.oldWeights, hw₁ (by decide) (by decide) h.args.tape,
-      hw₁ (by decide) (by decide) h.args.scratch, hw₂ (by decide) (by decide) h.args.claim,
-      hw₂ (by decide) (by decide) h.args.weights, hw₂ (by decide) (by decide) h.args.point,
-      hw₂ (by decide) (by decide) h.args.mu⟩,
-    hw₁ (by decide) (by decide) h.step, hw₁ (by decide) (by decide) h.muPtr, hw₁ (by decide) (by decide) h.muCount,
-    h₃.ews h.seg (by rw [Array.length_toList]; omega), h13.trans h.pointPtr, ⟨w, hw₁ (by decide) (by decide) hw, ?_⟩⟩
+      WordAt d'.dmem (localAddr m0 i) v := (h₂.sub ho hi).word h (by native_decide)
+  refine ⟨hb, ht, h₄.ews h.prod (by rw [Array.length_toList, h.psize]; native_decide), h.psize,
+    ⟨hw₁ (by native_decide) (by native_decide) h.args.oldWeights, hw₁ (by native_decide) (by native_decide) h.args.tape,
+      hw₁ (by native_decide) (by native_decide) h.args.scratch, hw₂ (by native_decide) (by native_decide) h.args.claim,
+      hw₂ (by native_decide) (by native_decide) h.args.weights, hw₂ (by native_decide) (by native_decide) h.args.point,
+      hw₂ (by native_decide) (by native_decide) h.args.mu⟩,
+    hw₁ (by native_decide) (by native_decide) h.step, hw₁ (by native_decide) (by native_decide) h.muPtr, hw₁ (by native_decide) (by native_decide) h.muCount,
+    h₃.ews h.seg (by rw [Array.length_toList]; omega), h13.trans h.pointPtr, ⟨w, hw₁ (by native_decide) (by native_decide) hw, ?_⟩⟩
   rwa [hbp, h14]
 
 /-- The segment table fits the four elements zeroed by `b14`. -/
@@ -77,7 +77,7 @@ theorem rcLoadA (hpre : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
     (envB m0 d [(rcAddr, 192)] vars ret).load 1 (8 * r) 8 = (rcW r).toBitVec := by
   have hw : NativeRustcVm.WordsAt d.dmem rcAddr keccakRC := by
     exact hb.keep_ro hpre (wFront_outs (geo_of hpre)) (r := rcRegion) (by simp) (pre_rc hpre).1
-      (by rw [NativeRustcVm.length_wordsBytes]; change 8 * 24 ≤ 192; decide)
+      (by rw [NativeRustcVm.length_wordsBytes]; change 8 * 24 ≤ 192; native_decide)
   have h := hw.getElem (i := r) (by change r < 24; exact hr)
   apply load_of_wordAt
   rw [show rcW r = keccakRC[r]'(by change r < 24; exact hr) by
@@ -90,7 +90,7 @@ omit [Host] in
 theorem rcIndex : ∀ s < 12,
     (BinOp.apply .shl .W32 (BinOp.apply .sub .W32 11#64 (BitVec.ofNat 64 s)) 3#64).toNat = 8 * (11 - s) ∧
     (BinOp.apply .shl .W32 (BinOp.apply .sub .W32 23#64 (BitVec.ofNat 64 s)) 3#64).toNat = 8 * (23 - s) := by
-  decide +kernel
+  native_decide
 
 omit [Host] in
 /-- Only the low four bytes of the small step counter are used in `b23`. -/
@@ -109,8 +109,8 @@ theorem stepLoad4 [Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : B
     rw [List.getElem_take]
     exact h i hi'
   have small : ∀ n < 12, BitVec.ofInt 64 (Int.ofBytes ((NativeRustcVm.wordBytes (UInt64.ofNat n)).take 4)) =
-      BitVec.ofNat 64 n := by decide +kernel
-  rw [Env.load_of_bytesAt (n := 4) (by rw [List.length_take, NativeRustcVm.length_wordBytes]; decide) hb,
+      BitVec.ofNat 64 n := by native_decide
+  rw [Env.load_of_bytesAt (n := 4) (by rw [List.length_take, NativeRustcVm.length_wordBytes]; native_decide) hb,
     small _ hs, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 set_option maxRecDepth 4096 in
@@ -147,34 +147,34 @@ theorem firstIota (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Mac
     · exact (BitVec.add_zero _).symm
     · rfl
   obtain ⟨w, hw, ha⟩ := h.accHi
-  refine Body.blk (o' := 8) g h.core.body hwf (blk hp b16_in_code (by decide)) e16
-    (fun _ e ↦ nomatch e) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) g h.core.body hwf (blk hp b16_in_code (by native_decide)) e16
+    (fun _ e ↦ nomatch e) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
-  have h48 := frameWordWrite hm' (o := 48) (v := old) (by decide) (by decide +kernel)
+  have h48 := frameWordWrite hm' (o := 48) (v := old) (by native_decide) (by native_decide)
   rw [show old.eval (envB m0 d [(rcAddr, 192)] (fun _ ↦ 0) 0) = _ from hold] at h48
-  have h192 := frameWordWrite hm' (o := 192) (v := .bin .add .W64 (.load 0 112 8) (.lit 38400)) (by decide) (by decide +kernel)
+  have h192 := frameWordWrite hm' (o := 192) (v := .bin .add .W64 (.load 0 112 8) (.lit 38400)) (by native_decide) (by native_decide)
   change WordAt _ _ (UInt64.ofBitVec (E.load 0 112 8 + 38400#64)) at h192
   rw [hsc] at h192
-  have h200 := frameWordWrite hm' (o := 200) (v := .bin .add .W64 (.reg .r15) (.lit 416)) (by decide) (by decide +kernel)
+  have h200 := frameWordWrite hm' (o := 200) (v := .bin .add .W64 (.reg .r15) (.lit 416)) (by native_decide) (by native_decide)
   change WordAt _ _ (UInt64.ofBitVec (reg d .r15 + 416#64)) at h200
   rw [h.point] at h200
-  have hf₁ := frSame_blk hwf hm' (by decide +kernel) (o := 56) (n := 80) (by decide) (by decide +kernel)
-  have hf₂ := frSame_blk hwf hm' (by decide +kernel) (o := 208) (n := 3664) (by decide) (by decide +kernel)
-  have hw' := (hf₁.sub (n' := 8) (by decide) (by decide)).word hw (by decide)
+  have hf₁ := frSame_blk hwf hm' (by native_decide) (o := 56) (n := 80) (by native_decide) (by native_decide)
+  have hf₂ := frSame_blk hwf hm' (by native_decide) (o := 208) (n := 3664) (by native_decide) (by native_decide)
+  have hw' := (hf₁.sub (n' := 8) (by native_decide) (by native_decide)).word hw (by native_decide)
   have hsize := (segBounds hpre).2
   have hl : ALive m0 a c p s1 8 st.data := by
-    refine ⟨hb, tape_blk hpre hwf hm' (by decide +kernel) (by decide +kernel) h.core.ts,
-      (hf₂.sub (n' := 1128) (by decide) (by decide)).ews h.core.prod (by rw [Array.length_toList, h.core.psize]; decide),
+    refine ⟨hb, tape_blk hpre hwf hm' (by native_decide) (by native_decide) h.core.ts,
+      (hf₂.sub (n' := 1128) (by native_decide) (by native_decide)).ews h.core.prod (by rw [Array.length_toList, h.core.psize]; native_decide),
       h.core.psize, ⟨h48, ?_, ?_, ?_, h192, h200, ?_⟩, ?_, ?_, ?_,
-      (hf₂.sub (n' := 96) (by decide) (by decide)).ews h.seg (by rw [Array.length_toList]; omega),
+      (hf₂.sub (n' := 96) (by native_decide) (by native_decide)).ews h.seg (by rw [Array.length_toList]; omega),
       (hm'.regs .r13 _ rfl).trans h.pointPtr, ⟨w, hw', ?_⟩⟩
-    · exact (hf₁.sub (n' := 8) (by decide) (by decide)).word h.core.tape (by decide)
-    · exact (hf₁.sub (n' := 8) (by decide) (by decide)).word h.core.scratch (by decide)
-    · exact (hf₁.sub (n' := 8) (by decide) (by decide)).word h.core.claim (by decide)
-    · exact (hf₂.sub (n' := 8) (by decide) (by decide)).word h.core.muHdr (by decide)
-    · exact (frSame_blk hwf hm' (by decide +kernel) (o := 40) (n := 8) (by decide) (by decide +kernel)).word h.core.step (by decide)
-    · exact (hf₁.sub (n' := 8) (by decide) (by decide)).word h.core.mu (by decide)
-    · exact (hf₁.sub (n' := 8) (by decide) (by decide)).word h.core.nMu (by decide)
+    · exact (hf₁.sub (n' := 8) (by native_decide) (by native_decide)).word h.core.tape (by native_decide)
+    · exact (hf₁.sub (n' := 8) (by native_decide) (by native_decide)).word h.core.scratch (by native_decide)
+    · exact (hf₁.sub (n' := 8) (by native_decide) (by native_decide)).word h.core.claim (by native_decide)
+    · exact (hf₂.sub (n' := 8) (by native_decide) (by native_decide)).word h.core.muHdr (by native_decide)
+    · exact (frSame_blk hwf hm' (by native_decide) (o := 40) (n := 8) (by native_decide) (by native_decide)).word h.core.step (by native_decide)
+    · exact (hf₁.sub (n' := 8) (by native_decide) (by native_decide)).word h.core.mu (by native_decide)
+    · exact (hf₁.sub (n' := 8) (by native_decide) (by native_decide)).word h.core.nMu (by native_decide)
     · rw [show reg st.data .rbp = reg d .rbp from hm'.regs .rbp _ rfl, show reg st.data .r14 = reg d .r14 from hm'.regs .r14 _ rfl]
       exact ha
   have h12 := (hm'.regs .r12 _ rfl).trans h.pointLen
@@ -196,7 +196,7 @@ theorem firstIota (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Mac
   obtain ⟨d', pc⟩ := st
   dsimp only at ee
   subst pc
-  refine iotaScan false hp hpre hl.body (i := 0) (by omega) (by decide) hr (hm'.regs .r8 _ rfl) hptr hz
+  refine iotaScan false hp hpre hl.body (i := 0) (by omega) (by native_decide) hr (hm'.regs .r8 _ rfl) hptr hz
     fun d'' hb' hm' hk hsum ↦ ?_
   refine cont d'' (hl.keep hb' (hm' ▸ hl.tape) (by rw [hm']; exact FrSame.refl _ _ _)
     (by rw [hm']; exact FrSame.refl _ _ _) (by rw [hm']; exact FrSame.refl _ _ _)

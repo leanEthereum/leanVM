@@ -23,22 +23,22 @@ variable {d d' : Mem 64}
 theorem ringWAt_of_same {p : BitVec 64} {target : EW} {cs : Array EW} (h : RingWAt d p target cs)
     (hs : Same d d' p ringWBytes) : RingWAt d' p target cs := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨EWAt.of_same h1 hs (by decide), h2,
-    Tables.EWsAt.of_same h3 (hs.sub (o := 24) (k := 24 * coeffCount) (by decide)) ?_⟩
+  refine ⟨EWAt.of_same h1 hs (by native_decide), h2,
+    Tables.EWsAt.of_same h3 (hs.sub (o := 24) (k := 24 * coeffCount) (by native_decide)) ?_⟩
   rw [Array.length_toList, h2]
 
 theorem keccakOutAt_of_same {p : BitVec 64} {point slices : Array EW}
     (h : KeccakOutAt d p point slices) (hs : Same d d' p outBytes) :
     KeccakOutAt d' p point slices := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨BufEWAt.of_same h1 hs (by decide), h2,
-    Tables.EWsAt.of_same h3 (hs.sub (o := slicesOff) (k := 24 * 64) (by decide)) ?_⟩
+  refine ⟨BufEWAt.of_same h1 hs (by native_decide), h2,
+    Tables.EWsAt.of_same h3 (hs.sub (o := slicesOff) (k := 24 * 64) (by native_decide)) ?_⟩
   rw [Array.length_toList, h2]
 
 theorem eqClaimAt_of_same {p : BitVec 64} {z : Array EW} {v : EW} (h : EqClaimAt d p z v)
     (hs : Same d d' p eqClaimBytes) : EqClaimAt d' p z v :=
-  ⟨BufEWAt.of_same h.1 hs (by decide),
-    EWAt.of_same h.2 (hs.sub (o := 728) (k := 24) (by decide)) le_rfl⟩
+  ⟨BufEWAt.of_same h.1 hs (by native_decide),
+    EWAt.of_same h.2 (hs.sub (o := 728) (k := 24) (by native_decide)) le_rfl⟩
 
 /-- **The basis** over bytes that stayed the same. -/
 theorem basisWAt_of_same {p : BitVec 64} {ba : BasisAddrs} {b : BasisW} (h : BasisWAt d p ba b)

@@ -29,14 +29,14 @@ theorem decoderProgram_eval :
         (layoutOf ⟨densify 0 decoderBodies⟩).maxFrame = 35782 := by
   have h : Eval.evalK (densify 0 decoderBodies) =
       (276608, 120834, 0, 35782) := by
-    decide +kernel
+    native_decide
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem decoderProgram_supported_size :
     RamSupported decoderProgram = true ∧ (compile decoderProgram).size = 276608 :=
   eval_ofList decoderBodies_incr decoderBodies_ne decoderProgram_eval.1
-    decoderProgram_eval.2.1 (by decide) decoderProgram_eval.2.2.1
+    decoderProgram_eval.2.1 (by native_decide) decoderProgram_eval.2.2.1
 
 /-- The compilation covers the decoder. -/
 theorem decoderProgram_supported : RamSupported decoderProgram = true :=

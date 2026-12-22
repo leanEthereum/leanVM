@@ -97,7 +97,7 @@ theorem load4_of_tag {r o : Nat} {w : UInt64} (hw : w = 0 ∨ w = 1)
       rw [List.getElem_take]
       exact this
   rw [Env.load_of_bytesAt (n := 4) (by simp [wordBytes]) h4]
-  rcases hw with rfl | rfl <;> decide
+  rcases hw with rfl | rfl <;> native_decide
 
 /-- **A word stored** by a block. -/
 theorem wordAt_write (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}

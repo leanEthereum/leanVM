@@ -36,14 +36,14 @@ def vsCPre : List Stmt := vsT.dropLast
 open LeanVM.Guest.KernelLit in
 kernel_rfl vsT_splitPre : vsT = vsCPre ⧺ [.ret []]
 
-theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel
+theorem vs_cflat : vsCPre.all Stmt.flat = true := by native_decide
 
 /-- `verify_sub`'s three `frameAddr`s: the sponge states it hands `squeeze_point_from`, `verify_bus_gkr` and
 `open_stacked`, each a run of the `KECCAK` outputs it points at. -/
 theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [(.n 363, .n 346), (.n 521, .n 505), (.n 1977, .n 1363)] := by
-  decide +kernel
+  native_decide
 
-theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by decide +kernel
+theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by native_decide
 
 /-- **`verify_sub`'s evaluation list.** -/
 def vsEvL : List Stmt := (flatIte vsCPre).map fixNe

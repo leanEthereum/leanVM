@@ -58,8 +58,8 @@ theorem Inv.step {v : BitVec 64} {s : ℕ} {p : BitVec 64 × BitVec 64} (h : Inv
     have hn : (n + BitVec.ofNat 64 s).toNat = n.toNat + s := by
       rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := s), Nat.mod_eq_of_lt]
       · have : n.toNat + s ≤ 64 := by simp only at hr; omega
-        exact lt_of_le_of_lt this (by decide)
-      · exact lt_of_le_of_lt (show s ≤ 64 by simp only at hr; omega) (by decide)
+        exact lt_of_le_of_lt this (by native_decide)
+      · exact lt_of_le_of_lt (show s ≤ 64 by simp only at hr; omega) (by native_decide)
     refine ⟨?_, ?_, ?_⟩
     · simp only
       rw [hsh, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos s), ← pow_add]
@@ -106,7 +106,7 @@ theorem bitLength_eq (v : BitVec 64) : (bitLength v).toNat = LeanVM.bitLength v.
     rw [BitVec.toNat_add, Nat.mod_eq_of_lt]
     · simpa [LeanVM.bitLength] using hlen
     · simp only [BitVec.toNat_ofNat]
-      exact lt_of_le_of_lt (show p.1.toNat + 1 ≤ 64 by simp at hroom; omega) (by decide)
+      exact lt_of_le_of_lt (show p.1.toNat + 1 ≤ 64 by simp at hroom; omega) (by native_decide)
 
 theorem toNat_satSub (a b : BitVec 64) : (satSub a b).toNat = a.toNat - b.toNat := by
   unfold satSub

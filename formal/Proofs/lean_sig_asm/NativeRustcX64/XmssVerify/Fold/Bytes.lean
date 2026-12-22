@@ -87,7 +87,7 @@ theorem byteOf_srcSym {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec
   cases l with
   | inl o =>
     show byteOf (UnOp.apply (.zext .W8) .W32 ((r.env m vars ret).load 0 o 1)) 0 = b
-    rw [byteOf_zext8, byteOf_load (by decide) (by decide)]
+    rw [byteOf_zext8, byteOf_load (by native_decide) (by native_decide)]
     have := h 0 (by simp)
     simp only [Env.base_ofMachine_eq] at this ⊢
     rw [show r.off o + BitVec.ofNat 64 0 = r.base + BitVec.ofNat 64 (o + 0) by
@@ -218,7 +218,7 @@ theorem eval_bitC (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, shiftCount_small _ hz, Run.eReg]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
   have hx := r.e.toNat_lt
-  have hz2 : 2 ^ z < 2 ^ 32 := Nat.pow_lt_pow_right (by decide) hz
+  have hz2 : 2 ^ z < 2 ^ 32 := Nat.pow_lt_pow_right (by native_decide) hz
   simp only [ext, Sym.low, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_shiftLeft,
     BitVec.toNat_ofNat, Nat.zero_mod, show Width.W32.bits = 32 from rfl]
   have a1 : 2 ^ z % 2 ^ 64 = 2 ^ z := Nat.mod_eq_of_lt (by omega)
@@ -256,7 +256,7 @@ theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   congr 1
   have hx := r.e.toNat_lt
   simp only [BinOp.apply, low_W64, ext_W64, shiftCount_small _ hz,
-    shiftCount_small _ (show 1 < 32 by decide), Run.eReg]
+    shiftCount_small _ (show 1 < 32 by native_decide), Run.eReg]
   simp [ext, Sym.low, Width.bits, BitVec.toNat_ushiftRight, Nat.shiftRight_add]
   have h1 : r.e.toNat >>> z < 4294967296 := Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) hx
   rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega)]
@@ -265,7 +265,7 @@ omit [Labels] in
 /-- The stores of the node's bytes at `440` `b53` reads back. -/
 theorem findWrite_nodeW : ∀ k < 20,
     findWrite 0 (440 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
-  decide +kernel
+  native_decide
 
 /-- A byte the writes give: of the newest write covering it. -/
 theorem memByteD_of_findWrite {env : Env} {ws : List Write} {b : BitVec 64} (hb : env.base 0 = b)
@@ -356,11 +356,11 @@ theorem child_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {c 
     intro o' ho' hw
     have := frame_write_val hm (by show o + o' + 8 ≤ 6656; omega) hw
     rwa [show childSym first o' 8 = Sym.ite bitC (partSym first o' 8) (partSym (!first) o' 8)
-      from rfl, eval_childV c first hc, hpart _ _ _ (by decide) ho',
+      from rfl, eval_childV c first hc, hpart _ _ _ (by native_decide) ho',
       show (if (c == first) = true then cur else sib) = if c == first then cur else sib
         from rfl] at this
-  have b0 := w8 0 (by decide) h0
-  have b1 := w8 8 (by decide) h1
+  have b0 := w8 0 (by native_decide) h0
+  have b1 := w8 8 (by native_decide) h1
   have b2 := frame_write_val hm (by show o + 16 + 4 ≤ 6656; omega) h2
   have e2 : (List.range 4).map (byteOf ((childSym first 16 4).eval (r.env m vars ret))) =
       (List.range 4).map (byteOf ((partSym (c == first) 16 4).eval (r.env m vars ret))) := by
@@ -369,7 +369,7 @@ theorem child_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {c 
     show byteOf (UnOp.apply .trunc .W32 _) u = _
     rw [byteOf_trunc32_lt _ (List.mem_range.mp hu)]
     exact congrArg (byteOf · u) (eval_childV c first hc 16 4)
-  rw [e2, hpart _ _ _ (by decide) (by decide)] at b2
+  rw [e2, hpart _ _ _ (by native_decide) (by native_decide)] at b2
   have hX : (if c == first then cur else sib).length = 20 := by split <;> assumption
   generalize (if c == first then cur else sib) = X at b0 b1 b2 hX
   rw [Nat.add_zero, List.drop_zero] at b0

@@ -56,7 +56,7 @@ theorem sqK_eq : ∀ (n : ℕ) (a : K), sqK n a = a ^ 2 ^ n
   | n + 1, a => by rw [sqK, sqK_eq n, ← pow_two, ← pow_mul, ← pow_succ']
 
 private theorem ringWK_sqN : ∀ p < 8, Nat.beq (mulN 2 (sqN (8 * p) (ringWKN.getD p 0))) 1 = true := by
-  decide +kernel
+  native_decide
 
 theorem ringWK_sq : ∀ p < 8, sqK (8 * p) (ringWK.getD p 0) * g = 1 := fun p hp ↦ by
   have h := congrArg K.ofBits (Nat.eq_of_beq_eq_true (ringWK_sqN p hp))

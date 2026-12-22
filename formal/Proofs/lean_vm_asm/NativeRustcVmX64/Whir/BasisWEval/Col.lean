@@ -127,13 +127,13 @@ private theorem col_scale [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Na
     have outer := keep1.outer.block base wf1 hm2 m1 miss1 (by simp) (by simp) (by simp)
     have hz : sAt b.scales j = 0 := sAt_ge (by have := h.pre.2.1.scales_size; omega)
     refine cont st2 (hc2.trans (by rw [Nat.add_assoc, b15_next]))
-      ⟨outer, ha.ilt, hpl, keep1.acc.w56.block wf1 hm2 m1 (by decide) (by decide),
+      ⟨outer, ha.ilt, hpl, keep1.acc.w56.block wf1 hm2 m1 (by native_decide) (by native_decide),
         (keeps_reg hm2 hk1 (by simp)).trans keep1.acc.r15, (keeps_reg hm2 hk1 (by simp)).trans keep1.acc.r13,
         (reg_eval hm2 bp1).trans (keep1.rcx.trans (by rw [Nat.min_eq_right (by omega)])),
         (keeps_reg hm2 hk1 (by simp)).trans keep1.r12, (keeps_reg hm2 hk1 (by simp)).trans keep1.r14,
         (keeps_reg hm2 hk1 (by simp)).trans keep1.rsi, (keeps_reg hm2 hk1 (by simp)).trans ax1, ?_⟩
     rw [show (ws v (xpt m0) i).size = j from rfl, hz]
-    exact FE.wrote hm2 (by decide) w0 w1 w2 rfl rfl rfl
+    exact FE.wrote hm2 (by native_decide) w0 w1 w2 rfl rfl rfl
   · have hh : ¬ ba.count ≤ (ws v (xpt m0) i).size := hj
     simp only [hh, decide_false, Bool.false_eq_true, ite_false] at hc1
     have hlt : j < ba.count := Nat.lt_of_not_ge hj
@@ -149,12 +149,12 @@ private theorem col_scale [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Na
     have base := keep1.outer.base.block hf2 wf1 hm2 m1 miss1 (by simp) (by simp) (by simp)
     have outer := keep1.outer.block base wf1 hm2 m1 miss1 (by simp) (by simp) (by simp)
     refine cont st2 (hc2.trans (label_of_infix hp b16_in_code rfl))
-      ⟨outer, ha.ilt, hpl, keep1.acc.w56.block wf1 hm2 m1 (by decide) (by decide),
+      ⟨outer, ha.ilt, hpl, keep1.acc.w56.block wf1 hm2 m1 (by native_decide) (by native_decide),
         (keeps_reg hm2 hk1 (by simp)).trans keep1.acc.r15, (keeps_reg hm2 hk1 (by simp)).trans keep1.acc.r13,
         (reg_eval hm2 bp1).trans (show off (sA ba j) 24 = _ from ?_),
         (keeps_reg hm2 hk1 (by simp)).trans keep1.r12, (keeps_reg hm2 hk1 (by simp)).trans keep1.r14,
         (keeps_reg hm2 hk1 (by simp)).trans keep1.rsi, (keeps_reg hm2 hk1 (by simp)).trans ax1,
-        FE.wrote hm2 (by decide) w0 w1 w2 (load_ofMachine (r := 1) (o := 0) rfl s0)
+        FE.wrote hm2 (by native_decide) w0 w1 w2 (load_ofMachine (r := 1) (o := 0) rfl s0)
           (load_ofMachine (r := 1) (o := 8) rfl s1) (load_ofMachine (r := 1) (o := 16) rfl s2)⟩
     change off (sA ba j) 24 = sA ba (min (j + 1) ba.count)
     rw [Nat.min_eq_left (by omega), sA, sA, off_off]
@@ -219,7 +219,7 @@ theorem col_head [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : 
       have lt : env2.load 1 0 8 = 0#64 := load_ofMachine (r := 1) (o := 0) rfl (by rw [off_zero]; exact hpa)
       have cc : c12.eval (envB m0 st1.data [(pA ba col, 24)] 0) = true := by
         change CmpOp.apply .eq .W64 (env2.load 1 0 8) 0#64 = true
-        rw [lt]; decide
+        rw [lt]; native_decide
       simp only [PcOk, cc, ite_true] at hc2
       exact hskip st2 (hc2.trans (label_of_infix hp b10_in_code rfl)) (keep2.skip (by rw [getD_lt hc', hpl]))
     | some pl =>
@@ -227,7 +227,7 @@ theorem col_head [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : 
       have lt : env2.load 1 0 8 = 1#64 := load_ofMachine (r := 1) (o := 0) rfl (by rw [off_zero]; exact hpa.1)
       have cc : c12.eval (envB m0 st1.data [(pA ba col, 24)] 0) = false := by
         change CmpOp.apply .eq .W64 (env2.load 1 0 8) 0#64 = false
-        rw [lt]; decide
+        rw [lt]; native_decide
       simp only [PcOk, cc, Bool.false_eq_true, ite_false] at hc2
       exact col_scale hp h (hc2.trans (by rw [Nat.add_assoc, b12_next])) keep2
         (by rw [getD_lt hc', hpl]) eax (fun st3 hc3 ha3 ↦ hcol st3 pl hc3 ha3)

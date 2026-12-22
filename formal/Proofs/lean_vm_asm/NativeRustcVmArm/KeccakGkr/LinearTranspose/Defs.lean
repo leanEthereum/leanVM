@@ -76,7 +76,7 @@ theorem free_ok : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r �
   cases r <;> simp_all [calleeSaved, slots]
 
 omit [Labels] in
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by native_decide
 
 theorem pre_areas (hpre : LinearTransposePre ws m0) :
     Areas m0 linearTransposeStack (wsR m0) (rsR m0) := hpre.2.2.2.2
@@ -98,17 +98,17 @@ theorem w_at (hpre : LinearTransposePre ws m0) (hb : Body m0 st) {i : Nat} (hi :
 /-! ## `KECCAK_RHO` -/
 
 omit [Labels] in
-theorem rhoBytes_length : rhoBytes.length = 100 := by decide
+theorem rhoBytes_length : rhoBytes.length = 100 := by native_decide
 
 omit [Labels] in
 theorem rho_lt {l : Nat} (hl : l < 25) : keccakRhoW.getD l 0 < 64 := by
-  interval_cases l <;> decide
+  interval_cases l <;> native_decide
 
 omit [Labels] in
 theorem rho_word {l : Nat} (hl : l < 25) :
     BitVec.ofInt 64 (Int.ofBytes ((List.range 4).map fun i ↦ rhoBytes.getD (4 * l + i) 0)) =
       BitVec.ofNat 64 (keccakRhoW.getD l 0) := by
-  interval_cases l <;> decide
+  interval_cases l <;> native_decide
 
 /-- `KECCAK_RHO` in a body. -/
 theorem rho_at (hpre : LinearTransposePre ws m0) (hb : Body m0 st) :
@@ -182,7 +182,7 @@ theorem o_index (ws : Array EW) {l z : Nat} (hz : z < 64) :
 
 omit [Labels] in
 theorem and63_nat (x : BitVec 64) : (x &&& 63#64).toNat = x.toNat % 64 := by
-  rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+  rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 by native_decide, Nat.and_two_pow_sub_one_eq_mod]
 
 omit [Labels] in
 theorem pi_lt {l : Nat} (hl : l < 25) : keccakPi l < 25 := by
@@ -207,7 +207,7 @@ theorem writeElement (hpre : LinearTransposePre ws m0) {st' : MachineData}
   have hw : NoWrap (r.addr + BitVec.ofNat 64 offset) 24 := hrw.sub hle
   have hwr (p) (hp : Written env S' p) : InRange (r.addr + BitVec.ofNat 64 offset) 24 p :=
     Written.inRange hreg hw hmem hp
-  exact ⟨hb.write hpre.1 (by decide) slots_le (wsOff hpre) hm hm' hwf hd.symm free_ok hk
+  exact ⟨hb.write hpre.1 (by native_decide) slots_le (wsOff hpre) hm hm' hwf hd.symm free_ok hk
     (fun p hp ↦ ⟨r, hr, inRange_mono (hwr p hp) hle⟩),
     hd ▸ NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) hwr⟩
 

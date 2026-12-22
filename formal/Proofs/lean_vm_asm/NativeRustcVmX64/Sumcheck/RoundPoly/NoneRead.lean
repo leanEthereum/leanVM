@@ -82,7 +82,7 @@ theorem readTail (h : RoundPolyPre a s x e m0) (hrs : ReadTailSpec) {si : TState
         NativeRustcVm.InRange (off (msgAt m0) o) (24 * n) q ∨ NativeRustcVm.InRange (tAt m0) tstateBytes q) →
       (∀ r, calleeSaved r = true → reg d r = reg st.data r) →
       Eventually (step1 Host.exe) Q ⟨d, next⟩) : Eventually (step1 Host.exe) Q st := by
-  have hle : F + readScalarsStack ≤ N := by decide
+  have hle : F + readScalarsStack ≤ N := by native_decide
   have c := ctx_of h
   have hat := at_call h hf
   have pre : ReadScalarsPre a si st.data := by
@@ -92,8 +92,8 @@ theorem readTail (h : RoundPolyPre a s x e m0) (hrs : ReadTailSpec) {si : TState
     refine ⟨c.stackOk hat hle, c.rcAt hat hle, hs, c.tstateOk hat hle,
       sub_out (c.outOk hat hle (msgOk h)) hon ho, got_call h hf hle ?_⟩
     exact Apart.symm' (sub_apart (msgOk h).2.1 (Apart.symm' ha) hon ho)
-  refine Fr.call h.1 F_le (c := 0) (lo := 0) (len := 0) (by decide) hle
-    (fun p hp ↦ let hb := call_slots p hp; ⟨hb.1, Nat.zero_le _, hb.2.2⟩) (by decide)
+  refine Fr.call h.1 F_le (c := 0) (lo := 0) (len := 0) (by native_decide) hle
+    (fun p hp ↦ let hb := call_slots p hp; ⟨hb.1, Nat.zero_le _, hb.2.2⟩) (by native_decide)
     (fun _ ↦ outs_not_frame h) (X := fun q ↦ NativeRustcVm.InRange (off (msgAt m0) o) (24 * n) q ∨
       NativeRustcVm.InRange (tAt m0) tstateBytes q)
     (fun _ hq ↦ .inl (hq.elim (fun hq ↦ .inl (inRange_of_off (msgOk h).2.1 hon hq)) .inr))

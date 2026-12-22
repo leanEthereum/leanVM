@@ -78,7 +78,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
   have hlay2 : WordsAt st2.data.dmem (fbOf m0 + 552#64) (initL 0) := by rw [hd2]; exact hlay
   simp only [PcOk] at hpc2
   rw [eval_test, eval_reg, Env.ofMachine_regs, show st.data.regs.get64 .rbx = _ from hrbx,
-    hmuv, ofNat_beq hmu64 (by decide)] at hpc2
+    hmuv, ofNat_beq hmu64 (by native_decide)] at hpc2
   obtain ⟨hT2, hF2⟩ := Arrays.pc_cond hpc2
   have hinit0 : Init m0 0 st2.data :=
     ⟨hfr2, hout2, hlay2, (e2 .rbx (by simp)).trans hrbx, hmu⟩
@@ -119,7 +119,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
   rw [eval_not, show (SBool.cmp .ult .W64 (.bin .and .W64 (.lit 2305843009213693951)
       (.bin .add .W64 (.reg .rbx) (.lit 18446744073709551615))) (.lit 7)).eval
         (Env.ofMachine st2.data []) = (BitVec.ofNat 64 (muOf m0 - 1)).ult (BitVec.ofNat 64 7) from
-      by rw [← hrcx]; rfl, ult_ofNat (by decide), toNat_ofNat_lt (by omega)] at hpc3
+      by rw [← hrcx]; rfl, ult_ofNat (by native_decide), toNat_ofNat_lt (by omega)] at hpc3
   obtain ⟨hT3, hF3⟩ := Arrays.pc_cond hpc3
   by_cases hge : 8 ≤ muOf m0
   · -- `b4`, `b5`: eight words at a time
@@ -165,7 +165,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
         (Match.reg_eq (r := .rbx) (match_nil _) hm6 rfl rfl).trans hI5.rbx, hmu⟩
     simp only [PcOk] at hpc6
     rw [eval_test, eval_reg, Env.ofMachine_regs, show s.data.regs.get64 .rax = _ from hrax5,
-      ofNat_beq (by omega) (by decide)] at hpc6
+      ofNat_beq (by omega) (by native_decide)] at hpc6
     obtain ⟨hT6, hF6⟩ := Arrays.pc_cond hpc6
     by_cases hz : muOf m0 % 8 = 0
     · exact .done _ ⟨(hT6 (by rw [decide_eq_true_eq]; exact hz)).trans

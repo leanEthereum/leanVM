@@ -33,10 +33,10 @@ theorem squeeze_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Bod
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
   have cx := ctx h
   have ha := hb.at_ h
-  have he : frameBytes + squeezeStack ≤ verifyLayerStack := by decide
-  have hf : o + 24 ≤ frameBytes := hon.trans (by decide)
+  have he : frameBytes + squeezeStack ≤ verifyLayerStack := by native_decide
+  have hf : o + 24 ≤ frameBytes := hon.trans (by native_decide)
   have ho := cx.outOk ha he hf
-  have hsle : spongeBytes ≤ tstateBytes := by decide
+  have hsle : spongeBytes ≤ tstateBytes := by native_decide
   have pre : SqueezePre s₁.sponge st.data := by
     unfold SqueezePre
     rw [hx, hh]
@@ -90,8 +90,8 @@ theorem square_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body
     Eventually (step1 Host.exe) R st := by
   have cx := ctx h
   have ha := hb.at_ h
-  have he : frameBytes + ewSquareStack ≤ verifyLayerStack := by decide
-  have ho := cx.outOk ha he (hon.trans (by decide))
+  have he : frameBytes + ewSquareStack ≤ verifyLayerStack := by native_decide
+  have ho := cx.outOk ha he (hon.trans (by native_decide))
   have hu := cx.outOk ha he hin
   have pre : EWSquarePre st.data := by
     unfold EWSquarePre
@@ -146,33 +146,33 @@ theorem challenge_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m
       BeforeLocal m0 st.data.dmem m'.dmem →
       Eventually (step1 Host.exe) (Goal a s c m0) ⟨m', Host.addrOf (k + b33Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s c m0) st := by
-  refine block h hb (blk hp b30_in_code (by simp [b30])) e30 hpc rfl (by decide)
+  refine block h hb (blk hp b30_in_code (by simp [b30])) e30 hpc rfl (by native_decide)
     fun st1 hb1 hm1 hc1 ↦ ?_
   have ht1 : TStateAt st1.data.dmem (tA m0) a s₁ :=
     (hm1.dmem_eq (wf_fr h hb) rfl).symm ▸ ht
   have t1 : st1.data.regs.X1.toBitVec = tA m0 := (hm1.regs .X1 _ rfl).trans (load_local hw)
   have ho1 : st1.data.regs.X0.toBitVec = loc m0 3688 := hm1.regs .X0 (.ptr 0 3688) rfl
-  refine squeeze_call h hb1 ht1 (hs s₁.sponge) (o := 3688) (by decide)
+  refine squeeze_call h hb1 ht1 (hs s₁.sponge) (o := 3688) (by native_decide)
     (next := Host.addrOf (k + b31Offset)) (by simpa only [PcOk, Nat.add_assoc, b30_next] using hc1)
     ho1 t1 fun m2 hb2 hch ht2 hs2 hm2mem ↦ ?_
-  refine block h hb2 (blk hp b31_in_code (by simp [b31])) e31 rfl rfl (by decide)
+  refine block h hb2 (blk hp b31_in_code (by simp [b31])) e31 rfl rfl (by native_decide)
     fun st2 hb3 hm2 hc2 ↦ ?_
   have hd2 : st2.data.dmem = m2.dmem := hm2.dmem_eq (wf_fr h hb2) rfl
   have ho2 : st2.data.regs.X0.toBitVec = loc m0 2824 := hm2.regs .X0 (.ptr 0 2824) rfl
   have hi2 : st2.data.regs.X1.toBitVec = loc m0 3688 := hm2.regs .X1 (.ptr 0 3688) rfl
-  refine square_call h hb3 hsq (o := 2824) (i := 3688) (by decide) (by decide)
+  refine square_call h hb3 hsq (o := 2824) (i := 3688) (by native_decide) (by native_decide)
     (next := Host.addrOf (k + b32Offset)) (by simpa only [PcOk, Nat.add_assoc, b31_next] using hc2)
     ho2 hi2 (hd2.symm ▸ hch) fun m3 hb4 hsq' hs3reg hk3 hs3 ↦ ?_
   have ht3 := keep_ts_local h hb3 (N := ewSquareStack) (o := 2824) (n := 24)
-    (by decide) (by decide) hk3 hs3 (hd2.symm ▸ ht2)
+    (by native_decide) (by native_decide) hk3 hs3 (hd2.symm ▸ ht2)
   have hch3 : EWAt m3.dmem (loc m0 3688) (sqS s₁).1 :=
-    keep_local h hb3 (N := ewSquareStack) (o := 3688) (by decide) hs3
-      (by rw [NativeRustcVm.length_ewBytes]; decide)
+    keep_local h hb3 (N := ewSquareStack) (o := 3688) (by native_decide) hs3
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide)
       (fun i hi ↦ Bus.Gkr.not_loc (m0 := m0) (F := frameBytes)
-        (bounds_frame.trans h.1.2.1) (show 2824 + 24 ≤ frameBytes by decide)
+        (bounds_frame.trans h.1.2.1) (show 2824 + 24 ≤ frameBytes by native_decide)
         (by rw [NativeRustcVm.length_ewBytes] at hi; unfold frameBytes; omega) (by omega))
       (hd2.symm ▸ hch)
-  refine block h hb4 (blk hp b32_in_code (by simp [b32])) e32 rfl rfl (by decide)
+  refine block h hb4 (blk hp b32_in_code (by simp [b32])) e32 rfl rfl (by native_decide)
     fun st3 hb5 hm3 hc3 ↦ ?_
   have ld (o : Nat) (w : UInt64) (hw' : WordAt m3.dmem (loc m0 o) w) :
       (Env.ofMachine m3 [(base m0 frameBytes, frameBytes)]).load 0 o 8 = w.toBitVec := load_local hw'
@@ -187,20 +187,20 @@ theorem challenge_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m
       ((sqS s₁).1.square + (sqS s₁).1 + EW.ofNat (2 ^ 61)) := by
     rw [NativeRustcVm.ewAt_iff]
     refine ⟨?_, ?_, ?_⟩
-    · have hw' := Bus.wordAt_write hm3 (r := 0) (o := 2824) (sz := frameBytes) rfl (by decide)
+    · have hw' := Bus.wordAt_write hm3 (r := 0) (o := 2824) (sz := frameBytes) rfl (by native_decide)
         (v := .bin .eor .W64 (.bin .eor .W64 (.load 0 3688 8) (.load 0 2824 8)) (.lit (2 ^ 61)))
-        (by decide)
+        (by native_decide)
       rw [(lifted_limbs (sqS s₁).1.square (sqS s₁).1).1]
       have hLit : UInt64.ofBitVec (BitVec.ofNat 64 (2 ^ 61)) = 2305843009213693952 := rfl
       simpa only [Sym.eval, eor64, sq0, nc0, UInt64.ofBitVec_xor, UInt64.ofBitVec_toBitVec,
         UInt64.xor_comm (sqS s₁).1.c0, hLit] using hw'
-    · have hw' := Bus.wordAt_write hm3 (r := 0) (o := 2832) (sz := frameBytes) rfl (by decide)
-        (v := .bin .eor .W64 (.load 0 2832 8) (.load 0 3696 8)) (by decide)
+    · have hw' := Bus.wordAt_write hm3 (r := 0) (o := 2832) (sz := frameBytes) rfl (by native_decide)
+        (v := .bin .eor .W64 (.load 0 2832 8) (.load 0 3696 8)) (by native_decide)
       rw [(lifted_limbs (sqS s₁).1.square (sqS s₁).1).2.1]
       simpa only [loc, NativeRustcVm.addr_add_add, Sym.eval, eor64, sq1, nc1,
         UInt64.ofBitVec_xor, UInt64.ofBitVec_toBitVec] using hw'
-    · have hw' := Bus.wordAt_write hm3 (r := 0) (o := 2840) (sz := frameBytes) rfl (by decide)
-        (v := .bin .eor .W64 (.load 0 2840 8) (.load 0 3704 8)) (by decide)
+    · have hw' := Bus.wordAt_write hm3 (r := 0) (o := 2840) (sz := frameBytes) rfl (by native_decide)
+        (v := .bin .eor .W64 (.load 0 2840 8) (.load 0 3704 8)) (by native_decide)
       rw [(lifted_limbs (sqS s₁).1.square (sqS s₁).1).2.2]
       simpa only [loc, NativeRustcVm.addr_add_add, Sym.eval, eor64, sq2, nc2,
         UInt64.ofBitVec_xor, UInt64.ofBitVec_toBitVec] using hw'
@@ -209,16 +209,16 @@ theorem challenge_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m
   have hyAt : EWAt st3.data.dmem yInvRegion.addr ⟨1, 0, 1⟩ :=
     keep_ro h hb5 (r := yInvRegion) (by simp) (Nat.le_refl _) h.2.2.2.2.1.2
   have hyN : NoWrap yInvRegion.addr 24 := (ro_ok h (r := yInvRegion) (by simp)).2
-  have he : frameBytes + ewMulStack ≤ verifyLayerStack := by decide
-  have hloc := (ctx h).outOk (hb5.at_ h) he (show 2824 + 24 ≤ frameBytes by decide)
+  have he : frameBytes + ewMulStack ≤ verifyLayerStack := by native_decide
+  have hloc := (ctx h).outOk (hb5.at_ h) he (show 2824 + 24 ≤ frameBytes by native_decide)
   have hyS : OffStack st3.data yInvRegion.addr 24 ewMulStack :=
     (ctx h).apart (hb5.at_ h) he (ro_stack h (r := yInvRegion) (by simp))
   have ht4 : TStateAt st3.data.dmem (tA m0) a (sqS s₁).2 := by
     exact ht3.frame (hm3.kept (wf_fr h hb4)) (fun _ hw' ↦ Bus.Gkr.frame_not_tstate (ctx h) hw')
       (NativeRustcVm.SameOutside.mono (hm3.sameOutside (wf_fr h hb4)) fun _ hw' ↦
-        Bus.Written.inRange (r := 0) rfl (Bus.frame_mapped h.1 bounds_frame).2 (by decide) hw')
+        Bus.Written.inRange (r := 0) rfl (Bus.frame_mapped h.1 bounds_frame).2 (by native_decide) hw')
   have ho3 : st3.data.regs.X0.toBitVec = loc m0 3712 := hm3.regs .X0 (.ptr 0 3712) rfl
-  refine mul_call h hb5 hmul (o := 3712) (by decide)
+  refine mul_call h hb5 hmul (o := 3712) (by native_decide)
     (next := Host.addrOf (k + b33Offset)) (by simpa only [PcOk, Nat.add_assoc, b32_next] using hc3)
     ho3 (ho.symm ▸ hplus) (hy.symm ▸ hyAt)
     (ho.symm ▸ hloc.2.1) (ho.symm ▸ hloc.2.2.2.2.1) (hy.symm ▸ hyN) (hy.symm ▸ hyS)
@@ -238,7 +238,7 @@ theorem challenge_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m
     rcases hq with hq | hq | hq
     · exact .inl hq
     · exact .inr (.inl hq)
-    · have hle : spongeBytes ≤ tstateBytes := by decide
+    · have hle : spongeBytes ≤ tstateBytes := by native_decide
       have hn := (pre_ts h).footprint.1.2
       exact .inr (.inr (NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono hn hle) hn
         (Nat.le_refl _) (by omega)))
@@ -251,24 +251,24 @@ theorem challenge_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m
         InRange (loc m0 3712) 24 q ∨ InRange (tA m0) tstateBytes q) :=
     NativeRustcVm.SameOutside.mono hm4 fun _ hq ↦ hq.elim Or.inl (fun hq ↦ .inr (.inl hq))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (wf_fr h hb) rfl
-  refine cont m4 hb6 hs4 (keep_ts_local h hb5 he (by decide) hk4 hm4 ht4) he20 ?_ ?_ ?_
+  refine cont m4 hb6 hs4 (keep_ts_local h hb5 he (by native_decide) hk4 hm4 ht4) he20 ?_ ?_ ?_
   · intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl <;>
       exact (hregs _ rfl (Bus.Gkr.reg_of hm2 rfl) (Bus.Gkr.reg_of hm3 rfl)).trans (Bus.Gkr.reg_of hm1 rfl)
   · rw [← hd1]
-    have h₁ := local_same h hb1 (o := 0) (n := 1232) (by decide) (by decide) (by decide) (.inl (by decide)) hmem2
-    have h₂ := local_same h hb3 (o := 0) (n := 1232) (by decide) (by decide) (by decide) (.inl (by decide)) hmem3
+    have h₁ := local_same h hb1 (o := 0) (n := 1232) (by native_decide) (by native_decide) (by native_decide) (.inl (by native_decide)) hmem2
+    have h₂ := local_same h hb3 (o := 0) (n := 1232) (by native_decide) (by native_decide) (by native_decide) (.inl (by native_decide)) hmem3
     have h₃ := local_same_block h hb4 hm3 (o := 0) (n := 1232) (p := 2824) (l := 24)
-      (by decide) (.inl (by decide)) (by decide)
-    have h₄ := local_same h hb5 (o := 0) (n := 1232) he (by decide) (by decide) (.inl (by decide)) hmem4
+      (by native_decide) (.inl (by native_decide)) (by native_decide)
+    have h₄ := local_same h hb5 (o := 0) (n := 1232) he (by native_decide) (by native_decide) (.inl (by native_decide)) hmem4
     rw [hd2] at h₂
     exact (h₁.trans h₂).trans (h₃.trans h₄)
   · rw [← hd1]
-    have h₁ := before_call h hb1 (N := squeezeStack) (o := 3688) (n := 24) (by decide) (by decide) hmem2
-    have h₂ := before_call h hb3 (N := ewSquareStack) (o := 2824) (n := 24) (by decide) (by decide) hmem3
-    have h₃ := before_block h hm3 (wf_fr h hb4) (by decide)
-    have h₄ := before_call h hb5 (N := ewMulStack) (o := 3712) (n := 24) he (by decide) hmem4
+    have h₁ := before_call h hb1 (N := squeezeStack) (o := 3688) (n := 24) (by native_decide) (by native_decide) hmem2
+    have h₂ := before_call h hb3 (N := ewSquareStack) (o := 2824) (n := 24) (by native_decide) (by native_decide) hmem3
+    have h₃ := before_block h hm3 (wf_fr h hb4) (by native_decide)
+    have h₄ := before_call h hb5 (N := ewMulStack) (o := 3712) (n := 24) he (by native_decide) hmem4
     rw [hd2] at h₂
     exact (h₁.trans h₂).trans (h₃.trans h₄)
 

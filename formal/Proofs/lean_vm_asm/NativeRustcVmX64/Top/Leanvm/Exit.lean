@@ -52,9 +52,9 @@ theorem exit8 (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 leanvmVe
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b8Offset))
     (hf : Frame m0 48 [] 48 st.data) (hd : st.data.dmem = m0.dmem) (hz : reg st.data .rax = 0#64)
     (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe) (Fin a m0 0) st := by
-  have hfnw := frame_noWrap (F := 48) hst (by decide)
+  have hfnw := frame_noWrap (F := 48) hst (by native_decide)
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 48) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)
+    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b8 hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial)
@@ -62,7 +62,7 @@ theorem exit8 (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 leanvmVe
   obtain ⟨hepi, hmem, hrax⟩ := ok_b8
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm hepi
   simp only [PcOk] at hpc'
-  refine .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by decide), hrsp, ?_, ?_, hsv⟩
+  refine .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by native_decide), hrsp, ?_, ?_, hsv⟩
   · rw [show reg st'.data .rax = _ from hm.regs .rax _ hrax]; exact hz
   · show NativeRustcVm.SameOutside m0.dmem st'.data.dmem _
     rw [hm.dmem_eq hwf hmem]
@@ -74,9 +74,9 @@ theorem exit7 (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 leanvmVe
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hf : Frame m0 48 [] 48 st.data) (hd : st.data.dmem = m0.dmem)
     (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe) (Fin a m0 0) st := by
-  have hfnw := frame_noWrap (F := 48) hst (by decide)
+  have hfnw := frame_noWrap (F := 48) hst (by native_decide)
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 48) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)
+    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b7 hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial)
@@ -95,9 +95,9 @@ theorem exitBody {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog k
     (hpc : st.pc = Host.addrOf kk) (hf : Frame m0 48 slots 8 st.data)
     (hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem (NativeRustcVm.InRange (fb m0) 48))
     (a : NativeVm.Entry.Areas) : Eventually (step1 Host.exe) (Fin a m0 0) st := by
-  have hfnw := frame_noWrap (F := 48) hst (by decide)
+  have hfnw := frame_noWrap (F := 48) hst (by native_decide)
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 48) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)
+    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at hk hx hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial)
@@ -105,7 +105,7 @@ theorem exitBody {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog k
   obtain ⟨hepi, hmem, hrax⟩ := hok
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm hepi
   simp only [PcOk] at hpc'
-  refine .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by decide), hrsp, hm.regs .rax _ hrax, ?_,
+  refine .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by native_decide), hrsp, hm.regs .rax _ hrax, ?_,
     hsv⟩
   show NativeRustcVm.SameOutside m0.dmem st'.data.dmem _
   rw [hm.dmem_eq hwf hmem]

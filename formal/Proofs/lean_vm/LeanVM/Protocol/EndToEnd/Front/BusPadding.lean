@@ -36,13 +36,13 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol CompPoly CMlPoly
 /-- `eOfNat 0` is zero. -/
 private theorem eOfNat_zero' : eOfNat 0 = 0 := by
   unfold eOfNat
-  rw [show K.ofBits 0 = 0 by decide +kernel]
+  rw [show K.ofBits 0 = 0 by native_decide]
   simp
 
 /-- `eOfNat 1` is one. -/
 private theorem eOfNat_one' : eOfNat 1 = 1 := by
   unfold eOfNat
-  rw [show K.ofBits 1 = 1 by decide +kernel]
+  rw [show K.ofBits 1 = 1 by native_decide]
   simp
 
 /-- Nothing lies above every row: no row of `2^m` is at least `2^m`. -/

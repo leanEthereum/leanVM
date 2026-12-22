@@ -94,12 +94,12 @@ theorem sp_layers_arms (h : Cmd.SatList rd ρ spLayers) :
   obtain ⟨⟨-, h0, -, h1, -⟩, ht⟩ := h
   refine ⟨fun l hl => ?_, fun w hw => ?_⟩
   · interval_cases l
-    · exact sp_match_arm (by decide) h0
-    · exact sp_match_arm (by decide) h1
+    · exact sp_match_arm (by native_decide) h0
+    · exact sp_match_arm (by native_decide) h1
   · have e : spTopArms w = spWinArms (w + 2) := by interval_cases w <;> rfl
     have := ht w (Nat.zero_le _) hw
     rw [e] at this
-    exact sp_match_arm (by interval_cases w <;> decide) this
+    exact sp_match_arm (by interval_cases w <;> native_decide) this
 
 /-! ## The arms' equations -/
 

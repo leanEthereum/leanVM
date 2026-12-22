@@ -33,7 +33,7 @@ theorem out_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineS
       rcases h' with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hE⟩
       · exact Or.inr ⟨64 - (z + 1), by omega, z + 1, rfl, hlt, hpc', hI'⟩
       · exact Or.inl ⟨hpc', hE⟩)
-    ⟨0, rfl, by decide, hpc, hI⟩
+    ⟨0, rfl, by native_decide, hpc, hI⟩
 
 /-- `b18`: the next lane, or the output complete. -/
 theorem out_lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
@@ -90,7 +90,7 @@ theorem output (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
             rcases h' with ⟨hlt, hpc', hI'⟩ | h'
             · exact Or.inr ⟨25 - (l + 1), by omega, l + 1, rfl, hlt, hpc', hI'⟩
             · exact Or.inl h')
-      ⟨0, rfl, by decide, hpc1, hI1⟩
+      ⟨0, rfl, by native_decide, hpc1, hI1⟩
 
 /-- **`linear_transpose` meets its contract**, given `keccak_pi`'s. -/
 theorem linearTranspose_spec (hp : Placed code k)

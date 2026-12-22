@@ -26,12 +26,12 @@ open NativeRustcVm (ewsOf wordOf ewOf)
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by native_decide
 
 theorem stack_le : 112 + formTermsStack ≤ blockFormStack ∧
-    112 + formBufAddScaledStack ≤ blockFormStack := by decide
+    112 + formBufAddScaledStack ≤ blockFormStack := by native_decide
 
-theorem hF : 112 ≤ blockFormStack := by decide
+theorem hF : 112 ≤ blockFormStack := by native_decide
 
 /-- The tuple's span. -/
 @[expose] def tsp (m0 : MachineData) : NativeRustcVm.Data.Span :=
@@ -206,7 +206,7 @@ private theorem finishTurn (hp : Placed code k) {m0 : MachineData} (hpre : Block
   by_cases hfit : (g m0 (j + 1)).size ≤ formCap
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hfit)] at hres7
     obtain ⟨hal, hform⟩ := hres7
-    rw [hal, decide_eq_false (by decide)] at hpc8
+    rw [hal, decide_eq_false (by native_decide)] at hpc8
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc8
     refine .done _ (Or.inr ⟨hpc8.trans (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.BlockForm.b7_next)),
       ⟨hfr8, hd8 ▸ S7, hjl, (hk8.reg' hm8 (by simp)).trans hr.rbx, ?_, ?_, ?_, ?_,
@@ -282,7 +282,7 @@ theorem step (hp : Placed code k)
   obtain ⟨hmid2, hw2, hdi2, hk2⟩ := after_eq run_b9 ▸ ok_b9
   have hfr2 : Frame m0 112 slots 0 st2.data := Frame.of_block hfr1 hwf1 hm2 hmid2 slots_le
   obtain ⟨FW2, S2, F2⟩ := keep_block hpre' hwf1 hm2 (.inr hmid2)
-    (fun w h ↦ ⟨(hw2 w h).1, (hw2 w h).2.trans (by decide)⟩) (words_ok m0)
+    (fun w h ↦ ⟨(hw2 w h).1, (hw2 w h).2.trans (by native_decide)⟩) (words_ok m0)
     (by rw [hd1]; exact hI.words) (by rw [hd1]; exact hI.same) (by rw [hd1]; exact hI.form)
   have hsp2 : rspOf st2.data = stackBelow m0 112 := by rw [hfr2.sp, off_zero]
   have e2di : (reg st2.data .rdi).toNat = (tsp m0).start + j :=
@@ -341,7 +341,7 @@ theorem step (hp : Placed code k)
     obtain ⟨hmid6, hw6, hdi6, hsi6, hcx6, hk6⟩ := after_eq run_b6 ▸ ok_b6
     have hfr6 : Frame m0 112 slots 0 st6.data := Frame.of_block hfr5 hwf5 hm6 hmid6 slots_le
     obtain ⟨FW6, S6, F6⟩ := keep_block hpre' hwf5 hm6 (.inr hmid6)
-      (fun w h ↦ ⟨(hw6 w h).1, (hw6 w h).2.trans (by decide)⟩) (words_ok m0)
+      (fun w h ↦ ⟨(hw6 w h).1, (hw6 w h).2.trans (by native_decide)⟩) (words_ok m0)
       FW5 S5 F5
     have hsp6 : rspOf st6.data = stackBelow m0 112 := by rw [hfr6.sp, off_zero]
     have hsame6 : NativeRustcVm.SameOutside st5.data.dmem st6.data.dmem
@@ -369,7 +369,7 @@ theorem step (hp : Placed code k)
       rw [off_off]
       exact hm6.get?_mem0 hwf5 (not_written0 hwf5 hm6 (writesIn_of_mid hmid6) (j := 16 + i)
         (by omega) (fun w h _ ↦ .inl (by have := (hw6 w h).2; omega)))
-    have hlocal := ewArgOk_local hst hle2 (o := 16) (by decide) (by decide) hsp6 hfr6.kept
+    have hlocal := ewArgOk_local hst hle2 (o := 16) (by native_decide) (by native_decide) hsp6 hfr6.kept
     have hlocalApart : NativeRustcVm.Apart (fo m0) formBufBytes (off (stackBelow m0 112) 16) 24 := by
       have ha := apart_frame hFo.2 hst.1 hF
       have hx : (off (stackBelow m0 112) 16).toNat = (stackBelow m0 112).toNat + 16 :=
@@ -448,7 +448,7 @@ theorem step (hp : Placed code k)
     have hT5 : TermsAt st5.data.dmem (reg st3.data .rax) (formAt ((tsp m0).start + j)) :=
       termsAt_keep hsame (hd4 ▸ hT3) fun i hi hq ↦
         NativeRustcVm.Apart.not_inRange_add (apart_frame hTo hst.1 hF) hTr.2 hnwF hi
-          (inRange_le hq (by decide))
+          (inRange_le hq (by native_decide))
     exact tail st5 hpc (Frame.of_block hfr4 hwf hm hmid slots_le) FW5 S5 F5 hT5
       (fun r hr ↦ (K r hr).trans (K4 r hr)) hweight
   by_cases hjw : j < (reg m0 .rdx).toNat
@@ -486,7 +486,7 @@ theorem step (hp : Placed code k)
       rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray,
         List.getElem?_eq_getElem (by simpa using hjw), Option.getD_some,
         NativeRustcVm.getElem_ewsOf, ← hkeep]
-      have hl := ewAt_write_loads hm5 (r := 0) (sz := 120) rfl (by decide) hstore5
+      have hl := ewAt_write_loads hm5 (r := 0) (sz := 120) rfl (by native_decide) hstore5
       change NativeRustcVm.EWAt st5.data.dmem (off (stackBelow m0 112) 16)
         (ewOf st4.data.dmem p)
       change NativeRustcVm.EWAt st5.data.dmem (off (stackBelow m0 112) 16)
@@ -506,7 +506,7 @@ theorem step (hp : Placed code k)
     unfold slice
     rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray,
       List.getElem?_eq_none (by simpa using hjw), Option.getD_none]
-    exact ewAt_write_words hm5 (r := 0) (sz := 120) rfl (by decide) hstore5 rfl rfl rfl
+    exact ewAt_write_words hm5 (r := 0) (sz := 120) rfl (by native_decide) hstore5 rfl rfl rfl
 
 omit [Host] in
 theorem add_toUInt64 {a b : Nat} (h : a + b < 2 ^ 64) :
@@ -538,7 +538,7 @@ theorem blockForm_spec (hp : Placed code k)
       trivial) fun stA hmA hpcA ↦ ?_
   obtain ⟨hproA, hwA, hwrA, hbxA, h15_A, hkA⟩ := after_eq run_pro ▸ ok_pro
   have hfrA : Frame m0 112 slots 8 stA.data :=
-    Frame.of_prologue Frame.entry hwf0 hmA hproA slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hmA hproA slots_le (by native_decide)
   have SA : Same m0 blockFormStack (fo m0) formBufBytes stA.data.dmem :=
     Same.block hst hF (fun _ _ ↦ rfl) hwf0 hmA hwA (belowRet_of_pro hproA)
   have FWA : FrameWords m0 112 stA.data.dmem [(56, UInt64.ofBitVec (reg m0 .rdx))] := by
@@ -549,7 +549,7 @@ theorem blockForm_spec (hp : Placed code k)
       (hwrA.find (by simp)) rfl
   have betaA : NativeRustcVm.EWAt stA.data.dmem (off (stackBelow m0 112) 18)
       (ewOf m0.dmem (reg m0 .rcx)) := by
-    have hl := ewAt_write_loads hmA (r := 0) (sz := 120) (src := 1) (s := 0) rfl (by decide)
+    have hl := ewAt_write_loads hmA (r := 0) (sz := 120) (src := 1) (s := 0) rfl (by native_decide)
       (show Wrote 0 [(18, .load 1 0 8), (26, .load 1 8 8), (34, .load 1 16 8)] _ from
         fun p hp ↦ hwrA p (List.mem_cons_of_mem _ hp))
     change NativeRustcVm.EWAt stA.data.dmem (off (stackBelow m0 112) 18)
@@ -562,7 +562,7 @@ theorem blockForm_spec (hp : Placed code k)
     (by simp [b0]) hp) run_initForm hwfA nofun
     (hpcA.trans (congrArg Host.addrOf (by
       change k + entryOffset + pro.length = k + (b0Offset + 17)
-      rw [size_pro, show entryOffset = b0Offset by decide, Nat.add_assoc])))
+      rw [size_pro, show entryOffset = b0Offset by native_decide, Nat.add_assoc])))
     (match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨hfrA.rsp_eval, known_ptr rfl (hkA.reg' hmA (by simp)), trivial⟩ trivial trivial trivial)
     fun st1 hm1 hpc1 ↦ ?_
@@ -573,15 +573,15 @@ theorem blockForm_spec (hp : Placed code k)
     FrameWords.block hwfA hm1 (writesIn_of_mid hmid1) (by simp)
       (fun _ _ w hw hzero ↦ False.elim (by have := (hw1 w hw).1; omega)) FWA
   have F1 : FormBufAt st1.data.dmem (fo m0) (g m0 0) := by
-    refine ⟨show 1 ≤ 247 by decide, ?_, fun i hi ↦ ?_⟩
+    refine ⟨show 1 ≤ 247 by native_decide, ?_, fun i hi ↦ ?_⟩
     · rw [← off_zero (fo m0)]
-      exact wordAt_write_eq hm1 (b := fo m0) rfl (by decide) (.lit 1) (hwr1.find (by simp)) rfl
+      exact wordAt_write_eq hm1 (b := fo m0) rfl (by native_decide) (.lit 1) (hwr1.find (by simp)) rfl
     · have hi0 : i = 0 := by simpa [g, bf_zero, FormW.const] using hi
       subst hi0
-      refine ⟨show 0 ≤ 2 by decide, ?_, nofun, nofun, ?_⟩
+      refine ⟨show 0 ≤ 2 by native_decide, ?_, nofun, nofun, ?_⟩
       · rw [show off (off (fo m0) 8) (termBytes * 0) = off (fo m0) 8 by rw [off_off]; rfl]
-        have hd := hm1.bytesAt_write (r := 1) (o := 8) (n := 2) (b := fo m0) rfl (by decide) hdeg
-        have hbytes : (List.range 2).map (byteOf (0 : BitVec 64)) = NativeRustcVm.shortBytes 0 := by decide
+        have hd := hm1.bytesAt_write (r := 1) (o := 8) (n := 2) (b := fo m0) rfl (by native_decide) hdeg
+        have hbytes : (List.range 2).map (byteOf (0 : BitVec 64)) = NativeRustcVm.shortBytes 0 := by native_decide
         change NativeRustcVm.BytesAt st1.data.dmem (off (fo m0) 8) (NativeRustcVm.shortBytes 0)
         rw [← hbytes]
         exact hd
@@ -589,7 +589,7 @@ theorem blockForm_spec (hp : Placed code k)
         exact initForm_coeff (after_eq run_initForm ▸ hm1) hwfA rfl rfl betaA
   have e1bx : reg st1.data .rbx = fo m0 := by
     have hb : reg st1.data .rbx = reg stA.data .rbx :=
-      hm1.regs .rbx (.reg .rbx) (by decide)
+      hm1.regs .rbx (.reg .rbx) (by native_decide)
     exact hb.trans (hmA.regs .rbx (.reg .r8) hbxA)
   have e1_15 : reg st1.data .r15 = reg m0 .rsi :=
     (hk1.reg' hm1 (by simp)).trans (hmA.regs .r15 _ h15_A)
@@ -628,7 +628,7 @@ theorem blockForm_spec (hp : Placed code k)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf1 nofun
     (hpc1.trans (congrArg Host.addrOf (by
       change k + (b0Offset + 17) + initForm.length = k + b1Offset
-      have hn : b0Offset + 17 + initForm.length = b1Offset := by decide
+      have hn : b0Offset + 17 + initForm.length = b1Offset := by native_decide
       omega)))
     (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hfr1.rsp_eval, trivial⟩ ⟨rfl, trivial⟩
       ⟨by show (reg st1.data .rdi).toNat < 161; rw [e1di]; exact htu', trivial⟩ trivial)

@@ -152,7 +152,7 @@ theorem RunsS.ctor {d d' : Dict} {k : ℕ} {ts : List Term} {vs : List MachineVa
   obtain ⟨hcA, hcB⟩ := codeAt_append.1 hc₂
   obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := const_spec hcA.head hpc₁
   have hk₂ : Keeps D₁ s₁.m s₂.m := by
-    rw [hm₂]; exact Keeps.update_reg hI₁.noReg (by decide) (by decide)
+    rw [hm₂]; exact Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)
   obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := store_spec hcA.tail hpc₂
   have hh₂ : s₂.m rHP = s₁.m rHP := hk₂.hp
   have hv₂ : s₂.m rV = k := by rw [hm₂, Function.update_self]
@@ -218,7 +218,7 @@ theorem RunsS.field {d d' : Dict} {i k : ℕ} {t : Term} {fs : List MachineValue
   -- the record's pointer into `rP`
   obtain ⟨s₂, h₂, hpc₂, hk₂, hx₂, -, hv₂⟩ := fetch_op (R := rP) hcf hpc₁ limbs_heapTop hI₁' hF₁
     hop₁ (fun off ho ↦ Nat.lt_trans (Nat.lt_of_lt_of_le (hsl₁ off (ho ▸ List.mem_cons_self)) hle)
-      (frameSize_lt_poolSize f)) (by decide) (by decide)
+      (frameSize_lt_poolSize f)) (by native_decide) (by native_decide)
   have hI₂ := hI₁'.keeps hk₂
   have hF₂ := hF₁.keeps hk₂
   obtain ⟨hp, -, hfs⟩ := hv₂.ctor_inv
@@ -227,14 +227,14 @@ theorem RunsS.field {d d' : Dict} {i k : ℕ} {t : Term} {fs : List MachineValue
   obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := addrI_spec (a := A) hca hpc₂ (hI₂.pool (by omega))
     (limbs_le_A (by have := hI₂.le_max hpi; omega))
   have hk₃ : Keeps D₁ s₂.m s₃.m := by
-    rw [hm₃]; exact Keeps.update_reg hI₂.noReg (by decide) (by decide)
+    rw [hm₃]; exact Keeps.update_reg hI₂.noReg (by native_decide) (by native_decide)
   have hpT : s₂.m rP + (1 + i) ≠ rT := fun h ↦ by
     have := hI₂.noReg _ hpi; rw [show s₂.m rP + 1 + i = s₂.m rP + (1 + i) by omega, h] at this
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
   obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := load_spec hcl
     (by rw [hpc₃]; simp only [List.length_append, addrI_length]; omega)
   have hk₄ : Keeps D₁ s₃.m s₄.m := by
-    rw [hm₄]; exact Keeps.update_reg hI₂.noReg (by decide) (by decide)
+    rw [hm₄]; exact Keeps.update_reg hI₂.noReg (by native_decide) (by native_decide)
   have hv₄ : s₄.m rV = s₂.m (s₂.m rP + 1 + i) := by
     rw [hm₄, Function.update_self, hm₃, Function.update_self, Function.update_of_ne hpT,
       Nat.add_assoc]
@@ -245,7 +245,7 @@ theorem RunsS.field {d d' : Dict} {i k : ℕ} {t : Term} {fs : List MachineValue
   obtain ⟨hdl, -, -⟩ := destCell_lt hL (hI₁'.keeps hk₂₄) (hF₁.keeps hk₂₄) hdf₁ hle
   obtain ⟨s₅, h₅, hpc₅, hk₅, hw₅, hx₅⟩ := put_word hcp
     (by rw [hpc₄]; simp only [List.length_append, List.length_singleton]; omega) limbs_heapTop
-    (hI₁'.keeps hk₂₄) (hF₁.keeps hk₂₄) hdf₁ hle (by decide)
+    (hI₁'.keeps hk₂₄) (hF₁.keeps hk₂₄) hdf₁ hle (by native_decide)
   have hk := hk₂₄.trans hk₅
   obtain ⟨hI', hF', hE', hfp', hd'⟩ := freeze_dest hL (hI₁'.keeps hk) (hF₁.keeps hk) hdf₁ hle
   have := (hI₁'.keeps hk₂₄).hp.2
@@ -306,7 +306,7 @@ theorem RunsS.closure {d d' : Dict} {f : ℕ} {ts : List Term} {vs : List Machin
   -- `rV := entry f; m[h] := rV; rV := n; m[h + 1] := rV`
   obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := const_spec hcA.head hpc₁
   have hk₂ : Keeps D₁ s₁.m s₂.m := by
-    rw [hm₂]; exact Keeps.update_reg hI₁.noReg (by decide) (by decide)
+    rw [hm₂]; exact Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)
   obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := store_spec hcA.tail.head hpc₂
   have hh₂ : s₂.m rHP = s₁.m rHP := hk₂.hp
   have hv₂ : s₂.m rV = (layoutOf P).entry f := by rw [hm₂, Function.update_self]
@@ -317,19 +317,19 @@ theorem RunsS.closure {d d' : Dict} {f : ℕ} {ts : List Term} {vs : List Machin
     rw [hm₃]; exact Keeps.update_unfrozen hreg (hI₁.fresh _ (Nat.le_refl _))
   obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := const_spec hcA.tail.tail.head hpc₃
   have hk₄ : Keeps D₁ s₃.m s₄.m := by
-    rw [hm₄]; exact Keeps.update_reg hI₁.noReg (by decide) (by decide)
+    rw [hm₄]; exact Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)
   have hk₁₄ := hk₂.trans (hk₃.trans hk₄)
   have hh₄ : s₄.m rHP = s₁.m rHP := hk₁₄.hp
-  have hT : rT < regEnd := by decide
-  have hV : rV < regEnd := by decide
+  have hT : rT < regEnd := by native_decide
+  have hV : rV < regEnd := by native_decide
   obtain ⟨s₅, h₅, hpc₅, hm₅⟩ := fwdI_spec (a := A) hcF
-    (by simp only [hpc₄, List.length_cons, List.length_nil]) (by decide)
+    (by simp only [hpc₄, List.length_cons, List.length_nil]) (by native_decide)
     ((hI₁.keeps hk₁₄).pool (by omega))
     (limbs_le_A (by rw [hh₄]; have := hI₁'.hp.2; omega))
   rw [hh₄] at hm₅
   have hk₅ : Keeps D₁ s₄.m s₅.m := by
     rw [hm₅]
-    exact (Keeps.update_reg hI₁.noReg (by decide) (by decide)).trans
+    exact (Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)).trans
       (Keeps.update_unfrozen (by omega) (hI₁.fresh _ (Nat.le_succ _)))
   have hk₁₅ := hk₁₄.trans hk₅
   have hh₅ : s₅.m rHP = s₁.m rHP := hk₁₅.hp
@@ -485,14 +485,14 @@ theorem RunsS.case {d₀ d₁ d₂ : Dict} {t b : Term} {alts : List Term} {ars 
   -- `rP := p`, `rG := k`
   obtain ⟨s₂, h₂, hpc₂, hk₂, hx₂, -, hv₂⟩ := fetch_op (R := rP) hc₂.left hpc₁ limbs_heapTop hI₁'
     hF₁ hop₁ (fun off ho ↦ Nat.lt_trans (Nat.lt_of_lt_of_le (hsl₁ off (ho ▸ List.mem_cons_self))
-      (by omega)) (frameSize_lt_poolSize f)) (by decide) (by decide)
+      (by omega)) (frameSize_lt_poolSize f)) (by native_decide) (by native_decide)
   obtain ⟨hp, hpk, hfs⟩ := hv₂.ctor_inv
   obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := load_spec hc₂.right hpc₂
   have hpc₃' : s₃.pc = pcD := by rw [hpc₃, ← hpcD, fetchI_length]; omega
   have hk₃ : Keeps D₁ s₂.m s₃.m := by
-    rw [hm₃]; exact Keeps.update_reg hI₁.noReg (by decide) (by decide)
+    rw [hm₃]; exact Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)
   have hG₃ : s₃.m rG = k := by rw [hm₃, Function.update_self, hpk]
-  have hP₃ : s₃.m rP = s₂.m rP := by rw [hm₃, Function.update_of_ne (by decide)]
+  have hP₃ : s₃.m rP = s₂.m rP := by rw [hm₃, Function.update_of_ne (by native_decide)]
   have hk₁₃ := hk₂.trans hk₃
   have hone₃ : s₃.m rOne = 1 := by rw [hk₁₃ _ (.inr (.inl rfl))]; exact hI₁.one
   -- the dispatch to alternative `k`
@@ -500,10 +500,10 @@ theorem RunsS.case {d₀ d₁ d₂ : Dict} {t b : Term} {alts : List Term} {ars 
     dispatch_spec hP hc₃ hpc₃' hone₃ hG₃ hstart (by rw [hlenA]; exact h0)
   have hk₄ : Keeps D₁ s₃.m s₄.m := fun y hy ↦ hx₄ y (by
     rintro rfl
-    rcases hy with h | h | h | h | h <;> first | exact absurd h (by decide) |
-      exact absurd (hI₁.noReg _ h) (by decide))
+    rcases hy with h | h | h | h | h <;> first | exact absurd h (by native_decide) |
+      exact absurd (hI₁.noReg _ h) (by native_decide))
   have hk₁₄ := hk₁₃.trans hk₄
-  have hP₄ : s₄.m rP = s₂.m rP := by rw [hx₄ _ (by decide), hP₃]
+  have hP₄ : s₄.m rP = s₂.m rP := by rw [hx₄ _ (by native_decide), hP₃]
   -- its fields
   obtain ⟨s₅, D₅, h₅, hpc₅, hI₅, hF₅, hE₅, -, hhp₅, hnew₅, hv₅, hx₅⟩ :=
     fields_spec (P := P) (f := f) (fp := fp) (sl := sl) (p := s₂.m rP) (fs := fs) limbs_heapTop
@@ -541,7 +541,7 @@ theorem RunsS.case {d₀ d₁ d₂ : Dict} {t b : Term} {alts : List Term} {ars 
   -- the jump to the end
   obtain ⟨s₇, h₇, hpc₇, hm₇⟩ := jmpI_spec hcJ hpc₆ h₆.inv.one
   have hk₇ : Keeps D₆ s₆.m s₇.m := by
-    rw [hm₇]; exact Keeps.update_reg h₆.inv.noReg (by decide) (by decide)
+    rw [hm₇]; exact Keeps.update_reg h₆.inv.noReg (by native_decide) (by native_decide)
   have hlim : limbs (s₂.m rP) ≤ A := limbs_le_of limbs_heapTop ((hI₁'.keeps hk₂).le_max hp)
   have hown : RunPost P s₁ s₅ D₁ D₅ d₁ _ :=
     .keep (((h₂.trans (h₃.trans h₄)).trans h₅)) hI₅.cap hE₄₅ hh₅ hd₅
@@ -553,7 +553,7 @@ theorem RunsS.case {d₀ d₁ d₂ : Dict} {t b : Term} {alts : List Term} {ars 
     ((hfp₁.of_res (dest := dest)).mono (Nat.le_refl _) (by omega) (Nat.le_refl _)).trans
       (((hfp₅.of_res (dest := dest)).mono (by omega) (by omega) (Nat.le_refl _)).trans
         (hfp₆.mono (by omega) (by omega) (by omega))),
-    hd₆.mono hk₇.ext (fun _ ↦ by rw [hm₇, Function.update_of_ne (by decide)])⟩
+    hd₆.mono hk₇.ext (fun _ ↦ by rw [hm₇, Function.update_of_ne (by native_decide)])⟩
 
 /-! ## Without the dictionary -/
 

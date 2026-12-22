@@ -114,7 +114,7 @@ theorem nodeD_set {t : ℕ} (ht : t < 256) (hn : t ≠ tagNode) (d : Dict) (k v 
 private theorem get_nodeKey_set (d : Dict) (j f j' f' v : ℕ) :
     (d.set (nodeKey j f) v).get (nodeKey j' f') =
       if 4 * j' + f' = 4 * j + f then v else d.get (nodeKey j' f') := by
-  rw [nodeKey, nodeKey, get_set_tagKey d (by decide) (by decide)]
+  rw [nodeKey, nodeKey, get_set_tagKey d (by native_decide) (by native_decide)]
   simp
 
 theorem nodeD_writeNode (d : Dict) (n out inp parent len j : ℕ) :
@@ -129,10 +129,10 @@ theorem nodeD_writeNode (d : Dict) (n out inp parent len j : ℕ) :
 
 theorem keeps_writeNode (d : Dict) (n out inp parent len : ℕ) :
     Keeps [tagNode] d (writeNode d n out inp parent len) :=
-  (((Keeps.set (by decide) List.mem_cons_self _ _ _).trans
-    (Keeps.set (by decide) List.mem_cons_self _ _ _)).trans
-    (Keeps.set (by decide) List.mem_cons_self _ _ _)).trans
-    (Keeps.set (by decide) List.mem_cons_self _ _ _)
+  (((Keeps.set (by native_decide) List.mem_cons_self _ _ _).trans
+    (Keeps.set (by native_decide) List.mem_cons_self _ _ _)).trans
+    (Keeps.set (by native_decide) List.mem_cons_self _ _ _)).trans
+    (Keeps.set (by native_decide) List.mem_cons_self _ _ _)
 
 /-- The bytes path `i` absorbed, then `acc`: its parent's, then the block from the parent's state
 to its query's input. A path extends an earlier one; one that does not is the root. Each entry is
@@ -209,16 +209,16 @@ theorem get_markEdge (d : Dict) (x y : KeccakState) {t : ℕ} (ht : t < 256) (k 
     (markEdge d x y).get (tagKey t k) =
       if t = tagOut ∧ k = packState y then 1
       else if t = tagIn ∧ k = packState x then 1 else d.get (tagKey t k) := by
-  rw [markEdge, get_set_tagKey _ (by decide) ht, get_set_tagKey _ (by decide) ht]
+  rw [markEdge, get_set_tagKey _ (by native_decide) ht, get_set_tagKey _ (by native_decide) ht]
 
 theorem get_markEdge_cap (d : Dict) (x y : KeccakState) (k : ℕ) :
     (markEdge d x y).get (tagKey tagCap k) = d.get (tagKey tagCap k) := by
-  rw [get_markEdge _ _ _ (by decide)]
+  rw [get_markEdge _ _ _ (by native_decide)]
   rfl
 
 theorem markEdge_ne_zero {d : Dict} (x y : KeccakState) {k : ℕ} (h : d.get (tagKey tagIn k) ≠ 0) :
     (markEdge d x y).get (tagKey tagIn k) ≠ 0 := by
-  rw [get_markEdge _ _ _ (by decide)]
+  rw [get_markEdge _ _ _ (by native_decide)]
   split_ifs <;> simp_all
 
 /-- Marking `(x, y)` marks `x` as an input and `y` as an output. -/
@@ -232,10 +232,10 @@ theorem markEdge_marks (d : Dict) (x y w : KeccakState) :
   constructor <;> split_ifs <;> simp_all
 
 theorem nodeD_markEdge (d : Dict) (x y : KeccakState) : nodeD (markEdge d x y) = nodeD d := by
-  rw [markEdge, nodeD_set (by decide) (by decide), nodeD_set (by decide) (by decide)]
+  rw [markEdge, nodeD_set (by native_decide) (by native_decide), nodeD_set (by native_decide) (by native_decide)]
 
 theorem keeps_markEdge (d : Dict) (x y : KeccakState) : Keeps replayTags d (markEdge d x y) :=
-  (Keeps.set (by decide) (by simp) _ _ _).trans (Keeps.set (by decide) (by simp) _ _ _)
+  (Keeps.set (by native_decide) (by simp) _ _ _).trans (Keeps.set (by native_decide) (by simp) _ _ _)
 
 /-- Path `n` written, extending path `p` by the block to `x` and ending at `y`: the newest path
 of `y`'s capacity. Path `p`'s length is read before any write. -/
@@ -246,14 +246,14 @@ def extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) : Dict :=
 theorem nodeD_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p j : ℕ) :
     nodeD (extendD d n x y p) j =
       if j = n then ⟨y, x, p, (nodeD d p).len + rate⟩ else nodeD d j := by
-  rw [extendD, nodeD_set (by decide) (by decide), nodeD_writeNode, unpackState_packState,
+  rw [extendD, nodeD_set (by native_decide) (by native_decide), nodeD_writeNode, unpackState_packState,
     unpackState_packState]
   rfl
 
 theorem get_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) {t : ℕ} (ht : t < 256)
     (hn : t ≠ tagNode) (k : ℕ) : (extendD d n x y p).get (tagKey t k) =
       if t = tagCap ∧ k = capKey y then n + 1 else d.get (tagKey t k) := by
-  rw [extendD, get_set_tagKey _ (by decide) ht,
+  rw [extendD, get_set_tagKey _ (by native_decide) ht,
     keeps_writeNode _ _ _ _ _ _ t ht (by simpa using hn) k]
 
 theorem get_extendD_of_ne (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) {t : ℕ} (ht : t < 256)
@@ -263,7 +263,7 @@ theorem get_extendD_of_ne (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) {t 
 
 theorem keeps_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) :
     Keeps replayTags d (extendD d n x y p) :=
-  ((keeps_writeNode _ _ _ _ _ _).mono (by simp)).trans (Keeps.set (by decide) (by simp) _ _ _)
+  ((keeps_writeNode _ _ _ _ _ _).mono (by simp)).trans (Keeps.set (by native_decide) (by simp) _ _ _)
 
 theorem pathBytesD_extendD_lt (d : Dict) {n : ℕ} (x y : KeccakState) (p : ℕ) {i : ℕ}
     (hi : i < n) (acc : Bytes) : pathBytesD (extendD d n x y p) i acc = pathBytesD d i acc :=
@@ -336,7 +336,7 @@ theorem WF.mark {d : Dict} {n : ℕ} (hw : WF d n) (x y : KeccakState) :
     WF (markEdge d x y) n := by
   have hp := pathBytesD_of_nodeD (nodeD_markEdge d x y)
   have hk : ∀ i, (markEdge d x y).get (nodeKey i 1) = d.get (nodeKey i 1) := fun i ↦ by
-    rw [nodeKey, get_markEdge _ _ _ (by decide)]
+    rw [nodeKey, get_markEdge _ _ _ (by native_decide)]
     simp
   refine ⟨fun i h0 hi ↦ ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     simp only [nodeD_markEdge, hp, get_markEdge_cap, hk]
@@ -387,17 +387,17 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
     · rw [ite_eq_right hin, show i = n by omega, pathBytesD_extendD _ _ _ hp, hb', nodeD_markEdge]
   have hin : ∀ k, (extendD (markEdge d x z) n x z p).get (tagKey tagIn k) =
       (markEdge d x z).get (tagKey tagIn k) :=
-    get_extendD_of_ne _ _ _ _ _ (by decide) (by decide) (by decide)
+    get_extendD_of_ne _ _ _ _ _ (by native_decide) (by native_decide) (by native_decide)
   have hpn : p ≠ n := by omega
   have hraw : ∀ i, (extendD (markEdge d x z) n x z p).get (nodeKey i 1) =
       if i = n then packState x else d.get (nodeKey i 1) := fun i ↦ by
     have hk : (markEdge d x z).get (nodeKey i 1) = d.get (nodeKey i 1) := by
-      rw [nodeKey, get_markEdge _ _ _ (by decide)]
+      rw [nodeKey, get_markEdge _ _ _ (by native_decide)]
       simp
     unfold extendD writeNode
     have hc : ∀ (D : Dict) (k v : ℕ), (D.set (tagKey tagCap k) v).get (nodeKey i 1) =
         D.get (nodeKey i 1) := fun D k v ↦
-      get_set_ne_tag D (t := tagCap) (t' := tagNode) (by decide) (by decide) (by decide) _ _ _
+      get_set_ne_tag D (t := tagCap) (t' := tagNode) (by native_decide) (by native_decide) (by native_decide) _ _ _
     rw [hc, get_nodeKey_set, get_nodeKey_set, get_nodeKey_set, get_nodeKey_set, hk]
     by_cases hi : i = n
     · subst hi
@@ -416,14 +416,14 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
       exact ⟨h1, h2, markEdge_ne_zero x z h3⟩
     · simp only [hnd, hpn, ↓reduceIte]
       refine ⟨hp, hpc.symm, ?_⟩
-      rw [get_markEdge _ _ _ (by decide)]
+      rw [get_markEdge _ _ _ (by native_decide)]
       simp
   · rw [hb i hi, hnd]
     rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
     · simp only [Nat.ne_of_lt hi, hi, ↓reduceIte]
       exact hw.len i hi
     · simp only [Nat.lt_irrefl, ↓reduceIte, List.length_append, length_blockBytes, hw.len p hp]
-  · rw [get_extendD _ _ _ _ _ (by decide) (by decide)] at hk ⊢
+  · rw [get_extendD _ _ _ _ _ (by native_decide) (by native_decide)] at hk ⊢
     by_cases hk' : k = capKey z
     · simp [hk', hnd]
     · simp only [hk', and_false, ↓reduceIte, get_markEdge_cap] at hk ⊢
@@ -538,13 +538,13 @@ theorem Sim.step {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ
             pathBytesD_extendD _ _ _ hp,
             pathBytesD_of_nodeD (nodeD_markEdge d x z), nodeD_markEdge]
         refine ⟨fun w ↦ ?_, fun w ↦ ?_, fun s ↦ ?_, ?_⟩
-        · rw [get_extendD_of_ne _ _ _ _ _ (by decide) (by decide) (by decide)]
+        · rw [get_extendD_of_ne _ _ _ _ _ (by native_decide) (by native_decide) (by native_decide)]
           exact hm.fwd w
-        · rw [get_extendD_of_ne _ _ _ _ _ (by decide) (by decide) (by decide)]
+        · rw [get_extendD_of_ne _ _ _ _ _ (by native_decide) (by native_decide) (by native_decide)]
           exact hm.inv w
         · rw [SortedMap.get?_insert, hs.caps s]
           unfold capView
-          rw [get_extendD _ _ _ _ _ (by decide) (by decide), get_markEdge_cap]
+          rw [get_extendD _ _ _ _ _ (by native_decide) (by native_decide), get_markEdge_cap]
           by_cases hzs : z.toList.drop 17 = s.toList.drop 17
           · have hk : capKey s = capKey z := capKey_inj.mpr hzs.symm
             simp only [hzs, ↓reduceIte, hk, and_self, Nat.add_one_ne_zero, Nat.add_sub_cancel, hN]
@@ -560,11 +560,11 @@ theorem Sim.step {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ
 
 theorem nodeD_replayInitD {d : Dict} (h : Fresh d tagNode) (j : ℕ) :
     nodeD (replayInitD d).1 j = Node.root := by
-  rw [replayInitD, nodeD_set (by decide) (by decide), nodeD_fresh h]
+  rw [replayInitD, nodeD_set (by native_decide) (by native_decide), nodeD_fresh h]
 
 theorem get_replayInitD_cap {d : Dict} (h : Fresh d tagCap) (k : ℕ) :
     (replayInitD d).1.get (tagKey tagCap k) = if k = capKey Node.root.out then 1 else 0 := by
-  rw [replayInitD, get_set_tagKey _ (by decide) (by decide), h k]
+  rw [replayInitD, get_set_tagKey _ (by native_decide) (by native_decide), h k]
   simp
 
 theorem Sim.init (B : ℕ) {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
@@ -572,9 +572,9 @@ theorem Sim.init (B : ℕ) {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
   have hn := nodeD_replayInitD (hf tagNode (by simp))
   have h1 : (replayInitD d).2 = 1 := rfl
   refine ⟨fun x ↦ ?_, fun y ↦ ?_, fun s ↦ ?_, ?_⟩
-  · rw [replayInitD, get_set_ne_tag _ (by decide) (by decide) (by decide), hf tagIn (by simp)]
+  · rw [replayInitD, get_set_ne_tag _ (by native_decide) (by native_decide) (by native_decide), hf tagIn (by simp)]
     rfl
-  · rw [replayInitD, get_set_ne_tag _ (by decide) (by decide) (by decide), hf tagOut (by simp)]
+  · rw [replayInitD, get_set_ne_tag _ (by native_decide) (by native_decide) (by native_decide), hf tagOut (by simp)]
     rfl
   · simp only [ReplayFast.init, SortedMap.get?_insert, SortedMap.get?_empty, capView,
       get_replayInitD_cap (hf tagCap (by simp))]

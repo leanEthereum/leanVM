@@ -32,7 +32,7 @@ theorem tablesW_opcode {k : Nat} (hk : k < 6) : (tablesW.getD k default).opcode 
 
 theorem tablesW_width {k : Nat} (hk : k < 6) : (tablesW.getD k default).width = widths.getD k 0 := by
   rw [tablesW_get]
-  interval_cases k <;> decide +kernel
+  interval_cases k <;> native_decide
 
 theorem getD_eq_getElem' {α : Type} (xs : Array α) (d : α) {i : Nat} (h : i < xs.size) :
     xs.getD i d = xs[i] := by

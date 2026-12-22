@@ -30,8 +30,8 @@ end
 public theorem programLength : program.length = 6 := by
   have hiv : (fiatShamirIv bytecode.toArray).toList.length = 4 := by simp
   have hblock : chunksOf (2 ^ blockLog) bytecode = [bytecode] := by
-    have hn : (2 : Nat) ^ blockLog ≠ 0 := Nat.ne_of_gt (Nat.pow_pos (by decide))
-    have hb : bytecode.length ≤ (2 : Nat) ^ blockLog := Nat.pow_pos (by decide)
+    have hn : (2 : Nat) ^ blockLog ≠ 0 := Nat.ne_of_gt (Nat.pow_pos (by native_decide))
+    have hb : bytecode.length ≤ (2 : Nat) ^ blockLog := Nat.pow_pos (by native_decide)
     rw [chunksOf]
     simp only [show bytecode ≠ [] from List.cons_ne_nil _ _, hn, or_self, dite_false,
       List.take_of_length_le hb, List.drop_eq_nil_of_le hb]
@@ -46,8 +46,8 @@ public theorem programLength : program.length = 6 := by
 public theorem entryChecks : CountsOk areas proofBytes.length program.length ∧
     AreasOk areas proofBytes.length := by
   rw [programLength]
-  refine ⟨by unfold CountsOk; decide,
-    ⟨by decide, by decide, by decide, by decide, fun _ => by decide⟩⟩
+  refine ⟨by unfold CountsOk; native_decide,
+    ⟨by native_decide, by native_decide, by native_decide, by native_decide, fun _ => by decide⟩⟩
 
 public theorem entry {d : Mem 64}
     (hc : HoldsAt d ctx.toBitVec (context.flatMap wordBytes))
@@ -57,11 +57,11 @@ public theorem entry {d : Mem 64}
     EntryPre d ctx areas proofBytes program pubWords := by
   have hctx {i : Nat} (hi : i < ctxWords) : wordView d (wd ctx i) = some context[i] :=
     wordView_of_wordsAt hc hi
-  have hprogFit : Fits areas.program program.length := by rw [programLength]; unfold Fits; decide
+  have hprogFit : Fits areas.program program.length := by rw [programLength]; unfold Fits; native_decide
   have hprogDisj : Disj ctx ctxWords areas.program program.length := by
-    rw [programLength]; unfold Disj; decide
+    rw [programLength]; unfold Disj; native_decide
   have hprogWork : Disj areas.program program.length areas.work areas.workCount.toNat := by
-    rw [programLength]; unfold Disj; decide
+    rw [programLength]; unfold Disj; native_decide
   refine {
     ctxSome := fun k hk => by rw [hctx hk]; rfl
     proofPtr := hctx (by decide : 0 < ctxWords)
@@ -71,21 +71,21 @@ public theorem entry {d : Mem 64}
     pubWords := ?_
     workPtr := hctx (by decide : 8 < ctxWords)
     workCount := hctx (by decide : 9 < ctxWords)
-    L64 := by decide
-    n64 := by rw [programLength]; decide
-    fitCtx := by unfold Fits; decide
-    ctxAligned := by decide
-    ctxNonzero := by decide
+    L64 := by native_decide
+    n64 := by rw [programLength]; native_decide
+    fitCtx := by unfold Fits; native_decide
+    ctxAligned := by native_decide
+    ctxNonzero := by native_decide
     proofBytes := hb
     programWords := fun _ hi => wordView_of_wordsAt hp hi
     workSome := ?_
-    fitProof := by decide
+    fitProof := by native_decide
     fitProgram := hprogFit
-    fitWork := by unfold Fits; decide
-    disjCtxProof := fun _ => by unfold NativeRustcVm.Apart; decide
+    fitWork := by unfold Fits; native_decide
+    disjCtxProof := fun _ => by unfold NativeRustcVm.Apart; native_decide
     disjCtxProgram := fun _ => hprogDisj
-    disjCtxWork := fun _ => by unfold Disj; decide
-    disjProofWork := fun _ _ => by unfold NativeRustcVm.Apart; decide
+    disjCtxWork := fun _ => by unfold Disj; native_decide
+    disjProofWork := fun _ _ => by unfold NativeRustcVm.Apart; native_decide
     disjProgramWork := fun _ _ => hprogWork }
   · intro i hi
     have hi' : 4 + i < ctxWords := by change 4 + i < 10; omega

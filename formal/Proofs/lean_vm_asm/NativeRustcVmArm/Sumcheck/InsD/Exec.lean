@@ -105,45 +105,45 @@ public theorem exit_b0 : exec b0 regS = some (after b0 regS, .cond
   run_b0.trans (by rw [after_eq run_b0])
 public theorem ok_b0 : RegsOk regS (after b0 regS) [.X8, .X9] ∧
     (after b0 regS).reg .X8 = some (.lit magic) ∧ (after b0 regS).reg .X9 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 public theorem exit_b1 : exec b1 regS = some (after b1 regS, .fall) :=
   run_b1.trans (by rw [after_eq run_b1])
 public theorem ok_b1 : RegsOk regS (after b1 regS) [.X10] ∧
     (after b1 regS).reg .X10 = some (.lit 18446744073709549808) := by
-  decide +kernel
+  native_decide
 public theorem exit_b2 : exec b2 scanS = some (S2, .cond
     (SBool.cmp .ult .W64 (.load 0 0 8) (.reg .X2)).not NativeRustcVmArm.Vm.TranscriptInsD.label_5) :=
   run_b2.trans (by rw [show S2 = _ from after_eq run_b2])
-public theorem ok_b2 : RegsOk scanS S2 [.X11] := by decide +kernel
+public theorem ok_b2 : RegsOk scanS S2 [.X11] := by native_decide
 public theorem exit_b3 : exec b3 regS = some (after b3 regS, .cond
     (SBool.cmp .eq .W64 (.reg .X1) (.bin .add .W64 (.reg .X9) (.lit 1))).not
     NativeRustcVmArm.Vm.TranscriptInsD.label_2) :=
   run_b3.trans (by rw [after_eq run_b3])
 public theorem ok_b3 : RegsOk regS (after b3 regS) [.X9] ∧
     (after b3 regS).reg .X9 = some (.bin .add .W64 (.reg .X9) (.lit 1)) := by
-  decide +kernel
+  native_decide
 public theorem exit_b4 : exec b4 regS = some (after b4 regS,
     .jump NativeRustcVmArm.Vm.TranscriptInsD.label_10) :=
   run_b4.trans (by rw [after_eq run_b4])
 public theorem ok_b4 : RegsOk regS (after b4 regS) [.X9] ∧
     (after b4 regS).reg .X9 = some (.reg .X1) := by
-  decide +kernel
+  native_decide
 public theorem exit_b5 : exec b5 S2 = some (after b5 S2, .cond
     (SBool.cmp .eq .W64 (.load 0 0 8) (.reg .X2)).not NativeRustcVmArm.Vm.TranscriptInsD.label_7) :=
   run_b5.trans (by rw [after_eq run_b5])
-public theorem ok_b5 : RegsOk scanS (after b5 S2) [.X11] := by decide +kernel
+public theorem ok_b5 : RegsOk scanS (after b5 S2) [.X11] := by native_decide
 public theorem exit_b6 : exec b6 regS = some (after b6 regS, .ret) :=
   run_b6.trans (by rw [after_eq run_b6])
 public theorem ok_b6 : RegsOk regS (after b6 regS) [.X0] ∧
     (after b6 regS).reg .X0 = some (.reg .X1) := by
-  decide +kernel
+  native_decide
 public theorem exit_b7 : exec b7 regS = some (after b7 regS, .cond
     ((SBool.cmp .ult .W64 min225 (.reg .X9)).or (SBool.cmp .eq .W64 min225 (.reg .X9)))
     NativeRustcVmArm.Vm.TranscriptInsD.label_10) :=
   run_b7.trans (by rw [after_eq run_b7]; rfl)
 public theorem ok_b7 : RegsOk regS (after b7 regS) [.X10] ∧
     (after b7 regS).reg .X10 = some min225 := by
-  decide +kernel
+  native_decide
 public theorem exit_b8 : exec b8 regS = some (after b8 regS, .fall) :=
   run_b8.trans (by rw [after_eq run_b8])
 public theorem ok_b8 : RegsOk regS (after b8 regS) [.X11, .X12, .X13, .X14, .X15, .X16] ∧
@@ -155,7 +155,7 @@ public theorem ok_b8 : RegsOk regS (after b8 regS) [.X11, .X12, .X13, .X14, .X15
     (after b8 regS).reg .X14 = some (.bin .sub .W64 (.reg .X10) (.lit 1)) ∧
     (after b8 regS).reg .X15 = some (.lit 18446744073709549808) ∧
     (after b8 regS).reg .X16 = some (.reg .X10) := by
-  decide +kernel
+  native_decide
 public theorem exit_b9 : exec b9 shiftS = some (after b9 shiftS, .cond
     ((SBool.cmp .ult .W64 jNext (.reg .X9)).not.and (SBool.cmp .eq .W64 jNext (.reg .X9)).not)
     NativeRustcVmArm.Vm.TranscriptInsD.label_9) :=
@@ -170,7 +170,7 @@ public theorem ok_b9 :
     (after b9 shiftS).reg .X16 = some (.bin .sub .W64 (.reg .X16) (.lit 1)) ∧
     ∀ r ∈ allXRegs, [XReg.X3, .X11, .X12, .X14, .X16, .X17, .X18].contains r = false →
       (after b9 shiftS).reg r = shiftS.reg r := by
-  decide +kernel
+  native_decide
 public theorem exit_b10 : exec b10 endS = some (after b10 endS, .ret) :=
   run_b10.trans (by rw [after_eq run_b10])
 public theorem ok_b10 :
@@ -179,6 +179,6 @@ public theorem ok_b10 :
     keeps endS (after b10 endS) = true ∧
     (after b10 endS).reg .X0 = some (.bin .add .W64 (.reg .X1) (.lit 1)) ∧
     (after b10 endS).reg .X30 = some (.reg .X30) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Sumcheck.InsD

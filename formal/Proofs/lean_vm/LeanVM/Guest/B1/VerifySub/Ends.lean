@@ -262,7 +262,7 @@ theorem endsAny_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : L
   generalize List.range keccakDepth = steps
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   repeat' (first
-    | with_reducible (refine (endsAny_readN (show 0 < kBits by decide)).bind fun _ ↦ ?_)
+    | with_reducible (refine (endsAny_readN (show 0 < kBits by native_decide)).bind fun _ ↦ ?_)
     | with_reducible (refine endsAny_bind_right fun _ ↦ ?_))
   ends
 
@@ -281,7 +281,7 @@ theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) 
 theorem endsAny_ringSwitch (point s : List E) : EndsAny (ringSwitch point s) := by
   unfold ringSwitch
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
+  exact (endsAny_sampleN (by native_decide)).bind fun _ ↦ endsClear_ret _
 
 /-! ## The stacked opening -/
 
@@ -301,7 +301,7 @@ theorem ladder_lastQ {μ r : ℕ} {levels : List Whir.Level} (h : Whir.ladder μ
     · cases h
   have key : ∀ μ < Whir.maxLogStack + 1, ∀ r < 5, Whir.Admissible μ r →
       ∀ levels, Whir.ladder μ r = some levels → ∀ l ∈ levels.getLast?, 1 ≤ l.queries := by
-    decide +kernel
+    native_decide
   have hb : μ < Whir.maxLogStack + 1 ∧ r < 5 := by
     unfold Whir.Admissible at hadm
     omega

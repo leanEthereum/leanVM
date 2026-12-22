@@ -18,7 +18,7 @@ def lrKey (x : ℕ × FnId × FnId) : List ℕ := [x.1]
 
 theorem lr_names : ∀ e ∈ lrTable, lrKey e.2 ∈ levelResidualS.map (·.1) ∧
     e.1 = specId levelResidualS (lrKey e.2) := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Whir

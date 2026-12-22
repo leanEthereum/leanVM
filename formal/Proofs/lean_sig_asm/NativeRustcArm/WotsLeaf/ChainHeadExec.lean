@@ -68,18 +68,18 @@ end
 
 set_option Elab.async false
 
-public theorem ok4_all : ∀ i < 40, ok4 i = true := by decide +kernel
-public theorem ok3_all : ∀ i < 40, ok3 i = true := by decide +kernel
+public theorem ok4_all : ∀ i < 40, ok4 i = true := by native_decide
+public theorem ok3_all : ∀ i < 40, ok3 i = true := by native_decide
 
 public theorem w4_cov : ∀ i < 40, covers (w4 i) 0 1816 8 (.load 1 (20 * i) 8) = true ∧
     covers (w4 i) 0 1824 8 (.load 1 (20 * i + 8) 8) = true ∧
     covers (w4 i) 0 1832 4 (.load 1 (20 * i + 16) 4) = true := by
-  decide +kernel
+  native_decide
 
 public theorem w3_cov : ∀ i < 40, covers (w3 i) 0 (984 + 20 * i) 8 (.load 0 1816 8) = true ∧
     covers (w3 i) 0 (984 + 20 * i + 8) 8 (.load 0 1824 8) = true ∧
     covers (w3 i) 0 (984 + 20 * i + 16) 4 (.load 0 1832 4) = true := by
-  decide +kernel
+  native_decide
 
 /-- At `b5`: the frame, every register an atom. -/
 @[expose] public def s5 : SState := init [(2336, true)] (.ptr 0 0)
@@ -91,7 +91,7 @@ public theorem b5_facts :
     (∀ w ∈ (after b5 s5).mem, w.r = 0 ∧ 136 ≤ w.off ∧ w.off + w.n ≤ 136 + 4) ∧
     (after b5 s5).sp = .ptr 0 0 ∧
     (∀ r ∈ XReg.X19 :: XReg.X28 :: keptRegs, (after b5 s5).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 sym_block run_b31 := exec b31 s5
 

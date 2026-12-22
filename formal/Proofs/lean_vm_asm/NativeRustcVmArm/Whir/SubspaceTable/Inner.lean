@@ -32,9 +32,9 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       (fun s ↦ (IInv m0 t (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b13Offset)) ∨
         (Turned m0 t s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b16Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b13Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
-  have hkle : 864 + kmulStack ≤ subspaceTableStack := by decide
-  have hksle : 864 + ksquareStack ≤ subspaceTableStack := by decide
+  have hF : 864 ≤ subspaceTableStack := by native_decide
+  have hkle : 864 + kmulStack ≤ subspaceTableStack := by native_decide
+  have hksle : 864 + ksquareStack ≤ subspaceTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hT := hI.turn
   have hfr := hT.fr
@@ -145,8 +145,8 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     (Match.reg_eq (r := .X21) hm5 hm6 rfl rfl).trans (e21s4.trans hI.x21)
   have hw : WordAt s5.data.dmem (fbOf m0 + BitVec.ofNat 64 16 + BitVec.ofNat 64 (8 * j))
       (sqStep (lastAt L t) (L[j]'hjL)) := by
-    have := Match.wordAt_write hm6 (r := 0) (o := 0) rfl (by decide)
-      (v := .bin .eor .W64 (.reg .X0) (.reg .X23)) (by decide)
+    have := Match.wordAt_write hm6 (r := 0) (o := 0) rfl (by native_decide)
+      (v := .bin .eor .W64 (.reg .X0) (.reg .X23)) (by native_decide)
     have hval : UInt64.ofBitVec ((Sym.bin .eor .W64 (.reg .X0) (.reg .X23)).eval env5) =
         sqStep (lastAt L t) (L[j]'hjL) := by
       apply UInt64.toBitVec_inj.mp

@@ -41,9 +41,9 @@ theorem vs_fixNe_of_noNe {s : Stmt} (h : vsNoNeB s = true) : fixNe s = s := by
   | atom a => cases a <;> simp_all [vsNoNeB, fixNe]
   | _ => rfl
 
-theorem vs_noNe : vsCPre.all vsNoNeB = true := by decide +kernel
+theorem vs_noNe : vsCPre.all vsNoNeB = true := by native_decide
 
-theorem vs_notIte : vsCPre.all notIteB = true := by decide +kernel
+theorem vs_notIte : vsCPre.all notIteB = true := by native_decide
 
 /-- The stores of the evaluation list. -/
 def vsSL : List Atom := storesOf 6 vsEvL
@@ -53,13 +53,13 @@ ring map's challenges, `c_table`, the deferred claim's cells. -/
 def vsStorePtrs : List ℕ :=
   [val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "bc_point", val% «verify_sub» "fp_tree", val% «verify_sub» "idx_tab", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table", val% «verify_sub» "defer_out"]
 
-theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
+theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by native_decide
 
 /-- `a ∉ vsSL` by the read's numbers, its pointer first (`Fwd.notStoredB`). -/
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 2008 := by decide +kernel
+theorem vs_chk' : chk 6 vsEvL = some 2008 := by native_decide
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -113,7 +113,7 @@ def vsWVars : List ℕ :=
     565, 566, 567, 568, 569, 570, 572, 573, 574, 578, 581, 582, 583, 584, 585, 586, 848, 849, 1362, 1977, 1980, 1981,
     1982, 1983, 1984]
 
-theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
+theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by native_decide
 
 theorem vs_goodS_defW {s : Stmt} {σ : Val} (hg : GoodS rd vsSL w σ s) {v : V} (hv : v ∈ vsDefW s) :
     σ v = w v.idx := by

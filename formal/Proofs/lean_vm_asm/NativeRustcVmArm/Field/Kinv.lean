@@ -150,7 +150,7 @@ theorem kmul_blk (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel
   have e19 : st1.data.regs.X19 = a19 := (keep hm1 h19).trans hx19
   have e20 : st1.data.regs.X20 = a20 := (keep hm1 h20).trans hx20
   have e21 : st1.data.regs.X21 = a21 := (keep hm1 h21).trans hx21
-  refine call g hF1 hpc1 (S := kmulStack) (by decide) hkmul id (fun _ _ h ↦ h.2)
+  refine call g hF1 hpc1 (S := kmulStack) (by native_decide) hkmul id (fun _ _ h ↦ h.2)
     fun st2 hpc2 hq hF2 ↦ .done _ ⟨by rw [hpc2, Nat.add_assoc], hF2, ?_, ?_, ?_, ?_⟩
   · rw [hq.1, e0, e1]
   · exact (hq.2.2.1 .X19 rfl).trans e19
@@ -193,7 +193,7 @@ theorem sq_blk (hsq : Spec (Labels.label NativeRustcVmArm.Vm.KinvSq.entryLabel) 
   have e19 : st1.data.regs.X19 = a19' := (keep hm1 h19).trans v19
   have e20 : st1.data.regs.X20 = a20' := (keep hm1 h20).trans v20
   have e21 : st1.data.regs.X21 = a21' := (keep hm1 h21).trans v21
-  refine call g hF1 hpc1 (S := kinvSqStack) (by decide) hsq (fun h ↦ ⟨h, by rw [hcnt]; exact hc0⟩)
+  refine call g hF1 hpc1 (S := kinvSqStack) (by native_decide) hsq (fun h ↦ ⟨h, by rw [hcnt]; exact hc0⟩)
     (fun _ _ h ↦ h.2) fun st2 hpc2 hq hF2 ↦
       .done _ ⟨by rw [hpc2, Nat.add_assoc], hF2, ?_, ?_, ?_, ?_⟩
   · rw [hq.1, hcnt, e0]
@@ -208,8 +208,8 @@ theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
   intro m0 hpre
   have g := geo hpre
   rw [show Labels.label NativeRustcVmArm.Vm.Kinv.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kinv.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.Kinv.entryOffset) NativeRustcVmArm.Vm.Kinv.entry_at]
-  refine prologue (used := used) (slots := slots) g (hb0 hp) run_b0 rfl (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
+  refine prologue (used := used) (slots := slots) g (hb0 hp) run_b0 rfl (by native_decide)
+    (by native_decide) (by native_decide) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
   have e0 : st1.data.regs.X0 = m0.regs.X0 := UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl)
   have e19 : st1.data.regs.X19 = m0.regs.X0 := UInt64.toBitVec_inj.mp (hm1.regs .X19 (.reg .X0) rfl)
   have e20 : st1.data.regs.X20 = m0.regs.X20 := UInt64.toBitVec_inj.mp (hm1.regs .X20 _ rfl)
@@ -219,47 +219,47 @@ theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     show (st1.data.regs.getXReg .X1).toBitVec.toNat % 2 ^ 32 = 1
     rw [hm1.regs .X1 (.lit 1) rfl]
     rfl
-  refine call g hF1 hpc1 (S := kinvSqStack) (by decide) hsq (fun h ↦ ⟨h, by rw [hcnt]; decide⟩)
+  refine call g hF1 hpc1 (S := kinvSqStack) (by native_decide) hsq (fun h ↦ ⟨h, by rw [hcnt]; decide⟩)
     (fun _ _ h ↦ h.2) fun st2 hpc2 hq hF2 ↦ ?_
   have hA : At m0 st1.data k 6 (ksqIter 1 m0.regs.X0) m0.regs.X0 m0.regs.X20 m0.regs.X21 st2 :=
     ⟨hpc2, hF2, by rw [hq.1, hcnt, e0], (hq.2.2.1 .X19 rfl).trans e19,
       (hq.2.2.1 .X20 rfl).trans e20, (hq.2.2.1 .X21 rfl).trans e21⟩
   refine Eventually.bind (kmul_blk hkmul hpre (hb1 hp) run_b1 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb2 hp) run_b2 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ _ h19 h20 h21 ↦ ⟨h19, h20, h21⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb2 hp) run_b2 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ _ h19 h20 h21 ↦ ⟨h19, h20, h21⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb3 hp) run_b3 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb4 hp) run_b4 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ h0 _ h20 h21 ↦ ⟨h0, h20, h21⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb4 hp) run_b4 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ h0 _ h20 h21 ↦ ⟨h0, h20, h21⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb5 hp) run_b5 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb6 hp) run_b6 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ h0 h19 _ h21 ↦ ⟨h19, h0, h21⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb6 hp) run_b6 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ h0 h19 _ h21 ↦ ⟨h19, h0, h21⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb7 hp) run_b7 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ _ h _ ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb8 hp) run_b8 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ h0 h19 _ h21 ↦ ⟨h19, h0, h21⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ _ h _ ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb8 hp) run_b8 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ h0 h19 _ h21 ↦ ⟨h19, h0, h21⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb9 hp) run_b9 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ _ h _ ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb10 hp) run_b10 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ h0 h19 h20 _ ↦ ⟨h19, h20, h0⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ _ h _ ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb10 hp) run_b10 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ h0 h19 h20 _ ↦ ⟨h19, h20, h0⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb11 hp) run_b11 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ _ _ h ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb12 hp) run_b12 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ _ h19 h20 h21 ↦ ⟨h19, h20, h21⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ _ _ h ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb12 hp) run_b12 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ _ h19 h20 h21 ↦ ⟨h19, h20, h21⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb13 hp) run_b13 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ _ h _ ↦ h) hA) fun st hA ↦ ?_
-  refine Eventually.bind (sq_blk hsq hpre (hb14 hp) run_b14 rfl rfl (by decide +kernel) rfl rfl
-    (by decide) (by decide) rfl rfl rfl (fun _ _ h19 h20 h21 ↦ ⟨h19, h20, h21⟩) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ _ h _ ↦ h) hA) fun st hA ↦ ?_
+  refine Eventually.bind (sq_blk hsq hpre (hb14 hp) run_b14 rfl rfl (by native_decide) rfl rfl
+    (by native_decide) (by native_decide) rfl rfl rfl (fun _ _ h19 h20 h21 ↦ ⟨h19, h20, h21⟩) hA) fun st hA ↦ ?_
   refine Eventually.bind (kmul_blk hkmul hpre (hb15 hp) run_b15 rfl rfl
-    (by decide +kernel) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
+    (by native_decide) rfl rfl rfl rfl rfl (fun _ h _ _ ↦ h) hA) fun st hA ↦ ?_
   -- The epilogue and the tail call.
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hx0, -, -, -⟩ := hA
   simp only at hpc hF hx0
   subst hpc
-  refine Eventually.bind (epilogue_gen g hF hsl (hb16 hp) run_b16 (by decide +kernel) rfl rfl)
+  refine Eventually.bind (epilogue_gen g hF hsl (hb16 hp) run_b16 (by native_decide) rfl rfl)
     fun st3 ⟨hpc3, hret, hso, hsv, hm3⟩ ↦ ?_
   simp only [PcOk] at hpc3
   have h30 : st3.data.regs.X0 = d.regs.X0 := UInt64.toBitVec_inj.mp (hm3.regs .X0 (.reg .X0) rfl)
@@ -270,14 +270,14 @@ theorem kinv_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     rfl
   have hsp3 : st3.data.regs.SP = m0.regs.SP := hsv.2.1
   refine Eventually.mono (Spec.apply hsq hpc3
-    ⟨StackOk.of_saved (StackOk.mono (n := kinvSqStack) hpre (by decide)) hsv,
+    ⟨StackOk.of_saved (StackOk.mono (n := kinvSqStack) hpre (by native_decide)) hsv,
       by rw [hcnt3]; decide⟩) fun st ⟨hpc, hq⟩ ↦ ⟨by rw [hpc, hret], ?_, ?_, hsv.trans hq.2.2⟩
   · rw [hq.1, hcnt3, h30, hx0, ← chain_eq]
     rfl
   · intro p hp'
     have hsb : stackBelow st3.data kinvSqStack = stackBelow m0 kinvSqStack := by
       simp only [stackBelow, hsp3]
-    rw [hq.2.1 p fun h ↦ hp' (inRange_mono (by decide) hpre.2.1 (hsb ▸ h)), hso p hp']
+    rw [hq.2.1 p fun h ↦ hp' (inRange_mono (by native_decide) hpre.2.1 (hsb ▸ h)), hso p hp']
 
 end
 

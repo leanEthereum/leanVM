@@ -116,7 +116,7 @@ theorem clLp_loop {i : ℕ} (hi : i < 2) :
 theorem mvOm_eq {i : ℕ} (hi : i < 4) :
     B2C.ωArm B2C.xmssArmC op (mvOmNames.getD i 0) = (mvOmT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (mvTab_parts op).2.2.2.2.2 i hi
-  rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
+  rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> native_decide), hv]
 
 /-- A loop of `r` iterations from the counter `1`, at most `r` per-iteration counts. -/
 theorem loop_at {ω : FnId → ℕ} {f : FnId} {K : ℕ} (hL : LoopWeightLe ω f K) {rd : Reader}
@@ -308,10 +308,10 @@ theorem cl_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tre
     omega
 
 theorem kcClA_eq : kcClA op = (mvOmT op).getD 2 0 + kcLs op + (mvOmT op).getD 3 0 + 7 * kcClLp op 1 + kcClTl op := by
-  cases op <;> decide
+  cases op <;> native_decide
 
 theorem kcClS_eq : kcClS op = (kcClLp op 0 + 135) / 136 := by
-  cases op <;> decide
+  cases op <;> native_decide
 
 /-- **`claim_list_digest`'s instructions** within `kcClA op + kcClS op · n`: at most `7` iterations of the group
 loop (`n % 136 / 17 ≤ 7`) and the tail in the constant, the big loop's by the claims. -/

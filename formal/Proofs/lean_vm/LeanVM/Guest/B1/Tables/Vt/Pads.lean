@@ -76,19 +76,19 @@ def vtPadPos (t : ℕ) : ℕ := (pos% «verify_tables» "s18.u0.s1#0") + 10 * t
 theorem vtPad_check : ∀ t < 6, t ≠ 5 →
     stmtsEqb (vtPadT (vtPadVal t) t)
       ((vtAt (vtPadPos t)).take (vtPadT (vtPadVal t) t).length) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtPad5_check :
     stmtsEqb (vtPad5T (vtPadVal 5)) ((vtAt (vtPadPos 5)).take (vtPad5T (vtPadVal 5)).length) = true := by
-  decide +kernel
+  native_decide
 
 /-- `kappa_base` in the frame: `kb[0] = 1`, `kb[1 + t] = dims_g[t]`. -/
 theorem vt_kb {rd : Reader} {σ : Val} (h : VtH rd σ) :
     σ (.n (val% «verify_tables» "kb[0]")) = 1 ∧ ∀ i < 7, LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) i (σ (.n ((val% «verify_tables» "kb[1]") + i))) := by
-  have c := h.atomAt 0 (.const (.n (val% «verify_tables» "kb[0]")) (word 1 0)) (by decide +kernel)
+  have c := h.atomAt 0 (.const (.n (val% «verify_tables» "kb[0]")) (word 1 0)) (by native_decide)
   have hl : ∀ i < 7, Atom.Holds rd σ (.load (.n ((val% «verify_tables» "kb[1]") + i)) (.n (val% «verify_tables» "dims_g")) i) := by
     intro i hi
-    exact h.atomAt (1 + i) _ (by revert i; decide +kernel)
+    exact h.atomAt (1 + i) _ (by revert i; native_decide)
   refine ⟨by simpa [Atom.Holds, word_one] using c, fun i hi => ?_⟩
   simpa [Atom.Holds] using hl i hi
 

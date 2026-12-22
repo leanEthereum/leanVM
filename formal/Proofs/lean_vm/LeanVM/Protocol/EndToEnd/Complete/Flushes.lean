@@ -143,7 +143,7 @@ theorem refForm_terms : ∀ t : Fin 6,
       term.1.length ≤ 2 ∧ ∀ i ∈ term.1, i < width (opIdx t)) ∧
     (∀ coords ∈ refSide t .pull, coords.length ≤ 16 ∧ ∀ f ∈ coords, ∀ term ∈ f.terms,
       term.1.length ≤ 2 ∧ ∀ i ∈ term.1, i < width (opIdx t)) := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

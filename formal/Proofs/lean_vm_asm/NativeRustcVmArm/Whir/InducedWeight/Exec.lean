@@ -56,43 +56,43 @@ sym_block run_b18 := exec b18 (after b17 outS)
 public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 1296 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1296) ∧
-    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by native_decide
 
 public theorem b1_keeps : keepsRegs frS (after b1 frS) (freeRegs slots) = true ∧
-    (after b1 frS).mem = [] := by decide +kernel
+    (after b1 frS).mem = [] := by native_decide
 public theorem b2_keeps : keepsRegs copyS (after b2 copyS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b2 copyS).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 16 := by decide +kernel
+    ∀ w ∈ (after b2 copyS).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 16 := by native_decide
 public theorem b3_keeps : keepsRegs frS (after b3 frS) (freeRegs slots) = true ∧
     ∀ w ∈ (after b3 frS).mem, w.r = 0 ∧ 72 ≤ w.off ∧ (w.off + w.n ≤ 80 ∨ 1088 ≤ w.off) ∧
-      w.off + w.n ≤ 1112 := by decide +kernel
+      w.off + w.n ≤ 1112 := by native_decide
 public theorem b4_keeps : keepsRegs frS (after b4 frS) (freeRegs slots) = true ∧
     ∀ w ∈ (after b4 frS).mem, w.r = 0 ∧ 16 ≤ w.off ∧ (w.off + w.n ≤ 24 ∨ 32 ≤ w.off) ∧
-      w.off + w.n ≤ 56 := by decide +kernel
+      w.off + w.n ≤ 56 := by native_decide
 public theorem b5_keeps : keepsRegs frS (after b5 frS) (freeRegs slots) = true ∧
-    (after b5 frS).mem = [] := by decide +kernel
+    (after b5 frS).mem = [] := by native_decide
 public theorem b6_keeps : keepsRegs frS (after b6 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b6 frS).mem, w.r = 0 ∧ 1088 ≤ w.off ∧ w.off + w.n ≤ 1112 := by decide +kernel
+    ∀ w ∈ (after b6 frS).mem, w.r = 0 ∧ 1088 ≤ w.off ∧ w.off + w.n ≤ 1112 := by native_decide
 public theorem b7_keeps : keepsRegs queryS (after b7 queryS) (freeRegs slots) = true ∧
-    (after b7 queryS).mem = [] := by decide +kernel
+    (after b7 queryS).mem = [] := by native_decide
 public theorem b8_keeps : keepsRegs frS (after b8 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b8 frS).mem, w.r = 0 ∧ 1112 ≤ w.off ∧ w.off + w.n ≤ 1136 := by decide +kernel
+    ∀ w ∈ (after b8 frS).mem, w.r = 0 ∧ 1112 ≤ w.off ∧ w.off + w.n ≤ 1136 := by native_decide
 public theorem b9_keeps : keepsRegs frS (after b9 frS) (freeRegs slots) = true ∧
-    (after b9 frS).mem = [] := by decide +kernel
+    (after b9 frS).mem = [] := by native_decide
 public theorem b10_keeps : keepsRegs factorS (after b10 factorS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b10 factorS).mem, w.r = 0 ∧ w.off + w.n ≤ 112 := by decide +kernel
+    ∀ w ∈ (after b10 factorS).mem, w.r = 0 ∧ w.off + w.n ≤ 112 := by native_decide
 public theorem b11_keeps : keepsRegs regsS (after b11 regsS) (freeRegs slots) = true ∧
-    (after b11 regsS).mem = [] := by decide +kernel
+    (after b11 regsS).mem = [] := by native_decide
 public theorem b12_keeps : keepsRegs regsS (after b12 regsS) (freeRegs slots) = true ∧
-    (after b12 regsS).mem = [] := by decide +kernel
+    (after b12 regsS).mem = [] := by native_decide
 public theorem b13_keeps : keepsRegs frS (after b13 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b13 frS).mem, w.r = 0 ∧ 1176 ≤ w.off ∧ w.off + w.n ≤ 1200 := by decide +kernel
+    ∀ w ∈ (after b13 frS).mem, w.r = 0 ∧ 1176 ≤ w.off ∧ w.off + w.n ≤ 1200 := by native_decide
 public theorem b14_keeps : keepsRegs regsS (after b14 regsS) (freeRegs slots) = true ∧
-    (after b14 regsS).mem = [] := by decide +kernel
+    (after b14 regsS).mem = [] := by native_decide
 public theorem b15_keeps : keepsRegs regsS (after b15 regsS) (freeRegs slots) = true ∧
-    (after b15 regsS).mem = [] := by decide +kernel
+    (after b15 regsS).mem = [] := by native_decide
 public theorem b16_keeps : keepsRegs regsS (after b16 regsS) (freeRegs slots) = true ∧
-    (after b16 regsS).mem = [] := by decide +kernel
+    (after b16 regsS).mem = [] := by native_decide
 public theorem b18_restores : restores slots 1296 (after b18 (after b17 outS)) = true ∧
-    ∀ w ∈ (after b18 (after b17 outS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b18 (after b17 outS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by native_decide
 
 end NativeRustcVmArm.Whir.InducedWeight

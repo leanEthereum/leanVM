@@ -80,7 +80,7 @@ theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
     rw [this]
     rfl
   have hm : Match env startBody m :=
-    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by rw [hA.sp]; simp [Sym.eval, Env.base])
       ⟨hA.ctr, trivial⟩ ⟨rfl, trivial⟩ ⟨show (BitVec.ofNat 64 (8 * i)).toNat < 185 by simp; omega, trivial⟩ trivial
   have hb0 : env.regions[0]? = some (frame m0, 192) := rfl
@@ -91,9 +91,9 @@ theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
   refine exec_then hk body hwf hm fun st hm' hpc => .done _ ⟨?_, ?_⟩
   · obtain ⟨hregs, hslots, hpar⟩ := body_lanes body hm' hb0 hA.regs
       (allOf_imp (fun p _ h => load_of_wordAt (r := 0) h) hA.slots) hA.par hrcl
-    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by decide
-    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by decide
-    have hc : ∀ p ∈ parRegs, p.2 < 5 := by decide
+    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by native_decide
+    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by native_decide
+    have hc : ∀ p ∈ parRegs, p.2 < 5 := by native_decide
     refine ⟨(Match.sp_eq hm hm' rfl ▸ hA.sp), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hm'.regs .X17 _ rfl]
       sym_simp
@@ -111,14 +111,14 @@ theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
     · have hsv := hA.saved
       simp only [AllOf, savedSlots] at hsv ⊢
       obtain ⟨s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, -⟩ := hsv
-      exact ⟨wordAt_keep hm' hb0 (by decide) rfl s0, wordAt_keep hm' hb0 (by decide) rfl s1,
-        wordAt_keep hm' hb0 (by decide) rfl s2, wordAt_keep hm' hb0 (by decide) rfl s3,
-        wordAt_keep hm' hb0 (by decide) rfl s4, wordAt_keep hm' hb0 (by decide) rfl s5,
-        wordAt_keep hm' hb0 (by decide) rfl s6, wordAt_keep hm' hb0 (by decide) rfl s7,
-        wordAt_keep hm' hb0 (by decide) rfl s8, wordAt_keep hm' hb0 (by decide) rfl s9,
-        wordAt_keep hm' hb0 (by decide) rfl s10, wordAt_keep hm' hb0 (by decide) rfl s11, trivial⟩
+      exact ⟨wordAt_keep hm' hb0 (by native_decide) rfl s0, wordAt_keep hm' hb0 (by native_decide) rfl s1,
+        wordAt_keep hm' hb0 (by native_decide) rfl s2, wordAt_keep hm' hb0 (by native_decide) rfl s3,
+        wordAt_keep hm' hb0 (by native_decide) rfl s4, wordAt_keep hm' hb0 (by native_decide) rfl s5,
+        wordAt_keep hm' hb0 (by native_decide) rfl s6, wordAt_keep hm' hb0 (by native_decide) rfl s7,
+        wordAt_keep hm' hb0 (by native_decide) rfl s8, wordAt_keep hm' hb0 (by native_decide) rfl s9,
+        wordAt_keep hm' hb0 (by native_decide) rfl s10, wordAt_keep hm' hb0 (by native_decide) rfl s11, trivial⟩
     · exact (Match.reg_eq hm hm' rfl rfl).trans hA.x29
-    · exact fun p hp => (same_region hm' hwf hb0 (by decide) p hp).trans (hA.same p hp)
+    · exact fun p hp => (same_region hm' hwf hb0 (by native_decide) p hp).trans (hA.same p hp)
     · exact fun p h => hm'.kept hwf p (hA.kept p h)
   · have hlab : Labels.label NativeRustcArm.Common.KeccakF.label_1 = Host.addrOf (k + NativeRustcArm.Common.KeccakF.b1Offset) := hp.label NativeRustcArm.Common.KeccakF.label_1_at
     simp only [PcOk] at hpc

@@ -32,7 +32,7 @@ theorem ClaimInputs.of_keep {m0 : MachineData} {L : LayoutW} {sp w pt tv : Array
       (by rw [Array.length_toList, h.sp_size]), h.sp_size,
     NativeRustcVm.Tables.EWsAt.of_same h.weights (hk.sameIn i1 (n := 384) (by omega) (by omega))
       (by rw [Array.length_toList, h.w_size]), h.w_size,
-    NativeRustcVm.Layout.EWAt.of_same h.betaAt (hk.sameIn i2 (n := 24) (by omega) (by decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same h.betaAt (hk.sameIn i2 (n := 24) (by omega) (by native_decide)) le_rfl,
     NativeRustcVm.Tables.EWsAt.of_same h.tvAt (hk.sameIn i1 (n := 72) (by omega) (by omega))
       (by rw [Array.length_toList, h.tv_size]), h.tv_size,
     NativeRustcVm.Tables.EWsAt.of_same h.pointAt (hk.sameIn i1 (n := 1512) (by omega) (by omega))
@@ -46,8 +46,8 @@ theorem ClaimScalars.of_keep {m0 : MachineData} {mem : Array EW} {mf bf : EW}
   have i2 : ((6904, 6952) : Nat × Nat) ∈ scalarIv := by simp
   exact ⟨NativeRustcVm.Tables.EWsAt.of_same h.memAt (hk.sameIn i1 (n := 72) (by omega) (by omega))
       (by rw [Array.length_toList, h.mem_size]), h.mem_size,
-    NativeRustcVm.Layout.EWAt.of_same h.mfAt (hk.sameIn i2 (n := 24) (by omega) (by decide)) le_rfl,
-    NativeRustcVm.Layout.EWAt.of_same h.bfAt (hk.sameIn i2 (n := 24) (by omega) (by decide)) le_rfl⟩
+    NativeRustcVm.Layout.EWAt.of_same h.mfAt (hk.sameIn i2 (n := 24) (by omega) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same h.bfAt (hk.sameIn i2 (n := 24) (by omega) (by native_decide)) le_rfl⟩
 
 /-- A prefix of the point materialized by the slice ABI. -/
 theorem claim_slice_prefix {m : MachineData} {p : BitVec 64} {pt : Array EW}
@@ -80,7 +80,7 @@ abbrev lenS : Sym := .ite (.cmp .ult .W64 (.load 0 3552 8) (.lit 64)) (.load 0 3
 
 theorem ite_len [Labels] {env : Env} {n : Nat} (hl : env.load 0 3552 8 = BitVec.ofNat 64 n)
     (hn : n < 64) : lenS.eval env = BitVec.ofNat 64 n := by
-  simp only [Sym.eval, SBool.eval, hl, ult_ofNat (a := n) (b := 64) (by omega) (by decide),
+  simp only [Sym.eval, SBool.eval, hl, ult_ofNat (a := n) (b := 64) (by omega) (by native_decide),
     decide_eq_true hn, ↓reduceIte]
 
 theorem ite_min [Labels] {env : Env} {x : XReg} {L : Sym} {a n : Nat}
@@ -251,7 +251,7 @@ theorem Pushing.of_call (h : VerifyBusBalancePre a s0 L m0)
       KeepIv iv m0 m.dmem m'.dmem :=
     keepIv_call (pre_stack h) P.fr.sp le_pc (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.symm)
       hi fun i hj hq ↦ outs_not_frame h _ (.inr (.inr hq)) (loc_in i (inIv_lt hi hj))
-  refine ⟨hf, P.inputs.of_keep (hkeep (by decide)), P.scalars.of_keep (hkeep (by decide)),
+  refine ⟨hf, P.inputs.of_keep (hkeep (by native_decide)), P.scalars.of_keep (hkeep (by native_decide)),
     (hr .X19 rfl).trans P.x19, (hr .X20 rfl).trans P.x20, ?_, ?_, (hr .X22 rfl).trans P.x22,
     (hr .X24 rfl).trans P.x24, ?_, ?_, ?_, ?_, ?_, hc, ho⟩
   · rw [hr .X21 rfl]; exact P.x21
@@ -272,7 +272,7 @@ theorem claims_ok_test [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat))
     ((SBool.bit .W32 (.reg .X0) 0).not.eval (Env.ofMachine m rs) = false) := by
   have hx : (m.regs.getXReg .X0).toBitVec = 1#64 := congrArg UInt64.toBitVec h
   simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, hx]
-  decide
+  native_decide
 
 end
 

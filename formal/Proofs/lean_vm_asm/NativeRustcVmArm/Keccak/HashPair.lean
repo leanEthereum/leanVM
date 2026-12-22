@@ -112,7 +112,7 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
   have hwfA : envA.WF :=
     Env.wf_of ⟨⟨hfm _ fun _ h => h, hfnw⟩, ⟨hml, hnl⟩, trivial⟩ (List.pairwise_pair.mpr hlf)
   have hmA : Match envA startL m0 :=
-    match_ofMachine ⟨rfl, fun _ => hfal, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => hfal, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by
         show _ = frame m0 + BitVec.ofInt 64 80
         simp only [frame]
@@ -123,7 +123,7 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
   refine exec_then hbL partL hwfA hmA fun st1 hm1 hpc1 => ?_
   simp only [PcOk, show partLCode.length = 7 from rfl] at hpc1
   have hsame1 : SameOutside m0.dmem st1.data.dmem (InRange (frame m0) 80) :=
-    same_region hm1 hwfA hb0A (by decide)
+    same_region hm1 hwfA hb0A (by native_decide)
   have hk1 : Kept m0.dmem st1.data.dmem := hm1.kept hwfA
   have hsp1 : st1.data.regs.SP.toBitVec = frame m0 := hm1.sp.trans (by simp [Sym.eval, envA])
   -- `partR`
@@ -133,14 +133,14 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
       (List.pairwise_pair.mpr hrf)
   have hx2 : (st1.data.regs.getXReg .X2).toBitVec = m0.regs.X2.toBitVec := hm1.regs .X2 _ rfl
   have hmB : Match envB startR st1.data :=
-    match_ofMachine ⟨rfl, fun _ => hfal, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => hfal, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by rw [hsp1]; simp [Sym.eval]) ⟨by show (st1.data.regs.getXReg .X2).toBitVec = _; rw [hx2]; simp [Sym.eval], trivial⟩ trivial trivial
       trivial
   have hb0B : envB.regions[0]? = some (frame m0, 80) := rfl
   have hb1B : envB.regions[1]? = some (m0.regs.X2.toBitVec, 32) := rfl
   refine exec_at hbR partR hwfB hpc1 hmB fun st2 hm2 hpc2 => ?_
   have hsame2 : SameOutside st1.data.dmem st2.data.dmem (InRange (frame m0) 80) :=
-    same_region hm2 hwfB hb0B (by decide)
+    same_region hm2 hwfB hb0B (by native_decide)
   have hk2 : Kept st1.data.dmem st2.data.dmem := hm2.kept hwfB
   have hsp2 : st2.data.regs.SP.toBitVec = frame m0 := hm2.sp.trans (by simp [Sym.eval, envB])
   have hsame12 : SameOutside m0.dmem st2.data.dmem (InRange (frame m0) 80) :=
@@ -204,7 +204,7 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
     fun st4 hm4 hpc4 => .done _ ⟨?_, ?_, ?_, ?_⟩
   · -- X30 restored from the frame
     have hw30 : WordAt st2.data.dmem (frame m0 + BitVec.ofNat 64 64) m0.regs.X30.toBitVec :=
-      wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl)
+      wordAt_of_eq (wordAt_write hm2 hb0B (by native_decide) rfl)
         ((hm1.regs .X30 _ rfl).trans rfl)
     have hw30' : WordAt st3.data.dmem (frame m0 + BitVec.ofNat 64 64) m0.regs.X30.toBitVec :=
       bytesAt_of_same hsame3 hw30 fun i hi h => by
@@ -252,26 +252,26 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
       have wR : ∀ i < 4, envB.load 1 (8 * i) 8 = (R.toList.getD i 0).toBitVec :=
         fun i hi => load_digest hRB hi
       interval_cases j
-      · rw [hl 0 (by decide)]
-        exact wordAt_keep hm2 hb0B (by decide) rfl
-          (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 0 (by decide)))
-      · rw [hl 1 (by decide)]
-        exact wordAt_keep hm2 hb0B (by decide) rfl
-          (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 1 (by decide)))
-      · rw [hl 2 (by decide)]
-        exact wordAt_keep hm2 hb0B (by decide) rfl
-          (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 2 (by decide)))
-      · rw [hl 3 (by decide)]
-        exact wordAt_keep hm2 hb0B (by decide) rfl
-          (wordAt_of_eq (wordAt_write hm1 hb0A (by decide) rfl) (wL 3 (by decide)))
-      · rw [show (L.toList ++ R.toList).getD 4 0 = R.toList.getD 0 0 from hr 0 (by decide)]
-        exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 0 (by decide))
-      · rw [show (L.toList ++ R.toList).getD 5 0 = R.toList.getD 1 0 from hr 1 (by decide)]
-        exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 1 (by decide))
-      · rw [show (L.toList ++ R.toList).getD 6 0 = R.toList.getD 2 0 from hr 2 (by decide)]
-        exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 2 (by decide))
-      · rw [show (L.toList ++ R.toList).getD 7 0 = R.toList.getD 3 0 from hr 3 (by decide)]
-        exact wordAt_of_eq (wordAt_write hm2 hb0B (by decide) rfl) (wR 3 (by decide))
+      · rw [hl 0 (by native_decide)]
+        exact wordAt_keep hm2 hb0B (by native_decide) rfl
+          (wordAt_of_eq (wordAt_write hm1 hb0A (by native_decide) rfl) (wL 0 (by native_decide)))
+      · rw [hl 1 (by native_decide)]
+        exact wordAt_keep hm2 hb0B (by native_decide) rfl
+          (wordAt_of_eq (wordAt_write hm1 hb0A (by native_decide) rfl) (wL 1 (by native_decide)))
+      · rw [hl 2 (by native_decide)]
+        exact wordAt_keep hm2 hb0B (by native_decide) rfl
+          (wordAt_of_eq (wordAt_write hm1 hb0A (by native_decide) rfl) (wL 2 (by native_decide)))
+      · rw [hl 3 (by native_decide)]
+        exact wordAt_keep hm2 hb0B (by native_decide) rfl
+          (wordAt_of_eq (wordAt_write hm1 hb0A (by native_decide) rfl) (wL 3 (by native_decide)))
+      · rw [show (L.toList ++ R.toList).getD 4 0 = R.toList.getD 0 0 from hr 0 (by native_decide)]
+        exact wordAt_of_eq (wordAt_write hm2 hb0B (by native_decide) rfl) (wR 0 (by native_decide))
+      · rw [show (L.toList ++ R.toList).getD 5 0 = R.toList.getD 1 0 from hr 1 (by native_decide)]
+        exact wordAt_of_eq (wordAt_write hm2 hb0B (by native_decide) rfl) (wR 1 (by native_decide))
+      · rw [show (L.toList ++ R.toList).getD 6 0 = R.toList.getD 2 0 from hr 2 (by native_decide)]
+        exact wordAt_of_eq (wordAt_write hm2 hb0B (by native_decide) rfl) (wR 2 (by native_decide))
+      · rw [show (L.toList ++ R.toList).getD 7 0 = R.toList.getD 3 0 from hr 3 (by native_decide)]
+        exact wordAt_of_eq (wordAt_write hm2 hb0B (by native_decide) rfl) (wR 3 (by native_decide))
     have h3 := hw3 (L.toList ++ R.toList) (by simp) hws
     rw [hx0] at h3
     have e : (L.toList ++ R.toList).toArray = L.toArray ++ R.toArray := by simp; rfl
@@ -286,8 +286,8 @@ theorem _root_.NativeRustcVmArm.hashPair_spec {k : Nat} (hp : Placed Vm.HashPair
       rw [inRange_iff (by rw [hB]; omega), hB] at h ⊢
       omega
   · refine ⟨fun r hr => ?_, ?_, fun p h => hm4.kept hwfC p (hk3 p h)⟩
-    · rw [regs_kept hmC hm4 (by decide +kernel) r hr, hsaved3.1 r hr,
-        regs_kept hmB hm2 (by decide +kernel) r hr, regs_kept hmA hm1 (by decide +kernel) r hr]
+    · rw [regs_kept hmC hm4 (by native_decide) r hr, hsaved3.1 r hr,
+        regs_kept hmB hm2 (by native_decide) r hr, regs_kept hmA hm1 (by native_decide) r hr]
     · apply UInt64.toBitVec_inj.mp
       rw [hm4.sp]
       show frame m0 + BitVec.ofInt 64 80 = _

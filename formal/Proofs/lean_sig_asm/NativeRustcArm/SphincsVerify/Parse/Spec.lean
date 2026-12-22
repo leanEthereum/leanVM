@@ -46,7 +46,7 @@ theorem pathsMem_eq : r.pathsMem = ParseMem.pbytesB r.sigBytes := by
 theorem layerBytes_eq {l : Nat} (hl : l < 3) :
     r.layerBytes l = ParseMem.lbytesB r.sigBytes l := by
   have hle : sigLayerOff l + 4 ≤ r.sigBytes.length := by
-    rw [r.hsig]; interval_cases l <;> decide
+    rw [r.hsig]; interval_cases l <;> native_decide
   unfold Run.layerBytes
   rw [r.layerSig_eq hl, layerMem, ParseMem.lbytesB, le32,
     be32_be32Of (slice r.sigBytes (sigLayerOff l) 4) (length_slice hle)]
@@ -71,11 +71,11 @@ theorem parse_atDigest {m : MachineData} (h : PS r sd18 (L27 r) kn25 (cr27 r) m)
     hL (ch1 r 5276) (by simp [L27, Lq26])
   have hch2 : BytesAt m.dmem (r.off 6080) (slice r.sigBytes 5572 800) := hL (ch2 r 6080) (by simp [L27])
   have hc0 : BytesAt m.dmem (r.off 5272) (slice r.sigBytes 3760 4).reverse :=
-    hL (cf r 5272 3760 (by decide)) (by simp [L27, Lq26])
+    hL (cf r 5272 3760 (by native_decide)) (by simp [L27, Lq26])
   have hc1 : BytesAt m.dmem (r.off 6076) (slice r.sigBytes 4664 4).reverse :=
-    hL (cf r 6076 4664 (by decide)) (by simp [L27])
+    hL (cf r 6076 4664 (by native_decide)) (by simp [L27])
   have hc2 : BytesAt m.dmem (r.off 6880) (slice r.sigBytes 5568 4).reverse :=
-    hL (cf r 6880 5568 (by decide)) (by simp [L27])
+    hL (cf r 6880 5568 (by native_decide)) (by simp [L27])
   have l800 : ∀ s, s + 800 ≤ 6772 → (slice r.sigBytes s 800).length = 800 := fun s hs ↦ by
     simp [slice, r.hsig]; omega
   refine ⟨hF, ⟨hpk, ?_, ?_, ?_, ?_, ?_, hrand⟩, hmsg, h48, hK (.X23, .f 15256) (by simp [kn25, kn23])⟩

@@ -63,7 +63,7 @@ theorem call4 (hp : Placed code k)
     (hood : OodAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 5168) ood) :
     Eventually (step1 Host.exe)
       (Done a m0 ((walkBus (progOf m0 m0.regs.X1 m0.regs.X2) P L rate ood).run s)) st := by
-  have hN : verifyBusBalanceStack ≤ 17984 := by decide
+  have hN : verifyBusBalanceStack ≤ 17984 := by native_decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb6 hp) run_b6 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b6 (by simp)
@@ -94,11 +94,11 @@ theorem call4 (hp : Placed code k)
     simp only [r0, r1, r2, r3, NativeRustcVm.Bus.busBytes_eq]
     exact ⟨h1.stackOk g hN, hR.rcAt, hR, hts, h1.tstateOk g hN,
       by rwa [NativeRustcVm.addr_add_zero],
-      ⟨h1.readable g (by decide) (by decide), h1.offStack g (by decide) (by decide) hN⟩,
-      g.apartWT (by decide) (by decide), h1.outOk g (by decide) (by decide) hN,
-      g.rodataApart (by decide) (by decide), g.apartW (by decide) (by decide) (by decide),
-      h1.outOk g (by decide) (by decide) hN, g.rodataApart (by decide) (by decide),
-      g.apartW (by decide) (by decide) (by decide), g.apartW (by decide) (by decide) (by decide), g.rt⟩
+      ⟨h1.readable g (by native_decide) (by native_decide), h1.offStack g (by native_decide) (by native_decide) hN⟩,
+      g.apartWT (by native_decide) (by native_decide), h1.outOk g (by native_decide) (by native_decide) hN,
+      g.rodataApart (by native_decide) (by native_decide), g.apartW (by native_decide) (by native_decide) (by native_decide),
+      h1.outOk g (by native_decide) (by native_decide) hN, g.rodataApart (by native_decide) (by native_decide),
+      g.apartW (by native_decide) (by native_decide) (by native_decide), g.apartW (by native_decide) (by native_decide) (by native_decide), g.rt⟩
   refine call_then hpc1 (hbb a s L) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hres, hch, hsv⟩ := hpost
   simp only [r0, r2, r3] at hres hch
@@ -106,8 +106,8 @@ theorem call4 (hp : Placed code k)
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
     · exact wr_t g hq
-    · exact wr_w g (o := 5920) (n := 153560) (by decide) (by decide) hq
-    · exact wr_w g (o := 183624) (n := claimsBytes) (by decide) (by decide) hq
+    · exact wr_w g (o := 5920) (n := 153560) (by native_decide) (by native_decide) hq
+    · exact wr_w g (o := 183624) (n := claimsBytes) (by native_decide) (by native_decide) hq
     · exact wr_stk h1 g hN hq
   have hsW : ∀ {o n : Nat}, o + n ≤ 5920 →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
@@ -115,8 +115,8 @@ theorem call4 (hp : Placed code k)
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 5920) (n := 153560) (by decide) (by decide) hq; omega
-      · have := g.inW (o := 183624) (n := claimsBytes) (by decide) (by decide) hq; omega
+      · have := g.inW (o := 5920) (n := 153560) (by native_decide) (by native_decide) hq; omega
+      · have := g.inW (o := 183624) (n := claimsBytes) (by native_decide) (by native_decide) hq; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b6Offset + b6.length = k + NativeRustcVmArm.Vm.VerifyExecution.b7Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b6_next]] at hpc2
   rw [walkBus, run_bind_eq]
@@ -144,13 +144,13 @@ theorem call4 (hp : Placed code k)
   have e25 : st3.data.regs.X25 = st1.data.regs.X25 := reg .X25 rfl
   have e28 : st3.data.regs.X28 = st1.data.regs.X28 := reg .X28 rfl
   have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same (by rw [NativeRustcVm.addr_add_zero]; exact hL)
-    (hsW (o := 0) (n := layoutBytes) (by decide))
+    (hsW (o := 0) (n := layoutBytes) (by native_decide))
   rw [NativeRustcVm.addr_add_zero] at hL2
   exact call5 hp htp htc hpi hkp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, k23, h23])
     (by rw [e22, k22, h22]) (by rw [e24, k24, h24]) (by rw [e25, k25]) (by rw [e28, k28]) (e26.trans (k26.trans h26)) hP
     (hd3 ▸ hts') (by rw [hroots']; exact hroots) (by unfold OpenOk at hop ⊢; rwa [hroots'])
     (hd3 ▸ hL2) hvc hkh (hd3 ▸ hbus) (hd3 ▸ hcl) hcs
-    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5168) (n := eqClaimBytes) (by decide)))
+    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5168) (n := eqClaimBytes) (by native_decide)))
 
 end
 

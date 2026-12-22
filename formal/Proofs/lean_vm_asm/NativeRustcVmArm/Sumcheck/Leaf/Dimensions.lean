@@ -75,7 +75,7 @@ private theorem firstIndex_eval : ∀ w < 65,
     let n := UnOp.apply (.ubfm 32 63) .W64 (BinOp.apply .mul .W64
       (UnOp.apply .trunc .W32 (BinOp.apply .and .W64 x 65535)) 31580642)
     BinOp.apply .add .W64 n (UnOp.apply (.shift .LSL 4) .W64 n) =
-      BitVec.ofNat 64 (17 * (w / 17)) := by decide +kernel
+      BitVec.ofNat 64 (17 * (w / 17)) := by native_decide
 
 private abbrev rowsEnv (m d : MachineData) := frameEnv m d 352 [(rowsPtr m, 48)]
 
@@ -110,7 +110,7 @@ private theorem Input.rowsMap (g : Input m a r P) : Mapped m.dmem (rowsPtr m) 48
 private theorem Input.envWF (g : Input m a r P) (h : StackOk m keccak256WordsLeafStack) (hb : Body m d) :
     (rowsEnv m d).WF := Env.wf_of
   ⟨⟨frame_map h hb.frame.kept, frame_nw h⟩, ⟨Mapped.keeps g.rowsMap hb.frame.kept, g.rWrap⟩, trivial⟩
-  (List.pairwise_pair.mpr (Apart.symm' (apart_frame g.rStack h.2.1 (by decide))))
+  (List.pairwise_pair.mpr (Apart.symm' (apart_frame g.rStack h.2.1 (by native_decide))))
 
 private theorem Input.envMatch [Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
     (hx : d.regs.X23 = m.regs.X3) : Match (rowsEnv m d) rowsS d :=
@@ -240,7 +240,7 @@ private theorem shortPath (hp : Placed code c) (h : StackOk m keccak256WordsLeaf
     rw [hB, hM]
     rfl
   have hP : (Sym.load 1 0 8).eval e = P := by
-    have hW := g.keepRowWord h hb (o := 0) (by decide)
+    have hW := g.keepRowWord h hb (o := 0) (by native_decide)
       (by rw [off_zero]; exact g.base)
     exact (load_ofMachine (o := 0) rfl hW).trans (UInt64.toBitVec_ofBitVec P)
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hf hpc hm fun st' hm' hpc' ↦ ?_
@@ -259,12 +259,12 @@ private theorem shortPath (hp : Placed code c) (h : StackOk m keccak256WordsLeaf
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) exit_b3 hf' hPc hm'0 fun st'' hm'' hpc'' ↦ ?_
   rw [ok_b3] at hm''
   have hmem : frameS.mem = [] := rfl
-  have hb'' := hb'.frameStep h hf' hm'' (by decide)
+  have hb'' := hb'.frameStep h hf' hm'' (by native_decide)
     (fun w hw ↦ by rw [hmem] at hw; cases hw)
   have hd' := hm''.dmem_eq hf' hmem
   have hr' := keep hm'0 hm''
     (by decide : Keep frameS [.X9, .X10, .X20, .X21, .X23, .X24, .X25, .X26, .X29])
-    (by decide)
+    (by native_decide)
   have hPc12 : st''.pc = Host.addrOf (c + b12Offset) := by
     simpa only [PcOk, hp.label (j := b12Offset) label_8_at] using hpc''
   refine startLast hp h g hPc12 hb'' ?_ ?_ cont
@@ -303,7 +303,7 @@ private theorem longPath (hp : Placed code c) (h : StackOk m keccak256WordsLeafS
     rw [hb0, hM]
     rfl
   have hP : (Sym.load 1 0 8).eval e = P := by
-    have hW := g.keepRowWord h hb (o := 0) (by decide)
+    have hW := g.keepRowWord h hb (o := 0) (by native_decide)
       (by rw [off_zero]; exact g.base)
     exact (load_ofMachine (o := 0) rfl hW).trans (UInt64.toBitVec_ofBitVec P)
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hf hpc hm fun st' hm' hpc' ↦ ?_
@@ -322,21 +322,21 @@ private theorem longPath (hp : Placed code c) (h : StackOk m keccak256WordsLeafS
     simpa only [PcOk, hS, ↓reduceIte, hp.label (j := b82Offset) label_78_at] using hpc''
   have hs36 : NativeRustcVm.BytesAt st''.data.dmem (off (fb m) 36) (List.replicate 4 0) := by
     have hw := Match.bytesAt_write hm'' (r := 0) (o := 36)
-      (show e.regions[0]? = some (fb m, 352) from rfl) (by decide) h36
+      (show e.regions[0]? = some (fb m, 352) from rfl) (by native_decide) h36
     rw [hM] at hw
     exact hw
   have hs40 : NativeRustcVm.WordAt st''.data.dmem (off (fb m) 40) (rowEnd r (k m)).toUInt64 := by
     have hw := wordAt_write hm'' (r := 0) (o := 40)
-      (show e.regions[0]? = some (fb m, 352) from rfl) (by decide) h40
+      (show e.regions[0]? = some (fb m, 352) from rfl) (by native_decide) h40
     rw [hEnd] at hw
     exact hw
   have hs48 : NativeRustcVm.WordAt st''.data.dmem (off (fb m) 48) (rowStart r (k m)).toUInt64 := by
     have hw := wordAt_write hm'' (r := 0) (o := 48)
-      (show e.regions[0]? = some (fb m, 352) from rfl) (by decide) h48
+      (show e.regions[0]? = some (fb m, 352) from rfl) (by native_decide) h48
     rw [hStart] at hw
     exact hw
   have hs := sameOutside_touch hf hm'' (r := 0)
-    (show e.regions[0]? = some (fb m, 352) from rfl) (by decide) hmW
+    (show e.regions[0]? = some (fb m, 352) from rfl) (by native_decide) hmW
   have hL' : LanesAt st''.data.dmem m (fun _ ↦ 0) := by
     intro i hi
     refine NativeRustcVm.BytesAt.of_sameOutside (hL i hi) hs ?_
@@ -390,11 +390,11 @@ theorem dimensions (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafP
     rw [hz]
     exact firstIndex_eval (width r) (by omega)
   have hrow : (Sym.load 1 32 8).eval e = BitVec.ofNat 64 r.row :=
-    load_ofMachine (o := 32) rfl (g.keepRowWord h.1 hb (by decide) hr.row)
+    load_ofMachine (o := 32) rfl (g.keepRowWord h.1 hb (by native_decide) hr.row)
   have hzeros : (Sym.load 1 40 8).eval e = BitVec.ofNat 64 r.zeros :=
-    load_ofMachine (o := 40) rfl (g.keepRowWord h.1 hb (by decide) hr.zeros)
+    load_ofMachine (o := 40) rfl (g.keepRowWord h.1 hb (by native_decide) hr.zeros)
   have hlen : (Sym.load 1 8 8).eval e = BitVec.ofNat 64 r.bytes.length :=
-    load_ofMachine (o := 8) rfl (g.keepRowWord h.1 hb (by decide) g.size)
+    load_ofMachine (o := 8) rfl (g.keepRowWord h.1 hb (by native_decide) g.size)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hf hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨hok, hm0, h8, h24, h25, h27, h23, hk⟩ := ok_b1
   have hb' := hb.rowsStep h.1 hf hm' hok (fun w hw ↦ by rw [hm0] at hw; cases hw)

@@ -23,11 +23,11 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ GlueLevelPost s p qs m0 st.data)
       ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   obtain ⟨hs, hstate, hcap, hp0, hq0, hw, -⟩ := hpre
-  have hF : 112 ≤ glueLevelStack := by decide
+  have hF : 112 ≤ glueLevelStack := by native_decide
   obtain ⟨hfmap, hfnw, _⟩ := frame_ok hs hF
   have hc := Readable.mono hw.1 (by decide : 24 ≤ stateBytes)
   have hap : Apart (fb m0) 112 (ptr m0) 24 := by
-    have hw' := WhirIn.sub (o := 0) (n := 24) hw (by decide)
+    have hw' := WhirIn.sub (o := 0) (n := 24) hw (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at hw'
     exact NativeRustcVm.Apart.symm (apart_frame hw'.2 hF hs.2.1)
   let env := Env.ofMachine m [(fb m0, 112), (ptr m0, 24)]
@@ -35,7 +35,7 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
     h.frame.readable hc, trivial⟩ (List.pairwise_pair.mpr hap)
   have hm : Match env resultS m :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs hF rfl, rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [h.frame.sp]; simp [Sym.eval]) ⟨by simp [Sym.eval]; exact congrArg UInt64.toBitVec h.x25, trivial⟩
       trivial trivial trivial
   have hk4 := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -44,9 +44,9 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
   have hfoot : Foot env (after b4 resultS) (ptr m0) stateBytes (· < 24) :=
     foot_two (r₀ := 1) (r₁ := 1) (o₀ := 0) (o₁ := 0) (lo₀ := 0) (lo₁ := 0)
       (hi₀ := 24) (hi₁ := 24) rfl rfl (Nat.add_zero _).symm (Nat.add_zero _).symm
-      (by rw [after_eq run_b4]; decide) (by decide) (by decide) (fun _ hj ↦ hj.elim And.right And.right)
+      (by rw [after_eq run_b4]; native_decide) (by native_decide) (by native_decide) (fun _ hj ↦ hj.elim And.right And.right)
   rw [after_eq run_b4] at hfoot
-  obtain ⟨hf4, ha4⟩ := state_block h.frame hs hw hm hm4 hwf rfl (by decide) hfoot
+  obtain ⟨hf4, ha4⟩ := state_block h.frame hs hw hm hm4 hwf rfl (by native_decide) hfoot
   have hstate4 : WhirStateAt st4.data.dmem (ptr m0) (glueLevel s (lam m0) p (ood m0) qs (bat m0)) := by
     have ha : Agree m0.dmem st4.data.dmem (ptr m0) stateBytes
         (fun j ↦ (HeaderBytes s j ∨ False) ∨ j < 24) :=
@@ -73,18 +73,18 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
       congrArg (fun c : EW ↦ c.c2.toBitVec) h.claim
     have hnew : EWAt st4.data.dmem (ptr m0) (s.claim + lam m0 * ood m0 + (lam m0).square * bat m0) := by
       apply NativeRustcVm.ewAt_iff.mpr
-      have w0 := Match.wordAt_write hm4 (r := 1) (o := 0) rfl (by decide)
-        (v := .bin .eor .W64 (.reg .X22) (.load 0 0 8)) (by decide)
-      have w1 := Match.wordAt_write hm4 (r := 1) (o := 8) rfl (by decide)
-        (v := .bin .eor .W64 (.reg .X23) (.load 0 8 8)) (by decide)
-      have w2 := Match.wordAt_write hm4 (r := 1) (o := 16) rfl (by decide)
-        (v := .bin .eor .W64 (.reg .X24) (.load 0 16 8)) (by decide)
+      have w0 := Match.wordAt_write hm4 (r := 1) (o := 0) rfl (by native_decide)
+        (v := .bin .eor .W64 (.reg .X22) (.load 0 0 8)) (by native_decide)
+      have w1 := Match.wordAt_write hm4 (r := 1) (o := 8) rfl (by native_decide)
+        (v := .bin .eor .W64 (.reg .X23) (.load 0 8 8)) (by native_decide)
+      have w2 := Match.wordAt_write hm4 (r := 1) (o := 16) rfl (by native_decide)
+        (v := .bin .eor .W64 (.reg .X24) (.load 0 16 8)) (by native_decide)
       sym_simp at w0 w1 w2
       rw [hx22, hl0, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec, BitVec.add_zero] at w0
       rw [hx23, hl1, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec] at w1
       rw [hx24, hl2, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec] at w2
       exact ⟨w0, w1, w2⟩
-    have hlen := wordAt_of_agree (agree_sub hb (o := 752) (k := 8) (by decide) (by omega)) le_rfl hh.len
+    have hlen := wordAt_of_agree (agree_sub hb (o := 752) (k := 8) (by native_decide) (by omega)) le_rfl hh.len
     have hla := ewAt_of_agree (agree_sub hb (o := slotOff s) (k := 24)
       (by have hg : gluedBytes = 2576 := rfl; omega) (fun j hj hbad ↦ by omega)) le_rfl hh.lambda
     have hfold' := wordAt_of_agree (agree_sub hb (o := slotOff s + 24) (k := 8)
@@ -102,9 +102,9 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
       · exact hj'
       · omega
     have hpoint : BufEWAt st4.data.dmem (off (slot m0 s) 32) stackCap p.toList :=
-      bufEWAt_of_agree (htail (off' := 32) (n := 728) (by decide) (by decide)) (by decide) hp0
+      bufEWAt_of_agree (htail (off' := 32) (n := 728) (by native_decide) (by native_decide)) (by native_decide) hp0
     have hqueries : BufWordsAt st4.data.dmem (off (slot m0 s) 760) queryCap qs.toList :=
-      bufWordsAt_of_agree (htail (off' := 760) (n := 1816) (by decide) (by decide)) (by decide) hq0
+      bufWordsAt_of_agree (htail (off' := 760) (n := 1816) (by native_decide) (by native_decide)) (by native_decide) hq0
     have hfoldBound : s.alphas.size < 2 ^ 64 := by
       have h := hstate.alphas.1
       simp only [Array.length_toList, stackCap] at h
@@ -115,7 +115,7 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
   have hwf5 := wf_frame hf4 hs
   have hk5 := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk5 run_b5 hwf5 hpc4 (match_frame hf4 hs) fun st5 hm5 hpc5 ↦ Eventually.done _ ?_
-  obtain ⟨hSaved, hX30⟩ := Frame.ret hf4 hm5 hwf5 (by simp [slots]) (by decide)
+  obtain ⟨hSaved, hX30⟩ := Frame.ret hf4 hm5 hwf5 (by simp [slots]) (by native_decide)
   have hd5 := hm5.dmem_eq hwf5 rfl
   have hx0 : st5.data.regs.X0 = 1 := by
     change st5.data.regs.getXReg .X0 = _

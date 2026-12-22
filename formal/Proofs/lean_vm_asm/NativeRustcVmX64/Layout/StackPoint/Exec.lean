@@ -84,7 +84,7 @@ public theorem b0_facts : (∀ p ∈ slots, p.1 + 8 ≤ 48 ∧
     keepsRegs entryS (after b0 entryS) [.rcx, .rdx, .rsi, .rdi, .r9] = true ∧
     (after b0 entryS).reg .r8 = some tlS ∧ (after b0 entryS).reg .rbx = some nS ∧
     (after b0 entryS).reg .rax = some (.lit 0) ∧ (after b0 entryS).flags.zf = some okS := by
-  decide +kernel
+  native_decide
 
 /-- The registers the body keeps. -/
 @[expose] public def keepB : List Reg64 := [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .rbx]
@@ -94,7 +94,7 @@ public theorem b1_facts : keepsAll (midS 48) (after b1 (midS 48)) (freeRegs slot
     (after b1 (midS 48)).reg .rax = some (.bin .add .W64 (.reg .r9)
       (.bin .mul .W64 (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rcx) (.lit 2))) (.lit 8))) ∧
     (after b1 (midS 48)).flags.zf = some (.cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)) := by
-  decide +kernel
+  native_decide
 
 /-- The registers the copy keeps. -/
 @[expose] public def keepC : List Reg64 := keepB ++ [.rax]
@@ -102,18 +102,18 @@ public theorem b1_facts : keepsAll (midS 48) (after b1 (midS 48)) (freeRegs slot
 public theorem b2_facts : keepsAll (midS 48) (after b2 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b2 (midS 48)) keepC = true ∧
     (after b2 (midS 48)).flags.zf = some (.cmp .eq .W64 (.reg .rcx) (.lit 1)) := by
-  decide +kernel
+  native_decide
 
 public theorem b3_facts : keepsAll (midS 48) (after b3 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b3 (midS 48)) keepC = true ∧
     (after b3 (midS 48)).reg .r10 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem b4_facts : keepsAll (midS 48) (after b4 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b4 (midS 48)) keepC = true ∧
     (after b4 (midS 48)).reg .r11 = some (.bin .and .W32 (.un .trunc .W32 (.reg .rcx)) (.lit 62)) ∧
     (after b4 (midS 48)).reg .r14 = some (.lit 24) ∧ (after b4 (midS 48)).reg .r10 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem b5_facts : keepsRegs pairS (after b5 pairS) (.rsp :: freeRegs slots) = true ∧
     keepsRegs pairS (after b5 pairS) (keepC ++ [.r11]) = true ∧
@@ -127,12 +127,12 @@ public theorem b5_facts : keepsRegs pairS (after b5 pairS) (.rsp :: freeRegs slo
     (after b5 pairS).reg .r14 = some (.bin .add .W64 (.lit 48) (.reg .r14)) ∧
     (after b5 pairS).reg .r10 = some (.bin .add .W64 (.lit 2) (.reg .r10)) ∧
     (after b5 pairS).flags.zf = some (.cmp .eq .W64 (.reg .r11) (.bin .add .W64 (.lit 2) (.reg .r10))) := by
-  decide +kernel
+  native_decide
 
 public theorem b6_facts : keepsAll (midS 48) (after b6 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b6 (midS 48)) (keepC ++ [.r10]) = true ∧
     (after b6 (midS 48)).flags.zf = some (.cmp .eq .W8 (.bin .and .W8 (.reg .rcx) (.lit 1)) (.lit 0)) := by
-  decide +kernel
+  native_decide
 
 @[expose] public def oddOffset : Sym :=
   let k : Sym := .bin .shl .W64 (.reg .r10) (.lit 3)
@@ -141,7 +141,7 @@ public theorem b6_facts : keepsAll (midS 48) (after b6 (midS 48)) (freeRegs slot
 public theorem b7a_facts : keepsAll (midS 48) (after b7a (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b7a (midS 48)) [.rdx, .rsi, .rdi, .r8, .r9, .rbx, .rax] = true ∧
     (after b7a (midS 48)).reg .rcx = some oddOffset := by
-  decide +kernel
+  native_decide
 
 public theorem b7b_facts : keepsRegs oneS (after b7b oneS) (.rsp :: freeRegs slots) = true ∧
     keepsRegs oneS (after b7b oneS) [.rsi, .rdi, .r8, .r9, .rbx, .rax] = true ∧
@@ -149,7 +149,7 @@ public theorem b7b_facts : keepsRegs oneS (after b7b oneS) (.rsp :: freeRegs slo
     (∀ i < 8, findWrite 1 (0 + i) (after b7b oneS).mem = some (.load 2 0 8, i)) ∧
     (∀ i < 8, findWrite 1 (0 + 8 + i) (after b7b oneS).mem = some (.load 2 (0 + 8) 8, i)) ∧
     (∀ i < 8, findWrite 1 (0 + 16 + i) (after b7b oneS).mem = some (.load 2 (0 + 16) 8, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b8_call : keepsRegs (midS 48) (after b8 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b8 (midS 48)) [.rbx] = true ∧
@@ -159,18 +159,18 @@ public theorem b8_call : keepsRegs (midS 48) (after b8 (midS 48)) (freeRegs slot
       (.bin .shr .W64 (.reg .rsi) (.un .trunc .W32 (.reg .rdi))) (.lit 0)) ∧
     (after b8 (midS 48)).reg .rsi = some (.reg .rax) ∧
     (after b8 (midS 48)).reg .rdx = some (.reg .r8) := by
-  decide +kernel
+  native_decide
 
 public theorem b9_facts : keepsAll (midS 48) (after b9 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b9 (midS 48)) [.rbx] = true ∧
     (after b9 (midS 48)).reg .rax = some (.lit 1) := by
-  decide +kernel
+  native_decide
 
 public theorem b10_restores : restores slots 48 (after b10 (midS 48)) = true ∧
     (after b10 (midS 48)).mem = [] ∧ (after b10 (midS 48)).reg .rax = some (.reg .rax) ∧
     (after b10 (midS 48)).reg .rdx = some (.reg .rbx) := by
-  decide +kernel
+  native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 8 ≤ p.1 ∧ p.1 + 8 ≤ 48 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 8 ≤ p.1 ∧ p.1 + 8 ≤ 48 := by native_decide
 
 end NativeRustcVmX64.Layout.StackPoint

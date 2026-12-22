@@ -78,20 +78,20 @@ def vtCallsA : List Stmt :=
     (List.range 49).map (fun i ↦ selCall (vtCountSel.getD i default))
 
 /-- **The prefix's calls, by the kernel.** -/
-theorem vt_callsA : stmtsEqb (vtPreA.filter callB) vtCallsA = true := by unfold vtPreA; decide +kernel
+theorem vt_callsA : stmtsEqb (vtPreA.filter callB) vtCallsA = true := by unfold vtPreA; native_decide
 
 /-- The prefix's calls are its statements before `selector_sums[2]`. -/
 theorem vt_callsA_lt : ((vtPre.drop (pos% «verify_tables» "selector_sums[2]")).take
     (span% «verify_tables» "selector_sums[2]" "x@6")).all (fun s ↦ !callB s) = true := by
-  simp only [vtPre_drop]; decide +kernel
+  simp only [vtPre_drop]; native_decide
 
 theorem vt_fw_shape : ∀ b < 3, [(val% «verify_tables» "kb[1]"), (val% «verify_tables» "kb[2]"), (val% «verify_tables» "kappa_g@2")].getD b 0 < vtFwW b ∧
     (val% «verify_tables» "zeta1_done") < vtFwW b ∧ 13 < vtFwW b ∧
-    5 < vtFwW b := by decide
+    5 < vtFwW b := by native_decide
 
 theorem vt_sel_shapes : (∀ i < 56, (vtPushSel.getD i default).2.2.2.1 < 6 ∧ (val% «verify_tables» "sel_len_g@1") < (vtPushSel.getD i default).2.2.1) ∧
     ∀ i < 49, (vtCountSel.getD i default).2.2.2.1 < 6 ∧ (val% «verify_tables» "sel_len_g@1") < (vtCountSel.getD i default).2.2.1 := by
-  decide +kernel
+  native_decide
 
 /-! ## Statements without calls, dispatches -/
 
@@ -227,11 +227,11 @@ theorem vt_kbt (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6) : σv (.n
   simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
   rw [vtTauList_getD ht]
 
-theorem vt_zeta1v : σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") := vt_alloc_varR (by decide)
+theorem vt_zeta1v : σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") := vt_alloc_varR (by native_decide)
 
 theorem vt_zeta1_ptr (I : VtInP H B cert fs fp w rd) {a n : ℕ} (h : a + n ≤ H.point.length) :
     PtrIn Rg (w (val% «verify_tables» "zeta1") * gen ^ a) n :=
-  ptr_own I.hw (j := 16) (by norm_num) (by decide) (by rw [sizes_mid H B]; exact h)
+  ptr_own I.hw (j := 16) (by norm_num) (by native_decide) (by rw [sizes_mid H B]; exact h)
 
 theorem vt_pw_up (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6)
     (h : VSH (coreProgram.Rel rd) rd σv (pwCall t)) : VSH (coreProgram.RelIn rd Rg) rd σv (pwCall t) := by
@@ -353,9 +353,9 @@ theorem vt_fw_kv (I : VtInP H B cert fs fp w rd) {b : ℕ} (hb : b < 3) :
   · exact vt_kb1 I
   · show σv (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19
     rw [vt_mulF (H := H) (B := B) (w := w) (rd := rd) (d := (val% «verify_tables» "kappa_g@2")) (x := val% «verify_tables» "kb[0]") (y := (val% «verify_tables» "kappa_g@2~0"))
-        (vt_mem_at (pos% «verify_tables» "kappa_g@2") _ (by decide +kernel)) (by decide) (by decide),
+        (vt_mem_at (pos% «verify_tables» "kappa_g@2") _ (by native_decide)) (by native_decide) (by native_decide),
       vt_goodAt (rd := rd) (w := w) (args := H.args B) rfl (pos% «verify_tables» "kappa_g@2~0") (.atom (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)))
-        (by decide +kernel), show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num), vt_kb0 I, one_mul]
+        (by native_decide), show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num), vt_kb0 I, one_mul]
 
 theorem vt_fw_up (I : VtInP H B cert fs fp w rd) {b : ℕ} (hb : b < 3)
     (h : VSH (coreProgram.Rel rd) rd σv (fwCall b)) : VSH (coreProgram.RelIn rd Rg) rd σv (fwCall b) := by
@@ -370,7 +370,7 @@ theorem vt_fw_up (I : VtInP H B cert fs fp w rd) {b : ℕ} (hb : b < 3)
   have hjv : vtAllocVars.getD (18 + b) 0 = vtFwW b + 6 := vtAllocVars_at.2.2.2.2.1 b hb
   have e0 := vt_fw_kv I hb
   generalize hκd : [0, H.lm, 19].getD b 0 = κ at hκ e0
-  have hkvlt : vtFwKv b < vtFwW b := by interval_cases b <;> decide
+  have hkvlt : vtFwKv b < vtFwW b := by interval_cases b <;> native_decide
   generalize vtFwKv b = kv at hkvlt e0 mem
   unfold fwCall at h ⊢
   generalize vtFwW b = v at hkvW hz1 hidx hgm mem hjv h hkvlt ⊢
@@ -466,12 +466,12 @@ theorem vtCallsA_kinds : vtCallsA.all (fun s ↦ match s with
     | .call f a _ => decide (f = fn_idx% «shared_selector_tables») && decide (a.length = 6) &&
         (List.range 6).any (fun t ↦ decide (a.getD 5 (.n 0) = .n (vtShLen t)))
     | .dispatch _ fs _ _ => fs.all (vtPCallees.contains ·) && decide (fs.length ≤ 64)
-    | _ => false) = true := by decide +kernel
+    | _ => false) = true := by native_decide
 
 /-- `vtPCallees` place nothing and are none of the loops and the shared tables. -/
 theorem vtPCallees_pure : vtPCallees.all (fun g ↦ vtPureKidS.contains g &&
     !decide (g = fn_idx% «shared_selector_tables») && !decide (g = fn_idx% «shared_selector_tables_loop0») &&
-    !decide (g = fn_idx% «verify_tables_loop0»)) = true := by decide +kernel
+    !decide (g = fn_idx% «verify_tables_loop0»)) = true := by native_decide
 
 theorem vtPreA_call_mem {s : Stmt} (hs : s ∈ vtPreA) (hc : callB s = true) : s ∈ vtCallsA ∧ s ∈ vtPre.take
     (pos% «verify_tables» "selector_sums[2]") := by

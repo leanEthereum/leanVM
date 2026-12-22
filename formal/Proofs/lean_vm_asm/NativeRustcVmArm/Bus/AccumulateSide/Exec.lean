@@ -61,11 +61,11 @@ def b36a := b36.take 8
 def b36b := (b36.drop 8).take 3
 def b36c := b36.drop 11
 
-theorem b0_split : b0 = b0a ++ b0b := by decide +kernel
-theorem b1_split : b1 = b1a ++ b1b ++ b1c ++ b1d ++ b1e := by decide +kernel
-theorem b4_split : b4 = b4a ++ b4b := by decide +kernel
-theorem b10_split : b10 = b10a ++ b10b := by decide +kernel
-theorem b36_split : b36 = b36a ++ b36b ++ b36c := by decide +kernel
+theorem b0_split : b0 = b0a ++ b0b := by native_decide
+theorem b1_split : b1 = b1a ++ b1b ++ b1c ++ b1d ++ b1e := by native_decide
+theorem b4_split : b4 = b4a ++ b4b := by native_decide
+theorem b10_split : b10 = b10a ++ b10b := by native_decide
+theorem b36_split : b36 = b36a ++ b36b ++ b36c := by native_decide
 
 def s0a : SState := init [(368, true), (968, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
 def sBeta : SState := init [(368, true), (24, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]

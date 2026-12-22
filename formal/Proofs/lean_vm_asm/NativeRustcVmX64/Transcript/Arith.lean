@@ -34,7 +34,7 @@ theorem merge_one_mod (x : BitVec 64) :
 theorem trunc32_mod (x : BitVec 64) :
     (UnOp.apply .trunc .W32 x).toNat % 256 = x.toNat % 256 := by
   rw [UnOp.apply, toNat_ext, toNat_low]
-  exact Nat.mod_mod_of_dvd _ (by decide)
+  exact Nat.mod_mod_of_dvd _ (by native_decide)
 
 end
 

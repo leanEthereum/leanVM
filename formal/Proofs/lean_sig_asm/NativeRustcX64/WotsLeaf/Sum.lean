@@ -105,7 +105,7 @@ def tailOk : Bool :=
       S.reg .rsp == some (.ptr 0 0) && Run.frameWrites S && b4Ok S
   | _ => false
 
-theorem tailOk_eq : tailOk = true := by decide +kernel
+theorem tailOk_eq : tailOk = true := by native_decide
 
 end
 

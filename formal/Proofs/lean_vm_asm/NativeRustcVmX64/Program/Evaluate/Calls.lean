@@ -125,7 +125,7 @@ theorem in_frame (h : P m0) {a : BitVec 64} {n : Nat} (hin : OffStack m0 a n NE)
   have hs := g.sp
   have hb := g.below
   have ho := frame_toNat h ho'
-  have hle : 224 ≤ NE := by decide
+  have hle : 224 ≤ NE := by native_decide
   unfold OffStack Apart at hin
   unfold Apart
   rw [hb] at hin

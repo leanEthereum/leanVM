@@ -61,7 +61,7 @@ variable {m0 : MachineData}
 
 theorem stack_eq : ringWeightStack = 1680 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1088 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1088 := by native_decide
 
 theorem keep_nil : ∀ r ∈ ([] : List XReg), calleeSaved r = true := by simp
 
@@ -147,7 +147,7 @@ theorem frame_toNat {o : Nat} (ho : o ≤ 1088) :
 theorem frame_win {m : MachineData} (hfr : WFr m0 m) {o len : Nat} (hle : o + len ≤ 1088)
     (hlen : 0 < len) :
     Mapped m.dmem (fb m0 + BitVec.ofNat 64 o) len ∧ NoWrap (fb m0 + BitVec.ofNat 64 o) len :=
-  arg_win hfr (n := 1088) ⟨frame_mapped h.1 (by decide), fbw h⟩ hle hlen
+  arg_win hfr (n := 1088) ⟨frame_mapped h.1 (by native_decide), fbw h⟩ hle hlen
 
 /-- A window of an argument (apart from the stack) is apart from one of the frame. -/
 theorem win_apart {a : BitVec 64} {n o len o' len' : Nat}

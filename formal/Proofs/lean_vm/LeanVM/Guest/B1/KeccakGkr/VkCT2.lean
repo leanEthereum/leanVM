@@ -63,7 +63,7 @@ theorem mem_vkT_fin {s : Stmt} (hs : s ∈ vkFinT) : s ∈ vkT := by
   exact List.mem_append_right _ hs
 
 theorem vk_noPins : (vkFirstT ⧺ vkStepsT ⧺ slSec ⧺ vkFinT).all (fun s ↦ !pinB s) = true := by
-  decide +kernel
+  native_decide
 
 private theorem noPin_of {s : Stmt} (hs : s ∈ vkFirstT ⧺ vkStepsT ⧺ slSec ⧺ vkFinT) : pinB s = false := by
   simpa using List.all_eq_true.mp vk_noPins s hs

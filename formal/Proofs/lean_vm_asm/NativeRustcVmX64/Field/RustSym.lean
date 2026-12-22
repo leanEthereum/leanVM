@@ -70,7 +70,7 @@ end
 public section
 
 /-- `revS` reverses: checked on a variable. -/
-theorem checkRev_revS : Lin.checkRev 64 (revS (.var 0)) (.var 0) = true := by decide +kernel
+theorem checkRev_revS : Lin.checkRev 64 (revS (.var 0)) (.var 0) = true := by native_decide
 
 variable [Labels] (env : Env)
 
@@ -90,10 +90,10 @@ theorem eval_shrS (a : Sym) {k : Nat} (hk : k < 64) : (shrS a k).eval env = a.ev
 
 theorem eval_reduceS (lo hi : Sym) :
     (reduceS lo hi).eval env = NativeRustcVm.Field.reduce (lo.eval env) (hi.eval env) := by
-  simp only [reduceS, xorS, Sym.eval, xor_apply, eval_shlS env _ (show 1 < 64 by decide),
-    eval_shlS env _ (show 3 < 64 by decide), eval_shlS env _ (show 4 < 64 by decide),
-    eval_shrS env _ (show 63 < 64 by decide), eval_shrS env _ (show 61 < 64 by decide),
-    eval_shrS env _ (show 60 < 64 by decide), NativeRustcVm.Field.reduce]
+  simp only [reduceS, xorS, Sym.eval, xor_apply, eval_shlS env _ (show 1 < 64 by native_decide),
+    eval_shlS env _ (show 3 < 64 by native_decide), eval_shlS env _ (show 4 < 64 by native_decide),
+    eval_shrS env _ (show 63 < 64 by native_decide), eval_shrS env _ (show 61 < 64 by native_decide),
+    eval_shrS env _ (show 60 < 64 by native_decide), NativeRustcVm.Field.reduce]
 
 theorem eval_spreadStepS (s m : Nat) (x : Sym) (hs : s < 64) :
     (spreadStepS s m x).eval env =
@@ -102,10 +102,10 @@ theorem eval_spreadStepS (s m : Nat) (x : Sym) (hs : s < 64) :
     NativeRustcVm.Field.spreadStep]
 
 theorem eval_spreadS (a : Sym) : (spreadS a).eval env = NativeRustcVm.Field.spread (a.eval env) := by
-  simp only [spreadS, eval_spreadStepS env _ _ _ (show 1 < 64 by decide),
-    eval_spreadStepS env _ _ _ (show 2 < 64 by decide), eval_spreadStepS env _ _ _ (show 4 < 64 by decide),
-    eval_spreadStepS env _ _ _ (show 8 < 64 by decide),
-    eval_spreadStepS env _ _ _ (show 16 < 64 by decide), andS, Sym.eval, and_apply,
+  simp only [spreadS, eval_spreadStepS env _ _ _ (show 1 < 64 by native_decide),
+    eval_spreadStepS env _ _ _ (show 2 < 64 by native_decide), eval_spreadStepS env _ _ _ (show 4 < 64 by native_decide),
+    eval_spreadStepS env _ _ _ (show 8 < 64 by native_decide),
+    eval_spreadStepS env _ _ _ (show 16 < 64 by native_decide), andS, Sym.eval, and_apply,
     NativeRustcVm.Field.spread]
 
 end

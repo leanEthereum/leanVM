@@ -334,13 +334,13 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
     (hr1 .X19 rfl)
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [hl1, sw32_beq _ (by decide), slot_get hc] at hpc1
+  rw [hl1, sw32_beq _ (by native_decide), slot_get hc] at hpc1
   obtain ⟨f1, t1⟩ := Arrays.pc_cond hpc1
   by_cases hs : slotF c = none
   swap
   · refine .done _ ⟨(f1 (by simp [slotByte_255, hs])).trans (L1_eq hp), hI1.skip hc ?_⟩
     rw [isBlockF_eq c hc]; simp [hs]
-  have hpc2 := pc_of (t1 (by rw [hs]; decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset + b4.length = k + NativeRustcVmArm.Vm.PlacementsOf.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b4_next])
+  have hpc2 := pc_of (t1 (by rw [hs]; native_decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset + b4.length = k + NativeRustcVmArm.Vm.PlacementsOf.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b4_next])
   -- `b5`: the output byte
   refine byte_step (infix_of b5_in_code (by simp [b5]) hp) run_b5 b5_keep hF hb1 hpc2 .keccakVirtual
     (by rw [length_out]; exact hc) hI1.x25 hI1.x8 (idxB_eval · .X25 .X8)
@@ -350,7 +350,7 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
     (hr2 .X19 rfl)
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [hl2, sw32_beq _ (by decide), out_get hc] at hpc3
+  rw [hl2, sw32_beq _ (by native_decide), out_get hc] at hpc3
   obtain ⟨f2, t2⟩ := Arrays.pc_cond hpc3
   by_cases ho : virtualF c = false
   swap
@@ -374,7 +374,7 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
     BitVec.eq_of_toNat_eq (by
       show st2.data.regs.X21.toNat = _
       rw [hI2.x21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
-  rw [e22, ofNat_ult' (by omega) (by decide)] at hpc5
+  rw [e22, ofNat_ult' (by omega) (by native_decide)] at hpc5
   have hpc6 := pc_of ((Arrays.pc_cond hpc5).2 (by simp; omega))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b6Offset + b6.length = k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b6_next])
   exact append hp hF hc hblk hpc6 hI3
@@ -416,7 +416,7 @@ theorem l1 (hp : Placed code k) {m0 : MachineData} {c : Nat} (hc : c < 210) {st 
     BitVec.eq_of_toNat_eq (by
       show st.data.regs.X9.toNat = _
       rw [hI.x9, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
-  rw [e21, ofNat_beq' (by omega) (by decide)] at hpc1
+  rw [e21, ofNat_beq' (by omega) (by native_decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
   by_cases hlast : c + 1 = 210
   · refine .done _ (.inr ⟨hlast, (f (by simp; omega)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b8Offset) NativeRustcVmArm.Vm.PlacementsOf.label_6_at), ?_⟩)

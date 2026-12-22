@@ -80,22 +80,22 @@ theorem xor_row_not_sendsOf (next : Registers K) (rA rB rC rbc : K) (data : Prov
 /-! ## The `KECCAK` gates -/
 
 /-- Writing the whole state reads the seventeen cells and writes all thirteen from `[o_out]`. -/
-example : (keccakGates ⟨{ state := true }, by decide⟩).count true = 30 := by decide
+example : (keccakGates ⟨{ state := true }, by decide⟩).count true = 30 := by native_decide
 
 /-- A placed write at byte `6` reads the seventeen cells and writes two from `[o_out]`. -/
 example : keccakGates ⟨{ place := some 3 }, by decide⟩ =
     List.replicate 19 true ++ List.replicate 11 false := by
-  decide
+  native_decide
 
 /-- A placed write at byte `14` writes three cells. -/
 example : keccakGates ⟨{ place := some 7 }, by decide⟩ =
     List.replicate 20 true ++ List.replicate 10 false := by
-  decide
+  native_decide
 
 /-- The first two output cells only. -/
 example : keccakGates ⟨{ two := true }, by decide⟩ =
     List.replicate 19 true ++ List.replicate 11 false := by
-  decide
+  native_decide
 
 /-! ## The `JUMP` witness -/
 
@@ -123,7 +123,7 @@ example (w : K) (data : ProverData K) :
 example : (#[addressOfIndex 9, addressOfIndex 3] : Array K) ≠ #[g * addressOfIndex 5, 1] := by
   intro h
   simp at h
-  exact absurd h.1 (by decide +kernel)
+  exact absurd h.1 (by native_decide)
 
 /-! ## The numbers of the reads -/
 

@@ -228,7 +228,7 @@ theorem et_mem : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain 
 /-- **The window table's first `256` words** are their indices. -/
 theorem bytes_hold {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) :
     Sig.ByteBits rd (gen ^ hTab fs fp iv s w) := fun v hv => by
-  have hw := (expTables_of_reads (reads_of_memL h et_mem)).2.1 v (lt_of_lt_of_le hv (by decide))
+  have hw := (expTables_of_reads (reads_of_memL h et_mem)).2.1 v (lt_of_lt_of_le hv (by native_decide))
   rw [hTab, pow_add, loadHolds_mul_gen_pow, word_eOfNat]
   exact hw
 
@@ -236,7 +236,7 @@ theorem bytes_region {v : ℕ} (hv : v < 256) :
     RegionL (hLmain fs fp iv s w) (hTab fs fp iv s w + v) := by
   rw [hTab, Nat.add_assoc]
   exact regionL_of_mem et_mem
-    (lt_of_lt_of_le (Nat.add_lt_add_left hv _) (by rw [length_expTabAllWords]; decide))
+    (lt_of_lt_of_le (Nat.add_lt_add_left hv _) (by rw [length_expTabAllWords]; native_decide))
 
 end
 end LeanVM.Guest.B1.Main

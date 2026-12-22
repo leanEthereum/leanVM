@@ -59,7 +59,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
     rfl
   · refine Prod.ext rfl ?_
     rw [← shSlData_ends, slh_keyStream_cells hlenE]
-    have e : spLast - gridStart - 1 = 47 := by decide
+    have e : spLast - gridStart - 1 = 47 := by native_decide
     simp only [runE, e, List.map_map]
     refine List.map_congr_left fun j _ => ?_
     show Prover.cellOfBytes ((slIn D.ends).drop (16 * (4 + (j + 1)))) = _

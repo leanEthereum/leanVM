@@ -55,11 +55,11 @@ def formCapW : Nat := 247
 
 theorem blockCols_le01 : ((List.range 2).all fun s ↦ (sideTuples s).all fun x ↦
     decide ((blockCols x.2).length ≤ formCapW)) = true := by
-  decide +kernel
+  native_decide
 
 theorem slotCols_le01 : ((List.range 2).all fun s ↦ (List.range 6).all fun o ↦
     decide ((slotCols (sideTuples s) o).length ≤ formCapW)) = true := by
-  decide +kernel
+  native_decide
 
 /-! ## Lengths -/
 
@@ -104,7 +104,7 @@ theorem slotCols_length_le (blocks : List (Nat × List (List (List Nat)))) (o c 
 
 theorem sideTuples_two :
     sideTuples 2 = tables.flatMap fun t ↦ t.countColumns.map fun l ↦ (t.opcode, [[[l]]]) := by
-  simp only [sideTuples, show (2 : Nat) ≠ 0 from by decide, show (2 : Nat) ≠ 1 from by decide,
+  simp only [sideTuples, show (2 : Nat) ≠ 0 from by native_decide, show (2 : Nat) ≠ 1 from by native_decide,
     ↓reduceIte, List.map_map]
   rfl
 
@@ -128,13 +128,13 @@ theorem blockCols_two {x : Nat × List (List (List Nat))} (hx : x ∈ sideTuples
 theorem blockCols_le {s : Nat} (hs : s < 3) {x : Nat × List (List (List Nat))}
     (hx : x ∈ sideTuples s) : (blockCols x.2).length ≤ formCapW := by
   match s, hs with
-  | 2, _ => exact (blockCols_two hx).trans (by decide)
+  | 2, _ => exact (blockCols_two hx).trans (by native_decide)
   | 0, _ | 1, _ =>
     have h := blockCols_le01
     simp only [List.all_eq_true, List.mem_range, decide_eq_true_eq] at h
     exact h _ (by omega) x hx
 
-theorem tables_opcode_lt : (tables.all fun t ↦ decide (t.opcode < 6)) = true := by decide +kernel
+theorem tables_opcode_lt : (tables.all fun t ↦ decide (t.opcode < 6)) = true := by native_decide
 
 theorem sideTuples_owner_lt {s : Nat} {x : Nat × List (List (List Nat))} (hx : x ∈ sideTuples s) :
     x.1 < 6 := by
@@ -151,7 +151,7 @@ theorem slotCols_le {s : Nat} (hs : s < 3) (o : Nat) :
     all_goals first
       | (have := slotCols_length_le (sideTuples 2) o 2 fun x hx ↦ blockCols_two hx
          rw [sideTuples_two_length] at this
-         exact this.trans (by decide))
+         exact this.trans (by native_decide))
       | (have h := slotCols_le01
          simp only [List.all_eq_true, List.mem_range, decide_eq_true_eq] at h
          exact h _ (by omega) o ho)

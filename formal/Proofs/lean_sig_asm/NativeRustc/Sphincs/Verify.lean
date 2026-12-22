@@ -126,7 +126,7 @@ theorem sphincsVerifyBytes_eq_verify (pk msg : Vector UInt8 40)
   have hk : IsKey (OtsKey.ofIndex 0 d.1) 0 tree leaf := by
     simpa only [hpos] using isKey_ofIndex (l := 0) (by omega) (rfl : d.1.toNat = d.1.toNat)
   simp only [forsRecover_eq _ hk d.2 hlen,
-    ← layersFrom_eq (pk.toList.take 20) (rfl : d.1.toNat = d.1.toNat) sig [0, 1, 2] (by decide)]
+    ← layersFrom_eq (pk.toList.take 20) (rfl : d.1.toNat = d.1.toNat) sig [0, 1, 2] (by native_decide)]
   cases layersFrom (pk.toList.take 20) d.1 (Signature.fromBytes sig.toList) [0, 1, 2]
       (forsRecover (pk.toList.take 20) d.1 d.2 (Signature.fromBytes sig.toList).fors) <;> rfl
 

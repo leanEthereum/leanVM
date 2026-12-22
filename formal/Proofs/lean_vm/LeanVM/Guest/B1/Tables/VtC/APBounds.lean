@@ -34,7 +34,7 @@ def callTag : Stmt → ℕ × FnId
   | _ => (3, 0)
 
 theorem vt_tags : ((vtPre.filter callB).drop 123).map callTag =
-    [(2, fn_idx% «verify_tables_loop0»), (0, fn_idx% «eq_prefix_chain_rev»)] := by decide +kernel
+    [(2, fn_idx% «verify_tables_loop0»), (0, fn_idx% «eq_prefix_chain_rev»)] := by native_decide
 
 variable {fs : FnId → ℕ}
 
@@ -75,7 +75,7 @@ theorem vtBsW_tail (W : VtWords fs) (n : ℕ) :
   · obtain ⟨s, hs, ht⟩ := vt_tag_at (k := 0) (by omega)
     rw [vtBsW_getD, hs, Option.map_some, Option.getD_some, callBnd_of_tag2 ht]
   · obtain ⟨s, hs, ht⟩ := vt_tag_at (k := 1) (by omega)
-    rw [vtBsW_getD, hs, Option.map_some, Option.getD_some, callBnd_of_tag0 ht (by decide)]
+    rw [vtBsW_getD, hs, Option.map_some, Option.getD_some, callBnd_of_tag0 ht (by native_decide)]
 
 /-- A valid tree of `g` takes at least `g`'s frame. -/
 theorem fs_le_total {rd : Reader} {g : FnId} {t : Tree} {args rets : List E} (hn : t.name = g)

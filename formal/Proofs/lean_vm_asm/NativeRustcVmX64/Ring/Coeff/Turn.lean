@@ -27,8 +27,8 @@ theorem startMul (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpe
     match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, hb.tmp.trans (eval_ptr0 8).symm, trivial⟩
       trivial trivial trivial
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
-  have hs := lowFrame hwf hm (by decide : 8 ≤ 312) (by decide +kernel)
-  have hc' := hc.block (o' := 0) hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2)
+  have hs := lowFrame hwf hm (by decide : 8 ≤ 312) (by native_decide)
+  have hc' := hc.block (o' := 0) hwf hm (by native_decide) (fun p hp ↦ (slotBounds p hp).2)
     (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ localOwn h (by decide : 0 + 8 ≤ 304)
       (by simpa only [FrameRange, off_zero] using hq))
   have miss : ∀ i, 8 ≤ i → i < 312 → ¬ InRange (B m) 8 (loc m i) := by
@@ -38,15 +38,15 @@ theorem startMul (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpe
     ((hm.regs _ (.ptr 0 8) rfl).trans ((eval_ptr0 8).trans hb.tmp.symm))
     (fun i hi hi' ↦ miss i (by omega) (by omega))
   have hg' := preserveG hg hs (fun i hi b hbi ↦ miss (gOff i + b) (by unfold gOff; omega) (by unfold gOff; omega))
-  have hr' := keepRows h hp' (by decide) hr hs (fun i hi hq ↦
-    frameMissOutput (i := i) h (by decide : 0 + 8 ≤ 312) (by decide) (by omega)
+  have hr' := keepRows h hp' (by native_decide) hr hs (fun i hi hq ↦
+    frameMissOutput (i := i) h (by decide : 0 + 8 ≤ 312) (by native_decide) (by omega)
       (by simpa only [FrameRange, off_zero] using hq))
   have hload : (frameEnv m st.data 304 [] (fun _ ↦ 0) ret).load 0 56 8 = f m := load_ofMachine (o := 56) rfl hb.f
   have hsymbol : (Sym.bin .add .W64 (.load 0 56 8) (.reg .r12)).eval
       (frameEnv m st.data 304 [] (fun _ ↦ 0) ret) = fp m p := by
     rw [Arrays.eval_add]
     exact congrArg₂ (· + ·) hload hb.idx
-  refine runMulCall h hmul hcp hc' hp' (j := 0) (by decide) hb' hg' hr'
+  refine runMulCall h hmul hcp hc' hp' (j := 0) (by native_decide) hb' hg' hr'
     ((hm.regs _ (.ptr 0 8) rfl).trans (eval_ptr0 8)) ((hm.regs _ _ rfl).trans hsymbol)
     ((hm.regs _ (.ptr 0 64) rfl).trans (eval_ptr0 64)) ((hm.regs _ _ rfl).trans hsymbol)
     (fun h ↦ False.elim (by omega)) (fun h ↦ False.elim (by omega))
@@ -63,8 +63,8 @@ theorem startFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.bases.tmp.trans (eval_ptr0 8).symm, trivial⟩
       trivial trivial ⟨(rowAlias hs.bases).trans (BitVec.add_zero _).symm, trivial⟩
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
-  have hchg := prodChange hwf hm (by decide : 7 < 8) (by decide : 0 < 32) (by decide) (by decide +kernel)
-  have hc := afterProd (o' := 0) h hs.ctx hp' (by decide : 7 < 8) hwf hm (by decide +kernel) hchg (by decide)
+  have hchg := prodChange hwf hm (by decide : 7 < 8) (by decide : 0 < 32) (by native_decide) (by native_decide)
+  have hc := afterProd (o' := 0) h hs.ctx hp' (by decide : 7 < 8) hwf hm (by native_decide) hchg (by native_decide)
   have miss : ∀ i, 32 ≤ i → i < 312 → ¬ (FrameRange m 0 32 (loc m i) ∨ InRange (cell m p 7) 24 (loc m i)) := by
     intro i hi hi'
     rintro (ha | hb)
@@ -74,19 +74,19 @@ theorem startFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec
     ((hm.regs _ (.ptr 0 8) rfl).trans ((eval_ptr0 8).trans hs.bases.tmp.symm))
     (fun i hi hi' ↦ miss i (by omega) (by omega))
   have hg := preserveG hs.g hchg (fun i hi b hbi ↦ miss (gOff i + b) (by unfold gOff; omega) (by unfold gOff; omega))
-  have hcell := frameCopy hm (r := 1) (a := row m p) (sz := 192) (o := 168) rfl (by decide)
-    (show Copy24 _ 1 168 8 from by unfold Copy24; decide +kernel) hs.tmp
+  have hcell := frameCopy hm (r := 1) (a := row m p) (sz := 192) (o := 168) rfl (by native_decide)
+    (show Copy24 _ 1 168 8 from by unfold Copy24; native_decide) hs.tmp
   have hr := addRowCell h hp' (by decide : 7 < 8) hs.rows hchg hcell (fun i hi ↦ by
     rintro (ha | hb)
-    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by decide) (by omega) ha
+    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by native_decide) (by omega) ha
     · exact rowPrefixMiss h hp' (by decide : 7 < 8) hi hb)
-  have hwork : EWAt st.data.dmem (loc m 64) (G m p 0) := by simpa using hs.g 0 (by decide)
-  have htmp := frameCopy hm (r := 0) (a := B m) (sz := 312) (o := 8) rfl (by decide)
-    (show Copy24 _ 0 8 64 from by unfold Copy24; decide +kernel) hwork
-  refine runSqCall h hsq hcp hc hp' (j := 0) (by decide) hb hg hr htmp
+  have hwork : EWAt st.data.dmem (loc m 64) (G m p 0) := by simpa using hs.g 0 (by native_decide)
+  have htmp := frameCopy hm (r := 0) (a := B m) (sz := 312) (o := 8) rfl (by native_decide)
+    (show Copy24 _ 0 8 64 from by unfold Copy24; native_decide) hwork
+  refine runSqCall h hsq hcp hc hp' (j := 0) (by native_decide) hb hg hr htmp
     ((hm.regs _ (.ptr 0 32) rfl).trans (eval_ptr0 32)) (hm.regs _ (.lit 8) rfl)
     ((hm.regs _ (.ptr 0 8) rfl).trans (eval_ptr0 8)) ((hm.regs _ (.ptr 0 32) rfl).trans (eval_ptr0 32))
-    ((hm.regs _ (.reg .r13) rfl).trans (hs.r13 (by decide))) ((hm.regs _ (.reg .r15) rfl).trans (hs.r15 (by decide)))
+    ((hm.regs _ (.reg .r13) rfl).trans (hs.r13 (by native_decide))) ((hm.regs _ (.reg .r15) rfl).trans (hs.r15 (by native_decide)))
     fun fin hf hp ↦ cont fin (hf.trans (by rw [Nat.add_assoc]; rfl)) hp
 
 theorem runFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec)
@@ -121,14 +121,14 @@ theorem runFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec)
     rintro (ha | hb)
     · exact missLow h (by decide : 0 + 32 ≤ 312) hbnd (.inr (by unfold gOff; omega)) ha
     · exact missLow h (by unfold gOff; omega : gOff j.val + 24 ≤ 312) hbnd (by unfold gOff; omega) hb)
-  have hr := keepRows h hp' (by decide) hs.rows hchg (fun i hi ↦ by
+  have hr := keepRows h hp' (by native_decide) hs.rows hchg (fun i hi ↦ by
     rintro (ha | hb)
-    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by decide) (by omega) ha
-    · exact frameMissOutput h (by unfold gOff; omega : gOff j.val + 24 ≤ 312) (by decide) (by omega) hb)
+    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by native_decide) (by omega) ha
+    · exact frameMissOutput h (by unfold gOff; omega : gOff j.val + 24 ≤ 312) (by native_decide) (by omega) hb)
   have hwork : EWAt st.data.dmem (slotG m (j.val + 1)) (G m p (j.val + 1)) := by
     have hh := hs.g (j.val + 1) (by omega)
     rwa [ite_eq_right (by omega)] at hh
-  have htmp := frameCopy hm (r := 0) (a := B m) (sz := 312) rfl (by decide) c.copy hwork
+  have htmp := frameCopy hm (r := 0) (a := B m) (sz := 312) rfl (by native_decide) c.copy hwork
   refine runSqCall h hsq hcp hc hp' (by omega) hb hg hr htmp
     ((hm.regs _ _ c.di).trans (eval_ptr0 32)) (hm.regs _ _ c.si)
     ((hm.regs _ _ c.dx).trans (eval_ptr0 8)) ((hm.regs _ _ c.r14).trans (eval_ptr0 32))
@@ -137,7 +137,7 @@ theorem runFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec)
 
 omit [Host] in
 private theorem loopTest : ∀ p : Fin 8, (24#64 + BitVec.ofNat 64 (24 * p.val) != 192#64) = decide (p.val < 7) := by
-  decide +kernel
+  native_decide
 
 theorem endTurn (h : RingCoefficientsPre m) (hp : Placed code k) {p : Nat} (hp' : p < 8)
     {st : MachineState} {R : MachineState → Prop} (hpc : st.pc = Host.addrOf (k + b18Offset)) (hs : Frob m p 7 st.data)
@@ -149,21 +149,21 @@ theorem endTurn (h : RingCoefficientsPre m) (hp : Placed code k) {p : Nat} (hp' 
     match_ofMachine ⟨rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.r15.trans (eval_ptr0 232).symm, trivial⟩
       trivial trivial trivial
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) run_b18 hwf nofun hpc hin fun fin hm hf ↦ ?_
-  have hchg := frobChange hwf hm (by decide : 7 < 8) (by decide +kernel)
-  have hc := hs.ctx.block (o' := 8) hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2)
+  have hchg := frobChange hwf hm (by decide : 7 < 8) (by native_decide)
+  have hc := hs.ctx.block (o' := 8) hwf hm (by native_decide) (fun p hp ↦ (slotBounds p hp).2)
     (NativeRustcVm.SameOutside.mono hchg fun q hq ↦ hq.elim (localOwn h (by decide : 0 + 32 ≤ 304))
       (localOwn h (by decide : gOff 7 + 24 ≤ 304)))
-  have hupdate := frameCopy hm (r := 0) (a := B m) (sz := 312) (o := 232) rfl (by decide)
-    (show Copy24 _ 0 232 32 from by unfold Copy24; decide +kernel) hs.sq
+  have hupdate := frameCopy hm (r := 0) (a := B m) (sz := 312) (o := 232) rfl (by native_decide)
+    (show Copy24 _ 0 232 32 from by unfold Copy24; native_decide) hs.sq
   have hg := updateG (by decide : 7 < 8) hs.g hchg hupdate (fun i hi hne b hbi ↦ by
     have hbnd : gOff i + b < 312 := by unfold gOff; omega
     rintro (ha | hb)
     · exact missLow h (by decide : 0 + 32 ≤ 312) hbnd (.inr (by unfold gOff; omega)) ha
     · exact missLow h (by decide : gOff 7 + 24 ≤ 312) hbnd (by unfold gOff; omega) hb)
-  have hr := keepRows h hp' (by decide) hs.rows hchg (fun i hi ↦ by
+  have hr := keepRows h hp' (by native_decide) hs.rows hchg (fun i hi ↦ by
     rintro (ha | hb)
-    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by decide) (by omega) ha
-    · exact frameMissOutput h (by decide : gOff 7 + 24 ≤ 312) (by decide) (by omega) hb)
+    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by native_decide) (by omega) ha
+    · exact frameMissOutput h (by decide : gOff 7 + 24 ≤ 312) (by native_decide) (by omega) hb)
   have hspill := wordKeep hs.bases.f hchg fun i hi ↦ by
     change ¬ (FrameRange m 0 32 (loc m 56 + BitVec.ofNat 64 i) ∨ FrameRange m 232 24 (loc m 56 + BitVec.ofNat 64 i))
     rw [off_add]

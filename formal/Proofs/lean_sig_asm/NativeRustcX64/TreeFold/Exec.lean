@@ -55,84 +55,84 @@ sym_block run_b6 := exec b6 midS
 sym_block run_b7 := exec b7 exitS
 
 
-public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 592 := by decide +kernel
+public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 592 := by native_decide
 
 public theorem b0_layer : ∀ i < 1, findWrite 0 (15 + i) (after b0 entryS).mem =
-    some (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1)), i) := by decide +kernel
+    some (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1)), i) := by native_decide
 
 public theorem b0_c16 : ∀ i < 8, findWrite 0 (16 + i) (after b0 entryS).mem = some (.load 2 0 8, i) := by
-  decide +kernel
+  native_decide
 public theorem b0_c24 : ∀ i < 8, findWrite 0 (24 + i) (after b0 entryS).mem = some (.load 2 8 8, i) := by
-  decide +kernel
+  native_decide
 public theorem b0_c32 : ∀ i < 4, findWrite 0 (32 + i) (after b0 entryS).mem = some (.load 2 16 4, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_o : ∀ i < 8, findWrite 0 (64 + i) (after b0 entryS).mem = some (.reg .rdi, i) := by
-  decide +kernel
+  native_decide
 public theorem b0_s : ∀ i < 8, findWrite 0 (72 + i) (after b0 entryS).mem = some (.reg .rsi, i) := by
-  decide +kernel
+  native_decide
 public theorem b0_n : ∀ i < 8, findWrite 0 (80 + i) (after b0 entryS).mem = some (.reg .r9, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_pushes : ∀ p ∈ pushSlots, ∀ i < 8,
-    findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by decide +kernel
+    findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by native_decide
 
-public theorem b1_mem : ∀ w ∈ (after b1 headS).mem, w.r = 0 ∧ w.off + w.n ≤ 200 := by decide +kernel
+public theorem b1_mem : ∀ w ∈ (after b1 headS).mem, w.r = 0 ∧ w.off + w.n ≤ 200 := by native_decide
 
 public theorem b1_layer : ∀ i < 1, findWrite 0 (42 + i) (after b1 headS).mem =
-    some (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 0 15 1)), i) := by decide +kernel
+    some (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 0 15 1)), i) := by native_decide
 public theorem b1_tree : ∀ i < 8, findWrite 0 (43 + i) (after b1 headS).mem = some (.reg .r12, i) := by
-  decide +kernel
+  native_decide
 public theorem b1_type : ∀ i < 1, findWrite 0 (51 + i) (after b1 headS).mem = some (.lit 2, i) := by
-  decide +kernel
+  native_decide
 public theorem b1_kp : ∀ i < 4, findWrite 0 (52 + i) (after b1 headS).mem = some (.lit 0, i) := by
-  decide +kernel
+  native_decide
 public theorem b1_w2 : ∀ i < 4, findWrite 0 (56 + i) (after b1 headS).mem =
     some (.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .r13) (.lit 1)))), i) := by
-  decide +kernel
+  native_decide
 public theorem b1_w3 : ∀ i < 4, findWrite 0 (60 + i) (after b1 headS).mem =
     some (.un .trunc .W32 (.un .bswap .W32 (.bin .shr .W32
       (.bin .shr .W64 (.reg .rbx) (.un .trunc .W32 (.reg .r13))) (.lit 1))), i) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_c88 : ∀ i < 8, findWrite 0 (88 + i) (after b1 headS).mem =
-    some (.ite condS (.load 0 16 8) (.load 1 0 8), i) := by decide +kernel
+    some (.ite condS (.load 0 16 8) (.load 1 0 8), i) := by native_decide
 public theorem b1_c96 : ∀ i < 8, findWrite 0 (96 + i) (after b1 headS).mem =
-    some (.ite condS (.load 0 24 8) (.load 1 8 8), i) := by decide +kernel
+    some (.ite condS (.load 0 24 8) (.load 1 8 8), i) := by native_decide
 public theorem b1_c104 : ∀ i < 4, findWrite 0 (104 + i) (after b1 headS).mem =
-    some (.un .trunc .W32 (.ite condS (.load 0 32 4) (.load 1 16 4)), i) := by decide +kernel
+    some (.un .trunc .W32 (.ite condS (.load 0 32 4) (.load 1 16 4)), i) := by native_decide
 public theorem b1_c108 : ∀ i < 8, findWrite 0 (108 + i) (after b1 headS).mem =
-    some (.ite condS (.load 1 0 8) (.load 0 16 8), i) := by decide +kernel
+    some (.ite condS (.load 1 0 8) (.load 0 16 8), i) := by native_decide
 public theorem b1_c116 : ∀ i < 8, findWrite 0 (116 + i) (after b1 headS).mem =
-    some (.ite condS (.load 1 8 8) (.load 0 24 8), i) := by decide +kernel
+    some (.ite condS (.load 1 8 8) (.load 0 24 8), i) := by native_decide
 public theorem b1_c124 : ∀ i < 4, findWrite 0 (124 + i) (after b1 headS).mem =
-    some (.un .trunc .W32 (.ite condS (.load 1 16 4) (.load 0 32 4)), i) := by decide +kernel
+    some (.un .trunc .W32 (.ite condS (.load 1 16 4) (.load 0 32 4)), i) := by native_decide
 
 public theorem b1_zones : ∀ w ∈ (after b1 headS).mem, w.r = 0 ∧ (w.off + w.n ≤ 15 ∨
-    (42 ≤ w.off ∧ w.off + w.n ≤ 64) ∨ (88 ≤ w.off ∧ w.off + w.n ≤ 200)) := by decide +kernel
+    (42 ≤ w.off ∧ w.off + w.n ≤ 64) ∨ (88 ≤ w.off ∧ w.off + w.n ≤ 200)) := by native_decide
 
-public theorem b2_mem : ∀ w ∈ (after b2 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
-public theorem b3_mem : ∀ w ∈ (after b3 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
-public theorem b4_mem : ∀ w ∈ (after b4 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
-public theorem b5_mem : ∀ w ∈ (after b5 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
-public theorem b6_mem : ∀ w ∈ (after b6 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 48 := by decide +kernel
+public theorem b2_mem : ∀ w ∈ (after b2 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
+public theorem b3_mem : ∀ w ∈ (after b3 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
+public theorem b4_mem : ∀ w ∈ (after b4 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
+public theorem b5_mem : ∀ w ∈ (after b5 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
+public theorem b6_mem : ∀ w ∈ (after b6 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 48 := by native_decide
 
 public theorem b6_zone : ∀ w ∈ (after b6 midS).mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 36 := by
-  decide +kernel
+  native_decide
 
 public theorem b6_c16 : ∀ i < 8, findWrite 0 (16 + i) (after b6 midS).mem = some (.load 0 128 8, i) := by
-  decide +kernel
+  native_decide
 public theorem b6_c24 : ∀ i < 8, findWrite 0 (24 + i) (after b6 midS).mem = some (.load 0 136 8, i) := by
-  decide +kernel
+  native_decide
 public theorem b6_c32 : ∀ i < 4, findWrite 0 (32 + i) (after b6 midS).mem = some (.load 0 144 4, i) := by
-  decide +kernel
+  native_decide
 
-public theorem b7_mem : ∀ w ∈ (after b7 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 20 := by decide +kernel
+public theorem b7_mem : ∀ w ∈ (after b7 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 20 := by native_decide
 public theorem b7_c0 : ∀ i < 8, findWrite 1 (0 + i) (after b7 exitS).mem = some (.load 0 16 8, i) := by
-  decide +kernel
+  native_decide
 public theorem b7_c8 : ∀ i < 8, findWrite 1 (8 + i) (after b7 exitS).mem = some (.load 0 24 8, i) := by
-  decide +kernel
+  native_decide
 public theorem b7_c16 : ∀ i < 4, findWrite 1 (16 + i) (after b7 exitS).mem = some (.load 0 32 4, i) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcX64.TreeFold

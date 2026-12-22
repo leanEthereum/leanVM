@@ -54,10 +54,10 @@ public section
 
 variable {m d d' : MachineData}
 
-theorem frameLe : 304 ≤ N := by decide
-theorem mulLe : 304 + ewMulStack ≤ N := by decide
-theorem sqLe : 304 + ewSqIterStack ≤ N := by decide
-theorem slotBounds : ∀ p ∈ slots, 256 ≤ p.1 ∧ p.1 + 8 ≤ 304 := by decide
+theorem frameLe : 304 ≤ N := by native_decide
+theorem mulLe : 304 + ewMulStack ≤ N := by native_decide
+theorem sqLe : 304 + ewSqIterStack ≤ N := by native_decide
+theorem slotBounds : ∀ p ∈ slots, 256 ≤ p.1 ∧ p.1 + 8 ≤ 304 := by native_decide
 
 variable [Labels]
 
@@ -114,7 +114,7 @@ theorem outStack {i : Nat} (h : RingCoefficientsPre m) (hi : i < 1536) :
 
 theorem localOwn (h : RingCoefficientsPre m) {o n : Nat} (ho : o + n ≤ 304)
     {q : BitVec 64} (hq : FrameRange m o n q) : Own m N (W m) q :=
-  (localArea h.1 frameLe (L := 304) (by decide) ho).own q hq
+  (localArea h.1 frameLe (L := 304) (by native_decide) ho).own q hq
 
 theorem rowRead (h : RingCoefficientsPre m) {p : Nat} (hp : p < 8) : Readable m (row m p) 192 := by
   refine ⟨fun i hi ↦ ?_, NativeRustcVm.NoWrap.sub (readableOut h).2 (by omega)⟩
@@ -240,7 +240,7 @@ theorem cellOff (m : MachineData) (p j : Nat) : cell m p j = off (out m) (192 * 
 theorem cellOwn (h : RingCoefficientsPre m) {p j : Nat} (hp : p < 8) (hj : j < 8)
     {q : BitVec 64} (hq : InRange (cell m p j) 24 q) : W m q := by
   rw [cellOff] at hq
-  exact rangeSub (readableOut h).2 (by omega) (by decide) hq
+  exact rangeSub (readableOut h).2 (by omega) (by native_decide) hq
 
 omit [Labels] in
 theorem preserveG {p j : Nat} {R : BitVec 64 → Prop} (hg : WorkG m p j d) (hs : Same d d' R)
@@ -324,7 +324,7 @@ theorem prodChange {p j n : Nat} {ret : BitVec 64} {S : SState}
     rw [eq] at ha
     change some (row m p, 192) = some (a, sz) at ha
     cases ha
-    exact .inr (withinRange hwf h₁ (by simp [eq]; rfl) (by decide) (by omega) hq hq')
+    exact .inr (withinRange hwf h₁ (by simp [eq]; rfl) (by native_decide) (by omega) hq hq')
 
 theorem frobChange {j : Nat} {ret : BitVec 64} {S : SState}
     (hwf : (frameEnv m d 304 [] (fun _ ↦ 0) ret).WF)
@@ -339,8 +339,8 @@ theorem frobChange {j : Nat} {ret : BitVec 64} {S : SState}
   change some (B m, 312) = some (a, sz) at ha
   cases ha
   rcases hw w hmem with h₀ | h₁
-  · exact .inl (withinRange hwf h₀ hr (by decide) (by decide) hq hq')
-  · exact .inr (withinRange hwf h₁ hr (by decide) (by unfold gOff; omega) hq hq')
+  · exact .inl (withinRange hwf h₀ hr (by native_decide) (by native_decide) hq hq')
+  · exact .inr (withinRange hwf h₁ hr (by native_decide) (by unfold gOff; omega) hq hq')
 
 theorem afterProd {p j o o' n : Nat} {ret : BitVec 64} {S : SState} (h : RingCoefficientsPre m)
     (hc : Ctx m o d) (hp : p < 8) (hj : j < 8)

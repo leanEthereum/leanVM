@@ -112,7 +112,7 @@ theorem dimFacts_cot {c : FnId × ℕ × ℕ × List (ℕ × ℕ)} (hc : c ∈ C
   · exact ⟨rfl, rfl, Or.inr ⟨rfl, rfl⟩⟩
 
 theorem claimSrc_lt (j : ℕ) : B1.Tables.claimKappaSrc.getD j 0 < 8 := by
-  have h : B1.Tables.claimKappaSrc.all (· < 8) = true := by decide
+  have h : B1.Tables.claimKappaSrc.all (· < 8) = true := by native_decide
   rw [List.getD_eq_getElem?_getD]
   cases hj : B1.Tables.claimKappaSrc[j]? with
   | none => simp
@@ -168,7 +168,7 @@ theorem pair_dim {lm : ℕ} {hs : List ℕ} {layout : Layout} {bus : BusResult} 
   obtain ⟨chis, -, hgmu, -, hgzc, hchL, hcl, -, hpts⟩ := hT
   refine ⟨chis, hgmu, hgzc, hchL, fun j hj ↦ ?_⟩
   have hjl : j < (claims.map (·.point)).length := by
-    simp only [List.length_map, hcl]; exact lt_trans hj (by decide)
+    simp only [List.length_map, hcl]; exact lt_trans hj (by native_decide)
   obtain ⟨hlen, hbus, htab, -⟩ := hpts j _ (List.getElem?_eq_getElem hjl)
   refine ⟨_, by rw [hlen hj, B1.Tables.claimLowDim, hlm, hhs]; rfl, fun hb ↦ ?_, fun hb ↦ ?_⟩
   · have := congrArg List.length (hbus hb); rw [List.length_take] at this; omega
@@ -200,7 +200,7 @@ theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
     rw [hps] at hpm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hpm
     have hi4 : i < B1.Tables.nBusClaims := by simp only [busPairs, List.length_take] at hi; omega
-    have hiP : i < B1.Tables.nPooled := lt_trans hi4 (by decide)
+    have hiP : i < B1.Tables.nPooled := lt_trans hi4 (by native_decide)
     obtain ⟨q, hq, hqb, -⟩ := hpair i hiP
     simp only [busPairs, List.getElem_take, hcp i (by omega)]
     exact ⟨_, kb_load hl hkb (claimSrc_lt i), by have := hqb hi4; omega⟩

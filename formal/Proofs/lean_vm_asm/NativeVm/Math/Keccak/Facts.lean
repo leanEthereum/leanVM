@@ -316,12 +316,12 @@ theorem linearTranspose_getD (w : Array EW) {lane z : Nat} (hl : lane < 25) (hz 
     refine sum_congr rfl fun y hy ↦ ?_
     rw [getD_map_range _ _ _ (mem_range.1 hy), hgv _ (by have := mem_range.1 hy; omega) x hx]
   rw [flatMap_range_getD 25 64 _ _ hl hz, Equiv.EW.toE_add, Equiv.EW.toE_add, hgv lane hl z hz,
-    hcv _ (by omega) z hz, hcv _ (by omega) _ (Nat.mod_lt _ (by decide))]
+    hcv _ (by omega) z hz, hcv _ (by omega) _ (Nat.mod_lt _ (by native_decide))]
 
 /-! ## The batched opening -/
 
 /-- `2^6` slots. -/
-theorem qkeccakSlotBits_eq : Verifier.qkeccakSlotBits = 6 := by decide
+theorem qkeccakSlotBits_eq : Verifier.qkeccakSlotBits = 6 := by native_decide
 
 theorem slotRow_size (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat)
     (slots : Array EW) : (keccakSlotRow logSteps claim first count slots).size = 64 := by

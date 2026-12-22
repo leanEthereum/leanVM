@@ -79,7 +79,7 @@ abbrev mlpGroup (self : FnId) (R : Reader → List E → List E → Prop) : Func
 
 /-! ## The step constants -/
 
-theorem cGroup_eq : cGroup = gen ^ claimGroup := word_two_pow (a := 17) (by decide)
+theorem cGroup_eq : cGroup = gen ^ claimGroup := word_two_pow (a := 17) (by native_decide)
 
 set_option maxRecDepth 100000 in
 theorem eGroup_eq : eGroup = gen ^ (claimCells * claimGroup) := by
@@ -106,7 +106,7 @@ noncomputable def mlpMap0 : Map MlName := mlp_map% child_claim_list_mono_loop0 1
 theorem mlp_linked0 : mlpMap0.checkC Fn.«child_claim_list_mono_loop0».core
     (mlpBig fn_idx% «child_claim_list_mono_loop0» fun rd => coreProgram.Rel rd fn_idx% «child_claim_list_mono_loop0») =
       true := by
-  decide +kernel
+  native_decide
 
 /-- `child_claim_list_mono_loop1`'s map, computed at elaboration. -/
 noncomputable def mlpMap1 : Map MlName := mlp_map% child_claim_list_mono_loop1 0
@@ -115,7 +115,7 @@ noncomputable def mlpMap1 : Map MlName := mlp_map% child_claim_list_mono_loop1 0
 theorem mlp_linked1 : mlpMap1.checkC Fn.«child_claim_list_mono_loop1».core
     (mlpGroup fn_idx% «child_claim_list_mono_loop1» fun rd => coreProgram.Rel rd fn_idx% «child_claim_list_mono_loop1») =
       true := by
-  decide +kernel
+  native_decide
 
 /-! ## The loops -/
 

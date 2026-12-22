@@ -42,11 +42,11 @@ theorem finishRow (hp : Placed code k) (h : Ctx a q rows m0) (hj : j < nr m0)
   have m0' : Match e powerS d := oneMatch h.stk hI.frame hI.cur.ptrs.x25
   obtain ⟨load0, load1, load2⟩ := EachRow.loadEW (env := e) (r := 0) (o := 2120) hprod
   refine exec_then (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b9 w0 m0' fun st1 hm1 pc1 ↦ ?_
-  obtain ⟨f1, mem1⟩ := blockOutput h.stk hI.frame h.win (.tail _ (.head _)) w0 m0' hm1 rfl (by decide +kernel)
+  obtain ⟨f1, mem1⟩ := blockOutput h.stk hI.frame h.win (.tail _ (.head _)) w0 m0' hm1 rfl (by native_decide)
   have b1 := keepEW hI.acc.batAt h.bin.1.2 h.win.1.2 h.bw mem1
   have w1 : EWAt st1.data.dmem (pow m0) w' := by
-    have hwr := EachRow.writeEW hm1 (r := 1) (o := 0) (sz := 24) (b := pow m0) rfl (by decide)
-      (.load 0 2120 8) (.load 0 2128 8) (.load 0 2136 8) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    have hwr := EachRow.writeEW hm1 (r := 1) (o := 0) (sz := 24) (b := pow m0) rfl (by native_decide)
+      (.load 0 2120 8) (.load 0 2128 8) (.load 0 2136 8) (by native_decide) (by native_decide) (by native_decide)
     change EWAt st1.data.dmem (off (pow m0) 0) ⟨UInt64.ofBitVec (e.load 0 2120 8),
       UInt64.ofBitVec (e.load 0 2128 8), UInt64.ofBitVec (e.load 0 2136 8)⟩ at hwr
     rw [off_zero, load0, load1, load2] at hwr

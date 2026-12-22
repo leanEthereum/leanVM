@@ -129,19 +129,19 @@ theorem scratch_row_keep [Labels] (h : VerifyKeccakPre a s inst values m0) {o : 
   have hp : InRange (scA m0) scratchBytes (off (scA m0) o + BitVec.ofNat 64 i) := by
     change InRange _ _ (scA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)
     rw [NativeRustcVm.addr_add_add]
-    exact NativeRustcVm.inRange_add (by omega) (by decide)
+    exact NativeRustcVm.inRange_add (by omega) (by native_decide)
   rcases hR _ hq with hq | hq
   · exact NativeRustcVm.Apart.not_inRange (KeccakGkr.Areas.apart_stack ha hw) hn (noWrap_stackBelow h.1) hp hq
   · exact NativeRustcVm.Apart.not_inRange (KeccakGkr.Areas.apart_ws ha (i := 1) (j := 0)
-      (by simp [outputs]) (by simp [outputs]) (by decide)) hn (KeccakGkr.Areas.ok ha (.inl ht)).2 hp hq
+      (by simp [outputs]) (by simp [outputs]) (by native_decide)) hn (KeccakGkr.Areas.ok ha (.inl ht)).2 hp hq
 
 /-- Both sections of the word kernel survive calls that write only to the stack and transcript. -/
 theorem CommitRows.keep [Labels] (h : VerifyKeccakPre a s inst values m0) {ow iw : Array EW}
     (rows : CommitRows m0 m ow iw) {R : BitVec 64 → Prop} (hm : SameOutside m.dmem m'.dmem R)
     (hR : ∀ q, R q → InRange (stackBelow m0 verifyKeccakStack) verifyKeccakStack q ∨
       InRange (tA m0) tstateBytes q) : CommitRows m0 m' ow iw :=
-  ⟨scratch_row_keep h (by rw [rows.outputSize]; decide) rows.outputsAt hm hR, rows.outputSize,
-    scratch_row_keep h (by rw [rows.inputSize]; decide) rows.inputsAt hm hR, rows.inputSize⟩
+  ⟨scratch_row_keep h (by rw [rows.outputSize]; native_decide) rows.outputsAt hm hR, rows.outputSize,
+    scratch_row_keep h (by rw [rows.inputSize]; native_decide) rows.inputsAt hm hR, rows.inputSize⟩
 
 end
 end NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6

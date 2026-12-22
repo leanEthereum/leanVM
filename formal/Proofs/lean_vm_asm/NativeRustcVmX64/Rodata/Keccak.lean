@@ -46,7 +46,7 @@ theorem keccakRC_eq : NativeRustcVm.Data.keccakRC = LeanVM.Parameters.keccakRC :
 /-- The round-constant region belongs to the verifier's read-only areas. -/
 theorem rc_mem_rodataAreas : (rcAddr, 192) ∈ rodataAreas := by
   apply List.mem_map.mpr
-  refine ⟨.keccakRC, by decide, ?_⟩
+  refine ⟨.keccakRC, by native_decide, ?_⟩
   have hl : (Item.bytes .keccakRC).length = 192 := by
     rw [Item.bytes, NativeRustcVm.length_wordsBytes, keccakRC_eq]
     rfl

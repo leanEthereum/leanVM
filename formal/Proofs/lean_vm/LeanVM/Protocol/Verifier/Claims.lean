@@ -214,12 +214,12 @@ theorem columnKappas_length (logMemory logBytecode : ℕ) (heights : List ℕ) :
     (columnKappas logMemory logBytecode heights).length = 210 := by
   simp only [columnKappas, List.length_append, List.length_cons, List.length_nil,
     List.length_flatMap, List.length_replicate]
-  decide +kernel
+  native_decide
 
 theorem slotted_not_lane_all :
     (List.range 210).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakVirtualColumns)) =
       true := by
-  decide +kernel
+  native_decide
 
 theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 210) {c : ℕ} (hc : c < 210) :
     ((placementsOf kappas).1.getD c none).isSome = decide (c ∉ keccakVirtualColumns) := by
@@ -402,7 +402,7 @@ theorem tableTermsClaims_eq (fP point : List E) :
 
 theorem bases_opcode : ∀ i < tables.length,
     globalColumnBases.getD i 0 = globalColumnBases.getD (tables.getD i default).opcode 0 := by
-  decide +kernel
+  native_decide
 
 theorem tableSumcheckClaims_eq (heights : List ℕ) (busForms : List (List Form))
     (fP eqPt : List E) (target : E) :
@@ -462,11 +462,11 @@ theorem lanes_filter : ∀ i < tables.length,
     (List.range (tables.getD i default).width).filter
         (fun j ↦ decide (globalColumnBases.getD i 0 + j ∈ keccakVirtualColumns)) =
       if i = opKeccak then (List.range 63).map (keccakOut + ·) else [] := by
-  decide +kernel
+  native_decide
 
 theorem columns_lt : ∀ i < tables.length,
     globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 210 := by
-  decide +kernel
+  native_decide
 
 theorem rowsOk_iff {rows : List (List E × List E)} (hr : RowsOk rows) :
     rows.length = tables.length ∧
@@ -514,7 +514,7 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
         (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) =
       laneClaims (rows.getD opKeccak ([], [])) := by
   obtain ⟨hlen, hrow⟩ := rowsOk_iff hr
-  have hfw : ∀ x ∈ framework, x ∉ keccakVirtualColumns := by decide +kernel
+  have hfw : ∀ x ∈ framework, x ∉ keccakVirtualColumns := by native_decide
   have h1 : busClaims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = [] :=
     List.filter_eq_nil_iff.mpr fun c hc ↦ by rw [decide_eq_true_eq]; exact hfw _ (hb c hc)
   have h2 : publicClaims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = [] :=
@@ -531,14 +531,14 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
     tableClaims_range hlen, List.filter_flatMap, show tables.length = 6 from rfl]
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_append,
     List.flatMap_cons, List.flatMap_nil, List.append_nil]
-  rw [rowClaims_filter (by decide) (hrow 0 (by decide)), rowClaims_filter (by decide) (hrow 1 (by decide)),
-    rowClaims_filter (by decide) (hrow 2 (by decide)), rowClaims_filter (by decide) (hrow 3 (by decide)),
-    rowClaims_filter (by decide) (hrow 4 (by decide)), rowClaims_filter (by decide) (hrow 5 (by decide))]
+  rw [rowClaims_filter (by native_decide) (hrow 0 (by native_decide)), rowClaims_filter (by native_decide) (hrow 1 (by native_decide)),
+    rowClaims_filter (by native_decide) (hrow 2 (by native_decide)), rowClaims_filter (by native_decide) (hrow 3 (by native_decide)),
+    rowClaims_filter (by native_decide) (hrow 4 (by native_decide)), rowClaims_filter (by native_decide) (hrow 5 (by native_decide))]
   rfl
 
 /-- The `KECCAK` columns the Keccak phase reads: the output words, then the input words. -/
 theorem keccakVirtual_cols : keccakOut = 43 ∧ keccakInw = 79 := by
-  decide +kernel
+  native_decide
 
 /-- The virtual columns' values, read off the claims, are the `KECCAK` row's. -/
 theorem laneClaims_values (row : List E × List E) {j : ℕ} (hj : j < 63) :
@@ -559,7 +559,7 @@ theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List Co
   have hok : ((laneClaims (rows.getD opKeccak ([], []))).map (·.column) = keccakVirtualColumns ∧
       ∀ c ∈ laneClaims (rows.getD opKeccak ([], [])),
         c.point = ((laneClaims (rows.getD opKeccak ([], []))).headD default).point) := by
-    refine ⟨by simp only [laneClaims, List.map_map, Function.comp_def]; decide +kernel, fun c hc ↦ ?_⟩
+    refine ⟨by simp only [laneClaims, List.map_map, Function.comp_def]; native_decide, fun c hc ↦ ?_⟩
     obtain ⟨lane, -, rfl⟩ := List.mem_map.mp hc
     rfl
   have hpt : ((laneClaims (rows.getD opKeccak ([], []))).headD default).point =
@@ -570,7 +570,7 @@ theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List Co
       (List.range keccakOutputWords).map fun w ↦ (rows.getD opKeccak ([], [])).2.getD
         (keccakOut + w) 0 :=
     List.map_congr_left fun w hw ↦ laneClaims_values _
-      ((List.mem_range.mp hw).trans (by decide))
+      ((List.mem_range.mp hw).trans (by native_decide))
   have hinw : ((List.range keccakInputWords).map fun v ↦
       ((laneClaims (rows.getD opKeccak ([], []))).map (·.value)).getD (keccakInw - keccakOut + v) 0) =
       (List.range keccakInputWords).map fun v ↦ (rows.getD opKeccak ([], [])).2.getD (keccakInw + v) 0 :=

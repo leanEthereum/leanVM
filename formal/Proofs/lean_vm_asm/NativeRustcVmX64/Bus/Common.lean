@@ -363,7 +363,7 @@ theorem merge8_toNat (x v : BitVec 64) :
     (BinOp.merge.apply .W8 x v).toNat % 256 = v.toNat % 256 := by
   show (((x.extractLsb' 8 (64 - 8)) ++ (v.setWidth 8)).setWidth 64).toNat % 256 = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_append, BitVec.toNat_setWidth]
-  have hv : v.toNat % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by decide)
+  have hv : v.toNat % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by native_decide)
   rw [← Nat.shiftLeft_add_eq_or_of_lt hv, Nat.shiftLeft_eq,
     Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
   omega

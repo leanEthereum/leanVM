@@ -57,7 +57,7 @@ attribute [local term_elab sdMapStx] elabSdMap
 noncomputable def sdMap : Map SdName := sd_map%
 
 /-- **`statement_digest`'s core function is linked to `sdRef`.** -/
-theorem sd_linked : sdMap.check Fn.«statement_digest».core sdRef = true := by decide +kernel
+theorem sd_linked : sdMap.check Fn.«statement_digest».core sdRef = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Digest

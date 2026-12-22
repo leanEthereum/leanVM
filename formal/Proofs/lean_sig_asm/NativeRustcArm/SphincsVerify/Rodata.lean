@@ -21,6 +21,6 @@ open NativeRustc
 /-- `FRAME` is what rustc's data holds at its label. -/
 public theorem frame_data : dataAt frameLabel NativeRustcArm.Sphincs.rodata =
     some NativeRustc.Sphincs.frame := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.SphincsVerifyProof

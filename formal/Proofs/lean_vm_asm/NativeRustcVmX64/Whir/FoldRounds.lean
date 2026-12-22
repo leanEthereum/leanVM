@@ -33,7 +33,7 @@ private abbrev epiWrites (m : MachineData) (q : BitVec 64) : Prop :=
 
 private theorem frame_out_sub (h : FoldRoundsPre a s w m) {o n : Nat} (hb : o + n ≤ F)
     {q : BitVec 64} (hq : InRange (off (fb m) o) n q) : InRange (fb m) F q :=
-  Transcript.inRange_of_off (NativeRustcVm.NoWrap.mono (context h).fnw (by decide)) hb hq
+  Transcript.inRange_of_off (NativeRustcVm.NoWrap.mono (context h).fnw (by native_decide)) hb hq
 
 private theorem frame_below (h : FoldRoundsPre a s w m) {q : BitVec 64}
     (hq : InRange (fb m) F q) : InRange (stackBelow m N) N q := (context h).frame_stack hq
@@ -104,14 +104,14 @@ private theorem fold_state (h : FoldRoundsPre a s w m) {call d e : MachineData}
     rw [he _ ?_, hc _ ?_, hh.same _ ?_]
     · rintro (hf | hf)
       · exact no_p_stack h hp (frame_below h hf)
-      · have hb := hloc 24 (by decide)
+      · have hb := hloc 24 (by native_decide)
         rw [Sym.inRange_iff (by rw [hb]; unfold stateBytes at hpnw; omega), hloc i hi, hb] at hf
         omega
     · rintro (hf | hf | hf | hf | hf)
-      · exact no_p_stack h hp (frame_below h (frame_out_sub h (by decide) hf))
+      · exact no_p_stack h hp (frame_below h (frame_out_sub h (by native_decide) hf))
       · exact hskip hi hskip' hf
       · exact no_p_t h hp hf
-      · exact no_p_stack h hp (frame_below h (frame_out_sub h (by decide) hf))
+      · exact no_p_stack h hp (frame_below h (frame_out_sub h (by native_decide) hf))
       · exact no_p_stack h hp (calSub hf)
     · rintro (hf | hf)
       · exact no_p_stack h hp (frame_below h hf)
@@ -128,7 +128,7 @@ private theorem fold_state (h : FoldRoundsPre a s w m) {call d e : MachineData}
       rcases heq with hf | hf
       · first
         | exact no_p_stack h hp (frame_below h hf)
-        | exact no_p_stack h hp (frame_below h (frame_out_sub h (by decide) hf))
+        | exact no_p_stack h hp (frame_below h (frame_out_sub h (by native_decide) hf))
       · first
         | rw [Sym.inRange_iff (Nat.le_trans (Nat.add_le_add_left (by decide : 24 ≤ stateBytes) _) hpnw),
             hloc _ (by unfold stateBytes; omega)] at hf; omega
@@ -141,7 +141,7 @@ private theorem fold_state (h : FoldRoundsPre a s w m) {call d e : MachineData}
             unfold tailOff at hf
             omega
           · exact no_p_t h hp hf
-          · exact no_p_stack h hp (frame_below h (frame_out_sub h (by decide) hf))
+          · exact no_p_stack h hp (frame_below h (frame_out_sub h (by native_decide) hf))
           · exact no_p_stack h hp (calSub hf)
   · refine NativeRustcVm.BytesAt.of_sameOutside hxs he fun i hi hq ↦ ?_
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hlen] at hi
@@ -171,18 +171,18 @@ theorem foldRounds_spec (hp : Placed code k)
     have hs := hd.2.1
     rw [hh.rdi, hh.r8, hh.r9, hh.rsi, hh.rdx] at hs
     exact hs
-  refine call0 cctx hh.frame (hh.same' h) (by decide)
+  refine call0 cctx hh.frame (hh.same' h) (by native_decide)
     (show F + S ≤ N from le_rfl) (hsc a s w.claim)
     (Lf := fun q ↦ InRange (outA m) 32 q ∨ InRange (claimA m) 24 q)
     (fun d hd ↦ ⟨hd.2.2, SameOutside.mono (post hd) fun q hq ↦ ?_⟩)
-    (fun _ hq ↦ hq.elim (frame_out_sub h (by decide)) (frame_out_sub h (by decide)))
+    (fun _ hq ↦ hq.elim (frame_out_sub h (by native_decide)) (frame_out_sub h (by native_decide)))
     (fun p hp i hi ↦ by
       have he : p = (88, Reg64.rbx) := by simpa [slots] using hp
       subst p
       exact fun hq ↦ hq.elim
-        (off_not_in (N := F + 8) hfnw (show 88 + i < 104 by omega) (by decide)
+        (off_not_in (N := F + 8) hfnw (show 88 + i < 104 by omega) (by native_decide)
           (.inr (show 64 ≤ 88 + i by omega)))
-        (off_not_in (N := F + 8) hfnw (show 88 + i < 104 by omega) (by decide)
+        (off_not_in (N := F + 8) hfnw (show 88 + i < 104 by omega) (by native_decide)
           (.inr (show 32 ≤ 88 + i by omega))))
     ⟨hl, hn⟩ pre fun st hs fr hd _ ↦ ?_
   · rcases hq with hq | hq | hq | hq | hq
@@ -191,7 +191,7 @@ theorem foldRounds_spec (hp : Placed code k)
     · exact .inr (.inr (.inr hq))
     · exact .inr (.inl (.inr hq))
     · exact .inl hq
-  have hbx : reg st.data .rbx = pA m := (hd.2.2.1 .rbx (by decide)).trans hh.rbx
+  have hbx : reg st.data .rbx = pA m := (hd.2.2.1 .rbx (by native_decide)).trans hh.rbx
   have hdata := hd.1
   rw [hh.rsi, hh.rdi, hh.r8, hh.rcx, hh.r9] at hdata
   let r := (sumcheckPlain w.claim 3 (count m)).run s
@@ -215,7 +215,7 @@ theorem foldRounds_spec (hp : Placed code k)
     have ht' : ¬ InRange (tA m) tstateBytes q := fun H ↦ hq (.inl ⟨⟨tA m, tstateBytes⟩, by simp, H⟩)
     have hstk : ¬ InRange (stackBelow m N) N q := fun H ↦ hq (.inr H)
     rw [hse q (fun H ↦ H.elim (fun J ↦ hstk (frame_below h J))
-      (fun J ↦ hp' (Transcript.inRange_mono J (by decide))))]
+      (fun J ↦ hp' (Transcript.inRange_mono J (by native_decide))))]
     exact fr.same q (fun H ↦ H.elim (fun J ↦ J.elim hp' ht') hstk)
 
 end

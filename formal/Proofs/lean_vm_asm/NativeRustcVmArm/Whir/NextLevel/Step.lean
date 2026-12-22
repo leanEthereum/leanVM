@@ -40,10 +40,10 @@ theorem frNoWrap (h : NextLevelPre a s level w m0) : NoWrap (base m0 272) 272 :=
 
 theorem frMapped (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st) :
     Mapped st.dmem (base m0 272) 272 :=
-  fun i hi ↦ hf.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; decide) i hi)
+  fun i hi ↦ hf.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; native_decide) i hi)
 
 theorem frAligned (h : NextLevelPre a s level w m0) : (base m0 272).toNat % 16 = 0 :=
-  frame_aligned h.1.1 (by rw [stack_eq]; decide) rfl
+  frame_aligned h.1.1 (by rw [stack_eq]; native_decide) rfl
 
 theorem wfF (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st) :
     (envF m0 st).WF :=
@@ -78,7 +78,7 @@ theorem blk (hp : Placed code k) (h : NextLevelPre a s level w m0)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   exec_at (inf hp hk hne) hx hwf hpc hm fun st' hm' hpc' ↦ cont st' hm' hpc'
-    (Fr.ofBlockW hf hm hm' hwf rfl hsp hkeep rfl (by rw [stack_eq]; decide) (ctx h).hN slots_le'
+    (Fr.ofBlockW hf hm hm' hwf rfl hsp hkeep rfl (by rw [stack_eq]; native_decide) (ctx h).hN slots_le'
       (writeOk_of hm' hfw (fun r hr ↦ by cases hr)))
     (NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) fun q hq ↦
       written_r0 hwf rfl (fw_r0 hfw) hq)
@@ -112,13 +112,13 @@ theorem epi (hp : Placed code k) (h : NextLevelPre a s level w m0)
       st'.data.regs.X0 = st.data.regs.X0 ∧ st'.data.dmem = st.data.dmem ∧
         Saved m0 st'.data) st := by
   have hwf : (envF m0 st.data).WF :=
-    Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; decide) i hi),
+    Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; native_decide) i hi),
       frNoWrap h⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (envF m0 st.data) fS st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frAligned h, trivial⟩ (by rw [hf.sp]; simp [Sym.eval]) trivial
       trivial trivial trivial
   refine exec_at (inf hp b21_in_code (by simp [b21])) run_b21 hwf hpc hm fun st' hm' hpc' ↦ ?_
-  have hok : exitOk (after b21 fS) 272 slots keptRegs = true := by rw [after_eq run_b21]; decide
+  have hok : exitOk (after b21 fS) 272 slots keptRegs = true := by rw [after_eq run_b21]; native_decide
   have hmem : (after b21 fS).mem = [] := by rw [after_eq run_b21]
   have hx0 : (after b21 fS).reg .X0 = some (.reg .X0) := by rw [after_eq run_b21]; rfl
   rw [after_eq run_b21] at hok hmem hx0

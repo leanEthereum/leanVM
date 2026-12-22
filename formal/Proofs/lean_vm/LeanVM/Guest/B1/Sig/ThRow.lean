@@ -100,24 +100,24 @@ theorem wordBytes_eight (w : UInt64) : wordBytes w =
 
 theorem byteOf_shl16 (b : UInt64) {k : ℕ} (hk : k < 8) :
     byteOf (b <<< 16) k = if 2 ≤ k then byteOf b (k - 2) else 0 :=
-  byteOf_shiftLeft' b 16 (by decide) (by decide) hk
+  byteOf_shiftLeft' b 16 (by native_decide) (by native_decide) hk
 
 theorem byteOf_shl48 (b : UInt64) {k : ℕ} (hk : k < 8) :
     byteOf (b <<< 48) k = if 6 ≤ k then byteOf b (k - 6) else 0 :=
-  byteOf_shiftLeft' b 48 (by decide) (by decide) hk
+  byteOf_shiftLeft' b 48 (by native_decide) (by native_decide) hk
 
 theorem byteOf_shr16 (b : UInt64) {k : ℕ} (hk : k < 8) :
     byteOf (b >>> 16) k = if k + 2 < 8 then byteOf b (k + 2) else 0 :=
-  byteOf_shiftRight' b 16 (by decide) (by decide) hk
+  byteOf_shiftRight' b 16 (by native_decide) (by native_decide) hk
 
 theorem byteOf_shr48 (b : UInt64) {k : ℕ} (hk : k < 8) :
     byteOf (b >>> 48) k = if k + 6 < 8 then byteOf b (k + 6) else 0 :=
-  byteOf_shiftRight' b 48 (by decide) (by decide) hk
+  byteOf_shiftRight' b 48 (by native_decide) (by native_decide) hk
 
 /-- A word whose bits from `16` on are zero has zero bytes from `2` on. -/
 theorem byteOf_of_shr16 {a : UInt64} (h : a >>> 16 = 0) {k : ℕ} (h2 : 2 ≤ k) (h8 : k < 8) :
     byteOf a k = 0 := by
-  have e := byteOf_shiftRight' a 16 (k := k - 2) (by decide) (by decide) (by omega)
+  have e := byteOf_shiftRight' a 16 (k := k - 2) (by native_decide) (by native_decide) (by omega)
   rw [h, byteOf_zero, show (16 : UInt64).toNat / 8 = 2 from rfl, ite_eq_left (by omega),
     show k - 2 + 2 = k by omega] at e
   exact e.symm
@@ -125,7 +125,7 @@ theorem byteOf_of_shr16 {a : UInt64} (h : a >>> 16 = 0) {k : ℕ} (h2 : 2 ≤ k)
 /-- A word whose bits from `32` on are zero has zero bytes from `4` on. -/
 theorem byteOf_of_shr32 {a : UInt64} (h : a >>> 32 = 0) {k : ℕ} (h2 : 4 ≤ k) (h8 : k < 8) :
     byteOf a k = 0 := by
-  have e := byteOf_shiftRight' a 32 (k := k - 4) (by decide) (by decide) (by omega)
+  have e := byteOf_shiftRight' a 32 (k := k - 4) (by native_decide) (by native_decide) (by omega)
   rw [h, byteOf_zero, show (32 : UInt64).toNat / 8 = 4 from rfl, ite_eq_left (by omega),
     show k - 4 + 4 = k by omega] at e
   exact e.symm
@@ -150,37 +150,37 @@ theorem wordBytes_valLanes {a p q r u v w n : UInt64} (ha : a >>> 16 = 0) (hr : 
       (wordBytes a).take 2 ++ (wordBytes p ++ wordBytes q ++ (wordBytes r).take 4) ++
         (wordBytes u ++ wordBytes v ++ (wordBytes w).take 4) ++ (wordBytes n).drop 2 := by
   simp only [wordBytes_eight, List.take, List.drop, List.cons_append, List.nil_append,
-    byteOf_or, byteOf_shl16 _ (show (0 : ℕ) < 8 by decide), byteOf_shl16 _ (show (1 : ℕ) < 8 by decide),
-    byteOf_shl16 _ (show (2 : ℕ) < 8 by decide), byteOf_shl16 _ (show (3 : ℕ) < 8 by decide),
-    byteOf_shl16 _ (show (4 : ℕ) < 8 by decide), byteOf_shl16 _ (show (5 : ℕ) < 8 by decide),
-    byteOf_shl16 _ (show (6 : ℕ) < 8 by decide), byteOf_shl16 _ (show (7 : ℕ) < 8 by decide),
-    byteOf_shl48 _ (show (0 : ℕ) < 8 by decide), byteOf_shl48 _ (show (1 : ℕ) < 8 by decide),
-    byteOf_shl48 _ (show (2 : ℕ) < 8 by decide), byteOf_shl48 _ (show (3 : ℕ) < 8 by decide),
-    byteOf_shl48 _ (show (4 : ℕ) < 8 by decide), byteOf_shl48 _ (show (5 : ℕ) < 8 by decide),
-    byteOf_shl48 _ (show (6 : ℕ) < 8 by decide), byteOf_shl48 _ (show (7 : ℕ) < 8 by decide),
-    byteOf_shr16 _ (show (0 : ℕ) < 8 by decide), byteOf_shr16 _ (show (1 : ℕ) < 8 by decide),
-    byteOf_shr16 _ (show (2 : ℕ) < 8 by decide), byteOf_shr16 _ (show (3 : ℕ) < 8 by decide),
-    byteOf_shr16 _ (show (4 : ℕ) < 8 by decide), byteOf_shr16 _ (show (5 : ℕ) < 8 by decide),
-    byteOf_shr16 _ (show (6 : ℕ) < 8 by decide), byteOf_shr16 _ (show (7 : ℕ) < 8 by decide),
-    byteOf_shr48 _ (show (0 : ℕ) < 8 by decide), byteOf_shr48 _ (show (1 : ℕ) < 8 by decide),
-    byteOf_shr48 _ (show (2 : ℕ) < 8 by decide), byteOf_shr48 _ (show (3 : ℕ) < 8 by decide),
-    byteOf_shr48 _ (show (4 : ℕ) < 8 by decide), byteOf_shr48 _ (show (5 : ℕ) < 8 by decide),
-    byteOf_shr48 _ (show (6 : ℕ) < 8 by decide), byteOf_shr48 _ (show (7 : ℕ) < 8 by decide),
-    byteOf_of_shr16 ha (show 2 ≤ 2 by decide) (show 2 < 8 by decide),
-    byteOf_of_shr16 ha (show 2 ≤ 3 by decide) (show 3 < 8 by decide),
-    byteOf_of_shr16 ha (show 2 ≤ 4 by decide) (show 4 < 8 by decide),
-    byteOf_of_shr16 ha (show 2 ≤ 5 by decide) (show 5 < 8 by decide),
-    byteOf_of_shr16 ha (show 2 ≤ 6 by decide) (show 6 < 8 by decide),
-    byteOf_of_shr16 ha (show 2 ≤ 7 by decide) (show 7 < 8 by decide),
-    byteOf_of_shr32 hr (show 4 ≤ 4 by decide) (show 4 < 8 by decide),
-    byteOf_of_shr32 hr (show 4 ≤ 5 by decide) (show 5 < 8 by decide),
-    byteOf_of_shr32 hr (show 4 ≤ 6 by decide) (show 6 < 8 by decide),
-    byteOf_of_shr32 hr (show 4 ≤ 7 by decide) (show 7 < 8 by decide),
-    byteOf_of_shr32 hw (show 4 ≤ 4 by decide) (show 4 < 8 by decide),
-    byteOf_of_shr32 hw (show 4 ≤ 5 by decide) (show 5 < 8 by decide),
-    byteOf_of_shr32 hw (show 4 ≤ 6 by decide) (show 6 < 8 by decide),
-    byteOf_of_shr32 hw (show 4 ≤ 7 by decide) (show 7 < 8 by decide),
-    byteOf_of_low16 hn (show 0 < 2 by decide), byteOf_of_low16 hn (show 1 < 2 by decide)]
+    byteOf_or, byteOf_shl16 _ (show (0 : ℕ) < 8 by native_decide), byteOf_shl16 _ (show (1 : ℕ) < 8 by native_decide),
+    byteOf_shl16 _ (show (2 : ℕ) < 8 by native_decide), byteOf_shl16 _ (show (3 : ℕ) < 8 by native_decide),
+    byteOf_shl16 _ (show (4 : ℕ) < 8 by native_decide), byteOf_shl16 _ (show (5 : ℕ) < 8 by native_decide),
+    byteOf_shl16 _ (show (6 : ℕ) < 8 by native_decide), byteOf_shl16 _ (show (7 : ℕ) < 8 by native_decide),
+    byteOf_shl48 _ (show (0 : ℕ) < 8 by native_decide), byteOf_shl48 _ (show (1 : ℕ) < 8 by native_decide),
+    byteOf_shl48 _ (show (2 : ℕ) < 8 by native_decide), byteOf_shl48 _ (show (3 : ℕ) < 8 by native_decide),
+    byteOf_shl48 _ (show (4 : ℕ) < 8 by native_decide), byteOf_shl48 _ (show (5 : ℕ) < 8 by native_decide),
+    byteOf_shl48 _ (show (6 : ℕ) < 8 by native_decide), byteOf_shl48 _ (show (7 : ℕ) < 8 by native_decide),
+    byteOf_shr16 _ (show (0 : ℕ) < 8 by native_decide), byteOf_shr16 _ (show (1 : ℕ) < 8 by native_decide),
+    byteOf_shr16 _ (show (2 : ℕ) < 8 by native_decide), byteOf_shr16 _ (show (3 : ℕ) < 8 by native_decide),
+    byteOf_shr16 _ (show (4 : ℕ) < 8 by native_decide), byteOf_shr16 _ (show (5 : ℕ) < 8 by native_decide),
+    byteOf_shr16 _ (show (6 : ℕ) < 8 by native_decide), byteOf_shr16 _ (show (7 : ℕ) < 8 by native_decide),
+    byteOf_shr48 _ (show (0 : ℕ) < 8 by native_decide), byteOf_shr48 _ (show (1 : ℕ) < 8 by native_decide),
+    byteOf_shr48 _ (show (2 : ℕ) < 8 by native_decide), byteOf_shr48 _ (show (3 : ℕ) < 8 by native_decide),
+    byteOf_shr48 _ (show (4 : ℕ) < 8 by native_decide), byteOf_shr48 _ (show (5 : ℕ) < 8 by native_decide),
+    byteOf_shr48 _ (show (6 : ℕ) < 8 by native_decide), byteOf_shr48 _ (show (7 : ℕ) < 8 by native_decide),
+    byteOf_of_shr16 ha (show 2 ≤ 2 by native_decide) (show 2 < 8 by native_decide),
+    byteOf_of_shr16 ha (show 2 ≤ 3 by native_decide) (show 3 < 8 by native_decide),
+    byteOf_of_shr16 ha (show 2 ≤ 4 by native_decide) (show 4 < 8 by native_decide),
+    byteOf_of_shr16 ha (show 2 ≤ 5 by native_decide) (show 5 < 8 by native_decide),
+    byteOf_of_shr16 ha (show 2 ≤ 6 by native_decide) (show 6 < 8 by native_decide),
+    byteOf_of_shr16 ha (show 2 ≤ 7 by native_decide) (show 7 < 8 by native_decide),
+    byteOf_of_shr32 hr (show 4 ≤ 4 by native_decide) (show 4 < 8 by native_decide),
+    byteOf_of_shr32 hr (show 4 ≤ 5 by native_decide) (show 5 < 8 by native_decide),
+    byteOf_of_shr32 hr (show 4 ≤ 6 by native_decide) (show 6 < 8 by native_decide),
+    byteOf_of_shr32 hr (show 4 ≤ 7 by native_decide) (show 7 < 8 by native_decide),
+    byteOf_of_shr32 hw (show 4 ≤ 4 by native_decide) (show 4 < 8 by native_decide),
+    byteOf_of_shr32 hw (show 4 ≤ 5 by native_decide) (show 5 < 8 by native_decide),
+    byteOf_of_shr32 hw (show 4 ≤ 6 by native_decide) (show 6 < 8 by native_decide),
+    byteOf_of_shr32 hw (show 4 ≤ 7 by native_decide) (show 7 < 8 by native_decide),
+    byteOf_of_low16 hn (show 0 < 2 by native_decide), byteOf_of_low16 hn (show 1 < 2 by native_decide)]
   simp
 
 /-- `wordBytes_valLanes` before the bytes `rest`. -/
@@ -265,7 +265,7 @@ theorem thFlags_place (c : Fin 8) : (thFlags c).place = some c := by
 
 theorem word_zero : word 0 0 = (0 : E) := rfl
 
-theorem slotTail_zero : SlotTail (word 0 0) := ⟨by decide, rfl⟩
+theorem slotTail_zero : SlotTail (word 0 0) := ⟨by native_decide, rfl⟩
 
 /-- **The nine message cells a `val` row's input holds**: the cells with the slots' values merged
 in (`valCells`'s first nine), in the even layout. -/
@@ -391,9 +391,9 @@ theorem thBlock_one :
         (slotValue (word 1 0) (word 0 0) ++ (K.toBytes ((word 0 0).limb 0)).drop 2 ++
           K.toBytes ((word 0 0).limb 1) ++ cellsBytes [word 0 0, word 0 0, word (2 ^ 63) 0]) by
       simp only [thBlock, List.append_assoc]]
-  refine xorRate_pad (by simp only [List.length_append, length_thPre, length_slotValue]; decide) ?_
+  refine xorRate_pad (by simp only [List.length_append, length_thPre, length_slotValue]; native_decide) ?_
   simp only [List.length_append, length_thPre, length_slotValue]
-  decide
+  native_decide
 
 /-- The two-value row's block, the tail cell `PAD_NODE`. -/
 theorem thBlock_two :
@@ -406,9 +406,9 @@ theorem thBlock_two :
         ((K.toBytes ((word (2 ^ 16) 0).limb 0)).drop 2 ++ K.toBytes ((word (2 ^ 16) 0).limb 1) ++
           cellsBytes [word 0 0, word 0 0, word (2 ^ 63) 0]) by
       simp only [thBlock, List.append_assoc]]
-  refine xorRate_pad (by simp only [List.length_append, length_thPre, length_slotValue]; decide) ?_
+  refine xorRate_pad (by simp only [List.length_append, length_thPre, length_slotValue]; native_decide) ?_
   simp only [List.length_append, length_thPre, length_slotValue]
-  decide
+  native_decide
 
 /-- The encoding row's block: the value, then the counter slot's first four bytes `cb`. -/
 theorem thBlock_enc {cb : List UInt8} (hcb : cb.length = 4)
@@ -422,9 +422,9 @@ theorem thBlock_enc {cb : List UInt8} (hcb : cb.length = 4)
         (1 :: List.replicate 15 0 ++ (K.toBytes ((word 0 0).limb 0)).drop 2 ++
           K.toBytes ((word 0 0).limb 1) ++ cellsBytes [word 0 0, word 0 0, word (2 ^ 63) 0]) by
       simp only [thBlock, hy, List.append_assoc]]
-  refine xorRate_pad (by simp only [List.length_append, length_thPre, length_slotValue, hcb]; decide) ?_
+  refine xorRate_pad (by simp only [List.length_append, length_thPre, length_slotValue, hcb]; native_decide) ?_
   simp only [List.length_append, length_thPre, length_slotValue, hcb]
-  decide
+  native_decide
 
 /-- **A one-value row** (a chain step, a FORS leaf): its output value, placed at byte `2c`, is
 the step over the prefix of the slot's value. -/
@@ -459,7 +459,7 @@ theorem th_one_holds (ha : (a.limb 1).lane >>> 16 = 0) (hx : SlotTail x1)
     (hp : placedBytes c outs = kstep (thPre c0 t a) (slotValue x0 x1)) :
     KeccakHolds (thFlags c)
       (thWords c0 t a (word 0 0) (word 0 0) (word 0 0) x0 x1 (word 1 0) (word 0 0)) outs :=
-  th_iff.mpr ⟨ht, ⟨ha, by decide, hx, slotTail_zero⟩, ho, by rw [hp, thBlock_one]; rfl⟩
+  th_iff.mpr ⟨ht, ⟨ha, by native_decide, hx, slotTail_zero⟩, ho, by rw [hp, thBlock_one]; rfl⟩
 
 /-- **A two-value row holds** when both slots are canonical. -/
 theorem th_two_holds (ha : (a.limb 1).lane >>> 16 = 0) (hx : SlotTail x1) (hy : SlotTail y1)
@@ -468,7 +468,7 @@ theorem th_two_holds (ha : (a.limb 1).lane >>> 16 = 0) (hx : SlotTail x1) (hy : 
     (hp : placedBytes c outs = kstep (thPre c0 t a) (slotValue x0 x1 ++ slotValue y0 y1)) :
     KeccakHolds (thFlags c)
       (thWords c0 t a (word (2 ^ 16) 0) (word 0 0) (word 0 0) x0 x1 y0 y1) outs :=
-  th_iff.mpr ⟨ht, ⟨ha, by decide, hx, hy⟩, ho, by rw [hp, thBlock_two]; rfl⟩
+  th_iff.mpr ⟨ht, ⟨ha, by native_decide, hx, hy⟩, ho, by rw [hp, thBlock_two]; rfl⟩
 
 /-- **The encoding row holds** when both slots are canonical and the counter slot holds the
 counter's bytes and the padding. -/
@@ -480,7 +480,7 @@ theorem th_enc_holds {cb : List UInt8} (hcb : cb.length = 4)
     (hp : placedBytes c outs = kstep (thPre c0 t a) (slotValue x0 x1 ++ cb)) :
     KeccakHolds (thFlags c)
       (thWords c0 t a (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1) outs :=
-  th_iff.mpr ⟨ht, ⟨ha, by decide, hx, hy⟩, ho, by rw [hp, thBlock_enc hcb hyv]; rfl⟩
+  th_iff.mpr ⟨ht, ⟨ha, by native_decide, hx, hy⟩, ho, by rw [hp, thBlock_enc hcb hyv]; rfl⟩
 
 end Rows
 

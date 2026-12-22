@@ -17,10 +17,10 @@ set_option Elab.async false
 
 public theorem data_forms :
     dataAt (itemLabel .forms) Vm.rodata = some (Item.bytes .forms) := by
-  decide +kernel
+  native_decide
 
 public theorem data_terms :
     dataAt (itemLabel .terms) Vm.rodata = some (Item.bytes .terms) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Rodata

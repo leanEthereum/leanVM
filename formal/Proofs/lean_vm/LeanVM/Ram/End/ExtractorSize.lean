@@ -28,14 +28,14 @@ theorem extractorProgram_eval :
         (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 2302 := by
   have h : Eval.evalK (densify 0 extractorBodies) =
       (203065, 84891, 0, 2302) := by
-    decide +kernel
+    native_decide
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem extractorProgram_supported_size :
     RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 203065 :=
   eval_ofList extractorBodies_incr extractorBodies_ne extractorProgram_eval.1
-    extractorProgram_eval.2.1 (by decide) extractorProgram_eval.2.2.1
+    extractorProgram_eval.2.1 (by native_decide) extractorProgram_eval.2.2.1
 
 /-- The compilation covers the extractor. -/
 theorem extractorProgram_supported : RamSupported extractorProgram = true :=

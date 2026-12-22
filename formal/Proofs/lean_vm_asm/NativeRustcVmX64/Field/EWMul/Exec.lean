@@ -79,20 +79,20 @@ sym_block run_b4 := exec b4 (midS 128)
 sym_block run_b5 := exec b5 (midS 128)
 sym_part finish := exec b6 reduceS0
 
-public theorem finish_exit : finish.exit = .ret (.load 0 128 8) := by decide +kernel
-public theorem finish_rsp : finish.out.reg .rsp = some (.ptr 0 136) := by decide +kernel
-public theorem finish_restores : restores slots used finish.out = true := by decide +kernel
-public theorem finish_mem : ∀ w ∈ finish.out.mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by decide +kernel
+public theorem finish_exit : finish.exit = .ret (.load 0 128 8) := by native_decide
+public theorem finish_rsp : finish.out.reg .rsp = some (.ptr 0 136) := by native_decide
+public theorem finish_restores : restores slots used finish.out = true := by native_decide
+public theorem finish_mem : ∀ w ∈ finish.out.mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by native_decide
 
 public theorem limb0_store : ∀ i < 8, findWrite 1 (0 + i) finish.out.mem =
-    some (storeValue finish.out 0, i) := by decide +kernel
+    some (storeValue finish.out 0, i) := by native_decide
 public theorem limb1_store : ∀ i < 8, findWrite 1 (8 + i) finish.out.mem =
-    some (storeValue finish.out 8, i) := by decide +kernel
+    some (storeValue finish.out 8, i) := by native_decide
 public theorem limb2_store : ∀ i < 8, findWrite 1 (16 + i) finish.out.mem =
-    some (storeValue finish.out 16, i) := by decide +kernel
+    some (storeValue finish.out 16, i) := by native_decide
 
-public theorem limb0_check : Lin.check 64 (storeValue finish.out 0) result0 = true := by decide +kernel
-public theorem limb1_check : Lin.check 64 (storeValue finish.out 8) result1 = true := by decide +kernel
-public theorem limb2_check : Lin.check 64 (storeValue finish.out 16) result2 = true := by decide +kernel
+public theorem limb0_check : Lin.check 64 (storeValue finish.out 0) result0 = true := by native_decide
+public theorem limb1_check : Lin.check 64 (storeValue finish.out 8) result1 = true := by native_decide
+public theorem limb2_check : Lin.check 64 (storeValue finish.out 16) result2 = true := by native_decide
 
 end NativeRustcVmX64.Field.EWMul

@@ -88,8 +88,8 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         by change reg d .r13 = _ + 0#64; rw [BitVec.add_zero]; exact H.r13, trivial⟩
   refine exec_then (infix_of b9_in_code (by simp [b9]) hp) exit_b9 hwf (fun _ _ ↦ rfl) hm
     fun st1 hm1 hpc1 ↦ ?_
-  have mid1 : MidOk 272 0 slots S9 = true := by decide +kernel
-  have W1 : WrOk S9 [2] = true := by decide +kernel
+  have mid1 : MidOk 272 0 slots S9 = true := by native_decide
+  have W1 : WrOk S9 [2] = true := by native_decide
   have hR2 : ∀ r ∈ [2], ∀ x, [(hA m0 + BitVec.ofNat 64 (8 * i), 8), (evi m0 i, 8)][r - 1]? =
       some x → ∀ q, NativeRustcVm.InRange x.1 x.2 q → NativeRustcVm.InRange (evi m0 i) 8 q := by
     rintro r hr x hx q hq
@@ -106,7 +106,7 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have fw1 := fw_block hwf hm1 (writesIn_of_mid mid1) (L := tailW m0 i acc.1)
     (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
     (by change missO S9 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120, 88] = true
-        decide +kernel) H.fw
+        native_decide) H.fw
   have rg : ∀ {r : Reg64} {v : Sym}, S9.reg r = some v → reg st1.data r = v.eval env :=
     fun hv ↦ hm1.regs _ _ hv
   have erdi : reg st1.data .rdi = evi m0 i := (rg (r := .rdi) (v := .reg .r13) rfl).trans H.r13
@@ -131,9 +131,9 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       change (reg m0 .r8).toNat = _
       rw [Nat.min_eq_right (by omega)]
   have hz : NativeRustcVm.WordAt st1.data.dmem (evi m0 i) 0 := by
-    have := wordAt_written hm1 (r := 2) (o := 0) rfl (by omega) (v := .lit 0) (w := 0) (by decide +kernel) rfl
+    have := wordAt_written hm1 (r := 2) (o := 0) rfl (by omega) (v := .lit 0) (w := 0) (by native_decide) rfl
     rwa [off_zero] at this
-  have hle : 272 + bufEWExtendStack ≤ N := by rw [N_eq]; decide
+  have hle : 272 + bufEWExtendStack ≤ N := by rw [N_eq]; native_decide
   have hnp := min_le_right (heights.getD i 0) (reg m0 .r8).toNat
   have hpt := rin_sub (o := 0) (k := 24 * min (heights.getD i 0) (reg m0 .r8).toNat) (Pre.pt h)
     (by omega)
@@ -151,7 +151,7 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     have r1 := readSlice h hb1' hle (p := evi m0 i) (l := 8 + 24 * 30) ⟨fun j hj ↦ eo.1 j (by omega), NativeRustcVm.NoWrap.mono eo.2.1 hsub⟩ (NativeRustcVm.Apart.mono (n' := 8 + 24 * 30)
         eo.2.2.2.2.1 le_rfl (by omega) le_rfl le_rfl)
     have r2 := readSlice h hb1' hle hpt.1 hpt.2.1
-    exact ⟨hb1'.stackOk_at hS (Nat.zero_le _) (by simpa using hle), by decide, r1.1, r2.1, hap,
+    exact ⟨hb1'.stackOk_at hS (Nat.zero_le _) (by simpa using hle), by native_decide, r1.1, r2.1, hap,
       r1.2, r2.2⟩
   simp only [PcOk] at hpc1
   refine call_then (env := env) hpc1 hext hpre fun st2 hpc2 hrsp2 hq2 ↦ ?_
@@ -193,14 +193,14 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   refine at_pc (hpc2.trans (addr_eq (by rw [Nat.add_assoc, b9_next])))
     (exec_then (infix_of b10_in_code (by simp [b10]) hp) exit_b10 wf3 nofun hm3
       fun st3 hm3' hpc3 ↦ ?_)
-  have hd3 : st3.data.dmem = st2.data.dmem := hm3'.dmem_eq wf3 (by decide +kernel : S10.mem = [])
-  have hb3 := (blockL h hb2 wf3 hm3' (by decide +kernel : MidOk 272 8 slots S10 = true)
-    (by decide +kernel)).1
+  have hd3 : st3.data.dmem = st2.data.dmem := hm3'.dmem_eq wf3 (by native_decide : S10.mem = [])
+  have hb3 := (blockL h hb2 wf3 hm3' (by native_decide : MidOk 272 8 slots S10 = true)
+    (by native_decide)).1
   have hc : cAl.eval (E m0 st2.data [] 0) = false := cAl_eval (b := true) al
   change st3.pc = if cAl.eval _ then Labels.label label_6 else Host.addrOf (k + b10Offset + b10.length) at hpc3
   rw [hc] at hpc3
   have kr : ∀ r ∈ csR, reg st3.data r = reg st1.data r := fun r hr ↦ by
-    rw [keeps_reg hm3' (by decide +kernel) hr]
+    rw [keeps_reg hm3' (by native_decide) hr]
     exact q2.1 r (calleeSaved_of_mem hr)
   obtain ⟨c0, c1, c2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp H.value
   simp only [off_off] at c1 c2

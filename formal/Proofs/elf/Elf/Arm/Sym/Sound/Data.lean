@@ -205,8 +205,8 @@ theorem umaddl_eq (x y : BitVec 32) (z : BitVec 64) :
     BitVec.ofInt_natCast]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_add, BitVec.toNat_mul, ext_W32, ext_W32,
-    BitVec.toNat_setWidth, BitVec.toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_trans hx (by decide)),
-    Nat.mod_eq_of_lt (Nat.lt_trans hy (by decide)), Nat.mod_add_mod]
+    BitVec.toNat_setWidth, BitVec.toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_trans hx (by native_decide)),
+    Nat.mod_eq_of_lt (Nat.lt_trans hy (by native_decide)), Nat.mod_add_mod]
 
 theorem umaddl_ok {dst : RegOrZr .W64} {src1 src2 : RegOrZr .W32} {src3 : RegOrZr .W64}
     (hm : Match env S m) (h : Step.umaddl dst src1 src2 src3 S = some (S', x)) (p : Std.Rco Int64) :

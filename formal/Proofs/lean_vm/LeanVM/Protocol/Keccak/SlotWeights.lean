@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Finset
 
 @[expose] public section
 
-theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide
+theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by native_decide
 
 theorem mapRange_getD {α : Type} (f : ℕ → α) (d : α) {n i : ℕ} (hi : i < n) :
     ((List.range n).map f).getD i d = f i := by
@@ -116,7 +116,7 @@ theorem slotRow_getD (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
 /-- Every input word's window reads inside one slot of `q_keccak` and writes inside one word. -/
 theorem inputWindows_fit : ∀ v < keccakInputWords, ∀ win ∈ inputWordWindows v,
     WinFits win ∧ win.slot < 64 := by
-  decide +kernel
+  native_decide
 
 /-- The weight the input words, combined by `rho`, give bit `z` of slot `o`: bit `fromBit + t` of
 a window on slot `o` weighs `rho_v·x^(toBit + t)`. -/

@@ -106,19 +106,19 @@ theorem owTab_fields : ∀ k < owTab.length, (owTab.getD k default).1 = owinWord
     (owTab.getD k default).2.slot = owinLane.getD k 0 ∧
     (owTab.getD k default).2.fromBit = owinFrom.getD k 0 ∧
     (owTab.getD k default).2.fromBit + (owTab.getD k default).2.len = owinEnd.getD k 0 := by
-  decide +kernel
+  native_decide
 
-theorem owTab_length : owTab.length = owinWord.length := by decide +kernel
+theorem owTab_length : owTab.length = owinWord.length := by native_decide
 
 /-- The windows past the lanes are of whole bytes and fit. -/
 theorem owTab_bytes : ∀ p ∈ owTab, p.2.toBit + p.2.len ≤ 64 ∧ p.2.fromBit % 8 = 0 ∧
     p.2.len % 8 = 0 ∧ p.2.fromBit + p.2.len ≤ 64 ∧ 0 < p.2.len := by
-  decide +kernel
+  native_decide
 
 /-- The guest's scales: `scale_k·x^from = x^to` (in `K`). -/
 theorem vkOwScale_K : ∀ k < owTab.length, K.ofBits (owinScale.getD k 0) *
     K.ofBits (2 ^ (owTab.getD k default).2.fromBit) = K.ofBits (2 ^ (owTab.getD k default).2.toBit) := by
-  decide +kernel
+  native_decide
 
 theorem word_mul_word (a b : ℕ) : word a 0 * word b 0 = ofK (K.ofBits a * K.ofBits b) := by
   rw [word_eOfNat, word_eOfNat, eOfNat, eOfNat, ofK_mul]
@@ -278,7 +278,7 @@ theorem committed_sum (cs : List E) (OL s : ℕ → E) :
 
 /-- The guest's lanes with windows, their windows, cover the windows once. -/
 theorem owinLanes_perm : (owinLanes.flatMap owinsOf).Perm (List.range owinWord.length) := by
-  decide +kernel
+  native_decide
 
 /-! ## The input words' row -/
 
@@ -307,20 +307,20 @@ def guestIn : List (ℕ × ℕ × ℕ × ℕ × ℕ) :=
 
 theorem inTab_perm : (inTab.map fun p ↦
     (p.1, p.2.slot, p.2.fromBit, p.2.fromBit + p.2.len, p.2.toBit)).Perm guestIn := by
-  decide +kernel
+  native_decide
 
 theorem inTab_bytes : ∀ p ∈ inTab, p.2.toBit + p.2.len ≤ 64 ∧ p.2.fromBit % 8 = 0 ∧
     p.2.len % 8 = 0 ∧ p.2.fromBit + p.2.len ≤ 64 ∧ 0 < p.2.len := by
-  decide +kernel
+  native_decide
 
 theorem inScale_K : ∀ p ∈ inTab,
     K.ofBits (iwinScale.getD (inGrp p.2.fromBit (p.2.fromBit + p.2.len) p.2.toBit) 0) *
       K.ofBits (2 ^ p.2.fromBit) = K.ofBits (2 ^ p.2.toBit) := by
-  decide +kernel
+  native_decide
 
 theorem inGrp_self : ∀ g < iwinFrom.length,
     inGrp (iwinFrom.getD g 0) (iwinEnd.getD g 0) (iwinTo g) = g := by
-  decide +kernel
+  native_decide
 
 theorem inScale {p : ℕ × Window} (hp : p ∈ inTab) :
     word (iwinScale.getD (inGrp p.2.fromBit (p.2.fromBit + p.2.len) p.2.toBit) 0) 0 * gen ^ p.2.fromBit =

@@ -58,11 +58,11 @@ theorem entry_step (hp : Placed code k) (hpre : TableWeightsPre m0) :
     (by rw [freeRegs_slots]; simp) hlocal
   have h1 : Weights m0 s.data 0 := by
     intro j hj
-    rw [W_zero hj, wE_write hs rfl (Nat.le_trans (woff_bound hj) (by decide)) (hw j hj)]
+    rw [W_zero hj, wE_write hs rfl (Nat.le_trans (woff_bound hj) (by native_decide)) (hw j hj)]
     rfl
-  have h88 : fw m0 s.data 88 = reg m0 .rdi := fw_write hs rfl (by decide) hout
-  have h96 : fw m0 s.data 96 = reg m0 .rdx := fw_write hs rfl (by decide) heq
-  have h168 : fw m0 s.data 168 = reg m0 .rcx := fw_write hs rfl (by decide) hen
+  have h88 : fw m0 s.data 88 = reg m0 .rdi := fw_write hs rfl (by native_decide) hout
+  have h96 : fw m0 s.data 96 = reg m0 .rdx := fw_write hs rfl (by native_decide) heq
+  have h168 : fw m0 s.data 168 = reg m0 .rcx := fw_write hs rfl (by native_decide) hen
   have hsi : reg s.data .rsi = reg m0 .rsi := hs.regs _ _ (hregs (.rsi, .reg .rsi) (by simp))
   have h8 : reg s.data .r8 = reg m0 .r8 := hs.regs _ _ (hregs (.r8, .reg .r8) (by simp))
   have h9 : reg s.data .r9 = reg m0 .r9 := hs.regs _ _ (hregs (.r9, .reg .r9) (by simp))
@@ -86,21 +86,21 @@ theorem entry_step (hp : Placed code k) (hpre : TableWeightsPre m0) :
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) b1_run hwf1 (by intro l h; cases h)
     hpc1 hm1 fun s' hs' hpc' ↦ ?_
   obtain ⟨hr, hframe, hheight, hend, hpoint, hkeep⟩ := b1_ok
-  have hb' := hb.of_frame hS hF hwf1 hm1 hs' b1_keeps hframe (by decide) slots_ok
+  have hb' := hb.of_frame hS hF hwf1 hm1 hs' b1_keeps hframe (by native_decide) slots_ok
   have keep : ∀ o ∈ [88, 96, 168], fw m0 s'.data o = fw m0 s.data o := by
     intro o ho
-    have hbnd : o + 8 ≤ F + 8 := (show ∀ x ∈ [88, 96, 168], x + 8 ≤ F + 8 from by decide) o ho
+    have hbnd : o + 8 ≤ F + 8 := (show ∀ x ∈ [88, 96, 168], x + 8 ≤ F + 8 from by native_decide) o ho
     exact fw_keep hs' rfl rfl hbnd (hkeep _ (List.mem_append_left _ ho))
   have hH' : ∀ j < 6, fw m0 s'.data (hoff j) = hword m0 j := by
     intro j hj
     rw [fw_write hs' rfl (show hoff j + 8 ≤ 408 by unfold hoff; omega) (hheight j hj), eval_load]
     exact read_height hS hH hb hj
   have hend' : fw m0 s'.data 152 = endp m0 := by
-    rw [fw_write hs' rfl (by decide) hend]
+    rw [fw_write hs' rfl (by native_decide) hend]
     change reg s.data .r8 + (reg s.data .r9 + reg s.data .r9 * 2#64) * 8#64 = _
     rw [h8, h9, endp_lea]
     rfl
-  have hpoint' : fw m0 s'.data 160 = reg m0 .r8 := (fw_write hs' rfl (by decide) hpoint).trans h8
+  have hpoint' : fw m0 s'.data 160 = reg m0 .r8 := (fw_write hs' rfl (by native_decide) hpoint).trans h8
   have hfixed : Fixed m0 s'.data := by
     intro p hp'
     simp only [kf, List.mem_cons, List.not_mem_nil, or_false] at hp'
@@ -109,17 +109,17 @@ theorem entry_step (hp : Placed code k) (hpre : TableWeightsPre m0) :
     · exact (keep 96 (by simp)).trans h96
     · exact (keep 168 (by simp)).trans h168
     · exact hend'
-    · exact hH' 0 (by decide)
-    · exact hH' 1 (by decide)
-    · exact hH' 2 (by decide)
-    · exact hH' 3 (by decide)
-    · exact hH' 4 (by decide)
-    · exact hH' 5 (by decide)
+    · exact hH' 0 (by native_decide)
+    · exact hH' 1 (by native_decide)
+    · exact hH' 2 (by native_decide)
+    · exact hH' 3 (by native_decide)
+    · exact hH' 4 (by native_decide)
+    · exact hH' 5 (by native_decide)
     · exact hpoint'
   have hW : Weights m0 s'.data 0 := by
     intro j hj
     obtain ⟨a, b, c⟩ := weights_mem hj (show j ≠ 6 by omega)
-    rw [wE_keep hs' rfl rfl (Nat.le_trans (woff_bound hj) (by decide))
+    rw [wE_keep hs' rfl rfl (Nat.le_trans (woff_bound hj) (by native_decide))
       (fun o ho ↦ hkeep _ (List.mem_append_right _ (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl <;> assumption)))]
@@ -185,9 +185,9 @@ theorem exit_step (hp : Placed code k) (hpre : TableWeightsPre m0)
     ((load_fw rfl rfl 88).trans hI.out)
   have hs : reg t.data .rsi = fb m0 + 208#64 := ht.regs .rsi _ rfl
   have hn : (reg t.data .rdx).toNat = 144 := congrArg BitVec.toNat (ht.regs .rdx _ rfl)
-  have hw : InFrame (after b12 copyS) 8 := by decide +kernel
+  have hw : InFrame (after b12 copyS) 8 := by native_decide
   have ht0 : ∀ p, Written e _ p → InRange (fb m0) 8 p :=
-    fun p h ↦ written_region0 rfl hwf (by decide) hw (p := p) h
+    fun p h ↦ written_region0 rfl hwf (by native_decide) hw (p := p) h
   have hke : Kept m0.dmem t.data.dmem := fun p h ↦ ht.kept hwf _ (hI.body.kept _ h)
   have hframe : ∀ i < F + 8, (t.data.dmem.get? (fb m0 + BitVec.ofNat 64 i)).isSome :=
     fun i hi ↦ hke _ (hf.2.2 i hi)
@@ -203,7 +203,7 @@ theorem exit_step (hp : Placed code k) (hpre : TableWeightsPre m0)
     have hApart := offStack_apart_frame hS hF hap
     change (fb m0).toNat + 408 ≤ (reg m0 .rdi).toNat ∨
       (reg m0 .rdi).toNat + 144 ≤ (fb m0).toNat at hApart
-    refine ⟨callStackOk hS (by simpa using hF) (by decide) hsp hke,
+    refine ⟨callStackOk hS (by simpa using hF) (by native_decide) hsp hke,
       fun i hi ↦ hke _ (ho.1 i hi), hsrc, ho.2, ?_, ?_, ?_⟩
     · change (fb m0 + 208#64).toNat + 144 ≤ 2 ^ 64
       omega
@@ -233,14 +233,14 @@ theorem exit_step (hp : Placed code k) (hpre : TableWeightsPre m0)
       rw [hsame _ (fun h ↦ hh (Or.inl h)), ht.get?_mem0 hwf (fun h ↦ hh (Or.inr ?_))]
       · exact hI.body.same p (by simpa [InRange] using fun h ↦ hh (Or.inr h))
       · exact inRange_stack (F := F) (n := 0) (k := 8) hS.1 (by simpa using hF)
-          (by decide) (by simpa using ht0 _ h)
+          (by native_decide) (by simpa using ht0 _ h)
   have hW : ∀ i < 6, ewOf t.data.dmem (fb m0 + 208#64 + BitVec.ofNat 64 (24 * i)) =
       (W m0 (n m0)).getD i 0 := by
     intro i hi
     rw [Sym.addr_add, ← show woff i = 208 + 24 * i from rfl, ← wE_eq]
-    have hk : KeepW (after b12 copyS) allWeights := by decide +kernel
+    have hk : KeepW (after b12 copyS) allWeights := by native_decide
     obtain ⟨a, b, d⟩ := weights_mem hi (show i ≠ 6 by omega)
-    rw [wE_keep ht rfl rfl (Nat.le_trans (woff_bound hi) (by decide)) (fun o ho ↦
+    rw [wE_keep ht rfl rfl (Nat.le_trans (woff_bound hi) (by native_decide)) (fun o ho ↦
       hk _ (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl <;> assumption))]

@@ -34,8 +34,8 @@ theorem turnF (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hwf : e.WFRo := wfRo h hs.fr.kept (by simp)
   refine St.run h (rest := []) (sz := [296]) (ret := ret) (vs := fun _ ↦ 0) (o' := 0) rfl
     (infix_of (F := code) (k := k) b22_in_code (by simp [b22]) hp) run_b22 (fun _ _ ↦ rfl)
-    hs.fr hs.same hs.hd (by decide) hwf hs.mt_frame (by decide) (by decide)
-    (D' := DAddedProduct) (by decide) (by decide +kernel) fun st hm hpc hs' _ ↦ ?_
+    hs.fr hs.same hs.hd (by native_decide) hwf hs.mt_frame (by native_decide) (by native_decide)
+    (D' := DAddedProduct) (by native_decide) (by native_decide) fun st hm hpc hs' _ ↦ ?_
   let y := evA L rows bl m0 j
   have hw0 : e.load 0 32 8 = y.c0.toBitVec :=
     load_ofMachine (r := 0) (vs := fun _ ↦ 0) (ret := ret) rfl hy.limb0
@@ -53,15 +53,15 @@ theorem turnF (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     change e.load 0 48 8 = _
     rw [hw2, ew_add_words]; simp [show (1 : EW).c2 = 0 from rfl]
   have bytes (i : Nat) (hi : i < 8) : i=0 ∨ i=1 ∨ i=2 ∨ i=3 ∨ i=4 ∨ i=5 ∨ i=6 ∨ i=7 := by omega
-  have w0 := wordAt_write hm (r := 0) (o := 192) rfl (by decide) (v := tableIncr) (by
+  have w0 := wordAt_write hm (r := 0) (o := 192) rfl (by native_decide) (v := tableIncr) (by
     intro i hi
     rcases bytes i hi with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
-  have w1 := wordAt_write hm (r := 0) (o := 200) rfl (by decide) (v := Lw 32) (by
+  have w1 := wordAt_write hm (r := 0) (o := 200) rfl (by native_decide) (v := Lw 32) (by
     intro i hi
     rcases bytes i hi with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
-  have w2 := wordAt_write hm (r := 0) (o := 208) rfl (by decide) (v := Lw 40) (by
+  have w2 := wordAt_write hm (r := 0) (o := 208) rfl (by native_decide) (v := Lw 40) (by
     intro i hi
     rcases bytes i hi with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
@@ -72,18 +72,18 @@ theorem turnF (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     apply NativeRustcVm.ewAt_iff.mpr
     exact ⟨w0, by rwa [off_add], by rwa [off_add]⟩
   have hx' : NativeRustcVm.EWAt st.data.dmem (localAt m0 160) (tsel SL (ptA m0) j * pwA L rows bl m0 j) :=
-    table_block_keep h hm hwf rfl (o := 168) (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (by rw [NativeRustcVm.length_ewBytes]; decide +kernel) hx
+    table_block_keep h hm hwf rfl (o := 168) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide) hx
   have edi : reg st.data .rdi = localAt m0 24 := hm.regs .rdi _ rfl
   have esi : reg st.data .rsi = localAt m0 160 := hm.regs .rsi _ rfl
   have edx : reg st.data .rdx = localAt m0 184 := hm.regs .rdx _ rfl
-  have hk := NativeRustcVm.SameOutside.mono (table_block_same h hm hwf rfl (by decide +kernel))
+  have hk := NativeRustcVm.SameOutside.mono (table_block_same h hm hwf rfl (by native_decide))
     (fun _ q ↦ Or.inl (b := False) q)
-  refine table_mul_call h hmul hpc hs' (o := 24) (a := 160) (b := 184) (by decide) (by decide)
-    (by decide) (by decide) edi esi edx hx' hy' fun d hd hprod hm' ↦ ?_
+  refine table_mul_call h hmul hpc hs' (o := 24) (a := 160) (b := 184) (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) edi esi edx hx' hy' fun d hd hprod hm' ↦ ?_
   have hsp : rspOf st.data = fb m0 := by rw [hs'.fr.sp,off_zero]
   exact cont d hd hprod
-    (forms_kept h (table_call_same h hsp le_mul (by decide) hm') (fun _ _ q ↦ q)
+    (forms_kept h (table_call_same h hsp le_mul (by native_decide) hm') (fun _ _ q ↦ q)
       (forms_kept h hk (fun _ _ q ↦ q) hG))
 
 end

@@ -51,7 +51,7 @@ private theorem local_block (h : Context m0 segment weights slots) {m t : Machin
     obtain ⟨h0, _, he⟩ := hw w hx
     exact ⟨h0, by omega, fun q hq ↦ Or.inl (he.trans (by
       simp only [savedSlots, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide))⟩
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide))⟩
   · refine Same.of_sameOutside (hm.sameOutside fw) fun i hi ↦ ?_
     rw [NativeRustcVm.addr_add_add]
     exact Bus.Gkr.not_written fw (sizes := [368]) rfl (r := 0) rfl (by omega)
@@ -90,18 +90,18 @@ private theorem copy_kernel (hp : Placed code k) (h : Context m0 segment weights
     rw [show env.regs .X23 = _ from p.scratchPtr, NativeRustcVm.addr_add_add]
   have e1 : st.data.regs.X1.toBitVec = localAddr m0 80 := hm.regs .X1 _ rfl
   have e2 : st.data.regs.X2.toNat = 48 := congrArg BitVec.toNat (hm.regs .X2 _ rfl)
-  have ok0 := local_ok h hb (o := 184) (n := 48) (by decide)
-  have ok1 := local_ok h hb (o := 80) (n := 48) (by decide)
+  have ok0 := local_ok h hb (o := 184) (n := 48) (by native_decide)
+  have ok1 := local_ok h hb (o := 80) (n := 48) (by native_decide)
   have pre : MemcpyPre st.data := by
     unfold MemcpyPre
     rw [e0, e1, e2]
     exact ⟨ok0.1, ok1.1, ok0.2, ok1.2, (apart_in (frame_ok h hb).2
-      (show 80 + 48 ≤ 184 by decide) (by decide : 184 + 48 ≤ 368)).symm⟩
+      (show 80 + 48 ≤ 184 by native_decide) (by decide : 184 + 48 ≤ 368)).symm⟩
   have pc' : st.pc = Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel ∧
       retOf st.data = Host.addrOf (k + b4Offset) := by
     simpa only [PcOk, Nat.add_assoc, b3_next] using pc
   refine Fr.leafIn hb h.stack.2.1 (N' := 0) (lo := 184) (n := 48) (by simpa using frame_le)
-    (by decide) (by simp) (by decide) (fun _ ↦ row_avoids h) hcopy pc' pre ?_ fun t ht hc hk ↦ ?_
+    (by native_decide) (by simp) (by native_decide) (fun _ ↦ row_avoids h) hcopy pc' pre ?_ fun t ht hc hk ↦ ?_
   · intro t hc
     refine ⟨NativeRustcVm.SameOutside.mono hc.2.2.1 (fun q hq ↦ Or.inr (Or.inl ?_)), hc.2.2.2⟩
     rw [e0, e2] at hq; exact hq
@@ -110,9 +110,9 @@ private theorem copy_kernel (hp : Placed code k) (h : Context m0 segment weights
     rw [e0, e2] at hs
     have hs' := NativeRustcVm.SameOutside.mono hs (fun q hq ↦ (Or.inl hq :
       InRange (localAddr m0 184) 48 q ∨ InRange (stackBelow st.data 0) 0 q))
-    have sm := frame_same_call h hb (n := 0) (len := 120) (by simpa using frame_le) (by decide) (by decide) hs'
-    have sr := row_same_call h hb (n := 0) (by simpa using frame_le) (by decide) hs' (hm0.symm ▸ p.row)
-    have kp := Bus.KeepRegs.of_block (L := regsKept) hm (by decide)
+    have sm := frame_same_call h hb (n := 0) (len := 120) (by simpa using frame_le) (by native_decide) (by native_decide) hs'
+    have sr := row_same_call h hb (n := 0) (by simpa using frame_le) (by native_decide) hs' (hm0.symm ▸ p.row)
+    have kp := Bus.KeepRegs.of_block (L := regsKept) hm (by native_decide)
     have rl := p.keep ht (hm0 ▸ sm) hsz sr (fun r hr ↦ (hk r (kept_callee r hr)).trans (kp r hr))
     have hb' := hc.2.1
     change BytesAt _ st.data.regs.X0.toBitVec (bytesOf st.data.dmem st.data.regs.X1.toBitVec st.data.regs.X2.toNat) at hb'
@@ -133,7 +133,7 @@ private theorem slot_input (h : Context m0 segment weights slots) {m : MachineDa
   have hr := sub_ok h0 ho
   have ha := (Areas.stack_rs h.areas (r := ewsRegion (slotsA m0) slots.size) (by simp)).symm
   have ap := Apart.sub (o' := 0) (n' := slotWeightsStack) ha h0.2 (noWrap_stackBelow h.stack)
-    ho (by simp) (by decide) (by decide)
+    ho (by simp) (by native_decide) (by native_decide)
   change Apart (cell (slotsA m0) j) 24 _ _ at ap
   rw [NativeRustcVm.addr_add_zero] at ap
   exact ⟨ewsAt_getD (Body.slots_data h hb) hj,
@@ -162,17 +162,17 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
   have l48 : env.load 0 48 8 = slots.size.toUInt64.toBitVec :=
     load_word (p.fixed.words (48, slots.size.toUInt64) (by simp [locals]))
   refine exec_then (b4_in_code.trans hp.1 (by simp [b4])) e4 fw mm fun st hm pc ↦ ?_
-  have ho := local_writes hm (lo := 128) (hi := 272) (by decide)
-  obtain ⟨hb, _, hr⟩ := local_block h p.frame hm rfl (by decide) ho
+  have ho := local_writes hm (lo := 128) (hi := 272) (by native_decide)
+  obtain ⟨hb, _, hr⟩ := local_block h p.frame hm rfl (by native_decide) ho
   have sf := locals_same h p.frame hm fun w hh ↦ ⟨(ho w hh).1, (ho w hh).2.1⟩
-  have p' := p.keep hb sf hsz (hr _ p.row) (Bus.KeepRegs.of_block hm (by decide))
+  have p' := p.keep hb sf hsz (hr _ p.row) (Bus.KeepRegs.of_block hm (by native_decide))
   have sq : Same m.dmem st.data.dmem (localAddr m0 184) 48 := by
     refine Same.of_sameOutside (hm.sameOutside fw) fun i hi ↦ ?_
     rw [NativeRustcVm.addr_add_add]
     exact Bus.Gkr.not_written fw (sizes := [368]) rfl (r := 0) rfl (by omega)
       (fun w hw ↦ by
         have hh := of_decide_eq_true (List.all_eq_true.mp
-          (show List.all _ (fun (v : Write) ↦ decide (v.off + v.n ≤ 184 ∨ 232 ≤ v.off)) = true from by decide)
+          (show List.all _ (fun (v : Write) ↦ decide (v.off + v.n ≤ 184 ∨ 232 ≤ v.off)) = true from by native_decide)
           w hw)
         exact Or.inl ⟨(ho w hw).1, hh.imp (by omega) (by omega)⟩)
   have q' : NativeRustcVm.EWsAt st.data.dmem (localAddr m0 184) segments.toList :=
@@ -181,7 +181,7 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
     have he : SBool.eval env (.cmp .ult .W64 (.load 0 48 8) (.lit 25)) = false := by
       sym_simp
       rw [l48]
-      rcases h.slotSizes with e | e <;> rw [e] <;> decide
+      rcases h.slotSizes with e | e <;> rw [e] <;> native_decide
     change st.pc = if SBool.eval env (.cmp .ult .W64 (.load 0 48 8) (.lit 25)) = true then _ else _ at pc
     rw [he] at pc
     simpa only [Bool.false_eq_true, ite_false, Nat.add_assoc, b4_next] using pc
@@ -204,15 +204,15 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
   have qa : NativeRustcVm.EWAt st1.data.dmem (localAddr m0 184) (segments.getD 0 0) := by
     rw [hmem1]
     simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using
-      ewsAt_getD q' (i := 0) (by rw [hsz]; decide)
+      ewsAt_getD q' (i := 0) (by rw [hsz]; native_decide)
   obtain ⟨sa, so, ss⟩ := slot_input h hb1 (j := lane) (by omega)
   have next : st1.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b6Offset) := by simpa only [PcOk, Nat.add_assoc, b5_next] using pc1
   refine mul_call h hb1 hmul next x0 (by rw [x1]; exact qa) (by rw [x2]; exact sa)
-    (by rw [x1]; exact local_ok h hb1 (by decide)) (by rw [x2]; exact so)
-    (by rw [x1]; exact local_offStack h hb1 (by decide)) (by rw [x2]; exact ss) fun t ht mul1 sm1 sr1 hk1 ↦ ?_
-  have kr1 := Bus.KeepRegs.of_block (L := regsKept) hm1 (by decide)
-  have sf1 := sm1.sub (o := 0) (k := 120) (by decide)
+    (by rw [x1]; exact local_ok h hb1 (by native_decide)) (by rw [x2]; exact so)
+    (by rw [x1]; exact local_offStack h hb1 (by native_decide)) (by rw [x2]; exact ss) fun t ht mul1 sm1 sr1 hk1 ↦ ?_
+  have kr1 := Bus.KeepRegs.of_block (L := regsKept) hm1 (by native_decide)
+  have sf1 := sm1.sub (o := 0) (k := 120) (by native_decide)
   rw [NativeRustcVm.addr_add_zero, hmem1] at sf1
   have pt := p'.keep ht sf1 hsz (sr1 _ (hmem1.symm ▸ p'.row))
     (fun r hr ↦ (hk1 r (kept_callee r hr)).trans (kr1 r hr))
@@ -227,7 +227,7 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
   have hmem2 : st2.data.dmem = t.dmem := hm2.dmem_eq fw2 rfl
   have hb2 : Body m0 st2.data := Fr.ofBlock ht mm2 hm2 fw2 rfl rfl rfl (by simp)
   have p2 := pt.keep hb2 (fun _ _ ↦ by rw [hmem2]) hsz (hmem2.symm ▸ pt.row)
-    (Bus.KeepRegs.of_block hm2 (by decide))
+    (Bus.KeepRegs.of_block hm2 (by native_decide))
   have pp : factorRegs st2.data = segments.getD 0 0 * slots.getD lane 0 := by
     exact ew_ext (UInt64.toBitVec_inj.mp ((hm2.regs .X25 _ rfl).trans prod.1))
       (UInt64.toBitVec_inj.mp ((hm2.regs .X27 _ rfl).trans prod.2.1))
@@ -237,13 +237,13 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
   change st2.pc = if SBool.eval env2 (.cmp .ult .W64 (.load 0 24 8) (.lit 25)) = true then _ else _ at pc2
   rcases h.slotSizes with one | two
   · have he : SBool.eval env2 (.cmp .ult .W64 (.load 0 24 8) (.lit 25)) = true := by
-      sym_simp; rw [l24, one]; decide
+      sym_simp; rw [l24, one]; native_decide
     rw [he] at pc2
     exact .done _ ⟨by simpa only [ite_true, hp.label label_5_at,
-      show label_5Offset = b9Offset by decide] using pc2, p2,
+      show label_5Offset = b9Offset by native_decide] using pc2, p2,
       pp.trans (slotLaneFactor_one _ _ _ one).symm⟩
   · have he : SBool.eval env2 (.cmp .ult .W64 (.load 0 24 8) (.lit 25)) = false := by
-      sym_simp; rw [l24, two]; decide
+      sym_simp; rw [l24, two]; native_decide
     rw [he] at pc2
     have pc2' : st2.pc = Host.addrOf (k + b7Offset) := by
       simpa only [Bool.false_eq_true, ite_false, Nat.add_assoc, b6_next] using pc2
@@ -265,27 +265,27 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
       rw [l16, show env3.regs .X24 = _ from bits_of p2.laneNum, show env3.regs .X21 = _ from k21',
         BitVec.add_comm, BitVec.mul_comm, ← BitVec.ofNat_mul, addr_cell]
     have qpart : NativeRustcVm.EWAt st.data.dmem (localAddr m0 208) (segments.getD 1 0) := by
-      have e := ewsAt_getD q' (i := 1) (by rw [hsz]; decide)
+      have e := ewsAt_getD q' (i := 1) (by rw [hsz]; native_decide)
       rwa [NativeRustcVm.addr_add_add] at e
     have qb : NativeRustcVm.EWAt st3.data.dmem (localAddr m0 208) (segments.getD 1 0) := by
       rw [hmem3, hmem2]
-      have e := sm1.sub (o := 200) (k := 24) (by decide)
+      have e := sm1.sub (o := 200) (k := 24) (by native_decide)
       rw [NativeRustcVm.addr_add_add, hmem1] at e
       exact NativeRustcVm.Layout.BytesAt.of_same qpart e (by rw [NativeRustcVm.length_ewBytes])
     obtain ⟨sb, so', ss'⟩ := slot_input h hb3 (j := 25 + lane) (by omega)
     have next' : st3.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧
         retOf st3.data = Host.addrOf (k + b8Offset) := by simpa only [PcOk, Nat.add_assoc, b7_next] using pc3
     refine mul_call h hb3 hmul next' y0 (by rw [y1]; exact qb) (by rw [y2]; exact sb)
-      (by rw [y1]; exact local_ok h hb3 (by decide)) (by rw [y2]; exact so')
-      (by rw [y1]; exact local_offStack h hb3 (by decide)) (by rw [y2]; exact ss') fun u hu mul2 sm2 sr2 hk2 ↦ ?_
-    have kr2 := Bus.KeepRegs.of_block (L := regsKept) hm3 (by decide)
-    have sf2 := sm2.sub (o := 0) (k := 120) (by decide)
+      (by rw [y1]; exact local_ok h hb3 (by native_decide)) (by rw [y2]; exact so')
+      (by rw [y1]; exact local_offStack h hb3 (by native_decide)) (by rw [y2]; exact ss') fun u hu mul2 sm2 sr2 hk2 ↦ ?_
+    have kr2 := Bus.KeepRegs.of_block (L := regsKept) hm3 (by native_decide)
+    have sf2 := sm2.sub (o := 0) (k := 120) (by native_decide)
     rw [NativeRustcVm.addr_add_zero, hmem3] at sf2
     have pu := p2.keep hu sf2 hsz (sr2 _ (hmem3.symm ▸ p2.row))
       (fun r hr ↦ (hk2 r (kept_callee r hr)).trans (kr2 r hr))
     have old : factorRegs u = segments.getD 0 0 * slots.getD lane 0 := by
       have keep (r : XReg) (hc : calleeSaved r = true) (hr : r ∈ [.X25, .X27, .X19]) :=
-        (hk2 r hc).trans (Bus.KeepRegs.of_block hm3 (by decide) r hr)
+        (hk2 r hc).trans (Bus.KeepRegs.of_block hm3 (by native_decide) r hr)
       change (⟨u.regs.getXReg .X25, u.regs.getXReg .X27, u.regs.getXReg .X19⟩ : EW) = _
       rw [keep .X25 rfl (by simp), keep .X27 rfl (by simp), keep .X19 rfl (by simp)]
       exact pp
@@ -297,7 +297,7 @@ private theorem segment_muls (hp : Placed code k) (h : Context m0 segment weight
     have hd : st4.data.dmem = u.dmem := hm4.dmem_eq fw4 rfl
     have hb4 : Body m0 st4.data := Fr.ofBlock hu mm4 hm4 fw4 rfl rfl rfl (by simp)
     have p4 := pu.keep hb4 (fun _ _ ↦ by rw [hd]) hsz (hd.symm ▸ pu.row)
-      (Bus.KeepRegs.of_block hm4 (by decide))
+      (Bus.KeepRegs.of_block hm4 (by native_decide))
     refine .done _ ⟨by simpa only [PcOk, Nat.add_assoc, b8_next] using pc4, p4, ?_⟩
     rw [slotLaneFactor_two _ _ _ two, ← old]
     apply ew_ext
@@ -327,8 +327,8 @@ private theorem lane_columns (hp : Placed code k) (h : Context m0 segment weight
   have l32 : env.load 0 32 8 = rowA m0 + 16#64 :=
     load_word (p.fixed.words (32, UInt64.ofBitVec (rowA m0 + 16#64)) (by simp [locals]))
   refine exec_then (b9_in_code.trans hp.1 (by simp [b9])) e9 fw mm fun st hm pc ↦ ?_
-  have hw := local_writes hm (lo := 72) (hi := 80) (by decide)
-  obtain ⟨hb, sm, sr⟩ := local_block h p.frame hm rfl (lo := 72) (by decide)
+  have hw := local_writes hm (lo := 72) (hi := 80) (by native_decide)
+  obtain ⟨hb, sm, sr⟩ := local_block h p.frame hm rfl (lo := 72) (by native_decide)
     (fun w hmem ↦ by obtain ⟨e, elo, ehi⟩ := hw w hmem; exact ⟨e, elo, by omega⟩)
   have sk : Same m.dmem st.data.dmem (localAddr m0 80) 48 := by
     refine Same.of_sameOutside (hm.sameOutside fw) fun i hi ↦ ?_
@@ -343,11 +343,11 @@ private theorem lane_columns (hp : Placed code k) (h : Context m0 segment weight
         rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
       have e := sm.sub (o := q.1 - 8) (k := 8) (by omega)
       rw [NativeRustcVm.addr_add_add, show 8 + (q.1 - 8) = q.1 by omega] at e
-      exact NativeRustcVm.Layout.WordAt.of_same (p.fixed.words q hq) e (by decide)
+      exact NativeRustcVm.Layout.WordAt.of_same (p.fixed.words q hq) e (by native_decide)
     · exact NativeRustcVm.Layout.BytesAt.of_same p.fixed.kernel sk
         (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsz])
   have wn := Bus.wordAt_write hm (r := 0) (o := 72)
-    (v := .bin .add .W64 (.reg .X20) (.lit 1536)) rfl (by decide) (by decide)
+    (v := .bin .add .W64 (.reg .X20) (.lit 1536)) rfl (by native_decide) (by native_decide)
   have wn' : NativeRustcVm.WordAt st.data.dmem (localAddr m0 72)
       (UInt64.ofBitVec (cell (wA m0) (64 * (lane + 1)))) := by
     have he : (.bin .add .W64 (.reg .X20) (.lit 1536) : Sym).eval env =
@@ -387,7 +387,7 @@ private theorem lane_columns (hp : Placed code k) (h : Context m0 segment weight
       exact sr _ p.row i hi
   have pc' : st.pc = Host.addrOf (k + b10Offset) := by
     simpa only [PcOk, Nat.add_assoc, b9_next] using pc
-  exact at_pc pc' (columns hp h hmul hsz hlane 64 0 rfl (by decide) hinner fx wn')
+  exact at_pc pc' (columns hp h hmul hsz hlane 64 0 rfl (by native_decide) hinner fx wn')
 
 private theorem lane_tail (hp : Placed code k) (h : Context m0 segment weights slots)
     {lane : Nat} (hlane : lane < 25) {m : MachineData}
@@ -422,7 +422,7 @@ private theorem lane_tail (hp : Placed code k) (h : Context m0 segment weights s
     rw [hc] at pc
     by_cases he : lane + 1 = 25
     · simpa [he, Nat.add_assoc, b12_next] using pc
-    · simpa [he, hp.label label_2_at, show label_2Offset = b3Offset by decide] using pc
+    · simpa [he, hp.label label_2_at, show label_2Offset = b3Offset by native_decide] using pc
   · exact (congrArg UInt64.toNat (Bus.Gkr.reg_of hm (r := .X22) (r' := .X21) rfl)).trans p.remain
   · exact (congrArg UInt64.toNat (Bus.Gkr.reg_of hm (r := .X24) (r' := .X22) rfl)).trans p.nextLane
   · exact (hm.regs .X20 _ rfl).trans l72

@@ -41,7 +41,7 @@ theorem flag_byte (x y : BitVec 64) :
       (BinOp.apply .or .W8 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 0))
         (BinOp.apply .merge .W8 y (BitVec.ofNat 64 0)))) (BitVec.ofNat 64 1) = false := by
   simp only [CmpOp.apply, BinOp.apply, NativeRustcVmX64.Sumcheck.low8_merge, low_ext]
-  decide
+  native_decide
 
 variable [Labels] in
 theorem flag8_eval {env : Env} {k row L : Nat} (h8 : env.regs .r8 = BitVec.ofNat 64 k)
@@ -106,7 +106,7 @@ theorem rowsEnv (g : Geo a q rows m0) (hw : Rw q rows m0 P) {d : MachineData} (h
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, known_ptr rfl hrdi, trivial⟩ trivial
       trivial trivial⟩
 
-theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by decide
+theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by native_decide
 
 theorem loadR (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) {o : Nat} {w : UInt64}
     (ho : o + 8 ≤ 48) (h : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rdi) o) w) :
@@ -266,7 +266,7 @@ theorem found6 (hp : Placed code c) {k : Nat} (fd : Fd a q rows m0 P k) (hw : Rw
     obtain ⟨hok6, hrdi6⟩ := ok_b41
     obtain ⟨hc6, hd6, hr6⟩ := blkR g hc5 hm6 hok6
     refine tail42 hp fd (t := 0) (next_pc' b41_next hpc6)
-      (hbd.keep hc6 fun r h ↦ hr6 r (by revert r h; decide)) (by omega)
+      (hbd.keep hc6 fun r h ↦ hr6 r (by revert r h; native_decide)) (by omega)
       (hm6.regs .rdi _ hrdi6) ?_ fun j hj ↦ absurd hj (by omega)
     rw [hr6 .r12 rfl, hr12_5, Nat.mul_zero, off_zero]
   · -- `b27`: the loop's start.
@@ -279,7 +279,7 @@ theorem found6 (hp : Placed code c) {k : Nat} (fd : Fd a q rows m0 P k) (hw : Rw
     have hr8_5 : reg st5.data .r8 = BitVec.ofNat 64 (rows.zeros + rows.row) :=
       (hr5 .r8 rfl).trans hr84'
     refine loop31 hp fd 0 (hpc6.trans (hp.label label_24_at))
-      ⟨⟨hbd.keep hc6 fun r h ↦ hr6 r (by revert r h; decide), ?_, ?_, ?_, by omega, rfl⟩, ?_, ?_,
+      ⟨⟨hbd.keep hc6 fun r h ↦ hr6 r (by revert r h; native_decide), ?_, ?_, ?_, by omega, rfl⟩, ?_, ?_,
         fun j hj ↦ absurd hj (by omega)⟩
     · rw [show reg st6.data .r8 = _ from hm6.regs .r8 _ hr86]
       show BinOp.apply .and .W64 (reg st5.data .r8) (BitVec.ofNat 64 18446744073709551614) = _
@@ -332,7 +332,7 @@ structure Sc (j : Nat) (d : MachineData) : Prop where
 end
 
 omit [Host] in
-theorem scanS_some : ∀ r ∈ allRegs, (scanS.reg r).isSome := by decide
+theorem scanS_some : ∀ r ∈ allRegs, (scanS.reg r).isSome := by native_decide
 
 /-- **The search**, from `b2` at `j`. -/
 theorem scan2 (hp : Placed code c) (cx : Ctx a q rows m0 P) :
@@ -409,7 +409,7 @@ theorem scan2 (hp : Placed code c) (cx : Ctx a q rows m0 P) :
         · obtain rfl : i = j := by omega
           exact hfound
     have hr : ∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rax, .r9], reg st2.data r = reg st.data r :=
-      fun r h ↦ (hr2 r (by revert r h; decide)).trans (hr1 r rfl)
+      fun r h ↦ (hr2 r (by revert r h; native_decide)).trans (hr1 r rfl)
     by_cases hlt : j + 1 < rows.positions.size
     · simp only [hlt, decide_true, ↓reduceIte] at hcnd2
       refine .done _ (Or.inr ⟨rows.positions.size - (j + 1), by omega,
@@ -439,7 +439,7 @@ theorem scan2 (hp : Placed code c) (cx : Ctx a q rows m0 P) :
 /-! ## The entry -/
 
 omit [Host] in
-theorem entryS_some : ∀ r ∈ allRegs, (entryS.reg r).isSome := by decide
+theorem entryS_some : ∀ r ∈ allRegs, (entryS.reg r).isSome := by native_decide
 
 /-- **`Rows::leaf` meets its contract.** -/
 theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVec 64)
@@ -475,7 +475,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
     keep_reg hm0 hm1 (hk1 r (mem_allRegs r) hr) (entryS_some r (mem_allRegs r))
   have hsv1 : Saved m0 st1.data := Match.saved hm0 hm1 hwf0 rfl hkeeps
   have hf1 : Frame m0 40 [] 40 st1.data :=
-    Frame.of_saved hsv1 (hr1 .rsp (by decide)) fun j _ ↦ by rw [hd1]
+    Frame.of_saved hsv1 (hr1 .rsp (by native_decide)) fun j _ ↦ by rw [hd1]
   have hrcx1' : reg st1.data .rcx = BitVec.ofNat 64 rows.positions.size :=
     (show reg st1.data .rcx = _ from hm1.regs .rcx _ hrcx1).trans hl24
   have hcnd := pc_cond hpc1 (b := decide (rows.positions.size = 0)) (by
@@ -513,7 +513,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
           exact ⟨Mapped.keeps hmR hf1.kept, g.nwR⟩)
         (List.pairwise_pair.mpr (Apart.symm' g.apR))
     have hm1' : Match (frameEnv m0 st1.data 40 [(reg m0 .rdi, 48)]) entryS st1.data :=
-      match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf1.rsp_eval, known_ptr rfl (hr1 .rdi (by decide)),
+      match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf1.rsp_eval, known_ptr rfl (hr1 .rdi (by native_decide)),
         trivial⟩ trivial trivial trivial
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf1 nofun
       (next_pc' b0_next hcnd) hm1' fun st2 hm2 hpc2 => ?_
@@ -522,14 +522,14 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
       Frame.of_prologue hf1 hwf1 hm2 hpro slots_le slots_cs
     have hs2 : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem
         (NativeRustcVm.InRange (stackBelow m0 40) 40) :=
-      sameOutside_low hwf1 hm2 (r := 0) rfl (by decide) hws2
+      sameOutside_low hwf1 hm2 (r := 0) rfl (by native_decide) hws2
     have hc2 : Cm m0 st2.data := ⟨hf2, fun p hp' ↦ by
       rw [hs2 p fun h ↦ hp' (Or.inr h), hd1]⟩
     simp only [PcOk] at hpc2
     refine scan2 hp cx 0 (next_pc' b1_next hpc2) ⟨hc2, ?_, ?_, ?_, hm2.regs .rax _ hrax2, hm2.regs .r8 _ hr82, ?_, ?_, by omega, fun i hi ↦ absurd hi (by omega)⟩
     · rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hrdi2]; exact eval_ptr rfl
-    · exact (show reg st2.data .rsi = _ from hm2.regs .rsi _ hrsi2).trans (hr1 .rsi (by decide))
-    · exact (show reg st2.data .rdx = _ from hm2.regs .rdx _ hrdx2).trans (hr1 .rdx (by decide))
+    · exact (show reg st2.data .rsi = _ from hm2.regs .rsi _ hrsi2).trans (hr1 .rsi (by native_decide))
+    · exact (show reg st2.data .rdx = _ from hm2.regs .rdx _ hrdx2).trans (hr1 .rdx (by native_decide))
     · rw [show reg st2.data .r9 = _ from hm2.regs .r9 _ hr92]
       exact load_ofMachine (o := 16) rfl (by rw [hd1]; exact hw.w16)
     · rw [show reg st2.data .rcx = _ from hm2.regs .rcx _ hrcx2]

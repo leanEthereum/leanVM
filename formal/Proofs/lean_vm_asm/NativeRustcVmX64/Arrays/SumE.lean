@@ -83,7 +83,7 @@ private theorem finish {m : MachineData} {s : MachineState} {b : List Directive}
   · change s'.data.regs.get64 .rsp = _
     rw [hm'.regs .rsp _ hsp]
     exact frame_rsp 0 8
-  · have hh := ewAt_of_writes hm' (r := 1) (o := 0) rfl (by decide) hw0 hw1 hw2
+  · have hh := ewAt_of_writes hm' (r := 1) (o := 0) rfl (by native_decide) hw0 hw1 hw2
     rw [sumE_eq_acc, ← ha]
     simpa only [add_ofNat_zero, eval_reg, e, Env.ofMachine_regs] using hh
   · intro p h
@@ -123,14 +123,14 @@ private theorem finishPair (hp : Placed code k) {m : MachineData} {s : MachineSt
     (hpre : SumEPre m) (hb : Base m s.data) (ha : sumRegs s.data = acc m (len m))
     (hpc : s.pc = Host.addrOf (k + b4Offset)) : Eventually (step1 Host.exe) (Post m) s :=
   finish hpre hb ha (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hpc
-    (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by native_decide) rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
 
 private theorem tail (hp : Placed code k) {m : MachineData} {s : MachineState} {i : Nat}
     (hpre : SumEPre m) (hb : Base m s.data) (ha : sumRegs s.data = acc m i)
     (hi : i + 1 = len m) (h9 : reg s.data .r9 = BitVec.ofNat 64 i)
     (hpc : s.pc = Host.addrOf (k + b8Offset)) : Eventually (step1 Host.exe) (Post m) s := by
   let e := Env.ofMachine s.data [(atIndex m i, 24)]
-  have hwf := atRead hpre hb (n := 24) (i := i) (by decide) (by omega)
+  have hwf := atRead hpre hb (n := 24) (i := i) (by native_decide) (by omega)
   have hm : Match e tailS s.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     simp only [eval_add, eval_mul, eval_lit, eval_reg, Env.ofMachine_regs]
@@ -154,8 +154,8 @@ private theorem tail (hp : Placed code k) {m : MachineData} {s : MachineState} {
     rw [ewArg_xor]
     change sumRegs s.data + _ = _
     rw [ha, hv, ← acc_succ m (show i < len m by omega), hi]
-  exact finish hpre hb' ha' hr run_return hpc' (by decide +kernel) rfl
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  exact finish hpre hb' ha' hr run_return hpc' (by native_decide) rfl
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
 
 private structure Inv (m : MachineData) (i : Nat) (s : MachineData) : Prop where
   base : Base m s
@@ -172,7 +172,7 @@ private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {
   have hlen : len m ≤ 16 := hpre.2.1
   have hlt := hI.lt
   let e := Env.ofMachine s.data [(atIndex m (2 * i), 48)]
-  have hwf := atRead hpre hI.base (n := 48) (i := 2 * i) (by decide) (by omega)
+  have hwf := atRead hpre hI.base (n := 48) (i := 2 * i) (by native_decide) (by omega)
   have hm : Match e pairS s.data := match_ofMachine ⟨rfl, trivial⟩ ⟨hI.r11, trivial⟩ trivial trivial trivial
   refine exec_at (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hwf (by intro l h; cases h) hpc hm
     fun s1 hm1 hpc1 ↦ ?_
@@ -198,7 +198,7 @@ private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {
     rw [hm1.regs .r9 _ rfl, eval_add, eval_reg, eval_lit]
     change 2#64 + reg s.data .r9 = _
     rw [hI.r9, hnext]
-  simp only [PcOk, Nat.add_assoc, show b6Offset + b6.length = b7Offset by decide] at hpc1
+  simp only [PcOk, Nat.add_assoc, show b6Offset + b6.length = b7Offset by native_decide] at hpc1
   rw [eval_not, eval_cmp_eq, eval_reg, eval_add, eval_lit, eval_reg] at hpc1
   change s1.pc = (if (!(reg s.data .r10 == 2#64 + reg s.data .r9)) = true then
     Labels.label label_5 else Host.addrOf (k + b7Offset)) at hpc1
@@ -219,7 +219,7 @@ private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {
     have ha2 : sumRegs s2.data = acc m (2 * (i + 1)) := by
       change ewArg (s2.data.regs.get64 .r8) (s2.data.regs.get64 .rcx) (s2.data.regs.get64 .rax) = _
       rw [hm2.regs .r8 _ rfl, hm2.regs .rcx _ rfl, hm2.regs .rax _ rfl]; exact ha
-    simp only [PcOk, Nat.add_assoc, show b7Offset + b7.length = b8Offset by decide] at hpc2
+    simp only [PcOk, Nat.add_assoc, show b7Offset + b7.length = b8Offset by native_decide] at hpc2
     change s2.pc = (if CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg s1.data .rdx) 1#64) 0#64 = true then
       Labels.label label_8 else Host.addrOf (k + b8Offset)) at hpc2
     rw [hrDx, show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg m .rdx) 1#64) 0#64 =
@@ -238,7 +238,7 @@ private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {
         (hOdd (fun h ↦ hpar (of_decide_eq_true h)))).mono fun _ h ↦ Or.inl h
 
 omit [Host] in
-private theorem and30 : ∀ n, n ≤ 16 → n &&& 30 = 2 * (n / 2) := by decide
+private theorem and30 : ∀ n, n ≤ 16 → n &&& 30 = 2 * (n / 2) := by native_decide
 
 /-- `sum_e` sums a slice by pairs, then adds a trailing element for odd length. -/
 public theorem sumE_spec (hp : Placed code k) : Spec (Labels.label NativeRustcVmX64.Vm.SumE.entryLabel) SumEPre SumEPost := by
@@ -250,26 +250,26 @@ public theorem sumE_spec (hp : Placed code k) : Spec (Labels.label NativeRustcVm
     (match_nil _) fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hb1, e1⟩ := hb.step (match_nil _) hm1 (Env.wf_nil _) rfl (after_eq run_b0 ▸ b0_keeps) keepsInputs
   simp only [PcOk] at hpc1
-  rw [eval_test, eval_reg, beq_ofNat _ (by decide)] at hpc1
+  rw [eval_test, eval_reg, beq_ofNat _ (by native_decide)] at hpc1
   obtain ⟨hT, hNo⟩ := pc_cond hpc1
   by_cases h0 : len m = 0
   · refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 (Env.wf_nil _) (by intro l h; cases h)
       ((hT (decide_eq_true h0)).trans (hp.label label_1_at)) (match_nil _) fun s2 hm2 hpc2 ↦ ?_
     obtain ⟨hb2, _⟩ := hb1.step (match_nil _) hm2 (Env.wf_nil _) rfl (after_eq run_b3 ▸ b3_keeps) keepsInputs
     refine finishPair hp hpre hb2 ?_ (by
-      simpa only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by decide] using hpc2)
+      simpa only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by native_decide] using hpc2)
     change ewArg (s2.data.regs.get64 .r8) (s2.data.regs.get64 .rcx) (s2.data.regs.get64 .rax) = _
     rw [hm2.regs .r8 _ rfl, hm2.regs .rcx _ rfl, hm2.regs .rax _ rfl, h0]; rfl
   · refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 (Env.wf_nil _) (by intro l h; cases h)
       (hNo (fun h ↦ h0 (of_decide_eq_true h))) (match_nil _) fun s2 hm2 hpc2 ↦ ?_
     obtain ⟨hb2, e2⟩ := hb1.step (match_nil _) hm2 (Env.wf_nil _) rfl (after_eq run_b1 ▸ b1_keeps) keepsInputs
     have hr : reg s2.data .rdx = reg m .rdx := (e2 .rdx (by simp)).trans (e1 .rdx (by simp))
-    simp only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by decide] at hpc2
+    simp only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by native_decide] at hpc2
     rw [eval_not, eval_cmp_eq, eval_reg, eval_lit]
       at hpc2
     change s2.pc = (if (!(reg s1.data .rdx == BitVec.ofNat 64 1)) = true then
       Labels.label label_4 else Host.addrOf (k + b2Offset)) at hpc2
-    rw [e1 .rdx (by simp), beq_ofNat _ (by decide)] at hpc2
+    rw [e1 .rdx (by simp), beq_ofNat _ (by native_decide)] at hpc2
     obtain ⟨hT2, hNo2⟩ := pc_cond hpc2
     by_cases h1 : len m = 1
     · refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 (Env.wf_nil _) (by intro l h; cases h)
@@ -303,7 +303,7 @@ public theorem sumE_spec (hp : Placed code k) : Spec (Labels.label NativeRustcVm
           rw [hm3.regs .r8 _ rfl, hm3.regs .rcx _ rfl, hm3.regs .rax _ rfl]; rfl
       refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + b6Offset) ∧ ∃ i, len m / 2 - i = n ∧ Inv m i st.data)
         (fun n st ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨by
-          simpa only [PcOk, Nat.add_assoc, show b5Offset + b5.length = b6Offset by decide] using hpc3, 0, rfl, hI⟩
+          simpa only [PcOk, Nat.add_assoc, show b5Offset + b5.length = b6Offset by native_decide] using hpc3, 0, rfl, hI⟩
       refine (pair hp hpre hpc hI).mono fun s' h ↦ ?_
       rcases h with h | ⟨hpc', hI'⟩
       · exact Or.inl h

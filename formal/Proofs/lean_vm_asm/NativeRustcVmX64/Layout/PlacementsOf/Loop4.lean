@@ -82,7 +82,7 @@ theorem mask_eval (y : BitVec 64) {s : Nat} (hy : y.toNat = s) (hs : s < 64) :
       2 ^ s - 1 := by
   simp only [UnOp.apply, BinOp.apply, low_W64, ext_W64, shiftCount_eq hy hs]
   have e : ∀ s < 64, (~~~(BitVec.ofNat 64 18446744073709551615 <<< s)).toNat = 2 ^ s - 1 := by
-    decide +kernel
+    native_decide
   exact e s hs
 
 /-- `x - 6`, as `lea -6(%rax)`. -/
@@ -124,9 +124,9 @@ theorem stepS (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState
       PcOk (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by decide)
+  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by native_decide)
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
-    cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le) (hm'.dmem_eq hwf hmem)
+    cont st' hm' hpc' (hb.of_block0 hF.stack (by native_decide) hm' hok slots_le) (hm'.dmem_eq hwf hmem)
 
 /-- **`b29`**: the stack's log-size, `8 n`, the sum's start. -/
 theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
@@ -157,7 +157,7 @@ theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
     · rw [decide_eq_true (show L < ((Sym.lit 17).eval (frameEnv m0 st.data 4352 []
         (fun _ ↦ 0) 0)).toNat from h)]
       simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      rw [lit_toNat (by decide)]; omega
+      rw [lit_toNat (by native_decide)]; omega
     · rw [decide_eq_false (show ¬ L < ((Sym.lit 17).eval (frameEnv m0 st.data 4352 []
         (fun _ ↦ 0) 0)).toNat from h)]
       simp only [Bool.not_false, ↓reduceIte]
@@ -226,7 +226,7 @@ theorem turn4 (hp : Placed code k) (hF : Facts m0) {j : Nat} {st : MachineState}
   have hpow : ((Sym.bin .shl .W64 (.lit 1) (.reg .rcx)).eval
       (frameEnv m0 st2.data 4352 [] (fun _ ↦ 0) 0)).toNat = 2 ^ κ m0 c := by
     have := shl_eval (BitVec.ofNat 64 1) (reg st2.data .rcx) (a := 1) rfl hcx (by omega)
-      (by have := Nat.pow_le_pow_right (n := 2) (by decide) hκ; omega)
+      (by have := Nat.pow_le_pow_right (n := 2) (by native_decide) hκ; omega)
     rw [Nat.one_mul] at this
     exact this
   have hdx2 : ((Sym.reg .rdx).eval (frameEnv m0 st2.data 4352 [] (fun _ ↦ 0) 0)).toNat =

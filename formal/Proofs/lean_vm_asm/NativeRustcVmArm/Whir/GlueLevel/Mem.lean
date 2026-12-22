@@ -72,10 +72,10 @@ theorem gluedAt_of_agree {q : BitVec 64} {g : GluedClaimW}
   have hs : ∀ o k, o + k ≤ gluedBytes → Agree d d' (off q o) k (fun _ ↦ False) :=
     fun o k hle ↦ agree_sub h hle fun _ _ ↦ id
   obtain ⟨hl, hbound, hf, hp, hq⟩ := hg
-  exact ⟨ewAt_of_agree h (by decide) hl, hbound,
-    wordAt_of_agree (hs 24 8 (by decide)) le_rfl hf,
-    bufEWAt_of_agree (hs 32 728 (by decide)) (by decide) hp,
-    bufWordsAt_of_agree (hs 760 1816 (by decide)) (by decide) hq⟩
+  exact ⟨ewAt_of_agree h (by native_decide) hl, hbound,
+    wordAt_of_agree (hs 24 8 (by native_decide)) le_rfl hf,
+    bufEWAt_of_agree (hs 32 728 (by native_decide)) (by native_decide) hp,
+    bufWordsAt_of_agree (hs 760 1816 (by native_decide)) (by native_decide) hq⟩
 
 /-! ## Agreements -/
 

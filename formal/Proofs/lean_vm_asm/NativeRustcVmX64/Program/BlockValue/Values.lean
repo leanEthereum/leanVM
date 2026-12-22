@@ -67,7 +67,7 @@ private theorem prodPair (hp : Placed code k) (h : ProgramBlockValuePre m0)
       (vv m0 (s14 c a S (kmul c.v S.c0).toBitVec (kmul c.v S.c1).toBitVec 0))
       (I11 m0 c a S)) st := by
   obtain ⟨hdi14, hsi14, hdi15, hsi15, _, _, hdx15, hdx16, _, hax15, hax16, _⟩ := f_kmulArgs
-  have hst : 144 + kmulStack ≤ NB := by decide
+  have hst : 144 + kmulStack ≤ NB := by native_decide
   refine (cstep hp hkmul hst (lay0 h) b14_in_code (by simp [b14]) b14_next f_b14
     (vals' := vv m0 (s14 c a S (kmul c.v S.c0).toBitVec 0 0))
     (I' := I11 m0 c a S) (fun _ _ _ _ _ _ h ↦ h) (fun _ _ hq ↦ ⟨hq.2.1, hq.2.2⟩)
@@ -107,7 +107,7 @@ theorem prodStep (hp : Placed code k) (h : ProgramBlockValuePre m0)
         (vv m0 (s5 c.cnt (c.i + 1) a (c.B + EW.scale c.v S)))
         (I5 m0 c.cnt (c.i + 1) a (c.B + EW.scale c.v S)) st')) st := by
   obtain ⟨_, _, _, _, hdi16, hsi16, _, _, hdx17, _, _, hax17⟩ := f_kmulArgs
-  have hst : 144 + kmulStack ≤ NB := by decide
+  have hst : 144 + kmulStack ≤ NB := by native_decide
   refine (prodPair hp h hkmul hA).bind fun st2 h2 ↦ ?_
   refine (cstep hp hkmul hst (lay0 h) b16_in_code (by simp [b16]) b16_next f_b16
     (vals' := vv m0 (s14 c a S (kmul c.v S.c0).toBitVec (kmul c.v S.c1).toBitVec

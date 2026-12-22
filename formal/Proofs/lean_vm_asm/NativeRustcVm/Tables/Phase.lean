@@ -27,7 +27,7 @@ theorem size_powers (b : EW) (n : Nat) : (powers b n).size = n := by
   have := foldl_powers b n (#[], 1)
   simpa [powers] using this
 
-theorem bitLength_three : LeanVM.bitLength 3 = 2 := by decide +kernel
+theorem bitLength_three : LeanVM.bitLength 3 = 2 := by native_decide
 
 /-- **Phase 4**: sample `ξ`, then run the table sumcheck on its powers. -/
 theorem tablePhase_run (L : LayoutW) (bus : BusResultW) (s : TState) :

@@ -67,7 +67,7 @@ public theorem entry_facts :
     (after b0 entryS).reg .X9 = some (.load 0 16 8) ∧
     (after b0 entryS).reg .X12 = some (.lit 24) ∧ (after b0 entryS).reg .X13 = some (.lit 16896) ∧
     (after b0 entryS).reg .X14 = some (.lit 0) ∧ (after b0 entryS).reg .X15 = some (.lit 0) ∧
-    (after b0 entryS).reg .X16 = some (.lit 0) := by decide +kernel
+    (after b0 entryS).reg .X16 = some (.lit 0) := by native_decide
 
 public theorem loop_facts :
     (after b1 loopS).mem = [] ∧ keeps loopS (after b1 loopS) = true ∧
@@ -80,7 +80,7 @@ public theorem loop_facts :
     (after b1 loopS).reg .X12 = some (.lit 24) ∧ (after b1 loopS).reg .X13 = some (.lit 16896) ∧
     (after b1 loopS).reg .X14 = some (accum .X14 0) ∧
     (after b1 loopS).reg .X15 = some (accum .X15 8) ∧
-    (after b1 loopS).reg .X16 = some (accum .X16 16) := by decide +kernel
+    (after b1 loopS).reg .X16 = some (accum .X16 16) := by native_decide
 
 public theorem store_facts :
     keeps storeS (after b2 storeS) = true ∧
@@ -88,6 +88,6 @@ public theorem store_facts :
     (∀ w ∈ (after b2 storeS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 0 i (after b2 storeS).mem = some (.reg .X14, i)) ∧
     (∀ i < 8, findWrite 0 (8 + i) (after b2 storeS).mem = some (.reg .X15, i)) ∧
-    (∀ i < 8, findWrite 0 (16 + i) (after b2 storeS).mem = some (.reg .X16, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (16 + i) (after b2 storeS).mem = some (.reg .X16, i)) := by native_decide
 
 end NativeRustcVmArm.Field.ScaledMul

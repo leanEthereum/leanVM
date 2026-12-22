@@ -101,10 +101,10 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   have hal : ∀ i < 4, σv (.n ((val% «verify_tables» "group_key") + i)) = w ((val% «verify_tables» "group_key") + i) := by
     intro i hi
     interval_cases i
-    · exact vt_allocAt hl 8 (k := 24) (by decide +kernel)
-    · exact vt_allocAt hl 9 (k := 24) (by decide +kernel)
-    · exact vt_allocAt hl 10 (k := 24) (by decide +kernel)
-    · exact vt_allocAt hl 11 (k := 24) (by decide +kernel)
+    · exact vt_allocAt hl 8 (k := 24) (by native_decide)
+    · exact vt_allocAt hl 9 (k := 24) (by native_decide)
+    · exact vt_allocAt hl 10 (k := 24) (by native_decide)
+    · exact vt_allocAt hl 11 (k := 24) (by native_decide)
   -- `kappa_base`
   have hdimsL : ∀ i < 7, LoadHolds rd (σv (.n (val% «verify_tables» "dims_g"))) i (gen ^ ([lm] ++ vtTauList τ).getD i 0) := by
     intro i hi
@@ -114,17 +114,17 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "kb[1]") + i)) (.n (val% «verify_tables» "dims_g")) i)) := by
     intro i hi
     interval_cases i
-    · exact vt_readAt hl 1 (by decide +kernel) (by decide +kernel) (hdimsL 0 (by norm_num))
-    · exact vt_readAt hl 2 (by decide +kernel) (by decide +kernel) (hdimsL 1 (by norm_num))
-    · exact vt_readAt hl 3 (by decide +kernel) (by decide +kernel) (hdimsL 2 (by norm_num))
-    · exact vt_readAt hl 4 (by decide +kernel) (by decide +kernel) (hdimsL 3 (by norm_num))
-    · exact vt_readAt hl 5 (by decide +kernel) (by decide +kernel) (hdimsL 4 (by norm_num))
-    · exact vt_readAt hl 6 (by decide +kernel) (by decide +kernel) (hdimsL 5 (by norm_num))
-    · exact vt_readAt hl 7 (by decide +kernel) (by decide +kernel) (hdimsL 6 (by norm_num))
+    · exact vt_readAt hl 1 (by native_decide) (by native_decide) (hdimsL 0 (by norm_num))
+    · exact vt_readAt hl 2 (by native_decide) (by native_decide) (hdimsL 1 (by norm_num))
+    · exact vt_readAt hl 3 (by native_decide) (by native_decide) (hdimsL 2 (by norm_num))
+    · exact vt_readAt hl 4 (by native_decide) (by native_decide) (hdimsL 3 (by norm_num))
+    · exact vt_readAt hl 5 (by native_decide) (by native_decide) (hdimsL 4 (by norm_num))
+    · exact vt_readAt hl 6 (by native_decide) (by native_decide) (hdimsL 5 (by norm_num))
+    · exact vt_readAt hl 7 (by native_decide) (by native_decide) (hdimsL 6 (by norm_num))
   have hkb : ∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0 := by
     intro i hi
     rcases i with _ | i
-    · rw [vt_constAt hl 0 (e := word 1 0) (by decide +kernel), word_one]; simp
+    · rw [vt_constAt hl 0 (e := word 1 0) (by native_decide), word_one]; simp
     · have := (hkbR i (by omega)).1
       rw [show val% «verify_tables» "kb[0]" + (i + 1) = val% «verify_tables» "kb[1]" + i by
         show 16 + (i + 1) = 17 + i; omega, this]
@@ -133,7 +133,7 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     refine vt_blockR hl 0 13 [.atom (.load (.n (val% «verify_tables» "kb[1]")) (.n (val% «verify_tables» "dims_g")) 0), .atom (.load (.n (val% «verify_tables» "kb[2]")) (.n (val% «verify_tables» "dims_g")) 1),
       .atom (.load (.n (val% «verify_tables» "kb[3]")) (.n (val% «verify_tables» "dims_g")) 2), .atom (.load (.n (val% «verify_tables» "kb[4]")) (.n (val% «verify_tables» "dims_g")) 3),
       .atom (.load (.n (val% «verify_tables» "kb[5]")) (.n (val% «verify_tables» "dims_g")) 4), .atom (.load (.n (val% «verify_tables» "kb[6]")) (.n (val% «verify_tables» "dims_g")) 5),
-      .atom (.load (.n (val% «verify_tables» "kb[7]")) (.n (val% «verify_tables» "dims_g")) 6)] (by decide +kernel) ?_
+      .atom (.load (.n (val% «verify_tables» "kb[7]")) (.n (val% «verify_tables» "dims_g")) 6)] (by native_decide) ?_
     intro s hs _
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -141,11 +141,11 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       (hkbR 3 (by norm_num)).2, (hkbR 4 (by norm_num)).2, (hkbR 5 (by norm_num)).2,
       (hkbR 6 (by norm_num)).2]
   -- the groups
-  have hsrc : ∀ k < 15, blockKappaSrc.getD (vtB0 k) 0 < 8 := by decide +kernel
+  have hsrc : ∀ k < 15, blockKappaSrc.getD (vtB0 k) 0 < 8 := by native_decide
   have hkx : ∀ k < 15, σv (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
-  have hb167 : ∀ k < 15, vtB0 k < 167 := by decide +kernel
+  have hb167 : ∀ k < 15, vtB0 k < 167 := by native_decide
   have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ (hb167 k hk)
   have hrkK : ∀ κ < 34, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares")) * gen ^ κ) 178 (gen ^ (κ * rankStride)) := by
     intro κ hκ
@@ -166,7 +166,7 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   rw [← e37] at hszW
   rw [← e38] at hbaseW
   rw [← e39] at hordW
-  have hgi24 : ∀ k < 15, vtGi k < 24 := by decide +kernel
+  have hgi24 : ∀ k < 15, vtGi k < 24 := by native_decide
   have hkeyG : ∀ k < 15, LoadHolds rd (σv (.n (val% «verify_tables» "group_key"))) (vtGi k)
       (gen ^ (vtKap lm τ (vtB0 k) * rankStride) * (gen ^ vtB0 k)⁻¹) := by
     intro k hk
@@ -183,13 +183,13 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       VSH (coreProgram.Rel rd) rd σv s := fun k hk ↦
     vtc_grps hl hk (hkx k hk) (hrkK _ (hκ34 k hk)) (hsqK _ (hκ34 k hk)) (hkeyG k hk) (hszG k hk)
   have hgP : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s12.u0.s1.u0.s2#0")).take (span% «verify_tables» "s12.u0.s1.u0.s2#0" "gi@1"), VSH (coreProgram.Rel rd) rd σv s := by
-    have := forall_slices vtGrpA vtGrpL 9 (by decide) (fun k hk ↦ hgrp k (by omega))
-    rwa [show vtGrpA 0 = pos% «verify_tables» "s12.u0.s1.u0.s2#0" from rfl, show ∑ k ∈ range 9, vtGrpL k = 91 by decide] at this
+    have := forall_slices vtGrpA vtGrpL 9 (by native_decide) (fun k hk ↦ hgrp k (by omega))
+    rwa [show vtGrpA 0 = pos% «verify_tables» "s12.u0.s1.u0.s2#0" from rfl, show ∑ k ∈ range 9, vtGrpL k = 91 by native_decide] at this
   have hgC : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s12.u1.s1.u18.s2#0")).take (span% «verify_tables» "s12.u1.s1.u18.s2#0" "gi@10"), VSH (coreProgram.Rel rd) rd σv s := by
-    have := forall_slices (fun k ↦ vtGrpA (9 + k)) (fun k ↦ vtGrpL (9 + k)) 6 (by decide)
+    have := forall_slices (fun k ↦ vtGrpA (9 + k)) (fun k ↦ vtGrpL (9 + k)) 6 (by native_decide)
       (fun k hk ↦ hgrp (9 + k) (by omega))
     rwa [show vtGrpA (9 + 0) = pos% «verify_tables» "s12.u1.s1.u18.s2#0" from rfl,
-      show ∑ k ∈ range 6, vtGrpL (9 + k) = 65 by decide] at this
+      show ∑ k ∈ range 6, vtGrpL (9 + k) = 65 by native_decide] at this
   -- the exponent tables' sides
   have hsideT : ∀ e < 24, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0) := by
     intro e he
@@ -269,13 +269,13 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     obtain ⟨hle, htie⟩ := vtPi_adj (lm := lm) (τ := τ) (s := s0) hr
     have hmono : ∀ s1 ∈ [0, 2], ∀ i < vtGm s1, ∀ j < vtGm s1, i < j →
         blockGroupStart.getD (vtG0 s1 + i) 0 < blockGroupStart.getD (vtG0 s1 + j) 0 := by
-      decide +kernel
+      native_decide
     have hbg : ∀ s1 ∈ [0, 2], ∀ i < vtGm s1, blockGroupStart.getD (vtG0 s1 + i) 0 < 167 := by
-      decide +kernel
+      native_decide
     have hkg : ∀ i < 24, vtKg lm τ i < 34 := by
       intro i hi
       exact vt_kap_lt lm τ hlm hτ (by
-        have : ∀ i < 24, blockGroupStart.getD i 0 < 167 := by decide +kernel
+        have : ∀ i < 24, blockGroupStart.getD i 0 < 167 := by native_decide
         exact this i hi)
     have hlt1 : vtG0 s0 + vtPi lm τ s0 r < 24 := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hs0
@@ -325,14 +325,14 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   have m0 : (0 : ℕ) ∈ [0, 2] := by simp
   have m2 : (2 : ℕ) ∈ [0, 2] := by simp
   obtain ⟨rP, fP⟩ := side_ok (m := 9) hl hlow (by norm_num) (by norm_num) vtPush0_check
-    vtPush_check (by decide +kernel) (by decide +kernel)
+    vtPush_check (by native_decide) (by native_decide)
     (fun r ↦ vtG0 0 + vtPi lm τ 0 r)
     (fun r ↦ gen ^ (vtKg lm τ (vtG0 0 + vtPi lm τ 0 r) * rankStride) *
       (gen ^ blockGroupStart.getD (vtG0 0 + vtPi lm τ 0 r) 0)⁻¹)
     (fun r ↦ vtGsz lm τ (vtG0 0 + vtPi lm τ 0 r)) hordP (hgiR 0 m0) (hside 0 m0) (hkeyR 0 m0)
     (hszR 0 m0) (hbaseR 0 m0) (hstepR 0 m0) (fun _ _ ↦ hk0 _)
   obtain ⟨rC, fC⟩ := side_ok (m := 6) hl hlow (by norm_num) (by norm_num) vtCount0_check
-    vtCount_check (by decide +kernel) (by decide +kernel)
+    vtCount_check (by native_decide) (by native_decide)
     (fun r ↦ vtG0 2 + vtPi lm τ 2 r)
     (fun r ↦ gen ^ (vtKg lm τ (vtG0 2 + vtPi lm τ 2 r) * rankStride) *
       (gen ^ blockGroupStart.getD (vtG0 2 + vtPi lm τ 2 r) 0)⁻¹)
@@ -343,7 +343,7 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       (.n ((vtBoffData.getD k default).2.2.2 - 2)) (vtBoffData.getD k default).2.2.1 ∉ vtSL ∧
       Atom.load (.n (vtBoffData.getD k default).2.2.2) (.n (val% «verify_tables» "group_base")) (vtGi k) ∉ vtSL ∧
       (vtBoffData.getD k default).2.1 + 2 < (vtBoffData.getD k default).2.2.2 ∧
-      14 < (vtBoffData.getD k default).2.2.2 := by decide +kernel
+      14 < (vtBoffData.getD k default).2.2.2 := by native_decide
   have hbo : ∀ k < 15, (∀ st ∈ vtBoffT (vtBoffData.getD k default).2.1
         (vtBoffData.getD k default).2.2.1 (vtGi k) (vtBoffData.getD k default).2.2.2 (vtLen k),
         VSH (coreProgram.Rel rd) rd σv st) ∧
@@ -371,21 +371,21 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     have hlen : (vtBoffT (vtBoffData.getD k default).2.1 (vtBoffData.getD k default).2.2.1
         (vtGi k) (vtBoffData.getD k default).2.2.2 (vtLen k)).length = vtLen k + 2 := by
       have : 1 ≤ vtLen k := by
-        have : ∀ k < 15, 1 ≤ vtLen k := by decide +kernel
+        have : ∀ k < 15, 1 ≤ vtLen k := by native_decide
         exact this k hk
       simp [vtBoffT]; omega
     rw [hlen] at e
     exact (hbo k hk).1 s (by rw [e]; exact hs)
   have hbP : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "step@1~0")).take (span% «verify_tables» "step@1~0" "s12.u1.s1.u18.s2#0"), VSH (coreProgram.Rel rd) rd σv s := by
     have := forall_slices (fun k ↦ (vtBoffData.getD k default).1) (fun k ↦ vtLen k + 2) 9
-      (by decide +kernel) (fun k hk ↦ hboS k (by omega))
+      (by native_decide) (fun k hk ↦ hboS k (by omega))
     rwa [show (vtBoffData.getD 0 default).1 = pos% «verify_tables» "step@1~0" from rfl,
-      show ∑ k ∈ range 9, (vtLen k + 2) = 77 by decide +kernel] at this
+      show ∑ k ∈ range 9, (vtLen k + 2) = 77 by native_decide] at this
   have hbC : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "step@10~0")).take (span% «verify_tables» "step@10~0" "s16.u0.s0#0"), VSH (coreProgram.Rel rd) rd σv s := by
     have := forall_slices (fun k ↦ (vtBoffData.getD (9 + k) default).1) (fun k ↦ vtLen (9 + k) + 2) 6
-      (by decide +kernel) (fun k hk ↦ hboS (9 + k) (by omega))
+      (by native_decide) (fun k hk ↦ hboS (9 + k) (by omega))
     rwa [show (vtBoffData.getD (9 + 0) default).1 = pos% «verify_tables» "step@10~0" from rfl,
-      show ∑ k ∈ range 6, (vtLen (9 + k) + 2) = 61 by decide +kernel] at this
+      show ∑ k ∈ range 6, (vtLen (9 + k) + 2) = 61 by native_decide] at this
   -- the offsets
   have hG : ∀ k < 15, (∃ key, LoadHolds rd (σv (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
       key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * rankStride)) ∧
@@ -398,11 +398,11 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
         σv (.n ((vtBoffData.getD k default).2.2.2 + i)) *
           σv (.n ((vtBoffData.getD k default).2.2.2 - 1)) := fun k hk ↦ (hbo k hk).2
   have hP := vt_side_offsets hκ34 hG hB hsideT 0 0 0 9 59 (val% «verify_tables» "gi@1") 0 (by norm_num) (by norm_num)
-    (fun r hr ↦ (fP r hr).1) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+    (fun r hr ↦ (fP r hr).1) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide)
   have hC := vt_side_offsets hκ34 hG hB hsideT 118 18 9 6 49 (val% «verify_tables» "gi@10") 2 (by norm_num) (by norm_num)
-    (fun r hr ↦ (fC r hr).1) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+    (fun r hr ↦ (fC r hr).1) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide)
   simp only [Nat.zero_add] at hP
   refine ⟨?_, hkb, hal, hP, hC⟩
   have j1 := forall_slice_join (a := 0) (l1 := 13) (l2 := 91) hpro hgP

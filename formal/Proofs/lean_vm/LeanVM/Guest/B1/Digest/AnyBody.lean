@@ -43,7 +43,7 @@ theorem an_body : (fn% «child_claim_list_any»).body =
     anPre ++ [.ret [.n (val% «child_claim_list_any» "s11#0"), .n (val% «child_claim_list_any» "s11#0[1]")]] := by
   kernel_rfl
 
-theorem an_not_loop : coreProgram.loop fn_idx% «child_claim_list_any» = false := by decide +kernel
+theorem an_not_loop : coreProgram.loop fn_idx% «child_claim_list_any» = false := by native_decide
 
 /-- A dispatch on `rest` whose callees are seventeen. -/
 def dispOn (x : V) : Stmt → Bool
@@ -63,7 +63,7 @@ theorem dispOk_on {σ : Val} {x : V} {r : ℕ} (hx : σ x = gen ^ r) (hr : r < 1
 
 private theorem an_shape : brFlatL anPre = true ∧ anPre.all notIte = true ∧
     anPre.all (dispOn (.n (val% «child_claim_list_any» "rest"))) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The walk under `σ`**, `rest` a power of `g` below `17`. -/
 theorem an_walk (σ : Val) {r : ℕ} (hr : σ (.n (val% «child_claim_list_any» "rest")) = gen ^ r)
@@ -80,16 +80,16 @@ theorem anPre_parts : anPre.all Core.Stmt.flat = true ∧ anPre.filterMap Main.S
     anPre.filterMap Main.Stmt.allocSz =
       [(.n (val% «child_claim_list_any» "chain"), .inr (.n (val% «child_claim_list_any» "chain~7")))] ∧
     anPre.all B1.noLoadIte = true ∧ anPre.all flatND = true := by
-  decide +kernel
+  native_decide
 
 /-- **The run's loads**: the zero record's. -/
 theorem anPre_loads : anPre.filterMap B1.Stmt.loadS =
     (List.range keccakState).map fun i => ((.n (val% «child_claim_list_any» "chain") : V), i) := by
-  decide +kernel
+  native_decide
 
 /-- **The run's skeleton**: the frames of the loops and the last claims. -/
 theorem anPre_pops : anPre.filterMap popSD = [none, none, none] := by
-  decide +kernel
+  native_decide
 
 /-- A run's statements before its dispatch, the dispatch, those after. -/
 noncomputable def dPre (l : List Stmt) : List Stmt := l.takeWhile notDisp
@@ -101,7 +101,7 @@ noncomputable def dPost (l : List Stmt) : List Stmt := (l.dropWhile notDisp).dro
 theorem anPre_split : anPre = dPre anPre ++ dStmt anPre :: dPost anPre := by kernel_rfl
 
 theorem anPre_noDisp : (dPre anPre).all notDisp = true ∧ (dPost anPre).all notDisp = true := by
-  decide +kernel
+  native_decide
 
 /-- The last claims' callees: `child_claim_list_last__L{k}` at `k` in `cclNames`. -/
 theorem anPre_disp :
@@ -124,7 +124,7 @@ theorem anPre_calls : (dPre anPre).filterMap Main.Stmt.callS =
           .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g"),
           .n (val% «child_claim_list_any» "mid")], [])] ∧
     (dPost anPre).filterMap Main.Stmt.callS = [] := by
-  decide +kernel
+  native_decide
 
 /-! ## The valuation of the names -/
 

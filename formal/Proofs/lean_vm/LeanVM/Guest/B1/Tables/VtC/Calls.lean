@@ -60,9 +60,9 @@ def vtCallKindB : Stmt → Bool
       a == [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
   | _ => true
 
-theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel
+theorem vt_callKinds : vtPre.all vtCallKindB = true := by native_decide
 
-theorem vt_ncalls : (vtPre.filter callB).length = 125 := by decide +kernel
+theorem vt_ncalls : (vtPre.filter callB).length = 125 := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables

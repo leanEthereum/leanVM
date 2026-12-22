@@ -35,7 +35,7 @@ read (any memory image of at least `2^k` words). -/
 def LowDef (k : ℕ) (rd : Reader) : Prop := ∀ i < 2 ^ k, (rd (addressOfIndex i)).isSome
 
 theorem LowDef.mono {k k' : ℕ} {rd : Reader} (h : LowDef k rd) (hk : k' ≤ k) : LowDef k' rd :=
-  fun i hi => h i (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by decide) hk))
+  fun i hi => h i (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by native_decide) hk))
 
 open LeanVM.Protocol.Verifier (gen) in
 /-- A pointer `g^b` moved by `g^k`. -/

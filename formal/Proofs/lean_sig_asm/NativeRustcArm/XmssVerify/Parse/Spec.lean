@@ -29,9 +29,9 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
       (fun st ↦ st.pc = r.pc b4Offset ∧ r.AtDigest st.data) st := by
   obtain ⟨hpc, ⟨hF, hpk, hbe, hch, h9, -, -, h19, h20, h21, h22, h23, h26, h15⟩, h8⟩ := h
   have hch : BytesAt st.data.dmem (r.off 4456) (slice r.sigB 24 1600) := hch
-  have hlC := Run.length_sl r (a := 24) (n := 1600) (by decide)
-  have hlP := Run.length_sl r (a := 1624) (n := 640) (by decide)
-  have hlR := Run.length_sl r (a := 4) (n := 20) (by decide)
+  have hlC := Run.length_sl r (a := 24) (n := 1600) (by native_decide)
+  have hlP := Run.length_sl r (a := 1624) (n := 640) (by native_decide)
+  have hlR := Run.length_sl r (a := 4) (n := 20) (by native_decide)
   have hlL := length_u32Bytes r.e
   have hlL' := length_u32Bytes (u32Of (r.sigB.take 4).reverse)
   have hlK := length_keyMem r
@@ -43,7 +43,7 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
   have hd0 : [(r.base, 6608), (r.sigPtr, 2264)][0]? = some (r.base, 6608) := rfl
   have hd1 : [(r.base, 6608), (r.sigPtr, 2264)][1]? = some (r.sigPtr, 2264) := rfl
   have hm : Match (Env.ofMachine st.data [(r.base, 6608), (r.sigPtr, 2264)]) b2S st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       (hF.1.trans ((eval_ptrN hd0 0).trans (add_ofNat_zero _)).symm)
       ⟨h8.trans (eval_ptrN hd1 1604).symm, h9.trans (eval_ptrN hd1 1624).symm,
         h21.trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _)).symm,
@@ -51,17 +51,17 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
         hF.2.1.trans (eval_ptrN hd0 6512).symm, trivial⟩
       trivial trivial trivial
   refine pc_at hpc (blk r hp b2_in_code (List.cons_ne_nil _ _) run_b2 hwf hm fun st1 hm1 hpc1 ↦ ?_)
-  have hout1 := sameOutside_hull hm1 hwf hd0 (lo := 8) (hi := 3496) (by decide) (by decide)
+  have hout1 := sameOutside_hull hm1 hwf hd0 (lo := 8) (hi := 3496) (by native_decide) (by native_decide)
   have hF1 : r.Frame st1.data :=
     hF.of_block ((hm1.sp.trans (eval_ptrN hd0 0)).trans (add_ofNat_zero _))
       ((hm1.regs .X29 _ rfl).trans (eval_ptrN hd0 6512)) hout1
-      (fun _ hp ↦ r.inRange_off hpre (a := 8) (n := 3488) (by decide) hp) (hm1.kept hwf)
+      (fun _ hp ↦ r.inRange_off hpre (a := 8) (n := 3488) (by native_decide) hp) (hm1.kept hwf)
   have hpath1 : BytesAt st1.data.dmem (r.off 2856) (slice r.sigB 1624 640) :=
-    copy hm1 hd0 (o := 2856) (r' := 1) (o' := 1624) (n := 640) (by decide) (by decide +kernel) hlP
+    copy hm1 hd0 (o := 2856) (r' := 1) (o' := 1624) (n := 640) (by native_decide) (by native_decide) hlP
       (bytesAt_slice hsig 1624 640 (by rw [r.hsig]))
   have hrand1 : BytesAt st1.data.dmem (r.off 2756) (slice r.sigB 4 20) :=
-    copy hm1 hd0 (o := 2756) (r' := 1) (o' := 4) (n := 20) (by decide) (by decide) hlR
-      (bytesAt_slice hsig 4 20 (by rw [r.hsig]; decide))
+    copy hm1 hd0 (o := 2756) (r' := 1) (o' := 4) (n := 20) (by native_decide) (by native_decide) hlR
+      (bytesAt_slice hsig 4 20 (by rw [r.hsig]; native_decide))
   have hX25 : (Env.ofMachine st.data [(r.base, 6608), (r.sigPtr, 2264)]).load 0 468 4 =
       BitVec.ofNat 64 (u32Of (be32 r.e)).toNat := by
     rw [Env.load_of_bytesAt (length_be32 _) hbe, ofBytes_take4 (length_be32 _)]
@@ -71,43 +71,43 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
     rw [← hX25]
     rfl
   have hleaf1 : BytesAt st1.data.dmem (r.off 2752) (u32Bytes r.e) := by
-    have := bytesAt_write_val hm1 hd0 (o := 2752) (n := 4) (by decide)
-      (v := .un .rev .W32 (.load 0 468 4)) (by decide)
+    have := bytesAt_write_val hm1 hd0 (o := 2752) (n := 4) (by native_decide)
+      (v := .un .rev .W32 (.load 0 468 4)) (by native_decide)
     rwa [hrev, rev_bytes, be32_rev_load] at this
   have hW1 : r.Word32At st1.data 8 r.e := by
-    have := bytesAt_write_val hm1 hd0 (o := 8) (n := 8) (by decide)
-      (v := .un .rev .W32 (.load 0 468 4)) (by decide)
+    have := bytesAt_write_val hm1 hd0 (o := 8) (n := 8) (by native_decide)
+      (v := .un .rev .W32 (.load 0 468 4)) (by native_decide)
     rwa [hrev, rev_word_bytes, be32_rev_load, ← wordBytes_u32] at this
   have h25 : Run.RegIs st1.data .X25 (BitVec.ofNat 64 (u32Of (be32 r.e)).toNat) :=
     (hm1.regs .X25 _ rfl).trans hX25
   have hbe1 : BytesAt st1.data.dmem (r.off 468) (be32 r.e) :=
-    kept_unwritten hm1 hd0 (by rw [length_be32]; decide) (by rw [length_be32]; decide) hbe
+    kept_unwritten hm1 hd0 (by rw [length_be32]; native_decide) (by rw [length_be32]; native_decide) hbe
   have hword1 : r.WordAt st1.data 448 (r.addr 1152) := by
-    have := bytesAt_write_val hm1 hd0 (o := 448) (n := 8) (by decide) (v := .ptr 0 (1152 : Nat))
-      (by decide)
+    have := bytesAt_write_val hm1 hd0 (o := 448) (n := 8) (by native_decide) (v := .ptr 0 (1152 : Nat))
+      (by native_decide)
     rwa [eval_ptrN hd0 1152, ← Hasher.wordBytes_ofBitVec] at this
   have hpk1 : BytesAt st1.data.dmem (r.off 472) r.keyMem :=
-    kept_unwritten hm1 hd0 (by rw [length_keyMem]; decide) (by rw [length_keyMem]; decide) hpk
-  have hch1 := keep r hpre hch hout1 (by omega) (by omega) (by decide)
+    kept_unwritten hm1 hd0 (by rw [length_keyMem]; native_decide) (by rw [length_keyMem]; native_decide) hpk
+  have hch1 := keep r hpre hch hout1 (by omega) (by omega) (by native_decide)
   have h0 : Run.RegIs st1.data .X0 (r.off 1152) := (hm1.regs .X0 _ rfl).trans (eval_ptrN hd0 1152)
   have h1 : Run.RegIs st1.data .X1 (r.off 4456) := (hm1.regs .X1 _ rfl).trans (eval_ptrN hd0 4456)
-  have h2' : st1.data.regs.X2.toNat = 1600 := x2_eq hm1 rfl (by decide)
+  have h2' : st1.data.regs.X2.toNat = 1600 := x2_eq hm1 rfl (by native_decide)
   have h21' : Run.RegIs st1.data .X21 r.sigPtr :=
     (hm1.regs .X21 _ rfl).trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _))
   have h24 : Run.RegIs st1.data .X24 (r.off 4456) := (hm1.regs .X24 _ rfl).trans (eval_ptrN hd0 4456)
   have h26' : Run.RegIs st1.data .X26 (r.off 2856) := (hm1.regs .X26 _ rfl).trans (eval_ptrN hd0 2856)
   -- the chain values' `memcpy` to `1152`
-  refine call_then hpc1 hc.1 (r.memcpy_pre hpre hF1 h0 h1 h2' (by decide) (by decide) (by decide))
+  refine call_then hpc1 hc.1 (r.memcpy_pre hpre hF1 h0 h1 h2' (by native_decide) (by native_decide) (by native_decide))
     fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hcp, hout2, hS2⟩ := r.memcpy_out h0 h1 h2' hpost
   have hb := bytesOf_of_bytesAt hch1
   rw [hlC] at hb
   rw [hb] at hcp
-  have hF2 := r.frame_of_call hpre hF1 hS2 (a := 1152) (n := 1600) (N := 0) (by decide)
+  have hF2 := r.frame_of_call hpre hF1 hS2 (a := 1152) (n := 1600) (N := 0) (by native_decide)
     (Nat.zero_le _) hout2
   have k2 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6608 → (o + bs.length ≤ 1152 ∨ 2752 ≤ o) →
       BytesAt st1.data.dmem (r.off o) bs → BytesAt st2.data.dmem (r.off o) bs :=
-    fun ho hd h ↦ r.bytesAt_of_call hpre hF1 (a := 1152) (n := 1600) (N := 0) (by decide)
+    fun ho hd h ↦ r.bytesAt_of_call hpre hF1 (a := 1152) (n := 1600) (N := 0) (by native_decide)
       (Nat.zero_le _) hout2 ho hd h
   -- `b3` and the path's `memcpy` to `512`
   have hwf3 := r.frame_wf hpre hF2 (fun _ ↦ 0)
@@ -115,7 +115,7 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
     (labels := []) (bounds := []) (aliases := []) ⟨known_ptr hF2.2.1, trivial⟩ trivial trivial
     trivial
   have hpc2 : st2.pc = r.pc b3Offset :=
-    hpc2.trans (congrArg r.pc (by decide +kernel : b2Offset + b2.length = b3Offset))
+    hpc2.trans (congrArg r.pc (by native_decide : b2Offset + b2.length = b3Offset))
   refine pc_at hpc2 (blk r hp b3_in_code (List.cons_ne_nil _ _) run_b3 hwf3 hm3 fun st3 hm3' hpc3 ↦ ?_)
   have hd3 : st3.data.dmem = st2.data.dmem := hm3'.dmem_eq hwf3 rfl
   have hF3 := Run.Frame.of_match r hpre hF2 hm3' hwf3 rfl rfl rfl
@@ -123,20 +123,20 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
       BytesAt st3.data.dmem (r.off o) bs := fun h ↦ by rw [hd3]; exact h
   have h0' : Run.RegIs st3.data .X0 (r.off 512) := regIs_ptr hm3' (o := 512) rfl
   have h1' : Run.RegIs st3.data .X1 (r.off 2856) := regIs_ptr hm3' (o := 2856) rfl
-  have h2'' : st3.data.regs.X2.toNat = 640 := x2_eq hm3' rfl (by decide)
+  have h2'' : st3.data.regs.X2.toNat = 640 := x2_eq hm3' rfl (by native_decide)
   have hpath3 := k3 (k2 (by omega) (by omega) hpath1)
-  refine call_then hpc3 hc.1 (r.memcpy_pre hpre hF3 h0' h1' h2'' (by decide) (by decide) (by decide))
+  refine call_then hpc3 hc.1 (r.memcpy_pre hpre hF3 h0' h1' h2'' (by native_decide) (by native_decide) (by native_decide))
     fun st4 hpc4 hpost' ↦ ?_
   obtain ⟨hcp', hout4, hS4⟩ := r.memcpy_out h0' h1' h2'' hpost'
   have hb' := bytesOf_of_bytesAt hpath3
   rw [hlP] at hb'
   rw [hb'] at hcp'
-  have hF4 := r.frame_of_call hpre hF3 hS4 (a := 512) (n := 640) (N := 0) (by decide)
+  have hF4 := r.frame_of_call hpre hF3 hS4 (a := 512) (n := 640) (N := 0) (by native_decide)
     (Nat.zero_le _) hout4
   have k4 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6608 →
       (o + bs.length ≤ 512 ∨ 1152 ≤ o) → BytesAt st3.data.dmem (r.off o) bs →
       BytesAt st4.data.dmem (r.off o) bs :=
-    fun ho hd h ↦ r.bytesAt_of_call hpre hF3 (a := 512) (n := 640) (N := 0) (by decide)
+    fun ho hd h ↦ r.bytesAt_of_call hpre hF3 (a := 512) (n := 640) (N := 0) (by native_decide)
       (Nat.zero_le _) hout4 ho hd h
   have k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6608 → (o + bs.length ≤ 512 ∨ 2752 ≤ o) →
       BytesAt st1.data.dmem (r.off o) bs → BytesAt st4.data.dmem (r.off o) bs :=

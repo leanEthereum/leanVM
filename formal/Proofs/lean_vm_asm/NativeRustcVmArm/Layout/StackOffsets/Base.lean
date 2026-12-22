@@ -166,7 +166,7 @@ theorem fit_end {m : MachineData} (h : (P m (n m)).2 < 2 ^ 64) : OffsetsFit (siz
   have h1 := le_sum_of_mem (List.mem_map_of_mem (f := (2 ^ ·)) (Array.mem_toList_iff.mpr hs))
   rw [ht] at h1
   by_contra hc
-  have := Nat.pow_le_pow_right (show 0 < 2 by decide) (Nat.le_of_not_lt hc)
+  have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) (Nat.le_of_not_lt hc)
   omega
 
 /-! ## Memory -/
@@ -305,7 +305,7 @@ theorem mem_nil_of_keepsAll {S₀ S₁ : SState} {rs : List XReg} (h : keepsAll 
 theorem with_mem_nil {S₁ : SState} (h : S₁.mem = []) : { S₁ with mem := [] } = S₁ := by
   cases S₁; cases h; rfl
 
-theorem slots_bounds : ∀ q ∈ slots, 864 ≤ q.1 ∧ q.1 + 8 ≤ 928 := by decide
+theorem slots_bounds : ∀ q ∈ slots, 864 ≤ q.1 ∧ q.1 + 8 ≤ 928 := by native_decide
 
 theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 928) : NativeRustcVm.NoWrap (fb m0) 928 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
@@ -384,7 +384,7 @@ theorem fb_add {m0 : MachineData} (hS : StackOk m0 928) {c : Nat} (hc : c < 928)
   exact Arrays.toNat_add_ofNat' (by omega)
 
 theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 928) : NativeRustcVm.NoWrap (ob m0) 864 :=
-  (fb_noWrap hS).mono (by decide)
+  (fb_noWrap hS).mono (by native_decide)
 
 theorem ob_add {m0 : MachineData} (hS : StackOk m0 928) {c : Nat} (hc : c ≤ 864) :
     (ob m0 + BitVec.ofNat 64 c).toNat = (ob m0).toNat + c := by
@@ -467,7 +467,7 @@ theorem run_regs {m0 : MachineData} (hS : StackOk m0 928) {ds : List Directive} 
   exec_at hk hx (Env.wf_nil _) hpc (match_nil _) fun st' hm hpc' ↦ by
     have hmem := mem_nil_of_keepsAll hkeep
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq (Env.wf_nil _) hmem
-    refine cont st' hm hpc' (Frame.of_block hb hS (by decide) (match_nil _) hm (Env.wf_nil _)
+    refine cont st' hm hpc' (Frame.of_block hb hS (by native_decide) (match_nil _) hm (Env.wf_nil _)
       (by rw [with_mem_nil hmem]; exact hkeep) (fun p _ ↦ by rw [hd])
       (fun q _ i _ ↦ by rw [hd])) hd
 

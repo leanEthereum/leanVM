@@ -69,7 +69,7 @@ private theorem keepFrame (pre : FoldRoundsPre a s w m) {st st' : MachineData}
   refine hf.change hs ?_ ?_ (fun r hr _ ↦ hsv.1 r hr) hsv.2.1 hsv.2.2
   · rintro p (hp | hp | hp | hp)
     · have hfull : InRange (frameBase m) 96 p := NativeRustcVm.InRange.mono hp
-        (NativeRustcVm.NoWrap.mono hfn (by decide)) hfn le_rfl (Nat.add_le_add_left (by decide) _)
+        (NativeRustcVm.NoWrap.mono hfn (by native_decide)) hfn le_rfl (Nat.add_le_add_left (by native_decide) _)
       exact .inr (inRange_frame hfull small_frame hS.2.1)
     · exact .inl ⟨⟨wptr m, stateBytes⟩, by simp [outputs], hp⟩
     · exact .inl ⟨⟨tptr m, tstateBytes⟩, by simp [outputs], hp⟩
@@ -81,7 +81,7 @@ private theorem keepFrame (pre : FoldRoundsPre a s w m) {st st' : MachineData}
       rw [addr_add]
       exact NativeRustcVm.inRange_add (by omega) (by omega)
     rintro (hp | hp | hp | hp)
-    · exact not_inRange_slot hS small_frame (o := 0) (n := 56) (by decide) hb.2 hi
+    · exact not_inRange_slot hS small_frame (o := 0) (n := 56) (by native_decide) hb.2 hi
         (.inl hb.1) (by change InRange (frameBase m + 0#64) 56 _; rw [BitVec.add_zero]; exact hp)
     · exact NativeRustcVm.Apart.not_inRange (apart_frame ho.2.2.2.2.1 small_frame hS.2.1).symm hfn ho.2.1 hpt hp
     · exact NativeRustcVm.Apart.not_inRange (apart_frame hto small_frame hS.2.1).symm hfn hts hpt hp
@@ -100,7 +100,7 @@ private theorem afterReturn {st ret : MachineData} (pre : FoldRoundsPre a s w m)
     apart_frame ho.2.2.2.2.1 small_frame pre.1.1.2.1
   refine hs _ ?_
   rintro (hc | hc)
-  · exact not_inRange_off (o := 0) (n := 24) ho.2.1 hj (by decide)
+  · exact not_inRange_off (o := 0) (n := 24) ho.2.1 hj (by native_decide)
       (.inr (by omega)) (by simpa only [off_zero] using hc)
   · exact not_inRange_apart ho.2.1 hf hd hj hc
 
@@ -127,10 +127,10 @@ theorem foldRounds_spec (hp : Placed code k)
   have hx : st.data.regs.X19.toBitVec = wptr m := by rw [show st.data.regs.X19 = u.data.regs.X19 from hsv.1 .X19 rfl, h19]
   have hf' := keepFrame pre hf (NativeRustcVm.SameOutside.mono hs fun p hp' ↦ by
     rcases hp' with hp' | hp' | hp' | hp' | hp'
-    · exact .inl (NativeRustcVm.InRange.mono hp' (NativeRustcVm.NoWrap.mono hfn (by decide))
-        (NativeRustcVm.NoWrap.mono hfn (by decide)) le_rfl (by omega))
+    · exact .inl (NativeRustcVm.InRange.mono hp' (NativeRustcVm.NoWrap.mono hfn (by native_decide))
+        (NativeRustcVm.NoWrap.mono hfn (by native_decide)) le_rfl (by omega))
     · exact .inr (.inl (NativeRustcVm.InRange.of_sub hp' hw.2.1 hn))
-    · exact .inl (NativeRustcVm.InRange.of_sub hp' (NativeRustcVm.NoWrap.mono hfn (by decide)) (by decide))
+    · exact .inl (NativeRustcVm.InRange.of_sub hp' (NativeRustcVm.NoWrap.mono hfn (by native_decide)) (by native_decide))
     · exact .inr (.inr (.inl hp'))
     · exact .inr (.inr (.inr hp'))) hsv
   have e3 : k + b3Offset + b3.length = k + b4Offset := by rw [Nat.add_assoc, b3_next]
@@ -162,7 +162,7 @@ theorem foldRounds_spec (hp : Placed code k)
       refine hs _ ?_
       rintro (hp' | hp' | hp' | hp' | hp')
       · exact not_inRange_apart hpw hfn hnf hj (NativeRustcVm.InRange.mono hp'
-          (NativeRustcVm.NoWrap.mono hfn (by decide)) hfn le_rfl (by omega))
+          (NativeRustcVm.NoWrap.mono hfn (by native_decide)) hfn le_rfl (by omega))
       · exact not_inRange_off hpw hj hn (by rw [hys] at ho; omega) hp'
       · exact not_inRange_apart hpw hfn hnf hj (NativeRustcVm.InRange.of_sub hp' hfn (by decide : 32 + 24 ≤ 96))
       · exact not_inRange_apart hpw pre.2.1.footprint.1.2 hw.2.2.1 hj hp'
@@ -175,7 +175,7 @@ theorem foldRounds_spec (hp : Placed code k)
       intro hp'
       rcases callRegions pre hp' with hp' | hp'
       · exact not_inRange_apart hpw hfn hnf hj hp'
-      · exact not_inRange_off hpw hj (by decide) (.inr (by omega)) hp'
+      · exact not_inRange_off hpw hj (by native_decide) (.inr (by omega)) hp'
     have hcount := callLength pre hm
     have hcount' : WordAt u'.data.dmem (off (wptr m) alphasOff) (w.alphas.size + ys.size).toUInt64 := by
       rw [hys]
@@ -199,7 +199,7 @@ theorem foldRounds_spec (hp : Placed code k)
     intro p hp
     rcases hp with hp | hp
     · have hp' : InRange (wptr m) stateBytes p :=
-        NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hw.2.1 (by decide)) hw.2.1
+        NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hw.2.1 (by native_decide)) hw.2.1
           le_rfl (Nat.add_le_add_left (by decide : 24 ≤ stateBytes) _)
       exact ⟨NativeRustcVm.Apart.not_inRange hw.2.2.1 hw.2.1 htr.2 hp',
         NativeRustcVm.Apart.not_inRange hw.2.2.2.1 hw.2.1 hpa.2 hp'⟩
@@ -210,7 +210,7 @@ theorem foldRounds_spec (hp : Placed code k)
     refine (hlast p ?_).trans (hf'.same p hp')
     rintro (hp'' | hp'')
     · have hfull : InRange (wptr m) stateBytes p :=
-        NativeRustcVm.InRange.mono hp'' (NativeRustcVm.NoWrap.mono hw.2.1 (by decide)) hw.2.1
+        NativeRustcVm.InRange.mono hp'' (NativeRustcVm.NoWrap.mono hw.2.1 (by native_decide)) hw.2.1
           le_rfl (Nat.add_le_add_left (by decide : 24 ≤ stateBytes) _)
       exact hp' (.inl ⟨⟨wptr m, stateBytes⟩, by simp, hfull⟩)
     · exact hp' (.inr (inRange_frame hp'' small_frame hS.2.1))

@@ -100,7 +100,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : StackPointPre m0)
       EWsAt st.data.dmem (out m0) (res m0))
     (hno : ¬nn m0 ≤ 66 → st.data.regs.X9 = 0) :
     Eventually (step1 Host.exe) (Post m0) st := by
-  obtain ⟨hwf, hm⟩ := hb.exit_match hpre.1 (by decide) rfl
+  obtain ⟨hwf, hm⟩ := hb.exit_match hpre.1 (by native_decide) rfl
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 hwf hpc hm
     fun s' hm' hpc' ↦ .done _ ?_
   obtain ⟨hres, hmem⟩ := after_eq run_b5 ▸ b5_restores
@@ -145,7 +145,7 @@ theorem stepCopy (hp : Placed code k) {m0 : MachineData} (hpre : StackPointPre m
   have hro' := readable_sub hro hb.kept (o := 24 * i) (j := 24) (by show _ ≤ 24 * 66; omega)
   have hrp' := readable_sub hrp hb.kept (o := 24 * i) (j := 24) (by omega)
   have hap := apart_sub hpre.2.2.2.2.1 hnwo hrp.2 (o := 24 * i) (j := 24) (o' := 24 * i) (j' := 24)
-    (by show _ ≤ 24 * 66; omega) (by omega) (by decide) (by decide)
+    (by show _ ≤ 24 * 66; omega) (by omega) (by native_decide) (by native_decide)
   have hwf : (Env.ofMachine st.data [(out m0 + BitVec.ofNat 64 (24 * i), 24),
       (pt m0 + BitVec.ofNat 64 (24 * i), 24)]).WF :=
     Env.wf_of ⟨hro', hrp', trivial⟩ (List.pairwise_pair.mpr hap)
@@ -160,10 +160,10 @@ theorem stepCopy (hp : Placed code k) {m0 : MachineData} (hpre : StackPointPre m
   obtain ⟨hk, hw, hv⟩ := after_eq run_b2 ▸ b2_facts
   have bd := Body.of_write' hb hpre.1 hm hm' hwf (fun p h ↦ inRange_mono h (by
       show _ ≤ 24 * 66; omega)) hk hw
-    (offStack_sub hpre.2.2.2.1 hnwo (by show _ ≤ 24 * 66; omega) (by decide))
-    (by simp [slots]) (by decide)
+    (offStack_sub hpre.2.2.2.1 hnwo (by show _ ≤ 24 * 66; omega) (by native_decide))
+    (by simp [slots]) (by native_decide)
   have hsame := same_of_region hm' hwf (r := 0) rfl hw
-  have e0 := copy_ew hm' (od := 0) (os := 0) (by decide) (hv 0 (by simp))
+  have e0 := copy_ew hm' (od := 0) (os := 0) (by native_decide) (hv 0 (by simp))
     (hv 8 (by simp)) (hv 16 (by simp))
   rw [add_ofNat_zero, add_ofNat_zero, elem hpre hb (by omega)] at e0
   have hnew : EWsAt st'.data.dmem (out m0 + BitVec.ofNat 64 (24 * i)) (((ptl m0).drop i).take 1) := by
@@ -174,7 +174,7 @@ theorem stepCopy (hp : Placed code k) {m0 : MachineData} (hpre : StackPointPre m
       have hl : (ptl m0).length = len m0 := by simp
       show (out m0).toNat + 24 * (ptl m0).length ≤ 2 ^ 64
       rw [hl]; omega)
-    hI.copy.copied hsame hnew (by simp; omega) (by decide)
+    hI.copy.copied hsame hnew (by simp; omega) (by native_decide)
   have he := regs_eq_of hm hm' regsList rfl
   have hc : Copy m0 (i + 1) st'.data :=
     ⟨bd, hI.copy.regs.of he, by
@@ -185,10 +185,10 @@ theorem stepCopy (hp : Placed code k) {m0 : MachineData} (hpre : StackPointPre m
   obtain ⟨hy, hn⟩ := pc_cond hpc'
   have h10 : (st.data.regs.getXReg .X3).toBitVec.toNat = len m0 - i := hI.x3
   by_cases hlast : len m0 - i = 1
-  · refine .done _ (Or.inl ⟨hn fun h ↦ ((not_beq_iff (by decide)).mp h) (h10.trans hlast), ?_⟩)
+  · refine .done _ (Or.inl ⟨hn fun h ↦ ((not_beq_iff (by native_decide)).mp h) (h10.trans hlast), ?_⟩)
     rw [show len m0 = i + 1 by omega]
     exact hc
-  · refine .done _ (Or.inr ⟨(hy ((not_beq_iff (by decide)).mpr fun h ↦ hlast (h10.symm.trans h))).trans
+  · refine .done _ (Or.inr ⟨(hy ((not_beq_iff (by native_decide)).mpr fun h ↦ hlast (h10.symm.trans h))).trans
       (lbl_loop hp), hc, by omega, ?_, ?_, ?_⟩)
     · show (st'.data.regs.getXReg .X8).toBitVec = _
       rw [hm'.regs .X8 _ rfl]
@@ -274,7 +274,7 @@ theorem shr_toNat (x0 x1 : BitVec 64) :
       omega
     rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt]
     · rfl
-    · exact Nat.lt_of_lt_of_le x1.isLt (Nat.pow_le_pow_right (by decide) (by omega))
+    · exact Nat.lt_of_lt_of_le x1.isLt (Nat.pow_le_pow_right (by native_decide) (by omega))
   · rename_i hc
     simp only [Bool.and_eq_true, Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not,
       beq_eq_false_iff_ne, BitVec.toNat_ofNat, not_and, Classical.not_not] at hc
@@ -282,7 +282,7 @@ theorem shr_toNat (x0 x1 : BitVec 64) :
       by_cases h1 : x0.toNat < 63
       · omega
       · have := hc (by simpa using h1)
-        rw [this]; decide
+        rw [this]; native_decide
     rw [hb, Nat.mod_eq_of_lt (by omega)]
     exact BitVec.toNat_ushiftRight _ _
 
@@ -336,11 +336,11 @@ theorem fromSelector (hp : Placed code k)
     rcases hp' with hp' | hp'
     · rw [h1, h2] at hp'
       have hin : InRange (out m0) outB p := inRange_mono hp' (by show _ ≤ 24 * 66; omega)
-      exact ⟨hin, not_inRange_of_apart' (apart_frame hS (by decide) hpre.2.2.2.1)
-        (frame_ok hS (by decide)).2.1 hnwo hin⟩
+      exact ⟨hin, not_inRange_of_apart' (apart_frame hS (by native_decide) hpre.2.2.2.1)
+        (frame_ok hS (by native_decide)).2.1 hnwo hin⟩
     · exact absurd hp' (by unfold InRange; simp [selectorPointStack])
   have bd3 := Body.of_call bd9 hpost.2.1 hR hpost.2.2 (by simp [slots]) (Nat.le_trans
-    (by decide) hS.2.1)
+    (by native_decide) hS.2.1)
   have hd9 : st9.data.dmem = st.data.dmem := hm9.dmem_eq (Env.wf_nil _) rfl
   have hcp : EWsAt st3.data.dmem (out m0) (ptl m0) := by
     have := hc.copied
@@ -415,11 +415,11 @@ theorem stackPoint_spec (hp : Placed code k)
     Spec (Labels.label NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost := by
   intro m0 hpre
   rw [lbl_entry hp]
-  obtain ⟨hwf, hm⟩ := entry_match (F := 16) hpre.1 (by decide) rfl
+  obtain ⟨hwf, hm⟩ := entry_match (F := 16) hpre.1 (by native_decide) rfl
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hw, hmem, hregs⟩ := after_eq run_b0 ▸ b0_frame
   have hb : Body m0 16 S slots (out m0) outB st1.data :=
-    Body.of_entry hpre.1 (by decide) hm1 rfl hw hregs hmem
+    Body.of_entry hpre.1 (by native_decide) hm1 rfl hw hregs hmem
   simp only [PcOk, NativeRustcVmArm.Vm.StackPoint.b0_length, NativeRustcVmArm.Vm.StackPoint.b0Length] at hpc1
   sym_simp at hpc1
   obtain ⟨hy, hn⟩ := pc_cond hpc1

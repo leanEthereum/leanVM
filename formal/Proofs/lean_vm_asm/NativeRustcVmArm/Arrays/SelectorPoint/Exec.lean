@@ -61,16 +61,16 @@ sym_block run_b6 := exec b6 regsS
 sym_block run_b7 := exec b7 tailS
 sym_block run_b8 := exec b8 regsS
 
-public theorem b0_keeps : keepsAll regsS (after b0 regsS) keptRegs = true := by decide +kernel
+public theorem b0_keeps : keepsAll regsS (after b0 regsS) keptRegs = true := by native_decide
 public theorem b1_facts : keepsAll regsS (after b1 regsS) keptRegs = true ∧
     (after b1 regsS).reg .X8 =
       some (.bin .sub .W64 (size24 (.reg .X2)) (.lit 24)) ∧
-    (after b1 regsS).reg .X9 = some (size24 (.reg .X2)) := by decide +kernel
+    (after b1 regsS).reg .X9 = some (size24 (.reg .X2)) := by native_decide
 public theorem b2_facts : keepsAll regsS (after b2 regsS) (.X9 :: keptRegs) = true ∧
     (after b2 regsS).reg .X8 = some (.reg .X1) ∧ (after b2 regsS).reg .X10 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 public theorem b3_keeps : keepsAll regsS (after b3 regsS) (.X9 :: keptRegs) = true := by
-  decide +kernel
+  native_decide
 public theorem b4_facts : keepsAll loopS { after b4 loopS with mem := [] }
       ([.X8, .X10, .X9, .X12] ++ keptRegs) = true ∧
     (∀ w ∈ (after b4 loopS).mem, w.r = 0 ∧ w.off + w.n ≤ 96) ∧
@@ -80,17 +80,17 @@ public theorem b4_facts : keepsAll loopS { after b4 loopS with mem := [] }
     EntryW (after b4 loopS) 72 (selBit (.bin .add .W64 (.reg .X11) (.lit 3)) (.reg .X11)) = true ∧
     (after b4 loopS).reg .X11 = some (.bin .add .W64 (.reg .X11) (.lit 4)) ∧
     (after b4 loopS).reg .X13 = some (.ptr 0 144) := by
-  decide +kernel
+  native_decide
 public theorem b5_keeps : keepsAll regsS (after b5 regsS) ([.X8, .X10, .X9] ++ keptRegs) = true := by
-  decide +kernel
+  native_decide
 public theorem b6_facts : keepsAll regsS (after b6 regsS) ([.X8, .X10] ++ keptRegs) = true ∧
-    (after b6 regsS).reg .X9 = some (.bin .add .W64 (.reg .X1) (.reg .X9)) := by decide +kernel
+    (after b6 regsS).reg .X9 = some (.bin .add .W64 (.reg .X1) (.reg .X9)) := by native_decide
 public theorem b7_facts : keepsAll tailS { after b7 tailS with mem := [] } (.X9 :: keptRegs) = true ∧
     (∀ w ∈ (after b7 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     EntryW (after b7 tailS) 0 (selBit (.reg .X10) (.reg .X10)) = true ∧
     (after b7 tailS).reg .X8 = some (.ptr 0 24) ∧
     (after b7 tailS).reg .X10 = some (.bin .add .W64 (.reg .X10) (.lit 1)) := by
-  decide +kernel
-public theorem b8_keeps : keepsAll regsS (after b8 regsS) keptRegs = true := by decide +kernel
+  native_decide
+public theorem b8_keeps : keepsAll regsS (after b8 regsS) keptRegs = true := by native_decide
 
 end NativeRustcVmArm.Arrays.SelectorPoint

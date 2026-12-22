@@ -76,14 +76,14 @@ theorem TermWAt.of_same {t : TermW} (h : TermWAt d a t) (hs : Same d d' a termBy
   cols_lt := h.cols_lt
   cols i hi := BytesAt.of_same (h.cols i hi) (hs.sub (o := 2 + 2 * i) (k := 2)
     (by have := h.degree_le; unfold termBytes; omega)) (by simp [shortBytes, length_wordBytes])
-  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 24) (by decide)) le_rfl
+  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 24) (by native_decide)) le_rfl
 
 /-- A form over bytes that stayed the same. -/
 theorem FormBufAt.of_same {f : FormW} (h : FormBufAt d a f) (hs : Same d d' a formBufBytes) :
     FormBufAt d' a f := by
   have hle := h.len_le
   unfold formCap at hle
-  refine ⟨h.len_le, WordAt.of_same h.len hs (by decide), fun i hi ↦ ?_⟩
+  refine ⟨h.len_le, WordAt.of_same h.len hs (by native_decide), fun i hi ↦ ?_⟩
   have ht := h.terms i hi
   have e : off (off a 8) (termBytes * i) = off a (8 + termBytes * i) := by
     simp only [off]; rw [addr_add_add]
@@ -97,9 +97,9 @@ theorem BusWAt.of_same {r : BusResultW} (h : BusWAt d a r)
   refine ⟨h.forms_size, h.row_size, fun t ht s hs' ↦ ?_, ?_, h.totals_size, ?_,
     BufEWAt.of_same h.bytecode_point
       (hs.sub (o := busBytecodePointOff) (k := 8 + 24 * bytecodePointCap)
-        (by rw [busBytecodePointOff_eq, busBytes_eq]; decide)) le_rfl,
+        (by rw [busBytecodePointOff_eq, busBytes_eq]; native_decide)) le_rfl,
     EWAt.of_same h.bytecode_value
-      (hs.sub (o := busBytecodeValueOff) (k := 24) (by rw [busBytecodeValueOff_eq, busBytes_eq]; decide))
+      (hs.sub (o := busBytecodeValueOff) (k := 24) (by rw [busBytecodeValueOff_eq, busBytes_eq]; native_decide))
       le_rfl⟩
   · have hrow := h.row_size t ht
     have hforms : r.forms.size = 6 := h.forms_size.trans nTables_eq_six
@@ -107,10 +107,10 @@ theorem BusWAt.of_same {r : BusResultW} (h : BusWAt d a r)
       (hs.sub (by rw [busBytes_eq, formBufBytes_eq]; omega))
   · exact BufEWAt.of_same h.point
       (hs.sub (o := busPointOff) (k := pointBufBytes)
-        (by rw [busPointOff_eq, busBytes_eq]; decide)) le_rfl
+        (by rw [busPointOff_eq, busBytes_eq]; native_decide)) le_rfl
   · have hl : r.totals.toList.length = 3 := by simp [h.totals_size]
     exact EWsAt.of_same h.totals
-      (hs.sub (o := busTotalsOff) (k := 72) (by rw [busTotalsOff_eq, busBytes_eq]; decide))
+      (hs.sub (o := busTotalsOff) (k := 72) (by rw [busTotalsOff_eq, busBytes_eq]; native_decide))
       (by simp [hl])
 
 /-- **The tables' points and evaluations** over bytes that stayed the same. -/
@@ -122,8 +122,8 @@ theorem TableEvalsAt.of_same {ev : Array (Array EW × Array EW)} (h : TableEvals
   have hsi : Same d d' (a + BitVec.ofNat 64 (tableEvalBytes * i)) tableEvalBytes :=
     hs.sub (by simpa only [tableEvalsBytes, Nat.mul_comm nTables, Nat.mul_succ] using hk)
   obtain ⟨hp, hv⟩ := h.2 i hi
-  exact ⟨BufEWAt.of_same hp hsi (by decide),
-    BufEWAt.of_same hv (hsi.sub (o := valuesOff) (k := 8 + 24 * widthCap) (by decide)) le_rfl⟩
+  exact ⟨BufEWAt.of_same hp hsi (by native_decide),
+    BufEWAt.of_same hv (hsi.sub (o := valuesOff) (k := 8 + 24 * widthCap) (by native_decide)) le_rfl⟩
 
 end
 

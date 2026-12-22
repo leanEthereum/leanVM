@@ -76,7 +76,7 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
   have hS := h.1
   have ls := data.out.2.1
   have ss : Source m orig (off (oA m) slicesOff) sl :=
-    ⟨(external_out h).sub (by rw [ls]; decide), data.out.2.2⟩
+    ⟨(external_out h).sub (by rw [ls]; native_decide), data.out.2.2⟩
   have si : Source m orig (inRowA m) inputs := by
     refine ⟨?_, hinputs⟩
     rw [hi, ← show off (inRowA m) 0 = inRowA m from NativeRustcVm.addr_add_zero _]
@@ -86,10 +86,10 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
     rw [hr, ← show off (inRowA m) 1536 = comRowA m from NativeRustcVm.addr_add_add ..]
     exact (external_rows h).sub (by decide : 1536 + 24 * 64 ≤ 24 * 128)
   obtain ⟨wf41, m41⟩ := match_frame hS hs.body
-  refine glue hp b41_in_code (by simp [b41]) run_b41 hpc hs wf41 m41 (by decide +kernel)
+  refine glue hp b41_in_code (by simp [b41]) run_b41 hpc hs wf41 m41 (by native_decide)
     fun c41 hm41 pc42 hs41 hd41 ↦ ?_
-  refine evalDot (o := 176) h (by decide : F + dotStack ≤ N) hdot hs41 pc42 si ss (by decide) (by decide)
-    (by rw [hi]; decide) (by rw [ls]; decide)
+  refine evalDot (o := 176) h (by decide : F + dotStack ≤ N) hdot hs41 pc42 si ss (by native_decide) (by native_decide)
+    (by rw [hi]; native_decide) (by rw [ls]; native_decide)
     (pointReg hm41 (r := .X0) rfl) ?_ ?_ ?_ ?_ fun z42 pc42' hs42 hiDot hk42 ↦ ?_
   · change (c41.data.regs.getXReg .X1).toBitVec = _
     rw [hm41.regs .X1 _ rfl]
@@ -101,33 +101,33 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     exact congrArg (· + 872#64) hs.ready.x23
   · rw [ls]; exact congrArg BitVec.toNat (hm41.regs .X4 _ rfl)
-  have hin42 := keepEW hS hs41.body hk42 (by decide) (by decide) (by decide : 208 + 24 ≤ F)
-    (.inr (by decide)) (by rw [hd41]; exact hin)
-  have hon42 := keepEW hS hs41.body hk42 (by decide) (by decide) (by decide : 232 + 24 ≤ F)
-    (.inr (by decide)) (by rw [hd41]; exact hon)
+  have hin42 := keepEW hS hs41.body hk42 (by native_decide) (by native_decide) (by decide : 208 + 24 ≤ F)
+    (.inr (by native_decide)) (by rw [hd41]; exact hin)
+  have hon42 := keepEW hS hs41.body hk42 (by native_decide) (by native_decide) (by decide : 232 + 24 ≤ F)
+    (.inr (by native_decide)) (by rw [hd41]; exact hon)
   obtain ⟨wf42, m42⟩ := match_frame hS hs42.body
   refine glue hp b42_in_code (by simp [b42]) run_b42 (pc42'.trans (by rw [Nat.add_assoc]; rfl)) hs42 wf42 m42
-    (by decide +kernel) fun c42 hm42 pc43 hs42' hd42 ↦ ?_
-  refine mul h hmul hs42' pc43 (o := 256) (p := 208) (q := 176) (by decide) (by decide) (by decide) (by decide)
+    (by native_decide) fun c42 hm42 pc43 hs42' hd42 ↦ ?_
+  refine mul h hmul hs42' pc43 (o := 256) (p := 208) (q := 176) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (pointReg hm42 (r := .X0) rfl) (pointReg hm42 (r := .X1) rfl) (pointReg hm42 (r := .X2) rfl)
     (by rw [hd42]; exact hin42)
     (by rw [hd42]; exact hiDot) fun z43 pc43' hs43 hiTerm hk43 ↦ ?_
-  have hon43 := keepEW hS hs42'.body hk43 (by decide) (by decide) (by decide : 232 + 24 ≤ F)
-    (.inl (by decide)) (by rw [hd42]; exact hon42)
+  have hon43 := keepEW hS hs42'.body hk43 (by native_decide) (by native_decide) (by decide : 232 + 24 ≤ F)
+    (.inl (by native_decide)) (by rw [hd42]; exact hon42)
   obtain ⟨wf43, m43⟩ := match_frame hS hs43.body
   refine glue hp b43_in_code (by simp [b43]) run_b43 (pc43'.trans (by rw [Nat.add_assoc]; rfl)) hs43 wf43 m43
-    (by decide +kernel) fun c43 hm43 pc44 hs43' hd43 ↦ ?_
-  refine mul h hmul hs43' pc44 (o := 304) (p := 232) (q := 328) (by decide) (by decide) (by decide) (by decide)
+    (by native_decide) fun c43 hm43 pc44 hs43' hd43 ↦ ?_
+  refine mul h hmul hs43' pc44 (o := 304) (p := 232) (q := 328) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (pointReg hm43 (r := .X0) rfl) (pointReg hm43 (r := .X1) rfl) (pointReg hm43 (r := .X2) rfl)
     (by rw [hd43]; exact hon43)
     hs43'.ready.gammaAt fun z44 pc44' hs44 hgTerm hk44 ↦ ?_
-  have hi44 := keepEW hS hs43'.body hk44 (by decide) (by decide) (by decide : 256 + 24 ≤ F)
-    (.inl (by decide)) (by rw [hd43]; exact hiTerm)
+  have hi44 := keepEW hS hs43'.body hk44 (by native_decide) (by native_decide) (by decide : 256 + 24 ≤ F)
+    (.inl (by native_decide)) (by rw [hd43]; exact hiTerm)
   obtain ⟨wf44, m44⟩ := match_frame hS hs44.body
   refine glue hp b44_in_code (by simp [b44]) run_b44 (pc44'.trans (by rw [Nat.add_assoc]; rfl)) hs44 wf44 m44
-    (by decide +kernel) fun c44 hm44 pc45 hs44' hd44 ↦ ?_
-  refine evalDot (o := 176) h (by decide : F + dotStack ≤ N) hdot hs44' pc45 sr ss (by decide) (by decide)
-    (by rw [hr]; decide) (by rw [ls]; decide)
+    (by native_decide) fun c44 hm44 pc45 hs44' hd44 ↦ ?_
+  refine evalDot (o := 176) h (by decide : F + dotStack ≤ N) hdot hs44' pc45 sr ss (by native_decide) (by native_decide)
+    (by rw [hr]; native_decide) (by rw [ls]; native_decide)
     (pointReg hm44 (r := .X0) rfl) (congrArg UInt64.toBitVec (loaded hm44 (r := .X1) (o := 96) rfl hs44.ready.w96)) ?_ ?_ ?_
     fun z45 pc45' hs45 hrDot hk45 ↦ ?_
   · rw [hr]; exact congrArg BitVec.toNat (hm44.regs .X2 _ rfl)
@@ -136,22 +136,22 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     exact congrArg (· + 872#64) hs44.ready.x23
   · rw [ls]; exact congrArg BitVec.toNat (hm44.regs .X4 _ rfl)
-  have hi45 := keepEW hS hs44'.body hk45 (by decide) (by decide) (by decide : 256 + 24 ≤ F)
-    (.inr (by decide)) (by rw [hd44]; exact hi44)
-  have hg45 := keepEW hS hs44'.body hk45 (by decide) (by decide) (by decide : 304 + 24 ≤ F)
-    (.inr (by decide)) (by rw [hd44]; exact hgTerm)
+  have hi45 := keepEW hS hs44'.body hk45 (by native_decide) (by native_decide) (by decide : 256 + 24 ≤ F)
+    (.inr (by native_decide)) (by rw [hd44]; exact hi44)
+  have hg45 := keepEW hS hs44'.body hk45 (by native_decide) (by native_decide) (by decide : 304 + 24 ≤ F)
+    (.inr (by native_decide)) (by rw [hd44]; exact hgTerm)
   obtain ⟨wf45, m45⟩ := match_frame hS hs45.body
   refine glue hp b45_in_code (by simp [b45]) run_b45 (pc45'.trans (by rw [Nat.add_assoc]; rfl)) hs45 wf45 m45
-    (by decide +kernel) fun c45 hm45 pc46 hs45' hd45 ↦ ?_
-  refine mul h hmul hs45' pc46 (o := 280) (p := 304) (q := 176) (by decide) (by decide) (by decide) (by decide)
+    (by native_decide) fun c45 hm45 pc46 hs45' hd45 ↦ ?_
+  refine mul h hmul hs45' pc46 (o := 280) (p := 304) (q := 176) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (pointReg hm45 (r := .X0) rfl) (pointReg hm45 (r := .X1) rfl) (pointReg hm45 (r := .X2) rfl)
     (by rw [hd45]; exact hg45)
     (by rw [hd45]; exact hrDot) fun z46 pc46' hs46 hrTerm hk46 ↦ ?_
-  have hi46 := keepEW hS hs45'.body hk46 (by decide) (by decide) (by decide : 256 + 24 ≤ F)
-    (.inl (by decide)) (by rw [hd45]; exact hi45)
+  have hi46 := keepEW hS hs45'.body hk46 (by native_decide) (by native_decide) (by decide : 256 + 24 ≤ F)
+    (.inl (by native_decide)) (by rw [hd45]; exact hi45)
   obtain ⟨wf46, m46⟩ := match_frame hS hs46.body
   refine glue hp b46_in_code (by simp [b46]) run_b46 (pc46'.trans (by rw [Nat.add_assoc]; rfl)) hs46 wf46 m46
-    (by decide +kernel) fun z hm' pc hs' _ ↦ ?_
+    (by native_decide) fun z hm' pc hs' _ ↦ ?_
   exact cont z (pc.trans (hp.label (j := b36Offset) label_19_at)) hs' (compare hm' rfl hs46.ready hi46 hrTerm)
 
 end

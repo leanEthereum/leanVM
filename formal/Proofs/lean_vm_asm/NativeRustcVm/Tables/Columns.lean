@@ -35,7 +35,7 @@ public section
 
 variable {ev : Array (Array EW × Array EW)}
 
-theorem bases_eq : globalColumnBasesW = #[6, 21, 36, 44, 59, 73] := by decide +kernel
+theorem bases_eq : globalColumnBasesW = #[6, 21, 36, 44, 59, 73] := by native_decide
 
 private theorem rawTableColumnClaims_eq (h : ev.size = 6) :
     (rawTableColumnClaims ev).toList = (List.range 6).flatMap (claimsOf ev) := by

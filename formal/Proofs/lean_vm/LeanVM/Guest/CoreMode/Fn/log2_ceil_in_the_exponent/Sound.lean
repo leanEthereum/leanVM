@@ -50,10 +50,10 @@ theorem nzVal_lce {name : FnId} {fl : ℕ} {f : Fn} (hfind : coreProgram.find? n
   exact Value.gen_pow_ne_zero _ he
 
 theorem nzVal_lce0 : NzVal fn_idx% «log2_ceil_in_the_exponent__L0_L34» (.n (valf% «log2_ceil_in_the_exponent» "g_N")) :=
-  nzVal_lce B1.find_lce_L0 rfl (by decide) B1.log2_holds.1
+  nzVal_lce B1.find_lce_L0 rfl (by native_decide) B1.log2_holds.1
 
 theorem nzVal_lce16 : NzVal fn_idx% «log2_ceil_in_the_exponent__L16_L34» (.n (valf% «log2_ceil_in_the_exponent» "g_N")) :=
-  nzVal_lce B1.find_lce_L16 rfl (by decide) B1.log2_holds.2
+  nzVal_lce B1.find_lce_L16 rfl (by native_decide) B1.log2_holds.2
 
 end
 

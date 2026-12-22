@@ -37,7 +37,7 @@ open LeanVM.Guest.Core
 @[expose] public section
 
 theorem child_claim_list_digest_exactFree : ExactFreeG fn_idx% «child_claim_list_digest» :=
-  exactFreeG_of (j := idx% «child_claim_list_digest») (by decide +kernel)
+  exactFreeG_of (j := idx% «child_claim_list_digest») (by native_decide)
 
 end
 end LeanVM.Guest.Memory
@@ -54,12 +54,12 @@ open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns)
 /-- `main_loop4`'s own computed hints are pinned by the next atom: it has none. -/
 theorem l5_pinned :
     Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop4» default).body = true := by
-  rw [l5_body]; decide +kernel
+  rw [l5_body]; native_decide
 
 /-- `main_loop5`'s own computed hints are pinned by the next atom: it has none. -/
 theorem l6_pinned :
     Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop5» default).body = true := by
-  rw [l6_body]; decide +kernel
+  rw [l6_body]; native_decide
 
 /-- **A valid tree of `L5From` is exact.** -/
 theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree → Prop} :

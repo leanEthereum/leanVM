@@ -60,7 +60,7 @@ public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 288 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 288) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false → (after b0 entryS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem read_checks_keep :
     keepsAll frS { after b2 frS with mem := [] } keptRegs = true ∧ (after b2 frS).mem = [] ∧
@@ -74,50 +74,50 @@ public theorem read_checks_keep :
     keepsAll frS { after b10 frS with mem := [] } keptRegs = true ∧ (after b10 frS).mem = [] ∧
     keepsAll frS { after b12 frS with mem := [] } keptRegs = true ∧ (after b12 frS).mem = [] ∧
     keepsAll frS { after b13 frS with mem := [] } keptRegs = true ∧ (after b13 frS).mem = [] := by
-  decide +kernel
+  native_decide
 
 public theorem b11_facts : keepsAll frS { after b11 frS with mem := [] } keptRegs = true ∧
     (∀ w ∈ (after b11 frS).mem, w.r = 0 ∧ 192 ≤ w.off ∧ w.off + w.n ≤ 240) ∧
     (∀ t < 6, ∀ i < 8, findWrite 0 (192 + 8 * t + i) (after b11 frS).mem =
       some (.load 0 (24 * (t + 1)) 8, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem restores_b14_b16 : restores slots 288 (after b14 layS) = true ∧
     (after b14 layS).mem = [] ∧ restores slots 288 (after b15 frS) = true ∧
     (after b15 frS).mem = [] ∧ restores slots 288 (after b16 frS) = true ∧
-    (after b16 frS).mem = [] := by decide +kernel
+    (after b16 frS).mem = [] := by native_decide
 
 /-- `b0` zeros the eight scalar slots, keeping the transcript in X21. -/
 public theorem b0_regs : (after b0 entryS).sp = .ptr 0 0 ∧
     (after b0 entryS).reg .X0 = some (.ptr 0 0) ∧ (after b0 entryS).reg .X2 = some (.lit 192) ∧
     (after b0 entryS).reg .X19 = some (.reg .X2) ∧ (after b0 entryS).reg .X20 = some (.reg .X1) ∧
-    (after b0 entryS).reg .X21 = some (.reg .X0) := by decide +kernel
+    (after b0 entryS).reg .X21 = some (.reg .X0) := by native_decide
 
 /-- `b1` reads the eight scalars into the frame. -/
 public theorem b1_regs : (after b1 frS).reg .X0 = some (.reg .X21) ∧
     (after b1 frS).reg .X1 = some (.ptr 0 0) ∧ (after b1 frS).reg .X2 = some (.lit 8) ∧
     keepsAll frS { after b1 frS with mem := [] } keptRegs = true ∧ (after b1 frS).mem = [] := by
-  decide +kernel
+  native_decide
 
 /-- `b11` loads the memory log and rate, and copies out the row counts. -/
 public theorem b11_regs : (after b11 frS).reg .X1 = some (.load 0 0 8) ∧
     (after b11 frS).reg .X21 = some (.load 0 168 8) ∧
     ([XReg.X19, .X20].all fun r ↦ (frS.reg r).isSome && (after b11 frS).reg r == frS.reg r) =
-      true := by decide +kernel
+      true := by native_decide
 
 /-- `b12` passes the bytecode length, rows and layout to `build_layout`. -/
 public theorem b12_regs : (after b12 frS).reg .X0 = some (.reg .X20) ∧
     (after b12 frS).reg .X2 = some (.ptr 0 192) ∧ (after b12 frS).reg .X3 = some (.reg .X19) ∧
     ([XReg.X1, .X19, .X20, .X21].all fun r ↦
-      (frS.reg r).isSome && (after b12 frS).reg r == frS.reg r) = true := by decide +kernel
+      (frS.reg r).isSome && (after b12 frS).reg r == frS.reg r) = true := by native_decide
 
 public theorem b13_regs :
     ([XReg.X19, .X21].all fun r ↦ (frS.reg r).isSome && (after b13 frS).reg r == frS.reg r) = true :=
-  by decide +kernel
+  by native_decide
 
 /-- `b14` returns the stack log test and the rate. -/
 public theorem b14_regs : (after b14 layS).reg .X0 = some (.ite (SBool.cmp .ult .W64
       (.bin .sub .W64 (.load 1 16 8) (.lit 16)) (.lit 15)).not (.lit 0) (.lit 1)) ∧
-    (after b14 layS).reg .X1 = some (.reg .X21) := by decide +kernel
+    (after b14 layS).reg .X1 = some (.reg .X21) := by native_decide
 
 end NativeRustcVmArm.Layout.ReadAnnouncedSizes

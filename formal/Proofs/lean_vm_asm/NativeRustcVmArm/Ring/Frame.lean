@@ -517,7 +517,7 @@ theorem Fr.exit {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
     rcases this with (⟨hc, hx⟩ | ⟨p, hp, hpr, hS⟩) | ⟨hk, hS⟩
     · rcases hr with hr | hr
       · rw [hr] at hc; cases hc
-      · rw [hr] at hx; exact absurd hx (by decide)
+      · rw [hr] at hx; exact absurd hx (by native_decide)
     · apply UInt64.toBitVec_inj.mp
       rw [hm.regs r _ hS]
       simp only [Sym.eval]

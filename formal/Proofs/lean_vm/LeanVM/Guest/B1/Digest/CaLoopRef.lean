@@ -122,7 +122,7 @@ abbrev CaFrameAt (G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) (of
 variable {rd : Reader} {C : CallRel}
 
 theorem caSt_eval (ρ : CaName → E) : caSt.eval ρ = ρ .chain * ρ .x ^ keccakState := by
-  rw [caSt, Tm.eval, Tm.powC_eval ρ _ (by decide)]; rfl
+  rw [caSt, Tm.eval, Tm.powC_eval ρ _ (by native_decide)]; rfl
 
 theorem caNext_eval (ρ : CaName → E) : caNext.eval ρ = ρ .x * gen := by
   rw [caNext, Tm.eval, Tm.eval, Tm.eval, word_gen]
@@ -146,7 +146,7 @@ private theorem caClaim_iff (ρ : CaName → E) {G : ℕ} (hG : 1 ≤ G) (j : �
         (ρ (.cell (claimCells * j + c))) := by
   rw [caClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
     Cmd.satList_cons, Cmd.satList_unroll]
-  simp only [Cmd.Sat, Tm.eval, caMark_eval ρ hG, caEntry, Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide),
+  simp only [Cmd.Sat, Tm.eval, caMark_eval ρ hG, caEntry, Tm.powC_eval ρ _ (show 1 ≤ claimCells by native_decide),
     Cmd.satList_cons, Cmd.satList_nil, and_true]
   exact and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)
 

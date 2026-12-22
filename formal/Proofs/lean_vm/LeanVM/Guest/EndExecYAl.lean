@@ -43,7 +43,7 @@ public section
 /-- `__jump_tables`' advice, which the data check leaves out. -/
 theorem adviceOf_zero :
     Data.adviceFns[0]? = some (Bridge.adviceOf 0) ∧ (Bridge.adviceOf 0).2.1 = (fnOf 0).instructionCount := by
-  decide +kernel
+  native_decide
 
 theorem adviceOf_fns {j : ℕ} (hj : j < nFns) :
     Data.adviceFns[j]? = some (Bridge.adviceOf j) ∧ (Bridge.adviceOf j).2.1 = (fnOf j).code.length := by

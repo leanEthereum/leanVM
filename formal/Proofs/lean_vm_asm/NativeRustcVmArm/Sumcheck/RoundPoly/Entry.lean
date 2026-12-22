@@ -24,7 +24,7 @@ private theorem prologue (h : RoundPolyPre a s c e m0) {tag : UInt64}
     ⟨htag.mapped, NativeRustcVm.NoWrap.mono (eqOk h).nowrap (by decide : 8 ≤ 32)⟩
     (NativeRustcVm.Apart.mono (eqOk h).stack (Nat.le_refl _) (Nat.add_le_add_left (by decide : 8 ≤ 32) _)
       (Nat.le_refl _) (Nat.le_refl _))
-  refine ⟨hwf, match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned h.1 (by decide) (by decide),
+  refine ⟨hwf, match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned h.1 (by native_decide) (by native_decide),
     rfl, nofun, trivial⟩ ?_ ?_ trivial trivial trivial⟩
   · simp [Sym.eval, Env.base, Env.ofMachine, base]
   · exact ⟨by simp [Sym.eval, Env.base, Env.ofMachine]; rfl, trivial⟩
@@ -34,7 +34,7 @@ private theorem frame (h : RoundPolyPre a s c e m0) {m : MachineData} {S : SStat
     (hslots : slotsOk S slots = true) (hmem : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 144)
     (hk : ∀ r ∈ keep, S.reg r = some (.reg r)) : RFrame m0 m ∧ TStateAt m.dmem (tAt m0) a s := by
   have ctx := ctx_of h
-  have hf : RFrame m0 m := Fr.ofPrologue ctx.spN ctx.le hm hwf hsp hslots (by decide) hmem hk
+  have hf : RFrame m0 m := Fr.ofPrologue ctx.spN ctx.le hm hwf hsp hslots (by native_decide) hmem hk
   exact ⟨hf, keep_t h (hm.sameOutside hwf) (hm.kept hwf) (fun _ hq ↦
     .inr (ctx.inRange_frame (Written.inRange rfl ctx.noWrap_fr hmem hq))) h.2.2.1⟩
 
@@ -51,13 +51,13 @@ theorem some_entry (hp : Placed code k) (hrs : ReadTailSpec) (hsum : SumSpec) (h
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun stA hA pcA ↦ ?_
   have hbit : (SBool.not (.bit .W32 (.load 1 0 4) 0)).eval (env0 m0) = false := by
     simp only [SBool.eval, Sym.eval, hl]
-    decide
+    native_decide
   have pc1 : stA.pc = Host.addrOf (k + b1Offset) := by
     simpa only [PcOk, hbit, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc,
       show b0Offset + b0.length = b1Offset from rfl] using pcA
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hwf pc1
     (by rw [after_eq run_b0]; exact hA) fun stB hB pcB ↦ ?_
-  obtain ⟨hf, ht⟩ := frame h hwf hB rfl (by decide) (by decide) (by decide)
+  obtain ⟨hf, ht⟩ := frame h hwf hB rfl (by native_decide) (by native_decide) (by native_decide)
   have h23 : (stB.data.regs.getXReg .X23).toNat = cnt m0 - 1 := by
     change (stB.data.regs.getXReg .X23).toBitVec.toNat = _
     rw [hB.regs .X23 _ rfl]
@@ -74,7 +74,7 @@ theorem some_entry (hp : Placed code k) (hrs : ReadTailSpec) (hsum : SumSpec) (h
   have hsize : 24 + 24 * (cnt m0 - 1) ≤ 120 := by
     have := count_max h
     omega
-  refine readTail h hrs pcB hf ht hsize (by decide) h0 h1 h2 fun stC pcC hfC hok hread _ hsv ↦ ?_
+  refine readTail h hrs pcB hf ht hsize (by native_decide) h0 h1 h2 fun stC pcC hfC hok hread _ hsv ↦ ?_
   obtain ⟨dc, pC⟩ := stC
   simp only at pcC
   subst pC
@@ -100,7 +100,7 @@ theorem none_entry (hp : Placed code k) (hrs : ReadScalarSpec) (hrss : ReadTailS
     simpa [PcOk, SBool.eval, Sym.eval, hl, hp.label (j := b6Offset) label_3_at] using pcA
   refine exec_at (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hwf pc6
     (by rw [after_eq run_b0]; exact hA) fun stB hB pcB ↦ ?_
-  obtain ⟨hf, ht⟩ := frame h hwf hB rfl (by decide) (by decide) (by decide)
+  obtain ⟨hf, ht⟩ := frame h hwf hB rfl (by native_decide) (by native_decide) (by native_decide)
   have h0 : stB.data.regs.X0.toBitVec = fr m0 := valPtr hB (r := .X0) rfl
   have h1 : stB.data.regs.X1.toBitVec = tAt m0 := hB.regs .X1 _ rfl
   exact readFirst hp h hrs hrss hsum pcB hf ht h0 h1

@@ -37,23 +37,23 @@ public theorem entry_frame :
     (∀ p ∈ slots, p.1 + 8 ≤ 144 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 144) ∧
-    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by native_decide
 
 public theorem init_acc :
     (∀ i < 8, findWrite 0 (8 + i) (after b0 entryS).mem = some (.lit 1, i) ∧
       findWrite 0 (16 + i) (after b0 entryS).mem = some (.lit 0, i) ∧
-      findWrite 0 (24 + i) (after b0 entryS).mem = some (.lit 0, i)) := by decide +kernel
+      findWrite 0 (24 + i) (after b0 entryS).mem = some (.lit 0, i)) := by native_decide
 
 public theorem b1_keeps : keepsRegs regsS (after b1 regsS) (freeRegs slots) = true ∧
-    (after b1 regsS).mem = [] := by decide +kernel
+    (after b1 regsS).mem = [] := by native_decide
 
 public theorem b2_keeps : keepsRegs stepS (after b2 stepS) (freeRegs slots) = true ∧
-    (∀ w ∈ (after b2 stepS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 96) := by decide +kernel
+    (∀ w ∈ (after b2 stepS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 96) := by native_decide
 
 public theorem b3_keeps : keepsRegs regsS (after b3 regsS) (freeRegs slots) = true ∧
-    (after b3 regsS).mem = [] := by decide +kernel
+    (after b3 regsS).mem = [] := by native_decide
 
 public theorem b4_restores : restores slots 144 (after b4 exitS) = true ∧
-    (∀ w ∈ (after b4 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
+    (∀ w ∈ (after b4 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by native_decide
 
 end NativeRustcVmArm.Arrays.EqEvalFn

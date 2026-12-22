@@ -130,16 +130,16 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hh := Bus.match_frame2 (r := .X26) (n := 2576) c.stack c.hF c.h16 hf.sp
     rwa [show (st.data.regs.getXReg .X26).toBitVec = gA m0 w from hr.glue] at hh
   have hqs : qs.size ≤ queryCap := by simpa using hpay.queries.1
-  have hqmod : qs.size < 2 ^ 64 := Nat.lt_of_le_of_lt hqs (by decide)
+  have hqmod : qs.size < 2 ^ 64 := Nat.lt_of_le_of_lt hqs (by native_decide)
   have hlen : e.load 1 760 8 = qs.size.toUInt64.toBitVec := by
     apply load_word
     change WordAt st.data.dmem (queryLenA m0 w) qs.size.toUInt64
     simpa only [Array.length_toList] using hpay.queries.2.1
   have hcap : (e.load 1 760 8).toNat < 227 := by
     rw [hlen, toNat_toUInt64' hqmod]
-    exact Nat.lt_of_le_of_lt hqs (by decide)
+    exact Nat.lt_of_le_of_lt hqs (by native_decide)
   refine blk hp h b12_in_code (by simp [b12]) suffix_b12 hwf hm
-    (by decide +kernel) rfl (by decide) hf hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hf hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have h0 : st1.data.regs.X0.toBitVec = loc m0 96 := hm1.regs .X0 (.ptr 0 96) rfl
   have h1 : st1.data.regs.X1.toBitVec = tA m0 :=
@@ -147,18 +147,18 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have h2 : st1.data.regs.X2 = m0.regs.X1 :=
     (UInt64.toBitVec_inj.mp (hm1.regs .X2 (.reg .X19) rfl)).trans hr.index
   have h23 : (st1.data.regs.getXReg .X23).toNat = qs.size := by
-    rw [← UInt64.toNat_toBitVec, hm1.regs .X23 _ rfl, ite_ult (by exact hcap) (by decide),
+    rw [← UInt64.toNat_toBitVec, hm1.regs .X23 _ rfl, ite_ult (by exact hcap) (by native_decide),
       show (Sym.load 1 760 8).eval e = e.load 1 760 8 from rfl, hlen, toNat_toUInt64' hqmod]
   have h24 : (st1.data.regs.getXReg .X24).toBitVec = queryA m0 w := by
-    rw [hm1.regs .X24 _ rfl, ite_ult (by exact hcap) (by decide)]
+    rw [hm1.regs .X24 _ rfl, ite_ult (by exact hcap) (by native_decide)]
     rfl
   have h3 : st1.data.regs.X3.toBitVec = queryA m0 w := by
     rw [show st1.data.regs.X3.toBitVec = (st1.data.regs.getXReg .X3).toBitVec from rfl,
-      hm1.regs .X3 _ rfl, ite_ult (by exact hcap) (by decide)]
+      hm1.regs .X3 _ rfl, ite_ult (by exact hcap) (by native_decide)]
     rfl
   have h4 : st1.data.regs.X4.toNat = qs.size := by
     change (st1.data.regs.getXReg .X4).toNat = _
-    rw [← UInt64.toNat_toBitVec, hm1.regs .X4 _ rfl, ite_ult (by exact hcap) (by decide),
+    rw [← UInt64.toNat_toBitVec, hm1.regs .X4 _ rfl, ite_ult (by exact hcap) (by native_decide),
       show (Sym.load 1 760 8).eval e = e.load 1 760 8 from rfl, hlen, toNat_toUInt64' hqmod]
   have h5 : st1.data.regs.X5.toBitVec = merkleA m0 := by
     have he := hm1.regs .X5 (Sym.bin .add .W64 (.reg .X20) (.lit 15456)) rfl
@@ -169,11 +169,11 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have h19 := (Match.reg_eq hm hm1 (r := .X19) (v := .reg .X19) rfl rfl).trans hr.index
   have h20 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm1 (r := .X20) (v := .reg .X20) rfl rfl)).trans hr.work
   have h21 := (Match.reg_eq hm hm1 (r := .X21) (v := .reg .X21) rfl rfl).trans hr.start
-  have hle : 272 + queryOpeningsStack ≤ nextLevelStack := by decide
+  have hle : 272 + queryOpeningsStack ≤ nextLevelStack := by native_decide
   have hwout := (whirOut h).1
   have hwm := (whirOut' h hf1 hle (whirOut_sub (whirOut h) (o := merkleOff)
-    (k := merkleBytes) (by decide))).1
-  have hout := c.localOk hf1 hle (o := 96) (n := rowsBytes) (by decide)
+    (k := merkleBytes) (by native_decide))).1
+  have hout := c.localOk hf1 hle (o := 96) (n := rowsBytes) (by native_decide)
   have hqi := whirIn' h hf1 hle (queryIn h hqs)
   have hqm : Apart (queryA m0 w) (8 * qs.size) (merkleA m0) merkleBytes := by
     have hn : (pA m0).toNat + 35344 ≤ 2 ^ 64 := hwout.2.1
@@ -194,7 +194,7 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hom : Apart (loc m0 96) rowsBytes (merkleA m0) merkleBytes := by
     exact (apart_sub (o := 96) (k := rowsBytes)
       (apart_frame c.hN c.hF (whirOut_sub (whirOut h) (o := merkleOff) (k := merkleBytes)
-        (by decide)).1.2.2.2.2.1).symm (frNoWrap h) (by decide))
+        (by native_decide)).1.2.2.2.2.1).symm (frNoWrap h) (by native_decide))
   have hpre : QueryOpeningsPre a s8 qs st1.data := by
     unfold QueryOpeningsPre
     rw [h0, h1, h2, h3, h4, h5]
@@ -223,14 +223,14 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     · exact .inr (.inr (.inl hq))
     · exact .inr (.inr (.inr (merkleIn h hq)))
     · exact .inl hq
-  refine ncall c hf1 (N' := queryOpeningsStack) (o := 96) (n := rowsBytes) hle (by decide)
+  refine ncall c hf1 (N' := queryOpeningsStack) (o := 96) (n := rowsBytes) hle (by native_decide)
     (hqo a s8 qs) hpc1 hpre (fun m2 hpost ↦ ⟨NativeRustcVm.SameOutside.mono (hchanges m2 hpost) hR,
       hpost.2.2.2⟩) fun m2 hf2 hpost _ hregs ↦ ?_
   have hs2 := hchanges m2 hpost
   have hv2 := localEW_keep h hf1 hle (by decide : 96 + rowsBytes ≤ 272) (by decide : 0 + 24 ≤ 272)
-    (by decide) hs2 hR (hd ▸ hv)
+    (by native_decide) hs2 hR (hd ▸ hv)
   have hlam2 := localEW_keep h hf1 hle (by decide : 96 + rowsBytes ≤ 272) (by decide : 24 + 24 ≤ 272)
-    (by decide) hs2 hR (hd ▸ hlam)
+    (by native_decide) hs2 hR (hd ▸ hlam)
   have hpay2 := payload_keep h hs2 (fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
     · exact .inl (suffixLocal h (by decide : 96 + rowsBytes ≤ 272) hq)
@@ -246,9 +246,9 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hr2 : RowRegs m0 w qs m2 := (⟨h19, h20, h21, h23, h24⟩ : RowRegs m0 w qs st1.data).keep hregs
   have hm2 := mF (rs := []) h hf2
   refine blk hp h b13_in_code (by simp [b13]) suffix_b13 (wfF h hf2) hm2
-    (by decide +kernel) rfl (by decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
   have hd3 := hm3.dmem_eq (wfF h hf2) rfl
-  have hr3 := hr2.block hm2 hm3 (by decide +kernel)
+  have hr3 := hr2.block hm2 hm3 (by native_decide)
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, Sym.low_W64] at hpc3
   cases hrun : (queryOpenings m0.regs.X1.toNat qs).run s8 with
   | none =>

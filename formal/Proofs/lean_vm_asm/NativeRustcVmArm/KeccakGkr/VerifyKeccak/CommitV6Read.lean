@@ -54,23 +54,23 @@ public theorem runReadCommit [Host] {k : Nat} {m0 m : MachineData} {a : Region} 
   have ha := mainAreas hpre
   have hwf := body_wf hpre.1 hseg.body
   have hm := body_match hpre.1 hseg.body
-  have hN : 3648 + readScalarStack ≤ verifyKeccakStack := by decide
+  have hN : 3648 + readScalarStack ≤ verifyKeccakStack := by native_decide
   refine exec_then (b8_in_code.trans hp.1 (by simp [b8])) e8 hwf hm fun st hm' hpc ↦ ?_
-  have hf := body_step hpre.1 hseg.body hwf hm' rfl rfl (by decide)
+  have hf := body_step hpre.1 hseg.body hwf hm' rfl rfl (by native_decide)
   have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf rfl
-  have hr := batch_kept hseg.regs hm hm' (by decide)
+  have hr := batch_kept hseg.regs hm hm' (by native_decide)
   have h26 : st.data.regs.getXReg .X26 = m.regs.getXReg .X26 := UInt64.toBitVec_inj.mp (hm'.regs .X26 _ rfl)
   have h0 : st.data.regs.X0.toBitVec = loc m0 1248 := framePtr hm' (r := .X0) rfl
   have h1 : st.data.regs.X1.toBitVec = tA m0 :=
     (hm'.regs .X1 _ rfl).trans (congrArg UInt64.toBitVec hseg.regs.x20)
   simp only [PcOk, Nat.add_assoc, b8_next] at hpc
-  refine hf.leafIn hpre.1.2.1 (N' := readScalarStack) (lo := 1248) (n := 32) hN (by decide) keep_cs
+  refine hf.leafIn hpre.1.2.1 (N' := readScalarStack) (lo := 1248) (n := 32) hN (by native_decide) keep_cs
     (fun p hp ↦ ⟨slots_fit p hp, .inr ((by decide : 1248 + 32 ≤ 3568).trans (slots_lower p hp))⟩)
     (fun _ q ↦ body_outside hpre.1 ha q) (hread a sj) hpc ?_ ?_ ?_
   · unfold ReadScalarPre
     rw [h0, h1]
     exact ⟨body_stack hpre.1 hf hN, callRc hpre hf hN, (by rw [hd]; exact hseg.ts), callT hpre hf hN,
-      local_out hpre hf (by decide) hN⟩
+      local_out hpre hf (by native_decide) hN⟩
   · intro z ⟨_, _, hs, hsv⟩
     rw [h0, h1] at hs
     exact ⟨NativeRustcVm.SameOutside.mono hs fun _ hh ↦
@@ -89,14 +89,14 @@ public theorem runReadCommit [Host] {k : Nat} {m0 m : MachineData} {a : Region} 
       · exact .inr (.inr ⟨⟨tA m0, tstateBytes⟩, by simp [outputs], h⟩)
       · exact .inr (.inl h)
     have hl : (segment.toList.flatMap NativeRustcVm.ewBytes).length = 24 := by
-      rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hseg.segmentSize]; decide
+      rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hseg.segmentSize]; native_decide
     have hseg' := local_bytes_keep hpre hf (by rw [hl]; decide : 80 + (segment.toList.flatMap NativeRustcVm.ewBytes).length ≤ 3648)
-      (by decide : 1248 + 32 ≤ 3648) hN (.inl (by rw [hl]; decide))
+      (by decide : 1248 + 32 ≤ 3648) hN (.inl (by rw [hl]; native_decide))
       (by rw [hd]; exact hseg.segmentAt) hsame he
     have hout := local_ew_keep hpre hf (by decide : 32 + 24 ≤ 3648) (by decide : 1248 + 32 ≤ 3648) hN
-      (.inl (by decide)) (by rw [hd]; exact hseg.outAt) hsame he
+      (.inl (by native_decide)) (by rw [hd]; exact hseg.outAt) hsame he
     have hinp := local_ew_keep hpre hf (by decide : 56 + 24 ≤ 3648) (by decide : 1248 + 32 ≤ 3648) hN
-      (.inl (by decide)) (by rw [hd]; exact hseg.inputAt) hsame he
+      (.inl (by native_decide)) (by rw [hd]; exact hseg.inputAt) hsame he
     have hrows : CommitRows m0 z ow iw :=
       hseg.rows.keep hpre (R := fun q => InRange (loc m0 1248) 32 q ∨
         InRange (tA m0) tstateBytes q ∨ InRange (stackBelow st.data readScalarStack) readScalarStack q)
@@ -107,9 +107,9 @@ public theorem runReadCommit [Host] {k : Nat} {m0 m : MachineData} {a : Region} 
     have hwfz := body_wf hpre.1 hb
     have hmz := body_match hpre.1 hb
     refine exec_then (b9_in_code.trans hp.1 (by simp [b9])) e9 hwfz hmz fun br hmb hpcb ↦ ?_
-    have hbody := body_step hpre.1 hb hwfz hmb rfl rfl (by decide)
+    have hbody := body_step hpre.1 hb hwfz hmb rfl rfl (by native_decide)
     have hdb : br.data.dmem = z.dmem := hmb.dmem_eq hwfz rfl
-    have hrg := batch_kept hregs hmz hmb (by decide)
+    have hrg := batch_kept hregs hmz hmb (by native_decide)
     have h26b : br.data.regs.getXReg .X26 = z.regs.getXReg .X26 := UInt64.toBitVec_inj.mp (hmb.regs .X26 _ rfl)
     have h26' := (congrArg UInt64.toNat ((h26b.trans (hsv.1 .X26 rfl)).trans h26)).trans hseg.x26
     have hc := read_flag hop

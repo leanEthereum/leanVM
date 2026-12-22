@@ -641,8 +641,8 @@ theorem inner (hp : Placed code k) {m0 : MachineData} (hpre : InsertionSortPre m
       fun s' hm' hpc'' ↦ ?_
     obtain ⟨hw, hv0, hv1⟩ := after_eq run_b15 ▸ b15_facts
     have hsame := same_of_region hm' hwf (r := 0) rfl hw
-    have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by decide) hv0
-    have w1 := Match.wordAt_write hm' (r := 0) (o := 8) rfl (by decide) hv1
+    have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by native_decide) hv0
+    have w1 := Match.wordAt_write hm' (r := 0) (o := 8) rfl (by native_decide) hv1
     simp only [Sym.eval, Env.ofMachine_regs, UInt64.ofBitVec_toBitVec] at w0 w1
     rw [add_ofNat_zero'] at w0
     rw [show s.data.regs.getXReg .X9 = cur[j]!.toUInt64 from hc.x9,

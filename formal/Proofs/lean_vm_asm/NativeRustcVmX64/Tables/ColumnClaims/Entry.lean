@@ -52,19 +52,19 @@ theorem entry {pc firstPc next : Int64} {lEnd : Label}
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial
       ⟨by show reg st1.data .rdi = _; rw [hdi]; simp, trivial⟩
   have hn : (EvalEnv m0 st1.data).load 1 (4024 * 0 + 728) 8 = BitVec.ofNat 64 (cnt ev 0) := by
-    rw [evalEnv_load]; exact cnt_word hpre (same_ev hpre hb) (by decide)
-  have hle := cnt_le hpre (t := 0) (by decide)
+    rw [evalEnv_load]; exact cnt_word hpre (same_ev hpre hb) (by native_decide)
+  have hle := cnt_le hpre (t := 0) (by native_decide)
   refine count.run hwf2 (fun _ h ↦ by cases h) hm2 hpc1 fun st2 S hm3 ⟨hr, hw, he, hc⟩ hpc2 ↦ ?_
   have hrsp : S.reg .rsp = some (.ptr 0 8) := hr (.rsp, .ptr 0 8) (by simp)
   have hkeep : keepsRegs (evalS (.reg .rdi)) S (.rsp :: freeRegs slots) = true := by
     rw [freeRegs_slots]; simp only [keepsRegs, List.all_cons, List.all_nil, Bool.and_true, hrsp]; rfl
   have hframe : FrameAt m0 st2.data := by
-    refine ⟨Body.of_frame hb hS F_le hwf2 hm2 hm3 hkeep hw (by decide) slots_ok, ?_, ?_⟩
-    · have hwrite := wordAt_of_write hm3 (r := 0) (b := stackBelow m0 F) (sz := F + 8) rfl (by decide) he
+    refine ⟨Body.of_frame hb hS F_le hwf2 hm2 hm3 hkeep hw (by native_decide) slots_ok, ?_, ?_⟩
+    · have hwrite := wordAt_of_write hm3 (r := 0) (b := stackBelow m0 F) (sz := F + 8) rfl (by native_decide) he
       unfold fw
       rw [NativeRustcVm.wordOf_of_wordAt hwrite, UInt64.toBitVec_ofBitVec]
       exact hdi
-    · have hwrite := wordAt_of_write hm3 (r := 0) (b := stackBelow m0 F) (sz := F + 8) rfl (by decide) hc
+    · have hwrite := wordAt_of_write hm3 (r := 0) (b := stackBelow m0 F) (sz := F + 8) rfl (by native_decide) hc
       unfold fw
       rw [NativeRustcVm.wordOf_of_wordAt hwrite, UInt64.toBitVec_ofBitVec]
       exact hsi
@@ -77,8 +77,8 @@ theorem entry {pc firstPc next : Int64} {lEnd : Label}
       (NativeRustcVm.inRange_add hi (by have := hCR.2; unfold NoWrap at this; omega))
     have mono : ∀ {L : Nat}, L ≤ F + 8 → ¬InRange (stackBelow m0 F) L
         (reg m0 .rsi + BitVec.ofNat 64 i) := fun hL hin ↦ hni (by unfold InRange at hin ⊢; omega)
-    rw [frame_keep hwf2 hm3 (by decide) hw (mono (by decide))]
-    exact frame_keep hwf hm1 (by decide) hw0 (mono (by decide))
+    rw [frame_keep hwf2 hm3 (by native_decide) hw (mono (by native_decide))]
+    exact frame_keep hwf hm1 (by native_decide) hw0 (mono (by native_decide))
   refine cont st2 hp hcl' ?_
   simp only [PcOk, emptyTest_eval hn hle, decide_eq_true_eq] at hpc2
   exact hpc2

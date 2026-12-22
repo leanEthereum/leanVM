@@ -185,9 +185,9 @@ theorem bytesAt_child (hpre : r.Pre) (hF : r.Frame m) {m' : MachineData} {S : SS
   simp only [childAt, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hw
   obtain ⟨h0, h8, h16⟩ := hw
   exact bytesAt_20 (by split <;> assumption)
-    (chunk hpre hF hm hz (by decide) (by decide) ho nodeFirst h0 hcur hl hsib hs)
-    (chunk hpre hF hm hz (by decide) (by decide) ho nodeFirst h8 hcur hl hsib hs)
-    (chunk hpre hF hm hz (by decide) (by decide) ho nodeFirst h16 hcur hl hsib hs)
+    (chunk hpre hF hm hz (by native_decide) (by native_decide) ho nodeFirst h0 hcur hl hsib hs)
+    (chunk hpre hF hm hz (by native_decide) (by native_decide) ho nodeFirst h8 hcur hl hsib hs)
+    (chunk hpre hF hm hz (by native_decide) (by native_decide) ho nodeFirst h16 hcur hl hsib hs)
 
 omit [Labels] in
 theorem length_nodeAddr (r : Run) (z : Nat) : (nodeAddr r z).length = 22 :=
@@ -225,48 +225,48 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
       trivial ⟨hb0, hb1, trivial⟩ trivial
   refine blk r hp b46_in_code (List.cons_ne_nil _ _) run_b46 hwf hm0 fun st hm hpc ↦ ?_
   -- what the level keeps
-  have hF1 := Run.Frame.of_match r hpre hF hm hwf rfl rfl (by decide)
+  have hF1 := Run.Frame.of_match r hpre hF hm hwf rfl rfl (by native_decide)
   have hK : Keep r z st.data := ⟨hF1,
-    ⟨r.bytesAt_kept hpre hm hwf (by rw [length_keyMem]; decide) hI.1 (by rw [length_keyMem]; decide),
-      r.bytesAt_kept hpre hm hwf (by rw [length_sigMem']; decide) hI.2
-        (by rw [length_sigMem']; decide)⟩,
+    ⟨r.bytesAt_kept hpre hm hwf (by rw [length_keyMem]; native_decide) hI.1 (by rw [length_keyMem]; native_decide),
+      r.bytesAt_kept hpre hm hwf (by rw [length_sigMem']; native_decide) hI.2
+        (by rw [length_sigMem']; native_decide)⟩,
     regIs_ptr hm rfl, regIs_ptr hm rfl, regIs_ptr hm rfl, (hm.regs .X22 _ rfl).trans eval_next,
     regIs_reg hm rfl h23, regIs_ptr hm rfl, (hm.regs .X24 _ rfl).trans eval_pathS,
     regIs_lit hm rfl, regIs_ptr hm rfl⟩
   -- the node's address
   have hA : BytesAt st.data.dmem (r.off 2776) (nodeAddr r z) := by
     have hz4 : ∀ c, c = 0 → (List.range 4).map (byteOf (BitVec.ofNat 64 c)) = be32 0 := by
-      rintro _ rfl; decide
+      rintro _ rfl; native_decide
     rw [nodeAddr, adrs, show List.replicate 9 (0 : UInt8) = [0] ++ List.replicate 8 0 from rfl]
     simp only [List.append_assoc]
-    refine BytesAt.cat (o' := 2777) (write_eval hm 1 (by decide) (.lit 0) (by decide)
-      (show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] by decide)) ?_ (by simp)
-    refine BytesAt.cat (o' := 2785) (write_eval hm 8 (by decide) (.lit 0) (by decide)
-      (show (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = List.replicate 8 0 by decide)) ?_ (by simp)
-    refine BytesAt.cat (o' := 2786) (write_eval hm 1 (by decide) (.lit 2) (by decide)
-      (show (List.range 1).map (byteOf (BitVec.ofNat 64 2)) = [2] by decide)) ?_ (by simp)
-    refine BytesAt.cat (o' := 2790) (write_eval hm 4 (by decide) (.lit 0) (by decide)
+    refine BytesAt.cat (o' := 2777) (write_eval hm 1 (by native_decide) (.lit 0) (by native_decide)
+      (show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] by native_decide)) ?_ (by simp)
+    refine BytesAt.cat (o' := 2785) (write_eval hm 8 (by native_decide) (.lit 0) (by native_decide)
+      (show (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = List.replicate 8 0 by native_decide)) ?_ (by simp)
+    refine BytesAt.cat (o' := 2786) (write_eval hm 1 (by native_decide) (.lit 2) (by native_decide)
+      (show (List.range 1).map (byteOf (BitVec.ofNat 64 2)) = [2] by native_decide)) ?_ (by simp)
+    refine BytesAt.cat (o' := 2790) (write_eval hm 4 (by native_decide) (.lit 0) (by native_decide)
       (hz4 0 rfl)) ?_ (by simp [length_be32])
-    refine BytesAt.cat (o' := 2794) (write_eval hm 4 (by decide)
-      (.un .rev .W32 (.bin .add .W64 (.var 0) (.lit 1))) (by decide) ?_) ?_
+    refine BytesAt.cat (o' := 2794) (write_eval hm 4 (by native_decide)
+      (.un .rev .W32 (.bin .add .W64 (.var 0) (.lit 1))) (by native_decide) ?_) ?_
       (by simp [length_be32])
     · show (List.range 4).map (byteOf (UnOp.apply .rev .W32
         ((Sym.bin .add .W64 (.var 0) (.lit 1)).eval (r.env m (zVars z))))) = _
       rw [eval_next, rev_bytes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    · refine write_eval hm 4 (by decide)
+    · refine write_eval hm 4 (by native_decide)
         (.un .rev .W32 (.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.reg .X20) (.var 0))))
-        (by decide) ?_
+        (by native_decide) ?_
       show (List.range 4).map (byteOf (UnOp.apply .rev .W32 ((Sym.un (.ubfm 1 63) .W64
         (.bin .lsrv .W64 (.reg .X20) (.var 0))).eval (r.env m (zVars z))))) = _
       rw [eval_index hz h23, rev_bytes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (lt_of_le_of_lt
-        (Nat.shiftRight_le _ _) (lt_trans r.e.toNat_lt (by decide)))]
+        (Nat.shiftRight_le _ _) (lt_trans r.e.toNat_lt (by native_decide)))]
   -- the children
-  have hnode := bytesAt_regs hm (o := 6168) (by decide) (by decide) hlc hcur
+  have hnode := bytesAt_regs hm (o := 6168) (by native_decide) (by native_decide) hlc hcur
   have hsib := sib_bytes hI hz
   have hls := length_sib (r := r) hz
-  have hL := bytesAt_child hpre hF hm hz (o := 2856) (by decide) (nodeFirst := true) (by decide)
+  have hL := bytesAt_child hpre hF hm hz (o := 2856) (by native_decide) (nodeFirst := true) (by native_decide)
     hnode hlc hsib hls
-  have hR := bytesAt_child hpre hF hm hz (o := 2876) (by decide) (nodeFirst := false) (by decide)
+  have hR := bytesAt_child hpre hF hm hz (o := 2876) (by native_decide) (nodeFirst := false) (by native_decide)
     hnode hlc hsib hls
   have hC : BytesAt st.data.dmem (r.off 2856) (children r cur z) := by
     rw [eval_bit hz h23] at hL hR
@@ -278,17 +278,17 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
       exact BytesAt.cat hL hR (by rw [hls])
   -- `memset`
   have r0 : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
-  have r2 : st.data.regs.X2.toNat = 344 := x2_eq hm rfl (by decide)
-  refine call_then hpc hc.memset (r.memset_pre hpre hF1 r0 r2 (by decide)) fun st' hpc' hpost ↦ ?_
+  have r2 : st.data.regs.X2.toNat = 344 := x2_eq hm rfl (by native_decide)
+  refine call_then hpc hc.memset (r.memset_pre hpre hF1 r0 r2 (by native_decide)) fun st' hpc' hpost ↦ ?_
   obtain ⟨hB, hout, hS⟩ := r.memset_out r0 r2 hpost
   rw [x1_zero hm rfl] at hB
   have hlch := length_children (r := r) hlc hz
   refine .done _ ⟨by rw [hpc']; rfl, hz, hlc,
-    hK.of_call hpre hS (by decide) (by decide) (by decide) hout, hB, ?_, ?_⟩
-  · exact r.bytesAt_of_call hpre hF1 (by decide) (by decide) hout
-      (by rw [length_nodeAddr]; decide) (by rw [length_nodeAddr]; decide) hA
-  · exact r.bytesAt_of_call hpre hF1 (by decide) (by decide) hout
-      (by rw [hlch]; decide) (by rw [hlch]; decide) hC
+    hK.of_call hpre hS (by native_decide) (by native_decide) (by native_decide) hout, hB, ?_, ?_⟩
+  · exact r.bytesAt_of_call hpre hF1 (by native_decide) (by native_decide) hout
+      (by rw [length_nodeAddr]; native_decide) (by rw [length_nodeAddr]; native_decide) hA
+  · exact r.bytesAt_of_call hpre hF1 (by native_decide) (by native_decide) hout
+      (by rw [hlch]; native_decide) (by rw [hlch]; native_decide) hC
 
 end
 

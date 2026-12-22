@@ -53,7 +53,7 @@ private theorem shift_mask {x y : BitVec 64} {e s : Nat} (hx : x.toNat = 2 ^ e) 
   have hw : RegWidth.W64.bits = 64 := rfl
   rw [BitVec.toNat_shiftLeft, hy, hx, Nat.shiftLeft_eq, hw,
     Nat.mod_eq_of_lt (show s < 64 by omega), ← Nat.pow_add, Nat.add_comm e s]
-  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h)
+  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) h)
 
 private theorem bit_limb (b : Bool) (x : EW) (limb : EW → UInt64) (h : limb 0 = 0) :
     (if (!b) = true then BitVec.ofNat 64 0 else (limb x).toBitVec) = (limb (sel b x)).toBitVec := by
@@ -411,7 +411,7 @@ private theorem first_check (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   let x := projectedOf c.mu p + term
   have run : runL s c m0 = if x == c.value then rest2 c p s₁ else none := by
     show (verifyKeccakLayer m0.regs.X1.toNat m0.regs.X2.toNat c).run s = _
-    rw [run_rest, show LeanVM.Protocol.Verifier.productBits = 47 by decide, hread]
+    rw [run_rest, show LeanVM.Protocol.Verifier.productBits = 47 by native_decide, hread]
     rfl
   have bad (hn : x ≠ c.value) : runL s c m0 = none := by rw [run]; simp [hn]
   have good (he : x = c.value) : runL s c m0 = rest2 c p s₁ := by rw [run, he]; simp
@@ -431,7 +431,7 @@ private theorem first_check (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       change NativeRustcVm.BytesAt m0.dmem (cA m0 + BitVec.ofNat 64 0) (NativeRustcVm.ewBytes c.value)
       rw [NativeRustcVm.addr_add_zero]
       exact (pre_claim h).1
-    have hw := claim_keep h hb (o := 0) (by rw [NativeRustcVm.length_ewBytes]; decide) hv
+    have hw := claim_keep h hb (o := 0) (by rw [NativeRustcVm.length_ewBytes]; native_decide) hv
     change NativeRustcVm.BytesAt m.dmem (cA m0 + BitVec.ofNat 64 0) (NativeRustcVm.ewBytes c.value) at hw
     rw [NativeRustcVm.addr_add_zero] at hw
     exact hw
@@ -594,7 +594,7 @@ private theorem local_mul (h : VerifyLayerPre a s c m0) {st : MachineState} (hb 
       SameOutside st.data.dmem m'.dmem
         (fun q ↦ InRange (stackBelow st.data ewMulStack) ewMulStack q ∨ InRange (loc m0 o) 24 q) →
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
-  have hN : frameBytes + ewMulStack ≤ verifyLayerStack := by decide
+  have hN : frameBytes + ewMulStack ≤ verifyLayerStack := by native_decide
   have cp := (ctx h).outOk (hb.at_ h) hN hp
   have cq := (ctx h).outOk (hb.at_ h) hN hq
   exact mul_call h hb hs ho hpc h0 (h1.symm ▸ hx) (h2.symm ▸ hy)
@@ -669,18 +669,18 @@ private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       runL s c m0 = rest2 c p s₁ → Eventually (step1 Host.exe) (Goal a s c m0) st') :
     Eventually (step1 Host.exe) (Goal a s c m0) st := by
   have hsize := NativeRustcVm.Sumcheck.readScalars_size hread
-  refine block h hi.after.frame (blk hp b25_in_code (by simp [b25])) e25 hpc rfl (by decide)
+  refine block h hi.after.frame (blk hp b25_in_code (by simp [b25])) e25 hpc rfl (by native_decide)
     fun st1 hb1 hm1 hc1 ↦ ?_
-  have hi1 := hi.block h hsize hb1 hm1 (by decide) (by decide) (Bus.KeepRegs.of_block hm1 rfl)
+  have hi1 := hi.block h hsize hb1 hm1 (by native_decide) (by native_decide) (Bus.KeepRegs.of_block hm1 rfl)
   have hW := load_ew (env := Env.ofMachine st.data [(base m0 frameBytes, frameBytes)]) (r := 0) (o := 2824) hY
   have hI : EWAt st1.data.dmem (loc m0 1328) (y + x) := by
     rw [NativeRustcVm.ewAt_iff]
-    have v0 := write_word hm1 (o := 1328) (by decide)
-      (v := .bin .eor .W64 (.load 0 2824 8) (.reg .X22)) (by decide)
-    have v1 := write_word hm1 (o := 1336) (by decide)
-      (v := .bin .eor .W64 (.load 0 2832 8) (.reg .X23)) (by decide)
-    have v2 := write_word hm1 (o := 1344) (by decide)
-      (v := .bin .eor .W64 (.load 0 2840 8) (.reg .X28)) (by decide)
+    have v0 := write_word hm1 (o := 1328) (by native_decide)
+      (v := .bin .eor .W64 (.load 0 2824 8) (.reg .X22)) (by native_decide)
+    have v1 := write_word hm1 (o := 1336) (by native_decide)
+      (v := .bin .eor .W64 (.load 0 2832 8) (.reg .X23)) (by native_decide)
+    have v2 := write_word hm1 (o := 1344) (by native_decide)
+      (v := .bin .eor .W64 (.load 0 2840 8) (.reg .X28)) (by native_decide)
     change (Env.ofMachine st.data [(base m0 frameBytes, frameBytes)]).load 0 2824 8 = y.c0.toBitVec ∧
       (Env.ofMachine st.data [(base m0 frameBytes, frameBytes)]).load 0 2832 8 = y.c1.toBitVec ∧
       (Env.ofMachine st.data [(base m0 frameBytes, frameBytes)]).load 0 2840 8 = y.c2.toBitVec at hW
@@ -713,7 +713,7 @@ private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     rw [h1, hn]
     have hC := ws_ok h (w := ⟨cA m0, claimBytes⟩) (by simp)
     have hA := ws_stack h (w := ⟨cA m0, claimBytes⟩) (by simp)
-    have hN : frameBytes + sumEStack ≤ verifyLayerStack := by decide
+    have hN : frameBytes + sumEStack ≤ verifyLayerStack := by native_decide
     have hn' : 32 + 24 * c.mu.size ≤ claimBytes := by unfold claimBytes; omega
     have hn := NativeRustcVm.NoWrap.sub hC.2 hn'
     have ha := (ctx h).apart (hb1.at_ h) hN hA
@@ -727,13 +727,13 @@ private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       omega
   have hcall : st1.pc = Labels.label NativeRustcVmArm.Vm.SumE.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b26Offset) := by simpa only [PcOk, Nat.add_assoc, b25_next] using hc1
-  refine sum_call h hb1 hSum (o := 2824) (by decide) hcall (hm1.regs .X0 (.ptr 0 2824) rfl)
+  refine sum_call h hb1 hSum (o := 2824) (by native_decide) hcall (hm1.regs .X0 (.ptr 0 2824) rfl)
     hn hMuSize (h1.symm ▸ hM) hs fun m2 hb2 hsum hg2 hk2 hm2 ↦ ?_
-  have hi2 := hi1.call h hsize hb2 (by decide) (by decide) (by decide) hg2 hk2 hm2
-  have hI2 : EWAt m2.dmem (loc m0 1328) (y + x) := call_keep h hb1 (by decide) (by decide)
-    hm2 (by rw [NativeRustcVm.length_ewBytes]; decide)
-    (.inl (by rw [NativeRustcVm.length_ewBytes]; decide)) hI
-  refine block h hb2 (blk hp b26_in_code (by simp [b26])) e26Fr rfl rfl (by decide)
+  have hi2 := hi1.call h hsize hb2 (by native_decide) (by native_decide) (by native_decide) hg2 hk2 hm2
+  have hI2 : EWAt m2.dmem (loc m0 1328) (y + x) := call_keep h hb1 (by native_decide) (by native_decide)
+    hm2 (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+    (.inl (by rw [NativeRustcVm.length_ewBytes]; native_decide)) hI
+  refine block h hb2 (blk hp b26_in_code (by simp [b26])) e26Fr rfl rfl (by native_decide)
     fun st3 hb3 hm3 hc3 ↦ ?_
   have hd3 := hm3.dmem_eq (wf_fr h hb2) rfl
   change st3.data.dmem = m2.dmem at hd3
@@ -743,10 +743,10 @@ private theorem iota_finish (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     (Bus.KeepRegs.of_block hm3 rfl)
   have hc : st3.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st3.data = Host.addrOf (k + b27Offset) :=
     by simpa only [PcOk, Nat.add_assoc, b26_next] using hc3
-  refine local_mul h hb3 hMul (o := 1744) (p := 1328) (q := 2824) (by decide) (by decide) (by decide)
+  refine local_mul h hb3 hMul (o := 1744) (p := 1328) (q := 2824) (by native_decide) (by native_decide) (by native_decide)
     hc (hm3.regs .X0 (.ptr 0 1744) rfl) (hm3.regs .X1 (.ptr 0 1328) rfl) (hm3.regs .X2 (.ptr 0 2824) rfl)
     (hd3.symm ▸ hI2) (hd3.symm ▸ hsum) fun m4 hb4 hv hg4 hk4 hm4 ↦ ?_
-  have hi4 := hi3.call h hsize hb4 (by decide) (by decide) (by decide) hg4 hk4 hm4
+  have hi4 := hi3.call h hsize hb4 (by native_decide) (by native_decide) (by native_decide) hg4 hk4 hm4
   rw [hAdd] at hv
   exact first_check hp h hread rfl hi4.after hi4.proj0 hi4.proj1 hi4.proj2 hv cont
 
@@ -793,7 +793,7 @@ private theorem weights_of_live (h : VerifyLayerPre a s c m0) {m : MachineData}
     · exact (NativeRustcVm.addr_add_zero _).symm
     · rfl
   have hbound : o + 24 * c.weights.size ≤ NativeRustcVm.KeccakGkr.scratchBytes := by
-    rw [hsize]; unfold o; split <;> decide
+    rw [hsize]; unfold o; split <;> native_decide
   have hw' : EWsAt m0.dmem (off (sA m0) o) c.weights.toList := hAddr ▸ hw.2
   rw [hAddr]
   exact ⟨by omega, NativeRustcVm.NoWrap.sub hC.2 hbound,
@@ -812,9 +812,9 @@ private theorem rc_index [Labels] {env : Env} {x : Sym} {n i : Nat}
 
 private theorem rc_word (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : Body m0 m)
     {i : Nat} (hi : i < 24) : WordAt m.dmem (off rcAddr (8 * i)) (keccakRCW.getD i 0) := by
-  have hrc := (ctx h).rcAt (Nc := 0) (hb.at_ h) (by decide)
+  have hrc := (ctx h).rcAt (Nc := 0) (hb.at_ h) (by native_decide)
   have hi' : i < LeanVM.Parameters.keccakRC.length := by
-    have hl : LeanVM.Parameters.keccakRC.length = 24 := by decide
+    have hl : LeanVM.Parameters.keccakRC.length = 24 := by native_decide
     rwa [hl]
   have hw := hrc.1.getElem hi'
   have he : keccakRCW.getD i 0 = LeanVM.Parameters.keccakRC[i] := by
@@ -866,13 +866,13 @@ private theorem mask_product (h : VerifyLayerPre a s c m0)
   have ho' : o + 24 ≤ frameBytes := by unfold frameBytes; omega
   refine block h hi.after.frame placed he hpc (hsp.trans rfl) hw fun st1 hb1 hm1 hc1 ↦ ?_
   have hi1 := hi.block h hp hb1 hm1 (fun w hw' ↦
-    ⟨(hw w hw').1, (hw w hw').2.trans (by decide)⟩) (fun w hmem hr ↦ (hlo w hmem hr).trans' (by decide))
+    ⟨(hw w hw').1, (hw w hw').2.trans (by native_decide)⟩) (fun w hmem hr ↦ (hlo w hmem hr).trans' (by native_decide))
     (Bus.KeepRegs.of_block hm1 hkeep)
   have hL : EWAt st1.data.dmem (loc m0 1744) (bitsOf c.weights rc) := by
-    rw [bits_eq, show 64 = 2 * 32 by decide, bits_pair_sum, ew_add_comm', NativeRustcVm.ewAt_iff]
-    have v0 := write_word hm1 (o := 1744) (by decide) hw0
-    have v1 := write_word hm1 (o := 1752) (by decide) hw1
-    have v2 := write_word hm1 (o := 1760) (by decide) hw2
+    rw [bits_eq, show 64 = 2 * 32 by native_decide, bits_pair_sum, ew_add_comm', NativeRustcVm.ewAt_iff]
+    have v0 := write_word hm1 (o := 1744) (by native_decide) hw0
+    have v1 := write_word hm1 (o := 1752) (by native_decide) hw1
+    have v2 := write_word hm1 (o := 1760) (by native_decide) hw2
     simp only [Sym.eval, Env.ofMachine, eor64, hAcc.even0, hAcc.even1, hAcc.even2,
       hAcc.odd0, hAcc.odd1, hAcc.odd2, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec] at v0 v1 v2
     refine ⟨v0, ?_, ?_⟩
@@ -894,12 +894,12 @@ private theorem mask_product (h : VerifyLayerPre a s c m0)
     have hc : BitVec.ofInt 64 (Int.ofNat o) = BitVec.ofNat 64 o := BitVec.ofInt_natCast 64 o
     rw [hc] at h
     exact h
-  refine local_mul h hb1 hMul (o := 2824) (p := o) (q := 1744) (by decide) ho' (by decide) hc
+  refine local_mul h hb1 hMul (o := 2824) (p := o) (q := 1744) (by native_decide) ho' (by native_decide) hc
     (hm1.regs .X0 (.ptr 0 2824) hx0) h1 (hm1.regs .X2 (.ptr 0 1744) hx2) hX1 hL
     fun m2 hb2 hV hg2 hk2 hm2 ↦ ?_
-  exact cont m2 (hi1.call h hp hb2 (by decide) (by decide) (by decide) hg2 hk2 hm2) hV
+  exact cont m2 (hi1.call h hp hb2 (by native_decide) (by native_decide) (by native_decide) hg2 hk2 hm2) hV
     ((Bus.KeepRegs.of_block hm1 hg).trans (Bus.KeepRegs.of_call hg2 rfl))
-    (fun hs hb ↦ call_keep h hb1 (by decide) (by decide) hm2 (by unfold frameBytes; omega)
+    (fun hs hb ↦ call_keep h hb1 (by native_decide) (by native_decide) hm2 (by unfold frameBytes; omega)
       (.inl (by omega)) (keep1 hs hb))
 
 private theorem bits_zero {m m' : MachineData} {S : SState} {rs : List (BitVec 64 × Nat)}
@@ -945,7 +945,7 @@ private theorem iota_rc2 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   let rc := keccakRCW.getD (23 - m0.regs.X2.toNat) 0
   have he : (idx.eval env).toNat = 23 - m0.regs.X2.toNat :=
     rc_index (x := .reg .X22) (n := 23) (by change (st.data.regs.getXReg .X22).toNat = _; rw [h22])
-      (by omega) (by decide)
+      (by omega) (by native_decide)
   have hmatch : Match env rc2S st.data := by
     refine match_external h hi.after.frame ?_ (fun h ↦ Bool.noConfusion h) (by simp) ?_ (by simp)
     · intro r v hr
@@ -988,15 +988,15 @@ private theorem iota_rc2 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have ht : st1.pc = Host.addrOf (k + b23Offset) := by simpa only [PcOk, Nat.add_assoc, b22_next] using hc1
   refine bits_loop (j := b23Offset) (next := b24Offset) (blk hp b23_in_code (by simp [b23])) e23
     b23_next (hp.label label_16_at) hn hw hws rc (m := st1.data) ?_
-    32 0 st1 rfl (by decide) ht rfl rfl (fun _ _ ↦ rfl) hhead
+    32 0 st1 rfl (by native_decide) ht rfl rfl (fun _ _ ↦ rfl) hhead
     (bits_zero hm1 rfl rfl rfl rfl rfl rfl)
   intro st2 hp2 hd2 hsp2 hg2 ha2
   have hi2 := hi1.read hd2 hsp2 (fun r hr ↦ hg2 r (live_preserved hr))
   have hseg2 : EWAt st2.data.dmem (loc m0 1256) ((segs m0 c).getD 1 0) :=
     (hd2.trans hd1).symm ▸ hseg
   refine mask_product (k := k) h hMul hsize (o := 1256) (next := b25Offset)
-    (blk hp b24_in_code (by simp [b24])) e24 b24_next rfl (by decide) (by decide) rfl rfl (by decide)
-    rfl rfl rfl (by decide) (by decide) (by decide) hp2 hi2 hseg2 ha2 ?_
+    (blk hp b24_in_code (by simp [b24])) e24 b24_next rfl (by native_decide) (by native_decide) rfl rfl (by native_decide)
+    rfl rfl rfl (by native_decide) (by native_decide) (by native_decide) hp2 hi2 hseg2 ha2 ?_
   intro m3 hi3 hterm1 hg3 _
   have hregs : m3.regs.getXReg .X22 = (term0 m0 c).c0 ∧
       m3.regs.getXReg .X23 = (term0 m0 c).c1 ∧ m3.regs.getXReg .X28 = (term0 m0 c).c2 :=
@@ -1029,7 +1029,7 @@ private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have hscratch : env.load 0 72 8 = m0.regs.X4.toBitVec := word_load hi.scratch
   have he : (idx.eval env).toNat = 11 - m0.regs.X2.toNat :=
     rc_index (x := .load 0 64 8) (n := 11)
-      (by rw [Sym.eval, hstep]; rfl) (by omega) (by decide)
+      (by rw [Sym.eval, hstep]; rfl) (by omega) (by native_decide)
   have hmatch : Match env rc1S st.data := by
     refine match_external h hi.frame (by simp) (fun h ↦ Bool.noConfusion h) ?_ ?_ (by simp)
     · intro l r hl
@@ -1048,9 +1048,9 @@ private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have hwf : env.WF := wf_external h hi.frame (ro_ok h (r := rcRegion) (by simp))
     (ro_stack h (r := rcRegion) (by simp))
   refine exec_at (blk hp b19_in_code (by simp [b19])) e19 hwf hpc hmatch fun st1 hm1 hc1 ↦ ?_
-  have hb1 := hi.frame.block_ext h hm1 hwf rfl (by decide) (by decide)
-  have ht1 := block_ts h hm1 hwf (by decide) hi.ts
-  have hin := hi.inputs.trans (before_block h hm1 hwf (by decide))
+  have hb1 := hi.frame.block_ext h hm1 hwf rfl (by native_decide) (by native_decide)
+  have ht1 := block_ts h hm1 hwf (by native_decide) hi.ts
+  have hin := hi.inputs.trans (before_block h hm1 hwf (by native_decide))
   let running : Sym := .bin .add .W64 (.load 0 72 8) (.lit 38400)
   let isFirst : SBool := .cmp .eq .W64 (.load 0 64 8) (.lit 0)
   have hrunning : running.eval env = off (sA m0) weightsOff := by
@@ -1064,7 +1064,7 @@ private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     · have hNe : m0.regs.X2.toBitVec ≠ BitVec.ofNat 64 0 := fun h ↦ hz (congrArg BitVec.toNat h)
       rw [decide_eq_false hz, decide_eq_false hNe]
   have htr : WordAt st1.data.dmem (loc m0 80) (UInt64.ofBitVec (off (sA m0) weightsOff)) := by
-    have hh := write_word hm1 (o := 80) (by decide) (v := running) (by decide)
+    have hh := write_word hm1 (o := 80) (by native_decide) (v := running) (by native_decide)
     rw [hrunning] at hh
     exact hh
   have h25 : (st1.data.regs.getXReg .X25).toBitVec = layerInputWeights m0 := by
@@ -1103,17 +1103,17 @@ private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       WordAt st1.data.dmem (loc m0 o) w :=
     keep (by rw [NativeRustcVm.length_wordBytes]; exact hn) (by rw [NativeRustcVm.length_wordBytes]; exact ha) hb
   have hi1 : IotaLive m0 a c p s₁ st1.data :=
-    ⟨⟨hb1, hin, ht1, keep (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsize]; decide)
-      (.inr (by decide)) hi.product, h25,
+    ⟨⟨hb1, hin, ht1, keep (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsize]; native_decide)
+      (.inr (by native_decide)) hi.product, h25,
       (congrArg UInt64.toNat (reg_of hm1 (r := .X27) (r' := .X27) rfl)).trans h27,
       (congrArg UInt64.toBitVec (reg_of hm1 (r := .X29) (r' := .X29) rfl)).trans h29,
-      kp (o := 56) (by decide) (by decide) hi.t, kp (o := 72) (by decide) (by decide) hi.scratch, htr,
-      kp (o := 88) (by decide) (by decide) hi.claim, kp (o := 48) (by decide) (by decide) hi.muDest⟩,
+      kp (o := 56) (by native_decide) (by native_decide) hi.t, kp (o := 72) (by native_decide) (by native_decide) hi.scratch, htr,
+      kp (o := 88) (by native_decide) (by native_decide) hi.claim, kp (o := 48) (by native_decide) (by native_decide) hi.muDest⟩,
       (reg_of hm1 (r := .X20) (r' := .X20) rfl).trans hi.proj0,
       (reg_of hm1 (r := .X21) (r' := .X21) rfl).trans hi.proj1,
       (reg_of hm1 (r := .X24) (r' := .X24) rfl).trans hi.proj2,
       (congrArg UInt64.toNat (reg_of hm1 (r := .X26) (r' := .X26) rfl)).trans hi.muSize,
-      kp (o := 96) (by decide) (by decide) hi.mu⟩
+      kp (o := 96) (by native_decide) (by native_decide) hi.mu⟩
   have he19 : (st1.data.regs.getXReg .X19).toBitVec = rcAddr := hm1.regs .X19 (.label rcL) rfl
   have he22 : st1.data.regs.getXReg .X22 = m0.regs.X2 :=
     UInt64.toBitVec_inj.mp ((hm1.regs .X22 (.load 0 64 8) rfl).trans hstep)
@@ -1121,17 +1121,17 @@ private theorem iota_rc1 (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have ht : st1.pc = Host.addrOf (k + b20Offset) := by simpa only [PcOk, Nat.add_assoc, b19_next] using hc1
   refine bits_loop (j := b20Offset) (next := b21Offset) (blk hp b20_in_code (by simp [b20])) e20
     b20_next (hp.label label_14_at) hn hw hws rc (m := st1.data) ?_
-    32 0 st1 rfl (by decide) ht rfl rfl (fun _ _ ↦ rfl) hhead
+    32 0 st1 rfl (by native_decide) ht rfl rfl (fun _ _ ↦ rfl) hhead
     (bits_zero hm1 rfl rfl rfl rfl rfl rfl)
   intro st2 hp2 hd2 hsp2 hg2 ha2
   have hi2 := hi1.read hd2 hsp2 (fun r hr ↦ hg2 r (live_preserved hr))
   have hs0 : EWAt st2.data.dmem (loc m0 1232) ((segs m0 c).getD 0 0) := hd2.symm ▸
-    keep (o := 1232) (by rw [NativeRustcVm.length_ewBytes]; decide) (Or.inr (by decide)) hseg0
+    keep (o := 1232) (by rw [NativeRustcVm.length_ewBytes]; native_decide) (Or.inr (by native_decide)) hseg0
   have hs1 : EWAt st2.data.dmem (loc m0 1256) ((segs m0 c).getD 1 0) := hd2.symm ▸
-    keep (o := 1256) (by rw [NativeRustcVm.length_ewBytes]; decide) (Or.inr (by decide)) hseg1
+    keep (o := 1256) (by rw [NativeRustcVm.length_ewBytes]; native_decide) (Or.inr (by native_decide)) hseg1
   refine mask_product (k := k) h hMul hsize (o := 1232) (next := b22Offset)
-    (blk hp b21_in_code (by simp [b21])) e21 b21_next rfl (by decide) (by decide) rfl rfl (by decide)
-    rfl rfl rfl (by decide) (by decide) (by decide) hp2 hi2 hs0 ha2 ?_
+    (blk hp b21_in_code (by simp [b21])) e21 b21_next rfl (by native_decide) (by native_decide) rfl rfl (by native_decide)
+    rfl rfl rfl (by native_decide) (by native_decide) (by native_decide) hp2 hi2 hs0 ha2 ?_
   intro m3 hi3 hterm hg3 hk3
   refine iota_rc2 hp h hMul hSum hread rfl hi3 ?_ ?_ hterm ?_ cont
   · exact (congrArg UInt64.toBitVec ((hg3 .X19 (by simp)).trans (hg2 .X19 (by simp [preserved])))).trans he19

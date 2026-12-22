@@ -39,7 +39,7 @@ theorem ladder_sum_lt {μ r : ℕ} {levels : List Whir.Level} (h : Whir.ladder �
     · cases h
   have key : ∀ μ < Whir.maxLogStack + 1, ∀ r < 5, Whir.Admissible μ r →
       ∀ levels, Whir.ladder μ r = some levels → (levels.map (·.fold)).sum < μ := by
-    decide +kernel
+    native_decide
   have hb : μ < Whir.maxLogStack + 1 ∧ r < 5 := by
     unfold Whir.Admissible at hadm
     omega

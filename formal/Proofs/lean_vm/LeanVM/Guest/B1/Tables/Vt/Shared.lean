@@ -40,7 +40,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 theorem vtZeta1_check : stmtsEqb [.dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOneRunNames [.n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "zeta1_done")]]
     ((vtAt (pos% «verify_tables» "zeta1_done")).take 1) = true := by
-  decide +kernel
+  native_decide
 
 theorem vt_word_g33 : vtW33 = ofK (Parameters.addressOfIndex 33) := by
   rw [vtW33, show (8589934592 : ℕ) = 2 ^ 33 by norm_num, word_two_pow (by norm_num),

@@ -112,9 +112,9 @@ def stepKer0 : Prop :=
 
 instance : Decidable stepKer0 := by unfold stepKer0; infer_instance
 
-theorem step_ker0 : stepKer0 := by decide +kernel
+theorem step_ker0 : stepKer0 := by native_decide
 
-theorem step_ker : ∀ s, 1 ≤ s → s < 12 → stepKer s (stepB s) := by decide +kernel
+theorem step_ker : ∀ s, 1 ≤ s → s < 12 → stepKer s (stepB s) := by native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub

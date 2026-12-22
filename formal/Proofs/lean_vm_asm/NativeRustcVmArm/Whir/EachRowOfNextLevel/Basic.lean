@@ -90,7 +90,7 @@ theorem ctx (h : EachRowNextPre a q rows m0) : Ctx a q rows m0 := by
   obtain ⟨⟨hs, hr, hri, ha, hp, hq, hal, he⟩, hb, hw, hl, hbw, h0, h1, hd⟩ := h
   exact ⟨hs, hr, hri, ha, hp, hq, hal, he, hb, hw, hl, hbw, ⟨h0, h1⟩, hd⟩
 
-theorem frame_le : F ≤ N := by decide
+theorem frame_le : F ≤ N := by native_decide
 
 theorem frame_nw (h : StackOk m0 N) : NoWrap (fb m0) F := (frame_ok h frame_le).2.1
 
@@ -107,12 +107,12 @@ theorem wfInput (h : StackOk m0 N) (f : FR m0 d) {p : BitVec 64} {n : Nat} (hin 
     (envAt m0 d [(p, n)]).WF := EachRow.frameWf_arg f h frame_le hin
 
 theorem frameMatch [Labels] (h : StackOk m0 N) (f : FR m0 d) : Match (envAt m0 d) frameS d :=
-  EachRow.frameMatch f h frame_le (by decide)
+  EachRow.frameMatch f h frame_le (by native_decide)
 
 theorem oneMatch [Labels] (h : StackOk m0 N) (f : FR m0 d) {p : BitVec 64} {n : Nat} {r : XReg}
     (hx : rg d r = p) :
     Match (envAt m0 d [(p, n)]) (init [(F, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) d :=
-  EachRow.frameMatch_arg f h frame_le (by decide) (by simpa using hx)
+  EachRow.frameMatch_arg f h frame_le (by native_decide) (by simpa using hx)
 
 theorem queryLen (h : Ctx a q rows m0) : 8 * nr m0 ≤ 2 ^ 64 := by
   have hn := h.qin.1.2

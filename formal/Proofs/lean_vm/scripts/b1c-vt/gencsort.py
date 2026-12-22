@@ -40,7 +40,7 @@ def group(gi, K, Z):
     L_ = []
     def have_eq(p, a_):
         L_.append(f'  have q{p} : {eq_of(p, a_)} := by\n'
-                  f'    have h := vt_goodAt (rd := rd) (w := w) hl {p} ({stmt(p)}) (by decide +kernel)\n'
+                  f'    have h := vt_goodAt (rd := rd) (w := w) hl {p} ({stmt(p)}) (by native_decide)\n'
                   f'    simpa only [GoodS, fixNe, fixA, Good, Nat.reduceLT, and_self, ↓reduceIte] using h')
     for p, a_ in K + Z:
         if a_[0] in ('const', 'mul'): have_eq(p, a_)
@@ -61,7 +61,7 @@ def group(gi, K, Z):
     (pm, mm), (pr, lr) = rest[0], rest[1]
     assert mm == ('mul', [mm[1][0], SQ, kvar]) and lr[0] == 'load' and lr[1][1] == mm[1][0] and lr[1][2] == RKAT
     rkv = lr[1][0]
-    L_.append(f'  have r1 := vt_readAt (rd := rd) (w := w) hl {pr} (d := .n {lr[1][0]}) (p := .n {lr[1][1]}) (off := {lr[1][2]}) (by decide +kernel) (by decide +kernel)\n'
+    L_.append(f'  have r1 := vt_readAt (rd := rd) (w := w) hl {pr} (d := .n {lr[1][0]}) (p := .n {lr[1][1]}) (off := {lr[1][2]}) (by native_decide) (by native_decide)\n'
               f'    (v := gen ^ (κ * {STRIDE})) (by rw [q{pm}, hk]; exact hrk)')
     pks = rest[-1][0]
     if len(rest) == 3:
@@ -71,13 +71,13 @@ def group(gi, K, Z):
         (pw, cw), (pmk, mk2) = rest[2], rest[3]
         W = cw[1][1][0]
         keyproof = (f'show LoadHolds rd _ _ _\n'
-                    f'    rw [q{pmk}, r1.1, q{pw}, eq_inv_of_mul_eq_one_left (vt_wInv (W := {W}) (b := {b0}) (by decide +kernel))]\n'
+                    f'    rw [q{pmk}, r1.1, q{pw}, eq_inv_of_mul_eq_one_left (vt_wInv (W := {W}) (b := {b0}) (by native_decide))]\n'
                     f'    exact hkey')
     # size: mul a 12 kvar; load sq a 0; chain; load sz 37 gi
     (pzm, zm), (pzr, zr) = Z[0], Z[1]
     assert zm == ('mul', [zm[1][0], SQ, kvar]) and zr[0] == 'load' and zr[1][2] == 0
     sqv = zr[1][0]
-    L_.append(f'  have r2 := vt_readAt (rd := rd) (w := w) hl {pzr} (d := .n {zr[1][0]}) (p := .n {zr[1][1]}) (off := {zr[1][2]}) (by decide +kernel) (by decide +kernel)\n'
+    L_.append(f'  have r2 := vt_readAt (rd := rd) (w := w) hl {pzr} (d := .n {zr[1][0]}) (p := .n {zr[1][1]}) (off := {zr[1][2]}) (by native_decide) (by native_decide)\n'
               f'    (v := gen ^ 2 ^ κ) (by rw [q{pzm}, hk]; exact hsq)')
     chain = Z[2:-1]
     szv = Z[-1][1][1][0]
@@ -90,7 +90,7 @@ def group(gi, K, Z):
     pzs = Z[-1][0]
     rl = [pr, pks, pzr, pzs]
     restl = ',\n    '.join(stmt(p) for p in rl)
-    L_.append(f'  refine vt_blockR hl {a} {L} [\n    {restl}] (by decide +kernel) ?_\n'
+    L_.append(f'  refine vt_blockR hl {a} {L} [\n    {restl}] (by native_decide) ?_\n'
               f'  intro s hs _\n'
               f'  simp only [List.mem_cons, List.not_mem_nil, or_false] at hs\n'
               f'  rcases hs with rfl | rfl | rfl | rfl\n'

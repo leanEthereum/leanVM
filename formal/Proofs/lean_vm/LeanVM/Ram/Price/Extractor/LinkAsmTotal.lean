@@ -230,7 +230,7 @@ theorem upToF_price_le {d : Ram.Dict} {bc : List K} {s : ReplayState} (hd : FwdO
     rw [hu₁] at this
     exact le_trans this hπ
   have hRep := replicate_le_closed Op.read (n := 2 + LeanVM.Protocol.Verifier.tables.length)
-    (by decide)
+    (by native_decide)
   have hπd := Nat.mul_le_mul_right dropByteM hπ
   have hrl : rest₁.length * blindOpM ≤ 8 * blindOpM := Nat.mul_le_mul_right _ (by omega)
   have htl : LeanVM.Protocol.Verifier.tables.length = 6 := rfl
@@ -433,11 +433,11 @@ theorem blindF_price_le {bc : List K} (π : Proof) (hbc : bc.length < 2 ^ 64) :
   have hsz : skSizes.length = 8 := rfl
   have htl : LeanVM.Protocol.Verifier.tables.length = 6 := rfl
   have hRep := replicate_le_closed Op.read (n := 2 + LeanVM.Protocol.Verifier.tables.length)
-    (by decide)
+    (by native_decide)
   have hB1 := skelBlindD_price_le skSizes π [] (by rw [commitShapes_skSizes]; simp)
   rw [hsz] at hB1
   have := op_le_word (o := .add) (a := 2) (b := LeanVM.Protocol.Verifier.tables.length)
-    (by decide) (by decide)
+    (by native_decide) (by native_decide)
   rw [blindFC.price_eq]
   rcases hb1 : skelBlindD skSizes π [] with _ | ⟨eb₁, pb₁, rb₁⟩
   · dsimp only
@@ -446,7 +446,7 @@ theorem blindF_price_le {bc : List K} (π : Proof) (hbc : bc.length < 2 ^ 64) :
   rw [commitShapes_skSizes] at hrb₁
   simp only [List.map_nil, List.append_nil, List.map_eq_nil_iff] at hrb₁
   dsimp only at hle₁
-  have hDs := decSizesL_price_le bc eb₁ hbc (by rw [hle₁, hsz]; decide)
+  have hDs := decSizesL_price_le bc eb₁ hbc (by rw [hle₁, hsz]; native_decide)
   dsimp only
   rcases ha : decSizesL bc eb₁ with _ | ⟨lay, ρ⟩
   · dsimp only
@@ -564,8 +564,8 @@ theorem finishFL_price_le_path {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
     (wordsGoD_shaped hd' hroots _) (lvC_price_le ⟨h16, h30⟩ ⟨hr1, hr4⟩ (by omega))
     (capOf_total_le hd' hroots) hL (by rw [Nat.mul_comm]; simpa using hW)
     (fun q ↦ candidateD_price_le_of_decSizesL hd'
-      (hk.fresh (by decide) (by decide) (fresh_empty tagMem))
-      (hk.fresh (by decide) (by decide) (fresh_empty tagCode)) input q)
+      (hk.fresh (by native_decide) (by native_decide) (fresh_empty tagMem))
+      (hk.fresh (by native_decide) (by native_decide) (fresh_empty tagCode)) input q)
   omega
 
 /-! ## The extractor -/
@@ -595,11 +595,11 @@ theorem extractFDL_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     extractFDLC.price Ram.Dict.empty prog input qs π ≤
       cTab + cRep + cInp + cBc + cSeed + cUp + cDb + cFin + 420000 := by
   have hRC : LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price ≤ 1000 := by
-    rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price_eq]; decide
+    rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price_eq]; native_decide
   have := piTable_price_le
   have := rhoTable_price_le
-  have hFR := finRangeFrom_le (n := 13) (by decide) 13 0 rfl
-  have hFR17 := finRangeFrom_le (n := 17) (by decide) 17 0 rfl
+  have hFR := finRangeFrom_le (n := 13) (by native_decide) 13 0 rfl
+  have hFR17 := finRangeFrom_le (n := 17) (by native_decide) 17 0 rfl
   have hPub := publicInputDigest_price_le input
   unfold indexedD at hSeed hUp hDb hFin
   have hRX : replayXFC.price (inpIndexD (replayedD qs).2 (replayedD qs).1) (bytecodeWordsF prog)

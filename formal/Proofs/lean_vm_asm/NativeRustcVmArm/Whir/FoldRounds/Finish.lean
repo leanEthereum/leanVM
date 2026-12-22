@@ -39,7 +39,7 @@ private theorem resultMatch (pre : FoldRoundsPre a s w m) {st : MachineData}
 omit [Host] in
 private theorem b5Writes : ∀ wr ∈ (after b5 (after b4 resultS)).mem,
     (wr.r = 0 ∧ wr.off + wr.n ≤ 80) ∨ (wr.r = 1 ∧ wr.off + wr.n ≤ 24) := by
-  decide +kernel
+  native_decide
 
 /-- The epilogue writes only the claim, and only on a successful sumcheck. -/
 theorem finish (hp : Placed code k) (pre : FoldRoundsPre a s w m) {st : MachineState}
@@ -70,7 +70,7 @@ theorem finish (hp : Placed code k) (pre : FoldRoundsPre a s w m) {st : MachineS
     have hb6 : u.pc = Host.addrOf (k + b6Offset) := by simpa [hp.label (j := b6Offset) label_5_at] using hpu
     refine exec_at (inf b6_in_code (by simp [b6])) (exec_after run_b4 run_b6) hwf hb6 hu
       fun ret hr hpr ↦ ?_
-    obtain ⟨hsv, h30⟩ := hf.ret hr hwf (by simp [slots]) (by decide +kernel)
+    obtain ⟨hsv, h30⟩ := hf.ret hr hwf (by simp [slots]) (by native_decide)
     have hd := hr.dmem_eq hwf rfl
     have hret : ret.pc = retOf m := by simpa only [PcOk, retOf, h30] using hpr
     exact .done _ ⟨hret, hsv, UInt64.toBitVec_inj.mp (hr.regs .X0 (.lit 0) rfl),
@@ -84,7 +84,7 @@ theorem finish (hp : Placed code k) (pre : FoldRoundsPre a s w m) {st : MachineS
     have hb5 : u.pc = Host.addrOf (k + b5Offset) := by simpa using hpu
     refine exec_at (inf b5_in_code (by simp [b5])) (exec_after run_b4 run_b5) hwf hb5 hu
       fun ret hr hpr ↦ ?_
-    obtain ⟨hsv, h30⟩ := hf.ret hr hwf (by simp [slots]) (by decide +kernel)
+    obtain ⟨hsv, h30⟩ := hf.ret hr hwf (by simp [slots]) (by native_decide)
     have hret : ret.pc = retOf m := by simpa only [PcOk, retOf, h30] using hpr
     have hc : EWAt ret.data.dmem (wptr m) c := by
       obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp hout.2
@@ -95,11 +95,11 @@ theorem finish (hp : Placed code k) (pre : FoldRoundsPre a s w m) {st : MachineS
         rwa [show (off (frameBase m) 8) + 16#64 = off (frameBase m) 24 from off_off _ 8 16] at h2)
       apply NativeRustcVm.ewAt_iff.mpr
       refine ⟨?_, ?_, ?_⟩
-      · have hv := Match.wordAt_write hr (r := 1) (o := 0) rfl (by decide) (v := .load 0 8 8) (by decide)
+      · have hv := Match.wordAt_write hr (r := 1) (o := 0) rfl (by native_decide) (v := .load 0 8 8) (by native_decide)
         simpa only [Sym.eval, hl0, UInt64.ofBitVec_toBitVec, BitVec.add_zero] using hv
-      · have hv := Match.wordAt_write hr (r := 1) (o := 8) rfl (by decide) (v := .load 0 16 8) (by decide)
+      · have hv := Match.wordAt_write hr (r := 1) (o := 8) rfl (by native_decide) (v := .load 0 16 8) (by native_decide)
         simpa only [Sym.eval, hl1, UInt64.ofBitVec_toBitVec] using hv
-      · have hv := Match.wordAt_write hr (r := 1) (o := 16) rfl (by decide) (v := .load 0 24 8) (by decide)
+      · have hv := Match.wordAt_write hr (r := 1) (o := 16) rfl (by native_decide) (v := .load 0 24 8) (by native_decide)
         simpa only [Sym.eval, hl2, UInt64.ofBitVec_toBitVec] using hv
     refine .done _ ⟨hret, hsv, UInt64.toBitVec_inj.mp (hr.regs .X0 (.lit 1) rfl),
       (fun _ he ↦ Option.some.inj he ▸ hc), hr.kept hwf, ?_⟩

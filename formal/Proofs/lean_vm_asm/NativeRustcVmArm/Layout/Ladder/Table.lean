@@ -38,18 +38,18 @@ public section
 
 theorem ladder_table : ∀ μ < 31, ∀ r < 5, Whir.Admissible μ r →
     Whir.ladder μ r = some (ladderW μ r) := by
-  decide +kernel
+  native_decide
 
 theorem levels_table : ∀ μ < 31, ∀ r < 5, Whir.Admissible μ r →
     Data.queryLevels.flatten.getD (15 * (r - 1) + (μ - 16)) 0 = nOf μ := by
-  decide +kernel
+  native_decide
 
 theorem queries_le : ∀ j < 360, Data.queryTable.flatten.flatten.getD j 0 ≤ 230 := by
-  decide +kernel
+  native_decide
 
-theorem length_levels : Data.queryLevels.flatten.length = 60 := by decide +kernel
+theorem length_levels : Data.queryLevels.flatten.length = 60 := by native_decide
 
-theorem length_table : Data.queryTable.flatten.flatten.length = 360 := by decide +kernel
+theorem length_table : Data.queryTable.flatten.flatten.length = 360 := by native_decide
 
 theorem admissible_iff {μ r : Nat} : Whir.Admissible μ r ↔ 16 ≤ μ ∧ μ ≤ 30 ∧ 1 ≤ r ∧ r ≤ 4 :=
   Iff.rfl

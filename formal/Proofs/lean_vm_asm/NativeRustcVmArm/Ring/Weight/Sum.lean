@@ -24,7 +24,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m0) (hn : nR m0 
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b20Offset)⟩ := by
   let rs := [(atA m0.regs.X5 i,24)]
   have hc := h.2.2.2.2.1
-  have hwf : (Env.ofMachine m rs).WF := win_wf1 (arg_win hf hc.1 (by change 24*i+24 ≤ 24*64; omega) (by decide))
+  have hwf : (Env.ofMachine m rs).WF := win_wf1 (arg_win hf hc.1 (by change 24*i+24 ≤ 24*64; omega) (by native_decide))
   have hm : Match (Env.ofMachine m rs) sumS m := match_ofMachine ⟨rfl,nofun,trivial⟩ rfl
     trivial trivial trivial ⟨by
       simp only [Sym.eval,eval_add,Env.ofMachine_regs]
@@ -70,7 +70,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m0) (hn : nR m0 
       (Env.ofMachine m rs) = decide (i+1 ≠ 64) := by
     simp only [SBool.eval,CmpOp.apply,low_W64,Sym.eval,Env.ofMachine_regs,eval_add]
     change Bool.not ((m.regs.X8.toBitVec + 24#64) == BitVec.ofNat 64 1536) = _
-    rw [h8,ha,beq_nat (by omega) (by decide)]
+    rw [h8,ha,beq_nat (by omega) (by native_decide)]
     by_cases he : i+1 = 64 <;> simp [he,show 24*(i+1)=1536 ↔ i+1=64 by omega]
   simp only [PcOk,hb',decide_eq_true_eq] at hpc
   by_cases hd : i+1 = 64
@@ -99,7 +99,7 @@ theorem stepSum (hp : Placed code k) (h : RingWeightPre m0) {m : MachineData} (h
   have hv : total st.data = (Acc m0 0).1 := by unfold total; rw [h24,h26,h23]; rfl
   simp only [PcOk] at hpc
   rw [show k+b19Offset+b19.length = k+b20Offset by rw [Nat.add_assoc,b19_next]] at hpc
-  exact at_pc hpc (sumLoop hp h hn (fun _ hf hv ↦ stepExit hp h hf hv) 0 st.data (by decide) hf h20 h8 hv)
+  exact at_pc hpc (sumLoop hp h hn (fun _ hf hv ↦ stepExit hp h hf hv) 0 st.data (by native_decide) hf h20 h8 hv)
 
 end
 

@@ -45,11 +45,11 @@ theorem tableClaimsOf_size (base : Nat) (pt vals : Array EW) :
 def committedWidths : List Nat :=
   (globalColumnBasesW.toList.zip widths).map fun (base, width) ↦ committedWidth base width
 
-theorem globalColumnBasesW_eq : globalColumnBasesW = #[6, 21, 36, 44, 59, 73] := by decide
+theorem globalColumnBasesW_eq : globalColumnBasesW = #[6, 21, 36, 44, 59, 73] := by native_decide
 
 theorem committedWidths_eq : committedWidths = [15, 15, 8, 15, 14, 74] := by
   rw [committedWidths, globalColumnBasesW_eq]
-  decide +kernel
+  native_decide
 
 /-- The first `t` tables' column claims. -/
 def claimsPrefix (ev : Array (Array EW × Array EW)) (t : Nat) : Array ColumnClaimW :=
@@ -59,7 +59,7 @@ def claimsPrefix (ev : Array (Array EW × Array EW)) (t : Nat) : Array ColumnCla
 
 theorem claimsPrefix_six {ev : Array (Array EW × Array EW)} (hev : ev.size = 6) :
     claimsPrefix ev 6 = tableColumnClaims ev := by
-  rw [claimsPrefix, Array.extract_eq_self_of_le (by rw [Array.size_zip, hev, globalColumnBasesW_eq]; decide)]
+  rw [claimsPrefix, Array.extract_eq_self_of_le (by rw [Array.size_zip, hev, globalColumnBasesW_eq]; native_decide)]
   rfl
 
 theorem claimsPrefix_zero (ev : Array (Array EW × Array EW)) : claimsPrefix ev 0 = #[] := by
@@ -91,7 +91,7 @@ theorem claimsPrefix_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6
     have hs : ∀ t < 6, (committedWidths.take (t + 1)).sum =
         (committedWidths.take t).sum + committedWidths.getD t 0 := by
       rw [committedWidths_eq]
-      decide
+      native_decide
     rw [hs t ht']
 
 theorem globalColumnBasesW_get {t : Nat} (ht : t < 6) :
@@ -101,15 +101,15 @@ theorem globalColumnBasesW_get {t : Nat} (ht : t < 6) :
 
 theorem committedWidths_prefix_le {t : Nat} (ht : t ≤ 6) : (committedWidths.take t).sum ≤ 141 := by
   rw [committedWidths_eq]
-  interval_cases t <;> decide
+  interval_cases t <;> native_decide
 
 theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 141 := by
   rw [committedWidths_eq]
-  decide
+  native_decide
 
 theorem widths_prefix_succ {t : Nat} (ht : t < 6) :
     (widths.take (t + 1)).sum = (widths.take t).sum + widths.getD t 0 := by
-  interval_cases t <;> decide
+  interval_cases t <;> native_decide
 
 /-- Phase 4 returns one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)

@@ -260,7 +260,7 @@ def pk8Tail : List Stmt :=
 /-- The loop body's atoms. -/
 def pack8Pre : List Stmt := pk8Head ⧺ pk8Rounds ⧺ pk8Tail
 
-theorem pack8Pre_atoms : pack8Pre.all isAtom = true := by decide +kernel
+theorem pack8Pre_atoms : pack8Pre.all isAtom = true := by native_decide
 
 /-- The loop body, the self-call named `name`. -/
 def pack8T (name : FnId) : List Stmt :=
@@ -286,7 +286,7 @@ def packRemPre : List Stmt :=
       .atom (.add (.n 68) (.n 67) (.n 1)), .atom (.const (.n 69) (word 2 0)),
       .atom (.mul (.n 70) (.n 0) (.n 69))]
 
-theorem packRemPre_atoms : packRemPre.all isAtom = true := by decide +kernel
+theorem packRemPre_atoms : packRemPre.all isAtom = true := by native_decide
 
 /-- The remainder loop's body, the self-call named `name`. -/
 def packRemT (name : FnId) : List Stmt :=
@@ -367,7 +367,7 @@ abbrev PackRemStep (rd : Reader) (rec pp pt x : E) : Prop :=
   PackStep rd 1 (rec * x) (pp * x) (pt * x)
 
 theorem word_16 : word 16 0 = gen ^ 4 := by
-  rw [show (16 : ℕ) = 2 ^ 4 from rfl]; exact word_two_pow (by decide)
+  rw [show (16 : ℕ) = 2 ^ 4 from rfl]; exact word_two_pow (by native_decide)
 
 /-- Pairs read in order from `p`. -/
 theorem readsAt_pairs {p : E} : ∀ (ms : List (E × E)) (o : ℕ),
@@ -477,7 +477,7 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
         exact ⟨by simpa using h1, by simpa using h2⟩
     simpa using this
   · rw [← e5]
-    rw [e365, e364, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)] at S365
+    rw [e365, e364, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by native_decide)] at S365
     simpa [krCap] using S365
   · intro S hS
     have h0 : Inv 0 S := by simpa [Inv] using capV_of_load hst hS
@@ -503,7 +503,7 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
       exact addrT_stateAt (by simp) hA hr
     · rw [← e5]
       refine ⟨S363, ?_, by simpa [CL, pkCl, pkC, krCap] using S362⟩
-      rw [e365, e364, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)] at S365
+      rw [e365, e364, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by native_decide)] at S365
       simpa [krCap] using S365
   · intro hne
     have e : σ (.n 368) = σ (.n 0) * gen + σ (.n 1) := by rw [e368, e367, e366, word_gen]
@@ -583,7 +583,7 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
     · exact n1.1
     · exact n2.1
   · rw [← e5]
-    rw [e58, e57, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)] at L58
+    rw [e58, e57, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by native_decide)] at L58
     simpa [krCap] using L58
   · intro S hS
     obtain ⟨q1, q2, q3⟩ := sq2_run (b := 9) (by simpa using n1.2) (by simpa using n2.2) hz
@@ -603,7 +603,7 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
       rw [← e54]; exact L53
     · rw [← e5]
       refine ⟨L56, ?_, L65⟩
-      rw [e58, e57, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)] at L58
+      rw [e58, e57, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by native_decide)] at L58
       simpa [krCap] using L58
   · intro hne
     have e : σ (.n 68) = σ (.n 0) * gen + σ (.n 1) := by rw [e68, e67, e66, word_gen]

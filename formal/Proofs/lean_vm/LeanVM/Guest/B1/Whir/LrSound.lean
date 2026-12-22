@@ -163,21 +163,21 @@ theorem lr_sound {name l1 l2 : FnId} {cols q : ℕ}
   rw [allOk_append] at hok
   obtain ⟨hok, hlast⟩ := hok
   have hra : resArgs σ 5 = [σ (.n 1), σ (.n 2)] := rfl
-  have hD' : ∀ s < cols, LoadHolds rd (σ (.n 1)) s (D s) := by rw [ha 1 (by decide)]; exact hD
+  have hD' : ∀ s < cols, LoadHolds rd (σ (.n 1)) s (D s) := by rw [ha 1 (by native_decide)]; exact hD
   have hz : σ (.n (5 + 6)) = 0 := by
     have h11 := hok (osCst 11 (word 0 0)) (by simp [resBodyA])
     simp only [osCst, stmtOk_atom, holds_const] at h11
     rw [h11, word_zero]
   obtain ⟨e0, e1⟩ := resBodyG_sound (R := foldRead rd) (np := 5) (F := resStep (lrP cols D) (σ (.n 2)))
-    (Pos := fun i ↦ (Pos i, Fold i)) (by decide) hq8 hqo
-    (show σ (.n 3) = _ by rw [ha 3 (by decide)]; exact h3) (show σ (.n 4) = _ by rw [ha 4 (by decide)]; exact h4)
-    (fun i hi ↦ by rw [ha 0 (by decide)]; exact ⟨hPos i hi, hFold i hi⟩)
+    (Pos := fun i ↦ (Pos i, Fold i)) (by native_decide) hq8 hqo
+    (show σ (.n 3) = _ by rw [ha 3 (by native_decide)]; exact h3) (show σ (.n 4) = _ by rw [ha 4 (by native_decide)]; exact h4)
+    (fun i hi ↦ by rw [ha 0 (by native_decide)]; exact ⟨hPos i hi, hFold i hi⟩)
     (fun m hm0 hm hg ↦ lrLoop1_sound hl1 hcols hm0 hm _ _ _ _ hD' (by rwa [hra] at hg))
     (fun m _ _ hm0 hm hg ↦ lrLoop2_sound hl2 hcols hm0 hm _ _ _ _ hD' (by rwa [hra] at hg)) hok
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd] at hlast
   rw [← hret]
   simp only [List.map_cons, List.map_nil]
-  rw [e0, loadHolds_unique hlast e1, hz, ha 2 (by decide)]
+  rw [e0, loadHolds_unique hlast e1, hz, ha 2 (by native_decide)]
   rfl
 
 end

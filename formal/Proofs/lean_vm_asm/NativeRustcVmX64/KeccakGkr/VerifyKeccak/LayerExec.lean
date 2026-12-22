@@ -93,39 +93,39 @@ public theorem layerCertificate (j : Fin 12) : Nonempty (LayerCertificate j) := 
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · refine ⟨⟨_, _, b15_in_code, by simp [b15], layer_b15, b16_in_code, by simp [b16],
       layer_b16, b15_next, b16_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b17_in_code, by simp [b17], layer_b17, b18_in_code, by simp [b18],
       layer_b18, b17_next, b18_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b19_in_code, by simp [b19], layer_b19, b20_in_code, by simp [b20],
       layer_b20, b19_next, b20_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b21_in_code, by simp [b21], layer_b21, b22_in_code, by simp [b22],
       layer_b22, b21_next, b22_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b23_in_code, by simp [b23], layer_b23, b24_in_code, by simp [b24],
       layer_b24, b23_next, b24_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b25_in_code, by simp [b25], layer_b25, b26_in_code, by simp [b26],
       layer_b26, b25_next, b26_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b27_in_code, by simp [b27], layer_b27, b28_in_code, by simp [b28],
       layer_b28, b27_next, b28_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b29_in_code, by simp [b29], layer_b29, b30_in_code, by simp [b30],
       layer_b30, b29_next, b30_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b31_in_code, by simp [b31], layer_b31, b32_in_code, by simp [b32],
       layer_b32, b31_next, b32_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b33_in_code, by simp [b33], layer_b33, b34_in_code, by simp [b34],
       layer_b34, b33_next, b34_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b35_in_code, by simp [b35], layer_b35, b36_in_code, by simp [b36],
       layer_b36, b35_next, b36_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
   · refine ⟨⟨_, _, b37_in_code, by simp [b37], layer_b37, b38_in_code, by simp [b38],
       layer_b38, b37_next, b38_next, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-      first | rfl | decide +kernel
+      first | rfl | native_decide
 
 end NativeRustcVmX64.KeccakGkr.VerifyKeccak

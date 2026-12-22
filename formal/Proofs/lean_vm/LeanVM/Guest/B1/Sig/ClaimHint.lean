@@ -163,13 +163,13 @@ theorem Hint.claimCells_bytes {h : Hint} (ho : h.Ok) :
   have p : ∀ i < 5, h.p i < 2 ^ 32 := ho.p
   have rt := ho.rt
   have b : ∀ i < 5, h.m i < 2 ^ 64 := ho.m
-  have e1 : (h.rt + 2 ^ 32 * h.p 0) < 2 ^ 64 := by have := p 0 (by decide); omega
-  have e2 : h.p 1 + 2 ^ 32 * h.p 2 < 2 ^ 64 := by have := p 1 (by decide); have := p 2 (by decide); omega
-  have e3 : h.p 3 + 2 ^ 32 * h.p 4 < 2 ^ 64 := by have := p 3 (by decide); have := p 4 (by decide); omega
+  have e1 : (h.rt + 2 ^ 32 * h.p 0) < 2 ^ 64 := by have := p 0 (by native_decide); omega
+  have e2 : h.p 1 + 2 ^ 32 * h.p 2 < 2 ^ 64 := by have := p 1 (by native_decide); have := p 2 (by native_decide); omega
+  have e3 : h.p 3 + 2 ^ 32 * h.p 4 < 2 ^ 64 := by have := p 3 (by native_decide); have := p 4 (by native_decide); omega
   simp only [Hint.claimCells, cellsBytes_cons, cellsBytes_nil, cellBytes_cellOf ho.l0 ho.l1,
-    cellBytes_cellOf e1 e2, cellBytes_cellOf e3 (b 0 (by decide)), cellBytes_cellOf (b 1 (by decide)) (b 2 (by decide)),
-    cellBytes_cellOf (b 3 (by decide)) (b 4 (by decide)), Hint.rootBytes, Hint.pBytes, Hint.msgBytes]
-  rw [leBytes_pack32 rt, leBytes_pack32 (p 1 (by decide)), leBytes_pack32 (p 3 (by decide))]
+    cellBytes_cellOf e1 e2, cellBytes_cellOf e3 (b 0 (by native_decide)), cellBytes_cellOf (b 1 (by native_decide)) (b 2 (by native_decide)),
+    cellBytes_cellOf (b 3 (by native_decide)) (b 4 (by native_decide)), Hint.rootBytes, Hint.pBytes, Hint.msgBytes]
+  rw [leBytes_pack32 rt, leBytes_pack32 (p 1 (by native_decide)), leBytes_pack32 (p 3 (by native_decide))]
   simp only [List.append_assoc, List.append_nil]
 
 /-! ## The words the guest sums -/
@@ -213,17 +213,17 @@ theorem e_two : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-- **The claim's cells** the check writes are the hint's. -/
 theorem Hint.Words.gsig_eq (hw : h.Words hv r rn) (ho : h.Ok) : gsig hv r = h.claimCells := by
-  have hq : gq hv = word (h.p 3 + 2 ^ 32 * h.p 4) 0 := hw.pack_p ho (i := 3) (j := 4) (by decide) (by decide)
+  have hq : gq hv = word (h.p 3 + 2 ^ 32 * h.p 4) 0 := hw.pack_p ho (i := 3) (j := 4) (by native_decide) (by native_decide)
   have h1 : gdg1 hv r + r + hv 5 = (hv 5 + word (2 ^ 32) 0 * hv 0) + y * (hv 1 + word (2 ^ 32) 0 * hv 2) := by
     unfold gdg1
     linear_combination r * e_two
-  have h2 : hv 1 + word (2 ^ 32) 0 * hv 2 = word (h.p 1 + 2 ^ 32 * h.p 2) 0 := hw.pack_p ho (i := 1) (j := 2) (by decide) (by decide)
+  have h2 : hv 1 + word (2 ^ 32) 0 * hv 2 = word (h.p 1 + 2 ^ 32 * h.p 2) 0 := hw.pack_p ho (i := 1) (j := 2) (by native_decide) (by native_decide)
   have h3 : hv 5 + word (2 ^ 32) 0 * hv 0 = word (h.rt + 2 ^ 32 * h.p 0) 0 := by
-    rw [hw.rt, hw.p 0 (by decide), pack32 ho.rt (ho.p 0 (by decide))]
+    rw [hw.rt, hw.p 0 (by native_decide), pack32 ho.rt (ho.p 0 (by native_decide))]
   simp only [gsig, Hint.claimCells, h1, h2, h3, hq, hw.l0, hw.l1,
-    show hv 8 = word (h.m 0) 0 from hw.m 0 (by decide), show hv 9 = word (h.m 1) 0 from hw.m 1 (by decide),
-    show hv 10 = word (h.m 2) 0 from hw.m 2 (by decide), show hv 11 = word (h.m 3) 0 from hw.m 3 (by decide),
-    show hv 12 = word (h.m 4) 0 from hw.m 4 (by decide), pack_y]
+    show hv 8 = word (h.m 0) 0 from hw.m 0 (by native_decide), show hv 9 = word (h.m 1) 0 from hw.m 1 (by native_decide),
+    show hv 10 = word (h.m 2) 0 from hw.m 2 (by native_decide), show hv 11 = word (h.m 3) 0 from hw.m 3 (by native_decide),
+    show hv 12 = word (h.m 4) 0 from hw.m 4 (by native_decide), pack_y]
 
 /-- **The digest input's cells** `dg[1]`, `dg[2]`, `dg[3]`, `dg[5]`, `dg[6]`, `dg[7]` are the
 numbers' cells, with `R`'s last four bytes `rn`, FRAME's first four `f` and the tail `T`. -/
@@ -233,11 +233,11 @@ theorem Hint.Words.gdg_eq (hw : h.Words hv r rn) (ho : h.Ok) (hrn : rn < 2 ^ 32)
     gdg3 hv (word (2 ^ 32 * f) 0) = cellOf h.l1 (h.rt + 2 ^ 32 * f) ∧
     gdg5 hv = cellOf (h.m 0) (h.m 1) ∧ gdg6 hv = cellOf (h.m 2) (h.m 3) ∧
     gdg7 hv (word T 0) = cellOf (h.m 4) T := by
-  have hq : gq hv = word (h.p 3 + 2 ^ 32 * h.p 4) 0 := hw.pack_p ho (i := 3) (j := 4) (by decide) (by decide)
+  have hq : gq hv = word (h.p 3 + 2 ^ 32 * h.p 4) 0 := hw.pack_p ho (i := 3) (j := 4) (by native_decide) (by native_decide)
   have h2 : hv 1 + word (2 ^ 32) 0 * hv 2 = word (h.p 1 + 2 ^ 32 * h.p 2) 0 :=
-    hw.pack_p ho (i := 1) (j := 2) (by decide) (by decide)
+    hw.pack_p ho (i := 1) (j := 2) (by native_decide) (by native_decide)
   have h3 : r + word (2 ^ 32) 0 * hv 0 = word (rn + 2 ^ 32 * h.p 0) 0 := by
-    rw [hw.r, hw.p 0 (by decide), pack32 hrn (ho.p 0 (by decide))]
+    rw [hw.r, hw.p 0 (by native_decide), pack32 hrn (ho.p 0 (by native_decide))]
   have h4 : hv 5 + word (2 ^ 32 * f) 0 = word (h.rt + 2 ^ 32 * f) 0 := by
     rw [hw.rt, word_add_word, Nat.xor_comm h.rt, two_pow_mul_xor ho.rt, Nat.xor_self, Nat.add_comm]
   have m : ∀ i, i < 5 → hv (8 + i) = word (h.m i) 0 := hw.m
@@ -245,11 +245,11 @@ theorem Hint.Words.gdg_eq (hw : h.Words hv r rn) (ho : h.Ok) (hrn : rn < 2 ^ 32)
   · rw [gdg1, h3, h2, pack_y]
   · rw [gdg2, hq, hw.l0, pack_y]
   · rw [gdg3, h4, hw.l1, pack_y]
-  · rw [gdg5, show hv 8 = word (h.m 0) 0 from m 0 (by decide), show hv 9 = word (h.m 1) 0 from m 1 (by decide),
+  · rw [gdg5, show hv 8 = word (h.m 0) 0 from m 0 (by native_decide), show hv 9 = word (h.m 1) 0 from m 1 (by native_decide),
       pack_y]
-  · rw [gdg6, show hv 10 = word (h.m 2) 0 from m 2 (by decide), show hv 11 = word (h.m 3) 0 from m 3 (by decide),
+  · rw [gdg6, show hv 10 = word (h.m 2) 0 from m 2 (by native_decide), show hv 11 = word (h.m 3) 0 from m 3 (by native_decide),
       pack_y]
-  · rw [gdg7, show hv 12 = word (h.m 4) 0 from m 4 (by decide), pack_y]
+  · rw [gdg7, show hv 12 = word (h.m 4) 0 from m 4 (by native_decide), pack_y]
 
 /-- **The digest input's bytes**: its cells `dg[0..8]` are `R`'s, `P`, the root, FRAME, the message
 and the tail's. -/
@@ -261,15 +261,15 @@ theorem digestCells_bytes (ho : h.Ok) (d0 d4 : E) {rn f T : ℕ} (hrn : rn < 2 ^
       h.msgBytes ++ leBytes T 8) := by
   have p : ∀ i < 5, h.p i < 2 ^ 32 := ho.p
   have b : ∀ i < 5, h.m i < 2 ^ 64 := ho.m
-  have e1 : (rn + 2 ^ 32 * h.p 0) < 2 ^ 64 := by have := p 0 (by decide); omega
-  have e2 : h.p 1 + 2 ^ 32 * h.p 2 < 2 ^ 64 := by have := p 1 (by decide); have := p 2 (by decide); omega
-  have e3 : h.p 3 + 2 ^ 32 * h.p 4 < 2 ^ 64 := by have := p 3 (by decide); have := p 4 (by decide); omega
+  have e1 : (rn + 2 ^ 32 * h.p 0) < 2 ^ 64 := by have := p 0 (by native_decide); omega
+  have e2 : h.p 1 + 2 ^ 32 * h.p 2 < 2 ^ 64 := by have := p 1 (by native_decide); have := p 2 (by native_decide); omega
+  have e3 : h.p 3 + 2 ^ 32 * h.p 4 < 2 ^ 64 := by have := p 3 (by native_decide); have := p 4 (by native_decide); omega
   have e4 : h.rt + 2 ^ 32 * f < 2 ^ 64 := by have := ho.rt; omega
   simp only [cellsBytes_cons, cellsBytes_nil, cellBytes_cellOf e1 e2, cellBytes_cellOf e3 ho.l0,
-    cellBytes_cellOf ho.l1 e4, cellBytes_cellOf (b 0 (by decide)) (b 1 (by decide)),
-    cellBytes_cellOf (b 2 (by decide)) (b 3 (by decide)), cellBytes_cellOf (b 4 (by decide)) hT,
+    cellBytes_cellOf ho.l1 e4, cellBytes_cellOf (b 0 (by native_decide)) (b 1 (by native_decide)),
+    cellBytes_cellOf (b 2 (by native_decide)) (b 3 (by native_decide)), cellBytes_cellOf (b 4 (by native_decide)) hT,
     Hint.rootBytes, Hint.pBytes, Hint.msgBytes]
-  rw [leBytes_pack32 hrn, leBytes_pack32 (p 1 (by decide)), leBytes_pack32 (p 3 (by decide)),
+  rw [leBytes_pack32 hrn, leBytes_pack32 (p 1 (by native_decide)), leBytes_pack32 (p 3 (by native_decide)),
     leBytes_pack32 ho.rt]
   simp only [List.append_assoc, List.append_nil]
 

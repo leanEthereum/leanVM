@@ -108,7 +108,7 @@ noncomputable def coreAt (j : ℕ) : Option Fn :=
   ((chunks 32 (core_count% / 32 + 1) coreProgram)[j / 32]?).bind (·[j % 32]?)
 
 theorem coreAt_eq (j : ℕ) : coreAt j = coreProgram[j]? :=
-  chunks_getElem? (by decide) _ _ _ (by rw [coreProgram_length]; omega)
+  chunks_getElem? (by native_decide) _ _ _ (by rw [coreProgram_length]; omega)
 
 /-- **Function `j`'s callees have indices**, by the recursor: the major premise of the checks' `cond`s, so that the
 kernel evaluates it once per declaration whatever the checks reading it. -/

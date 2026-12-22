@@ -64,7 +64,7 @@ theorem eval_le200 (X : Sym) :
   constructor
   · rintro (h | h)
     · omega
-    · rw [h]; decide
+    · rw [h]; native_decide
   · intro h
     by_cases he : x.toNat = 209
     · exact .inr (BitVec.eq_of_toNat_eq (by rw [he]; rfl))
@@ -77,11 +77,11 @@ theorem eval_bit (Y : Sym) :
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, BinOp.apply]
   generalize Y.eval env = y
   by_cases hy : y = 0#64
-  · subst hy; decide
+  · subst hy; native_decide
   · have : (y == BitVec.ofNat 64 0) = false := by
       rw [beq_eq_false_iff_ne]; exact hy
     simp only [this, Bool.not_false, ↓reduceIte, hy]
-    decide
+    native_decide
 
 /-- Three times a value, as `leaq (%x,%x,2)` computes it. -/
 theorem toNat_t3 (X : Sym) (h : (X.eval env).toNat < 2 ^ 62) :
@@ -189,7 +189,7 @@ omit [Labels] in
 theorem and254 : ∀ n < 161,
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 254)).toNat =
       2 * (n / 2) := by
-  decide +kernel
+  native_decide
 
 end
 

@@ -59,8 +59,8 @@ sym_part k12 := exec b12 (midS 112)
 sym_part k15 := exec b15 (midS 112)
 sym_part k16 := exec b16 (midS 112)
 
-public theorem slots_ok : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by decide
-public theorem freeRegs_slots : Arrays.freeRegs slots = [] := by decide
+public theorem slots_ok : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by native_decide
+public theorem freeRegs_slots : Arrays.freeRegs slots = [] := by native_decide
 
 public theorem cert0 :
     k0.exit = .call NativeRustcVmX64.Vm.EqKernel.entryLabel ∧
@@ -71,11 +71,11 @@ public theorem cert0 :
     k0.out.reg .rsi = some plainS ∧ k0.out.reg .rdx = some (.reg .rdx) ∧
     k0.out.reg .rcx = some (.lit 8192) ∧ k0.out.reg .rbx = some (.reg .rcx) ∧
     k0.out.reg .rbp = some (.reg .rsi) ∧ k0.out.reg .r13 = some (.reg .rdi) ∧
-    k0.out.reg .r14 = some plainS := by decide +kernel
+    k0.out.reg .r14 = some plainS := by native_decide
 
 public theorem cert1 :
     k1.exit = .cond (.not (.cmp .eq .W64 (.reg .rax) (.lit 1))) label_1 ∧
-    k1.out.mem = [] ∧ keepsRegs (midS 112) k1.out (.rsp :: .rdx :: keptLoop) = true := by decide +kernel
+    k1.out.mem = [] ∧ keepsRegs (midS 112) k1.out (.rsp :: .rdx :: keptLoop) = true := by native_decide
 
 public theorem cert2 (n : Nat) (hn : n ≤ 13) :
     exec b2 (shiftS n) = some (shifted n) ∧
@@ -84,7 +84,7 @@ public theorem cert2 (n : Nat) (hn : n ≤ 13) :
     (shifted n).1.reg .rdx = some (.lit (2 ^ n)) ∧
     (shifted n).1.reg .r12 = some (.reg .rdx) ∧
     keepsRegs (shiftS n) (shifted n).1 [.rsp, .rbx, .rbp, .r13, .r14] = true := by
-  interval_cases n <;> decide +kernel
+  interval_cases n <;> native_decide
 
 public theorem cert3 :
     k3.exit = .jump label_4 ∧
@@ -93,22 +93,22 @@ public theorem cert3 :
     (∀ i < 8, findWrite 0 (24 + i) k3.out.mem = some (.bin .add .W64 (.reg .r13) (ofsS .rbp), i)) ∧
     k3.out.reg .rbp = some (.ptr 0 40) ∧
     k3.out.reg .r14 = some (.bin .add .W64 (.reg .r13) (ofsS .r14)) ∧
-    keepsRegs (midS 112) k3.out [.rsp, .rbx, .r12] = true := by decide +kernel
+    keepsRegs (midS 112) k3.out [.rsp, .rbx, .r12] = true := by native_decide
 
 public theorem cert3_gap :
-    ∀ w ∈ k3.out.mem, w.r = 0 ∧ (w.off + w.n ≤ 16 ∨ 24 ≤ w.off) := by decide +kernel
+    ∀ w ∈ k3.out.mem, w.r = 0 ∧ (w.off + w.n ≤ 16 ∨ 24 ≤ w.off) := by native_decide
 
 public theorem cert5 :
     k5.exit = .cond (.cmp .eq .W64 cursorS (.load 0 24 8)) label_10 ∧ k5.out.mem = [] ∧
     k5.out.reg .r14 = some cursorS ∧
     k5.out.reg .r12 = some (.bin .add .W64 (.reg .r12) (.reg .r12)) ∧
-    keepsRegs (midS 112) k5.out [.rsp, .rbx, .rbp] = true := by decide +kernel
+    keepsRegs (midS 112) k5.out [.rsp, .rbx, .rbp] = true := by native_decide
 
 public theorem cert6 :
     k6.exit = .call NativeRustcVmX64.Vm.ScaledFill.entryLabel ∧
     (∀ w ∈ k6.out.mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     k6.out.reg .rsp = some (.ptr 0 0) ∧ k6.out.reg .rdi = some (.reg .rbx) ∧
-    k6.out.reg .rsi = some (.reg .r14) ∧ keepsRegs (midS 112) k6.out keptLoop = true := by decide +kernel
+    k6.out.reg .rsi = some (.reg .r14) ∧ keepsRegs (midS 112) k6.out keptLoop = true := by native_decide
 
 public theorem split_cert (i : Nat) (hi : 8 ≤ i) (hi' : i < 13) :
     exec b7 (splitS i) = some (guarded i) ∧ (guarded i).2 = .cond (.lit false) label_5 ∧
@@ -117,18 +117,18 @@ public theorem split_cert (i : Nat) (hi : 8 ≤ i) (hi' : i < 13) :
     (∀ w ∈ (counted i).1.mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 40) ∧
     (∀ j < 8, findWrite 0 (32 + j) (counted i).1.mem = some (.reg .r14, j)) ∧
     keepsRegs (splitS i) (counted i).1 [.rsp, .rbx, .rbp, .r12, .r14] = true := by
-  interval_cases i <;> decide +kernel
+  interval_cases i <;> native_decide
 
 public theorem cert9 : k9.exit = .fall ∧ k9.out.mem = [] ∧
     k9.out.reg .r14 = some (.load 0 16 8) ∧
-    keepsRegs (midS 112) k9.out [.rsp, .rbx, .rbp, .r12, .r13, .r15] = true := by decide +kernel
+    keepsRegs (midS 112) k9.out [.rsp, .rbx, .rbp, .r12, .r13, .r15] = true := by native_decide
 
 public theorem cert10 :
     k10.exit = .call NativeRustcVmX64.Vm.ScaledMul.entryLabel ∧
     (∀ w ∈ k10.out.mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     k10.out.reg .rsp = some (.ptr 0 0) ∧ k10.out.reg .rdi = some (.reg .rbp) ∧
     k10.out.reg .rsi = some (.reg .rbx) ∧ k10.out.reg .rdx = some (.reg .r14) ∧
-    keepsRegs (midS 112) k10.out keptLoop = true := by decide +kernel
+    keepsRegs (midS 112) k10.out keptLoop = true := by native_decide
 
 public theorem cert11 :
     k11.exit = .cond (.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .r13) (.lit 1)) (.lit 0))) label_8 ∧
@@ -141,17 +141,17 @@ public theorem cert11 :
     (∀ j < 8, findWrite 2 (16 + j) k11.out.mem = some (.load 0 56 8, j)) ∧
     k11.out.reg .r13 = some (.bin .sub .W64 (.reg .r13) (.lit 1)) ∧
     k11.out.reg .r14 = some (.bin .add .W64 (.lit 24) (.reg .r14)) ∧
-    keepsRegs pairS k11.out [.rsp, .rbx, .rbp, .r12, .r15] = true := by decide +kernel
+    keepsRegs pairS k11.out [.rsp, .rbx, .rbp, .r12, .r15] = true := by native_decide
 
 public theorem cert12 : k12.exit = .jump label_9 ∧ k12.out.mem = [] ∧
-    keepsRegs (midS 112) k12.out (.rsp :: keptLoop) = true := by decide +kernel
+    keepsRegs (midS 112) k12.out (.rsp :: keptLoop) = true := by native_decide
 
 public theorem cert15 : k15.exit = .fall ∧ k15.out.mem = [] ∧
     k15.out.reg .rax = some (.lit 1) ∧ k15.out.reg .rdx = some (.load 0 8 8) ∧
-    k15.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    k15.out.reg .rsp = some (.ptr 0 8) := by native_decide
 
 public theorem cert16 : k16.exit = .ret (.load 0 112 8) ∧ k16.out.mem = [] ∧
     restores slots 112 k16.out = true ∧ k16.out.reg .rax = some (.reg .rax) ∧
-    k16.out.reg .rdx = some (.reg .rdx) := by decide +kernel
+    k16.out.reg .rdx = some (.reg .rdx) := by native_decide
 
 end NativeRustcVmX64.Field.EqKernelScaled

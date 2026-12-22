@@ -131,7 +131,7 @@ order. -/
 def refCol (c : Col) : ℕ := columns.idxOf c
 
 /-- The instance has `210` columns, as the verifier. -/
-theorem length_columns : columns.length = 210 := by decide +kernel
+theorem length_columns : columns.length = 210 := by native_decide
 
 /-- Every column is in the global order. -/
 theorem mem_columns (c : Col) : c ∈ columns := by
@@ -150,13 +150,13 @@ theorem getElem_columns_pyCol (c : Col) :
 /-- The memory columns are global columns `0 to 3`: `MEMORY_0, MEMORY_1, MEMORY_2` and
 `MEMORY_FINAL_COUNTERS`. -/
 theorem refCol_memCol (i : Fin 4) : refCol (memCol i) = i := by
-  revert i; decide +kernel
+  revert i; native_decide
 
 /-- The instance's `bfcntCol` is the reference's `BYTECODE_FINAL_COUNTERS`. -/
-theorem refCol_bfcntCol : refCol bfcntCol = bytecodeFinalCounters := by decide +kernel
+theorem refCol_bfcntCol : refCol bfcntCol = bytecodeFinalCounters := by native_decide
 
 /-- The instance's `keccakCol` is the reference's `QKECCAK`. -/
-theorem refCol_keccakCol : refCol keccakCol = qkeccak := by decide +kernel
+theorem refCol_keccakCol : refCol keccakCol = qkeccak := by native_decide
 
 /-- An injective map keeps the indices. -/
 private theorem idxOf_map_of_injective {α β : Type} [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β]
@@ -200,11 +200,11 @@ theorem refCol_injective : Function.Injective refCol :=
 /-- Column `i` of opcode table `j` is the verifier's `GLOBAL_COLUMN_BASES[j] + i`. -/
 theorem refCol_opIdx (j : Fin 6) (i : Fin (width (opIdx j))) :
     refCol ⟨opIdx j, i⟩ = globalColumnBases.getD j 0 + i := by
-  rw [refCol_mk, show colBase (opIdx j) = globalColumnBases.getD j 0 by revert j; decide +kernel]
+  rw [refCol_mk, show colBase (opIdx j) = globalColumnBases.getD j 0 by revert j; native_decide]
 
 /-- A table's width in the verifier is the instance's. -/
 theorem width_opIdx (j : Fin 6) : width (opIdx j) = (tables.getD j default).width := by
-  revert j; decide +kernel
+  revert j; native_decide
 
 /-! ## The layout -/
 
@@ -265,7 +265,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
 /-- The instance's widths, table by table. -/
 theorem width_vals : width 0 = 4 ∧ width 1 = 1 ∧ width 2 = 1 ∧ width 3 = 15 ∧ width 4 = 15 ∧
     width 5 = 8 ∧ width 6 = 15 ∧ width 7 = 14 ∧ width 8 = 137 := by
-  decide +kernel
+  native_decide
 
 /-- A function of the table, along the global order. -/
 theorem columns_map_fst (h : Fin 9 → ℕ) :
@@ -281,13 +281,13 @@ theorem refKappas_eq (prog : LeanIsaProgram) (s : Sizes) :
     refKappas prog s = columns.map (kappa prog s) := by
   rw [columns_map_fst (height prog s)]
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8⟩ := width_vals
-  rw [show List.finRange 9 = [0, 1, 2, 3, 4, 5, 6, 7, 8] by decide]
+  rw [show List.finRange 9 = [0, 1, 2, 3, 4, 5, 6, 7, 8] by native_decide]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, h0, h1, h2, h3, h4, h5, h6,
     h7, h8]
   simp only [refKappas, columnKappas, tables, List.flatMap_cons, List.flatMap_nil,
     List.append_nil]
   have hq : (tableLogs s).getD opKeccak 0 + qkeccakSlotBits = height prog s 2 := by
-    rw [show qkeccakSlotBits = 6 by decide]
+    rw [show qkeccakSlotBits = 6 by native_decide]
     rfl
   rw [hq]
   rfl
@@ -310,12 +310,12 @@ otherwise. Checked in the kernel. -/
 theorem keccakSlot_lt : ∀ c : Fin 210,
     keccakSlot c = if 91 ≤ c.val ∧ c.val < 116 then some (c.val - 91)
       else if 73 ≤ c.val ∧ c.val < 87 then some (c.val - 23) else none := by
-  decide +kernel
+  native_decide
 
 /-- The derived columns are global columns `116 … 178`. -/
 theorem keccakVirtualColumns_eq_global :
     keccakVirtualColumns = (List.range 63).map (116 + ·) := by
-  decide +kernel
+  native_decide
 
 /-- The instance's input lanes are global columns `91 … 115`, its derived columns `116 … 178`,
 its spare columns `73 … 86`. -/
@@ -326,7 +326,7 @@ theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ 91 ≤ refCol c ∧ refCol c <
   rintro ⟨j, i⟩
   rw [refCol_mk]
   revert j i
-  decide +kernel
+  native_decide
 
 /-- The `q_keccak` slot of a global column: its `qSlot` for a virtual column that is not derived
 (an input lane or a spare column), none otherwise. -/
@@ -371,13 +371,13 @@ order. -/
 theorem blockCols_eq :
     (List.range 210).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
       committedColumns.map refCol := by
-  decide +kernel
+  native_decide
 
 /-- The columns are distinct: their keys `256·j + i` increase along the list (a linear pass of
 the kernel, where `Nodup` compares every pair of columns). -/
 theorem nodup_columns : columns.Nodup :=
   List.Nodup.of_map (fun c : Col ↦ c.1.val * 256 + c.2.val) <|
-    (List.isChain_iff_pairwise.1 (by decide +kernel)).imp Nat.ne_of_lt
+    (List.isChain_iff_pairwise.1 (by native_decide)).imp Nat.ne_of_lt
 
 /-- The committed columns are distinct. -/
 theorem nodup_committedColumns : committedColumns.Nodup :=

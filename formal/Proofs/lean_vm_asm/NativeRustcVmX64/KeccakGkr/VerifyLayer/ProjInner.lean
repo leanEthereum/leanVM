@@ -94,10 +94,10 @@ theorem maskSelect (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Ma
     rw [projLoad hpre (wFront_outs (geo_of hpre)) h.outer.core.body (by omega)]
   have hbit : CmpOp.apply .eq .W64 masked 0#64 = !testBitW (rmfeProjectW.getD i 0) j :=
     projBit i (by omega) j h.outer.lt
-  refine Body.blk (o' := 8) (geo_of hpre) h.outer.core.body hwf (blk hp b12_in_code (by decide)) e12
-    (fun _ e ↦ nomatch e) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) (geo_of hpre) h.outer.core.body hwf (blk hp b12_in_code (by native_decide)) e12
+    (fun _ e ↦ nomatch e) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
-  have hin := h.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by decide +kernel) (fun _ ↦ rfl))
+  have hin := h.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by native_decide) (fun _ ↦ rfl))
   change st.pc = (if CmpOp.apply .eq .W64
     (BinOp.apply .and .W64 (E.load 1 (0 + (reg d .r8).toNat) 8) (reg d .rdx)) 0#64
     then Labels.label ".LVerifyLayer_6" else Host.addrOf (k + b12Offset + b12.length)) at hpc
@@ -131,10 +131,10 @@ theorem maskSelect (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Ma
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hin.outer.core.body.rsp, trivial⟩ trivial trivial
         ⟨by change reg d' .rdi = b + 16#64
             rw [hin.ptr]; dsimp [b, off]; bv_omega, trivial⟩
-    refine Body.blk (o' := 8) (geo_of hpre) hin.outer.core.body hwf' (blk hp b13_in_code (by decide)) e13
-      (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
+    refine Body.blk (o' := 8) (geo_of hpre) hin.outer.core.body hwf' (blk hp b13_in_code (by native_decide)) e13
+      (fun _ e ↦ nomatch e) hm₂ (by native_decide) (hex0 (by native_decide)) ?_
     intro st hm₃ hpc₃ hb₃ _
-    have hi₃ := hin.keep hb₃ (hm₃.dmem_eq hwf' rfl) (keepR_regs hm₃ (by decide +kernel) (fun _ ↦ rfl))
+    have hi₃ := hin.keep hb₃ (hm₃.dmem_eq hwf' rfl) (keepR_regs hm₃ (by native_decide) (fun _ ↦ rfl))
     have he : st.pc = Host.addrOf (k + b11Offset) := hpc₃.trans (lbl hp b11_in_code rfl)
     have hu := (hin.outer.core.body.claim_first hpre).2.1.2.2.getElem (i := i) (by simpa using hi)
     have hx : NativeRustcVm.EWAt d'.dmem b (c.mu.getD i 0) := by

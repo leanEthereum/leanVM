@@ -130,27 +130,27 @@ def cpCOf (v : ℕ) : ℕ := ((List.range 8).filter fun g ↦ cpD (g + 1) ≤ v)
 def cpCGrp (c : ℕ) : ℕ := ((List.range 8).filter fun g ↦ cpC0 (g + 1) ≤ c).length
 
 theorem cpGOf_eq : ∀ gi < 9, ∀ v < 139, cpB gi ≤ v → v < cpBx (gi + 1) → cpGOf v = gi := by
-  decide +kernel
+  native_decide
 
 theorem cpCOf_eq : ∀ gi < 9, ∀ v < 423, cpD gi ≤ v → v < cpD (gi + 1) → cpCOf v = gi := by
-  decide +kernel
+  native_decide
 
 theorem cpCGrp_eq : ∀ gi < 9, ∀ c < 108, cpC0 gi ≤ c → c < cpC0 (gi + 1) → cpCGrp c = gi := by
-  decide +kernel
+  native_decide
 
 /-- The groups' values lie in `12 .. 138`, in order. -/
 theorem cp_grp_geom : ∀ gi < 9, 12 ≤ cpB gi ∧ cpZ gi + 1 + (cpCh gi).length < cpBx (gi + 1) ∧
-    cpBx (gi + 1) ≤ 139 := by decide +kernel
+    cpBx (gi + 1) ≤ 139 := by native_decide
 
 /-- The columns' values lie in `297 .. 422`, in order. -/
 theorem cp_col_geom : ∀ gi < 9, 297 ≤ cpD gi ∧ cpD (gi + 1) = cpD gi + 2 + cpLen gi ∧
-    cpD (gi + 1) ≤ 423 := by decide +kernel
+    cpD (gi + 1) ≤ 423 := by native_decide
 
-theorem cpC0_le_max : ∀ gi < 9, cpC0 gi ≤ 73 := by decide +kernel
+theorem cpC0_le_max : ∀ gi < 9, cpC0 gi ≤ 73 := by native_decide
 
-theorem cpC0_strict : ∀ a < 9, ∀ b < 9, a < b → cpC0 a < cpC0 b := by decide +kernel
+theorem cpC0_strict : ∀ a < 9, ∀ b < 9, a < b → cpC0 a < cpC0 b := by native_decide
 
-theorem cpLen_pos : ∀ gi < 9, 1 ≤ cpLen gi := by decide +kernel
+theorem cpLen_pos : ∀ gi < 9, 1 ≤ cpLen gi := by native_decide
 
 /-! ## The honest valuation -/
 

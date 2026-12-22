@@ -61,7 +61,7 @@ theorem K_np (m : MachineData) : K m (np m) = (eqKernel (slice m m.regs.X0 m.reg
   simp only [K, slice]
   rw [List.take_of_length_le (by simp)]
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by native_decide
 
 theorem all_slotted (r : XReg) (h : calleeSaved r = true) : r ∈ slots.map (·.2) := by
   cases r <;> simp_all [calleeSaved, slots]
@@ -101,10 +101,10 @@ abbrev tmp (m : MachineData) : BitVec 64 := fb m + 8#64
 /-- The frame sits at the top of the function's stack region. -/
 theorem frame_to_stack {m0 : MachineData} (hS : StackOk m0 eqKernelStack) {p : BitVec 64}
     (h : InRange (fb m0) 128 p) : InRange (stackBelow m0 eqKernelStack) eqKernelStack p :=
-  inRange_stack (F := 0) (n := 128) (by decide) hS.2.1 (by simpa using h)
+  inRange_stack (F := 0) (n := 128) (by native_decide) hS.2.1 (by simpa using h)
 
 theorem tmp_to_frame {m0 : MachineData} {p : BitVec 64} (h : InRange (tmp m0) 24 p) :
-    InRange (fb m0) 128 p := inRange_mono (c := 8) h (by decide)
+    InRange (fb m0) 128 p := inRange_mono (c := 8) h (by native_decide)
 
 /-- A word from a specified region. -/
 theorem load_word [Labels] {st : MachineData} {rs : List (BitVec 64 × Nat)} {r o n : Nat}
@@ -175,7 +175,7 @@ theorem size_eval [Labels] {m0 : MachineData} (h64 : np m0 < 64) (rs : List (Bit
   sym_simp
   simp only [Env.ofMachine_regs]
   rw [one_shl_toNat (m0.regs.getXReg .X1).toBitVec h64, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h64)]
+    Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) h64)]
   rfl
 
 /-- `out[0] = 1`, stored by the prologue in region 1. -/
@@ -186,9 +186,9 @@ theorem out0_of [Labels] {m0 st : MachineData} {S : SState} {a : BitVec 64} {n :
     (h16 : ∀ i < 8, findWrite 1 (16 + i) S.mem = some (.lit 0, i)) :
     EWsAt st.dmem (out m0) (K m0 0) := by
   rw [K_zero, NativeRustcVm.ewsAt_singleton, NativeRustcVm.ewAt_iff]
-  have a0 := BufEW.wordAt_of_writeSym hm (r := 1) (o := 0) rfl (by decide) h0
-  have a1 := BufEW.wordAt_of_writeSym hm (r := 1) (o := 8) rfl (by decide) h8
-  have a2 := BufEW.wordAt_of_writeSym hm (r := 1) (o := 16) rfl (by decide) h16
+  have a0 := BufEW.wordAt_of_writeSym hm (r := 1) (o := 0) rfl (by native_decide) h0
+  have a1 := BufEW.wordAt_of_writeSym hm (r := 1) (o := 8) rfl (by native_decide) h8
+  have a2 := BufEW.wordAt_of_writeSym hm (r := 1) (o := 16) rfl (by native_decide) h16
   rw [add_ofNat_zero] at a0
   exact ⟨a0, a1, a2⟩
 

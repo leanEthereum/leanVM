@@ -43,7 +43,7 @@ theorem span (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre m)
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial ⟨rfl, trivial⟩
       ⟨by show (st.data.regs.getXReg .X22).toBitVec.toNat < 161; rw [hi]; exact htu', trivial⟩ trivial
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hf1 := Fr.ofBlock hf hm hm1 hwf rfl rfl rfl (ofBlock_keep (by decide))
+  have hf1 := Fr.ofBlock hf hm hm1 hwf rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have K1 : KeepRegs [.X19, .X20, .X21] st.data st1.data := KeepRegs.of_block hm1 rfl
   obtain ⟨hws, hwl⟩ := tuples_words hT _ htu
@@ -72,7 +72,7 @@ theorem span (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre m)
   simp only [PcOk] at hpc1
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 (Env.wf_nil _)
     (hpc1.trans (lbl_3 hp)) (match_nil _) fun st2 hm2 hpc2 ↦ ?_
-  have hf2 := Fr.ofBlock hf1 (match_nil _) hm2 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide))
+  have hf2 := Fr.ofBlock hf1 (match_nil _) hm2 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq (Env.wf_nil _) rfl
   have K2 : KeepRegs [.X19, .X20, .X21, .X23, .X8] st1.data st2.data := KeepRegs.of_block hm2 rfl
   have e24 := hm2.regs .X24 _ rfl
@@ -105,7 +105,7 @@ theorem finish (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre m)
   have hwf := Bus.wf_frame hpre.1 frame_le hf.kept
   have hm := Bus.match_frame hpre.1 frame_le rfl hf.sp
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 hwf hpc hm fun st' hm' hpc' ↦ ?_
-  obtain ⟨hret, hsaved⟩ := hf.exit hm' hwf (by decide)
+  obtain ⟨hret, hsaved⟩ := hf.exit hm' hwf (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
   have h0 := hm'.regs .X0 _ rfl
   sym_simp at h0

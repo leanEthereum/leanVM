@@ -51,11 +51,11 @@ abbrev Bd (m0 st : MachineData) : Prop := Body m0 4352 SS slots (pp m0) placemen
 abbrev κ (m0 : MachineData) (c : Nat) : Nat := (natsOf m0 m0.regs.X1 columnCountW).getD c 0
 
 omit [Labels] in
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4352 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4352 := by native_decide
 omit [Labels] in
-theorem slots_top : ∀ p ∈ slots, 4352 - 80 ≤ p.1 ∧ p.1 + 8 ≤ 4352 := by decide
+theorem slots_top : ∀ p ∈ slots, 4352 - 80 ≤ p.1 ∧ p.1 + 8 ≤ 4352 := by native_decide
 omit [Labels] in
-theorem SS_ge : 4352 + stackOffsetsStack ≤ SS := by decide
+theorem SS_ge : 4352 + stackOffsetsStack ≤ SS := by native_decide
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (m0 : MachineData) : Prop where
@@ -80,7 +80,7 @@ theorem Facts.of_pre {m0 : MachineData} (h : PlacementsOfPre m0) : Facts m0 :=
 
 theorem Facts.sp {m0 : MachineData} (hF : Facts m0) : 4352 ≤ m0.regs.SP.toNat := by
   have := hF.stack.2.1
-  have : 4352 ≤ SS := by decide
+  have : 4352 ≤ SS := by native_decide
   omega
 
 theorem Facts.κ_le {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 210) : κ m0 c ≤ 36 := by
@@ -112,12 +112,12 @@ theorem frame_low {m0 : MachineData} (hF : Facts m0) {o n : Nat} (hon : o + n �
     (NativeRustcVm.NoWrap.mono (fb_noWrap hF) (m := o + n) (by omega))
     (by rw [fb_add hF (by omega), fb_toNat hF]; omega)
     (by rw [fb_add hF (by omega), fb_toNat hF]; omega)
-  exact kap_in hF.stack (F := 4352) (K := o + n) (G := 80) (by decide) (by omega) this
+  exact kap_in hF.stack (F := 4352) (K := o + n) (G := 80) (by native_decide) (by omega) this
 
 /-- A part of the frame below the slots is readable in a body. -/
 theorem frame_readable {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {o n : Nat}
     (hon : o + n ≤ 4352) : Readable st (fb m0 + BitVec.ofNat 64 o) n := by
-  have hfr := Arrays.frame_ok hF.stack (F := 4352) (by decide)
+  have hfr := Arrays.frame_ok hF.stack (F := 4352) (by native_decide)
   exact Layout.readable_sub ⟨hfr.1, hfr.2.1⟩ hb.kept hon
 
 /-- Two parts of the frame apart. -/
@@ -130,7 +130,7 @@ theorem frame_apart {m0 : MachineData} (hF : Facts m0) {o n o' n' : Nat} (h : o 
 theorem frame_apart_off {m0 : MachineData} (hF : Facts m0) {o n : Nat} (h : o + n ≤ 4352)
     {a : BitVec 64} {k : Nat} (ho : OffStack m0 a k SS) :
     Apart (fb m0 + BitVec.ofNat 64 o) n a k :=
-  apart_frame_sub hF.stack (F := 4352) (by decide) ho h
+  apart_frame_sub hF.stack (F := 4352) (by native_decide) ho h
 
 /-! ## Reads -/
 
@@ -253,7 +253,7 @@ theorem memset_call (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLa
   obtain ⟨-, -, hsame, hsaved⟩ := hpost
   rw [h0, h2] at hsame
   refine cont st' hpc' (Body.of_call_stack (G := 80) hb hsame (fun p hp ↦ ?_) hsaved slots_top
-    (by decide) hF.sp) hsaved.1 hsame
+    (by native_decide) hF.sp) hsaved.1 hsame
   obtain ⟨h1, h2⟩ := frame_low hF hon hp
   exact ⟨.inr h1, h2⟩
 
@@ -340,7 +340,7 @@ theorem epi (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Machin
     (hb : Body m0 4352 SS slots 0 (2 ^ 64) st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ Saved m0 s.data ∧
       s.data.dmem = st.data.dmem) st := by
-  obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by native_decide) (by native_decide)
   refine exec_at (infix_of b37_in_code (by simp [b37]) hp) run_b37 hwf hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hm' hwf

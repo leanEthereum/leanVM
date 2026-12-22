@@ -23,15 +23,15 @@ public section
 
 variable {m0 m m' : MachineData}
 
-lemma F_le : F ≤ N := by decide
-lemma L_le : L ≤ F := by decide
-lemma slots_bounds : ∀ p ∈ slots, L ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+lemma F_le : F ≤ N := by native_decide
+lemma L_le : L ≤ F := by native_decide
+lemma slots_bounds : ∀ p ∈ slots, L ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
 lemma slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := fun _ h ↦ (slots_bounds _ h).2
-lemma slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-lemma psi_le : F + ringPsiStack ≤ N := by decide
-lemma sq_le : F + ewSqIterStack ≤ N := by decide
-lemma poly_le : F + polyEvalStack ≤ N := by decide
-lemma mul_le : F + ewMulStack ≤ N := by decide
+lemma slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+lemma psi_le : F + ringPsiStack ≤ N := by native_decide
+lemma sq_le : F + ewSqIterStack ≤ N := by native_decide
+lemma poly_le : F + polyEvalStack ≤ N := by native_decide
+lemma mul_le : F + ewMulStack ≤ N := by native_decide
 
 variable (h : RingTargetPre m0)
 include h

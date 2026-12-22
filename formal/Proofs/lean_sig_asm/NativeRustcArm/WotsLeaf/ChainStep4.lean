@@ -83,7 +83,7 @@ theorem seg5 (hp : Placed code k) (hc : Callees) {m0 mc m : MachineData} {j : Na
     sg_of_match hm2' b28_keeps (by rw [hm2'.regs .X28 _ rfl]; exact hG.x28)
       (by rw [hm2'.regs .X19 _ rfl]; exact hG.x19) (same_trans hG.same hsm fun _ h ↦ h) hkst
       (fun p hp ↦ hm2'.kept hwf p (hG.keptc p hp))
-  have hzK := bytesAt_zeros hm2' hb (by decide) b28_zeros
+  have hzK := bytesAt_zeros hm2' hb (by native_decide) b28_zeros
   have hbuf2 := keepF hFn (o := 2096) (n := 136) (by omega) (by omega) (by omega) hsm' hH.buf
   have hst2 := keepF hFn (o := 2096) (n := 136) (by omega) (by rw [List.length_replicate]; omega)
     (by rw [List.length_replicate]; omega) hsm' hH.st

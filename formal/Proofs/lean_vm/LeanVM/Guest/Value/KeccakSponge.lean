@@ -295,10 +295,10 @@ theorem cellByte_byteCell_pad (v : ℕ) (hv : v = 1 ∨ v = 0x80) (p b : ℕ) (h
     (hb : b < 16) :
     cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
   have h1 : ∀ p, p < 16 → ∀ b, b < 16 → cellByte (byteCell p 1) b = if b = p then 1 else 0 := by
-    decide
+    native_decide
   have h2 : ∀ p, p < 16 → ∀ b, b < 16 →
       cellByte (byteCell p 0x80) b = if b = p then 0x80 else 0 := by
-    decide
+    native_decide
   rcases hv with rfl | rfl
   · exact h1 p hp b hb
   · exact h2 p hp b hb

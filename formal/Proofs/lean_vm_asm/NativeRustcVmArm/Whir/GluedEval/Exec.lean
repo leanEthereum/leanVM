@@ -36,19 +36,19 @@ sym_block run_b7 := exec b7 (after b6 retS)
 public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 192 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 192) ∧
-    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by native_decide
 
 public theorem b1_keeps : keepsRegs claimS (after b1 claimS) (freeRegs slots) = true ∧
-    (after b1 claimS).mem = [] := by decide +kernel
+    (after b1 claimS).mem = [] := by native_decide
 public theorem b2_keeps : keepsRegs frameS (after b2 frameS) (freeRegs slots) = true ∧
-    (after b2 frameS).mem = [] := by decide +kernel
+    (after b2 frameS).mem = [] := by native_decide
 public theorem b3_keeps : keepsRegs frameS (after b3 frameS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ 56 ≤ w.off ∧ w.off + w.n ≤ 80 := by decide +kernel
+    ∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ 56 ≤ w.off ∧ w.off + w.n ≤ 80 := by native_decide
 public theorem b4_keeps : keepsRegs frameS (after b4 frameS) (freeRegs slots) = true ∧
-    (after b4 frameS).mem = [] := by decide +kernel
+    (after b4 frameS).mem = [] := by native_decide
 public theorem b5_keeps : keepsRegs frameS (after b5 frameS) (freeRegs slots) = true ∧
-    (after b5 frameS).mem = [] := by decide +kernel
+    (after b5 frameS).mem = [] := by native_decide
 public theorem b7_restores : restores slots 192 (after b7 (after b6 retS)) = true ∧
-    ∀ w ∈ (after b7 (after b6 retS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b7 (after b6 retS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by native_decide
 
 end NativeRustcVmArm.Whir.GluedEval

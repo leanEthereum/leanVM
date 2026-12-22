@@ -92,7 +92,7 @@ theorem halves_placed {k : Nat} (hp : Placed Common.KeccakF.code k) :
 
 omit [Host] in
 theorem second_next : Common.KeccakF.b1Offset + firstHalf.length + secondHalf.length =
-    Common.KeccakF.b2Offset := by decide +kernel
+    Common.KeccakF.b2Offset := by native_decide
 
 /-- The first unrolled round ends at the intermediate lane layout. -/
 theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
@@ -124,21 +124,21 @@ theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
     have hslots := first_slots firstBody hm' hb0 hA.regs hslots₀ hA.par hrcl
     have hpar := first_par firstBody hm' hb0 hA.regs hslots₀ hA.par hrcl
     have hrot := first_rot_r9 (rc := keccakRC.getD i 0) firstBody hm' hb0 hA.regs hslots₀ hA.par
-    have hl : ∀ p ∈ midLaneRegs, p.2 < 25 := by decide
-    have hs : ∀ p ∈ midLaneSlots, p.2 < 25 := by decide
-    have hc : ∀ p ∈ midParRegs, p.2 < 5 := by decide
+    have hl : ∀ p ∈ midLaneRegs, p.2 < 25 := by native_decide
+    have hs : ∀ p ∈ midLaneSlots, p.2 < 25 := by native_decide
+    have hc : ∀ p ∈ midParRegs, p.2 < 5 := by native_decide
     have hsv := hA.saved
     simp only [AllOf, savedSlots] at hsv
     obtain ⟨s0, s1, s2, s3, s4, s5, -⟩ := hsv
-    refine ⟨(hm'.regs .rsp _ rfl).trans rfl, ?_, wordAt_keep hm' hb0 (by decide) rfl hA.ptr,
+    refine ⟨(hm'.regs .rsp _ rfl).trans rfl, ?_, wordAt_keep hm' hb0 (by native_decide) rfl hA.ptr,
       ?_, ?_, ?_, ?_,
-      ⟨wordAt_keep hm' hb0 (by decide) rfl s0, wordAt_keep hm' hb0 (by decide) rfl s1,
-        wordAt_keep hm' hb0 (by decide) rfl s2, wordAt_keep hm' hb0 (by decide) rfl s3,
-        wordAt_keep hm' hb0 (by decide) rfl s4, wordAt_keep hm' hb0 (by decide) rfl s5, trivial⟩,
-      fun p hp => (same_region hm' hwf hb0 (by decide) (by decide) p hp).trans (hA.same p hp),
+      ⟨wordAt_keep hm' hb0 (by native_decide) rfl s0, wordAt_keep hm' hb0 (by native_decide) rfl s1,
+        wordAt_keep hm' hb0 (by native_decide) rfl s2, wordAt_keep hm' hb0 (by native_decide) rfl s3,
+        wordAt_keep hm' hb0 (by native_decide) rfl s4, wordAt_keep hm' hb0 (by native_decide) rfl s5, trivial⟩,
+      fun p hp => (same_region hm' hwf hb0 (by native_decide) (by native_decide) p hp).trans (hA.same p hp),
       fun p h => hm'.kept hwf p (hA.kept p h)⟩
     · simpa only [Nat.mul_add, Nat.mul_one] using
-        wordAt_keep hm' hb0 (by decide) rfl hA.ctr
+        wordAt_keep hm' hb0 (by native_decide) rfl hA.ctr
     · exact allOf_imp (fun p hp h => by
         rw [stAfter_succ m0 (by omega), lane_round _ _ (hl p hp)]
         exact h) hregs
@@ -190,20 +190,20 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
     have hregs := second_regs secondBody hm' hA.regs hslots₀ hA.par hrcl hA.rot
     have hslots := second_slots (rc := keccakRC.getD (i + 1) 0) secondBody hm' hb0 hA.regs hslots₀ hA.par hA.rot
     have hpar := second_par secondBody hm' hb0 hA.regs hslots₀ hA.par hrcl hA.rot
-    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by decide
-    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by decide
-    have hc : ∀ p ∈ parRegs, p.2 < 5 := by decide
+    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by native_decide
+    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by native_decide
+    have hc : ∀ p ∈ parRegs, p.2 < 5 := by native_decide
     have hsv := hA.saved
     simp only [AllOf, savedSlots] at hsv
     obtain ⟨s0, s1, s2, s3, s4, s5, -⟩ := hsv
-    refine ⟨(hm'.regs .rsp _ rfl).trans rfl, ?_, wordAt_keep hm' hb0 (by decide) rfl hA.ptr,
+    refine ⟨(hm'.regs .rsp _ rfl).trans rfl, ?_, wordAt_keep hm' hb0 (by native_decide) rfl hA.ptr,
       ?_, ?_, ?_,
-      ⟨wordAt_keep hm' hb0 (by decide) rfl s0, wordAt_keep hm' hb0 (by decide) rfl s1,
-        wordAt_keep hm' hb0 (by decide) rfl s2, wordAt_keep hm' hb0 (by decide) rfl s3,
-        wordAt_keep hm' hb0 (by decide) rfl s4, wordAt_keep hm' hb0 (by decide) rfl s5, trivial⟩,
-      fun p hp => (same_region hm' hwf hb0 (by decide) (by decide) p hp).trans (hA.same p hp),
+      ⟨wordAt_keep hm' hb0 (by native_decide) rfl s0, wordAt_keep hm' hb0 (by native_decide) rfl s1,
+        wordAt_keep hm' hb0 (by native_decide) rfl s2, wordAt_keep hm' hb0 (by native_decide) rfl s3,
+        wordAt_keep hm' hb0 (by native_decide) rfl s4, wordAt_keep hm' hb0 (by native_decide) rfl s5, trivial⟩,
+      fun p hp => (same_region hm' hwf hb0 (by native_decide) (by native_decide) p hp).trans (hA.same p hp),
       fun p h => hm'.kept hwf p (hA.kept p h)⟩
-    · refine wordAt_of_eq (wordAt_write hm' hb0 (by decide) rfl) ?_
+    · refine wordAt_of_eq (wordAt_write hm' hb0 (by native_decide) rfl) ?_
       sym_simp
       rw [hctr, BitVec.ofNat_add_ofNat]
       congr 1

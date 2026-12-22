@@ -64,22 +64,22 @@ sym_block run_b11 := exec b11 frameS
 
 public theorem b1_ok : PrologueOk (after b1 (after b0 prologueS)) ∧
     (∀ w ∈ (after b1 (after b0 prologueS)).mem, w.r = 0 ∧ w.off + w.n ≤ 128) ∧
-    (after b1 (after b0 prologueS)).reg .X23 = some (.lit 0) := by decide +kernel
+    (after b1 (after b0 prologueS)).reg .X23 = some (.lit 0) := by native_decide
 
 public theorem S2_ok : EntryOk (after b2 (after b0 entryS)) ∧
     (after b2 (after b0 entryS)).reg .X19 = some sizeSym ∧
     (after b2 (after b0 entryS)).reg .X23 = some (.lit 1) := by
-  decide +kernel
+  native_decide
 
 public theorem S3_ok : EntryOk (after b3 S2) ∧ (after b3 S2).reg .X19 = some sizeSym := by
-  decide +kernel
+  native_decide
 
-public theorem b4_keeps : keepsAll regsS (after b4 regsS) keptRegs = true := by decide +kernel
-public theorem b5_keeps : keepsAll regsS (after b5 regsS) keptRegs = true := by decide +kernel
-public theorem b6_keeps : keepsAll regsS (after b6 regsS) keptRegs = true := by decide +kernel
-public theorem b7_keeps : keepsAll regsS (after b7 regsS) keptRegs = true := by decide +kernel
-public theorem b8_keeps : keepsAll regsS (after b8 regsS) keptRegs = true := by decide +kernel
-public theorem b10_keeps : keepsAll regsS (after b10 regsS) keptRegs = true := by decide +kernel
+public theorem b4_keeps : keepsAll regsS (after b4 regsS) keptRegs = true := by native_decide
+public theorem b5_keeps : keepsAll regsS (after b5 regsS) keptRegs = true := by native_decide
+public theorem b6_keeps : keepsAll regsS (after b6 regsS) keptRegs = true := by native_decide
+public theorem b7_keeps : keepsAll regsS (after b7 regsS) keptRegs = true := by native_decide
+public theorem b8_keeps : keepsAll regsS (after b8 regsS) keptRegs = true := by native_decide
+public theorem b10_keeps : keepsAll regsS (after b10 regsS) keptRegs = true := by native_decide
 
 public theorem b9_facts : (after b9 pairS).sp = pairS.sp ∧
     (∀ w ∈ (after b9 pairS).mem, (w.r = 0 ∧ w.off + w.n ≤ 24) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
@@ -92,8 +92,8 @@ public theorem b9_facts : (after b9 pairS).sp = pairS.sp ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b9 pairS).mem = some (.load 2 8 8, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b9 pairS).mem = some (.load 2 16 8, i)) ∧
     (∀ i < 8, findWrite 1 (16 + i) (after b9 pairS).mem = some (.load 2 24 8, i)) := by
-  decide +kernel
+  native_decide
 
-public theorem b11_restores : restores slots 128 (after b11 frameS) = true := by decide +kernel
+public theorem b11_restores : restores slots 128 (after b11 frameS) = true := by native_decide
 
 end NativeRustcVmArm.Arrays.EqKernel

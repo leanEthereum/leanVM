@@ -26,7 +26,7 @@ public section
 theorem initial_eval [Labels] (e : Env) : initial.eval e = remaining (e.regs .X2).toNat 0 := by
   simp only [initial, remaining, Nat.sub_zero, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, shiftW]
   apply BitVec.eq_of_toNat_eq
-  simp only [evalUBFM, show ¬ (60 % 64 ≥ 61 % 64) by decide, ite_false,
+  simp only [evalUBFM, show ¬ (60 % 64 ≥ 61 % 64) by native_decide, ite_false,
     BitVec.zeroExtend, BitVec.toNat_setWidth, BitVec.take, BitVec.extractLsb'_toNat,
     Nat.shiftRight_zero, BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
     MemWidth.bits, RegWidth.bits]

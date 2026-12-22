@@ -185,7 +185,7 @@ theorem xh_slot_pair (i k : ℕ) :
       (xSlot i (xdByte pk e m sig (i / 4)) (2 * k + 1)).eval (xHonestAt rd p pk e m sig)] =
       bytesCells (xdWalk pk e m sig i k) := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
-  · simp only [xSlot, Nat.mul_zero, Nat.zero_add, show (0 : ℕ) < 2 by decide, show (1 : ℕ) < 2 by decide,
+  · simp only [xSlot, Nat.mul_zero, Nat.zero_add, show (0 : ℕ) < 2 by native_decide, show (1 : ℕ) < 2 by native_decide,
       ↓reduceIte, Tm.eval]
     show [(bytesCells (xdVal sig (2 * i / 2))).getD (2 * i % 2) 0,
       (bytesCells (xdVal sig ((2 * i + 1) / 2))).getD ((2 * i + 1) % 2) 0] = _

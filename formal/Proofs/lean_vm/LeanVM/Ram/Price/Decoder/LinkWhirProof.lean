@@ -158,13 +158,13 @@ theorem levels_chk : ((List.range 44).all fun j ↦
     decide (levelsM 0 (Guest.Fast.osCallsTab.getD j []) ≤ 431715036) &&
       decide (levelsM 1 (Guest.Fast.osCallsTab.getD j []) ≤
         levelsM 0 (Guest.Fast.osCallsTab.getD j []) + 38869)) = true := by
-  decide +kernel
+  native_decide
 
 theorem tabs_chk : (Guest.Fast.osCallsTab.flatten.all callFitB) = true ∧
     (Guest.Fast.osCallsTab.all fun l ↦ decide (l.length ≤ 6)) = true ∧
     (Guest.Fast.osWordsTab.all fun x ↦ decide (x ≤ 256)) = true ∧
     Guest.Fast.osCallsTab.length = 44 := by
-  decide +kernel
+  native_decide
 
 /-- **The WHIR tables' facts**: the levels within `431715036 + 38869·cW`. -/
 theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 431715036 38869 where

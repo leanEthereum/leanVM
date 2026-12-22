@@ -125,7 +125,7 @@ theorem and_mask (x a : UInt64) :
   rw [h1]
   split
   · apply UInt64.toBitVec_inj.mp
-    rw [UInt64.toBitVec_and, show (0 - 1 : UInt64).toBitVec = BitVec.allOnes 64 by decide,
+    rw [UInt64.toBitVec_and, show (0 - 1 : UInt64).toBitVec = BitVec.allOnes 64 by native_decide,
       BitVec.and_allOnes]
   · simp
 
@@ -319,13 +319,13 @@ theorem mulNibbles_eq (a b : UInt64) (p : UInt64 × UInt64)
       wide_shiftLeft_zero b 62 2 (j := 2) rfl rfl (by omega) (by omega),
       wide_shiftLeft_zero b 61 3 (j := 3) rfl rfl (by omega) (by omega)]
     have c0 : n &&& 1 = 0 ↔ n.toBitVec.getLsbD 0 = false :=
-      and_eq_zero_iff n 1 (by omega) (by decide)
+      and_eq_zero_iff n 1 (by omega) (by native_decide)
     have c1 : n &&& 2 = 0 ↔ n.toBitVec.getLsbD 1 = false :=
-      and_eq_zero_iff n 2 (by omega) (by decide)
+      and_eq_zero_iff n 2 (by omega) (by native_decide)
     have c2 : n &&& 4 = 0 ↔ n.toBitVec.getLsbD 2 = false :=
-      and_eq_zero_iff n 4 (by omega) (by decide)
+      and_eq_zero_iff n 4 (by omega) (by native_decide)
     have c3 : n &&& 8 = 0 ↔ n.toBitVec.getLsbD 3 = false :=
-      and_eq_zero_iff n 8 (by omega) (by decide)
+      and_eq_zero_iff n 8 (by omega) (by native_decide)
     simp only [c0, c1, c2, c3, Bool.eq_false_iff, ne_eq, ite_not,
       clmulWide, BitVec.getLsbD_ushiftRight, ← BitVec.shiftLeft_add]
 
@@ -362,7 +362,7 @@ theorem mulFrom_eq (a b : UInt64) (p : UInt64 × UInt64)
       simp [K.reduce, K.tailLow, K.tailHigh]
     · have hp' : wide p.1 p.2 = wide 0 b := by
         rw [hp, (clmulWide_add 1 63 _ _ 0 : clmulWide 64 _ _ 0 = _),
-          show (1 : UInt64).toBitVec >>> 1 = 0 by decide, clmulWide_zero_left]
+          show (1 : UInt64).toBitVec >>> 1 = 0 by native_decide, clmulWide_zero_left]
         simp [clmulWide]
       obtain ⟨h1, h2⟩ := wide_inj hp'
       show b &&& (0 - 1) = _

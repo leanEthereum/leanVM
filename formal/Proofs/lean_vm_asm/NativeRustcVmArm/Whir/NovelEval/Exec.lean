@@ -99,36 +99,36 @@ sym_block run_basis59 := exec b59 (basisS none)
 public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 432 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 432) ∧
-    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by native_decide
 
 public theorem b1_keeps : keepsRegs regsS (after b1 regsS) (freeRegs slots) = true ∧
-    (after b1 regsS).mem = [] := by decide +kernel
+    (after b1 regsS).mem = [] := by native_decide
 public theorem b8_keeps : keepsRegs regsS (after b8 regsS) (freeRegs slots) = true ∧
-    (after b8 regsS).mem = [] := by decide +kernel
+    (after b8 regsS).mem = [] := by native_decide
 public theorem b9_keeps : keepsRegs regsS (after b9 regsS) (freeRegs slots) = true ∧
-    (after b9 regsS).mem = [] := by decide +kernel
+    (after b9 regsS).mem = [] := by native_decide
 public theorem b10_keeps : keepsRegs regsS (after b10 regsS) (freeRegs slots) = true ∧
-    (after b10 regsS).mem = [] := by decide +kernel
+    (after b10 regsS).mem = [] := by native_decide
 public theorem b11_keeps : keepsRegs regsS (after b11 regsS) (freeRegs slots) = true ∧
-    (after b11 regsS).mem = [] := by decide +kernel
+    (after b11 regsS).mem = [] := by native_decide
 public theorem b12_keeps : keepsRegs regsS (after b12 regsS) (freeRegs slots) = true ∧
-    (after b12 regsS).mem = [] := by decide +kernel
+    (after b12 regsS).mem = [] := by native_decide
 public theorem b14_keeps : keepsRegs regsS (after b14 regsS) (freeRegs slots) = true ∧
-    (after b14 regsS).mem = [] := by decide +kernel
+    (after b14 regsS).mem = [] := by native_decide
 public theorem b15_keeps : keepsRegs regsS (after b15 regsS) (freeRegs slots) = true ∧
-    (after b15 regsS).mem = [] := by decide +kernel
+    (after b15 regsS).mem = [] := by native_decide
 public theorem b16_keeps : keepsRegs regsS (after b16 regsS) (freeRegs slots) = true ∧
-    (after b16 regsS).mem = [] := by decide +kernel
+    (after b16 regsS).mem = [] := by native_decide
 public theorem b17_keeps : keepsRegs regsS (after b17 regsS) (freeRegs slots) = true ∧
-    (after b17 regsS).mem = [] := by decide +kernel
+    (after b17 regsS).mem = [] := by native_decide
 public theorem b18_keeps : keepsRegs regsS (after b18 regsS) (freeRegs slots) = true ∧
-    (after b18 regsS).mem = [] := by decide +kernel
+    (after b18 regsS).mem = [] := by native_decide
 public theorem b13_keeps : keepsRegs sumS (after b13 sumS) (freeRegs slots) = true ∧
-    (after b13 sumS).mem = [] := by decide +kernel
+    (after b13 sumS).mem = [] := by native_decide
 public theorem b20_restores : restores slots 432 (after b20 outS) = true ∧
-    ∀ w ∈ (after b20 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b20 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by native_decide
 public theorem b20_some_restores : restores slots 432 (after b20 (after b19 outS)) = true ∧
-    ∀ w ∈ (after b20 (after b19 outS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b20 (after b19 outS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by native_decide
 
 /-- Every unrolled basis block writes solely in the unsaved part of the frame. -/
 @[expose] public def basisWrites (j : Option Nat) (ds : List Directive) : Prop :=
@@ -137,138 +137,138 @@ public theorem b20_some_restores : restores slots 432 (after b20 (after b19 outS
 
 public theorem basis2_writes : basisWrites none b2 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis3_writes : basisWrites none b3 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis4_writes : basisWrites (some 0) b4 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis5_writes : basisWrites none b5 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis6_writes : basisWrites none b6 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis7_writes : basisWrites none b7 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis21_writes : basisWrites (some 1) b21 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis22_writes : basisWrites none b22 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis23_writes : basisWrites none b23 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis24_writes : basisWrites none b24 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis25_writes : basisWrites (some 2) b25 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis26_writes : basisWrites none b26 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis27_writes : basisWrites none b27 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis28_writes : basisWrites none b28 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis29_writes : basisWrites none b29 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis30_writes : basisWrites none b30 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis31_writes : basisWrites (some 3) b31 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis32_writes : basisWrites none b32 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis33_writes : basisWrites none b33 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis34_writes : basisWrites none b34 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis35_writes : basisWrites none b35 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis36_writes : basisWrites none b36 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis37_writes : basisWrites none b37 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis38_writes : basisWrites none b38 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis39_writes : basisWrites none b39 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis40_writes : basisWrites (some 4) b40 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis41_writes : basisWrites none b41 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis42_writes : basisWrites none b42 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis43_writes : basisWrites none b43 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis44_writes : basisWrites none b44 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis45_writes : basisWrites none b45 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis46_writes : basisWrites none b46 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis47_writes : basisWrites none b47 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis48_writes : basisWrites none b48 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis49_writes : basisWrites none b49 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis50_writes : basisWrites none b50 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis51_writes : basisWrites none b51 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis52_writes : basisWrites none b52 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis53_writes : basisWrites none b53 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis54_writes : basisWrites none b54 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis55_writes : basisWrites none b55 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis56_writes : basisWrites none b56 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis57_writes : basisWrites none b57 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis58_writes : basisWrites none b58 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 public theorem basis59_writes : basisWrites none b59 := by
   unfold basisWrites
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Whir.NovelEval

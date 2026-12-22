@@ -52,7 +52,7 @@ theorem wfRo3 {m : MachineData} {A B C : BitVec 64} {a b c : Nat} {vs : Nat → 
 theorem ofNat_leNat_lt {l : List UInt8} (h : l.length ≤ 8) : leNat l < 2 ^ 64 := by
   have := leNat_lt l
   have h2 : (256 : Nat) ^ l.length ≤ 2 ^ 64 :=
-    le_trans (Nat.pow_le_pow_right (by decide) h) (by decide)
+    le_trans (Nat.pow_le_pow_right (by native_decide) h) (by native_decide)
   omega
 
 /-- The frame below the return address is in the stack. -/
@@ -120,7 +120,7 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
   have hld : ∀ r off n, env.load r off n =
       BitVec.ofNat 64 (leNat (bytesOf m0.dmem (env.base r + BitVec.ofNat 64 off) n)) :=
     fun r off n => load_eq_leNat env r off n
-  have hoff : b0Offset + b0.length = b1Offset := by decide +kernel
+  have hoff : b0Offset + b0.length = b1Offset := by native_decide
   refine Eventually.done _ ⟨?_, ?_⟩
   · simpa only [PcOk, Nat.add_assoc, hoff] using hpc1
   exact {
@@ -147,15 +147,15 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
     pushes := fun p hp => by
       have hle : p.1 + 8 ≤ 600 := by
         simp only [pushSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-        rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+        rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
       exact hwrite (o := p.1) (n := 8) (v := .reg p.2) hle (b0_pushes p hp)
     layer := by
       have h := hwrite (o := 15) (n := 1) (v := .un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1)))
-        (by decide) b0_layer
+        (by native_decide) b0_layer
       have e : (List.range 1).map (byteOf (Sym.eval env
           (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1))))) = [layerB m0] := by
         show [byteOf (UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 (env.load 1 0 1))) 0] = _
-        rw [byteOf_trunc _ _ _ (by decide), byteOf_zext _ _ _ _ (by decide) (by decide), hld,
+        rw [byteOf_trunc _ _ _ (by native_decide), byteOf_zext _ _ _ _ (by native_decide) (by native_decide), hld,
           byteOf_leNat_one (by simp [length_bytesOf])]
         rw [hbase1, BitVec.add_zero]
         rfl
@@ -174,18 +174,18 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
           ((leafOf m0).drop 16).take 4 := by
         show (List.range 4).map (byteOf (env.load 2 16 4)) = _
         rw [map_byteOf_load env (N := 20) (by omega) (by omega)]; rfl
-      have p1 := hwrite (o := 16) (n := 8) (v := .load 2 0 8) (by decide) b0_c16
-      have p2 := hwrite (o := 24) (n := 8) (v := .load 2 8 8) (by decide) b0_c24
-      have p3 := hwrite (o := 32) (n := 4) (v := .load 2 16 4) (by decide) b0_c32
+      have p1 := hwrite (o := 16) (n := 8) (v := .load 2 0 8) (by native_decide) b0_c16
+      have p2 := hwrite (o := 24) (n := 8) (v := .load 2 8 8) (by native_decide) b0_c24
+      have p3 := hwrite (o := 32) (n := 4) (v := .load 2 16 4) (by native_decide) b0_c32
       rw [e1] at p1
       rw [e2] at p2
       rw [e3] at p3
       exact bytesAt_three (length_bytesOf ..) p1 p2 (by rw [BitVec.add_assoc]; rfl) p3
         (by rw [BitVec.add_assoc]; rfl)
     curlen := length_bytesOf ..
-    outP := hwrite (o := 64) (n := 8) (v := .reg .rdi) (by decide) b0_o
-    seedP := hwrite (o := 72) (n := 8) (v := .reg .rsi) (by decide) b0_s
-    nP := hwrite (o := 80) (n := 8) (v := .reg .r9) (by decide) b0_n }
+    outP := hwrite (o := 64) (n := 8) (v := .reg .rdi) (by native_decide) b0_o
+    seedP := hwrite (o := 72) (n := 8) (v := .reg .rsi) (by native_decide) b0_s
+    nP := hwrite (o := 80) (n := 8) (v := .reg .r9) (by native_decide) b0_n }
 
 end
 

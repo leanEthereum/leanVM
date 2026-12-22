@@ -50,7 +50,7 @@ theorem callBus (hp : Placed code k)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkBus program P L rate ood).run s)) st := by
-  refine callBlock hp g h b6_in_code (by simp [b6]) exit_b6 ok_b6.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b6_in_code (by simp [b6]) exit_b6 ok_b6.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hr14, hk⟩ := ok_b6
   have kr : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r :=
@@ -60,22 +60,22 @@ theorem callBus (hp : Placed code k)
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workBusOff := (hm1.regs .rdx _ hrdx).trans (wptr _)
   have eRcx : reg st1.data .rcx = off (reg m0 .r8) workClaimsOff := (hm1.regs .rcx _ hrcx).trans (wptr _)
   have eR14 : reg st1.data .r14 = off (reg m0 .r8) workBusOff := (hm1.regs .r14 _ hr14).trans (wptr _)
-  have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
+  have hts1 := g.keepT hts hk1 hs1 (by native_decide) (by native_decide)
   have hs1' := hs1.mono fun _ hq ↦ hq.chg
   have hL1 : LayoutWAt st1.data.dmem (off (reg m0 .r8) workLayoutOff) L :=
     NativeRustcVm.Tables.LayoutWAt.of_same hL
-      (g.keep hs1' (by decide) (by decide) (by decide))
-  have hN : verifyBusBalanceStack ≤ 17568 := by decide
+      (g.keep hs1' (by native_decide) (by native_decide) (by native_decide))
+  have hN : verifyBusBalanceStack ≤ 17568 := by native_decide
   have hRo := hC.rodataAt g hN
   have hpre : VerifyBusBalancePre a s L st1.data := by
     unfold VerifyBusBalancePre InOk
     simp only [eRdi, eRsi, eRdx, eRcx]
     refine ⟨hC.stackOk g hN, hRo.rcAt, hRo, hts1, hC.tstateOk g hN, hL1,
-      ⟨hC.readable g (by decide) (by decide), hC.offStack g (by decide) (by decide) hN⟩,
-      g.apartWT (by decide +kernel) (by decide +kernel), hC.outOk g (by decide +kernel) (by decide +kernel) hN,
-      g.wRod (by decide +kernel) (by decide +kernel), g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel),
-      hC.outOk g (by decide) (by decide) hN, g.wRod (by decide) (by decide),
-      g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel), g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel),
+      ⟨hC.readable g (by native_decide) (by native_decide), hC.offStack g (by native_decide) (by native_decide) hN⟩,
+      g.apartWT (by native_decide) (by native_decide), hC.outOk g (by native_decide) (by native_decide) hN,
+      g.wRod (by native_decide) (by native_decide), g.apartW (by native_decide) (by native_decide) (by native_decide),
+      hC.outOk g (by native_decide) (by native_decide) hN, g.wRod (by native_decide) (by native_decide),
+      g.apartW (by native_decide) (by native_decide) (by native_decide), g.apartW (by native_decide) (by native_decide) (by native_decide),
       g.rt, ?_⟩
     apply hC.got g hN
     intro x hx
@@ -84,15 +84,15 @@ theorem callBus (hp : Placed code k)
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
       · exact covT
       · exact covA
-      · exact g.covW (by decide) (by decide)
-      · exact g.covW (by decide +kernel) (by decide +kernel)
-      · exact g.covW (by decide) (by decide)
+      · exact g.covW (by native_decide) (by native_decide)
+      · exact g.covW (by native_decide) (by native_decide)
+      · exact g.covW (by native_decide) (by native_decide)
       · exact covRc
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
       apply covRod
       exact List.mem_map.mpr ⟨i, by
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at hi
-        rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide, rfl⟩
+        rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide, rfl⟩
   refine call_then hpc1 (hbb a s L) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hok, hres, hch, hsv⟩ := hpost
   simp only [eRdi, eRdx, eRcx] at hres hch
@@ -104,27 +104,27 @@ theorem callBus (hp : Placed code k)
     rintro q (hq | hq | hq | hq)
     · exact Or.inr (g.inT hq)
     · exact Or.inl (Or.inr (by
-        have := g.inW (o := workBusOff) (n := busBytes) (by decide +kernel) (by decide +kernel) hq
-        have hhi : workBusOff + busBytes ≤ workKeccakOff := by decide +kernel
+        have := g.inW (o := workBusOff) (n := busBytes) (by native_decide) (by native_decide) hq
+        have hhi : workBusOff + busBytes ≤ workKeccakOff := by native_decide
         omega))
     · exact Or.inl (Or.inr (by
-        have := g.inW (o := workClaimsOff) (n := claimsBytes) (by decide) (by decide) hq
-        have hlo : workBusOff ≤ workClaimsOff := by decide
-        have hhi : workClaimsOff + claimsBytes ≤ workKeccakOff := by decide
+        have := g.inW (o := workClaimsOff) (n := claimsBytes) (by native_decide) (by native_decide) hq
+        have hlo : workBusOff ≤ workClaimsOff := by native_decide
+        have hhi : workClaimsOff + claimsBytes ≤ workKeccakOff := by native_decide
         omega))
     · exact hC.chgS g hN hq _ _ _
   have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := workBusOff) (hi := workKeccakOff)
-    (by decide) (by decide) hR
+    (by native_decide) (by native_decide) hR
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (Chg m0 40 workBusOff workKeccakOff) :=
     NativeRustcVm.SameOutside.mono hch hR
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workBusOff workKeccakOff) :=
     (NativeRustcVm.Transcript.SameOutside.trans hs1 hch').mono
-      fun _ hq ↦ chg_join (by decide) (by decide) hq
-  have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
+      fun _ hq ↦ chg_join (by native_decide) (by native_decide) hq
+  have hn2 := g.keepFrame hs2 (by native_decide) (by native_decide) (by native_decide) hn
   have hL2 : LayoutWAt st2.data.dmem (off (reg m0 .r8) workLayoutOff) L :=
-    NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
+    NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
   have hood2 := NativeRustcVm.Top.OodAt.of_same hood
-    (g.keep hs2 (by decide) (by decide) (by decide))
+    (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
   rw [walkBus, run_bind_eq]
   generalize hr : (verifyBusBalance L).run s = r at hok hres
   refine branch hp g b7_in_code (by simp [b7]) (by simp) h2

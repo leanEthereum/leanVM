@@ -29,9 +29,9 @@ def expCOk (top D W : ℕ) : Bool :=
   decide ((expT top D W).filterMap atomAddr? = [(.n (expB D), .n (expB D + 1))]) &&
   decide ((expT top D W).filterMap atomRun? = [(.n (expB D + 1), 256)])
 
-theorem expCell_cok : expCOk 6 7 325 = true := by decide +kernel
+theorem expCell_cok : expCOk 6 7 325 = true := by native_decide
 
-theorem expTop_cok : expCOk 13 7 325 = true := by decide +kernel
+theorem expTop_cok : expCOk 13 7 325 = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Da

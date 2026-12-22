@@ -49,29 +49,29 @@ theorem seg_b21 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   refine pc_at (a := r.pc b28Offset) ((pc_false hpc5).trans rfl) ?_
   refine blk r hp b28_in_code (List.cons_ne_nil _ _) (exec_after run_b27 run_b28) hwf hm5
     fun st6 hm6 hpc6 ↦ ?_
-  have hK6 := Keep.of_block hpre hx hE hK hm6 hwf (by decide +kernel)
-  have hL42 := frame_write_lit hm6 (o := 3192) (n := 8) (c := 42) (by decide) (by decide +kernel)
-  have hA0' := r.bytesAt_kept hpre hm6 hwf (by len_tac) hA0 (by decide +kernel)
-  have hApa' := r.bytesAt_kept hpre hm6 hwf (by omega) hApa (by rw [hPA]; decide +kernel)
-  have hval' := r.bytesAt_kept hpre hm6 hwf (by omega) hval (by rw [hv]; decide +kernel)
+  have hK6 := Keep.of_block hpre hx hE hK hm6 hwf (by native_decide)
+  have hL42 := frame_write_lit hm6 (o := 3192) (n := 8) (c := 42) (by native_decide) (by native_decide)
+  have hA0' := r.bytesAt_kept hpre hm6 hwf (by len_tac) hA0 (by native_decide)
+  have hApa' := r.bytesAt_kept hpre hm6 hwf (by omega) hApa (by rw [hPA]; native_decide)
+  have hval' := r.bytesAt_kept hpre hm6 hwf (by omega) hval (by rw [hv]; native_decide)
   have h0 : Run.RegIs st6.data .X0 (r.off 3098) := regIs_ptr hm6 rfl
   have h1 : Run.RegIs st6.data .X1 (r.off 6112) := regIs_ptr hm6 rfl
-  have h2 := x2_eq hm6 (c := 20) rfl (by decide)
+  have h2 := x2_eq hm6 (c := 20) rfl (by native_decide)
   have h21' : Run.RegIs st6.data .X21 (BitVec.ofNat 64 20) := regIs_lit hm6 rfl
   have h25' : Run.RegIs st6.data .X25 (BitVec.ofNat 64 20) := regIs_lit hm6 rfl
-  have hP6 := Pos.of_block hpre hm6 hwf rfl rfl (by decide +kernel) hP
-  refine call_then hpc6 hc.memcpy (r.memcpy_pre hpre hK6.frame h0 h1 h2 (by decide) (by decide)
-    (by decide)) fun st7 hpc7 hpost ↦ ?_
+  have hP6 := Pos.of_block hpre hm6 hwf rfl rfl (by native_decide) hP
+  refine call_then hpc6 hc.memcpy (r.memcpy_pre hpre hK6.frame h0 h1 h2 (by native_decide) (by native_decide)
+    (by native_decide)) fun st7 hpc7 hpost ↦ ?_
   obtain ⟨hc7, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
   have hK7 := Keep.of_call hpre hx hE hK6 hS (a := 3098) (n := 20) (by unfold Scratch; omega)
-    (by decide) hout
+    (by native_decide) hout
   have hv7 : BytesAt st7.data.dmem (r.off 3098) v := copy_slice (c := 0) hc7 (by omega) hval'
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6608)
       (hd : o + bs.length ≤ 3098 ∨ 3118 ≤ o) (h : BytesAt st6.data.dmem (r.off o) bs) ↦
-    r.bytesAt_of_call hpre hK6.frame (a := 3098) (n := 20) (by decide) (by decide) hout ho hd h
+    r.bytesAt_of_call hpre hK6.frame (a := 3098) (n := 20) (by native_decide) (by native_decide) hout ho hd h
   exact pc_at (a := r.pc b29Offset) (by rw [hpc7]; rfl)
     (seg_b29 hp hc hpre hx hE hpos (by simp [hPA, hv]) hK7 (Pos.of_call hpre hK6.frame hS (a := 3098) (n := 20) (by unfold Scratch; omega)
-        (by decide) hout hP6)
+        (by native_decide) hout hP6)
       (RegIs.of_saved hS rfl h21') (RegIs.of_saved hS rfl h25')
       (kept (by len_tac) (by len_tac) hL42) (kept (by len_tac) (by len_tac) hA0')
       (BytesAt.cat (kept (by omega) (by omega) hApa') hv7 (by omega)) cont)

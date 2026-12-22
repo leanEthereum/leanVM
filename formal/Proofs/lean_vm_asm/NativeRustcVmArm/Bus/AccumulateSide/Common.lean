@@ -44,9 +44,9 @@ abbrev slots : List (Nat × XReg) :=
 /-- Every callee-saved register is saved. -/
 abbrev keep : List XReg := []
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
 
 /-- The forms and the temporary FormBuf: the outputs until the epilogue. -/
 @[expose] def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -78,14 +78,14 @@ theorem Pre.input_kept [Labels] {L : LayoutW} {rows : Array Nat}
 
 abbrev N : Nat := accumulateSideStack
 
-theorem N_eq : N = 1152 := by decide
-theorem le_ee : F + eqEvalFnStack ≤ N := by decide
-theorem le_mul : F + ewMulStack ≤ N := by decide
-theorem le_bf : F + blockFormStack ≤ N := by decide
-theorem le_as : F + formBufAddScaledStack ≤ N := by decide
-theorem le_pw : F + paddingWeightStack ≤ N := by decide
-theorem le_ev : F + evaluateStack ≤ N := by decide
-theorem ee_eq : eqEvalFnStack = 736 := by decide
+theorem N_eq : N = 1152 := by native_decide
+theorem le_ee : F + eqEvalFnStack ≤ N := by native_decide
+theorem le_mul : F + ewMulStack ≤ N := by native_decide
+theorem le_bf : F + blockFormStack ≤ N := by native_decide
+theorem le_as : F + formBufAddScaledStack ≤ N := by native_decide
+theorem le_pw : F + paddingWeightStack ≤ N := by native_decide
+theorem le_ev : F + evaluateStack ≤ N := by native_decide
+theorem ee_eq : eqEvalFnStack = 736 := by native_decide
 
 /-! ## The arguments -/
 

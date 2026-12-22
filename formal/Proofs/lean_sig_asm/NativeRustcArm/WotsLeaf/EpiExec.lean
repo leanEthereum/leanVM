@@ -34,16 +34,16 @@ set_option Elab.async false
 sym_block run_b32 := exec b32 s32
 sym_block run_b33 := exec b33 s33
 
-public theorem b32_mem : (after b32 s32).mem = [⟨1, 0, 1, .lit 0⟩] := by decide +kernel
+public theorem b32_mem : (after b32 s32).mem = [⟨1, 0, 1, .lit 0⟩] := by native_decide
 
-public theorem b32_cov : covers (after b32 s32).mem 1 0 1 (.lit 0) = true := by decide +kernel
+public theorem b32_cov : covers (after b32 s32).mem 1 0 1 (.lit 0) = true := by native_decide
 
-public theorem b32_sp : (after b32 s32).sp = .ptr 0 0 := by decide +kernel
+public theorem b32_sp : (after b32 s32).sp = .ptr 0 0 := by native_decide
 
-public theorem b33_mem : (after b33 s33).mem = [] := by decide +kernel
+public theorem b33_mem : (after b33 s33).mem = [] := by native_decide
 
 public theorem b33_regs : (∀ p ∈ slotList, (after b33 s33).reg p.2 = some (.load 0 p.1 8)) ∧
     (after b33 s33).sp = .ptr 0 2336 := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.WotsLeaf

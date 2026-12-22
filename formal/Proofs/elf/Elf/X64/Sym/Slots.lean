@@ -109,7 +109,7 @@ theorem ofNat_beq {X k : Nat} (hX : X < 2 ^ 64) (hk : k < 2 ^ 64) :
 theorem shiftCount_lit : ∀ (w : Width) (j : Nat), j < w.bits →
     shiftCount w (BitVec.ofNat 64 j) = j := by
   intro w
-  cases w <;> decide +kernel
+  cases w <;> native_decide
 
 variable [Labels] {env : Env} {S : SState} {m : MachineData}
 

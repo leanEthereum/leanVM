@@ -125,7 +125,7 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
   have h2 := RunsTo.toW (runsTo_sampleN mu (F.absorbAll [x0, x1] dsObserve)) R'
   set G := (oodPt F x0 x1 mu).2 with hG
   have h3 := RunsTo.toW (runsTo_readE G y0) R'
-  have hb1 : Whir.queryGrindingBits ≠ 0 := by decide
+  have hb1 : Whir.queryGrindingBits ≠ 0 := by native_decide
   have h4 := RunsToG.toW (runsToG_grind hb1 (G.absorb y0 dsObserve) nn hok) R'
   set S := oodQ F x0 x1 mu y0 nn with hS
   have hSe : (G.absorb y0 dsObserve).nonceState nn = S := rfl

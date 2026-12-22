@@ -50,7 +50,7 @@ theorem shr63 (a : BitVec 64) : a >>> 63 = if a.msb then 1#64 else 0#64 := by
 /-- An arithmetic shift right by `63`: the sign bit everywhere. -/
 theorem sar63_apply (a : BitVec 64) :
     BinOp.apply .sar .W64 a (BitVec.ofNat 64 63) = if a.msb then BitVec.allOnes 64 else 0 := by
-  have hc : shiftCount .W64 (BitVec.ofNat 64 63) = 63 := by decide
+  have hc : shiftCount .W64 (BitVec.ofNat 64 63) = 63 := by native_decide
   simp only [BinOp.apply, low_W64, ext_W64, hc]
   by_cases h : a.msb
   · rw [BitVec.sshiftRight_eq_of_msb_true h, h, shr63, BitVec.msb_not, h]
@@ -91,7 +91,7 @@ theorem ewSquare_spec (hp : Placed code k)
   let a := reg m0 .rsi
   let p := reg m0 .rdi
   let x := ewOf m0.dmem a
-  have g : Geo m0 48 ewSquareStack := ⟨hS, by decide, by decide⟩
+  have g : Geo m0 48 ewSquareStack := ⟨hS, by native_decide, by decide⟩
   rw [show Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   let E0 := ptrEnv m0 m0 48 [(a, 24)] [] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
@@ -103,13 +103,13 @@ theorem ewSquare_spec (hp : Placed code k)
   refine exec_then (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 wf0 (fun _ _ ↦ rfl)
     hM0 fun c0 hc0 hpc0 ↦ ?_
   have hf0 : Live m0 c0.data 48 ewSquareStack 0 used slots :=
-    Live.start g hc0 wf0.toWFRo rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    Live.start g hc0 wf0.toWFRo rfl (by native_decide) (by native_decide) (by native_decide)
   have h0di : reg c0.data .rdi = x.c0.toBitVec :=
     (hc0.regs .rdi _ rfl).trans (loadEW (E := E0) (r := 1) (ewAt_of_mapped ha.1)).1
   have h0bx : reg c0.data .rbx = a :=
     (hc0.regs .rbx _ (show _ = some (.ptr 1 0) by rfl)).trans (show a + 0#64 = a by rw [BitVec.add_zero])
   have h0out : reg c0.data .r14 = p := hc0.regs .r14 _ rfl
-  refine hf0.invoke g hpc0 (C := ksquareStack) (by decide) hksq (fun _ _ h ↦ h.2)
+  refine hf0.invoke g hpc0 (C := ksquareStack) (by native_decide) hksq (fun _ _ h ↦ h.2)
     fun m1 pc1 q1 f1 ↦ ?_
   have h1sq : reg m1.data .rax = (ksquare x.c0).toBitVec := by
     rw [q1.1, h0di, UInt64.ofBitVec_toBitVec]
@@ -123,9 +123,9 @@ theorem ewSquare_spec (hp : Placed code k)
   refine exec_at (hb hp b1_in_code (List.cons_ne_nil _ _)) run_b1 wf1 (fun _ _ ↦ rfl)
     pc1 hM1 fun c1 hc1 hpc1 ↦ ?_
   have hf1 : Live m0 c1.data 48 ewSquareStack 0 used slots :=
-    f1.frameBlock g hc1 wf1.toWFRo (L := 8) rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    f1.frameBlock g hc1 wf1.toWFRo (L := 8) rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have h1di : reg c1.data .rdi = x.c1.toBitVec := (hc1.regs .rdi _ rfl).trans (hlimbs g f1.1 ha).1
-  refine hf1.invoke g hpc1 (C := ksquareStack) (by decide) hksq (fun _ _ h ↦ h.2)
+  refine hf1.invoke g hpc1 (C := ksquareStack) (by native_decide) hksq (fun _ _ h ↦ h.2)
     fun m2 pc2 q2 f2 ↦ ?_
   have h2sq : reg m2.data .rax = (ksquare x.c1).toBitVec := by
     rw [q2.1, h1di, UInt64.ofBitVec_toBitVec]
@@ -142,9 +142,9 @@ theorem ewSquare_spec (hp : Placed code k)
   refine exec_at (hb hp b2_in_code (List.cons_ne_nil _ _)) run_b2 wf2 (fun _ _ ↦ rfl)
     pc2 hM2 fun c2 hc2 hpc2 ↦ ?_
   have hf2 : Live m0 c2.data 48 ewSquareStack 0 used slots :=
-    f2.frameBlock g hc2 wf2.toWFRo (L := 8) rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    f2.frameBlock g hc2 wf2.toWFRo (L := 8) rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have h2di : reg c2.data .rdi = x.c2.toBitVec := (hc2.regs .rdi _ rfl).trans (hlimbs g f2.1 ha).2
-  refine hf2.invoke g hpc2 (C := ksquareStack) (by decide) hksq (fun _ _ h ↦ h.2)
+  refine hf2.invoke g hpc2 (C := ksquareStack) (by native_decide) hksq (fun _ _ h ↦ h.2)
     fun m3 pc3 q3 f3 ↦ ?_
   have h3sq : reg m3.data .rax = (ksquare x.c2).toBitVec := by
     rw [q3.1, h2di, UInt64.ofBitVec_toBitVec]
@@ -158,15 +158,15 @@ theorem ewSquare_spec (hp : Placed code k)
     ⟨f3.1.sp, by change reg m3.data .r14 = p + 0#64; rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
   refine exec_at (hb hp b3_in_code (List.cons_ne_nil _ _)) run_b3 wf3 nofun pc3 hM3
     fun st hm hpc ↦ ?_
-  obtain ⟨hret, hsp, hsame, hsv⟩ := f3.finish g ho hm hpc rfl (by decide +kernel) (by decide +kernel)
+  obtain ⟨hret, hsp, hsame, hsv⟩ := f3.finish g ho hm hpc rfl (by native_decide) (by native_decide)
   refine .done _ ⟨hret, hsp, ewAt_iff.mpr ⟨?_, ?_, ?_⟩, hsame, hsv⟩
-  · have hw := storeWord (r := 1) (o := 0) (v := .reg .r15) hm rfl (by decide) (by decide +kernel) h3sq0
+  · have hw := storeWord (r := 1) (o := 0) (v := .reg .r15) hm rfl (by native_decide) (by native_decide) h3sq0
     change NativeRustcVm.WordAt st.data.dmem (p + 0#64) (ksquare x.c0) at hw
     rw [BitVec.add_zero] at hw
     exact hw
-  · exact storeWord (r := 1) (o := 8) (v := .reg .rax) hm rfl (by decide) (by decide +kernel) h3sq
+  · exact storeWord (r := 1) (o := 8) (v := .reg .rax) hm rfl (by native_decide) (by native_decide) h3sq
   · refine storeWord (r := 1) (o := 16) (v := .bin .xor .W64 (.reg .r12) (.reg .rax))
-      hm rfl (by decide) (by decide +kernel) ?_
+      hm rfl (by native_decide) (by native_decide) ?_
     change BinOp.apply .xor .W64 (reg m3.data .r12) (reg m3.data .rax) = _
     rw [Lin.xor_apply]
     change m3.data.regs.get64 .r12 ^^^ reg m3.data .rax = _

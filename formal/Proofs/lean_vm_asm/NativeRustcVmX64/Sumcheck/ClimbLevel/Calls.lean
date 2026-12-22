@@ -102,14 +102,14 @@ theorem call_hash
     fun ⟨hw, hnw, hap⟩ ↦ ⟨by have := hw.mapped; simpa using this, hnw,
       by rw [hcs, hashPairStack_eq]; exact hap⟩
   have hfm : NativeRustcVm.Mapped st.data.dmem (fb m0) 200 :=
-    Mapped.keeps (frame_mapped hst (F := 192) (by decide)) hf.kept
+    Mapped.keeps (frame_mapped hst (F := 192) (by native_decide)) hf.kept
   have hpre' : HashPairPre st.data := by
     unfold HashPairPre
     obtain ⟨hLm, hLn, hLa⟩ := hargs hL
     obtain ⟨hRm, hRn, hRa⟩ := hargs hR
     rw [hdi]
-    refine ⟨stackOk_callee hst hf.kept hsp (by decide),
-      RcAt.callee hrc (rc_keep h.same hrcOut) hsp hst.1 (by decide), hLm, hLn, hRm, hRn,
+    refine ⟨stackOk_callee hst hf.kept hsp (by native_decide),
+      RcAt.callee hrc (rc_keep h.same hrcOut) hsp hst.1 (by native_decide), hLm, hLn, hRm, hRn,
       mapped_off hfm (by omega), g.noWrap (by omega) (by omega), hLa, hRa, ?_,
       Apart.symm' (g.apart_frame hrc.2.2 (o := 72) (k := 32) (by omega) (by omega)), ?_⟩
     · rw [hcs, hashPairStack_eq]
@@ -130,11 +130,11 @@ theorem call_hash
           · exact Or.inl ⟨(reg m0 .rcx, nodeBytes * queryCap),
               List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
           · exact Or.inl ⟨(reg m0 .rdi, tstateBytes), List.mem_cons_self .., hq⟩
-          · exact Or.inr hq)) hsp hst.1 (by decide) ?_
+          · exact Or.inr hq)) hsp hst.1 (by native_decide) ?_
       intro l hl b hb
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl
-      · exact got_apart_frame hgot hst hl (ob := 72) (len := 32) (by decide) (by decide)
+      · exact got_apart_frame hgot hst hl (ob := 72) (len := 32) (by native_decide) (by native_decide)
       · exact (hgot.1 l hl).2.2.2 (rcAddr, 192) (by simp)
   refine call_then hpc hhp hpre' fun st' hpc' hrsp' ⟨hpost, hso, hsv⟩ ↦ ?_
   rw [hdi] at hpost hso
@@ -156,7 +156,7 @@ theorem call_hash
       NativeRustcVm.InRange (stackBelow m0 climbLevelStack) climbLevelStack q := by
     rintro q (hq | hq)
     · exact g.in_stack (by omega) (by omega) hq
-    · exact inRange_mono hq (by decide)
+    · exact inRange_mono hq (by native_decide)
   have hword : ∀ {o : Nat} {w : UInt64}, 48 ≤ o → o + 8 ≤ 72 →
       NativeRustcVm.WordAt st.data.dmem (off (fb m0) o) w →
       NativeRustcVm.WordAt st'.data.dmem (off (fb m0) o) w := fun h1 h2 hw ↦
@@ -206,9 +206,9 @@ theorem call_back
   have hp : BackDigestPre a s' st.data := by
     unfold BackDigestPre
     rw [hsi, hdi]
-    exact ⟨stackOk_callee hst hf.kept hsp (by decide), h.ts,
-      TStateOk.callee htok hsp hst.1 (by decide),
-      OutOk.frame hst (by decide) hsp hf.kept (by decide) (by decide) htok hrc⟩
+    exact ⟨stackOk_callee hst hf.kept hsp (by native_decide), h.ts,
+      TStateOk.callee htok hsp hst.1 (by native_decide),
+      OutOk.frame hst (by native_decide) hsp hf.kept (by native_decide) (by native_decide) htok hrc⟩
   refine call_then hpc (hbd a s') hp fun st' hpc' hrsp' ⟨hopt, hnext, hso, hsv⟩ ↦ ?_
   rw [hdi] at hopt hso
   rw [hsi] at hnext hso
@@ -268,13 +268,13 @@ theorem finish (hp : Placed code k) (hst : StackOk m0 climbLevelStack) {d : Mach
       st'.data.dmem = d.dmem ∧ Saved m0 st'.data) st := by
   obtain ⟨hepi, hmem, hrax, hrdx⟩ := hE
   have hwf := frame_wf (m0 := m0) (d := d) (F := 192) (rest := []) (vars := fun _ ↦ 0) (ret := 0)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, frame_noWrap hst (by decide)⟩
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, frame_noWrap hst (by native_decide)⟩
     (by simp) (List.pairwise_singleton _ _)
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) hx hwf nofun hpc hm
     fun st' hm' hpc' => ?_
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm' hepi
   simp only [PcOk] at hpc'
-  exact .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by decide), hrsp, hm'.regs .rax _ hrax,
+  exact .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by native_decide), hrsp, hm'.regs .rax _ hrax,
     hm'.regs .rdx _ hrdx, hm'.dmem_eq hwf hmem, hsv⟩
 
 end

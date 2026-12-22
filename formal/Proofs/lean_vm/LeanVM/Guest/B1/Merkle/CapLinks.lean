@@ -91,7 +91,7 @@ noncomputable def capSpecs : List (FnId × Fn × ℕ) :=
 
 /-- Every deployed specialization is linked to the reference function at its depth. -/
 theorem capSpecs_linked : (capSpecs.all fun s ↦ (capMap s.2.2).check s.2.1 (capRef s.2.2)) := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_merkle_cap`'s functions are their meaning**, at the deployed cap depths, in every
 program that finds them. -/

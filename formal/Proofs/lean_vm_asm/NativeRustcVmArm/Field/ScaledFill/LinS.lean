@@ -60,7 +60,7 @@ variable [Labels] {env : Env}
 theorem sound_sar {x : BitVec 64} {f : Form} (hx : Sound env [] x f) :
     Sound env [] (if x.msb then BitVec.allOnes 64 else 0) (sarF f) :=
   ⟨length_sarF f, fun i hi ↦ by
-    rw [getD_sarF f hi, ← hx.bit (by decide)]
+    rw [getD_sarF f hi, ← hx.bit (by native_decide)]
     have hm : x.msb = x.getLsbD 63 := BitVec.msb_eq_getLsbD_last x
     by_cases h : x.msb
     · rw [ite_eq_left h, BitVec.getLsbD_allOnes, ← hm, h]; simp [hi]
@@ -129,7 +129,7 @@ theorem sound_timesX {x : BitVec 64} {f : Form} (hx : Sound env [] x f) :
     rw [EWSquare.shr63]
     cases x.msb <;> rfl
   rw [NativeRustcVm.Field.timesX, hs]
-  exact (hx.shl (by decide)).xor ((sound_sar hx).and 27)
+  exact (hx.shl (by native_decide)).xor ((sound_sar hx).and 27)
 
 end
 

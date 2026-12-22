@@ -109,7 +109,7 @@ noncomputable def spCheck (w : ℕ) : Bool :=
   fnIs coreProgram (lName selPartialNibbleS w) spParams
     (spBody w)
 
-theorem spCheck_all : (List.range 4).all spCheck = true := by decide +kernel
+theorem spCheck_all : (List.range 4).all spCheck = true := by native_decide
 
 theorem spFound {w : ℕ} (hw : w < 4) : ∃ fn : Fn,
     coreProgram.find? (lName selPartialNibbleS w) = some fn ∧

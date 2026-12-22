@@ -90,39 +90,39 @@ sym_block run_b16 := exec b16 retS
 
 public noncomputable def squareBlocks (j : Fin 8) : SqCert j := Classical.choice (by
   fin_cases j <;> constructor
-  · exact ⟨_, b1_in_code, by simp [sqB, b1], rfl, run_b1, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b3_in_code, by simp [sqB, b3], rfl, run_b3, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b5_in_code, by simp [sqB, b5], rfl, run_b5, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b7_in_code, by simp [sqB, b7], rfl, run_b7, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b9_in_code, by simp [sqB, b9], rfl, run_b9, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b11_in_code, by simp [sqB, b11], rfl, run_b11, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b13_in_code, by simp [sqB, b13], rfl, run_b13, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, b15_in_code, by simp [sqB, b15], rfl, run_b15, by decide +kernel, by decide +kernel,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, b1_in_code, by simp [sqB, b1], rfl, run_b1, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b3_in_code, by simp [sqB, b3], rfl, run_b3, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b5_in_code, by simp [sqB, b5], rfl, run_b5, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b7_in_code, by simp [sqB, b7], rfl, run_b7, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b9_in_code, by simp [sqB, b9], rfl, run_b9, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b11_in_code, by simp [sqB, b11], rfl, run_b11, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b13_in_code, by simp [sqB, b13], rfl, run_b13, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, b15_in_code, by simp [sqB, b15], rfl, run_b15, by native_decide, by native_decide,
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by native_decide, by native_decide, by native_decide⟩
   )
 
 public noncomputable def multiplyBlocks (j : Fin 7) : MulCert j := Classical.choice (by
   fin_cases j <;> constructor
-  · exact ⟨_, b2_in_code, by simp [mulB, b2], rfl, run_b2, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b2_in_code, by simp [mulB, b2], rfl, run_b2, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨_, b4_in_code, by simp [mulB, b4], rfl, run_b4, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b4_in_code, by simp [mulB, b4], rfl, run_b4, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨_, b6_in_code, by simp [mulB, b6], rfl, run_b6, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b6_in_code, by simp [mulB, b6], rfl, run_b6, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨_, b8_in_code, by simp [mulB, b8], rfl, run_b8, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b8_in_code, by simp [mulB, b8], rfl, run_b8, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨_, b10_in_code, by simp [mulB, b10], rfl, run_b10, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b10_in_code, by simp [mulB, b10], rfl, run_b10, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨_, b12_in_code, by simp [mulB, b12], rfl, run_b12, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b12_in_code, by simp [mulB, b12], rfl, run_b12, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨_, b14_in_code, by simp [mulB, b14], rfl, run_b14, by decide +kernel, by decide +kernel,
+  · exact ⟨_, b14_in_code, by simp [mulB, b14], rfl, run_b14, by native_decide, by native_decide,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   )
 

@@ -39,7 +39,7 @@ theorem stage1 (hp : Placed code k)
     Env.wf_of ⟨⟨hFm, show F.toNat + 240 ≤ 2 ^ 64 by omega⟩, ⟨hivM, hivN⟩, trivial⟩
       (List.pairwise_pair.mpr hivF)
   have hm0 : Match (Env.ofMachine m0 [(F, 240), (iv, 32)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ show F.toNat % 16 = 0 by omega, rfl, fun h ↦ absurd h (by decide),
+    match_ofMachine ⟨rfl, fun _ ↦ show F.toNat % 16 = 0 by omega, rfl, fun h ↦ absurd h (by native_decide),
       trivial⟩
       (show m0.regs.SP.toBitVec = F + BitVec.ofInt 64 240 by
         rw [show BitVec.ofInt 64 240 = BitVec.ofNat 64 240 from rfl, hFdef, frameOf,

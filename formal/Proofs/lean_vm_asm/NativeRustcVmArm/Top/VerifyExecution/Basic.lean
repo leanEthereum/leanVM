@@ -117,7 +117,7 @@ theorem geo_of {a : Region} {s : TState} {m0 : MachineData} (hpre : VerifyExecut
 omit [Labels] in
 theorem slotsIn : SlotsIn slots 48 144 := by
   unfold SlotsIn
-  decide +kernel
+  native_decide
 
 /-- Between calls: the frame and the program length, work pointer and program pointer. -/
 structure At (m0 st : MachineData) : Prop where

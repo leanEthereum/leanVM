@@ -26,14 +26,14 @@ theorem padding_slice [Labels] {m : MachineData} {s o : Nat} (hr : RodataAt m s)
   obtain ⟨hbound, hdata⟩ := padding_read ho
   change start + len < 205 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
-      (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by decide +kernel
+      (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by native_decide
   have hpos : 0 < len := hpositive ⟨o, ho⟩
   change (NativeRustcVm.Data.padding.drop start).take len = (tablesW.getD o default).padding.toList at hdata
   have hlen : len = (tablesW.getD o default).padding.size := by
     have hlen := congrArg List.length hdata
     simp only [List.length_take, List.length_drop, padding_length, Array.length_toList] at hlen
     omega
-  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4896 := by decide +kernel
+  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4896 := by native_decide
   have hpad : NativeRustcVm.EWsAt m.dmem (NativeRustcVmArm.rodataAddr .padding)
       NativeRustcVm.Data.padding := (hr .padding).1
   have hw := (hpad.drop start).take len

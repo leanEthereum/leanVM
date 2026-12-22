@@ -709,7 +709,7 @@ theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have : ∀ c ∈ carriedNz, c.1 ≠ fn_idx% «main» := by decide
+  have : ∀ c ∈ carriedNz, c.1 ≠ fn_idx% «main» := by native_decide
   exact absurd hcf (this c hc)
 
 end

@@ -32,7 +32,7 @@ example (z : Vector K 2) : evalMle (emptyBlocks.stackAt emptyTables 2 1) z = 1 :
     apply Vector.ext
     intro i hi
     rw [emptyBlocks.stackAt_getElem_of_total_le emptyTables 1 hi (by
-      have he : emptyBlocks.total = 0 := by decide
+      have he : emptyBlocks.total = 0 := by native_decide
       rw [he]
       exact Nat.zero_le i)]
     simp only [Vector.getElem_replicate]
@@ -49,9 +49,9 @@ def fullBlocks : Blocks where
   size := ![1, 0, 0]
   descending := by
     show ∀ a b : Fin 3, a ≤ b → ![1, 0, 0] b ≤ ![1, 0, 0] a
-    decide
+    native_decide
 
-theorem fullBlocks_total : fullBlocks.total = 2 ^ 2 := by decide
+theorem fullBlocks_total : fullBlocks.total = 2 ^ 2 := by native_decide
 
 example (z : Vector K 2) :
     (∑ b : Fin fullBlocks.n, fullBlocks.selectorWeight fullBlocks_total.le b z) = 1 :=

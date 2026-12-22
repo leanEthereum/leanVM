@@ -147,7 +147,7 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have hforms : formsBytes ≤ busBytes := by
     change busPointOff ≤ busBytes
     rw [busPointOff_eq, busBytes_eq]
-    decide
+    native_decide
   -- `b8`: the stack arguments.
   let ra := (Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset + b8.length)).toBitVec
   have hwf : (E m0 d [] ra).WF := wf_nil h W.bd.fr.kept
@@ -230,11 +230,11 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       have hl' : l ∈ ["memcpy", "memset"] := by simpa using List.mem_append_left ["memset"] hl
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact got_apart_frame (Pre.got h) hS hl' (ob := 64) (len := 32) (by omega) (by decide)
+      · exact got_apart_frame (Pre.got h) hS hl' (ob := 64) (len := 32) (by omega) (by native_decide)
       · exact ((Pre.got h).1 l hl').2.2.2 (tA m0, tstateBytes) (by simp)
       · exact ((Pre.got h).1 l hl').2.2.2 (a.addr, a.size) (by simp)
       · exact ((Pre.got h).1 l hl').2.2.2 (ev m0, tableEvalsBytes) (by simp)
-      · exact got_apart_frame (Pre.got h) hS hl' (ob := 8) (len := 24) (by omega) (by decide)
+      · exact got_apart_frame (Pre.got h) hS hl' (ob := 8) (len := 24) (by omega) (by native_decide)
       · exact ((Pre.got h).1 l hl').2.2.2 (fpA m0, 72) (by simp)
       · exact got_apart_frame (Pre.got h) hS hl' (ob := 240) (len := 24 * nR heights)
           (by omega) (by omega)
@@ -243,7 +243,7 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
         have hg : Apart (gotAddr l) 8 (bA m0) busBytes :=
           ((Pre.got h).1 l hl').2.2.2 (bA m0, busBytes) (by simp)
         exact Apart.sub hg (Nat.le_refl _) (Nat.add_le_add_left hforms _)
-      · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 144) (by omega) (by decide)
+      · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 144) (by omega) (by native_decide)
       · exact ((Pre.got h).1 l hl').2.2.2 (rcAddr, 192) (by simp)
       · exact ((Pre.got h).1 l hl').2.2.2
           (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length) (by simp)
@@ -307,7 +307,7 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       (o := 64) (w := 0) (Or.inl rfl) q0
     have hc : termNone.eval (E m0 st2.data [] 0) = true := by
       simp only [termNone, SBool.eval, Sym.eval, hl, CmpOp.apply]
-      decide
+      native_decide
     rw [hc] at hpc3
     simp only [↓reduceIte] at hpc3
     exact at_pc (hpc3.trans (lbl_7 hp)) (exit_fail hp h hb3 (by rw [hres]; rfl))
@@ -318,7 +318,7 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       (o := 64) (w := 1) (Or.inr rfl) tag
     have hc : termNone.eval (E m0 st2.data [] 0) = false := by
       simp only [termNone, SBool.eval, Sym.eval, hl, CmpOp.apply]
-      decide
+      native_decide
     rw [hc] at hpc3
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc3
     -- `b10`: the comparison.

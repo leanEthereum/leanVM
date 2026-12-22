@@ -220,7 +220,7 @@ theorem facTop_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     CompleteAtDTB fs cert 16 fn_idx% «da_factors__L13_L7_L0» Lin [gen ^ c] (facOut Z 13 7) (fun _ => True)
       (fs fn_idx% «da_factors__L13_L7_L0» + 128) :=
   fac_completeAtB fs cert find_da_factors_L13_L7_L0
-    (by rw [Program.loop_of_find? find_da_factors_L13_L7_L0]; decide +kernel) facTop_ok facTop_cok
+    (by rw [Program.loop_of_find? find_da_factors_L13_L7_L0]; native_decide) facTop_ok facTop_cok
     (by norm_num) hzs hzr
 
 /-- **`da_factors__L6_L7_L128`**, placed: the tree inside a cell, the bits `6, 5, …, 0`. -/
@@ -230,7 +230,7 @@ theorem facCell_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     CompleteAtDTB fs cert 16 fn_idx% «da_factors__L6_L7_L128» Lin [gen ^ c] (facOut Z 6 7)
       (fun _ => True) (fs fn_idx% «da_factors__L6_L7_L128» + 128) :=
   fac_completeAtB fs cert find_da_factors_L6_L7_L128
-    (by rw [Program.loop_of_find? find_da_factors_L6_L7_L128]; decide +kernel) facCell_ok facCell_cok
+    (by rw [Program.loop_of_find? find_da_factors_L6_L7_L128]; native_decide) facCell_ok facCell_cok
     (by norm_num) hzs hzr
 
 end

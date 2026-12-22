@@ -86,9 +86,9 @@ kernel_rfl l6_body :
     Fn.body (coreProgram.getD idx% «main_loop5» default) = l6Pre ++ [l6Tail, .ret []]
 
 theorem l6_params : (coreProgram.getD idx% «main_loop5» default).params = (List.range 7).map V.n := by
-  decide +kernel
+  native_decide
 
-theorem l6Pre_straight : (l6Pre ++ [l6Tail]).all Main.Stmt.straight = true := by decide
+theorem l6Pre_straight : (l6Pre ++ [l6Tail]).all Main.Stmt.straight = true := by native_decide
 
 theorem find_l6 : coreProgram.find? fn_idx% «main_loop5» = some (coreProgram.getD idx% «main_loop5» default) :=
   l6_idx

@@ -152,7 +152,7 @@ def mkFlatLayout (startAddr : Int64) (dirSizes : Array Nat) : Layout :=
     instrSize_pos := fun i => by
       split
       · exact Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _)
-      · decide }
+      · native_decide }
 
 def mnemonicOf (d : Directive) : Option String :=
   match d with

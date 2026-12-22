@@ -202,7 +202,7 @@ theorem haltingRun_imageOf (s : Sizes) (hs : s.logMem ≤ maxLogMem)
       Extraction.haltingRun prog
         (Extraction.memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) := by
   have hrows : memRows (witnessOf prog s q).data = LeanIsa.imageRows prog s q :=
-    memRows_witnessOf prog s q (lt_of_le_of_lt hs (by decide))
+    memRows_witnessOf prog s q (lt_of_le_of_lt hs (by native_decide))
   have hκ : (imageOf (witnessOf prog s q).data).1 = s.logMem := by
     simp only [imageOf, hrows, LeanIsa.imageRows, Array.size_ofFn,
       Nat.log_pow (by norm_num : 1 < 2)]

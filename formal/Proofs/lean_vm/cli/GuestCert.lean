@@ -2726,7 +2726,7 @@ partial def powTopProof (ps : Array (ℕ × ℕ)) (d : ℕ) (i : ℕ) : String �
     let m := ps.size / 2
     let (l, nl) := powTopProof (ps.extract 0 m) (d - 1) i
     let (r, nr) := powTopProof (ps.extract (m + 1) ps.size) (d - 1) (i + nl)
-    (s!"⟨by decide, gpowW_of_beq (by decide +kernel), {l}, {r}⟩", nl + nr)
+    (s!"⟨by native_decide, gpowW_of_beq (by native_decide), {l}, {r}⟩", nl + nr)
 
 /-- `g^(d·16^w)` for `w < 5`, `d < 16`. -/
 def gtabText : String := Id.run do
@@ -3092,7 +3092,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "public import LeanVM.Guest.Pow\npublic import LeanVM.Guest.Data.Pows\n\n" ++ asyncOff ++
       "namespace LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
       String.join (is.map fun i =>
-        s!"theorem powT{i}_ok : Data.powT{i}.OkW := Exec.PowTree.okW_of_okMB (by decide +kernel)\n\n") ++
+        s!"theorem powT{i}_ok : Data.powT{i}.OkW := Exec.PowTree.okW_of_okMB (by native_decide)\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
   -- each function is its bundle's code, core IR and certificate, and its signature `glob`'s, once
   -- (`Checked/Link*`), in modules of `linkBlock` functions
@@ -3133,8 +3133,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     ((List.range staticBlock).map (b * staticBlock + 1 + ·)).filter (· < fns.size))
   let plainText (j : ℕ) : String :=
     if obl.contains j then ""
-    else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  decide +kernel\n\n"
-    else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; decide +kernel)\n\n"
+    else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  native_decide\n\n"
+    else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; native_decide)\n\n"
   let staticFiles := sblocks.zipIdx.map fun (js, b) =>
     (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' obligations." ++
       "public import LeanVM.Guest.CheckWinC\nmeta import LeanVM.Guest.KernelLit\n" ++
@@ -3152,7 +3152,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     "`open_stacked`) and the GKR layers' (`verify_bus_gkr`, its layer loop). -/\n" ++
     s!"def oblFns : List ℕ := {listText (obl.map toString)}\n\n" ++
     okSplit "No other function takes anything from obligations." "all_plain" "j ∉ oblFns → " "Plain"
-      "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by decide) hn" else s!"fun _ ↦ plain{k}")
+      "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by native_decide) hn" else s!"fun _ ↦ plain{k}")
       (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
   return (powFiles ++ [powTree] ++ sigFiles ++ staticFiles ++ [staticIndex]).map
     (fun (n, t) => (checkedDir / (n ++ ".lean"), t)) ++ packFiles ++ sigPacks
@@ -3251,14 +3251,14 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
         (if g == 0 then "public import LeanVM.Guest.KernelLit\n\n" else s!"public import LeanVM.Guest.B2C.Chained.K_{key j}_0\n\n") ++
         asyncOff ++
         "namespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++
-        (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by decide +kernel\n\n" ++
+        (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by native_decide\n\n" ++
           s!"/-- `{name}`: its chains' targets. -/\nkernel_lit chainF{j} : ℕ := chainF {j}\n\n" else "") ++
         String.join (ws.map fun w =>
-          s!"/-- `{name}`, window {w}. -/\ntheorem cw{j}_{w} : chainWin {j} {w} = true :=\n  chainWin_of chainF{j}_eq (by decide +kernel)\n\n") ++
+          s!"/-- `{name}`, window {w}. -/\ntheorem cw{j}_{w} : chainWin {j} {w} = true :=\n  chainWin_of chainF{j}_eq (by native_decide)\n\n") ++
         "end\nend LeanVM.Guest.B2C.Chained\n")
     oks := oks ++ s!"theorem ok{j} : ChainOk {j} := by
   refine ⟨fn{j}, fun i hi ↦ ?_⟩
-  have hc : (certOf {j}).cuts.length = {nw - 1} := by decide +kernel
+  have hc : (certOf {j}).cuts.length = {nw - 1} := by native_decide
   rw [hc] at hi
   interval_cases i
 " ++ String.join ((List.range nw).map fun w => s!"  · exact cw{j}_{w}\n") ++ "\n"
@@ -3271,9 +3271,9 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
     s!"/-- The functions with chains are `{jsText}`, read off `Data.plumbs` in one pass (indexing it by `plumbOf`
 for each function is quadratic in the kernel). -/
 theorem chained_plumbs : Data.plumbs.zipIdx.all (fun p ↦ p.1.chains.isEmpty || {jsText}.contains p.2) = true := by
-  decide +kernel
+  native_decide
 
-theorem plumbs_length : nFns ≤ Data.plumbs.length := by decide +kernel
+theorem plumbs_length : nFns ≤ Data.plumbs.length := by native_decide
 
 /-- The functions with chains are `{jsText}`. -/
 theorem chained_only : (List.range nFns).all (fun j ↦ (plumbOf j).chains.isEmpty || {jsText}.contains j) = true :=

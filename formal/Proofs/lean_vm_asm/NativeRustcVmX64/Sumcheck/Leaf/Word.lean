@@ -221,13 +221,13 @@ theorem Sl.keep {d d' : Mem 64} (h : Sl rows m0 P d)
 /-! ## Blocks in the body -/
 
 omit [Labels] in
-theorem bodyS_some : ∀ r ∈ allRegs, (bodyS.reg r).isSome := by decide
+theorem bodyS_some : ∀ r ∈ allRegs, (bodyS.reg r).isSome := by native_decide
 
 /-- The frame's environment, in the body. -/
 theorem Cm.wf0 (g : Geo a rows m0 P) {o : Nat} {d : MachineData} (hc : Cm m0 o d)
     (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) :
     (frameEnv m0 d 336 [] vars ret).WF :=
-  frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc.fr.kept, g.fnw⟩ (by simp)
+  frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by native_decide)) hc.fr.kept, g.fnw⟩ (by simp)
     (List.pairwise_singleton _ _)
 
 theorem Cm.match0 {d : MachineData} (hc : Cm m0 8 d) (vars : Nat → BitVec 64 := fun _ ↦ 0)
@@ -280,7 +280,7 @@ theorem lane_blk (g : Geo a rows m0 P) {d d' : MachineData} {c : Nat} (hc : c < 
     have := g.off_toNat (j := 88 + 8 * c) (by omega)
     unfold NativeRustcVm.NoWrap at hnw ⊢; omega
   have hmx : NativeRustcVm.Mapped d.dmem (off (fb m0) (88 + 8 * c)) 8 :=
-    mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) hcm.fr.kept) (by omega)
+    mapped_off (Mapped.keeps (frame_mapped g.stk (by native_decide)) hcm.fr.kept) (by omega)
   have hwf : (Env.ofMachine d [(off (fb m0) (88 + 8 * c), 8)]).WF :=
     Env.wf_of ⟨⟨hmx, hx⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hso : NativeRustcVm.SameOutside d.dmem d'.dmem
@@ -325,7 +325,7 @@ theorem at21 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b 
         LA rows m0 P b (c + 1) st'.data) st := by
   have hnw := g.fnw
   have hmx : NativeRustcVm.Mapped st.data.dmem (off (fb m0) (88 + 8 * c)) 8 :=
-    mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) h.cm.fr.kept) (by omega)
+    mapped_off (Mapped.keeps (frame_mapped g.stk (by native_decide)) h.cm.fr.kept) (by omega)
   have hx : NativeRustcVm.NoWrap (off (fb m0) (88 + 8 * c)) 8 := by
     have := g.off_toNat (j := 88 + 8 * c) (by omega)
     unfold NativeRustcVm.NoWrap at hnw ⊢; omega
@@ -346,7 +346,7 @@ theorem at21 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b 
   obtain ⟨hk, hrax, hrcx, hmem⟩ := ok_b21
   have hr := keepR hm hm' hk (laneS_some _)
   obtain ⟨hcm', hln, hlow⟩ := lane_blk g (by omega) h.cm hm' hmem (hr .rsp rfl)
-    (cs_keep hr (cs_of (by decide))) h.ln
+    (cs_keep hr (cs_of (by native_decide))) h.ln
   have hrcx' : reg st'.data .rcx = BitVec.ofNat 64 (c + 1) := by
     rw [show reg st'.data .rcx = _ from hm'.regs .rcx _ hrcx]
     show BinOp.apply .add .W64 (reg st.data .rcx) (BitVec.ofNat 64 1) = _
@@ -404,14 +404,14 @@ theorem stepA (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b
     obtain ⟨hok2, hrdx2⟩ := ok_b20
     obtain ⟨hc2, hd2, hr2⟩ := blkB g hc1 hm2 hok2
     refine at21 hp g (next_pc b20_next hpc2) (hLA hc2 (hd2.trans hd1) fun r hr ↦
-      (hr2 r (by revert r hr; decide)).trans (hr1 r (by revert r hr; decide))) hc ?_
+      (hr2 r (by revert r hr; native_decide)).trans (hr1 r (by revert r hr; native_decide))) hc ?_
     rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ hrdx2, wv_zero hz]
     rfl
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hcnd
     have hz1 : rows.zeros ≤ 17 * b + c := by omega
     have hz2 : 17 * b + c < wid rows := by omega
     have hr' : ∀ r ∈ [Reg64.rcx, .r14, .r13, .rax, .rbp, .r15, .rbx, .r8, .r12],
-        reg st1.data r = reg st.data r := fun r hr ↦ hr1 r (by revert r hr; decide)
+        reg st1.data r = reg st.data r := fun r hr ↦ hr1 r (by revert r hr; native_decide)
     have hL1 := hLA hc1 hd1 hr'
     -- `b23`: the word within the row.
     refine exec_at (infix_of b23_in_code (by simp [b23]) hp) exit_b23 (hc1.wf0 g) nofun
@@ -433,9 +433,9 @@ theorem stepA (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b
       (by simp only [wid] at hz2; omega)
     have hwf := frame_wf (m0 := m0) (d := st2.data) (F := 336) (vars := fun _ ↦ 0) (ret := 0)
       (rest := [(off P (start rows (kk m0) + 8 * (17 * b + c - rows.zeros)), 8)])
-      ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc2.fr.kept, g.fnw⟩
+      ⟨Mapped.keeps (frame_mapped g.stk (by native_decide)) hc2.fr.kept, g.fnw⟩
       (fun y hy ↦ by rw [List.mem_singleton] at hy; rw [hy]; exact ⟨hmw, hnww⟩)
-      (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by decide))))
+      (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by native_decide))))
     have hm : Match (frameEnv m0 st2.data 336 [(off P (start rows (kk m0) + 8 *
         (17 * b + c - rows.zeros)), 8)]) (wordS a24) st2.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc2.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
@@ -453,7 +453,7 @@ theorem stepA (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b
       ⟨Frame.of_block hc2.fr hwf hm3 hmid3 slots_le, by rw [hd3]; exact hc2.so⟩
     simp only [PcOk] at hpc3
     refine at21 hp g (hpc3.trans (hp.label label_14_at)) (hLA hc3 (hd3.trans (hd2.trans hd1))
-      fun r hr ↦ (hr3 r (by revert r hr; decide)).trans ((hr2 r rfl).trans (hr' r hr))) hc ?_
+      fun r hr ↦ (hr3 r (by revert r hr; native_decide)).trans ((hr2 r rfl).trans (hr' r hr))) hc ?_
     rw [show reg st3.data .rdx = _ from hm3.regs .rdx _ hrdx3, wv_row g hz1 hz2]
     exact load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hww)
 
@@ -468,7 +468,7 @@ theorem at34 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c 
         LB rows m0 P (c + 1) st'.data) st := by
   have hnw := g.fnw
   have hmx : NativeRustcVm.Mapped st.data.dmem (off (fb m0) (88 + 8 * c)) 8 :=
-    mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) h.cm.fr.kept) (by omega)
+    mapped_off (Mapped.keeps (frame_mapped g.stk (by native_decide)) h.cm.fr.kept) (by omega)
   have hx : NativeRustcVm.NoWrap (off (fb m0) (88 + 8 * c)) 8 := by
     have := g.off_toNat (j := 88 + 8 * c) (by omega)
     unfold NativeRustcVm.NoWrap at hnw ⊢; omega
@@ -489,7 +489,7 @@ theorem at34 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c 
   obtain ⟨hk, hrcx, hrdx, hmem⟩ := ok_b34
   have hr := keepR hm hm' hk (laneS_some _)
   obtain ⟨hcm', hln, -⟩ := lane_blk g (by omega) h.cm hm' hmem (hr .rsp rfl)
-    (cs_keep hr (cs_of (by decide))) h.ln
+    (cs_keep hr (cs_of (by native_decide))) h.ln
   have hcnd := pcc hpc' (b := decide (c + 1 = 17)) (by
     show CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (reg st.data .rdx) (BitVec.ofNat 64 1))
       (BitVec.ofNat 64 17) = _
@@ -545,14 +545,14 @@ theorem stepB (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c
     obtain ⟨hok2, hrsi2⟩ := ok_b33
     obtain ⟨hc2, hd2, hr2⟩ := blkB g hc1 hm2 hok2
     refine at34 hp g (next_pc b33_next hpc2) (hLB hc2 (hd2.trans hd1) fun r hr ↦
-      (hr2 r (by revert r hr; decide)).trans (hr1 r (by revert r hr; decide))) hc ?_
+      (hr2 r (by revert r hr; native_decide)).trans (hr1 r (by revert r hr; native_decide))) hc ?_
     rw [show reg st2.data .rsi = _ from hm2.regs .rsi _ hrsi2, wv_zero hz]
     rfl
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hcnd
     have hz1 : rows.zeros ≤ 17 * nbk rows + c := by omega
     have hz2 : 17 * nbk rows + c < wid rows := by omega
     have hr' : ∀ r ∈ [Reg64.rax, .rdx, .rcx, .r9, .r8, .r15, .rbx, .r12, .r14],
-        reg st1.data r = reg st.data r := fun r hr ↦ hr1 r (by revert r hr; decide)
+        reg st1.data r = reg st.data r := fun r hr ↦ hr1 r (by revert r hr; native_decide)
     have hL1 := hLB hc1 hd1 hr'
     -- `b36`: the word within the row.
     refine exec_at (infix_of b36_in_code (by simp [b36]) hp) exit_b36 (hc1.wf0 g) nofun
@@ -573,9 +573,9 @@ theorem stepB (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c
       (by omega)
     have hwf := frame_wf (m0 := m0) (d := st2.data) (F := 336) (vars := fun _ ↦ 0) (ret := 0)
       (rest := [(off P (start rows (kk m0) + 8 * (17 * nbk rows + c - rows.zeros)), 8)])
-      ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc2.fr.kept, g.fnw⟩
+      ⟨Mapped.keeps (frame_mapped g.stk (by native_decide)) hc2.fr.kept, g.fnw⟩
       (fun y hy ↦ by rw [List.mem_singleton] at hy; rw [hy]; exact ⟨hmw, hnww⟩)
-      (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by decide))))
+      (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by native_decide))))
     have hm : Match (frameEnv m0 st2.data 336 [(off P (start rows (kk m0) + 8 *
         (17 * nbk rows + c - rows.zeros)), 8)]) (wordS a37) st2.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc2.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
@@ -592,7 +592,7 @@ theorem stepB (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c
       ⟨Frame.of_block hc2.fr hwf hm3 hmid3 slots_le, by rw [hd3]; exact hc2.so⟩
     simp only [PcOk] at hpc3
     refine at34 hp g (hpc3.trans (hp.label label_26_at)) (hLB hc3 (hd3.trans (hd2.trans hd1))
-      fun r hr ↦ (hr3 r (by revert r hr; decide)).trans ((hr2 r rfl).trans (hr' r hr))) hc ?_
+      fun r hr ↦ (hr3 r (by revert r hr; native_decide)).trans ((hr2 r rfl).trans (hr' r hr))) hc ?_
     rw [show reg st3.data .rsi = _ from hm3.regs .rsi _ hrsi3, wv_row g hz1 hz2]
     exact load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hww)
 

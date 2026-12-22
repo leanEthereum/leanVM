@@ -98,7 +98,7 @@ theorem hintsX_callees {f : FnId} (hfx : f ∈ hintsX) {fn : Fn} (hf : coreProgr
   obtain ⟨hn, hc⟩ := chkH_find hf
   have hm : f ≠ fn_idx% «main» := by
     simp only [hintsX, List.mem_cons, List.not_mem_nil, or_false] at hfx
-    rcases hfx with rfl | rfl | rfl <;> decide
+    rcases hfx with rfl | rfl | rfl <;> native_decide
   subst hn
   intro c hc'
   obtain ⟨hcm, h | h | h⟩ := chkH_callees hc c hc'
@@ -118,7 +118,7 @@ theorem main_callees {fn : Fn} (hf : coreProgram.find? fn_idx% «main» = some f
 /-- **`main` passes the check.** -/
 theorem main_hintsOk {fn : Fn} (hf : coreProgram.find? fn_idx% «main» = some fn) : hintsOkL [] fn.body = true := by
   obtain ⟨hn, hc⟩ := chkH_find hf
-  exact chkH_body hc (by rw [hn]; decide)
+  exact chkH_body hc (by rw [hn]; native_decide)
 
 end
 end LeanVM.Guest.Memory

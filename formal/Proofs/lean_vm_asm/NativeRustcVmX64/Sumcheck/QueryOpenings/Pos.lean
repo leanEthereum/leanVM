@@ -58,7 +58,7 @@ public section
 theorem shl3 (x : BitVec 64) :
     BinOp.apply .shl .W64 x (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
-  rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by decide]
+  rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by native_decide]
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   rw [Nat.mul_comm]
@@ -166,10 +166,10 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     · rw [inR (by have := L.nwM; unfold queryCap; omega)] at hq
       unfold queryCap at hq
       exact Or.inl hq
-    · have := callee_below L hf1 (Nc := insDStack) (by decide) hq
+    · have := callee_below L hf1 (Nc := insDStack) (by native_decide) hq
       exact Or.inr (by unfold insDStack at this; omega)
   have hf2 : QF m0 8 st2.data :=
-    QF.call L hf1 (Nc := insDStack) (by decide) hsv2 hrsp2
+    QF.call L hf1 (Nc := insDStack) (by native_decide) hsv2 hrsp2
       (R := NativeRustcVm.InRange (mwQ m0) (8 * queryCap)) (fun q hq ↦ by
         rw [inR (by have := L.nwM; unfold queryCap; omega)] at hq
         unfold queryCap at hq
@@ -196,7 +196,7 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       rw [hQl]; have := hs12 q hq; have := L.sP; have := L.pM; omega
   have sv : ∀ r, calleeSaved r = true → reg st2.data r = reg st.data r := by
     intro r hr
-    cases r <;> first | exact absurd hr (by decide) | exact (hsv2.1 _ rfl).trans (regK hm1 hR5 _ rfl rfl)
+    cases r <;> first | exact absurd hr (by native_decide) | exact (hsv2.1 _ rfl).trans (regK hm1 hR5 _ rfl rfl)
   -- `b6`: the next query.
   refine stepR hp hpre b6_in_code (by simp [b6]) exit_b6 ok_b6.1 (ret := 0) nofun
     (hpc2.trans (by rw [Nat.add_assoc, b5_next])) hf2 fun st3 hf3 _ hd3 hm3 hpc3 ↦ ?_

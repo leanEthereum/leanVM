@@ -88,10 +88,10 @@ theorem size_le_32 {n e : Nat} (h : n = 2 ^ e) (hn : n < 64) : n ≤ 32 := by
   subst h
   have he : e ≤ 5 := by
     by_contra hc
-    have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show 6 ≤ e by omega)
+    have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) (show 6 ≤ e by omega)
     have h64 : (2 : Nat) ^ 6 = 64 := rfl
     omega
-  exact (Nat.pow_le_pow_right (show 0 < 2 by decide) he).trans (by decide)
+  exact (Nat.pow_le_pow_right (show 0 < 2 by native_decide) he).trans (by native_decide)
 
 theorem novelPre_size_pos (what : Array UInt64) (count j : Nat) :
     0 < (novelPre what count j).size := by

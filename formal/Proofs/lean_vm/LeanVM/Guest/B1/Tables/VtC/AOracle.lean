@@ -132,7 +132,7 @@ theorem vtWKeys_at :
       130 + (18 + (4 + (6 + (112 + (2 * i + c)))))) ∧
     (∀ c < 2, idxOfR vtWKeys ([(val% «verify_tables» "s47.i0:fs_store.s1#0"), vtPtr].getD c 0) =
       130 + (18 + (4 + (6 + (112 + (98 + c)))))) := by
-  decide +kernel
+  native_decide
 
 /-! ## The oracle's words -/
 

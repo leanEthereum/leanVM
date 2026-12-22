@@ -79,7 +79,7 @@ private theorem frameArg {m0 m : MachineData} (hS : StackOk m0 S) (hfr : Fr m0 m
   refine ⟨⟨fun i hi ↦ ?_, NativeRustcVm.NoWrap.sub hw.2 hle⟩, ?_⟩
   · rw [NativeRustcVm.addr_add_add]
     exact hfr.kept _ (hw.1 _ (by omega))
-  · have hsize : 144 + ewMulStack ≤ S := by decide
+  · have hsize : 144 + ewMulStack ≤ S := by native_decide
     have hsp := Whir.toNat_sp_sub hfr.sp (show 144 ≤ m0.regs.SP.toNat by omega)
     unfold OffStack Apart
     apply Or.inr
@@ -139,7 +139,7 @@ private theorem finish (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0
   obtain ⟨l0, l1, l2⟩ := load_ew (env := env) (r := 0) (o := 8) ha
   have hv := store_ew ht (r := 1) (o := 0) rfl (by decide : 0 + 24 ≤ 24)
     (s₀ := .load 0 8 8) (s₁ := .load 0 16 8) (s₂ := .load 0 24 8)
-    (by decide) (by decide) (by decide) l0 l1 l2
+    (by native_decide) (by native_decide) (by native_decide) l0 l1 l2
   rw [NativeRustcVm.addr_add_zero] at hv
   refine ⟨hret.trans (by simp [retOf, h30]), by rw [eqEval_eq_acc]; exact hv, ?_, hsaved⟩
   intro p hnot
@@ -172,12 +172,12 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
   have hwrites : ∀ w ∈ (after b2 stepS).mem, w.r = 0 ∧ w.off + w.n ≤ 96 :=
     fun w hw ↦ ⟨(b2_keeps.2 w hw).1, (b2_keeps.2 w hw).2.2⟩
   have hfr := hs.frame.of_block hm hm' hwf rfl b2_keeps.1 (r := 0) rfl (by decide : 96 ≤ 144) hwrites
-    (fun p hp ↦ .inr (inRange_frame_sub h.1 (F := 144) (by decide) (o := 0) (n := 96) (by decide)
+    (fun p hp ↦ .inr (inRange_frame_sub h.1 (F := 144) (by native_decide) (o := 0) (n := 96) (by native_decide)
       (by rw [NativeRustcVm.addr_add_zero]; exact hp)))
     (fun q hq j hj ↦ by
-      have hg : 96 ≤ q.1 ∧ q.1 + 8 ≤ 144 := by revert q; decide
-      have hno := not_inRange_slot h.1 (F := 144) (by decide) (o := 0) (n := 96)
-        (by decide) hg.2 hj (.inl hg.1)
+      have hg : 96 ≤ q.1 ∧ q.1 + 8 ≤ 144 := by revert q; native_decide
+      have hno := not_inRange_slot h.1 (F := 144) (by native_decide) (o := 0) (n := 96)
+        (by native_decide) hg.2 hj (.inl hg.1)
       rwa [NativeRustcVm.addr_add_zero] at hno)
   have hew : ewOf st.data.dmem a = (rgt m0)[i]'(lt_r hi) := by
     rw [NativeRustcVm.getElem_ewsOf]
@@ -192,9 +192,9 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
       rw [NativeRustcVm.addr_add_zero]; exact hv)
   obtain ⟨e0, e1, e2⟩ := load_ew (env := env) (r := 0) (o := 8) hs.accAt
   have hcopy : EWAt c.data.dmem (fb m0 + BitVec.ofNat 64 32) (acc m0 i) :=
-    store_ew hm' (r := 0) (o := 32) rfl (by decide)
+    store_ew hm' (r := 0) (o := 32) rfl (by native_decide)
       (s₀ := .load 0 8 8) (s₁ := .load 0 16 8) (s₂ := .load 0 24 8)
-      (by decide) (by decide) (by decide) e0 e1 e2
+      (by native_decide) (by native_decide) (by native_decide) e0 e1 e2
   let fac := 1 + (lft m0)[i]'(lt_l hi) + (rgt m0)[i]'(lt_r hi)
   let bitS := Sym.bin .and .W64 (.bin .lsrv .W64 (.reg .X21) (.reg .X23)) (.lit 1)
   have hbit : bitS.eval env = ((lft m0)[i]'(lt_l hi)).c0.toBitVec := by
@@ -210,9 +210,9 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
     rw [hs.selector]
     exact hb
   have hfac : EWAt c.data.dmem (fb m0 + BitVec.ofNat 64 72) fac := by
-    refine store_ew hm' (r := 0) (o := 72) rfl (by decide)
+    refine store_ew hm' (r := 0) (o := 72) rfl (by native_decide)
       (s₀ := .bin .eor .W64 (.bin .eor .W64 (.load 1 0 8) bitS) (.lit 1))
-      (s₁ := .load 1 8 8) (s₂ := .load 1 16 8) (by decide) (by decide) (by decide) ?_ ?_ ?_
+      (s₁ := .load 1 8 8) (s₂ := .load 1 16 8) (by native_decide) (by native_decide) (by native_decide) ?_ ?_ ?_
     · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
       change (env.load 1 0 8 ^^^ bitS.eval env) ^^^ 1#64 = _
       rw [v0, hbit, ← UInt64.toBitVec_xor, ← UInt64.toBitVec_xor]
@@ -232,10 +232,10 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
   have hpre : EWMulPre c.data := by
     unfold EWMulPre
     rw [a0, a1, a2]
-    obtain ⟨r0, s0⟩ := frameArg h.1 hfr (o := 8) (by decide)
-    obtain ⟨r1, s1⟩ := frameArg h.1 hfr (o := 32) (by decide)
-    obtain ⟨r2, s2⟩ := frameArg h.1 hfr (o := 72) (by decide)
-    exact ⟨hfr.stackOk h.1 rfl (by decide), r0, s0, r1, s1, r2, s2⟩
+    obtain ⟨r0, s0⟩ := frameArg h.1 hfr (o := 8) (by native_decide)
+    obtain ⟨r1, s1⟩ := frameArg h.1 hfr (o := 32) (by native_decide)
+    obtain ⟨r2, s2⟩ := frameArg h.1 hfr (o := 72) (by native_decide)
+    exact ⟨hfr.stackOk h.1 rfl (by native_decide), r0, s0, r1, s1, r2, s2⟩
   refine call_then hpc' hmul hpre fun t hret ⟨hprod, hsame, hsv⟩ ↦ ?_
   rw [a0, a1, a2] at hprod
   rw [a0] at hsame
@@ -252,7 +252,7 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
     (Match.reg_eq hm hm' (r := .X19) rfl rfl).trans hs.out
   have kPoint : t.data.regs.X20.toBitVec = a := by
     change (t.data.regs.getXReg .X20).toBitVec = a
-    rw [hsv.1 .X20 rfl, hm'.regs .X20 (.ptr 1 0) (by decide)]
+    rw [hsv.1 .X20 rfl, hm'.regs .X20 (.ptr 1 0) (by native_decide)]
     exact Arrays.add_ofNat_zero _
   have kSel : t.data.regs.X21 = m0.regs.X2 := (hsv.1 .X21 rfl).trans <|
     (Match.reg_eq hm hm' (r := .X21) rfl rfl).trans hs.selector
@@ -261,7 +261,7 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
   have kIndex : t.data.regs.X23.toNat = i + 1 := by
     rw [show t.data.regs.X23 = c.data.regs.X23 from hsv.1 .X23 rfl, ← UInt64.toNat_toBitVec,
       show c.data.regs.X23.toBitVec = _ from hm'.regs .X23
-        (.bin .add .W64 (.reg .X23) (.lit 1)) (by decide)]
+        (.bin .add .W64 (.reg .X23) (.lit 1)) (by native_decide)]
     sym_simp
     rw [Env.ofMachine_regs]
     change (st.data.regs.X23.toBitVec + BitVec.ofNat 64 1).toNat = _
@@ -296,7 +296,7 @@ private theorem step (hp : Placed code k) (h : EqEvalFnOfProgramEvaluatePre m0)
     refine .done _ (.inr ⟨hlt, hp', hf', kOut', ?_, (Match.reg_eq (match_nil _) ht (r := .X21) rfl rfl).trans kSel,
       (congrArg UInt64.toNat (Match.reg_eq (match_nil _) ht (r := .X22) rfl rfl)).trans kCount,
       (congrArg UInt64.toNat (Match.reg_eq (match_nil _) ht (r := .X23) rfl rfl)).trans kIndex, hd ▸ newAcc⟩)
-    rw [show t'.data.regs.X20.toBitVec = _ from ht.regs .X20 (.bin .add .W64 (.reg .X20) (.lit 24)) (by decide)]
+    rw [show t'.data.regs.X20.toBitVec = _ from ht.regs .X20 (.bin .add .W64 (.reg .X20) (.lit 24)) (by native_decide)]
     sym_simp
     rw [Env.ofMachine_regs, show (t.data.regs.getXReg .X20).toBitVec = a from kPoint]
     change m0.regs.X3.toBitVec + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 24 = _
@@ -330,18 +330,18 @@ theorem eqEvalFn_spec (hp : Placed code k)
       (by change _ = (fb m0) + _; simp [fb]) trivial trivial trivial trivial
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun t ht hpc ↦ ?_
   rw [← after_eq run_b0] at ht
-  have hfr : Fr m0 t.data := Frame.of_entry h.1 (by decide) hwf ht rfl
+  have hfr : Fr m0 t.data := Frame.of_entry h.1 (by native_decide) hwf ht rfl
     entry_frame.1 entry_frame.2.2 entry_frame.2.1
   have hw0 := store_ew ht (r := 0) (o := 8) rfl (by decide : 8 + 24 ≤ 144) (v := (1 : EW))
     (fun i hi ↦ (init_acc i hi).1) (fun i hi ↦ (init_acc i hi).2.1) (fun i hi ↦ (init_acc i hi).2.2)
     rfl rfl rfl
-  have hOut : t.data.regs.X19 = m0.regs.X0 := UInt64.toBitVec_inj.mp (ht.regs .X19 (.reg .X0) (by decide))
+  have hOut : t.data.regs.X19 = m0.regs.X0 := UInt64.toBitVec_inj.mp (ht.regs .X19 (.reg .X0) (by native_decide))
   let nS := Sym.ite (.cmp .ult .W64 (.reg .X4) (.reg .X1)) (.reg .X4) (.reg .X1)
   have hn : (nS.eval env).toNat = cnt m0 := by
     simp only [nS, Sym.eval, SBool.eval, CmpOp.apply, low_W64]
     exact Arrays.min_toNat _ _
   have hCnt : t.data.regs.X22.toNat = cnt m0 :=
-    (congrArg BitVec.toNat (ht.regs .X22 nS (by decide))).trans hn
+    (congrArg BitVec.toNat (ht.regs .X22 nS (by native_decide))).trans hn
   have hc : (SBool.cmp .eq .W64 nS (.lit 0)).eval env = decide (cnt m0 = 0) := by
     simp only [SBool.eval, CmpOp.apply, low_W64]
     rw [Whir.bv_beq_toNat, hn]
@@ -360,8 +360,8 @@ theorem eqEvalFn_spec (hp : Placed code k)
     rw [← after_eq run_b1] at ht'
     have hf' := hfr.of_regs (match_nil _) ht' (Env.wf_nil _) rfl b1_keeps.1 b1_keeps.2
     have hd := ht'.dmem_eq (Env.wf_nil _) b1_keeps.2
-    have hx2 := Match.reg_eq hm ht (r := .X2) rfl (by decide)
-    have hx3 := Match.reg_eq hm ht (r := .X3) rfl (by decide)
+    have hx2 := Match.reg_eq hm ht (r := .X2) rfl (by native_decide)
+    have hx3 := Match.reg_eq hm ht (r := .X3) rfl (by native_decide)
     refine loop hp h hmul (cnt m0) 0 t' (Nat.sub_zero _) (Nat.pos_of_ne_zero hz) ?_
       (hpc'.trans (by rw [Nat.add_assoc, b1_next]))
     refine ⟨hf', (Match.reg_eq (match_nil _) ht' (r := .X19) rfl rfl).trans hOut, ?_, ?_,

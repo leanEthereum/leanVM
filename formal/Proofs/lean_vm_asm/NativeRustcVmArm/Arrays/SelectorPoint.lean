@@ -132,7 +132,7 @@ theorem selBit_eval [Labels] {env : Env} {idx cmp : Sym} {i k : Nat} (hc : (cmp.
     have hx := (env.regs .X0).isLt
     have : (env.regs .X0).toNat >>> k = 0 := by
       rw [Nat.shiftRight_eq_div_pow]
-      exact Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide) (by omega)))
+      exact Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by native_decide) (by omega)))
     rw [this]
 
 /-- **An entry written**: `v`, then the zero limb, at offset `o` of region 0. -/
@@ -149,7 +149,7 @@ theorem entry_at [Labels] {st m : MachineData} {a : BitVec 64} {sz o : Nat} {S :
 theorem and_mask (n : Nat) (h : n < 2 ^ 61) : n &&& 2305843009213693948 = 4 * (n / 4) := by
   apply Nat.eq_of_testBit_eq
   intro i
-  have e1 : (2305843009213693948 : Nat) = (2 ^ 59 - 1) <<< 2 := by decide
+  have e1 : (2305843009213693948 : Nat) = (2 ^ 59 - 1) <<< 2 := by native_decide
   have e2 : 4 * (n / 4) = (n >>> 2) <<< 2 := by
     rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]; omega
   rw [e1, e2, Nat.testBit_and, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft,
@@ -158,7 +158,7 @@ theorem and_mask (n : Nat) (h : n < 2 ^ 61) : n &&& 2305843009213693948 = 4 * (n
   · rw [show 2 + (i - 2) = i by omega]
     by_cases h61 : i < 61
     · simp [hi, show i - 2 < 59 by omega]
-    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) (by omega)))]
+    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by native_decide) (by omega)))]
       simp
   · simp [hi]
 
@@ -285,11 +285,11 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0
   have hx10 : ((Env.ofMachine s.data [(a, 24)]).regs .X10).toNat = j := hI.x10
   have hx0 : ((Env.ofMachine s.data [(a, 24)]).regs .X0).toNat = sel m0 := by
     show (s.data.regs.X0).toBitVec.toNat = _; rw [hB.x0]; rfl
-  have he := entry_at hm' (o := 0) (by decide) fe
+  have he := entry_at hm' (o := 0) (by native_decide) fe
     (selBit_eval (i := j) (k := j) hx10 hx10 (Nat.le_refl _) id)
   rw [hx0, add_ofNat_zero] at he
   have hw' : EWsAt s'.data.dmem (out m0) ((pt m0).take (j + 1)) :=
-    w_succ hlt (w_keep hI.w (by omega) hnw rfl (by omega) (by decide) hs) he
+    w_succ hlt (w_keep hI.w (by omega) hnw rfl (by omega) (by native_decide) hs) he
   simp only [PcOk] at hpc'
   sym_simp at hpc'
   have hpc'' := pc_cond hpc'
@@ -409,18 +409,18 @@ theorem ustep (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m
     rw [BitVec.toNat_add, hx11, BitVec.toNat_ofNat]
     omega
   have h63 : ∀ c, c ≤ 3 → 4 * t ≤ 63 → 4 * t + c ≤ 63 := fun c hc h ↦ by omega
-  have he0 := entry_at hm' (o := 0) (by decide) fe0
+  have he0 := entry_at hm' (o := 0) (by native_decide) fe0
     (selBit_eval (i := 4 * t) (k := 4 * t) hx11 hx11 (Nat.le_refl _) id)
-  have he1 := entry_at hm' (o := 24) (by decide) fe1
-    (selBit_eval (i := 4 * t) hx11 (hadd 1 (by decide)) (by omega) (h63 1 (by decide)))
-  have he2 := entry_at hm' (o := 48) (by decide) fe2
-    (selBit_eval (i := 4 * t) hx11 (hadd 2 (by decide)) (by omega) (h63 2 (by decide)))
-  have he3 := entry_at hm' (o := 72) (by decide) fe3
-    (selBit_eval (i := 4 * t) hx11 (hadd 3 (by decide)) (by omega) (h63 3 (by decide)))
+  have he1 := entry_at hm' (o := 24) (by native_decide) fe1
+    (selBit_eval (i := 4 * t) hx11 (hadd 1 (by native_decide)) (by omega) (h63 1 (by native_decide)))
+  have he2 := entry_at hm' (o := 48) (by native_decide) fe2
+    (selBit_eval (i := 4 * t) hx11 (hadd 2 (by native_decide)) (by omega) (h63 2 (by native_decide)))
+  have he3 := entry_at hm' (o := 72) (by native_decide) fe3
+    (selBit_eval (i := 4 * t) hx11 (hadd 3 (by native_decide)) (by omega) (h63 3 (by native_decide)))
   rw [hx0, NativeRustcVm.addr_add] at he0 he1 he2 he3
   have hw' : EWsAt s'.data.dmem (out m0) ((pt m0).take (4 * (t + 1))) := by
     have w0 := w_keep (j := 4 * t) hI.w (by omega) hnw
-      (by rw [show 24 * (4 * t) = 96 * t by omega]) (by omega) (by decide) hs
+      (by rw [show 24 * (4 * t) = 96 * t by omega]) (by omega) (by native_decide) hs
     rw [show 96 * t = 24 * (4 * t) by omega] at he0 he1 he2 he3
     have w1 := w_succ (by omega) w0 (by rw [show 24 * (4 * t) + 0 = 24 * (4 * t) by omega] at he0; exact he0)
     have w2 := w_succ (by omega) w1 (by rw [show 24 * (4 * t) + 24 = 24 * (4 * t + 1) by omega] at he1; exact he1)
@@ -462,7 +462,7 @@ theorem ustep (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m
     · show (s'.data.regs.getXReg .X10).toNat = _
       rw [eq .X10 (by simp)]; exact hI.x10
     · show (s'.data.regs.getXReg .X11).toNat = _
-      rw [← UInt64.toNat_toBitVec, hm'.regs .X11 _ f11, hadd 4 (by decide)]
+      rw [← UInt64.toNat_toBitVec, hm'.regs .X11 _ f11, hadd 4 (by native_decide)]
       omega
     · show (s'.data.regs.getXReg .X12).toNat = _
       rw [eq .X12 (by simp)]; exact hI.x12
@@ -593,8 +593,8 @@ theorem selectorPoint_spec (hp : Placed code k) :
       rw [lsr4', qword, Nat.div_div_eq_div_mul]
       have hq' : ((24 * len m0 - 24) * 12297829382473034411) / (2 ^ 64 * 16) = len m0 - 1 := by
         rw [show 24 * len m0 - 24 = 24 * (len m0 - 1) by omega, Nat.mul_right_comm,
-          show 24 * 12297829382473034411 = 2 ^ 64 * 16 + 8 by decide, Nat.add_mul]
-        rw [Nat.mul_add_div (by decide), Nat.div_eq_of_lt (by omega), Nat.add_zero]
+          show 24 * 12297829382473034411 = 2 ^ 64 * 16 + 8 by native_decide, Nat.add_mul]
+        rw [Nat.mul_add_div (by native_decide), Nat.div_eq_of_lt (by omega), Nat.add_zero]
       rw [hq', ← show BitVec.ofNat 64 1 = 1#64 from rfl, ← BitVec.ofNat_add,
         Nat.sub_add_cancel (by omega : 1 ≤ len m0)]
     have hx1 : (s2.data.regs.getXReg .X1).toBitVec = out m0 := by

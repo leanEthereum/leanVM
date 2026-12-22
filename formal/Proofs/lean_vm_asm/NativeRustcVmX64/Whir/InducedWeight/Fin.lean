@@ -38,14 +38,14 @@ theorem finish (hp : Placed code k) (hm : Pre m) {st : MachineState}
   have hslot (q : Nat × Reg64) (hq : q ∈ slots) (i : Nat) (hi : i < 8) :=
     not_inRange_frame hS frame_le hout.2 hout.1.2 (j := q.1 + i) (by have := (slots_ok q hq).2; omega)
   have hf1 : Frame m F N slots [⟨reg m .rdi, 32⟩] s1.data :=
-    (frame_mono hf).of_write hm0 hm1 hwf rfl (by decide +kernel) (r := 1) rfl (by decide)
-      (by decide +kernel) (fun _ h ↦ .inl (inAny_one h))
+    (frame_mono hf).of_write hm0 hm1 hwf rfl (by native_decide) (r := 1) rfl (by native_decide)
+      (by native_decide) (fun _ h ↦ .inl (inAny_one h))
       (fun q hq i hi ↦ by rw [addr_add]; exact hslot q hq i hi)
   have hr : reg s1.data .r14 = reg m .rdi := (hm1.regs .r14 _ rfl).trans he
   have hVal : EWAt s1.data.dmem (off (reg m .rdi) 8) (acc m (qs m).size).1 := by
-    have h := ewAt_of_writes hm1 (r := 1) (o := 8) (b := reg m .rdi) (sz := 32) rfl (by decide)
+    have h := ewAt_of_writes hm1 (r := 1) (o := 8) (b := reg m .rdi) (sz := 32) rfl (by native_decide)
       (u := .reg .r13) (v := .reg .r12) (w := .reg .rbx)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by native_decide) (by native_decide) (by native_decide)
     change EWAt _ _ (NativeRustcVmX64.ewArg (reg st.data .r13) (reg st.data .r12) (reg st.data .rbx)) at h
     rw [hr13, hr12, hrbx] at h
     generalize (acc m (qs m).size).1 = a at h ⊢
@@ -63,24 +63,24 @@ theorem finish (hp : Placed code k) (hm : Pre m) {st : MachineState}
     exact match_ofMachine ⟨rfl, trivial⟩
       ⟨by change reg s1.data .r14 = reg m .rdi + 0#64; rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
   refine exec_at hsplit.1 run_b20a hwf1 (by intro l h; cases h) hp1 hmT fun s2 hm2 hp2 ↦ ?_
-  have hf2 := hf1.of_write hmT hm2 hwf1 rfl (by decide +kernel) (r := 0) rfl (by decide)
-    (by decide +kernel) (fun _ h ↦ .inl (inAny_one h))
+  have hf2 := hf1.of_write hmT hm2 hwf1 rfl (by native_decide) (r := 0) rfl (by native_decide)
+    (by native_decide) (fun _ h ↦ .inl (inAny_one h))
     (fun q hq i hi ↦ by rw [addr_add]; exact hslot q hq i hi)
   have htag : WordAt s2.data.dmem (reg m .rdi) 1 := by
     have h := wordAt_of_write hm2 (r := 0) (o := 0) (b := reg m .rdi) (sz := 32)
-      rfl (by decide) (v := .reg .rax) (by decide +kernel)
+      rfl (by native_decide) (v := .reg .rax) (by native_decide)
     have heq : (Sym.reg .rax).eval e1 = 1#64 := hm1.regs .rax _ rfl
     rw [heq, NativeRustcVm.addr_add_zero] at h
     exact h
   have hVal2 : EWAt s2.data.dmem (off (reg m .rdi) 8) (acc m (qs m).size).1 := by
     intro i hi
     rw [addr_add, Match.keep hm2 hwf1 (r := 0) rfl (by decide : 8 + 24 ≤ 32)
-      (by decide +kernel) i (by simpa only [NativeRustcVm.length_ewBytes] using hi), ← addr_add]
+      (by native_decide) i (by simpa only [NativeRustcVm.length_ewBytes] using hi), ← addr_add]
     exact hVal i hi
   have hwf2 := hf2.wf (vars := fun _ ↦ 0) (ret := 0) hS frame_le
   refine exec_at hsplit.2 run_b20b hwf2 (by intro l h; cases h) hp2 hf2.mid_match fun s3 hm3 hp3 ↦ .done _ ?_
   obtain ⟨hp', hsp, hd, hsv⟩ := hf2.done hS frame_le (out_one hout) hm3 hp3
-    (by decide +kernel) rfl
+    (by native_decide) rfl
   refine ⟨hp', hsp, ?_, fun p hp ↦ hd ▸ hf2.same p hp, hsv⟩
   rw [ite_eq_left hmu, inducedWeight_eq, hd]
   exact ⟨htag, hVal2⟩

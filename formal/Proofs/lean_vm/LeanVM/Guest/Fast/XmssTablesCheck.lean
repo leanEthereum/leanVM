@@ -17,7 +17,7 @@ open LeanVM.Guest.B1.Sig
 
 public section
 
-theorem xmssOwnB_xMap : xmssOwnB xMap xmssTabs = true := by decide +kernel
+theorem xmssOwnB_xMap : xmssOwnB xMap xmssTabs = true := by native_decide
 
 /-- **The tables hold `xMap`'s owners.** -/
 theorem xmssOwn_xMap : XmssOwn xMap xmssTabs := xmssOwn_of xmssOwnB_xMap

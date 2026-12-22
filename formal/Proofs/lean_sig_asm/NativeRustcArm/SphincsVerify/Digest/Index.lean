@@ -74,20 +74,20 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
   have he : (r.env m).load 0 15282 1 = BitVec.ofNat 64 (r.dg.getD 26 0).toNat :=
     load_digest_one hE hlen hD 26 (by omega)
   refine Run.memcpyCallX r hp hpre hc Sphincs.SphincsVerify.b31_in_code
-    (j' := Sphincs.SphincsVerify.b32Offset) (by decide) run_b31 (by decide) hK
+    (j' := Sphincs.SphincsVerify.b32Offset) (by native_decide) run_b31 (by native_decide) hK
     (frame_matchD hpre hK (knownOK_nil m)) (r.frame_wf hpre hK.1 (fun _ ↦ 0)) hE
-    (a := 14464) (b := 7512) (n := 136) rfl rfl rfl ⟨by decide, by decide⟩ (by decide)
-    (by decide) (bs := leavesBytes r.dg 17) hLl fun m₁ hm₁ hK₁ hkb ↦
-      ⟨hkb 7512 _ (by omega) (by rw [hLl]; decide) hL, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ ?_⟩
+    (a := 14464) (b := 7512) (n := 136) rfl rfl rfl ⟨by native_decide, by decide⟩ (by native_decide)
+    (by native_decide) (bs := leavesBytes r.dg 17) hLl fun m₁ hm₁ hK₁ hkb ↦
+      ⟨hkb 7512 _ (by omega) (by rw [hLl]; native_decide) hL, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ ?_⟩
   -- after `b31` and its `memcpy`
   have w12 : BytesAt m₁.dmem (r.off 12) ((wordBytes r.tree0).take 4) := by
     have := hm₁.bytesAt_write (r := 0) (o := 12) (n := 4) (b := r.base) (sz := 16960) rfl
-      (by omega) (v := treeV) (by decide)
+      (by omega) (v := treeV) (by native_decide)
     rw [tree_eval _ _ _ _ _ h4, ← tree0_eq, take4_word] at this
     exact this
   have w14456 : r.WordAt m₁ 14456 r.idx := by
     have := hm₁.bytesAt_write (r := 0) (o := 14456) (n := 8) (b := r.base) (sz := 16960) rfl
-      (by omega) (v := idxV) (by decide)
+      (by omega) (v := idxV) (by native_decide)
     rw [idx_eval _ _ _ _ _ _ h4 he, ← idx_eq_digest, bytes_word] at this
     exact this
   have x22 : (m₂.regs.getXReg .X22).toBitVec = r.idx.toBitVec := by
@@ -102,39 +102,39 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
   have x21 := regIs_of_saved hS₂ rfl (regIs_ptrX hE hm₁ (y := .X21) (o := 15256) rfl)
   have x25 := regIs_of_saved hS₂ rfl (regIs_ptrX hE hm₁ (y := .X25) (o := 14464) rfl)
   have x24 := regIs_of_saved hS₂ rfl (regIs_lit hm₁ (y := .X24) (c := 136) rfl)
-  have k12 := hkc₂ 12 _ (by rw [List.length_take, NativeRustc.length_wordBytes]; decide)
-    (by rw [List.length_take, NativeRustc.length_wordBytes]; decide) w12
-  have k14456 := hkc₂ 14456 _ (by rw [NativeRustc.length_wordBytes]; decide)
-    (by rw [NativeRustc.length_wordBytes]; decide) w14456
-  have k48 := hkc₂ 48 _ (by rw [NativeRustc.length_wordBytes]; decide)
-    (by rw [NativeRustc.length_wordBytes]; decide)
-    (hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide)
-      (by rw [NativeRustc.length_wordBytes]; decide) h48)
+  have k12 := hkc₂ 12 _ (by rw [List.length_take, NativeRustc.length_wordBytes]; native_decide)
+    (by rw [List.length_take, NativeRustc.length_wordBytes]; native_decide) w12
+  have k14456 := hkc₂ 14456 _ (by rw [NativeRustc.length_wordBytes]; native_decide)
+    (by rw [NativeRustc.length_wordBytes]; native_decide) w14456
+  have k48 := hkc₂ 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide)
+    (by rw [NativeRustc.length_wordBytes]; native_decide)
+    (hkb 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide)
+      (by rw [NativeRustc.length_wordBytes]; native_decide) h48)
   -- `b32`
   refine Run.frameFallD r hp hpre Sphincs.SphincsVerify.b32_in_code
-    (j' := Sphincs.SphincsVerify.b33Offset) (by decide) (by decide) run_b32 (by decide) hK₂
+    (j' := Sphincs.SphincsVerify.b33Offset) (by native_decide) (by native_decide) run_b32 (by native_decide) hK₂
     (knownOK_nil m₂) fun m₃ hm₃ hK₃ hkb₃ ↦ ?_
   have ex22 : (r.env m₂).regs .X22 = r.idx.toBitVec := x22
   have ex23 : (r.env m₂).regs .X23 = (digestInt [r.dg.getD 26 0] 5).toBitVec := by
     rw [← leaf0_eq]; exact x23
   have w16 : r.WordAt m₃ 16 r.idx := by
     have := hm₃.bytesAt_write (r := 0) (o := 16) (n := 8) (b := r.base) (sz := 16960) rfl
-      (by omega) (v := .reg .X22) (by decide)
+      (by omega) (v := .reg .X22) (by native_decide)
     rw [show Sym.eval (r.env m₂) (.reg .X22) = r.idx.toBitVec from ex22, bytes_word] at this
     exact this
   have w24 : r.WordAt m₃ 24 r.tree0 := by
     have := hm₃.bytesAt_write (r := 0) (o := 24) (n := 8) (b := r.base) (sz := 16960) rfl
-      (by omega) (v := .un (.ubfm 5 63) .W64 (.reg .X22)) (by decide)
+      (by omega) (v := .un (.ubfm 5 63) .W64 (.reg .X22)) (by native_decide)
     rw [tree_of_idx r _ ex22, bytes_word] at this
     exact this
   have w36 : BytesAt m₃.dmem (r.off 36) ((wordBytes r.leaf0).take 4) := by
     have := hm₃.bytesAt_write (r := 0) (o := 36) (n := 4) (b := r.base) (sz := 16960) rfl
-      (by omega) (v := .reg .X23) (by decide)
+      (by omega) (v := .reg .X23) (by native_decide)
     rw [show Sym.eval (r.env m₂) (.reg .X23) = r.leaf0.toBitVec from x23, take4_word] at this
     exact this
   have w40 : r.WordAt m₃ 40 (r.addr 14464) := by
     have := hm₃.bytesAt_write (r := 0) (o := 40) (n := 8) (b := r.base) (sz := 16960) rfl
-      (by omega) (v := .reg .X25) (by decide)
+      (by omega) (v := .reg .X25) (by native_decide)
     rw [show Sym.eval (r.env m₂) (.reg .X25) = r.off 14464 from x25, bytes_word] at this
     exact this
   have x23b : wordBytes (m₃.regs.getXReg .X23) = be64 r.tree0 := by
@@ -154,16 +154,16 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     have h := hm₃.regs .X22 _ rfl
     unfold Run.RegIs
     rw [h, leaf24_eval _ _ ex23, ← leaf0_eq]
-  exact .done _ ⟨rfl, hK₃.1, hK₃.2, ⟨w16, w24, hkb₃ 12 _ (by rw [List.length_take, NativeRustc.length_wordBytes]; decide)
-      (by rw [List.length_take, NativeRustc.length_wordBytes]; decide) k12, w36⟩,
-    ⟨w40, hkb₃ 48 _ (by rw [NativeRustc.length_wordBytes]; decide)
-      (by rw [NativeRustc.length_wordBytes]; decide) k48⟩,
+  exact .done _ ⟨rfl, hK₃.1, hK₃.2, ⟨w16, w24, hkb₃ 12 _ (by rw [List.length_take, NativeRustc.length_wordBytes]; native_decide)
+      (by rw [List.length_take, NativeRustc.length_wordBytes]; native_decide) k12, w36⟩,
+    ⟨w40, hkb₃ 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide)
+      (by rw [NativeRustc.length_wordBytes]; native_decide) k48⟩,
     ⟨regIs_lit hm₃ (y := .X9) (c := 220) rfl, regIs_lit hm₃ (y := .X19) (c := 0) rfl, x20',
       regIs_keep hm₃ rfl x21, x22', x23b, regIs_keep hm₃ rfl x24, regIs_keep hm₃ rfl x25,
       regIs_lit hm₃ (y := .X26) (c := 3) rfl⟩,
-    hkb₃ 14456 _ (by rw [NativeRustc.length_wordBytes]; decide)
-      (by rw [NativeRustc.length_wordBytes]; decide) k14456,
-    by rw [← Run.leaves_eq]; exact hkb₃ 14464 _ (by rw [hLl]; decide) (by rw [hLl]; decide) hB₂⟩
+    hkb₃ 14456 _ (by rw [NativeRustc.length_wordBytes]; native_decide)
+      (by rw [NativeRustc.length_wordBytes]; native_decide) k14456,
+    by rw [← Run.leaves_eq]; exact hkb₃ 14464 _ (by rw [hLl]; native_decide) (by rw [hLl]; native_decide) hB₂⟩
 
 end
 

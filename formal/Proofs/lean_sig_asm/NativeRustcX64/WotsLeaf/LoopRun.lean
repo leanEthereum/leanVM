@@ -30,24 +30,24 @@ theorem Run.inRange_off_iff [Labels] (r : Run) (hpre : r.Pre) {a n : Nat} (h : a
 /-- The model's digit is `digitAt`. -/
 theorem digits_getD (E : List UInt8) {i : Nat} (hi : i < 40) : (digits E).getD i 0 = digitAt E i := by
   have key : ∀ b : UInt8, ∀ k < 2, ((b >>> (4 - 4 * k).toUInt8) &&& (15 : UInt8)) =
-      UInt8.ofNat (b.toNat >>> (4 - 4 * k) % 16) := by decide
+      UInt8.ofNat (b.toNat >>> (4 - 4 * k) % 16) := by native_decide
   simp only [digits, digitAt, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range,
     hi, Option.map_some, Option.getD_some]
-  exact key _ _ (Nat.mod_lt _ (by decide))
+  exact key _ _ (Nat.mod_lt _ (by native_decide))
 
 /-- **The high digit's value**: the byte `n` shifted right by 4. -/
 theorem digHi_val : ∀ n < 256,
     (UnOp.apply .trunc .W8 (BinOp.apply .merge .W8 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n))
       (BinOp.apply .shr .W8 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 4)))).toNat =
       n >>> 4 % 16 := by
-  decide +kernel
+  native_decide
 
 /-- **The low digit's value**: the byte `n` masked by 15. -/
 theorem digLo_val : ∀ n < 256,
     (UnOp.apply .trunc .W8 (BinOp.apply .merge .W8 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n))
       (BinOp.apply .and .W8 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 15)))).toNat =
       n >>> 0 % 16 := by
-  decide +kernel
+  native_decide
 
 theorem load_one [Labels] {env : Env} {r off : Nat} {b : UInt8}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) [b]) :

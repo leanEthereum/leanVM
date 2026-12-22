@@ -45,14 +45,14 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     rw [List.length_append, List.length_append, length_seed, show (nodeAdrsOf r c z).length = 22 from length_forsNodeAdrs _ _ _ _, length_childrenOf r hc16 hz]
   have hnew : forsUpTo r c (z + 1) = (keccakF (xorBlock (List.replicate 200 0)
       (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z)))).take 20 := by
-    rw [forsUpTo_succ, forsStep_eq, th_short (by rw [hTl]; decide)]
+    rw [forsUpTo_succ, forsStep_eq, th_short (by rw [hTl]; native_decide)]
   have hl18 := length_forsUpTo r c (z + 1)
   have hXl : (keccakF (xorBlock (List.replicate 200 0)
       (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z)))).length = 200 := length_stateBytes _
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
-  refine blk r hp b68_in_code (by decide) run_b68 hwf (fun _ h ↦ nomatch h)
+  refine blk r hp b68_in_code (by native_decide) run_b68 hwf (fun _ h ↦ nomatch h)
     (match_frameS hpre hF (k := []) trivial trivial) fun st₁ hm₁ hpc₁ ↦ ?_
-  have hF₁ : r.Frame st₁.data := Run.Frame.of_match r hpre hF hm₁ hwf rfl (frameWrites_of (keepOK0_keepOKB (keepOK1_keepOK0 (by decide +kernel))))
+  have hF₁ : r.Frame st₁.data := Run.Frame.of_match r hpre hF hm₁ hwf rfl (frameWrites_of (keepOK0_keepOKB (keepOK1_keepOK0 (by native_decide))))
   have hl840 : (r.env m (fun _ ↦ 0) 0).load 0 160 8 = BitVec.ofNat 64 z := env_load_word rfl hK.2.w160
   have key : st₁.pc = if z + 1 = 10 then r.pc b69Offset else Labels.label ".LSphincsVerify_6" := by
     have := pc_cond hpc₁
@@ -82,14 +82,14 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
       rfl
     · simp [h]
   have hk₁ : KeptBy r _ m st₁.data := keptBy_of_match hpre hm₁ hwf
-  have hK₁ : Keep0 r c st₁.data := hK.1.of_kept hk₁ (by decide +kernel)
+  have hK₁ : Keep0 r c st₁.data := hK.1.of_kept hk₁ (by native_decide)
   generalize hO : keccakF (xorBlock (List.replicate 200 0)
     (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z))) = O at hout hnew hXl
   have hcur : BytesAt st₁.data.dmem (r.off 13688) (forsUpTo r c (z + 1)) := by
     rw [hnew]
-    refine copy20' hm₁ (b := r.base) (sz := 16944) (o := 13688) rfl (by decide)
+    refine copy20' hm₁ (b := r.base) (sz := 16944) (o := 13688) rfl (by native_decide)
       (v1 := .load 0 768 8) (v2 := .load 0 776 8) (v3 := .un .trunc .W32 (.load 0 784 8))
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (X := O.take 20)
+      (by native_decide) (by native_decide) (by native_decide) (X := O.take 20)
       (by simp [hXl]) ?_ ?_ ?_
     · have := bytes_frameLoad (env := r.env m (fun _ ↦ 0) 0) (o0 := 768) hout (d := 0) (n := 8)
         (by omega) (by omega)
@@ -115,7 +115,7 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
   have hr14 : wordBytes (UInt64.ofBitVec (reg st₁.data .r14)) = be64 (r.key 0).tree := by
     unfold reg
     rw [hm₁.regs .r14 _ rfl, ← bytes_word]
-    exact bytes_load (env := r.env m (fun _ ↦ 0) 0) (k := 0) (o := 128) hK.1.1.w128 rfl (by decide)
+    exact bytes_load (env := r.env m (fun _ ↦ 0) 0) (k := 0) (o := 128) hK.1.1.w128 rfl (by native_decide)
   have hr10 : wordBytes (UInt64.ofBitVec (reg st₁.data .r10)) = be32 (r.key 0).leaf ++ [0, 0, 0, 0] := by
     unfold reg
     rw [hm₁.regs .r10 _ rfl, ← bytes_word]
@@ -125,7 +125,7 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     rw [hm₁.regs .r13 _ rfl]
     exact env_load_word rfl hK.2.c136
   have hc136 : r.WordAt st₁.data 136 c.toUInt64 :=
-    hk₁ (by rw [hlw]; omega) (by rw [hlw]; decide +kernel) hK.2.c136
+    hk₁ (by rw [hlw]; omega) (by rw [hlw]; native_decide) hK.2.c136
   have hR : HR r c st₁.data := ⟨regIs_reg hm₁ rfl h15, regIs_reg hm₁ rfl h12, regIs_reg hm₁ rfl hrbx0,
     hr13, hr14, regIs_reg hm₁ rfl hrbp0⟩
   by_cases h : z + 1 = 10

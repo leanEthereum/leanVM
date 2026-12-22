@@ -31,7 +31,7 @@ theorem eval_min13 [Labels] {env : Env} {n : Nat} (hn : n < 2 ^ 64)
     (Sym.ite (.cmp .ult .W64 (.var 11) (.lit 13)) (.var 11) (.lit 13)).eval env =
       BitVec.ofNat 64 (min n 13) := by
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, h]
-  rw [show (13 : Nat) = 13 from rfl, ofNat_ult _ _ hn (by decide)]
+  rw [show (13 : Nat) = 13 from rfl, ofNat_ult _ _ hn (by native_decide)]
   by_cases h13 : n < 13
   · simp [h13, Nat.min_eq_left h13.le]
   · simp only [h13, decide_false, Bool.false_eq_true, ↓reduceIte]
@@ -86,7 +86,7 @@ def s4 (m0 : MachineData) : Ev :=
     size := BitVec.ofNat 64 (2 ^ lowN m0) }
 
 theorem pow_lowN : 2 ^ lowN m0 ≤ 8192 :=
-  Nat.pow_le_pow_right (by decide) lowN_le
+  Nat.pow_le_pow_right (by native_decide) lowN_le
 
 theorem lowW_length : (lowW m0).toList.length = 2 ^ lowN m0 := by
   rw [Array.length_toList, eqKernelScaled_size]
@@ -131,7 +131,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
     (fun _ _ _ ↦ ?_) (fun _ _ hI _ ↦ by subst hI; wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun _ _ _ _ _ ↦ trivial) hA).bind fun st1 h1 ↦ ?_
   · simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, envS_vars, vv]
-    rw [r8_eq, ofNat_ult _ _ pN_lt (by decide)]
+    rw [r8_eq, ofNat_ult _ _ pN_lt (by native_decide)]
     rw [Bool.eq_iff_iff]
     simp
   by_cases h64 : pN m0 < 64
@@ -150,7 +150,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
     (fun _ _ _ _ _ ↦ trivial) h1).bind fun st2 h2 ↦ ?_
   · simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, envS_vars, vv, r8_eq,
       load2 h hB, one_shl _ h64]
-    have : 2 ^ pN m0 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) h64
+    have : 2 ^ pN m0 < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) h64
     have key : (w4.toBitVec == BitVec.ofNat 64 (2 ^ pN m0)) = decide (w4.toNat = 2 ^ pN m0) := by
       rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj,
         UInt64.toNat_toBitVec, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
@@ -171,7 +171,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
   -- `b2`: `eq_kernel_scaled` into `low`
   obtain ⟨-, hwr2, hsp2, -, -⟩ := COk.spec f_b2
   obtain ⟨a_di, a_si, a_dx, a_cx, a_ax, a_dx3⟩ := a_b2
-  have hS2 : 224 + eqKernelScaledStack ≤ NE := by decide
+  have hS2 : 224 + eqKernelScaledStack ≤ NE := by native_decide
   refine (cstepW hp (Spec.pre hks (Rk m0)) hS2 hL b2_in_code (by simp [b2]) b2_next f_b2
     (vals' := vv m0 (s3 m0)) (I' := fun m ↦ LowAt m0 m (lowW m0).toList)
     (W := fun q ↦ InRange (lA m0) nL q ∨ InRange (sA m0) nS q)
@@ -179,7 +179,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
     (fun q hq ↦ hq.elim (fun h' ↦ .inr ⟨3, _, rfl, rfl, h'⟩) fun h' ↦ .inr ⟨4, _, rfl, rfl, h'⟩)
     (fun _ _ _ _ ↦ by wl; exact eval_min13 pN_lt r8_eq)
     (fun _ _ _ i hi mc m' hm hq ↦ ?_) (fun _ _ _ i hi mc m' hm hq ↦ ?_)
-    (wt_frame (T := t3) (W := fun q ↦ InRange (lA m0) nL q ∨ InRange (sA m0) nS q) (by decide)
+    (wt_frame (T := t3) (W := fun q ↦ InRange (lA m0) nL q ∨ InRange (sA m0) nS q) (by native_decide)
       (ls_frame h)) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun m mc m' hB _ _ _ hq ↦ ?_) h2).bind fun st3 h3 ↦ ?_
   · -- `eq_kernel_scaled`'s precondition
@@ -207,7 +207,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
     · rw [rdx]
       exact slice_callee h hk hsp hS2 h.l.1 h.l.2
     · rw [rdi, hsi, rdx]
-      exact apart_shrink (apart_shrink' (NativeRustcVm.Apart.symm h.lp) (by decide)) (by omega)
+      exact apart_shrink (apart_shrink' (NativeRustcVm.Apart.symm h.lp) (by native_decide)) (by omega)
     · rw [rcx]
       exact (slice_callee h hk hsp hS2 h.s.1 h.s.2).1
     · rw [rcx]
@@ -248,7 +248,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
   refine (jcond hp hL b3_in_code (by simp [b3]) b3_next
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_5_at) f_b3
     (vals' := vv m0 (s4 m0)) (I' := fun m ↦ LowAt m0 m (lowW m0).toList) (b := false)
-    (fun _ _ _ ↦ by simp only [SBool.eval, Sym.eval, envS_vars, vv, s3]; decide)
+    (fun _ _ _ ↦ by simp only [SBool.eval, Sym.eval, envS_vars, vv, s3]; native_decide)
     (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun _ _ _ hI hm ↦ low_keep hm rfl m_b3 hlw hI) h3).bind fun st4 h4 ↦ ?_
   simp only [Bool.false_eq_true, ↓reduceIte] at h4
@@ -276,7 +276,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
           simp [NativeRustcVm.length_ewBytes]; omega)
         (by rw [NativeRustcVm.addr_add_zero]; exact hI)
       rwa [NativeRustcVm.addr_add_zero] at this
-    · have := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 40) rfl (by decide)
+    · have := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 40) rfl (by native_decide)
         (v := .lit 5) m_b4.2
       exact this
 

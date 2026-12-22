@@ -36,7 +36,7 @@ theorem upd_pre {m0 m : MachineData} (hpre : WotsLeafPre m0) (hL : LF m0 m)
     (hx2 : m.regs.X2.toNat = n) (hmd : Mapped m.dmem d n) (hnd : NoWrap d n)
     (hdh : Apart (frA m0 + BitVec.ofNat 64 984) 344 d n)
     (hds : Apart d n (stackBelow m updateStack) updateStack) : UpdatePre m := by
-  have hN : updateStack ≤ 592 := by decide
+  have hN : updateStack ≤ 592 := by native_decide
   refine ⟨stackOk_lf hpre hL hN, rcAt_lf hpre hL hN, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · show ∃ a, Keccak.HasherHolds (bytesOf m.dmem m.regs.X0.toBitVec 344) a
     rw [hx0]; exact hh
@@ -159,14 +159,14 @@ theorem stage37 (hp : Placed code k) (hc : Callees) {m0 m : MachineData} {E : Li
   have h832 := fr_toNat g (c := 984) (by omega)
   refine upd_stage hc hpre hH (hb37 hp) b37_next run_b37 hS hmem h19 r0 r2 (d := seedA m0)
     (fun m' hm ↦ (hm.regs .X1 _ r1).trans hH.lf.x20)
-    (fun i hi ↦ hH.lf.kept _ (hpre.2.2.2.2.1 i hi)) hpre.2.2.2.2.2.1 ?_ ?_ (by decide) ?_
+    (fun i hi ↦ hH.lf.kept _ (hpre.2.2.2.2.1 i hi)) hpre.2.2.2.2.2.1 ?_ ?_ (by native_decide) ?_
   · unfold Apart
     rw [h832]
     have := g.ps
     have hq : (seedA m0).toNat = m0.regs.X1.toBitVec.toNat := rfl
     omega
   · unfold Apart
-    rw [sbN g hH.lf.sp (by decide)]
+    rw [sbN g hH.lf.sp (by native_decide)]
     have := g.ps
     have hq : (seedA m0).toNat = m0.regs.X1.toBitVec.toNat := rfl
     have hu : updateStack = 256 := rfl
@@ -198,7 +198,7 @@ theorem stage38 (hp : Placed code k) (hc : Callees) {m0 m : MachineData} {E a : 
   refine upd_stage hc hpre hH (hb38 hp) b38_next run_b38 hS hmem h19 r0 r2
     (d := frA m0 + BitVec.ofNat 64 1896) (fun m' hm ↦ evPtr hm r1)
     (fr_mapped hpre hH.lf.kept (by omega)) (fr_nw hpre (by omega)) ?_
-    (fr_below hpre hH.lf.sp (by omega) (by decide)) (by decide) (bytesOf_eq' hH.adrs hAl)
+    (fr_below hpre hH.lf.sp (by omega) (by native_decide)) (by native_decide) (bytesOf_eq' hH.adrs hAl)
   unfold Apart
   rw [h832, h1592]
   omega
@@ -224,7 +224,7 @@ theorem stage39 (hp : Placed code k) (hc : Callees) {m0 m : MachineData} {E a : 
   refine upd_stage hc hpre hH (hb39 hp) b39_next run_b39 hS hmem h19 r0 r2
     (d := frA m0 + BitVec.ofNat 64 184) (fun m' hm ↦ evPtr hm r1)
     (fr_mapped hpre hH.lf.kept (by omega)) (fr_nw hpre (by omega)) ?_
-    (fr_below hpre hH.lf.sp (by omega) (by decide)) (by decide) (bytesOf_eq' hH.ends hel)
+    (fr_below hpre hH.lf.sp (by omega) (by native_decide)) (by native_decide) (bytesOf_eq' hH.ends hel)
   unfold Apart
   rw [h832, h504]
   omega

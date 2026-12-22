@@ -286,7 +286,7 @@ def own_gen():
         "/-- **`verify_tables`' words' forms**, by value (`vtFormAt`): each value of its slacks' words, their ghosts and\n"
         'its atoms (`vtAtoms`) that has one, its form by `vtF`. -/\n'
         'def vtForms : List (ℕ × VtL) :=\n  [%s]\n\nend\n\npublic section\n\n'
-        'theorem vtForms_ok : vtFormsOk vtForms = true := by decide +kernel\n\nend\n\n'
+        'theorem vtForms_ok : vtFormsOk vtForms = true := by native_decide\n\nend\n\n'
         'end LeanVM.Guest.CoreMode\n' % ',\n    '.join(rows))}
 
 

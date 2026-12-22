@@ -42,14 +42,14 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2096 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_hi : ∀ p ∈ slots, 2048 ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2096 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_hi : ∀ p ∈ slots, 2048 ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by native_decide
 /-- The slots above every call and every frame output (`[lo, lo + len)` within `[0, 2048)`). -/
 theorem slots_call {c lo len : Nat} (hc : c ≤ 2048) (hl : lo + len ≤ 2048) :
     ∀ p ∈ slots, c ≤ p.1 ∧ lo + len ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by
   intro p hp
-  have : 2048 ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by revert p; decide
+  have : 2048 ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by revert p; native_decide
   omega
 
 theorem N_ge : 2096 ≤ gkrStepStack := by
@@ -224,7 +224,7 @@ theorem got_atC (h : GkrStepPre a s0 g0 m0) {c : Nat} (hc : c ≤ 2096)
     {d : MachineData} (fr : FR m0 c d) {n : Nat} (hn : 2096 - c + n ≤ gkrStepStack)
     {areas : List (BitVec 64 × Nat)}
     (ha : ∀ l ∈ ["memcpy"], ∀ b ∈ areas, Apart (gotAddr l) 8 b.1 b.2) :
-    GotAt d n areas ["memcpy"] := got_atC_for h hc fr hn (by decide) ha
+    GotAt d n areas ["memcpy"] := got_atC_for h hc fr hn (by native_decide) ha
 
 /-- **A frame output** for a callee at offset `c`: `n` bytes at offset `o ≥ c + 8`. -/
 theorem outFb (h : GkrStepPre a s0 g0 m0) {c : Nat} {d : MachineData} (fr : FR m0 c d)
@@ -339,7 +339,7 @@ theorem keeps_reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Re
 
 omit [Labels] in
 theorem cs_mem {r : Reg64} (h : calleeSaved r = true) : r ∈ cs6 := by
-  cases r <;> first | exact absurd h (by decide) | simp [cs6]
+  cases r <;> first | exact absurd h (by native_decide) | simp [cs6]
 
 /-- A register a block kept. -/
 theorem kr {d d' : MachineData} {rs' : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}

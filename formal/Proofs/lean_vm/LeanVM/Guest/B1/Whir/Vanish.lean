@@ -130,7 +130,7 @@ theorem vanish_inv {vo μ : ℕ} (h : vanishOk vo (μ + 1) = true) :
 /-- **Every level's vanishing tables**, `μ + 1` entries from its offset. -/
 theorem vanish_all : ∀ m < ligNSizes, ∀ l < osNLevels m,
     vanishOk (osLvR m 0 l).vanish ((osLvR m 0 l).logCols + 1) = true := by
-  decide +kernel
+  native_decide
 
 /-- **Every level's vanishing tables at every rate**: the rate does not change them. -/
 theorem vanish_allR {m ri l : ℕ} (hm : m < ligNSizes) (hl : l < osNLevels m) :
@@ -164,7 +164,7 @@ abbrev osLvFin (m : ℕ) : OsLv := osLv m (osCfg m).yrLevel
 
 /-- **The final level's tables hold `yrLog + 1` roots**, at every candidate. -/
 theorem hsFin_all : ∀ m < ligNSizes, vanishOk (osLvFin m).vanish ((osCfg m).yrLog + 1) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The final polynomial's normalizer** (`osHsFinal`): `hsNorm yrLog yrLog c`. -/
 theorem hsScale_final {m : ℕ} (hm : m < ligNSizes) (c : ℕ) :

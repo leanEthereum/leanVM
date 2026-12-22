@@ -23,14 +23,14 @@ public section
 
 /-! ## The stacked columns -/
 
-theorem blockList_length : blockList.length = 108 := by decide
+theorem blockList_length : blockList.length = 108 := by native_decide
 
 theorem blockList_nodup : blockList.Nodup := List.nodup_range.filter _
 
 theorem mem_blockList_iff {c : Nat} (hc : c < 210) : c ∈ blockList ↔ isBlockF c = true := by
   simp [blockList, List.mem_filter, hc]
 
-theorem blockList_get5 : blockList[5]'(by rw [blockList_length]; omega) = 5 := by decide
+theorem blockList_get5 : blockList[5]'(by rw [blockList_length]; omega) = 5 := by native_decide
 
 /-- The stacked columns below `c`. -/
 @[expose] def below (c : Nat) : List Nat := (List.range c).filter isBlockF

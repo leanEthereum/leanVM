@@ -219,12 +219,12 @@ theorem spreadN_bits {x : ℕ} (hx : x < 2 ^ 64) :
         simp [h64]
     · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by omega) (by omega)))]
       simp
-  have s1 := h0.step (h := 32) (s := 224) (m := mask256x32x2) (by omega) rfl (by decide +kernel)
-  have s2 := s1.step (h := 16) (s := 112) (m := mask128x16x4) (by omega) rfl (by decide +kernel)
-  have s3 := s2.step (h := 8) (s := 56) (m := mask64x8x8) (by omega) rfl (by decide +kernel)
-  have s4 := s3.step (h := 4) (s := 28) (m := mask32x4x16) (by omega) rfl (by decide +kernel)
-  have s5 := s4.step (h := 2) (s := 14) (m := mask16x2x32) (by omega) rfl (by decide +kernel)
-  have s := s5.step (h := 1) (s := 7) (m := mask8x1x64) (by omega) rfl (by decide +kernel)
+  have s1 := h0.step (h := 32) (s := 224) (m := mask256x32x2) (by omega) rfl (by native_decide)
+  have s2 := s1.step (h := 16) (s := 112) (m := mask128x16x4) (by omega) rfl (by native_decide)
+  have s3 := s2.step (h := 8) (s := 56) (m := mask64x8x8) (by omega) rfl (by native_decide)
+  have s4 := s3.step (h := 4) (s := 28) (m := mask32x4x16) (by omega) rfl (by native_decide)
+  have s5 := s4.step (h := 2) (s := 14) (m := mask16x2x32) (by omega) rfl (by native_decide)
+  have s := s5.step (h := 1) (s := 7) (m := mask8x1x64) (by omega) rfl (by native_decide)
   intro j
   have hj := s (j / 8) (j % 8) (Nat.mod_lt _ (by omega))
   rw [show 8 * 1 * (j / 8) + j % 8 = j by omega] at hj
@@ -238,26 +238,26 @@ theorem packN_bits (z : ℕ) :
   have h0 : PackInv z (Nat.land z mask8x1x128) 1 128 := by
     intro q r hr
     show (z &&& mask8x1x128).testBit _ = _
-    rw [Nat.testBit_and, show mask8x1x128 = maskN 8 1 128 by decide +kernel,
+    rw [Nat.testBit_and, show mask8x1x128 = maskN 8 1 128 by native_decide,
       testBit_maskN (by omega) _ _ _ hr, Bool.and_comm]
     by_cases h0 : r < 1
     · obtain rfl : r = 0 := by omega
       simp
     · simp [h0]
   have s1 := h0.step (c := 1) (n := 64) (s := 7) (m := mask16x2x64)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   have s2 := s1.step (c := 2) (n := 32) (s := 14) (m := mask32x4x32)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   have s3 := s2.step (c := 4) (n := 16) (s := 28) (m := mask64x8x16)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   have s4 := s3.step (c := 8) (n := 8) (s := 56) (m := mask128x16x8)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   have s5 := s4.step (c := 16) (n := 4) (s := 112) (m := mask256x32x4)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   have s6 := s5.step (c := 32) (n := 2) (s := 224) (m := mask512x64x2)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   have s := s6.step (c := 64) (n := 1) (s := 448) (m := mask1024x128x1)
-    (by omega) rfl (by decide +kernel)
+    (by omega) rfl (by native_decide)
   intro j
   have hj := s (j / 1024) (j % 1024) (Nat.mod_lt _ (by omega))
   rw [show 8 * (2 * 64) * (j / 1024) + j % 1024 = j by omega] at hj

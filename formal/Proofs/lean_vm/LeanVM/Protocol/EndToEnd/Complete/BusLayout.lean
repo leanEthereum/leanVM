@@ -153,11 +153,11 @@ theorem length_countColumns_le :
   intro t
   rw [refCountColumns t, counts_eq t]
   revert t
-  decide +kernel
+  native_decide
 
 /-- Each table pushes. -/
 theorem refSide_push_ne_nil : ∀ t : Fin 6, refSide t .push ≠ [] := by
-  decide +kernel
+  native_decide
 
 theorem total_pull (prog : LeanIsaProgram) (s : Sizes) :
     blockTotal (sideSizes (fwLogs prog s) (pullBlocks s)) =
@@ -166,7 +166,7 @@ theorem total_pull (prog : LeanIsaProgram) (s : Sizes) :
     sum_flatten_ofFn, add_right_inj]
   refine Finset.sum_congr rfl fun t _ ↦ ?_
   simp only [List.map_map, Function.comp_def, List.map_const', List.sum_replicate, smul_eq_mul]
-  rw [show (refSide t .pull).length = (refSide t .push).length by revert t; decide +kernel]
+  rw [show (refSide t .pull).length = (refSide t .push).length by revert t; native_decide]
 
 theorem total_count_le (prog : LeanIsaProgram) (s : Sizes) :
     blockTotal (sideSizes [] (countBlocks s)) ≤

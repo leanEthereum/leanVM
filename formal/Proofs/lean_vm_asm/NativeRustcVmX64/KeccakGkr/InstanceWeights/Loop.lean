@@ -83,7 +83,7 @@ private theorem mask_start (hp : Placed code k) (hc : LoopInput d f s) {e : Nat}
     apply not_inRange_of_apart (Apart.symm' hc.embedApart) hc.embedNw hc.frameNw _
       (off_in hc.frameNw (by decide : weightsOff + weightsN ≤ 1032) hq)
     rw [off_add]
-    exact inRange_off_self (by omega) (by decide)
+    exact inRange_off_self (by omega) (by native_decide)
   have hl := load_of_wordAt (env := env) (r := 0) (o := 8 * e) hw
   refine .done _ ⟨hpc'.trans (label_of_infix hp b10_in_code rfl), hm.dmem_eq hwf hmem, hr, ?_, ?_⟩
   · rw [show reg t.data .r8 = _ from hm.regs _ _ h8]
@@ -133,7 +133,7 @@ private theorem store_weight (hp : Placed code k) (hc : LoopInput d f s) {e : Na
   obtain ⟨hat, h12, hws, hw⟩ := ok_b5
   have hs : NativeRustcVm.SameOutside st.data.dmem t.data.dmem (NativeRustcVm.InRange b 24) :=
     sameOutside_region hwf hm (r := 0) rfl fun w hw' ↦ ⟨(hws w hw').1, Nat.zero_le _, (hws w hw').2⟩
-  have hrow := Match.ewAt_write hm (r := 0) (o := 0) rfl (by decide)
+  have hrow := Match.ewAt_write hm (r := 0) (o := 0) rfl (by native_decide)
     (fun i hi ↦ by rw [Nat.zero_add]; exact (hw i hi).1)
     (fun i hi ↦ (hw i hi).2.1) (fun i hi ↦ (hw i hi).2.2)
   simp only [off_zero, Sym.eval, show env.regs .rdx = _ from hdx, show env.regs .rsi = _ from hsi,
@@ -169,8 +169,8 @@ private theorem item_step (hp : Placed code k) (hc : LoopInput d f s) {e : Nat} 
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, powers_size] at hi
     rw [off_add] at hq
     exact off_disj (hN := hc.frameNw) (o := weightsOff) (n := weightsN) (o' := powOff) (n' := 576)
-      (by decide) (by decide) (by decide) (by decide) (Or.inl (by decide)) hq
-      (by rw [← off_off]; exact inRange_off_self hi (by decide))
+      (by native_decide) (by native_decide) (by native_decide) (by native_decide) (Or.inl (by native_decide)) hq
+      (by rw [← off_off]; exact inRange_off_self hi (by native_decide))
   have hfn := hc.frameNw
   change f.toNat + 1032 ≤ 2 ^ 64 at hfn
   have hn : NativeRustcVm.NoWrap (off f powOff) 576 := by
@@ -179,7 +179,7 @@ private theorem item_step (hp : Placed code k) (hc : LoopInput d f s) {e : Nat} 
   refine (mask_start hp hc hpc he hI).bind fun t ⟨hpc, htd, htr, ht8, ht⟩ ↦ ?_
   have hpT : NativeRustcVm.EWsAt t.data.dmem (off f powOff) (powers s 24).toList := by rw [htd]; exact hpow
   have hmT : NativeRustcVm.Mapped t.data.dmem (off f powOff) 576 := by
-    rw [htd]; exact mapped_off (Mapped.keeps hc.frameMap hI.kept) (by decide)
+    rw [htd]; exact mapped_off (Mapped.keeps hc.frameMap hI.kept) (by native_decide)
   refine (bit_loop hp hpc ht ht8 hpT hmT hn).bind fun u ⟨hpc', hu⟩ ↦ ?_
   have hd := hu.same.trans htd
   have hstable (r : Reg64) (hr : r ∈ outerRegs ++ [.r12]) : reg u.data r = reg st.data r :=
@@ -203,7 +203,7 @@ theorem items_loop (hp : Placed code k) (hc : LoopInput d f s) {st : MachineStat
       rcases h with ⟨hlt, hpc⟩ | ⟨heq, hpc⟩
       · exact Or.inr ⟨16 - (e + 1), by omega, e + 1, rfl, hlt, hpc, hI⟩
       · exact Or.inl ⟨hpc, heq ▸ hI⟩)
-    ⟨0, rfl, by decide, hpc, hd.symm ▸ ⟨fun _ _ ↦ rfl, fun _ h ↦ h, fun _ _ ↦ rfl,
+    ⟨0, rfl, by native_decide, hpc, hd.symm ▸ ⟨fun _ _ ↦ rfl, fun _ h ↦ h, fun _ _ ↦ rfl,
       hd ▸ hzero, fun _ h ↦ absurd h (by omega)⟩⟩
 
 end

@@ -87,9 +87,9 @@ theorem b5_spec (hp : Placed code k)
   obtain ⟨hout, hsame2, hsv⟩ := hpost
   have hrR : ∀ p, (InRange (reg st.data .rdi) 32 p ∨
       InRange (stackBelow st.data finalizeStack) finalizeStack p) → Stk m0 p ∧ ¬InvSlot m0 p :=
-    callee_R_ok g hrsp (n' := finalizeStack) (by decide) (a := reg st.data .rdi) (len := 32)
+    callee_R_ok g hrsp (n' := finalizeStack) (by native_decide) (a := reg st.data .rdi) (len := 32)
       (lo := 128) (by rw [hrdi, hh1]) (by omega) (by omega)
-  have hoff : b5Offset + b5.length = b6Offset := by decide +kernel
+  have hoff : b5Offset + b5.length = b6Offset := by native_decide
   refine Eventually.done _ ⟨?_, ?_, ?_⟩
   · rw [hpc']; simp [hoff, Nat.add_assoc]
   · refine Inv.call g hinv hWr hrR hsame1 hkst hsame2 hsv ?_ ?_ ?_ ?_ ?_ ?_ ?_
@@ -157,17 +157,17 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
     have := bytesOf_of_bytesAt hfin
     rwa [hD] at this
   have l0 : (List.range 8).map (byteOf (env.load 0 128 8)) = (D.drop 0).take 8 := by
-    rw [map_byteOf_load' env (by decide), hmem, hbase0]
-    exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 0) (e := 128) (by decide)) (by omega)
+    rw [map_byteOf_load' env (by native_decide), hmem, hbase0]
+    exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 0) (e := 128) (by native_decide)) (by omega)
   have l8 : (List.range 8).map (byteOf (env.load 0 136 8)) = (D.drop 8).take 8 := by
-    rw [map_byteOf_load' env (by decide), hmem, hbase0]
-    exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 8) (e := 136) (by decide)) (by omega)
+    rw [map_byteOf_load' env (by native_decide), hmem, hbase0]
+    exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 8) (e := 136) (by native_decide)) (by omega)
   have l16 : (List.range 4).map (byteOf (env.load 0 144 4)) = (D.drop 16).take 4 := by
-    rw [map_byteOf_load' env (by decide), hmem, hbase0]
-    exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 16) (e := 144) (by decide)) (by omega)
-  have q16 := hwrite (o := 16) (n := 8) (v := .load 0 128 8) (by decide) b6_c16
-  have q24 := hwrite (o := 24) (n := 8) (v := .load 0 136 8) (by decide) b6_c24
-  have q32 := hwrite (o := 32) (n := 4) (v := .load 0 144 4) (by decide) b6_c32
+    rw [map_byteOf_load' env (by native_decide), hmem, hbase0]
+    exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 16) (e := 144) (by native_decide)) (by omega)
+  have q16 := hwrite (o := 16) (n := 8) (v := .load 0 128 8) (by native_decide) b6_c16
+  have q24 := hwrite (o := 24) (n := 8) (v := .load 0 136 8) (by native_decide) b6_c24
+  have q32 := hwrite (o := 32) (n := 4) (v := .load 0 144 4) (by native_decide) b6_c32
   have tk : ∀ {c t : Nat}, c + t ≤ 20 → ((D.take 20).drop c).take t = (D.drop c).take t := by
     intro c t h
     rw [List.drop_take, List.take_take]
@@ -180,13 +180,13 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
     by rw [tk (by omega)]; exact l8] at q24
   rw [show (List.range 4).map (byteOf (Sym.eval env (.load 0 144 4))) = ((D.take 20).drop 16).take 4 from
     by rw [tk (by omega)]; exact l16] at q32
-  have hcur := bytesAt_three hD20 q16 q24 (addr_eq (a := fr m0) (c := 16) (d := 8) (e := 24) (by decide))
-    q32 (addr_eq (a := fr m0) (c := 16) (d := 16) (e := 32) (by decide))
+  have hcur := bytesAt_three hD20 q16 q24 (addr_eq (a := fr m0) (c := 16) (d := 8) (e := 24) (by native_decide))
+    q32 (addr_eq (a := fr m0) (c := 16) (d := 16) (e := 32) (by native_decide))
   have hn : env.load 0 80 8 = reg m0 .r9 :=
     load_of_wordAt (by rw [hbase0, hmem]; exact hinv.nP)
   have hnLe := g.nLe
   have hnW : (reg m0 .r9).toNat = nOf m0 := rfl
-  have hoff : b6Offset + b6.length = b7Offset := by decide +kernel
+  have hoff : b6Offset + b6.length = b7Offset := by native_decide
   have hc : (SBool.not (SBool.cmp CmpOp.eq Width.W64 (Sym.load 0 80 8) (Sym.reg Reg64.r13))).eval env =
       !(reg m0 .r9 == BitVec.ofNat 64 (z + 1)) := by
     simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, hn]

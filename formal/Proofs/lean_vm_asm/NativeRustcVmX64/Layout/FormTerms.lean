@@ -42,7 +42,7 @@ theorem test_merge_one (x y : BitVec 64) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 1))
       (BinOp.apply .merge .W8 y (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = false := by
   simp only [BinOp.apply, CmpOp.apply, Transcript.low8_replaceLow]
-  decide
+  native_decide
 
 variable [Host] {k : Nat}
 
@@ -185,7 +185,7 @@ theorem formTerms_spec (hp : Placed code k) :
         simp only [BitVec.ult, hend, BitVec.toNat_ofNat, decide_eq_true_eq]; omega
       simp only [condS, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hu1, hu2, Bool.not_false,
         ite_true, BinOp.apply, Transcript.low8_replaceLow]
-      decide
+      native_decide
     refine Eventually.mono (leaf_ret (rest := [(rodataAddr .forms, 11632)])
       (infix_of ((infix_drop b1 1).trans b1_in_code (by simp [b1])) (by simp [b1]) hp) run_b1b
       (after_eq run_b1b ▸ ok_b1b).1 (after_eq run_b1b ▸ ok_b1b).2.1 hst

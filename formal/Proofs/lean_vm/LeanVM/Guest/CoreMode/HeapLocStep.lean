@@ -1033,9 +1033,9 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
       | some s' =>
         refine .stmt (beq_f hk) (beq_f hk') (beq_f hk'') rfl h (fun e9 e1 ↦ ?_) fun e10 e1 ↦ ?_
         · rw [show Nat.mod x 32 = 9 from e9, e1] at h9
-          exact absurd h9 (by decide)
+          exact absurd h9 (by native_decide)
         · rw [show Nat.mod x 32 = 10 from e10, e1] at h10
-          exact absurd h10 (by decide)
+          exact absurd h10 (by native_decide)
 
 /-- **An item's guard** is none or its site's (`guardOk`). -/
 theorem one_guard {g : G} {q gq : ℕ} {si : SI} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}

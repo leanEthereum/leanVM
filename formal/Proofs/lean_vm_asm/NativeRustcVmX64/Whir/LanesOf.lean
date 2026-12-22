@@ -30,7 +30,7 @@ theorem lanesOf_spec (hp : Placed code k) :
   have hdx : reg st.data .rdx = reg m0 .rdx := hm.regs .rdx _ rfl
   simp only [PcOk, Arrays.eval_test, Arrays.eval_reg, Env.ofMachine_regs] at hpc
   change st.pc = (if (reg m0 .rdi == 0#64) = true then _ else _) at hpc
-  rw [bv_beq_ofNat _ (by decide)] at hpc
+  rw [bv_beq_ofNat _ (by native_decide)] at hpc
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc
   by_cases h0 : (reg m0 .rdi).toNat = 0
   · exact continueAt ((hT (decide_eq_true h0)).trans (hp.label label_4_at))

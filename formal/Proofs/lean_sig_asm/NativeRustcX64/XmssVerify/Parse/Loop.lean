@@ -47,9 +47,9 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
   have hm := match_turn r hpre hF hdx hcx
   have hwf := wfTurn r hpre hF hj
   refine exec_then hk run_b1 hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ ?_
-  have hreg := keepsRegs_regs (rs := [.rsp, .r13, .r12, .rbx, .r15]) hm hm' (by decide)
+  have hreg := keepsRegs_regs (rs := [.rsp, .r13, .r12, .rbx, .r15]) hm hm' (by native_decide)
   obtain ⟨hF', hout⟩ := frame_of_hull r hpre hF (ri := 1) (d := 2736 + 80 * j) (lo := 0)
-    (hi := 80) rfl le_rfl (Nat.zero_le _) (by omega) hm' hwf (by decide)
+    (hi := 80) rfl le_rfl (Nat.zero_le _) (by omega) hm' hwf (by native_decide)
     (by rw [rspOf, hreg .rsp (by simp)]; exact hF.1)
   rw [Nat.add_zero, Nat.sub_zero] at hout
   have hl : ∀ {o n : Nat}, o + n ≤ 2264 → (slice r.sigB o n).length = n :=
@@ -61,7 +61,7 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
       fact_keep r hpre h16 hout (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; omega)
         (by omega)⟩
   have hnew : BytesAt st.data.dmem (r.off (2736 + 80 * j)) (slice r.sigB (24 + 80 * j) 80) := by
-    have := bytesAt_copiesLoads hm' (r := 1) (o := 0) (r' := 0) (o' := 0) (n := 80) rfl (by decide) (by decide)
+    have := bytesAt_copiesLoads hm' (r := 1) (o := 0) (r' := 0) (o' := 0) (n := 80) rfl (by native_decide) (by native_decide)
       (hl (by omega)) (bytesAt_add_zero (bytesAt_slice (r.sig_at hpre hF.2.2.1) (24 + 80 * j) 80
         (by rw [r.hsig]; omega)))
     rwa [Run.off_add, Nat.add_zero] at this
@@ -92,7 +92,7 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
     bv_lin
   have hrdx : Run.RegIs st.data .rdx (r.sigPtr + BitVec.ofNat 64 (24 + 80 * (j + 1))) :=
     (hm'.regs .rdx _ rfl).trans hvd
-  obtain ⟨hne, heq⟩ := loop_exit hpc hv (by omega) (by decide)
+  obtain ⟨hne, heq⟩ := loop_exit hpc hv (by omega) (by native_decide)
   by_cases hj1 : j + 1 < 20
   · refine .done _ (Or.inr ⟨hj1, ?_, hF', hK, hdst', (hm'.regs .rcx _ rfl).trans hv, hrdx, hregs⟩)
     rw [hne (by omega), labelAt r hp b1_in_code rfl]
@@ -109,7 +109,7 @@ theorem copy_loop (hp : Placed code r.k) (hpre : r.Pre) {m : MachineData} (h : L
       simp only at hpc
       subst hpc
       exact copy_turn r hp hpre hj h)
-    (j := 0) (s := ⟨m, r.pc b1Offset⟩) (by decide) ⟨rfl, h⟩
+    (j := 0) (s := ⟨m, r.pc b1Offset⟩) (by native_decide) ⟨rfl, h⟩
 
 end
 

@@ -131,11 +131,11 @@ theorem getD_fst_lt {l : List (ℕ × ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (
 
 theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < kbLen := by
   rw [claimKappaSrc, Bridge.getR_eq]
-  exact getD_fst_lt (by decide) (by decide +kernel) j
+  exact getD_fst_lt (by native_decide) (by native_decide) j
 
 theorem claimKappaAdj_lt (j : ℕ) : claimKappaAdj j < 64 := by
   rw [claimKappaAdj, Bridge.getR_eq]
-  exact getD_fst_lt (by decide) (by decide +kernel) j
+  exact getD_fst_lt (by native_decide) (by native_decide) j
 
 /-- A claim's low length's `g`-power. -/
 theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {j r : ℕ}

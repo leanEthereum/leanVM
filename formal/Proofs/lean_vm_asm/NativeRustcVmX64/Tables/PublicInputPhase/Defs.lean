@@ -50,10 +50,10 @@ end
 
 public section
 
-theorem N_ge : F ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_hi : ∀ p ∈ slots, 856 ≤ p.1 := by decide
+theorem N_ge : F ≤ N := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_hi : ∀ p ∈ slots, 856 ≤ p.1 := by native_decide
 
 /-- The two interpolated limbs of the digest, indexed by memory column. -/
 @[expose] def limbValue (pub : Vector UInt64 4) (ch : EW) (i : Nat) : EW :=

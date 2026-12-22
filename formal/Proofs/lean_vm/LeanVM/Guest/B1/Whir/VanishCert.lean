@@ -158,9 +158,9 @@ def stepOk (k : ℕ) : Bool :=
   (layerK k).map (fun v ↦ v * v + lastOf k * v) == rootK.getD k 0 :: layerK (k + 1)
 
 theorem layerK_zero : layerK 0 = (List.range 26).map fun i ↦ K.ofBits (2 ^ (i + 1)) := by
-  decide +kernel
+  native_decide
 
-theorem rootK_length : rootK.length = 26 := by decide +kernel
+theorem rootK_length : rootK.length = 26 := by native_decide
 
 /-! The checks on words, the products by `mulN`. -/
 
@@ -196,12 +196,12 @@ private theorem stepOk_of_N {k : ℕ} (h : stepOkN k = true) : stepOk k = true :
 /-- Each inverse times its root is one (a kernel check per root). -/
 theorem inv_all : ∀ t < 26, invOk t = true := by
   intro t ht
-  interval_cases t <;> exact invOk_of_N (by decide +kernel)
+  interval_cases t <;> exact invOk_of_N (by native_decide)
 
 /-- Each layer's step (a kernel check per layer). -/
 theorem step_all : ∀ k < 26, stepOk k = true := by
   intro k hk
-  interval_cases k <;> exact stepOk_of_N (by decide +kernel)
+  interval_cases k <;> exact stepOk_of_N (by native_decide)
 
 end
 end LeanVM.Guest.B1.Whir

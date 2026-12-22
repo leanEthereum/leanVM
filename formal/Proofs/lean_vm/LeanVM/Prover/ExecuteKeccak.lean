@@ -88,7 +88,7 @@ def kWrites (m : Mem) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : 
   match f.place with
   | some c => kPlaced m fp out c output
   | none => (List.range f.written).map fun k ↦
-    (fp + (out + k), cellsOfState output f.outOdd ⟨k % 13, Nat.mod_lt _ (by decide)⟩)
+    (fp + (out + k), cellsOfState output f.outOdd ⟨k % 13, Nat.mod_lt _ (by native_decide)⟩)
 
 theorem kWritten_le (f : KeccakFlags) : f.written ≤ 13 := by
   unfold KeccakFlagBits.written
@@ -174,7 +174,7 @@ theorem keccakMem_eq {s : St} {out base : ℕ} {f : KeccakFlags} {output : Kecca
             m.put a (E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0)) s.mem
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
-              Nat.mod_lt _ (by decide)⟩)) s.mem
+              Nat.mod_lt _ (by native_decide)⟩)) s.mem
       return cells.foldl Mem.ensure m : Except Fault Mem) =
       ((kWrites s.mem s.fp out f output).foldlM (fun m x ↦ m.put x.1 x.2) s.mem >>= fun m ↦
         pure (cells.foldl Mem.ensure m)) := by
@@ -208,7 +208,7 @@ theorem keccakMem_lt {s : St} {out base : ℕ} {f : KeccakFlags} {output : Kecca
             m.put a (E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0)) s.mem
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
-              Nat.mod_lt _ (by decide)⟩)) s.mem
+              Nat.mod_lt _ (by native_decide)⟩)) s.mem
       return cells.foldl Mem.ensure m : Except Fault Mem) = .ok m1) :
     ∀ c ∈ (kWrites s.mem s.fp out f output).map (·.1), c < maxCells := by
   obtain ⟨rfl, hb⟩ := cellAt_ok hbase
@@ -327,7 +327,7 @@ theorem kOut_of_writes {rd : K → Option E} {m : Mem} {fp out : ℕ} {f : Kecca
     simp only [hc] at hw
     intro c hcw
     have := hw _ (List.mem_map.mpr ⟨c.val, List.mem_range.mpr hcw, rfl⟩)
-    rwa [show (⟨c.val % 13, Nat.mod_lt _ (by decide)⟩ : Fin 13) = c from
+    rwa [show (⟨c.val % 13, Nat.mod_lt _ (by native_decide)⟩ : Fin 13) = c from
       Fin.ext (Nat.mod_eq_of_lt c.isLt)] at this
 
 /-- Reading the seventeen cells, each reading its word. -/

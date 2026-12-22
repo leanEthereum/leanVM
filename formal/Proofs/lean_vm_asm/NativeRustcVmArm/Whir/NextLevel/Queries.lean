@@ -59,8 +59,8 @@ omit [Labels] in
 theorem Payload.agree (hp : Payload m0 w point qs m.dmem) (hroom : w.glued.size < gluedCap)
     (ha : Agree m.dmem m'.dmem (pA m0) stateBytes (fun _ ↦ False)) : Payload m0 w point qs m'.dmem := by
   have hw : 760 + 2576 * w.glued.size + 2576 ≤ 13640 := glueSpan hroom
-  refine ⟨hp.state.agree ha, bufEWAt_of_agree (n := 728) ?_ (by decide) hp.point,
-    bufWordsAt_of_agree (n := queryBufBytes) ?_ (by decide) hp.queries⟩
+  refine ⟨hp.state.agree ha, bufEWAt_of_agree (n := 728) ?_ (by native_decide) hp.point,
+    bufWordsAt_of_agree (n := queryBufBytes) ?_ (by native_decide) hp.queries⟩
   · rw [pointA, gA, off_off]
     refine agree_sub ha ?_ (fun _ _ ↦ id)
     change 760 + 2576 * w.glued.size + 32 + 728 ≤ 13640
@@ -115,18 +115,18 @@ theorem payload_keep (h : NextLevelPre a s level w m0) {R : BitVec 64 → Prop}
     (hp : Payload m0 w point qs m.dmem) : Payload m0 w point qs m'.dmem := by
   have ho := (whirOut h).1
   have hn := ho.2.1
-  have hsmall : NoWrap (pA m0) stateBytes := NativeRustcVm.NoWrap.mono hn (by decide)
-  have hap := apart_sub (n := whirBytes) (o := 0) (k := stateBytes) ho.2.2.2.2.1 hn (by decide)
+  have hsmall : NoWrap (pA m0) stateBytes := NativeRustcVm.NoWrap.mono hn (by native_decide)
+  have hap := apart_sub (n := whirBytes) (o := 0) (k := stateBytes) ho.2.2.2.2.1 hn (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hap
-  have hat := apart_sub (n := whirBytes) (o := 0) (k := stateBytes) ho.2.2.1 hn (by decide)
+  have hat := apart_sub (n := whirBytes) (o := 0) (k := stateBytes) ho.2.2.1 hn (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hat
-  refine hp.agree (input h).glued (regionAgree hs (by decide) fun q hq hp' ↦ ?_)
+  refine hp.agree (input h).glued (regionAgree hs (by native_decide) fun q hq hp' ↦ ?_)
   rcases hR q hq with hq | hq | hq
   · exact NativeRustcVm.Apart.not_inRange hap hsmall (base_noWrap (ctx h).hN) hp' hq
   · exact NativeRustcVm.Apart.not_inRange hat hsmall (ctx h).fp.1.2 hp' hq
-  · have hm : NoWrap (merkleA m0) merkleBytes := NativeRustcVm.NoWrap.sub hn (by decide)
+  · have hm : NoWrap (merkleA m0) merkleBytes := NativeRustcVm.NoWrap.sub hn (by native_decide)
     have he : (merkleA m0).toNat = (pA m0).toNat + merkleOff := by
-      have hlt : merkleOff < whirBytes := by decide
+      have hlt : merkleOff < whirBytes := by native_decide
       unfold NoWrap at hn
       exact NativeRustcVm.toNat_add_ofNat (by omega)
     have hsep : Apart (pA m0) stateBytes (merkleA m0) merkleBytes := by
@@ -150,7 +150,7 @@ theorem localEW_keep (h : NextLevelPre a s level w m0) (hf : NFr m0 m)
     rw [loc_toNat hF (by omega), base_toNat hF]
   have hoa : (loc m0 o).toNat = (base m0 272).toNat + o := by
     rw [loc_toNat hF (by omega), base_toNat hF]
-  refine ewAt_of_agree (regionAgree hs (by decide) fun q hq hq' ↦ ?_) le_rfl hx
+  refine ewAt_of_agree (regionAgree hs (by native_decide) fun q hq hq' ↦ ?_) le_rfl hx
   rcases hR q hq with hq | hq | hq
   · have hl := c.localOk hf hN hj
     exact NativeRustcVm.Apart.not_inRange hl.2.2.2.2.1 hjn
@@ -181,7 +181,7 @@ theorem squeeze_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have c := ctx h
   have hm := mF (rs := []) h hf
   refine blk hp h b11_in_code (by simp [b11]) suffix_b11 (wfF h hf) hm
-    (by decide +kernel) rfl (by decide) hf hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hf hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq (wfF h hf) rfl
   have h19 := (Match.reg_eq hm hm1 (r := .X19) (v := .reg .X19) rfl rfl).trans hr.index
   have h20 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm1 (r := .X20) (v := .reg .X20) rfl rfl)).trans hr.work
@@ -192,12 +192,12 @@ theorem squeeze_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hx1 : st1.data.regs.X1.toBitVec = tA m0 :=
     (hm1.regs .X1 (.reg .X22) rfl).trans (congrArg UInt64.toBitVec hr.trans)
   have hts1 : TStateAt st1.data.dmem (tA m0) a s8 := hd ▸ hts
-  have hle : 272 + squeezeStack ≤ nextLevelStack := by decide
+  have hle : 272 + squeezeStack ≤ nextLevelStack := by native_decide
   simp only [PcOk] at hpc1
   rw [Nat.add_assoc, b11_next] at hpc1
   refine tsqueezeWrites c hsqz hf1 hle kept_saved slots_le' hpc1
-    (o := 24) (by decide) (by decide) hx0 hx1 hts1 fun m2 hf2 ht2 hlam hrs hs ↦ ?_
-  have hV2 := localEW_keep h hf1 hle (o := 24) (n := 24) (j := 0) (by decide) (by decide) (by decide) hs
+    (o := 24) (by native_decide) (by native_decide) hx0 hx1 hts1 fun m2 hf2 ht2 hlam hrs hs ↦ ?_
+  have hV2 := localEW_keep h hf1 hle (o := 24) (n := 24) (j := 0) (by native_decide) (by native_decide) (by native_decide) hs
     (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inr (.inl hq)

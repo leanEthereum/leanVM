@@ -66,20 +66,20 @@ theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 0 (σ (.n (val% «verify_tables» "x@1"))) ∧ LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 1 (σ (.n (val% «verify_tables» "x@2"))) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 2 (σ (.n (val% «verify_tables» "x@3"))) ∧ LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 3 (σ (.n (val% «verify_tables» "x@4"))) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 4 (σ (.n (val% «verify_tables» "x@5"))) := by
-  have d1 := h.dispatchAt (pos% «verify_tables» "coord_vals[4]" - 1) (.n (val% «verify_tables» "kb[1]")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@1")] (by decide +kernel)
-  have d2 := h.dispatchAt (pos% «verify_tables» "coord_vals[10]" - 1) (.n (val% «verify_tables» "kappa_g@2")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@2")] (by decide +kernel)
-  have s1 := h.atomAt (pos% «verify_tables» "coord_vals[4]" + 1) (.load (.n (val% «verify_tables» "coord_val@1")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
-  have s2 := h.atomAt (pos% «verify_tables» "coord_vals[10]" + 1) (.load (.n (val% «verify_tables» "coord_val@2")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
-  have r1 := h.atomAt (pos% «verify_tables» "coord_vals[368]") (.load (.n (val% «verify_tables» "coord_vals[368]")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
-  have r2 := h.atomAt (pos% «verify_tables» "coord_vals[374]") (.load (.n (val% «verify_tables» "coord_vals[374]")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
-  have p0 := h.atomAt (pos% «verify_tables» "coord_vals[6]" - 1) (.load (.n (val% «verify_tables» "x@1")) (.n (val% «verify_tables» "claim_pool")) 0) (by decide +kernel)
-  have p1 := h.atomAt (pos% «verify_tables» "coord_vals[7]" - 1) (.load (.n (val% «verify_tables» "x@2")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
-  have p2 := h.atomAt (pos% «verify_tables» "coord_vals[8]" - 1) (.load (.n (val% «verify_tables» "x@3")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)
-  have p3 := h.atomAt (pos% «verify_tables» "x@4" + 10) (.load (.n (val% «verify_tables» "x@4")) (.n (val% «verify_tables» "claim_pool")) 3) (by decide +kernel)
-  have p4 := h.atomAt (pos% «verify_tables» "x@5" + 10) (.load (.n (val% «verify_tables» "x@5")) (.n (val% «verify_tables» "claim_pool")) 4) (by decide +kernel)
-  have q0 := h.atomAt (pos% «verify_tables» "coord_val@3") (.load (.n (val% «verify_tables» "coord_val@3")) (.n (val% «verify_tables» "claim_pool")) 0) (by decide +kernel)
-  have q1 := h.atomAt (pos% «verify_tables» "coord_val@4") (.load (.n (val% «verify_tables» "coord_val@4")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
-  have q2 := h.atomAt (pos% «verify_tables» "coord_val@5") (.load (.n (val% «verify_tables» "coord_val@5")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)
+  have d1 := h.dispatchAt (pos% «verify_tables» "coord_vals[4]" - 1) (.n (val% «verify_tables» "kb[1]")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@1")] (by native_decide)
+  have d2 := h.dispatchAt (pos% «verify_tables» "coord_vals[10]" - 1) (.n (val% «verify_tables» "kappa_g@2")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@2")] (by native_decide)
+  have s1 := h.atomAt (pos% «verify_tables» "coord_vals[4]" + 1) (.load (.n (val% «verify_tables» "coord_val@1")) (.n (val% «verify_tables» "block_index_mle")) 1) (by native_decide)
+  have s2 := h.atomAt (pos% «verify_tables» "coord_vals[10]" + 1) (.load (.n (val% «verify_tables» "coord_val@2")) (.n (val% «verify_tables» "block_index_mle")) 2) (by native_decide)
+  have r1 := h.atomAt (pos% «verify_tables» "coord_vals[368]") (.load (.n (val% «verify_tables» "coord_vals[368]")) (.n (val% «verify_tables» "block_index_mle")) 1) (by native_decide)
+  have r2 := h.atomAt (pos% «verify_tables» "coord_vals[374]") (.load (.n (val% «verify_tables» "coord_vals[374]")) (.n (val% «verify_tables» "block_index_mle")) 2) (by native_decide)
+  have p0 := h.atomAt (pos% «verify_tables» "coord_vals[6]" - 1) (.load (.n (val% «verify_tables» "x@1")) (.n (val% «verify_tables» "claim_pool")) 0) (by native_decide)
+  have p1 := h.atomAt (pos% «verify_tables» "coord_vals[7]" - 1) (.load (.n (val% «verify_tables» "x@2")) (.n (val% «verify_tables» "claim_pool")) 1) (by native_decide)
+  have p2 := h.atomAt (pos% «verify_tables» "coord_vals[8]" - 1) (.load (.n (val% «verify_tables» "x@3")) (.n (val% «verify_tables» "claim_pool")) 2) (by native_decide)
+  have p3 := h.atomAt (pos% «verify_tables» "x@4" + 10) (.load (.n (val% «verify_tables» "x@4")) (.n (val% «verify_tables» "claim_pool")) 3) (by native_decide)
+  have p4 := h.atomAt (pos% «verify_tables» "x@5" + 10) (.load (.n (val% «verify_tables» "x@5")) (.n (val% «verify_tables» "claim_pool")) 4) (by native_decide)
+  have q0 := h.atomAt (pos% «verify_tables» "coord_val@3") (.load (.n (val% «verify_tables» "coord_val@3")) (.n (val% «verify_tables» "claim_pool")) 0) (by native_decide)
+  have q1 := h.atomAt (pos% «verify_tables» "coord_val@4") (.load (.n (val% «verify_tables» "coord_val@4")) (.n (val% «verify_tables» "claim_pool")) 1) (by native_decide)
+  have q2 := h.atomAt (pos% «verify_tables» "coord_val@5") (.load (.n (val% «verify_tables» "coord_val@5")) (.n (val% «verify_tables» "claim_pool")) 2) (by native_decide)
   simp only [Atom.Holds] at s1 s2 r1 r2 p0 p1 p2 p3 p4 q0 q1 q2
   exact ⟨vt_index_arm hz hlm hlm34 hk1 d1, loadHolds_unique r1 s1,
     vt_index_arm hz h19 (by norm_num) hk2 d2, loadHolds_unique r2 s2,
@@ -115,10 +115,10 @@ def vtSizesP (lm : ℕ) (τ : ℕ → ℕ) : List ℕ := [0, lm, 19] ++ vtPushPa
 def vtSizesC (τ : ℕ → ℕ) : List ℕ := vtCountPadData.map fun x ↦ τ x.2.1
 
 theorem vt_srcP : ∀ i < 56, blockKappaSrc.getD (3 + i) 0 = (vtPushPadData.getD i default).2.1 + 2 ∧
-    blockKappaAdj (3 + i) = 0 ∧ (vtPushPadData.getD i default).2.1 < 6 := by decide +kernel
+    blockKappaAdj (3 + i) = 0 ∧ (vtPushPadData.getD i default).2.1 < 6 := by native_decide
 
 theorem vt_srcC : ∀ i < 49, blockKappaSrc.getD (118 + i) 0 = (vtCountPadData.getD i default).2.1 + 2 ∧
-    blockKappaAdj (118 + i) = 0 ∧ (vtCountPadData.getD i default).2.1 < 6 := by decide +kernel
+    blockKappaAdj (118 + i) = 0 ∧ (vtCountPadData.getD i default).2.1 < 6 := by native_decide
 
 theorem vt_tau_getD (lm : ℕ) (τ : ℕ → ℕ) {t : ℕ} (ht : t < 6) :
     ([0, lm] ++ vtTauList τ).getD (t + 2) 0 = τ t := by
@@ -135,7 +135,7 @@ theorem vt_kapP (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 59) :
     vtKap lm τ c = (vtSizesP lm τ).getD c 0 := by
   rcases Nat.lt_or_ge c 3 with h3 | h3
   · have hs : ∀ c < 3, blockKappaSrc.getD c 0 = [0, 1, 0].getD c 0 ∧
-        blockKappaAdj c = [0, 0, 19].getD c 0 := by decide +kernel
+        blockKappaAdj c = [0, 0, 19].getD c 0 := by native_decide
     obtain ⟨a0, b0⟩ := hs 0 (by norm_num)
     obtain ⟨a1, b1⟩ := hs 1 (by norm_num)
     obtain ⟨a2, b2⟩ := hs 2 (by norm_num)

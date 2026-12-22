@@ -50,12 +50,12 @@ theorem tablePhase_spec (hp : Placed code k)
   have edi : reg st1.data .rdi = off (stackBelow m0 176) 80 :=
     (hm.regs _ _ (hregs (.rdi, .ptr 0 80) (by simp))).trans (eval_ptr0 80)
   have esi : reg st1.data .rsi = reg m0 .rdi := hm.regs _ _ (hregs (.rsi, .reg .rdi) (by simp))
-  have hle : 176 + squeezeStack ≤ N := by decide
-  have hat : At m0 176 st1.data := at_call h fr1 (o := 0) (by decide)
-  have ho := local_out h hat hle (o := 80) (n := 24) (by decide) (by decide)
+  have hle : 176 + squeezeStack ≤ N := by native_decide
+  have hat : At m0 176 st1.data := at_call h fr1 (o := 0) (by native_decide)
+  have ho := local_out h hat hle (o := 80) (n := 24) (by native_decide) (by native_decide)
   have hpre : SqueezePre s.sponge st1.data := by
     have ht := c.tstateOk hat hle
-    have hn : spongeBytes ≤ tstateBytes := by decide
+    have hn : spongeBytes ≤ tstateBytes := by native_decide
     unfold SqueezePre
     rw [esi, edi]
     refine ⟨c.stackOk hat hle, c.rcAt hat hle, ⟨fun i hi ↦ hts.footprint.1.1 i (lt_of_lt_of_le hi hn),
@@ -64,21 +64,21 @@ theorem tablePhase_spec (hp : Placed code k)
     · exact Apart.symm' (Apart.sub (Apart.symm' ht.1) (Nat.le_refl _) (by omega))
     · exact Apart.symm' (Apart.sub (Apart.symm' ht.2.2) (Nat.le_refl _) (by omega))
     · exact Apart.sub ho.2.2.1 (Nat.le_refl _) (by omega)
-    · refine got_call h fr1 (o := 0) (by decide) hle (by decide) ?_
+    · refine got_call h fr1 (o := 0) (by native_decide) hle (by native_decide) ?_
       intro l hl b hb
       have hl' : l ∈ (["memcpy", "memset"] : List Label) := List.mem_cons.mpr (Or.inl (List.mem_singleton.mp hl))
       have hg := ((got h).1 l hl').2.2.2
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl
       · exact Apart.sub (hg (reg m0 .rdi, tstateBytes) (by simp)) (Nat.le_refl _) (by simpa using hn)
-      · exact got_apart_frame (got h) hS hl' (ob := 80) (len := 24) N_ge (by decide)
+      · exact got_apart_frame (got h) hS hl' (ob := 80) (len := 24) N_ge (by native_decide)
       · exact hg _ (by simp)
   let X := fun q ↦ NativeRustcVm.InRange (off (stackBelow m0 176) 80) 24 q ∨
     NativeRustcVm.InRange (reg m0 .rdi) spongeBytes q
-  refine Fr.call hS N_ge (c := 0) (lo := 80) (len := 24) (by decide) hle
-    (fun p hp ↦ let hs := call_slots p hp; ⟨hs.1, by omega, hs.2.2⟩) (by decide)
+  refine Fr.call hS N_ge (c := 0) (lo := 80) (len := 24) (by native_decide) hle
+    (fun p hp ↦ let hs := call_slots p hp; ⟨hs.1, by omega, hs.2.2⟩) (by native_decide)
     (fun _ ↦ outs_not_frame h) (X := X) (fun _ hq ↦ hq.elim .inr
-      (fun hq ↦ .inl (.inl (inRange_mono hq (by decide))))) (hsq s.sponge) fr1 hpc1 hpre
+      (fun hq ↦ .inl (.inl (inRange_mono hq (by native_decide))))) (hsq s.sponge) fr1 hpc1 hpre
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hq' ↦ by
       rw [edi, esi] at hq'; exact hq'.elim (fun hq ↦ .inr (.inl hq))
         fun hq ↦ hq.elim (fun hq ↦ .inr (.inr hq)) .inl, hq.2.2.2⟩)
@@ -92,14 +92,14 @@ theorem tablePhase_spec (hp : Placed code k)
       ¬NativeRustcVm.InRange a.addr a.size q := fun _ hq ↦ c.stack_not_t (hq.elim
         (fun hq ↦ (c.inRange_callee hat hle hq).1)
         (fun hq ↦ frame_in h (inRange_of_off (c.noWrap_frame.mono (by decide : 176 ≤ 184))
-          (o := 80) (l := 24) (by decide) hq)))
+          (o := 80) (l := 24) (by native_decide) hq)))
   have hts2 : TStateAt m2.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 } := by
     refine hts.with_sponge hsv.2 hcal (fun q hq ↦ hs2 q fun hq' ↦ ?_) hsp
     rcases hq' with hs | hx | ht
     · exact hq (.inr (.inl hs))
     · exact hq (.inr (.inr hx))
     · obtain ⟨j, hj, hw, he⟩ := touch_of_inRange (o := 0) (n := spongeBytes) hts.footprint.1.2
-        (show 0 + spongeBytes ≤ tstateBytes by decide) (by rwa [off_zero])
+        (show 0 + spongeBytes ≤ tstateBytes by native_decide) (by rwa [off_zero])
       exact hq (.inl ⟨j, hj, hw.2, he⟩)
   refine mid1 hp hpow hdot hsum h (st := ⟨m2, _⟩) rfl fr2 ?_ ?_ ?_ ?_ ?_ hxi hts2
   · exact (hcs2 .r12 rfl).trans (hm.regs _ _ (hregs (.r12, .reg .rdi) (by simp)))

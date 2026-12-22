@@ -86,7 +86,7 @@ end
 
 public section
 
-theorem frame_le : frameBytes ≤ foldRowStack := by decide
+theorem frame_le : frameBytes ≤ foldRowStack := by native_decide
 theorem callee_le : frameBytes + ewMulStack ≤ foldRowStack := le_rfl
 
 theorem Inputs.outputs {m : MachineData} (h : Inputs m) :

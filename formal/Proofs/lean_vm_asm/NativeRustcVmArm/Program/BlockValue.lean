@@ -38,7 +38,7 @@ theorem fr_pro [Labels] (h : ProgramBlockValuePre m0) {rs : List (BitVec 64 × N
     (hmem : ∀ w ∈ S'.mem, (w.r = 0 ∧ 48 ≤ w.off ∧ w.off + w.n ≤ 144) ∨
       (w.r = 1 ∧ w.off + w.n ≤ 8)) : Fr m0 st := by
   obtain ⟨hS, -⟩ := pre_parts h
-  have hF : 144 ≤ NB := by decide
+  have hF : 144 ≤ NB := by native_decide
   obtain ⟨-, -, he⟩ := frame_ok hS hF
   have hSle : NB ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
   refine ⟨?_, ?_, fun r hr hn ↦ ?_, fun p hp ↦ ?_, hd ▸ hm.kept hwf⟩
@@ -86,8 +86,8 @@ private theorem fail19 (hp : Placed code k) {s : MachineData} (h : ProgramBlockV
     match_one (by show s.regs.X0.toBitVec = _; rw [h0]; simp)
   refine exec_then (inf hp b19_in_code (by simp [b19])) run_b19 hwf hm fun s' hm' hpc ↦ .done _ ?_
   rw [← after_eq run_b19] at hm'
-  have hs := same_region_le hm' hwf (r := 0) rfl (show 8 ≤ 32 by decide) (by decide)
-  have hw := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by decide) (v := .lit 0) (by decide)
+  have hs := same_region_le hm' hwf (r := 0) rfl (show 8 ≤ 32 by native_decide) (by native_decide)
+  have hw := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by native_decide) (v := .lit 0) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hw
   simp only [PcOk] at hpc
   have hx30 : s'.data.regs.X30 = s.regs.X30 := Match.reg_eq hm hm' (r := .X30) rfl rfl
@@ -102,7 +102,7 @@ private theorem fail19 (hp : Placed code k) {s : MachineData} (h : ProgramBlockV
   refine ⟨hret, ho', hc', ?_, ?_⟩
   · rw [← hd]
     exact NativeRustcVm.SameOutside.mono hs fun p hp' ↦
-      .inl (show InRange (oA m0) 32 p from Nat.lt_trans hp' (by decide))
+      .inl (show InRange (oA m0) 32 p from Nat.lt_trans hp' (by native_decide))
   · refine ⟨fun r hrc ↦ ?_, ?_, fun p hp' ↦ hm'.kept hwf p ?_⟩
     · have hnot : r ≠ .X0 := by rintro rfl; simp [calleeSaved] at hrc
       exact (Match.reg_eq hm hm' (r := r) (v := .reg r)
@@ -121,7 +121,7 @@ theorem programBlockValue_spec (hp : Placed code k)
   rw [show Labels.label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label NativeRustcVmArm.Vm.ProgramBlockValue.entry_at]
   obtain ⟨hS, hw, -, hc, ho, -, hcw, -⟩ := pre_parts h
-  have hF : 144 ≤ NB := by decide
+  have hF : 144 ≤ NB := by native_decide
   obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS hF
   have hwN : wN m0 < 2 ^ 64 := m0.regs.X2.toNat_lt
   have hw61 : 8 * wN m0 ≤ 2 ^ 64 := by have := hw.1.2; unfold NoWrap at this; omega
@@ -170,12 +170,12 @@ theorem programBlockValue_spec (hp : Placed code k)
     have hr : res m0 = none := by
       rw [hres, getW]
       simp only [show ¬w0.toNat < wN m0 by omega, ↓reduceIte, Option.bind_none]
-    exact goto hpc1 (fail19 hp h hd1 (e1 .X0 (by decide)) (e1 .X30 (by decide))
+    exact goto hpc1 (fail19 hp h hd1 (e1 .X0 (by native_decide)) (e1 .X30 (by native_decide))
       (fun r hc' ↦ e1 r (by rintro rfl; simp [calleeSaved] at hc')) (Match.sp_eq hm0 hm1 rfl) hr)
   simp only [hend, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   have haw : w0.toNat < wN m0 := by omega
   -- `b1`: the prologue, the count of values, the cursor past it
-  obtain ⟨hwr, hwt⟩ := window hw.1 (o := 8 * w0.toNat) (l := 8) (by omega) (by decide)
+  obtain ⟨hwr, hwt⟩ := window hw.1 (o := 8 * w0.toNat) (l := 8) (by omega) (by native_decide)
   have hwf1 : (Env.ofMachine s1.data [(fbOf m0, 144), (cA m0, 8),
       (wA m0 + BitVec.ofNat 64 (8 * w0.toNat), 8)]).WF := by
     have hapc : Apart (fbOf m0) 144 (cA m0) 8 :=
@@ -197,22 +197,22 @@ theorem programBlockValue_spec (hp : Placed code k)
     · exact NativeRustcVm.Apart.mono_right hapw hin hend'
   have hm1' : Match (Env.ofMachine s1.data [(fbOf m0, 144), (cA m0, 8),
       (wA m0 + BitVec.ofNat 64 (8 * w0.toNat), 8)]) proS s1.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl, fun h ↦ absurd h (by decide), rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl, fun h ↦ absurd h (by native_decide), rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by
         show s1.data.regs.SP.toBitVec = fbOf m0 + BitVec.ofInt 64 144
         rw [show s1.data.regs.SP.toBitVec = m0.regs.SP.toBitVec from by rw [hm1.sp, hm0.sp]; rfl]
         simp [fbOf])
       ⟨by
         show (s1.data.regs.getXReg .X3).toBitVec = cA m0 + BitVec.ofInt 64 0
-        rw [e1 .X3 (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+        rw [e1 .X3 (by native_decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
         rfl, trivial⟩ trivial trivial
       ⟨by
         show (wIdx .X8).eval _ = wA m0 + BitVec.ofNat 64 (8 * w0.toNat) + BitVec.ofInt 64 0
         rw [wIdx_eval (m0 := m0) (j := w0.toNat) (by omega)
           (by
             show (s1.data.regs.getXReg .X1).toBitVec = wA m0
-            rw [e1 .X1 (by decide)]
+            rw [e1 .X1 (by native_decide)]
             rfl)]
         · simp
         · show (s1.data.regs.getXReg .X8).toBitVec = _
@@ -236,7 +236,7 @@ theorem programBlockValue_spec (hp : Placed code k)
     intro r hr'
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr'
     rcases hr' with rfl | rfl | rfl | rfl | rfl <;>
-    exact (Match.reg_eq hm1' hm2 rfl rfl).trans (e1 _ (by decide))
+    exact (Match.reg_eq hm1' hm2 rfl rfl).trans (e1 _ (by native_decide))
   have hb2 : Base m0 s2.data := ⟨hfr2, k2 .X0 (by simp), k2 .X1 (by simp), k2 .X2 (by simp),
     UInt64.toBitVec_inj.mp ((hm2.regs .X3 _ rfl).trans (by simp [Sym.eval])), k2 .X4 (by simp),
     k2 .X5 (by simp)⟩
@@ -253,8 +253,8 @@ theorem programBlockValue_spec (hp : Placed code k)
     rw [Env.ofMachine_regs]
     exact add1_toNat (x := s1.data.regs.X8.toBitVec) (congrArg UInt64.toNat h8) (by omega)
   have hcur : WordAt s2.data.dmem (cA m0) (w0.toNat + 1).toUInt64 := by
-    have := Match.wordAt_write hm2 (r := 1) (o := 0) rfl (by decide)
-      (v := .bin .add .W64 (.reg .X8) (.lit 1)) (by decide)
+    have := Match.wordAt_write hm2 (r := 1) (o := 0) rfl (by native_decide)
+      (v := .bin .add .W64 (.reg .X8) (.lit 1)) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     rw [← hm2.regs .X27 _ rfl, UInt64.ofBitVec_toBitVec]
@@ -309,7 +309,7 @@ theorem programBlockValue_spec (hp : Placed code k)
     simp only [PcOk] at hpc3
     have hb3 : Base m0 s3.data := hb2.of_keep hfr3 fun r hr' ↦ e3 r (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr' ⊢
-      rcases hr' with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rcases hr' with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
     have hx21 : s3.data.regs.X6.toNat = (wd m0 w0.toNat).toNat :=
       congrArg UInt64.toNat ((e3 .X6 (by simp)).trans h21)
     have hx22 : s3.data.regs.X23.toNat = 0 := by

@@ -399,7 +399,7 @@ theorem expTop_completeAtB (hrf : Lift.RunsFit fs cert) {Lin : Layout} {root : E
     CompleteAtDTB fs cert 16 fn_idx% «da_expand__L13_L7» Lin [root, gen ^ cf, gen ^ cz, gen ^ cs]
       (expOut root F Z S 13 7) (fun _ => True) (fs fn_idx% «da_expand__L13_L7») :=
   exp_completeAtB fs cert find_da_expand_L13_L7
-    (by rw [Program.loop_of_find? find_da_expand_L13_L7]; decide +kernel) expTop_ok expTop_cok
+    (by rw [Program.loop_of_find? find_da_expand_L13_L7]; native_decide) expTop_ok expTop_cok
     (by norm_num) (by norm_num) (exp_fit hrf find_da_expand_L13_L7 expTop_ok (by norm_num))
     hF hZ hS hFr hZr hSr
 
@@ -415,7 +415,7 @@ theorem expCell_completeAtFB (hrf : Lift.RunsFit fs cert) {Lin : Layout} {root :
       (fun fp => expOutAt root F Z S 6 7 (fp + cert fn_idx% «da_expand__L6_L7» (.n (expB 7 + 1))))
       (fs fn_idx% «da_expand__L6_L7») :=
   exp_completeAtFB fs cert find_da_expand_L6_L7
-    (by rw [Program.loop_of_find? find_da_expand_L6_L7]; decide +kernel) expCell_ok expCell_cok
+    (by rw [Program.loop_of_find? find_da_expand_L6_L7]; native_decide) expCell_ok expCell_cok
     (by norm_num) (by norm_num) (exp_fit hrf find_da_expand_L6_L7 expCell_ok (by norm_num))
     hF hZ hS hFr hZr hSr
 

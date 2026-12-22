@@ -41,10 +41,10 @@ def bitAt (c : ℕ) : K →+ ZMod 2 where
   map_zero' := by simp
   map_add' x y := by
     simp only [K.add_def, K.toBitVec_ofBitVec, BitVec.getLsbD_xor]
-    cases x.toBitVec.getLsbD c <;> cases y.toBitVec.getLsbD c <;> decide
+    cases x.toBitVec.getLsbD c <;> cases y.toBitVec.getLsbD c <;> native_decide
 
 theorem zmod_two_cases (g : ZMod 2) : g = 0 ∨ g = 1 := by
-  revert g; decide
+  revert g; native_decide
 
 theorem smul_eq_ite (g : ZMod 2) (x : K) : g • x = if g = 1 then x else 0 := by
   rcases zmod_two_cases g with rfl | rfl

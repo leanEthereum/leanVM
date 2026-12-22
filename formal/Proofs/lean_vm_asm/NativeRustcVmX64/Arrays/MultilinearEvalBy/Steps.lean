@@ -31,7 +31,7 @@ theorem copy_value [Labels] {env : Env} {S : SState} {s : MachineData} (hm : Mat
     (hr' : env.regions[r']? = some (a, 24)) (h₀ : stored S r 0 (.load r' 0 8))
     (h₁ : stored S r 8 (.load r' 8 8)) (h₂ : stored S r 16 (.load r' 16 8)) :
     EWAt s.dmem b (ewOf env.mem0 a) := by
-  have hv := triple hm hr (by decide) h₀ h₁ h₂
+  have hv := triple hm hr (by native_decide) h₀ h₁ h₂
   have he := ewOf_loads env r' 0
   rw [Env.base_eq hr', add_ofNat_zero] at he
   rw [he]
@@ -82,7 +82,7 @@ theorem ptr0 [Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
 variable [Host] {p : Nat}
 
 theorem place {ds : List Directive} {o : Nat} (hp : Placed code p)
-    (h : ds.IsInfixAt code o) (hne : ds ≠ [] := by decide) :
+    (h : ds.IsInfixAt code o) (hne : ds ≠ [] := by native_decide) :
     ds.IsInfixAt Host.prog (p + o) := h.trans hp.1 hne
 
 /-- The flag test is read-only and selects the push or pairing continuation. -/
@@ -96,14 +96,14 @@ theorem flag_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : Machin
     Eventually (step1 Host.exe) Q s := by
   let env := Env.ofMachine s.data [(flag m k, 1)]
   have hk : k < 64 := Nat.lt_trans hI.hk hI.lt
-  have hwf : env.WF := wf1 (by exact frame_piece hS hI.fr.body.kept (by omega) (by decide))
+  have hwf : env.WF := wf1 (by exact frame_piece hS hI.fr.body.kept (by omega) (by native_decide))
   have hm : Match env flagS s.data := match_ofMachine ⟨rfl, trivial⟩
     ⟨hI.r14.trans (ptr0 (env := env) (r := 0) rfl).symm, trivial⟩
     trivial trivial trivial
   refine exec_at (place hp b8_in_code) run_flag hwf (by intro l h; cases h) hpc hm fun t ht hpt ↦ ?_
   have hd : t.data.dmem = s.data.dmem := ht.dmem_eq hwf rfl
   have hb := body_nowrite hS ho hI.fr.body ht hwf rfl (Match.reg_eq hm ht (r := .rsp) rfl rfl) rfl
-  have he := regs_eq_of hm ht (rs := [.rbx, .r12, .r14, .r15, .rbp, .r13]) (by decide)
+  have he := regs_eq_of hm ht (rs := [.rbx, .r12, .r14, .r15, .rbp, .r13]) (by native_decide)
   have hI' : Inner m i k t.data := ⟨⟨hb, hd ▸ hI.fr.args,
       (he .rbx (by simp)).trans hI.fr.rbx, (he .r12 (by simp)).trans hI.fr.r12, hd ▸ hI.fr.flags⟩,
     hI.hi, hI.hk, hI.lt, hd ▸ hI.wi, (he .r14 (by simp)).trans hI.r14,
@@ -113,10 +113,10 @@ theorem flag_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : Machin
   rcases flag_cases hk hI.fr.flags with ⟨hz, hn⟩ | ⟨hz, hs⟩
   · refine push t ((hyes ?_).trans (hp.label label_8_at)) hI' (by rwa [hd])
     show CmpOp.apply .eq .W8 (env.load 0 0 1) 0#64 = true
-    rw [load_byte (env := env) (r := 0) hz]; decide
+    rw [load_byte (env := env) (r := 0) hz]; native_decide
   · refine pair t ((hno ?_).trans (by rw [Nat.add_assoc, b8_next])) hI' (by rwa [hd])
     show ¬CmpOp.apply .eq .W8 (env.load 0 0 1) 0#64 = true
-    rw [load_byte (env := env) (r := 0) hz]; decide
+    rw [load_byte (env := env) (r := 0) hz]; native_decide
 
 /-- A waiting entry is written to the pending stack; the loop advances or returns zero. -/
 theorem push_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : MachineState}
@@ -129,18 +129,18 @@ theorem push_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : Machin
         stream (pts m) (ents m) (fun _ ↦ none) = 0)) s := by
   let env := pushEnv m s.data k
   have hk : k < 64 := Nat.lt_trans hI.hk hI.lt
-  have h0 := frame_piece hS hI.fr.body.kept (o := 0) (n := 112) (by decide) (by decide)
-  have h1 := frame_piece hS hI.fr.body.kept (o := 112 + k) (n := 1) (by omega) (by decide)
-  have h2 := frame_piece hS hI.fr.body.kept (o := 176 + 24 * k) (n := 24) (by omega) (by decide)
+  have h0 := frame_piece hS hI.fr.body.kept (o := 0) (n := 112) (by native_decide) (by native_decide)
+  have h1 := frame_piece hS hI.fr.body.kept (o := 112 + k) (n := 1) (by omega) (by native_decide)
+  have h2 := frame_piece hS hI.fr.body.kept (o := 176 + 24 * k) (n := 24) (by omega) (by native_decide)
   have a01 := frame_apart hS (o := 0) (n := 112) (o' := 112 + k) (n' := 1)
-    (by omega) (by omega) (by decide) (by decide)
+    (by omega) (by omega) (by native_decide) (by native_decide)
   have a02 := frame_apart hS (o := 0) (n := 112) (o' := 176 + 24 * k) (n' := 24)
-    (by omega) (by omega) (by decide) (by decide)
-  have a03 := frame_off hS (o := 0) (n := 112) (by decide) (by decide) ho.2
+    (by omega) (by omega) (by native_decide) (by native_decide)
+  have a03 := frame_off hS (o := 0) (n := 112) (by native_decide) (by native_decide) ho.2
   simp only [atOff, add_ofNat_zero] at h0 a01 a02 a03
   have hwf : env.WF := wf4 h0 h1 h2 (out_read ho hI.fr.body.kept) a01 a02 a03
-    (frame_apart hS (by omega) (by omega) (by decide) (by decide))
-    (frame_off hS (by omega) (by decide) ho.2) (frame_off hS (by omega) (by decide) ho.2)
+    (frame_apart hS (by omega) (by omega) (by native_decide) (by native_decide))
+    (frame_off hS (by omega) (by native_decide) ho.2) (frame_off hS (by omega) (by native_decide) ho.2)
   have hm : Match env pushS s.data := match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
     ⟨hI.fr.body.rsp, hI.r14.trans (ptr0 (env := env) (r := 1) rfl).symm,
       hI.r15.trans (ptr0 (env := env) (r := 2) rfl).symm,
@@ -182,13 +182,13 @@ theorem push_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : Machin
     rw [frame_add_nat hS hj] at hl hh
     rcases hx with rfl | rfl <;> dsimp only at hl hh <;> omega
   have hf : t.data.dmem.get? (flag m k) = some 1 := by
-    have h := byte_of_write ht (r := 1) (o := 0) (v := 1) rfl (by decide) (by decide)
+    have h := byte_of_write ht (r := 1) (o := 0) (v := 1) rfl (by native_decide) (by native_decide)
     rw [show byteOf 1#64 0 = 1 from rfl] at h
     simpa only [atOff, add_ofNat_zero] using h
   have hrbx : reg t.data .rbx = out m :=
     (ht.regs .rbx _ rfl).trans (ptr0 (env := env) (r := 3) rfl)
   have hv := NativeRustcVm.ewOf_of_ewAt (copy_value ht (r := 2) (r' := 3) rfl rfl
-    (by decide) (by decide) (by decide))
+    (by native_decide) (by native_decide) (by native_decide))
   have hflag : ∀ j < 64, j ≠ k → t.data.dmem.get? (flag m j) = s.data.dmem.get? (flag m j) :=
     fun j hj hne ↦ hkeep _ (by omega) (by omega) (.inl (by omega))
   have hpending : pendOf t.data.dmem m = NativeRustcVm.Mle.setP (pendOf s.data.dmem m) k
@@ -241,9 +241,9 @@ theorem zero_step (hp : Placed code p) {m : MachineData} {s : MachineState}
     ⟨hrbx.trans (ptr0 (env := env) (r := 0) rfl).symm, trivial⟩ trivial trivial trivial
   refine exec_at (place hp b18_in_code) run_zero hwf (by intro l h; cases h) hpc hm fun t ht hpt ↦ ?_
   refine .done _ ⟨hpt.trans (by rw [Nat.add_assoc, b18_next]),
-    body_out (r := 0) hS ho hb ht hwf rfl (Match.reg_eq hm ht (r := .rsp) rfl rfl) rfl (by decide), ?_⟩
+    body_out (r := 0) hS ho hb ht hwf rfl (Match.reg_eq hm ht (r := .rsp) rfl rfl) rfl (by native_decide), ?_⟩
   rw [hz]
-  have hv := triple ht (r := 0) (o := 0) rfl (by decide)
+  have hv := triple ht (r := 0) (o := 0) rfl (by native_decide)
     (by decide : stored _ _ _ (.lit 0)) (by decide : stored _ _ _ (.lit 0)) (by decide : stored _ _ _ (.lit 0))
   change EWAt t.data.dmem (out m + BitVec.ofNat 64 0) 0 at hv
   simpa only [add_ofNat_zero] using hv
@@ -261,7 +261,7 @@ theorem finish (hp : Placed code p) {m : MachineData} {s : MachineState}
   have hret (j : Nat) (hj : j < 8) : ¬InRange (out m) 24 (rspOf m + BitVec.ofNat 64 j) := by
     rw [← frame_add 1760 j]
     exact offStack_frame hS frame_le ho.1.2 ho.2 _ (by omega)
-  obtain ⟨hpt', hsp, hd, hs⟩ := h.body.done hS frame_le ht hpt (by decide) rfl hret
+  obtain ⟨hpt', hsp, hd, hs⟩ := h.body.done hS frame_le ht hpt (by native_decide) rfl hret
   exact ⟨hpt', hsp, hd ▸ h.val, fun q hq ↦ by rw [hd]; exact h.body.same q hq, hs⟩
 
 end

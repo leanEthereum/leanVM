@@ -37,27 +37,27 @@ public theorem b0_entry : (∀ p ∈ slots, p.1 + 8 ≤ 112 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 112) ∧
-    (after b0 entryS).reg .rsp = some (.ptr 0 8) := by decide +kernel
+    (after b0 entryS).reg .rsp = some (.ptr 0 8) := by native_decide
 
 public theorem b1_entry : (∀ p ∈ slots, p.1 + 8 ≤ 112 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b1 (after b0 entryS)).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after b1 (after b0 entryS)).reg r = some (.reg r)) ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 112) ∧
-    (after b1 (after b0 entryS)).reg .rsp = some (.ptr 0 8) := by decide +kernel
+    (after b1 (after b0 entryS)).reg .rsp = some (.ptr 0 8) := by native_decide
 
 public theorem store_keeps : keepsRegs cellS (after storePower cellS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after storePower cellS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
+    (∀ w ∈ (after storePower cellS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by native_decide
 
 public theorem call_facts : keepsRegs (midS 112) (after callMul (midS 112)) (freeRegs slots) = true ∧
     (after callMul (midS 112)).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after callMul (midS 112)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by decide +kernel
+    (∀ w ∈ (after callMul (midS 112)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by native_decide
 
 public theorem b3_keeps : keepsRegs (midS 112) (after b3 (midS 112)) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b3 (midS 112)).mem, w.r = 0 ∧ w.off + w.n ≤ 40) := by decide +kernel
+    (∀ w ∈ (after b3 (midS 112)).mem, w.r = 0 ∧ w.off + w.n ≤ 40) := by native_decide
 
 public theorem b4_restores : restores slots 112 (after b4 (midS 112)) = true ∧
-    (after b4 (midS 112)).mem = [] := by decide +kernel
+    (after b4 (midS 112)).mem = [] := by native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by native_decide
 
 end NativeRustcVmX64.Arrays.Powers

@@ -83,7 +83,7 @@ theorem LayerRegs.mono (h : LayerRegs m0 m)
     (hk .X25 (by simp [layerRegs])).trans h.x25⟩
 
 omit [Labels] in
-theorem layer_callee : ∀ r ∈ layerRegs, calleeSaved r = true := by decide
+theorem layer_callee : ∀ r ∈ layerRegs, calleeSaved r = true := by native_decide
 
 theorem regs_kept {env : Env} {S S' : SState} (hm : Match env S m) (hm' : Match env S' m')
     (h : Keeps S S' = true) : ∀ r ∈ layerRegs, m'.regs.getXReg r = m.regs.getXReg r := by

@@ -113,7 +113,7 @@ sym_block run_b17z := exec b17 (after b16 (after b15 frS))
 
 public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 208) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : ProOk slots (after b1 (after b0 entryS)) = true ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 208) ∧
     (after b1 (after b0 entryS)).reg .X21 = some (.reg .X2) ∧
@@ -124,17 +124,17 @@ public theorem ok_b1 : ProOk slots (after b1 (after b0 entryS)) = true ∧
     (after b1 (after b0 entryS)).reg .X24 = some (.ptr 0 40) ∧
     (after b1 (after b0 entryS)).reg .X25 = some (.bin .add .W64 (.reg .X3) (.lit 8)) ∧
     (after b1 (after b0 entryS)).reg .X26 = some (.lit 40) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b5 : MidOk slots (after b5 frS) = true ∧ (after b5 frS).mem = [] ∧
     (after b5 frS).reg .X28 = some nodeAddr ∧
     (after b5 frS).reg .X27 = some (.bin .add .W64 (.reg .X20) (.lit 1)) ∧
     Keeps (after b5 frS) (.X19 :: .X20 :: .X25 :: inv) := by
-  decide +kernel
+  native_decide
 public theorem ok_b6 : MidOk slots (after b6 cmpS) = true ∧ (after b6 cmpS).mem = [] ∧
     (after b6 cmpS).reg .X29 = some (.load 1 0 8) ∧ (after b6 cmpS).reg .X28 = some (.ptr 1 0) ∧
     Keeps (after b6 cmpS) (.X19 :: .X20 :: .X25 :: .X27 :: inv) := by
-  decide +kernel
+  native_decide
 public theorem ok_b7 : MidOk slots (after b7 (after b6 cmpS)) = true ∧
     WordsW 0 8 (fun i ↦ .load 2 (8 + 8 * i) 8) (after b7 (after b6 cmpS)) ∧
     (∀ w ∈ (after b7 (after b6 cmpS)).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 40) ∧
@@ -143,17 +143,17 @@ public theorem ok_b7 : MidOk slots (after b7 (after b6 cmpS)) = true ∧
     (after b7 (after b6 cmpS)).reg .X29 = some (.load 1 0 8) ∧
     (after b7 (after b6 cmpS)).reg .X28 = some (.ptr 1 0) ∧
     Keeps (after b7 (after b6 cmpS)) (.X19 :: .X25 :: inv) := by
-  decide +kernel
+  native_decide
 public theorem ok_b8 : MidOk slots (after b8 frS) = true ∧ (after b8 frS).mem = [] ∧
     Keeps (after b8 frS) [.X0, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X28, .X29] := by
-  decide +kernel
+  native_decide
 public theorem ok_b9 : MidOk slots (after b9 frS) = true ∧ (after b9 frS).mem = [] ∧
     (after b9 frS).reg .X0 = some (.ptr 0 40) ∧ (after b9 frS).reg .X1 = some (.reg .X23) ∧
     Keeps (after b9 frS) cs := by
-  decide +kernel
+  native_decide
 public theorem ok_b10 : MidOk slots (after b10 frS) = true ∧ (after b10 frS).mem = [] ∧
     Keeps (after b10 frS) cs := by
-  decide +kernel
+  native_decide
 public theorem ok_b11 : MidOk slots (after b11 sibS) = true ∧
     WordsW 0 8 (fun i ↦ .load 0 (48 + 8 * i) 8) (after b11 sibS) ∧
     (∀ w ∈ (after b11 sibS).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 40) ∧
@@ -161,21 +161,21 @@ public theorem ok_b11 : MidOk slots (after b11 sibS) = true ∧
     (after b11 sibS).reg .X29 = some (.load 1 0 8) ∧ (after b11 sibS).reg .X28 = some (.ptr 1 0) ∧
     (after b11 sibS).reg .X24 = some (.ptr 0 40) ∧
     Keeps (after b11 sibS) [.X19, .X25, .X21, .X22, .X23, .X26] := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : MidOk slots (after b2 nodeS) = true ∧ (after b2 nodeS).mem = [] ∧
     (after b2 nodeS).reg .X1 = some (.ptr 1 8) ∧ (after b2 nodeS).reg .X2 = some (.ptr 0 8) ∧
     Keeps (after b2 nodeS) [.X0, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X29] := by
-  decide +kernel
+  native_decide
 public theorem ok_b12 : MidOk slots (after b12 nodeS) = true ∧ (after b12 nodeS).mem = [] ∧
     (after b12 nodeS).reg .X1 = some (.ptr 0 8) ∧ (after b12 nodeS).reg .X2 = some (.ptr 1 8) ∧
     Keeps (after b12 nodeS) [.X0, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X29] := by
-  decide +kernel
+  native_decide
 public theorem ok_b3 : MidOk slots (after b3 frS) = true ∧ (after b3 frS).mem = [] ∧
     Keeps (after b3 frS) cs := by
-  decide +kernel
+  native_decide
 public theorem ok_b13 : MidOk slots (after b13 frS) = true ∧ (after b13 frS).mem = [] ∧
     Keeps (after b13 frS) cs := by
-  decide +kernel
+  native_decide
 public theorem ok_b4 : MidOk slots (after b4 writeS) = true ∧
     WordW 1 0 (.un (.ubfm 1 63) .W64 (.reg .X29)) (after b4 writeS) ∧
     WordsW 1 8 (fun i ↦ .load 0 (80 + 8 * i) 8) (after b4 writeS) ∧
@@ -183,10 +183,10 @@ public theorem ok_b4 : MidOk slots (after b4 writeS) = true ∧
     (after b4 writeS).reg .X19 = some (.bin .add .W64 (.reg .X19) (.lit 1)) ∧
     (after b4 writeS).reg .X25 = some (.ptr 1 48) ∧
     Keeps (after b4 writeS) (.X20 :: inv) := by
-  decide +kernel
-public theorem end_f : EndOk (after b17 (after b14 frS)) (.lit 0) (.reg .X19) := by decide +kernel
-public theorem end_s : EndOk (after b17 (after b16 frS)) (.lit 1) (.reg .X19) := by decide +kernel
+  native_decide
+public theorem end_f : EndOk (after b17 (after b14 frS)) (.lit 0) (.reg .X19) := by native_decide
+public theorem end_s : EndOk (after b17 (after b16 frS)) (.lit 1) (.reg .X19) := by native_decide
 public theorem end_z : EndOk (after b17 (after b16 (after b15 frS))) (.lit 1) (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Sumcheck.ClimbLevel

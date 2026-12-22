@@ -53,12 +53,12 @@ theorem wfB (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.
   have hb := base_toNat (m0 := m0) (F := F) (F_le h)
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsp := sp_toNat m0
-  have hFN : F ≤ N := by decide
+  have hFN : F ≤ N := by native_decide
   refine Env.wf_of ⟨?_, allOf_of fun e he ↦
     ⟨fun i hi ↦ hk _ ((hrs e he).2.1.1 i hi), (hrs e he).2.1.2⟩⟩
     (List.Pairwise.cons (fun e he ↦ ?_) hd)
   · rcases hA with rfl | rfl
-    · have := Bus.frame_mapped h.stack (show F ≤ N by decide)
+    · have := Bus.frame_mapped h.stack (show F ≤ N by native_decide)
       exact ⟨fun i hi ↦ hk _ (this.1 i hi), this.2⟩
     · exact mappedA h hk
   · obtain ⟨hpos, -, hoff, hsa⟩ := hrs e he
@@ -68,7 +68,7 @@ theorem wfB (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.
     rw [hb]
     rcases hA with rfl | rfl
     · omega
-    · have hsa' := hsa (by decide)
+    · have hsa' := hsa (by native_decide)
       unfold Apart at hsa'
       rw [← hsp] at hsa'
       omega
@@ -85,7 +85,7 @@ theorem forms_block (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) : FormsAt st.dmem m0.regs.X1.toBitVec G := by
   have hN := N_le h
   have hFl := F_le h
-  have hFN : F ≤ N := by decide
+  have hFN : F ≤ N := by native_decide
   have hb := base_toNat (m0 := m0) (F := F) hFl
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsp := sp_toNat m0
@@ -118,7 +118,7 @@ theorem forms_wrOk (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
   forms_block h hA hm hwf (fun w hw' ↦ by
     have := List.all_eq_true.mp hw w hw'
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-    exact ⟨this.1, this.2.trans ((show 272 ≤ F by decide).trans (Nat.le_add_right F A))⟩) hG
+    exact ⟨this.1, this.2.trans ((show 272 ≤ F by native_decide).trans (Nat.le_add_right F A))⟩) hG
 
 /-- **The forms through a call** writing its `N'` bytes of stack below the frame. -/
 theorem forms_call (h : Pre L rows bl Fm SL m0) {st m2 : MachineData}

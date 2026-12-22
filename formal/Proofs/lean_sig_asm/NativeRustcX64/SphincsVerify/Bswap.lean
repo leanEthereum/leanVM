@@ -108,26 +108,26 @@ theorem bytes_word (x : BitVec 64) :
 theorem bytes_bswap32 (x : BitVec 64) :
     (List.range 4).map (byteOf (UnOp.apply .bswap .W32 x)) = be32 (UInt32.ofNat x.toNat) := by
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-    List.cons_append, byteOf_bswap32 x (show 0 < 4 by decide),
-    byteOf_bswap32 x (show 1 < 4 by decide), byteOf_bswap32 x (show 2 < 4 by decide),
-    byteOf_bswap32 x (show 3 < 4 by decide), byteOf_eq_toUInt32 x (show 3 < 4 by decide),
-    byteOf_eq_toUInt32 x (show 2 < 4 by decide), byteOf_eq_toUInt32 x (show 1 < 4 by decide),
-    byteOf_eq_toUInt32 x (show 0 < 4 by decide), be32]
+    List.cons_append, byteOf_bswap32 x (show 0 < 4 by native_decide),
+    byteOf_bswap32 x (show 1 < 4 by native_decide), byteOf_bswap32 x (show 2 < 4 by native_decide),
+    byteOf_bswap32 x (show 3 < 4 by native_decide), byteOf_eq_toUInt32 x (show 3 < 4 by native_decide),
+    byteOf_eq_toUInt32 x (show 2 < 4 by native_decide), byteOf_eq_toUInt32 x (show 1 < 4 by native_decide),
+    byteOf_eq_toUInt32 x (show 0 < 4 by native_decide), be32]
   rfl
 
 /-- **A stored `BSWAP` (64-bit)** is the big-endian bytes of the value. -/
 theorem bytes_bswap64 (x : BitVec 64) :
     (List.range 8).map (byteOf (UnOp.apply .bswap .W64 x)) = be64 (UInt64.ofBitVec x) := by
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-    List.cons_append, byteOf_bswap64 x (show 0 < 8 by decide),
-    byteOf_bswap64 x (show 1 < 8 by decide), byteOf_bswap64 x (show 2 < 8 by decide),
-    byteOf_bswap64 x (show 3 < 8 by decide), byteOf_bswap64 x (show 4 < 8 by decide),
-    byteOf_bswap64 x (show 5 < 8 by decide), byteOf_bswap64 x (show 6 < 8 by decide),
-    byteOf_bswap64 x (show 7 < 8 by decide),
-    byteOf_eq_toUInt64 x (show 0 < 8 by decide), byteOf_eq_toUInt64 x (show 1 < 8 by decide),
-    byteOf_eq_toUInt64 x (show 2 < 8 by decide), byteOf_eq_toUInt64 x (show 3 < 8 by decide),
-    byteOf_eq_toUInt64 x (show 4 < 8 by decide), byteOf_eq_toUInt64 x (show 5 < 8 by decide),
-    byteOf_eq_toUInt64 x (show 6 < 8 by decide), byteOf_eq_toUInt64 x (show 7 < 8 by decide), be64]
+    List.cons_append, byteOf_bswap64 x (show 0 < 8 by native_decide),
+    byteOf_bswap64 x (show 1 < 8 by native_decide), byteOf_bswap64 x (show 2 < 8 by native_decide),
+    byteOf_bswap64 x (show 3 < 8 by native_decide), byteOf_bswap64 x (show 4 < 8 by native_decide),
+    byteOf_bswap64 x (show 5 < 8 by native_decide), byteOf_bswap64 x (show 6 < 8 by native_decide),
+    byteOf_bswap64 x (show 7 < 8 by native_decide),
+    byteOf_eq_toUInt64 x (show 0 < 8 by native_decide), byteOf_eq_toUInt64 x (show 1 < 8 by native_decide),
+    byteOf_eq_toUInt64 x (show 2 < 8 by native_decide), byteOf_eq_toUInt64 x (show 3 < 8 by native_decide),
+    byteOf_eq_toUInt64 x (show 4 < 8 by native_decide), byteOf_eq_toUInt64 x (show 5 < 8 by native_decide),
+    byteOf_eq_toUInt64 x (show 6 < 8 by native_decide), byteOf_eq_toUInt64 x (show 7 < 8 by native_decide), be64]
   rfl
 
 end

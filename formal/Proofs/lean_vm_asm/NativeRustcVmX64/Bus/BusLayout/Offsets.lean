@@ -41,7 +41,7 @@ theorem frameWord_keep {m0 : MachineData} {d d' : DataMem} {a n o : Nat} {w : UI
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n))
     (hd : o + 8 ≤ a ∨ a + n ≤ o) (han : a + n ≤ 1968)
     (h : NativeRustcVm.WordAt d (off (fb m0) o) w) : NativeRustcVm.WordAt d' (off (fb m0) o) w := by
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hb : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
@@ -60,7 +60,7 @@ theorem frameWord_keep_call {m0 d d' : MachineData} {a n o S' : Nat} {w : UInt64
     (hs : Changes d d' S' (off (fb m0) a) n) (hd : o + 8 ≤ a ∨ a + n ≤ o) (han : a + n ≤ 1968)
     (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
     NativeRustcVm.WordAt d'.dmem (off (fb m0) o) w := by
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hb' : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
@@ -104,7 +104,7 @@ theorem natsOf_S [Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0
     NativeRustcVm.wordOf_of_wordAt (hs i hi1),
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi2, Option.getD_some, Nat.toUInt64_eq,
     UInt64.toNat_ofNat_of_lt' (lt_of_le_of_lt (pre_S_le hpre _ (List.getElem_mem hi2))
-      (by decide))]
+      (by native_decide))]
 
 /-- The offsets `stack_offsets` wrote. -/
 theorem offsAt_of {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
@@ -124,7 +124,7 @@ theorem frame_ok {m0 d : MachineData} (hst : StackOk m0 busLayoutStack)
     (hb : Body m0 1968 busLayoutStack slots 0 d) {a n S' : Nat} (h8 : 8 ≤ a) (han : a + n ≤ 1968)
     (hFS : 1968 + S' ≤ busLayoutStack) :
     Readable d (off (fb m0) a) n ∧ OffStack d (off (fb m0) a) n S' := by
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hb' : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
@@ -152,8 +152,8 @@ theorem offsets_run (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset) ∧
       PInv L bl m0 0 st'.data) st := by
   have hst := hpre.1
-  have hN : 1968 ≤ busLayoutStack := by decide
-  have hSO : 1968 + stackOffsetsStack ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
+  have hSO : 1968 + stackOffsetsStack ≤ busLayoutStack := by native_decide
   have hn54 := pre_n hpre
   have hblLen := hpre.2.2.2.2.1
   have hbl2 : 2 ≤ bl.length := by omega
@@ -251,7 +251,7 @@ theorem offsets_run (hp : Placed code k)
       have h1 : (off (fb m0) 976).toNat = (fb m0).toNat + 976 := toNat_off (by omega)
       have h2 : (off (fb m0) 1448).toNat = (fb m0).toNat + 1448 := toNat_off (by omega)
       unfold NativeRustcVm.Apart; rw [h1, h2]; omega
-    · have hg := (pre_got hpre).symbols (show ["memset"].Sublist ["memcpy", "memset"] by decide)
+    · have hg := (pre_got hpre).symbols (show ["memset"].Sublist ["memcpy", "memset"] by native_decide)
       refine got_callee hg (fun l hl i hi ↦
         get_keep hst bd3.same (hg.1 l hl).2.2.1 (hg.1 l hl).2.1 hi)
         bd3.sp0 hst.1 hSO ?_

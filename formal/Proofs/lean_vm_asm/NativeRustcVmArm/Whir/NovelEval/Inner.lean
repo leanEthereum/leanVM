@@ -96,7 +96,7 @@ theorem basis_env [Labels] {m0 st : MachineData} (hpre : NovelEvalPre m0)
     (Env.ofMachine st (basisRegions m0 j)).WF ∧
       Match (Env.ofMachine st (basisRegions m0 j)) (basisS j) st := by
   have hS := hpre.1
-  have hF : 432 ≤ novelEvalStack := by decide
+  have hF : 432 ≤ novelEvalStack := by native_decide
   obtain ⟨hfmap, hfnw, _⟩ := frame_ok hS hF
   have hrd := hfr.readable ⟨hfmap, hfnw⟩
   have hfb : (fbOf m0).toNat + 432 ≤ 2 ^ 64 := hfnw
@@ -121,7 +121,7 @@ theorem basis_env [Labels] {m0 st : MachineData} (hpre : NovelEvalPre m0)
       omega
     refine ⟨Env.wf_of ⟨hrd, hai, trivial⟩ (List.pairwise_pair.mpr hdis), ?_⟩
     refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl,
-      fun h ↦ absurd h (by decide), trivial⟩ (by rw [hfr.sp]; simp [Sym.eval, basisRegions, fbOf]) ⟨?_, trivial⟩
+      fun h ↦ absurd h (by native_decide), trivial⟩ (by rw [hfr.sp]; simp [Sym.eval, basisRegions, fbOf]) ⟨?_, trivial⟩
         trivial trivial trivial
     have hx : st.regs.X22 = m0.regs.X3 := hfit.reg .X22 _ (h22 rfl)
     change st.regs.X22.toBitVec = a + BitVec.ofInt 64 (-(8 * i : Int))
@@ -261,7 +261,7 @@ private theorem call_fit {m0 st st' : MachineData} {V : BasisView}
       next => contradiction
   · intro o e he
     obtain ⟨ho, h⟩ := hf.word o e he
-    exact ⟨ho, hfr.bytes_call hS (by decide) hsame (o := o)
+    exact ⟨ho, hfr.bytes_call hS (by native_decide) hsame (o := o)
       (by rw [NativeRustcVm.length_wordBytes]; omega) h⟩
 
 variable [Host]
@@ -277,16 +277,16 @@ theorem basis_block {m0 : MachineData} {st : MachineState} {V : BasisView} {ds :
       PcOk (Env.ofMachine st.data (basisRegions m0 j)) x (Host.addrOf (k + ds.length)) u →
       Eventually (step1 Host.exe) Q u) : Eventually (step1 Host.exe) Q st := by
   obtain ⟨hwf, hm⟩ := basis_env hpre hfr hf j hj h22
-  have hF : 432 ≤ novelEvalStack := by decide
+  have hF : 432 ≤ novelEvalStack := by native_decide
   have hw' : keepsRegs (basisS j) S (freeRegs slots) = true ∧
       ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 336 := after_eq hc ▸ hw
   refine exec_at hp hc hwf hpc hm fun u hu hpu ↦ cont u ?_
     (advance_fit hpre hfr hf hj hu) hpu
-  exact hfr.of_block hm hu hwf rfl hw'.1 (r := 0) (a := fbOf m0) (n := 432) rfl (by decide) hw'.2
-    (fun p h ↦ .inr (inRange_frame_sub hpre.1 hF (o := 0) (n := 336) (by decide)
+  exact hfr.of_block hm hu hwf rfl hw'.1 (r := 0) (a := fbOf m0) (n := 432) rfl (by native_decide) hw'.2
+    (fun p h ↦ .inr (inRange_frame_sub hpre.1 hF (o := 0) (n := 336) (by native_decide)
       (by rwa [NativeRustcVm.addr_add_zero])))
     (fun q hq i hi ↦ by
-      have hn := not_inRange_slot hpre.1 hF (o := 0) (n := 336) (by decide) (slots_le q hq) hi
+      have hn := not_inRange_slot hpre.1 hF (o := 0) (n := 336) (by native_decide) (slots_le q hq) hi
         (.inl (slots_ge q hq))
       rwa [NativeRustcVm.addr_add_zero] at hn)
 
@@ -298,7 +298,7 @@ theorem basis_call {env : Env} {next : Int64} {m0 : MachineData} {st : MachineSt
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.Kmul.entryLabel) next st)
     (cont : ∀ u, NFrame m0 u.data → BasisFit m0 u.data V.call → u.pc = next →
       Eventually (step1 Host.exe) Q u) : Eventually (step1 Host.exe) Q st := by
-  have hkle : 432 + kmulStack ≤ novelEvalStack := by decide
+  have hkle : 432 + kmulStack ≤ novelEvalStack := by native_decide
   refine call_then hpc hmul (hfr.stackOk hpre.1 rfl hkle) fun u hpu h ↦ ?_
   exact cont u (hfr.call hpre.1 hkle slots_le h.2.1 h.2.2) (call_fit hpre.1 hfr hf h) hpu
 

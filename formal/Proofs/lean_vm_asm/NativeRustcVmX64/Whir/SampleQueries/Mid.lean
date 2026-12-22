@@ -20,7 +20,7 @@ private theorem atQuery (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b10Offset) ∧
       Inner m a j r s qs i st'.data) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0#64) hh.ch.body.fr.kept
-  have pl := Transcript.infix_of b9_in_code (by decide) hp
+  have pl := Transcript.infix_of b9_in_code (by native_decide) hp
   have hp0 : st.pc = Host.addrOf (k + b9Offset) := hpc.trans (hp.label label_7_at)
   refine exec_at pl run_b9 hwf (by intro l hl; cases hl) hp0 hh.ch.body.mid fun st' hm pc ↦ .done _ ?_
   rw [← after_eq run_b9] at hm
@@ -35,31 +35,31 @@ private theorem atQuery (hp : Placed code k) (h : SampleQueriesPre a s0 m)
       bv_omega
     have he'' := congrArg BitVec.toNat he'
     simp only [u, BitVec.toNat_ofNat] at he''
-    rw [Nat.mod_eq_of_lt (by unfold queryCap at h8; omega), Nat.mod_eq_of_lt (by decide)] at he''
+    rw [Nat.mod_eq_of_lt (by unfold queryCap at h8; omega), Nat.mod_eq_of_lt (by native_decide)] at he''
     omega
   change st'.pc = (if (reg st.data .r12 == reg st.data .r13) = true then
     Labels.label label_12 else Host.addrOf (k + b9Offset + b9.length)) at pc
   have hp' : st'.pc = Host.addrOf (k + b9Offset + b9.length) := by simpa [hne] using pc
   have hsame : SameOutside st.data.dmem st'.data.dmem (InRange (samplerFrame m) 0) :=
-    Transcript.sameOutside_low hwf hm (r := 0) rfl (by decide) (wr0_spec (by decide))
+    Transcript.sameOutside_low hwf hm (r := 0) rfl (by native_decide) (wr0_spec (by native_decide))
   have hreg : ∀ r ∈ [Reg64.rbx, .r15, .r12, .r13, .r14, .rbp], reg st'.data r = reg st.data r :=
-    fun r hr ↦ hm.regs r _ (kept_spec (by decide) hr)
-  have hb : Body m st'.data := ⟨Frame.of_block hh.ch.body.fr hwf hm (by decide) slots_le,
+    fun r hr ↦ hm.regs r _ (kept_spec (by native_decide) hr)
+  have hb : Body m st'.data := ⟨Frame.of_block hh.ch.body.fr hwf hm (by native_decide) slots_le,
     fun q hq ↦ (hsame q (fun hr ↦ hq (.inr ((context h).frame_stack
-      (Transcript.inRange_mono hr (by decide)))))).trans (hh.ch.body.same q hq)⟩
-  exact ⟨hp'.trans (by rw [Nat.add_assoc, b9_next]), ⟨hh.ch.frame h hb (by decide) hsame (hm.kept hwf)
+      (Transcript.inRange_mono hr (by native_decide)))))).trans (hh.ch.body.same q hq)⟩
+  exact ⟨hp'.trans (by rw [Nat.add_assoc, b9_next]), ⟨hh.ch.frame h hb (by native_decide) hsame (hm.kept hwf)
     (hreg .rbx (by simp)) (hreg .r15 (by simp)),
-    local_keep hsame hh.locN (fun _ hi ↦ low_miss h (by decide) (by decide) hi),
-    local_keep hsame hh.locBytes (fun _ hi ↦ low_miss h (by decide) (by decide) hi),
+    local_keep hsame hh.locN (fun _ hi ↦ low_miss h (by native_decide) (by native_decide) hi),
+    local_keep hsame hh.locBytes (fun _ hi ↦ low_miss h (by native_decide) (by native_decide) hi),
     (hreg .r13 (by simp)).trans hh.negative, (hreg .r12 (by simp)).trans hh.limit,
     (hreg .rbp (by simp)).trans hh.shift, (hreg .r14 (by simp)).trans hh.index,
-    buf_frame h (by decide) hsame hh.buf⟩⟩
+    buf_frame h (by native_decide) hsame hh.buf⟩⟩
 
 private theorem push_range (h : SampleQueriesPre a s0 m) {qs : List UInt64} (hlt : qs.length < queryCap)
     {q : BitVec 64} (hq : InRange (output m) 8 q ∨ InRange (itemAddr m qs) 8 q) :
     InRange (output m) queryBufBytes q := by
   rcases hq with hq | hq
-  · exact Transcript.inRange_mono hq (by decide)
+  · exact Transcript.inRange_mono hq (by native_decide)
   · apply Transcript.inRange_of_off (outOk h).2.1 _ hq
     unfold itemOff queryBufBytes
     omega
@@ -97,7 +97,7 @@ theorem innerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     rw [hv, hs0.shift, hs0.ch.dep, show (u (i * depth m)).toNat = i * depth m by
       exact Nat.mod_eq_of_lt (by omega)]
   have hw1 : Body m st1.data := ⟨hf1, fun q hq ↦ (hs1 q (fun hr ↦
-    hq (.inr ((context h).frame_stack (Transcript.inRange_mono hr (by decide)))))).trans (hs0.ch.body.same q hq)⟩
+    hq (.inr ((context h).frame_stack (Transcript.inRange_mono hr (by native_decide)))))).trans (hs0.ch.body.same q hq)⟩
   have ch1 := hs0.ch.frame h hw1 (by decide : 8 ≤ 16) hs1 hk1 (hsv .rbx rfl) (hsv .r15 rfl)
   have hb1 := buf_frame h (by decide : 8 ≤ 152) hs1 hs0.buf
   have hidx : reg st1.data .r14 = u (pre.length + 1) := (hsv .r14 rfl).trans (by rw [hlen]; exact hs0.index)
@@ -108,12 +108,12 @@ theorem innerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hw2 : Body m st2.data := ⟨hf2, fun q hq ↦
     (hso q (fun hr ↦ hq (.inl (.inl hr)))).trans (hw1.same q hq)⟩
   have ch2 := ch1.output h hw2 hso hk2 (hr2 .rbx (by simp)) (hr2 .r15 (by simp))
-  have hlowN := local_keep hs1 hs0.locN (fun _ hi ↦ low_miss h (by decide) (by decide) hi)
-  have hlowB := local_keep hs1 hs0.locBytes (fun _ hi ↦ low_miss h (by decide) (by decide) hi)
+  have hlowN := local_keep hs1 hs0.locN (fun _ hi ↦ low_miss h (by native_decide) (by native_decide) hi)
+  have hlowB := local_keep hs1 hs0.locBytes (fun _ hi ↦ low_miss h (by native_decide) (by native_decide) hi)
   have hframe : ∀ {o : Nat}, o + 8 ≤ 152 → ∀ t < 8, ¬ InRange (output m) queryBufBytes (loc m (o + t)) :=
-    fun {o} ho t ht hq ↦ (context h).ofr _ (.inl hq) (inRange_off_self (by omega) (by decide))
+    fun {o} ho t ht hq ↦ (context h).ofr _ (.inl hq) (inRange_off_self (by omega) (by native_decide))
   have hnext : Inner m a j r s qs (i + 1) st2.data := by
-    refine ⟨ch2, local_keep hso hlowN (hframe (by decide)), local_keep hso hlowB (hframe (by decide)),
+    refine ⟨ch2, local_keep hso hlowN (hframe (by native_decide)), local_keep hso hlowB (hframe (by native_decide)),
       ?_, (hr2 .r12 (by simp)).trans ((hsv .r12 rfl).trans hs0.limit), ?_, ?_, ?_⟩
     · rw [hn2, hsv .r13 rfl, hs0.negative, neg_step]
     · rw [hs2, hsv .rbp rfl, hs0.shift, ch1.dep, Nat.add_mul, Nat.one_mul]

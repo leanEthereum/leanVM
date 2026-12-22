@@ -116,9 +116,9 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
     have hreg : ∀ r v, r ≠ .X8 → tsS.reg r = some v → d'.regs.getXReg r = d.regs.getXReg r :=
       fun r v hr8 hv ↦ Match.reg_eq hm hm' hv ((hr r (mem_allXRegs r) hr8).trans hv)
     exact ⟨(hm'.dmem_eq hwf hmem).trans hd.dmem, hd.saved.trans (Match.saved hm hm' hwf rfl hk),
-      (hreg .X0 (.reg .X0) (by decide) (by decide)).trans hd.x0,
-      (hreg .X1 (.ptr 0 0) (by decide) (by decide)).trans hd.x1,
-      (hreg .X30 (.reg .X30) (by decide) (by decide)).trans hd.x30⟩
+      (hreg .X0 (.reg .X0) (by native_decide) (by native_decide)).trans hd.x0,
+      (hreg .X1 (.ptr 0 0) (by native_decide) (by native_decide)).trans hd.x1,
+      (hreg .X30 (.reg .X30) (by native_decide) (by native_decide)).trans hd.x30⟩
   -- `b0`: the ground challenge's tag.
   unfold NativeRustcVmArm.Vm.TStateNextScalar.entryLabel
   rw [hp.label NativeRustcVmArm.Vm.TStateNextScalar.entry_at]

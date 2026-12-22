@@ -55,7 +55,7 @@ noncomputable def loop15Check : Bool :=
   fnIs coreProgram (fn_idx% «check_opening_terminal_loop0») loop15Params
     loop15T
 
-theorem loop15Check_eq : loop15Check = true := by decide +kernel
+theorem loop15Check_eq : loop15Check = true := by native_decide
 
 theorem loop15Found : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some fn ∧
     fn.params = loop15Params ∧ fn.body = loop15T := by

@@ -32,7 +32,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset)⟩ := by
   obtain ⟨hS, hn31, -, houtin, -⟩ := hpre
   have hn : nOf m0 ≤ 31 := hn31
-  have hF : 336 ≤ subspaceAtTableStack := by decide
+  have hF : 336 ≤ subspaceAtTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfr := hD.fr
   let fb := fbOf m0
@@ -46,17 +46,17 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
       (by rw [hfr.sp]; simp [Sym.eval, fb, fbOf]) trivial trivial trivial trivial
   refine exec_then hk7 run_b7 hwf7 hm7 fun s1 hm1 hpc1 ↦ ?_
   have hb7 := after_eq run_b7 ▸ b7_keeps
-  have hfr1 := hfr.of_block hm7 hm1 hwf7 rfl hb7.1 (r := 0) rfl (by decide) hb7.2
+  have hfr1 := hfr.of_block hm7 hm1 hwf7 rfl hb7.1 (r := 0) rfl (by native_decide) hb7.2
     (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 8) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact h)))
     (fun q hq j hj ↦ by
       have := not_inRange_slot hS hF (o := 0) (n := 8) (by omega) (slots_le q hq) hj
         (.inl (by have := slots_ge q hq; omega))
       rwa [NativeRustcVm.addr_add_zero] at this)
-  have hsame1 := same_region_le hm1 hwf7 (r := 0) rfl (by decide) hb7.2
+  have hsame1 := same_region_le hm1 hwf7 (r := 0) rfl (by native_decide) hb7.2
   -- the buffer in the frame: the count, the `What`s
   have hcount : NativeRustcVm.WordAt s1.data.dmem fb m0.regs.X2 := by
-    have := Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by decide) (v := .reg .X20) (by decide)
+    have := Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by native_decide) (v := .reg .X20) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     exact hD.x20.symm
@@ -144,7 +144,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   have hpre' := hpre
   obtain ⟨hS, hn31, htin, houtin, hap⟩ := hpre'
   have hn : nOf m0 ≤ 31 := hn31
-  have hF : 336 ≤ subspaceAtTableStack := by decide
+  have hF : 336 ≤ subspaceAtTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   rw [show Labels.label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) from hp.label NativeRustcVmArm.Vm.SubspaceAtTable.entry_at]
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)

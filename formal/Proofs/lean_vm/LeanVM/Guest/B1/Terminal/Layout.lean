@@ -37,7 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-- `KECCAK`'s virtual columns (the output and input words) are global columns `116 .. 178`. -/
 theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map (116 + ·) := by
-  decide +kernel
+  native_decide
 
 /-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes `91 .. 115` at
 slots `0 .. 24`, `KECCAK`'s first fourteen committed columns `73 .. 86` at slots `50 .. 63`. -/
@@ -46,7 +46,7 @@ def slotOfCol (c : ℕ) : Option ℕ :=
 
 theorem keccakSlot_eq_all :
     (List.range Tables.nGlobalCols).all (fun c ↦ keccakSlot c == slotOfCol c) = true := by
-  rw [Tables.nGlobalCols_eq]; decide +kernel
+  rw [Tables.nGlobalCols_eq]; native_decide
 
 theorem keccakSlot_eq {c : ℕ} (hc : c < Tables.nGlobalCols) : keccakSlot c = slotOfCol c := by
   have := List.all_eq_true.mp keccakSlot_eq_all c (List.mem_range.mpr hc)
@@ -60,7 +60,7 @@ theorem committedCols_idxOf_all :
     (List.range Tables.nCommittedCols).all
       (fun cc ↦ (Tables.committedCols Tables.nGlobalCols).idxOf
         ((Tables.committedCols Tables.nGlobalCols).getD cc 0) == cc) = true := by
-  rw [Tables.committedCols_global]; decide +kernel
+  rw [Tables.committedCols_global]; native_decide
 
 theorem committedCols_idxOf {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
     (Tables.committedCols Tables.nGlobalCols).idxOf
@@ -71,7 +71,7 @@ theorem committedCols_idxOf {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
 theorem committedCols_getD_all :
     (List.range Tables.nCommittedCols).all
       (fun c ↦ (Tables.committedCols Tables.nGlobalCols).getD c 0 == colOfCommitted c) = true := by
-  rw [Tables.committedCols_global]; decide +kernel
+  rw [Tables.committedCols_global]; native_decide
 
 /-- Committed column `cc`'s global column. -/
 theorem committedCols_getD {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
@@ -82,7 +82,7 @@ theorem colOfCommitted_all :
     (List.range Tables.nCommittedCols).all (fun cc ↦ decide (colOfCommitted cc < Tables.nGlobalCols) &&
       slotOfCol (colOfCommitted cc) == none &&
       decide (colOfCommitted cc ∉ keccakVirtualColumns)) = true := by
-  rw [keccakVirtualColumns_eq, Tables.nGlobalCols_eq]; decide +kernel
+  rw [keccakVirtualColumns_eq, Tables.nGlobalCols_eq]; native_decide
 
 theorem colOfCommitted_facts {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
     colOfCommitted cc < Tables.nGlobalCols ∧ slotOfCol (colOfCommitted cc) = none ∧
@@ -97,12 +97,12 @@ theorem colT_all :
     (List.range Tables.nCommittedCols).all (fun c ↦ colSrcT c == Tables.colKappaSrc c &&
       colAdjT c == Tables.colKappaAdj c) = true := by
   simp only [Tables.colKappaSrc, Tables.colKappaAdj, Tables.colKappaKey, Tables.committedCols_global]
-  decide +kernel
+  native_decide
 
 theorem colT_bounds_all :
     (List.range Tables.nCommittedCols).all (fun c ↦ decide (colSrcT c < kbLen) &&
       decide (colAdjT c < 64)) = true := by
-  decide +kernel
+  native_decide
 
 /-- Every committed column's source is a `kappa_base` entry and its adjustment a word's bit. -/
 theorem colT_bounds {c : ℕ} (hc : c < Tables.nCommittedCols) : colSrcT c < kbLen ∧ colAdjT c < 64 := by
@@ -164,8 +164,8 @@ theorem placement_slot {layout : Layout} {kappas : List ℕ} (hl : kappas.length
     layout.placement g =
       Placement.mk (kappas.getD g 0) ((stackOffsets (Tables.committedKappas kappas)).1.getD 5 0 +
           s * 2 ^ kappas.getD g 0) := by
-  have h5 := committedCols_idxOf (cc := 5) (by decide)
-  rw [committedCols_getD (by decide)] at h5
+  have h5 := committedCols_idxOf (cc := 5) (by native_decide)
+  rw [committedCols_getD (by native_decide)] at h5
   rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hg), keccakSlot_eq hg, hs, hl]
   rw [show qkeccak = 5 from rfl, show colOfCommitted 5 = 5 from rfl] at *
   rw [h5]
@@ -237,7 +237,7 @@ theorem size_le_stackOffsets (sizes : List ℕ) {i : ℕ} (hi : i < sizes.length
   have h2 := stackOffsets_total sizes
   by_contra hc
   have : 2 ^ (stackOffsets sizes).2 < 2 ^ sizes.getD i 0 :=
-    Nat.pow_lt_pow_right (by decide) (by omega)
+    Nat.pow_lt_pow_right (by native_decide) (by omega)
   omega
 
 

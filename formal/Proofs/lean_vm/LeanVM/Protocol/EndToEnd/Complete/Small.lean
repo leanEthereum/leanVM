@@ -72,7 +72,7 @@ theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
       List.replicate 8 5 ++ List.replicate 15 6 ++ List.replicate 14 7 ++
         List.replicate 35 8 := by
-  decide +kernel
+  native_decide
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
@@ -100,7 +100,7 @@ def completeMu : ℕ := 30
 /-- The stacked size is within the cap when the blocks fit on `2^completeMu` cells. -/
 theorem leanIsaμ_le_of_total_le {prog : LeanIsaProgram} {s : Sizes}
     (h : (LeanIsa.blocks prog s).total ≤ 2 ^ completeMu) : leanIsaμ prog s ≤ maxMu :=
-  max_le ((Nat.clog_le_of_le_pow h).trans (by decide)) (by decide)
+  max_le ((Nat.clog_le_of_le_pow h).trans (by native_decide)) (by native_decide)
 
 /-! ## The admissible witness -/
 
@@ -111,7 +111,7 @@ theorem total_eq_committedSize {prog : LeanIsaProgram} {t : Execution prog} {s :
     (hr : ∀ j : Fin 6, s.rows j = t.opcodeCount (tableOpcode j)) :
     (LeanIsa.blocks prog s).total = t.committedSize := by
   have e : tableOpcode 0 = .xor ∧ tableOpcode 1 = .mulNative ∧ tableOpcode 2 = .setConstant ∧
-      tableOpcode 3 = .deref ∧ tableOpcode 4 = .jump ∧ tableOpcode 5 = .keccak := by decide
+      tableOpcode 3 = .deref ∧ tableOpcode 4 = .jump ∧ tableOpcode 5 = .keccak := by native_decide
   rw [blocks_total_eq, hmem, pow_add 2 _ 6]
   simp only [Sizes.τ, hr, e, Execution.committedSize_eq_clog]
   have f0 : tableLogFloors.getD ((0 : Fin 6) : ℕ) 0 = 0 := rfl
@@ -143,7 +143,7 @@ theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} 
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
     simp only [Execution.committedSize_eq_clog]
     cases op <;> omega
-  have hcap : (2 : ℕ) ^ completeMu ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by decide)
+  have hcap : (2 : ℕ) ^ completeMu ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by native_decide)
   have hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows := fun op ↦ by
     rw [← hcount]
     exact (Nat.le_pow_clog (by norm_num) _).trans (((hheight op).trans hbudget).trans hcap)

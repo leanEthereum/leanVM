@@ -115,20 +115,20 @@ def piInv (k : ℕ) : ℕ := (3 * (k / 5) + k % 5) % 5 + 5 * (k % 5)
 
 theorem piInv_lt {k : ℕ} : piInv k < 25 := by unfold piInv; omega
 
-theorem keccakPi_piInv : ∀ k < 25, keccakPi (piInv k) = k := by decide
+theorem keccakPi_piInv : ∀ k < 25, keccakPi (piInv k) = k := by native_decide
 
-theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
+theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by native_decide
 
-theorem keccakPi_lt : ∀ i < 25, keccakPi i < 25 := by decide
+theorem keccakPi_lt : ∀ i < 25, keccakPi i < 25 := by native_decide
 
 theorem keccakRho_lt (i : ℕ) : keccakRho.getD i 0 < 64 := by
   by_cases hi : i < 25
-  · revert i; decide
+  · revert i; native_decide
   · have h : keccakRho.length ≤ i := by
       have : keccakRho.length = 25 := rfl
       omega
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-    decide
+    native_decide
 
 /-- ρ and π on positions: position `j` of `ρπ(a)` is position `rhoPiSrc j` of `a`. -/
 def rhoPiSrc (j : ℕ) : ℕ :=

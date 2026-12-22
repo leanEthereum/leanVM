@@ -322,7 +322,7 @@ theorem keccakGates_eq (f : KeccakFlags) :
   cases place with
   | none =>
     cases state <;> cases two
-    case false.false | true.true => exact absurd hv (by cases odd <;> cases outOdd <;> cases val <;> decide)
+    case false.false | true.true => exact absurd hv (by cases odd <;> cases outOdd <;> cases val <;> native_decide)
     all_goals simp_all [keccakGates, KeccakFlagBits.writes, KeccakFlagBits.written]
   | some p =>
     cases state <;> cases two
@@ -381,7 +381,7 @@ theorem cellAt_eq_getD (img : MemoryImage κ) (a : K) :
 /-- A state's output words, as `keccakRowOf` lists them, are `outputWordsK`. -/
 theorem ofFn_outputWordK (S : KeccakState) :
     (Vector.ofFn fun w : Fin 36 ↦ outputWordK S w).toArray = outputWordsK S := by
-  have h36 : keccakOutputWords = 36 := by decide
+  have h36 : keccakOutputWords = 36 := by native_decide
   apply Array.ext (by simp [outputWordsK, outputWords, h36])
   intro i h1 h2
   have hi : i < 36 := by simpa using h1
@@ -391,7 +391,7 @@ theorem ofFn_outputWordK (S : KeccakState) :
 theorem ofFn_inputWordK (L : KeccakState) (F partB partA : K) :
     (Vector.ofFn fun i : Fin 27 ↦ inputWordK L F partB partA i).toArray =
       ((inputWords L F.lane partB.lane partA.lane).map K.ofLane).toArray := by
-  have h27 : keccakInputWords = 27 := by decide
+  have h27 : keccakInputWords = 27 := by native_decide
   apply Array.ext (by simp [inputWords, h27])
   intro i h1 h2
   have hi : i < 27 := by simpa using h1
@@ -566,11 +566,11 @@ structure RowsInv (img : MemoryImage κ) (logSize : ℕ) (acc : Rows) (S : List 
   bc : CtrOk logSize (readBump (fun _ ↦ 0) (S.map (·.pc))) acc.bc
 
 /-- The table index of an opcode is below six. -/
-theorem tableOf_lt (op : Opcode) : opTableIdx op < 6 := by cases op <;> decide
+theorem tableOf_lt (op : Opcode) : opTableIdx op < 6 := by cases op <;> native_decide
 
 /-- Distinct opcodes have distinct tables. -/
 theorem tableOf_inj {op op' : Opcode} (h : opTableIdx op = opTableIdx op') : op = op' := by
-  cases op <;> cases op' <;> first | rfl | exact absurd h (by decide)
+  cases op <;> cases op' <;> first | rfl | exact absurd h (by native_decide)
 
 /-- The pass starts from the invariant. -/
 theorem rowsInv_init (img : MemoryImage κ) (logSize : ℕ) :
@@ -842,7 +842,7 @@ theorem traceBounds_of (hv : ValidExecution prog input t) (hcap : t.committedSiz
       Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
     simp only [Execution.committedSize_eq_clog]
     cases op <;> omega
-  have h28 : (2 : ℕ) ^ 30 ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by decide)
+  have h28 : (2 : ℕ) ^ 30 ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by native_decide)
   rw [Execution.count_runSkels, ← hcount]
   exact (Nat.le_pow_clog (by norm_num) _).trans ((hheight.trans hcap).trans h28)
 
@@ -975,7 +975,7 @@ theorem laneState_zero : laneState (fun _ ↦ 0) = zeroState := by
 theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
     (midStates R h).getD x zeroState =
       keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (18 + l.val)) := by
-  have hin : Protocol.Verifier.keccakIn = 18 := by decide +kernel
+  have hin : Protocol.Verifier.keccakIn = 18 := by native_decide
   simp only [midStates, inState, hin, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hx,
     dite_true, Option.getD_some]
   split_ifs with hr
@@ -1031,15 +1031,15 @@ open Air.Flat (EnsembleWitness)
 /-! ### The executable dispatch -/
 
 /-- The opcode tables' first global columns follow the six framework columns. -/
-theorem globalColumnBases_ge : ∀ j : Fin 6, 6 ≤ globalColumnBases.getD j 0 := by decide +kernel
+theorem globalColumnBases_ge : ∀ j : Fin 6, 6 ≤ globalColumnBases.getD j 0 := by native_decide
 
 /-- The table a column number of an opcode table falls in is that table. -/
 theorem tableIndexOf_base : ∀ j : Fin 6, ∀ i : Fin (width (opIdx j)),
-    tableIndexOf (globalColumnBases.getD j 0 + i) = j := by decide +kernel
+    tableIndexOf (globalColumnBases.getD j 0 + i) = j := by native_decide
 
 /-- The `KECCAK` table's derived columns, by number. -/
 theorem keccak_numbers : keccakOut = 43 ∧ keccakInw = 79 ∧ Verifier.keccakCnt = 106 := by
-  decide +kernel
+  native_decide
 
 /-- The columns, by number. -/
 theorem colsOf_getD {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) (n : ℕ)
@@ -1085,13 +1085,13 @@ theorem columnAt_qkeccak {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : 
 /-- An output word of `outWordsOf`, as the pass lists it. -/
 theorem outWordsOf_getElem_K (S : KeccakState) (o : Fin 36) :
     (outWordsOf S)[o] = (outputWordsK S).getD o 0 := by
-  have h36 : keccakOutputWords = 36 := by decide
+  have h36 : keccakOutputWords = 36 := by native_decide
   rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits, UInt64.ofNat_toNat]
   simp [outputWordsK, outputWords, h36, List.getD_eq_getElem?_getD]
 
 /-- The input words of the zero row are zero. -/
 theorem inWordsOf_zero : ∀ v : Fin 27, (inWordsOf zeroState 0 0 0)[v] = 0 := by
-  decide +kernel
+  native_decide
 
 /-! ### Every column of an execution -/
 
@@ -1172,7 +1172,7 @@ theorem qkeccak_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) {l
         (traceWitness prog input t)).toArray := by
   have hR : ((traceRows t).tabs.getD 5 #[]).toList =
       (tableAt (traceWitness prog input t) 5).table := tabs_trace' hv hb 5 (by omega)
-  have hin : keccakIn = 18 := by decide +kernel
+  have hin : keccakIn = 18 := by native_decide
   rw [hl]
   unfold qkeccakColumn keccakWitness
   rw [Vector.toArray_ofFn]
@@ -1337,7 +1337,7 @@ theorem cols_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (c : 
     obtain rfl : i = 0 := by change i < 1 at hi1; omega
     exact (congrArg (columnAt t.memory (traceRows t) logs _) refCol_bfcntCol).trans
       ((bfcntColumn_trace hv hb _ _).trans
-        (column_toArray_committed _ _ bfcntCol (by decide)).symm)
+        (column_toArray_committed _ _ bfcntCol (by native_decide)).symm)
   | 2, _, i =>
     obtain ⟨i, hi1⟩ := i
     obtain rfl : i = 0 := by change i < 1 at hi1; omega

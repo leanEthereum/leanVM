@@ -69,12 +69,12 @@ theorem mul_external (h : PreOk a s inst first claim rho m) (hb : BodyAt m 0 d) 
     apply hap.mono _ _ (Nat.le_refl _) (Nat.le_refl _)
     · rw [he]; omega
     · rw [he]; omega
-  exact NativeRustcVmX64.Arrays.ewArgOk_offStack (F := F) h.stack (by decide) (by decide)
+  exact NativeRustcVmX64.Arrays.ewArgOk_offStack (F := F) h.stack (by native_decide) (by native_decide)
     (by simpa only [off_zero] using hb.fr.sp) hb.fr.kept ⟨mapped_off hr.1 ho, hr.2.sub ho⟩ ap
 
 theorem mul_local (h : PreOk a s inst first claim rho m) (hb : BodyAt m 0 d) {o : Nat}
     (h8 : 8 ≤ o) (ho : o + 24 ≤ F) : EWArgOk d (off (fbA m) o) ewMulStack :=
-  NativeRustcVmX64.Arrays.ewArgOk_local h.stack (by decide) h8 ho
+  NativeRustcVmX64.Arrays.ewArgOk_local h.stack (by native_decide) h8 ho
     (by simpa only [off_zero] using hb.fr.sp) hb.fr.kept
 
 end
@@ -93,9 +93,9 @@ theorem mul_into {E : Env} {next : Int64} (h : PreOk a s inst first claim rho m)
     {left right : EW} (hl : EWAt t.data.dmem (reg t.data .rsi) left) (hr : EWAt t.data.dmem (reg t.data .rdx) right) :
     WinRun (fun u ↦ u.pc = next ∧ Body m u.data ∧ EWAt u.data.dmem (off (fbA m) o) (left * right) ∧
       SameOutside t.data.dmem u.data.dmem (StackChanged m W) ∧ Saved t.data u.data) t := by
-  refine call_then hp hmul ⟨hb.callStack h.stack (by decide), ?_, hL, hR⟩
+  refine call_then hp hmul ⟨hb.callStack h.stack (by native_decide), ?_, hL, hR⟩
     fun u hu hsp ⟨he, hs, hsv⟩ ↦ .done _ ?_
-  · rw [hd]; exact mul_local h hb h8 (ho.trans (by decide))
+  · rw [hd]; exact mul_local h hb h8 (ho.trans (by native_decide))
   · rw [hd] at hs he
     rw [NativeRustcVm.ewOf_of_ewAt hl, NativeRustcVm.ewOf_of_ewAt hr] at he
     exact ⟨hu, mul_body h hb ho hsv hsp hs, he, mul_changes h hb ho hW hs, hsv⟩
@@ -118,8 +118,8 @@ private theorem prep_ok (b : Bool) :
       winWord S 0 88 (endSym b) ∧ winWord S 0 80 (.load 0 24 8) ∧
       winWord S 0 72 (.load 0 32 8) ∧ winWord S 0 64 (.load 0 40 8) := by
   cases b
-  · dsimp only [prepB]; rw [after_eq e22]; decide +kernel
-  · dsimp only [prepB]; rw [after_eq e29]; decide +kernel
+  · dsimp only [prepB]; rw [after_eq e22]; native_decide
+  · dsimp only [prepB]; rw [after_eq e29]; native_decide
 
 variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW} {m : MachineData}
 
@@ -164,7 +164,7 @@ public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho 
         (n := w.len) (p := committedA m) (load_frame hi.committedPtr) hi.r14
       rw [he, hbase rfl, Nat.zero_add]
   have hstop' : frameWord m u.data 80 (cell m (w.fromBit + w.len)) := by
-    have he := wordAt_write hu (r := 0) (o := 88) rfl (by decide) hstop
+    have he := wordAt_write hu (r := 0) (o := 88) rfl (by native_decide) hstop
     rwa [endV] at he
   have hptr : reg u.data (curReg b) = cell m w.fromBit := by
     change u.data.regs.get64 (curReg b) = _
@@ -180,12 +180,12 @@ public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho 
     cases b
     · exact hi.r15 rfl
     · exact hi.rbx
-  have hn : prepOff b + (prepB b).length = startOff b := by cases b <;> decide +kernel
+  have hn : prepOff b + (prepB b).length = startOff b := by cases b <;> native_decide
   exact ⟨by simpa only [PcOk, Nat.add_assoc, hn] using hpu,
     ⟨hb, hptr, hstop',
-      by simpa only [Sym.eval, he0] using wordAt_write hu (r := 0) (o := 80) rfl (by decide) hlo,
-      by simpa only [Sym.eval, he1] using wordAt_write hu (r := 0) (o := 72) rfl (by decide) hhi,
-      by simpa only [Sym.eval, he2] using wordAt_write hu (r := 0) (o := 64) rfl (by decide) htop⟩,
-    hidx, frame_stack_writes hwf hu hwr (by decide), hu.kept hwf⟩
+      by simpa only [Sym.eval, he0] using wordAt_write hu (r := 0) (o := 80) rfl (by native_decide) hlo,
+      by simpa only [Sym.eval, he1] using wordAt_write hu (r := 0) (o := 72) rfl (by native_decide) hhi,
+      by simpa only [Sym.eval, he2] using wordAt_write hu (r := 0) (o := 64) rfl (by native_decide) htop⟩,
+    hidx, frame_stack_writes hwf hu hwr (by native_decide), hu.kept hwf⟩
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows

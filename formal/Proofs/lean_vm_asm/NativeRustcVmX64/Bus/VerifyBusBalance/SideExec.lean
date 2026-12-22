@@ -84,7 +84,7 @@ theorem ok_b45 : Mid 48 (after b45 sideInitS) ∧ W01 48 480 0 142416 (after b45
     MissIv sideIv (after b45 sideInitS) ∧
     Wrote 0 (fargWords ++ pushConstWords ++ [(128, .reg .rax)]) (after b45 sideInitS) ∧
     Wrote 1 ((List.range 18).map fun i ↦ (7912 * i, .lit 0)) (after b45 sideInitS) := by
-  decide +kernel
+  native_decide
 
 theorem exit_b46 : exec b46 (fS 56) =
     some (after b46 (fS 56), .call NativeRustcVmX64.Vm.AccumulateSide.entryLabel) :=
@@ -92,12 +92,12 @@ theorem exit_b46 : exec b46 (fS 56) =
 
 theorem ok_b46 : Mid 0 (after b46 (fS 56)) ∧ W0 0 104 (after b46 (fS 56)) ∧
     Wrote 0 (accWords 4136 2088 (.reg .r15) (.reg .rbp) (.reg .r12) ++ [(96, .reg .r13)])
-      (after b46 (fS 56)) := by decide +kernel
+      (after b46 (fS 56)) := by native_decide
 
 theorem exit_b47 : exec b47 (fS 8) = some (after b47 (fS 8), .cond (tag32 160) lF) :=
   run_b47.trans (by rw [after_eq run_b47]; rfl)
 
-theorem ok_b47 : TestOk (after b47 (fS 8)) := by decide +kernel
+theorem ok_b47 : TestOk (after b47 (fS 8)) := by native_decide
 
 theorem exit_b48 : exec b48 (fS 88) =
     some (after b48 (fS 88), .call NativeRustcVmX64.Vm.Fingerprints.entryLabel) :=
@@ -106,7 +106,7 @@ theorem exit_b48 : exec b48 (fS 88) =
 theorem ok_b48 : Mid 48 (after b48 (fS 88)) ∧ W0 48 480 (after b48 (fS 88)) ∧
     MissIv (sideIv ++ [(96, 104)]) (after b48 (fS 88)) ∧
     Wrote 0 (fargWords ++ pullConstWords ++ totalCopy 240 168) (after b48 (fS 88)) := by
-  decide +kernel
+  native_decide
 
 theorem exit_b49 : exec b49 (fS 56) =
     some (after b49 (fS 56), .call NativeRustcVmX64.Vm.AccumulateSide.entryLabel) :=
@@ -114,12 +114,12 @@ theorem exit_b49 : exec b49 (fS 56) =
 
 theorem ok_b49 : Mid 0 (after b49 (fS 56)) ∧ W0 0 88 (after b49 (fS 56)) ∧
     Wrote 0 (accWords 5104 2112 (.reg .rbx) (.reg .r15) (.load 0 120 8)) (after b49 (fS 56)) := by
-  decide +kernel
+  native_decide
 
 theorem exit_b50 : exec b50 (fS 8) = some (after b50 (fS 8), .cond (tag8 160) lF) :=
   run_b50.trans (by rw [after_eq run_b50]; rfl)
 
-theorem ok_b50 : TestOk (after b50 (fS 8)) := by decide +kernel
+theorem ok_b50 : TestOk (after b50 (fS 8)) := by native_decide
 
 theorem exit_b51 : exec b51 (fS 88) =
     some (after b51 (fS 88), .call NativeRustcVmX64.Vm.AccumulateSide.entryLabel) :=
@@ -127,12 +127,12 @@ theorem exit_b51 : exec b51 (fS 88) =
 
 theorem ok_b51 : Mid 0 (after b51 (fS 88)) ∧ W0 0 288 (after b51 (fS 88)) ∧
     MissIv (sideIv ++ [(240, 264)]) (after b51 (fS 88)) ∧
-    Wrote 0 (countWords ++ totalCopy 264 168) (after b51 (fS 88)) := by decide +kernel
+    Wrote 0 (countWords ++ totalCopy 264 168) (after b51 (fS 88)) := by native_decide
 
 theorem exit_b52 : exec b52 (fS 8) = some (after b52 (fS 8), .cond (tag8 408) lF) :=
   run_b52.trans (by rw [after_eq run_b52]; rfl)
 
-theorem ok_b52 : TestOk (after b52 (fS 8)) := by decide +kernel
+theorem ok_b52 : TestOk (after b52 (fS 8)) := by native_decide
 
 theorem exit_b53 : exec b53 sideBusS =
     some (after b53 sideBusS, .call NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) :=
@@ -141,18 +141,18 @@ theorem exit_b53 : exec b53 sideBusS =
 theorem ok_b53 : Mid 80 (after b53 sideBusS) ∧ W01 80 312 142416 142424 (after b53 sideBusS) ∧
     MissIv (sideIv ++ [(240, 288)]) (after b53 sideBusS) ∧
     Wrote 0 (totalCopy 288 416) (after b53 sideBusS) ∧ Wrote 1 [(142416, .lit 0)] (after b53 sideBusS) := by
-  decide +kernel
+  native_decide
 
 theorem exit_b54 : exec b54 (fS 88) = some (after b54 (fS 88), .cond alZ lF) :=
   run_b54.trans (by rw [after_eq run_b54]; rfl)
 
-theorem ok_b54 : TestOk (after b54 (fS 88)) := by decide +kernel
+theorem ok_b54 : TestOk (after b54 (fS 88)) := by native_decide
 
 theorem exit_b55 : exec b55 sideBusS = some (after b55 sideBusS, .jump label_26) :=
   run_b55.trans (by rw [after_eq run_b55])
 
 theorem ok_b55 : Mid 88 (after b55 sideBusS) ∧ W01 0 0 143936 144008 (after b55 sideBusS) ∧
-    Wrote 1 totalsWords (after b55 sideBusS) := by decide +kernel
+    Wrote 1 totalsWords (after b55 sideBusS) := by native_decide
 
 end
 

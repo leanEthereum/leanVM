@@ -151,7 +151,7 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
     rw [hT'] at hn
     simp only [Tree.name] at hn
     subst hn
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
   obtain ⟨p0, prest, e1, hps, hσ0, he1⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot I hI
     f σ bufs kids _ hIt hf hjl
   obtain ⟨m, p0', prest', hps', hm1, hm2, hm⟩ := Res.chain hfs _ le_rfl hv hf hs

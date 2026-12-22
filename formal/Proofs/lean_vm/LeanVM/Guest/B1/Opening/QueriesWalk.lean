@@ -40,7 +40,7 @@ theorem winsP_of_run {d cd q : ℕ} {w : E}
   refine ⟨qwVal d cd q i, ?_, ?_⟩
   · unfold qwVal
     rw [hw]
-    exact Nat.mod_lt _ (by decide)
+    exact Nat.mod_lt _ (by native_decide)
   · exact (h.2 i (by unfold qwN; omega) v hv.2).trans (gen_pow_eq_ofK _)
 
 end

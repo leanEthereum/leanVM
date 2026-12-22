@@ -38,19 +38,19 @@ def vsRetVarsV : List (List ℕ) :=
   [[112], [120], [316], [337, 338], [339], [364], [524, 525, 526], [565, 566, 567, 568, 569, 570], [],
     [581, 582, 583], [584, 585, 586], [1362], [1980, 1981, 1982, 1983, 1984], []]
 
-theorem vsAllocVars_length : vsAllocVars.length = 17 := by decide +kernel
+theorem vsAllocVars_length : vsAllocVars.length = 17 := by native_decide
 
 theorem vsWo_allocIdx : ∀ i < 17, vsAllocVars.getD i 0 ∈ vsAllocVars ∧
-    vsAllocVars.idxOf (vsAllocVars.getD i 0) = i ∧ vsAllocVars.getD i 0 ∈ vsWVars := by decide +kernel
+    vsAllocVars.idxOf (vsAllocVars.getD i 0) = i ∧ vsAllocVars.getD i 0 ∈ vsWVars := by native_decide
 
 theorem vsWo_frames : 363 ∉ vsAllocVars ∧ 521 ∉ vsAllocVars ∧ 1977 ∉ vsAllocVars ∧
-    363 ∈ vsWVars ∧ 521 ∈ vsWVars ∧ 1977 ∈ vsWVars := by decide +kernel
+    363 ∈ vsWVars ∧ 521 ∈ vsWVars ∧ 1977 ∈ vsWVars := by native_decide
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 400000 in
 theorem vsWo_retNot : ∀ j < 14, ∀ k < 6, k < (vsRetVarsV.getD j []).length →
     (vsRetVarsV.getD j []).getD k 0 ∉ vsAllocVars ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 363 ∧
-      (vsRetVarsV.getD j []).getD k 0 ≠ 521 ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 1977 := by decide +kernel
+      (vsRetVarsV.getD j []).getD k 0 ≠ 521 ∧ (vsRetVarsV.getD j []).getD k 0 ≠ 1977 := by native_decide
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 400000 in
@@ -58,7 +58,7 @@ theorem vsWo_retIdx : ∀ j < 14, ∀ k < 6, k < (vsRetVarsV.getD j []).length �
       vsRetVarsV.any ((vsRetVarsV.getD j []).getD k 0 ∈ ·) = true ∧
       vsRetVarsV.findIdx ((vsRetVarsV.getD j []).getD k 0 ∈ ·) = j ∧
       (vsRetVarsV.getD j []).idxOf ((vsRetVarsV.getD j []).getD k 0) = k ∧
-      (vsRetVarsV.getD j []).getD k 0 ∈ vsWVars := by decide +kernel
+      (vsRetVarsV.getD j []).getD k 0 ∈ vsWVars := by native_decide
 
 end
 
@@ -99,7 +99,7 @@ theorem vs_oracle_static (hl : args.length = 6) (hbs : bs.length = 17) :
     simp only [List.length_map, List.length_cons, List.length_nil] at hi
     simp only [List.getElem_map]
     rw [← List.getD_eq_getElem args 0 (by omega)]
-    interval_cases i <;> exact vsC_param hl (by decide)
+    interval_cases i <;> exact vsC_param hl (by native_decide)
   · apply List.ext_getElem (by rw [List.length_map, List.length_map, hbs]; rfl)
     intro i hi _
     have hA : i < vsAllocVars.length := by rw [List.length_map] at hi; exact hi
@@ -110,16 +110,16 @@ theorem vs_oracle_static (hl : args.length = 6) (hbs : bs.length = 17) :
     rw [← List.getD_eq_getElem vsAllocVars 0 hA, ← List.getD_eq_getElem bs 0 hB, vs_w hl hw, vsWo,
       ite_eq_left_of_eq_true _ _ (eq_true hm), hx]
   · rw [vs_w hl h4, vsWo, ite_eq_right_of_eq_false _ _ (eq_false h1), ite_eq_left_of_eq_true _ _ (eq_true rfl)]
-  · rw [vs_w hl h5, vsWo, ite_eq_right_of_eq_false _ _ (eq_false h2), ite_eq_right_of_eq_false _ _ (eq_false (by decide)),
+  · rw [vs_w hl h5, vsWo, ite_eq_right_of_eq_false _ _ (eq_false h2), ite_eq_right_of_eq_false _ _ (eq_false (by native_decide)),
       ite_eq_left_of_eq_true _ _ (eq_true rfl)]
-  · rw [vs_w hl h6, vsWo, ite_eq_right_of_eq_false _ _ (eq_false h3), ite_eq_right_of_eq_false _ _ (eq_false (by decide)),
-      ite_eq_right_of_eq_false _ _ (eq_false (by decide)), ite_eq_left_of_eq_true _ _ (eq_true rfl)]
+  · rw [vs_w hl h6, vsWo, ite_eq_right_of_eq_false _ _ (eq_false h3), ite_eq_right_of_eq_false _ _ (eq_false (by native_decide)),
+      ite_eq_right_of_eq_false _ _ (eq_false (by native_decide)), ite_eq_left_of_eq_true _ _ (eq_true rfl)]
 
 /-- **A callee's return is its result's word.** -/
 theorem vs_oracle_ret (hl : args.length = 6) {j k : ℕ} (hj : j < 14) (hk : k < (vsRetVarsV.getD j []).length) :
     vsσ rd (vsWo kw bs ra outs) args (.n ((vsRetVarsV.getD j []).getD k 0)) = (outs.getD j ([], [])).1.getD k 0 := by
   have hk6 : k < 6 := by
-    have : ∀ j < 14, (vsRetVarsV.getD j []).length ≤ 6 := by decide
+    have : ∀ j < 14, (vsRetVarsV.getD j []).length ≤ 6 := by native_decide
     exact Nat.lt_of_lt_of_le hk (this j hj)
   obtain ⟨h1, h2, h3, h4⟩ := vsWo_retNot j hj k hk6 hk
   obtain ⟨h5, h6, h7, h8⟩ := vsWo_retIdx j hj k hk6 hk

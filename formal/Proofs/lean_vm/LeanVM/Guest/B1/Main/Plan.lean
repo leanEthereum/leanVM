@@ -244,7 +244,7 @@ theorem inv_step {D : List α} {st : List Bool × List α} {done : List α} {is 
           rw [List.length_eq_zero_iff, List.filter_eq_nil_iff]
           intro j hj
           obtain ⟨hjn, hD⟩ := idxOf_mem.mp hj
-          rw [hall j hjn hD]; decide
+          rw [hall j hjn hD]; native_decide
         have := h.taken c
         simp only [beq_self_eq_true, ↓reduceIte]
         omega

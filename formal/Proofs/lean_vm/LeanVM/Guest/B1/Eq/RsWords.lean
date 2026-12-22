@@ -40,10 +40,10 @@ theorem rsBody_split : rsBody = rsPre ⧺ [.ret [.n (val% «rs_eq_run» "s12#0")
 theorem rsPre_eq : rsPre = rsPre0 ++ [rsD, .atom (.copy (.n (val% «rs_eq_run» "s12#0")) (.n (val% «rs_eq_run» "last")))] := by
   simp only [rsPre, rsPre0, rsT, List.append_assoc]
 
-theorem rs_flat : rsPre.all Stmt.flat = true := by decide +kernel
+theorem rs_flat : rsPre.all Stmt.flat = true := by native_decide
 
 theorem rs_noDispB : rsPre0.all (fun s ↦ match s with | .dispatch .. => false | _ => true) =
-    true := by decide +kernel
+    true := by native_decide
 
 theorem rs_dispOk0 (σ : Val) : ∀ s ∈ rsPre0, DispOk σ s := fun s hs ↦ by
   have := List.all_eq_true.mp rs_noDispB s hs

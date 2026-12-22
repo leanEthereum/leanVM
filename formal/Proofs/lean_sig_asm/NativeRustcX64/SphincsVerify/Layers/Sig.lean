@@ -61,15 +61,15 @@ theorem ctr_bytes {l : Nat} (hl : l < 3) : BytesAt d (r.off (6728 + 804 * l)) (l
   interval_cases l
   · have := hsp.ct0
     rw [Run.off_add] at this
-    rw [show le32 (ctrOf r 0) = (slice r.sigB 3760 4).reverse from le32_be32Of _ (h4 _ (by decide))]
+    rw [show le32 (ctrOf r 0) = (slice r.sigB 3760 4).reverse from le32_be32Of _ (h4 _ (by native_decide))]
     exact this
   · have := hsp.ct1
     rw [Run.off_add] at this
-    rw [show le32 (ctrOf r 1) = (slice r.sigB 4664 4).reverse from le32_be32Of _ (h4 _ (by decide))]
+    rw [show le32 (ctrOf r 1) = (slice r.sigB 4664 4).reverse from le32_be32Of _ (h4 _ (by native_decide))]
     exact this
   · have := hsp.ct2
     rw [Run.off_add] at this
-    rw [show le32 (ctrOf r 2) = (slice r.sigB 5568 4).reverse from le32_be32Of _ (h4 _ (by decide))]
+    rw [show le32 (ctrOf r 2) = (slice r.sigB 5568 4).reverse from le32_be32Of _ (h4 _ (by native_decide))]
     exact this
 
 /-- **Layer `l`'s path** in memory is the model's. -/

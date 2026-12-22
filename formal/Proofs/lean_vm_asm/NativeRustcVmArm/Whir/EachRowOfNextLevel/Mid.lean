@@ -25,21 +25,21 @@ public section
 
 variable {m0 d d' : MachineData} {a : Region} {q : BitVec 64} {rows : RowsW}
 
-theorem slotBound : ∀ p ∈ keptSlots, p.1 + 8 ≤ F := by decide
+theorem slotBound : ∀ p ∈ keptSlots, p.1 + 8 ≤ F := by native_decide
 
 theorem noFree {r : XReg} (hr : calleeSaved r = true) : r ∈ keptSlots.map (·.2) := by
   classical
   by_contra hn
-  have hf : freeRegs keptSlots = [] := by decide
+  have hf : freeRegs keptSlots = [] := by native_decide
   simpa only [hf, List.not_mem_nil] using mem_freeRegs hr hn
 
 theorem notSlotTemp {p : Nat × XReg} (hp : p ∈ keptSlots) {i : Nat} (hi : i < 8) :
     ¬ Temp m0 (loc m0 (p.1 + i)) := by
-  have h : ∀ p ∈ keptSlots, p.1 + 8 ≤ 40 ∨ 2144 ≤ p.1 := by decide
+  have h : ∀ p ∈ keptSlots, p.1 + 8 ≤ 40 ∨ 2144 ≤ p.1 := by native_decide
   have hb := slotBound p hp
   have h' := h p hp
   change ¬ NativeRustcVm.InRange (loc m0 40) 2104 (loc m0 (p.1 + i))
-  rw [inRange_off_iff (by have : F = 2240 := rfl; omega) (by decide)]
+  rw [inRange_off_iff (by have : F = 2240 := rfl; omega) (by native_decide)]
   omega
 
 theorem tempAddr (hs : StackOk m0 N) {p : BitVec 64} {o n : Nat} (ho : 40 ≤ o) (hf : o + n ≤ 2144)
@@ -52,7 +52,7 @@ theorem tempAddr (hs : StackOk m0 N) {p : BitVec 64} {o n : Nat} (ho : 40 ≤ o)
     (by rw [h1, h2]; omega) (by rw [h1, h2]; omega) hp
 
 theorem tempStack (hs : StackOk m0 N) {p : BitVec 64} (h : Temp m0 p) : StackOnly m0 p :=
-  inRange_frame_sub hs frame_le (o := 40) (n := 2104) (by decide) h
+  inRange_frame_sub hs frame_le (o := 40) (n := 2104) (by native_decide) h
 
 /-- The subcall may write the temporary frame regions and its own stack. In particular this
 handles `fold_row`, which writes both the lanes and its result. -/
@@ -129,7 +129,7 @@ theorem blockOutput (hs : StackOk m0 N) (f : FR m0 d) {z : BitVec 64} {S₀ S₁
   have hn := slotBound p hp
   apply NativeRustcVm.Transcript.not_inRange_of_apart (frameApart hs hin.2) hin.1.2 (frame_nw hs) hz
   rw [off_add]
-  exact inRange_off_self (by omega) (by decide)
+  exact inRange_off_self (by omega) (by native_decide)
 
 end
 end NativeRustcVmArm.Whir.EachRowOfNextLevel

@@ -371,7 +371,7 @@ noncomputable def lpCheck : Bool :=
   fnIs coreProgram (fn_idx% «shared_selector_tables_loop0») lpParams
     lpBody
 
-theorem lpCheck_eq : lpCheck = true := by decide +kernel
+theorem lpCheck_eq : lpCheck = true := by native_decide
 
 /-! ## The function -/
 
@@ -415,7 +415,7 @@ noncomputable def ssCheck : Bool :=
   fnIs coreProgram (fn_idx% «shared_selector_tables») [.n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "gsq_hi"), .n (val% «shared_selector_tables» "len_g")]
     (ssPre ⧺ [.ret []])
 
-theorem ssCheck_eq : ssCheck = true := by decide +kernel
+theorem ssCheck_eq : ssCheck = true := by native_decide
 
 theorem lpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «shared_selector_tables_loop0» = some fn ∧
     fn.params = lpParams ∧ fn.body = lpBody := by
@@ -560,7 +560,7 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
     have hne : σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0 := by
       rw [a44, c43, word_one, hqg]
       intro h0
-      have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h0).symm.trans
+      have := gen_pow_inj (by omega) (by native_decide) ((e_add_eq_zero_iff.mp h0).symm.trans
         (pow_zero gen).symm)
       omega
     have hrun := hloop hne

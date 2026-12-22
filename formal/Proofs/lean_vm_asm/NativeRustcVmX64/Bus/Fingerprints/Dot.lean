@@ -81,8 +81,8 @@ theorem BF.dot_frame (h : BF m 0 d) (hst : StackOk m N)
     · have hq' := inRange_callee h.sp0 hst.2.1 hst.1 dot_le hq
       refine ⟨.inr hq'.1, fun j _ hj he ↦ hq'.2 ?_⟩
       rw [he]
-      exact inRange_off_self hj (by decide)
-  have hslot : ∀ p ∈ slots, 320 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+      exact inRange_off_self hj (by native_decide)
+  have hslot : ∀ p ∈ slots, 320 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
   refine ⟨Frame.call_slots h.frame hsv hsp hch (fun p hp i hi he ↦ ?_)
       (fun j hj he ↦ (hall _ he).2 _ (by change 320 ≤ 368 + j; omega) (by omega) rfl),
     (fun q hq ↦ (hch q fun e ↦ hq (hall q e).1).trans (h.change q hq)),
@@ -101,14 +101,14 @@ theorem dot_external_change (hst : StackOk m N) (ho : EWsOk m (out m) 3 N) {j : 
   have hin := inRange_of_off ho.1.2 hj hq
   refine ⟨.inl hin, fun k _ hk eq ↦ ?_⟩
   exact not_inRange_of_apart (apart_out_frame hst ho) ho.1.2 (frame_noWrap hst frame_le) hin
-    (eq ▸ inRange_off_self hk (by decide))
+    (eq ▸ inRange_off_self hk (by native_decide))
 
 theorem dot_local_change (hst : StackOk m N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (base m) 8) 24 q) :
     (NativeRustcVm.InRange (out m) 72 q ∨ NativeRustcVm.InRange (stackBelow m N) N q) ∧
       ∀ k, 320 ≤ k → k < F + 8 → q ≠ off (base m) k := by
   have hf := frame_noWrap hst frame_le
-  refine ⟨.inr (inRange_frame_stack hst.2.1 hst.1 frame_le (inRange_of_off (hf.mono (by decide)) (by decide) hq)), ?_⟩
+  refine ⟨.inr (inRange_frame_stack hst.2.1 hst.1 frame_le (inRange_of_off (hf.mono (by native_decide)) (by native_decide) hq)), ?_⟩
   rintro k hk hk' rfl
   unfold NativeRustcVm.NoWrap at hf
   rw [inRange_off_iff (by omega) (by omega)] at hq

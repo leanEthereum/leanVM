@@ -34,7 +34,7 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by decide +kernel
+theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by native_decide
 
 /-- The header of the `i`-th callee, as the check reads it. -/
 theorem H_eq_kidHdr {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}

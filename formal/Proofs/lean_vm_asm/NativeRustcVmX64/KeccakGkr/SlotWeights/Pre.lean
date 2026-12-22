@@ -85,7 +85,7 @@ theorem preOk (h : SlotWeightsPre segment weights slots m0) : PreOk m0 segment w
     Areas.apart_stack hA hrow, Areas.stack_read hA hpoint, Areas.stack_read hA hweights,
     Areas.stack_read hA hslots, Areas.apart_read hA hrow hweights, Areas.apart_read hA hrow hslots⟩
 
-theorem frame_le : frameBytes ≤ slotWeightsStack := by decide
+theorem frame_le : frameBytes ≤ slotWeightsStack := by native_decide
 
 theorem frame_in_stack (h : PreOk m0 segment weights slots) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fb m0) frameBytes q) :
@@ -120,7 +120,7 @@ theorem Ctx.of_block [Labels] {o o' : Nat} (h : PreOk m0 segment weights slots)
     (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
     (hmid : MidOk frameBytes o' savedSlots s = true)
     (hw : ∀ w ∈ s.mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes) : Ctx m0 o' d' :=
-  hc.step (hc.frame.of_block hwf hm hmid slots_le) (sameOutside_low hwf hm rfl (by decide) hw)
+  hc.step (hc.frame.of_block hwf hm hmid slots_le) (sameOutside_low hwf hm rfl (by native_decide) hw)
     (fun _ hq ↦ Or.inr (frame_in_stack h hq))
 
 theorem Ctx.of_pure [Labels] {o o' : Nat} (hc : Ctx m0 o d)
@@ -195,7 +195,7 @@ theorem fw_keep_call {o : Nat} {v : BitVec 64} (h : FWord m0 d o v)
   rw [NativeRustcVm.Transcript.off_add]
   exact inRange_off_self (by omega) (by omega)
 
-private theorem mul_budget : frameBytes + ewMulStack ≤ slotWeightsStack := by decide
+private theorem mul_budget : frameBytes + ewMulStack ≤ slotWeightsStack := by native_decide
 
 theorem mul_arg (h : PreOk m0 segment weights slots) {d : MachineData}
     (hc : Ctx m0 0 d) {p : BitVec 64} {n o : Nat}
@@ -262,7 +262,7 @@ theorem call_mul [Host] {env : Env} {next : Int64} {st : MachineState}
         (stackBelow m0 slotWeightsStack) slotWeightsStack q) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hc.frame.sp, off_zero]
-  have houtok := mul_arg_local h hc (o := 8) (by decide) (by decide)
+  have houtok := mul_arg_local h hc (o := 8) (by native_decide) (by native_decide)
   refine call_then hpc hmul ⟨stackOk_callee h.st hc.frame.kept hsp mul_budget, by rwa [hout], hl, hr⟩
     fun st' hpc' hrsp hpost ↦ ?_
   have hs := hpost.2.1
@@ -275,7 +275,7 @@ theorem call_mul [Host] {env : Env} {next : Int64} {st : MachineState}
   have hkeep (j : Nat) (hj : j < 360) (hj' : j < 8 ∨ 32 ≤ j) :
       ¬ MulWrite m0 st.data (off (fb m0) j) := by
     rintro (hc | hc)
-    · rw [NativeRustcVm.Transcript.inRange_off_iff (by omega) (by decide)] at hc
+    · rw [NativeRustcVm.Transcript.inRange_off_iff (by omega) (by native_decide)] at hc
       omega
     · exact (hW _ hc).2 (inRange_off_self hj (by omega))
   have hf : Frame m0 frameBytes savedSlots 8 st'.data :=
@@ -285,7 +285,7 @@ theorem call_mul [Host] {env : Env} {next : Int64} {st : MachineState}
   have hall : ∀ q, MulWrite m0 st.data q → NativeRustcVm.InRange
       (stackBelow m0 slotWeightsStack) slotWeightsStack q := fun q hq ↦ by
     rcases hq with hq | hq
-    · exact frame_in_stack h (off_in (hn.mono (by decide)) (by decide) hq)
+    · exact frame_in_stack h (off_in (hn.mono (by native_decide)) (by native_decide) hq)
     · exact (hW q hq).1
   exact cont st' hpc' (hc.step hf hs fun q hq ↦ Or.inr (hall q hq)) hpost hall
 

@@ -42,7 +42,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   have hn : N ≤ m0.regs.SP.toNat := hst.2.1
   obtain ⟨⟨-, hTn⟩, -, -⟩ := hts0.footprint
   obtain ⟨-, hfn, hfb⟩ := Arrays.frame_ok hst hF
-  obtain ⟨hwf0, hm0⟩ := Arrays.entry_match hst hF (by decide)
+  obtain ⟨hwf0, hm0⟩ := Arrays.entry_match hst hF (by native_decide)
   rw [lbl_entry hp]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 hm0 fun st0 hm0 hpc0 ↦ ?_
   obtain ⟨hw0, hmem0, hregs0⟩ := after_eq run_b0 ▸ b0_frame
@@ -60,19 +60,19 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   have hmspre : MemsetPre st0.data := by
     show Readable st0.data _ _
     rw [hx0, hx2]
-    have he := frame_readable hst hF hfr0 (o := 0) (k := 192) (by decide)
+    have he := frame_readable hst hF hfr0 (o := 0) (k := 192) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at he
     exact he
   refine call_then hpc0 hms hmspre fun stm hpcm ⟨_, _, hmem, hsv⟩ ↦ ?_
   rw [hx0, hx2] at hmem
   have hen : NoWrap (fbase m0 288) 192 := NativeRustcVm.NoWrap.mono (show NoWrap (fbase m0 288) 288 from hfn)
-    (by decide)
+    (by native_decide)
   have hfsub : ∀ q, InRange (fbase m0 288) 192 q → InRange (fbase m0 288) 288 q :=
-    fun q h ↦ Arrays.inRange_mono (c := 0) (by rwa [NativeRustcVm.addr_add_zero]) (by decide)
+    fun q h ↦ Arrays.inRange_mono (c := 0) (by rwa [NativeRustcVm.addr_add_zero]) (by native_decide)
   have hfrm : Fr m0 stm.data := Frame.call hfr0 hmem hsv
       (fun q h ↦ .inr (frame_in_stack hst hF (hfsub q h))) (by
     intro p hp i hi
-    have hl := (show ∀ p ∈ slots, 240 ≤ p.1 ∧ p.1 + 8 ≤ 288 from by decide) p hp
+    have hl := (show ∀ p ∈ slots, 240 ≤ p.1 ∧ p.1 + 8 ≤ 288 from by native_decide) p hp
     have hnw : (fbase m0 288).toNat + 288 ≤ 2 ^ 64 := hfn
     rw [NativeRustcVm.addr_add, inRange_iff hen, Arrays.toNat_add_ofNat' (by omega)]
     omega)
@@ -113,9 +113,9 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
       OutOk _ st1.data.regs.X0.toBitVec a st1.data.regs.X1.toBitVec (24 * st1.data.regs.X2.toNat) _
     rw [hX0, hX1, hX2]
     have hout := NativeRustcVmArm.Transcript.OutOk.frame (n' := readScalarsStack) (ob := 0)
-      (l := 24 * 8) hst hF hrs' hfr1.sp hfr1.kept (by decide) htok hrc
+      (l := 24 * 8) hst hF hrs' hfr1.sp hfr1.kept (by native_decide) htok hrc
     rw [off_zero] at hout
-    exact ⟨stackOk_callee hst hfr1 (by decide) le_rs,
+    exact ⟨stackOk_callee hst hfr1 (by native_decide) le_rs,
       NativeRustcVmArm.Transcript.RcAt.callee hrc
         (NativeRustcVmArm.Transcript.rc_keep hfr1.same (rc_out hpre)) hn hF hsp1 hrs',
       hts1, NativeRustcVmArm.Transcript.TStateOk.callee htok hfr1.sp hn hF hrs', hout⟩
@@ -132,7 +132,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
       · exact Or.inl (Or.inr hp)
       · exact Or.inr (callee_stack hst hfr1.sp le_rs hp)
     · have hq8 : 240 ≤ q.1 ∧ q.1 + 8 ≤ 288 := by
-        revert q; decide
+        revert q; native_decide
       rw [NativeRustcVm.addr_add]
       have hfbN := fbase_toNat hst hF
       have hlt := m0.regs.SP.toNat_lt
@@ -155,7 +155,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
     (hpc2.trans (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.ReadAnnouncedSizes.b1_next])) hm2 fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hfr3, hd3⟩ := fr_step hst hfr2 hm2 hm3 hwf2 k2 m2
   have he3 := Arrays.regs_eq_of hm2 hm3 _ (show ([XReg.X19, .X20].all fun r ↦
-    (frS.reg r).isSome && (after b2 frS).reg r == frS.reg r) = true by rw [after_eq run_b2]; decide)
+    (frS.reg r).isSome && (after b2 frS).reg r == frS.reg r) = true by rw [after_eq run_b2]; native_decide)
   have h0v : (st2.data.regs.getXReg .X0).toBitVec = (okWord ((readScalars 8).run s).isSome).toBitVec := by
     show st2.data.regs.X0.toBitVec = _; rw [hok2, hX2]
   simp only [PcOk] at hpc3

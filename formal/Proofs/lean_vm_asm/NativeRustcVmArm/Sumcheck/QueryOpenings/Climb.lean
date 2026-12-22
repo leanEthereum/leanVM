@@ -62,7 +62,7 @@ private theorem uint_beq_false {x y : BitVec 64} (h : x.toNat ≠ y.toNat) : (x 
   beq_eq_false_iff_ne.mpr fun e ↦ h (congrArg BitVec.toNat e)
 
 private theorem countLT {n : Nat} (h : n ≤ queryCap) : (BitVec.ofNat 64 n).toNat = n :=
-  NativeRustcVm.toNat_ofNat_of_lt (h.trans_lt (by decide))
+  NativeRustcVm.toNat_ofNat_of_lt (h.trans_lt (by native_decide))
 
 private theorem root0 {d : DataMem} {b : BitVec 64} {root : RootW}
     (hr : WordsAt d b [root.digest[0], root.digest[3], root.digest[2], root.digest[1]]) :
@@ -95,7 +95,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   change st1.pc = (if !st.data.regs.X20.toBitVec.ult 227#64 then Labels.label label_21
     else Host.addrOf (k + b20Offset + b20.length)) at hpc1
   simp only [ht, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b20_next] at hpc1
-  have keep1 := atomKeep hm1 (regs := [.X8, .X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by decide)
+  have keep1 := atomKeep hm1 (regs := [.X8, .X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by native_decide)
   have get1 (r : XReg) (hr : r ∈ [XReg.X8, .X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) :=
     congrArg UInt64.toBitVec (keep1 r hr)
   have x211 : st1.data.regs.X21.toBitVec = BitVec.ofNat 64 j := (get1 .X21 (by simp)).trans h.x21
@@ -107,7 +107,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     rw [x211, parityBits]
     rcases (show j % 2 = 0 ∨ j % 2 = 1 by omega) with hh | hh <;> rw [hh] <;> rfl
   refine readRegs hp b21_in_code (by simp [b21]) run_b21 rfl rfl hf1 hpc1 fun st2 hm2 hd2 hf2 hpc2 ↦ ?_
-  have keep2 := atomKeep hm2 (regs := [.X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by decide)
+  have keep2 := atomKeep hm2 (regs := [.X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by native_decide)
   have core2 : CoreAt a m0 root rows st2.data :=
     h.core.keep hf2 ((hd2.trans hd1).symm ▸ h.core.rootAt) ((hd2.trans hd1).symm ▸ h.core.rowsAt)
       (fun r hr ↦ by
@@ -149,7 +149,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     ((hd2.trans hd1).symm ▸ h.nodes) h.cap hc2 arr1 hn2 arr3 fun st3 hpc3 hf3 hsv3 hr3 hrows3 htag hpost ↦ ?_
   have core3 := core2.keep hf3 hr3 hrows3 (saved_core hsv3)
   refine readRegs hp b22_in_code (by simp [b22]) run_b22 rfl rfl hf3 hpc3 fun st4 hm4 hd4 hf4 hpc4 ↦ ?_
-  have keep4 := atomKeep hm4 (regs := [.X19, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by decide)
+  have keep4 := atomKeep hm4 (regs := [.X19, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by native_decide)
   have core4 := core3.keep hf4 (hd4.symm ▸ hr3) (hd4.symm ▸ hrows3) (fun r hr ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact keep4 _ (by simp))
@@ -178,7 +178,7 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       (congrArg UInt64.toBitVec (prev .X21 rfl (by simp) (by simp) (by simp))).trans h.x21
     have x274 := toBits_eq core4.x27
     refine readRegs hp b23_in_code (by simp [b23]) run_b23 rfl rfl hf4 hpc4 fun st5 hm5 hd5 hf5 hpc5 ↦ ?_
-    have keep5 := atomKeep hm5 (regs := [.X19, .X22, .X23, .X24, .X27, .X28, .X29]) (by decide)
+    have keep5 := atomKeep hm5 (regs := [.X19, .X22, .X23, .X24, .X27, .X28, .X29]) (by native_decide)
     have core5 := core4.keep hf5 (hd5.symm ▸ core4.rootAt) (hd5.symm ▸ core4.rowsAt) (fun r hr ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact keep5 _ (by simp))
@@ -258,7 +258,7 @@ theorem tail_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (hrun : (queryOpenings m0.regs.X2.toNat Q).run s = tailRun root rows root.height leaves sr) :
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
   refine readRegs hp b18_in_code (by simp [b18]) run_b18 rfl rfl hf hpc fun st1 hm1 hd1 hf1 hpc1 ↦ ?_
-  have r1 := atomKeep hm1 (regs := [.X19, .X20, .X23, .X27, .X28, .X29]) (by decide)
+  have r1 := atomKeep hm1 (regs := [.X19, .X20, .X23, .X27, .X28, .X29]) (by native_decide)
   have x191 := (congrArg UInt64.toBitVec (r1 .X19 (by simp))).trans h19
   have x201 := (congrArg UInt64.toNat (r1 .X20 (by simp))).trans h20
   have x231 := (congrArg UInt64.toBitVec (r1 .X23 (by simp))).trans h23
@@ -297,7 +297,7 @@ theorem tail_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
       rw [show (st1.data.regs.getXReg .X19).toBitVec = merkle m0 from x191]
       change off (merkle m0) 10848 = off (merkle m0) (merkleNodesOff (1 % 2))
-      rw [show merkleNodesOff (1 % 2) = 10848 by decide]
+      rw [show merkleNodesOff (1 % 2) = 10848 by native_decide]
     have x232 := (hm2.regs .X23 (.reg .X23) rfl).trans x231
     have x242 := UInt64.toBitVec_inj.mp ((hm2.regs .X24 (.load 0 0 8) rfl).trans l0)
     have x272 := (congrArg BitVec.toNat (hm2.regs .X27 (.reg .X27) rfl)).trans x271

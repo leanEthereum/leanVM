@@ -35,7 +35,7 @@ private theorem compareWord (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
     Env.wf_of ⟨⟨frame_mapped_at hpre hf, frame_no_wrap hpre⟩, ⟨hm0, hnw⟩, trivial⟩
       (List.pairwise_pair.mpr ha)
   have hmatch : Match (frameEnv m0 st.data frameBytes [(base, 32)]) digestS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 frame_le (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 frame_le (by native_decide), rfl, nofun, trivial⟩
       (hf.frame.sp.trans (eval_ptr rfl).symm) ⟨hm, trivial⟩ trivial trivial trivial
   refine readBlock hp hb hne hex hwf hmatch rfl hmem hsp hf hpc fun st' hm' hd' hf' hpc' ↦ ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, hleft, hright] at hpc'
@@ -73,28 +73,28 @@ private theorem compareNode (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
       (queryOpenings m0.regs.X2.toNat Q).run s = none :=
     fun i hi hne ↦ hbad fun he ↦ hne (by rw [he])
   refine compareWord hp hpre b30_in_code (by simp [b30]) run_b30 hm0 hnw ha hx9 hf hpc hx0 rfl rfl rfl
-    (load_ofMachine (r := 1) (o := 0) rfl (nodeWord 0 (by decide)))
-    (congrArg UInt64.toBitVec hx24) (bad 0 (by decide)) fun h0 st1 hm1 hd1 hf1 hpc1 ↦ ?_
+    (load_ofMachine (r := 1) (o := 0) rfl (nodeWord 0 (by native_decide)))
+    (congrArg UInt64.toBitVec hx24) (bad 0 (by native_decide)) fun h0 st1 hm1 hd1 hf1 hpc1 ↦ ?_
   have hc1 := hpc1.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b30_next]))
   have x01 := (hm1.regs .X0 (.reg .X0) rfl).trans hx0
   have x91 : st1.data.regs.X9.toBitVec = off base 24 := hm1.regs .X9 (.ptr 1 24) rfl
   refine compareWord hp hpre b31_in_code (by simp [b31]) run_b31 (hd1.symm ▸ hm0) hnw ha x91 hf1 hc1 x01 rfl rfl rfl
-    (load_ofMachine (r := 1) (o := 8) rfl (hd1.symm ▸ nodeWord 1 (by decide)))
-    (load_ofMachine (r := 0) (o := 24) rfl (hd1.symm ▸ r1)) (bad 1 (by decide)) fun h1 st2 hm2 hd2 hf2 hpc2 ↦ ?_
+    (load_ofMachine (r := 1) (o := 8) rfl (hd1.symm ▸ nodeWord 1 (by native_decide)))
+    (load_ofMachine (r := 0) (o := 24) rfl (hd1.symm ▸ r1)) (bad 1 (by native_decide)) fun h1 st2 hm2 hd2 hf2 hpc2 ↦ ?_
   have hc2 := hpc2.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b31_next]))
   have x02 := (hm2.regs .X0 (.reg .X0) rfl).trans x01
   have x92 : st2.data.regs.X9.toBitVec = off base 24 := hm2.regs .X9 (.ptr 1 24) rfl
   have d2 := hd2.trans hd1
   refine compareWord hp hpre b32_in_code (by simp [b32]) run_b32 (d2.symm ▸ hm0) hnw ha x92 hf2 hc2 x02 rfl rfl rfl
-    (load_ofMachine (r := 1) (o := 16) rfl (d2.symm ▸ nodeWord 2 (by decide)))
-    (load_ofMachine (r := 0) (o := 16) rfl (d2.symm ▸ r2)) (bad 2 (by decide)) fun h2 st3 hm3 hd3 hf3 hpc3 ↦ ?_
+    (load_ofMachine (r := 1) (o := 16) rfl (d2.symm ▸ nodeWord 2 (by native_decide)))
+    (load_ofMachine (r := 0) (o := 16) rfl (d2.symm ▸ r2)) (bad 2 (by native_decide)) fun h2 st3 hm3 hd3 hf3 hpc3 ↦ ?_
   have hc3 := hpc3.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b32_next]))
   have x03 := (hm3.regs .X0 (.reg .X0) rfl).trans x02
   have x93 : st3.data.regs.X9.toBitVec = off base 24 := hm3.regs .X9 (.ptr 1 24) rfl
   have d3 := hd3.trans d2
   refine compareWord hp hpre b33_in_code (by simp [b33]) run_b33 (d3.symm ▸ hm0) hnw ha x93 hf3 hc3 x03 rfl rfl rfl
-    (load_ofMachine (r := 1) (o := 24) rfl (d3.symm ▸ nodeWord 3 (by decide)))
-    (load_ofMachine (r := 0) (o := 8) rfl (d3.symm ▸ r3)) (bad 3 (by decide)) fun h3 st4 hm4 hd4 hf4 hpc4 ↦ ?_
+    (load_ofMachine (r := 1) (o := 24) rfl (d3.symm ▸ nodeWord 3 (by native_decide)))
+    (load_ofMachine (r := 0) (o := 8) rfl (d3.symm ▸ r3)) (bad 3 (by native_decide)) fun h3 st4 hm4 hd4 hf4 hpc4 ↦ ?_
   have x04 := (hm4.regs .X0 (.reg .X0) rfl).trans x03
   have x94 : st4.data.regs.X9.toBitVec = off base 64 := hm4.regs .X9 (.ptr 1 64) rfl
   have p8 := (hm4.regs .X8 (.reg .X8) rfl).trans ((hm3.regs .X8 (.reg .X8) rfl).trans

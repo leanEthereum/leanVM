@@ -43,7 +43,7 @@ def i2 : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .p
 def i3 : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 
 /-- Four instructions: `logSize = 2`. -/
-def prog : LeanIsaProgram := ⟨2, by decide, ![i0, i1, i2, i3]⟩
+def prog : LeanIsaProgram := ⟨2, by native_decide, ![i0, i1, i2, i3]⟩
 
 example : prog.fetch 1 = some i0 := by simpa [prog] using prog.fetch_gpow 0
 example : prog.fetch g = some i1 := by simpa [prog] using prog.fetch_gpow 1
@@ -51,7 +51,7 @@ example : prog.fetch (addressOfIndex 2) = some i2 := prog.fetch_gpow 2
 example : prog.fetch (addressOfIndex 3) = some i3 := prog.fetch_gpow 3
 -- The sentinel slot is the last instruction; one past it, and `0`, fetch nothing.
 example : prog.fetch (addressOfIndex 4) = none := by
-  rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none]
+  rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by native_decide) (by native_decide), Option.map_none]
 example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Opcodes -/
@@ -101,7 +101,7 @@ example : largest.fetch (addressOfIndex (2 ^ 30 - 1)) = some i0 :=
   largest.fetch_gpow ⟨2 ^ 30 - 1, by decide⟩
 
 /-- `2 ^ 31` instructions is not a program. -/
-example : ¬ 31 ≤ maxLogBytecode := by decide
+example : ¬ 31 ≤ maxLogBytecode := by native_decide
 
 /-!
 ## Addressing, the image, and the public input
@@ -120,30 +120,30 @@ packs two lanes per word, one per limb; its checks are compiled
 /-- `gLog?_spec` applies at the memory cap. -/
 example (a : K) (i : Fin (2 ^ maxLogMem)) : addressIndex? maxLogMem a = some i ↔ a =
     addressOfIndex i :=
-  gLog?_spec (by decide)
+  gLog?_spec (by native_decide)
 
 /-- `gLog?_spec` applies at the bytecode cap. -/
 example (a : K) (i : Fin (2 ^ maxLogBytecode)) : addressIndex? maxLogBytecode a = some i ↔ a = addressOfIndex i :=
-  gLog?_spec (by decide)
+  gLog?_spec (by native_decide)
 
 /-- Index `0` is address `1`, at the floor and in a one-cell memory. -/
-example : addressIndex? minLogMem 1 = some 0 := (gLog?_spec (by decide)).mpr (pow_zero g).symm
-example : addressIndex? 0 1 = some 0 := (gLog?_spec (by decide)).mpr (pow_zero g).symm
+example : addressIndex? minLogMem 1 = some 0 := (gLog?_spec (by native_decide)).mpr (pow_zero g).symm
+example : addressIndex? 0 1 = some 0 := (gLog?_spec (by native_decide)).mpr (pow_zero g).symm
 
 /-- `g ^ 4000` has index `4000` in a memory of `2^16` cells. -/
-example : addressIndex? 16 (addressOfIndex 4000) = some ⟨4000, by decide⟩ := (gLog?_spec (by decide)).mpr rfl
+example : addressIndex? 16 (addressOfIndex 4000) = some ⟨4000, by decide⟩ := (gLog?_spec (by native_decide)).mpr rfl
 
 /-- A one-cell memory has no second address. -/
 example : addressIndex? 0 g = none := by
-  have h := gLog?_gpow_eq_none (κ := 0) (j := 1) (by decide) (by decide)
+  have h := gLog?_gpow_eq_none (κ := 0) (j := 1) (by native_decide) (by native_decide)
   rwa [addressOfIndex, pow_one] at h
 
 /-- One past the end of a sixteen-cell memory is no address. -/
-example : addressIndex? 4 (addressOfIndex 16) = none := gLog?_gpow_eq_none (by decide) (by decide)
+example : addressIndex? 4 (addressOfIndex 16) = none := gLog?_gpow_eq_none (by native_decide) (by native_decide)
 
 /-- A nonzero word that is no small power is no address: `g + 1 ≠ g ^ i` for `i < 4`. -/
 example : addressIndex? 2 (g + 1) = none :=
-  gLog?_eq_none_iff.mpr fun i ↦ by fin_cases i <;> decide +kernel
+  gLog?_eq_none_iff.mpr fun i ↦ by fin_cases i <;> native_decide
 
 /-! ### The image -/
 
@@ -152,23 +152,23 @@ def image : MemoryImage 4 := fun i ↦ E.ofLimbs (K.ofBits i) (K.ofBits (2 * i))
 
 example : image 5 = E.ofLimbs (K.ofBits 5) (K.ofBits 10) 0 := rfl
 
-example : image.read 1 = some (image 0) := by simpa using MemoryImage.read_gpow (by decide) image 0
+example : image.read 1 = some (image 0) := by simpa using MemoryImage.read_gpow (by native_decide) image 0
 example : image.read (addressOfIndex 5) = some (image 5) := MemoryImage.read_gpow
-    (by decide) image 5
+    (by native_decide) image 5
 example : image.read (addressOfIndex 15) = some (image 15) := MemoryImage.read_gpow
-    (by decide) image 15
+    (by native_decide) image 15
 example : image.read (addressOfIndex 16) = none := by
-  rw [MemoryImage.read, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none]
+  rw [MemoryImage.read, gLog?_gpow_eq_none (by native_decide) (by native_decide), Option.map_none]
 example : image.read 0 = none := MemoryImage.read_zero image
 
 /-- The read lemmas apply at the floor and at the cap. -/
 example (L : MemoryImage minLogMem) (i : Fin (2 ^ minLogMem)) : L.read (addressOfIndex i) = some
     (L i) :=
-  MemoryImage.read_gpow (by decide) L i
+  MemoryImage.read_gpow (by native_decide) L i
 
 example (L : MemoryImage maxLogMem) (i : Fin (2 ^ maxLogMem)) : L.read (addressOfIndex i) = some
     (L i) :=
-  MemoryImage.read_gpow (by decide) L i
+  MemoryImage.read_gpow (by native_decide) L i
 
 /-- Reading `0` fails for every size, the cap included. -/
 example (L : MemoryImage 40) : L.read 0 = none := MemoryImage.read_zero L
@@ -187,7 +187,7 @@ example : input.word1 = E.ofLimbs (K.ofBits 3) (K.ofBits 4) 0 := rfl
 #guard (PublicInput.mk ![1, K.ofBits 5, K.ofBits 3, K.ofBits 4]).word0 ≠ input.word0
 
 /-- Distinct inputs are distinct words, on a concrete pair. -/
-example : (⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicInput) ≠ ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 5]⟩ := by decide
+example : (⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicInput) ≠ ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 5]⟩ := by native_decide
 
 end
 

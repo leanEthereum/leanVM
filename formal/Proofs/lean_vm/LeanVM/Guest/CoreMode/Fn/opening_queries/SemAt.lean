@@ -111,7 +111,7 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
 theorem oq_rows : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 ∧ p.2.2.1 ≠ p.1 ∧ p.2.2.1 ≠ p.2.1 ∧
     oqWp p.2.2.2.oq (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2.oq) + 2 < GB ∧
     oqWp p.2.2.2.oq oqAf + 2 < GB := by
-  decide +kernel
+  native_decide
 
 /-- **The loop's obligations at an honest instance**, for core data of the deployed loop with the registry's
 contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
@@ -136,13 +136,13 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
   have hxpost' : Cf.xpost = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)
   obtain ⟨es0, vs0, -, hw0, -⟩ := hB.path
   have hag' : ∀ k, k ≤ 24 → σ' (.n k) = σ (.n k) := fun k hk ↦ hag (.n k) (by show k < GB; unfold GB; omega)
-  have hQ' : σ' (.n oqQueries) = σ (.n oqQueries) := hag' _ (by decide)
-  have hX' : σ' (.n oqX) = σ (.n oqX) := hag' _ (by decide)
-  have hnl' : σ' (.n oqNLast) = gen ^ (n - 1) := (hag' _ (by decide)).trans hnl
+  have hQ' : σ' (.n oqQueries) = σ (.n oqQueries) := hag' _ (by native_decide)
+  have hX' : σ' (.n oqX) = σ (.n oqX) := hag' _ (by native_decide)
+  have hnl' : σ' (.n oqNLast) = gen ^ (n - 1) := (hag' _ (by native_decide)).trans hnl
   have hg0 : σ' (.n GB) = σ' (.n (oqWp p.2.2.2.oq (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2.oq) + 2)) :=
     (hσg 0 _ rfl).trans (hag (.n _) hvb).symm
   have hg1 : σ' (.n (GB + 1)) = σ' (.n (if p.2.2.2.base = 1 then 14 else 12)) :=
-    (hσg 1 _ rfl).trans (hag' _ (by split_ifs <;> decide)).symm
+    (hσg 1 _ rfl).trans (hag' _ (by split_ifs <;> native_decide)).symm
   rcases hb01 with hb0 | hb1
   · have hne1 : ¬ p.2.2.2.base = 1 := by omega
     have hbody : Cf.fn.body = oqLoop0T p.2.2.2.oq Cf.fn.id := by
@@ -158,7 +158,7 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     simp only [oqC_zero, one_mul] at h
     rcases h with h | h | ⟨h, -⟩
     · exact .inl h
-    · exact .inr (by rw [hag' 16 (by decide)]; exact h)
+    · exact .inr (by rw [hag' 16 (by native_decide)]; exact h)
     · exact h.elim
   · have hbody : Cf.fn.body = oqLoop1T p.2.2.2.oq level0RowsFns Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb1] at h; rw [hid]; exact h.1
@@ -172,8 +172,8 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     simp only [oqC_one] at h
     rcases h with h | h | ⟨-, h⟩
     · exact .inl h
-    · exact .inr (.inl (by rw [hag' 18 (by decide)]; exact h))
-    · exact .inr (.inr (by rw [hag' 24 (by decide)]; exact h))
+    · exact .inr (.inl (by rw [hag' 18 (by native_decide)]; exact h))
+    · exact .inr (.inr (by rw [hag' 24 (by native_decide)]; exact h))
 
 /-- **`opening_queries`' obligations at an honest instance**, for core data of the deployed specialization with the
 registry's contracts (its own, its loop's, at level 0 `opening_first`'s), its run exempt at return every query's fold
@@ -195,22 +195,22 @@ theorem oqMain_semAt {r : Ref} {I : Inst} (hM : OqM r I) {p : FnId × FnId × Fn
   have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)
   have hxpost' : ∀ q ∈ Cf.xpost, q = oqXpost := fun q hq ↦ beq_iff_eq.mp (hxpost q hq)
   have hag' : ∀ k, k ≤ 24 → σ' (.n k) = σ (.n k) := fun k hk ↦ hag (.n k) (by show k < GB; unfold GB; omega)
-  have hnl' : σ' (.n oqMNLast) = gen ^ (n - 1) := (hag' _ (by decide)).trans hnl
-  have hNv' : σ' (.n oqMN) = gen ^ N := (hag' _ (by decide)).trans hNv
+  have hnl' : σ' (.n oqMNLast) = gen ^ (n - 1) := (hag' _ (by native_decide)).trans hnl
+  have hNv' : σ' (.n oqMN) = gen ^ N := (hag' _ (by native_decide)).trans hNv
   have hN : N < 2 ^ 32 := by
     have : N ≤ oqC p.2.2.2.base * N := Nat.le_mul_of_pos_left _ (by unfold oqC; split_ifs <;> omega)
     omega
   rcases hb01 with hb0 | hb1
   · obtain rfl : odd = 0 := by omega
     have hcov' : EndExec.MarksCover r.img.read (σ' (.n oqMQueries)) 0 n := by
-      rw [hag' _ (by decide)]; exact hcov
+      rw [hag' _ (by native_decide)]; exact hcov
     exact oqMain0_semF hb0 hbm hpm (by rw [hid]; exact hsm) (by rw [hsml, hb0]; rfl) (by rw [hid]; exact hlm)
       hxpre' hxpost' hB.holds hN (by omega) hn1 hnl' hNv' (by rw [hnN, hb0]; simp [oqC]) hcov'
   · have hcov' : EndExec.MarksCover r.img.read (σ' (.n oqMQueries)) odd n := by
-      rw [hag' _ (by decide)]; exact hcov
+      rw [hag' _ (by native_decide)]; exact hcov
     exact oqMain1_semF hb1 hbm hpm (by rw [hid]; exact hsm) (hsmf hb1) (by rw [hsml, hb1]; rfl)
       (by rw [hid]; exact hfm') (by rw [hid]; exact hlm) hfl hxpre' hxpost' hB.holds hN (by omega) hn1
-      hnl' hNv' (by rw [← hb1]; exact hodd) ((hag' _ (by decide)).trans (hoddv hb1))
+      hnl' hNv' (by rw [← hb1]; exact hodd) ((hag' _ (by native_decide)).trans (hoddv hb1))
       (by rw [hnN, hb1]; simp [oqC]) hcov'
 
 end

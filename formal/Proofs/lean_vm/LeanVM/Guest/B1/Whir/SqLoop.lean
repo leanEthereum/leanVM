@@ -128,7 +128,7 @@ theorem sqLoop_step (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth)) 
   obtain ⟨hK, c30, m31, a32, hAd, l12⟩ := hK3
   have hz : PadRunOk σ 12 := osPad_ok (pad := none) (k := 12) (fun _ h ↦ by cases h) hpd
   have rK := osPerm_loaded (ps := []) rfl (by simp) rfl (by simp [pendCells]) hz (by omega) hK
-  have hcz := osPerm_cap_limb2 (k := 0) (xs := []) (by decide) rfl (padRunOk_zeros hz (by omega)) hK
+  have hcz := osPerm_cap_limb2 (k := 0) (xs := []) (by native_decide) rfl (padRunOk_zeros hz (by omega)) hK
   have hstep : SqStep rd (σ (.n 6)) (σ (.n 33)) (σ (.n 32)) :=
     ⟨_, stLoadT_capAt hst hcz, addrT_stateAt (by simp [osRun]) hAd rK,
       challengeT_value (s0 := .n 17) (s1 := .n 18) (b := 30) ⟨c30, m31, a32⟩

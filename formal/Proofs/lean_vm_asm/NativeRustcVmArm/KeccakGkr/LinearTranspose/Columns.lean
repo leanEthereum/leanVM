@@ -48,11 +48,11 @@ variable [Host] {m0 : MachineData} {ws : Array EW} {k : Nat}
 omit [Host] in
 private theorem setup_exec (p : Pass) : ∃ T, SetupCert p T := by
   cases p
-  · exact ⟨_, e5, by decide +kernel, rfl, by decide +kernel, rfl, rfl, rfl⟩
-  · exact ⟨_, e7, by decide +kernel, rfl, by decide +kernel, rfl, rfl, trivial⟩
-  · exact ⟨_, e9, by decide +kernel, rfl, by decide +kernel, rfl, rfl, rfl⟩
-  · exact ⟨_, e11, by decide +kernel, rfl, by decide +kernel, rfl, rfl, rfl⟩
-  · exact ⟨_, e13, by decide +kernel, rfl, by decide +kernel, rfl, rfl, rfl⟩
+  · exact ⟨_, e5, by native_decide, rfl, by native_decide, rfl, rfl, rfl⟩
+  · exact ⟨_, e7, by native_decide, rfl, by native_decide, rfl, rfl, trivial⟩
+  · exact ⟨_, e9, by native_decide, rfl, by native_decide, rfl, rfl, rfl⟩
+  · exact ⟨_, e11, by native_decide, rfl, by native_decide, rfl, rfl, rfl⟩
+  · exact ⟨_, e13, by native_decide, rfl, by native_decide, rfl, rfl, rfl⟩
 
 private theorem setup_at (hp : Placed code k) (p : Pass) : p.setup.IsInfixAt Host.prog (k + p.setupOffset) := by
   cases p
@@ -95,12 +95,12 @@ private theorem enter_col (hp : Placed code k) (hpre : LinearTransposePre ws m0)
   refine exec_at (setup_at hp p) ht.step (Env.wf_nil _) hc (match_nil _) fun s' hm hc' ↦ ?_
   have hb' := hctx.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok ht.saved
   have hctx' := ctx_keep hctx hb' (KeccakGkr.Match.regs_keep (match_nil _) hm _ ht.ctx)
-  have he : p.setupOffset + p.setup.length = p.head := by cases p <;> decide
+  have he : p.setupOffset + p.setup.length = p.head := by cases p <;> native_decide
   simp only [PcOk, Nat.add_assoc, he] at hc'
   have hd := hm.dmem_eq (Env.wf_nil _) ht.mem
   obtain ⟨h8, h9, h10⟩ := setup_regs p hctx hm ht
   exact col_loop hp hpre (p := p) (z := 0) hc'
-    ⟨hctx', ⟨by rw [hd]; exact hmem.g, by rw [hd, Nat.add_zero]; exact hmem.c⟩, by decide, h8, h9, h10⟩
+    ⟨hctx', ⟨by rw [hd]; exact hmem.g, by rw [hd, Nat.add_zero]; exact hmem.c⟩, by native_decide, h8, h9, h10⟩
 
 theorem columns (hp : Placed code k) (hpre : LinearTransposePre ws m0) {s : MachineState}
     (hc : s.pc = Host.addrOf (k + b5Offset)) (h : GDone m0 ws s.data) :

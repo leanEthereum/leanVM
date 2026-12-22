@@ -259,7 +259,7 @@ theorem length_shRoot : (shRoot pk).length = 20 := by simp [shRoot, HashSig.valu
 theorem length_shMsg : (shMsg m).length = 40 := by simp [shMsg]
 theorem length_shSig : (shSig σ).length = 6772 := by
   simp only [shSig, Vector.length_toList]
-  decide
+  native_decide
 theorem length_shR : (shR σ).length = 20 := by
   simp only [shR, List.length_take, length_shSig, HashSig.valueBytes]; rfl
 

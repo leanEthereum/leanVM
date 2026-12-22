@@ -57,10 +57,10 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hown : b.owner < 6 := blockOwner h hj
   have howner : b.owner < nTables := by simpa only [nTables_eq_six] using hown
   have hwf := tableLayoutWf h hst.fr.kept
-  have hh := hst.lift (by decide) 0 rs
+  have hh := hst.lift (by native_decide) 0 rs
   have hm := matchTableLayout h hj hst
-  have hstart : env.regs .X29 = (tableWord b.owner 2).toBitVec := Holds.evc hh (s := .reg .X29) (i := 44) (by decide)
-  have hlen : env.regs .X28 = (tableWord b.owner 3).toBitVec := Holds.evc hh (s := .reg .X28) (i := 45) (by decide)
+  have hstart : env.regs .X29 = (tableWord b.owner 2).toBitVec := Holds.evc hh (s := .reg .X29) (i := 44) (by native_decide)
+  have hlen : env.regs .X28 = (tableWord b.owner 3).toBitVec := Holds.evc hh (s := .reg .X28) (i := 45) (by native_decide)
   have hguard := tablePaddingGuard_ok hown hstart hlen
   have hht : (tableLayoutRead 32).eval env = b.logRows.toUInt64.toBitVec := by
     rw [tableLayoutWord h hj hst (.inl rfl), ht_word h howner]
@@ -83,30 +83,30 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (.reg .X25, 134), (.reg .X21, 135), (.reg .X26, 36), (.reg .X22, 48), (.reg .X20, 45)]
   let D := tablePadKept.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := rs) (sz := [368, 128]) h.stack rfl
-    (b29_in_code.trans hp.1 (by simp [b29])) run_b29 hst.fr hh hwf hm rfl (by decide)
-    (D' := D) (E := E) (by decide) (by decide) ?_ ?_
+    (b29_in_code.trans hp.1 (by simp [b29])) run_b29 hst.fr hh hwf hm rfl (by native_decide)
+    (D' := D) (E := E) (by native_decide) (by native_decide) ?_ ?_
   · intro st hs p hp
     simp only [E, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only [Prod.fst, Prod.snd]
-    · rw [tval_write hs rfl rfl (by decide) (by intro i hi; interval_cases i <;> rfl), ofBitVec_eor,
-        Holds.evc hh (i := 40) (by decide), Holds.evc hh (i := 27) (by decide)]
+    · rw [tval_write hs rfl rfl (by native_decide) (by intro i hi; interval_cases i <;> rfl), ofBitVec_eor,
+        Holds.evc hh (i := 40) (by native_decide), Holds.evc hh (i := 27) (by native_decide)]
       change _ = (onesT SL (ptA m0) (j + 1)).c0
       rw [onesT_succ, add_c0, UInt64.xor_comm]
       rfl
-    · rw [tval_reg_of hs rfl, ofBitVec_eor, Holds.evc hh (i := 41) (by decide), Holds.evc hh (i := 28) (by decide)]
+    · rw [tval_reg_of hs rfl, ofBitVec_eor, Holds.evc hh (i := 41) (by native_decide), Holds.evc hh (i := 28) (by native_decide)]
       change _ = (onesT SL (ptA m0) (j + 1)).c1
       rw [onesT_succ, add_c1, UInt64.xor_comm]
       rfl
-    · rw [tval_write hs rfl rfl (by decide) (by intro i hi; interval_cases i <;> rfl), ofBitVec_eor,
-        Holds.evc hh (i := 42) (by decide), Holds.evc hh (i := 29) (by decide)]
+    · rw [tval_write hs rfl rfl (by native_decide) (by intro i hi; interval_cases i <;> rfl), ofBitVec_eor,
+        Holds.evc hh (i := 42) (by native_decide), Holds.evc hh (i := 29) (by native_decide)]
       change _ = (onesT SL (ptA m0) (j + 1)).c2
       rw [onesT_succ, add_c2, UInt64.xor_comm]
       rfl
-    · rw [tval_reg_of hs rfl, tableAdd, Holds.evc hh (i := 34) (by decide)]
+    · rw [tval_reg_of hs rfl, tableAdd, Holds.evc hh (i := 34) (by native_decide)]
       change UInt64.ofBitVec ((m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j)) + BitVec.ofNat 64 16) = _
       rw [NativeRustcVm.addr_add_add, show 80 + 16 * j + 16 = 80 + 16 * (j + 1) by omega]
       rfl
-    · rw [tval_reg_of hs rfl, tableAdd, Holds.evc hh (i := 35) (by decide)]
+    · rw [tval_reg_of hs rfl, tableAdd, Holds.evc hh (i := 35) (by native_decide)]
       change UInt64.ofBitVec ((m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j)) + BitVec.ofNat 64 16) = _
       rw [NativeRustcVm.addr_add_add, show 8 + 16 * j + 16 = 8 + 16 * (j + 1) by omega]
       rfl
@@ -114,19 +114,19 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rfl
     · rw [tval_reg_of hs rfl, tableEvalIte hguard, tablePaddingPointer hstart]
       rfl
-    · rw [tval_reg_of hs rfl, tableEvalIte hguard, Holds.evc hh (i := 45) (by decide), UInt64.ofBitVec_toBitVec]
+    · rw [tval_reg_of hs rfl, tableEvalIte hguard, Holds.evc hh (i := 45) (by native_decide), UInt64.ofBitVec_toBitVec]
   · intro st hs pc hs'
     have stc : St m0 (TV SL m0 L rows bl Fm j) tablePadKept st.data :=
-      ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
+      ⟨hs'.fr, Holds.sub hs'.hd (by native_decide)⟩
     have hp0 : st.data.regs.X0.toBitVec = frameWord m0 224 := hs.regs .X0 _ rfl
     have hp1 : st.data.regs.X1 = stackArg m0 40 :=
-      reg_of hh hs (r := .X1) (s := .load 0 112 8) (i := 13) rfl (List.contains_iff_mem.mp (by decide))
+      reg_of hh hs (r := .X1) (s := .load 0 112 8) (i := 13) rfl (List.contains_iff_mem.mp (by native_decide))
     have hp2 : st.data.regs.X2.toNat = min b.logRows (stackArg m0 48).toNat := by
       change (st.data.regs.getXReg .X2).toBitVec.toNat = _
       rw [hs.regs .X2 _ rfl]
       change (if (SBool.cmp .ult .W64 (tableLayoutRead 32) (.reg .X27)).eval env
         then (tableLayoutRead 32).eval env else (Sym.reg .X27).eval env).toNat = _
-      have hn : (Sym.reg .X27).eval env = (stackArg m0 48).toBitVec := Holds.evc hh (i := 14) (by decide)
+      have hn : (Sym.reg .X27).eval env = (stackArg m0 48).toBitVec := Holds.evc hh (i := 14) (by native_decide)
       rw [cmp_ult env hht hn, hlen']
       by_cases hc : b.logRows < (stackArg m0 48).toNat
       · rw [ite_eq_left (by simp [hc]), hht, UInt64.toNat_toBitVec, hlen', Nat.min_eq_left (by omega)]
@@ -144,13 +144,13 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
         unfold NoWrap at ht ⊢
         omega
       · exact NativeRustcVm.Apart.mono hpt.2 (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)
-    have hmaps := frame_operand h stc.fr (o := 224) (n := 24) (by decide) (by decide) le_pw
+    have hmaps := frame_operand h stc.fr (o := 224) (n := 24) (by native_decide) (by native_decide) le_pw
     have hPre : PaddingWeightPre st.data := by
-      refine ⟨stc.fr.stackOk h.stack (by decide) le_pw, lt_of_le_of_lt hp2le h.pn, ?_, hp0 ▸ hmaps.1, hp0 ▸ hmaps.2⟩
+      refine ⟨stc.fr.stackOk h.stack (by native_decide) le_pw, lt_of_le_of_lt hp2le h.pn, ?_, hp0 ▸ hmaps.1, hp0 ▸ hmaps.2⟩
       rw [show st.data.regs.X1 = stackArg m0 40 from hp1]
       exact ⟨Bus.Fr.readable stc.fr hsmall.1, Bus.Fr.offStack stc.fr h.stack hsmall.2 le_pw⟩
     rw [show k + b29Offset + b29.length = k + b30Offset by rw [Nat.add_assoc, b29_next]] at pc
-    refine St.call h stc le_pw (lo := 224) (n := 24) (by decide) (by decide) hpw pc hPre ?_ ?_
+    refine St.call h stc le_pw (lo := 224) (n := 24) (by native_decide) (by native_decide) hpw pc hPre ?_ ?_
     · intro m' hq
       have hc : Changes st.data m' paddingWeightStack (frameWord m0 224) 24 := hp0 ▸ hq.2.1
       exact ⟨NativeRustcVm.SameOutside.mono hc fun _ hq ↦ hq.elim (fun hq ↦ .inr (.inl hq)) .inl, hq.2.2⟩
@@ -162,11 +162,11 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [hp0, hp3, he, paddingWeight_mod64 _ _ (by
         have hs : (ptA m0).size = (stackArg m0 48).toNat := by simp [ptA, accArgs, slice]
         simpa [Array.size_extract, hs] using lt_of_le_of_lt (Nat.min_le_right b.logRows (stackArg m0 48).toNat) h.pn)] at hpval
-      have hB := frameworkWrites h.stack hs hwf (by decide)
-      have hC := sameLocalCall h.stack stc.fr.sp le_pw (by decide) hc
+      have hB := frameworkWrites h.stack hs hwf (by native_decide)
+      have hC := sameLocalCall h.stack stc.fr.sp le_pw (by native_decide) hc
       exact cont m' hf (tableScratchOnStack h hC (tableScratchOnStack h hB hg))
-        (tableLocalApart h stc.fr.sp le_pw (by decide) (by decide) (.inr (by decide)) hc
-          (EWAt.of_same hsel (same_block (F_le h) hs hwf (by decide) (by decide)) le_rfl))
+        (tableLocalApart h stc.fr.sp le_pw (by native_decide) (by native_decide) (.inr (by native_decide)) hc
+          (EWAt.of_same hsel (same_block (F_le h) hs hwf (by native_decide) (by native_decide)) le_rfl))
         hpval (tableFormsOnStack h hC (tableFormsOnStack h hB hG))
 
 end

@@ -50,7 +50,7 @@ theorem rtOk_of {σ : Val} {k : ℕ} {lv : OsLv}
     RtOk σ [k + 2 * 0 + 1, k + 2 * 1 + 1, k + 2 * 2 + 1, k + 2 * 3 + 1] lv := by
   intro j hj
   interval_cases j
-  exacts [h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide)]
+  exacts [h 0 (by native_decide), h 1 (by native_decide), h 2 (by native_decide), h 3 (by native_decide)]
 
 /-! ## The rates and the fold rounds -/
 
@@ -184,7 +184,7 @@ theorem osLevelMid_sound {V : FrameMap}
       m.2.co = f.2.co + 4 := by
     rw [hC.eq]; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   -- the query grind
-  have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by decide) hwt hoG
+  have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by native_decide) hwt hoG
   have hgok : ((oodPt F0 x0 x1 lv.logCols).2.absorb y0 dsObserve).GrindOk
       Whir.queryGrindingBits nn := by
     refine (grindOk_iff nn).mpr ?_
@@ -196,7 +196,7 @@ theorem osLevelMid_sound {V : FrameMap}
     have e : gr.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
         osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := emf.1.trans hFo.rts
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
-    have := hFo.rv 1 (by decide)
+    have := hFo.rv 1 (by native_decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
     rw [this]
     have hsq5 := hF.sq5

@@ -235,7 +235,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         print('deployed: words', words, 'l5A1', W.v('l5A1'))
         for lop, _, _ in W.OPS: print('  ', lop, instrs[lop])
     tail = lambda d, f: ('theorem %s_eq : %s B2C.fs = %d := by\n  unfold %s\n'
-                         '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
+                         '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by native_decide)]\n  decide +kernel\n'
                          % (d, d, W.v(d), d, g.by[W.L(f)] + 1, fnrules.fn_ids([W.L(f)])[1:-1]))
     return [
         dict(mod='DeployedC', key=2,

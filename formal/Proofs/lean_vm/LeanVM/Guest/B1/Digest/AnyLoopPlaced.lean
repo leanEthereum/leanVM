@@ -184,7 +184,7 @@ theorem anyLoop0_ok : loopShapeF (fn% «child_claim_list_any_loop0») fn_idx% «
     (loopPre (fn% «child_claim_list_any_loop0»)).all isAtomS = true ∧
     (atomsIn (loopPre (fn% «child_claim_list_any_loop0»))).all atomUnplaced = true ∧
     caShapeOk caMap0 (fn% «child_claim_list_any_loop0») claimBig = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_any_loop0` is complete, placed, popping its claims' indices**: the big frames
 (`anyLoop_completeAtBP`). -/
@@ -203,15 +203,15 @@ theorem anyLoop0_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
       (M * fs fn_idx% «child_claim_list_any_loop0» + fs (tailKey fn_idx% «child_claim_list_any_loop0»)) :=
   anyLoop_completeAtBP fs cert (coreProgram_find?_nth (j := idx% «child_claim_list_any_loop0»)
       (f := fn% «child_claim_list_any_loop0») (by kernel_rfl))
-    anyLoop0_ok.1 anyLoop0_ok.2.1 anyLoop0_ok.2.2.1 (by decide) ca_linked0 anyLoop0_ok.2.2.2
-    child_claim_list_any_loop0_iff (by decide) (by decide) (by decide) hM hk0 (by omega) (by rw [Nat.zero_add]; exact hx)
+    anyLoop0_ok.1 anyLoop0_ok.2.1 anyLoop0_ok.2.2.1 (by native_decide) ca_linked0 anyLoop0_ok.2.2.2
+    child_claim_list_any_loop0_iff (by native_decide) (by native_decide) (by native_decide) hM hk0 (by omega) (by rw [Nat.zero_add]; exact hx)
     hL hcs hmem hRc hR2 hR3
 
 theorem anyLoop1_ok : loopShapeF (fn% «child_claim_list_any_loop1») fn_idx% «child_claim_list_any_loop1» = true ∧
     (loopPre (fn% «child_claim_list_any_loop1»)).all isAtomS = true ∧
     (atomsIn (loopPre (fn% «child_claim_list_any_loop1»))).all atomUnplaced = true ∧
     caShapeOk caMap1 (fn% «child_claim_list_any_loop1») claimGroup = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_any_loop1` is complete, placed, popping its claims' indices**: the groups after `a`
 big frames (`anyLoop_completeAtBP`). -/
@@ -230,8 +230,8 @@ theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
       (M * fs fn_idx% «child_claim_list_any_loop1» + fs (tailKey fn_idx% «child_claim_list_any_loop1»)) :=
   anyLoop_completeAtBP fs cert (coreProgram_find?_nth (j := idx% «child_claim_list_any_loop1»)
       (f := fn% «child_claim_list_any_loop1») (by kernel_rfl))
-    anyLoop1_ok.1 anyLoop1_ok.2.1 anyLoop1_ok.2.2.1 (by decide) ca_linked1 anyLoop1_ok.2.2.2
-    child_claim_list_any_loop1_iff (by decide) (by decide)
+    anyLoop1_ok.1 anyLoop1_ok.2.1 anyLoop1_ok.2.2.1 (by native_decide) ca_linked1 anyLoop1_ok.2.2.2
+    child_claim_list_any_loop1_iff (by native_decide) (by native_decide)
     (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) hM hk0
     hN hx hL hcs hmem hRc hR2 hR3
 

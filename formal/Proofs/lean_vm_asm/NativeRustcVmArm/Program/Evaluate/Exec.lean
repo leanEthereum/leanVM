@@ -63,7 +63,7 @@ public theorem f_b0 : (∀ p ∈ slots, p.1 + 8 ≤ 224 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 224) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 /-- `b1` reads; `b2` spills `out`'s address at `8`; `b12` stores `None`. -/
 public theorem f_b12 :
@@ -74,7 +74,7 @@ public theorem f_b12 :
     keepsRegs oS (after b12 oS) (freeRegs slots) = true ∧
     (∀ w ∈ (after b12 oS).mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
     (∀ i < 8, findWrite 1 i (after b12 oS).mem = some (.lit 0, i)) := by
-  decide +kernel
+  native_decide
 
 /-- The frame's blocks keep the slots' registers and SP. -/
 public theorem f_keeps :
@@ -89,7 +89,7 @@ public theorem f_keeps :
     (∀ w ∈ (after b8 mulS).mem, w.r = 0 ∧ 104 ≤ w.off ∧ w.off + w.n ≤ 128) ∧
     keepsRegs frS (after b9 frS) (freeRegs slots) = true ∧ (after b9 frS).mem = [] ∧
     keepsRegs frS (after b10 frS) (freeRegs slots) = true ∧ (after b10 frS).mem = [] := by
-  decide +kernel
+  native_decide
 
 /-- `b11` and `b13`'s stores into `out`. -/
 public theorem f_out :
@@ -102,9 +102,9 @@ public theorem f_out :
     keepsRegs outS (after b13 outS) (freeRegs slots) = true ∧
     (∀ w ∈ (after b13 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
     (∀ i < 8, findWrite 1 i (after b13 outS).mem = some (.lit 0, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem f_b14 : restores slots 224 (after b14 frS) = true ∧ (after b14 frS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Program.Evaluate

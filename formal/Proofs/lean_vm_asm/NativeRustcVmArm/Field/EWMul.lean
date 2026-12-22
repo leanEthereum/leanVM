@@ -100,7 +100,7 @@ private theorem mul_call {m0 m1 : MachineData} {env : Env} {next : Int64} {st : 
       lane st'.data .X1 = (NativeRustcVm.Field.clmul a b).2 →
       (∀ r, calleeSaved r = true → lane st'.data r = lane st.data r) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
-  refine call g hF hpc (S := clmulStack) (by decide) hc id (fun _ _ h => h.2.2)
+  refine call g hF hpc (S := clmulStack) (by native_decide) hc id (fun _ _ h => h.2.2)
     fun st' hpc' hq hF' => cont st' hpc' hF' ?_ ?_ (fun r hr => congrArg UInt64.toBitVec (hq.2.2.2.1 r hr))
   · refine hq.1.trans ?_
     change (NativeRustcVm.Field.clmul (lane st.data .X0) (lane st.data .X1)).1 = _
@@ -124,11 +124,11 @@ private theorem mixed_products (hp : Placed code k) (hc : ClmulSpec)
     Eventually (step1 Host.exe) (Post m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
   have haOut := frameApart g ho
   refine scratch_data (r := .X19) (o := 8) (size := 8) g hF hsl (Readable.keep hr hF.kept) haOut hout
-    (hb hp b3_in_code (by decide)) run_b3 rfl (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun st3 hm3 hpc3 hf3 hs3 hw3 => ?_
-  have w0 := word_keep_write g (by decide : 8 + 8 ≤ 24) (by decide) hw3 (word_keep hF p0l (by decide))
-  have w1 := word_keep_write g (by decide : 8 + 8 ≤ 16) (by decide) hw3 (word_keep hF p1l (by decide))
-  have w2 := wb hm3 (o := 8) (by decide) (by decide +kernel)
+    (hb hp b3_in_code (by native_decide)) run_b3 rfl (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun st3 hm3 hpc3 hf3 hs3 hw3 => ?_
+  have w0 := word_keep_write g (by decide : 8 + 8 ≤ 24) (by native_decide) hw3 (word_keep hF p0l (by native_decide))
+  have w1 := word_keep_write g (by decide : 8 + 8 ≤ 16) (by native_decide) hw3 (word_keep hF p1l (by native_decide))
+  have w2 := wb hm3 (o := 8) (by native_decide) (by native_decide)
   rw [p2l] at w2
   have hx0 : lane st3.data .X0 = a.c0.toBitVec ^^^ a.c1.toBitVec := by
     rw [mixed hm3 (r₁ := .X27) (r₂ := .X25) rfl, a1, a0, BitVec.xor_comm]
@@ -149,12 +149,12 @@ private theorem mixed_products (hp : Placed code k) (hc : ClmulSpec)
   simp only [Nat.add_assoc, b3_next] at hpc4
   subst pc4
   refine scratch_data (r := .X19) (o := 0) (size := 8) g hf4 hs3 (Readable.keep hr hf4.kept) haOut hout4
-    (hb hp b4_in_code (by decide)) run_b4 rfl (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun st5 hm5 hpc5 hf5 hs5 hw5 => ?_
-  have w05 := word_keep_write g (by decide : 0 + 8 ≤ 24) (by decide) hw5 (word_keep hf4 w0 (by decide))
-  have w15 := word_keep_write g (by decide : 0 + 8 ≤ 16) (by decide) hw5 (word_keep hf4 w1 (by decide))
-  have w25 := word_keep_write g (by decide : 0 + 8 ≤ 8) (by decide) hw5 (word_keep hf4 w2 (by decide))
-  have w35 := wb hm5 (o := 0) (by decide) (by decide +kernel)
+    (hb hp b4_in_code (by native_decide)) run_b4 rfl (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun st5 hm5 hpc5 hf5 hs5 hw5 => ?_
+  have w05 := word_keep_write g (by decide : 0 + 8 ≤ 24) (by native_decide) hw5 (word_keep hf4 w0 (by native_decide))
+  have w15 := word_keep_write g (by decide : 0 + 8 ≤ 16) (by native_decide) hw5 (word_keep hf4 w1 (by native_decide))
+  have w25 := word_keep_write g (by decide : 0 + 8 ≤ 8) (by native_decide) hw5 (word_keep hf4 w2 (by native_decide))
+  have w35 := wb hm5 (o := 0) (by native_decide) (by native_decide)
   change lane m4 .X0 = (E1 a b).1 at e1l
   rw [e1l] at w35
   have hx0 : lane st5.data .X0 = a.c0.toBitVec ^^^ a.c2.toBitVec := by
@@ -175,7 +175,7 @@ private theorem mixed_products (hp : Placed code k) (hc : ClmulSpec)
   simp only [Nat.add_assoc, b4_next] at hpc6
   subst pc6
   refine block_data (r := .X19) g hf6 (Readable.keep hr hf6.kept) haOut hout6
-    (hb hp b5_in_code (by decide)) run_b5 rfl (by decide +kernel) rfl fun st7 hm7 hpc7 hf7 => ?_
+    (hb hp b5_in_code (by native_decide)) run_b5 rfl (by native_decide) rfl fun st7 hm7 hpc7 hf7 => ?_
   have hx0 : lane st7.data .X0 = a.c1.toBitVec ^^^ a.c2.toBitVec := by
     rw [mixed hm7 (r₁ := .X24) (r₂ := .X27) rfl, a26, a16, BitVec.xor_comm]
   have hx1 : lane st7.data .X1 = b.c1.toBitVec ^^^ b.c2.toBitVec := by
@@ -192,12 +192,12 @@ private theorem mixed_products (hp : Placed code k) (hc : ClmulSpec)
   simp only [Nat.add_assoc, b5_next] at hpc8
   subst pc8
   refine Eventually.mono (epilogue_data (r := .X19) g hf8 hs5 (Readable.keep hr hf8.kept) haOut hout8
-    (hb hp b6_in_code (by decide)) run_b6 rfl (by decide +kernel) (by decide +kernel))
+    (hb hp b6_in_code (by native_decide)) run_b6 rfl (by native_decide) (by native_decide))
     fun st ⟨hret, hso, hsv, hm⟩ => ⟨hret, ?_, hso, hsv⟩
   intro x y hx hy
   rw [← NativeRustcVm.ewOf_of_ewAt hx, ← NativeRustcVm.ewOf_of_ewAt hy, ← ha, ← hb']
-  exact reduced run_b6 hm (word_keep hf8 w05 (by decide)) (word_keep hf8 w15 (by decide))
-    (word_keep hf8 w25 (by decide)) (word_keep hf8 w35 (by decide)) p0h8 p1h8 p2h8 e1h8 e2l8 e2h8 e3l e3h
+  exact reduced run_b6 hm (word_keep hf8 w05 (by native_decide)) (word_keep hf8 w15 (by native_decide))
+    (word_keep hf8 w25 (by native_decide)) (word_keep hf8 w35 (by native_decide)) p0h8 p1h8 p2h8 e1h8 e2l8 e2h8 e3l e3h
 
 /-- `EW::mul` reads both cubic operands and returns their model product through X0. -/
 public theorem ewMul_spec (hp : Placed code k)
@@ -212,13 +212,13 @@ public theorem ewMul_spec (hp : Placed code k)
   have hb' : EWAt m0.dmem m0.regs.X2.toBitVec b := ewAt_readable hrB
   have hApartA := frameApart g hoA
   have hApartB := frameApart g hoB
-  have hB0 := splitBlock (hb hp b0_in_code (by decide)) (n := 9) (by decide)
-  have hB1 := splitBlock (hb hp b1_in_code (by decide)) (n := 1) (by decide)
-  have hB2 := splitBlock (hb hp b2_in_code (by decide)) (n := 1) (by decide)
+  have hB0 := splitBlock (hb hp b0_in_code (by native_decide)) (n := 9) (by native_decide)
+  have hB1 := splitBlock (hb hp b1_in_code (by native_decide)) (n := 1) (by native_decide)
+  have hB2 := splitBlock (hb hp b2_in_code (by native_decide)) (n := 1) (by native_decide)
   rw [show Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine prologue_data (used := used) (slots := savedSlots) (r := .X1) g hrA hApartA rfl hB0.1
-    run_b0a rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) fun st0 hm0 pc0 f0 sl0 => ?_
+    run_b0a rfl (by native_decide) (by native_decide) (by native_decide) fun st0 hm0 pc0 f0 sl0 => ?_
   have ha0 := loaded hm0 (r := .X25) rfl (by simpa using ha.limb0)
   have hleft0 := pointer hm0 (r := .X1) rfl
   have hright0 := copied hm0 (r := .X2) (r' := .X2) rfl
@@ -227,7 +227,7 @@ public theorem ewMul_spec (hp : Placed code k)
   change pc = Host.addrOf (k + b0Offset + 9) at pc0
   subst pc
   refine block_data (r := .X2) g f0 (Readable.keep hrB f0.kept) hApartB hright0 hB0.2
-    run_b0b rfl (by decide +kernel) rfl fun st1 hm1 pc1 f1 => ?_
+    run_b0b rfl (by native_decide) rfl fun st1 hm1 pc1 f1 => ?_
   have hb0w := loaded hm1 (r := .X1) rfl (by simpa using (operand g f0 hrB hoB hb').limb0)
   have ar0 := (copied hm1 (r := .X0) (r' := .X25) rfl).trans ha0
   refine mul_call g f1 pc1 hc ar0 hb0w fun st2 pc2 f2 p0l p0h keep2 => ?_
@@ -240,16 +240,16 @@ public theorem ewMul_spec (hp : Placed code k)
   change pct2 = Host.addrOf (k + b1Offset) at pc2
   subst pct2
   refine block_data (r := .X24) g f2 (Readable.keep hrA f2.kept) hApartA hleft2 hB1.1
-    run_b1a rfl (by decide +kernel) rfl fun st2a hm2a pc2a f2a => ?_
+    run_b1a rfl (by native_decide) rfl fun st2a hm2a pc2a f2a => ?_
   have ha12a := loaded hm2a (r := .X27) rfl (operand g f2 hrA hoA ha).limb1
   have hright2a := (copied hm2a (r := .X23) (r' := .X23) rfl).trans hright2
   obtain ⟨m2a, pct2a⟩ := st2a
   change pct2a = Host.addrOf (k + b1Offset + 1) at pc2a
   subst pct2a
   refine scratch_data (r := .X23) (o := 24) (size := 8) g f2a sl0 (Readable.keep hrB f2a.kept) hApartB
-    hright2a hB1.2 run_b1b rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    hright2a hB1.2 run_b1b rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     fun st3 hm3 pc3 f3 sl3 _ => ?_
-  have w0 := wb hm3 (o := 24) (by decide) (by decide +kernel)
+  have w0 := wb hm3 (o := 24) (by native_decide) (by native_decide)
   rw [(copied hm2a (r := .X0) (r' := .X0) rfl).trans p0l] at w0
   have p0h3 := (copied hm3 (r := .X22) (r' := .X1) rfl).trans ((copied hm2a (r := .X1) (r' := .X1) rfl).trans p0h)
   have ha13 := (copied hm3 (r := .X0) (r' := .X27) rfl).trans ha12a
@@ -267,17 +267,17 @@ public theorem ewMul_spec (hp : Placed code k)
   change pct4 = Host.addrOf (k + b2Offset) at pc4
   subst pct4
   refine block_data (r := .X24) g f4 (Readable.keep hrA f4.kept) hApartA hleft4 hB2.1
-    run_b2a rfl (by decide +kernel) rfl fun st4a hm4a pc4a f4a => ?_
+    run_b2a rfl (by native_decide) rfl fun st4a hm4a pc4a f4a => ?_
   have ha24a := loaded hm4a (r := .X24) rfl (operand g f4 hrA hoA ha).limb2
   have hright4a := (copied hm4a (r := .X23) (r' := .X23) rfl).trans hright4
   obtain ⟨m4a, pct4a⟩ := st4a
   change pct4a = Host.addrOf (k + b2Offset + 1) at pc4a
   subst pct4a
   refine scratch_data (r := .X23) (o := 16) (size := 8) g f4a sl3 (Readable.keep hrB f4a.kept) hApartB
-    hright4a hB2.2 run_b2b rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    hright4a hB2.2 run_b2b rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     fun st5 hm5 pc5 f5 sl5 hw5 => ?_
-  have w05 := word_keep_write g (by decide : 16 + 8 ≤ 24) (by decide) hw5 (word_keep f4a w0 (by decide))
-  have w1 := wb hm5 (o := 16) (by decide) (by decide +kernel)
+  have w05 := word_keep_write g (by decide : 16 + 8 ≤ 24) (by native_decide) hw5 (word_keep f4a w0 (by native_decide))
+  have w1 := wb hm5 (o := 16) (by native_decide) (by native_decide)
   rw [(copied hm4a (r := .X0) (r' := .X0) rfl).trans p1l] at w1
   have p1h5 := (copied hm5 (r := .X29) (r' := .X1) rfl).trans ((copied hm4a (r := .X1) (r' := .X1) rfl).trans p1h)
   have ha25 := (copied hm5 (r := .X0) (r' := .X24) rfl).trans ha24a

@@ -67,7 +67,7 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
   have hm : ([(val% «verify_sub» "kb[2]", 0), (val% «verify_sub» "kb[3]", 1), (val% «verify_sub» "kb[4]", 2), (val% «verify_sub» "kb[5]", 3), (val% «verify_sub» "kb[6]", 4),
       (val% «verify_sub» "kb[7]", 5), (val% «verify_sub» "tau_keccak_g", 5)] : List (ℕ × ℕ)).all
       (fun p ↦ (Res.topAtoms (fn% «verify_sub»).body).contains (Atom.load (.n p.1) (.n (val% «verify_sub» "dims_g")) (p.2 + 1))) = true := by
-    decide +kernel
+    native_decide
   have hm' : ∀ v t, (v, t) ∈ ([(val% «verify_sub» "kb[2]", 0), (val% «verify_sub» "kb[3]", 1), (val% «verify_sub» "kb[4]", 2), (val% «verify_sub» "kb[5]", 3), (val% «verify_sub» "kb[6]", 4),
       (val% «verify_sub» "kb[7]", 5), (val% «verify_sub» "tau_keccak_g", 5)] : List (ℕ × ℕ)) →
       t < 6 → σ (.n v) = Protocol.Verifier.gen ^ W.hs.getD t 0 := fun v t hvt ht6 ↦
@@ -78,7 +78,7 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
         Atom.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")),
         Atom.const (.n (val% «verify_sub» "s17#1")) (word 2 0)] : List Atom).all
         (fun a ↦ (Res.topAtoms (fn% «verify_sub»).body).contains a) = true := by
-      decide +kernel
+      native_decide
     have hat : ∀ a ∈ ([Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0,
         Atom.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")),
         Atom.const (.n (val% «verify_sub» "s17#1")) (word 2 0)] : List Atom), a.Holds r.img.read σ :=
@@ -173,7 +173,7 @@ theorem vsRoom_sub {σ : Val} {E : ℕ → ℕ}
   obtain ⟨⟨bs, o⟩, S, lo, hi⟩ := q
   simp only [CoreMode.vsRoom, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hq
   obtain ⟨u, hu, H, hH, rfl⟩ := hq
-  have h33 : ∀ p ∈ CoreMode.vsPows, p.2.2 ≤ 33 := by decide +kernel
+  have h33 : ∀ p ∈ CoreMode.vsPows, p.2.2 ≤ 33 := by native_decide
   -- the base: the stream's, `g^(gX + c)` past it, `c ≤ u`
   have hbase : ∃ gX ≤ gK, ∃ c ≤ u,
       CoreMode.prodW (vw σ) bs = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ (gX + c) := by
@@ -261,7 +261,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, hL, -⟩ := vs_exps hr hI ht hall
     have hM : σ (.n (val% «verify_sub» "size_sel")) = σ (.n (val% «verify_sub» "gmv")) * σ (.n (val% «verify_sub» "size_sel~0")) :=
-      hall (.mul (.n (val% «verify_sub» "size_sel")) (.n (val% «verify_sub» "gmv")) (.n (val% «verify_sub» "size_sel~0"))) (by decide +kernel)
+      hall (.mul (.n (val% «verify_sub» "size_sel")) (.n (val% «verify_sub» "gmv")) (.n (val% «verify_sub» "size_sel~0"))) (by native_decide)
     -- an index's exponent, within its bounds
     have hiv : ∀ i l h', CoreMode.vsIv i = some (l, h') → h' < capE → ∃ y, l ≤ y ∧ y ≤ h' ∧
         CoreMode.rep ((idxC i).valW (vw σ)) = some y ∧ ∀ x c, CoreMode.vsBase i = some (x, c) → y = E x + c := by

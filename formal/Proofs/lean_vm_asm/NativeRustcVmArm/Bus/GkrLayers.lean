@@ -29,9 +29,9 @@ abbrev slots : List (Nat × XReg) := [(0, .X30), (8, .X21), (16, .X20), (24, .X1
 /-- The callee-saved registers it does not save. -/
 abbrev keep : List XReg := [.X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by native_decide
 
 /-- The outputs: the `TState` (X0) and the `GkrStateW` (X2). -/
 @[expose] def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -109,7 +109,7 @@ private theorem return_fail (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {
     (hr : (gkrLayers m0.regs.X1.toNat g0).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.GkrLayers.b13Offset)⟩ :=
-  exit_gen h hf (b13_in_code.trans hp.1 (by simp [b13])) run_b13 rfl (by decide) rfl
+  exit_gen h hf (b13_in_code.trans hp.1 (by simp [b13])) run_b13 rfl (by native_decide) rfl
     (by rw [hr]; rfl) (by intro g' s' h'; rw [hr] at h'; cases h')
 
 private theorem return_flag (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {m : MachineData}
@@ -119,7 +119,7 @@ private theorem return_flag (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {
       TStateAt m.dmem m0.regs.X0.toBitVec a s' ∧ GkrStateWAt m.dmem m0.regs.X2.toBitVec g') :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.GkrLayers.b12Offset)⟩ :=
-  exit_gen h hf (b12_in_code.trans hp.1 (by simp [b12])) run_b12 rfl (by decide) rfl
+  exit_gen h hf (b12_in_code.trans hp.1 (by simp [b12])) run_b12 rfl (by native_decide) rfl
     (congrArg UInt64.toBitVec hr) hresult
 
 private theorem return_some (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {m : MachineData}
@@ -128,7 +128,7 @@ private theorem return_some (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {
   obtain ⟨g, s, hr, hts, hgs, -⟩ := hw.st
   rw [gkrLayers_zero] at hr
   refine Fr.runBlock h.1 N_ge rfl hw.fr (b11_in_code.trans hp.1 (by simp [b11])) run_b11 rfl rfl
-    (by decide) (by decide) fun st hf hd hm hpc ↦ ?_
+    (by native_decide) (by native_decide) fun st hf hd hm hpc ↦ ?_
   simp only [PcOk] at hpc
   refine at_pc (hpc.trans rfl) (return_flag hp h hf ?_ ?_)
   · rw [hr]; exact UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
@@ -199,7 +199,7 @@ private theorem layers_next {n : Nat} (hn : 0 < n) (g : GkrStateW) (s : TState) 
   match n with
   | 0 => omega
   | 1 =>
-    simp only [gkrLayers_one, show 1 % 2 = 1 by decide, ↓reduceIte, Nat.sub_self, gkrLayers_zero]
+    simp only [gkrLayers_one, show 1 % 2 = 1 by native_decide, ↓reduceIte, Nat.sub_self, gkrLayers_zero]
     cases (gkrStep 1 g).run s <;> rfl
   | n + 2 =>
     by_cases h : n % 2 = 1
@@ -217,7 +217,7 @@ private theorem advance (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {n : 
     Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.GkrLayers.b2Offset)⟩ := by
   refine Fr.runBlock h.1 N_ge rfl hw.fr (b2_in_code.trans hp.1 (by simp [b2])) run_b2 rfl rfl
-    (by decide) (by decide) fun st hf hd hm hpc ↦ ?_
+    (by native_decide) (by native_decide) fun st hf hd hm hpc ↦ ?_
   have hw' := hw.keep hf hd (reg_of hm rfl) (reg_of hm rfl)
   have hc : SBool.eval (Env.ofMachine m [(base m0 32, 32)])
       (.cmp .eq .W64 (.bin .add .W64 (.reg .X8) (.reg .X20)) (.lit 0)) = decide (n = 0) := by
@@ -244,7 +244,7 @@ private theorem dec_one (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {n : 
     Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.GkrLayers.b9Offset)⟩ := by
   refine Fr.runBlock h.1 N_ge rfl hw.fr (b9_in_code.trans hp.1 (by simp [b9])) run_b9 rfl rfl
-    (by decide) (by decide) fun st hf hd hm hpc ↦ ?_
+    (by native_decide) (by native_decide) fun st hf hd hm hpc ↦ ?_
   simp only [PcOk] at hpc
   refine at_pc (hpc.trans (hp.label (j := b2Offset) label_2_at))
     (advance hp h (hw.keep hf hd (reg_of hm rfl) (reg_of hm rfl)) ?_ next)
@@ -261,7 +261,7 @@ private theorem dec_two (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {n : 
     Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.GkrLayers.b6Offset)⟩ := by
   refine Fr.runBlock h.1 N_ge rfl hw.fr (b6_in_code.trans hp.1 (by simp [b6])) run_b6 rfl rfl
-    (by decide) (by decide) fun st hf hd hm hpc ↦ ?_
+    (by native_decide) (by native_decide) fun st hf hd hm hpc ↦ ?_
   simp only [PcOk] at hpc
   refine at_pc (hpc.trans (hp.label (j := b2Offset) label_2_at))
     (advance hp h (hw.keep hf hd (reg_of hm rfl) (reg_of hm rfl)) ?_ next)
@@ -294,7 +294,7 @@ private theorem step_result (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
   rcases hd with rfl | rfl
   · simp only [↓reduceIte]
     refine Fr.runBlock h.1 N_ge rfl hf (b8_in_code.trans hp.1 (by simp [b8])) run_b8 rfl rfl
-      (by decide) (by decide) fun st hf' hd' hm hpc ↦ ?_
+      (by native_decide) (by native_decide) fun st hf' hd' hm hpc ↦ ?_
     have hc : SBool.eval (Env.ofMachine m [(base m0 32, 32)]) (.cmp .eq .W32 (.reg .X0) (.lit 0)) =
         !((gkrStep 1 g).run s).isSome := by
       change CmpOp.eq.apply .W32 m.regs.X0.toBitVec 0#64 = _
@@ -315,9 +315,9 @@ private theorem step_result (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       exact at_pc (hpc.trans rfl) (dec_one hp h
         ((onSuccess p.1 p.2 hs).keep hf' hd' (reg_of hm rfl) (reg_of hm rfl)) (by omega)
         ((reg_of hm (r := .X20) rfl) ▸ h20) next)
-  · simp only [show ¬ 2 = 1 by decide, ↓reduceIte]
+  · simp only [show ¬ 2 = 1 by native_decide, ↓reduceIte]
     refine Fr.runBlock h.1 N_ge rfl hf (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl
-      (by decide) (by decide) fun st hf' hd' hm hpc ↦ ?_
+      (by native_decide) (by native_decide) fun st hf' hd' hm hpc ↦ ?_
     have hc : SBool.eval (Env.ofMachine m [(base m0 32, 32)]) (.not (.bit .W32 (.reg .X0) 0)) =
         !((gkrStep 2 g).run s).isSome := by
       change (!(low .W32 (m.regs.getXReg .X0).toBitVec).getLsbD 0) = _
@@ -344,7 +344,7 @@ private theorem loop (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
   | ind n ih =>
     obtain ⟨g, s, hrun, hts, hgs, hsz⟩ := hw.st
     refine Fr.runBlock h.1 N_ge rfl hw.fr (b3_in_code.trans hp.1 (by simp [b3])) run_b3 rfl rfl
-      (by decide) (by decide) fun st hf hd hm hpc ↦ ?_
+      (by native_decide) (by native_decide) fun st hf hd hm hpc ↦ ?_
     have hx0 : st.data.regs.X0 = m0.regs.X0 := (reg_of hm (r := .X0) (r' := .X21) rfl).trans hw.x21
     have hw' := hw.keep hf hd (reg_of hm rfl) (reg_of hm rfl)
     have hx20 := (reg_of hm (r := .X20) rfl) ▸ h20
@@ -376,7 +376,7 @@ private theorem loop (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     · simp only [ho, decide_true, ↓reduceIte] at hpc
       refine at_pc (hpc.trans (hp.label (j := b7Offset) label_6_at))
         (Fr.runBlock h.1 N_ge rfl hf (b7_in_code.trans hp.1 (by simp [b7])) run_b7 rfl rfl
-          (by decide) (by decide) fun st' hf' hd' hm' hc' ↦ ?_)
+          (by native_decide) (by native_decide) fun st' hf' hd' hm' hc' ↦ ?_)
       refine invoke (d := 1) st' hf' (hd'.trans hd) hc' (.inl rfl) (by simp [ho])
         ((reg_of hm' (r := .X0) rfl).trans hx0) ?_
         (show st'.data.regs.getXReg .X2 = _
@@ -388,7 +388,7 @@ private theorem loop (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     · simp only [ho, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
       refine at_pc (hpc.trans rfl)
         (Fr.runBlock h.1 N_ge rfl hf (b4_in_code.trans hp.1 (by simp [b4])) run_b4 rfl rfl
-          (by decide) (by decide) fun st' hf' hd' hm' hc' ↦ ?_)
+          (by native_decide) (by native_decide) fun st' hf' hd' hm' hc' ↦ ?_)
       refine invoke (d := 2) st' hf' (hd'.trans hd) hc' (.inr rfl) (by simp [ho])
         ((reg_of hm' (r := .X0) rfl).trans hx0) ?_
         (show st'.data.regs.getXReg .X2 = _
@@ -412,7 +412,7 @@ theorem gkrLayers_spec (hp : Placed code k)
     from hp.label (j := entryOffset) entry_at]
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun st hm0 hpc ↦ ?_
   have hc : SBool.eval (Bus.env0 m0 32) (.cmp .eq .W64 (.reg .X1) (.lit 0)) =
-      decide (m0.regs.X1.toNat = 0) := cmp_eq_lit m0.regs.X1 0 (by decide)
+      decide (m0.regs.X1.toNat = 0) := cmp_eq_lit m0.regs.X1 0 (by native_decide)
   simp only [PcOk, hc] at hpc
   by_cases hn : m0.regs.X1.toNat = 0
   · simp only [hn, decide_true, ↓reduceIte] at hpc
@@ -420,7 +420,7 @@ theorem gkrLayers_spec (hp : Placed code k)
       (hpc.trans (hp.label (j := b10Offset) label_8_at)) hm0 fun st' hm' hpc' ↦ ?_
     have hd := hm'.dmem_eq hwf rfl
     have hr : (gkrLayers m0.regs.X1.toNat g0).run s0 = some (g0, s0) := by rw [hn, gkrLayers_zero]
-    refine .done _ ⟨?_, ?_, ?_, NativeRustcVm.SameOutside.of_eq hd _, Match.saved hm hm' hwf rfl (by decide)⟩
+    refine .done _ ⟨?_, ?_, ?_, NativeRustcVm.SameOutside.of_eq hd _, Match.saved hm hm' hwf rfl (by native_decide)⟩
     · simp only [PcOk] at hpc'
       exact hpc'.trans (Layout.retOf_of_x30 hm' rfl rfl)
     · rw [hr]; exact UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl)
@@ -433,11 +433,11 @@ theorem gkrLayers_spec (hp : Placed code k)
     refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hwf (hpc.trans rfl) hm0
       fun st' hm' hpc' ↦ ?_
     have hf : Fr m0 32 gkrLayersStack slots keep (outs m0) st'.data :=
-      Fr.ofPrologue hN N_ge hm' hwf rfl (by decide) slots_le (by decide) (by decide)
+      Fr.ofPrologue hN N_ge hm' hwf rfl (by native_decide) slots_le (by native_decide) (by native_decide)
     have c := ctx h
     have hs : NativeRustcVm.SameOutside m0.dmem st'.data.dmem (InRange (base m0 32) 32) :=
       NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) fun _ hq ↦
-        Written.inRange (r := 0) rfl (Bus.frame_mapped hS N_ge).2 (by decide) hq
+        Written.inRange (r := 0) rfl (Bus.frame_mapped hS N_ge).2 (by native_decide) hq
     have hts := h.2.2.1.frame (fun q hq ↦ hm'.kept hwf q hq) (fun _ hq ↦ frame_not_tstate c hq) hs
     have hgs := gkrStateWAt_keep h.2.2.2.2.2.2 hs fun _ hq ↦ frame_not_out c h.2.2.2.2.2.1 hq
     have hw : Walk a s0 g0 m0 m0.regs.X1.toNat st'.data :=

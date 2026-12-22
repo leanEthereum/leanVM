@@ -66,7 +66,7 @@ theorem ok_b23 : MidOk 2096 24 slots (after b23 sS) = true ∧ W01 (after b23 sS
     WordW 1 96 (.load 0 48 8) (after b23 sS) ∧
     (after b23 sS).reg .r10 = some (.ptr 1 80) ∧
     (after b23 sS).reg .rbx = some (.ptr 1 0) ∧
-    Keeps (after b23 sS) [.rbp, .r12, .r13, .r14, .r15] = true := by decide +kernel
+    Keeps (after b23 sS) [.rbp, .r12, .r13, .r14, .r15] = true := by native_decide
 
 theorem exit_b24 : exec b24 sS = some (after b24 sS, .fall) :=
   run_b24.trans (by rw [after_eq run_b24])
@@ -75,27 +75,27 @@ theorem ok_b24 : MidOk 2096 24 slots (after b24 sS) = true ∧ W01 (after b24 sS
     WordW 1 112 (.load 0 64 8) (after b24 sS) ∧
     WordW 1 120 (.load 0 72 8) (after b24 sS) ∧
     (after b24 sS).reg .rbx = some (.ptr 1 0) ∧
-    Keeps (after b24 sS) [.r10, .rbp, .r12, .r13, .r14, .r15] = true := by decide +kernel
+    Keeps (after b24 sS) [.r10, .rbp, .r12, .r13, .r14, .r15] = true := by native_decide
 
 theorem exit_b25 : exec b25 headS = some (after b25 headS,
     .cond zeroLenS NativeRustcVmX64.Vm.GkrStep.label_20) :=
   run_b25.trans (by rw [after_eq run_b25]; rfl)
 theorem ok_b25 : MidOk 2096 24 slots (after b25 headS) = true ∧ (after b25 headS).mem = [] ∧
-    Keeps (after b25 headS) keepCopy = true := by decide +kernel
+    Keeps (after b25 headS) keepCopy = true := by native_decide
 
 theorem exit_b26 : exec b26 headS = some (after b26 headS,
     .cond oneLenS NativeRustcVmX64.Vm.GkrStep.label_16) :=
   run_b26.trans (by rw [after_eq run_b26]; rfl)
 theorem ok_b26 : MidOk 2096 24 slots (after b26 headS) = true ∧ (after b26 headS).mem = [] ∧
     (after b26 headS).reg .rax = some (times3S (.reg .r14)) ∧
-    Keeps (after b26 headS) keepCopy = true := by decide +kernel
+    Keeps (after b26 headS) keepCopy = true := by native_decide
 
 theorem exit_b27 : exec b27 headS = some (after b27 headS,
     .jump NativeRustcVmX64.Vm.GkrStep.label_19) :=
   run_b27.trans (by rw [after_eq run_b27])
 theorem ok_b27 : MidOk 2096 24 slots (after b27 headS) = true ∧ (after b27 headS).mem = [] ∧
     (after b27 headS).reg .rcx = some (.lit 0) ∧
-    Keeps (after b27 headS) (.rax :: keepCopy) = true := by decide +kernel
+    Keeps (after b27 headS) (.rax :: keepCopy) = true := by native_decide
 
 theorem exit_b30 : exec b30 headS = some (after b30 headS, .fall) :=
   run_b30.trans (by rw [after_eq run_b30])
@@ -103,7 +103,7 @@ theorem ok_b30 : MidOk 2096 24 slots (after b30 headS) = true ∧ (after b30 hea
     (after b30 headS).reg .rdx = some (.bin .and .W32 (.un .trunc .W32 (.reg .r12)) (.lit 62)) ∧
     (after b30 headS).reg .rsi = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rax) (.lit 8))) ∧
     (after b30 headS).reg .rdi = some (.lit 80) ∧ (after b30 headS).reg .rcx = some (.lit 0) ∧
-    Keeps (after b30 headS) (.rax :: keepCopy) = true := by decide +kernel
+    Keeps (after b30 headS) (.rax :: keepCopy) = true := by native_decide
 
 theorem exit_b31 : exec b31 pairS = some (after b31 pairS,
     .cond pairCondS NativeRustcVmX64.Vm.GkrStep.label_17) :=
@@ -117,13 +117,13 @@ theorem ok_b31 : (∀ w ∈ (after b31 pairS).mem, w.r = 0 ∧ w.off + w.n ≤ 4
     WordW 0 40 (.load 1 40 8) (after b31 pairS) ∧
     (after b31 pairS).reg .rcx = some nextPairS ∧
     (after b31 pairS).reg .rdi = some (.bin .add .W64 (.lit 48) (.reg .rdi)) ∧
-    Keeps (after b31 pairS) (.rsp :: .rax :: .rdx :: .rsi :: keepCopy) = true := by decide +kernel
+    Keeps (after b31 pairS) (.rsp :: .rax :: .rdx :: .rsi :: keepCopy) = true := by native_decide
 
 theorem exit_b32 : exec b32 headS = some (after b32 headS,
     .cond evenLenS NativeRustcVmX64.Vm.GkrStep.label_20) :=
   run_b32.trans (by rw [after_eq run_b32]; rfl)
 theorem ok_b32 : MidOk 2096 24 slots (after b32 headS) = true ∧ (after b32 headS).mem = [] ∧
-    Keeps (after b32 headS) (.rax :: .rcx :: keepCopy) = true := by decide +kernel
+    Keeps (after b32 headS) (.rax :: .rcx :: keepCopy) = true := by native_decide
 
 theorem exit_b33 : exec b33 tailS = some (after b33 tailS, .fall) :=
   run_b33.trans (by rw [after_eq run_b33])
@@ -131,35 +131,35 @@ theorem ok_b33 : (∀ w ∈ (after b33 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 2
     WordW 0 0 (.load 1 0 8) (after b33 tailS) ∧
     WordW 0 8 (.load 1 8 8) (after b33 tailS) ∧
     WordW 0 16 (.load 1 16 8) (after b33 tailS) ∧
-    Keeps (after b33 tailS) (.rsp :: keepCopy) = true := by decide +kernel
+    Keeps (after b33 tailS) (.rsp :: keepCopy) = true := by native_decide
 
 theorem exit_b34 : exec b34 headS = some (after b34 headS,
     .jump NativeRustcVmX64.Vm.GkrStep.label_15) :=
   run_b34.trans (by rw [after_eq run_b34])
 theorem ok_b34 : MidOk 2096 24 slots (after b34 headS) = true ∧ (after b34 headS).mem = [] ∧
-    (after b34 headS).reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by decide +kernel
+    (after b34 headS).reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by native_decide
 
 /-! ## The addresses and the three words of a field element -/
 
 private theorem copy_even : ∀ n < 64, CmpOp.apply .eq .W8
     (BinOp.apply .and .W8 (BitVec.ofNat 64 n) 1#64) 0#64 = decide (n % 2 = 0) := by
-  decide +kernel
+  native_decide
 
 private theorem copy_count : ∀ n < 64, BinOp.apply .and .W32
     (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)) 62#64 = BitVec.ofNat 64 (2 * (n / 2)) := by
-  decide +kernel
+  native_decide
 
 private theorem index_bytes : ∀ n < 64,
     let b := BinOp.apply .shl .W64 (BitVec.ofNat 64 n) 3#64
     BinOp.apply .add .W64 b (BinOp.apply .mul .W64 b 2#64) = BitVec.ofNat 64 (24 * n) := by
-  decide +kernel
+  native_decide
 
 private theorem step_words : ∀ n < 3,
     BinOp.apply .add .W64 (BitVec.ofNat 64 n) (BinOp.apply .mul .W64 (BitVec.ofNat 64 n) 2#64) =
-      BitVec.ofNat 64 (3 * n) := by decide +kernel
+      BitVec.ofNat 64 (3 * n) := by native_decide
 
 private theorem scale_words : ∀ n < 7,
-    BinOp.apply .mul .W64 (BitVec.ofNat 64 n) 8#64 = BitVec.ofNat 64 (8 * n) := by decide +kernel
+    BinOp.apply .mul .W64 (BitVec.ofNat 64 n) 8#64 = BitVec.ofNat 64 (8 * n) := by native_decide
 
 private theorem copy_bv {x : BitVec 64} {n : Nat} (h : x.toNat = n) (hn : n < 2 ^ 64) :
     x = BitVec.ofNat 64 n :=
@@ -191,7 +191,7 @@ private theorem al_one (x : BitVec 64) :
     simp [hi8, show i < 64 by omega]
   have he := congrArg BitVec.toNat e
   rw [toNat_low] at he
-  exact he.trans (by decide)
+  exact he.trans (by native_decide)
 
 private abbrev statePtr (m0 : MachineData) := reg m0 .rdx
 private abbrev stepN (m0 : MachineData) := (reg m0 .rsi).toNat
@@ -429,7 +429,7 @@ private theorem copy_pair (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
   let R := copyRegions m0 lo src 48
   have hwf : (Env.ofMachine d R).WF := wf_copy h cs.copy.fr
     (by change 80 + 24 * stepN m0 + 24 * (2*i) + 48 ≤ 1592; omega)
-    (by change 200 + 48*i + 48 ≤ 2096; omega) (by decide)
+    (by change 200 + 48*i + 48 ≤ 2096; omega) (by native_decide)
   have hsp : reg d .rsp = off (fb m0) 24 := cs.copy.fr.frame.sp
   have hmatch : Match (Env.ofMachine d R) pairS d := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial ⟨?_, ?_, trivial⟩
@@ -455,9 +455,9 @@ private theorem copy_pair (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
   have x1 : NativeRustcVm.EWAt d.dmem (off (off (fb m0) src) 24) xs[2*i+1] := by
     rw [off_off, show src + 24 = 200 + 24*(2*i+1) by dsimp [src]; omega, ← off_off]
     exact array_ew cs.copy.xAt (by omega)
-  have h0 := copy_ew hm (r := 1) (r' := 0) (o := 0) (o' := 0) rfl rfl (by decide) x0 w0 w8 w16
-  have h1 := copy_ew hm (r := 1) (r' := 0) (o := 24) (o' := 24) rfl rfl (by decide) x1 w24 w32 w40
-  have advance := cs.copy.advance h (width := 2) (by decide) (by omega) (kr' .rsp (by simp))
+  have h0 := copy_ew hm (r := 1) (r' := 0) (o := 0) (o' := 0) rfl rfl (by native_decide) x0 w0 w8 w16
+  have h1 := copy_ew hm (r := 1) (r' := 0) (o := 24) (o' := 24) rfl rfl (by native_decide) x1 w24 w32 w40
+  have advance := cs.copy.advance h (width := 2) (by native_decide) (by omega) (kr' .rsp (by simp))
     (hm.kept hwf) (fun r hr ↦ kr' r (.tail _ (.tail _ (.tail _ (.tail _ hr))))) hs (by
       intro j hj hjlo hjhi
       rcases (show j = 2*i ∨ j = 2*i+1 by omega) with rfl | rfl
@@ -517,7 +517,7 @@ private theorem copy_last (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   let R := copyRegions m0 lo src 24
   have hwf : (Env.ofMachine d R).WF := wf_copy h cs.fr
     (by change 80 + 24 * stepN m0 + 24 * i + 24 ≤ 1592; omega)
-    (by change 200 + 24*i + 24 ≤ 2096; omega) (by decide)
+    (by change 200 + 24*i + 24 ≤ 2096; omega) (by native_decide)
   have hsp : reg d .rsp = off (fb m0) 24 := cs.fr.frame.sp
   have hidx : tailIndexS.eval (Env.ofMachine d R) = BitVec.ofNat 64 (24*i) := by
     change BinOp.apply .add .W64 (BinOp.apply .shl .W64 (reg d .rcx) 3#64)
@@ -546,8 +546,8 @@ private theorem copy_last (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have x0 : NativeRustcVm.EWAt d.dmem (off (off (fb m0) src) 0) xs[i] := by
     rw [off_zero, show src = 200 + 24*i from rfl, ← off_off]
     exact array_ew cs.xAt (by omega)
-  have hew := copy_ew hm (r := 1) (r' := 0) (o := 0) (o' := 0) rfl rfl (by decide) x0 w0 w8 w16
-  have cs' := cs.advance h (width := 1) (by decide) (by omega)
+  have hew := copy_ew hm (r := 1) (r' := 0) (o := 0) (o' := 0) rfl rfl (by native_decide) x0 w0 w8 w16
+  have cs' := cs.advance h (width := 1) (by native_decide) (by omega)
     (kr hm hk (by simp : Reg64.rsp ∈ (.rsp :: keepCopy)))
     (hm.kept hwf) (fun r hr ↦ kr hm hk (.tail _ hr)) hsame (by
       intro j hj hjlo hjhi
@@ -579,7 +579,7 @@ private theorem copy_body (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
   have hz : SBool.eval (frameEnv m0 d 2096 [] (fun _ ↦ 0) 0) zeroLenS = decide (xs.size = 0) := by
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg d .r12) (reg d .r12)) 0#64 = _
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-    rw [eqW64 _ _ (by decide), cs.r12]
+    rw [eqW64 _ _ (by native_decide), cs.r12]
   simp only [PcOk, hz] at hpc
   by_cases hn0 : xs.size = 0
   · simp only [hn0, decide_true, ↓reduceIte] at hpc
@@ -598,7 +598,7 @@ private theorem copy_body (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
     exact step_words _ (by omega)
   have hOne : SBool.eval (frameEnv m0 st.data 2096 [] (fun _ ↦ 0) 0) oneLenS = !decide (xs.size = 1) := by
     change (!CmpOp.apply .eq .W64 (reg st.data .r12) 1#64) = _
-    rw [eqW64 _ _ (by decide), cs1.r12]
+    rw [eqW64 _ _ (by native_decide), cs1.r12]
   simp only [PcOk, hOne] at pc2
   have wf2 := wf0 h fr2.frame.kept 0
   by_cases hn1 : xs.size = 1
@@ -690,13 +690,13 @@ theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineDat
   refine exec_then (infix_of b23_in_code (by simp [b23]) hp) exit_b23 wf nofun
     (match_sS atCp.fr atCp.rbx 0) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hw, hw72, hw80, hw88, hw96, h10, hbx, hk⟩ := ok_b23
-  obtain ⟨fr1, so1⟩ := prefix_block h atCp.fr wf hm hmid hw (by decide)
+  obtain ⟨fr1, so1⟩ := prefix_block h atCp.fr wf hm hmid hw (by native_decide)
   have y0 : NativeRustcVm.EWAt d.dmem (off (fb m0) 32) y[0] := by
     simpa only [Nat.mul_zero, off_zero] using array_ew atCp.hy hyn
   have ey0 : NativeRustcVm.EWAt st.data.dmem (off (statePtr m0) 80) y[0] :=
-    copy_ew hm (r := 0) (r' := 1) (o := 32) (o' := 80) rfl rfl (by decide) y0 hw80 hw88 hw96
+    copy_ew hm (r := 0) (r' := 1) (o := 32) (o' := 80) rfl rfl (by native_decide) y0 hw80 hw88 hw96
   have hlen : NativeRustcVm.WordAt st.data.dmem (off (statePtr m0) 72) (xs.size + y.size).toUInt64 := by
-    have hw := wordAt_write hm (r := 1) (o := 72) rfl (by decide) hw72
+    have hw := wordAt_write hm (r := 1) (o := 72) rfl (by native_decide) hw72
     have e : (Sym.reg .rax).eval (frameEnv m0 d 2096 rest (fun _ ↦ 0) 0) =
         BitVec.ofNat 64 (xs.size + y.size) :=
       copy_bv (atCp.rax.trans (by rw [hys])) (by omega)
@@ -708,18 +708,18 @@ theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineDat
     (congrArg BitVec.toNat (kr hm hk (by simp : .r12 ∈ _))).trans atCp.r12
   have reg14 : reg st.data .r14 = reg m0 .rsi := (kr hm hk (by simp : .r14 ∈ _)).trans atCp.r14
   have hvals : NativeRustcVm.EWsAt st.data.dmem (statePtr m0) vs.toList := by
-    have hkeep := keep_point h (lo := 72) (n := 32) (by decide) (by decide) so1
+    have hkeep := keep_point h (lo := 72) (n := 32) (by native_decide) (by native_decide) so1
       (o := 0) (bs := vs.toList.flatMap NativeRustcVm.ewBytes)
       (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hv])
       (by rw [off_zero]; exact atCp.vals)
     rwa [off_zero] at hkeep
   have hx : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) 200) xs.toList :=
-    keep_source h (by decide) so1 (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) atCp.hxs
-  have ht := tsKeep h (hm.kept wf) so1 (fun _ hw ↦ .inr (point_range h (by decide) hw)) atCp.ts
+    keep_source h (by native_decide) so1 (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) atCp.hxs
+  have ht := tsKeep h (hm.kept wf) so1 (fun _ hw ↦ .inr (point_range h (by native_decide) hw)) atCp.ts
   have hcond : SBool.eval (frameEnv m0 d 2096 rest (fun _ ↦ 0) 0)
       (.cmp .eq .W64 (.reg .r14) (.lit 1)) = decide (stepN m0 = 1) := by
     change CmpOp.apply .eq .W64 (reg d .r14) 1#64 = _
-    rw [eqW64 _ _ (by decide), atCp.r14]
+    rw [eqW64 _ _ (by native_decide), atCp.r14]
   simp only [PcOk] at hpc
   rw [hcond] at hpc
   by_cases hs1 : stepN m0 = 1
@@ -737,19 +737,19 @@ theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineDat
   refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 wf1 nofun
     (hpc.trans (next_pc b23_next)) (match_sS fr1 regBX 0) fun st2 hm2 pc2 ↦ ?_
   obtain ⟨hmid2, hw2, hw104, hw112, hw120, hbx2, hk2⟩ := ok_b24
-  obtain ⟨fr2, so2⟩ := prefix_block h fr1 wf1 hm2 hmid2 hw2 (by decide)
+  obtain ⟨fr2, so2⟩ := prefix_block h fr1 wf1 hm2 hmid2 hw2 (by native_decide)
   have hy2 : 1 < y.size := by omega
   have y1 : NativeRustcVm.EWAt d.dmem (off (fb m0) 56) y[1] := by
     have ho := array_ew atCp.hy hy2
     rwa [off_off] at ho
   have y1' : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 56) y[1] :=
-    keep_source h (by decide) so1 (by rw [NativeRustcVm.length_ewBytes]; decide) y1
+    keep_source h (by native_decide) so1 (by rw [NativeRustcVm.length_ewBytes]; native_decide) y1
   have ey1 : NativeRustcVm.EWAt st2.data.dmem (off (statePtr m0) 104) y[1] :=
-    copy_ew hm2 (r := 0) (r' := 1) (o := 56) (o' := 104) rfl rfl (by decide) y1' hw104 hw112 hw120
+    copy_ew hm2 (r := 0) (r' := 1) (o := 56) (o' := 104) rfl rfl (by native_decide) y1' hw104 hw112 hw120
   have kp {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 104)
       (hb : NativeRustcVm.BytesAt st.data.dmem (off (statePtr m0) o) bs) :
       NativeRustcVm.BytesAt st2.data.dmem (off (statePtr m0) o) bs :=
-    keep_point h (by decide) (by decide) so2 ho hb
+    keep_point h (by native_decide) (by native_decide) so2 ho hb
   have ey0' : NativeRustcVm.EWAt st2.data.dmem (off (statePtr m0) 80) y[0] :=
     kp (bs := NativeRustcVm.ewBytes _) (by rw [NativeRustcVm.length_ewBytes]) ey0
   have hY : NativeRustcVm.EWsAt st2.data.dmem (off (statePtr m0) 80) y.toList := by
@@ -760,7 +760,7 @@ theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineDat
     · simpa only [Array.getElem_toList, off_off] using ey1
   have hvals2 : NativeRustcVm.EWsAt st2.data.dmem (statePtr m0) vs.toList := by
     have hkeep := kp (o := 0) (bs := vs.toList.flatMap NativeRustcVm.ewBytes)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hv]; decide)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hv]; native_decide)
       (by rw [off_zero]; exact hvals)
     rwa [off_zero] at hkeep
   simp only [PcOk] at pc2
@@ -768,9 +768,9 @@ theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineDat
     ⟨fr2, (rv hm2 hbx2).trans (eval_ptr rfl),
       (congrArg BitVec.toNat (kr hm2 hk2 (by simp : .r12 ∈ _))).trans reg12,
       (kr hm2 hk2 (by simp : .r14 ∈ _)).trans reg14, (kr hm2 hk2 (by simp : .r10 ∈ _)).trans reg10,
-      hvals2, kp (bs := NativeRustcVm.wordBytes _) (by rw [NativeRustcVm.length_wordBytes]; decide) hlen,
-      hY, keep_source h (by decide) so2 (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) hx,
-      tsKeep h (hm2.kept wf1) so2 (fun _ hw ↦ .inr (point_range h (by decide) hw)) ht,
+      hvals2, kp (bs := NativeRustcVm.wordBytes _) (by rw [NativeRustcVm.length_wordBytes]; native_decide) hlen,
+      hY, keep_source h (by native_decide) so2 (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) hx,
+      tsKeep h (hm2.kept wf1) so2 (fun _ hw ↦ .inr (point_range h (by native_decide) hw)) ht,
       hsize, hys, hv, fun _ _ hj ↦ absurd hj (by omega)⟩ atCp.run)
 
 end

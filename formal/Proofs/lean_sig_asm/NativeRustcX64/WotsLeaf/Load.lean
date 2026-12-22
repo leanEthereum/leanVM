@@ -36,7 +36,7 @@ theorem toNat_ofBytes {bs : List UInt8} (h : bs.length ≤ 8) :
     (BitVec.ofInt 64 (Int.ofBytes bs)).toNat = NativeRustc.leNat bs := by
   rw [ofBytes_eq_leNat, BitVec.toNat_ofNat, leNat_eq_ofBytes]
   have := Sym.natOfBytes_lt bs
-  have h2 : 2 ^ (8 * bs.length) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2 : 2 ^ (8 * bs.length) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
   exact Nat.mod_eq_of_lt (by omega)
 
 theorem trunc_zext (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) :
@@ -46,7 +46,7 @@ theorem trunc_zext (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) :
   apply BitVec.eq_of_toNat_eq
   have e : Width.W32.bits = 32 := rfl
   have h1 : x.toNat % 2 ^ w.bits < 2 ^ 32 :=
-    Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by decide) hw)
+    Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by native_decide) hw)
   rw [toNat_low, toNat_ext, BitVec.toNat_setWidth, toNat_low, e,
     Nat.mod_eq_of_lt h1, Nat.mod_mod]
 

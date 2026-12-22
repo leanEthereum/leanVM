@@ -49,7 +49,7 @@ def channelTable : List (String × ℕ) :=
 private theorem channels_mem : ∀ c ∈ ([StatePull.toRaw, StatePush.toRaw, MemPull.toRaw,
     MemPush.toRaw, BytecodePull.toRaw, BytecodePush.toRaw] : List (RawChannel K)),
       (c.name, c.arity) ∈ channelTable := by
-  decide +kernel
+  native_decide
 
 variable {prog : LeanIsaProgram} {κ : ℕ}
 
@@ -91,7 +91,7 @@ private theorem view_iff (ch : RawChannel K) (side : Side) (k : Fin 3) :
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
     rcases hn with rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp (disch := omega) only [String.reduceEq, or_false, or_true, ↓reduceIte, hsep] <;>
-      cases side <;> fin_cases k <;> decide +kernel
+      cases side <;> fin_cases k <;> native_decide
   · -- any other name: the separator is `0`, which no pair's is, and no pair's channel has it
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
     obtain ⟨a, b, c, d, e, f⟩ := hn
@@ -213,7 +213,7 @@ theorem balancedPair_iff (w : EnsembleWitness (leanIsaEnsemble prog κ)) (k : Fi
   constructor
   · exact fun h ↦ h.map _
   · intro h
-    have hk : arityOf k ≤ 15 := by fin_cases k <;> decide
+    have hk : arityOf k ≤ 15 := by fin_cases k <;> native_decide
     have h' := h.map (tupleMsg (arityOf k))
     rwa [map_tupleMsg_tupleOf _ (fun m hm ↦ size_of_mem_messagesOn hm) hk,
       map_tupleMsg_tupleOf _ (fun m hm ↦ size_of_mem_messagesOn hm) hk] at h'
@@ -590,7 +590,7 @@ theorem boundaryTuples_push :
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
         x).trans ?_
     simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
-    rw [show channelSep MemPush.toRaw = g by decide +kernel]
+    rw [show channelSep MemPush.toRaw = g by native_decide]
     rfl
   · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
         i).trans ?_
@@ -602,7 +602,7 @@ theorem boundaryTuples_push :
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg _ (List.map_congr_left fun k _ ↦ ?_))
       exact Vector.get_ofFn _ _
-    rw [show channelSep BytecodePush.toRaw = addressOfIndex 2 by decide +kernel,
+    rw [show channelSep BytecodePush.toRaw = addressOfIndex 2 by native_decide,
       List.append_toArray]
     simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 
@@ -627,7 +627,7 @@ theorem boundaryTuples_pull :
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
         x).trans ?_
     simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
-    rw [show channelSep MemPull.toRaw = g by decide +kernel]
+    rw [show channelSep MemPull.toRaw = g by native_decide]
     rfl
   · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
         i).trans ?_
@@ -639,7 +639,7 @@ theorem boundaryTuples_pull :
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg₂ _ rfl (List.map_congr_left fun k _ ↦ ?_))
       exact Vector.get_ofFn _ _
-    rw [show channelSep BytecodePull.toRaw = addressOfIndex 2 by decide +kernel,
+    rw [show channelSep BytecodePull.toRaw = addressOfIndex 2 by native_decide,
       List.append_toArray]
     simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 /-- How the bus views the six channels' messages. -/
@@ -707,7 +707,7 @@ theorem tuplesOn_verifier (w : EnsembleWitness (leanIsaEnsemble prog κ)) (side 
 
 /-- The instance's tables: the three column groups, then the six opcode tables. -/
 theorem finRange_nine : List.finRange 9 = [0, 1, 2] ++ (List.finRange 6).map opIdx := by
-  decide
+  native_decide
 
 /-- The witness's tables, in order. -/
 theorem tables_eq (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
@@ -805,7 +805,7 @@ theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees 
   rw [M3Instance.tuples, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
     tables_eq, List.flatMap_map,
     show List.finRange 8 = (List.finRange 6).map (fun j : Fin 6 ↦ (⟨j, by omega⟩ : Fin 8)) ++
-      [6, 7] by decide, List.flatMap_append, List.flatMap_map, tuplesOn_append, tuplesOn_flatMap,
+      [6, 7] by native_decide, List.flatMap_append, List.flatMap_map, tuplesOn_append, tuplesOn_flatMap,
     tuplesOn_flatMap]
   refine (hf.append_right _).trans ?_
   rw [List.perm_iff_count]

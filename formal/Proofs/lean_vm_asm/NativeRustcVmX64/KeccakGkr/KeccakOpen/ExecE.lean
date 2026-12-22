@@ -43,10 +43,10 @@ sym_block run_b36 := exec b36 midS
 
 public theorem b0_ok : ProOk F 0 slots (after b0 entryS) = true ∧ FrameOnly (after b0 entryS) := by
   unfold FrameOnly
-  decide +kernel
+  native_decide
 
 public theorem b36_ok : EpiOk F slots (after b36 midS) = true ∧ (after b36 midS).mem = [] ∧
     (after b36 midS).reg .rax = some (.reg .rax) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen

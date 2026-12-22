@@ -116,12 +116,12 @@ theorem slice_low {m : MachineData} {a n : BitVec 64} {v : Nat} {n' : BitVec 64}
   rw [hn']
   apply Array.ext (by simp) fun i h1 h2 ↦ by simp
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by native_decide
 
 theorem slice_size (m : MachineData) (a n : BitVec 64) : (slice m a n).size = n.toNat := by
   simp [slice]
 
-private theorem slots_ge : ∀ p ∈ slots, 96 ≤ p.1 := by decide
+private theorem slots_ge : ∀ p ∈ slots, 96 ≤ p.1 := by native_decide
 
 /-! ## The contract -/
 
@@ -133,11 +133,11 @@ private abbrev claimEnv (m d : MachineData) (ret : BitVec 64) : Env :=
 private theorem claimWf {m d : MachineData} (h : RingClaimWeightPre m)
     (hk : Kept m.dmem d.dmem) (ret : BitVec 64) : (claimEnv m d ret).WF := by
   obtain ⟨hst, hargs, _, _, _, _, _, ⟨ho, hoS, hoA⟩, _⟩ := h
-  exact frame_wf ⟨Mapped.keeps (frame_mapped hst (by decide)) hk, frame_noWrap hst (by decide)⟩
-    (rest2_ok (args_readable hargs (by decide)) ho hk)
+  exact frame_wf ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hk, frame_noWrap hst (by native_decide)⟩
+    (rest2_ok (args_readable hargs (by native_decide)) ho hk)
     (pairwise3 (R := fun x y : BitVec 64 × Nat ↦ Apart x.1 x.2 y.1 y.2)
-      (args_apart hst hargs (by decide) (by decide))
-      (Apart.symm' (apart_frame hoS hst.1 (by decide))) (Apart.symm' hoA))
+      (args_apart hst hargs (by native_decide) (by native_decide))
+      (Apart.symm' (apart_frame hoS hst.1 (by native_decide))) (Apart.symm' hoA))
 
 private theorem claimAlias {m d : MachineData} (h : RingClaimWeightPre m) (ret : BitVec 64)
     (j : Nat) (hj : j < 16) :
@@ -145,12 +145,12 @@ private theorem claimAlias {m d : MachineData} (h : RingClaimWeightPre m) (ret :
       (claimEnv m d ret).base 1 + BitVec.ofInt 64 (j : Int) := by
   have hargs := h.2.1
   have ha := hargs.2
-  have hF : 144 ≤ ringClaimWeightStack := by decide
+  have hF : 144 ≤ ringClaimWeightStack := by native_decide
   have hst := h.1.1
   rw [eval_ptr0, BitVec.ofInt_natCast]
   change off (stackBelow m 144) (152 + j) = (rspOf m + 8#64) + BitVec.ofNat 64 j
   have hfb := stackBelow_toNat (m := m) (n := 144) (by omega)
-  have hx := args_toNat hargs (by decide)
+  have hx := args_toNat hargs (by native_decide)
   apply BitVec.eq_of_toNat_eq
   rw [toNat_off (by omega), NativeRustcVm.toNat_add_ofNat (by omega), hfb, hx]
   omega
@@ -159,7 +159,7 @@ private theorem claimMid {m d : MachineData} (h : RingClaimWeightPre m)
     (hf : Frame m 144 slots 8 d) (hb : reg d .rbx = reg m .rdi) (ret : BitVec 64) :
     Match (claimEnv m d ret) midS d :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hf.rsp_eval, known_ptr rfl hb, trivial⟩
-    trivial trivial ⟨claimAlias h ret 0 (by decide), claimAlias h ret 8 (by decide), trivial⟩
+    trivial trivial ⟨claimAlias h ret 0 (by native_decide), claimAlias h ret 8 (by native_decide), trivial⟩
 
 /-- Multiply two private frame results directly into the output payload, then store its tag. -/
 private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingClaimWeightPre m0)
@@ -180,17 +180,17 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
   let Local (q : BitVec 64) := InRange (stackBelow m0 ringClaimWeightStack) ringClaimWeightStack q
   have hwf {d : MachineData} (hk : Kept m0.dmem d.dmem) := claimWf hpre hk
   have hmid {d : MachineData} (hf : Frame m0 144 slots 8 d) := claimMid hpre hf
-  have hbound : 144 + ewMulStack ≤ ringClaimWeightStack := by decide
+  have hbound : 144 + ewMulStack ≤ ringClaimWeightStack := by native_decide
   have hstN := hst.1
   have hfbN : fb.toNat = (rspOf m0).toNat - 144 := stackBelow_toNat (by omega)
-  have hno : fb.toNat + 152 ≤ 2 ^ 64 := frame_noWrap hst (by decide)
-  have hstack : ∀ q, InRange fb 144 q → Local q := fun _ h ↦ frame_in hst (by decide) h
+  have hno : fb.toNat + 152 ≤ 2 ^ 64 := frame_noWrap hst (by native_decide)
+  have hstack : ∀ q, InRange fb 144 q → Local q := fun _ h ↦ frame_in hst (by native_decide) h
   have hoff (j : Nat) (hj : j < 152) : (off fb j).toNat = fb.toNat + j := toNat_off (by omega)
   have harg {d : MachineData} (hk : Kept m0.dmem d.dmem) (hsp : rspOf d = fb)
       {j : Nat} (hj : 8 ≤ j) (hjn : j + 24 ≤ 152) : EWArgOk d (off fb j) ewMulStack := by
     have hc : (stackBelow d ewMulStack).toNat = (rspOf m0).toNat - (144 + ewMulStack) := by
       rw [stackBelow_callee hsp (by omega), stackBelow_toNat (by omega)]
-    refine ⟨Mapped.keeps (mapped_off (frame_mapped hst (by decide)) hjn) hk, ?_, ?_⟩
+    refine ⟨Mapped.keeps (mapped_off (frame_mapped hst (by native_decide)) hjn) hk, ?_, ?_⟩
     · show (off fb j).toNat + 24 ≤ 2 ^ 64
       rw [hoff j (by omega)]; omega
     · unfold Apart
@@ -211,10 +211,10 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
   have hf6 : Frame m0 144 slots 0 st6.data := Frame.of_block hf4 hwf4 hm6 hm6ok slots_le
   have hsp6 : rspOf st6.data = fb := by rw [hf6.sp, off_zero]
   have hs6 : SameOutside st4.data.dmem st6.data.dmem (InRange fb 40) :=
-    sameOutside_low hwf4 hm6 (r := 0) rfl (by decide) fun w hw ↦
+    sameOutside_low hwf4 hm6 (r := 0) rfl (by native_decide) fun w hw ↦
       ⟨(hw6 w hw).1, (hw6 w hw).2.elim (fun h ↦ by omega) And.right⟩
   have hs6' : SameOutside m0.dmem st6.data.dmem Local :=
-    same_trans hs4' hs6 fun q h ↦ hstack q (inRange_le h (by decide))
+    same_trans hs4' hs6 fun q h ↦ hstack q (inRange_le h (by native_decide))
   have gdi : reg st6.data .rdi = off o 8 := (hm6.regs _ _ h6di).trans rfl
   have gsi : reg st6.data .rsi = off fb 72 := (hm6.regs _ _ h6si).trans (eval_ptr0 72)
   have gdx : reg st6.data .rdx = off fb 16 := (hm6.regs _ _ h6dx).trans (eval_ptr0 16)
@@ -229,9 +229,9 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
   have hW6 : EWAt st6.data.dmem (off fb 16) W := by
     obtain ⟨hw0, hw1, hw2⟩ := ewAt_iff.mp hw4.2
     simp only [off_off] at hw0 hw1 hw2
-    have h0 := wordAt_write hm6 (r := 0) (o := 16) rfl (by decide) hcopy0
-    have h1 := wordAt_write hm6 (r := 0) (o := 24) rfl (by decide) hcopy1
-    have h2 := wordAt_write hm6 (r := 0) (o := 32) rfl (by decide) hcopy2
+    have h0 := wordAt_write hm6 (r := 0) (o := 16) rfl (by native_decide) hcopy0
+    have h1 := wordAt_write hm6 (r := 0) (o := 24) rfl (by native_decide) hcopy1
+    have h2 := wordAt_write hm6 (r := 0) (o := 32) rfl (by native_decide) hcopy2
     simp only [ewAt_iff, off_off]
     have l0 : (claimEnv m0 st4.data ret3).load 0 48 8 = W.c0.toBitVec := load_of_wordAt hw0
     have l1 : (claimEnv m0 st4.data ret3).load 0 56 8 = W.c1.toBitVec := load_of_wordAt hw1
@@ -245,16 +245,16 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
   have hpre6 : EWMulPre st6.data := by
     unfold EWMulPre
     rw [gdi, gsi, gdx]
-    have ha := apart_callee hoS hsp6 hst.1 (n' := ewMulStack) (by decide)
-    refine ⟨stackOk_callee hst hf6.kept hsp6 (by decide), ⟨?_, ?_, ?_⟩, ?_, ?_⟩
-    · exact Mapped.keeps (mapped_off hom (by decide)) hf6.kept
+    have ha := apart_callee hoS hsp6 hst.1 (n' := ewMulStack) (by native_decide)
+    refine ⟨stackOk_callee hst hf6.kept hsp6 (by native_decide), ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+    · exact Mapped.keeps (mapped_off hom (by native_decide)) hf6.kept
     · unfold NoWrap; rw [ho8]; omega
     · change NativeRustcVm.Apart (off o 8) 24 _ _
       change NativeRustcVm.Apart o 32 _ _ at ha
       exact (ha.symm.mono_right (show o.toNat ≤ (off o 8).toNat by rw [ho8]; omega)
         (show (off o 8).toNat + 24 ≤ o.toNat + 32 by rw [ho8])).symm
-    · exact harg hf6.kept hsp6 (by decide) (by decide)
-    · exact harg hf6.kept hsp6 (by decide) (by decide)
+    · exact harg hf6.kept hsp6 (by native_decide) (by native_decide)
+    · exact harg hf6.kept hsp6 (by native_decide) (by native_decide)
   refine call_then hpc6 hmul hpre6 fun st7 hpc7 hrsp7 ⟨hprod, hs7, hsv7⟩ ↦ ?_
   rw [gdi, gsi, gdx, NativeRustcVm.ewOf_of_ewAt hEq6, NativeRustcVm.ewOf_of_ewAt hW6] at hprod
   rw [gdi] at hs7
@@ -267,7 +267,7 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
       change NativeRustcVm.InRange (off o 8) 24 (off fb j) at h
       rw [NativeRustcVm.inRange_iff (show (off o 8).toNat + 24 ≤ 2 ^ 64 by omega), ho8, hoff j hj] at h
       omega
-    · exact not_callee hst hsp6 (by decide) hj h
+    · exact not_callee hst hsp6 (by native_decide) hj h
   have hf7 : Frame m0 144 slots 8 st7.data := Frame.call_slots hf6 hsv7 hrsp7 hs7
     (fun p hp i hi ↦ hR7 _ (by have := slots_le p hp; omega)) (fun j hj ↦ hR7 _ (by omega))
   have hwf7 := hwf hf7.kept 0
@@ -280,12 +280,12 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
   obtain ⟨hepi, htag9, hw9⟩ := after_eq run_b6 ▸ ok_s
   obtain ⟨hsv9, hrsp9⟩ := Frame.epilogue hf7 hwf7 hm9 hepi
   have hs9 : SameOutside st7.data.dmem st9.data.dmem (InRange o 8) :=
-    sameOutside_low hwf7 hm9 (r := 2) rfl (by decide) fun w hw ↦ ⟨(hw9 w hw).1, (hw9 w hw).2.2⟩
-  have ht := wordAt_write hm9 (r := 2) (o := 0) rfl (by decide)
+    sameOutside_low hwf7 hm9 (r := 2) rfl (by native_decide) fun w hw ↦ ⟨(hw9 w hw).1, (hw9 w hw).2.2⟩
+  have ht := wordAt_write hm9 (r := 2) (o := 0) rfl (by native_decide)
     (fun i hi ↦ by rw [Nat.zero_add]; exact htag9 i hi)
   simp only [PcOk] at hpc9
-  refine .done _ ⟨by rw [hpc9]; exact hf7.load_ret hst (by decide), hrsp9, ⟨?_, ?_⟩, ?_, hsv9⟩
-  · have one : UInt64.ofBitVec (1#64) = 1 := by decide
+  refine .done _ ⟨by rw [hpc9]; exact hf7.load_ret hst (by native_decide), hrsp9, ⟨?_, ?_⟩, ?_, hsv9⟩
+  · have one : UInt64.ofBitVec (1#64) = 1 := by native_decide
     simpa only [off_zero, Sym.eval, one] using ht
   · refine bytesAt_congr hprod fun i hi ↦ hs9 _ ?_
     rw [NativeRustcVm.length_ewBytes] at hi
@@ -294,9 +294,9 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
     rw [NativeRustcVm.inRange_iff (show o.toNat + 8 ≤ 2 ^ 64 by omega), toNat_off (by omega)]
     omega
   · intro q hq
-    rw [hs9 q fun h ↦ hq (.inl (inRange_le h (by decide)))]
-    rw [hs7 q fun h ↦ hq (h.elim (fun h ↦ .inl (inRange_of_off hon (by decide) h))
-      (fun h ↦ .inr (callee_in hst hsp6 (by decide) h)))]
+    rw [hs9 q fun h ↦ hq (.inl (inRange_le h (by native_decide)))]
+    rw [hs7 q fun h ↦ hq (h.elim (fun h ↦ .inl (inRange_of_off hon (by native_decide) h))
+      (fun h ↦ .inr (callee_in hst hsp6 (by native_decide) h)))]
     exact hs6' q fun h ↦ hq (.inr h)
 
 /-- **`ring_claim_weight` meets its contract.** -/
@@ -313,16 +313,16 @@ theorem ringClaimWeight_spec (hp : Placed code k)
   let fb := stackBelow m0 144
   let E := claimEnv m0
   let Local (q : BitVec 64) := InRange (stackBelow m0 ringClaimWeightStack) ringClaimWeightStack q
-  have hfnw : NoWrap fb 152 := frame_noWrap hst (by decide)
-  have hbound : 144 ≤ ringClaimWeightStack := by decide
+  have hfnw : NoWrap fb 152 := frame_noWrap hst (by native_decide)
+  have hbound : 144 ≤ ringClaimWeightStack := by native_decide
   have hfbN : fb.toNat = (rspOf m0).toNat - 144 := stackBelow_toNat (by have := hst.1; omega)
   have hno : fb.toNat + 152 ≤ 2 ^ 64 := hfnw
   have hsize := hst.1
-  have hstack : ∀ q, InRange fb 144 q → Local q := fun _ h ↦ frame_in hst (by decide) h
+  have hstack : ∀ q, InRange fb 144 q → Local q := fun _ h ↦ frame_in hst (by native_decide) h
   have hoff (j : Nat) (hj : j < 152) : (off fb j).toNat = fb.toNat + j := toNat_off (by omega)
   have hloc (d : MachineData) (hk : Kept m0.dmem d.dmem) {j n : Nat} (hj : j < 152)
       (hjn : j + n ≤ 152) : Readable d (off fb j) n :=
-    ⟨Mapped.keeps (mapped_off (frame_mapped hst (by decide)) hjn) hk,
+    ⟨Mapped.keeps (mapped_off (frame_mapped hst (by native_decide)) hjn) hk,
       by unfold NoWrap; rw [hoff j hj]; omega⟩
   have hcbase {d : MachineData} {n : Nat} (hs : rspOf d = fb) (hn : 144 + n ≤ ringClaimWeightStack) :
       (stackBelow d n).toNat = (rspOf m0).toNat - (144 + n) := by
@@ -356,21 +356,21 @@ theorem ringClaimWeight_spec (hp : Placed code k)
   let ret0 := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hm0 : Match (E m0 ret0) entryS m0 :=
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨match_rsp, known_ptr rfl rfl, trivial⟩ trivial
-      trivial ⟨hal m0 ret0 0 (by decide), hal m0 ret0 8 (by decide), trivial⟩
+      trivial ⟨hal m0 ret0 0 (by native_decide), hal m0 ret0 8 (by native_decide), trivial⟩
   have hwf0 := hwf m0 ret0 fun _ h ↦ h
   rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 (fun _ _ ↦ rfl) hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hw1, hrdi, hrsi, hr8, hrdx, hrcx, hrbx, hrbp, hr12, hr15, hr13, hr14⟩ :=
     after_eq run_b0 ▸ ok_b0
-  have hf1 : Frame m0 144 slots 0 st1.data := Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
+  have hf1 : Frame m0 144 slots 0 st1.data := Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by native_decide)
   have hsp1 : rspOf st1.data = fb := by rw [hf1.sp, off_zero]
   have hs1 : SameOutside m0.dmem st1.data.dmem Local :=
-    fun q hq ↦ sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hw1 q fun h ↦ hq (hstack q h)
+    fun q hq ↦ sameOutside_low hwf0 hm1 (r := 0) rfl (by native_decide) hw1 q fun h ↦ hq (hstack q h)
   have hx0 : (E m0 ret0).load 1 0 8 = stackArg m0 0 :=
-    argWord hst hargs (by decide) (fun _ _ ↦ rfl) rfl rfl (i := 0) (by decide)
+    argWord hst hargs (by native_decide) (fun _ _ ↦ rfl) rfl rfl (i := 0) (by native_decide)
   have hx1 : (E m0 ret0).load 1 8 8 = stackArg m0 1 :=
-    argWord hst hargs (by decide) (fun _ _ ↦ rfl) rfl rfl (i := 1) (by decide)
+    argWord hst hargs (by native_decide) (fun _ _ ↦ rfl) rfl rfl (i := 1) (by native_decide)
   let v := (reg m0 .rsi).toNat
   have erdi : reg st1.data .rdi = off fb 72 := (hm1.regs _ _ hrdi).trans (eval_ptr0 72)
   have ersi : (reg st1.data .rsi).toNat = (stackArg m0 1).toNat - v := by
@@ -403,20 +403,20 @@ theorem ringClaimWeight_spec (hp : Placed code k)
       Apart (off fb 72) 24 (reg st1.data .rcx) (24 * (reg st1.data .r8).toNat) := by
     unfold SliceOk Readable OffStack
     have hx' : Apart (stackArg m0 0) (24 * (stackArg m0 1).toNat) fb 152 :=
-      apart_frame hx.2 hst.1 (by decide)
-    have ha := apart_callee hx.2 hsp1 hst.1 (n' := eqEvalFnStack) (by decide)
+      apart_frame hx.2 hst.1 (by native_decide)
+    have ha := apart_callee hx.2 hsp1 hst.1 (n' := eqEvalFnStack) (by native_decide)
     by_cases hlt : (stackArg m0 1).toNat < v
     · rw [ite_eq_left hlt] at ercx
       rw [ercx, er8, Nat.sub_eq_zero_of_le (by omega), Nat.mul_zero]
       refine ⟨⟨⟨fun _ h ↦ (Nat.not_lt_zero _ h).elim, by unfold NoWrap; decide⟩, ?_⟩, ?_⟩
       · unfold Apart
-        rw [hcbase hsp1 (by decide)]
+        rw [hcbase hsp1 (by native_decide)]
         left
         change 8 ≤ (rspOf m0).toNat - (144 + eqEvalFnStack)
-        have hlength : 144 + eqEvalFnStack + 8 ≤ ringClaimWeightStack := by decide
+        have hlength : 144 + eqEvalFnStack + 8 ≤ ringClaimWeightStack := by native_decide
         omega
       · unfold Apart
-        rw [hoff _ (by decide)]
+        rw [hoff _ (by native_decide)]
         right
         change 8 ≤ fb.toNat + 72
         omega
@@ -427,13 +427,13 @@ theorem ringClaimWeight_spec (hp : Placed code k)
       have hframe := (range_rest (Mapped.keeps hx.1.1 hf1.kept) hx.1.2 hx'
         (o := 24 * v) (by omega)).2.2
       have hap : NativeRustcVm.Apart (off (stackArg m0 0) (24 * v)) _ (off fb 72) 24 :=
-        NativeRustcVm.Apart.mono_right hframe (by rw [hoff 72 (by decide)]; omega)
-          (by rw [hoff 72 (by decide)]; omega)
+        NativeRustcVm.Apart.mono_right hframe (by rw [hoff 72 (by native_decide)]; omega)
+          (by rw [hoff 72 (by native_decide)]; omega)
       exact ⟨⟨⟨hm, hn⟩, hs⟩, hap.symm⟩
   have hpre1 : EqEvalFnOfProgramEvaluatePre st1.data := by
-    refine ⟨stackOk_callee hst hf1.kept hsp1 (by decide), by rw [ersi, er8]; omega, htailOk.1, ?_, ?_⟩
+    refine ⟨stackOk_callee hst hf1.kept hsp1 (by native_decide), by rw [ersi, er8]; omega, htailOk.1, ?_, ?_⟩
     · unfold EWResultOk; rw [erdi]
-      exact ⟨hloc _ hf1.kept (by decide) (by decide), hlocalApart hsp1 (by decide) (by decide) (by decide)⟩
+      exact ⟨hloc _ hf1.kept (by native_decide) (by native_decide), hlocalApart hsp1 (by native_decide) (by native_decide) (by native_decide)⟩
     · unfold EWResultApart; rw [erdi]; exact htailOk.2
   refine call_then hpc1 hee hpre1 fun st2 hpc2 hrsp2 ⟨hv2, hs2, hsv2⟩ ↦ ?_
   rw [erdi, erdx, ersi, htail] at hv2
@@ -442,10 +442,10 @@ theorem ringClaimWeight_spec (hp : Placed code k)
   rw [erdi] at hs2
   have hf2 : Frame m0 144 slots 8 st2.data :=
     Frame.call_slots hf1 hsv2 hrsp2 hs2
-      (fun p hp i hi ↦ hprotect hsp1 (by decide) (by decide) (by have := slots_le p hp; omega)
+      (fun p hp i hi ↦ hprotect hsp1 (by native_decide) (by native_decide) (by have := slots_le p hp; omega)
         (Or.inr (by have := slots_ge p hp; omega)))
-      (fun j hj ↦ hprotect hsp1 (by decide) (by decide) (by omega) (by omega))
-  have hs2' : SameOutside m0.dmem st2.data.dmem Local := hjoin hsp1 (by decide) (by decide) hs1 hs2
+      (fun j hj ↦ hprotect hsp1 (by native_decide) (by native_decide) (by omega) (by omega))
+  have hs2' : SameOutside m0.dmem st2.data.dmem Local := hjoin hsp1 (by native_decide) (by native_decide) hs1 hs2
   let ret1 := (Host.addrOf (k + b1Offset + b1.length)).toBitVec
   have hwf2 := hwf st2.data ret1 hf2.kept
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2 (fun _ _ ↦ rfl)
@@ -455,9 +455,9 @@ theorem ringClaimWeight_spec (hp : Placed code k)
   have hf3 : Frame m0 144 slots 0 st3.data := Frame.of_block hf2 hwf2 hm3 hm3ok slots_le
   have hsp3 : rspOf st3.data = fb := by rw [hf3.sp, off_zero]
   have hs3 : SameOutside st2.data.dmem st3.data.dmem (InRange fb 8) :=
-    sameOutside_low hwf2 hm3 (r := 0) rfl (by decide) hw3
+    sameOutside_low hwf2 hm3 (r := 0) rfl (by native_decide) hw3
   have hs3' : SameOutside m0.dmem st3.data.dmem Local :=
-    same_trans hs2' hs3 fun q h ↦ hstack q (inRange_le h (by decide))
+    same_trans hs2' hs3 fun q h ↦ hstack q (inRange_le h (by native_decide))
   have fdi : reg st3.data .rdi = off fb 40 := (hm3.regs _ _ h3di).trans (eval_ptr0 40)
   have fsi : reg st3.data .rsi = reg m0 .rcx := (hm3.regs _ _ h3si).trans ((hsv2.1 .r12 rfl).trans er12)
   have fdx : reg st3.data .rdx = reg m0 .r8 := (hm3.regs _ _ h3dx).trans ((hsv2.1 .r15 rfl).trans er15)
@@ -470,28 +470,28 @@ theorem ringClaimWeight_spec (hp : Placed code k)
   have hpre3 : RingWeightPre st3.data := by
     unfold RingWeightPre
     rw [fdi, fsi, fdx, fcx, fr9]
-    have hx' := apart_callee hx.2 hsp3 hst.1 (n' := ringWeightStack) (by decide)
-    refine ⟨stackOk_callee hst hf3.kept hsp3 (by decide), hr36,
-      ⟨⟨Mapped.keeps hpt.1.1 hf3.kept, hpt.1.2⟩, apart_callee hpt.2 hsp3 hst.1 (by decide)⟩,
+    have hx' := apart_callee hx.2 hsp3 hst.1 (n' := ringWeightStack) (by native_decide)
+    refine ⟨stackOk_callee hst hf3.kept hsp3 (by native_decide), hr36,
+      ⟨⟨Mapped.keeps hpt.1.1 hf3.kept, hpt.1.2⟩, apart_callee hpt.2 hsp3 hst.1 (by native_decide)⟩,
       ⟨⟨fun i hi ↦ hf3.kept _ (hx.1.1 _ (by omega)),
         by have := hx.1.2; unfold NoWrap at *; omega⟩,
         by exact hx'.symm.mono_right le_rfl (by omega) |>.symm⟩,
-      ⟨⟨Mapped.keeps hco.1.1 hf3.kept, hco.1.2⟩, apart_callee hco.2 hsp3 hst.1 (by decide)⟩,
-      ⟨hloc _ hf3.kept (by decide) (by decide), hlocalApart hsp3 (by decide) (by decide) (by decide), ?_⟩, ?_⟩
+      ⟨⟨Mapped.keeps hco.1.1 hf3.kept, hco.1.2⟩, apart_callee hco.2 hsp3 hst.1 (by native_decide)⟩,
+      ⟨hloc _ hf3.kept (by native_decide) (by native_decide), hlocalApart hsp3 (by native_decide) (by native_decide) (by native_decide), ?_⟩, ?_⟩
     · unfold Apart
-      rw [hoff _ (by decide), hsp3, show fb + 8#64 = off fb 8 from rfl, hoff _ (by decide)]
+      rw [hoff _ (by native_decide), hsp3, show fb + 8#64 = off fb 8 from rfl, hoff _ (by native_decide)]
       omega
     · have hn := hst.1
       have hN := stackBelow_toNat (n := ringClaimWeightStack) hn
-      have hsub : 144 + ringWeightStack ≤ ringClaimWeightStack := by decide
+      have hsub : 144 + ringWeightStack ≤ ringClaimWeightStack := by native_decide
       have hc := hcbase hsp3 (n := ringWeightStack) hsub
       refine GotAt.callee hgot (GotAt.unchanged_stack hgot hst hs3') (by rw [hN, hc]; omega)
         (by rw [hN, hc]; omega) ?_
       intro a ha
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
       rcases ha with rfl | rfl | rfl | rfl
-      · exact ⟨_, .head _, by rw [hN, hoff 40 (by decide), hfbN]; omega,
-          by rw [hN, hoff 40 (by decide), hfbN]; omega⟩
+      · exact ⟨_, .head _, by rw [hN, hoff 40 (by native_decide), hfbN]; omega,
+          by rw [hN, hoff 40 (by native_decide), hfbN]; omega⟩
       · exact ⟨(reg m0 .rcx, 24 * (reg m0 .r8).toNat), .tail _ (.tail _ (.head _)), le_rfl, le_rfl⟩
       · exact ⟨(stackArg m0 0, 24 * (stackArg m0 1).toNat),
           .tail _ (.tail _ (.tail _ (.tail _ (.head _)))), le_rfl, Nat.add_le_add_left hxsub _⟩
@@ -503,14 +503,14 @@ theorem ringClaimWeight_spec (hp : Placed code k)
   rw [fdi] at hs4
   have hf4 : Frame m0 144 slots 8 st4.data :=
     Frame.call_slots hf3 hsv4 hrsp4 hs4
-      (fun p hp i hi ↦ hprotect hsp3 (by decide) (by decide) (by have := slots_le p hp; omega)
+      (fun p hp i hi ↦ hprotect hsp3 (by native_decide) (by native_decide) (by have := slots_le p hp; omega)
         (Or.inr (by have := slots_ge p hp; omega)))
-      (fun j hj ↦ hprotect hsp3 (by decide) (by decide) (by omega) (by omega))
-  have hs4' : SameOutside m0.dmem st4.data.dmem Local := hjoin hsp3 (by decide) (by decide) hs3' hs4
+      (fun j hj ↦ hprotect hsp3 (by native_decide) (by native_decide) (by omega) (by omega))
+  have hs4' : SameOutside m0.dmem st4.data.dmem Local := hjoin hsp3 (by native_decide) (by native_decide) hs3' hs4
   have hEq4 : EWAt st4.data.dmem (off fb 72) Q := by
     refine bytesAt_congr hEq (fun i hi ↦ ?_)
     rw [NativeRustcVm.length_ewBytes] at hi
-    rw [off_add, hs4 _ (hprotect hsp3 (by decide) (by decide) (by omega) (Or.inr (by omega)))]
+    rw [off_add, hs4 _ (hprotect hsp3 (by native_decide) (by native_decide) (by omega) (Or.inr (by omega)))]
     exact hs3 _ (by
       change ¬ NativeRustcVm.InRange fb 8 (off fb (72 + i))
       rw [NativeRustcVm.inRange_iff (show fb.toNat + 8 ≤ 2 ^ 64 by omega),

@@ -176,7 +176,7 @@ theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode 
   rw [decode_eq hκ]
   obtain ⟨hb, h0, h1⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
   have hm : MemOk t.memory.read :=
-    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by native_decide), t.memory, rfl⟩
   exact B1.Main.main_sound_V_of_sub hD.claimList hD.childClaimList
     (B1.VerifySub.verify_sub_sound_w bytecode) bytecode_length
     t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
@@ -201,7 +201,7 @@ theorem guest_children_typed (hD : DecoderObligations) {input : PublicInput}
       st'.stream = [] := by
   obtain ⟨hb, -, -⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
   have hm : MemOk t.memory.read :=
-    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by native_decide), t.memory, rfl⟩
   exact B1.Main.kids_of_sub_V hD.claimList hD.childClaimList
     (Q := fun rd σ V ↦ ∃ (claim : Verifier.BytecodeClaim) (pi iv : Digest256)
       (st' : B1.TypedState), B1.runTyped (m := Id) keccak256 keccakF1600

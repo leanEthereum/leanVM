@@ -82,7 +82,7 @@ noncomputable def bsCheck (n : ℕ) : Bool :=
   fnIs coreProgram (lName blockSelectorS n) bsParams
     (bsPre n ⧺ [.ret (bsRet n)])
 
-theorem bsCheck_all : (List.range 34).all bsCheck = true := by decide +kernel
+theorem bsCheck_all : (List.range 34).all bsCheck = true := by native_decide
 
 theorem bsFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
     coreProgram.find? (lName blockSelectorS n) = some fn ∧ fn.params = bsParams ∧

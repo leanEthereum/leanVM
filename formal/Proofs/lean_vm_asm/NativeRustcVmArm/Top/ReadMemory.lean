@@ -37,7 +37,7 @@ theorem restricted_pre [Labels]
     refine ⟨(hrod.bytesAt t).restrict ?_, hrod.noWrap t, hrod.apart t⟩
     apply List.mem_append_right
     apply List.mem_cons_of_mem
-    exact List.mem_map.mpr ⟨t, by cases t <;> decide, rfl⟩
+    exact List.mem_map.mpr ⟨t, by cases t <;> native_decide, rfl⟩
 
 end
 

@@ -196,7 +196,7 @@ theorem l0RowA_noStore {z : ℕ} {a : Atom} (ha : Stmt.atom a ∈ l0RowA z)
   · exact not_store_of_noLoad (l0PrepT_noLoad z 2) _ h
   · exact not_store_of_noLoad (ss := oqPadT _) rfl _ h
   · exact not_store_of_noLoad (oqLeafT_noLoad _ _ _ _) _ h
-  · exact dotT_noStore (by decide) h
+  · exact dotT_noStore (by native_decide) h
   · exact absurd rfl hne
 
 /-- **`level0_rows`' atoms but its stores are no stores.** -/
@@ -210,9 +210,9 @@ theorem l0RowsA_noStore {z : ℕ} {a : Atom} (ha : Stmt.atom a ∈ l0RowsA z)
   · exact not_store_of_noLoad (oqLeafT_noLoad _ _ _ _) _ h
   · exact not_store_of_noLoad (l0PrepT_noLoad z _) _ h
   · exact not_store_of_noLoad (oqLeafT_noLoad _ _ _ _) _ h
-  · exact dotT_noStore (by decide) h
+  · exact dotT_noStore (by native_decide) h
   · exact absurd rfl hne0
-  · exact dotT_noStore (by decide) h
+  · exact dotT_noStore (by native_decide) h
   · exact absurd rfl hne1
 
 /-! ## An honest row in the frame -/
@@ -259,7 +259,7 @@ theorem l0_ptr {R : ℕ → Prop} {eqw : E} {alphas : List E} (hE : EqwAt rd eqw
     (hreg : ∀ off < 64, ∃ i, eqw.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i) :
     IsInK eqw ∧ ∀ off, 0 ≤ off → off < 64 → (rd (eqw.limb 0 * addressOfIndex off)).isSome ∧
       ∃ i, eqw.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i := by
-  refine ⟨(hE 0 (by rw [hal]; decide)).1, fun off _ ho ↦ ⟨?_, hreg off ho⟩⟩
+  refine ⟨(hE 0 (by rw [hal]; native_decide)).1, fun off _ ho ↦ ⟨?_, hreg off ho⟩⟩
   rw [(hE off (by rw [hal]; simpa using ho)).2]
   rfl
 
@@ -317,12 +317,12 @@ theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros)
       (fun a ha ↦ hns a (hmem (mem_l0RowA_prep ha)) (not_store_of_noLoad (l0PrepT_noLoad z 2) _ ha))
       (fun a ha ↦ hns a (hmem (mem_l0RowA_leaf ha))
         (not_store_of_noLoad (oqLeafT_noLoad _ _ _ _) _ ha)) hpadA.1 hpadA.2
-      (fun a ha ↦ hns a (hmem (mem_l0RowA_dot ha)) (dotT_noStore (by decide) ha))
+      (fun a ha ↦ hns a (hmem (mem_l0RowA_dot ha)) (dotT_noStore (by native_decide) ha))
     rw [h0] at hok
     exact hok.honest (l0Row_of_hint hlen hzero hc) hE hal
   obtain ⟨τ, es, vs, hp, hw, hA, hH, hrel⟩ := relAtInP_of_run (fs := fs) (cert := cert) (rd := rd)
     hP hfr (spec := l0RowSpec) (sts := l0RowSts) (k := 2) (by rw [hpr]; rfl)
-    (by rw [hbr]; exact (hrun z hz).1) (by decide) (by decide) (R := R) (args := [eqw, query])
+    (by rw [hbr]; exact (hrun z hz).1) (by native_decide) (by native_decide) (R := R) (args := [eqw, query])
     rfl (h := l0Hint z 2 rw) (fun _ ↦ (isInK_iff _).mpr ⟨_, rfl⟩)
     (fun q hq ↦ by
       obtain rfl : q = (0, 0, 64) := by simpa [l0RowSpec] using hq
@@ -422,19 +422,19 @@ theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros
           (not_store_of_noLoad (l0PrepT_noLoad z 3) _ ha))
         (fun a ha ↦ hns a (hmem (mem_l0RowsA_leaf0 ha))
           (not_store_of_noLoad (oqLeafT_noLoad _ _ _ _) _ ha)) hpadA.1 hpadA.2
-        (fun a ha ↦ hns a (hmem (mem_l0RowsA_dot0 ha)) (dotT_noStore (by decide) ha))
+        (fun a ha ↦ hns a (hmem (mem_l0RowsA_dot0 ha)) (dotT_noStore (by native_decide) ha))
       have hok1 := l0RowOk_of (rd := rd) (σ := τ) hz32 (eqw := .n 0) (b := l0B1 z) (D := l0F3 z)
         (fun a ha ↦ hns a (hmem (mem_l0RowsA_prep1 ha))
           (not_store_of_noLoad (l0PrepT_noLoad z _) _ ha))
         (fun a ha ↦ hns a (hmem (mem_l0RowsA_leaf1 ha))
           (not_store_of_noLoad (oqLeafT_noLoad _ _ _ _) _ ha)) hpadA.1 hpadA.2
-        (fun a ha ↦ hns a (hmem (mem_l0RowsA_dot1 ha)) (dotT_noStore (by decide) ha))
+        (fun a ha ↦ hns a (hmem (mem_l0RowsA_dot1 ha)) (dotT_noStore (by native_decide) ha))
       rw [h0] at hok0 hok1
       exact ⟨hok0.honest (l0Row_of_hint hl0 hz0 hc0) hE hal,
         hok1.honest (l0Row_of_hint hl1 hz1 hc1) hE hal⟩
   obtain ⟨τ, es, vs, hp, hw, hA, hH, hrel⟩ := relAtInP_of_run (fs := fs) (cert := cert) (rd := rd)
     hP hfr (spec := l0RowsSpec) (sts := l0RowsSts) (k := 3) (by rw [hpr]; rfl)
-    (by rw [hbr]; exact (hrun z hz).2) (by decide) (by decide) (R := R) (args := [eqw, qa, qb])
+    (by rw [hbr]; exact (hrun z hz).2) (by native_decide) (by native_decide) (R := R) (args := [eqw, qa, qb])
     rfl (h := l0Hint2 z r0 r1)
     (fun v ↦ by unfold l0Hint2; split <;> exact (isInK_iff _).mpr ⟨_, rfl⟩)
     (fun q hq ↦ by

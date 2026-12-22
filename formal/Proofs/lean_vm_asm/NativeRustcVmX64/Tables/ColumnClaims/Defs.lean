@@ -94,8 +94,8 @@ public section
 theorem evB_eq : tableEvalsBytes = 24144 := by
   rw [tableEvalsBytes, nTables_eq_six]
   rfl
-theorem F_le : F ≤ N := by decide
-theorem frame_push_le : F + pushClaimStack ≤ N := by decide
+theorem F_le : F ≤ N := by native_decide
+theorem frame_push_le : F + pushClaimStack ≤ N := by native_decide
 
 theorem Bd.congr_frame {m0 st st' : MachineData} (hb : Bd m0 st)
     (hsp : rspOf st' = rspOf st) (hd : st'.dmem = st.dmem) : Bd m0 st' := by
@@ -128,9 +128,9 @@ theorem Extra.congr [Labels] {R : Regs} {st st' : MachineData} (h : Extra R st)
 theorem Cursor.congr [Labels] {ev m0 R t j st st'} (h : Cursor ev m0 R t j st)
     (hr : ∀ r, calleeSaved r = true → reg st' r = reg st r)
     (hf : FrameAt m0 st') : Cursor ev m0 R t j st' :=
-  ⟨hf, (hr _ (by cases R <;> decide)).trans h.a, (hr _ (by cases R <;> decide)).trans h.remaining,
-    (hr _ (by cases R <;> decide)).trans h.p, (hr _ (by cases R <;> decide)).trans h.l,
-    (hr _ (by cases R <;> decide)).trans h.c,
+  ⟨hf, (hr _ (by cases R <;> native_decide)).trans h.a, (hr _ (by cases R <;> native_decide)).trans h.remaining,
+    (hr _ (by cases R <;> native_decide)).trans h.p, (hr _ (by cases R <;> native_decide)).trans h.l,
+    (hr _ (by cases R <;> native_decide)).trans h.c,
     h.extra.congr fun r hm ↦ hr _ (by cases R <;> simp_all [calleeSaved])⟩
 
 theorem LoopAt.congr [Labels] {ev cs m0 R t j st st'} (h : LoopAt ev cs m0 R t j st)
@@ -140,7 +140,7 @@ theorem LoopAt.congr [Labels] {ev cs m0 R t j st st'} (h : LoopAt ev cs m0 R t j
 
 theorem base_lt {t : Nat} : base t < 100 := by
   unfold base; rw [bases_eq]
-  match t with | 0 | 1 | 2 | 3 | 4 | 5 => decide | _ + 6 => simp [Array.getD]
+  match t with | 0 | 1 | 2 | 3 | 4 | 5 => native_decide | _ + 6 => simp [Array.getD]
 
 /-! ## The evaluations -/
 

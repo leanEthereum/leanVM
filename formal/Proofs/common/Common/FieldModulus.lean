@@ -74,7 +74,7 @@ theorem E.toExt_eq (x : E) : x.toExt = algebraMap BF64 Ext3 x.c0.toBF +
       ext3Gen ^ 2 = Ext.ofFn fun i : Fin ext3Params.d ↦ if (i : ℕ) = 2 then 1 else 0 := by
     rw [show ext3Gen ^ 2 = Ext.monomialMod 2 from Ext.toQuot_injective (by
       rw [Ext.toQuot_pow, toQuot_ext3Gen, Ext.toQuot_monomialMod])]
-    decide +kernel
+    native_decide
   rw [← Algebra.smul_def, ← Algebra.smul_def, Algebra.algebraMap_eq_smul_one, hgen2,
     ext3Gen_eq_gen]
   refine E.toExt_eq_iff.mpr ⟨?_, ?_, ?_⟩ <;>

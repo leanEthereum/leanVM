@@ -203,9 +203,9 @@ theorem Kept.ne_reg {L : Layout} {D : ℕ → Prop} {s : State} {Hmax x r : ℕ}
     (hx : Kept D x) (hr : rFP ≤ r) (hr' : r < regEnd) : x ≠ r := by
   rintro rfl
   rcases hx with hx | hx | hx | hx
-  · exact absurd hr (by rw [hx]; decide)
-  · exact absurd hr (by rw [hx]; decide)
-  · exact absurd hr (by rw [hx]; decide)
+  · exact absurd hr (by rw [hx]; native_decide)
+  · exact absurd hr (by rw [hx]; native_decide)
+  · exact absurd hr (by rw [hx]; native_decide)
   · exact absurd (h.noReg _ hx) (Nat.not_le.2 hr')
 
 /-- A cell neither a register nor frozen is not kept. -/
@@ -213,9 +213,9 @@ theorem Kept.ne_unfrozen {D : ℕ → Prop} {x y : ℕ} (hx : Kept D x) (hy : ¬
     x ≠ y := by
   rintro rfl
   rcases hx with hx | hx | hx | hx
-  · exact absurd hy' (by rw [hx]; decide)
-  · exact absurd hy' (by rw [hx]; decide)
-  · exact absurd hy' (by rw [hx]; decide)
+  · exact absurd hy' (by rw [hx]; native_decide)
+  · exact absurd hy' (by rw [hx]; native_decide)
+  · exact absurd hy' (by rw [hx]; native_decide)
   · exact hy hx
 
 /-- `Inv` reads the memory at `rZero`, `rOne`, the frozen cells and `rHP`, which may grow. -/
@@ -261,9 +261,9 @@ theorem Inv.bump {L : Layout} {D : ℕ → Prop} {s s' : State} {Hmax h' : ℕ} 
       rw [hm, Function.update_of_ne]
       rintro rfl
       rcases hx with hx | hx | hx
-      · exact absurd hx (by decide)
-      · exact absurd hx (by decide)
-      · exact absurd (h.noReg _ hx) (by decide))
+      · exact absurd hx (by native_decide)
+      · exact absurd hx (by native_decide)
+      · exact absurd (h.noReg _ hx) (by native_decide))
     (by rw [hm, Function.update_self]; exact hle) (by rw [hm, Function.update_self]; exact hmax)
 
 /-- More frozen cells, each new one past the registers and below the heap pointer. -/
@@ -292,7 +292,7 @@ theorem Inv.write_freeze {L : Layout} {D : ℕ → Prop} {s s' : State} {Hmax x 
   have h' := h.update_unfrozen hm hx hD
   refine h'.freeze hx ?_
   rw [hm, Function.update_of_ne]; · exact hlt
-  rintro rfl; exact absurd hx (by decide)
+  rintro rfl; exact absurd hx (by native_decide)
 
 /-- `FrameInv` reads `rFP` and `rHP`, which may grow. -/
 theorem FrameInv.congr {L : Layout} {D : ℕ → Prop} {s s' : State} {f fp next : ℕ}

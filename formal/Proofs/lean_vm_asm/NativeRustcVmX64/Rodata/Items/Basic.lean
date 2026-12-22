@@ -20,6 +20,6 @@ set_option Elab.async false
 
 /-- The read-only data's labels are the items', in order. -/
 public theorem labels_rodata : NativeRustc.ElfWitness.progLabels Vm.rodata = Item.all.map itemLabel := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Rodata

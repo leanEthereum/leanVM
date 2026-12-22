@@ -54,10 +54,10 @@ def frame_term(mod, k):
     """The frame walk's acceptance from its module: a long function's windows chained, one check, or for a function
     with frame runs (`coreir.frame_runs`, `frame_gen.py`'s `whole`) the walk decided here."""
     if '.FrameL' in mod:
-        return '⟨by decide +kernel, by decide +kernel, frameAcc⟩'
+        return '⟨by native_decide, by native_decide, frameAcc⟩'
     if coreir.frame_runs(heap.CORE[k][1]):
-        return f'CoreMode.frameAcc_of (by decide +kernel) {FRAME_S}.1'
-    return 'CoreMode.frameAcc_of (by decide +kernel) frameOk'
+        return f'CoreMode.frameAcc_of (by native_decide) {FRAME_S}.1'
+    return 'CoreMode.frameAcc_of (by native_decide) frameOk'
 
 
 def frame_whole(frame):
@@ -422,7 +422,7 @@ def res_count(k, po):
     return 0 if empty else commas + 1
 
 
-DK = '(by decide +kernel)'
+DK = '(by native_decide)'
 # `heapOkC`, `heapOkC1` decided on their copies (`HeapLocFast.lean`)
 DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
 DKH1 = '(by rw [← CoreMode.heapOkC1.kc_eq]; decide +kernel)'
@@ -436,8 +436,8 @@ def dk(stmt):
     rs = [r for r in KC_ROOTS if re.search(r'CoreMode\.%s(?![\w\'])' % r, stmt)]
     return f'(by rw [{", ".join(f"← CoreMode.{r}.kc_eq" for r in rs)}]; decide +kernel)' if rs else DK
 # a number equal to, or a bound of, the code's length: its chunks' lengths summed by the recursor (`CoreMode/LenFlat.lean`)
-LEN = '(CoreMode.eq_lenFlat (by decide +kernel))'
-LEN_LE = '(CoreMode.le_lenFlat (by decide +kernel))'
+LEN = '(CoreMode.eq_lenFlat (by native_decide))'
+LEN_LE = '(CoreMode.le_lenFlat (by native_decide))'
 K = '⟨envC, funC, code.chunks.flatten⟩'
 
 
@@ -858,7 +858,7 @@ def chain(items, final):
     """`⟨a ≤ b, w, ⟨…⟩⟩` over windows `[(b, proof)]`, ending in `final`."""
     out = final
     for prf in reversed(items):
-        out = f'⟨by decide, {prf}, {out}⟩'
+        out = f'⟨by native_decide, {prf}, {out}⟩'
     return out
 
 
@@ -921,7 +921,7 @@ def long_loop(k, j, hp, frame_mod, gl):
         cl = f'(CoreMode.locs_all_of_eq Fn.«{k}».alignCtxEq rfl)'
         cimp = [ctx_mod.rsplit('.', 1)[0] + '.Ok'] + ([amod] if amod else [])
     else:
-        cx, cl, cimp = (f'Fn.«{k}».alignCtx', 'rfl'), '(by decide +kernel)', []
+        cx, cl, cimp = (f'Fn.«{k}».alignCtx', 'rfl'), '(by native_decide)', []
     hc = (f'  have hc := CoreMode.valCell_cellJ (C := Fn.«{k}».cert) (X := {cx[0]}) Fn.«{k}».tie.2.2.1\n'
           f'    (congrArg Prod.fst Fn.«{k}».tie.2.2.2.2) Fn.«{k}».fsEq {cx[1]} {cl}\n')
     # each window's selectors, loop checks and cells in one evaluation (`CoreMode.bodyWin_spec`); the cells and the
@@ -974,7 +974,7 @@ def long_loop(k, j, hp, frame_mod, gl):
             prf = (f'\n  CoreMode.cw_of_slice (ca := {cut_of(clens, a)}) (cb := {cut_of(clens, b)})\n'
                    f'    (by rw [Fn.«{k}».clens_eq]; decide +kernel) (by rw [Fn.«{k}».cfun_lit]; decide +kernel)\n')
         else:
-            prf = ' by\n  decide +kernel\n'
+            prf = ' by\n  native_decide\n'
         files[f'CW{i}'] = (hdr(f'CW{i}', f'Window {i} of `{k}`\'s code: offsets {a} to {b - 1}.') +
                            (f'public import {base}.CLit\n' if amod else imp) + ns(stmt + prf))
         cimps.append(f'{base}.CW{i}')
@@ -1127,12 +1127,12 @@ def slices(name, part, stmt, p, l, n, b, unfold=None, cuts=None, wrap=None, hint
         hs = hints and hints[2][cuts[c]:cuts[c + 1]]
         if not hs or not any(hs):
             return 'by decide +kernel'
-        return f'CoreMode.sliceAll_of_H {hints[1]} (q := {hints[0]}) (hs := {hints_text(hs)}) (by decide +kernel)'
+        return f'CoreMode.sliceAll_of_H {hints[1]} (q := {hints[0]}) (hs := {hints_text(hs)}) (by native_decide)'
     out = ''.join(f'theorem {part}{c} : CoreMode.sliceAll {p} {l} {cuts[c]} {cuts[c + 1]} = true := {proof(c)}\n'
                   for c in range(len(cuts) - 1))
-    prf = 'CoreMode.all_drop_of_le (by decide +kernel)'
+    prf = 'CoreMode.all_drop_of_le (by native_decide)'
     for c in reversed(range(len(cuts) - 1)):
-        prf = f'CoreMode.all_drop_of_slice (by decide) {part}{c}\n    ({prf})'
+        prf = f'CoreMode.all_drop_of_slice (by native_decide) {part}{c}\n    ({prf})'
     pre = f'\n  rw [{unfold}]' if unfold else ''
     prf = f'CoreMode.all_of_drop_zero\n    ({prf})'
     if wrap:
@@ -1296,7 +1296,7 @@ def main(check=False):
             assert str(j) in codes and str(j) in tabs, k
             glues.add(genfiles.pack_module('CoreMode.GlueC', po[k][0]))
             x = f'Fn.«{k}».idx'
-            hb = '(by decide +kernel)'
+            hb = '(by native_decide)'
             rch = res_chunks(k, po)
             rw = []
             if rch:
@@ -1308,7 +1308,7 @@ def main(check=False):
                     S = f'(S := {sum(1 << b for b in rc_bounds(k, items))})'
                     prf = (f'CoreMode.all_of_THK {S} (hs := {hints_text(hs)})' if any(hs)
                            else f'CoreMode.all_of_TK {S}')
-                    hons.append(f'theorem res{i}_{c} : {fk}.{c}.all {fam} = true := {prf} (by decide +kernel)\n')
+                    hons.append(f'theorem res{i}_{c} : {fk}.{c}.all {fam} = true := {prf} (by native_decide)\n')
                 rsplit.add('LeanVM.Guest.CoreMode.ResTabK')
                 hons.append(f'theorem res{i}_ok : CoreMode.resOk {fk}.cfun = true := by\n'
                             f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = List.flatten [{", ".join(fk + "." + c for c in rch)}] from rfl]\n'
@@ -1350,16 +1350,16 @@ def main(check=False):
                 # cut into windows built side by side (`route_leaf`)
                 if os.path.join(GEN, p, 'Defs.lean') in files:
                     # (the vector a line of its own: the references after it would be found walking past it)
-                    lanes = f'(L := {cell_lanes(k)})\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)'
+                    lanes = f'(L := {cell_lanes(k)})\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by native_decide)'
                 else:
                     hons.append(f'noncomputable def hon{i}_cells : ℕ :=\n  {cell_lanes(k)}\n'
                                 f'theorem hon{i}_L : Packed.lanesEq Bridge.cellBits Fn.«{k}».cert.locs hon{i}_cells = true := '
-                                'by decide +kernel\n')
+                                'by native_decide\n')
                     lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
                 # the pointers' and returned values' cells in one walk (`CoreMode.all_cellB_of_PR`)
                 hons.append(f'theorem hon{i}_pr : (Bridge.stmtsOf {fn}.body).all (CoreMode.ptrCellB {x}) = true ∧ '
                             f'(Bridge.stmtsOf {fn}.body).all (CoreMode.retCellB {x}) = true :=\n'
-                            f'  CoreMode.all_cellB_of_PR {lanes} (by decide +kernel)\n')
+                            f'  CoreMode.all_cellB_of_PR {lanes} (by native_decide)\n')
                 prf = {'ptr': f'hon{i}_pr.1',
                        # its body's statements, checked with its route's (`core_body`) where both are in this module
                        **({'body': f'Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».core_body)'}
@@ -1368,9 +1368,9 @@ def main(check=False):
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
                               f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by rw [CoreMode.selGoK_eq_F]; decide +kernel), Bool.true_or]',
-                       'rest': f'CoreMode.honRest_of_LR {lanes} (by decide +kernel)'}
+                       'rest': f'CoreMode.honRest_of_LR {lanes} (by native_decide)'}
                 for nm, st, doc in parts:
-                    hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by decide +kernel")}\n')
+                    hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by native_decide")}\n')
                 rsplit |= {'LeanVM.Guest.CoreMode.ResTab', 'LeanVM.Guest.CoreMode.CellLanes'}
                 hb = (f'(by rw [CoreMode.honB_of hon{i}_body hon{i}_ptr hon{i}_ret hon{i}_sel hon{i}_rest{"".join(", " + x for x in rw)}]; '
                       f'decide +kernel)')
@@ -1381,17 +1381,17 @@ def main(check=False):
                 # its body's shape from its route's check where that is in this module (`core_body`), its selectors'
                 # atoms kept by the selectors (`honLS`)
                 hbody = (f'(Bool.or_eq_true_iff.mpr (Or.inl ({BODY[k]})))'
-                         if k in BODY and os.path.join(GEN, p, 'Defs.lean') not in files else '(by decide +kernel)')
+                         if k in BODY and os.path.join(GEN, p, 'Defs.lean') not in files else '(by native_decide)')
                 gl = (f'CoreMode.honB_of_honLS (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
                       f'(S := {sel_bits(heap.CORE[k][1])}) (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) {hbody} '
-                      '(by decide +kernel)')
+                      '(by native_decide)')
                 rsplit.add('LeanVM.Guest.CoreMode.CellLanes')
-                hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by decide +kernel)' else
+                hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by native_decide)' else
                       hb.replace('(by rw [', f'(by rw [{gl}, ', 1))
                 assert gl in hb, hb
             # each its own declaration, its own heartbeats
             hx = f'Fn.«{k}».alignCtxEq' if k in LONG and align_ctx(k)[1] == 'alignCtxP' else 'rfl'
-            decls.append(f'theorem cfOk{i} : CoreMode.CfOk Fn.«{k}».cfun := CoreMode.cfOk_of_tie (by decide) Fn.«{k}».tie '
+            decls.append(f'theorem cfOk{i} : CoreMode.CfOk Fn.«{k}».cfun := CoreMode.cfOk_of_tie (by native_decide) Fn.«{k}».tie '
                          f'rfl rfl {hx} (by kernel_rfl) {hb}\n')
             oks.append(f'cfOk{i}')
         chain = 'List.forall_mem_nil _'

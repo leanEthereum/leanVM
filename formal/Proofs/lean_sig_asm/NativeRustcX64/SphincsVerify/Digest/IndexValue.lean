@@ -141,7 +141,7 @@ theorem digestInt_leaf_lt (d : UInt8) : (digestInt [d] 5).toNat < 32 := by
     apply UInt64.eq_of_toBitVec_eq
     simp [digestInt, UInt8.toBitVec_toUInt64]
   rw [h, UInt64.toNat_and]
-  exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
+  exact Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide)
 
 /-- A byte truncated to 32 bits is itself (`movl %ebp, %r10d` of the leaf byte). -/
 theorem trunc32_small (y : BitVec 64) (hy : y.toNat < 256) : UnOp.apply .trunc .W32 y = y := by
@@ -155,7 +155,7 @@ theorem shl24_toNat (y : BitVec 64) (hy : y.toNat < 256) :
     (BinOp.apply .shl .W32 y (BitVec.ofNat 64 24)).toNat = y.toNat * 16777216 := by
   simp only [BinOp.apply, ext, low, shiftCount, shiftMask, Width.bits]
   simp only [BitVec.toNat_setWidth, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  rw [show ((24#64).toNat % 2 ^ 8 &&& 31) = 24 by decide]
+  rw [show ((24#64).toNat % 2 ^ 8 &&& 31) = 24 by native_decide]
   omega
 
 /-- The key pair's word: a byte `b` shifted to the top of the low 32 bits. -/

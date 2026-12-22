@@ -158,7 +158,7 @@ def storeZeroRange (d : DataMem) (base : BitVec 64) (n : Nat) : DataMem := Id.ru
 def arm4Layout (startAddr : Int64) : Layout :=
   { start := startAddr
     instrSize := fun _ => 4
-    instrSize_pos := fun _ => by decide }
+    instrSize_pos := fun _ => by native_decide }
 
 def countArmInstrs : Program → Nat
   | [] => 0

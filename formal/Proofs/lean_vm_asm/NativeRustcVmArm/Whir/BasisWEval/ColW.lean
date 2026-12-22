@@ -72,8 +72,8 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
       (b15_apart h hi hc)
   have hm : Match env cwS st.data := by
     refine match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hS hs6 rfl, rfl,
-        fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+        fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hf.sp]; simp [Sym.eval]) ⟨?_, ?_, ?_, trivial⟩ trivial trivial trivial
     · show st.data.regs.X20.toBitVec = _
       rw [ha.x20, cA_16]; rfl
@@ -110,7 +110,7 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
   have hlen : v.cs[i].point.toList.length ≤ 36 := hplen
   have hlen' : v.cs[i].point.toList.length.toUInt64.toNat = v.cs[i].point.toList.length :=
     natCast_toUInt64_toNat (by omega)
-  have hlt := count_ult (N := 36) hlen (by decide)
+  have hlt := count_ult (N := 36) hlen (by native_decide)
   have hx0 : st1.data.regs.X0.toBitVec = base m0 320 + BitVec.ofNat 64 72 := by
     refine (hm1.regs .X0 _ rfl).trans ?_
     simp [Sym.eval]; rfl
@@ -133,13 +133,13 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     (reg_of hm1 (r := .X6) (v := .reg .X21) rfl rfl).trans ha.keep.x21
   have hx7 : st1.data.regs.X7 = m0.regs.X3 := reg_of hm1 (r := .X7) rfl lX3
   have hpre : ColumnWeightPre st1.data := by
-    refine ⟨hf1.stackOk hS (by decide) hs3, ?_, ?_, ?_, ?_⟩
+    refine ⟨hf1.stackOk hS (by native_decide) hs3, ?_, ?_, ?_, ?_⟩
     · unfold SliceOk
       rw [hx3, hx4, hlen', UInt64.toBitVec_ofBitVec]
       exact h.argOk hf1 (WhirIn.sub (h.claimIn hi) (by omega)) hs3
     · rw [hx6, hx7]; exact h.argOk hf1 h.point hs3
     · show Readable _ _ _ ∧ OffStack _ _ _ _
-      rw [hx0]; exact frame_arg h hf1 (by decide) hs3
+      rw [hx0]; exact frame_arg h hf1 (by native_decide) hs3
     · rw [hx4, hlen']; omega
   have hk1 : ∀ r, calleeSaved r = true → st1.data.regs.getXReg r = st.data.regs.getXReg r := by
     intro r hr
@@ -153,8 +153,8 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
           rw [ha.keep.x23, UInt64.toBitVec_ofBitVec, show BitVec.ofInt 64 0 = 0#64 from rfl,
             BitVec.add_zero]
           rfl)
-  refine Fr.leafIn hf1 hN hs3 (lo := 72) (n := 32) (by decide) (fun _ h ↦ absurd h (by simp))
-    (by decide) (fun _ h ↦ h.elim) hcw hpc1 hpre (fun _ hq ↦ ⟨?_, hq.2.2⟩)
+  refine Fr.leafIn hf1 hN hs3 (lo := 72) (n := 32) (by native_decide) (fun _ h ↦ absurd h (by simp))
+    (by native_decide) (fun _ h ↦ h.elim) hcw hpc1 hpre (fun _ hq ↦ ⟨?_, hq.2.2⟩)
     fun m2 hf2 hq2 hcs2 ↦ ?_
   · refine NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ ?_
     rcases hq with hq | hq
@@ -182,12 +182,12 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     have hs : EWAt st1.data.dmem (addr m0 200) (sAt b.scales (ws v (xpt m0) i).size) := by rw [hd1]; exact ha.scale
     have hc := hq2.2.1
     rw [hx0] at hc
-    exact call_keep (le_trans hs3 hN) hf1.sp (by decide) (by decide) (by decide) hs hc
+    exact call_keep (le_trans hs3 hN) hf1.sp (by native_decide) (by native_decide) (by native_decide) hs hc
   have hk2 (r : XReg) (hr : calleeSaved r = true) := (hcs2 r hr).trans (hk1 r hr)
   obtain ⟨hwf2, hm2⟩ := frame_env h hf2
   let env2 := Env.ofMachine m2 [(base m0 320, 320)]
   have t2 := Ring.load_word (env := env2) (r := 0) (off := 72) htag
-  refine exec_at (inf hp b16_in_code (by decide)) run_b16 hwf2 rfl hm2 fun s3 ms3 p3 ↦ ?_
+  refine exec_at (inf hp b16_in_code (by native_decide)) run_b16 hwf2 rfl hm2 fun s3 ms3 p3 ↦ ?_
   simp only [PcOk] at p3
   sym_simp at p3
   rw [t2] at p3
@@ -198,7 +198,7 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     (reg_of ms3 (r := r) (v := .reg r) (by cases r <;> first | rfl | contradiction) rfl).trans (hk2 r hs)
   let e3 := Env.ofMachine s3.data [(base m0 320, 320)]
   have hx19 : s3.data.regs.X19.toBitVec = addr m0 72 :=
-    (congrArg UInt64.toBitVec (r3 .X19 (by decide) rfl)).trans ha.x19
+    (congrArg UInt64.toBitVec (r3 .X19 (by native_decide) rfl)).trans ha.x19
   obtain ⟨wf3, mat3⟩ := frame_env h f3
   have mat17 : Match e3 mulColS s3.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.stackOk hs6 rfl, trivial⟩
@@ -207,19 +207,19 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     rw [hd3]; change EWAt m2.dmem (addr m0 80) w
     simpa only [NativeRustcVm.Transcript.off, addr, NativeRustcVm.addr_add_add] using hval
   obtain ⟨w0, w1, w2⟩ := KeccakGkr.load_ew (env := e3) (r := 0) (o := 80) val3
-  refine body hp b17_in_code (by decide) run_b17 p17 h f3 (by decide) wf3 mat17 rfl
-    (lo := 104) (n := 24) (by decide) (by decide +kernel) (by decide +kernel) fun s4 f4 ms4 p4 hs4 ↦ ?_
+  refine body hp b17_in_code (by native_decide) run_b17 p17 h f3 (by native_decide) wf3 mat17 rfl
+    (lo := 104) (n := 24) (by native_decide) (by native_decide) (by native_decide) fun s4 f4 ms4 p4 hs4 ↦ ?_
   have scale4 : EWAt s4.data.dmem (addr m0 200) (sAt b.scales (ws v (xpt m0) i).size) :=
-    scratch_keep (le_trans hs6 hN) (by decide) (by decide) (by decide) (by rwa [hd3]) hs4
+    scratch_keep (le_trans hs6 hN) (by native_decide) (by native_decide) (by native_decide) (by rwa [hd3]) hs4
   have val4 : EWAt s4.data.dmem (addr m0 104) w := by
-    have h := KeccakGkr.Match.ewAt_write ms4 (r := 0) (o := 104) rfl (by decide)
-      (v0 := .load 0 80 8) (v1 := .load 0 88 8) (v2 := .load 0 96 8) (by decide) (by decide) (by decide)
+    have h := KeccakGkr.Match.ewAt_write ms4 (r := 0) (o := 104) rfl (by native_decide)
+      (v0 := .load 0 80 8) (v1 := .load 0 88 8) (v2 := .load 0 96 8) (by native_decide) (by native_decide) (by native_decide)
     change EWAt s4.data.dmem (addr m0 104) ⟨UInt64.ofBitVec (e3.load 0 80 8),
       UInt64.ofBitVec (e3.load 0 88 8), UInt64.ofBitVec (e3.load 0 96 8)⟩ at h
     rw [w0, w1, w2, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at h
     generalize w = z at h ⊢; cases z; exact h
-  refine mul_call h hmul f4 p4 (o := 128) (l := 200) (r := 104) (by decide) (by decide) (by decide)
-    (by decide) (ms4.regs .X0 _ rfl) (ms4.regs .X1 _ rfl) (ms4.regs .X2 _ rfl) scale4 val4
+  refine mul_call h hmul f4 p4 (o := 128) (l := 200) (r := 104) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide) (ms4.regs .X0 _ rfl) (ms4.regs .X1 _ rfl) (ms4.regs .X2 _ rfl) scale4 val4
     fun s5 f5 prod h5 _ ↦ ?_
   obtain ⟨wf5, mat5⟩ := frame_env h f5
   let e5 := Env.ofMachine s5 [(base m0 320, 320)]
@@ -232,15 +232,15 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     exact (h5 r hs).trans (e.trans (r3 r (by rintro rfl; simp [calleeSaved] at hs) hs))
   have wstep : ws v (xpt m0) (i + 1) = W.push w := by
     rw [ws_succ _ _ hi, ha.pl]
-  refine body hp b18_in_code (by decide) run_b18 rfl h f5 (by decide) wf5 mat5 rfl
-    (lo := 48) (n := 24) (by decide) (by decide +kernel) (by decide +kernel) fun t ft mt pt _ ↦ ?_
+  refine body hp b18_in_code (by native_decide) run_b18 rfl h f5 (by native_decide) wf5 mat5 rfl
+    (lo := 48) (n := 24) (by native_decide) (by native_decide) (by native_decide) fun t ft mt pt _ ↦ ?_
   have rg (r : XReg) (hne : r ∉ [.X19,.X25,.X26,.X27]) (hs : calleeSaved r = true) :=
     (reg_of mt (r := r) (v := .reg r)
       (by cases r <;> simp [calleeSaved] at hs <;> first | rfl | (exfalso; exact hne (by simp))) rfl).trans
       (stepReg r (by rintro rfl; exact hne (by simp)) hs)
-  have q25 : s5.regs.X25 = (dot b.scales W).c0 := (stepReg .X25 (by decide) rfl).trans ha.x25
-  have q26 : s5.regs.X26 = (dot b.scales W).c1 := (stepReg .X26 (by decide) rfl).trans ha.x26
-  have q27 : s5.regs.X27 = (dot b.scales W).c2 := (stepReg .X27 (by decide) rfl).trans ha.x27
+  have q25 : s5.regs.X25 = (dot b.scales W).c0 := (stepReg .X25 (by native_decide) rfl).trans ha.x25
+  have q26 : s5.regs.X26 = (dot b.scales W).c1 := (stepReg .X26 (by native_decide) rfl).trans ha.x26
+  have q27 : s5.regs.X27 = (dot b.scales W).c2 := (stepReg .X27 (by native_decide) rfl).trans ha.x27
   refine hb9 t (pt.trans (hp.label label_6_at)) ⟨⟨ft, (rg .X21 (by simp) rfl).trans ha.keep.x21,
     (rg .X22 (by simp) rfl).trans ha.keep.x22, (rg .X23 (by simp) rfl).trans ha.keep.x23⟩,
     ?_, hi, (congrArg UInt64.toNat (rg .X29 (by simp) rfl)).trans ha.x29,

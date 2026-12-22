@@ -65,16 +65,16 @@ public theorem entry_facts :
     (∀ w ∈ (after b0a (frameS F)).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
     (after b0a (frameS F)).reg .rsp = some (.ptr 0 8) ∧
     (∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8, .r9], (after b0a (frameS F)).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
-public theorem freeRegs_nil : freeRegs slots = [] := by decide
-public theorem slots_ok : ∀ q ∈ slots, 1232 ≤ q.1 ∧ q.1 + 8 ≤ F := by decide
+public theorem freeRegs_nil : freeRegs slots = [] := by native_decide
+public theorem slots_ok : ∀ q ∈ slots, 1232 ≤ q.1 ∧ q.1 + 8 ≤ F := by native_decide
 
 @[expose] public def CallFoot (s t : SState) : Prop :=
   keepsRegs s t (freeRegs slots) = true ∧ t.reg .rsp = some (.ptr 0 0) ∧
     ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 1232
 
-public theorem b0b_foot : CallFoot (midS F) (after b0b (midS F)) := by unfold CallFoot; decide +kernel
-public theorem b2_foot : CallFoot (gotMidS F "memcpy") (after b2 (gotMidS F "memcpy")) := by unfold CallFoot; decide +kernel
+public theorem b0b_foot : CallFoot (midS F) (after b0b (midS F)) := by unfold CallFoot; native_decide
+public theorem b2_foot : CallFoot (gotMidS F "memcpy") (after b2 (gotMidS F "memcpy")) := by unfold CallFoot; native_decide
 
 end NativeRustcVmX64.Whir.InducedWeight

@@ -45,7 +45,7 @@ noncomputable def decoderPrice (a : Array ℕ) : ℕ :=
 
 /-- The bodies' indices increase from `0`. -/
 theorem decoderBodies_incr : incrFromB 0 decoderBodies = true := by
-  decide +kernel
+  native_decide
 
 theorem decoderBodies_ne : decoderBodies ≠ [] := List.cons_ne_nil _ _
 

@@ -104,10 +104,10 @@ def spE (s : ℕ) : ℕ :=
 /-- Step `s`'s field's width. -/
 def spN (s : ℕ) : ℕ := if s < 34 then 5 else if s = 36 then 7 else if s = 37 then 7 else if s = 38 then 6 else 5
 
-theorem spField_fits : ∀ s < 39, spE s + spN s ≤ 216 := by decide +kernel
+theorem spField_fits : ∀ s < 39, spE s + spN s ≤ 216 := by native_decide
 
 theorem spField_disjoint : ∀ s < 39, ∀ s' < 39, s < s' →
-    spE s + spN s ≤ spE s' ∨ spE s' + spN s' ≤ spE s := by decide +kernel
+    spE s + spN s ≤ spE s' ∨ spE s' + spN s' ≤ spE s := by native_decide
 
 theorem spField_unique : ∀ s < 39, ∀ s' < 39, ∀ t < 216, spE s ≤ t → t < spE s + spN s →
     spE s' ≤ t → t < spE s' + spN s' → s' = s := by
@@ -153,7 +153,7 @@ def spCst (s k q : ℕ) : ℕ :=
 /-- **The check's constants place each step's bits**: for every step, value and cell. -/
 theorem spCst_place : ∀ s < 39, ∀ k < 2 ^ spN s, ∀ q < 2,
     spCst s k q = spPlace (spE s) (spN s) k q ∧ spCst s k q < 2 ^ 128 := by
-  decide +kernel
+  native_decide
 
 /-- Whether step `s` writes digest cell `q`'s accumulator. -/
 def spWrites (q s : ℕ) : Bool :=
@@ -162,10 +162,10 @@ def spWrites (q s : ℕ) : Bool :=
   else q == 1
 
 /-- No step from `26` on writes cell `0`. -/
-theorem spWrites_late : ∀ j < 39, 26 ≤ j → spWrites 0 j = false := by decide +kernel
+theorem spWrites_late : ∀ j < 39, 26 ≤ j → spWrites 0 j = false := by native_decide
 
 theorem spCst_zero : ∀ s < 39, ∀ k < 2 ^ spN s, ∀ q < 2, spWrites q s = false → spCst s k q = 0 := by
-  decide +kernel
+  native_decide
 
 /-! ## The cells' bits -/
 
@@ -187,9 +187,9 @@ theorem testBit_placeTerm {e i k t : ℕ} (hei : e + i < 216) (ht : t < 216) :
       · rw [decide_eq_true hr, Bool.true_and]
         have hne : spCellR t - spCellR (e + i) ≠ 0 := by
           unfold spCellQ at hq; unfold spCellR at hr ⊢; omega
-        exact Nat.testBit_lt_two_pow (lt_of_lt_of_le (Nat.mod_lt (k / 2 ^ i) (show 2 > 0 by decide))
+        exact Nat.testBit_lt_two_pow (lt_of_lt_of_le (Nat.mod_lt (k / 2 ^ i) (show 2 > 0 by native_decide))
           (show 2 ^ 1 ≤ 2 ^ (spCellR t - spCellR (e + i)) from
-            Nat.pow_le_pow_right (by decide) (Nat.one_le_iff_ne_zero.mpr hne)))
+            Nat.pow_le_pow_right (by native_decide) (Nat.one_le_iff_ne_zero.mpr hne)))
       · rw [decide_eq_false hr, Bool.false_and]
     · exact Nat.zero_testBit _
 
@@ -297,7 +297,7 @@ theorem sp_field_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
     · have hq1 : spCellQ (spE s + j) = 1 := by unfold spCellQ at hq ⊢; omega
       rw [ite_eq_right hq, h1, ← hq1]
   · rw [decide_eq_false hj, Bool.false_and, Nat.testBit_lt_two_pow (lt_of_lt_of_le (hk s hs)
-      (Nat.pow_le_pow_right (by decide) (by omega)))]
+      (Nat.pow_le_pow_right (by native_decide) (by omega)))]
 
 /-- What `Sphincs.OverPermutation.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
 def spMdOf (d : HashSig.HashInput) : ℕ × List ℕ :=

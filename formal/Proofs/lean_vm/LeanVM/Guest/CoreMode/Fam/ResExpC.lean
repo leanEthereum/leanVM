@@ -242,7 +242,7 @@ theorem expCQ_all (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
 set_option maxRecDepth 4000 in
 /-- **The registry's carried bounds at every honest instance.** -/
 theorem expCarryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ CoreMode.FnReg.expCarry J :=
-  expCQ_all hr Res.expCarry_all (by decide)
+  expCQ_all hr Res.expCarry_all (by native_decide)
 
 end
 

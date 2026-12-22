@@ -35,7 +35,7 @@ def vtSL : List Atom := [
 set_option maxRecDepth 100000 in
 /-- The counter `storesOf` carries stays unevaluated over long runs without loads: the kernel's
 recursion goes deep (as `CoreNames`' checks). -/
-theorem vt_stores : storesOf {nparams} vtEvL = vtSL := by decide +kernel
+theorem vt_stores : storesOf {nparams} vtEvL = vtSL := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables''')

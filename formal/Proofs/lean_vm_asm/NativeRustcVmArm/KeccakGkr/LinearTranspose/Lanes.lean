@@ -19,9 +19,9 @@ theorem next_lane (hp : Placed code k) {l : Nat} {s : MachineState}
   have hl := h.regs.lt
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) e4 (Env.wf_nil _) hpc (match_nil _)
     fun s' hm hc ↦ ?_
-  have hb := h.regs.ctx.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by decide +kernel)
+  have hb := h.regs.ctx.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by native_decide)
   have hk := KeccakGkr.Match.regs_keep (match_nil _) hm [.X19, .X20, .X21, .X22, .X24, .X25, .X26]
-    (by decide +kernel)
+    (by native_decide)
   have hctx := ctx_keep h.regs.ctx hb (fun r hr ↦ hk r (List.mem_append_left _ hr))
   have hd := hm.dmem_eq (Env.wf_nil _) rfl
   have h23 := hm.regs .X23 _ rfl

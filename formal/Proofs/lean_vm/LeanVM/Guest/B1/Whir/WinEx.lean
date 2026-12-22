@@ -51,7 +51,7 @@ def _root_.LeanVM.Guest.Core.Stmt.noWin : Stmt → Bool
   | _ => true
 
 theorem winA_of_noWin {σ : Val} {a : Atom} (h : a.noWin = true) : WinA σ a :=
-  fun h' => absurd (h.symm.trans h') (by decide)
+  fun h' => absurd (h.symm.trans h') (by native_decide)
 
 theorem winOk_of_noWin {σ : Val} {s : Stmt} (h : s.noWin = true) : s.WinOk σ := by
   cases s with

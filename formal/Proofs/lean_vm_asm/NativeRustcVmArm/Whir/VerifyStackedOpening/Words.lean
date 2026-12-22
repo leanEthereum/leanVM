@@ -59,7 +59,7 @@ theorem fw_call (h : Parts a s layout target coefficients point slices cs z valu
     (hs : SameOutside st.dmem d' fun q ↦ InRange (stackBelow st N') N' q ∨ outs m0 q)
     {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 560) (hw : FW st.dmem m0 L) :
     FW d' m0 L := fun o v hp ↦ by
-  have := Fr.bytes_keep (o' := 0) (n' := 0) hf h.hN h.ctx.frame_outs hle (by decide)
+  have := Fr.bytes_keep (o' := 0) (n' := 0) hf h.hN h.ctx.frame_outs hle (by native_decide)
     (NativeRustcVm.SameOutside.mono hs fun q hq ↦ by
       rcases hq with hq | hq
       · exact .inl hq
@@ -170,7 +170,7 @@ theorem mul_call (h : Parts a s layout target coefficients point slices cs z val
         InRange (loc m0 o) 24 q) →
       Kept st.data.dmem m2.dmem → Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have h0 := h.local_read hf hle ho
   have hp : EWMulPre st.data := ⟨h.ctx.stackOk hf hle, hx0 ▸ h0.1, hx0 ▸ h0.2, h1.1, h1.2, h2.1, h2.2⟩
   refine Fr.callW hf h.hN hle (fun _ h ↦ by cases h) slots_le h.ctx.frame_outs ho hos

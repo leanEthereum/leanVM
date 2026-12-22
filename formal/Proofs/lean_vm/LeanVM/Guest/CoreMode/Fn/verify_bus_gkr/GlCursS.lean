@@ -96,11 +96,11 @@ theorem getLast?_of_lastRetNil {ss : List Stmt} (h : lastRetNil ss = true) : ss.
 
 theorem gl_atoms : ∀ p < 4, ∀ o < 2,
     (glHeadAtoms ++ glTailAtoms p o).all (topAtoms (glBody p o)).contains = true := by
-  decide +kernel
+  native_decide
 
 theorem gl_last : ∀ p < 4, ∀ o < 2,
     lastRetNil (glBody p o) = true ∧ Stmt.noRetList (glBody p o).dropLast = true := by
-  decide +kernel
+  native_decide
 
 /-- **A layer returns nothing.** -/
 theorem gl_rets {p o : ℕ} (hp : p < 4) (ho : o < 2) {C : CallRel} {rd : Reader} {σ : Val}

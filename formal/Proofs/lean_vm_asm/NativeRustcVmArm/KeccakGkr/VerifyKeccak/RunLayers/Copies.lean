@@ -71,8 +71,8 @@ private theorem copyLocal (hmemcpy : Memcpy) {ds : List Directive} {j : Nat} {S 
       SameOutside m.dmem m'.dmem (InRange (loc m0 dst) claimBytes) → Kept m.dmem m'.dmem →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (j + ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf j⟩ := by
-  refine copy hmemcpy hk hx hs hb hr hm0 hsp hkeep hargs (loc_ok hs hb (hdst.trans (by decide)))
-    (loc_ok hs hb (hsrc.trans (by decide))) ?_ ?_ cont
+  refine copy hmemcpy hk hx hs hb hr hm0 hsp hkeep hargs (loc_ok hs hb (hdst.trans (by native_decide)))
+    (loc_ok hs hb (hsrc.trans (by native_decide))) ?_ ?_ cont
   · unfold Apart
     rw [loc_toNat hs (by omega), loc_toNat hs (by omega)]
     omega
@@ -93,16 +93,16 @@ private theorem claim_copy {d d' : DataMem} {src dst : BitVec 64} (h : ClaimAt d
     refine ⟨hs, bytes_copy hw hc (by rw [NativeRustcVm.length_wordBytes]; omega), ?_⟩
     rw [addr_add_add] at he ⊢
     exact bytes_copy he hc (by rw [NativeRustcVm.length_ewsBytes]; omega)
-  refine ⟨?_, move hmu (by decide), move hp (by decide)⟩
+  refine ⟨?_, move hmu (by native_decide), move hp (by native_decide)⟩
   have he := bytes_copy (o := 0) (by rw [addr_add_zero]; exact hv) hc
-    (by rw [NativeRustcVm.length_ewBytes]; decide)
+    (by rw [NativeRustcVm.length_ewBytes]; native_decide)
   rwa [addr_add_zero] at he
 
 omit [Host] in
 theorem claim_same {d d' : DataMem} {p : BitVec 64} (h : ClaimAt d p first)
     (hs : Same d d' p claimBytes) : ClaimAt d' p first :=
-  ⟨EWAt.of_same h.1 hs (by decide), BufEWAt.of_same h.2.1 (hs.sub (o := 24) (k := 392) (by decide)) (by decide),
-    BufEWAt.of_same h.2.2 (hs.sub (o := 416) (k := 728) (by decide)) (by decide)⟩
+  ⟨EWAt.of_same h.1 hs (by native_decide), BufEWAt.of_same h.2.1 (hs.sub (o := 24) (k := 392) (by native_decide)) (by native_decide),
+    BufEWAt.of_same h.2.2 (hs.sub (o := 416) (k := 728) (by native_decide)) (by native_decide)⟩
 
 omit [Host] in
 private theorem frameCopySame (hs : StackOk m0 verifyKeccakStack)
@@ -158,7 +158,7 @@ private theorem frameCopy_scratch (hs : StackOk m0 verifyKeccakStack)
     Same d d' (off (scA m0) o) n := by
   refine Same.of_sameOutside hc fun j hj hq ↦ ?_
   have hw : NativeRustcVm.NoWrap (scA m0) scratchBytes := (sc_ok ha).2
-  have hN : scratchBytes ≤ 2 ^ 64 := by decide
+  have hN : scratchBytes ≤ 2 ^ 64 := by native_decide
   have hin := NativeRustcVm.inRange_add (a := off (scA m0) o) hj (by omega)
   exact body_outside hs ha ⟨⟨scA m0, scratchBytes⟩, by simp [outputs], scratch_in hw hon hin⟩ hq
 
@@ -184,7 +184,7 @@ theorem runCopies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
   have hs := hpre.1
   have ha := mainAreas hpre
   refine copyLocal hcp (dst := 2400) (src := 1256) (b12_in_code.trans hp.1 (by simp [b12])) e12
-    hs ha h.body h.regs rfl rfl (by decide) (fun st hm ↦ ?_) (by decide) (by decide) (by decide)
+    hs ha h.body h.regs rfl rfl (by native_decide) (fun st hm ↦ ?_) (by native_decide) (by native_decide) (by native_decide)
     fun m1 hb1 hr1 hc1 hw1 hk1 ↦ ?_
   · refine ⟨match_loc (r := .X0) (o := 2400) hm rfl, ?_,
       match_litNat (r := .X2) hm rfl (by decide : claimBytes < 2 ^ 64)⟩
@@ -194,36 +194,36 @@ theorem runCopies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     exact he.trans (by rw [e21]; exact addr_add_add _ _ _)
   have temp1 := claim_copy h.firstAt hc1
   refine copyLocal hcp (dst := 104) (src := 2400) (b13_in_code.trans hp.1 (by simp [b13])) e13
-    hs ha hb1 hr1 rfl rfl (by decide)
+    hs ha hb1 hr1 rfl rfl (by native_decide)
     (fun _ hm ↦ ⟨match_loc (r := .X0) (o := 104) hm rfl, match_loc (r := .X1) (o := 2400) hm rfl,
       match_litNat (r := .X2) hm rfl (by decide : claimBytes < 2 ^ 64)⟩)
-    (by decide) (by decide) (by decide) fun m2 hb2 hr2 hc2 hw2 hk2 ↦ ?_
+    (by native_decide) (by native_decide) (by native_decide) fun m2 hb2 hr2 hc2 hw2 hk2 ↦ ?_
   have first2 := claim_copy temp1 hc2
-  have temp2 := claim_same temp1 (local_same hs (by decide) (by decide) (by decide) hw2)
+  have temp2 := claim_same temp1 (local_same hs (by native_decide) (by native_decide) (by native_decide) hw2)
   refine copyLocal hcp (dst := 1248) (src := 2400) (b14_in_code.trans hp.1 (by simp [b14])) e14
-    hs ha hb2 hr2 rfl rfl (by decide)
+    hs ha hb2 hr2 rfl rfl (by native_decide)
     (fun _ hm ↦ ⟨match_loc (r := .X0) (o := 1248) hm rfl, match_loc (r := .X1) (o := 2400) hm rfl,
       match_litNat (r := .X2) hm rfl (by decide : claimBytes < 2 ^ 64)⟩)
-    (by decide) (by decide) (by decide) fun m3 hb3 hr3 hc3 hw3 hk3 ↦ ?_
-  have first3 := claim_same first2 (local_same hs (by decide) (by decide) (by decide) hw3)
+    (by native_decide) (by native_decide) (by native_decide) fun m3 hb3 hr3 hc3 hw3 hk3 ↦ ?_
+  have first3 := claim_same first2 (local_same hs (by native_decide) (by native_decide) (by native_decide) hw3)
   have claim3 := claim_copy temp2 hc3
-  have hframe := NativeRustcVm.SameOutside.trans' (frameCopySame hs (by decide) hw1)
-    (NativeRustcVm.SameOutside.trans' (frameCopySame hs (by decide) hw2) (frameCopySame hs (by decide) hw3))
+  have hframe := NativeRustcVm.SameOutside.trans' (frameCopySame hs (by native_decide) hw1)
+    (NativeRustcVm.SameOutside.trans' (frameCopySame hs (by native_decide) hw2) (frameCopySame hs (by native_decide) hw3))
   have hts := copy_ts hs ha h.ts (fun q hq ↦ hk3 q (hk2 q (hk1 q hq))) hframe
   have hfw : WeightsAt m3.dmem (scA m0) first := by
-    have hs0 := frameCopy_scratch hs ha (o := 0) (n := weightsBytes) (by decide) hframe
+    have hs0 := frameCopy_scratch hs ha (o := 0) (n := weightsBytes) (by native_decide) hframe
     rw [show off (scA m0) 0 = scA m0 from addr_add_zero _] at hs0
     exact ⟨h.firstWeights.1, NativeRustcVm.Tables.EWsAt.of_same h.firstWeights.2 hs0
-      (by rw [Array.length_toList, h.firstWeights.1]; decide)⟩
+      (by rw [Array.length_toList, h.firstWeights.1]; native_decide)⟩
   have hiw := frameCopy_scratch hs ha (o := wordWeightsOff + 24 * keccakOutputWords)
-    (n := 24 * keccakInputWords) (by decide) hframe
+    (n := 24 * keccakInputWords) (by native_decide) hframe
   have local_eq {o : Nat} (ho : o + 24 ≤ 3648)
       (h1 : 3544 ≤ o ∨ o + 24 ≤ 2400) (h2 : 1248 ≤ o ∨ o + 24 ≤ 104)
       (h3 : 2392 ≤ o ∨ o + 24 ≤ 1248) : Same m.dmem m3.dmem (loc m0 o) 24 :=
-    (local_same hs (by decide) ho h1 hw1).trans
-      ((local_same hs (by decide) ho h2 hw2).trans (local_same hs (by decide) ho h3 hw3))
-  have hin := EWAt.of_same h.inputAt (local_eq (by decide) (by decide) (by decide) (by decide)) le_rfl
-  have hcomm := EWAt.of_same h.committedAt (local_eq (by decide) (by decide) (by decide) (by decide)) le_rfl
+    (local_same hs (by native_decide) ho h1 hw1).trans
+      ((local_same hs (by native_decide) ho h2 hw2).trans (local_same hs (by native_decide) ho h3 hw3))
+  have hin := EWAt.of_same h.inputAt (local_eq (by native_decide) (by native_decide) (by native_decide) (by native_decide)) le_rfl
+  have hcomm := EWAt.of_same h.committedAt (local_eq (by native_decide) (by native_decide) (by native_decide) (by native_decide)) le_rfl
   have hnext : b12Offset + b12.length + b13.length + b14.length = b15Offset := rfl
   rw [show k + b12Offset + b12.length + b13.length + b14.length = k + b15Offset by omega]
   exact cont m3 ⟨hb3, hr3, hts, first3, claim3, hfw,

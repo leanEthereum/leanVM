@@ -143,7 +143,7 @@ theorem gla_taken_pos {m : ℕ} (h : decide (1 + gen ^ m ≠ 0) = true) : 0 < m 
 
 theorem gla_taken_of_pos {m : ℕ} (h0 : 0 < m) (h : m < 16) : decide (1 + gen ^ m ≠ 0) = true := by
   refine decide_eq_true fun h1 ↦ ?_
-  have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h1).symm.trans (pow_zero gen).symm)
+  have := gen_pow_inj (by omega) (by native_decide) ((e_add_eq_zero_iff.mp h1).symm.trans (pow_zero gen).symm)
   omega
 
 theorem gla_padLen {o : ℕ} (ho : o < 2) : (if o = 1 then [(0 : E)] else []).length = o := by

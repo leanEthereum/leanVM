@@ -117,13 +117,13 @@ theorem ms_split : D.ms = D.ms4 ++ D.rounds ++ D.ms6 := by
 theorem ms4_length (h : D.Ok) : D.ms4.length = 4 := by
   have := h.1
   have := h.2.2.2.2.2.2.1
-  have : qkeccakSlotBits = 6 := by decide
+  have : qkeccakSlotBits = 6 := by native_decide
   simp [ms4]; omega
 
 theorem rounds_length (h : D.Ok) : D.rounds.length = D.nm := by
   have := h.1
   have := h.2.2.2.2.2.2.1
-  have : qkeccakSlotBits = 6 := by decide
+  have : qkeccakSlotBits = 6 := by native_decide
   simp [rounds, nm]; omega
 
 /-- The rounds' words at the cursor. -/
@@ -297,10 +297,10 @@ theorem lay_lin (h : D.Ok) {k : ℕ} (hk : k < 12) (hfl : fps.length = 15) (hol 
         simp only [outWs, layBase, cs_getD_take_lt (Nat.lt_succ_self j) hfj, getD_eq_get hfj]
       have hok := CL_ok (fs := fs) h fp A.rhoE A.wtsE (fps.take (j + 1)) (k := j + 1) (by omega)
       have hf1 : firstOf (j + 1) = 0 := rfl
-      simp only [ClaimLay.Ok, hf1, show (0 : ℕ) = 1 ↔ False by decide, ↓reduceIte] at hok
+      simp only [ClaimLay.Ok, hf1, show (0 : ℕ) = 1 ↔ False by native_decide, ↓reduceIte] at hok
       have hwts := hok.2.2.2.2.2.2.2.2.2.2.2.2
       simp only [CL] at hwts
-      simp only [CL, ClaimLay.L, hf1, show (0 : ℕ) = 1 ↔ False by decide, ↓reduceIte, List.mem_append,
+      simp only [CL, ClaimLay.L, hf1, show (0 : ℕ) = 1 ↔ False by native_decide, ↓reduceIte, List.mem_append,
         List.mem_cons, List.not_mem_nil, or_false, hb, hw] at hq
       obtain ⟨rp, hL⟩ := hOut j (by omega)
       have hmem : outs[j] ∈ outs.take (j + 1) := getElem_mem_take (by omega) _

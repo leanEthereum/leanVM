@@ -55,10 +55,10 @@ def small : VerifierProgram Bool := do
 /-- Its cost at height `3`, in quarters: `1 + 2 + 4 · 2 · (1 + 3) = 35`. -/
 theorem small_cost : small.CostLE 3 35 :=
   VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦ VerifierProgram.Costs.seq
-      (VerifierProgram.Costs.commitP 1 le_rfl (by decide))
+      (VerifierProgram.Costs.commitP 1 le_rfl (by native_decide))
     (fun _ _ ↦ VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP 0 _) (fun _ _ ↦ trivial)
-        (by decide))
-    (by decide)) (by decide)
+        (by native_decide))
+    (by native_decide)) (by native_decide)
 
 /-- Its query bound against the random oracles, with a seed of one permutation. -/
 example (π : Proof) :
@@ -70,15 +70,15 @@ example : ¬ small.CostLE 3 34 := by
   intro h
   obtain ⟨-, h⟩ := h
   obtain ⟨-, -, -, h⟩ := h 0
-  exact absurd (h.1) (by decide)
+  exact absurd (h.1) (by native_decide)
 
 /-- A commitment taller than the height bound is refuted, whatever the budget. -/
 example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1 1).CostLE 4 n := fun h ↦ absurd h.1
-    (by decide)
+    (by native_decide)
 
 /-- An opening is charged one leaf and one level per position: two positions at height `3` cost
 `8` queries, `32` quarters, not `31`. -/
-example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ absurd h.1 (by decide)
+example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ absurd h.1 (by native_decide)
 
 /-! ### The leanVM constants -/
 
@@ -86,15 +86,15 @@ example : leanVmQueryBound = 12745 := leanVmQueryBound_eq
 
 /-- The WHIR bound is attained, by the ladder at `μ = 30`, rate `1`. -/
 example : whirCost costHeight 30 ((Whir.ladder 30 1).getD []) = whirBound := by
-  decide +kernel
+  native_decide
 
 /-- The height bound is attained: the stack's commitment at `μ = 30`, rate `4`, has height
 `30 - 6 + 4 = 28`. -/
 example : stackHeightLE (costHeight - 1) 30 ((Whir.ladder 30 4).getD []) = false := by
-  decide +kernel
+  native_decide
 
 /-- The bus depth bound: `54` blocks of `2^30` rows. -/
-example : gkrCost 36 0 = gkrBound := by decide
+example : gkrCost 36 0 = gkrBound := by native_decide
 
 /-- The seed has `1` hash, the IV's. -/
 example (bytecode : List K) (publicInput : Digest256) :

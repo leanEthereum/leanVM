@@ -60,10 +60,10 @@ theorem fin (hp : Placed code k) (h : ProgramBlockValuePre m0) {st : MachineData
         ∀ v n, res m0 = some (v, n) → WordAt d.dmem (cA m0) n.toUInt64) :
     Eventually (step1 Host.exe) (Goal m0) ⟨st, Host.addrOf (k + b23Offset)⟩ := by
   obtain ⟨hS, -⟩ := pre_parts h
-  have hF : 144 ≤ NB := by decide
+  have hF : 144 ≤ NB := by native_decide
   have hwf := wf_exit h hfr
   have hm : Match (Env.ofMachine st [(fbOf m0, 144), (oA m0, 32)]) exitS st :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl, fun h ↦ absurd h (by decide),
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl, fun h ↦ absurd h (by native_decide),
         trivial⟩
       (by rw [hfr.sp]; simp [Sym.eval, fbOf])
       ⟨by
@@ -73,9 +73,9 @@ theorem fin (hp : Placed code k) (h : ProgramBlockValuePre m0) {st : MachineData
   have hb := after_eq run_b23 ▸ b23_restores
   obtain ⟨hsaved, hx30⟩ := hfr.ret (rs := [(oA m0, 32)]) hm1 hwf x30_mem hb.1
   have hs : SameOutside st.dmem s1.data.dmem (InRange (oA m0) 8) :=
-    same_region_le hm1 hwf (r := 1) rfl (by decide) hb.2
+    same_region_le hm1 hwf (r := 1) rfl (by native_decide) hb.2
   have hw : WordAt s1.data.dmem (oA m0) tag := by
-    have := Match.wordAt_write hm1 (r := 1) (o := 0) rfl (by decide) (v := .reg .X8) (by decide)
+    have := Match.wordAt_write hm1 (r := 1) (o := 0) rfl (by native_decide) (v := .reg .X8) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     show _ = UInt64.ofBitVec (st.regs.getXReg .X8).toBitVec
@@ -116,14 +116,14 @@ theorem exit_some (hp : Placed code k) (h : ProgramBlockValuePre m0) {st : Machi
   have hv : EWAt s.data.dmem (oA m0 + BitVec.ofNat 64 8) v := by
     rw [NativeRustcVm.ewAt_iff]
     refine ⟨?_, ?_, ?_⟩
-    · have h := Match.wordAt_write hm1 (r := 0) (o := 8) rfl (by decide) (v := .reg .X28) (by decide)
+    · have h := Match.wordAt_write hm1 (r := 0) (o := 8) rfl (by native_decide) (v := .reg .X28) (by native_decide)
       change WordAt s.data.dmem _ st.regs.X28 at h
       rwa [h29] at h
-    · have h := Match.wordAt_write hm1 (r := 0) (o := 16) rfl (by decide) (v := .reg .X26) (by decide)
+    · have h := Match.wordAt_write hm1 (r := 0) (o := 16) rfl (by native_decide) (v := .reg .X26) (by native_decide)
       rw [NativeRustcVm.addr_add_add]
       change WordAt s.data.dmem _ st.regs.X26 at h
       rwa [h24] at h
-    · have h := Match.wordAt_write hm1 (r := 0) (o := 24) rfl (by decide) (v := .reg .X25) (by decide)
+    · have h := Match.wordAt_write hm1 (r := 0) (o := 24) rfl (by native_decide) (v := .reg .X25) (by native_decide)
       rw [NativeRustcVm.addr_add_add]
       change WordAt s.data.dmem _ st.regs.X25 at h
       rwa [h25] at h
@@ -154,7 +154,7 @@ theorem exit_some (hp : Placed code k) (h : ProgramBlockValuePre m0) {st : Machi
   · intro v' n' he
     rw [hr] at he
     cases he
-    exact keepC (by decide) hc' hs'
+    exact keepC (by native_decide) hc' hs'
 
 end
 

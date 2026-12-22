@@ -39,7 +39,7 @@ theorem low_W32 (x : BitVec 64) : low .W32 x = x.setWidth 32 := by
 @[simp] theorem low_ext (w : RegWidth) (v : w.type) : low w (ext w v) = v := by
   cases w
   · show low .W32 (v.setWidth 64) = v
-    rw [low_W32, BitVec.setWidth_setWidth_of_le _ (by decide)]
+    rw [low_W32, BitVec.setWidth_setWidth_of_le _ (by native_decide)]
     exact BitVec.setWidth_eq v
   · exact low_W64 v
 

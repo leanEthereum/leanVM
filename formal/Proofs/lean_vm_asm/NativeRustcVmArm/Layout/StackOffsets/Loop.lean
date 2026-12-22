@@ -105,7 +105,7 @@ theorem lslv_pow {x y : BitVec 64} (hx : x.toNat = 1) (hy : y.toNat < 64) :
   simp only [BinOp.apply, Sym.low_W64, Sym.ext_W64]
   rw [show y.toNat % RegWidth.W64.bits = y.toNat from Nat.mod_eq_of_lt hy]
   rw [BitVec.toNat_shiftLeft, hx, Nat.shiftLeft_eq, Nat.one_mul]
-  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hy)
+  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) hy)
 
 theorem add_apply {x y : BitVec 64} (h : x.toNat + y.toNat < 2 ^ 64) :
     (BinOp.apply .add .W64 x y).toNat = x.toNat + y.toNat := by
@@ -256,7 +256,7 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
       rw [NativeRustcVm.addr_add]
       exact not_in_sub hooff hono hfbn (by omega) (by omega)
   have hsame2 := same_of_region hm3 hwf2 (r := 0) rfl hw2
-  have hwv := Match.wordAt_write hm3 (r := 0) (o := 0) rfl (by decide) hv2
+  have hwv := Match.wordAt_write hm3 (r := 0) (o := 0) rfl (by native_decide) hv2
   rw [NativeRustcVm.addr_add_zero] at hwv
   have hx8 : UInt64.ofBitVec ((Sym.reg .X8).eval (Env.ofMachine s1.data
       [(out m0 + BitVec.ofNat 64 (8 * (ord m0)[j]), 8)])) = (P m0 j).2.toUInt64 := by
@@ -310,7 +310,7 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
   simp only [PcOk, NativeRustcVmArm.Vm.StackOffsets.b20_length, NativeRustcVmArm.Vm.StackOffsets.b20Length] at hpc3
   obtain ⟨hy3, hno3⟩ := pc_of (P := size m0 (ord m0)[j] ≤ 63) hpc3 (by
     simp only [SBool.eval, Sym.eval, load_val]
-    rw [ult_apply hsz (lit_toNat (by decide)), eq_apply hsz (lit_toNat (by decide)),
+    rw [ult_apply hsz (lit_toNat (by native_decide)), eq_apply hsz (lit_toNat (by native_decide)),
       Bool.eq_iff_iff]
     simp only [Bool.or_eq_true, decide_eq_true_eq]
     omega)
@@ -349,7 +349,7 @@ theorem loop (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
   simp only [PcOk, NativeRustcVmArm.Vm.StackOffsets.b17_length, NativeRustcVmArm.Vm.StackOffsets.b17Length] at hpc'
   obtain ⟨hy, hno⟩ := pc_of (P := 8 * (n m0 - j) = 0) hpc' (by
     simp only [SBool.eval, Sym.eval, Env.ofMachine_regs]
-    exact eq_apply hL.x23 (lit_toNat (by decide)))
+    exact eq_apply hL.x23 (lit_toNat (by native_decide)))
   by_cases h0 : 8 * (n m0 - j) = 0
   · have hjn : j = n m0 := by have := hL.le; omega
     exact .done _ (Or.inl (Or.inr ⟨(hy h0).trans (lbl_20 hp), hjn ▸ hL'⟩))

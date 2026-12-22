@@ -85,8 +85,8 @@ private theorem highLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
     Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b12Offset)⟩ := by
   have hwf := frameWf h.fr pre.1.1 stackFrame
   have hm := frameMatch h.fr pre.1.1 stackFrame rfl
-  refine exec_then (b12_in_code.trans hp.1 (by decide)) run_b12 hwf hm fun s hm' pc ↦ ?_
-  have hf := h.block hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (b12_in_code.trans hp.1 (by native_decide)) run_b12 hwf hm fun s hm' pc ↦ ?_
+  have hf := h.block hm hm' hwf rfl (by native_decide) rfl
   have ll := (resultWords hw).2.2.2
   simp only [PcOk] at pc
   sym_simp at pc
@@ -116,26 +116,26 @@ theorem compareRow (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   have hwf := frameWf h.fr pre.1.1 stackFrame
   have hm := frameMatch h.fr pre.1.1 stackFrame rfl
-  refine exec_then (b9_in_code.trans hp.1 (by decide)) run_b9 hwf hm fun s hm' pc ↦ ?_
-  have hf := h.block hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (b9_in_code.trans hp.1 (by native_decide)) run_b9 hwf hm fun s hm' pc ↦ ?_
+  have hf := h.block hm hm' hwf rfl (by native_decide) rfl
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
-  have hv' := limbsKeep hv hm' (by decide +kernel) (fun _ ↦ rfl)
+  have hv' := limbsKeep hv hm' (by native_decide) (fun _ ↦ rfl)
   have hw' : OptEWAt s.data.dmem (loc m 2368) (some w) := hd.symm ▸ hw
   simp only [PcOk] at pc
   sym_simp at pc
   rw [(resultWords hw).1] at pc
   have no9 : k + b9Offset + b9.length = k + b10Offset := by rw [Nat.add_assoc]; rfl
   have hb : s.pc = Host.addrOf (k + b10Offset) := by
-    simpa only [show (1#64 == 0#64) = false by decide, Bool.false_eq_true, ↓reduceIte, no9] using pc
-  refine atPC hb (testLimb hp pre b10_in_code (by decide) run_b10 (by decide +kernel) rfl
-    (by decide +kernel) hf hv' hw' hv'.low (resultWords hw').2.1 ?_ ?_)
+    simpa only [show (1#64 == 0#64) = false by native_decide, Bool.false_eq_true, ↓reduceIte, no9] using pc
+  refine atPC hb (testLimb hp pre b10_in_code (by native_decide) run_b10 (by native_decide) rfl
+    (by native_decide) hf hv' hw' hv'.low (resultWords hw').2.1 ?_ ?_)
   · intro d' hf h0
     exact bad _ hf (by simp only [EachRow.ew_beq, h0, Bool.false_and])
   · intro d' hf hv' hw' h0
     have no10 : k + b10Offset + b10.length = k + b11Offset := by rw [Nat.add_assoc]; rfl
     rw [no10]
-    refine testLimb hp pre b11_in_code (by decide) run_b11 (by decide +kernel) rfl
-      (by decide +kernel) hf hv' hw' hv'.mid (resultWords hw').2.2.1 ?_ ?_
+    refine testLimb hp pre b11_in_code (by native_decide) run_b11 (by native_decide) rfl
+      (by native_decide) hf hv' hw' hv'.mid (resultWords hw').2.2.1 ?_ ?_
     · intro d'' hf h1
       exact bad _ hf (by simp only [EachRow.ew_beq, h0, h1, Bool.false_and, Bool.true_and])
     · intro d'' hf hv' hw' h1

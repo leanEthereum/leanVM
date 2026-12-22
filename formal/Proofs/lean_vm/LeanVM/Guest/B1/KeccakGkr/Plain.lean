@@ -155,7 +155,7 @@ theorem plain6_holdsP (P : Program)
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«keccak_plain_rounds__L6».core))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨value, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
     vc [word_zero, word_one, word_y_sq] <;>
-    first | exact plain_iff 5 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+    first | exact plain_iff 5 (by native_decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- **`keccak_plain_rounds__L4` is its meaning**, in every program that finds it. -/
 theorem plain4_holdsP (P : Program)
@@ -165,7 +165,7 @@ theorem plain4_holdsP (P : Program)
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«keccak_plain_rounds__L4».core))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨value, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
     vc [word_zero, word_one, word_y_sq] <;>
-    first | exact plain_iff 3 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+    first | exact plain_iff 3 (by native_decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- **`keccak_plain_rounds`' specializations are their meanings**, in every program that finds
 them. -/

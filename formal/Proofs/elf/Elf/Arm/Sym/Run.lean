@@ -79,7 +79,7 @@ end
 /-! ## A fresh environment -/
 
 theorem XReg.eq_of_beq {a b : XReg} (h : (a == b) = true) : a = b := by
-  cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  cases a <;> cases b <;> first | rfl | exact absurd h (by native_decide)
 
 /-- `P` holds of every element (a conjunction, for literal lists). -/
 @[expose] def AllOf {α : Type} (P : α → Prop) : List α → Prop
@@ -343,7 +343,7 @@ theorem byteOf_load {r off n t : Nat} (ht : t < n) (hn : n ≤ 8) :
   have hlt := natOfBytes_lt ((List.range n).map fun i =>
     (env.mem0.get? (env.base r + BitVec.ofNat 64 (off + i))).getD 0)
   simp only [List.length_map, List.length_range] at hlt
-  have h64 : 2 ^ (8 * n) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h64 : 2 ^ (8 * n) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
   rw [ofBytes_natCast, BitVec.ofInt_natCast, byteOf_mod, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hlt h64), natOfBytes_div _ t (by simp; omega)]
   simp

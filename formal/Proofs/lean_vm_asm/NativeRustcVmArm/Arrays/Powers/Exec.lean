@@ -41,9 +41,9 @@ public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 80 ∧
     (∀ j < 8, findWrite 0 (0 + j) (after b0 entryS).mem = some (.lit 1, j)) ∧
     (∀ j < 8, findWrite 0 (8 + j) (after b0 entryS).mem = some (.lit 0, j)) ∧
     (∀ j < 8, findWrite 0 (16 + j) (after b0 entryS).mem = some (.lit 0, j)) := by
-  decide +kernel
+  native_decide
 
-public theorem scratch_before_slots : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 80 := by decide +kernel
+public theorem scratch_before_slots : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 80 := by native_decide
 
 public theorem store_facts :
     keepsAll storeS { after b2b storeS with mem := [] }
@@ -52,7 +52,7 @@ public theorem store_facts :
     (∀ j < 8, findWrite 0 (0 + j) (after b2b storeS).mem = some (.reg .X8, j)) ∧
     (∀ j < 8, findWrite 0 (8 + j) (after b2b storeS).mem = some (.reg .X9, j)) ∧
     (∀ j < 8, findWrite 0 (16 + j) (after b2b storeS).mem = some (.reg .X10, j)) := by
-  decide +kernel
+  native_decide
 
 public theorem advance_facts :
     (∀ r ∈ calleeRegs, inSlots slots r = false → (after b3 frameS).reg r = some (.reg r)) ∧
@@ -60,6 +60,6 @@ public theorem advance_facts :
     (∀ j < 8, findWrite 0 (0 + j) (after b3 frameS).mem = some (.load 0 24 8, j)) ∧
     (∀ j < 8, findWrite 0 (8 + j) (after b3 frameS).mem = some (.load 0 32 8, j)) ∧
     (∀ j < 8, findWrite 0 (16 + j) (after b3 frameS).mem = some (.load 0 40 8, j)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Arrays.Powers

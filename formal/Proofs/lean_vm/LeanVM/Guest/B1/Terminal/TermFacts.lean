@@ -76,7 +76,7 @@ private theorem term_facts : chk 20 termT = some 1848 ∧ storesOf 20 termT = [.
     termPre.all Stmt.flat = true ∧ termPre.filterMap Main.Stmt.addrS = [] ∧
     termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 31)] := by
   rw [termT_body, termPre_body]
-  decide +kernel
+  native_decide
 
 theorem term_chk : chk 20 termT = some 1848 := term_facts.1
 
@@ -88,7 +88,7 @@ theorem term_addrs : termPre.filterMap Main.Stmt.addrS = [] := term_facts.2.2.2.
 
 theorem term_allocs : termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 31)] := term_facts.2.2.2.2
 
-theorem term_not_loop : coreProgram.loop fn_idx% «check_opening_terminal» = false := by decide +kernel
+theorem term_not_loop : coreProgram.loop fn_idx% «check_opening_terminal» = false := by native_decide
 
 /-! ## The calls -/
 
@@ -103,29 +103,29 @@ theorem callSF_of_noDisp (σ : Val) {l : List Stmt} (h : l.all noDispB = true) :
     have := List.all_eq_true.mp h s hs
     cases s <;> simp_all [Stmt.callSF, noDispB]
 
-theorem head_noDisp : termHeadT.all noDispB = true := by decide +kernel
+theorem head_noDisp : termHeadT.all noDispB = true := by native_decide
 
 /-- The claims' blocks have no dispatch and no call, by one kernel evaluation of them. -/
 private theorem claims_facts :
     termClaims.1.all noDispB = true ∧ termClaims.1.filterMap Main.Stmt.callS = [] := by
-  decide +kernel
+  native_decide
 
 theorem claims_noDisp : termClaims.1.all noDispB = true := claims_facts.1
 
-theorem tail_noDisp : termTailPre.all noDispB = true := by decide +kernel
+theorem tail_noDisp : termTailPre.all noDispB = true := by native_decide
 
 theorem head_callS : termHeadT.filterMap Main.Stmt.callS =
     [(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
       (some (.n (val% «check_opening_terminal» "s9#1")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
-      (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] := by decide +kernel
+      (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] := by native_decide
 
 theorem claims_callS : termClaims.1.filterMap Main.Stmt.callS = [] := claims_facts.2
 
 theorem tail_callS : termTailPre.filterMap Main.Stmt.callS =
     [(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "s23#2")], [.n (val% «check_opening_terminal» "s23#0")]),
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@149"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] := by
-  decide +kernel
+  native_decide
 
 /-- Committed column `c`'s selector's call. -/
 noncomputable def selCall (σ : Val) (c : ℕ) : Option V × FnId × List V × List V :=

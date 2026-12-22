@@ -33,7 +33,7 @@ private theorem retStep (hp : Placed code k) (pre : FoldRowPre m)
     Eventually (step1 Host.exe) (Done m) ⟨st, Host.addrOf (k + b12Offset)⟩ := by
   have hwf := frameWf h pre.1 stackFrame
   have hm := frameMatch h pre.1 stackFrame rfl
-  refine exec_then (b12_in_code.trans hp.1 (by decide)) run_b12 hwf hm fun s hm' pc ↦ .done _ ?_
+  refine exec_then (b12_in_code.trans hp.1 (by native_decide)) run_b12 hwf hm fun s hm' pc ↦ .done _ ?_
   obtain ⟨hs, hlr⟩ := h.ret hm' hwf (by simp [slots]) b12_restores.1
   have hd : s.data.dmem = st.dmem := hm'.dmem_eq hwf b12_restores.2
   refine ⟨pc.trans (by simp only [retOf, hlr]), hd.symm ▸ hv, ?_, hs⟩
@@ -66,10 +66,10 @@ private theorem zeroResult (hp : Placed code k) (pre : FoldRowPre m) (hf : Fr m 
   have hwf := wf_one ho'.1 ho'.2
   have hm : Match (Env.ofMachine st [(out m, 24)]) resultS st :=
     match_one (by change st.regs.X19.toBitVec = out m + 0#64; rwa [BitVec.add_zero])
-  refine exec_then (b11_in_code.trans hp.1 (by decide)) run_b11 hwf hm fun s hm' pc ↦ ?_
-  have hf' := storeFrame pre hf hm hm' hwf (by decide +kernel) (by decide +kernel)
+  refine exec_then (b11_in_code.trans hp.1 (by native_decide)) run_b11 hwf hm fun s hm' pc ↦ ?_
+  have hf' := storeFrame pre hf hm hm' hwf (by native_decide) (by native_decide)
   have hw := writeEW hm' (r := 0) (o := 0) (b := out m) rfl (by decide : 0 + 24 ≤ 24)
-    (.lit 0) (.lit 0) (.lit 0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (.lit 0) (.lit 0) (.lit 0) (by native_decide) (by native_decide) (by native_decide)
   have hw' : EWAt s.data.dmem (out m) (foldRow (ewSlice m (lanes m) (count m)) (alphas m)) := by
     rw [rowResult pre, hz, ite_eq_left rfl]
     change EWAt s.data.dmem (off (out m) 0) 0 at hw
@@ -89,11 +89,11 @@ private theorem storeLane (hp : Placed code k) (pre : FoldRowPre m) (hf : Fr m s
     match_one (by change st.regs.X19.toBitVec = out m + 0#64; rwa [BitVec.add_zero])
   have hk : writeResult.IsInfixAt Host.prog (k + b10Offset + 2) := by
     rw [Nat.add_assoc]
-    exact writeResult_in.trans hp.1 (by decide)
+    exact writeResult_in.trans hp.1 (by native_decide)
   refine exec_then hk run_writeResult hwf hm fun s hm' pc ↦ ?_
-  have hf' := storeFrame pre hf hm hm' hwf (by decide +kernel) (by decide +kernel)
+  have hf' := storeFrame pre hf hm hm' hwf (by native_decide) (by native_decide)
   have hw := writeEW hm' (r := 0) (o := 0) (b := out m) rfl (by decide : 0 + 24 ≤ 24)
-    (.reg .X8) (.reg .X9) (.reg .X10) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (.reg .X8) (.reg .X9) (.reg .X10) (by native_decide) (by native_decide) (by native_decide)
   sym_simp at hw
   change EWAt s.data.dmem (off (out m) 0) ⟨UInt64.ofBitVec st.regs.X8.toBitVec,
     UInt64.ofBitVec st.regs.X9.toBitVec, UInt64.ofBitVec st.regs.X10.toBitVec⟩ at hw
@@ -110,10 +110,10 @@ private theorem loadLane (hp : Placed code k) (pre : FoldRowPre m) (h : Round m 
   have hwf : E.WF := wf_one hr.1 hr.2
   have hm : Match E laneS st :=
     match_one (by change st.regs.X20.toBitVec = lanes m + 0#64; rw [BitVec.add_zero]; exact h.v)
-  refine exec_then (loadResult_in.trans hp.1 (by decide)) run_loadResult hwf hm fun s hm' pc ↦ ?_
-  have hf := h.fr.of_regs hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (loadResult_in.trans hp.1 (by native_decide)) run_loadResult hwf hm fun s hm' pc ↦ ?_
+  have hf := h.fr.of_regs hm hm' hwf rfl (by native_decide) rfl
   have ho : s.data.regs.X19.toBitVec = out m := (hm'.regs .X19 (.reg .X19) rfl).trans h.o
-  have hv := h.mem 0 (by decide)
+  have hv := h.mem 0 (by native_decide)
   rw [show lanePtr m 0 = lanes m by simp only [lanePtr, Nat.mul_zero, off_zero]] at hv
   have hv' : EWAt E.mem0 (off (E.base 0) 0) (rowAt m (rounds m) 0) := by
     rw [off_zero, show E.base 0 = lanes m from rfl, ← hv]
@@ -125,9 +125,9 @@ private theorem loadLane (hp : Placed code k) (pre : FoldRowPre m) (h : Round m 
 
 private theorem exit (hp : Placed code k) (pre : FoldRowPre m) (h : Round m (rounds m) st) :
     Eventually (step1 Host.exe) (Done m) ⟨st, Host.addrOf (k + b9Offset)⟩ := by
-  refine exec_then (b9_in_code.trans hp.1 (by decide)) run_b9 (Env.wf_nil st) (match_nil st)
+  refine exec_then (b9_in_code.trans hp.1 (by native_decide)) run_b9 (Env.wf_nil st) (match_nil st)
     fun s hm pc ↦ ?_
-  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by decide +kernel) rfl
+  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by native_decide) rfl
   have hd := hm.dmem_eq (Env.wf_nil st) rfl
   have ho : s.data.regs.X19.toBitVec = out m := (hm.regs .X19 (.reg .X19) rfl).trans h.o
   simp only [PcOk] at pc

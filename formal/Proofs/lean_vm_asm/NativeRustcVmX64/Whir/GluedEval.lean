@@ -21,8 +21,8 @@ abbrev EqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel
 abbrev InducedSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.InducedWeight.entryLabel)
   (fun d ↦ InducedWeightPre d ∧ (reg d .rsi).toNat ≤ stackCap) InducedWeightPost
 
-private theorem eq_le : F + eqEvalStack ≤ N := by decide
-private theorem ind_le : F + inducedWeightStack ≤ N := by decide
+private theorem eq_le : F + eqEvalStack ≤ N := by native_decide
+private theorem ind_le : F + inducedWeightStack ≤ N := by native_decide
 
 private abbrev point (m : MachineData) := slice m (reg m .rdx) (reg m .rcx)
 private abbrev args (m : MachineData) (n : Nat) :=
@@ -70,8 +70,8 @@ private theorem got_ind {d : MachineData} {n : Nat} (h : GluedEvalPre g m)
       · change (off (reg m .rsi) 768).toNat + 8 * n ≤ (reg m .rsi).toNat + gluedBytes
         rw [haddr]; omega
     · exact ⟨(reg m .rsi, gluedBytes), by simp, le_rfl, Nat.add_le_add_left (by decide : 24 ≤ gluedBytes) _⟩
-    · exact ⟨(stackBelow m N, N + 8), List.mem_cons_self, localCovered (o := 32) (l := 32) (by decide) (by decide)⟩
-    · exact ⟨(stackBelow m N, N + 8), List.mem_cons_self, localCovered (o := 8) (l := 8) (by decide) (by decide)⟩
+    · exact ⟨(stackBelow m N, N + 8), List.mem_cons_self, localCovered (o := 32) (l := 32) (by native_decide) (by native_decide)⟩
+    · exact ⟨(stackBelow m N, N + 8), List.mem_cons_self, localCovered (o := 8) (l := 8) (by native_decide) (by native_decide)⟩
     · exact ⟨a, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ha)), le_rfl, le_rfl⟩
 
 /-- The guarded point length in the glued record is the induced routine's dimension. -/
@@ -118,11 +118,11 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
   have hget {a n} (ha : WhirIn m a n N) : ∀ i < n,
       s1.data.dmem.get? (a + BitVec.ofNat 64 i) = m.dmem.get? (a + BitVec.ofNat 64 i) :=
     fun i hi ↦ (get?_of_frame hm1 hwf rfl
-      (fun w h ↦ ⟨(hfoot.2.2 w h).1, le_trans (hfoot.2.2 w h).2 (by decide)⟩) hS frame_le ha.2 ha.1.2 i hi).trans
+      (fun w h ↦ ⟨(hfoot.2.2 w h).1, le_trans (hfoot.2.2 w h).2 (by native_decide)⟩) hS frame_le ha.2 ha.1.2 i hi).trans
       (hf.get?_arg hS ha (by simp) i hi)
   have hsame : ChangesIn m s1.data N [] := fun p hp ↦
     (hm1.get?_mem0 hwf fun hw ↦ hp (.inr (inRange_frame hS frame_le (by decide : 160 ≤ F)
-      (NativeRustcVmX64.Arrays.written_region0 rfl hwf (by decide) hfoot.2.2 hw)))).trans (hf.same p hp)
+      (NativeRustcVmX64.Arrays.written_region0 rfl hwf (by native_decide) hfoot.2.2 hw)))).trans (hf.same p hp)
   have h0 : reg s1.data .rdi = loc m 32 := hm1.regs .rdi _ rfl
   have h1 : reg s1.data .rsi = g.p.size.toUInt64.toBitVec := (hm1.regs .rsi _ rfl).trans hr13
   have h2 : reg s1.data .rdx = off (reg m .rsi) 768 := by
@@ -136,20 +136,20 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
     exact (hm1.regs .r8 _ rfl).trans (BitVec.add_zero _)
   have h5 : reg s1.data .r9 = reg m .rdx := (hm1.regs .r9 _ rfl).trans hr15
   have harg : stackArg s1.data 0 = reg m .rcx := by
-    have hw := wordAt_of_write hm1 (r := 0) (o := 8) rfl (by decide) (v := .reg .r12) (by decide +kernel)
+    have hw := wordAt_of_write hm1 (r := 0) (o := 8) rfl (by native_decide) (v := .reg .r12) (by native_decide)
     unfold stackArg
     rw [hsp]
     exact (congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt hw)).trans hr12
   have hqIn : WhirIn m (off (reg m .rsi) 768) (8 * g.queries.size) N := WhirIn.sub hin hqsz
   have hlIn : WhirIn m (reg m .rsi) 24 N := by
-    simpa only [NativeRustcVm.addr_add_zero] using WhirIn.sub hin (o := 0) (n := 24) (by decide)
+    simpa only [NativeRustcVm.addr_add_zero] using WhirIn.sub hin (o := 0) (n := 24) (by native_decide)
   have hpre1 : InducedWeightPre s1.data := by
     rw [InducedWeightPre, h0, h2, h3, h4, h5, harg, hq64]
     refine ⟨stackOk_callee hS hk hsp ind_le, ?_, whirIn_callee hqIn hS hk hsp ind_le,
       whirIn_callee hlIn hS hk hsp ind_le, sliceOk_callee hsx hS hk hsp ind_le,
-      localIn hS hk hsp (by decide) (by decide) (by decide) ind_le, ?_, ?_⟩
+      localIn hS hk hsp (by native_decide) (by native_decide) (by native_decide) ind_le, ?_, ?_⟩
     · refine ⟨?_, ?_⟩
-      · rw [hsp]; exact (localReadable hS hk (o := 8) (n := 8) (by decide)).1
+      · rw [hsp]; exact (localReadable hS hk (o := 8) (n := 8) (by native_decide)).1
       · have hb := (frame_ok hS frame_le).2.1
         have hfa : F = 208 := rfl
         have hrs := (frame_ok hS frame_le).2.2
@@ -157,9 +157,9 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
         unfold NoWrap at hb
         rw [hrs, hfa] at hb
         omega
-    · rw [hsp]; exact frame_apart hS (by decide : 32 < F + 8) (by decide : 8 < F + 8) (by decide)
+    · rw [hsp]; exact frame_apart hS (by decide : 32 < F + 8) (by decide : 8 < F + 8) (by native_decide)
     · rw [hsp]; exact got_ind hpre0 hqsz hsp hsame
-  refine callLocal hind hf hS ind_le (o := 32) (n := 32) (by decide) (by decide) hwf hm hm1 hp1
+  refine callLocal hind hf hS ind_le (o := 32) (n := 32) (by native_decide) (by native_decide) hwf hm hm1 hp1
     hfoot ⟨hpre1, by rwa [h1, hp64]⟩ (fun _ ⟨_, hs, hv⟩ ↦ ⟨hv, fun p hp ↦ hs p fun h ↦ hp
       (h.elim (fun ⟨r, hr, h⟩ ↦ by rw [List.mem_singleton] at hr; subst r; exact .inl (h0 ▸ h)) .inr)⟩)
     fun s2 hp2 hf2 ⟨hv, hs, hsv⟩ ↦ ?_
@@ -177,12 +177,12 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
   have hs' : SameOutside s1.data.dmem s2.data.dmem
       (fun p ↦ InRange (loc m 32) 32 p ∨ InRange (stackBelow s1.data inducedWeightStack) inducedWeightStack p) :=
     fun p hp ↦ hs p fun h ↦ hp (h.elim (fun ⟨r, hr, h⟩ ↦ by rw [List.mem_singleton] at hr; subst r; exact .inl (h0 ▸ h)) .inr)
-  have ho1 := wordAt_congr ho (blockKeep hm1 hwf (o := 24) (n := 8) (by decide) (by decide +kernel))
-  have hx1 := ewKeep hx (blockKeep hm1 hwf (o := 136) (n := 24) (by decide) (by decide +kernel))
+  have ho1 := wordAt_congr ho (blockKeep hm1 hwf (o := 24) (n := 8) (by native_decide) (by native_decide))
+  have hx1 := ewKeep hx (blockKeep hm1 hwf (o := 136) (n := 24) (by native_decide) (by native_decide))
   exact scale hp hmul hsq hS hin hout hp2 hf2
-    (wordAt_congr ho1 (localKeep hS hsp ind_le hs' (o := 24) (len := 8) (by decide) (by decide) (by decide) (by decide)))
+    (wordAt_congr ho1 (localKeep hS hsp ind_le hs' (o := 24) (len := 8) (by native_decide) (by native_decide) (by native_decide) (by native_decide)))
     ((hsv.1 .r14 rfl).trans ((hm1.regs .r14 _ rfl).trans (BitVec.add_zero _))) hl
-    (ewKeep hx1 (localKeep hS hsp ind_le hs' (o := 136) (len := 24) (by decide) (by decide) (by decide) (by decide))) hv
+    (ewKeep hx1 (localKeep hS hsp ind_le hs' (o := 136) (len := 24) (by native_decide) (by native_decide) (by native_decide) (by native_decide))) hv
 
 /-- **`glued_eval`'s contract.** -/
 theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) (hmul : MulSpec) (hsq : SqSpec)
@@ -225,7 +225,7 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
     exact hf.get?_arg hS hin (by simp) _ (by change 32 + i < 2576; omega)
   have hload : env.load 1 32 8 = g.p.size.toUInt64.toBitVec :=
     loadWord (show env.regions[1]? = some (reg m .rsi, gluedBytes) from rfl) hpw'
-  have hnext : b0Offset + (b0a.length + b0b.length) = b1Offset := by decide +kernel
+  have hnext : b0Offset + (b0a.length + b0b.length) = b1Offset := by native_decide
   refine exec_at hsplit.2 run_b0b hwf1
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc (k + b0Offset), Nat.add_assoc k b0Offset, hnext])
     hp0 hm0 fun s1 hm1 hp1 ↦ ?_
@@ -236,7 +236,7 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
   have hget {a n} (ha : WhirIn m a n N) : ∀ i < n,
       s1.data.dmem.get? (a + BitVec.ofNat 64 i) = m.dmem.get? (a + BitVec.ofNat 64 i) :=
     fun i hi ↦ (get?_of_frame hm1 hwf1 rfl
-      (fun w h ↦ ⟨(hfoot.2.2 w h).1, le_trans (hfoot.2.2 w h).2 (by decide)⟩) hS frame_le ha.2 ha.1.2 i hi).trans
+      (fun w h ↦ ⟨(hfoot.2.2 w h).1, le_trans (hfoot.2.2 w h).2 (by native_decide)⟩) hS frame_le ha.2 ha.1.2 i hi).trans
       (hf.get?_arg hS ha (by simp) i hi)
   have h0 : reg s1.data .rdi = loc m 136 := hm1.regs .rdi _ rfl
   have h1 : reg s1.data .rsi = off (reg m .rsi) 40 := by
@@ -253,10 +253,10 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
     rw [EqEvalPre, h1, h2, h3, h4]
     refine ⟨stackOk_callee hS hk hsp1 eq_le, ?_, sliceOk_callee hsx hS hk hsp1 eq_le, ?_, ?_, ?_⟩
     · rw [SliceOk, hp64]; exact whirIn_callee hpIn hS hk hsp1 eq_le
-    · rw [EWResultOk, h0]; exact localIn hS hk hsp1 (by decide) (by decide) (by decide) eq_le
-    · rw [EWResultApart, h0, hp64]; exact apart_loc_arg hS hpIn.2 (by decide) (by decide)
-    · rw [EWResultApart, h0]; exact apart_loc_arg hS hsx.2 (by decide) (by decide)
-  refine callLocal heq hf hS eq_le (o := 136) (n := 24) (by decide) (by decide) hwf1 hm0 hm1 hp1
+    · rw [EWResultOk, h0]; exact localIn hS hk hsp1 (by native_decide) (by native_decide) (by native_decide) eq_le
+    · rw [EWResultApart, h0, hp64]; exact apart_loc_arg hS hpIn.2 (by native_decide) (by native_decide)
+    · rw [EWResultApart, h0]; exact apart_loc_arg hS hsx.2 (by native_decide) (by native_decide)
+  refine callLocal heq hf hS eq_le (o := 136) (n := 24) (by native_decide) (by native_decide) hwf1 hm0 hm1 hp1
     hfoot ht1 (fun _ ⟨_, hs, hv⟩ ↦ ⟨hv, h0 ▸ hs⟩) fun s2 hp2 hf2 ⟨hv, hs, hsv⟩ ↦ ?_
   have hp' : slice s1.data (off (reg m .rsi) 40) g.p.size.toUInt64.toBitVec = g.p := by
     unfold slice
@@ -269,7 +269,7 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
     simp only [point, slice, NativeRustcVm.ewsOf_congr (d := m.dmem) (hget hsx)]
   rw [h0, h1, h2, h3, h4, hp', hx'] at hv
   rw [h0] at hs
-  have ho := wordAt_of_write hm1 (r := 0) (o := 24) rfl (by decide) (v := .reg .rdi) (by decide +kernel)
+  have ho := wordAt_of_write hm1 (r := 0) (o := 24) rfl (by native_decide) (v := .reg .rdi) (by native_decide)
   have ho1 : WordAt s1.data.dmem (loc m 24) (.ofBitVec (reg m .rdi)) := by
     change WordAt _ _ (.ofBitVec (reg s.data .rdi)) at ho
     rwa [hr .rdi (by simp)] at ho
@@ -277,7 +277,7 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
     refine (hm1.regs .r13 _ rfl).trans ?_
     simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hload, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   exact induced hp hind hmul hsq hpre0 hp2 hf2
-    (wordAt_congr ho1 (localKeep hS hsp1 eq_le hs (o := 24) (len := 8) (by decide) (by decide) (by decide) (by decide))) hv
+    (wordAt_congr ho1 (localKeep hS hsp1 eq_le hs (o := 24) (len := 8) (by native_decide) (by native_decide) (by native_decide) (by native_decide))) hv
     ((hsv.1 .r12 rfl).trans ((hm1.regs .r12 _ rfl).trans (hr .rcx (by simp))))
     ((hsv.1 .r13 rfl).trans hr13) ((hsv.1 .r14 rfl).trans ((hm1.regs .r14 _ rfl).trans (BitVec.add_zero _)))
     ((hsv.1 .r15 rfl).trans ((hm1.regs .r15 _ rfl).trans (hr .rdx (by simp))))

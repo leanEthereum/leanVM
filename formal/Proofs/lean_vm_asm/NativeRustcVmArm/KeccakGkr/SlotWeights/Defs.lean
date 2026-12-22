@@ -71,11 +71,11 @@ theorem Context.of_pre (h : SlotWeightsPre segment weights slots m0) :
   obtain ⟨hS, hseg, hln, hw, hs, hs', ha, hb, hc, hA⟩ := h
   exact ⟨hS, hseg, hln, hw, hs, hs', ha, hb, hc, hA⟩
 
-theorem frame_le : 368 ≤ slotWeightsStack := by decide
+theorem frame_le : 368 ≤ slotWeightsStack := by native_decide
 
-theorem mul_le : 368 + ewMulStack ≤ slotWeightsStack := by decide
+theorem mul_le : 368 + ewMulStack ≤ slotWeightsStack := by native_decide
 
-theorem savedSlots_le : ∀ p ∈ savedSlots, p.1 + 8 ≤ 368 := by decide
+theorem savedSlots_le : ∀ p ∈ savedSlots, p.1 + 8 ≤ 368 := by native_decide
 
 theorem row_ok (h : Context m0 segment weights slots) : Region.Ok m0.dmem ⟨rowA m0, 1536⟩ :=
   Areas.ok h.areas (Or.inl List.mem_cons_self)

@@ -154,7 +154,7 @@ theorem phResidue_c0_le {q p s t : ℕ} {T : Array (ℕ × ℕ)} (hT : WordPairs
       · simp
       · exact giantSteps_lt hT t 0 (x ^ q) (by simpa using hst) hg
     have h4 := Glue.op_le_wide (o := .modulo) (a := (bsgs T c s t (x ^ q)).getD 0) (b := p)
-      (by omega) (by omega) (by decide) (by decide) (by decide)
+      (by omega) (by omega) (by native_decide) (by native_decide) (by native_decide)
     generalize op .modulo ((bsgs T c s t (x ^ q)).getD 0) p = m at *
     rcases bsgs T c s t (x ^ q) with _ | r
     all_goals (simp only []; dl_omega)

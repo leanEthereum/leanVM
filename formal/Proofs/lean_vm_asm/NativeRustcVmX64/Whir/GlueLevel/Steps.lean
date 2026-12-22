@@ -15,9 +15,9 @@ public section
 
 variable {s : WhirStateW} {p : Array EW} {qs : Array UInt64} {m0 mc d d' : MachineData}
 
-theorem slots_le : ∀ q ∈ slots, q.1 + 8 ≤ 112 := by decide
-theorem slots_ge : ∀ q ∈ slots, 64 ≤ q.1 := by decide
-theorem slots_cs : ∀ q ∈ slots, calleeSaved q.2 = true := by decide
+theorem slots_le : ∀ q ∈ slots, q.1 + 8 ≤ 112 := by native_decide
+theorem slots_ge : ∀ q ∈ slots, 64 ≤ q.1 := by native_decide
+theorem slots_cs : ∀ q ∈ slots, calleeSaved q.2 = true := by native_decide
 
 theorem Ctx.ext_in (c : Ctx s p qs m0) (hf : Fr m0 0 mc) {N : Nat}
     (hle : 112 + N ≤ glueLevelStack) {r : Reg64} (hr : r ∈ [Reg64.rsi, .rdx, .rcx]) :
@@ -40,7 +40,7 @@ theorem Ctx.frame_range (c : Ctx s p qs m0) {j : Nat} (hj : j < 112) :
     InRange (stackBelow m0 glueLevelStack) glueLevelStack (loc m0 j) :=
   inRange_frame c.stack (by decide : 112 ≤ glueLevelStack) le_rfl
     (inRange_add ((noWrap_stackBelow (stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack))).mono
-      (by decide)) hj)
+      (by native_decide)) hj)
 
 theorem Ctx.state_stack_apart (c : Ctx s p qs m0) {o n : Nat} (h : o + n ≤ stateBytes)
     {j : Nat} (hj : j < n) :
@@ -65,7 +65,7 @@ theorem Ctx.field_after (c : Ctx s p qs m0) (hf : Fr m0 0 mc) (hc : Changes m0 m
       rw [off_add]
       exact c.frame_range (by omega)
     · exact inRange_callee c.stack hbase hle hq
-  refine ⟨after_call hf hS (by decide) (fun q hq ↦ ⟨by have := slots_ge q hq; omega, slots_le q hq⟩)
+  refine ⟨after_call hf hS (by native_decide) (fun q hq ↦ ⟨by have := slots_ge q hq; omega, slots_le q hq⟩)
     (fun j _ hj hs' ↦ ?_) sv hsp hb, fun q hq ↦ (hb q (fun h ↦ hq (.inr (hs q h)))).trans (hc q hq),
     fun j hj ↦ hb _ (fun h ↦ c.state_stack_apart (o := 0) (by simp) hj
       (by rw [off_zero]; exact hs _ h))⟩

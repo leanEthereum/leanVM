@@ -504,7 +504,7 @@ theorem mainSegs_da (hn : NodeRelation bytecode iv s w) {q : MainPops} (hq : ∀
   obtain ⟨-, hda, -, -⟩ := hn
   rw [DaDigestHeld, hp] at hda
   have hw := hda.2
-  have hr : p.2.rows.length ≤ 1024 := le_trans hw.2.1 (by decide)
+  have hr : p.2.rows.length ≤ 1024 := le_trans hw.2.1 (by native_decide)
   rw [hq, daPopsH, daSeg, hp, Option.map_some, Option.map_some, Option.getD_some, Option.getD_some]
   exact Da.daPops_sameStreams p.1 p.2 hr
 

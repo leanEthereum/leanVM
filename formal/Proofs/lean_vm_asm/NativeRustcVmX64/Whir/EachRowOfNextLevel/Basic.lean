@@ -117,18 +117,18 @@ theorem lanes_bound {ws : Array UInt64} (h : ws.size ≤ maxLeafWords) (j : Nat)
     (lanesOf j ws).size ≤ laneCap := by
   unfold lanesOf
   split
-  · simpa only [Array.size_map, Array.size_reverse, show maxLeafWords = laneCap by decide] using h
+  · simpa only [Array.size_map, Array.size_reverse, show maxLeafWords = laneCap by native_decide] using h
   · simp only [extRow, Array.size_map, Array.size_range]
     change ws.size ≤ 64 at h
     change ws.size / 3 ≤ 64
     omega
 
-theorem frame_le : F ≤ N := by decide
+theorem frame_le : F ≤ N := by native_decide
 
-theorem slot_bounds : ∀ p ∈ slots, 2176 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+theorem slot_bounds : ∀ p ∈ slots, 2176 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
 
 theorem lay [Labels] (h : EachRowNextPre a q rows m0) : EachRow.Lay m0 F 8 N :=
-  ⟨h.1.1, frame_le, by decide, h.1.2.1.1, h.1.2.1.2⟩
+  ⟨h.1.1, frame_le, by native_decide, h.1.2.1.1, h.1.2.1.2⟩
 
 /-- The projections used by all five call sites. -/
 structure Ctx [Labels] (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : MachineData) : Prop where
@@ -150,7 +150,7 @@ structure Ctx [Labels] (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW)
  theorem ctx [Labels] (h : EachRowNextPre a q rows m0) : Ctx a q rows m0 := by
   obtain ⟨⟨hs, args, rr, rin, ain, pin, qin, ln, alpha, clos⟩, lin, bin, vin, b0, v1, ha, hai, got⟩ := h
   exact ⟨⟨⟨hs, args, rr, rin, ain, pin, qin, ln, alpha, clos⟩, lin, bin, vin, b0, v1, ha, hai, got⟩,
-    ⟨hs, frame_le, by decide, args.1, args.2⟩, rin, ain, pin, qin, ln, alpha, clos, lin, bin, vin, ha, hai⟩
+    ⟨hs, frame_le, by native_decide, args.1, args.2⟩, rin, ain, pin, qin, ln, alpha, clos, lin, bin, vin, ha, hai⟩
 
  theorem read_frame [Labels] (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d) (ret : BitVec 64) :
     (envAt m0 d [] ret).WF :=
@@ -182,13 +182,13 @@ theorem keepLocals {m d : MachineData} (hk : FrameKeep m0 m d 56 96) (hw : Local
   have k {o : Nat} {w : UInt64} (ho : 56 ≤ o) (hh : o + 8 ≤ 96)
       (hw : WordAt m.dmem (loc m0 o) w) : WordAt d.dmem (loc m0 o) w :=
     hk (bs := NativeRustcVm.wordBytes w) ho (by rwa [NativeRustcVm.length_wordBytes]) hw
-  exact ⟨k (by decide) (by decide) hw.index, k (by decide) (by decide) hw.alpha,
-    k (by decide) (by decide) hw.alphaLen, k (by decide) (by decide) hw.queries, k (by decide) (by decide) hw.rows⟩
+  exact ⟨k (by native_decide) (by native_decide) hw.index, k (by native_decide) (by native_decide) hw.alpha,
+    k (by native_decide) (by native_decide) hw.alphaLen, k (by native_decide) (by native_decide) hw.queries, k (by native_decide) (by native_decide) hw.rows⟩
 
 theorem keepFixed {m d : MachineData} (hk : FrameKeep m0 m d 40 96) (hw : Fixed m0 m) : Fixed m0 d :=
   ⟨keepLocals (fun ho hn hb ↦ hk (by omega) hn hb) hw.locals,
-    hk (bs := NativeRustcVm.wordBytes _) (by decide) (by simp [NativeRustcVm.length_wordBytes]) hw.lamPtr,
-    hk (bs := NativeRustcVm.wordBytes _) (by decide) (by simp [NativeRustcVm.length_wordBytes]) hw.endPtr⟩
+    hk (bs := NativeRustcVm.wordBytes _) (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) hw.lamPtr,
+    hk (bs := NativeRustcVm.wordBytes _) (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) hw.endPtr⟩
 
 end
 end NativeRustcVmX64.Whir.EachRowOfNextLevel

@@ -149,10 +149,10 @@ theorem updateCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
   obtain ⟨m₂, pc⟩ := st₂
   simp only at hpc₂
   subst hpc₂
-  have hF₂ := r.frame_of_call hpre hc₁ hS hsp₂ ha (by decide) hout
+  have hF₂ := r.frame_of_call hpre hc₁ hS hsp₂ ha (by native_decide) hout
   have hA' := hA x hH.holds
   rw [← hl, bytesOf_of_bytesAt hbs] at hA'
-  exact hcont m₂ hF₂ hS (kc_of_call hpre hc₁ (by omega) (by decide) hout)
+  exact hcont m₂ hF₂ hS (kc_of_call hpre hc₁ (by omega) (by native_decide) hout)
     ⟨_, NativeRustcX64.bytesAt_bytesOf (r.frame_mapped hpre hF₂.2.2.2 (by omega)).1, hA'⟩
 
 /-- **`Hasher::finalize(o, a)`** after a block, the hasher at `a` having absorbed `x`. -/
@@ -181,8 +181,8 @@ theorem finalizeCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
   simp only at hpc₂
   subst hpc₂
   rw [Keccak.finalize_eq hH.holds] at hB
-  exact hcont m₂ (r.frame_of_call hpre hc₁ hS hsp₂ ho (by decide) hout) hS
-    (kc_of_call hpre hc₁ (by omega) (by decide) hout) hB
+  exact hcont m₂ (r.frame_of_call hpre hc₁ hS hsp₂ ho (by native_decide) hout) hS
+    (kc_of_call hpre hc₁ (by omega) (by native_decide) hout) hB
 
 end
 

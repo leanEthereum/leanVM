@@ -366,7 +366,7 @@ theorem inRange_off (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16888) {p : BitVe
     (h : InRange (r.off a) n p) : r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   have hb := r.base_toNat hpre
   have ho := r.off_toNat hpre (a := a) (by omega)
-  have hs := r.off_toNat hpre (a := 16888) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by native_decide)
   rw [Sym.inRange_iff (by rw [ho]; omega), ho] at h
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
@@ -377,7 +377,7 @@ theorem inRange_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {N : Na
     r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   have hb := r.base_toNat hpre
   have hl := r.stackBelow_toNat hpre hc hN
-  have hs := r.off_toNat hpre (a := 16888) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by native_decide)
   rw [wotsLeafStack_eq] at hN
   rw [Sym.inRange_iff (by omega)] at h
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
@@ -398,7 +398,7 @@ theorem Frame.of_change {m m' : MachineData}
     (hR : ∀ p, R p → r.StackArea p ∧ ¬InRange (r.off 16888) 48 p) (hk : Kept m.dmem m'.dmem) :
     r.Frame m' :=
   ⟨hsp, bytesAt_of_sameOutside hsv hout fun _ hi h ↦ (hR _ h).2 (inRange_self_add
-      (by rwa [length_savedBytes] at hi) (by decide)),
+      (by rwa [length_savedBytes] at hi) (by native_decide)),
     fun p hp ↦ (hout p fun h ↦ hp (hR p h).1).trans (hso p hp),
     fun p h ↦ hk p (hk0 p h)⟩
 
@@ -485,7 +485,7 @@ abbrev frameAliases : List (Sym × Nat × Int) := [(.ptr 0 (-8), 1, 8), (.ptr 0 
 omit [Labels] in
 theorem alias8 :
     r.base + BitVec.ofInt 64 (-8) = (r.base - 16#64) + BitVec.ofInt 64 8 := by
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide, show BitVec.ofInt 64 8 = 8#64 by decide]
+  rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide, show BitVec.ofInt 64 8 = 8#64 by native_decide]
   bv_omega
 
 /-- A fresh symbolic frame state with the loader bytes justified by the invariant. -/
@@ -509,7 +509,7 @@ theorem match_frame (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Na
       · exact hbounds
       · refine ⟨alias8 r, ?_, ?_, ?_, haliases⟩
         · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-          rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+          rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
           bv_omega
         · simp [Sym.eval, Sym.Env.base, gotAddr]
         · simp [Sym.eval, Sym.Env.base, gotAddr]
@@ -565,13 +565,13 @@ theorem written_area (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64}
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 16888) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 16888) (by native_decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    have hs := r.off_toNat hpre (a := 16888) (by decide)
+    have hs := r.off_toNat hpre (a := 16888) (by native_decide)
     rw [hlo] at h1 h2
     rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
     omega
@@ -596,7 +596,7 @@ theorem AtCall.of_match (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
   refine ⟨?_, hF'.2.1, hF'.2.2.1, hF'.2.2.2⟩
   rw [rspOf, hm.regs .rsp _ hsp]
   show r.base + BitVec.ofInt 64 (-8) + 8#64 = r.base
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
+  rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide]
   bv_omega
 
 end Run

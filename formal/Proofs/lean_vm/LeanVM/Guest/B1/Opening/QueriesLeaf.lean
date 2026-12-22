@@ -438,8 +438,8 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ}
   have hfo : (oqBlockFlags s (s.B - 1)).outOdd = false := by
     simp [oqBlockFlags, show s.B - 1 + 1 = s.B by omega]
   have hON : oqOutN s (s.B - 1) = 2 := by simp [oqOutN, show s.B - 1 + 1 = s.B by omega]
-  have h0 := hlast 0 (by rw [hON]; decide)
-  have h1 := hlast 1 (by rw [hON]; decide)
+  have h0 := hlast 0 (by rw [hON]; native_decide)
+  have h1 := hlast 1 (by rw [hON]; native_decide)
   rw [getD_map_range (by rw [hON]; omega), hfo] at h0
   rw [getD_map_range (by rw [hON]; omega), hfo] at h1
   -- the chain is Keccak-256 of the row's bytes

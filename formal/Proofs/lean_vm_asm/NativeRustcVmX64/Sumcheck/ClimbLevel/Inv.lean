@@ -58,8 +58,8 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by decide
-theorem slots_ge : ∀ p ∈ slots, 144 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 144 ≤ p.1 := by native_decide
 theorem N_eq : climbLevelStack = 976 := rfl
 theorem hashPairStack_eq : hashPairStack = 784 := rfl
 
@@ -222,14 +222,14 @@ theorem Mem0.block [Labels] (hpre : ClimbLevelPre a s ns m0) {ps : List NodeW} {
   have A := areas hpre
   have hin := writesIn_of_mid hmid
   have hs : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fb m0) 192) :=
-    sameOutside_low hwf hm (r := 0) rfl (by decide) fun w hw ↦
+    sameOutside_low hwf hm (r := 0) rfl (by native_decide) fun w hw ↦
       ⟨(hws w hw).1, by rcases (hws w hw).2 with h | h <;> omega⟩
   have hmiss : ∀ o, 48 ≤ o → o + 8 ≤ 72 → ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ o ∨ o + 8 ≤ w.off :=
     fun o h1 h2 w hw _ ↦ by rcases (hws w hw).2 with h | h <;> omega
   refine ⟨Frame.of_block h.frame hwf hm hmid slots_le,
-    keepW hwf hm hin (by decide) (hmiss 48 (by decide) (by decide)) h.wt,
-    keepW hwf hm hin (by decide) (hmiss 56 (by decide) (by decide)) h.wn,
-    keepW hwf hm hin (by decide) (hmiss 64 (by decide) (by decide)) h.wv, h.cap,
+    keepW hwf hm hin (by native_decide) (hmiss 48 (by native_decide) (by native_decide)) h.wt,
+    keepW hwf hm hin (by native_decide) (hmiss 56 (by native_decide) (by native_decide)) h.wn,
+    keepW hwf hm hin (by native_decide) (hmiss 64 (by native_decide) (by native_decide)) h.wv, h.cap,
     nodesAt_keep h.out hs fun j hj ↦ A.next_frame g (by have := h.cap; unfold queryCap at this; omega),
     h.ts.frame (hm.kept hwf) (fun q hq ↦ A.t_frame g (inRange_mono hq (by omega))) hs,
     fun q hq ↦ (hs q fun h' ↦ hq (g.frame_out h')).trans (h.same q hq),

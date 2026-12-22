@@ -227,14 +227,14 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
     have hR := hrts i hi
     have hqd : (lvA i).queries / resBatch < u128Bound := lt_of_le_of_lt (Nat.div_le_self _ _) hL.qu
     have hqm : (lvA i).queries % resBatch < u128Bound :=
-      lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by unfold u128Bound; decide)
-    refine ⟨by rw [hR 0 (by decide)]; exact gw_eq hL.posOff,
-      by rw [hR 2 (by decide)]; exact gw_eq hqd, by rw [hR 3 (by decide)]; exact gw_eq hqm,
+      lt_of_lt_of_le (Nat.mod_lt _ (by native_decide)) (by unfold u128Bound; native_decide)
+    refine ⟨by rw [hR 0 (by native_decide)]; exact gw_eq hL.posOff,
+      by rw [hR 2 (by native_decide)]; exact gw_eq hqd, by rw [hR 3 (by native_decide)]; exact gw_eq hqm,
       hF.res i hi, hF.slow i hi, hF.iz, hL.van,
       ⟨hL.ml1, fun s hs ↦ ?_⟩,
-      lt_of_le_of_lt (Nat.mul_le_mul_right ligColsCap (show i ≤ 64 by omega)) (by decide),
+      lt_of_le_of_lt (Nat.mul_le_mul_right ligColsCap (show i ≤ 64 by omega)) (by native_decide),
       lt_of_le_of_lt (show (lvA i).resFoldOff ≤ pointCap by
-        have := hL.rfo; have := hL.le; have := hF.mu40; omega) (by decide),
+        have := hL.rfo; have := hL.le; have := hF.mu40; omega) (by native_decide),
       fun k hk ↦ hS.pos k hk, fun k hk ↦ hS.fold k hk, hli1 i hi, fun t ht ↦ ?_, fun j hj ↦ ?_⟩
     · have := (hBo i hi).1 s (by rw [hL.pre]; exact hs)
       rw [hL.pre] at this

@@ -43,14 +43,14 @@ theorem fw_wf (hpre : BusLayoutPre L bl m0) (hI : FwInv L bl m0 j st) (hj : j < 
     (envW st m0 j).WF := by
   have hFo := hpre.2.2.2.1
   have hnf : nf m0 = m0.regs.X2.toNat := rfl
-  refine Bus.wf_frame2 hpre.1 (by decide) hI.fr.kept
+  refine Bus.wf_frame2 hpre.1 (by native_decide) hI.fr.kept
     ⟨fun t ht ↦ hFo.1.1 t (by omega), ?_⟩ ?_
   · have := hFo.1.2; unfold NoWrap at this ⊢; omega
   · have := hFo.2; unfold OffStack Apart at this ⊢; omega
 
 theorem fw_match (hpre : BusLayoutPre L bl m0) (hI : FwInv L bl m0 j st) :
     Match (envW st m0 j) (sW (8 * (j + 1))) st := by
-  have h := Bus.match_frame2 (r := .X25) (n := 8 * (j + 1)) hpre.1 (by decide) rfl hI.fr.sp
+  have h := Bus.match_frame2 (r := .X25) (n := 8 * (j + 1)) hpre.1 (by native_decide) rfl hI.fr.sp
   rwa [hI.regs.x25] at h
 
 /-- **A framework size written** (`b2`, `b3`, `b4`). -/
@@ -88,7 +88,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 (Env.wf_nil _) hpc (match_nil _)
     fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl
-    (ofBlock_keep (by decide))
+    (ofBlock_keep (by native_decide))
   have K : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26] st.data st1.data :=
     Bus.KeepRegs.of_block hm1 rfl
   have h8 := hm1.regs .X8 _ rfl
@@ -126,7 +126,7 @@ theorem sizes_run (hp : Placed code k)
     Eventually (step1 Host.exe) (Done L bl m0 k) ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b0Offset)⟩ := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hx4 : m0.regs.X4.toNat = bl.length := hpre.2.2.2.2.2.2.1
   have hbl := pre_n hpre
@@ -134,7 +134,7 @@ theorem sizes_run (hp : Placed code k)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf (Bus.match_entry hS hF rfl)
     fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data :=
-    Fr.ofPrologue hN hF hm1 hwf rfl (by decide) slots_le (by decide) (by decide)
+    Fr.ofPrologue hN hF hm1 hwf rfl (by native_decide) slots_le (by native_decide) (by native_decide)
   have hregs1 : Regs m0 st1.data :=
     ⟨mov_reg (r' := .X0) hm1 rfl, mov_reg (r' := .X2) hm1 rfl, mov_reg (r' := .X5) hm1 rfl,
       mov_reg (r' := .X1) hm1 rfl, by
@@ -153,7 +153,7 @@ theorem sizes_run (hp : Placed code k)
   refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 8) 472)
     (fun m' h ↦ ⟨by rw [← e0, ← e2]; exact h.2.2.1, h.2.2.2⟩)
     (fun q hq ↦ .inl (inRange_local hN hF (by omega) hq))
-    (fun p hp' i hi ↦ slot_not_local (by omega) (by revert p; decide) (by
+    (fun p hp' i hi ↦ slot_not_local (by omega) (by revert p; native_decide) (by
       have := slots_le p hp'; omega))
     hpc1 ⟨fun t ht ↦ by
         rw [e0, NativeRustcVm.addr_add_add]
@@ -170,7 +170,7 @@ theorem sizes_run (hp : Placed code k)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2 rfl hm2
     fun st3 hm3 hpc3 ↦ ?_
   have hfr3 : Frm m0 st3.data := Fr.ofBlock hfr2 hm2 hm3 hwf2 rfl rfl rfl
-    (ofBlock_keep (by decide))
+    (ofBlock_keep (by native_decide))
   have K3 : Bus.KeepRegs [.X19, .X20, .X22, .X23, .X24, .X25, .X26] m2 st3.data :=
     Bus.KeepRegs.of_block hm3 rfl
   have h21 := hm3.regs .X21 _ rfl
@@ -192,33 +192,33 @@ theorem sizes_run (hp : Placed code k)
   obtain ⟨hpcT3, hpcF3⟩ := pc_of_cond hpc3
   by_cases h0 : nf m0 = 0
   · refine from_b5 hp hpre ((hpcT3 ?_).trans (lbl_4 hp)) (h0 ▸ hI0)
-    rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hregs2, h0]; rfl
-  have hpc3 := hpcF3 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hregs2]; simp [h0])
+    rw [eval_eq_lit _ _ _ .X20 (by native_decide), hx20 _ hregs2, h0]; rfl
+  have hpc3 := hpcF3 (by rw [eval_eq_lit _ _ _ .X20 (by native_decide), hx20 _ hregs2]; simp [h0])
   -- `b2`: framework size `0`.
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 (fw_wf hpre hI0 (by omega)) hpc3
     (fw_match hpre hI0) fun st4 hm4 hpc4 ↦ ?_
-  have hI1 := fw_step hpre hI0 (by omega) hm4 rfl (ofBlock_keep (by decide)) rfl (by decide)
-    (by decide)
+  have hI1 := fw_step hpre hI0 (by omega) hm4 rfl (ofBlock_keep (by native_decide)) rfl (by native_decide)
+    (by native_decide)
   obtain ⟨hpcT4, hpcF4⟩ := pc_of_cond hpc4
   by_cases h1 : nf m0 = 1
   · refine from_b5 hp hpre ((hpcT4 ?_).trans (lbl_4 hp)) (h1 ▸ hI1)
-    rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI0.regs, h1]; rfl
-  have hpc4 := hpcF4 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI0.regs]; simp [h1])
+    rw [eval_eq_lit _ _ _ .X20 (by native_decide), hx20 _ hI0.regs, h1]; rfl
+  have hpc4 := hpcF4 (by rw [eval_eq_lit _ _ _ .X20 (by native_decide), hx20 _ hI0.regs]; simp [h1])
   -- `b3`: framework size `1`.
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 (fw_wf hpre hI1 (by omega)) hpc4
     (fw_match hpre hI1) fun st5 hm5 hpc5 ↦ ?_
-  have hI2 := fw_step hpre hI1 (by omega) hm5 rfl (ofBlock_keep (by decide)) rfl (by decide)
-    (by decide)
+  have hI2 := fw_step hpre hI1 (by omega) hm5 rfl (ofBlock_keep (by native_decide)) rfl (by native_decide)
+    (by native_decide)
   obtain ⟨hpcT5, hpcF5⟩ := pc_of_cond hpc5
   by_cases h2 : nf m0 = 2
   · refine from_b5 hp hpre ((hpcT5 ?_).trans (lbl_4 hp)) (h2 ▸ hI2)
-    rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI1.regs, h2]; rfl
-  have hpc5 := hpcF5 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI1.regs]; simp [h2])
+    rw [eval_eq_lit _ _ _ .X20 (by native_decide), hx20 _ hI1.regs, h2]; rfl
+  have hpc5 := hpcF5 (by rw [eval_eq_lit _ _ _ .X20 (by native_decide), hx20 _ hI1.regs]; simp [h2])
   -- `b4`: framework size `2`, then `b5`.
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 (fw_wf hpre hI2 (by omega)) hpc5
     (fw_match hpre hI2) fun st6 hm6 hpc6 ↦ ?_
-  have hI3 := fw_step hpre hI2 (by omega) hm6 rfl (ofBlock_keep (by decide)) rfl (by decide)
-    (by decide)
+  have hI3 := fw_step hpre hI2 (by omega) hm6 rfl (ofBlock_keep (by native_decide)) rfl (by native_decide)
+    (by native_decide)
   simp only [PcOk] at hpc6
   exact from_b5 hp hpre hpc6 (show nf m0 = 3 by omega ▸ hI3)
 

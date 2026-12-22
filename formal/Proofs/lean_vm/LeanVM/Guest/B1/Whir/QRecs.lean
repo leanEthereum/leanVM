@@ -114,7 +114,7 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
   obtain ⟨hrv, -⟩ := osRates_sound hF.rate hoR
   have hS : σ (.n (((Arm.lvPosSt c lvl lv st).rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes := by
     rw [hrts, osRates_rts, List.getLast?_append, List.getLast?_singleton, Option.some_or]
-    have := hrv 1 (by decide)
+    have := hrv 1 (by native_decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
     rw [this]
     exact gw_eq (by have := hF.sq5; simp [osRateVals]; omega)

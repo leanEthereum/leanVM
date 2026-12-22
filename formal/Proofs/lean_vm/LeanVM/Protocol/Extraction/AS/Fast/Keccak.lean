@@ -79,7 +79,7 @@ private theorem getElem_foldl_set {n : ℕ} (σ : ℕ → ℕ) (f : ℕ → UInt
 
 private theorem find_keccakPi : ∀ j < 25,
     ((List.range 25).reverse.find? fun i ↦ keccakPi i = j) = some (piInv j) := by
-  decide
+  native_decide
 
 theorem rhoPiD_eq (t : KeccakState) : rhoPiD piTable rhoTable t =
     (List.range 25).foldl (fun b i ↦ b.setIfInBounds (keccakPi i)
@@ -99,7 +99,7 @@ theorem chiIotaD_eq (b : KeccakState) (rc : UInt64) : chiIotaD b rc =
   rw [chiIotaD, Vector.getElem_ofFn, Vector.getElem_setIfInBounds]
   by_cases h : i = 0
   · subst h
-    simp [lane_eq_getElem _ (show 0 < 25 by decide)]
+    simp [lane_eq_getElem _ (show 0 < 25 by native_decide)]
   · simp [h, Ne.symm h]
 
 theorem keccakRoundD_eq (a : KeccakState) (rc : UInt64) :
@@ -181,7 +181,7 @@ it the slots zero. -/
 def keccakInputD (f : KeccakFlags) (cells : Fin 17 → E) (cs : List (Fin 17)) :
     Option KeccakState :=
   if limbTwoZeroD cells cs then
-    let s := stateOfCellsD (fun c ↦ cells (c.castLE (by decide))) f.odd
+    let s := stateOfCellsD (fun c ↦ cells (c.castLE (by native_decide))) f.odd
     if f.val then keccakInValD cells s
     else if cells 13 = 0 ∧ cells 14 = 0 ∧ cells 15 = 0 ∧ cells 16 = 0 then some s else none
   else none

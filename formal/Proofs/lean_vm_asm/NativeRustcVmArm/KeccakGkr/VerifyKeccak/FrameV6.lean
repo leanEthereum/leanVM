@@ -54,11 +54,11 @@ variable {m0 m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 theorem frame_le : 3648 ≤ verifyKeccakStack := Nat.le_add_right _ _
 
-theorem slots_fit : ∀ p ∈ slots, p.1 + 8 ≤ 3648 := by decide
+theorem slots_fit : ∀ p ∈ slots, p.1 + 8 ≤ 3648 := by native_decide
 
-theorem slots_lower : ∀ p ∈ slots, 3568 ≤ p.1 := by decide
+theorem slots_lower : ∀ p ∈ slots, 3568 ≤ p.1 := by native_decide
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 theorem mainAreas [Labels] (h : VerifyKeccakPre a s inst values m0) :
     Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0) := by
@@ -66,7 +66,7 @@ theorem mainAreas [Labels] (h : VerifyKeccakPre a s inst values m0) :
   simpa only [outputs, inputs, hi, hv] using hA
 
 theorem body_stack (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) {n : Nat}
-    (hn : 3648 + n ≤ verifyKeccakStack) : StackOk m n := h.stackOk hs (by decide) hn
+    (hn : 3648 + n ≤ verifyKeccakStack) : StackOk m n := h.stackOk hs (by native_decide) hn
 
 theorem body_outside [Labels] (hs : StackOk m0 verifyKeccakStack) (ha : Areas m0 verifyKeccakStack
     (outputs m0) (inputs a inst values m0)) {q : BitVec 64} (hq : InAny (outputs m0) q) :
@@ -104,7 +104,7 @@ theorem body_wf (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) : (bodyEnv m
 
 theorem body_match [Labels] (hs : StackOk m0 verifyKeccakStack) (h : Body m0 m) :
     Match (bodyEnv m0 m) bodyS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by native_decide), trivial⟩
     (by rw [h.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 theorem body_regs_match [Labels] (m : MachineData) : Match (Env.ofMachine m []) regsS m := match_nil m
@@ -143,7 +143,7 @@ theorem runExit [Host] {k : Nat} (hp : Placed code k) (hs : StackOk m0 verifyKec
   have hwf := body_wf hs hf
   have hm := body_match hs hf
   refine exec_then (b43_in_code.trans hp.1 (by simp [b43])) e43 hwf hm fun st hm' hpc ↦ .done _ ?_
-  obtain ⟨hr, hsv⟩ := hf.exit hm' hwf (by decide)
+  obtain ⟨hr, hsv⟩ := hf.exit hm' hwf (by native_decide)
   exact cont st (hpc.trans hr) hsv (hm'.dmem_eq hwf rfl) (UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl))
 
 /-- The failed guards set X0 to zero before the common epilogue. -/

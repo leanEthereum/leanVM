@@ -64,9 +64,9 @@ theorem firstMul (hp : Placed code k) (hmul : MulSpec) (hst : StackOk m0 tableWe
       · exact a.x23
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf pc (matchPoint hst p.live p.cursor)
     fun v hv pcv ↦ ?_
-  have hf := p.live.keepBlock hst hv hwf (by decide +kernel)
-  have cfg := p.cfg.keepBlock hv hwf (by decide +kernel) (hv.regs .X19 _ rfl)
-  have weights := p.weights.keepBlock hf hst hv hwf (by decide +kernel)
+  have hf := p.live.keepBlock hst hv hwf (by native_decide)
+  have cfg := p.cfg.keepBlock hv hwf (by native_decide) (hv.regs .X19 _ rfl)
+  have weights := p.weights.keepBlock hf hst hv hwf (by native_decide)
   have cursor : Cursor m0 c (c + 1) v.data := by
     refine ⟨?_, (hv.regs .X21 _ rfl).trans p.cursor.x21, (hv.regs .X22 _ rfl).trans p.cursor.x22⟩
     refine (hv.regs .X20 (.ptr 1 24) rfl).trans ?_
@@ -77,13 +77,13 @@ theorem firstMul (hp : Placed code k) (hmul : MulSpec) (hst : StackOk m0 tableWe
       (hv.regs .X23 _ rfl).trans a.x23, (hv.regs .X28 _ rfl).trans ve,
       (hv.regs .X25 _ rfl).trans a.x25, (hv.regs .X26 _ rfl).trans a.x26⟩
   have ksel : ∀ l : Fin 3, wload (after b3 pointS) (factorOff + 8 * l.val) = firstFac l := by
-    decide +kernel
+    native_decide
   have hfac := ewAt_fw (fmap hst hf.frame.kept) (o := factorOff) (by decide : factorOff + 24 ≤ F)
     (v := if c < (H m0).getD 0 0 then fac m0 c else ch m0 c) fun l ↦ by
       have hl := l.isLt
       have hof : factorOff + 8 * l.val + 8 ≤ F := by change 248 + 8 * l.val + 8 ≤ 368; omega
       rw [wordAfter hv hwf hof, ← after_eq run_b3, ksel l, sel l]
-  obtain ⟨hx0, hx1, hx2⟩ := mulPtrs hv (j := 0) (by decide +kernel)
+  obtain ⟨hx0, hx1, hx2⟩ := mulPtrs hv (j := 0) (by native_decide)
   exact callMul hmul hst p.lt 0 pcv hf cfg cursor factors weights hx0 hx1 hx2 hfac
     fun u pcu pu ↦ cont u (pcu.trans (by rw [Nat.add_assoc, b3_next])) pu
 
@@ -112,9 +112,9 @@ theorem closeTurn (hp : Placed code k) (hst : StackOk m0 tableWeightsStack)
     omega
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 hwf pc (matchMul hst p.live p.cfg)
     fun u hm pcu ↦ ?_
-  have f := p.live.keepBlock hst hm hwf (by decide +kernel)
-  have w := copyPrev hst p f hm hwf (by decide +kernel)
-  have cfg := p.cfg.keepBlock hm hwf (by decide +kernel)
+  have f := p.live.keepBlock hst hm hwf (by native_decide)
+  have w := copyPrev hst p f hm hwf (by native_decide)
+  have cfg := p.cfg.keepBlock hm hwf (by native_decide)
     ((hm.regs .X19 (.ptr 0 80) rfl).trans p.cfg.x19.symm)
   simp only [PcOk, cmp] at pcu
   by_cases h : c + 1 = n m0

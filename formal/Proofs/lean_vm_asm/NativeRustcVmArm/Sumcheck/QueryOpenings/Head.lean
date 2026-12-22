@@ -29,7 +29,7 @@ private theorem sortFootprints (hpre : QueryOpeningsPre a s Q m0)
   have hm := pre_merkle hpre
   have ht := he.ts.footprint.1.2
   have ha := he.ts.footprint.2.1.2
-  have hsub : 8 * queryCap ≤ merkleBytes := by decide
+  have hsub : 8 * queryCap ≤ merkleBytes := by native_decide
   have hf : (fb m0).toNat + frameBytes ≤ 2 ^ 64 := frame_no_wrap hpre
   have hmn : NoWrap (merkle m0) (8 * queryCap) := Nat.le_trans (Nat.add_le_add_left hsub _) hm.2.1
   have hRange : ∀ p, InRange (merkle m0) (8 * queryCap) p → InRange (merkle m0) merkleBytes p :=

@@ -86,7 +86,7 @@ theorem copy_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {l z : 
   have hpi := pi_lt hl
   let n := 64 * l + z
   let q := (keccakRhoW.getD l 0 + z) % 64
-  have hq : q < 64 := Nat.mod_lt _ (by decide)
+  have hq : q < 64 := Nat.mod_lt _ (by native_decide)
   have hn : n < 1600 := by omega
   let a := wA m0 + BitVec.ofNat 64 (24 * (64 * keccakPi l + q))
   let b := gA m0 + BitVec.ofNat 64 (24 * n)
@@ -101,7 +101,7 @@ theorem copy_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {l z : 
     (Areas.apart_rs (pre_areas hpre) (w := ⟨gA m0, weightsBytes⟩) (r := ⟨wA m0, weightsBytes⟩)
       (by simp [wsR]) (by simp [rsR])).symm
   have hwf : env.WF := Env.wf_of ⟨ha, hb, trivial⟩
-    (List.pairwise_pair.mpr (Apart.sub hap hw.2 hg.2 hla hlb (by show 0 < 24; decide) (by show 0 < 24; decide)))
+    (List.pairwise_pair.mpr (Apart.sub hap hw.2 hg.2 hla hlb (by show 0 < 24; native_decide) (by show 0 < 24; native_decide)))
   have hm : Match env copyS s.data := by
     refine match_ofMachine ⟨rfl, nofun, rfl, nofun, trivial⟩ rfl ⟨h.regs.x26, trivial⟩ trivial trivial
       ⟨?_, ?_, trivial⟩
@@ -120,12 +120,12 @@ theorem copy_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {l z : 
       omega
   refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) e3 hwf hpc hm fun s' hm' hc ↦ ?_
   obtain ⟨hbody, hsame⟩ := writeElement hpre h.regs.ctx.body hm hm' hwf rfl
-    (r := ⟨gA m0, weightsBytes⟩) (by simp [wsR]) hlb (i := 1) rfl (by decide +kernel) (by decide +kernel)
-  have hreg := h.regs.keep hbody (KeccakGkr.Match.regs_keep hm hm' _ (by decide +kernel))
+    (r := ⟨gA m0, weightsBytes⟩) (by simp [wsR]) hlb (i := 1) rfl (by native_decide) (by native_decide)
+  have hreg := h.regs.keep hbody (KeccakGkr.Match.regs_keep hm hm' _ (by native_decide))
   have hx := load_ew (env := env) (r := 0) (o := 0) (by
     rw [NativeRustcVm.addr_add_zero]; exact w_at hpre h.regs.ctx.body (by omega : 64 * keccakPi l + q < 1600))
   have hel : NativeRustcVm.EWAt s'.data.dmem b (gF ws n) := by
-    have he := KeccakGkr.Match.ewAt_write hm' (r := 1) (o := 0) (b := b) rfl (by decide)
+    have he := KeccakGkr.Match.ewAt_write hm' (r := 1) (o := 0) (b := b) rfl (by native_decide)
       (fun i hi ↦ by interval_cases i <;> rfl) (fun i hi ↦ by interval_cases i <;> rfl)
       (fun i hi ↦ by interval_cases i <;> rfl)
     rw [NativeRustcVm.addr_add_zero] at he
@@ -157,7 +157,7 @@ theorem copy_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {l z : 
       change 24 * (z + 1) = 1536 at e
       omega
     simp only [hc', Bool.not_false, ite_true] at hc
-    have e8 := KeccakGkr.Match.regs_keep hm hm' [.X8] (by decide +kernel) .X8 (by simp)
+    have e8 := KeccakGkr.Match.regs_keep hm hm' [.X8] (by native_decide) .X8 (by simp)
     rw [e9, show 1#64 = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_add_ofNat, Nat.add_assoc] at h9
     exact .done _ (.inl ⟨hc.trans (hp.label label_2_at), hreg, by omega,
       (congrArg UInt64.toBitVec e8).trans h.x8, h9, h10, hmem⟩)

@@ -47,20 +47,20 @@ theorem certOf_cells_nret (j : ℕ) :
   exact ⟨rfl, rfl⟩
 
 theorem guestEntriesList_eq : guestEntriesList = Data.functions.map (·.entryPc) := by
-  decide +kernel
+  native_decide
 
 theorem guestArgCountsList_eq : guestArgCountsList = 0 :: coreProgram.map (·.params.length) := by
-  decide +kernel
+  native_decide
 
 theorem guestRetCountsList_eq : guestRetCountsList = Data.certs.map (·.nret) := by
-  decide +kernel
+  native_decide
 
 theorem guestLocsList_eq_map : guestLocsList = Data.certs.map Check.Cert.locs := by
   rw [show Check.Cert.locs = fun C ↦ C.cells.flatten from funext Check.Cert.locs_eq]
   kernel_rfl
 
 theorem coreOf_zero_params : (coreOf 0).params.length = 0 := by
-  decide +kernel
+  native_decide
 
 theorem guestEntries_eq : ∀ j < nFns, guestEntries.getD j 0 = (glob.sig j).entry := fun j _ ↦ by
   rw [List.getD_toArray, guestEntriesList_eq, getD_map_eq (d := default) (e := 0)] <;> rfl

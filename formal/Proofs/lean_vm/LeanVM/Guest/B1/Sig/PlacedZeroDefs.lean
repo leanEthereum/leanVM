@@ -187,7 +187,7 @@ noncomputable abbrev xBody : List Stmt := (fn% «main_loop2»).body
 /-- The chunks' lengths (`matchCuts`). -/
 noncomputable def xLens : List ℕ := matchCuts xBody 0
 
-theorem xLens_length : xLens.length = 30 := by decide +kernel
+theorem xLens_length : xLens.length = 30 := by native_decide
 
 /-- The chunks and the last block. -/
 noncomputable def xCs : List (List Stmt) := (pieces xLens xBody).1

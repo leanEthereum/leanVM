@@ -60,7 +60,7 @@ theorem start (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
   have hlen : len m0 < 2 ^ 64 := (reg m0 .rcx).isLt
   have hi64 : 2 ^ i < 2 ^ 64 := by omega
   have hS := hpre.1
-  have h112 : 112 ≤ eqKernelStack := by decide
+  have h112 : 112 ≤ eqKernelStack := by native_decide
   refine exec_at (hb6 hp) run_b6 (Env.wf_nil _) (by intro l h; cases h) hpc (match_nil _)
     fun s6 hm6 hpc6 ↦ ?_
   obtain ⟨hk6, hr156⟩ := after_eq run_b6 ▸ b6_facts
@@ -101,7 +101,7 @@ theorem start (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
   obtain ⟨hk8, hbx8, h128⟩ := after_eq run_b8 ▸ b8_facts
   obtain ⟨hk8r, hk8m⟩ := Bool.and_eq_true_iff.mp hk8
   have bd8 := bd7.of_block bd7.mid_match hm8 hwf8 rfl (by
-    rw [freeRegs_slots, ← after_eq run_b8]; decide +kernel)
+    rw [freeRegs_slots, ← after_eq run_b8]; native_decide)
   have hdm8 : s8.data.dmem = s7.data.dmem := hm8.dmem_eq hwf8 (List.isEmpty_iff.mp hk8m)
   have e8 := regs_eq_of bd7.mid_match hm8 hk8r
   have hl7 : Loc m0 s7.data.dmem := by rw [hdm7, hdm6]; exact hI.loc
@@ -137,7 +137,7 @@ theorem pair (hp : Placed code k)
   have hnO : NoWrap (out m0) (24 * len m0) := hO.1.2
   have hnO' : (out m0).toNat + 24 * len m0 ≤ 2 ^ 64 := hnO
   have hlen : len m0 < 2 ^ 64 := (reg m0 .rcx).isLt
-  have h112 : 112 ≤ eqKernelStack := by decide
+  have h112 : 112 ≤ eqKernelStack := by native_decide
   have hKlen : (K m0 i).length = 2 ^ i := length_K m0 (Nat.le_of_lt hI.lt)
   have hjK : j < (K m0 i).length := by omega
   have hjL : j < len m0 := by omega
@@ -170,12 +170,12 @@ theorem pair (hp : Placed code k)
     intro p hp'
     unfold stackBelow at hp'
     rw [sp9] at hp'
-    exact inRange_stack (n := ewMulStack) (k := 0) hS.1 (by rfl) (by decide) (by simpa using hp')
+    exact inRange_stack (n := ewMulStack) (k := 0) hS.1 (by rfl) (by native_decide) (by simpa using hp')
   have push_write : ∀ p, Written (frameEnv m0 s.data 112 (fun _ ↦ 0) ret)
       (after b9 (midS 112)) p → InRange (fb m0) 8 p :=
-    fun _ h ↦ written_region0 rfl hwf9 (by decide) hw9 h
+    fun _ h ↦ written_region0 rfl hwf9 (by native_decide) hw9 h
   have push_stack : ∀ p, InRange (fb m0) 8 p → InRange (stackBelow m0 eqKernelStack) eqKernelStack p :=
-    fun _ h ↦ inRange_stack (F := 112) (n := 0) (k := 8) hS.1 h112 (by decide) (by simpa using h)
+    fun _ h ↦ inRange_stack (F := 112) (n := 0) (k := 8) hS.1 h112 (by native_decide) (by simpa using h)
   have same9 : Changes m0 s9.data eqKernelStack (out m0) (24 * len m0) := by
     intro p hp'
     rw [hm9.get?_mem0 hwf9 (fun h ↦ hp' (Or.inr (push_stack _ (push_write _ (after_eq run_b9 ▸ h)))))]
@@ -192,23 +192,23 @@ theorem pair (hp : Placed code k)
     intro t ht
     rw [show A + BitVec.ofNat 64 t = out m0 + BitVec.ofNat 64 (24 * j + t) from addr_add ..]
     exact hm9.get?_mem0 hwf9 fun h ↦ out_not_stack _ (by omega)
-      (push_stack _ (written_region0 rfl hwf9 (by decide) hw9 h))
+      (push_stack _ (written_region0 rfl hwf9 (by native_decide) hw9 h))
   have rhs_val : ewOf s9.data.dmem U = rr m0 i :=
     (elem_of_apart same9 hS hP.1.2 hP.2 hap hnO hI.lt).trans (rr_eq m0 hI.lt).symm
-  refine Body.callEW (C := ewMulStack) (L := 64) hmul hI.body hS (by rfl) (by decide)
-    (by decide) slots_ok hwf9 hI.body.mid_match hm9 hpc9 (keepsRegs_free _ _) hsp9
+  refine Body.callEW (C := ewMulStack) (L := 64) hmul hI.body hS (by rfl) (by native_decide)
+    (by native_decide) slots_ok hwf9 hI.body.mid_match hm9 hpc9 (keepsRegs_free _ _) hsp9
     (fun w h ↦ ⟨(hw9 w h).1, by have := (hw9 w h).2; omega⟩) ?_ ?_
     (fun _ h ↦ frame_not_out hpre' h) fun s10 hpc10 bd10 hprod hsv hout ↦ ?_
   · intro hs hk hc
     refine ⟨hc, ?_, ?_, ?_⟩
-    · rw [dst9]; exact ewArgOk_local hS (by rfl) (by decide) (by decide) hs hk
-    · rw [lhs9]; exact ewArgOk_offStack hS (by rfl) (by decide) hs hk
+    · rw [dst9]; exact ewArgOk_local hS (by rfl) (by native_decide) (by native_decide) hs hk
+    · rw [lhs9]; exact ewArgOk_offStack hS (by rfl) (by native_decide) hs hk
         (elem_mapped hO.1 (fun _ h ↦ h) hjL) (elem_offStack hO.1 hO.2 hjL)
-    · rw [rhs9]; exact ewArgOk_offStack hS (by rfl) (by decide) hs hk
+    · rw [rhs9]; exact ewArgOk_offStack hS (by rfl) (by native_decide) hs hk
         (elem_mapped hP.1 (fun _ h ↦ h) hI.lt) (elem_offStack hP.1 hP.2 hI.lt)
   · intro p hp'
     rw [dst9] at hp'
-    exact Or.inl (inRange_sub (show NoWrap (fb m0) 64 by unfold NoWrap; omega) (by decide) hp')
+    exact Or.inl (inRange_sub (show NoWrap (fb m0) 64 by unfold NoWrap; omega) (by native_decide) hp')
   rw [dst9, lhs9, rhs9, lhs_val, rhs_val] at hprod
   have q : ∀ r ∈ calleeRegs, reg s10.data r = reg s.data r :=
     fun r hr ↦ (hsv.1 r (by cases r <;> simp_all [calleeRegs, calleeSaved])).trans (e9 r hr)
@@ -217,10 +217,10 @@ theorem pair (hp : Placed code k)
     intro t ht
     rw [hout _ (fun h ↦ h.elim (fun h' ↦ ?_) (fun h' ↦ out_not_stack t ht (hdeep _ h')))]
     · exact hm9.get?_mem0 hwf9 fun h' ↦ out_not_stack t ht
-        (push_stack _ (written_region0 rfl hwf9 (by decide) hw9 h'))
+        (push_stack _ (written_region0 rfl hwf9 (by native_decide) hw9 h'))
     · rw [dst9] at h'
       exact (not_inRange_of_apart (apart_symm (offStack_apart_frame hS h112 hO.2)) hnO hnF ht)
-        (inRange_sub hnF (by decide) h')
+        (inRange_sub hnF (by native_decide) h')
   have frame10 : ∀ t, 8 ≤ t → t < 40 → s10.data.dmem.get? (fb m0 + BitVec.ofNat 64 t) =
       s.data.dmem.get? (fb m0 + BitVec.ofNat 64 t) := by
     intro t ht ht'
@@ -230,7 +230,7 @@ theorem pair (hp : Placed code k)
         toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at h'
       omega
     · have hsmall := (callStackOk hS (show 112 + ewMulStack ≤ eqKernelStack by rfl)
-          (by decide) sp9 (fun p h ↦ hm9.kept hwf9 p (hI.body.kept p h))).1
+          (by native_decide) sp9 (fun p h ↦ hm9.kept hwf9 p (hI.body.kept p h))).1
       rw [sp9] at hsmall
       unfold stackBelow at h'
       rw [sp9] at h'
@@ -285,10 +285,10 @@ theorem pair (hp : Placed code k)
     rw [show A + BitVec.ofNat 64 t = out m0 + BitVec.ofNat 64 (24 * j + t) from addr_add ..]
     exact out10 _ (by omega)
   have nB : EWAt s11.data.dmem A ((K m0 i)[j] + (K m0 i)[j] * rr m0 i) := by
-    have a := ewAt_of_writes hm11 (r := 1) (o := 0) rfl (by decide) hw1a hw1b hw1c
+    have a := ewAt_of_writes hm11 (r := 1) (o := 0) rfl (by native_decide) hw1a hw1b hw1c
     simpa only [add_ofNat_zero, eval_xor, eval_load, ewArg_xor, hAval, hpval] using a
   have nH : EWAt s11.data.dmem D ((K m0 i)[j] * rr m0 i) := by
-    have a := ewAt_of_writes hm11 (r := 2) (o := 0) rfl (by decide) hw2a hw2b hw2c
+    have a := ewAt_of_writes hm11 (r := 2) (o := 0) rfl (by native_decide) hw2a hw2b hw2c
     simpa only [add_ofNat_zero, eval_load, hpval] using a
   have nlo : EWsAt s11.data.dmem (out m0) (half1 (K m0 i) (rr m0 i) (j + 1)) := by
     rw [NativeRustcVm.half1_succ_split _ _ hjK, NativeRustcVm.ewsAt_append,
@@ -318,7 +318,7 @@ theorem pair (hp : Placed code k)
     (e10 .r14 (by simp)).trans ((q .r14 (by simp [calleeRegs])).trans hI.r14)⟩
   simp only [PcOk, NativeRustcVmX64.Vm.EqKernel.b10_length] at hpc11
   rw [eval_not, eval_cmp_eq, show (Sym.bin .sub .W64 (.reg .r15) (.lit 1)).eval env = _ from nr,
-    eval_lit, ofNat_beq (by omega) (by decide)] at hpc11
+    eval_lit, ofNat_beq (by omega) (by native_decide)] at hpc11
   obtain ⟨hT, hFl⟩ := pc_cond hpc11
   by_cases hlast : j + 1 = 2 ^ i
   · refine .done _ (Or.inr ⟨hFl (by simp; omega), round11, ?_⟩)
@@ -354,7 +354,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelP
     Eventually (step1 Host.exe) (Post m0) s := by
   have hS := hpre.1
   have h64 : np m0 < 64 := hpre.2.1
-  have h112 : 112 ≤ eqKernelStack := by decide
+  have h112 : 112 ≤ eqKernelStack := by native_decide
   refine exec_at (hb1415 hp) run_b1415 (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS h112)
     (by intro l h; cases h) hpc hb.mid_match fun s' hm' hpc' ↦ .done _ ?_
   obtain ⟨hres, hmem, hax, hdx⟩ := after_eq run_b1415 ▸ b1415_facts
@@ -366,7 +366,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelP
   · rename_i hn; exact absurd hle hn
   refine ⟨hm'.regs .rax _ hax, ?_, ?_⟩
   · rw [show reg s'.data .rdx = _ from (hm'.regs .rdx _ hdx).trans (load_fw hl.size),
-      UInt64.toBitVec_ofBitVec, toNat_ofNat_lt (Nat.pow_lt_pow_right (by decide) h64)]
+      UInt64.toBitVec_ofBitVec, toNat_ofNat_lt (Nat.pow_lt_pow_right (by native_decide) h64)]
   · rw [hdm, ← K_np]; exact hker
 
 /-- Advance the coordinate pointer and double the half size, or return when at the end. -/
@@ -378,7 +378,7 @@ theorem next (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
   have hS := hpre.1
   have hnP : 24 * np m0 < 2 ^ 64 := lt_of_offStack hpre.2.2.1.1.2 hpre.2.2.1.2
   have hilt := hR.lt
-  have h112 : 112 ≤ eqKernelStack := by decide
+  have h112 : 112 ≤ eqKernelStack := by native_decide
   refine exec_at (hb11 hp) run_b11 (Env.wf_nil _) (by intro l h; cases h) hpc (match_nil _)
     fun s11 hm11 hpc11 ↦ ?_
   obtain ⟨bd11, hdm11, e11⟩ := B.of_regs hpre hR.body hm11 b11_keeps
@@ -389,7 +389,7 @@ theorem next (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
   obtain ⟨hk5, h135, h145, hr85⟩ := after_eq run_b5 ▸ b5_facts
   obtain ⟨hk5r, hk5m⟩ := Bool.and_eq_true_iff.mp hk5
   have bd5 := bd11.of_block bd11.mid_match hm5 hwf5 rfl (by
-    rw [freeRegs_slots, ← after_eq run_b5]; decide +kernel)
+    rw [freeRegs_slots, ← after_eq run_b5]; native_decide)
   have hdm5 : s5.data.dmem = s11.data.dmem := hm5.dmem_eq hwf5 (List.isEmpty_iff.mp hk5m)
   have e5 := regs_eq_of bd11.mid_match hm5 hk5r
   have hpt' : stepPoint.eval (frameEnv m0 s11.data 112) = pt m0 + BitVec.ofNat 64 (24 * (i + 1)) := by

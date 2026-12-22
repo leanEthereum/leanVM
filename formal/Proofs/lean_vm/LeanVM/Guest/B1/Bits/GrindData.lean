@@ -27,14 +27,14 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 /-- The windows tile the lane above `b`: the top window is `1 ..= 11` bits and ends at bit `63`. -/
 theorem gc_shape : ∀ b ∈ grindBitsDeployed,
     1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64 := by
-  decide
+  native_decide
 
-theorem gcW_pos : ∀ b ∈ grindBitsDeployed, 1 ≤ gcW b := by decide
+theorem gcW_pos : ∀ b ∈ grindBitsDeployed, 1 ≤ gcW b := by native_decide
 
 /-- Every value of the expansion is one of its `gcLen b`. -/
 theorem gcPre_vals : ∀ b ∈ grindBitsDeployed,
     (Stmt.valsList (gcPre b)).all (fun v => decide (v = .n v.idx ∧ v.idx < gcLen b)) = true := by
-  decide
+  native_decide
 
 end
 end LeanVM.Guest.B1

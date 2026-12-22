@@ -22,8 +22,8 @@ private theorem returnLayer (hp : Placed code k) (h : VerifyLayerPre a s c m)
     Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b77Offset)⟩ := by
   have g := geo_of h
   have wf := wf0 h.1 live.body (vars := fun _ ↦ 0) (ret := 0)
-  refine Body.blk (o' := 8) g live.body wf (blk hp b77_in_code (by decide)) e77 nofun
-    (pureBodyMatch live.body) (by decide +kernel) (hex0 (by decide +kernel)) fun st hm hpc hf _ ↦ ?_
+  refine Body.blk (o' := 8) g live.body wf (blk hp b77_in_code (by native_decide)) e77 nofun
+    (pureBodyMatch live.body) (by native_decide) (hex0 (by native_decide)) fun st hm hpc hf _ ↦ ?_
   have hal : (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (envB m d [] (fun _ ↦ 0) 0) = false := by
     simp only [SBool.eval, Sym.eval, Env.ofMachine_regs]
@@ -33,8 +33,8 @@ private theorem returnLayer (hp : Placed code k) (h : VerifyLayerPre a s c m)
   simp only [PcOk, hal, Bool.false_eq_true, ↓reduceIte] at hpc
   refine startAt (hpc.trans (by rw [Nat.add_assoc])) ?_
   have wf₁ := wf0 h.1 hf (vars := fun _ ↦ 0) (ret := 0)
-  refine Body.blk (o' := 8) g hf wf₁ (blk hp b78_in_code (by decide)) e78 nofun
-    (pureBodyMatch hf) (by decide +kernel) (hex0 (by decide +kernel)) fun st₁ hm₁ hpc₁ hf₁ _ ↦ ?_
+  refine Body.blk (o' := 8) g hf wf₁ (blk hp b78_in_code (by native_decide)) e78 nofun
+    (pureBodyMatch hf) (by native_decide) (hex0 (by native_decide)) fun st₁ hm₁ hpc₁ hf₁ _ ↦ ?_
   have hmem : st₁.data.dmem = d.dmem := (hm₁.dmem_eq wf₁ rfl).trans (hm.dmem_eq wf rfl)
   simp only [PcOk] at hpc₁
   refine startAt (hpc₁.trans (lbl hp b80_in_code rfl)) (exit40 hp h (fun _ h ↦ h) hf₁ ?_ ?_)

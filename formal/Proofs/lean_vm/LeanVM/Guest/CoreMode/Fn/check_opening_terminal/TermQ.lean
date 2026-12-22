@@ -57,9 +57,9 @@ public section
 /-- **`verify_sub` calls the terminal only at `termArgsV`.** -/
 theorem vs_term_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «check_opening_terminal» || args == termArgsV) VerifySub.vsT = true := by
-  decide +kernel
+  native_decide
 
-theorem term_not_loop' : (fn% «check_opening_terminal»).loop = false := by decide +kernel
+theorem term_not_loop' : (fn% «check_opening_terminal»).loop = false := by native_decide
 
 /-- **`TermFront` from `verify_sub`'s front.** -/
 theorem termFront_of_vs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
@@ -128,7 +128,7 @@ theorem termQ_step (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
+  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by native_decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin, -⟩ := hQ
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img rfl
@@ -145,7 +145,7 @@ theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r
   intro f σ bufs kids hJt hf
   have hn := hm _ _ _ _ hJt
   subst hn
-  exact absurd hf (by decide)
+  exact absurd hf (by native_decide)
 
 end
 

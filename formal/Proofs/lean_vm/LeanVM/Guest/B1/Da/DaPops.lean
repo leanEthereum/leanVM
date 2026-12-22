@@ -45,10 +45,10 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
 
 /-! ## A blob and the blob loop -/
 
-theorem blob_body_mute : Stmt.muteList (fun _ => true) (Fn.body fn% «da_verify_blob») = true := by decide +kernel
+theorem blob_body_mute : Stmt.muteList (fun _ => true) (Fn.body fn% «da_verify_blob») = true := by native_decide
 
 theorem blobL_body_mute : Stmt.muteList (fun _ => true)
-    (coreProgram.getD idx% «da_verify_loop0» default).body = true := by decide +kernel
+    (coreProgram.getD idx% «da_verify_loop0» default).body = true := by native_decide
 
 /-- Blob `i`'s entries: its cells' symbols. -/
 def blobPops (syms : ℕ → ℕ → List E) (i : ℕ) : List Pop :=
@@ -69,7 +69,7 @@ theorem blob_pops {fs SB SK : FnId → ℕ} {rd : Reader} {syms : ℕ → ℕ �
     | [kc, kl], _ => exact ⟨kc, kl, rfl⟩
   obtain ⟨-, vc, nl, vl, -⟩ := hkv
   obtain ⟨tc, -, -⟩ := hT
-  have el := kid_pops_mute vl nl (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify_blob») (by decide +kernel))
+  have el := kid_pops_mute vl nl (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify_blob») (by native_decide))
   rw [Tree.pops_of_prefix hv find_da_verify_blob (List.nil_append _).symm (splicePops_nil rd σ) blob_body_mute rfl]
   simp only [Memory.Tree.popsKids, List.flatten_cons, List.flatten_nil, List.append_nil, List.nil_append, el]
   replace vc : kc.Valid coreProgram rd _ _ := vc
@@ -117,7 +117,7 @@ def dvHead : List Stmt :=
 noncomputable def dvShapeOk : Bool :=
   stmtsEqb ((Fn.body fn% «da_verify»).take (pos% «da_verify» "zs")) dvHead && Stmt.muteList (fun _ => true) ((Fn.body fn% «da_verify»).drop (pos% «da_verify» "zs"))
 
-theorem dv_shape_ok : dvShapeOk = true := by decide +kernel
+theorem dv_shape_ok : dvShapeOk = true := by native_decide
 
 theorem dvHead_pops (rd : Reader) (σ : Val) (k : List Pop) :
     SplicePops rd σ dvHead [k] (("da_n_blobs", [σ (.n (val% «da_verify» "n_blob_g"))]) :: (k ++ [("da_challenge", [σ (.n (val% «da_verify» "z"))])])) := by
@@ -147,11 +147,11 @@ theorem dv_pops {rd : Reader} {r L : ℕ} {z : E} {Tb : Memory.Tree → Prop} (h
   have hne : (1 : E) + gen ^ r ≠ 0 := one_add_gen_pow_ne_zero (by omega) (by unfold ordG; omega)
   have htk : (Main.mkCall σ (some (.n (val% «da_verify» "s6#1")), fn_idx% «da_verify_loop0», [.n (val% «da_verify» "s6#2"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")], [])).taken = true := by
     simp [Main.mkCall, s12, hne]
-  have e0 := kid_pops_mute v0 n0 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))
-  have e1 := kid_pops_mute v1 n1 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))
-  have e2 := kid_pops_mute v2 n2 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))
-  have e4 := kid_pops_mute v4 n4 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))
-  have e5 := kid_pops_mute v5 n5 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))
+  have e0 := kid_pops_mute v0 n0 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by native_decide))
+  have e1 := kid_pops_mute v1 n1 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by native_decide))
+  have e2 := kid_pops_mute v2 n2 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by native_decide))
+  have e4 := kid_pops_mute v4 n4 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by native_decide))
+  have e5 := kid_pops_mute v5 n5 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by native_decide))
   have h := dv_shape_ok
   simp only [dvShapeOk, Bool.and_eq_true] at h
   have hb : Fn.body fn% «da_verify» = dvHead ++ (Fn.body fn% «da_verify»).drop (pos% «da_verify» "zs") := by

@@ -38,10 +38,10 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h 
     let row1 := advance x.gamma rho xs (rows v) v w
     refine (run_first hp hmul hkmul h hv hpU hb hr h0 hso (hsize v) hrow).bind fun u1 ⟨hp1, hb1, ht1, hr1, hs1, hk1⟩ ↦ ?_
     have hs01 := hso.trans' hs1
-    have hsPtr := keep_fixed h hs01 (by decide) (by decide) h0.slotsPtr
-    have hcPtr := keep_fixed h hs01 (by decide) (by decide) h0.ready.committedPtr
+    have hsPtr := keep_fixed h hs01 (by native_decide) (by native_decide) h0.slotsPtr
+    have hcPtr := keep_fixed h hs01 (by native_decide) (by native_decide) h0.ready.committedPtr
     have hxs := keep_slots h hs01 hslots h0.slotsAt
-    have hpack := keep_fixed h hs01 (by decide) (by decide) h0.packPtr
+    have hpack := keep_fixed h hs01 (by native_decide) (by native_decide) h0.packPtr
     have hrow1 : row1.size = 64 := (advance_size ..).trans (hsize v)
     refine (second_run hp hmul hkmul h hv hp1 hb1 hxs hslots hsPtr hcPtr hpack ht1 hrow1 hr1).bind
       fun u2 ⟨hp2, hb2, hn2, h15, hr2, hs2, hk2⟩ ↦ ?_
@@ -63,7 +63,7 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h 
     · rw [ite_eq_right hdone] at ht3
       exact loop (v + 1) (by omega) u3 ht3.1 hb3 ht3.2 hs03 hk03 hrow3
   termination_by 27 - v
-  exact loop 0 (by decide) st hpc h0.ready.body ⟨h0.rax, h0.r14, h0.r12⟩ (fun _ _ ↦ rfl)
+  exact loop 0 (by native_decide) st hpc h0.ready.body ⟨h0.rax, h0.r14, h0.r12⟩ (fun _ _ ↦ rfl)
     (fun _ hq ↦ hq) h0.committed
 
 end

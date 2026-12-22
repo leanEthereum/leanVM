@@ -130,7 +130,7 @@ theorem walk_append' (σ : Val) : ∀ (l l' : List Stmt), walk σ (l ++ l') = (w
 theorem find_loop2' : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
   coreProgram_find?_at (j := idx% «main_loop2») rfl
 
-theorem l2_params : (fn% «main_loop2»).params = (List.range 5).map V.n := by decide +kernel
+theorem l2_params : (fn% «main_loop2»).params = (List.range 5).map V.n := by native_decide
 
 /-- `main_loop2`'s prelude (`l2Pre`): the slot hinted, range-checked below the region,
 `cover[g^s] = x`, the signer `lx_table · g^(5s)`. -/
@@ -320,10 +320,10 @@ theorem rawX_step {nrx X cv tb : ℕ} {Lin : Layout}
     refine List.map_congr_left fun k hk => ?_
     simp only [Function.comp_apply]
     exact hext.apply (Or.inl (by simp only [List.mem_range] at hk; simp only [Sig.xLo]; omega))
-  have hpost := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+  have hpost := (Sig.holdsList_congr _ (hoff _ (by native_decide)) _ _).mp
     (l2Post_holds (C := coreProgram.RelIn rd (RegionL Lin)) (rd := rd) (X := X) (cv := cv)
       (tb := tb) (s := D.slot i) hnrx hi hnext)
-  have hpre := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+  have hpre := (Sig.holdsList_congr _ (hoff _ (by native_decide)) _ _).mp
     (l2Pre_holds (C := coreProgram.RelIn rd (RegionL Lin)) D hX hl hL hi
       (next := Stmt.HoldsList (coreProgram.RelIn rd (RegionL Lin)) rd σ' (Sig.xSeg ++ l2PostT)
         False (fun rs => rs = [])) (by rw [holdsList_append]; exact hseg _ _ hpost))
@@ -382,7 +382,7 @@ theorem raw3_pure : coreProgram.PureIn [fn_idx% «main_loop2»] := by
     | cons x xs ih => simp only [List.cons_append, Stmt.pureList, ih, Bool.and_assoc]
   rw [hp, hp, show Stmt.pureList [fn_idx% «main_loop2»] l2Seg = true from
     Lift.leafOkList_pure _ _ Lift.loop2Seg_leafOk]
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Main

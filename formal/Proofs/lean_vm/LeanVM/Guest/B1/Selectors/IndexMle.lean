@@ -144,7 +144,7 @@ theorem holds_imBlk_zero (h : Stmt.HoldsList C rd σ (imBlk 0) True kret) :
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   refine ⟨h2, ?_⟩
   simp only [imAcc, imLoad, ↓reduceIte, imFactorOf]
-  rw [h5, h1, h4, h3, word_one, imFactor_eq (by decide)]
+  rw [h5, h1, h4, h3, word_one, imFactor_eq (by native_decide)]
 
 theorem holds_imBlk_succ {t : ℕ} (ht : t < 34) (h0 : t ≠ 0)
     (h : Stmt.HoldsList C rd σ (imBlk t) True kret) :

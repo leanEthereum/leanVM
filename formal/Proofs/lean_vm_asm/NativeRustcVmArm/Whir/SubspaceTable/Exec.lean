@@ -71,47 +71,47 @@ public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 864 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 864) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_keeps : keepsRegs regsS (after b1 regsS) (freeRegs slots) = true ∧
-    (after b1 regsS).mem = [] := by decide +kernel
+    (after b1 regsS).mem = [] := by native_decide
 public theorem b2_keeps : keepsRegs regsS (after b2 regsS) (freeRegs slots) = true ∧
-    (after b2 regsS).mem = [] := by decide +kernel
+    (after b2 regsS).mem = [] := by native_decide
 public theorem b3_keeps : keepsRegs regsS (after b3 regsS) (freeRegs slots) = true ∧
-    (after b3 regsS).mem = [] := by decide +kernel
+    (after b3 regsS).mem = [] := by native_decide
 public theorem b4_keeps : keepsRegs regsS (after b4 regsS) (freeRegs slots) = true ∧
-    (after b4 regsS).mem = [] := by decide +kernel
+    (after b4 regsS).mem = [] := by native_decide
 public theorem b5_keeps : keepsRegs vecS (after b5 vecS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b5 vecS).mem, w.r = 0 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b5 vecS).mem, w.r = 0 ∧ w.off + w.n ≤ 32 := by native_decide
 public theorem b6_keeps : keepsRegs regsS (after b6 regsS) (freeRegs slots) = true ∧
-    (after b6 regsS).mem = [] := by decide +kernel
+    (after b6 regsS).mem = [] := by native_decide
 public theorem b7_keeps : keepsRegs regsS (after b7 regsS) (freeRegs slots) = true ∧
-    (after b7 regsS).mem = [] := by decide +kernel
+    (after b7 regsS).mem = [] := by native_decide
 public theorem b8_keeps : keepsRegs tailS (after b8 tailS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b8 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
+    ∀ w ∈ (after b8 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
 public theorem b9_keeps : keepsRegs frS (after b9 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 768 := by decide +kernel
+    ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 768 := by native_decide
 public theorem b10_keeps : keepsRegs frS (after b10 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b10 frS).mem, w.r = 0 ∧ 272 ≤ w.off ∧ w.off + w.n ≤ 288 := by decide +kernel
+    ∀ w ∈ (after b10 frS).mem, w.r = 0 ∧ 272 ≤ w.off ∧ w.off + w.n ≤ 288 := by native_decide
 public theorem b11_keeps : keepsRegs regsS (after b11 regsS) (freeRegs slots) = true ∧
-    (after b11 regsS).mem = [] := by decide +kernel
+    (after b11 regsS).mem = [] := by native_decide
 public theorem b12_keeps : keepsRegs regsS (after b12 regsS) (freeRegs slots) = true ∧
-    (after b12 regsS).mem = [] := by decide +kernel
+    (after b12 regsS).mem = [] := by native_decide
 public theorem b13_keeps : keepsRegs wordS (after b13 wordS) (freeRegs slots) = true ∧
-    (after b13 wordS).mem = [] := by decide +kernel
+    (after b13 wordS).mem = [] := by native_decide
 public theorem b14_keeps : keepsRegs regsS (after b14 regsS) (freeRegs slots) = true ∧
-    (after b14 regsS).mem = [] := by decide +kernel
+    (after b14 regsS).mem = [] := by native_decide
 public theorem b15_keeps : keepsRegs wordS (after b15 wordS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b15 wordS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
+    ∀ w ∈ (after b15 wordS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
 public theorem b16_keeps : keepsRegs rootS (after b16 rootS) (freeRegs slots) = true ∧
-    (after b16 rootS).mem = [] := by decide +kernel
+    (after b16 rootS).mem = [] := by native_decide
 public theorem b17_keeps : keepsRegs pushS (after b17 pushS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b17 pushS).mem, w.r = 0 ∧ w.off + w.n ≤ 16 := by decide +kernel
+    ∀ w ∈ (after b17 pushS).mem, w.r = 0 ∧ w.off + w.n ≤ 16 := by native_decide
 public theorem b18_keeps : keepsRegs frS (after b18 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b18 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 272 := by decide +kernel
+    ∀ w ∈ (after b18 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 272 := by native_decide
 sym_block run_b19 := exec b19 exitS
 
 public theorem b19_restores : restores slots 864 (after b19 exitS) = true ∧
-    ∀ w ∈ (after b19 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 8 := by decide +kernel
+    ∀ w ∈ (after b19 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 8 := by native_decide
 
 end NativeRustcVmArm.Whir.SubspaceTable

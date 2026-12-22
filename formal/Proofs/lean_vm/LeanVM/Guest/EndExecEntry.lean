@@ -41,7 +41,7 @@ theorem consecutive_bounds : ∀ {s e : ℕ} {fns : List CompiledFunction}, cons
 
 /-- Every compiled function has an instruction. -/
 theorem functions_pos : Data.functions.all (fun f ↦ decide (0 < f.instructionCount)) = true := by
-  decide +kernel
+  native_decide
 
 theorem entry_inj_list : ∀ {s e : ℕ} {fns : List CompiledFunction}, consecutive s fns e = true →
     fns.all (fun f ↦ decide (0 < f.instructionCount)) = true → ∀ {i j : ℕ} (hi : i < fns.length)

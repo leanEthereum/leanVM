@@ -539,7 +539,7 @@ theorem stepRule_at (hP : ProgAl prog P A)
       simp only [Bool.false_eq_true, ↓reduceIte] at hm0
       obtain ⟨rfl, rfl⟩ := hm0
       rcases st with _ | ⟨e2, st2⟩
-      · exact absurd (hc.bot h.linked.2.1) (by rw [hmain]; decide)
+      · exact absurd (hc.bot h.linked.2.1) (by rw [hmain]; native_decide)
       obtain ⟨r0, hr0, hr1, hl⟩ := h.linked.pop
       have hmv : Move P rd Is (D, e' :: e2 :: st2) (D, e2 :: st2) := .ret hp
       rw [hif r0 e2.I.fp (hnz0 hnz) (by rw [← hr0]; exact (memOf_of hdv).symm)

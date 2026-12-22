@@ -69,9 +69,9 @@ theorem eqLowT_holds {C : CallRel} {b : ℕ} {rs zs : List E} (hrs : 4 ≤ rs.le
   have b2 := blk 2 (by omega)
   have b1 := blk 1 (by omega)
   have b0 := blk 0 (by omega)
-  simp only [show b + 5 + 6 * 2 + 5 = b + 22 by ring, show (2 : ℕ) = 0 ↔ False by decide,
+  simp only [show b + 5 + 6 * 2 + 5 = b + 22 by ring, show (2 : ℕ) = 0 ↔ False by native_decide,
     show b + 5 + 6 * 2 - 1 = b + 5 + 6 * 1 + 5 by omega, ↓reduceIte] at b2
-  simp only [show (1 : ℕ) = 0 ↔ False by decide, show b + 5 + 6 * 1 - 1 = b + 5 + 6 * 0 + 5 by omega,
+  simp only [show (1 : ℕ) = 0 ↔ False by native_decide, show b + 5 + 6 * 1 - 1 = b + 5 + 6 * 0 + 5 by omega,
     ↓reduceIte] at b1
   simp only [↓reduceIte] at b0
   rw [b2, b1, b0, hf0]

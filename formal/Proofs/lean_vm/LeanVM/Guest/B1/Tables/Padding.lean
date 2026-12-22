@@ -51,7 +51,7 @@ theorem tb_sum_bits_mod (N j : ℕ) (hj : j ≤ 64) :
     rw [bitsVal_congr (f' := (N % 2 ^ j).testBit) fun t ht => by
       rw [Nat.testBit_mod_two_pow]; simp [ht], bitsVal_testBit (Nat.mod_lt _ (Nat.two_pow_pos j))]
   rw [h, hb, eOfNat192_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos j))
-    (Nat.pow_le_pow_right (by decide) hj))]
+    (Nat.pow_le_pow_right (by native_decide) hj))]
 
 /-! ## The template -/
 
@@ -161,7 +161,7 @@ theorem pw_bits {τ : ℕ} (hτ : τ < 63) {b : ℕ → E} (hb : ∀ k ≤ τ, b
       rw [Nat.zero_add, coordBasis_of_lt (by have := Finset.mem_range.mp hk; omega),
         gen_pow_eq_eOfNat (by have := Finset.mem_range.mp hk; omega)]
   obtain ⟨W, hW, hx, hbits⟩ := bits_of_reconstruct (fun k hk => hb k (by omega)) hrec'
-  have hW64 : W < 2 ^ 64 := lt_of_lt_of_le hW (Nat.pow_le_pow_right (by decide) (by omega))
+  have hW64 : W < 2 ^ 64 := lt_of_lt_of_le hW (Nat.pow_le_pow_right (by native_decide) (by omega))
   rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hW64] at hx
   have hrows : rows = eOfNat (pwW τ W) := by
     rw [pwW, eOfNat_xor, ← hx, add_assoc, e_add_self, add_zero]
@@ -177,7 +177,7 @@ theorem pw_bits {τ : ℕ} (hτ : τ < 63) {b : ℕ → E} (hb : ∀ k ≤ τ, b
   · have hWτ : W < 2 ^ τ := by
       refine Nat.lt_pow_two_of_testBit W fun i hi => ?_
       rcases Nat.lt_or_ge τ i with h | h
-      · exact Nat.testBit_lt_two_pow (lt_of_lt_of_le hW (Nat.pow_le_pow_right (by decide) h))
+      · exact Nat.testBit_lt_two_pow (lt_of_lt_of_le hW (Nat.pow_le_pow_right (by native_decide) h))
       · rw [show i = τ by omega]; exact hWt
     have : pwW τ W < 2 ^ τ := Nat.xor_lt_two_pow hWτ (by have := Nat.two_pow_pos τ; omega)
     omega
@@ -185,8 +185,8 @@ theorem pw_bits {τ : ℕ} (hτ : τ < 63) {b : ℕ → E} (hb : ∀ k ≤ τ, b
     simp only [bitE, ↓reduceIte, one_mul] at htop
     have hmod : W % 2 ^ τ = 2 ^ τ - 1 :=
       eOfNat_inj (lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos τ))
-        (Nat.pow_le_pow_right (by decide) (by omega)))
-        (lt_of_le_of_lt (Nat.sub_le _ _) (Nat.pow_lt_pow_right (by decide) (by omega)))
+        (Nat.pow_le_pow_right (by native_decide) (by omega)))
+        (lt_of_le_of_lt (Nat.sub_le _ _) (Nat.pow_lt_pow_right (by native_decide) (by omega)))
         (e_add_eq_zero_iff.mp htop)
     have hpw : pwW τ W = 2 ^ τ := by
       refine Nat.eq_of_testBit_eq fun i => ?_
@@ -199,7 +199,7 @@ theorem pw_bits {τ : ℕ} (hτ : τ < 63) {b : ℕ → E} (hb : ∀ k ≤ τ, b
         simp [h, Nat.ne_of_gt h]
       · subst h; simp [hWt]
       · have h1 : W.testBit i = false :=
-          Nat.testBit_lt_two_pow (lt_of_lt_of_le hW (Nat.pow_le_pow_right (by decide) h))
+          Nat.testBit_lt_two_pow (lt_of_lt_of_le hW (Nat.pow_le_pow_right (by native_decide) h))
         simp [h1, show ¬ i < τ by omega, show τ ≠ i by omega]
     omega
 
@@ -300,7 +300,7 @@ theorem lead_rest_iff {τ n : ℕ} (hτ : τ < 64) (hn : n ≤ 2 ^ τ) :
     have hm : eOfNat (n % 2 ^ (τ - 1)) = 0 ↔ n % 2 ^ (τ - 1) = 0 := by
       rw [← eOfNat_zero]
       exact ⟨fun h' => eOfNat_inj (lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _))
-        (Nat.pow_le_pow_right (by decide) (by omega))) (by decide) h', fun h' => by rw [h']⟩
+        (Nat.pow_le_pow_right (by native_decide) (by omega))) (by native_decide) h', fun h' => by rw [h']⟩
     rw [hb, hm]
     have hmod : n % 2 ^ (τ - 1) = n - 2 ^ (τ - 1) ∨ n < 2 ^ (τ - 1) := by
       by_cases hc : 2 ^ (τ - 1) ≤ n
@@ -309,7 +309,7 @@ theorem lead_rest_iff {τ n : ℕ} (hτ : τ < 64) (hn : n ≤ 2 ^ τ) :
     by_cases hc : 2 ^ (τ - 1) ≤ n <;> simp [hc] <;> omega
   · have hn' : n = 2 ^ τ := by omega
     subst hn'
-    have hlt : 2 ^ (τ - 1) < 2 ^ τ := Nat.pow_lt_pow_right (by decide) (by omega)
+    have hlt : 2 ^ (τ - 1) < 2 ^ τ := Nat.pow_lt_pow_right (by native_decide) (by omega)
     rw [Nat.testBit_two_pow_self, Nat.testBit_two_pow, hp, Nat.mul_mod_left]
     simp [bitE, show τ ≠ τ - 1 by omega, eOfNat_zero, hlt, ← hp]
 
@@ -894,7 +894,7 @@ noncomputable def pwCheck (τ : ℕ) : Bool :=
   fnIs coreProgram (lName paddingWeightS τ) pwParams
     (pwBodyOf τ)
 
-theorem pwCheck_all : (List.range 31).all pwCheck = true := by decide +kernel
+theorem pwCheck_all : (List.range 31).all pwCheck = true := by native_decide
 
 theorem pwFound {τ : ℕ} (hτ : τ < 31) : ∃ fn : Fn,
     coreProgram.find? (lName paddingWeightS τ) = some fn ∧ fn.params = pwParams ∧

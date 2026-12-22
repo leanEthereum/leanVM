@@ -80,9 +80,9 @@ theorem loopPre_pow {i e : ℕ} (hie : i < e) (he : e < 2 ^ 64 - 1) (rest : List
     LoopPre (gen ^ i :: gen ^ e :: rest) :=
   ⟨i, e, by simp [gen_pow_eq_ofK], by simp [gen_pow_eq_ofK], hie, he⟩
 
-theorem l3_params : (fn% «main_loop3»).params = (List.range 7).map V.n := by decide +kernel
+theorem l3_params : (fn% «main_loop3»).params = (List.range 7).map V.n := by native_decide
 
-theorem main_loop3_loop : coreProgram.loop fn_idx% «main_loop3» = true := by decide +kernel
+theorem main_loop3_loop : coreProgram.loop fn_idx% «main_loop3» = true := by native_decide
 
 /-- `main_loop3`'s prelude: the slot hinted, range-checked below the region, `cover[g^s]` the
 counter, the signer `ls_table · g^(5s)`. -/
@@ -295,10 +295,10 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     rw [e]
     rfl
   -- the body holds under `C'`
-  have hpost := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+  have hpost := (Sig.holdsList_congr _ (hoff _ (by native_decide)) _ _).mp
     (l3Post_holds (C := C') (rd := rd) (Y := Y) (cv := cv) (X := X) (nrx := nrx) (tb := tb) (bb := bb) (s := s)
-      hnrs hj fun _ h => absurd h (by decide))
-  have hpre := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+      hnrs hj fun _ h => absurd h (by native_decide))
+  have hpre := (Sig.holdsList_congr _ (hoff _ (by native_decide)) _ _).mp
     (l3Pre_holds (C := C') D hY hl hL hj
       (next := Stmt.HoldsList C' rd σ' (Sig.sphSeg ++ (l3PostA ++ [l3Call, .ret []])) False (fun rs => rs = []))
       (by rw [holdsList_append]; exact hseg _ _ hpost))
@@ -363,11 +363,11 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
       show gen ^ j * word 2 0 = _
       rw [word_gen, gen_pow_mul_gen]
     have ek : ∀ k < 7, σ' (.n k) = σ0 (.n k) := fun k hk => hext.apply (Or.inl (by simp only [Sig.sphLo]; omega))
-    simp only [l3CallArgs, List.map_cons, List.map_nil, e54, ek _ (show val% «main_loop3» "bound" < 7 by decide),
-      ek _ (show val% «main_loop3» "lean_sphincs_slots_g" < 7 by decide),
-      ek _ (show val% «main_loop3» "sp_cover" < 7 by decide), ek _ (show val% «main_loop3» "n_raw_x_g" < 7 by decide),
-      ek _ (show val% «main_loop3» "lean_sphincs_table" < 7 by decide),
-      ek _ (show val% «main_loop3» "tabs" < 7 by decide)]
+    simp only [l3CallArgs, List.map_cons, List.map_nil, e54, ek _ (show val% «main_loop3» "bound" < 7 by native_decide),
+      ek _ (show val% «main_loop3» "lean_sphincs_slots_g" < 7 by native_decide),
+      ek _ (show val% «main_loop3» "sp_cover" < 7 by native_decide), ek _ (show val% «main_loop3» "n_raw_x_g" < 7 by native_decide),
+      ek _ (show val% «main_loop3» "lean_sphincs_table" < 7 by native_decide),
+      ek _ (show val% «main_loop3» "tabs" < 7 by native_decide)]
     rfl
   -- the calls of `sp_layer`
   have hlayer : ∀ l < 3, ∀ b, RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin) (fun _ => False) b
@@ -409,11 +409,11 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     (by rw [allocDsts_pure hpure, hal]; rfl)
     (fun q hq => by rw [addrs_pure hpure] at hq; simp at hq)
     ⟨fs fn_idx% «sp_layer», 2 * fs fn_idx% «sp_layer», RegionL Lin, fun _ => False, by ring, fun _ h => Or.inl (Or.inl h),
-      call_relAtInPE e0 (hlayer 0 (by decide) _),
+      call_relAtInPE e0 (hlayer 0 (by native_decide) _),
       fs fn_idx% «sp_layer», fs fn_idx% «sp_layer», RegionL Lin, fun _ => False, by ring, fun _ h => Or.inl (Or.inl h),
-      call_relAtInPE e1 (hlayer 1 (by decide) _),
+      call_relAtInPE e1 (hlayer 1 (by native_decide) _),
       fs fn_idx% «sp_layer», 0, RegionL Lin, fun _ => False, rfl, fun _ h => Or.inl (Or.inl h),
-      call_relAtInPE e2 (hlayer 2 (by decide) _), rfl, fun _ h => h.elim⟩
+      call_relAtInPE e2 (hlayer 2 (by native_decide) _), rfl, fun _ h => h.elim⟩
     (fun i hi => Or.inl hi) ?_ (fun i hi => by simp [RegionL] at hi) hps (hq' _ _ hw hevs)
   · simp only [hal, List.sum_nil, Nat.zero_add] at h; exact h
   · rw [hal, List.sum_nil, Nat.add_zero, hargs]
@@ -447,7 +447,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
           exact ⟨_, by rw [e1, limb0_gen_pow_mul], Or.inr (Or.inl (D.regClaim j hj off hoff'))⟩
         · have hk' : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by
             simp only [Lift.l3TabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
-            rcases hk with rfl | rfl | rfl | rfl <;> decide
+            rcases hk with rfl | rfl | rfl | rfl <;> native_decide
           obtain ⟨v, hv', ev⟩ := Sig.sphHonest_tab (rd := rd) (bb := σ0 Sig.sphBb) (p := σ0 Sig.sphSigner)
             (pk := D.pk j) (m := D.msg j) (σ := D.sig j) k (by rwa [← l3TabPtrs_eq])
           have e1 : σ' (.n k) = gen ^ (bb + v) := by

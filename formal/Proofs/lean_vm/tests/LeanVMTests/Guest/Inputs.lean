@@ -27,13 +27,13 @@ open LeanVMTests.Spec
 /-- Guards `LeanXmssClaim.bytes`: a claim's five cells are the Rust's. -/
 theorem xmss_claim :
     NodeVectors.xmss.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) = some NodeVectors.xmssClaim := by
-  decide +kernel
+  native_decide
 
 /-- Guards `LeanSphincsClaim.bytes`: a claim's five cells are the Rust's. -/
 theorem sphincs_claim :
     NodeVectors.sphincs.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) =
       some NodeVectors.sphincsClaim := by
-  decide +kernel
+  native_decide
 
 /-- Guards `Prover.claimHint` as leanXMSS's hints call it (`xmssHints`): a claim's hint is the
 Rust's. -/
@@ -41,7 +41,7 @@ theorem xmss_hint :
     NodeVectors.xmss.head?.map (fun c ↦ LeanVM.Guest.Prover.claimHint
         c.1.root c.1.parameter c.2.bytes.toList) =
       some NodeVectors.xmssHint := by
-  decide +kernel
+  native_decide
 
 /-- Guards `Prover.claimHint` as leanSPHINCS's hints call it (`sphincsHints`): a claim's hint is
 the Rust's. -/
@@ -49,11 +49,11 @@ theorem sphincs_hint :
     NodeVectors.sphincs.head?.map (fun c ↦ LeanVM.Guest.Prover.claimHint
         (c.1.bytes.toList.drop HashSig.valueBytes) (c.1.bytes.toList.take HashSig.valueBytes)
         c.2.bytes.toList) = some NodeVectors.sphincsHint := by
-  decide +kernel
+  native_decide
 
 /-! ## The decoder's input -/
 
-def tinyProgram : LeanIsaProgram := ⟨0, by decide, ![.xor 1 1 1]⟩
+def tinyProgram : LeanIsaProgram := ⟨0, by native_decide, ![.xor 1 1 1]⟩
 
 /-- The word of limbs `l0`, `l1`, `l2`. -/
 def w (l0 l1 l2 : UInt64) : E := E.ofLimbs (K.ofLane l0) (K.ofLane l1) (K.ofLane l2)
@@ -69,7 +69,7 @@ def executionInput : List Nat :=
 /-- Guards `encodeGuestWitnessDecoderInput`'s execution: the memory's log-size, its words' limbs,
 the steps. -/
 theorem input_encoded : executionInput = [1, 1, 2, 3, 4, 5, 6, 1] := by
-  decide +kernel
+  native_decide
 
 /-- Guards `decodeExecution` against `encodeGuestWitnessDecoderInput`: the input after the
 program decodes to the execution, its sizes and memory. -/
@@ -77,6 +77,6 @@ theorem decode_input :
     (decodeExecution tinyProgram executionInput).map
         (fun t ↦ (t.logMemorySize, List.ofFn t.memory, t.stepCount)) =
       some (1, List.ofFn tinyExecution.memory, 1) := by
-  decide +kernel
+  native_decide
 
 end LeanVMTests.Guest.Inputs

@@ -66,7 +66,7 @@ theorem lr_size_le {name loop1 loop2 : FnId} {q cols : ℕ}
       a.getD 4 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B)) :
     fs name + (resSizes q).sum ≤ B := by
   have hsm : cols ≤ 2 ^ 20 := hF.2.2.2
-  have hq : q < ordG := lt_of_le_of_lt hq20 (by decide)
+  have hq : q < ordG := lt_of_le_of_lt hq20 (by native_decide)
   -- the positions' cells and their folds', `qFold` further, in one run of zeros
   set posW : List E := List.replicate (qFold + q) 0 with hposW
   set dW : List E := List.replicate cols 0 with hdW
@@ -114,7 +114,7 @@ theorem lr_size_le {name loop1 loop2 : FnId} {q cols : ℕ}
   have hlt : fp0 + (fs name + (resSizes q).sum) < 2 ^ 64 - 1 := by
     have := hfs name
     have := resSizes_sum_le q
-    have : qFold ≤ 2 ^ 20 := by decide
+    have : qFold ≤ 2 ^ 20 := by native_decide
     omega
   obtain ⟨rd, hlow, hmm⟩ := fresh_pair κ (resLb_disj fs name _ (0, 0) _ q fp0)
     (resLb_within fs name _ (0, 0) _ q fp0) hLD hLW hlt
@@ -132,7 +132,7 @@ theorem level_residual_completeAtB (fs : FnId → ℕ) (cert : FnId → V → �
   obtain ⟨hlr, hl1, hl2⟩ := lrTable_ok e he
   have hF := lrTable_facts e he
   intro Lin P BD M D p fo hreg hfreg hmem fp
-  have hq : q < ordG := lt_of_le_of_lt hq20 (by decide)
+  have hq : q < ordG := lt_of_le_of_lt hq20 (by native_decide)
   have hsz := lr_size_le hlr hl1 hl2 hF hqb hq20 fs cert κ hfs hT
   classical
   obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hreg hfreg hmem fp
@@ -182,7 +182,7 @@ theorem ls_size_le {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnI
     (hQ20 : Q ≤ 2 ^ 20) {B : ℕ} (hT : TotalLeOn coreProgram fs e.1 (LsArgs Q) (fun _ ↦ B)) :
     lsN fs e.1 e.2.2.2.2.1 Q 1 ≤ B := by
   have hsm := lrsTable_small e he
-  have hQo : Q < ordG := lt_of_le_of_lt hQ20 (by decide)
+  have hQo : Q < ordG := lt_of_le_of_lt hQ20 (by native_decide)
   set pre := e.2.1 with hpre
   set yr := e.2.2.1 with hyr
   set posW : List E := List.replicate Q 0 with hposW
@@ -262,7 +262,7 @@ theorem lsAtO_of {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId}
     LsAtO fs cert κ e.1 Q e.2.1 e.2.2.1 e.2.2.2.1 Bd := by
   intro Lin P F T lam z p cs hz hreg hmem fp
   classical
-  obtain ⟨m, hm⟩ := lsKey he fs cert κ hQ8 (lt_of_le_of_lt hQ20 (by decide)) hz hreg hmem fp
+  obtain ⟨m, hm⟩ := lsKey he fs cert κ hQ8 (lt_of_le_of_lt hQ20 (by native_decide)) hz hreg hmem fp
   set Lb := lsLb fs e.1 e.2.2.2.2.1 (lrsStep (rqsW (e.2.1 + e.2.2.1) e.2.2.2.1 cs) lam) lam p Q z fp with hLb
   set N := lsN fs e.1 e.2.2.2.2.1 Q z with hN
   have hW : Within Lb fp N :=

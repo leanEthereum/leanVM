@@ -37,7 +37,7 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 noncomputable def vtPCalleeOk (g : FnId) : Bool :=
   exactCallee idx% «verify_tables» g || (List.range 31).any fun τ => g == lName paddingWeightS τ
 
-theorem vtPCallees_check : vtPCallees.all vtPCalleeOk = true := by decide +kernel
+theorem vtPCallees_check : vtPCallees.all vtPCalleeOk = true := by native_decide
 
 theorem vtPCallees_exact {g : FnId} (hg : g ∈ vtPCallees) : ExactOk g := by
   have h := List.all_eq_true.mp vtPCallees_check g hg
@@ -169,7 +169,7 @@ theorem vt_pure_call {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (W
       subst hst
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range] at hk
       obtain ⟨⟨rfl, h6⟩, t, ht, ha⟩ := hk
-      refine ⟨_, rfl, rfl, sst_exactOk, (show fn_idx% «shared_selector_tables» ∈ vtPureKidS by decide),
+      refine ⟨_, rfl, rfl, sst_exactOk, (show fn_idx% «shared_selector_tables» ∈ vtPureKidS by native_decide),
         fun rd hlow hm tr rets' hn hv hb ↦ ?_⟩
       simp only [vtCallBnd, ↓reduceIte]
       obtain ⟨-, -, -, -, sSh, -, -, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm (fun _ _ ↦ rfl)

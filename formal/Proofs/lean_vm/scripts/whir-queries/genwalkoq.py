@@ -47,8 +47,8 @@ namespace LeanVM.Guest.End
 ''' % (k, k)]
     for i, n, pd in part:
         doc = gen.stable.get(n, n)
-        ok.append('/-- `%s`. -/\ntheorem qwOk_%d : qwOk %d %d = true := by decide +kernel\n' % (doc, i + 1, i + 1, pd))
-        wk.append('/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := qw_cutsKnown (by decide) qwOk_%d\n'
+        ok.append('/-- `%s`. -/\ntheorem qwOk_%d : qwOk %d %d = true := by native_decide\n' % (doc, i + 1, i + 1, pd))
+        wk.append('/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := qw_cutsKnown (by native_decide) qwOk_%d\n'
                   % (doc, i + 1, i + 1, i + 1))
     ok.append('end\nend LeanVM.Guest.End\n')
     genfiles.write(D + 'WalkOqOk%d.lean' % k, '\n'.join(ok))

@@ -86,10 +86,10 @@ theorem sc_body (hpre : VerifyLayerPre a s c m) {mc d : MachineData}
   have g := geo_of hpre
   refine hb.backCall hpre (front_outs hpre) hN hs hsp hso fun _ h ↦ ?_
   rcases h with h | h | h | h
-  · exact .inr (back_sub g (by decide) (by decide) (by decide) (by decide) (by decide) h)
-  · exact .inr (back_sub g (by omega) (by decide) ho (by omega) (by decide) h)
+  · exact .inr (back_sub g (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) h)
+  · exact .inr (back_sub g (by omega) (by native_decide) ho (by omega) (by native_decide) h)
   · exact .inl (.inl h)
-  · exact .inr (back_sub g (by omega) (by decide) hcp (by omega) (by decide) h)
+  · exact .inr (back_sub g (by omega) (by native_decide) hcp (by omega) (by native_decide) h)
 
 /-- Frame slices outside the sumcheck's three local outputs are preserved. -/
 theorem sc_keep (hpre : VerifyLayerPre a s c m) {mc : MachineData} {d : DataMem}
@@ -102,9 +102,9 @@ theorem sc_keep (hpre : VerifyLayerPre a s c m) {mc : MachineData} {d : DataMem}
   have g := geo_of hpre
   refine frSame_call g hb (by rw [← stack_eq]; omega) hso hj (by omega) fun q hq hq' ↦ ?_
   rcases hq with hq | hq | hq | hq
-  · exact back_miss g (by omega) (by decide) h1 hq' hq
+  · exact back_miss g (by omega) (by native_decide) h1 hq' hq
   · exact back_miss g (by omega) (by omega) h2 hq' hq
-  · exact ((ctx hpre (F := 3920) (by decide)).stack_not_t (back_stack hpre hjl hq')).1 hq
+  · exact ((ctx hpre (F := 3920) (by native_decide)).stack_not_t (back_stack hpre hjl hq')).1 hq
   · exact back_miss g (by omega) (by omega) h3 hq' hq
 
 end
@@ -125,23 +125,23 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre
-  have cx := ctx hpre (F := 3920) (by decide)
-  have hN : 3920 + sumcheckLayerStack ≤ verifyLayerStack := by decide
+  have cx := ctx hpre (F := 3920) (by native_decide)
+  have hN : 3920 + sumcheckLayerStack ≤ verifyLayerStack := by native_decide
   have hn := (claimPt hpre h.body).1
   refine back_block (o := 0) g hS h.body (blk hp b42_in_code (by simp [b42])) e42
-    (by decide +kernel) (by decide +kernel) fun st hm hpc hb ↦ ?_
+    (by native_decide) (by native_decide) fun st hm hpc hb ↦ ?_
   have hwf := wf0 hS h.body (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + b42Offset + b42.length)).toBitVec)
   have hloc : ∀ {o n : Nat}, 16 ≤ o → o + n ≤ 3928 → FrSame m d.dmem st.data.dmem o n := by
     intro o n ho hn'
-    refine frSame_blk hwf hm (by decide +kernel) hn' ?_
+    refine frSame_blk hwf hm (by native_decide) hn' ?_
     simp [missB, show 8 ≤ o by omega, ho]
-  have hts := back_tape_blk hpre hwf hm (by decide +kernel) (by decide +kernel) h.tape
-  have hArgs := h.args.keep (hloc (o := 48) (n := 168) (by decide) (by decide)) (by decide) (by decide)
-  have hmu := (hloc (o := 2352) (n := 392) (by decide) (by decide)).buf h.mu
-  have hcnt := (hloc (o := 120) (n := 8) (by decide) (by decide)).word h.pointCount (by decide)
-  have hkap := (hloc (o := 288) (n := 24) (by decide) (by decide)).ew h.kappa
-  have hval := (hloc (o := 2088) (n := 24) (by decide) (by decide)).ew h.value
+  have hts := back_tape_blk hpre hwf hm (by native_decide) (by native_decide) h.tape
+  have hArgs := h.args.keep (hloc (o := 48) (n := 168) (by native_decide) (by native_decide)) (by native_decide) (by native_decide)
+  have hmu := (hloc (o := 2352) (n := 392) (by native_decide) (by native_decide)).buf h.mu
+  have hcnt := (hloc (o := 120) (n := 8) (by native_decide) (by native_decide)).word h.pointCount (by native_decide)
+  have hkap := (hloc (o := 288) (n := 24) (by native_decide) (by native_decide)).ew h.kappa
+  have hval := (hloc (o := 2088) (n := 24) (by native_decide) (by native_decide)).ew h.value
   have hrbp : reg st.data .rbp = tA m := (hm.regs .rbp _ rfl).trans h.tapeReg
   have hr12 : reg st.data .r12 = BitVec.ofNat 64 c.point.size := (hm.regs .r12 _ rfl).trans h.pointLen
   have e0 : reg st.data .rdi = backLoc m 576 := by
@@ -156,7 +156,7 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have e5 : reg st.data .r9 = backLoc m 1368 := (hm.regs .r9 _ rfl).trans h.slotsReg
   have hsp : rspOf st.data = stackBelow m frameBytes := by simpa [off] using hb.fr.sp
   have hw : WordAt st.data.dmem (backLoc m 8) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) := by
-    have hw := back_store hm (o := 8) (v := .reg .r12) (by decide) (by decide +kernel)
+    have hw := back_store hm (o := 8) (v := .reg .r12) (by native_decide) (by native_decide)
     simpa [Sym.eval, Env.ofMachine_regs, h.pointLen] using hw
   have est : (stackArg st.data 0).toNat = c.point.size := by
     unfold stackArg
@@ -164,10 +164,10 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       NativeRustcVm.wordOf_of_wordAt hw, UInt64.toBitVec_ofBitVec, BitVec.toNat_ofNat]
     omega
   have hpt := (claimPt hpre hb).2
-  have hptA := claimSlice hpre hW hb hN (o := 424) (n := 24 * c.point.size) (by decide) (by omega)
-  have hca := g.ca (o := 424) (by decide)
-  have hfa := g.fa (o := 1368) (by decide)
-  have hfc := g.fa (o := 2088) (by decide)
+  have hptA := claimSlice hpre hW hb hN (o := 424) (n := 24 * c.point.size) (by native_decide) (by omega)
+  have hca := g.ca (o := 424) (by native_decide)
+  have hfa := g.fa (o := 1368) (by native_decide)
+  have hfc := g.fa (o := 2088) (by native_decide)
   have hcs := g.hcs
   have hct := g.htc
   have hN0 := g.hN
@@ -176,21 +176,21 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hin : SumcheckLayerPre a ss (polyEval p ch) c.point st.data := by
     unfold SumcheckLayerPre SumcheckClaimOk
     rw [e0, e1, e2, e3, e4, e5, est]
-    refine ⟨?_, back_scOk hpre hb hts hN (by decide) (by decide) (by decide) (by decide)
-      (by omega) (by decide) (.inl (by decide)) e2, ⟨hval, back_out hpre hW hb hN (by decide) (by decide),
-        back_apart g (by decide) (by decide) (.inr (by decide)),
-        back_apart g (by decide) (by decide) (.inr (by omega))⟩, rfl, hpt, hptA.2.1, hptA.2.2,
+    refine ⟨?_, back_scOk hpre hb hts hN (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+      (by omega) (by native_decide) (.inl (by native_decide)) e2, ⟨hval, back_out hpre hW hb hN (by native_decide) (by native_decide),
+        back_apart g (by native_decide) (by native_decide) (.inr (by native_decide)),
+        back_apart g (by native_decide) (by native_decide) (.inr (by omega))⟩, rfl, hpt, hptA.2.1, hptA.2.2,
       ?_, ?_, ?_, ?_⟩
     · unfold ArgsOk
       refine ⟨?_, ?_⟩
       · rw [hsp, show stackBelow m frameBytes + 8#64 = backLoc m 8 from rfl]
-        exact (back_out hpre hW hb hN (o := 8) (n := 8) (by decide) (by decide)).1
+        exact (back_out hpre hW hb hN (o := 8) (n := 8) (by native_decide) (by native_decide)).1
       · rw [hsp, hfb]; omega
     · unfold Apart tstateBytes; rw [hca]; omega
     · unfold Apart; rw [hca, hfa]; omega
     · unfold Apart; rw [hca, hfc]; omega
     · rw [hsp, show stackBelow m frameBytes + 8#64 = backLoc m 8 from rfl]
-      exact back_apart g (by decide) (by decide) (.inr (by decide))
+      exact back_apart g (by native_decide) (by native_decide) (.inr (by native_decide))
   refine call_then hpc (hsl ss (polyEval p ch) c.point) hin fun st' hpc' hspp hq ↦ ?_
   obtain ⟨hout, hso, hsv⟩ := hq
   rw [e0, e1, e5, est, NativeRustcVm.Sumcheck.sumcheckFn_getElem?] at hout
@@ -204,19 +204,19 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       · exact .inr (.inr (.inr (.inl h)))
       · exact .inr (.inr (.inr (.inr h)))
       · exact .inl h
-  have hb' := sc_body hpre hb hN (by decide) (by omega) (by decide) (by decide) hsv hspp hso'
-  have hkeep {j l : Nat} := sc_keep hpre hb hN (by omega) (by decide) hso' (j := j) (l := l)
-  have hArgs' := hArgs.keep (hkeep (j := 48) (l := 168) (by decide) (by decide)
-    (by decide) (.inl (by decide)) (by decide)) (by decide) (by decide)
-  have hmu' := (hkeep (j := 2352) (l := 392) (by decide) (by decide) (by decide)
-    (.inr (by omega)) (by decide)).buf hmu
-  have hcnt' := (hkeep (j := 120) (l := 8) (by decide) (by decide) (by decide)
-    (.inl (by decide)) (by decide)).word hcnt (by decide)
-  have hk' := (hkeep (j := 288) (l := 24) (by decide) (by decide) (by decide)
-    (.inl (by decide)) (by decide)).ew hkap
+  have hb' := sc_body hpre hb hN (by native_decide) (by omega) (by native_decide) (by native_decide) hsv hspp hso'
+  have hkeep {j l : Nat} := sc_keep hpre hb hN (by omega) (by native_decide) hso' (j := j) (l := l)
+  have hArgs' := hArgs.keep (hkeep (j := 48) (l := 168) (by native_decide) (by native_decide)
+    (by native_decide) (.inl (by native_decide)) (by native_decide)) (by native_decide) (by native_decide)
+  have hmu' := (hkeep (j := 2352) (l := 392) (by native_decide) (by native_decide) (by native_decide)
+    (.inr (by omega)) (by native_decide)).buf hmu
+  have hcnt' := (hkeep (j := 120) (l := 8) (by native_decide) (by native_decide) (by native_decide)
+    (.inl (by native_decide)) (by native_decide)).word hcnt (by native_decide)
+  have hk' := (hkeep (j := 288) (l := 24) (by native_decide) (by native_decide) (by native_decide)
+    (.inl (by native_decide)) (by native_decide)).ew hkap
   change st'.pc = Host.addrOf (k + b43Offset) at hpc'
   refine back_at_pc hpc' (back_block (o := 8) g hS hb' (blk hp b43_in_code (by simp [b43])) e43
-    (by decide +kernel) (by decide +kernel) fun st'' hm' hpc'' hb'' ↦ ?_)
+    (by native_decide) (by native_decide) fun st'' hm' hpc'' hb'' ↦ ?_)
   have hd : st''.data.dmem = st'.data.dmem := hm'.dmem_eq (wf0 hS hb') rfl
   have ht4 (w : UInt64) (hw : w = 0 ∨ w = 1) (ha : WordAt st'.data.dmem (backLoc m 576) w) :
       (envB m st'.data [] (fun _ ↦ 0) (Host.addrOf (k + b43Offset + b43.length)).toBitVec).load 0 576 4 =

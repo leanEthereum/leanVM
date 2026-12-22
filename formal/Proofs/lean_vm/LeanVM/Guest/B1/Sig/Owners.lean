@@ -74,13 +74,13 @@ theorem distinct_of_ascending : ∀ (l : List (Tm X × Bool)) (lo U : Nat), asce
     split at h
     · rename_i c hc
       rw [Bool.and_eq_true, Nat.ble_eq] at h
-      have hc' : U < 2 ^ c := lt_of_lt_of_le hU (Nat.pow_le_pow_right (by decide) h.1)
+      have hc' : U < 2 ^ c := lt_of_lt_of_le hU (Nat.pow_le_pow_right (by native_decide) h.1)
       simp only [hc, Bool.and_eq_true, Bool.not_eq_true']
       refine ⟨Nat.testBit_lt_two_pow hc',
         distinct_of_ascending l (c + 1) _ h.2 (Nat.or_lt_two_pow ?_ ?_)⟩
-      · exact lt_of_lt_of_le hc' (Nat.pow_le_pow_right (by decide) (by omega))
+      · exact lt_of_lt_of_le hc' (Nat.pow_le_pow_right (by native_decide) (by omega))
       · rw [Nat.one_shiftLeft]
-        exact Nat.pow_lt_pow_right (by decide) (by omega)
+        exact Nat.pow_lt_pow_right (by native_decide) (by omega)
     · rename_i hc
       simp only [hc]
       exact distinct_of_ascending l lo U h hU

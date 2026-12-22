@@ -58,13 +58,13 @@ structure Geo (m0 : MachineData) : Prop where
   htsc : (tA m0).toNat + 728 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (tA m0).toNat
   hcsc : (cA m0).toNat + 1144 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (cA m0).toNat
 
-theorem stack_eq : verifyLayerStack = 5240 := by decide
+theorem stack_eq : verifyLayerStack = 5240 := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by native_decide
 
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
-theorem slots_lo : ∀ p ∈ slots, 3872 ≤ p.1 := by decide
+theorem slots_lo : ∀ p ∈ slots, 3872 ≤ p.1 := by native_decide
 
 end
 
@@ -106,12 +106,12 @@ theorem Geo.ta (g : Geo m0) {o : Nat} (ho : o < 728) :
   have := g.ht
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
 
-theorem Geo.lN (g : Geo m0) : (lA m0).toNat = (sA m0).toNat + 38400 := g.sa (by decide)
+theorem Geo.lN (g : Geo m0) : (lA m0).toNat = (sA m0).toNat + 38400 := g.sa (by native_decide)
 
 /-- A frame byte is in the stack. -/
 theorem Geo.frame_chg (g : Geo m0) {W : BitVec 64 → Prop} {q : BitVec 64}
     (h : InRange (stackBelow m0 frameBytes) frameBytes q) : Chg m0 W q :=
-  .inl (inRange_frame_stack g.top g.hN (by decide) h)
+  .inl (inRange_frame_stack g.top g.hN (by native_decide) h)
 
 /-- A byte of the frame is not in an output region. -/
 theorem Geo.frame_not_outs (g : Geo m0) {j : Nat} (hj : j < 3928) :

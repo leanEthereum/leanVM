@@ -295,7 +295,7 @@ theorem putI_res_spec {R : ℕ} (hc : CodeAt Q pc (putI L .res R)) (hpc : s.pc =
   obtain ⟨s₁, h₁, hpc₁, hm₁⟩ := const_spec hc.head hpc
   obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := store_spec hc.tail hpc₁
   rw [hm₁, Function.update_self, Function.update_of_ne hR] at hm₂
-  rw [hm₁, Function.update_self, limbs_eq_one (n := rRes) (by decide)] at h₂
+  rw [hm₁, Function.update_self, limbs_eq_one (n := rRes) (by native_decide)] at h₂
   exact ⟨s₂, h₁.trans h₂, hpc₂, hm₂⟩
 
 /-- `fwdI`: `m[m[X] + j] := m[R]`, through `rT`. -/
@@ -333,7 +333,7 @@ theorem jnzI_not_taken {C ℓ : ℕ} (hc : CodeAt Q pc (jnzI C ℓ)) (hpc : s.pc
 /-- `jmpI`: to `ℓ`; `rT := ℓ`. -/
 theorem jmpI_spec {ℓ : ℕ} (hc : CodeAt Q pc (jmpI ℓ)) (hpc : s.pc = pc) (h1 : s.m rOne = 1) :
     ∃ s', StepsWithin Q s s' 2 ∧ s'.pc = ℓ ∧ s'.m = Function.update s.m rT ℓ :=
-  jnzI_taken hc hpc (by decide) (by rw [h1]; exact Nat.one_ne_zero)
+  jnzI_taken hc hpc (by native_decide) (by rw [h1]; exact Nat.one_ne_zero)
 
 /-- `copyI`: `m[Dst] := m[Src]`, through `rT`. -/
 theorem copyI_spec {Dst Src : ℕ} (hc : CodeAt Q pc (copyI Dst Src)) (hpc : s.pc = pc)
@@ -343,7 +343,7 @@ theorem copyI_spec {Dst Src : ℕ} (hc : CodeAt Q pc (copyI Dst Src)) (hpc : s.p
   obtain ⟨s₁, h₁, hpc₁, hm₁⟩ := const_spec hc.head hpc
   obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := store_spec hc.tail hpc₁
   rw [hm₁, Function.update_self, Function.update_of_ne hS] at hm₂
-  rw [hm₁, Function.update_self, limbs_eq_one (Nat.lt_trans hD (by decide))] at h₂
+  rw [hm₁, Function.update_self, limbs_eq_one (Nat.lt_trans hD (by native_decide))] at h₂
   exact ⟨s₂, h₁.trans h₂, hpc₂, hm₂⟩
 
 end Snippets

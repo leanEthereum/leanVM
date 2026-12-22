@@ -154,9 +154,9 @@ class Packs:
         chain = 'SelfsOk.nil'
         for f, _ in reversed(self.selfs_of(k)):
             i = self.j[D['stable'].get(f, f)]
-            chain = '(SelfsOk.link %d rfl core%d cert%d rfl (by decide +kernel)\n      %s)' % (i, i, i, chain)
+            chain = '(SelfsOk.link %d rfl core%d cert%d rfl (by native_decide)\n      %s)' % (i, i, i, chain)
         return ('theorem cplOk%d : B2C.CplOk %d :=\n' % (j, j) +
-                '  cplOk_of_emitOkK2C (selfs := Fn.«%s».emitSelfs) (by decide) (by decide) emitAt%d.1 emitAt%d.2.2.2.1\n'
+                '  cplOk_of_emitOkK2C (selfs := Fn.«%s».emitSelfs) (by native_decide) (by native_decide) emitAt%d.1 emitAt%d.2.2.2.1\n'
                 % (k, j, j) +
                 '    (by rw [fsEq%d]; rfl) (selfs_of %s)\n' % (j, chain) +
                 '    (by rw [code%d, core%d, plumbEq%d]; exact Fn.«%s».emit_cpl)\n\n' % (j, j, j, k))
@@ -401,7 +401,7 @@ class Packs:
                          '    (ctxOf_link code%d cert%d rfl rfl rfl %s\n      %s rfl rfl rfl rfl rfl)\n'
                          % (j, j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)') +
                          '    Fn.«%s».emit_ok\n    %s\n' % (k, hs) +
-                         '    rfl rfl (by decide +kernel) (by decide +kernel) Fn.«%s».emit_cuts\n\n' % k +
+                         '    rfl rfl (by native_decide) (by native_decide) Fn.«%s».emit_cuts\n\n' % k +
                          self.cpl_glue(k) + self.share_glue(k))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
@@ -446,7 +446,7 @@ class Packs:
             return '⟨_, _, Glue.emitAt%d⟩' % j
 
         def static(j):
-            return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
+            return '(emit_static %d (by native_decide) (by native_decide) _ _ Glue.emitAt%d)' % (j, j)
 
         def complete(j):
             return 'Glue.cplOk%d' % j

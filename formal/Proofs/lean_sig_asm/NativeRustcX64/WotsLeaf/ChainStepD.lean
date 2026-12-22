@@ -148,20 +148,20 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
   have hm := r.match_s36 hpre hF hS.1 hR h1384 (ret := 0)
   refine blk_c r hp b37_in_code (List.cons_ne_nil _ _) run_b37 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  have hk := Run.KeepsRange.of_blockS hpre hm1 hwf (by decide +kernel)
-  have hF1 := Run.Frame.of_matchS r hpre hF hm1 hwf rfl (frameWrites_of_restOK (by decide +kernel))
+  have hk := Run.KeepsRange.of_blockS hpre hm1 hwf (by native_decide)
+  have hF1 := Run.Frame.of_matchS r hpre hF hm1 hwf rfl (frameWrites_of_restOK (by native_decide))
   have hS1 := hS.of_keeps hx hE hk
   have h2001 : BytesAt st.data.dmem (r.off 168) (be32 i.toUInt32) :=
-    r.bytesAt_keptS hpre hm1 hwf (by simp [length_be32_c]) h200 (by simp [length_be32_c]; decide +kernel)
+    r.bytesAt_keptS hpre hm1 hwf (by simp [length_be32_c]) h200 (by simp [length_be32_c]; native_decide)
   have hF2 : r.Funcs st.data := ⟨regIs_label_c hm1 rfl, regIs_label_c hm1 rfl, regIs_ptrS hm1 rfl⟩
-  have p1 := fwLoad hm1 (o := 112) (o' := 1328) (n := 8) (by decide) (by decide +kernel)
-    (bs := Y.take 8) (by simp [hY]) (by decide) (take_of_bytesAt_c hY8 8)
-  have p2 := fwLoad hm1 (o := 120) (o' := 1336) (n := 8) (by decide) (by decide +kernel)
-    (bs := (Y.drop 8).take 8) (by simp [hY]) (by decide) (by
+  have p1 := fwLoad hm1 (o := 112) (o' := 1328) (n := 8) (by native_decide) (by native_decide)
+    (bs := Y.take 8) (by simp [hY]) (by native_decide) (take_of_bytesAt_c hY8 8)
+  have p2 := fwLoad hm1 (o := 120) (o' := 1336) (n := 8) (by native_decide) (by native_decide)
+    (bs := (Y.drop 8).take 8) (by simp [hY]) (by native_decide) (by
       have := BytesAt.slice_c hY8 8 8
       rwa [Run.off_add] at this)
-  have p3 := fwLoad hm1 (o := 128) (o' := 1344) (n := 4) (by decide) (by decide +kernel)
-    (bs := (Y.drop 16).take 4) (by simp [hY]) (by decide) (by
+  have p3 := fwLoad hm1 (o := 128) (o' := 1344) (n := 4) (by native_decide) (by native_decide)
+    (bs := (Y.drop 16).take 4) (by simp [hY]) (by native_decide) (by
       have := BytesAt.slice_c hY8 16 4
       rwa [Run.off_add] at this)
   have hV : BytesAt st.data.dmem (r.off 112) (Y.take 20) := by
@@ -183,7 +183,7 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
         show (!(CmpOp.apply .eq .W64 ((Sym.load 0 88 8).eval (r.envS m)) (BitVec.ofNat 64 15))) = _
         rw [hl]
         simp only [CmpOp.apply, low_W64]
-        rw [beq_ofNat (by omega) (by decide)]
+        rw [beq_ofNat (by omega) (by native_decide)]
         simp [h3]
       rw [this]
       rfl
@@ -192,15 +192,15 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
       ⟨hF2.1, hF2.2.1, known_ptrS hF2.2.2, trivial⟩
     refine blk_c r hp b38_in_code (List.cons_ne_nil _ _) run_b38 (r.frame_wfS hpre hF1.2.2.2 _ _)
       (fun _ h ↦ nomatch h) hm39 fun st2 hm2 hpc2 ↦ ?_
-    have hk2 := Run.KeepsRange.of_blockS hpre hm2 (r.frame_wfS hpre hF1.2.2.2 _ _) (by decide +kernel)
+    have hk2 := Run.KeepsRange.of_blockS hpre hm2 (r.frame_wfS hpre hF1.2.2.2 _ _) (by native_decide)
     have hF3 := Run.Frame.of_matchS r hpre hF1 hm2 (r.frame_wfS hpre hF1.2.2.2 _ _) rfl
-      (frameWrites_of_restOK (by decide +kernel))
+      (frameWrites_of_restOK (by native_decide))
     refine pc_at_c (hpc2.trans (labelAt_c r hp b6_in_code rfl)) ?_
     have := cont st2.data ⟨hF3, hS1.of_keeps hx hE hk2,
       r.bytesAt_keptS hpre hm2 (r.frame_wfS hpre hF1.2.2.2 _ _) (by simp [length_be32_c]) h2001
-        (by simp [length_be32_c]; decide +kernel),
+        (by simp [length_be32_c]; native_decide),
       r.bytesAt_keptS hpre hm2 (r.frame_wfS hpre hF1.2.2.2 _ _) (by simp [hY]) hV
-        (by simp [hY]; decide +kernel),
+        (by simp [hY]; native_decide),
       by simp [hY], regIs_reg_c hm2 rfl h13,
       ⟨regIs_label_c hm2 rfl, regIs_label_c hm2 rfl, regIs_ptrS hm2 rfl⟩⟩
     simpa [h3] using this
@@ -210,7 +210,7 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
         show (!(CmpOp.apply .eq .W64 ((Sym.load 0 88 8).eval (r.envS m)) (BitVec.ofNat 64 15))) = _
         rw [hl]
         simp only [CmpOp.apply, low_W64]
-        rw [beq_ofNat (by omega) (by decide)]
+        rw [beq_ofNat (by omega) (by native_decide)]
         simp [h3]
       rw [this]
       exact labelAt_c r hp b9_in_code rfl

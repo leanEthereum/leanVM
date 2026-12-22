@@ -103,15 +103,15 @@ theorem monoLoop_facts : ∀ f ∈ [fn_idx% «child_claim_list_mono_loop0», fn_
     ∃ fn, coreProgram.find? f = some fn ∧ fn.loop = true ∧ endOfFn fn = some none ∧ 2 ≤ fn.params.length := by
   simp only [List.mem_cons, List.not_mem_nil, or_false]
   rintro f (rfl | rfl)
-  · exact ⟨_, coreProgram_find?_at (j := idx% «child_claim_list_mono_loop0») rfl, by decide +kernel,
-      by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl, by decide +kernel,
-      by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «child_claim_list_mono_loop0») rfl, by native_decide,
+      by native_decide, by native_decide⟩
+  · exact ⟨_, coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl, by native_decide,
+      by native_decide, by native_decide⟩
 
 theorem monoLoop_fs : 64 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop0» ∧
     64 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop1» := by
   rw [B2C.fs, B2C.fs]
-  decide +kernel
+  native_decide
 
 /-- A call site of the walk's callees: the loops' arguments, the last claims'. -/
 theorem monoSite_of {o : ℕ} {f : FnId} {args rets : List V} (h : monoSiteB o f args rets = true) :
@@ -176,10 +176,10 @@ structure MonoPaths : Prop where
 
 set_option maxRecDepth 100000 in
 theorem monoPaths : MonoPaths where
-  loop0c := by decide +kernel
-  loop1c := by decide +kernel
-  top := by decide +kernel
-  params := by decide +kernel
+  loop0c := by native_decide
+  loop1c := by native_decide
+  top := by native_decide
+  params := by native_decide
 
 /-! ## The replay -/
 
@@ -304,7 +304,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {bufs : List ℕ} {
         exact ⟨O', le_trans hO' (hOL hpos), hr⟩
   have hch : σ (.n (val% «child_claim_list_mono» "chain")) = ch :=
     (Map.rho_owner hd σ (k := val% «child_claim_list_mono» "chain")
-      (ownsName_iff.mp (by decide +kernel))).symm
+      (ownsName_iff.mp (by native_decide))).symm
   refine ⟨es, vs, ch, a, bb, e + e', hw, hch, hbv, hgv, ha, hbb, by omega, hk', hrec', fun hne => hreg ?_,
     fun c' hc' ht => ?_⟩
   · rw [hlen]

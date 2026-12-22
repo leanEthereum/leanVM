@@ -47,7 +47,7 @@ theorem next_step (hp : Placed code k0)
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hmid, hlow, hArg0, hArg1, hArg2, kr13, krdi, krsi, krdx, krcx, kr8, kr9,
     krbp, krbx, kr15⟩ := ok_b5
-  obtain ⟨hf1, hs1⟩ := c.blk hl.fr hwf hm1 hmid (by decide) hlow
+  obtain ⟨hf1, hs1⟩ := c.blk hl.fr hwf hm1 hmid (by native_decide) hlow
   have hat := c.at_call hf1
   have hsp : rspOf st1.data = fa m0 := by rw [hf1.frame.sp, off_zero]
   have e : ∀ {r : Reg64} {v : Sym}, (after b5 nxS).reg r = some v → reg st1.data r = v.eval env :=
@@ -95,11 +95,11 @@ theorem next_step (hp : Placed code k0)
     change (env.load 1 32 8).toNat = _
     rw [hload]
     exact Nat.mod_eq_of_lt hnextAt.2.1
-  have ha0 := wordAt_written hm1 (r := 0) rfl (by decide) hArg0
+  have ha0 := wordAt_written hm1 (r := 0) rfl (by native_decide) hArg0
     (show (Sym.reg .r12).eval env = (UInt64.ofBitVec (BitVec.ofNat 64 (alphasAt k))).toBitVec from hm.r12)
-  have ha1 := wordAt_written hm1 (r := 0) rfl (by decide) hArg1
+  have ha1 := wordAt_written hm1 (r := 0) rfl (by native_decide) hArg1
     (show (Sym.reg .rax).eval env = (UInt64.ofBitVec (reg st.data .rax)).toBitVec from rfl)
-  have ha2 := wordAt_written hm1 (r := 0) rfl (by decide) hArg2
+  have ha2 := wordAt_written hm1 (r := 0) rfl (by native_decide) hArg2
     (show (Sym.reg .r13).eval env = (UInt64.ofBitVec (pA m0)).toBitVec from hl.r13)
   have harg0 : (stackArg st1.data 0).toNat = alphasAt k := by
     unfold stackArg
@@ -117,9 +117,9 @@ theorem next_step (hp : Placed code k0)
   have hpre : NextLevelPre a s cur w rs st1.data := by
     unfold NextLevelPre
     rw [hdi, harg2, harg0, harg1, hr8, hr9, hsp]
-    refine ⟨c.whirT hat hf1.same next_le, hargs, c.ts_frame (by decide) (hm1.kept hwf) hs1 hm.ts,
+    refine ⟨c.whirT hat hf1.same next_le, hargs, c.ts_frame (by native_decide) (hm1.kept hwf) hs1 hm.ts,
       by have := hm.roots; omega, hm.openOk, WhirStateAt.of_same hm.wa (fun j hj ↦
-        c.same_frame (by decide) hs1 j (lt_of_lt_of_le hj (by decide : stateBytes ≤ whirBytes))),
+        c.same_frame (by native_decide) hs1 j (lt_of_lt_of_le hj (by decide : stateBytes ≤ whirBytes))),
       hdx, hcx, ?_, hm.suffix, ?_, ?_, qAt_le _ _ _, foldAt_succ_narrow k, ?_, ?_, ?_,
       c.whirOut hat next_le c.pout, hsat, hsap, c.got_level_call hf1 next_le⟩
     · exact (alphasAt_succ k).trans hm.alphas.symm
@@ -136,7 +136,7 @@ theorem next_step (hp : Placed code k0)
   rw [hdi, hsi, harg1, hr8, hr9, nextLevelM_next _ _ next] at ht
   rw [harg2, hsi, harg1, hr8, hr9, nextLevelM_next _ _ next] at hwa
   rw [hdi, harg2] at hch
-  obtain ⟨hf2, hkeep⟩ := c.call hf1 (by decide) next_le hsv hsp2 (fun _ ↦ inAny_outs) hch
+  obtain ⟨hf2, hkeep⟩ := c.call hf1 (by native_decide) next_le hsv hsp2 (fun _ ↦ inAny_outs) hch
   have hwords2 := (hl.words.keep (fun j hj he ↦ hm1.get?_mem0 hwf
     (not_written0 hwf hm1 (writesIn_of_mid hmid) he (fun z hz _ ↦ .inl (by
       have := (hlow z hz).2; omega))))).keep fun j hj he ↦ hkeep j (by omega) he

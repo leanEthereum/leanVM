@@ -133,7 +133,7 @@ theorem ret_then {ds : List Directive} {k : Nat} {S' : SState} (hk : ds.IsInfixA
   have hm : Match env sRet st.data := match_ofMachine ⟨rfl, trivial⟩
     ⟨show st.data.regs.get64 .rsp = (Sym.ptr 0 0).eval env by
       simp [Sym.eval, env, hsp], trivial⟩ trivial trivial trivial
-  have hread := hm.read hwf (r := 0) (o := 0) (n := 8) rfl (by decide) (by decide)
+  have hread := hm.read hwf (r := 0) (o := 0) (n := 8) rfl (by native_decide) (by native_decide)
   refine exec_at hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' =>
     .done _ ⟨?_, ?_, ?_, ?_, ?_⟩
   · simp only [PcOk] at hpc'

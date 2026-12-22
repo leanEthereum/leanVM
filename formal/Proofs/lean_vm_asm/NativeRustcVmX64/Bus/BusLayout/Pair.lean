@@ -49,13 +49,13 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 theorem eval_cJa [Labels] {env : Env} {v : Sym} {x : Nat} (hv : (v.eval env).toNat = x) :
     (cJa v).eval env = decide (5 < x) := by
   simp only [cJa, SBool.eval, CmpOp.apply, low_W64, Sym.eval]
-  rw [ult_of_toNat hv (toNat_ofNat_lt (by decide)), beq_of_toNat hv (toNat_ofNat_lt (by decide))]
+  rw [ult_of_toNat hv (toNat_ofNat_lt (by native_decide)), beq_of_toNat hv (toNat_ofNat_lt (by native_decide))]
   by_cases h1 : x < 5 <;> by_cases h2 : x = 5 <;> simp [h1, h2] <;> omega
 
 theorem eval_cJbe [Labels] {env : Env} {v : Sym} {x : Nat} (hv : (v.eval env).toNat = x) :
     (cJbe v).eval env = decide (x ≤ 5) := by
   simp only [cJbe, SBool.eval, CmpOp.apply, low_W64, Sym.eval]
-  rw [ult_of_toNat hv (toNat_ofNat_lt (by decide)), beq_of_toNat hv (toNat_ofNat_lt (by decide))]
+  rw [ult_of_toNat hv (toNat_ofNat_lt (by native_decide)), beq_of_toNat hv (toNat_ofNat_lt (by native_decide))]
   by_cases h1 : x < 5 <;> by_cases h2 : x = 5 <;> simp [h1, h2] <;> omega
 
 /-- A block writing only offsets `lo` to `hi` of region `r`, as a range. -/
@@ -76,7 +76,7 @@ theorem sameOutside_sub [Labels] {env : Env} {S : SState} {m : MachineData} (hwf
 
 /-- Every callee-saved register is pushed. -/
 theorem regs_vac {P : Prop} : ∀ r, calleeSaved r = true → slots.any (·.2 == r) = false → P :=
-  fun r h h' ↦ absurd h' (by rw [slots_all r h]; decide)
+  fun r h h' ↦ absurd h' (by rw [slots_all r h]; native_decide)
 
 /-- **A block changing no byte**, RSP kept, keeps the body. -/
 theorem Body.of_eq {m0 st st' : MachineData} {N o : Nat} (hst : StackOk m0 N) (hF : 1968 ≤ N)
@@ -95,7 +95,7 @@ theorem sizes_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Mach
   intro j hj
   have hrsp := hst.1
   have htop := hst.2.1
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hb : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
   refine bytesAt_congr (h j hj) fun i hi ↦ ?_
   have hi' : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
@@ -164,7 +164,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have hpre' := hpre
   obtain ⟨hst, hnf3, -, -, hblLen, hblmax, -, hown, -, hBok, -, hLok, -⟩ := hpre
   have hbl2 : 2 ≤ bl.length := by omega
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hlt := hI.lt
@@ -175,7 +175,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have hnwF := frame_noWrap hst hN
   have hblk : (reg m0 .rcx).toNat + 16 * bl.length ≤ 2 ^ 64 := hBok.1.2
   have hlay : (reg m0 .r9).toNat + layoutBytes ≤ 2 ^ 64 := hLok.1.2
-  have hlay80 : 80 ≤ layoutBytes := by decide
+  have hlay80 : 80 ≤ layoutBytes := by native_decide
   -- The regions.
   have blkR : ∀ (j : Nat), j + 2 ≤ bl.length → ∀ d : MachineData, Kept m0.dmem d.dmem →
       NativeRustcVm.Mapped d.dmem (reg m0 .rcx + BitVec.ofNat 64 (16 * j)) 32 ∧
@@ -209,13 +209,13 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     have := slots_lo p hp; omega
   have hbi := hI.bd
   have hwk : ∀ j (hj : j < bl.length), bl[j].owner < 6 := fun j hj ↦
-    Nat.lt_of_lt_of_eq (hown _ (List.getElem_mem hj)) (by decide +kernel)
+    Nat.lt_of_lt_of_eq (hown _ (List.getElem_mem hj)) (by native_decide)
   have htoN : ∀ {x : Nat}, x < 6 → (x.toUInt64.toBitVec).toNat = x := fun hx ↦ by
     rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
   have hvarN : ∀ {x : Nat}, x < 6 →
       (BinOp.mul.apply .W64 x.toUInt64.toBitVec (BitVec.ofNat 64 8)).toNat = 8 * x := fun hx ↦ by
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul]
-    rw [htoN hx, toNat_ofNat_lt (by decide)]
+    rw [htoN hx, toNat_ofNat_lt (by native_decide)]
     omega
   -- `b9`: block `i`'s owner.
   have hwf1 : (Env.ofMachine st.data [(reg m0 .rcx + BitVec.ofNat 64 (16 * i), 32)]
@@ -292,7 +292,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     rw [height_word hpre' bd1.same (hwk i (by omega)), hi0, S_getD_bl (by omega)]
   have hW2 : NativeRustcVm.WordAt st2.data.dmem (off (fb m0) (976 + 8 * i0))
       ((S L bl m0).getD i0 0).toUInt64 := by
-    have := wordAt_write_eq hm2 (b := off (fb m0) (976 + 8 * i0)) (o := 0) rfl (by decide) (hX 1)
+    have := wordAt_write_eq hm2 (b := off (fb m0) (976 + 8 * i0)) (o := 0) rfl (by native_decide) (hX 1)
       (hwr2.find (by simp)) hh1
     rwa [off_zero] at this
   have hsz2 : SizesAt st2.data.dmem L bl m0 (i0 + 1) :=
@@ -376,7 +376,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     (hsl1 _ _ (by omega)) slots_le hs5 ((hk5.reg' hm5 (by simp))) (hm5.kept hwf5) (hrv _ _)
   have hW5 : NativeRustcVm.WordAt st5.data.dmem (off (fb m0) (976 + 8 * (i0 + 1)))
       ((S L bl m0).getD (i0 + 1) 0).toUInt64 := by
-    have := wordAt_write_eq hm5 (b := off (fb m0) (976 + 8 * i0)) (o := 8) rfl (by decide) (.reg .rdi)
+    have := wordAt_write_eq hm5 (b := off (fb m0) (976 + 8 * i0)) (o := 8) rfl (by native_decide) (.reg .rdi)
       (hwr5.find (by simp)) hh4
     rwa [off_off, show 976 + 8 * i0 + 8 = 976 + 8 * (i0 + 1) by omega] at this
   have hsz5 : SizesAt st5.data.dmem L bl m0 (i0 + 2) :=

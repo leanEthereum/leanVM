@@ -125,7 +125,7 @@ theorem rec_shift {R : E} {j k : ℕ} {v : E} (h : LoadHolds rd (R * gen ^ (5 * 
   rwa [show 5 * (j + 1) + k = 5 * j + (5 + k) by ring]
 
 theorem word_g2' : word 4 0 = gen ^ 2 := by
-  rw [show (4 : ℕ) = 2 ^ 2 from rfl]; exact word_two_pow (by decide)
+  rw [show (4 : ℕ) = 2 ^ 2 from rfl]; exact word_two_pow (by native_decide)
 
 /-- **The round's squeeze**: on the two coefficients packed from `12` and `21`, the padding run
 at `35` and the capacity loaded through the record's pointer naming `S`, the permutation writes the

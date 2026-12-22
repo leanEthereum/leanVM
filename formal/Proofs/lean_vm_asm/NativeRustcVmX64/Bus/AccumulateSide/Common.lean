@@ -131,17 +131,17 @@ theorem pre_of [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcV
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
     h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35⟩
 
-theorem le_F : F ≤ N := by decide
-theorem le_ee : F + eqEvalFnStack ≤ N := by decide
-theorem le_mul : F + ewMulStack ≤ N := by decide
-theorem le_bf : F + blockFormStack ≤ N := by decide
-theorem le_as : F + formBufAddScaledStack ≤ N := by decide
-theorem le_pw : F + paddingWeightStack ≤ N := by decide
-theorem le_ev : F + evaluateStack ≤ N := by decide
+theorem le_F : F ≤ N := by native_decide
+theorem le_ee : F + eqEvalFnStack ≤ N := by native_decide
+theorem le_mul : F + ewMulStack ≤ N := by native_decide
+theorem le_bf : F + blockFormStack ≤ N := by native_decide
+theorem le_as : F + formBufAddScaledStack ≤ N := by native_decide
+theorem le_pw : F + paddingWeightStack ≤ N := by native_decide
+theorem le_ev : F + evaluateStack ≤ N := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-theorem slots_ge : ∀ p ∈ slots, 240 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 240 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem isLoc_of_loc0 {s : Sym} (h : loc0 s = true) : isLoc s = true := by
   match s, h with

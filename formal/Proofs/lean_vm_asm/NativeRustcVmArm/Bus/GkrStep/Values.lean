@@ -127,12 +127,12 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
       #[multilinearEval h0 y, multilinearEval h1 y, multilinearEval h2 y] s m' →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m', Host.addrOf (k+b25Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k+b19Offset)⟩ := by
-  refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl hi.fr (b19_in_code.trans hp.1 (by decide)) run_b19 rfl rfl
-    (by decide) (by decide) fun st hf hd hm hpc ↦ ?_
-  have hi19 := hi.keepData h hf (hi.args.block hm (by decide)) (by rw [hd]; exact hi.ts)
+  refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl hi.fr (b19_in_code.trans hp.1 (by native_decide)) run_b19 rfl rfl
+    (by native_decide) (by native_decide) fun st hf hd hm hpc ↦ ?_
+  have hi19 := hi.keepData h hf (hi.args.block hm (by native_decide)) (by rw [hd]; exact hi.ts)
     (fun _ _ _ hv ↦ by rw [hd]; exact hv)
   rw [Nat.add_assoc, b19_next] at hpc
-  refine mle_call h hmle (o := 1544) (by decide) hf hpc hi19.c0 hi19.ysAt hi.sz0 hi.ysize
+  refine mle_call h hmle (o := 1544) (by native_decide) hf hpc hi19.c0 hi19.ysAt hi.sz0 hi.ysize
     (reg_loc hm (r := .X0) (o := 1952) rfl)
     ((reg_of hm (r := .X1) (r' := .X23) rfl).trans (reg_of hm (r := .X3) (r' := .X23) rfl).symm)
     (reg_loc hm (r := .X2) (o := 1544) rfl)
@@ -140,11 +140,11 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
     (reg_loc hm (r := .X4) (o := 1904) rfl)
     ((reg_of hm (r := .X5) (r' := .X19) rfl).trans hi.args.step) fun m20 hf20 v0 hr20 hl20 ht20 _ ↦ ?_
   have hi20 := hi19.afterCall h hf20 hr20 hl20 ht20
-  refine run_out h hf20 hi20.args (b20_in_code.trans hp.1 (by decide)) run_b20 rfl (o := 0) (n := 24)
-    (by decide) (by decide +kernel) fun s20 hF20 hm20 hd20 hT20 pc20 ↦ ?_
-  have h20 := hi20.afterOut h hF20 (by decide) hm20 (by decide) hd20 hT20
-  have w0 := copy_frame_word hm20 (j := 0) (o := 1952) (by decide) v0
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  refine run_out h hf20 hi20.args (b20_in_code.trans hp.1 (by native_decide)) run_b20 rfl (o := 0) (n := 24)
+    (by native_decide) (by native_decide) fun s20 hF20 hm20 hd20 hT20 pc20 ↦ ?_
+  have h20 := hi20.afterOut h hF20 (by native_decide) hm20 (by native_decide) hd20 hT20
+  have w0 := copy_frame_word hm20 (j := 0) (o := 1952) (by native_decide) v0
+    (by native_decide) (by native_decide) (by native_decide)
   have x2 : s20.data.regs.X2.toBitVec = loc m0 1640 := by
     show (s20.data.regs.getXReg .X2).toBitVec = _
     rw [hm20.regs .X2 _ rfl]
@@ -152,7 +152,7 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
     change (m20.regs.getXReg .X25).toBitVec + BitVec.ofNat 64 96 = _
     rw [hi20.args.children, add_loc]
   rw [Nat.add_assoc, b20_next] at pc20
-  refine mle_call h hmle (o := 1640) (by decide) hF20 pc20 h20.c1 h20.ysAt hi.sz1 hi.ysize
+  refine mle_call h hmle (o := 1640) (by native_decide) hF20 pc20 h20.c1 h20.ysAt hi.sz1 hi.ysize
     (reg_loc hm20 (r := .X0) (o := 1952) rfl)
     ((reg_of hm20 (r := .X1) (r' := .X23) rfl).trans (reg_of hm20 (r := .X3) (r' := .X23) rfl).symm)
     x2 ((congrArg UInt64.toNat (reg_of hm20 (r := .X3) (r' := .X23) rfl)).trans hi20.args.arity)
@@ -160,14 +160,14 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
     ((reg_of hm20 (r := .X5) (r' := .X19) rfl).trans hi20.args.step) fun m21 hf21 v1 hr21 hl21 ht21 hk21 ↦ ?_
   have hi21 := h20.afterCall h hf21 hr21 hl21 ht21
   have w0' : EWAt m21.dmem (dst m0 0) (multilinearEval h0 y) :=
-    hk21 0 _ (by rw [NativeRustcVm.length_ewBytes]; decide) w0
-  refine run_out h hf21 hi21.args (b21_in_code.trans hp.1 (by decide)) run_b21 rfl (o := 24) (n := 24)
-    (by decide) (by decide +kernel) fun s21 hF21 hm21 hd21 hT21 pc21 ↦ ?_
-  have h21 := hi21.afterOut h hF21 (by decide) hm21 (by decide) hd21 hT21
-  have w1 := copy_frame_word hm21 (j := 24) (o := 1952) (by decide) v1
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    hk21 0 _ (by rw [NativeRustcVm.length_ewBytes]; native_decide) w0
+  refine run_out h hf21 hi21.args (b21_in_code.trans hp.1 (by native_decide)) run_b21 rfl (o := 24) (n := 24)
+    (by native_decide) (by native_decide) fun s21 hF21 hm21 hd21 hT21 pc21 ↦ ?_
+  have h21 := hi21.afterOut h hF21 (by native_decide) hm21 (by native_decide) hd21 hT21
+  have w1 := copy_frame_word hm21 (j := 24) (o := 1952) (by native_decide) v1
+    (by native_decide) (by native_decide) (by native_decide)
   have w0'' : EWAt s21.data.dmem (dst m0 0) (multilinearEval h0 y) :=
-    out_keep h (by decide) (by rw [NativeRustcVm.length_ewBytes]; decide)
+    out_keep h (by native_decide) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
       (Or.inl (by rw [NativeRustcVm.length_ewBytes])) w0' hd21
   have x2' : s21.data.regs.X2.toBitVec = loc m0 1736 := by
     show (s21.data.regs.getXReg .X2).toBitVec = _
@@ -176,7 +176,7 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
     change (m21.regs.getXReg .X25).toBitVec + BitVec.ofNat 64 192 = _
     rw [hi21.args.children, add_loc]
   rw [Nat.add_assoc, b21_next] at pc21
-  refine mle_call h hmle (o := 1736) (by decide) hF21 pc21 h21.c2 h21.ysAt hi.sz2 hi.ysize
+  refine mle_call h hmle (o := 1736) (by native_decide) hF21 pc21 h21.c2 h21.ysAt hi.sz2 hi.ysize
     (reg_loc hm21 (r := .X0) (o := 1952) rfl)
     ((reg_of hm21 (r := .X1) (r' := .X23) rfl).trans (reg_of hm21 (r := .X3) (r' := .X23) rfl).symm)
     x2' ((congrArg UInt64.toNat (reg_of hm21 (r := .X3) (r' := .X23) rfl)).trans hi21.args.arity)
@@ -184,19 +184,19 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
     ((reg_of hm21 (r := .X5) (r' := .X19) rfl).trans hi21.args.step) fun m22 hf22 v2 hr22 hl22 ht22 hk22 ↦ ?_
   have hi22 := h21.afterCall h hf22 hr22 hl22 ht22
   have w02 : EWAt m22.dmem (dst m0 0) (multilinearEval h0 y) :=
-    hk22 0 _ (by rw [NativeRustcVm.length_ewBytes]; decide) w0''
+    hk22 0 _ (by rw [NativeRustcVm.length_ewBytes]; native_decide) w0''
   have w12 : EWAt m22.dmem (dst m0 24) (multilinearEval h1 y) :=
-    hk22 24 _ (by rw [NativeRustcVm.length_ewBytes]; decide) w1
-  refine run_out h hf22 hi22.args (b22_in_code.trans hp.1 (by decide)) run_b22 rfl (o := 48) (n := 24)
-    (by decide) (by decide +kernel) fun s22 hF22 hm22 hd22 hT22 pc22 ↦ ?_
-  have h22 := hi22.afterOut h hF22 (by decide) hm22 (by decide) hd22 hT22
-  have w2 := copy_frame_word hm22 (j := 48) (o := 1952) (by decide) v2
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    hk22 24 _ (by rw [NativeRustcVm.length_ewBytes]; native_decide) w1
+  refine run_out h hf22 hi22.args (b22_in_code.trans hp.1 (by native_decide)) run_b22 rfl (o := 48) (n := 24)
+    (by native_decide) (by native_decide) fun s22 hF22 hm22 hd22 hT22 pc22 ↦ ?_
+  have h22 := hi22.afterOut h hF22 (by native_decide) hm22 (by native_decide) hd22 hT22
+  have w2 := copy_frame_word hm22 (j := 48) (o := 1952) (by native_decide) v2
+    (by native_decide) (by native_decide) (by native_decide)
   have w03 : EWAt s22.data.dmem (dst m0 0) (multilinearEval h0 y) :=
-    out_keep h (by decide) (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (Or.inl (by rw [NativeRustcVm.length_ewBytes]; decide)) w02 hd22
+    out_keep h (by native_decide) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (Or.inl (by rw [NativeRustcVm.length_ewBytes]; native_decide)) w02 hd22
   have w13 : EWAt s22.data.dmem (dst m0 24) (multilinearEval h1 y) :=
-    out_keep h (by decide) (by rw [NativeRustcVm.length_ewBytes]; decide)
+    out_keep h (by native_decide) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
       (Or.inl (by rw [NativeRustcVm.length_ewBytes])) w12 hd22
   have vs := values_at w03 w13 w2
   have hlen : xs.size + m0.regs.X1.toNat ≤ 63 := hi.size
@@ -220,30 +220,30 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
     simp [CmpOp.apply, low_W64, BitVec.ult]
     omega
   simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b22_next] at pc22
-  refine at_pc pc22 (run_out h hF22 h22.args (b23_in_code.trans hp.1 (by decide)) run_b23 rfl (o := 72) (n := 32)
-    (by decide) (by decide +kernel) fun s23 hF23 hm23 hd23 hT23 pc23 ↦ ?_)
-  have h23 := h22.afterOut h hF23 (by decide) hm23 (by decide) hd23 hT23
+  refine at_pc pc22 (run_out h hF22 h22.args (b23_in_code.trans hp.1 (by native_decide)) run_b23 rfl (o := 72) (n := 32)
+    (by native_decide) (by native_decide) fun s23 hF23 hm23 hd23 hT23 pc23 ↦ ?_)
+  have h23 := h22.afterOut h hF23 (by native_decide) hm23 (by native_decide) hd23 hT23
   have len23 : WordAt s23.data.dmem (dst m0 72) (y.size+xs.size).toUInt64 := by
-    have hw := Bus.wordAt_write hm23 (r := 1) (o := 72) (v := .reg .X8) rfl (by decide) (by decide +kernel)
+    have hw := Bus.wordAt_write hm23 (r := 1) (o := 72) (v := .reg .X8) rfl (by native_decide) (by native_decide)
     simp only [Sym.eval, Env.ofMachine_regs, UInt64.ofBitVec_toBitVec, h8] at hw
     exact hw
   have vs23 : EWsAt s23.data.dmem m0.regs.X2.toBitVec
       [multilinearEval h0 y, multilinearEval h1 y, multilinearEval h2 y] := by
-    exact keep_values h (by decide) (by decide) vs hd23
+    exact keep_values h (by native_decide) (by native_decide) vs hd23
   have hs := pre_step h
   have hylen : y.toList.length = m0.regs.X1.toNat := by rw [Array.length_toList, hi.ysize]
   have hy0 : 0 < y.toList.length := by omega
   have vY0 : EWAt s23.data.dmem (dst m0 80) y.toList[0] :=
-    copy_frame_word hm23 (j := 80) (o := 1904) (by decide)
+    copy_frame_word hm23 (j := 80) (o := 1904) (by native_decide)
       (by simpa only [add_loc, Nat.mul_zero, Nat.add_zero] using NativeRustcVm.ewsAt_getElem h22.ysAt hy0)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by native_decide) (by native_decide) (by native_decide)
   have hc23 : SBool.eval (envP m0 s22.data) (.cmp .eq .W64 (.reg .X19) (.lit 1)) =
       decide (m0.regs.X1.toNat = 1) := by
     change CmpOp.eq.apply .W64 (s22.data.regs.getXReg .X19).toBitVec 1#64 = _
     rw [h22.args.step]
     rcases hs with hs | hs
-    · rw [show m0.regs.X1 = 1 from UInt64.toNat_inj.mp hs]; decide
-    · rw [show m0.regs.X1 = 2 from UInt64.toNat_inj.mp hs]; decide
+    · rw [show m0.regs.X1 = 1 from UInt64.toNat_inj.mp hs]; native_decide
+    · rw [show m0.regs.X1 = 2 from UInt64.toNat_inj.mp hs]; native_decide
   simp only [PcOk, hc23, Nat.add_assoc, b23_next] at pc23
   rcases hs with hs | hs
   · simp only [hs, decide_true, ↓reduceIte] at pc23
@@ -254,17 +254,17 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
       ⟨hF23, h23.args, hi.size, hi.ysize, rfl, h23.xsAt, vs23, len23, ?_, h23.ts, hi.run⟩)
     rw [hy, NativeRustcVm.ewsAt_singleton]
     exact vY0
-  · simp only [hs, show (2 : Nat) ≠ 1 by decide, decide_false, Bool.false_eq_true, ↓reduceIte] at pc23
-    refine at_pc pc23 (run_out h hF23 h23.args (b24_in_code.trans hp.1 (by decide)) run_b24 rfl (o := 104) (n := 24)
-      (by decide) (by decide +kernel) fun s24 hF24 hm24 hd24 hT24 pc24 ↦ ?_)
-    have h24 := h23.afterOut h hF24 (by decide) hm24 (by decide) hd24 hT24
+  · simp only [hs, show (2 : Nat) ≠ 1 by native_decide, decide_false, Bool.false_eq_true, ↓reduceIte] at pc23
+    refine at_pc pc23 (run_out h hF23 h23.args (b24_in_code.trans hp.1 (by native_decide)) run_b24 rfl (o := 104) (n := 24)
+      (by native_decide) (by native_decide) fun s24 hF24 hm24 hd24 hT24 pc24 ↦ ?_)
+    have h24 := h23.afterOut h hF24 (by native_decide) hm24 (by native_decide) hd24 hT24
     have hy1 : 1 < y.toList.length := by omega
     have vY1 : EWAt s24.data.dmem (dst m0 104) y.toList[1] :=
-      copy_frame_word hm24 (j := 104) (o := 1928) (by decide)
+      copy_frame_word hm24 (j := 104) (o := 1928) (by native_decide)
         (by simpa only [add_loc] using NativeRustcVm.ewsAt_getElem h23.ysAt hy1)
-        (by decide +kernel) (by decide +kernel) (by decide +kernel)
+        (by native_decide) (by native_decide) (by native_decide)
     have vY0' : EWAt s24.data.dmem (dst m0 80) y.toList[0] :=
-      out_keep h (by decide) (by rw [NativeRustcVm.length_ewBytes]; decide)
+      out_keep h (by native_decide) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
         (Or.inl (by rw [NativeRustcVm.length_ewBytes])) vY0 hd24
     have hy : y.toList = [y.toList[0], y.toList[1]] := pair_list (hylen.trans hs)
     have vy24 : EWsAt s24.data.dmem (dst m0 80) y.toList := by
@@ -272,11 +272,11 @@ public theorem eval_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) (hmle 
         NativeRustcVm.ewsAt_append, List.length_singleton, NativeRustcVm.ewsAt_singleton,
         NativeRustcVm.ewsAt_singleton, add_dst]
       exact ⟨vY0',vY1⟩
-    have len24 := out_keep h (by decide) (by rw [NativeRustcVm.length_wordBytes]; decide)
-      (Or.inl (by rw [NativeRustcVm.length_wordBytes]; decide)) len23 hd24
+    have len24 := out_keep h (by native_decide) (by rw [NativeRustcVm.length_wordBytes]; native_decide)
+      (Or.inl (by rw [NativeRustcVm.length_wordBytes]; native_decide)) len23 hd24
     have vs24 : EWsAt s24.data.dmem m0.regs.X2.toBitVec
         [multilinearEval h0 y, multilinearEval h1 y, multilinearEval h2 y] := by
-      exact keep_values h (by decide) (by decide) vs23 hd24
+      exact keep_values h (by native_decide) (by native_decide) vs23 hd24
     simp only [PcOk, Nat.add_assoc, b24_next] at pc24
     exact at_pc pc24 (hcopy s24.data ⟨hF24, h24.args, hi.size, hi.ysize, rfl, h24.xsAt,
       vs24, len24, vy24, h24.ts, hi.run⟩)

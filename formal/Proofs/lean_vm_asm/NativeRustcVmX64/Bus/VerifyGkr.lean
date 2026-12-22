@@ -38,9 +38,9 @@ theorem le_rs : 128 + readScalarStack ≤ verifyGkrStack :=
   Nat.add_le_add_left (Nat.le_max_left _ _) _
 theorem le_gl : 128 + gkrLayersStack ≤ verifyGkrStack :=
   Nat.add_le_add_left (Nat.le_max_right _ _) _
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_call : ∀ p ∈ slots, 0 ≤ p.1 ∧ 64 + 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_call : ∀ p ∈ slots, 0 ≤ p.1 ∧ 64 + 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
@@ -208,7 +208,7 @@ theorem fail_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {d : MachineDa
     rw [inRange_toNat (pre_out h).2.1]
     omega
   · rw [hrun]
-    have := wordAt_write hm' (r := 1) (o := 0) rfl (by decide) hw0
+    have := wordAt_write hm' (r := 1) (o := 0) rfl (by native_decide) hw0
     rwa [off_zero] at this
   · intro _ _ _ _ he
     rw [hrun] at he
@@ -281,17 +281,17 @@ theorem tail_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {d : MachineDa
       fun st' hm' hpc' hrsp' hsame hso hsv ↦ .done _ ⟨hpc', hrsp', ?_, ?_, ?_, hsv⟩
     · rw [hrun, hrl]
       refine ⟨?_, ?_⟩
-      · have := wordAt_write hm' (r := 1) (o := 0) rfl (by decide) hw0
+      · have := wordAt_write hm' (r := 1) (o := 0) rfl (by native_decide) hw0
         rwa [off_zero] at this
       · have hy' := (ewAt_iff.mp hy)
         rw [off_off, off_off] at hy'
         refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
         · have e := load_local (rest := [(reg m0 .rdi, 32)]) (ret := 0) (hd5 ▸ hy'.1)
-          simpa only [e, UInt64.ofBitVec_toBitVec] using wordAt_write hm' (r := 1) (o := 8) rfl (by decide) hw8
+          simpa only [e, UInt64.ofBitVec_toBitVec] using wordAt_write hm' (r := 1) (o := 8) rfl (by native_decide) hw8
         · have e := load_local (rest := [(reg m0 .rdi, 32)]) (ret := 0) (hd5 ▸ hy'.2.1)
-          simpa only [e, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm' (r := 1) (o := 16) rfl (by decide) hw16
+          simpa only [e, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm' (r := 1) (o := 16) rfl (by native_decide) hw16
         · have e := load_local (rest := [(reg m0 .rdi, 32)]) (ret := 0) (hd5 ▸ hy'.2.2)
-          simpa only [e, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm' (r := 1) (o := 24) rfl (by decide) hw24
+          simpa only [e, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm' (r := 1) (o := 24) rfl (by native_decide) hw24
     · intro c pt vs s' he
       rw [hrun, hrl] at he
       simp only [Option.bind_some, Option.some.injEq, Prod.mk.injEq] at he
@@ -319,7 +319,7 @@ theorem rs_pre (h : VerifyGkrPre a s0 m0) {d : MachineData} (hat : At m0 128 d)
   unfold ReadScalarPre
   rw [hsi, hdi]
   refine ⟨c.stackOk hat le_rs, c.rcAt hat le_rs, hts, c.tstateOk hat le_rs,
-    c.outOk_frame hat le_rs (o := 64) (n := 32) (by omega) (by omega), got_pass h fr le_rs (by decide) ?_⟩
+    c.outOk_frame hat le_rs (o := 64) (n := 32) (by omega) (by omega), got_pass h fr le_rs (by native_decide) ?_⟩
   intro l hl b hb
   have hl' : l ∈ (["memcpy", "memset"] : List Label) := List.Sublist.subset (by decide : (["memcpy"] : List Label).Sublist ["memcpy", "memset"]) hl
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -467,24 +467,24 @@ private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
   have hl88 := load_local (rest := [(reg m0 .rcx, 1592)]) (ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec) (hel2.2.2)
   have hgs7 : GkrStateWAt st7.data.dmem (reg m0 .rcx) ⟨#[sh, sh, cnt], #[]⟩ := by
     refine ⟨rfl, ews3 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_, ⟨Nat.zero_le _, ?_, ewsAt_nil _ _⟩⟩
-    · simpa only [hl16, UInt64.ofBitVec_toBitVec, off_zero] using wordAt_write hm7 (r := 1) (o := 0) rfl (by decide) hv0
-    · simpa only [hl24, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 8) rfl (by decide) hv8
-    · simpa only [hl32, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 16) rfl (by decide) hv16
-    · simpa only [hl16, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 24) rfl (by decide) hv24
-    · simpa only [hl24, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 32) rfl (by decide) hv32
-    · simpa only [hl32, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 40) rfl (by decide) hv40
-    · simpa only [hl72, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 48) rfl (by decide) hv48
-    · simpa only [hl80, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 56) rfl (by decide) hv56
-    · simpa only [hl88, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 64) rfl (by decide) hv64
+    · simpa only [hl16, UInt64.ofBitVec_toBitVec, off_zero] using wordAt_write hm7 (r := 1) (o := 0) rfl (by native_decide) hv0
+    · simpa only [hl24, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 8) rfl (by native_decide) hv8
+    · simpa only [hl32, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 16) rfl (by native_decide) hv16
+    · simpa only [hl16, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 24) rfl (by native_decide) hv24
+    · simpa only [hl24, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 32) rfl (by native_decide) hv32
+    · simpa only [hl32, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 40) rfl (by native_decide) hv40
+    · simpa only [hl72, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 48) rfl (by native_decide) hv48
+    · simpa only [hl80, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 56) rfl (by native_decide) hv56
+    · simpa only [hl88, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 1) (o := 64) rfl (by native_decide) hv64
     · have hlen := wordAt_write hm7 (r := 1) (o := 72) (b := reg m0 .rcx) (sz := 1592)
-        rfl (by decide) (v := .lit 0) hv72
-      rw [show ([] : List EW).length.toUInt64 = UInt64.ofBitVec 0#64 by decide]
+        rfl (by native_decide) (v := .lit 0) hv72
+      rw [show ([] : List EW).length.toUInt64 = UInt64.ofBitVec 0#64 by native_decide]
       simpa only [Sym.eval] using hlen
   have hcnt7 : NativeRustcVm.EWAt st7.data.dmem (off fb 40) cnt := by
     refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-    · simpa only [hl72, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 0) (o := 40) rfl (by decide) hc40
-    · simpa only [hl80, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm7 (r := 0) (o := 48) rfl (by decide) hc48
-    · simpa only [hl88, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm7 (r := 0) (o := 56) rfl (by decide) hc56
+    · simpa only [hl72, UInt64.ofBitVec_toBitVec] using wordAt_write hm7 (r := 0) (o := 40) rfl (by native_decide) hc40
+    · simpa only [hl80, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm7 (r := 0) (o := 48) rfl (by native_decide) hc48
+    · simpa only [hl88, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm7 (r := 0) (o := 56) rfl (by native_decide) hc56
   have hat7 : At m0 128 st7.data := fr7.at_ c (by omega) (outs_not_rc h)
   have edi7 : reg st7.data .rdi = t := (hm7.regs _ _ hdi7).trans hreg6.r12
   have esi7 : reg st7.data .rsi = reg m0 .rdx := (hm7.regs _ _ hsi7).trans hreg6.r15
@@ -506,7 +506,7 @@ private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
   refine fr7.call (c := 0) (Nc := gkrLayersStack) (lo := 8) (len := 0)
     (X := fun q ↦ NativeRustcVm.InRange t tstateBytes q ∨
       NativeRustcVm.InRange (reg m0 .rcx) gkrStateBytes q)
-    hS N_ge (by omega) le_gl (by decide) (by omega) (outs_not_frame h)
+    hS N_ge (by omega) le_gl (by native_decide) (by omega) (outs_not_frame h)
     (fun q hq ↦ .inl (.inr hq)) (hgl s2 _) hpc7 hpre7
     (fun m' hq ↦ ⟨?_, hq.2.2.2⟩) fun m8 fr8 hq8 hso8 hcs8 ↦ ?_
   · have := hq.2.2.1
@@ -519,7 +519,7 @@ private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
   obtain ⟨hal, hok, -, -⟩ := hq8
   rw [esi7] at hal hok
   rw [edi7, edx7] at hok
-  have hcnt8 := keep_local h fr7 le_gl (o := 40) (by decide) hso8 (by
+  have hcnt8 := keep_local h fr7 le_gl (o := 40) (by native_decide) hso8 (by
     intro i hi hq
     have hf : NativeRustcVm.InRange fb 128 (off fb (40 + i)) := inRange_off_self (by omega) (by omega)
     rcases hq with hq | hq
@@ -607,19 +607,19 @@ theorem verifyGkr_spec (hp : Placed code k)
     have hl1 := load_local (rest := []) (ret := (Host.addrOf (k + b2Offset + b2.length)).toBitVec) (hd3 ▸ hel1.2.1)
     have hl2 := load_local (rest := []) (ret := (Host.addrOf (k + b2Offset + b2.length)).toBitVec) (hd3 ▸ hel1.2.2)
     refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-    · simpa only [hl0, UInt64.ofBitVec_toBitVec] using wordAt_write hm4 (r := 0) (o := 16) rfl (by decide) hw16
-    · simpa only [hl1, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm4 (r := 0) (o := 24) rfl (by decide) hw24
-    · simpa only [hl2, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm4 (r := 0) (o := 32) rfl (by decide) hw32
+    · simpa only [hl0, UInt64.ofBitVec_toBitVec] using wordAt_write hm4 (r := 0) (o := 16) rfl (by native_decide) hw16
+    · simpa only [hl1, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm4 (r := 0) (o := 24) rfl (by native_decide) hw24
+    · simpa only [hl2, UInt64.ofBitVec_toBitVec, off_off] using wordAt_write hm4 (r := 0) (o := 32) rfl (by native_decide) hw32
   have hts4 : TStateAt st4.data.dmem t a s1 :=
     (hd3 ▸ hts2).frame (hm4.kept hwf3) (fun q hq ↦ c.stack_not_t (c.inRange_frame hq)) hs4
   refine rs_call h hrs fr4 hpc4 ((hm4.regs _ _ hsi4).trans hreg3.r12)
     ((hm4.regs _ _ hdi4).trans (eval_ptr0 64)) hts4 fun m5 fr5 hout5 hnext5 hcs5 hso5 ↦ ?_
   have hreg5 := hreg4.call hcs5
-  have hsh5 := keep_local h fr4 le_rs (o := 16) (by decide) hso5 (by
+  have hsh5 := keep_local h fr4 le_rs (o := 16) (by native_decide) hso5 (by
     intro i hi hq
     rcases hq with hq | hq
     · have hfb0 := c.noWrap_frame
-      have hb := fb_off_toNat hS N_ge (j := 64) (by decide)
+      have hb := fb_off_toNat hS N_ge (j := 64) (by native_decide)
       have hq0 := fb_off_toNat hS N_ge (j := 16 + i) (by omega)
       have := hS.2.1
       rw [inRange_toNat (by rw [hb]; omega), hb, hq0] at hq

@@ -165,12 +165,12 @@ theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : BitVec 64}
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
   have hf : formBufBytes = 7912 := rfl
-  have hb : formsBytes = 142416 := by decide +kernel
+  have hb : formsBytes = 142416 := by native_decide
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
   exact NativeRustcVm.Tables.FormBufAt.of_same (h.forms t ht s hs')
-    (hs.sub (by rw [hb, hf]; rw [show nTables = 6 by decide +kernel] at h2; omega))
+    (hs.sub (by rw [hb, hf]; rw [show nTables = 6 by native_decide] at h2; omega))
 
 /-- **The forms with the owner's form of the side replaced.** -/
 theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
@@ -184,8 +184,8 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
   have hG := h.size
   have hrow := h.row_size
   have hf : formBufBytes = 7912 := rfl
-  have hfs : formsBytes = 142416 := by decide +kernel
-  rw [show nTables = 6 by decide +kernel] at hG
+  have hfs : formsBytes = 142416 := by native_decide
+  rw [show nTables = 6 by native_decide] at hG
   have ho6 : o < 6 := by rw [hG] at ho; exact ho
   have hs3 : s < 3 := by rw [hrow o ho] at hs; exact hs
   have key : ∀ t s', t < 6 → s' < 3 → 3 * t + s' ≠ 3 * o + s →

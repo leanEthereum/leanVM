@@ -32,21 +32,21 @@ open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC)
 
 @[expose] public section
 
-theorem vtTie03 : vtTieCheck (refSideC 3 .push) vtBTerms03 = true := by decide +kernel
+theorem vtTie03 : vtTieCheck (refSideC 3 .push) vtBTerms03 = true := by native_decide
 
-theorem vtTie13 : vtTieCheck (refSideC 3 .pull) vtBTerms13 = true := by decide +kernel
+theorem vtTie13 : vtTieCheck (refSideC 3 .pull) vtBTerms13 = true := by native_decide
 
-theorem vtTie04 : vtTieCheck (refSideC 4 .push) vtBTerms04 = true := by decide +kernel
+theorem vtTie04 : vtTieCheck (refSideC 4 .push) vtBTerms04 = true := by native_decide
 
-theorem vtTie14 : vtTieCheck (refSideC 4 .pull) vtBTerms14 = true := by decide +kernel
+theorem vtTie14 : vtTieCheck (refSideC 4 .pull) vtBTerms14 = true := by native_decide
 
-theorem vtTie02 : vtTieCheck (refSideC 2 .push) vtBTerms02 = true := by decide +kernel
+theorem vtTie02 : vtTieCheck (refSideC 2 .push) vtBTerms02 = true := by native_decide
 
-theorem vtTie12 : vtTieCheck (refSideC 2 .pull) vtBTerms12 = true := by decide +kernel
+theorem vtTie12 : vtTieCheck (refSideC 2 .pull) vtBTerms12 = true := by native_decide
 
-theorem vtTie01 : vtTieCheck (refSideC 1 .push) vtBTerms01 = true := by decide +kernel
+theorem vtTie01 : vtTieCheck (refSideC 1 .push) vtBTerms01 = true := by native_decide
 
-theorem vtTie11 : vtTieCheck (refSideC 1 .pull) vtBTerms11 = true := by decide +kernel
+theorem vtTie11 : vtTieCheck (refSideC 1 .pull) vtBTerms11 = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables
@@ -74,7 +74,7 @@ theorem vt_tie_pull : ∀ t : Fin 6, vtTieCheck (refSideC t .pull) (vtBT 1 t) = 
   | 0 => vtTie10 | 1 => vtTie11 | 2 => vtTie12 | 3 => vtTie13 | 4 => vtTie14 | 5 => vtTie15
 
 theorem vt_bt_count : ∀ t : Fin 6, vtBT 2 t = (vtCountCols.getD t []).map fun l ↦ [[([l], 1)]] := by
-  decide
+  native_decide
 
 /-- A tie of lists, one entry at a time. -/
 theorem vtTieCheck_cons (s : List FormC) (ss : List (List FormC)) (b : List (List (List ℕ × ℕ)))
@@ -341,7 +341,7 @@ theorem vt_padTie_pull : ∀ t : Fin 6,
 
 theorem vt_pushPad_data : ∀ t : Fin 6,
     (vtPushPadData.filter fun x ↦ x.2.1 = (t : ℕ)).map (·.2.2.2) = (vtPadsT t).map vtNz := by
-  decide
+  native_decide
 
 theorem vt_padding (t : ℕ) :
     (tables.getD t default).padding = (paddingRowK (tables.getD t default)).map ofK := by
@@ -411,7 +411,7 @@ theorem vt_padSum_pull (rows : List ℕ) (p : List E) (β : E) (W : List E) (S p
 theorem vt_countPad_data : ∀ t : Fin 6,
     (vtCountPadData.filter fun x ↦ x.2.1 = (t : ℕ)).map (·.2.2.2) =
       (vtCountCols.getD t []).map fun _ ↦ [] := by
-  decide
+  native_decide
 
 theorem vt_countPad_zero : ∀ t : Fin 6, ∀ l ∈ vtCountCols.getD t [],
     (paddingRowK (tables.getD t default)).getD l 0 = 0 := by
@@ -655,7 +655,7 @@ theorem vt_push_count : ∀ t : Fin 6,
     (vtPushPadData.filter fun x ↦ x.2.1 = (t : ℕ)).length = (vtBT 0 t).length ∧
     (vtPushPadData.filter fun x ↦ x.2.1 = (t : ℕ)).length = (vtBT 1 t).length ∧
     (vtCountPadData.filter fun x ↦ x.2.1 = (t : ℕ)).length = (vtCountCols.getD t []).length := by
-  decide
+  native_decide
 
 /-- **Table `t`'s forms** on the three sides, at any row. -/
 theorem vt_forms (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memory : List E)

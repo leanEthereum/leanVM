@@ -25,7 +25,7 @@ theorem fail (hp : Placed code k) (h : RoundPolyPre a s c e m0) (hf : RFrame m0 
   have hwf := Bus.wf_frame h.1 (by decide : 144 ≤ roundPolyStack) hf.kept
   have hm := Bus.match_frame h.1 (by decide : 144 ≤ roundPolyStack) (by decide : 144 % 16 = 0) hf.sp
   refine exec_then hk run_b12 hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨hret, hsaved⟩ := hf.exit hm' hwf (by decide)
+  obtain ⟨hret, hsaved⟩ := hf.exit hm' hwf (by native_decide)
   have hx0 : st.data.regs.X0 = 0 := UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl)
   have hd := hm'.dmem_eq hwf rfl
   refine Eventually.done _ ⟨hpc.trans hret, ?_, ?_, ?_, ?_, hsaved⟩

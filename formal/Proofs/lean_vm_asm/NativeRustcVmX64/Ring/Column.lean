@@ -29,15 +29,15 @@ private theorem sp_le : 1600 + stackPointStack ≤ columnWeightStack :=
   Nat.add_le_add_left (Nat.le_max_left ..) _
 private theorem eq_le : 1600 + eqEvalStack ≤ columnWeightStack :=
   Nat.add_le_add_left (Nat.le_max_right ..) _
-private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1600 := by decide
+private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1600 := by native_decide
 
 private theorem wf {m d : MachineData} {ret : BitVec 64} (h : ColumnWeightPre m)
     (hk : Kept m.dmem d.dmem) : (env m d ret).WF := by
   obtain ⟨hst, hargs, _, _, ⟨ho, hos, hoa⟩, _⟩ := h
   have hap := apart_frame hos hst.1 frame_le
   exact frame_wf ⟨Mapped.keeps (frame_mapped hst frame_le) hk, frame_noWrap hst frame_le⟩
-    (rest2_ok (args_readable hargs (by decide)) ho hk)
-    (pairwise3 (args_apart hst hargs (by decide) frame_le) hap.symm hoa.symm)
+    (rest2_ok (args_readable hargs (by native_decide)) ho hk)
+    (pairwise3 (args_apart hst hargs (by native_decide) frame_le) hap.symm hoa.symm)
 
 section
 variable [Labels]
@@ -95,14 +95,14 @@ private theorem return_tag {m d : MachineData} {st : MachineState} {S : SState} 
     st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ColumnWeightPost m st.data := by
   have hwf := wf (ret := 0) h hf.kept
   obtain ⟨hsaved, hrsp⟩ := Frame.epilogue hf hwf hm he
-  have htag := wordAt_write hm (r := 2) (o := 0) rfl (by decide)
+  have htag := wordAt_write hm (r := 2) (o := 0) rfl (by native_decide)
     (fun i hi ↦ by rw [Nat.zero_add]; exact ht i hi)
   change NativeRustcVm.WordAt st.data.dmem (off (out m) 0) tag.toUInt64 at htag
   rw [off_zero] at htag
-  have hs := sameOutside_low hwf hm (r := 2) rfl (by decide) hws
+  have hs := sameOutside_low hwf hm (r := 2) rfl (by native_decide) hws
   refine ⟨hpc.trans (hf.load_ret h.1 frame_le), hrsp, hval _ (hv _ htag hs), ?_, hsaved⟩
   intro p hp
-  exact (hs p (fun hr ↦ hp (.inl (inRange_le hr (by decide))))).trans (hmid p hp)
+  exact (hs p (fun hr ↦ hp (.inl (inRange_le hr (by native_decide))))).trans (hmid p hp)
 
 /-- `column_weight` meets its contract. The equality evaluator writes after reading both inputs,
 so the output may overlap `x` just as permitted by the caller contract. -/
@@ -138,11 +138,11 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 (wf h fun _ h ↦ h)
     (fun _ _ ↦ rfl) hm0 fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hw1, hdi, hsi, hdx, hcx, h8, h9, hb⟩ := prologue_facts
-  have hf1 : CFrame m 0 s1.data := Frame.of_prologue Frame.entry (wf h fun _ h ↦ h) hm1 hpro slots_le (by decide)
+  have hf1 : CFrame m 0 s1.data := Frame.of_prologue Frame.entry (wf h fun _ h ↦ h) hm1 hpro slots_le (by native_decide)
   have hsp1 : rspOf s1.data = fb m := by rw [hf1.sp, off_zero]
   have hs1 : NativeRustcVm.SameOutside m.dmem s1.data.dmem
       (NativeRustcVm.InRange (stackBelow m columnWeightStack) columnWeightStack) :=
-    (sameOutside_low (wf h fun _ h ↦ h) hm1 (r := 0) rfl (by decide) hw1).mono
+    (sameOutside_low (wf h fun _ h ↦ h) hm1 (r := 0) rfl (by native_decide) hw1).mono
       (fun _ hr ↦ frame_in hst frame_le hr)
   have e1di : reg s1.data .rdi = reg m .rsi := hm1.regs .rdi _ hdi
   have e1si : reg s1.data .rsi = reg m .rdx := hm1.regs .rsi _ hsi
@@ -156,7 +156,7 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
     rw [e1dx, e1cx, e19]
     refine ⟨stackOk_callee hst hf1.kept hsp1 sp_le,
       ⟨⟨Mapped.keeps hpt.1.1 hf1.kept, hpt.1.2⟩, apart_callee hpt.2 hsp1 hn sp_le⟩,
-      ⟨Mapped.keeps (Mapped.sub hmapped (by decide)) hf1.kept, NativeRustcVm.NoWrap.sub hfnw (by decide)⟩,
+      ⟨Mapped.keeps (Mapped.sub hmapped (by native_decide)) hf1.kept, NativeRustcVm.NoWrap.sub hfnw (by native_decide)⟩,
       ?_, ?_, hlt⟩
     · unfold OffStack
       have hN := Nat.le_trans sp_le hn
@@ -175,12 +175,12 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
   have hf2 : CFrame m 8 s2.data := keep_tail hf1 hsv2 hrsp2 hs2 (by
     intro j hj hj' hR
     rcases hR with hR | hR
-    · exact NativeRustcVm.not_inRange_sub hfnw (by decide) hj' (.inr (by rw [cap_bytes]; omega)) hR
+    · exact NativeRustcVm.not_inRange_sub hfnw (by native_decide) hj' (.inr (by rw [cap_bytes]; omega)) hR
     · exact not_callee hst hsp1 sp_le hj' hR)
   have hs2' : NativeRustcVm.SameOutside m.dmem s2.data.dmem
       (NativeRustcVm.InRange (stackBelow m columnWeightStack) columnWeightStack) :=
     same_trans hs1 hs2 fun p hp ↦ hp.elim
-      (fun hr ↦ frame_in hst frame_le (inRange_of_off (hfnw.mono (by decide)) (by decide) hr))
+      (fun hr ↦ frame_in hst frame_le (inRange_of_off (hfnw.mono (by native_decide)) (by native_decide) hr))
       (callee_in hst hsp1 sp_le)
   have e2b : reg s2.data .rbx = out m := (hsv2.1 .rbx rfl).trans e1b
   have hwf2 := wf (ret := r2) h hf2.kept
@@ -203,15 +203,15 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
     obtain ⟨hmid, hw4, hdi, hsi, hdx, hcx, h8, hb⟩ := eqCall_facts
     have hf4 : CFrame m 0 s4.data := Frame.of_block hf2 hwf2 hm4 hmid slots_le
     have hsp4 : rspOf s4.data = fb m := by rw [hf4.sp, off_zero]
-    have hs4 := sameOutside_low hwf2 hm4 (r := 0) rfl (by decide) hw4
-    have hs4' := same_trans hs2' hs4 (fun _ hr ↦ frame_in hst frame_le (inRange_le hr (by decide)))
+    have hs4 := sameOutside_low hwf2 hm4 (r := 0) rfl (by native_decide) hw4
+    have hs4' := same_trans hs2' hs4 (fun _ hr ↦ frame_in hst frame_le (inRange_le hr (by native_decide)))
     have e4di : reg s4.data .rdi = off (out m) 8 := hm4.regs .rdi _ hdi
     have e4si : reg s4.data .rsi = off (fb m) 8 := (hm4.regs .rsi _ hsi).trans (eval_ptr0 8)
     have e4dx : reg s4.data .rdx = reg s2.data .rdx := hm4.regs .rdx _ hdx
     have e4cx : reg s4.data .rcx = stackArg m 0 := (hm4.regs .rcx _ hcx).trans
-      (argWord (env := env m s2.data r2) (i := 0) hst hargs (by decide) hs2' rfl rfl (by decide))
+      (argWord (env := env m s2.data r2) (i := 0) hst hargs (by native_decide) hs2' rfl rfl (by native_decide))
     have e48 : reg s4.data .r8 = stackArg m 1 := (hm4.regs .r8 _ h8).trans
-      (argWord (env := env m s2.data r2) (i := 1) hst hargs (by decide) hs2' rfl rfl (by decide))
+      (argWord (env := env m s2.data r2) (i := 1) hst hargs (by native_decide) hs2' rfl rfl (by native_decide))
     have e4b : reg s4.data .rbx = out m := (hm4.regs .rbx _ hb).trans (eval_ptr rfl)
     have hlen' : 24 * (reg s2.data .rdx).toNat ≤ 1584 := by rw [hlen]; exact Nat.mul_le_mul_left 24 hfit
     have heqpre : StackOk s4.data eqEvalStack ∧ SliceOk s4.data (reg s4.data .rsi) (reg s4.data .rdx) eqEvalStack ∧
@@ -221,7 +221,7 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
       refine ⟨stackOk_callee hst hf4.kept hsp4 eq_le,
         ⟨⟨Mapped.keeps (Mapped.sub hmapped (by omega)) hf4.kept, NativeRustcVm.NoWrap.sub hfnw (by omega)⟩, ?_⟩,
         ⟨⟨Mapped.keeps hx.1.1 hf4.kept, hx.1.2⟩, apart_callee hx.2 hsp4 hn eq_le⟩,
-        ⟨⟨Mapped.keeps (Mapped.sub ho.1 (by decide)) hf4.kept, NativeRustcVm.NoWrap.sub ho.2 (by decide)⟩, ?_⟩⟩
+        ⟨⟨Mapped.keeps (Mapped.sub ho.1 (by native_decide)) hf4.kept, NativeRustcVm.NoWrap.sub ho.2 (by native_decide)⟩, ?_⟩⟩
       · have hN := Nat.le_trans eq_le hn
         rw [stackBelow_callee hsp4 hN]
         have hb := stackBelow_toNat (m := m) hN
@@ -247,11 +247,11 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
     rw [e4di, hzs, e4cx, e48, slice_keep hst hs4' hx] at hval
     rw [e4di] at hs5
     have hsub : ∀ p, NativeRustcVm.InRange (off (out m) 8) 24 p → NativeRustcVm.InRange (out m) 32 p :=
-      fun _ hp ↦ inRange_of_off ho.2 (by decide) hp
+      fun _ hp ↦ inRange_of_off ho.2 (by native_decide) hp
     have hf5 : CFrame m 8 s5.data := keep_tail hf4 hsv5 hrsp5 hs5 (by
       intro j _ hj hr
       rcases hr with hr | hr
-      · exact hof.not_inRange ho.2 hfnw (hsub _ hr) (inRange_off_self hj (by decide))
+      · exact hof.not_inRange ho.2 hfnw (hsub _ hr) (inRange_off_self hj (by native_decide))
       · exact not_callee hst hsp4 eq_le hj hr)
     have hs5' : Changes m s5.data columnWeightStack (out m) 32 := fun p hp ↦
       (hs5 p fun hr ↦ hp (hr.elim (fun hr ↦ .inl (hsub p hr)) (fun hr ↦ .inr (callee_in hst hsp4 eq_le hr)))).trans
@@ -268,8 +268,8 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
     have hb4 : s3.pc = Host.addrOf (k + b4Offset) := by
       simpa only [PcOk, hc, hres, show (!(0#64 == 1#64)) = true from rfl, ↓reduceIte,
         hp.label (j := b4Offset) label_1_at] using hpc3
-    have hf3 : CFrame m 8 s3.data := Frame.of_block hf2 hwf2 hm3 (by decide +kernel) slots_le
-    have hd3 := hm3.dmem_eq hwf2 (by decide +kernel)
+    have hf3 : CFrame m 8 s3.data := Frame.of_block hf2 hwf2 hm3 (by native_decide) slots_le
+    have hd3 := hm3.dmem_eq hwf2 (by native_decide)
     have hs3 : Changes m s3.data columnWeightStack (out m) 32 := fun p hp ↦ by
       rw [hd3]; exact hs2' p fun hr ↦ hp (.inr hr)
     have e3b : reg s3.data .rbx = out m := (hm3.regs .rbx (.ptr 2 0) rfl).trans (eval_ptr rfl)

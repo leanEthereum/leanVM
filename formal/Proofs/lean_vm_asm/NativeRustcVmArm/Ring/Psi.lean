@@ -45,10 +45,10 @@ private theorem result_eq (m0 : MachineData) :
   change _ = ((gl m0).foldl psiStep (0, vOf m0)).1
   rw [← List.take_of_length_le (l := gl m0) (i := 8) h8.le]
   change _ = (ps m0 8).1
-  rw [ps_succ m0 (j := 7) (by decide), ps_succ m0 (j := 6) (by decide),
-    ps_succ m0 (j := 5) (by decide), ps_succ m0 (j := 4) (by decide),
-    ps_succ m0 (j := 3) (by decide), ps_succ m0 (j := 2) (by decide),
-    ps_succ m0 (j := 1) (by decide), ps_succ m0 (j := 0) (by decide)]
+  rw [ps_succ m0 (j := 7) (by native_decide), ps_succ m0 (j := 6) (by native_decide),
+    ps_succ m0 (j := 5) (by native_decide), ps_succ m0 (j := 4) (by native_decide),
+    ps_succ m0 (j := 3) (by native_decide), ps_succ m0 (j := 2) (by native_decide),
+    ps_succ m0 (j := 1) (by native_decide), ps_succ m0 (j := 0) (by native_decide)]
   change _ = 0 + term m0 0 + term m0 1 + term m0 2 + term m0 3 + term m0 4 + term m0 5 + term m0 6 + term m0 7
   rw [EW.zero_add']
   let _ : Std.Associative (fun a b : EW ↦ a + b) := ⟨EW.add_assoc'⟩
@@ -78,15 +78,15 @@ local macro "advance " h:ident : tactic => `(tactic| rw [Nat.add_assoc, ($h)])
 local macro "psi_mul " p:num ", " run:ident ", " inf:ident ", " next:ident
     ", " hp:ident ", " spec:ident ", " place:ident ", " mid:ident ", " power:ident
     " => " m:ident hmid:ident hv:ident prod:ident hc:ident : tactic => `(tactic|
-  (refine stepMul (j := $p) $hp $spec (hb $inf (by decide) $place) $run rfl (Or.inl rfl) rfl rfl rfl
-    (by intro r h; cases r <;> first | contradiction | rfl) (by decide) $mid $power
+  (refine stepMul (j := $p) $hp $spec (hb $inf (by native_decide) $place) $run rfl (Or.inl rfl) rfl rfl rfl
+    (by intro r h; cases r <;> first | contradiction | rfl) (by native_decide) $mid $power
     fun $m $hmid $hv $prod $hc ↦ ?_
    advance $next))
 
 local macro "psi_square " p:num ", " run:ident ", " inf:ident ", " next:ident
     ", " hp:ident ", " spec:ident ", " place:ident ", " mid:ident ", " power:ident
     " => " m:ident frame:ident hv:ident hreg:ident : tactic => `(tactic|
-  (refine stepSquare (j := $p) $hp $spec (hb $inf (by decide) $place) $run rfl rfl rfl rfl rfl rfl
+  (refine stepSquare (j := $p) $hp $spec (hb $inf (by native_decide) $place) $run rfl rfl rfl rfl rfl rfl
     (Mid.fr $mid) (Mid.x20 $mid) $power fun $m $frame $hv $hreg ↦ ?_
    advance $next))
 
@@ -106,7 +106,7 @@ public theorem ringPsi_spec (place : Placed code k)
     Spec (Labels.label entryLabel) RingPsiPre RingPsiPost := by
   intro m0 hp
   rw [place.label entry_at]
-  refine stepEntry hp hmul (hb b0_in_code (by decide) place) fun m hmid hv ht ↦ ?_
+  refine stepEntry hp hmul (hb b0_in_code (by native_decide) place) fun m hmid hv ht ↦ ?_
   advance b0_next
   have loads := getProd m0 m ht
   psi_square 0, run_b1, b1_in_code, b1_next, hp, hsq, place, hmid, hv => m1 hf1 hv1 r1
@@ -188,7 +188,7 @@ public theorem ringPsi_spec (place : Placed code k)
     simp [accR, regs3, r8 .X21 _ rfl rfl, r8 .X22 _ rfl rfl, r8 .X23 _ rfl rfl,
       Sym.eval, BinOp.apply, Env.ofMachine_regs, loads.1, loads.2.1, loads.2.2, EW.add_def]
     exact ⟨e0, e1, e2⟩
-  exact stepExit hp (hb b16_in_code (by decide) place) hf8 ((r8 .X19 _ rfl rfl).trans hmid.x19)
+  exact stepExit hp (hb b16_in_code (by native_decide) place) hf8 ((r8 .X19 _ rfl rfl).trans hmid.x19)
     (congrArg EW.c0 hresult) (congrArg EW.c1 hresult) (congrArg EW.c2 hresult)
 
 end

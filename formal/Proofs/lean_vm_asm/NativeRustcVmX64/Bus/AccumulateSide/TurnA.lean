@@ -64,7 +64,7 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hb : 16 * j + 88 ≤ busLayoutBytes := by
     change 16 * j + 88 ≤ 72 + 16 * maxBlocks
     omega
-  have hplIn : In m0 pl 88 := In.sub h.slIn hb (by decide)
+  have hplIn : In m0 pl 88 := In.sub h.slIn hb (by native_decide)
   let rest := [(rspOf m0 + 8#64, 80), (pl, 88)]
   let ret := (Host.addrOf (k + b13Offset + b13.length)).toBitVec
   let e := envRo m0 m rest ret
@@ -73,7 +73,7 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rcases hp with rfl | rfl
     · exact h.argsIn.1
     · exact hplIn.1
-  have hl0 : e.load 1 8 8 = stackArg m0 1 := St.arg h hst (fun _ q ↦ q) (i := 1) (by decide)
+  have hl0 : e.load 1 8 8 = stackArg m0 1 := St.arg h hst (fun _ q ↦ q) (i := 1) (by native_decide)
   have hl72 : e.load 2 72 8 = BitVec.ofNat 64 (tpl SL j).variableCount :=
     St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 72)
       (by omega) (by rw [show 16*j+72 = 72+16*j by omega]; exact hpl.2.2.1)
@@ -81,7 +81,7 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 80)
       hb
       (by rw [show 16 * j + 80 = 72 + 16 * j + 8 by omega, ← off_off]; exact hpl.2.2.2)
-  have hr15 := hst.hd.reg (r := .r15) (i := 9) (by decide)
+  have hr15 := hst.hd.reg (r := .r15) (i := 9) (by native_decide)
   have hm : Match e placeS m :=
     St.mt hst ⟨rfl, rfl, rfl, trivial⟩ trivial trivial (allOf_append argAliases_ok ⟨by
       change BinOp.apply .add .W64 (e.load 1 8 8) (m.regs.get64 .r15) = pl + 0#64
@@ -90,14 +90,14 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   refine St.run h (rest := rest) (sz := [296, 80, 88]) (ret := ret) (vs := fun _ ↦ 0)
     (o' := 0) rfl
     (infix_of b13_in_code (by simp [b13]) hp) run_b13 (fun _ _ ↦ rfl) hst.fr hst.same
-    (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
-    (by decide) (D' := DSelector) (by decide +kernel) fun st hm' pc hs _ ↦ ?_
+    (hst.hd.reg0 (by native_decide) rfl) (by native_decide) hwf hm (by native_decide) (by native_decide)
+    (by native_decide) (D' := DSelector) (by native_decide) fun st hm' pc hs _ ↦ ?_
   have h0 : reg st.data .rdi = localAt m0 208 :=
-    (hm'.regs .rdi _ rfl).trans (hst.hd.reg (r := .rdi) (i := 16) (by decide))
-  have hn : (Sym.reg .r14).eval e = stackArg m0 8 := hst.hd.reg (r := .r14) (i := 20) (by decide)
-  have ha : (Sym.reg .r11).eval e = stackArg m0 7 := hst.hd.reg (r := .r11) (i := 19) (by decide)
-  have he : (Sym.reg .r10).eval e = 8#64 := hst.hd.reg (r := .r10) (i := 18) (by decide)
-  have hz : (Sym.reg .r8).eval e = 0#64 := hst.hd.reg (r := .r8) (i := 17) (by decide)
+    (hm'.regs .rdi _ rfl).trans (hst.hd.reg (r := .rdi) (i := 16) (by native_decide))
+  have hn : (Sym.reg .r14).eval e = stackArg m0 8 := hst.hd.reg (r := .r14) (i := 20) (by native_decide)
+  have ha : (Sym.reg .r11).eval e = stackArg m0 7 := hst.hd.reg (r := .r11) (i := 19) (by native_decide)
+  have he : (Sym.reg .r10).eval e = 8#64 := hst.hd.reg (r := .r10) (i := 18) (by native_decide)
+  have hz : (Sym.reg .r8).eval e = 0#64 := hst.hd.reg (r := .r8) (i := 17) (by native_decide)
   have hslen : (lenT.eval e).toNat = (stackArg m0 8).toNat - (tpl SL j).variableCount := by
     change ((Sym.ite (ult (.reg .r14) cutT) (.reg .r8)
       (.bin .sub .W64 (.reg .r14) cutT)).eval e).toNat = _
@@ -114,15 +114,15 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hsp : rspOf st.data = fb m0 := by rw [hs.fr.sp, off_zero]
   have hBefore : FormsAt st.data.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 :=
     forms_kept h (NativeRustcVm.SameOutside.mono
-      (table_block_same h hm' hwf rfl (by decide)) (fun _ hq ↦ Or.inl (b := False) hq))
+      (table_block_same h hm' hwf rfl (by native_decide)) (fun _ hq ↦ Or.inl (b := False) hq))
       (fun _ _ hq ↦ hq) ht.forms
   have hout : EWResultOk st.data eqEvalFnStack := by
     unfold EWResultOk
     rw [h0]
-    have harg := local_arg h hs le_ee (o := 208) (by decide)
+    have harg := local_arg h hs le_ee (o := 208) (by native_decide)
     exact ⟨⟨harg.1, harg.2.1⟩, harg.2.2⟩
-  have hap := h.slotSliceApart h.pt.1 (j := 216) (by decide)
-  have hg := St.sb8 h hs (Nc := eqEvalFnStack) (by decide)
+  have hap := h.slotSliceApart h.pt.1 (j := 216) (by native_decide)
+  have hg := St.sb8 h hs (Nc := eqEvalFnStack) (by native_decide)
   have h8 : 8 ≤ (reg st.data .rdi).toNat := by
     have hn := h.frame_nw
     change (fb m0).toNat + 296 ≤ 2 ^ 64 at hn
@@ -130,11 +130,11 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     omega
   have pre := eqAbove_pre (p := tpl SL j) (St.stackOk h hs le_ee) h.pn (St.sliceOk h hs le_ee h.pt.1)
     hg hout h8 (h0 ▸ hap) hsi hcx hr8
-  refine table_call_local h hs le_ee (o := 208) (by decide) (by decide) hee pc pre
+  refine table_call_local h hs le_ee (o := 208) (by native_decide) (by native_decide) hee pc pre
     (fun m' hq ↦ ⟨h0 ▸ hq.2.1, hq.2.2⟩) fun m' hs' hq hsame ↦ ?_
   have hv := eqAbove_ret hsi hdx hcx hr8 hq
   rw [h0, St.pt h hs (fun _ q ↦ q)] at hv
-  have hG := forms_kept h (table_call_same h hsp le_ee (by decide) hsame) (fun _ _ q ↦ q) hBefore
+  have hG := forms_kept h (table_call_same h hsp le_ee (by native_decide) hsame) (fun _ _ q ↦ q) hBefore
   exact cont m' hs' hv hG
 
 end

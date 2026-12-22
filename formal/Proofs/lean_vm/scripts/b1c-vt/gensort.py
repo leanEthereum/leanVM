@@ -51,7 +51,7 @@ def group_lemma(gi, key, size):
     L = []
     hs = []
     def have(name, p, a):
-        L.append(f'  have {name} := h.atomAt {p} ({lean_atom(a)}) (by decide +kernel)'); hs.append(name)
+        L.append(f'  have {name} := h.atomAt {p} ({lean_atom(a)}) (by native_decide)'); hs.append(name)
     for i, (p, a) in enumerate(key): have(f'k{i}', p, a)
     for i, (p, a) in enumerate(size): have(f's{i}', p, a)
     L.append(f'  simp only [Atom.Holds] at {" ".join(hs)}')
@@ -65,7 +65,7 @@ def group_lemma(gi, key, size):
         rkv = lrk[1][0]; keyv = mk[1][0]
         L.append(f'  have hkv : σ (.n {kv}) = {kx} := by rw [k1, k0, show ({c[1][1][0]} : ℕ) = 2 ^ {adj_} by norm_num, word_two_pow (by norm_num)]')
         rkfact = f'by rw [← hkv, ← k2]; exact k3'
-        keyeq = f'by rw [k5, k4, mul_assoc, vt_wInv (by decide +kernel), mul_one]'
+        keyeq = f'by rw [k5, k4, mul_assoc, vt_wInv (by native_decide), mul_one]'
         keyst = 'k6'
     else:
         kv = key[0][1][1][2]; kx = f'σ (.n {kv}) * gen ^ 0'
@@ -74,7 +74,7 @@ def group_lemma(gi, key, size):
             keyv = rkv; keyeq = 'by rw [pow_zero, mul_one]'; keyst = 'k2'
         else:
             keyv = key[3][1][1][0]
-            keyeq = 'by rw [k3, k2, mul_assoc, vt_wInv (by decide +kernel), mul_one]'; keyst = 'k4'
+            keyeq = 'by rw [k3, k2, mul_assoc, vt_wInv (by native_decide), mul_one]'; keyst = 'k4'
         rkfact = 'by rw [pow_zero, mul_one, ← k0]; exact k1'
     # size: mul a 12 kv; load sq a 0; chain; load last 34 gi
     sqv = size[1][1][1][0]

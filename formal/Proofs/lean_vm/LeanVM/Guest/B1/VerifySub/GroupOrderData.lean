@@ -23,11 +23,11 @@ abbrev nColGroups : ℕ := colGroupStart.length - 1
 /-- The committed columns' groups `colGroupOrder` numbers. -/
 def colGroupsH : List ℕ := Hints.runGroups 0 none ((committedCols nGlobalCols).map Hints.colKey)
 
-theorem cpC0_lt : ∀ j < nColGroups, cpC0 j < cpC0 (j + 1) := by decide +kernel
+theorem cpC0_lt : ∀ j < nColGroups, cpC0 j < cpC0 (j + 1) := by native_decide
 
 theorem colGroupsH_eq : ∀ j < nColGroups, ∀ x < nCommittedCols, cpC0 j ≤ x → x < cpC0 (j + 1) →
     colGroupsH.getD x 0 = j := by
-  decide +kernel
+  native_decide
 
 /-- A side's block keys, the framework's three first (push and pull): a table's block's key
 (`Hints.blockKey`) is its kappa source plus one. -/
@@ -60,36 +60,36 @@ def keysC : List ℕ := (blockKappaSrc.drop countBlock0).map (· + 1)
 /-- The count side's group `j`'s first block, in the side. -/
 def bgsC (j : ℕ) : ℕ := bgs (countGroup0 + j) - countBlock0
 
-theorem bgs_lt : ∀ j < nSideGroups, bgs j < bgs (j + 1) := by decide +kernel
+theorem bgs_lt : ∀ j < nSideGroups, bgs j < bgs (j + 1) := by native_decide
 
-theorem bgsC_lt : ∀ j < nCountGroups, bgsC j < bgsC (j + 1) := by decide +kernel
+theorem bgsC_lt : ∀ j < nCountGroups, bgsC j < bgsC (j + 1) := by native_decide
 
 theorem bgs_zero : bgs 0 = 0 := rfl
-theorem bgsC_zero : bgsC 0 = 0 := by decide +kernel
+theorem bgsC_zero : bgsC 0 = 0 := by native_decide
 theorem runHeads_keysP : (Hints.runHeads (Hints.runGroups 0 none keysP)).length = nSideGroups ∧
-    (Hints.runHeads (Hints.runGroups nSideGroups none keysP)).length = nSideGroups := by decide +kernel
+    (Hints.runHeads (Hints.runGroups nSideGroups none keysP)).length = nSideGroups := by native_decide
 
 /-- **The push and pull sides' groups**: numbered from `0` and from `nSideGroups`. -/
 theorem groupsP_eq : ∀ j < nSideGroups, ∀ x < nSideBlocks, bgs j ≤ x → x < bgs (j + 1) →
     (Hints.runGroups 0 none keysP).getD x 0 = 0 + j ∧
       (Hints.runGroups nSideGroups none keysP).getD x 0 = nSideGroups + j := by
-  decide +kernel
+  native_decide
 
 /-- The push side's groups share their sizes' sources. -/
 theorem srcP_eq : ∀ j < nSideGroups, ∀ x < nSideBlocks, bgs j ≤ x → x < bgs (j + 1) →
     blockKappaSrc.getD x 0 = blockKappaSrc.getD (bgs j) 0 ∧ blockKappaAdj x = blockKappaAdj (bgs j) := by
-  decide +kernel
+  native_decide
 
 /-- **The count side's groups**, numbered from `countGroup0`. -/
 theorem groupsC_eq : ∀ j < nCountGroups, ∀ x < nCountBlocks, bgsC j ≤ x → x < bgsC (j + 1) →
     (Hints.runGroups countGroup0 none keysC).getD x 0 = countGroup0 + j := by
-  decide +kernel
+  native_decide
 
 /-- The count side's groups share their sizes' sources. -/
 theorem srcC_eq : ∀ j < nCountGroups, ∀ x < nCountBlocks, bgsC j ≤ x → x < bgsC (j + 1) →
     blockKappaSrc.getD (countBlock0 + x) 0 = blockKappaSrc.getD (bgs (countGroup0 + j)) 0 ∧
       blockKappaAdj (countBlock0 + x) = blockKappaAdj (bgs (countGroup0 + j)) := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub

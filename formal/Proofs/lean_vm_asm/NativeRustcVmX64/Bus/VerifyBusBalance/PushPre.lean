@@ -58,22 +58,22 @@ theorem SideMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW
     NativeRustcVm.Tables.EWsAt.of_same hx (se ho hi) (by rw [Array.length_toList])
   have ls {o : Nat} {B : BusLayoutW} (ho : 3752 ≤ o) (hi : o + busLayoutBytes ≤ 7040)
       (hx : BusLayoutWAt d (loc m0 o) B) := BusLayoutWAt.of_same hx (s ho hi)
-  exact ⟨w0 (by decide) (by decide) h.pointPtr, w0 (by decide) (by decide) h.busPtr,
-    w0 (by decide) (by decide) h.pointLen, h.pointSize,
-    es (by decide) (by have := h.pointSize; omega) h.point,
-    ls (by decide) (by decide) h.pushLayout, ls (by decide) (by decide) h.pullLayout,
-    ls (by decide) (by decide) h.countLayout,
-    NativeRustcVm.Tables.EWsAt.of_same h.weights (s (n := 384) (by decide) (by decide))
+  exact ⟨w0 (by native_decide) (by native_decide) h.pointPtr, w0 (by native_decide) (by native_decide) h.busPtr,
+    w0 (by native_decide) (by native_decide) h.pointLen, h.pointSize,
+    es (by native_decide) (by have := h.pointSize; omega) h.point,
+    ls (by native_decide) (by native_decide) h.pushLayout, ls (by native_decide) (by native_decide) h.pullLayout,
+    ls (by native_decide) (by native_decide) h.countLayout,
+    NativeRustcVm.Tables.EWsAt.of_same h.weights (s (n := 384) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.weightsSize]), h.weightsSize,
     NativeRustcVm.Tables.EWsAt.of_same h.memory
-      (hk.sameIn (by decide : (336, 408) ∈ sideIv) (o := 336) (n := 72) (by decide) (by decide))
+      (hk.sameIn (by decide : (336, 408) ∈ sideIv) (o := 336) (n := 72) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.memorySize]), h.memorySize,
-    es (by decide) (by rw [h.treesSize]; decide) h.trees, h.treesSize,
-    ew (by decide) (by decide) h.betaAt, ew0 (by decide) (by decide) h.memoryCount,
-    ew0 (by decide) (by decide) h.bytecodeCount,
+    es (by native_decide) (by rw [h.treesSize]; native_decide) h.trees, h.treesSize,
+    ew (by native_decide) (by native_decide) h.betaAt, ew0 (by native_decide) (by native_decide) h.memoryCount,
+    ew0 (by native_decide) (by native_decide) h.bytecodeCount,
     EWAt.of_same h.valueAt (hk.sameIn (by decide : (136, 160) ∈ sideIv) (o := 136) (n := 24)
-      (by decide) (by decide)) le_rfl,
-    ew (by decide) (by decide) h.memoryIndex, ew (by decide) (by decide) h.bytecodeIndex⟩
+      (by native_decide) (by native_decide)) le_rfl,
+    ew (by native_decide) (by native_decide) h.memoryIndex, ew (by native_decide) (by native_decide) h.bytecodeIndex⟩
 
 /-- The pieces of the result already produced before the side calculations. -/
 structure SideOutputs (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (res : BusResultW)
@@ -91,8 +91,8 @@ theorem SideOutputs.keep [Labels] {a : NativeRustcVm.Region} {s0 s : TState} {L 
       NativeRustcVm.InRange (off (reg m0 .rdx) busScratchOff) formBufBytes q) :
     SideOutputs a s m0 res d' := by
   have htc := tc_keep h hk hs (fun q hq ↦ (hX q hq).elim .inl fun hb ↦ .inr (hb.elim
-    (fun hb ↦ inRange_mono hb (by rw [busBytecodePointOff_eq, busBytes_eq]; decide))
-    (inRange_of_off (pre_bus h).2.1 (by rw [busScratchOff_eq, busBytes_eq]; decide)))) hO.ts hO.claims
+    (fun hb ↦ inRange_mono hb (by rw [busBytecodePointOff_eq, busBytes_eq]; native_decide))
+    (inRange_of_off (pre_bus h).2.1 (by rw [busScratchOff_eq, busBytes_eq]; native_decide)))) hO.ts hO.claims
   exact ⟨htc.1, htc.2, hO.bytecode.keep h hs hX⟩
 
 /-- Registers retaining the point and layout pointers across the side calls. -/
@@ -129,11 +129,11 @@ private theorem slot_forms0 (t s : Nat) : (forms0.getD t #[]).getD s #[] = #[] :
 /-- Initialization stores just the zero lengths of the eighteen initially empty forms. -/
 theorem forms0_at {d : Mem 64} {p : BitVec 64} (hz : ∀ j < 18, WordAt d (off p (formBufBytes * j)) 0) :
     FormsAt d p forms0 := by
-  have hn : nTables = 6 := by decide +kernel
+  have hn : nTables = 6 := by native_decide
   have hs : forms0.size = nTables := by
     rw [hn]
     simp only [forms0, Array.size_map]
-    decide +kernel
+    native_decide
   have hr : ∀ t (ht : t < forms0.size), forms0[t] = #[#[], #[], #[]] := fun t ht ↦ by simp [forms0]
   refine ⟨hs, fun t ht ↦ by rw [hr t ht]; rfl, fun t ht r hr' ↦ ?_⟩
   have h3 : r < 3 := by rw [hr t ht] at hr'; exact hr'
@@ -148,7 +148,7 @@ theorem forms0_at {d : Mem 64} {p : BitVec 64} (hz : ∀ j < 18, WordAt d (off p
 
 /-- No form has any terms before the first side. -/
 theorem fits_forms0 : FitsUpTo forms0 0 := by
-  have ht : tablesW.size = nTables := by decide +kernel
+  have ht : tablesW.size = nTables := by native_decide
   refine ⟨⟨by simp [forms0, ht], fun row hr ↦ ?_⟩, fun t _ s _ ↦
     ⟨fun h ↦ False.elim (Nat.not_lt_zero s h), fun _ ↦ ?_⟩⟩
   · simp only [forms0, Array.mem_map] at hr
@@ -193,10 +193,10 @@ theorem copy_ew (hm : Match (frameEnv m0 d 7088 rest (fun _ ↦ 0) ret) S d')
     rw [off_add]
     exact wordAt_write_eq hm hb (by omega) _ (hw.find hmw) (load_loc h)
   rw [NativeRustcVm.ewAt_iff]
-  exact ⟨by simpa only [off_zero, Nat.add_zero] using hl (i := 0) (by decide) (by simp [totalCopy]) (by rwa [Nat.add_zero]),
-    hl (i := 8) (by decide) (by simp [totalCopy]) (by
+  exact ⟨by simpa only [off_zero, Nat.add_zero] using hl (i := 0) (by native_decide) (by simp [totalCopy]) (by rwa [Nat.add_zero]),
+    hl (i := 8) (by native_decide) (by simp [totalCopy]) (by
       rwa [show loc m0 src + 8#64 = loc m0 (src + 8) from off_add _ _ _] at h1),
-    hl (i := 16) (by decide) (by simp [totalCopy]) (by
+    hl (i := 16) (by native_decide) (by simp [totalCopy]) (by
       rwa [show loc m0 src + 16#64 = loc m0 (src + 16) from off_add _ _ _] at h2)⟩
 
 /-- A pointer saved in the bus-address local opens the second symbolic region. -/
@@ -256,15 +256,15 @@ theorem keep_acc_call (h : VerifyBusBalancePre a s0 L m0) {d d' : MachineData}
     (hlo : ivs.all (fun p ↦ decide (0 ≤ p.1)) = true)
     (hd : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + 32 ≤ p.1)) = true) :
     KeepIv ivs m0 d.dmem d'.dmem := by
-  refine keepIv_call (pre_stack h) hsp (by decide) le_acc hs hhi hlo fun j hj hz ↦ ?_
+  refine keepIv_call (pre_stack h) hsp (by native_decide) le_acc hs hhi hlo fun j hj hz ↦ ?_
   have hj' : j + 1 ≤ 7088 := by have := inIv_lt hhi hj; omega
   have hb (x n : Nat) (hx : x + n ≤ 153560)
       (hr : NativeRustcVm.InRange (off (reg m0 .rdx) x) n (loc m0 j)) : False :=
     bus_notLoc h hx hj' hr (loc_inR (pre_stack h) (Nat.le_refl _) (by omega) (by omega))
   rcases hz with hz | hz | hz
   · exact loc_notIn (pre_stack h) (by omega) (by omega) (inIv_apart hd hj) hz
-  · exact hb 0 formsBytes (by change 0 + busPointOff ≤ 153560; rw [busPointOff_eq]; decide) (by rwa [off_zero])
-  · exact hb busScratchOff formBufBytes (by rw [busScratchOff_eq]; decide) hz
+  · exact hb 0 formsBytes (by change 0 + busPointOff ≤ 153560; rw [busPointOff_eq]; native_decide) (by rwa [off_zero])
+  · exact hb busScratchOff formBufBytes (by rw [busScratchOff_eq]; native_decide) hz
 
 theorem acc_outputs (h : VerifyBusBalancePre a s0 L m0) {d d' : MachineData} {o : Nat}
     (hsp : rspOf d = loc m0 0) (ho : o + 32 ≤ 7088)
@@ -273,10 +273,10 @@ theorem acc_outputs (h : VerifyBusBalancePre a s0 L m0) {d d' : MachineData} {o 
       NativeRustcVm.InRange (stackBelow d accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 o q)) :
     SideOutputs a s m0 res d'.dmem :=
   hout.keep h hk hs fun _ hq ↦ hq.elim
-    (fun hs ↦ .inl (callee_stack (pre_stack h) hsp (by decide) le_acc hs))
+    (fun hs ↦ .inl (callee_stack (pre_stack h) hsp (by native_decide) le_acc hs))
     fun hq ↦ hq.elim (fun hs ↦ .inl (loc_stack (pre_stack h) ho hs)) fun hq ↦ hq.elim
       (fun hf ↦ .inr (.inl (inRange_mono hf (by
-        change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; decide))))
+        change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; native_decide))))
       (.inr ∘ .inr)
 
 end

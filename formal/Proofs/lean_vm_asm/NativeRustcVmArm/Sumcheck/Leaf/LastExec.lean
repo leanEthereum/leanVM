@@ -99,7 +99,7 @@ public section
 /-- The executor checks the same contract against each of the 17 compiled lane paths. -/
 theorem lastCert (i : Fin 17) : LastCert i := by
   obtain ⟨i, hi⟩ := i
-  interval_cases i <;> constructor <;> decide +kernel +revert
+  interval_cases i <;> constructor <;> native_decide +revert
 
 /-- The four blocks and two targets of a lane are in the placed function. -/
 theorem lastPlaced (i : Fin 17) :
@@ -142,18 +142,18 @@ theorem lastNonempty (i : Fin 17) :
     (lastCode i).test.code ≠ [] ∧ (lastCode i).check.code ≠ [] ∧
       (lastCode i).read.code ≠ [] ∧ (lastCode i).zero.code ≠ [] := by
   obtain ⟨i, hi⟩ := i
-  interval_cases i <;> decide +kernel +revert
+  interval_cases i <;> native_decide +revert
 
 theorem lastFinal : (lastCode ⟨16, by decide⟩).join.pos = b81Offset := rfl
 
 theorem exit_b81 : exec b81 frameS = some (after b81 frameS,
     .jump NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_148) := by
-  decide +kernel
+  native_decide
 
 theorem ok_b81 : MidOk slots (after b81 frameS) = true ∧
     (∀ w ∈ (after b81 frameS).mem, w.r = 0 ∧ 184 ≤ w.off ∧ w.off + w.n ≤ 192) ∧
     (∀ t < 8, findWrite 0 (184 + t) (after b81 frameS).mem = some (laneValue 16 (.reg .X8), t)) ∧
-    Keep (after b81 frameS) lastKept := by decide +kernel
+    Keep (after b81 frameS) lastKept := by native_decide
 
 end
 end NativeRustcVmArm.Sumcheck.Leaf

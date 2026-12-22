@@ -134,8 +134,8 @@ theorem readIs_c0_le (o : Option E) (x : E) : LeanVM.Guest.Fast.readIs.c0.price 
 theorem isPowBelowR_c0_le (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} (w : E)
     {n : ℕ} (hn : n ≤ LeanVM.Guest.DecodeR.laneBound) :
     LeanVM.Guest.DecodeR.isPowBelowR.c0.price d dl₀ pdl₀ w n ≤ 700 := by
-  have h1 := tagKey_c0_le (t := tagLanes) (by decide) (w.limb 0)
-  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 (w.limb 0))).1
+  have h1 := tagKey_c0_le (t := tagLanes) (by native_decide) (w.limb 0)
+  have h2 := (dict_lane_le (t := tagLanes) (by native_decide) (laneCode_lt64 (w.limb 0))).1
   have hv := hd (w.limb 0)
   have hs : LeanVM.Guest.DecodeR.laneBound = 256 := rfl
   rw [LeanVM.Guest.DecodeR.isPowBelowR.c0.price_eq]
@@ -297,7 +297,7 @@ theorem entryAddrRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) 
   have hj' := nFns_lt
   have hkb : keyBase = 2 ^ 64 + 1 := rfl
   have hw := Glue.op_le_wide (o := .add) (a := keyBase) (b := j) (by omega) (by omega)
-    (by decide) (by decide) (by decide)
+    (by native_decide) (by native_decide) (by native_decide)
   rw [entryAddrRC.price_eq, tagKey_c0_eq]
   generalize Guest.DecoderTables.guestArgCounts.getD j 0 = na at *
   generalize Guest.DecoderTables.guestRetCounts.getD j 0 = nr at *
@@ -314,7 +314,7 @@ theorem entryAddrRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) 
     (2 + 3 * na + 1) hsep (by omega)
   have hP := keyBase_pow_le (show 2 + 3 * na + 1 + 3 * nr ≤ 256 by omega)
   have hk := tagKey.priceModel_le (t := tagEntries) (m := 2 + 3 * na + 1 + 3 * nr + 4 + 1)
-    (k := (packWordsR d L p.2 nr (p.1 * keyBase + keySep)).1) (by decide) (by omega)
+    (k := (packWordsR d L p.2 nr (p.1 * keyBase + keySep)).1) (by native_decide) (by omega)
     (Nat.lt_of_le_of_lt (Nat.le_add_right _ _) (mul256_lt (Nat.lt_of_lt_of_le hv2 hP)))
   clear hv1 hv2 hsep hP h0
   have m1 : na * na ≤ 24 * 24 := Nat.mul_le_mul ha ha
@@ -411,8 +411,8 @@ theorem fileRC_le (hd : LanesSmall d) (hc : PcsOK d) (he : EntOK d) (hκ : κ < 
   have hn := nFns_lt
   have h1 := unpackFns_c0_le (v := d.get (pcKey (laneCode r.pc))) (by omega)
   have h2 := fileFns_c0_le hd he hκ L dl₀ (pdl₀ := pdl₀) Pw r (hu ▸ hlen) (hu ▸ hlt)
-  have h3 := tagKey_c0_le (t := tagEntries) (by decide) r.pc
-  have h4 := (dict_lane_le (t := tagEntries) (by decide) hl).1
+  have h3 := tagKey_c0_le (t := tagEntries) (by native_decide) r.pc
+  have h4 := (dict_lane_le (t := tagEntries) (by native_decide) hl).1
   rw [fileRC.price_eq]
   unfold pcKey at *
   dl_omega

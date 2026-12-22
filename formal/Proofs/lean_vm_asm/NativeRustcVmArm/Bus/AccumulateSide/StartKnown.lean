@@ -60,40 +60,40 @@ theorem known_empty (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machi
   let rs := rs0 m0
   let D := (DA ++ DA') ++ [(.reg .X23, 18)]
   have hd0 : Holds rs (frameworkValues SL m0) D m := by
-    refine Holds.congrV (Holds.reg0 (Holds.append hd ?_) (by decide) rfl) ?_
+    refine Holds.congrV (Holds.reg0 (Holds.append hd ?_) (by native_decide) rfl) ?_
     · intro p hp
       have he := List.mem_singleton.mp hp
       subst p
       exact h23
     · intro p hp
-      have hlt : ∀ p' ∈ D, p'.2 < 24 := by decide
+      have hlt : ∀ p' ∈ D, p'.2 < 24 := by native_decide
       have := hlt p hp
       interval_cases p.2 <;> rfl
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hfr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hfr.sp
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hfr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hfr.sp
   let E : List (Sym × Nat) := [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26)]
   let D' : List (Sym × Nat) := onesSlots.drop 3
   refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
-    (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hfr hd0 hwf hm rfl (by decide)
-    (D' := D') (E := E) (by decide) (by decide) ?_ fun st hm' hpc hst ↦ ?_
+    (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hfr hd0 hwf hm rfl (by native_decide)
+    (D' := D') (E := E) (by native_decide) (by native_decide) ?_ fun st hm' hpc hst ↦ ?_
   · intro st hm' p hp'
     simp only [E, List.mem_cons, List.mem_nil_iff, or_false] at hp'
     rcases hp' with rfl | rfl | rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .lit 0)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .lit 0)
         (by intro i hi; interval_cases i <;> rfl)]
       change _ = (kn SL m0 (cK SL m0)).c0
       rw [hc]; rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .lit 0)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .lit 0)
         (by intro i hi; interval_cases i <;> rfl)]
       change _ = (kn SL m0 (cK SL m0)).c1
       rw [hc]; rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .lit 0)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .lit 0)
         (by intro i hi; interval_cases i <;> rfl)]
       change _ = (kn SL m0 (cK SL m0)).c2
       rw [hc]; rfl
-  · have hG' := keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG
-    have hs : OnesReady SL m0 st.data := ⟨hst.fr, narrowDesc hst.hd (by decide)⟩
-    have he := slotBits hd0 (s := .reg .X26) (i := 17) (by decide)
+  · have hG' := keep_forms h (frameworkWrites h.stack hm' hwf (by native_decide)) hG
+    have hs : OnesReady SL m0 st.data := ⟨hst.fr, narrowDesc hst.hd (by native_decide)⟩
+    have he := slotBits hd0 (s := .reg .X26) (i := 17) (by native_decide)
     have hp' : st.pc = onesEntry SL k := by
       have hn : (Sym.reg .X26).eval (Env.ofMachine m rs) = (sv m0 17).toBitVec := he
       have hz : SBool.eval (Env.ofMachine m rs) (.cmp .eq .W64 (.reg .X26) (.lit 0)) =
@@ -119,15 +119,15 @@ theorem known_restore (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Mac
     (cont : ∀ m', OnesReady SL m0 m' → FormsAt m'.dmem m0.regs.X1.toBitVec Fm →
       Eventually (step1 Host.exe) R ⟨m', onesEntry SL k⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hst.fr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hst.fr.sp
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hst.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hst.fr.sp
   refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
-    (b13_in_code.trans hp.1 (by simp [b13])) run_b13 hst.fr hst.hd hwf hm rfl (by decide)
-    (D' := onesSlots) (E := []) (by decide) (by decide) (fun _ _ _ hp ↦ nomatch hp)
+    (b13_in_code.trans hp.1 (by simp [b13])) run_b13 hst.fr hst.hd hwf hm rfl (by native_decide)
+    (D' := onesSlots) (E := []) (by native_decide) (by native_decide) (fun _ _ _ hp ↦ nomatch hp)
     fun st hm' hpc hst' ↦ ?_
   have hs : OnesReady SL m0 st.data := by simpa only [List.append_nil] using hst'
-  have hG' := keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG
-  have hn := slotBits hst.hd (s := .reg .X26) (i := 17) (by decide)
+  have hG' := keep_forms h (frameworkWrites h.stack hm' hwf (by native_decide)) hG
+  have hn := slotBits hst.hd (s := .reg .X26) (i := 17) (by native_decide)
   have hpc' : PcOk (Env.ofMachine m (rs0 m0))
       (.cond (.cmp .eq .W64 (.reg .X26) (.lit 0)) label_5)
       (Host.addrOf (k + b14Offset)) st := by
@@ -143,42 +143,42 @@ theorem known_store (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machi
     (cont : ∀ m', OnesReady SL m0 m' → FormsAt m'.dmem m0.regs.X1.toBitVec Fm →
       Eventually (step1 Host.exe) R ⟨m', onesEntry SL k⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b7Offset)⟩ := by
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hf.fr.sp
   let D := knownRestoreSlots.drop 3
   let E := knownRestoreSlots.take 3
   refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
-    (b7_in_code.trans hp.1 (by simp [b7])) run_b7 hf.fr hf.hd hwf hm rfl (by decide)
-    (D' := D) (E := E) (by decide) (by decide) ?_ fun st hm' hpc hst ↦ ?_
+    (b7_in_code.trans hp.1 (by simp [b7])) run_b7 hf.fr hf.hd hwf hm rfl (by native_decide)
+    (D' := D) (E := E) (by native_decide) (by native_decide) ?_ fun st hm' hpc hst ↦ ?_
   · intro st hm' p hp
     simp only [E, knownRestoreSlots, List.take_succ_cons, List.take_zero, List.mem_cons,
       List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .reg .X21)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .reg .X21)
         (by intro i hi; interval_cases i <;> rfl)]
-      have he := slotValue hf.hd (s := .reg .X21) (i := 40) (by decide)
+      have he := slotValue hf.hd (s := .reg .X21) (i := 40) (by native_decide)
       change _ = (kn SL m0 (cK SL m0)).c0
       rw [hj]
       exact he
-    · rw [tval_write hm' rfl rfl (by decide) (v := .reg .X19)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .reg .X19)
         (by intro i hi; interval_cases i <;> rfl)]
-      have he := slotValue hf.hd (s := .reg .X19) (i := 41) (by decide)
+      have he := slotValue hf.hd (s := .reg .X19) (i := 41) (by native_decide)
       change _ = (kn SL m0 (cK SL m0)).c1
       rw [hj]
       exact he
-    · rw [tval_write hm' rfl rfl (by decide) (v := .reg .X20)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .reg .X20)
         (by intro i hi; interval_cases i <;> rfl)]
-      have he := slotValue hf.hd (s := .reg .X20) (i := 42) (by decide)
+      have he := slotValue hf.hd (s := .reg .X20) (i := 42) (by native_decide)
       change _ = (kn SL m0 (cK SL m0)).c2
       rw [hj]
       exact he
-  · have hG' := keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG
+  · have hG' := keep_forms h (frameworkWrites h.stack hm' hwf (by native_decide)) hG
     have hc : st.pc = Host.addrOf (k + b13Offset) := hpc.trans (hp.label (j := b13Offset) label_7_at)
     have hD : Holds (rs0 m0) (knownValues SL m0 j) knownRestoreSlots st.data :=
-      narrowDesc hst.hd (by decide)
+      narrowDesc hst.hd (by native_decide)
     have hn : St m0 (frameworkValues SL m0) knownRestoreSlots st.data := by
       refine ⟨hst.fr, Holds.congrV hD fun p hp ↦ ?_⟩
-      have hlt : ∀ q ∈ knownRestoreSlots, q.2 < 37 := by decide
+      have hlt : ∀ q ∈ knownRestoreSlots, q.2 < 37 := by native_decide
       have := hlt p hp
       unfold knownValues
       split <;> first | omega | rfl

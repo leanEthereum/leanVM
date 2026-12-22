@@ -88,10 +88,10 @@ theorem RotData.call (c : Ctx a s0 level ba b w m0) {m m' : MachineData} {folded
   have hw : SameOutside m.dmem m'.dmem (fun q ↦
       InRange (stackBelow m N) N q ∨ InRange (loc m0 lo) n q ∨ outs m0 q) :=
     NativeRustcVm.SameOutside.mono hmem fun _ y ↦ y.elim .inl (fun x ↦ .inr (.inl x))
-  exact h.keep c hf (fun r hr ↦ hk.1 r (by revert r; decide))
-    (c.same_call h.fr hle hw (o := 32) (len := 768) (by decide) (.inl hlo) (hr.trans (by decide)))
-    (c.same_call h.fr hle hw (o := 16) (len := 8) (by decide) (.inl (by omega)) (hr.trans (by decide)))
-    hk.2.2 (c.call_stk h.fr hle (hr.trans (by decide)) hmem)
+  exact h.keep c hf (fun r hr ↦ hk.1 r (by revert r; native_decide))
+    (c.same_call h.fr hle hw (o := 32) (len := 768) (by native_decide) (.inl hlo) (hr.trans (by native_decide)))
+    (c.same_call h.fr hle hw (o := 16) (len := 8) (by native_decide) (.inl (by omega)) (hr.trans (by native_decide)))
+    hk.2.2 (c.call_stk h.fr hle (hr.trans (by native_decide)) hmem)
 
 omit [Host] in
 private theorem buf_eq {d : DataMem} {p : BitVec 64} {xs : List EW} (h : BufEWAt d p 30 xs) :
@@ -114,25 +114,25 @@ private theorem rotate_extend (c : Ctx a s0 level ba b w m0)
       BufEWAt m'.dmem (loc m0 1352) 30 (xs ++ ys).toList →
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) ⟨m', next⟩) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
-  have hle : 2256 + bufExtendStack ≤ finalLevelStack := by decide
+  have hle : 2256 + bufExtendStack ≤ finalLevelStack := by native_decide
   have hn : (NativeRustcVm.wordOf st.data.dmem (loc m0 1352)).toNat = xs.size := by
     rw [NativeRustcVm.wordOf_of_wordAt hbuf.2.1, Array.length_toList, Nat.toUInt64, UInt64.toNat_ofNat',
       Nat.mod_eq_of_lt (by omega)]
   have hpre : BufEWExtendPre 30 st.data := by
     unfold BufEWExtendPre
     rw [x0, x1, x2, hn]
-    exact ⟨by omega, (c.locIn h.fr hle (by decide)).1, (c.whirIn' h.fr hle hin).1,
-      NativeRustcVm.Apart.symm (c.apart_loc hin (by decide))⟩
+    exact ⟨by omega, (c.locIn h.fr hle (by native_decide)).1, (c.whirIn' h.fr hle hin).1,
+      NativeRustcVm.Apart.symm (c.apart_loc hin (by native_decide))⟩
   have effect : ∀ m', BufEWExtendPost 30 st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data bufExtendStack) bufExtendStack q ∨ InRange (loc m0 1352) 728 q) := by
     intro m' hq
     refine NativeRustcVm.SameOutside.mono (x0 ▸ hq.2.1) fun _ hh ↦ hh.elim .inr .inl
-  refine c.call h.fr (lo := 1352) (n := 728) hle (by decide) hext hpc hpre
+  refine c.call h.fr (lo := 1352) (n := 728) hle (by native_decide) hext hpc hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono (effect m' hq) fun _ hh ↦ hh.elim .inl (fun gg ↦ .inr (.inl gg)),
        hq.2.2⟩) fun m' hf' hq _ ↦ ?_
   have hv := hq.1
   rw [x0, hn, x2, ite_eq_left hsize, buf_eq hbuf, slice_eq x1 x2 hys, ← Array.toList_append] at hv
-  exact cont m' (h.call c hf' hle (by decide) (by decide) (effect m' hq) hq.2.2) hv.1 hv.2
+  exact cont m' (h.call c hf' hle (by native_decide) (by native_decide) (effect m' hq) hq.2.2) hv.1 hv.2
 
 private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hbw : ∀ ba' b', Spec (Labels.label NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
@@ -153,13 +153,13 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hm := c.fmatch h.fr
   refine exec_at (inf hp b28_in_code (by simp [b28])) run_b28 hwf hpc hm fun u hu hpu ↦ ?_
   have hu' : Match (fenv m0 st.data []) (after b28 fS) u.data := after_eq run_b28 ▸ hu
-  have wr : ∀ y ∈ (after b28 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2160 := by decide +kernel
+  have wr : ∀ y ∈ (after b28 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2160 := by native_decide
   have hfu := c.fr_block h.fr hm hu' hwf rfl wr
   have hs := c.suffix_stk hu' hwf wr
-  have du := h.keep c hfu (fun r hr ↦ reg_of hu' (kept_of (by decide) r hr) rfl)
-    (Ctx.same_block hu' hwf (by decide) (by decide)) (Ctx.same_block hu' hwf (by decide) (by decide)) (hu'.kept hwf) hs
+  have du := h.keep c hfu (fun r hr ↦ reg_of hu' (kept_of (by native_decide) r hr) rfl)
+    (Ctx.same_block hu' hwf (by native_decide) (by native_decide)) (Ctx.same_block hu' hwf (by native_decide) (by native_decide)) (hu'.kept hwf) hs
   have hcl := wordAt_write hu' (r := 0) (o := 24) rfl (by decide : 24 + 8 ≤ 2256)
-    (v := .reg .X25) (by decide)
+    (v := .reg .X25) (by native_decide)
   change WordAt u.data.dmem (loc m0 24) st.data.regs.X25 at hcl
   rw [h.x25] at hcl
   have lcount : (fenv m0 st.data []).load 0 1352 8 = rot.toList.length.toUInt64.toBitVec :=
@@ -172,32 +172,32 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have x2 : u.data.regs.X2.toBitVec = loc m0 1360 := by
     rw [show u.data.regs.X2.toBitVec = _ from hu.regs .X2
       (.ite (.cmp .ult .W64 (.load 0 1352 8) (.lit 31)) (.reg .X24) (.lit 8)) rfl,
-      ite_ult (by exact nc.trans_lt (by omega)) (by decide)]
+      ite_ult (by exact nc.trans_lt (by omega)) (by native_decide)]
     exact h.x24
   have x3 : u.data.regs.X3.toNat = rot.size := by
     rw [← UInt64.toNat_toBitVec, show u.data.regs.X3.toBitVec = _ from hu.regs .X3
       (.ite (.cmp .ult .W64 (.load 0 1352 8) (.lit 31)) (.load 0 1352 8) (.lit 0)) rfl,
-      ite_ult (by exact nc.trans_lt (by omega)) (by decide)]
+      ite_ult (by exact nc.trans_lt (by omega)) (by native_decide)]
     exact nc
   have hrot : EWsAt u.data.dmem (loc m0 1360) rot.toList := by
-    refine ewsAt_same ?_ (Ctx.same_block hu' hwf (o := 1360) (len := 720) (by decide) (by decide)) ?_
+    refine ewsAt_same ?_ (Ctx.same_block hu' hwf (o := 1360) (len := 720) (by native_decide) (by native_decide)) ?_
     · rw [← loc_off m0 1352 8]; exact hbuf.2.2
     · rw [Array.length_toList]; omega
-  have hle : 2256 + basisWEvalStack ≤ finalLevelStack := by decide
+  have hle : 2256 + basisWEvalStack ≤ finalLevelStack := by native_decide
   have hpre : BasisWEvalPre ba b u.data := by
     refine ⟨c.stackOk' hfu hle, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [x1]; exact c.basis_at hfu
     · rw [x1, x0]
-      exact ⟨c.whirIn' hfu hle c.bp.1, c.apart_loc c.bp.1 (by decide), fun r hr ↦
-        ⟨c.whirIn' hfu hle (c.bp.2.2 r hr).1, c.apart_loc (c.bp.2.2 r hr).1 (by decide)⟩⟩
+      exact ⟨c.whirIn' hfu hle c.bp.1, c.apart_loc c.bp.1 (by native_decide), fun r hr ↦
+        ⟨c.whirIn' hfu hle (c.bp.2.2 r hr).1, c.apart_loc (c.bp.2.2 r hr).1 (by native_decide)⟩⟩
     · rw [x3]; exact hn
     · unfold SliceOk
       rw [x2, x3]; exact c.locIn hfu hle (by change 1360 + 24 * rot.size ≤ 2256; omega)
-    · rw [x0]; exact c.locIn hfu hle (by decide)
+    · rw [x0]; exact c.locIn hfu hle (by native_decide)
     · rw [x1]; exact c.bap
   have hpu' : PcOk (fenv m0 st.data []) (.call NativeRustcVmArm.Vm.BasisWEval.entryLabel)
       (Host.addrOf (k + b29Offset)) u := by simpa only [← b28_next, ← Nat.add_assoc] using hpu
-  refine c.call hfu (lo := 2104) (n := 32) hle (by decide) (hbw ba b) hpu' hpre
+  refine c.call hfu (lo := 2104) (n := 32) hle (by native_decide) (hbw ba b) hpu' hpre
     (fun m' hq ↦ ⟨optCall (x0 ▸ hq.2.1), hq.2.2⟩) fun m hfm hq _ ↦ ?_
   have eff : SameOutside u.data.dmem m.dmem (fun q ↦
       InRange (stackBelow u.data basisWEvalStack) basisWEvalStack q ∨ InRange (loc m0 2104) 32 q) := by
@@ -206,16 +206,16 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     simp only [List.mem_singleton] at hr
     subst r
     exact .inr hp'
-  have dm := du.call c hfm hle (by decide) (by decide) eff hq.2.2
+  have dm := du.call c hfm hle (by native_decide) (by native_decide) eff hq.2.2
   have hcl' := word_same hcl
-    (c.same_call hfu hle (optCall (x0 ▸ hq.2.1)) (o := 24) (len := 8) (by decide) (by decide) (by decide))
+    (c.same_call hfu hle (optCall (x0 ▸ hq.2.1)) (o := 24) (len := 8) (by native_decide) (by native_decide) (by native_decide))
   have hval := hq.1
   rw [x0, slice_eq x2 x3 hrot, ← weightAt_zero] at hval
   refine c.fblock hp b29_in_code (by simp [b29]) run_b29 rfl rfl rfl hfm fun v hv hpv hfv hdv hkv ↦ ?_
   simp only [PcOk] at hpv
   rw [cbz_load (load_of_wordAt hval.1)] at hpv
   simp only [show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte] at hpv
-  have dv := dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by decide) r hr))
+  have dv := dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by native_decide) r hr))
   exact done v (hpv.trans (by rw [Nat.add_assoc, b29_next]))
     ⟨dv.fr, dv.x19, dv.x20, dv.x23, dv.x28, dv.x27, dv.size, dv.tail_size, dv.fold, dv.point, dv.ptr,
       hdv ▸ hcl', dv.ts⟩ dv.x29 dv.x26 (by rw [hdv, ← loc_off m0 2104 8]; exact hval.2)
@@ -245,15 +245,15 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hm := c.fmatch h.fr
   refine exec_at (inf hp b24_in_code (by simp [b24])) run_b24 hwf hpc hm fun u hu hpu ↦ ?_
   have hu' : Match (fenv m0 st.data []) (after b24 fS) u.data := after_eq run_b24 ▸ hu
-  have wr : ∀ y ∈ (after b24 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2160 := by decide +kernel
+  have wr : ∀ y ∈ (after b24 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2160 := by native_decide
   have hfu := c.fr_block h.fr hm hu' hwf rfl wr
   have hs := c.suffix_stk hu' hwf wr
-  have du := h.keep c hfu (fun r hr ↦ reg_of hu' (kept_of (by decide) r hr) rfl)
-    (Ctx.same_block hu' hwf (by decide) (by decide)) (Ctx.same_block hu' hwf (by decide) (by decide)) (hu'.kept hwf) hs
-  have hw0 : WordAt u.data.dmem (loc m0 1352) 0 := wordAt_write hu' (r := 0) (o := 1352) rfl (by decide)
-    (v := .lit 0) (by decide)
+  have du := h.keep c hfu (fun r hr ↦ reg_of hu' (kept_of (by native_decide) r hr) rfl)
+    (Ctx.same_block hu' hwf (by native_decide) (by native_decide)) (Ctx.same_block hu' hwf (by native_decide) (by native_decide)) (hu'.kept hwf) hs
+  have hw0 : WordAt u.data.dmem (loc m0 1352) 0 := wordAt_write hu' (r := 0) (o := 1352) rfl (by native_decide)
+    (v := .lit 0) (by native_decide)
   have hbuf : BufEWAt u.data.dmem (loc m0 1352) 30 (#[] : Array EW).toList :=
-    ⟨by decide, hw0, NativeRustcVm.ewsAt_nil _ _⟩
+    ⟨by native_decide, hw0, NativeRustcVm.ewsAt_nil _ _⟩
   have x0 : u.data.regs.X0.toBitVec = loc m0 1352 := reg_val hu (r := .X0) (v := .ptr 0 1352) rfl
   have x1 : u.data.regs.X1.toBitVec = off (pointAddr m0) (24 * lf) := by
     have hl : st.data.regs.X22.toBitVec = BitVec.ofNat 64 lf := by
@@ -279,10 +279,10 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   simp only [PcOk] at hpv
   rw [cbz_ok (b := true) (congrArg UInt64.toBitVec hm0)] at hpv
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpv
-  have dv := dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by decide) r hr))
+  have dv := dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by native_decide) r hr))
   refine c.fblock hp b26_in_code (by simp [b26]) run_b26 rfl rfl
     (hpv.trans (by rw [Nat.add_assoc, b25_next])) hfv fun t ht hpt hft hdt hkt ↦ ?_
-  have dt := dv.regs hft hdt (fun r hr ↦ hkt r (kept_of (by decide) r hr))
+  have dt := dv.regs hft hdt (fun r hr ↦ hkt r (kept_of (by native_decide) r hr))
   have t0 : t.data.regs.X0.toBitVec = loc m0 1352 := reg_val ht (r := .X0) (v := .ptr 0 1352) rfl
   have t1 : t.data.regs.X1.toBitVec = pointAddr m0 := by
     rw [show t.data.regs.X1.toBitVec = _ from ht.regs .X1 (.bin .add .W64 (.reg .X29) (.lit 32)) rfl]
@@ -303,7 +303,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   rw [cbz_ok (b := true) (congrArg UInt64.toBitVec h0)] at hpq
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpq
   exact basis_call hp c hbw (hpq.trans (by rw [Nat.add_assoc, b27_next]))
-    (dm'.regs hfq hdq (fun r hr ↦ hkq r (kept_of (by decide) r hr))) (hdq ▸ hrot) done
+    (dm'.regs hfq hdq (fun r hr ↦ hkq r (kept_of (by native_decide) r hr))) (hdq ▸ hrot) done
 
 end
 end NativeRustcVmArm.Whir.FinalLevel

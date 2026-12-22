@@ -553,7 +553,7 @@ theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (CostMachin
   have hr := readInstrs_at h.2
   have hc := readInstrs_price hA _ _ h.2
   rw [List.length_ofFn] at hr hc hl
-  have hm : maxLogBytecode < 64 := by decide
+  have hm : maxLogBytecode < 64 := by native_decide
   have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
   have := op_shl_one_le_word (k := n) (by omega)
   rw [readProgram.c0.price_eq, h.1]

@@ -45,7 +45,7 @@ private theorem lanes_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m) 
   | succ n ih =>
     intro i d hn hi h hHd
     refine weights_lane hp g (pre_stack hpre) hmul hIn ⟨i, hi⟩ h hHd fun d₁ h₁ hds ↦ ?_
-    refine slices_loop hp hpre g hmul hIn hi (fun d₂ h₂ hss ↦ ?_) 64 0 d₁ rfl (by decide) h₁ hds
+    refine slices_loop hp hpre g hmul hIn hi (fun d₂ h₂ hss ↦ ?_) 64 0 d₁ rfl (by native_decide) h₁ hds
     exact weights_next_lane hp g (pre_stack hpre) hi h₂ hss
       (fun d₃ hi' h₃ hd' ↦ ih (i + 1) d₃ (by omega) hi' h₃ hd') done
 
@@ -71,7 +71,7 @@ theorem weights_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have g := geo_of hpre
   have hIn : WInputs m lp b d.dmem := ⟨hlp, hbeta, hlanes, hslices, hzp⟩
   refine weights_entry hp g (pre_stack hpre) hb hIn hsc fun d₁ h₁ hd₁ ↦ ?_
-  refine lanes_loop hp hpre g hmul hIn (fun d₂ h₂ ↦ ?_) 25 0 d₁ rfl (by decide) h₁ hd₁
+  refine lanes_loop hp hpre g hmul hIn (fun d₂ h₂ ↦ ?_) 25 0 d₁ rfl (by native_decide) h₁ hd₁
   refine done d₂ h₂.body ?_ h₂.base (weights_ts hpre h₂.kept h₂.mapped ht)
     (fun o n hlo hhi hm ↦ wPhase_frame g h₂.kept hlo hhi hm)
   rw [NativeRustcVm.ewsAt_iff]

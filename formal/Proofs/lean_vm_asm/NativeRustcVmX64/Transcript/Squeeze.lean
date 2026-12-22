@@ -22,7 +22,7 @@ theorem squeeze_none {sp : SpongeW} (h : sp.ground = none) :
 private theorem with_none {sp : SpongeW} (h : sp.ground = none) : { sp with ground := none } = sp := by
   cases sp; simp_all
 
-private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
+private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by native_decide
 
 variable [Host] {k : Nat}
 
@@ -32,8 +32,8 @@ private theorem result_at {env : Env} {S : SState} {m : MachineData} {o : BitVec
     NativeRustcVm.EWAt m.dmem o
       ⟨.ofBitVec (w0.eval env), .ofBitVec (w1.eval env), .ofBitVec (w2.eval env)⟩ := by
   apply ewAt_iff.mpr
-  refine ⟨?_, wordAt_write hm ho (by decide) h.2.2.2.1, wordAt_write hm ho (by decide) h.2.2.2.2⟩
-  have w := wordAt_write hm (o := 0) ho (by decide) (fun i hi ↦ by simpa using h.2.2.1 i hi)
+  refine ⟨?_, wordAt_write hm ho (by native_decide) h.2.2.2.1, wordAt_write hm ho (by native_decide) h.2.2.2.2⟩
+  have w := wordAt_write hm (o := 0) ho (by native_decide) (fun i hi ↦ by simpa using h.2.2.1 i hi)
   simpa only [off_zero] using w
 
 /-- The ground case copies the saved challenge; otherwise the call to duplex provides the lanes
@@ -47,9 +47,9 @@ theorem squeeze_spec (hp : Placed code k)
   set o := reg m0 .rdi
   have hn := hst.1
   have h8 := hst.2.1
-  have hfnw := frame_noWrap (F := 32) hst (by decide)
-  have hpF := apart_frame hapS hn (show 32 ≤ squeezeStack by decide)
-  have hoF := apart_frame hos hn (show 32 ≤ squeezeStack by decide)
+  have hfnw := frame_noWrap (F := 32) hst (by native_decide)
+  have hpF := apart_frame hapS hn (show 32 ≤ squeezeStack by native_decide)
+  have hoF := apart_frame hos hn (show 32 ≤ squeezeStack by native_decide)
   have hpnot : ∀ q, NativeRustcVm.InRange p 368 q →
       ¬ NativeRustcVm.InRange (stackBelow m0 32) 40 q :=
     fun q hq ↦ not_inRange_of_apart hpF hnw hfnw hq
@@ -63,7 +63,7 @@ theorem squeeze_spec (hp : Placed code k)
     · exact Apart.symm' hop
   have hwf (d : MachineData) (hk : Kept m0.dmem d.dmem) :
       (frameEnv m0 d 32 [(p, 368), (o, 24)]).WF := by
-    apply frame_wf ⟨Mapped.keeps (frame_mapped hst (by decide)) hk, hfnw⟩ _ hdis
+    apply frame_wf ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hk, hfnw⟩ _ hdis
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro a (rfl | rfl)
     · exact ⟨Mapped.keeps hmap hk, hnw⟩
@@ -76,7 +76,7 @@ theorem squeeze_spec (hp : Placed code k)
       ⟨match_rsp, known_ptr rfl rfl, known_ptr rfl rfl, trivial⟩ trivial trivial trivial)
     fun st1 hm1 hpc1 => ?_
   obtain ⟨hpro, hrs, hrb, hwt, hwr⟩ := after_eq run_b0 ▸ ok_b0
-  have hf1 : Frame m0 32 slots 8 st1.data := Frame.of_prologue Frame.entry h0 hm1 hpro slots_le (by decide)
+  have hf1 : Frame m0 32 slots 8 st1.data := Frame.of_prologue Frame.entry h0 hm1 hpro slots_le (by native_decide)
   have hs1 := sameOutside_W2 h0 hm1 (r := 0) (r' := 1) rfl rfl
     (W := fun j ↦ j < 32) (W' := fun j ↦ 336 ≤ j ∧ j < 344) fun w hw ↦ by
       rcases hwr w hw with ⟨hr, hz⟩ | ⟨hr, hlo, hhi⟩
@@ -87,7 +87,7 @@ theorem squeeze_spec (hp : Placed code k)
       (R := fun q ↦ Touch (stackBelow m0 32) 40 (· < 32) q)
       (fun q hq hpq ↦ hpnot q hpq (inRange_of_touch hfnw hq))
       (SameOutside.mono hs1 fun _ h ↦ h.elim Or.inr Or.inl)
-  have hg1 := wordAt_write hm1 (r := 1) (o := 336) (b := p) (sz := 368) rfl (by decide) hwt
+  have hg1 := wordAt_write hm1 (r := 1) (o := 336) (b := p) (sz := 368) rfl (by native_decide) hwt
   change NativeRustcVm.WordAt st1.data.dmem (off p 336) 0 at hg1
   have hsp1 := hsp.with_ground (hA.mono fun _ h ↦ h.1) (g := none) hg1
   let W := fun q ↦ NativeRustcVm.InRange p 368 q ∨
@@ -96,7 +96,7 @@ theorem squeeze_spec (hp : Placed code k)
     apply SameOutside.mono hs1
     intro q hq
     rcases hq with ⟨i, hi, hlt, rfl⟩ | hq
-    · exact Or.inr (inRange_frame_stack h8 hn (by decide) (inRange_off_self hlt (by omega)))
+    · exact Or.inr (inRange_frame_stack h8 hn (by native_decide) (inRange_off_self hlt (by omega)))
     · exact Or.inl (inRange_of_touch hnw hq)
   have hsip := (hm1.regs .rsi _ hrs).trans (eval_ptr rfl)
   have hbo := (hm1.regs .rbx _ hrb).trans (eval_ptr rfl)
@@ -113,9 +113,9 @@ theorem squeeze_spec (hp : Placed code k)
       rcases ewAt_iff.mp hgr.2 with ⟨h0, h1, h2⟩
       apply ewAt_iff.mpr
       simp only [off_off] at h0 h1 h2 ⊢
-      exact ⟨wordAt_agree hA (o := 344) (by decide) (by omega) h0,
-        wordAt_agree hA (o := 352) (by decide) (by omega) h1,
-        wordAt_agree hA (o := 360) (by decide) (by omega) h2⟩
+      exact ⟨wordAt_agree hA (o := 344) (by native_decide) (by omega) h0,
+        wordAt_agree hA (o := 352) (by native_decide) (by omega) h1,
+        wordAt_agree hA (o := 360) (by native_decide) (by omega) h2⟩
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 (hwf _ hf1.kept) nofun
       (hpc1.trans (by rw [Nat.add_assoc]; rfl))
       (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
@@ -134,7 +134,7 @@ theorem squeeze_spec (hp : Placed code k)
     have hs2 := sameOutside_region (hwf _ hf1.kept) hm2 (r := 2) (b := o) (N := 24) rfl
       (fun w h ↦ ⟨(hret.2.1 w h).1, Nat.zero_le _, (hret.2.1 w h).2⟩)
     simp only [PcOk] at hpc2
-    refine .done _ ⟨by rw [hpc2]; exact hf1.load_ret hst (by decide), hrsp, ?_, ?_, ?_, hsv⟩
+    refine .done _ ⟨by rw [hpc2]; exact hf1.load_ret hst (by native_decide), hrsp, ?_, ?_, ?_, hsv⟩
     · rw [squeeze_some hg]
       simpa only [Sym.eval, l0, l1, l2, UInt64.ofBitVec_toBitVec] using hout
     · rw [squeeze_some hg]
@@ -149,7 +149,7 @@ theorem squeeze_spec (hp : Placed code k)
     rw [with_none hg] at hsp1
     let ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SpongeWSqueeze.b2Offset + b2.length)).toBitVec
     have hwfc := frame_wf (m0 := m0) (d := st1.data) (F := 32) (rest := []) (vars := fun _ ↦ 0)
-      (ret := ret) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf1.kept, hfnw⟩ (by simp)
+      (ret := ret) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf1.kept, hfnw⟩ (by simp)
       (List.pairwise_singleton _ _)
     refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwfc (fun _ _ ↦ rfl)
       (hpc1.trans (hp.label NativeRustcVmX64.Vm.SpongeWSqueeze.label_3_at))
@@ -161,9 +161,9 @@ theorem squeeze_spec (hp : Placed code k)
     have hr14 : reg st2.data .r14 = p := (hm2.regs .r14 _ h14).trans hsip
     have hrbo : reg st2.data .rbx = o := (hm2.regs .rbx _ hbx).trans hbo
     have hrsp : rspOf st2.data = stackBelow m0 32 := by rw [hf2.sp, off_zero]
-    have hs2 := sameOutside_low hwfc hm2 (r := 0) rfl (by decide) hwc
+    have hs2 := sameOutside_low hwfc hm2 (r := 0) rfl (by native_decide) hwc
     have hW2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem W := fun q hq ↦
-      (hs2 q fun h ↦ hq (Or.inr (inRange_frame_stack h8 hn (by decide) (inRange_mono h (by decide))))).trans (hW1 q hq)
+      (hs2 q fun h ↦ hq (Or.inr (inRange_frame_stack h8 hn (by native_decide) (inRange_mono h (by native_decide))))).trans (hW1 q hq)
     have hR : ∀ q, W q → ¬ NativeRustcVm.InRange rcAddr 192 q := by
       intro q hq hr
       rcases hq with hq | hq
@@ -175,11 +175,11 @@ theorem squeeze_spec (hp : Placed code k)
     have hpre : DuplexPre sp st2.data := by
       unfold DuplexPre
       rw [hrdi]
-      exact ⟨stackOk_callee hst hf2.kept hrsp (by decide),
-        RcAt.callee hrc (rc_keep hW2 hR) hrsp hn (by decide),
-        ⟨Mapped.keeps hmap hf2.kept, hnw, apart_callee hapS hrsp hn (by decide), hapR⟩,
-        hsp1.frame hnw (fun q hq h ↦ hpnot q h (inRange_mono hq (by decide))) hs2,
-        got_callee hgot hgot2 hrsp hn (by decide) (by
+      exact ⟨stackOk_callee hst hf2.kept hrsp (by native_decide),
+        RcAt.callee hrc (rc_keep hW2 hR) hrsp hn (by native_decide),
+        ⟨Mapped.keeps hmap hf2.kept, hnw, apart_callee hapS hrsp hn (by native_decide), hapR⟩,
+        hsp1.frame hnw (fun q hq h ↦ hpnot q h (inRange_mono hq (by native_decide))) hs2,
+        got_callee hgot hgot2 hrsp hn (by native_decide) (by
           intro l hl b hb
           exact (hgot.1 l hl).2.2.2 b (by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hb ⊢
@@ -189,7 +189,7 @@ theorem squeeze_spec (hp : Placed code k)
     have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st2.data duplexStack) duplexStack q →
         NativeRustcVm.InRange (stackBelow m0 squeezeStack) squeezeStack q ∧
           ¬ NativeRustcVm.InRange (stackBelow m0 32) 40 q :=
-      fun q hq ↦ inRange_callee hrsp h8 hn (by decide) hq
+      fun q hq ↦ inRange_callee hrsp h8 hn (by native_decide) hq
     have hf3 : Frame m0 32 slots 8 st3.data := by
       refine Frame.call hf2 hsv3 hrsp3 hs3 (fun q hq ↦ ?_) hfnw slots_le
       rcases hq with hq | hq
@@ -218,7 +218,7 @@ theorem squeeze_spec (hp : Placed code k)
     have hs4 := sameOutside_region (hwf _ hf3.kept) hm4 (r := 2) (b := o) (N := 24) rfl
       (fun w h ↦ ⟨(hret.2.1 w h).1, Nat.zero_le _, (hret.2.1 w h).2⟩)
     simp only [PcOk] at hpc4
-    refine .done _ ⟨by rw [hpc4]; exact hf3.load_ret hst (by decide), hrsp4, ?_, ?_, ?_, hsv⟩
+    refine .done _ ⟨by rw [hpc4]; exact hf3.load_ret hst (by native_decide), hrsp4, ?_, ?_, ?_, hsv⟩
     · rw [squeeze_none hg]
       change NativeRustcVm.EWAt st4.data.dmem o
         ⟨.ofBitVec (e.load 1 0 8 ^^^ e.load 1 24 8),

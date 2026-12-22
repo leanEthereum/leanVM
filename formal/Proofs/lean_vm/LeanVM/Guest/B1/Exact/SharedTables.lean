@@ -39,16 +39,16 @@ def sstHint : Atom := .hint (.bitsExp (.n (val% «shared_selector_tables» "len_
 
 theorem sst_sites : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [sstHint])) pinsInverse
     (fn% «shared_selector_tables»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- **Every path of `shared_selector_tables` that holds is exact.** -/
 theorem sst_pathExact : PathExactFn fn% «shared_selector_tables» := by
   refine pathExact_of_sites sst_sites fun rd σ es vs hw hes a ha _ => ?_
   rw [List.mem_singleton.mp ha]
-  have w3 := word_gpow_one 0 (by norm_num) 3 (by decide)
-  have w5 := word_gpow_one 1 (by norm_num) 5 (by decide)
-  have w17 := word_gpow_one 2 (by norm_num) 17 (by decide)
-  have w257 := word_gpow_one 3 (by norm_num) 257 (by decide)
+  have w3 := word_gpow_one 0 (by norm_num) 3 (by native_decide)
+  have w5 := word_gpow_one 1 (by norm_num) 5 (by native_decide)
+  have w17 := word_gpow_one 2 (by norm_num) 17 (by native_decide)
+  have w257 := word_gpow_one 3 (by norm_num) 257 (by native_decide)
   have h : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «shared_selector_tables»).body False (fun _ => True) :=
     holdsList_of_walk _ (by rw [hw]; exact ⟨fun e he => ⟨hes e he, fun _ _ _ _ => trivial⟩, trivial⟩)
   simp only [show (fn% «shared_selector_tables»).body = Fn.«shared_selector_tables».core.body from rfl,
@@ -84,7 +84,7 @@ theorem sst_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «shared_selector_ta
   intro g hg
   have hall : (Stmt.blockCallees (fn% «shared_selector_tables»).body).all
       (fun g => exactCallee idx% «shared_selector_tables» g) = true := by
-    decide +kernel
+    native_decide
   exact exactFreeG_of_callee (List.all_eq_true.mp hall g hg)
 
 /-- **`shared_selector_tables` is exact on every valid tree.** -/

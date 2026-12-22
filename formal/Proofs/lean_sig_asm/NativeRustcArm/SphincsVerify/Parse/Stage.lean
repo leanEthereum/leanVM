@@ -84,35 +84,35 @@ def msg0 (r : Run) : Fact := ⟨64, 8, wordBytes (UInt64.ofBitVec r.msgPtr), len
 /-- The randomizer's copy at `6888`. -/
 def rand0 (r : Run) : Fact := ⟨6888, 20, r.sig.randomizer, r.length_randomizer⟩
 /-- The openings at `7512`. -/
-def fors0 (r : Run) : Fact := ⟨7512, 3740, r.openPre 17, length_openPre r (by decide)⟩
+def fors0 (r : Run) : Fact := ⟨7512, 3740, r.openPre 17, length_openPre r (by native_decide)⟩
 
 /-- The key, the message pointer's word, the randomizer's copy, the openings. -/
 def B0 (r : Run) : List Fact := [pk0 r, msg0 r, rand0 r, fors0 r]
 
 /-- Layer 0's chain values at `o`. -/
-def ch0 (r : Run) (o : Nat) : Fact := sf r o 3764 800 (by decide)
+def ch0 (r : Run) (o : Nat) : Fact := sf r o 3764 800 (by native_decide)
 /-- Layer 1's chain values at `o`. -/
-def ch1 (r : Run) (o : Nat) : Fact := sf r o 4668 800 (by decide)
+def ch1 (r : Run) (o : Nat) : Fact := sf r o 4668 800 (by native_decide)
 /-- Layer 2's chain values at `o`. -/
-def ch2 (r : Run) (o : Nat) : Fact := sf r o 5572 800 (by decide)
+def ch2 (r : Run) (o : Nat) : Fact := sf r o 5572 800 (by native_decide)
 /-- Layer 0's raw counter. -/
-def ctr0 (r : Run) : Fact := sf r 56 3760 4 (by decide)
+def ctr0 (r : Run) : Fact := sf r 56 3760 4 (by native_decide)
 /-- Layer 1's raw counter. -/
-def ctr1 (r : Run) : Fact := sf r 40 4664 4 (by decide)
+def ctr1 (r : Run) : Fact := sf r 40 4664 4 (by native_decide)
 /-- Layer 2's raw counter. -/
-def ctr2 (r : Run) : Fact := sf r 36 5568 4 (by decide)
+def ctr2 (r : Run) : Fact := sf r 36 5568 4 (by native_decide)
 /-- Layer 0's path nodes. -/
-def pa0 (r : Run) : Fact := sf r 6912 4564 100 (by decide)
+def pa0 (r : Run) : Fact := sf r 6912 4564 100 (by native_decide)
 /-- Layer 1's path nodes. -/
-def pa1 (r : Run) : Fact := sf r 7012 5468 100 (by decide)
+def pa1 (r : Run) : Fact := sf r 7012 5468 100 (by native_decide)
 /-- Layer 2's path nodes. -/
-def pa2 (r : Run) : Fact := sf r 7112 6372 400 (by decide)
+def pa2 (r : Run) : Fact := sf r 7112 6372 400 (by native_decide)
 
 /-- A counter's four bytes reversed (little-endian), at `o`. -/
 def cf (r : Run) (o s : Nat) (h : s + 4 ≤ 6772) : Fact :=
   ⟨o, 4, (slice r.sigBytes s 4).reverse, by simp [slice, r.hsig]; omega⟩
 /-- The openings in the signature's frame. -/
-def fors2 (r : Run) : Fact := ⟨732, 3740, r.openPre 17, length_openPre r (by decide)⟩
+def fors2 (r : Run) : Fact := ⟨732, 3740, r.openPre 17, length_openPre r (by native_decide)⟩
 /-- The randomizer in the signature's frame. -/
 def rand2 (r : Run) : Fact := ⟨712, 20, r.sig.randomizer, r.length_randomizer⟩
 
@@ -120,7 +120,7 @@ def rand2 (r : Run) : Fact := ⟨712, 20, r.sig.randomizer, r.length_randomizer�
 macro "fdec" "[" ids:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (simp only [InFrame, Apart', rng, List.map_cons, List.map_nil, List.map_append,
     List.all_cons, List.all_nil, List.all_append, Bool.and_true, Bool.and_eq_true,
-    decide_eq_true_eq, B0, pk0, msg0, rand0, fors0, spillFacts, sf, ch0, ch1, ch2, ctr0, ctr1, ctr2, pa0, pa1, pa2, cf, fors2, rand2, $ids,*]; decide +kernel))
+    decide_eq_true_eq, B0, pk0, msg0, rand0, fors0, spillFacts, sf, ch0, ch1, ch2, ctr0, ctr1, ctr2, pa0, pa1, pa2, cf, fors2, rand2, $ids,*]; native_decide))
 
 end
 
@@ -468,8 +468,8 @@ theorem bytes_rev32_rev (x : BitVec 64) :
     (List.range 4).map (byteOf (UnOp.apply .rev .W32 x)) = ((List.range 4).map (byteOf x)).reverse := by
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
     List.cons_append, List.reverse_cons, List.reverse_nil,
-    byteOf_rev32 x (show 0 < 4 by decide), byteOf_rev32 x (show 1 < 4 by decide),
-    byteOf_rev32 x (show 2 < 4 by decide), byteOf_rev32 x (show 3 < 4 by decide)]
+    byteOf_rev32 x (show 0 < 4 by native_decide), byteOf_rev32 x (show 1 < 4 by native_decide),
+    byteOf_rev32 x (show 2 < 4 by native_decide), byteOf_rev32 x (show 3 < 4 by native_decide)]
 
 end
 

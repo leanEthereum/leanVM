@@ -109,7 +109,7 @@ elab "bound_ops" : tactic => withMainContext do
     let found ← try
         Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $stx := by
           first
-          | (apply $(mkIdent `LeanVM.Ram.Price.Ext.op_le_word) <;> first | omega | decide)
+          | (apply $(mkIdent `LeanVM.Ram.Price.Ext.op_le_word) <;> first | omega | native_decide)
           | (apply $(mkIdent `LeanVM.Ram.Price.Ext.op_shl_one_le_word); omega)
           | (apply $(mkIdent `LeanVM.Ram.Price.Ext.op_shl_le_word) <;> omega)
           | (apply $(mkIdent `LeanVM.Ram.Price.Ext.op_shiftLeft_le_word) <;> omega)
@@ -143,7 +143,7 @@ elab "bound_by " "[" ls:term,* "]" : tactic => withMainContext do
       let ty ← Term.exprToSyntax (← mkAppM ``LE.le #[e, rhs])
       try
         Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $ty := by
-          apply $l <;> first | omega | assumption | decide))
+          apply $l <;> first | omega | assumption | native_decide))
       catch _ => throwError "bound_by: {l} does not bound{indentExpr e}"
 
 /-- The subterms of `e` headed by a constant other than arithmetic's, closed or a compiled
@@ -226,7 +226,7 @@ elab "dl_ops" : tactic => withMainContext do
           facts := facts.push (← withMainContext do pure (← getLCtx).lastDecl.get!.fvarId)
           break
       bits := bits.insert x k
-  let side ← `(tactic| first | omega | decide)
+  let side ← `(tactic| first | omega | native_decide)
   for e in ops do
     let o := e.getArg! 0
     let a := e.getArg! 1

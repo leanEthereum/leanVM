@@ -81,10 +81,10 @@ def RsOut (zs ps : List E) (count : ℕ) : List E → Main.Layout → Prop := fu
 /-- The callees' names: `rs_eq_run_loop0` and `rs_eq_rows__L{n}`, `n ≤ 8`. -/
 def rsKidNames : List FnId := fn_idx% «rs_eq_run_loop0» :: rsEqRowsNames
 
-theorem rsKid_pure : coreProgram.PureIn rsKidNames := Tables.pureIn_of_pureInB (by decide +kernel)
+theorem rsKid_pure : coreProgram.PureIn rsKidNames := Tables.pureIn_of_pureInB (by native_decide)
 
 theorem rsRows_mem {r : ℕ} (hr : r < 8) : rsEqRowsNames.getD r 0 ∈ rsKidNames := by
-  interval_cases r <;> decide
+  interval_cases r <;> native_decide
 
 /-- The words the callees read: the chain, the coordinates, the point. -/
 def rsKLin (b bz bp count : ℕ) (zs ps : List E) : Main.Layout :=
@@ -117,14 +117,14 @@ theorem rsK_rel {rd : Reader} {b bz bp count : ℕ} {zs ps : List E} (hcount : c
 
 /-! ## The body -/
 
-theorem rs_not_loop : coreProgram.loop fn_idx% «rs_eq_run» = false := by decide +kernel
+theorem rs_not_loop : coreProgram.loop fn_idx% «rs_eq_run» = false := by native_decide
 
-theorem rs_addrs : rsPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+theorem rs_addrs : rsPre.filterMap Main.Stmt.addrS = [] := by native_decide
 
-theorem rs_noLoadIte : rsPre.all noLoadIte = true := by decide +kernel
+theorem rs_noLoadIte : rsPre.all noLoadIte = true := by native_decide
 
 theorem rs_loads : rsPre.filterMap Stmt.loadS =
-    (List.range 64).map fun k ↦ ((.n (val% «rs_eq_run» "chain") : V), k) := by decide +kernel
+    (List.range 64).map fun k ↦ ((.n (val% «rs_eq_run» "chain") : V), k) := by native_decide
 
 theorem rs_body' : Fn.body fn% «rs_eq_run» = rsPre ⧺ [.ret [.n (val% «rs_eq_run» "s12#0")]] := by
   rw [rs_eq_run_body, rsBody_split]

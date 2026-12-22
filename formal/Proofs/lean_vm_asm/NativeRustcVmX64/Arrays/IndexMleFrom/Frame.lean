@@ -43,10 +43,10 @@ theorem geo (h : IndexMleFromPre m) : Geo m := by
   obtain ⟨hs, hp, ho, hop, hg, hgs, hog, hgp⟩ := h
   exact ⟨hs, hp, ⟨ho.1.1, ho.1.2, ho.2⟩, ⟨hg.1, hg.2, hgs⟩, hog, hop, hgp⟩
 
-theorem frame_le : F ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-theorem slots_hi : ∀ p ∈ slots, 64 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem frame_le : F ≤ N := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
+theorem slots_hi : ∀ p ∈ slots, 64 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem Geo.frame_in (g : Geo m) {q : BitVec 64} (h : NativeRustcVm.InRange (fb m) F q) : stk m q :=
   inRange_frame_stack g.stack.2.1 g.stack.1 frame_le h
@@ -168,7 +168,7 @@ theorem Geo.writtenPair [Labels] (g : Geo m) {rs : List (BitVec 64 × Nat)} {ret
 
 theorem count_beq_zero {n : Nat} (hn : n < 2 ^ 64) :
     (BitVec.ofNat 64 n == 0#64) = decide (n = 0) := by
-  have he := NativeRustcVmX64.Arrays.beq_ofNat (BitVec.ofNat 64 n) (c := 0) (by decide)
+  have he := NativeRustcVmX64.Arrays.beq_ofNat (BitVec.ofNat 64 n) (c := 0) (by native_decide)
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at he
   exact he
 
@@ -186,12 +186,12 @@ theorem callLocal (g : Geo m) {st : MachineState} (fr : St m 0 st.data) {C o : N
       (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
       Eventually (step1 Host.exe) R ⟨d', next⟩) : Eventually (step1 Host.exe) R st := by
   refine Fr.call g.stack frame_le (c := 0) (lo := o) (len := 24) (by omega) (by simpa using hc)
-    (fun p hp ↦ ⟨Nat.zero_le _, ho.trans (slots_hi p hp), slots_le p hp⟩) (ho.trans (by decide))
+    (fun p hp ↦ ⟨Nat.zero_le _, ho.trans (slots_hi p hp), slots_le p hp⟩) (ho.trans (by native_decide))
     (fun _ hq ↦ g.outside_frame hq) (fun _ hq ↦ .inr hq) hspec fr hpc hpre
     (fun d' hq ↦ ⟨NativeRustcVm.SameOutside.mono (hpost d' hq).1 (fun _ hh ↦ hh.symm), (hpost d' hq).2⟩)
     fun d' fr' hq hs hsv ↦ ?_
   exact cont d' fr' hq (hs.mono fun _ hq ↦ hq.elim (g.callee_in fr hc)
-    (fun hq ↦ g.frame_in (inRange_of_off ((frame_noWrap g.stack frame_le).mono (by omega)) (ho.trans (by decide)) hq))) hsv
+    (fun hq ↦ g.frame_in (inRange_of_off ((frame_noWrap g.stack frame_le).mono (by omega)) (ho.trans (by native_decide)) hq))) hsv
 
 end
 end

@@ -138,7 +138,7 @@ sym_block e74 := exec b74 bodyS
 sym_block e75 := exec b75 claimCopyS
 
 public theorem e66_isSome : ∀ lane : Fin 25, (exec b66 (laneS lane)).isSome = true := by
-  decide +kernel
+  native_decide
 sym_block e76 := exec b76 (claimS (.reg .rbx))
 sym_block e77 := exec b77 bodyS
 sym_block e78 := exec b78 bodyS

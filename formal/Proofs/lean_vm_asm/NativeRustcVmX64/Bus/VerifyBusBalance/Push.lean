@@ -34,27 +34,27 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
   refine exec_then (infix_of b46_in_code (by simp [b46]) hp) exit_b46 hwf (fun _ _ ↦ rfl)
     (match_fS fr) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hW, hwr⟩ := ok_b46
-  have hfr : St m0 0 st.data := fr.blk hS hwf hm hmid (fun _ ↦ wr0 hS hW (by decide))
-  have hs := NativeRustcVm.SameOutside.mono (blk_same hS hwf hm hW (by decide)) fun _ ↦ frame_stack hS
+  have hfr : St m0 0 st.data := fr.blk hS hwf hm hmid (fun _ ↦ wr0 hS hW (by native_decide))
+  have hs := NativeRustcVm.SameOutside.mono (blk_same hS hwf hm hW (by native_decide)) fun _ ↦ frame_stack hS
   have hk : KeepIv (sideIv ++ [(128, 136), (3680, 3752)]) m0 d.dmem st.data.dmem :=
-    keepIv_block hwf hm (writesIn_of_mid hmid) hW.reg0 (by decide) (by decide)
+    keepIv_block hwf hm (writesIn_of_mid hmid) hW.reg0 (by native_decide) (by native_decide)
   have A' := A.of_keep (keep_side_append hk)
   have hout' := stack_outputs h hout (hm.kept hwf) hs
   have hf' := forms_stack h hf hs
   have hp' : WordAt st.data.dmem (loc m0 128) (gpow (2 ^ L.logBytecode - 1)).c0 :=
     WordAt.of_same hc (hk.sameIn (by decide : (128, 136) ∈ sideIv ++ [(128, 136), (3680, 3752)])
-      (by decide) (by decide)) (le_refl 8)
+      (by native_decide) (by native_decide)) (le_refl 8)
   have hfp' := NativeRustcVm.Tables.EWsAt.of_same hfP
     (hk.sameIn (n := 72) (by decide : (3680, 3752) ∈ sideIv ++ [(128, 136), (3680, 3752)])
-      (by decide) (by decide)) (Nat.le_refl 72)
+      (by native_decide) (by native_decide)) (Nat.le_refl 72)
   have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
       retOf st.data = Host.addrOf (k + b47Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b46Offset + b46.length) at hpc
-    rwa [Nat.add_assoc, show b46Offset + b46.length = b47Offset by decide +kernel] at hpc
+    rwa [Nat.add_assoc, show b46Offset + b46.length = b47Offset by native_decide] at hpc
   have hsz : (pushL L).tables.size = (sideBlocks 0).length := by
     obtain ⟨rows, _, _, _, hbb⟩ := (pre_lay h).rows
     rw [busLayout_tables_size, show L.push = sideOf L 0 from rfl, ← sideOf_eq hbb 0, List.size_toArray, List.length_map]
-  refine active_acc h hacc hm hfr hpc' (side := 0) (by decide) (it := .pushBlocks) rfl (by decide) (by decide)
+  refine active_acc h hacc hm hfr hpc' (side := 0) (by native_decide) (it := .pushBlocks) rfl (by native_decide) (by native_decide)
     A'.pushLayout hsz hf' fits_forms0 (fun p hp ↦ hwr p (List.mem_append_left _ hp)) A' A H hFp hWt H.point hfp' rfl
     ((hm.regs .rdi _ rfl).trans (eval_loc _)) ((hm.regs .rsi _ rfl).trans hBus)
     ((hm.regs .rdx _ rfl).trans hSc) (congrArg BitVec.toNat (hm.regs .rcx (Sym.lit 0) rfl))
@@ -64,20 +64,20 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
   change FormsAt m.dmem (reg m0 .rdx) (acc0 L w beta pt tv mem value).1 at hF
   change FitsUpTo (acc0 L w beta pt tv mem value).1 1 at ht
   have hk' := keep_acc_call h hfr.frame.sp (by decide : 160 + 32 ≤ 7088) hsame
-    (ivs := sideIv ++ [(128, 136), (96, 104)]) (by decide) (by decide) (by decide)
+    (ivs := sideIv ++ [(128, 136), (96, 104)]) (by native_decide) (by native_decide) (by native_decide)
   have A'' := A'.of_keep (keep_side_append hk')
-  have hout'' := acc_outputs h hfr.frame.sp (by decide) hout' hke hsame
+  have hout'' := acc_outputs h hfr.frame.sp (by native_decide) hout' hke hsame
   have hPC : WordAt m.dmem (loc m0 128) (gpow (2 ^ L.logBytecode - 1)).c0 :=
     WordAt.of_same hp' (hk'.sameIn (by decide : (128, 136) ∈ sideIv ++ [(128, 136), (96, 104)])
-      (by decide) (by decide)) (le_refl 8)
+      (by native_decide) (by native_decide)) (le_refl 8)
   have H' := (show SideRegs m0 st.data from
     ⟨(hm.regs .r12 _ rfl).trans H.point, (hm.regs .r14 _ rfl).trans H.layout⟩).call hregs
   have hwsc : WordAt st.data.dmem (loc m0 96) (UInt64.ofBitVec (off (reg m0 .rdx) busScratchOff)) :=
-    write_loc hm (by decide) (hwr.find (List.mem_append_right _ (List.mem_cons_self ..))) hSc
+    write_loc hm (by native_decide) (hwr.find (List.mem_append_right _ (List.mem_cons_self ..))) hSc
   have hs' := WordAt.of_same hwsc
     (hk'.sameIn (by decide : (96, 104) ∈ sideIv ++ [(128, 136), (96, 104)]) le_rfl le_rfl) le_rfl
   have hfp : reg m .rbx = loc m0 3680 := (hregs .rbx rfl).trans ((hm.regs .rbx _ rfl).trans hFp)
-  refine side_test hp h b47_in_code (by simp [b47]) (next := b48Offset) (by decide +kernel) exit_b47 ok_b47
+  refine side_test hp h b47_in_code (by simp [b47]) (next := b48Offset) (by native_decide) exit_b47 ok_b47
     fm (tag32_false ho.1) fun m' fm' hd hregs' ↦ ?_
   exact pull_spec hp h hfs hacc hext ⟨fm', hd.symm ▸ A'', hd.symm ▸ hout'', hrun,
     H'.keep (fun r hr ↦ hregs' r (by
@@ -107,18 +107,18 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   refine exec_then (infix_of b45_in_code (by simp [b45]) hp) exit_b45 hwf (fun _ _ ↦ rfl)
     (match_sideInit hi.fr hi.bus) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hW, hMiss, hwr, hzero⟩ := ok_b45
-  have hBW : 142416 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hBW : 142416 ≤ busBytes := by rw [busBytes_eq]; native_decide
   have hf : St m0 48 st.data := hi.fr.blk hS hwf hm hmid
-    (fun q hq ↦ wr1 hS hW (by decide) hBW hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
+    (fun q hq ↦ wr1 hS hW (by native_decide) hBW hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
   have hs : NativeRustcVm.SameOutside d.dmem st.data.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange (reg m0 .rdx) formsBytes q) :=
     fun _ hq ↦ hm.get?_mem0 hwf (fun hh ↦ hq (by
-      have he := side_bus_written h hW (by decide) hBW hh
+      have he := side_bus_written h hW (by native_decide) hBW hh
       rwa [off_zero, ← busPointOff_eq] at he))
-  have hK := keepIv_block' hwf hm (writesIn_of_mid hmid) (by decide) hMiss
+  have hK := keepIv_block' hwf hm (writesIn_of_mid hmid) (by native_decide) hMiss
   have A := hi.locals.of_keep hK
   have hout := hi.outputs.keep h (hm.kept hwf) hs fun _ hh ↦ hh.elim .inl fun hh ↦
-    .inr (.inl (inRange_mono hh (by change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; decide)))
+    .inr (.inl (inRange_mono hh (by change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; native_decide)))
   have hF : FormsAt st.data.dmem (reg m0 .rdx) forms0 := forms0_at fun j hj ↦ by
     have hL : formBufBytes * j + 8 ≤ busBytes := by
       change 7912 * j + 8 ≤ busBytes
@@ -128,7 +128,7 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     exact wordAt_write_eq hm rfl hL _ (hzero.find hI) rfl
   have hpcV : WordAt st.data.dmem (loc m0 128) (gpow (2 ^ L.logBytecode - 1)).c0 :=
-    write_loc hm (by decide) (hwr.find (List.mem_append_right _ (List.mem_cons_self ..))) hi.pc
+    write_loc hm (by native_decide) (hwr.find (List.mem_append_right _ (List.mem_cons_self ..))) hi.pc
   have ar := fp_args hm hf (fun p hq ↦ hwr p (List.mem_append_left _ (List.mem_append_left _ hq)))
     ((hm.regs .rdi _ rfl).trans (eval_loc _)) ((hm.regs .rsi _ rfl).trans (eval_loc _))
     ((hm.regs .rdx _ rfl).trans (eval_loc _)) ((hm.regs .rcx _ rfl).trans (eval_loc _))
@@ -141,21 +141,21 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     refine NativeRustcVm.ewAt_iff.mpr ⟨pb h0 (by omega) rfl, ?_, ?_⟩
     · rw [off_add (i := 8)]; exact pb h1 (by omega) rfl
     · rw [off_add (i := 16)]; exact pb h2 hl rfl
-  have h1 := one (o := 408) (by decide) (by decide) (by decide) (by decide)
-  have hmC := one (o := 432) (by decide) (by decide) (by decide) (by decide)
-  have hbC := one (o := 456) (by decide) (by decide) (by decide) (by decide)
+  have h1 := one (o := 408) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+  have hmC := one (o := 432) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+  have hbC := one (o := 456) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have hpC : EWAt st.data.dmem (loc m0 408) (gpow 0) := h1
   have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧
       retOf st.data = Host.addrOf (k + b46Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b45Offset + b45.length) at hpc
-    rwa [Nat.add_assoc, show b45Offset + b45.length = b46Offset by decide +kernel] at hpc
+    rwa [Nat.add_assoc, show b45Offset + b45.length = b46Offset by native_decide] at hpc
   refine fpCall h hfs hf hpc' ar fun m fm hpost hsame hk hregs ↦ ?_
-  have hu := local_call_stack h hf.frame.sp (by decide) (by decide) (by decide) hsame
-  have hk' := keep_local_call h hf.frame.sp (by decide) (by decide) (by decide) hsame
-    (ivs := sideIv ++ [(128, 136)]) (by decide) (by decide) (by decide)
+  have hu := local_call_stack h hf.frame.sp (by native_decide) (by native_decide) (by native_decide) hsame
+  have hk' := keep_local_call h hf.frame.sp (by native_decide) (by native_decide) (by native_decide) hsame
+    (ivs := sideIv ++ [(128, 136)]) (by native_decide) (by native_decide) (by native_decide)
   have hpcV' : WordAt m.dmem (loc m0 128) (gpow (2 ^ L.logBytecode - 1)).c0 :=
     WordAt.of_same hpcV (hk'.sameIn (by decide : (128, 136) ∈ sideIv ++ [(128, 136)])
-      (by decide) (by decide)) (le_refl 8)
+      (by native_decide) (by native_decide)) (le_refl 8)
   have H := (show SideRegs m0 st.data from
     ⟨(hm.regs .r12 _ rfl).trans hi.regs.point, (hm.regs .r14 _ rfl).trans hi.regs.layout⟩).call hregs
   have hc : reg st.data .rbx = reg m0 .rdx := by

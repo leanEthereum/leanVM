@@ -48,7 +48,7 @@ theorem uint32_ofNat_load [Labels] (env : Env) (r off : Nat) :
   rw [env_load_eq, BitVec.toNat_ofNat]
   have h := leNat_lt (bytesOf env.mem0 (env.base r + BitVec.ofNat 64 off) 4)
   rw [Hasher.length_bytesOf] at h
-  rw [Nat.mod_eq_of_lt (by have : (256 : Nat) ^ 4 = 2 ^ 32 := by decide
+  rw [Nat.mod_eq_of_lt (by have : (256 : Nat) ^ 4 = 2 ^ 32 := by native_decide
                            omega)]
 
 /-- A one-byte number as a byte. -/

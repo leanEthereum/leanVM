@@ -36,13 +36,13 @@ theorem word_bytes (a : Nat) (ha : a < 256) (j : Nat) (hj : j < 8) :
     a * 72340172838076673 / 2 ^ (8 * j) % 256 = a := by
   match j, hj with
   | 0, _ => omega
-  | 1, _ => exact byte_split _ _ (a * 282578800148737) (a * 1) (by decide) (by omega) (by omega) (by omega)
-  | 2, _ => exact byte_split _ _ (a * 1103823438081) (a * 257) (by decide) (by omega) (by omega) (by omega)
-  | 3, _ => exact byte_split _ _ (a * 4311810305) (a * 65793) (by decide) (by omega) (by omega) (by omega)
-  | 4, _ => exact byte_split _ _ (a * 16843009) (a * 16843009) (by decide) (by omega) (by omega) (by omega)
-  | 5, _ => exact byte_split _ _ (a * 65793) (a * 4311810305) (by decide) (by omega) (by omega) (by omega)
-  | 6, _ => exact byte_split _ _ (a * 257) (a * 1103823438081) (by decide) (by omega) (by omega) (by omega)
-  | 7, _ => exact byte_split _ _ (a * 1) (a * 282578800148737) (by decide) (by omega) (by omega) (by omega)
+  | 1, _ => exact byte_split _ _ (a * 282578800148737) (a * 1) (by native_decide) (by omega) (by omega) (by omega)
+  | 2, _ => exact byte_split _ _ (a * 1103823438081) (a * 257) (by native_decide) (by omega) (by omega) (by omega)
+  | 3, _ => exact byte_split _ _ (a * 4311810305) (a * 65793) (by native_decide) (by omega) (by omega) (by omega)
+  | 4, _ => exact byte_split _ _ (a * 16843009) (a * 16843009) (by native_decide) (by omega) (by omega) (by omega)
+  | 5, _ => exact byte_split _ _ (a * 65793) (a * 4311810305) (by native_decide) (by omega) (by omega) (by omega)
+  | 6, _ => exact byte_split _ _ (a * 257) (a * 1103823438081) (by native_decide) (by omega) (by omega) (by omega)
+  | 7, _ => exact byte_split _ _ (a * 1) (a * 282578800148737) (by native_decide) (by omega) (by omega) (by omega)
 
 theorem word_eq (x : BitVec 64) :
     BinOp.apply .mul .W64 (BinOp.apply .and .W32 x (BitVec.ofNat 64 255))
@@ -54,9 +54,9 @@ theorem and255_toNat (x : BitVec 64) :
     (ext .W32 (low .W32 x &&& low .W32 (BitVec.ofNat 64 255))).toNat = x.toNat % 256 := by
   rw [ext_W32, low_W32, low_W32, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_setWidth,
     BitVec.toNat_setWidth, BitVec.toNat_ofNat,
-    show 255 % 2 ^ 64 % 2 ^ 32 = 2 ^ 8 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod,
+    show 255 % 2 ^ 64 % 2 ^ 32 = 2 ^ 8 - 1 by native_decide, Nat.and_two_pow_sub_one_eq_mod,
     Nat.mod_mod_of_dvd _ (by decide : 2 ^ 8 ∣ 2 ^ 32)]
-  exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))
+  exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by native_decide)) (by native_decide))
 
 theorem mulK_toNat (y : BitVec 64) (hy : y.toNat < 256) :
     (y * BitVec.ofNat 64 72340172838076673).toNat = y.toNat * 72340172838076673 := by
@@ -73,7 +73,7 @@ theorem u8_mod (n : Nat) : UInt8.ofNat (n % 256) = UInt8.ofNat n := by
 theorem byteOf_word (x : BitVec 64) {j : Nat} (hj : j < 8) :
     byteOf (BinOp.apply .mul .W64 (BinOp.apply .and .W32 x (BitVec.ofNat 64 255))
       (BitVec.ofNat 64 72340172838076673)) j = UInt8.ofNat x.toNat := by
-  have hlt : x.toNat % 256 < 256 := Nat.mod_lt _ (by decide)
+  have hlt : x.toNat % 256 < 256 := Nat.mod_lt _ (by native_decide)
   rw [word_eq, byteOf_mod, mulK_toNat _ (by rw [and255_toNat]; exact hlt), and255_toNat,
     word_bytes _ hlt j hj, u8_mod]
 

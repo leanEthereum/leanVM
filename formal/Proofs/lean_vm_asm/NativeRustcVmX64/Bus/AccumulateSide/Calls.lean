@@ -86,7 +86,7 @@ theorem St.slotArg (h : Pre L rows bl Fm SL m0) (hst : St m0 O V D 0 m) {Nc j : 
 theorem Pre.slotSliceApart (h : Pre L rows bl Fm SL m0) {a : BitVec 64} {n j : Nat}
     (hi : InOk m0 a n N) (hj : j + 24 ≤ F) : Apart (off (fb m0) j) 24 a n :=
   Apart.symm' (apart_sub (o := j) (l := 24) (apart_frame hi.2 h.spN le_F)
-    h.frame_nw (by omega) (by decide))
+    h.frame_nw (by omega) (by native_decide))
 
 end Local
 

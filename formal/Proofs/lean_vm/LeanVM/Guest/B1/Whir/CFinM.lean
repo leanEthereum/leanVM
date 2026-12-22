@@ -494,7 +494,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
         have hL := hS.lv i hi'
         exact ⟨by unfold u128Bound ligColsCap; omega,
           lt_of_le_of_lt (show (finLv c i).resFoldOff ≤ pointCap by
-            have := hL.rfo; have := hL.le; have := hS.mu40; omega) (by decide)⟩)
+            have := hL.rfo; have := hL.le; have := hS.mu40; omega) (by native_decide)⟩)
       (fun i hi ↦ by
         have hi' : i < y := by rw [← hmidl]; exact hi
         rw [Nat.zero_add, take_getD hi']

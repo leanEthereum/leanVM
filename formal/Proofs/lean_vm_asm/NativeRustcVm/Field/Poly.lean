@@ -24,7 +24,7 @@ open Polynomial BinaryField
 def zb (b : Bool) : ZMod 2 := if b then 1 else 0
 
 theorem zb_bne (x y : Bool) : zb (x != y) = zb x + zb y := by
-  cases x <;> cases y <;> decide
+  cases x <;> cases y <;> native_decide
 
 theorem zb_false : zb false = 0 := rfl
 
@@ -50,7 +50,7 @@ def mask : ℕ → BitVec 64
   | _ => 0x8888888888888888#64
 
 theorem getLsbD_mask_lt : ∀ r < 4, ∀ i < 64, (mask r).getLsbD i = decide (i % 4 = r) := by
-  decide +kernel
+  native_decide
 
 theorem getLsbD_mask {r : ℕ} (hr : r < 4) (i : ℕ) :
     (mask r).getLsbD i = (decide (i < 64) && decide (i % 4 = r)) := by
@@ -139,7 +139,7 @@ theorem toNat_and_mask (a : BitVec 64) {r : ℕ} (hr : r < 4) :
       · simp [h3, BitVec.getLsbD_of_ge a i (by omega)]
     · have : i % 4 ≠ r := by omega
       rcases (show (i - r) % 4 = 1 ∨ (i - r) % 4 = 2 ∨ (i - r) % 4 = 3 by omega) with h | h | h <;>
-        rw [h] <;> split <;> simp [this] <;> exact fun _ ↦ by decide
+        rw [h] <;> split <;> simp [this] <;> exact fun _ ↦ by native_decide
   · have : i % 4 ≠ r := by omega
     simp [this, h1]
 

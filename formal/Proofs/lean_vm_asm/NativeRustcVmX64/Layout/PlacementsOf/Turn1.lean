@@ -112,8 +112,8 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210)
         Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact ⟨x, by omega, rfl⟩
-  have hb1 : B m0 8 st1.data := hb.of_written hF.stack (by decide) hwf hm1 hok (L := 4304)
-    (by decide) slots_ge slots_le fun q h ↦ by
+  have hb1 : B m0 8 st1.data := hb.of_written hF.stack (by native_decide) hwf hm1 hok (L := 4304)
+    (by native_decide) slots_ge slots_le fun q h ↦ by
       obtain ⟨x, hx, rfl⟩ := hw1 q h
       have hx' : x < 872 := by omega
       rw [off_off]

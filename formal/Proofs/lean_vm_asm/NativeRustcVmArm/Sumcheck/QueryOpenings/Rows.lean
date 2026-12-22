@@ -74,7 +74,7 @@ private theorem bodyRead {m0 d d' : MachineData} (h : BodyAt m0 d)
   intro r hr hn
   have hcontra : ∀ r : XReg, calleeSaved r = true → slots.any (·.2 == r) = true := by
     intro r
-    cases r <;> decide
+    cases r <;> native_decide
   rw [hcontra r hr] at hn
   cases hn
 
@@ -111,7 +111,7 @@ private theorem keepPositions {d d' : DataMem} {b m : BitVec 64} {N : Nat} {ps :
   have hp : WordsAt d (off m 0) ps := by rw [off_zero]; exact h.2
   have hpLen : (ps.flatMap NativeRustcVm.wordBytes).length ≤ merkleBytes := by
     rw [length_flatMap_wordBytes]
-    exact (Nat.mul_le_mul_left 8 h.1).trans (by decide)
+    exact (Nat.mul_le_mul_left 8 h.1).trans (by native_decide)
   have hk := bytesAt_keep_ext hb hm hap (fun _ hf ↦ hf.elim) hs (o := 0)
     (bs := ps.flatMap NativeRustcVm.wordBytes) (by rwa [Nat.zero_add]) hp
   rw [off_zero] at hk
@@ -160,7 +160,7 @@ private theorem enterRows (hp : Placed code k) {st : MachineState} (hbody : Body
   · refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 hwf hpc hm fun u hu hpu ↦ ?_
     have hd := hu.dmem_eq hwf rfl
     have hb' := bodyRead hbody (Match.sp_eq hm hu rfl) hd
-    have hstart := h.keep (keptRegs hm hu (rs := rootRegs) (by decide)) (hd ▸ h.digest)
+    have hstart := h.keep (keptRegs hm hu (rs := rootRegs) (by native_decide)) (hd ▸ h.digest)
     have hhi : (Sym.bin .umulh .W64 rowSize (.reg .X20)).eval env = 0 := by
       refine highMulZero ?_
       have hn' : (env.regs .X20).toNat = (positions Q).length := by
@@ -179,11 +179,11 @@ private theorem enterRows (hp : Placed code k) {st : MachineState} (hbody : Body
   · refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwf hpc hm fun u hu hpu ↦ ?_
     have hd := hu.dmem_eq hwf rfl
     have hb' := bodyRead hbody (Match.sp_eq hm hu rfl) hd
-    have hstart := h.keep (keptRegs hm hu (rs := rootRegs) (by decide)) (hd ▸ h.digest)
+    have hstart := h.keep (keptRegs hm hu (rs := rootRegs) (by native_decide)) (hd ▸ h.digest)
     have hhi : (Sym.bin .umulh .W64 rowSize (.lit 0)).eval env = 0 := by
       apply highMulZero
       rw [show ((Sym.lit 0).eval env).toNat = 0 from rfl, Nat.mul_zero]
-      decide
+      native_decide
     have hc : (SBool.cmp .eq .W64 (.lit 0) (.bin .umulh .W64 rowSize (.lit 0))).not.eval env =
         false := by
       simp only [SBool.eval, CmpOp.apply, low_W64, hhi]
@@ -238,7 +238,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hw64 : root.width ≤ 64 := hwidth
   have hsize : 8 * root.row ≤ 512 := by omega
   have hbytes : nbytes root Q < 2 ^ 64 :=
-    (Nat.mul_le_mul hsize hcount).trans_lt (by decide)
+    (Nat.mul_le_mul hsize hcount).trans_lt (by native_decide)
   have hrowSize : 8 * root.row < 2 ^ 64 := by omega
   have hlen := proofLen_lt hts
   have hTn : NativeRustcVm.NoWrap (transcript m0) tstateBytes := hts.footprint.1.2
@@ -270,7 +270,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) run_b12 hwf hpu hm fun v hv hpv ↦ ?_
   have hdv : v.data.dmem = u.data.dmem := hv.dmem_eq hwf rfl
   have hbv := bodyRead hbu (Match.sp_eq hm hv rfl) hdv
-  have hrv := hru.keep (keptRegs hm hv (rs := rootRegs) (by decide)) (hdv ▸ hru.digest)
+  have hrv := hru.keep (keptRegs hm hv (rs := rootRegs) (by native_decide)) (hdv ▸ hru.digest)
   have hc : (SBool.cmp .ult .W64 (.load 0 376 8) bytesSym).eval env =
       decide (s.proof.length < nbytes root Q) := by
     simp only [SBool.eval, CmpOp.apply, low_W64, hmul, Sym.eval, hload, BitVec.ult,
@@ -321,22 +321,22 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     simpa only [hcap, Bool.false_eq_true, ↓reduceIte] using hpw
   have hs13 : NativeRustcVm.SameOutside v.data.dmem w.data.dmem
       (fun p ↦ Touch (transcript m0) tstateBytes (fun j ↦ 376 ≤ j ∧ j < 384) p ∨ False) :=
-    sameOutside_touch hwf' hw (r := 0) rfl (by decide) (by decide)
+    sameOutside_touch hwf' hw (r := 0) rfl (by native_decide) (by native_decide)
   have htag13 : ∀ p, (Touch (transcript m0) tstateBytes (fun j ↦ 376 ≤ j ∧ j < 384) p ∨ False) →
       NativeRustcVm.InRange (transcript m0) tstateBytes p := fun p hp' ↦
     hp'.elim (inRange_of_touch hTn) False.elim
-  have hsave := Match.saved hm' hw hwf' rfl (by decide)
+  have hsave := Match.saved hm' hw hwf' rfl (by native_decide)
   have hbw : BodyAt m0 w.data :=
     ⟨hbv.frame.call hsave hs13 (fun p hp' ↦ not_inRange_of_apart hTF hTn hFn (htag13 p hp')) hFn slots_le,
       fun p hp' ↦ (hs13 p (fun h ↦ hp' (Or.inl (htag13 p h)))).trans (hbv.same p hp')⟩
   have hdigestW : WordsAt w.data.dmem (off (fb m0) 8) [root.digest[3],root.digest[2],root.digest[1]] :=
     bytesAt_keep_ext hTn hFn hTF (fun _ hf ↦ hf.elim) hs13
-      (by rw [length_flatMap_wordBytes]; simp only [List.length_cons, List.length_nil]; decide) hrv.digest
-  have hrw := hrv.keep (keptRegs hm' hw (rs := rootRegs) (by decide)) hdigestW
+      (by rw [length_flatMap_wordBytes]; simp only [List.length_cons, List.length_nil]; native_decide) hrv.digest
+  have hrw := hrv.keep (keptRegs hm' hw (rs := rootRegs) (by native_decide)) hdigestW
   have hposV : PositionsAt v.data.dmem (merkle m0) (positions Q) := by rw [hdv, hdu]; exact hpos
   have hposW := keepPositions hposV hTn hM.2.1 hM.2.2.1.symm hs13
   have hqwW : WordAt w.data.dmem (off (transcript m0) 368) (UInt64.ofBitVec q) :=
-    bytesAt_keep hTn (fun _ hf ↦ hf.elim) hs13 (by rw [length_wordBytes]; decide) (fun i hi hi' ↦ by
+    bytesAt_keep hTn (fun _ hf ↦ hf.elim) hs13 (by rw [length_wordBytes]; native_decide) (fun i hi hi' ↦ by
       rw [length_wordBytes] at hi
       omega) (hdv ▸ hqw)
   have hqbV : NativeRustcVm.BytesAt v.data.dmem q s.proof := hdv ▸ hqb
@@ -345,7 +345,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   let cursor := s.proof.length - nbytes root Q
   let sr : TState := { s with proof := s.proof.take cursor }
   have htake : (s.proof.take cursor).length = cursor := by rw [List.length_take, Nat.min_eq_left (by omega)]
-  have hwriteLen := wordAt_write hw (r := 0) (o := 376) rfl (by decide) (v := readLen) (by decide)
+  have hwriteLen := wordAt_write hw (r := 0) (o := 376) rfl (by native_decide) (v := readLen) (by native_decide)
   have hsliceW : SliceAt w.data.dmem (off (transcript m0) 368) a (s.proof.take cursor) := by
     refine ⟨q, hq0, hqwW, ?_, bytesAt_take hqbW cursor, ?_⟩
     · rw [off_off, htake]
@@ -368,11 +368,11 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   let ef := frameEnv m0 w.data frameBytes []
   have hwff : ef.WF := Env.wf_of ⟨⟨frame_mapped_at hpre hbw, hFn⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hmf : Match ef frameS w.data := match_ofMachine
-    ⟨rfl, fun _ ↦ frame_aligned hpre.1 frame_le (by decide), trivial⟩
+    ⟨rfl, fun _ ↦ frame_aligned hpre.1 frame_le (by native_decide), trivial⟩
     (hbw.frame.sp.trans (eval_ptr (i := 0) rfl).symm) trivial trivial trivial trivial
   refine exec_at (infix_of b14_in_code (by simp [b14]) hp) run_b14 hwff hpw' hmf fun z hz hpz ↦ ?_
   have hmem14 : ∀ v ∈ (after b14 frameS).mem, v.r = 0 ∧ v.off + v.n ≤ 208 ∧
-      (v.off + v.n ≤ 8 ∨ 32 ≤ v.off ∧ v.off + v.n ≤ 80) := by decide
+      (v.off + v.n ≤ 8 ∨ 32 ≤ v.off ∧ v.off + v.n ≤ 80) := by native_decide
   rw [after_eq run_b14] at hmem14
   let Fwrite := fun j : Nat ↦ j < 8 ∨ 32 ≤ j ∧ j < 80
   have hs14 : NativeRustcVm.SameOutside w.data.dmem z.data.dmem
@@ -383,7 +383,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
         exact ⟨ha', hb', fun j hj hj' ↦ by unfold Fwrite; omega⟩) hp''))
   have htag14 : ∀ p, (Touch (fb m0) frameBytes Fwrite p ∨ False) → NativeRustcVm.InRange (fb m0) frameBytes p :=
     fun p hp' ↦ hp'.elim (inRange_of_touch hFn) False.elim
-  have hbz : BodyAt m0 z.data := ⟨hbw.frame.of_block hwff hz (by decide) slots_le,
+  have hbz : BodyAt m0 z.data := ⟨hbw.frame.of_block hwff hz (by native_decide) slots_le,
     fun p hp' ↦ (hs14 p (fun h ↦ hp' (frame_work hpre (htag14 p h)))).trans (hbw.same p hp')⟩
   have htsZ := htsW.frame (hz.kept hwff) (fun p hp' ↦
     ⟨fun ht ↦ not_inRange_of_apart hTF hTn hFn ht (htag14 p hp'),
@@ -393,7 +393,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hposZ := keepPositions hposW hFn hM.2.1 hMF.symm hs14
   have hdigestZ : WordsAt z.data.dmem (off (fb m0) 8) [root.digest[3],root.digest[2],root.digest[1]] :=
     bytesAt_keep hFn (fun _ hf ↦ hf.elim) hs14
-      (by rw [length_flatMap_wordBytes]; simp only [List.length_cons, List.length_nil]; decide) (fun i hi hi' ↦ by
+      (by rw [length_flatMap_wordBytes]; simp only [List.length_cons, List.length_nil]; native_decide) (fun i hi hi' ↦ by
       have hi'': i < 24 := by simpa only [length_flatMap_wordBytes, List.length_cons, List.length_nil] using hi
       unfold Fwrite at hi'
       omega) hdigestW
@@ -423,12 +423,12 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hre : rows.positions.size = (positions Q).length := List.size_toArray
   have hrows : RowsAt z.data.dmem (off (fb m0) 32) a (merkle m0) rows := by
     refine ⟨⟨p, hpn0, ?_, ?_, bytesAt_drop hqbZ cursor, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · refine wr (o := 32) (by decide) (v := rowPtr) (by decide) ?_
+    · refine wr (o := 32) (by native_decide) (v := rowPtr) (by native_decide) ?_
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64,
         show ef.regs .X10 = _ from h10w, show ef.regs .X11 = _ from h11w]
       rfl
     · rw [off_off]
-      exact wr (o := 40) (by decide) (v := .reg .X8) (by decide)
+      exact wr (o := 40) (by native_decide) (v := .reg .X8) (by native_decide)
         (h8w.trans (congrArg (BitVec.ofNat 64) hdl.symm))
     · intro h0
       change 0 < (s.proof.drop cursor).length at h0
@@ -439,23 +439,23 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       dsimp only [cursor]
       omega
     · rw [off_off]
-      exact wr (o := 48) (by decide) (v := .reg .X19) (by decide) hrw.x19
+      exact wr (o := 48) (by native_decide) (v := .reg .X19) (by native_decide) hrw.x19
     · rw [off_off]
-      refine wr (o := 56) (by decide) (v := .reg .X20) (by decide) ?_
+      refine wr (o := 56) (by native_decide) (v := .reg .X20) (by native_decide) ?_
       exact (wordBits _).symm.trans (congrArg (BitVec.ofNat 64) (h20w.trans hre.symm))
     · simpa only [rows, rowsOf, List.toList_toArray] using hposZ
     · rw [off_off]
-      refine wr (o := 64) (by decide) (v := .reg .X23) (by decide) ?_
+      refine wr (o := 64) (by native_decide) (v := .reg .X23) (by native_decide) ?_
       exact (wordBits _).symm.trans (congrArg (BitVec.ofNat 64) hrw.x23)
     · rw [off_off]
-      refine wr (o := 72) (by decide) (v := .reg .X24) (by decide) ?_
+      refine wr (o := 72) (by native_decide) (v := .reg .X24) (by native_decide) ?_
       exact (wordBits _).symm.trans (congrArg (BitVec.ofNat 64) hrw.x24)
     · change root.width - root.row + root.row ≤ maxLeafWords
       omega
     · change (s.proof.drop cursor).length = 8 * root.row * rows.positions.size
       rw [hdl, hre]
   have hd0 : WordAt z.data.dmem (fb m0) root.digest[0] := by
-    have hv' := wr (o := 0) (by decide) (v := .reg .X25) (by decide) (congrArg UInt64.toBitVec hrw.x25)
+    have hv' := wr (o := 0) (by native_decide) (v := .reg .X25) (by native_decide) (congrArg UInt64.toBitVec hrw.x25)
     rwa [off_zero] at hv'
   have hdZ := wordsAt_cons.mpr ⟨hd0, hdigestZ⟩
   have hx20z : z.data.regs.X20 = w.data.regs.X20 := Match.reg_eq hmf hz (r := .X20) (v := .reg .X20) rfl rfl
@@ -463,7 +463,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have h23z : z.data.regs.X23.toBitVec = off (merkle m0) 1808 := by
     refine (hz.regs .X23 (.bin .add .W64 (.reg .X19) (.lit 1808)) rfl).trans ?_
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, show ef.regs .X19 = _ from hrw.x19]
-  have hkeep := keptRegs hmf hz (rs := [.X19, .X21, .X27, .X28, .X29]) (by decide)
+  have hkeep := keptRegs hmf hz (rs := [.X19, .X21, .X27, .X28, .X29]) (by native_decide)
   have hready : RowsReady a m0 root sr rows z.data :=
     ⟨hbz, htsZ, hrows, hdZ,
       (show z.data.regs.X19 = w.data.regs.X19 from hkeep .X19 (by simp)) ▸ hrw.x19, h20z,

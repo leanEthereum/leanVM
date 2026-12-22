@@ -92,7 +92,7 @@ theorem gLogIn_powIndex {κ : ℕ} (hκ : κ < 64) (a : K) : gLogIn (powIndex κ
 
 /-- The bytecode's address space is within `addressIndex?`'s. -/
 theorem logSize_lt (prog : LeanIsaProgram) : prog.logSize < 64 :=
-  lt_of_le_of_lt prog.logSize_le (by decide)
+  lt_of_le_of_lt prog.logSize_le (by native_decide)
 
 /-- **The step through the indices is `step`.** -/
 theorem stepIn_powIndex {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) (r : Registers K) :

@@ -731,7 +731,7 @@ theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128
 
 /-- **The product rows**: `prodsOk` checks `rowOk` of every row below `nM`. -/
 theorem prodsOk_rowOk {T : Tabs} (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : rowOk T m = true :=
-  prodsGo_spec T T.nM 0 (by decide) h m (Nat.zero_le _) (by omega)
+  prodsGo_spec T T.nM 0 (by native_decide) h m (Nat.zero_le _) (by omega)
 
 /-- Product row `m` is `(C, A, B, S)` on the bases of the cells `c`, `a`, `b`. -/
 def isM (T : Tabs) (m c a b S : ℕ) : Bool :=

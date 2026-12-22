@@ -39,18 +39,18 @@ public section
 
 theorem windows_shape : ∀ j < 36,
     outputWordWindows j = if twoWin j then [win1 j, win2 j] else [win1 j] := by
-  decide +kernel
+  native_decide
 
 theorem windows_fit : ∀ j < 36,
     winBase (win1 j) + (win1 j).len ≤ 1600 ∧ (win1 j).toBit + (win1 j).len ≤ 64 ∧ 0 < (win1 j).len ∧
     winBase (win2 j) + (win2 j).len ≤ 1600 ∧ (win2 j).toBit + (win2 j).len ≤ 64 ∧
     (win2 j).fromBit = 0 ∧ (twoWin j = true → 0 < (win2 j).len) := by
-  decide +kernel
+  native_decide
 
 /-- The compiler's one-window test, `j - 35 < 2⁶⁴ - 6` unsigned (`oneWindowS`). -/
 theorem one_window : ∀ j < 36,
     CmpOp.apply .ult .W64 (18446744073709551581#64 + BitVec.ofNat 64 j) 18446744073709551610#64 = !twoWin j := by
-  decide +kernel
+  native_decide
 
 theorem weightPrefix_size (words : Array EW) (j : Nat) : (weightPrefix words j).size = 1600 := by
   rw [weightPrefix, wordsPrefix_size, Array.size_replicate]
@@ -67,9 +67,9 @@ theorem weightPrefix_succ (words : Array EW) {j : Nat} (hj : j < 36) :
 private theorem table_get : ∀ j < 36, ∀ i < 8,
     NativeRustcVm.Data.keccakOutputWindows[8 * j + i]?.getD 0 =
       (NativeRustcVm.Data.windowWords (win1 j) ++ NativeRustcVm.Data.windowWords (win2 j))[i]?.getD 0 := by
-  decide +kernel
+  native_decide
 
-private theorem table_len : NativeRustcVm.Data.keccakOutputWindows.length = 288 := by decide +kernel
+private theorem table_len : NativeRustcVm.Data.keccakOutputWindows.length = 288 := by native_decide
 
 variable [Labels] {inst segment words : Array EW} {m0 d : MachineData}
 
@@ -120,7 +120,7 @@ theorem windows_kept (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat
     WordsAt d.dmem (tableA j) (NativeRustcVm.Data.windowWords (win1 j) ++
       NativeRustcVm.Data.windowWords (win2 j)) :=
   table_at (m := d) (keep_read h hb tbl_mem
-    (by change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304; decide +kernel)
+    (by change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304; native_decide)
     h.windows) hj
 
 /-- The scale of output word `j` remains available throughout the machine loop. -/
@@ -151,12 +151,12 @@ private theorem frame_ro (h : PreOk inst segment words m0) (hb : Body m0 d)
   constructor
   · intro r b n hr
     cases r with
-    | zero => cases hr; exact frame_noWrap h.st (by rw [stack_eq]; decide)
+    | zero => cases hr; exact frame_noWrap h.st (by rw [stack_eq]; native_decide)
     | succ r => exact (he _ (List.mem_of_getElem? hr)).2.1
   · intro r b n hr
     apply Mapped.keeps _ hb.frame.kept
     cases r with
-    | zero => cases hr; exact frame_mapped h.st (by rw [stack_eq]; decide)
+    | zero => cases hr; exact frame_mapped h.st (by rw [stack_eq]; native_decide)
     | succ r => exact (he _ (List.mem_of_getElem? hr)).1
   · intro r r' b b' n n' hro hne hr hr'
     cases r with

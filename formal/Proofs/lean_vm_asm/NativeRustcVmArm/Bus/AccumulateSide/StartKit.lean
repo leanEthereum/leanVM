@@ -79,7 +79,7 @@ theorem keep_forms [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   have hr := hG.row_size t ht
   have ht' : t < 6 := by simpa only [hG.size, nTables_eq_six] using ht
   exact NativeRustcVm.Tables.FormBufAt.of_same (hG.forms t ht s hsi)
-    (he.sub (by rw [formsBytes, nTables_eq_six, show formBufBytes = 7912 by decide]; omega))
+    (he.sub (by rw [formsBytes, nTables_eq_six, show formBufBytes = 7912 by native_decide]; omega))
 
 /-- Confine framework block writes to the entry's stack. -/
 theorem frameworkWrites [Labels] {m0 m m' : MachineData} {A : Nat}
@@ -94,7 +94,7 @@ theorem frameworkWrites [Labels] {m0 m m' : MachineData} {A : Nat}
     have ⟨hr, hle⟩ := hw''
     rw [hr] at hb
     cases hb
-    have hf : F ≤ N := by decide
+    have hf : F ≤ N := by native_decide
     have hn : N ≤ m0.regs.SP.toNat := hS.2.1
     rw [base_toNat (show F ≤ m0.regs.SP.toNat by omega)] at h1 h2
     rw [Sym.inRange_iff (Bus.stack_noWrap hS)]
@@ -108,7 +108,7 @@ theorem sameLocalCall {m0 m m' : MachineData} {N' o : Nat} (hS : StackOk m0 N)
     (hw : Changes m m' N' (frameWord m0 o) 24) :
     SameOutside m.dmem m'.dmem (InRange (stackBelow m0 N) N) :=
   NativeRustcVm.SameOutside.mono hw fun _ hq ↦
-    hq.elim (Bus.inRange_local hS.2.1 (by decide) ho)
+    hq.elim (Bus.inRange_local hS.2.1 (by native_decide) ho)
       (Bus.inRange_callee hS.2.1 hsp hle)
 
 /-- The four expressions shared by the inlined selector setup sites. -/
@@ -187,7 +187,7 @@ theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Na
   rw [hw] at hn
   have ha : (fwAddress m0).toNat = m0.regs.X7.toBitVec.toNat + 16 :=
     NativeRustcVm.toNat_add_ofNat (by omega)
-  refine Bus.wf_frame2 h.stack (show F ≤ N by decide) hk ⟨?_, ?_⟩ ?_
+  refine Bus.wf_frame2 h.stack (show F ≤ N by native_decide) hk ⟨?_, ?_⟩ ?_
   · intro j hj
     change (m0.dmem.get? ((m0.regs.X7.toBitVec + BitVec.ofNat 64 16) + BitVec.ofNat 64 j)).isSome
     rw [NativeRustcVm.addr_add_add]
@@ -214,7 +214,7 @@ theorem matchFramework [Labels] {m0 m : MachineData} (h : StackOk m0 N)
     rw [UInt64.toBitVec_add]
     rfl
   refine match_ofMachine (sregions := [(368, true), (48, false)]) (regions := fwRegions m0)
-    ⟨rfl, fun _ ↦ Bus.base_aligned h (by decide) rfl, rfl, nofun, trivial⟩
+    ⟨rfl, fun _ ↦ Bus.base_aligned h (by native_decide) rfl, rfl, nofun, trivial⟩
     ?_ ⟨by simpa [Sym.eval, fwRegions] using hb, trivial⟩ trivial trivial trivial
   rw [hsp]
   simp [Sym.eval, fwRegions]
@@ -300,10 +300,10 @@ theorem callFwSelector [Host] {m0 m : MachineData} {L : LayoutW} {rows : Array N
     rw [hpa]
   have hout : st.data.regs.X0.toBitVec = frameWord m0 224 := hm'.regs .X0 _ h0
   have hargs := selectorArgs hm' hn ha hs hi hout h1 h2 h3 h4
-  refine St.eqLocalFrame h he hst' (by decide) SL.framework[j] hcall hpc
+  refine St.eqLocalFrame h he hst' (by native_decide) SL.framework[j] hcall hpc
     hargs.out hargs.count hargs.index hargs.point hargs.length fun m' hf' hv hc ↦ ?_
   have hfG := keep_forms h (frameworkWrites h.stack hm' hwf hw) hG
-  have hG' := keep_forms h (sameLocalCall h.stack hst'.fr.sp le_ee (by decide) hc) hfG
+  have hG' := keep_forms h (sameLocalCall h.stack hst'.fr.sp le_ee (by native_decide) hc) hfG
   apply cont m' hf' _ hG'
   simpa [sel, fsel, Array.getD_eq_getD_getElem?, hj] using hv
 

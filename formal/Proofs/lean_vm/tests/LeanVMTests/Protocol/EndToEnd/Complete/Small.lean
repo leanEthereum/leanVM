@@ -140,7 +140,7 @@ theorem committedSize_le_of_caps {prog : LeanIsaProgram} {input : PublicInput} {
 
 /-- The one-step trace of `Completeness.Fixture` is within the budget, -/
 theorem badTrace_budget : badTrace.committedSize ≤ 2 ^ maxMu :=
-  committedSize_le_of_caps badTrace_valid (by decide) (by decide) (by decide)
+  committedSize_le_of_caps badTrace_valid (by native_decide) (by native_decide) (by native_decide)
 
 /-- and has a witness at admissible sizes. -/
 theorem badTrace_admissible :
@@ -162,7 +162,7 @@ def J : ℕ := 2 ^ 20
 
 /-- Two slots, both `JUMP [g^2, g^2, g^3]`. -/
 def loopProg : LeanIsaProgram := ⟨1,
-    by decide, fun _ ↦ .jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3)⟩
+    by native_decide, fun _ ↦ .jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3)⟩
 
 /-- The public input: zero. -/
 def loopInput : PublicInput := ⟨fun _ ↦ 0⟩
@@ -188,7 +188,7 @@ theorem loopProg_fetch : loopProg.fetch 1 = some (.jump (addressOfIndex 2) (addr
   exact h
 
 theorem one_ne_pcFinal : (1 : K) ≠ loopProg.pcFinal := by
-  have := gpow_ne_pcFinal loopProg (n := 0) (by decide)
+  have := gpow_ne_pcFinal loopProg (n := 0) (by native_decide)
   rwa [show addressOfIndex 0 = (1 : K) from pow_zero g] at this
 
 /-- The frame of `j`'s words, read. -/
@@ -199,8 +199,8 @@ theorem read_frame (j : ℕ) (hj : j < J) :
         some (if j = J - 1 then ofK 1 else ofK (addressOfIndex (2 * (j + 1)))) := by
   have := two_pow_22
   rw [← pow_add, ← pow_add]
-  refine ⟨(MemoryImage.read_gpow (by decide) loopImage ⟨2 * j + 2, by omega⟩).trans ?_,
-    (MemoryImage.read_gpow (by decide) loopImage ⟨2 * j + 3, by omega⟩).trans ?_⟩
+  refine ⟨(MemoryImage.read_gpow (by native_decide) loopImage ⟨2 * j + 2, by omega⟩).trans ?_,
+    (MemoryImage.read_gpow (by native_decide) loopImage ⟨2 * j + 3, by omega⟩).trans ?_⟩
   · simp [loopImage, show (2 * j + 2) % 2 = 0 by omega]
   · have h2 : (2 * j + 3) / 2 = j + 1 := by omega
     simp [loopImage, h2, show (2 * j + 3) % 2 = 1 by omega]
@@ -245,9 +245,9 @@ theorem longTrace_run :
 
 /-- **The long run is a valid execution.** -/
 theorem longTrace_valid : ValidExecution loopProg loopInput longTrace := by
-  refine ⟨⟨by decide, by decide, ?_, ?_⟩, longTrace_run⟩
-  · exact (MemoryImage.read_gpow (by decide) loopImage ⟨0, by decide⟩).trans (by simp [loopImage])
-  · exact (MemoryImage.read_gpow (by decide) loopImage ⟨1, by decide⟩).trans (by simp [loopImage])
+  refine ⟨⟨by native_decide, by native_decide, ?_, ?_⟩, longTrace_run⟩
+  · exact (MemoryImage.read_gpow (by native_decide) loopImage ⟨0, by decide⟩).trans (by simp [loopImage])
+  · exact (MemoryImage.read_gpow (by native_decide) loopImage ⟨1, by decide⟩).trans (by simp [loopImage])
 
 /-- No instruction of `loopProg` but `JUMP` executes. -/
 theorem count_eq_zero {op : Opcode} (hop : op ≠ .jump) : longTrace.opcodeCount op = 0 := by
@@ -271,8 +271,8 @@ theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
     (h0 : ∀ op, op ≠ .jump → t.opcodeCount op = 0) {a : ℕ} (hj : 2 ^ Nat.clog 2 (t.opcodeCount
         .jump) ≤ a) :
     t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 50741 := by
-  simp only [Execution.committedSize_eq_clog, h0 .xor (by decide), h0 .mulNative (by decide),
-    h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
+  simp only [Execution.committedSize_eq_clog, h0 .xor (by native_decide), h0 .mulNative (by native_decide),
+    h0 .setConstant (by native_decide), h0 .deref (by native_decide), h0 .keccak (by native_decide),
     Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl, Nat.reducePow]
   omega
 
@@ -284,7 +284,7 @@ theorem longTrace_budget : longTrace.committedSize ≤ 2 ^ 30 := by
   norm_num
 
 /-- with more than `2^19` steps, -/
-example : 2 ^ 19 < longTrace.stepCount := by decide
+example : 2 ^ 19 < longTrace.stepCount := by native_decide
 
 /-- so completeness covers it. -/
 theorem longTrace_complete {ρ fuel : ℕ}
@@ -358,12 +358,12 @@ theorem not_oneQuery_cost_zero (q : PermutationQuery KeccakState) :
 
 /-- **The choice depends on the answer**: two answers give two rates. -/
 example : (choiceOf (Vector.replicate 25 0)).ρ ≠ (choiceOf (Vector.replicate 25 1)).ρ := by
-  decide
+  native_decide
 
 /-- **Every choice is in scope.** -/
 theorem choiceOf_valid (y : KeccakState) : (choiceOf y).Valid := by
   refine ⟨badTrace_valid, badTrace_budget, ?_, ?_⟩ <;>
-    simp only [choiceOf] <;> split <;> decide
+    simp only [choiceOf] <;> split <;> native_decide
 
 /-- The end theorem at the adversary, for a query to `π` or to `π⁻¹`. -/
 example (q : PermutationQuery KeccakState) :

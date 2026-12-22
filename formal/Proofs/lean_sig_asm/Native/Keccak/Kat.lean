@@ -24,7 +24,7 @@ public section
 theorem kat_empty :
     keccak256 [] =
       #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b] := by
-  decide +kernel
+  native_decide
 
 /-- `digestBytes (keccak256 "")` matches the canonical 32-byte Ethereum empty hash. -/
 theorem kat_empty_bytes :
@@ -34,37 +34,37 @@ theorem kat_empty_bytes :
        0xe5, 0x00, 0xb6, 0x53, 0xca, 0x82, 0x27, 0x3b,
        0x7b, 0xfa, 0xd8, 0x04, 0x5d, 0x85, 0xa4, 0x70] := by
   rw [kat_empty]
-  decide +kernel
+  native_decide
 
 /-- `keccak256("abc") = 4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45`. -/
 theorem kat_abc :
     keccak256 [0x61, 0x62, 0x63] =
       #v[0x4fa945ea7a65034e, 0x67d6c826a87bd4c7, 0x36a0643ae3e6d1c0, 0x456c2da18ff544ec] := by
-  decide +kernel
+  native_decide
 
 /-- 135 bytes (`rate - 1`): single-byte `0x81` padding edge case. -/
 theorem kat_len135 :
     keccak256 (seqBytes 135) =
       #v[0x38adfae5ded9dfcb, 0xfd19a2956fb0d618, 0x2ea8f606170e0b29, 0x62cafae99c5b595a] := by
-  decide +kernel
+  native_decide
 
 /-- 136 bytes (`rate`): exact-rate boundary requiring a second all-padding block. -/
 theorem kat_len136 :
     keccak256 (seqBytes 136) =
       #v[0xe49c7fabf159e77c, 0x660a6bc270997137, 0xf87de1383efe11ff, 0x7e807f7d9cd2f59c] := by
-  decide +kernel
+  native_decide
 
 /-- 137 bytes (`rate + 1`): one byte spilled into the second block. -/
 theorem kat_len137 :
     keccak256 (seqBytes 137) =
       #v[0x53848be6fad473ac, 0x95ce201a7c0064f7, 0x27320c1f86874199, 0xdbb1a3739ae9a8a3] := by
-  decide +kernel
+  native_decide
 
 /-- 272 bytes (`2 * rate`): two full rate blocks plus a third all-padding block. -/
 theorem kat_len272 :
     keccak256 (seqBytes 272) =
       #v[0x0d9649e749ecf2fd, 0xd0f89a21a021853c, 0x16bd19bfb3e2303e, 0x6ed633f1eae00e15] := by
-  decide +kernel
+  native_decide
 
 end
 

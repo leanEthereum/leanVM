@@ -101,7 +101,7 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
   refine exec_then hb0 run_b0 hwfA (fun _ _ => rfl) hmA fun st3 hm3 hpc3 => ?_
   have hb1A : envA.regions[1]? = some (frame m0, 232) := rfl
   have hsame3 : SameOutside m0.dmem st3.data.dmem (InRange (frame m0) 224) :=
-    same_region hm3 hwfA hb1A (by decide) (by decide)
+    same_region hm3 hwfA hb1A (by native_decide) (by native_decide)
   have hk3 : Kept m0.dmem st3.data.dmem := hm3.kept hwfA
   have hrdi : st3.data.regs.get64 .rdi = frame m0 + BitVec.ofNat 64 16 := by
     rw [hm3.regs .rdi _ rfl]
@@ -233,7 +233,7 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
       omega
     · rw [inRange_iff (by unfold NoWrap at hfnw; omega), e, hF]
       omega
-  have hread := hmB.read hwfB (r := 0) (o := 224) (n := 8) rfl (by decide) (by decide)
+  have hread := hmB.read hwfB (r := 0) (o := 224) (n := 8) rfl (by native_decide) (by native_decide)
   have hb224 : envB.base 0 + BitVec.ofNat 64 224 = rspOf m0 := by
     show frame m0 + BitVec.ofNat 64 224 = _
     exact BitVec.sub_add_cancel _ _
@@ -262,39 +262,39 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
         refine wordAt_of_bits ?_
         rw [addr_add]
         interval_cases i
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 0) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 0) (by native_decide) rfl)
             (load_wordAt (o := 8 * 0) (hW.getElem (i := 0) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 1) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 1) (by native_decide) rfl)
             (load_wordAt (o := 8 * 1) (hW.getElem (i := 1) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 2) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 2) (by native_decide) rfl)
             (load_wordAt (o := 8 * 2) (hW.getElem (i := 2) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 3) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 3) (by native_decide) rfl)
             (load_wordAt (o := 8 * 3) (hW.getElem (i := 3) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 4) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 4) (by native_decide) rfl)
             (load_wordAt (o := 8 * 4) (hW.getElem (i := 4) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 5) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 5) (by native_decide) rfl)
             (load_wordAt (o := 8 * 5) (hW.getElem (i := 5) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 6) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 6) (by native_decide) rfl)
             (load_wordAt (o := 8 * 6) (hW.getElem (i := 6) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 7) (by decide) rfl)
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 7) (by native_decide) rfl)
             (load_wordAt (o := 8 * 7) (hW.getElem (i := 7) (by simp)))
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 8) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 9) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 10) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 11) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 12) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 13) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 14) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 15) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 16) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 17) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 18) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 19) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 20) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 21) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 22) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 23) (by decide) rfl) rfl
-        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 24) (by decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 8) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 9) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 10) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 11) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 12) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 13) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 14) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 15) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 16) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 17) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 18) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 19) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 20) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 21) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 22) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 23) (by native_decide) rfl) rfl
+        · exact wordAt_of_eq (wordAt_write hm3 hb1A (o := 16 + 8 * 24) (by native_decide) rfl) rfl
     have hA4 := hw4 _ (by simp only [NativeRustcX64.reg, hrdi]; exact hA3)
     simp only [NativeRustcX64.reg, hrdi] at hA4
     rw [NativeRustcVm.Keccak.hashWords_eight w hl]
@@ -304,19 +304,19 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
     interval_cases i
     · have ha := hA4.getElem (i := 0) (by simp)
       rw [addr_add] at ha
-      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 0) (by decide) rfl)
+      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 0) (by native_decide) rfl)
         (load_wordAt (env := envB) (r := 0) (o := 16 + 8 * 0) ha))
     · have ha := hA4.getElem (i := 1) (by simp)
       rw [addr_add] at ha
-      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 1) (by decide) rfl)
+      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 1) (by native_decide) rfl)
         (load_wordAt (env := envB) (r := 0) (o := 16 + 8 * 1) ha))
     · have ha := hA4.getElem (i := 2) (by simp)
       rw [addr_add] at ha
-      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 2) (by decide) rfl)
+      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 2) (by native_decide) rfl)
         (load_wordAt (env := envB) (r := 0) (o := 16 + 8 * 2) ha))
     · have ha := hA4.getElem (i := 3) (by simp)
       rw [addr_add] at ha
-      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 3) (by decide) rfl)
+      exact wordAt_of_bits (wordAt_of_eq (wordAt_write hm5 hb1B (o := 8 * 3) (by native_decide) rfl)
         (load_wordAt (env := envB) (r := 0) (o := 16 + 8 * 3) ha))
   · intro p hp
     have hpo : ¬ InRange (reg m0 .rdi) 32 p := fun h => hp (.inl h)
@@ -324,7 +324,7 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
       fun h => hp (.inr h)
     rw [hK, inRange_iff (by rw [hB]; omega), hB] at hps
     have h5 : st5.data.dmem.get? p = st4.data.dmem.get? p :=
-      same_region hm5 hwfB hb1B (by decide) (by decide) p hpo
+      same_region hm5 hwfB hb1B (by native_decide) (by native_decide) p hpo
     refine h5.trans ((hout4 p ?_ ?_).trans (hsame3 p ?_))
     · intro q hq he
       subst he
@@ -342,7 +342,7 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
       rw [hm5.regs .rbx _ rfl]
       have h3 : KeccakF.WordAt st3.data.dmem (frame m0 + BitVec.ofNat 64 216)
           (m0.regs.get64 .rbx) :=
-        wordAt_write hm3 hb1A (o := 216) (by decide) rfl
+        wordAt_write hm3 hb1A (o := 216) (by native_decide) rfl
       have h4 : KeccakF.WordAt st4.data.dmem (frame m0 + BitVec.ofNat 64 216)
           (m0.regs.get64 .rbx) := fun i hi => by
         simp only [List.length_map, List.length_range] at hi
@@ -360,7 +360,7 @@ theorem keccak256WordsHash_spec {k : Nat} (hp : Placed Vm.Keccak256WordsOfHashWo
           omega
       exact load_of_wordAt (env := envB) (r := 0) (off := 216) h4
     · cases r <;> first
-        | exact absurd hr (by decide)
+        | exact absurd hr (by native_decide)
         | exact absurd rfl hrb
         | exact (Match.reg_eq hmB hm5 rfl rfl).trans ((hsaved4.1 _ hr).trans
             (Match.reg_eq hmA hm3 rfl rfl))

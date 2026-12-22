@@ -54,7 +54,7 @@ theorem layers_spec : LayersSpec := by
   obtain ⟨hF, hIn, h14, hbx, hmsg, hbits⟩ := hm
   refine Eventually.bind (wots0 r hp hpre hl ⟨hF, hIn, hbits⟩ h14 hbx hmsg) fun st h0 ↦ ?_
   rcases h0 with ⟨hnone, hd⟩ | ⟨x0, leaf0, hres0, hpc0, hLI0, hkey0, hleaf0, hlen0, h120⟩
-  · exact .done _ (by rw [rf_none r (l := 0) (by decide) hnone]; exact hd)
+  · exact .done _ (by rw [rf_none r (l := 0) (by native_decide) hnone]; exact hd)
   obtain ⟨m0, pc0⟩ := st
   simp only at hpc0 hLI0 hkey0 hleaf0 h120
   subst hpc0
@@ -65,9 +65,9 @@ theorem layers_spec : LayersSpec := by
   subst hpc1
   refine Eventually.bind (wots1 r hp hpre hl hLI1 hlen1 hroot1 hbx1 h141 h151 h121) fun st h2 ↦ ?_
   have e1 : r.resultFrom 0 r.forsPk = r.resultFrom 1 (treeFold r.seed (r.key 0) leaf0 (r.sig.path 0)) :=
-    rf_some r (l := 0) (by decide) hres0
+    rf_some r (l := 0) (by native_decide) hres0
   rcases h2 with ⟨hnone, hd⟩ | ⟨x1, leaf1, hres1, hpc2, hLI2, hkey1, hleaf1, hlen2, h152, h122⟩
-  · exact .done _ (by rw [e1, rf_none r (l := 1) (by decide) hnone]; exact hd)
+  · exact .done _ (by rw [e1, rf_none r (l := 1) (by native_decide) hnone]; exact hd)
   obtain ⟨m2, pc2⟩ := st
   simp only at hpc2 hLI2 hkey1 hleaf1 h152 h122
   subst hpc2
@@ -79,9 +79,9 @@ theorem layers_spec : LayersSpec := by
   refine Eventually.bind (wots2 r hp hpre hl hLI3 hlen3 hroot3 hbx3 h143 h153 h123) fun st h4 ↦ ?_
   have e2 : r.resultFrom 1 (treeFold r.seed (r.key 0) leaf0 (r.sig.path 0)) =
       r.resultFrom 2 (treeFold r.seed (r.key 1) leaf1 (r.sig.path 1)) :=
-    rf_some r (l := 1) (by decide) hres1
+    rf_some r (l := 1) (by native_decide) hres1
   rcases h4 with ⟨hnone, hd⟩ | ⟨x2, leaf2, hres2, hpc4, hLI4, hkey2, hleaf2, hlen4, h154⟩
-  · exact .done _ (by rw [e1, e2, rf_none r (l := 2) (by decide) hnone]; exact hd)
+  · exact .done _ (by rw [e1, e2, rf_none r (l := 2) (by native_decide) hnone]; exact hd)
   obtain ⟨m4, pc4⟩ := st
   simp only at hpc4 hLI4 hkey2 hleaf2 h154
   subst hpc4
@@ -92,7 +92,7 @@ theorem layers_spec : LayersSpec := by
   subst hpc5
   have e3 : r.resultFrom 2 (treeFold r.seed (r.key 1) leaf1 (r.sig.path 1)) =
       r.resultFrom 3 (treeFold r.seed (r.key 2) leaf2 (r.sig.path 2)) :=
-    rf_some r (l := 2) (by decide) hres2
+    rf_some r (l := 2) (by native_decide) hres2
   rw [e1, e2, e3, rf_three]
   exact final_cmp r hp hpre hlen5 hLI5.1 hroot5 hLI5.2.1.1
 

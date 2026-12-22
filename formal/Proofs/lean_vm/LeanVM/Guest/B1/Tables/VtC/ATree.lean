@@ -46,7 +46,7 @@ def vtCallInB : Stmt → Bool
   | .dispatch _ fs' _ _ => fs'.all vtKidS.contains
   | _ => true
 
-theorem vt_callIn : vtPre.all vtCallInB = true := by decide +kernel
+theorem vt_callIn : vtPre.all vtCallInB = true := by native_decide
 
 /-- `shared_selector_tables`' argument `5` is a run length `vtShLen t`. -/
 def vtShArgB : Stmt → Bool
@@ -54,7 +54,7 @@ def vtShArgB : Stmt → Bool
       (List.range 6).any fun t ↦ decide (a[5]? = some (V.n (vtShLen t)))
   | _ => true
 
-theorem vt_shArgs : vtPre.all vtShArgB = true := by decide +kernel
+theorem vt_shArgs : vtPre.all vtShArgB = true := by native_decide
 
 /-- A statement that sets up a frame is a call. -/
 theorem callB_of_callSFT {σ : Val} {s : Stmt} {tup : Option V × FnId × List V × List V}
@@ -141,10 +141,10 @@ theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
   have hl : (H.args B).length = 16 := rfl
   set w := vtWb H cert fs fp
   have g0 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "g_zc_n") (.atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")]))))
-    (by decide +kernel)
-  have g1 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#0") (d := .n (val% «verify_tables» "s52#0")) (e := word 1 0) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#1") (.atom (.add (.n (val% «verify_tables» "s52#1")) (.n (val% «verify_tables» "s52#0")) (.n (val% «verify_tables» "g_zc_n")))) (by decide +kernel)
-  have g3 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#2") (d := .n (val% «verify_tables» "s52#2")) (e := word 1 0) (by decide +kernel)
+    (by native_decide)
+  have g1 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#0") (d := .n (val% «verify_tables» "s52#0")) (e := word 1 0) (by native_decide)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#1") (.atom (.add (.n (val% «verify_tables» "s52#1")) (.n (val% «verify_tables» "s52#0")) (.n (val% «verify_tables» "g_zc_n")))) (by native_decide)
+  have g3 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#2") (d := .n (val% «verify_tables» "s52#2")) (e := word 1 0) (by native_decide)
   simp only [GoodS, fixNe, Good, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at g0 g2
   have e0 : vtσ rd w (H.args B) (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n := by
     rw [g0]
@@ -207,7 +207,7 @@ theorem vt_weightT {H : VtHonest} (hs : VtShape H) (hn : H.n < 31) {B : VtBases}
         simp only [vtCallKindB, Bool.and_eq_true, beq_iff_eq] at hkind
         obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hkind
         simp only [Main.mkCall, decide_eq_true_eq] at ht hn' hv' ⊢
-        simp only [vtCallWT, show fn_idx% «verify_tables_loop0» ≠ fn_idx% «shared_selector_tables» by decide,
+        simp only [vtCallWT, show fn_idx% «verify_tables_loop0» ≠ fn_idx% «shared_selector_tables» by native_decide,
           ↓reduceIte]
         have hn0 : H.n ≠ 0 := Budget.ne_zero_of_guard (by rwa [← l61])
         have := Ww.h10w op rd' t' _ rets'' 0 H.n hn' hv' hb'

@@ -27,7 +27,7 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## Helpers: fetch and read at a literal index -/
 
 /-- `LeanIsaProgram.fetch_gpow` at a literal exponent. -/
-theorem fetch_lit (prog : LeanIsaProgram) (j : ℕ) (hj : j < 2 ^ prog.logSize := by decide) :
+theorem fetch_lit (prog : LeanIsaProgram) (j : ℕ) (hj : j < 2 ^ prog.logSize := by native_decide) :
     prog.fetch (addressOfIndex j) = some (prog.instructions ⟨j, hj⟩) :=
   prog.fetch_gpow ⟨j, hj⟩
 
@@ -37,23 +37,23 @@ theorem fetch_one (prog : LeanIsaProgram) : prog.fetch 1 = some (prog.instructio
   simpa using prog.fetch_gpow ⟨0, Nat.two_pow_pos _⟩
 
 /-- `MemoryImage.read_gpow` at a literal exponent. -/
-theorem read_lit {κ : ℕ} (L : MemoryImage κ) (j : ℕ) (hκ : κ < 64 := by decide)
-    (hj : j < 2 ^ κ := by decide) : L.read (addressOfIndex j) = some (L ⟨j, hj⟩) :=
+theorem read_lit {κ : ℕ} (L : MemoryImage κ) (j : ℕ) (hκ : κ < 64 := by native_decide)
+    (hj : j < 2 ^ κ := by native_decide) : L.read (addressOfIndex j) = some (L ⟨j, hj⟩) :=
   MemoryImage.read_gpow hκ L ⟨j, hj⟩
 
 /-- `MemoryImage.read` at the address `1 = g^0`. -/
-theorem read_one {κ : ℕ} (L : MemoryImage κ) (hκ : κ < 64 := by decide) :
+theorem read_one {κ : ℕ} (L : MemoryImage κ) (hκ : κ < 64 := by native_decide) :
     L.read 1 = some (L ⟨0, Nat.two_pow_pos _⟩) := by
   simpa using MemoryImage.read_gpow hκ L ⟨0, Nat.two_pow_pos _⟩
 
 /-- `MemoryImage.read` at the address `g = g^1`. -/
-theorem read_g {κ : ℕ} (L : MemoryImage κ) (hκ : κ < 64 := by decide)
-    (h1 : 1 < 2 ^ κ := by decide) : L.read g = some (L ⟨1, h1⟩) := by
+theorem read_g {κ : ℕ} (L : MemoryImage κ) (hκ : κ < 64 := by native_decide)
+    (h1 : 1 < 2 ^ κ := by native_decide) : L.read g = some (L ⟨1, h1⟩) := by
   simpa using MemoryImage.read_gpow hκ L ⟨1, h1⟩
 
 /-- `MemoryImage.read` one past the end of a sixteen-cell memory. -/
 theorem read_sixteen (L : MemoryImage 4) : L.read (addressOfIndex 16) = none := by
-  rw [MemoryImage.read, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none]
+  rw [MemoryImage.read, gLog?_gpow_eq_none (by native_decide) (by native_decide), Option.map_none]
 
 /-- `g · g^i = g^(i+1)`, oriented for `simp`. -/
 theorem g_mul_gpow (i : ℕ) : g * addressOfIndex i = addressOfIndex (i + 1) := (gpow_succ i).symm
@@ -64,10 +64,10 @@ theorem g_mul_gpow (i : ℕ) : g * addressOfIndex i = addressOfIndex (i + 1) := 
 example : Registers.next ⟨1, 1⟩ = ⟨g, 1⟩ := by simp [Registers.next]
 
 /-- `pc + 1` would not even be injective on a run: `1 + 1 = 0` in `K`. -/
-example : (1: K) + 1 = 0 := by decide
+example : (1: K) + 1 = 0 := by native_decide
 
 /-- Register equality decides in the kernel on a product against a power. -/
-example : Registers.next ⟨1, 1⟩ = ⟨addressOfIndex 1, 1⟩ := by decide +kernel
+example : Registers.next ⟨1, 1⟩ = ⟨addressOfIndex 1, 1⟩ := by native_decide
 
 /-! ## A product of full words -/
 
@@ -80,11 +80,11 @@ def mulXY : E :=
   E.ofLimbs (K.ofBits 0x45712c6f821b1e48) (K.ofBits 0xbf09692a72525ac9) (K.ofBits 0x1c0de0acc805725b)
 
 /-- The statement's product of the two words is the Rust's. -/
-example : mulX * mulY = mulXY := by decide +kernel
+example : mulX * mulY = mulXY := by native_decide
 
 /-- The bytecode: two `SET_CONSTANT`s, the `MUL_NATIVE`, and the never-executed last slot. -/
 def mulProg : LeanIsaProgram :=
-  ⟨2, by decide, ![.setConstant (addressOfIndex 2) mulX, .setConstant (addressOfIndex 3) mulY,
+  ⟨2, by native_decide, ![.setConstant (addressOfIndex 2) mulX, .setConstant (addressOfIndex 3) mulY,
     .mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), .xor 1 1 1]⟩
 
 /-- The public input `[w(1), w(2)]`. -/
@@ -108,25 +108,25 @@ theorem mul_step0 : step mulProg mulImage ⟨1, 1⟩ = some ⟨addressOfIndex 1,
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one mulProg)]
   show execute mulImage ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
   simp only [execute, executeWith, one_mul, read_lit mulImage 2]
-  decide +kernel
+  native_decide
 
 theorem mul_step1 : step mulProg mulImage ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_lit mulProg 1)]
   show execute mulImage ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
   simp only [execute, executeWith, one_mul, read_lit mulImage 3]
-  decide +kernel
+  native_decide
 
 theorem mul_step2 : step mulProg mulImage ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_lit mulProg 2)]
   show execute mulImage ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2) (addressOfIndex 3)
       (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_lit mulImage 2, read_lit mulImage 3, read_lit mulImage 4]
-  decide +kernel
+  native_decide
 
 /-- The run: three steps from `(1, 1)`, halting in the final state `(g^3, 1)`. -/
 theorem mul_run : run mulProg mulImage 3 Registers.initial = some (Registers.final mulProg) := by
   show run mulProg mulImage 3 ⟨1, 1⟩ = some ⟨addressOfIndex 3, 1⟩
-  simp (disch := decide +kernel) only [run_succ_of_ne, mul_step0, mul_step1, mul_step2,
+  simp (disch := native_decide) only [run_succ_of_ne, mul_step0, mul_step1, mul_step2,
     Option.bind_eq_bind, Option.bind_some, run_zero]
 
 /-- The two public words are in place, whatever the program and the step count. -/
@@ -152,22 +152,22 @@ example : run mulProg mulImage 4 Registers.initial = none := by
 /-! ## `N_prog = 1`: the empty execution -/
 
 /-- One slot, the last. -/
-def oneProg : LeanIsaProgram := ⟨0, by decide, ![.xor 1 1 1]⟩
+def oneProg : LeanIsaProgram := ⟨0, by native_decide, ![.xor 1 1 1]⟩
 
 /-- Zero steps from `(1, 1)` reach `(g^0, 1)`, so the program has a valid execution... -/
 example : ValidExecution oneProg mulInput ⟨16, mulImage, 0⟩ :=
-  ⟨mulImage_boundary 0, by rw [run_zero]; decide +kernel⟩
+  ⟨mulImage_boundary 0, by rw [run_zero]; native_decide⟩
 
 /-- ...and its one slot is not executed, whatever it holds: the initial state is the final one. -/
-example : run oneProg mulImage 1 Registers.initial = none := run_succ_of_eq (by decide +kernel) 0
+example : run oneProg mulImage 1 Registers.initial = none := run_succ_of_eq (by native_decide) 0
 
 /-- The same with a `JUMP` in that slot. -/
-def oneJumpProg : LeanIsaProgram := ⟨0, by decide, ![.jump 0 0 0]⟩
+def oneJumpProg : LeanIsaProgram := ⟨0, by native_decide, ![.jump 0 0 0]⟩
 
 example : ValidExecution oneJumpProg mulInput ⟨16, mulImage, 0⟩ :=
-  ⟨mulImage_boundary 0, by rw [run_zero]; decide +kernel⟩
+  ⟨mulImage_boundary 0, by rw [run_zero]; native_decide⟩
 example : run oneJumpProg mulImage 1 Registers.initial = none :=
-  run_succ_of_eq (by decide +kernel) 0
+  run_succ_of_eq (by native_decide) 0
 
 /-! ## Control flow: `JUMP` and `DEREF` on a sixteen-cell image -/
 
@@ -187,7 +187,7 @@ def ctlImage : MemoryImage 4 := fun i ↦
   | _ => 0
 
 /-- A two-slot program: the instruction under test, then the last slot. -/
-def oneStep (i : LeanIsaInstruction) : LeanIsaProgram := ⟨1, by decide, ![i, .xor 1 1 1]⟩
+def oneStep (i : LeanIsaInstruction) : LeanIsaProgram := ⟨1, by native_decide, ![i, .xor 1 1 1]⟩
 
 /-- A taken `JUMP`: `c = 1 ≠ 0`, so the registers become `(d, f) = (g^3, g^5)`. -/
 example : step (oneStep (.jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4))) ctlImage
@@ -196,7 +196,7 @@ example : step (oneStep (.jump (addressOfIndex 2) (addressOfIndex 3) (addressOfI
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute ctlImage ⟨1, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_lit ctlImage 2, read_lit ctlImage 3, read_lit ctlImage 4]
-  decide +kernel
+  native_decide
 
 /-- A `JUMP` not taken: `c = 0`, so it falls through to `(g, 1)`. -/
 example : step (oneStep (.jump (addressOfIndex 12) (addressOfIndex 3) (addressOfIndex 4))) ctlImage
@@ -204,7 +204,7 @@ example : step (oneStep (.jump (addressOfIndex 12) (addressOfIndex 3) (addressOf
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute ctlImage ⟨1, 1⟩ (.jump (addressOfIndex 12) (addressOfIndex 3) (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_lit ctlImage 12, read_lit ctlImage 3, read_lit ctlImage 4]
-  decide +kernel
+  native_decide
 
 /-- The same `JUMP` with `d = y ∉ K` is invalid although it is not taken. -/
 example : step (oneStep (.jump (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 4))) ctlImage
@@ -213,7 +213,7 @@ example : step (oneStep (.jump (addressOfIndex 12) (addressOfIndex 13) (addressO
   show execute ctlImage ⟨1, 1⟩ (.jump (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex
       4)) = _
   simp only [execute, executeWith, one_mul, read_lit ctlImage 12, read_lit ctlImage 13, read_lit ctlImage 4]
-  decide +kernel
+  native_decide
 
 /-- A taken branch also rejects a destination outside `K`. -/
 example : step (oneStep (.jump (addressOfIndex 2) (addressOfIndex 13) (addressOfIndex 4))) ctlImage
@@ -221,10 +221,10 @@ example : step (oneStep (.jump (addressOfIndex 2) (addressOfIndex 13) (addressOf
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute ctlImage ⟨1, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 13) (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_lit ctlImage 2, read_lit ctlImage 13, read_lit ctlImage 4]
-  decide +kernel
+  native_decide
 
 /-- The pointer cell holds the address `g^7`. -/
-theorem ctl_pointer : (ctlImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 := by decide +kernel
+theorem ctl_pointer : (ctlImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 := by native_decide
 
 /-- A `DEREF` in `pc` mode at `pc = 1`: the pointer `g^7` is in `K`, the local cell is read,
 and `mem[g^7 · 1] = g² · 1`. The kernel decides an `E` equality only against a word in
@@ -237,14 +237,14 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .pc)) ct
   simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
     Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7, derefSource,
     ofK_eq_ofLimbs]
-  decide +kernel
+  native_decide
 
 /-- Change only the target cell so the same pointer and local reads exercise `cell` mode. -/
 def derefCellImage : MemoryImage 4 := fun i ↦
   if i.val = 7 then ctlImage ⟨6, by decide⟩ else ctlImage i
 
 theorem derefCell_pointer : (derefCellImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 :=
-  by decide +kernel
+  by native_decide
 
 /-- `cell` mode copies the local cell value to the pointed-to target. -/
 example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) derefCellImage
@@ -255,14 +255,14 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) 
   simp only [execute, executeWith, one_mul, mul_one, read_lit derefCellImage 5,
     Option.bind_eq_bind, Option.bind_some, derefCell_pointer, read_lit derefCellImage 6,
     read_lit derefCellImage 7, derefSource]
-  decide +kernel
+  native_decide
 
 /-- Change the target to the frame pointer embedded in `E`; the local cell is still read. -/
 def derefFpImage : MemoryImage 4 := fun i ↦
   if i.val = 7 then E.ofLimbs 1 0 0 else ctlImage i
 
 theorem derefFp_pointer : (derefFpImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 :=
-  by decide +kernel
+  by native_decide
 
 /-- `fp` mode stores the current frame pointer at the target. -/
 example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) derefFpImage ⟨1, 1⟩ =
@@ -272,7 +272,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) de
   simp only [execute, executeWith, one_mul, mul_one, read_lit derefFpImage 5,
     Option.bind_eq_bind, Option.bind_some, derefFp_pointer, read_lit derefFpImage 6,
     read_lit derefFpImage 7, derefSource, ofK_eq_ofLimbs]
-  decide +kernel
+  native_decide
 
 /-- The same image cannot satisfy `cell` mode: its target differs from the local cell. -/
 example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) ctlImage ⟨1, 1⟩ =
@@ -281,7 +281,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) 
   show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell) = none
   simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
     Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7, derefSource]
-  decide +kernel
+  native_decide
 
 /-- The same target also differs from the frame pointer required by `fp` mode. -/
 example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) ctlImage ⟨1, 1⟩ =
@@ -291,7 +291,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) ct
   simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
     Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7,
     derefSource, ofK_eq_ofLimbs]
-  decide +kernel
+  native_decide
 
 /-- Every mode rejects a pointer whose upper limbs are nonzero, before using it as an address. -/
 def nonKPointerImage : MemoryImage 4 := fun i ↦
@@ -304,7 +304,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) 
   show execute nonKPointerImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell) = none
   simp only [execute, executeWith, one_mul, read_lit nonKPointerImage 5, Option.bind_eq_bind,
     Option.bind_some]
-  decide +kernel
+  native_decide
 
 /-- The same `DEREF` with its local cell `g^16` out of range is invalid, although `pc` mode
 ignores the cell's value. -/
@@ -314,7 +314,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 16) .pc)) c
   show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 16) .pc) = _
   simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
     Option.bind_some, Option.bind_none, read_sixteen]
-  decide +kernel
+  native_decide
 
 /-! ## Failed reads -/
 
@@ -335,7 +335,7 @@ example : step (oneStep (.xor 0 (addressOfIndex 2) (addressOfIndex 3))) ctlImage
 example : step (oneStep (.xor 1 1 1)) ctlImage ⟨addressOfIndex 2, 1⟩ = none :=
   step_eq_none_of_fetch_eq_none (by
     show (oneStep (.xor 1 1 1)).fetch (addressOfIndex 2) = none
-    rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none])
+    rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by native_decide) (by native_decide), Option.map_none])
 
 /-! ## The final frame pointer -/
 
@@ -348,10 +348,10 @@ theorem halt_step : step haltProg ctlImage Registers.initial = some ⟨g, g⟩ :
   show execute ctlImage ⟨1, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 14) (addressOfIndex
       14)) = _
   simp only [execute, executeWith, one_mul, read_lit ctlImage 2, read_lit ctlImage 14]
-  decide +kernel
+  native_decide
 
 /-- The last slot in the frame `g` is not the final state `(g, 1)`. -/
-theorem halt_ne_final : (⟨g, g⟩ : Registers K) ≠ Registers.final haltProg := by decide +kernel
+theorem halt_ne_final : (⟨g, g⟩ : Registers K) ≠ Registers.final haltProg := by native_decide
 
 /-- There the `XOR` executes (cell `g`, the word `0`, is `0 + 0`) and falls through to `g^2`. -/
 theorem halt_last : step haltProg ctlImage ⟨g, g⟩ = some ⟨addressOfIndex 2, g⟩ := by
@@ -360,13 +360,13 @@ theorem halt_last : step haltProg ctlImage ⟨g, g⟩ = some ⟨addressOfIndex 2
   rw [step_of_fetch_eq_some (r := ⟨g, g⟩) hf]
   show execute ctlImage ⟨g, g⟩ (.xor 1 1 1) = _
   simp only [execute, executeWith, mul_one, read_g ctlImage]
-  decide +kernel
+  native_decide
 
 /-- `g^2` is no slot of a two-slot program: the run fails there. -/
 theorem halt_past : step haltProg ctlImage ⟨addressOfIndex 2, g⟩ = none :=
   step_eq_none_of_fetch_eq_none (by
     show haltProg.fetch (addressOfIndex 2) = none
-    rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none])
+    rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by native_decide) (by native_decide), Option.map_none])
 
 /-- The run reaches the last slot after one step with `fp = g`, which is not the final state;
 it steps on to `(g^2, g)` and fails there, so no number of steps reaches `(g, 1)`: no trace over
@@ -374,21 +374,21 @@ this image is a valid execution. -/
 example : ∀ n, run haltProg ctlImage n Registers.initial ≠ some (Registers.final haltProg) := by
   intro n
   match n with
-  | 0 => rw [run_zero]; decide +kernel
+  | 0 => rw [run_zero]; native_decide
   | 1 =>
-    rw [run_succ_of_ne (prog := haltProg) (r := Registers.initial) (by decide +kernel) 0, halt_step]
-    decide +kernel
+    rw [run_succ_of_ne (prog := haltProg) (r := Registers.initial) (by native_decide) 0, halt_step]
+    native_decide
   | 2 =>
-    rw [show (2 : ℕ) = 1 + 1 from rfl, run_succ_of_ne (prog := haltProg) (r := Registers.initial) (by decide +kernel) 1, halt_step,
+    rw [show (2 : ℕ) = 1 + 1 from rfl, run_succ_of_ne (prog := haltProg) (r := Registers.initial) (by native_decide) 1, halt_step,
       Option.bind_eq_bind, Option.bind_some, run_succ_of_ne_final halt_ne_final 0, halt_last,
       Option.bind_eq_bind, Option.bind_some, run_zero]
-    decide +kernel
+    native_decide
   | n + 3 =>
-    rw [show n + 3 = n + 2 + 1 from rfl, run_succ_of_ne (prog := haltProg) (r := Registers.initial) (by decide +kernel) (n + 2),
+    rw [show n + 3 = n + 2 + 1 from rfl, run_succ_of_ne (prog := haltProg) (r := Registers.initial) (by native_decide) (n + 2),
       halt_step, Option.bind_eq_bind, Option.bind_some, run_succ_of_ne_final halt_ne_final (n + 1),
       halt_last, Option.bind_eq_bind, Option.bind_some,
       run_succ_of_ne (prog := haltProg) (r := ⟨addressOfIndex 2, g⟩)
-          (by decide +kernel) n, halt_past]
+          (by native_decide) n, halt_past]
     exact fun h ↦ Option.some_ne_none _ h.symm
 
 /-! ## `halts_in_the_final_state` (`cpu/mod.rs`)
@@ -410,7 +410,7 @@ def wFp : E := E.ofLimbs g 0 0
 
 /-- leanVM's program with `last` in its last slot. -/
 def finalProg (last : LeanIsaInstruction) : LeanIsaProgram :=
-  ⟨3, by decide, ![.setConstant (addressOfIndex 2) wOne, .setConstant (addressOfIndex 3) wLast,
+  ⟨3, by native_decide, ![.setConstant (addressOfIndex 2) wOne, .setConstant (addressOfIndex 3) wLast,
     .setConstant (addressOfIndex 4) wFp, .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex
         4), .xor 1 1 1, .xor 1 1 1,
     .xor 1 1 1, last]⟩
@@ -440,31 +440,31 @@ theorem final_step0 (last : LeanIsaInstruction) :
   rw [step_of_fetch_eq_some (r := Registers.initial) (fetch_one _)]
   show execute finalImage ⟨1, 1⟩ (.setConstant (addressOfIndex 2) wOne) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 2]
-  decide +kernel
+  native_decide
 
 theorem final_step1 (last : LeanIsaInstruction) :
     step (finalProg last) finalImage ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_lit (finalProg last) 1 (show _ < 2 ^ 3 by decide))]
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_lit (finalProg last) 1 (show _ < 2 ^ 3 by native_decide))]
   show execute finalImage ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) wLast) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 3]
-  decide +kernel
+  native_decide
 
 theorem final_step2 (last : LeanIsaInstruction) :
     step (finalProg last) finalImage ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_lit (finalProg last) 2 (show _ < 2 ^ 3 by decide))]
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_lit (finalProg last) 2 (show _ < 2 ^ 3 by native_decide))]
   show execute finalImage ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 4) wFp) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 4]
-  decide +kernel
+  native_decide
 
 /-- The `JUMP` to the last slot in the frame `g`. -/
 theorem final_step3 (last : LeanIsaInstruction) :
     step (finalProg last) finalImage ⟨addressOfIndex 3, 1⟩ = some ⟨addressOfIndex 7, g⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 3, 1⟩) (fetch_lit (finalProg last) 3 (show _ < 2 ^ 3 by decide))]
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 3, 1⟩) (fetch_lit (finalProg last) 3 (show _ < 2 ^ 3 by native_decide))]
   show execute finalImage ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 3)
       (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 2, read_lit finalImage 3,
     read_lit finalImage 4]
-  decide +kernel
+  native_decide
 
 /-- The `JUMP` in the last slot, in the frame `g`, lands in the final state. -/
 theorem jumpLast_step4 : step jumpLast finalImage ⟨addressOfIndex 7, g⟩ = some (Registers.final jumpLast) := by
@@ -472,7 +472,7 @@ theorem jumpLast_step4 : step jumpLast finalImage ⟨addressOfIndex 7, g⟩ = so
   show execute finalImage ⟨addressOfIndex 7, g⟩ (.jump (addressOfIndex 1) (addressOfIndex 2)
       (addressOfIndex 1)) = some ⟨addressOfIndex 7, 1⟩
   simp only [execute, executeWith, g_mul_gpow, read_lit finalImage 2, read_lit finalImage 3]
-  decide +kernel
+  native_decide
 
 /-- The final state of the program is `(g^7, 1)`. -/
 theorem final_eq (last : LeanIsaInstruction) : Registers.final (finalProg last) = ⟨addressOfIndex 7,
@@ -481,23 +481,23 @@ theorem final_eq (last : LeanIsaInstruction) : Registers.final (finalProg last) 
 /-- The last slot in the frame `g` is not the final state. -/
 theorem lastInG_ne_final (last : LeanIsaInstruction) : (⟨addressOfIndex 7, g⟩ : Registers K) ≠ Registers.final (finalProg last) := by
   rw [final_eq]
-  decide +kernel
+  native_decide
 
 /-- Nor is the initial state. -/
 theorem initial_ne_final (last : LeanIsaInstruction) : Registers.initial ≠ Registers.final
     (finalProg last) := by
   rw [final_eq]
-  decide +kernel
+  native_decide
 
 /-- Nor is any state of `main`'s frame before the last slot. -/
 theorem main_ne_final (last : LeanIsaInstruction) (j : ℕ) (hj : j < 7) :
     (⟨addressOfIndex j, 1⟩ : Registers K) ≠ Registers.final (finalProg last) := by
   rw [final_eq]
-  interval_cases j <;> decide +kernel
+  interval_cases j <;> native_decide
 
 /-- **The run halts in the final state after five steps**, the last slot's `JUMP` among them. -/
 theorem jumpLast_run : run jumpLast finalImage 5 Registers.initial = some (Registers.final jumpLast) := by
-  simp (disch := decide +kernel) only [run_succ_of_ne, final_step0, final_step1, final_step2,
+  simp (disch := native_decide) only [run_succ_of_ne, final_step0, final_step1, final_step2,
     final_step3, Option.bind_eq_bind, Option.bind_some]
   rw [run_succ_of_ne_final (lastInG_ne_final (.jump (addressOfIndex 1) (addressOfIndex 2) (addressOfIndex 1))), jumpLast_step4, Option.bind_eq_bind,
     Option.bind_some, run_zero]
@@ -540,19 +540,19 @@ theorem setLast_from_last {κ : ℕ} (L : MemoryImage κ) :
       step_of_fetch_eq_some (r := ⟨addressOfIndex 7, g⟩) (fetch_lit setLast 7)] at h
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨-, rfl⟩ := set_step (r := ⟨addressOfIndex 7, g⟩) hr
-    have h8 : Registers.next ⟨addressOfIndex 7, g⟩ = ⟨addressOfIndex 8, g⟩ := by decide +kernel
+    have h8 : Registers.next ⟨addressOfIndex 7, g⟩ = ⟨addressOfIndex 8, g⟩ := by native_decide
     rw [h8] at h
     cases n with
     | zero =>
       rw [run_zero] at h
-      exact absurd (Option.some.inj h) (by rw [final_eq]; decide +kernel)
+      exact absurd (Option.some.inj h) (by rw [final_eq]; native_decide)
     | succ n =>
       rw [run_succ_of_ne (prog := setLast) (r := ⟨addressOfIndex 8, g⟩)
-          (by show addressOfIndex 8 ≠ addressOfIndex 7; decide +kernel),
+          (by show addressOfIndex 8 ≠ addressOfIndex 7; native_decide),
         step_eq_none_of_fetch_eq_none (by
           show setLast.fetch (addressOfIndex 8) = none
           rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none
-              (by decide) (by decide), Option.map_none])] at h
+              (by native_decide) (by native_decide), Option.map_none])] at h
       cases h
 
 /-- **With a `SET_CONSTANT` in the last slot there is no valid execution**, on any memory: the
@@ -569,37 +569,37 @@ theorem setLast_no_run {κ : ℕ} (L : MemoryImage κ) (n : ℕ) :
     step_of_fetch_eq_some (r := Registers.initial) (fetch_one setLast)] at h
   obtain ⟨r1, he, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨h2, rfl⟩ := set_step (r := Registers.initial) he
-  have e1 : Registers.next Registers.initial = ⟨addressOfIndex 1, 1⟩ := by decide +kernel
+  have e1 : Registers.next Registers.initial = ⟨addressOfIndex 1, 1⟩ := by native_decide
   rw [e1] at h
   -- step 1
   rcases n with _ | n
-  · exact hne 1 (by decide) (Option.some.inj h)
-  rw [run_succ_of_ne_final (hne 1 (by decide)),
+  · exact hne 1 (by native_decide) (Option.some.inj h)
+  rw [run_succ_of_ne_final (hne 1 (by native_decide)),
     step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_lit setLast 1)] at h
   obtain ⟨r2, he, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨h3, rfl⟩ := set_step (r := ⟨addressOfIndex 1, 1⟩) he
-  have e2 : Registers.next ⟨addressOfIndex 1, 1⟩ = ⟨addressOfIndex 2, 1⟩ := by decide +kernel
+  have e2 : Registers.next ⟨addressOfIndex 1, 1⟩ = ⟨addressOfIndex 2, 1⟩ := by native_decide
   rw [e2] at h
   -- step 2
   rcases n with _ | n
-  · exact hne 2 (by decide) (Option.some.inj h)
-  rw [run_succ_of_ne_final (hne 2 (by decide)),
+  · exact hne 2 (by native_decide) (Option.some.inj h)
+  rw [run_succ_of_ne_final (hne 2 (by native_decide)),
     step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_lit setLast 2)] at h
   obtain ⟨r3, he, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨h4, rfl⟩ := set_step (r := ⟨addressOfIndex 2, 1⟩) he
-  have e3 : Registers.next ⟨addressOfIndex 2, 1⟩ = ⟨addressOfIndex 3, 1⟩ := by decide +kernel
+  have e3 : Registers.next ⟨addressOfIndex 2, 1⟩ = ⟨addressOfIndex 3, 1⟩ := by native_decide
   rw [e3] at h
   -- step 3, the `JUMP`, on the cells the `SET_CONSTANT`s fixed
   rcases n with _ | n
-  · exact hne 3 (by decide) (Option.some.inj h)
-  rw [run_succ_of_ne_final (hne 3 (by decide)),
+  · exact hne 3 (by native_decide) (Option.some.inj h)
+  rw [run_succ_of_ne_final (hne 3 (by native_decide)),
     step_of_fetch_eq_some (r := ⟨addressOfIndex 3, 1⟩) (fetch_lit setLast 3)] at h
   obtain ⟨r4, he, h⟩ := Option.bind_eq_some_iff.mp h
   have hj : execute L ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 3)
       (addressOfIndex 4)) = some ⟨addressOfIndex 7, g⟩ := by
     simp only [Registers.initial, one_mul] at h2 h3 h4
     simp only [execute, executeWith, one_mul, h2, h3, h4]
-    decide +kernel
+    native_decide
   change execute L ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 3)
       (addressOfIndex 4)) = some r4 at he
   rw [hj] at he

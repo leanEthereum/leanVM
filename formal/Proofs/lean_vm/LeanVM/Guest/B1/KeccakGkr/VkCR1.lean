@@ -147,7 +147,7 @@ theorem ctx_kidL (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
 
 /-! ## Lengths -/
 
-theorem slotBits6 : qkeccakSlotBits = 6 := by decide
+theorem slotBits6 : qkeccakSlotBits = 6 := by native_decide
 
 theorem ms_len (h : D.Ok) : D.ms.length = D.τ + 6 := by
   rw [h.2.2.2.2.2.2.1, slotBits6]

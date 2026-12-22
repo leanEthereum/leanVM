@@ -20,7 +20,7 @@ def lqKey (x : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) : List ℕ 
 /-- Every entry of `lqTable` is the specialization of its numbers. -/
 theorem lq_names : ∀ e ∈ lqTable, lqKey e.2 ∈ levelQueriesS.map (·.1) ∧
     e.1 = specId levelQueriesS (lqKey e.2) := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Whir

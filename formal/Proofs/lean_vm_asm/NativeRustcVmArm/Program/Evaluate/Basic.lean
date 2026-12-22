@@ -110,8 +110,8 @@ variable {m0 : MachineData}
 theorem stack_eq : NE = 224 + max (max eqKernelScaledStack eqEvalFnStack)
     (max programBlockValueStack ewMulStack) := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 224 := by decide
-theorem slots_ge : ∀ p ∈ slots, 128 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 224 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 128 ≤ p.1 := by native_decide
 theorem x30_mem : XReg.X30 ∈ slots.map (·.2) :=
   List.mem_map.mpr ⟨(136, .X30), by simp [slots], rfl⟩
 
@@ -124,7 +124,7 @@ theorem lowN_le_pN : lowN m0 ≤ pN m0 := Nat.min_le_left _ _
 theorem wN_le (h : P m0) : wN m0 ≤ 2 ^ 61 := by
   have := h.w.1.2; unfold NoWrap at this; omega
 
-theorem pow_lowN : 2 ^ lowN m0 ≤ 8192 := Nat.pow_le_pow_right (by decide) lowN_le
+theorem pow_lowN : 2 ^ lowN m0 ≤ 8192 := Nat.pow_le_pow_right (by native_decide) lowN_le
 
 theorem lowW_length : (lowW m0).toList.length = 2 ^ lowN m0 := by
   rw [Array.length_toList, eqKernelScaled_size]
@@ -217,7 +217,7 @@ theorem beq_shl {w : UInt64} {n : Nat} (hn : n < 64) :
     rw [BitVec.toNat_shiftLeft]
     simp only [BitVec.toNat_ofNat, Nat.one_mod_two_pow (by decide : 0 < 64), Nat.shiftLeft_eq,
       Nat.one_mul]
-    exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hn)
+    exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) hn)
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq, e]
   rfl
 

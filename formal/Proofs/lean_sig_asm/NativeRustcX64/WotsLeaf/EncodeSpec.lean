@@ -36,7 +36,7 @@ sym_block run_b1 := exec b1 (Run.frameState [])
 
 theorem length_encoding (r : Run) : (encoding r.seed r.key r.msg r.counter).length = 32 := by
   unfold encoding
-  rw [Keccak.hashBytes_short (by rw [r.length_encodeInput]; decide), List.length_take,
+  rw [Keccak.hashBytes_short (by rw [r.length_encodeInput]; native_decide), List.length_take,
     Keccak.keccakF, Keccak.length_stateBytes]
   rfl
 
@@ -49,10 +49,10 @@ theorem Run.Spills.of_sameOutside [Labels] {r : Run} (hpre : r.Pre) {m m' : Mach
     rw [Run.off_add]
     exact r.not_inRange_off hpre (by omega) (by omega) (.inl (by omega))
   obtain ⟨k1, k2, k3, k4, k5, k6, k7⟩ := h
-  refine ⟨hk (by rw [NativeRustc.length_wordBytes]; decide) k1,
-    hk (by rw [NativeRustc.length_wordBytes]; decide) k2,
-    hk (by rw [NativeRustc.length_wordBytes]; decide) k3,
-    hk (by rw [NativeRustc.length_wordBytes]; decide) k4, hk (by simp) k5,
+  refine ⟨hk (by rw [NativeRustc.length_wordBytes]; native_decide) k1,
+    hk (by rw [NativeRustc.length_wordBytes]; native_decide) k2,
+    hk (by rw [NativeRustc.length_wordBytes]; native_decide) k3,
+    hk (by rw [NativeRustc.length_wordBytes]; native_decide) k4, hk (by simp) k5,
     hk (by simp [length_be64]) k6, hk (by simp [length_be32]) k7⟩
 
 /-- **The spills depend on the memory only.** -/
@@ -76,10 +76,10 @@ theorem b1_step (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre)
   refine blk r hp b1_in_code (List.cons_ne_nil _ _) run_b1 hwf (fun _ h ↦ by cases h) hm
     fun st hm1 hpc ↦ .done _ ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [hpc, b1_next]
-  · exact Run.Frame.of_match r hpre hF hm1 hwf (by decide +kernel) (by decide +kernel)
+  · exact Run.Frame.of_match r hpre hF hm1 hwf (by native_decide) (by native_decide)
   · exact hm1.dmem_eq hwf rfl
-  · exact regIs_lit hm1 (by decide +kernel)
-  · exact regIs_reg hm1 (by decide +kernel) h15
+  · exact regIs_lit hm1 (by native_decide)
+  · exact regIs_reg hm1 (by native_decide) h15
 
 /-- **The encoding's region.** -/
 theorem encode_spec : EncodeSpec := by

@@ -52,8 +52,8 @@ private theorem prologue (hp : Placed code k) (h : PreOk inst segment outputWeig
     fun st hm' hpc ↦ ?_
   obtain ⟨hpro, hws, hspill, hrdi, hrax⟩ := ok_b0
   have hf : Frame m0 1328 slots 8 st.data :=
-    Frame.of_prologue Frame.entry hwf hm' hpro slots_le' (by decide)
-  have hs := sameOutside_low hwf hm' (r := 0) rfl (by decide) hws
+    Frame.of_prologue Frame.entry hwf hm' hpro slots_le' (by native_decide)
+  have hs := sameOutside_low hwf hm' (r := 0) rfl (by native_decide) hws
   have hb : Body m0 st.data :=
     ⟨hf, NativeRustcVm.Transcript.SameOutside.mono hs fun _ hq ↦ frame_out h hq⟩
   have spill : ∀ p ∈ spills, NativeRustcVm.WordAt st.data.dmem (off (fbA m0) p.1)
@@ -66,7 +66,7 @@ private theorem prologue (hp : Placed code k) (h : PreOk inst segment outputWeig
     (fun _ hi ↦ by omega), ?_, hm'.regs .rax _ hrax, by decide⟩
   · simp only [PcOk] at hpc
     exact hpc.trans (by rw [Nat.add_assoc, b0_next])
-  · exact (hm'.regs .rdi _ hrdi).trans (load_arg h (fun _ _ ↦ rfl) (i := 1) (by decide))
+  · exact (hm'.regs .rdi _ hrdi).trans (load_arg h (fun _ _ ↦ rfl) (i := 1) (by native_decide))
 
 private theorem zero_step (hp : Placed code k) (h : PreOk inst segment outputWeights m0)
     {j : Nat} {st : MachineState} (hc : st.pc = Host.addrOf (k + b1Offset))
@@ -89,8 +89,8 @@ private theorem zero_step (hp : Placed code k) (h : PreOk inst segment outputWei
   have hmapped : NativeRustcVm.Mapped m0.dmem (wA m0) 38400 :=
     (Areas.ok h.areas (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))).1
   have hwf : env.WF := by
-    refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; decide)) hi.body.frame.kept,
-      frame_noWrap h.st (by rw [stack_eq]; decide)⟩ (fun x hx ↦ ?_) ?_
+    refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; native_decide)) hi.body.frame.kept,
+      frame_noWrap h.st (by rw [stack_eq]; native_decide)⟩ (fun x hx ↦ ?_) ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
       · exact ⟨Mapped.keeps h.args.1 hi.body.frame.kept, by show (argA m0).toNat + 16 ≤ _; omega⟩
@@ -129,9 +129,9 @@ private theorem zero_step (hp : Placed code k) (h : PreOk inst segment outputWei
       NativeRustcVm.WordAt st'.data.dmem (off (fbA m0) o) w :=
     keep_off_w h (o := 240 * j) (n := 240) (by omega) hs
       (by rw [NativeRustcVm.length_wordBytes, fb_off h (by omega)]; omega) hword
-  have hargs : ArgLocals m0 st'.data.dmem := ⟨kp (by decide) hi.args.out, kp (by decide) hi.args.seg,
-    kp (by decide) hi.args.ip, kp (by decide) hi.args.ov, kp (by decide) hi.args.il,
-    kp (by decide) hi.args.wp⟩
+  have hargs : ArgLocals m0 st'.data.dmem := ⟨kp (by native_decide) hi.args.out, kp (by native_decide) hi.args.seg,
+    kp (by native_decide) hi.args.ip, kp (by native_decide) hi.args.ov, kp (by native_decide) hi.args.il,
+    kp (by native_decide) hi.args.wp⟩
   have hz' {q : Nat} (hq : q < 30) : ∀ i < 8,
       findWrite 2 (8 * q + i) (after b1 zeroS).mem = some (.lit 0, i) := by
     intro i h'i

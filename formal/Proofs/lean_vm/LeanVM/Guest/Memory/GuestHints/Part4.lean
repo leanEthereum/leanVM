@@ -17,7 +17,7 @@ open LeanVM.Guest.Core LeanVM.Guest
 
 set_option maxRecDepth 100000 in
 theorem hintsRange_560 : RangeOk chkH 560 220 := by
-  unfold RangeOk; rw [← chkH.kc_eq]; decide +kernel
+  unfold RangeOk; rw [← chkH.kc_eq]; native_decide
 
 end
 end LeanVM.Guest.Memory

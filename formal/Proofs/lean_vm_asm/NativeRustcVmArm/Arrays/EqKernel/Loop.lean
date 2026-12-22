@@ -21,7 +21,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
       s.data.regs.X23 = 1 ∧ s.data.regs.X19.toNat = 2 ^ np m0 ∧
         EWsAt s.data.dmem (out m0) (K m0 (np m0)) else s.data.regs.X23 = 0) :
     Eventually (step1 Host.exe) (Post m0) s := by
-  obtain ⟨hwf, hm⟩ := hb.exit_match hpre.1 (by decide) rfl
+  obtain ⟨hwf, hm⟩ := hb.exit_match hpre.1 (by native_decide) rfl
   refine exec_at (hb11 hp) run_b11 hwf hpc hm fun s' hm' hpc' ↦ .done _ ?_
   obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hm' hwf
     (List.mem_map.mpr ⟨(40, .X30), by simp [slots], rfl⟩) (after_eq run_b11 ▸ b11_restores) rfl
@@ -162,20 +162,20 @@ private theorem call_writes {m0 st st' : MachineData} (hb : B m0 st) (hS : Stack
   intro h
   unfold stackBelow at h
   rw [hb.sp] at h
-  exact inRange_stack (F := 128) (by decide) hS.2.1 h
+  exact inRange_stack (F := 128) (by native_decide) hS.2.1 h
 
 omit [Host] in
 private theorem mul_body {m0 st st' : MachineData} (hb : B m0 st) (hS : StackOk m0 eqKernelStack)
     (hx : st.regs.X0.toBitVec = tmp m0) (hpost : EWMulPost st st') : B m0 st' := by
   obtain ⟨hvalue, hchange, hsave⟩ := hpost
-  have hn : (fb m0).toNat + 128 ≤ 2 ^ 64 := (frame_ok hS (show 128 ≤ eqKernelStack by decide)).2.1
+  have hn : (fb m0).toNat + 128 ≤ 2 ^ 64 := (frame_ok hS (show 128 ≤ eqKernelStack by native_decide)).2.1
   refine ⟨hsave.2.1 ▸ hb.sp, ?_, ?_, ?_, fun p hp ↦ hsave.2.2 p (hb.kept p hp)⟩
   · intro p hp j hj
     have hj' : j < 8 := by simpa using hj
     rw [hchange _ ?_]
     · exact hb.frame p hp j hj
     · rw [hx, NativeRustcVm.addr_add]
-      have hlo : 32 ≤ p.1 := (show ∀ q ∈ slots, 32 ≤ q.1 by decide) p hp
+      have hlo : 32 ≤ p.1 := (show ∀ q ∈ slots, 32 ≤ q.1 by native_decide) p hp
       have hhi := slots_le p hp
       refine fun h ↦ h.elim ?_ ?_
       · intro h
@@ -234,7 +234,7 @@ theorem pair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
     rw [hI.body.sp]
   have x1 : s8.data.regs.X1.toBitVec = lo := (hm8.regs .X1 _ rfl).trans hI.low
   have x2 : s8.data.regs.X2.toBitVec = a := (hm8.regs .X2 _ rfl).trans hI.regs.coord
-  have h128 : 128 ≤ eqKernelStack := by decide
+  have h128 : 128 ≤ eqKernelStack := by native_decide
   have ⟨hmF, hnF, heF⟩ := frame_ok hS h128
   change (fb m0).toNat + 128 ≤ 2 ^ 64 at hnF
   have hmTmp : ∀ {st : MachineData}, Kept m0.dmem st.dmem → Readable st (tmp m0) 24 := by
@@ -247,7 +247,7 @@ theorem pair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
       rw [toNat_add_ofNat' (by omega)]
       omega
   have hmulpre : EWMulPre s8.data := by
-    refine ⟨bd8.stackOk hS (by decide) (by decide), ?_⟩
+    refine ⟨bd8.stackOk hS (by native_decide) (by native_decide), ?_⟩
     rw [x0, x1, x2]
     refine ⟨hmTmp bd8.kept, ?_, elem_mapped ⟨hmO, hnO⟩ bd8.kept hjL,
       elem_off_stack bd8 hS hoO hnO hjL, elem_mapped ⟨hmP, hnP⟩ bd8.kept hI.lt,
@@ -354,9 +354,9 @@ theorem pair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
     (by change WordAt _ (fb m0 + BitVec.ofNat 64 (8 + 16)) _; rw [← NativeRustcVm.addr_add]; exact p2)
   have nB : EWAt s10.data.dmem lo ((K m0 i)[j] + (K m0 i)[j] * rr m0 i) := by
     rw [NativeRustcVm.ewAt_iff]
-    have a0 := BufEW.wordAt_of_writeSym hm10 (r := 0) (o := 0) rfl (by decide) hw0a
-    have a1 := BufEW.wordAt_of_writeSym hm10 (r := 0) (o := 8) rfl (by decide) hw0b
-    have a2 := BufEW.wordAt_of_writeSym hm10 (r := 0) (o := 16) rfl (by decide) hw0c
+    have a0 := BufEW.wordAt_of_writeSym hm10 (r := 0) (o := 0) rfl (by native_decide) hw0a
+    have a1 := BufEW.wordAt_of_writeSym hm10 (r := 0) (o := 8) rfl (by native_decide) hw0b
+    have a2 := BufEW.wordAt_of_writeSym hm10 (r := 0) (o := 16) rfl (by native_decide) hw0c
     simp only [Sym.eval, g0, g1, g2, t0, t1, t2, BinOp.apply, Sym.low_W64, Sym.ext_W64, add_ofNat_zero] at a0 a1 a2
     have xorWord (x y : UInt64) : UInt64.ofBitVec (x.toBitVec ^^^ y.toBitVec) = y ^^^ x := by
       rw [BitVec.xor_comm]
@@ -365,9 +365,9 @@ theorem pair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
     exact ⟨a0, a1, a2⟩
   have nH : EWAt s10.data.dmem hi ((K m0 i)[j] * rr m0 i) := by
     rw [NativeRustcVm.ewAt_iff]
-    have a0 := BufEW.wordAt_of_writeSym hm10 (r := 1) (o := 0) rfl (by decide) hw1a
-    have a1 := BufEW.wordAt_of_writeSym hm10 (r := 1) (o := 8) rfl (by decide) hw1b
-    have a2 := BufEW.wordAt_of_writeSym hm10 (r := 1) (o := 16) rfl (by decide) hw1c
+    have a0 := BufEW.wordAt_of_writeSym hm10 (r := 1) (o := 0) rfl (by native_decide) hw1a
+    have a1 := BufEW.wordAt_of_writeSym hm10 (r := 1) (o := 8) rfl (by native_decide) hw1b
+    have a2 := BufEW.wordAt_of_writeSym hm10 (r := 1) (o := 16) rfl (by native_decide) hw1c
     simp only [Sym.eval, t0, t1, t2, UInt64.ofBitVec_toBitVec, add_ofNat_zero] at a0 a1 a2
     exact ⟨a0, a1, a2⟩
   have nlo : EWsAt s10.data.dmem (out m0) (half1 (K m0 i) (rr m0 i) (j + 1)) := by

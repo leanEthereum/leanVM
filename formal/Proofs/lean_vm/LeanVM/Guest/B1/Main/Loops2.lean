@@ -58,7 +58,7 @@ theorem body_split (l : List Stmt) {a b : ℕ} (h : a ≤ b) :
   exact (List.take_append_drop a l).symm
 
 theorem loop2_split : (fn% «main_loop2»).body = l2Pre ++ (l2Seg ++ l2Post) :=
-  body_split _ (by decide)
+  body_split _ (by native_decide)
 
 /-- `main_loop2` with the leanXMSS check cut out (`loop2_split`). -/
 noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := l2Pre ++ l2Post }
@@ -70,7 +70,7 @@ def l3Ok (fn : Fn) : Bool :=
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
     monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#3")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx")) claimCells
 
-theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
+theorem l3_ok : l3Ok l2Fn = true := by native_decide
 
 /-! ## `main_loop3`: raw leanSPHINCS signatures -/
 
@@ -91,7 +91,7 @@ noncomputable def l3Seg : List Stmt := ((fn% «main_loop3»).body.drop l3Start).
 noncomputable def l3Post : List Stmt := (fn% «main_loop3»).body.drop l3End
 
 theorem loop3_split : (fn% «main_loop3»).body = l3Pre ++ (l3Seg ++ l3Post) :=
-  body_split _ (by decide)
+  body_split _ (by native_decide)
 
 /-- `main_loop3` with the leanSPHINCS check cut out (`loop3_split`). -/
 noncomputable def l3Fn : Fn := { fn% «main_loop3» with body := l3Pre ++ l3Post }
@@ -101,7 +101,7 @@ elaborator's). -/
 theorem l3Fn_body : l3Fn.body = l3Pre ++ l3Post := by kernel_rfl
 
 theorem l3Pre_noRet : Stmt.noRetList l3Pre = true := by
-  unfold l3Pre; decide +kernel
+  unfold l3Pre; native_decide
 
 /-- A run of `main_loop3`'s body is its prelude's, then the check's and the epilogue's. -/
 theorem l3_holds_split {C : CallRel} {rd : Reader} {σ : Val} {k : List E → Prop}
@@ -124,7 +124,7 @@ def l4Ok (fn : Fn) : Bool :=
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "s2#1")) 0) &&
     monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#3")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) claimCells
 
-theorem l4_ok : l4Ok l3Fn = true := by decide +kernel
+theorem l4_ok : l4Ok l3Fn = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Main

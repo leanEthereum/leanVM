@@ -133,7 +133,7 @@ theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined m
   intro elfBytes lay hok
   have ⟨hPlaced, hRodata⟩ := verifyArmElf_layout _ elfBytes lay hok
   let _ : NativeRustcArm.Host := mkArmHost _ lay (verifyArmElf_structuralOk hok)
-  have hlen : 7 ≤ (xmssArmElfSpecFor mode).codeFns.length := by cases mode <;> decide
+  have hlen : 7 ≤ (xmssArmElfSpecFor mode).codeFns.length := by cases mode <;> native_decide
   obtain ⟨_, hVerify⟩   := hPlaced 0 (by omega)
   obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by omega)
   obtain ⟨_, hMemset⟩   := hPlaced 2 (by omega)
@@ -141,23 +141,23 @@ theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined m
   obtain ⟨_, hUpdate⟩   := hPlaced 4 (by omega)
   obtain ⟨_, hFinalize⟩ := hPlaced 5 (by omega)
   obtain ⟨_, hHash⟩     := hPlaced 6 (by omega)
-  have hRc := congrArg Int64.toBitVec (hRodata 0 (show 0 < 2 by decide))
-  have hFc := congrArg Int64.toBitVec (hRodata 1 (show 1 < 2 by decide))
+  have hRc := congrArg Int64.toBitVec (hRodata 0 (show 0 < 2 by native_decide))
+  have hFc := congrArg Int64.toBitVec (hRodata 1 (show 1 < 2 by native_decide))
   refine ⟨hRc, hFc,
     theorems_hold.verifyConfined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash, ?_⟩
   -- The wrappers follow the seven core functions in `codeFns`, in the order `bool`, `checked`.
   cases mode with
   | none => trivial
   | bool =>
-    obtain ⟨_, hBool⟩ := hPlaced 7 (by decide)
+    obtain ⟨_, hBool⟩ := hPlaced 7 (by native_decide)
     exact theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash
   | checked =>
-    obtain ⟨_, hChecked⟩ := hPlaced 7 (by decide)
+    obtain ⟨_, hChecked⟩ := hPlaced 7 (by native_decide)
     exact ⟨fun s e hr => theorems_hold.wrapperCheckedInvalid hChecked s hr e,
       theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash⟩
   | all =>
-    obtain ⟨_, hBool⟩ := hPlaced 7 (by decide)
-    obtain ⟨_, hChecked⟩ := hPlaced 8 (by decide)
+    obtain ⟨_, hBool⟩ := hPlaced 7 (by native_decide)
+    obtain ⟨_, hChecked⟩ := hPlaced 8 (by native_decide)
     exact ⟨theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash,
       fun s e hr => theorems_hold.wrapperCheckedInvalid hChecked s hr e,
       theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash⟩

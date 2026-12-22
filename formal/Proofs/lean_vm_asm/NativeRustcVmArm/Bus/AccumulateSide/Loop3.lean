@@ -21,7 +21,7 @@ abbrev blockAddress (m0 : MachineData) (j : Nat) : BitVec 64 :=
 omit [Host] in
 theorem blockRegion [Labels] (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
     ROk m0 0 (blockAddress m0 j, 16) :=
-  ROk.sub (h.inputOk (m0.regs.X4.toBitVec, 16 * bl.length) (by simp [inputs])).1 (by omega) (by decide)
+  ROk.sub (h.inputOk (m0.regs.X4.toBitVec, 16 * bl.length) (by simp [inputs])).1 (by omega) (by native_decide)
 
 omit [Host] in
 theorem blockCursor [Labels] {j : Nat} {m : MachineData} {D : List (Sym × Nat)}
@@ -45,7 +45,7 @@ theorem tagOneFalls [Labels] {env : Env} (h : (Sym.reg .X0).eval env = 1#64) :
     (SBool.not (.bit .W32 (.reg .X0) 0)).eval env = false := by
   change env.regs .X0 = 1#64 at h
   simp only [SBool.eval, Sym.eval, h]
-  decide
+  native_decide
 
 /-- `b24`: construct the owner’s form into the mutable scratch argument. -/
 theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -64,7 +64,7 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let rs := [(blockAddress m0 j, 16)]
   have hwf := wf1 h hst.fr.kept (blockRegion h hj)
   have hm : Match (Env.ofMachine m ((base m0 F, F + 0) :: rs)) sB m :=
-    matchR h hst.fr.sp (blockCursor hst (r := .X21) (by decide))
+    matchR h hst.fr.sp (blockCursor hst (r := .X21) (by native_decide))
   have h0 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 248) rfl hsel.limb0
   have h1 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 256) rfl
     (by simpa only [frameWord, NativeRustcVm.addr_add_add] using hsel.limb1)
@@ -78,36 +78,36 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · exact h0
     · exact h1
     · exact h2
-  have hh := Holds.append (hst.lift (by decide) 0 rs) hS
+  have hh := Holds.append (hst.lift (by native_decide) 0 rs) hS
   let kept := tableBlockKept.filter (fun p ↦ p.1 != .reg .X21)
   refine St.run (A := 0) (rs := rs) (sz := [368, 16]) h.stack rfl
-    (b24_in_code.trans hp.1 (by simp [b24])) run_b24 hst.fr hh hwf hm rfl (by decide)
-    (D' := kept) (E := [(.reg .X21, 35)]) (by decide) (by decide) ?_ ?_
+    (b24_in_code.trans hp.1 (by simp [b24])) run_b24 hst.fr hh hwf hm rfl (by native_decide)
+    (D' := kept) (E := [(.reg .X21, 35)]) (by native_decide) (by native_decide) ?_ ?_
   · intro st hs
     apply holds_reg hs rfl
     change UInt64.ofBitVec (blockAddress m0 j + BitVec.ofNat 64 8) = _
-    rw [← blockCursor hst (r := .X21) (by decide), Holds.regv hst.hd (i := 35) (by decide),
+    rw [← blockCursor hst (r := .X21) (by native_decide), Holds.regv hst.hd (i := 35) (by native_decide),
       UInt64.ofBitVec_toBitVec]
   · intro st hs pc hst'
     have hp0 : st.data.regs.X0.toNat = bl[j].tuple := by
       change (st.data.regs.getXReg .X0).toBitVec.toNat = _
-      rw [hs.regs .X0 _ rfl, blockWord h hj hst.fr (by decide), (bl_words h hj).2,
+      rw [hs.regs .X0 _ rfl, blockWord h hj hst.fr (by native_decide), (bl_words h hj).2,
         UInt64.toNat_toBitVec, Nat.toUInt64, UInt64.toNat_ofNat_of_lt']
       have ht := (h.bown bl[j] (List.getElem_mem hj)).2
-      exact Nat.lt_trans ht (by decide +kernel)
+      exact Nat.lt_trans ht (by native_decide)
     have hp1 : st.data.regs.X1 = stackArg m0 16 :=
-      reg_of hh hs (r := .X1) (s := .load 0 80 8) (i := 10) rfl (List.contains_iff_mem.mp (by decide))
+      reg_of hh hs (r := .X1) (s := .load 0 80 8) (i := 10) rfl (List.contains_iff_mem.mp (by native_decide))
     have hp2 : st.data.regs.X2 = stackArg m0 24 :=
-      reg_of hh hs (r := .X2) (s := .load 0 88 8) (i := 11) rfl (List.contains_iff_mem.mp (by decide))
+      reg_of hh hs (r := .X2) (s := .load 0 88 8) (i := 11) rfl (List.contains_iff_mem.mp (by native_decide))
     have hp3 : st.data.regs.X3 = stackArg m0 32 :=
-      reg_of hh hs (r := .X3) (s := .reg .X19) (i := 12) rfl (List.contains_iff_mem.mp (by decide))
+      reg_of hh hs (r := .X3) (s := .reg .X19) (i := 12) rfl (List.contains_iff_mem.mp (by native_decide))
     have hp4 : st.data.regs.X4 = m0.regs.X2 :=
-      reg_of hh hs (r := .X4) (s := .reg .X24) (i := 2) rfl (List.contains_iff_mem.mp (by decide))
+      reg_of hh hs (r := .X4) (s := .reg .X24) (i := 2) rfl (List.contains_iff_mem.mp (by native_decide))
     rw [show k + b24Offset + b24.length = k + b25Offset by rw [Nat.add_assoc, b24_next]] at pc
     have hb : St m0 (TV SL m0 L rows bl Fm j) tableBlockKept st.data :=
-      ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-    refine St.blockFormCall h hbf hb hj (by decide) pc hp0 hp1 hp2 hp3 hp4 fun m' hs' htag hg hc ↦ ?_
-    have hf := forms_wrOk h (.inl rfl) hs hwf (by decide) hG
+      ⟨hst'.fr, Holds.sub hst'.hd (by native_decide)⟩
+    refine St.blockFormCall h hbf hb hj (by native_decide) pc hp0 hp1 hp2 hp3 hp4 fun m' hs' htag hg hc ↦ ?_
+    have hf := forms_wrOk h (.inl rfl) hs hwf (by native_decide) hG
     have hforms : InOk m0 m0.regs.X1.toBitVec formsBytes N :=
       (h.outputOk (m0.regs.X1.toBitVec, formsBytes) (by simp [written])).1
     have hscratch : InOk m0 m0.regs.X2.toBitVec formBufBytes N :=
@@ -120,11 +120,11 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       · exact not_inRange_of_apart ha hforms.1.2 hscratch.1.2 hi ho
       · exact not_inRange_of_apart hforms.2 hforms.1.2 (Bus.stack_noWrap h.stack) hi
           (Bus.inRange_callee h.stack.2.1 hb.fr.sp le_bf ho)
-    have hsame := same_block (F_le h) hs hwf (o := 248) (n := 24) (by decide) (by decide)
+    have hsame := same_block (F_le h) hs hwf (o := 248) (n := 24) (by native_decide) (by native_decide)
     have hcall := same_call hb.fr.sp (le_bf.trans (N_le h)) (outs_frame h)
       (lo := 0) (n' := 0) (NativeRustcVm.SameOutside.mono hc fun _ hq ↦
         hq.elim (fun hq ↦ .inr (.inr (.inr hq))) .inl)
-      (o := 248) (n := 24) (by decide) (by decide) (.inr (by decide))
+      (o := 248) (n := 24) (by native_decide) (by native_decide) (.inr (by native_decide))
     exact cont m' ⟨hs'.fr, Holds.cons hs'.hd htag⟩ hg
       (EWAt.of_same hsel (hsame.trans hcall) le_rfl) hmore
 
@@ -137,11 +137,11 @@ theorem tableFormTag (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b25Offset)⟩ := by
   let env := Env.ofMachine m [(base m0 F, F)]
   have hwf := wf0 h hst.fr.kept
-  have hh := hst.lift (by decide) 0 []
-  have hc := tagOneFalls (env := env) (Holds.evc hh (i := 49) (by decide))
+  have hh := hst.lift (by native_decide) 0 []
+  have hc := tagOneFalls (env := env) (Holds.evc hh (i := 49) (by native_decide))
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
     (b25_in_code.trans hp.1 (by simp [b25])) run_b25 hst.fr hh hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := tableBlockKept) (E := []) (by decide) (by decide)
+    rfl (by native_decide) (D' := tableBlockKept) (E := []) (by native_decide) (by native_decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
   change st.pc = (if (SBool.not (.bit .W32 (.reg .X0) 0)).eval env then _ else _) at pc
@@ -164,10 +164,10 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let o := (blk (BA L rows bl) j).owner
   have hol := blockOwner h hj
   have hwf := wf1 h hst.fr.kept (blockRegion h hj)
-  have hm : Match env sB m := matchR h hst.fr.sp (blockCursor hst (r := .X21) (by decide))
-  have hh := hst.lift (by decide) 0 rs
+  have hm : Match env sB m := matchR h hst.fr.sp (blockCursor hst (r := .X21) (by native_decide))
+  have hh := hst.lift (by native_decide) 0 rs
   have he : (Sym.load 1 0 8).eval env = o.toUInt64.toBitVec := by
-    rw [blockWord h hj hst.fr (by decide), Nat.add_zero, (bl_words h hj).1]
+    rw [blockWord h hj hst.fr (by native_decide), Nat.add_zero, (bl_words h hj).1]
     dsimp only [o]
     rw [blk_eq hj]
     rfl
@@ -176,8 +176,8 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let E : List (Sym × Nat) := [(.reg .X21, 43), (.reg .X26, 35)]
   let D := tableOwner.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := rs) (sz := [368, 16]) h.stack rfl
-    (b26_in_code.trans hp.1 (by simp [b26])) run_b26 hst.fr hh hwf hm rfl (by decide)
-    (D' := D) (E := E) (by decide) (by decide) ?_ ?_
+    (b26_in_code.trans hp.1 (by simp [b26])) run_b26 hst.fr hh hwf hm rfl (by native_decide)
+    (D' := D) (E := E) (by native_decide) (by native_decide) ?_ ?_
   · intro st hs
     refine Holds.append (D := [(.reg .X21, 43)]) (D' := [(.reg .X26, 35)]) ?_ ?_
     · apply holds_reg hs rfl
@@ -185,7 +185,7 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rfl
     · apply holds_reg hs rfl
       change UInt64.ofBitVec (blockAddress m0 j + BitVec.ofNat 64 8) = _
-      rw [← blockCursor hst (r := .X21) (by decide), Holds.regv hst.hd (i := 35) (by decide),
+      rw [← blockCursor hst (r := .X21) (by native_decide), Holds.regv hst.hd (i := 35) (by native_decide),
         UInt64.ofBitVec_toBitVec]
   · intro st hs pc hf
     let c := SBool.and (.not (.cmp .ult .W64 (.load 1 0 8) (.lit 5)))
@@ -193,7 +193,7 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     have hc : c.eval env = false := by
       change (!(SBool.cmp .ult .W64 (.load 1 0 8) (.lit 5)).eval env &&
         !(SBool.cmp .eq .W64 (.load 1 0 8) (.lit 5)).eval env) = false
-      rw [cmp_ult_lit env he (by decide), cmp_eq_lit env he (by decide), hn]
+      rw [cmp_ult_lit env he (by native_decide), cmp_eq_lit env he (by native_decide), hn]
       by_cases ho : o < 5
       · simp [ho]
       · have : o = 5 := by omega
@@ -204,7 +204,7 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     cases st with | mk data ptr =>
       dsimp at pc
       subst ptr
-      exact cont data ⟨hf.fr, Holds.sub hf.hd (by decide)⟩ hd
+      exact cont data ⟨hf.fr, Holds.sub hf.hd (by native_decide)⟩ hd
 
 end
 end NativeRustcVmArm.Bus.AccumulateSide

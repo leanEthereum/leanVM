@@ -40,26 +40,26 @@ theorem seg_b40 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     ⟨known_ptr h15, known_ptr h13, known_lit h14, h12, trivial⟩
   refine blk r hp b40_in_code (List.cons_ne_nil _ _) run_b40 hwf (fun _ _ ↦ rfl) hm
     fun st hm' hpc ↦ ?_
-  have hK1 := KeepC.of_block hpre hx hE hK hm' hwf (by decide +kernel) rfl
+  have hK1 := KeepC.of_block hpre hx hE hK hm' hwf (by native_decide) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm' hwf ho h hn
-  have hZ' := kept (by len_tac) hZ (by decide +kernel)
-  have hB' := kept (by omega) hB (by rw [hT]; decide +kernel)
-  have hK0' := kept (by len_tac) hK0 (by decide +kernel)
+  have hZ' := kept (by len_tac) hZ (by native_decide)
+  have hB' := kept (by omega) hB (by rw [hT]; native_decide)
+  have hK0' := kept (by len_tac) hK0 (by native_decide)
   have h56' := kept (by simp [NativeRustc.length_wordBytes]) h56
-    (by rw [NativeRustc.length_wordBytes]; decide +kernel)
+    (by rw [NativeRustc.length_wordBytes]; native_decide)
   have h0 : Run.RegIs st.data .rdi (r.off 304) := regIs_ptr hm' rfl
   have h1 : Run.RegIs st.data .rsi (r.off 1336) := regIs_ptr hm' rfl
-  have h2 := toNat_of_lit hm' (y := .rdx) (c := 62) rfl (by decide)
-  refine call_then hpc hc.memcpy (r.memcpy_pre hpre hK1.1 h0 h1 h2 (by decide) (by decide)
-    (by decide)) fun st2 hpc2 hrsp2 hpost ↦ ?_
+  have h2 := toNat_of_lit hm' (y := .rdx) (c := 62) rfl (by native_decide)
+  refine call_then hpc hc.memcpy (r.memcpy_pre hpre hK1.1 h0 h1 h2 (by native_decide) (by native_decide)
+    (by native_decide)) fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hc2, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
   have hK2 := Keep.of_call hpre hx hE hK1 hS hrsp2 (a := 304) (n := 62)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (hd : o + bs.length ≤ 304 ∨ 366 ≤ o) (h : BytesAt st.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK1.1 (a := 304) (n := 62) (by unfold Scratch; omega) (by decide) hout ho hd h
+    kept_of_call hpre hK1.1 (a := 304) (n := 62) (by unfold Scratch; omega) (by native_decide) hout ho hd h
   have hT2 : BytesAt st2.data.dmem (r.off 304) T := copy_slice (c := 0) hc2 (by omega) hB'
   have hz : BytesAt st2.data.dmem (r.off 366) (List.replicate 74 0) := by
     have := BytesAt.slice hK0' 62 74
@@ -95,26 +95,26 @@ theorem seg_b38 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   refine pc_at (a := r.pc b39Offset) ((pc_false hpc).trans rfl) ?_
   refine blk r hp b39_in_code (List.cons_ne_nil _ _) (exec_after run_b38 run_b39) hwf
     (fun _ _ ↦ rfl) hm1 fun st2 hm2 hpc2 ↦ ?_
-  have hK1 := KeepC.of_block hpre hx hE hK hm2 hwf (by decide +kernel) rfl
+  have hK1 := KeepC.of_block hpre hx hE hK hm2 hwf (by native_decide) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm2 hwf ho h hn
-  have hZ' := kept (by len_tac) hZ (by decide +kernel)
-  have hB' := kept (by omega) hB (by rw [hT]; decide +kernel)
+  have hZ' := kept (by len_tac) hZ (by native_decide)
+  have hB' := kept (by omega) hB (by rw [hT]; native_decide)
   have h56' := kept (by simp [NativeRustc.length_wordBytes]) h56
-    (by rw [NativeRustc.length_wordBytes]; decide +kernel)
+    (by rw [NativeRustc.length_wordBytes]; native_decide)
   have h0 : Run.RegIs st2.data .rdi (r.off 304) := regIs_ptr hm2 rfl
-  have h1 := toNat_of_lit hm2 (y := .rsi) (c := 0) rfl (by decide)
-  have h2 := toNat_of_lit hm2 (y := .rdx) (c := 136) rfl (by decide)
-  refine call_then hpc2 hc.memset (r.memset_pre hpre hK1.1 h0 h2 (by decide))
+  have h1 := toNat_of_lit hm2 (y := .rsi) (c := 0) rfl (by native_decide)
+  have h2 := toNat_of_lit hm2 (y := .rdx) (c := 136) rfl (by native_decide)
+  refine call_then hpc2 hc.memset (r.memset_pre hpre hK1.1 h0 h2 (by native_decide))
     fun st3 hpc3 hrsp3 hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
   rw [h1] at hz
   have hK3 := Keep.of_call hpre hx hE hK1 hS hrsp3 (a := 304) (n := 136)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (hd : o + bs.length ≤ 304 ∨ 440 ≤ o) (h : BytesAt st2.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK1.1 (a := 304) (n := 136) (by unfold Scratch; omega) (by decide) hout
+    kept_of_call hpre hK1.1 (a := 304) (n := 136) (by unfold Scratch; omega) (by native_decide) hout
       ho hd h
   exact pc_at (a := r.pc b40Offset) (by rw [hpc3]; rfl)
     (seg_b40 hp hc hpre hx hE hj hT hK3 (kept2 (by simp [NativeRustc.length_wordBytes])
@@ -152,25 +152,25 @@ theorem seg_b33 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   refine pc_at (a := r.pc b37Offset) ((pc_true hpc2).trans (labelAt r hp b37_in_code rfl)) ?_
   refine blk r hp b37_in_code (List.cons_ne_nil _ _) (exec_after run_b29 run_b37) hwf
     (fun _ _ ↦ rfl) hm2 fun st3 hm3 hpc3 ↦ ?_
-  have hK3 := KeepC.of_block hpre hx hE hK hm3 hwf (by decide +kernel) rfl
+  have hK3 := KeepC.of_block hpre hx hE hK hm3 hwf (by native_decide) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm3 hwf ho h hn
-  have hC0' := kept (by len_tac) hC0 (by decide +kernel)
-  have hB' := kept (by omega) hB (by rw [hT]; decide +kernel)
+  have hC0' := kept (by len_tac) hC0 (by native_decide)
+  have hB' := kept (by omega) hB (by rw [hT]; native_decide)
   have h56' := kept (by simp [NativeRustc.length_wordBytes]) h56
-    (by rw [NativeRustc.length_wordBytes]; decide +kernel)
+    (by rw [NativeRustc.length_wordBytes]; native_decide)
   have h0 : Run.RegIs st3.data .rdi (r.off 440) := regIs_ptr hm3 rfl
   have h1 : Run.RegIs st3.data .rsi (r.off 1136) := regIs_ptr hm3 rfl
-  have h2 := toNat_of_lit hm3 (y := .rdx) (c := 200) rfl (by decide)
-  refine call_then hpc3 hc.memcpy (r.memcpy_pre hpre hK3.1 h0 h1 h2 (by decide) (by decide)
-    (by decide)) fun st4 hpc4 hrsp4 hpost ↦ ?_
+  have h2 := toNat_of_lit hm3 (y := .rdx) (c := 200) rfl (by native_decide)
+  refine call_then hpc3 hc.memcpy (r.memcpy_pre hpre hK3.1 h0 h1 h2 (by native_decide) (by native_decide)
+    (by native_decide)) fun st4 hpc4 hrsp4 hpost ↦ ?_
   obtain ⟨hc4, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
   have hK4 := Keep.of_call hpre hx hE hK3 hS hrsp4 (a := 440) (n := 200)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (hd : o + bs.length ≤ 440 ∨ 640 ≤ o) (h : BytesAt st3.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK3.1 (a := 440) (n := 200) (by unfold Scratch; omega) (by decide) hout
+    kept_of_call hpre hK3.1 (a := 440) (n := 200) (by unfold Scratch; omega) (by native_decide) hout
       ho hd h
   exact pc_at (a := r.pc b38Offset) (by rw [hpc4]; rfl)
     (seg_b38 hp hc hpre hx hE hj hT hK4 (kept2 (by simp [NativeRustc.length_wordBytes])

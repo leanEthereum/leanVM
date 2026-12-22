@@ -22,28 +22,28 @@ theorem tableLayoutWf (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept 
     (Env.ofMachine m (tableLayoutRegions m0)).WF := by
   have hL : InOk m0 m0.regs.X6.toBitVec layoutBytes N :=
     (h.inputOk (m0.regs.X6.toBitVec, layoutBytes) (by simp [inputs])).1
-  have hr := ROk.sub (o := 0) (n' := 128) hL (by decide) (by decide)
+  have hr := ROk.sub (o := 0) (n' := 128) hL (by native_decide) (by native_decide)
   exact wf1 h hk (by simpa only [NativeRustcVm.addr_add_zero] using hr)
 
 theorem matchTableLayout (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length)
     {m : MachineData} (hs : St m0 (TV SL m0 L rows bl Fm j) tableAddKept m) :
     Match (Env.ofMachine m (tableLayoutRegions m0)) sQ m := by
-  have hh := Holds.reg0 (rs' := tableLayoutRegions m0) hs.hd (by decide) rfl
+  have hh := Holds.reg0 (rs' := tableLayoutRegions m0) hs.hd (by native_decide) rfl
   have ho := blockOwner h hj
   refine match_ofMachine (sregions := [(368, true), (128, false)]) (regions := tableLayoutRegions m0)
-    ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, rfl, nofun, trivial⟩
+    ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by native_decide) rfl, rfl, nofun, trivial⟩
     (sp_eval hs.fr.sp (A := 0) [(m0.regs.X6.toBitVec, 128)] (fun _ ↦ 0))
     trivial trivial ⟨?_, trivial⟩ ⟨?_, ?_, trivial⟩
   · change ((Sym.reg .X21).eval (Env.ofMachine m (tableLayoutRegions m0))).toNat < 6
-    rw [Holds.evc hh (i := 43) (by decide), UInt64.toNat_toBitVec]
+    rw [Holds.evc hh (i := 43) (by native_decide), UInt64.toNat_toBitVec]
     change (blk (BA L rows bl) j).owner.toUInt64.toNat < 6
     rw [Nat.toUInt64, UInt64.toNat_ofNat_of_lt' (by change (blk (BA L rows bl) j).owner < 2 ^ 64; omega)]
     exact ho
   · change (Sym.load 0 56 8).eval (Env.ofMachine m (tableLayoutRegions m0)) = _
-    rw [Holds.evc hh (i := 20) (by decide)]
+    rw [Holds.evc hh (i := 20) (by native_decide)]
     rfl
   · change (Sym.load 0 48 8).eval (Env.ofMachine m (tableLayoutRegions m0)) = _
-    rw [Holds.evc hh (i := 21) (by decide)]
+    rw [Holds.evc hh (i := 21) (by native_decide)]
     rfl
 
 abbrev tableLayoutRead (c : Nat) : Sym :=
@@ -58,9 +58,9 @@ theorem tableLayoutWord (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.leng
   let o := (blk (BA L rows bl) j).owner
   let env := Env.ofMachine m (tableLayoutRegions m0)
   let shift := Sym.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X21)
-  have hh := Holds.reg0 (rs' := tableLayoutRegions m0) hs.hd (by decide) rfl
+  have hh := Holds.reg0 (rs' := tableLayoutRegions m0) hs.hd (by native_decide) rfl
   have ho : o < 6 := blockOwner h hj
-  have hw : (Sym.reg .X21).eval env = o.toUInt64.toBitVec := Holds.evc hh (i := 43) (by decide)
+  have hw : (Sym.reg .X21).eval env = o.toUInt64.toBitVec := Holds.evc hh (i := 43) (by native_decide)
   have hx : (shift.eval env).toNat = 8 * o := by
     change (UnOp.apply (.memExtend ⟨.UXTX, .E3⟩) .W64 ((Sym.reg .X21).eval env)).toNat = _
     rw [hw]
@@ -80,7 +80,7 @@ theorem tablePaddingGuard_ok {env : Env} {o : Nat} (ho : o < 6)
     (hstart : env.regs .X29 = (tableWord o 2).toBitVec)
     (hlen : env.regs .X28 = (tableWord o 3).toBitVec) : tablePaddingGuard.eval env = true := by
   simp only [SBool.eval, Sym.eval, hstart, hlen]
-  interval_cases o <;> decide +kernel
+  interval_cases o <;> native_decide
 
 theorem tablePaddingPointer {env : Env} {o : Nat}
     (hstart : env.regs .X29 = (tableWord o 2).toBitVec) :

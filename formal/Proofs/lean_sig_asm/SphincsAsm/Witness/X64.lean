@@ -151,22 +151,22 @@ def lay : X64ElfLayout where
   rodataAddrs := [611584]
   gotAddrs := [("memset", 10086368), ("memcpy", 10086360), ("sphincs_verify", 10076280)]
 /-- The layout passes the structural checks of `verifyX64Elf`. -/
-theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
+theorem lay_structuralOk : lay.structuralOk spec = true := by native_decide
 
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
 instance host : Host := mkX64Host spec lay lay_structuralOk
 
 private theorem rcAddr : roundConstsAddr = (0x95500 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by native_decide))).trans (by native_decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x99e7d8 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by native_decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x99e7e0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by native_decide)
 
 private theorem gotVerify : gotAddr "sphincs_verify" = (0x99c078 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify")).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify")).trans (by native_decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
@@ -197,7 +197,7 @@ private def si : MachineData := { regs := { rsp := rsp }, dmem := dm }
 private def sc : MachineData :=
   { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 6772 }, dmem := dm }
 
-private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
+private theorem rcLen : roundConstsBytes.length = 192 := by native_decide
 
 private theorem bytes :
     HoldsAt dm rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec)) ∧
@@ -211,12 +211,12 @@ private theorem bytes :
   have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g3 : (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by native_decide
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
   have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 20048 := List.length_replicate
-  have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 20048 := by decide
+  have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 20048 := by native_decide
   have hrsp : rsp.toBitVec.toNat = 0x70000000 := rfl
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
@@ -280,9 +280,9 @@ private theorem hrspv : rsp.toBitVec = (0x70000000 : BitVec 64) := rfl
 private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp.toBitVec) (n : Nat)
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hretB, hlowB, -⟩ := bytes
-  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by native_decide
   have hW : wrapperStackSize = 20048 := rfl
-  refine ⟨by rw [hr, hrspv]; change n ≤ 0x70000000; omega, by rw [hr]; decide, fun i hi => ?_⟩
+  refine ⟨by rw [hr, hrspv]; change n ≤ 0x70000000; omega, by rw [hr]; native_decide, fun i hi => ?_⟩
   rw [hr, hd]
   by_cases hlt : i < n
   · have hk : wrapperStackSize - n + i < (List.replicate wrapperStackSize (0 : UInt8)).length := by
@@ -317,35 +317,35 @@ private theorem gotFacts (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rs
     ∀ a ∈ ([] : List (BitVec 64 × Nat)), Apart (gotAddr l) 8 a.1 a.2 := by
   obtain ⟨-, -, -, -, -, -, g1, g2, g3⟩ := bytes
   rcases hl with rfl | rfl | rfl
-  · exact ⟨by rw [hd, gotMemcpy]; exact g1, by rw [gotMemcpy]; unfold NoWrap; decide,
-      by rw [gotMemcpy]; exact apart s hr _ 8 n hn (by decide), fun _ h => nomatch h⟩
-  · exact ⟨by rw [hd, gotMemset]; exact g2, by rw [gotMemset]; unfold NoWrap; decide,
-      by rw [gotMemset]; exact apart s hr _ 8 n hn (by decide), fun _ h => nomatch h⟩
-  · exact ⟨by rw [hd, gotVerify]; exact g3, by rw [gotVerify]; unfold NoWrap; decide,
-      by rw [gotVerify]; exact apart s hr _ 8 n hn (by decide), fun _ h => nomatch h⟩
+  · exact ⟨by rw [hd, gotMemcpy]; exact g1, by rw [gotMemcpy]; unfold NoWrap; native_decide,
+      by rw [gotMemcpy]; exact apart s hr _ 8 n hn (by native_decide), fun _ h => nomatch h⟩
+  · exact ⟨by rw [hd, gotMemset]; exact g2, by rw [gotMemset]; unfold NoWrap; native_decide,
+      by rw [gotMemset]; exact apart s hr _ 8 n hn (by native_decide), fun _ h => nomatch h⟩
+  · exact ⟨by rw [hd, gotVerify]; exact g3, by rw [gotVerify]; unfold NoWrap; native_decide,
+      by rw [gotVerify]; exact apart s hr _ 8 n hn (by native_decide), fun _ h => nomatch h⟩
 
 private theorem gotCore (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp.toBitVec) :
     GotAt s sphincsStackSize [] ["memcpy", "memset"] := by
-  refine ⟨fun l hl => gotFacts s hd hr _ (by decide) l (by simp at hl; tauto), ?_⟩
+  refine ⟨fun l hl => gotFacts s hd hr _ (by native_decide) l (by simp at hl; tauto), ?_⟩
   refine List.Pairwise.cons ?_ (List.Pairwise.cons (fun _ h => nomatch h) List.Pairwise.nil)
   intro l' hl'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl'
   subst hl'
-  rw [gotMemcpy, gotMemset]; unfold Apart; decide
+  rw [gotMemcpy, gotMemset]; unfold Apart; native_decide
 
 private theorem gotWrapper (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp.toBitVec) :
     GotAt s wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"] := by
-  refine ⟨fun l hl => gotFacts s hd hr _ (by decide) l (by simp at hl; tauto), ?_⟩
+  refine ⟨fun l hl => gotFacts s hd hr _ (by native_decide) l (by simp at hl; tauto), ?_⟩
   refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.Pairwise.cons (fun _ h => nomatch h) List.Pairwise.nil))
   · intro l' hl'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl'
     rcases hl' with rfl | rfl
-    · rw [gotVerify, gotMemcpy]; unfold Apart; decide
-    · rw [gotVerify, gotMemset]; unfold Apart; decide
+    · rw [gotVerify, gotMemcpy]; unfold Apart; native_decide
+    · rw [gotVerify, gotMemset]; unfold Apart; native_decide
   · intro l' hl'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl'
     subst hl'
-    rw [gotMemcpy, gotMemset]; unfold Apart; decide
+    rw [gotMemcpy, gotMemset]; unfold Apart; native_decide
 
 
 /-- **The hypotheses of the x86-64 theorems hold together on a host from a linked ELF.** On `host`,
@@ -394,17 +394,17 @@ theorem hypotheses_hold_together :
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         Native.SphincsVerifier.checkedErrorCode (reg s .rdi) (reg s .rsi)
           (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = some errCode) := by
-  obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
-  obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
-  obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
-  obtain ⟨_, hK⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by decide)
-  obtain ⟨_, hU⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
-  obtain ⟨_, hF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by decide)
-  obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
-  obtain ⟨_, hWl⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by decide)
-  obtain ⟨_, hT⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by decide)
-  obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 9 (by decide)
-  obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 10 (by decide)
+  obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by native_decide)
+  obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by native_decide)
+  obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by native_decide)
+  obtain ⟨_, hK⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by native_decide)
+  obtain ⟨_, hU⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by native_decide)
+  obtain ⟨_, hF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by native_decide)
+  obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by native_decide)
+  obtain ⟨_, hWl⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by native_decide)
+  obtain ⟨_, hT⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by native_decide)
+  obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 9 (by native_decide)
+  obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 10 (by native_decide)
   obtain ⟨hretB, -, hrc, hpkB, hmsgB, hsigB, -⟩ := bytes
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
@@ -416,24 +416,24 @@ theorem hypotheses_hold_together :
       (a.toNat + bs.length ≤ 0x70000000 - 20048 ∨ 0x70000000 + 8 ≤ a.toNat) →
       BytesAt s.dmem a bs ∧ NoWrap a bs.length ∧ Apart a bs.length (rspOf s - BitVec.ofNat 64 n) (n + 8) :=
     fun s hd hr n hn a bs hb hno hap => ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length n hn hap⟩
-  have hrc' := fun s hd hr n hn => rcAddr ▸ ro s hd hr n hn _ _ hrc (by rw [rcLen]; decide) (by rw [rcLen]; decide)
-  have hpk' := fun s hd hr n hn => ro s hd hr n hn _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
-  have hmsg' := fun s hd hr n hn => ro s hd hr n hn _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
-  have hsig' := fun s hd hr n hn => ro s hd hr n hn _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+  have hrc' := fun s hd hr n hn => rcAddr ▸ ro s hd hr n hn _ _ hrc (by rw [rcLen]; native_decide) (by rw [rcLen]; native_decide)
+  have hpk' := fun s hd hr n hn => ro s hd hr n hn _ _ hpkB (by rw [hpkL]; native_decide) (by rw [hpkL]; native_decide)
+  have hmsg' := fun s hd hr n hn => ro s hd hr n hn _ _ hmsgB (by rw [hmsgL]; native_decide) (by rw [hmsgL]; native_decide)
+  have hsig' := fun s hd hr n hn => ro s hd hr n hn _ _ hsigB (by rw [hsigL]; native_decide) (by rw [hsigL]; native_decide)
   refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hWl, hT, hB, hC, ?_, ?_, ?_, ?_⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (by decide), hretB,
-      hrc' sv rfl rfl _ (by decide),
-      hpk' sv rfl rfl _ (by decide), hmsg' sv rfl rfl _ (by decide), hsig' sv rfl rfl _ (by decide),
+  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (by native_decide), hretB,
+      hrc' sv rfl rfl _ (by native_decide),
+      hpk' sv rfl rfl _ (by native_decide), hmsg' sv rfl rfl _ (by native_decide), hsig' sv rfl rfl _ (by native_decide),
       gotCore sv rfl rfl⟩
   · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ le_rfl, hretB,
       hrc' sv rfl rfl _ le_rfl,
       hpk' sv rfl rfl _ le_rfl, hmsg' sv rfl rfl _ le_rfl, hsig' sv rfl rfl _ le_rfl,
       gotWrapper sv rfl rfl⟩
-  · exact ⟨pkV, msgV, sigV, sc, ret, by decide, stackOk sc rfl rfl _ le_rfl, hretB,
+  · exact ⟨pkV, msgV, sigV, sc, ret, by native_decide, stackOk sc rfl rfl _ le_rfl, hretB,
       hrc' sc rfl rfl _ le_rfl,
       hpk' sc rfl rfl _ le_rfl, hmsg' sc rfl rfl _ le_rfl, hsig' sc rfl rfl _ le_rfl,
       gotWrapper sc rfl rfl⟩
-  · exact ⟨si, ret, 3, by decide, hretB, by decide⟩
+  · exact ⟨si, ret, 3, by native_decide, hretB, by decide⟩
 
 /-- **The theorems of `SphincsAsm.X64.theorems_hold` apply on the witness.** Every field of the end
 statement is applied to the entry states of `hypotheses_hold_together`, so each hypothesis list

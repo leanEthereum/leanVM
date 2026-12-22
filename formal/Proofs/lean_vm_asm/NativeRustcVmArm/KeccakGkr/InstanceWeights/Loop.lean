@@ -52,7 +52,7 @@ public section
 
 variable {L : Labels} {m0 st : MachineData}
 
-theorem slots_le : ∀ p ∈ slots, 976 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide
+theorem slots_le : ∀ p ∈ slots, 976 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by native_decide
 
 theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := fun p hp ↦ (slots_le p hp).2
 
@@ -60,7 +60,7 @@ theorem free_ok : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r �
   intro r hr hn
   cases r <;> simp_all [calleeSaved, slots]
 
-theorem hFrame : frameBytes ≤ instanceWeightsStack := by decide
+theorem hFrame : frameBytes ≤ instanceWeightsStack := by native_decide
 
 theorem frameOk (hS : StackOk m0 instanceWeightsStack) : Region.Ok m0.dmem ⟨fb m0, frameBytes⟩ :=
   let ⟨hm, hn, _⟩ := frame_ok hS hFrame
@@ -112,7 +112,7 @@ theorem local_apart_embed (h : InstanceWeightsPre m0) {o n : Nat} (hn : 0 < n)
   have ha := Areas.stack_rs (areas h) (r := embedRegion) (by simp)
   have hk := (Areas.ok (areas h) (r := embedRegion) (Or.inr (by simp))).2
   rw [he] at hk ha
-  exact local_apart h.1 hn hle (by decide) hk ha
+  exact local_apart h.1 hn hle (by native_decide) hk ha
 
 theorem masksAt (h : InstanceWeightsPre m0) (hb : Body m0 st) :
     NativeRustcVm.WordsAt st.dmem embedRegion.addr rmfeEmbedW.toList := by

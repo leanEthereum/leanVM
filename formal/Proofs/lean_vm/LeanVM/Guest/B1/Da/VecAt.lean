@@ -118,7 +118,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}
   have hzsr : ∀ {bz : ℕ} {L : Layout}, (bz, zsCells z) ∈ L → ∀ j < 14, RegionL L (bz + j) :=
     fun hq j hj => regionL_of_mem hq (by simp [zsCells]; exact hj)
   refine (completeAt_flatDepOut (fs := fs) (cert := cert) find_da_vector
-    (by rw [Program.loop_of_find? find_da_vector]; decide +kernel) 16 Lin [z]
+    (by rw [Program.loop_of_find? find_da_vector]; native_decide) 16 Lin [z]
     (fun fp outs => vecRets (fp + fs fn_idx% «da_vector») outs) (vecOut z) hb hflat haddr hni [14, 14]
     (fun _ => [zsCells z, aboveCells]) (fun _ => by simp [zsCells, aboveCells])
     (fun fp => vecKids z (fp + fs fn_idx% «da_vector»))

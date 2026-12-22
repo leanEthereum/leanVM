@@ -71,7 +71,7 @@ theorem eval_shrS [Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
 
 theorem eval_eq0 [Labels] (env : Env) (a : Sym) :
     (SBool.cmp .eq .W64 a (.lit 0)).eval env = decide (a.eval env = 0) := by
-  simp only [SBool.eval, Sym.eval, eq64_lit _ 0 (by decide)]
+  simp only [SBool.eval, Sym.eval, eq64_lit _ 0 (by native_decide)]
   rw [Bool.eq_iff_iff, decide_eq_true_iff, decide_eq_true_iff, ← BitVec.toNat_inj]
   rfl
 
@@ -108,12 +108,12 @@ theorem inc_apply (x : BitVec 64) : UnOp.apply .inc .W64 x = x + 1 := by
 
 /-- **The return value**. -/
 theorem eval_blS [Labels] (env : Env) : blS.eval env = asmV (env.regs .X0) := by
-  simp only [blS, asmV, eval_stepS env (show 32 < 64 by decide),
-    eval_stepS env (show 16 < 64 by decide), eval_stepS env (show 8 < 64 by decide),
-    eval_stepS env (show 4 < 64 by decide), eval_stepS env (show 2 < 64 by decide),
-    eval_bitS env (show 32 < 64 by decide), eval_bitS env (show 16 < 64 by decide),
-    eval_bitS env (show 8 < 64 by decide), eval_bitS env (show 4 < 64 by decide),
-    eval_bitS env (show 2 < 64 by decide), SBool.eval, Sym.eval, le_one_iff,
+  simp only [blS, asmV, eval_stepS env (show 32 < 64 by native_decide),
+    eval_stepS env (show 16 < 64 by native_decide), eval_stepS env (show 8 < 64 by native_decide),
+    eval_stepS env (show 4 < 64 by native_decide), eval_stepS env (show 2 < 64 by native_decide),
+    eval_bitS env (show 32 < 64 by native_decide), eval_bitS env (show 16 < 64 by native_decide),
+    eval_bitS env (show 8 < 64 by native_decide), eval_bitS env (show 4 < 64 by native_decide),
+    eval_bitS env (show 2 < 64 by native_decide), SBool.eval, Sym.eval, le_one_iff,
     orr_apply, inc_apply, decide_eq_true_eq, eq_zero_apply]
 
 theorem step_eq (s : Nat) (n v : BitVec 64) :
@@ -139,7 +139,7 @@ theorem asmV_eq (x : BitVec 64) : asmV x = NativeRustcVm.Field.bitLength x := by
   rcases asmBit_cases 2 (asmStep 4 (asmStep 8 (asmStep 16 (asmStep 32 x)))) with h2 | h2 <;>
     rw [h2] <;>
   by_cases h1 : v5 >>> 1 = 0 <;> by_cases h0 : v5 = 0 <;>
-    simp only [asmBit, asmStep, h1, h0, ite_true, ite_false, ne_eq, not_false_eq_true] <;> decide
+    simp only [asmBit, asmStep, h1, h0, ite_true, ite_false, ne_eq, not_false_eq_true] <;> native_decide
 
 /-- **`bit_length` is the bit length.** -/
 theorem asmV_toNat (x : BitVec 64) :
@@ -150,7 +150,7 @@ theorem asmV_toNat (x : BitVec 64) :
 theorem x0_eq : (match exec b0 regS with
     | some (S, _) => S.reg .X0
     | none => none) = some blS := by
-  decide +kernel
+  native_decide
 
 /-- **`bit_length` returns the bit length.** -/
 theorem bitLength_spec [Host] {k : Nat} (hp : Placed code k) :
@@ -171,7 +171,7 @@ theorem bitLength_spec [Host] {k : Nat} (hp : Placed code k) :
   · intro p _
     rw [hm.dmem_eq (Env.wf_nil m) rfl]
     rfl
-  · exact Match.saved (match_nil m) hm (Env.wf_nil m) rfl (by decide +kernel)
+  · exact Match.saved (match_nil m) hm (Env.wf_nil m) rfl (by native_decide)
 
 end
 

@@ -168,7 +168,7 @@ theorem ldp_ok {dst1 dst2 : RegOrZr w} {ae : AddrExpr} (hwf : env.WF) (hm : Matc
     cases he : ae.eval m p with
     | mk A m₁ =>
       rw [he] at haddr hm₁
-      have hmw : (w : MemWidth).bytes ≤ 8 := by cases w <;> decide
+      have hmw : (w : MemWidth).bytes ≤ 8 := by cases w <;> native_decide
       refine load_All (w : MemWidth) hm₁ hwf haddr.symm hv₁ hmw fun y₁ hy₁ hlt₁ => ?_
       refine load_All (w : MemWidth) hm₁ hwf (by rw [eval_addBytes, show (a, S₁).1.eval env = A from haddr.symm]) hv₂ hmw
         fun y₂ hy₂ hlt₂ => ?_
@@ -196,8 +196,8 @@ theorem stp_ok {src1 src2 : RegOrZr w} {ae : AddrExpr} (hwf : env.WF) (hm : Matc
     cases he : ae.eval m p with
     | mk A m₁ =>
       rw [he] at haddr hm₁
-      have hmw0 : 0 < (w : MemWidth).bytes := by cases w <;> decide
-      have hmw : (w : MemWidth).bytes ≤ 8 := by cases w <;> decide
+      have hmw0 : 0 < (w : MemWidth).bytes := by cases w <;> native_decide
+      have hmw : (w : MemWidth).bytes ≤ 8 := by cases w <;> native_decide
       rw [hm.getZr hu₁, hm.getZr hu₂]
       refine store_All (w : MemWidth) hm₁ hwf haddr.symm hs₂ hmw0 hmw _ (store_bytes w _)
         fun m₂ hm₂ => ?_
@@ -208,52 +208,52 @@ theorem stp_ok {src1 src2 : RegOrZr w} {ae : AddrExpr} (hwf : env.WF) (hm : Matc
 /-! ## Instructions -/
 
 theorem ok_LDR (dst : RegOrZr w) (ae : AddrExpr) : OpOk env (.LDR dst (.addr ae)) :=
-  fun _ _ _ _ p hwf hm h => load_ok (w : MemWidth) (by cases w <;> decide) id
+  fun _ _ _ _ p hwf hm h => load_ok (w : MemWidth) (by cases w <;> native_decide) id
     (fun y hy => ext_ofInt_toNat w y hy) hwf hm h p
 
 theorem ok_LDRB (dst : RegOrZr .W32) (ae : AddrExpr) : OpOk env (.LDRB dst ae) :=
-  fun _ _ _ _ p hwf hm h => load_ok .W8 (by decide) (·.zeroExtend 32)
-    (fun y hy => ext_ofInt_toNat_narrow 8 (by decide) y hy) hwf hm h p
+  fun _ _ _ _ p hwf hm h => load_ok .W8 (by native_decide) (·.zeroExtend 32)
+    (fun y hy => ext_ofInt_toNat_narrow 8 (by native_decide) y hy) hwf hm h p
 
 theorem ok_LDRH (dst : RegOrZr .W32) (ae : AddrExpr) : OpOk env (.LDRH dst ae) :=
-  fun _ _ _ _ p hwf hm h => load_ok .W16 (by decide) (·.zeroExtend 32)
-    (fun y hy => ext_ofInt_toNat_narrow 16 (by decide) y hy) hwf hm h p
+  fun _ _ _ _ p hwf hm h => load_ok .W16 (by native_decide) (·.zeroExtend 32)
+    (fun y hy => ext_ofInt_toNat_narrow 16 (by native_decide) y hy) hwf hm h p
 
 theorem ok_LDUR (dst : RegOrZr w) (ua : UnscaledAddrExpr) : OpOk env (.LDUR dst ua) :=
-  fun _ _ _ _ p hwf hm h => uload_ok (w : MemWidth) (by cases w <;> decide) id
+  fun _ _ _ _ p hwf hm h => uload_ok (w : MemWidth) (by cases w <;> native_decide) id
     (fun y hy => ext_ofInt_toNat w y hy) hwf hm h p
 
 theorem ok_LDURB (dst : RegOrZr .W32) (ua : UnscaledAddrExpr) : OpOk env (.LDURB dst ua) :=
-  fun _ _ _ _ p hwf hm h => uload_ok .W8 (by decide) (·.zeroExtend 32)
-    (fun y hy => ext_ofInt_toNat_narrow 8 (by decide) y hy) hwf hm h p
+  fun _ _ _ _ p hwf hm h => uload_ok .W8 (by native_decide) (·.zeroExtend 32)
+    (fun y hy => ext_ofInt_toNat_narrow 8 (by native_decide) y hy) hwf hm h p
 
 theorem ok_LDURH (dst : RegOrZr .W32) (ua : UnscaledAddrExpr) : OpOk env (.LDURH dst ua) :=
-  fun _ _ _ _ p hwf hm h => uload_ok .W16 (by decide) (·.zeroExtend 32)
-    (fun y hy => ext_ofInt_toNat_narrow 16 (by decide) y hy) hwf hm h p
+  fun _ _ _ _ p hwf hm h => uload_ok .W16 (by native_decide) (·.zeroExtend 32)
+    (fun y hy => ext_ofInt_toNat_narrow 16 (by native_decide) y hy) hwf hm h p
 
 theorem ok_STR (src : RegOrZr w) (ae : AddrExpr) : OpOk env (.STR src ae) :=
-  fun _ _ _ _ p hwf hm h => store_ok (w : MemWidth) (by cases w <;> decide) (by cases w <;> decide)
+  fun _ _ _ _ p hwf hm h => store_ok (w : MemWidth) (by cases w <;> native_decide) (by cases w <;> native_decide)
     id (fun y => store_bytes w y) hwf hm h p
 
 theorem ok_STRB (src : RegOrZr .W32) (ae : AddrExpr) : OpOk env (.STRB src ae) :=
-  fun _ _ _ _ p hwf hm h => store_ok .W8 (by decide) (by decide) (·.take 8)
-    (fun y => store_bytes_narrow 1 (by decide) y) hwf hm h p
+  fun _ _ _ _ p hwf hm h => store_ok .W8 (by native_decide) (by native_decide) (·.take 8)
+    (fun y => store_bytes_narrow 1 (by native_decide) y) hwf hm h p
 
 theorem ok_STRH (src : RegOrZr .W32) (ae : AddrExpr) : OpOk env (.STRH src ae) :=
-  fun _ _ _ _ p hwf hm h => store_ok .W16 (by decide) (by decide) (·.take 16)
-    (fun y => store_bytes_narrow 2 (by decide) y) hwf hm h p
+  fun _ _ _ _ p hwf hm h => store_ok .W16 (by native_decide) (by native_decide) (·.take 16)
+    (fun y => store_bytes_narrow 2 (by native_decide) y) hwf hm h p
 
 theorem ok_STUR (src : RegOrZr w) (ua : UnscaledAddrExpr) : OpOk env (.STUR src ua) :=
-  fun _ _ _ _ p hwf hm h => ustore_ok (w : MemWidth) (by cases w <;> decide)
-    (by cases w <;> decide) id (fun y => store_bytes w y) hwf hm h p
+  fun _ _ _ _ p hwf hm h => ustore_ok (w : MemWidth) (by cases w <;> native_decide)
+    (by cases w <;> native_decide) id (fun y => store_bytes w y) hwf hm h p
 
 theorem ok_STURB (src : RegOrZr .W32) (ua : UnscaledAddrExpr) : OpOk env (.STURB src ua) :=
-  fun _ _ _ _ p hwf hm h => ustore_ok .W8 (by decide) (by decide) (·.take 8)
-    (fun y => store_bytes_narrow 1 (by decide) y) hwf hm h p
+  fun _ _ _ _ p hwf hm h => ustore_ok .W8 (by native_decide) (by native_decide) (·.take 8)
+    (fun y => store_bytes_narrow 1 (by native_decide) y) hwf hm h p
 
 theorem ok_STURH (src : RegOrZr .W32) (ua : UnscaledAddrExpr) : OpOk env (.STURH src ua) :=
-  fun _ _ _ _ p hwf hm h => ustore_ok .W16 (by decide) (by decide) (·.take 16)
-    (fun y => store_bytes_narrow 2 (by decide) y) hwf hm h p
+  fun _ _ _ _ p hwf hm h => ustore_ok .W16 (by native_decide) (by native_decide) (·.take 16)
+    (fun y => store_bytes_narrow 2 (by native_decide) y) hwf hm h p
 
 theorem ok_LDP (dst1 dst2 : RegOrZr w) (ae : AddrExpr) : OpOk env (.LDP dst1 dst2 ae) :=
   fun _ _ _ _ p hwf hm h => ldp_ok hwf hm h p

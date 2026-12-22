@@ -190,11 +190,11 @@ def slEx : List (PopExp LName) :=
 /-- Where `sp_layer`'s values end. -/
 abbrev slHi : ℕ := 2 ^ 32
 
-theorem sl_lastRet : (lastRet Fn.«sp_layer».core.body.getLast?).isSome = true := by decide +kernel
+theorem sl_lastRet : (lastRet Fn.«sp_layer».core.body.getLast?).isSome = true := by native_decide
 
 theorem sl_mats : matsOf slEx = (List.range spV).map fun i => (.v (.dig i), 16) := rfl
 
-theorem sl_chk : chkS slMap 0 slHi Fn.«sp_layer».core.body.dropLast slEx = true := by decide +kernel
+theorem sl_chk : chkS slMap 0 slHi Fn.«sp_layer».core.body.dropLast slEx = true := by native_decide
 
 /-- **`sp_layer`'s entries**, from its names' words. -/
 noncomputable def slPops (ρ : LName → E) : List Pop := expPops ρ slEx []
@@ -267,7 +267,7 @@ def sphEx : List (PopExp SphName) :=
     runI "sp_sibs" 40 (.sib 2), .call, runI "sp_top_q" 21 .q, matN (.win 2) 128, matN (.win 3) 128,
     matN (.win 4) 64]
 
-theorem sph_chk : chkS sphMap sphLo sphHi sphSeg sphEx = true := by decide +kernel
+theorem sph_chk : chkS sphMap sphLo sphHi sphSeg sphEx = true := by native_decide
 
 theorem sph_mats : matsOf sphEx =
     (List.range (2 * spTrees)).map (fun i => (.v (.fw i), spArms)) ++
@@ -286,7 +286,7 @@ theorem sphincs_splicePops {rd : Reader} {σ : Val} {ρ : SphName → E}
   rw [sph_mats, List.mem_append, List.mem_map, List.mem_map] at hm
   rcases hm with ⟨i, hi, he⟩ | ⟨j, hj, he⟩ <;> cases he
   · obtain ⟨k, hk, e⟩ := hfw i (List.mem_range.mp hi)
-    exact ⟨k, hk, by have : spArms ≤ 256 := by decide
+    exact ⟨k, hk, by have : spArms ≤ 256 := by native_decide
                      omega, by rw [Tm.eval, e]; exact Value.gen_pow_eq_ofK _⟩
   · have hj := List.mem_range.mp hj
     obtain ⟨k, hk, e⟩ := hwin j hj

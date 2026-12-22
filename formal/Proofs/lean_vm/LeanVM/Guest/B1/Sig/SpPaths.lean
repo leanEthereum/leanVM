@@ -282,7 +282,7 @@ theorem sp_top_path {P : List UInt8} (hP : P.length = 20) {b0 b1 b2 : ℕ} (hb0 
         (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1))) (spTopLeaf b0 b1 b2)
         ((List.range 20).map (spSibVal ρ 2))) =
       placedBytes (placeAt 8) [spDg2.eval ρ, spDg3.eval ρ] := by
-  refine spPath_climb hP (length_placedBytes _ _ (show placedCells (placeAt 8) ≤ 2 by decide)) (fun zz hzz => ?_) (by norm_num)
+  refine spPath_climb hP (length_placedBytes _ _ (show placedCells (placeAt 8) ≤ 2 by native_decide)) (fun zz hzz => ?_) (by norm_num)
   by_cases a0 : zz < 7
   · have e1 : ρ (.q ((1 - 1) * 7 + (zz + 1) - 1)) = wordN (spBeWord (b1 * 2 ^ (7 - (zz + 1)))) :=
       spTopArm_q (w := 1) (by norm_num) h1 (by omega) (by unfold spTopLo; omega)

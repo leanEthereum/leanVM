@@ -83,7 +83,7 @@ theorem fullRange [Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : widt
       change BinOp.apply .add .W64 d.regs.X29.toBitVec d.regs.X23.toBitVec = _
       rw [h29, h23, add64]
       have hh := deltaBits (n := n) (i := 0) hz
-      rw [show BitVec.ofNat 64 (8 * 0) = 0#64 by decide, BitVec.add_zero] at hh
+      rw [show BitVec.ofNat 64 (8 * 0) = 0#64 by native_decide, BitVec.add_zero] at hh
       exact hh
     · simp only [fullDelta, h0, ↓reduceIte]
       change BinOp.apply .add .W64 (BinOp.apply .add .W64 d.regs.X29.toBitVec d.regs.X23.toBitVec)

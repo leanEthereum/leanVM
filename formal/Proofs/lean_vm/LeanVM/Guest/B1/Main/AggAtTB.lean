@@ -189,7 +189,7 @@ noncomputable def aggPureOk : Bool :=
     | some fn => Stmt.pureList aggPureSet fn.body
     | none => true
 
-theorem aggPure_ok : aggPureOk = true := by decide +kernel
+theorem aggPure_ok : aggPureOk = true := by native_decide
 
 theorem aggPure : coreProgram.PureIn aggPureSet := by
   intro g hg fn hf
@@ -307,7 +307,7 @@ def bsLin (qN b0 pt : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Layout 
 
 /-- `batch_sumcheck__L23`'s body: a straight leaf returning the address of its one frame run. -/
 theorem bs_runLeaf : B1.RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 13), (1, 46), (3, 23)] 957 934 958 0 13 :=
-  runLeafOk_of (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») rfl) (by decide +kernel)
+  runLeafOk_of (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») rfl) (by native_decide)
 
 /-- **`batch_sumcheck__L23`, placed**: from the last row's permutation's run, returning its own run of
 its last state and `bsRun`'s claim. -/
@@ -355,15 +355,15 @@ theorem agg_shape : (fn% «aggregate_claims»).body = aggP ++ [.ret []] := by
   obtain ⟨l, hl⟩ := h
   rw [aggP, hl, List.dropLast_concat]
 
-theorem aggP_straight : aggP.all Stmt.straight = true := by decide +kernel
+theorem aggP_straight : aggP.all Stmt.straight = true := by native_decide
 
-theorem aggP_flat : aggP.all Core.Stmt.flat = true := by decide +kernel
+theorem aggP_flat : aggP.all Core.Stmt.flat = true := by native_decide
 
-theorem aggP_noLoadIte : aggP.all B1.noLoadIte = true := by decide +kernel
+theorem aggP_noLoadIte : aggP.all B1.noLoadIte = true := by native_decide
 
 theorem aggP_allocs : aggP.filterMap Stmt.allocSz = [(pv 0, .inl 46), (pv 2, .inr (prm 0)), (pv 3, .inr (prm 0)),
     (pv 5, .inr (pv 4)), (pv 13, .inr (pv 12)), (pv 18, .inl 23), (pv 21, .inl 23), (pv 23, .inr (pv 22))] := by
-  decide +kernel
+  native_decide
 
 /-- A run of thirteen values from `a`. -/
 def run13 (a : ℕ) : List V := .n a :: (List.range 12).map fun k => .n (a + 1 + k)
@@ -376,13 +376,13 @@ theorem run13_get (a k : ℕ) (hk : k < (run13 a).length) : (run13 a)[k] = .n (a
     congr 1
     omega
 
-theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 27, .n 16), (pv 10, .n 71)] := by decide +kernel
+theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 27, .n 16), (pv 10, .n 71)] := by native_decide
 
 theorem agg_run16 : Atom.frameAddr (pv 27) (run13 16) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
-  decide +kernel
+  native_decide
 
 theorem agg_run71 : Atom.frameAddr (pv 10) (run13 71) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
-  decide +kernel
+  native_decide
 
 theorem aggP_run16 : aggP[28]? = some (.atom (.frameAddr (pv 27) (run13 16))) := by kernel_rfl
 
@@ -397,7 +397,7 @@ theorem aggP_calls : aggP.filterMap Stmt.callS =
       (some (pv 14), fn_idx% «aggregate_claims_loop1», [pv 15, prm 0, pv 13, pv 2, pv 3, pv 11, pv 9], []),
       (none, fn_idx% «batch_sumcheck__L23», [pv 10, pv 0, pv 17, pv 18], [pv 19, pv 20]),
       (some (pv 24), fn_idx% «aggregate_claims_loop2», [pv 25, prm 0, pv 2, pv 3, pv 21, pv 13, pv 23, pv 9], [])] := by
-  decide +kernel
+  native_decide
 
 /-- The loads `aggregate_claims` may make: the first and last absorbing rows, the last row's run's
 capacity, the first and last records, the point and the point plus one, the first and last weights,
@@ -410,10 +410,10 @@ noncomputable def aggLoadPtrs : List (V × ℕ × ℕ) :=
 noncomputable def aggLoadOk (q : V × ℕ) : Bool :=
   aggLoadPtrs.any fun e => q.1 == e.1 && decide (e.2.1 ≤ q.2) && decide (q.2 < e.2.2)
 
-theorem aggP_loads : (aggP.filterMap Stmt.loadS).all aggLoadOk = true := by decide +kernel
+theorem aggP_loads : (aggP.filterMap Stmt.loadS).all aggLoadOk = true := by native_decide
 
 theorem agg_loop : coreProgram.loop fn_idx% «aggregate_claims» = false := by
-  rw [Program.loop_of_find? find_aggregate_claims]; decide +kernel
+  rw [Program.loop_of_find? find_aggregate_claims]; native_decide
 
 /-! ## The node -/
 
@@ -463,14 +463,14 @@ theorem kidsT_true : ∀ (cs : List Call) (Ts : List (Memory.Tree → Prop)) (ks
 
 /-- `aggregate_claims`' computed hints pass `pinsAll`. -/
 theorem agg_pinned : Stmt.blockPinOk isComputed pinsAll [] (fn% «aggregate_claims»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- `aggregate_claims_loop1`, `batch_sumcheck__L23` and `aggregate_claims_loop2` pass `exactFree`. -/
 theorem agg_free : ExactFreeG fn_idx% «aggregate_claims_loop1» ∧ ExactFreeG fn_idx% «batch_sumcheck__L23» ∧
     ExactFreeG fn_idx% «aggregate_claims_loop2» :=
-  ⟨exactFreeG_of_callee (j := idx% «aggregate_claims») (by decide +kernel),
-    exactFreeG_of_callee (j := idx% «aggregate_claims») (by decide +kernel),
-    exactFreeG_of_callee (j := idx% «aggregate_claims») (by decide +kernel)⟩
+  ⟨exactFreeG_of_callee (j := idx% «aggregate_claims») (by native_decide),
+    exactFreeG_of_callee (j := idx% «aggregate_claims») (by native_decide),
+    exactFreeG_of_callee (j := idx% «aggregate_claims») (by native_decide)⟩
 
 /-- **A valid node of `aggregate_claims` whose callees' trees are exact at every node is exact at every
 node.** -/
@@ -541,7 +541,7 @@ theorem prm_val {σ : Val} {args : List E} (h : (fn% «aggregate_claims»).param
     (hi : i < (fn% «aggregate_claims»).params.length) : σ (prm i) = args.getD i 0 := by
   rw [← h, List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, prm, List.getD_eq_getElem _ _ hi]
 
-theorem agg_params_length : (fn% «aggregate_claims»).params.length = 5 := by decide +kernel
+theorem agg_params_length : (fn% «aggregate_claims»).params.length = 5 := by native_decide
 
 /-- The frame runs fit `aggregate_claims`' frame, one value a cell. -/
 theorem aggLfr_fit (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert) (fp : ℕ) (cs : List ChildClaims) :

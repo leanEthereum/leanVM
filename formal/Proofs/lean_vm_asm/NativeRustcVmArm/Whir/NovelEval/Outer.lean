@@ -73,7 +73,7 @@ private theorem basis_pc [Host] {k : Nat} {m0 : MachineData} {s : MachineState} 
   have e := hf.reg .X8 _ h8
   change s.data.regs.X8 = _ at e
   rw [e, BasisExpr.eval, ← stable_shape hj hc hstop, Array.size_map, shape_size]
-  exact natCast_toUInt64_toNat ((Nat.pow_le_pow_right (by decide : 0 < 2) hj5).trans_lt (by decide))
+  exact natCast_toUInt64_toNat ((Nat.pow_le_pow_right (by decide : 0 < 2) hj5).trans_lt (by native_decide))
 
 private theorem basis_pc_one [Host] {k : Nat} {m0 : MachineData} {s : MachineState} {V : BasisView}
     (hfr : NFrame m0 s.data) (hf : BasisFit m0 s.data V) (hstop : wn m0 = 0 ∨ cnt m0 ≤ 1)
@@ -196,7 +196,7 @@ private theorem final_doubling (hp : Placed code k)
   nv_block 56
   simp only [PcOk] at hpc
   exact .done _ (basis_pc hfr hf (j := 5) (by omega) (guard_prefix (by omega : 2 ^ 4 < cnt m0))
-    (.inr hc) rfl rfl rfl (by decide +kernel) (by decide) rfl
+    (.inr hc) rfl rfl rfl (by native_decide) (by native_decide) rfl
     (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
 
 /-- The basis-building control flow implements precisely the early-stop conditions. -/
@@ -234,7 +234,7 @@ theorem build_basis (hp : Placed code k)
     rw [hp.label (j := b7Offset) label_5_at] at hpc
     nv_block 7
     exact .done _ (basis_pc hfr hf (j := 1) (by omega) (guard_prefix (by omega : 2 ^ 0 < cnt m0))
-      (.inl h1) rfl rfl rfl (by decide +kernel) (by decide) rfl hpc (by omega))
+      (.inl h1) rfl rfl rfl (by native_decide) (by native_decide) rfl hpc (by omega))
   simp only [h1, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
   have hn1 := reg_count hf rfl
   nv_block 6
@@ -244,7 +244,7 @@ theorem build_basis (hp : Placed code k)
   · simp only [hc1, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc
     nv_block 7
     exact .done _ (basis_pc hfr hf (j := 1) (by omega) (guard_prefix (by omega : 2 ^ 0 < cnt m0))
-      (.inr (by omega)) rfl rfl rfl (by decide +kernel) (by decide) rfl hpc (by omega))
+      (.inr (by omega)) rfl rfl rfl (by native_decide) (by native_decide) rfl hpc (by omega))
   simp only [hc1, decide_false, Bool.not_false, ↓reduceIte] at hpc
   rw [hp.label (j := b21Offset) label_15_at] at hpc
   nv_mul 21
@@ -259,7 +259,7 @@ theorem build_basis (hp : Placed code k)
     nv_block 57
     simp only [PcOk] at hpc
     exact .done _ (basis_pc hfr hf (j := 2) (by omega) (guard_prefix (by omega : 2 ^ 1 < cnt m0))
-      (.inl h2) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (.inl h2) rfl rfl rfl (by native_decide) (by native_decide) rfl
       (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
   simp only [h2, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
   have hn2 := reg_count hf rfl
@@ -272,7 +272,7 @@ theorem build_basis (hp : Placed code k)
     nv_block 57
     simp only [PcOk] at hpc
     exact .done _ (basis_pc hfr hf (j := 2) (by omega) (guard_prefix (by omega : 2 ^ 1 < cnt m0))
-      (.inr (by omega)) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (.inr (by omega)) rfl rfl rfl (by native_decide) (by native_decide) rfl
       (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
   simp only [hc2, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
   nv_mul 25
@@ -289,7 +289,7 @@ theorem build_basis (hp : Placed code k)
     nv_block 58
     simp only [PcOk] at hpc
     exact .done _ (basis_pc hfr hf (j := 3) (by omega) (guard_prefix (by omega : 2 ^ 2 < cnt m0))
-      (.inl h3) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (.inl h3) rfl rfl rfl (by native_decide) (by native_decide) rfl
       (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
   simp only [h3, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
   have hn3 := reg_count hf rfl
@@ -302,7 +302,7 @@ theorem build_basis (hp : Placed code k)
     nv_block 58
     simp only [PcOk] at hpc
     exact .done _ (basis_pc hfr hf (j := 3) (by omega) (guard_prefix (by omega : 2 ^ 2 < cnt m0))
-      (.inr (by omega)) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (.inr (by omega)) rfl rfl rfl (by native_decide) (by native_decide) rfl
       (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
   simp only [hc3, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
   nv_mul 31
@@ -329,14 +329,14 @@ theorem build_basis (hp : Placed code k)
       nv_block 59
       simp only [PcOk] at hpc
       exact .done _ (basis_pc hfr hf (j := 4) (by omega) (guard_prefix (by omega : 2 ^ 3 < cnt m0))
-        h4 rfl rfl rfl (by decide +kernel) (by decide) rfl
+        h4 rfl rfl rfl (by native_decide) (by native_decide) rfl
         (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
   have hw5 : wn m0 ≠ 4 := fun h ↦ h4 (.inl h)
   have hc5 : ¬cnt m0 < 16 := by omega
   have hc5' : cnt m0 ≠ 16 := by omega
   simp [hw5, hc5, hc5'] at hpc
   have hf := cache_final_inputs hf (by
-    intro r; cases r <;> first | exact .inl rfl | exact .inr (by decide +kernel)) (by decide +kernel)
+    intro r; cases r <;> first | exact .inl rfl | exact .inr (by native_decide)) (by native_decide)
   exact final_doubling hp hkmul hpre hc (by omega) (by omega) hfr hf hpc
 
 end

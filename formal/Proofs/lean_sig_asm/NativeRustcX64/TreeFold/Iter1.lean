@@ -120,7 +120,7 @@ theorem b1_spec (hp : Placed code k)
   have hrdx' : (reg st.data .rdx).toNat = 344 := by rw [hrdx]; rfl
   have hh2 : (fr m0 + 200#64).toNat = (fr m0).toNat + 200 := toNat_add_ofNat' (by omega)
   have hrsi' : (reg st.data .rsi).toNat = 0 := by rw [hrsi]; rfl
-  have hoff : b1Offset + b1.length = b2Offset := by decide +kernel
+  have hoff : b1Offset + b1.length = b2Offset := by native_decide
   refine Eventually.done _ ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [hpc', Nat.add_assoc, hoff]
   · refine Inv.call g hinv (R := InRange (reg st.data .rdi) (reg st.data .rdx).toNat) hWr

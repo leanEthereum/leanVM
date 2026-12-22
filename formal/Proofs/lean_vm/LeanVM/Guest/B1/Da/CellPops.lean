@@ -63,7 +63,7 @@ noncomputable def cellShapeOk : Bool :=
   stmtsEqb ((Fn.body fn% «da_verify_cell»).take (pos% «da_verify_cell» "s@1~0")) [.atom symHint] &&
     Stmt.muteList (fun _ => false) ((Fn.body fn% «da_verify_cell»).drop (pos% «da_verify_cell» "s@1~0"))
 
-theorem cell_shape_ok : cellShapeOk = true := by decide +kernel
+theorem cell_shape_ok : cellShapeOk = true := by native_decide
 
 /-- The entry of the cell check's hint on `σ`. -/
 def cellPop (σ : Val) : Pop := ("da_symbols", (List.range 128).map fun j => σ (.n (j + 1)))

@@ -80,7 +80,7 @@ theorem roundRec_succ {rec : E} {j : ℕ} {t cur cl : E}
 theorem gen_pow_ne_one {h : ℕ} (h0 : 0 < h) (hlt : h < ordG) : 1 + gen ^ h ≠ 0 := by
   intro e
   have : gen ^ h = gen ^ 0 := by rw [pow_zero]; exact (e_add_eq_zero_iff.mp e).symm
-  have := gen_pow_inj (by unfold ordG at hlt; omega) (by decide) this
+  have := gen_pow_inj (by unfold ordG at hlt; omega) (by native_decide) this
   omega
 
 theorem flatMap_pairs_length (msgs : List (E × E)) :

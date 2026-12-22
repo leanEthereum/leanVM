@@ -89,7 +89,7 @@ theorem l10_atoms_fn :
       as.contains (.mul (.n (val% «verify_tables_loop0» "rd~1")) (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk"))) = true ∧
       as.contains (.mul (.n (val% «verify_tables_loop0» "rd")) (.n (val% «verify_tables_loop0» "zc_rounds")) (.n (val% «verify_tables_loop0» "rd~1"))) = true ∧
       as.contains (.load (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "rd")) 1) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_tables`' rounds loop's cursor** in the stream, given `verify_tables`' (`VtQAll`): `VtLQ` and the
 iteration's record and load. -/
@@ -163,14 +163,14 @@ theorem stLoops_ok_of (hQ : VtQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   intro c hc
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false] at hc
   subst hc
-  exact ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht _ _ ↦ st_vt_of hQ hr hI ht⟩
+  exact ⟨by native_decide, by unfold CoreMode.GB; native_decide, fun hr I hI σ bufs kids ht _ _ ↦ st_vt_of hQ hr hI ht⟩
 
 /-- **Its divisors, nonzero**, given its precondition (`VtPQAll`): its ranks' keys, the tables' `kb[2 + t]`. -/
 theorem nzs_ok_of (hP : VtPQAll) : ∀ c ∈ nzs, NzOk c := by
   simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨nzVal_vtKey_of hP (.inl ⟨1, by decide, by decide⟩), nzVal_vtKey_of hP (.inr ⟨1, by decide, by decide⟩),
-    nzVal_vtKb (t := 0) (by decide), nzVal_vtKb (t := 1) (by decide), nzVal_vtKb (t := 2) (by decide),
-    nzVal_vtKb (t := 3) (by decide), nzVal_vtKb (t := 4) (by decide), nzVal_vtKb (t := 5) (by decide)⟩
+  exact ⟨nzVal_vtKey_of hP (.inl ⟨1, by native_decide, by decide⟩), nzVal_vtKey_of hP (.inr ⟨1, by native_decide, by decide⟩),
+    nzVal_vtKb (t := 0) (by native_decide), nzVal_vtKb (t := 1) (by native_decide), nzVal_vtKb (t := 2) (by native_decide),
+    nzVal_vtKb (t := 3) (by native_decide), nzVal_vtKb (t := 4) (by native_decide), nzVal_vtKb (t := 5) (by native_decide)⟩
 
 /-- **Its families**, given its cursor and precondition (`VtQAll`, `VtPQAll`). -/
 theorem fams_ok_of (hQ : VtQAll) (hP : VtPQAll) : ∀ c ∈ fams, OwnOk c := by

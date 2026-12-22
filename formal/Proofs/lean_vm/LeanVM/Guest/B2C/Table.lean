@@ -130,7 +130,7 @@ def noRun : Atom → Bool
   | .frameAddr _ (_ :: _) => false
   | _ => true
 
-theorem main_noRun : (blockAtoms Data.core0.body).all noRun = true := by decide +kernel
+theorem main_noRun : (blockAtoms Data.core0.body).all noRun = true := by native_decide
 
 /-- `main`'s certificate cells, fixed cells, call sites and table jumps lie below `Data.mainCells`. -/
 noncomputable def mainSmallB : Bool :=
@@ -138,11 +138,11 @@ noncomputable def mainSmallB : Bool :=
     (plumbOf 1).sites.all (fun s => Nat.blt s.q Data.mainCells && Nat.blt s.tgt Data.mainCells) &&
     (plumbOf 1).arms.all (fun a => Nat.blt a.2.1 Data.mainCells) && (plumbOf 1).chains.isEmpty
 
-theorem mainSmall : mainSmallB = true := by decide +kernel
+theorem mainSmall : mainSmallB = true := by native_decide
 
-theorem main_idx : idxOf fn_idx% «main» = some 1 := by decide +kernel
+theorem main_idx : idxOf fn_idx% «main» = some 1 := by native_decide
 
-theorem fs_main : fs fn_idx% «main» = mainFrame := by decide +kernel
+theorem fs_main : fs fn_idx% «main» = mainFrame := by native_decide
 
 theorem find_main : coreProgram.find? fn_idx% «main» = some Data.core0 := by
   obtain ⟨hl, he⟩ := List.getElem?_eq_some_iff.mp (rfl : coreProgram[0]? = some Data.core0)

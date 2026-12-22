@@ -42,7 +42,7 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by native_decide
 
 variable [Host] {k : Nat}
 
@@ -58,7 +58,7 @@ theorem finish (hp : Placed code k) {m0 d : MachineData} (hst : StackOk m0 readS
       st'.data.dmem = d.dmem ∧ Saved m0 st'.data) st := by
   obtain ⟨hepi, hmem, hrax⟩ := hE
   have hwf := frame_wf (m0 := m0) (d := d) (F := 112) (rest := []) (vars := fun _ ↦ 0) (ret := 0)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, frame_noWrap hst (by decide)⟩
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, frame_noWrap hst (by native_decide)⟩
     (by simp) (List.pairwise_singleton _ _)
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) hx hwf nofun hpc hm fun st₇ hm₇ hpc₇ => ?_
   refine exec_at (infix_of b8_in_code (by simp [b8]) hp) hy hwf nofun
@@ -66,7 +66,7 @@ theorem finish (hp : Placed code k) {m0 d : MachineData} (hst : StackOk m0 readS
     fun st' hm' hpc' => ?_
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm' hepi
   simp only [PcOk] at hpc'
-  exact .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by decide), hrsp, hm'.regs .rax _ hrax,
+  exact .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by native_decide), hrsp, hm'.regs .rax _ hrax,
     hm'.dmem_eq hwf hmem, hsv⟩
 
 /-- **One round of the loop**: a scalar read and stored; the loop goes on, returns `1` at the end
@@ -87,29 +87,29 @@ theorem step (hp : Placed code k)
   set fb := stackBelow m0 112 with hfb
   have hn : readScalarsStack ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hfnw : NativeRustcVm.NoWrap fb (112 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap fb (112 + 8) := frame_noWrap hst (by native_decide)
   have hfnw112 : NativeRustcVm.NoWrap fb 112 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
   have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 24 * n ≤ 2 ^ 64 := hon
   have hsnw := noWrap_stackBelow hst
-  have hTF : NativeRustcVm.Apart t 728 fb (112 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb (112 + 8) := apart_frame htok.1 hn (by native_decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (112 + 8) :=
-    apart_frame htok.2.1 hn (by decide)
-  have hoF : NativeRustcVm.Apart o (24 * n) fb (112 + 8) := apart_frame hoS hn (by decide)
+    apart_frame htok.2.1 hn (by native_decide)
+  have hoF : NativeRustcVm.Apart o (24 * n) fb (112 + 8) := apart_frame hoS hn (by native_decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb (112 + 8) q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
   have hfS : ∀ q, NativeRustcVm.InRange fb 112 q →
       NativeRustcVm.InRange (stackBelow m0 readScalarsStack) readScalarsStack q :=
-    fun q h ↦ inRange_frame_stack h8 hn (by decide) h
+    fun q h ↦ inRange_frame_stack h8 hn (by native_decide) h
   obtain ⟨hf, hx15, hx14, hx13, hxbx, hx12, hxbp, ⟨xs, s', hrun, hews, hts'⟩, hsame⟩ := hI
   have hxs : xs.size = i := pushes_size hrun
   -- `b2`: `call read_scalar`, its output at `fb + 32`.
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 112) (rest := []) (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadScalars.b2Offset + b2.length)).toBitVec)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩ (by simp)
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf (fun _ _ ↦ rfl) hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, hx12.trans (eval_ptr0 32).symm, trivial⟩
@@ -117,7 +117,7 @@ theorem step (hp : Placed code k)
   obtain ⟨hmid3, hws3, hx7₃, hx6₃, hx15₃, hx14₃, hx13₃, hx3₃, hx12₃, hxbp₃⟩ := after_eq run_b2 ▸ ok_b2
   have hf3 : Frame m0 112 slots 0 st3.data := Frame.of_block hf hwf hm3 hmid3 slots_le
   have hs3 : NativeRustcVm.SameOutside st.data.dmem st3.data.dmem (NativeRustcVm.InRange fb 8) :=
-    sameOutside_low hwf hm3 (r := 0) rfl (by decide) hws3
+    sameOutside_low hwf hm3 (r := 0) rfl (by native_decide) hws3
   have hsp3 : rspOf st3.data = fb := by rw [hf3.sp, off_zero]
   have hX7₃ : reg st3.data .rdi = off fb 32 := (hm3.regs .rdi _ hx7₃).trans (eval_ptr0 32)
   have hX6₃ : reg st3.data .rsi = t := (hm3.regs .rsi _ hx6₃).trans hx15
@@ -133,17 +133,17 @@ theorem step (hp : Placed code k)
       NativeRustcVm.InRange o (24 * n) q ∨ NativeRustcVm.InRange t tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarsStack) readScalarsStack q) :=
     fun q hq ↦ by
-      rw [hs3 q fun h ↦ hq (Or.inr (Or.inr (hfS q (inRange_mono h (by decide)))))]
+      rw [hs3 q fun h ↦ hq (Or.inr (Or.inr (hfS q (inRange_mono h (by native_decide)))))]
       exact hsame q hq
   have hts3 : TStateAt st3.data.dmem t a s' :=
-    hts'.frame (hm3.kept hwf) (fun q hq ↦ hRF q (inRange_mono hq (by decide))) hs3
+    hts'.frame (hm3.kept hwf) (fun q hq ↦ hRF q (inRange_mono hq (by native_decide))) hs3
   have hpre3 : ReadScalarPre a s' st3.data := by
     unfold ReadScalarPre
     rw [hX6₃, hX7₃]
-    refine ⟨stackOk_callee hst hf3.kept hsp3 (by decide),
-      RcAt.callee hrc (rc_keep hso3 hrcOut) hsp3 hn (by decide), hts3,
-      TStateOk.callee htok hsp3 hn (by decide),
-      OutOk.frame hst (by decide) hsp3 hf3.kept (by decide) (by decide) htok hrc, ?_⟩
+    refine ⟨stackOk_callee hst hf3.kept hsp3 (by native_decide),
+      RcAt.callee hrc (rc_keep hso3 hrcOut) hsp3 hn (by native_decide), hts3,
+      TStateOk.callee htok hsp3 hn (by native_decide),
+      OutOk.frame hst (by native_decide) hsp3 hf3.kept (by native_decide) (by native_decide) htok hrc, ?_⟩
     refine got_callee hgot (got_keep hgot hst (writes := [(o, 24 * n), (t, tstateBytes)])
       (by
         intro b hb
@@ -156,13 +156,13 @@ theorem step (hp : Placed code k)
         · exact hon
         · exact hTn)
       (by simpa [or_assoc] using hso3))
-      hsp3 hn (by decide) ?_
+      hsp3 hn (by native_decide) ?_
     intro l hl b hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl | rfl
     · exact (hgot.1 l hl).2.2.2 (t, tstateBytes) (by simp [t])
     · exact (hgot.1 l hl).2.2.2 (a.addr, a.size) (by simp)
-    · exact got_apart_frame hgot hst hl (ob := 32) (len := 32) (by decide) (by decide)
+    · exact got_apart_frame hgot hst hl (ob := 32) (len := 32) (by native_decide) (by native_decide)
     · exact (hgot.1 l hl).2.2.2 (rcAddr, 192) (by simp)
   refine call_then hpc3 (hrs a s') hpre3 fun st4 hpc4 hrsp4 ⟨hout4, hnext4, hs4, hsv4⟩ => ?_
   rw [hX7₃] at hout4
@@ -171,7 +171,7 @@ theorem step (hp : Placed code k)
   have hcal4 : ∀ q, NativeRustcVm.InRange (stackBelow st3.data readScalarStack) readScalarStack q →
       NativeRustcVm.InRange (stackBelow m0 readScalarsStack) readScalarsStack q ∧
         ¬ NativeRustcVm.InRange fb (112 + 8) q :=
-    fun q hq ↦ inRange_callee hsp3 h8 hn (by decide) hq
+    fun q hq ↦ inRange_callee hsp3 h8 hn (by native_decide) hq
   have hslot : ∀ j, 32 + 32 ≤ j → j < 112 + 8 → ∀ q, q = off fb j →
       ¬ (NativeRustcVm.InRange (off fb 32) 32 q ∨ NativeRustcVm.InRange t tstateBytes q ∨
         NativeRustcVm.InRange (stackBelow st3.data readScalarStack) readScalarStack q) := by
@@ -194,7 +194,7 @@ theorem step (hp : Placed code k)
       have hqf : ¬ NativeRustcVm.InRange fb 112 q := fun h ↦ hq.2.2 (hfS q h)
       rw [hs4 q (by
         rintro (h | h | h)
-        · exact hqf (inRange_of_off hfnw112 (by decide) h)
+        · exact hqf (inRange_of_off hfnw112 (by native_decide) h)
         · exact hq.2.1 h
         · exact hq.2.2 (hcal4 q h).1)]
       exact hso3 q (by simp only [not_or]; exact hq)
@@ -202,13 +202,13 @@ theorem step (hp : Placed code k)
     rw [Array.length_toList, hxs]; omega
   have hews3 : NativeRustcVm.EWsAt st3.data.dmem o xs.toList :=
     ewsAt_keep hs3 (by omega) (fun q hq hr ↦ not_inRange_of_apart hoF hon hfnw
-      (inRange_mono hq hlen) (inRange_mono hr (by decide))) hews
+      (inRange_mono hq hlen) (inRange_mono hr (by native_decide))) hews
   have hews4 : NativeRustcVm.EWsAt st4.data.dmem o xs.toList := by
     refine ewsAt_keep hs4 (by omega) (fun q hq hr ↦ ?_) hews3
     have hq' : NativeRustcVm.InRange o (24 * n) q := inRange_mono hq hlen
     rcases hr with hr | hr | hr
     · exact not_inRange_of_apart hoF hon hfnw hq' (inRange_mono
-        (inRange_of_off hfnw112 (by decide) hr) (by decide))
+        (inRange_of_off hfnw112 (by native_decide) hr) (by native_decide))
     · exact not_inRange_of_apart hoT hon hTn hq' hr
     · exact not_inRange_of_apart hoS hon hsnw hq' (inRange_mono (hcal4 q hr).1 (by omega))
   have hsv34 : ∀ r, calleeSaved r = true → (after b2 callS).reg r = some (.reg r) →
@@ -222,7 +222,7 @@ theorem step (hp : Placed code k)
   have hXbp₄ : reg st4.data .rbp = off fb 40 := (hsv34 .rbp rfl hxbp₃).trans hxbp
   -- `b3`: the tag.
   have hwf4 := frame_wf (m0 := m0) (d := st4.data) (F := 112) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf4.kept, hfnw⟩ (by simp)
+    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf4.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   have hm4 : Match (frameEnv m0 st4.data 112 [] (fun _ ↦ 0) 0) doneS st4.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hf4.rsp_eval, trivial⟩ trivial trivial trivial
@@ -272,7 +272,7 @@ theorem step (hp : Placed code k)
     omega
   have hwf5 := frame_wf (m0 := m0) (d := st5.data) (F := 112) (rest := [(w, 24)])
     (vars := fun _ ↦ 0) (ret := 0)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf5.kept, hfnw⟩
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf5.kept, hfnw⟩
     (by
       intro y hy
       rw [List.mem_singleton] at hy
@@ -313,13 +313,13 @@ theorem step (hp : Placed code k)
       exact Or.inr (inRange_off_self (by omega) (by omega))
   have hel6 : NativeRustcVm.EWAt st6.data.dmem w x := by
     refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-    · have h := wordAt_write hm6 (r := 1) (o := 0) (b := w) (sz := 24) rfl (by decide) hw0
+    · have h := wordAt_write hm6 (r := 1) (o := 0) (b := w) (sz := 24) rfl (by native_decide) hw0
       rwa [off_zero, show (Sym.load 0 40 8).eval (frameEnv m0 st5.data 112 [(w, 24)]) = _ from
         load_ofMachine (o := 40) rfl (hd5 ▸ hel.1)] at h
-    · have h := wordAt_write hm6 (r := 1) (o := 8) (b := w) (sz := 24) rfl (by decide) hw1
+    · have h := wordAt_write hm6 (r := 1) (o := 8) (b := w) (sz := 24) rfl (by native_decide) hw1
       rwa [show (Sym.load 0 48 8).eval (frameEnv m0 st5.data 112 [(w, 24)]) = _ from
         load_ofMachine (o := 48) rfl (hd5 ▸ hel.2.1)] at h
-    · have h := wordAt_write hm6 (r := 1) (o := 16) (b := w) (sz := 24) rfl (by decide) hw2
+    · have h := wordAt_write hm6 (r := 1) (o := 16) (b := w) (sz := 24) rfl (by native_decide) hw2
       rwa [show (Sym.load 0 56 8).eval (frameEnv m0 st5.data 112 [(w, 24)]) = _ from
         load_ofMachine (o := 56) rfl (hd5 ▸ hel.2.2)] at h
   have hews6 : NativeRustcVm.EWsAt st6.data.dmem o (xs.push x).toList := by
@@ -331,7 +331,7 @@ theorem step (hp : Placed code k)
         rw [inRange_iff' hon24] at hq
         rw [inRange_iff' hwnw] at hr
         omega
-      · exact not_inRange_of_apart hoF hon hfnw (inRange_mono hq (by omega)) (inRange_mono hr (by decide))
+      · exact not_inRange_of_apart hoF hon hfnw (inRange_mono hq (by omega)) (inRange_mono hr (by native_decide))
     · rw [hxs]; exact hel6
   have hwo : ∀ q, NativeRustcVm.InRange w 24 q → NativeRustcVm.InRange o (24 * n) q := by
     intro q hq
@@ -344,7 +344,7 @@ theorem step (hp : Placed code k)
       rcases hq with h | h
       · exact ⟨fun h' ↦ not_inRange_of_apart hoT hon hTn (hwo q h) h',
           fun h' ↦ not_inRange_of_apart hoA hon hAn (hwo q h) h'⟩
-      · exact hRF q (inRange_mono h (by decide))) hs6
+      · exact hRF q (inRange_mono h (by native_decide))) hs6
   have hso6 : NativeRustcVm.SameOutside m0.dmem st6.data.dmem (fun q ↦
       NativeRustcVm.InRange o (24 * n) q ∨ NativeRustcVm.InRange t tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarsStack) readScalarsStack q) :=
@@ -373,7 +373,7 @@ theorem step (hp : Placed code k)
     have hrn : (readScalars n).run s = some (xs.push x, s'') := by
       rw [readScalars_eq, show n = i + 1 from hlast.symm]; exact hrun'
     have hwf6 := frame_wf (m0 := m0) (d := st6.data) (F := 112) (rest := []) (vars := fun _ ↦ 0)
-      (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf6.kept, hfnw⟩ (by simp)
+      (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf6.kept, hfnw⟩ (by simp)
       (List.pairwise_singleton _ _)
     refine exec_at (infix_of b5_in_code (by simp [b5]) hp) exit_b5 hwf6 nofun
       (hpc6.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.TStateReadScalars.b4_next))
@@ -415,14 +415,14 @@ theorem readScalars_spec (hp : Placed code k)
   set fb := stackBelow m0 112 with hfb
   have hn : readScalarsStack ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hfnw : NativeRustcVm.NoWrap fb (112 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap fb (112 + 8) := frame_noWrap hst (by native_decide)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 728 fb (112 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb (112 + 8) := apart_frame htok.1 hn (by native_decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (112 + 8) :=
-    apart_frame htok.2.1 hn (by decide)
+    apart_frame htok.2.1 hn (by native_decide)
   -- `b0`: AL = `1`, `n = 0`?
   have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 112) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨frame_mapped hst (by decide), hfnw⟩ (by simp) (List.pairwise_singleton _ _)
+    (ret := 0) ⟨frame_mapped hst (by native_decide), hfnw⟩ (by simp) (List.pairwise_singleton _ _)
   have hm0 : Match (frameEnv m0 m0 112 [] (fun _ ↦ 0) 0) entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
   unfold NativeRustcVmX64.Vm.TStateReadScalars.entryLabel
@@ -445,7 +445,7 @@ theorem readScalars_spec (hp : Placed code k)
     obtain ⟨hk2, hmem2, hrsp2, hrax2⟩ := ok_b8a
     have hd2 : st2.data.dmem = m0.dmem := hm2.dmem_eq hwf0 hmem2
     simp only [PcOk] at hpc2
-    refine .done _ ⟨by rw [hpc2]; exact Frame.entry.load_ret hst (by decide),
+    refine .done _ ⟨by rw [hpc2]; exact Frame.entry.load_ret hst (by native_decide),
       (hm2.regs .rsp _ hrsp2).trans ((eval_ptr0 (o := 120)).trans (frame_add 112 8)),
       ?_, ?_, ?_, fun q _ ↦ by rw [hd2], Match.saved hm0 hm2 hwf0 rfl hk2⟩
     · show (reg st2.data .rax).toNat % 256 = (okWord ((readScalars n).run s).isSome).toNat
@@ -472,9 +472,9 @@ theorem readScalars_spec (hp : Placed code k)
     (hpc1.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.TStateReadScalars.b0_next)) hm1 fun st2 hm2 hpc2 => ?_
   obtain ⟨hpro, hws2, hx15, hx14, hx13, hxbx, hx12, hxbp⟩ := ok_b1
   have hf2 : Frame m0 112 slots 8 st2.data :=
-    Frame.of_prologue Frame.entry hwf0 hm2 hpro slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hm2 hpro slots_le (by native_decide)
   have hs2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (NativeRustcVm.InRange fb 112) :=
-    sameOutside_low hwf0 hm2 (r := 0) rfl (by decide) hws2
+    sameOutside_low hwf0 hm2 (r := 0) rfl (by native_decide) hws2
   have hX13 : reg st2.data .r13 = BulkCount.offset n :=
     (hm2.regs .r13 _ hx13).trans (BulkCount.initial_eval _)
   have hInv : Inv m0 a s 0 st2.data := by
@@ -482,9 +482,9 @@ theorem readScalars_spec (hp : Placed code k)
       (hm2.regs .r12 _ hx12).trans (eval_ptr0 32), (hm2.regs .rbp _ hxbp).trans (eval_ptr0 40),
       ⟨#[], s, pushes_zero _ _, ewsAt_nil _ _, ?_⟩, fun q hq ↦ ?_⟩
     · exact hts.frame hf2.kept (fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h
-        (inRange_mono hq (by decide)), fun h ↦ not_inRange_of_apart hAF hAn hfnw h
-        (inRange_mono hq (by decide))⟩) hs2
-    · exact hs2 q fun h ↦ hq (Or.inr (Or.inr (inRange_frame_stack h8 hn (by decide) h)))
+        (inRange_mono hq (by native_decide)), fun h ↦ not_inRange_of_apart hAF hAn hfnw h
+        (inRange_mono hq (by native_decide))⟩) hs2
+    · exact hs2 q fun h ↦ hq (Or.inr (Or.inr (inRange_frame_stack h8 hn (by native_decide) h)))
   refine loop (I := fun j st ↦ ∃ i, j = n - i ∧ i < n ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadScalars.b2Offset) ∧
       Inv m0 a s i st.data)
     (fun j st ⟨i, hj, hi, hpc, hI⟩ ↦ Eventually.mono (step hp hrs hpre hi hpc hI) fun st' h ↦ ?_)

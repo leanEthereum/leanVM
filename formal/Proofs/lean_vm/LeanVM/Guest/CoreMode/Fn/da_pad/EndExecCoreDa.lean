@@ -51,14 +51,14 @@ def DaPadQ (J : Inst) : Prop :=
 /-- `da_verify` calls `da_pad` at its rows' roots, its blob count and its gap. -/
 theorem dv_pad_sites : Res.sitesB (fun f args rets ↦ f != fn_idx% «da_pad» ||
     (args == [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] && rets == [])) (fn% «da_verify»).body = true := by
-  decide +kernel
+  native_decide
 
 theorem dv_shape : B1.stmtsEqb (fn% «da_verify»).body (B1.Da.dvP ⧺ [.ret [.n (val% «da_verify» "s11#0"),
       .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) = true ∧
     B1.Da.dvP.all Stmt.flat = true ∧ B1.Main.hasCall B1.Da.dvP fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")]
       [.n (val% «da_verify» "gap_g")] = true ∧
     (fn% «da_pad»).loop = false := by
-  decide +kernel
+  native_decide
 
 /-- **`da_verify`'s blob count and gap at an instance**: `g^n` and `g^(DA_MAX_ROWS - n)`, `1 ≤ n ≤ DA_MAX_ROWS`, by
 `da_padding`'s meaning. -/
@@ -99,7 +99,7 @@ theorem daPadQ_step {r : Ref} (hr : r.Ok) :
   obtain rfl : fn = fn% «da_pad» := Option.some.inj (hfn.symm.trans B1.Da.find_da_pad)
   obtain ⟨hbody, hflat, hpd, hpl⟩ := dv_shape
   -- the caller is `da_verify`
-  have hmem : (fn_idx% «da_pad», fn_idx% «da_verify») ∈ Res.termCallers := by decide
+  have hmem : (fn_idx% «da_pad», fn_idx% «da_verify») ∈ Res.termCallers := by native_decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := Program.id_of_find? hfI
@@ -141,7 +141,7 @@ theorem daPadQ_all {r : Ref} (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C
   refine insts_all hr (daPadQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt
-  exact absurd hn (by decide)
+  exact absurd hn (by native_decide)
 
 end
 

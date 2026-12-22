@@ -158,7 +158,7 @@ theorem osLevelLast_sound {V : FrameMap}
   have emf : m.2.rts = f.2.rts ∧ m.2.lp = f.2.lp ∧ m.2.claim = f.2.claim ∧ m.2.mats = f.2.mats ∧
       m.2.pad = f.2.pad := by
     rw [hM.eq]; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by decide) hwt hoG
+  have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by native_decide) hwt hoG
   have hgok : (F0.absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn := by
     refine (grindOk_iff nn).mpr ?_
     have := hgq
@@ -169,7 +169,7 @@ theorem osLevelLast_sound {V : FrameMap}
     have e : gr.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
         osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := emf.1.trans hFo.rts
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
-    have := hFo.rv 1 (by decide)
+    have := hFo.rv 1 (by native_decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
     rw [this]
     have hsq5 := hF.sq5
@@ -231,7 +231,7 @@ theorem osLevelLast_sound {V : FrameMap}
   have hffv : ∀ s < lv.queries, ∃ x,
       LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) s x ∧
       LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) (qFold + s) (ffVal lv.logCols hsv x) :=
-    hcal.ff _ _ (hffC hfin) lv.queries hF.q0 (lt_of_le_of_lt hF.q11 (by decide)) rfl hsv
+    hcal.ff _ _ (hffC hfin) lv.queries hF.q0 (lt_of_le_of_lt hF.q11 (by native_decide)) rfl hsv
       (by simp [hsv, hfl, hF.lc, hF.ylen]) (fun i hi ↦ by
         show LoadHolds rd (A.getD 2 0) i _
         rw [hA2]

@@ -27,7 +27,7 @@ theorem fwdD_set (d : Dict) (x x' y : KeccakState) :
     fwdD (d.set (tagKey tagFwd (packState x)) (packState y + 1)) x' =
       if x = x' then some y else fwdD d x' := by
   unfold fwdD
-  rw [get_set_tagKey d (by decide) (by decide)]
+  rw [get_set_tagKey d (by native_decide) (by native_decide)]
   by_cases h : x = x'
   · subst h
     simp [unpackState_packState]

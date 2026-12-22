@@ -41,7 +41,7 @@ end
 public section
 
 theorem N_eq : N = 1056 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 272 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 272 := by native_decide
 
 /-- **A block's writes** as `Fr.ofBlockW` takes them. -/
 theorem writeOk_of {env : Env} {S : SState} {szs : List Nat} {outR : List Bool}
@@ -149,13 +149,13 @@ theorem ev_noWrap (h : TableTermsPre a s heights forms m0) : NoWrap (ev m0) tabl
 
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     NoWrap (evi m0 i) 4024 :=
-  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by simp only [show tableEvalBytes = 4024 by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by simp only [show tableEvalBytes = 4024 by native_decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Entry `i` is in the entries. -/
 theorem evi_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
     (hq : InRange (evi m0 i) 4024 q) : InRange (ev m0) tableEvalsBytes q :=
   NativeRustcVm.InRange.of_sub hq (ev_noWrap h)
-    (by simp only [show tableEvalBytes = 4024 by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+    (by simp only [show tableEvalBytes = 4024 by native_decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Entry `i` is outputs. -/
 theorem evi_outs (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {j : Nat}
@@ -171,8 +171,8 @@ theorem out_outs {j : Nat} (hj : j < 32) : outs m0 (m0.regs.X0.toBitVec + BitVec
 theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 6)
     (hne : i ≠ j) : Apart (evi m0 i) 4024 (evi m0 j) 4024 :=
   NativeRustcVm.apart_of_le (ev_noWrap h)
-    (by simp only [show tableEvalBytes = 4024 by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
-    (by simp only [show tableEvalBytes = 4024 by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega) (by simp only [show tableEvalBytes = 4024 by decide]; omega)
+    (by simp only [show tableEvalBytes = 4024 by native_decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+    (by simp only [show tableEvalBytes = 4024 by native_decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega) (by simp only [show tableEvalBytes = 4024 by native_decide]; omega)
 
 /-- A change of the iteration is neither the `TState`'s nor its decoded area's. -/
 theorem ch_not_ts (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
@@ -197,8 +197,8 @@ omit [Labels] in
 /-- An entry's point and evaluations over bytes that stayed the same. -/
 theorem TableEvalAt.of_same {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
     (hx : TableEvalAt d p x) (hs : Same d d' p 4024) : TableEvalAt d' p x :=
-  ⟨BufEWAt.of_same hx.1 hs (by decide),
-    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 3296) (by decide)) (by decide)⟩
+  ⟨BufEWAt.of_same hx.1 hs (by native_decide),
+    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 3296) (by native_decide)) (by native_decide)⟩
 
 /-- **A finished entry** across changes of a later iteration and of the `TState`. -/
 theorem ev_keep (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hji : j < i)

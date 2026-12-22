@@ -120,10 +120,10 @@ private theorem copy_one (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       rw [BitVec.add_zero]; exact hi.src
     · change (m.regs.getXReg .X8).toBitVec = dst m0 (tailOff y i) + 0#64
       rw [BitVec.add_zero]; exact hi.dst
-  refine exec_then (b27_in_code.trans hp.1 (by decide)) run_b27 wf hm fun st hm' pc ↦ ?_
+  refine exec_then (b27_in_code.trans hp.1 (by native_decide)) run_b27 wf hm fun st hm' pc ↦ ?_
   have hs : SameOutside m.dmem st.data.dmem (InRange (dst m0 (tailOff y i)) 24) :=
     NativeRustcVm.SameOutside.mono (hm'.sameOutside wf) fun _ hw ↦
-      Written.inRange (r := 1) rfl (wf.noWrap 1 _ _ rfl) (by decide +kernel) hw
+      Written.inRange (r := 1) rfl (wf.noWrap 1 _ _ rfl) (by native_decide) hw
   obtain ⟨hf, ht⟩ := out_step h hi.dataAt.fr hd (Match.sp_eq hm hm' rfl) (hm'.kept wf) hs
   have hindex : i < xs.toList.length := by simpa using hlt
   have vx : EWAt m.dmem (loc m0 (srcOff i)) xs.toList[i] := by
@@ -132,7 +132,7 @@ private theorem copy_one (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     have hl := load_ew (e := e) (r := 0) (o := 0) (x := xs.toList[i])
       (by change EWAt m.dmem (loc m0 (srcOff i) + BitVec.ofNat 64 0) _; rw [NativeRustcVm.addr_add_zero]; exact vx)
     have hw := write_ew (r := 1) (o := 0) (v0 := .load 0 0 8) (v1 := .load 0 8 8) (v2 := .load 0 16 8)
-      hm' rfl (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      hm' rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     simp only [Sym.eval, hl.1, hl.2.1, hl.2.2, UInt64.ofBitVec_toBitVec, NativeRustcVm.addr_add_zero] at hw
     exact hw
   have hkx : EWsAt st.data.dmem (loc m0 32) xs.toList :=
@@ -140,10 +140,10 @@ private theorem copy_one (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have hkv : EWsAt st.data.dmem m0.regs.X2.toBitVec vs.toList := by
     have hv : EWsAt m.dmem (dst m0 0) vs.toList := by simpa [dst] using hi.dataAt.vals
     have hw : EWsAt st.data.dmem (dst m0 0) vs.toList :=
-      out_keep h hd (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hV]; decide)
+      out_keep h hd (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hV]; native_decide)
         (Or.inl (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hV]; unfold tailOff; omega)) hv hs
     simpa [dst] using hw
-  have hkc := out_keep h hd (by rw [NativeRustcVm.length_wordBytes]; decide)
+  have hkc := out_keep h hd (by rw [NativeRustcVm.length_wordBytes]; native_decide)
     (Or.inl (by rw [NativeRustcVm.length_wordBytes]; unfold tailOff; omega)) hi.dataAt.count hs
   have hl : (y.toList ++ xs.toList.take i).length = y.size+i := by simp; omega
   have hky : EWsAt st.data.dmem (dst m0 80) (y.toList ++ xs.toList.take i) :=
@@ -191,8 +191,8 @@ public theorem copy_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {xs y 
     (done_ : ∀ m', Copied a s0 g0 m0 xs y vs s m' →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m', Host.addrOf (k+b28Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k+b25Offset)⟩ := by
-  refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl cp.fr (b25_in_code.trans hp.1 (by decide)) run_b25 rfl rfl
-    (by decide) (by decide) fun st hf hd hm pc ↦ ?_
+  refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl cp.fr (b25_in_code.trans hp.1 (by native_decide)) run_b25 rfl rfl
+    (by native_decide) (by native_decide) fun st hf hd hm pc ↦ ?_
   have cmp : SBool.eval (envF m0 m) (.cmp .eq .W64 (.reg .X22) (.lit 0)) = decide (xs.size = 0) := by
     change CmpOp.eq.apply .W64 (m.regs.getXReg .X22).toBitVec 0#64 = _
     simp only [CmpOp.apply, low_W64]
@@ -204,9 +204,9 @@ public theorem copy_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {xs y 
     have hz : Prefix a m0 xs y vs s xs.size st.data := h0 ▸ Prefix.start cp hf hd
     exact at_pc (pc.trans (hp.label (j := b28Offset) label_13_at)) (done_ _ (Prefix.done cp hz))
   · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte] at pc
-    have hargs := cp.args.block hm (by decide)
-    refine at_pc pc (Bus.Gkr.Fr.runBlock h.1 N_ge rfl hf (b26_in_code.trans hp.1 (by decide)) run_b26 rfl rfl
-      (by decide) (by decide) fun st' hf' hd' hm' pc' ↦ ?_)
+    have hargs := cp.args.block hm (by native_decide)
+    refine at_pc pc (Bus.Gkr.Fr.runBlock h.1 N_ge rfl hf (b26_in_code.trans hp.1 (by native_decide)) run_b26 rfl rfl
+      (by native_decide) (by native_decide) fun st' hf' hd' hm' pc' ↦ ?_)
     simp only [PcOk, Nat.add_assoc, b26_next] at pc'
     have hstart : CopyInv a m0 xs y vs s 0 st'.data := by
       refine ⟨Prefix.start cp hf' (hd'.trans hd), Nat.pos_of_ne_zero h0, reg_loc hm' rfl, ?_, ?_⟩

@@ -240,7 +240,7 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
     KidsDepB fs cert κ (termKids Lin D b0) (termBs fs Beqc K15 Bcs Brs) := by
   have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
   have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
-  have hw64 : slotW = gen ^ 6 := word_two_pow (a := 6) (by decide)
+  have hw64 : slotW = gen ^ 6 := word_two_pow (a := 6) (by native_decide)
   unfold termKids termBs
   refine KidsDepB.append (KidsDepB.append ?_ ?_) ?_
   · refine ⟨fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩, fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩,

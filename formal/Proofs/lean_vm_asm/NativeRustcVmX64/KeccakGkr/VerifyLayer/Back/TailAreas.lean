@@ -46,23 +46,23 @@ theorem transpose_areas (h : VerifyLayerPre a s c m) {d : MachineData} (hb : Bod
   have hsp : (rspOf d).toNat = (rspOf m).toNat - 3920 := by
     rw [hb.fr.sp]
     rw [NativeRustcVm.Transcript.off_zero, g.fbN]
-  have hlt : linearTransposeStack = 64 := by decide
+  have hlt : linearTransposeStack = 64 := by native_decide
   have hst : (stackBelow d linearTransposeStack).toNat = (rspOf m).toNat - 3984 := by
     rw [hlt, stackBelow_toNat (by omega), hsp]; omega
   have hst' : (stackBelow d 64).toNat = (rspOf m).toNat - 3984 := by simpa only [hlt] using hst
   simp only [stackRegion, scratchBytes, rhoRegion] at h0 h3
   rw [g.sbN, stack_eq] at h0
-  have e1 : (off (sA m) 115200).toNat = _ := g.sa (o := 115200) (by decide)
-  have e2 : (off (sA m) 153600).toNat = _ := g.sa (o := 153600) (by decide)
+  have e1 : (off (sA m) 115200).toNat = _ := g.sa (o := 115200) (by native_decide)
+  have e2 : (off (sA m) 153600).toNat = _ := g.sa (o := 153600) (by native_decide)
   have e3 := g.lN
-  have e4 : (off (sA m) 76800).toNat = _ := g.sa (o := 76800) (by decide)
+  have e4 : (off (sA m) 76800).toNat = _ := g.sa (o := 76800) (by native_decide)
   refine ⟨fun r hr ↦ ?_, ?_, fun w hw r hr ↦ ?_⟩
   · simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl
-    · exact scratchOk h hb.fr.kept (by decide) (by decide)
-    · exact scratchOk h hb.fr.kept (by decide) (by decide)
-    · exact scratchOk h hb.fr.kept (o := 38400) (by decide) (by decide)
-    · exact scratchOk h hb.fr.kept (by decide) (by decide)
+    · exact scratchOk h hb.fr.kept (by native_decide) (by native_decide)
+    · exact scratchOk h hb.fr.kept (by native_decide) (by native_decide)
+    · exact scratchOk h hb.fr.kept (o := 38400) (by native_decide) (by native_decide)
+    · exact scratchOk h hb.fr.kept (by native_decide) (by native_decide)
     · exact ⟨fun i hi ↦ hb.fr.kept _ (hrok.1 i hi), hrok.2⟩
   · simp only [stackRegion, List.mem_cons, List.not_mem_nil,
       or_false, forall_eq_or_imp, forall_eq, NativeRustcVm.Disjoint, List.Pairwise.nil,
@@ -96,9 +96,9 @@ theorem transpose_in_layer (g : Geo m) {q : BitVec 64}
     have := g.hs
     rw [g.lN]; omega
   rcases hq with hq | hq | hq
-  · rw [h1] at hq; exact inRange_of_off hL (by decide) hq
-  · rw [h2] at hq; exact inRange_of_off hL (by decide) hq
-  · exact inRange_mono hq (by decide)
+  · rw [h1] at hq; exact inRange_of_off hL (by native_decide) hq
+  · rw [h2] at hq; exact inRange_of_off hL (by native_decide) hq
+  · exact inRange_mono hq (by native_decide)
 
 /-- External stores in the tail never touch the transcript or its proof bytes. -/
 theorem tailTape (h : VerifyLayerPre a s c m) {tr : TState} (ht : TStateAt d.dmem (tA m) a tr)
@@ -114,7 +114,7 @@ theorem tailTape (h : VerifyLayerPre a s c m) {tr : TState} (ht : TStateAt d.dme
   simp only [claimBytes, scratchBytes] at hcA hsA
   refine ht.frame hk (fun q hp ↦ ?_) hw
   rcases hP q hp with hp | hp | hp
-  · exact (ctx h (F := 3920) (by decide)).stack_not_t hp
+  · exact (ctx h (F := 3920) (by native_decide)).stack_not_t hp
   · change InRange (cA m) 1144 q at hp
     rw [Sym.inRange_iff hC] at hp
     change ¬InRange (tA m) 728 q ∧ ¬InRange a.addr a.size q

@@ -52,12 +52,12 @@ public theorem bufEW63Extend_spec (hp : Placed code k) :
       x3 := run_b3
       x4 := run_b4
       x5 := run_b5
-      f0 := by decide +kernel
-      f1 := by decide +kernel
-      f2 := by decide +kernel
-      f3 := by decide +kernel
-      f4 := by decide +kernel
-      f5 := by decide +kernel }
+      f0 := by native_decide
+      f1 := by native_decide
+      f2 := by native_decide
+      f3 := by native_decide
+      f4 := by native_decide
+      f5 := by native_decide }
     (hp.label (j := NativeRustcVmArm.Vm.BufEW63Extend.entryOffset) NativeRustcVmArm.Vm.BufEW63Extend.entry_at)
 
 end NativeRustcVmArm.Arrays.BufEW63Extend

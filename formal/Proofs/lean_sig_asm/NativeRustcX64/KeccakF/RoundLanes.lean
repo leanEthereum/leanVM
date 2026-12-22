@@ -74,7 +74,7 @@ theorem bC_toBV (a c : Nat → UInt64) (j : Nat) :
     (bC a c j).toBitVec = bBV (fun k => (a k).toBitVec) (fun k => (c k).toBitVec) j := by
   by_cases hj : j < 25
   · interval_cases j <;>
-      simp (disch := decide) only [bC, bBV, rot_zero, toBitVec_rot_left, tC_toBV]
+      simp (disch := native_decide) only [bC, bBV, rot_zero, toBitVec_rot_left, tC_toBV]
   · obtain ⟨k, rfl⟩ : ∃ k, j = k + 25 := ⟨j - 25, by omega⟩
     rfl
 
@@ -104,7 +104,7 @@ theorem eval_xor [Labels] (env : Env) (x y : Sym) :
 
 theorem eval_rol_one [Labels] (env : Env) (x : Sym) :
     (Sym.bin .rol .W64 x (.lit 1)).eval env = (x.eval env).rotateLeft 1 := by
-  simp (disch := decide) only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit]
+  simp (disch := native_decide) only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit]
 
 /-- `first_lane hx hm hregs hslots hpar [hs,*]` proves a lane of the first half held in a register;
 `... using hb` one held in the stack slot of the region `hb` names. `hs`: the facts about the round
@@ -114,7 +114,7 @@ syntax "first_lane " ident ident ident ident ident " [" ident,* "]" (" using " i
 macro_rules
   | `(tactic| first_lane $hx $hm $hregs $hslots $hpar [$hs,*] $[using $hb]?) => do
   let projection ← match hb with
-    | some hb => `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by decide) rfl) ?_)
+    | some hb => `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by native_decide) rfl) ?_)
     | none => `(tactic| refine (($hm).regs _ _ rfl).trans ?_)
   `(tactic| (
     rw [firstBody] at $hx:ident
@@ -125,7 +125,7 @@ macro_rules
     obtain ⟨c0, c1, c2, c3, c4, -⟩ := $hpar
     $projection:tactic
     clear $hm:ident
-    simp +instances (disch := decide) only [Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, TernOp.apply,
+    simp +instances (disch := native_decide) only [Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, TernOp.apply,
       CmpOp.apply, low_W64, ext_W64, bytesOf, shiftCount_lit, Width.bits]
     simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, c0, c1, c2, c3, c4, $[$hs:ident],*]
     round_simp
@@ -419,11 +419,11 @@ theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   have h20 := first_slot_136 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
-  have e0 := wordAt_eq (wordAt_write hm hb (o := 232) (by decide) rfl) h0
-  have e5 := wordAt_eq (wordAt_write hm hb (o := 48) (by decide) rfl) h5
-  have e10 := wordAt_eq (wordAt_write hm hb (o := 32) (by decide) rfl) h10
-  have e15 := wordAt_eq (wordAt_write hm hb (o := 96) (by decide) rfl) h15
-  have e20 := wordAt_eq (wordAt_write hm hb (o := 136) (by decide) rfl) h20
+  have e0 := wordAt_eq (wordAt_write hm hb (o := 232) (by native_decide) rfl) h0
+  have e5 := wordAt_eq (wordAt_write hm hb (o := 48) (by native_decide) rfl) h5
+  have e10 := wordAt_eq (wordAt_write hm hb (o := 32) (by native_decide) rfl) h10
+  have e15 := wordAt_eq (wordAt_write hm hb (o := 96) (by native_decide) rfl) h15
+  have e20 := wordAt_eq (wordAt_write hm hb (o := 136) (by native_decide) rfl) h20
   refine (hm.regs .rax _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
   rw [← e0, ← e5, ← e10, ← e15, ← e20]
@@ -445,11 +445,11 @@ theorem first_parity_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   have h21 := first_slot_144 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
-  have e1 := wordAt_eq (wordAt_write hm hb (o := 184) (by decide) rfl) h1
-  have e6 := wordAt_eq (wordAt_write hm hb (o := 24) (by decide) rfl) h6
-  have e11 := wordAt_eq (wordAt_write hm hb (o := 0) (by decide) rfl) h11
-  have e16 := wordAt_eq (wordAt_write hm hb (o := 80) (by decide) rfl) h16
-  have e21 := wordAt_eq (wordAt_write hm hb (o := 144) (by decide) rfl) h21
+  have e1 := wordAt_eq (wordAt_write hm hb (o := 184) (by native_decide) rfl) h1
+  have e6 := wordAt_eq (wordAt_write hm hb (o := 24) (by native_decide) rfl) h6
+  have e11 := wordAt_eq (wordAt_write hm hb (o := 0) (by native_decide) rfl) h11
+  have e16 := wordAt_eq (wordAt_write hm hb (o := 80) (by native_decide) rfl) h16
+  have e21 := wordAt_eq (wordAt_write hm hb (o := 144) (by native_decide) rfl) h21
   refine (hm.regs .r10 _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
   rw [← e1, ← e6, ← e11, ← e16, ← e21]
@@ -471,10 +471,10 @@ theorem first_parity_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   have h22 := first_reg_r13 (rc := rc) hx hm hregs hslots hpar
   rw [firstBody] at hx
   cases hx
-  have e2 := wordAt_eq (wordAt_write hm hb (o := 208) (by decide) rfl) h2
-  have e7 := wordAt_eq (wordAt_write hm hb (o := 192) (by decide) rfl) h7
-  have e12 := wordAt_eq (wordAt_write hm hb (o := 120) (by decide) rfl) h12
-  have e17 := wordAt_eq (wordAt_write hm hb (o := 56) (by decide) rfl) h17
+  have e2 := wordAt_eq (wordAt_write hm hb (o := 208) (by native_decide) rfl) h2
+  have e7 := wordAt_eq (wordAt_write hm hb (o := 192) (by native_decide) rfl) h7
+  have e12 := wordAt_eq (wordAt_write hm hb (o := 120) (by native_decide) rfl) h12
+  have e17 := wordAt_eq (wordAt_write hm hb (o := 56) (by native_decide) rfl) h17
   have e22 := (hm.regs .r13 _ rfl).symm.trans h22
   refine (hm.regs .rbx _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
@@ -497,11 +497,11 @@ theorem first_parity_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
   have h23 := first_slot_72 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
-  have e3 := wordAt_eq (wordAt_write hm hb (o := 16) (by decide) rfl) h3
-  have e8 := wordAt_eq (wordAt_write hm hb (o := 200) (by decide) rfl) h8
-  have e13 := wordAt_eq (wordAt_write hm hb (o := 40) (by decide) rfl) h13
+  have e3 := wordAt_eq (wordAt_write hm hb (o := 16) (by native_decide) rfl) h3
+  have e8 := wordAt_eq (wordAt_write hm hb (o := 200) (by native_decide) rfl) h8
+  have e13 := wordAt_eq (wordAt_write hm hb (o := 40) (by native_decide) rfl) h13
   have e18 := (hm.regs .r12 _ rfl).symm.trans h18
-  have e23 := wordAt_eq (wordAt_write hm hb (o := 72) (by decide) rfl) h23
+  have e23 := wordAt_eq (wordAt_write hm hb (o := 72) (by native_decide) rfl) h23
   refine (hm.regs .r8 _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
   rw [← e3, ← e8, ← e13, ← e18, ← e23]
@@ -523,10 +523,10 @@ theorem first_parity_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
   have h24 := first_reg_rdi (rc := rc) hx hm hregs hslots hpar
   rw [firstBody] at hx
   cases hx
-  have e4 := wordAt_eq (wordAt_write hm hb (o := 128) (by decide) rfl) h4
-  have e9 := wordAt_eq (wordAt_write hm hb (o := 152) (by decide) rfl) h9
-  have e14 := wordAt_eq (wordAt_write hm hb (o := 88) (by decide) rfl) h14
-  have e19 := wordAt_eq (wordAt_write hm hb (o := 8) (by decide) rfl) h19
+  have e4 := wordAt_eq (wordAt_write hm hb (o := 128) (by native_decide) rfl) h4
+  have e9 := wordAt_eq (wordAt_write hm hb (o := 152) (by native_decide) rfl) h9
+  have e14 := wordAt_eq (wordAt_write hm hb (o := 88) (by native_decide) rfl) h14
+  have e19 := wordAt_eq (wordAt_write hm hb (o := 8) (by native_decide) rfl) h19
   have e24 := (hm.regs .rdi _ rfl).symm.trans h24
   refine (hm.regs .r11 _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
@@ -623,7 +623,7 @@ syntax "second_lane " ident ident ident ident ident " [" ident,* "]" (" using " 
 macro_rules
   | `(tactic| second_lane $hx $hm $hregs $hslots $hpar [$hs,*] $[using $hb]?) => do
   let projection ← match hb with
-    | some hb => `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by decide) rfl) ?_)
+    | some hb => `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by native_decide) rfl) ?_)
     | none => `(tactic| refine (($hm).regs _ _ rfl).trans ?_)
   `(tactic| (
     rw [secondBody] at $hx:ident
@@ -634,7 +634,7 @@ macro_rules
     obtain ⟨c0, c1, c2, c3, c4, -⟩ := $hpar
     $projection:tactic
     clear $hm:ident
-    simp +instances (disch := decide) only [Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, TernOp.apply,
+    simp +instances (disch := native_decide) only [Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, TernOp.apply,
       CmpOp.apply, low_W64, ext_W64, bytesOf, shiftCount_lit, Width.bits]
     simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, c0, c1, c2, c3, c4, h15r, h16r, h20r, h23r, h0r, $[$hs:ident],*]
     round_simp
@@ -899,10 +899,10 @@ theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x
   rw [secondBody] at hx
   cases hx
   have e0 := (hm.regs .r13 _ rfl).symm.trans h0
-  have e5 := wordAt_eq (wordAt_write hm hb (o := 80) (by decide) rfl) h5
-  have e10 := wordAt_eq (wordAt_write hm hb (o := 48) (by decide) rfl) h10
-  have e15 := wordAt_eq (wordAt_write hm hb (o := 72) (by decide) rfl) h15
-  have e20 := wordAt_eq (wordAt_write hm hb (o := 88) (by decide) rfl) h20
+  have e5 := wordAt_eq (wordAt_write hm hb (o := 80) (by native_decide) rfl) h5
+  have e10 := wordAt_eq (wordAt_write hm hb (o := 48) (by native_decide) rfl) h10
+  have e15 := wordAt_eq (wordAt_write hm hb (o := 72) (by native_decide) rfl) h15
+  have e20 := wordAt_eq (wordAt_write hm hb (o := 88) (by native_decide) rfl) h20
   refine (hm.regs .rax _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
   rw [← e0, ← e5, ← e10, ← e15, ← e20]
@@ -926,10 +926,10 @@ theorem second_parity_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x
   rw [secondBody] at hx
   cases hx
   have e1 := (hm.regs .r10 _ rfl).symm.trans h1
-  have e6 := wordAt_eq (wordAt_write hm hb (o := 16) (by decide) rfl) h6
-  have e11 := wordAt_eq (wordAt_write hm hb (o := 56) (by decide) rfl) h11
+  have e6 := wordAt_eq (wordAt_write hm hb (o := 16) (by native_decide) rfl) h6
+  have e11 := wordAt_eq (wordAt_write hm hb (o := 56) (by native_decide) rfl) h11
   have e16 := (hm.regs .rdx _ rfl).symm.trans h16
-  have e21 := wordAt_eq (wordAt_write hm hb (o := 104) (by decide) rfl) h21
+  have e21 := wordAt_eq (wordAt_write hm hb (o := 104) (by native_decide) rfl) h21
   refine (hm.regs .r14 _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
   rw [← e1, ← e6, ← e11, ← e16, ← e21]
@@ -951,10 +951,10 @@ theorem second_parity_r15 [Labels] {env : Env} {m : MachineData} {S : SState} {x
   have h22 := second_reg_r11 (rc := rc) hx hm hregs hslots hpar
   rw [secondBody] at hx
   cases hx
-  have e2 := wordAt_eq (wordAt_write hm hb (o := 64) (by decide) rfl) h2
-  have e7 := wordAt_eq (wordAt_write hm hb (o := 32) (by decide) rfl) h7
+  have e2 := wordAt_eq (wordAt_write hm hb (o := 64) (by native_decide) rfl) h2
+  have e7 := wordAt_eq (wordAt_write hm hb (o := 32) (by native_decide) rfl) h7
   have e12 := (hm.regs .rbx _ rfl).symm.trans h12
-  have e17 := wordAt_eq (wordAt_write hm hb (o := 8) (by decide) rfl) h17
+  have e17 := wordAt_eq (wordAt_write hm hb (o := 8) (by native_decide) rfl) h17
   have e22 := (hm.regs .r11 _ rfl).symm.trans h22
   refine (hm.regs .r15 _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
@@ -979,10 +979,10 @@ theorem second_parity_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x
   rw [secondBody] at hx
   cases hx
   have e3 := (hm.regs .r8 _ rfl).symm.trans h3
-  have e8 := wordAt_eq (wordAt_write hm hb (o := 168) (by decide) rfl) h8
-  have e13 := wordAt_eq (wordAt_write hm hb (o := 40) (by decide) rfl) h13
+  have e8 := wordAt_eq (wordAt_write hm hb (o := 168) (by native_decide) rfl) h8
+  have e13 := wordAt_eq (wordAt_write hm hb (o := 40) (by native_decide) rfl) h13
   have e18 := (hm.regs .r12 _ rfl).symm.trans h18
-  have e23 := wordAt_eq (wordAt_write hm hb (o := 96) (by decide) rfl) h23
+  have e23 := wordAt_eq (wordAt_write hm hb (o := 96) (by native_decide) rfl) h23
   refine (hm.regs .rbp _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]
   rw [← e3, ← e8, ← e13, ← e18, ← e23]
@@ -1005,10 +1005,10 @@ theorem second_parity_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x
   have h24 := second_reg_r9 (rc := rc) hx hm hregs hslots hpar hrot
   rw [secondBody] at hx
   cases hx
-  have e4 := wordAt_eq (wordAt_write hm hb (o := 160) (by decide) rfl) h4
-  have e9 := wordAt_eq (wordAt_write hm hb (o := 24) (by decide) rfl) h9
-  have e14 := wordAt_eq (wordAt_write hm hb (o := 112) (by decide) rfl) h14
-  have e19 := wordAt_eq (wordAt_write hm hb (o := 0) (by decide) rfl) h19
+  have e4 := wordAt_eq (wordAt_write hm hb (o := 160) (by native_decide) rfl) h4
+  have e9 := wordAt_eq (wordAt_write hm hb (o := 24) (by native_decide) rfl) h9
+  have e14 := wordAt_eq (wordAt_write hm hb (o := 112) (by native_decide) rfl) h14
+  have e19 := wordAt_eq (wordAt_write hm hb (o := 0) (by native_decide) rfl) h19
   have e24 := (hm.regs .r9 _ rfl).symm.trans h24
   refine (hm.regs .rcx _ rfl).trans ?_
   simp only [newPar, UInt64.toBitVec_xor]

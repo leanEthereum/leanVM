@@ -161,8 +161,8 @@ theorem Facts.wf3 {m0 st : MachineData} (hF : Facts m0) (hk : Kept m0.dmem st.dm
   have hfb := Arrays.stackBelow_toNat (m := m0) (n := 48) (by omega)
   have e1 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 24 * i) (by omega)
   have e2 := NativeRustcVm.toNat_add_ofNat (a := pt m0) (i := 24 * i) (by omega)
-  refine Env.wf_of ⟨⟨fun j hj ↦ hk _ (Transcript.frame_mapped hF.stack (by decide) j hj),
-      Transcript.frame_noWrap hF.stack (by decide)⟩,
+  refine Env.wf_of ⟨⟨fun j hj ↦ hk _ (Transcript.frame_mapped hF.stack (by native_decide) j hj),
+      Transcript.frame_noWrap hF.stack (by native_decide)⟩,
     ⟨fun j hj ↦ by rw [NativeRustcVm.addr_add_add]; exact hk _ (hF.or.1 _ (by rw [hoB]; omega)),
       show (out m0 + BitVec.ofNat 64 (24 * i)).toNat + l ≤ 2 ^ 64 by rw [e1]; omega⟩,
     ⟨fun j hj ↦ by rw [NativeRustcVm.addr_add_add]; exact hk _ (hF.pr.1 _ (by omega)),
@@ -211,7 +211,7 @@ theorem merge_bits (r1 r2 : BitVec 64) (p q : Bool) :
       (BinOp.apply .merge .W8 r2 (if q = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)))
       (BitVec.ofNat 64 0) = (!p && !q) := by
   cases p <;> cases q <;> simp only [CmpOp.apply, BinOp.apply, Transcript.low8_replaceLow,
-    Bool.false_eq_true, ↓reduceIte] <;> decide
+    Bool.false_eq_true, ↓reduceIte] <;> native_decide
 
 /-- `b0`'s tail length. -/
 theorem tlS_toNat [Labels] (env : Env) :
@@ -275,9 +275,9 @@ theorem even_eval [Labels] (env : Env) {n : Nat} (hx : (env.regs .rcx).toNat = n
   show (low .W8 (BinOp.apply .and .W8 (env.regs .rcx) (BitVec.ofNat 64 1)) ==
     low .W8 (BitVec.ofNat 64 0)) = _
   rw [hl]
-  rcases Nat.mod_two_eq_zero_or_one n with h | h <;> rw [h] <;> decide
+  rcases Nat.mod_two_eq_zero_or_one n with h | h <;> rw [h] <;> native_decide
 
-theorem and62 : ∀ x : Fin 64, x.val &&& 62 = x.val / 2 * 2 := by decide
+theorem and62 : ∀ x : Fin 64, x.val &&& 62 = x.val / 2 * 2 := by native_decide
 
 /-- `b4`'s pair bound: `len & 62` is `E`. -/
 theorem r11_eval (x : BitVec 64) (h : x.toNat < 64) :
@@ -315,7 +315,7 @@ theorem sel_eval (i v : BitVec 64) :
     simp only [BitVec.toNat_ofNat, Nat.zero_mod]
     rw [Nat.shiftRight_eq_div_pow]
     have := i.isLt
-    have : 2 ^ 64 ≤ 2 ^ v.toNat := Nat.pow_le_pow_right (by decide) (by omega)
+    have : 2 ^ 64 ≤ 2 ^ v.toNat := Nat.pow_le_pow_right (by native_decide) (by omega)
     exact (Nat.div_eq_of_lt (by omega)).symm
 
 variable [Host] {k : Nat}
@@ -406,7 +406,7 @@ theorem odd (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) (hfit : nn m
   have hlen := hF.len64
   have hon := hF.onw
   have hS := hF.stack
-  have h48 : 48 ≤ S := by decide
+  have h48 : 48 ≤ S := by native_decide
   have hwf := hc.body.wf (vars := fun _ ↦ 0) (ret := 0) hS h48
   refine exec_at (infix_of ((infix_take b7 3).trans b7_in_code (by simp [b7])) (by simp [b7]) hp)
     run_b7a hwf nofun hpc hc.body.mid_match fun st1 hm1 hpc1 ↦ ?_
@@ -479,7 +479,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       else reg st.data .rax = 0#64) :
     Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
-  have h48 : 48 ≤ S := by decide
+  have h48 : 48 ≤ S := by native_decide
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10
     (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS h48) nofun hpc hb.mid_match fun st' hm' hpc' ↦
       .done _ ?_
@@ -507,7 +507,7 @@ theorem tail (hp : Placed code k)
     {m0 : MachineData} (hF : Facts m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b8Offset))
     (hR : Ready m0 st.data) : Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
-  have h48 : 48 ≤ S := by decide
+  have h48 : 48 ≤ S := by native_decide
   have hS64 := S_eq
   have hnn : nn m0 = len m0 + tl m0 := rfl
   have hlen := hF.len64
@@ -541,11 +541,11 @@ theorem tail (hp : Placed code k)
   have hoB : outB = 1584 := rfl
   have e3 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 24 * len m0) (by omega)
   have hpre : SelectorPointPre st1.data := by
-    refine ⟨Transcript.stackOk_callee hS hk1 hrsp1 (by decide), ?_, ?_⟩
+    refine ⟨Transcript.stackOk_callee hS hk1 hrsp1 (by native_decide), ?_, ?_⟩
     · rw [hrsi, htl]
       exact ⟨fun j hj ↦ by rw [NativeRustcVm.addr_add_add]; exact hk1 _ (hF.or.1 _ (by rw [hoB]; omega)),
         show (out m0 + BitVec.ofNat 64 (24 * len m0)).toNat + 24 * tl m0 ≤ 2 ^ 64 by rw [e3]; omega⟩
-    · have ha := Transcript.apart_callee hF.oo hrsp1 hS1 (n' := 16) (by decide)
+    · have ha := Transcript.apart_callee hF.oo hrsp1 hS1 (n' := 16) (by native_decide)
       show NativeRustcX64.Apart (reg st1.data .rsi) (24 * (reg st1.data .rdx).toNat)
         (stackBelow st1.data 16) (16 + 8)
       rw [hrsi, htl]
@@ -570,7 +570,7 @@ theorem tail (hp : Placed code k)
     rw [Sym.inRange_iff hsn] at h2
     rw [Arrays.stackBelow_toNat hS1] at ho h2
     omega
-  have hb2 := body_after_call (n := 16) hb hS (by decide) (L := 8) (by decide) slots_ok hwf
+  have hb2 := body_after_call (n := 16) hb hS (by native_decide) (L := 8) (by native_decide) slots_ok hwf
     hb.mid_match hm1 hk hsp hw hsv hrsp2
     (fun p hp' ↦ hch p fun h ↦ hp' (h.elim (fun h ↦ Or.inl (hsub p h)) Or.inr)) hoa
   -- the copy kept by the call
@@ -632,7 +632,7 @@ theorem copyAll (hp : Placed code k)
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b2Offset)) (hc : Copy m0 0 st.data) (hl : 1 ≤ len m0) :
     Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
-  have h48 : 48 ≤ S := by decide
+  have h48 : 48 ≤ S := by native_decide
   have hlen := hF.len64
   have hwf := hc.body.wf (vars := fun _ ↦ 0) (ret := 0) hS h48
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf nofun hpc hc.body.mid_match
@@ -712,7 +712,7 @@ theorem stackPoint_spec (hp : Placed code k)
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hS := hF.stack
-  have h48 : 48 ≤ S := by decide
+  have h48 : 48 ≤ S := by native_decide
   have hlen := hF.len64
   have hS48 := stackOk_mono hS h48
   have hwf := frame_wf (m0 := m0) (m := m0) (vars := fun _ ↦ 0) (ret := 0) hS48 fun _ h ↦ h

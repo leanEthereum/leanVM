@@ -72,9 +72,9 @@ theorem slot3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c s : Nat
     rw [x11, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [e11, ofNat_ult' (by omega) (by decide)] at hpc1
+  rw [e11, ofNat_ult' (by omega) (by native_decide)] at hpc1
   have hpc1' := pc_of ((Arrays.pc_cond hpc1).2
-    (by rw [decide_eq_true (by omega : κ m0 c < 64)]; decide))
+    (by rw [decide_eq_true (by omega : κ m0 c < 64)]; native_decide))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b22Offset + b22.length = k + NativeRustcVmArm.Vm.PlacementsOf.b23Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b22_next])
   -- `b23`: the index
   refine regs_step (infix_of b23_in_code (by simp [b23]) hp) run_b23 (rk run_b23) hb1 hpc1'
@@ -90,7 +90,7 @@ theorem slot3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c s : Nat
     show (st1.data.regs.getXReg .X11).toBitVec.toNat = _; rw [hr1 .X11 rfl]; exact x11
   have v12 : ((Env.ofMachine st1.data []).regs .X12).toNat = s := by
     show (st1.data.regs.getXReg .X12).toBitVec.toNat = _; rw [hr1 .X12 rfl]; exact x12
-  have hp36 : 2 ^ κ m0 c ≤ 2 ^ 36 := Nat.pow_le_pow_right (by decide) hκ
+  have hp36 : 2 ^ κ m0 c ≤ 2 ^ 36 := Nat.pow_le_pow_right (by native_decide) hκ
   have hmul : s * 2 ^ κ m0 c ≤ 63 * 2 ^ 36 := Nat.mul_le_mul (by omega) hp36
   have hsh := shl_toNat (x := (Env.ofMachine st1.data []).regs .X12)
     (y := (Env.ofMachine st1.data []).regs .X11) v12 v11 (by omega) (by omega)

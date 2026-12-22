@@ -111,10 +111,10 @@ theorem lvl_a1 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineDat
       (fun st ↦ st.pc = r.pc (b39Offset + 21) ∧ A1St r c z st.data) ⟨m, r.pc b39Offset⟩ := by
   have hc17 := h.hc
   have hz := h.hz
-  refine Run.frameFallG r hp hpre b39a_in_code rfl (by decide) (k := []) (bs := []) (ws := [])
-    run_b39a (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
+  refine Run.frameFallG r hp hpre b39a_in_code rfl (by native_decide) (k := []) (bs := []) (ws := [])
+    run_b39a (by native_decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
   intro m₁ hm₁ hK₁ hkb
-  have hOut : Out r m m₁ := Out.of_kb hkb (by decide)
+  have hOut : Out r m m₁ := Out.of_kb hkb (by native_decide)
   have hleaf := r.leafOf_lt hc17
   have hP := r.pathNode_mem hK₁.2.1 hc17 hz
   have hcond : (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .lslv .W64 (.lit 1) (.reg .X25))
@@ -144,12 +144,12 @@ theorem lvl_a1 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineDat
     obtain ⟨c1, c2, c3⟩ := bytesAt_20' h.cur
     have hl := r.length_forsUpTo c z
     refine bytesAt_20 hl ?_ ?_ ?_
-    · exact r.write_load hm₁ (o := 12056) (a := 11256) (n := 8) le_rfl (by omega) (by decide) c1
+    · exact r.write_load hm₁ (o := 12056) (a := 11256) (n := 8) le_rfl (by omega) (by native_decide) c1
         (by simp [hl])
     · exact r.write_load hm₁ (o := 12056 + 8) (a := 11256 + 8) (n := 8) le_rfl (by omega)
-        (by decide) c2 (by simp [hl])
+        (by native_decide) c2 (by simp [hl])
     · exact r.write_load hm₁ (o := 12056 + 16) (a := 11256 + 16) (n := 4) (by omega) (by omega)
-        (by decide) c3 (by simp [hl])
+        (by native_decide) c3 (by simp [hl])
   have hx9 : Run.RegIs m₁ .X9 (r.off (r.selA c z).1) := by
     unfold Run.RegIs
     rw [hm₁.regs .X9 _ rfl, hsel8 _ _ _ hcond]
@@ -171,11 +171,11 @@ theorem lvl_a1 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineDat
     rw [r.load_word h.w64]
     rfl
   refine .done _ ⟨rfl, ⟨hK₁, h.ex.of_out hOut, hc17, hz,
-    h.fix.of_block hm₁ (by unfold KeepsF; decide), regIs_keep hm₁ rfl h.x19,
+    h.fix.of_block hm₁ (by unfold KeepsF; native_decide), regIs_keep hm₁ rfl h.x19,
     regIs_keep hm₁ rfl h.x22, h.x23.keep hm₁ rfl, regIs_keep hm₁ rfl h.x25,
     regIs_keep hm₁ rfl h.x26,
-    hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w56,
-    hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w64,
+    hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.w56,
+    hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.w64,
     regIs_ptr hm₁ rfl, regIs_lit hm₁ rfl, regIs_lit hm₁ rfl, hx13⟩, hx9, hx8, ?_, ?_⟩
   · unfold Run.selB Run.selA
     split
@@ -301,13 +301,13 @@ theorem lvl_b (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineData
       (fun st ↦ st.pc = r.pc (b39Offset + 23) ∧ BSt r c z st.data) ⟨m, r.pc (b39Offset + 21)⟩ := by
   have hc17 := h.core.hc
   have hz := h.core.hz
-  refine Run.ldFall r hp hpre b39b_in_code rfl (by decide) (x := .X9) (a := (r.selA c z).1)
+  refine Run.ldFall r hp hpre b39b_in_code rfl (by native_decide) (x := .X9) (a := (r.selA c z).1)
     run_b39b rfl rfl rfl h.core.keep (sel_le r hc17 hz).1 h.x9 ?_
   intro m₁ hm₁ hK₁ hd
   have hb1 := bytesAt_20' h.b1
   have hl := len_sel1 r hc17 hz
   have hOut : Out r m m₁ := Out.of_dmem hd
-  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; decide) hK₁
+  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; native_decide) hK₁
     (h.core.ex.of_out hOut) (wordAt_of_dmem hd h.core.w56) (wordAt_of_dmem hd h.core.w64), regIs_keep hm₁ rfl h.x8, bytesAt_of_dmem hd h.b2, ?_, ?_, ?_⟩
   · exact regB_ld hm₁ (o := 0) (n := 8) rfl hb1.1 (by simp [hl]) le_rfl
   · exact regB_ld hm₁ (o := 8) (n := 8) rfl hb1.2.1 (by simp [hl]) le_rfl
@@ -337,22 +337,22 @@ theorem lvl_c (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineData
       (fun st ↦ st.pc = r.pc (b39Offset + 26) ∧ CSt r c z st.data) ⟨m, r.pc (b39Offset + 23)⟩ := by
   have hc17 := h.core.hc
   have hz := h.core.hz
-  refine Run.frameFallG r hp hpre b39c_in_code rfl (by decide) (k := [])
-    (bs := []) (ws := []) run_b39c (by decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
+  refine Run.frameFallG r hp hpre b39c_in_code rfl (by native_decide) (k := [])
+    (bs := []) (ws := []) run_b39c (by native_decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
   intro m₁ hm₁ hK₁ hkb
-  have hOut : Out r m m₁ := Out.of_kb hkb (by decide)
+  have hOut : Out r m m₁ := Out.of_kb hkb (by native_decide)
   have hsel := sel_cases r c z
-  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; decide) hK₁
+  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; native_decide) hK₁
     (h.core.ex.of_out hOut)
-    (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.core.w56)
-    (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.core.w64),
+    (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.core.w56)
+    (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.core.w64),
     ?_, regIs_keep hm₁ rfl h.x8, ?_, regB_keep hm₁ rfl h.rb11, ?_, ?_⟩
   · unfold Run.RegIs
     rw [hm₁.regs .X27 _ rfl]
     exact h.core.x19
-  · exact sel_keep hc17 hz hK₁ (by decide) hkb hsel.2 h.b2
-  · exact write_reg hm₁ (o := 12856) (n := 8) (x := .X10) (by omega) (by decide) h.rb10
-  · exact write_reg hm₁ (o := 12872) (n := 4) (x := .X9) (by omega) (by decide) h.rb9
+  · exact sel_keep hc17 hz hK₁ (by native_decide) hkb hsel.2 h.b2
+  · exact write_reg hm₁ (o := 12856) (n := 8) (x := .X10) (by omega) (by native_decide) h.rb10
+  · exact write_reg hm₁ (o := 12872) (n := 4) (x := .X9) (by omega) (by native_decide) h.rb9
 
 theorem regIs_ld_ptr {m m₁ : MachineData} {a : Nat} {S : SState} {x : XReg}
     (hm : Match (Env.ofMachine m [(r.off a, 20)]) S m₁) (hs : S.reg x = some (.ptr 0 0)) :
@@ -380,13 +380,13 @@ theorem lvl_d (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineData
       (fun st ↦ st.pc = r.pc (b39Offset + 27) ∧ DSt r c z st.data) ⟨m, r.pc (b39Offset + 26)⟩ := by
   have hc17 := h.core.hc
   have hz := h.core.hz
-  refine Run.ldFall r hp hpre b39d_in_code rfl (by decide) (x := .X8) (a := (r.selA c z).2)
+  refine Run.ldFall r hp hpre b39d_in_code rfl (by native_decide) (x := .X8) (a := (r.selA c z).2)
     run_b39d rfl rfl rfl h.core.keep (sel_le r hc17 hz).2 h.x8 ?_
   intro m₁ hm₁ hK₁ hd
   have hb2 := bytesAt_20' h.b2
   have hl := len_sel2 r hc17 hz
   have hOut : Out r m m₁ := Out.of_dmem hd
-  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; decide) hK₁
+  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; native_decide) hK₁
     (h.core.ex.of_out hOut) (wordAt_of_dmem hd h.core.w56) (wordAt_of_dmem hd h.core.w64),
     regIs_keep hm₁ rfl h.x27, regIs_ld_ptr hm₁ rfl, bytesAt_of_dmem hd h.b2,
     regB_keep hm₁ rfl h.rb11, bytesAt_of_dmem hd h.p1, bytesAt_of_dmem hd h.p3, ?_, ?_⟩
@@ -413,21 +413,21 @@ theorem lvl_e (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineData
   have hl := len_sel1 r hc17 hz
   have hl8 : ((r.selB c z).1.take 8).length = 8 := by simp [hl]
   have hl4 : (((r.selB c z).1.drop 16).take 4).length = 4 := by simp [hl]
-  refine Run.frameFallG r hp hpre b39e_in_code rfl (by decide) (k := []) (bs := []) (ws := [])
-    run_b39e (by decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
+  refine Run.frameFallG r hp hpre b39e_in_code rfl (by native_decide) (k := []) (bs := []) (ws := [])
+    run_b39e (by native_decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
   intro m₁ hm₁ hK₁ hkb
-  have hOut : Out r m m₁ := Out.of_kb hkb (by decide)
-  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; decide) hK₁
+  have hOut : Out r m m₁ := Out.of_kb hkb (by native_decide)
+  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; native_decide) hK₁
     (h.core.ex.of_out hOut)
-    (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.core.w56)
-    (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.core.w64),
+    (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.core.w56)
+    (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.core.w64),
     regIs_keep hm₁ rfl h.x27, regIs_keep hm₁ rfl h.x8,
-    sel_keep hc17 hz hK₁ (by decide) hkb (sel_cases r c z).2 h.b2, ?_, regB_keep hm₁ rfl h.rd10,
+    sel_keep hc17 hz hK₁ (by native_decide) hkb (sel_cases r c z).2 h.b2, ?_, regB_keep hm₁ rfl h.rd10,
     regB_keep hm₁ rfl h.rd9⟩
   refine bytesAt_20 hl ?_ ?_ ?_
-  · exact hkb 12856 _ (by rw [hl8]; omega) (by rw [hl8]; decide) h.p1
-  · exact write_reg hm₁ (o := 12856 + 8) (n := 8) (x := .X11) (by omega) (by decide) h.rb11
-  · exact hkb (12856 + 16) _ (by rw [hl4]; omega) (by rw [hl4]; decide) h.p3
+  · exact hkb 12856 _ (by rw [hl8]; omega) (by rw [hl8]; native_decide) h.p1
+  · exact write_reg hm₁ (o := 12856 + 8) (n := 8) (x := .X11) (by omega) (by native_decide) h.rb11
+  · exact hkb (12856 + 16) _ (by rw [hl4]; omega) (by rw [hl4]; native_decide) h.p3
 
 /-- **After the second child's last load** (`b39f`). -/
 structure FSt (r : Run) (c z : Nat) (m : MachineData) : Prop where
@@ -445,13 +445,13 @@ theorem lvl_f (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineData
       (fun st ↦ st.pc = r.pc (b39Offset + 29) ∧ FSt r c z st.data) ⟨m, r.pc (b39Offset + 28)⟩ := by
   have hc17 := h.core.hc
   have hz := h.core.hz
-  refine Run.ldFall r hp hpre b39f_in_code rfl (by decide) (x := .X8) (a := (r.selA c z).2)
+  refine Run.ldFall r hp hpre b39f_in_code rfl (by native_decide) (x := .X8) (a := (r.selA c z).2)
     run_b39f rfl rfl rfl h.core.keep (sel_le r hc17 hz).2 h.x8 ?_
   intro m₁ hm₁ hK₁ hd
   have hb2 := bytesAt_20' h.b2
   have hl := len_sel2 r hc17 hz
   have hOut : Out r m m₁ := Out.of_dmem hd
-  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; decide) hK₁
+  refine .done _ ⟨rfl, h.core.of_piece hm₁ (by unfold KeepsC KeepsF; native_decide) hK₁
     (h.core.ex.of_out hOut) (wordAt_of_dmem hd h.core.w56) (wordAt_of_dmem hd h.core.w64),
     regIs_keep hm₁ rfl h.x27, bytesAt_of_dmem hd h.p,
     regB_keep hm₁ rfl h.rd10, regB_keep hm₁ rfl h.rd9, ?_⟩
@@ -487,8 +487,8 @@ theorem Run.memsetCallR (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
   refine ⟨r.memset_pre hpre hK₁.1 r0 r2 (by omega), fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memset_out r0 r2 hQ
   rw [r1] at hB
-  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **A node's children and address built, hasher A cleared** (`b40`): the tree's big-endian word
 in X19, `z` in X25, the leaf shifted by 24 in X26, `c` in X27. -/
@@ -520,12 +520,12 @@ theorem lvl_g (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat} {
   have hl2 := len_sel2 r hc17 hz
   have hk : KnownOK r m [(.X26, .lit 3)] := knownOK_lit h.core.x26 (knownOK_nil m)
   refine Run.memsetCallR r hp hpre hc b39g_in_code rfl (k := [(.X26, .lit 3)]) (bs := [])
-    (ws := []) run_b39g (by decide) h.core.keep hk trivial (r.litOK_nil m) (a := 7512) (n := 344)
+    (ws := []) run_b39g (by native_decide) h.core.keep hk trivial (r.litOK_nil m) (a := 7512) (n := 344)
     (fun m₁ hm₁ ↦ regIs_keep hm₁ rfl h.core.x0) (fun m₁ hm₁ ↦ regIs_keep hm₁ rfl h.core.x1)
-    (fun m₁ hm₁ ↦ regIs_keep hm₁ rfl h.core.x2) (by unfold Scratch; decide) ?_
+    (fun m₁ hm₁ ↦ regIs_keep hm₁ rfl h.core.x2) (by unfold Scratch; native_decide) ?_
   intro m₁ hm₁ hK₁ hkb m₂ hK₂ hS hkc hz0
   have hOut : Out r m m₂ :=
-    (Out.of_kb hkb (by decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
+    (Out.of_kb hkb (by native_decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by native_decide, by decide⟩)))
   have hidx : BytesAt m₁.dmem (r.off 6930)
       (be32 ((c <<< (10 - (z + 1))) + (r.leafOf c >>> (z + 1))).toUInt32) := by
     have hv : (List.range 4).map (byteOf ((Sym.un .rev .W32 (Sym.bin .orr .W32
@@ -551,30 +551,30 @@ theorem lvl_g (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat} {
     exact r.write_bytes hm₁ (o := 6926) (n := 4) (v := _) (by omega)
       (by intro i hi; interval_cases i <;> rfl) hv
   have htree : BytesAt m₁.dmem (r.off 6913) (be64 r.tree0) :=
-    write_reg hm₁ (o := 6913) (n := 8) (x := .X23) (by omega) (by decide)
+    write_reg hm₁ (o := 6913) (n := 8) (x := .X23) (by omega) (by native_decide)
       ((bytes_word _).trans h.core.x23)
   have hthree : BytesAt m₁.dmem (r.off 6921) [3] :=
-    r.write_bytes hm₁ (o := 6921) (n := 1) (v := .lit 3) (by omega) (by decide)
-      (by show (List.range 1).map (byteOf (BitVec.ofNat 64 3)) = [3]; decide)
+    r.write_bytes hm₁ (o := 6921) (n := 1) (v := .lit 3) (by omega) (by native_decide)
+      (by show (List.range 1).map (byteOf (BitVec.ofNat 64 3)) = [3]; native_decide)
   have hkp : BytesAt m₁.dmem (r.off 6922) (be32 r.leaf0.toUInt32) := by
-    refine write_reg hm₁ (o := 6922) (n := 4) (x := .X22) (by omega) (by decide) ?_
+    refine write_reg hm₁ (o := 6922) (n := 4) (x := .X22) (by omega) (by native_decide) ?_
     rw [h.core.x22]
     exact bytes_kp _ r.leaf0_lt_byte
   have hadrs : BytesAt m₁.dmem (r.off 6912) (r.nodeAdrsOf c z) := by
     rw [Run.nodeAdrsOf, r.forsNodeAdrs_eq']
     exact bytesAt_cat (n := 1) rfl
-      (r.write_bytes hm₁ (o := 6912) (n := 1) (v := .lit 0) (by omega) (by decide)
-        (by show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0]; decide))
+      (r.write_bytes hm₁ (o := 6912) (n := 1) (v := .lit 0) (by omega) (by native_decide)
+        (by show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0]; native_decide))
       (bytesAt_cat (n := 8) (length_be64' _) htree (bytesAt_cat (n := 1) rfl hthree
         (bytesAt_cat (n := 4) rfl hkp (bytesAt_cat (n := 4) rfl hheight hidx))))
   have hp2 : BytesAt m₁.dmem (r.off 12876) (r.selB c z).2 := by
     refine bytesAt_20 hl2 ?_ ?_ ?_
-    · exact write_reg hm₁ (o := 12876) (n := 8) (x := .X10) (by omega) (by decide) h.rd10
-    · exact write_reg hm₁ (o := 12876 + 8) (n := 8) (x := .X9) (by omega) (by decide) h.rd9
-    · exact write_reg hm₁ (o := 12876 + 16) (n := 4) (x := .X8) (by omega) (by decide) h.rd8
+    · exact write_reg hm₁ (o := 12876) (n := 8) (x := .X10) (by omega) (by native_decide) h.rd10
+    · exact write_reg hm₁ (o := 12876 + 8) (n := 8) (x := .X9) (by omega) (by native_decide) h.rd9
+    · exact write_reg hm₁ (o := 12876 + 16) (n := 4) (x := .X8) (by omega) (by native_decide) h.rd8
   have hpair : BytesAt m₁.dmem (r.off 12856) (r.childrenOf c z) := by
     rw [r.childrenOf_eq]
-    exact bytesAt_cat (n := 20) hl1 (hkb 12856 _ (by omega) (by rw [hl1]; decide) h.p) hp2
+    exact bytesAt_cat (n := 20) hl1 (hkb 12856 _ (by omega) (by rw [hl1]; native_decide) h.p) hp2
   have hla : (r.nodeAdrsOf c z).length = 22 := r.length_forsNodeAdrs _ _ _
   have hlp : (r.childrenOf c z).length = 40 := by
     rw [r.childrenOf_eq, List.length_append, hl1, hl2]
@@ -585,15 +585,15 @@ theorem lvl_g (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat} {
     rw [h.core.x22]
     exact trunc_kp _ r.leaf0_lt_byte
   refine .done _ ⟨rfl, hK₂, h.core.ex.of_out hOut, hc17, hz,
-    (h.core.fix.of_block hm₁ (by unfold KeepsF; decide)).of_saved hS,
-    BeIn.of_saved hS (by decide) (BeIn.move hm₁ rfl h.core.x23),
-    regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h.core.x25),
-    regIs_of_saved hS (by decide) hx26,
-    regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h.x27),
-    hkc 56 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide))
-      (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.core.w56),
-    hkc 64 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide))
-      (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.core.w64),
+    (h.core.fix.of_block hm₁ (by unfold KeepsF; native_decide)).of_saved hS,
+    BeIn.of_saved hS (by native_decide) (BeIn.move hm₁ rfl h.core.x23),
+    regIs_of_saved hS (by native_decide) (regIs_keep hm₁ rfl h.core.x25),
+    regIs_of_saved hS (by native_decide) hx26,
+    regIs_of_saved hS (by native_decide) (regIs_keep hm₁ rfl h.x27),
+    hkc 56 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; native_decide))
+      (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.core.w56),
+    hkc 64 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; native_decide))
+      (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.core.w64),
     hkc 6912 _ (by rw [hla]; omega) (Or.inl (by omega)) hadrs,
     hkc 12856 _ (by rw [hlp]; omega) (Or.inr (by omega)) hpair, hz0⟩
 
@@ -670,8 +670,8 @@ theorem HC.of_call {c z a n : Nat} {S : SState} {m m₁ m₂ : MachineData} (h :
   have hlp := length_childrenOf r h.hc h.hz
   have hOut : Out r m₁ m₂ := Out.of_kc hkc (Or.inr (Or.inl ⟨by omega, by omega⟩))
   exact ⟨hK₂, h₁.ex.of_out hOut, h.hc, h.hz, h₁.fix.of_saved hSv,
-    BeIn.of_saved hSv (by decide) h₁.x19, regIs_of_saved hSv (by decide) h₁.x25,
-    regIs_of_saved hSv (by decide) h₁.x26, regIs_of_saved hSv (by decide) h₁.x27,
+    BeIn.of_saved hSv (by native_decide) h₁.x19, regIs_of_saved hSv (by native_decide) h₁.x25,
+    regIs_of_saved hSv (by native_decide) h₁.x26, regIs_of_saved hSv (by native_decide) h₁.x27,
     hkc 56 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; omega)) h₁.w56,
     hkc 64 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; omega)) h₁.w64,
     hkc 6912 _ (by rw [hla]; omega) (Or.inl (by omega)) h₁.adrs,
@@ -690,18 +690,18 @@ theorem hash_b40 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineD
   have h0 : BytesAt m.dmem (r.off 7848) (wordBytes (0 : Nat).toUInt64) := by
     have := bytesAt_slice' h.zero 336 8
     have e : ((List.replicate 344 (0 : UInt8)).drop 336).take 8 = wordBytes (0 : Nat).toUInt64 := by
-      decide
+      native_decide
     rw [e] at this
     exact this
   have hl20 : r.seed.length = 20 := r.length_seed
   have hla : (r.nodeAdrsOf c z).length = 22 := length_nodeAdrsOf r c z
   have hlp : (r.childrenOf c z).length = 40 := length_childrenOf r hc17 hz
-  refine Run.frameBrG r hp hpre b40_in_code (by decide) (k := [(.X20, .ptr 0 7712)]) (bs := [])
-    (ws := [litE 7848 0]) run_b40 (by decide) h.keep hk trivial
+  refine Run.frameBrG r hp hpre b40_in_code (by native_decide) (k := [(.X20, .ptr 0 7712)]) (bs := [])
+    (ws := [litE 7848 0]) run_b40 (by native_decide) h.keep hk trivial
     (r.litOK_cons (o := 7848) (v := 0) h0 (r.litOK_nil m))
     (fun env st hpc ↦ pcOk_true (r.label_of_block hp b43_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  have hOut : Out r m m₁ := Out.of_kb hkb (by decide)
+  have hOut : Out r m m₁ := Out.of_kb hkb (by native_decide)
   have hsd := bytesAt_20' (seed_mem h.keep.2.1 : BytesAt m.dmem (r.off 72) r.seed)
   have hz200 : BytesAt m.dmem (r.off 7512) (List.replicate 200 0) :=
     bytesAt_prefix (q := List.replicate 144 0) (by rw [← List.replicate_add]; exact h.zero)
@@ -709,20 +709,20 @@ theorem hash_b40 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineD
     ⟨regIs_ptr hm₁ rfl, regIs_keep hm₁ rfl h.fix.x24⟩,
     h.x19.keep hm₁ rfl, regIs_keep hm₁ rfl h.x25, regIs_keep hm₁ rfl h.x26,
     regIs_keep hm₁ rfl h.x27,
-    hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w56,
-    hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w64,
-    hkb 6912 _ (by rw [hla]; omega) (by rw [hla]; decide) h.adrs,
-    hkb 12856 _ (by rw [hlp]; omega) (by rw [hlp]; decide) h.pair,
-    hkb 7512 _ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide) hz200⟩,
+    hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.w56,
+    hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.w64,
+    hkb 6912 _ (by rw [hla]; omega) (by rw [hla]; native_decide) h.adrs,
+    hkb 12856 _ (by rw [hlp]; omega) (by rw [hlp]; native_decide) h.pair,
+    hkb 7512 _ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; native_decide) hz200⟩,
     ?_, ?_, ?_⟩⟩
   · refine bytesAt_20 hl20 ?_ ?_ ?_
-    · exact r.write_load hm₁ (o := 7712) (a := 72) (n := 8) le_rfl (by omega) (by decide) hsd.1
+    · exact r.write_load hm₁ (o := 7712) (a := 72) (n := 8) le_rfl (by omega) (by native_decide) hsd.1
         (by simp [hl20])
-    · exact r.write_load hm₁ (o := 7712 + 8) (a := 72 + 8) (n := 8) le_rfl (by omega) (by decide)
+    · exact r.write_load hm₁ (o := 7712 + 8) (a := 72 + 8) (n := 8) le_rfl (by omega) (by native_decide)
         hsd.2.1 (by simp [hl20])
     · exact r.write_load hm₁ (o := 7712 + 16) (a := 72 + 16) (n := 4) (by omega) (by omega)
-        (by decide) hsd.2.2 (by simp [hl20])
-  · exact r.write_bytes hm₁ (o := 7848) (n := 8) (v := .lit 20) (by omega) (by decide)
+        (by native_decide) hsd.2.2 (by simp [hl20])
+  · exact r.write_bytes hm₁ (o := 7848) (n := 8) (v := .lit 20) (by omega) (by native_decide)
       (bytes_word (BitVec.ofNat 64 20))
   · exact regIs_lit hm₁ rfl
 
@@ -737,15 +737,15 @@ theorem hash_b43 (hp : Placed code r.k) (hpre : r.Pre) {c z L N : Nat} {pre : Li
       (fun st ↦ st.pc = r.pc b45Offset ∧ HSt r c z pre L st.data ∧
         Run.RegIs st.data .X28 (BitVec.ofNat 64 22) ∧ Run.RegIs st.data .X21 (r.off 6912))
       ⟨m, r.pc b43Offset⟩ := by
-  refine Run.frameBrG r hp hpre b43_in_code (by decide) (k := []) (bs := []) (ws := []) run_b43
-    (by decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m)
+  refine Run.frameBrG r hp hpre b43_in_code (by native_decide) (k := []) (bs := []) (ws := []) run_b43
+    (by native_decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m)
     (fun env st hpc ↦ pcOk_jump (r.label_of_block hp b45_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_keep hm₁ rfl h.x23⟩, regIs_lit hm₁ rfl, regIs_ptr hm₁ rfl⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The first chunk's bounds** (`b45`). -/
 theorem hash_b45 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -758,17 +758,17 @@ theorem hash_b45 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       ⟨m, r.pc b45Offset⟩ := by
   have hk : KnownOK r m [(.X24, .lit 136), (.X23, .lit 20), (.X28, .lit 22), (.X21, .ptr 0 6912)] :=
     knownOK_lit h.core.fix.x24 (knownOK_lit h.x23 (knownOK_lit h28 (knownOK_ptr h21 (knownOK_nil m))))
-  refine Run.frameBrG r hp hpre b45_in_code (j' := b46Offset) (by decide) (k := [(.X24, .lit 136),
+  refine Run.frameBrG r hp hpre b45_in_code (j' := b46Offset) (by native_decide) (k := [(.X24, .lit 136),
     (.X23, .lit 20), (.X28, .lit 22), (.X21, .ptr 0 6912)]) (bs := []) (ws := []) run_b45
-    (by decide) h.core.keep hk trivial (r.litOK_nil m)
-    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
+    (by native_decide) h.core.keep hk trivial (r.litOK_nil m)
+    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by native_decide))) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_lit hm₁ rfl), ?_,
     ?_, regIs_lit hm₁ rfl⟩, regIs_lit hm₁ rfl, regIs_ptr hm₁ rfl, regIs_lit hm₁ rfl,
     regIs_lit hm₁ rfl⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The first chunk's second bound** (`b46`). -/
 theorem hash_b46 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -782,17 +782,17 @@ theorem hash_b46 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       ⟨m, r.pc b46Offset⟩ := by
   have hk : KnownOK r m [(.X1, .lit 42), (.X23, .lit 20)] :=
     knownOK_lit h1 (knownOK_lit h.x23 (knownOK_nil m))
-  refine Run.frameBrG r hp hpre b46_in_code (j' := b47Offset) (by decide)
-    (k := [(.X1, .lit 42), (.X23, .lit 20)]) (bs := []) (ws := []) run_b46 (by decide)
+  refine Run.frameBrG r hp hpre b46_in_code (j' := b47Offset) (by native_decide)
+    (k := [(.X1, .lit 42), (.X23, .lit 20)]) (bs := []) (ws := []) run_b46 (by native_decide)
     h.core.keep hk trivial (r.litOK_nil m)
-    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
+    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by native_decide))) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_lit hm₁ rfl⟩, regIs_keep hm₁ rfl h28,
     regIs_keep hm₁ rfl h21, regIs_keep hm₁ rfl h22⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The address copied into the buffer** (`b47`, `memcpy`). -/
 theorem hash_b47 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat}
@@ -809,23 +809,23 @@ theorem hash_b47 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
     knownOK_ptr h.core.fix.x20 (knownOK_lit h.x23 (knownOK_ptr h21 (knownOK_lit h22 (knownOK_nil m))))
   have hla := length_nodeAdrsOf r c z
   refine Run.memcpyCallG r hp hpre hc b47_in_code rfl (k := [(.X20, .ptr 0 7712), (.X23, .lit 20),
-    (.X21, .ptr 0 6912), (.X22, .lit 22)]) (bs := []) (ws := []) run_b47 (by decide) h.core.keep hk
+    (.X21, .ptr 0 6912), (.X22, .lit 22)]) (bs := []) (ws := []) run_b47 (by native_decide) h.core.keep hk
     trivial (r.litOK_nil m) (a := 7732) (b := 6912) (n := 22) rfl rfl rfl
-    (by unfold Scratch; decide) (by omega) (Or.inr (by omega)) hla ?_
+    (by unfold Scratch; native_decide) (by omega) (Or.inr (by omega)) hla ?_
   intro m₁ hm₁ hK₁ hkb
-  refine ⟨hkb 6912 _ (by rw [hla]; omega) (by rw [hla]; decide) h.core.adrs, ?_⟩
+  refine ⟨hkb 6912 _ (by rw [hla]; omega) (by rw [hla]; native_decide) h.core.adrs, ?_⟩
   intro m₂ hK₂ hS hkc hB
-  refine .done _ ⟨rfl, ⟨h.core.of_call hm₁ hK₁ hkb (by decide) (regIs_ptr hm₁ rfl)
+  refine .done _ ⟨rfl, ⟨h.core.of_call hm₁ hK₁ hkb (by native_decide) (regIs_ptr hm₁ rfl)
     (regIs_keep hm₁ rfl h.core.fix.x24) hK₂ hS hkc ⟨by omega, by omega⟩,
     ?_, ?_,
-    regIs_of_saved hS (by decide) (regIs_lit hm₁ rfl)⟩,
-    regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h28),
-    regIs_of_saved hS (by decide) (regIs_ptr hm₁ rfl), regIs_of_saved hS (by decide) (regIs_lit hm₁ rfl)⟩
+    regIs_of_saved hS (by native_decide) (regIs_lit hm₁ rfl)⟩,
+    regIs_of_saved hS (by native_decide) (regIs_keep hm₁ rfl h28),
+    regIs_of_saved hS (by native_decide) (regIs_ptr hm₁ rfl), regIs_of_saved hS (by native_decide) (regIs_lit hm₁ rfl)⟩
   · refine bytesAt_cat (n := 20) (by rw [hn]) ?_ hB
     exact hkc 7712 _ (by omega) (Or.inl (by omega))
-      (hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf)
+      (hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf)
   · exact hkc 7848 _ (by rw [length_wordBytes]; omega) (Or.inr (by omega))
-      (hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len)
+      (hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len)
 
 /-- **The first chunk accounted for** (`b48`). -/
 theorem hash_b48 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -839,17 +839,17 @@ theorem hash_b48 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       ⟨m, r.pc b48Offset⟩ := by
   have hk : KnownOK r m [(.X22, .lit 22)] := knownOK_lit h22 (knownOK_nil m)
   have h20 : BytesAt m.dmem (r.off 7848) (wordBytes (20 : Nat).toUInt64) := h.len
-  refine Run.frameBrG r hp hpre b48_in_code (by decide) (k := [(.X22, .lit 22)]) (bs := [])
-    (ws := [litE 7848 20]) run_b48 (by decide) h.core.keep hk trivial
+  refine Run.frameBrG r hp hpre b48_in_code (by native_decide) (k := [(.X22, .lit 22)]) (bs := [])
+    (ws := [litE 7848 20]) run_b48 (by native_decide) h.core.keep hk trivial
     (r.litOK_cons (o := 7848) (v := 20) h20 (r.litOK_nil m))
     (fun env st hpc ↦ pcOk_true (r.label_of_block hp b44_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_lit hm₁ rfl⟩, regIs_keep hm₁ rfl h28,
     regIs_keep hm₁ rfl h21, regIs_lit hm₁ rfl⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact r.write_bytes hm₁ (o := 7848) (n := 8) (v := .lit 42) (by omega) (by decide)
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact r.write_bytes hm₁ (o := 7848) (n := 8) (v := .lit 42) (by omega) (by native_decide)
       (bytes_word (BitVec.ofNat 64 42))
 
 /-- **The first chunk done** (`b44`): the address is all of the first input. -/
@@ -861,16 +861,16 @@ theorem hash_b44 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       (fun st ↦ st.pc = r.pc b51Offset ∧ HSt r c z pre 42 st.data) ⟨m, r.pc b44Offset⟩ := by
   have hk : KnownOK r m [(.X28, .lit 22), (.X22, .lit 22), (.X21, .ptr 0 6912)] :=
     knownOK_lit h28 (knownOK_lit h22 (knownOK_ptr h21 (knownOK_nil m)))
-  refine Run.frameBrG r hp hpre b44_in_code (by decide)
+  refine Run.frameBrG r hp hpre b44_in_code (by native_decide)
     (k := [(.X28, .lit 22), (.X22, .lit 22), (.X21, .ptr 0 6912)]) (bs := []) (ws := [])
-    run_b44 (by decide) h.core.keep hk trivial (r.litOK_nil m)
+    run_b44 (by native_decide) h.core.keep hk trivial (r.litOK_nil m)
     (fun env st hpc ↦ pcOk_true (r.label_of_block hp b51_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_keep hm₁ rfl h.x23⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The second input's registers set** (`b51`). -/
 theorem hash_b51 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -879,16 +879,16 @@ theorem hash_b51 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       (fun st ↦ st.pc = r.pc b53Offset ∧ HSt r c z pre 42 st.data ∧
         Run.RegIs st.data .X28 (BitVec.ofNat 64 40) ∧ Run.RegIs st.data .X21 (r.off 12856))
       ⟨m, r.pc b51Offset⟩ := by
-  refine Run.frameBrG r hp hpre b51_in_code (by decide) (k := []) (bs := []) (ws := []) run_b51
-    (by decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m)
+  refine Run.frameBrG r hp hpre b51_in_code (by native_decide) (k := []) (bs := []) (ws := []) run_b51
+    (by native_decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m)
     (fun env st hpc ↦ pcOk_jump (r.label_of_block hp b53_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_keep hm₁ rfl h.x23⟩, regIs_lit hm₁ rfl,
     regIs_ptr hm₁ rfl⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The second chunk's bounds** (`b53`). -/
 theorem hash_b53 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -901,17 +901,17 @@ theorem hash_b53 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       ⟨m, r.pc b53Offset⟩ := by
   have hk : KnownOK r m [(.X24, .lit 136), (.X23, .lit 42), (.X28, .lit 40), (.X21, .ptr 0 12856)] :=
     knownOK_lit h.core.fix.x24 (knownOK_lit h.x23 (knownOK_lit h28 (knownOK_ptr h21 (knownOK_nil m))))
-  refine Run.frameBrG r hp hpre b53_in_code (j' := b54Offset) (by decide) (k := [(.X24, .lit 136),
+  refine Run.frameBrG r hp hpre b53_in_code (j' := b54Offset) (by native_decide) (k := [(.X24, .lit 136),
     (.X23, .lit 42), (.X28, .lit 40), (.X21, .ptr 0 12856)]) (bs := []) (ws := []) run_b53
-    (by decide) h.core.keep hk trivial (r.litOK_nil m)
-    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
+    (by native_decide) h.core.keep hk trivial (r.litOK_nil m)
+    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by native_decide))) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_lit hm₁ rfl),
     ?_, ?_, regIs_lit hm₁ rfl⟩, regIs_lit hm₁ rfl, regIs_ptr hm₁ rfl,
     regIs_lit hm₁ rfl, regIs_lit hm₁ rfl⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The second chunk's second bound** (`b54`). -/
 theorem hash_b54 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -925,17 +925,17 @@ theorem hash_b54 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       ⟨m, r.pc b54Offset⟩ := by
   have hk : KnownOK r m [(.X1, .lit 82), (.X23, .lit 42)] :=
     knownOK_lit h1 (knownOK_lit h.x23 (knownOK_nil m))
-  refine Run.frameBrG r hp hpre b54_in_code (j' := b55Offset) (by decide)
-    (k := [(.X1, .lit 82), (.X23, .lit 42)]) (bs := []) (ws := []) run_b54 (by decide)
+  refine Run.frameBrG r hp hpre b54_in_code (j' := b55Offset) (by native_decide)
+    (k := [(.X1, .lit 82), (.X23, .lit 42)]) (bs := []) (ws := []) run_b54 (by native_decide)
     h.core.keep hk trivial (r.litOK_nil m)
-    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
+    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by native_decide))) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_lit hm₁ rfl⟩, regIs_keep hm₁ rfl h28,
     regIs_keep hm₁ rfl h21, regIs_keep hm₁ rfl h22⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- **The children copied into the buffer** (`b55`, `memcpy`). -/
 theorem hash_b55 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat}
@@ -952,23 +952,23 @@ theorem hash_b55 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
     knownOK_ptr h.core.fix.x20 (knownOK_lit h.x23 (knownOK_ptr h21 (knownOK_lit h22 (knownOK_nil m))))
   have hlp := length_childrenOf r h.core.hc h.core.hz
   refine Run.memcpyCallG r hp hpre hc b55_in_code rfl (k := [(.X20, .ptr 0 7712), (.X23, .lit 42),
-    (.X21, .ptr 0 12856), (.X22, .lit 40)]) (bs := []) (ws := []) run_b55 (by decide) h.core.keep hk
+    (.X21, .ptr 0 12856), (.X22, .lit 40)]) (bs := []) (ws := []) run_b55 (by native_decide) h.core.keep hk
     trivial (r.litOK_nil m) (a := 7754) (b := 12856) (n := 40) rfl rfl rfl
-    (by unfold Scratch; decide) (by omega) (Or.inl (by omega)) hlp ?_
+    (by unfold Scratch; native_decide) (by omega) (Or.inl (by omega)) hlp ?_
   intro m₁ hm₁ hK₁ hkb
-  refine ⟨hkb 12856 _ (by rw [hlp]; omega) (by rw [hlp]; decide) h.core.pair, ?_⟩
+  refine ⟨hkb 12856 _ (by rw [hlp]; omega) (by rw [hlp]; native_decide) h.core.pair, ?_⟩
   intro m₂ hK₂ hS hkc hB
-  refine .done _ ⟨rfl, ⟨h.core.of_call hm₁ hK₁ hkb (by decide) (regIs_ptr hm₁ rfl)
+  refine .done _ ⟨rfl, ⟨h.core.of_call hm₁ hK₁ hkb (by native_decide) (regIs_ptr hm₁ rfl)
     (regIs_keep hm₁ rfl h.core.fix.x24) hK₂ hS hkc ⟨by omega, by omega⟩,
     ?_, ?_,
-    regIs_of_saved hS (by decide) (regIs_lit hm₁ rfl)⟩,
-    regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h28),
-    regIs_of_saved hS (by decide) (regIs_ptr hm₁ rfl), regIs_of_saved hS (by decide) (regIs_lit hm₁ rfl)⟩
+    regIs_of_saved hS (by native_decide) (regIs_lit hm₁ rfl)⟩,
+    regIs_of_saved hS (by native_decide) (regIs_keep hm₁ rfl h28),
+    regIs_of_saved hS (by native_decide) (regIs_ptr hm₁ rfl), regIs_of_saved hS (by native_decide) (regIs_lit hm₁ rfl)⟩
   · refine bytesAt_cat (n := 42) (by rw [hn]) ?_ hB
     exact hkc 7712 _ (by omega) (Or.inl (by omega))
-      (hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf)
+      (hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf)
   · exact hkc 7848 _ (by rw [length_wordBytes]; omega) (Or.inr (by omega))
-      (hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len)
+      (hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len)
 
 /-- **The second chunk accounted for** (`b56`). -/
 theorem hash_b56 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List UInt8}
@@ -982,17 +982,17 @@ theorem hash_b56 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       ⟨m, r.pc b56Offset⟩ := by
   have hk : KnownOK r m [(.X22, .lit 40)] := knownOK_lit h22 (knownOK_nil m)
   have h42 : BytesAt m.dmem (r.off 7848) (wordBytes (42 : Nat).toUInt64) := h.len
-  refine Run.frameBrG r hp hpre b56_in_code (by decide) (k := [(.X22, .lit 40)]) (bs := [])
-    (ws := [litE 7848 42]) run_b56 (by decide) h.core.keep hk trivial
+  refine Run.frameBrG r hp hpre b56_in_code (by native_decide) (k := [(.X22, .lit 40)]) (bs := [])
+    (ws := [litE 7848 42]) run_b56 (by native_decide) h.core.keep hk trivial
     (r.litOK_cons (o := 7848) (v := 42) h42 (r.litOK_nil m))
     (fun env st hpc ↦ pcOk_true (r.label_of_block hp b52_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_lit hm₁ rfl⟩, regIs_keep hm₁ rfl h28,
     regIs_keep hm₁ rfl h21, regIs_lit hm₁ rfl⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact r.write_bytes hm₁ (o := 7848) (n := 8) (v := .lit 82) (by omega) (by decide)
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact r.write_bytes hm₁ (o := 7848) (n := 8) (v := .lit 82) (by omega) (by native_decide)
       (bytes_word (BitVec.ofNat 64 82))
 
 /-- **The second chunk done** (`b52`). -/
@@ -1004,16 +1004,16 @@ theorem hash_b52 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {pre : List U
       (fun st ↦ st.pc = r.pc b59Offset ∧ HSt r c z pre 82 st.data) ⟨m, r.pc b52Offset⟩ := by
   have hk : KnownOK r m [(.X28, .lit 40), (.X22, .lit 40), (.X21, .ptr 0 12856)] :=
     knownOK_lit h28 (knownOK_lit h22 (knownOK_ptr h21 (knownOK_nil m)))
-  refine Run.frameBrG r hp hpre b52_in_code (by decide)
+  refine Run.frameBrG r hp hpre b52_in_code (by native_decide)
     (k := [(.X28, .lit 40), (.X22, .lit 40), (.X21, .ptr 0 12856)]) (bs := []) (ws := [])
-    run_b52 (by decide) h.core.keep hk trivial (r.litOK_nil m)
+    run_b52 (by native_decide) h.core.keep hk trivial (r.litOK_nil m)
     (fun env st hpc ↦ pcOk_true (r.label_of_block hp b59_in_code rfl) hpc) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, h.core.of_frame hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, h.core.of_frame hm₁ hK₁ hkb (by native_decide)
     (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24),
     ?_, ?_, regIs_keep hm₁ rfl h.x23⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
-  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.len
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
+  · exact hkb 7848 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide) h.len
 
 /-- What the last blocks of the hash keep. -/
 structure HE (r : Run) (c z : Nat) (m : MachineData) : Prop where
@@ -1058,8 +1058,8 @@ theorem HE.of_call {c z a n : Nat} {S : SState} {m m₁ m₂ : MachineData} (h :
     (ha : (6884 ≤ a ∧ a + n ≤ 13792) ∨ (15256 ≤ a ∧ a + n ≤ 15456)) : HE r c z m₂ := by
   have h₁ := h.of_frame hm hK₁ hkb hS r20 r24
   exact ⟨hK₂, h₁.ex.of_out (Out.of_kc hkc (Or.inr ha)), h.hc, h.hz, h₁.fix.of_saved hSv,
-    BeIn.of_saved hSv (by decide) h₁.x19, regIs_of_saved hSv (by decide) h₁.x25,
-    regIs_of_saved hSv (by decide) h₁.x26, regIs_of_saved hSv (by decide) h₁.x27,
+    BeIn.of_saved hSv (by native_decide) h₁.x19, regIs_of_saved hSv (by native_decide) h₁.x25,
+    regIs_of_saved hSv (by native_decide) h₁.x26, regIs_of_saved hSv (by native_decide) h₁.x27,
     hkc 56 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; omega)) h₁.w56,
     hkc 64 _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; omega)) h₁.w64⟩
 
@@ -1077,19 +1077,19 @@ theorem hash_b59 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = r.pc b60Offset ∧ HF r c z T st.data) ⟨m, r.pc b59Offset⟩ := by
   refine Run.memcpyCallG r hp hpre hc b59_in_code rfl (k := []) (bs := []) (ws := []) run_b59
-    (by decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 15256) (b := 7512)
-    (n := 200) rfl rfl rfl (by unfold Scratch; decide) (by omega) (Or.inr (by omega))
+    (by native_decide) h.core.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 15256) (b := 7512)
+    (n := 200) rfl rfl rfl (by unfold Scratch; native_decide) (by omega) (Or.inr (by omega))
     (bs' := List.replicate 200 0) (List.length_replicate ..) ?_
   intro m₁ hm₁ hK₁ hkb
   refine ⟨hkb 7512 _ (by rw [List.length_replicate]; omega)
-    (by rw [List.length_replicate]; decide) h.core.zero, ?_⟩
+    (by rw [List.length_replicate]; native_decide) h.core.zero, ?_⟩
   intro m₂ hK₂ hS hkc hB
-  refine .done _ ⟨rfl, ⟨h.core.toHE.of_call hm₁ hK₁ hkb (by decide)
+  refine .done _ ⟨rfl, ⟨h.core.toHE.of_call hm₁ hK₁ hkb (by native_decide)
       (regIs_keep hm₁ rfl h.core.fix.x20) (regIs_keep hm₁ rfl h.core.fix.x24) hK₂ hS hkc
       (Or.inr ⟨by omega, by omega⟩),
-    regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h.x23), ?_, hB⟩⟩
+    regIs_of_saved hS (by native_decide) (regIs_keep hm₁ rfl h.x23), ?_, hB⟩⟩
   exact hkc 7712 _ (by omega) (Or.inl (by omega))
-    (hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf)
+    (hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf)
 
 /-- **The buffer's size checked** (`b60`). -/
 theorem hash_b60 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {T : List UInt8}
@@ -1097,15 +1097,15 @@ theorem hash_b60 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {T : List UIn
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = r.pc b61Offset ∧ HF r c z T st.data) ⟨m, r.pc b60Offset⟩ := by
   have hk : KnownOK r m [(.X23, .lit 82)] := knownOK_lit h.x23 (knownOK_nil m)
-  refine Run.frameBrG r hp hpre b60_in_code (j' := b61Offset) (by decide) (k := [(.X23, .lit 82)])
-    (bs := []) (ws := []) run_b60 (by decide) h.e.keep hk trivial (r.litOK_nil m)
-    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
+  refine Run.frameBrG r hp hpre b60_in_code (j' := b61Offset) (by native_decide) (k := [(.X23, .lit 82)])
+    (bs := []) (ws := []) run_b60 (by native_decide) h.e.keep hk trivial (r.litOK_nil m)
+    (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by native_decide))) ?_
   intro m₁ hm₁ hK₁ hkb
-  refine .done _ ⟨rfl, h.e.of_frame hm₁ hK₁ hkb (by decide) (regIs_keep hm₁ rfl h.e.fix.x20)
+  refine .done _ ⟨rfl, h.e.of_frame hm₁ hK₁ hkb (by native_decide) (regIs_keep hm₁ rfl h.e.fix.x20)
     (regIs_keep hm₁ rfl h.e.fix.x24), regIs_lit hm₁ rfl, ?_, ?_⟩
-  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf
+  · exact hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf
   · exact hkb 15256 _ (by rw [List.length_replicate]; omega)
-      (by rw [List.length_replicate]; decide) h.st
+      (by rw [List.length_replicate]; native_decide) h.st
 
 /-- **The padded block's buffer** at `13656`. -/
 structure HK (r : Run) (c z : Nat) (T : List UInt8) (m : MachineData) : Prop where
@@ -1122,21 +1122,21 @@ theorem hash_b61 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
   have hk : KnownOK r m [(.X20, .ptr 0 7712), (.X23, .lit 82)] :=
     knownOK_ptr h.e.fix.x20 (knownOK_lit h.x23 (knownOK_nil m))
   refine Run.memcpyCallG r hp hpre hc b61_in_code rfl (k := [(.X20, .ptr 0 7712), (.X23, .lit 82)])
-    (bs := []) (ws := []) run_b61 (by decide) h.e.keep hk trivial (r.litOK_nil m) (a := 13656)
-    (b := 7712) (n := 82) rfl rfl rfl (by unfold Scratch; decide) (by omega) (Or.inr (by omega))
+    (bs := []) (ws := []) run_b61 (by native_decide) h.e.keep hk trivial (r.litOK_nil m) (a := 13656)
+    (b := 7712) (n := 82) rfl rfl rfl (by unfold Scratch; native_decide) (by omega) (Or.inr (by omega))
     hT ?_
   intro m₁ hm₁ hK₁ hkb
-  refine ⟨hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by decide) le_rfl (by omega)) h.buf, ?_⟩
+  refine ⟨hkb 7712 _ (by omega) (noWriteIn_mono (n := 136) (by native_decide) le_rfl (by omega)) h.buf, ?_⟩
   intro m₂ hK₂ hS hkc hB
-  refine .done _ ⟨rfl, h.e.of_call hm₁ hK₁ hkb (by decide) (regIs_ptr hm₁ rfl)
+  refine .done _ ⟨rfl, h.e.of_call hm₁ hK₁ hkb (by native_decide) (regIs_ptr hm₁ rfl)
       (regIs_keep hm₁ rfl h.e.fix.x24) hK₂ hS hkc (Or.inl ⟨by omega, by omega⟩),
-    regIs_of_saved hS (by decide) (regIs_lit hm₁ rfl), ?_, ?_⟩
+    regIs_of_saved hS (by native_decide) (regIs_lit hm₁ rfl), ?_, ?_⟩
   · exact hkc 15256 _ (by rw [List.length_replicate]; omega) (Or.inr (by omega))
       (hkb 15256 _ (by rw [List.length_replicate]; omega)
-        (by rw [List.length_replicate]; decide) h.st)
+        (by rw [List.length_replicate]; native_decide) h.st)
   · refine bytesAt_cat (n := 82) hT hB ?_
     exact hkc (13656 + 82) _ (by rw [List.length_replicate]; omega) (Or.inr (by omega))
-      (write_zeros hm₁ (o := 13656 + 82) (n := 54) (by omega) (by decide))
+      (write_zeros hm₁ (o := 13656 + 82) (n := 54) (by omega) (by native_decide))
 
 /-- **After the hash** (`b62`): the state at `15256`. -/
 structure HG (r : Run) (c z : Nat) (T : List UInt8) (m : MachineData) : Prop where
@@ -1150,14 +1150,14 @@ theorem hash_b62 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
       (fun st ↦ st.pc = r.pc b63Offset ∧ HG r c z T st.data) ⟨m, r.pc b62Offset⟩ := by
   have hk : KnownOK r m [(.X23, .lit 82)] := knownOK_lit h.x23 (knownOK_nil m)
   refine Run.keccakFCallG r hp hpre hc b62_in_code rfl (k := [(.X23, .lit 82)]) (bs := [])
-    (ws := []) run_b62 (by decide) h.e.keep hk trivial (r.litOK_nil m) (a := 15256) rfl
-    (by unfold Scratch; decide) ?_
+    (ws := []) run_b62 (by native_decide) h.e.keep hk trivial (r.litOK_nil m) (a := 15256) rfl
+    (by unfold Scratch; native_decide) ?_
   intro m₁ hm₁ hK₁ hkb
   have hwf := r.frame_wf hpre h.e.keep.1 (fun _ ↦ 0)
   have hblk : BytesAt (r.env m).mem0 (r.base + BitVec.ofNat 64 13656)
       (T ++ List.replicate (136 - 82) 0) := h.k
   have hxor := NativeRustcArm.InlineTh.xorFinal hm₁ hwf (r := 0) (b := r.base) (sz := 16960) rfl
-    (oA := 15256) (oK := 13656) (L := 82) (by omega) (by decide +kernel) hT (by omega) hblk
+    (oA := 15256) (oK := 13656) (L := 82) (by omega) (by native_decide) hT (by omega) hblk
   have hz : bytesOf (r.env m).mem0 (r.base + BitVec.ofNat 64 15256) 200 = List.replicate 200 0 := by
     have := bytesOf_of_bytesAt h.st
     rwa [List.length_replicate] at this
@@ -1167,7 +1167,7 @@ theorem hash_b62 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
     rw [xorBlock, length_stateBytes]
   have hb' := bytesOf_of_bytesAt hxor
   rw [hl] at hb'
-  refine .done _ ⟨rfl, h.e.of_call hm₁ hK₁ hkb (by decide) (regIs_keep hm₁ rfl h.e.fix.x20)
+  refine .done _ ⟨rfl, h.e.of_call hm₁ hK₁ hkb (by native_decide) (regIs_keep hm₁ rfl h.e.fix.x20)
       (regIs_keep hm₁ rfl h.e.fix.x24) hK₂ hS hkc (Or.inr ⟨by omega, by omega⟩), ?_⟩
   have hb'' : bytesOf m₁.dmem (r.off 15256) 200 = xorBlock (List.replicate 200 0) (finalBlock T) := hb'
   rw [hb''] at hB
@@ -1234,17 +1234,17 @@ theorem hash_b63 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineD
     r.label_of_block hp b39_in_code (l := ".LSphincsVerify_6") rfl
   have hc10 : ∀ z : Nat, z < 10 → (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64
       (BitVec.ofNat 64 z) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 10))) = decide (z + 1 ≠ 10) := by
-    decide +kernel
+    native_decide
   have hcond : SBool.eval (r.env m) (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .X25) (.lit 1))
       (.lit 10)).not = decide (z + 1 ≠ 10) := by
     show (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (m.regs.getXReg .X25).toBitVec
       (BitVec.ofNat 64 1)) (BitVec.ofNat 64 10))) = _
     rw [h.e.x25]
     exact hc10 z hz
-  refine Run.condStep r hp hpre b63_in_code (j' := b64Offset) (by decide) (by decide)
-    (k := []) run_b63 (by decide) h.e.keep (knownOK_nil m) ?_
+  refine Run.condStep r hp hpre b63_in_code (j' := b64Offset) (by native_decide) (by native_decide)
+    (k := []) run_b63 (by native_decide) h.e.keep (knownOK_nil m) ?_
   intro m₁ hm₁ hK₁ hkb
-  have hOut : Out r m m₁ := Out.of_kb hkb (by decide)
+  have hOut : Out r m m₁ := Out.of_kb hkb (by native_decide)
   have h8 := bytesAt_slice' h.out 0 8
   have h16 := bytesAt_slice' h.out 8 8
   have h27 := bytesAt_slice' h.out 16 8
@@ -1253,16 +1253,16 @@ theorem hash_b63 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineD
     rw [hfin]
     refine bytesAt_20 (by simp [hS200]) ?_ ?_ ?_
     · rw [List.take_take]
-      exact r.write_load hm₁ (o := 11256) (a := 15256) (n := 8) le_rfl (by omega) (by decide)
+      exact r.write_load hm₁ (o := 11256) (a := 15256) (n := 8) le_rfl (by omega) (by native_decide)
         (by simpa using h8) (by simp [hS200])
     · rw [show ((S.take 20).drop 8).take 8 = (S.drop 8).take 8 by
         simp [List.drop_take, List.take_take]]
       exact r.write_load hm₁ (o := 11256 + 8) (a := 15256 + 8) (n := 8) le_rfl (by omega)
-        (by decide) h16 (by simp [hS200])
+        (by native_decide) h16 (by simp [hS200])
     · rw [show ((S.take 20).drop 16).take 4 = ((S.drop 16).take 8).take 4 by
         simp [List.drop_take, List.take_take]]
       exact r.write_bytes hm₁ (o := 11256 + 16) (n := 4) (v := .load 0 15272 8) (by omega)
-        (by decide) (bytes_load_take (vars := fun _ ↦ 0) h27 (by simp [hS200]) le_rfl (by omega))
+        (by native_decide) (bytes_load_take (vars := fun _ ↦ 0) h27 (by simp [hS200]) le_rfl (by omega))
   have hx25 : Run.RegIs m₁ .X25 (BitVec.ofNat 64 (z + 1)) := by
     unfold Run.RegIs
     rw [hm₁.regs .X25 _ rfl]
@@ -1281,12 +1281,12 @@ theorem hash_b63 (hp : Placed code r.k) (hpre : r.Pre) {c z : Nat} {m : MachineD
     rw [h.e.x26]
     exact trunc_kp _ r.leaf0_lt_byte
   have hx23 : BeIn r m₁ .X23 := BeIn.move hm₁ rfl h.e.x19
-  have hw56 := hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide)
+  have hw56 := hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide)
     h.e.w56
-  have hw64 := hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide)
+  have hw64 := hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; native_decide)
     h.e.w64
   have hex := h.e.ex.of_out hOut
-  have hfix := h.e.fix.of_block hm₁ (by unfold KeepsF; decide)
+  have hfix := h.e.fix.of_block hm₁ (by unfold KeepsF; native_decide)
   refine ⟨fun hc ↦ ?_, fun hc ↦ ?_⟩
   · rw [hcond] at hc
     have hne : z + 1 ≠ 10 := by simpa using hc
@@ -1427,7 +1427,7 @@ def chk64 (c : Nat) : Bool :=
   | _ => false
 
 omit [Host] in
-theorem chk64_all : ∀ c, c < 17 → chk64 c = true := by decide +kernel
+theorem chk64_all : ∀ c, c < 17 → chk64 c = true := by native_decide
 
 /-- **The root stored and the next tree's head** (`b64`). -/
 theorem root_store (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineData}
@@ -1489,9 +1489,9 @@ theorem root_store (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineD
   by_cases hlast : c + 1 = 17
   · have hb' : b = false := by simp [hb, hlast]
     subst hb'
-    refine Run.frameBrG r hp hpre b64_in_code (j' := b65Offset) (by decide)
+    refine Run.frameBrG r hp hpre b64_in_code (j' := b65Offset) (by native_decide)
       (k := [(.X19, .lit c)]) (bs := []) (ws := []) hx hk h.keep hk0 trivial
-      (r.litOK_nil m) (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
+      (r.litOK_nil m) (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by native_decide))) ?_
     intro m₁ hm₁ hK₁ hkb
     obtain ⟨hex, hfr⟩ := facts m₁ hm₁ hK₁ hkb
     refine .done _ (Or.inr ⟨hlast, rfl, hK₁.1, hK₁.2.1, hK₁.2.2, ?_, hfr.2.2.2.1, hfr.2.2.2.2.1,
@@ -1502,7 +1502,7 @@ theorem root_store (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineD
     subst hb'
     have hl5 : Labels.label l = r.pc b33Offset := by
       rw [hl]; exact r.label_of_block hp b33_in_code (l := ".LSphincsVerify_5") rfl
-    refine Run.frameBrG r hp hpre b64_in_code (j' := b33Offset) (by decide)
+    refine Run.frameBrG r hp hpre b64_in_code (j' := b33Offset) (by native_decide)
       (k := [(.X19, .lit c)]) (bs := []) (ws := []) hx hk h.keep hk0 trivial
       (r.litOK_nil m) (fun env st hpc ↦ pcOk_true hl5 hpc) ?_
     intro m₁ hm₁ hK₁ hkb

@@ -50,21 +50,21 @@ sym_block run_b2 := exec b2 retS
 
 public theorem ok_b0 : keeps entryS (after b0 entryS) = true ∧ (after b0 entryS).mem = [] ∧
     (after b0 entryS).reg .rsp = some (.reg .rsp) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1a : keeps entryS (after b1a (after b0 entryS)) = true ∧
     (after b1a (after b0 entryS)).mem = [] ∧
     (after b1a (after b0 entryS)).reg .rsp = some (.reg .rsp) ∧
     (after b1a (after b0 entryS)).reg .rax = some (.load 0 136 8) ∧
     (after b1a (after b0 entryS)).reg .rdx = some (.load 0 144 8) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1r : EpiOk 0 [] (after b1r retS) = true ∧ (after b1r retS).mem = [] ∧
     (after b1r retS).reg .rax = some (.reg .rax) ∧ (after b1r retS).reg .rdx = some (.reg .rdx) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b2 : EpiOk 0 [] (after b2 retS) = true ∧ (after b2 retS).mem = [] ∧
     (after b2 retS).reg .rax = some (.lit 0) ∧ (after b2 retS).reg .rdx = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Layout.LayoutWPlacement

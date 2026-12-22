@@ -24,14 +24,14 @@ theorem orr32_toNat (x y : BitVec 64) :
   have h := Nat.or_lt_two_pow (Nat.mod_lt x.toNat (by positivity : 0 < 2 ^ 32))
     (Nat.mod_lt y.toNat (by positivity : 0 < 2 ^ 32))
   apply Nat.mod_eq_of_lt
-  have : 2 ^ 32 < 2 ^ 64 := by decide
+  have : 2 ^ 32 < 2 ^ 64 := by native_decide
   omega
 
 theorem bytes_kp (x : UInt64) (hx : x.toNat < 256) :
     (List.range 4).map (byteOf (x <<< 24).toBitVec) = be32 x.toUInt32 := by
   have h : ∀ n : Nat, n < 256 →
       (List.range 4).map (byteOf (n.toUInt64 <<< 24).toBitVec) = be32 n.toUInt32 := by
-    decide +kernel
+    native_decide
   have := h x.toNat hx
   have e : x.toNat.toUInt64 = x := by simp
   have e' : x.toNat.toUInt32 = x.toUInt32 := by simp
@@ -81,7 +81,7 @@ theorem bit_test {z leaf : Nat} (hz : z < 10) (hl : leaf < 1024) :
       CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .lslv .W64 (BitVec.ofNat 64 1)
         (BitVec.ofNat 64 z)) (BitVec.ofNat 64 leaf)) (BitVec.ofNat 64 0) =
         decide (leaf >>> z &&& 1 = 0) := by
-    decide +kernel
+    native_decide
   exact h z hz leaf hl
 
 /-- A node's height word. -/
@@ -152,7 +152,7 @@ theorem trunc_kp (x : UInt64) (hx : x.toNat < 256) :
     UnOp.apply .trunc .W32 (x <<< 24).toBitVec = (x <<< 24).toBitVec := by
   apply BitVec.eq_of_toNat_eq
   have e : (x <<< 24).toBitVec.toNat = x.toNat * 2 ^ 24 := by
-    rw [UInt64.toBitVec_shiftLeft, show UInt64.toBitVec 24 % 64 = 24#64 by decide,
+    rw [UInt64.toBitVec_shiftLeft, show UInt64.toBitVec 24 % 64 = 24#64 by native_decide,
       BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
     simp only [BitVec.toNat_ofNat]
     show x.toNat * 2 ^ (24 % 2 ^ 64) % 2 ^ 64 = _

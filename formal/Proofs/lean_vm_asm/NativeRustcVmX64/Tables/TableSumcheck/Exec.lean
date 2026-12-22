@@ -80,12 +80,12 @@ theorem ok_b0 : ProOk 1008 32 slots (after b0 entryS) = true ∧ WrOk (after b0 
     (after b0 entryS).reg .rbp = some (.reg .rdi) ∧ (after b0 entryS).reg .rbx = some (.reg .rdx) ∧
     (after b0 entryS).reg .r15 = some (.reg .rsi) ∧ (after b0 entryS).reg .r14 = some (.reg .r8) ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 240) ∧ (after b0 entryS).reg .rsi = some (.lit 0) ∧
-    (after b0 entryS).reg .rdx = some (.lit 720) := by decide +kernel
+    (after b0 entryS).reg .rdx = some (.lit 720) := by native_decide
 
 theorem exit_b1 : exec b1 sF = some (after b1 sF, .cond (gt (.reg .r13) (.lit 30)) label_8) :=
   run_b1.trans (by rw [after_eq run_b1]; rfl)
 theorem ok_b1 : MidOk 1008 40 slots (after b1 sF) = true ∧ (after b1 sF).mem = [] ∧
-    Keeps (after b1 sF) csR = true := by decide +kernel
+    Keeps (after b1 sF) csR = true := by native_decide
 
 theorem exit_b2 : exec b2 sF = some (after b2 sF,
     .call NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) :=
@@ -96,18 +96,18 @@ theorem ok_b2 : MidOk 1008 32 slots (after b2 sF) = true ∧ WrOk (after b2 sF) 
     (after b2 sF).reg .rdx = some (.reg .r14) ∧ (after b2 sF).reg .rcx = some (.lit 4) ∧
     (after b2 sF).reg .r8 = some (.ptr 0 240) ∧ (after b2 sF).reg .r9 = some (.reg .r13) ∧
     (after b2 sF).reg .r12 = some (.ptr 0 96) ∧
-    Keeps (after b2 sF) [.rbx, .rbp, .r13, .r15] = true := by decide +kernel
+    Keeps (after b2 sF) [.rbx, .rbp, .r13, .r15] = true := by native_decide
 
 theorem exit_b3 : exec b3 sF = some (after b3 sF, .cond c3 label_7) :=
   run_b3.trans (by rw [after_eq run_b3]; rfl)
 theorem ok_b3 : MidOk 1008 40 slots (after b3 sF) = true ∧ (after b3 sF).mem = [] ∧
-    Keeps (after b3 sF) csR = true := by decide +kernel
+    Keeps (after b3 sF) csR = true := by native_decide
 
 theorem exit_b4 : exec b4 sF = some (after b4 sF, .cond (.cmp .eq .W64 half (.lit 0)) label_5) :=
   run_b4.trans (by rw [after_eq run_b4]; rfl)
 theorem ok_b4 : MidOk 1008 40 slots (after b4 sF) = true ∧ (after b4 sF).mem = [] ∧
     Keeps (after b4 sF) csR = true ∧ (after b4 sF).reg .rax = some half ∧
-    (after b4 sF).reg .r9 = some (.reg .r12) := by decide +kernel
+    (after b4 sF).reg .r9 = some (.reg .r12) := by native_decide
 
 theorem exit_b5 : exec b5 sF = some (after b5 sF, .fall) :=
   run_b5.trans (by rw [after_eq run_b5])
@@ -118,7 +118,7 @@ theorem ok_b5 : MidOk 1008 40 slots (after b5 sF) = true ∧ (after b5 sF).mem =
     (after b5 sF).reg .rdx = some (.bin .add .W64 (.lit 192)
       (.bin .add .W64 (.ptr 0 40) (.bin .mul .W64
         (.bin .add .W64 (.reg .r13) (.bin .mul .W64 (.reg .r13) (.lit 2))) (.lit 8)))) := by
-  decide +kernel
+  native_decide
 
 theorem exit_b6 : exec b6 swapS = some (after b6 swapS,
     .cond (.not (.cmp .eq .W64 decRax (.lit 0))) label_4) :=
@@ -131,7 +131,7 @@ theorem ok_b6 :
     (after b6 swapS).reg .rcx = some (.bin .add .W64 (.lit 24) (.reg .rcx)) ∧
     (after b6 swapS).reg .rdx = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .rdx)) ∧
     (after b6 swapS).reg .rax = some decRax ∧ Keeps (after b6 swapS) [.rsp, .r9] = true ∧
-    Keeps (after b6 swapS) csR = true := by decide +kernel
+    Keeps (after b6 swapS) csR = true := by native_decide
 
 theorem exit_b7 : exec b7 busS = some (after b7 busS,
     .call NativeRustcVmX64.Vm.TableWeights.entryLabel) :=
@@ -145,7 +145,7 @@ theorem ok_b7 : MidOk 1008 32 slots (after b7 busS) = true ∧ WrOk (after b7 bu
     (after b7 busS).reg .rdx = some (.ite smallPoint (.bin .add .W64 (.reg .rbx) (.lit 142424)) (.lit 8)) ∧
     (after b7 busS).reg .rdi = some (.reg .r9) ∧ (after b7 busS).reg .rsi = some (.reg .r15) ∧
     (after b7 busS).reg .r8 = some (.ptr 0 240) ∧ (after b7 busS).reg .r9 = some (.reg .r13) ∧
-    Keeps (after b7 busS) [.rbx, .rbp, .r13, .r15] = true := by decide +kernel
+    Keeps (after b7 busS) [.rbx, .rbp, .r13, .r15] = true := by native_decide
 
 theorem exit_b8 : exec b8 sF = some (after b8 sF,
     .call NativeRustcVmX64.Vm.TableTerms.entryLabel) :=
@@ -157,12 +157,12 @@ theorem ok_b8 : MidOk 1008 0 slots (after b8 sF) = true ∧ WrOk (after b8 sF) [
     (after b8 sF).reg .rdi = some (.ptr 0 64) ∧ (after b8 sF).reg .rsi = some (.reg .rbp) ∧
     (after b8 sF).reg .rdx = some (.load 0 48 8) ∧ (after b8 sF).reg .rcx = some (.ptr 0 240) ∧
     (after b8 sF).reg .r8 = some (.reg .r13) ∧ (after b8 sF).reg .r9 = some (.reg .r15) ∧
-    Keeps (after b8 sF) csR = true := by decide +kernel
+    Keeps (after b8 sF) csR = true := by native_decide
 
 theorem exit_b9 : exec b9 tS = some (after b9 tS, .cond termNone label_7) :=
   run_b9.trans (by rw [after_eq run_b9]; rfl)
 theorem ok_b9 : MidOk 1008 40 slots (after b9 tS) = true ∧ (after b9 tS).mem = [] ∧
-    Keeps (after b9 tS) csR = true := by decide +kernel
+    Keeps (after b9 tS) csR = true := by native_decide
 
 @[expose] def chk : Sym := .bin .or .W64 (.bin .xor .W64 (.reg .r14) (.load 0 88 8))
   (.bin .or .W64 (.bin .xor .W64 (.reg .r12) (.load 0 80 8))
@@ -174,17 +174,17 @@ theorem ok_b10 : MidOk 1008 40 slots (after b10 sF) = true ∧ (after b10 sF).me
     (after b10 sF).reg .r12 = some (.bin .merge .W8
       (.bin .or .W64 (.bin .xor .W64 (.reg .r12) (.load 0 80 8))
         (.bin .xor .W64 (.load 0 40 8) (.load 0 72 8)))
-      (.ite (.cmp .eq .W64 chk (.lit 0)) (.lit 1) (.lit 0))) := by decide +kernel
+      (.ite (.cmp .eq .W64 chk (.lit 0)) (.lit 1) (.lit 0))) := by native_decide
 
 theorem exit_b11 : exec b11 sF = some (after b11 sF, .fall) :=
   run_b11.trans (by rw [after_eq run_b11])
 theorem ok_b11 : MidOk 1008 40 slots (after b11 sF) = true ∧ (after b11 sF).mem = [] ∧
-    (after b11 sF).reg .r12 = some (.lit 0) := by decide +kernel
+    (after b11 sF).reg .r12 = some (.lit 0) := by native_decide
 
 theorem exit_b12 : exec b12 sF = some (after b12 sF, .ret (.load 0 1008 8)) :=
   run_b12.trans (by rw [after_eq run_b12])
 theorem ok_b12 : EpiOk 1008 slots (after b12 sF) = true ∧ (after b12 sF).mem = [] ∧
-    (after b12 sF).reg .rax = some (.un .trunc .W32 (.reg .r12)) := by decide +kernel
+    (after b12 sF).reg .rax = some (.un .trunc .W32 (.reg .r12)) := by native_decide
 
 end
 

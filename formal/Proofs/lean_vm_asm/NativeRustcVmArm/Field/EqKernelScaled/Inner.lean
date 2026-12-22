@@ -356,7 +356,7 @@ theorem pair_step {P Q C : XReg} {hd tl : List Directive} {kh : Nat} {lm lb : La
       x.eval E2 ^^^ y.eval E2 from fun x y ↦ NativeRustcVmArm.Field.eor_apply _ _,
       readProd 0 (by simp), readProd 8 (by simp), readProd 16 (by simp),
       readLow 0 (by simp), readLow 8 (by simp), readLow 16 (by simp),
-      show ¬ (8 : Nat) = 0 by decide, show ¬ (16 : Nat) = 0 by decide, show ¬ (16 : Nat) = 8 by decide,
+      show ¬ (8 : Nat) = 0 by native_decide, show ¬ (16 : Nat) = 0 by native_decide, show ¬ (16 : Nat) = 8 by native_decide,
       ↓reduceIte, UInt64.ofBitVec_xor, UInt64.ofBitVec_toBitVec] at a
     change EWAt _ _ ⟨c.K[j].c0 ^^^ (c.g c.K[j]).c0, c.K[j].c1 ^^^ (c.g c.K[j]).c1,
       c.K[j].c2 ^^^ (c.g c.K[j]).c2⟩
@@ -365,7 +365,7 @@ theorem pair_step {P Q C : XReg} {hd tl : List Directive} {kh : Nat} {lm lb : La
   have newhi : EWAt st3.data.dmem a2 (c.g c.K[j]) := by
     have a := ewAt_of_writes hm3 (r := 2) rfl (le_refl _) (fun o ho i hi ↦ (w3 o ho i hi).1)
     simp only [readProd 0 (by simp), readProd 8 (by simp), readProd 16 (by simp),
-      show ¬ (8 : Nat) = 0 by decide, show ¬ (16 : Nat) = 0 by decide, show ¬ (16 : Nat) = 8 by decide,
+      show ¬ (8 : Nat) = 0 by native_decide, show ¬ (16 : Nat) = 0 by native_decide, show ¬ (16 : Nat) = 8 by native_decide,
       ↓reduceIte, UInt64.ofBitVec_toBitVec] at a
     exact a
   have hlow : EWsAt st3.data.dmem c.O (halfF c.f c.K (j + 1)) := by
@@ -408,7 +408,7 @@ theorem pair_step {P Q C : XReg} {hd tl : List Directive} {kh : Nat} {lm lb : La
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64] at hpc3
   have hc : ((Sym.reg C).eval E2 == (Sym.lit 1).eval E2) = decide (j + 1 = c.N) := by
     show ((st2.data.regs.getXReg C).toBitVec == BitVec.ofNat 64 1) = _
-    rw [hCv, ofNat_beq (by omega) (by decide)]
+    rw [hCv, ofNat_beq (by omega) (by native_decide)]
     simp only [decide_eq_decide]; omega
   rw [hc] at hpc3
   by_cases hlast : j + 1 = c.N
@@ -437,7 +437,7 @@ theorem pair_step {P Q C : XReg} {hd tl : List Directive} {kh : Nat} {lm lb : La
       rw [e, hCv]
       apply BitVec.eq_of_toNat_eq
       rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-        Nat.mod_eq_of_lt (show c.N - j < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide),
+        Nat.mod_eq_of_lt (show c.N - j < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by native_decide),
         Nat.mod_eq_of_lt (show c.N - (j + 1) < 2 ^ 64 by omega)]
       omega
 

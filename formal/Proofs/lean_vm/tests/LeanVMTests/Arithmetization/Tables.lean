@@ -71,7 +71,7 @@ def memWords : Array (Vector K 3) :=
 
 /-- The program: an `XOR` and a `JUMP`, `logSize = 1`, a `Program` value (public, not data). -/
 def bProg : LeanIsaProgram := ⟨1,
-    by decide, ![.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), .jump 1 1 1]⟩
+    by native_decide, ![.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), .jump 1 1 1]⟩
 
 /-- The prover data, its one table matched on arity so that the kernel never compares names
 (as in the channel and table tests). -/
@@ -82,25 +82,25 @@ def bData : ProverData K := fun _ n ↦
 
 theorem bData_logSize : (imageOf bData).1 = 2 := by
   show min (Nat.log 2 (memRows bData).size) maxLogMem = 2
-  rw [show (memRows bData).size = 4 from rfl, show (4 : ℕ) = 2 ^ 2 by decide,
+  rw [show (memRows bData).size = 4 from rfl, show (4 : ℕ) = 2 ^ 2 by native_decide,
     Nat.log_pow (by norm_num)]
-  decide
+  native_decide
 
 theorem bData_wellShaped : WellShapedData bData where
   memRows_size := by rw [bData_logSize]; rfl
 
 /-- The word at `g^k` of the fixture's image, as limbs. -/
-theorem read_at (k : ℕ) (v : Vector K 3) (hk : k < 4 := by decide)
+theorem read_at (k : ℕ) (v : Vector K 3) (hk : k < 4 := by native_decide)
     (hv : memWords[k]'(by rw [show memWords.size = 4 from rfl]; exact hk) = v :=
-      by decide +kernel) :
+      by native_decide) :
     (imageOf bData).2.read (addressOfIndex k) = some (E.ofLimbs v[0] v[1] v[2]) := by
   have hk' : k < 2 ^ (imageOf bData).1 := by rw [bData_logSize]; omega
   rw [show addressOfIndex k = addressOfIndex ((⟨k, hk'⟩ : Fin (2 ^ (imageOf bData).1)) : ℕ)
       from rfl,
-    MemoryImage.read_gpow (by rw [bData_logSize]; decide), imageOf_apply bData_wellShaped _ hv]
+    MemoryImage.read_gpow (by rw [bData_logSize]; native_decide), imageOf_apply bData_wellShaped _ hv]
 
 /-- The instruction at `g^i` of the fixture's program. -/
-theorem fetch_at (i : ℕ) (ins : LeanIsaInstruction) (hi : i < 2 ^ bProg.logSize := by decide)
+theorem fetch_at (i : ℕ) (ins : LeanIsaInstruction) (hi : i < 2 ^ bProg.logSize := by native_decide)
     (hd : bProg.instructions ⟨i, hi⟩ = ins :=
         by rfl) : bProg.fetch (addressOfIndex i) = some ins := by
   rw [show addressOfIndex i = addressOfIndex ((⟨i, hi⟩ : Fin (2 ^ bProg.logSize)) : ℕ) from rfl,
@@ -186,7 +186,7 @@ example : MemSpec { memRow1 with cntFin := 0 } bData :=
 example : memRowOf (imageOf bData).2 ⟨1,
     by rw [bData_logSize]; decide⟩ (addressOfIndex 3) = memRow1 := by
   rw [memRowOf, imageOf_apply bData_wellShaped _ (v := #v[K.ofBits 4, K.ofBits 5, K.ofBits 6])
-    (by decide +kernel)]
+    (by native_decide)]
   simp only [limb_ofLimbs]
   rfl
 
@@ -209,7 +209,7 @@ theorem memRow1'_not_spec : ¬ MemSpec memRow1' bData := by
   rintro ⟨h⟩
   rw [show memRow1'.idx = addressOfIndex 1 from rfl,
     read_at 1 #v[K.ofBits 4, K.ofBits 5, K.ofBits 6]] at h
-  exact absurd (Option.some.inj h) (by decide +kernel)
+  exact absurd (Option.some.inj h) (by native_decide)
 
 /-- … and the constraints `main` emits on it fail in every environment over the data: its pull
 is no read of the image (`soundness`, read back). -/
@@ -228,7 +228,7 @@ example (cntFin : K) (m : Vector K 3) : ¬ MemSpec ⟨m, 0, cntFin⟩ bData := b
 /-- An address past the image, `g^4` at `κ = 2`, is no address either. -/
 example (cntFin : K) (m : Vector K 3) : ¬ MemSpec ⟨m, addressOfIndex 4, cntFin⟩ bData := by
   rintro ⟨h⟩
-  rw [MemoryImage.read, gLog?_gpow_eq_none (by rw [bData_logSize]) (by decide),
+  rw [MemoryImage.read, gLog?_gpow_eq_none (by rw [bData_logSize]) (by native_decide),
     Option.map_none] at h
   cases h
 
@@ -241,16 +241,16 @@ def bcRow0 : BytecodeRow K :=
 
 /-- The honest row decodes: the block's `Spec`, over no data. -/
 theorem bcRow0_decodes : BytecodeDecodes bcRow0 :=
-  ⟨.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
+  ⟨.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by native_decide⟩
 
 /-- … and is the program's: its entry is the instruction fetched at its counter, the per-row
 reading of `BytecodeRowsAreTheProgram`, which the block does not state. -/
 theorem bcRow0_bindings : BytecodeBindings bProg bcRow0 :=
-  ⟨_, fetch_at 0 (.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)), by decide +kernel⟩
+  ⟨_, fetch_at 0 (.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)), by native_decide⟩
 
 /-- The two slot indices of the fixture's program. -/
-theorem slot0_lt : 0 < 2 ^ bProg.logSize := by decide
-theorem slot1_lt : 1 < 2 ^ bProg.logSize := by decide
+theorem slot0_lt : 0 < 2 ^ bProg.logSize := by native_decide
+theorem slot1_lt : 1 < 2 ^ bProg.logSize := by native_decide
 
 /-- The row `bytecodeRowOf` builds from the program is the honest row, and slot `1` gives the
 `JUMP` entry with its nine spare slots zero: the block's rows are a function of the program,
@@ -277,7 +277,7 @@ program (leanVM's block carries the program as public columns it does not check)
 def bcRow0' : BytecodeRow K := { bcRow0 with opcode := Opcode.mulNative.busCode }
 
 example : BytecodeDecodes bcRow0' :=
-  ⟨.mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
+  ⟨.mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by native_decide⟩
 
 /-- … and it is not the program's: `BytecodeBindings bProg` rejects it, as the block's fixed entry
 columns do (below), never its circuit. -/
@@ -286,7 +286,7 @@ theorem bcRow0'_not_bound : ¬ BytecodeBindings bProg bcRow0' := by
   rw [show bcRow0'.idx = addressOfIndex 0 from rfl, fetch_at 0 (.xor (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4))] at hfetch
   obtain rfl := Option.some.inj hfetch
-  exact absurd hdec (by decide +kernel)
+  exact absurd hdec (by native_decide)
 
 /-- A nonzero spare slot is no instruction: the row decodes to
 nothing, fails the block's `Spec` … -/
@@ -295,7 +295,7 @@ def bcRow0'' : BytecodeRow K := { bcRow0 with op := #v[addressOfIndex 2, address
 
 theorem bcRow0''_not_decodes : ¬ BytecodeDecodes bcRow0'' := by
   rintro ⟨ins, hdec⟩
-  rw [show decode (#v[bcRow0''.opcode] ++ bcRow0''.op) = none by decide +kernel] at hdec
+  rw [show decode (#v[bcRow0''.opcode] ++ bcRow0''.op) = none by native_decide] at hdec
   cases hdec
 
 /-- … and so the constraints `main` emits on it fail in every environment over any data
@@ -312,7 +312,7 @@ the program, whatever its entry, though the block accepts a decodable one. -/
 example (cntFin opcode : K) (op : Vector K 12) :
     ¬ BytecodeBindings bProg ⟨addressOfIndex 2, cntFin, opcode, op⟩ := by
   rintro ⟨ins, hfetch, -⟩
-  rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none] at hfetch
+  rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by native_decide) (by native_decide), Option.map_none] at hfetch
   cases hfetch
 
 /-! ### The blocks as preallocated components -/
@@ -328,19 +328,19 @@ example : (bytecodeMode bProg).height = 2 := rfl
 
 /-- Row `1` of the memory block is fixed to the address `g^1`: the honest row agrees with it, the
 same row at `g^2` does not. -/
-example : (memMode 2).FixedAt 1 memRow1 := (memMode_fixedAt (by decide) _).mpr rfl
+example : (memMode 2).FixedAt 1 memRow1 := (memMode_fixedAt (by native_decide) _).mpr rfl
 
 example : ¬ (memMode 2).FixedAt 1 { memRow1 with idx := addressOfIndex 2 } := fun h ↦
-  absurd ((memMode_fixedAt (by decide) _).mp h) (by decide +kernel)
+  absurd ((memMode_fixedAt (by native_decide) _).mp h) (by native_decide)
 
 /-- Row `0` of the bytecode block is fixed to the program's slot `0`: the honest row agrees with
 it, the row with a changed opcode does not, which is where the block now rejects it. -/
 example : (bytecodeMode bProg).FixedAt 0 bcRow0 :=
-  (bytecodeMode_fixedAt bProg (by decide) _).mpr rfl
+  (bytecodeMode_fixedAt bProg (by native_decide) _).mpr rfl
 
 example : ¬ (bytecodeMode bProg).FixedAt 0 bcRow0' := fun h ↦
-  absurd (congrArg BytecodeRow.opcode ((bytecodeMode_fixedAt bProg (by decide) _).mp h))
-    (by decide +kernel)
+  absurd (congrArg BytecodeRow.opcode ((bytecodeMode_fixedAt bProg (by native_decide) _).mp h))
+    (by native_decide)
 
 end LeanVMTests.Arithmetization.Boundary
 
@@ -391,11 +391,11 @@ namespace LeanVMTests.Arithmetization
 /-- Separators and directions decide in the kernel. -/
 example : channelSep MemPull.toRaw = addressOfIndex 1 ∧ channelDir MemPull.toRaw = .pull ∧
     channelDir MemPush.toRaw = .push := by
-  decide +kernel
+  native_decide
 
 /-- The two channels of a pair are distinct raw channels, by name. -/
 example : StatePull.toRaw ≠ StatePush.toRaw :=
-  fun h ↦ absurd (congrArg RawChannel.name h) (by decide)
+  fun h ↦ absurd (congrArg RawChannel.name h) (by native_decide)
 
 /-- A channel that is none of the six has separator `0`, which is no separator. -/
 def foreign : RawChannel K where
@@ -406,7 +406,7 @@ def foreign : RawChannel K where
 
 #guard channelSep foreign = 0
 #guard channelDir foreign = .push
-example : channelSep foreign ≠ channelSep MemPull.toRaw := by decide +kernel
+example : channelSep foreign ≠ channelSep MemPull.toRaw := by native_decide
 
 /-! ### Element orders (specification §6.1, §6.2, §6.4; `tables.rs`) -/
 
@@ -460,7 +460,7 @@ example : (busTuple MemPull.toRaw (toElements mm).toList)[0] = g ∧
     (busTuple MemPull.toRaw (toElements mm).toList)[5] = K.ofBits 9 ∧
     (busTuple MemPull.toRaw (toElements mm).toList)[6] = 0 := by
   simp only [busTuple_getElem, memMsg_toElements]
-  decide +kernel
+  native_decide
 
 /-! ### The read gadgets (specification §6.2 "Flush rules") -/
 
@@ -490,13 +490,13 @@ example (c : K) : gatedCount 1 c = g * c ∧ gatedCount 0 c = c :=
 because the bytecode is the program's (`decode` rejects any other output flag). -/
 example : gatedCount (g : K) 1 ≠ g * 1 ∧ gatedCount (g : K) 1 ≠ 1 := by
   unfold gatedCount
-  decide +kernel
+  native_decide
 
 /-- The gated pull's guarantee is granted at flag `1` (multiplicity `1`) and not at flag `0`. -/
 example (m : MemMsg K) (data : ProverData K) :
     (MemPull.toRaw.Guarantees 1 (toElements m) data ↔ MemPull.Guarantees m data) ∧
       MemPull.toRaw.Guarantees 0 (toElements m) data := by
-  refine ⟨?_, fun h ↦ absurd h (by decide)⟩
+  refine ⟨?_, fun h ↦ absurd h (by native_decide)⟩
   simp [Channel.toRaw, ProvableType.fromElements_toElements]
 
 /-- `bytecodeRead` likewise. -/
@@ -511,7 +511,7 @@ example (pc c o : Expression K) (op : Vector (Expression K) 12) :
 /-- The pull's multiplicity `-1` evaluates to `1`: every interaction has multiplicity `1`. -/
 example (env : Environment K) : Expression.eval env (-1 : Expression K) = 1 := by
   show (-1 : K) * 1 = 1
-  decide
+  native_decide
 
 /-! ### The image in the prover data -/
 
@@ -556,29 +556,29 @@ theorem sampleData_logSize : (imageOf sampleData).1 = 1 := by
   have h := Nat.log_pow (b := 2) (by norm_num) 1
   rw [pow_one] at h
   rw [show (memRows sampleData).size = 2 from rfl, h]
-  decide
+  native_decide
 
 /-- The two-row store is well shaped. -/
 theorem sampleData_wellShaped : WellShapedData sampleData where
-  memRows_size := by rw [sampleData_logSize]; decide +kernel
+  memRows_size := by rw [sampleData_logSize]; native_decide
 
 /-- The same, through the power-of-two reading. -/
 example : WellShapedData sampleData :=
-  (wellShapedData_iff _).mpr ⟨1, by decide, by decide +kernel⟩
+  (wellShapedData_iff _).mpr ⟨1, by native_decide, by native_decide⟩
 
 /-- The floor logarithm of three rows is `1`, under the cap. -/
 theorem threeRows_logSize : (imageOf threeRows).1 = 1 := by
   show min (Nat.log 2 (memRows threeRows).size) maxLogMem = 1
   rw [Nat.log_eq_of_pow_le_of_lt_pow (b := 2) (m := 1) (n := (memRows threeRows).size)
-    (by decide +kernel) (by decide +kernel)]
-  decide
+    (by native_decide) (by native_decide)]
+  native_decide
 
 /-- Three rows are not well shaped: the third is dropped. -/
 theorem threeRows_not_wellShaped : ¬ WellShapedData threeRows := by
   intro h
   have hsize := h.memRows_size
   rw [threeRows_logSize] at hsize
-  exact absurd hsize (by decide +kernel)
+  exact absurd hsize (by native_decide)
 
 /-- The empty store is not well shaped: its image still has one word. -/
 example : ¬ WellShapedData emptyData := by
@@ -587,8 +587,8 @@ example : ¬ WellShapedData emptyData := by
   rw [show (imageOf emptyData).1 = 0 by
     show min (Nat.log 2 (memRows emptyData).size) maxLogMem = 0
     rw [show (memRows emptyData).size = 0 from rfl, Nat.log_zero_right]
-    decide] at hsize
-  exact absurd hsize (by decide)
+    native_decide] at hsize
+  exact absurd hsize (by native_decide)
 
 /-- Index `1` of the sample image. -/
 def one : Fin (2 ^ (imageOf sampleData).1) := ⟨1, by rw [sampleData_logSize]; decide⟩
@@ -599,9 +599,9 @@ example : MemPull.Guarantees ⟨addressOfIndex 1, addressOfIndex 0, #v[K.ofBits 
   show (imageOf sampleData).2.read (addressOfIndex 1) =
     some (E.ofLimbs (K.ofBits 4) (K.ofBits 5) (K.ofBits 6))
   rw [show addressOfIndex 1 = addressOfIndex (one : ℕ) from rfl,
-    MemoryImage.read_gpow (by rw [sampleData_logSize]; decide),
+    MemoryImage.read_gpow (by rw [sampleData_logSize]; native_decide),
     imageOf_apply sampleData_wellShaped one (v := #v[K.ofBits 4, K.ofBits 5, K.ofBits 6])
-      (by decide +kernel)]
+      (by native_decide)]
   rfl
 
 /-- A wrong word does not: the guarantee is a statement about the committed image. -/
@@ -610,10 +610,10 @@ example : ¬ MemPull.Guarantees ⟨addressOfIndex 1, addressOfIndex 0, #v[K.ofBi
   show ¬ (imageOf sampleData).2.read (addressOfIndex 1) =
     some (E.ofLimbs (K.ofBits 4) (K.ofBits 5) (K.ofBits 7))
   rw [show addressOfIndex 1 = addressOfIndex (one : ℕ) from rfl,
-    MemoryImage.read_gpow (by rw [sampleData_logSize]; decide),
+    MemoryImage.read_gpow (by rw [sampleData_logSize]; native_decide),
     imageOf_apply sampleData_wellShaped one (v := #v[K.ofBits 4, K.ofBits 5, K.ofBits 6])
-      (by decide +kernel)]
-  decide +kernel
+      (by native_decide)]
+  native_decide
 
 /-- The bytecode guarantee is decodability alone: an instruction's entry passes, at any counter
 and with any count, over every data (the guarantee reads no data). -/
@@ -627,7 +627,7 @@ example (pc c : K) (data : ProverData K) :
     ¬ BytecodePull.Guarantees ⟨pc, c, Opcode.deref.busCode, #v[1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]⟩ data := by
   rintro ⟨ins, hdec⟩
   have h : decode (#v[Opcode.deref.busCode] ++ #v[(1: K), 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]) = none := by
-    decide +kernel
+    native_decide
   exact nomatch h.symm.trans hdec
 
 /-- Nor is a nonzero spare slot. -/
@@ -636,7 +636,7 @@ example (pc c : K) (data : ProverData K) :
         data := by
   rintro ⟨ins, hdec⟩
   have h : decode (#v[Opcode.xor.busCode] ++ #v[(1: K), 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]) = none := by
-    decide +kernel
+    native_decide
   exact nomatch h.symm.trans hdec
 
 /-- The guarantee names no program and reads no data: it is the same proposition on any two
@@ -651,7 +651,7 @@ example (s : Registers K) (data : ProverData K) : StatePull.Guarantees s data :=
 /-! ### Clean's bus over `K` -/
 
 /-- `-1 = 1` in `K`: a multiplicity carries no direction; the interaction's `direction` does. -/
-example : (-1 : K) = 1 := by decide
+example : (-1 : K) = 1 := by native_decide
 
 /-- Clean's `toRaw` grants the typed guarantee to a pull of multiplicity `1`. -/
 example (v : Vector K 5) (data : ProverData K) :
@@ -799,9 +799,9 @@ def tabData : ProverData K := dataOf memTable
 theorem dataOf_logSize {mem : Array (Vector K 3)} (h : mem.size = 32) :
     (imageOf (dataOf mem)).1 = 5 := by
   show min (Nat.log 2 (memRows (dataOf mem)).size) maxLogMem = 5
-  rw [show memRows (dataOf mem) = mem from rfl, h, show (32 : ℕ) = 2 ^ 5 by decide,
+  rw [show memRows (dataOf mem) = mem from rfl, h, show (32 : ℕ) = 2 ^ 5 by native_decide,
     Nat.log_pow (by norm_num)]
-  decide
+  native_decide
 
 theorem dataOf_wellShaped {mem : Array (Vector K 3)} (h : mem.size = 32) :
     WellShapedData (dataOf mem) where
@@ -810,24 +810,24 @@ theorem dataOf_wellShaped {mem : Array (Vector K 3)} (h : mem.size = 32) :
 /-- On a well-shaped thirty-two-word data, the word at `g^k` is row `k` of the image, as
 limbs. -/
 theorem readAt {data : ProverData K} (hlog : (imageOf data).1 = 5) (hws : WellShapedData data)
-    (k : ℕ) (v : Vector K 3) (hk : k < 32 := by decide)
-    (hv : (memRows data)[k]'(by rw [hws.memRows_size, hlog]; exact hk) = v := by decide +kernel) :
+    (k : ℕ) (v : Vector K 3) (hk : k < 32 := by native_decide)
+    (hv : (memRows data)[k]'(by rw [hws.memRows_size, hlog]; exact hk) = v := by native_decide) :
     (imageOf data).2.read (addressOfIndex k) = some (E.ofLimbs v[0] v[1] v[2]) := by
   have hk' : k < 2 ^ (imageOf data).1 := by rw [hlog]; omega
   rw [show addressOfIndex k = addressOfIndex ((⟨k, hk'⟩ : Fin (2 ^ (imageOf data).1)) : ℕ) from rfl,
-    MemoryImage.read_gpow (by rw [hlog]; decide), imageOf_apply hws _ hv]
+    MemoryImage.read_gpow (by rw [hlog]; native_decide), imageOf_apply hws _ hv]
 
 /-- The word at `g^k` of the fixture's image. -/
-theorem read_at (k : ℕ) (v : Vector K 3) (hk : k < 32 := by decide)
+theorem read_at (k : ℕ) (v : Vector K 3) (hk : k < 32 := by native_decide)
     (hv : memTable[k]'(by rw [show memTable.size = 32 from rfl]; exact hk) = v :=
-      by decide +kernel) :
+      by native_decide) :
     (imageOf tabData).2.read (addressOfIndex k) = some (E.ofLimbs v[0] v[1] v[2]) :=
   readAt (dataOf_logSize rfl) (dataOf_wellShaped rfl) k v hk hv
 
 /-- `read_at` with the word's limbs spelled out, its top limb zero, for the kernel fixtures. -/
-theorem read_lit (k : ℕ) (a b : K) (hk : k < 32 := by decide)
+theorem read_lit (k : ℕ) (a b : K) (hk : k < 32 := by native_decide)
     (hv : memTable[k]'(by rw [show memTable.size = 32 from rfl]; exact hk) = #v[a, b, 0] :=
-      by decide +kernel) :
+      by native_decide) :
     (imageOf tabData).2.read (addressOfIndex k) = some (E.ofLimbs a b 0) :=
   read_at k #v[a, b, 0] hk hv
 
@@ -858,7 +858,7 @@ theorem xor_spec : XorSpec xorRow ⟨g * addressOfIndex 0, 1⟩ tabData :=
       some ⟨g * addressOfIndex 0, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1, x2], read_at 3 #v[y0, y1, y2],
       read_at 4 #v[x0 + y0, x1 + y1, x2 + y2]]
-    decide +kernel⟩
+    native_decide⟩
 
 /-- The valid execution alone yields a satisfying row (`xor_exec_complete`): no assumption on
 the row, the honest prover builds it; `xor_spec` names the successor `main` returns. -/
@@ -881,7 +881,7 @@ example : XorSpec xorRow2 ⟨g * addressOfIndex 2, 1⟩ tabData :=
       some ⟨g * addressOfIndex 2, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1, x2], read_at 3 #v[y0, y1, y2],
       read_at 4 #v[x0 + y0, x1 + y1, x2 + y2]]
-    decide +kernel⟩
+    native_decide⟩
 
 /-- An alleged `XOR` row with operands `0` fails `XorSpec` for every successor: the address `0`
 reads nothing. Its counter plays no part. -/
@@ -899,7 +899,7 @@ def xorRow' : XorRow K := { xorRow with vA := #v[x0 + 1, x1, x2] }
 example (next : Registers K) : ¬ XorSpec xorRow' next tabData := by
   rintro ⟨⟨hA, -⟩, -⟩
   rw [show xorRow'.fp * xorRow'.oA = 1 * addressOfIndex 2 from rfl, one_mul, read_at 2 #v[x0, x1, x2]] at hA
-  exact absurd (Option.some.inj hA) (by decide +kernel)
+  exact absurd (Option.some.inj hA) (by native_decide)
 
 /-- …so the constraints `main` emits on it fail in every environment over the fixture: its
 second pull is no read of the image (`soundness`, read back). -/
@@ -910,12 +910,12 @@ example (get : ℕ → K) :
     xorRow' ProvableType.eval_const trivial h).1
   obtain ⟨⟨hA, -⟩, -⟩ := hs
   rw [show xorRow'.fp * xorRow'.oA = 1 * addressOfIndex 2 from rfl, one_mul, read_at 2 #v[x0, x1, x2]] at hA
-  exact absurd (Option.some.inj hA) (by decide +kernel)
+  exact absurd (Option.some.inj hA) (by native_decide)
 
 /-! ### `MUL_NATIVE` -/
 
 /-- The four-product coordinates of the Rust operands are the Rust product. -/
-example : E.ofLimbs xyLanes[0] xyLanes[1] xyLanes[2] = mulXY := by decide +kernel
+example : E.ofLimbs xyLanes[0] xyLanes[1] xyLanes[2] = mulXY := by native_decide
 
 /-- The honest `MUL_NATIVE` row at `pc = g^1`. -/
 def mulRow : MulRow K :=
@@ -937,7 +937,7 @@ theorem mul_spec : MulSpec mulRow ⟨g * addressOfIndex 1, 1⟩ tabData :=
       some ⟨g * addressOfIndex 1, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1, x2], read_at 3 #v[y0, y1, y2],
       read_at 5 xyLanes]
-    decide +kernel⟩
+    native_decide⟩
 
 example : ConstraintsHold.Completeness (rowEnv tabData)
     ((mulTable.main (const (mulRowOf (imageOf tabData).2
@@ -955,7 +955,7 @@ example (get : ℕ → K) :
     mulRow' ProvableType.eval_const trivial h).1
   obtain ⟨⟨-, hB⟩, -⟩ := hs
   rw [show mulRow'.fp * mulRow'.oB = 1 * addressOfIndex 3 from rfl, one_mul, read_at 3 #v[y0, y1, y2]] at hB
-  exact absurd (Option.some.inj hB) (by decide +kernel)
+  exact absurd (Option.some.inj hB) (by native_decide)
 
 /-! ### `SET_CONSTANT` -/
 
@@ -969,7 +969,7 @@ theorem set_spec : SetSpec setRow ⟨g * addressOfIndex 2, 1⟩ tabData :=
     show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))) =
       some ⟨g * addressOfIndex 2, 1⟩
     simp only [execute, executeWith, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8, K.ofBits 9]]
-    decide +kernel⟩
+    native_decide⟩
 
 example : ConstraintsHold.Completeness (rowEnv tabData)
     ((setTable.main (const (setRowOf (addressOfIndex 2) 1 (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9)) 1 1))).operations 0) :=
@@ -984,7 +984,7 @@ example (next : Registers K) : ¬ SetSpec setRow' next tabData := by
   intro h
   obtain ⟨hk, -⟩ := (set_refines_iff _ _ _).mp h
   rw [show setRow'.fp * setRow'.o = 1 * addressOfIndex 6 from rfl, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8, K.ofBits 9]] at hk
-  exact absurd (Option.some.inj hk) (by decide +kernel)
+  exact absurd (Option.some.inj hk) (by native_decide)
 
 example (get : ℕ → K) :
     ¬ ConstraintsHold.Soundness ⟨get, tabData⟩ ((setTable.main (const setRow')).operations 0) := by
@@ -993,7 +993,7 @@ example (get : ℕ → K) :
     setRow' ProvableType.eval_const trivial h).1
   obtain ⟨hk, -⟩ := (set_refines_iff _ _ _).mp hs
   rw [show setRow'.fp * setRow'.o = 1 * addressOfIndex 6 from rfl, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8, K.ofBits 9]] at hk
-  exact absurd (Option.some.inj hk) (by decide +kernel)
+  exact absurd (Option.some.inj hk) (by native_decide)
 
 /-! ### `DEREF` -/
 
@@ -1044,7 +1044,7 @@ theorem deref_exec :
       Option.bind_eq_bind,
     Option.bind_some, guard, isInK_ofLimbs, ite_true, limb_ofLimbs, Matrix.cons_val_zero,
     read_lit 9 (K.ofBits 5) (K.ofBits 6), read_lit 8 (g ^ 2 * addressOfIndex 3) 0, derefSource, ofK_eq_ofLimbs]
-  decide +kernel
+  native_decide
 
 /-- In `cell` mode from `(g^6, 1)`: the target holds the local word. -/
 theorem derefCell_exec :
@@ -1055,7 +1055,7 @@ theorem derefCell_exec :
       Option.bind_eq_bind,
     Option.bind_some, guard, isInK_ofLimbs, ite_true, limb_ofLimbs, Matrix.cons_val_zero,
     read_lit 27 (K.ofBits 3) (K.ofBits 4), read_lit 26 (K.ofBits 3) (K.ofBits 4), derefSource]
-  decide +kernel
+  native_decide
 
 /-- In `fp` mode from `(g^7, 1)`: the target holds `fp = 1`; the local cell is read all the
 same. -/
@@ -1067,7 +1067,7 @@ theorem derefFp_exec :
       Option.bind_eq_bind,
     Option.bind_some, guard, isInK_ofLimbs, ite_true, limb_ofLimbs, Matrix.cons_val_zero,
     read_lit 30 (K.ofBits 9) (K.ofBits 9), read_lit 29 1 0, derefSource, ofK_eq_ofLimbs]
-  decide +kernel
+  native_decide
 
 /-- `DerefSpec` in each store mode: the bindings and the execution, with the same mode. -/
 theorem deref_spec : DerefSpec derefRow ⟨g * addressOfIndex 3, 1⟩ tabData :=
@@ -1109,7 +1109,7 @@ example : execute (imageOf tabData).2 ⟨invalidDeref.pc, invalidDeref.fp⟩
 /-- …and fails `DerefSpec` for every successor: `(1, 1)` is no store mode's flags. -/
 example (next : Registers K) : ¬ DerefSpec invalidDeref next tabData := by
   rintro ⟨mode, ⟨hflags, -, -⟩, -⟩
-  cases mode <;> exact absurd hflags (by decide +kernel)
+  cases mode <;> exact absurd hflags (by native_decide)
 
 /-- The flag pair `(1, 1)` cannot be pulled either: its bytecode tuple decodes to nothing, at
 this counter or any other and over any data. -/
@@ -1120,7 +1120,7 @@ example (pc : K) (data : ProverData K) :
   rintro ⟨ins, hdec⟩
   have h : decode (#v[Opcode.deref.busCode] ++ #v[addressOfIndex 7, 1, addressOfIndex 9, 1, 1, 0, 0,
       0, 0, 0, 0, 0]) = none := by
-    decide +kernel
+    native_decide
   exact nomatch h.symm.trans hdec
 
 /-! ### `JUMP` -/
@@ -1160,7 +1160,7 @@ theorem jump_spec : JumpSpec jumpRow ⟨addressOfIndex 6, 1⟩ tabData :=
     simp only [execute, executeWith, one_mul, read_at 10 #v[1, 0, 0], read_at 11 #v[addressOfIndex
         6, 0, 0],
       read_at 12 #v[1, 0, 0]]
-    decide +kernel⟩
+    native_decide⟩
 
 /-- `JumpSpec` on the untaken row: fall-through to `(g^9, 1)`. -/
 theorem jump0_spec : JumpSpec jumpRow0 ⟨g * addressOfIndex 8, 1⟩ tabData :=
@@ -1171,7 +1171,7 @@ theorem jump0_spec : JumpSpec jumpRow0 ⟨g * addressOfIndex 8, 1⟩ tabData :=
     simp only [execute, executeWith, one_mul, read_at 13 #v[0, 0, 0], read_at 11 #v[addressOfIndex
         6, 0, 0],
       read_at 12 #v[1, 0, 0]]
-    decide +kernel⟩
+    native_decide⟩
 
 /-- Either valid execution alone yields a satisfying row, in its honest environment, witnesses
 included; `jump_spec` and `jump0_spec` name the successors `main` returns. -/
@@ -1199,7 +1199,7 @@ example : ConstraintsHold.Completeness
 #guard (jumpTable.main (const jumpRow0)).witgen default #[] = #[0, 0]
 
 example : (jumpEnv tabData jumpRow).get 0 = 1 ∧ (jumpEnv tabData jumpRow).get 1 = 1 := by
-  decide +kernel
+  native_decide
 
 /-- With `v_cond = 0` the two residuals `main` asserts force `b = 0`, whatever the inverse `w`:
 booleanity of `b` alone would have accepted `b = 1`. -/
@@ -1300,21 +1300,21 @@ theorem kCellOffset (c : Fin 17) :
 /-- The cells the row writes: the first two. -/
 theorem kWrites {c : Fin 13} (h : kFlags1.writes c = true) : c = 0 ∨ c = 1 := by
   revert c
-  decide
+  native_decide
 
 /-- The permutation of the row's lanes, as a state: one kernel evaluation of Keccak-f[1600], in its
 scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_golden :
     keccakF1600 keccakRow.lanes = Vector.ofFn fun l : Fin 25 ↦ kOut1[l.val].lane := by
   rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
-  decide +kernel
+  native_decide
 
 /-- The row's words are its lanes': its output words the permutation's, its input words those of
 its lanes and flag word. -/
 theorem keccak_valid : KeccakRowValid keccakRow := by
   unfold KeccakRowValid
   rw [keccak_golden]
-  decide +kernel
+  native_decide
 
 /-- The row with the output words `O` is bound to an image holding its cells at `2..18` and its two
 output cells at `19, 20`. -/
@@ -1343,8 +1343,8 @@ theorem keccak_bindings_of (O : Vector K 36) (mem : Array (Vector K 3)) (hs : me
 
 /-- The row is bound to the image. -/
 theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow kFlags1 :=
-  keccak_bindings_of kOut1 kMem (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+  keccak_bindings_of kOut1 kMem (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide)
 
 /-- `KeccakSpec` on the row: bound, to the fall-through. -/
 theorem keccak_spec : KeccakSpec keccakRow ⟨g * addressOfIndex 5, 1⟩ (dataOf kMem) :=
@@ -1372,10 +1372,10 @@ example (get : ℕ → K) :
   have h1 := keccakFlags?_word f
   rw [← hf] at h1
   obtain rfl : kFlags1 = f := Option.some.inj ((keccakFlags?_word kFlags1).symm.trans h1)
-  have h0 := hb.writes 0 (by decide)
+  have h0 := hb.writes 0 (by native_decide)
   change (imageOf (dataOf badMem)).2.read (1 * (g ^ 0 * addressOfIndex 19)) = _ at h0
-  rw [one_mul, pow_zero, one_mul, readMem badMem (by decide +kernel) 19 (by decide) _ rfl] at h0
-  exact absurd (Option.some.inj h0) (by decide +kernel)
+  rw [one_mul, pow_zero, one_mul, readMem badMem (by native_decide) 19 (by native_decide) _ rfl] at h0
+  exact absurd (Option.some.inj h0) (by native_decide)
 
 /-- A changed capacity cell is rejected: the row's capacity lanes are the cells it reads. -/
 def badCap : Array (Vector K 3) := kMem.set! 11 #v[1, 0, 0]
@@ -1385,8 +1385,8 @@ example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun
   change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 6)
     (addressOfIndex 10) (addressOfIndex 11) kOx.get 9) = _ at h9
   rw [one_mul, kCellOffset, show ((9 : Fin 17) : ℕ) + 2 = 11 from rfl,
-    readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
-  exact absurd (Option.some.inj h9) (by decide +kernel)
+    readMem badCap (by native_decide) 11 (by native_decide) _ rfl] at h9
+  exact absurd (Option.some.inj h9) (by native_decide)
 
 /-- A flag word that is no valid combination binds the row under no flags: bits `3` and `4`, both
 `state` and `two`. -/
@@ -1394,7 +1394,7 @@ example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBit
   rintro ⟨f, hf, -⟩
   have h := keccakFlags?_word f
   rw [← hf] at h
-  exact Option.some_ne_none f (h.symm.trans (by decide +kernel : keccakFlags? (K.ofBits 24) = none))
+  exact Option.some_ne_none f (h.symm.trans (by native_decide : keccakFlags? (K.ofBits 24) = none))
 
 /-- The boundary with the Keccak reduction: an output word holding a wrong but canonical word,
 consistently in the row and in the image. The row is bound, and it fails `KeccakRowValid`, the
@@ -1406,13 +1406,13 @@ def keccakRow' : KeccakRow K := kRowOf wrongOut
 def kMem' : Array (Vector K 3) := kMem.set! 19 #v[wrongOut[0], wrongOut[1], 0]
 
 theorem keccak'_bindings : KeccakBindings (imageOf (dataOf kMem')).2 keccakRow' kFlags1 :=
-  keccak_bindings_of wrongOut kMem' (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+  keccak_bindings_of wrongOut kMem' (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide)
 
 theorem keccak'_not_valid : ¬ KeccakRowValid keccakRow' := by
   rintro ⟨h, -⟩
   have h0 := h 0
   rw [show keccakRow'.lanes = keccakRow.lanes from rfl, keccak_golden] at h0
-  exact absurd h0 (by decide +kernel)
+  exact absurd h0 (by native_decide)
 
 end LeanVMTests.Arithmetization.Tables

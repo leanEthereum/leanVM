@@ -294,7 +294,7 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
 /-! ## A `KECCAK`'s input -/
 
 /-- The thirteen state cells among a `KECCAK`'s seventeen read cells. -/
-def stateCells (cells : Fin 17 → E) (c : Fin 13) : E := cells (c.castLE (by decide))
+def stateCells (cells : Fin 17 → E) (c : Fin 13) : E := cells (c.castLE (by native_decide))
 
 /-- The second cell `b` of a value slot: the slot's bytes `20` to `31` are zero. -/
 def SlotTail (b : E) : Prop := (b.limb 0).lane >>> 32 = 0 ∧ b.limb 1 = 0
@@ -404,7 +404,7 @@ theorem keccakInput_val {f : KeccakFlags} (hv : f.val = true) (cells : Fin 17 �
   unfold keccakInput
   simp only [hv, hodd, ↓reduceIte, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq]
-  rw [show (fun c : Fin 13 ↦ cells (Fin.castLE (by decide) c)) = stateCells cells from rfl, hstate]
+  rw [show (fun c : Fin 13 ↦ cells (Fin.castLE (by native_decide) c)) = stateCells cells from rfl, hstate]
   simp only [guard]
   constructor
   · rintro ⟨t, ht, u, hu, v, hv', rfl⟩

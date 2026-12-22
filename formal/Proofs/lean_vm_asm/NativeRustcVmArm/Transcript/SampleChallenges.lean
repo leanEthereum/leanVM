@@ -44,7 +44,7 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by native_decide
 
 variable [Host] {k : Nat}
 
@@ -56,10 +56,10 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 sampleC
   have hfnw := frame_noWrap (m := m0) (F := 80) (by
     have := hst.2.1; have : sampleChallengesStack = 528 := rfl; omega)
   have hwf : (frameEnv m0 st.data 80 []).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by decide)) hf.kept, hfnw⟩, trivial⟩
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by native_decide)) hf.kept, hfnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm : Match (frameEnv m0 st.data 80 []) epiS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       (by rw [hf.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf hpc hm fun st1 hm1 hpc1 => ?_
   obtain ⟨hepi, hmem⟩ := after_eq run_b4 ▸ ok_b4
@@ -98,16 +98,16 @@ theorem step (hp : Placed code k)
   have hsnw : NativeRustcVm.NoWrap (stackBelow m0 sampleChallengesStack) sampleChallengesStack := by
     show _ + sampleChallengesStack ≤ _
     rw [toNat_stackBelow hn]; have := m0.regs.SP.toNat_lt; omega
-  have hTF : NativeRustcVm.Apart t 728 fb 80 := apart_frame htok.1 hn (by decide)
-  have hoF : NativeRustcVm.Apart o (24 * n) fb 80 := apart_frame hoS hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb 80 := apart_frame htok.1 hn (by native_decide)
+  have hoF : NativeRustcVm.Apart o (24 * n) fb 80 := apart_frame hoS hn (by native_decide)
   obtain ⟨hf, hx19, hx21, hx20, ⟨xs, s', hrun, hews, hts'⟩, hsame⟩ := hI
   have hxs : xs.size = i := pushes_size hrun
   -- `b2`: `bl squeeze`.
   have hwf : (frameEnv m0 st.data 80 []).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by decide)) hf.kept, hfnw⟩, trivial⟩
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by native_decide)) hf.kept, hfnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm : Match (frameEnv m0 st.data 80 []) callS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       (by rw [hf.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf hpc hm fun st3 hm3 hpc3 => ?_
   obtain ⟨hmid3, hmem3, hx0₃, hx1₃, hx19₃, hx20₃, hx21₃, hx22₃⟩ := after_eq run_b2 ▸ ok_b2
@@ -125,7 +125,7 @@ theorem step (hp : Placed code k)
   have hX22₃ : st3.data.regs.X22.toBitVec = off o (24 * i) := (hm3.regs .X22 _ hx22₃).trans hx20
   -- `squeeze`.
   have h3sp : st3.data.regs.SP.toNat = m0.regs.SP.toNat - 80 := by
-    rw [← UInt64.toNat_toBitVec, hf3.sp, frameBase_toNat hn (by decide)]
+    rw [← UInt64.toNat_toBitVec, hf3.sp, frameBase_toNat hn (by native_decide)]
   have hrcOut : ∀ q, (NativeRustcVm.InRange o (24 * n) q ∨ NativeRustcVm.InRange t tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow m0 sampleChallengesStack) sampleChallengesStack q) →
       ¬ NativeRustcVm.InRange rcAddr 192 q := by
@@ -145,11 +145,11 @@ theorem step (hp : Placed code k)
         (stackBelow m0 sampleChallengesStack).toNat + sampleChallengesStack ≤ t.toNat := htok.1
     have h2 : t.toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     obtain ⟨hm, hno, hT, -, hS, hR⟩ := OutOk.frame (n' := squeezeStack) (ob := 8)
-      (l := 24) hst (by decide) (by decide) hf3.sp hf3.kept (by decide) htok hrc
-    refine ⟨stackOk_callee hst hf3.kept hf3.sp (by decide) (by decide) (by decide),
-      RcAt.callee hrc (rc_keep hso3 hrcOut) hn (by decide) h3sp (by decide),
+      (l := 24) hst (by native_decide) (by native_decide) hf3.sp hf3.kept (by native_decide) htok hrc
+    refine ⟨stackOk_callee hst hf3.kept hf3.sp (by native_decide) (by native_decide) (by native_decide),
+      RcAt.callee hrc (rc_keep hso3 hrcOut) hn (by native_decide) h3sp (by native_decide),
       ⟨fun j hj ↦ hts3.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 728; omega), ?_,
-        apart_callee (n := sampleChallengesStack) (F := 80) ?_ hf3.sp hn (by decide) (by decide),
+        apart_callee (n := sampleChallengesStack) (F := 80) ?_ hf3.sp hn (by native_decide) (by native_decide),
         ?_⟩, hts3.sponge, hm, hno, ?_, hS, hR⟩
     · show t.toNat + 368 ≤ 2 ^ 64; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
@@ -162,17 +162,17 @@ theorem step (hp : Placed code k)
   rw [hX1₃] at hsp4
   rw [hX0₃, hX1₃] at hs4
   have houtF : ∀ q, NativeRustcVm.InRange (off fb 8) 24 q → NativeRustcVm.InRange fb 80 q :=
-    fun _ h ↦ inRange_of_off hfnw (by decide) h
+    fun _ h ↦ inRange_of_off hfnw (by native_decide) h
   have hcal4 : ∀ q, NativeRustcVm.InRange (stackBelow st3.data squeezeStack) squeezeStack q →
       NativeRustcVm.InRange (stackBelow m0 sampleChallengesStack) sampleChallengesStack q ∧
         ¬ NativeRustcVm.InRange fb 80 q :=
-    fun q hq ↦ inRange_callee hf3.sp hn (by decide) (by decide) hq
+    fun q hq ↦ inRange_callee hf3.sp hn (by native_decide) (by native_decide) hq
   have hT368 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 728 q :=
     fun q h ↦ inRange_sub hTn (le_refl _) (by simp only [spongeBytes]; omega) h
   have hf4 : Frame m0 80 slots st4.data := by
     refine Frame.call_slots hf3 hsv4 hs4 fun p hp j hj h ↦ ?_
     rcases h with h | h | h
-    · exact not_slot_out hfnw (by decide) slots_le (by decide) p hp j hj h
+    · exact not_slot_out hfnw (by native_decide) slots_le (by native_decide) p hp j hj h
     · exact not_inRange_of_apart hTF hTn hfnw (hT368 _ h)
         (inRange_off_self (by have := slots_le p hp; omega) (by omega))
     · exact (hcal4 _ h).2 (inRange_off_self (by have := slots_le p hp; omega) (by omega))
@@ -180,7 +180,7 @@ theorem step (hp : Placed code k)
     refine hts3.with_sponge hsv4.2.2 (R := fun q ↦ NativeRustcVm.InRange (off fb 8) 24 q ∨
       NativeRustcVm.InRange (stackBelow st3.data squeezeStack) squeezeStack q) ?_ (fun q hq ↦ hs4 q ?_) hsp4
     · rintro q (h | h)
-      · have hf := inRange_frame_stack hn (by decide) (houtF q h)
+      · have hf := inRange_frame_stack hn (by native_decide) (houtF q h)
         exact ⟨fun h ↦ not_inRange_of_apart htok.1 hTn hsnw h hf,
           fun h ↦ not_inRange_of_apart htok.2.1 hAn hsnw h hf⟩
       · exact ⟨fun h' ↦ not_inRange_of_apart htok.1 hTn hsnw h' (hcal4 q h).1,
@@ -188,7 +188,7 @@ theorem step (hp : Placed code k)
     · rintro (h | h | h)
       · exact hq (Or.inr (Or.inl h))
       · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-          (hTn' : NativeRustcVm.NoWrap t 728) (by decide) (by rwa [off_zero])
+          (hTn' : NativeRustcVm.NoWrap t 728) (by native_decide) (by rwa [off_zero])
         exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
       · exact hq (Or.inr (Or.inr h))
   have hlen : 24 * xs.toList.length ≤ 24 * n := by
@@ -207,7 +207,7 @@ theorem step (hp : Placed code k)
       simp only [not_or] at hq
       rw [hs4 q (by
         rintro (h | h | h)
-        · exact hq.2.2 (inRange_frame_stack hn (by decide) (houtF q h))
+        · exact hq.2.2 (inRange_frame_stack hn (by native_decide) (houtF q h))
         · exact hq.2.1 (hT368 q h)
         · exact hq.2.2 (hcal4 q h).1)]
       exact hso3 q (by simp only [not_or]; exact hq)
@@ -229,11 +229,11 @@ theorem step (hp : Placed code k)
     show fb.toNat + 80 ≤ w.toNat ∨ w.toNat + 24 ≤ fb.toNat
     omega
   have hwf4 : (frameEnv m0 st4.data 80 [(w, 24)]).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by decide)) hf4.kept, hfnw⟩,
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by native_decide)) hf4.kept, hfnw⟩,
       ⟨Mapped.keeps (mapped_off hom (by omega)) hf4.kept, by show w.toNat + 24 ≤ 2 ^ 64; omega⟩,
       trivial⟩ (List.pairwise_pair.mpr hwF)
   have hm4 : Match (frameEnv m0 st4.data 80 [(w, 24)]) storeS st4.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       (by rw [hf4.sp]; exact (eval_ptr rfl).symm) ⟨known_ptr rfl hX22₄, trivial⟩ trivial trivial
       trivial
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf4
@@ -246,13 +246,13 @@ theorem step (hp : Placed code k)
   have hel : NativeRustcVm.EWAt st5.data.dmem w c := by
     rw [ewAt_iff, off_off, off_off] at hc4
     refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-    · have h := wordAt_write hm5 (r := 1) (o := 0) (b := w) (sz := 24) rfl (by decide) hw0
+    · have h := wordAt_write hm5 (r := 1) (o := 0) (b := w) (sz := 24) rfl (by native_decide) hw0
       rwa [off_zero, show (Sym.load 0 8 8).eval (frameEnv m0 st4.data 80 [(w, 24)]) = _ from
         load_ofMachine (o := 8) rfl hc4.1, UInt64.ofBitVec_toBitVec] at h
-    · have h := wordAt_write hm5 (r := 1) (o := 8) (b := w) (sz := 24) rfl (by decide) hw1
+    · have h := wordAt_write hm5 (r := 1) (o := 8) (b := w) (sz := 24) rfl (by native_decide) hw1
       rwa [show (Sym.load 0 16 8).eval (frameEnv m0 st4.data 80 [(w, 24)]) = _ from
         load_ofMachine (o := 16) rfl hc4.2.1, UInt64.ofBitVec_toBitVec] at h
-    · have h := wordAt_write hm5 (r := 1) (o := 16) (b := w) (sz := 24) rfl (by decide) hw2
+    · have h := wordAt_write hm5 (r := 1) (o := 16) (b := w) (sz := 24) rfl (by native_decide) hw2
       rwa [show (Sym.load 0 24 8).eval (frameEnv m0 st4.data 80 [(w, 24)]) = _ from
         load_ofMachine (o := 24) rfl hc4.2.2, UInt64.ofBitVec_toBitVec] at h
   have hews5 : NativeRustcVm.EWsAt st5.data.dmem o (xs.push c).toList := by
@@ -324,8 +324,8 @@ theorem sampleChallenges_spec (hp : Placed code k)
   have hfnw : fb.toNat + 80 ≤ 2 ^ 64 :=
     frame_noWrap (m := m0) (F := 80) (by have : sampleChallengesStack = 528 := rfl; omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 728 fb 80 := apart_frame htok.1 hn (by decide)
-  have hAF : NativeRustcVm.Apart a.addr (a.size) fb 80 := apart_frame htok.2.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb 80 := apart_frame htok.1 hn (by native_decide)
+  have hAF : NativeRustcVm.Apart a.addr (a.size) fb 80 := apart_frame htok.2.1 hn (by native_decide)
   -- `b0`: `n = 0`?
   unfold NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel
   rw [hp.label (j := NativeRustcVmArm.Vm.TStateSampleChallenges.entryOffset) NativeRustcVmArm.Vm.TStateSampleChallenges.entry_at]
@@ -367,10 +367,10 @@ theorem sampleChallenges_spec (hp : Placed code k)
     exact h0
   -- `b1`: the prologue, the output's cursor and end.
   have hwf1 : (frameEnv m0 st1.data 80 []).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by decide)) hsv1.2.2, hfnw⟩, trivial⟩
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 80) hst (by native_decide)) hsv1.2.2, hfnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm1' : Match (frameEnv m0 st1.data 80 []) proS st1.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       (by rw [show st1.data.regs.SP = m0.regs.SP from hsv1.2.1]; exact frameBase_add.symm)
       trivial trivial trivial trivial
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf1
@@ -402,7 +402,7 @@ theorem sampleChallenges_spec (hp : Placed code k)
     refine ⟨hf2, hX19, hX21, hX20, ⟨#[], s, pushes_zero _ _, ewsAt_nil _ _, ?_⟩, fun q hq ↦ ?_⟩
     · exact hts.frame hf2.kept (fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
         fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩) hsame2
-    · exact hsame2 q fun h ↦ hq (Or.inr (Or.inr (inRange_frame_stack hn (by decide) h)))
+    · exact hsame2 q fun h ↦ hq (Or.inr (Or.inr (inRange_frame_stack hn (by native_decide) h)))
   refine loop (I := fun j st ↦ ∃ i, j = n - i ∧ i < n ∧ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateSampleChallenges.b2Offset) ∧
       Inv m0 a s i st.data)
     (fun j st ⟨i, hj, hi, hpc, hI⟩ ↦ Eventually.mono (step hp hsq hpre hi hpc hI) fun st' h ↦ ?_)

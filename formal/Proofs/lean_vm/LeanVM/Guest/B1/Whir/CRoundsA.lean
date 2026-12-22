@@ -75,7 +75,7 @@ theorem gc_loadsHold {rd rd0 : Reader} {b o : ℕ} (hb : b ∈ grindBitsDeployed
   have hτ : ∀ k, 2 ≤ k → k < gcLen b → (σ ∘ gcRen o w tabs) (.n k) = gcVals rd0 b (σ w) (σ tabs) k :=
     fun k h2 hk ↦ by rw [Function.comp, gcRen_own o w tabs h2]; exact hσ k h2 hk
   have hV0 : gcV b (σ w) 0 < 2 ^ 11 :=
-    lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by decide) hT)
+    lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by native_decide) hT)
   have e1 : (σ ∘ gcRen o w tabs) (.n 1) = σ tabs := rfl
   rw [gcInlineT, loadsHold_rename, gcPre, loadsHold_append, loadsHold_append, loadsHold_flatten]
   refine ⟨⟨?_, fun l hl ↦ ?_⟩, ?_⟩

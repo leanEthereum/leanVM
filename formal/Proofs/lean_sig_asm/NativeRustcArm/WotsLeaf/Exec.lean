@@ -70,13 +70,13 @@ sym_block run_b2 := exec b2 (after b1 s1)
       (match sumNib e with | some L => decide (L.Perm canon) | none => false) && l == label_21
   | _ => false
 
-public theorem b1_shape : b1Shape = true := by decide +kernel
+public theorem b1_shape : b1Shape = true := by native_decide
 
-public theorem b1_mem : ∀ w ∈ (after b1 s1).mem, okW w = true := by decide +kernel
+public theorem b1_mem : ∀ w ∈ (after b1 s1).mem, okW w = true := by native_decide
 
-public theorem b2_mem : ∀ w ∈ (after b2 (after b1 s1)).mem, okW w = true := by decide +kernel
+public theorem b2_mem : ∀ w ∈ (after b2 (after b1 s1)).mem, okW w = true := by native_decide
 
-public theorem b1_sp : (after b1 s1).sp = .ptr 0 0 := by decide +kernel
+public theorem b1_sp : (after b1 s1).sp = .ptr 0 0 := by native_decide
 
 public theorem b2_regs : (after b2 (after b1 s1)).reg .X8 = some (.load 0 104 8) ∧
     (after b2 (after b1 s1)).reg .X10 = some (.ptr 0 144) ∧
@@ -88,7 +88,7 @@ public theorem b2_regs : (after b2 (after b1 s1)).reg .X8 = some (.load 0 104 8)
     (after b2 (after b1 s1)).reg .X27 = some (.lit 136) ∧
     (after b2 (after b1 s1)).reg .X29 = some (.ptr 0 2240) ∧
     (after b2 (after b1 s1)).sp = .ptr 0 0 := by
-  decide +kernel
+  native_decide
 
 /-- Each digit's cell holds the nibble of the digest it is. -/
 @[expose] public def digitsOk (S : SState) : Bool :=
@@ -96,11 +96,11 @@ public theorem b2_regs : (after b2 (after b1 s1)).reg .X8 = some (.load 0 104 8)
     | some (v, 0) => sumNib v == some [(0, 184 + i / 2, i % 2 == 0)]
     | _ => false
 
-public theorem b2_digits : digitsOk (after b2 (after b1 s1)) = true := by decide +kernel
+public theorem b2_digits : digitsOk (after b2 (after b1 s1)) = true := by native_decide
 
 public theorem b2_cells : covers (after b2 (after b1 s1)).mem 0 132 4 (.load 1 0 1) = true ∧
     covers (after b2 (after b1 s1)).mem 0 120 8 (.un .rev .W64 (.load 1 8 8)) = true ∧
     covers (after b2 (after b1 s1)).mem 0 116 4 (.un .rev .W32 (.load 1 16 4)) = true := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.WotsLeaf

@@ -71,9 +71,9 @@ end
 public section
 
 theorem SS_eq : placementsOfStack = 5296 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4352 := by decide
-theorem slots_ge : ∀ p ∈ slots, 4304 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4352 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 4304 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 theorem sub5 : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], r ∈ cs := by
   intro r hr
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -118,7 +118,7 @@ theorem Facts.off_toNat (hF : Facts m0) {o : Nat} (ho : o < 4360) :
   rw [toNat_off (by rw [hF.fb_toNat]; omega), hF.fb_toNat]
 
 theorem Facts.fnw (hF : Facts m0) : NativeRustcVm.NoWrap (fb m0) (4352 + 8) :=
-  frame_noWrap hF.stack (by decide)
+  frame_noWrap hF.stack (by native_decide)
 
 theorem Facts.sb_toNat (hF : Facts m0) : (stackBelow m0 5296).toNat = (rspOf m0).toNat - 5296 :=
   stackBelow_toNat hF.rsp.1
@@ -128,7 +128,7 @@ theorem Facts.part (hF : Facts m0) {o l oo : Nat} {d : MachineData} (hb : B m0 o
     (hl : o + l ≤ 4352) :
     NativeRustcVm.Mapped d.dmem (off (fb m0) o) l ∧ NativeRustcVm.NoWrap (off (fb m0) o) l := by
   have := hF.rsp
-  refine ⟨Mapped.keeps (mapped_off (frame_mapped hF.stack (by decide)) (by omega)) hb.fr.kept, ?_⟩
+  refine ⟨Mapped.keeps (mapped_off (frame_mapped hF.stack (by native_decide)) (by omega)) hb.fr.kept, ?_⟩
   unfold NativeRustcVm.NoWrap
   rw [hF.off_toNat (by omega)]
   omega
@@ -165,8 +165,8 @@ theorem Facts.part_apart_off (hF : Facts m0) {o l : Nat} (h : o + l ≤ 4352) {a
 /-- The frame apart from the outputs. -/
 theorem Facts.R_frame (hF : Facts m0) {q : BitVec 64} (h : R m0 q) :
     ¬ NativeRustcVm.InRange (fb m0) (4352 + 8) q :=
-  h.elim (not_inRange_of_apart (apart_frame hF.po hF.rsp.1 (by decide)) hF.pr.2 hF.fnw)
-    (not_inRange_of_apart (apart_frame hF.oo_ hF.rsp.1 (by decide)) hF.or_.2 hF.fnw)
+  h.elim (not_inRange_of_apart (apart_frame hF.po hF.rsp.1 (by native_decide)) hF.pr.2 hF.fnw)
+    (not_inRange_of_apart (apart_frame hF.oo_ hF.rsp.1 (by native_decide)) hF.or_.2 hF.fnw)
 
 /-! ## Reads -/
 
@@ -388,12 +388,12 @@ theorem Facts.got_bytes (hF : Facts m0) {d : MachineData} {o : Nat} (hb : B m0 o
 theorem Facts.got_wf (hF : Facts m0) {d : MachineData} {o : Nat} (hb : B m0 o d)
     {ret : BitVec 64} :
     (frameEnv m0 d 4352 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret).WF :=
-  frame_wf ⟨Mapped.keeps (frame_mapped hF.stack (by decide)) hb.fr.kept, hF.fnw⟩
+  frame_wf ⟨Mapped.keeps (frame_mapped hF.stack (by native_decide)) hb.fr.kept, hF.fnw⟩
     (by intro x hx; simp only [List.mem_singleton] at hx; subst x
         exact ⟨Mapped.keeps (hF.got.mapped (by simp)) hb.fr.kept,
           (hF.got.1 "memset" (by simp)).2.1⟩)
     (List.pairwise_pair.mpr (apart_frame
-      (hF.got.1 "memset" (by simp)).2.2.1 hF.stack.1 (by decide)).symm)
+      (hF.got.1 "memset" (by simp)).2.2.1 hF.stack.1 (by native_decide)).symm)
 
 /-- Execute a GOT-reading block whose writes stay inside the frame. -/
 theorem runGot (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit}
@@ -418,7 +418,7 @@ theorem runGot (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {
       simpa [Sym.eval, Env.base, frameEnv] using
         (hF.got_bytes hb "memset" (by simp) i hi).trans (hF.got.byte (by simp) hi)
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
-    cont st' hm' hpc' (hb.of_block_frame hF.stack (by decide) hwf hm' hok slots_le hw)
+    cont st' hm' hpc' (hb.of_block_frame hF.stack (by native_decide) hwf hm' hok slots_le hw)
 
 /-- **A block of the frame alone** keeps the body. -/
 theorem run0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit}
@@ -430,9 +430,9 @@ theorem run0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x 
       PcOk (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
+  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by native_decide)
   exact exec_at hk hx hwf hret hpc (match0 hb) fun st' hm' hpc' ↦
-    cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le)
+    cont st' hm' hpc' (hb.of_block0 hF.stack (by native_decide) hm' hok slots_le)
 
 /-- **A block of registers only**: the body, memory kept. -/
 theorem step0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit}
@@ -446,7 +446,7 @@ theorem step0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
-    cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by decide)) hmem)
+    cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by native_decide)) hmem)
 
 /-- **A block reading regions named by aliases**: the body, memory kept. -/
 theorem stepR {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit}

@@ -183,7 +183,7 @@ theorem toNat_ofInt_ofBytes (bs : List UInt8) (hn : bs.length ≤ 8) :
     ((BitVec.ofInt 64 (Int.ofBytes bs)).toNat : Int) = Int.ofBytes bs := by
   obtain ⟨h0, h1⟩ := ofBytes_nonneg_lt bs
   have : (2 : Int) ^ (8 * bs.length) ≤ 2 ^ 64 :=
-    (show ∀ k, k ≤ 8 → (2 : Int) ^ (8 * k) ≤ 2 ^ 64 by decide) _ hn
+    (show ∀ k, k ≤ 8 → (2 : Int) ^ (8 * k) ≤ 2 ^ 64 by native_decide) _ hn
   rw [BitVec.toNat_ofInt]
   omega
 
@@ -235,7 +235,7 @@ theorem eval_byteSym {ws : List Write} {r : Nat} {b : BitVec 64} (hb : env.base 
     simp [Nat.ofBytes]
 
 omit [Labels] in
-theorem shiftCount_8 : shiftCount .W64 (BitVec.ofNat 64 8) = 8 := by decide
+theorem shiftCount_8 : shiftCount .W64 (BitVec.ofNat 64 8) = 8 := by native_decide
 
 theorem eval_assemble {ws : List Write} {r : Nat} {b : BitVec 64} (hb : env.base r = b) :
     ∀ n o, (assemble ws r o n).eval env =
@@ -264,7 +264,7 @@ theorem Match.load_mem0_ro (hm : Match env S m) (hwf : env.WFRo) {r o n : Nat} {
     (hno : ∀ j, o ≤ j → j < o + n → findWrite r j S.mem = none) :
     Mem.loadInt m.dmem (b + BitVec.ofNat 64 o) n = some ((env.load r o n).toNat : Int) ∧
       (env.load r o n).toNat < 2 ^ (8 * n) := by
-  have h64 : 2 ^ (8 * n) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h64 : 2 ^ (8 * n) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
   have hget : ∀ i < n, m.dmem.get? (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
       some ((env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i))).getD 0) := by
     intro i hi
@@ -303,7 +303,7 @@ theorem Match.loadSym_ro (hm : Match env S m) (hwf : env.WFRo) {r o n : Nat} {b 
     Mem.loadInt m.dmem (b + BitVec.ofNat 64 o) n =
         some (((loadSym S.mem r o n).eval env).toNat : Int) ∧
       ((loadSym S.mem r o n).eval env).toNat < 2 ^ (8 * n) := by
-  have h64 : 2 ^ (8 * n) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h64 : 2 ^ (8 * n) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
   have hgen : Mem.loadInt m.dmem (b + BitVec.ofNat 64 o) n = some ((Nat.ofBytes
       ((List.range n).map fun i => memByteD env S.mem r b (o + i)) : Nat) : Int) := by
     rw [loadInt_of_get? _ _ n (fun i => memByteD env S.mem r b (o + i)) (fun i hi => by

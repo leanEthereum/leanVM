@@ -69,12 +69,12 @@ theorem tbOf_get (m0 : MachineData) {i : Nat} (hi : i < (tbOf m0).size) :
     NativeRustcVm.Transcript.off]
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by native_decide
 
 theorem x30_mem : XReg.X30 ∈ slots.map (·.2) := List.mem_map.mpr ⟨(264, .X30), by simp [slots], rfl⟩
 
 /-- The slots are at 256 and above. -/
-theorem slots_ge : ∀ p ∈ slots, 256 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 256 ≤ p.1 := by native_decide
 
 theorem ofNat_eq {a b : Nat} (h : a = b) : BitVec.ofNat 64 a = BitVec.ofNat 64 b := by rw [h]
 
@@ -93,9 +93,9 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
   have hS448 := stack_eq
   have hn : nOf m0 ≤ 31 := hn31
   have hnn : nOf m0 = m0.regs.X2.toNat := rfl
-  have hF : 336 ≤ subspaceAtTableStack := by decide
-  have hkle : 336 + kmulStack ≤ subspaceAtTableStack := by decide
-  have hksle : 336 + ksquareStack ≤ subspaceAtTableStack := by decide
+  have hF : 336 ≤ subspaceAtTableStack := by native_decide
+  have hkle : 336 + kmulStack ≤ subspaceAtTableStack := by native_decide
+  have hksle : 336 + ksquareStack ≤ subspaceAtTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfr := hI.fr
   have hsize := tbOf_size m0
@@ -171,7 +171,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
       (.inl (by have := slots_ge q hq; omega)))
   have hv : NativeRustcVm.WordAt s3.data.dmem (fbOf m0 + BitVec.ofNat 64 (8 * i + 8))
       (kmul w ((tbOf m0)[i]'hi').2) := by
-    have := Match.wordAt_write hm5 (r := 0) (o := 0) rfl (by decide) (v := .reg .X0) (by decide)
+    have := Match.wordAt_write hm5 (r := 0) (o := 0) rfl (by native_decide) (v := .reg .X0) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     show _ = UInt64.ofBitVec (s2.data.regs.X0.toBitVec)

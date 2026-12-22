@@ -87,8 +87,8 @@ theorem iv_progOf (m : MachineData) (p n : UInt64) (hn : 4 ≤ n.toNat) :
       wordOf m.dmem (p.toBitVec + BitVec.ofNat 64 (8 * i)) := fun i hi ↦ by
     simp only [progOf, Array.getD_eq_getD_getElem?, List.getElem?_toArray]
     rw [List.getElem?_eq_getElem (by omega), Option.getD_some, NativeRustcVm.getElem_wordsOf]
-  simp only [Program.iv, Vector.toList_mk, g 0 (by decide), g 1 (by decide),
-    g 2 (by decide), g 3 (by decide)]
+  simp only [Program.iv, Vector.toList_mk, g 0 (by native_decide), g 1 (by native_decide),
+    g 2 (by native_decide), g 3 (by native_decide)]
   simp [wordsOf, List.range_succ]
 
 end
@@ -227,7 +227,7 @@ theorem stageA (hp : Placed code k)
       (List.pairwise_pair.mpr hpF)
   have hm0 : Match (Env.ofMachine m0 [(F, 1072), (m0.regs.X0.toBitVec, 32)]) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ show F.toNat % 16 = 0 by have := g.al; omega, rfl,
-      fun h ↦ absurd h (by decide), trivial⟩
+      fun h ↦ absurd h (by native_decide), trivial⟩
       (show m0.regs.SP.toBitVec = F + BitVec.ofInt 64 1072 by
         rw [show BitVec.ofInt 64 1072 = BitVec.ofNat 64 1072 from rfl, hFdef, BitVec.sub_add_cancel])
       ⟨show (m0.regs.getXReg .X0).toBitVec = m0.regs.X0.toBitVec + BitVec.ofInt 64 0 by
@@ -303,9 +303,9 @@ theorem stageA (hp : Placed code k)
     · show 640 ≤ st1.data.regs.SP.toBitVec.toNat
       rw [hsp1, hF]; have := g.s; omega
     · exact (Field.StackOk.mono (Transcript.StackOk.call (F := 1072) hst hB1.kept
-        (by rw [hS]; decide) rfl (by
+        (by rw [hS]; native_decide) rfl (by
           show st1.data.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 1072
-          rw [hsp1, hF])) (by rw [hS]; decide)).2.2
+          rw [hsp1, hF])) (by rw [hS]; native_decide)).2.2
     · have hl : LeanVM.Parameters.keccakRC.length = 24 := rfl
       exact wordsAt_keep hrc.1 hsame1 (by have := g.rcN; rw [hl]; omega) fun q hq ↦ by
         have := g.rcS; have := g.s; rw [hl]; omega
@@ -439,7 +439,7 @@ private theorem stageSponge (hp : Placed code k)
   refine exec_at (hb1 hp) run_b1 (hwf hSA.body) hpc hm fun c1 hm1 hpc1 ↦ ?_
   have hB1 := hSA.body.block' slotsIn hFle hm hm1 (hwf hSA.body) rfl
     (after_eq run_b1 ▸ b1_keeps) protectedAcrossCopy
-    (fun q hq ↦ hwrite (by decide) (after_eq run_b1 ▸ b1_mem) hq)
+    (fun q hq ↦ hwrite (by native_decide) (after_eq run_b1 ▸ b1_mem) hq)
   have hreg1 := copyArgs hm hm1 (by
     intro r hr
     rcases (mem_argRegs r).mp hr with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl, rfl⟩)
@@ -449,22 +449,22 @@ private theorem stageSponge (hp : Placed code k)
   have r125 : c1.data.regs.X25.toBitVec = off F 8 := hm1.regs .X25 (.ptr 0 8) rfl
   have hcp : MemcpyPre c1.data := by
     unfold MemcpyPre NoWrap Apart
-    simp only [r10, r11, r12, hoff (o := 8) (by decide), hoff (o := 768) (by decide)]
-    exact ⟨hmap hB1 (by decide) (by decide), hmap hB1 (by decide) (by decide),
+    simp only [r10, r11, r12, hoff (o := 8) (by native_decide), hoff (o := 768) (by native_decide)]
+    exact ⟨hmap hB1 (by native_decide) (by native_decide), hmap hB1 (by native_decide) (by native_decide),
       by omega, by omega, Or.inl (by omega)⟩
   let lanes := (seed (progE m0).iv (pubOf m0)).toList
   have hLen : lanes.length = 25 := Vector.length_toList
   have hSource : WordsAt c1.data.dmem (off F 768) lanes :=
-    wordsAt_keep hSA.seed (hm1.sameOutside (hwf hSA.body)) (by rw [hoff (by decide), hLen]; omega)
+    wordsAt_keep hSA.seed (hm1.sameOutside (hwf hSA.body)) (by rw [hoff (by native_decide), hLen]; omega)
       (fun q hq ↦ by
         have hn := written_sub (r := 0) rfl (after_eq run_b1 ▸ b1_mem) hq
         change F.toNat + 968 ≤ q.toNat ∧ q.toNat < F.toNat + 992 at hn
-        rw [hoff (by decide), hLen]
+        rw [hoff (by native_decide), hLen]
         omega)
   refine call_then hpc1 hmemcpy hcp fun c2 hpc2 ⟨_, hcopied, hch2, hsv2⟩ ↦ ?_
   rw [r10, r11, r12] at hcopied
   rw [r10, r12] at hch2
-  have hB2 := hcalled hB1 hsv2 (by decide) (by decide) hch2
+  have hB2 := hcalled hB1 hsv2 (by native_decide) (by native_decide) hch2
   have hL2 : WordsAt c2.data.dmem (off F 8) lanes := by
     intro i hi
     have hi200 : i < 200 := by
@@ -479,7 +479,7 @@ private theorem stageSponge (hp : Placed code k)
     ⟨congrArg UInt64.toBitVec (hsv2.1 .X25 rfl) |>.trans r125, trivial⟩
   refine exec_at (hb2 hp) run_b2 (hwf hB2) hpcB2 hm2 fun c3 hm3 hpc3 ↦ ?_
   have hB3 := hB2.block slotsIn hFle hm2 hm3 (hwf hB2) rfl (after_eq run_b2 ▸ b2_keeps)
-    (fun q hq ↦ hwrite (by decide) (after_eq run_b2 ▸ b2_mem) hq)
+    (fun q hq ↦ hwrite (by native_decide) (after_eq run_b2 ▸ b2_mem) hq)
   have hreg3 := copyArgs hm2 hm3 (by
     intro r hr
     rcases (mem_argRegs r).mp hr with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl, rfl⟩)
@@ -488,29 +488,29 @@ private theorem stageSponge (hp : Placed code k)
   have r32 : c3.data.regs.X2.toNat = 112 := congrArg BitVec.toNat (hm3.regs .X2 (.lit 112) rfl)
   have hzero : MemsetPre c3.data := by
     unfold MemsetPre NoWrap
-    simp only [r30, r32, hoff (o := 240) (by decide)]
-    exact ⟨hmap hB3 (by decide) (by decide), by omega⟩
+    simp only [r30, r32, hoff (o := 240) (by native_decide)]
+    exact ⟨hmap hB3 (by native_decide) (by native_decide), by omega⟩
   have hL3 : WordsAt c3.data.dmem (off F 8) lanes :=
-    wordsAt_keep hL2 (hm3.sameOutside (hwf hB2)) (by rw [hoff (by decide), hLen]; omega)
+    wordsAt_keep hL2 (hm3.sameOutside (hwf hB2)) (by rw [hoff (by native_decide), hLen]; omega)
       (fun q hq ↦ by
         have hn := written_sub (r := 0) rfl (after_eq run_b2 ▸ b2_mem) hq
         change F.toNat + 232 ≤ q.toNat ∧ q.toNat < F.toNat + 240 at hn
-        rw [hoff (by decide), hLen]
+        rw [hoff (by native_decide), hLen]
         omega)
   refine call_then hpc3 hmemset hzero fun c4 hpc4 ⟨_, hzeroed, hch4, hsv4⟩ ↦ ?_
   rw [r30, r31, r32] at hzeroed
   rw [r30, r32] at hch4
-  have hB4 := hcalled hB3 hsv4 (by decide) (by decide) hch4
+  have hB4 := hcalled hB3 hsv4 (by native_decide) (by native_decide) hch4
   refine .done _ ⟨hpc4.trans (by rw [Nat.add_assoc, b2_next]), hB4,
     fun r hr ↦ (savedArgs hsv4 r hr).trans
       ((hreg3 r hr).trans ((savedArgs hsv2 r hr).trans (hreg1 r hr))), ?_⟩
-  have hL4 := wordsAt_keep hL3 hch4 (by rw [hoff (by decide), hLen]; omega) fun q hq ↦ by
-    rw [inRange_nat (by rw [hoff (by decide)]; omega), hoff (by decide)] at hq
-    rw [hoff (by decide), hLen]
+  have hL4 := wordsAt_keep hL3 hch4 (by rw [hoff (by native_decide), hLen]; omega) fun q hq ↦ by
+    rw [inRange_nat (by rw [hoff (by native_decide)]; omega), hoff (by native_decide)] at hq
+    rw [hoff (by native_decide), hLen]
     omega
   have hZ := wordsAt_zeros 14 hzeroed
-  have hn := hZ.getElem (i := 12) (by decide)
-  have hg := hZ.getElem (i := 13) (by decide)
+  have hn := hZ.getElem (i := 12) (by native_decide)
+  have hg := hZ.getElem (i := 13) (by native_decide)
   have hN : WordAt c4.data.dmem (off (off F 8) 328) 0 := by
     change WordAt c4.data.dmem (off (off F 240) (8 * 12)) 0 at hn
     rw [off_off] at hn ⊢
@@ -614,9 +614,9 @@ private theorem stageB (hp : Placed code k)
     · obtain ⟨hlo, hhi⟩ := hinA h0
       exact bytesAt_keep hbytes hB3.same (by omega) fun q hq ↦ by unfold InStack at hq; omega
   obtain ⟨z, w1, w2⟩ := b3_words
-  have hz := word_b3 (after_eq run_b3 ▸ hm3) (by decide) z
-  have hptr := word_b3 (after_eq run_b3 ▸ hm3) (by decide) w1
-  have hlen' := word_b3 (after_eq run_b3 ▸ hm3) (by decide) w2
+  have hz := word_b3 (after_eq run_b3 ▸ hm3) (by native_decide) z
+  have hptr := word_b3 (after_eq run_b3 ▸ hm3) (by native_decide) w1
+  have hlen' := word_b3 (after_eq run_b3 ▸ hm3) (by native_decide) w2
   have e24 : UInt64.ofBitVec ((Sym.reg .X24).eval (Env.ofMachine d2 [(F, 1072)])) =
       UInt64.ofBitVec m0.regs.X3.toBitVec := by
     show UInt64.ofBitVec d2.regs.X24.toBitVec = _; rw [x24]
@@ -668,7 +668,7 @@ private theorem stageB (hp : Placed code k)
     refine ⟨?_, ?_, hhdr, hn32, htst, rfl, ⟨Mapped.kept hpM hB3.kept, gN⟩,
       ⟨Mapped.kept hpubM hB3.kept, pN⟩, ⟨Mapped.kept hwM hB3.kept, by rw [hwab]; exact wN⟩,
       ?_, ?_, ?_⟩
-    · have h := Transcript.StackOk.call (F := 1072) hst hB3.kept (by rw [hS]; decide) rfl (by
+    · have h := Transcript.StackOk.call (F := 1072) hst hB3.kept (by rw [hS]; native_decide) rfl (by
         show st3.data.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 1072
         rw [hsp3, hF])
       rwa [hS] at h
@@ -744,7 +744,7 @@ theorem verdict_eq (x : BitVec 64) (b e : Bool) (hx : UInt64.ofBitVec x = okWord
       okWord (b && e) := by
   have hx' : x = (okWord b).toBitVec := congrArg UInt64.toBitVec hx
   subst hx'
-  cases b <;> cases e <;> decide
+  cases b <;> cases e <;> native_decide
 
 /-- **`verify` meets its contract.** -/
 theorem verify_spec (hp : Placed code k)

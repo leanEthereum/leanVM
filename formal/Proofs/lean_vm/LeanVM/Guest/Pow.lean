@@ -49,11 +49,11 @@ entry `1` is row `w`'s entry `15` times its entry `1`: a chain of products, chec
 private theorem gtab_chain : (((List.range 5).all fun w ↦ Nat.beq (gwN w 0) (gwN 0 0) &&
     (List.range 15).all fun d ↦ Nat.beq (gwN w (d + 1)) (mulN (gwN w 1) (gwN w d))) &&
     (List.range 4).all fun w ↦ Nat.beq (gwN (w + 1) 1) (mulN (gwN w 15) (gwN w 1))) = true := by
-  decide +kernel
+  native_decide
 
-private theorem gw_zero : gw 0 0 = addressOfIndex 0 := by decide +kernel
+private theorem gw_zero : gw 0 0 = addressOfIndex 0 := by native_decide
 
-private theorem gw_one : gw 0 1 = addressOfIndex 1 := by decide +kernel
+private theorem gw_one : gw 0 1 = addressOfIndex 1 := by native_decide
 
 private theorem gtab_chain' :
     (∀ w < 5, gwN w 0 = gwN 0 0 ∧ ∀ d < 15, gwN w (d + 1) = mulN (gwN w 1) (gwN w d)) ∧
@@ -88,9 +88,9 @@ theorem gw_eq : ∀ w < 5, ∀ d < 16, gw w d = addressOfIndex (d * 16 ^ w) := b
 
 theorem gpowW_eq {e : ℕ} (h : e < 2 ^ 20) : gpowW e = addressOfIndex e := by
   unfold gpowW
-  rw [gw_eq 0 (by decide) _ (Nat.mod_lt _ (by decide)), gw_eq 1 (by decide) _ (Nat.mod_lt _ (by decide)),
-    gw_eq 2 (by decide) _ (Nat.mod_lt _ (by decide)), gw_eq 3 (by decide) _ (Nat.mod_lt _ (by decide)),
-    gw_eq 4 (by decide) _ (Nat.mod_lt _ (by decide)), addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex,
+  rw [gw_eq 0 (by native_decide) _ (Nat.mod_lt _ (by native_decide)), gw_eq 1 (by native_decide) _ (Nat.mod_lt _ (by native_decide)),
+    gw_eq 2 (by native_decide) _ (Nat.mod_lt _ (by native_decide)), gw_eq 3 (by native_decide) _ (Nat.mod_lt _ (by native_decide)),
+    gw_eq 4 (by native_decide) _ (Nat.mod_lt _ (by native_decide)), addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex,
     ← pow_add, ← pow_add, ← pow_add, ← pow_add]
   congr 1
   omega
@@ -123,7 +123,7 @@ theorem chainN_pow {t s : ℕ} : ∀ {n : ℕ}, chainN t s n = true → ∀ d �
 theorem tabs_ok : (Nat.beq (tabN Data.gtabLo 0) (gwN 0 0) && Nat.beq (tabN Data.gtabHi 0) (gwN 0 0) &&
     Nat.beq (tabN Data.gtabHi 1) (mulN (tabN Data.gtabLo 1023) (gwN 0 1)) &&
     chainN Data.gtabLo (gwN 0 1) 1023 && chainN Data.gtabHi (tabN Data.gtabHi 1) 1023) = true := by
-  decide +kernel
+  native_decide
 
 theorem gwN_eq {w d : ℕ} (hw : w < 5) (hd : d < 16) : K.ofBits (gwN w d) = addressOfIndex (d * 16 ^ w) := by
   rw [ofBits_gwN]
@@ -132,8 +132,8 @@ theorem gwN_eq {w d : ℕ} (hw : w < 5) (hd : d < 16) : K.ofBits (gwN w d) = add
 theorem gLoN_eq {d : ℕ} (hd : d < 1024) : K.ofBits (tabN Data.gtabLo d) = addressOfIndex d := by
   have h := tabs_ok
   simp only [Bool.and_eq_true, Nat.beq_eq] at h
-  rw [chainN_pow h.1.2 d (by omega), h.1.1.1.1, gwN_eq (w := 0) (d := 0) (by decide) (by decide),
-    gwN_eq (w := 0) (d := 1) (by decide) (by decide)]
+  rw [chainN_pow h.1.2 d (by omega), h.1.1.1.1, gwN_eq (w := 0) (d := 0) (by native_decide) (by native_decide),
+    gwN_eq (w := 0) (d := 1) (by native_decide) (by native_decide)]
   simp only [addressOfIndex, ← pow_mul, ← pow_add]
   congr 1
   omega
@@ -142,10 +142,10 @@ theorem gHiN_eq {d : ℕ} (hd : d < 1024) : K.ofBits (tabN Data.gtabHi d) = addr
   have h := tabs_ok
   simp only [Bool.and_eq_true, Nat.beq_eq] at h
   have h1 : K.ofBits (tabN Data.gtabHi 1) = addressOfIndex 1024 := by
-    rw [h.1.1.2, ofBits_mulN, gLoN_eq (by decide), gwN_eq (w := 0) (d := 1) (by decide) (by decide)]
+    rw [h.1.1.2, ofBits_mulN, gLoN_eq (by native_decide), gwN_eq (w := 0) (d := 1) (by native_decide) (by native_decide)]
     simp only [addressOfIndex, ← pow_add]
     norm_num
-  rw [chainN_pow h.2 d (by omega), h.1.1.1.2, gwN_eq (w := 0) (d := 0) (by decide) (by decide), h1]
+  rw [chainN_pow h.2 d (by omega), h.1.1.1.2, gwN_eq (w := 0) (d := 0) (by native_decide) (by native_decide), h1]
   simp only [addressOfIndex, ← pow_mul, ← pow_add]
   congr 1
   omega
@@ -155,7 +155,7 @@ def gpowM (e : ℕ) : ℕ := mulN (tabN Data.gtabHi (e / 1024)) (tabN Data.gtabL
 
 /-- **`gpowM` is `g^e`.** -/
 theorem ofBits_gpowM {e : ℕ} (he : e < 2 ^ 20) : K.ofBits (gpowM e) = addressOfIndex e := by
-  rw [gpowM, ofBits_mulN, gHiN_eq (by omega), gLoN_eq (Nat.mod_lt _ (by decide))]
+  rw [gpowM, ofBits_mulN, gHiN_eq (by omega), gLoN_eq (Nat.mod_lt _ (by native_decide))]
   simp only [addressOfIndex, ← pow_add]
   congr 1
   omega
@@ -185,7 +185,7 @@ def PowTree.decOkW : (t : PowTree) → Decidable t.OkW
 instance (t : PowTree) : Decidable t.OkW := PowTree.decOkW t
 
 /-- A pair checked on words is a power of `g` by digits. -/
-theorem gpowW_of_beq {k e : ℕ} (h : Nat.beq k (gpowM e) = true) (he : e < 2 ^ 20 := by decide) :
+theorem gpowW_of_beq {k e : ℕ} (h : Nat.beq k (gpowM e) = true) (he : e < 2 ^ 20 := by native_decide) :
     K.ofBits k = gpowW e := by
   rw [Nat.eq_of_beq_eq_true h, ofBits_gpowM he, gpowW_eq he]
 

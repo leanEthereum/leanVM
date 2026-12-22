@@ -34,7 +34,7 @@ theorem opening_queries_all_sound : opening_queries_all_sound_SpecP coreProgram 
     have hf6 : p.2.2.2.folds = 6 := by
       rcases hs with ⟨-, h⟩ | ⟨h, -⟩
       · exact h
-      · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
+      · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by native_decide)
     exact oqMain1_sound hb1 hf6 hpd hpd24 l0All hfm hpm hbm hfl hpl hbl hff hpf hbf
 
 end

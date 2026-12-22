@@ -28,7 +28,7 @@ def preShape8 (t : FnPre) : Bool :=
 
 /-- **Every entry of the deployed table has that shape**, evaluated by the kernel. -/
 theorem preTable_shape8 : preTable.toList.all (fun o ↦ o.all preShape8) = true := by
-  decide +kernel
+  native_decide
 
 end
 

@@ -80,8 +80,8 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     obtain ⟨rfl, rfl⟩ := hj
   all_goals first
     | exact absurd rfl hne
-    | exact hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl
-    | exact (hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl).symm
+    | exact hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl
+    | exact (hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl).symm
     | exact (r.got_apart_frame hpre (by simp)).symm
     | exact (r.got_apart_below hpre (by simp)).symm
     | assumption
@@ -104,7 +104,7 @@ theorem aliases_in {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64
       (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)]) :=
   ⟨r.alias8, by
     show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-    rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+    rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
     bv_omega,
   by simp [Sym.eval, Env.base, gotAddr], by simp [Sym.eval, Env.base, gotAddr], trivial⟩
 
@@ -165,7 +165,7 @@ theorem match_turn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {j : Nat}
   match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial
     ⟨by
       show reg m .rdx = r.sigPtr + BitVec.ofNat 64 (24 + 80 * j) + BitVec.ofInt 64 0
-      rw [show reg m .rdx = _ from h2, show BitVec.ofInt 64 0 = 0#64 by decide]
+      rw [show reg m .rdx = _ from h2, show BitVec.ofInt 64 0 = 0#64 by native_decide]
       bv_omega, by
       show reg m .rsp + reg m .rcx = r.off (2736 + 80 * j) + BitVec.ofInt 64 (-((2652 : Nat) : Int))
       rw [show reg m .rsp = r.base from hF.1, show reg m .rcx = _ from hcx]

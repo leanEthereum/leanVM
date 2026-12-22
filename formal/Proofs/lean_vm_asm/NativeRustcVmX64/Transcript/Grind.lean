@@ -14,7 +14,7 @@ open NativeRustcVm.Transcript NativeVm.Model
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by native_decide
 
 private theorem okSym_eval [Labels] {env : Env} {pow : UInt64}
     (hx : env.regs .rax = pow.toBitVec) :
@@ -52,17 +52,17 @@ theorem grind_spec (hp : Placed code k)
   rintro m0 ⟨hst, hrc, hts, htok, hgot⟩
   set t := reg m0 .rdi with htdef
   let bits := LeanVM.Parameters.Whir.queryGrindingBits
-  have hb0 : bits ≠ 0 := by decide
+  have hb0 : bits ≠ 0 := by native_decide
   set fb := stackBelow m0 80 with hfb
   have hn : grindStack ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hfnw : NativeRustcVm.NoWrap fb (80 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap fb (80 + 8) := frame_noWrap hst (by native_decide)
   have hfnw80 : NativeRustcVm.NoWrap fb 80 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
   have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
-  have hTF : NativeRustcVm.Apart t 728 fb (80 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb (80 + 8) := apart_frame htok.1 hn (by native_decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (80 + 8) :=
-    apart_frame htok.2.1 hn (by decide)
+    apart_frame htok.2.1 hn (by native_decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb (80 + 8) q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
@@ -74,9 +74,9 @@ theorem grind_spec (hp : Placed code k)
       fun h ↦ not_inRange_of_apart htok.2.1 hAn hsnw h (inRange_mono hq (by omega))⟩
   have hfS : ∀ q, NativeRustcVm.InRange fb 80 q →
       NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q :=
-    fun q h ↦ inRange_frame_stack h8 hn (by decide) h
+    fun q h ↦ inRange_frame_stack h8 hn (by native_decide) h
   have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 80) (rest := []) (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TStateGrind.b0Offset + b0.length)).toBitVec) ⟨frame_mapped hst (by decide), hfnw⟩
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TStateGrind.b0Offset + b0.length)).toBitVec) ⟨frame_mapped hst (by native_decide), hfnw⟩
     (by simp) (List.pairwise_singleton _ _)
   have hm0 : Match (frameEnv m0 m0 80 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.TStateGrind.b0Offset + b0.length)).toBitVec)
       entryS m0 :=
@@ -87,9 +87,9 @@ theorem grind_spec (hp : Placed code k)
     fun st2 hm2 hpc2 => ?_
   obtain ⟨hpro, hws2, hx7, hx6, hx3⟩ := after_eq run_b0 ▸ ok_b0
   have hf2 : Frame m0 80 slots 0 st2.data :=
-    Frame.of_prologue Frame.entry hwf0 hm2 hpro slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hm2 hpro slots_le (by native_decide)
   have hs2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (NativeRustcVm.InRange fb 80) :=
-    sameOutside_low hwf0 hm2 (r := 0) rfl (by decide) hws2
+    sameOutside_low hwf0 hm2 (r := 0) rfl (by native_decide) hws2
   have hsp2 : rspOf st2.data = fb := by rw [hf2.sp, off_zero]
   have hX7 : reg st2.data .rdi = off fb 40 := (hm2.regs .rdi _ hx7).trans (eval_ptr0 40)
   have hX6 : reg st2.data .rsi = t := hm2.regs .rsi _ hx6
@@ -100,9 +100,9 @@ theorem grind_spec (hp : Placed code k)
   have hpre2 : NextScalarPre a s st2.data := by
     unfold NextScalarPre
     rw [hX6, hX7]
-    exact ⟨stackOk_callee hst hf2.kept hsp2 (by decide), hts2,
-      TStateOk.callee htok hsp2 hn (by decide),
-      OutOk.frame hst (by decide) hsp2 hf2.kept (by decide) (by decide) htok hrc⟩
+    exact ⟨stackOk_callee hst hf2.kept hsp2 (by native_decide), hts2,
+      TStateOk.callee htok hsp2 hn (by native_decide),
+      OutOk.frame hst (by native_decide) hsp2 hf2.kept (by native_decide) (by native_decide) htok hrc⟩
   refine call_then hpc2 (hns a s) hpre2 fun st3 hpc3 hrsp3 ⟨hout3, hnext3, hs3, hsv3⟩ => ?_
   rw [hX7] at hout3
   rw [hX6] at hnext3
@@ -110,7 +110,7 @@ theorem grind_spec (hp : Placed code k)
   have hcal3 : ∀ q, NativeRustcVm.InRange (stackBelow st2.data nextScalarStack) nextScalarStack q →
       NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q ∧
         ¬ NativeRustcVm.InRange fb (80 + 8) q :=
-    fun q hq ↦ inRange_callee hsp2 h8 hn (by decide) hq
+    fun q hq ↦ inRange_callee hsp2 h8 hn (by native_decide) hq
   have hslot : ∀ j, 40 + 32 ≤ j → j < 80 + 8 → ∀ q, q = off fb j →
       ¬ (NativeRustcVm.InRange (off fb 40) 32 q ∨ NativeRustcVm.InRange t tstateBytes q ∨
         NativeRustcVm.InRange (stackBelow st2.data nextScalarStack) nextScalarStack q) := by
@@ -132,7 +132,7 @@ theorem grind_spec (hp : Placed code k)
     have hqf : ¬ NativeRustcVm.InRange fb 80 q := fun h ↦ hq.2 (hfS q h)
     rw [hs3 q (by
       rintro (h | h | h)
-      · exact hqf (inRange_of_off hfnw80 (by decide) h)
+      · exact hqf (inRange_of_off hfnw80 (by native_decide) h)
       · exact hq.1 h
       · exact hq.2 (hcal3 q h).1)]
     exact hs2 q hqf
@@ -140,7 +140,7 @@ theorem grind_spec (hp : Placed code k)
   -- `b1`: the tag's low byte.
   have hwf3 := frame_wf (m0 := m0) (d := st3.data) (F := 80) (rest := []) (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TStateGrind.b2Offset + b2.length)).toBitVec)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf3.kept, hfnw⟩ (by simp)
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf3.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf3 nofun
     (hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.TStateGrind.b0_next))
@@ -166,7 +166,7 @@ theorem grind_spec (hp : Placed code k)
     obtain ⟨hsv5, hrsp5⟩ := Frame.epilogue hf3 hwf3 hm5 hepi
     have hd5 : st5.data.dmem = st3.data.dmem := hm5.dmem_eq hwf3 hmem5
     simp only [PcOk] at hpc5
-    refine .done _ ⟨by rw [hpc5]; exact hf3.load_ret hst (by decide), hrsp5, ?_, ?_, ?_, hsv5⟩
+    refine .done _ ⟨by rw [hpc5]; exact hf3.load_ret hst (by native_decide), hrsp5, ?_, ?_, ?_, hsv5⟩
     · show (reg st5.data .rax).toNat % 256 = (okWord ((grind bits).run s).isSome).toNat
       rw [hnone, show reg st5.data .rax = _ from hm5.regs .rax _ hrax5]; rfl
     · intro x s' h; rw [hnone] at h; cases h
@@ -189,7 +189,7 @@ theorem grind_spec (hp : Placed code k)
   obtain ⟨hmid5, hws5, hx7₅, hx6₅, hw0, hw1, hw2⟩ := after_eq run_b2 ▸ ok_b2
   have hf5 : Frame m0 80 slots 0 st5.data := Frame.of_block hf3 hwf3 hm5 hmid5 slots_le
   have hs5 : NativeRustcVm.SameOutside st3.data.dmem st5.data.dmem (NativeRustcVm.InRange fb 40) :=
-    sameOutside_low hwf3 hm5 (r := 0) rfl (by decide) hws5
+    sameOutside_low hwf3 hm5 (r := 0) rfl (by native_decide) hws5
   have hsp5 : rspOf st5.data = fb := by rw [hf5.sp, off_zero]
   have hX7₅ : reg st5.data .rdi = t := (hm5.regs .rdi _ hx7₅).trans hX14₃
   have hX6₅ : reg st5.data .rsi = off fb 16 := (hm5.regs .rsi _ hx6₅).trans (eval_ptr0 16)
@@ -200,9 +200,9 @@ theorem grind_spec (hp : Placed code k)
   have lc2 : e.load 0 64 8 = x.c2.toBitVec := load_ofMachine (o := 64) rfl hel.2.2
   have hx5 : NativeRustcVm.EWAt st5.data.dmem (off fb 16) x := by
     apply ewAt_iff.mpr
-    have h0 := wordAt_write hm5 (r := 0) (o := 16) (b := fb) (sz := 88) rfl (by decide) hw0
-    have h1 := wordAt_write hm5 (r := 0) (o := 24) (b := fb) (sz := 88) rfl (by decide) hw1
-    have h2 := wordAt_write hm5 (r := 0) (o := 32) (b := fb) (sz := 88) rfl (by decide) hw2
+    have h0 := wordAt_write hm5 (r := 0) (o := 16) (b := fb) (sz := 88) rfl (by native_decide) hw0
+    have h1 := wordAt_write hm5 (r := 0) (o := 24) (b := fb) (sz := 88) rfl (by native_decide) hw1
+    have h2 := wordAt_write hm5 (r := 0) (o := 32) (b := fb) (sz := 88) rfl (by native_decide) hw2
     change NativeRustcVm.WordAt _ (off fb 16) (UInt64.ofBitVec (e.load 0 48 8)) at h0
     change NativeRustcVm.WordAt _ (off fb 24) (UInt64.ofBitVec (e.load 0 56 8)) at h1
     change NativeRustcVm.WordAt _ (off fb 32) (UInt64.ofBitVec (e.load 0 64 8)) at h2
@@ -219,30 +219,30 @@ theorem grind_spec (hp : Placed code k)
   have hso5 : NativeRustcVm.SameOutside m0.dmem st5.data.dmem (fun q ↦
       NativeRustcVm.InRange t tstateBytes q ∨
         NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q) := fun q hq ↦ by
-    rw [hs5 q fun h ↦ hq (Or.inr (hfS q (inRange_mono h (by decide))))]
+    rw [hs5 q fun h ↦ hq (Or.inr (hfS q (inRange_mono h (by native_decide))))]
     exact hso3 q hq
   have hts5 : TStateAt st5.data.dmem t a s1 :=
     hts3.frame (hm5.kept hwf3) (fun q hq ↦ hRF q (inRange_mono hq (by omega))) hs5
   have harg : OutOk st5.data t a (off fb 16) 24 absorbNonceStack :=
-    OutOk.frame hst (by decide) hsp5 hf5.kept (by decide) (by decide) htok hrc
+    OutOk.frame hst (by native_decide) hsp5 hf5.kept (by native_decide) (by native_decide) htok hrc
   have hpre5 : AbsorbNoncePre s1.sponge x st5.data := by
     unfold AbsorbNoncePre
     rw [hX7₅, hX6₅]
     have h1 : t.toNat + 728 ≤ (stackBelow m0 grindStack).toNat ∨
         (stackBelow m0 grindStack).toNat + (grindStack + 8) ≤ t.toNat := htok.1
     have h2 : t.toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
-    refine ⟨stackOk_callee hst hf5.kept hsp5 (by decide),
-      RcAt.callee hrc (rc_keep hso5 hrcOut) hsp5 hn (by decide),
+    refine ⟨stackOk_callee hst hf5.kept hsp5 (by native_decide),
+      RcAt.callee hrc (rc_keep hso5 hrcOut) hsp5 hn (by native_decide),
       ⟨fun j hj ↦ hts5.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 728; omega), ?_,
-        apart_callee (n := grindStack) (F := 80) ?_ hsp5 hn (by decide), ?_⟩,
+        apart_callee (n := grindStack) (F := 80) ?_ hsp5 hn (by native_decide), ?_⟩,
       hts5.sponge, hx5, harg.2.1,
-      Apart.sub harg.2.2.1 le_rfl (Nat.add_le_add_left (by decide) _), harg.2.2.2.2.1, ?_⟩
+      Apart.sub harg.2.2.1 le_rfl (Nat.add_le_add_left (by native_decide) _), harg.2.2.2.2.1, ?_⟩
     · show t.toNat + 368 ≤ 2 ^ 64; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
     · refine got_callee hgot (got_keep hgot hst (writes := [(t, tstateBytes)])
         (by simp [t]) (by simpa using hTn) (by simpa using hso5))
-        hsp5 hn (by decide) ?_
+        hsp5 hn (by native_decide) ?_
       intro l hl b hb
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl
@@ -254,7 +254,7 @@ theorem grind_spec (hp : Placed code k)
   have hcal6 : ∀ q, NativeRustcVm.InRange (stackBelow st5.data absorbNonceStack) absorbNonceStack q →
       NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q ∧
         ¬ NativeRustcVm.InRange fb (80 + 8) q :=
-    fun q hq ↦ inRange_callee hsp5 h8 hn (by decide) hq
+    fun q hq ↦ inRange_callee hsp5 h8 hn (by native_decide) hq
   have hT368 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 728 q :=
     fun q h ↦ inRange_mono h (by simp only [spongeBytes]; omega)
   have hf6 : Frame m0 80 slots 8 st6.data := by
@@ -267,7 +267,7 @@ theorem grind_spec (hp : Placed code k)
     refine hts5.with_sponge hsv6.2 (fun q hq ↦ hRS q (hcal6 q hq).1) (fun q hq ↦ hs6 q ?_) hsp6
     rintro (h | h)
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-        (hTn' : NativeRustcVm.NoWrap t 728) (by decide) (by rwa [off_zero])
+        (hTn' : NativeRustcVm.NoWrap t 728) (by native_decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h)
   have hso6 : NativeRustcVm.SameOutside m0.dmem st6.data.dmem (fun q ↦
@@ -281,7 +281,7 @@ theorem grind_spec (hp : Placed code k)
     exact hso5 q (by simp only [not_or]; exact hq)
   -- `b3`: the test and epilogue.
   have hwf6 := frame_wf (m0 := m0) (d := st6.data) (F := 80) (rest := []) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf6.kept, hfnw⟩ (by simp)
+    (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf6.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf6 nofun
     (hpc6.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.TStateGrind.b2_next))
@@ -294,7 +294,7 @@ theorem grind_spec (hp : Placed code k)
       else none := by
     rw [NativeVm.Equiv.grind_run hb0, hns2]; rfl
   simp only [PcOk] at hpc7
-  refine .done _ ⟨by rw [hpc7]; exact hf6.load_ret hst (by decide), hrsp7, ?_, ?_, ?_, hsv7⟩
+  refine .done _ ⟨by rw [hpc7]; exact hf6.load_ret hst (by native_decide), hrsp7, ?_, ?_, ?_, hsv7⟩
   · show (reg st7.data .rax).toNat % 256 = (okWord ((grind bits).run s).isSome).toNat
     have hiso : ((grind bits).run s).isSome = powOkW bits r.1 := by
       rw [hrun]; split <;> simp_all

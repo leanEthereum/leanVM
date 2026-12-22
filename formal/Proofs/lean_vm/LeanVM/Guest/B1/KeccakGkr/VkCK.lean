@@ -86,7 +86,7 @@ theorem CL_ok (h : D.Ok) (fp rhoE wtsE : ℕ) (pre : List ℕ) {k : ℕ} (hk : k
     refine ⟨by simp [hmu], hmu, ?_, by simp, by simp, by simp, by simp,
       fun i hi ↦ by simp [show 6 + i = i + 1 + 1 + 1 + 1 + 1 + 1 by omega], ?_⟩
     · simp only [LayerData.y, hc]
-    · simp only [show (0 : ℕ) = 1 ↔ False by decide, ↓reduceIte]
+    · simp only [show (0 : ℕ) = 1 ↔ False by native_decide, ↓reduceIte]
       refine ⟨lanesOut_length _ _, by simp, by simp, hlocL, ?_⟩
       simp only [LayerData.next, layerClaim]
       rw [laterWeights]
@@ -136,7 +136,7 @@ theorem kids_dem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hms := h.2.2.2.2.2.2.1
-  have hq6 : qkeccakSlotBits = 6 := by decide
+  have hq6 : qkeccakSlotBits = 6 := by native_decide
   refine kidsDemO_of_getElem _ _ fun i hi _ ps os ds ↦ ?_
   rw [kids_length] at hi
   by_cases hil : i < 12

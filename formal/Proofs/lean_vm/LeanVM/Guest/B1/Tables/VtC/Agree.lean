@@ -90,7 +90,7 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
       · rw [e] at h1
         simp only [Nat.add_zero] at hj
         rw [hj] at h1
-        exact absurd h1 (by decide)
+        exact absurd h1 (by native_decide)
       · simp [newA]
     · exact absurd hc (by simp)
   by_cases hrc : ∃ x y t1 t2 k, a = .rangeCheck x y t1 t2 k
@@ -113,12 +113,12 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
         rw [e] at h1
         simp only [Nat.zero_add] at hj
         rw [hj] at h1
-        exact absurd h1 (by decide)
+        exact absurd h1 (by native_decide)
       · have e := idx_of_isN ht2
         rw [e] at h2
         simp only [Nat.zero_add, Nat.reduceAdd] at hj
         rw [hj] at h2
-        exact absurd h2 (by decide)
+        exact absurd h2 (by native_decide)
       · simp
     · split at hc
       · rename_i hc2
@@ -132,12 +132,12 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
           rw [e] at h1
           simp only [Nat.add_zero] at hj
           rw [hj] at h1
-          exact absurd h1 (by decide)
+          exact absurd h1 (by native_decide)
         · have e := idx_of_isN ht2
           rw [e] at h2
           simp only [Nat.zero_add] at hj
           rw [hj] at h2
-          exact absurd h2 (by decide)
+          exact absurd h2 (by native_decide)
         · simp only [List.getD_cons_succ, List.getD_cons_zero]
           rw [hσ x (not_mem_of_contains hx), hσ y (not_mem_of_contains hy)]
         · simp

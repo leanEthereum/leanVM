@@ -92,12 +92,12 @@ theorem readSizes (hp : Placed code k)
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hw1, hrdi, hrsi, hrdx, hrbx, hrbp, hr12, hr14, hr15⟩ := ok_b0
   have hs0 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fb m0) 128) :=
-    sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hw1
+    sameOutside_low hwf0 hm1 (r := 0) rfl (by native_decide) hw1
   have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (ChgS m0 128 0 0) :=
-    hs0.mono fun _ hq ↦ Or.inl (by have := g.inF0 (by decide) hq; omega)
+    hs0.mono fun _ hq ↦ Or.inl (by have := g.inF0 (by native_decide) hq; omega)
   have hC : AtCall m0 st1.data :=
-    ⟨Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le slots_cs, by decide,
-      hs1.mono fun _ hq ↦ g.writable_of (by decide) (by decide) hq.chg,
+    ⟨Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le slots_cs, by native_decide,
+      hs1.mono fun _ hq ↦ g.writable_of (by native_decide) (by native_decide) hq.chg,
       hm1.regs .rbx _ hrbx, hm1.regs .r12 _ hr12, (hm1.regs .r15 _ hr15).trans (eval_ptr rfl)⟩
   have eRdi : reg st1.data .rdi = reg m0 .rdi := hm1.regs .rdi _ hrdi
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workLayoutOff := (hm1.regs .rdx _ hrdx).trans (off_zero _).symm
@@ -106,24 +106,24 @@ theorem readSizes (hp : Placed code k)
   have hlen : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rsi) 32)
       (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len := by
     rw [programLen m0 g.hdr]
-    exact NativeRustcVm.wordAt_of_mapped (hm40.sub (by decide))
+    exact NativeRustcVm.wordAt_of_mapped (hm40.sub (by native_decide))
   have eRsi : (reg st1.data .rsi).toNat = (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat :=
     congrArg BitVec.toNat ((hm1.regs .rsi _ hrsi).trans (load_ofMachine (r := 1) (b := reg m0 .rsi) (n := 40) rfl hlen))
-  have hN : readAnnouncedSizesStack ≤ 17568 := by decide
+  have hN : readAnnouncedSizesStack ≤ 17568 := by native_decide
   have hRo := hC.rodataAt g hN
-  have ht1 := g.keepT hts0 (fun p hh ↦ hm1.kept hwf0 p hh) hs1 (by decide) (by decide)
+  have ht1 := g.keepT hts0 (fun p hh ↦ hm1.kept hwf0 p hh) hs1 (by native_decide) (by native_decide)
   have hpr : ReadAnnouncedSizesPre (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat a s st1.data := by
     unfold ReadAnnouncedSizesPre
     refine ⟨hC.stackOk g hN, hRo.rcAt, hRo, ?_, ?_, ?_, eRsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [eRdi]; exact ht1
     · rw [eRdi]; exact hC.tstateOk g hN
     · rw [eRdi]; exact g.rt
-    · rw [eRdx]; exact hC.readable g (by decide) (by decide)
-    · rw [eRdx]; exact hC.offStack g (by decide) (by decide) hN
-    · rw [eRdx]; exact g.wRod (by decide) (by decide)
-    · rw [eRdx]; exact g.wRc (by decide) (by decide)
-    · rw [eRdx, eRdi]; exact g.apartWT (by decide) (by decide)
-    · rw [eRdx]; exact g.apartWA (by decide) (by decide)
+    · rw [eRdx]; exact hC.readable g (by native_decide) (by native_decide)
+    · rw [eRdx]; exact hC.offStack g (by native_decide) (by native_decide) hN
+    · rw [eRdx]; exact g.wRod (by native_decide) (by native_decide)
+    · rw [eRdx]; exact g.wRc (by native_decide) (by native_decide)
+    · rw [eRdx, eRdi]; exact g.apartWT (by native_decide) (by native_decide)
+    · rw [eRdx]; exact g.apartWA (by native_decide) (by native_decide)
     · rw [eRdi, eRdx]
       apply hC.got g hN
       intro r hr
@@ -131,7 +131,7 @@ theorem readSizes (hp : Placed code k)
       rcases hr with rfl | rfl | rfl | rfl
       · exact covT
       · exact covA
-      · exact g.covW (by decide) (by decide)
+      · exact g.covW (by native_decide) (by native_decide)
       · exact covRc
   refine call_then hpc1 (hras _ a s) hpr fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hrax, hres, hch, hsv⟩ := hpost
@@ -141,12 +141,12 @@ theorem readSizes (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow st1.data readAnnouncedSizesStack) readAnnouncedSizesStack q) →
       Chg m0 32 0 layoutBytes q := by
     rintro q (hq | hq | hq)
-    · have hq' := g.inW (by decide) (by decide) hq
-      rw [show workLayoutOff = 0 by decide, Nat.add_zero] at hq'
+    · have hq' := g.inW (by native_decide) (by native_decide) hq
+      rw [show workLayoutOff = 0 by native_decide, Nat.add_zero] at hq'
       exact Or.inl (Or.inr hq')
     · exact Or.inr (g.inT hq)
     · exact hC.chgS g hN hq 32 0 layoutBytes
-  have h2 := hC.ret g hsv hrsp2 hch (by decide) (by decide) hR
+  have h2 := hC.ret g hsv hrsp2 hch (by native_decide) (by native_decide) hR
   rw [NativeRustcVm.Top.verifyExecution_eq, run_bind_eq]
   generalize he : (readAnnouncedSizes (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat).run s = r at hrax hres ⊢
   obtain ⟨hwf2, hm2⟩ := h2.env g (ret := 0)

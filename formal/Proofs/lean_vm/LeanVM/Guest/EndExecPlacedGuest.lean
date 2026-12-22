@@ -74,7 +74,7 @@ theorem wordBytes_hi {L : UInt64} (h : L >>> 32 = 0) {q : ℕ} (hq : 4 ≤ q) (h
       rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
     rw [h64, UInt64.toNat_zero, Nat.div_eq_zero_iff_lt (Nat.two_pow_pos _)]
     calc L.toNat < 2 ^ 32 := hL
-      _ ≤ 2 ^ (8 * q) := Nat.pow_le_pow_right (by decide) (by omega)
+      _ ≤ 2 ^ (8 * q) := Nat.pow_le_pow_right (by native_decide) (by omega)
   rw [hz]
   rfl
 
@@ -88,7 +88,7 @@ theorem pastZero_zero_one {w : E} (h : SlotTail w) : PastZero 0 1 w := by
   · rw [List.getElem?_append_left (by rw [hl]; exact h8)]
     exact wordBytes_hi h.1 h2 h8
   · rw [List.getElem?_append_right (by rw [hl]; omega), hl]
-    have h0 : K.toBytes 0 = List.replicate 8 0 := by decide
+    have h0 : K.toBytes 0 = List.replicate 8 0 := by native_decide
     rw [h0, List.getElem?_replicate, ite_eq_left (by omega)]
 
 /-! ## The fresh cells' checks -/
@@ -143,7 +143,7 @@ noncomputable def freshChk (j s : ℕ) : Bool :=
 without fresh cells stops at `Nat.beq s 0`. -/
 theorem freshChk_tab :
     (CoreMode.frameTab.zipIdx.all fun p ↦ p.1.elim true fun Fn ↦ freshChk p.2 Fn.fresh) = true := by
-  decide +kernel
+  native_decide
 
 theorem freshOk_of_chk {j o s : ℕ} (hc : freshChk j s = true) (ho : s.testBit o = true) :
     ((coreOf j).id = fn_idx% «main_loop2» ∨ (coreOf j).id = fn_idx% «main_loop3» ∨
@@ -157,17 +157,17 @@ theorem freshOk_of_chk {j o s : ℕ} (hc : freshChk j s = true) (ho : s.testBit 
   · by_contra hlt
     have h := congrArg (Nat.testBit · o) h3
     simp only [Nat.testBit_and, ho, Bool.true_and, Nat.zero_testBit] at h
-    rcases (by omega : o = 0 ∨ o = 1) with rfl | rfl <;> exact absurd h (by decide)
+    rcases (by omega : o = 0 ∨ o = 1) with rfl | rfl <;> exact absurd h (by native_decide)
   · by_contra hge
     have h := congrArg (Nat.testBit · (o - fsN j)) hsh
     simp only [Nat.testBit_shiftRight, Nat.add_sub_cancel' (Nat.le_of_not_lt hge), ho, Nat.zero_testBit] at h
-    exact absurd h (by decide)
+    exact absurd h (by native_decide)
   · have := hx p hp
     rw [he, ho] at this
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
   · have := (hbad v hv).2
     rw [he, ho] at this
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
 
 /-- **The fresh cells' checks hold** on the deployed guest. -/
 theorem freshOk_guest : FreshOk := by
@@ -284,7 +284,7 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
     rcases h2 with h2 | h2
     · have hout : outs.contains outs[k] = true := List.elem_eq_true_of_mem (List.getElem_mem hkl)
       rw [hout] at h2
-      exact absurd h2 (by decide)
+      exact absurd h2 (by native_decide)
     · rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h2
       have hc' : c = 0 := Option.some.inj (hc.symm.trans (beq_iff_eq.mp h2.1.1.1))
       refine ⟨by rw [hc']; rfl, fun _ ↦ ?_⟩

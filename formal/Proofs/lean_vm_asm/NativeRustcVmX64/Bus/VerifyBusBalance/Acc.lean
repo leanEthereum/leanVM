@@ -38,7 +38,7 @@ theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {F : Array (Array FormW)
   have h2 := h.size
   exact NativeRustcVm.Tables.FormBufAt.of_same (h.forms t ht s hs')
     (hs.sub (by
-      have hn : nTables = 6 := by decide +kernel
+      have hn : nTables = 6 := by native_decide
       rw [hn] at h2
       rw [hb, hf]
       omega))
@@ -53,7 +53,7 @@ theorem length_blocks (bl : List NativeRustcVm.Data.Block) :
 theorem formsBytes_le : formsBytes ≤ busBytes := by
   have hf : formsBytes = 142416 := busPointOff_eq
   rw [hf, busBytes_eq]
-  decide
+  native_decide
 
 end
 
@@ -113,12 +113,12 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : M
 
 theorem accLocalIn (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} (fr : St m0 0 d)
     {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ 7040) : AccRead m0 d (loc m0 j) n :=
-  ⟨cal_localIn h fr (by decide) le_acc hj (by omega), (bus_loc h (le_refl _) (by omega)).symm⟩
+  ⟨cal_localIn h fr (by native_decide) le_acc hj (by omega), (bus_loc h (le_refl _) (by omega)).symm⟩
 
 theorem accRodataIn (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} (fr : St m0 0 d)
     (it : NativeRustcVm.Data.Item) {n : Nat} (hn : n ≤ it.bytes.length) :
     AccRead m0 d (rodataAddr it) n :=
-  have hr := cal_ro h fr (by decide) le_acc it
+  have hr := cal_ro h fr (by native_decide) le_acc it
   ⟨⟨⟨hr.1.mapped.mono hn, hr.2.1.mono hn⟩,
       hr.2.2.mono (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)⟩,
     ((pre_busR h) it).symm.mono (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)⟩
@@ -170,9 +170,9 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hle : 7088 - 48 + fingerprintsStack ≤ NN := by decide
+  have hle : 7088 - 48 + fingerprintsStack ≤ NN := by native_decide
   have io {j n : Nat} (h1 : 56 ≤ j) (h2 : j + n ≤ 7088) : InOk st.data (loc m0 j) n fingerprintsStack :=
-    cal_localIn h fr (by decide) hle h1 h2
+    cal_localIn h fr (by native_decide) hle h1 h2
   have eio (j : Nat) (h1 : 56 ≤ j) (h2 : j + 24 ≤ 7088) : EWArgOk st.data (loc m0 j) fingerprintsStack :=
     let hj := io h1 h2
     ⟨hj.1.1, hj.1.2, hj.2⟩
@@ -180,8 +180,8 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
   have hargs : ArgsOk st.data 3 := by
     refine ⟨?_, ?_⟩
     · rw [hsp8]
-      exact (io (j := 56) (by decide) (by decide)).1.1
-    · rw [fr.frame.sp, loc_toNat hS (by decide)]
+      exact (io (j := 56) (by native_decide) (by native_decide)).1.1
+    · rw [fr.frame.sp, loc_toNat hS (by native_decide)]
       have := rsp_ge hS
       have := rsp_top hS
       have := N_ge
@@ -189,26 +189,26 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
   have hread : ∀ i < 3, EWArgOk st.data (stackArg st.data i) fingerprintsStack := by
     intro i hi
     obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-    · rw [ha.pc]; exact eio 408 (by decide) (by decide)
-    · rw [ha.memoryCount]; exact eio 432 (by decide) (by decide)
-    · rw [ha.bytecodeCount]; exact eio 456 (by decide) (by decide)
+    · rw [ha.pc]; exact eio 408 (by native_decide) (by native_decide)
+    · rw [ha.memoryCount]; exact eio 432 (by native_decide) (by native_decide)
+    · rw [ha.bytecodeCount]; exact eio 456 (by native_decide) (by native_decide)
   have hap : ∀ i < 3, Apart (loc m0 3680) 72 (stackArg st.data i) 24 := by
     intro i hi
     obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-    · rw [ha.pc]; exact loc_apart hS (by decide) (by decide) (by decide)
-    · rw [ha.memoryCount]; exact loc_apart hS (by decide) (by decide) (by decide)
-    · rw [ha.bytecodeCount]; exact loc_apart hS (by decide) (by decide) (by decide)
+    · rw [ha.pc]; exact loc_apart hS (by native_decide) (by native_decide) (by native_decide)
+    · rw [ha.memoryCount]; exact loc_apart hS (by native_decide) (by native_decide) (by native_decide)
+    · rw [ha.bytecodeCount]; exact loc_apart hS (by native_decide) (by native_decide) (by native_decide)
   refine callF h (c := 48) (Nc := fingerprintsStack) (lo := 3680) (len := 72)
-    (X := NativeRustcVm.InRange (loc m0 3680) 72) (by decide) hle (by decide)
+    (X := NativeRustcVm.InRange (loc m0 3680) 72) (by native_decide) hle (by native_decide)
     (fun _ hq ↦ .inr hq) hfp fr hpc ?_ ?_ ?_
   · unfold FingerprintsPre
     rw [ha.out, ha.weights, ha.memory, ha.memoryIndex, ha.bytecodeIndex, ha.value, hsp8]
-    exact ⟨cal_stack h fr (by decide) hle, hargs,
-      io (by decide) (by decide), io (by decide) (by decide), eio 2016 (by decide) (by decide),
-      eio 2040 (by decide) (by decide), eio 136 (by decide) (by decide), hread, io (by decide) (by decide),
-      loc_apart hS (by decide) (by decide) (by decide), loc_apart hS (by decide) (by decide) (by decide),
-      loc_apart hS (by decide) (by decide) (by decide), loc_apart hS (by decide) (by decide) (by decide),
-      loc_apart hS (by decide) (by decide) (by decide), loc_apart hS (by decide) (by decide) (by decide), hap⟩
+    exact ⟨cal_stack h fr (by native_decide) hle, hargs,
+      io (by native_decide) (by native_decide), io (by native_decide) (by native_decide), eio 2016 (by native_decide) (by native_decide),
+      eio 2040 (by native_decide) (by native_decide), eio 136 (by native_decide) (by native_decide), hread, io (by native_decide) (by native_decide),
+      loc_apart hS (by native_decide) (by native_decide) (by native_decide), loc_apart hS (by native_decide) (by native_decide) (by native_decide),
+      loc_apart hS (by native_decide) (by native_decide) (by native_decide), loc_apart hS (by native_decide) (by native_decide) (by native_decide),
+      loc_apart hS (by native_decide) (by native_decide) (by native_decide), loc_apart hS (by native_decide) (by native_decide) (by native_decide), hap⟩
   · intro d hd
     refine ⟨NativeRustcVm.SameOutside.mono hd.2.1 (fun _ hq ↦ ?_), hd.2.2⟩
     exact hq.elim (fun hq ↦ .inr (ha.out ▸ hq)) .inl
@@ -263,7 +263,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
   have hbn := hbus.2.1
   have hbn' := bus_scratch_toNat h
   have hsb : busScratchOff + formBufBytes ≤ busBytes := le_rfl
-  have hbusIO := bus_inOk h fr (by decide) hen (le_refl busBytes)
+  have hbusIO := bus_inOk h fr (by native_decide) hen (le_refl busBytes)
   have hscIO : InOk st.data (off (reg m0 .rdx) busScratchOff) formBufBytes accumulateSideStack :=
     ⟨⟨NativeRustcVm.Mapped.sub hbusIO.1.1 hsb, NativeRustcVm.NoWrap.sub hbn hsb⟩,
       (NativeRustcVm.Apart.mono_right (NativeRustcVm.Apart.symm hbusIO.2)
@@ -279,8 +279,8 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     have hsp8 : rspOf st.data + 8#64 = loc m0 8 := by rw [hsp]; exact off_add _ _ _
     refine ⟨?_, ?_⟩
     · rw [hsp8]
-      exact (accLocalIn h fr (j := 8) (n := 80) (by decide) (by decide)).1.1.1
-    · rw [hsp, loc_toNat hS (by decide)]
+      exact (accLocalIn h fr (j := 8) (n := 80) (by native_decide) (by native_decide)).1.1.1
+    · rw [hsp, loc_toNat hS (by native_decide)]
       have := rsp_ge hS
       have := rsp_top hS
       have := N_ge
@@ -289,17 +289,17 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨rows, hrs, -, hrw, hbb⟩ := (pre_lay h).rows
   have hrw' : NativeRustcVm.WordsAt st.data.dmem (off (reg m0 .rsi) 80)
       (rows.toList.map Nat.toUInt64) :=
-    NativeRustcVm.Tables.WordsAt.of_same hrw ((lay_same h fr).sub (o := 80) (k := 48) (by decide))
-      (by simp only [List.length_map, Array.length_toList, hrs]; decide +kernel)
+    NativeRustcVm.Tables.WordsAt.of_same hrw ((lay_same h fr).sub (o := 80) (k := 48) (by native_decide))
+      (by simp only [List.length_map, Array.length_toList, hrs]; native_decide)
   have hreadL : AccRead m0 st.data (reg m0 .rsi) layoutBytes :=
-    ⟨cal_in h fr (by decide) hen (pre_layOk h), (pre_busL h).symm⟩
+    ⟨cal_in h fr (by native_decide) hen (pre_layOk h), (pre_busL h).symm⟩
   have hbl : 1 ≤ (sideBlocks side).length ∧ ∀ x ∈ sideBlocks side,
       x.owner < nTables ∧ x.tuple < NativeRustcVm.Data.tuples.length := by
     obtain rfl | rfl | rfl : side = 0 ∨ side = 1 ∨ side = 2 := by omega
-    all_goals exact ⟨by decide, by decide +kernel⟩
+    all_goals exact ⟨by native_decide, by native_decide⟩
   have hreadB : AccRead m0 st.data (rodataAddr it) (16 * (sideBlocks side).length) :=
     accRodataIn h fr it (by rw [hit, length_blocks])
-  have hrb := (cal_ro h fr (by decide) hen it).1
+  have hrb := (cal_ro h fr (by native_decide) hen it).1
   rw [hit] at hrb
   have hf := fits_accumulateSide hside hfits L.tableLogHeights rows SL hSLs.ge
     (NativeRustcVm.ewsOf st.data.dmem (stackArg st.data 2) (stackArg st.data 3).toNat).toArray
@@ -310,8 +310,8 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
   have hP : AccumulateSidePre L rows (sideBlocks side) F SL st.data := by
     simp only [AccumulateSidePre, accArgs]
     rw [x0, x3, x4, x5, a0, a1]
-    refine ⟨cal_stack h fr (by decide) hen, cal_ro h fr (by decide) hen, hargs,
-      hside, by rwa [x1], by rw [x1]; exact bus_inOk h fr (by decide) hen formsBytes_le,
+    refine ⟨cal_stack h fr (by native_decide) hen, cal_ro h fr (by native_decide) hen, hargs,
+      hside, by rwa [x1], by rw [x1]; exact bus_inOk h fr (by native_decide) hen formsBytes_le,
       by rwa [x1], by rw [x2]; exact hscIO, by rw [x2]; exact hscRO, ?_,
       hbl.1, rfl, hbl.2, hrb, accRead_ok h hreadB x1 x2, lay_at h fr, hrs, hrw',
       accRead_ok h hreadL x1 x2, hSL, hSLs,
@@ -323,18 +323,18 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
       have : formsBytes ≤ busScratchOff := by
         have hf : formsBytes = 142416 := busPointOff_eq
         rw [hf, busScratchOff_eq]
-        decide
+        native_decide
       exact .inl (by rw [hbn']; omega)
     · rw [x1]; exact (bus_loc h formsBytes_le (by omega)).symm
     · rw [x2]
       exact NativeRustcVm.Apart.mono_right (accLocalIn h fr (by omega) ho).2
         (by rw [hbn']; omega) (by rw [hbn', Nat.add_assoc]; exact Nat.add_le_add_left hsb _)
-    · rw [hargs8, x1]; exact bus_loc h formsBytes_le (j := 8) (l := 80) (by decide)
+    · rw [hargs8, x1]; exact bus_loc h formsBytes_le (j := 8) (l := 80) (by native_decide)
     · rw [hargs8, x2]
-      exact (NativeRustcVm.Apart.mono_right (accLocalIn h fr (j := 8) (n := 80) (by decide) (by decide)).2
+      exact (NativeRustcVm.Apart.mono_right (accLocalIn h fr (j := 8) (n := 80) (by native_decide) (by native_decide)).2
         (by rw [hbn']; omega) (by rw [hbn', Nat.add_assoc]; exact Nat.add_le_add_left hsb _)).symm
   refine callF h (c := 0) (Nc := accumulateSideStack) (lo := o) (len := 32)
-    (X := AccWrites m0 o) (by decide) hen ho ?_
+    (X := AccWrites m0 o) (by native_decide) hen ho ?_
     (hacc L rows (sideBlocks side) F SL) fr hpc hP ?_ ?_
   · intro q hq
     rcases hq with hq | hq | hq

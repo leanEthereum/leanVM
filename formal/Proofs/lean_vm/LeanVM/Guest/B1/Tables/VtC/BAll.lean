@@ -145,7 +145,7 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
 theorem vtB_loads_check : ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take
     (span% «verify_tables» "block_index_mle" "g_zc_n")).all (fun s ↦ match s with
     | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
-    | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
+    | _ => true) = true := by simp only [vtPre_drop]; native_decide
 
 /-- **Every load of the bus sides reads inside `vtBufsB`.** -/
 theorem vtB_loadsInBuf (σ : Val) :

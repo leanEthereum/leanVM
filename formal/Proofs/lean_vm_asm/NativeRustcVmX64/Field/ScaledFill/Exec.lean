@@ -88,12 +88,12 @@ public theorem tr_facts : tr.exit = .cond (.not (.cmp .eq .W64 (.ptr 1 1536) (.l
       (w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 168 ∧ (w.off + w.n ≤ 56 ∨ 72 ≤ w.off))) ∧
     ∀ n < 64, wordOk tr.out (24 * n) (F0.1.getD n []) = true ∧
       wordOk tr.out (24 * n + 8) (F8.1.getD n []) = true ∧
-      wordOk tr.out (24 * n + 16) (F16.1.getD n []) = true := by decide +kernel
+      wordOk tr.out (24 * n + 16) (F16.1.getD n []) = true := by native_decide
 
-public theorem length_F : F0.1.length = 64 ∧ F8.1.length = 64 ∧ F16.1.length = 64 := by decide +kernel
+public theorem length_F : F0.1.length = 64 ∧ F8.1.length = 64 ∧ F16.1.length = 64 := by native_decide
 
-public theorem slots_ok : ∀ p ∈ ScaledFill.slots, 232 ≤ p.1 ∧ p.1 + 8 ≤ 280 := by decide
-public theorem freeRegs_slots : Arrays.freeRegs ScaledFill.slots = [] := by decide
+public theorem slots_ok : ∀ p ∈ ScaledFill.slots, 232 ≤ p.1 ∧ p.1 + 8 ≤ 280 := by native_decide
+public theorem freeRegs_slots : Arrays.freeRegs ScaledFill.slots = [] := by native_decide
 
 @[expose] public section
 
@@ -114,7 +114,7 @@ public theorem entry_cert :
     (∀ i < 8, findWrite 0 (8 + i) e0.out.mem = some (.load 1 16 8, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) e0.out.mem = some (.load 1 0 8, i)) ∧
     ∀ t < 3, (∀ i < 8, findWrite 0 (184 + 16 * t + i) e0.out.mem = some (descS t, i)) ∧
-      (∀ i < 8, findWrite 0 (192 + 16 * t + i) e0.out.mem = some (.lit 11, i)) := by decide +kernel
+      (∀ i < 8, findWrite 0 (192 + 16 * t + i) e0.out.mem = some (.lit 11, i)) := by native_decide
 
 public theorem head_cert (t : Nat) (ht : t < 3) :
     exec b3 (headS t) = some (head3 t) ∧ exec b4 (head3 t).1 = some (head4 t) ∧
@@ -129,7 +129,7 @@ public theorem head_cert (t : Nat) (ht : t < 3) :
     (∀ i < 8, findWrite 0 (24 + i) (head4 t).1.mem = some (.reg .rdx, i)) ∧
     (∀ i < 8, findWrite 0 (56 + i) (head4 t).1.mem = some (.lit t, i)) ∧
     (∀ i < 8, findWrite 0 (64 + i) (head4 t).1.mem = some (limitS t, i)) := by
-  interval_cases t <;> decide +kernel
+  interval_cases t <;> native_decide
 
 public theorem switch_cert :
     sw.exit = .cond (.cmp .eq .W64 nextLimb (.lit 3)) label_7 ∧
@@ -138,9 +138,9 @@ public theorem switch_cert :
       sw.out.reg .rsp = some (.ptr 0 8) ∧
     (∀ w ∈ sw.out.mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 0 (8 + i) sw.out.mem = some (.load 0 24 8, i)) ∧
-    (∀ i < 8, findWrite 0 (16 + i) sw.out.mem = some (.load 0 8 8, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (16 + i) sw.out.mem = some (.load 0 8 8, i)) := by native_decide
 
 public theorem epi_cert : Arrays.restores slots 280 epi.out = true ∧ epi.out.mem = [] ∧
-    epi.exit = .ret (.load 0 280 8) := by decide +kernel
+    epi.exit = .ret (.load 0 280 8) := by native_decide
 
 end NativeRustcVmX64.Field.ScaledFill

@@ -253,11 +253,11 @@ theorem sp_digest_row {cells : List E} (hlen : cells.length = 9) {o0 o1 : E} {da
 /-- The frame's first four bytes, as the number whose `x^32` multiple the guest's constant is. -/
 abbrev spFrameF : ℕ := spFrame0 / 2 ^ 32
 
-theorem spFrame0_word : wordN spFrame0 = word (2 ^ 32 * spFrameF) 0 := by decide +kernel
+theorem spFrame0_word : wordN spFrame0 = word (2 ^ 32 * spFrameF) 0 := by native_decide
 
 /-- **The frame's bytes**: the first four, then the frame cell's sixteen. -/
 theorem spFrame_bytes : leBytes spFrameF 4 ++ cellBytes (wordN spFrame) = (HashSig.frame Sphincs.contextString) := by
-  decide +kernel
+  native_decide
 
 /-- **The digest's padded block**: the cells `dg[0..9]` the hint builds, with `R`'s first sixteen
 bytes `d0` and its last four's number `rn`, hold the padded block of `R ‖ P ‖ root ‖ M'`. -/
@@ -266,7 +266,7 @@ theorem sp_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (d
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * spFrameF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1, word (2 ^ 63) 0]).take 136 =
     padBlock (Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes) := by
-  have e8 := digestCells_bytes ho d0 (wordN spFrame) hrn (f := spFrameF) (T := 1) (by decide +kernel)
+  have e8 := digestCells_bytes ho d0 (wordN spFrame) hrn (f := spFrameF) (T := 1) (by native_decide)
     (by norm_num)
   have hc : [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * spFrameF), wordN spFrame,
@@ -279,7 +279,7 @@ theorem sp_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (d
         cellBytes (wordN spFrame) ++ h.msgBytes) := by
     simp only [Sphincs.OverPermutation.messageDigestInput, ← spFrame_bytes, List.append_assoc]
   have htail : leBytes 1 8 ++ cellBytes (word (2 ^ 63) 0) =
-      [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] := by decide +kernel
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] := by native_decide
   have hl : (Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes
       h.msgBytes).length = 120 := by
     rw [hD]
@@ -302,7 +302,7 @@ theorem sp_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (d
   refine ext_getD (hlenL.trans (hr ▸ hlenR).symm) fun j hj => ?_
   have hj' : j < 136 := hlenL ▸ hj
   have htl : ∀ k < 16, ([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] : List UInt8).getD k 0 =
-      if k = 0 then 1 else if k = 15 then 128 else 0 := by decide
+      if k = 0 then 1 else if k = 15 then 128 else 0 := by native_decide
   rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj',
     ← List.getD_eq_getElem?_getD, padBlock_getD _ (by omega) hj']
   by_cases h120 : j < 120
@@ -383,7 +383,7 @@ theorem sp_root_cells (hs : Cmd.SatList rd ρ sphincsRef) :
   obtain ⟨-, g2, g3, -⟩ := hw.gdg_eq ho hrn (f := spFrameF) (T := 1)
   rw [spDg2_eval, spDg3_eval, g2, g3, placedBytes_cellBytes]
   have e1 : (spHint ρ).p 3 + 2 ^ 32 * (spHint ρ).p 4 < 2 ^ 64 := by
-    have := ho.p 3 (by decide); have := ho.p 4 (by decide); omega
+    have := ho.p 3 (by native_decide); have := ho.p 4 (by native_decide); omega
   have e2 : (spHint ρ).rt + 2 ^ 32 * spFrameF < 2 ^ 64 := by
     have := ho.rt; simp only [spFrameF, spFrame0]; omega
   simp only [cellsBytes_cons, cellsBytes_nil, cellBytes_cellOf e1 ho.l0, cellBytes_cellOf ho.l1 e2,

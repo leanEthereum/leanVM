@@ -75,7 +75,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m) (hz : nR m = 
   let env := E m st.data rs 0
   have hrd := h.2.2.2.2.1.1
   have hap := h.2.2.2.2.1.2
-  have hwf : env.WF := wfWin h hc hrd hap (by change 48 * i + 48 ≤ 24 * 64; omega) (by decide)
+  have hwf : env.WF := wfWin h hc hrd hap (by change 48 * i + 48 ≤ 24 * 64; omega) (by native_decide)
   have hm : Match env sumWin st.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
     change (ptrPlus .r12 .rax).eval env = off (cPtr m) (48 * i) + BitVec.ofInt 64 0
@@ -93,7 +93,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m) (hz : nR m = 
   obtain ⟨h0, h1, h2⟩ := ewLoad (r := 1) (o := 0) he0
   obtain ⟨h3, h4, h5⟩ := ewLoad (r := 1) (o := 24) he1
   refine exec_at (placed hp b5_in_code) run_b5 hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
-  have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm' (by decide +kernel) (noWrites rfl)
+  have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm' (by native_decide) (noWrites rfl)
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
   have ho' := keepOutput hd ho
   have hcoef' : reg st'.data .r12 = cPtr m := (hm'.regs .r12 (.reg .r12) rfl).trans hcoef
@@ -122,7 +122,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m) (hz : nR m = 
       rw [Nat.add_assoc, b5_next]] at hpc'
     have hwf' := wfBare (ret := 0) h hc'
     refine exec_at (placed hp b6_in_code) run_b6 hwf' nofun hpc' (stkMatch hc') fun fin hm'' hfin ↦ ?_
-    have hcf : Ctx m 8 fin.data := blockLow h hc' hwf' hm'' (by decide +kernel) (noWrites rfl)
+    have hcf : Ctx m 8 fin.data := blockLow h hc' hwf' hm'' (by native_decide) (noWrites rfl)
     have hdf : fin.data.dmem = st'.data.dmem := hm''.dmem_eq hwf' rfl
     have haf : total fin.data = T m 64 := by
       change ewArg (fin.data.regs.get64 .rsi) (fin.data.regs.get64 .rdx) (fin.data.regs.get64 .rcx) = _
@@ -144,7 +144,7 @@ theorem sumPath (hp : Placed code k) (h : RingWeightPre m) (hzero : nR m = 0)
     Eventually (step1 Host.exe) (Goal m) st := by
   have hwf := wfBare (ret := 0) h hc
   refine exec_at (placed hp b4_in_code) run_b4 hwf nofun hpc (stkMatch hc) fun st' hm hpc' ↦ ?_
-  have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm (by decide +kernel) (noWrites rfl)
+  have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm (by native_decide) (noWrites rfl)
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq hwf rfl
   have hcoef' : reg st'.data .r12 = cPtr m := (hm.regs .r12 (.reg .r12) rfl).trans hcoef
   have ha : total st'.data = T m (2 * 0) := by
@@ -153,7 +153,7 @@ theorem sumPath (hp : Placed code k) (h : RingWeightPre m) (hzero : nR m = 0)
     rfl
   simp only [PcOk] at hpc'
   rw [show k + b4Offset + b4.length = k + b5Offset by rw [Nat.add_assoc, b4_next]] at hpc'
-  exact sumLoop hp h hzero 0 (by decide) hpc' hc' (keepOutput hd ho) hcoef' (hm.regs .rax (.lit 0) rfl) ha
+  exact sumLoop hp h hzero 0 (by native_decide) hpc' hc' (keepOutput hd ho) hcoef' (hm.regs .rax (.lit 0) rfl) ha
 
 end
 

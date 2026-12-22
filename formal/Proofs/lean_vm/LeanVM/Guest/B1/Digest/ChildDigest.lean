@@ -66,7 +66,7 @@ noncomputable def ccdMap : Map CcdName := ccd_map%
 
 /-- **`child_claim_list_digest`'s core function is linked to `ccdRef`**, calls included. -/
 theorem ccd_linked : ccdMap.checkC Fn.«child_claim_list_digest».core ccdRef = true := by
-  decide +kernel
+  native_decide
 
 /-- The gap walk gives `ChildListOut` (every mark `base`, the slots strictly increasing). -/
 private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
@@ -96,7 +96,7 @@ and computes its digest.** -/
 theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
   intro rd hm args rets h
   have hs := ((rel_iff_sem (coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl) _ _).trans
-    (Map.checkC_sem_iff ccd_linked _ _ ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl,
+    (Map.checkC_sem_iff ccd_linked _ _ ⟨⟨Cmd.callsOk_of_noCalls _ (by native_decide), fun _ _ => Iff.rfl,
       ⟨⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩, ⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩⟩,
       trivial⟩, trivial⟩)).mp h
   obtain ⟨ρ, rfl, hb, rfl⟩ := hs

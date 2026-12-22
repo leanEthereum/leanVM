@@ -36,7 +36,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
         st2.data.dmem.get? q = st.data.dmem.get? q) →
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
-  have hN : 560 + squeezeStack ≤ verifyStackedOpeningStack := by decide
+  have hN : 560 + squeezeStack ≤ verifyStackedOpeningStack := by native_decide
   have hsp := hok.sp
   have htok := h.wt.2.2.2.1
   have hfp := hts.footprint
@@ -45,7 +45,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
   have hR := h.rsp
   have hL : (off (fb m0) 344).toNat = (rspOf m0).toNat - 560 + 344 := by
     rw [toNat_off (by omega), hbn]
-  obtain ⟨hlm, hln, hla⟩ := h.ew_arg_local hok (o := 344) (by decide) (by decide) hN
+  obtain ⟨hlm, hln, hla⟩ := h.ew_arg_local hok (o := 344) (by native_decide) (by native_decide) hN
   have hpre : SqueezePre s'.sponge st.data := by
     unfold SqueezePre
     rw [hsi, hdi]
@@ -81,7 +81,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
           omega
       · have hrc : (rcAddr, 192) ∈ rodataAreas := by
           change (rodataAddr .keccakRC, NativeRustcVm.Data.Item.bytes .keccakRC |>.length) ∈ rodataAreas
-          exact List.mem_map.mpr ⟨.keccakRC, by decide, rfl⟩
+          exact List.mem_map.mpr ⟨.keccakRC, by native_decide, rfl⟩
         exact ⟨(rcAddr, 192), by simp [hrc], le_rfl, le_rfl⟩
   refine call_then (P := SqueezePre s'.sponge) (Q := SqueezePost s'.sponge) hpc (hsq s'.sponge) hpre
     fun st2 hpc2 hrsp2 ⟨hw, hsp2, hs2, hsv2⟩ ↦ ?_
@@ -97,7 +97,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
         ¬ NativeRustcVm.InRange a.addr a.size q := fun q hq ↦ by
     rcases hq with hq | hq
     swap
-    · exact h.frame_not_t (inRange_of_off h.fnw (by decide) hq)
+    · exact h.frame_not_t (inRange_of_off h.fnw (by native_decide) hq)
     have hs := (h.callee_stack hsp hN hq).1
     have hsnw := noWrap_stackBelow h.wt.1
     exact ⟨fun ht ↦ not_inRange_of_apart htok.1 hTn hsnw ht (inRange_mono hs (by omega)),
@@ -107,7 +107,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
     rintro (hl | h' | h')
     · exact hq (.inr (.inr hl))
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-        (hTn : NativeRustcVm.NoWrap (tA m0) 728) (by decide) (by rwa [off_zero])
+        (hTn : NativeRustcVm.NoWrap (tA m0) 728) (by native_decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (.inr (.inl h'))
   exact cont st2 hpc2 hok2 hts2 hw hsv2 hfs

@@ -172,7 +172,7 @@ theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x 
       omega
   have hlo' : dec g.T (lane g.T.R (5 * fld x 89 1048576 + 2)) = ⟨[], kif (Nat.beq (fld x 301 16) 2) 1 0⟩ := by
     rw [beq_t hlo, dec_const h0 (by cases Nat.beq (fld x 301 16) 2 <;> norm_num)]
-  refine HFact.w_of_prep (R := runOf g.T (fld x 89 1048576)) hR hlo' (by cases Nat.beq (fld x 301 16) 2 <;> decide)
+  refine HFact.w_of_prep (R := runOf g.T (fld x 89 1048576)) hR hlo' (by cases Nat.beq (fld x 301 16) 2 <;> native_decide)
     hyh hle hb ?_ fun i hi ↦ hq i (by
       revert hi; cases Nat.beq (fld x 301 16) 2 <;> dsimp only <;> omega)
   rw [hc, (rep_spec hyj).2, ← ofK_pow, addressOfIndex, addressOfIndex, ← pow_mul, mul_comm yj]

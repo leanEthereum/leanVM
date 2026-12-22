@@ -38,7 +38,7 @@ def roundListSum (μ R : ℕ) : ℕ :=
 /-- **The counts of every admissible shape.** -/
 theorem shape_counts : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible μ R →
     roundListSum μ R ≤ 2 ^ 19 := by
-  decide +kernel
+  native_decide
 
 theorem roundListSum_le {μ R : ℕ} (h : Whir.Admissible μ R) : roundListSum μ R ≤ 2 ^ 19 :=
   shape_counts μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h

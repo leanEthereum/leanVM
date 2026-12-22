@@ -17,7 +17,7 @@ theorem ubfm64 (x : BitVec 64) (a b : Nat) (h : a ≤ b) (hb : b < 64) :
   simp [BitVec.take, BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   rw [Nat.mod_eq_of_lt (show a < 64 by omega), Nat.mod_eq_of_lt hb, show (18446744073709551616 : Nat) = 2 ^ 64 from rfl]
   exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _))
-    (Nat.pow_le_pow_right (by decide) (by omega)))
+    (Nat.pow_le_pow_right (by native_decide) (by omega)))
 
 /-- **`UBFX` on 32 bits** as a field of the value's number. -/
 theorem ubfm32 (x : BitVec 32) (a b : Nat) (h : a ≤ b) (hb : b < 32) :
@@ -29,7 +29,7 @@ theorem ubfm32 (x : BitVec 32) (a b : Nat) (h : a ≤ b) (hb : b < 32) :
   simp [BitVec.take, BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   rw [Nat.mod_eq_of_lt (show a < 32 by omega), Nat.mod_eq_of_lt hb, show (4294967296 : Nat) = 2 ^ 32 from rfl]
   exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _))
-    (Nat.pow_le_pow_right (by decide) (by omega)))
+    (Nat.pow_le_pow_right (by native_decide) (by omega)))
 
 end
 

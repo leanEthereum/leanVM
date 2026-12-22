@@ -70,7 +70,7 @@ noncomputable def lpMap0 : Map LpName := lp_map% claim_list_chain_loop0 1
 theorem lp_linked0 : lpMap0.checkC Fn.«claim_list_chain_loop0».core
     (lpBig fn_idx% «claim_list_chain_loop0» fun rd => coreProgram.Rel rd fn_idx% «claim_list_chain_loop0») =
       true := by
-  decide +kernel
+  native_decide
 
 /-- `claim_list_chain_loop1`'s map, computed at elaboration. -/
 noncomputable def lpMap1 : Map LpName := lp_map% claim_list_chain_loop1 0
@@ -79,7 +79,7 @@ noncomputable def lpMap1 : Map LpName := lp_map% claim_list_chain_loop1 0
 theorem lp_linked1 : lpMap1.checkC Fn.«claim_list_chain_loop1».core
     (lpGroup fn_idx% «claim_list_chain_loop1» fun rd => coreProgram.Rel rd fn_idx% «claim_list_chain_loop1») =
       true := by
-  decide +kernel
+  native_decide
 
 /-- **`claim_list_chain_loop0` from `g^k`**: the loop ends at `n = g^m`, the first `m > k` it
 reaches, and every big frame `g^j`, `k ≤ j < m`, holds. -/
@@ -88,7 +88,7 @@ theorem claim_list_chain_loop0_iff (rd : Reader) (k : ℕ) (n e c : E) :
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < m → LoopFrameM claimBig bigBlocks rd c e (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «claim_list_chain_loop0») rfl)
-    d _ _).trans ((Map.checkC_semC_iff lp_linked0 _ _).trans (lpRef_semC _ _ (by decide) _ _ x n e c))) k
+    d _ _).trans ((Map.checkC_semC_iff lp_linked0 _ _).trans (lpRef_semC _ _ (by native_decide) _ _ x n e c))) k
 
 /-- **`claim_list_chain_loop1` from `g^k`**: as `claim_list_chain_loop0_iff`, group frames. -/
 theorem claim_list_chain_loop1_iff (rd : Reader) (k : ℕ) (n e c : E) :
@@ -96,7 +96,7 @@ theorem claim_list_chain_loop1_iff (rd : Reader) (k : ℕ) (n e c : E) :
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < m → LoopFrameM claimGroup groupBlocks rd c e (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «claim_list_chain_loop1») rfl)
-    d _ _).trans ((Map.checkC_semC_iff lp_linked1 _ _).trans (lpRef_semC _ _ (by decide) _ _ x n e c))) k
+    d _ _).trans ((Map.checkC_semC_iff lp_linked1 _ _).trans (lpRef_semC _ _ (by native_decide) _ _ x n e c))) k
 
 end
 end LeanVM.Guest.B1.Digest

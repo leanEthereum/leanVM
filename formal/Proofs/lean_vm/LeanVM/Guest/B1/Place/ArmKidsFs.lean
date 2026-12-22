@@ -45,7 +45,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {Bk : FnId �
 /-- **Every arm's final message is a deployed `opening_message`**, with its kind. -/
 theorem arm_omKind : ∀ m < 11, ((osCfg m).yrLen, 1) ∈ omDeployed ∧
     osKindOf (omName ((osCfg m).yrLen, 1)) = some (.msg (osCfg m).yrLen 1) := by
-  decide +kernel
+  native_decide
 
 /-- A non-final level's point: a deployed `squeeze_point_from`, with its kind. -/
 def spfKindB (c : OsCfg) (l : ℕ) : Bool :=
@@ -54,7 +54,7 @@ def spfKindB (c : OsCfg) (l : ℕ) : Bool :=
 
 theorem arm_spfKindB : ∀ m < 11, ∀ ri < 4,
     (List.range (osCfgR m ri).levels.length).all (spfKindB (osCfgR m ri)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **Every arm's non-final levels' points are deployed `squeeze_point_from`s**, with their kinds. -/
 theorem arm_spfKind {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {l : ℕ} (hl : l < (osCfgR m ri).levels.length)
@@ -69,14 +69,14 @@ theorem arm_spfKind {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {l : ℕ} (hl : l 
 kind. -/
 theorem arm_ffmKind : ∀ m < 11, (osCfg m).yrLog ≤ yrLogCap ∧ 2 ^ (osCfg m).yrLog ≤ (osCfg m).yrLen ∧
     osKindOf (foldFinalMsgName (osCfg m).yrLog) = some (.ffm (osCfg m).yrLog) := by
-  decide +kernel
+  native_decide
 
-theorem osKindOf_plain : osKindOf fn_idx% «plain_round» = some .plain := by decide +kernel
+theorem osKindOf_plain : osKindOf fn_idx% «plain_round» = some .plain := by native_decide
 
 /-- **Every arm's final level has a level before it, and every level a round.** -/
 theorem arm_rounds : ∀ m < 11, ∀ ri < 4, 1 ≤ (osCfgR m ri).yrLevel ∧
     ∀ l < (osCfgR m ri).levels.length, 1 ≤ (osLvA (osCfgR m ri) l).folds := by
-  decide +kernel
+  native_decide
 
 /-! ## A call with no run and no demand -/
 
@@ -725,7 +725,7 @@ theorem kidOk_ffm (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : Fn
           rw [forall₂_getD_len H.own_len (by omega)]; rfl
         have ht' : t < (H.own.getD 0 []).length := by
           rw [h0]; exact lt_of_lt_of_le ht h2y'
-        exact ⟨_, Main.addr_ofK _ t, kidL_region (regionL_lkA_buf hlen (by omega) (by decide) ht')⟩
+        exact ⟨_, Main.addr_ofK _ t, kidL_region (regionL_lkA_buf hlen (by omega) (by native_decide) ht')⟩
       · have htc : osIxTchA < (osSizesL (osCfgR m ri)).length := by simp only [osIxTchA]; omega
         have h1 : (H.own.getD osIxTchA []).length = yrLogCap := by
           rw [forall₂_getD_len H.own_len htc, show osIxTchA = 9 + 1 from rfl, osSizesL_hi _ 1]

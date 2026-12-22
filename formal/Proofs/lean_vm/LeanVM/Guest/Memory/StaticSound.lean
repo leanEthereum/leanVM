@@ -1028,7 +1028,7 @@ theorem blockB_sound (hp : ps.map σ = args) (hwl : WlOk wl ω) : ∀ (ss : List
           simp only [Acc.add, argsPre_append] at hr
           simp only [Acc.add, Aff.eval_add]
           refine KB_seq hh (fun _ => KB_mono (KB_site hwl hρ.1 hp hs hr.1 (t := true) (r := r') ?_ ?_
-            (Y := 0) fun h => absurd h (by decide)) (by omega))
+            (Y := 0) fun h => absurd h (by native_decide)) (by omega))
             fun es _ _ h2 => blockB_sound hp hwl ss ρ rr hρ hrr hr.2 h2
           · simp [walk1, Out.evs, calls, Ev.call?]
           · simp only [walk1, Out.evs]; rw [aw_cons_none rfl, aw_nil]
@@ -1047,11 +1047,11 @@ theorem blockB_sound (hp : ps.map σ = args) (hwl : WlOk wl ω) : ∀ (ss : List
             · exact KB_siteS (t := false) (r := []) (by
                 simp only [walk1, Out.evs, h0, ↓reduceIte]; rfl)
                 (by simp only [walk1, Out.evs, h0, ↓reduceIte]; rw [aw_cons_none rfl, aw_cons_none rfl, aw_nil])
-                (fun h => absurd h (by decide)) fun _ => hY
+                (fun h => absurd h (by native_decide)) fun _ => hY
             · exact KB_siteS (t := true) (r := []) (by
                 simp only [walk1, Out.evs, h0, ↓reduceIte]; rfl)
                 (by simp only [walk1, Out.evs, h0, ↓reduceIte]; rw [aw_cons_none rfl, aw_cons_none rfl, aw_nil])
-                (fun _ k hn hbk => siteBC_sound hwl hρ hp h0 hs hr.1 hn hbk) fun h => absurd h (by decide)
+                (fun _ k hn hbk => siteBC_sound hwl hρ hp h0 hs hr.1 hn hbk) fun h => absurd h (by native_decide)
       | dispatch x gs a r' =>
           simp only [blockB] at h
           obtain ⟨rs, rr, hs, hrr, rfl⟩ := addAcc_some h
@@ -1065,7 +1065,7 @@ theorem blockB_sound (hp : ps.map σ = args) (hwl : WlOk wl ω) : ∀ (ss : List
             obtain ⟨Rg, h1, h2, h3⟩ := maxB_mem (args := args) hs g hg
             exact KB_mono (KB_site hwl hρ.1 hp h1 (h3 hr.1) (t := true) (r := r')
               (by simp [Out.evs, calls, Ev.call?]) (by simp only [Out.evs]; rw [aw_cons_none rfl, aw_nil])
-              (Y := 0) fun h => absurd h (by decide)) (by omega)
+              (Y := 0) fun h => absurd h (by native_decide)) (by omega)
       | ret vs =>
           simp only [walk1, Out.seq, Out.evs]
           exact KB_nil _

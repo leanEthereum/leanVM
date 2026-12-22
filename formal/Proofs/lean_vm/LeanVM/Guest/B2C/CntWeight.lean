@@ -111,7 +111,7 @@ theorem cplArms_only : ∀ j, j ≠ Data.armFn → listElementOrDefault Data.cpl
   by_cases hl : j < Data.cplArms.length
   · have h : (List.range Data.cplArms.length).all
         (fun j ↦ Nat.beq j Data.armFn
-            || (listElementOrDefault Data.cplArms j []).isEmpty) = true := by decide +kernel
+            || (listElementOrDefault Data.cplArms j []).isEmpty) = true := by native_decide
     have := List.all_eq_true.mp h j (List.mem_range.mpr hl)
     simp only [Bool.or_eq_true, List.isEmpty_iff] at this
     rcases this with h1 | h1
@@ -119,7 +119,7 @@ theorem cplArms_only : ∀ j, j ≠ Data.armFn → listElementOrDefault Data.cpl
     · exact h1
   · exact Check.nth_of_le (by omega)
 
-theorem coreOf_armFn_name : (coreOf Data.armFn).id = fn_idx% «main_loop2» := by decide +kernel
+theorem coreOf_armFn_name : (coreOf Data.armFn).id = fn_idx% «main_loop2» := by native_decide
 
 /-- **A valid instance's path count within its weight**, given `main_loop2`'s arms within
 `C` on its valid instances. -/

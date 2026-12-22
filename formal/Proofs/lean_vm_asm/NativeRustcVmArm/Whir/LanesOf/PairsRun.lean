@@ -25,7 +25,7 @@ private def emptyTriples (x : BitVec 64) : Bool :=
 private theorem decode_count (x : BitVec 64) (hx : x.toNat < 65) :
     (extractCount x).toNat = x.toNat / 3 ∧ emptyTriples x = decide (x.toNat / 3 = 0) := by
   have checked : ∀ n < 65, (extractCount (BitVec.ofNat 64 n)).toNat = n / 3 ∧
-      emptyTriples (BitVec.ofNat 64 n) = decide (n / 3 = 0) := by decide +kernel
+      emptyTriples (BitVec.ofNat 64 n) = decide (n / 3 = 0) := by native_decide
   simpa only [BitVec.ofNat_toNat, BitVec.setWidth_eq] using checked x.toNat hx
 
 public section

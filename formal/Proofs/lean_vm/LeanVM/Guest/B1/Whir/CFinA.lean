@@ -248,7 +248,7 @@ theorem finBdC_get {c : OsCfg} {G T : List E} {recs : List OsRec} {i t : ℕ} (h
     have : (i + 1) * ligColsCap ≤ c.levels.length * ligColsCap := Nat.mul_le_mul_right _ (by omega)
     rw [Nat.add_mul, Nat.one_mul] at this; omega
   have hd : (i * ligColsCap + t) / ligColsCap = i := by
-    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by decide), Nat.div_eq_of_lt (by omega), Nat.zero_add]
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by native_decide), Nat.div_eq_of_lt (by omega), Nat.zero_add]
   have hm : (i * ligColsCap + t) % ligColsCap = t := by
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega)]
   refine ⟨by simp [finBdC], ?_⟩

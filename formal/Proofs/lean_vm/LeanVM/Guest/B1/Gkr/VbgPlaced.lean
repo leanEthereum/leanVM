@@ -144,14 +144,14 @@ theorem vbg_shape : vbgBody = vbgA ++ .ite (vpv 16) vbgZ vbgN ::
 
 theorem vbg_straight : vbgA.all Stmt.straight = true ∧ vbgZ.all Stmt.straight = true ∧
     vbgN.all Stmt.straight = true ∧ vbgB.all Stmt.straight = true ∧ vbgC.all Stmt.straight = true := by
-  decide +kernel
+  native_decide
 
 theorem vbg_allocs : vbgA.filterMap Stmt.allocSz = [(vpv 1, .inr (vpv 0)), (vpv 2, .inl 66),
       (vpv 5, .inr (vpv 4)), (vpv 8, .inr (vpv 7)), (vpv 9, .inl 33), (vpv 10, .inl 33),
       (vpv 11, .inl 33)] ∧
     vbgZ.filterMap Stmt.allocSz = [] ∧ vbgN.filterMap Stmt.allocSz = [] ∧
     vbgB.filterMap Stmt.allocSz = [] ∧ vbgC.filterMap Stmt.allocSz = [(vpv 26, .inl 3)] := by
-  decide +kernel
+  native_decide
 
 /-- The radix-four root layer's state run, its pointer and first cell. -/
 def vbgAddrZ : V × V :=
@@ -166,13 +166,13 @@ def vbgAddrN : V × V :=
 theorem vbg_addrs : vbgA.filterMap Stmt.addrS = [] ∧ vbgZ.filterMap Stmt.addrS = [vbgAddrZ] ∧
     vbgN.filterMap Stmt.addrS = [vbgAddrN] ∧ vbgB.filterMap Stmt.addrS = [] ∧
     vbgC.filterMap Stmt.addrS = [] := by
-  decide +kernel
+  native_decide
 
 theorem vbg_calls : vbgA.filterMap Stmt.callS = [] ∧ vbgZ.filterMap Stmt.callS = [] ∧
     vbgN.filterMap Stmt.callS = [] ∧ vbgB.filterMap Stmt.callS = [] ∧
     vbgC.filterMap Stmt.callS =
       [(some (vpv 24), fn_idx% «verify_bus_gkr_loop0», [vpv 25, vprm 2, vprm 3, vpv 23], [])] := by
-  decide +kernel
+  native_decide
 
 /-- A load's pointer and offset are among `ps`' (pointer, first offset, bound). -/
 def vbgLoadOk (ps : List (V × ℕ × ℕ)) (q : V × ℕ) : Bool :=
@@ -185,7 +185,7 @@ theorem vbg_loads :
     (vbgN.filterMap Stmt.loadS).all (vbgLoadOk [(vprm 1, 2, 8), (vpv 8, 40, 42), (vpv 15, 0, 6)]) = true ∧
     (vbgB.filterMap Stmt.loadS).all (vbgLoadOk [(vpv 17, 0, 1), (vpv 19, 0, 1)]) = true ∧
     (vbgC.filterMap Stmt.loadS).all (vbgLoadOk [(vpv 22, 0, 5), (vpv 26, 0, 3)]) = true := by
-  decide +kernel
+  native_decide
 
 /-! ## The walk -/
 
@@ -251,7 +251,7 @@ theorem gkPos_eq {sh : ℕ} (hsh : sh < 2) : ∀ j, gkPos sh (j + 1 - sh) = 1 + 
     ring
 
 theorem vbg_recs_fit : ∀ d ≤ 32, 3 + 3 * gkCnt ((d - 1) / 2) ≤ 3 * gkRecCount d := by
-  decide +kernel
+  native_decide
 
 private theorem vbgSlotW_length (S : KeccakState) (xs : List E) (sh : ℕ) (cur : E) (tl : ℕ → E) (k : ℕ) :
     (vbgSlotW S xs sh cur tl k).length = 6 := by
@@ -362,7 +362,7 @@ theorem vbg_memLay {rd : Reader} {d : ℕ} (hd1 : 1 ≤ d) (hd : d ≤ 32) {S : 
 /-! ## The node -/
 
 theorem vbg_not_loop : coreProgram.loop fn_idx% «verify_bus_gkr» = false := by
-  rw [Program.loop_of_find? vbg_find]; decide +kernel
+  rw [Program.loop_of_find? vbg_find]; native_decide
 
 theorem vpv_val {σ : Val} {p : VbgPins} (h : vbgPinVs.map σ = p.vals) (i : ℕ) (hi : i < 27) :
     σ (vpv i) = p.vals.getD i 0 := by
@@ -440,7 +440,7 @@ def vbgRunS (v : V) : Stmt → Bool
 
 theorem vbg_armAtoms : vbgZ.any (vbgLdS vbgAddrZ.1) = true ∧ vbgN.any (vbgLdS vbgAddrN.1) = true ∧
     vbgZ.any (vbgRunS vbgAddrZ.2) = true ∧ vbgN.any (vbgRunS vbgAddrN.2) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The arm**: straight, no buffer or call, its one frame run the state run, whose pointer it
 loads from the root-most slot's first word. -/
@@ -473,7 +473,7 @@ theorem vbg_runS_mem {v : V} {ss : List Stmt} (h : ss.any (vbgRunS v) = true) :
 
 /-- `gkRecCount`'s range. -/
 theorem gkRecCount_le : ∀ d ≤ 32, gkRecCount d ≤ 64 := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Tables

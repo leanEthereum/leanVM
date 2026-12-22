@@ -63,7 +63,7 @@ noncomputable def childMax : Opcode → ℕ
 
 theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
     (Count.deployedInstrs op).childShape μ r ≤ childMax op := by
-  cases op <;> exact add_getD_le (by decide) (by decide) (μ - 20)
+  cases op <;> exact add_getD_le (by native_decide) (by native_decide) (μ - 20)
 
 /-- The log of the bound on each opcode's instructions within the deployed limits. -/
 def instrLog : Opcode → ℕ
@@ -156,7 +156,7 @@ theorem steps_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
   have h3 := instrs_le hlim held .setConstant; have h4 := instrs_le hlim held .deref
   have h5 := instrs_le hlim held .jump; have h6 := instrs_le hlim held .keccak
   simp only [instrLog] at h1 h2 h3 h4 h5 h6
-  have hm : 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 21 + 2 ^ 22 ≤ Prover.Exec.maxSteps := by decide
+  have hm : 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 21 + 2 ^ 22 ≤ Prover.Exec.maxSteps := by native_decide
   omega
 
 /-- **A node within the deployed limits has its coverage table below `2^23`.** -/

@@ -53,25 +53,25 @@ end
 
 public section
 
-theorem N_ge : 7088 ≤ NN := by decide
-theorem le_bl : 7008 + busLayoutStack ≤ NN := by decide
-theorem le_samp : 7008 + sampleChallengesStack ≤ NN := by decide
-theorem le_sq : 7008 + squeezeStack ≤ NN := by decide
-theorem le_gkr : 7008 + verifyGkrStack ≤ NN := by decide
-theorem le_rss : 7008 + readScalarsStack ≤ NN := by decide
-theorem le_rs : 7008 + readScalarStack ≤ NN := by decide
-theorem le_pc : 7008 + pushClaimStack ≤ NN := by decide
-theorem le_ek : 7008 + eqKernelStack ≤ NN := by decide
-theorem le_kpow : 7008 + kpowStack ≤ NN := by decide
-theorem le_index : 7008 + indexMleFromStack ≤ NN := by decide
-theorem le_fp : 7040 + fingerprintsStack ≤ NN := by decide
-theorem le_acc : 7088 + accumulateSideStack ≤ NN := by decide
-theorem le_ext : 7008 + bufEWExtendStack ≤ NN := by decide
-theorem le_mem : 7008 + 0 ≤ NN := by decide
+theorem N_ge : 7088 ≤ NN := by native_decide
+theorem le_bl : 7008 + busLayoutStack ≤ NN := by native_decide
+theorem le_samp : 7008 + sampleChallengesStack ≤ NN := by native_decide
+theorem le_sq : 7008 + squeezeStack ≤ NN := by native_decide
+theorem le_gkr : 7008 + verifyGkrStack ≤ NN := by native_decide
+theorem le_rss : 7008 + readScalarsStack ≤ NN := by native_decide
+theorem le_rs : 7008 + readScalarStack ≤ NN := by native_decide
+theorem le_pc : 7008 + pushClaimStack ≤ NN := by native_decide
+theorem le_ek : 7008 + eqKernelStack ≤ NN := by native_decide
+theorem le_kpow : 7008 + kpowStack ≤ NN := by native_decide
+theorem le_index : 7008 + indexMleFromStack ≤ NN := by native_decide
+theorem le_fp : 7040 + fingerprintsStack ≤ NN := by native_decide
+theorem le_acc : 7088 + accumulateSideStack ≤ NN := by native_decide
+theorem le_ext : 7008 + bufEWExtendStack ≤ NN := by native_decide
+theorem le_mem : 7008 + 0 ≤ NN := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 7088 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 7040 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 7088 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 7040 ≤ p.1 := by native_decide
 
 /-- The slots above a call at `c` and a local `[lo, lo + len)`. -/
 theorem slots_call {c lo len : Nat} (h1 : c ≤ 7040) (h2 : lo + len ≤ 7040) :

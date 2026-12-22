@@ -161,13 +161,13 @@ theorem powOkW_eq (bits : ℕ) (pow : UInt64) : powOkW bits pow = powOk bits pow
   split
   · rename_i hb
     rw [beq_iff_eq, ← UInt64.toNat_inj, Nat.mod_eq_of_lt (lt_of_lt_of_le pow.toNat_lt
-      (Nat.pow_le_pow_right (by decide) hb))]
+      (Nat.pow_le_pow_right (by native_decide) hb))]
     rfl
   · rename_i hb
     have h1 : ((1 : UInt64) <<< bits.toUInt64).toNat = 2 ^ bits := by
       have hb64 : bits < 64 := by omega
       rw [UInt64.toNat_shiftLeft, Nat.toUInt64_eq, UInt64.toNat_ofNat',
-        Nat.mod_eq_of_lt (lt_trans hb64 (by decide) : bits < 2 ^ 64), Nat.mod_eq_of_lt hb64,
+        Nat.mod_eq_of_lt (lt_trans hb64 (by native_decide) : bits < 2 ^ 64), Nat.mod_eq_of_lt hb64,
         UInt64.toNat_one, Nat.one_shiftLeft]
       exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide : 1 < 2) hb64)
     have h2 : (((1 : UInt64) <<< bits.toUInt64) - 1).toNat = 2 ^ bits - 1 := by

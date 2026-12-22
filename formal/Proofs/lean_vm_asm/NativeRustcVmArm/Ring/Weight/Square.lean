@@ -72,7 +72,7 @@ theorem scratchSP {m : MachineData} (hf : WFr m0 m) :
   rw [BitVec.add_assoc]
   exact (BitVec.add_zero _).symm
 theorem scratchAlign (h : RingWeightPre m0) : (atF m0 912).toNat % 16 = 0 := by
-  rw [frame_toNat h (by decide)]
+  rw [frame_toNat h (by native_decide)]
   have := h.1.1
   have hn := hN h
   rw [stack_eq] at hn
@@ -81,7 +81,7 @@ theorem scratchApart (h : RingWeightPre m0) {i : Nat} (hi : i < nR m0) :
     Apart (atF m0 912) 80 (slotA m0 i) 24 := by
   have hn := n36 h
   unfold Apart
-  rw [frame_toNat h (o := 912) (by decide), frame_toNat h (o := 40+24*i) (by omega)]
+  rw [frame_toNat h (o := 912) (by native_decide), frame_toNat h (o := 40+24*i) (by omega)]
   omega
 
 variable [Host]
@@ -112,11 +112,11 @@ private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
     exact hI.ptr
   have hpre : EWSquarePre st.data := by
     unfold EWSquarePre; rw [e0,e1]
-    refine ⟨hf.stackOk h.1 (by decide) (by decide), frame_win h hf (by decide) (by decide),
-      apartCall h hf (by decide) (by decide), frame_win h hf (by omega) (by decide),
-      apartCall h hf (by omega) (by decide)⟩
-  refine Fr.leafIn hf (hN h) (N' := ewSquareStack) (lo := 928) (n := 24) (by decide) (by decide)
-    keep_nil (by decide) (fun _ h ↦ h.elim) hsq hpc hpre ?_ fun m2 hf2 hq hs ↦ ?_
+    refine ⟨hf.stackOk h.1 (by native_decide) (by native_decide), frame_win h hf (by native_decide) (by native_decide),
+      apartCall h hf (by native_decide) (by native_decide), frame_win h hf (by omega) (by native_decide),
+      apartCall h hf (by omega) (by native_decide)⟩
+  refine Fr.leafIn hf (hN h) (N' := ewSquareStack) (lo := 928) (n := 24) (by native_decide) (by native_decide)
+    keep_nil (by native_decide) (fun _ h ↦ h.elim) hsq hpc hpre ?_ fun m2 hf2 hq hs ↦ ?_
   · intro _ hq
     refine ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦ hq.elim ?_ Or.inl, hq.2.2⟩
     intro hq
@@ -124,7 +124,7 @@ private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
     change InRange (atF m0 928) 24 _
     rwa [← e0]
   rw [code.next]
-  have hs2 : FrameSame m0 st.data.dmem m2.dmem 928 952 := callSame h hf (by decide) (by decide) (e0 ▸ hq.2.1)
+  have hs2 : FrameSame m0 st.data.dmem m2.dmem 928 952 := callSame h hf (by native_decide) (by native_decide) (e0 ▸ hq.2.1)
   have hsqv : EWAt m2.dmem (atF m0 928) (P.getD i 0).square := by
     rw [← e0]
     apply hq.1
@@ -141,7 +141,7 @@ private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
     rw [hs .X25 rfl, hm'.regs .X25 _ code.keepN]; exact hI.count
   let rs := [(atF m0 912,80),(slotA m0 i,24)]
   have hwf2 : (Env.ofMachine m2 rs).WF := win_wf2
-    (frame_win h hf2 (by decide) (by decide)) (frame_win h hf2 (by omega) (by decide)) (scratchApart h hi)
+    (frame_win h hf2 (by native_decide) (by native_decide)) (frame_win h hf2 (by omega) (by native_decide)) (scratchApart h hi)
   have hm2 : Match (Env.ofMachine m2 rs) (sqRetS p) m2 :=
     match_ofMachine ⟨rfl,fun _ ↦ scratchAlign h,rfl,nofun,trivial⟩ (scratchSP hf2)
       ⟨by change _ = slotA m0 i + 0#64; rw [BitVec.add_zero]; exact hp2,trivial⟩ trivial trivial trivial
@@ -152,12 +152,12 @@ private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
       omega) code.writes
   have hsm := blockSame h hm3 hwf2 (r := 1) (lo := 40+24*i) rfl (by omega) code.writes
   have hargs : Meta m0 st3.data := by
-    have e20 := code.keep .X20 (mem_calleeRegs rfl) h20p h20t (by decide)
+    have e20 := code.keep .X20 (mem_calleeRegs rfl) h20p h20t (by native_decide)
     have h20s : st.data.regs.X20 = m.regs.X20 := reg_of hm' e20.1 rfl
     have h20t' : st3.data.regs.X20 = m2.regs.X20 := reg_of hm3 e20.2 rfl
     have h20c : m2.regs.X20 = st.data.regs.X20 := hs .X20 rfl
     have hm' : Meta m0 st.data := ⟨h20s.trans hI.args.x20, hd.symm ▸ hI.args.bytes, hd.symm ▸ hI.args.count⟩
-    exact ((hm'.frame h20c hs2 (by decide)).frame h20t' hsm (by omega))
+    exact ((hm'.frame h20c hs2 (by native_decide)).frame h20t' hsm (by omega))
   have hst : Stable p t st3.data ref := by
     intro r hr hrp hrt hrN
     obtain ⟨ha,hb⟩ := code.keep r hr hrp hrt hrN
@@ -169,7 +169,7 @@ private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
   have hnew : EWAt st3.data.dmem (slotA m0 i) (P.getD i 0).square := by
     have hx : NativeRustcVm.ewOf m2.dmem (atF m0 912 + BitVec.ofNat 64 16) = (P.getD i 0).square := by
       rw [atF_add]; exact NativeRustcVm.ewOf_of_ewAt hsqv
-    have := ew_copy hm3 (r := 1) (o := 0) (s := 0) (p := 16) rfl rfl (by decide) code.w0 code.w1 code.w2 hx
+    have := ew_copy hm3 (r := 1) (o := 0) (s := 0) (p := 16) rfl rfl (by native_decide) code.w0 code.w1 code.w2 hx
     simpa only [NativeRustcVm.addr_add_zero] using this
   have hpow : PowAt m0 st3.data.dmem (fun j ↦ if j < i+1 then (P.getD j 0).square else P.getD j 0) := by
     intro j hj
@@ -184,7 +184,7 @@ private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
       decide (i+1 ≠ nR m0) := by
     simp only [SBool.eval,CmpOp.apply,low_W64,Sym.eval,Env.ofMachine_regs]
     change Bool.not (m2.regs.X25.toBitVec == BitVec.ofNat 64 24) = _
-    rw [hn2, beq_nat (by omega) (by decide)]
+    rw [hn2, beq_nat (by omega) (by native_decide)]
     by_cases he : i+1 = nR m0 <;> simp [he, show 24*(nR m0-i) = 24 ↔ i+1 = nR m0 by omega]
   simp only [PcOk,hc,decide_eq_true_eq] at hpc3
   by_cases hd' : i+1 = nR m0

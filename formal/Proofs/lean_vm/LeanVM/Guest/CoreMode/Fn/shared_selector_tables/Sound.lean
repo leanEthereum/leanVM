@@ -38,10 +38,10 @@ theorem splitW_sst : SplitW (fn% «shared_selector_tables»)
     holdsList_of_walk _ (by rw [hw]; exact ⟨fun e he => ⟨hev e he, fun _ _ _ _ => trivial⟩, trivial⟩)
   have hbody : (fn% «shared_selector_tables»).body = Fn.«shared_selector_tables».core.body := rfl
   rw [hbody] at h
-  have w3 := B1.word_gpow_one 0 (by norm_num) 3 (by decide)
-  have w5 := B1.word_gpow_one 1 (by norm_num) 5 (by decide)
-  have w17 := B1.word_gpow_one 2 (by norm_num) 17 (by decide)
-  have w257 := B1.word_gpow_one 3 (by norm_num) 257 (by decide)
+  have w3 := B1.word_gpow_one 0 (by norm_num) 3 (by native_decide)
+  have w5 := B1.word_gpow_one 1 (by norm_num) 5 (by native_decide)
+  have w17 := B1.word_gpow_one 2 (by norm_num) 17 (by native_decide)
+  have w257 := B1.word_gpow_one 3 (by norm_num) 257 (by native_decide)
   simp only [Fn.«shared_selector_tables».core.body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and] at h
   obtain ⟨m6, m7, m8, m9, m10, m11, c12, c13, h14, h15, c16, c17, h18, h19, h20, c21, c22, h23, h24, c25, c26, h27,
     h28, h29, c30, c31, h32, h33, h34, c35, c36, h37, h38, h39, h40, h41, h42, ha, -⟩ := h

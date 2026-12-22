@@ -94,10 +94,10 @@ private theorem xor3 (a b c : EW) :
   congr 1 <;> apply UInt64.toBitVec_inj.mp <;> simp only [UInt64.toBitVec_xor] <;> ac_rfl
 
 theorem go_apart {ws : Array EW} (hpre : LinearTransposePre ws m0) : Apart (gA m0) 38400 (oA m0) 38400 :=
-  Areas.apart_ws (pre_areas hpre) (i := 0) (j := 2) (by simp [wsR]) (by simp [wsR]) (by decide)
+  Areas.apart_ws (pre_areas hpre) (i := 0) (j := 2) (by simp [wsR]) (by simp [wsR]) (by native_decide)
 
 theorem co_apart {ws : Array EW} (hpre : LinearTransposePre ws m0) : Apart (cA m0) 7680 (oA m0) 38400 :=
-  Areas.apart_ws (pre_areas hpre) (i := 1) (j := 2) (by simp [wsR]) (by simp [wsR]) (by decide)
+  Areas.apart_ws (pre_areas hpre) (i := 1) (j := 2) (by simp [wsR]) (by simp [wsR]) (by native_decide)
 
 private theorem out_wf {ws : Array EW} (hpre : LinearTransposePre ws m0) (hb : Body m0 s) {l z : Nat}
     (hl : l < 25) (hz : z < 64) : (Env.ofMachine s [(aG m0 l z, 24), (aN m0 l z, 24),
@@ -109,7 +109,7 @@ private theorem out_wf {ws : Array EW} (hpre : LinearTransposePre ws m0) (hb : B
   have hgc := gc_apart hpre
   have hgo := go_apart hpre
   have hco := co_apart hpre
-  have h24 : 0 < 24 := by decide
+  have h24 : 0 < 24 := by native_decide
   have hnp : Apart (aN m0 l z) 24 (aP m0 l z) 24 := by
     apply NativeRustcVm.apart_of_le hc.2 hN hP
     unfold nextCol prevCol
@@ -154,11 +154,11 @@ theorem out_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {l z : N
   refine exec_at (b17_in_code.trans hp.1 (by simp [b17])) e17 hwf hc hm fun s' hm' hc' ↦ ?_
   have hn : 24 * (64 * l + z) + 24 ≤ 38400 := by omega
   obtain ⟨hb, hsame⟩ := writeElement hpre h.regs.body hm hm' hwf rfl (r := ⟨oA m0, weightsBytes⟩)
-    (by simp [wsR]) hn (i := 3) rfl (by decide +kernel) (by decide +kernel)
-  have hr := h.regs.keep hb (KeccakGkr.Match.regs_keep hm hm' _ (by decide +kernel))
-  have hN : nextCol l < 5 := Nat.mod_lt _ (by decide)
-  have hP : prevCol l < 5 := Nat.mod_lt _ (by decide)
-  have hZ : (z + 1) % 64 < 64 := Nat.mod_lt _ (by decide)
+    (by simp [wsR]) hn (i := 3) rfl (by native_decide) (by native_decide)
+  have hr := h.regs.keep hb (KeccakGkr.Match.regs_keep hm hm' _ (by native_decide))
+  have hN : nextCol l < 5 := Nat.mod_lt _ (by native_decide)
+  have hP : prevCol l < 5 := Nat.mod_lt _ (by native_decide)
+  have hZ : (z + 1) % 64 < 64 := Nat.mod_lt _ (by native_decide)
   have hg := load_ew (env := env) (r := 0) (o := 0) (by
     rw [NativeRustcVm.addr_add_zero]
     exact h.mem.g (64 * l + z) (by omega))
@@ -169,7 +169,7 @@ theorem out_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {l z : N
     rw [NativeRustcVm.addr_add_zero]
     exact h.mem.c (64 * prevCol l + (z + 1) % 64) (by omega))
   have hval : NativeRustcVm.EWAt s'.data.dmem (aO m0 l z) (oF ws (64 * l + z)) := by
-    have he := KeccakGkr.Match.ewAt_write3 hm' (pre := []) (r := 3) (o := 0) rfl (by simp) rfl (by decide)
+    have he := KeccakGkr.Match.ewAt_write3 hm' (pre := []) (r := 3) (o := 0) rfl (by simp) rfl (by native_decide)
     sym_simp at he
     rw [NativeRustcVm.addr_add_zero, hg.1, hg.2.1, hg.2.2, hcN.1, hcN.2.1, hcN.2.2,
       hcP.1, hcP.2.1, hcP.2.2, xor3] at he

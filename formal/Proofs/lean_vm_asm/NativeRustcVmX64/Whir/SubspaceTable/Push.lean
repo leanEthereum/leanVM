@@ -111,7 +111,7 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
     fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b16b ▸ b16b_call
   have hrsp2 := rsp_call hm2 hsp2
-  refine Frame.call hkinv hfr1 hS hlek (L := 800) (by decide) hsl (out_one hout) hwf2
+  refine Frame.call hkinv hfr1 hS hlek (L := 800) (by native_decide) hsl (out_one hout) hwf2
     hfr1.mid_match hm2 hpc2 hk2 hsp2 (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩)
     (stackOk_callee hS (fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)) hrsp2 hlek)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
@@ -154,12 +154,12 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
       show BinOp.apply .add .W64 (fbOf m0 + BitVec.ofNat 64 56)
           ((Sym.bin .shl .W64 (.load 0 40 8) (.lit 4)).eval env6) =
         fbOf m0 + BitVec.ofNat 64 (56 + 16 * (t + 1)) + 0#64
-      rw [eval_shl_lit _ (by decide), eval_load, hl40, add64, BitVec.add_zero]
+      rw [eval_shl_lit _ (by native_decide), eval_load, hl40, add64, BitVec.add_zero]
       exact pair_addr _ _, trivial⟩
   refine exec_at (hb17 hp) run_b17 hwf6 (by intro l h; cases h) hpc3' hm6 fun st5 hm7 hpc5 ↦ ?_
   obtain ⟨⟨hk7, hw7⟩, hv0, hv8⟩ := after_eq run_b17 ▸ b17_write
   have hfr5 : Fr m0 st5.data := hfr3.of_write hm6 hm7 hwf6 rfl hk7 (r := 1) rfl le_rfl hw7
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by native_decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso7 := same_region_le hm7 hwf6 (r := 1) rfl le_rfl hw7
   have k7 : ∀ {o : Nat} {bs : List UInt8},
@@ -178,13 +178,13 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
     fun h8 hap hl h ↦ k7 hap hl (k3 h8 hl h)
   have hw0 : WordAt st5.data.dmem (fbOf m0 + BitVec.ofNat 64 (56 + 16 * (t + 1)))
       ((layerAt (muOf m0) (t + 1))[t]'hlt) := by
-    have := wordAt_of_write hm7 (r := 1) (o := 0) rfl (by decide) hv0
+    have := wordAt_of_write hm7 (r := 1) (o := 0) rfl (by native_decide) hv0
     rw [NativeRustcVm.addr_add_zero, eval_reg, Env.ofMachine_regs,
       show st3.data.regs.get64 .r15 = _ from (e3 .r15 (by simp)).trans hr15_1, UInt64.ofBitVec_toBitVec] at this
     exact this
   have hw8 : WordAt st5.data.dmem (fbOf m0 + BitVec.ofNat 64 (56 + 16 * (t + 1)) + BitVec.ofNat 64 8)
       (kinv ((layerAt (muOf m0) (t + 1))[t]'hlt)) := by
-    have := wordAt_of_write hm7 (r := 1) (o := 8) rfl (by decide) hv8
+    have := wordAt_of_write hm7 (r := 1) (o := 8) rfl (by native_decide) hv8
     rw [eval_reg, Env.ofMachine_regs, show st3.data.regs.get64 .rax = _ from
       hinv, UInt64.ofBitVec_toBitVec] at this
     exact this

@@ -70,14 +70,14 @@ sym_block run_b6_none := exec b6 (after b5 noneS)
 public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .X0 = some (.reg .X0) ∧ (after b0 entryS).reg .X1 = some (.ptr 1 0) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 96) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk slots (after b1 lenS) = true ∧ (after b1 lenS).mem = [] ∧
     (after b1 lenS).reg .X0 = some (.reg .X0) ∧ (after b1 lenS).reg .X1 = some (.ptr 1 0) ∧
     (after b1 lenS).reg .X8 = some (.load 1 376 8) := by
-  decide +kernel
+  native_decide
 
-public theorem ok_b2 : FirstOk (after b2 firstS) := by decide +kernel
+public theorem ok_b2 : FirstOk (after b2 firstS) := by native_decide
 
 public theorem ok_b3 : MidOk slots (after b3 secondS) = true ∧
     (after b3 secondS).reg .X0 = some (.reg .X19) ∧ (after b3 secondS).reg .X1 = some (.ptr 0 8) ∧
@@ -88,18 +88,18 @@ public theorem ok_b3 : MidOk slots (after b3 secondS) = true ∧
     (∀ j < 8, findWrite 0 (16 + j) (after b3 secondS).mem = some (.reg .X25, j)) ∧
     (∀ j < 8, findWrite 0 (24 + j) (after b3 secondS).mem = some (.lit 0, j)) ∧
     (∀ w ∈ (after b3 secondS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 96) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_some : let S := after b6 (after b4 outS)
     EpiOk 96 slots S = true ∧ (∀ j < 8, findWrite 1 j S.mem = some (.reg .X20, j)) ∧
     (∀ i : Fin 4, ∀ j < 8, findWrite 1 (8 + 8 * i.val + j) S.mem =
       some (.reg (digestReg i), j)) ∧
     (∀ w ∈ S.mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 40) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_none : let S := after b6 (after b5 noneS)
     EpiOk 96 slots S = true ∧ (∀ j < 8, findWrite 1 j S.mem = some (.lit 0, j)) ∧
     (∀ w ∈ S.mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 40) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.ReadDigest

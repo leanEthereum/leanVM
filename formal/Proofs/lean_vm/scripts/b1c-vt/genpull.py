@@ -18,7 +18,7 @@ for t in range(NT):
     names=[]; ps=[]
     for a,b in zip(sq,sp):
         p,op,args=Dall[a]; assert op=='copy' and args[0]==b,(t,a,b,op,args)
-        L.append(f'  have a{p} := h.atomAt {p} {RAW[p][len(".atom "):]} (by decide +kernel)')
+        L.append(f'  have a{p} := h.atomAt {p} {RAW[p][len(".atom "):]} (by native_decide)')
         names.append(f'a{p}'); ps.append((p,a,b))
     L.append('  simp only [Atom.Holds] at '+' '.join(names))
     L.append('  rw ['+', '.join(names)+']')

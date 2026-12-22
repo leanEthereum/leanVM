@@ -89,11 +89,11 @@ theorem cellsFrom_spec : ∀ (n j : ℕ), cellsFrom n j = true → ∀ i, j ≤ 
     · exact cellsFrom_spec n (j + 1) h.2 i hlt (by omega)
 
 /-- The functions from `0` to `nFns` pass the check, in three ranges. -/
-theorem cellsChk_0 : cellsFrom 400 0 = true := by decide +kernel
+theorem cellsChk_0 : cellsFrom 400 0 = true := by native_decide
 
-theorem cellsChk_1 : cellsFrom 400 400 = true := by decide +kernel
+theorem cellsChk_1 : cellsFrom 400 400 = true := by native_decide
 
-theorem cellsChk_2 : cellsFrom (fn_count% - 800) 800 = true := by decide +kernel
+theorem cellsChk_2 : cellsFrom (fn_count% - 800) 800 = true := by native_decide
 
 theorem cellsChk_all (j : ℕ) (h : j < nFns) : cellsChk (fnAl j) (B2C.fsN j) = true := by
   rw [← fsNAt_eq]

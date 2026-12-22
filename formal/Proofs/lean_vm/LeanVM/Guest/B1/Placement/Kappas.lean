@@ -35,22 +35,22 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem nGlobalCols_eq : nGlobalCols = 210 := by decide +kernel
+theorem nGlobalCols_eq : nGlobalCols = 210 := by native_decide
 
 /-- The committed columns: all but `KECCAK`'s columns with a `q_keccak` slot and its virtual
 columns. -/
 theorem committedCols_global :
     committedCols nGlobalCols = List.range 73 ++ [87, 88, 89, 90] ++ (List.range 31).map (· + 179) := by
-  rw [nGlobalCols_eq, committedCols]; decide +kernel
+  rw [nGlobalCols_eq, committedCols]; native_decide
 
 theorem committedCols_length : (committedCols nGlobalCols).length = nCommittedCols := by
-  rw [committedCols_global]; decide +kernel
+  rw [committedCols_global]; native_decide
 
 theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) : (columnKappas lm lb hs).length = nGlobalCols := by
   simp only [nGlobalCols, columnKappas, List.length_append, List.length_cons, List.length_nil,
     List.length_flatMap, List.length_replicate]
 
-theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide +kernel
+theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by native_decide
 
 /-- `committedKappas_columnKappas` over six heights, as functions, checked by the kernel alone:
 the elaborator's unifier compares the two lists far more slowly. -/
@@ -79,7 +79,7 @@ theorem committedKappas_length (kappas : List ℕ) (h : kappas.length = nGlobalC
 theorem tb_le_log2Ceil_of_two_pow_le {k N : ℕ} (h : 2 ^ k ≤ N) : k ≤ log2Ceil N := by
   by_contra hlt
   have h1 := log2Ceil_le_iff.mp (show log2Ceil N ≤ k - 1 by omega)
-  have : 2 ^ (k - 1) < 2 ^ k := Nat.pow_lt_pow_right (by decide) (by omega)
+  have : 2 ^ (k - 1) < 2 ^ k := Nat.pow_lt_pow_right (by native_decide) (by omega)
   omega
 
 theorem tb_single_le_sum_map (l : List ℕ) (c : ℕ) (hc : c < l.length) :
@@ -96,7 +96,7 @@ theorem colKappaKey_of_ge {c : ℕ} (h : nCommittedCols ≤ c) :
 
 private theorem colKappa_upto : ∀ c < nCommittedCols + 1, colKappaSrc c < 8 ∧
     colKappaAdj c = if c = 4 then guestLogBytecode else if c = 5 then qkeccakSlotBits else 0 := by
-  decide +kernel
+  native_decide
 
 /-- Every column's source is a `kappa_base` entry: `0`, `1` or `2 + t`, `t < N_TABLES`. -/
 theorem colKappaSrc_lt (c : ℕ) : colKappaSrc c < 8 := by
@@ -116,9 +116,9 @@ theorem colKappaAdj_eq (c : ℕ) :
     rw [hadj, (colKappa_upto nCommittedCols (by omega)).2]
     simp [h108, show c ≠ 4 by omega, show c ≠ 5 by omega]
 
-theorem colKappaSrc_four : colKappaSrc 4 = 0 := by decide +kernel
+theorem colKappaSrc_four : colKappaSrc 4 = 0 := by native_decide
 
-theorem colKappaSrc_five : colKappaSrc 5 = 7 := by decide +kernel
+theorem colKappaSrc_five : colKappaSrc 5 = 7 := by native_decide
 
 /-- **Every committed column's `κ` is below `N_COLUMN_LOGS`** once the stack is at most
 `2^MAX_STACK_LOG`. -/
@@ -128,7 +128,7 @@ theorem hypKappa_holds : HypKappa := by
     rw [committedKappas_length _ hl]; exact hc
   have := tb_le_log2Ceil_of_two_pow_le (tb_single_le_sum_map _ c hcl)
   rw [← stackTotal] at this
-  have hb : placeMaxStackLog < nColumnLogs := by decide
+  have hb : placeMaxStackLog < nColumnLogs := by native_decide
   omega
 
 end

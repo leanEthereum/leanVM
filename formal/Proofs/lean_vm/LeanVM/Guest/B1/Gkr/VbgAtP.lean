@@ -160,7 +160,7 @@ def vbgRunAt (v : V) : Atom → Bool
   | _ => false
 
 theorem vbg_rootRun : ∀ d < 2, (Lift.blockAtoms (fn% «verify_bus_gkr»).body).any (vbgRunAt (vbgRootV d)) = true := by
-  decide +kernel
+  native_decide
 
 /-- The root-most state run fits `verify_bus_gkr`'s frame. -/
 theorem vbg_rootFit (hfit : Lift.RunsFit fs cert) (d : ℕ) :
@@ -548,7 +548,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
             vbgLoopKid fs depth r.2.1 ez fp] [p1, p2] [o1, o2] [d1, []]) [o1, o2] i) := by
   intro es vs hwk
   -- the pinned values
-  have hbig : ∀ e, e ≤ 10000 → e < 2 ^ 64 - 1 := fun e he => lt_of_le_of_lt he (by decide)
+  have hbig : ∀ e, e ≤ 10000 → e < 2 ^ 64 - 1 := fun e he => lt_of_le_of_lt he (by native_decide)
   have hpl5 : (fn% «verify_bus_gkr»).params.length = 5 := by simpa using congrArg List.length hpar
   have V := vpv_val hpin
   have P := vprm_val hpar
@@ -605,10 +605,10 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
       rw [h]
       refine ⟨?_, by simp [vbgArm, h]⟩
       rw [add_comm]
-      exact (one_add_gen_pow_ne_zero (n := 1) (by decide)).mpr (by decide)
+      exact (one_add_gen_pow_ne_zero (n := 1) (by native_decide)).mpr (by native_decide)
   have hw0 := walk_vbgShape σ vbg_straight.1 harm.1 vbg_straight.2.2.2.1 vbg_straight.2.2.2.2 hcw
     [fn_idx% «gkr_layers__L0», fn_idx% «gkr_layers__L1»] vbgDArgs [vpv 21] vbgRets (i := depth % 2)
-    (by simp only [List.length_cons, List.length_nil]; omega) (by decide) hsel
+    (by simp only [List.length_cons, List.length_nil]; omega) (by native_decide) hsel
   rw [← vbg_shape] at hw0
   have hw1 : walk σ (fn% «verify_bus_gkr»).body = _ := hw0
   have hok1 := vbg_evs_ok hwk hH
@@ -868,7 +868,7 @@ theorem vbg_obl {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 
       (gkSl S xs (depth % 2) (1 - depth % 2)).1.state := by
     rw [hTl0]
     exact stateAt_of_readsAt (hFr _ mFr)
-  have hk6 : 64 ≤ 2 ^ κ := Nat.pow_le_pow_right (n := 2) (by decide) hκ
+  have hk6 : 64 ≤ 2 ^ κ := Nat.pow_le_pow_right (n := 2) (by native_decide) hκ
   have hr1 : ∃ w, LoadHolds rd (gen ^ depth) 0 w :=
     ⟨_, by rw [gen_pow_eq_ofK]; exact loadHolds_low hlow (by omega)⟩
   have hr2 : ∃ w, LoadHolds rd (gen ^ (32 - depth)) 0 w :=

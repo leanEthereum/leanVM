@@ -66,7 +66,7 @@ end Gathered
       (NativeRustcVmArm.LeanvmVerifyPost a bytes words pub)
 
 /-- The public stack budget covers the verifier's stack. -/
-theorem leanvmVerifyStack_le : NativeRustcVmArm.leanvmVerifyStack ≤ stackSize := by decide
+theorem leanvmVerifyStack_le : NativeRustcVmArm.leanvmVerifyStack ≤ stackSize := by native_decide
 
 theorem workAreaBytes_eq : NativeRustcVm.Top.workAreaBytes = 8 * workWords := by
   simp [NativeRustcVm.Top.workAreaBytes, NativeVm.Entry.workWords_val, workWords]

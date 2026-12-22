@@ -47,7 +47,7 @@ noncomputable def gllChk (r o : ℕ) : Bool :=
     ((glcLastBody r o).dropLast.filterMap Main.Stmt.addrS).isEmpty &&
     ((glcLastBody r o).dropLast.filterMap Stmt.loadS).isEmpty
 
-theorem gll_chk : ∀ o < 2, ∀ r < 4, gllChk r o = true := by decide +kernel
+theorem gll_chk : ∀ o < 2, ∀ r < 4, gllChk r o = true := by native_decide
 
 theorem gkKids_rets {S : KeccakState} {xs : List E} {o : ℕ} (ho : o < 2) (eL eR eP ec et0 : ℕ)
     (stream : E) :

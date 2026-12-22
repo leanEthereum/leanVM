@@ -53,7 +53,7 @@ private theorem partialMul_succ (s : Scaled) (a : EW) (j : Nat) :
 
 private theorem window_lt (a : UInt64) (j : Nat) : windowOf a j < 64 := by
   rw [windowOf, UInt64.toNat_mod]
-  exact Nat.mod_lt _ (by decide)
+  exact Nat.mod_lt _ (by native_decide)
 
 private theorem idx_eval [Labels] (e : Env) {r : XReg} {a : UInt64} {j : Nat}
     (hr : e.regs r = a.toBitVec) (hj : e.regs .X8 = BitVec.ofNat 64 (6 * j)) (hlt : j < 11) :
@@ -138,7 +138,7 @@ private theorem start {m : MachineData} (hpre : ScaledMulPre m) :
   have hm : Match e entryS m := match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
     ⟨(BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   obtain ⟨hd, hk, h0, h1, h30, h8, h10, h11, h9, h12, h13, h14, h15, h16⟩ := entry_facts
-  refine exec_then (at_block hp b0_in_code (by decide)) entry_run hwf hm fun s hs hpc => .done _ ⟨?_, ?_⟩
+  refine exec_then (at_block hp b0_in_code (by native_decide)) entry_run hwf hm fun s hs hpc => .done _ ⟨?_, ?_⟩
   · change s.pc = Host.addrOf (k + b0Offset + b0.length) at hpc
     rw [hpc, Nat.add_assoc, b0_next]
   · have hh : arg m = ⟨UInt64.ofBitVec (e.load 0 0 8), UInt64.ofBitVec (e.load 0 8 8),
@@ -187,20 +187,20 @@ private theorem step {m : MachineData} (hpre : ScaledMulPre m) {s : MachineState
       let n := 1536 * j + 24 * windowOf a.c1 j
       rw [show o1 = n + 16896 by dsimp [o1, n]; omega, ← addr_add b n 16896]
       change b + BitVec.ofNat 64 n = b + BitVec.ofNat 64 n + 16896#64 + BitVec.ofInt 64 (-16896)
-      rw [BitVec.add_assoc (b + BitVec.ofNat 64 n), show (16896#64 + BitVec.ofInt 64 (-16896)) = 0 from by decide]
+      rw [BitVec.add_assoc (b + BitVec.ofNat 64 n), show (16896#64 + BitVec.ofInt 64 (-16896)) = 0 from by native_decide]
       exact (BitVec.add_zero _).symm
     · change (indexed .X9).eval e = b + BitVec.ofNat 64 o2 + BitVec.ofInt 64 (-33792)
       rw [indexed_eval e (r := .X9) (congrArg UInt64.toBitVec h.a2) hx8 hj, hx1, addr_add]
       let n := 1536 * j + 24 * windowOf a.c2 j
       rw [show o2 = n + 33792 by dsimp [o2, n]; omega, ← addr_add b n 33792]
       change b + BitVec.ofNat 64 n = b + BitVec.ofNat 64 n + 33792#64 + BitVec.ofInt 64 (-33792)
-      rw [BitVec.add_assoc (b + BitVec.ofNat 64 n), show (33792#64 + BitVec.ofInt 64 (-33792)) = 0 from by decide]
+      rw [BitVec.add_assoc (b + BitVec.ofNat 64 n), show (33792#64 + BitVec.ofInt 64 (-33792)) = 0 from by native_decide]
       exact (BitVec.add_zero _).symm
   obtain ⟨hd, hk, h0, h1, h30, h8, h10, h11, h9, h12, h13, h14, h15, h16⟩ := loop_facts
   have he : nextShift.eval e = BitVec.ofNat 64 (6 * (j + 1)) := by
     simp only [nextShift, Sym.eval, BinOp.apply, low_W64, ext_W64, hx8, ← BitVec.ofNat_add]
     exact congrArg (BitVec.ofNat 64) (by omega)
-  refine exec_at (at_block hp b1_in_code (by decide)) loop_run hwf hpc hm fun s' hs hpc' => .done _ ⟨?_, ?_⟩
+  refine exec_at (at_block hp b1_in_code (by native_decide)) loop_run hwf hpc hm fun s' hs hpc' => .done _ ⟨?_, ?_⟩
   · refine ⟨(hs.dmem_eq hwf hd).trans h.mem, h.saved.trans (Match.saved hm hs hwf rfl hk),
       (Match.reg_eq hm hs rfl h30).trans h.ret, (Match.reg_eq hm hs rfl h0).trans h.dst, ?_,
       (hs.regs _ _ h8).trans he, (Match.reg_eq hm hs rfl h10).trans h.a0,
@@ -215,9 +215,9 @@ private theorem step {m : MachineData} (hpre : ScaledMulPre m) {s : MachineState
       have ht' : ScaledAt s.data.dmem b t := h.mem.symm ▸ ht
       have ha0 : EWAt e.mem0 (e.base 0) (entry t a 0 j) := by
         change EWAt s.data.dmem (b + BitVec.ofNat 64 o0) _
-        simpa only [o0, Nat.mul_zero, Nat.zero_add, limb] using table_entry ht' a (t := 0) (by decide) hj
-      have ha1 : EWAt e.mem0 (e.base 1) (entry t a 1 j) := table_entry ht' a (t := 1) (by decide) hj
-      have ha2 : EWAt e.mem0 (e.base 2) (entry t a 2 j) := table_entry ht' a (t := 2) (by decide) hj
+        simpa only [o0, Nat.mul_zero, Nat.zero_add, limb] using table_entry ht' a (t := 0) (by native_decide) hj
+      have ha1 : EWAt e.mem0 (e.base 1) (entry t a 1 j) := table_entry ht' a (t := 1) (by native_decide) hj
+      have ha2 : EWAt e.mem0 (e.base 2) (entry t a 2 j) := table_entry ht' a (t := 2) (by native_decide) hj
       obtain ⟨ha00, ha01, ha02⟩ := NativeRustcVm.ewAt_iff.mp ha0
       obtain ⟨ha10, ha11, ha12⟩ := NativeRustcVm.ewAt_iff.mp ha1
       obtain ⟨ha20, ha21, ha22⟩ := NativeRustcVm.ewAt_iff.mp ha2
@@ -255,7 +255,7 @@ private theorem finish {m : MachineData} (hpre : ScaledMulPre m) {s : MachineSta
   have hm : Match e storeS s.data := match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
     ⟨(congrArg UInt64.toBitVec h.dst).trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   obtain ⟨hk, h30, hw, h0, h1, h2⟩ := store_facts
-  refine exec_at (at_block hp b2_in_code (by decide)) store_run hwf hpc hm fun s' hs hpc' => .done _ ⟨?_, ?_, ?_,
+  refine exec_at (at_block hp b2_in_code (by native_decide)) store_run hwf hpc hm fun s' hs hpc' => .done _ ⟨?_, ?_, ?_,
     h.saved.trans (Match.saved hm hs hwf rfl hk)⟩
   · have hret : s'.data.regs.X30 = m.regs.X30 := (Match.reg_eq hm hs rfl h30).trans h.ret
     change s'.pc = retOf s'.data at hpc'
@@ -267,9 +267,9 @@ private theorem finish {m : MachineData} (hpre : ScaledMulPre m) {s : MachineSta
     have he : partialMul t a 11 = t.mul a := by simp [partialMul, Scaled.mul, entry, limb, scaledWindows]
     rw [he] at hacc
     have eq0 := wordAt_write hs (r := 0) (n := 24) (o := 0) (a := m.regs.X0.toBitVec) rfl
-      (by decide) (fun i hi => by simpa only [Nat.zero_add] using h0 i hi)
-    have eq1 := wordAt_write hs (r := 0) (n := 24) (a := m.regs.X0.toBitVec) rfl (by decide) h1
-    have eq2 := wordAt_write hs (r := 0) (n := 24) (a := m.regs.X0.toBitVec) rfl (by decide) h2
+      (by native_decide) (fun i hi => by simpa only [Nat.zero_add] using h0 i hi)
+    have eq1 := wordAt_write hs (r := 0) (n := 24) (a := m.regs.X0.toBitVec) rfl (by native_decide) h1
+    have eq2 := wordAt_write hs (r := 0) (n := 24) (a := m.regs.X0.toBitVec) rfl (by native_decide) h2
     rw [add_ofNat_zero] at eq0
     have hW : EWAt s'.data.dmem m.regs.X0.toBitVec (acc s.data) := NativeRustcVm.ewAt_iff.mpr ⟨eq0, eq1, eq2⟩
     exact hacc ▸ hW
@@ -300,7 +300,7 @@ public theorem scaledMul_spec {k : Nat} (hp : Placed code k) :
   intro m hpre
   rw [show Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := entryOffset) entry_at]
-  exact Eventually.bind (start hp hpre) fun s ⟨hc, hs⟩ => windows hp hpre (by decide) hc hs
+  exact Eventually.bind (start hp hpre) fun s ⟨hc, hs⟩ => windows hp hpre (by native_decide) hc hs
 
 end
 

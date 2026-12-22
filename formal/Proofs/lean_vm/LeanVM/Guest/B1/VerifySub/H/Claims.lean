@@ -90,9 +90,9 @@ def vsEvTab (k : ℕ) : ℕ :=
 
 theorem vsEvTab_blocks : (List.range 204).map vsEvTab =
     List.replicate 15 0 ++ List.replicate 15 1 ++ List.replicate 8 2 ++ List.replicate 15 3 ++
-      List.replicate 14 4 ++ List.replicate 137 5 := by decide +kernel
+      List.replicate 14 4 ++ List.replicate 137 5 := by native_decide
 
-theorem tables_widths_list : tables.map (·.width) = vtWd := by decide +kernel
+theorem tables_widths_list : tables.map (·.width) = vtWd := by native_decide
 
 theorem flatMap_snd_zip {α Y : Type} : ∀ (a : List α) (b : List (List Y)), a.length = b.length →
     (List.zip a b).flatMap (fun q ↦ q.2) = b.flatten
@@ -156,7 +156,7 @@ theorem rowsT_heights (hr : H.rows.length = 6) :
     List.map_snd_zip (by
       simp only [List.length_zip, hh, busH_forms_length hr,
         LeanVM.Protocol.EndToEnd.Complete.length_tableWeights]
-      decide),
+      native_decide),
     List.map_fst_zip (by
       simp only [List.length_zip, hh, busH_forms_length hr,
         LeanVM.Protocol.EndToEnd.Complete.length_tableWeights]
@@ -213,7 +213,7 @@ theorem vtH_columns (h : H.Ok) (hr : H.rows.length = 6) : H.claims.map (·.colum
     (fun t _ ev hl ↦ by rw [hl]) tables H.rowsT H.evsT (rowsT_fst H hr)
     (by rw [evsT_lengths h hr, tables_widths_list])]
   rw [flatMap_zip_fst (fun t ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·))
-    tables _ (by simp [rowsT_length H hr]; decide)]
+    tables _ (by simp [rowsT_length H hr]; native_decide)]
   rfl
 
 /-- **The honest claims' points**, by position. -/

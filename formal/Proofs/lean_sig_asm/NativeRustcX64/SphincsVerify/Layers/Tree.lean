@@ -71,7 +71,7 @@ theorem tree_stage (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {l
     r.bytesAt_kept hpre hm₁ hwf (by rw [length_keyBytes]; omega) hkey
       (by rw [length_keyBytes]; exact hnk)
   have hleaf₁ : BytesAt m₁.dmem (r.off 9144) leaf :=
-    copy hm₁ (r := 0) (o := 9144) (r' := 0) (o' := 9985) (n := 20) rfl (by decide) hcp hlen
+    copy hm₁ (r := 0) (o := 9144) (r' := 0) (o' := 9985) (n := 20) rfl (by native_decide) hcp hlen
       (by rw [Run.env_base0]; exact hleaf)
   obtain ⟨⟨hpk₁, hsig₁⟩, hsp₁⟩ := id hH₁
   have hseed : bytesOf m₁.dmem (r.off 40) 20 = r.seed := by
@@ -87,7 +87,7 @@ theorem tree_stage (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {l
     exact path_digests r hsig₁ hl
   rw [hseed, hkeyb, hleafb, hdig] at hpost
   exact .done _ ⟨rfl, ⟨hF₂, Held.of_call r hpre hc₁ (a := 9944) (n := 20) (N := treeFoldStack)
-    (by omega) (by decide) hout (by omega) (by omega) (by omega) hH₁⟩, hpost,
+    (by omega) (by native_decide) hout (by omega) (by omega) (by omega) hH₁⟩, hpost,
     length_treeFold _ _ _ _ hlen, hlay m₁ hm₁ m₂ hS⟩
 
 end

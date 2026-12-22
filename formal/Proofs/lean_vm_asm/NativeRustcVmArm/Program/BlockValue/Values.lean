@@ -48,8 +48,8 @@ private theorem callKmul {env : Env} {next : Int64} {st : MachineState}
       t.data.regs.X0 = kmul st.data.regs.X0 st.data.regs.X1 →
       Eventually (step1 Host.exe) R t) : Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, -, -, hcursor, -⟩ := pre_parts h
-  have hle : 144 + kmulStack ≤ NB := by decide
-  refine call_then hpc hkmul (hfr.stackOk hS (by decide) hle) fun t hnext ⟨hv, hs, hsv⟩ ↦
+  have hle : 144 + kmulStack ≤ NB := by native_decide
+  refine call_then hpc hkmul (hfr.stackOk hS (by native_decide) hle) fun t hnext ⟨hv, hs, hsv⟩ ↦
     cont t hnext (hfr.call hS hle slots_le hs hsv) hsv ?_ ?_ hv
   · exact keep_off hS hcursor hs (fun _ hp ↦ inRange_stack_sub hp hfr.sp hle hS.2.1)
       (by rw [NativeRustcVm.length_wordBytes]) hc
@@ -68,7 +68,7 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
   have hfr := hM.cm.base.fr
   have hcursor := hM.cm.cur
   have hlocal : ∀ p, InRange (fbOf m0) 48 p → InRange (stackBelow m0 NB) NB p := fun p hp ↦
-    inRange_frame_sub hS (F := 144) (by decide) (o := 0) (n := 48) (by decide)
+    inRange_frame_sub hS (F := 144) (by native_decide) (o := 0) (n := 48) (by native_decide)
       (by rw [NativeRustcVm.addr_add_zero]; exact hp)
   have em := match_fr h hfr
   refine exec_then (inf hp b14_in_code (by simp [b14])) run_b14 (wf_fr h hfr) em fun t1 m1 p1 ↦ ?_
@@ -77,7 +77,7 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
   have w1 : ∀ w ∈ (after b14 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 48 :=
     fun w hw ↦ ⟨(writes1 w hw).1, (writes1 w hw).2.2⟩
   have f1 := Fr.of_low h hfr m1 k1 w1
-  have c1 := keep_off hS hc (same_region_le m1 (wf_fr h hfr) (r := 0) rfl (by decide) w1)
+  have c1 := keep_off hS hc (same_region_le m1 (wf_fr h hfr) (r := 0) rfl (by native_decide) w1)
     hlocal (by rw [NativeRustcVm.length_wordBytes]) hcursor
   have spill1 : ∀ o r, o + 8 ≤ 144 →
       (∀ j < 8, findWrite 0 (o + j) (after b14 frS).mem = some (.reg r, j)) →
@@ -86,7 +86,7 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
     exact Match.wordAt_write m1 (r := 0) (o := o) rfl ho (v := .reg r) hw
   have h23 : t1.data.regs.X23.toNat = i + 1 := by
     rw [← UInt64.toNat_toBitVec, show t1.data.regs.X23.toBitVec = _ from
-      m1.regs .X23 (.bin .add .W64 (.reg .X23) (.lit 1)) (by decide)]
+      m1.regs .X23 (.bin .add .W64 (.reg .X23) (.lit 1)) (by native_decide)]
     sym_simp
     have := hM.cm.hi
     have := hM.cm.x6
@@ -101,9 +101,9 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
   rw [← after_eq run_b15] at m3
   obtain ⟨k3, writes3⟩ := b15_keeps
   have w3 : ∀ w ∈ (after b15 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 48 :=
-    fun w hw ↦ ⟨(writes3 w hw).1, le_trans (writes3 w hw).2 (by decide)⟩
+    fun w hw ↦ ⟨(writes3 w hw).1, le_trans (writes3 w hw).2 (by native_decide)⟩
   have f3 := Fr.of_low h f2 m3 k3 w3
-  have c3 := keep_off hS hc (same_region_le m3 (wf_fr h f2) (r := 0) rfl (by decide) w3)
+  have c3 := keep_off hS hc (same_region_le m3 (wf_fr h f2) (r := 0) rfl (by native_decide) w3)
     hlocal (by rw [NativeRustcVm.length_wordBytes]) c2
   have save3 : ∀ o w, 8 ≤ o → o + 8 ≤ 144 → WordAt t2.data.dmem (fbOf m0 + BitVec.ofNat 64 o) w →
       WordAt t3.data.dmem (fbOf m0 + BitVec.ofNat 64 o) w := by
@@ -114,7 +114,7 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
       ← NativeRustcVm.addr_add_add]
     exact hw j hj
   have prod0 : WordAt t3.data.dmem (fbOf m0 + BitVec.ofNat 64 0) (kmul v s.c0) := by
-    have hw := Match.wordAt_write m3 (r := 0) (o := 0) rfl (by decide) (v := .reg .X0) (by decide)
+    have hw := Match.wordAt_write m3 (r := 0) (o := 0) rfl (by native_decide) (v := .reg .X0) (by native_decide)
     change WordAt t3.data.dmem _ t2.data.regs.X0 at hw
     rwa [kv0] at hw
   have keep3 : ∀ r, calleeSaved r = true → t3.data.regs.getXReg r = t1.data.regs.getXReg r := by
@@ -151,7 +151,7 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
   have words : ∀ o w, 8 ≤ o → o + 8 ≤ 144 → WordAt t1.data.dmem (fbOf m0 + BitVec.ofNat 64 o) w →
       WordAt t6.data.dmem (fbOf m0 + BitVec.ofNat 64 o) w := fun o w hlo hhi hw ↦
     w6 o w hhi (d5 ▸ w4 o w hhi (save3 o w hlo hhi (w2 o w hhi hw)))
-  have word0 := w6 0 _ (by decide) (d5 ▸ w4 0 _ (by decide) prod0)
+  have word0 := w6 0 _ (by native_decide) (d5 ▸ w4 0 _ (by native_decide) prod0)
   have keep6 : ∀ r, calleeSaved r = true → r ≠ .X21 → t6.data.regs.getXReg r = t1.data.regs.getXReg r := by
     intro r hr hne
     rw [sv6.1 r hr, Match.reg_eq em4 m5 (r := r) (v := .reg r)
@@ -172,18 +172,18 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
     UInt64.toBitVec_inj.mp ((m7.regs r (.load 0 o 8) (after_eq run_b17 ▸ hreg)).trans (load o r' hlo hhi hw))
   have args := hM.cm.base
   have hb7 : Base m0 t7.data :=
-    ⟨f7, (ret_load .X0 40 .X0 rfl (by decide) (by decide) (by decide)).trans args.x0,
-      (ret_load .X1 32 .X1 rfl (by decide) (by decide) (by decide)).trans args.x1,
+    ⟨f7, (ret_load .X0 40 .X0 rfl (by native_decide) (by native_decide) (by native_decide)).trans args.x0,
+      (ret_load .X1 32 .X1 rfl (by native_decide) (by native_decide) (by native_decide)).trans args.x1,
       (UInt64.toBitVec_inj.mp (m7.regs .X2 _ rfl)).trans <|
-        (keep6 .X24 rfl (by decide)).trans <| (UInt64.toBitVec_inj.mp (m1.regs .X24 _ rfl)).trans args.x2,
-      (ret_load .X3 8 .X3 rfl (by decide) (by decide) (by decide)).trans args.x3,
-      (ret_load .X4 16 .X4 rfl (by decide) (by decide) (by decide)).trans args.x4,
-      (ret_load .X5 24 .X5 rfl (by decide) (by decide) (by decide)).trans args.x5⟩
-  have s0 : t6.data.regs.X28 = B.c0 := (keep6 .X28 rfl (by decide)).trans <|
+        (keep6 .X24 rfl (by native_decide)).trans <| (UInt64.toBitVec_inj.mp (m1.regs .X24 _ rfl)).trans args.x2,
+      (ret_load .X3 8 .X3 rfl (by native_decide) (by native_decide) (by native_decide)).trans args.x3,
+      (ret_load .X4 16 .X4 rfl (by native_decide) (by native_decide) (by native_decide)).trans args.x4,
+      (ret_load .X5 24 .X5 rfl (by native_decide) (by native_decide) (by native_decide)).trans args.x5⟩
+  have s0 : t6.data.regs.X28 = B.c0 := (keep6 .X28 rfl (by native_decide)).trans <|
     (Match.reg_eq em m1 rfl rfl).trans hM.cm.x28
-  have s1 : t6.data.regs.X26 = B.c1 := (keep6 .X26 rfl (by decide)).trans <|
+  have s1 : t6.data.regs.X26 = B.c1 := (keep6 .X26 rfl (by native_decide)).trans <|
     (Match.reg_eq em m1 rfl rfl).trans hM.cm.x26
-  have s2 : t6.data.regs.X25 = B.c2 := (keep6 .X25 rfl (by decide)).trans <|
+  have s2 : t6.data.regs.X25 = B.c2 := (keep6 .X25 rfl (by native_decide)).trans <|
     (Match.reg_eq em m1 rfl rfl).trans hM.cm.x25
   have hB : B + EW.scale v s = ⟨t7.data.regs.X28, t7.data.regs.X26, t7.data.regs.X25⟩ := by
     rw [scale_add]
@@ -203,9 +203,9 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
       sym_simp
       rw [Env.ofMachine_regs, Env.ofMachine_regs, show t6.data.regs.getXReg .X0 = _ from kv2,
         show t6.data.regs.getXReg .X25 = B.c2 from s2]; rfl
-  have idx : t6.data.regs.X23.toNat = i + 1 := by rw [show t6.data.regs.X23 = _ from keep6 .X23 rfl (by decide)]; exact h23
+  have idx : t6.data.regs.X23.toNat = i + 1 := by rw [show t6.data.regs.X23 = _ from keep6 .X23 rfl (by native_decide)]; exact h23
   have count : t6.data.regs.X22.toNat = cnt := by
-    rw [show t6.data.regs.X22 = _ from keep6 .X22 rfl (by decide)]
+    rw [show t6.data.regs.X22 = _ from keep6 .X22 rfl (by native_decide)]
     change t1.data.regs.X22.toNat = _
     rw [show t1.data.regs.X22 = st.regs.X6 from UInt64.toBitVec_inj.mp (m1.regs .X22 _ rfl)]
     exact hM.cm.x6
@@ -242,9 +242,9 @@ theorem mul (hp : Placed code k) (h : ProgramBlockValuePre m0)
     · exact (congrArg UInt64.toNat (UInt64.toBitVec_inj.mp (m7.regs .X6 _ rfl))).trans count
     · exact (congrArg UInt64.toNat (Match.reg_eq em6 m7 (r := .X23) rfl rfl)).trans idx
     · exact (congrArg UInt64.toNat ((Match.reg_eq em6 m7 (r := .X27) rfl rfl).trans
-        ((keep6 .X27 rfl (by decide)).trans (Match.reg_eq em m1 rfl rfl)))).trans hM.cm.x27
+        ((keep6 .X27 rfl (by native_decide)).trans (Match.reg_eq em m1 rfl rfl)))).trans hM.cm.x27
     · exact (Match.reg_eq em6 m7 (r := .X29) rfl rfl).trans <|
-        (keep6 .X29 rfl (by decide)).trans ((Match.reg_eq em m1 rfl rfl).trans hM.cm.x29)
+        (keep6 .X29 rfl (by native_decide)).trans ((Match.reg_eq em m1 rfl rfl).trans hM.cm.x29)
 
 /-- **The values' loop**, from value `i` at the word `a`: to the result. -/
 theorem vals (hp : Placed code k) (h : ProgramBlockValuePre m0)
@@ -294,7 +294,7 @@ theorem vals (hp : Placed code k) (h : ProgramBlockValuePre m0)
   have hwf := wf_rd h hfr1 haw
   have hm : Match (Env.ofMachine s1.data [(cA m0, 8), (wA m0 + BitVec.ofNat 64 (8 * a), 8)])
       (rdS .X27) s1.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       rfl ⟨by
         show (s1.data.regs.getXReg .X3).toBitVec = cA m0 + BitVec.ofInt 64 0
         rw [show s1.data.regs.getXReg .X3 = m0.regs.X3 from hcm1.base.x3]; simp, trivial⟩
@@ -354,7 +354,7 @@ theorem vals (hp : Placed code k) (h : ProgramBlockValuePre m0)
   have hwf' := wf_rd h hfr2 ha1
   have hm' : Match (Env.ofMachine s2.data [(cA m0, 8), (wA m0 + BitVec.ofNat 64 (8 * (a + 1)), 8)])
       (rdS .X8) s2.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       rfl ⟨by
         show (s2.data.regs.getXReg .X3).toBitVec = cA m0 + BitVec.ofInt 64 0
         rw [e2 .X3 (by simp), show s1.data.regs.getXReg .X3 = m0.regs.X3 from hcm1.base.x3]; simp,
@@ -393,8 +393,8 @@ theorem vals (hp : Placed code k) (h : ProgramBlockValuePre m0)
     rw [Env.ofMachine_regs, e2 .X27 (by simp)]
     exact add2_toNat hcm1.x27 (by omega)
   have hcur : WordAt s3.data.dmem (cA m0) (a + 2).toUInt64 := by
-    have := Match.wordAt_write hm3 (r := 0) (o := 0) rfl (by decide)
-      (v := .bin .add .W64 (.reg .X27) (.lit 2)) (by decide)
+    have := Match.wordAt_write hm3 (r := 0) (o := 0) rfl (by native_decide)
+      (v := .bin .add .W64 (.reg .X27) (.lit 2)) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     rw [← hm3.regs .X27 _ rfl, UInt64.ofBitVec_toBitVec]

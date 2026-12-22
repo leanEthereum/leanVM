@@ -86,7 +86,7 @@ omit [Host] in
 theorem none_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[1]? = some (oA m0, 32)) (hw : ∀ i < 8, findWrite 1 i S.mem = some (.lit 0, i)) :
     OptEWAt m.dmem (oA m0) none := by
-  have := wordAt_write hm (o := 0) hb (by decide) fun i hi ↦ by rw [Nat.zero_add]; exact hw i hi
+  have := wordAt_write hm (o := 0) hb (by native_decide) fun i hi ↦ by rw [Nat.zero_add]; exact hw i hi
   rwa [off, NativeRustcVm.addr_add_zero] at this
 
 /-- **`b12`**: `none` stored, to the epilogue. -/
@@ -121,12 +121,12 @@ theorem done11 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun _ _ _ hr hm ↦ by
       rw [hr]
-      have w0 := wordAt_write hm (r := 1) (o := 0) rfl (by decide)
+      have w0 := wordAt_write hm (r := 1) (o := 0) rfl (by native_decide)
         fun i hi ↦ by rw [Nat.zero_add]; exact (f_outW.1 i hi).1
-      have w8 := wordAt_write hm (r := 1) (o := 8) rfl (by decide) fun i hi ↦ (f_outW.1 i hi).2.1
-      have w16 := wordAt_write hm (r := 1) (o := 16) rfl (by decide)
+      have w8 := wordAt_write hm (r := 1) (o := 8) rfl (by native_decide) fun i hi ↦ (f_outW.1 i hi).2.1
+      have w16 := wordAt_write hm (r := 1) (o := 16) rfl (by native_decide)
         fun i hi ↦ (f_outW.1 i hi).2.2.1
-      have w24 := wordAt_write hm (r := 1) (o := 24) rfl (by decide)
+      have w24 := wordAt_write hm (r := 1) (o := 24) rfl (by native_decide)
         fun i hi ↦ (f_outW.1 i hi).2.2.2
       rw [off, NativeRustcVm.addr_add_zero] at w0
       refine ⟨w0, NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_, ?_⟩⟩

@@ -243,7 +243,7 @@ def ccHonestH (n : ℕ) (mono : Bool) (h : E) : Tree → Prop :=
     (ccTsM mono n)
 
 /-- `lastIdx n` is below 17. -/
-theorem lastIdx_lt (n : ℕ) : lastIdx n < 17 := Nat.mod_lt _ (by decide)
+theorem lastIdx_lt (n : ℕ) : lastIdx n < 17 := Nat.mod_lt _ (by native_decide)
 
 end
 end LeanVM.Guest.B1.Digest

@@ -142,7 +142,7 @@ theorem ext_ofInt_toNat_narrow (k : Nat) (hk : k ≤ 32) (x : BitVec 64) (h : x.
   show ((BitVec.ofInt k (x.toNat : Int)).setWidth 32).setWidth 64 = x
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, BitVec.ofInt_natCast, BitVec.toNat_ofNat]
-  have : 2 ^ k ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hk
+  have : 2 ^ k ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hk
   rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
 
 omit [Labels] in

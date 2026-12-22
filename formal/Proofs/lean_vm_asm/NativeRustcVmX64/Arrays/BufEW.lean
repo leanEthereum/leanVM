@@ -366,12 +366,12 @@ theorem step (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3 l5
     rw [← hJ, ← ewOf_loads, add_ofNat_zero]
     rfl
   have hD : EWAt s3.data.dmem dst ((xs m0)[j]'(by simp; exact hlt)) := by
-    have a := ewAt_of_writes hm3' (r := 0) (o := 0) rfl (by decide) gw0 gw1 gw2
+    have a := ewAt_of_writes hm3' (r := 0) (o := 0) rfl (by native_decide) gw0 gw1 gw2
     rw [eval_load, eval_load, eval_load, hv, add_ofNat_zero] at a
     exact a
   -- the count written
   have hCw : WordAt s3.data.dmem (buf m0) (cnt m0 + j + 1).toUInt64 := by
-    have a := wordAt_of_write hm3' (r := 1) (o := 0) rfl (by decide) gwc
+    have a := wordAt_of_write hm3' (r := 1) (o := 0) rfl (by native_decide) gwc
     rw [add_ofNat_zero, eval_reg] at a
     rw [show e.regs .rdx = reg s2.data .rdx from rfl, r2 .rdx (by simp), hI.rdx] at a
     exact a
@@ -495,7 +495,7 @@ theorem spec_of (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3
   refine exec_then R.hb0 R.x0 hwf (by intro l h; cases h) hm fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hk0, hax0⟩ := R.f0
   simp only [PcOk, c0, R.e1] at hpc1
-  rw [eval_test, eval_reg, Env.ofMachine_regs, beq_ofNat _ (by decide)] at hpc1
+  rw [eval_test, eval_reg, Env.ofMachine_regs, beq_ofNat _ (by native_decide)] at hpc1
   obtain ⟨hT, hFl⟩ := pc_cond hpc1
   have hal : boolRet s1.data = 1 := by
     show (s1.data.regs.get64 .rax).toNat % 256 = 1
@@ -565,11 +565,11 @@ theorem spec_of (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3
   have e2 := regs_eq_of hm1' hm2 gk
   have hunw : ∀ p, ¬InRange (stackBelow m0 8) 8 p → s2.data.dmem.get? p = m0.dmem.get? p :=
     fun p hp ↦ by
-      rw [hm2.get?_mem0 hwf1 fun h ↦ hp (written_region0 rfl hwf1 (by decide) gw h)]
+      rw [hm2.get?_mem0 hwf1 fun h ↦ hp (written_region0 rfl hwf1 (by native_decide) gw h)]
       show s1.data.dmem.get? p = _
       rw [hdm1]
   have hinB : ∀ i < 8 + 24 * N, ¬InRange (stackBelow m0 8) 8 (buf m0 + BitVec.ofNat 64 i) :=
-    fun i hi ↦ not_inRange_of_apart (apart_mono hoB (by decide)) hnB
+    fun i hi ↦ not_inRange_of_apart (apart_mono hoB (by native_decide)) hnB
       (by unfold NoWrap; rw [hfb]; omega) hi
   have hload : (Env.ofMachine s1.data [(stackBelow m0 8, 16), (buf m0, 8)]).load 1 0 8 =
       (wordOf m0.dmem (buf m0)).toBitVec := by
@@ -585,7 +585,7 @@ theorem spec_of (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3
     · intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       subst hp
-      have a := hm2.bytesAt_write (r := 0) rfl (by decide) gw0
+      have a := hm2.bytesAt_write (r := 0) rfl (by native_decide) gw0
       rw [eval_reg] at a
       rw [show (Env.ofMachine s1.data [(stackBelow m0 8, 16), (buf m0, 8)]).regs .rbx =
         reg m0 .rbx from e1 .rbx (by simp [Arrays.calleeRegs])] at a
@@ -607,7 +607,7 @@ theorem spec_of (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3
       rw [hm2.regs .rsi _ gsi, eval_reg]; exact e1 .rsi (by simp)
     · change s2.data.regs.get64 .rcx = _
       rw [hm2.regs .rcx _ gcx]
-      simp only [triple, eval_add, eval_mul, eval_shl_lit _ (show 3 < 64 by decide), eval_reg, eval_lit]
+      simp only [triple, eval_add, eval_mul, eval_shl_lit _ (show 3 < 64 by native_decide), eval_reg, eval_lit]
       show reg s1.data .rdx <<< 3 + (reg s1.data .rdx <<< 3) * 2#64 = _
       rw [e1 .rdx (by simp)]
       exact ewBytesOffset (reg m0 .rdx)

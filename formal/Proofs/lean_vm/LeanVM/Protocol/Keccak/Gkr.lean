@@ -601,7 +601,7 @@ theorem openWeights_getD (claim first : KeccakClaim) (hshape : ClaimShape P clai
       show (i + 2 ^ 4 * y) / 16 = y by omega]
     ring
   rw [openWeights, mapRange_getD _ _ (show z < kBits from hz), show P + 4 - 4 = P by omega,
-    slotRow_getD _ _ _ _ (by decide) _ hz, slotRow_getD _ _ _ _ (by decide) _ hz,
+    slotRow_getD _ _ _ _ (by native_decide) _ hz, slotRow_getD _ _ _ _ (by native_decide) _ hz,
     inputSliceWeights_getD _ _ hz, multilinearEval_eq _ _ hmu,
     eqEval_eq_sum _ _ (by rw [hb, hsd]), hsteps, eqEval_eq_sum _ _ (by rw [hi, hstep]), hi,
     show P + 4 - 4 = P by omega, sum_two_shape]
@@ -810,7 +810,7 @@ theorem zt_escape {N : ℕ} (δ : β → ℕ → E) (R : β → Prop) (pre : Lis
         ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)
   · exact avgE_indE_le_one _
 
-theorem keccakSegmentBits_eq : keccakSegmentBits = 1 := by decide
+theorem keccakSegmentBits_eq : keccakSegmentBits = 1 := by native_decide
 
 theorem lead_eq (L₀ : ℕ) :
     (∑ i ∈ range keccakSegmentBits, (L₀ : ℝ≥0∞) * ztE 1 (0 + i)) + 0 =

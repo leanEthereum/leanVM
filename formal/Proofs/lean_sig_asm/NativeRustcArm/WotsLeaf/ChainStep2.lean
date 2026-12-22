@@ -82,7 +82,7 @@ theorem seg2 (hp : Placed code k) (hc : Callees) {m0 mc m : MachineData} {i j : 
   have hAl : (adrsOf m0 i j).length = 22 := length_adrsOf' _ _ _
   have hl0 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 520) (lenBytes 0) := by
     have := BytesAt.sliceF hz 336 8
-    have e8 : ((List.replicate 344 (0 : UInt8)).drop 336).take 8 = lenBytes 0 := by decide
+    have e8 : ((List.replicate 344 (0 : UInt8)).drop 336).take 8 = lenBytes 0 := by native_decide
     rwa [e8] at this
   have hm : Match (Env.ofMachine m (regsStep m0)) s7 m := matchL hpre hG (extra := []) trivial hl0
   have hb : (Env.ofMachine m (regsStep m0)).regions[0]? = some (frA m0, 2336) := rfl
@@ -158,22 +158,22 @@ theorem seg2 (hp : Placed code k) (hc : Callees) {m0 mc m : MachineData} {i j : 
       (fun p hp ↦ hm5'.kept hwf p (hG.keptc p hp))
   -- the buffer and the length cell
   have hbuf0 : BytesAt st5.data.dmem (frA m0 + BitVec.ofNat 64 384) (seedL m0) := by
-    have s0 := bytesAt_write_load hm5' hb (by decide) c0 (bs := ((seedL m0).drop 0).take 8)
-      (by simp [seedL, length_bytesOf]) (by decide) (by rw [baseStep1]; exact BytesAt.slice hseed 0 8)
-    have s1 := bytesAt_write_load hm5' hb (by decide) c1 (bs := ((seedL m0).drop 8).take 8)
-      (by simp [seedL, length_bytesOf]) (by decide) (by rw [baseStep1]; exact BytesAt.slice hseed 8 8)
-    have s2 := bytesAt_write_load hm5' hb (by decide) c2 (bs := ((seedL m0).drop 16).take 4)
-      (by simp [seedL, length_bytesOf]) (by decide) (by rw [baseStep1]; exact BytesAt.slice hseed 16 4)
+    have s0 := bytesAt_write_load hm5' hb (by native_decide) c0 (bs := ((seedL m0).drop 0).take 8)
+      (by simp [seedL, length_bytesOf]) (by native_decide) (by rw [baseStep1]; exact BytesAt.slice hseed 0 8)
+    have s1 := bytesAt_write_load hm5' hb (by native_decide) c1 (bs := ((seedL m0).drop 8).take 8)
+      (by simp [seedL, length_bytesOf]) (by native_decide) (by rw [baseStep1]; exact BytesAt.slice hseed 8 8)
+    have s2 := bytesAt_write_load hm5' hb (by native_decide) c2 (bs := ((seedL m0).drop 16).take 4)
+      (by simp [seedL, length_bytesOf]) (by native_decide) (by rw [baseStep1]; exact BytesAt.slice hseed 16 4)
     have := BytesAt.cat' s0 (BytesAt.cat' s1 s2 (by simp [seedL, length_bytesOf]))
       (by simp [seedL, length_bytesOf])
     rwa [show ((seedL m0).drop 8).take 8 ++ ((seedL m0).drop 16).take 4 =
         ((seedL m0).drop 8).take 8 ++ ((seedL m0).drop (8 + 8)).take 4 from rfl,
       split3 (seedL m0) (a := 8) (b := 8) (c := 4) (by simp [seedL, length_bytesOf])] at this
   have hlen20 : BytesAt st5.data.dmem (frA m0 + BitVec.ofNat 64 520) (lenBytes 20) :=
-    bytesAt_write_lit hm5' hb (by decide) c3
+    bytesAt_write_lit hm5' hb (by native_decide) c3
   have hz5 : BytesAt st5.data.dmem (frA m0 + BitVec.ofNat 64 184) (List.replicate 200 0) := by
     have := BytesAt.sliceF hz 0 200
-    rw [show ((List.replicate 344 (0 : UInt8)).drop 0).take 200 = List.replicate 200 0 by decide] at this
+    rw [show ((List.replicate 344 (0 : UInt8)).drop 0).take 200 = List.replicate 200 0 by native_decide] at this
     exact keepF hFn (by omega) (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; omega) hsm' this
   have hvc5 : BytesAt st5.data.dmem (frA m0 + BitVec.ofNat 64 1840) v :=
     keepF hFn (by omega) (by simp [hvlen]) (by simp [hvlen]) hsm' hvc

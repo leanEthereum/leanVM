@@ -50,7 +50,7 @@ private theorem adviceHints_both :
     Data.adviceHints.all (fun p ↦ p.2.all fun h ↦ advHintOk h && posHintOk h) = true := by
   have h : ListK.allK Data.adviceHints
       (fun p ↦ ListK.allK p.2 (fun h ↦ advHintOk h && posHintOk h)) = true := by
-    decide +kernel
+    native_decide
   simpa only [ListK.allK_eq] using h
 
 theorem adviceHints_ok : Data.adviceHints.all (fun p ↦ p.2.all advHintOk) = true := by

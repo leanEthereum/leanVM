@@ -42,7 +42,7 @@ private theorem ok17 : MidOk 2256 8 slots (after b17 workSi) = true ∧
     (after b17 workSi).mem = [] ∧ (after b17 workSi).reg .rax = some (.load 1 24 8) ∧
     (after b17 workSi).reg .rbp = some newLen ∧
     (after b17 workSi).reg .r12 = some (.reg .r12) ∧ (after b17 workSi).reg .rbx = some (.reg .rbx) ∧
-    (after b17 workSi).reg .rsi = some (.ptr 1 0) := by decide +kernel
+    (after b17 workSi).reg .rsi = some (.ptr 1 0) := by native_decide
 private theorem ok18 : MidOk 2256 8 slots (after b18 workSi) = true ∧
     (∀ x ∈ (after b18 workSi).mem, (x.r = 0 ∧ x.off + x.n ≤ 72) ∨
       (x.r = 1 ∧ 24 ≤ x.off ∧ x.off + x.n ≤ 32)) ∧
@@ -51,14 +51,14 @@ private theorem ok18 : MidOk 2256 8 slots (after b18 workSi) = true ∧
     WordW 0 64 (.load 1 16 8) (after b18 workSi) ∧
     WordW 1 24 (.reg .rbp) (after b18 workSi) ∧
     (after b18 workSi).reg .rax = some (.reg .rax) ∧
-    (after b18 workSi).reg .rsi = some (.ptr 1 0) ∧ keeps (after b18 workSi) := by decide +kernel
+    (after b18 workSi).reg .rsi = some (.ptr 1 0) ∧ keeps (after b18 workSi) := by native_decide
 private theorem ok19 : MidOk 2256 0 slots (after b19 body) = true ∧
     (∀ x ∈ (after b19 body).mem, x.r = 0 ∧ x.off + x.n ≤ 8) ∧
     (after b19 body).reg .rdi = some (.ptr 0 208) ∧ (after b19 body).reg .rdx = some (.ptr 0 48) ∧
     (after b19 body).reg .rsi = some (.reg .r12) ∧ (after b19 body).reg .rcx = some (.lit 3) ∧
     (after b19 body).reg .r8 = some tailExpr ∧ (after b19 body).reg .r15 = some tailExpr ∧
-    (after b19 body).reg .r9 = some (.reg .rbx) ∧ keeps (after b19 body) := by decide +kernel
-private theorem ok20 : (after b20 body).mem = [] ∧ (after b20 body).regs = body.regs := by decide +kernel
+    (after b19 body).reg .r9 = some (.reg .rbx) ∧ keeps (after b19 body) := by native_decide
+private theorem ok20 : (after b20 body).mem = [] ∧ (after b20 body).regs = body.regs := by native_decide
 
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {w : WhirStateW} {alphas : Array EW} {m : MachineData} {k : Nat}
@@ -71,7 +71,7 @@ private theorem wfWork (c : Ctx a s level ba b w alphas m) {d : MachineData} (hf
   have hN := c.geo.hN
   have hp := c.geo.pS
   refine c.wf1 hf.frame.kept (Mapped.keeps c.pout.1.1 hf.frame.kept) c.pout.1.2.1 ?_
-  exact hp.elim (fun h ↦ .inl (h.trans (Nat.sub_le_sub_left (by decide) _))) Or.inr
+  exact hp.elim (fun h ↦ .inl (h.trans (Nat.sub_le_sub_left (by native_decide) _))) Or.inr
 
 private theorem matchWork {d : MachineData} (hf : Fr m 8 d) (hp : reg d .rsi = pA m) :
     Match (argEnv m d 2256 24 [(pA m, whirBytes)]) workSi d :=
@@ -137,7 +137,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     by_cases hlt : (newLen.eval E).toNat < 30
     · simp [hlt]
     · rw [show newLen.eval E = 30#64 from BitVec.eq_of_toNat_eq (by change _ = 30; omega)]
-      decide
+      native_decide
   simp only [PcOk, htest, Bool.false_eq_true, ite_false] at hc1
   have hc18 : st1.pc = Host.addrOf (k + b18Offset) := hc1.trans (by rw [Nat.add_assoc]; rfl)
   have hsi1 : reg st1.data .rsi = pA m := (hm1.regs .rsi _ hsi).trans
@@ -161,18 +161,18 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (fun x hx ↦ by
       rcases hmem2 x hx with ⟨hr, hn⟩ | ⟨hr, hlo, hhi⟩
       · exact .inl ⟨hr, by omega, fun j _ hj ↦ by omega⟩
-      · exact .inr ⟨hr, hhi.trans (by decide), fun j hj1 hj2 ↦ ⟨by omega, by omega⟩⟩)
+      · exact .inr ⟨hr, hhi.trans (by native_decide), fun j hj1 hj2 ↦ ⟨by omega, by omega⟩⟩)
   have hmod : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (fun q ↦
       NativeRustcVm.InRange (fa m) 72 q ∨ NativeRustcVm.InRange (off (pA m) 24) 8 q) := by
     apply hs2.mono
     rintro q (⟨j, hj, hj', rfl⟩ | ⟨j, hj, ⟨hl, hh⟩, rfl⟩)
-    · exact .inl (inRange_off_self hj' (by decide))
+    · exact .inl (inRange_off_self hj' (by native_decide))
     · right
       rw [show j = 24 + (j - 24) by omega, ← off_off]
-      exact inRange_off_self (by omega) (by decide)
+      exact inRange_off_self (by omega) (by native_decide)
   have hpw := c.geo.pW
   have hcountIn {q} (hq : NativeRustcVm.InRange (off (pA m) 24) 8 q) :
-      NativeRustcVm.InRange (pA m) whirBytes q := NativeRustcVm.InRange.of_sub hq hpw (by decide)
+      NativeRustcVm.InRange (pA m) whirBytes q := NativeRustcVm.InRange.of_sub hq hpw (by native_decide)
   have hF2 : Fr m 8 st2.data :=
     ⟨Frame.of_blockA hf1.frame hwf' hm2 hmid2 slots_le, (hf1.same.trans hmod).mono fun q hq ↦ by
       rcases hq with hq | hq | hq
@@ -191,17 +191,17 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   have hclaim : EWAt st2.data.dmem (loc m 48) w.claim := by
     rw [NativeRustcVm.ewAt_iff]
     have hx0' : WordAt st2.data.dmem (loc m 48) (UInt64.ofBitVec (E'.load 1 0 8)) :=
-      wordAt_write hm2 (r := 0) (o := 48) (v := .load 1 0 8) rfl (by decide) hx0
+      wordAt_write hm2 (r := 0) (o := 48) (v := .load 1 0 8) rfl (by native_decide) hx0
     have hx1' : WordAt st2.data.dmem (loc m 56) (UInt64.ofBitVec (E'.load 1 8 8)) :=
-      wordAt_write hm2 (r := 0) (o := 56) (v := .load 1 8 8) rfl (by decide) hx1
+      wordAt_write hm2 (r := 0) (o := 56) (v := .load 1 8 8) rfl (by native_decide) hx1
     have hx2' : WordAt st2.data.dmem (loc m 64) (UInt64.ofBitVec (E'.load 1 16 8)) :=
-      wordAt_write hm2 (r := 0) (o := 64) (v := .load 1 16 8) rfl (by decide) hx2
+      wordAt_write hm2 (r := 0) (o := 64) (v := .load 1 16 8) rfl (by native_decide) hx2
     rw [loadWork (by simpa only [off_zero] using hclaim1.limb0), UInt64.ofBitVec_toBitVec] at hx0'
     rw [loadWork hclaim1.limb1, UInt64.ofBitVec_toBitVec] at hx1'
     rw [loadWork hclaim1.limb2, UInt64.ofBitVec_toBitVec] at hx2'
     exact ⟨hx0', by rw [off_add]; exact hx1', by rw [off_add]; exact hx2'⟩
   have hlen2 : WordAt st2.data.dmem (off (pA m) 24) (nα w m).toUInt64 := by
-    have hword := wordAt_write hm2 (r := 1) (o := 24) (v := .reg .rbp) rfl (by decide) hlen
+    have hword := wordAt_write hm2 (r := 1) (o := 24) (v := .reg .rbp) rfl (by native_decide) hlen
     have he : UInt64.ofBitVec (reg st1.data .rbp) = (nα w m).toUInt64 := by
       apply UInt64.toBitVec_inj.mp
       change reg st1.data .rbp = BitVec.ofNat 64 (nα w m)
@@ -217,8 +217,8 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     intro hq
     have hi' : i < whirBytes := by unfold stateBytes whirBytes at *; omega
     rcases hq with hq | hq
-    · exact c.loc_not_work (j := 0) (n := 72) (by decide) (by simpa only [loc, off_zero] using hq)
-        (inRange_off_self hi' (by decide))
+    · exact c.loc_not_work (j := 0) (n := 72) (by native_decide) (by simpa only [loc, off_zero] using hq)
+        (inRange_off_self hi' (by native_decide))
     · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [workNat c (by decide : 24 < whirBytes)]; omega),
         workNat c hi', workNat c (by decide : 24 < whirBytes)] at hq
       omega
@@ -231,7 +231,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     intro hq
     rw [off_add] at hq
     rcases hq with hq | hq
-    · have hq' := (c.inLc (j := 0) (n := 72) (q := loc m (j + i)) (by decide) (by decide)).mp
+    · have hq' := (c.inLc (j := 0) (n := 72) (q := loc m (j + i)) (by native_decide) (by native_decide)).mp
         (by simpa only [loc, off_zero] using hq)
       rw [c.loc_toNat (by omega : j + i < 2288)] at hq'
       omega
@@ -240,7 +240,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     refine (show TStateAt st1.data.dmem (tA m) a t by rw [hd1]; exact h.ts).frame
       (hm2.kept hwf') (fun q hq ↦ ?_) hmod
     rcases hq with hq | hq
-    · exact c.loc_not_t (j := 0) (n := 72) (by decide) (by simpa only [loc, off_zero] using hq)
+    · exact c.loc_not_t (j := 0) (n := 72) (by native_decide) (by simpa only [loc, off_zero] using hq)
     · exact c.out_not_t (hcountIn hq)
   have hfoldLen : 936 + (folded.toList.flatMap NativeRustcVm.ewBytes).length ≤ 2288 := by
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.foldSize]
@@ -251,9 +251,9 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (hm2.regs .rbx _ (hkeep .rbx (by simp [kept]))).trans hb1,
     (congrArg BitVec.toNat (hm2.regs .rax _ har)).trans ha1,
     (congrArg BitVec.toNat (hm2.regs .rbp _ (hkeep .rbp (by simp [kept])))).trans hp1,
-    hclaim, hlen2, hWork, hKeep (by decide) (by simp [NativeRustcVm.length_wordBytes]) h.len,
-    hKeep (by decide) (by simp [NativeRustcVm.length_wordBytes]) h.base,
-    hKeep (by decide) hfoldLen h.foldAt, ht2⟩
+    hclaim, hlen2, hWork, hKeep (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) h.len,
+    hKeep (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) h.base,
+    hKeep (by native_decide) hfoldLen h.foldAt, ht2⟩
 
 private theorem tailBounds (c : Ctx a s level ba b w alphas m) :
     tailOff w + 24 * mu m ≤ gluedOff := by
@@ -318,7 +318,7 @@ private theorem preservePoint (c : Ctx a s level ba b w alphas m)
     have hj' : gluedOff + j < stateBytes := by unfold gluedOff stateBytes at *; omega
     exact (hkeep1 (gluedOff + j) hj' (.inr (by omega))).trans
       (hkeep (gluedOff + j) hj' (.inr (by unfold gluedOff; omega)))
-  refine ⟨hpt, NativeRustcVm.Layout.WordAt.of_same h.glued_len hgl (by decide), fun i hi ↦ ?_⟩
+  refine ⟨hpt, NativeRustcVm.Layout.WordAt.of_same h.glued_len hgl (by native_decide), fun i hi ↦ ?_⟩
   have hcap := h.glued_le
   exact gluedAt_of_same (h.glued i hi) (by
     rw [show gluedOff + 8 + gluedBytes * i = gluedOff + (8 + gluedBytes * i) by omega, ← off_off]
@@ -343,7 +343,7 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   refine exec_at (infix_of b19_in_code (by simp [b19]) hp) exec19 hwf (fun _ _ ↦ rfl)
     pc0 (match_body h0.frame) fun st1 hm1 hc1 ↦ ?_
   obtain ⟨mid1, mem1, di1, dx1, si1, cx1, r81, r151, r91, keep1⟩ := ok19
-  obtain ⟨hf1, hs1⟩ := c.blk h0.frame hwf hm1 mid1 (by decide) mem1
+  obtain ⟨hf1, hs1⟩ := c.blk h0.frame hwf hm1 mid1 (by native_decide) mem1
   have hdi : reg st1.data .rdi = loc m 208 := (hm1.regs .rdi _ di1).trans (eval_ptr0A 208)
   have hdx : reg st1.data .rdx = loc m 48 := (hm1.regs .rdx _ dx1).trans (eval_ptr0A 48)
   have hsi : reg st1.data .rsi = tA m := (hm1.regs .rsi _ si1).trans h0.transcript
@@ -352,36 +352,36 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   have h8 : reg st1.data .r8 = tailA w m := (hm1.regs .r8 _ r81).trans he
   have h15 : reg st1.data .r15 = tailA w m := (hm1.regs .r15 _ r151).trans he
   have h9 : (reg st1.data .r9).toNat = mu m := congrArg BitVec.toNat ((hm1.regs .r9 _ r91).trans h0.muReg)
-  have hle : 2256 + sumcheckPlainStack ≤ finalLevelStack := by decide
-  have hat := c.at_call (by decide) hf1
+  have hle : 2256 + sumcheckPlainStack ≤ finalLevelStack := by native_decide
+  have hat := c.at_call (by native_decide) hf1
   have htr := c.whirT hat hf1.same hle
   have hTail := tailBounds c
-  have hTw : tailOff w + 24 * mu m ≤ whirBytes := hTail.trans (by decide)
-  have hTi : tailOff w < whirBytes := lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hTail) (by decide)
+  have hTw : tailOff w + 24 * mu m ≤ whirBytes := hTail.trans (by native_decide)
+  have hTi : tailOff w < whirBytes := lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hTail) (by native_decide)
   have hc : EWAt st1.data.dmem (loc m 48) w.claim :=
-    c.keepAbove hs1 (by decide) (by simp [NativeRustcVm.length_ewBytes]) h0.claim
+    c.keepAbove hs1 (by native_decide) (by simp [NativeRustcVm.length_ewBytes]) h0.claim
   have hpre : SumcheckPlainPre a t w.claim st1.data := by
     dsimp only [SumcheckPlainPre, SumcheckOk, SumcheckClaimOk]
     rw [hdi, hdx, hsi, hcx, h8, h9]
-    refine ⟨⟨htr.1, htr.2.1, c.ts_frame (by decide) (hm1.kept hwf) hs1 h0.ts, htr.2.2.2.1,
-      by decide, by decide, c.outLoc (by decide) hf1 hle (by decide) (by decide), ?_,
-      c.apartLocWork (by decide) (by decide) hTi hTw,
-      c.got_call hf1 (by decide) hle (by decide) ?_⟩,
-      hc, c.outLoc (by decide) hf1 hle (by decide) (by decide),
-      c.apartLoc (by decide) (by decide) (by decide), c.apartLocWork (by decide) (by decide) hTi hTw⟩
+    refine ⟨⟨htr.1, htr.2.1, c.ts_frame (by native_decide) (hm1.kept hwf) hs1 h0.ts, htr.2.2.2.1,
+      by native_decide, by native_decide, c.outLoc (by native_decide) hf1 hle (by native_decide) (by native_decide), ?_,
+      c.apartLocWork (by native_decide) (by native_decide) hTi hTw,
+      c.got_call hf1 (by native_decide) hle (by native_decide) ?_⟩,
+      hc, c.outLoc (by native_decide) hf1 hle (by native_decide) (by native_decide),
+      c.apartLoc (by native_decide) (by native_decide) (by native_decide), c.apartLocWork (by native_decide) (by native_decide) hTi hTw⟩
     · exact (c.whirOut hat hle (WL.whirOut_sub c.pout hTw)).1
     · intro ar har
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at har
       rcases har with rfl | rfl | rfl | rfl | rfl | rfl
       · exact ⟨_, by simp, le_rfl, le_rfl⟩
       · exact ⟨_, by simp, le_rfl, le_rfl⟩
-      · exact c.got_loc (j := 208) (n := 32) (by decide) (by decide)
+      · exact c.got_loc (j := 208) (n := 32) (by native_decide) (by native_decide)
       · refine ⟨(pA m, whirBytes), by simp, ?_, ?_⟩
         · change (pA m).toNat ≤ (tailA w m).toNat
           rw [workNat c hTi]; exact Nat.le_add_right _ _
         · change (tailA w m).toNat + 24 * mu m ≤ (pA m).toNat + whirBytes
           rw [workNat c hTi, Nat.add_assoc]; exact Nat.add_le_add_left hTw _
-      · exact c.got_loc (j := 48) (n := 24) (by decide) (by decide)
+      · exact c.got_loc (j := 48) (n := 24) (by native_decide) (by native_decide)
       · exact c.got_rc
   refine call_then hc1 (hsc a t w.claim) hpre fun st2 pc2 sp2 hp2 ↦ ?_
   dsimp only [SumcheckPlainPost] at hp2
@@ -395,23 +395,23 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   have hR {q} (hq : NativeRustcVm.InRange (tailA w m) (24 * mu m) q) :
       NativeRustcVm.InRange (pA m) whirBytes q := NativeRustcVm.InRange.of_sub hq c.geo.pW hTw
   have hs1Loc : NativeRustcVm.NoWrap (fa m) 2288 := (c.region_ok hf1.frame.kept).2
-  obtain ⟨hf2, hk2⟩ := c.call (by decide) hf1 hle hsv sp2 (lo := 48) (n := 192)
-    (by decide) (by decide) (fun q hq ↦ by
+  obtain ⟨hf2, hk2⟩ := c.call (by native_decide) hf1 hle hsv sp2 (lo := 48) (n := 192)
+    (by native_decide) (by native_decide) (fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · right
         have e : loc m 208 = off (loc m 48) 160 := (off_off (fa m) 48 160).symm
         rw [e] at hq
         exact NativeRustcVm.InRange.of_sub hq (by
           unfold NativeRustcVm.NoWrap; rw [c.loc_toNat (by decide : 48 < 2288)]
-          have := c.geo.hA; have := c.geo.hN; omega) (by decide)
+          have := c.geo.hA; have := c.geo.hN; omega) (by native_decide)
       · exact .inl (.inl (hR hq))
       · exact .inl (.inr hq)
-      · exact .inr (inRange_mono hq (by decide))) hs2'
+      · exact .inr (inRange_mono hq (by native_decide))) hs2'
   have hbFold : 936 + (folded.toList.flatMap NativeRustcVm.ewBytes).length ≤ 2288 := by
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.foldSize]
     have := c.folded; unfold foldedCap at this; omega
-  have hfFold := bytes_call hk2 (j := 936) (by decide) hbFold (by omega)
-    (c.keepAbove hs1 (by decide) hbFold h0.foldAt)
+  have hfFold := bytes_call hk2 (j := 936) (by native_decide) hbFold (by omega)
+    (c.keepAbove hs1 (by native_decide) hbFold h0.foldAt)
   have wordKeep {j : Nat} {u : UInt64} (hj : 72 ≤ j) (hjn : j + 8 ≤ 208)
       (hw : WordAt st0.data.dmem (loc m j) u) : WordAt st2.data.dmem (loc m j) u := by
     have hN := c.geo.hN
@@ -419,38 +419,38 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     have hw1 := c.keepAbove hs1 (by omega : 8 ≤ j)
       (by rw [NativeRustcVm.length_wordBytes]; omega : j + (NativeRustcVm.wordBytes u).length ≤ 2288) hw
     refine bytesAt_congr hw1 fun i hi ↦
-      c.same_call (by decide) hf1 hle hs2' (x := loc m j) (n := 8)
+      c.same_call (by native_decide) hf1 hle hs2' (x := loc m j) (n := 8)
         (by rw [c.loc_toNat (by omega)]; omega)
         (by right; rw [c.loc_toNat (by omega)]; omega) (fun u' hu' hq ↦ ?_) i
         (by simpa only [NativeRustcVm.length_wordBytes] using hi)
     rw [off_add] at hq
     rcases hq with hq | hq | hq | hq
-    · rw [c.inLc (j := 208) (by decide) (by decide), c.loc_toNat (by omega : j + u' < 2288)] at hq
+    · rw [c.inLc (j := 208) (by native_decide) (by native_decide), c.loc_toNat (by omega : j + u' < 2288)] at hq
       omega
     · exact c.loc_not_outs (by omega : j + u' < 2288) (.inl (hR hq))
     · exact c.loc_not_outs (by omega : j + u' < 2288) (.inr hq)
-    · rw [c.inLc (j := 48) (by decide) (by decide), c.loc_toNat (by omega : j + u' < 2288)] at hq
+    · rw [c.inLc (j := 48) (by native_decide) (by native_decide), c.loc_toNat (by omega : j + u' < 2288)] at hq
       omega
   have hWork2 (i : Nat) (hi : i < stateBytes)
       (hg : i < tailOff w ∨ tailOff w + 24 * mu m ≤ i) :
       st2.data.dmem.get? (off (pA m) i) = st0.data.dmem.get? (off (pA m) i) := by
     have hi' : i < whirBytes := by unfold stateBytes whirBytes at *; omega
-    have hip : NativeRustcVm.InRange (pA m) whirBytes (off (pA m) i) := inRange_off_self hi' (by decide)
+    have hip : NativeRustcVm.InRange (pA m) whirBytes (off (pA m) i) := inRange_off_self hi' (by native_decide)
     have hn := workNat c hi'
     have hpn := workNat c hTi
     have hpw := c.geo.pW
     have hg0 := c.geo
     rw [hs2' _ ?_, hs1 _ ?_]
     · intro hf
-      exact c.loc_not_work (j := 0) (n := 8) (by decide) (by simpa only [loc, off_zero] using hf) hip
+      exact c.loc_not_work (j := 0) (n := 8) (by native_decide) (by simpa only [loc, off_zero] using hf) hip
     · intro hmem'
       rcases hmem' with (hc0 | hc0 | hc0 | hc0) | hstk
-      · exact c.loc_not_work (by decide) hc0 hip
+      · exact c.loc_not_work (by native_decide) hc0 hip
       · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [hpn]; have := hTw; unfold whirBytes at this; omega), hn, hpn] at hc0
         omega
       · exact c.work_not_t hc0 hip
-      · exact c.loc_not_work (by decide) hc0 hip
-      · have hb := (c.sctx (by decide)).inRange_callee hat hle hstk
+      · exact c.loc_not_work (by native_decide) hc0 hip
+      · have hb := (c.sctx (by native_decide)).inRange_callee hat hle hstk
         have hn' := c.stk_nat hb.1
         rw [c.inP] at hip
         have := hg0.pS
@@ -490,9 +490,9 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
       by rw [hd3]; exact hfFold, by rw [hd3]; exact hsum.2.2 _ _ heq⟩
       (hrun.trans (run_bind_some heq))
     · rw [hd3]
-      exact wordKeep (by decide) (by decide) h0.foldedLen
+      exact wordKeep (by native_decide) (by native_decide) h0.foldedLen
     · rw [hd3]
-      exact wordKeep (by decide) (by decide) h0.base
+      exact wordKeep (by native_decide) (by native_decide) h0.base
 
 end
 end NativeRustcVmX64.Whir.Levels.FL

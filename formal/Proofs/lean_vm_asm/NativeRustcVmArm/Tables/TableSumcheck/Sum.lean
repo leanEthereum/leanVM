@@ -51,7 +51,7 @@ theorem sum (hp : Placed code k)
   have hor := outs_not_rc hpre cx
   have hof := outs_not_frame hpre cx
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hfr (b2_in_code.trans hp.1 (by simp [b2])) run_b2 rfl rfl
-    (by decide) (by decide) fun st hfr1 hd1 hm1 hpc1 ↦ ?_
+    (by native_decide) (by native_decide) fun st hfr1 hd1 hm1 hpc1 ↦ ?_
   change Match (Env.ofMachine m [(fb m0, 1008)]) (Bus.after b2 sF) st.data at hm1
   obtain ⟨-, -, g0, g1, g2, g3, g4, g5, gm⟩ := ok_b2
   have e0 : st.data.regs.X0.toBitVec = fb m0 + BitVec.ofNat 64 736 := by
@@ -78,7 +78,7 @@ theorem sum (hp : Placed code k)
     unfold SumcheckPlainPre SumcheckOk
     rw [e0, e1, e2, e3, e4, e5]
     refine ⟨cx.stackOk hat hle, cx.rcAt hat hle, by rwa [hd1], cx.tstateOk hat hle,
-      by decide, by decide, cx.outOk hat hle (o := 736) (n := 32) (by omega),
+      by native_decide, by native_decide, cx.outOk hat hle (o := 736) (n := 32) (by omega),
       cx.outOk hat hle (o := 16) (n := 24 * n) (by omega), ?_, by rwa [hd1],
       cx.outOk_sub hat hle hc, ?_, ?_⟩
     · unfold Apart
@@ -92,7 +92,7 @@ theorem sum (hp : Placed code k)
     (X := fun q ↦ InRange (fb m0 + BitVec.ofNat 64 736) 32 q ∨
       InRange (fb m0 + BitVec.ofNat 64 16) (24 * n) q ∨
       InRange m0.regs.X4.toBitVec 24 q ∨ InRange m0.regs.X0.toBitVec tstateBytes q)
-    hfr1 hN hle keep_callee (by decide) (by omega) hof (fun q hq ↦ ?_)
+    hfr1 hN hle keep_callee (by native_decide) (by omega) hof (fun q hq ↦ ?_)
     (hsc a s (ewOf m0.dmem m0.regs.X4.toBitVec)) hpc1' hpre1
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q h ↦ ?_, hq.2.2⟩)
     fun m2 hfr2 hq2 hcs2 _ ↦ ?_
@@ -120,7 +120,7 @@ theorem sum (hp : Placed code k)
   have rg2 := rg1.of hcs
   -- `b3`: the `Option`'s tag.
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hfr2 (b3_in_code.trans hp.1 (by simp [b3])) run_b3'
-    ok_b3.2.1 ok_b3.1 (keep_of_mids ok_b3.2.2) (by decide) fun st3 hfr3 hd3 hm3 hpc3 ↦ ?_
+    ok_b3.2.1 ok_b3.1 (keep_of_mids ok_b3.2.2) (by native_decide) fun st3 hfr3 hd3 hm3 hpc3 ↦ ?_
   have rg3 := rg2.of fun r hr ↦ Bus.Gkr.reg_of hm3 (reg_keep ok_b3.2.2 (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> simp))

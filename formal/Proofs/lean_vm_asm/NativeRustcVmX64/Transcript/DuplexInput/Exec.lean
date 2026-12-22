@@ -78,10 +78,10 @@ sym_block run_b8_3 := exec b8 S3
 sym_block run_b9_3 := exec b9 (after b8 S3)
 sym_block run_b9_4 := exec b9 S4
 
-public theorem end0 : EndOk 0 E0 := by decide +kernel
-public theorem end1 : EndOk 1 E1 := by decide +kernel
-public theorem end2 : EndOk 2 E2 := by decide +kernel
-public theorem end3 : EndOk 3 E3 := by decide +kernel
-public theorem end4 : EndOk 4 E4 := by decide +kernel
+public theorem end0 : EndOk 0 E0 := by native_decide
+public theorem end1 : EndOk 1 E1 := by native_decide
+public theorem end2 : EndOk 2 E2 := by native_decide
+public theorem end3 : EndOk 3 E3 := by native_decide
+public theorem end4 : EndOk 4 E4 := by native_decide
 
 end NativeRustcVmX64.Transcript.DuplexInput

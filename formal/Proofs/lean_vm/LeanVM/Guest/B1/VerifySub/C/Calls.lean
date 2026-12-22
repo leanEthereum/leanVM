@@ -73,7 +73,7 @@ def vsFramesL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
     (none, .inl fn_idx% «check_opening_terminal», vsNsV [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338, 572,
       849, 1981, 1982, 1983, 1984, 1980, 362, 339], [])]
 
-theorem vs_framesSk : vsCPre.filterMap vsFrameSk = vsFramesL := by decide +kernel
+theorem vs_framesSk : vsCPre.filterMap vsFrameSk = vsFramesL := by native_decide
 
 theorem vs_filterMap_mapV {α β γ : Type} (g : α → Option β) (f : β → γ) :
     ∀ l : List α, l.filterMap (fun x ↦ (g x).map f) = (l.filterMap g).map f
@@ -382,17 +382,17 @@ theorem vs_callsMatchV
   · exact vs_frame0 S V ho hlen
   · exact vs_frame1 S V ho hlen
   · exact vs_frame2 S V ho hlen
-  · exact hslot 3 (by decide)
+  · exact hslot 3 (by native_decide)
   · exact vs_frame4 S V ho hlen
   · exact vs_frame5 S V ho hlen
   · exact vs_frame6 S V ho hlen
-  · exact hslot 7 (by decide)
+  · exact hslot 7 (by native_decide)
   · exact vs_frame8 S V ho hlen
   · exact vs_frame9 S V ho hlen
   · exact vs_frame10 S V ho hlen
   · exact vs_frame11 S V ho hlen
-  · exact hslot 12 (by decide)
-  · exact hslot 13 (by decide)
+  · exact hslot 12 (by native_decide)
+  · exact hslot 13 (by native_decide)
 
 end
 

@@ -70,7 +70,7 @@ theorem op_or_le_num {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
 
 /-- `x ↦ x &&& (2^64 - 1)` on `2`, the constant `g`'s lane. -/
 theorem op_g_le : op .bitwiseAnd 2 18446744073709551615 ≤ word :=
-  op_le_word (by decide) (by decide)
+  op_le_word (by native_decide) (by native_decide)
 
 /-! ## Keys and tables -/
 
@@ -144,7 +144,7 @@ theorem gLogD_price_le {d : Dict} {t κ B : ℕ} (ht : t < 256) (hB : B < 2 ^ 64
 /-- A memory read. -/
 theorem readD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (a : K) : readD.c0.price d κ mem a ≤ 756 := by
-  have := gLogD_price_le (by decide) hB hd hκ a
+  have := gLogD_price_le (by native_decide) hB hd hκ a
   have := op_shl_one_le_word hκ
   rw [readD.c0.price_eq]
   cases gLogD d tagMem κ a with
@@ -162,7 +162,7 @@ theorem powTableD_price_le {t : ℕ} (ht : t < 256) :
       powTableDC.price t d n i x ≤ n * tableEntryC + 76
   | 0, d, i, x, _ => by
     rw [powTableDC.price_eq]
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     simp only [Nat.rec_zero]
     kit_omega [run_atoms]
   | n + 1, d, i, x, hn => by
@@ -170,8 +170,8 @@ theorem powTableD_price_le {t : ℕ} (ht : t < 256) :
       (by omega)
     have hk := x.lane.toNat_lt
     have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide)
     have := tagKey_price_le_word ht hk
     have := dictSet_tagKey_le ht hk
     have := op_g_le
@@ -188,21 +188,21 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
   | 0, n, hn, _ => by
     obtain rfl : n = 0 := by omega
     rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     simp only [↓reduceIte]
     kit_omega [run_atoms]
   | k + 1, n, hn, hk => by
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
     rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
     rcases Nat.eq_zero_or_pos n with rfl | hpos
-    · have := op_eq0_le_word (a := 0) (by decide)
+    · have := op_eq0_le_word (a := 0) (by native_decide)
       simp only [↓reduceIte]
       kit_omega [run_atoms]
     · have ih := powSq_price_le (a * a) k (n / 2) (by rw [pow_succ] at hn; omega) (by omega)
       have := op_eq0_le_word hn64
-      have := op_le_word (o := .divide) hn64 (b := 2) (by decide)
-      have := op_le_word (o := .modulo) hn64 (b := 2) (by decide)
-      have := op_le_word (o := .equal) (a := n % 2) (b := 1) (by omega) (by decide)
+      have := op_le_word (o := .divide) hn64 (b := 2) (by native_decide)
+      have := op_le_word (o := .modulo) hn64 (b := 2) (by native_decide)
+      have := op_le_word (o := .equal) (a := n % 2) (b := 1) (by omega) (by native_decide)
       simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
       split <;> kit_omega [run_atoms]
 
@@ -223,7 +223,7 @@ theorem vectorSet_price_le (s : KeccakState) (i : ℕ) (x : UInt64) (h : i < 25)
 
 /-- A value slot's index, `a < 2`. -/
 theorem finOfNat2_price_le {a : ℕ} (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
-  have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
+  have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by native_decide)
   rw [Fin.ofNat.c1.price_eq]
   price_omega
 
@@ -234,22 +234,22 @@ theorem cellOffset_price_le (om : Fin 4 → K) {pom : Fin 4 → ℕ} (otail ob8 
     (c : Fin 17) : keccakInputCellOffset.c0.price om pom otail ob8 ocap ox pox c ≤ 3600 := by
   have hc := c.isLt
   have := hx 0; have := hx 1
-  have := finOfNat2_price_le (a := 0) (by decide)
-  have := finOfNat2_price_le (a := 1) (by decide)
+  have := finOfNat2_price_le (a := 0) (by native_decide)
+  have := finOfNat2_price_le (a := 1) (by native_decide)
   have h1 := powSq_price_le g 4 (c.val - 4) (by omega) (by omega)
   have h2 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
   have h3 := powSq_price_le g 4 (c.val - 13) (by omega) (by omega)
   have h4 := powSq_price_le g 4 (c.val - 15) (by omega) (by omega)
   have := op_g_le
-  have := op_lt_le_word (a := c.val) (b := 4) (by decide)
-  have := op_lt_le_word (a := c.val) (b := 8) (by decide)
-  have := op_lt_le_word (a := c.val) (b := 13) (by decide)
-  have := op_lt_le_word (a := c.val) (b := 15) (by decide)
-  have := op_le_word (o := .equal) (a := c.val) (b := 8) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 4) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 9) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 13) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 15) (by omega) (by decide)
+  have := op_lt_le_word (a := c.val) (b := 4) (by native_decide)
+  have := op_lt_le_word (a := c.val) (b := 8) (by native_decide)
+  have := op_lt_le_word (a := c.val) (b := 13) (by native_decide)
+  have := op_lt_le_word (a := c.val) (b := 15) (by native_decide)
+  have := op_le_word (o := .equal) (a := c.val) (b := 8) (by omega) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 4) (by omega) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 9) (by omega) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 13) (by omega) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 15) (by omega) (by native_decide)
   rw [keccakInputCellOffset.c0.price_eq]
   split_ifs with h0 <;> (try have := hm ⟨c.val, h0⟩) <;> kit_omega [run_atoms]
 
@@ -262,7 +262,7 @@ theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
   | [] => by
     rw [readCellsD.c0.price_eq, length_ofFnFrom]
     simp only [readCellsD.c0.lam0.price_eq]
-    grw [ofFnFrom_zero_le (c := 62) _ _ (by decide) fun _ ↦ by kit_omega [run_atoms]]
+    grw [ofFnFrom_zero_le (c := 62) _ _ (by native_decide) fun _ ↦ by kit_omega [run_atoms]]
     simp only [List.length_nil, loop, arrOfList, A]
     kit_omega [run_atoms]
   | c :: cs => by
@@ -272,7 +272,7 @@ theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
     rw [readCellsD.c0.price_eq]
     simp only [List.length_cons, length_ofFnFrom, Nat.succ_mul, Nat.lt_add_one, ↓reduceIte]
     cases_opts
-    all_goals try grw [ofFnFrom_zero_le (c := 200) _ _ (by decide) fun c' ↦ add_capture_le (by
+    all_goals try grw [ofFnFrom_zero_le (c := 200) _ _ (by native_decide) fun c' ↦ add_capture_le (by
       rw [readCellsD.c0.lam1.price_eq]; bound_ops; split_ifs <;> kit_omega [run_atoms])]
     all_goals try simp only [loop, arrOfList, A]
     all_goals kit_omega [run_atoms]
@@ -284,11 +284,11 @@ theorem laneCellLimbD_price_le (odd : Bool) (l : Fin 25) :
     laneCellD.c0.price odd l ≤ 200 ∧ laneLimbD.c0.price odd l ≤ 200 := by
   have hl := l.isLt
   have := op_lt_le_word (a := 16) (b := l.val) (by omega)
-  have := op_le_word (o := .add) (a := l.val) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .divide) (a := l.val + 1) (b := 2) (by omega) (by decide)
-  have := op_le_word (o := .divide) (a := l.val) (b := 2) (by omega) (by decide)
-  have := op_le_word (o := .modulo) (a := l.val + 1) (b := 2) (by omega) (by decide)
-  have := op_le_word (o := .modulo) (a := l.val) (b := 2) (by omega) (by decide)
+  have := op_le_word (o := .add) (a := l.val) (b := 1) (by omega) (by native_decide)
+  have := op_le_word (o := .divide) (a := l.val + 1) (b := 2) (by omega) (by native_decide)
+  have := op_le_word (o := .divide) (a := l.val) (b := 2) (by omega) (by native_decide)
+  have := op_le_word (o := .modulo) (a := l.val + 1) (b := 2) (by omega) (by native_decide)
+  have := op_le_word (o := .modulo) (a := l.val) (b := 2) (by omega) (by native_decide)
   rw [laneCellD.c0.price_eq, laneLimbD.c0.price_eq]
   constructor <;> split_ifs <;> kit_omega [run_atoms]
 
@@ -311,14 +311,14 @@ theorem stateOfCells_price_le (cells : Fin 13 → E) {pcells : Fin 13 → ℕ} {
     (hp : ∀ c, pcells c ≤ P) (odd : Bool) :
     stateOfCellsD.c0.price cells pcells odd ≤ 25 * (3 * P + 4000) + 2000 := by
   rw [stateOfCellsD.c0.price_eq, length_ofFnFrom]
-  grw [ofFnFrom_zero_le (c := 3 * P + 3500) _ _ (by decide) fun l ↦
+  grw [ofFnFrom_zero_le (c := 3 * P + 3500) _ _ (by native_decide) fun l ↦
     add_capture_le (stateOfCellsLam0_price_le cells hp odd l)]
   simp only [loop, arrOfList, A]
   kit_omega [run_atoms]
 
 /-- A slot cell's index, `c < 17`. -/
 theorem finOfNat17_price_le {a : ℕ} (ha : a < 17) : Fin.ofNat.c3.price a ≤ 100 := by
-  have := op_le_word (o := .modulo) (a := a) (b := 17) (by omega) (by decide)
+  have := op_le_word (o := .modulo) (a := a) (b := 17) (by omega) (by native_decide)
   rw [Fin.ofNat.c3.price_eq]
   kit_omega [run_atoms]
 
@@ -328,10 +328,10 @@ theorem keccakInValD_price_le (cells : Fin 17 → E) {pcells : Fin 17 → ℕ} {
     (hp : ∀ c, pcells c ≤ P) (s : KeccakState) :
     keccakInValD.c0.price cells pcells s ≤ 16 * P + 110000 := by
   have := hp 13; have := hp 14; have := hp 15; have := hp 16
-  have := finOfNat17_price_le (a := 13) (by decide)
-  have := finOfNat17_price_le (a := 14) (by decide)
-  have := finOfNat17_price_le (a := 15) (by decide)
-  have := finOfNat17_price_le (a := 16) (by decide)
+  have := finOfNat17_price_le (a := 13) (by native_decide)
+  have := finOfNat17_price_le (a := 14) (by native_decide)
+  have := finOfNat17_price_le (a := 15) (by native_decide)
+  have := finOfNat17_price_le (a := 16) (by native_decide)
   rw [keccakInValD.c0.price_eq]
   bound_by [vectorSet_price_le]
   split_ifs <;> kit_omega [run_atoms]
@@ -358,25 +358,25 @@ theorem keccakInputD_price_le (f : KeccakFlags) (cells : Fin 17 → E) {pcells :
     {P : ℕ} (hp : ∀ c, pcells c ≤ P) (cs : List (Fin 17)) (hcs : cs.length ≤ 17) :
     keccakInputD.c0.price f cells pcells cs ≤ 120 * P + 300000 := by
   have := hp 13; have := hp 14; have := hp 15; have := hp 16
-  have := finOfNat17_price_le (a := 13) (by decide)
-  have := finOfNat17_price_le (a := 14) (by decide)
-  have := finOfNat17_price_le (a := 15) (by decide)
-  have := finOfNat17_price_le (a := 16) (by decide)
+  have := finOfNat17_price_le (a := 13) (by native_decide)
+  have := finOfNat17_price_le (a := 14) (by native_decide)
+  have := finOfNat17_price_le (a := 15) (by native_decide)
+  have := finOfNat17_price_le (a := 16) (by native_decide)
   have hz := limbTwoZeroD_price_le cells hp cs
   have := Nat.mul_le_mul_right (P + 400) hcs
   have hw : ∀ c, keccakInputD.c0.lam0.price cells pcells c + capture 1 ≤ P + 300 :=
     fun c ↦ by
-      have := hp (c.castLE (by decide))
+      have := hp (c.castLE (by native_decide))
       rw [keccakInputD.c0.lam0.price_eq]
       kit_omega [run_atoms]
-  have := stateOfCells_price_le (fun c ↦ cells (c.castLE (by decide))) hw f.odd
+  have := stateOfCells_price_le (fun c ↦ cells (c.castLE (by native_decide))) hw f.odd
   rw [keccakInputD.c0.price_eq]
   by_cases hz : limbTwoZeroD cells cs = true
   · rw [ite_eq_left hz]
     by_cases hv : f.val = true
     · rw [ite_eq_left hv]
       have := keccakInValD_price_le cells hp
-        (stateOfCellsD (fun c ↦ cells (Fin.castLE (by decide) c)) f.odd)
+        (stateOfCellsD (fun c ↦ cells (Fin.castLE (by native_decide) c)) f.odd)
       kit_omega [run_atoms]
     · rw [ite_eq_right hv]
       repeat' grw [ite_zero_le]
@@ -392,12 +392,12 @@ theorem keccakInputD_price_le (f : KeccakFlags) (cells : Fin 17 → E) {pcells :
 /-- `cellLanes odd c`, `c < 13`. -/
 theorem cellLanes_price_le (odd : Bool) {c : ℕ} (hc : c < 13) :
     cellLanes.c0.price odd c ≤ 500 := by
-  have := op_lt_le_word (a := c) (b := 9) (by decide)
-  have := op_lt_le_word (a := c) (b := 1) (by decide)
-  have := op_le_word (o := .multiply) (a := 2) (b := c) (by decide) (by omega)
-  have := op_le_word (o := .truncatedSubtract) (a := 2 * c) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .equal) (a := c) (b := 8) (by omega) (by decide)
-  have := op_le_word (o := .add) (a := 2 * c) (b := 1) (by omega) (by decide)
+  have := op_lt_le_word (a := c) (b := 9) (by native_decide)
+  have := op_lt_le_word (a := c) (b := 1) (by native_decide)
+  have := op_le_word (o := .multiply) (a := 2) (b := c) (by native_decide) (by omega)
+  have := op_le_word (o := .truncatedSubtract) (a := 2 * c) (b := 1) (by omega) (by native_decide)
+  have := op_le_word (o := .equal) (a := c) (b := 8) (by omega) (by native_decide)
+  have := op_le_word (o := .add) (a := 2 * c) (b := 1) (by omega) (by native_decide)
   rw [cellLanes.c0.price_eq]
   split_ifs <;> kit_omega [run_atoms]
 
@@ -471,10 +471,10 @@ theorem placedCells_le (c : Fin 8) : placedCells c ≤ 3 := by
 theorem placedCells_price_le (c : Fin 8) : placedCells.c0.price c ≤ 1000 := by
   have hv : keccakValueBytes = 20 := rfl
   have := c.isLt
-  have := op_le_word (o := .multiply) (a := 2) (b := c.val) (by decide) (by omega)
-  have := op_le_word (o := .add) (a := 2 * c.val) (b := 20) (by omega) (by decide)
-  have := op_le_word (o := .add) (a := 2 * c.val + 20) (b := 15) (by omega) (by decide)
-  have := op_le_word (o := .divide) (a := 2 * c.val + 20 + 15) (b := 16) (by omega) (by decide)
+  have := op_le_word (o := .multiply) (a := 2) (b := c.val) (by native_decide) (by omega)
+  have := op_le_word (o := .add) (a := 2 * c.val) (b := 20) (by omega) (by native_decide)
+  have := op_le_word (o := .add) (a := 2 * c.val + 20) (b := 15) (by omega) (by native_decide)
+  have := op_le_word (o := .divide) (a := 2 * c.val + 20 + 15) (b := 16) (by omega) (by native_decide)
   rw [placedCells.c0.price_eq, placedCellsAt.c0.price_eq]
   simp only [hv]
   kit_omega [run_atoms]
@@ -517,7 +517,7 @@ theorem placedBytes_price_le (c : Fin 8) (cells : List E) (hn : cells.length ≤
   have := loop_mono (n := cells.length) (n' := 3) (c := 20000) (c' := 20000) hn le_rfl
   have := loop_mono (n := 16 * cells.length) (n' := 48) (c := 0) (c' := 0) (by omega) le_rfl
   have := loop_mono (n := cells.length) (n' := 3) (c := stop) (c' := stop) hn le_rfl
-  have := op_le_word (o := .multiply) (a := 2) (b := c.val) (by decide) (by omega)
+  have := op_le_word (o := .multiply) (a := 2) (b := c.val) (by native_decide) (by omega)
   rw [placedBytes.c0.price_eq]
   simp only [hv, loop] at *
   kit_omega [run_atoms]
@@ -570,7 +570,7 @@ theorem readFromD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Table
     ∀ n i : ℕ, i + n ≤ 3 → readFromD.c0.price d κ mem fp oout i n ≤ n * 4000 + 200
   | 0, i, _ => by
     rw [readFromD.c0.price_eq]
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     simp only [Nat.rec_zero, Nat.zero_mul]
     kit_omega [run_atoms]
   | n + 1, i, hi => by
@@ -578,11 +578,11 @@ theorem readFromD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Table
     have := powSq_price_le g 2 i (by omega) (by omega)
     have := readD_price_le hB hd hκ mem (fp * (g ^ i * oout))
     have := op_g_le
-    have := op_le_word (o := .equal) (a := n + 1) (b := 0) (by omega) (by decide)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .bitwiseAnd) (a := 2) (b := 18446744073709551615) (by decide)
-      (by decide)
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .equal) (a := n + 1) (b := 0) (by omega) (by native_decide)
+    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .bitwiseAnd) (a := 2) (b := 18446744073709551615) (by native_decide)
+      (by native_decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide)
     rw [readFromD.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
     cases readD d κ mem (fp * (g ^ i * oout)) <;>
@@ -641,7 +641,7 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 /-- `derefSource mode r v`. -/
 theorem derefSource_price_le (mode : DerefMode) (r : Registers K) (v : E) :
     derefSource.c0.price mode r v ≤ 1800 := by
-  have := powSq_price_le g 2 2 (by decide) (by decide)
+  have := powSq_price_le g 2 2 (by native_decide) (by native_decide)
   have := op_g_le
   rw [derefSource.c0.price_eq]
   cases mode <;> dsimp only <;> kit_omega [run_atoms]
@@ -732,7 +732,7 @@ theorem stepD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     (prog : LeanIsaProgram) (mem : Vector E (2 ^ κ)) (r : Registers K) :
     stepD.c0.price d KConsts.std prog κ mem r ≤ 2791398 := by
   have hℓ : prog.logSize < 64 := by have := prog.logSize_le; unfold maxLogBytecode at this; omega
-  have := gLogD_price_le (by decide) hC hc hℓ r.pc
+  have := gLogD_price_le (by native_decide) hC hc hℓ r.pc
   rw [stepD.c0.price_eq]
   cases_opts
   · kit_omega [run_atoms]
@@ -750,14 +750,14 @@ theorem haltLoopD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Table
     ∀ (fuel n : ℕ) (r : Registers K), n + fuel < 2 ^ 64 →
       haltLoopDC.price d KConsts.std prog κ mem fin fuel n r ≤ fuel * loopRoundC + 275
   | 0, n, r, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [haltLoopDC.price_eq]
     simp only [Nat.rec_zero]
     split_ifs <;> kit_omega [run_atoms]
   | fuel + 1, n, r, hn => by
     have := op_eq0_le_word (a := fuel + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := fuel + 1) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .truncatedSubtract) (a := fuel + 1) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by native_decide)
     have := stepD_price_le hB hd hκ hC hc prog mem r
     rw [haltLoopDC.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, Nat.succ_mul, loopRoundC]
@@ -805,10 +805,10 @@ theorem memoryImage_price_le {lay : LayoutLite} (hs : RunShape lay) {μ : ℕ}
   have ha : a.val < 2 ^ 30 := lt_of_lt_of_le a.isLt (Nat.pow_le_pow_right (by omega) hs.memory)
   have := hs.index LeanVM.Protocol.Verifier.memory0
   have := hs.index LeanVM.Protocol.Verifier.memory1
-  have h0 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory0) (by decide) none
-  have h1 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory1) (by decide) none
+  have h0 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory0) (by native_decide) none
+  have h1 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory1) (by native_decide) none
   have := hs.index LeanVM.Protocol.Verifier.memory2
-  have h2 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory2) (by decide) none
+  have h2 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory2) (by native_decide) none
   rw [memoryImageLite.c0.price_eq]
   bound_ops
   simp only [nth_eq, LeanVM.Protocol.Verifier.memory0, LeanVM.Protocol.Verifier.memory1,
@@ -828,7 +828,7 @@ theorem boundary_price_le {lay : LayoutLite} (hs : RunShape lay) (input : Public
     (q : Vector K (2 ^ μ)) : boundaryOfStack.c0.price input lay q ≤ 32000 := by
   have := hs.memory
   have := word01_price_le input
-  have h1 : op .lessThan lay.logMemory minLogMem ≤ word := op_lt_le_word (by decide)
+  have h1 : op .lessThan lay.logMemory minLogMem ≤ word := op_lt_le_word (by native_decide)
   have h2 : op .lessThan maxLogMem lay.logMemory ≤ word := op_lt_le_word (by omega)
   rw [boundaryOfStack.c0.price_eq]
   by_cases hm : minLogMem ≤ lay.logMemory ∧ lay.logMemory ≤ maxLogMem
@@ -846,10 +846,10 @@ theorem memoryVec_price_le {lay : LayoutLite} (hs : RunShape lay) {μ : ℕ}
   have h2 : 2 ^ lay.logMemory ≤ 2 ^ 30 := Nat.pow_le_pow_right (by omega) hm
   have := hs.index LeanVM.Protocol.Verifier.memory0
   have := hs.index LeanVM.Protocol.Verifier.memory1
-  have h0 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory0) (by decide) none
-  have h1 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory1) (by decide) none
+  have h0 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory0) (by native_decide) none
+  have h1 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory1) (by native_decide) none
   have := hs.index LeanVM.Protocol.Verifier.memory2
-  have h2 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory2) (by decide) none
+  have h2 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory2) (by native_decide) none
   have := op_shl_one_le_word (k := lay.logMemory) (by omega)
   rw [memoryVec.c0.price_eq, length_ofFnFrom]
   grw [ofFnFrom_zero_le (c := 330) _ _ (by omega) fun i ↦ add_capture_le (by
@@ -928,16 +928,16 @@ theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
   rw [candidateDC.price_eq]
   set d₁ := powTableD tagMem d (2 ^ lay.logMemory) 0 1
   set d₂ := powTableD tagCode d₁ (2 ^ prog.logSize) 0 1
-  have k₁ : Keeps [tagMem] d d₁ := keeps_powTableD (by decide) _ _ _ _
-  have k₂ : Keeps [tagCode] d₁ d₂ := keeps_powTableD (by decide) _ _ _ _
-  have hd₁ := TableBelow.powTable (t := tagMem) (by decide) (2 ^ lay.logMemory) d 0 1 0
+  have k₁ : Keeps [tagMem] d d₁ := keeps_powTableD (by native_decide) _ _ _ _
+  have k₂ : Keeps [tagCode] d₁ d₂ := keeps_powTableD (by native_decide) _ _ _ _
+  have hd₁ := TableBelow.powTable (t := tagMem) (by native_decide) (2 ^ lay.logMemory) d 0 1 0
     (TableBelow.of_fresh hm)
-  have hc₁ := TableBelow.of_keeps k₁ (t := tagCode) (by decide) (by decide)
+  have hc₁ := TableBelow.of_keeps k₁ (t := tagCode) (by native_decide) (by native_decide)
     (TableBelow.of_fresh hc)
-  have hd₂ := TableBelow.of_keeps k₂ (t := tagMem) (by decide) (by decide) hd₁
-  have hc₂ := TableBelow.powTable (t := tagCode) (by decide) (2 ^ prog.logSize) d₁ 0 1 0 hc₁
-  have := powTableD_price_le (t := tagMem) (by decide) (2 ^ lay.logMemory) d 0 1 (by omega)
-  have := powTableD_price_le (t := tagCode) (by decide) (2 ^ prog.logSize) d₁ 0 1 (by omega)
+  have hd₂ := TableBelow.of_keeps k₂ (t := tagMem) (by native_decide) (by native_decide) hd₁
+  have hc₂ := TableBelow.powTable (t := tagCode) (by native_decide) (2 ^ prog.logSize) d₁ 0 1 0 hc₁
+  have := powTableD_price_le (t := tagMem) (by native_decide) (2 ^ lay.logMemory) d 0 1 (by omega)
+  have := powTableD_price_le (t := tagCode) (by native_decide) (2 ^ prog.logSize) d₁ 0 1 (by omega)
   have := haltLoopD_price_le (B := max 0 (0 + 2 ^ lay.logMemory))
     (C := max 0 (0 + 2 ^ prog.logSize)) (by omega) hd₂ (by omega) (by omega) hc₂ prog
     (memoryVec lay q) (Registers.final prog) (stepCapLite lay) 0 Registers.initial (by omega)
@@ -947,7 +947,7 @@ theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
   have := boundary_price_le hs input q
   have := op_shl_one_le_word (k := lay.logMemory) (by omega)
   have := op_shl_one_le_word (k := prog.logSize) (by omega)
-  have := op_lt_le_word (a := lay.logMemory) (b := 64) (by decide)
+  have := op_lt_le_word (a := lay.logMemory) (b := 64) (by native_decide)
   have : gPlacement = 2 ^ 17 := rfl
   have : call 8 = 117 := rfl
   simp only [e₂, e₃, e₄, e₅, tableEntryC, loopRoundC] at *

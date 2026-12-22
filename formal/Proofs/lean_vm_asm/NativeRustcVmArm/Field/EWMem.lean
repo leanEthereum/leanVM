@@ -45,7 +45,7 @@ theorem ewAt_keep {d d' : DataMem} {a : BitVec 64} {w : NativeVm.Model.EW}
     (hR : ∀ p, InRange a 24 p → ¬ R p) : EWAt d' a w := by
   refine NativeRustcVm.BytesAt.of_sameOutside hw h (fun i hi => hR _ ?_)
   rw [NativeRustcVm.length_ewBytes] at hi
-  exact NativeRustcVm.inRange_add hi (by decide)
+  exact NativeRustcVm.inRange_add hi (by native_decide)
 
 /-- Reading a mapped extension word gives its three limbs. -/
 theorem ewAt_readable {m : MachineData} {a : BitVec 64} (h : Readable m a 24) :
@@ -62,9 +62,9 @@ theorem ewAt_readable {m : MachineData} {a : BitVec 64} (h : Readable m a 24) :
     obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h.1 (o + i) (by omega))
     rw [hb]
     rfl
-  refine NativeRustcVm.ewAt_iff.mpr ⟨?_, word 8 (by decide), word 16 (by decide)⟩
+  refine NativeRustcVm.ewAt_iff.mpr ⟨?_, word 8 (by native_decide), word 16 (by native_decide)⟩
   change WordAt m.dmem a (NativeRustcVm.wordOf m.dmem a)
-  simpa only [BitVec.add_zero] using word 0 (by decide)
+  simpa only [BitVec.add_zero] using word 0 (by native_decide)
 
 /-- A data region apart from the stack does not contain a stack byte. -/
 theorem data_offStack {m : MachineData} {a p : BitVec 64} {n N : Nat}

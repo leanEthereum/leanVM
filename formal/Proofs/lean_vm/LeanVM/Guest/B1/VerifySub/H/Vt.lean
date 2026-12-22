@@ -264,7 +264,7 @@ theorem rowsT_fst (H : VtHonest) (hr : H.rows.length = 6) : H.rowsT.map (·.1) =
   refine List.map_fst_zip ?_
   simp only [List.length_zip, hh, busH_forms_length hr,
     LeanVM.Protocol.EndToEnd.Complete.length_tableWeights]
-  decide
+  native_decide
 
 theorem rowsT_length (H : VtHonest) (hr : H.rows.length = 6) : H.rowsT.length = 6 := by
   have := congrArg List.length (rowsT_fst H hr)

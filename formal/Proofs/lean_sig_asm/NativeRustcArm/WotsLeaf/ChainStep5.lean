@@ -47,7 +47,7 @@ theorem seg6 (hp : Placed code k) (hc : Callees) {m0 mc m : MachineData} {j : Na
   have hxor : BytesAt st1.data.dmem (frA m0 + BitVec.ofNat 64 1896)
       (xorBlock (List.replicate 200 0) (finalBlock buf)) := by
     have := NativeRustcArm.InlineTh.xorFinal hm1' hwf hb (oA := 1896) (oK := 2096) (L := 62)
-      (by decide) b29_final hbl (by decide) hH.kb
+      (by native_decide) b29_final hbl (by native_decide) hH.kb
     have hz : bytesOf m.dmem (frA m0 + BitVec.ofNat 64 1896) 200 = List.replicate 200 0 := by
       have := bytesOf_of_bytesAt hH.st
       rwa [List.length_replicate] at this
@@ -57,7 +57,7 @@ theorem seg6 (hp : Placed code k) (hc : Callees) {m0 mc m : MachineData} {j : Na
     show (st1.data.regs.getXReg .X0).toBitVec = _
     rw [hm1'.regs .X0 _ b29_reg0]; exact hf' 1896
   have hsp : st1.data.regs.SP.toBitVec = frA m0 := by
-    rw [hm1'.sp, (show s29.sp = .ptr 0 0 by decide +kernel)]
+    rw [hm1'.sp, (show s29.sp = .ptr 0 0 by native_decide)]
     show (Env.ofMachine m (regsStep m0)).base 0 + BitVec.ofInt 64 0 = _
     rw [baseStep0]; simp
   have hkst : Kept m0.dmem st1.data.dmem := fun p hp ↦ hm1.kept hwf p (hG.kept p hp)

@@ -98,12 +98,12 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
       (after ds formS) st.data := by rw [Bus.after_eq hx]; exact hma0
   obtain ⟨sp1, a0, a1, a2, a3, a4⟩ := ha
   have hfr1 := fr_block (szs := [272, 23736]) H.fr hN hm hma hwf (sp1.trans rfl) rfl
-    (hout_none (L := [false, false]) (by decide)) hW
+    (hout_none (L := [false, false]) (by native_decide)) hW
   have kr : ∀ r ∈ lr, st.data.regs.getXReg r = m.regs.getXReg r :=
     fun r hr ↦ rk hma (keeps_get hk hr)
   have It1 : It a m0 i f o xs s' st.data :=
     It.step h hi H hfr1 (hma.kept hwf) (hma.sameOutside hwf)
-      (fun q hq ↦ .inl (written_stack hN (wok_frame (by decide) hW) hq))
+      (fun q hq ↦ .inl (written_stack hN (wok_frame (by native_decide) hW) hq))
       (FW.block hma hwf (fun p hp ↦ by
         have := List.all_eq_true.mp hcos p.1 (by
           simp only [cws, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -174,7 +174,7 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     exact ⟨hfr1.stackOk hS rfl hle, rfl, hfs.terms, Bus.Fr.readable hfr1 tr.1,
       Bus.Fr.offStack hfr1 hS tr.2.1 hle,
       ⟨Bus.Fr.readable hfr1 ⟨eos.1, eos.2.1⟩, Bus.Fr.offStack hfr1 hS eos.2.2.2.2.1 hle⟩,
-      Bus.local_ok hS hle (by decide) hfr1.kept hfr1.sp⟩
+      Bus.local_ok hS hle (by native_decide) hfr1.kept hfr1.sp⟩
   have hsl : slice st.data st.data.regs.X3 st.data.regs.X4 = xs := by
     refine slice_of_ewsAt ?_ (e4.trans hxs.symm)
     rw [e3]
@@ -182,7 +182,7 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     rwa [show evi m0 i + BitVec.ofNat 64 728 + 8#64 = evi m0 i + BitVec.ofNat 64 736 from
       NativeRustcVm.addr_add_add _ 728 8] at this
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 272 + BitVec.ofNat 64 152) 24 q)
-    (o := 152) (n := 24) hfr1 hN hle (fun _ h ↦ nomatch h) (by decide) (by decide) (outs_frame h)
+    (o := 152) (n := 24) hfr1 hN hle (fun _ h ↦ nomatch h) (by native_decide) (by native_decide) (outs_frame h)
     (fun q hq ↦ .inr hq) (hev (fm forms i j)) ⟨hpc.1, hpc.2⟩ hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hw ↦ by rwa [e0, or_comm] at hw),
       hq.2.2⟩) fun m2 hfr2 hq2 hcs2 hs2 ↦ ?_
@@ -198,7 +198,7 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     (FW.call hfr1.sp (le_trans hle hN) hs2 (fun p hp ↦ by have := hb' p hp; omega)
       (fun p hp ↦ disj (hb' p hp)) fw1) ?_ ?_
   · unfold rg
-    rw [hcs2 .X23 (by decide)]
+    rw [hcs2 .X23 (by native_decide)]
     exact rv hma hz
   · simpa only [e0, hsl] using hq2.1
 

@@ -40,10 +40,10 @@ theorem climbLevel_spec (hp : Placed code k)
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1
   unfold queryCap at hcap
   have hwf0 : (frameEnv m0 m0 208 []).WF :=
-    Env.wf_of ⟨⟨frame_mapped (F := 208) hst (by decide), g.fnw⟩, trivial⟩
+    Env.wf_of ⟨⟨frame_mapped (F := 208) hst (by native_decide), g.fnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm0 : Match (frameEnv m0 m0 208 []) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       frameBase_add.symm trivial trivial trivial trivial
   unfold NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel
   rw [hp.label (j := NativeRustcVmArm.Vm.TStateClimbLevel.entryOffset)

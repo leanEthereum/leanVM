@@ -45,14 +45,14 @@ private theorem calls (i : Fin 36) :
       U.reg .rdi = some (ptr 8) ∧ U.reg .rsi = some (ptr 88) ∧ U.reg .rdx = some (ptr 168) ∧
       U.reg .r14 = some (ptr (powerOff i)) ∧ U.reg .r12 = some (.ptr 1 0) ∧ U.reg .rbp = some (ptr 8) ∧
       U.reg .rbx = some (ptr 88) ∧ U.reg .r15 = some (ptr 168) ∧ U.reg .r13 = some (.reg .r13) := by
-  fin_cases i <;> simp only [Writes, Stores, xor] <;> repeat' first | decide +kernel | constructor
+  fin_cases i <;> simp only [Writes, Stores, xor] <;> repeat' first | native_decide | constructor
 
 private theorem backs :
     let U := after b15 stk
     exec b15 stk = some (U, backExit) ∧ MidOk F 8 slots U = true ∧ U.mem = [] ∧
       U.reg .r12 = some (inc .r12) ∧ U.reg .r14 = some (inc .r14) ∧ U.reg .r13 = some dec ∧
       U.reg .rbp = some (.reg .rbp) ∧ U.reg .rbx = some (.reg .rbx) ∧ U.reg .r15 = some (.reg .r15) := by
-  decide +kernel
+  native_decide
 
 variable [Host] {m : MachineData} {k : Nat}
 
@@ -73,7 +73,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
   let ret := (Host.addrOf (k + b14Offset + b14.length)).toBitVec
   let env := E m s.data [(q, 24)] ret
   have wf0 : env.WF := wfWin h hI.frame h.2.2.2.1.1 h.2.2.2.1.2
-    (show 24 * i + 24 ≤ 24 * nQ m by omega) (by decide)
+    (show 24 * i + 24 ≤ 24 * nQ m by omega) (by native_decide)
   have hm0 : Match env (mulWin i) s.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hI.frame.frame.rsp_eval, hI.r14, known_ptr rfl hI.r12,
       hI.rbp, hI.rbx, hI.r15, trivial⟩ trivial trivial trivial
@@ -87,9 +87,9 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
   have hpre : EWMulPre st.data := by
     unfold EWMulPre; rw [hd, hs, hx]
     exact ⟨stackOk_callee h.1 hc.frame.kept rsp mulLe,
-      argEW (localArg h.1 mulLe hc.frame (by decide) (by decide)),
-      argEW (localArg h.1 mulLe hc.frame (by decide) (by decide)),
-      argEW (localArg h.1 mulLe hc.frame (by decide) (by decide))⟩
+      argEW (localArg h.1 mulLe hc.frame (by native_decide) (by native_decide)),
+      argEW (localArg h.1 mulLe hc.frame (by native_decide) (by native_decide)),
+      argEW (localArg h.1 mulLe hc.frame (by native_decide) (by native_decide))⟩
   have hk0 := keepsBlock h wf0 hm (p := mulGuard) (fun _ h ↦ by omega)
     (fun w hw' ↦ ⟨(hw w hw').1, fun _ hj ↦ by have := (hw w hw').2; omega⟩)
   have hv := ewLoad (r := 0) (o := 8) (rs := [(q, 24)]) (ret := ret) hI.prev
@@ -119,9 +119,9 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
   rw [← partNext m n hi] at hv'
   rw [hd] at hso
   have hArea := (localArea (W := fun _ ↦ False) h.1 frameLe (L := 1056) (o := 8) (n := 24)
-    (by decide) (by decide)).union (calleeArea h.1 mulLe rsp)
-  have hc' := hc.call hArea (by decide) hsv rsp' hso slotsBounds
-  have hk1 := keepsCall h mulLe rsp (by decide) hso (p := mulGuard) (fun _ h ↦ by omega) (fun _ h ↦ by omega)
+    (by native_decide) (by native_decide)).union (calleeArea h.1 mulLe rsp)
+  have hc' := hc.call hArea (by native_decide) hsv rsp' hso slotsBounds
+  have hk1 := keepsCall h mulLe rsp (by native_decide) hso (p := mulGuard) (fun _ h ↦ by omega) (fun _ h ↦ by omega)
   have h12 : reg st'.data .r12 = q :=
     (hsv.1 .r12 rfl).trans ((hm.regs _ _ hr12).trans (by change q + BitVec.ofInt 64 0 = q; simp))
   have h14 : reg st'.data .r14 = power m i := (hsv.1 .r14 rfl).trans (hm.regs _ _ hr14)
@@ -151,7 +151,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
     simp only [BitVec.toNat_ofNat]
     omega
   simp only [PcOk] at pcf
-  rw [eval_not, eval_cmp_eq, dec_eq, eval_lit, ofNat_beq (by omega) (by decide)] at pcf
+  rw [eval_not, eval_cmp_eq, dec_eq, eval_lit, ofNat_beq (by omega) (by native_decide)] at pcf
   obtain ⟨yes, no⟩ := pc_cond pcf
   by_cases last : i + 1 = mn m
   · rw [termPart, ← last]

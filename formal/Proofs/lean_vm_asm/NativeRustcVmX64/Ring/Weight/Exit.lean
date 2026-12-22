@@ -23,7 +23,7 @@ private theorem exitFacts :
     (∀ j < 8, findWrite 1 (0 + j) (after b26 exitS).mem = some (.lit 1, j)) ∧
     Stores (after b26 exitS) 1 8 (.reg .rsi) (.reg .rdx) (.reg .rcx) := by
   unfold Stores
-  decide +kernel
+  native_decide
 
 /-- Write the discriminant and all three limbs, then restore the six saved registers. -/
 theorem exitW (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
@@ -43,16 +43,16 @@ theorem exitW (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
   obtain ⟨hepi, hmem, htag, hval⟩ := exitFacts
   have hrest := hc.frame.epilogue hwf hm' (after_eq run_b26 ▸ hepi)
   have hw : SameOutside st.data.dmem fin.data.dmem (InRange (out m) 32) :=
-    sameOutside_low hwf hm' (r := 1) rfl (by decide) (after_eq run_b26 ▸ hmem)
+    sameOutside_low hwf hm' (r := 1) rfl (by native_decide) (after_eq run_b26 ▸ hmem)
   have hd : WordAt fin.data.dmem (out m) 1 := by
     have v := wordAt_of_write (r := 1) (o := 0) (sz := 32) hm'
-      (show env.regions[1]? = some (out m, 32) from rfl) (by decide)
+      (show env.regions[1]? = some (out m, 32) from rfl) (by native_decide)
       (after_eq run_b26 ▸ htag)
     rw [add_ofNat_zero] at v
     exact v
   have val := after_eq run_b26 ▸ hval
   have he := ewAt_of_writes (r := 1) (o := 8) (sz := 32) hm'
-    (show env.regions[1]? = some (out m, 32) from rfl) (by decide)
+    (show env.regions[1]? = some (out m, 32) from rfl) (by native_decide)
     val.1 val.2.1 val.2.2
   change EWAt fin.data.dmem (off (out m) 8) (total st.data) at he
   simp only [PcOk] at hpc'

@@ -83,7 +83,7 @@ theorem framed_block {m m' : MachineData} (hf : SFr m0 m) {S : SState}
     (hm : Match (envM m0 m) midS m) (hm' : Match (envM m0 m) S m') (hwf : (envM m0 m).WF)
     (hs : S.sp = midS.sp) (hw : S.mem = [])
     (hk : keep.all (fun r ↦ S.reg r == midS.reg r) = true) : SFr m0 m' :=
-  hf.ofBlock hm hm' hwf rfl hw hs (keep_ok hk (by decide))
+  hf.ofBlock hm hm' hwf rfl hw hs (keep_ok hk (by native_decide))
 
 end
 
@@ -122,12 +122,12 @@ theorem stepEntry (hp : Placed code k) (h : RingSwitchPre a s m0)
   have hwf : env.WF :=
     Env.wf_of ⟨⟨frame_mapped h.1 frame_le, fbw h⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match env entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by native_decide), trivial⟩
       (by show m0.regs.SP.toBitVec = fb m0 + BitVec.ofNat 64 464; exact base_add_eq.symm)
       trivial trivial trivial trivial
   refine exec_then (hb b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hm' hpc ↦ ?_
   have hf : SFr m0 st.data := Fr.ofPrologue (rs := []) (hN h) frame_le hm' hwf rfl
-    (by decide) slots_le (by decide) (by decide)
+    (by native_decide) slots_le (by native_decide) (by native_decide)
   have prologue_within {S : SState} (_ : Match env S st.data)
       (hwrites : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 464)
       (q : BitVec 64) (hq : Written env S q) : Within m0 q := by
@@ -143,22 +143,22 @@ theorem stepEntry (hp : Placed code k) (h : RingSwitchPre a s m0)
   have hG : G1 a s m0 st.data :=
     ⟨hf, reg_of hm' (v := .reg .X2) rfl rfl, reg_of hm' (v := .reg .X1) rfl rfl,
       reg_of hm' (v := .reg .X0) rfl rfl,
-      ts_keep h h.2.2.1 (hm'.kept hwf) (hm'.sameOutside hwf) (prologue_within hm' (by decide))⟩
+      ts_keep h h.2.2.1 (hm'.kept hwf) (hm'.sameOutside hwf) (prologue_within hm' (by native_decide))⟩
   have hnext : k + b0Offset + b0.length = k + b1Offset := by rw [Nat.add_assoc, b0_next]
-  refine callZero h hms hG (o := fOff) (by decide) (by decide) (by decide)
+  refine callZero h hms hG (o := fOff) (by native_decide) (by native_decide) (by native_decide)
     (hm'.regs .X0 (.ptr 0 8) rfl) (congrArg UInt64.toNat (reg_of hm' (r := .X2) (v := .lit 192) rfl rfl))
     (by simpa only [PcOk, hnext] using hpc) fun m hG ↦ ?_
   have hwf := envM_wf h hG.fr
   have hm := matchM h hG.fr
   refine exec_then (hb b1_in_code (by simp [b1]) hp) run_b1 hwf hm fun st hm' hpc ↦ ?_
-  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by decide)
+  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
   have hg : G1 a s m0 st.data :=
     ⟨hf, (Match.reg_eq hm hm' (r := .X19) rfl rfl).trans hG.x19,
       (Match.reg_eq hm hm' (r := .X20) rfl rfl).trans hG.x20,
       (Match.reg_eq hm hm' (r := .X21) rfl rfl).trans hG.x21, by rw [hd]; exact hG.ts⟩
   have hnext : k + b1Offset + b1.length = k + b2Offset := by rw [Nat.add_assoc, b1_next]
-  exact callZero h hms hg (o := gOff) (by decide) (by decide) (by decide)
+  exact callZero h hms hg (o := gOff) (by native_decide) (by native_decide) (by native_decide)
     (hm'.regs .X0 (.ptr 0 200) rfl) (congrArg UInt64.toNat (reg_of hm' (r := .X2) (v := .lit 192) rfl rfl))
     (by simpa only [PcOk, hnext] using hpc) cont
 

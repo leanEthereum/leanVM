@@ -48,8 +48,8 @@ theorem layCur_inst (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ 
   have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 1031 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
-    · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
-    · exact ⟨1, by decide, h1, (Option.some.inj hv).symm⟩
+    · exact ⟨0, by native_decide, h0, (Option.some.inj hv).symm⟩
+    · exact ⟨1, by native_decide, h1, (Option.some.inj hv).symm⟩
   obtain ⟨first, hfi, hname, rfl⟩ := hn
   have hf' : f = B1.VerifySub.layerName first := by rw [← Program.id_of_find? hf, hname]
   subst hf'
@@ -90,8 +90,8 @@ theorem layQC_inst (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ h
       Option.isSome_iff_exists] at h
     obtain ⟨⟨⟨⟨v, hv⟩, hx⟩, hn⟩, hnc⟩ := h
     obtain ⟨p, y, h9, h10, hy, -⟩ := layCur_inst hL hr hI ht hf hv
-    have hk : 0 < B1.VerifySub.krStep := by decide
-    have h8 : B1.VerifySub.krStep ≤ 32 := by decide
+    have hk : 0 < B1.VerifySub.krStep := by native_decide
+    have h8 : B1.VerifySub.krStep ≤ 32 := by native_decide
     rcases hx with rfl | rfl
     · exact ltF_of_pow (e := y / B1.VerifySub.krStep) hnc (lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
         (by rw [h9, Value.gen_pow_eq_ofK])
@@ -148,14 +148,14 @@ public section
 /-- **Its loops' cursors** (`st_keccak`), given `LayQ` at its instances. -/
 theorem stLoops_ok_of (hL : LayQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
-      st_keccak hL hr hI ht hf (first := 0) (by decide) false rfl⟩,
-    ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
-      st_keccak hL hr hI ht hf (first := 1) (by decide) false rfl⟩,
-    ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
-      st_keccak hL hr hI ht hf (first := 0) (by decide) true rfl⟩,
-    ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
-      st_keccak hL hr hI ht hf (first := 1) (by decide) true rfl⟩⟩
+  exact ⟨⟨by native_decide, by unfold CoreMode.GB; native_decide, fun hr I hI σ bufs kids ht fn hf ↦
+      st_keccak hL hr hI ht hf (first := 0) (by native_decide) false rfl⟩,
+    ⟨by native_decide, by unfold CoreMode.GB; native_decide, fun hr I hI σ bufs kids ht fn hf ↦
+      st_keccak hL hr hI ht hf (first := 1) (by native_decide) false rfl⟩,
+    ⟨by native_decide, by unfold CoreMode.GB; native_decide, fun hr I hI σ bufs kids ht fn hf ↦
+      st_keccak hL hr hI ht hf (first := 0) (by native_decide) true rfl⟩,
+    ⟨by native_decide, by unfold CoreMode.GB; native_decide, fun hr I hI σ bufs kids ht fn hf ↦
+      st_keccak hL hr hI ht hf (first := 1) (by native_decide) true rfl⟩⟩
 
 /-- **Its family**, given `LayQ` at its instances. -/
 theorem fams_ok_of (hL : LayQAll) : ∀ c ∈ fams, OwnOk c := by

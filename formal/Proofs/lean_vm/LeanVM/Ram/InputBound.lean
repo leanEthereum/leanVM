@@ -322,10 +322,10 @@ theorem proof_length_of_accepts {program : LeanIsaProgram} {input : PublicInput}
   obtain ⟨seed, -, h⟩ := h
   obtain ⟨s', hr, hs⟩ := consumed_of_runProofBool π h
   have hc := costLE_leanVmProgram (bytecodeWords program) (publicInputDigest input)
-  have hb := run_consumes π (show 14 ≤ costHeight by decide) _ _ _ hc
+  have hb := run_consumes π (show 14 ≤ costHeight by native_decide) _ _ _ hc
     (fun _ he ↦ absurd he List.not_mem_nil) hr
   rw [hs, List.length_nil, Nat.add_zero] at hb
-  exact hb.trans (show 24 * leanVmCost ≤ 2 ^ 21 by decide +kernel)
+  exact hb.trans (show 24 * leanVmCost ≤ 2 ^ 21 by native_decide)
 
 end Accepts
 

@@ -133,7 +133,7 @@ theorem size_lt {f : FormW} {m0 : MachineData} (h : Facts f m0) : f.size < 2 ^ 6
 
 theorem size_rw0 (m0 : MachineData) : (rw0 m0).size = m0.regs.X4.toNat := by simp [slice]
 
-theorem frame_le : 192 ≤ SS := by decide
+theorem frame_le : 192 ≤ SS := by native_decide
 
 theorem le_mul : 192 + ewMulStack ≤ SS := le_rfl
 
@@ -153,7 +153,7 @@ theorem Facts.termInfo {f : FormW} {m0 st : MachineData} (h : Facts f m0) (hc : 
     OffStack m0 (tt m0 + BitVec.ofNat 64 (32 * i + o)) n SS := by
   have hsub : 32 * i + o + n ≤ 32 * f.size := by omega
   have ha := apart_sub h.toff h.tr.2 (stack_noWrap h.stack) hsub
-    (o' := 0) (j' := SS) (Nat.zero_add _).le hn (by decide)
+    (o' := 0) (j' := SS) (Nat.zero_add _).le hn (by native_decide)
   rw [addr_add_zero] at ha
   exact ⟨readable_sub h.tr hc.fr.kept hsub, ha⟩
 
@@ -180,7 +180,7 @@ theorem Facts.rowInfo {f : FormW} {m0 st : MachineData} (h : Facts f m0) (hc : C
       OffStack m0 (rp m0 + BitVec.ofNat 64 (24 * c)) 24 SS := by
   have hsub : 24 * c + 24 ≤ 24 * m0.regs.X4.toNat := by omega
   have ha := apart_sub h.row.2 h.row.1.2 (stack_noWrap h.stack) hsub
-    (o' := 0) (j' := SS) (Nat.zero_add _).le (by decide) (by decide)
+    (o' := 0) (j' := SS) (Nat.zero_add _).le (by native_decide) (by native_decide)
   rw [addr_add_zero] at ha
   exact ⟨readable_sub h.row.1 hc.fr.kept hsub, ha⟩
 
@@ -231,12 +231,12 @@ theorem Ctx.step [Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat
 /-- The product lives at byte 16, immediately after the saved output pointer. -/
 theorem Ctx.callMul {m0 st st' : MachineData} (hs : StackOk m0 SS) (hc : Ctx m0 st)
     (hm : Changes st st' ewMulStack (loc m0 16) 24) (hsv : Saved st st') : Ctx m0 st' := by
-  refine ⟨hc.fr.call_local hs le_mul (by decide) (by decide) hm hsv,
+  refine ⟨hc.fr.call_local hs le_mul (by native_decide) (by native_decide) hm hsv,
     WordAt.of_same hc.outPtr (Same.of_sameOutside hm fun j hj hh ↦ ?_) le_rfl⟩
   rw [addr_add_add] at hh
   rcases hh with hh | hh
   · exact NativeRustcVm.not_inRange_sub (frame_ok hs frame_le).2.1 (o := 16) (m := 24) (i := 8+j)
-      (by decide) (by omega) (by omega) hh
+      (by native_decide) (by omega) (by omega) hh
   · exact callee_below hs hc.fr.sp le_mul (by omega) hh
 
 theorem Regs.mono {f : FormW} {m0 st st' : MachineData} {i : Nat} (h : Regs f m0 i st)

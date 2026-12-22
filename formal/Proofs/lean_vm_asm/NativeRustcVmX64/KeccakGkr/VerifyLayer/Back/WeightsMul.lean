@@ -70,7 +70,7 @@ theorem weights_local_block (g : Geo m) (hS : StackOk m verifyLayerStack) {d : M
   refine Body.blk g hb hwf hk hr hrt hm hmid (hex0 h0) fun st hs hpc hb' hsame ↦ ?_
   refine cont st hs hpc hb' (NativeRustcVm.SameOutside.mono hsame ?_) (hs.kept hwf) ?_
   · intro p hp
-    have hh := written_region0 (b := wBase m) (n := 3928) (k := 112) rfl hwf (by decide) hw hp
+    have hh := written_region0 (b := wBase m) (n := 3928) (k := 112) rfl hwf (by native_decide) hw hp
     have hf : (wBase m).toNat = (rspOf m).toNat - 3920 := g.fbN
     have hb := g.sbN
     have hn := g.hN
@@ -98,13 +98,13 @@ theorem weights_call_mul (g : Geo m) (hS : StackOk m verifyLayerStack)
       (∀ a n, 8 ≤ a → a + n ≤ 3928 → a + n ≤ o ∨ o + 24 ≤ a → FrSame m st.data.dmem st'.data.dmem a n) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = wBase m := by rw [hb.fr.sp]; simp [off]
-  have hstack : 3920 + ewMulStack ≤ verifyLayerStack := by decide
-  have hc := callStackOk hS hstack (by decide) hsp hb.fr.kept
+  have hstack : 3920 + ewMulStack ≤ verifyLayerStack := by native_decide
+  have hc := callStackOk hS hstack (by native_decide) hsp hb.fr.kept
   have arg : ∀ p, wOperand m p → EWArgOk st.data p ewMulStack := by
     intro p hp
     rcases hp with ⟨j, hj, hj', rfl⟩ | ⟨hread, hoff⟩
     · exact ewArgOk_local hS hstack hj hj' hsp hb.fr.kept
-    · exact ewArgOk_offStack hS hstack (by decide) hsp hb.fr.kept hread hoff
+    · exact ewArgOk_offStack hS hstack (by native_decide) hsp hb.fr.kept hread hoff
   refine call_then hpc hmul ⟨hc, arg _ (hd ▸ local_operand (m := m) (o := o) (by omega) (by omega)),
     arg _ hx, arg _ hy⟩ fun st' hh hsp' ⟨hv, hs, hsv⟩ ↦ ?_
   rw [hd] at hv hs
@@ -126,10 +126,10 @@ theorem weights_call_mul (g : Geo m) (hS : StackOk m verifyLayerStack)
     intro p h
     rwa [Sym.inRange_iff (by rw [ha]; omega), ha] at h
   have hbl := hb.call g -- frame reconstruction uses the callee's return and output confinement
-    (weights_outs g) (by decide) hsv hsp' (Sk := ewMulStack) (by simpa [stack_eq] using hstack) hswap
+    (weights_outs g) (by native_decide) hsv hsp' (Sk := ewMulStack) (by simpa [stack_eq] using hstack) hswap
     (fun p hp ↦ Or.inr (by
       have hd' := hD p hp
-      have h8 : (off (wBase m) 8).toNat = (wBase m).toNat + 8 := (g.fa (o := 8) (by decide)).trans
+      have h8 : (off (wBase m) 8).toNat = (wBase m).toNat + 8 := (g.fa (o := 8) (by native_decide)).trans
         (congrArg (· + 8) hbase.symm)
       change InRange (off (wBase m) 8) 3864 p
       rw [Sym.inRange_iff (by rw [h8]; omega), h8]

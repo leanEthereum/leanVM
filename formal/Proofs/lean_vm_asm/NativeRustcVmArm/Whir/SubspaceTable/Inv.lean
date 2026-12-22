@@ -127,11 +127,11 @@ end
 
 public section
 
-theorem stack_eq : subspaceTableStack = 1008 := by decide
+theorem stack_eq : subspaceTableStack = 1008 := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 864 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 864 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 768 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 768 ≤ p.1 := by native_decide
 
 theorem x30_mem : XReg.X30 ∈ slots.map (·.2) :=
   List.mem_map.mpr ⟨(776, .X30), by simp [slots], rfl⟩
@@ -184,7 +184,7 @@ theorem Turn.store {o n : Nat} (h : Turn m0 t st) (hS : StackOk m0 subspaceTable
     (hsame : NativeRustcVm.SameOutside st.dmem st'.dmem
       (NativeRustcVm.InRange (fbOf m0 + BitVec.ofNat 64 o) n))
     (ho : 16 ≤ o) (hon : o + n ≤ 272) : Turn m0 t st' := by
-  obtain ⟨-, hfnw, hfe⟩ := frame_ok hS (show 864 ≤ subspaceTableStack by decide)
+  obtain ⟨-, hfnw, hfe⟩ := frame_ok hS (show 864 ≤ subspaceTableStack by native_decide)
   have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
   have ht := h.ht
   have hmu := h.hmu

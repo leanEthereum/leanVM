@@ -38,19 +38,19 @@ sym_block run_b2 := exec b2 updateS
 sym_block run_b3 := exec b3 exitS
 
 public theorem b0_slots : ∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
-    ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by decide +kernel
+    ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by native_decide
 
-public theorem b0_regs : ∀ r ∈ Whir.freeRegs slots, (after b0 entryS).reg r = some (.reg r) := by decide +kernel
+public theorem b0_regs : ∀ r ∈ Whir.freeRegs slots, (after b0 entryS).reg r = some (.reg r) := by native_decide
 
 public theorem b0_writes : ∀ w ∈ (after b0 entryS).mem,
-    (w.r = 0 ∧ w.off + w.n ≤ 96) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
+    (w.r = 0 ∧ w.off + w.n ≤ 96) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24) := by native_decide
 
 public theorem b1_keeps : Whir.keepsRegs coeffS (after b1 coeffS) (Whir.freeRegs slots) = true ∧
-    (after b1 coeffS).mem = [] := by decide +kernel
+    (after b1 coeffS).mem = [] := by native_decide
 
 public theorem b2_keeps : Whir.keepsRegs updateS (after b2 updateS) (Whir.freeRegs slots) = true ∧
-    ∀ w ∈ (after b2 updateS).mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by decide +kernel
+    ∀ w ∈ (after b2 updateS).mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by native_decide
 
-public theorem b3_restores : restores slots 96 (after b3 exitS) = true := by decide +kernel
+public theorem b3_restores : restores slots 96 (after b3 exitS) = true := by native_decide
 
 end NativeRustcVmArm.Arrays.PolyEval

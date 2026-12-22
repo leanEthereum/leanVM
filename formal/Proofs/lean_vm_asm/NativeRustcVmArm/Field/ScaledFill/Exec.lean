@@ -116,7 +116,7 @@ public theorem entry_facts :
     written 0 0 entryOut (.ptr 0 64) ∧ written 0 24 entryOut (.load 1 16 8) ∧
     written 0 32 entryOut (.load 1 0 8) ∧
     (∀ t < 3, written 0 (64 + 16 * t) entryOut (mkBin .add .W64 (.reg .X0) (.lit (16896 * t))) ∧
-      written 0 (72 + 16 * t) entryOut (.lit 11)) := by decide +kernel
+      written 0 (72 + 16 * t) entryOut (.lit 11)) := by native_decide
 
 public theorem limbEnd_run : exec b1 limbEndS = some (limbEndOut,
     .cond (.cmp .eq .W64 limbNext (.lit 3)) label_7) := by
@@ -127,7 +127,7 @@ public theorem limbEnd_facts :
     (∀ w ∈ limbEndOut.mem, w.r = 0 ∧ 24 ≤ w.off ∧ w.off + w.n ≤ 40) ∧
     limbEndOut.reg .X8 = some limbNext ∧ limbEndOut.reg .X9 = some nextMid ∧
     limbEndOut.reg .X13 = some (.reg .X13) ∧ limbEndOut.reg .X14 = some (.reg .X14) ∧
-    written 0 24 limbEndOut (loadWord 16) ∧ written 0 32 limbEndOut (loadWord 24) := by decide +kernel
+    written 0 24 limbEndOut (loadWord 16) ∧ written 0 32 limbEndOut (loadWord 24) := by native_decide
 
 public theorem head_run {t : Nat} (ht : t < 3) :
     exec b2 (headS t) = some (after b2 (headS t), .cond (.cmp .eq .W64 (loadWord (72 + 16 * t)) (.lit 0)) label_1) := by
@@ -153,11 +153,11 @@ public theorem head_facts (t : Nat) (ht : t < 3) :
     (headOut t).reg .X13 = some (.reg .X13) ∧ (headOut t).reg .X14 = some (.reg .X14) ∧
     written 0 8 (headOut t) (.lit t) ∧ written 0 16 (headOut t) (.reg .X9) ∧
     written 0 40 (headOut t) (writeEnd t) := by
-  interval_cases t <;> decide +kernel
+  interval_cases t <;> native_decide
 
 public theorem head_monomial_kept (t : Nat) (ht : t < 3) :
     ∀ w ∈ (headOut t).mem, w.off + w.n ≤ 24 ∨ 40 ≤ w.off := by
-  interval_cases t <;> decide +kernel
+  interval_cases t <;> native_decide
 
 public theorem lower_run : exec b4 lowerS = some (lowerOut, .fall) := by
   rw [lowerOut, after_eq run_lower, run_lower]
@@ -177,7 +177,7 @@ public theorem lower_facts :
       wordOk lowerOut (24 * n + 8) ((F .X2).1.getD n []) = true ∧
       wordOk lowerOut (24 * n + 16) ((F .X1).1.getD n []) = true) := by
   rw [lowerOut, after_eq run_lower]
-  decide +kernel
+  native_decide
 
 public theorem upper_run : exec b5 upperS = some (upperOut,
     .cond (.not (.cmp .eq .W64 nextIndex (.lit 32))) label_5) := by
@@ -190,7 +190,7 @@ public theorem upper_facts :
       upperOut.reg r = upperS.reg r) ∧
     written 1 0 upperOut (.bin .eor .W64 (.load 0 0 8) (.reg .X11)) ∧
     written 1 8 upperOut (.bin .eor .W64 (.load 0 8 8) (.reg .X12)) ∧
-    written 1 16 upperOut (.bin .eor .W64 (.load 0 16 8) (.reg .X0)) := by decide +kernel
+    written 1 16 upperOut (.bin .eor .W64 (.load 0 16 8) (.reg .X0)) := by native_decide
 
 public theorem tableEnd_run : exec b6 tableEndS = some (tableEndOut,
     .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.reg .X15) (.lit 1536)) (loadWord 40))) label_4) := by
@@ -203,7 +203,7 @@ public theorem tableEnd_facts :
     tableEndOut.reg .X13 = some (.lit 27) ∧ tableEndOut.reg .X14 = some (.reg .X14) ∧
     tableEndOut.reg .X3 = some (doublePower .X11 .X9) ∧
     tableEndOut.reg .X2 = some (doublePower .X12 .X10) ∧
-    tableEndOut.reg .X1 = some (doublePower .X0 .X1) := by decide +kernel
+    tableEndOut.reg .X1 = some (doublePower .X0 .X1) := by native_decide
 
 public theorem repeat_run : exec b7 (epiS 208) = some (after b7 (epiS 208), .jump label_1) := by
   rw [after_eq run_repeat, run_repeat]
@@ -216,6 +216,6 @@ public theorem return_run : exec b8 (epiS 208) = some (after b8 (epiS 208), .ret
   rw [after_eq run_return, run_return]
 
 public theorem return_facts : (after b8 (epiS 208)).mem = [] ∧
-    Arrays.restores ScaledFill.slots 208 (after b8 (epiS 208)) = true := by decide +kernel
+    Arrays.restores ScaledFill.slots 208 (after b8 (epiS 208)) = true := by native_decide
 
 end NativeRustcVmArm.Field.ScaledFill

@@ -123,59 +123,59 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
     fun m₁ hm hc₁ hK₁ g₁ k₁ ↦ ?_
   have r0 : Run.RegIs m₁ .rdi (r.off 2736) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₁ .rsi (r.off 180) := regIs_ptr hm rfl
-  have r2 : (reg m₁ .rdx).toNat = 20 := toNat_of_lit hm rfl (by decide)
+  have r2 : (reg m₁ .rdx).toNat = 20 := toNat_of_lit hm rfl (by native_decide)
   have hA₁ : HasherAt r m₁ 2736 [] :=
-    ⟨List.replicate 344 0, k₁ (by rw [List.length_replicate]; decide) hA0, Keccak.holds_new⟩
-  refine ⟨r.update_pre hpre hc₁ r0 r1 r2 (by decide) (by decide) (by decide) hA₁.holds_some,
+    ⟨List.replicate 344 0, k₁ (by rw [List.length_replicate]; native_decide) hA0, Keccak.holds_new⟩
+  refine ⟨r.update_pre hpre hc₁ r0 r1 r2 (by native_decide) (by native_decide) (by native_decide) hA₁.holds_some,
     fun m₂ hsp hq ↦ ?_⟩
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
-  obtain ⟨hF₂, hK₂, g₂⟩ := base_of_call hpre hc₁ hK₁ g₁ hS hsp (by decide) (by decide) hout
+  obtain ⟨hF₂, hK₂, g₂⟩ := base_of_call hpre hc₁ hK₁ g₁ hS hsp (by native_decide) (by native_decide) hout
   have hA₂ : HasherAt r m₂ 2736 r.pp := by
-    simpa using hasherAt_of_update hpre hF₂ (by decide) hA₁ (pp_at hK₁.1) (length_pp r) hup
+    simpa using hasherAt_of_update hpre hF₂ (by native_decide) hA₁ (pp_at hK₁.1) (length_pp r) hup
   have kc₂ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 2736 → BytesAt m.dmem (r.off o) bs →
       BytesAt m₂.dmem (r.off o) bs := fun ho hb ↦
-    r.bytesAt_of_call hpre hc₁ (by decide) (by decide) hout (by omega) (by omega)
+    r.bytesAt_of_call hpre hc₁ (by native_decide) (by native_decide) hout (by omega) (by omega)
       (k₁ (by omega) hb)
   -- `b55`: the hasher absorbs the node's address
   refine hashCall hp hpre b55_in_code b55_next run_b55 rfl hF₂ hK₂ g₂ hc.update
     fun m₃ hm hc₃ hK₃ g₃ k₃ ↦ ?_
   have r0 : Run.RegIs m₃ .rdi (r.off 2736) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₃ .rsi (r.off 72) := regIs_ptr hm rfl
-  have r2 : (reg m₃ .rdx).toNat = 22 := toNat_of_lit hm rfl (by decide)
+  have r2 : (reg m₃ .rdx).toNat = 22 := toNat_of_lit hm rfl (by native_decide)
   have hA₃ := hA₂.keep fun bs hl hb ↦ k₃ (by omega) hb
   have hadr₃ := k₃ (by omega) (kc₂ (by omega) hadr)
-  refine ⟨r.update_pre hpre hc₃ r0 r1 r2 (by decide) (by decide) (by decide) hA₃.holds_some,
+  refine ⟨r.update_pre hpre hc₃ r0 r1 r2 (by native_decide) (by native_decide) (by native_decide) hA₃.holds_some,
     fun m₄ hsp hq ↦ ?_⟩
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
-  obtain ⟨hF₄, hK₄, g₄⟩ := base_of_call hpre hc₃ hK₃ g₃ hS hsp (by decide) (by decide) hout
-  have hA₄ := hasherAt_of_update hpre hF₄ (by decide) hA₃ hadr₃ hlA hup
+  obtain ⟨hF₄, hK₄, g₄⟩ := base_of_call hpre hc₃ hK₃ g₃ hS hsp (by native_decide) (by native_decide) hout
+  have hA₄ := hasherAt_of_update hpre hF₄ (by native_decide) hA₃ hadr₃ hlA hup
   have kc₄ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 2736 → BytesAt m₂.dmem (r.off o) bs →
       BytesAt m₄.dmem (r.off o) bs := fun ho hb ↦
-    r.bytesAt_of_call hpre hc₃ (by decide) (by decide) hout (by omega) (by omega)
+    r.bytesAt_of_call hpre hc₃ (by native_decide) (by native_decide) hout (by omega) (by omega)
       (k₃ (by omega) hb)
   -- `b56`: the hasher absorbs the children
   refine hashCall hp hpre b56_in_code b56_next run_b56 rfl hF₄ hK₄ g₄ hc.update
     fun m₅ hm hc₅ hK₅ g₅ k₅ ↦ ?_
   have r0 : Run.RegIs m₅ .rdi (r.off 2736) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₅ .rsi (r.off 1136) := regIs_ptr hm rfl
-  have r2 : (reg m₅ .rdx).toNat = 40 := toNat_of_lit hm rfl (by decide)
+  have r2 : (reg m₅ .rdx).toNat = 40 := toNat_of_lit hm rfl (by native_decide)
   have hA₅ := hA₄.keep fun bs hl hb ↦ k₅ (by omega) hb
   have hch₅ := k₅ (by omega) (kc₄ (by omega) (kc₂ (by omega) hch))
-  refine ⟨r.update_pre hpre hc₅ r0 r1 r2 (by decide) (by decide) (by decide) hA₅.holds_some,
+  refine ⟨r.update_pre hpre hc₅ r0 r1 r2 (by native_decide) (by native_decide) (by native_decide) hA₅.holds_some,
     fun m₆ hsp hq ↦ ?_⟩
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
-  obtain ⟨hF₆, hK₆, g₆⟩ := base_of_call hpre hc₅ hK₅ g₅ hS hsp (by decide) (by decide) hout
-  have hA₆ := hasherAt_of_update hpre hF₆ (by decide) hA₅ hch₅ hlC hup
+  obtain ⟨hF₆, hK₆, g₆⟩ := base_of_call hpre hc₅ hK₅ g₅ hS hsp (by native_decide) (by native_decide) hout
+  have hA₆ := hasherAt_of_update hpre hF₆ (by native_decide) hA₅ hch₅ hlC hup
   -- `b57`: the hasher finalized to `304`
   refine hashCall hp hpre b57_in_code b57_next run_b57 rfl hF₆ hK₆ g₆ hc.finalize
     fun m₇ hm hc₇ hK₇ g₇ k₇ ↦ ?_
   have r0 : Run.RegIs m₇ .rdi (r.off 304) := regIs_ptr hm rfl
   have r1 : Run.RegIs m₇ .rsi (r.off 2736) := regIs_ptr hm rfl
   have hA₇ := hA₆.keep fun bs hl hb ↦ k₇ (by omega) hb
-  refine ⟨r.finalize_pre hpre hc₇ r0 r1 (by decide) (by decide) (by decide) hA₇.holds_some,
+  refine ⟨r.finalize_pre hpre hc₇ r0 r1 (by native_decide) (by native_decide) (by native_decide) hA₇.holds_some,
     fun m₈ hsp hq ↦ ?_⟩
   obtain ⟨hfin, hout, hS⟩ := r.finalize_out r0 r1 hq
-  obtain ⟨hF₈, hK₈, g₈⟩ := base_of_call hpre hc₇ hK₇ g₇ hS hsp (by decide) (by decide) hout
+  obtain ⟨hF₈, hK₈, g₈⟩ := base_of_call hpre hc₇ hK₇ g₇ hS hsp (by native_decide) (by native_decide) hout
   rw [Keccak.finalize_eq hA₇.holds] at hfin
   exact .done _ ⟨rfl, hz, hcl, hF₈, hK₈, g₈, hfin⟩
 
@@ -206,13 +206,13 @@ theorem tail (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {cur : List UInt8} 
     r.match_frame hpre hF trivial trivial trivial trivial
   refine blk r hp b58_in_code (List.cons_ne_nil _ _) run_b58 hwf (fun _ h ↦ nomatch h) hm0
     fun st hm hpc ↦ ?_
-  have hF' := Run.Frame.of_match r hpre hF hm hwf rfl (by decide)
-  have hK' := kept_block hpre hm hwf hK (by decide)
+  have hF' := Run.Frame.of_match r hpre hF hm hwf rfl (by native_decide)
+  have hK' := kept_block hpre hm hwf hK (by native_decide)
   have hl := length_foldStep r cur z
   have hnode : BytesAt m.dmem (r.off 304) (r.foldStep cur z) := by
     rw [foldStep_eq]
     exact take_of_bytesAt hout 20
-  have hH := movesFrom_sound hpre hm hwf (srcs := memLocs 304) (dsts := nodeLocs) (by decide)
+  have hH := movesFrom_sound hpre hm hwf (srcs := memLocs 304) (dsts := nodeLocs) (by native_decide)
     (holds_memLocs hl hnode)
   have hr13 : Run.RegIs st.data .r13 (r.off (4336 + 20 * (z + 1))) := by
     have h' : m.regs.get64 .r13 = r.off (4336 + 20 * z) := g.2.2

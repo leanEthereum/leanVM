@@ -118,10 +118,10 @@ theorem ch_evals (ρ : ChName → E) :
       chLastE.eval ρ = ρ .e * ρ .b ^ (claimCells * claimBig) * ρ .g ^ (claimCells * claimGroup) ∧
       chOne.eval ρ = 1 := by
   refine ⟨?_, ?_, ?_, ?_, word_one⟩
-  · rw [chMid, Tm.eval, pw ρ .b _ (by decide)]; rfl
-  · rw [chMidE, Tm.eval, pw ρ .b _ (by decide)]; rfl
-  · rw [chLast, Tm.eval, chMid, Tm.eval, pw ρ .b _ (by decide), pw ρ .g _ (by decide)]; rfl
-  · rw [chLastE, Tm.eval, chMidE, Tm.eval, pw ρ .b _ (by decide), pw ρ .g _ (by decide)]; rfl
+  · rw [chMid, Tm.eval, pw ρ .b _ (by native_decide)]; rfl
+  · rw [chMidE, Tm.eval, pw ρ .b _ (by native_decide)]; rfl
+  · rw [chLast, Tm.eval, chMid, Tm.eval, pw ρ .b _ (by native_decide), pw ρ .g _ (by native_decide)]; rfl
+  · rw [chLastE, Tm.eval, chMidE, Tm.eval, pw ρ .b _ (by native_decide), pw ρ .g _ (by native_decide)]; rfl
 
 private theorem chLoop_iff (ρ : ChName → E) (f : FnId) (x n ent c : Tm ChName) :
     Cmd.Sat rd ρ (chLoop f x n ent c) ↔ LoopCallM rd f (x.eval ρ) (n.eval ρ) (ent.eval ρ) (c.eval ρ) := by
@@ -136,8 +136,8 @@ theorem chRef_body_iff (ρ : ChName → E) :
   obtain ⟨e1, e2, e3, e4, e5⟩ := ch_evals ρ
   simp only [chRef, Cmd.satList_append, zeroLoads_iff, Cmd.satList_cons, Cmd.satList_nil, and_true,
     chLoop_iff, e1, e2, e5]
-  simp only [Cmd.Sat, Tm.eval, List.map_cons, List.map_nil, e3, e4, pw ρ .b claimBig (by decide),
-    pw ρ .g claimGroup (by decide), ClaimChainAt]
+  simp only [Cmd.Sat, Tm.eval, List.map_cons, List.map_nil, e3, e4, pw ρ .b claimBig (by native_decide),
+    pw ρ .g claimGroup (by native_decide), ClaimChainAt]
   constructor
   · rintro ⟨hz, h0, h1, ht, htb, htg, htr, heq, htn⟩
     exact ⟨⟨hz, h0, h1, ht, ⟨_, htb⟩, ⟨_, htg⟩, ⟨_, htr⟩, heq, _, htn⟩, htb, htg, htr, htn⟩

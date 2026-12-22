@@ -58,12 +58,12 @@ noncomputable def chMap : Map ChName := ch_map%
 
 /-- **`claim_list_chain`'s core function is linked to `chRef`**, calls included. -/
 theorem ch_linked : chMap.checkC Fn.«claim_list_chain».core chRef = true := by
-  decide +kernel
+  native_decide
 
 /-- `chRef`'s calls name their callees' relations. -/
 theorem ch_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd chRef.body := by
   rw [chRef, Cmd.callsOk_append]
-  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+  exact ⟨Cmd.callsOk_of_noCalls _ (by native_decide), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     ⟨trivial, fun _ _ => Iff.rfl, trivial⟩, claim_list_tail_iff rd, trivial, trivial, trivial, trivial, trivial,
     trivial⟩
 

@@ -39,7 +39,7 @@ theorem readTail (h : RoundPolyPre a s c e m0) (hrs : ReadTailSpec)
     Eventually (step1 Host.exe) P st := by
   have ctx := ctx_of h
   have hat := hf.at_ h
-  have hle : 144 + readScalarsStack ≤ roundPolyStack := by decide
+  have hle : 144 + readScalarsStack ≤ roundPolyStack := by native_decide
   refine call_then pc (hrs a si) ?_ fun st' hpc hpost ↦ ?_
   · simp only [ReadScalarsPre, h0, h1, h2]
     exact ⟨ctx.stackOk hat hle, ctx.rcAt hat hle, ht, ctx.tstateOk hat hle, msgOut h hf hle hon ho⟩
@@ -70,8 +70,8 @@ theorem sumTail (h : RoundPolyPre a s c e m0) (hsum : SumSpec)
     Eventually (step1 Host.exe) P st := by
   have ctx := ctx_of h
   have hat := hf.at_ h
-  have hle : 144 + sumEStack ≤ roundPolyStack := by decide
-  have hlocal := ctx.outOk hat hle (o := 0) (n := 24) (by decide)
+  have hle : 144 + sumEStack ≤ roundPolyStack := by native_decide
+  have hlocal := ctx.outOk hat hle (o := 0) (n := 24) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hlocal
   have hm := msgOut h hf hle hon ho
   refine call_then pc hsum ?_ fun st' hpc hpost ↦ ?_
@@ -88,7 +88,7 @@ theorem sumTail (h : RoundPolyPre a s c e m0) (hsum : SumSpec)
     change SameOutside _ _ (fun q ↦ InRange st.data.regs.X0.toBitVec 24 q ∨
       InRange (stackBelow st.data sumEStack) sumEStack q) at hs
     rw [h0] at hs
-    have hf' := hf.localCall h hle (o := 0) (n := 24) (by decide) (R := fun _ ↦ False)
+    have hf' := hf.localCall h hle (o := 0) (n := 24) (by native_decide) (R := fun _ ↦ False)
       (fun _ hq ↦ hq.elim) (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim
         (fun hq ↦ .inl (by rwa [NativeRustcVm.addr_add_zero])) (.inr ∘ .inr)) hsv
     have hR : ∀ q, (InRange (fr m0) 24 q ∨ InRange (stackBelow st.data sumEStack) sumEStack q) →

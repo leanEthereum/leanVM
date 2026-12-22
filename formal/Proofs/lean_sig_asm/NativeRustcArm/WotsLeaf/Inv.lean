@@ -176,7 +176,7 @@ theorem chg_frame {m0 : MachineData} (g : Geo m0) {p : BitVec 64} (h : InRange (
   rw [inRange_stack g]
   rw [inRange_frame g] at h
   obtain ⟨h1, h2⟩ := h
-  exact ⟨Nat.le_trans (Nat.sub_le_sub_left (by decide) _) h1, h2⟩
+  exact ⟨Nat.le_trans (Nat.sub_le_sub_left (by native_decide) _) h1, h2⟩
 
 /-- Bytes of the frame are among the bytes the body changes. -/
 theorem chg_sub {m0 : MachineData} (g : Geo m0) {o n : Nat} (hon : o + n ≤ 2336) {p : BitVec 64}

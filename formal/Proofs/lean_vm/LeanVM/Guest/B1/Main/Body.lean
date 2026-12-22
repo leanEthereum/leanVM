@@ -165,17 +165,17 @@ noncomputable def postOk : Bool :=
   A.any (isConstAt (.n (val% «main» "s65#0")) 2 0) && isLoad A (.n (val% «main» "s65#1")) (.n (val% «main» "s65#0")) 0 &&
   A.any (isAssertEqAt (.n (val% «main» "s65#1")) (.n (val% «main» "own_1")))
 
-theorem pre_ok : preOk = true := by decide +kernel
+theorem pre_ok : preOk = true := by native_decide
 
-theorem da_ok : daOk = true := by decide +kernel
+theorem da_ok : daOk = true := by native_decide
 
-theorem daZ_ok : daZOk = true := by decide +kernel
+theorem daZ_ok : daZOk = true := by native_decide
 
-theorem mid_ok : midOk = true := by decide +kernel
+theorem mid_ok : midOk = true := by native_decide
 
-theorem leaf_ok : leafOk = true := by decide +kernel
+theorem leaf_ok : leafOk = true := by native_decide
 
-theorem post_ok : postOk = true := by decide +kernel
+theorem post_ok : postOk = true := by native_decide
 
 /-- **The direct DA check's digest**, on its atoms: `top_limb(z)` hints `z`'s top limb (the low limb of `z · Y_TOWER`),
 and the digest at `own_da` is of the root's two cells, then `z`'s low limbs and its top limb (`[z_low, z_top]`). -/

@@ -21,11 +21,11 @@ open LeanVM.Guest.Core
 
 theorem deadFn_loop2 : fnDeadOk (deadList (fn_idx% «main_loop2»)) (fn% «main_loop2») = true := by
   simp only [fnDeadOk, Bool.and_eq_true]
-  exact ⟨deadBody_loop2, by decide +kernel⟩
+  exact ⟨deadBody_loop2, by native_decide⟩
 
 theorem deadFn_loop3 : fnDeadOk (deadList (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
   simp only [fnDeadOk, Bool.and_eq_true]
-  exact ⟨deadBody_loop3, by decide +kernel⟩
+  exact ⟨deadBody_loop3, by native_decide⟩
 
 /-- A function of the program with the index of a found one is that one. -/
 theorem fn_eq_find {fn g : Fn} {n : FnId} (hfn : fn ∈ coreProgram) (hid : fn.id = n)

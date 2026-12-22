@@ -94,9 +94,9 @@ public section
 
 theorem stack_eq : queryOpeningsStack = 1184 := rfl
 
-theorem le_insD : 208 + insDStack ≤ queryOpeningsStack := by decide
-theorem le_leaf : 208 + keccak256WordsLeafStack ≤ queryOpeningsStack := by decide
-theorem le_climb : 208 + climbLevelStack ≤ queryOpeningsStack := by decide
+theorem le_insD : 208 + insDStack ≤ queryOpeningsStack := by native_decide
+theorem le_leaf : 208 + keccak256WordsLeafStack ≤ queryOpeningsStack := by native_decide
+theorem le_climb : 208 + climbLevelStack ≤ queryOpeningsStack := by native_decide
 
 theorem fQ_toNat {m0 : MachineData} (h : 208 ≤ (rspOf m0).toNat) :
     (fQ m0).toNat = (rspOf m0).toNat - 208 := stackBelow_toNat h

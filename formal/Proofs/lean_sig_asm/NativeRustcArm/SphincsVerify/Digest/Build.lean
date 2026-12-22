@@ -54,7 +54,7 @@ theorem Run.length_root : r.pk.root.length = 20 := by
   simp [Run.pk, PublicKey.fromBytes, r.hpk]
 
 omit [Labels] in
-theorem length_frame : frame.length = 20 := by decide
+theorem length_frame : frame.length = 20 := by native_decide
 
 omit [Labels] in
 theorem Run.seed_root : r.seed ++ r.pk.root = r.pkBytes := by
@@ -67,14 +67,14 @@ literal. -/
 theorem tailV_bytes [Labels] (env : Env)
     (h : ∀ i < 4, env.load 0 (7584 + i) 1 = BitVec.ofNat 64 (frame.getD (12 + i) 0).toNat) :
     (List.range 8).map (byteOf (tailV.eval env)) = (frame.drop 12).take 8 := by
-  have h0 := h 0 (by decide)
-  have h1 := h 1 (by decide)
-  have h2 := h 2 (by decide)
-  have h3 := h 3 (by decide)
+  have h0 := h 0 (by native_decide)
+  have h1 := h 1 (by native_decide)
+  have h2 := h 2 (by native_decide)
+  have h3 := h 3 (by native_decide)
   simp only [Nat.add_zero] at h0 h1 h2 h3
   simp only [tailV, Sym.eval]
   rw [h0, h1, h2, h3]
-  decide
+  native_decide
 
 variable [NativeRustcArm.Host]
 
@@ -113,8 +113,8 @@ theorem build_a (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
       simp only [BitVec.ofInt_ofNat, BitVec.add_zero]
       exact hF.1
     · exact ⟨known_ptrX hE hF.2.1, trivial⟩
-  refine Run.frameFallX r hp hpre b28A_in_code (j' := Sphincs.SphincsVerify.b28Offset + 35) (by decide)
-    (by decide) run_b28A (by decide) hK hm hwf hE fun m₁ hm₁ hK₁ hkb ↦ ?_
+  refine Run.frameFallX r hp hpre b28A_in_code (j' := Sphincs.SphincsVerify.b28Offset + 35) (by native_decide)
+    (by native_decide) run_b28A (by native_decide) hK hm hwf hE fun m₁ hm₁ hK₁ hkb ↦ ?_
   have e12 : Run.RegIs m₁ .X12 r.msgPtr := by
     have h := hm₁.regs .X12 _ rfl
     unfold Run.RegIs
@@ -123,19 +123,19 @@ theorem build_a (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
     rw [load_wordX hE h64]
   have hR : BytesAt m.dmem (r.off 712) r.sig.randomizer := hI.2.2.2.2.2.2
   have c1 : BytesAt m₁.dmem (r.off 7512) r.sig.randomizer :=
-    copy hm₁ (r := 0) (r' := 0) (o' := 712) (n := 20) rfl (by omega) (by decide)
+    copy hm₁ (r := 0) (r' := 0) (o' := 712) (n := 20) rfl (by omega) (by native_decide)
       (Run.length_randomizer r) hR
   have c2 : BytesAt m₁.dmem (r.off 7532) r.pkBytes :=
-    copy hm₁ (r := 0) (r' := 0) (o' := 72) (n := 40) rfl (by omega) (by decide) r.hpk hI.1
+    copy hm₁ (r := 0) (r' := 0) (o' := 72) (n := 40) rfl (by omega) (by native_decide) r.hpk hI.1
   have f16 : BytesAt m.dmem ((Labels.label frameLabel).toBitVec + BitVec.ofNat 64 0)
       (frame.take 16) := by
     have := bytesAt_slice hfd 0 16 (by rw [length_frame]; omega)
     rwa [List.drop_zero] at this
   have c3 : BytesAt m₁.dmem (r.off 7572) (frame.take 16) :=
-    copy hm₁ (r := 0) (r' := 1) (o' := 0) (n := 16) rfl (by omega) (by decide)
+    copy hm₁ (r := 0) (r' := 1) (o' := 0) (n := 16) rfl (by omega) (by native_decide)
       (by simp [length_frame]) f16
   refine .done _ ⟨rfl, hK₁, regIs_keep hm₁ rfl h23,
-    hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide) (by rw [NativeRustc.length_wordBytes]; decide) h48,
+    hkb 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide) (by rw [NativeRustc.length_wordBytes]; native_decide) h48,
     e12, regIs_lit hm₁ (y := .X8) (c := frameTail) rfl,
     regIs_ptrX hE hm₁ (y := .X0) (o := 15256) rfl, regIs_ptrX hE hm₁ (y := .X1) (o := 16056) rfl,
     regIs_lit hm₁ (y := .X2) (c := 120) rfl, ?_⟩
@@ -152,7 +152,7 @@ theorem Run.dInput_eq (r : Run) : r.dInput =
     rw [List.take_append, List.take_of_length_le (by simp [hR, hP]),
       show 72 - (r.sig.randomizer ++ r.pkBytes).length = 12 by simp [hR, hP], List.take_take]
     rfl
-  have e2 : frame.take 12 ++ (frame.drop 12).take 8 = frame := by decide
+  have e2 : frame.take 12 ++ (frame.drop 12).take 8 = frame := by native_decide
   unfold _root_.NativeRustcArm.SphincsVerifyProof.Run.dInput digestInput
   rw [e1, ← Run.seed_root]
   conv_lhs => rw [← e2]
@@ -199,12 +199,12 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
     simp [Run.length_randomizer, r.hpk, length_frame]
   have lm : r.msg.length = 40 := r.hmsg
   refine Run.hashCallX r hp hpre hc (j' := Sphincs.SphincsVerify.b29Offset) b28B_in_code
-    (by decide) run_b28B (by decide) hK hm hwf hE (o := 15256) (d := 16056) (n := 120) rfl rfl
-    rfl (by decide) ⟨by decide, by decide⟩ (by decide) (bs := r.dInput) (Run.length_dInput r)
+    (by native_decide) run_b28B (by native_decide) hK hm hwf hE (o := 15256) (d := 16056) (n := 120) rfl rfl
+    rfl (by native_decide) ⟨by native_decide, by decide⟩ (by native_decide) (bs := r.dInput) (Run.length_dInput r)
     fun m₁ hm₁ hK₁ hkb ↦ ⟨?_, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ .done _ ⟨rfl, hK₂, ?_, ?_, hB₂⟩⟩
   · have p1 : BytesAt m₁.dmem (r.off 16056) ((r.sig.randomizer ++ r.pkBytes ++ frame.take 16).take 72) :=
       copy hm₁ (r := 0) (o := 16056) (r' := 0) (o' := 7512) (n := 72) rfl (by omega)
-        (by decide) (by simp [Run.length_randomizer, r.hpk, length_frame]) (by
+        (by native_decide) (by simp [Run.length_randomizer, r.hpk, length_frame]) (by
           have := bytesAt_slice hP1 0 72 (by rw [l1]; omega)
           rw [List.drop_zero, Run.off_add] at this
           rw [Env.base_eq hE.2]
@@ -216,10 +216,10 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
         show 72 + i = (r.sig.randomizer ++ r.pkBytes).length + (12 + i) by
           simp [Run.length_randomizer, r.hpk]; omega, List.drop_length_add_append] at hs
       convert hs using 1
-      interval_cases i <;> decide
+      interval_cases i <;> native_decide
     have p2 : BytesAt m₁.dmem (r.off 16128) ((frame.drop 12).take 8) := by
       have := hm₁.bytesAt_write (r := 0) (o := 16128) (n := 8) (b := r.base) (sz := 16960) rfl
-        (by omega) (v := tailV) (by decide)
+        (by omega) (v := tailV) (by native_decide)
       rw [tailV_bytes _ fun i hi ↦ by
         rw [Env.load_of_bytesAt (n := 1) (bs := [frame.getD (12 + i) 0]) rfl
           (by rw [hE.1, Env.base_eq hE.2]; exact hL i hi)]
@@ -228,13 +228,13 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
     have p3 : BytesAt m₁.dmem (r.off 16136) r.msg := by
       have h0' : BytesAt m.dmem (r.msgPtr + BitVec.ofNat 64 0) r.msg := by simpa [Run.msg] using hmsg
       exact copy hm₁ (r := 0) (o := 16136) (r' := 1) (o' := 0) (n := 40) rfl (by omega)
-        (by decide) lm h0'
+        (by native_decide) lm h0'
     rw [Run.dInput_eq]
     exact bytesAt_cat (bytesAt_cat p1 p2 (by simp [Run.length_randomizer, r.hpk, length_frame]))
       p3 (by simp [Run.length_randomizer, r.hpk, length_frame])
   · exact regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h23)
-  · exact hkc₂ 48 _ (by rw [NativeRustc.length_wordBytes]; decide) (by rw [NativeRustc.length_wordBytes]; decide)
-      (hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide) (by rw [NativeRustc.length_wordBytes]; decide) h48)
+  · exact hkc₂ 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide) (by rw [NativeRustc.length_wordBytes]; native_decide)
+      (hkb 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide) (by rw [NativeRustc.length_wordBytes]; native_decide) h48)
 
 end
 

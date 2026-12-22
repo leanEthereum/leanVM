@@ -49,41 +49,41 @@ sym_block run_b3 := exec b3 exitS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 240 := by
-  decide +kernel
+  native_decide
 
 public theorem b0_words : ∀ q < 4, ∀ i < 8, findWrite 0 ((8 + 8 * q) + i) (after b0 entryS).mem =
     some (.load 1 (8 * q) 8, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_regs : ∀ r ∈ [XReg.X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29],
     (after b0 entryS).reg r = some (.reg r) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_args : (after b0 entryS).reg .X0 = some (.ptr 0 72) ∧
     (after b0 entryS).reg .X1 = some (.lit 0) ∧ (after b0 entryS).reg .X2 = some (.lit 136) ∧
     (after b0 entryS).reg .X19 = some (.reg .X2) ∧ (after b0 entryS).reg .X20 = some (.reg .X0) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_words : ∀ q < 4, ∀ i < 8, findWrite 0 ((40 + 8 * q) + i) (after b1 pubS).mem =
     some (.load 1 (8 * q) 8, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_keeps : keepsRegs pubS (after b1 pubS) calleeRegs = true := by
-  decide +kernel
+  native_decide
 
 public theorem b1_mem1 : ∀ w ∈ (after b1 pubS).mem, w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 72 := by
-  decide +kernel
+  native_decide
 
 public theorem b2_keeps : keepsRegs noneS (after b2 noneS) calleeRegs = true ∧
     (after b2 noneS).mem = [] := by
-  decide +kernel
+  native_decide
 
 public theorem b3_restores : restores slots 240 (after b3 exitS) = true := by
-  decide +kernel
+  native_decide
 
-public theorem b3_mem : (after b3 exitS).mem = [] := by decide +kernel
+public theorem b3_mem : (after b3 exitS).mem = [] := by native_decide
 
 end NativeRustcVmArm.Top.Seed

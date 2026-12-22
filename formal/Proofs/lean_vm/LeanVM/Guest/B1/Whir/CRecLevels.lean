@@ -34,7 +34,7 @@ def capDepthB : Bool :=
   (List.range ligNSizes).all fun m => (List.range 4).all fun ri =>
     (osLevelsR m ri).all fun lv => lv.capDepth == Hints.capDepthOf lv.queries lv.depth
 
-theorem capDepthB_ok : capDepthB = true := by decide +kernel
+theorem capDepthB_ok : capDepthB = true := by native_decide
 
 /-- **A level's cap depth is the generator's.** -/
 theorem capDepth_eq {m ri : ℕ} (hm : m < ligNSizes) (hr : ri < 4) {lv : OsLv} (hl : lv ∈ osLevelsR m ri) :

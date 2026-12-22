@@ -217,7 +217,7 @@ noncomputable def wsXOk : Bool :=
   decide (wsPre.filterMap Main.Stmt.callS = (List.range 128).map wsCallS) &&
   decide (wsPre.filterMap Stmt.loadS = (List.range 128).flatMap fun h => [(.n (val% «da_weights» "top_leaves"), h), (.n (val% «da_weights» "weights"), h)])
 
-theorem ws_xok : wsXOk = true := by decide +kernel
+theorem ws_xok : wsXOk = true := by native_decide
 
 /-! ## The valuation -/
 
@@ -446,7 +446,7 @@ theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) 
     have := reads_of_memL hm List.mem_cons_self j (by simp [zsCells]; exact hj)
     rwa [zsCells_get hj] at this
   have e := completeAt_flatGOutB (fs := fs) (cert := cert) find_da_weights
-    (by rw [Program.loop_of_find? find_da_weights]; decide +kernel) 16 (wsLin z bz bt bc bo)
+    (by rw [Program.loop_of_find? find_da_weights]; native_decide) 16 (wsLin z bz bt bc bo)
     [gen ^ (bt + 2 ^ 7), gen ^ bc, gen ^ bz, gen ^ bo]
     (fun fp _ => [gen ^ (fp + fs fn_idx% «da_weights»)]) (wOut z) hb hflat haddr hnli [128]
     (fun _ fps => [wsCells cert fps]) (fun _ _ => .cons (by simp [wsCells]) .nil)

@@ -44,8 +44,8 @@ private theorem entry_match (h : RingWeightPre m) (ret : BitVec 64) :
 
 private theorem memset_pre (h : RingWeightPre m) (hc : Ctx m 0 d)
     (hd : reg d .rdi = off (fb m) 192) (hn : reg d .rdx = 864#64) : MemsetPre d := by
-  have hc' : F + 0 ≤ N := by decide
-  have hd' := localArg h.1 hc' hc.frame (o := 192) (k := 864) (by decide) (by decide)
+  have hc' : F + 0 ≤ N := by native_decide
+  have hd' := localArg h.1 hc' hc.frame (o := 192) (k := 864) (by native_decide) (by native_decide)
   have hs : rspOf d = fb m := hc.frame.sp.trans (off_zero _)
   unfold MemsetPre
   rw [hd, hn]
@@ -60,8 +60,8 @@ private theorem memset_after (h : RingWeightPre m) (hc : Ctx m 0 d) {d' : Machin
   obtain ⟨_, _, hs, hsv⟩ := hq
   rw [hd, hn] at hs
   have ha := localArea (W := fun _ ↦ False) h.1 frameLe (L := 1056) (o := 192) (n := 864)
-    (by decide) (by decide)
-  refine ⟨hc.call ha (by decide) hsv hsp hs slotsBounds, keepWord hqptr fun i hlo hhi ↦ ?_⟩
+    (by native_decide) (by native_decide)
+  refine ⟨hc.call ha (by native_decide) hsv hsp hs slotsBounds, keepWord hqptr fun i hlo hhi ↦ ?_⟩
   exact hs _ (notLocal h (by decide : 192+864 ≤ 1112) (by omega) (.inl (by omega)))
 
 end
@@ -82,9 +82,9 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
   have hwf : (E m d [] 0).WF := wfBare h hc
   refine exec_then (placed hp b1_in_code) run_b1 hwf (by intro l he; cases he) (stkMatch hc)
     fun st hm hpc ↦ ?_
-  have hc₁ : Ctx m 8 st.data := blockLow h hc hwf hm (by decide) (by unfold Writes; decide)
+  have hc₁ : Ctx m 8 st.data := blockLow h hc hwf hm (by native_decide) (by unfold Writes; native_decide)
   have ho : localWord m st.data 128 (out m) := by
-    have he := storedWord hm (o := 128) (a := .reg .r14) (by decide) (by intro i hi; interval_cases i <;> rfl)
+    have he := storedWord hm (o := 128) (a := .reg .r14) (by native_decide) (by intro i hi; interval_cases i <;> rfl)
     exact h14 ▸ he
   have hq₁ := keepWord hqptr fun i hlo hhi ↦ blockKeep h hwf hm (by omega) fun w hw ↦ by
     simp only [List.mem_singleton] at hw
@@ -111,7 +111,7 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
   have hwf₁ : (E m st.data [] 0).WF := wfBare h hc₁
   refine exec_at (placed hp b2_in_code) run_b2 hwf₁ (by intro l he; cases he) hpc₁ (stkMatch hc₁)
     fun st₂ hm₂ hpc₂ ↦ ?_
-  have hc₂ : Ctx m 8 st₂.data := blockLow h hc₁ hwf₁ hm₂ (by decide) (by unfold Writes; decide)
+  have hc₂ : Ctx m 8 st₂.data := blockLow h hc₁ hwf₁ hm₂ (by native_decide) (by unfold Writes; native_decide)
   have hd₂ : st₂.data.dmem = st.data.dmem := hm₂.dmem_eq hwf₁ rfl
   have hax : reg st₂.data .rax = BitVec.ofNat 64 (8 * nR m) := by
     refine (hm₂.regs .rax (.bin .mul .W64 (.reg .r13) (.lit 8)) rfl).trans ?_
@@ -138,7 +138,7 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
     have hwf₂ : (E m st₂.data [] 0).WF := wfBare h hc₂
     refine exec_at (placed hp b3_in_code) run_b3 hwf₂ (by intro l he; cases he) hpc₃ (stkMatch hc₂)
       fun st₃ hm₃ hpc₄ ↦ ?_
-    have hc₃ : Ctx m 8 st₃.data := blockLow h hc₂ hwf₂ hm₃ (by decide) (by unfold Writes; decide)
+    have hc₃ : Ctx m 8 st₃.data := blockLow h hc₂ hwf₂ hm₃ (by native_decide) (by unfold Writes; native_decide)
     have hd₃ : st₃.data.dmem = st₂.data.dmem := hm₃.dmem_eq hwf₂ rfl
     have hl₃ : CopyLive m st₃.data := ⟨(hm₃.regs .r13 (.reg .r13) rfl).trans hl₂.r13,
       (hm₃.regs .r15 (.reg .r15) rfl).trans hl₂.r15, (hm₃.regs .r12 (.reg .r12) rfl).trans hl₂.r12,
@@ -157,17 +157,17 @@ theorem enterW (hp : Placed code k) (hmset : Spec (Labels.label "memset") Memset
   obtain ⟨hwf, hm⟩ := entry_match h ret
   rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (placed hp b0_in_code) run_b0 hwf (fun _ _ ↦ rfl) hm fun st hm₀ hpc ↦ ?_
-  have hs₀ := sameOutside_low hwf hm₀ (r := 0) rfl (show 1104 ≤ 1112 by decide) (by decide)
+  have hs₀ := sameOutside_low hwf hm₀ (r := 0) rfl (show 1104 ≤ 1112 by native_decide) (by native_decide)
   have hc : Ctx m 0 st.data :=
-    ⟨Frame.of_prologue Frame.entry hwf hm₀ (by decide) (fun p hp ↦ (slotsBounds p hp).2) slotsCs,
+    ⟨Frame.of_prologue Frame.entry hwf hm₀ (by native_decide) (fun p hp ↦ (slotsBounds p hp).2) slotsCs,
       hs₀.mono (fun q hq ↦ (localArea (W := fun _ ↦ False) h.1 frameLe
-        (L := 1104) (o := 0) (n := 1104) (by decide) (by decide)).own q
+        (L := 1104) (o := 0) (n := 1104) (by native_decide) (by native_decide)).own q
           (by change NativeRustcVm.InRange (off (fb m) 0) 1104 q
               simpa only [off_zero] using hq))⟩
   have hd := (hm₀.regs .rdi (.ptr 0 192) rfl).trans (eval_ptr0 192)
   have hn : reg st.data .rdx = 864#64 := hm₀.regs .rdx (.lit 864) rfl
   have hq₀ : localWord m st.data 144 (qPtr m) := storedWord hm₀ (o := 144) (a := .reg .rcx)
-    (by decide) (by intro i hi; interval_cases i <;> rfl)
+    (by native_decide) (by intro i hi; interval_cases i <;> rfl)
   refine call_then hpc hmset (memset_pre h hc hd hn) fun st₁ hpc₁ hsp₁ hpost ↦ ?_
   obtain ⟨hc₁, hq₁⟩ := memset_after h hc hd hn hsp₁ hpost hq₀
   have hs := hpost.2.2.2

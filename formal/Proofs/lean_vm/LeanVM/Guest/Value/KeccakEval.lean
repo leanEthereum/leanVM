@@ -283,7 +283,7 @@ theorem absorb_toNats : ∀ (blocks : ℕ) (state : KeccakState) (data : List UI
 /-- **Keccak-256 on natural numbers is `keccak256`.** -/
 theorem keccak256N_eq (data : List UInt8) :
     (keccak256 data).toList.map UInt64.toNat = keccak256N (data.map UInt8.toNat) := by
-  have hz : List.replicate 25 0 = toNats (Vector.replicate 25 0) := by decide
+  have hz : List.replicate 25 0 = toNats (Vector.replicate 25 0) := by native_decide
   rw [keccak256_eq_absorb, keccak256N, List.length_map, hz, ← absorb_toNats]
   simp only [getD_toNats]
   rfl

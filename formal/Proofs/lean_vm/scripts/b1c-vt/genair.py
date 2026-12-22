@@ -13,7 +13,7 @@ CPROD = {parse_atom(RAW[q + 1])[1][1] for q in range(WLO, WHI) if RAW[q].startsw
 assert len(CPROD) == 1, CPROD
 CPROD = CPROD.pop()
 out=[]
-def at(p): return f'  have a{p} := h.atomAt {p} {RAW[p][len(".atom "):]} (by decide +kernel)'
+def at(p): return f'  have a{p} := h.atomAt {p} {RAW[p][len(".atom "):]} (by native_decide)'
 airs=[]
 for t in range(NT):
     tau=KB[2+t]

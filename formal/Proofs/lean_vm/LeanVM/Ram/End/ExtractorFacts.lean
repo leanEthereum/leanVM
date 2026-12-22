@@ -214,7 +214,7 @@ theorem extractor_price_le (prog : LeanIsaProgram) (input : PublicInput) (T : Or
         (permutationQueriesVcv T).length := by
   have h := Ram.Price.Ext.extractorFlatD_price_le Ram.Price.Ext.linkParts prog input T π hacc hN
     (stackFacts.logSize_le prog input π hacc)
-  have hm : mainPrice ≤ 2 ^ 12 := by decide
+  have hm : mainPrice ≤ 2 ^ 12 := by native_decide
   unfold extractorPrice extractorPriceBound
   generalize CostMachine.announcedStackLog prog π = μ at *
   generalize (permutationQueriesVcv T).length = n at *
@@ -226,10 +226,10 @@ noncomputable def extractorFacts : ExtractorFacts extractorProgram where
   supported := extractorProgram_supported
   size_le := by
     rw [extractorProgram_size]
-    decide
+    native_decide
   layout := by
     rw [extractorProgram_layout]
-    decide
+    native_decide
   price prog input T π :=
     extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray
   spec prog input T π := ⟨_, extractorProgram_spec prog input T π⟩

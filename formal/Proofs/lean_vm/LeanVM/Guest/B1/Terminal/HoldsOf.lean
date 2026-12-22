@@ -49,7 +49,7 @@ noncomputable def termCheck : Bool :=
   fnIs coreProgram (fn_idx% «check_opening_terminal») termParams
     termT
 
-theorem termCheck_eq : termCheck = true := by decide +kernel
+theorem termCheck_eq : termCheck = true := by native_decide
 
 theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal» = some fn ∧
     fn.params = termParams ∧ fn.body = termT := by
@@ -57,7 +57,7 @@ theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_termi
 
 /-- The template's claims end at value `1838`, the sum at `1836`, `lam_out` at `1837`. -/
 theorem termClaims_end : termClaims.2 = (1838, 1836, 1837) := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -218,7 +218,7 @@ theorem sel_value (hcs : Tables.column_selector_Spec) (hst : Tables.selector_tab
   subst hjκ
   simp only [colSelNames, List.getElem_map, List.getElem_range] at hcall
   have hsg : σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 := by
-    rw [m35, c34, show (17179869184 : ℕ) = 2 ^ 34 from rfl, word_two_pow (by decide)]
+    rw [m35, c34, show (17179869184 : ℕ) = 2 ^ 34 from rfl, word_two_pow (by native_decide)]
   rw [hsg] at hcall
   have hout := hcs κ hjl μ hμ Lm rd hrd _ _ hcall
   have hxl : x.length ≤ termPointCap := by simp only [termPointCap]; omega
@@ -229,7 +229,7 @@ theorem sel_value (hcs : Tables.column_selector_Spec) (hst : Tables.selector_tab
   obtain ⟨o', ho', -, hoff', hsel⟩ := hout hgt
   have e := loadHolds_unique loff hoff
   rw [e] at hoff'
-  have ho2 : o < 2 ^ 32 := lt_of_lt_of_le ho (Nat.pow_le_pow_right (by decide) hL)
+  have ho2 : o < 2 ^ 32 := lt_of_lt_of_le ho (Nat.pow_le_pow_right (by native_decide) hL)
   have hoo : o = o' :=
     gen_pow_inj (lt_trans ho2 (by norm_num)) (lt_trans ho' (by norm_num)) hoff'
   subst hoo
@@ -404,7 +404,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   have hK : ∀ c < Tables.nCommittedCols, KC.getD c 0 ≤ layout.stackLog := fun c hc ↦ by
     have := size_le_stackOffsets KC (i := c) (by omega); rw [hLdef]; omega
   have hO : ∀ c, (stackOffsets KC).1.getD c 0 < 2 ^ layout.stackLog := fun c ↦
-    lt_of_lt_of_le (stackOffsets_lt KC c) (Nat.pow_le_pow_right (by decide) (by rw [hLdef]; omega))
+    lt_of_lt_of_le (stackOffsets_lt KC c) (Nat.pow_le_pow_right (by native_decide) (by rw [hLdef]; omega))
   -- the base
   have hkb : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ kbExp layout i := by
     intro i hi
@@ -436,11 +436,11 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
         τ + 6].getD c 0 := fun c hc ↦ by
     rw [← hk6, getD_take_nat hc]
   have hK4 : KC.getD 5 0 = τ + 6 := by
-    rw [committedKappas_small hkap (by decide), hksmall 5 (by decide)]; rfl
+    rw [committedKappas_small hkap (by native_decide), hksmall 5 (by native_decide)]; rfl
   have hmem : ∀ c < 3, KC.getD c 0 = layout.logMemory := fun c hc ↦ by
     rw [committedKappas_small hkap (by omega), hksmall c (by omega)]
     interval_cases c <;> rfl
-  have hK4L := hK 5 (by decide)
+  have hK4L := hK 5 (by native_decide)
   rw [hK4] at hK4L
   have hxl40 : x.length ≤ termPointCap := by simp only [termPointCap]; omega
   have hpl40 : ((padPoint x).map (1 + ·)).length = termPointCap := by
@@ -462,7 +462,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     rw [valOf_eq l, x1_getD hxl40 (by simp only [termPointCap]; omega)]
   -- the public input's chain
   have hlmL : layout.logMemory ≤ layout.stackLog := by
-    have := hK 0 (by decide); rw [hmem 0 (by decide)] at this; exact this
+    have := hK 0 (by native_decide); rw [hmem 0 (by native_decide)] at this; exact this
   have hstep : ∀ k, 1 ≤ k → k < layout.logMemory →
       PiStep rd (σ (.n (val% «check_opening_terminal» "pi_chain"))) (σ (.n (val% «check_opening_terminal» "point1"))) (gen ^ k) := by
     intro k hk1 hk2
@@ -479,7 +479,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
         (val% «check_opening_terminal» "g_log_mem")), σ (.n (val% «check_opening_terminal» "pi_chain")), σ (.n (val% «check_opening_terminal» "point1"))])
       (N := σ (.n (val% «check_opening_terminal» "g_log_mem"))) (B := PiStep rd (σ (.n (val% «check_opening_terminal» "pi_chain"))) (σ (.n (val% «check_opening_terminal» "point1")))) (m := layout.logMemory)
       (fun d y h ↦ loop15_step d y _ _ _ h) hglm (by unfold ordG; omega) 1 hc k hk1 hk2
-  have hx1_0 := loadHolds_unique l28 (readsAt_getD hpt1 (k := 0) (by rw [hpl40]; decide))
+  have hx1_0 := loadHolds_unique l28 (readsAt_getD hpt1 (k := 0) (by rw [hpl40]; native_decide))
   have h1 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "pi_chain"))) 1 (σ (.n (val% «check_opening_terminal» "rm")) + ((padPoint x).map (1 + ·)).getD 0 0) := by
     rw [← hx1_0, ← e29]; exact l29
   have hpi := piChain_value hpt1 (m := layout.logMemory)
@@ -487,7 +487,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   rw [e33, hglm, loadHolds_mul_gen_pow, Nat.add_zero] at l34
   have h34 : σ (.n (val% «check_opening_terminal» "pi_eq")) = eqEval (σ (.n (val% «check_opening_terminal» "rm")) :: List.replicate (layout.logMemory - 1) 0)
       (x.take layout.logMemory) := by
-    rw [loadHolds_unique l34 hpi, x1_getD hxl40 (by decide), ← piChain_eq hlm1 (by omega)]
+    rw [loadHolds_unique l34 hpi, x1_getD hxl40 (by native_decide), ← piChain_eq hlm1 (by omega)]
     refine congrArg (_ * ·) (prod_congr rfl fun i hi ↦ ?_)
     rw [x1_getD hxl40 (by have := (mem_Ico.mp hi).2; simp only [termPointCap]; omega)]
   -- the claims' points and the batching powers
@@ -507,10 +507,10 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum hlamO
   simp only [zero_add] at hsum hlamO
   have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
-    have := placement_committed hkap hP (cc := 0) (by decide)
-    rw [committedCols_getD (by decide)] at this
+    have := placement_committed hkap hP (cc := 0) (by native_decide)
+    rw [committedCols_getD (by native_decide)] at this
     rw [show memory0 = 0 from rfl, show colOfCommitted 0 = 0 from rfl] at *
-    rw [this, hmem 0 (by decide)]
+    rw [this, hmem 0 (by native_decide)]
   have T : ClaimsCtx rd σ layout kappas claims bus.point chis x (σ (.n (val% «check_opening_terminal» "rm"))) :=
     { hkap := hkap, hKC := hKC, hP := hP, hx := hxl, hL := hSL28, hK := hK,
       hq := stackOffsets_dvd KC 5, hK4 := hK4,
@@ -525,9 +525,9 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
       hrc := fun n h1 h2 ↦ hrc n h1 (by rw [hxl]; exact h2),
       hs1 := hs1, hs0 := hs0, hpi := h34 }
   -- the tail: the ring switch's claim
-  have hq4 := placement_committed hkap hP (cc := 5) (by decide)
-  rw [committedCols_getD (by decide), show colOfCommitted 5 = 5 from rfl] at hq4
-  have hw64 : slotW = gen ^ 6 := word_two_pow (a := 6) (by decide)
+  have hq4 := placement_committed hkap hP (cc := 5) (by native_decide)
+  rw [committedCols_getD (by native_decide), show colOfCommitted 5 = 5 from rfl] at hq4
+  have hw64 : slotW = gen ^ 6 := word_two_pow (a := 6) (by native_decide)
   obtain ⟨n, hn, hng, rs, ps, cs, hrsl, hpsl, hcsl, hrsR, hpsR, hcsR, hret'⟩ :=
     hrsw _ _ _ hrw
   have hn6 : n = τ + 6 := by
@@ -556,7 +556,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   rw [stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols, ← hfin, e1583, e1582, h1581,
     e1578, hsum, e1577, hret']
   rw [sum_congr rfl fun j hj ↦ claimTerm_eq T (mem_range.mp hj),
-    ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl, hselc 5 (by decide), hK4]
+    ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl, hselc 5 (by native_decide), hK4]
   ring
 
 end

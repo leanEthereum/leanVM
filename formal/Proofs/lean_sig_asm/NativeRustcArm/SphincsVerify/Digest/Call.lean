@@ -93,7 +93,7 @@ theorem Run.hash_pre {r : Run} (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
     HashPre m := by
   simp only [HashPre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
-  have hN : hashStack ≤ calleeStack := by decide
+  have hN : hashStack ≤ calleeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF hd
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF ho
   exact ⟨hn, r.stackOk hpre hF hN, r.rcAt hpre hF hN, m1, w1, m2, w2,
@@ -133,8 +133,8 @@ theorem Run.hashCallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
   refine ⟨Run.hash_pre hpre hK₁.1 r0 r1 r2 hn (by omega) hd, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := Run.hash_out r0 r1 r2 hQ
   rw [← hl, bytesOf_of_bytesAt hbs] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`keccak256::hash(o, d, n)`** after a block of an environment with the frame as region 0, the
 bytes `bs` at `d`. -/
@@ -161,8 +161,8 @@ theorem Run.hashCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
   refine ⟨Run.hash_pre hpre hK₁.1 r0 r1 r2 hn (by omega) hd, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := Run.hash_out r0 r1 r2 hQ
   rw [← hl, bytesOf_of_bytesAt hbs] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`memcpy(a, b, n)`** after a block of an environment with the frame as region 0, the bytes
 `bs` at `b`. -/
@@ -189,8 +189,8 @@ theorem Run.memcpyCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
   refine ⟨r.memcpy_pre hpre hK₁.1 r0 r1 r2 (by omega) hbn hd, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out r0 r1 r2 hQ
   rw [← hl, bytesOf_of_bytesAt hbs] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 end
 

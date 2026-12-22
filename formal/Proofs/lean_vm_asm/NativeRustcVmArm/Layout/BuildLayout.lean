@@ -109,7 +109,7 @@ theorem buildLayout_spec (hp : Placed code k)
   have hF := Facts.of_pre hpre
   have hS := hF.stack
   have hsz := hF.size
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1808) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1808) (by native_decide) (by native_decide)
   rw [show Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BuildLayout.entryOffset) NativeRustcVmArm.Vm.BuildLayout.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk] at hpc0
@@ -134,14 +134,14 @@ theorem buildLayout_spec (hp : Placed code k)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) (Arrays.exec_after run_b0 run_b1) hwf hpc1
     hm0 fun st1 hm1 hpc2 ↦ ?_
   obtain ⟨hw, hmem, hregs⟩ := Arrays.after_eq run_b1 ▸ b1_frame
-  have hb1 : Bd m0 st1.data := Arrays.Body.of_entry hS (by decide) hm1 rfl hw hregs hmem
+  have hb1 : Bd m0 st1.data := Arrays.Body.of_entry hS (by native_decide) hm1 rfl hw hregs hmem
   have e0 : st1.data.regs.getXReg .X0 = m0.regs.getXReg .X0 := Match.reg_eq hm hm1 rfl rfl
   have e19 : st1.data.regs.getXReg .X19 = m0.regs.X1 := UInt64.toBitVec_inj.mp (hm1.regs .X19 _ rfl)
   have e21 : st1.data.regs.getXReg .X21 = m0.regs.X2 := UInt64.toBitVec_inj.mp (hm1.regs .X21 _ rfl)
   have e22 : st1.data.regs.getXReg .X22 = m0.regs.X3 := UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl)
   refine call_then hpc2 hbl trivial fun st2 hpc3 hpost ↦ ?_
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hpost.2.1
-    (fun p hp ↦ absurd hp (by unfold InRange bitLengthStack; omega)) hpost.2.2 slots_top (by decide)
+    (fun p hp ↦ absurd hp (by unfold InRange bitLengthStack; omega)) hpost.2.2 slots_top (by native_decide)
     hF.sp
   have hx0 : st2.data.regs.X0.toNat = bitLength m0.regs.X0.toNat := by
     rw [hpost.1]; exact congrArg (fun x : UInt64 ↦ bitLength x.toNat) e0
@@ -159,10 +159,10 @@ theorem buildLayout_spec (hp : Placed code k)
     fun h ht ↦ by rw [h, rows_getD m0 ht]
   refine kappas hp hck hF (rowsOf_size m0) hr hpc6 hb6 h22' h21'
     (by rw [hk6 .X19 (by simp), h19]) (by rw [hk6 .X20 (by simp)]; exact h20)
-    (by rw [hk6 .X23 (by simp)]; exact u64_eq (r x23 (by decide)))
-    (by rw [hx6, r x23 (by decide)])
-    (ws_conv (by rw [h19]) h20 (r x24 (by decide)) (r x25 (by decide)) (r x26 (by decide))
-      (r x27 (by decide)) (r x28 (by decide)) hW6)
+    (by rw [hk6 .X23 (by simp)]; exact u64_eq (r x23 (by native_decide)))
+    (by rw [hx6, r x23 (by native_decide)])
+    (ws_conv (by rw [h19]) h20 (r x24 (by native_decide)) (r x25 (by native_decide)) (r x26 (by native_decide))
+      (r x27 (by native_decide)) (r x28 (by native_decide)) hW6)
     fun s7 hpc7 hb7 h22'' h21'' hW7 hK7 ↦ ?_
   exact finish hp hpl hF (rowsOf_size m0) gl30 g30 hr hres hpc7 hb7 h22'' h21'' hW7 hK7
 

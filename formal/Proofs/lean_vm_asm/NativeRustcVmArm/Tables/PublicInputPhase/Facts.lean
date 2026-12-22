@@ -51,43 +51,43 @@ end
 
 public section
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 896 := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 896 := by native_decide
 
 theorem ok_b0 : (Bus.after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (Bus.after b0 entryS) slots = true ∧
     (∀ w ∈ (Bus.after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 896) ∧
     (∀ r ∈ keep, (Bus.after b0 entryS).reg r = some (.reg r)) ∧
     Regs (Bus.after b0 entryS) [(.X0, .ptr 0 8), (.X1, .reg .X0),
       (.X19, .reg .X3), (.X20, .reg .X1), (.X21, .reg .X2)] := by
-  rw [Bus.after_eq run_b0]; decide
+  rw [Bus.after_eq run_b0]; native_decide
 
 theorem ok_b3 : (Bus.after b3 sF).reg .X20 = some (.ite
     ((SBool.cmp .ult .W64 (.reg .X0) (.lit 1)).not.and (SBool.cmp .eq .W64 (.reg .X0) (.lit 1)).not)
     (.reg .X0) (.lit 1)) := by
-  rw [Bus.after_eq run_b3]; decide
+  rw [Bus.after_eq run_b3]; native_decide
 
 theorem ok_b4 : InterpOk (Bus.after b4 pubS) 0 ∧
     WordW (Bus.after b4 pubS) 32 (.load 0 8 8) ∧ WordW (Bus.after b4 pubS) 40 (.load 0 16 8) ∧
     WordW (Bus.after b4 pubS) 48 (.load 0 24 8) ∧
     (∀ j < 90, NoW (Bus.after b4 pubS) (56 + 8 * j)) := by
-  rw [Bus.after_eq run_b4]; decide
+  rw [Bus.after_eq run_b4]; native_decide
 
 theorem ok_b7 : InterpOk (Bus.after b7 pubS) 1 ∧
     (∀ j < 93, NoW (Bus.after b7 pubS) (32 + 8 * j)) := by
-  rw [Bus.after_eq run_b7]; decide
+  rw [Bus.after_eq run_b7]; native_decide
 
 theorem ok_b5 : PushOk (Bus.after b5 sF) 0 (.ptr 0 776) := by
-  rw [Bus.after_eq run_b5]; decide
+  rw [Bus.after_eq run_b5]; native_decide
 
 theorem ok_b8 : PushOk (Bus.after b8 sF) 1 (.ptr 0 776) := by
-  rw [Bus.after_eq run_b8]; decide
+  rw [Bus.after_eq run_b8]; native_decide
 
 theorem ok_b10 : PushOk (Bus.after b10 sF) 2 (.label zeroLabel) := by
-  rw [Bus.after_eq run_b10]; decide
+  rw [Bus.after_eq run_b10]; native_decide
 
 theorem ok_b11 : exitOk (Bus.after b11 sF) 896 slots keep = true ∧ (Bus.after b11 sF).mem = [] ∧
     (Bus.after b11 sF).reg .X0 = some (.reg .X0) := by
-  rw [Bus.after_eq run_b11]; decide
+  rw [Bus.after_eq run_b11]; native_decide
 
 end
 

@@ -85,7 +85,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       rw [hpl]
       rfl
     · exact NativeRustcVm.SameOutside.of_eq (hm2.dmem_eq hwf rfl) _
-    · exact Match.saved hm hm2 hwf rfl (by decide)
+    · exact Match.saved hm hm2 hwf rfl (by native_decide)
   | some p =>
     obtain ⟨h1, hvc, hix, hwvc, hwix⟩ := hP
     have h0 : env.load 0 128 8 = 1#64 := hload h1
@@ -106,7 +106,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       rw [hpl]
       exact hload hwix
     · exact NativeRustcVm.SameOutside.of_eq (hm2.dmem_eq hwf rfl) _
-    · exact Match.saved hm hm2 hwf rfl (by decide)
+    · exact Match.saved hm hm2 hwf rfl (by native_decide)
 
 end
 

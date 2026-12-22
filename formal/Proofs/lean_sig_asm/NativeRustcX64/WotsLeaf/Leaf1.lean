@@ -104,17 +104,17 @@ theorem stage1 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
   refine leaf_block r hp hpre Sphincs.WotsLeaf.b42_in_code (List.cons_ne_nil _ _) run_b42 hF
     trivial fun st1 hwf1 hm1 hpc1 ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
-  have hK1 := hK.of_block hpre hm1 hwf1 (by decide)
+  have hK1 := hK.of_block hpre hm1 hwf1 (by native_decide)
   have h0 : Run.RegIs st1.data .rdi (r.off 528) := (hm1.regs .rdi _ rfl).trans (eval_ptr' 528)
   have h1 : Run.RegIs st1.data .rsi (r.off 1560) := (hm1.regs .rsi _ rfl).trans (eval_ptr' 1560)
-  have h2 : (reg st1.data .rdx).toNat = 800 := regIs_toNat' (hm1.regs .rdx _ rfl) (by decide)
+  have h2 : (reg st1.data .rdx).toNat = 800 := regIs_toNat' (hm1.regs .rdx _ rfl) (by native_decide)
   have hE1 : BytesAt st1.data.dmem (r.off 1560) E :=
-    r.bytesAt_kept hpre hm1 hwf1 (by omega) hE (by rw [hEl]; decide)
+    r.bytesAt_kept hpre hm1 hwf1 (by omega) hE (by rw [hEl]; native_decide)
   refine Eventually.bind (Spec.apply hc.1 hpc1.1
-    (r.memcpy_pre hpre hc1 h0 h1 h2 (by decide) (by decide) (by decide))) fun st2 h' ↦ ?_
+    (r.memcpy_pre hpre hc1 h0 h1 h2 (by native_decide) (by native_decide) (by native_decide))) fun st2 h' ↦ ?_
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out h0 h1 h2 h'.2.2
-  refine .done _ ⟨?_, r.frame_of_call hpre hc1 hS h'.2.1 (by decide) (Nat.zero_le _) hout,
-    hK1.of_call hpre hc1 (m' := st2.data) (by decide) (by decide) (Nat.zero_le _) hout,
+  refine .done _ ⟨?_, r.frame_of_call hpre hc1 hS h'.2.1 (by native_decide) (Nat.zero_le _) hout,
+    hK1.of_call hpre hc1 (m' := st2.data) (by native_decide) (by native_decide) (Nat.zero_le _) hout,
     regIs_of_saved' rfl ((hm1.regs .rbx _ rfl).trans (eval_ptr' 528)) hS, ?_⟩
   · rw [h'.1, hpc1.2]
     exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b42_next

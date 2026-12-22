@@ -108,14 +108,14 @@ theorem c0_eval [Labels] (env : Env) (b : Bool) (h1 : (env.regs .rdx).ult (env.l
   cases b <;>
     simp only [c0, setae, nRoots, SBool.eval, Sym.eval, CmpOp.apply, low_W64, h1, h2,
       Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, BinOp.apply,
-      low8_replaceLow, low_ext] <;> decide
+      low8_replaceLow, low_ext] <;> native_decide
 
 /-- Root `i`'s address, from RSI and RDX. -/
 theorem root_alias (t x : BitVec 64) :
     t + x * 56 = t + BitVec.ofNat 64 (384 + 56 * x.toNat) + BitVec.ofInt 64 (-384) := by
   have h1 : BitVec.ofNat 64 (384 + 56 * x.toNat) = 384 + 56 * x := by
     rw [BitVec.ofNat_add, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq]; rfl
-  have h2 : BitVec.ofInt 64 (-384) = -384 := by decide
+  have h2 : BitVec.ofInt 64 (-384) = -384 := by native_decide
   rw [h1, h2]; ring
 
 section
@@ -207,7 +207,7 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   -- `b0`: the prologue, the root count.
   let env0 := envQ m0 m0 [(tQ m0, 728)] 0
   have hwf0 : env0.WF := by
-    refine frame_wf ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩
+    refine frame_wf ⟨frame_mapped hst (by native_decide), frame_noWrap hst (by native_decide)⟩
       (fun y hy ↦ ?_) (List.pairwise_pair.mpr ?_)
     · rw [List.mem_singleton] at hy
       subst hy
@@ -304,7 +304,7 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st2.data.regs.get64 .rbp = _ from hrbp2]
     rw [← u64_ofNat, show BitVec.ofNat 64 65 = (65 : Nat).toUInt64.toBitVec from rfl,
-      ult_u64 hw64 (by decide)]
+      ult_u64 hw64 (by native_decide)]
     simp only [Bool.not_eq_false', decide_eq_true_eq]
     have := hwid
     rw [hrootdef] at this

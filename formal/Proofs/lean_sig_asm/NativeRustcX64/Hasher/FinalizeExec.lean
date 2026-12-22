@@ -117,37 +117,37 @@ sym_block run_b6 := exec b6 outS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 384 := by
-  decide +kernel
+  native_decide
 
 public theorem b3_mem : (after b3 (after b2 (after b1 copyS))).mem = [⟨0, 0, 8, .retAddr⟩] := by
-  decide +kernel
+  native_decide
 
 public theorem b4_mem : (after b4 setS).mem = [⟨0, 0, 8, .retAddr⟩] := by
-  decide +kernel
+  native_decide
 
 public theorem b5a_mem : (after b5a padS).mem =
-    [⟨0, 0, 1, .bin .xor .W8 (.load 0 0 1) (.lit 1)⟩] := by decide +kernel
+    [⟨0, 0, 1, .bin .xor .W8 (.load 0 0 1) (.lit 1)⟩] := by native_decide
 
-public theorem b5b_mem : (after b5b xorS).mem = finMem := by decide +kernel
+public theorem b5b_mem : (after b5b xorS).mem = finMem := by native_decide
 
-public theorem finMem_bounds : ∀ w ∈ finMem, w.r = 0 ∧ w.off + w.n ≤ 352 := by decide +kernel
+public theorem finMem_bounds : ∀ w ∈ finMem, w.r = 0 ∧ w.off + w.n ≤ 352 := by native_decide
 
 /-- The write covering byte `j` of the state after `b5b`. -/
 public theorem findWrite_finMem : ∀ j < 200, findWrite 0 (152 + j) finMem =
     if j < 128 then some ((laneW (j / 8)).v, j % 8)
     else if j < 136 then some (lane16.v, j - 128)
     else none := by
-  decide +kernel
+  native_decide
 
 public theorem b6_out : ∀ j < 32, findWrite 1 j (after b6 outS).mem =
     some (.load 0 (152 + 8 * (j / 8)) 8, j % 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b6_mem : ∀ w ∈ (after b6 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by
-  decide +kernel
+  native_decide
 
 
 end NativeRustcX64.Hasher.Finalize

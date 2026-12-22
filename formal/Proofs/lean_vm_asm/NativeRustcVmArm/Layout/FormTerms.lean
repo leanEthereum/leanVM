@@ -104,7 +104,7 @@ theorem formTerms_spec (hp : Placed code k) :
       intro j hj; exact absurd hj (by simp)
     · rw [formAt_of_ge (by omega)]; exact Or.inl rfl
     · exact NativeRustcVm.SameOutside.of_eq (hm2.dmem_eq hwf rfl) _
-    · exact Match.saved hm hm2 hwf rfl (by decide)
+    · exact Match.saved hm hm2 hwf rfl (by native_decide)
   · -- `b1`: the form's span.
     have hi' : m.regs.X0.toNat < NativeRustcVm.Data.allForms.length := by rw [allForms_length]; omega
     have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 726)) &&
@@ -166,7 +166,7 @@ theorem formTerms_spec (hp : Placed code k) :
     · rw [size_formAt hi']
       exact Or.inr ⟨_, by rw [terms_length]; exact hle, haddr⟩
     · exact NativeRustcVm.SameOutside.of_eq hdm _
-    · exact Match.saved hm hm2 hwf rfl (by decide)
+    · exact Match.saved hm hm2 hwf rfl (by native_decide)
 
 end
 

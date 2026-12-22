@@ -160,7 +160,7 @@ theorem exit25 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m
   obtain ⟨hepi, hmem, hrax⟩ := ok_b25
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm hepi
   simp only [PcOk] at hpc'
-  exact .done _ ⟨by rw [hpc']; exact hf.load_ret g.stackOk (by decide), hrsp,
+  exact .done _ ⟨by rw [hpc']; exact hf.load_ret g.stackOk (by native_decide), hrsp,
     hm.regs .rax _ hrax, hm.dmem_eq hwf hmem, hsv⟩
 
 /-- **The failure path** at `label_13`: `0`, returned. -/

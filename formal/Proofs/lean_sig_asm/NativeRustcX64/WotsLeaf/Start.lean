@@ -32,10 +32,10 @@ theorem mapped_slice {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n) 
 theorem length_be32 (v : UInt32) : (be32 v).length = 4 := rfl
 theorem length_be64 (v : UInt64) : (be64 v).length = 8 := rfl
 
-theorem bytes_lit7 : (List.range 1).map (byteOf (BitVec.ofNat 64 7)) = [7] := by decide
+theorem bytes_lit7 : (List.range 1).map (byteOf (BitVec.ofNat 64 7)) = [7] := by native_decide
 
 theorem bytes_lit0 :
-    (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = be32 0 ++ be32 0 := by decide
+    (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = be32 0 ++ be32 0 := by native_decide
 
 /-- The layer byte's list. -/
 theorem layer_byte {l : List UInt8} (h : l.length = 1) : [(leNat l).toUInt8] = l := by
@@ -54,7 +54,7 @@ theorem copy20 [Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match 
   have h16 := copy16 hm hb (by omega) w1 w2 (bs := bs.take 16) (by simp [hlen])
     (by simpa using BytesAt.slice h 0 16)
   have h4 := bytesAt_write_load hm hb (o := o + 16) (n := 4) (by omega) w3 (bs := bs.drop 16)
-    (by simp [hlen]) (by decide) (by
+    (by simp [hlen]) (by native_decide) (by
       have := BytesAt.slice h 16 4
       rwa [addr_add_add, List.take_of_length_le (by simp [hlen])] at this)
   rw [← List.take_append_drop 16 bs]
@@ -99,7 +99,7 @@ theorem match_entry (vars : Nat → BitVec 64) (ret : BitVec 64) :
   · trivial
   · refine ⟨alias8 r, ?_, trivial⟩
     change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-    rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+    rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
     bv_omega
 
 /-- The writes of a state bounded by `wrBound` are in the stack area. -/
@@ -131,7 +131,7 @@ theorem atCall_entry (hpre : r.Pre) {m' : MachineData} {vars : Nat → BitVec 64
   refine ⟨?_, hsv, ?_, hm.kept hwf⟩
   · rw [rspOf, hm.regs .rsp _ hsp]
     show r.base + BitVec.ofInt 64 (-8) + 8#64 = r.base
-    rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
+    rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide]
     bv_omega
   · exact SameOutside.mono (hm.sameOutside hwf) fun p hp ↦ r.written_stack hpre hw hp
 
@@ -171,18 +171,18 @@ theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Calle
       some (r.base, frameRegion) := rfl
   have hfr : ∀ n, n ≤ 2416 → n ≤ frameRegion := fun n h ↦ by simpa [frameRegion, frameSize] using h
   have wl : (2416 : Nat) = frameRegion := rfl
-  have s0 := frame_write_word hm1 h0 (o := 2360) (hfr _ (by decide)) (v := .reg .rbx)
-    (by decide +kernel) (w := UInt64.ofBitVec (reg r.m0 .rbx)) rfl
-  have s1 := frame_write_word hm1 h0 (o := 2368) (hfr _ (by decide)) (v := .reg .r12)
-    (by decide +kernel) (w := UInt64.ofBitVec (reg r.m0 .r12)) rfl
-  have s2 := frame_write_word hm1 h0 (o := 2376) (hfr _ (by decide)) (v := .reg .r13)
-    (by decide +kernel) (w := UInt64.ofBitVec (reg r.m0 .r13)) rfl
-  have s3 := frame_write_word hm1 h0 (o := 2384) (hfr _ (by decide)) (v := .reg .r14)
-    (by decide +kernel) (w := UInt64.ofBitVec (reg r.m0 .r14)) rfl
-  have s4 := frame_write_word hm1 h0 (o := 2392) (hfr _ (by decide)) (v := .reg .r15)
-    (by decide +kernel) (w := UInt64.ofBitVec (reg r.m0 .r15)) rfl
-  have s5 := frame_write_word hm1 h0 (o := 2400) (hfr _ (by decide)) (v := .reg .rbp)
-    (by decide +kernel) (w := UInt64.ofBitVec (reg r.m0 .rbp)) rfl
+  have s0 := frame_write_word hm1 h0 (o := 2360) (hfr _ (by native_decide)) (v := .reg .rbx)
+    (by native_decide) (w := UInt64.ofBitVec (reg r.m0 .rbx)) rfl
+  have s1 := frame_write_word hm1 h0 (o := 2368) (hfr _ (by native_decide)) (v := .reg .r12)
+    (by native_decide) (w := UInt64.ofBitVec (reg r.m0 .r12)) rfl
+  have s2 := frame_write_word hm1 h0 (o := 2376) (hfr _ (by native_decide)) (v := .reg .r13)
+    (by native_decide) (w := UInt64.ofBitVec (reg r.m0 .r13)) rfl
+  have s3 := frame_write_word hm1 h0 (o := 2384) (hfr _ (by native_decide)) (v := .reg .r14)
+    (by native_decide) (w := UInt64.ofBitVec (reg r.m0 .r14)) rfl
+  have s4 := frame_write_word hm1 h0 (o := 2392) (hfr _ (by native_decide)) (v := .reg .r15)
+    (by native_decide) (w := UInt64.ofBitVec (reg r.m0 .r15)) rfl
+  have s5 := frame_write_word hm1 h0 (o := 2400) (hfr _ (by native_decide)) (v := .reg .rbp)
+    (by native_decide) (w := UInt64.ofBitVec (reg r.m0 .rbp)) rfl
   have hsv : BytesAt st.data.dmem (r.off 2360) (savedBytes r.m0) := by
     unfold savedBytes Native.Keccak.wordsBytes
     simp only [List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil]
@@ -190,7 +190,7 @@ theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Calle
       (by simp [NativeRustc.length_wordBytes])) (by simp [NativeRustc.length_wordBytes]))
       (by simp [NativeRustc.length_wordBytes])) (by simp [NativeRustc.length_wordBytes]))
       (by simp [NativeRustc.length_wordBytes])
-  have hcall := r.atCall_entry hpre hm1 hwf rfl (by decide +kernel) hsv
+  have hcall := r.atCall_entry hpre hm1 hwf rfl (by native_decide) hsv
   have hrdi := regIs_ptr hm1 (r := r) (y := .rdi) (o := 528) rfl
   have hrsi := regIs_ptr hm1 (r := r) (y := .rsi) (o := 1560) rfl
   have hr15 := regIs_ptr hm1 (r := r) (y := .r15) (o := 528) rfl
@@ -199,14 +199,14 @@ theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Calle
     unfold Run.RegIs at this
     rw [this]
     rfl
-  refine call_then hpc hc.2.2.2.2.2 (r.hash_pre hpre hcall hrdi hrsi hrdx (by decide) (by decide)
-    (by decide)) fun st' hpc' hsp' hpost ↦ ?_
+  refine call_then hpc hc.2.2.2.2.2 (r.hash_pre hpre hcall hrdi hrsi hrdx (by native_decide) (by native_decide)
+    (by native_decide)) fun st' hpc' hsp' hpost ↦ ?_
   obtain ⟨hbytes, hout, hsaved⟩ := r.hash_out hrdi hrsi hrdx hpost
   have hF : r.Frame st'.data := Run.Frame.of_post hcall hsp' hsaved hout fun _ hp ↦
-    hp.elim (r.inRange_off hpre (by decide)) (r.inRange_below hpre hcall (by decide))
+    hp.elim (r.inRange_off hpre (by native_decide)) (r.inRange_below hpre hcall (by native_decide))
   have keep : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 528 →
       BytesAt st.data.dmem (r.off o) bs → BytesAt st'.data.dmem (r.off o) bs := fun ho h ↦
-    r.bytesAt_of_call hpre hcall (by decide) (by decide) hout (by omega) (Or.inl ho) h
+    r.bytesAt_of_call hpre hcall (by native_decide) (by native_decide) hout (by omega) (Or.inl ho) h
   have hsrc : ∀ {p : BitVec 64} {n : Nat}, Mapped r.m0.dmem p n →
       BytesAt r.m0.dmem (p + BitVec.ofNat 64 0) (bytesOf r.m0.dmem p n) := fun h ↦
     bytesAt_add_zero (Hasher.bytesAt_bytesOf h)
@@ -217,56 +217,56 @@ theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Calle
       (bytesOf r.m0.dmem (r.keyPtr + 8) 8) := Hasher.bytesAt_bytesOf (mapped_slice mk 8 8 (by omega))
   have hsrc16 : BytesAt r.m0.dmem (r.keyPtr + BitVec.ofNat 64 16)
       (bytesOf r.m0.dmem (r.keyPtr + 16) 4) := Hasher.bytesAt_bytesOf (mapped_slice mk 16 4 (by omega))
-  have L7 := bytesAt_write_tz hm1 h0 (o := 7) (n := 1) (hfr _ (by decide)) (w := .W8) rfl
-    (by decide) (r' := 5) (o' := 0) (by decide +kernel) (bs := bytesOf r.m0.dmem r.keyPtr 1)
-    (by simp [Hasher.length_bytesOf]) (by decide) (hsrc hkb1)
-  have L1580 := bytesAt_write_tz hm1 h0 (o := 1580) (n := 1) (hfr _ (by decide)) (w := .W8) rfl
-    (by decide) (r' := 5) (o' := 0) (by decide +kernel) (bs := bytesOf r.m0.dmem r.keyPtr 1)
-    (by simp [Hasher.length_bytesOf]) (by decide) (hsrc hkb1)
-  have T224 := frame_write_val hm1 h0 (o := 224) (n := 8) (hfr _ (by decide))
-    (v := .un .bswap .W64 (.load 5 8 8)) (by decide +kernel)
-  have T1581 := frame_write_val hm1 h0 (o := 1581) (n := 8) (hfr _ (by decide))
-    (v := .un .bswap .W64 (.load 5 8 8)) (by decide +kernel)
+  have L7 := bytesAt_write_tz hm1 h0 (o := 7) (n := 1) (hfr _ (by native_decide)) (w := .W8) rfl
+    (by native_decide) (r' := 5) (o' := 0) (by native_decide) (bs := bytesOf r.m0.dmem r.keyPtr 1)
+    (by simp [Hasher.length_bytesOf]) (by native_decide) (hsrc hkb1)
+  have L1580 := bytesAt_write_tz hm1 h0 (o := 1580) (n := 1) (hfr _ (by native_decide)) (w := .W8) rfl
+    (by native_decide) (r' := 5) (o' := 0) (by native_decide) (bs := bytesOf r.m0.dmem r.keyPtr 1)
+    (by simp [Hasher.length_bytesOf]) (by native_decide) (hsrc hkb1)
+  have T224 := frame_write_val hm1 h0 (o := 224) (n := 8) (hfr _ (by native_decide))
+    (v := .un .bswap .W64 (.load 5 8 8)) (by native_decide)
+  have T1581 := frame_write_val hm1 h0 (o := 1581) (n := 8) (hfr _ (by native_decide))
+    (v := .un .bswap .W64 (.load 5 8 8)) (by native_decide)
   have eT : (List.range 8).map (byteOf ((Sym.un .bswap .W64 (.load 5 8 8)).eval
       (r.encEnv r.m0 (fun _ ↦ 0) (r.pc (b0Offset + b0.length)).toBitVec))) = be64 r.key.tree :=
     bytes_bswap_load64 (bs := bytesOf r.m0.dmem (r.keyPtr + 8) 8) (by simp [Hasher.length_bytesOf])
       hsrc8
   rw [eT] at T224 T1581
-  have F180 := frame_write_val hm1 h0 (o := 180) (n := 4) (hfr _ (by decide))
-    (v := .un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))) (by decide +kernel)
-  have F1590 := frame_write_val hm1 h0 (o := 1590) (n := 4) (hfr _ (by decide))
-    (v := .un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))) (by decide +kernel)
+  have F180 := frame_write_val hm1 h0 (o := 180) (n := 4) (hfr _ (by native_decide))
+    (v := .un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))) (by native_decide)
+  have F1590 := frame_write_val hm1 h0 (o := 1590) (n := 4) (hfr _ (by native_decide))
+    (v := .un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))) (by native_decide)
   have eF : (List.range 4).map (byteOf ((Sym.un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))).eval
       (r.encEnv r.m0 (fun _ ↦ 0) (r.pc (b0Offset + b0.length)).toBitVec))) = be32 r.key.leaf :=
     bytes_bswap_load32 (bs := bytesOf r.m0.dmem (r.keyPtr + 16) 4) (by simp [Hasher.length_bytesOf])
       hsrc16
   rw [eF] at F180 F1590
-  have W80 := frame_write_word hm1 h0 (o := 80) (hfr _ (by decide)) (v := .ptr 5 0)
-    (by decide +kernel) (w := UInt64.ofBitVec r.keyPtr)
+  have W80 := frame_write_word hm1 h0 (o := 80) (hfr _ (by native_decide)) (v := .ptr 5 0)
+    (by native_decide) (w := UInt64.ofBitVec r.keyPtr)
     (by show r.keyPtr + BitVec.ofInt 64 0 = r.keyPtr; simp)
-  have W184 := frame_write_word hm1 h0 (o := 184) (hfr _ (by decide)) (v := .reg .rdi)
-    (by decide +kernel) (w := UInt64.ofBitVec r.outPtr) rfl
-  have W192 := frame_write_word hm1 h0 (o := 192) (hfr _ (by decide)) (v := .ptr 4 0)
-    (by decide +kernel) (w := UInt64.ofBitVec r.seedPtr)
+  have W184 := frame_write_word hm1 h0 (o := 184) (hfr _ (by native_decide)) (v := .reg .rdi)
+    (by native_decide) (w := UInt64.ofBitVec r.outPtr) rfl
+  have W192 := frame_write_word hm1 h0 (o := 192) (hfr _ (by native_decide)) (v := .ptr 4 0)
+    (by native_decide) (w := UInt64.ofBitVec r.seedPtr)
     (by show r.seedPtr + BitVec.ofInt 64 0 = r.seedPtr; simp)
-  have W352 := frame_write_word hm1 h0 (o := 352) (hfr _ (by decide)) (v := .reg .r9)
-    (by decide +kernel) (w := UInt64.ofBitVec r.sigPtr) rfl
+  have W352 := frame_write_word hm1 h0 (o := 352) (hfr _ (by native_decide)) (v := .reg .r9)
+    (by native_decide) (w := UInt64.ofBitVec r.sigPtr) rfl
   have hSp : r.Spills st.data := by
     refine ⟨W80, W184, W192, W352, ?_, T224, F180⟩
     rw [hlay]
     exact L7
-  have e1 := copy20 hm1 h0 (o := 1560) (o' := 0) (k := 4) (hfr _ (by decide)) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (bs := r.seed) (by simp [Run.seed, Hasher.length_bytesOf])
+  have e1 := copy20 hm1 h0 (o := 1560) (o' := 0) (k := 4) (hfr _ (by native_decide)) (by native_decide)
+    (by native_decide) (by native_decide) (bs := r.seed) (by simp [Run.seed, Hasher.length_bytesOf])
     (hsrc ms)
-  have e7 := copy20 hm1 h0 (o := 1602) (o' := 0) (k := 6) (hfr _ (by decide)) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (bs := r.msg) (by simp [Run.msg, Hasher.length_bytesOf])
+  have e7 := copy20 hm1 h0 (o := 1602) (o' := 0) (k := 6) (hfr _ (by native_decide)) (by native_decide)
+    (by native_decide) (by native_decide) (bs := r.msg) (by simp [Run.msg, Hasher.length_bytesOf])
     (hsrc mg)
-  have e4 := frame_write_val hm1 h0 (o := 1589) (n := 1) (hfr _ (by decide)) (v := .lit 7)
-    (by decide +kernel)
-  have e6 := frame_write_val hm1 h0 (o := 1594) (n := 8) (hfr _ (by decide)) (v := .lit 0)
-    (by decide +kernel)
-  have e8 := frame_write_val hm1 h0 (o := 1622) (n := 4) (hfr _ (by decide))
-    (v := .un .trunc .W32 (.un .bswap .W32 (.reg .r8))) (by decide +kernel)
+  have e4 := frame_write_val hm1 h0 (o := 1589) (n := 1) (hfr _ (by native_decide)) (v := .lit 7)
+    (by native_decide)
+  have e6 := frame_write_val hm1 h0 (o := 1594) (n := 8) (hfr _ (by native_decide)) (v := .lit 0)
+    (by native_decide)
+  have e8 := frame_write_val hm1 h0 (o := 1622) (n := 4) (hfr _ (by native_decide))
+    (v := .un .trunc .W32 (.un .bswap .W32 (.reg .r8))) (by native_decide)
   rw [show (Sym.lit 7).eval (r.encEnv r.m0 (fun _ ↦ 0) (r.pc (b0Offset + b0.length)).toBitVec) =
     BitVec.ofNat 64 7 from rfl, bytes_lit7] at e4
   rw [show (Sym.lit 0).eval (r.encEnv r.m0 (fun _ ↦ 0) (r.pc (b0Offset + b0.length)).toBitVec) =
@@ -287,14 +287,14 @@ theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Calle
     have := bytesOf_of_bytesAt hEnc
     rwa [r.length_encodeInput] at this
   rw [hb2] at hbytes
-  refine .done _ ⟨by rw [hpc', b0_next], hF, hbytes, ?_, RegIs.of_saved hsaved (by decide) hr15⟩
+  refine .done _ ⟨by rw [hpc', b0_next], hF, hbytes, ?_, RegIs.of_saved hsaved (by native_decide) hr15⟩
   obtain ⟨k1, k2, k3, k4, k5, k6, k7⟩ := hSp
   refine ⟨keep (by simp [NativeRustc.length_wordBytes]) k1,
     keep (by simp [NativeRustc.length_wordBytes]) k2,
     keep (by simp [NativeRustc.length_wordBytes]) k3,
     keep (by simp [NativeRustc.length_wordBytes]) k4,
-    keep (by simp) k5, keep (by rw [length_be64]; decide) k6,
-    keep (by rw [length_be32]; decide) k7⟩
+    keep (by simp) k5, keep (by rw [length_be64]; native_decide) k6,
+    keep (by rw [length_be32]; native_decide) k7⟩
 
 end
 

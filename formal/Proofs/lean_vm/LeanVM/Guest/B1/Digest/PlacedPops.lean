@@ -288,7 +288,7 @@ theorem loadsB_sound {m : Map X} {reg ent : X} {off : ℕ → X} {k : ℕ} {bs :
     rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.eval, Tm.eval, hreg, hoff j hj, ← pow_add, h0,
       Da.limb0_gen_pow_mul, Nat.add_zero]
   · refine Or.inr (Or.inl ⟨j, hj, q.2, hc, ?_⟩)
-    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.powC_eval ρ _ (by decide), Tm.eval, Tm.eval, hent, hoff j hj,
+    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.powC_eval ρ _ (by native_decide), Tm.eval, Tm.eval, hent, hoff j hj,
       ← pow_mul, ← pow_add, Da.limb0_gen_pow_mul]
     congr 1
     ring

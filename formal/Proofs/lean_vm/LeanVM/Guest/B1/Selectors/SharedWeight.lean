@@ -223,7 +223,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-theorem ssS_straight : ssS.all Main.Stmt.straight = true := by decide
+theorem ssS_straight : ssS.all Main.Stmt.straight = true := by native_decide
 
 theorem ssS_callS : ssS.filterMap Main.Stmt.callS =
     [(some (.n (val% «shared_selector_tables» "s8#1")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
@@ -232,7 +232,7 @@ theorem ssS_callS : ssS.filterMap Main.Stmt.callS =
 theorem ssS_allocSz : ssS.filterMap Main.Stmt.allocSz = [] := rfl
 
 theorem ssA_atoms : ssA.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
-  decide
+  native_decide
 
 /-- A block of atoms each of which holds holds. -/
 theorem holdsList_of_atoms {C : CallRel} {rd : Reader} {σ : Val} :
@@ -257,7 +257,7 @@ theorem kidsT_true2 : ∀ (cs : List Call) (ks : List Tree),
 
 theorem lName_sel_ne {j : ℕ} (hj : j < 4) : lName selPartialNibbleS j ≠
     fn_idx% «shared_selector_tables_loop0» := by
-  interval_cases j <;> decide
+  interval_cases j <;> native_decide
 
 /-- The calls of `shared_selector_tables`' walk at a length `g^n`: `shared_selector_tables_loop0`,
 entered when `s8#1 ≠ 0`, then the partial nibble `sel_partial_nibble__L{n % 4}`. -/

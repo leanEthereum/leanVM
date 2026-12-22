@@ -70,7 +70,7 @@ private theorem tag_branch (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
   obtain ⟨d, pc⟩ := st
   change pc = _ at hpc
   subst pc
-  exact cont d hfr hd (keep_fold hr hs (by rw [after_eq run_b9]; decide))
+  exact cont d hfr hd (keep_fold hr hs (by rw [after_eq run_b9]; native_decide))
 
 omit [Host] in
 private theorem equal_limbs {x y : EW} (h0 : x.c0 = y.c0) (h1 : x.c1 = y.c1) (h2 : x.c2 = y.c2) :
@@ -99,13 +99,13 @@ theorem compare_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code 
   have h2 : WordAt d.dmem (loc m0 136) y.c2 := by simpa only [loc, off, NativeRustcVm.addr_add_add] using hw2
   refine tag_branch h hp hf hfold ht fun d0 hf0 hd0 fv0 ↦ ?_
   refine limb_branch h hp hf0 (hd0.symm ▸ low) fv0 hj (infix_of b10_in_code (by simp [b10]) hp)
-    (after_eq run_b10 ▸ run_b10) rfl rfl (by rw [after_eq run_b10]; decide) fv0.rbp (hd0.symm ▸ h0)
+    (after_eq run_b10 ▸ run_b10) rfl rfl (by rw [after_eq run_b10]; native_decide) fv0.rbp (hd0.symm ▸ h0)
     (fun h ↦ bad fun e ↦ h (congrArg EW.c0 e)) ?_
   rw [b10_next]
   intro d1 hf1 hd1 fv1 eq0
   have hd1' := hd1.trans hd0
   refine limb_branch h hp hf1 (hd1'.symm ▸ low) fv1 hj (infix_of b11_in_code (by simp [b11]) hp)
-    (after_eq run_b11 ▸ run_b11) rfl rfl (by rw [after_eq run_b11]; decide) fv1.r15 (hd1'.symm ▸ h1)
+    (after_eq run_b11 ▸ run_b11) rfl rfl (by rw [after_eq run_b11]; native_decide) fv1.r15 (hd1'.symm ▸ h1)
     (fun h ↦ bad fun e ↦ h (congrArg EW.c1 e)) ?_
   rw [b11_next]
   intro d2 hf2 hd2 fv2 eq1

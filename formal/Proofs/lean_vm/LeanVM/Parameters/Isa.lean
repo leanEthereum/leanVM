@@ -43,7 +43,7 @@ namespace LeanVM.Parameters
 /-- Distinct opcodes have distinct codes. -/
 theorem Opcode.code_injective : Function.Injective Opcode.busCode := by
   intro a b h
-  cases a <;> cases b <;> first | rfl | exact absurd h (by decide +kernel)
+  cases a <;> cases b <;> first | rfl | exact absurd h (by native_decide)
 
 /-! ## Instance caps -/
 

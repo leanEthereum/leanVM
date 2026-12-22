@@ -30,7 +30,7 @@ theorem factsApart_mono {L : List (Nat × Nat × List UInt8)} {a n a' n' : Nat}
 macro "facts_dec" : tactic => `(tactic| (
   simp only [factsOK_layout, factsApart_layout, List.map_cons, List.map_nil, List.cons_append,
     List.nil_append, List.singleton_append]
-  decide))
+  native_decide))
 
 variable (r : Run) [Host]
 

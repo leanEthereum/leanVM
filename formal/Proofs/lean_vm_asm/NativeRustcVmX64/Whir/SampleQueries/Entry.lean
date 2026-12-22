@@ -31,7 +31,7 @@ private structure Initial (m : MachineData) (a : NativeRustcVm.Region) (s : TSta
 
 private theorem entry_wf (h : SampleQueriesPre a s0 m) : (entryEnv m).WF := by
   have ho : (output m).toNat + queryBufBytes ≤ 2 ^ 64 := (outOk h).2.1
-  have h8 : 8 ≤ queryBufBytes := by decide
+  have h8 : 8 ≤ queryBufBytes := by native_decide
   have hd := Transcript.apart_frame (outOk h).2.2.2.2.1 (stack h).1 hF
   refine Transcript.frame_wf ⟨Transcript.frame_mapped (stack h) hF, (context h).fnw⟩ ?_
     (List.pairwise_pair.mpr ?_)
@@ -45,10 +45,10 @@ private theorem prologue (h : SampleQueriesPre a s0 m) {d : MachineData}
     (hm : Match (entryEnv m) entryEnd d) : Initial m a s0 d := by
   obtain ⟨hpro, hw0, hbx, h12, h13, h15, hw⟩ := entry_ok
   have hwf := entry_wf h
-  have hfr := Frame.of_prologue Frame.entry hwf hm hpro slots_le (by decide)
+  have hfr := Frame.of_prologue Frame.entry hwf hm hpro slots_le (by native_decide)
   have hf : NativeRustcVm.NoWrap (samplerFrame m) 152 := (context h).fnw
   have ho : (output m).toNat + queryBufBytes ≤ 2 ^ 64 := (outOk h).2.1
-  have h8 : 8 ≤ queryBufBytes := by decide
+  have h8 : 8 ≤ queryBufBytes := by native_decide
   have hs : SameOutside m.dmem d.dmem
       (fun p ↦ InRange (samplerFrame m) 144 p ∨ InRange (output m) 8 p) := by
     intro p hp
@@ -75,7 +75,7 @@ private theorem prologue (h : SampleQueriesPre a s0 m) {d : MachineData}
     · have hp' := Transcript.inRange_mono hp h8
       exact ⟨fun ht ↦ not_inRange_of_apart (outOk h).2.2.1 (outOk h).2.1 c.fp.1.2 hp' ht,
         c.oa p (.inl hp')⟩
-  have hcount := Transcript.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (wrote_spec hw0)
+  have hcount := Transcript.wordAt_write hm (r := 1) (o := 0) rfl (by native_decide) (wrote_spec hw0)
   have hz : WordAt d.dmem (output m) 0 := by rwa [off_zero] at hcount
   exact ⟨hb, (hm.regs _ _ hbx).trans (Transcript.eval_ptr rfl), hm.regs _ _ h15, hm.regs _ _ h12,
     hm.regs _ _ h13, hts, ⟨by simp, hz, by intro i hi; simp at hi⟩⟩
@@ -148,7 +148,7 @@ private theorem head (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Ma
     (hn : 0 < count m) :
     Eventually (step1 Host.exe) (Entered a s0 m) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi.body.fr.kept
-  refine exec_at (Transcript.infix_of b4_in_code (by decide) hp) run_b4 hwf
+  refine exec_at (Transcript.infix_of b4_in_code (by native_decide) hp) run_b4 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_3_at)) hi.body.mid fun d hm hnext ↦ .done _ ?_
   obtain ⟨hmid, hmem, h48, h40, h32, hax, hcx, h14, hk⟩ := head_ok
   have hm' : Match (frameEnv m st.data 144 []) headEnd d.data := by
@@ -156,16 +156,16 @@ private theorem head (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Ma
     rwa [after_eq run_b4]
   have hwr : ∀ w ∈ headEnd.mem, w.r = 0 ∧ w.off + w.n ≤ 56 := wr0_spec hmem
   have hs : SameOutside st.data.dmem d.data.dmem (InRange (samplerFrame m) 56) :=
-    Transcript.sameOutside_low hwf hm' (r := 0) rfl (by decide) hwr
+    Transcript.sameOutside_low hwf hm' (r := 0) rfl (by native_decide) hwr
   have hf : Body m d.data := hi.body.block (context h) hwf hm' hmid slots_le fun p hp ↦
-    .inl (Transcript.inRange_mono (written0 hwf (L := 56) (by decide) hwr hp) (by decide))
+    .inl (Transcript.inRange_mono (written0 hwf (L := 56) (by native_decide) hwr hp) (by native_decide))
   have hkeep : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15, .rbp], reg d.data r = reg st.data r :=
     fun r hr ↦ hm'.regs _ _ (kept_spec hk hr)
   have hR : reg m .rdx = u (count m) := by simp [u, count]
   have ht : TStateAt d.data.dmem (transcript m) a s0 :=
-    (context h).ts_frame (hm'.kept hwf) (by decide) hs hi.ts
+    (context h).ts_frame (hm'.kept hwf) (by native_decide) hs hi.ts
   have hbuf : BufWordsAt d.data.dmem (output m) queryCap [] :=
-    buf_frame h (by decide) hs hi.buf
+    buf_frame h (by native_decide) hs hi.buf
   have hloc : ∀ {o r}, o + 8 ≤ 152 → wrote headEnd 0 o (.reg r) = true →
       WordAt d.data.dmem (loc m o) (UInt64.ofBitVec (reg st.data r)) := by
     intro o r hlo hw
@@ -174,13 +174,13 @@ private theorem head (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Ma
     exact Transcript.wordAt_write hm' (r := 0) (o := o) (v := .reg r)
       (b := samplerFrame m) (sz := 152) rfl hlo hbytes
   have hPer : WordAt d.data.dmem (loc m 32) (per m).toUInt64 := by
-    have hc := hloc (o := 32) (r := .rbp) (by decide) h32
+    have hc := hloc (o := 32) (r := .rbp) (by native_decide) h32
     rwa [hb] at hc
   have hT : WordAt d.data.dmem (loc m 40) (UInt64.ofBitVec (transcript m)) := by
-    have hc := hloc (o := 40) (r := .r13) (by decide) h40
+    have hc := hloc (o := 40) (r := .r13) (by native_decide) h40
     rwa [hi.t] at hc
   have hFuel : WordAt d.data.dmem (loc m 48) (count m).toUInt64 := by
-    have hc := hloc (o := 48) (r := .r12) (by decide) h48
+    have hc := hloc (o := 48) (r := .r12) (by native_decide) h48
     rwa [hi.fuel, hR] at hc
   have hStatic : Static m d.data :=
     ⟨(hkeep .rbx (by simp)).trans hi.out, (hkeep .r15 (by simp)).trans hi.dep,
@@ -221,10 +221,10 @@ private theorem smallDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {s
   have hm : Match (tableEnv m st.data) perS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hi.body.fr.rsp_eval, trivial⟩ ⟨rfl, trivial⟩
       ⟨show (reg st.data .r15).toNat < 193 by rw [hi.dep]; exact Nat.lt_succ_of_le hle, trivial⟩ trivial
-  refine exec_at (Transcript.infix_of b1_in_code (by decide) hp) run_b1 hwf
+  refine exec_at (Transcript.infix_of b1_in_code (by native_decide) hp) run_b1 hwf
     (fun _ hl ↦ nomatch hl) hpc hm fun d hm' hnext ↦ ?_
   have hm'' : Match (tableEnv m st.data) (after b1 perS) d.data := after_eq run_b1 ▸ hm'
-  have hi' := quiet h hi hwf hm'' (by decide +kernel) per_ok.2 (by decide +kernel)
+  have hi' := quiet h hi hwf hm'' (by native_decide) per_ok.2 (by native_decide)
   have hbp : reg d.data .rbp = u (per m) := (hm''.regs _ _ per_ok.1).trans (tableValue h hi hle)
   change d.pc = (if !countZero.eval (tableEnv m st.data) then Labels.label label_3
     else Host.addrOf (k + b1Offset + b1.length)) at hnext
@@ -233,13 +233,13 @@ private theorem smallDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {s
   · simp only [hz, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hnext
     have hwf' := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi'.body.fr.kept
     have hpc' : d.pc = Host.addrOf (k + b2Offset) := by rwa [Nat.add_assoc, b1_next] at hnext
-    refine exec_at (Transcript.infix_of b2_in_code (by decide) hp) run_b2 hwf'
+    refine exec_at (Transcript.infix_of b2_in_code (by native_decide) hp) run_b2 hwf'
       (fun _ hl ↦ nomatch hl) hpc' hi'.body.mid fun e he hret ↦ ?_
     have he' : Match (frameEnv m d.data 144 []) (after b2 midS) e.data := after_eq run_b2 ▸ he
-    have hax : (after b1 perS).reg .rax = some (.bin .merge .W8 (.label perL) (.lit 1)) := by decide +kernel
-    have ha : reg e.data .rax = reg d.data .rax := he'.regs _ (.reg .rax) (by decide +kernel)
+    have hax : (after b1 perS).reg .rax = some (.bin .merge .W8 (.label perL) (.lit 1)) := by native_decide
+    have ha : reg e.data .rax = reg d.data .rax := he'.regs _ (.reg .rax) (by native_decide)
     have ha' : reg d.data .rax = BinOp.apply .merge .W8 tableAddr 1#64 := hm''.regs _ _ hax
-    exact empty hp h hret (quiet h hi' hwf' he' (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    exact empty hp h hret (quiet h hi' hwf' he' (by native_decide) (by native_decide) (by native_decide))
       (by rw [ha, ha']; exact mergeAlOne _) hz
   · simp only [hz, decide_false, Bool.not_false, ↓reduceIte] at hnext
     exact head hp h hnext hi' hbp (Nat.pos_of_ne_zero hz)
@@ -248,22 +248,22 @@ private theorem largeDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {s
     (hpc : st.pc = Labels.label label_2) (hi : Initial m a s0 st.data) (hlt : 192 < depth m) :
     Eventually (step1 Host.exe) (Entered a s0 m) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi.body.fr.kept
-  refine exec_at (Transcript.infix_of b3_in_code (by decide) hp) run_b3 hwf
+  refine exec_at (Transcript.infix_of b3_in_code (by native_decide) hp) run_b3 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_2_at)) hi.body.mid fun d hm hnext ↦ ?_
   have hm' : Match (frameEnv m st.data 144 []) (after b3 midS) d.data := after_eq run_b3 ▸ hm
-  have hi' := quiet h hi hwf hm' (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  have hi' := quiet h hi hwf hm' (by native_decide) (by native_decide) (by native_decide)
   simp only [PcOk, zero_test hi] at hnext
   by_cases hz : count m = 0
   · simp only [hz, decide_true, ↓reduceIte] at hnext
     have ha : reg d.data .rax = BinOp.apply .merge .W8 (reg st.data .rax) 1#64 :=
-      hm'.regs _ (.bin .merge .W8 (.reg .rax) (.lit 1)) (by decide +kernel)
+      hm'.regs _ (.bin .merge .W8 (.reg .rax) (.lit 1)) (by native_decide)
     exact empty hp h hnext hi' (by rw [ha]; exact mergeAlOne _) hz
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hnext
     have hpc' : d.pc = Labels.label label_3 := by
       rw [hnext, Nat.add_assoc, b3_next]
       exact (hp.label label_3_at).symm
     have hzero : per m = 0 := Nat.div_eq_of_lt hlt
-    exact head hp h hpc' hi' (by rw [hzero]; exact hm'.regs _ (.lit 0) (by decide +kernel))
+    exact head hp h hpc' hi' (by rw [hzero]; exact hm'.regs _ (.lit 0) (by native_decide))
       (Nat.pos_of_ne_zero hz)
 
 /-- Execute the prologue and depth selection. An empty request returns immediately; every other
@@ -278,7 +278,7 @@ public theorem enter (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Ma
     subst d
     have hm : Match (entryEnv m) entryS m := match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨Transcript.match_rsp, Transcript.known_ptr rfl rfl, trivial⟩ trivial trivial trivial
-    refine exec_at (Transcript.infix_of b0_in_code (by decide) hp) run_b0 (entry_wf h)
+    refine exec_at (Transcript.infix_of b0_in_code (by native_decide) hp) run_b0 (entry_wf h)
       (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label entry_at)) hm fun d hm' hnext ↦ ?_
     have hi := prologue h (after_eq run_b0 ▸ hm')
     have hc : ((SBool.cmp .ult .W64 (.reg .rsi) (.lit 192)).not.and

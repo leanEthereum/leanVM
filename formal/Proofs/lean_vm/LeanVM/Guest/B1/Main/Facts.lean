@@ -123,16 +123,16 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 @[expose] public section
 
 set_option maxRecDepth 100000 in
-theorem noRet_mDa : Stmt.noRetList mDa = true := by decide +kernel
+theorem noRet_mDa : Stmt.noRetList mDa = true := by native_decide
 
 set_option maxRecDepth 100000 in
-theorem noRet_mDaZ : Stmt.noRetList mDaZ = true := by decide +kernel
+theorem noRet_mDaZ : Stmt.noRetList mDaZ = true := by native_decide
 
 set_option maxRecDepth 100000 in
-theorem noRet_mLeaf : Stmt.noRetList mLeaf = true := by decide +kernel
+theorem noRet_mLeaf : Stmt.noRetList mLeaf = true := by native_decide
 
 set_option maxRecDepth 100000 in
-theorem noRet_mAgg : Stmt.noRetList mAgg = true := by decide +kernel
+theorem noRet_mAgg : Stmt.noRetList mAgg = true := by native_decide
 
 theorem gen_add_one_ne : gen + (1 : E) ≠ 0 := by
   intro h
@@ -224,7 +224,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     intro v hv
     have hw := ((hexp rd _ _).mp (hle _ _ _ (call_of_flat hpre pexp))).2.1
     rw [tabsW, word_winTab, loadHolds_mul_gen_pow, word_eOfNat]
-    exact hw v (lt_of_lt_of_le hv (by decide))
+    exact hw v (lt_of_lt_of_le hv (by native_decide))
   refine ⟨fun v hv => ?_, ⟨l6, by omega⟩, ⟨l7, by omega⟩, h40, h41, ⟨h42', by omega⟩, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, h67, ?_, ?_, h336, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv

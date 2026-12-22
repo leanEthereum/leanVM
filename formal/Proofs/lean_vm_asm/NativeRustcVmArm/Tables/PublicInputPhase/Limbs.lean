@@ -112,11 +112,11 @@ theorem branch_push (hS : StackOk m0 N) {d : DataMem} (hk : Kept m0.dmem d)
       st.pc = (if fits then Host.addrOf (j + b.length) else Labels.label NativeRustcVmArm.Vm.PublicInputPhase.label_4) →
       Eventually (step1 Host.exe) (Goal a s L pub cs m0) st) :
     Eventually (step1 Host.exe) (Goal a s L pub cs m0) ⟨m, Host.addrOf j⟩ := by
-  refine Bus.Gkr.Fr.runBlock (StackOk.rebase hS hk) le_N rfl hf hb hs hmem hsp hkeep (by decide)
+  refine Bus.Gkr.Fr.runBlock (StackOk.rebase hS hk) le_N rfl hf hb hs hmem hsp hkeep (by native_decide)
     fun st hf' hd hm hpc ↦ cont st hf' hd (fun r h ↦ Bus.Gkr.reg_of hm (hr r h)) ?_
   have hcmp : CmpOp.eq.apply .W32 (m.regs.getXReg .X0).toBitVec 0#64 = !decide fits := by
     rw [show m.regs.getXReg .X0 = m.regs.X0 from rfl, hbit]
-    by_cases h : fits <;> simp only [h, decide_true, decide_false] <;> decide
+    by_cases h : fits <;> simp only [h, decide_true, decide_false] <;> native_decide
   by_cases h : fits <;> simpa only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs, hcmp,
     h, decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.false_eq_true, ite_false, ite_true] using hpc
 

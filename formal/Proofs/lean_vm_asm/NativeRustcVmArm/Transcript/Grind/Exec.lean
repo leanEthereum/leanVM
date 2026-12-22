@@ -46,22 +46,22 @@ public theorem ok_b0 : ProOk slots (after b0 proS) = true ∧
     (∀ w ∈ (after b0 proS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 80) ∧
     (after b0 proS).reg .X0 = some (.ptr 0 8) ∧ (after b0 proS).reg .X1 = some (.reg .X0) ∧
     (after b0 proS).reg .X19 = some (.reg .X0) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : MidOk slots (after b1 tagS) = true ∧ (after b1 tagS).mem = [] ∧
     (after b1 tagS).reg .X19 = some (.reg .X19) := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : MidOk slots (after b2 callS) = true ∧
     (∀ t < 8, findWrite 0 (40 + t) (after b2 callS).mem = some (.load 0 16 8, t)) ∧
     (∀ t < 8, findWrite 0 (48 + t) (after b2 callS).mem = some (.load 0 24 8, t)) ∧
     (∀ t < 8, findWrite 0 (56 + t) (after b2 callS).mem = some (.load 0 32 8, t)) ∧
     (∀ w ∈ (after b2 callS).mem, w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 64) ∧
     (after b2 callS).reg .X0 = some (.reg .X19) ∧ (after b2 callS).reg .X1 = some (.ptr 0 40) := by
-  decide +kernel
+  native_decide
 public theorem ok_b3 : EpiOk 80 slots (after b3 maskS) = true ∧ (after b3 maskS).mem = [] ∧
     (after b3 maskS).reg .X0 = some okSym := by
-  decide +kernel
+  native_decide
 public theorem ok_b4 : EpiOk 80 slots (after b4 failS) = true ∧ (after b4 failS).mem = [] ∧
     (after b4 failS).reg .X0 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.Grind

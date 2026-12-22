@@ -21,12 +21,12 @@ open NativeVm.Model NativeRustcVm.Data NativeRustcVm.Layout
 @[expose] public section
 
 set_option Elab.async false in
-theorem tuples_length : Data.tuples.length = 161 := by decide +kernel
+theorem tuples_length : Data.tuples.length = 161 := by native_decide
 
 set_option Elab.async false in
 /-- Every span of `TUPLES` lies in `FORMS`. -/
 theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 727)) = true := by
-  decide +kernel
+  native_decide
 
 theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
     Data.tuples[tu].start + Data.tuples[tu].len ≤ 727 := by
@@ -57,7 +57,7 @@ theorem tupleOf_getElem (tu : Nat) (h : tu < Data.tuples.length) :
 set_option Elab.async false in
 /-- Every form of the data has a term. -/
 theorem allForms_pos : (Data.allForms.all fun f ↦ decide (0 < f.terms.length)) = true := by
-  decide +kernel
+  native_decide
 
 /-- A form of the data's span has a term. -/
 theorem size_formAt_pos {i : Nat} (h : i < 727) : 0 < (formAt i).size := by

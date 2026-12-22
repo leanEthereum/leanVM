@@ -27,7 +27,7 @@ theorem outsOf_size : 8 + tableBytes = 512 := rfl
 /-- The output apart from the frame. -/
 theorem out_apart {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     NativeRustcVm.Apart m0.regs.X0.toBitVec 512 (fbOf m0) 864 :=
-  apart_frame hpre.2.1.2 (by decide) hpre.1.2.1
+  apart_frame hpre.2.1.2 (by native_decide) hpre.1.2.1
 
 /-- A byte of the output's first `n` is one of the output's. -/
 theorem inAny_out {m0 : MachineData} (hpre : SubspaceTablePre m0) {o n : Nat} (hon : o + n ≤ 512)
@@ -45,7 +45,7 @@ theorem slot_not_out {m0 : MachineData} (hpre : SubspaceTablePre m0) {o n : Nat}
   have hnw := hpre.2.1.1.2
   have := slots_le q hq
   rw [addr_add] at h
-  exact not_inRange_of_apart hap.symm (frame_ok hpre.1 (by decide)).2.1 hnw
+  exact not_inRange_of_apart hap.symm (frame_ok hpre.1 (by native_decide)).2.1 hnw
     (by omega : q.1 + i < 864) (NativeRustcVm.InRange.of_sub h hnw hon)
 
 variable [Host] {k : Nat}
@@ -56,7 +56,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ SubspaceTablePost m0 s.data)
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset)⟩ := by
   have hS := hpre.1
-  have hF864 : 864 ≤ subspaceTableStack := by decide
+  have hF864 : 864 ≤ subspaceTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF864
   have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
   have hfr := hD.fr
@@ -79,7 +79,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
   have hall : ∀ w ∈ (after b18 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 272 :=
     fun w hw ↦ ⟨(b18_keeps.2 w hw).1, (b18_keeps.2 w hw).2.2⟩
   rw [after_eq run_b18] at hall
-  have hfr1 := hfr.of_block hm hm1 hwf rfl hb18.1 (r := 0) rfl (by decide) hall
+  have hfr1 := hfr.of_block hm hm1 hwf rfl hb18.1 (r := 0) rfl (by native_decide) hall
     (fun p h ↦ .inr (inRange_frame_sub hS hF864 (o := 0) (n := 272) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact h)))
     (fun q hq i hi ↦ by
@@ -89,7 +89,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
   have h25 : st.regs.X25 = (muOf m0 + 1).toUInt64 :=
     UInt64.toNat.inj (by rw [hD.x25, natCast_toUInt64_toNat (by omega)])
   have hcnt : WordAt s1.data.dmem (fb + BitVec.ofNat 64 264) (muOf m0 + 1).toUInt64 := by
-    have := Match.wordAt_write hm1 (r := 0) (o := 264) rfl (by decide) (v := .reg .X25) (by decide)
+    have := Match.wordAt_write hm1 (r := 0) (o := 264) rfl (by native_decide) (v := .reg .X25) (by native_decide)
     convert this using 1
     rw [← h25]
     rfl
@@ -127,13 +127,13 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
     omega
   refine call_then hpc1 hmemcpy hpre1 fun s2 hpc2 ⟨_, hcopy, hsame2, hsv2⟩ ↦ ?_
   simp only [hx0, hx1, hx2] at hcopy hsame2
-  have hfr2 := hfr1.change hsame2 (fun p h ↦ .inl (inAny_out hpre (o := 8) (n := 504) (by decide) h))
-    (fun q hq i hi h ↦ slot_not_out hpre (o := 8) (n := 504) (by decide) q hq i hi h)
+  have hfr2 := hfr1.change hsame2 (fun p h ↦ .inl (inAny_out hpre (o := 8) (n := 504) (by native_decide) h))
+    (fun q hq i hi h ↦ slot_not_out hpre (o := 8) (n := 504) (by native_decide) q hq i hi h)
     (fun r hr _ ↦ hsv2.1 r hr) hsv2.2.1 hsv2.2.2
   -- `b19`: the tag
   have hk22 : b19.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b19Offset) := b19_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc2' : s2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b19Offset) := hpc2
-  have hrd : Readable s2.data out 8 := hfr2.readable (Readable.mono hpre.2.1.1 (by decide))
+  have hrd : Readable s2.data out 8 := hfr2.readable (Readable.mono hpre.2.1.1 (by native_decide))
   let env2 := Env.ofMachine s2.data [(fb, 864), (out, 8)]
   have hwf2 : env2.WF := Env.wf_of
     ⟨hfr2.readable ⟨hfmap, hfnw⟩, hrd, trivial⟩
@@ -143,7 +143,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
       unfold Apart NativeRustcVm.Apart at *
       omega))
   have hm2 : Match env2 exitS s2.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF864 rfl, rfl, fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF864 rfl, rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hfr2.sp]; simp [Sym.eval, fb, fbOf])
       ⟨by
         show s2.data.regs.X19.toBitVec = out + BitVec.ofInt 64 0
@@ -154,7 +154,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
   obtain ⟨hsaved, hx30⟩ := hfr2.ret hm3 hwf2 x30_mem hb19.1
   have hsame3 := same_region hm3 hwf2 (r := 1) rfl hb19.2
   have hv : WordAt s3.data.dmem out 1 := by
-    have := Match.wordAt_write hm3 (r := 1) (o := 0) rfl (by decide) (v := .lit 1) (by decide)
+    have := Match.wordAt_write hm3 (r := 1) (o := 0) rfl (by native_decide) (v := .lit 1) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     exact this
   have hcopy3 : NativeRustcVm.BytesAt s3.data.dmem (m0.regs.X0.toBitVec + BitVec.ofNat 64 8)
@@ -172,7 +172,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm
   swap
   · intro p hp
     exact (hsame3 p fun hr ↦ hp (.inl
-      (inAny_out hpre (o := 0) (n := 8) (by decide) (by
+      (inAny_out hpre (o := 0) (n := 8) (by native_decide) (by
         rw [NativeRustcVm.addr_add_zero]; exact hr)))).trans (hfr2.same p hp)
   -- the copied `Buf`
   have hlen : (((muOf m0 + 1).toUInt64 :: pairWords (tableAt (muOf m0) (muOf m0))).flatMap

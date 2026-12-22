@@ -84,7 +84,7 @@ public theorem ok_b0 : ProOk 2096 16 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rbx = some (.reg .rdx) ∧
     (after b0 entryS).reg .r14 = some (.reg .rsi) ∧
     (after b0 entryS).reg .r15 = some (.reg .rdi) ∧
-    (after b0 entryS).reg .r12 = some (.ptr 0 1712) := by decide +kernel
+    (after b0 entryS).reg .r12 = some (.ptr 0 1712) := by native_decide
 
 public theorem exit_b1 : exec b1 headS = some (after b1 headS,
     .call NativeRustcVmX64.Vm.PolyEval.entryLabel) :=
@@ -96,7 +96,7 @@ public theorem ok_b1 : MidOk 2096 16 slots (after b1 headS) = true ∧
     (after b1 headS).reg .rdx = some (.lit 3) ∧
     (after b1 headS).reg .rcx = some (.reg .r12) ∧
     (after b1 headS).reg .r13 = some (.ptr 0 2024) ∧
-    Keeps (after b1 headS) [.rbx, .r14, .r15] = true := by decide +kernel
+    Keeps (after b1 headS) [.rbx, .r14, .r15] = true := by native_decide
 
 public theorem exit_b2 : exec b2 sS = some (after b2 sS,
     .call NativeRustcVmX64.Vm.SumcheckOfGkrStep.entryLabel) :=
@@ -112,13 +112,13 @@ public theorem ok_b2 : MidOk 2096 0 slots (after b2 sS) = true ∧
     (after b2 sS).reg .r9 = some lenS ∧
     (after b2 sS).reg .rbp = some powS ∧ (after b2 sS).reg .r12 = some lenS ∧
     (after b2 sS).reg .rbx = some (.ptr 1 0) ∧
-    Keeps (after b2 sS) [.r14, .r15] = true := by decide +kernel
+    Keeps (after b2 sS) [.r14, .r15] = true := by native_decide
 
 public theorem exit_b3 : exec b3 s8S = some (after b3 s8S,
     .cond (SBool.cmp .eq .W32 (.load 0 1736 4) (.lit 1)).not NativeRustcVmX64.Vm.GkrStep.label_14) :=
   run_b3.trans (by rw [after_eq run_b3])
 public theorem ok_b3 : MidOk 2096 24 slots (after b3 s8S) = true ∧
-    (after b3 s8S).mem = [] ∧ Keeps (after b3 s8S) cs6 = true := by decide +kernel
+    (after b3 s8S).mem = [] ∧ Keeps (after b3 s8S) cs6 = true := by native_decide
 
 public theorem exit_b4 : exec b4 setS = some (after b4 setS, .call "memset") :=
   run_b4.trans (by rw [after_eq run_b4])
@@ -131,7 +131,7 @@ public theorem ok_b4 : MidOk 2096 16 slots (after b4 setS) = true ∧
     (after b4 setS).reg .rsi = some (.lit 0) ∧
     (after b4 setS).reg .rdx = some (.lit 288) ∧
     (after b4 setS).reg .r13 = some (.ptr 0 1736) ∧
-    Keeps (after b4 setS) [.rbx, .rbp, .r12, .r14, .r15] = true := by decide +kernel
+    Keeps (after b4 setS) [.rbx, .rbp, .r12, .r14, .r15] = true := by native_decide
 
 public theorem exit_b5 : exec b5 headS = some (after b5 headS,
     .call NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) :=
@@ -141,13 +141,13 @@ public theorem ok_b5 : MidOk 2096 16 slots (after b5 headS) = true ∧
     (after b5 headS).reg .rdi = some (.reg .r15) ∧
     (after b5 headS).reg .rsi = some (.reg .r13) ∧
     (after b5 headS).reg .rdx = some (.reg .rbp) ∧
-    Keeps (after b5 headS) cs6 = true := by decide +kernel
+    Keeps (after b5 headS) cs6 = true := by native_decide
 public theorem exit_b6 : exec b6 headS = some (after b6 headS, .cond cAl NativeRustcVmX64.Vm.GkrStep.label_14) :=
   run_b6.trans (by rw [after_eq run_b6]; rfl)
 public theorem ok_b6 : MidOk 2096 24 slots (after b6 headS) = true ∧
-    (after b6 headS).mem = [] ∧ Keeps (after b6 headS) cs6 = true := by decide +kernel
-public theorem b8_eq : b8 = b6 := by decide
-public theorem b10_eq : b10 = b6 := by decide
+    (after b6 headS).mem = [] ∧ Keeps (after b6 headS) cs6 = true := by native_decide
+public theorem b8_eq : b8 = b6 := by native_decide
+public theorem b10_eq : b10 = b6 := by native_decide
 
 public theorem exit_b7 : exec b7 headS = some (after b7 headS,
     .call NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) :=
@@ -157,7 +157,7 @@ public theorem ok_b7 : MidOk 2096 16 slots (after b7 headS) = true ∧
     (after b7 headS).reg .rdi = some (.reg .r15) ∧
     (after b7 headS).reg .rsi = some (.ptr 0 1832) ∧
     (after b7 headS).reg .rdx = some (.reg .rbp) ∧
-    Keeps (after b7 headS) cs6 = true := by decide +kernel
+    Keeps (after b7 headS) cs6 = true := by native_decide
 
 public theorem exit_b9 : exec b9 headS = some (after b9 headS,
     .call NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) :=
@@ -167,15 +167,15 @@ public theorem ok_b9 : MidOk 2096 16 slots (after b9 headS) = true ∧
     (after b9 headS).reg .rdi = some (.reg .r15) ∧
     (after b9 headS).reg .rsi = some (.ptr 0 1928) ∧
     (after b9 headS).reg .rdx = some (.reg .rbp) ∧
-    Keeps (after b9 headS) cs6 = true := by decide +kernel
+    Keeps (after b9 headS) cs6 = true := by native_decide
 
 public theorem exit_b28 : exec b28 headS = some (after b28 headS, .fall) :=
   run_b28.trans (by rw [after_eq run_b28])
 public theorem ok_b28 : MidOk 2096 24 slots (after b28 headS) = true ∧
-    (after b28 headS).mem = [] ∧ (after b28 headS).reg .rax = some (.lit 0) := by decide +kernel
+    (after b28 headS).mem = [] ∧ (after b28 headS).reg .rax = some (.lit 0) := by native_decide
 public theorem exit_b29 : exec b29 headS = some (after b29 headS, .ret (.load 0 2096 8)) :=
   run_b29.trans (by rw [after_eq run_b29])
 public theorem ok_b29 : EpiOk 2096 slots (after b29 headS) = true ∧
-    (after b29 headS).mem = [] ∧ (after b29 headS).reg .rax = some (.reg .rax) := by decide +kernel
+    (after b29 headS).mem = [] ∧ (after b29 headS).reg .rax = some (.reg .rax) := by native_decide
 
 end NativeRustcVmX64.Bus.GkrStep

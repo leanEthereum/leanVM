@@ -44,13 +44,13 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
       Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st') :
     Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st2 := by
   have ctx := c.tailCtx
-  have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by decide
+  have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by native_decide
   have hsame : SameOutside st.data.dmem st2.data.dmem (fun p ↦
       InRange (prefixFrame m) 8 p ∨ InRange (atF m 16) rowsBytes p ∨
         InRange (trPtr m) tstateBytes p ∨ InRange (merklePtr m) merkleBytes p ∨
           InRange (stackBelow called queryOpeningsStack) queryOpeningsStack p) :=
     NativeRustcVm.Transcript.SameOutside.trans hs1 hmem
-  have hmW : merkleOff ≤ whirBytes := by decide
+  have hmW : merkleOff ≤ whirBytes := by native_decide
   have hworkSame : Same st.data.dmem st2.data.dmem (workPtr m) merkleOff := by
     refine Same.of_sameOutside hsame fun j hj hp ↦ ?_
     have hw : InRange (workPtr m) whirBytes (off (workPtr m) j) := by
@@ -58,13 +58,13 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
       change (workPtr m).toNat + whirBytes ≤ 2 ^ 64 at hn
       exact inRange_off_self (lt_of_lt_of_le hj hmW) (by omega)
     rcases hp with hf | hr | hT | hM | hD
-    · exact ctx.ofr _ (.inl hw) (inRange_mono hf (by decide))
-    · exact ctx.ofr _ (.inl hw) (Transcript.inRange_of_off ctx.fnw (by decide) hr)
+    · exact ctx.ofr _ (.inl hw) (inRange_mono hf (by native_decide))
+    · exact ctx.ofr _ (.inl hw) (Transcript.inRange_of_off ctx.fnw (by native_decide) hr)
     · exact not_inRange_of_apart c.workOut.2.2.1 c.workOut.2.1 c.ts.footprint.1.2 hw hT
     · have hJ := c.workOff (lt_of_lt_of_le hj hmW)
       have hn : NativeRustcVm.NoWrap (merklePtr m) merkleBytes :=
-        NativeRustcVm.NoWrap.sub c.workOut.2.1 (by decide)
-      rw [Sym.inRange_iff hn, c.workOff (o := merkleOff) (by decide), hJ] at hM
+        NativeRustcVm.NoWrap.sub c.workOut.2.1 (by native_decide)
+      rw [Sym.inRange_iff hn, c.workOff (o := merkleOff) (by native_decide), hJ] at hM
       omega
     · have hh := Transcript.inRange_callee hsp1 ctx.h8 ctx.hN hle hD
       exact not_inRange_of_apart c.workOut.2.2.2.2.1 c.workOut.2.1 (noWrap_stackBelow c.stack) hw
@@ -76,23 +76,23 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
     rw [he] at hp
     have hf : InRange (prefixFrame m) 264 (atF m (o + j)) := inRange_off_self (by omega) (by omega)
     rcases hp with hF | hR | hT | hM | hD
-    · have hn : NativeRustcVm.NoWrap (prefixFrame m) 8 := ctx.fnw.mono (by decide)
+    · have hn : NativeRustcVm.NoWrap (prefixFrame m) 8 := ctx.fnw.mono (by native_decide)
       rw [Sym.inRange_iff hn, c.frameOff (by omega)] at hF
       omega
-    · have hn : NativeRustcVm.NoWrap (atF m 16) rowsBytes := ctx.fnw.sub (by decide)
-      rw [Sym.inRange_iff hn, c.frameOff (o := 16) (by decide), c.frameOff (by omega)] at hR
+    · have hn : NativeRustcVm.NoWrap (atF m 16) rowsBytes := ctx.fnw.sub (by native_decide)
+      rw [Sym.inRange_iff hn, c.frameOff (o := 16) (by native_decide), c.frameOff (by omega)] at hR
       have hrow : rowsBytes = 48 := rfl
       omega
     · exact ctx.ofr _ (.inr hT) hf
-    · exact ctx.ofr _ (.inl (Transcript.inRange_of_off c.workOut.2.1 (by decide) hM)) hf
+    · exact ctx.ofr _ (.inl (Transcript.inRange_of_off c.workOut.2.1 (by native_decide) hM)) hf
     · exact (Transcript.inRange_callee hsp1 ctx.h8 ctx.hN hle hD).2 hf
   have staged : Staged m w ood qs v lam st2.data :=
     (Staged.mk h.work h.point h.queries h.oodValue h.challenge).keep c hworkSame
-      (hlocalSame (o := 88) (by decide) (by decide)) (hlocalSame (o := 184) (by decide) (by decide))
+      (hlocalSame (o := 88) (by native_decide) (by native_decide)) (hlocalSame (o := 184) (by native_decide) (by native_decide))
   have hwf2 := c.wf (ret := 0) hb2.fr.kept
-  refine exec_at (infix_of b13_in_code (by decide) hp) run_b13 hwf2 nofun pc2 (tailMatch hb2) fun st3 hm3 pc3 ↦ ?_
-  have hd3 := hm3.dmem_eq hwf2 (by decide +kernel)
-  have hf3 := Frame.of_blockA hb2.fr hwf2 hm3 (o' := 8) (by decide +kernel) nlSlots
+  refine exec_at (infix_of b13_in_code (by native_decide) hp) run_b13 hwf2 nofun pc2 (tailMatch hb2) fun st3 hm3 pc3 ↦ ?_
+  have hd3 := hm3.dmem_eq hwf2 (by native_decide)
+  have hf3 := Frame.of_blockA hb2.fr hwf2 hm3 (o' := 8) (by native_decide) nlSlots
   have hb3 : TailBody m st3.data := ⟨hf3, fun p hp ↦ by rw [hd3]; exact hb2.same p hp⟩
   let env2 := envNL m st2.data
   have e3 (r : Reg64) (hr : (after b13 body).reg r = some (.reg r)) : reg st3.data r = reg st2.data r :=
@@ -164,7 +164,7 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
   have hwf : env.WF := by
     rw [show env = envNL m st.data [(off (workPtr m) (qOff w), queryBufBytes)]
       (Host.addrOf (k + b13Offset)).toBitVec from by rw [← hquery]]
-    exact c.wfWork (o := qOff w) hb.fr.kept (hqend.trans (by decide)) (by decide)
+    exact c.wfWork (o := qOff w) hb.fr.kept (hqend.trans (by native_decide)) (by native_decide)
   have hm : Match env t12 st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨Frame.rsp_evalA hb.fr, by
@@ -172,19 +172,19 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
         rw [h.pending]
         unfold queryRegion off
         bv_omega, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b12_in_code (by decide) hp) run_b12 hwf (fun _ _ ↦ rfl) pc hm fun st1 hm1 pc1 ↦ ?_
-  have hmid : MidOk 256 0 slots (after b12 t12) = true := by decide +kernel
-  have hL : ∀ wr ∈ (after b12 t12).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 8 := by decide +kernel
+  refine exec_at (infix_of b12_in_code (by native_decide) hp) run_b12 hwf (fun _ _ ↦ rfl) pc hm fun st1 hm1 pc1 ↦ ?_
+  have hmid : MidOk 256 0 slots (after b12 t12) = true := by native_decide
+  have hL : ∀ wr ∈ (after b12 t12).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 8 := by native_decide
   rw [after_eq run_b12] at hmid hL
   have hf1 := Frame.of_blockA hb.fr hwf hm1 hmid nlSlots
   have hsp1 : rspOf st1.data = prefixFrame m := by rw [hf1.sp, off_zero]
   have hs1 : SameOutside st.data.dmem st1.data.dmem (InRange (prefixFrame m) 8) :=
-    sameOutside_low hwf hm1 (r := 0) rfl (by decide) hL
+    sameOutside_low hwf hm1 (r := 0) rfl (by native_decide) hL
   have hc1 : tailSame m st1.data := by
     intro p hp
-    rw [hs1 p fun hq ↦ hp (.inr (ctx.frame_stack (inRange_mono hq (by decide))))]
+    rw [hs1 p fun hq ↦ hp (.inr (ctx.frame_stack (inRange_mono hq (by native_decide))))]
     exact hb.same p hp
-  have harg := c.tailArg (i := 2) (by decide) hb.same
+  have harg := c.tailArg (i := 2) (by native_decide) hb.same
   have lq : env.load 1 0 8 = BitVec.ofNat 64 qs.size := by
     change env.load 1 0 8 = qs.size.toUInt64.toBitVec
     rw [← Array.length_toList]
@@ -217,21 +217,21 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     rw [hm1.regs .r9 (.bin .add .W64 (.load 0 280 8) (.lit 15456)) rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, larg]
     rfl
-  have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by decide
-  have hQarea := hqueryEnd.trans (show merkleOff ≤ whirBytes by decide)
+  have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by native_decide
+  have hQarea := hqueryEnd.trans (show merkleOff ≤ whirBytes by native_decide)
   have hQoff : qwOff w < whirBytes :=
-    lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hqueryEnd) (by decide)
+    lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hqueryEnd) (by native_decide)
   have hiQ := c.workIn hf1.kept hsp1 hle (o := qwOff w) (n := 8 * qs.size) hQarea
-  have hiM := c.workOutAt hf1.kept hsp1 hle (o := merkleOff) (n := merkleBytes) (by decide)
-  have hoR := ctx.localOk hf1.kept hsp1 hle (ob := 16) (l := rowsBytes) (by decide) (by decide)
+  have hiM := c.workOutAt hf1.kept hsp1 hle (o := merkleOff) (n := merkleBytes) (by native_decide)
+  have hoR := ctx.localOk hf1.kept hsp1 hle (ob := 16) (l := rowsBytes) (by native_decide) (by native_decide)
   have hiMA := Transcript.apart_frame c.workOut.2.2.2.2.1 c.stack.1 ctx.hF
   have hqa : Apart (queriesPtr m w) (8 * qs.size) (merklePtr m) merkleBytes := by
     unfold Apart
-    rw [hqptr, c.workOff hQoff, c.workOff (o := merkleOff) (by decide)]
+    rw [hqptr, c.workOff hQoff, c.workOff (o := merkleOff) (by native_decide)]
     omega
   have hro : Apart (atF m 16) rowsBytes (merklePtr m) merkleBytes := by
     unfold Apart at hiMA ⊢
-    rw [c.frameOff (by decide), c.workOff (o := merkleOff) (by decide)]
+    rw [c.frameOff (by native_decide), c.workOff (o := merkleOff) (by native_decide)]
     change (workPtr m).toNat + whirBytes ≤ (prefixFrame m).toNat ∨
       (prefixFrame m).toNat + 264 ≤ (workPtr m).toNat at hiMA
     have : rowsBytes = 48 := rfl
@@ -246,11 +246,11 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
       have hW : InRange (workPtr m) whirBytes (queriesPtr m w + BitVec.ofNat 64 i) := by
         rw [hqptr]
         exact Transcript.inRange_of_off c.workOut.2.1 hQarea hP
-      exact ctx.ofr _ (.inl hW) (inRange_mono hq (by decide))
+      exact ctx.ofr _ (.inl hW) (inRange_mono hq (by native_decide))
   have hpre : QueryOpeningsPre a t qs st1.data := by
     simp only [QueryOpeningsPre, rdi, rsi, rdx, rcx, r8len, rd9]
     refine ⟨ctx.stackOk hf1.kept hsp1 hle, ctx.rcAt hc1 hsp1 hle,
-      ctx.ts_frame (hm1.kept hwf) (by decide) hs1 h.ts, ctx.tstateOk hsp1 hle,
+      ctx.ts_frame (hm1.kept hwf) (by native_decide) hs1 h.ts, ctx.tstateOk hsp1 hle,
       fun root hr ↦ h.openOk.1 root (Array.mem_of_getElem? hr), trivial, qsize, hqs1,
       (by rw [hqptr]; exact hiQ.1.2), (by rw [hqptr]; exact hiQ.2), hqa, hoR, hiM, hro, ?_⟩
     apply c.tailGot hc1 hsp1 hle
@@ -259,20 +259,20 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     rcases hr with rfl | rfl | rfl | rfl | rfl
     · exact ⟨_, by simp, le_rfl, le_rfl⟩
     · exact ⟨_, by simp, le_rfl, le_rfl⟩
-    · exact c.gotLocal (o := 16) (n := rowsBytes) (by decide) (by decide)
-    · exact c.gotWork (by simp) (o := merkleOff) (n := merkleBytes) (by decide) (by decide)
+    · exact c.gotLocal (o := 16) (n := rowsBytes) (by native_decide) (by native_decide)
+    · exact c.gotWork (by simp) (o := merkleOff) (n := merkleBytes) (by native_decide) (by native_decide)
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ rc_mem_rodata), le_rfl, le_rfl⟩
   simp only [PcOk, Nat.add_assoc, b12_next] at pc1
-  have hb256 : NativeRustcVm.NoWrap (prefixFrame m) 256 := ctx.fnw.mono (by decide)
-  have hslots_low : ∀ p ∈ slots, 208 ≤ p.1 := by decide
+  have hb256 : NativeRustcVm.NoWrap (prefixFrame m) 256 := ctx.fnw.mono (by native_decide)
+  have hslots_low : ∀ p ∈ slots, 208 ≤ p.1 := by native_decide
   have hLs : ∀ p ∈ slots, ∀ i < 8, ¬ InRange (atF m 16) rowsBytes (atF m (p.1 + i)) := by
     intro p hp i hi
     have hLo := hslots_low p hp
     have hHi := nlSlots p hp
     have hrow : rowsBytes = 48 := rfl
-    exact off_not_in (by exact ctx.fnw) (by omega) (by decide) (Or.inr (by omega))
+    exact off_not_in (by exact ctx.fnw) (by omega) (by native_decide) (Or.inr (by omega))
   refine Whir.call0 ctx hf1 hc1 nlSlots hle (hqo a t qs) (Lf := InRange (atF m 16) rowsBytes)
-    (fun d hd ↦ ⟨hd.2.2.2, ?_⟩) (fun q hq ↦ Transcript.inRange_of_off hb256 (by decide) hq)
+    (fun d hd ↦ ⟨hd.2.2.2, ?_⟩) (fun q hq ↦ Transcript.inRange_of_off hb256 (by native_decide) hq)
     hLs pc1 hpre
     fun st2 pc2 hb2 hpost _ ↦ ?_
   · intro p hp
@@ -281,7 +281,7 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     rintro (hr | ht | hm | hstk)
     · exact hp (.inr (.inl hr))
     · exact hp (.inr (.inr (.inr ht)))
-    · exact hp (.inr (.inr (.inl (Transcript.inRange_of_off c.workOut.2.1 (by decide) hm))))
+    · exact hp (.inr (.inr (.inl (Transcript.inRange_of_off c.workOut.2.1 (by native_decide) hm))))
     · exact hp (.inl hstk)
   obtain ⟨hrows, hnext, hmem, hsv⟩ := hpost
   rw [rdi, rd9, rdx] at hrows

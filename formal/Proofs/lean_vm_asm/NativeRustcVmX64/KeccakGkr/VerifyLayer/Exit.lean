@@ -77,16 +77,16 @@ theorem exit40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
   refine exec_then (blk hp b80_in_code (by simp [b80])) e80 hwf nofun hm fun st hm' hpc ↦
     .done _ ?_
-  obtain ⟨hsv, hrsp⟩ := Frame.epilogue hb.fr hwf hm' (by decide +kernel)
+  obtain ⟨hsv, hrsp⟩ := Frame.epilogue hb.fr hwf hm' (by native_decide)
   have hdm : st.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   refine ⟨?_, hrsp, ?_, ?_, ?_, hsv⟩
   · simp only [PcOk] at hpc
     rw [hpc]
-    exact Frame.load_ret hb.fr hS (by decide)
+    exact Frame.load_ret hb.fr hS (by native_decide)
   · show (reg st.data .rax).toNat % 256 = _
     rw [show reg st.data .rax = _ from hm'.regs .rax _ rfl]
     simp only [Sym.eval, Env.ofMachine_regs]
-    rw [Field.trunc32_toNat, Nat.mod_mod_of_dvd _ (by decide)]
+    rw [Field.trunc32_toNat, Nat.mod_mod_of_dvd _ (by native_decide)]
     exact hbx
   · intro c' s' hr
     rw [hdm]
@@ -112,8 +112,8 @@ theorem exit39 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)
   have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 8) g hb hwf (blk hp b79_in_code (by simp [b79])) e79 nofun hm (by decide +kernel)
-    (hex0 (by decide +kernel)) fun st hm' hpc hb' _ ↦ ?_
+  refine Body.blk (o' := 8) g hb hwf (blk hp b79_in_code (by simp [b79])) e79 nofun hm (by native_decide)
+    (hex0 (by native_decide)) fun st hm' hpc hb' _ ↦ ?_
   simp only [PcOk] at hpc
   obtain ⟨d', pc⟩ := st
   simp only at hpc hm' hb'

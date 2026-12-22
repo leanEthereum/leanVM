@@ -93,7 +93,7 @@ variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data
 
 theorem fm_shape (h : Pre L rows bl Fm SL m0) : Fm.size = 6 ∧ ∀ o (ho : o < Fm.size),
     Fm[o].size = 3 :=
-  ⟨h.forms.size.trans (by decide +kernel), h.forms.row_size⟩
+  ⟨h.forms.size.trans (by native_decide), h.forms.row_size⟩
 
 theorem sta_shape (h : Pre L rows bl Fm SL m0) (j : Nat) :
     (stA L rows bl Fm SL m0 j).1.size = 6 ∧ ∀ o (ho : o < (stA L rows bl Fm SL m0 j).1.size),
@@ -181,7 +181,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
   change start + len < 205 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by
-    decide +kernel
+    native_decide
   have hpos : 0 < len := hpositive ⟨o, ho⟩
   change (NativeRustcVm.Data.padding.drop start).take len =
     (tablesW.getD o default).padding.toList at hdata
@@ -189,7 +189,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
     have hlen := congrArg List.length hdata
     simp only [List.length_take, List.length_drop, padding_length, Array.length_toList] at hlen
     omega
-  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4896 := by decide +kernel
+  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4896 := by native_decide
   have hpad : NativeRustcVm.EWsAt m.dmem (rodataAddr .padding) NativeRustcVm.Data.padding :=
     hr.bytesAt .padding
   have hw := (hpad.drop start).take len

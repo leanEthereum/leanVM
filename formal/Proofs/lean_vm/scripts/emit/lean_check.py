@@ -74,7 +74,7 @@ def theorem(prog, k, i):
         X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, pre)
     ch = '⟨%s, %s, %d, %d⟩' % (lit_list(str(x) for x in c['locs']), lit_list(site_lit(s) for s in sites),
                               D['fs'][k], fp0)
-    return ('theorem emit_%d : emitOk %s Fn.«%s».core %s Fn.«%s».code.chunks.flatten = true := by decide +kernel\n'
+    return ('theorem emit_%d : emitOk %s Fn.«%s».core %s Fn.«%s».code.chunks.flatten = true := by native_decide\n'
             % (i, ctx, k, ch, k))
 
 

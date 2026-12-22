@@ -29,7 +29,7 @@ private theorem finishNone (hp : Placed code k) (h : RoundPolyPre a s c none m0)
   have hrun : runR m0 s c none = some (#[p, c + sumE tail] ++ tail, si) := by
     simp [runR, roundPoly_none_run, hfirst, hr]
   refine success h hf h19 (b11_in_code.trans hp.1 (by simp [b11])) run_b11
-    (by decide) rfl (by decide) hrun ht fun st hm ↦ ?_
+    (by native_decide) rfl (by native_decide) hrun ht fun st hm ↦ ?_
   rw [← NativeRustcVm.addr_add_zero (fr m0)] at hsum
   obtain ⟨l0, l1, l2⟩ := loadElem (env := envB m0 m) (r := 0) (o := 0) rfl rfl hsum
   rw [Array.toList_append]
@@ -38,7 +38,7 @@ private theorem finishNone (hp : Placed code k) (h : RoundPolyPre a s c none m0)
   have hs := hm.sameOutside (wf_envB h hf)
   have hW {q} (hq : Written (envB m0 m) (after b11 bodyS) q) :
       (msgAt m0).toNat + 24 ≤ q.toNat ∧ q.toNat < (msgAt m0).toNat + 48 :=
-    Written.toNat (lo := 24) (hi := 48) (r := 1) rfl (by rw [after_eq run_b11]; decide) hq
+    Written.toNat (lo := 24) (hi := 48) (r := 1) rfl (by rw [after_eq run_b11]; native_decide) hq
   have hn := (msgOk h).2.1
   unfold NoWrap at hn
   refine ⟨?_, ?_, ?_⟩
@@ -47,11 +47,11 @@ private theorem finishNone (hp : Placed code k) (h : RoundPolyPre a s c none m0)
     have hb := hW (by rw [after_eq run_b11]; exact hq)
     rw [NativeRustcVm.toNat_add_ofNat (by omega)] at hb
     omega
-  · refine writeElem (r := 1) (o := 24) hm rfl (by decide)
+  · refine writeElem (r := 1) (o := 24) hm rfl (by native_decide)
       (x := .bin .eor .W64 (.load 0 0 8) (.reg .X21))
       (y := .bin .eor .W64 (.load 0 8 8) (.reg .X23))
       (z := .bin .eor .W64 (.load 0 16 8) (.reg .X20)) ?_ ?_ ?_
-      (by decide) (by decide) (by decide)
+      (by native_decide) (by native_decide) (by native_decide)
     · sym_simp
       change (envB m0 m).load 0 0 8 ^^^ (m.regs.getXReg .X21).toBitVec = _
       simp only [l0, h21, NativeRustcVm.Ring.EW.add_def, UInt64.toBitVec_xor, BitVec.xor_comm]
@@ -85,7 +85,7 @@ theorem afterNoneRead (hp : Placed code k) (hsum : SumSpec)
   have hwf := wf_envB h hf
   have hm := match_bodyS h hf h19
   refine exec_then (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hwf hm fun stB hB pcB ↦ ?_
-  have hfB := hf.noWrite hm hB hwf rfl rfl rfl (by decide)
+  have hfB := hf.noWrite hm hB hwf rfl rfl rfl (by native_decide)
   have hdB := hB.dmem_eq hwf rfl
   have hX0 : (envB m0 m).regs .X0 = m.regs.X0.toBitVec := rfl
   simp only [PcOk, SBool.eval, Sym.eval, hX0, getLsbD_low_zero] at pcB
@@ -109,7 +109,7 @@ theorem afterNoneRead (hp : Placed code k) (hsum : SumSpec)
     have hwfC := wf_envC h hfB
     obtain ⟨hxs, hts⟩ := hread xs si hr
     refine exec_at (b10_in_code.trans hp.1 (by simp [b10])) run_b10 hwfC hpc hmC fun stC hC pcC ↦ ?_
-    have hfC := hfB.noWrite hmC hC hwfC rfl rfl rfl (by decide)
+    have hfC := hfB.noWrite hmC hC hwfC rfl rfl rfl (by native_decide)
     have hdC := (hC.dmem_eq hwfC rfl).trans hdB
     have hcAt := hfB.claim h
     rw [← NativeRustcVm.addr_add_zero (cpAt m0)] at hcAt
@@ -125,11 +125,11 @@ theorem afterNoneRead (hp : Placed code k) (hsum : SumSpec)
       have hc : cnt m0 ≤ 5 := h.2.2.2.2.2.1
       rw [readScalars_size hr]
       omega
-    refine sumTail h hsum pcC hfC hfsize (by decide) (hdC ▸ hxs) h0 h1 h2
+    refine sumTail h hsum pcC hfC hfsize (by native_decide) (hdC ▸ hxs) h0 h1 h2
       fun stD pcD hfD hsumD htk hmk hsv ↦ ?_
     have hp0' : NativeRustcVm.EWAt stD.data.dmem (msgAt m0) p := by
       rw [← NativeRustcVm.addr_add_zero (msgAt m0)]
-      refine hmk 0 _ (by rw [NativeRustcVm.length_ewBytes]; decide) ?_
+      refine hmk 0 _ (by rw [NativeRustcVm.length_ewBytes]; native_decide) ?_
       rw [NativeRustcVm.addr_add_zero, hdC]
       exact hp0
     obtain ⟨md, pd⟩ := stD

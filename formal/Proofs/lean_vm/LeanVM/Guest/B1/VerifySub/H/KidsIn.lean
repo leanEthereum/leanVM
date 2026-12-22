@@ -131,7 +131,7 @@ theorem kPt_eq (hbl : bytecode.length = 2 ^ 23) : S.kPt = S.H.chiW.take S.τ := 
       List.getElem?_append_left (by simp), List.getElem?_append_right (by simp)] at e
     simpa using e
   have h5 : Tables.vtHt S.H.rows (Tables.vsEvTab 110) = S.τ := by
-    rw [S.τ_eq, show Tables.vsEvTab 110 = 5 by decide +kernel]; rfl
+    rw [S.τ_eq, show Tables.vsEvTab 110 = 5 by native_decide]; rfl
   rw [h5] at h115
   show ((keccakVirt S.claims).headD default).point = _
   rw [S.virt_eq hbl, List.drop_eq_getElem_cons (by omega), List.take_succ_cons, List.headD_cons, h115]
@@ -144,7 +144,7 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
     P.length = S.xsT.length - Tables.nColEvals + (guest_const% KECCAK_OUT_POOL - Tables.nBusClaims) := by
   obtain ⟨h, hw, -, hxl⟩ := S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)
   have hn : S.H.n = S.nT := rfl
-  have hNW : Tables.vtNW = 204 := by decide +kernel
+  have hNW : Tables.vtNW = 204 := by native_decide
   have hsl : S.H.sentW.length = 204 := by
     have e : S.xsT.length = S.H.xs5.length + 1 + S.H.xsR.length + S.H.sentW.length := by
       rw [hw]; simp only [Tables.VtHonest.words, List.length_append, List.length_singleton]
@@ -179,8 +179,8 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
     show S.H.xs5 ++ [S.H.bv] ++ S.H.xsR ++ S.H.sentW = _
     conv_lhs => rw [← List.take_append_drop 110 S.H.sentW, ← List.take_append_drop 63 (S.H.sentW.drop 110)]
     simp [List.drop_drop]
-  · rw [show Tables.nColEvals = 204 by decide +kernel,
-      show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = 110 by decide +kernel]
+  · rw [show Tables.nColEvals = 204 by native_decide,
+      show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = 110 by native_decide]
     simp only [List.length_append, List.length_take, List.length_singleton, h.hx5, h.hxR, hsl]
     omega
 
@@ -204,7 +204,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
       KidIn (S.kids (bases b vsSizes) sqE a (S.honQ (bases b vsSizes) sqE a)) LR outs j := by
   have hxsT : Tables.nColEvals ≤ S.xsT.length := by
     rw [(S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)).2.2.2]
-    have : Tables.nColEvals ≤ Tables.vtNW := by decide +kernel
+    have : Tables.nColEvals ≤ Tables.vtNW := by native_decide
     omega
   have own : ∀ i < 17, SubOf LR (vb (bases b vsSizes) i, S.ownW.getD i []) :=
     fun i hi ↦ subOf_mono hown (S.sub_own b hi)
@@ -280,7 +280,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
       have hl : (vsTreeW S.wb.1).length = 2 ^ (busBits + 1) - 2 := vsTreeW_length S.wb_length
       have hk : (eqKernel S.wb.1).length = 2 ^ busBits := by rw [eqKernel_length, S.wb_length]
       refine Or.inl (subOf_sub (own 8 (by norm_num)) 14 _ ?_ ?_)
-      · rw [hW, hk, show S.ownW.getD 8 [] = vsTreeW S.wb.1 from rfl, hl]; decide
+      · rw [hW, hk, show S.ownW.getD 8 [] = vsTreeW S.wb.1 from rfl, hl]; native_decide
       · rw [hW, show S.ownW.getD 8 [] = vsTreeW S.wb.1 from rfl, show (14 : ℕ) = 2 ^ busBits - 2 from rfl, hd,
           List.take_length]
     · exact Or.inl (own 0 (by norm_num))

@@ -67,14 +67,14 @@ public theorem ok_b0 : ProOk 128 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 64) ∧ (after b0 entryS).reg .rsi = some (.reg .rsi) ∧
     (after b0 entryS).reg .rbx = some (.reg .rdi) ∧ (after b0 entryS).reg .r12 = some (.reg .rsi) ∧
     (after b0 entryS).reg .r14 = some (.reg .rcx) ∧ (after b0 entryS).reg .r15 = some (.reg .rdx) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b1 : exec b1 headS = some (after b1 headS,
     .cond (SBool.cmp .eq .W32 (.load 0 64 4) (.lit 1)).not NativeRustcVmX64.Vm.VerifyGkrGrandProducts.label_5) :=
   run_b1.trans (by rw [after_eq run_b1])
 public theorem ok_b1 : MidOk 128 8 slots (after b1 headS) = true ∧ (after b1 headS).mem = [] ∧
     Keeps (after b1 headS) [.rbx, .r12, .r14, .r15] = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b2 : exec b2 headS = some (after b2 headS,
     .call NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) :=
@@ -86,14 +86,14 @@ public theorem ok_b2 : MidOk 128 0 slots (after b2 headS) = true ∧
     WordW 0 24 (.load 0 80 8) (after b2 headS) ∧
     WordW 0 32 (.load 0 88 8) (after b2 headS) ∧
     Keeps (after b2 headS) [.rbx, .r12, .r14, .r15] = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b3 : exec b3 headS = some (after b3 headS,
     .cond (.cmp .eq .W8 (.load 0 64 1) (.lit 0)) NativeRustcVmX64.Vm.VerifyGkrGrandProducts.label_5) :=
   run_b3.trans (by rw [after_eq run_b3])
 public theorem ok_b3 : MidOk 128 8 slots (after b3 headS) = true ∧ (after b3 headS).mem = [] ∧
     Keeps (after b3 headS) [.rbx, .r12, .r14, .r15] = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b4 : exec b4 sS = some (after b4 sS,
     .call NativeRustcVmX64.Vm.GkrLayers.entryLabel) :=
@@ -119,7 +119,7 @@ public theorem ok_b4 : MidOk 128 0 slots (after b4 sS) = true ∧
     (after b4 sS).reg .rdx = some (.ptr 1 0) ∧
     (after b4 sS).reg .r14 = some (.ptr 1 0) ∧
     Keeps (after b4 sS) [.rbx, .r12, .r15] = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b5 : exec b5 headS = some (after b5 headS,
     .cond (.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0))
@@ -127,7 +127,7 @@ public theorem exit_b5 : exec b5 headS = some (after b5 headS,
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : MidOk 128 8 slots (after b5 headS) = true ∧ (after b5 headS).mem = [] ∧
     Keeps (after b5 headS) [.rbx, .r12, .r14, .r15] = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b6 : exec b6 oS = some (after b6 oS, .jump NativeRustcVmX64.Vm.VerifyGkrGrandProducts.label_6) :=
   run_b6.trans (by rw [after_eq run_b6])
@@ -138,7 +138,7 @@ public theorem ok_b8s : EndOk (after b8 (after b6 oS)) 1 = true ∧
     WordW 1 8 (.load 0 40 8) (after b8 (after b6 oS)) ∧
     WordW 1 16 (.load 0 48 8) (after b8 (after b6 oS)) ∧
     WordW 1 24 (.load 0 56 8) (after b8 (after b6 oS)) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b7 : exec b7 oS = some (after b7 oS, .fall) :=
   run_b7.trans (by rw [after_eq run_b7])
@@ -146,6 +146,6 @@ public theorem exit_b8f : exec b8 (after b7 oS) = some (after b8 (after b7 oS), 
   run_b8f.trans (by rw [after_eq run_b8f])
 public theorem ok_b8f : EndOk (after b8 (after b7 oS)) 0 = true ∧
     WordW 1 0 (.lit 0) (after b8 (after b7 oS)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Bus.VerifyGkr

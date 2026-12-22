@@ -34,7 +34,7 @@ theorem matchF (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hsp : m.regs.SP.toBitVec = base m0 F) :
     Match (Env.ofMachine m [(base m0 F, F + 0)]) sF m :=
   match_ofMachine (sregions := [(F + 0, true)]) (regions := [(base m0 F, F + 0)])
-    ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, trivial⟩ (sp_eval hsp _ _)
+    ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by native_decide) rfl, trivial⟩ (sp_eval hsp _ _)
     trivial trivial trivial trivial
 
 /-- **The frame and another region**, register `r` its byte `o`. -/
@@ -45,7 +45,7 @@ theorem matchR (h : Pre L rows bl Fm SL m0) {m : MachineData}
       (init [(F + 0, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 o)]) m :=
   match_ofMachine (sregions := [(F + 0, true), (n, false)])
     (regions := [(base m0 F, F + 0), (a, n)])
-    ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, rfl, nofun, trivial⟩
+    ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by native_decide) rfl, rfl, nofun, trivial⟩
     (sp_eval hsp _ _)
     ⟨by simp only [Sym.eval, Env.base_ofMachine_eq]; rw [hr]; simp, trivial⟩
     trivial trivial trivial
@@ -118,7 +118,7 @@ variable {m0 : MachineData}
 theorem frameOffInput {a : BitVec 64} {n o k : Nat} (hS : StackOk m0 N)
     (ha : OffStack m0 a n N) (ho : o + k ≤ F) :
     Apart a n (frameWord m0 o) k := by
-  have hFN : F ≤ N := by decide
+  have hFN : F ≤ N := by native_decide
   have hn := hS.2.1
   have hsp := m0.regs.SP.toNat_lt
   have hb := base_toNat (m0 := m0) (F := F) (hFN.trans hn)

@@ -21,7 +21,7 @@ public section
 
 private theorem keep_weights {d d' : DataMem} {p : BitVec 64} {c : KeccakClaimW}
     (hc : WeightsAt d p c) (hs : Same d d' p weightsBytes) : WeightsAt d' p c :=
-  ⟨hc.1, NativeRustcVm.Tables.EWsAt.of_same hc.2 hs (by rw [Array.length_toList, hc.1]; decide +kernel)⟩
+  ⟨hc.1, NativeRustcVm.Tables.EWsAt.of_same hc.2 hs (by rw [Array.length_toList, hc.1]; native_decide)⟩
 
 abbrev SetupSame (m d d' : MachineData) (n : Nat) :=
   NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (frontBase m) n)
@@ -33,9 +33,9 @@ private theorem args_at_open (hpre : VerifyKeccakPre a s inst values m) (hb : Fr
   have hn := frontNoWrap hpre.1
   have hmap := NativeRustcVm.Transcript.Mapped.keeps (frame_mapped hpre.1 frame_le) hb.fr.kept
   rw [ArgsOk, hb.rsp0]
-  refine ⟨mapped_off hmap (o := 8) (by decide), ?_⟩
+  refine ⟨mapped_off hmap (o := 8) (by native_decide), ?_⟩
   unfold NativeRustcVm.NoWrap at hn
-  exact Nat.le_trans (Nat.add_le_add_left (show 8 + 8 * 3 ≤ frameSize + 8 by decide) _) hn
+  exact Nat.le_trans (Nat.add_le_add_left (show 8 + 8 * 3 ≤ frameSize + 8 by native_decide) _) hn
 
 private theorem read_open_arg {ret : BitVec 64}
     (hm : Match (frontEnv m d (argRest m) ret) (after b39 argsS) d')
@@ -116,7 +116,7 @@ theorem combined (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
   refine frontBlock hp hpre.1 h.frame b39_in_code (by simp [b39]) front_b39 hwf hm
     (fun _ _ ↦ rfl) (after_eq front_b39 ▸ hmid) (fun w hw ↦ ?_) fun mc hb hmc hpc ↦ ?_
   · rw [← after_eq front_b39] at hw
-    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
+    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by native_decide)⟩
   rw [← after_eq front_b39] at hmc
   obtain ⟨hrdi, hrsi, hrdx, hrcx, hr8, hr9, h0, h1, h2⟩ := open_args
   have eT : reg mc.data .rdi = reg m .rdi := (hmc.regs .rdi (.reg .rbx) hrdi).trans h.transcriptReg
@@ -131,63 +131,63 @@ theorem combined (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
   have eCL : reg mc.data .r9 = off (frontBase m) committedOff :=
     (hmc.regs .r9 (.ptr 0 80) hr9).trans (eval_ptr0 committedOff)
   have eIL : stackArg mc.data 0 = off (frontBase m) inputValueOff :=
-    (read_open_arg hmc hb (i := 0) (v := .reg .rbp) (by decide) h0).trans h.inputReg
+    (read_open_arg hmc hb (i := 0) (v := .reg .rbp) (by native_decide) h0).trans h.inputReg
   have eSc : openScratch mc.data = keccakScratch m :=
-    (read_open_arg hmc hb (i := 1) (v := .reg .r15) (by decide) h1).trans h.scratchReg
+    (read_open_arg hmc hb (i := 1) (v := .reg .r15) (by native_decide) h1).trans h.scratchReg
   have eOu : openOut mc.data = keccakOutArg m :=
-    (read_open_arg hmc hb (i := 2) (v := .load 1 8 8) (by decide) h2).trans
-      (frontLoadArg hpre h.frame (i := 1) (by decide))
+    (read_open_arg hmc hb (i := 2) (v := .load 1 8 8) (by native_decide) h2).trans
+      (frontLoadArg hpre h.frame (i := 1) (by native_decide))
   have ew : openWrites mc.data = combinedWs m := by simp only [openWrites, eT, eSc, eOu]; rfl
   have ea : argsRegion mc.data 3 = combinedLocal m 8 24 := by simp only [argsRegion, hb.rsp0]
   have g : CallGeometry (s := s) m mc.data a inst values keccakOpenStack 0 :=
-    geom hpre hb (by decide) (by decide +kernel)
+    geom hpre hb (by native_decide) (by native_decide)
   have ⟨hAr, hGot⟩ := combined_areas g
   have hdata := hpre
   obtain ⟨_, _, _, _, _, _, _, _, hiw, _, _, hlog, hlo, hhi, hI, _, _, _, _, _⟩ := hdata
   have hs : SetupSame m d mc.data 32 := by
     simpa only [off_zero, Nat.sub_zero] using frontBlockSame hwf hmc (lo := 0) (hi := 32)
-      (by decide) (by decide) (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
-  have hF := setup_local hpre.1 hs (o := firstOff) (k := claimBytes) (by decide) (by decide)
-  have hC := setup_local hpre.1 hs (o := runningOff) (k := claimBytes) (by decide) (by decide)
+      (by native_decide) (by native_decide) (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
+  have hF := setup_local hpre.1 hs (o := firstOff) (k := claimBytes) (by native_decide) (by native_decide)
+  have hC := setup_local hpre.1 hs (o := runningOff) (k := claimBytes) (by native_decide) (by native_decide)
   have hsc : Same d.dmem mc.data.dmem (keccakScratch m) scratchBytes :=
-    setup_outer hpre (by decide) hs (r := scArea m) (List.mem_append_left _ (by simp [keccakWrites]))
+    setup_outer hpre (by native_decide) hs (r := scArea m) (List.mem_append_left _ (by simp [keccakWrites]))
   have hip : ptArea m inst ∈ outerReads m a inst values := by simp [outerReads]
   have hwi : inputWindowsRegion ∈ outerReads m a inst values := by simp [outerReads, keccakTables]
-  have hIp := (front_read hpre h.frame hip).trans (setup_outer hpre (by decide) hs (List.mem_append_right _ hip))
-  have hWi := (front_read hpre h.frame hwi).trans (setup_outer hpre (by decide) hs (List.mem_append_right _ hwi))
+  have hIp := (front_read hpre h.frame hip).trans (setup_outer hpre (by native_decide) hs (List.mem_append_right _ hip))
+  have hWi := (front_read hpre h.frame hwi).trans (setup_outer hpre (by native_decide) hs (List.mem_append_right _ hwi))
   have hWP : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length ≤ inputWindowsRegion.size := by
     change (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length ≤ 64 * keccakInputWords
-    decide +kernel
+    native_decide
   have hP : KeccakOpenPre a tr inst first claim inputs.1 mc.data := by
     unfold KeccakOpenPre
     dsimp only
     rw [eT, eI, eL, eF, eC, eCL, eIL, eSc, ew, ea]
     refine ⟨g.stack, args_at_open hpre hb, g.rc, NativeRustcVm.Layout.BytesAt.of_same hiw hWi hWP,
-      setup_transcript hpre h.transcript (hmc.kept hwf) (by decide) hs,
+      setup_transcript hpre h.transcript (hmc.kept hwf) (by native_decide) hs,
       hlog, hlo, hhi, NativeRustcVm.Tables.EWsAt.of_same hI hIp (by rw [Array.length_toList]; rfl),
       claim_of_same h.fixed.initialClaim hF, claim_of_same h.runningClaim hC, hfirst, h.pointLen.trans hfirst,
-      keep_weights h.fixed.initialWeights (by simpa only [off_zero] using hsc.sub (o := 0) (k := weightsBytes) (by decide)),
-      keep_weights h.runningWeights (hsc.sub (o := weightsOff) (k := weightsBytes) (by decide)),
+      keep_weights h.fixed.initialWeights (by simpa only [off_zero] using hsc.sub (o := 0) (k := weightsBytes) (by native_decide)),
+      keep_weights h.runningWeights (hsc.sub (o := weightsOff) (k := weightsBytes) (by native_decide)),
       h.fixed.inputWeightsLen, ?_, hAr, hGot⟩
     exact NativeRustcVm.Tables.EWsAt.of_same h.fixed.inputWeights
-      (hsc.sub (o := inputWeightsOff) (k := 24 * keccakInputWords) (by decide +kernel))
+      (hsc.sub (o := inputWeightsOff) (k := 24 * keccakInputWords) (by native_decide))
       (by rw [Array.length_toList, h.fixed.inputWeightsLen])
   have eCM : openCommitted mc.data = committed := by
     unfold openCommitted
     rw [eCL]
     exact NativeRustcVm.ewOf_of_ewAt (NativeRustcVm.Layout.EWAt.of_same h.fixed.committedAt
-      (setup_local hpre.1 hs (o := committedOff) (k := 24) (by decide) (by decide)) le_rfl)
+      (setup_local hpre.1 hs (o := committedOff) (k := 24) (by native_decide) (by native_decide)) le_rfl)
   have eIM : openInputValue mc.data = inputs.2 := by
     unfold openInputValue
     rw [eIL]
     exact NativeRustcVm.ewOf_of_ewAt (NativeRustcVm.Layout.EWAt.of_same h.fixed.inputAt
-      (setup_local hpre.1 hs (o := inputValueOff) (k := 24) (by decide) (by decide)) le_rfl)
+      (setup_local hpre.1 hs (o := inputValueOff) (k := 24) (by native_decide) (by native_decide)) le_rfl)
   refine call_then hpc (hko tr first claim inputs.1) hP fun st hpc' hsp' hpost ↦ ?_
   unfold KeccakOpenPost at hpost
   dsimp only at hpost
   rw [eCM, eIM, eT, eOu, ew, hlog, ← hmod] at hpost
   obtain ⟨hok, hout, hwr, hsv⟩ := hpost
-  have hb' : FrontBody m 8 st.data := frontCallBody g (by decide) (combined_write_cover hpre) hwr hsv hsp'
+  have hb' : FrontBody m 8 st.data := frontCallBody g (by native_decide) (combined_write_cover hpre) hwr hsv hsp'
   let E' := frontEnv m st.data []
   have hwf' : E'.WF := fr_wf0 hb' hpre.1 frame_le
   have hm' : Match E' openReturnS st.data := match_ofMachine ⟨rfl, trivial⟩

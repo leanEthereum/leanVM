@@ -46,14 +46,14 @@ theorem queryCall (hp : Placed code k)
     ⟨Mapped.keeps (Transcript.frame_mapped hS hle) hf.kept, hfnw⟩ (by simp) (List.pairwise_singleton _ _)
   have hm : Match env midS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
-  refine exec_at (Transcript.infix_of b10_in_code (by decide) hp) run_b10 hwf (fun _ _ ↦ rfl)
+  refine exec_at (Transcript.infix_of b10_in_code (by native_decide) hp) run_b10 hwf (fun _ _ ↦ rfl)
     hpc hm fun st1 hm1 pc1 ↦ ?_
   rw [← after_eq run_b10] at hm1
   obtain ⟨hb, hw, hdi, hsi, hdx⟩ := query_ok
-  have hf1 : Frame m 144 slots 0 st1.data := Frame.of_block hf hwf hm1 hb (by decide)
+  have hf1 : Frame m 144 slots 0 st1.data := Frame.of_block hf hwf hm1 hb (by native_decide)
   have hsp : rspOf st1.data = samplerFrame m := hf1.sp.trans (off_zero _)
   have hs : SameOutside st.data.dmem st1.data.dmem (InRange (samplerFrame m) 8) :=
-    Transcript.sameOutside_low hwf hm1 (r := 0) rfl (by decide) (wr0_spec hw)
+    Transcript.sameOutside_low hwf hm1 (r := 0) rfl (by native_decide) (wr0_spec hw)
   have hloc : (challengeSlot m).toNat = (samplerFrame m).toNat + 72 := toNat_off (by omega)
   have hc : NativeRustcVm.EWAt st1.data.dmem (challengeSlot m) x := by
     apply NativeRustcVm.BytesAt.of_sameOutside hx hs
@@ -74,14 +74,14 @@ theorem queryCall (hp : Placed code k)
     · exact .inl (by rw [hsp, hloc]; omega)
   refine call_then (env := env) pc1 hqb hpre fun st2 hp2 hsp2 ⟨hv, hd, hsv⟩ ↦ .done _ ?_
   have hf2 := Frame.call hf1 hsv hsp2 (R := fun _ ↦ False) (fun q _ ↦ by rw [hd])
-    (fun _ h ↦ False.elim h) hfnw (by decide)
+    (fun _ h ↦ False.elim h) hfnw (by native_decide)
   refine ⟨hp2.trans (by rw [Nat.add_assoc, b10_next]), hf2, ?_, ?_,
     by rw [hd]; exact hs, by rw [hd]; exact hm1.kept hwf⟩
   · have hs' : reg st1.data .rsi = reg st.data .rbp := hm1.regs .rsi _ hsi
     have hd' : reg st1.data .rdx = reg st.data .r15 := hm1.regs .rdx _ hdx
     rw [hv, hda, NativeRustcVm.ewOf_of_ewAt hc, hs', hd']
   · intro r hr
-    exact (hsv.1 r hr).trans ((Match.saved (S₀ := midS) hm hm1 hwf rfl (by decide)).1 r hr)
+    exact (hsv.1 r hr).trans ((Match.saved (S₀ := midS) hm hm1 hwf rfl (by native_decide)).1 r hr)
 
 end
 

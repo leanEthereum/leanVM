@@ -302,7 +302,7 @@ theorem sp_base (H : VsSpongeIn S rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).
 
 theorem sp_padRun (H : VsSpongeIn S rd w args) : PadRunOk ς 7 :=
   (vsHeadT_holds (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True) (sp_holdsAuto H.hl (sp_base H) vsHeadT
-    vsHeadT_mem (by decide +kernel) trivial)).1
+    vsHeadT_mem (by native_decide) trivial)).1
 
 /-- The stream's word `k < 11`. -/
 theorem sp_word (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 11) :
@@ -310,15 +310,15 @@ theorem sp_word (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 11) :
   rw [vs_ws H.hl hk, Digest.rdAt_of_load (H.hws k hk)]
 
 theorem sp_packAuto : ∀ k < 8, (fsPackT (.n (vsWv k)) (vsWv k + 1) dsObserve).all spAutoB = true := by
-  decide +kernel
+  native_decide
 
-theorem sp_oodPackAuto : (fsPackT (.n 365) 366 dsObserve).all spAutoB = true := by decide +kernel
+theorem sp_oodPackAuto : (fsPackT (.n 365) 366 dsObserve).all spAutoB = true := by native_decide
 
 /-- An announced word read through `fsNextT` from the stream, its cells packed. -/
 theorem sp_wordAt (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 8)
     (hsub : ∀ s ∈ fsNextT (.n 25) k (vsWv k), s ∈ vsCPre) : WordAt rd ς k (vsWv k) := by
   refine ⟨?_, ?_⟩
-  · rw [vs_w H.hl (by decide), sp_word H (by omega)]; exact H.hws k (by omega)
+  · rw [vs_w H.hl (by native_decide), sp_word H (by omega)]; exact H.hws k (by omega)
   · exact ((holds_fsPackT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
       (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ hsub s (List.mem_cons_of_mem _ hs))
         (sp_packAuto k hk) trivial)).1
@@ -350,7 +350,7 @@ theorem sp_front (H : VsSpongeIn S rd w args) :
   have hl := H.hl
   have hb := sp_base H
   obtain ⟨-, hk, hkl, -⟩ := vsHeadT_holds (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True)
-    (sp_holdsAuto hl hb vsHeadT vsHeadT_mem (by decide +kernel) trivial)
+    (sp_holdsAuto hl hb vsHeadT vsHeadT_mem (by native_decide) trivial)
   obtain ⟨iv', pi', hiv', hpi', hseed⟩ := vs_seed (sp_padRun H) hk hkl
   rw [vsC_param hl (by omega), vsC_param hl (by omega)] at hiv' hpi'
   have e1 : iv' = iv := by
@@ -393,7 +393,7 @@ theorem sp_halfAt (H : VsSpongeIn S rd w args) {k b : ℕ} (hk : k = 8 ∧ b = 3
   refine ⟨?_, ((holds_fsPackCellT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
       (sp_holdsAuto hl (sp_base H) _ (fun s hs ↦ hm s (List.mem_cons_of_mem _ hs))
         (by simp [fsPackCellT, spAutoB, needsSide]) trivial)).1⟩
-  rw [vs_w hl (by decide), ← hb', sp_word H hk11]; exact H.hws k hk11
+  rw [vs_w hl (by native_decide), ← hb', sp_word H hk11]; exact H.hws k hk11
 
 /-- **The out-of-domain permutation's run** is `S.oodSt`'s. -/
 theorem sp_oodRun (H : VsSpongeIn S rd w args) : RunOf ς (vRun 346 13) S.oodSt := by
@@ -430,7 +430,7 @@ theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun 379 13) S.busSt
   have hc : (vRun 374 5).map ς = capOf S.spfFs.state :=
     sp_stLoad hO (p := 364) (b := 374)
       (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
-      (by decide +kernel) (by rw [vs_w hl (by decide)]; exact H.h364)
+      (by native_decide) (by rw [vs_w hl (by native_decide)]; exact H.h364)
   have hn : FsPackOk ς (.n 365) 366 dsObserve :=
     ((holds_fsPackT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
       (sp_holdsAuto hl hb _ (fun s hs ↦ vsOodT_mem s (List.mem_append_left _ (List.mem_append_left _
@@ -517,14 +517,14 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
   have hc : (vRun 588 5).map ς = capOf S.ringSt := by
     rw [show S.ringSt = S.s6.perm from rfl, ← hT]
     exact sp_stLoad hM (p := 584) (b := 588) (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _
-      (List.mem_cons_of_mem _ hs))) (by decide +kernel) (by rw [vs_w hl (by decide)]; exact hP)
+      (List.mem_cons_of_mem _ hs))) (by native_decide) (by rw [vs_w hl (by native_decide)]; exact hP)
   obtain ⟨hr15, hv15, -⟩ := maps_loop (C := fun _ _ _ ↦ True) (rd := rd) (kret := fun _ ↦ True)
     (sp_padRun H) hc 15 (nx := True) (sp_holdsAuto hl hb _
-      (fun s hs ↦ vsMapsT_mem s (List.mem_append_left _ (List.mem_append_right _ hs))) (by decide +kernel) trivial)
+      (fun s hs ↦ vsMapsT_mem s (List.mem_append_left _ (List.mem_append_right _ hs))) (by native_decide) trivial)
   rw [show vsMapPrev 15 = 839 from rfl] at hr15
   have e587 : ς (.n (vsCh 0)) = challengeOf S.ringSt := by
     rw [show vsCh 0 = 587 from rfl, vsg_copy (hM _ (List.mem_append_left _ (List.mem_append_left _
-      List.mem_cons_self))), vs_w hl (by decide), H.h586]
+      List.mem_cons_self))), vs_w hl (by native_decide), H.h586]
     rfl
   refine ⟨?_, ?_, hr15⟩
   · apply List.ext_getElem (by simp [ChildSegs.rchs, vs_squeezeN_length])
@@ -635,22 +635,22 @@ theorem sp_ctab (hl : args.length = 6) :
 /-- The out-of-domain point's first coordinate is its permutation's challenge. -/
 theorem sp_oodCh (H : VsSpongeIn S rd w args) : ς (.n 361) = challengeOf S.oodSt := by
   have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 346) (.n 347) 359 True (fun _ ↦ True)).1
-    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 321) (by decide +kernel) hs)
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 321) (by native_decide) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   exact runOf_challenge (sp_oodRun H) hc
 
 /-- The bus challenges' last is their last permutation's challenge. -/
 theorem sp_beta (H : VsSpongeIn S rd w args) : ς (.n 520) = S.wb.2 := by
   have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 505) (.n 506) 518 True (fun _ ↦ True)).1
-    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 453) (by decide +kernel) hs)
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 453) (by native_decide) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
-  rw [runOf_challenge (sp_busRuns H (busBits - 1) (by decide)) hc, S.bus_inv.2.1, squeezeN_succ']
+  rw [runOf_challenge (sp_busRuns H (busBits - 1) (by native_decide)) hc, S.bus_inv.2.1, squeezeN_succ']
   rfl
 
 /-- The batching challenge is the batching permutation's challenge. -/
 theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1378) = S.s7.squeeze.1 := by
   have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1363) (.n 1364) 1376 True (fun _ ↦ True)).1
-    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1223) (by decide +kernel) hs)
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1223) (by native_decide) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   exact runOf_challenge (sp_maps H).2.1 hc
 
@@ -659,7 +659,7 @@ theorem vs_chain (H : VsSpongeIn S rd w args) : VsChain S ς := by
   have hm := sp_maps H
   refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2.1, sp_lamCh H, sp_bcp H, hm.1, ?_⟩
   · rw [H.hs3]
-    exact sp_runCells (b := 505) (sp_busRuns H (busBits - 1) (by decide))
+    exact sp_runCells (b := 505) (sp_busRuns H (busBits - 1) (by native_decide))
   · rw [← hm.1]; exact sp_ctab H.hl
 
 end

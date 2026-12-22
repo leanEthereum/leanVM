@@ -437,7 +437,7 @@ theorem rangeFact_holds (hκ : κ ≤ 32) {y t pc : ℕ} {env : Trie Sym} {prev 
           rw [hwv] at this
           have hij := gpow_injOn (show k ∈ Set.Iio (2 ^ 64 - 1) by simp only [Set.mem_Iio]; omega)
             (show i + j ∈ Set.Iio (2 ^ 64 - 1) by
-              have : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+              have : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hκ
               simp only [Set.mem_Iio]; omega)
             (ofK_injective (Option.some.inj this))
           exact ⟨i, j, by omega, hp, hq⟩

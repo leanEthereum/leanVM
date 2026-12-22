@@ -197,7 +197,7 @@ theorem verify_correct
         finalState.data.df = initState.df)
       -- Entry machine state: registers and data memory `initState`, PC at `xmss_verify`.
       ⟨initState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
-  have hnoVerify : Xmss.XmssVerify.code.all noZmmsDf = true := by decide +kernel
+  have hnoVerify : Xmss.XmssVerify.code.all noZmmsDf = true := by native_decide
   have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
   have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
   have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf

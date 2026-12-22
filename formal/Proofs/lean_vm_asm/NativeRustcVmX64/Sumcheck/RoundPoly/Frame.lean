@@ -40,10 +40,10 @@ end
 
 public section
 
-theorem F_le : F ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 96 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+theorem F_le : F ≤ N := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 96 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {e : Option EW} {m0 : MachineData}
@@ -82,7 +82,7 @@ theorem outs_not_frame (h : RoundPolyPre a s x e m0) {q : BitVec 64} (hq : outs 
   · exact NativeRustcVm.Apart.not_inRange (apart_frame c.tok.1 c.spN F_le) c.fp.1.2 c.noWrap_frame hq
 
 theorem at_call (h : RoundPolyPre a s x e m0) {d : MachineData} (hf : RF m0 0 d) : At m0 F d :=
-  hf.at_ (ctx_of h) (by decide) fun _ hq ↦ hq.elim ((ctx_of h).out_not_rc (msgOk h)) (ctx_of h).not_rc_tstate
+  hf.at_ (ctx_of h) (by native_decide) fun _ hq ↦ hq.elim ((ctx_of h).out_not_rc (msgOk h)) (ctx_of h).not_rc_tstate
 
 theorem got_call (h : RoundPolyPre a s x e m0) {d : MachineData} (hf : RF m0 0 d) {Nc : Nat}
     (hle : F + Nc ≤ N) {p : BitVec 64} {n : Nat} (hp : Apart (gotAddr "memcpy") 8 p n) :

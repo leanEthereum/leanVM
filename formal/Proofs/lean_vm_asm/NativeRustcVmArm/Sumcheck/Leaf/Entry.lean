@@ -33,7 +33,7 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
       LanesAt st.data.dmem m (fun _ ↦ 0) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Labels.label entryLabel⟩ := by
   let e := frameEnv m m 352 []
-  have hf : e.WF := Env.wf_of ⟨⟨frame_mapped h (by decide), frame_nw h⟩, trivial⟩
+  have hf : e.WF := Env.wf_of ⟨⟨frame_mapped h (by native_decide), frame_nw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hm : Match e entryS m := match_ofMachine
     ⟨rfl, fun _ ↦ frame_al h, trivial⟩ (frameBase_add (m := m) (F := 352)).symm
@@ -56,7 +56,7 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
     rw [hout, hn]
     have hb : (lb m).toNat = (fb m).toNat + 56 :=
       toNat_off (by have := frame_nw h; unfold NativeRustcVm.NoWrap at this; omega)
-    exact ⟨mapped_off (frame_map h fr.kept) (by decide), by
+    exact ⟨mapped_off (frame_map h fr.kept) (by native_decide), by
       have hN : (fb m).toNat + 352 ≤ 2 ^ 64 := frame_nw h
       change (lb m).toNat + 200 ≤ 2 ^ 64
       omega⟩
@@ -69,7 +69,7 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
     exact hb
   rw [hout, hn] at hso
   have hbdy : Body m st'.data :=
-    ⟨fr.call_slots hsv hso (not_slot_out (frame_nw h) (by decide) slots_le fun p hp ↦
+    ⟨fr.call_slots hsv hso (not_slot_out (frame_nw h) (by native_decide) slots_le fun p hp ↦
       Or.inl (slots_hi p hp)), fun p hp ↦
       (hso p (fun hq ↦ hp (stk_lanes h hq))).trans (hs p (fun hq ↦ hp (stk_frame h hq)))⟩
   have args : Args m st'.data :=
@@ -81,7 +81,7 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
   refine cont st' (by rw [hpc'', Nat.add_assoc, b0_next]) hbdy args ?_
   intro j hj
   change NativeRustcVm.BytesAt st'.data.dmem (off (lb m) (8 * j)) (NativeRustcVm.wordBytes 0)
-  rw [show NativeRustcVm.wordBytes 0 = List.replicate 8 0 from by decide]
+  rw [show NativeRustcVm.wordBytes 0 = List.replicate 8 0 from by native_decide]
   intro i hi
   have hi' : i < 8 := by simpa only [List.length_replicate] using hi
   rw [off_add]

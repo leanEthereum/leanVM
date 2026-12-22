@@ -29,7 +29,7 @@ def wfsJ (j : ℕ) : ℕ := wfsList.getD j 0
 
 /-- The certificates counting words were made at the frame sizes. -/
 theorem womegaJ_list : (List.range coreProgram.length).map womegaJ = wfsList := by
-  rw [coreProgram_length]; decide +kernel
+  rw [coreProgram_length]; native_decide
 
 theorem womegaJ_eq' {j : ℕ} (hj : j < coreProgram.length) : womegaJ j = wfsJ j := by
   rw [wfsJ, ← womegaJ_list, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj]

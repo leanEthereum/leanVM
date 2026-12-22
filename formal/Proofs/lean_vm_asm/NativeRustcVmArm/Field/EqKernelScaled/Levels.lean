@@ -164,7 +164,7 @@ theorem ker_after_fill {m : MachineData} {s s' : MachineData} {l : Nat}
     (hk : ∀ p, ¬InRange (sc m) 50688 p → ¬(m.regs.SP.toNat - 848 ≤ p.toNat ∧ p.toNat < (fb m).toNat) →
       s'.dmem.get? p = s.dmem.get? p) : EWsAt s'.dmem (out m) (KS m l).toList := by
   have hw := hn.ow; have hs := hn.os; have hc := hn.co; have hcw := hn.cw; have hf := hn.fbv
-  have h2 := pow_le_len (m0 := m) (by exact Nat.pow_le_pow_right (by decide) hn.np13) hl
+  have h2 := pow_le_len (m0 := m) (by exact Nat.pow_le_pow_right (by native_decide) hn.np13) hl
   refine ewsAt_congr' hker fun j hj ↦ ?_
   rw [length_KS m hl8 hl.le] at hj
   have haddr := toNat_add_ofNat (out m) j (by omega)
@@ -187,14 +187,14 @@ theorem PairCode.run {m : MachineData} {last : Bool} {loopPc endPc : Int64}
     Eventually (step1 Host.exe) G s := by
   obtain ⟨hd, tl, k, lb, S1, S2, hhd, htl, rfl, hlb, rfl, hhx, hhf, htx, htf⟩ := code
   have hn := nums hpre
-  have hle : 2 ^ np m ≤ len m := Nat.pow_le_pow_right (by decide) hn.np13
+  have hle : 2 ^ np m ≤ len m := Nat.pow_le_pow_right (by native_decide) hn.np13
   have hok := loop_ok hpre hn hle h8 hl hb h20 hs
   have hI := pinv0 hok hker hP hQ hC
   refine Eventually.bind (pairs (P := lowReg last) (Q := highReg last) (C := countReg last)
     (by cases last <;> simp [lowReg, calleeRegs]) (by cases last <;> simp [highReg, calleeRegs])
     (by cases last <;> simp [countReg, calleeRegs])
-    (by cases last <;> decide) (by cases last <;> decide) (by cases last <;> decide)
-    (by cases last <;> decide) (by cases last <;> decide) hhd htl hlb hmul hhx hhf htx htf hok hpc hI) ?_
+    (by cases last <;> native_decide) (by cases last <;> native_decide) (by cases last <;> native_decide)
+    (by cases last <;> native_decide) (by cases last <;> native_decide) hhd htl hlb hmul hhx hhf htx htf hok hpc hI) ?_
   intro s' ⟨hp, hD⟩
   obtain ⟨hb', hk⟩ := loop_end hn hle h8 hl hok hb hD
   exact cont s' hp hb' hk fun r hr ↦ hD.regs r (callee_of_mem hr)
@@ -209,7 +209,7 @@ private theorem pointBytes_eval (m s : MachineData) (h : np m ≤ 13)
   have tab : ∀ i : Fin 14,
       UnOp.apply (.ubfm 61 60) .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 i.val)
         (UnOp.apply (.shift .LSL 1) .W64 (BitVec.ofNat 64 i.val))) =
-          BitVec.ofNat 64 (24 * i.val) := by decide +kernel
+          BitVec.ofNat 64 (24 * i.val) := by native_decide
   convert tab ⟨np m, by omega⟩ using 1
   change UnOp.apply (.ubfm 61 60) .W64 (BinOp.apply .add .W64 s.regs.X23.toBitVec
     (UnOp.apply (.shift .LSL 1) .W64 s.regs.X23.toBitVec)) = _
@@ -373,8 +373,8 @@ theorem first_level {m : MachineData} {pc pg pe : Int64} (fill : FirstFill pc pg
     (regEq (hk .X20 (by simp [calleeRegs]) (by simp))).trans hF.scale,
     (regEq (hk .X21 (by simp [calleeRegs]) (by simp))).trans hF.output⟩
   have h24 := hnew .X24 (.lit 256) (by simp) rfl
-  refine count_pairs guard count start pair hpre hmul (by decide) hl hp hc h24 (fun h ↦ by cases h)
-    (ker_after_fill hn (by decide) hl hker hmem) hs ?_
+  refine count_pairs guard count start pair hpre hmul (by native_decide) hl hp hc h24 (fun h ↦ by cases h)
+    (ker_after_fill hn (by native_decide) hl hker hmem) hs ?_
   intro st' hp' hb' hk' hx hr
   have hkeep (r : XReg) (hrc : r ∈ calleeRegs) (hn : r ∉ [.X28, .X24, .X25, .X27, .X23, .X29]) :
       st'.data.regs.getXReg r = st.data.regs.getXReg r := by
@@ -385,11 +385,11 @@ theorem first_level {m : MachineData} {pc pg pe : Int64} (fill : FirstFill pc pg
     (regEq (hkeep .X21 (by simp [calleeRegs]) (by simp))).trans hc.output⟩, ?_, ?_, ?_, ?_, ?_⟩ hk'
   · exact (regEq (hkeep .X22 (by simp [calleeRegs]) (by simp))).trans
       ((hnew .X22 firstArg (by simp) rfl).trans ha)
-  · exact hx .X24 (.lit 256) (by simp) (by simp [calleeRegs]) (by decide) (by decide) (by decide)
-  · exact hx .X25 (.lit 768) (by simp) (by simp [calleeRegs]) (by decide) (by decide) (by decide)
+  · exact hx .X24 (.lit 256) (by simp) (by simp [calleeRegs]) (by native_decide) (by native_decide) (by native_decide)
+  · exact hx .X25 (.lit 768) (by simp) (by simp [calleeRegs]) (by native_decide) (by native_decide) (by native_decide)
   · exact (regEq (hkeep .X26 (by simp [calleeRegs]) (by simp))).trans
       (hnew .X26 (.lit 192) (by simp) rfl)
-  · exact (hx .X27 pointBytes (by simp) (by simp [calleeRegs]) (by decide) (by decide) (by decide)).trans
+  · exact (hx .X27 pointBytes (by simp) (by simp [calleeRegs]) (by native_decide) (by native_decide) (by native_decide)).trans
       (pointBytes_eval m st.data hn.np13 ((regEq (hk .X23 (by simp [calleeRegs]) (by simp))).trans hF.npv))
 
 theorem later_level {m : MachineData} {last : Bool} {pc pg pe : Int64} {l : Nat}
@@ -415,7 +415,7 @@ theorem later_level {m : MachineData} {last : Bool} {pc pg pe : Int64} {l : Nat}
     (fun _ ↦ (kr .X25 (by simp [calleeRegs])).trans hL.x25) (ker_after_fill hn h8 hl hker hmem) hs ?_
   intro st' hp' hb' hk' hx hr
   have hsize := (regEq (hr .X19 (by simp [calleeRegs]) (by cases last <;> simp [countReg])
-    (by cases last <;> decide) (by cases last <;> decide) (by cases last <;> decide))).trans hc.size
+    (by cases last <;> native_decide) (by cases last <;> native_decide) (by cases last <;> native_decide))).trans hc.size
   refine cont st' hp' hb' hsize ?_ hk'
   intro h; subst last
   have he (r : XReg) (hrc : r ∈ calleeRegs) (hne : r ∉ [.X28, .X24, .X25, .X23, .X29]) :
@@ -425,8 +425,8 @@ theorem later_level {m : MachineData} {last : Bool} {pc pg pe : Int64} {l : Nat}
   exact ⟨⟨hb', hsize, (he .X20 (by simp [calleeRegs]) (by simp)).trans hL.scale,
     (he .X21 (by simp [calleeRegs]) (by simp)).trans hL.output⟩,
     (he .X22 (by simp [calleeRegs]) (by simp)).trans hL.base,
-    hx .X24 (.lit 256) (by simp) (by simp [calleeRegs]) (by decide) (by decide) (by decide),
-    hx .X25 (.lit 768) (by simp) (by simp [calleeRegs]) (by decide) (by decide) (by decide),
+    hx .X24 (.lit 256) (by simp) (by simp [calleeRegs]) (by native_decide) (by native_decide) (by native_decide),
+    hx .X25 (.lit 768) (by simp) (by simp [calleeRegs]) (by native_decide) (by native_decide) (by native_decide),
     (he .X26 (by simp [calleeRegs]) (by simp)).trans hL.x26,
     (he .X27 (by simp [calleeRegs]) (by simp)).trans hL.endp⟩
 

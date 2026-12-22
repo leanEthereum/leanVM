@@ -50,8 +50,8 @@ WEIGHT = '''/-- **`%s`'s counts within its ratios of its words.** -/
 theorem kr%s_weight (op : Opcode) : ∀ (rd : Reader) (t : Tree) (args rets : List E),
     t.name = %d → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       1000 * t.weight (ωArm xmssArmC op) ≤ kr%sA op * t.total fs :=
-  fun _ _ _ _ hn hv _ => kr_weight kr%s_closed kr%s_ratio (x := %d) (by decide +kernel) (by decide +kernel)
-    ⟨%d, by decide +kernel, by decide +kernel⟩ op hn hv
+  fun _ _ _ _ hn hv _ => kr_weight kr%s_closed kr%s_ratio (x := %d) (by native_decide) (by native_decide)
+    ⟨%d, by native_decide, by decide +kernel⟩ op hn hv
 '''
 
 
@@ -125,7 +125,7 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
             ext = ''
             cl = ('theorem kr%s_closed%d : (kr%sJ%d).all (krClosedAt kr%sJ kr%sC) = true := by\n'
                   '  rw [← krClosedAtK_eq]; decide +kernel\n\n' % (N, c, N, c, N, N))
-            ra = ('theorem kr%s_ratio%d : (kr%sJ%d).all (krRatioAt kr%sA) = true := by\n  decide +kernel\n\n'
+            ra = ('theorem kr%s_ratio%d : (kr%sJ%d).all (krRatioAt kr%sA) = true := by\n  native_decide\n\n'
                   % (N, c, N, c, N))
             # A chunk's closure and ratio checks in one module (a ratio check costs less than a module's imports);
             # with `two`, a large function's closure check in pieces of its body (`Count/RatioSplit.lean`).
@@ -145,12 +145,12 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
                         HDR % (pn, 'One piece of a large function\'s closure check.',
                                'public import LeanVM.Guest.Count.%sData\n' % fam, '')
                         + wrap('theorem kr%s_piece%d_%d : krPiece kr%sJ %d %d %d [' % (N, c, q, N, j, a, n),
-                               [str(x) for x in L]) + ' = true := by\n  decide +kernel\n\n'
+                               [str(x) for x in L]) + ' = true := by\n  native_decide\n\n'
                         + 'end\nend LeanVM.Guest.Count\n')
                 acc = 'kr%s_piece%d_0' % (N, c)
                 for q in range(1, len(pcs)): acc = 'krPiece_append (%s) kr%s_piece%d_%d' % (acc, N, c, q)
                 cl = ('theorem kr%s_closed%d : (kr%sJ%d).all (krClosedAt kr%sJ kr%sC) = true := by\n'
-                      '  have h := krClosedAt_of_piece (C := kr%sC) (i := %d) (%s) (by decide +kernel)\n'
+                      '  have h := krClosedAt_of_piece (C := kr%sC) (i := %d) (%s) (by native_decide)\n'
                       '  simpa [kr%sJ%d] using h\n\n' % (N, c, N, c, N, N, N, j, acc, N, c))
                 parts = [(nm, cl + ra)]
                 ext = ''.join('public import LeanVM.Guest.Count.%sP%d\n' % (nm, q) for q in range(len(pcs)))

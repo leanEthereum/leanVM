@@ -61,7 +61,7 @@ theorem cp_honest_pops {lm : ℕ} {hs : List ℕ} {ekb esq : ℕ} {rd : Reader} 
     List.take_of_length_le (by rw [hl])]
 
 theorem cp_exactFree : ExactFreeG fn_idx% «certify_placement» :=
-  exactFreeG_of (j := idx% «certify_placement») (by decide +kernel)
+  exactFreeG_of (j := idx% «certify_placement») (by native_decide)
 
 namespace ChildSegs
 

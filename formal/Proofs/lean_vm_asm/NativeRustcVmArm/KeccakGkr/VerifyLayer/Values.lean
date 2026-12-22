@@ -49,7 +49,7 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have cx := ctx h
   have hF := bounds_frame.trans h.1.2.1
   have hfr := (Bus.frame_mapped h.1 bounds_frame).2
-  refine block h hb (blk hp b42_in_code (by simp [b42])) e42 hpc rfl (by decide)
+  refine block h hb (blk hp b42_in_code (by simp [b42])) e42 hpc rfl (by native_decide)
     fun st1 hb1 hm1 hc1 ↦ ?_
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (wf_fr h hb) rfl
   have ho1 : st1.data.regs.X0.toBitVec = loc m0 2752 := hm1.regs .X0 (.ptr 0 2752) rfl
@@ -66,11 +66,11 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have hv0 : st1.data.regs.getXReg .X21 = v.c0 := UInt64.toBitVec_inj.mp ((hm1.regs .X21 _ rfl).trans ld0)
   have hv1 : st1.data.regs.getXReg .X29 = v.c1 := UInt64.toBitVec_inj.mp ((hm1.regs .X29 _ rfl).trans ld1)
   have hv2 : st1.data.regs.getXReg .X22 = v.c2 := UInt64.toBitVec_inj.mp ((hm1.regs .X22 _ rfl).trans ld2)
-  refine zero_call h hb1 hz (o := 2752) (n := 72) (by decide) (next := Host.addrOf (k + b43Offset))
+  refine zero_call h hb1 hz (o := 2752) (n := 72) (by native_decide) (next := Host.addrOf (k + b43Offset))
     (by simpa only [PcOk, Nat.add_assoc, b42_next] using hc1) ho1 hl1 fun m2 hb2 hg hk hmem ↦ ?_
   have ht2 : TStateAt m2.dmem (tA m0) a s₁ := (hd1.symm ▸ ht).frame hk (fun _ hw ↦
-    Bus.Gkr.frame_not_tstate cx (range_sub hfr (show 2752 + 72 ≤ frameBytes by decide) hw)) hmem
-  refine block h hb2 (blk hp b43_in_code (by simp [b43])) e43 rfl rfl (by decide)
+    Bus.Gkr.frame_not_tstate cx (range_sub hfr (show 2752 + 72 ≤ frameBytes by native_decide) hw)) hmem
+  refine block h hb2 (blk hp b43_in_code (by simp [b43])) e43 rfl rfl (by native_decide)
     fun st2 hb3 hm2 hc2 ↦ ?_
   have hdm2 : st2.data.dmem = m2.dmem := hm2.dmem_eq (wf_fr h hb2) rfl
   have hx2 : st2.data.regs.X0.toBitVec = tA m0 :=
@@ -78,17 +78,17 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       ((hg .X20 rfl).trans (Bus.Gkr.reg_of hm1 (r' := .X20) rfl))) |>.trans hx
   have ho2 : st2.data.regs.X1.toBitVec = loc m0 2752 := hm2.regs .X1 (.ptr 0 2752) rfl
   have hn2 : st2.data.regs.X2.toNat = 3 := congrArg BitVec.toNat (hm2.regs .X2 (.lit 3) rfl)
-  refine read_call h hb3 (hdm2.symm ▸ ht2) hr (o := 2752) (n := 3) (by decide)
+  refine read_call h hb3 (hdm2.symm ▸ ht2) hr (o := 2752) (n := 3) (by native_decide)
     (next := Host.addrOf (k + b44Offset)) (by simpa only [PcOk, Nat.add_assoc, b43_next] using hc2)
     hx2 ho2 hn2 fun m3 hb4 hret hout hg3 hmem3 ↦ ?_
-  refine block h hb4 (blk hp b44_in_code (by simp [b44])) e44 rfl rfl (by decide)
+  refine block h hb4 (blk hp b44_in_code (by simp [b44])) e44 rfl rfl (by native_decide)
     fun st3 hb5 hm3 hc3 ↦ ?_
   have hd3 : st3.data.dmem = m3.dmem := hm3.dmem_eq (wf_fr h hb4) rfl
   have hbr := branch_at hc3
   cases hR : (readScalars 3).run s₁ with
   | none =>
     have hz0 : m3.regs.getXReg .X0 = 0 := by rw [hR] at hret; exact hret
-    have hpc' := hbr.1 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, hz0]; decide)
+    have hpc' := hbr.1 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, hz0]; native_decide)
     have he : Labels.label label_36 = Host.addrOf (k + b75Offset) := hp.label (j := b75Offset) label_36_at
     have hnil : runL s c m0 = none := by rw [hrun, rest5, hR]; rfl
     exact reject hp h (hpc'.trans he) hb5 hnil
@@ -96,21 +96,21 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     obtain ⟨tv, ts⟩ := out
     have ho3 : m3.regs.getXReg .X0 = 1 := by rw [hR] at hret; exact hret
     have hpc' : st3.pc = Host.addrOf (k + b45Offset) := by
-      have hh := hbr.2 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, ho3]; decide)
+      have hh := hbr.2 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, ho3]; native_decide)
       simpa only [Nat.add_assoc, b44_next] using hh
     obtain ⟨htv, hts⟩ := hout tv ts hR
     have hkeep {o n : Nat} (hon : o + n ≤ frameBytes) (hd : o + n ≤ 2752 ∨ 3592 ≤ o) :
         NativeRustcVm.Layout.Same st.data.dmem st3.data.dmem (loc m0 o) n := by
       have hh := local_same h hb3 (N := readScalarsStack) (o := o) (n := n) (p := 2752) (l := 72)
-        (by decide) hon (by decide) (by omega) hmem3
+        (by native_decide) hon (by native_decide) (by omega) hmem3
       intro i hi
       rw [hd3, hh i hi, hdm2, ← hd1]
       apply hmem
       rw [NativeRustcVm.addr_add_add]
-      exact Bus.Gkr.not_loc hF (show 2752 + 72 ≤ frameBytes by decide) (by omega) (by omega)
+      exact Bus.Gkr.not_loc hF (show 2752 + 72 ≤ frameBytes by native_decide) (by omega) (by omega)
     have hs3 : WordAt st3.data.dmem (loc m0 72) m0.regs.X4 :=
-      NativeRustcVm.Layout.WordAt.of_same hs (hkeep (o := 72) (n := 8) (by decide) (.inl (by decide))) (by decide)
-    refine block h hb5 (blk hp b45_in_code (by simp [b45])) e45 hpc' rfl (by decide)
+      NativeRustcVm.Layout.WordAt.of_same hs (hkeep (o := 72) (n := 8) (by native_decide) (.inl (by native_decide))) (by native_decide)
+    refine block h hb5 (blk hp b45_in_code (by simp [b45])) e45 hpc' rfl (by native_decide)
       fun st4 hb6 hm4 hc4 ↦ ?_
     have hd4 : st4.data.dmem = st3.data.dmem := hm4.dmem_eq (wf_fr h hb5) rfl
     have hss : (Env.ofMachine st3.data [(base m0 frameBytes, frameBytes)]).load 0 72 8 = (sA m0) := load_word hs3
@@ -122,7 +122,7 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       have hh := hm4.regs .X26 _ rfl
       simp only [Sym.eval, hss, BinOp.apply, Sym.low_W64, Sym.ext_W64] at hh
       exact hh
-    refine zero_call h hb6 hz (o := 2824) (n := 768) (by decide) (next := Host.addrOf (k + b46Offset))
+    refine zero_call h hb6 hz (o := 2824) (n := 768) (by native_decide) (next := Host.addrOf (k + b46Offset))
       (by simpa only [PcOk, Nat.add_assoc, b45_next] using hc4) ho4 hn4 fun m4 hb7 hg4 hk4 hmem4 ↦ ?_
     have hreg (r : XReg) (hsv : calleeSaved r = true)
         (h_a : st4.data.regs.getXReg r = st3.data.regs.getXReg r)
@@ -140,13 +140,13 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       (congrArg UInt64.toBitVec (hg4 .X26 rfl)).trans hx26,
       congrArg UInt64.toBitVec ((hg4 .X28 rfl).trans hx28)⟩
     have hts4 : TStateAt m4.dmem (tA m0) a ts := (hd4.symm ▸ hd3.symm ▸ hts).frame hk4 (fun _ hw ↦
-      Bus.Gkr.frame_not_tstate cx (range_sub hfr (show 2824 + 768 ≤ frameBytes by decide) hw)) hmem4
+      Bus.Gkr.frame_not_tstate cx (range_sub hfr (show 2824 + 768 ≤ frameBytes by native_decide) hw)) hmem4
     have hsz := NativeRustcVm.Sumcheck.readScalars_size hR
     have htv4 : EWsAt m4.dmem (loc m0 2752) tv.toList :=
       NativeRustcVm.BytesAt.of_sameOutside (hd4.symm ▸ hd3.symm ▸ htv) hmem4 fun i hi hq ↦ by
         rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsz] at hi
         rw [NativeRustcVm.addr_add_add] at hq
-        exact Bus.Gkr.not_loc hF (show 2824 + 768 ≤ frameBytes by decide) (by unfold frameBytes; omega) (by omega) hq
+        exact Bus.Gkr.not_loc hF (show 2824 + 768 ≤ frameBytes by native_decide) (by unfold frameBytes; omega) (by omega) hq
     have hrun' : runL s c m0 =
         (if checkB c (sumE (keccakInstanceWeights ch)) lp tv v then rest6 ch pt lp tv ts else none) := by
       rw [hrun, rest5, hR]
@@ -155,17 +155,17 @@ theorem values_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     · have h₀ : BeforeLocal m0 st.data.dmem st2.data.dmem := by
         rw [hdm2, ← hd1]
         exact NativeRustcVm.SameOutside.mono hmem fun _ hq ↦
-          .inl (cx.inRange_frame (range_sub hfr (show 2752 + 72 ≤ frameBytes by decide) hq))
-      have h₁ := before_call h hb3 (N := readScalarsStack) (o := 2752) (n := 72) (by decide) (by decide) hmem3
+          .inl (cx.inRange_frame (range_sub hfr (show 2752 + 72 ≤ frameBytes by native_decide) hq))
+      have h₁ := before_call h hb3 (N := readScalarsStack) (o := 2752) (n := 72) (by native_decide) (by native_decide) hmem3
       have h₂ : BeforeLocal m0 m3.dmem m4.dmem := by
         rw [← hd3, ← hd4]
         exact NativeRustcVm.SameOutside.mono hmem4 fun _ hq ↦
-          .inl (cx.inRange_frame (range_sub hfr (show 2824 + 768 ≤ frameBytes by decide) hq))
+          .inl (cx.inRange_frame (range_sub hfr (show 2824 + 768 ≤ frameBytes by native_decide) hq))
       exact h₀.trans (h₁.trans h₂)
     · intro o n hon hd
       refine (hkeep hon hd).trans ?_
       intro i hi
-      rw [NativeRustcVm.addr_add_add, hmem4 _ (Bus.Gkr.not_loc hF (show 2824 + 768 ≤ frameBytes by decide)
+      rw [NativeRustcVm.addr_add_add, hmem4 _ (Bus.Gkr.not_loc hF (show 2824 + 768 ≤ frameBytes by native_decide)
         (by omega) (by omega)), hd4]
     · intro r hh
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hh

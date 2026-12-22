@@ -62,7 +62,7 @@ public section
 theorem F_le : 288 ≤ NS := by show _ ≤ 288 + max _ _; omega
 theorem le_rs : 288 + readScalarsStack ≤ NS := by show _ ≤ 288 + max _ _; omega
 theorem le_bl : 288 + buildLayoutStack ≤ NS := by show _ ≤ 288 + max _ _; omega
-theorem slots_ge : ∀ p ∈ slots, 248 ≤ p.1 ∧ p.1 + 8 ≤ 288 := by decide
+theorem slots_ge : ∀ p ∈ slots, 248 ≤ p.1 ∧ p.1 + 8 ≤ 288 := by native_decide
 
 /-- `test` of an `Option<()>`'s AL against zero. -/
 theorem okWord_test (b : Bool) : decide ((okWord b).toNat = 0) = !b := by cases b <;> rfl

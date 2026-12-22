@@ -68,7 +68,7 @@ sym_block run_b7 := exec b7 exitS
 
 
 public theorem b1_mem : ∀ w ∈ (after b1 loopS).mem, w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 142 := by
-  decide +kernel
+  native_decide
 
 public theorem b1_kids :
     (∀ i < 8, findWrite 0 (80 + i) (after b1 loopS).mem = some (vK1a, i)) ∧
@@ -77,7 +77,7 @@ public theorem b1_kids :
     (∀ i < 8, findWrite 0 (100 + i) (after b1 loopS).mem = some (vK2a, i)) ∧
     (∀ i < 8, findWrite 0 (108 + i) (after b1 loopS).mem = some (vK2b, i)) ∧
     (∀ i < 4, findWrite 0 (116 + i) (after b1 loopS).mem = some (vK2c, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_adrs :
     (∀ i < 1, findWrite 0 (120 + i) (after b1 loopS).mem = some (.reg .X26, i)) ∧
@@ -86,47 +86,47 @@ public theorem b1_adrs :
     (∀ i < 4, findWrite 0 (130 + i) (after b1 loopS).mem = some (.lit 0, i)) ∧
     (∀ i < 4, findWrite 0 (134 + i) (after b1 loopS).mem = some (vA5, i)) ∧
     (∀ i < 4, findWrite 0 (138 + i) (after b1 loopS).mem = some (vA6, i)) := by
-  decide +kernel
+  native_decide
 
 
 public theorem b6_mem : ∀ w ∈ (after b6 callS).mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 36 := by
-  decide +kernel
+  native_decide
 
 public theorem b6_find :
     (∀ i < 8, findWrite 0 (16 + i) (after b6 callS).mem = some (.load 0 144 8, i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b6 callS).mem = some (.load 0 152 8, i)) ∧
     (∀ i < 4, findWrite 0 (32 + i) (after b6 callS).mem = some (.load 0 160 4, i)) := by
-  decide +kernel
+  native_decide
 
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 624 := by
-  decide +kernel
+  native_decide
 
 public theorem b0_out : ∀ i < 8, findWrite 0 (8 + i) (after b0 entryS).mem = some (.reg .X0, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_slots : ∀ p ∈ slotList, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_cur :
     (∀ i < 8, findWrite 0 (16 + i) (after b0 entryS).mem = some (.load 1 0 8, i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b0 entryS).mem = some (.load 1 8 8, i)) ∧
     (∀ i < 4, findWrite 0 (32 + i) (after b0 entryS).mem = some (.load 1 16 4, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b7_mem : ∀ w ∈ (after b7 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 20 := by
-  decide +kernel
+  native_decide
 
 public theorem b7_out :
     (∀ i < 8, findWrite 1 (0 + i) (after b7 exitS).mem = some (.load 0 16 8, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b7 exitS).mem = some (.load 0 24 8, i)) ∧
     (∀ i < 4, findWrite 1 (16 + i) (after b7 exitS).mem = some (.load 0 32 4, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b7_slots : ∀ p ∈ slotList, (after b7 exitS).reg p.2 = some (.load 0 p.1 8) := by
-  decide +kernel
+  native_decide
 
-public theorem b7_sp : (after b7 exitS).sp = .ptr 0 624 := by decide +kernel
+public theorem b7_sp : (after b7 exitS).sp = .ptr 0 624 := by native_decide
 
 end NativeRustcArm.TreeFold

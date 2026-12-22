@@ -42,14 +42,14 @@ set_option Elab.async false
 sym_block run_b6 := exec b6 s6
 
 public theorem b6_mem : ∀ w ∈ (after b6 s6).mem, w.r = 0 ∧ 1840 ≤ w.off ∧ w.off + w.n ≤ 1894 := by
-  decide +kernel
+  native_decide
 
 public theorem b6_regs : (after b6 s6).reg .X0 = some (.ptr 0 184) ∧
     (after b6 s6).reg .X1 = some (.lit 0) ∧ (after b6 s6).reg .X2 = some (.lit 344) ∧
     (after b6 s6).reg .X19 = some (.reg .X19) ∧ (after b6 s6).reg .X28 = some (.reg .X28) := by
-  decide +kernel
+  native_decide
 
-public theorem b6_keeps : KeepsS (after b6 s6) := by decide +kernel
+public theorem b6_keeps : KeepsS (after b6 s6) := by native_decide
 
 public theorem b6_cov : covers (after b6 s6).mem 0 1840 8 (.load 0 1816 8) = true ∧
     covers (after b6 s6).mem 0 1848 8 (.load 0 1824 8) = true ∧
@@ -60,6 +60,6 @@ public theorem b6_cov : covers (after b6 s6).mem 0 1840 8 (.load 0 1816 8) = tru
     covers (after b6 s6).mem 0 1882 4 (.load 0 116 4) = true ∧
     covers (after b6 s6).mem 0 1886 4 (.load 0 136 4) = true ∧
     covers (after b6 s6).mem 0 1890 4 (.un .rev .W32 (.reg .X28)) = true := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.WotsLeaf

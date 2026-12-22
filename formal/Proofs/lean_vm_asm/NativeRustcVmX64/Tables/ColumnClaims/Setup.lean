@@ -70,7 +70,7 @@ private theorem ltW_eval {env : Env} {o b v : Nat} (hv : env.load 1 o 8 = BitVec
 
 theorem valBytes_eval {env : Env} {t n : Nat} (hc : env.load 1 (4024 * t + 728) 8 = BitVec.ofNat 64 n)
     (hn : n ≤ 137) : (valBytes t).eval env = BitVec.ofNat 64 (24 * n) := by
-  have hlt := ltW_eval hc (show n < 138 by omega) (by decide)
+  have hlt := ltW_eval hc (show n < 138 by omega) (by native_decide)
   simp only [valBytes, Sym.eval, hlt, ↓reduceIte]
   change env.load 1 (4024 * t + 728) 8 * 8 + env.load 1 (4024 * t + 728) 8 * 8 * 2 = _
   rw [hc]
@@ -82,7 +82,7 @@ theorem valBytes_eval {env : Env} {t n : Nat} (hc : env.load 1 (4024 * t + 728) 
 
 theorem emptyTest_eval {env : Env} {t n : Nat} (hc : env.load 1 (4024 * t + 728) 8 = BitVec.ofNat 64 n)
     (hn : n ≤ 137) : (emptyTest t).eval env = decide (n = 0) := by
-  rw [emptyTest, eval_test, valBytes_eval hc hn, ofNat_beq (by omega) (by decide)]
+  rw [emptyTest, eval_test, valBytes_eval hc hn, ofNat_beq (by omega) (by native_decide)]
   simp
 
 structure CountAt (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Regs) (t : Nat)
@@ -95,7 +95,7 @@ structure CountAt (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Re
 theorem valueStart_eval {env : Env} {x : Sym} {t n : Nat} {R : Regs}
     (hx : x.eval env = reg m0 .rdi) (hc : env.load 1 (4024 * t + 728) 8 = BitVec.ofNat 64 n)
     (hn : n ≤ 137) : (valueStart R t x).eval env = valAddr m0 t := by
-  have hlt := ltW_eval hc (show n < 138 by omega) (by decide)
+  have hlt := ltW_eval hc (show n < 138 by omega) (by native_decide)
   have he : 4024 * t + 736 - 8 = 4024 * t + 728 := by omega
   cases R <;> simp only [valueStart, he, Sym.eval, SBool.eval, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] <;>
     rw [addE_eval, hx, valAddr]
@@ -158,7 +158,7 @@ theorem point_step {R : Regs} {t : Nat} {pc next : Int64} {lLoop : Label}
     · unfold PointS; rw [ite_eq_right h]; exact evalEnv_match hc.frame
   have hlen : env.load 1 (4024 * t) 8 = BitVec.ofNat 64 (plen ev t) := by
     rw [show env = EvalEnv m0 st.data from rfl, evalEnv_load]; exact plen_word hpre (same_ev hpre hc.frame.body) ht
-  have hlt := ltW_eval hlen (show plen ev t < 31 by have := plen_le hpre ht; omega) (by decide)
+  have hlt := ltW_eval hlen (show plen ev t < 31 by have := plen_le hpre ht; omega) (by native_decide)
   refine code.run hwf (fun _ h ↦ by cases h) hm hpc fun st' _ hm' ⟨hr, hmem⟩ hpc' ↦ ?_
   have hd := hm'.dmem_eq hwf hmem
   have hsp : rspOf st'.data = rspOf st.data :=

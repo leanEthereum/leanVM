@@ -59,9 +59,9 @@ def projectLit : List ℕ := [1, 140737488355327, 43218598786281, 32136906789799
   101951566367639, 112771593653537, 102871349771039, 126754541004432, 60819261648545,
   20682647020959, 30409630824272, 11891857888673, 6939470531743, 76314673122000, 70368744177664]
 
-theorem rmfeEmbed_eq : rmfeEmbed = embedLit := by decide +kernel
+theorem rmfeEmbed_eq : rmfeEmbed = embedLit := by native_decide
 
-theorem rmfeProject_eq : rmfeProject = projectLit := by decide +kernel
+theorem rmfeProject_eq : rmfeProject = projectLit := by native_decide
 
 theorem rmfeEmbed_length : rmfeEmbed.length = 16 := by rw [rmfeEmbed_eq]; rfl
 
@@ -116,7 +116,7 @@ def rmfeOk (emb proj : List ℕ) : Bool :=
     parity64 (proj.getD i 0 &&& clmulN (emb.getD a 0) (emb.getD b 0)) == (i == a && a == b)
 
 /-- **The embedding lemma**, checked by the kernel on the literals. -/
-theorem rmfeOk_lit : rmfeOk embedLit projectLit = true := by decide +kernel
+theorem rmfeOk_lit : rmfeOk embedLit projectLit = true := by native_decide
 
 private theorem testBit_natOfBits :
     ∀ (M : List Bool) (c : ℕ), (natOfBits M).testBit c = M.getD c false

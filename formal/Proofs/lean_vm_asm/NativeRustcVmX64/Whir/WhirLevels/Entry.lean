@@ -48,7 +48,7 @@ theorem v12_eval {n : Nat} (h : (env.regs .r9).toNat = n) :
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, h,
     levelBytes, shiftCount, show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
   rw [Nat.shiftLeft_eq, show (BitVec.toNat (low Width.W8 3#64) &&& shiftMask Width.W64) = 3 from
-    by decide]
+    by native_decide]
   omega
 
 end

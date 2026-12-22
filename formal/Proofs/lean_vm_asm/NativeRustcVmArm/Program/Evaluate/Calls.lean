@@ -53,7 +53,7 @@ theorem LS.move (hs : LS m0 b acc st) (hf : Fr m0 st') (n : Nat)
     (congrArg UInt64.toBitVec (hr .X29 (by simp [liveRegs]))).trans hs.x29, ho, hc, hl⟩
 
 /-- The loop's registers are all callee-saved. -/
-theorem live_saved : ∀ r ∈ liveRegs, calleeSaved r = true := by decide
+theorem live_saved : ∀ r ∈ liveRegs, calleeSaved r = true := by native_decide
 
 /-- Recover a symbolic block's register equalities on the loop registers. -/
 theorem live_kept [Labels] {S₀ S : SState} (hm₀ : Match (Env.ofMachine st [(fb m0, 224)]) S₀ st)
@@ -78,9 +78,9 @@ theorem LS.callLocal (h : P m0) (hs : LS m0 b acc st) {N o : Nat} (hle : 224 + N
   have hfr := hs.fr.call_out h.st hle (by omega : o + 24 ≤ 224)
     (fun p hp ↦ ⟨le_trans hhi (slots_ge p hp), slots_le p hp⟩) hchange hsv
   exact hs.move hfr acc.2 (fun r hr ↦ hsv.1 r (live_saved r hr))
-    (word_call_keep h hs.fr hle (o := 8) (by decide) hw
+    (word_call_keep h hs.fr hle (o := 8) (by native_decide) hw
       (fun i hi ↦ fr_not_in h (by omega) (by omega) (.inl (by omega))) hs.out)
-    (word_call_keep h hs.fr hle (o := 16) (by decide) hw
+    (word_call_keep h hs.fr hle (o := 16) (by native_decide) hw
       (fun i hi ↦ fr_not_in h (by omega) (by omega) (.inl (by omega))) hs.cur)
     (low_call_keep h hs.fr hle hw (fun i hi ↦ low_not_frame h (by omega) hi) hs.low)
 
@@ -103,7 +103,7 @@ theorem callEq (hp : Placed code k) (h : P m0)
   rw [← after_eq run_b5] at hm
   have hfr := hs.fr.of_regs hm₀ hm hwf rfl hk5 hw5
   have hd := hm.dmem_eq hwf hw5
-  have hsc : LS m0 b acc mc.data := hs.move hfr acc.2 (live_kept hm₀ hm (by decide))
+  have hsc : LS m0 b acc mc.data := hs.move hfr acc.2 (live_kept hm₀ hm (by native_decide))
     (hd ▸ hs.out) (hd ▸ hs.cur) (hd ▸ hs.low)
   have a0 : mc.data.regs.X0.toBitVec = fb m0 + BitVec.ofNat 64 24 := hm.regs .X0 _ rfl
   have a1 : mc.data.regs.X1.toNat = hN m0 := (congrArg BitVec.toNat (hm.regs .X1 _ rfl)).trans hs.x24
@@ -111,14 +111,14 @@ theorem callEq (hp : Placed code k) (h : P m0)
   have a4 : mc.data.regs.X4.toNat = hN m0 := (congrArg BitVec.toNat (hm.regs .X4 _ rfl)).trans hs.x24
   have a2 : mc.data.regs.X2.toNat = b := by
     show (mc.data.regs.getXReg .X2).toBitVec.toNat = _
-    rw [hm.regs .X2 (.bin .sub .W64 (.reg .X25) (.lit 1)) (by decide)]
+    rw [hm.regs .X2 (.bin .sub .W64 (.reg .X25) (.lit 1)) (by native_decide)]
     sym_simp
     rw [Env.ofMachine_regs]
     change (s.data.regs.X25.toBitVec - 1#64).toNat = b
     rw [toNat_sub_ofNat (j := 1) (by change 1 ≤ s.data.regs.X25.toNat; rw [hs.x25]; omega)]
     change s.data.regs.X25.toNat - 1 = b
     rw [hs.x25, Nat.add_sub_cancel]
-  have hle : 224 + eqEvalFnStack ≤ NE := by decide
+  have hle : 224 + eqEvalFnStack ≤ NE := by native_decide
   have hpt : SliceOk mc.data mc.data.regs.X3 mc.data.regs.X4 eqEvalFnStack := by
     unfold SliceOk
     rw [a3, a4]
@@ -130,7 +130,7 @@ theorem callEq (hp : Placed code k) (h : P m0)
     obtain ⟨hr, ho⟩ := WhirIn.sub hp' he
     exact ⟨hfr.readable hr, hfr.offStack h.st hle ho⟩
   have hpre : EqEvalFnOfProgramEvaluatePre mc.data := by
-    have ho := frame_arg h hfr hle (o := 24) (n := 24) (by decide) (by decide)
+    have ho := frame_arg h hfr hle (o := 24) (n := 24) (by native_decide) (by native_decide)
     refine ⟨hfr.stackOk h.st rfl hle, ?_, hpt, a0 ▸ ho.1, a0 ▸ ho.2⟩
     rw [a1, a4, Nat.min_self]
     unfold hN
@@ -138,7 +138,7 @@ theorem callEq (hp : Placed code k) (h : P m0)
   refine call_then hpc' hef hpre fun s' hret ⟨he, hsame, hsv⟩ ↦ .done _ ?_
   rw [a0] at hsame
   refine ⟨hret.trans (by rw [Nat.add_assoc, b5_next]),
-    hsc.callLocal h hle (by decide) (by decide) hsame hsv, ?_⟩
+    hsc.callLocal h hle (by native_decide) (by native_decide) hsame hsv, ?_⟩
   rw [a0, a1, a2] at he
   rw [hpt_size]
   unfold slice at he
@@ -154,18 +154,18 @@ private theorem block_call_frame (h : P m0) {mc st' : MachineData} (hfr : Fr m0 
     (hsame : SameOutside mc.dmem st'.dmem (fun p ↦ InRange (fb m0 + BitVec.ofNat 64 72) 32 p ∨
       InRange (fb m0 + BitVec.ofNat 64 16) 8 p ∨ InRange (stackBelow mc programBlockValueStack)
         programBlockValueStack p)) (hsv : Saved mc st') : Fr m0 st' := by
-  have hle : 224 + programBlockValueStack ≤ NE := by decide
+  have hle : 224 + programBlockValueStack ≤ NE := by native_decide
   refine hfr.change hsame (fun p hp ↦ ?_) (fun q hq i hi hp ↦ ?_)
     (fun r hr _ ↦ hsv.1 r hr) hsv.2.1 hsv.2.2
   · rcases hp with ho | hc | hs
-    · exact .inr (inRange_frame_sub h.st F_le (by decide) ho)
-    · exact .inr (inRange_frame_sub h.st F_le (by decide) hc)
+    · exact .inr (inRange_frame_sub h.st F_le (by native_decide) ho)
+    · exact .inr (inRange_frame_sub h.st F_le (by native_decide) hc)
     · exact .inr (inRange_stack_sub hs hfr.sp hle h.st.2.1)
   · have hq' := slots_le q hq
     have hq'' := slots_ge q hq
     rcases hp with ho | hc | hh
-    · exact fr_not_in h (by decide) (by omega) (.inr (by omega)) ho
-    · exact fr_not_in h (by decide) (by omega) (.inr (by omega)) hc
+    · exact fr_not_in h (by native_decide) (by omega) (.inr (by omega)) ho
+    · exact fr_not_in h (by native_decide) (by omega) (.inr (by omega)) hc
     · rw [NativeRustcVm.addr_add_add] at hh
       exact fr_not_stack h hfr hle (by omega) hh
 
@@ -193,7 +193,7 @@ theorem callBV (hp : Placed code k) (h : P m0)
   have a3 : mc.data.regs.X3.toBitVec = fb m0 + BitVec.ofNat 64 16 := hm.regs .X3 _ rfl
   have a4 : mc.data.regs.X4 = m0.regs.X5 := (UInt64.toBitVec_inj.mp (hm.regs .X4 _ rfl)).trans hs.x19
   have a5 : mc.data.regs.X5.toNat = 2 ^ lowN m0 := (congrArg BitVec.toNat (hm.regs .X5 _ rfl)).trans hs.x22
-  have hle : 224 + programBlockValueStack ≤ NE := by decide
+  have hle : 224 + programBlockValueStack ≤ NE := by native_decide
   have hlowN : 24 * (2 ^ lowN m0) ≤ nL := by rw [← lowW_length]; exact hlw
   have hl : AreaOk m0 (lA m0) (24 * 2 ^ lowN m0) NE := by
     refine ⟨⟨fun i hi ↦ h.l.1.1 i (Nat.lt_of_lt_of_le hi hlowN),
@@ -211,11 +211,11 @@ theorem callBV (hp : Placed code k) (h : P m0)
       apply NativeRustcVm.Apart.symm
       apply NativeRustcVm.Apart.mono_right ha <;> rw [fbo_toNat h ho, fb_toNat h] <;> omega
     refine ⟨hfr.stackOk h.st rfl hle, ⟨hfr.readable h.w.1, hfr.offStack h.st hle h.w.2⟩,
-      ⟨hfr.readable hl.1, hfr.offStack h.st hle hl.2⟩, frame_arg h hfr hle (by decide) (by decide),
-      frame_arg h hfr hle (by decide) (by decide), NativeRustcVm.apart_of_le hf (by decide) (by decide)
-        (.inl (by decide)), hap (by decide) (by decide) (in_frame h h.w.2),
-      hap (by decide) (by decide) (in_frame h hl.2), hap (by decide) (by decide) (in_frame h h.w.2),
-      hap (by decide) (by decide) (in_frame h hl.2)⟩
+      ⟨hfr.readable hl.1, hfr.offStack h.st hle hl.2⟩, frame_arg h hfr hle (by native_decide) (by native_decide),
+      frame_arg h hfr hle (by native_decide) (by native_decide), NativeRustcVm.apart_of_le hf (by native_decide) (by native_decide)
+        (.inl (by native_decide)), hap (by native_decide) (by native_decide) (in_frame h h.w.2),
+      hap (by native_decide) (by native_decide) (in_frame h hl.2), hap (by native_decide) (by native_decide) (in_frame h h.w.2),
+      hap (by native_decide) (by native_decide) (in_frame h hl.2)⟩
   have hr : programBlockValueRes mc.data = x := by
     have hw : WordAt mc.data.dmem (fb m0 + BitVec.ofNat 64 16) acc.2.toUInt64 := hd ▸ hs.cur
     have hcur := NativeRustcVm.wordOf_of_wordAt hw
@@ -236,24 +236,24 @@ theorem callBV (hp : Placed code k) (h : P m0)
     (fun _ hg ↦ hg.elim (fun h' ↦ .inl (.inl h')) (fun h' ↦ h'.elim (fun h' ↦ .inl (.inr h')) .inr))
   have how : WordAt mc.data.dmem (fb m0 + BitVec.ofNat 64 8) m0.regs.X0 := hd ▸ hs.out
   have hlc : EWsAt mc.data.dmem (lA m0) (lowW m0).toList := hd ▸ hs.low
-  have hout := word_call_keep h hfr hle (o := 8) (by decide) hjoin (fun i hi hg ↦ hg.elim
-    (fr_not_in h (o := 8) (o' := 72) (n := 32) (by decide) (by omega) (.inl (by omega)))
-    (fr_not_in h (o := 8) (o' := 16) (n := 8) (by decide) (by omega) (.inl (by omega)))) how
+  have hout := word_call_keep h hfr hle (o := 8) (by native_decide) hjoin (fun i hi hg ↦ hg.elim
+    (fr_not_in h (o := 8) (o' := 72) (n := 32) (by native_decide) (by omega) (.inl (by omega)))
+    (fr_not_in h (o := 8) (o' := 16) (n := 8) (by native_decide) (by omega) (.inl (by omega)))) how
   have hlow := low_call_keep h hfr hle hjoin (fun i hi hg ↦ hg.elim
-    (low_not_frame h (o := 72) (n := 32) (by decide) hi)
-    (low_not_frame h (o := 16) (n := 8) (by decide) hi)) hlc
+    (low_not_frame h (o := 72) (n := 32) (by native_decide) hi)
+    (low_not_frame h (o := 16) (n := 8) (by native_decide) hi)) hlc
   have sel : EWAt s'.data.dmem (fb m0 + BitVec.ofNat 64 24) weight := by
     refine NativeRustcVm.BytesAt.of_sameOutside (hd ▸ hw) hsame fun j hj hp ↦ ?_
     rw [NativeRustcVm.length_ewBytes] at hj
     rcases hp with ho | hcur | hstk
-    · exact fr_not_in h (by decide) (by omega) (.inl (by omega)) ho
-    · exact fr_not_in h (by decide) (by omega) (.inr (by omega)) hcur
+    · exact fr_not_in h (by native_decide) (by omega) (.inl (by omega)) ho
+    · exact fr_not_in h (by native_decide) (by omega) (.inr (by omega)) hcur
     · rw [NativeRustcVm.addr_add_add] at hstk
       exact fr_not_stack h hfr hle (by omega) hstk
   refine ⟨hret.trans (by rw [Nat.add_assoc, b6_next]), hfr', hout, hopt, sel, fun v n hn ↦ ?_⟩
   have hc' := hcur v n (hr.trans hn)
   rw [a3] at hc'
-  exact hs.move hfr' n (fun r h' ↦ (hsv.1 r (live_saved r h')).trans (live_kept hm₀ hm (by decide) r h'))
+  exact hs.move hfr' n (fun r h' ↦ (hsv.1 r (live_saved r h')).trans (live_kept hm₀ hm (by native_decide) r h'))
     hout hc' hlow
 
 end

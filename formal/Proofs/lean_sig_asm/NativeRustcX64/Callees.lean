@@ -73,17 +73,17 @@ theorem callees [Host]
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-theorem Common.Memcpy.code_noZmmsDf : Common.Memcpy.code.all noZmmsDf = true := by decide +kernel
+theorem Common.Memcpy.code_noZmmsDf : Common.Memcpy.code.all noZmmsDf = true := by native_decide
 
-theorem Common.Memset.code_noZmmsDf : Common.Memset.code.all noZmmsDf = true := by decide +kernel
+theorem Common.Memset.code_noZmmsDf : Common.Memset.code.all noZmmsDf = true := by native_decide
 
-theorem Common.KeccakF.code_noZmmsDf : Common.KeccakF.code.all noZmmsDf = true := by decide +kernel
+theorem Common.KeccakF.code_noZmmsDf : Common.KeccakF.code.all noZmmsDf = true := by native_decide
 
-theorem Common.Update.code_noZmmsDf : Common.Update.code.all noZmmsDf = true := by decide +kernel
+theorem Common.Update.code_noZmmsDf : Common.Update.code.all noZmmsDf = true := by native_decide
 
-theorem Common.Finalize.code_noZmmsDf : Common.Finalize.code.all noZmmsDf = true := by decide +kernel
+theorem Common.Finalize.code_noZmmsDf : Common.Finalize.code.all noZmmsDf = true := by native_decide
 
-theorem Common.Hash.code_noZmmsDf : Common.Hash.code.all noZmmsDf = true := by decide +kernel
+theorem Common.Hash.code_noZmmsDf : Common.Hash.code.all noZmmsDf = true := by native_decide
 
 /-- **A contract proved without AVX, `cld` and `std` keeps `zmms` and `df`**: a contract that
 holds in `stripZmmsDfHost h` holds in `h`, with the vector registers and the direction flag

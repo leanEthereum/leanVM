@@ -134,7 +134,7 @@ theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a b n : Na
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
   simp only [UpdatePre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
-  have hN : updateStack ≤ calleeStack := by decide
+  have hN : updateStack ≤ calleeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF hb
   exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, hh, m1, w1, m2, w2, r.apart_off hpre ha hb hd,
@@ -178,7 +178,7 @@ theorem treeFold_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {o s k l 
   simp only [TreeFoldPre]
   rw [h5, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1, ← getXReg_X2 m, h2, ← getXReg_X3 m, h3,
     ← getXReg_X4 m, h4]
-  have hN : treeFoldStack ≤ calleeStack := by decide
+  have hN : treeFoldStack ≤ calleeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ho
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF hs
   obtain ⟨m3, w3⟩ := r.frame_mapped hpre hF hk
@@ -197,7 +197,7 @@ theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {o a : Na
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : FinalizePre m := by
   simp only [FinalizePre]
   rw [← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
-  have hN : finalizeStack ≤ calleeStack := by decide
+  have hN : finalizeStack ≤ calleeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF ho
   exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, hh, m1, w1, m2, w2, r.apart_off hpre ho ha hd,
@@ -208,7 +208,7 @@ theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
     (h0 : RegIs m .X0 (r.off a)) (ha : a + 200 ≤ 16960) : KeccakFPre m := by
   simp only [KeccakFPre]
   rw [← getXReg_X0 m, h0]
-  have hN : keccakFStack ≤ calleeStack := by decide
+  have hN : keccakFStack ≤ calleeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, m1, w1, r.apart_off_below hpre hF ha hN,
     r.apart_rc hpre ha⟩

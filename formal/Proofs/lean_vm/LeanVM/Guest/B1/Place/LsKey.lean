@@ -324,7 +324,7 @@ theorem lsLb_disj (fs : FnId → ℕ) (name sum : FnId) (F : E × E → E → E 
   · simp [resLb, DisjL]
 
 /-- Every entry of `lrsTable` reads few challenges, by the kernel. -/
-theorem lrsTable_small : ∀ e ∈ lrsTable, e.2.1 + e.2.2.1 ≤ 2 ^ 20 := by decide +kernel
+theorem lrsTable_small : ∀ e ∈ lrsTable, e.2.1 + e.2.2.1 ≤ 2 ^ 20 := by native_decide
 
 /-- **`level_residual_slow` at `fp`, its sum's buffer honest**: by its frame, its sum's frame and buffer and its
 loops' trees of `m` words, on every memory holding the buffer and the caller's words. -/

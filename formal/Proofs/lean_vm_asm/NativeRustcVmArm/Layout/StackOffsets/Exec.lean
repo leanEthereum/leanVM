@@ -83,7 +83,7 @@ sym_block run_b23 := exec b23 exitS
 public theorem b1_ret :
     (savedRegs.all fun r ↦ (after b1 (after b0 entryS)).reg r == some (.reg r)) ∧
     (after b1 (after b0 entryS)).sp = .ptr 0 928 ∧ (after b1 (after b0 entryS)).mem = [] := by
-  decide +kernel
+  native_decide
 
 public theorem b2_frame : (after b2 (after b0 entryS)).sp = .ptr 0 0 ∧
     (∀ p ∈ slots, p.1 + 8 ≤ 928 ∧
@@ -91,25 +91,25 @@ public theorem b2_frame : (after b2 (after b0 entryS)).sp = .ptr 0 0 ∧
     (∀ w ∈ (after b2 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 928) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false →
       (after b2 (after b0 entryS)).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
-public theorem b3_keeps : keepsAll regsS (after b3 regsS) keptRegs = true := by decide +kernel
-public theorem b4_keeps : keepsAll regsS (after b4 regsS) keptRegs = true := by decide +kernel
-public theorem b5_keeps : keepsAll regsS (after b5 regsS) keptRegs = true := by decide +kernel
-public theorem b6_keeps : keepsAll regsS (after b6 regsS) keptRegs = true := by decide +kernel
-public theorem b7_keeps : keepsAll regsS (after b7 regsS) keptRegs = true := by decide +kernel
-public theorem b9_keeps : keepsAll regsS (after b9 regsS) keptRegs = true := by decide +kernel
-public theorem b10_keeps : keepsAll regsS (after b10 regsS) keptRegs = true := by decide +kernel
-public theorem b12_keeps : keepsAll regsS (after b12 regsS) keptRegs = true := by decide +kernel
-public theorem b13_keeps : keepsAll regsS (after b13 regsS) keptRegs = true := by decide +kernel
-public theorem b14_keeps : keepsAll regsS (after b14 regsS) keptRegs = true := by decide +kernel
-public theorem b16_keeps : keepsAll regsS (after b16 regsS) keptRegs = true := by decide +kernel
-public theorem b17_keeps : keepsAll regsS (after b17 regsS) keptRegs = true := by decide +kernel
-public theorem b22_keeps : keepsAll regsS (after b22 regsS) keptRegs = true := by decide +kernel
-public theorem b18_keeps : keepsAll wordS (after b18 wordS) keptRegs = true := by decide +kernel
+public theorem b3_keeps : keepsAll regsS (after b3 regsS) keptRegs = true := by native_decide
+public theorem b4_keeps : keepsAll regsS (after b4 regsS) keptRegs = true := by native_decide
+public theorem b5_keeps : keepsAll regsS (after b5 regsS) keptRegs = true := by native_decide
+public theorem b6_keeps : keepsAll regsS (after b6 regsS) keptRegs = true := by native_decide
+public theorem b7_keeps : keepsAll regsS (after b7 regsS) keptRegs = true := by native_decide
+public theorem b9_keeps : keepsAll regsS (after b9 regsS) keptRegs = true := by native_decide
+public theorem b10_keeps : keepsAll regsS (after b10 regsS) keptRegs = true := by native_decide
+public theorem b12_keeps : keepsAll regsS (after b12 regsS) keptRegs = true := by native_decide
+public theorem b13_keeps : keepsAll regsS (after b13 regsS) keptRegs = true := by native_decide
+public theorem b14_keeps : keepsAll regsS (after b14 regsS) keptRegs = true := by native_decide
+public theorem b16_keeps : keepsAll regsS (after b16 regsS) keptRegs = true := by native_decide
+public theorem b17_keeps : keepsAll regsS (after b17 regsS) keptRegs = true := by native_decide
+public theorem b22_keeps : keepsAll regsS (after b22 regsS) keptRegs = true := by native_decide
+public theorem b18_keeps : keepsAll wordS (after b18 wordS) keptRegs = true := by native_decide
 public theorem b20_keeps :
     keepsAll (ixS .X22 .X11) (after b20 (ixS .X22 .X11)) keptRegs = true := by
-  decide +kernel
+  native_decide
 
 public theorem b8_facts : keepsAll quadS { after b8 quadS with mem := [] } keptRegs = true ∧
     (∀ w ∈ (after b8 quadS).mem, w.r = 0 ∧ w.off + w.n ≤ 32) ∧
@@ -120,22 +120,22 @@ public theorem b8_facts : keepsAll quadS { after b8 quadS with mem := [] } keptR
       some (.bin .add .W64 (.reg .X12) (.lit 1), i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b8 quadS).mem =
       some (.bin .add .W64 (.reg .X12) (.lit 2), i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b11_facts : keepsAll wordS { after b11 wordS with mem := [] } keptRegs = true ∧
     (∀ w ∈ (after b11 wordS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b11 wordS).mem = some (.reg .X8, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b19_facts :
     keepsAll (ixS .X20 .X11) { after b19 (ixS .X20 .X11) with mem := [] } keptRegs = true ∧
     (∀ w ∈ (after b19 (ixS .X20 .X11)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b19 (ixS .X20 .X11)).mem = some (.reg .X8, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b21_restores : restores slots 928 (after b21 exitS) = true ∧
-    (after b21 exitS).mem = [] := by decide +kernel
+    (after b21 exitS).mem = [] := by native_decide
 public theorem b23_restores : restores slots 928 (after b23 exitS) = true ∧
-    (after b23 exitS).mem = [] := by decide +kernel
+    (after b23 exitS).mem = [] := by native_decide
 
 end NativeRustcVmArm.Layout.StackOffsets

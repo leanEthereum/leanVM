@@ -52,7 +52,7 @@ end
 public section
 
 theorem lanesBytes_eq : lanesBytes = 1536 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 8 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 8 := by native_decide
 
 
 /-! ## The model -/
@@ -105,8 +105,8 @@ theorem row_word (hpre : LanesOfPre m0) (hc : ChangesIn m0 st lanesOfStack (outs
     subst hr'
     exact Arrays.not_inRange_of_apart (Arrays.apart_symm (pre_apart hpre)) hr.1.2 ho.1.2
       (by omega) hp
-  · exact Arrays.not_inRange_of_apart (Arrays.apart_mono hr.2 (n'' := 8) (by decide)) hr.1.2
-      (NativeRustcVm.NoWrap.mono (Transcript.frame_noWrap (pre_stack hpre) le_rfl) (by decide))
+  · exact Arrays.not_inRange_of_apart (Arrays.apart_mono hr.2 (n'' := 8) (by native_decide)) hr.1.2
+      (NativeRustcVm.NoWrap.mono (Transcript.frame_noWrap (pre_stack hpre) le_rfl) (by native_decide))
       (by omega) h
 
 theorem Lanes.of_dmem {f : Nat → EW} {c : Nat} (h : Lanes m0 f c st) (hd : st'.dmem = st.dmem) :
@@ -143,11 +143,11 @@ theorem ewAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
       ⟨UInt64.ofBitVec ((v j 0).eval env), UInt64.ofBitVec ((v j 1).eval env),
         UInt64.ofBitVec ((v j 2).eval env)⟩ := by
   rw [NativeRustcVm.ewAt_iff]
-  refine ⟨Transcript.wordAt_write hm hb (by omega) (hw.2.2 _ hj 0 (by decide)), ?_, ?_⟩
+  refine ⟨Transcript.wordAt_write hm hb (by omega) (hw.2.2 _ hj 0 (by native_decide)), ?_, ?_⟩
   · rw [addr_add]
-    exact Transcript.wordAt_write hm hb (by omega) (hw.2.2 _ hj 1 (by decide))
+    exact Transcript.wordAt_write hm hb (by omega) (hw.2.2 _ hj 1 (by native_decide))
   · rw [addr_add]
-    exact Transcript.wordAt_write hm hb (by omega) (hw.2.2 _ hj 2 (by decide))
+    exact Transcript.wordAt_write hm hb (by omega) (hw.2.2 _ hj 2 (by native_decide))
 
 /-- A row word an environment loads: region `r` the row from word `o`. -/
 theorem load_row (hpre : LanesOfPre m0) (hc : ChangesIn m0 st lanesOfStack (outs m0)) {env : Env}
@@ -302,7 +302,7 @@ theorem copy_body [Labels] {S : SState} {n w : Nat} (hpre : LanesOfPre m0)
     ⟨UInt64.ofBitVec ((copyVal j 0).eval (window m0 st (3 * n) n w 24)),
       UInt64.ofBitVec ((copyVal j 1).eval (window m0 st (3 * n) n w 24)),
       UInt64.ofBitVec ((copyVal j 2).eval (window m0 st (3 * n) n w 24))⟩
-  rw [eval 0 (by decide), eval 1 (by decide), eval 2 (by decide)]
+  rw [eval 0 (by native_decide), eval 1 (by native_decide), eval 2 (by native_decide)]
   rfl
 
 /-- The reversal windows embed the row words in limb zero. -/
@@ -366,7 +366,7 @@ theorem r8_eq (x : BitVec 64) (h : x.toNat < 65) (h0 : 0 < x.toNat) :
     congr 1
     omega
   rw [hx, BitVec.add_assoc,
-    show BitVec.ofNat 64 8 + BitVec.ofNat 64 18446744073709551608 = 0#64 by decide,
+    show BitVec.ofNat 64 8 + BitVec.ofNat 64 18446744073709551608 = 0#64 by native_decide,
     BitVec.add_zero]
 
 /-! ## Loops -/

@@ -131,7 +131,7 @@ theorem limbsF_eq : ∀ f m, m ≤ f → limbsF f m = limbs m
       rw [hb]
       have hs : m >>> 64 = m / 2 ^ 64 := Nat.shiftRight_eq_div_pow m 64
       have : m >>> 64 ≤ f := by
-        rw [hs]; have := Nat.div_lt_self (n := m) (k := 2 ^ 64) (by omega) (by decide); omega
+        rw [hs]; have := Nat.div_lt_self (n := m) (k := 2 ^ 64) (by omega) (by native_decide); omega
       show Nat.succ _ = _
       rw [limbs_shiftRight (m := m) (by omega), show Nat.shiftRight m 64 = m >>> 64 from rfl,
         limbsF_eq f _ this]

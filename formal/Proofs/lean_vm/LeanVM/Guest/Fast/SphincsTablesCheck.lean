@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 public section
 
-theorem sphincsOwnB_maps : sphincsOwnB sphMap slMap spTabs = true := by decide +kernel
+theorem sphincsOwnB_maps : sphincsOwnB sphMap slMap spTabs = true := by native_decide
 
 /-- **The tables hold the maps' owners.** -/
 theorem sphincsOwn_maps : SphincsOwn sphMap slMap spTabs := sphincsOwn_of rfl sphincsOwnB_maps

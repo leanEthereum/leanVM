@@ -69,10 +69,10 @@ public section
 
 /-! ## Values -/
 
-theorem and7 : ∀ x : Fin 159, x.val &&& 7 = x.val % 8 := by decide +kernel
+theorem and7 : ∀ x : Fin 159, x.val &&& 7 = x.val % 8 := by native_decide
 
 theorem andM8 : ∀ x : Fin 159, x.val &&& 18446744073709551608 = x.val / 8 * 8 := by
-  decide +kernel
+  native_decide
 
 /-- Adding `2 ^ 64 - 8`: subtracting `8`. -/
 theorem addM8 {x : BitVec 64} (h : 8 ≤ x.toNat) :
@@ -125,7 +125,7 @@ theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 
   have he := eN_eval h h1 hn
   show (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (eN.eval env)) (BitVec.ofNat 64 7)).toNat = _
   simp only [BinOp.apply, UnOp.apply, toNat_ext, toNat_low, BitVec.toNat_and, Width.bits, he,
-    lit_toNat (show 7 < 2 ^ 64 by decide)]
+    lit_toNat (show 7 < 2 ^ 64 by native_decide)]
   rw [Nat.mod_eq_of_lt (show n < 2 ^ 32 by omega), Nat.mod_eq_of_lt (show n < 2 ^ 32 by omega),
     show 7 % 2 ^ 32 = 7 from rfl]
   exact and7 ⟨n, by omega⟩
@@ -204,7 +204,7 @@ theorem ord_ok {d : MachineData} {oo : Nat} (hst : StackOk m0 944) (hb : B m0 oo
       NativeRustcVm.NoWrap (off (stackBelow m0 928) (16 + o)) l := by
   have hnw := fb_noWrap hst
   unfold NativeRustcVm.NoWrap at hnw
-  refine ⟨Mapped.keeps (mapped_off (frame_mapped hst (by decide)) (by omega)) hb.fr.kept, ?_⟩
+  refine ⟨Mapped.keeps (mapped_off (frame_mapped hst (by native_decide)) (by omega)) hb.fr.kept, ?_⟩
   unfold NativeRustcVm.NoWrap
   rw [toNat_off (by omega)]
   omega
@@ -230,10 +230,10 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   rw [show Labels.label NativeRustcVmX64.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.StackOffsets.entry_at]
   have hg := hpre.2.2.2.2.2.2.2
   have hslot := hg.1 "memset" (by simp)
-  have hap := apart_frame hslot.2.2.1 hst.1 (show 928 ≤ stackOffsetsStack by decide)
+  have hap := apart_frame hslot.2.2.1 hst.1 (show 928 ≤ stackOffsetsStack by native_decide)
   have hwf0 : (frameEnv m0 m0 928 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec).WF :=
-    frame_wf ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩
+    frame_wf ⟨frame_mapped hst (by native_decide), frame_noWrap hst (by native_decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hg.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr hap.symm)
@@ -255,7 +255,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       ((hy (by omega)).trans (hp.label NativeRustcVmX64.Vm.StackOffsets.label_3_at)) hm1 fun st2 hm2 hpc2 ↦ ?_
     obtain ⟨hpro, hx7, hx6, hx2, hx3, hx12, hx13, hx14, hx15, -⟩ := ok_b2
     have hb2 : B m0 0 st2.data :=
-      Bd.entry_frame hst (by decide) hwf0 hm2 hpro slots_le slots_cs (by decide +kernel)
+      Bd.entry_frame hst (by native_decide) hwf0 hm2 hpro slots_le slots_cs (by native_decide)
     have hrdi : reg st2.data .rdi = ob m0 := (hm2.regs .rdi _ hx7).trans (eval_ptr0 16)
     have hrdx : (reg st2.data .rdx).toNat = 864 := by
       show (st2.data.regs.get64 .rdx).toNat = _
@@ -264,9 +264,9 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     have hpre2 : MemsetPre st2.data := by
       unfold MemsetPre
       rw [hrdi, hrdx]
-      have hok := ord_ok (o := 0) (l := 864) hst hb2 (by decide)
+      have hok := ord_ok (o := 0) (l := 864) hst hb2 (by native_decide)
       rw [show 16 + 0 = 16 from rfl, ← ob_eq] at hok
-      refine ⟨hb2.stackOk hst (by decide), hok.1, hok.2, ?_⟩
+      refine ⟨hb2.stackOk hst (by native_decide), hok.1, hok.2, ?_⟩
       · show (ob m0).toNat + 864 ≤ (rspOf st2.data).toNat ∨
           (rspOf st2.data).toNat + 8 ≤ (ob m0).toNat
         rw [hrsp2, hfb, hob]; omega
@@ -278,7 +278,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       rw [ob_eq, inRange_off_iff (by omega) (by omega)] at h
       omega
     have hb3 : B m0 8 st3.data := hb2.call hsv3 hrsp3 hso3
-      (fun q h ↦ Or.inr (off_in_stack hst (o := 16) (l := 864) (by decide) h))
+      (fun q h ↦ Or.inr (off_in_stack hst (o := 16) (l := 864) (by native_decide) h))
       (fun p hp i hi ↦ hR _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
       (fun j hj ↦ hR _ (by omega) (by omega))
     refine .done _ (Or.inr ⟨by rw [hpc3]; rfl, hc, hb3, ?_, ?_⟩)
@@ -292,7 +292,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     obtain ⟨hsv, hrsp⟩ := Frame.epilogue Frame.entry hwf0 hm2 hepi
     have hd : st2.data.dmem = m0.dmem := hm2.dmem_eq hwf0 hmem
     simp only [PcOk] at hpc2
-    refine .done _ (Or.inl ⟨by rw [hpc2]; exact Frame.entry.load_ret hst (by decide), hrsp, ?_,
+    refine .done _ (Or.inl ⟨by rw [hpc2]; exact Frame.entry.load_ret hst (by native_decide), hrsp, ?_,
       fun p _ ↦ by rw [hd], hsv⟩)
     split
     · rename_i h; exact absurd h.1 hc

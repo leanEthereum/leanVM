@@ -89,10 +89,10 @@ theorem placement_lt {d : Mem 64} {a : BitVec 64} {L : LayoutW} (h : LayoutWAt d
     (L.placement c).variableCount < 2 ^ 64 ∧ (L.placement c).index < 2 ^ 64 := by
   unfold LayoutW.placement
   cases hc : L.placements[c]? with
-  | none => exact ⟨by decide, by decide⟩
+  | none => exact ⟨by native_decide, by decide⟩
   | some o =>
     cases o with
-    | none => exact ⟨by decide, by decide⟩
+    | none => exact ⟨by native_decide, by decide⟩
     | some p =>
       obtain ⟨hc', he⟩ := Array.getElem?_eq_some_iff.mp hc
       have := h.placements c hc'

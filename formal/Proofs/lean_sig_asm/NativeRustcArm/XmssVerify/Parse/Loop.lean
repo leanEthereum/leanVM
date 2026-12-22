@@ -43,9 +43,9 @@ theorem turn_spec (hp : Placed code r.k) (hpre : r.Pre) {i : Nat} (hi : i < 80)
       ⟨m, r.pc b1Offset⟩ := by
   obtain ⟨hF, hpk, hbe, hch, h9, h10, h11, h19, h20, h21, h22, h23, h26, h15⟩ := h
   obtain ⟨hfm, hfw⟩ := r.frame_mapped hpre hF (a := 4456 + 20 * i) (n := 20) (by omega)
-  obtain ⟨hsm, hsw⟩ := sig_sub r hpre hF (s := 24 + 20 * i) (k := 20) (by omega) (by decide)
+  obtain ⟨hsm, hsw⟩ := sig_sub r hpre hF (s := 24 + 20 * i) (k := 20) (by omega) (by native_decide)
   have hA : Apart (r.off (4456 + 20 * i)) 20 (r.sigPtr + BitVec.ofNat 64 (24 + 20 * i)) 20 :=
-    r.apart_off_ext hpre (by omega) (apart_sig r hpre (by omega) (by decide))
+    r.apart_off_ext hpre (by omega) (apart_sig r hpre (by omega) (by native_decide))
   have hwf : (Env.ofMachine m [(r.off (4456 + 20 * i), 20),
       (r.sigPtr + BitVec.ofNat 64 (24 + 20 * i), 20)]).WF :=
     Env.wf_of ⟨⟨hfm, hfw⟩, ⟨hsm, hsw⟩, trivial⟩ (List.pairwise_pair.mpr hA)
@@ -55,7 +55,7 @@ theorem turn_spec (hp : Placed code r.k) (hpre : r.Pre) {i : Nat} (hi : i < 80)
       some (r.sigPtr + BitVec.ofNat 64 (24 + 20 * i), 20) := rfl
   have hm : Match (Env.ofMachine m [(r.off (4456 + 20 * i), 20),
       (r.sigPtr + BitVec.ofNat 64 (24 + 20 * i), 20)]) turnS m :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       rfl trivial trivial trivial
       ⟨by
         dsimp only
@@ -70,14 +70,14 @@ theorem turn_spec (hp : Placed code r.k) (hpre : r.Pre) {i : Nat} (hi : i < 80)
         exact (add_ofInt_zero _).symm, trivial⟩
   refine blk r hp b1_in_code (List.cons_ne_nil _ _) run_b1 hwf hm fun st hm' hpc ↦ ?_
   have hout : SameOutside m.dmem st.data.dmem (InRange (r.off (4456 + 20 * i)) 20) := by
-    have := sameOutside_hull hm' hwf hd0 (lo := 0) (hi := 20) le_rfl (by decide)
+    have := sameOutside_hull hm' hwf hd0 (lo := 0) (hi := 20) le_rfl (by native_decide)
     rwa [add_ofNat_zero] at this
   have hF' : r.Frame st.data :=
     hF.of_block (hm'.sp.trans hF.1) ((hm'.regs .X29 _ rfl).trans hF.2.1) hout
       (fun _ hp ↦ r.inRange_off hpre (a := 4456 + 20 * i) (n := 20) (by omega) hp) (hm'.kept hwf)
   have hlen := Run.length_sl r (a := 24) (n := 20 * i) (by omega)
   have hnew : BytesAt st.data.dmem (r.off (4456 + 20 * i)) (slice r.sigB (24 + 20 * i) 20) := by
-    have := copy hm' hd0 (o := 0) (r' := 1) (o' := 0) (n := 20) le_rfl (by decide)
+    have := copy hm' hd0 (o := 0) (r' := 1) (o' := 0) (n := 20) le_rfl (by native_decide)
       (Run.length_sl r (a := 24 + 20 * i) (n := 20) (by omega))
       (by
         rw [add_ofNat_zero, Env.base_ofMachine _ _ _ hd1]
@@ -137,7 +137,7 @@ theorem copy_loop (hp : Placed code r.k) (hpre : r.Pre) {st : MachineState}
       obtain ⟨m, pc⟩ := st
       simp only at hpc
       subst hpc
-      exact turn_spec r hp hpre hi h) (by decide) h
+      exact turn_spec r hp hpre hi h) (by native_decide) h
 
 end
 

@@ -90,7 +90,7 @@ structure WinAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
   slots : NativeRustcVm.EWsAt st.dmem (eqA m0) slots.toList
   inputRow : NativeRustcVm.EWsAt st.dmem (inRowA m0) inputRow.toList
   row : NativeRustcVm.EWsAt st.dmem (comRowA m0) row.toList
-theorem slots_le : ∀ p ∈ slots, 352 ≤ p.1 ∧ p.1 + 8 ≤ 448 := by decide
+theorem slots_le : ∀ p ∈ slots, 352 ≤ p.1 ∧ p.1 + 8 ≤ 448 := by native_decide
 
 theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r ∈ ([] : List XReg) := by
   intro r hr hn
@@ -98,7 +98,7 @@ theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r
   apply hn
   cases r <;> simp_all [calleeSaved, slots]
 
-theorem frame_le : 448 ≤ keccakOpenStack := by decide
+theorem frame_le : 448 ≤ keccakOpenStack := by native_decide
 
 variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 st : MachineData}
@@ -218,23 +218,23 @@ theorem DataAt.keep (hpre : KeccakOpenPre a s inst first claim iw m0)
     NativeRustcVm.BytesAt.of_sameOutside hw hs fun i hi ↦
       hframe o i ho (by rwa [NativeRustcVm.length_wordBytes] at hi)
   refine ⟨h.ts.frame hk (fun q hq ↦ ⟨fun hq' ↦ ht q hq' hq, fun hq' ↦ ha q hq' hq⟩) hs,
-    ?_, h.pointSize, w (by decide) h.w8, w (by decide) h.w16, w (by decide) h.w24,
-    w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w48, w (by decide) h.w96,
-    w (by decide) h.w128,
-    w (by decide) h.w136, NativeRustcVm.BytesAt.of_sameOutside h.gammaAt hs fun i hi ↦
+    ?_, h.pointSize, w (by native_decide) h.w8, w (by native_decide) h.w16, w (by native_decide) h.w24,
+    w (by native_decide) h.w32, w (by native_decide) h.w40, w (by native_decide) h.w48, w (by native_decide) h.w96,
+    w (by native_decide) h.w128,
+    w (by native_decide) h.w136, NativeRustcVm.BytesAt.of_sameOutside h.gammaAt hs fun i hi ↦
       hgamma i (by rwa [NativeRustcVm.length_ewBytes] at hi)⟩
   obtain ⟨⟨hpl, hpt, hp⟩, hsl, hse⟩ := h.out
   refine ⟨⟨hpl, ?_, keepOut hp ?_⟩, hsl, keepOut hse ?_⟩
   · have hw : NativeRustcVm.WordAt st.dmem (off (oA m0) 0) p.toList.length.toUInt64 := by
       simpa only [off, NativeRustcVm.addr_add_zero] using hpt
     have hw' : NativeRustcVm.WordAt st'.dmem (off (oA m0) 0) p.toList.length.toUInt64 :=
-      keepOut hw (by rw [NativeRustcVm.length_wordBytes]; decide)
+      keepOut hw (by rw [NativeRustcVm.length_wordBytes]; native_decide)
     simpa only [off, NativeRustcVm.addr_add_zero] using hw'
   · rw [NativeRustcVm.length_ewsBytes]
     unfold outBytes NativeRustcVm.KeccakGkr.outPointCap at *
     omega
   · rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]
-    decide
+    native_decide
 
 end
 

@@ -533,7 +533,7 @@ theorem keccakWrites_one (hp : f.place = none) (hw : f.written = 1) {y : E} :
     KeccakWrites f O [y] ↔ y = cellsOfState O f.outOdd 0 := by
   rw [KeccakWrites, hp, hw]
   constructor
-  · intro h; exact h 0 (by decide)
+  · intro h; exact h 0 (by native_decide)
   · intro h c hc
     obtain rfl : c = 0 := Fin.ext (by omega)
     exact h
@@ -543,7 +543,7 @@ theorem keccakWrites_two (hp : f.place = none) (hw : f.written = 2) {y0 y1 : E} 
     KeccakWrites f O [y0, y1] ↔ y0 = cellsOfState O f.outOdd 0 ∧ y1 = cellsOfState O f.outOdd 1 := by
   rw [KeccakWrites, hp, hw]
   constructor
-  · intro h; exact ⟨h 0 (by decide), h 1 (by decide)⟩
+  · intro h; exact ⟨h 0 (by native_decide), h 1 (by native_decide)⟩
   · rintro ⟨h0, h1⟩ c hc
     match c, hc with
     | ⟨0, _⟩, _ => exact h0
@@ -559,9 +559,9 @@ theorem keccakWrites_all (hp : f.place = none) (hw : f.written = 13)
   rw [KeccakWrites, hp, hw]
   constructor
   · intro h
-    exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
-      h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide), h 9 (by decide),
-      h 10 (by decide), h 11 (by decide), h 12 (by decide)⟩
+    exact ⟨h 0 (by native_decide), h 1 (by native_decide), h 2 (by native_decide), h 3 (by native_decide), h 4 (by native_decide),
+      h 5 (by native_decide), h 6 (by native_decide), h 7 (by native_decide), h 8 (by native_decide), h 9 (by native_decide),
+      h 10 (by native_decide), h 11 (by native_decide), h 12 (by native_decide)⟩
   · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ c _
     fin_cases c <;> assumption
 

@@ -174,7 +174,7 @@ theorem body_slotsA [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
       laneSlotsA := by
   body_prep
   simp only [AllOf, laneSlotsA]
-  refine ⟨?_, ?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by decide) rfl) ?_
+  refine ⟨?_, ?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by native_decide) rfl) ?_
   all_goals body_lane
 
 set_option linter.unusedSimpArgs false in
@@ -190,7 +190,7 @@ theorem body_slotsB [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
       laneSlotsB := by
   body_prep
   simp only [AllOf, laneSlotsB]
-  refine ⟨?_, ?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by decide) rfl) ?_
+  refine ⟨?_, ?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by native_decide) rfl) ?_
   all_goals body_lane
 
 set_option linter.unusedSimpArgs false in
@@ -206,7 +206,7 @@ theorem body_slotsC [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
       laneSlotsC := by
   body_prep
   simp only [AllOf, laneSlotsC]
-  refine ⟨?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by decide) rfl) ?_
+  refine ⟨?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by native_decide) rfl) ?_
   all_goals body_lane
 
 set_option linter.unusedSimpArgs false in
@@ -222,7 +222,7 @@ theorem body_slotsD [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
       laneSlotsD := by
   body_prep
   simp only [AllOf, laneSlotsD]
-  refine ⟨?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by decide) rfl) ?_
+  refine ⟨?_, ?_, ?_, trivial⟩ <;> refine wordAt_of_eq (wordAt_write hm hb (by native_decide) rfl) ?_
   all_goals body_lane
 
 /-- **The loop body is a round.** -/

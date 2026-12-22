@@ -37,25 +37,25 @@ open LeanVM.Prover (placeFills lowBytes)
 
 theorem byteOf_lowBytes {o k : ℕ} (ho : o ≤ 8) (hk : k < 8) :
     byteOf (lowBytes o) k = if k < o then 255 else 0 := by
-  interval_cases o <;> interval_cases k <;> decide
+  interval_cases o <;> interval_cases k <;> native_decide
 
 theorem byteOf_not_lowBytes {o k : ℕ} (ho : o ≤ 8) (hk : k < 8) :
     byteOf (~~~lowBytes o) k = if k < o then 0 else 255 := by
-  interval_cases o <;> interval_cases k <;> decide
+  interval_cases o <;> interval_cases k <;> native_decide
 
-theorem UInt8.and_ff' (x : UInt8) : x &&& 255 = x := by revert x; decide
+theorem UInt8.and_ff' (x : UInt8) : x &&& 255 = x := by revert x; native_decide
 
-theorem UInt8.and_zero' (x : UInt8) : x &&& 0 = 0 := by revert x; decide
+theorem UInt8.and_zero' (x : UInt8) : x &&& 0 = 0 := by revert x; native_decide
 
-theorem UInt8.zero_xor' (x : UInt8) : 0 ^^^ x = x := by revert x; decide
+theorem UInt8.zero_xor' (x : UInt8) : 0 ^^^ x = x := by revert x; native_decide
 
-theorem UInt8.xor_zero' (x : UInt8) : x ^^^ 0 = x := by revert x; decide
+theorem UInt8.xor_zero' (x : UInt8) : x ^^^ 0 = x := by revert x; native_decide
 
-theorem byteOf_mask16 : ∀ j < 8, byteOf 65535 j = if j < 2 then 255 else 0 := by decide
+theorem byteOf_mask16 : ∀ j < 8, byteOf 65535 j = if j < 2 then 255 else 0 := by native_decide
 
-theorem byteOf_mask32 : ∀ j < 8, byteOf 4294967295 j = if j < 4 then 255 else 0 := by decide
+theorem byteOf_mask32 : ∀ j < 8, byteOf 4294967295 j = if j < 4 then 255 else 0 := by native_decide
 
-theorem byteOf_mask48 : ∀ j < 8, byteOf 281474976710655 j = if j < 6 then 255 else 0 := by decide
+theorem byteOf_mask48 : ∀ j < 8, byteOf 281474976710655 j = if j < 6 then 255 else 0 := by native_decide
 
 /-- A part masked to its low bytes keeps them. -/
 theorem byteOf_part_low (x : UInt64) {j : ℕ} (hj : j < 8) :

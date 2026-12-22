@@ -26,15 +26,15 @@ theorem first_b15 (hp : Placed code k)
     Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b15Offset)⟩ := by
   have hcs160 : cs.size ≤ 160 := h.cl.len_le
   obtain ⟨hC2, hC⟩ := cnt_bounds (layout := layout) hcs160
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   obtain ⟨hwf, hm⟩ := h.frame_env hb.batch.fr
   have hk15 := b15_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk15 run_b15 hwf hm fun st1 hm1 hc1 ↦ ?_
   have hf1 : VFr m0 st1.data := Fr.ofBlockW hb.batch.fr hm hm1 hwf rfl rfl (by simp) rfl
-    (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm1 (by decide) (fun _ h ↦ by cases h))
+    (by rw [stack_eq]; native_decide) h.hN slots_le
+    (writeOk_of (F := 560) (slots := slots) (wr := []) hm1 (by native_decide) (fun _ h ↦ by cases h))
   have hs1 : SameOutside st.dmem st1.data.dmem (InRange (base m0 560) 560) :=
-    NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hh ↦ written_r0 hwf rfl (by decide) hh
+    NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hh ↦ written_r0 hwf rfl (by native_decide) hh
   have k1 : ∀ r, (after b15 frameS).reg r = some (.reg r) →
       st1.data.regs.getXReg r = st.regs.getXReg r := fun r hr ↦
     (rv hm1 (v := .reg r) (by rw [← after_eq run_b15]; exact hr)).trans rfl
@@ -44,15 +44,15 @@ theorem first_b15 (hp : Placed code k)
     have hh := fw_write hm1 rfl ho (by rw [← after_eq run_b15]; exact hw)
     exact hv ▸ hh
   have hfw : FW st1.data.dmem m0 (savedArgs m0) := by
-    have hkeep := fw_block' hm1 hwf rfl [8, 48] rfl (by decide) hb.fw
+    have hkeep := fw_block' hm1 hwf rfl [8, 48] rfl (by native_decide) hb.fw
     exact FW.cons (hkeep.get (by simp))
-      (FW.cons (hw 16 .X29 _ (by decide) hb.x29 (by decide))
-      (FW.cons (hw 24 .X25 _ (by decide) hb.x25 (by decide))
-      (FW.cons (hw 32 .X24 _ (by decide) hb.x24 (by decide))
-      (FW.cons (hw 40 .X22 _ (by decide) hb.x22 (by decide))
+      (FW.cons (hw 16 .X29 _ (by native_decide) hb.x29 (by native_decide))
+      (FW.cons (hw 24 .X25 _ (by native_decide) hb.x25 (by native_decide))
+      (FW.cons (hw 32 .X24 _ (by native_decide) hb.x24 (by native_decide))
+      (FW.cons (hw 40 .X22 _ (by native_decide) hb.x22 (by native_decide))
       (FW.cons (hkeep.get (by simp)) (FW.nil _ _))))))
   have hcom1 : Common a s layout cs m0 st1.data :=
-    ⟨hb.batch.keep h hf1 (N' := 0) (by rw [stack_eq]; decide)
+    ⟨hb.batch.keep h hf1 (N' := 0) (by rw [stack_eq]; native_decide)
       (NativeRustcVm.SameOutside.mono hs1 fun _ hh ↦ .inr hh) (hm1.kept hwf), hfw,
       (k1 .X23 rfl).trans hb.x23, (k1 .X20 rfl) ▸ hb.x20, (k1 .X26 rfl).trans hb.x26⟩
   have h21 : (st1.data.regs.getXReg .X21).toBitVec = scaleAddr m0 (cntOf layout cs) := by
@@ -71,15 +71,15 @@ theorem first_b15 (hp : Placed code k)
   have h2 : st1.data.regs.X2.toBitVec = m0.regs.X3.toBitVec :=
     congrArg UInt64.toBitVec ((rv hm1 (r := .X2) (v := .reg .X29) rfl).trans hb.x29)
   have hfirst : NativeRustcVm.EWAt st1.data.dmem (loc m0 304) (scaleAt s layout cs 0) :=
-    bytes_block hm1 hwf rfl (o := 304) (n := 24) (by decide) (by decide) (NativeRustcVm.length_ewBytes _) hb.first
+    bytes_block hm1 hwf rfl (o := 304) (n := 24) (by native_decide) (by native_decide) (NativeRustcVm.length_ewBytes _) hb.first
   have hring : NativeRustcVm.EWAt st1.data.dmem m0.regs.X3.toBitVec target :=
-    NativeRustcVm.Layout.EWAt.of_same h.ring.1 (h.same_in hf1 mem_ring) (by change 24 ≤ 1560; decide)
-  have hread2 := h.input_read hf1 hle mem_ring (o := 0) (by change 24 ≤ 1560; decide)
+    NativeRustcVm.Layout.EWAt.of_same h.ring.1 (h.same_in hf1 mem_ring) (by change 24 ≤ 1560; native_decide)
+  have hread2 := h.input_read hf1 hle mem_ring (o := 0) (by change 24 ≤ 1560; native_decide)
   rw [off, NativeRustcVm.addr_add_zero] at hread2
-  refine mul_call h hmul hf1 hc1 (o := 80) (by decide) (by decide) h0
-    (h1 ▸ h.local_read hf1 hle (by decide)) (h2 ▸ hread2) (h1 ▸ hfirst) (h2 ▸ hring)
+  refine mul_call h hmul hf1 hc1 (o := 80) (by native_decide) (by native_decide) h0
+    (h1 ▸ h.local_read hf1 hle (by native_decide)) (h2 ▸ hread2) (h1 ▸ hfirst) (h2 ▸ hring)
     fun m2 hf2 ht2 hcs2 hs2 hk2 ↦ ?_
-  have hcom2 := hcom1.call h hf2 (o := 80) (by decide) (by decide) hs2 hk2 hcs2
+  have hcom2 := hcom1.call h hf2 (o := 80) (by native_decide) (by native_decide) hs2 hk2 hcs2
   have hzero : placedOf layout cs 0 = 0 := rfl
   have heq : accOf s layout target cs value 0 = scaleAt s layout cs 0 * target := by
     unfold accOf

@@ -17,11 +17,11 @@ open LeanVM.Guest.Ref
 public section
 
 theorem sph_piece_6 : sphPiece 6 = true :=
-  sphPiece_of (by kernel_rfl) (by decide +kernel)
+  sphPiece_of (by kernel_rfl) (by native_decide)
 theorem sph_piece_7 : sphPiece 7 = true :=
-  sphPiece_of (by kernel_rfl) (by decide +kernel)
+  sphPiece_of (by kernel_rfl) (by native_decide)
 theorem sph_piece_8 : sphPiece 8 = true :=
-  sphPiece_of (by kernel_rfl) (by decide +kernel)
+  sphPiece_of (by kernel_rfl) (by native_decide)
 
 end
 end LeanVM.Guest.B1.Sig

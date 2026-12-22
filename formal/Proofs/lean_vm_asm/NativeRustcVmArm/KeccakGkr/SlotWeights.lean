@@ -22,7 +22,7 @@ private theorem epilogue (hp : Placed code k) (h : Context m0 segment weights sl
   have fw : env.WF := Bus.wf_frame h.stack frame_le p.frame.kept
   have mm : Match env bodyS m := Bus.match_frame h.stack frame_le rfl p.frame.sp
   refine exec_then (b13_in_code.trans hp.1 (by simp [b13])) e13 fw mm fun st hm pc ↦ .done _ ?_
-  obtain ⟨rt, sv⟩ := p.frame.exit hm fw (by decide)
+  obtain ⟨rt, sv⟩ := p.frame.exit hm fw (by native_decide)
   have hd : st.data.dmem = m.dmem := hm.dmem_eq fw rfl
   refine ⟨?_, ?_, ?_, ?_, sv⟩
   · simpa only [PcOk, rt] using pc
@@ -33,7 +33,7 @@ private theorem epilogue (hp : Placed code k) (h : Context m0 segment weights sl
     rw [hm.regs .X0 _ rfl]
     sym_simp
     rw [ht]
-    decide
+    native_decide
   · rw [hd]
     apply ElemsAt.ewsAt
     intro i hi
@@ -71,7 +71,7 @@ theorem slotWeights_spec (hp : Placed code k)
   refine (prologue hp h heq).bind fun s1 ⟨pc1, p1⟩ ↦ ?_
   refine at_pc pc1 ((initializeRow hp h p1).bind fun s2 ⟨pc2, p2⟩ ↦ ?_)
   have hsz : (eqKernel segment).size = 2 := by rw [NativeVm.Math.Keccak.eqKernel_size, h.segSize]; rfl
-  refine at_pc pc2 ((lanes hp h hmul hmemcpy hsz 25 0 rfl (by decide) p2).bind fun s3 ⟨pc3, p3⟩ ↦ ?_)
+  refine at_pc pc2 ((lanes hp h hmul hmemcpy hsz 25 0 rfl (by native_decide) p2).bind fun s3 ⟨pc3, p3⟩ ↦ ?_)
   exact at_pc pc3 (epilogue hp h p3)
 
 end

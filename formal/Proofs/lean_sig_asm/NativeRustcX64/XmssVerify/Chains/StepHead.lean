@@ -65,28 +65,28 @@ theorem seg_b24 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   refine pc_at (a := r.pc b32Offset) ((pc_false hpc5).trans rfl) ?_
   refine blk r hp b32_in_code (List.cons_ne_nil _ _) (exec_after run_b31 run_b32) hwf
     (fun _ _ ↦ rfl) hm5 fun st6 hm6 hpc6 ↦ ?_
-  have hK6 := KeepC.of_block hpre hx hE hK hm6 hwf (by decide +kernel) rfl
+  have hK6 := KeepC.of_block hpre hx hE hK hm6 hwf (by native_decide) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm6 hwf ho h hn
   have h42 := bytesAt_write_val hm6 (r := 0) (b := r.base) (sz := frameRegion) rfl (o := 1472)
-    (n := 8) (v := .lit 42) (by decide) (by decide +kernel)
-  have hZ' := kept (by len_tac) hZ (by decide +kernel)
-  have hBpa' := kept (by omega) hBpa (by rw [hPA]; decide +kernel)
-  have hval' := kept (by omega) hval (by rw [hV]; decide +kernel)
+    (n := 8) (v := .lit 42) (by native_decide) (by native_decide)
+  have hZ' := kept (by len_tac) hZ (by native_decide)
+  have hBpa' := kept (by omega) hBpa (by rw [hPA]; native_decide)
+  have hval' := kept (by omega) hval (by rw [hV]; native_decide)
   have h56' := kept (by simp [NativeRustc.length_wordBytes]) h56
-    (by rw [NativeRustc.length_wordBytes]; decide +kernel)
+    (by rw [NativeRustc.length_wordBytes]; native_decide)
   have h0 : Run.RegIs st6.data .rdi (r.off 1378) := regIs_ptr hm6 rfl
   have h1 : Run.RegIs st6.data .rsi (r.off 1104) := regIs_ptr hm6 rfl
-  have h2 := toNat_of_lit hm6 (y := .rdx) (c := 20) rfl (by decide)
-  refine call_then hpc6 hc.memcpy (r.memcpy_pre hpre hK6.1 h0 h1 h2 (by decide) (by decide)
-    (by decide)) fun st7 hpc7 hrsp7 hpost ↦ ?_
+  have h2 := toNat_of_lit hm6 (y := .rdx) (c := 20) rfl (by native_decide)
+  refine call_then hpc6 hc.memcpy (r.memcpy_pre hpre hK6.1 h0 h1 h2 (by native_decide) (by native_decide)
+    (by native_decide)) fun st7 hpc7 hrsp7 hpost ↦ ?_
   obtain ⟨hc7, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
   have hK7 := Keep.of_call hpre hx hE hK6 hS hrsp7 (a := 1378) (n := 20)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (hd : o + bs.length ≤ 1378 ∨ 1398 ≤ o) (h : BytesAt st6.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK6.1 (a := 1378) (n := 20) (by unfold Scratch; omega) (by decide) hout
+    kept_of_call hpre hK6.1 (a := 1378) (n := 20) (by unfold Scratch; omega) (by native_decide) hout
       ho hd h
   have hV7 : BytesAt st7.data.dmem (r.off 1378) V := copy_slice (c := 0) hc7 (by omega) hval'
   exact pc_at (a := r.pc b33Offset) (by rw [hpc7]; rfl)
@@ -134,16 +134,16 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   refine pc_at (a := r.pc b23Offset) ((pc_false hpc4).trans rfl) ?_
   refine blk r hp b23_in_code (List.cons_ne_nil _ _) (exec_after run_b22 run_b23) hwf
     (fun _ _ ↦ rfl) hm4 fun st5 hm5 hpc5 ↦ ?_
-  have hK5 := KeepC.of_block hpre hx hE hK hm5 hwf (by decide +kernel) rfl
+  have hK5 := KeepC.of_block hpre hx hE hK hm5 hwf (by native_decide) rfl
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm5 hwf ho h hn
-  have hpp := frame_copiesLoads hm5 (o := 1336) (o' := 180) (n := 20) (by decide)
-    (by decide +kernel) (length_pp r) (pp_at hK.2.1.1)
+  have hpp := frame_copiesLoads hm5 (o := 1336) (o' := 180) (n := 20) (by native_decide)
+    (by native_decide) (length_pp r) (pp_at hK.2.1.1)
   have h20 := bytesAt_write_val hm5 (r := 0) (b := r.base) (sz := frameRegion) rfl (o := 1472)
-    (n := 8) (v := .lit 20) (by decide) (by decide +kernel)
+    (n := 8) (v := .lit 20) (by native_decide) (by native_decide)
   have h56 := frame_write_word hm5 (o := 56) (v := .bin .add .W64 (.reg .rbx) (.lit 1))
-    (w := (j + 1).toUInt64) (by decide) (by decide +kernel) (by
+    (w := (j + 1).toUInt64) (by native_decide) (by native_decide) (by
       have hl : (r.env m (fun _ ↦ 0) (r.pc b24Offset).toBitVec).regs .rbx =
           BitVec.ofNat 64 j := hbx
       sym_simp
@@ -151,20 +151,20 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have hZ200 : BytesAt m.dmem (r.off 1136) (List.replicate 200 0) := by
     have := take_of_bytesAt hZ 200
     rwa [List.take_replicate, show min 200 344 = 200 from rfl] at this
-  have hZ' := kept (by len_tac) hZ200 (by decide +kernel)
-  have hadr' := kept (by omega) hadr (by rw [hA]; decide +kernel)
-  have hval' := kept (by omega) hval (by rw [hV]; decide +kernel)
+  have hZ' := kept (by len_tac) hZ200 (by native_decide)
+  have hadr' := kept (by omega) hadr (by rw [hA]; native_decide)
+  have hval' := kept (by omega) hval (by rw [hV]; native_decide)
   have h0 : Run.RegIs st5.data .rdi (r.off 1356) := regIs_ptr hm5 rfl
   have h1 : Run.RegIs st5.data .rsi (r.off 282) := regIs_ptr hm5 rfl
-  have h2 := toNat_of_lit hm5 (y := .rdx) (c := 22) rfl (by decide)
-  refine call_then hpc5 hc.memcpy (r.memcpy_pre hpre hK5.1 h0 h1 h2 (by decide) (by decide)
-    (by decide)) fun st6 hpc6 hrsp6 hpost ↦ ?_
+  have h2 := toNat_of_lit hm5 (y := .rdx) (c := 22) rfl (by native_decide)
+  refine call_then hpc5 hc.memcpy (r.memcpy_pre hpre hK5.1 h0 h1 h2 (by native_decide) (by native_decide)
+    (by native_decide)) fun st6 hpc6 hrsp6 hpost ↦ ?_
   obtain ⟨hc6, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
   have hK6 := Keep.of_call hpre hx hE hK5 hS hrsp6 (a := 1356) (n := 22)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (hd : o + bs.length ≤ 1356 ∨ 1378 ≤ o) (h : BytesAt st5.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK5.1 (a := 1356) (n := 22) (by unfold Scratch; omega) (by decide) hout
+    kept_of_call hpre hK5.1 (a := 1356) (n := 22) (by unfold Scratch; omega) (by native_decide) hout
       ho hd h
   have hA6 : BytesAt st6.data.dmem (r.off 1356) A := copy_slice (c := 0) hc6 (by omega) hadr'
   exact pc_at (a := r.pc b24Offset) (by rw [hpc6]; rfl)
@@ -194,21 +194,21 @@ theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (k := [(.rbp, .label "memset")]) ⟨hbp, trivial⟩
   refine blk r hp b14_in_code (List.cons_ne_nil _ _) run_b14 hwf (fun _ _ ↦ rfl) hm
     fun st hm1 hpc ↦ ?_
-  have hK1 := KeepC.of_block hpre hx hE hK hm1 hwf (by decide +kernel) rfl
+  have hK1 := KeepC.of_block hpre hx hE hK hm1 hwf (by native_decide) rfl
   -- the payload: the value
-  have hpl := frame_copiesLoads hm1 (o := 1104) (o' := 240) (n := 20) (by decide)
-    (by decide +kernel) hv hval
+  have hpl := frame_copiesLoads hm1 (o := 1104) (o' := 240) (n := 20) (by native_decide)
+    (by native_decide) hv hval
   -- the address
-  have p1 := frame_write_val hm1 (o := 282) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
-  have p2 := frame_write_val hm1 (o := 283) (n := 8) (v := .lit 0) (by decide) (by decide +kernel)
-  have p3 := frame_write_val hm1 (o := 291) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
-  have p4 := frame_copiesLoads hm1 (o := 292) (o' := 12) (n := 4) (by decide) (by decide +kernel)
+  have p1 := frame_write_val hm1 (o := 282) (n := 1) (v := .lit 0) (by native_decide) (by native_decide)
+  have p2 := frame_write_val hm1 (o := 283) (n := 8) (v := .lit 0) (by native_decide) (by native_decide)
+  have p3 := frame_write_val hm1 (o := 291) (n := 1) (v := .lit 0) (by native_decide) (by native_decide)
+  have p4 := frame_copiesLoads hm1 (o := 292) (o' := 12) (n := 4) (by native_decide) (by native_decide)
     (length_be32 r.e) hK.2.1.2.1
-  have p5 := frame_copiesLoads hm1 (o := 296) (o' := 152) (n := 4) (by decide) (by decide +kernel)
+  have p5 := frame_copiesLoads hm1 (o := 296) (o' := 152) (n := 4) (by native_decide) (by native_decide)
     (length_be32 _) hK.2.2.2
   have p6 := frame_write_val hm1 (o := 300) (n := 4)
-    (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.reg .rbx)))) (by decide)
-    (by decide +kernel)
+    (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.reg .rbx)))) (by native_decide)
+    (by native_decide)
   have e0 : (Sym.lit 0).eval (r.env m (fun _ ↦ 0) (r.pc b15Offset).toBitVec) =
       BitVec.ofNat 64 0 := rfl
   rw [e0, bytes_zero] at p1 p2 p3
@@ -228,17 +228,17 @@ theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     exact BytesAt.cat p1 (BytesAt.cat p2 (BytesAt.cat p3 (BytesAt.cat p4 (BytesAt.cat p5 p6
       rfl) rfl) rfl) rfl) rfl
   have h0 : Run.RegIs st.data .rdi (r.off 1136) := regIs_ptr hm1 rfl
-  have h1 := toNat_of_lit hm1 (y := .rsi) (c := 0) rfl (by decide)
-  have h2 := toNat_of_lit hm1 (y := .rdx) (c := 344) rfl (by decide)
-  refine call_then hpc hc.memset (r.memset_pre hpre hK1.1 h0 h2 (by decide))
+  have h1 := toNat_of_lit hm1 (y := .rsi) (c := 0) rfl (by native_decide)
+  have h2 := toNat_of_lit hm1 (y := .rdx) (c := 344) rfl (by native_decide)
+  refine call_then hpc hc.memset (r.memset_pre hpre hK1.1 h0 h2 (by native_decide))
     fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
   rw [h1] at hz
   have hK2 := Keep.of_call hpre hx hE hK1 hS hrsp2 (a := 1136) (n := 344)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (hd : o + bs.length ≤ 1136 ∨ 1480 ≤ o) (h : BytesAt st.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK1.1 (a := 1136) (n := 344) (by unfold Scratch; omega) (by decide) hout
+    kept_of_call hpre hK1.1 (a := 1136) (n := 344) (by unfold Scratch; omega) (by native_decide) hout
       ho hd h
   have hlenA := length_adrs 0 r.e i.toUInt32 j.toUInt32
   exact pc_at (a := r.pc b15Offset) (by rw [hpc2]; rfl)
@@ -247,8 +247,8 @@ theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h15))
       (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h13))
       (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h12)) hz
-      (kept2 (by rw [hlenA]; decide) (by rw [hlenA]; decide) hadr)
-      (kept2 (by rw [hv]; decide) (by rw [hv]; decide) hpl) cont)
+      (kept2 (by rw [hlenA]; native_decide) (by rw [hlenA]; native_decide) hadr)
+      (kept2 (by rw [hv]; native_decide) (by rw [hv]; native_decide) hpl) cont)
 
 end
 

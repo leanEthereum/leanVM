@@ -80,10 +80,10 @@ theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
   refine exec_then (infix_of b3_in_code (by simp [b3]) hp) exit_b3 wf (fun _ _ ↦ rfl) hm
     fun st hm3 pc ↦ ?_
   obtain ⟨mid, ws3, keep, _, si, di, dx⟩ := ok_b3
-  obtain ⟨fr3, hs3⟩ := stepLocal c inv.fr wf hm3 mid (lo := 8) (hi := 8) (by decide) (by decide)
+  obtain ⟨fr3, hs3⟩ := stepLocal c inv.fr wf hm3 mid (lo := 8) (hi := 8) (by native_decide) (by native_decide)
     (fun w hmem ↦ by obtain ⟨i, hi, hh⟩ := ws3 w hmem; exact ⟨i, by simp_all, hh⟩)
   have keep3 : FrameKeep m0 d st.data 40 96 := fun ho hh hb ↦
-    EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by decide) (by decide) hs3 (by omega)
+    EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by native_decide) (by native_decide) hs3 (by omega)
       (.inr ⟨by omega, by change _ ≤ 2240; omega⟩) hb
   have er : reg st.data .rdi = reg m0 .rcx := (rv hm3 di).trans (ld inv.fixed.locals.rows)
   have eo : reg st.data .rdx = loc m0 1664 := (rv hm3 dx).trans inv.regs.r12
@@ -97,12 +97,12 @@ theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
     unfold RowsLeafPre
     rw [er, eo]
     have io := fr3.whirIn_frame c.geo (o := 1664) (c := 8 * maxLeafWords) (N' := rowsLeafStack)
-      (by decide) (by decide) (by decide)
-    exact ⟨fr3.stackOk c.geo (by decide), rowsAt c fr3, c.rin.1.2, c.pin.1.2,
-      (fr3.whirIn_input c.geo c.rin (by decide)).2, (fr3.whirIn_input c.geo c.ain (by decide)).2,
-      c.ain.1.2, (fr3.whirIn_input c.geo c.pin (by decide)).2, io.1.1, io.1.2, io.2,
-      frameApart c c.rin (by decide) (by decide), frameApart c c.ain (by decide) (by decide),
-      frameApart c c.pin (by decide) (by decide)⟩
+      (by native_decide) (by native_decide) (by native_decide)
+    exact ⟨fr3.stackOk c.geo (by native_decide), rowsAt c fr3, c.rin.1.2, c.pin.1.2,
+      (fr3.whirIn_input c.geo c.rin (by native_decide)).2, (fr3.whirIn_input c.geo c.ain (by native_decide)).2,
+      c.ain.1.2, (fr3.whirIn_input c.geo c.pin (by native_decide)).2, io.1.1, io.1.2, io.2,
+      frameApart c c.rin (by native_decide) (by native_decide), frameApart c c.ain (by native_decide) (by native_decide),
+      frameApart c c.pin (by native_decide) (by native_decide)⟩
   refine call_then pc hleaf pre fun st1 pc1 sp1 post ↦ ?_
   obtain ⟨tag, result, hchange, saved⟩ := post
   change reg st1.data .rax = (okWord (rows.leaf (UInt64.ofBitVec (reg st.data .rsi))).isSome).toBitVec at tag
@@ -117,10 +117,10 @@ theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
     rw [eo] at hret
     exact hret
   rw [eo] at hchange
-  obtain ⟨fr1, hs1⟩ := stepCall c (lo := 1664) (hi := 2176) (s := rowsLeafStack) (by decide) (by decide)
-    fr3 (by decide) sp1 saved hchange
+  obtain ⟨fr1, hs1⟩ := stepCall c (lo := 1664) (hi := 2176) (s := rowsLeafStack) (by native_decide) (by native_decide)
+    fr3 (by native_decide) sp1 saved hchange
   have f1 := keepFixed (fun ho hn hb ↦
-    keep_before c (s := 40) (by decide) (by decide) (by decide) hs1 ho (by omega) hb)
+    keep_before c (s := 40) (by native_decide) (by native_decide) (by native_decide) hs1 ho (by omega) hb)
     (keepFixed keep3 inv.fixed)
   have k3 (r : Reg64) (hr : r ∈ loopRegs) : reg st.data r = reg d r :=
     rv hm3 (keeps_reg keep hr)
@@ -128,7 +128,7 @@ theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
     ⟨(saved.1 _ rfl).trans ((k3 _ (by simp [loopRegs, stable])).trans inv.regs.rbp),
       (saved.1 _ rfl).trans ((k3 _ (by simp [loopRegs, stable])).trans inv.regs.r14),
       (saved.1 _ rfl).trans ((k3 _ (by simp [loopRegs, stable])).trans inv.regs.r13)⟩
-  have v1 := keep_acc c (by decide) (by decide) hs1 (keep_acc c (by decide) (by decide) hs3 inv.vals)
+  have v1 := keep_acc c (by native_decide) (by native_decide) hs1 (keep_acc c (by native_decide) (by native_decide) hs3 inv.vals)
   have r12 := (saved.1 .r12 rfl).trans ((k3 _ (by simp [loopRegs])).trans inv.regs.r12)
   have wf1 := read_frame c fr1 0
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 wf1 nofun

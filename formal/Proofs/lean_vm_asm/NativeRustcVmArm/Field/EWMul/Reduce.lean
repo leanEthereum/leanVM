@@ -74,7 +74,7 @@ private theorem eval_red [Labels] (env : Env) (first rest hi : Sym) (swap : Bool
       hi.eval env ^^^ (hi.eval env >>> 61 ^^^ hi.eval env >>> 60) := by ac_rfl
   cases swap <;>
     simp only [red, xorS, shlS, shrS, Sym.eval, eor_apply, lsl_apply, lsr_apply, ite_true, Bool.false_eq_true,
-      ite_false, ubfm_lsr _ 60 (by decide)] <;>
+      ite_false, ubfm_lsr _ 60 (by native_decide)] <;>
     rw [hv] <;> ac_rfl
 
 private theorem xor3_63 (a b c : BitVec 64) (ha : a >>> 63 = 0#64) (hb : b >>> 63 = 0#64)
@@ -102,12 +102,12 @@ public theorem reduced [Labels] {m0 m m' : MachineData} {base : BitVec 64} {s : 
   have p1 := load_word (env := env) (r := 0) hp1l
   have p2 := load_word (env := env) (r := 0) hp2l
   have e1 := load_word (env := env) (r := 0) he1l
-  have h0 := wordAt_write hm (r := 1) (o := 0) (v := res0) rfl (by decide)
-    (by rw [run_b6] at he; cases he; decide +kernel)
-  have h1 := wordAt_write hm (r := 1) (o := 8) (v := res1) rfl (by decide)
-    (by rw [run_b6] at he; cases he; decide +kernel)
-  have h2 := wordAt_write hm (r := 1) (o := 16) (v := res2) rfl (by decide)
-    (by rw [run_b6] at he; cases he; decide +kernel)
+  have h0 := wordAt_write hm (r := 1) (o := 0) (v := res0) rfl (by native_decide)
+    (by rw [run_b6] at he; cases he; native_decide)
+  have h1 := wordAt_write hm (r := 1) (o := 8) (v := res1) rfl (by native_decide)
+    (by rw [run_b6] at he; cases he; native_decide)
+  have h2 := wordAt_write hm (r := 1) (o := 16) (v := res2) rfl (by native_decide)
+    (by rw [run_b6] at he; cases he; native_decide)
   have vz0 : (x4 p0h p2h p1h e3h).eval env >>> 63 = 0#64 := by
     simp only [x3, x4, xorS, p0h, p2h, p1h, e3h, Sym.eval, eor_apply, eres, hp0h, hp2h, hp1h, he3h]
     exact xor4_63 _ _ _ _ (high63 _ _) (high63 _ _) (high63 _ _) (high63 _ _)

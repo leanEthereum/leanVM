@@ -63,7 +63,7 @@ theorem qs_size : (qsOf m0).size = (reg m0 .rdx).toNat := by simp [qsOf, eachRow
 variable [Labels]
 
 theorem lay (h : EachRowFinalPre a q rows mu m0) : EachRow.Lay m0 F A N :=
-  ⟨h.1.1, by decide, by decide, h.1.2.1.1, h.1.2.1.2⟩
+  ⟨h.1.1, by native_decide, by native_decide, h.1.2.1.1, h.1.2.1.2⟩
 
 theorem pre_rows (h : EachRowFinalPre a q rows mu m0) : RowsAt m0.dmem (reg m0 .rcx) a q rows := h.1.2.2.1
 theorem pre_rin (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 (reg m0 .rcx) rowsBytes N := h.1.2.2.2.1
@@ -115,7 +115,7 @@ theorem Low.keep {d d' : DataMem} (hl : EachRow.Lay m0 F A N) (hs : SameOutside 
   have he : 8 ≤ p.1 ∧ p.1 + 8 ≤ 88 := by
     simp only [closureWords, entryWords, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-  exact EachRow.keep_frame hl (lo := 88) (hi := 2448) (by decide) (by decide) hs he.1
+  exact EachRow.keep_frame hl (lo := 88) (hi := 2448) (by native_decide) (by native_decide) hs he.1
     (.inl (by rw [NativeRustcVm.length_wordBytes]; exact he.2)) (hp p hp')
 
 theorem frame_env {ret : BitVec 64} (hl : EachRow.Lay m0 F A N) (hf : FR m0 8 m) :
@@ -189,7 +189,7 @@ theorem call_scratch (hl : EachRow.Lay m0 F A N) (hf : FR m0 0 m) {N' : Nat} (hl
   rw [hl.hit_iff (by decide : 88 ≤ 2448) (by decide : 2448 ≤ F)]
   rcases h with ⟨r, hr, hR⟩ | h
   · obtain ⟨o, he, hlo, hhi⟩ := hrs r hr
-    have hF : 2448 ≤ F := by decide
+    have hF : 2448 ≤ F := by native_decide
     have en := hl.addr (o := o) (by omega)
     change InRange r.addr r.size p at hR
     rw [he, Sym.inRange_iff (by rw [en]; have := hl.sp; have := (rspOf m0).isLt; omega), en] at hR
@@ -226,19 +226,19 @@ theorem direct_call [Host] {k j Sc : Nat} {st : MachineState} {R : MachineState 
     Eventually (step1 Host.exe) R st := by
   refine exec_at hcode hex hwf (fun _ _ ↦ rfl) hpc hm fun mc hm' hpc' ↦ ?_
   have hs : SameOutside st.data.dmem mc.data.dmem (EachRow.Hit m0 F N 88 88) :=
-    EachRow.hit_of_block (lo := 88) (hi := 88) hl (by decide) (by decide) hm' hwf (by
+    EachRow.hit_of_block (lo := 88) (hi := 88) hl (by native_decide) (by native_decide) hm' hwf (by
       apply List.all_eq_true.mpr
       intro w hw
       have he := List.all_eq_true.mp hmem w hw
       simp only [Bool.and_eq_true] at he ⊢
       exact ⟨he.1, by simp [he.2]⟩)
-  have hf' : FR m0 0 mc.data := hf.step hl (by decide) (by decide) (reg_ptr hm' (r := .rsp) hsp)
-    (hm'.kept hwf) hs (by decide)
+  have hf' : FR m0 0 mc.data := hf.step hl (by native_decide) (by native_decide) (reg_ptr hm' (r := .rsp) hsp)
+    (hm'.kept hwf) hs (by native_decide)
   refine call_then hpc' hspec (hpre mc.data hm' hf' hs) fun m' hpc'' hsp' hq ↦ ?_
   obtain ⟨hsv, hs'⟩ := hpost mc.data m'.data hm' hf' hq
   have hkeep : SameOutside st.data.dmem m'.data.dmem (Scratch m0) := fun p hp ↦
     (hs' p hp).trans (hs p fun he ↦ hp (he.elim (fun h ↦ False.elim (Nat.not_lt_zero _ h)) .inr))
-  exact cont mc.data m' hpc'' (hf'.call hl (by decide) (by decide) hsp' hsv hs' (by decide))
+  exact cont mc.data m' hpc'' (hf'.call hl (by native_decide) (by native_decide) hsp' hsv hs' (by native_decide))
     (low.keep hl hkeep) hm' hf' hsv hq hs
 
 end

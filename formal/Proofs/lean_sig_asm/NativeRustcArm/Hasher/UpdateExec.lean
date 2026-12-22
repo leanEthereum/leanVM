@@ -72,10 +72,10 @@ sym_block run_b0 := exec b0 entryS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 64 := by
-  decide +kernel
+  native_decide
 
 sym_block run_b2 := exec b2 headS
 sym_block run_b3 := exec b3 (after b2 headS)
@@ -83,14 +83,14 @@ sym_block run_b4 := exec b4 (after b3 (after b2 headS))
 sym_block run_b5 := exec b5 headS
 sym_block run_b6 := exec b6 headS
 
-public theorem b6_mem : (after b6 headS).mem = lanesMem := by decide +kernel
+public theorem b6_mem : (after b6 headS).mem = lanesMem := by native_decide
 
 /-- The write covering byte `j` of the hasher after the absorption. -/
 public theorem findWrite_lanes : ∀ j < 344, findWrite 0 j lanesMem =
     if j < 136 then
       some (.bin .eor .W64 (.load 0 (8 * (j / 8)) 8) (.load 0 (200 + 8 * (j / 8)) 8), j % 8)
     else none := by
-  decide +kernel
+  native_decide
 sym_block run_b7 := exec b7 headS
 sym_block run_b1 := exec b1 regsS
 sym_block run_b8 := exec b8 exitS

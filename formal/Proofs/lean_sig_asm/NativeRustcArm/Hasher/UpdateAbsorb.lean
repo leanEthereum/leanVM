@@ -108,7 +108,7 @@ theorem b6_spec (hp : Placed code k)
   have hnw6 : ∀ p, ¬(hAt m0).toNat ≤ p.toNat ∨ ¬p.toNat < (hAt m0).toNat + 344 →
       st6.data.dmem.get? p = m.dmem.get? p := fun p hp =>
     hm6.get?_mem0 hwf fun hw => by
-      have := written_hasher (by rw [hl]; decide) hw
+      have := written_hasher (by rw [hl]; native_decide) hw
       omega
   refine call_then hpc6 hkf ?pre fun st' hpc' hpost => ?_
   case pre =>

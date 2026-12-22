@@ -44,17 +44,17 @@ theorem vs_vt_sites :
     Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables» ||
       (args == [524, 525, 0, 1, 317, 316, 119, 26, 4, 564, 520, 6, 527, 528, 526, 25].map V.n &&
         rets == [565, 566, 567, 568, 569, 570].map V.n)) VerifySub.vsT = true := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_sub` calls `verify_keccak` at one site.** -/
 theorem vs_vk_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_keccak» ||
       args == [581, 566, 571, 574, 578, 582, 583, 572, 573, 25].map V.n) VerifySub.vsT = true := by
-  decide +kernel
+  native_decide
 
-theorem vk_params' : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
+theorem vk_params' : (fn% «verify_keccak»).params = (List.range 10).map V.n := by native_decide
 
-theorem vk_loop_false : (fn% «verify_keccak»).loop = false := by decide +kernel
+theorem vk_loop_false : (fn% «verify_keccak»).loop = false := by native_decide
 
 /-! ## `verify_tables` -/
 
@@ -80,7 +80,7 @@ theorem vtQ_step (hr : r.Ok) :
   obtain ⟨hJ, hrJ⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) VerifySub.find_vt hbJ
   -- the caller is `verify_sub`
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
-    hw c hc) (fn_idx% «verify_tables», fn_idx% «verify_sub») (by decide)
+    hw c hc) (fn_idx% «verify_tables», fn_idx% «verify_sub») (by native_decide)
   have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
@@ -101,14 +101,14 @@ theorem vtQ_step (hr : r.Ok) :
   simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
   obtain ⟨ha, hrt⟩ := hs
   rw [ha, vt_params] at hpar
-  have e1 := params_get hpar (k := 1) (by decide) rfl
-  have e15 := params_get hpar (k := 15) (by decide) rfl
+  have e1 := params_get hpar (k := 1) (by native_decide) rfl
+  have e15 := params_get hpar (k := 15) (by native_decide) rfl
   rw [hrt] at hrJ
   have e2 : σ (.n (val% «verify_tables» "s73#0[2]")) = σI (.n 567) := by
     have := congrArg (·[2]?) hrJ
     simpa [Tables.vtRets] using this
   have hz := hJ.atomAt (pos% «verify_tables» "s73#0[2]") (.copy (.n (val% «verify_tables» "s73#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
-    (by decide +kernel)
+    (by native_decide)
   simp only [Atom.Holds] at hz
   -- `verify_sub`'s values
   obtain ⟨W⟩ := vs_valsI hr hI hIt
@@ -123,7 +123,7 @@ theorem vtQ_all : VtQAll := fun _ hr ↦ by
   refine insts_all hr (vtQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt
-  exact absurd hn (by decide)
+  exact absurd hn (by native_decide)
 
 /-- **`verify_tables`' precondition passes down from `verify_sub`.** -/
 theorem vtPQ_step (hr : r.Ok) :
@@ -134,7 +134,7 @@ theorem vtPQ_step (hr : r.Ok) :
   have hcf : c.f = fn_idx% «verify_tables» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
-    hw c hc) (fn_idx% «verify_tables», fn_idx% «verify_sub») (by decide)
+    hw c hc) (fn_idx% «verify_tables», fn_idx% «verify_sub») (by native_decide)
   have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
@@ -168,7 +168,7 @@ theorem vtPQ_all : VtPQAll := fun _ hr ↦ by
   refine insts_all hr (vtPQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt
-  exact absurd hn (by decide)
+  exact absurd hn (by native_decide)
 
 /-! ## `verify_keccak` -/
 
@@ -181,7 +181,7 @@ theorem vkQ_step (hr : r.Ok) :
   have hcf : c.f = fn_idx% «verify_keccak» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
-    hw c hc) (fn_idx% «verify_keccak», fn_idx% «verify_sub») (by decide)
+    hw c hc) (fn_idx% «verify_keccak», fn_idx% «verify_sub») (by native_decide)
   have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
@@ -201,9 +201,9 @@ theorem vkQ_step (hr : r.Ok) :
   rw [hcf] at hs
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   rw [hs, vk_params'] at hpar
-  have e1 := params_get hpar (k := 1) (by decide) rfl
-  have e2 := params_get hpar (k := 2) (by decide) rfl
-  have e9 := params_get hpar (k := 9) (by decide) rfl
+  have e1 := params_get hpar (k := 1) (by native_decide) rfl
+  have e2 := params_get hpar (k := 2) (by native_decide) rfl
+  have e9 := params_get hpar (k := 9) (by native_decide) rfl
   obtain ⟨W⟩ := vs_valsI hr hI hIt
   have := W.hτ9
   have := W.hτ24
@@ -216,7 +216,7 @@ theorem vkQ_all : VkQAll := fun _ hr ↦ by
   refine insts_all hr (vkQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt
-  exact absurd hn (by decide)
+  exact absurd hn (by native_decide)
 
 end
 

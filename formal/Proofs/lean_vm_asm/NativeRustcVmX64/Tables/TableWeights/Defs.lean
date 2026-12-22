@@ -144,9 +144,9 @@ theorem E_getD_ge {c : Nat} (hc : (reg m0 .rcx).toNat ≤ c) : (E m0).getD c 0 =
   unfold E slice
   simp [Array.getD, show ¬ c < (reg m0 .rcx).toNat by omega]
 
-theorem hF : F ≤ tableWeightsStack := by decide
+theorem hF : F ≤ tableWeightsStack := by native_decide
 
-theorem hMul : F + ewMulStack ≤ tableWeightsStack := by decide
+theorem hMul : F + ewMulStack ≤ tableWeightsStack := by native_decide
 
 theorem woff_bound {j : Nat} (hj : j < 6) : woff j + 24 ≤ 352 := by
   unfold woff
@@ -161,7 +161,7 @@ theorem weights_mem {j k : Nat} (hj : j < 6) (hne : j ≠ k) :
 
 theorem kf_fst (m0 : MachineData) : (kf m0).map (·.1) = kfo := rfl
 
-theorem kfo_bound : ∀ o ∈ kfo, 40 ≤ o ∧ o + 8 ≤ F + 8 := by decide
+theorem kfo_bound : ∀ o ∈ kfo, 40 ≤ o ∧ o + 8 ≤ F + 8 := by native_decide
 
 theorem Fixed.get {st : MachineData} (h : Fixed m0 st) {o : Nat} {v : BitVec 64}
     (hp : (o, v) ∈ kf m0) : fw m0 st o = v := h (o, v) hp
@@ -224,7 +224,7 @@ theorem fw_after_mul {st st' : MachineData} {o : Nat} (ho : 40 ≤ o) (hb : o + 
   rintro (hout | hout)
   · have hh := inRange_sub (c := 16) (show NoWrap (fb m0) 40 by
       change (fb m0).toNat + 40 ≤ 2 ^ 64
-      omega) (by decide) hout
+      omega) (by native_decide) hout
     exact not_inRange_above (by omega) (by omega) hh
   · unfold stackBelow at hout
     rw [hr] at hout

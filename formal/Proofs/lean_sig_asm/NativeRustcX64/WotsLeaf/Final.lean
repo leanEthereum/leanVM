@@ -93,7 +93,7 @@ end
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-theorem code_noZmmsDf : Sphincs.WotsLeaf.code.all noZmmsDf = true := by decide +kernel
+theorem code_noZmmsDf : Sphincs.WotsLeaf.code.all noZmmsDf = true := by native_decide
 
 /-- **`wots_leaf` meets its contract and keeps `zmms` and `df`**, from the placements of the shared
 functions: the contract proved in `stripZmmsDfHost h` (no AVX, `cld` or `std` instruction in any of

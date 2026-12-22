@@ -22,12 +22,12 @@ public section
 theorem digestInt25_lt (b : List UInt8) : (digestInt b 25).toNat < 2 ^ 25 := by
   unfold digestInt
   rw [UInt64.toNat_and]
-  exact lt_of_le_of_lt Nat.and_le_right (by decide)
+  exact lt_of_le_of_lt Nat.and_le_right (by native_decide)
 
 theorem digestInt5_lt (b : List UInt8) : (digestInt b 5).toNat < 2 ^ 5 := by
   unfold digestInt
   rw [UInt64.toNat_and]
-  exact lt_of_le_of_lt Nat.and_le_right (by decide)
+  exact lt_of_le_of_lt Nat.and_le_right (by native_decide)
 
 /-- **The index** is below `2 ^ 30`: a 25-bit tree and a 5-bit leaf. -/
 theorem idx_lt (r : Run) : r.idx.toNat < 2 ^ 30 := by
@@ -47,14 +47,14 @@ theorem toNat_shr (a : UInt64) (k : Nat) (hk : k < 64) :
 
 theorem key0_eq (idx : UInt64) :
     OtsKey.ofIndex 0 idx = ⟨0, idx >>> 5, (idx &&& 31).toUInt32⟩ := by
-  have h : ((1 : UInt64) <<< (5 : Nat).toUInt64) - 1 = 31 := by decide
+  have h : ((1 : UInt64) <<< (5 : Nat).toUInt64) - 1 = 31 := by native_decide
   simp only [OtsKey.ofIndex, layerHeights, List.getD_cons_zero, List.take_zero, List.sum_nil,
     Nat.toUInt64_eq, h]
   rfl
 
 theorem key1_eq (idx : UInt64) :
     OtsKey.ofIndex 1 idx = ⟨1, (idx >>> 5) >>> 5, ((idx >>> 5) &&& 31).toUInt32⟩ := by
-  have h : ((1 : UInt64) <<< (5 : Nat).toUInt64) - 1 = 31 := by decide
+  have h : ((1 : UInt64) <<< (5 : Nat).toUInt64) - 1 = 31 := by native_decide
   simp only [OtsKey.ofIndex, layerHeights, List.getD_cons_succ, List.getD_cons_zero,
     List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil, Nat.toUInt64_eq, h]
   rfl
@@ -62,7 +62,7 @@ theorem key1_eq (idx : UInt64) :
 theorem key2_eq (idx : UInt64) :
     OtsKey.ofIndex 2 idx =
       ⟨2, (idx >>> 10) >>> 20, ((idx >>> 10) &&& 1048575).toUInt32⟩ := by
-  have h : ((1 : UInt64) <<< (20 : Nat).toUInt64) - 1 = 1048575 := by decide
+  have h : ((1 : UInt64) <<< (20 : Nat).toUInt64) - 1 = 1048575 := by native_decide
   simp only [OtsKey.ofIndex, layerHeights, List.getD_cons_succ, List.getD_cons_zero,
     List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil, Nat.toUInt64_eq, h]
   rfl

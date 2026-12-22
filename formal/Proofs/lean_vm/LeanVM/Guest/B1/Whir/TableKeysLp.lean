@@ -18,7 +18,7 @@ def lpKey (x : FnId × ℕ × ℕ) : List ℕ := [x.2.1, x.2.2]
 
 theorem lp_names : ∀ e ∈ lpTable, lpKey e.2 ∈ levelPositionsS.map (·.1) ∧
     e.1 = specId levelPositionsS (lpKey e.2) := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Whir

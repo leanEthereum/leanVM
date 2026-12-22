@@ -19,7 +19,7 @@ theorem byteOf_ofNat0 (l : Nat) : byteOf (BitVec.ofNat 64 l) 0 = l.toUInt8 := by
   apply UInt8.toNat.inj
   simp only [byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat', Nat.toUInt8, Nat.mul_zero, Nat.pow_zero,
     Nat.div_one]
-  exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide))
+  exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by native_decide))
 
 section
 variable [Labels]
@@ -39,25 +39,25 @@ theorem b36_adrs {m0 m m' : MachineData} (hL : LF m0 m)
     BytesAt m'.dmem (frA m0 + BitVec.ofNat 64 1896) ((keyOfMem m0.dmem (keyA m0)).adrs 1 0 0) := by
   obtain ⟨cl, ct, cz, cy, cx⟩ := b36_cov
   have hb : (Env.ofMachine m (regsF m0)).regions[0]? = some (frA m0, 2336) := rfl
-  have a1 := bytesAt_write_val hm hb (by decide) cl
-  have a2 := bytesAt_write_val hm hb (by decide) ct
-  have a3 := bytesAt_write_val hm hb (by decide) cz
-  have a4 := bytesAt_write_val hm hb (by decide) cy
-  have a5 := bytesAt_write_val hm hb (by decide) cx
+  have a1 := bytesAt_write_val hm hb (by native_decide) cl
+  have a2 := bytesAt_write_val hm hb (by native_decide) ct
+  have a3 := bytesAt_write_val hm hb (by native_decide) cz
+  have a4 := bytesAt_write_val hm hb (by native_decide) cy
+  have a5 := bytesAt_write_val hm hb (by native_decide) cx
   rw [show Sym.eval (Env.ofMachine m (regsF m0)) (.load 0 8 4) = (Env.ofMachine m (regsF m0)).load 0 8 4
-    from rfl, load_bytes (by decide) hL.c8 (by simp [Sphincs.be32])] at a1
+    from rfl, load_bytes (by native_decide) hL.c8 (by simp [Sphincs.be32])] at a1
   rw [show Sym.eval (Env.ofMachine m (regsF m0)) (.load 0 0 8) = (Env.ofMachine m (regsF m0)).load 0 0 8
-    from rfl, load_bytes (by decide) hL.c0 (by simp [Sphincs.be64])] at a2
+    from rfl, load_bytes (by native_decide) hL.c0 (by simp [Sphincs.be64])] at a2
   have h0 : (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = Sphincs.be32 0 ++ Sphincs.be32 0 := by
-    decide
-  have h1 : (List.range 1).map (byteOf (BitVec.ofNat 64 1)) = [1] := by decide
+    native_decide
+  have h1 : (List.range 1).map (byteOf (BitVec.ofNat 64 1)) = [1] := by native_decide
   rw [show Sym.eval (Env.ofMachine m (regsF m0)) (.lit 0) = BitVec.ofNat 64 0 from rfl, h0] at a3
   rw [show Sym.eval (Env.ofMachine m (regsF m0)) (.lit 1) = BitVec.ofNat 64 1 from rfl, h1] at a5
   have a4' : BytesAt m'.dmem (frA m0 + BitVec.ofNat 64 1896)
       [(keyOfMem m0.dmem (keyA m0)).layer.toUInt8] := by
     have e : (List.range 1).map (byteOf (Sym.eval (Env.ofMachine m (regsF m0)) (.load 0 12 4))) =
         [(keyOfMem m0.dmem (keyA m0)).layer.toUInt8] := by
-      have := load_bytes (m0 := m0) (m := m) (o := 12) (n := 4) (by decide) hL.c12 (by simp [layerW])
+      have := load_bytes (m0 := m0) (m := m) (o := 12) (n := 4) (by native_decide) hL.c12 (by simp [layerW])
       have e2 : (List.range 1).map (byteOf ((Env.ofMachine m (regsF m0)).load 0 12 4)) =
           ((List.range 4).map (byteOf ((Env.ofMachine m (regsF m0)).load 0 12 4))).take 1 := rfl
       show (List.range 1).map (byteOf ((Env.ofMachine m (regsF m0)).load 0 12 4)) = _

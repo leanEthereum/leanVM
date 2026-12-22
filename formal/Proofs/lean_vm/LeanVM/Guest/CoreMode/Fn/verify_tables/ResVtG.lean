@@ -156,11 +156,11 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
       simp [vtTauList]
   have hτ33 : ∀ t < 6, τ t < 33 := fun t ht ↦ by have := (hτ t ht).1; omega
   obtain ⟨hsq, hrk, hsd, -⟩ := hE
-  have hsrc : ∀ k < 15, blockKappaSrc.getD (vtB0 k) 0 < 8 := by decide +kernel
+  have hsrc : ∀ k < 15, blockKappaSrc.getD (vtB0 k) 0 < 8 := by native_decide
   have hkx : ∀ k < 15, σ (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
-  have hbN : ∀ k < 15, vtB0 k < guest_const% N_BLOCKS := by decide +kernel
+  have hbN : ∀ k < 15, vtB0 k < guest_const% N_BLOCKS := by native_decide
   have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hbN k hk)
   -- the groups' keys, past `g^N_BLOCKS`
   have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 k < 2 ^ 62 ∧
@@ -199,14 +199,14 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
       exact vt_rank0 hμ Lm hrd hs
     · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtCount_check r hr hr0)
       exact vt_rank hμ Lm hrd hr0 hs
-  have hS0 : ∀ e < 24, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 9 := by decide
-  have hS2 : ∀ e < 24, vtGroupSide e = 2 → 18 ≤ e ∧ e < 18 + 6 := by decide
+  have hS0 : ∀ e < 24, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 9 := by native_decide
+  have hS2 : ∀ e < 24, vtGroupSide e = 2 → 18 ≤ e ∧ e < 18 + 6 := by native_decide
   obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 e) hP hsideT hS0
-    (by decide) (fun e _ he ↦ by
+    (by native_decide) (fun e _ he ↦ by
       have := hkeyK e (by omega)
       simpa [vtGi, show e < 9 by omega] using this)
   obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 (e - 9)) hC
-    hsideT hS2 (by decide) (fun e he1 he2 ↦ by
+    hsideT hS2 (by native_decide) (fun e he1 he2 ↦ by
       have := hkeyK (e - 9) (by omega)
       simpa [vtGi, show ¬(e - 9 < 9) by omega, show e - 9 + 9 = e by omega] using this)
   refine ⟨fun g hg ↦ by simpa using hPs g hg, hCs, fun r hr ↦ ?_, fun r hr ↦ ?_,

@@ -78,39 +78,39 @@ public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 96) ∧
     (∀ r ∈ Arrays.calleeRegs, Arrays.inSlots slots r = false → (after b0 entryS).reg r = some (.reg r)) :=
-  by decide +kernel
+  by native_decide
 public theorem b1_ok :
     Arrays.keepsAll degreeS { after b1 degreeS with mem := [] }
       (Arrays.calleeRegs.filter fun r ↦ !Arrays.inSlots slots r) = true ∧
     (after b1 degreeS).mem = [] ∧
     args.all (fun r ↦ (degreeS.reg r).isSome && (after b1 degreeS).reg r == degreeS.reg r) = true :=
-  by decide +kernel
-public theorem b2_ok : ok regsS (after b2 regsS) = true := by decide +kernel
-public theorem b4_ok : ok headS (after b4 headS) = true := by decide +kernel
-public theorem b3_ok : ok regsS (after b3 regsS) = true := by decide +kernel
-public theorem b5_ok : ok regsS (after b5 regsS) = true := by decide +kernel
-public theorem b6_ok : ok regsS (after b6 regsS) = true := by decide +kernel
-public theorem b7_ok : ok cmpS (after b7 cmpS) = true := by decide +kernel
-public theorem b8_ok : ok regsS (after b8 regsS) = true := by decide +kernel
-public theorem b10_ok : ok regsS (after b10 regsS) = true := by decide +kernel
+  by native_decide
+public theorem b2_ok : ok regsS (after b2 regsS) = true := by native_decide
+public theorem b4_ok : ok headS (after b4 headS) = true := by native_decide
+public theorem b3_ok : ok regsS (after b3 regsS) = true := by native_decide
+public theorem b5_ok : ok regsS (after b5 regsS) = true := by native_decide
+public theorem b6_ok : ok regsS (after b6 regsS) = true := by native_decide
+public theorem b7_ok : ok cmpS (after b7 cmpS) = true := by native_decide
+public theorem b8_ok : ok regsS (after b8 regsS) = true := by native_decide
+public theorem b10_ok : ok regsS (after b10 regsS) = true := by native_decide
 public theorem b11_restores : Arrays.restores slots 96 (after b11 exitS) = true ∧
-    (after b11 exitS).mem = [] := by decide +kernel
+    (after b11 exitS).mem = [] := by native_decide
 
 /-- Found: only the coefficient changes, and all saved registers are restored. -/
 public theorem b9_restores : Arrays.restores slots 96 (after b9 foundS) = true ∧
-    (∀ w ∈ (after b9 foundS).mem, w.r = 1 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 32) := by decide +kernel
+    (∀ w ∈ (after b9 foundS).mem, w.r = 1 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 32) := by native_decide
 public theorem b9_coeff : ∀ o ∈ [8, 16, 24], ∀ i < 8, findWrite 1 (o + i) (after b9 foundS).mem =
-    some (.bin .eor .W64 (.load 2 (o - 8) 8) (.load 1 o 8), i) := by decide +kernel
+    some (.bin .eor .W64 (.load 2 (o - 8) 8) (.load 1 o 8), i) := by native_decide
 
 /-- The append writes the three prefix halfwords before copying the packed coefficient. -/
-public theorem b13_prefix : ∀ w ∈ (after b13 placeS).mem, w.r = 1 ∧ w.off + w.n ≤ 6 := by decide +kernel
+public theorem b13_prefix : ∀ w ∈ (after b13 placeS).mem, w.r = 1 ∧ w.off + w.n ≤ 6 := by native_decide
 public theorem b13_words :
     (∀ i < 2, findWrite 1 (0 + i) (after b13 placeS).mem = some (.reg .X21, i)) ∧
     (∀ i < 2, findWrite 1 (2 + i) (after b13 placeS).mem = some (.reg .X22, i)) ∧
-    (∀ i < 2, findWrite 1 (4 + i) (after b13 placeS).mem = some (.reg .X23, i)) := by decide +kernel
+    (∀ i < 2, findWrite 1 (4 + i) (after b13 placeS).mem = some (.reg .X23, i)) := by native_decide
 public theorem b14_facts : Arrays.restores slots 96 (after b14 countS) = true ∧
     (∀ w ∈ (after b14 countS).mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b14 countS).mem =
-      some (.bin .add .W64 (.reg .X19) (.lit 1), i)) := by decide +kernel
+      some (.bin .add .W64 (.reg .X19) (.lit 1), i)) := by native_decide
 
 end NativeRustcVmArm.Layout.FormBufAddTerm

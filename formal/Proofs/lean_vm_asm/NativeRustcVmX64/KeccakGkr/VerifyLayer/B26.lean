@@ -62,12 +62,12 @@ theorem iotaScale (q : Bool) (hp : Placed code k)
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   have hB : (scaleB q).IsInfixAt Host.prog (k + scaleOff q) := by
     cases q
-    · exact blk hp b22_in_code (by decide)
-    · exact blk hp b29_in_code (by decide)
+    · exact blk hp b22_in_code (by native_decide)
+    · exact blk hp b29_in_code (by native_decide)
   have he : exec (scaleB q) bodyS = some (scState q, .call NativeRustcVmX64.Vm.EWMul.entryLabel) := by
-    cases q <;> decide +kernel
+    cases q <;> native_decide
   refine Body.blk (o' := 0) g h.body hwf hB he (fun _ _ ↦ rfl) hm
-    (by cases q <;> decide +kernel) (hex0 (by cases q <;> decide +kernel)) ?_
+    (by cases q <;> native_decide) (hex0 (by cases q <;> native_decide)) ?_
   intro st hm' hpc hb _
   have hd : reg st.data .rdi = localAddr m0 576 :=
     (hm'.regs .rdi (.ptr 0 576) (by cases q <;> rfl)).trans (eval_ptr0 576)
@@ -75,51 +75,51 @@ theorem iotaScale (q : Bool) (hp : Placed code k)
     (hm'.regs .rsi (.ptr 0 (456 + 24 * segIdx q)) (by cases q <;> rfl)).trans (eval_ptr0 _)
   have ht : reg st.data .rdx = localAddr m0 1368 :=
     (hm'.regs .rdx (.ptr 0 1368) (by cases q <;> rfl)).trans (eval_ptr0 1368)
-  have hK := h.keep hb (tape_blk hpre hwf hm' (by cases q <;> decide +kernel) (by cases q <;> decide +kernel) h.tape)
-    (frSame_blk hwf hm' (by cases q <;> decide +kernel) (by decide) (by cases q <;> decide +kernel))
-    (frSame_blk hwf hm' (by cases q <;> decide +kernel) (by decide) (by cases q <;> decide +kernel))
-    (frSame_blk hwf hm' (by cases q <;> decide +kernel) (by decide) (by cases q <;> decide +kernel))
-    (frSame_blk hwf hm' (by cases q <;> decide +kernel) (by decide) (by cases q <;> decide +kernel))
+  have hK := h.keep hb (tape_blk hpre hwf hm' (by cases q <;> native_decide) (by cases q <;> native_decide) h.tape)
+    (frSame_blk hwf hm' (by cases q <;> native_decide) (by native_decide) (by cases q <;> native_decide))
+    (frSame_blk hwf hm' (by cases q <;> native_decide) (by native_decide) (by cases q <;> native_decide))
+    (frSame_blk hwf hm' (by cases q <;> native_decide) (by native_decide) (by cases q <;> native_decide))
+    (frSame_blk hwf hm' (by cases q <;> native_decide) (by native_decide) (by cases q <;> native_decide))
     (hm'.regs .r13 (.reg .r13) (by cases q <;> rfl)) (hm'.regs .rbp (.reg .rbp) (by cases q <;> rfl))
     (hm'.regs .r14 (.reg .r14) (by cases q <;> rfl)) (segBounds hpre).2
   have hA := segAtA hpre hK q
   have hT : EWAt st.data.dmem (localAddr m0 1368) (bitsOf c.weights (rcW (roundIdx q m0))) := by
     rw [← hsum, NativeRustcVm.ewAt_iff]
     refine ⟨?_, ?_, ?_⟩
-    · exact frameWordWrite hm' (o := 1368) (v := .reg .rcx) (by decide) (by cases q <;> decide +kernel)
+    · exact frameWordWrite hm' (o := 1368) (v := .reg .rcx) (by native_decide) (by cases q <;> native_decide)
     · change WordAt _ (off (off (stackBelow m0 frameBytes) 1368) 8) _
       rw [NativeRustcVm.Transcript.off_off]
-      exact frameWordWrite hm' (o := 1376) (v := .reg .rsi) (by decide) (by cases q <;> decide +kernel)
+      exact frameWordWrite hm' (o := 1376) (v := .reg .rsi) (by native_decide) (by cases q <;> native_decide)
     · change WordAt _ (off (off (stackBelow m0 frameBytes) 1368) 16) _
       rw [NativeRustcVm.Transcript.off_off]
-      exact frameWordWrite hm' (o := 1384) (v := .reg .rdi) (by decide) (by cases q <;> decide +kernel)
+      exact frameWordWrite hm' (o := 1384) (v := .reg .rdi) (by native_decide) (by cases q <;> native_decide)
   have hcnt : WordAt st.data.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) := by
     cases q
-    · have hcnt := frameWordWrite hm' (o := 120) (v := .reg .r12) (by decide) (by decide +kernel)
+    · have hcnt := frameWordWrite hm' (o := 120) (v := .reg .r12) (by native_decide) (by native_decide)
       change WordAt _ _ (UInt64.ofBitVec (reg d .r12)) at hcnt
       exact hcount ▸ hcnt
-    · exact (frSame_blk hwf hm' (by decide +kernel) (o := 120) (n := 8) (by decide) (by decide +kernel)).word hcount (by decide)
-  have hbudget : 3920 + ewMulStack ≤ verifyLayerStack := by decide
+    · exact (frSame_blk hwf hm' (by native_decide) (o := 120) (n := 8) (by native_decide) (by native_decide)).word hcount (by native_decide)
+  have hbudget : 3920 + ewMulStack ≤ verifyLayerStack := by native_decide
   have hpre' : EWMulPre st.data := by
     rw [EWMulPre, hd, ha, ht]
-    exact ⟨(ctx hpre (F := 3920) (by decide)).stackOk (hb.at_ hpre hW (by decide)) hbudget,
-      localEWArg hpre hW hb hbudget (by decide) (by decide),
-      localEWArg hpre hW hb hbudget (by cases q <;> decide) (by cases q <;> decide),
-      localEWArg hpre hW hb hbudget (by decide) (by decide)⟩
+    exact ⟨(ctx hpre (F := 3920) (by native_decide)).stackOk (hb.at_ hpre hW (by native_decide)) hbudget,
+      localEWArg hpre hW hb hbudget (by native_decide) (by native_decide),
+      localEWArg hpre hW hb hbudget (by cases q <;> native_decide) (by cases q <;> native_decide),
+      localEWArg hpre hW hb hbudget (by native_decide) (by native_decide)⟩
   refine call_then hpc hmul hpre' fun st' hpc' hsp' hpost ↦ ?_
   obtain ⟨hout, hso, hsv⟩ := hpost
   simp only [hd, ha, ht, NativeRustcVm.ewOf_of_ewAt hA, NativeRustcVm.ewOf_of_ewAt hT] at hout hso
-  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 576) (len := 24) (by decide) (by decide) hsv hsp'
+  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 576) (len := 24) (by native_decide) (by native_decide) hsv hsp'
     (NativeRustcVm.SameOutside.mono hso fun _ hq ↦ hq.symm)
-  have hl := keepR_regs hm' (rs := outerRegs) (by cases q <;> decide +kernel) (fun _ ↦ rfl)
+  have hl := keepR_regs hm' (rs := outerRegs) (by cases q <;> native_decide) (fun _ ↦ rfl)
   have hs : ∀ r ∈ outerRegs, reg st'.data r = reg st.data r := by
     intro r hr
-    exact hsv.1 r (List.all_eq_true.mp (show outerRegs.all calleeSaved = true by decide) r hr)
-  have hkeep := hK.keep hb' (ht' _ hK.tape) (hfr' _ _ (by decide) (by decide) (.inl (by decide)))
-    (hfr' _ _ (by decide) (by decide) (.inl (by decide))) (hfr' _ _ (by decide) (by decide) (.inl (by decide)))
-    (hfr' _ _ (by decide) (by decide) (.inr (by decide))) (hs .r13 (by simp [outerRegs]))
+    exact hsv.1 r (List.all_eq_true.mp (show outerRegs.all calleeSaved = true by native_decide) r hr)
+  have hkeep := hK.keep hb' (ht' _ hK.tape) (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide)))
+    (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide))) (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide)))
+    (hfr' _ _ (by native_decide) (by native_decide) (.inr (by native_decide))) (hs .r13 (by simp [outerRegs]))
     (hs .rbp (by simp [outerRegs])) (hs .r14 (by simp [outerRegs])) (segBounds hpre).2
-  have hcnt' := (hfr' 120 8 (by decide) (by decide) (.inl (by decide))).word hcnt (by decide)
+  have hcnt' := (hfr' 120 8 (by native_decide) (by native_decide) (.inl (by native_decide))).word hcnt (by native_decide)
   have e : st'.pc = Host.addrOf (k + scaleNext q) := hpc'.trans (by cases q <;> rw [Nat.add_assoc] <;> rfl)
   obtain ⟨d', pc⟩ := st'
   dsimp only at e
@@ -150,8 +150,8 @@ theorem secondIota (hp : Placed code k)
   have hm : Match E (fr 8 [192] [(rcL, 1)] [(rcIdx 23 4, 185)]) d :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ ⟨rfl, trivial⟩
       ⟨by change ((rcIdx 23 4).eval E).toNat < 185; rw [hi]; omega, trivial⟩ trivial
-  refine Body.blk (o' := 8) g h.body hwf (blk hp b23_in_code (by decide)) e23
-    (fun _ e ↦ nomatch e) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) g h.body hwf (blk hp b23_in_code (by native_decide)) e23
+    (fun _ e ↦ nomatch e) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
   have hx := hm'.dmem_eq hwf rfl
   have hL := h.keep hb (hx ▸ h.tape) (by rw [hx]; exact FrSame.refl _ _ _)
@@ -182,7 +182,7 @@ theorem secondIota (hp : Placed code k)
   obtain ⟨d', pc⟩ := st
   dsimp only at e
   subst pc
-  refine iotaScan true hp hpre hL.body (i := 0) (by omega) (by decide) hr (hm'.regs .r8 _ rfl) hptr hz
+  refine iotaScan true hp hpre hL.body (i := 0) (by omega) (by native_decide) hr (hm'.regs .r8 _ rfl) hptr hz
     fun d'' hb' hm' hk hsum ↦ ?_
   have hL' := hL.keep hb' (hm' ▸ hL.tape) (by rw [hm']; exact FrSame.refl _ _ _)
     (by rw [hm']; exact FrSame.refl _ _ _) (by rw [hm']; exact FrSame.refl _ _ _)

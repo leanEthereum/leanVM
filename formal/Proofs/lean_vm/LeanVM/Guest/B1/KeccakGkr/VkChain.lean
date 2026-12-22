@@ -23,18 +23,18 @@ open LeanVM.Protocol.KeccakGkr
 
 variable {rd : Reader} {σ : Val}
 
-theorem step0I_eq : step0I = 256 := by decide +kernel
-theorem stepEnd_1 : stepEnd 1 265 = 296 := by decide +kernel
-theorem stepEnd_2 : stepEnd 2 296 = 326 := by decide +kernel
-theorem stepEnd_3 : stepEnd 3 326 = 365 := by decide +kernel
-theorem stepEnd_4 : stepEnd 4 365 = 402 := by decide +kernel
-theorem stepEnd_5 : stepEnd 5 402 = 441 := by decide +kernel
-theorem stepEnd_6 : stepEnd 6 441 = 470 := by decide +kernel
-theorem stepEnd_7 : stepEnd 7 470 = 507 := by decide +kernel
-theorem stepEnd_8 : stepEnd 8 507 = 541 := by decide +kernel
-theorem stepEnd_9 : stepEnd 9 541 = 580 := by decide +kernel
-theorem stepEnd_10 : stepEnd 10 580 = 617 := by decide +kernel
-theorem stepEnd_11 : stepEnd 11 617 = 653 := by decide +kernel
+theorem step0I_eq : step0I = 256 := by native_decide
+theorem stepEnd_1 : stepEnd 1 265 = 296 := by native_decide
+theorem stepEnd_2 : stepEnd 2 296 = 326 := by native_decide
+theorem stepEnd_3 : stepEnd 3 326 = 365 := by native_decide
+theorem stepEnd_4 : stepEnd 4 365 = 402 := by native_decide
+theorem stepEnd_5 : stepEnd 5 402 = 441 := by native_decide
+theorem stepEnd_6 : stepEnd 6 441 = 470 := by native_decide
+theorem stepEnd_7 : stepEnd 7 470 = 507 := by native_decide
+theorem stepEnd_8 : stepEnd 8 507 = 541 := by native_decide
+theorem stepEnd_9 : stepEnd 9 541 = 580 := by native_decide
+theorem stepEnd_10 : stepEnd 10 580 = 617 := by native_decide
+theorem stepEnd_11 : stepEnd 11 617 = 653 := by native_decide
 
 /-- **The twelve steps**: each layer reads the claim at `claims·g^(22 s)` and writes
 the next one `KC_SIZE = 22` words on, from the segment's run `67` holding `S` with the committed

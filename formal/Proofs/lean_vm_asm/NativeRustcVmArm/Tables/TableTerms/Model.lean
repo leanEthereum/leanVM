@@ -38,16 +38,16 @@ theorem tables_bytes : Data.Item.bytes .tables = tablesWords.flatMap wordBytes :
   simp only [Data.Item.bytes, tablesWords, List.flatMap_assoc]
   congr 1
 
-theorem tablesWords_length : tablesWords.length = 24 := by decide
+theorem tablesWords_length : tablesWords.length = 24 := by native_decide
 
 theorem tw_width {i : Nat} (hi : i < 6) :
     (tablesWords.getD (4 * i + 1) 0).toNat = (tb i).width := by
   rw [NativeVm.Math.Tables.tablesW_width hi]
-  interval_cases i <;> decide +kernel
+  interval_cases i <;> native_decide
 
 theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 137 := by
   rw [NativeVm.Math.Tables.tablesW_width hi]
-  interval_cases i <;> decide
+  interval_cases i <;> native_decide
 
 /-- **The fold over the first `i + 1` elements**: the first `i`'s, then element `i`. -/
 theorem foldlM_take_succ {α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]

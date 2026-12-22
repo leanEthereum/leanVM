@@ -30,11 +30,11 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- Every `residual_query_slow` reads a fold challenge and has a first inverse `1`. -/
-theorem rqsTable_shapes : ∀ e ∈ rqsTable, 1 ≤ e.2.1 ∧ vanishInv e.2.2.2 = 1 := by decide +kernel
+theorem rqsTable_shapes : ∀ e ∈ rqsTable, 1 ≤ e.2.1 ∧ vanishInv e.2.2.2 = 1 := by native_decide
 
 /-- Every `level_residual_slow`'s sum calls a `residual_query_slow` of its own shape. -/
 theorem lrsTable_shapes : ∀ e ∈ lrsTable, (e.2.2.2.2.2.2.2, e.2.1, e.2.2.1, e.2.2.2.1) ∈ rqsTable := by
-  decide +kernel
+  native_decide
 
 theorem osParams_three : osParams 3 = [.n 0, .n 1, .n 2] := rfl
 

@@ -43,7 +43,7 @@ private theorem lanesFrom_ofBits (s : ℕ) :
 
 theorem gLanes_eq : gLanes = (List.range 256).map fun k ↦ (gpowK k).lane.toNat := by
   have h : gLanes = lanesFrom g 256 1 := by
-    rw [g, ← K.ofBits_one, lanesFrom_ofBits]; decide +kernel
+    rw [g, ← K.ofBits_one, lanesFrom_ofBits]; native_decide
   have h0 := lanesFrom_pow g 256 0
   rw [pow_zero] at h0
   rw [h, h0, List.range_eq_range']
@@ -52,12 +52,12 @@ theorem gLanes_eq : gLanes = (List.range 256).map fun k ↦ (gpowK k).lane.toNat
   rw [gpowK, powBin_eq 128 g 1 k (by omega), one_mul]
 
 /-- `g^256`, as a lane. -/
-theorem gpowK_256 : gpowK 256 = K.ofLane 69649 := by decide +kernel
+theorem gpowK_256 : gpowK 256 = K.ofLane 69649 := by native_decide
 
 theorem gHiLanes_eq : gHiLanes = (List.range 64).map fun j ↦ (gpowK (256 * j)).lane.toNat := by
   have h : gHiLanes = lanesFrom (K.ofLane 69649) 64 1 := by
     rw [show K.ofLane 69649 = K.ofBits 69649 from rfl, ← K.ofBits_one, lanesFrom_ofBits]
-    decide +kernel
+    native_decide
   have h0 := lanesFrom_pow (K.ofLane 69649) 64 0
   rw [pow_zero] at h0
   rw [h, h0, List.range_eq_range']

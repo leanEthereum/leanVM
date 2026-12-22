@@ -62,13 +62,13 @@ theorem EntryPre.restrict {mem : Mem 64} {ctx : UInt64} {a : Areas} {bytes : Lis
   refine { h with
     toContextAt := { h.toContextAt with
       ctxSome := fun k hk ↦ restrictSome (h.ctxSome k hk) hctx hk
-      proofPtr := restrictWord h.proofPtr hctx (by decide)
-      proofLen := restrictWord h.proofLen hctx (by decide)
-      programPtr := restrictWord h.programPtr hctx (by decide)
-      programLen := restrictWord h.programLen hctx (by decide)
+      proofPtr := restrictWord h.proofPtr hctx (by native_decide)
+      proofLen := restrictWord h.proofLen hctx (by native_decide)
+      programPtr := restrictWord h.programPtr hctx (by native_decide)
+      programLen := restrictWord h.programLen hctx (by native_decide)
       pubWords := fun i hi ↦ restrictWord (h.pubWords i hi) hctx (by unfold ctxWords; omega)
-      workPtr := restrictWord h.workPtr hctx (by decide)
-      workCount := restrictWord h.workCount hctx (by decide) }
+      workPtr := restrictWord h.workPtr hctx (by native_decide)
+      workCount := restrictWord h.workCount hctx (by native_decide) }
     proofBytes := h.proofBytes.restrict hproof
     programWords := fun i hi ↦ restrictWord (h.programWords i hi) hprogram hi
     workSome := fun k hk ↦ restrictSome (h.workSome k hk) hwork hk }

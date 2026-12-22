@@ -42,7 +42,7 @@ theorem ofInt_litInt (c : Nat) : BitVec.ofInt 64 (litInt c) = BitVec.ofNat 64 c 
 theorem ext_lt32 (w : Width) (hw : w ≠ .W64) (v : w.type) : (ext w v).toNat < 2 ^ 32 := by
   rw [toNat_ext]
   have := v.isLt
-  have : 2 ^ w.bits ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by cases w <;> simp_all)
+  have : 2 ^ w.bits ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) (by cases w <;> simp_all)
   omega
 
 theorem ext_low_W32 {x : BitVec 64} (h : x.toNat < 2 ^ 32) : ext .W32 (low .W32 x) = x := by
@@ -84,7 +84,7 @@ theorem eval_asAddLit {a x : Sym} {c : Nat} (h : a.asAddLit = some (x, c)) :
 theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 32 := by
   have hw : ∀ w : Width, (w != .W64) = true → w ≠ .W64 := fun w h e => by
     subst e
-    exact absurd h (by decide)
+    exact absurd h (by native_decide)
   cases a with
   | lit n =>
     have h : n < 2 ^ 32 := of_decide_eq_true h
@@ -99,7 +99,7 @@ theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 3
       (env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i))).getD 0)
     simp only [List.length_map, List.length_range] at h1
     have h2 : (256 : Int) ^ n ≤ 2 ^ 32 :=
-      (show ∀ k, k ≤ 4 → (256 : Int) ^ k ≤ 2 ^ 32 by decide) n h
+      (show ∀ k, k ≤ 4 → (256 : Int) ^ k ≤ 2 ^ 32 by native_decide) n h
     omega
   | loadx r o i n =>
     have h : n ≤ 4 := of_decide_eq_true h
@@ -110,7 +110,7 @@ theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 3
       (env.mem0.get? (env.base r + BitVec.ofNat 64 (o + (i.eval env).toNat + j))).getD 0)
     simp only [List.length_map, List.length_range] at h1
     have h2 : (256 : Int) ^ n ≤ 2 ^ 32 :=
-      (show ∀ k, k ≤ 4 → (256 : Int) ^ k ≤ 2 ^ 32 by decide) n h
+      (show ∀ k, k ≤ 4 → (256 : Int) ^ k ≤ 2 ^ 32 by native_decide) n h
     omega
   | bin op w x y =>
     simp only [Sym.eval]
@@ -124,7 +124,7 @@ theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 3
     | bytes t n =>
       have h : n ≤ 4 := of_decide_eq_true h
       simp only [UnOp.apply, bytesOf, BitVec.toNat_ofNat]
-      have : 2 ^ (8 * n) ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by omega)
+      have : 2 ^ (8 * n) ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) (by omega)
       have := Nat.mod_lt ((x.eval env).toNat / 2 ^ (8 * t)) (Nat.two_pow_pos (8 * n))
       omega
     | _ => exact ext_lt32 w (hw w h) _

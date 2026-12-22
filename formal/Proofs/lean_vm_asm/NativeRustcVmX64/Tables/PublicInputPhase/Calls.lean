@@ -42,9 +42,9 @@ theorem load_pub (h : PublicInputPhasePre a s L pub cs m0) {o : Nat} {d : Machin
   simp
 
 omit [Labels] in
-theorem le_mle : F + mleStack ≤ N := by decide
+theorem le_mle : F + mleStack ≤ N := by native_decide
 omit [Labels] in
-theorem le_push : F + pushClaimStack ≤ N := by decide
+theorem le_push : F + pushClaimStack ≤ N := by native_decide
 
 /-- Restrict a call's output to its certified local window. -/
 theorem local_in (h : PublicInputPhasePre a s L pub cs m0) {o n : Nat} (hle : o + n ≤ F)
@@ -74,7 +74,7 @@ theorem callLocal (h : PublicInputPhasePre a s L pub cs m0) {lo len Nc : Nat}
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
   refine Fr.call (pre_parts h).1 N_ge (c := 0) (lo := lo) (len := len) (by omega)
     (by simpa using hle) (fun p hp ↦ ⟨Nat.zero_le _, hEnd.trans (slots_hi p hp), slots_le p hp⟩)
-    (hEnd.trans (by decide)) (fun _ hq ↦ outs_not_frame h hq) (fun _ hq ↦ .inr hq)
+    (hEnd.trans (by native_decide)) (fun _ hq ↦ outs_not_frame h hq) (fun _ hq ↦ .inr hq)
     hspec fr hpc hpre (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono (hpost m' hq).1 (fun _ p ↦ p.symm),
       (hpost m' hq).2⟩) cont
 
@@ -117,8 +117,8 @@ public theorem mleStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineSt
   have h9 : reg st1.data .r9 = 1#64 := hm.regs _ _ (hregs (.r9, .lit 1) (by simp [mleRegs]))
   have hword := fun (o : Nat) (v : Sym) (hv : (o, v) ∈ mleWords i) (ho : o + 8 ≤ F + 8) ↦
     wordW (m0 := m0) hm ho (hwr (o, v) hv)
-  have ha0 := hword 16 (.load 1 (8 * i) 8) (by simp [mleWords]) (by decide)
-  have ha1 := hword 40 (.load 1 (8 * i + 16) 8) (by simp [mleWords]) (by decide)
+  have ha0 := hword 16 (.load 1 (8 * i) 8) (by simp [mleWords]) (by native_decide)
+  have ha1 := hword 40 (.load 1 (8 * i + 16) 8) (by simp [mleWords]) (by native_decide)
   rw [NativeRustcVmX64.Arrays.eval_load, load_pub h fr (by omega)] at ha0
   rw [NativeRustcVmX64.Arrays.eval_load, show 8 * i + 16 = 8 * (2 + i) by omega,
     load_pub h fr (by omega)] at ha1
@@ -126,32 +126,32 @@ public theorem mleStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineSt
     refine ewAt_words ?_ ?_ ?_
     · change NativeRustcVm.WordAt _ _ pub[i]!
       simpa only [getElem!_pos pub i (by omega)] using ha0
-    · rw [off_off]; exact hword 24 (.lit 0) (by simp [mleWords]) (by decide)
-    · rw [off_off]; exact hword 32 (.lit 0) (by simp [mleWords]) (by decide)
+    · rw [off_off]; exact hword 24 (.lit 0) (by simp [mleWords]) (by native_decide)
+    · rw [off_off]; exact hword 32 (.lit 0) (by simp [mleWords]) (by native_decide)
   have hv1 : EWAt st1.data.dmem (off (off (fb m0) 16) 24) (EW.ofK pub[2 + i]!) := by
     rw [off_off]
     refine ewAt_words ?_ ?_ ?_
     · change NativeRustcVm.WordAt _ _ pub[2 + i]!
       simpa only [getElem!_pos pub (2 + i) (by omega)] using ha1
-    · rw [off_off]; exact hword 48 (.lit 0) (by simp [mleWords]) (by decide)
-    · rw [off_off]; exact hword 56 (.lit 0) (by simp [mleWords]) (by decide)
+    · rw [off_off]; exact hword 48 (.lit 0) (by simp [mleWords]) (by native_decide)
+    · rw [off_off]; exact hword 56 (.lit 0) (by simp [mleWords]) (by native_decide)
   have hc : EWAt st1.data.dmem (off (fb m0) 64) ch := by
-    refine NativeRustcVm.Layout.EWAt.of_same hch (n := 24) (fun j hj ↦ ?_) (by decide)
+    refine NativeRustcVm.Layout.EWAt.of_same hch (n := 24) (fun j hj ↦ ?_) (by native_decide)
     rw [off_add]
     exact word_block_keep hwf hm (writesIn_of_mid hmid) (by unfold F; omega)
       fun w hw ↦ (hskip w hw).imp (by omega) (by omega)
   have hat := at_call h fr1
-  have hO := local_out h hat le_mle (o := 88) (n := 24) (by decide) (by decide)
-  have hV := local_out h hat le_mle (o := 16) (n := 48) (by decide) (by decide)
-  have hC := local_out h hat le_mle (o := 64) (n := 24) (by decide) (by decide)
+  have hO := local_out h hat le_mle (o := 88) (n := 24) (by native_decide) (by native_decide)
+  have hV := local_out h hat le_mle (o := 16) (n := 48) (by native_decide) (by native_decide)
+  have hC := local_out h hat le_mle (o := 64) (n := 24) (by native_decide) (by native_decide)
   have hpre : MleOfMultilinearEvalPre st1.data := by
     unfold MleOfMultilinearEvalPre SliceOk EWResultOk EWResultApart
     rw [hdi, hsi, hdx, hcx, h8, h9]
-    exact ⟨(ctx h N_ge).stackOk hat le_mle, rfl, by decide,
+    exact ⟨(ctx h N_ge).stackOk hat le_mle, rfl, by native_decide,
       ⟨⟨hV.1, hV.2.1⟩, hV.2.2.2.2.1⟩, ⟨⟨hC.1, hC.2.1⟩, hC.2.2.2.2.1⟩,
       ⟨⟨hO.1, hO.2.1⟩, hO.2.2.2.2.1⟩,
-      locals_apart h (by decide) (by decide) (.inr (by decide)),
-      locals_apart h (by decide) (by decide) (.inr (by decide))⟩
+      locals_apart h (by native_decide) (by native_decide) (.inr (by native_decide)),
+      locals_apart h (by native_decide) (by native_decide) (.inr (by native_decide))⟩
   refine callLocal h le_mle (by decide : 88 + 24 ≤ 856) hmle fr1 hpc1 hpre
     (fun m' hp ↦ ⟨by rw [← hdi]; exact hp.2.1, hp.2.2⟩)
     fun m2 fr2 hpost hs2 hcs2 ↦ ?_
@@ -160,19 +160,19 @@ public theorem mleStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineSt
     rw [hdi, hdx, hcx, h8, h9, ewAt_slice_two hv0 hv1, ewAt_slice_one hc] at hv
     simpa only [limbValue] using hv
   · refine NativeRustcVm.Layout.EWAt.of_same hc
-      (local_keep h hat le_mle hs2 (o := 64) (n := 24) (by decide) (by decide) (fun q hq hq' ↦ ?_)) (by decide)
+      (local_keep h hat le_mle hs2 (o := 64) (n := 24) (by native_decide) (by native_decide) (fun q hq hq' ↦ ?_)) (by native_decide)
     exact NativeRustcVm.Apart.not_inRange
-      (locals_apart h (by decide) (by decide) (.inr (by decide))) hO.2.1 hC.2.1 hq hq'
+      (locals_apart h (by native_decide) (by native_decide) (.inr (by native_decide))) hO.2.1 hC.2.1 hq hq'
   · intro j hj hj'
-    have hK := local_keep h hat le_mle hs2 (o := 112) (n := 744) (by decide) (by decide)
-      (fun q hq hq' ↦ NativeRustcVm.Apart.not_inRange (locals_apart h (by decide) (by decide) (.inl (by decide)))
-        hO.2.1 (local_out h hat le_mle (o := 112) (n := 744) (by decide) (by decide)).2.1 hq hq')
+    have hK := local_keep h hat le_mle hs2 (o := 112) (n := 744) (by native_decide) (by native_decide)
+      (fun q hq hq' ↦ NativeRustcVm.Apart.not_inRange (locals_apart h (by native_decide) (by native_decide) (.inl (by native_decide)))
+        hO.2.1 (local_out h hat le_mle (o := 112) (n := 744) (by native_decide) (by native_decide)).2.1 hq hq')
     simpa only [off_add, show 112 + (j - 112) = j by omega] using hK (j - 112) (by omega)
   · exact (hs1.trans hs2).mono fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact frame_in h hq
       · exact callee_in h hat le_mle hq
-      · exact local_in h (by decide) hq
+      · exact local_in h (by native_decide) hq
 
 
 /-- A claim's value, either the evaluator's 24-byte local or the pinned read-only zero. -/
@@ -189,11 +189,11 @@ public theorem local_claimArg (h : PublicInputPhasePre a s L pub cs m0) {m : Mac
   have hn := c.noWrap_frame
   change (fb m0).toNat + (F + 8) ≤ 2 ^ 64 at hn
   have hret := locals_apart h (o := 88) (n := 24) (p := 0) (l := 8)
-    (by decide) (by decide) (.inr (by decide))
+    (by native_decide) (by native_decide) (.inr (by native_decide))
   rw [off_zero] at hret
   exact ⟨hv, by unfold NoWrap; rw [toNat_off (by unfold F at hn; omega)]; unfold F at hn; omega,
-    hret, c.apart_of_stack (pre_parts h).2.2.2.2.1.2.2.2.2.1 (by decide),
-    fun _ hat ↦ c.apart_frame_callee hat le_push (by decide) (by decide)⟩
+    hret, c.apart_of_stack (pre_parts h).2.2.2.2.1.2.2.2.2.1 (by native_decide),
+    fun _ hat ↦ c.apart_frame_callee hat le_push (by native_decide) (by native_decide)⟩
 
 public theorem zero_claimArg (h : PublicInputPhasePre a s L pub cs m0) {m : MachineData}
     (fr : St m0 8 m) : ClaimArg m0 m (rodataAddr .zero) 0 := by
@@ -209,9 +209,9 @@ public theorem zero_claimArg (h : PublicInputPhasePre a s L pub cs m0) {m : Mach
     rcases hb with rfl | rfl
     · exact Apart.symm' (ht .zero)
     · exact Apart.symm' hclaims
-  have hret := (ctx h N_ge).apart_of_stack hs (o := 0) (k := 8) (by decide)
+  have hret := (ctx h N_ge).apart_of_stack hs (o := 0) (k := 8) (by native_decide)
   rw [off_zero] at hret
-  exact ⟨NativeRustcVm.Layout.EWAt.of_same hz (same_in h fr hread) (by decide), hn, hret,
+  exact ⟨NativeRustcVm.Layout.EWAt.of_same hz (same_in h fr hread) (by native_decide), hn, hret,
     hclaims, fun _ hat ↦ (ctx h N_ge).apart hat le_push hs⟩
 
 public theorem pushStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineState}
@@ -258,13 +258,13 @@ public theorem pushStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineS
   have ho := p.2.2.2.2.1
   have hat := at_call h fr1
   have c := ctx h N_ge
-  have hout := local_out h hat le_push (o := 112) (n := 24 * max (vcOf L) 1) (by decide) (by unfold F; omega)
+  have hout := local_out h hat le_push (o := 112) (n := 24 * max (vcOf L) 1) (by native_decide) (by unfold F; omega)
   have hcl1 := claims_keep h hs1 (fun _ hq ↦ frame_in h hq) hcl
   have hk1 := hm.kept hwf
   have hval : EWAt st1.data.dmem b v := by
-    refine NativeRustcVm.Layout.EWAt.of_same hv.value (n := 24) (fun j hj ↦ ?_) (by decide)
-    exact sameOutside_low hwf hm (r := 0) (hi := 8) rfl (by decide) hsmall _
-      (NativeRustcVm.Apart.not_inRange_add hv.offRet hv.noWrap (c.noWrap_frame.mono (by decide)) hj)
+    refine NativeRustcVm.Layout.EWAt.of_same hv.value (n := 24) (fun j hj ↦ ?_) (by native_decide)
+    exact sameOutside_low hwf hm (r := 0) (hi := 8) rfl (by native_decide) hsmall _
+      (NativeRustcVm.Apart.not_inRange_add hv.offRet hv.noWrap (c.noWrap_frame.mono (by native_decide)) hj)
   have hpt1 : PtW m0 st1.data.dmem ch 0 := hpt.keep fun j hj hj' ↦
     word_block_keep hwf hm (writesIn_of_mid hmid) (by unfold F; omega)
       fun w hw ↦ .inl ((hsmall w hw).2.trans (by omega))
@@ -288,10 +288,10 @@ public theorem pushStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineS
     slice_pt hpt1 (by omega) (by omega), pt_max] at hres
   refine cont st1 ⟨m2, _⟩ hm rfl fr2 hres hcs2 ?_ ?_ (fun p hp ↦ hpost.2.2.2 p (hk1 p hp))
   · intro j hj hj'
-    have hlocal := local_out h hat le_push (o := 64) (n := 792) (by decide) (by decide)
-    have hK := local_keep h hat le_push hs2 (o := 64) (n := 792) (by decide) (by decide)
+    have hlocal := local_out h hat le_push (o := 64) (n := 792) (by native_decide) (by native_decide)
+    have hK := local_keep h hat le_push hs2 (o := 64) (n := 792) (by native_decide) (by native_decide)
       (fun q hq hq' ↦ NativeRustcVm.Apart.not_inRange
-        (c.apart_of_stack ho.2.2.2.2.1 (by decide)) ho.2.1 hlocal.2.1 hq hq')
+        (c.apart_of_stack ho.2.2.2.2.1 (by native_decide)) ho.2.1 hlocal.2.1 hq hq')
     have hkeep : m2.dmem.get? (off (fb m0) j) = st1.data.dmem.get? (off (fb m0) j) := by
       simpa only [off_add, show 64 + (j - 64) = j by omega] using hK (j - 64) (by omega)
     exact hkeep.trans

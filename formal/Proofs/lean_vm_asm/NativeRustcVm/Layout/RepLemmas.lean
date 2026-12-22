@@ -58,9 +58,9 @@ theorem BufEWAt.of_same {d d' : Mem 64} {a : BitVec 64} {N : Nat} {xs : List EW}
 /-- A column claim over bytes that stayed the same. -/
 theorem ColumnClaimAt.of_same {d d' : Mem 64} {a : BitVec 64} {c : ColumnClaimW}
     (h : ColumnClaimAt d a c) (hs : Same d d' a columnClaimBytes) : ColumnClaimAt d' a c :=
-  ⟨h.column_lt, WordAt.of_same h.column hs (by decide),
-    BufEWAt.of_same h.point (hs.sub (o := 8) (k := 8 + 24 * pointCap) (by decide)) le_rfl,
-    EWAt.of_same h.value (hs.sub (o := columnClaimValueOff) (k := 24) (by decide)) le_rfl⟩
+  ⟨h.column_lt, WordAt.of_same h.column hs (by native_decide),
+    BufEWAt.of_same h.point (hs.sub (o := 8) (k := 8 + 24 * pointCap) (by native_decide)) le_rfl,
+    EWAt.of_same h.value (hs.sub (o := columnClaimValueOff) (k := 24) (by native_decide)) le_rfl⟩
 
 /-- **One claim pushed**: the count `n + 1`, the claims before as they were, the new one at its
 place. -/

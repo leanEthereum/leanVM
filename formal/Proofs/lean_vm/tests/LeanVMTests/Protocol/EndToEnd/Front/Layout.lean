@@ -39,17 +39,17 @@ open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 
 /-- Four `XOR` instructions. -/
-def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
+def prog4 : LeanIsaProgram := ⟨2, by native_decide, fun _ ↦ .xor 0 0 0⟩
 
 /-- The first size vector, heights `16, 3, 16, 4, 16, 16`: tables as tall as the memory. -/
-def s₁ : Sizes := ⟨16, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩
+def s₁ : Sizes := ⟨16, by native_decide, ![65536, 8, 65536, 16, 65536, 65536]⟩
 
 /-- The second size vector, heights `2, 18, 5, 0, 7, 9` (`KECCAK` at its floor): mixed
 heights. -/
-def s₂ : Sizes := ⟨18, by decide, ![4, 262144, 32, 1, 128, 8]⟩
+def s₂ : Sizes := ⟨18, by native_decide, ![4, 262144, 32, 1, 128, 8]⟩
 
 /-- The second size vector's heights, from row counts that are not powers of two. -/
-def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
+def s₃ : Sizes := ⟨18, by native_decide, ![3, 200000, 17, 0, 65, 5]⟩
 
 /-! ## The layout -/
 
@@ -124,10 +124,10 @@ def rejects (s : Sizes) (ρ : ℕ) : Bool :=
 #guard readsTo s₁ 2 24
 #guard readsTo s₂ 4 23
 #guard readsTo s₃ 4 23
-#guard readsTo ⟨16, by decide, ![65536, 8, 65536, 16, 65536, 2]⟩ 2 22
-#guard readsTo ⟨1, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2 24
-#guard rejects ⟨31, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2
-#guard rejects ⟨16, by decide, ![65536, 8, 2 ^ 30 + 1, 16, 65536, 65536]⟩ 2
+#guard readsTo ⟨16, by native_decide, ![65536, 8, 65536, 16, 65536, 2]⟩ 2 22
+#guard readsTo ⟨1, by native_decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2 24
+#guard rejects ⟨31, by native_decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2
+#guard rejects ⟨16, by native_decide, ![65536, 8, 2 ^ 30 + 1, 16, 65536, 65536]⟩ 2
 #guard rejects s₁ 5
 #guard rejects s₁ 0
 

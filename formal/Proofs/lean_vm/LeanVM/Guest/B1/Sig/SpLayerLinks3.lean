@@ -18,20 +18,20 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 public section
 
 theorem sl_piece_9 : slPiece 9 = true :=
-  slPiece_of (by kernel_rfl) (by decide +kernel)
+  slPiece_of (by kernel_rfl) (by native_decide)
 
 theorem sl_piece_last : slPieceLast = true :=
-  slPieceLast_of (by kernel_rfl) (by decide +kernel)
+  slPieceLast_of (by kernel_rfl) (by native_decide)
 
 /-- No two values own one name: their names' numbers ascend. -/
 theorem sl_distinct : distinct slMap.ent 0 = true :=
   -- the chunks joined by the recursor, not `List.flatten`'s structural recursion
-  distinct_of_ascending _ 0 0 (by rw [Map.ent, ← Core.flatR_eq]; decide +kernel) (by decide)
+  distinct_of_ascending _ 0 0 (by rw [Map.ent, ← Core.flatR_eq]; native_decide) (by native_decide)
 
 /-- The parameters are the reference function's, owning their names. -/
 theorem sl_params : slMap.uses 0 Fn.«sp_layer».core.params = some slK0 ∧
     Tm.eqbs (Fn.«sp_layer».core.params.map slMap.h) (spLayerRef.params.map .v) = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Sig

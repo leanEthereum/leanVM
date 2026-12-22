@@ -42,8 +42,8 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hm : Match env sF d := match_body H.bd ⟨rfl, trivial⟩ trivial
   refine exec_then (infix_of b11_in_code (by simp [b11]) hp) exit_b11 hwf nofun hm
     fun st hm' hpc ↦ ?_
-  have mid : MidOk 272 8 slots S11 = true := by decide +kernel
-  obtain ⟨hb, hs⟩ := blockL h H.bd hwf hm' mid (by decide +kernel)
+  have mid : MidOk 272 8 slots S11 = true := by native_decide
+  obtain ⟨hb, hs⟩ := blockL h H.bd hwf hm' mid (by native_decide)
   have it' := itLocal h hi H.it (hm'.kept hwf) hs
   have pt' : NativeRustcVm.BufEWAt st.data.dmem (evi m0 i) 30 (ptI heights m0 i).toList :=
     BufEWAt.of_same H.pt (n := 728) (Same.of_sameOutside hs fun j hj hq ↦
@@ -60,18 +60,18 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     ld0 (H.fw (88, .ofBitVec (fR m0 i + 15832#64)) (by simp [fptW]))
   have fw : FW m0 st.data (cws m0 ++ walks m0 (i + 1)) := by
     apply FW.append (fw_block hwf hm' (writesIn_of_mid mid) (by simp [cws])
-      (by change missO S11 [8, 56, 64, 72, 80] = true; decide +kernel)
+      (by change missO S11 [8, 56, 64, 72, 80] = true; native_decide)
       (L := cws m0) (fun p hp ↦ H.fw p (by simp [loopW, baseW, hp])))
     intro p hp
     simp only [walks, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
     · refine wroteW hm' (by omega)
-        (show WordW 0 40 (.bin .add .W64 (.lit 24) (.reg .r14)) S11 by decide +kernel) ?_
+        (show WordW 0 40 (.bin .add .W64 (.lit 24) (.reg .r14)) S11 by native_decide) ?_
       rw [eval_add, eval_reg, H.r14]
       change 24#64 + (wA m0 + BitVec.ofNat 64 (24 * i)) = wA m0 + BitVec.ofNat 64 (24 * (i + 1))
       simpa only [Nat.zero_add] using advanceAddr (wA m0) 0 24 i
     · refine wroteW hm' (by omega)
-        (show WordW 0 48 (.bin .add .W64 (.lit 8) (.reg .r12)) S11 by decide +kernel) ?_
+        (show WordW 0 48 (.bin .add .W64 (.lit 8) (.reg .r12)) S11 by native_decide) ?_
       rw [eval_add, eval_reg, H.r12]
       change 8#64 + (hA m0 + BitVec.ofNat 64 (8 * i)) = hA m0 + BitVec.ofNat 64 (8 * (i + 1))
       simpa only [Nat.zero_add] using advanceAddr (hA m0) 0 8 i
@@ -127,7 +127,7 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       decide (i + 1 = 6) := by
     change (32#64 + (Sym.load 0 104 8).eval env == 192#64) = _
     rw [w104]
-    interval_cases i <;> decide +kernel
+    interval_cases i <;> native_decide
   rw [test] at hpc
   obtain ⟨back, finish⟩ := cont acc' st.data hnext
   by_cases he : i + 1 = 6

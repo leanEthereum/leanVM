@@ -96,8 +96,8 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
     fun r v hr8 hv ↦ Match.reg_eq hmT hm1 hv ((hr1 r (mem_allXRegs r) hr8).trans hv)
   have hK1 : Same m0 st1.data :=
     ⟨hm1.dmem_eq hwfT hmem1, Match.saved hmT hm1 hwfT rfl hk1,
-      hreg .X0 (.reg .X0) (by decide) (by decide), hreg .X1 (.ptr 0 0) (by decide) (by decide),
-      hreg .X30 (.reg .X30) (by decide) (by decide)⟩
+      hreg .X0 (.reg .X0) (by native_decide) (by native_decide), hreg .X1 (.ptr 0 0) (by native_decide) (by native_decide),
+      hreg .X30 (.reg .X30) (by native_decide) (by native_decide)⟩
   have hcond : condB0.eval (Env.ofMachine m0 [(t, 728)]) = decide (32 ≤ s.proof.length) := by
     simp only [condB0, SBool.eval, CmpOp.apply, Sym.eval, hlen', low_W64, BitVec.ult,
       UInt64.toNat_toBitVec, toNat_toUInt64 hlen, BitVec.toNat_ofNat]
@@ -186,7 +186,7 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   have hlq : env2.load 1 368 8 = q :=
     load_ofMachine (o := 368) rfl (by rw [hK1.dmem]; exact hqw)
   have hm2 : Match env2 bodyS st1.data := by
-    refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst le_rfl (by decide), rfl, nofun, rfl,
+    refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst le_rfl (by native_decide), rfl, nofun, rfl,
       nofun, rfl, nofun, trivial⟩ ?_
       ⟨known_ptr rfl (by show st1.data.regs.X1.toBitVec = _; rw [hK1.x1]),
         known_ptr rfl (by show st1.data.regs.X0.toBitVec = _; rw [hK1.x0]), trivial⟩

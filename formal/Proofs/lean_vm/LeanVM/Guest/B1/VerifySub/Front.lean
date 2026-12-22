@@ -170,12 +170,12 @@ theorem vsReadsT_holds (h : Stmt.HoldsList C rd σ vsReadsT next kret) :
     exacts [w0, w1, w2, w3, w4, w5, w6, w7]
   · change k < 6 at hk
     interval_cases k
-    · exact r1 le_rfl (by decide)
-    · exact r2 (by decide) (by decide)
-    · exact r3 (by decide) (by decide)
-    · exact r4 (by decide) (by decide)
-    · exact r5 (by decide) (by decide)
-    · exact r6 (by decide) (by decide)
+    · exact r1 le_rfl (by native_decide)
+    · exact r2 (by native_decide) (by native_decide)
+    · exact r3 (by native_decide) (by native_decide)
+    · exact r4 (by native_decide) (by native_decide)
+    · exact r5 (by native_decide) (by native_decide)
+    · exact r6 (by native_decide) (by native_decide)
 
 /-- The eight announced words' values. -/
 def vsWords (σ : Val) : List E := (List.range 8).map fun k ↦ σ (.n (vsRB k))
@@ -197,7 +197,7 @@ theorem vsRateOf_eq (hw : ∀ k < 8, WordAt rd σ k (vsRB k)) {i : ℕ} (hi : i 
   · simp only [vsRateOf, vsChunk, vsWords, tagRate, pendCells, List.range_succ, List.range_zero,
       List.nil_append, List.flatMap_cons, List.flatMap_nil, List.map_cons, List.map_nil,
       List.append_nil, List.drop, List.take, List.cons_append, List.length_cons, List.length_nil]
-    rw [← hc 0 (by decide), ← hc 1 (by decide), ← hc 2 (by decide), ← hc 3 (by decide)]
+    rw [← hc 0 (by native_decide), ← hc 1 (by native_decide), ← hc 2 (by native_decide), ← hc 3 (by native_decide)]
     rfl
 
 /-- **The announced words absorbed**: from the seed's run, a run of `S`, the first permutation's run
@@ -207,7 +207,7 @@ theorem vs_reads (hw : ∀ k < 8, WordAt rd σ k (vsRB k))
     {S : KeccakState} (hS : RunOf σ (vRun 12 13) S) :
     RunOf σ (vRun 63 13) ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).state ∧
       ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).pend = vsChunk σ 1 := by
-  have hr := Tables.perm_next_of (b := 12) (vsRateOf_eq hw (i := 0) (by decide) z0) hS p0
+  have hr := Tables.perm_next_of (b := 12) (vsRateOf_eq hw (i := 0) (by native_decide) z0) hS p0
   have e : (⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve =
       ⟨(⟨S, vsChunk σ 0⟩ : Fs).perm, vsChunk σ 1⟩ := by
     simp [vsWords, vsChunk, vsRB, List.range_succ, Fs.absorbAll, Fs.absorb, rateScalars]

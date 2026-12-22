@@ -70,7 +70,7 @@ public theorem prologue_facts :
     (after b0 entryS).reg .r9 = some (.ptr 0 8) ∧
     (after b0 entryS).reg .rbx = some (.ptr 2 0) := by
   rw [after_eq run_b0]
-  decide +kernel
+  native_decide
 
 public theorem eqCall_facts :
     MidOk 1600 0 slots (after b2 branchS) = true ∧
@@ -82,18 +82,18 @@ public theorem eqCall_facts :
     (after b2 branchS).reg .r8 = some (.load 1 8 8) ∧
     (after b2 branchS).reg .rbx = some (.ptr 2 0) := by
   rw [after_eq run_b2]
-  decide +kernel
+  native_decide
 
 public theorem some_facts :
     EpiOk 1600 slots (after b3 midS) = true ∧
     (∀ i < 8, findWrite 2 i (after b3 midS).mem = some (.lit 1, i)) ∧
     ∀ w ∈ (after b3 midS).mem, w.r = 2 ∧ w.off + w.n ≤ 8 := by
-  decide +kernel
+  native_decide
 
 public theorem none_facts :
     EpiOk 1600 slots (after b4 midS) = true ∧
     (∀ i < 8, findWrite 2 i (after b4 midS).mem = some (.lit 0, i)) ∧
     ∀ w ∈ (after b4 midS).mem, w.r = 2 ∧ w.off + w.n ≤ 8 := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Ring.Column

@@ -76,38 +76,38 @@ noncomputable def glLA : List Stmt := (glLoopFn 0 0).body.take 504
 
 private theorem glLoop_bodyB : ∀ p < 4, ∀ o < 2,
     stmtsEqb (glLoopFn p o).body (loopBody glLA 559 561 (glLoopName p o)) = true := by
-  decide +kernel
+  native_decide
 
 theorem glLoop_body {p o : ℕ} (hp : p < 4) (ho : o < 2) :
     (glLoopFn p o).body = loopBody glLA 559 561 (glLoopName p o) :=
   stmtsEqb_sound (glLoop_bodyB p hp o ho)
 
 private theorem glLoop_paramsB : ∀ p < 4, ∀ o < 2, (glLoopFn p o).params = loopParams := by
-  decide +kernel
+  native_decide
 
 theorem glLoop_params {p o : ℕ} (hp : p < 4) (ho : o < 2) : (glLoopFn p o).params = loopParams :=
   glLoop_paramsB p hp o ho
 
 private theorem glLoop_loopB : ∀ p < 4, ∀ o < 2, coreProgram.loop (glLoopName p o) = true := by
-  decide +kernel
+  native_decide
 
 theorem glLA_atoms : AllAtoms glLA := by
   have h : glLA.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
-    decide +kernel
+    native_decide
   intro s hs
   have := List.all_eq_true.mp h s hs
   cases s with
   | atom a => exact ⟨a, rfl⟩
   | _ => simp at this
 
-theorem glLA_addrS : glLA.filterMap Main.Stmt.addrS = [(.n 554, .n 524)] := by decide +kernel
+theorem glLA_addrS : glLA.filterMap Main.Stmt.addrS = [(.n 554, .n 524)] := by native_decide
 
-theorem glLA_allocSz : glLA.filterMap Main.Stmt.allocSz = [] := by decide +kernel
+theorem glLA_allocSz : glLA.filterMap Main.Stmt.allocSz = [] := by native_decide
 
-theorem glLA_noLoadIte : glLA.all noLoadIte = true := by decide +kernel
+theorem glLA_noLoadIte : glLA.all noLoadIte = true := by native_decide
 
 theorem glLA_run : Stmt.atom (.frameAddr (.n 554) (vRun 524 13)) ∈ glLA :=
-  gl_mem_of_eqb 493 (by decide +kernel)
+  gl_mem_of_eqb 493 (by native_decide)
 
 /-- The loops' loads: the record (`7`), the cursor's words (`14`), the capacity through the
 record's pointer (`13`), the eq factors (`11`) and the challenges' cells (`12`). -/
@@ -116,7 +116,7 @@ def glLoadB (q : V × ℕ) : Bool :=
     (decide (q.1 = .n 13) && decide (8 ≤ q.2) && decide (q.2 < 13)) ||
     (decide (q.1 = .n 11) && decide (q.2 < 8)) || (decide (q.1 = .n 12) && decide (q.2 < 8))
 
-theorem glLA_loads : (glLA.filterMap Stmt.loadS).all glLoadB = true := by decide +kernel
+theorem glLA_loads : (glLA.filterMap Stmt.loadS).all glLoadB = true := by native_decide
 
 /-! ## Round records -/
 
@@ -276,22 +276,22 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   have hpar' := hpar
   simp only [loopParams, List.map_cons, List.map_nil, List.cons.injEq] at hpar'
   obtain ⟨p0, p1, p2, p3, p4, -⟩ := hpar'
-  have m5 : σ (.n 5) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 5) (.n 0) (.n 0)) (gl_mem_of_eqb 0 (by decide +kernel))
-  have m6 : σ (.n 6) = σ (.n 5) * σ (.n 0) := hA (.mul (.n 6) (.n 5) (.n 0)) (gl_mem_of_eqb 1 (by decide +kernel))
-  have m7 : σ (.n 7) = σ (.n 2) * σ (.n 6) := hA (.mul (.n 7) (.n 2) (.n 6)) (gl_mem_of_eqb 2 (by decide +kernel))
-  have m8 : σ (.n 8) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 8) (.n 0) (.n 0)) (gl_mem_of_eqb 3 (by decide +kernel))
-  have m9 : σ (.n 9) = σ (.n 8) * σ (.n 8) := hA (.mul (.n 9) (.n 8) (.n 8)) (gl_mem_of_eqb 4 (by decide +kernel))
-  have m10 : σ (.n 10) = σ (.n 9) * σ (.n 9) := hA (.mul (.n 10) (.n 9) (.n 9)) (gl_mem_of_eqb 5 (by decide +kernel))
-  have m11 : σ (.n 11) = σ (.n 3) * σ (.n 10) := hA (.mul (.n 11) (.n 3) (.n 10)) (gl_mem_of_eqb 6 (by decide +kernel))
-  have m12 : σ (.n 12) = σ (.n 4) * σ (.n 10) := hA (.mul (.n 12) (.n 4) (.n 10)) (gl_mem_of_eqb 7 (by decide +kernel))
-  have l13 : LoadHolds rd (σ (.n 7)) 0 (σ (.n 13)) := hA (.load (.n 13) (.n 7) 0) (gl_mem_of_eqb 8 (by decide +kernel))
-  have l14 : LoadHolds rd (σ (.n 7)) 1 (σ (.n 14)) := hA (.load (.n 14) (.n 7) 1) (gl_mem_of_eqb 9 (by decide +kernel))
-  have l554 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 554)) := hA (.load (.n 554) (.n 7) 3) (gl_mem_of_eqb 494 (by decide +kernel))
-  have c557 : σ (.n 557) = word 2 0 := hA (.const (.n 557) (word 2 0)) (gl_mem_of_eqb 499 (by decide +kernel))
-  have m558 : σ (.n 558) = σ (.n 0) * σ (.n 557) := hA (.mul (.n 558) (.n 0) (.n 557)) (gl_mem_of_eqb 500 (by decide +kernel))
-  have a559 : σ (.n 559) = σ (.n 558) + σ (.n 1) := hA (.add (.n 559) (.n 558) (.n 1)) (gl_mem_of_eqb 501 (by decide +kernel))
-  have c560 : σ (.n 560) = word 2 0 := hA (.const (.n 560) (word 2 0)) (gl_mem_of_eqb 502 (by decide +kernel))
-  have m561 : σ (.n 561) = σ (.n 0) * σ (.n 560) := hA (.mul (.n 561) (.n 0) (.n 560)) (gl_mem_of_eqb 503 (by decide +kernel))
+  have m5 : σ (.n 5) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 5) (.n 0) (.n 0)) (gl_mem_of_eqb 0 (by native_decide))
+  have m6 : σ (.n 6) = σ (.n 5) * σ (.n 0) := hA (.mul (.n 6) (.n 5) (.n 0)) (gl_mem_of_eqb 1 (by native_decide))
+  have m7 : σ (.n 7) = σ (.n 2) * σ (.n 6) := hA (.mul (.n 7) (.n 2) (.n 6)) (gl_mem_of_eqb 2 (by native_decide))
+  have m8 : σ (.n 8) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 8) (.n 0) (.n 0)) (gl_mem_of_eqb 3 (by native_decide))
+  have m9 : σ (.n 9) = σ (.n 8) * σ (.n 8) := hA (.mul (.n 9) (.n 8) (.n 8)) (gl_mem_of_eqb 4 (by native_decide))
+  have m10 : σ (.n 10) = σ (.n 9) * σ (.n 9) := hA (.mul (.n 10) (.n 9) (.n 9)) (gl_mem_of_eqb 5 (by native_decide))
+  have m11 : σ (.n 11) = σ (.n 3) * σ (.n 10) := hA (.mul (.n 11) (.n 3) (.n 10)) (gl_mem_of_eqb 6 (by native_decide))
+  have m12 : σ (.n 12) = σ (.n 4) * σ (.n 10) := hA (.mul (.n 12) (.n 4) (.n 10)) (gl_mem_of_eqb 7 (by native_decide))
+  have l13 : LoadHolds rd (σ (.n 7)) 0 (σ (.n 13)) := hA (.load (.n 13) (.n 7) 0) (gl_mem_of_eqb 8 (by native_decide))
+  have l14 : LoadHolds rd (σ (.n 7)) 1 (σ (.n 14)) := hA (.load (.n 14) (.n 7) 1) (gl_mem_of_eqb 9 (by native_decide))
+  have l554 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 554)) := hA (.load (.n 554) (.n 7) 3) (gl_mem_of_eqb 494 (by native_decide))
+  have c557 : σ (.n 557) = word 2 0 := hA (.const (.n 557) (word 2 0)) (gl_mem_of_eqb 499 (by native_decide))
+  have m558 : σ (.n 558) = σ (.n 0) * σ (.n 557) := hA (.mul (.n 558) (.n 0) (.n 557)) (gl_mem_of_eqb 500 (by native_decide))
+  have a559 : σ (.n 559) = σ (.n 558) + σ (.n 1) := hA (.add (.n 559) (.n 558) (.n 1)) (gl_mem_of_eqb 501 (by native_decide))
+  have c560 : σ (.n 560) = word 2 0 := hA (.const (.n 560) (word 2 0)) (gl_mem_of_eqb 502 (by native_decide))
+  have m561 : σ (.n 561) = σ (.n 0) * σ (.n 560) := hA (.mul (.n 561) (.n 0) (.n 560)) (gl_mem_of_eqb 503 (by native_decide))
   -- the pointers
   have P7 : σ (.n 7) = ptr (hE + 3 * k) := by
     rw [m7, m6, m5, p2, p0, ptr_add]; ring

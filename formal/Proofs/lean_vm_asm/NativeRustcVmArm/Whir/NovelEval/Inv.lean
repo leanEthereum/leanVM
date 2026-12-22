@@ -78,9 +78,9 @@ public section
 
 theorem stack_eq : novelEvalStack = 544 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 432 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 432 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 336 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 336 ≤ p.1 := by native_decide
 
 theorem x30_mem : XReg.X30 ∈ slots.map (·.2) :=
   List.mem_map.mpr ⟨(344, .X30), by simp [slots], rfl⟩
@@ -126,9 +126,9 @@ theorem basis_size_le (what : Array UInt64) {count : Nat} (hc : count ≤ 32) :
       · obtain ⟨e, he⟩ := novelPre_pow what count j
         have he4 : e ≤ 4 := by
           by_contra hn
-          have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show 5 ≤ e by omega)
+          have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) (show 5 ≤ e by omega)
           omega
-        have := Nat.pow_le_pow_right (show 0 < 2 by decide) he4
+        have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) he4
         simp only [Array.size_append, Array.size_map]
         omega
     · rw [novelPre_of_ge _ _ (by omega)]

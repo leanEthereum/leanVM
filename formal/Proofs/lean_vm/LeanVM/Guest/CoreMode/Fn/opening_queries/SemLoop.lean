@@ -247,8 +247,8 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     simp only [oqXpre, Bool.and_eq_true, Nat.beq_eq, CIdx.eqK_iff, basesEqK_iff, Nat.ble_eq] at hq
     obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, hoff1⟩, hoff2⟩ := hq
     obtain ⟨ylo, yhi, jj, hlo, hhi, -, hj1, rfl⟩ := hy
-    have hw10 := slotW_ghost (σ := σ) hpar hgh (j := 0) (by decide)
-    have hw11 := slotW_ghost (σ := σ) hpar hgh (j := 1) (by decide)
+    have hw10 := slotW_ghost (σ := σ) hpar hgh (j := 0) (by native_decide)
+    have hw11 := slotW_ghost (σ := σ) hpar hgh (j := 1) (by native_decide)
     change rep ((baseC 11).valW _) = some yhi at hhi
     simp only [baseC, CCell.valW, prodW, pow_one, mul_one] at hhi
     rw [show (11 : ℕ) = 10 + 1 from rfl, hw11, hg1, show addressOfIndex 0 = 1 from pow_zero _, ofK_one,
@@ -447,8 +447,8 @@ theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     simp only [oqXpre, Bool.and_eq_true, Nat.beq_eq, CIdx.eqK_iff, basesEqK_iff, Nat.ble_eq] at hq
     obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, hoff1⟩, hoff2⟩ := hq
     obtain ⟨ylo, yhi, jj, hlo, hhi, -, hj1, rfl⟩ := hy
-    have hw10 := slotW_ghost (σ := σ) hpar hgh (j := 0) (by decide)
-    have hw11 := slotW_ghost (σ := σ) hpar hgh (j := 1) (by decide)
+    have hw10 := slotW_ghost (σ := σ) hpar hgh (j := 0) (by native_decide)
+    have hw11 := slotW_ghost (σ := σ) hpar hgh (j := 1) (by native_decide)
     change rep ((baseC 11).valW _) = some yhi at hhi
     simp only [baseC, CCell.valW, prodW, pow_one, mul_one] at hhi
     rw [show (11 : ℕ) = 10 + 1 from rfl, hw11, hg1, show addressOfIndex 0 = 1 from pow_zero _, ofK_one,

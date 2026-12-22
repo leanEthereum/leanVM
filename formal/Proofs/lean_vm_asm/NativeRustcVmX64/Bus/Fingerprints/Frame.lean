@@ -40,8 +40,8 @@ open NativeRustcVm (WordAt NoWrap)
 
 variable {m d d' : MachineData} {o : Nat}
 
-theorem frame_le : F ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
+theorem frame_le : F ≤ N := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
 theorem dot_le : F + dotStack ≤ N := le_rfl
 
 theorem args_alias [Labels] : AllOf (fun p ↦ p.1.eval (argsEnv m d) =
@@ -94,7 +94,7 @@ theorem BF.keep_arg [Labels] (h : BF m 8 d) (hst : StackOk m N) (ha : ArgsOk m 3
   · unfold stackArg
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_comm 8 (8 * i)]
   · rw [NativeRustcVm.addr_add_add]
-    exact Arrays.same_of_apart h.change hst (args_noWrap ha) (args_apart hst ha (by decide))
+    exact Arrays.same_of_apart h.change hst (args_noWrap ha) (args_apart hst ha (by native_decide))
       (Arrays.apart_symm hap) ho.1.2 _ (by omega)
 
 theorem BF.keep_ew (h : BF m o d) (hst : StackOk m N) (ho : EWsOk m (out m) 3 N)

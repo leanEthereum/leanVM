@@ -359,9 +359,9 @@ def cmd_static(g, wcert=None, fams=None):
     ops = {P: lop for lop, P, _ in OPS}
     def hcf(P, n, c, pre='kw'):
         if pre == 'kw':
-            return ('(by rw [cntCert_idx (op := .%s) (j := %d) (by decide +kernel)]; rfl : cntCert .%s %d = %s)'
+            return ('(by rw [cntCert_idx (op := .%s) (j := %d) (by native_decide)]; rfl : cntCert .%s %d = %s)'
                     % (ops[P], g.by[n], ops[P], g.fid(n), lit(c)))
-        return ('(by rw [%scertOf_of_idx (j := %d) (by decide +kernel)]; rfl : %scertOf %d = %s)'
+        return ('(by rw [%scertOf_of_idx (j := %d) (by native_decide)]; rfl : %scertOf %d = %s)'
                 % (pre, g.by[n], pre, g.fid(n), lit(c)))
     o = [tpl('Static.lean')]
     roots = static_roots()

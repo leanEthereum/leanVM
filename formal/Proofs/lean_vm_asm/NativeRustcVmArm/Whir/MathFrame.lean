@@ -123,7 +123,7 @@ theorem bytesOf_take (d : DataMem) (a : BitVec 64) {j n : Nat} (h : j ≤ n) :
 theorem match_one [Labels] {st : MachineData} {a : BitVec 64} {n : Nat} {r : XReg} {o : Int}
     (h : (st.regs.getXReg r).toBitVec = a + BitVec.ofInt 64 o) :
     Match (Env.ofMachine st [(a, n)]) (init [(n, false)] .sp [(r, .ptr 0 o)]) st :=
-  match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl ⟨h, trivial⟩ trivial trivial
+  match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl ⟨h, trivial⟩ trivial trivial
     trivial
 
 /-- A one-region environment is well formed. -/
@@ -192,7 +192,7 @@ theorem find?_none {slots : List (Nat × XReg)} {r : XReg}
   intro hr
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   have := List.find?_eq_none.mp h p hp
-  exact absurd this (by cases p.2 <;> decide)
+  exact absurd this (by cases p.2 <;> native_decide)
 
 /-- A word's bytes loaded: the word. -/
 theorem ofInt_ofBytes_wordBytes (v : UInt64) :

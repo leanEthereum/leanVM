@@ -78,7 +78,7 @@ theorem find_l10 : coreProgram.find? fn_idx% «verify_tables_loop0» = some fn% 
 theorem l10_facts : (fn% «verify_tables_loop0»).params = .n (val% «verify_tables_loop0» "xk") :: .n (val% «verify_tables_loop0» "bound") :: [.n (val% «verify_tables_loop0» "zc_rounds"), .n (val% «verify_tables_loop0» "zc_rk"), .n (val% «verify_tables_loop0» "zc_cprod")] ∧
     (fn% «verify_tables_loop0»).loop = true ∧ Res.endOfFn fn% «verify_tables_loop0» = some none ∧
     Stmt.blockCallees (loopBody fn% «verify_tables_loop0») = [] := by
-  decide +kernel
+  native_decide
 
 variable {rd : Reader}
 
@@ -122,17 +122,17 @@ theorem vt_facts : (coreOf (fn_idx% «verify_tables»)).loop = false ∧
     V.n (val% «verify_tables» "stream") ∈ (coreOf (fn_idx% «verify_tables»)).params ∧
     cellJ (fn_idx% «verify_tables») (.n (val% «verify_tables» "stream")) = 2 + val% «verify_tables» "stream" ∧
     2 + val% «verify_tables» "stream" < fsN (fn_idx% «verify_tables») := by
-  decide +kernel
+  native_decide
 
 /-- **The table sumcheck's rounds loop's setup**: its counter starts at `1`, and the first round record holds the
 cursor `6` words past `verify_tables`' cursor. -/
 theorem vt_zc_front {σ : Val} (h : Tables.VtH rd σ) :
     σ (.n (val% «verify_tables» "s52#2")) = 1 ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds"))) 1 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 6) := by
-  have a1933 := h.atomAt (pos% «verify_tables» "s48#0") (.const (.n (val% «verify_tables» "s48#0")) (word 64 0)) (by decide +kernel)
-  have a1934 := h.atomAt (pos% «verify_tables» "s48#1") (.mul (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "s48#0"))) (by decide +kernel)
-  have a1935 := h.atomAt (pos% «verify_tables» "s48#1+1") (.load (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
-  have a1942 := h.atomAt (pos% «verify_tables» "s52#2") (.const (.n (val% «verify_tables» "s52#2")) (word 1 0)) (by decide +kernel)
+  have a1933 := h.atomAt (pos% «verify_tables» "s48#0") (.const (.n (val% «verify_tables» "s48#0")) (word 64 0)) (by native_decide)
+  have a1934 := h.atomAt (pos% «verify_tables» "s48#1") (.mul (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "s48#0"))) (by native_decide)
+  have a1935 := h.atomAt (pos% «verify_tables» "s48#1+1") (.load (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by native_decide)
+  have a1942 := h.atomAt (pos% «verify_tables» "s52#2") (.const (.n (val% «verify_tables» "s52#2")) (word 1 0)) (by native_decide)
   simp only [Atom.Holds] at a1933 a1934 a1935 a1942
   refine ⟨by rw [a1942, LeanVM.Guest.B1.word_one], ?_⟩
   rw [a1934, a1933, show (64 : ℕ) = 2 ^ 6 from rfl, LeanVM.Guest.B1.word_two_pow (by norm_num)] at a1935
@@ -141,13 +141,13 @@ theorem vt_zc_front {σ : Val} (h : Tables.VtH rd σ) :
 /-- **`verify_tables` calls its loops only at their sites.** -/
 theorem vt_l10_sites : Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables_loop0» ||
     (args == l10ArgsV && rets == [])) (fn% «verify_tables»).body = true := by
-  decide +kernel
+  native_decide
 
 theorem vt_l10_site {c : Call} (ha : c.args = l10ArgsV) (hr : c.rets = []) :
     ∃ s, siteOf (fn_idx% «verify_tables») c = some s := by
   unfold siteOf
   rw [ha, hr]
-  exact Option.isSome_iff_exists.mp (by decide +kernel)
+  exact Option.isSome_iff_exists.mp (by native_decide)
 
 /-! ## Down the honest tree -/
 
@@ -180,7 +180,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     obtain rfl : j = j' := Value.gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')
     exact ⟨a, j, n, q, h1, h2, h3, h4, hj', h6, h7, h8⟩
   -- the caller: `verify_tables`, or the loop's tail
-  have hmem : (fn_idx% «verify_tables_loop0», fn_idx% «verify_tables») ∈ Res.termCallers := by decide
+  have hmem : (fn_idx% «verify_tables_loop0», fn_idx% «verify_tables») ∈ Res.termCallers := by native_decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := Program.id_of_find? hfI
@@ -233,7 +233,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     obtain rfl : fI = fn_idx% «verify_tables_loop0» := hnI.symm.trans hS
     obtain rfl : fnI = fn% «verify_tables_loop0» := Option.some.inj (hfI.symm.trans find_l10)
     obtain ⟨c0, p0', prest, hps, hca, hi0, hH⟩ :=
-      loop_tail_hdr hfI hll (by rw [hbc]; decide) hIt hw hh hci hcf
+      loop_tail_hdr hfI hll (by rw [hbc]; native_decide) hIt hw hh hci hcf
     rw [hpl] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hca] at hpar
@@ -265,7 +265,7 @@ theorem vtLQ_all_of (hQ : VtQAll) (hr : r.Ok) :
   refine insts_all hr (vtLQ_step_of hQ hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt
-  exact absurd hn (by decide)
+  exact absurd hn (by native_decide)
 
 end
 

@@ -286,18 +286,18 @@ theorem lsum_sound {name l1 l2 rq : FnId} {Q n vo : ℕ}
     have h := hok (osMul 12 3 3) (by simp [resBodyA])
     simp only [osMul, stmtOk_atom, holds_mul] at h
     exact h
-  rw [← ha 1 (by decide), ← ha 2 (by decide)] at hrq
+  rw [← ha 1 (by native_decide), ← ha 2 (by native_decide)] at hrq
   have hra : resArgs σ 6 = [σ (.n 1), σ (.n 2), σ (.n 3)] := rfl
   obtain ⟨e6, -⟩ := resBodyG_sound (R := posRead rd) (np := 6) (F := lrsStep (rqsW n vo cs) (σ (.n 3)))
-    (by decide) hQ8 hQo
-    (show σ (.n 4) = _ by rw [ha 4 (by decide)]; exact h4) (show σ (.n 5) = _ by rw [ha 5 (by decide)]; exact h5)
-    (fun i hi ↦ by rw [ha 0 (by decide)]; exact hpos i hi)
+    (by native_decide) hQ8 hQo
+    (show σ (.n 4) = _ by rw [ha 4 (by native_decide)]; exact h4) (show σ (.n 5) = _ by rw [ha 5 (by native_decide)]; exact h5)
+    (fun i hi ↦ by rw [ha 0 (by native_decide)]; exact hpos i hi)
     (fun m hm0 hm hg ↦ lrsLoop1_sound hl1 hm0 hm _ _ _ _ _ hrq (by rwa [hra] at hg))
     (fun m _ _ hm0 hm hg ↦ lrsLoop2_sound hl2 hm0 hm _ _ _ _ _ hrq (by rwa [hra] at hg)) hok
   rw [← hret]
   simp only [List.map_cons, List.map_nil]
   rw [show resEnd 6 = 6 + 12 + osPowLen resBatch + 6 from rfl, e6, show 6 + 6 = 12 from rfl, h12, lrs_fold,
-    ha 3 (by decide)]
+    ha 3 (by native_decide)]
 
 /-- **`level_residual_slow`'s body returns `slowVal`**: at a zero flag the flag, else its sum's
 value, `sum` returning `lrsAcc` at the query counts (`lsum_sound`). -/

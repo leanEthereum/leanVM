@@ -83,10 +83,10 @@ theorem head (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
     kk (.inl (by rw [hlw])) (by rw [hlw]; omega) hI.tn.mu,
     kk (.inl (by rw [hlw]; omega)) (by rw [hlw]; omega) hI.tn.mu8, hmu⟩, by omega, ?_, ?_, ?_,
     kk (.inr (by omega)) (by rw [hpl]; omega) hI.table, ?_, ?_, ?_, ?_⟩
-  · have := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by decide) (v := .reg .r13) hv32
+  · have := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by native_decide) (v := .reg .r13) hv32
     rw [eval_reg, Env.ofMachine_regs, show st.data.regs.get64 .r13 = _ from hI.r13] at this
     exact wordAt_ofNat this
-  · have := wordAt_of_write hm1 (r := 0) (o := 40) rfl (by decide) (v := .reg .r12) hv40
+  · have := wordAt_of_write hm1 (r := 0) (o := 40) rfl (by native_decide) (v := .reg .r12) hv40
     rw [eval_reg, Env.ofMachine_regs, show st.data.regs.get64 .r12 = _ from hI.r12] at this
     exact wordAt_ofNat this
   · rw [Nat.add_zero, innerL_start (by rw [hll]; omega)]
@@ -95,7 +95,7 @@ theorem head (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
   · refine (hm1.regs .rbp _ rfl).trans ?_
     show BinOp.apply .sub .W64 (Env.load _ 0 16 8)
       ((Sym.bin .shl .W64 _ (.lit 3)).eval _) = _
-    rw [sub64, hl16, eval_shl_lit _ (by decide), hmin]
+    rw [sub64, hl16, eval_shl_lit _ (by native_decide), hmin]
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_sub, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
       BitVec.toNat_ofNat, Nat.shiftLeft_eq]

@@ -51,21 +51,21 @@ theorem adr_bytes (hinv : Inv m0 z z cur m) (hz : z < 32)
     BytesAt st.dmem (fr m0 + 42#64) (levelAdrs (keyOf m0) z) := by
   have hL := leafIdx_lt m0
   have p1 := hwrite (o := 42) (n := 1) (v := .un .trunc .W8 (.un (.zext .W8) .W32 (.load 0 15 1)))
-    (by decide) b1_layer
-  have p2 := hwrite (o := 43) (n := 8) (v := .reg .r12) (by decide) b1_tree
-  have p3 := hwrite (o := 51) (n := 1) (v := .lit 2) (by decide) b1_type
-  have p4 := hwrite (o := 52) (n := 4) (v := .lit 0) (by decide) b1_kp
+    (by native_decide) b1_layer
+  have p2 := hwrite (o := 43) (n := 8) (v := .reg .r12) (by native_decide) b1_tree
+  have p3 := hwrite (o := 51) (n := 1) (v := .lit 2) (by native_decide) b1_type
+  have p4 := hwrite (o := 52) (n := 4) (v := .lit 0) (by native_decide) b1_kp
   have p5 := hwrite (o := 56) (n := 4)
     (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .r13) (.lit 1)))))
-    (by decide) b1_w2
+    (by native_decide) b1_w2
   have p6 := hwrite (o := 60) (n := 4)
     (v := .un .trunc .W32 (.un .bswap .W32 (.bin .shr .W32
-      (.bin .shr .W64 (.reg .rbx) (.un .trunc .W32 (.reg .r13))) (.lit 1)))) (by decide) b1_w3
+      (.bin .shr .W64 (.reg .rbx) (.un .trunc .W32 (.reg .r13))) (.lit 1)))) (by native_decide) b1_w3
   have e1 : (List.range 1).map (byteOf (Sym.eval env
       (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 0 15 1))))) = [layerB m0] := by
     show [byteOf (UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 (env.load 0 15 1))) 0] = _
-    rw [byteOf_trunc _ _ _ (by decide), byteOf_zext _ _ _ _ (by decide) (by decide),
-      byteOf_load (by decide) (by decide), hmem, hb0]
+    rw [byteOf_trunc _ _ _ (by native_decide), byteOf_zext _ _ _ _ (by native_decide) (by native_decide),
+      byteOf_load (by native_decide) (by native_decide), hmem, hb0]
     have := hinv.layer 0 (by simp)
     simp only [List.getElem_singleton] at this
     rw [show fr m0 + 15#64 + BitVec.ofNat 64 0 = fr m0 + BitVec.ofNat 64 (15 + 0) by
@@ -78,10 +78,10 @@ theorem adr_bytes (hinv : Inv m0 z z cur m) (hz : z < 32)
     rfl
   have e3 : (List.range 1).map (byteOf (Sym.eval env (.lit 2))) = [2] := by
     show (List.range 1).map (byteOf (BitVec.ofNat 64 2)) = [2]
-    decide
+    native_decide
   have e4 : (List.range 4).map (byteOf (Sym.eval env (.lit 0))) = be32 0 := by
     show (List.range 4).map (byteOf (BitVec.ofNat 64 0)) = be32 0
-    decide
+    native_decide
   have e5 : (List.range 4).map (byteOf (Sym.eval env
       (.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .r13) (.lit 1))))))) =
       be32 (z + 1).toUInt32 := by
@@ -107,19 +107,19 @@ theorem adr_bytes (hinv : Inv m0 z z cur m) (hz : z < 32)
   rw [e4] at p4
   rw [e5] at p5
   rw [e6] at p6
-  have h12 := bytesAt_cat p1 p2 (by rw [List.length_singleton]; exact addr_eq (by decide))
+  have h12 := bytesAt_cat p1 p2 (by rw [List.length_singleton]; exact addr_eq (by native_decide))
   have h123 := bytesAt_cat h12 p3 (by
-    rw [List.length_append, List.length_singleton, length_be64]; exact addr_eq (by decide))
+    rw [List.length_append, List.length_singleton, length_be64]; exact addr_eq (by native_decide))
   have h1234 := bytesAt_cat h123 p4 (by
     rw [List.length_append, List.length_append, List.length_singleton, length_be64,
-      List.length_singleton]; exact addr_eq (by decide))
+      List.length_singleton]; exact addr_eq (by native_decide))
   have h12345 := bytesAt_cat h1234 p5 (by
     rw [List.length_append, List.length_append, List.length_append, List.length_singleton,
-      length_be64, List.length_singleton, length_be32]; exact addr_eq (by decide))
+      length_be64, List.length_singleton, length_be32]; exact addr_eq (by native_decide))
   have h6 := bytesAt_cat h12345 p6 (by
     rw [List.length_append, List.length_append, List.length_append, List.length_append,
       List.length_singleton, length_be64, List.length_singleton, length_be32, length_be32]
-    exact addr_eq (by decide))
+    exact addr_eq (by native_decide))
   convert h6 using 1
   simp only [levelAdrs, adrs, List.append_assoc, List.cons_append]
   rfl
@@ -174,17 +174,17 @@ theorem children_bytes {pz : BitVec 64} {sib : List UInt8} (hinv : Inv m0 z z cu
   have c16 : fr m0 + 16#64 + BitVec.ofNat 64 16 = fr m0 + BitVec.ofNat 64 (16 + 16) := by
     rw [add_ofNat_add]
   have l16 : (List.range 8).map (byteOf (env.load 0 16 8)) = (cur.drop 0).take 8 :=
-    lc (off := 0) (n := 8) (by decide) (by decide) c0
+    lc (off := 0) (n := 8) (by native_decide) (by native_decide) c0
   have l24 : (List.range 8).map (byteOf (env.load 0 24 8)) = (cur.drop 8).take 8 :=
-    lc (off := 8) (n := 8) (by decide) (by decide) c8
+    lc (off := 8) (n := 8) (by native_decide) (by native_decide) c8
   have l32 : (List.range 4).map (byteOf (env.load 0 32 4)) = (cur.drop 16).take 4 :=
-    lc (off := 16) (n := 4) (by decide) (by decide) c16
+    lc (off := 16) (n := 4) (by native_decide) (by native_decide) c16
   have s0 : (List.range 8).map (byteOf (env.load 1 0 8)) = (sib.drop 0).take 8 :=
-    ls (off := 0) (n := 8) (by decide) (by decide)
+    ls (off := 0) (n := 8) (by native_decide) (by native_decide)
   have s8 : (List.range 8).map (byteOf (env.load 1 8 8)) = (sib.drop 8).take 8 :=
-    ls (off := 8) (n := 8) (by decide) (by decide)
+    ls (off := 8) (n := 8) (by native_decide) (by native_decide)
   have s16 : (List.range 4).map (byteOf (env.load 1 16 4)) = (sib.drop 16).take 4 :=
-    ls (off := 16) (n := 4) (by decide) (by decide)
+    ls (off := 16) (n := 4) (by native_decide) (by native_decide)
   -- a four-byte piece: the truncation keeps the chosen load's bytes
   have t4 : ∀ {a b : Sym},
       (List.range 4).map (byteOf (Sym.eval env (.un .trunc .W32 (.ite condS a b)))) =
@@ -192,17 +192,17 @@ theorem children_bytes {pz : BitVec 64} {sib : List UInt8} (hinv : Inv m0 z z cu
     List.map_congr_left fun t ht => byteOf_trunc _ _ _ (by
       have := List.mem_range.mp ht; simp only [Width.bits]; omega)
   have q88 := hwrite (o := 88) (n := 8) (v := .ite condS (.load 0 16 8) (.load 1 0 8))
-    (by decide) b1_c88
+    (by native_decide) b1_c88
   have q96 := hwrite (o := 96) (n := 8) (v := .ite condS (.load 0 24 8) (.load 1 8 8))
-    (by decide) b1_c96
+    (by native_decide) b1_c96
   have q104 := hwrite (o := 104) (n := 4)
-    (v := .un .trunc .W32 (.ite condS (.load 0 32 4) (.load 1 16 4))) (by decide) b1_c104
+    (v := .un .trunc .W32 (.ite condS (.load 0 32 4) (.load 1 16 4))) (by native_decide) b1_c104
   have q108 := hwrite (o := 108) (n := 8) (v := .ite condS (.load 1 0 8) (.load 0 16 8))
-    (by decide) b1_c108
+    (by native_decide) b1_c108
   have q116 := hwrite (o := 116) (n := 8) (v := .ite condS (.load 1 8 8) (.load 0 24 8))
-    (by decide) b1_c116
+    (by native_decide) b1_c116
   have q124 := hwrite (o := 124) (n := 4)
-    (v := .un .trunc .W32 (.ite condS (.load 1 16 4) (.load 0 32 4))) (by decide) b1_c124
+    (v := .un .trunc .W32 (.ite condS (.load 1 16 4) (.load 0 32 4))) (by native_decide) b1_c124
   rw [t4] at q104 q124
   have hcl : cur.length = 20 := hinv.curlen
   by_cases hbit : (keyOf m0).leaf.toNat >>> z &&& 1 = 0
@@ -217,9 +217,9 @@ theorem children_bytes {pz : BitVec 64} {sib : List UInt8} (hinv : Inv m0 z z cu
     rw [show Sym.eval env (.load 1 0 8) = env.load 1 0 8 from rfl, s0] at q108
     rw [show Sym.eval env (.load 1 8 8) = env.load 1 8 8 from rfl, s8] at q116
     rw [show Sym.eval env (.load 1 16 4) = env.load 1 16 4 from rfl, s16] at q124
-    have h1 := bytesAt_three hcl q88 q96 (addr_eq (by decide)) q104 (addr_eq (by decide))
-    have h2 := bytesAt_three hsl q108 q116 (addr_eq (by decide)) q124 (addr_eq (by decide))
-    have := bytesAt_cat h1 h2 (by rw [hcl]; exact addr_eq (by decide))
+    have h1 := bytesAt_three hcl q88 q96 (addr_eq (by native_decide)) q104 (addr_eq (by native_decide))
+    have h2 := bytesAt_three hsl q108 q116 (addr_eq (by native_decide)) q124 (addr_eq (by native_decide))
+    have := bytesAt_cat h1 h2 (by rw [hcl]; exact addr_eq (by native_decide))
     unfold childrenOf
     rw [ite_pos' hbit]
     exact this
@@ -234,9 +234,9 @@ theorem children_bytes {pz : BitVec 64} {sib : List UInt8} (hinv : Inv m0 z z cu
     rw [show Sym.eval env (.load 0 16 8) = env.load 0 16 8 from rfl, l16] at q108
     rw [show Sym.eval env (.load 0 24 8) = env.load 0 24 8 from rfl, l24] at q116
     rw [show Sym.eval env (.load 0 32 4) = env.load 0 32 4 from rfl, l32] at q124
-    have h1 := bytesAt_three hsl q88 q96 (addr_eq (by decide)) q104 (addr_eq (by decide))
-    have h2 := bytesAt_three hcl q108 q116 (addr_eq (by decide)) q124 (addr_eq (by decide))
-    have := bytesAt_cat h1 h2 (by rw [hsl]; exact addr_eq (by decide))
+    have h1 := bytesAt_three hsl q88 q96 (addr_eq (by native_decide)) q104 (addr_eq (by native_decide))
+    have h2 := bytesAt_three hcl q108 q116 (addr_eq (by native_decide)) q124 (addr_eq (by native_decide))
+    have := bytesAt_cat h1 h2 (by rw [hsl]; exact addr_eq (by native_decide))
     unfold childrenOf
     rw [ite_neg' hbit]
     exact this

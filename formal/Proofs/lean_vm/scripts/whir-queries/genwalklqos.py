@@ -72,9 +72,9 @@ for k, part in enumerate(family('level_queries__L')):
           "The certificates of `level_queries`' specializations hand on, at their call of\n"
           "  `opening_queries`, the records' windows their tag (`lqTag`) says (`qwOk`), by kernel evaluation.",
           'public import LeanVM.Guest.WalkKnownDefs',
-          ['/-- `%s`. -/\ntheorem qwOk_%d : qwOk %d %d = true := by decide +kernel\n'
+          ['/-- `%s`. -/\ntheorem qwOk_%d : qwOk %d %d = true := by native_decide\n'
            % (n, i + 1, i + 1, lq_pd(n)) for i, n in part])
-    lq += ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := qw_cutsKnown (by decide) qwOk_%d\n'
+    lq += ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := qw_cutsKnown (by native_decide) qwOk_%d\n'
            % (n, i + 1, i + 1, i + 1) for i, n in part]
 write('WalkLqAll',
       "The cut obligations (`CutsKnown`) of `level_queries`' specializations (`qw_cutsKnown`,\n"
@@ -90,7 +90,7 @@ for k, part in enumerate(family('open_stacked__L')):
           "  dispatch into `level_queries`, the records that level's `level_positions` dispatch decodes\n"
           "  (`osOk`), by kernel evaluation." % names,
           'public import LeanVM.Guest.WalkOsDefs',
-          ['set_option maxRecDepth 100000 in\n/-- `%s`. -/\ntheorem osOk_%d : osOk %d [%s] = true := by decide +kernel\n'
+          ['set_option maxRecDepth 100000 in\n/-- `%s`. -/\ntheorem osOk_%d : osOk %d [%s] = true := by native_decide\n'
            % (n, i + 1, i + 1, ', '.join('(%d, %d, %d, [%s])' % (a, b, c, ', '.join(map(str, d)))
                                          for a, b, c, d in os_witness(i))) for i, n in part])
     os_ += ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := os_cutsKnown osOk_%d\n' % (n, i + 1, i + 1, i + 1)

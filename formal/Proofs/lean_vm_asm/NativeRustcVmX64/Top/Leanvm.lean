@@ -84,7 +84,7 @@ theorem tail (hp : Placed code k)
   obtain ⟨hmid2, hw2, w8, w16, w24, w32, hrdx2, hrdi2, hk2⟩ := ok_b12
   have hf2 : Frame m0 48 slots 0 st2.data := Frame.of_block hf1 hwf1 hm2 hmid2 slots_le
   have hs2 : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (NativeRustcVm.InRange (fb m0) 40) :=
-    sameOutside_low hwf1 hm2 (r := 0) rfl (by decide) hw2
+    sameOutside_low hwf1 hm2 (r := 0) rfl (by native_decide) hw2
   have hsame2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (NativeRustcVm.InRange (fb m0) 48) :=
     fun q hq ↦ by
       rw [hs2 q fun h ↦ hq (by unfold NativeRustcVm.InRange at h ⊢; omega), hd1]
@@ -104,10 +104,10 @@ theorem tail (hp : Placed code k)
     have hi4 : i < 4 := by simpa using hi
     rw [show off (fb m0) 8 + BitVec.ofNat 64 (8 * i) = off (fb m0) (8 + 8 * i) from off_off ..]
     interval_cases i
-    · exact wr 8 .rdx _ (by decide) w8 ((k1 .rdx (by simp)).trans eRdx)
-    · exact wr 16 .r10 _ (by decide) w16 ((k1 .r10 (by simp)).trans eR10)
-    · exact wr 24 .r11 _ (by decide) w24 ((k1 .r11 (by simp)).trans eR11)
-    · exact wr 32 .rbx _ (by decide) w32 ((k1 .rbx (by simp)).trans eRbx)
+    · exact wr 8 .rdx _ (by native_decide) w8 ((k1 .rdx (by simp)).trans eRdx)
+    · exact wr 16 .r10 _ (by native_decide) w16 ((k1 .r10 (by simp)).trans eR10)
+    · exact wr 24 .r11 _ (by native_decide) w24 ((k1 .r11 (by simp)).trans eR11)
+    · exact wr 32 .rbx _ (by native_decide) w32 ((k1 .rbx (by simp)).trans eRbx)
   have hT12 : T12 a bytes words pub m0 st2.data :=
     ⟨hf2, hsame2, (hm2.regs .rdi _ hrdi2).trans ((k1 .rax (by simp)).trans eRax),
       (k2 .rsi (by simp)).trans ((k1 .rsi (by simp)).trans eRsi),
@@ -227,7 +227,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
   have hcN : (reg m0 .rdi).toNat + 80 ≤ 2 ^ 64 := hin.fitCtx
   have hcS : (reg m0 .rdi).toNat + 80 ≤ lsb m0 ∨ lsb m0 + 18776 ≤ (reg m0 .rdi).toNat := by
     have h := hapS ⟨(ctxOf m0).toBitVec, 8 * NativeVm.Entry.ctxWords⟩ (by simp [entryRegions])
-      (by show 0 < 8 * NativeVm.Entry.ctxWords; decide)
+      (by show 0 < 8 * NativeVm.Entry.ctxWords; native_decide)
     unfold NativeRustcVm.Apart at h
     rw [hS, lsb_eq] at h
     exact h
@@ -266,13 +266,13 @@ theorem leanvmVerify_spec (hp : Placed code k)
   have hd1 : st1.data.dmem = m0.dmem := hm1.dmem_eq hwf0 hmem1
   have eRax1 : reg st1.data .rax = 0#64 := hm1.regs .rax _ hrax1
   have eRsi1 : reg st1.data .rsi = words.length.toUInt64.toBitVec :=
-    (hm1.regs .rsi _ hrsi1).trans (ldc m0 0 hs0 (i := 3) (by decide) hin.programLen)
+    (hm1.regs .rsi _ hrsi1).trans (ldc m0 0 hs0 (i := 3) (by native_decide) hin.programLen)
   have eR81 : reg st1.data .r8 = bytes.length.toUInt64.toBitVec :=
-    (hm1.regs .r8 _ hr81).trans (ldc m0 0 hs0 (i := 1) (by decide) hin.proofLen)
+    (hm1.regs .r8 _ hr81).trans (ldc m0 0 hs0 (i := 1) (by native_decide) hin.proofLen)
   have eRdi1 : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi1).trans (eval_ptr rfl)
   simp only [PcOk] at hpc1
-  rw [cond_b0 _ (ldc m0 0 hs0 (i := 3) (by decide) hin.programLen)
-    (ldc m0 0 hs0 (i := 1) (by decide) hin.proofLen), toNat_len hn64, toNat_len hL64] at hpc1
+  rw [cond_b0 _ (ldc m0 0 hs0 (i := 3) (by native_decide) hin.programLen)
+    (ldc m0 0 hs0 (i := 1) (by native_decide) hin.proofLen), toNat_len hn64, toNat_len hL64] at hpc1
   have hsm : ∀ {d : MachineData}, d.dmem = m0.dmem →
       NativeRustcVm.SameOutside m0.dmem d.dmem (NativeRustcVm.InRange (fb m0) 48) :=
     fun hd q _ ↦ by rw [hd]
@@ -294,7 +294,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
     fun r hr ↦ keeps_reg hm2 hk2 hr
   have eRdi2 : reg st2.data .rdi = reg m0 .rdi := (hm2.regs .rdi _ hrdi2).trans (eval_ptr rfl)
   simp only [PcOk] at hpc2
-  rw [cond_b1 _ (ldc st1.data 0 (hsm hd1) (i := 9) (by decide) hin.workCount)] at hpc2
+  rw [cond_b1 _ (ldc st1.data 0 (hsm hd1) (i := 9) (by native_decide) hin.workCount)] at hpc2
   by_cases hwc : a.workCount.toBitVec.toNat < 100196
   · simp only [decide_eq_true hwc, ↓reduceIte] at hpc2
     have hnc : ¬ Checks a bytes.length words.length := fun h ↦ by
@@ -317,9 +317,9 @@ theorem leanvmVerify_spec (hp : Placed code k)
     fun r hr ↦ keeps_reg hm3 hk3 hr
   have eRdi3 : reg st3.data .rdi = reg m0 .rdi := (hm3.regs .rdi _ hrdi3).trans (eval_ptr rfl)
   have eR93 : reg st3.data .r9 = a.work.toBitVec :=
-    (hm3.regs .r9 _ hr93).trans (ldc st2.data 0 (hsm hd2) (i := 8) (by decide) hin.workPtr)
+    (hm3.regs .r9 _ hr93).trans (ldc st2.data 0 (hsm hd2) (i := 8) (by native_decide) hin.workPtr)
   simp only [PcOk] at hpc3
-  rw [cond_area _ .rcx .rax (ldc st2.data 0 (hsm hd2) (i := 8) (by decide) hin.workPtr)] at hpc3
+  rw [cond_area _ .rcx .rax (ldc st2.data 0 (hsm hd2) (i := 8) (by native_decide) hin.workPtr)] at hpc3
   by_cases hwa : a.work.toBitVec ≠ 0 ∧ a.work.toBitVec.toNat % 8 = 0
   swap
   · simp only [decide_eq_false hwa, Bool.not_false, ↓reduceIte] at hpc3
@@ -339,9 +339,9 @@ theorem leanvmVerify_spec (hp : Placed code k)
     fun r hr ↦ keeps_reg hm4 hk4 hr
   have eRdi4 : reg st4.data .rdi = reg m0 .rdi := (hm4.regs .rdi _ hrdi4).trans (eval_ptr rfl)
   have eRax4 : reg st4.data .rax = a.program.toBitVec :=
-    (hm4.regs .rax _ hrax4).trans (ldc st3.data 0 (hsm hd3) (i := 2) (by decide) hin.programPtr)
+    (hm4.regs .rax _ hrax4).trans (ldc st3.data 0 (hsm hd3) (i := 2) (by native_decide) hin.programPtr)
   simp only [PcOk] at hpc4
-  rw [cond_area _ .rdx .rcx (ldc st3.data 0 (hsm hd3) (i := 2) (by decide) hin.programPtr)] at hpc4
+  rw [cond_area _ .rdx .rcx (ldc st3.data 0 (hsm hd3) (i := 2) (by native_decide) hin.programPtr)] at hpc4
   by_cases hpa : a.program.toBitVec ≠ 0 ∧ a.program.toBitVec.toNat % 8 = 0
   swap
   · simp only [decide_eq_false hpa, Bool.not_false, ↓reduceIte] at hpc4
@@ -359,7 +359,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
     Frame.of_prologue hf4 hwf4 hm5 hpro5 slots_le slots_cs
   have hs5 : NativeRustcVm.SameOutside m0.dmem st5.data.dmem (NativeRustcVm.InRange (fb m0) 48) :=
     fun q hq ↦ by
-      rw [sameOutside_low hwf4 hm5 (r := 0) rfl (by decide) hw5 q hq]
+      rw [sameOutside_low hwf4 hm5 (r := 0) rfl (by native_decide) hw5 q hq]
       show st4.data.dmem.get? q = _
       rw [hd4]
   have k5 : ∀ r ∈ [Reg64.rax, .rsi, .r8, .r9], reg st5.data r = reg st4.data r :=
@@ -381,10 +381,10 @@ theorem leanvmVerify_spec (hp : Placed code k)
         k2 .rsi (by simp)]; exact eRsi1,
       by rw [hk .r8 (by simp)]; exact eR85,
       by rw [hk .r9 (by simp), k5 .r9 (by simp), k4 .r9 (by simp)]; exact eR93,
-      (hk .rdx (by simp)).trans ((hm5.regs .rdx _ hrdx5).trans (ldp 0 (by decide))),
-      (hk .r10 (by simp)).trans ((hm5.regs .r10 _ hr105).trans (ldp 1 (by decide))),
-      (hk .r11 (by simp)).trans ((hm5.regs .r11 _ hr115).trans (ldp 2 (by decide))),
-      (hk .rbx (by simp)).trans ((hm5.regs .rbx _ hrbx5).trans (ldp 3 (by decide))), hc, hcp⟩
+      (hk .rdx (by simp)).trans ((hm5.regs .rdx _ hrdx5).trans (ldp 0 (by native_decide))),
+      (hk .r10 (by simp)).trans ((hm5.regs .r10 _ hr105).trans (ldp 1 (by native_decide))),
+      (hk .r11 (by simp)).trans ((hm5.regs .r11 _ hr115).trans (ldp 2 (by native_decide))),
+      (hk .rbx (by simp)).trans ((hm5.regs .rbx _ hrbx5).trans (ldp 3 (by native_decide))), hc, hcp⟩
   have hchk : bytes.length = 0 ∨ a.proof ≠ 0 → Checks a bytes.length words.length := fun h ↦
     ⟨⟨hcnt.2, hcnt.1, by
         rw [NativeVm.Entry.workWords_val]; simp only [UInt64.toNat_toBitVec] at hwc; omega⟩,
@@ -421,7 +421,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
     · rw [hm6.dmem_eq hwf9 hmem6]; exact hs5
     · rw [show reg st6.data .rcx = _ from hm6.regs .rcx _ hrcx6]
       show BitVec.ofNat 64 1 ≠ 0
-      decide
+      native_decide
   · simp only [decide_eq_false (fun h ↦ hLz (hL0.mp h)), Bool.false_eq_true, ↓reduceIte] at hpc5
     -- `b5`: the proof's address.
     have hwf5 := hwfC st5.data hf5.kept 0
@@ -434,7 +434,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
     have hs6 : NativeRustcVm.SameOutside m0.dmem st6.data.dmem (NativeRustcVm.InRange (fb m0) 48) := by
       rw [hm6.dmem_eq hwf5 hmem6]; exact hs5
     have hq : (frameEnv m0 st5.data 48 [(reg m0 .rdi, 80)] (fun _ ↦ 0) 0).load 1 0 8 =
-        a.proof.toBitVec := ldc st5.data 0 hs5 (i := 0) (by decide) hin.proofPtr
+        a.proof.toBitVec := ldc st5.data 0 hs5 (i := 0) (by native_decide) hin.proofPtr
     have eRcx6 : reg st6.data .rcx = a.proof.toBitVec := (hm6.regs .rcx _ hrcx6).trans hq
     simp only [PcOk] at hpc6
     rw [show ∀ (c : SBool) (env : Env), c.not.eval env = !c.eval env from fun _ _ ↦ rfl,

@@ -33,11 +33,11 @@ public theorem clmul_spec [Host] {k : Nat} (hp : Placed code k) :
   have hl : Labels.label entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
   have hspec := leaf_spec (Q := fun m m' =>
     let r := NativeRustcVm.Field.clmul m.regs.X0.toBitVec m.regs.X1.toBitVec
-    m'.regs.X0.toBitVec = r.1 ∧ m'.regs.X1.toBitVec = r.2) hk hl (by decide) run_b0
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by
+    m'.regs.X0.toBitVec = r.1 ∧ m'.regs.X1.toBitVec = r.2) hk hl (by native_decide) run_b0
+    (by native_decide) (by native_decide) (by native_decide) (by
       intro m m' _ h
-      have hlo : result .X0 (clmulS (.reg .X0) (.reg .X1)).1 = some true := by decide +kernel
-      have hhi : result .X1 (clmulS (.reg .X0) (.reg .X1)).2 = some true := by decide +kernel
+      have hlo : result .X0 (clmulS (.reg .X0) (.reg .X1)).1 = some true := by native_decide
+      have hhi : result .X1 (clmulS (.reg .X0) (.reg .X1)).2 = some true := by native_decide
       exact ⟨(checked run_b0 h hlo).trans (eval_clmulS_fst _ _ _),
         (checked run_b0 h hhi).trans (eval_clmulS_snd _ _ _)⟩)
   intro m hm

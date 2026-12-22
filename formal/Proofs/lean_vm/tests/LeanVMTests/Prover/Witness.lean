@@ -166,7 +166,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 
 /-- `SET [g^2] = 5`, then the last slot. -/
 def toyProg : LeanIsaProgram :=
-  ⟨1, by decide, fun i ↦ if i.val = 0 then .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 5) 0 0)
+  ⟨1, by native_decide, fun i ↦ if i.val = 0 then .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 5) 0 0)
     else .setConstant (addressOfIndex 3) 0⟩
 
 /-- The zero public input. -/

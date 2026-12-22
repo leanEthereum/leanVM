@@ -82,19 +82,19 @@ theorem read_round (hp : Placed code k)
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (by simp [b6])
   have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (by simp [b7])
   have hl8 := hp.label (j := b12Offset) label_8_at
-  have hwf := Bus.wf_frame (F := 256) hS (by decide) hi.fr.kept
+  have hwf := Bus.wf_frame (F := 256) hS (by native_decide) hi.fr.kept
   have hm : Match (Env.ofMachine m [(base m0 256, 256)]) frS m :=
-    Bus.match_frame hS (by decide) (by decide) hi.fr.sp
+    Bus.match_frame hS (by native_decide) (by native_decide) hi.fr.sp
   refine exec_then hk6 run_b6 hwf hm fun st2 hm2 hpc2 ↦ ?_
-  have hfr2 : FrG m0 n st2.data := Bus.Fr.block hi.fr g.hN (by decide) hm2 hwf rfl
-    (by decide +kernel) (by decide +kernel) slotsG8
+  have hfr2 : FrG m0 n st2.data := Bus.Fr.block hi.fr g.hN (by native_decide) hm2 hwf rfl
+    (by native_decide) (by native_decide) slotsG8
   have htagmem : ∀ q, Written (Env.ofMachine m [(base m0 256, 256)]) (after b6 frS) q →
       InRange (base m0 256 + BitVec.ofNat 64 128) 8 q := by
     intro q hq
-    have hb := g.ctx.noWrap_frame (o := 128) (n := 8) (by decide)
+    have hb := g.ctx.noWrap_frame (o := 128) (n := 8) (by native_decide)
     rw [show base m0 256 = frAt m0 256 from rfl, Sym.inRange_iff hb, g.ctx.frame_toNat (by decide : 128 ≤ 256)]
     have hW : ∀ w ∈ (after b6 frS).mem, w.r = 0 ∧ 128 ≤ w.off ∧ w.off + w.n ≤ 136 := by
-      rw [after_eq run_b6]; decide +kernel
+      rw [after_eq run_b6]; native_decide
     have hb0 : (Env.ofMachine m [(base m0 256, 256)]).regions[0]? = some (base m0 256, 256) := rfl
     have hnum : (base m0 256).toNat + 128 ≤ q.toNat ∧ q.toNat < (base m0 256).toNat + 136 :=
       Written.toNat hb0 hW hq
@@ -109,7 +109,7 @@ theorem read_round (hp : Placed code k)
     (by simp [hsz]; exact Nat.le_of_lt hi.lt) hxs
   have hc2 := g.claim_keep hs2 (fun q hq ↦ .inl (hR q hq)) hc
   have htag := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm2 (r := 0) (o := 128) rfl
-    (by decide) (v := .reg .X8) (by decide +kernel)
+    (by native_decide) (v := .reg .X8) (by native_decide)
   change NativeRustcVm.WordAt st2.data.dmem (base m0 256 + BitVec.ofNat 64 128) m.regs.X8 at htag
   rw [hx8] at htag
   have he2 : OptEWAt st2.data.dmem (base m0 256 + BitVec.ofNat 64 128) pt[i]? := by
@@ -119,7 +119,7 @@ theorem read_round (hp : Placed code k)
       rw [off, NativeRustcVm.addr_add_add]
       refine NativeRustcVm.BytesAt.of_sameOutside (hv h) hs2 fun j hj hq ↦ ?_
       have hw := htagmem _ hq
-      have hb := g.ctx.noWrap_frame (o := 128) (n := 8) (by decide)
+      have hb := g.ctx.noWrap_frame (o := 128) (n := 8) (by native_decide)
       have hlen := NativeRustcVm.length_ewBytes pt[i]
       rw [hlen] at hj
       rw [show base m0 256 = frAt m0 256 from rfl, Sym.inRange_iff hb, g.ctx.frame_toNat (by decide : 128 ≤ 256)] at hw
@@ -135,7 +135,7 @@ theorem read_round (hp : Placed code k)
     (hm2.regs .X2 _ rfl).trans (congrArg UInt64.toBitVec hi.regs.x20)
   have h3 : st2.data.regs.X3.toBitVec = base m0 256 + BitVec.ofNat 64 128 := hm2.regs .X3 _ rfl
   have h4 : st2.data.regs.X4.toBitVec = base m0 256 + BitVec.ofNat 64 8 := hm2.regs .X4 _ rfl
-  have hr2 : Regs pt n m0 i st2.data := hi.regs.transfer (keepRegs hm hm2 (by decide +kernel))
+  have hr2 : Regs pt n m0 i st2.data := hi.regs.transfer (keepRegs hm hm2 (by native_decide))
   refine call_then hpc2 (hrp a si c pt[i]?)
     (g.roundPolyPre hfr2 hts2 hc2 he2 h0 h1 h2 h3 h4) fun st3 hpc3 hpost3 ↦ ?_
   obtain ⟨hfr3, hmsg3, hsl3, -⟩ := g.afterRoundPoly hfr2 hpost3 h0 h4 keepG_saved
@@ -143,12 +143,12 @@ theorem read_round (hp : Placed code k)
   change st3.data.regs.X0 = okWord ((sumcheckRoundPoly st2.data.regs.X1.toNat c pt[i]?).run si).isSome at hok3
   rw [h1] at hok3 hmsg3
   have hr3 : Regs pt n m0 i st3.data := hr2.transfer (fun r hr ↦ hpost3.2.2.2.2.1 r (loopRegs_saved hr))
-  have hwf3 := Bus.wf_frame (F := 256) hS (by decide) hfr3.kept
+  have hwf3 := Bus.wf_frame (F := 256) hS (by native_decide) hfr3.kept
   have hm3 : Match (Env.ofMachine st3.data [(base m0 256, 256)]) frS st3.data :=
-    Bus.match_frame hS (by decide) (by decide) hfr3.sp
+    Bus.match_frame hS (by native_decide) (by native_decide) hfr3.sp
   refine exec_at hk7 run_b7 hwf3 hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
-  obtain ⟨hfr4, hd4⟩ := frBlock hfr3 hS (by decide) (by decide) hm4 rfl rfl (by decide) (by decide)
-  have hr4 : Regs pt n m0 i st4.data := hr3.transfer (keepRegs hm3 hm4 (by decide +kernel))
+  obtain ⟨hfr4, hd4⟩ := frBlock hfr3 hS (by native_decide) (by native_decide) hm4 rfl rfl (by native_decide) (by native_decide)
+  have hr4 : Regs pt n m0 i st4.data := hr3.transfer (keepRegs hm3 hm4 (by native_decide))
   have hX0 : (Env.ofMachine st3.data [(base m0 256, 256)]).regs .X0 = st3.data.regs.X0.toBitVec := rfl
   simp only [PcOk, SBool.eval, Sym.eval, hX0, getLsbD_low_zero] at hpc4
   cases hr : (sumcheckRoundPoly (cntG m0) c pt[i]?).run si with
@@ -188,12 +188,12 @@ theorem head_spec (hp : Placed code k)
   have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (by simp [b5])
   have hl4 := hp.label (j := b5Offset) label_4_at
   have hl5 := hp.label (j := b6Offset) label_5_at
-  have hwf := Bus.wf_frame (F := 256) hS (by decide) hi.fr.kept
+  have hwf := Bus.wf_frame (F := 256) hS (by native_decide) hi.fr.kept
   have hm : Match (Env.ofMachine m [(base m0 256, 256)]) frS m :=
-    Bus.match_frame hS (by decide) (by decide) hi.fr.sp
+    Bus.match_frame hS (by native_decide) (by native_decide) hi.fr.sp
   refine exec_then hk3 run_b3 hwf hm fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hfr2, hd2⟩ := frBlock hi.fr hS (by decide) (by decide) hm2 rfl rfl (by decide) (by decide)
-  have hr2 : Regs pt n m0 i st2.data := hi.regs.transfer (keepRegs hm hm2 (by decide +kernel))
+  obtain ⟨hfr2, hd2⟩ := frBlock hi.fr hS (by native_decide) (by native_decide) hm2 rfl rfl (by native_decide) (by native_decide)
+  have hr2 : Regs pt n m0 i st2.data := hi.regs.transfer (keepRegs hm hm2 (by native_decide))
   have hrun2 : RoundsG a s claim pt m0 st2.data.dmem i := by rw [hd2]; exact hi.run
   have hc : ((SBool.cmp CmpOp.ult RegWidth.W64 (.reg .X27) (.reg .X21)).not.eval
       (Env.ofMachine m [(base m0 256, 256)])) = !(decide (i < pt.size)) := by
@@ -223,20 +223,20 @@ theorem head_spec (hp : Placed code k)
     have hap : OffStack m0 p 24 sumcheckGkrStack :=
       NativeRustcVm.Apart.mono hst (by rw [hpoff]; omega) (by rw [hpoff]; omega) (le_refl _) (le_refl _)
     let ep := Env.ofMachine st2.data [(base m0 256, 256), (p, 24)]
-    have hwfp : ep.WF := Bus.wf_frame2 hS (by decide) hfr2.kept hrd hap
+    have hwfp : ep.WF := Bus.wf_frame2 hS (by native_decide) hfr2.kept hrd hap
     have hmp : Match ep ptS st2.data := match_ofMachine
-      ⟨rfl, fun _ ↦ Bus.base_aligned hS (by decide) (by decide), rfl, nofun, trivial⟩
+      ⟨rfl, fun _ ↦ Bus.base_aligned hS (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       (by simp [Sym.eval, hfr2.sp])
       ⟨by simpa [Sym.eval] using hr2.x22, by simpa [Sym.eval] using hr2.x28, trivial⟩
       trivial trivial trivial
     refine exec_at hk4 run_b4 hwfp hpc2 hmp fun st3 hm3 hpc3 ↦ ?_
-    have hfr3 : FrG m0 n st3.data := Bus.Fr.block hfr2 g.hN (by decide) hm3 hwfp rfl
-      (by decide +kernel) (by decide +kernel) slotsG8
+    have hfr3 : FrG m0 n st3.data := Bus.Fr.block hfr2 g.hN (by native_decide) hm3 hwfp rfl
+      (by native_decide) (by native_decide) slotsG8
     have hw : ∀ q, Written ep (after b4 ptS) q → InRange (stackBelow m0 sumcheckGkrStack) sumcheckGkrStack q :=
       fun q hq ↦ g.ctx.inRange_frame (Written.inRange (r := 0) rfl g.ctx.noWrap_fr
-        (by rw [after_eq run_b4]; decide +kernel) hq)
+        (by rw [after_eq run_b4]; native_decide) hq)
     have hs3 := hm3.sameOutside hwfp
-    have hr3 : Regs pt n m0 i st3.data := hr2.transfer (keepRegs hmp hm3 (by decide +kernel))
+    have hr3 : Regs pt n m0 i st3.data := hr2.transfer (keepRegs hmp hm3 (by native_decide))
     obtain ⟨c, ⟨xs, si, hrun, hsz', hxs, hts⟩, hc⟩ := hrun2
     have hi3 : Inv a s claim pt n m0 i st3.data := ⟨hfr3, hi.lt, hr3,
       c, ⟨xs, si, hrun, hsz', g.sl_keep hs3 (fun q hq ↦ .inl (hw q hq))
@@ -246,11 +246,11 @@ theorem head_spec (hp : Placed code k)
     have hv3 : NativeRustcVm.EWAt st3.data.dmem (base m0 256 + BitVec.ofNat 64 136) pt[i] := by
       obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.1 hpi
       have w0 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 136) rfl
-        (by decide) (v := .load 1 0 8) (by decide +kernel)
+        (by native_decide) (v := .load 1 0 8) (by native_decide)
       have w8 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 144) rfl
-        (by decide) (v := .load 1 8 8) (by decide +kernel)
+        (by native_decide) (v := .load 1 8 8) (by native_decide)
       have w16 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 152) rfl
-        (by decide) (v := .load 1 16 8) (by decide +kernel)
+        (by native_decide) (v := .load 1 16 8) (by native_decide)
       rw [NativeRustcVm.ewAt_iff]
       simp only [NativeRustcVm.addr_add_add]
       refine ⟨?_, ?_, ?_⟩
@@ -272,12 +272,12 @@ theorem head_spec (hp : Placed code k)
     exact read_round hp hrp hpre hi3 hx8 fun _ ↦ hv3
   · simp only [h, decide_false, Bool.not_false, ↓reduceIte] at hpc2
     rw [hl4] at hpc2
-    have hwf2 := Bus.wf_frame (F := 256) hS (by decide) hfr2.kept
+    have hwf2 := Bus.wf_frame (F := 256) hS (by native_decide) hfr2.kept
     have hm2' : Match (Env.ofMachine st2.data [(base m0 256, 256)]) frS st2.data :=
-      Bus.match_frame hS (by decide) (by decide) hfr2.sp
+      Bus.match_frame hS (by native_decide) (by native_decide) hfr2.sp
     refine exec_at hk5 run_b5 hwf2 hpc2 hm2' fun st3 hm3 hpc3 ↦ ?_
-    obtain ⟨hfr3, hd3⟩ := frBlock hfr2 hS (by decide) (by decide) hm3 rfl rfl (by decide) (by decide)
-    have hr3 : Regs pt n m0 i st3.data := hr2.transfer (keepRegs hm2' hm3 (by decide +kernel))
+    obtain ⟨hfr3, hd3⟩ := frBlock hfr2 hS (by native_decide) (by native_decide) hm3 rfl rfl (by native_decide) (by native_decide)
+    have hr3 : Regs pt n m0 i st3.data := hr2.transfer (keepRegs hm2' hm3 (by native_decide))
     have hi3 : Inv a s claim pt n m0 i st3.data := ⟨hfr3, hi.lt, hr3, by rw [hd3]; exact hrun2⟩
     have hx8 : st3.data.regs.X8 = if i < pt.size then 1 else 0 := by
       simp only [h, ↓reduceIte]; exact UInt64.toBitVec_inj.mp (hm3.regs .X8 _ rfl)

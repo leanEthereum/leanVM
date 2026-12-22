@@ -150,7 +150,7 @@ theorem glcFnCheck_of_at {j : ℕ} {f : FnId} {b : List Stmt} (h : glcFnCheckAt 
 
 private theorem glc_layers_checkAt : ∀ o < 2, glcFnCheckAt (glcLsIdx o) (glcLsN o) (glcLsBody o) = true ∧
     glcFnCheckAt (glcLsLIdx o) (glcLsLN o) (glcLsLBody o) = true ∧
-    ∀ r < 4, glcFnCheckAt (glcLastIdx r o) (glcLastN r o) (glcLastBody r o) = true := by decide +kernel
+    ∀ r < 4, glcFnCheckAt (glcLastIdx r o) (glcLastN r o) (glcLastBody r o) = true := by native_decide
 
 theorem glc_layers_check : ∀ o < 2, glcFnCheck (glcLsN o) (glcLsBody o) = true ∧
     glcFnCheck (glcLsLN o) (glcLsLBody o) = true ∧
@@ -216,7 +216,7 @@ def GlcQ (Q : FnId → Val → Prop) : Prop := ∀ g σ, (∀ p < 4, ∀ o < 2, 
 theorem glc_not_layer : ∀ o < 2, (∀ p < 4, ∀ o' < 2, glcLsN o ≠ glLayerName p o') ∧
     (∀ p < 4, ∀ o' < 2, glcLsLN o ≠ glLayerName p o') ∧
     ∀ r < 4, ∀ p < 4, ∀ o' < 2, glcLastN r o ≠ glLayerName p o' := by
-  decide
+  native_decide
 
 theorem glc_pow4 (m : ℕ) : gen ^ m * gen ^ m * (gen ^ m * gen ^ m) = gen ^ (4 * m) := by ring
 

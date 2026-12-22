@@ -64,15 +64,15 @@ def tables():
 
 def lemma(t, x):
     p, pc, m = x['pa'], x['pc'], K2 + t
-    L = [f'  have a{p} := h.atomAt {p} (.mul (.n {MU}) (.n {x["raw"]}) (.n {m})) (by decide +kernel)',
-         f'  have a{p + 1} := h.atomAt {p + 1} (.copy (.n {x["lenv"]}) (.n {x["raw"]})) (by decide +kernel)',
-         f'  have a{p + 2} := h.atomAt {p + 2} (.const (.n {x["k"]}) (word {W33} 0)) (by decide +kernel)',
-         f'  have a{p + 3} := h.atomAt {p + 3} {x["rc"][len(".atom "):]} (by decide +kernel)']
+    L = [f'  have a{p} := h.atomAt {p} (.mul (.n {MU}) (.n {x["raw"]}) (.n {m})) (by native_decide)',
+         f'  have a{p + 1} := h.atomAt {p + 1} (.copy (.n {x["lenv"]}) (.n {x["raw"]})) (by native_decide)',
+         f'  have a{p + 2} := h.atomAt {p + 2} (.const (.n {x["k"]}) (word {W33} 0)) (by native_decide)',
+         f'  have a{p + 3} := h.atomAt {p + 3} {x["rc"][len(".atom "):]} (by native_decide)']
     for i, (v, s) in enumerate([(x['zv'], Z), (x['z1v'], x['z1src']), (x['sqv'], SQ)]):
         q = pc - 3 + i
-        L.append(f'  have a{q} := h.atomAt {q} (.mul (.n {v}) (.n {s}) (.n {m})) (by decide +kernel)')
+        L.append(f'  have a{q} := h.atomAt {q} (.mul (.n {v}) (.n {s}) (.n {m})) (by native_decide)')
     args = f'[.n {x["eqv"]}, .n {x["gv"]}, .n {x["zv"]}, .n {x["z1v"]}, .n {x["sqv"]}, .n {x["lenv"]}]'
-    L.append(f'  have hc := h.callAt {pc} fn_idx% «shared_selector_tables» {args} []\n    (by decide +kernel)')
+    L.append(f'  have hc := h.callAt {pc} fn_idx% «shared_selector_tables» {args} []\n    (by native_decide)')
     L.append(f'  simp only [Atom.Holds] at a{p} a{p + 1} a{p + 2} a{pc - 3} a{pc - 2} a{pc - 1}')
     L.append(f'  refine ⟨by rw [a{p}, ← a{p + 1}], a{p + 3}, a{p + 2}, ?_⟩')
     L.append(f'  rw [← a{pc - 3}, ← a{pc - 2}, ← a{pc - 1}]')

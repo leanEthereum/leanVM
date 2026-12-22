@@ -94,7 +94,7 @@ abbrev toy : M3Instance where
   flushes := fun _ ↦ [flush]
   d := 2
   flushes_degree := fun _ f h k ↦ by
-    rw [List.mem_singleton.mp h]; exact (flush_totalDegree k).trans (by decide)
+    rw [List.mem_singleton.mp h]; exact (flush_totalDegree k).trans (by native_decide)
   counts := fun _ ↦ [1]
   rows := fun j ↦ 2 ^ shape.τ j
   rows_le := fun _ ↦ le_rfl

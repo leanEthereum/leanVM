@@ -59,7 +59,7 @@ def encN (D : List UInt8) (g : ℕ) : ℕ := leNat (encBytes D g)
 `k` is cell `k mod 13` of the state after `k / 13 + 1` blocks, in the next block's layout. -/
 def keyStatesOf (P : List E) (k : ℕ) : E :=
   cellsOfState (absorbChunks (k / 13 + 1) zeroState (cellsBytes P)) (inLayout (k / 13 + 1))
-    ⟨k % 13, Nat.mod_lt _ (by decide)⟩
+    ⟨k % 13, Nat.mod_lt _ (by native_decide)⟩
 
 /-! ## The words -/
 

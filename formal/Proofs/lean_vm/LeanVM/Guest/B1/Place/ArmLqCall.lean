@@ -102,7 +102,7 @@ theorem arm_lq_call {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       exact ((armSlow_ok hm hri).2 j hjy).2.2
 
 /-- An entry of `lqTable` is named once. -/
-theorem lqTable_nodup : (lqTable.map (·.1)).Nodup := by decide +kernel
+theorem lqTable_nodup : (lqTable.map (·.1)).Nodup := by native_decide
 
 /-- The window table gives the memory at least `2^11` words. -/
 theorem winTabs_kappa {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {tabs : E} (h : WinTabs L.read tabs) :
@@ -113,7 +113,7 @@ theorem winTabs_kappa {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {tabs : 
   omega
 
 /-- An entry of `lqTable` has at most `992` queries. -/
-theorem lqTable_q992 : ∀ e ∈ lqTable, e.2.1 ≤ 992 := by decide +kernel
+theorem lqTable_q992 : ∀ e ∈ lqTable, e.2.1 ≤ 992 := by native_decide
 
 /-- **The arm's `level_queries` frames receive decoded records**: where the arm's body holds at a valuation on the
 rate's selector and the window table, a frame naming the entry `e` of `lqTable` has, as its queries argument, cells

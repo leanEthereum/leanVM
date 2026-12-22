@@ -23,13 +23,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 @[expose] public section
 
-theorem vtPairs_ok : (vtPairs.all fun p => wOkB p.2 p.1) = true := by decide +kernel
+theorem vtPairs_ok : (vtPairs.all fun p => wOkB p.2 p.1) = true := by native_decide
 
 /-- Each callee but those bounded apart has a words certificate in `vtPairs`, in any order. -/
 theorem vtPairs_names : (B1.Tables.vtKidS.filter (fun g => g != (fn_idx% verify_tables_loop0) &&
     g != fn_idx% «shared_selector_tables» &&
     g != (fn_idx% shared_selector_tables_loop0))).all
-    (fun g => (vtPairs.map Prod.fst).contains g) = true := by decide +kernel
+    (fun g => (vtPairs.map Prod.fst).contains g) = true := by native_decide
 
 theorem vt_kids_totalLe : ∀ g ∈ B1.Tables.vtKidS, g ≠ (fn_idx% verify_tables_loop0) →
     g ≠ (fn_idx% shared_selector_tables_loop0) →
@@ -54,20 +54,20 @@ theorem sp_totalLe : ∀ j < 4,
     TotalLe coreProgram B2C.fs (B1.Tables.lName B1.selPartialNibbleS j) (fun _ => kSp) := by
   intro j hj
   interval_cases j
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 0 = fn_idx% «sel_partial_nibble__L0» by decide]
-    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L0») (by decide +kernel)) (by unfold kSp; omega)
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 1 = fn_idx% «sel_partial_nibble__L1» by decide]
-    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L1») (by decide +kernel)) (by unfold kSp; omega)
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 2 = fn_idx% «sel_partial_nibble__L2» by decide]
-    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L2») (by decide +kernel)) (by unfold kSp; omega)
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 3 = fn_idx% «sel_partial_nibble__L3» by decide]
-    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L3») (by decide +kernel)) (by unfold kSp; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 0 = fn_idx% «sel_partial_nibble__L0» by native_decide]
+    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L0») (by native_decide)) (by unfold kSp; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 1 = fn_idx% «sel_partial_nibble__L1» by native_decide]
+    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L1») (by native_decide)) (by unfold kSp; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 2 = fn_idx% «sel_partial_nibble__L2» by native_decide]
+    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L2») (by native_decide)) (by unfold kSp; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 3 = fn_idx% «sel_partial_nibble__L3» by native_decide]
+    exact totalLe_mono (wSB_totalLe (j := wIdx fn_idx% «sel_partial_nibble__L3») (by native_decide)) (by unfold kSp; omega)
 
 /-- Every opcode at once: the kernel evaluates each function's count certificates once, not once
 per opcode. -/
 private theorem vtPairs_okW_all : (vtPairs.all fun p =>
     [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all fun op => kuOkB op p.2 p.1) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtPairs_okW (op : Opcode) : (vtPairs.all fun p => kuOkB op p.2 p.1) = true := by
   have h := vtPairs_okW_all
@@ -103,14 +103,14 @@ theorem sp_weightLe (op : Opcode) : ∀ j < 4, WeightLe coreProgram (B2C.ωArm B
     (B1.Tables.lName B1.selPartialNibbleS j) (fun _ => kSpW op) := by
   intro j hj
   interval_cases j
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 0 = fn_idx% «sel_partial_nibble__L0» by decide]
-    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L0») (by cases op <;> decide +kernel)) (by unfold kSpW; omega)
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 1 = fn_idx% «sel_partial_nibble__L1» by decide]
-    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L1») (by cases op <;> decide +kernel)) (by unfold kSpW; omega)
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 2 = fn_idx% «sel_partial_nibble__L2» by decide]
-    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L2») (by cases op <;> decide +kernel)) (by unfold kSpW; omega)
-  · rw [show B1.Tables.lName B1.selPartialNibbleS 3 = fn_idx% «sel_partial_nibble__L3» by decide]
-    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L3») (by cases op <;> decide +kernel)) (by unfold kSpW; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 0 = fn_idx% «sel_partial_nibble__L0» by native_decide]
+    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L0») (by cases op <;> native_decide)) (by unfold kSpW; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 1 = fn_idx% «sel_partial_nibble__L1» by native_decide]
+    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L1») (by cases op <;> native_decide)) (by unfold kSpW; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 2 = fn_idx% «sel_partial_nibble__L2» by native_decide]
+    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L2») (by cases op <;> native_decide)) (by unfold kSpW; omega)
+  · rw [show B1.Tables.lName B1.selPartialNibbleS 3 = fn_idx% «sel_partial_nibble__L3» by native_decide]
+    exact weightLe_mono (kuSB_weightLe (j := wIdx fn_idx% «sel_partial_nibble__L3») (by cases op <;> native_decide)) (by unfold kSpW; omega)
 
 /-- **`verify_tables`' words facts at `B2C.fs`.** -/
 noncomputable def vtWords : B1.Tables.VtWords B2C.fs where
@@ -120,10 +120,10 @@ noncomputable def vtWords : B1.Tables.VtWords B2C.fs where
   K10 := wSK (fn_idx% verify_tables_loop0) - B2C.fs (fn_idx% verify_tables_loop0)
   hKf := vt_kids_totalLe
   hsh := B1.Tables.ss_totalLeOn (wSK (fn_idx% shared_selector_tables_loop0) - B2C.fs (fn_idx% shared_selector_tables_loop0)) kSp
-    (by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% shared_selector_tables_loop0) (by decide +kernel)) sp_totalLe
+    (by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% shared_selector_tables_loop0) (by native_decide)) sp_totalLe
     (B2C.fs_tailKey_le _)
-  h10 := by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% verify_tables_loop0) (by decide +kernel)
-  hK10 := by decide +kernel
+  h10 := by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% verify_tables_loop0) (by native_decide)
+  hK10 := by native_decide
   htk10 := B2C.fs_tailKey_le _
 
 /-- **`verify_tables`' weights facts at the xmss arm's weights.** -/
@@ -134,8 +134,8 @@ noncomputable def vtWeights : B1.Tables.VtWeights fun op => B2C.ωArm B2C.xmssAr
   Kw10 := fun op => kuSK op (fn_idx% verify_tables_loop0)
   hKvw := vt_kids_weightLe
   hssw := fun op => B1.Tables.ss_weightLeOn _ _ _
-    (loopW_of (kuSK_loop (j := idx% shared_selector_tables_loop0) (by cases op <;> decide +kernel))) (sp_weightLe op)
-  h10w := fun op => loopW_of (kuSK_loop (j := idx% verify_tables_loop0) (by cases op <;> decide +kernel))
+    (loopW_of (kuSK_loop (j := idx% shared_selector_tables_loop0) (by cases op <;> native_decide))) (sp_weightLe op)
+  h10w := fun op => loopW_of (kuSK_loop (j := idx% verify_tables_loop0) (by cases op <;> native_decide))
 
 /-- **`verify_tables`' weight bound as one closed form** in an opcode's frame weights `ω` and the `W`
 certificates' bounds `KB`, `KK` (`kuSB`, `kuSK` at the opcode): what `Count/VsWB` instantiates. -/

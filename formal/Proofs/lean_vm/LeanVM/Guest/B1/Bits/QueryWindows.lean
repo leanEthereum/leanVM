@@ -297,13 +297,13 @@ def QwShape (d cd : ℕ) : Prop :=
 
 instance (d cd : ℕ) : Decidable (QwShape d cd) := by unfold QwShape; infer_instance
 
-theorem qwShape_all : ∀ p ∈ queryWindowsShapes, QwShape p.2.1 p.2.2 := by decide
+theorem qwShape_all : ∀ p ∈ queryWindowsShapes, QwShape p.2.1 p.2.2 := by native_decide
 
 /-! ## Range checks and table reads -/
 
 theorem qwBound_eq {w : ℕ} (hw : w ≤ 11) :
     qwBound w = ofK (Parameters.addressOfIndex (2 ^ w - 1)) := by
-  have : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hw
+  have : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by native_decide) hw
   rw [qwBound, gpowK_eq (by unfold u128Bound; omega), ofK_eq_ofLimbs]
 
 /-- A range check against `g^(K-1)` on a memory of at most `2^32` words: `x = g^e`, `e < K`. -/
@@ -312,7 +312,7 @@ theorem qw_rc {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {x y t1 t2 : E} 
     (hk : ofK (Parameters.addressOfIndex (K - 1)) = x * y) (h3 : LoadHolds L.read y 0 t2) :
     ∃ e < K, x = gen ^ e := by
   have hκ64 : κ < 64 := by omega
-  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hκ
   obtain ⟨hx, h1⟩ := h1
   obtain ⟨hy, h2⟩ := h3
   rw [Parameters.addressOfIndex, pow_zero, mul_one] at h1 h2
@@ -336,7 +336,7 @@ theorem qwRead_sound {c : V} {start w k : ℕ} (hw : w ≤ 11)
     ∃ n < 2 ^ w, σ c = gen ^ n ∧ σ (qwRead c start w k).2.2 = eOfNat n := by
   simp only [qwRead, qwAH_cons, qwAH_nil, Atom.Holds, hrd] at h ⊢
   obtain ⟨-, hk, ⟨r1, r2, r3⟩, hm, hl, -⟩ := h
-  have h2w : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hw
+  have h2w : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by native_decide) hw
   obtain ⟨n, hn, hc⟩ := qw_rc hκ L (K := 2 ^ w) Nat.one_le_two_pow h2w r1
     (by rw [← qwBound_eq hw, ← hk, r2]) r3
   refine ⟨n, hn, hc, ?_⟩
@@ -350,8 +350,8 @@ theorem qwSplit_sound {c : V} {start a w k : ℕ} (ha1 : 1 ≤ a) (ha : a < w) (
   simp only [qwSplit, qwAH_append, qwAH_cons, qwAH_nil, Atom.Holds, hrd] at h ⊢
   obtain ⟨⟨⟨-, -, hk2, ⟨r1, r2, r3⟩, hk6, ⟨s1, s2, s3⟩, -⟩, hsq⟩, hc, hm1, hl1, hm2, hl2, -⟩ := h
   have hsv := qwSquares_val hsq
-  have h2a : 2 ^ a ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
-  have h2b : 2 ^ (w - a) ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2a : 2 ^ a ≤ 2 ^ 11 := Nat.pow_le_pow_right (by native_decide) (by omega)
+  have h2b : 2 ^ (w - a) ≤ 2 ^ 11 := Nat.pow_le_pow_right (by native_decide) (by omega)
   obtain ⟨n1, hn1, hc1⟩ := qw_rc hκ L (K := 2 ^ a) Nat.one_le_two_pow h2a r1
     (by rw [← qwBound_eq (by omega), ← hk2, r2]) r3
   obtain ⟨n2, hn2, hc2⟩ := qw_rc hκ L (K := 2 ^ (w - a)) Nat.one_le_two_pow h2b s1
@@ -479,7 +479,7 @@ theorem eOfNat_mul_cbWord {s w n : ℕ} (hn : n < 2 ^ w) (hw : 1 ≤ w) (h : s +
   have hs : 2 ^ s * n < 2 ^ 64 :=
     calc 2 ^ s * n < 2 ^ s * 2 ^ w := Nat.mul_lt_mul_of_pos_left hn (by positivity)
       _ = 2 ^ (s + w) := (Nat.pow_add _ _ _).symm
-      _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) h
+      _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) h
   rw [cbWord_eq', coordBasis_of_lt (by omega), mul_comm, eOfNat_two_pow_mul hs]
 
 theorem qwOff_lt {d cd i : ℕ} (h : i < qwN d cd) : qwOff d cd i = (qwWin d cd i).1 := by
@@ -520,7 +520,7 @@ theorem qwSums {d cd cut : ℕ} (hs : QwShape d cd) (hc : cut ≤ 64) {ns : ℕ 
           _ = 2 ^ off * (ns m + 1) := by ring
           _ ≤ 2 ^ off * 2 ^ w := Nat.mul_le_mul_left _ hn
           _ = 2 ^ (off + w) := (Nat.pow_add _ _ _).symm
-          _ ≤ 2 ^ cut := Nat.pow_le_pow_right (by decide) h1
+          _ ≤ 2 ^ cut := Nat.pow_le_pow_right (by native_decide) h1
       have hS' : S < 2 ^ cut := by omega
       rw [qwLoT, qwHiT, ite_pos' h1, ite_pos' h1, Nat.mod_eq_of_lt hS', Nat.mod_eq_of_lt hlt,
         Nat.div_eq_of_lt hS', Nat.div_eq_of_lt hlt, add_zero, eOfNat_mul_cbWord hn hw1 (by omega),
@@ -566,7 +566,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
     (hhi : cut < d → σ hi = eOfNat (P / 2 ^ cut)) :
     LoadHolds rd (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
       qwOpt σ (qwPr j base cut d k lo hi recon).2.2 = qwOpt σ recon + eOfNat192 (2 ^ base * P) := by
-  have hb64 : base % 64 < 64 := Nat.mod_lt _ (by decide)
+  have hb64 : base % 64 < 64 := Nat.mod_lt _ (by native_decide)
   unfold qwPr at h ⊢
   by_cases hc : cut < d
   · rw [ite_pos' hc] at h ⊢
@@ -596,7 +596,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
     have t2 : σ (.n (k + 6)) = eOfNat192 (2 ^ (base + cut) * (P / 2 ^ cut)) := by
       rw [e6, e5, hhi hc, cbWord_eq', coordBasis_mul_eOfNat hbc]
       rw [hbc64, pow_zero, one_mul]
-      exact lt_of_lt_of_le hY (Nat.pow_le_pow_right (by decide) (by omega))
+      exact lt_of_lt_of_le hY (Nat.pow_le_pow_right (by native_decide) (by omega))
     have hlt : 2 ^ base * (P % 2 ^ cut) < 2 ^ (base + cut) := by
       rw [Nat.pow_add]; exact Nat.mul_lt_mul_of_pos_left hX (by positivity)
     simp only [qwOpt]
@@ -604,7 +604,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       Nat.mod_add_div]
     rfl
   · rw [ite_neg' hc] at h ⊢
-    have hPc : P < 2 ^ cut := lt_of_lt_of_le hP (Nat.pow_le_pow_right (by decide) (by omega))
+    have hPc : P < 2 ^ cut := lt_of_lt_of_le hP (Nat.pow_le_pow_right (by native_decide) (by omega))
     rw [Nat.mod_eq_of_lt hPc] at hlo
     have hb1 : base < 192 := by omega
     have hm : 2 ^ (base % 64) * P < 2 ^ 64 :=
@@ -619,7 +619,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       refine ⟨hlo ▸ l, ?_⟩
       simp only [qwOpt]
       rw [hlo, hb0, pow_zero, one_mul, zero_add,
-        eOfNat192_of_lt (lt_of_lt_of_le hPc (Nat.pow_le_pow_right (by decide) (by omega)))]
+        eOfNat192_of_lt (lt_of_lt_of_le hPc (Nat.pow_le_pow_right (by native_decide) (by omega)))]
     | some rc =>
       simp only [qwAH_cons, qwAH_nil, Atom.Holds] at h
       obtain ⟨l, e0, e1, e2, -⟩ := h
@@ -736,7 +736,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
   set cut := 64 - j * d % 64
   have hcut : cut ≤ 64 := by omega
   obtain ⟨ns, hns, elo, ehi⟩ := qwWindows_sound hκ L hrd hT 0 (qwN d cd) k none none
-    (fun t ht ↦ by rw [Nat.zero_add]; exact ⟨(hwin t ht).1, (hwin t ht).2.1.trans (by decide)⟩) hw
+    (fun t ht ↦ by rw [Nat.zero_add]; exact ⟨(hwin t ht).1, (hwin t ht).2.1.trans (by native_decide)⟩) hw
   simp only [Nat.zero_add] at hns elo ehi
   have hns' : ∀ t < qwN d cd, ns t < 2 ^ (qwWin d cd t).2 := fun t ht ↦ (hns t ht).1
   have ht := qw_tiled hs hns'
@@ -793,7 +793,7 @@ theorem qwPositions_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd 
     obtain ⟨hpos, hrest⟩ := h
     obtain ⟨P, hP, hl, hv, hsome, p, lp, fp⟩ := qwPos_sound hκ L hrd hT hs (by omega) hrec hpos
     obtain ⟨Ps, hPs, ev, esome⟩ := qwPositions_sound hκ L hrd hT hs (j + 1) m _ _ (by omega)
-      (fun h0 ↦ by rw [h0] at hsome; exact absurd hsome (by decide)) hrest
+      (fun h0 ↦ by rw [h0] at hsome; exact absurd hsome (by native_decide)) hrest
     refine ⟨fun t ↦ if t = 0 then P else Ps (t - 1), fun t ht ↦ ?_, ?_, fun _ ↦ esome (Or.inl hsome)⟩
     · rcases t with _ | t
       · simp only [↓reduceIte, Nat.add_zero]
@@ -820,7 +820,7 @@ theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Rea
     simp only [qwRest, qwAH_append] at h ⊢
     obtain ⟨⟨⟨hr, hsc⟩, ha⟩, hrest⟩ := h
     obtain ⟨-, -, hw1, hw7, h192, h64⟩ := hs.2.2.2.2.2.2.1 i (by omega)
-    obtain ⟨n, hn, -, hv⟩ := qwRead_sound hκ L hrd hT (hw7.trans (by decide)) hr
+    obtain ⟨n, hn, -, hv⟩ := qwRead_sound hκ L hrd hT (hw7.trans (by native_decide)) hr
     obtain ⟨rs, hrs, ev, esome⟩ := qwRest_sound hκ L hrd hT hs (i + 1) m _ _ (by omega) hrest
     refine ⟨fun t ↦ if t = 0 then n else rs (t - 1), fun t ht ↦ ?_, ?_,
       fun _ ↦ esome (qwAcc_isSome _ _ _)⟩
@@ -834,7 +834,7 @@ theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Rea
         calc 2 ^ ((qwRestWin d i).1 % 64) * n < 2 ^ ((qwRestWin d i).1 % 64) * 2 ^ (qwRestWin d i).2 :=
               Nat.mul_lt_mul_of_pos_left hn (by positivity)
           _ = 2 ^ ((qwRestWin d i).1 % 64 + (qwRestWin d i).2) := (Nat.pow_add _ _ _).symm
-          _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) h64
+          _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) h64
       rw [ev, qwAcc_val ha, qwScale_val hsc, hv, mul_comm, cbWord_eq', coordBasis_mul_eOfNat hst hm,
         Finset.sum_range_succ', add_assoc]
       simp only [Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, Nat.add_zero]
@@ -876,7 +876,7 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   obtain ⟨P0, hP0, hl0, hv0, hsome0, q0, lq0, fq0⟩ :=
     qwPos_sound hκ L hrd hT hs (j := 0) (by omega) (fun _ ↦ rfl) hp0A
   obtain ⟨Ps', hPs', hpv', hpsome'⟩ := qwPositions_sound hκ L hrd hT hs 1 (N - 1) _ _ (by omega)
-    (fun h0 ↦ by rw [h0] at hsome0; exact absurd hsome0 (by decide)) hpA
+    (fun h0 ↦ by rw [h0] at hsome0; exact absurd hsome0 (by native_decide)) hpA
   set Ps : ℕ → ℕ := fun t ↦ if t = 0 then P0 else Ps' (t - 1)
   have hPs : ∀ t < N, Ps t < 2 ^ d ∧
       LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) t (eOfNat (Ps t)) ∧

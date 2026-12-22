@@ -52,19 +52,19 @@ public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
     (∀ j < 8, findWrite 0 (32 + j) (after b0 entryS).mem = some (.lit 1, j)) ∧
     (∀ j < 8, findWrite 0 (40 + j) (after b0 entryS).mem = some (.lit 0, j)) ∧
     (∀ j < 8, findWrite 0 (48 + j) (after b0 entryS).mem = some (.lit 0, j)) := by
-  decide +kernel
+  native_decide
 
-public theorem scratch_before_slots : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by decide +kernel
+public theorem scratch_before_slots : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by native_decide
 
-public theorem prep1 : Prep (after b1 frameS) 24 := by unfold Prep; decide +kernel
-public theorem prep3 : Prep (after b3 frameS) 48 := by unfold Prep; decide +kernel
-public theorem prep5 : Prep (after b5 frameS) 72 := by unfold Prep; decide +kernel
+public theorem prep1 : Prep (after b1 frameS) 24 := by unfold Prep; native_decide
+public theorem prep3 : Prep (after b3 frameS) 48 := by unfold Prep; native_decide
+public theorem prep5 : Prep (after b5 frameS) 72 := by unfold Prep; native_decide
 
 public theorem exit_facts : Field.restores savedSlots used (after b6 exitS) = true ∧
     (∀ w ∈ (after b6 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ j < 8, findWrite 1 (0 + j) (after b6 exitS).mem = some (.load 0 8 8, j)) ∧
     (∀ j < 8, findWrite 1 (8 + j) (after b6 exitS).mem = some (.load 0 16 8, j)) ∧
     (∀ j < 8, findWrite 1 (16 + j) (after b6 exitS).mem = some (.load 0 24 8, j)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Arrays.ProdE

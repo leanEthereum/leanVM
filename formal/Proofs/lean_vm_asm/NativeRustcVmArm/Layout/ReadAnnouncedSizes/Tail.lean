@@ -74,13 +74,13 @@ theorem from13 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 
   simp (config := { decide := true }) only [hr, Option.isSome_some, okWord, ↓reduceIte] at hpc1
   have hLw : LayoutWAt st1.data.dmem (ll m0) L := by rw [hd1]; exact hL L hr
   -- The epilogue reads the stack log and returns the result and rate.
-  obtain ⟨hmap, hnw⟩ := readable_prefix (j := 24) hlr hfr1.kept (by decide)
+  obtain ⟨hmap, hnw⟩ := readable_prefix (j := 24) hlr hfr1.kept (by native_decide)
   obtain ⟨hfm, hfn, -⟩ := Arrays.frame_ok hst hF
   have hap := Layout.apart_frame hst hF hpre.2.2.2.2.2.2.2.2.1
   have hap' : Apart (fbase m0 288) 288 (ll m0) 24 := by
     change Apart (fbase m0 288) 288 (ll m0) layoutBytes at hap
     unfold Apart at hap ⊢
-    have : 24 ≤ layoutBytes := by decide
+    have : 24 ≤ layoutBytes := by native_decide
     omega
   let rs := [(fbase m0 288, 288), (ll m0, 24)]
   have hwf14 : (Env.ofMachine st1.data rs).WF :=
@@ -160,15 +160,15 @@ theorem from11 (hp : Placed code k)
   rw [after_eq run_b11] at k10 hw10 hv10 r1 r21 rk
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hfw := frame_write (lo := 240) (slots := slots) hst hF hm1 hwf
-    (fun w hw ↦ ⟨(hw10 w hw).1, (hw10 w hw).2.2⟩) (by decide) (by decide)
+    (fun w hw ↦ ⟨(hw10 w hw).1, (hw10 w hw).2.2⟩) (by native_decide) (by native_decide)
   have hfr1 : Fr m0 st1.data := Frame.of_block hM.fr hst hF hm hm1 hwf k10 hfw.1 hfw.2
   have he1 := Arrays.regs_eq_of hm hm1 _ rk
   have h19 : st1.data.regs.X19 = m0.regs.X2 := (he1 .X19 (by simp)).trans hM.regs.x19
   have h20 : st1.data.regs.X20 = m0.regs.X1 := (he1 .X20 (by simp)).trans hM.regs.x20
   have w0 : WordAt st.data.dmem (fbase m0 288 + BitVec.ofNat 64 0) (xs[0]'(by omega)).c0 :=
-    (hM.word (i := 0) (by decide)).1
+    (hM.word (i := 0) (by native_decide)).1
   have w7 : WordAt st.data.dmem (fbase m0 288 + BitVec.ofNat 64 168) (xs[7]'(by omega)).c0 :=
-    (hM.word (i := 7) (by decide)).1
+    (hM.word (i := 7) (by native_decide)).1
   have h1 : st1.data.regs.X1 = (xs[0]'(by omega)).c0 :=
     UInt64.toBitVec_inj.mp ((hm1.regs .X1 _ r1).trans (load_frame w0))
   have h21 : st1.data.regs.X21 = (xs[7]'(by omega)).c0 :=
@@ -221,7 +221,7 @@ theorem from11 (hp : Placed code k)
     rw [show st2.data.regs.X3 = st2.data.regs.getXReg .X3 from rfl, hm2.regs .X3 _ q3]
     show st1.data.regs.X19.toBitVec = _
     rw [h19]
-  have hcs : StackOk st2.data buildLayoutStack := stackOk_callee hst hfr2 (by decide) le_bl
+  have hcs : StackOk st2.data buildLayoutStack := stackOk_callee hst hfr2 (by native_decide) le_bl
   have hpbl : BuildLayoutPre bc st2.data := by
     show StackOk _ _ ∧ RodataAt _ _ ∧ st2.data.regs.X0.toNat = bc ∧
       Readable _ st2.data.regs.X2.toBitVec _ ∧ OffStack _ st2.data.regs.X2.toBitVec _ _ ∧
@@ -230,10 +230,10 @@ theorem from11 (hp : Placed code k)
       Apart st2.data.regs.X2.toBitVec _ st2.data.regs.X3.toBitVec _
     rw [g2, g3, g0, size_tables]
     exact ⟨hcs, rodataAt_callee hst hrod hfr2.same (rodata_out hpre) hfr2.sp le_bl, hX1,
-      frame_readable hst hF hfr2 (o := 192) (k := 48) (by decide),
-      frame_apart_callee hst hfr2.sp le_bl (o := 192) (k := 48) (by decide),
+      frame_readable hst hF hfr2 (o := 192) (k := 48) (by native_decide),
+      frame_apart_callee hst hfr2.sp le_bl (o := 192) (k := 48) (by native_decide),
       ⟨Mapped.keeps hlr.1 hfr2.kept, hlr.2⟩, apart_callee hst hfr2.sp le_bl hlo, hlrod,
-      apart_frame_sub hst hF hlo (o := 192) (k := 48) (by decide)⟩
+      apart_frame_sub hst hF hlo (o := 192) (k := 48) (by native_decide)⟩
   refine call_then hpc2 (hbl bc) hpbl fun st3 hpc3 ⟨hok3, hL3, hch3, hsv3⟩ ↦ ?_
   have hnats : natsOf st2.data st2.data.regs.X2 nTables = rowsA xs :=
     natsOf_rows hsz fun t ht ↦ by rw [g2, hd2]; exact hrow t ht
@@ -250,7 +250,7 @@ theorem from11 (hp : Placed code k)
     refine Frame.call hfr2 hch3 hsv3 (fun p hp ↦ hp.elim (fun h ↦ Or.inl (Or.inl h))
       fun h ↦ Or.inr (callee_stack hst hfr2.sp le_bl h)) fun q hq i hi ↦ ?_
     have hq8 : q.1 + i < 288 := by
-      have := (show ∀ q ∈ slots, q.1 + 8 ≤ 288 by decide) q hq; omega
+      have := (show ∀ q ∈ slots, q.1 + 8 ≤ 288 by native_decide) q hq; omega
     rintro (h | h) <;> rw [NativeRustcVm.addr_add] at h
     · exact Arrays.not_inRange_of_apart hfl hfn hlr.2 hq8 h
     · exact callee_below hst hfr2.sp le_bl hq8 h

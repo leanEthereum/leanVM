@@ -39,7 +39,7 @@ theorem BodyAt.of_read {m0 d d' : MachineData} (hf : BodyAt m0 d)
 
 /-- Either node buffer is wholly inside the `MerkleW`. -/
 theorem array_bound (j : Nat) : merkleNodesOff (j % 2) + nodeBytes * queryCap ≤ merkleBytes := by
-  have : j % 2 < 2 := Nat.mod_lt _ (by decide)
+  have : j % 2 < 2 := Nat.mod_lt _ (by native_decide)
   simp only [merkleNodesOff, merkleBytes, nodeBytes, queryCap]
   omega
 
@@ -157,7 +157,7 @@ theorem countBytes (n : Nat) :
     UnOp.apply (.ubfm 61 60) .W64
       (BitVec.ofNat 64 n + UnOp.apply (.shift .LSL 2) .W64 (BitVec.ofNat 64 n)) =
       BitVec.ofNat 64 (40 * n) := by
-  rw [NativeRustcVmArm.Field.Lin.ubfm_lsl _ (by decide) (by decide)]
+  rw [NativeRustcVmArm.Field.Lin.ubfm_lsl _ (by native_decide) (by native_decide)]
   simp only [UnOp.apply, low_W64, ext_W64, shiftW]
   apply BitVec.eq_of_toNat_eq
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_add]

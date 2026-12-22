@@ -42,7 +42,7 @@ theorem shiftCount_trunc (z : Nat) (hz : z < 32) :
 theorem w3_val (L z : Nat) (hL : L < 2 ^ 32) (hz : z < 32) :
     (BinOp.apply .shr .W32 (BinOp.apply .shr .W64 (BitVec.ofNat 64 L)
       (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))) (BitVec.ofNat 64 1)).toNat = L >>> (z + 1) := by
-  have hs : shiftCount .W32 (BitVec.ofNat 64 1) = 1 := by decide
+  have hs : shiftCount .W32 (BitVec.ofNat 64 1) = 1 := by native_decide
   have hz' := shiftCount_trunc z hz
   simp only [BinOp.apply, ext, low, Width.bits, hs, hz', BitVec.toNat_setWidth, BitVec.setWidth_eq]
   simp only [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, BitVec.toNat_setWidth,
@@ -83,16 +83,16 @@ theorem cond_val (L z : Nat) (hL : L < 2 ^ 32) (hz : z < 32) :
       (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))) (BitVec.ofNat 64 L)) (BitVec.ofNat 64 0) =
       decide (L >>> z &&& 1 = 0) := by
   have hz' := shiftCount_trunc z hz
-  have hpow : 2 ^ z < 2 ^ 32 := Nat.pow_lt_pow_right (by decide) hz
+  have hpow : 2 ^ z < 2 ^ 32 := Nat.pow_lt_pow_right (by native_decide) hz
   simp only [CmpOp.apply, BinOp.apply, ext, low, Width.bits, hz', BitVec.setWidth_eq]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   rw [← BitVec.toNat_inj]
   simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-  have b64 : 2 ^ 32 < 2 ^ 64 := by decide
+  have b64 : 2 ^ 32 < 2 ^ 64 := by native_decide
   have a1 : 1 % 2 ^ 64 * 2 ^ z % 2 ^ 64 % 2 ^ 32 = 2 ^ z := by
     have e64 : 2 ^ z % 2 ^ 64 = 2 ^ z := Nat.mod_eq_of_lt (lt_trans hpow b64)
     have e32 : 2 ^ z % 2 ^ 32 = 2 ^ z := Nat.mod_eq_of_lt hpow
-    rw [Nat.one_mod_eq_one.mpr (by decide), Nat.one_mul, e64, e32]
+    rw [Nat.one_mod_eq_one.mpr (by native_decide), Nat.one_mul, e64, e32]
   have a2 : L % 2 ^ 64 % 2 ^ 32 = L := by
     have e64 : L % 2 ^ 64 = L := Nat.mod_eq_of_lt (lt_trans hL b64)
     rw [e64, Nat.mod_eq_of_lt hL]

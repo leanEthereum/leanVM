@@ -68,7 +68,7 @@ def colBlocks : Blocks := ⟨2, fun _ ↦ 1, fun _ _ _ ↦ le_rfl⟩
 
 theorem colBlocks_total : colBlocks.total ≤ 2 ^ 2 := by
   simp [colBlocks, Blocks.total, Blocks.offsetNat]
-  decide
+  native_decide
 
 /-- Column `i` is the aligned block `i`: cells `2i, 2i + 1`. -/
 def layout : Layout 2 shape.ColumnId (fun c ↦ shape.τ c.1) :=
@@ -109,7 +109,7 @@ abbrev busToy : M3Instance where
   flushes := fun _ ↦ [flush]
   d := 2
   flushes_degree := fun _ f h k ↦ by
-    rw [List.mem_singleton.mp h]; exact (flush_totalDegree k).trans (by decide)
+    rw [List.mem_singleton.mp h]; exact (flush_totalDegree k).trans (by native_decide)
   counts := fun _ ↦ [1]
   rows := fun j ↦ 2 ^ shape.τ j
   rows_le := fun _ ↦ le_rfl
@@ -132,7 +132,7 @@ abbrev busToy : M3Instance where
 /-- Four push leaves: `μ_bus = 2`. -/
 theorem μBus_eq : busToy.μBus = 2 := by
   change Nat.clog 2 busToy.pushLeaves = 2
-  rw [show busToy.pushLeaves = 2 ^ 2 by decide, Nat.clog_pow _ _ one_lt_two]
+  rw [show busToy.pushLeaves = 2 ^ 2 by native_decide, Nat.clog_pow _ _ one_lt_two]
 
 /-- A flush whose slot 0 is the zero polynomial meets the separator condition. -/
 theorem separator_of_zero {I : M3Instance}
@@ -143,9 +143,9 @@ theorem separator_of_zero {I : M3Instance}
 
 /-- The side conditions hold. -/
 theorem conditions : Conditions busToy where
-  one_le_d := by decide
-  pull_fits := by rw [μBus_eq]; decide
-  count_fits := by rw [μBus_eq]; decide
+  one_le_d := by native_decide
+  pull_fits := by rw [μBus_eq]; native_decide
+  count_fits := by rw [μBus_eq]; native_decide
   separator := separator_of_zero fun _ f ↦ by
     obtain ⟨_ | _, hf⟩ := f
     · show (LeanVMTests.Protocol.Bus.flush.2)[0] = 0
@@ -298,13 +298,13 @@ example : Typed.Complete (busPhase busToy conditions) (Seam.commitHonest busToy)
 /-- The spine's toy has two push leaves: `μ_bus = 1`. -/
 theorem toy_μBus_eq : Toy.toy.μBus = 1 := by
   change Nat.clog 2 Toy.toy.pushLeaves = 1
-  rw [show Toy.toy.pushLeaves = 2 ^ 1 by decide, Nat.clog_pow _ _ one_lt_two]
+  rw [show Toy.toy.pushLeaves = 2 ^ 1 by native_decide, Nat.clog_pow _ _ one_lt_two]
 
 /-- The spine's toy meets the side conditions: its flush's slot 0 is the constant `0`. -/
 theorem toyConditions : Conditions Toy.toy where
-  one_le_d := by decide
-  pull_fits := by rw [toy_μBus_eq]; decide
-  count_fits := by rw [toy_μBus_eq]; decide
+  one_le_d := by native_decide
+  pull_fits := by rw [toy_μBus_eq]; native_decide
+  count_fits := by rw [toy_μBus_eq]; native_decide
   separator := separator_of_zero fun _ f ↦ by
     obtain ⟨_ | _, hf⟩ := f
     · show (Toy.flush.2)[0] = 0
@@ -459,10 +459,10 @@ def honestPad : Column 2 := ⟨#v[1, 0, 1, 0]⟩
 
 /-- `collide`'s padding differences on `noSep`, push and pull: the all-ones tuple. -/
 theorem collide_sidePadTuples_push : sidePadTuples noSep collide .push = [onesTuple] := by
-  decide +kernel
+  native_decide
 
 theorem collide_sidePadTuples_pull : sidePadTuples noSep collide .pull = [onesTuple] := by
-  decide +kernel
+  native_decide
 
 /-- `collide`'s count leaf stack on `noSep` at the protocol's weights. -/
 def countNoSep : CMlPolynomialEval E noSep.μBus := Bus.sideLeaves noSep 2 (eqWeights a₀) β collide
@@ -490,14 +490,14 @@ theorem padInst_μBus_eq (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
   change Nat.clog 2 (padInst fl hfl).pushLeaves = 1
   rw [h, Nat.clog_pow _ _ one_lt_two]
 
-theorem noSep_μBus_eq : noSep.μBus = 1 := padInst_μBus_eq _ _ (by decide)
-theorem withSep_μBus_eq : withSep.μBus = 1 := padInst_μBus_eq _ _ (by decide)
+theorem noSep_μBus_eq : noSep.μBus = 1 := padInst_μBus_eq _ _ (by native_decide)
+theorem withSep_μBus_eq : withSep.μBus = 1 := padInst_μBus_eq _ _ (by native_decide)
 
 /-- `noSep` meets every other side condition, so it fails them at the separator alone. -/
 example : 1 ≤ noSep.d ∧ leafCount noSep 1 ≤ 2 ^ noSep.μBus ∧
     leafCount noSep 2 ≤ 2 ^ noSep.μBus := by
   rw [noSep_μBus_eq]
-  exact ⟨by decide, by decide, by decide⟩
+  exact ⟨by native_decide, by native_decide, by decide⟩
 
 theorem noSep_not_conditions : ¬ Conditions noSep := fun h ↦ noSep_separator_fails h.separator
 
@@ -513,16 +513,16 @@ theorem noSep_collide_products (a : Fin 4 → E) (β : E) :
     simp [hs, padProduct, fingerprint_eqWeights_ones]
   have hfit : (blocks noSep 1).total ≤ 2 ^ noSep.μBus := by
     rw [blocks_total, noSep_μBus_eq]
-    decide
+    native_decide
   rw [prod_pushLeaves, prod_sideLeaves_eq (k := 1) (s := .pull) rfl _ _ _ hfit,
     hpad _ collide_sidePadTuples_push, hpad _ collide_sidePadTuples_pull]
   exact ⟨mul_zero _, mul_zero _⟩
 
 /-- `withSep` meets the side conditions, the separator among them. -/
 theorem withSep_conditions : Conditions withSep where
-  one_le_d := by decide
-  pull_fits := by rw [withSep_μBus_eq]; decide
-  count_fits := by rw [withSep_μBus_eq]; decide
+  one_le_d := by native_decide
+  pull_fits := by rw [withSep_μBus_eq]; native_decide
+  count_fits := by rw [withSep_μBus_eq]; native_decide
   separator := separator_of_zero fun _ f ↦ by
     obtain ⟨_ | _ | _, hf⟩ := f
     · show (pushSep.2)[0] = 0

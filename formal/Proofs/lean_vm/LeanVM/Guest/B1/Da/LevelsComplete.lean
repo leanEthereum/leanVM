@@ -416,7 +416,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
   rw [ho] at hkg
   have hfl : chainFlags (lvlSp fn c0).final (lvlSp fn c0).lastOuts.length (lvlSp fn c0).nb 0 =
       Ref.hash2Flags := by
-    rw [hlo, hnb, show (lvlSp fn c0).final = true from rfl]; decide
+    rw [hlo, hnb, show (lvlSp fn c0).final = true from rfl]; native_decide
   have ht : ∀ i < 4, (σ (.n (c0 + i))).limb 2 = 0 := fun i hi ↦ by
     rw [hv i hi]; exact limb2_getD (pairCells_treeLvl_limb2 htop lvl) _
   obtain ⟨hKh, hHP⟩ := pair_good hfl hins hkg
@@ -430,7 +430,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
     intro a _ hka
     cases a <;> simp only [lvlK, isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hka
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hka
-    rw [ho, show chainFlags true 2 1 0 = Ref.hash2Flags by decide, ← hfl]
+    rw [ho, show chainFlags true 2 1 0 = Ref.hash2Flags by native_decide, ← hfl]
     exact hKh
   -- the atoms but the stores, then the stores
   have hat : ∀ a ∈ A, a.Holds rd σ := by
@@ -554,7 +554,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
         simp only [lvlCOk, Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hclo
         obtain ⟨⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hlo2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
         have hgd := guard_complete hfl hshape (rest := [tree]) (m := 2 ^ (k - lvl - 1))
-          (fun p hp => lvl_block hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
+          (fun p hp => lvl_block hl hk (by split <;> native_decide) hshape hplen hld hatoms hchk2
             hneeds2 hlo2 hS2 hpa hpb hsp hlen htop hmem hp)
         show IsInK (σ (.n (5 * lvl + 3))) ∧ (σ (.n (5 * lvl + 3)) ≠ 0 →
           coreProgram.Rel rd (e.2.2.2.getD lvl 0) [σ (.n (5 * lvl + 4)), σ (.n (5 * lvl + 5)),

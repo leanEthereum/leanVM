@@ -98,7 +98,7 @@ def LoopFrameM (G nb : ℕ) (rd : Reader) (chain ent x : E) : Prop :=
 variable {rd : Reader} {C : CallRel}
 
 theorem lpSt_eval (ρ : LpName → E) : lpSt.eval ρ = ρ .chain * ρ .x ^ keccakState := by
-  rw [lpSt, Tm.eval, Tm.powC_eval ρ _ (by decide)]; rfl
+  rw [lpSt, Tm.eval, Tm.powC_eval ρ _ (by native_decide)]; rfl
 
 theorem lpBlk_eval (ρ : LpName → E) {G : ℕ} (hG : 1 ≤ G) :
     (lpBlk G).eval ρ = ρ .ent * ρ .x ^ (claimCells * G) := by

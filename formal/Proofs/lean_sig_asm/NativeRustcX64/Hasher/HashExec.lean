@@ -87,38 +87,38 @@ sym_block run_b3 := exec b3 outS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 /-- The state's last 8 lanes zeroed. -/
 public theorem b0_zero : ∀ j < 64, findWrite 0 (280 + j) (after b0 entryS).mem = some (.lit 0, j % 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem,
     w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 280 ≤ w.off ∧ w.off + w.n ≤ 368) := by
-  decide +kernel
+  native_decide
 
-public theorem b1_mem : (after b1 cpyS).mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+public theorem b1_mem : (after b1 cpyS).mem = [⟨0, 0, 8, .retAddr⟩] := by native_decide
 
 public theorem b2a_mem : (after b2a padS).mem =
-    [⟨0, 0, 1, .bin .xor .W8 (.load 0 0 1) (.lit 1)⟩] := by decide +kernel
+    [⟨0, 0, 1, .bin .xor .W8 (.load 0 0 1) (.lit 1)⟩] := by native_decide
 
-public theorem b2b_mem : (after b2b xorS).mem = finMem := by decide +kernel
+public theorem b2b_mem : (after b2b xorS).mem = finMem := by native_decide
 
 public theorem finMem_bounds : ∀ w ∈ finMem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 143 ≤ w.off ∧ w.off + w.n ≤ 280) := by
-  decide +kernel
+  native_decide
 
 /-- The write covering byte `j` of the state after `b2b`. -/
 public theorem findWrite_finMem : ∀ j < 200, findWrite 0 (144 + j) finMem =
     if j < 128 then some ((laneW (j / 8)).v, j % 8)
     else if j < 136 then some (lane16.v, j - 128)
     else none := by
-  decide +kernel
+  native_decide
 
 public theorem b3_out : ∀ j < 32, findWrite 1 j (after b3 outS).mem =
     some (.load 0 (144 + 8 * (j / 8)) 8, j % 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b3_mem : ∀ w ∈ (after b3 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by
-  decide +kernel
+  native_decide
 
 end NativeRustcX64.Hasher.Hash

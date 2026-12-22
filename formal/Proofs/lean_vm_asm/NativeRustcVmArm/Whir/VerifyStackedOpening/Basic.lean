@@ -59,9 +59,9 @@ end
 
 public section
 
-theorem stack_eq : verifyStackedOpeningStack = 6160 := by decide
+theorem stack_eq : verifyStackedOpeningStack = 6160 := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 560 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 560 := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
@@ -126,7 +126,7 @@ theorem Parts.ctxOf {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
   have hfp := hts.footprint
   have hnt : NoWrap (tA m0) tstateBytes := hfp.1.2
   have hnd : NoWrap a.addr (a.size) := hfp.2.1.2
-  refine ⟨hS, hrc, htok, hfp, by rw [stack_eq]; decide, rfl, fun q hq hr ↦ ?_, fun q hq hd ↦ ?_,
+  refine ⟨hS, hrc, htok, hfp, by rw [stack_eq]; native_decide, rfl, fun q hq hr ↦ ?_, fun q hq hd ↦ ?_,
     hOt, fun q hq hf ↦ ?_⟩
   · rcases hO q hq with hq | hq | hq
     · exact NativeRustcVm.Apart.not_inRange hpo.2.2.2.2.2 hpo.2.1 hrc.2.1 hq hr
@@ -201,7 +201,7 @@ theorem Parts.sc_off {st : MachineData} (hf : VFr m0 st) {N' : Nat}
 /-- A part of the scales, apart from the frame. -/
 theorem Parts.sc_frame {o n : Nat} (hon : o + n ≤ scalesBytes) (hn : 0 < n) :
     Apart (scA m0 + BitVec.ofNat 64 o) n (base m0 560) 560 := by
-  have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; decide) h.so.1.2.2.2.2.1
+  have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; native_decide) h.so.1.2.2.2.2.1
   have hnw := h.sc_nw
   unfold NoWrap at hnw
   unfold Apart at this ⊢
@@ -262,7 +262,7 @@ theorem Parts.in_ok {st : MachineData} (hf : VFr m0 st) {r : NativeRustcVm.Regio
       Apart (base m0 560) 560 r.addr r.size := by
   have hi := (h.ins r hr).1
   exact ⟨fun i hi' ↦ hf.kept _ (hi.1.1 i hi'), hi.1.2, NativeRustcVm.Apart.symm
-    (Ring.apart_frame h.hN (by rw [stack_eq]; decide) hi.2)⟩
+    (Ring.apart_frame h.hN (by rw [stack_eq]; native_decide) hi.2)⟩
 
 omit [Labels] h in
 theorem mem_lay : (⟨m0.regs.X1.toBitVec, NativeRustcVm.Layout.layoutBytes⟩ : NativeRustcVm.Region) ∈
@@ -287,9 +287,9 @@ theorem Parts.frame_env {st : MachineData} (hf : VFr m0 st) :
       Match (Env.ofMachine st [(base m0 560, 560)]) frameS st := by
   have hstk := h.wt.1
   have hS := h.hS
-  exact ⟨Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (Ring.frame_mapped hstk (by rw [stack_eq]; decide) i hi),
+  exact ⟨Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (Ring.frame_mapped hstk (by rw [stack_eq]; native_decide) i hi),
       base_noWrap (by omega)⟩, trivial⟩ (List.pairwise_singleton _ _),
-    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hstk (by rw [stack_eq]; decide) rfl, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hstk (by rw [stack_eq]; native_decide) rfl, trivial⟩
       (by rw [hf.sp]; simp [Sym.eval]) trivial trivial trivial trivial⟩
 
 end

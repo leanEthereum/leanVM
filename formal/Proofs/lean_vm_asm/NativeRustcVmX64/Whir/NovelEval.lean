@@ -48,20 +48,20 @@ public section
 
 theorem b47_write : keepsRegs ts (after b47 ts) (freeRegs slots) = true ∧
     (∀ w ∈ (after b47 ts).mem, w.r = 0 ∧ w.off + w.n ≤ 40) ∧
-    (∀ i < 8, findWrite 0 (32 + i) (after b47 ts).mem = some (.reg .rbp, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (32 + i) (after b47 ts).mem = some (.reg .rbp, i)) := by native_decide
 
 theorem b52_write : keepsRegs outS (after b52 outS) (freeRegs slots) = true ∧
     (∀ w ∈ (after b52 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b52 outS).mem = some (.reg .r15, i)) ∧
     (∀ i < 8, findWrite 1 (16 + i) (after b52 outS).mem = some (.reg .r13, i)) ∧
-    (∀ i < 8, findWrite 1 (24 + i) (after b52 outS).mem = some (.reg .rbp, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (24 + i) (after b52 outS).mem = some (.reg .rbp, i)) := by native_decide
 
 theorem b53a_write : keepsRegs tagS (after b53a tagS) (freeRegs slots) = true ∧
     (∀ w ∈ (after b53a tagS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (∀ i < 8, findWrite 0 i (after b53a tagS).mem = some (.reg .rbx, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 i (after b53a tagS).mem = some (.reg .rbx, i)) := by native_decide
 
 theorem b53b_restores : Arrays.restores slots F (after b53b ts) = true ∧ (after b53b ts).mem = [] := by
-  decide +kernel
+  native_decide
 
 variable [Host] {k : Nat}
 
@@ -98,7 +98,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) 
         (wordSlice m0 (reg m0 .rcx) (reg m0 .r8).toNat)) else none) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hS, hcs, hwh, hout, _⟩ := hpre
-  have hF : F ≤ novelEvalStack := by decide
+  have hF : F ≤ novelEvalStack := by native_decide
   have hrd : Readable st.data (reg m0 .rdi) 8 := Readable.keep (Readable.mono hout.1 (by omega)) hfr.kept
   have hwf : (Env.ofMachine st.data [(reg m0 .rdi, 8)]).WF :=
     Env.wf_of ⟨⟨hrd.1, hrd.2⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -119,7 +119,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) 
         (NativeRustcVm.NoWrap.mono hout.1.2 (by omega)) (by have := slots_ok q hq; omega)
   have hso1 := same_region_le hm1 hwf (r := 0) rfl le_rfl hw1
   have htag1 : WordAt st1.data.dmem (reg m0 .rdi) (if v.isSome then 1 else 0) := by
-    have := wordAt_of_write hm1 (r := 0) (o := 0) rfl (by decide) (v := .reg .rbx)
+    have := wordAt_of_write hm1 (r := 0) (o := 0) rfl (by native_decide) (v := .reg .rbx)
       (by simpa only [Nat.zero_add] using hv1)
     rw [NativeRustcVm.addr_add_zero, eval_reg, Env.ofMachine_regs,
       show st.data.regs.get64 .rbx = _ from htag] at this
@@ -155,7 +155,7 @@ theorem store (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) (
     Eventually (step1 Host.exe) (Post m0) st := by
   have hpre' := hpre
   obtain ⟨hS, hcs, hwh, hout, _⟩ := hpre'
-  have hF : F ≤ novelEvalStack := by decide
+  have hF : F ≤ novelEvalStack := by native_decide
   have hfr : OFrame m0 st.data := frame_mono hD.fr
   have hwf : (Env.ofMachine st.data [(stackBelow m0 F, F + 8), (reg m0 .rdi, 32)]).WF :=
     wf_two (stackOk_mono hS hF) hfr.kept (Readable.keep hout.1 hfr.kept)
@@ -178,7 +178,7 @@ theorem store (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) (
       rw [addr_add]
       exact not_inRange_of_apart (apart_symm (apart_frame' hS hF hout.2)) (frame_ok hS hF).2.1
         hout.1.2 (by have := slots_ok q hq; omega)
-  have hval := ewAt_of_writes hm1 (r := 1) (o := 8) rfl (by decide) hv8 hv16 hv24
+  have hval := ewAt_of_writes hm1 (r := 1) (o := 8) rfl (by native_decide) hv8 hv16 hv24
   rw [eval_reg, eval_reg, eval_reg, Env.ofMachine_regs, Env.ofMachine_regs, Env.ofMachine_regs,
     show st.data.regs.get64 .r15 = _ from hD.acc.c0, show st.data.regs.get64 .r13 = _ from hD.acc.c1,
     show st.data.regs.get64 .rbp = _ from hD.acc.c2] at hval
@@ -213,7 +213,7 @@ omit [Host] in
 theorem savedFind (n : Nat) {p : Nat × Reg64} (hp : p ∈ slots) {i : Nat} (hi : i < 8) :
     findWrite 0 (p.1 + i) (basisW n) = some (savedVar p, i) := by
   have hw : ∀ p ∈ slots, ∀ i < 8, findWrite 0 (p.1 + i) (outW :: savedW) = some (savedVar p, i) := by
-    decide +kernel
+    native_decide
   change findWrite 0 (p.1 + i) ((outW :: savedW) ++ _) = _
   rw [findWrite_append, hw p hp i hi]; rfl
 
@@ -297,10 +297,10 @@ theorem asFrame {T : SState} {d : MachineData} {n : Nat} (hm : Bnd m0 F N [] ro 
 
 theorem outBnd {T : SState} {d : MachineData} {n : Nat} (hm : Bnd m0 F N [] ro T (vals m0) d)
     (hw : T.mem = basisW n) : OutPtr m0 d := by
-  apply wordAt_of_write (hm.mt 0) (r := 0) (o := 120) (sz := F + 8) rfl (by decide) (v := .var 10)
+  apply wordAt_of_write (hm.mt 0) (r := 0) (o := 120) (sz := F + 8) rfl (by native_decide) (v := .var 10)
   rw [hw]
   intro i hi
-  have h : ∀ i < 8, findWrite 0 (120 + i) [outW] = some (.var 10, i) := by decide +kernel
+  have h : ∀ i < 8, findWrite 0 (120 + i) [outW] = some (.var 10, i) := by native_decide
   change findWrite 0 (120 + i) ([outW] ++ _) = _
   rw [findWrite_append, h i hi]; rfl
 
@@ -314,13 +314,13 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Kmu
     (hcount : reg d.data .rbp = BitVec.ofNat 64 (lenOf m0)) (hcs : reg d.data .r14 = reg m0 .rsi) :
     Eventually (step1 Host.exe) (fun d' ↦ d'.pc = Host.addrOf (k + b52Offset) ∧ Done m0 d'.data) d := by
   have hS := hpre.1
-  have hF : F ≤ N := by decide
+  have hF : F ≤ N := by native_decide
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) hS hF
-  refine exec_at (b47_in_code.trans hp.1 (by decide +kernel)) run_b47 hwf (by intro l h; cases h) hpc
+  refine exec_at (b47_in_code.trans hp.1 (by native_decide)) run_b47 hwf (by intro l h; cases h) hpc
     hf.mid_match fun d' hm hpc' ↦ ?_
   obtain ⟨hk, hw, hlen⟩ := after_eq run_b47 ▸ b47_write
   have hf' : NFrame m0 d'.data := hf.of_write hf.mid_match hm hwf rfl hk (r := 0) rfl
-    (len := 40) (by decide) hw (fun p h ↦ .inr (inRange_frame hS hF (by decide) h))
+    (len := 40) (by native_decide) hw (fun p h ↦ .inr (inRange_frame hS hF (by native_decide) h))
     fun p hp i hi ↦ by
       rw [addr_add]
       have hslot := slots_ok p hp
@@ -332,13 +332,13 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Kmu
       NativeRustcVm.BytesAt d'.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     bytesAt_block hm hwf (r := 0) rfl hle (fun w h ↦ ⟨(hw w h).1, .inl ((hw w h).2.trans h40)⟩) hs
   have hlen' : LenAt m0 d'.data := by
-    have h := wordAt_of_write hm (r := 0) (o := 32) rfl (by decide) hlen
+    have h := wordAt_of_write hm (r := 0) (o := 32) rfl (by native_decide) hlen
     change WordAt d'.data.dmem (fbOf m0 + BitVec.ofNat 64 32) (.ofBitVec (reg d.data .rbp)) at h
     rw [hcount] at h
     exact h
   have h0 : LoopInv m0 0 d'.data :=
-    ⟨hf', keep (by decide) (by rw [NativeRustcVm.length_wordBytes]; decide) ho,
-      keep (by decide) (by rw [basisByteLen m0]; change 128 + 8 * (basisOf m0 (wn m0)).size ≤ 440; omega) hb,
+    ⟨hf', keep (by native_decide) (by rw [NativeRustcVm.length_wordBytes]; native_decide) ho,
+      keep (by native_decide) (by rw [basisByteLen m0]; change 128 + 8 * (basisOf m0 (wn m0)).size ≤ 440; omega) hb,
       hlen', hm.regs .rbx _ rfl,
       by
         refine (hm.regs .r14 _ rfl).trans ?_
@@ -347,7 +347,7 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Kmu
         rw [hcs, BitVec.add_zero, BitVec.add_comm],
       by rw [acc_zero]; exact ⟨hm.regs .r15 _ rfl, hm.regs .r13 _ rfl, hm.regs .rbp _ rfl⟩, hl⟩
   have hpc48 : d'.pc = Host.addrOf (k + b48Offset) := by
-    simpa only [PcOk, Nat.add_assoc, show b47Offset + b47.length = b48Offset by decide +kernel] using hpc'
+    simpa only [PcOk, Nat.add_assoc, show b47Offset + b47.length = b48Offset by native_decide] using hpc'
   refine Sym.loop (tr := step1 Host.exe)
     (fun n (s : MachineState) ↦ ∃ t, n = lenOf m0 - t ∧ s.pc = Host.addrOf (k + b48Offset) ∧ LoopInv m0 t s.data)
     ?_ (n := lenOf m0) (s := d') ⟨0, by simp, hpc48, h0⟩
@@ -371,10 +371,10 @@ theorem runSum (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Kmu
       unfold lenOf
       have := basis_pos m0 (wn m0)
       omega
-    refine exec_at (b46_in_code.trans hp.1 (by decide +kernel)) run_b46 (Env.wf_nil _) (by intro l h; cases h)
+    refine exec_at (b46_in_code.trans hp.1 (by native_decide)) run_b46 (Env.wf_nil _) (by intro l h; cases h)
       hpc (match_nil _) fun d' hm hpc' ↦ ?_
     have he : d'.data.dmem = d.data.dmem := hm.dmem_eq (Env.wf_nil _) rfl
-    refine from47 hp hkmul hpre (by omega) hpos hpc' (hf.of_block (match_nil _) hm (Env.wf_nil _) rfl (by decide +kernel))
+    refine from47 hp hkmul hpre (by omega) hpos hpc' (hf.of_block (match_nil _) hm (Env.wf_nil _) rfl (by native_decide))
       (by unfold OutPtr at *; rwa [he]) (by unfold BasisAt at *; rwa [he])
       ?_ ((Match.reg_eq (match_nil _) hm rfl rfl).trans hcs)
     refine (hm.regs .rbp _ rfl).trans ?_
@@ -386,18 +386,18 @@ theorem runSum (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Kmu
     · refine (run11_false hp hpre (by simp [hc]) h).bind fun d' ⟨hpc, hb, _⟩ ↦ ?_
       have hf := asFrame (n := 1) hb rfl rfl
       have hou := outBnd (n := 1) hb rfl
-      refine exec_at (b12_in_code.trans hp.1 (by decide +kernel)) run_b12 (Env.wf_nil _) (by intro l h; cases h)
+      refine exec_at (b12_in_code.trans hp.1 (by native_decide)) run_b12 (Env.wf_nil _) (by intro l h; cases h)
         hpc (match_nil _) fun d'' hm hpc' ↦ ?_
       have he : d''.data.dmem = d'.data.dmem := hm.dmem_eq (Env.wf_nil _) rfl
       have hlen : lenOf m0 = 0 := by simp [lenOf, hc]
       exact .done _ ⟨hpc'.trans (hp.label label_18_at),
-        hf.of_block (match_nil _) hm (Env.wf_nil _) rfl (by decide +kernel),
+        hf.of_block (match_nil _) hm (Env.wf_nil _) rfl (by native_decide),
         by unfold OutPtr at *; rwa [he],
         by rw [hlen, acc_zero]; exact ⟨hm.regs .r15 _ rfl, hm.regs .r13 _ rfl, hm.regs .rbp _ rfl⟩⟩
     · refine (run11_true hp hpre (by simp [hc]) h).bind fun d' ⟨hpc, hb, _⟩ ↦ ?_
       have hlen : lenOf m0 = 1 := by unfold lenOf; omega
       exact from47 hp hkmul hpre (by omega) (by omega) hpc (asFrame (n := 1) hb rfl rfl)
-        (outBnd (n := 1) hb rfl) (basisBnd (by decide) hs hb rfl)
+        (outBnd (n := 1) hb rfl) (basisBnd (by native_decide) hs hb rfl)
         (by rw [hlen]; exact (hb.mt 0).regs .rbp _ rfl) ((hb.mt 0).regs .r14 _ rfl)
 
 end
@@ -423,7 +423,7 @@ theorem initBnd {d : MachineData} (hf : NFrame m0 d)
       change some (fbOf m0, F + 8) = some (b, sz) at hregion
       cases hregion
       obtain ⟨w, hw', _, hle, hlt, hv, ht⟩ := findWrite_spec hw
-      have hws : ∀ w ∈ savedW, ∃ p ∈ slots, w = ⟨0, p.1, 8, savedVar p⟩ := by decide +kernel
+      have hws : ∀ w ∈ savedW, ∃ p ∈ slots, w = ⟨0, p.1, 8, savedVar p⟩ := by native_decide
       obtain ⟨p, hp, rfl⟩ := hws w hw'
       subst v t
       change p.1 ≤ j at hle
@@ -448,7 +448,7 @@ theorem novelEval_spec (hp : Placed code k)
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hcs, hwh, hout, hgot⟩ := hpre'
-  have hF : F ≤ N := by decide
+  have hF : F ≤ N := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hFnum : F = 432 := rfl
   have hNnum : N = novelEvalStack := rfl
@@ -487,7 +487,7 @@ theorem novelEval_spec (hp : Placed code k)
   have hrdx2 : (reg st2.data .rdx).toNat = 248 := by
     rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ rfl]; rfl
   have h136 : (fbOf m0 + BitVec.ofNat 64 136).toNat = (rspOf m0).toNat - F + 136 := by
-    exact fb_toNat hS hF (by decide)
+    exact fb_toNat hS hF (by native_decide)
   have hpre2 : MemsetPre st2.data := by
     unfold MemsetPre
     simp only [hrdi2, hrdx2]
@@ -496,7 +496,7 @@ theorem novelEval_spec (hp : Placed code k)
     · unfold NoWrap; rw [h136]; omega
     · unfold Apart; rw [hrsp2, hfe, h136]; omega
   refine Frame.call hmemset hfr1 hS (by decide : F + 0 ≤ novelEvalStack) (L := 384)
-    (by decide) hsl out_nil hwf2 hm2start hm2 hpc2 hk2 hsp2
+    (by native_decide) hsl out_nil hwf2 hm2start hm2 hpc2 hk2 hsp2
     (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩) hpre2
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inl (by
       simp only [hrdi2, hrdx2] at h
@@ -518,7 +518,7 @@ theorem novelEval_spec (hp : Placed code k)
     ⟨hpc3, initBnd hfr3 hrbp3 hr133 hr143 hr123 hr153 hrbx3, trivial⟩
   by_cases hbig : 32 < cnt m0
   · refine (run1_true hp hpre (by simp [hbig]) hA).bind fun s ⟨hpc, hb, _⟩ ↦ ?_
-    have hf := toFrame hb rfl (by decide +kernel)
+    have hf := toFrame hb rfl (by native_decide)
     have hr15 : reg s.data .r15 = reg m0 .rdi := (hb.mt 0).regs .r15 _ rfl
     have hrbx : reg s.data .rbx = 0#64 := (hb.mt 0).regs .rbx _ rfl
     refine finish hp hpre hpc (frame_mono hf) hr15 (v := none) hrbx (fun _ h ↦ by cases h) ?_

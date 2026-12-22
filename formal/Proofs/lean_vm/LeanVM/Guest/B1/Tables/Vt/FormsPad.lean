@@ -118,32 +118,32 @@ def vtPads05 : List (List ℕ) :=
 theorem vtPadTie0 :
     vtPadTieCheck (refSideC 0 .push) vtPads00 (paddingRowK (tables.getD 0 default)) = true ∧
       vtPadTieCheck (refSideC 0 .pull) vtPads00 (paddingRowK (tables.getD 0 default)) = true := by
-  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; decide +kernel
+  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; native_decide
 
 theorem vtPadTie1 :
     vtPadTieCheck (refSideC 1 .push) vtPads01 (paddingRowK (tables.getD 1 default)) = true ∧
       vtPadTieCheck (refSideC 1 .pull) vtPads01 (paddingRowK (tables.getD 1 default)) = true := by
-  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; decide +kernel
+  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; native_decide
 
 theorem vtPadTie2 :
     vtPadTieCheck (refSideC 2 .push) vtPads02 (paddingRowK (tables.getD 2 default)) = true ∧
       vtPadTieCheck (refSideC 2 .pull) vtPads02 (paddingRowK (tables.getD 2 default)) = true := by
-  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; decide +kernel
+  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; native_decide
 
 theorem vtPadTie3 :
     vtPadTieCheck (refSideC 3 .push) vtPads03 (paddingRowK (tables.getD 3 default)) = true ∧
       vtPadTieCheck (refSideC 3 .pull) vtPads03 (paddingRowK (tables.getD 3 default)) = true := by
-  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; decide +kernel
+  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; native_decide
 
 theorem vtPadTie4 :
     vtPadTieCheck (refSideC 4 .push) vtPads04 (paddingRowK (tables.getD 4 default)) = true ∧
       vtPadTieCheck (refSideC 4 .pull) vtPads04 (paddingRowK (tables.getD 4 default)) = true := by
-  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; decide +kernel
+  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; native_decide
 
 theorem vtPadTie5 :
     vtPadTieCheck (refSideC 5 .push) vtPads05 (paddingRowK (tables.getD 5 default)) = true ∧
       vtPadTieCheck (refSideC 5 .pull) vtPads05 (paddingRowK (tables.getD 5 default)) = true := by
-  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; decide +kernel
+  rw [← vtPadTieCheckZ_eq, ← vtPadTieCheckZ_eq]; native_decide
 
 /-- The tables' count columns (`refCountColumns`). -/
 def vtCountCols : List (List ℕ) :=
@@ -156,7 +156,7 @@ def vtCountCols : List (List ℕ) :=
 
 /-- The count columns are zero on their table's padding row. -/
 theorem vtPadCount : (List.range 6).all (fun t ↦ (vtCountCols.getD t []).all fun l ↦
-    decide ((paddingRowK (tables.getD t default)).getD l 0 = 0)) = true := by decide +kernel
+    decide ((paddingRowK (tables.getD t default)).getD l 0 = 0)) = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables

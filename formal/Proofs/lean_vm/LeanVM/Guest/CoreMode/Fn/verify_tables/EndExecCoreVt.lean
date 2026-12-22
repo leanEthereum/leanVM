@@ -116,7 +116,7 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
 /-- `verify_tables`' sides, as numbers. -/
 theorem vtSides_eq : CoreMode.vtSides =
     [((List.range 9).map (CoreMode.vtRvC vtPushV0), 0, 9), ((List.range 6).map (CoreMode.vtRvC vtCountV0), 18, 24)] := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance, given its precondition
 (`VtPQAll`): `vt_groups_at_of`. -/
@@ -262,9 +262,9 @@ theorem vtBaseN_sound {σ : Core.Val} {μ lm n : ℕ} {τ : ℕ → ℕ} (hE : V
     · simp only [hx, ↓reduceIte] at hy
       subst hy; exact hag _ hyG
   generalize hY : (if CoreMode.GB ≤ x ∧ x < CoreMode.GB + 7 then x - CoreMode.GB + (val% «verify_tables» "kb[1]") else x) = y at h hy
-  have hGmu : val% «verify_tables» "g_bus_mu" < CoreMode.GB := by unfold CoreMode.GB; decide
-  have hGzc : val% «verify_tables» "g_zc_n" < CoreMode.GB := by unfold CoreMode.GB; decide
-  have hGkb : (val% «verify_tables» "kb[1]") + 7 < CoreMode.GB := by unfold CoreMode.GB; decide
+  have hGmu : val% «verify_tables» "g_bus_mu" < CoreMode.GB := by unfold CoreMode.GB; native_decide
+  have hGzc : val% «verify_tables» "g_zc_n" < CoreMode.GB := by unfold CoreMode.GB; native_decide
+  have hGkb : (val% «verify_tables» "kb[1]") + 7 < CoreMode.GB := by unfold CoreMode.GB; native_decide
   have h0 := hE.taun 0 (by norm_num); have h1 := hE.taun 1 (by norm_num); have h2 := hE.taun 2 (by norm_num)
   have h3 := hE.taun 3 (by norm_num); have h4 := hE.taun 4 (by norm_num); have h5 := hE.taun 5 (by norm_num)
   have := hE.mu19; have := hE.lmμ; have := hE.nμ
@@ -661,7 +661,7 @@ private theorem mem_of_subAtomsR : ∀ (ys xs : List Atom), subAtomsR ys xs = tr
       · exact List.mem_cons_of_mem _ (mem_of_subAtomsR ys xs h' a ha)
 
 theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body :=
-  mem_of_subAtomsR _ _ (by decide +kernel)
+  mem_of_subAtomsR _ _ (by native_decide)
 
 /-- **`verify_tables`' exponent family at an honest instance**, given its precondition (`VtPQAll`), at a valuation `σ'` agreeing with its own below `GB`
 whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/

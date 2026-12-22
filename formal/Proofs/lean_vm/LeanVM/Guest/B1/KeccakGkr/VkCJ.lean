@@ -60,7 +60,7 @@ theorem vkPre_kernel :
     vkPre.all Stmt.flat = true ∧ vkPre.all noLoadIte = true ∧
     vkPre.filterMap Main.Stmt.addrS = vkAddrs ∧ vkPre.filterMap Main.Stmt.allocSz = vkAllocs ∧
     vkPre.filterMap Main.Stmt.callS = vkCalls := by
-  decide +kernel
+  native_decide
 
 theorem vk_callSF_of_noDisp (σ : Val) {s : Stmt} (h : vkNoDispB s = true) :
     s.callSF σ = Main.Stmt.callS s := by
@@ -73,7 +73,7 @@ theorem vkPre_callSF (σ : Val) : vkPre.filterMap (Stmt.callSF σ) = vkCalls := 
   exact List.filterMap_congr fun _ hs ↦
     vk_callSF_of_noDisp σ (List.all_eq_true.mp vkPre_flat.2 _ hs)
 
-theorem vk_loop : coreProgram.loop fn_idx% «verify_keccak» = false := by decide +kernel
+theorem vk_loop : coreProgram.loop fn_idx% «verify_keccak» = false := by native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub

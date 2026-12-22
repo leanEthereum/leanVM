@@ -86,15 +86,15 @@ theorem interpolate (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub c
       NativeRustcVm.WordAt st.data.dmem (base m0 896 + BitVec.ofNat 64 o) pub[i]! := by
     have h := Bus.wordAt_write hm' (r := 0) rfl ho hh
     rwa [Bus.load_r1, hw i hi] at h
-  have hn : limbIndex second < 2 := by cases second <;> decide
-  have hv0 := hl 800 (by decide) (limbIndex second) (by omega) w0
+  have hn : limbIndex second < 2 := by cases second <;> native_decide
+  have hv0 := hl 800 (by native_decide) (limbIndex second) (by omega) w0
   rw [show 8 * (limbIndex second) + 16 = 8 * (2 + limbIndex second) by omega] at w3
-  have hv3 := hl 824 (by decide) (2 + limbIndex second) (by omega) w3
+  have hv3 := hl 824 (by native_decide) (2 + limbIndex second) (by omega) w3
   have zero (o : Nat) (ho : o + 8 ≤ 896) (hw : WordW (Bus.after (interpBlock second) pubS) o (.lit 0)) :
       NativeRustcVm.WordAt st.data.dmem (base m0 896 + BitVec.ofNat 64 o) 0 := by
     have h := Bus.wordAt_write hm' (r := 0) (b := base m0 896) (sz := 896) rfl ho hw
     simp only [Sym.eval] at h
-    rw [show UInt64.ofBitVec 0#64 = 0 by decide] at h
+    rw [show UInt64.ofBitVec 0#64 = 0 by native_decide] at h
     exact h
   have hxy : NativeRustcVm.EWsAt st.data.dmem (base m0 896 + 800#64)
       [EW.ofK pub[limbIndex second]!, EW.ofK pub[2 + limbIndex second]!] := by
@@ -118,9 +118,9 @@ theorem interpolate (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub c
   rw [NativeRustcVm.addr_add_add] at c1 c2
   have hch' : NativeRustcVm.EWAt st.data.dmem (base m0 896 + 8#64) s.sponge.squeeze.1 := by
     rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
-    exact ⟨Bus.wordAt_keep hm' (r := 0) rfl (by decide) n8 c0,
-      Bus.wordAt_keep hm' (r := 0) rfl (by decide) n16 c1,
-      Bus.wordAt_keep hm' (r := 0) rfl (by decide) n24 c2⟩
+    exact ⟨Bus.wordAt_keep hm' (r := 0) rfl (by native_decide) n8 c0,
+      Bus.wordAt_keep hm' (r := 0) rfl (by native_decide) n16 c1,
+      Bus.wordAt_keep hm' (r := 0) rfl (by native_decide) n24 c2⟩
   have hpt' : Bus.FrameWords st.data.dmem (base m0 896) (ptWords s.sponge.squeeze.1) := by
     cases second
     · obtain ⟨-, p0, p1, p2, hz⟩ := ok_b4
@@ -135,9 +135,9 @@ theorem interpolate (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub c
       intro p hp
       simp only [ptWords, List.mem_cons] at hp
       rcases hp with rfl | rfl | rfl | hp
-      · exact copyW 32 8 (by decide) _ c0 p0
-      · exact copyW 40 16 (by decide) _ c1 p1
-      · exact copyW 48 24 (by decide) _ c2 p2
+      · exact copyW 32 8 (by native_decide) _ c0 p0
+      · exact copyW 40 16 (by native_decide) _ c1 p1
+      · exact copyW 48 24 (by native_decide) _ c2 p2
       · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
         exact Bus.wordAt_keep hm' (r := 0) rfl (by have := List.mem_range.mp hj; omega)
           (hz j (List.mem_range.mp hj)) (hpt _ (List.mem_map.mpr ⟨j, hj, rfl⟩))
@@ -152,25 +152,25 @@ theorem interpolate (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub c
       (st.data.regs.getXReg r).toNat = u := by
     rw [← UInt64.toNat_toBitVec, Bus.Gkr.reg_lit hm' hr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu]
   refine mle_call hmle hS1 hf hpc (rptr .X0 776 (hregs (.X0, .ptr 0 776) (by simp)))
-    (rlit .X1 2 (by decide) (hregs (.X1, .lit 2) (by simp)))
+    (rlit .X1 2 (by native_decide) (hregs (.X1, .lit 2) (by simp)))
     (rptr .X2 800 (hregs (.X2, .ptr 0 800) (by simp)))
-    (rlit .X3 2 (by decide) (hregs (.X3, .lit 2) (by simp)))
+    (rlit .X3 2 (by native_decide) (hregs (.X3, .lit 2) (by simp)))
     (rptr .X4 8 (hregs (.X4, .ptr 0 8) (by simp)))
-    (rlit .X5 1 (by decide) (hregs (.X5, .lit 1) (by simp))) hxy hch'
+    (rlit .X5 1 (by native_decide) (hregs (.X5, .lit 1) (by simp))) hxy hch'
     fun m' hf' he hcs hs ↦ ?_
   have hry : ∀ j < 24, ¬InRange (base m0 896 + 776#64) 24 (base m0 896 + BitVec.ofNat 64 (8 + j)) :=
-    fun j hj ↦ Bus.Gkr.not_loc (le_trans le_N hS.2.1) (by decide) (by omega) (.inl (by omega))
+    fun j hj ↦ Bus.Gkr.not_loc (le_trans le_N hS.2.1) (by native_decide) (by omega) (.inl (by omega))
   have hpt'' : Bus.FrameWords m'.dmem (base m0 896) (ptWords s.sponge.squeeze.1) := by
     intro p hp
     obtain ⟨j, hj, ej⟩ := ptWords_off _ p hp
     refine Bus.Gkr.keep_frame hf.sp (le_trans le_mle hS.2.1) hs
       (by rw [NativeRustcVm.length_wordBytes]; omega) (fun i hi ↦ ?_) (hpt' p hp)
     rw [NativeRustcVm.length_wordBytes] at hi
-    exact Bus.Gkr.not_loc (le_trans le_N hS.2.1) (by decide) (by omega) (.inl (by omega))
+    exact Bus.Gkr.not_loc (le_trans le_N hS.2.1) (by native_decide) (by omega) (.inl (by omega))
   refine cont m' ⟨Fr.rebase (m0 := reb m0 m.dmem) hf', ⟨?_, ?_, ?_⟩, ?_, ?_,
     fun p h ↦ hf'.kept p (hi.kept p h), extend_same hi.same
       (NativeRustcVm.SameOutside.mono hf'.same fun _ h ↦ h.elim Or.inl False.elim)⟩
-    (Bus.Gkr.keep_frame hf.sp (le_trans le_mle hS.2.1) hs (by rw [NativeRustcVm.length_ewBytes]; decide)
+    (Bus.Gkr.keep_frame hf.sp (le_trans le_mle hS.2.1) hs (by rw [NativeRustcVm.length_ewBytes]; native_decide)
       (by rw [NativeRustcVm.length_ewBytes]; exact hry) hch') hpt'' he
   · rw [hcs .X19 rfl, Bus.Gkr.reg_of hm' (hregs (.X19, .reg .X19) (by simp)), hi.args.x19]
   · rw [hcs .X20 rfl, Bus.Gkr.reg_of hm' (hregs (.X20, .reg .X20) (by simp)), hi.args.x20]

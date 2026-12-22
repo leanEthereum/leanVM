@@ -49,8 +49,8 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       (fun s ↦ (OInv m0 (t + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset) ∧ t + 1 < muOf m0) ∨
         (Done m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
-  have hkle : 864 + kinvStack ≤ subspaceTableStack := by decide
+  have hF : 864 ≤ subspaceTableStack := by native_decide
+  have hkle : 864 + kinvStack ≤ subspaceTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
   have hT := hO.turn
@@ -124,7 +124,7 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
   let env3 := Env.ofMachine s2.data [(a, 8)]
   have hwf3 : env3.WF := wf_one hrd.1 hrd.2
   have hm3 : Match env3 rootS s2.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl trivial trivial trivial
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl trivial trivial trivial
       ⟨by
         simp only [rAddr]
         sym_simp
@@ -170,7 +170,7 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
   let env6 := Env.ofMachine s4.data [(pa, 16)]
   have hwf6 : env6.WF := wf_one hrd5.1 hrd5.2
   have hm6 : Match env6 pushS s4.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl trivial trivial trivial
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl trivial trivial trivial
       ⟨by
         simp only [pAddr]
         sym_simp
@@ -201,12 +201,12 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     exact NativeRustcVm.BytesAt.of_sameOutside_apart h hsame6 (hap o' _ hle)
       (NativeRustcVm.NoWrap.sub hfnw (by omega)) hpnw
   have hw0 : WordAt s6.data.dmem pa root := by
-    have := Match.wordAt_write hm7 (r := 0) (o := 0) rfl (by decide) (v := .reg .X21) (by decide)
+    have := Match.wordAt_write hm7 (r := 0) (o := 0) rfl (by native_decide) (v := .reg .X21) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     exact e21.symm
   have hw8 : WordAt s6.data.dmem (pa + BitVec.ofNat 64 8) (kinv root) := by
-    have := Match.wordAt_write hm7 (r := 0) (o := 8) rfl (by decide) (v := .reg .X0) (by decide)
+    have := Match.wordAt_write hm7 (r := 0) (o := 8) rfl (by native_decide) (v := .reg .X0) (by native_decide)
     convert this using 1
     exact hinv.symm
   have htab : WordsAt s6.data.dmem (fbOf m0 + BitVec.ofNat 64 272)

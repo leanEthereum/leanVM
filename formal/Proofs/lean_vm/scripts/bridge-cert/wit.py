@@ -46,7 +46,7 @@ def gen():
             # here
             body = data.fn_thms([t for k in ks for t in (
                 (k, 'witPairOk', f'{wp(k)} ∧ {jc(k)}', 'rw [alignCtxEq]\nexact Bridge.witPairJc_of_eq (fn := core) '
-                 '(code := code.code) alignCtxEq rfl (by decide +kernel)'),
+                 '(code := code.code) alignCtxEq rfl (by native_decide)'),
                 (k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', f':= Fn.«{k}».witPairOk.1'),
                 (k, 'pairOk', f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true', f':= Fn.«{k}».witPairOk.2.1'),
                 (k, 'jcOk', jc(k), f':= Fn.«{k}».witPairOk.2.2'))])

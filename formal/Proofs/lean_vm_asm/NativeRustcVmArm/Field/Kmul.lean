@@ -50,11 +50,11 @@ theorem kmul_spec_rust [Host] {k : Nat} (hp : Placed code k) :
     b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)
   have hl : Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.Kmul.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.Kmul.entryOffset) NativeRustcVmArm.Vm.Kmul.entry_at
   refine leaf_spec (Q := fun m m' ↦ m'.regs.X0.toBitVec =
-    NativeRustcVm.Field.kmul m.regs.X0.toBitVec m.regs.X1.toBitVec) hk hl (by decide) run_b0
+    NativeRustcVm.Field.kmul m.regs.X0.toBitVec m.regs.X1.toBitVec) hk hl (by native_decide) run_b0
     ?_ ?_ ?_ ?_
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
+  · native_decide
+  · native_decide
+  · native_decide
   · intro m m' _ hm'
     have h := kmul_val run_b0 hm'
     rw [Env.ofMachine_regs, Env.ofMachine_regs] at h

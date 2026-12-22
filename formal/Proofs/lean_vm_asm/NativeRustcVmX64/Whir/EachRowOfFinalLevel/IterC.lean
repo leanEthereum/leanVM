@@ -43,7 +43,7 @@ private theorem table_same {d d' : DataMem} {p : BitVec 64} {xs : List (UInt64 �
     have hlen : xs.length ≤ 31 := h.1
     change 8 + 16 * xs.length ≤ 504
     omega
-  refine ⟨h.1, NativeRustcVm.Layout.WordAt.of_same h.2.1 hs (by decide), ?_⟩
+  refine ⟨h.1, NativeRustcVm.Layout.WordAt.of_same h.2.1 hs (by native_decide), ?_⟩
   exact NativeRustcVm.Tables.WordsAt.of_same (ws := pairWords xs) h.2.2 (hs.sub (o := 8) hspan)
     (by rw [pairWords_length']; omega)
 
@@ -105,15 +105,15 @@ theorem eval_whats (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     · exact (rv hs (v := .reg .rbx) (by rw [after_eq run_b7]; rfl)).trans hbx
   have hspan : 8 + 16 * n ≤ tableBytes := by have : tableBytes = 504 := rfl; change n ≤ 31 at hlen; omega
   have hp0 : WhirIn m0 (off (rowEnv m0 0) 8) (16 * n) N := NativeRustcVmX64.Whir.WhirIn.sub hi hspan
-  refine direct_call (Sc := subspaceAtTableStack) hl hf low (by decide) (infix_of b7_in_code (by simp [b7]) hp) rfl
-    (after_eq run_b7 ▸ run_b7) (by rw [after_eq run_b7]; rfl) (by rw [after_eq run_b7]; decide) hwf hm hsat ?_ ?_ ?_
+  refine direct_call (Sc := subspaceAtTableStack) hl hf low (by native_decide) (infix_of b7_in_code (by simp [b7]) hp) rfl
+    (after_eq run_b7 ▸ run_b7) (by rw [after_eq run_b7]; rfl) (by rw [after_eq run_b7]; native_decide) hwf hm hsat ?_ ?_ ?_
   · intro mc hs hfr _
     obtain ⟨ed, es, en, _⟩ := harg hs
     unfold SubspaceAtTablePre
     rw [ed, es, en]
-    refine ⟨hfr.stackOk hl (by decide), hlen, hfr.whirIn_input hl hp0 (by decide),
-      hfr.whirIn_frame hl (by decide) (by decide) (by decide), frame_apart hl hp0 (by decide),
-      got_callee h hfr (by decide) (List.Sublist.refl _) ?_⟩
+    refine ⟨hfr.stackOk hl (by native_decide), hlen, hfr.whirIn_input hl hp0 (by native_decide),
+      hfr.whirIn_frame hl (by native_decide) (by native_decide) (by native_decide), frame_apart hl hp0 (by native_decide),
+      got_callee h hfr (by native_decide) (List.Sublist.refl _) ?_⟩
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
@@ -129,9 +129,9 @@ theorem eval_whats (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     obtain ⟨ed, _, _, _⟩ := harg hs
     obtain ⟨_, hh, hsv⟩ := hp'
     rw [ed] at hh
-    exact ⟨hsv, call_scratch hl hfr (N' := subspaceAtTableStack) (by decide) (by
+    exact ⟨hsv, call_scratch hl hfr (N' := subspaceAtTableStack) (by native_decide) (by
       intro r hr; obtain rfl := List.mem_singleton.mp hr
-      exact ⟨1680, rfl, by decide, by change 1680 + 256 ≤ 2448; decide⟩) hh⟩
+      exact ⟨1680, rfl, by native_decide, by change 1680 + 256 ≤ 2448; decide⟩) hh⟩
   · intro mc d hpc hfr hlo hs hfrCall hsv hp' _
     obtain ⟨ed, es, en, eq⟩ := harg hs
     obtain ⟨hw, _, _⟩ := hp'
@@ -189,15 +189,15 @@ theorem eval_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     · rw [rv hs (r := .r8) (v := .ite (.not whatGuard) (.lit 0) (.load 0 1680 8)) (by rw [after_eq run_b8]; rfl)]
       have ng : (SBool.not whatGuard).eval env = false := by change (!whatGuard.eval env) = _; simp [hg]
       simpa only [Sym.eval, ng, Bool.false_eq_true, ite_false, hc] using (count_guard n hlen).2
-  refine direct_call (Sc := novelEvalStack) hl hf low (by decide) (infix_of b8_in_code (by simp [b8]) hp) rfl
-    (after_eq run_b8 ▸ run_b8) (by rw [after_eq run_b8]; rfl) (by rw [after_eq run_b8]; decide) hwf hm hnov ?_ ?_ ?_
+  refine direct_call (Sc := novelEvalStack) hl hf low (by native_decide) (infix_of b8_in_code (by simp [b8]) hp) rfl
+    (after_eq run_b8 ▸ run_b8) (by rw [after_eq run_b8]; rfl) (by rw [after_eq run_b8]; native_decide) hwf hm hnov ?_ ?_ ?_
   · intro mc hs hfr _
     obtain ⟨ed, es, en, ec, er⟩ := harg hs
     unfold NovelEvalPre
     rw [ed, es, en, ec, er]
-    refine ⟨hfr.stackOk hl (by decide), hfr.whirIn_input hl (pre_folded h) (by decide),
-      hfr.whirIn_frame hl (by decide) (by change 1688 + 8 * n ≤ 2496; omega) (by decide),
-      hfr.whirIn_frame hl (by decide) (by decide) (by decide), got_callee h hfr (by decide) (by decide) ?_⟩
+    refine ⟨hfr.stackOk hl (by native_decide), hfr.whirIn_input hl (pre_folded h) (by native_decide),
+      hfr.whirIn_frame hl (by native_decide) (by change 1688 + 8 * n ≤ 2496; omega) (by native_decide),
+      hfr.whirIn_frame hl (by native_decide) (by native_decide) (by native_decide), got_callee h hfr (by native_decide) (by native_decide) ?_⟩
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
@@ -208,9 +208,9 @@ theorem eval_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     obtain ⟨ed, _, _, _, _⟩ := harg hs
     obtain ⟨_, hh, hsv⟩ := hp'
     rw [ed] at hh
-    exact ⟨hsv, call_scratch hl hfr (N' := novelEvalStack) (by decide) (by
+    exact ⟨hsv, call_scratch hl hfr (N' := novelEvalStack) (by native_decide) (by
       intro r hr; obtain rfl := List.mem_singleton.mp hr
-      exact ⟨112, rfl, by decide, by change 112 + 32 ≤ 2448; decide⟩) hh⟩
+      exact ⟨112, rfl, by native_decide, by change 112 + 32 ≤ 2448; decide⟩) hh⟩
   · intro mc d hpc hfr hlo hs hfc hsv hp' hmem
     obtain ⟨ed, es, en, ec, er⟩ := harg hs
     obtain ⟨hout, _, _⟩ := hp'
@@ -218,7 +218,7 @@ theorem eval_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     have hread : wordSlice mc (loc m0 1688) n = whatFor mu x := by
       unfold wordSlice
       rw [NativeRustcVm.wordsOf_congr (d := m.dmem) (prefix_same hl (o := 1688) (c := 8 * n)
-        (by decide) (by change 1688 + 8 * n ≤ 2496; omega) hmem)]
+        (by native_decide) (by change 1688 + 8 * n ≤ 2496; omega) hmem)]
       have hw' : NativeRustcVm.WordsAt m.dmem (loc m0 1688) (whatFor mu x).toList := by
         simpa only [loc, off, NativeRustcVm.addr_add_add] using hw.2.2
       change (NativeRustcVm.wordsOf m.dmem (loc m0 1688) (whatFor mu x).size).toArray = _

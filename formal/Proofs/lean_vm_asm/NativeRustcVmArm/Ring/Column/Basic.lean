@@ -67,9 +67,9 @@ variable {m0 : MachineData}
 
 theorem frame_le : 1632 ≤ columnWeightStack := Nat.le_add_right _ _
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1632 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1632 := by native_decide
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 theorem zOf_size : (zOf m0).size = nOf m0 := by
   simp [zOf, nOf, stackPoint, selectorPoint, slice, placementArg]
@@ -119,8 +119,8 @@ variable [Labels]
 
 theorem matchR (h : ColumnWeightPre m0) {m : MachineData} (hM : Mid m0 m) :
     Match (envR m0 m) retS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), rfl,
-      fun h ↦ absurd h (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), rfl,
+      fun h ↦ absurd h (by native_decide), trivial⟩
     (by rw [hM.fr.sp]; simp [Sym.eval])
     ⟨by show (m.regs.getXReg .X19).toBitVec = _; rw [hM.x19]; simp [Sym.eval, oA], trivial⟩
     trivial trivial trivial
@@ -158,15 +158,15 @@ theorem stepEntry (hp : Placed code k) (h : ColumnWeightPre m0)
   have hwf : (Env.ofMachine m0 [(fb m0, 1632)]).WF :=
     Env.wf_of ⟨⟨frame_mapped h.1 frame_le, hfw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (Env.ofMachine m0 [(fb m0, 1632)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), trivial⟩
       (by
         show m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 (1632 : Nat)
         rw [BitVec.ofInt_natCast, base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (hb b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   have hfr1 : CFr m0 st.data :=
-    Fr.ofPrologue (rs := []) (hN h) (by decide) hm1 hwf rfl (by decide +kernel) slots_le
-      (mem_low (by decide +kernel)) (fun r hr ↦ by
+    Fr.ofPrologue (rs := []) (hN h) (by native_decide) hm1 hwf rfl (by native_decide) slots_le
+      (mem_low (by native_decide)) (fun r hr ↦ by
         simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
   have e0 : st.data.regs.X0 = m0.regs.X1 := reg_of hm1 (r := .X0) (v := .reg .X1) rfl rfl
@@ -180,22 +180,22 @@ theorem stepEntry (hp : Placed code k) (h : ColumnWeightPre m0)
   -- the point, as at the entry
   have hpt := h.2.1
   have hpf : Apart (fb m0) 1632 m0.regs.X3.toBitVec (24 * m0.regs.X4.toNat) :=
-    (apart_frame (hN h) (by decide) hpt.2).symm
+    (apart_frame (hN h) (by native_decide) hpt.2).symm
   have hsl : slice st.data m0.regs.X3 m0.regs.X4 = slice m0 m0.regs.X3 m0.regs.X4 := by
     unfold slice
     rw [NativeRustcVm.ewsOf_congr fun j hj ↦ same_of h hfr1 hpt.2 hpt.1.2 hj]
   have hpre : StackPointPre st.data := by
     simp only [StackPointPre, SliceOk, Readable, OffStack, e2, e3, e5, stackPointOut]
-    refine ⟨hfr1.stackOk h.1 (by decide) (by decide), ⟨⟨fun j hj ↦ hfr1.kept _ (hpt.1.1 j hj),
-      hpt.1.2⟩, hfr1.apart (hN h) hpt.2 (by decide)⟩, ⟨fun j hj ↦ hfr1.kept _
-      (frame_mapped h.1 (by decide) j (by omega)), by unfold NoWrap at *; omega⟩, ?_, ?_,
+    refine ⟨hfr1.stackOk h.1 (by native_decide) (by native_decide), ⟨⟨fun j hj ↦ hfr1.kept _ (hpt.1.1 j hj),
+      hpt.1.2⟩, hfr1.apart (hN h) hpt.2 (by native_decide)⟩, ⟨fun j hj ↦ hfr1.kept _
+      (frame_mapped h.1 (by native_decide) j (by omega)), by unfold NoWrap at *; omega⟩, ?_, ?_,
       h.2.2.2.2⟩
-    · have := apart_callee h hfr1 (o := 0) (n := 24 * 66) (N' := stackPointStack) (by decide)
-        (by decide)
+    · have := apart_callee h hfr1 (o := 0) (n := 24 * 66) (N' := stackPointStack) (by native_decide)
+        (by native_decide)
       rwa [NativeRustcVm.addr_add_zero] at this
     · unfold Apart at *; omega
-  refine Fr.leafIn hfr1 (hN h) (N' := stackPointStack) (lo := 0) (n := 1584) (by decide)
-    (by decide) keep_cs (by decide) (fun _ h ↦ h.elim) hsp hpc hpre
+  refine Fr.leafIn hfr1 (hN h) (N' := stackPointStack) (lo := 0) (n := 1584) (by native_decide)
+    (by native_decide) keep_cs (by native_decide) (fun _ h ↦ h.elim) hsp hpc hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ by
       rw [e5, NativeRustcVm.addr_add_zero] at *
       exact hq.elim (fun hq ↦ .inr (.inl hq)) .inl, hq.2.2⟩)

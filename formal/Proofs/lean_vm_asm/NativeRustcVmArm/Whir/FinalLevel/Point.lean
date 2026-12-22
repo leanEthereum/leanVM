@@ -46,7 +46,7 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hpre : MemsetPre u.data := by
     unfold MemsetPre
     rw [x0, x2]
-    exact (c.locIn hfu (N' := 0) (by decide) (by decide)).1
+    exact (c.locIn hfu (N' := 0) (by native_decide) (by native_decide)).1
   have hap : PcOk (fenv m0 st.data []) (.call NativeRustcVmArm.Vm.Memset.entryLabel)
       (Host.addrOf (k + b23Offset)) u := by simpa only [← b22_next, ← Nat.add_assoc] using hpu
   have du : RotData a m0 u.data w folded tail claim s5 := by
@@ -62,10 +62,10 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     intro m' hm'
     have h' := hm'.2.2.1
     rwa [x0, x2] at h'
-  refine c.call hfu (N' := 0) (lo := 1360) (n := 720) (by decide) (by decide) hmemset hap hpre
+  refine c.call hfu (N' := 0) (lo := 1360) (n := 720) (by native_decide) (by native_decide) hmemset hap hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono (hs m' hq) fun _ hh ↦ .inr (.inl hh), hq.2.2.2⟩)
     fun m hfm hq _ ↦ ?_
-  have dm := du.call c hfm (N := 0) (by decide) (by decide) (by decide)
+  have dm := du.call c hfm (N := 0) (by native_decide) (by native_decide) (by native_decide)
     (NativeRustcVm.SameOutside.mono (hs m hq) fun _ hh ↦ .inr hh) hq.2.2.2
   refine c.fblock hp b23_in_code (by simp [b23]) run_b23 rfl rfl rfl hfm fun v hv hpv hfv hdv hkv ↦ ?_
   have hh : m0.regs.X6.toNat ≤ (w.alphas ++ tail).size := by rw [Array.size_append, dm.tail_size]; exact c.lane
@@ -78,7 +78,7 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   rw [hcmp] at hpv
   simp only [Bool.false_eq_true, ↓reduceIte] at hpv
   refine cont v (hpv.trans (by rw [Nat.add_assoc, b23_next]))
-    (dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by decide) r hr))) ?_
+    (dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by native_decide) r hr))) ?_
   rw [← UInt64.toNat_toBitVec, show v.data.regs.X2.toBitVec = _ from
     hv.regs .X2 (.bin .sub .W64 (.reg .X26) (.reg .X22)) rfl]
   sym_simp

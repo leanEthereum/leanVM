@@ -85,7 +85,7 @@ def retOkB (k j : ℕ) : Bool :=
     VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
 
 theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by
-  decide +kernel
+  native_decide
 
 namespace VkData
 
@@ -129,7 +129,7 @@ theorem σA_params :
     D.σA fs cert rd A fp outs (.n 6) = D.outv ∧ D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE ∧
     D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = A.stream := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (rw [σA_param (by decide)]; rfl)
+    (rw [σA_param (by native_decide)]; rfl)
 
 /-- **A call's returns are its callee's results.** -/
 theorem σA_ret {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k default).2.2.2).length) :

@@ -58,10 +58,10 @@ theorem step_nums : ∀ s, 1 ≤ s → s < 12 →
       (stepArgs s).2.2.2 < stepTI s (stepB s) ∧
       (s + 1 < 12 → (stepArgs (s + 1)).2.2.1 = (stepArgs s).2.2.2 ∧
         (stepArgs (s + 1)).2.2.2 = stepTI s (stepB s) + 7) := by
-  decide +kernel
+  native_decide
 
 theorem step_nums0 : (stepArgs 1).2.2.1 = 92 ∧ (stepArgs 1).2.2.2 = step0I + 6 ∧ 92 ≤ step0I := by
-  decide +kernel
+  native_decide
 
 /-- **Step `s ≥ 1`, completely**, on claim `s`'s record. -/
 theorem step_complete {s : ℕ} (hs1 : 1 ≤ s) (hs : s < 12) {tok cur cb pn : ℕ}

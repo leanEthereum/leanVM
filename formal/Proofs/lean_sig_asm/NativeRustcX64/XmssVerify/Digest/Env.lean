@@ -81,8 +81,8 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     obtain ⟨rfl, rfl⟩ := hj
   all_goals first
     | exact absurd rfl hne
-    | exact hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl
-    | exact (hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl).symm
+    | exact hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl
+    | exact (hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl).symm
     | exact (r.got_apart_frame hpre (by simp)).symm
     | exact (r.got_apart_below hpre (by simp)).symm
     | assumption
@@ -122,7 +122,7 @@ theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec
     rw [show reg m .rbx = r.msgPtr from hbx]
     simp
   · show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-    rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+    rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
     bv_omega
   · simp [Sym.eval, Env.base, gotAddr]
   · simp [Sym.eval, Env.base, gotAddr]
@@ -149,7 +149,7 @@ theorem written_in (hpre : r.Pre) {m : MachineData} {ret : BitVec 64} {S : SStat
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 6600) (by decide)
+  have hs := r.off_toNat hpre (a := 6600) (by native_decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, show (envIn r m ret).regions[0]? = some (r.base, frameRegion) from rfl] at hr
@@ -171,7 +171,7 @@ theorem atCall_in (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {ret : Bi
   refine ⟨?_, hF'.2.1, hF'.2.2.1, hF'.2.2.2⟩
   rw [rspOf, hm.regs .rsp _ hsp]
   show r.base + BitVec.ofInt 64 (-8) + 8#64 = r.base
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
+  rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide]
   bv_omega
 
 /-- **Frame bytes `b4` does not write** (`Run.noWriteIn`) are kept. -/
@@ -205,7 +205,7 @@ theorem frame_lits :
     (List.range 8).map (byteOf (BitVec.ofNat 64 5573325903463453184)) ++
         (List.range 8).map (byteOf (BitVec.ofNat 64 8515515479739749203)) ++
         (List.range 4).map (byteOf (BitVec.ofNat 64 49)) = frame := by
-  decide
+  native_decide
 
 /-- **`be32(e)` as RBP holds it, stored by `movl`**: its four bytes. -/
 theorem bytes_beReg (r : Run) : (List.range 4).map (byteOf (UnOp.apply .trunc .W32 r.beReg)) = be32 r.e := by

@@ -140,7 +140,7 @@ theorem streamHash_complete_honest (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last <
     (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ))
     (hst : ∀ j, j < 13 * (B - 1) → (states j).eval ρ =
       cellsOfState (absorbChunks (j / 13 + 1) zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B)))
-        (inLayout (j / 13 + 1)) ⟨j % 13, Nat.mod_lt _ (by decide)⟩)
+        (inLayout (j / 13 + 1)) ⟨j % 13, Nat.mod_lt _ (by native_decide)⟩)
     (hv : placedBytes 0 (out.map (Tm.eval ρ)) =
       outputValue (absorbChunks B zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B))))
     (hz : ∀ x ∈ out.map (Tm.eval ρ), x.limb 2 = 0) :

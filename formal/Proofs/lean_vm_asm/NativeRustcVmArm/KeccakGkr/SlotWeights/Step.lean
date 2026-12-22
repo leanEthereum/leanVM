@@ -30,7 +30,7 @@ private theorem column_wf (h : Context m0 segment weights slots) {m : MachineDat
   have hr := sub_ok (row_ok h) ho
   have ha := (Areas.apart_stack h.areas (w := ewsRegion (rowA m0) 64) List.mem_cons_self)
   have ap := Apart.sub (o' := 0) (n' := slotWeightsStack) ha (row_ok h).2
-    (noWrap_stackBelow h.stack) ho (by simp) (by decide) (by decide)
+    (noWrap_stackBelow h.stack) ho (by simp) (by native_decide) (by native_decide)
   change Apart (cell (rowA m0) i) 24 _ _ at ap
   rw [NativeRustcVm.addr_add_zero] at ap
   exact Bus.wf_frame2 h.stack frame_le hb.kept hr ap
@@ -44,7 +44,7 @@ private theorem weights_cell (h : Context m0 segment weights slots) {m : Machine
   have hr := sub_ok (weights_ok h) ho
   have ha := (Areas.stack_rs h.areas (r := ⟨wA m0, 38400⟩) (by simp [NativeRustcVm.KeccakGkr.weightsBytes])).symm
   have ap := Apart.sub (o' := 0) (n' := slotWeightsStack) ha (weights_ok h).2
-    (noWrap_stackBelow h.stack) ho (by simp) (by decide) (by decide)
+    (noWrap_stackBelow h.stack) ho (by simp) (by native_decide) (by native_decide)
   exact ⟨ewsAt_getD (Body.weight_data h hb) (h.weightsSize ▸ hi),
     ⟨fun j hj ↦ hb.kept _ (hr.1 j hj), hr.2⟩,
     hb.apart h.stack.2.1 (by simpa only [NativeRustcVm.addr_add_zero] using ap) mul_le⟩
@@ -73,13 +73,13 @@ private theorem column_step (hp : Placed code k) (h : Context m0 segment weights
     change NativeRustcVm.EWAt m.dmem (ra + 0#64) v
     rw [BitVec.add_zero]; exact hh.row i hi)
   refine exec_then (b10_in_code.trans hp.1 (by simp [b10])) e10 fw mm fun st hm hpc ↦ ?_
-  have hw := frame_writes hm (by decide)
+  have hw := frame_writes hm (by native_decide)
   have hfr : Body m0 st.data := Fr.ofBlockW hh.frame mm hm fw rfl rfl (by simp) rfl frame_le h.stack.2.1
     savedSlots_le fun w hw' ↦ by
       obtain ⟨h0, _, he⟩ := hw w hw'
       exact Or.inl ⟨h0, by omega, fun q hq ↦ Or.inl (he.trans (by
         simp only [savedSlots, List.mem_cons, List.not_mem_nil, or_false] at hq
-        rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide))⟩
+        rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide))⟩
   have sameF : Same m.dmem st.data.dmem (localAddr m0 8) 120 := by
     apply Same.of_sameOutside (hm.sameOutside fw)
     intro j hj
@@ -107,14 +107,14 @@ private theorem column_step (hp : Placed code k) (h : Context m0 segment weights
   have prodIn : NativeRustcVm.EWAt st.data.dmem (localAddr m0 128)
       (NativeRustcVm.KeccakGkr.slotLaneFactor segments slots lane) := by
     have e := KeccakGkr.Match.ewAt_write3 hm (r := 0) (o := 128) (pre := []) (ws := [])
-      (v0 := .reg .X25) (v1 := .reg .X27) (v2 := .reg .X19) rfl (by simp) rfl (by decide)
+      (v0 := .reg .X25) (v1 := .reg .X27) (v2 := .reg .X19) rfl (by simp) rfl (by native_decide)
     exact hh.factor ▸ e
   obtain ⟨wAt, wOk, wOff⟩ := weights_cell h hfr (i := 64 * lane + i) (by omega)
   refine mul_call h hfr hmul ⟨hpc.1, hnext⟩ x0 (by rw [x1]; exact prodIn) (by rw [x2]; exact wAt)
-    (by rw [x1]; exact local_ok h hfr (by decide)) (by rw [x2]; exact wOk)
-    (by rw [x1]; exact local_offStack h hfr (by decide)) (by rw [x2]; exact wOff) fun t ht hpv sf sr hk ↦ ?_
+    (by rw [x1]; exact local_ok h hfr (by native_decide)) (by rw [x2]; exact wOk)
+    (by rw [x1]; exact local_offStack h hfr (by native_decide)) (by rw [x2]; exact wOff) fun t ht hpv sf sr hk ↦ ?_
   let env2 := Env.ofMachine t [(fb m0, 368), (ra, 24)]
-  have sf := sf.sub (o := 0) (k := 120) (by decide)
+  have sf := sf.sub (o := 0) (k := 120) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at sf
   have tx29 : t.regs.X29.toBitVec = ra + 16#64 := by
     rw [show t.regs.X29 = t.regs.getXReg .X29 from rfl, hk .X29 rfl, hm.regs .X29 _ rfl]
@@ -140,7 +140,7 @@ private theorem column_step (hp : Placed code k) (h : Context m0 segment weights
   have raOk := sub_ok (row_ok h) ho
   have hs : SameOutside t.dmem st2.data.dmem (InRange ra 24) :=
     NativeRustcVm.SameOutside.mono (hm2.sameOutside fw2) fun _ q ↦
-      Bus.Written.inRange (r := 1) rfl raOk.2 (by decide) q
+      Bus.Written.inRange (r := 1) rfl raOk.2 (by native_decide) q
   have hin : ∀ q, InRange ra 24 q → InRange (rowA m0) 1536 q := fun _ hq ↦
     NativeRustcVm.InRange.of_sub hq (row_ok h).2 ho
   have ht2 : Body m0 st2.data := by
@@ -152,7 +152,7 @@ private theorem column_step (hp : Placed code k) (h : Context m0 segment weights
       (by have := savedSlots_le p hp; omega) (by unfold NoWrap at hnw; have := savedSlots_le p hp; omega))
   have sv : NativeRustcVm.EWAt st2.data.dmem ra
       (v + NativeRustcVm.KeccakGkr.slotLaneFactor segments slots lane * weights.getD (64 * lane + i) 0) := by
-    have q := KeccakGkr.Match.ewAt_write3 hm2 (pre := []) (ws := []) rfl (by simp) rfl (by decide)
+    have q := KeccakGkr.Match.ewAt_write3 hm2 (pre := []) (ws := []) rfl (by simp) rfl (by native_decide)
     simp only [Sym.eval, t0, t1, t2, lp.1, lp.2.1, lp.2.2] at q
     sym_simp at q
     let b := NativeRustcVm.KeccakGkr.slotLaneFactor segments slots lane * weights.getD (64 * lane + i) 0
@@ -170,9 +170,9 @@ private theorem column_step (hp : Placed code k) (h : Context m0 segment weights
     exact row_avoids h (hin _ hj') (NativeRustcVm.inRange_add (by omega)
       (by unfold NoWrap at hf'; omega))
   have sf' := sameF.trans (sf.trans sameF2)
-  have sn := sf'.sub (o := 64) (k := 8) (by decide)
+  have sn := sf'.sub (o := 64) (k := 8) (by native_decide)
   rw [NativeRustcVm.addr_add_add] at sn
-  have hn' := NativeRustcVm.Layout.WordAt.of_same hn sn (by decide)
+  have hn' := NativeRustcVm.Layout.WordAt.of_same hn sn (by native_decide)
   have row := update_element (sr _ sameR) (row_ok h).2 hi hs sv
   rw [partialRow_next _ _ _ hi] at row
   have hinc : (BitVec.ofNat 64 (24 * i + 16) + 24#64) = BitVec.ofNat 64 (24 * (i + 1) + 16) := by
@@ -198,7 +198,7 @@ private theorem column_step (hp : Placed code k) (h : Context m0 segment weights
     rw [hc] at pc
     by_cases he : i + 1 = 64
     · simpa [he, Nat.add_assoc, b11_next] using pc
-    · simpa [he, hp.label label_6_at, show label_6Offset = b10Offset by decide] using pc
+    · simpa [he, hp.label label_6_at, show label_6Offset = b10Offset by native_decide] using pc
   refine .done _ ⟨hpc', ⟨ht2, ?_, ?_, ?_, ?_, hoff, ?_, row⟩, hf.keep sf' hsz, hn'⟩
   · rw [show st2.data.regs.X22 = st2.data.regs.getXReg .X22 from rfl, Bus.Gkr.reg_of hm2 (r' := .X22) rfl,
       hk .X22 rfl, Bus.Gkr.reg_of hm (r' := .X22) rfl]

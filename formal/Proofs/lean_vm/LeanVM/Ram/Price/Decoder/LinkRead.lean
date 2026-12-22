@@ -116,7 +116,7 @@ theorem gLogR_le_of {x : E} {c : ℕ} (hx : dlRC.price d dl₀ pdl₀ (x.limb 0)
   cases dlR d dl₀ (x.limb 0) with
   | none => simp only; link_norm; link_omega
   | some n =>
-    have h2 := op_lt_le_word (a := n) (b := 2 ^ 34) (by decide)
+    have h2 := op_lt_le_word (a := n) (b := 2 ^ 34) (by native_decide)
     have h3 : op .shiftLeft 1 34 ≤ word := op_shl_one_le_word (by omega)
     simp only
     split <;> link_norm <;> link_omega
@@ -160,7 +160,7 @@ theorem cursorLenR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (p q : E) :
     split <;> (try split) <;> link_norm <;> link_omega
   have h3 : ∀ n, cursorLenRC.lam0.price p q (Guest.Fast.limbQuot p q) n ≤ 2600 := fun n ↦ by
     rw [cursorLenRC.lam0.price_eq]
-    have := op_lt_le_word_left (a := 2 ^ 32) (b := n) (by decide)
+    have := op_lt_le_word_left (a := 2 ^ 32) (b := n) (by native_decide)
     have := op_shl_one_le_word (k := 32) (by omega)
     split_ifs <;> link_norm <;> link_omega
   rw [cursorLenRC.price_eq]
@@ -240,8 +240,8 @@ theorem limbs_le_three' {x : ℕ} (h : x < 2 ^ 192) : limbs x ≤ 3 :=
 /-- **A logarithm off the lane table** (`logGTR`), below `b < 2^64`: one lookup. -/
 theorem logGTR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) {b : ℕ} (hb : b < 2 ^ 64) :
     Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x b ≤ 500 := by
-  have h1 := tagKey_c0_le (t := tagLanes) (by decide) (x.limb 0)
-  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 (x.limb 0))).1
+  have h1 := tagKey_c0_le (t := tagLanes) (by native_decide) (x.limb 0)
+  have h2 := (dict_lane_le (t := tagLanes) (by native_decide) (laneCode_lt64 (x.limb 0))).1
   have hv := h.lanes (x.limb 0)
   rw [Auto.LeanVM.Guest.DecodeR.logGTR.c0.price_eq]
   generalize d.get (tagKey tagLanes (Guest.Located.laneCode (x.limb 0))) = v at *
@@ -258,8 +258,8 @@ theorem logGTR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) {b : ℕ} (hb : b 
 /-- The deferred claim off its cells. -/
 theorem deferOfCells_le (cs : List E) :
     Auto.LeanVM.Guest.B1.Main.deferOfCells.c0.price cs ≤ 22000 := by
-  have h1 := Ext.take_le Guest.B1.Main.bytecodeVars cs (by decide)
-  have h2 := Ext.getD_le cs (i := Guest.B1.Main.bytecodeVars) (by decide) 0
+  have h1 := Ext.take_le Guest.B1.Main.bytecodeVars cs (by native_decide)
+  have h2 := Ext.getD_le cs (i := Guest.B1.Main.bytecodeVars) (by native_decide) 0
   rw [Auto.LeanVM.Guest.B1.Main.deferOfCells.c0.price_eq]
   simp only [nth, Guest.B1.Main.bytecodeVars] at h1 h2 ⊢
   link_norm
@@ -268,7 +268,7 @@ theorem deferOfCells_le (cs : List E) :
 /-! ## A frame's lookup -/
 
 theorem isFunctionIndex_le (j : ℕ) : Auto.LeanVM.Guest.Fast.isFunctionIndex.c0.price j ≤ 200 := by
-  have h1 := op_lt_le_word (a := j) (b := 1) (by decide)
+  have h1 := op_lt_le_word (a := j) (b := 1) (by native_decide)
   have h2 : ∀ a : ℕ, a < 2 ^ 64 → op .lessThan a j ≤ word := fun a ha ↦
     op_lt_le_word_left (a := a) (b := j) ha
   rw [Auto.LeanVM.Guest.Fast.isFunctionIndex.c0.price_eq]
@@ -349,7 +349,7 @@ theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E
   have hlt := callAddr_lt hk (by rw [hl]; exact hw)
   rw [hl] at hlt
   have h256 := Nat.lt_of_le_of_lt (Nat.le_add_right _ 255) (mul256_lt hlt)
-  have hT := tagKey.priceModel_le (t := tagEntries) (by decide) (by omega) h256
+  have hT := tagKey.priceModel_le (t := tagEntries) (by native_decide) (by omega) h256
   have hT' : Auto.LeanVM.Ram.tagKey.c0.price tagEntries (packF keyBase 1 (keyDigits
       (Guest.Located.callKey (Guest.Fast.canonIndex j) args rets))) = tagKey.priceModel tagEntries
       (packF keyBase 1 (keyDigits (Guest.Located.callKey (Guest.Fast.canonIndex j) args
@@ -364,9 +364,9 @@ theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E
   rw [frRC.price_eq, hP', hT', ite_self]
   clear hP' hT'
   generalize d.get (callAddr (Guest.Located.callKey (Guest.Fast.canonIndex j) args rets)) = v at *
-  have e1 := op_le_wide (o := .equal) hv (b := 0) (by decide) (by decide) (by decide) (by decide)
-  have e3 := op_le_wide (o := .truncatedSubtract) hv (b := 1) (by decide) (by decide)
-    (by decide) (by decide)
+  have e1 := op_le_wide (o := .equal) hv (b := 0) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+  have e3 := op_le_wide (o := .truncatedSubtract) hv (b := 1) (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide)
   generalize args.length + rets.length = w at *
   have e : (3 * w + 2) * (3 * w + 2) = 9 * (w * w) + 12 * w + 4 := by ring
   simp only [Price.dictGet, Price.dictCell] at *
@@ -374,7 +374,7 @@ theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E
   | zero => simp only [Nat.rec_zero]; link_norm; link_omega
   | succ k =>
     have := op_le_wide (o := .bitwiseAnd) (a := k) (b := 18446744073709551615) (by omega)
-      (by decide) (by decide) (by decide) (by decide)
+      (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     simp only []
     link_norm
     link_omega

@@ -151,7 +151,7 @@ theorem selProd_pad {o κ L n : ℕ} {x : List E} (hx : x.length = L) (ho : o < 
       bitF (o.testBit (κ + (L - κ + i))) (x.getD (κ + (L - κ + i)) 0) = 1 := by
     refine prod_eq_one fun i _ ↦ ?_
     have hb : o.testBit (κ + (L - κ + i)) = false :=
-      Nat.testBit_lt_two_pow (lt_of_lt_of_le ho (Nat.pow_le_pow_right (by decide) (by omega)))
+      Nat.testBit_lt_two_pow (lt_of_lt_of_le ho (Nat.pow_le_pow_right (by native_decide) (by omega)))
     rw [hb, List.getD_eq_default _ _ (by omega), bitF]
     simp
   rw [h2, mul_one]

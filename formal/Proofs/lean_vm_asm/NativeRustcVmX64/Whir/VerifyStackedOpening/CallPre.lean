@@ -109,7 +109,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
   have hok := hc.ok
   have hR := h.rsp
   have hfb := h.fbn
-  have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have hP := (placedOf_le_self (layout := layout) (cs := cs) cs.size).trans h.n_le
   have hsc8 := h.sc8_le (layout := layout)
   have hscn := h.sc_nw
@@ -214,16 +214,16 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
     · exact ⟨(pA m0, whirBytes), by simp, le_rfl, le_rfl⟩
     · have hbytes : 368 + levelBytes * ls.length ≤ 568 :=
-        (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hlen) 368).trans (by decide)
+        (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hlen) 368).trans (by native_decide)
       exact ⟨(stackBelow m0 verifyStackedOpeningStack, verifyStackedOpeningStack + 8),
         List.mem_cons_self, h.win_stack_cover (lo := 368) hbytes⟩
     · exact ⟨(stackBelow m0 verifyStackedOpeningStack, verifyStackedOpeningStack + 8),
-        List.mem_cons_self, h.win_stack_cover (lo := 8) (n := 8) (by decide)⟩
+        List.mem_cons_self, h.win_stack_cover (lo := 8) (n := 8) (by native_decide)⟩
     · exact ⟨ar, by simp [har], le_rfl, le_rfl⟩
   · obtain ⟨h16, l, rest, hls, hl⟩ := ladder_head hc.lad
     rw [hc.rdx, hc.rsi, u64n hlog, hls]
     simpa [hl] using (show 6 ≤ layout.stackLog by omega)
-  · apply hok.got_callee h hN (by decide)
+  · apply hok.got_callee h hN (by native_decide)
     intro ar har
     simp only [basisRingAreas, baOf, List.mem_cons, List.not_mem_nil, or_false] at har
     rcases har with rfl | rfl

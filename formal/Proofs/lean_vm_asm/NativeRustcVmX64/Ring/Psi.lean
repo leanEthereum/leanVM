@@ -37,10 +37,10 @@ structure Live (m : MachineData) (j : Nat) (a : EW) (active : Bool) (d : Machine
 
 variable {m : MachineData} {k : Nat}
 
-private theorem hF : 96 ≤ ringPsiStack := by decide
-private theorem hM : 96 + ewMulStack ≤ ringPsiStack := by decide
-private theorem hS : 96 + ewSquareStack ≤ ringPsiStack := by decide
-private theorem slotBounds : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by decide
+private theorem hF : 96 ≤ ringPsiStack := by native_decide
+private theorem hM : 96 + ewMulStack ≤ ringPsiStack := by native_decide
+private theorem hS : 96 + ewSquareStack ≤ ringPsiStack := by native_decide
+private theorem slotBounds : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by native_decide
 
 private theorem wf {d : MachineData} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)}
     (h : RingPsiPre m) (hk : Kept m.dmem d.dmem)
@@ -142,7 +142,7 @@ private theorem blockLow {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n) : Ctx m t d' :=
   hc.block hwf hm hs (fun p hp ↦ (slotBounds p hp).2) fun q hq ↦
     lowFrame hwf hm (by omega) hw q fun hq' ↦
-      hq ((localArea (W := W m) h.1 hF (L := 96) (o := 0) (n := n) (by decide)
+      hq ((localArea (W := W m) h.1 hF (L := 96) (o := 0) (n := n) (by native_decide)
         (by omega)).own q (by simpa only [off_zero] using hq'))
 
 private theorem runMulCall (h : RingPsiPre m)
@@ -162,17 +162,17 @@ private theorem runMulCall (h : RingPsiPre m)
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
     rw [hdi, hsi, hdx]
-    refine ⟨stackOk_callee h.1 hc.frame.kept sp hM, argEW (localArg h.1 hM hc.frame (by decide) (by decide)),
-      argEW (exteriorArg h.1 hM hc.frame h.2.2.1.1.1 h.2.2.1.1.2 h.2.2.1.2 (by decide)
+    refine ⟨stackOk_callee h.1 hc.frame.kept sp hM, argEW (localArg h.1 hM hc.frame (by native_decide) (by native_decide)),
+      argEW (exteriorArg h.1 hM hc.frame h.2.2.1.1.1 h.2.2.1.1.2 h.2.2.1.2 (by native_decide)
         (by unfold ringWidth; omega)), ?_⟩
     simpa only [off_zero] using argEW (exteriorArg (o := 0) h.1 hM hc.frame
-      h.2.1.1.1 h.2.1.1.2 h.2.1.2 (k := 24) (by decide) (by decide))
+      h.2.1.1.1 h.2.1.1.2 h.2.1.2 (k := 24) (by native_decide) (by native_decide))
   refine call_then hp hmul hpre fun fin hpc hsp ⟨hw, hso, hsv⟩ ↦ ?_
   rw [hdi, hsi, hdx, gSame h hc hj, ewOf_of_ewAt hx] at hw
   rw [hdi] at hso
   have hR : CallArea m 96 ringPsiStack 48 (W m) _ :=
-    (localArea h.1 hF (by decide) (by decide : 16 + 24 ≤ 48)).union (calleeArea h.1 hM sp)
-  refine cont fin hpc (hc.call hR (by decide) hsv hsp hso slotBounds) hw (ewKeep hx hso ?_) hso hsv
+    (localArea h.1 hF (by native_decide) (by decide : 16 + 24 ≤ 48)).union (calleeArea h.1 hM sp)
+  refine cont fin hpc (hc.call hR (by native_decide) hsv hsp hso slotBounds) hw (ewKeep hx hso ?_) hso hsv
   intro i hi
   rintro (ht | hs)
   · have hn : (base m).toNat + 104 ≤ 2 ^ 64 := frame_noWrap h.1 hF
@@ -217,7 +217,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
   have hin : Match (frameEnv m st.data 96 [(x m, 24)] (fun _ ↦ 0) ret) sqS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, known_ptr rfl hl.xr, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of c.place c.nonempty hp) c.run hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
-  have hb := blockLow h hc hwf hm c.frame (by decide) c.writes
+  have hb := blockLow h hc hwf hm c.frame (by native_decide) c.writes
   have hso := lowFrame hwf hm (by decide : 40 ≤ 104) c.writes
   have hspill := keepSpill hso (fun i hi hi' ↦ missesLow h (by decide : 40 ≤ 104) (by omega) hi) hl.o
   have eDi : reg cs.data .rdi = x m := (hm.regs _ _ c.di).trans (by
@@ -225,7 +225,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
     exact BitVec.add_zero _)
   have eSi : reg cs.data .rsi = tmp m := (hm.regs _ _ c.si).trans (eval_ptr0 16)
   have htmp : EWAt cs.data.dmem (tmp m) (partialPsi m j).2 := by
-    have he := Arrays.ewAt_of_writes (r := 0) (o := 16) (b := base m) hm rfl (by decide)
+    have he := Arrays.ewAt_of_writes (r := 0) (o := 16) (b := base m) hm rfl (by native_decide)
       c.copy0 c.copy1 c.copy2
     change EWAt cs.data.dmem (tmp m) (ewArg ((frameEnv m st.data 96 [(x m, 24)] _ ret).load 1 0 8)
       ((frameEnv m st.data 96 [(x m, 24)] _ ret).load 1 8 8)
@@ -240,12 +240,12 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
     exact he
   have sp := hb.frame.sp.trans (off_zero _)
   have ha := exteriorArg (o := 0) (k := 24) h.1 hS hb.frame h.2.1.1.1 h.2.1.1.2 h.2.1.2
-    (by decide) (by decide)
+    (by native_decide) (by native_decide)
   have hpre : EWSquarePre cs.data := by
     unfold EWSquarePre
     rw [eDi, eSi]
     exact ⟨stackOk_callee h.1 hb.frame.kept sp hS, by simpa only [off_zero] using argEW ha,
-      argEW (localArg h.1 hS hb.frame (by decide) (by decide))⟩
+      argEW (localArg h.1 hS hb.frame (by native_decide) (by native_decide))⟩
   refine call_then hcp hsq hpre fun fin hpc' hsp ⟨hout, hchange, hsv⟩ ↦ ?_
   have hpow : (partialPsi m (j.val + 1)).2 = (partialPsi m j).2.square :=
     congrArg Prod.snd (partialPsi_succ (m := m) j.isLt)
@@ -253,7 +253,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
   rw [eDi] at hchange
   have hcallee : CallArea m 96 ringPsiStack 40 (W m) _ := calleeArea h.1 hS sp
   refine cont fin (hpc'.trans (by rw [Nat.add_assoc, c.next]))
-    (hb.call ((xArea h).union hcallee) (by decide) hsv hsp hchange
+    (hb.call ((xArea h).union hcallee) (by native_decide) hsv hsp hchange
       fun p hp ↦ by have := slotBounds p hp; omega) ?_ hout
   have hsum : (partialPsi m (j.val + 1)).1 = (partialPsi m j).1 + term m j :=
     congrArg Prod.fst (partialPsi_succ j.isLt)
@@ -315,7 +315,7 @@ private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
     match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, hl.tr.trans (eval_ptr0 16).symm, trivial⟩
       trivial trivial trivial
   refine exec_at (infix_of c.place c.nonempty hp) c.run hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
-  have hb := blockLow h hc hwf hm c.frame (by decide) c.writes
+  have hb := blockLow h hc hwf hm c.frame (by native_decide) c.writes
   have hso := lowFrame hwf hm (by decide : 8 ≤ 104) c.writes
   have hspill := keepSpill hso (fun i hi hi' ↦
     missesLow h (by decide : 8 ≤ 104) (by omega) (by omega)) hl.o
@@ -331,7 +331,7 @@ private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
     have hf := frame_noWrap h.1 hF
     exact NativeRustcVm.Apart.not_inRange (apart_frame h.2.1.2 h.1.1 hF) h.2.1.1.2 hf
       (inRange_off_self hi (by have hw := h.2.1.1.2; change (x m).toNat + 24 ≤ 2 ^ 64 at hw; omega))
-      (inRange_mono hq (by decide)))
+      (inRange_mono hq (by native_decide)))
   refine runMulCall h hmul hcp hb (by omega) eDi eSi eDx hxc
     fun fin hpc' hc' hprod hx' hchg hsv ↦ ?_
   have hcallee : CallArea m 96 ringPsiStack 40 (W m) _ :=
@@ -364,11 +364,11 @@ private theorem finish (h : RingPsiPre m) (hp : Placed code k) {st : MachineStat
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
     exact (load_ofMachine (o := 40) rfl hl.o).trans (BitVec.add_zero _).symm
   refine exec_at (infix_of b16_in_code (by simp [b16]) hp) run_b16 hwf nofun hpc hin fun fin hm hpc' ↦ ?_
-  obtain ⟨hsv, hsp⟩ := hc.frame.epilogue hwf hm (by decide +kernel)
-  have hso := sameOutside_low hwf hm (r := 1) rfl (by decide : 24 ≤ 24) (by decide +kernel)
-  have hout := Arrays.ewAt_of_writes (r := 1) (o := 0) (b := out m) hm rfl (by decide)
+  obtain ⟨hsv, hsp⟩ := hc.frame.epilogue hwf hm (by native_decide)
+  have hso := sameOutside_low hwf hm (r := 1) rfl (by decide : 24 ≤ 24) (by native_decide)
+  have hout := Arrays.ewAt_of_writes (r := 1) (o := 0) (b := out m) hm rfl (by native_decide)
     (u := .reg .rbp) (v := .reg .rbx) (w := .reg .r12)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide)
   have hout' : EWAt fin.data.dmem (out m) (partialPsi m 8).1 := by
     simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, Sym.eval, Env.ofMachine_regs,
       hl.a0 rfl, hl.a1 rfl, hl.a2 rfl, ewArg, UInt64.ofBitVec_toBitVec] using hout
@@ -376,7 +376,7 @@ private theorem finish (h : RingPsiPre m) (hp : Placed code k) {st : MachineStat
   have hret := hc.frame.load_ret (rest := [(out m, 24)]) (vars := fun _ ↦ 0) (ret := 0) h.1 hF
   refine .done _ ⟨hpc'.trans hret, hsp, ?_, ?_, ?_, hsv⟩
   · simpa only [partialPsi_sum] using hout'
-  · simpa only [partialPsi_pow 8 (by decide), ringWidth] using hx'
+  · simpa only [partialPsi_pow 8 (by native_decide), ringWidth] using hx'
   · intro p hq
     exact (hso p (fun h' ↦ hq (.inl h'))).trans (hc.same p (fun h' ↦ hq (.inr h')))
 
@@ -391,24 +391,24 @@ public theorem ringPsi_spec (hp : Placed code k)
     match_ofMachine ⟨rfl, trivial⟩ ⟨Frame.entry.rsp_eval, trivial⟩ trivial trivial trivial
   rw [hp.label NativeRustcVmX64.Vm.RingPsi.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf (fun _ _ ↦ rfl) hin fun cs hm hcp ↦ ?_
-  have hso := lowFrame hwf hm (by decide : 96 ≤ 104) (by decide +kernel)
+  have hso := lowFrame hwf hm (by decide : 96 ≤ 104) (by native_decide)
   have hc : Ctx m 0 cs.data :=
-    ⟨Frame.entry.of_prologue hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2) (by decide +kernel),
+    ⟨Frame.entry.of_prologue hwf hm (by native_decide) (fun p hp ↦ (slotBounds p hp).2) (by native_decide),
       NativeRustcVm.SameOutside.mono hso fun q hq ↦ (localArea (W := W m) h.1 hF (L := 96) (o := 0) (n := 96)
-        (by decide) (by decide)).own q (by simpa only [off_zero] using hq)⟩
+        (by native_decide) (by native_decide)).own q (by simpa only [off_zero] using hq)⟩
   have hspill : WordAt cs.data.dmem (off (base m) 40) (UInt64.ofBitVec (out m)) :=
-    wordAt_write (r := 0) (o := 40) (b := base m) hm rfl (by decide) (v := .reg .rdi) (by decide +kernel)
+    wordAt_write (r := 0) (o := 40) (b := base m) hm rfl (by native_decide) (v := .reg .rdi) (by native_decide)
   have eDi : reg cs.data .rdi = tmp m := (hm.regs _ (.ptr 0 16) rfl).trans (eval_ptr0 16)
   have eSi : reg cs.data .rsi = gp m 0 := (hm.regs _ (.reg .rdx) rfl).trans (off_zero _).symm
   have eDx : reg cs.data .rdx = x m := hm.regs _ (.reg .rsi) rfl
   have hx₀ : EWAt m.dmem (x m) (v m) := ewAt_of_mapped h.2.1.1.1
-  refine runMulCall h hmul hcp hc (j := 0) (by decide) eDi eSi eDx (ewKeep hx₀ hso ?_)
+  refine runMulCall h hmul hcp hc (j := 0) (by native_decide) eDi eSi eDx (ewKeep hx₀ hso ?_)
     fun st hpc ht hprod hx hchg hsv ↦ ?_
   · intro i hi hq
     have hf := frame_noWrap h.1 hF
     exact NativeRustcVm.Apart.not_inRange (apart_frame h.2.1.2 h.1.1 hF) h.2.1.1.2 hf
       (inRange_off_self hi (by have hw := h.2.1.1.2; change (x m).toNat + 24 ≤ 2 ^ 64 at hw; omega))
-      (inRange_mono hq (by decide))
+      (inRange_mono hq (by native_decide))
   have hcallee : CallArea m 96 ringPsiStack 40 (W m) _ :=
     calleeArea h.1 hM (hc.frame.sp.trans (off_zero _))
   have hl : Live m 0 (partialPsi m 0).1 false st.data :=

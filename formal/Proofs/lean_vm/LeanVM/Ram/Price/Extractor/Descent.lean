@@ -358,7 +358,7 @@ def descentPriceOK (μ R : ℕ) : Bool :=
 /-- **Every admissible shape passes.** -/
 theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5,
     Parameters.Whir.Admissible μ R → descentPriceOK μ R = true := by
-  decide +kernel
+  native_decide
 
 /-! ## The stack -/
 

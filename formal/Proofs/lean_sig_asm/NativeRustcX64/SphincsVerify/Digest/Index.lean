@@ -109,16 +109,16 @@ theorem digest_load_four (h : BytesAt m.dmem (r.off 768) H) (hk : 26 ≤ H.lengt
     bv_omega
   interval_cases i
   · show m.dmem.get? (r.base + BitVec.ofNat 64 790 + BitVec.ofNat 64 0) = some (H.getD 22 0)
-    rw [e 0 (by decide), h 22 (by omega)]
+    rw [e 0 (by native_decide), h 22 (by omega)]
     simp [List.getD_eq_getElem?_getD, show 22 < H.length by omega]
   · show m.dmem.get? (r.base + BitVec.ofNat 64 790 + BitVec.ofNat 64 1) = some (H.getD 23 0)
-    rw [e 1 (by decide), h 23 (by omega)]
+    rw [e 1 (by native_decide), h 23 (by omega)]
     simp [List.getD_eq_getElem?_getD, show 23 < H.length by omega]
   · show m.dmem.get? (r.base + BitVec.ofNat 64 790 + BitVec.ofNat 64 2) = some (H.getD 24 0)
-    rw [e 2 (by decide), h 24 (by omega)]
+    rw [e 2 (by native_decide), h 24 (by omega)]
     simp [List.getD_eq_getElem?_getD, show 24 < H.length by omega]
   · show m.dmem.get? (r.base + BitVec.ofNat 64 790 + BitVec.ofNat 64 3) = some (H.getD 25 0)
-    rw [e 3 (by decide), h 25 (by omega)]
+    rw [e 3 (by native_decide), h 25 (by omega)]
     simp [List.getD_eq_getElem?_getD, show 25 < H.length by omega]
 
 end
@@ -132,15 +132,15 @@ theorem fields_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b33Offset ∧ Fielded r st.data)
       ⟨m, r.pc b32Offset⟩ := by
   obtain ⟨hK, hD, hLv⟩ := hL
-  refine Run.frameCall r hp hpre b32_in_code (j' := b33Offset) b32_next run_b32 (by decide) rfl
+  refine Run.frameCall r hp hpre b32_in_code (j' := b33Offset) b32_next run_b32 (by native_decide) rfl
     hK (knownOK_nil m _) hc.1 fun m₁ hm₁ hc₁ hI₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ (y := .rdi) (o := 16096) rfl
   have r1 := regIs_ptr hm₁ (y := .rsi) (o := 9944) rfl
-  have r2 := rdx_lit hm₁ (c := 136) rfl (by decide)
+  have r2 := rdx_lit hm₁ (c := 136) rfl (by native_decide)
   have hl := length_hdigest r
   have hlv : (leavesBytes (hdigest r) 17).length = 136 := length_leavesBytes _ _
   have hLv₁ : BytesAt m₁.dmem (r.off 9944) (leavesBytes (hdigest r) 17) :=
-    hkb 9944 _ (by rw [hlv]; omega) (by rw [hlv]; decide) hLv
+    hkb 9944 _ (by rw [hlv]; omega) (by rw [hlv]; native_decide) hLv
   have lA := digest_load_four (r := r) (m := m) (ret := (r.pc b33Offset).toBitVec) hD (by omega)
   have lE := digest_load_byte (r := r) (m := m) (ret := (r.pc b33Offset).toBitVec) hD (k := 26)
     (o' := 794) (by omega) rfl
@@ -155,10 +155,10 @@ theorem fields_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc :
   have hidx := idx_eval _ _ _ _ _ _ lA lE
   have w112 : r.WordAt m₁ 112 r.idx := by
     have := hm₁.bytesAt_write (r := 0) (o := 112) (n := 8) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := idxSym) (by decide)
+      (by native_decide) (v := idxSym) (by native_decide)
     rw [hidx, bytes_word, UInt64.ofBitVec_toBitVec, ← hI] at this
     exact this
-  refine ⟨r.memcpy_pre hpre hc₁ r0 r1 r2 (by decide) (by decide) (by decide), fun m₂ hsp hQ ↦ ?_⟩
+  refine ⟨r.memcpy_pre hpre hc₁ r0 r1 r2 (by native_decide) (by native_decide) (by native_decide), fun m₂ hsp hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out r0 r1 r2 hQ
   have hK₂ := Keep.of_call hpre hc₁ hI₁ hS hsp (a := 16096) (n := 136) (N := 0)
     (by unfold Scratch; omega) (Nat.zero_le _) hout
@@ -166,8 +166,8 @@ theorem fields_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc :
     have := bytesOf_of_bytesAt hLv₁
     rwa [hlv] at this
   rw [e, ← leaves_bytes] at hB
-  have w112' := r.bytesAt_of_call hpre hc₁ (a := 16096) (n := 136) (by decide) (Nat.zero_le _) hout
-    (by rw [length_wordBytes]; decide) (by left; rw [length_wordBytes]; decide) w112
+  have w112' := r.bytesAt_of_call hpre hc₁ (a := 16096) (n := 136) (by native_decide) (Nat.zero_le _) hout
+    (by rw [length_wordBytes]; native_decide) (by left; rw [length_wordBytes]; native_decide) w112
   have hrbx : reg m₁ .rbx = treeSym.eval (r.env m (fun _ ↦ 0) (r.pc b33Offset).toBitVec) :=
     hm₁.regs .rbx _ rfl
   have hrbp : reg m₁ .rbp = leafSym32.eval (r.env m (fun _ ↦ 0) (r.pc b33Offset).toBitVec) :=
@@ -182,50 +182,50 @@ theorem setup_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b34Offset ∧ r.AtFors st.data)
       ⟨m, r.pc b33Offset⟩ := by
   obtain ⟨hK, w112, hLv, hrbx, hrbp, h12⟩ := hFd
-  refine Run.frameFall r hp hpre b33_in_code (j' := b34Offset) b33_next (by decide) run_b33
-    (by decide) rfl hK (knownOK_nil m _) fun m₁ hm₁ hK₁ hkb ↦ ?_
+  refine Run.frameFall r hp hpre b33_in_code (j' := b34Offset) b33_next (by native_decide) run_b33
+    (by native_decide) rfl hK (knownOK_nil m _) fun m₁ hm₁ hK₁ hkb ↦ ?_
   have ev : ∀ y : Reg64, (Sym.reg y).eval (r.env m (fun _ ↦ 0) 0) = reg m y := fun _ ↦ rfl
   have ev' : ∀ y : Reg64, (r.env m (fun _ ↦ 0) 0).regs y = reg m y := fun _ ↦ rfl
   have htree : (r.key 0).tree = r.idx >>> (5 : UInt64) := by rw [Run.key, key0_tree]
   have hy : (r.idx &&& (31 : UInt64)).toBitVec.toNat < 256 := by
     have : (r.idx &&& (31 : UInt64)).toNat < 32 := by
-      rw [UInt64.toNat_and]; exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
+      rw [UInt64.toNat_and]; exact Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide)
     simpa using (show (r.idx &&& (31 : UInt64)).toNat < 256 by omega)
   have hv : ((r.key 0).leaf).toNat = (r.idx &&& (31 : UInt64)).toBitVec.toNat := by
     rw [Run.key, key0_leaf, UInt64.toNat_toUInt32]
     have : (r.idx &&& (31 : UInt64)).toNat < 32 := by
-      rw [UInt64.toNat_and]; exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
+      rw [UInt64.toNat_and]; exact Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide)
     simp only [UInt64.toNat_toBitVec]
     omega
   have w120 : r.WordAt m₁ 120 (r.idx >>> (5 : UInt64)) := by
     have := hm₁.bytesAt_write (r := 0) (o := 120) (n := 8) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := .reg .rbx) (by decide)
+      (by native_decide) (v := .reg .rbx) (by native_decide)
     rw [ev, hrbx, bytes_word, UInt64.ofBitVec_toBitVec] at this
     exact this
   have w128 : BytesAt m₁.dmem (r.off 128) (be64 (r.key 0).tree) := by
     have := hm₁.bytesAt_write (r := 0) (o := 128) (n := 8) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := .un .bswap .W64 (.reg .rbx)) (by decide)
+      (by native_decide) (v := .un .bswap .W64 (.reg .rbx)) (by native_decide)
     simp only [Sym.eval] at this
     rw [ev', hrbx, bytes_bswap64, UInt64.ofBitVec_toBitVec, ← htree] at this
     exact this
   have w108 : BytesAt m₁.dmem (r.off 108) ((wordBytes (r.idx &&& (31 : UInt64))).take 4) := by
     have := hm₁.bytesAt_write (r := 0) (o := 108) (n := 4) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := .un .trunc .W32 (.reg .rbp)) (by decide)
+      (by native_decide) (v := .un .trunc .W32 (.reg .rbp)) (by native_decide)
     simp only [Sym.eval] at this
     rw [ev', hrbp, bytes_trunc32, UInt64.ofBitVec_toBitVec] at this
     exact this
   have w92 : BytesAt m₁.dmem (r.off 92) (be32 (r.key 0).leaf) := by
     have := hm₁.bytesAt_write (r := 0) (o := 92) (n := 4) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := .bin .shl .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 24)) (by decide)
+      (by native_decide) (v := .bin .shl .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 24)) (by native_decide)
     simp only [Sym.eval] at this
     rw [ev', hrbp, trunc32_small _ hy, bytes_leafWord4 _ _ hy hv] at this
     exact this
-  have w112₁ : r.WordAt m₁ 112 r.idx := hkb 112 _ (by rw [length_wordBytes]; decide)
-    (by rw [length_wordBytes]; decide) w112
+  have w112₁ : r.WordAt m₁ 112 r.idx := hkb 112 _ (by rw [length_wordBytes]; native_decide)
+    (by rw [length_wordBytes]; native_decide) w112
   have hLv₁ : BytesAt m₁.dmem (r.off 16096) (wordsBytes (r.leaves.map Nat.toUInt64)) := by
     have hl : (wordsBytes (r.leaves.map Nat.toUInt64)).length = 136 := by
       rw [leaves_bytes, length_leavesBytes]
-    exact hkb 16096 _ (by rw [hl]; decide) (by rw [hl]; decide) hLv
+    exact hkb 16096 _ (by rw [hl]; native_decide) (by rw [hl]; native_decide) hLv
   refine .done _ ⟨rfl, hK₁.1, hK₁.2, regIs_lit hm₁ (y := .r13) (c := 0) rfl,
     regIs_keep hm₁ rfl h12, regIs_ptr hm₁ (y := .rbx) (o := 40) rfl, hm₁.regs .r15 _ rfl,
     hm₁.regs .rbp _ rfl, ?_, ?_, w128, w92, hLv₁, w112₁, w120, w108⟩

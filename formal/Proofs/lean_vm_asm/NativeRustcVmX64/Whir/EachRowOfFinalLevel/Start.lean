@@ -61,7 +61,7 @@ private theorem merge8_toNat (x v : BitVec 64) :
     (BinOp.merge.apply .W8 x v).toNat % 256 = v.toNat % 256 := by
   show (((x.extractLsb' 8 (64 - 8)) ++ (v.setWidth 8)).setWidth 64).toNat % 256 = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_append, BitVec.toNat_setWidth]
-  have hv : v.toNat % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by decide)
+  have hv : v.toNat % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by native_decide)
   rw [← Nat.shiftLeft_add_eq_or_of_lt hv, Nat.shiftLeft_eq,
     Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
   omega
@@ -75,8 +75,8 @@ theorem finish (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hf : F
   have hl := lay h
   obtain ⟨hwf, hm⟩ := frame_env (ret := 0) hl hf
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 hwf nofun rfl hm fun st hm' hpc ↦ ?_
-  obtain ⟨hpc', hrsp, hsv, hs⟩ := hf.exit hl hwf hm' hpc (by decide) (by decide)
-    (by intro r h; cases r <;> simp_all [calleeSaved, slots]) (by decide) (by intro j hj h; cases h)
+  obtain ⟨hpc', hrsp, hsv, hs⟩ := hf.exit hl hwf hm' hpc (by native_decide) (by native_decide)
+    (by intro r h; cases r <;> simp_all [calleeSaved, slots]) (by native_decide) (by intro j hj h; cases h)
   refine .done _ ⟨hpc', hrsp, ?_, ?_, hsv⟩
   · unfold OkAl boolRet
     change (reg st.data .rax).toNat % 256 = (okWord (eachRowFinal (reg m0 .rdi).toNat mu

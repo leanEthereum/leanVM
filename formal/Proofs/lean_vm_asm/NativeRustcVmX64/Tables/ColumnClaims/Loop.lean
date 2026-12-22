@@ -57,7 +57,7 @@ private theorem advance_step {R : Regs} {t j : Nat} {pc next : Int64} {lEnd : La
       BitVec.ofNat_add]
     exact BitVec.zero_add _
   have hend : (atEnd R).eval env = decide (j + 1 = cnt ev t) := by
-    rw [atEnd, eval_cmp_eq, hbytes, eval_lit, ofNat_beq (by omega) (by decide)]
+    rw [atEnd, eval_cmp_eq, hbytes, eval_lit, ofNat_beq (by omega) (by native_decide)]
     simp [show cnt ev t - (j + 1) = 0 ↔ j + 1 = cnt ev t by omega]
   refine code.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hpc
     fun st' _ hm ⟨hr, hk, hmem⟩ hpc' ↦ ?_

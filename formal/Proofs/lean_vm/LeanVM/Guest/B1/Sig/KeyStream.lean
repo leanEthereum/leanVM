@@ -445,7 +445,7 @@ def streamGrid (ρ : X → E) (grid : ℕ → Tm X) (last : ℕ) : List E :=
 
 /-- The closing cell `CLOSE`'s bytes: byte `7` is `0x80`. -/
 theorem cellBytes_close : cellBytes (word (2 ^ 63) 0) = List.replicate 7 0 ++ 0x80 :: List.replicate 8 0 := by
-  decide
+  native_decide
 
 theorem cellsBytes_replicate_zero' (n : ℕ) :
     cellsBytes (List.replicate n (0 : E)) = List.replicate (16 * n) 0 := by

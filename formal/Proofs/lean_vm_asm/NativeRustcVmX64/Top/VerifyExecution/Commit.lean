@@ -72,7 +72,7 @@ theorem callOod (hp : Placed code k)
     (h14 : (reg st.data .r14).toNat = L.stackLog)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod program P L rate).run s)) st := by
-  refine callBlock hp g h b4_in_code (by simp [b4]) exit_b4 ok_b4.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b4_in_code (by simp [b4]) exit_b4 ok_b4.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hk⟩ := ok_b4
   have kr : ∀ r ∈ [Reg64.r13, .r14, .rbp], reg st1.data r = reg st.data r :=
@@ -81,21 +81,21 @@ theorem callOod (hp : Placed code k)
   have eRsi : (reg st1.data .rsi).toNat = L.stackLog := by
     rw [show reg st1.data .rsi = reg st.data .r14 from hm1.regs .rsi _ hrsi, h14]
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workOodOff := (hm1.regs .rdx _ hrdx).trans (wptr _)
-  have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
-  have hN : readOodStack ≤ 17568 := by decide
+  have hts1 := g.keepT hts hk1 hs1 (by native_decide) (by native_decide)
+  have hN : readOodStack ≤ 17568 := by native_decide
   have hpre : ReadOodPre a s st1.data := by
     unfold ReadOodPre
     simp only [eRdi, eRsi, eRdx]
     refine ⟨hC.stackOk g hN, hC.rcAt g hN, hts1, hC.tstateOk g hN, hsl,
-      hC.outOk g (by decide) (by decide) hN, ?_⟩
-    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by decide)
+      hC.outOk g (by native_decide) (by native_decide) hN, ?_⟩
+    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by native_decide)
     apply hC.got g hN
     intro x hx
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl
     · exact covT
     · exact covA
-    · exact g.covW (by decide) (by decide)
+    · exact g.covW (by native_decide) (by native_decide)
     · exact covRc
   refine call_then hpc1 (hro a s) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hok, hres, hch, hsv⟩ := hpost
@@ -104,15 +104,15 @@ theorem callOod (hp : Placed code k)
       InRange (reg m0 .rdi) tstateBytes q ∨ InRange (stackBelow st1.data readOodStack) readOodStack q) →
       Chg m0 40 workOodOff workBusOff q := by
     rintro q (hq | hq | hq)
-    · exact Or.inl (Or.inr (g.inW (by decide) (by decide) hq))
+    · exact Or.inl (Or.inr (g.inW (by native_decide) (by native_decide) hq))
     · exact Or.inr (g.inT hq)
     · exact hC.chgS g hN hq _ _ _
-  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := workOodOff) (hi := workBusOff) (by decide) (by decide) hR
+  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := workOodOff) (hi := workBusOff) (by native_decide) (by native_decide) hR
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workOodOff workBusOff) :=
     (NativeRustcVm.Transcript.SameOutside.trans hs1
-      (NativeRustcVm.SameOutside.mono hch hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
-  have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
-  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
+      (NativeRustcVm.SameOutside.mono hch hR)).mono fun _ hq ↦ chg_join (by native_decide) (by native_decide) hq
+  have hn2 := g.keepFrame hs2 (by native_decide) (by native_decide) (by native_decide) hn
+  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
   rw [walkOod, run_bind_eq]
   generalize hr : (readOod L.stackLog).run s = r at hok hres
   refine branch hp g b5_in_code (by simp [b5]) (by simp) h2
@@ -143,17 +143,17 @@ theorem callCommit (hp : Placed code k)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit program P L rate).run s)) st := by
-  refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hw48, hrdi, hrsi, hrdx', hrcx, hr13, hr14', hrbp⟩ := ok_b2
   have hn1 : WordAt st1.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)) := by
-    have hw := wordAt_write (r := 0) (b := fb m0) (sz := 136) hm1 rfl (by decide) hw48
+    have hw := wordAt_write (r := 0) (b := fb m0) (sz := 136) hm1 rfl (by native_decide) hw48
     change WordAt st1.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg st.data .r14)) at hw
     rw [hr14] at hw
     exact hw
   have hlog := hL.stack_log
   have hlanes := hL.stack_lanes
-  rw [show workLayoutOff = 0 by decide, off_zero] at hlog hlanes
+  rw [show workLayoutOff = 0 by native_decide, off_zero] at hlog hlanes
   have natWord (x : Nat) (hx : x < 2 ^ 64) : x.toUInt64.toBitVec.toNat = x := by
     rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hx]
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
@@ -171,14 +171,14 @@ theorem callCommit (hp : Placed code k)
     rw [show reg st1.data .r14 = _ from (hm1.regs .r14 _ hr14').trans (wload hlog)]
     exact natWord _ hL.stack_log_lt
   have eRbp : reg st1.data .rbp = reg m0 .rcx := (hm1.regs .rbp _ hrbp).trans hbp
-  have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
-  have hN : commitStackStack ≤ 17568 := by decide
+  have hts1 := g.keepT hts hk1 hs1 (by native_decide) (by native_decide)
+  have hN : commitStackStack ≤ 17568 := by native_decide
   have hRo := hC.rodataAt g hN
   have hpre : CommitStackPre a s st1.data := by
     unfold CommitStackPre
     simp only [eRdi]
-    refine ⟨hC.stackOk g hN, hRo.rcAt, hRo, hts1, hC.tstateOk g hN, by rw [hroots]; decide, ?_⟩
-    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by decide)
+    refine ⟨hC.stackOk g hN, hRo.rcAt, hRo, hts1, hC.tstateOk g hN, by rw [hroots]; native_decide, ?_⟩
+    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by native_decide)
     apply hC.got g hN
     intro x hx
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
@@ -194,13 +194,13 @@ theorem callCommit (hp : Placed code k)
     rintro q (hq | hq)
     · exact Or.inr (g.inT hq)
     · exact hC.chgS g hN hq _ _ _
-  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := 0) (hi := 0) (by decide) (by decide) hR
+  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := 0) (hi := 0) (by native_decide) (by native_decide) hR
   have hch' := NativeRustcVm.SameOutside.mono hch hR
-  have hn2 := g.keepFrame hch' (by decide) (by decide) (by decide) hn1
+  have hn2 := g.keepFrame hch' (by native_decide) (by native_decide) (by native_decide) hn1
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 48 0 0) :=
     (NativeRustcVm.Transcript.SameOutside.trans hs1 hch').mono
-      fun _ hq ↦ chg_join (by decide) (by decide) hq
-  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
+      fun _ hq ↦ chg_join (by native_decide) (by native_decide) hq
+  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
   rw [walkCommit, run_bind_eq]
   generalize hr : (commitStack L.stackLog L.stackLanes rate).run s = r at hok hnext
   refine branch hp g b3_in_code (by simp [b3]) (by simp) h2

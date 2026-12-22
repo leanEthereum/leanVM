@@ -48,7 +48,7 @@ structure Inv (m : MachineData) (i : Nat) (s : MachineData) : Prop where
 variable [Host] {k : Nat}
 
 private theorem placedBlock (hp : Placed code k) {b : List Directive} {j : Nat}
-    (h : b.IsInfixAt code j) (hn : b ≠ [] := by decide) :
+    (h : b.IsInfixAt code j) (hn : b ≠ [] := by native_decide) :
     b.IsInfixAt Host.prog (k + j) := h.trans hp.1 (by simpa using hn)
 
 abbrev Post (m : MachineData) (s : MachineState) := s.pc = retOf m ∧ DotPost m s.data
@@ -57,7 +57,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hpre : DotPre m)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b3Offset))
     (hb : B m s.data) (ho : s.data.regs.X19 = m.regs.X0)
     (ha : aReg s.data = acc m (cnt m)) : Eventually (step1 Host.exe) (Post m) s := by
-  have g : Field.Geo m 96 dotStack := ⟨hpre.1, by decide, by decide⟩
+  have g : Field.Geo m 96 dotStack := ⟨hpre.1, by native_decide, by decide⟩
   obtain ⟨hf, hs⟩ := hb.for_return (fun p h ↦ (scratch_before_slots p h).2)
   obtain ⟨hr, hn, -⟩ := hpre.2.2.2
   obtain ⟨s, pc⟩ := s
@@ -72,7 +72,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hpre : DotPre m)
   refine Eventually.mono hsret fun s' ⟨hp', hchg, hsv, hm⟩ ↦ ⟨hp', ?_, hchg, hsv⟩
   have res := writeEW (r := 1) (o := 0) (n := 24) hm
     (show (Field.dataEnv m s 96 m.regs.X0.toBitVec 24).regions[1]? =
-      some (m.regs.X0.toBitVec, 24) from rfl) (by decide)
+      some (m.regs.X0.toBitVec, 24) from rfl) (by native_decide)
     (fun j hj ↦ by rw [Nat.zero_add]; exact (after_eq run_b3 ▸ h0) j hj)
     (after_eq run_b3 ▸ h1) (after_eq run_b3 ▸ h2)
   show EWAt s'.data.dmem m.regs.X0.toBitVec _
@@ -89,11 +89,11 @@ private theorem turn (hp : Placed code k)
       (s'.pc = Host.addrOf (k + b1Offset) ∧ Inv m (i + 1) s'.data)) s := by
   have hpre' := hpre
   obtain ⟨hs, hl, hr, -, -, -⟩ := hpre
-  have g : Field.Geo m 96 dotStack := ⟨hs, by decide, by decide⟩
+  have g : Field.Geo m 96 dotStack := ⟨hs, by native_decide, by decide⟩
   have hi := h.lt
-  obtain ⟨wf, hm⟩ := h.body.exit_match hs (by decide) rfl
+  obtain ⟨wf, hm⟩ := h.body.exit_match hs (by native_decide) rfl
   refine exec_at (placedBlock hp b1_in_code) run_b1 wf hpc hm fun s1 hm1 hpc1 ↦ ?_
-  have hb1 := h.body.of_block hm hm1 wf rfl (by decide +kernel)
+  have hb1 := h.body.of_block hm hm1 wf rfl (by native_decide)
   have eo : s1.data.regs.X0.toBitVec = s1.data.regs.SP.toBitVec + BitVec.ofNat 64 8 := by
     have e := hm1.regs .X0 _ rfl
     exact e.trans (by simp only [Sym.eval, base0, hb1.sp]; rfl)
@@ -104,21 +104,21 @@ private theorem turn (hp : Placed code k)
   obtain ⟨hml, hol, hvl⟩ := hb1.inputEW g hl (Nat.lt_of_lt_of_le hi (Nat.min_le_left _ _))
   obtain ⟨hmr, hor, hvr⟩ := hb1.inputEW g hr (Nat.lt_of_lt_of_le hi (Nat.min_le_right _ _))
   have hcall : EWMulPre s1.data := by
-    refine ⟨hb1.stackOk hs rfl (by decide), ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [eo]; exact (hb1.localEW g (C := ewMulStack) (o := 8) (by decide) (by decide)).1
-    · rw [eo]; exact (hb1.localEW g (C := ewMulStack) (o := 8) (by decide) (by decide)).2
+    refine ⟨hb1.stackOk hs rfl (by native_decide), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [eo]; exact (hb1.localEW g (C := ewMulStack) (o := 8) (by native_decide) (by native_decide)).1
+    · rw [eo]; exact (hb1.localEW g (C := ewMulStack) (o := 8) (by native_decide) (by native_decide)).2
     · rwa [el]
-    · rw [el]; exact hb1.offCallee g (by decide) hol
+    · rw [el]; exact hb1.offCallee g (by native_decide) hol
     · rwa [er]
-    · rw [er]; exact hb1.offCallee g (by decide) hor
+    · rw [er]; exact hb1.offCallee g (by native_decide) hor
   refine call_then hpc1 hmul hcall fun s2 hpc2 hpost ↦ ?_
-  have hb2 := hb1.mulLocal g (by decide) (by decide) scratch_before_slots eo hpost
+  have hb2 := hb1.mulLocal g (by native_decide) (by native_decide) scratch_before_slots eo hpost
   have hprod := hpost.1 _ _ (el.symm ▸ hvl) (er.symm ▸ hvr)
   rw [eo, hb1.sp] at hprod
-  obtain ⟨wf2, hm2⟩ := hb2.exit_match hs (by decide) rfl
+  obtain ⟨wf2, hm2⟩ := hb2.exit_match hs (by native_decide) rfl
   simp only [b1_length, b1Length] at hpc2
   refine exec_at (placedBlock hp b2_in_code) run_b2 wf2 hpc2 hm2 fun s3 hm3 hpc3 ↦ ?_
-  have hb3 := hb2.of_block hm2 hm3 wf2 rfl (by decide +kernel)
+  have hb3 := hb2.of_block hm2 hm3 wf2 rfl (by native_decide)
   have kept (r : XReg) (hc : calleeSaved r = true)
       (hr : (after b1 loopS).reg r = some (.reg r)) :
       s2.data.regs.getXReg r = s.data.regs.getXReg r := by
@@ -186,12 +186,12 @@ theorem dot_spec (hp : Placed code k)
     Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost := by
   intro m hpre
   rw [hp.label entry_at]
-  obtain ⟨wf, hm⟩ := entry_match hpre.1 (show 96 ≤ dotStack by decide) rfl
+  obtain ⟨wf, hm⟩ := entry_match hpre.1 (show 96 ≤ dotStack by native_decide) rfl
   refine exec_then (placedBlock hp b0_in_code) run_b0 wf hm fun s0 hm0 pc0 ↦ ?_
   have hcnt := min_toNat m.regs.X2.toBitVec m.regs.X4.toBitVec
   have hI : Inv m 0 s0.data := by
-    refine ⟨Body.of_entry hpre.1 (by decide) hm0 rfl (by decide +kernel) (by decide +kernel)
-        (by decide +kernel), hpre.2.2.2.2.2, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨Body.of_entry hpre.1 (by native_decide) hm0 rfl (by native_decide) (by native_decide)
+        (by native_decide), hpre.2.2.2.2.2, ?_, ?_, ?_, ?_, ?_⟩
     · exact (Field.reg_word hm0 (r := .X19) rfl).trans (UInt64.ofBitVec_toBitVec _)
     · rw [Nat.mul_zero, add_ofNat_zero]; exact hm0.regs .X21 _ rfl
     · rw [Nat.mul_zero, add_ofNat_zero]; exact hm0.regs .X20 _ rfl

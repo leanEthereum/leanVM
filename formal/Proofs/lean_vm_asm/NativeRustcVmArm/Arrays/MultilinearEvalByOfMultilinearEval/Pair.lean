@@ -26,7 +26,7 @@ private abbrev sumLimb (o : Nat) : Sym := .bin .eor .W64 (.load 0 (tmpB + o) 8) 
 private theorem prepWrites (j : Fin 5) :
     ∀ w ∈ (prepAfter j).mem, w.r = 0 ∧
       ((w.off = flagAt j ∧ w.n = 1) ∨ (tmpB ≤ w.off ∧ w.off + w.n ≤ 1632)) := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem prepArgs (j : Fin 5) :
     (prepAfter j).sp = (prepS j).sp ∧
@@ -35,18 +35,18 @@ private theorem prepArgs (j : Fin 5) :
     (prepAfter j).reg .X2 = some (.ptr 0 tmpB) ∧
     (prepAfter j).reg .X20 = some (.ptr 1 (if j.val = 4 then 0 else -(24 * (j.val : Int)))) ∧
     findWrite 0 (flagAt j) (prepAfter j).mem = some (.lit 0, 0) := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem prepKeeps (j : Fin 5) :
     ((loopRegs.filter (· != .X20)).all fun r ↦ ((prepS j).reg r).isSome &&
       (prepAfter j).reg r == (prepS j).reg r) = true := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem prepEW (j : Fin 5) :
     (∀ i < 8, findWrite 0 (tmpB + i) (prepAfter j).mem = some (plusOne, i)) ∧
     (∀ i < 8, findWrite 0 (tmpB + 8 + i) (prepAfter j).mem = some (.load 1 8 8, i)) ∧
     (∀ i < 8, findWrite 0 (tmpB + 16 + i) (prepAfter j).mem = some (.load 1 16 8, i)) := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem secondArgs (j : Fin 5) :
     (secondAfter j).sp = secondS.sp ∧ (secondAfter j).mem = [] ∧
@@ -55,27 +55,27 @@ private theorem secondArgs (j : Fin 5) :
     (secondAfter j).reg .X2 = some (if j.val = 0 ∨ j.val = 4 then .reg .X20
       else .bin .add .W64 (.reg .X20) (.lit (24 * j.val))) ∧
     (loopRegs.all fun r ↦ (secondS.reg r).isSome && (secondAfter j).reg r == secondS.reg r) = true := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem sumArgs (j : Fin 5) :
     (sumAfter j).sp = outS.sp ∧ (∀ w ∈ (sumAfter j).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (loopRegs.all fun r ↦ (outS.reg r).isSome && (sumAfter j).reg r == outS.reg r) = true := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem sumEW (j : Fin 5) :
     (∀ i < 8, findWrite 1 i (sumAfter j).mem = some (sumLimb 0, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (sumAfter j).mem = some (sumLimb 8, i)) ∧
     (∀ i < 8, findWrite 1 (16 + i) (sumAfter j).mem = some (sumLimb 16, i)) := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem sumExit (j : Fin 5) : exitOf (sumCode j) outS =
     if j.val = 4 then .jump label_23 else
       .cond (.cmp .eq .W64 (.reg .X22) (.lit (j.val + 1))) label_23 := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem sumNext (j : Fin 4) :
     sumOff ⟨j, by omega⟩ + (sumCode ⟨j, by omega⟩).length = testOff j := by
-  rcases finCases4 j with h | h | h | h <;> subst j <;> decide +kernel
+  rcases finCases4 j with h | h | h | h <;> subst j <;> native_decide
 
 private theorem loopCallee {r : XReg} (hr : r ∈ loopRegs) : calleeSaved r = true := by
   cases r <;> simp_all [loopRegs, calleeSaved]
@@ -90,7 +90,7 @@ private theorem prepFrameByte [Labels] {m s t : MachineData} {a : BitVec 64}
     (hw : (Env.ofMachine s [(fb m, F), (a, 24)]).WF) {o : Nat}
     (ho : o < tmpB) (hne : o ≠ flagAt j) :
     t.dmem.get? (loc (fb m) o) = s.dmem.get? (loc (fb m) o) := by
-  refine frameByte hm hw (Nat.lt_trans ho (by decide)) fun w h ↦ ?_
+  refine frameByte hm hw (Nat.lt_trans ho (by native_decide)) fun w h ↦ ?_
   obtain ⟨hr, h | h⟩ := prepWrites j w h
   · exact ⟨hr, by omega⟩
   · exact ⟨hr, Or.inl (by omega)⟩
@@ -141,7 +141,7 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
         bv_omega, by
         change st.data.regs.X29.toBitVec = loc (fb m) 24
         exact hl.p0, trivial⟩ trivial trivial trivial
-  refine exec_at ((prepIn j).trans hp.1 (by levels j <;> decide +kernel)) (runPrep j) hwf hpc hm
+  refine exec_at ((prepIn j).trans hp.1 (by levels j <;> native_decide)) (runPrep j) hwf hpc hm
     fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hsp1, h0, h1, h2, h20, hflag⟩ := prepArgs j
   have hx0 : s1.data.regs.X0.toBitVec = loc (fb m) tmpA := hm1.regs _ _ h0
@@ -167,7 +167,7 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
   obtain ⟨l0, l1, l2⟩ := loadEW (env := env) (r := 1) (o := 0) (by simpa [env] using hR)
   obtain ⟨w0, w1, w2⟩ := prepEW j
   have hR1 : EWAt s1.data.dmem (loc (fb m) tmpB) (1 + r) := by
-    refine writeEW hm1 (r := 0) rfl (by decide) w0 w1 w2 ?_ ?_ ?_
+    refine writeEW hm1 (r := 0) rfl (by native_decide) w0 w1 w2 ?_ ?_ ?_
     · change Sym.eval env plusOne = (1 + r).c0.toBitVec
       simp [Sym.eval, BinOp.apply, l0, Arrays.one_add, UInt64.toBitVec_xor]
     · change env.load 1 8 8 = (1 + r).c1.toBitVec
@@ -175,15 +175,15 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
     · change env.load 1 16 8 = (1 + r).c2.toBitVec
       simpa only [Arrays.one_add] using l2
   have hpf : s1.data.dmem.get? (loc (fb m) (flagAt j)) = some 0 :=
-    byteWrite hm1 (r := 0) rfl (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide)) (by decide) hflag
+    byteWrite hm1 (r := 0) rfl (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by native_decide)) (by native_decide) hflag
   have hflag1 : Flags m s1.data := by
     intro q hq
     by_cases hqj : q = j.val
     · exact .inl (hqj ▸ hpf)
-    · rw [hkeep1 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide)) (by dsimp [flagAt]; omega)]
+    · rw [hkeep1 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by native_decide)) (by dsimp [flagAt]; omega)]
       exact hl.flags q hq
   have hpend1 : pending m s1.data = setP (pending m st.data) j.val none := by
-    refine pend_clear hpf fun q hq hqj ↦ ⟨hkeep1 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide))
+    refine pend_clear hpf fun q hq hqj ↦ ⟨hkeep1 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by native_decide))
       (by have := j.isLt; dsimp [flagAt]; omega), fun z hz ↦ hkeep1 _ (by dsimp [pendingAt, tmpB]; omega)
       (by have := j.isLt; dsimp [pendingAt, flagAt]; omega)⟩
   have hr1 := regs_eq_of hm hm1 _ (prepKeeps j)
@@ -212,11 +212,11 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
   rw [hx0] at ha2
   have hb2 := callFrame hS hb1 (by decide : tmpA + 24 ≤ 1632) hx0 hp2
   have hkeep2 : ∀ q < tmpA, s2.data.dmem.get? (loc (fb m) q) = s1.data.dmem.get? (loc (fb m) q) :=
-    fun _ hq ↦ callByte hb1 (by decide) (Nat.lt_trans hq (by decide)) hx0 hp2 (.inl hq) hS
+    fun _ hq ↦ callByte hb1 (by native_decide) (Nat.lt_trans hq (by native_decide)) hx0 hp2 (.inl hq) hS
   have hreg2 := hp2.2.2.1
   have hwf2 := Arrays.wf_one (hb2.readable (frameRead hS)).1 (frameRead hS).2
   have hm2 := frame_match hS hb2
-  refine exec_at ((secondIn j).trans hp.1 (by levels j <;> decide +kernel)) (runSecond j) hwf2 hpc2 hm2
+  refine exec_at ((secondIn j).trans hp.1 (by levels j <;> native_decide)) (runSecond j) hwf2 hpc2 hm2
     fun s3 hm3 hpc3 ↦ ?_
   obtain ⟨hsp3, hmem3, h30, h31, h32, hr3⟩ := secondArgs j
   have hb3 := keepFrame hb2 hm2 hm3 hwf2 rfl hsp3 hmem3
@@ -248,7 +248,7 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
     have hn2 : ¬InRange (loc (fb m) tmpA) 24 (loc (out m) q) := fun h' ↦ hnS
       (Whir.inRange_frame_sub hS (by decide : F ≤ N) (by decide : tmpA + 24 ≤ F) h')
     exact (hp2.2.1 _ (by
-      rw [hx0]; exact fun hh ↦ hh.elim hn2 (fun hh ↦ hnS (Whir.inRange_stack_sub hh hb1.sp (by decide) hS.2.1)))).trans
+      rw [hx0]; exact fun hh ↦ hh.elim hn2 (fun hh ↦ hnS (Whir.inRange_stack_sub hh hb1.sp (by native_decide) hS.2.1)))).trans
       (Whir.same_region_le hm1 hwf (r := 0) rfl (by decide : 1632 ≤ F)
         (fun w hw ↦ by obtain ⟨hr, h | h⟩ := prepWrites j w hw
                        · have : flagAt j ≤ 1580 := Nat.sub_le ..; exact ⟨hr, by omega⟩
@@ -273,13 +273,13 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
   have ha4 : EWAt s4.data.dmem (loc (fb m) tmpA) (u * (1 + r)) := by
     refine Arrays.bytesAt_congr ha2 fun q hq ↦ ?_
     simp only [NativeRustcVm.length_ewBytes] at hq
-    rw [addr_add_add, callByte hb3 (by decide) (by dsimp [tmpA, F]; omega) hx30 hp4
+    rw [addr_add_add, callByte hb3 (by native_decide) (by dsimp [tmpA, F]; omega) hx30 hp4
       (.inl (by dsimp [tmpA, tmpB]; omega)) hS, hd3]
   have hv4 := hp4.1 _ _ (hx31 ▸ hv3) (hx32 ▸ hR3)
   rw [hx30] at hv4
   have hwf4 := outWF h hb4
   have hm4 := out_match hS hb4 hout4
-  refine exec_at ((sumIn j).trans hp.1 (by levels j <;> decide +kernel)) (runSum j) hwf4 hpc4 hm4
+  refine exec_at ((sumIn j).trans hp.1 (by levels j <;> native_decide)) (runSum j) hwf4 hpc4 hm4
     fun s5 hm5 hpc5 ↦ ?_
   obtain ⟨hsp5, hw5, hreg5⟩ := sumArgs j
   have hb5 := blockOut hS hb4 hO ho hm4 hm5 hwf4 hsp5 hw5
@@ -289,7 +289,7 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
   obtain ⟨s0, s1w, s2w⟩ := sumEW j
   let z := u * (1 + r) + v * r
   have hz : EWAt s5.data.dmem (out m) z := by
-    have he := writeEW hm5 (r := 1) (o := 0) rfl (by decide) (by simpa using s0)
+    have he := writeEW hm5 (r := 1) (o := 0) rfl (by native_decide) (by simpa using s0)
         (by simpa using s1w) (by simpa using s2w) (x := z)
     rw [show loc (out m) 0 = out m by simp [loc]] at he
     change (Sym.eval e4 (sumLimb 0) = _ → Sym.eval e4 (sumLimb 8) = _ →
@@ -298,13 +298,13 @@ public theorem pair (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
       exact (BitVec.xor_comm _ _).trans (UInt64.toBitVec_xor _ _).symm
   have hkeep5 : ∀ q < tmpA, s5.data.dmem.get? (loc (fb m) q) = s1.data.dmem.get? (loc (fb m) q) := by
     intro q hq
-    rw [outKeepsFrame hS hO hm5 hwf4 (Nat.lt_trans hq (by decide)) hw5,
-      callByte hb3 (by decide) (Nat.lt_trans hq (by decide)) hx30 hp4 (.inl (Nat.lt_trans hq (by decide))) hS, hd3]
+    rw [outKeepsFrame hS hO hm5 hwf4 (Nat.lt_trans hq (by native_decide)) hw5,
+      callByte hb3 (by native_decide) (Nat.lt_trans hq (by native_decide)) hx30 hp4 (.inl (Nat.lt_trans hq (by native_decide))) hS, hd3]
     exact hkeep2 q hq
   have hflags5 : Flags m s5.data := flagCongr hflag1 fun q hq ↦
-    hkeep5 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide))
+    hkeep5 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by native_decide))
   have hpend5 : pending m s5.data = pending m s1.data := by
-    refine pendCongr fun q hq ↦ ⟨hkeep5 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide)), fun o ho ↦ ?_⟩
+    refine pendCongr fun q hq ↦ ⟨hkeep5 _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by native_decide)), fun o ho ↦ ?_⟩
     exact hkeep5 _ (by dsimp [pendingAt, tmpA]; omega)
   have hcont5 : cont (point m) ((entries m).drop (i + 1)) (pending m s5.data) (j.val + 1) z = target m := by
     have he : pending m st.data j.val = some u := by rw [pending, ite_eq_left ⟨j.isLt, hfull⟩]

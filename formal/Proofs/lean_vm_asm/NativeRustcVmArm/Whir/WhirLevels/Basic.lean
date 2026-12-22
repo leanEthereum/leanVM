@@ -158,11 +158,11 @@ public section
 
 theorem stack_val : whirLevelsStack = 5600 ∧ foldRoundsStack = 1120 ∧ nextLevelStack = 3248 ∧
     finalLevelStack = 5488 := by
-  decide
+  native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by native_decide
 
-theorem keep_saved : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_saved : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 /-- The frame's bytes are in the entry's stack. -/
 theorem frame_sub {m0 : MachineData} {F N : Nat} (hN : N ≤ m0.regs.SP.toNat) (hF : F ≤ N)

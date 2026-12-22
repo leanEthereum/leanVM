@@ -56,7 +56,7 @@ def vkNoDispB : Stmt → Bool
   | _ => true
 
 theorem vkPre_flat : vkPre.all Stmt.flat = true ∧ vkPre.all vkNoDispB = true := by
-  decide +kernel
+  native_decide
 
 theorem vkPre_disp (σ : Val) : ∀ s ∈ vkPre, DispOk σ s := by
   intro s hs
@@ -67,7 +67,7 @@ theorem vkPre_disp (σ : Val) : ∀ s ∈ vkPre, DispOk σ s := by
 
 theorem word3 : word 3 0 = gen ^ 2 ^ 0 + 1 := by
   rw [word_eOfNat, show (3 : ℕ) = 2 ^ 1 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
-    ← word_eOfNat, word_two_pow (by decide)]; simp
+    ← word_eOfNat, word_two_pow (by native_decide)]; simp
 
 /-- `verify_keccak`'s one computed hint: the bits of `y = τ - 3`. -/
 def vkBitsA : Atom := .hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))
@@ -78,7 +78,7 @@ def vkTopA : Atom := .hint (.limbs (.n 85) [.n 86])
 
 theorem vk_pinned : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ [vkBitsA, vkTopA])) pinsAll []
     (fn% «verify_keccak»).body = true := by
-  decide +kernel
+  native_decide
 
 theorem vkBits_mem {s : Stmt} (h : s ∈ vkBitsT) : s ∈ vkPre := by
   unfold vkPre vkHeadT

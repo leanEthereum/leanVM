@@ -39,7 +39,7 @@ theorem stage40 (hp : Placed code k) (hc : Callees) {m0 m : MachineData} {E a : 
   have hL1 : LF m0 st1.data := LF.of_block hpre hL hm1 hS (by rw [hmem]; intro w hw; cases hw)
   have hx19 : (st1.data.regs.getXReg .X19).toBitVec = BitVec.ofNat 64 1 :=
     (hm1.regs .X19 _ h19).trans hH.x19
-  have hN : finalizeStack ≤ 592 := by decide
+  have hN : finalizeStack ≤ 592 := by native_decide
   have hsb : stackBelow st1.data finalizeStack = stackBelow m finalizeStack := by
     rw [stackBelow, stackBelow, hL1.sp, hL.sp]
   have hf := frA_toNat g

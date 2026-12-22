@@ -100,7 +100,7 @@ end
 public section
 
 theorem stack_le : 848 ≤ subspaceTableStack ∧ 848 + kinvStack ≤ subspaceTableStack ∧
-    848 + kmulStack ≤ subspaceTableStack ∧ 848 + 0 ≤ subspaceTableStack := by decide
+    848 + kmulStack ≤ subspaceTableStack ∧ 848 + 0 ≤ subspaceTableStack := by native_decide
 
 theorem layer_len (m0 : MachineData) (t : Nat) : (layerAt (muOf m0) t).length = muOf m0 :=
   layerAt_length _ _
@@ -120,7 +120,7 @@ theorem shl_pow2 {m d : Nat} (hm : 1 ≤ m) (hd : d + m ≤ 32) (x : BitVec 64) 
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, pow2, Nat.toUInt64_eq, UInt64.toNat_toBitVec,
     UInt64.toNat_ofNat', Nat.shiftLeft_eq, show d + m - 1 + 1 = m + d by omega, Nat.pow_add,
     show Width.W64.bits = 64 from rfl,
-    Nat.mod_eq_of_lt (show 2 ^ m < 2 ^ 64 from Nat.pow_lt_pow_right (by decide) (by omega))]
+    Nat.mod_eq_of_lt (show 2 ^ m < 2 ^ 64 from Nat.pow_lt_pow_right (by native_decide) (by omega))]
 
 /-- **Words patched**: the words from `a`, words `c` to `c + n − 1` written (`f`), the others
 kept. -/

@@ -35,21 +35,21 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- `INV_GEN^4`, as the data writes it, is `g⁻⁴`. -/
 theorem word_ginv4_mul : word 8070450532247928836 0 * gen ^ 4 = 1 := by
-  rw [show gen ^ 4 = ofK (K.ofBits 16) by rw [← word_two_pow (a := 4) (by decide)]; exact word_eOfNat _,
+  rw [show gen ^ 4 = ofK (K.ofBits 16) by rw [← word_two_pow (a := 4) (by native_decide)]; exact word_eOfNat _,
     show word 8070450532247928836 0 = ofK (K.ofBits 8070450532247928836) from word_eOfNat _,
-    ← ofK_mul, show K.ofBits 8070450532247928836 * K.ofBits 16 = 1 by decide +kernel, ofK_one]
+    ← ofK_mul, show K.ofBits 8070450532247928836 * K.ofBits 16 = 1 by native_decide, ofK_one]
 
 theorem word_3 : word 3 0 = gen ^ 2 ^ 0 + 1 := by
   rw [word_eOfNat, show (3 : ℕ) = 2 ^ 1 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one, ← word_eOfNat,
-    word_two_pow (by decide)]; simp
+    word_two_pow (by native_decide)]; simp
 
 theorem word_5 : word 5 0 = gen ^ 2 ^ 1 + 1 := by
   rw [word_eOfNat, show (5 : ℕ) = 2 ^ 2 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one, ← word_eOfNat,
-    word_two_pow (by decide)]; norm_num
+    word_two_pow (by native_decide)]; norm_num
 
 theorem word_17 : word 17 0 = gen ^ 2 ^ 2 + 1 := by
   rw [word_eOfNat, show (17 : ℕ) = 2 ^ 4 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one, ← word_eOfNat,
-    word_two_pow (by decide)]; norm_num
+    word_two_pow (by native_decide)]; norm_num
 
 /-- **`y` in the exponent**: `step_g = g^⌊y/8⌋` (value `27`) and
 `rem_g = g^(y % 8)` (value `41`), `y = τ - 3`. -/

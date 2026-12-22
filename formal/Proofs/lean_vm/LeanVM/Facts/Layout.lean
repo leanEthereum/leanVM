@@ -66,7 +66,7 @@ theorem le_two_pow_log2Ceil (n : ℕ) : n ≤ 2 ^ log2Ceil n := by
 theorem tables_shape :
     tables.map (fun t ↦ (t.width, t.opcode)) =
       [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)] := by
-  decide +kernel
+  native_decide
 
 theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     columnKappas lm lb [h0, h1, h2, h3, h4, h5] = [lm, lm, lm, lm, lb, h5 + 6] ++
@@ -77,7 +77,7 @@ theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
         fun p ↦ List.replicate p.1 (hs.getD p.2 0) := by
     rw [List.flatMap_map]
   unfold columnKappas
-  rw [e, tables_shape, show qkeccakSlotBits = 6 by decide +kernel]
+  rw [e, tables_shape, show qkeccakSlotBits = 6 by native_decide]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.cons_append,
     List.nil_append, List.append_assoc]
   rfl
@@ -87,7 +87,7 @@ and its virtual columns (the output and input words). -/
 theorem blockCols_210 :
     (List.range 210).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
       List.range 73 ++ [87, 88, 89, 90] ++ (List.range 31).map (· + 179) := by
-  decide +kernel
+  native_decide
 
 /-! ## The stack's size -/
 
@@ -101,7 +101,7 @@ private theorem stackSrc :
     (List.range 73 ++ [87, 88, 89, 90] ++ (List.range 31).map (· + 179)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
         List.replicate 15 6 ++ List.replicate 14 7 ++ List.replicate 35 8 := by
-  decide +kernel
+  native_decide
 
 /-- **The stacked columns' total**: the memory's four columns, the bytecode's, `q_keccak`, and
 `15`, `15`, `8`, `15`, `14`, `35` columns of the tables. -/

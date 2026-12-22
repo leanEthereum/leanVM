@@ -536,7 +536,7 @@ theorem moves_whirLevels_le (hB : grindCap ≤ B) (logN laneFolds : ℕ) (evalua
 
 /-- Every count of the query table is positive. -/
 theorem queryTable_pos : ∀ row ∈ Whir.queryTable, ∀ r ∈ row, ∀ q ∈ r, q ≠ 0 := by
-  decide
+  native_decide
 
 /-- Every count the table gives a shape is positive. -/
 theorem queryTable_getD_pos (i j : ℕ) : ∀ q ∈ (Whir.queryTable.getD i []).getD j [], q ≠ 0 := by
@@ -633,7 +633,7 @@ end Phases
 /-- **The leanVM verifier program's moves.** -/
 theorem moves_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     Moves G64 True (fun _ ↦ True) (fun _ ↦ False) (leanVmVerifierProgram bytecode publicInput) :=
-  moves_leanVmProgram_le (by decide) bytecode publicInput
+  moves_leanVmProgram_le (by native_decide) bytecode publicInput
 
 /-! ## The rows of the commitments -/
 

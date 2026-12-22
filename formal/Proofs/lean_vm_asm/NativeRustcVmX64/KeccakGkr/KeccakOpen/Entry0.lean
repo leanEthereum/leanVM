@@ -19,7 +19,7 @@ variable {m0 d d' : MachineData}
 theorem stack_write (hs : StackOk m0 N) {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vs ret).WF) (hw : FrameOnly S)
     {q : BitVec 64} (hq : Written (frameEnv m0 d F rest vs ret) S q) : Stk m0 q :=
-  inRange_frame_stack hs.2.1 hs.1 (by decide) (written_frame hwf hw hq)
+  inRange_frame_stack hs.2.1 hs.1 (by native_decide) (written_frame hwf hw hq)
 
 theorem stack_block [Labels] (hs : StackOk m0 N) {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vs ret).WF) (hw : FrameOnly S)
@@ -50,7 +50,7 @@ theorem testAl {d : MachineData} {b : Bool} (h : OkAl d b) :
     change (reg d .rax).toNat % 256 = b.toNat % 256
     cases b <;> exact h
   simp only [CmpOp.apply, BinOp.apply, hx, BitVec.and_self]
-  cases b <;> decide
+  cases b <;> native_decide
 
 /-- The first block leaves the challenge at body RSP + 248. -/
 structure Challenge (a : Region) (s : TState) (inst : Array EW) (m0 d : MachineData) : Prop where
@@ -84,12 +84,12 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   have hb : BodyAt m0 0 m1.data := ⟨Frame.of_prologue Frame.entry hwf hm hf slots_le' slots_cs,
     fun q hq ↦ hso q fun hh ↦ hq ⟨_, .head _, hh⟩⟩
   let gamma := off (fbA m0) 256
-  have hd : reg m1.data .rdi = gamma := hm.regs .rdi (.ptr 0 256) (by decide +kernel)
-  have ht : reg m1.data .rsi = tA m0 := hm.regs .rsi (.reg .rdi) (by decide +kernel)
-  have hSc : F + squeezeStack ≤ N := by decide
+  have hd : reg m1.data .rdi = gamma := hm.regs .rdi (.ptr 0 256) (by native_decide)
+  have ht : reg m1.data .rsi = tA m0 := hm.regs .rsi (.reg .rdi) (by native_decide)
+  have hSc : F + squeezeStack ≤ N := by native_decide
   have cx := context h
   have ha := hb.at h
-  have hg := cx.outOk_frame ha hSc (o := 256) (n := 24) (by decide) (by decide)
+  have hg := cx.outOk_frame ha hSc (o := 256) (n := 24) (by native_decide) (by native_decide)
   have ht' := h.ts.frame hb.fr.kept (fun _ hq ↦ cx.stack_not_t hq) hso
   have tok := cx.tstateOk ha hSc
   have hpre : SqueezePre s.sponge m1.data := by
@@ -98,14 +98,14 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     refine ⟨cx.stackOk ha hSc, cx.rcAt ha hSc, ?_, ht'.sponge, hg.1, hg.2.1, ?_,
       hg.2.2.2.2.2, hg.2.2.2.2.1, protectedGot h hb hSc ?_⟩
     · have hfp := ht'.footprint.1
-      have hsize : spongeBytes ≤ tstateBytes := by decide
+      have hsize : spongeBytes ≤ tstateBytes := by native_decide
       refine ⟨fun j hj ↦ hfp.1 j (Nat.lt_of_lt_of_le hj hsize), ?_, ?_, ?_⟩
       · change (tA m0).toNat + spongeBytes ≤ 2 ^ 64
         have hno : (tA m0).toNat + tstateBytes ≤ 2 ^ 64 := hfp.2
         omega
       · rcases tok.1 with h | h <;> first | exact .inr h | exact .inl (by omega)
       · rcases tok.2.2 with h | h <;> first | exact .inr h | exact .inl (by omega)
-    · have hsize : spongeBytes ≤ tstateBytes := by decide
+    · have hsize : spongeBytes ≤ tstateBytes := by native_decide
       change NativeRustcVm.Apart (off (stackBelow m0 F) 256) 24 (tA m0) spongeBytes
       rcases hg.2.2.1 with h | h <;> first | exact .inl h | exact .inr (by omega)
     · intro l hl x hx
@@ -113,10 +113,10 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       rcases hx with rfl | rfl | rfl
       · have ho : NativeRustcX64.Apart (gotAddr l) 8 (tA m0) tstateBytes :=
           (h.got.1 l hl).2.2.2 _ (List.mem_map.mpr ⟨tRegion m0, List.mem_append_left _ t_mem, rfl⟩)
-        have hsize : spongeBytes ≤ tstateBytes := by decide
+        have hsize : spongeBytes ≤ tstateBytes := by native_decide
         change NativeRustcVm.Apart (gotAddr l) 8 (tA m0) spongeBytes
         rcases ho with h | h <;> first | exact .inl h | exact .inr (by omega)
-      · exact got_apart_frame h.got h.stack hl (by decide) (by change 256 + 24 ≤ F; decide)
+      · exact got_apart_frame h.got h.stack hl (by native_decide) (by change 256 + 24 ≤ F; native_decide)
       · exact (h.got.1 l hl).2.2.2 _ (by simp [reads, rcRegion])
   refine call_then hp1 (hsq s.sponge) hpre fun u hpu hsp hpost ↦ .done _ ?_
   obtain ⟨hgamma, hspg, hmem, hsv⟩ := hpost
@@ -124,9 +124,9 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   rw [ht] at hspg
   rw [hd, ht] at hmem
   have hframe {q : BitVec 64} (hq : NativeRustcVm.InRange gamma 24 q) :
-      NativeRustcVm.InRange (fbA m0) F q := off_in (cx.noWrap_frame.mono (by omega)) (by decide) hq
+      NativeRustcVm.InRange (fbA m0) F q := off_in (cx.noWrap_frame.mono (by omega)) (by native_decide) hq
   have htstate {q : BitVec 64} (hq : NativeRustcVm.InRange (tA m0) spongeBytes q) :
-      NativeRustcVm.InRange (tA m0) tstateBytes q := inRange_mono hq (by decide)
+      NativeRustcVm.InRange (tA m0) tstateBytes q := inRange_mono hq (by native_decide)
   have hmem' : NativeRustcVm.SameOutside m1.data.dmem u.data.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow m1.data squeezeStack) squeezeStack q ∨
         NativeRustcVm.InRange gamma 24 q ∨ NativeRustcVm.InRange (tA m0) spongeBytes q) :=
@@ -140,7 +140,7 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       (hq : NativeRustcVm.InRange (tA m0) spongeBytes q) : False := by
     subst q
     have hj' : j < 456 := hj
-    exact (external_out h t_mem (htstate hq)).2 (inRange_off_self hj' (by decide))
+    exact (external_out h t_mem (htstate hq)).2 (inRange_off_self hj' (by native_decide))
   have hb' := hb.call h.stack hSc hsv hsp hmem' (fun q hq ↦ by
     rcases hq with hq | hq
     · refine ⟨frame_inside h.stack (hframe hq), not_inRange_of_apart ?_ hg.2.1 ?_ hq⟩
@@ -159,7 +159,7 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     · exact hq (.inr (stack_call h.stack hb hSc hc))
     · exact hq (.inr (cx.inRange_frame (hframe hc)))
     · obtain ⟨j, hj, hj', e⟩ := touch_of_inRange (o := 0) (n := spongeBytes) ht'.footprint.1.2
-        (by change spongeBytes ≤ tstateBytes; decide) (by rwa [off_zero])
+        (by change spongeBytes ≤ tstateBytes; native_decide) (by rwa [off_zero])
       exact hq (.inl ⟨j, hj, hj'.2, e⟩)
   have keep {o : Nat} (ho : o + 16 ≤ F + 8) (hdj : o + 16 ≤ 256)
       {v : BitVec 64} (hword : frameWord m0 m1.data o v) : frameWord m0 u.data o v :=
@@ -172,14 +172,14 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
         omega
       · exact hnot (by omega) rfl hq) hword
   refine ⟨by rwa [Nat.add_assoc, b0_next] at hpu, hb', ht'', hgamma,
-    (hsv.1 .rbx rfl).trans (hm.regs .rbx (.reg .r8) (by decide +kernel)),
-    (hsv.1 .rbp rfl).trans (hm.regs .rbp (.reg .r9) (by decide +kernel)),
-    keep (by decide) (by decide) (frame_store hm (o := 0) (by decide) (.reg .rdi) (by decide +kernel)),
-    keep (by decide) (by decide) (frame_store hm (o := 8) (by decide) (.reg .rcx) (by decide +kernel)),
-    keep (by decide) (by decide) ?_,
-    keep (by decide) (by decide) (frame_store hm (o := 240) (by decide) (.reg .rsi) (by decide +kernel))⟩
+    (hsv.1 .rbx rfl).trans (hm.regs .rbx (.reg .r8) (by native_decide)),
+    (hsv.1 .rbp rfl).trans (hm.regs .rbp (.reg .r9) (by native_decide)),
+    keep (by native_decide) (by native_decide) (frame_store hm (o := 0) (by native_decide) (.reg .rdi) (by native_decide)),
+    keep (by native_decide) (by native_decide) (frame_store hm (o := 8) (by native_decide) (.reg .rcx) (by native_decide)),
+    keep (by native_decide) (by native_decide) ?_,
+    keep (by native_decide) (by native_decide) (frame_store hm (o := 240) (by native_decide) (.reg .rsi) (by native_decide))⟩
   rw [h.instCount, BitVec.ofNat_toNat]
-  exact frame_store hm (o := 136) (by decide) (.reg .rdx) (by decide +kernel)
+  exact frame_store hm (o := 136) (by native_decide) (.reg .rdx) (by native_decide)
 
 end
 

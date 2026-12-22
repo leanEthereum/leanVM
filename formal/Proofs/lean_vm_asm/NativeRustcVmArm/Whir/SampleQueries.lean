@@ -40,20 +40,20 @@ private theorem start (hp : Placed code k) (h : SampleQueriesPre a s m) {st : Ma
     have hm := frame_match h hf1
     refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf hp3 hm fun st2 hm2 hp2 ↦ ?_
     have hp6 : st2.pc = Host.addrOf (k + b6Offset) := hp2.trans (hp.label label_6_at)
-    have h3w : ∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
-    have hsl : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+    have h3w : ∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
+    have hsl : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by native_decide
     have hf2 : SFr m st2.data := Fr.ofBlockW hf1 hm hm2 hwf rfl rfl (by simp)
       rfl frame_le (pre_N h) hsl (by
         intro w hw
         obtain ⟨hw0, hw8⟩ := h3w w hw
-        have hmin : ∀ p ∈ slots, 8 ≤ p.1 := by decide
+        have hmin : ∀ p ∈ slots, 8 ≤ p.1 := by native_decide
         exact .inl ⟨hw0, by omega, fun p hp ↦ .inl (hw8.trans (hmin p hp))⟩)
     have kw {x : XReg} (hx : (after b3 frameS).reg x = some (.reg x)) :
         st2.data.regs.getXReg x = st.data.regs.getXReg x := (reg_of hm2 hx rfl).trans (k1 x)
     have htptr := (kw (x := .X23) rfl).trans he.transcript
     have hor : OutOk st1.data (tA m) a (fA m) 8 0 := by
       simpa only [NativeRustcVm.addr_add_zero] using
-        (context h).localOk hf1 (by simpa using frame_le) (o := 0) (n := 8) (by decide)
+        (context h).localOk hf1 (by simpa using frame_le) (o := 0) (n := 8) (by native_decide)
     have hout := h.2.2.2.1
     have hs : SameOutside st1.data.dmem st2.data.dmem (InRange (fA m) 8) :=
       NativeRustcVm.SameOutside.mono (hm2.sameOutside hwf) (by
@@ -73,8 +73,8 @@ private theorem start (hp : Placed code k) (h : SampleQueriesPre a s m) {st : Ma
     have hb : BufWordsAt st1.data.dmem (oA m) queryCap [] := hd1.symm ▸ he.buf
     have hb' : BufWordsAt st2.data.dmem (oA m) queryCap [] := hb.of_sameOutside hs
       (fun q hq ho ↦ Apart.not_inRange hoa hout.2.1 hor.2.1 ho hq) hout.2.1
-    have hspill := Match.wordAt_write hm2 (r := 0) (o := 0) (b := fA m) rfl (by decide)
-      (v := .reg .X23) (by decide)
+    have hspill := Match.wordAt_write hm2 (r := 0) (o := 0) (b := fA m) rfl (by native_decide)
+      (v := .reg .X23) (by native_decide)
     have h27 := (reg_of hm2 (r := .X27) (v := .reg .X20) rfl rfl).trans ((k1 .X20).trans he.regs.count)
     have h23 : st1.data.regs.getXReg .X23 = m.regs.X0 := (k1 .X23).trans he.transcript
     refine .done _ (.inr ⟨hp6, hf2, he.regs.move (kw (x := .X19) rfl) (kw (x := .X20) rfl)

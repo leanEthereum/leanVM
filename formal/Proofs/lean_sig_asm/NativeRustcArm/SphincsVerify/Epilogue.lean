@@ -101,18 +101,18 @@ theorem epilogue (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : 
     apply UInt64.toBitVec_inj.mp
     cases x <;> simp only [calleeSaved, reduceCtorEq, or_false, or_true, Bool.false_eq_true]
       at hx
-    · exact (hm'.regs .X19 _ rfl).trans (ls 11 16952 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X20 _ rfl).trans (ls 10 16944 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X21 _ rfl).trans (ls 9 16936 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X22 _ rfl).trans (ls 8 16928 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X23 _ rfl).trans (ls 7 16920 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X24 _ rfl).trans (ls 6 16912 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X25 _ rfl).trans (ls 5 16904 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X26 _ rfl).trans (ls 4 16896 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X27 _ rfl).trans (ls 3 16888 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X28 _ rfl).trans (ls 2 16880 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X29 _ rfl).trans (ls 0 16864 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X30 _ rfl).trans (ls 1 16872 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X19 _ rfl).trans (ls 11 16952 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X20 _ rfl).trans (ls 10 16944 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X21 _ rfl).trans (ls 9 16936 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X22 _ rfl).trans (ls 8 16928 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X23 _ rfl).trans (ls 7 16920 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X24 _ rfl).trans (ls 6 16912 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X25 _ rfl).trans (ls 5 16904 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X26 _ rfl).trans (ls 4 16896 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X27 _ rfl).trans (ls 3 16888 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X28 _ rfl).trans (ls 2 16880 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X29 _ rfl).trans (ls 0 16864 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .X30 _ rfl).trans (ls 1 16872 rfl (by native_decide) _ rfl)
   refine ⟨?_, ?_, ?_, fun x hx ↦ hreg x (.inl hx), ?_, ?_⟩
   · rw [hpc]
     simp only [retOf]

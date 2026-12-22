@@ -41,8 +41,8 @@ set_option linter.concreteInstances false
 private theorem sqPlaced (e : Bool) : (sqB e).IsInfixAt code (sqBOff e) := by cases e; exact b17_in_code; exact b23_in_code
 private theorem sqBackPlaced (e : Bool) : (sqBack e).IsInfixAt code (sqBackOff e) := by
   cases e; exact b18_in_code; exact b24_in_code
-private theorem sqNext (e : Bool) : sqBOff e + (sqB e).length = sqBackOff e := by cases e <;> decide +kernel
-private theorem sqLast (e : Bool) : sqBackOff e + (sqBack e).length = sqEnd e := by cases e <;> decide +kernel
+private theorem sqNext (e : Bool) : sqBOff e + (sqB e).length = sqBackOff e := by cases e <;> native_decide
+private theorem sqLast (e : Bool) : sqBackOff e + (sqBack e).length = sqEnd e := by cases e <;> native_decide
 
 private theorem cSaved (e : Bool) : calleeSaved (cursor e) = true := by cases e <;> rfl
 private theorem rSaved (e : Bool) : calleeSaved (remaining e) = true := by cases e <;> rfl
@@ -59,7 +59,7 @@ private theorem callFacts (e : Bool) (i : Fin 36) :
       U.reg (cursor e) = some (ptr (powerOff i)) ∧
       U.reg (remaining e) = some (.reg (remaining e)) ∧
       U.reg (spare e) = some (.reg (spare e)) ∧ U.reg .rbp = some (.reg .rbp) ∧ U.reg .rbx = some (ptr 88) := by
-  cases e <;> fin_cases i <;> unfold Writes <;> decide +kernel
+  cases e <;> fin_cases i <;> unfold Writes <;> native_decide
 
 private theorem backFacts (e : Bool) (i : Fin 36) :
     let S := squareRetS (cursor e) i
@@ -69,7 +69,7 @@ private theorem backFacts (e : Bool) (i : Fin 36) :
       Stores U 0 (powerOff i) (.load 0 88 8) (.load 0 96 8) (.load 0 104 8) ∧
       U.reg (cursor e) = some (.reg (advance e)) ∧ U.reg (remaining e) = some (countSym e) ∧
       U.reg (spare e) = some (.reg (spare e)) ∧ U.reg .rbp = some (.reg .rbp) ∧ U.reg .rbx = some (.reg .rbx) := by
-  cases e <;> fin_cases i <;> unfold Writes Stores <;> decide +kernel
+  cases e <;> fin_cases i <;> unfold Writes Stores <;> native_decide
 
 variable [Host] {m : MachineData} {k : Nat}
 
@@ -104,7 +104,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
     · exact hI.atPower
     · exact hI.ax
   obtain ⟨run, hmid, hw, hdi, hsi, hinc, hcur, hrem, hspare, hbp, hbx⟩ := callFacts e j
-  refine exec_at (placed hp (sqPlaced e) (by cases e <;> decide)) run wf0 (fun _ _ ↦ rfl) hpc hm0
+  refine exec_at (placed hp (sqPlaced e) (by cases e <;> native_decide)) run wf0 (fun _ _ ↦ rfl) hpc hm0
     fun st hm pc ↦ ?_
   have hc := blockLow h hI.frame wf0 hm hmid (fun w hp ↦ ⟨(hw w hp).1, by have := (hw w hp).2; omega⟩)
   have rsp := hc.frame.sp.trans (off_zero _)
@@ -114,7 +114,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
   have hpre : EWSquarePre st.data := by
     unfold EWSquarePre; rw [hd, hs]
     exact ⟨stackOk_callee h.1 hc.frame.kept rsp sqLe,
-      argEW (localArg h.1 sqLe hc.frame (by decide) (by decide)),
+      argEW (localArg h.1 sqLe hc.frame (by native_decide) (by native_decide)),
       argEW (localArg h.1 sqLe hc.frame (by unfold powerOff; omega) hob)⟩
   have hk0 := keepsBlock h wf0 hm (p := fun j ↦ 8 ≤ j ∧ j < 1112) (fun _ h ↦ h.2)
     (fun w hw' ↦ ⟨(hw w hw').1, fun _ hj ↦ .inr ((hw w hw').2.trans hj.1)⟩)
@@ -126,16 +126,16 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
   rw [hd, hs, NativeRustcVm.ewOf_of_ewAt hp0] at hv
   rw [hd] at hso
   have hArea := (localArea (W := fun _ ↦ False) h.1 frameLe (L := 1056) (o := 88) (n := 24)
-    (by decide) (by decide)).union (calleeArea h.1 sqLe rsp)
-  have hc' := hc.call hArea (by decide) hsv rsp' hso slotsBounds
-  have hk1 := keepsCall h sqLe rsp (by decide) hso
+    (by native_decide) (by native_decide)).union (calleeArea h.1 sqLe rsp)
+  have hc' := hc.call hArea (by native_decide) hsv rsp' hso slotsBounds
+  have hk1 := keepsCall h sqLe rsp (by native_decide) hso
     (p := fun j ↦ j < 88 ∨ 112 ≤ j ∧ j < 1112) (fun _ h ↦ by omega) (fun _ h ↦ by omega)
   have hm1 : Match (E m st'.data [] 0) (squareRetS (cursor e) i) st'.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨hc'.frame.rsp_eval, ?_, trivial⟩ trivial trivial trivial
     exact (hsv.1 _ (cSaved e)).trans (hm.regs _ _ hcur)
   have wf1 := wfBare (ret := 0) h hc'
   obtain ⟨run1, mid1, hw1, stores, hcur1, hrem1, hspare1, hbp1, hbx1⟩ := backFacts e j
-  refine exec_at (placed hp (sqBackPlaced e) (by cases e <;> decide)) run1 wf1 nofun
+  refine exec_at (placed hp (sqBackPlaced e) (by cases e <;> native_decide)) run1 wf1 nofun
     (pc'.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, sqNext]))) hm1 fun fin hmf pcf ↦ ?_
   have hcf := blockLow h hc' wf1 hmf mid1 (fun w hw' ↦ ⟨(hw1 w hw').1, by
     have hl := (hw1 w hw').2.2
@@ -186,7 +186,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
     simp only [BitVec.toNat_ofNat]
     omega
   simp only [PcOk] at pcf
-  rw [eval_not, eval_cmp_eq, sub, eval_lit, ofNat_beq (by omega) (by decide)] at pcf
+  rw [eval_not, eval_cmp_eq, sub, eval_lit, ofNat_beq (by omega) (by native_decide)] at pcf
   obtain ⟨yes, no⟩ := pc_cond pcf
   by_cases last : i + 1 = nR m
   · have pcLast := no (by simp [last])

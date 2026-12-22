@@ -66,7 +66,7 @@ theorem loop_spec (hp : Placed code k) (hc : Callees) {m0 m : MachineData}
         Inv m0 (nOf m0) (nOf m0) (foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0))
           st.data)
       ⟨m, Host.addrOf (k + b1Offset)⟩ := by
-  have e1 : label_1Offset = b1Offset := by decide +kernel
+  have e1 : label_1Offset = b1Offset := by native_decide
   refine Sym.loop (fun n st => st.pc = Host.addrOf (k + b1Offset) ∧ ∃ z, nOf m0 - z = n ∧
       z < nOf m0 ∧ Inv m0 z z (foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) z) st.data)
     (fun n st ⟨hpc, z, hn, hz, hi⟩ => ?_) ⟨rfl, z, rfl, hz, hinv⟩

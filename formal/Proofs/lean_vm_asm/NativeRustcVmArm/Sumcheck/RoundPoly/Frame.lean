@@ -41,7 +41,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : EW} {e : Option E
   {m0 m m' : MachineData}
 
 theorem ctx_of (h : RoundPolyPre a s c e m0) : Ctx m0 (tAt m0) a roundPolyStack 144 :=
-  ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.1.footprint, by decide, by decide⟩
+  ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.1.footprint, by native_decide, by decide⟩
 
 theorem msgOk (h : RoundPolyPre a s c e m0) : OutOk m0 (tAt m0) a (msgAt m0) 120 roundPolyStack := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hmsg⟩ := h
@@ -112,19 +112,19 @@ theorem RFrame.eqValue {v : EW} (hf : RFrame m0 m) (h : RoundPolyPre a s c (some
   (eqOk h).kept h hf (by rw [NativeRustcVm.length_ewBytes]) (optionAt h).2
 
 theorem wf_envB (h : RoundPolyPre a s c e m0) (hf : RFrame m0 m) : (envB m0 m).WF :=
-  Bus.wf_frame2 h.1 (by decide) hf.kept ⟨(msgOk h).1, (msgOk h).2.1⟩ (msgOk h).2.2.2.2.1
+  Bus.wf_frame2 h.1 (by native_decide) hf.kept ⟨(msgOk h).1, (msgOk h).2.1⟩ (msgOk h).2.2.2.2.1
 
 theorem match_bodyS (h : RoundPolyPre a s c e m0) (hf : RFrame m0 m)
     (hx19 : (m.regs.getXReg .X19).toBitVec = msgAt m0) : Match (envB m0 m) bodyS m := by
-  have hm := Bus.match_frame2 (r := .X19) (n := 120) h.1 (by decide) (by decide) hf.sp
+  have hm := Bus.match_frame2 (r := .X19) (n := 120) h.1 (by native_decide) (by native_decide) hf.sp
   rwa [hx19] at hm
 
 theorem wf_envC (h : RoundPolyPre a s c e m0) (hf : RFrame m0 m) : (envC m0 m).WF := by
   have ctx := ctx_of h
   have ho := msgOk h
   have hc := claimOk h
-  have ha := ctx.apart_of_stack (o := 0) (k := 144) (by decide) ho.2.2.2.2.1
-  have hb := ctx.apart_of_stack (o := 0) (k := 144) (by decide) hc.stack
+  have ha := ctx.apart_of_stack (o := 0) (k := 144) (by native_decide) ho.2.2.2.2.1
+  have hb := ctx.apart_of_stack (o := 0) (k := 144) (by native_decide) hc.stack
   rw [NativeRustcVm.addr_add_zero] at ha hb
   refine Env.wf_of ⟨⟨ctx.mapped_fr (hf.at_ h), ctx.noWrap_fr⟩,
     ⟨fun i hi ↦ hf.kept _ (ho.1 i hi), ho.2.1⟩, ⟨(hf.claim h).mapped, hc.nowrap⟩, trivial⟩ ?_
@@ -154,9 +154,9 @@ theorem RFrame.localCall (hf : RFrame m0 m) (h : RoundPolyPre a s c e m0)
     {R : BitVec 64 → Prop} (hR : ∀ q, R q → Outs m0 q)
     (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (fr m0 + BitVec.ofNat 64 o) n q ∨
       R q ∨ InRange (stackBelow m N) N q) (hsv : Saved m m') : RFrame m0 m' := by
-  have hslo : ∀ p ∈ slots, 80 ≤ p.1 := by decide
-  have hshi : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
-  exact frCallLocal hf h.1.2.1 hle (by omega) (by decide)
+  have hslo : ∀ p ∈ slots, 80 ≤ p.1 := by native_decide
+  have hshi : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by native_decide
+  exact frCallLocal hf h.1.2.1 hle (by omega) (by native_decide)
     (fun p hp ↦ ⟨Nat.le_trans hon (hslo p hp), hshi p hp⟩)
     hR (fun _ hq ↦ outs_not_frame h hq) hsv hs
 
@@ -165,7 +165,7 @@ theorem RFrame.callExt (hf : RFrame m0 m) (h : RoundPolyPre a s c e m0)
     (hR : ∀ q, R q → Outs m0 q)
     (hs : SameOutside m.dmem m'.dmem fun q ↦ R q ∨ InRange (stackBelow m N) N q)
     (hsv : Saved m m') : RFrame m0 m' :=
-  hf.call h.1.2.1 hle (by decide) (by decide) hR (fun _ hq ↦ outs_not_frame h hq)
+  hf.call h.1.2.1 hle (by native_decide) (by native_decide) hR (fun _ hq ↦ outs_not_frame h hq)
     hsv (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim .inr .inl)
 
 /-- Apartness from the message and complete stack preserves the transcript and proof area. -/
@@ -203,7 +203,7 @@ theorem msgRange (_h : RoundPolyPre a s c e m0) {o n : Nat} (ho : o + n ≤ 120)
     {q : BitVec 64} (hq : InRange (msgAt m0 + BitVec.ofNat 64 o) n q) : InRange (msgAt m0) 120 q := by
   obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
   rw [NativeRustcVm.addr_add_add]
-  exact NativeRustcVm.inRange_add (by omega) (by decide)
+  exact NativeRustcVm.inRange_add (by omega) (by native_decide)
 
 theorem msgKeep (h : RoundPolyPre a s c e m0) {R : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem R) (hR : ∀ q, R q → ¬InRange (msgAt m0) 120 q)

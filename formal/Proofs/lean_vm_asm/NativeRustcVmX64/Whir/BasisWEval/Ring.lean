@@ -41,12 +41,12 @@ private theorem In.ringGot [Labels] (h : In m0 ba b v) {d : MachineData} (hf : F
       (rspOf d + 8#64, 16)] ["memset"] := by
   have hg := h.pre.2.2.2.2.2.2.2
   have hle : 336 + ringClaimWeightStack ≤ basisWEvalStack := stack_le.2.1
-  have hsp : rspOf d = fb m0 := h.rsp_eq hf (by decide)
+  have hsp : rspOf d = fb m0 := h.rsp_eq hf (by native_decide)
   refine hg.transport ?_ ?_ ?_
   · intro l hl i hi
     have g := hg.1 l hl
     exact hf.same _ (fun hq ↦ hq.elim (fun hq ↦ not_inRange_of_apart g.2.2.1 g.2.1
-      (NativeRustcVmX64.Transcript.frame_noWrap h.stackOk (Nat.le_refl _)) (inRange_off_self hi (by decide))
+      (NativeRustcVmX64.Transcript.frame_noWrap h.stackOk (Nat.le_refl _)) (inRange_off_self hi (by native_decide))
       (inRange_mono hq (by omega))) False.elim)
   · intro l hl
     exact apart_callee (hg.1 l hl).2.2.1 hsp h.hN hle
@@ -95,13 +95,13 @@ theorem ring_call [Host] (hp : Placed code k) (h : In m0 ba b v)
   let rest := [(reg m0 .rsi, 56), (ba.keccak, 8)]
   let ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   let env := envB m0 st.data rest ret
-  have hk8 : WhirIn m0 ba.keccak 8 basisWEvalStack := WhirIn.mono' h.keccakIn (by decide)
+  have hk8 : WhirIn m0 ba.keccak 8 basisWEvalStack := WhirIn.mono' h.keccakIn (by native_decide)
   have hap : NativeRustcVm.Apart (reg m0 .rsi) 56 ba.keccak 8 :=
     NativeRustcVm.Apart.mono h.aparts.1 (Nat.le_refl _) (by unfold basisBytes; omega) (Nat.le_refl _) (by unfold outBytes; omega)
   have hwf : env.WF := h.wf2 hf.frame.kept h.basis hk8 hap
-  have l32 : env.load 1 32 8 = ba.keccak := load_ofMachine (r := 1) rfl (h.word hf 4 (by decide))
-  have l24 : env.load 1 24 8 = ba.ring := load_ofMachine (r := 1) rfl (h.word hf 3 (by decide))
-  have hkbuf := NativeRustcVm.Layout.BufEWAt.of_same h.keccak.1 (h.same_of hf h.keccakIn) (by decide)
+  have l32 : env.load 1 32 8 = ba.keccak := load_ofMachine (r := 1) rfl (h.word hf 4 (by native_decide))
+  have l24 : env.load 1 24 8 = ba.ring := load_ofMachine (r := 1) rfl (h.word hf 3 (by native_decide))
+  have hkbuf := NativeRustcVm.Layout.BufEWAt.of_same h.keccak.1 (h.same_of hf h.keccakIn) (by native_decide)
   have l20 : env.load 2 0 8 = v.kp.toList.length.toUInt64.toBitVec :=
     load_ofMachine (r := 2) (o := 0) rfl (by rw [off_zero]; exact hkbuf.2.1)
   have hm : Match env ringS st.data :=
@@ -130,7 +130,7 @@ theorem ring_call [Host] (hp : Placed code k) (h : In m0 ba b v)
   have erdx := (reg_eval hm1 hrdx).trans ha.rdx
   have erdi : reg st1.data .rdi = off (fb m0) 200 := (reg_eval hm1 hrdi).trans (eval_ptr0 200)
   have b1 : Base m0 ba 0 st1.data := ha.base.block hf1 hwf hm1 hmid hmiss (by simp) (by simp) (by simp)
-  have s1 := ha.scale.block hwf hm1 hmid (by decide) hmiss (by simp) (by simp) (by simp)
+  have s1 := ha.scale.block hwf hm1 hmid (by native_decide) hmiss (by simp) (by simp) (by simp)
   have ha0 : stackArg st1.data 0 = reg m0 .rdx :=
     stackArg_of hf1 (FW.wrote hm1 (by omega) w8 ha.base.w40.load)
   have ha1 : stackArg st1.data 1 = reg m0 .rcx :=
@@ -143,7 +143,7 @@ theorem ring_call [Host] (hp : Placed code k) (h : In m0 ba b v)
     · unfold SliceOk
       rw [ercx, e8, toNat_bv_toUInt64 (by omega)]
       exact h.argIn hf1 (by omega) hle (WhirIn.sub h.keccakIn (by unfold outBytes; omega))
-    · rw [er9]; exact h.argIn hf1 (by omega) hle (WhirIn.sub h.ringIn (by decide))
+    · rw [er9]; exact h.argIn hf1 (by omega) hle (WhirIn.sub h.ringIn (by native_decide))
     · rw [ha0, ha1]; exact h.argIn hf1 (by omega) hle h.point
     · rw [erdi]; exact h.optOut hf1 hle
     · rw [erdi, ercx, e8, er9, ha0, ha1, toNat_bv_toUInt64 (by omega)]
@@ -162,7 +162,7 @@ theorem ring_call [Host] (hp : Placed code k) (h : In m0 ba b v)
   have ecf : arr st1.data (reg st1.data .r9) coeffCount = v.coeffs := by
     unfold arr
     have hcl : v.coeffs.toList.length = coeffCount := h.ring.2.1
-    rw [er9, ← hcl, h.ewsOf_eq hf1 (WhirIn.sub h.ringIn (o := 24) (by rw [hcl]; decide)) le_rfl,
+    rw [er9, ← hcl, h.ewsOf_eq hf1 (WhirIn.sub h.ringIn (o := 24) (by rw [hcl]; native_decide)) le_rfl,
       NativeRustcVm.ewsOf_of_ewsAt h.ring.2.2, Array.toArray_toList]
   have ex := h.xpt_eq hf1 ha0 ha1
   have hout := hq2.1

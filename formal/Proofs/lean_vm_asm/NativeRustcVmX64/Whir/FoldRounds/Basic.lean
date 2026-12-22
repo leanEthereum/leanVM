@@ -126,17 +126,17 @@ private theorem head_at (h : FoldRoundsPre a s w m) {ret : BitVec 64} {d : Machi
   have hk := head_ok
   simp only [headOk, Bool.and_eq_true, beq_iff_eq] at hk
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hd, hs⟩, hx⟩, hc⟩, h9⟩, _⟩, hb⟩, _⟩, _⟩, hl⟩, hstores⟩ := hk
-  refine ⟨Frame.of_prologue Frame.entry hwf hm head_prologue (by decide) (by decide),
+  refine ⟨Frame.of_prologue Frame.entry hwf hm head_prologue (by native_decide) (by native_decide),
     hm.regs .rdi _ hd, hm.regs .rsi _ hs, hm.regs .rdx _ hx, hm.regs .rcx _ hc,
     (hm.regs .r8 _ head_alpha_slots).trans (slots_address h ret), hm.regs .r9 _ h9,
     (hm.regs .rbx _ hb).trans (Transcript.eval_ptr rfl), ?_, ?_, ?_⟩
-  · have hn := Transcript.wordAt_write hm (r := 1) rfl (by decide) (wrote_eq hl)
+  · have hn := Transcript.wordAt_write hm (r := 1) rfl (by native_decide) (wrote_eq hl)
     simpa only [new_count h ret, show ∀ n : Nat, UInt64.ofBitVec (BitVec.ofNat 64 n) = n.toUInt64
       from fun _ ↦ rfl] using hn
   · rw [NativeRustcVm.ewAt_iff]
-    exact ⟨copied_word h hm (i := 0) (by decide),
-      by simpa [off_off] using copied_word h hm (i := 1) (by decide),
-      by simpa [off_off] using copied_word h hm (i := 2) (by decide)⟩
+    exact ⟨copied_word h hm (i := 0) (by native_decide),
+      by simpa [off_off] using copied_word h hm (i := 1) (by native_decide),
+      by simpa [off_off] using copied_word h hm (i := 2) (by native_decide)⟩
   · intro q hq
     apply hm.get?_mem0 hwf
     intro hwr
@@ -148,12 +148,12 @@ private theorem head_at (h : FoldRoundsPre a s w m) {ret : BitVec 64} {d : Machi
     rcases hz' with ⟨hr, hend⟩ | ⟨hr, hlo, hend⟩
     · rw [hr] at hb
       cases hb
-      exact .inl (inRange_off_self (by omega) (by decide))
+      exact .inl (inRange_off_self (by omega) (by native_decide))
     · rw [hr] at hb
       cases hb
       refine .inr ?_
       rw [show j = 24 + (j - 24) by omega, ← off_off]
-      exact inRange_off_self (by omega) (by decide)
+      exact inRange_off_self (by omega) (by native_decide)
 
 /-- The bounded resize does not reject: the machine reaches the call to the actual
 plain sumcheck with the current claim and the appended alpha slice. -/
@@ -165,7 +165,7 @@ theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
   let r := (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   have hwf := entry_wf h r
   rw [hp.label entry_at]
-  refine exec_then (Transcript.infix_of b0_in_code (by decide) hp) run_b0 hwf
+  refine exec_then (Transcript.infix_of b0_in_code (by native_decide) hp) run_b0 hwf
     (by intro l hh; cases hh) (entry_match r) fun st0 hm0 pc0 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at pc0
   have hn := alphas_cap h
@@ -184,7 +184,7 @@ theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
         simp [hlt, beq_eq_false_iff_ne.mpr he, show 30 < x.toNat by omega]
   rw [hv, hb, decide_eq_false hgt] at pc0
   simp only [Bool.false_eq_true, ↓reduceIte] at pc0
-  refine exec_at (Transcript.infix_of b1_in_code (by decide) hp) (exec_after run_b0 run_b1)
+  refine exec_at (Transcript.infix_of b1_in_code (by native_decide) hp) (exec_after run_b0 run_b1)
     hwf (by intro l hh; cases hh) pc0 hm0 fun st1 hm1 pc1 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
     BitVec.ult_eq_decide] at pc1
@@ -192,7 +192,7 @@ theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
   have hlen : w.alphas.size % 2 ^ 64 = w.alphas.size := Nat.mod_eq_of_lt (by omega)
   simp only [hlen, show ¬ w.alphas.size + count m < w.alphas.size by omega,
     decide_false, Bool.not_false, ↓reduceIte, hp.label label_4_at] at pc1
-  refine exec_at (Transcript.infix_of b3_in_code (by decide) hp) (exec_after run_b1 run_b3)
+  refine exec_at (Transcript.infix_of b3_in_code (by native_decide) hp) (exec_after run_b1 run_b3)
     hwf (fun _ _ ↦ rfl) pc1 hm1 fun st3 hm3 pc3 ↦ .done _ ?_
   exact ⟨pc3.1, pc3.2.trans (by rw [Nat.add_assoc, b3_next]),
     head_at h (after_eq run_b3 ▸ hm3)⟩

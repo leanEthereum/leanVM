@@ -39,7 +39,7 @@ theorem sd_pure : coreProgram.PureIn [fn_idx% «statement_digest»] := by
   subst hg
   rw [find_statement_digest, Option.some.injEq] at hf
   subst hf
-  decide +kernel
+  native_decide
 
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
 theorem statementDigest_of_parts {iv : Digest256} {s : NodeStatement}

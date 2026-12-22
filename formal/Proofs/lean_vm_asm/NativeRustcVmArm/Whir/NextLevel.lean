@@ -36,9 +36,9 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
   have d := input h
   have c := ctx h
-  have hle : 272 + sampleQueriesStack ≤ nextLevelStack := by decide
+  have hle : 272 + sampleQueriesStack ≤ nextLevelStack := by native_decide
   refine blk hp h b9_in_code (by simp [b9]) run_b9 (wfF h hs.frame) (mF h hs.frame)
-    (by decide) rfl (by decide) hs.frame hpc fun st9 hm9 hpc9 hf9 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hs.frame hpc fun st9 hm9 hpc9 hf9 _ ↦ ?_
   have hd9 : st9.data.dmem = st.data.dmem := hm9.dmem_eq (wfF h hs.frame) rfl
   have eq9 (r : XReg) (hr : calleeSaved r = true) : st9.data.regs.getXReg r = st.data.regs.getXReg r := by
     cases r <;> first | contradiction | exact Match.reg_eq (mF h hs.frame) hm9 rfl rfl
@@ -61,9 +61,9 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     sym_simp at e
     exact e.trans (congrArg (· + 760#64) hs.slot)
   have hout : WhirOut st9.data (tA m0) a (off (gA m0 w) 760) queryBufBytes sampleQueriesStack :=
-    whirOut' h hf9 hle (whirOut_sub (g_out h) (by decide))
+    whirOut' h hf9 hle (whirOut_sub (g_out h) (by native_decide))
   simp only [b9_length, b9Length] at hpc9
-  refine ncall c hf9 hle (o := 0) (n := 0) (by decide) (hsq a s4) hpc9 ?_
+  refine ncall c hf9 hle (o := 0) (n := 0) (by native_decide) (hsq a s4) hpc9 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hq' ↦ ?_, hq.2.2.2⟩)
     fun m10 hf10 hq hsame hcs ↦ ?_
   · exact ⟨hx0.symm ▸ whirT' h hf9 hle, hx0.symm ▸ hd9.symm ▸ hs.ts,
@@ -72,7 +72,7 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
       NativeRustcVm.Region.Holds] at hq'
     rcases hq' with (ho | ht) | hst
     · rw [hx3] at ho
-      exact .inr (.inr (.inr (g_in h (NativeRustcVm.InRange.of_sub ho (g_out h).1.2.1 (by decide)))))
+      exact .inr (.inr (.inr (g_in h (NativeRustcVm.InRange.of_sub ho (g_out h).1.2.1 (by native_decide)))))
     · exact .inr (.inr (.inl (hx0 ▸ ht)))
     · exact .inl hst
   · obtain ⟨h0, ⟨qs, s5, hres, hqs, hts⟩, hchange, -⟩ := hq
@@ -80,8 +80,8 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     rw [hx3] at hqs
     rw [hx0] at hts
     have hv10 : EWAt m10.dmem (loc m0 0) v :=
-      keepC c hf9 hle (by decide) hsame (by rw [NativeRustcVm.length_ewBytes]; decide)
-        (Or.inr (by decide)) (hd9.symm ▸ hv)
+      keepC c hf9 hle (by native_decide) hsame (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+        (Or.inr (by native_decide)) (hd9.symm ▸ hv)
     have prefix_le := slot_bound h
     have hw10 := state_keep h hchange (hd9.symm ▸ hs.state) fun q hq hpre ↦ by
       have hpW : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := d.output.1.2.1
@@ -91,15 +91,15 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
         NativeRustcVm.Region.Holds] at hq
       rcases hq with hq | hq
       · rcases hq with hq | hq
-        · exact NativeRustcVm.InRange.of_sub (hx3 ▸ hq) (g_out h).1.2.1 (by decide)
+        · exact NativeRustcVm.InRange.of_sub (hx3 ▸ hq) (g_out h).1.2.1 (by native_decide)
         · exact (workspace_not_t h hwp (hx0 ▸ hq)).elim
       · exact (workspace_not_callee h hf9 hle hwp hq).elim
     have hp10 : BufEWAt m10.dmem (off (gA m0 w) 32) stackCap point.toList := by
-      refine bufEWAt_of_agree (n := 728) ?_ (by decide) (hd9.symm ▸ hs.point)
+      refine bufEWAt_of_agree (n := 728) ?_ (by native_decide) (hd9.symm ▸ hs.point)
       intro i hi _
       refine hchange _ fun hq ↦ ?_
-      have hn : (off (gA m0 w) 32).toNat + 728 ≤ 2 ^ 64 := NativeRustcVm.NoWrap.sub (g_out h).1.2.1 (by decide)
-      have hii := NativeRustcVm.inRange_add (a := off (gA m0 w) 32) hi (by decide)
+      have hn : (off (gA m0 w) 32).toNat + 728 ≤ 2 ^ 64 := NativeRustcVm.NoWrap.sub (g_out h).1.2.1 (by native_decide)
+      have hii := NativeRustcVm.inRange_add (a := off (gA m0 w) 32) hi (by native_decide)
       have hwp := g_in h (NativeRustcVm.InRange.of_sub hii (g_out h).1.2.1 (by decide : 32 + 728 ≤ 2576))
       simp only [NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil, or_false,
         NativeRustcVm.Region.Holds] at hq
@@ -116,7 +116,7 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
         · exact workspace_not_t h hwp (hx0 ▸ hq)
       · exact workspace_not_callee h hf9 hle hwp hq
     refine blk hp h b10_in_code (by simp [b10]) run_b10 (wfF h hf10) (mF h hf10)
-      (by decide) rfl (by decide) hf10 rfl fun st10 hm10 hpc10 hf10' _ ↦ ?_
+      (by native_decide) rfl (by native_decide) hf10 rfl fun st10 hm10 hpc10 hf10' _ ↦ ?_
     have hd10 : st10.data.dmem = m10.dmem := hm10.dmem_eq (wfF h hf10) rfl
     have eq10 (r : XReg) (hr : calleeSaved r = true) : st10.data.regs.getXReg r = m10.regs.getXReg r := by
       cases r <;> first | contradiction | exact Match.reg_eq (mF h hf10) hm10 rfl rfl

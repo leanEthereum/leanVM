@@ -68,19 +68,19 @@ theorem squeezeStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   let rret := (Host.addrOf (k + b6Offset + b6.length)).toBitVec
   let env := frameEnv m st.data 144 [] (ret := rret)
   have hwf : env.WF := c.wf0 hh.body.fr.kept
-  refine exec_at (Transcript.infix_of b6_in_code (by decide) hp) run_b6 hwf (fun _ _ ↦ rfl)
+  refine exec_at (Transcript.infix_of b6_in_code (by native_decide) hp) run_b6 hwf (fun _ _ ↦ rfl)
     hpc hh.body.mid fun st1 hm pc1 ↦ ?_
   rw [← after_eq run_b6] at hm
   obtain ⟨hmid, hwr, hj, hr, hdi, hsi⟩ := squeeze_ok
   obtain ⟨atc, _⟩ := hh.body.atCall c hh.ts hwf hm hmid slots_le (wr0_spec hwr)
   have hs : SameOutside st.data.dmem st1.data.dmem (InRange (samplerFrame m) 32) :=
-    Transcript.sameOutside_low hwf hm (r := 0) rfl (by decide) (wr0_spec hwr)
+    Transcript.sameOutside_low hwf hm (r := 0) rfl (by native_decide) (wr0_spec hwr)
   have hj' : WordAt st1.data.dmem (loc m 16) j.toUInt64 := by
-    have hw := Transcript.wordAt_write hm (r := 0) (o := 16) rfl (by decide) (wrote_spec hj)
+    have hw := Transcript.wordAt_write hm (r := 0) (o := 16) rfl (by native_decide) (wrote_spec hj)
     change WordAt st1.data.dmem (loc m 16) (UInt64.ofBitVec (reg st.data .rax)) at hw
     rwa [hh.idx] at hw
   have hr' : WordAt st1.data.dmem (loc m 24) r.toUInt64 := by
-    have hw := Transcript.wordAt_write hm (r := 0) (o := 24) rfl (by decide) (wrote_spec hr)
+    have hw := Transcript.wordAt_write hm (r := 0) (o := 24) rfl (by native_decide) (wrote_spec hr)
     change WordAt st1.data.dmem (loc m 24) (UInt64.ofBitVec (reg st.data .rcx)) at hw
     rwa [hh.rem] at hw
   have hn : (samplerFrame m).toNat + 152 ≤ 2 ^ 64 := c.fnw
@@ -91,19 +91,19 @@ theorem squeezeStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hre : st1.pc = Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b6Offset + b6.length) := pc1
   refine atc.squeeze c hsq slots_le (by rfl : 144 + squeezeStack ≤ sampleQueriesStack)
-    (ob := 72) (by decide) (by decide) (by decide) (hm.regs _ _ hdi)
+    (ob := 72) (by native_decide) (by native_decide) (by native_decide) (hm.regs _ _ hdi)
     ((hm.regs _ _ hsi).trans hh.static.ts) hre fun st2 hp2 hw2 ht2 hx2 hsv hso ↦ .done _ ?_
   have saved : ∀ r, calleeSaved r = true → reg st2.data r = reg st.data r := fun r hr ↦
-    (hsv r hr).trans ((Match.saved (S₀ := midS) hh.body.mid hm hwf rfl (by decide)).1 r hr)
+    (hsv r hr).trans ((Match.saved (S₀ := midS) hh.body.mid hm hwf rfl (by native_decide)).1 r hr)
   refine ⟨hp2.trans (by rw [Nat.add_assoc, b6_next]), ⟨hw2, (saved .rbx rfl).trans hh.static.out,
-    (saved .r15 rfl).trans hh.static.dep, ht2, hx2, keep_lows h hso (by decide) hj',
-    keep_lows h hso (by decide) hr', ?_, ?_, ?_⟩,
-    squeeze_buf h (buf_frame h (by decide) hs hh.buf) hso, (saved .rbp rfl).trans hh.static.regPer,
+    (saved .r15 rfl).trans hh.static.dep, ht2, hx2, keep_lows h hso (by native_decide) hj',
+    keep_lows h hso (by native_decide) hr', ?_, ?_, ?_⟩,
+    squeeze_buf h (buf_frame h (by native_decide) hs hh.buf) hso, (saved .rbp rfl).trans hh.static.regPer,
     (saved .r12 rfl).trans hh.static.fuel, (saved .r13 rfl).trans hh.static.ts,
     (saved .r14 rfl).trans hh.len⟩
-  · exact keep_lows h hso (by decide) (local_keep hs hh.static.locPer (hlo (by decide) (by decide)))
-  · exact keep_lows h hso (by decide) (local_keep hs hh.static.locT (hlo (by decide) (by decide)))
-  · exact keep_lows h hso (by decide) (local_keep hs hh.static.locFuel (hlo (by decide) (by decide)))
+  · exact keep_lows h hso (by native_decide) (local_keep hs hh.static.locPer (hlo (by native_decide) (by native_decide)))
+  · exact keep_lows h hso (by native_decide) (local_keep hs hh.static.locT (hlo (by native_decide) (by native_decide)))
+  · exact keep_lows h hso (by native_decide) (local_keep hs hh.static.locFuel (hlo (by native_decide) (by native_decide)))
 
 end
 

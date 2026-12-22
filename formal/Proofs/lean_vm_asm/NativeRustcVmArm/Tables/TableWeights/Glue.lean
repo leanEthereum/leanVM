@@ -28,9 +28,9 @@ public section
 
 variable {m0 d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
 
-@[simp] theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
+@[simp] theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
 
-theorem frame_le : F ≤ tableWeightsStack := by decide
+theorem frame_le : F ≤ tableWeightsStack := by native_decide
 
 theorem frame_nw (h : StackOk m0 tableWeightsStack) : NoWrap (fb m0) F :=
   frame_noWrap (frame_le.trans h.2.1)
@@ -115,8 +115,8 @@ theorem Live.block (h : StackOk m0 tableWeightsStack) (hf : Live m0 d)
   intro p hp
   simp only [fixed, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
-  · exact (keepWord hm hwf (by decide) h16).trans (hf.fields (16, out m0) (by left))
-  · exact (keepWord hm hwf (by decide) h72).trans (hf.fields (72, rg m0 .X3) (by right; left))
+  · exact (keepWord hm hwf (by native_decide) h16).trans (hf.fields (16, out m0) (by left))
+  · exact (keepWord hm hwf (by native_decide) h72).trans (hf.fields (72, rg m0 .X3) (by right; left))
 
 theorem Cfg.block (h : Cfg m0 d) (hm : Match (EnvAt m0 d rs) S d') (hwf : (EnvAt m0 d rs).WF)
     (hkeep : ∀ i : Fin 6, wload S (24 + 8 * i.val) = .load 0 (24 + 8 * i.val) 8)

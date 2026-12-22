@@ -35,20 +35,20 @@ theorem stepEntry (hp : Placed code k) (h : RingWeightPre m0) (hms : MemsetSpec)
     (cont : ∀ m, Base m0 m → Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b1Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k+b0Offset)⟩ := by
   have hwf : (Env.ofMachine m0 [(fb m0,1088)]).WF :=
-    win_wf1 ⟨frame_mapped h.1 (by decide), fbw h⟩
+    win_wf1 ⟨frame_mapped h.1 (by native_decide), fbw h⟩
   have hm : Match (Env.ofMachine m0 [(fb m0,1088)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), trivial⟩
       (by change m0.regs.SP.toBitVec = fb m0 + BitVec.ofNat 64 1088; rw [base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (hb b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hs hpc ↦ ?_
-  have hf : WFr m0 st.data := Fr.ofPrologue (hN h) (by decide) hs hwf rfl
-    (by decide +kernel) slots_le (by decide +kernel) (fun _ h ↦ False.elim (List.not_mem_nil h))
+  have hf : WFr m0 st.data := Fr.ofPrologue (hN h) (by native_decide) hs hwf rfl
+    (by native_decide) slots_le (by native_decide) (fun _ h ↦ False.elim (List.not_mem_nil h))
   have hx0 : st.data.regs.X0.toBitVec = atF m0 40 := hs.regs .X0 (.ptr 0 40) rfl
   have hx2 : st.data.regs.X2.toNat = 864 := congrArg BitVec.toNat (hs.regs .X2 (.lit 864) rfl)
   have hpre : MemsetPre st.data := by
-    unfold MemsetPre; rw [hx0,hx2]; exact frame_win h hf (by decide) (by decide)
-  refine Fr.leafIn hf (hN h) (N' := 0) (lo := 40) (n := 864) (by decide) (by decide)
-    keep_nil (by decide) (fun _ h ↦ h.elim) hms hpc hpre ?_ fun m hf' _ hcs ↦ ?_
+    unfold MemsetPre; rw [hx0,hx2]; exact frame_win h hf (by native_decide) (by native_decide)
+  refine Fr.leafIn hf (hN h) (N' := 0) (lo := 40) (n := 864) (by native_decide) (by native_decide)
+    keep_nil (by native_decide) (fun _ h ↦ h.elim) hms hpc hpre ?_ fun m hf' _ hcs ↦ ?_
   · intro _ hq
     refine ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hq ↦ .inr (.inl ?_), hq.2.2.2⟩
     simpa only [hx0,hx2] using hq

@@ -51,7 +51,7 @@ theorem OsHD.recs_getD (h : OsHD) (hL : h.Ls.length = h.c.levels.length) (hyr : 
   simp only [OsHD.recs, lvsRecs, OsHD.L, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_take,
     hi, ↓reduceIte, List.getElem?_eq_getElem hi', Option.map_some, Option.getD_some]
 
-theorem osNLevels_le : ∀ m < 11, osNLevels m ≤ 6 := by decide +kernel
+theorem osNLevels_le : ∀ m < 11, osNLevels m ≤ 6 := by native_decide
 
 /-- A level's rate-free columns are every rate's. -/
 theorem osLvR_rateFree (m ri l : ℕ) : (osLvR m ri l).folds = (osLv m l).folds ∧
@@ -225,7 +225,7 @@ theorem hffm : osKindOf (foldFinalMsgName (hdOf μ r lanes Ls).c.yrLog) =
   simp only [foldFinalMsgNames, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
   show osKindOf (foldFinalMsgName (osCfgR (μ - minOpenLog) (r - 1)).yrLog) =
     some (.ffm (osCfgR (μ - minOpenLog) (r - 1)).yrLog)
-  rcases hm with ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ <;> rw [e] <;> decide
+  rcases hm with ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ <;> rw [e] <;> native_decide
 
 end HonRun
 

@@ -85,14 +85,14 @@ theorem ok_b0 :
     S.reg .rdi = some (.ptr 0 32) ∧ S.reg .rsi = some (.lit 0) ∧ S.reg .rdx = some (.lit 192) ∧
     S.reg .rbx = some (.reg .rdx) ∧ S.reg .r14 = some (.reg .rsi) ∧
     S.reg .r13 = some (.reg .rdi) ∧ S.reg .r15 = some (.ptr 0 32) ∧
-    S.reg .rbp = some (.label "memset") := by decide +kernel
+    S.reg .rbp = some (.label "memset") := by native_decide
 
 theorem ok_b1 :
     let S := after b1 setS
     bodyS S ∧ S.reg .rdi = some (.ptr 0 224) ∧ S.reg .rsi = some (.lit 0) ∧
     S.reg .rdx = some (.lit 192) ∧ S.reg .r12 = some (.ptr 0 224) ∧
     S.reg .rbx = some (.reg .rbx) ∧ S.reg .r14 = some (.reg .r14) ∧
-    S.reg .r13 = some (.reg .r13) ∧ S.reg .r15 = some (.reg .r15) := by decide +kernel
+    S.reg .r13 = some (.reg .r13) ∧ S.reg .r15 = some (.reg .r15) := by native_decide
 
 abbrev SampleArgs (S : SState) (o : Nat) : Prop :=
   bodyS S ∧ S.reg .rdi = some (.reg .r13) ∧
@@ -101,28 +101,28 @@ abbrev SampleArgs (S : SState) (o : Nat) : Prop :=
     S.reg .rbx = some (.reg .rbx) ∧ S.reg .r15 = some (.ptr 0 32) ∧
     S.reg .r12 = some (.ptr 0 224)
 
-theorem ok_b2 : SampleArgs (after b2 sampleS) 32 := by decide +kernel
-theorem ok_b3 : SampleArgs (after b3 sampleS) 224 := by decide +kernel
+theorem ok_b2 : SampleArgs (after b2 sampleS) 32 := by native_decide
+theorem ok_b3 : SampleArgs (after b3 sampleS) 224 := by native_decide
 
 theorem ok_b4 :
     let S := after b4 outS
     bodyS S ∧ S.reg .rdi = some (.ptr 0 32) ∧ S.reg .rsi = some (.ptr 0 224) ∧
     S.reg .rdx = some (.ptr 1 24) ∧ S.reg .rbx = some (.ptr 1 0) ∧
     S.reg .r15 = some (.ptr 0 32) ∧ S.reg .r12 = some (.ptr 0 224) ∧
-    S.reg .r14 = some (.reg .r14) ∧ S.reg .r13 = some (.reg .r13) := by decide +kernel
+    S.reg .r14 = some (.reg .r14) ∧ S.reg .r13 = some (.reg .r13) := by native_decide
 
 theorem ok_b5 :
     let S := after b5 sampleS
     bodyS S ∧ S.reg .rdi = some (.ptr 0 8) ∧ S.reg .rsi = some (.reg .r14) ∧
     S.reg .rdx = some (.ptr 0 32) ∧ S.reg .rcx = some (.ptr 0 224) ∧
-    S.reg .rbx = some (.reg .rbx) := by decide +kernel
+    S.reg .rbx = some (.reg .rbx) := by native_decide
 
 theorem ok_b6 :
     let S := after b6 epilogueS
     EpiOk 464 slots S = true ∧ (∀ w ∈ S.mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 1 i S.mem = some (.load 0 8 8, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) S.mem = some (.load 0 16 8, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) S.mem = some (.load 0 24 8, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (16 + i) S.mem = some (.load 0 24 8, i)) := by native_decide
 
 end
 end NativeRustcVmX64.Ring.Switch

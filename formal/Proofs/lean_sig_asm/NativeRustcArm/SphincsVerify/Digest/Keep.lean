@@ -76,9 +76,9 @@ theorem KeepD.persist {m m' : MachineData} (hK : KeepD r m)
     (hk : ∀ {o : Nat} {bs : List UInt8}, PersistD o bs.length → BytesAt m.dmem (r.off o) bs →
       BytesAt m'.dmem (r.off o) bs) (hF : r.Frame m') : KeepD r m' := by
   obtain ⟨_, h1, h2, h3, h4, h5, h6, h7⟩ := hK
-  have e0 := r.length_layerBytes (l := 0) (by decide)
-  have e1 := r.length_layerBytes (l := 1) (by decide)
-  have e2 := r.length_layerBytes (l := 2) (by decide)
+  have e0 := r.length_layerBytes (l := 0) (by native_decide)
+  have e1 := r.length_layerBytes (l := 1) (by native_decide)
+  have e2 := r.length_layerBytes (l := 2) (by native_decide)
   refine ⟨hF, hk ?_ h1, hk ?_ h2, hk ?_ h3, hk ?_ h4, hk ?_ h5, hk ?_ h6, hk ?_ h7⟩ <;>
     simp only [PersistD, r.hpk, r.length_forsMem, e0, e1, e2, r.length_pathsMem,
       r.length_randomizer] <;> omega
@@ -149,7 +149,7 @@ theorem Frame.of_matchX (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {en
     obtain ⟨hw0, hwn⟩ := hw w hwm
     rw [hw0, hE.2] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 16864) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 16864) (by native_decide) (by
       rw [Run.off_zero, Sym.inRange_iff (by omega)]
       omega)
 

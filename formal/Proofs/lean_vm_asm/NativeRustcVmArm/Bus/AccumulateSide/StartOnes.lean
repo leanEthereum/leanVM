@@ -88,17 +88,17 @@ private theorem completeOnes (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (cont : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b20Offset)⟩ := by
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hf.fr.sp
   refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
-    (b20_in_code.trans hp.1 (by simp [b20])) run_b20 hf.fr hf.hd hwf hm rfl (by decide)
-    (D' := frameworkSlots) (E := []) (by decide) (by decide) (fun _ _ _ hp ↦ nomatch hp)
+    (b20_in_code.trans hp.1 (by simp [b20])) run_b20 hf.fr hf.hd hwf hm rfl (by native_decide)
+    (D' := frameworkSlots) (E := []) (by native_decide) (by native_decide) (fun _ _ _ hp ↦ nomatch hp)
     fun st hm' hpc hs ↦ ?_
   have hs' : FrameworkReady SL m0 st.data := by simpa only [List.append_nil] using hs
   have hc : st.pc = Host.addrOf (k + b21Offset) := by
     change st.pc = Host.addrOf (k + b20Offset + b20.length) at hpc
     simpa only [Nat.add_assoc, b20_next] using hpc
-  exact Gkr.at_pc hc (cont st.data hs' (keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG))
+  exact Gkr.at_pc hc (cont st.data hs' (keep_forms h (frameworkWrites h.stack hm' hwf (by native_decide)) hG))
 
 /-- The compiler skips every framework selector at size zero. -/
 theorem ones_empty (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -108,15 +108,15 @@ theorem ones_empty (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b9Offset)⟩ := by
   let D := frameworkSlots.filter (fun p ↦ p.2 < 27 || 29 < p.2)
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hf.fr.sp
   refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
-    (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hf.fr hf.hd hwf hm rfl (by decide)
-    (D' := D) (E := onesSum) (by decide) (by decide) ?_ fun st hm' hpc hst ↦ ?_
+    (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hf.fr hf.hd hwf hm rfl (by native_decide)
+    (D' := D) (E := onesSum) (by native_decide) (by native_decide) ?_ fun st hm' hpc hst ↦ ?_
   · intro st hm' p hp'
     simp only [onesSum, List.mem_cons, List.mem_nil_iff, or_false] at hp'
     rcases hp' with rfl | rfl | rfl
-    · rw [tval_write hm' rfl rfl (by decide) (v := .lit 1)
+    · rw [tval_write hm' rfl rfl (by native_decide) (v := .lit 1)
         (by intro i hi; interval_cases i <;> rfl)]
       change _ = (onF SL m0 SL.framework.size).c0
       rw [hz]; rfl
@@ -126,9 +126,9 @@ theorem ones_empty (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [tval_reg_of hm' (r := .X22) (s := .lit 0) rfl]
       change _ = (onF SL m0 SL.framework.size).c2
       rw [hz]; rfl
-  · have hs : FrameworkReady SL m0 st.data := ⟨hst.fr, narrowDesc hst.hd (by decide)⟩
+  · have hs : FrameworkReady SL m0 st.data := ⟨hst.fr, narrowDesc hst.hd (by native_decide)⟩
     have hc : st.pc = Host.addrOf (k + b21Offset) := hpc.trans (hp.label (j := b21Offset) label_12_at)
-    exact Gkr.at_pc hc (cont st.data hs (keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG))
+    exact Gkr.at_pc hc (cont st.data hs (keep_forms h (frameworkWrites h.stack hm' hwf (by native_decide)) hG))
 
 /-- Evaluate framework placement zero and add its three limbs to the initial one. -/
 theorem ones_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -144,33 +144,33 @@ theorem ones_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b14Offset)⟩ := by
   have hf' : St m0 (onesValues SL m0 1) onesSlots m := by
     refine ⟨hf.fr, Holds.congrV hf.hd fun p hp ↦ ?_⟩
-    have hlt : ∀ p' ∈ onesSlots, p'.2 < 27 := by decide
+    have hlt : ∀ p' ∈ onesSlots, p'.2 < 27 := by native_decide
     have := hlt p hp
     unfold onesValues
     split <;> first | rfl | omega
   have h23 : m.regs.X23 = sv m0 18 :=
-    Holds.reg hf.hd (r := .X23) (i := 18) (by decide)
+    Holds.reg hf.hd (r := .X23) (i := 18) (by native_decide)
   have h28 : m.regs.X28 = stackArg m0 48 :=
-    Holds.reg hf.hd (r := .X28) (i := 14) (by decide)
+    Holds.reg hf.hd (r := .X28) (i := 14) (by native_decide)
   have h27 : m.regs.X27 = stackArg m0 40 :=
-    Holds.reg hf.hd (r := .X27) (i := 13) (by decide)
+    Holds.reg hf.hd (r := .X27) (i := 13) (by native_decide)
   refine callFwSelector h he hn (b14_in_code.trans hp.1 (by simp [b14])) run_b14
-    rfl (by decide) rfl rfl rfl rfl rfl hf' (E := onesCarry ++ onesCount)
-    (by decide) (by decide) rfl (by decide) (by decide) h23 h28 h27 hG fun st hf1 hx hG1 ↦ ?_
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf1.fr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf1.fr.sp
+    rfl (by native_decide) rfl rfl rfl rfl rfl hf' (E := onesCarry ++ onesCount)
+    (by native_decide) (by native_decide) rfl (by native_decide) (by native_decide) h23 h28 h27 hG fun st hf1 hx hG1 ↦ ?_
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hf1.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hf1.fr.sp
   have hnext : k + b14Offset + b14.length = k + b15Offset := by rw [Nat.add_assoc, b14_next]
   rw [hnext]
   have ⟨hc0, hc1, hc2⟩ := wordAt224 hx
   have hyn : onF SL m0 1 = 1 + sel SL m0 0 := onesF_succ SL (ptA m0) 0
   refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
-    (b15_in_code.trans hp.1 (by simp [b15])) run_b15 hf1.fr hf1.hd hwf hm rfl (by decide)
-    (D' := onesCarry ++ onesCount) (E := onesSum) (by decide) (by decide)
+    (b15_in_code.trans hp.1 (by simp [b15])) run_b15 hf1.fr hf1.hd hwf hm rfl (by native_decide)
+    (D' := onesCarry ++ onesCount) (E := onesSum) (by native_decide) (by native_decide)
     ?_ fun st' hm' hc hf2 ↦ ?_
   · intro st' hm' p hp'
     simp only [onesSum, List.mem_cons, List.mem_nil_iff, or_false] at hp'
     rcases hp' with rfl | rfl | rfl
-    · rw [tval_write hm' rfl rfl (by decide)
+    · rw [tval_write hm' rfl rfl (by native_decide)
         (v := .bin .eor .W64 (.load 0 224 8) (.lit 1))
         (by intro i hi; interval_cases i <;> rfl), ofBitVec_eor]
       change tval (rs0 m0) st (.load 0 224 8) ^^^ 1 = (onF SL m0 1).c0
@@ -181,14 +181,14 @@ theorem ones_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [tval_reg_of hm' (r := .X22) (s := .load 0 240 8) rfl]
       change tval (rs0 m0) st (.load 0 240 8) = (onF SL m0 1).c2
       rw [hc2, hyn, add_c2, c2_one, UInt64.zero_xor]
-  · have hG2 := keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG1
-    have hz := eqCount h hf1.hd (by decide) rfl (by decide : 1 < 2 ^ 64)
+  · have hG2 := keep_forms h (frameworkWrites h.stack hm' hwf (by native_decide)) hG1
+    have hz := eqCount h hf1.hd (by native_decide) rfl (by decide : 1 < 2 ^ 64)
     change st'.pc = (if _ then _ else _) at hc
     rw [hz, hp.label (j := b20Offset) label_11_at] at hc
     by_cases hq : SL.framework.size = 1
     · have hp' : st'.pc = Host.addrOf (k + b20Offset) := by simpa [hq] using hc
       have hh : St m0 (onesValues SL m0 1) (onesCarry ++ onesSum) st'.data :=
-        ⟨hf2.fr, narrowDesc hf2.hd (by decide)⟩
+        ⟨hf2.fr, narrowDesc hf2.hd (by native_decide)⟩
       exact Gkr.at_pc hp' (completeOnes hp h (finalOnes hq hh) hG2 finish)
     · have hfall : k + b15Offset + b15.length = k + b16Offset := by rw [Nat.add_assoc, b15_next]
       have hp' : st'.pc = Host.addrOf (k + b16Offset) := by simpa [hq, hfall] using hc
@@ -253,8 +253,8 @@ private theorem runAddOnes (h : Pre L rows bl Fm SL m0) {m : MachineData} {i j :
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
   have hd := Holds.congrV hf.hd fun p hp ↦ (oldSum (hD p hp) j).symm
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
-  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by native_decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by native_decide) (by native_decide) hf.fr.sp
   have ⟨he0, he1, he2⟩ := wordAt224 hv
   have hy : onF SL m0 (j + 1) = onF SL m0 j + sel SL m0 j := onesF_succ SL (ptA m0) j
   have hnew : ∀ st, Match (Env.ofMachine m (rs0 m0)) S st →
@@ -262,7 +262,7 @@ private theorem runAddOnes (h : Pre L rows bl Fm SL m0) {m : MachineData} {i j :
     intro st hm' p hp
     simp only [newSum, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · rw [tval_write hm' rfl rfl (by decide) hw0, sumLimb, ofBitVec_eor]
+    · rw [tval_write hm' rfl rfl (by native_decide) hw0, sumLimb, ofBitVec_eor]
       change tval (rs0 m0) m (.load 0 224 8) ^^^ tval (rs0 m0) m sc = (onF SL m0 (j + 1)).c0
       rw [he0, hf.hd _ hsc, hy, add_c0, UInt64.xor_comm]
       rfl
@@ -291,23 +291,23 @@ private theorem ones_third (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b18Offset)⟩ := by
   refine callFwSelector h he hn (b18_in_code.trans hp.1 (by simp [b18])) run_b18
-    rfl (by decide) rfl rfl rfl rfl rfl hf (E := thirdCall)
-    (by decide) (by decide) rfl (by decide) (by decide)
-    (Holds.reg hf.hd (r := .X23) (i := 18) (by decide))
-    (Holds.reg hf.hd (r := .X28) (i := 14) (by decide))
-    (Holds.reg hf.hd (r := .X27) (i := 13) (by decide)) hG fun st hf1 hx hG1 ↦ ?_
+    rfl (by native_decide) rfl rfl rfl rfl rfl hf (E := thirdCall)
+    (by native_decide) (by native_decide) rfl (by native_decide) (by native_decide)
+    (Holds.reg hf.hd (r := .X23) (i := 18) (by native_decide))
+    (Holds.reg hf.hd (r := .X28) (i := 14) (by native_decide))
+    (Holds.reg hf.hd (r := .X27) (i := 13) (by native_decide)) hG fun st hf1 hx hG1 ↦ ?_
   rw [Nat.add_assoc, b18_next]
-  refine runAddOnes h hf1 (by decide) hG1 hx
-    (b19_in_code.trans hp.1 (by simp [b19])) run_b19 rfl (by decide)
-    (E := onesCarry) (by decide) (sc := .reg .X26) (by decide) (by decide) (by decide)
-    (by intro i hi; interval_cases i <;> rfl) rfl rfl [] (by decide)
+  refine runAddOnes h hf1 (by native_decide) hG1 hx
+    (b19_in_code.trans hp.1 (by simp [b19])) run_b19 rfl (by native_decide)
+    (E := onesCarry) (by native_decide) (sc := .reg .X26) (by native_decide) (by native_decide) (by native_decide)
+    (by intro i hi; interval_cases i <;> rfl) rfl rfl [] (by native_decide)
     (fun _ _ _ _ hp ↦ nomatch hp) fun st' hh hG2 hpc ↦ ?_
   have hp' : st'.pc = Host.addrOf (k + b20Offset) := by
     change st'.pc = Host.addrOf (k + b19Offset + b19.length) at hpc
     simpa only [Nat.add_assoc, b19_next] using hpc
   have hsize : SL.framework.size = 3 := by have := fw_le h; omega
   have hfin : St m0 (onesValues SL m0 3) (onesCarry ++ onesSum) st'.data :=
-    shiftSum hh (by decide) (by decide)
+    shiftSum hh (by native_decide) (by native_decide)
   exact Gkr.at_pc hp' (completeOnes hp h (finalOnes hsize hfin) hG2 finish)
 
 /-- Evaluate framework placement one, and placement two when present. -/
@@ -321,33 +321,33 @@ theorem ones_rest (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b16Offset)⟩ := by
   refine callFwSelector h he hn (b16_in_code.trans hp.1 (by simp [b16])) run_b16
-    rfl (by decide) rfl rfl rfl rfl rfl hf (E := (onesCarry ++ onesCount) ++ onesSum)
-    (by decide) (by decide) rfl (by decide) (by decide)
-    (Holds.reg hf.hd (r := .X23) (i := 18) (by decide))
-    (Holds.reg hf.hd (r := .X28) (i := 14) (by decide))
-    (Holds.reg hf.hd (r := .X27) (i := 13) (by decide)) hG fun st hf1 hx hG1 ↦ ?_
+    rfl (by native_decide) rfl rfl rfl rfl rfl hf (E := (onesCarry ++ onesCount) ++ onesSum)
+    (by native_decide) (by native_decide) rfl (by native_decide) (by native_decide)
+    (Holds.reg hf.hd (r := .X23) (i := 18) (by native_decide))
+    (Holds.reg hf.hd (r := .X28) (i := 14) (by native_decide))
+    (Holds.reg hf.hd (r := .X27) (i := 13) (by native_decide)) hG fun st hf1 hx hG1 ↦ ?_
   rw [Nat.add_assoc, b16_next]
-  refine runAddOnes h hf1 (by decide) hG1 hx
-    (b17_in_code.trans hp.1 (by simp [b17])) run_b17 rfl (by decide)
-    (E := onesCarry) (by decide) (sc := .load 0 168 8) (by decide) (by decide) (by decide)
-    (by intro i hi; interval_cases i <;> rfl) rfl rfl [(.reg .X8, 34)] (by decide) ?_
+  refine runAddOnes h hf1 (by native_decide) hG1 hx
+    (b17_in_code.trans hp.1 (by simp [b17])) run_b17 rfl (by native_decide)
+    (E := onesCarry) (by native_decide) (sc := .load 0 168 8) (by native_decide) (by native_decide) (by native_decide)
+    (by intro i hi; interval_cases i <;> rfl) rfl rfl [(.reg .X8, 34)] (by native_decide) ?_
     fun st' hh hG2 hpc ↦ ?_
   · intro st' hm' hs p hp
     have hp' := List.mem_singleton.mp hp
     subst p
     have he := tval_reg_of hm' (rs' := rs0 m0) (r := .X8) (s := sumLimb 224 (.load 0 168 8)) rfl
-    have hw := tval_write hm' (rs' := rs0 m0) (o := 168) rfl rfl (by decide)
+    have hw := tval_write hm' (rs' := rs0 m0) (o := 168) rfl rfl (by native_decide)
       (v := sumLimb 224 (.load 0 168 8)) (by intro i hi; interval_cases i <;> rfl)
-    exact he.trans (hw.symm.trans (hs (.load 0 168 8, 34) (by decide)))
-  · have hz := eqCount h hf1.hd (by decide) rfl (by decide : 2 < 2 ^ 64)
+    exact he.trans (hw.symm.trans (hs (.load 0 168 8, 34) (by native_decide)))
+  · have hz := eqCount h hf1.hd (by native_decide) rfl (by decide : 2 < 2 ^ 64)
     change st'.pc = (if _ then _ else _) at hpc
     rw [hz, hp.label (j := b20Offset) label_11_at] at hpc
     have hfin : St m0 (onesValues SL m0 2) secondTotal st'.data :=
-      shiftSum hh (by decide) (by decide)
+      shiftSum hh (by native_decide) (by native_decide)
     by_cases hq : SL.framework.size = 2
     · have hp' : st'.pc = Host.addrOf (k + b20Offset) := by simpa [hq] using hpc
       have hh' : St m0 (onesValues SL m0 2) (onesCarry ++ onesSum) st'.data :=
-        ⟨hfin.fr, narrowDesc hfin.hd (by decide)⟩
+        ⟨hfin.fr, narrowDesc hfin.hd (by native_decide)⟩
       exact Gkr.at_pc hp' (completeOnes hp h (finalOnes hq hh') hG2 finish)
     · have hfall : k + b17Offset + b17.length = k + b18Offset := by rw [Nat.add_assoc, b17_next]
       have hp' : st'.pc = Host.addrOf (k + b18Offset) := by simpa [hq, hfall] using hpc

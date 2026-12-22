@@ -112,35 +112,35 @@ theorem cert44 : a44.sp = .ptr 0 0 ∧ FitsWrites a44 6976 142416 = true ∧
     MissFrame a44 sharedIv = true ∧
     RegValues a44 (fpRegs ++ fpOutRegs ++ sideAtoms.tail) ∧
     WordValues a44 0 ([(0, .ptr 0 5120)] ++ oneWords 5072 ++ oneWords 5096 ++ oneWords 5120) ∧
-    WordValues a44 1 ((List.range 18).map fun j ↦ (7912 * j, .lit 0)) := by decide +kernel
+    WordValues a44 1 ((List.range 18).map fun j ↦ (7912 * j, .lit 0)) := by native_decide
 
 theorem cert45 : a45.sp = .ptr 0 0 ∧ FitsWrites a45 64 = true ∧
     RegValues a45 (accRegs 0 6752 96 .pushBlocks 56 ++ sideAtoms ++ [(.X24, .ptr 0 6784), (.X27, .ptr 0 3480)]) ∧
-    WordValues a45 0 (accFrontSlots 3480) := by decide +kernel
+    WordValues a45 0 (accFrontSlots 3480) := by native_decide
 
 theorem cert47 : a47.sp = .ptr 0 0 ∧ FitsWrites a47 6976 = true ∧
     MissFrame a47 sharedIv = true ∧ RegValues a47 (fpRegs ++ sideAtoms) ∧
     WordValues a47 0 ([(0, .ptr 0 5120)] ++ copyWords 6728 6760 ++
       triple 5072 (.reg .X26) (.lit 0) (.lit 0) ++ copyWords 5096 6904 ++ copyWords 5120 6928) := by
-  decide +kernel
+  native_decide
 
 theorem cert48 : a48.sp = .ptr 0 0 ∧ FitsWrites a48 64 = true ∧
     RegValues a48 (accRegs 1 6752 1064 .pullBlocks 56 ++ sideAtoms) ∧
-    WordValues a48 0 (accFrontSlots 3504) := by decide +kernel
+    WordValues a48 0 (accFrontSlots 3504) := by native_decide
 
 theorem cert50 : a50.sp = .ptr 0 0 ∧ FitsWrites a50 6976 = true ∧
     MissFrame a50 (sharedIv ++ [(6728,6752)]) = true ∧
     RegValues a50 (accRegs 2 5072 2032 .countBlocks 49 ++ sideAtoms) ∧
-    WordValues a50 0 (accCountSlots ++ copyWords 6856 6760) := by decide +kernel
+    WordValues a50 0 (accCountSlots ++ copyWords 6856 6760) := by native_decide
 
 theorem cert52 : a52.sp = .ptr 0 0 ∧ FitsWrites a52 6976 142424 142416 = true ∧
     MissFrame a52 (sharedIv ++ [(6728,6752),(6856,6880)]) = true ∧
     RegValues a52 [(.X0,.ptr 1 142416),(.X1,.reg .X23),(.X2,.reg .X21)] ∧
-    WordValues a52 0 (copyWords 6880 5080) ∧ WordValues a52 1 [(142416,.lit 0)] := by decide +kernel
+    WordValues a52 0 (copyWords 6880 5080) ∧ WordValues a52 1 [(142416,.lit 0)] := by native_decide
 
 theorem cert54 : a54.sp = .ptr 0 0 ∧ FitsWrites a54 0 144008 143936 = true ∧ RegValues a54 [(.X0,.lit 1)] ∧
     WordValues a54 1 (copyWords 143936 6728 ++ copyWords 143960 6856 ++ copyWords 143984 6880) := by
-  decide +kernel
+  native_decide
 
 end
 

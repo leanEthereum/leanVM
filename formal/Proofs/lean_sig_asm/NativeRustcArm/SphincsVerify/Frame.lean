@@ -232,7 +232,7 @@ theorem apart_rc (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16960) :
 theorem frameData (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
     BytesAt m.dmem (label frameLabel).toBitVec NativeRustc.Sphincs.frame := by
   obtain ⟨_, _, h, hw, hA, _⟩ := id hpre
-  have hlen : NativeRustc.Sphincs.frame.length = 20 := by decide
+  have hlen : NativeRustc.Sphincs.frame.length = 20 := by native_decide
   exact r.bytesAt_entry hpre hF h (hlen ▸ hA) (hlen ▸ hw)
 
 /-- Precondition facts for `pk`, `msg`, `sig`. -/
@@ -284,7 +284,7 @@ theorem inRange_off (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16864) {p : BitVe
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have ho := r.off_toNat hpre (a := a) (by omega)
-  have hs := r.off_toNat hpre (a := 16864) (by decide)
+  have hs := r.off_toNat hpre (a := 16864) (by native_decide)
   rw [Sym.inRange_iff (by rw [ho]; omega), ho] at h
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
@@ -296,7 +296,7 @@ theorem inRange_below (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {N : Nat
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have hl := r.stackBelow_toNat hpre hF hN
-  have hs := r.off_toNat hpre (a := 16864) (by decide)
+  have hs := r.off_toNat hpre (a := 16864) (by native_decide)
   rw [calleeStack_eq] at hN
   rw [Sym.inRange_iff (by omega)] at h
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
@@ -317,7 +317,7 @@ theorem Frame.of_block {m m' : MachineData} (hF : r.Frame m)
     (hR : ∀ p, R p → r.StackArea p ∧ ¬InRange (r.off 16864) 96 p) (hk : Kept m.dmem m'.dmem) :
     r.Frame m' :=
   ⟨hsp, hx29, bytesAt_of_sameOutside hF.2.2.1 hout fun _ hi h ↦ (hR _ h).2 (inRange_self_add
-      (by rwa [length_savedBytes] at hi) (by decide)),
+      (by rwa [length_savedBytes] at hi) (by native_decide)),
     fun p hp ↦ (hout p fun h ↦ hp (hR p h).1).trans (hF.2.2.2.1 p hp),
     fun p h ↦ hk p (hF.2.2.2.2 p h)⟩
 
@@ -347,7 +347,7 @@ theorem off_zero : r.off 0 = r.base := by
 /-- **The frame's environment is well formed.** -/
 theorem frame_wf (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64) :
     (r.env m vars).WF := by
-  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by decide)
+  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by native_decide)
   rw [off_zero] at h
   exact Sym.Env.wf_of ⟨h, trivial⟩ (List.pairwise_singleton _ _)
 
@@ -424,7 +424,7 @@ theorem Frame.of_match (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {var
     obtain ⟨hw0, hwn⟩ := hw w hwm
     rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 16864) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 16864) (by native_decide) (by
       rw [off_zero, Sym.inRange_iff (by omega)]
       omega)
 

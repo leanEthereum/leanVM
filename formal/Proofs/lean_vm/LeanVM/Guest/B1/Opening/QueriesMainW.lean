@@ -67,11 +67,11 @@ theorem oqLoop_count {rd : Reader} {C : CallRel} (hCle : CallRel.Le C (P.Rel rd)
     (hcall : 1 + Nv ≠ 0 → C loop (1 :: Nv :: rest) []) :
     ∃ N < ordG, Nv = gen ^ N := by
   by_cases h1 : 1 + Nv = 0
-  · exact ⟨0, by decide, by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h1).symm⟩
+  · exact ⟨0, by native_decide, by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h1).symm⟩
   · obtain ⟨d, hd⟩ := hCle _ _ _ (hcall h1)
     obtain ⟨m, hm⟩ := loop_bound hfl (A := A) (c := g + 2) (args := oqNextArgs g)
       (by rw [hbl]; rfl) hA (fun C' τ x hp hA' ↦ oqGuard_hc hpl hp hA' hsub) d 1 hd
-    exact ⟨(m + 1) % ordG, Nat.mod_lt _ (by decide), by
+    exact ⟨(m + 1) % ordG, Nat.mod_lt _ (by native_decide), by
       rw [← gen_pow_mod_ordG, ← hm, one_mul]⟩
 
 /-- **`opening_queries` deeper is sound with its paths named** (`base = 0`). -/
@@ -168,7 +168,7 @@ theorem l0_dispatch {C : CallRel} {σ : Val} {fs : List FnId}
   have hj32 : j < l0Zeros := hlen ▸ hj
   have hg : σ x = gen ^ j := by rw [hx, gen_pow_eq_ofK]
   have hl : gLog7 (σ x) = j := by
-    rw [hg]; exact gLog7_gen_pow (lt_trans hj32 (by decide))
+    rw [hg]; exact gLog7_gen_pow (lt_trans hj32 (by native_decide))
   rw [hl]
   exact ⟨hj32, hg, by rw [List.getD_eq_getElem _ _ hj]; exact hc⟩
 
@@ -208,7 +208,7 @@ theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (
     (rets := [.n 27, .n 28, .n 29, .n 30]) (by unfold oqLoop1A; simp)
   obtain ⟨hz32, hzg, hcall⟩ := l0_dispatch hL0.rows_len hd
   obtain ⟨v0, v1, hv0, hv1, hr0, hr1⟩ :=
-    l0Rows_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
+    l0Rows_call hU (lt_of_lt_of_le hz32 (by native_decide)) (hL0.fns _ hz32) hcall
   -- the walks
   have hWa : BlockOk rd σ (oqWalkT s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs)
       (.n oqCap) (.n oqFlags) true 0 27 (oqBd s oqAa + 4) oqAa true) :=
@@ -266,7 +266,7 @@ theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ �
     (rets := [.n 15, .n 16]) (by unfold oqFirstA; simp)
   obtain ⟨hz32, hzg, hcall⟩ := l0_dispatch hL0.row_len hd
   obtain ⟨v, hv, hr⟩ :=
-    l0Row_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
+    l0Row_call hU (lt_of_lt_of_le hz32 (by native_decide)) (hL0.fns _ hz32) hcall
   have hW : BlockOk rd σ (oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs)
       (.n oqFCap) (.n oqFFlags) true 0 15 (oqBd s oqAf + 4) oqAf true) :=
     (hA.mono fun a ha ↦ by unfold oqFirstA; simp only [List.mem_append]; tauto).blockOk
@@ -305,7 +305,7 @@ theorem oqsOf_one_getD {s : Oq} (hb : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1)
       if i = 0 then a else b := fun j _ i hi a b ↦ by interval_cases i <;> rfl
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hodd with rfl | rfl
   · simp only [zero_ne_one, ↓reduceIte, List.nil_append, Nat.zero_add]
-    refine ⟨hl, fun h ↦ absurd h (by decide), fun j hj i hi2 ↦ ?_⟩
+    refine ⟨hl, fun h ↦ absurd h (by native_decide), fun j hj i hi2 ↦ ?_⟩
     obtain ⟨g0, g1⟩ := hg j hj
     interval_cases i
     · rw [Nat.add_zero, g0]; rfl
@@ -355,8 +355,8 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
     by_cases h0 : σ (.n 17) = 0
     · obtain ⟨h19, h20, h21, h22, -, hcall, hret⟩ := hzero h0
       rw [h17, h16, word_one] at h0
-      refine ⟨0, by decide, by rw [pow_zero]; exact e_add_eq_zero_iff.mp h0,
-        fun h ↦ absurd h (by decide), h19, fun hne ↦ ?_, hret.symm⟩
+      refine ⟨0, by native_decide, by rw [pow_zero]; exact e_add_eq_zero_iff.mp h0,
+        fun h ↦ absurd h (by native_decide), h19, fun hne ↦ ?_, hret.symm⟩
       have := hcall (by rw [h21, h20, word_one]; exact hne)
       rwa [h22, word_one] at this
     · obtain ⟨h18, hass, hfirst, h19, h20, h21, h22, -, hcall, hret⟩ := hnz h0
@@ -398,7 +398,7 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
         hrecs hT
     · -- an iteration's query
       obtain ⟨j, i, hi, rfl⟩ : ∃ j i, i < 2 ∧ k = odd + 2 * j + i :=
-        ⟨(k - odd) / 2, (k - odd) % 2, Nat.mod_lt _ (by decide), by omega⟩
+        ⟨(k - odd) / 2, (k - odd) % 2, Nat.mod_lt _ (by native_decide), by omega⟩
       have hj : j < N := by omega
       rw [hgj j hj i hi, hla]
       obtain ⟨hpk, hAk⟩ := hfr j hj

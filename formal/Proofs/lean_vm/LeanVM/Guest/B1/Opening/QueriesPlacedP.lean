@@ -65,7 +65,7 @@ theorem one_add_gen_pow {N : ℕ} (hN : N + 1 < ordG) : (1 + gen ^ N ≠ 0 ↔ N
     exact h (by rw [pow_zero]; exact e_add_self 1)
   · intro hN0 h
     have h' : gen ^ 0 = gen ^ N := by rw [pow_zero]; exact e_add_eq_zero_iff.mp h
-    have := gen_pow_inj (a := 0) (b := N) (by decide) (lt_trans (Nat.lt_succ_self N) hN) h'
+    have := gen_pow_inj (a := 0) (b := N) (by native_decide) (lt_trans (Nat.lt_succ_self N) hN) h'
     omega
 
 /-! ## A position's region -/

@@ -132,7 +132,7 @@ private theorem returnSum {m s : MachineData} (hpre : SumEPre m)
     rw [sumE_eq_acc, ← hv]
     have res := writeEW (r := 0) (o := 0) (n := 24) ht
       (show (Env.ofMachine s [(m.regs.X0.toBitVec, 24)]).regions[0]? = some (m.regs.X0.toBitVec, 24) from rfl)
-      (by decide) h0 h1 h2
+      (by native_decide) h0 h1 h2
     rw [add_ofNat_zero] at res
     exact res
   · intro p hp
@@ -142,7 +142,7 @@ private theorem returnSum {m s : MachineData} (hpre : SumEPre m)
 private theorem finish (hp : Placed code k) {m : MachineData} (hpre : SumEPre m)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b11Offset)) (h : Base m s.data)
     (ha : aReg s.data = acc m (len m)) : Eventually (step1 Host.exe) (Post m) s := by
-  obtain ⟨wf, hm⟩ := h.body.exit_match hpre.1 (by decide) rfl
+  obtain ⟨wf, hm⟩ := h.body.exit_match hpre.1 (by native_decide) rfl
   have blocks := hb hp b11_in_code (by simp [b11])
   rw [← List.take_append_drop 3 b11] at blocks
   have blocks : b11a.IsInfixAt Host.prog (k + b11Offset) ∧
@@ -175,8 +175,8 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hpre : SumEPre m)
   subst pc
   exact returnSum hpre hs (hrest.trans h.x30) (hout.trans h.x0)
     (fun p hp' ↦ by rw [hd]; exact h.body.same p hp') blocks.2 run_b11b
-    (by decide +kernel) (by decide +kernel) (v0 := .reg .X11) (v1 := .reg .X10) (v2 := .reg .X9)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) hacc
+    (by native_decide) (by native_decide) (v0 := .reg .X11) (v1 := .reg .X10) (v2 := .reg .X9)
+    (by native_decide) (by native_decide) (by native_decide) hacc
 
 /-- **The tail loop's head** `.LSumE_10`, `i` values added. -/
 structure TInv (m0 : MachineData) (i : Nat) (s : MachineData) : Prop where
@@ -193,7 +193,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SumEPre m0) {i : Na
   refine Sym.loop (fun n s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumE.b10Offset) ∧ ∃ i, len m0 - i = n ∧ TInv m0 i s.data)
     (fun n s ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨hpc, i, rfl, hI⟩
   have hlt := hI.lt
-  obtain ⟨⟨hmA, hnA⟩, _, hval⟩ := hI.base.body.inputEW ⟨hpre.1, by decide, by decide⟩ hpre.2.2.1 hlt
+  obtain ⟨⟨hmA, hnA⟩, _, hval⟩ := hI.base.body.inputEW ⟨hpre.1, by native_decide, by decide⟩ hpre.2.2.1 hlt
   have hwf := wf_one hmA hnA (m := s.data)
   have hm : Match (Env.ofMachine s.data [(addr m0 + BitVec.ofNat 64 (24 * i), 24)]) tailS s.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
@@ -392,7 +392,7 @@ private theorem load_c0 {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
     (Env.ofMachine s [(addr m + BitVec.ofNat 64 o, 96)]).load 0 off 8 =
       ((xs m)[i]'(lt_len hi)).c0.toBitVec := by
   rw [elem_c0 m hi]
-  exact laneLoad hpre h hi (c := 0) (by decide) hoff
+  exact laneLoad hpre h hi (c := 0) (by native_decide) hoff
 
 omit [Host] in
 private theorem load_c1 {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
@@ -400,7 +400,7 @@ private theorem load_c1 {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
     (Env.ofMachine s [(addr m + BitVec.ofNat 64 o, 96)]).load 0 off 8 =
       ((xs m)[i]'(lt_len hi)).c1.toBitVec := by
   rw [elem_c1 m hi]
-  exact laneLoad hpre h hi (c := 1) (by decide) hoff
+  exact laneLoad hpre h hi (c := 1) (by native_decide) hoff
 
 omit [Host] in
 private theorem load_c2 {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
@@ -408,7 +408,7 @@ private theorem load_c2 {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
     (Env.ofMachine s [(addr m + BitVec.ofNat 64 o, 96)]).load 0 off 8 =
       ((xs m)[i]'(lt_len hi)).c2.toBitVec := by
   rw [elem_c2 m hi]
-  exact laneLoad hpre h hi (c := 2) (by decide) hoff
+  exact laneLoad hpre h hi (c := 2) (by native_decide) hoff
 
 omit [Host] in
 private theorem blockMatch [Labels] {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
@@ -482,7 +482,7 @@ theorem ult_true {x : BitVec 64} {c : Nat} (h : x.toNat < c) (hc : c < 2 ^ 64) :
   omega
 
 omit [Host] in
-theorem and28 : ∀ n, n ≤ 16 → n &&& 28 = 4 * (n / 4) := by decide
+theorem and28 : ∀ n, n ≤ 16 → n &&& 28 = 4 * (n / 4) := by native_decide
 
 
 private theorem first (hp : Placed code k) {m : MachineData} (hpre : SumEPre m) (ht : 4 ≤ len m)
@@ -550,7 +550,7 @@ theorem sumE_spec (hp : Placed code k) :
   intro m0 hpre
   rw [hp.label entry_at]
   have h16 : len m0 ≤ 16 := hpre.2.1
-  obtain ⟨wf, hm⟩ := entry_match hpre.1 (show 32 ≤ sumEStack by decide) rfl
+  obtain ⟨wf, hm⟩ := entry_match hpre.1 (show 32 ≤ sumEStack by native_decide) rfl
   refine exec_then (hb hp b0_in_code (by simp [b0])) run_entry wf hm fun s1 hm1 hpc1 ↦ ?_
   simp only [PcOk] at hpc1
   sym_simp at hpc1
@@ -559,7 +559,7 @@ theorem sumE_spec (hp : Placed code k) :
     rw [beq_iff_eq, ← BitVec.toNat_inj]; rfl
   by_cases hz : len m0 = 0
   · have pc3 := (br.1 (test.mpr hz)).trans (hp.label label_3_at)
-    have hs := Match.saved hm hm1 wf rfl (by decide +kernel)
+    have hs := Match.saved hm hm1 wf rfl (by native_decide)
     have hlink : s1.data.regs.X30 = m0.regs.X30 := Match.reg_eq (r := .X30) hm hm1 rfl rfl
     have hout : s1.data.regs.X0 = m0.regs.X0 := Match.reg_eq (r := .X0) hm hm1 rfl rfl
     have hd := hm1.dmem_eq wf rfl
@@ -567,14 +567,14 @@ theorem sumE_spec (hp : Placed code k) :
     dsimp only at pc3 hs hlink hout hd
     subst pc
     exact returnSum hpre hs hlink hout (fun p _ ↦ by rw [hd]; rfl)
-      (hb hp b3_in_code (by simp [b3])) run_b3 (by decide +kernel) (by decide +kernel)
+      (hb hp b3_in_code (by simp [b3])) run_b3 (by native_decide) (by native_decide)
       (v0 := .lit 0) (v1 := .lit 0) (v2 := .lit 0)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by rw [hz]; rfl)
+      (by native_decide) (by native_decide) (by native_decide) (by rw [hz]; rfl)
   have hpc2 := br.2 (fun p ↦ hz (test.mp p))
   refine exec_at (hb hp b1_in_code (by simp [b1])) run_b1 wf hpc2 hm1 fun s2 hm2 hpc3 ↦ ?_
   obtain ⟨hslots, hmem, hregs⟩ := entry_frame
   have hB2 : Base m0 s2.data :=
-    ⟨Body.of_entry hpre.1 (by decide) hm2 rfl (after_eq run_b1 ▸ hslots)
+    ⟨Body.of_entry hpre.1 (by native_decide) hm2 rfl (after_eq run_b1 ▸ hslots)
         (after_eq run_b1 ▸ hregs) (after_eq run_b1 ▸ hmem),
       Match.reg_eq (r := .X0) hm hm2 rfl rfl, Match.reg_eq (r := .X1) hm hm2 rfl rfl,
       Match.reg_eq (r := .X2) hm hm2 rfl rfl, Match.reg_eq (r := .X30) hm hm2 rfl rfl⟩
@@ -585,7 +585,7 @@ theorem sumE_spec (hp : Placed code k) :
   by_cases h4 : 4 ≤ len m0
   · have hpc := (hpc3'.1 (by
       show (!(m0.regs.getXReg .X2).toBitVec.ult (BitVec.ofNat 64 4)) = true
-      rw [Bool.not_eq_true', ult_false (by rw [hs1]; exact h4) (by decide)])).trans
+      rw [Bool.not_eq_true', ult_false (by rw [hs1]; exact h4) (by native_decide)])).trans
       (hp.label (j := NativeRustcVmArm.Vm.SumE.b4Offset) NativeRustcVmArm.Vm.SumE.label_4_at)
     refine first hp hpre h4 hpc hB2 fun s3 hpc4 hI1 ↦ ?_
     simp only [PcOk] at hpc4
@@ -617,9 +617,9 @@ theorem sumE_spec (hp : Placed code k) :
     sym_simp at hpc6
     have hpc6' := pc_cond hpc6
     by_cases e8 : 4 * (len m0 / 4) = 8
-    · exact fromL8 hp hpre ((hpc6'.1 ((count_eq hI1.count 8 (by decide)).mpr e8)).trans
+    · exact fromL8 hp hpre ((hpc6'.1 ((count_eq hI1.count 8 (by native_decide)).mpr e8)).trans
         (hp.label (j := NativeRustcVmArm.Vm.SumE.b8Offset) NativeRustcVmArm.Vm.SumE.label_8_at)) hI2 (hI2.count.trans e8)
-    have hpc7 := hpc6'.2 (fun h ↦ e8 ((count_eq hI1.count 8 (by decide)).mp h))
+    have hpc7 := hpc6'.2 (fun h ↦ e8 ((count_eq hI1.count 8 (by native_decide)).mp h))
     refine ublock hpre (hb hp b6_in_code (by simp [b6])) (o := 192) (t := 2) run_b6
       (after_eq run_b6 ▸ b6_adds) rfl (after_eq run_b6 ▸ b6_keeps) rfl (by omega) hpc7 hI2
       fun s5 hpc8 hI3 ↦ ?_
@@ -627,9 +627,9 @@ theorem sumE_spec (hp : Placed code k) :
     sym_simp at hpc8
     have hpc8' := pc_cond hpc8
     by_cases e12 : 4 * (len m0 / 4) = 12
-    · exact fromL8 hp hpre ((hpc8'.1 ((count_eq hI2.count 12 (by decide)).mpr e12)).trans
+    · exact fromL8 hp hpre ((hpc8'.1 ((count_eq hI2.count 12 (by native_decide)).mpr e12)).trans
         (hp.label (j := NativeRustcVmArm.Vm.SumE.b8Offset) NativeRustcVmArm.Vm.SumE.label_8_at)) hI3 (hI3.count.trans e12)
-    have hpc9 := hpc8'.2 (fun h ↦ e12 ((count_eq hI2.count 12 (by decide)).mp h))
+    have hpc9 := hpc8'.2 (fun h ↦ e12 ((count_eq hI2.count 12 (by native_decide)).mp h))
     refine ublock hpre (hb hp b7_in_code (by simp [b7])) (o := 288) (t := 3) run_b7
       (after_eq run_b7 ▸ b7_adds) rfl (after_eq run_b7 ▸ b7_keeps) rfl (by omega) hpc9 hI3
       fun s6 hpc10 hI4 ↦ ?_
@@ -637,7 +637,7 @@ theorem sumE_spec (hp : Placed code k) :
     exact fromL8 hp hpre hpc10 hI4 (by rw [hI4.count]; omega)
   · have hpc := hpc3'.2 (by
       show ¬(!(m0.regs.getXReg .X2).toBitVec.ult (BitVec.ofNat 64 4)) = true
-      rw [Bool.not_eq_true', ult_true (by rw [hs1]; omega) (by decide)]
+      rw [Bool.not_eq_true', ult_true (by rw [hs1]; omega) (by native_decide)]
       exact Bool.true_eq_false.mp.mt id)
     refine exec_at (hb hp b2_in_code (by simp [b2])) run_b2 (Env.wf_nil _) hpc (match_nil _)
       fun s3 hm3 hpc4 ↦ ?_

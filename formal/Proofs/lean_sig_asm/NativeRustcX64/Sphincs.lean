@@ -204,7 +204,7 @@ private theorem verify_correct_aux
         finalState.data.df = initState.df)
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
       ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
-  have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
+  have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by native_decide
   have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
   have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
   have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf

@@ -214,7 +214,7 @@ def execHint (fr : Nat) : Hint → IM Unit
   | .limbs value dest => do
       let x ← needV fr value
       ((List.range dest.length).zip dest).forM fun (j, v) =>
-        setV fr v (ofK (x.limb ⟨j % 3, Nat.mod_lt _ (by decide)⟩))
+        setV fr v (ofK (x.limb ⟨j % 3, Nat.mod_lt _ (by native_decide)⟩))
   | .log2Ceil bits nbits floor dst => do
       let nodes ← destNodes fr bits
       let mut word := 0

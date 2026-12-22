@@ -85,12 +85,12 @@ theorem windowPrefix_getD (row : Array EW) (base outBit n : Nat) (scale : EW) {i
 theorem outputWindows_fit :
     ∀ w < keccakOutputWords, ∀ win ∈ outputWordWindows w,
       win.slot < 25 ∧ win.fromBit + win.len ≤ 64 ∧ win.toBit + win.len ≤ 64 := by
-  decide +kernel
+  native_decide
 
 theorem inputWindows_fit :
     ∀ v < keccakInputWords, ∀ win ∈ inputWordWindows v,
       win.slot < 64 ∧ win.fromBit + win.len ≤ 64 ∧ win.toBit + win.len ≤ 64 := by
-  decide +kernel
+  native_decide
 
 /-- The small monomials used by `add_window` fit in a word. -/
 theorem ofK_shift_eq_ofNat {z : Nat} (hz : z < 64) :

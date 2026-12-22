@@ -124,7 +124,7 @@ theorem keccakCount_guest_le :
     keccakCount (List.ofFn Guest.guestProgram.instructions) ≤ 140000 := by
   -- The kernel's walk of one `2048`-instruction block nests past the default depth (`512`).
   have h : blocksA Guest.Data.blocks 0 ≤ 140000 := by
-    set_option maxRecDepth 1024 in decide +kernel
+    set_option maxRecDepth 1024 in native_decide
   rw [blocksA_eq, Nat.zero_add] at h
   refine Nat.le_trans ?_ h
   show keccakCount (List.ofFn fun i ↦ Guest.guestCode.getD i.val _) ≤ _

@@ -87,7 +87,7 @@ theorem vt_countColumns (t : Fin 6) :
     (tables.getD t default).countColumns = vtCountCols.getD t [] := by
   rw [refCountColumns t]
   revert t
-  decide +kernel
+  native_decide
 
 /-- The push side's sizes are the guest's. -/
 theorem vt_sizes_push {rows : List ℕ} (lm : ℕ) :

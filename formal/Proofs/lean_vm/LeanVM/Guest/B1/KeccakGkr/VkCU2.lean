@@ -33,7 +33,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 theorem retIdx_vals : retIdx 11 0 = 651 ∧ retIdx 11 1 = 652 ∧ retIdx 12 0 = 680 ∧ retIdx 12 1 = 681 ∧
     retIdx 12 2 = 682 ∧ (vkCalls.getD 11 default).2.2.2.length = 2 ∧
     (vkCalls.getD 12 default).2.2.2.length = 3 := by
-  decide +kernel
+  native_decide
 
 namespace VkData
 

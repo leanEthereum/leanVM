@@ -32,9 +32,9 @@ private theorem one_shl (y : BitVec 64) (hy : y.toNat < 64) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 1) y = BitVec.ofNat 64 (2 ^ y.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64, shiftCount_of_lt y hy]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, toNat_ofNat_lt (by decide), Nat.one_mul,
-    toNat_ofNat_lt (Nat.pow_lt_pow_right (by decide) hy)]
-  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hy)
+  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, toNat_ofNat_lt (by native_decide), Nat.one_mul,
+    toNat_ofNat_lt (Nat.pow_lt_pow_right (by native_decide) hy)]
+  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) hy)
 
 variable [Host] {k : Nat}
 
@@ -73,7 +73,7 @@ private theorem short_return (hp : Placed code k) {m0 : MachineData} {s : Machin
   · exact ⟨fun r hx ↦ (e r (by simp [mem_calleeRegs hx])).trans (hsv.1 r hx), hd ▸ hsv.2⟩
 
 omit [Host] in
-private theorem ewArg_one : ewArg 1#64 0#64 0#64 = 1 := by decide +kernel
+private theorem ewArg_one : ewArg 1#64 0#64 0#64 = 1 := by native_decide
 
 /-- **`eq_kernel` meets its contract.** -/
 theorem eqKernel_spec (hp : Placed code k)
@@ -86,7 +86,7 @@ theorem eqKernel_spec (hp : Placed code k)
   have hL : (NativeRustcX64.reg m0 .rcx).toNat = len m0 := rfl
   have hN : (NativeRustcX64.reg m0 .rsi).toNat = np m0 := rfl
   have hnO : NoWrap (out m0) (24 * len m0) := hO.1.2
-  have hp64 : 2 ^ np m0 < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) h64
+  have hp64 : 2 ^ np m0 < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) h64
   refine exec_then (hb0 hp) run_b0 (Env.wf_nil _) (by intro l h; cases h) (match_nil _)
     fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hk0, hax0, hdx0, hcx0, hr80, hr90⟩ := after_eq run_b0 ▸ b0_facts
@@ -115,7 +115,7 @@ theorem eqKernel_spec (hp : Placed code k)
     · refine ⟨fun r h ↦ (e2 r (by simp [mem_calleeRegs h])).trans (e1 r (by simp [mem_calleeRegs h])), ?_⟩
       rw [hd2, hd1]; exact fun _ h ↦ h
   have hpc1 := (hT (by simp; omega)).trans (lbl_3 hp)
-  have h112 : 112 ≤ eqKernelStack := by decide
+  have h112 : 112 ≤ eqKernelStack := by native_decide
   have h0 : 0 < len m0 := lt_of_lt_of_le (Nat.two_pow_pos _) hle
   let env := Env.ofMachine s1.data [(fb m0, 120), (out m0, 24)]
   have hk1 : Kept m0.dmem s1.data.dmem := by rw [hd1]; exact fun _ h ↦ h
@@ -135,7 +135,7 @@ theorem eqKernel_spec (hp : Placed code k)
   refine exec_at (hb2 hp) run_b2 hwf (by intro l h; cases h) hpc1 hm fun s2 hm2 hpc2 ↦ ?_
   obtain ⟨hk2, hw2, w20, w28, w216⟩ := after_eq run_b2 ▸ b2_facts
   simp only [PcOk, NativeRustcVmX64.Vm.EqKernel.b2_length] at hpc2
-  rw [eval_test, eval_reg, show env.regs .rcx = reg s1.data .rcx from rfl, hcx1, beq_ofNat _ (by decide), hN] at hpc2
+  rw [eval_test, eval_reg, show env.regs .rcx = reg s1.data .rcx from rfl, hcx1, beq_ofNat _ (by native_decide), hN] at hpc2
   obtain ⟨hT2, hFl2⟩ := pc_cond hpc2
   by_cases hz : np m0 = 0
   · have e2 := regs_eq_of hm hm2 hk2
@@ -145,11 +145,11 @@ theorem eqKernel_spec (hp : Placed code k)
       refine ⟨(e2 .rax (by simp)).trans (hm1.regs .rax _ hax0), ?_, ?_⟩
       · rw [e2 .rdx (by simp), hdx1, toNat_ofNat_lt hp64]
       · rw [← K_np, hz, K_zero, NativeRustcVm.ewsAt_singleton]
-        have a := ewAt_of_writes hm2 (r := 1) (o := 0) rfl (by decide) w20 w28 w216
+        have a := ewAt_of_writes hm2 (r := 1) (o := 0) rfl (by native_decide) w20 w28 w216
         simpa only [add_ofNat_zero, eval_lit, ewArg_one] using a
     · intro p h
       rw [← hd1]
-      exact same01 hm2 hwf (k0 := 0) (k1 := 24) (by decide) (by decide)
+      exact same01 hm2 hwf (k0 := 0) (k1 := 24) (by native_decide) (by native_decide)
         (fun w h' ↦ Or.inr (hw2 w h')) p (fun h' ↦ by unfold InRange at h'; omega)
         (fun h' ↦ h (Or.inl (in_out hnO h0 (by simpa only [Nat.mul_zero, add_ofNat_zero] using h'))))
     · exact ⟨fun r h ↦ (e2 r (by simp [mem_calleeRegs h])).trans (e1 r (by simp [mem_calleeRegs h])),
@@ -170,23 +170,23 @@ theorem eqKernel_spec (hp : Placed code k)
     · exact fun r h hn ↦ absurd (all_slotted r h) hn
     · intro p h
       rw [← hd1]
-      exact same01 hm3 hwf (by decide) (by decide) hmem p
+      exact same01 hm3 hwf (by native_decide) (by native_decide) hmem p
         (fun h' ↦ h (Or.inr (inRange_stack (F := 112) (n := 0) (k := 112) hS.1 h112 le_rfl
           (by simpa using h'))))
         (fun h' ↦ h (Or.inl (in_out hnO h0 (by simpa only [Nat.mul_zero, add_ofNat_zero] using h'))))
   have loc3 : Loc m0 s3.data.dmem := by
     refine ⟨?_, ?_, ?_, ?_⟩
-    · have a := fw_write hm3 (by decide) w8
+    · have a := fw_write hm3 (by native_decide) w8
       rwa [eval_reg, show env.regs .rdx = reg s1.data .rdx from rfl, hdx1] at a
-    · have a := fw_write hm3 (by decide) w16
+    · have a := fw_write hm3 (by native_decide) w16
       rwa [eval_reg, show env.regs .r9 = reg s1.data .r9 from rfl, hr91] at a
-    · have a := fw_write hm3 (by decide) w24
+    · have a := fw_write hm3 (by native_decide) w24
       have he : pointEnd.eval env = pt m0 + BitVec.ofNat 64 (24 * np m0) := by
         simp only [pointEnd, eval_add, eval_mul, eval_lit, eval_reg]
         change reg s1.data .rdi + ((reg s1.data .rcx + reg s1.data .rcx * 2#64) * 8#64) = _
         rw [ewBytesIndex, e1 .rdi (by simp), hcx1]
       rwa [he] at a
-    · have a := fw_write hm3 (by decide) w32
+    · have a := fw_write hm3 (by native_decide) w32
       rwa [eval_reg, show env.regs .r8 = reg s1.data .r8 from rfl, hr81] at a
   have hI0 : OInv m0 0 s3.data := by
     refine ⟨⟨bd3, loc3, Nat.pos_of_ne_zero hz, hm3.regs .rbp _ hbp3, ?_, hm3.regs .r14 _ h143⟩,
@@ -194,7 +194,7 @@ theorem eqKernel_spec (hp : Placed code k)
     · rw [show reg s3.data .r13 = _ from hm3.regs .r13 _ h133, eval_reg,
         show env.regs .rdi = reg s1.data .rdi from rfl, e1 .rdi (by simp), Nat.mul_zero, add_ofNat_zero]
     · rw [K_zero, NativeRustcVm.ewsAt_singleton]
-      have a := ewAt_of_writes hm3 (r := 1) (o := 0) rfl (by decide) w30 w38 w316
+      have a := ewAt_of_writes hm3 (r := 1) (o := 0) rfl (by native_decide) w30 w38 w316
       simpa only [add_ofNat_zero, eval_lit, ewArg_one] using a
   refine Sym.loop (fun n s ↦ s.pc = Host.addrOf (k + b6Offset) ∧ ∃ i, np m0 - i = n ∧ OInv m0 i s.data)
     (fun n s ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨hpc3.trans (lbl_5 hp), 0, rfl, hI0⟩

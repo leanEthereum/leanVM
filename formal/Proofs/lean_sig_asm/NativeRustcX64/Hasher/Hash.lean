@@ -84,7 +84,7 @@ theorem hash_spec (hp : Placed code k)
     intro p hpm
     have hle : 344 ≤ p.1 ∧ p.1 + 8 ≤ 368 := by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h <;> rw [h] <;> decide
+      rcases hpm with h | h | h <;> rw [h] <;> native_decide
     rw [Env.load_of_bytesAt (bs := (List.range 8).map (byteOf (reg m0 p.2))) (by simp) ?_,
       ofInt_ofBytes_byteOf]
     intro i hi

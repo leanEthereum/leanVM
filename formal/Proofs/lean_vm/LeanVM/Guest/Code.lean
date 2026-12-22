@@ -171,13 +171,13 @@ theorem chunked_spec {C : ℕ} (hC : 0 < C) {cs : List (List OffsetInstruction)}
 /-- The code of a well-chunked function has `len` instructions. -/
 theorem CompiledFunction.length_code {f : CompiledFunction} (h : f.WellChunked) : f.code.length =
     f.instructionCount :=
-  (chunked_spec (by decide) h).1
+  (chunked_spec (by native_decide) h).1
 
 /-- In a well-chunked function, `instructionAt` reads the code. -/
 theorem CompiledFunction.getElem?_code {f : CompiledFunction} (h : f.WellChunked) {i : ℕ} (hi : i <
     f.instructionCount) :
     f.code[i]? = some (f.instructionAt i) :=
-  (chunked_spec (by decide) h).2 i hi
+  (chunked_spec (by native_decide) h).2 i hi
 
 theorem consecutive_le {s e : ℕ} {fns : List CompiledFunction} (h : consecutive s fns e = true) :
     s ≤ e := by

@@ -71,7 +71,7 @@ noncomputable def cellPOk : Bool :=
   decide (cellPre.filterMap Main.Stmt.callS = []) &&
   decide (cellPre.filterMap Stmt.loadS = (List.range 128).map fun i => (V.n (val% «da_verify_cell» "lvals"), i))
 
-theorem cellp_ok : cellPOk = true := by decide +kernel
+theorem cellp_ok : cellPOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Da
@@ -255,7 +255,7 @@ theorem cellL_body_split : Fn.body (coreProgram.getD idx% «da_verify_blob_loop0
 theorem cellLP_straight : cellLP.all Main.Stmt.straight = true := rfl
 
 theorem cellL_loop : coreProgram.loop fn_idx% «da_verify_blob_loop0» = true := by
-  rw [Program.loop_of_find? c_idx]; decide +kernel
+  rw [Program.loop_of_find? c_idx]; native_decide
 
 /-- An iteration's calls: the cell check, then the tail call, taken unless `k + 1 = 128`. -/
 def cellLCalls (k : ℕ) : List Call :=
@@ -430,7 +430,7 @@ theorem cellL_completeAtTB {B : ℕ}
   exact h0.toDTB fun rd t rets hn hv hb => hT rd t _ rets hn rfl hv hb
 
 theorem cellL_body_mute : Stmt.muteList (fun _ => true)
-    (coreProgram.getD idx% «da_verify_blob_loop0» default).body = true := by decide +kernel
+    (coreProgram.getD idx% «da_verify_blob_loop0» default).body = true := by native_decide
 
 /-- **An iteration of the cell loop pops its callees' entries**: its cell's, then the next iteration's. -/
 theorem cellL_iter_pops {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}

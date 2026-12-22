@@ -104,7 +104,7 @@ theorem upd_step {lbl : Label}
   have hdn' : (reg st.data .rdx).toNat = len := by rw [hrdx']; exact toNat_ofNat_lt (by omega)
   have hrR : ∀ p, (InRange (reg st.data .rdi) 344 p ∨
       InRange (stackBelow st.data updateStack) updateStack p) → Stk m0 p ∧ ¬InvSlot m0 p :=
-    callee_R_ok g hrsp' (n' := updateStack) (by decide) (a := reg st.data .rdi) (len := 344)
+    callee_R_ok g hrsp' (n' := updateStack) (by native_decide) (a := reg st.data .rdi) (len := 344)
       (lo := 200) (by rw [hrdi', hh2]) (by omega) (by omega)
   obtain ⟨hat1, hat2, hat3, hat4, hat5⟩ := hat
   refine Eventually.done _ ⟨?_, ?_, ?_, ?_⟩
@@ -123,7 +123,7 @@ theorem upd_step {lbl : Label}
   · intro p hp1 hp2
     have hn2 : ¬(InRange (reg st.data .rdi) 344 p ∨
         InRange (stackBelow st.data updateStack) updateStack p) := fun hr => by
-      have := callee_R_bounds g hrsp' (n' := updateStack) (by decide) (a := reg st.data .rdi)
+      have := callee_R_bounds g hrsp' (n' := updateStack) (by native_decide) (a := reg st.data .rdi)
         (len := 344) (lo := 200) (by rw [hrdi', hh2]) (by omega) hr
       omega
     have hn1 : ¬Written env S' p := fun hw => by

@@ -87,7 +87,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     mask_eval (reg st1.data .rcx) hcx1 (by omega)
   have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4352 [] (fun _ ↦ 0) 0)).toNat = P := by
     show (reg st1.data .rdx).toNat = _; rw [hK1 .rdx (by simp)]; exact hrdx0
-  have hpow : 2 ^ (sl - 6) ≤ 2 ^ 38 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hpow : 2 ^ (sl - 6) ≤ 2 ^ 38 := Nat.pow_le_pow_right (by native_decide) (by omega)
   simp only [PcOk] at hpc2
   obtain ⟨-, hno2⟩ := pc_of (P := 2 ^ 64 ≤ (2 ^ (sl - 6) - 1) + P) hpc2
     (by rw [addC_eval, hmask, hdx1])
@@ -144,18 +144,18 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact hq
-  have hb4 : B m0 8 st4.data := hb3.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4304)
-    (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨Or.inr (hin q h), hF.R_frame (Or.inr (hin q h))⟩
+  have hb4 : B m0 8 st4.data := hb3.of_written hF.stack (by native_decide) hwf hm4 hok7 (L := 4304)
+    (by native_decide) slots_ge slots_le fun q h ↦ Or.inl ⟨Or.inr (hin q h), hF.R_frame (Or.inr (hin q h))⟩
   have hsame : NativeRustcVm.SameOutside st3.data.dmem st4.data.dmem (NativeRustcVm.InRange (oo m0) 24) :=
     fun q hq ↦ hm4.get?_mem0 hwf fun h ↦ hq (hin q h)
-  have w0 := wordAt_write hm4 (r := 0) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hw1 t ht)
-  have w8 := wordAt_write hm4 (r := 0) (o := 8) rfl (by decide) hw2
-  have w16 := wordAt_write hm4 (r := 0) (o := 16) rfl (by decide) hw3
+  have w0 := wordAt_write hm4 (r := 0) (o := 0) rfl (by native_decide) (fun t ht ↦ by simpa using hw1 t ht)
+  have w8 := wordAt_write hm4 (r := 0) (o := 8) rfl (by native_decide) hw2
+  have w16 := wordAt_write hm4 (r := 0) (o := 16) rfl (by native_decide) hw3
   rw [off_zero] at w0
   simp only [PcOk] at hpc4
   -- `b38`: the epilogue
   obtain ⟨hepi, hmem8⟩ := ok_b38
-  refine hb4.done hF.stack (by decide) (b38_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b38
+  refine hb4.done hF.stack (by native_decide) (b38_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b38
     (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_25_at)) (match0 hb4) hepi hmem8
     fun st5 hm5 hpc5 hrsp5 hsv5 hd5 ↦ ⟨hpc5, hrsp5, ?_⟩
   have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = 210 := by
@@ -200,11 +200,11 @@ theorem placementsOf_spec (hp : Placed code k)
   intro m0 hpre
   have hF := Facts.of_pre hpre
   refine Eventually.bind (entry hp hms hF) fun s1 ⟨hpc1, hI1⟩ ↦ ?_
-  refine Eventually.bind (loop1 hp hF (by decide) hpc1 hI1) fun s2 ⟨hpc2, hI2⟩ ↦ ?_
+  refine Eventually.bind (loop1 hp hF (by native_decide) hpc1 hI1) fun s2 ⟨hpc2, hI2⟩ ↦ ?_
   refine Eventually.bind (mid hp hms hso hF hpc2 hI2) fun s3 ⟨hpc3, hI3⟩ ↦ ?_
-  refine Eventually.bind (loop2 hp hF (by decide) hpc3 hI3) fun s4 ⟨hpc4, hI4⟩ ↦ ?_
+  refine Eventually.bind (loop2 hp hF (by native_decide) hpc3 hI3) fun s4 ⟨hpc4, hI4⟩ ↦ ?_
   refine Eventually.bind (to3 hp hF hpc4 hI4) fun s5 ⟨hpc5, hI5⟩ ↦ ?_
-  refine Eventually.bind (loop3 hp hF (by decide) hpc5 hI5) fun s6 ⟨hpc6, hI6⟩ ↦ ?_
+  refine Eventually.bind (loop3 hp hF (by native_decide) hpc5 hI5) fun s6 ⟨hpc6, hI6⟩ ↦ ?_
   refine Eventually.bind (to4 hp hF hpc6 hI6) fun s7 ⟨hpc7, hI7⟩ ↦ ?_
   refine Eventually.bind (loop4 hp hF hpc7 hI7) fun s8 ⟨hpc8, hI8⟩ ↦ ?_
   exact finish hp hF hpc8 hI8

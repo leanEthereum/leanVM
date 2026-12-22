@@ -73,34 +73,34 @@ public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 192 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 192) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false → (after b0 entryS).reg r = some (.reg r)) ∧
-    WordWritten (after b0 entryS) 0 8 (.reg .X0) := by decide +kernel
+    WordWritten (after b0 entryS) 0 8 (.reg .X0) := by native_decide
 
-public theorem first_slot : ∀ p ∈ slots, 96 ≤ p.1 ∧ p.1 + 8 ≤ 192 := by decide +kernel
+public theorem first_slot : ∀ p ∈ slots, 96 ≤ p.1 ∧ p.1 + 8 ≤ 192 := by native_decide
 
-public theorem b1_ok : localOK frameS (after b1 frameS) := by decide +kernel
-public theorem b2_ok : localOK frameS (after b2 frameS) := by decide +kernel
-public theorem b3a_ok : localOK frameS (after b3a frameS) ∧ keepR frameS (after b3a frameS) outer = true := by decide +kernel
+public theorem b1_ok : localOK frameS (after b1 frameS) := by native_decide
+public theorem b2_ok : localOK frameS (after b2 frameS) := by native_decide
+public theorem b3a_ok : localOK frameS (after b3a frameS) ∧ keepR frameS (after b3a frameS) outer = true := by native_decide
 public theorem b3b_ok : localOK termS (after b3b termS) ∧ keepR termS (after b3b termS) outer = true ∧
-    EWStore (after b3b termS) 16 (.load 1 8 8) (.load 1 16 8) (.load 1 24 8) := by decide +kernel
-public theorem b4_ok : localOK frameS (after b4 frameS) ∧ keepR frameS (after b4 frameS) inner = true := by decide +kernel
-public theorem b5a_ok : localOK frameS (after b5a frameS) ∧ keepR frameS (after b5a frameS) inner = true := by decide +kernel
+    EWStore (after b3b termS) 16 (.load 1 8 8) (.load 1 16 8) (.load 1 24 8) := by native_decide
+public theorem b4_ok : localOK frameS (after b4 frameS) ∧ keepR frameS (after b4 frameS) inner = true := by native_decide
+public theorem b5a_ok : localOK frameS (after b5a frameS) ∧ keepR frameS (after b5a frameS) inner = true := by native_decide
 public theorem b5b_ok : localOK elemS (after b5b elemS) ∧ keepR elemS (after b5b elemS) inner = true ∧
     EWStore (after b5b elemS) 72 (.load 1 0 8) (.load 1 8 8) (.load 1 16 8) ∧
-    (∀ i : Fin 24, findWrite 0 (40 + i.val) (after b5b elemS).mem = none) := by decide +kernel
-public theorem b6_ok : localOK frameS (after b6 frameS) ∧ keepR frameS (after b6 frameS) (.X28 :: outer) = true := by decide +kernel
+    (∀ i : Fin 24, findWrite 0 (40 + i.val) (after b5b elemS).mem = none) := by native_decide
+public theorem b6_ok : localOK frameS (after b6 frameS) ∧ keepR frameS (after b6 frameS) (.X28 :: outer) = true := by native_decide
 public theorem b7_ok : localOK colS (after b7 colS) ∧ keepR colS (after b7 colS) (.X19 :: outer) = true ∧
-    EWStore (after b7 colS) 40 (.load 0 16 8) (.load 0 24 8) (.load 0 32 8) := by decide +kernel
+    EWStore (after b7 colS) 40 (.load 0 16 8) (.load 0 24 8) (.load 0 32 8) := by native_decide
 public theorem b8_ok : localOK frameS (after b8 frameS) ∧ keepR frameS (after b8 frameS) inner = true ∧
     EWStore (after b8 frameS) 72 (.lit 0) (.lit 0) (.lit 0) ∧
-    (∀ i : Fin 24, findWrite 0 (40 + i.val) (after b8 frameS).mem = none) := by decide +kernel
-public theorem b9_ok : localOK frameS (after b9 frameS) ∧ keepR frameS (after b9 frameS) (.X28 :: outer) = true := by decide +kernel
-public theorem b10_ok : localOK frameS (after b10 frameS) ∧ keepR frameS (after b10 frameS) inner = true := by decide +kernel
-public theorem b11_ok : localOK frameS (after b11 frameS) := by decide +kernel
+    (∀ i : Fin 24, findWrite 0 (40 + i.val) (after b8 frameS).mem = none) := by native_decide
+public theorem b9_ok : localOK frameS (after b9 frameS) ∧ keepR frameS (after b9 frameS) (.X28 :: outer) = true := by native_decide
+public theorem b10_ok : localOK frameS (after b10 frameS) ∧ keepR frameS (after b10 frameS) inner = true := by native_decide
+public theorem b11_ok : localOK frameS (after b11 frameS) := by native_decide
 
 public theorem b12_ok : restores slots 192 (after b12 outS) = true ∧
     (∀ w ∈ (after b12 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     WordWritten (after b12 outS) 1 0 (.reg .X26) ∧
     WordWritten (after b12 outS) 1 8 (.reg .X25) ∧
-    WordWritten (after b12 outS) 1 16 (.reg .X24) := by decide +kernel
+    WordWritten (after b12 outS) 1 16 (.reg .X24) := by native_decide
 
 end NativeRustcVmArm.Layout.Evaluate

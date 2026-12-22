@@ -147,7 +147,7 @@ theorem walk (hp : Placed code k) (hR : Rest)
   have hlen : NativeRustcVm.WordAt m0.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 32)
       (progOf m0 m0.regs.X1 m0.regs.X2).len := by
     rw [programLen m0 g.hdr]
-    exact wordAt_wordOf (NativeRustcVm.Mapped.sub hPm (by decide))
+    exact wordAt_wordOf (NativeRustcVm.Mapped.sub hPm (by native_decide))
   have r1 : st1.data.regs.X1.toNat = (progOf m0 m0.regs.X1 m0.regs.X2).len.toNat :=
     congrArg UInt64.toNat (UInt64.toBitVec_inj.mp
       ((hm1.regs .X1 _ rfl).trans (load_wordAt (env := E) (r := 1) hlen)))
@@ -166,21 +166,21 @@ theorem walk (hp : Placed code k) (hR : Rest)
       · have := (inRange_nat g.tN).mp hi; omega
       · have := (inRange_nat g.aN).mp hi; omega) hs1
   -- `read_announced_sizes`.
-  have hN : readAnnouncedSizesStack ≤ 17984 := by decide
+  have hN : readAnnouncedSizesStack ≤ 17984 := by native_decide
   have hRo := h1.rodataAt g hN
   have hpre1 : ReadAnnouncedSizesPre (progOf m0 m0.regs.X1 m0.regs.X2).len.toNat a s st1.data := by
     unfold ReadAnnouncedSizesPre
     simp only [r0, r2]
     exact ⟨h1.stackOk g hN, hRo.rcAt, hRo, hts1, h1.tstateOk g hN, g.rt,
-      r1, h1.readable g (by decide) (by decide), h1.offStack g (by decide) (by decide) hN,
-      g.rodataApart (by decide) (by decide), g.rcApart (by decide) (by decide),
-      g.apartWT (by decide) (by decide), g.apartWA (by decide) (by decide)⟩
+      r1, h1.readable g (by native_decide) (by native_decide), h1.offStack g (by native_decide) (by native_decide) hN,
+      g.rodataApart (by native_decide) (by native_decide), g.rcApart (by native_decide) (by native_decide),
+      g.apartWT (by native_decide) (by native_decide), g.apartWA (by native_decide) (by native_decide)⟩
   refine call_then hpc1 (hras _ a s) hpre1 fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hres, hch, hsv⟩ := hpost
   simp only [r0, r2] at hres hch
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq
-    · exact wr_w g (o := 0) (n := NativeRustcVm.Layout.layoutBytes) (by decide) (by decide) hq
+    · exact wr_w g (o := 0) (n := NativeRustcVm.Layout.layoutBytes) (by native_decide) (by native_decide) hq
     · exact wr_t g hq
     · exact wr_stk h1 g hN hq
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b0Offset + b0.length = k + NativeRustcVmArm.Vm.VerifyExecution.b1Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b0_next]] at hpc2

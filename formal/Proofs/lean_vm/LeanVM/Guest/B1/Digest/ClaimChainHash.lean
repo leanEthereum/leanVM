@@ -77,9 +77,9 @@ theorem hash_frames (t : ℕ → List E) (h0 : t 0 = zeroRec) {a bb : ℕ} {FB F
     (hT : ChainR (t (a + bb)) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) true
       [d0, d1]) :
     HashR ((List.range a).flatMap FB ++ (List.range bb).flatMap FG ++ cs) [d0, d1] := by
-  have c2 := ChainR.frames (Bf := groupBlocks) (by decide) (by decide) (Nat.succ_pos (16 * cs.length / rate)) bb
+  have c2 := ChainR.frames (Bf := groupBlocks) (by native_decide) (by native_decide) (Nat.succ_pos (16 * cs.length / rate)) bb
     (fun j => t (a + j)) FG (fun j hj => ⟨by rw [(hG j hj).1]; rfl, (hG j hj).2⟩) hT
-  have c1 := ChainR.frames (Bf := bigBlocks) (by decide) (by decide)
+  have c1 := ChainR.frames (Bf := bigBlocks) (by native_decide) (by native_decide)
     (Nat.lt_of_lt_of_le (Nat.succ_pos _) (Nat.le_add_left _ _)) a t FB
     (fun j hj => ⟨by rw [(hB j hj).1]; rfl, (hB j hj).2⟩) c2
   have hlB := length_runs a fun j hj => (hB j hj).1

@@ -190,7 +190,7 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       have hl' : l ∈ ["memcpy", "memset"] := by simpa using List.mem_append_left ["memset"] hl
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl
-      · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 144) (by omega) (by decide)
+      · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 144) (by omega) (by native_decide)
       · exact ((Pre.got h).1 l hl').2.2.2 (hA m0, 48) (by simp)
       · have hbsize : 142424 + 24 * bus.point.size ≤ busBytes := by rw [busBytes_eq]; omega
         have hnowrap : (bA m0).toNat + busBytes ≤ 2 ^ 64 := (Pre.bs h).1.2

@@ -44,10 +44,10 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
   let p := m0.regs.X1.toBitVec
   let env := Env.ofMachine st.data [(base m0 320, 320), (p, 56), (ba.keccak, 8)]
   have hkin := h.keccakIn
-  have hK := NativeRustcVm.Layout.BufEWAt.of_same h.keccak.1 (same_of hN hf hkin) (by decide)
+  have hK := NativeRustcVm.Layout.BufEWAt.of_same h.keccak.1 (same_of hN hf hkin) (by native_decide)
   have hlen : v.kp.toList.length ≤ 36 := hK.1
   have hfa := frame_apart h h.basis
-  have hk8 : WhirIn m0 ba.keccak 8 basisWEvalStack := WhirIn.mono hkin (by decide)
+  have hk8 : WhirIn m0 ba.keccak 8 basisWEvalStack := WhirIn.mono hkin (by native_decide)
   have hfk := frame_apart h hk8
   have hbk : Apart m0.regs.X1.toBitVec 56 ba.keccak 8 :=
     NativeRustcVm.Apart.mono h.aparts.1 (Nat.le_refl _) (by unfold basisBytes; omega)
@@ -61,12 +61,12 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
     · exact hfa.symm
     · exact hfk.symm
   have wk : NativeRustcVm.WordAt st.data.dmem (p + BitVec.ofNat 64 32)
-      (UInt64.ofBitVec ba.keccak) := h.word hf 4 (by decide)
+      (UInt64.ofBitVec ba.keccak) := h.word hf 4 (by native_decide)
   have wr : NativeRustcVm.WordAt st.data.dmem (p + BitVec.ofNat 64 24)
-      (UInt64.ofBitVec ba.ring) := h.word hf 3 (by decide)
+      (UInt64.ofBitVec ba.ring) := h.word hf 3 (by native_decide)
   have hm : Match env (basisRead 32) st.data := by
     refine match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hS hs6 rfl, rfl,
-        fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
+        fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hf.sp]; simp [Sym.eval]) ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show st.data.regs.X22.toBitVec = _
       rw [ha.x22]; simp [Sym.eval]; rfl
@@ -95,12 +95,12 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
   have hx3 : st4.data.regs.X3 = UInt64.ofBitVec (ba.keccak + BitVec.ofNat 64 8) := reg_eq <| by
     refine (hm4.regs .X3 _ rfl).trans ?_
     sym_simp
-    rw [l2, l32, count_ult hlen (by decide)]
+    rw [l2, l32, count_ult hlen (by native_decide)]
     simp only [↓reduceIte]
   have hx4 : st4.data.regs.X4 = v.kp.toList.length.toUInt64 := reg_eq <| by
     refine (hm4.regs .X4 _ rfl).trans ?_
     sym_simp
-    rw [l2, count_ult hlen (by decide)]
+    rw [l2, count_ult hlen (by native_decide)]
     simp only [↓reduceIte]
     rfl
   have hx5 : st4.data.regs.X5 = UInt64.ofBitVec (ba.ring + BitVec.ofNat 64 24) := reg_eq <| by
@@ -116,7 +116,7 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
   have hlen' : v.kp.toList.length.toUInt64.toNat = v.kp.toList.length :=
     natCast_toUInt64_toNat (by omega)
   have hpre : RingClaimWeightPre st4.data := by
-    refine ⟨hf4.stackOk hS (by decide) hs2, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hf4.stackOk hS (by native_decide) hs2, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hx4, hlen']; exact hlen
     · rw [hx7]; have hl := h.pre.2.2.2.1; change _ ≤ 30 at hl; omega
     · unfold SliceOk
@@ -126,7 +126,7 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
       exact h.argOk hf4 (WhirIn.sub h.ringIn (by unfold ringWBytes; omega)) hs2
     · rw [hx6, hx7]; exact h.argOk hf4 h.point hs2
     · show Readable _ _ _ ∧ OffStack _ _ _ _
-      rw [hx0]; exact frame_arg h hf4 (by decide) hs2
+      rw [hx0]; exact frame_arg h hf4 (by native_decide) hs2
   have hk4 : ∀ r, calleeSaved r = true → st4.data.regs.getXReg r = st.data.regs.getXReg r := by
     intro r hr
     cases r <;> simp [calleeSaved] at hr <;> first
@@ -134,8 +134,8 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
       | exact reg_of hm4 (r := .X22) (v := .ptr 1 0) rfl (by
           show _ = st.data.regs.X22.toBitVec
           rw [ha.x22]; simp [Sym.eval]; rfl)
-  refine Fr.leafIn hf4 hN hs2 (lo := 72) (n := 32) (by decide) (fun _ h ↦ absurd h (by simp))
-    (by decide) (fun _ h ↦ h.elim) hrcw hpc4 hpre (fun m' hq ↦ ⟨?_, hq.2.2⟩)
+  refine Fr.leafIn hf4 hN hs2 (lo := 72) (n := 32) (by native_decide) (fun _ h ↦ absurd h (by simp))
+    (by native_decide) (fun _ h ↦ h.elim) hrcw hpc4 hpre (fun m' hq ↦ ⟨?_, hq.2.2⟩)
     fun m5 hf5 hq5 hcs5 ↦ ?_
   · refine NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ ?_
     rcases hq with hq | hq
@@ -162,10 +162,10 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
       rw [hx0, e1, e2, e3, h.xpt_eq hf4 hx6 hx7] at h1
       exact h1
     · have he : NativeRustcVm.EWAt st4.data.dmem (addr m0 152) (sAt b.scales 0) := by
-        rw [hm4.dmem_eq hwf (by decide +kernel)]; exact ha.scale
+        rw [hm4.dmem_eq hwf (by native_decide)]; exact ha.scale
       have hc := hq5.2.1
       rw [show st4.data.regs.X0.toBitVec = addr m0 72 from hx0] at hc
-      exact call_keep (le_trans hs2 hN) hf4.sp (by decide) (by decide) (by decide) he hc
+      exact call_keep (le_trans hs2 hN) hf4.sp (by native_decide) (by native_decide) (by native_decide) he hc
 
 end
 

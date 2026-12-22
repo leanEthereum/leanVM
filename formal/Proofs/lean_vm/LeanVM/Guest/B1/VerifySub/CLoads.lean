@@ -47,9 +47,9 @@ def VsLoadOk (q : V × ℕ) : Prop :=
 
 instance (q : V × ℕ) : Decidable (VsLoadOk q) := by unfold VsLoadOk; infer_instance
 
-theorem vs_loadCls : ∀ q ∈ vsCPre.filterMap Stmt.loadS, VsLoadOk q := by decide +kernel
+theorem vs_loadCls : ∀ q ∈ vsCPre.filterMap Stmt.loadS, VsLoadOk q := by native_decide
 
-theorem vs_readPtrs_w : ∀ r ∈ vsReadPtrs, r.1 ∈ vsWVars := by decide +kernel
+theorem vs_readPtrs_w : ∀ r ∈ vsReadPtrs, r.1 ∈ vsWVars := by native_decide
 
 /-- **The regions a valuation's loads read**: the words at the oracle's pointers, the deferred claim's
 cells, the push blocks' squares. -/
@@ -75,7 +75,7 @@ theorem vs_loadsIn (D : VsSecData rd w args) {R : ℕ → Prop} (hR : VsReadsIn 
   · obtain ⟨x, hx, hR'⟩ := hR.out
     refine ⟨x + q.2, ?_, hR' _ h2⟩
     rw [h1, vs_p5 D.hl, hx, Main.addr_ofK]
-  · have hsrc : ∀ b < nPush, Tables.blockKappaSrc.getD b 0 < 8 := by decide +kernel
+  · have hsrc : ∀ b < nPush, Tables.blockKappaSrc.getD b 0 < 8 := by native_decide
     obtain ⟨i, hi, hR'⟩ := hR.push b hb
     refine ⟨i, ?_, hR'⟩
     rw [h1, h2, vs_pushP D.hl hb, vs_kbV D _ (hsrc b hb), vs_p4 D.hl, hi]

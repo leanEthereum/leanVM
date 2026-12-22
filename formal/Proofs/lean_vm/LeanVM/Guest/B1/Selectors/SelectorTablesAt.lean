@@ -37,14 +37,14 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 def stOut (ept ept1 : ℕ) (p p1 : List E) : List E → Layout → Prop := fun rets L =>
   ∃ ese : ℕ, rets = [ofK (addressOfIndex ese)] ∧ L = stOwn ept ept1 ese p p1
 
-theorem st_flat : stPre.all Stmt.flat = true := by decide +kernel
+theorem st_flat : stPre.all Stmt.flat = true := by native_decide
 
-theorem st_addrs : stPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+theorem st_addrs : stPre.filterMap Main.Stmt.addrS = [] := by native_decide
 
 theorem st_allocs : stPre.filterMap Main.Stmt.allocSz = [(.n (val% «selector_tables» "sel_eq"), .inl 256)] := by
-  decide +kernel
+  native_decide
 
-theorem st_not_loop : coreProgram.loop fn_idx% «selector_tables» = false := by decide +kernel
+theorem st_not_loop : coreProgram.loop fn_idx% «selector_tables» = false := by native_decide
 
 /-- **`selector_tables` is complete within its frame and buffer**: on the point's runs, at every
 frame pointer, its buffer at the bump allocator's position, returned. -/
@@ -96,7 +96,7 @@ theorem selector_tables_completeAtB (fs : FnId → ℕ) (cert : FnId → V → �
     simp only [flatCalls, this, List.map_nil]
     match outs, ho with
     | [], _ => exact True.intro
-  · rw [flatMap_loadsEv _ stPre (by decide +kernel)]
+  · rw [flatMap_loadsEv _ stPre (by native_decide)]
     intro q hq
     obtain ⟨s, hs, hq⟩ := List.mem_filterMap.mp hq
     rcases stKind_cases (hkind s hs) with ⟨_, rfl⟩ | ⟨d, o, h | h, ho⟩ | ⟨o, rfl, ho, -⟩ |

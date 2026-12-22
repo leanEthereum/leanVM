@@ -148,7 +148,7 @@ theorem ls_ok : (atomsRet (fn% «list_split»).body).map Prod.snd = some [.n (va
     lsAtoms.any (isCopyAt (.n (val% «list_split» "s9#0")) (.n (val% «list_split» "split[0]"))) = true ∧
     lsAtoms.any (isCopyAt (.n (val% «list_split» "s9#0[1]")) (.n (val% «list_split» "split[1]"))) = true ∧
     lsAtoms.any (isCopyAt (.n (val% «list_split» "s9#0[2]")) (.n (val% «list_split» "split[2]"))) = true := by
-  decide +kernel
+  native_decide
 
 /-- **A valid `list_split` pops its returns.** -/
 theorem list_split_pops {t : Tree} {args rets : List E} (hn : t.name = fn_idx% «list_split»)
@@ -244,7 +244,7 @@ theorem lp_find1 : coreProgram.find? fn_idx% «claim_list_chain_loop1» = some f
 
 theorem lp_ok : grpPopsOk (fn% «claim_list_chain_loop0») fn_idx% «claim_list_chain_loop0» claimBig = true ∧
     grpPopsOk (fn% «claim_list_chain_loop1») fn_idx% «claim_list_chain_loop1» claimGroup = true := by
-  decide +kernel
+  native_decide
 
 /-! ## The last claims -/
 
@@ -257,9 +257,9 @@ def lastPopsOk (k : ℕ) (fn : Fn) : Bool :=
 
 theorem cl_find : ∀ k < claimGroup, ∃ fn, coreProgram.find? (clNames.getD k 0) = some fn ∧
     lastPopsOk k fn = true := by
-  have h0 := find_run (l := clNames) (j0 := idx% «claim_list_last__L0») (n := claimGroup) (by decide +kernel)
+  have h0 := find_run (l := clNames) (j0 := idx% «claim_list_last__L0») (n := claimGroup) (by native_decide)
   have k0 : ∀ k < claimGroup, lastPopsOk k (coreProgram.getD (idx% «claim_list_last__L0» + k) default) = true := by
-    decide +kernel
+    native_decide
   exact fun k hk => ⟨_, h0 k hk, k0 k hk⟩
 
 /-- **`claim_list_last__L{k}`** called on `[sp, g^e]` pops claims `0 ..< k` of the table at `g^e`. -/
@@ -311,9 +311,9 @@ theorem tail_shape : (fn% «claim_list_tail»).params = tlPar ∧ (fn% «claim_l
   refine ⟨?_, ?_⟩ <;> kernel_rfl
 
 theorem tl_names : ∀ r < claimGroup, clNames[r]! = clNames.getD r 0 := by
-  decide +kernel
+  native_decide
 
-theorem tail_noWit : Stmt.noWitList tlBody = true := by decide +kernel
+theorem tail_noWit : Stmt.noWitList tlBody = true := by native_decide
 
 /-- **`claim_list_tail`** called on `[sp, g^e, g^r]`, `r < CLAIM_GROUP`, pops claims `0 ..< r` of the table at
 `g^e`: its dispatch's `claim_list_last__L{r}`'s. -/
@@ -357,7 +357,7 @@ theorem tail_pops {r : ℕ} (hr : r < claimGroup) {t : Tree} {sp : E} {e : ℕ} 
 /-! ## `claim_list_chain` -/
 
 theorem chPre_pops : chPre.all flatNE = true ∧ chPre.filterMap Main.Stmt.popS = [none, none, none] := by
-  decide +kernel
+  native_decide
 
 /-- The words `claim_list_chain`'s run computes before its calls. -/
 theorem chPre_atoms : monoIs (atomsIn chPre) (.n (val% «claim_list_chain» "mid_entries"))
@@ -366,7 +366,7 @@ theorem chPre_atoms : monoIs (atomsIn chPre) (.n (val% «claim_list_chain» "mid
       (.n (val% «claim_list_chain» "entries_ptr") ::
         List.replicate (claimCells * claimBig) (.n (val% «claim_list_chain» "bigs")) ++
         List.replicate (claimCells * claimGroup) (.n (val% «claim_list_chain» "groups"))) = true := by
-  decide +kernel
+  native_decide
 
 /-- **A valid tree of `claim_list_chain` on `n` claims at `g^eP`, of honest shape,** pops the `n` claims of the table
 at `g^eP`. -/
@@ -456,7 +456,7 @@ theorem cd_params : (fn% «claim_list_digest»).params =
     [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g")] := by
   kernel_rfl
 
-theorem cl_noWit : Stmt.noWitList (Fn.body fn% «claim_list_digest») = true := by decide +kernel
+theorem cl_noWit : Stmt.noWitList (Fn.body fn% «claim_list_digest») = true := by native_decide
 
 /-- **A valid tree of `claim_list_digest` on `n` claims at `g^eP`, of honest shape,** pops the split, then the `n`
 claims of the table at `g^eP`. -/

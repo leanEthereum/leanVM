@@ -62,10 +62,10 @@ private theorem same_stores {S : SState} {d' : MachineData} (hwf : (envOf m d).W
   rcases hz' with ⟨hr, hend⟩ | ⟨hr, hend⟩
   · rw [hr] at hb
     cases hb
-    exact .inl (inRange_off_self (by omega) (by decide))
+    exact .inl (inRange_off_self (by omega) (by native_decide))
   · rw [hr] at hb
     cases hb
-    exact .inr (inRange_off_self (by omega) (by decide))
+    exact .inr (inRange_off_self (by omega) (by native_decide))
 
 private theorem success_claim (c : EW) (hc : EWAt d.dmem (off (outA m) 8) c) {d' : MachineData}
     (hm : Match (envOf m d) (after b5 (after b4 resultS)) d') : EWAt d'.dmem (pA m) c := by
@@ -81,10 +81,10 @@ private theorem success_claim (c : EW) (hc : EWAt d.dmem (off (outA m) 8) c) {d'
     simpa only [Sym.eval, hload, UInt64.ofBitVec_toBitVec] using hv
   rw [NativeRustcVm.ewAt_iff]
   refine ⟨?_, ?_, ?_⟩
-  · have hh := hw 0 (by decide) _ (by simpa [off_off] using hcast.1)
+  · have hh := hw 0 (by native_decide) _ (by simpa [off_off] using hcast.1)
     simpa [off_zero] using hh
-  · exact hw 1 (by decide) _ (by simpa [off_off] using hcast.2.1)
-  · exact hw 2 (by decide) _ (by simpa [off_off] using hcast.2.2)
+  · exact hw 1 (by native_decide) _ (by simpa [off_off] using hcast.2.1)
+  · exact hw 2 (by native_decide) _ (by simpa [off_off] using hcast.2.2)
 
 omit [Host] in
 private theorem low_byte_one (x : BitVec 64) : (BinOp.apply .merge .W8 x 1#64).toNat % 256 = 1 := by
@@ -107,7 +107,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
     h.1.1 (Nat.le_add_right 96 sumcheckPlainStack)
   have tag32 (b : UInt64) (hb : b = 0 ∨ b = 1) (hw : WordAt st.data.dmem (outA m) b) :
       (envOf m st.data).load 0 32 4 = BitVec.ofNat 64 b.toNat := Transcript.load4_of_tag hb hw
-  refine exec_at (Transcript.infix_of b4_in_code (by decide) hp) run_b4 hwf
+  refine exec_at (Transcript.infix_of b4_in_code (by native_decide) hp) run_b4 hwf
     (by intro l hh; cases hh) hpc (result_match hf hrbx) fun st4 hm4 pc4 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply] at pc4
   cases x with
@@ -115,7 +115,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
     simp only [tag32 0 (.inl rfl) hx] at pc4
     change st4.pc = Labels.label label_6 at pc4
     rw [hp.label label_6_at] at pc4
-    refine exec_at (Transcript.infix_of b6_in_code (by decide) hp) (exec_after run_b4 run_b6)
+    refine exec_at (Transcript.infix_of b6_in_code (by native_decide) hp) (exec_after run_b4 run_b6)
       hwf (by intro l hh; cases hh) pc4 hm4 fun st6 hm6 pc6 ↦ .done _ ?_
     have hs : Match (envOf m st.data) (after b6 (after b4 resultS)) st6.data := after_eq run_b6 ▸ hm6
     obtain ⟨hsv, hsp⟩ := hf.epilogue hwf hs failure_epi
@@ -132,7 +132,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
     have hz : st4.pc = Host.addrOf (k + b5Offset) := by
       change st4.pc = Host.addrOf (k + b4Offset + b4.length) at pc4
       rwa [Nat.add_assoc, b4_next] at pc4
-    refine exec_at (Transcript.infix_of b5_in_code (by decide) hp) (exec_after run_b4 run_b5)
+    refine exec_at (Transcript.infix_of b5_in_code (by native_decide) hp) (exec_after run_b4 run_b5)
       hwf (by intro l hh; cases hh) hz hm4 fun st5 hm5 pc5 ↦ .done _ ?_
     have hs : Match (envOf m st.data) (after b5 (after b4 resultS)) st5.data := after_eq run_b5 ▸ hm5
     obtain ⟨hsv, hsp⟩ := hf.epilogue hwf hs success_epi

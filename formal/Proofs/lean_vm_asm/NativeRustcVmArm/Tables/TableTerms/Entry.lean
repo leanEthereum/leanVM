@@ -99,7 +99,7 @@ theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   refine ⟨hfr, ?_, (ev1 r26).trans rfl, ?_, ?_, ?_, ?_,
     UInt64.toBitVec_inj.mp ((ev1 r19).trans rfl), UInt64.toBitVec_inj.mp ((ev1 r24).trans rfl),
     UInt64.toBitVec_inj.mp ((ev1 r29).trans rfl), rfl, rfl,
-    ts_keep h (i := 0) (by decide) hfrF.kept hfrF.same
+    ts_keep h (i := 0) (by native_decide) hfrF.kept hfrF.same
       (fun q hq ↦ hq.elim (fun hs ↦ .inl hs) False.elim) (Pre.ts h), fun j hj ↦ by cases hj⟩
   · intro p hp
     simp only [cws, List.mem_cons, List.not_mem_nil, or_false] at hp

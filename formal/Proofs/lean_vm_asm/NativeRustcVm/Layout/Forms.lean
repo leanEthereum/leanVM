@@ -82,16 +82,16 @@ theorem terms_window (i : Nat) (hi : i < Data.allForms.length) :
 /-! ## The data's sizes -/
 
 set_option Elab.async false in
-theorem allForms_length : Data.allForms.length = 727 := by decide +kernel
+theorem allForms_length : Data.allForms.length = 727 := by native_decide
 
 set_option Elab.async false in
-theorem terms_length : Data.terms.length = 1103 := by decide +kernel
+theorem terms_length : Data.terms.length = 1103 := by native_decide
 
 set_option Elab.async false in
 /-- Every monomial of the data has at most two columns, each fitting in its `u16` field. -/
 theorem allForms_terms : ∀ f ∈ Data.allForms, ∀ t ∈ f.terms, t.1.length ≤ 2 ∧
     ∀ c ∈ t.1, c < 2 ^ 16 := by
-  decide +kernel
+  native_decide
 
 /-- Form `i`'s start in `TERMS`. -/
 abbrev formStart (i : Nat) : Nat := ((Data.allForms.take i).map fun f ↦ f.terms.length).sum
@@ -141,7 +141,7 @@ theorem termWAt_ofMono {d : Mem 64} {a : BitVec 64} {mc : List Nat × E}
   have h1 := h.right.left
   have h2 := h.right.right.left
   have hc := h.right.right.right.right
-  simp only [shortBytes, List.length_take, length_wordBytes, Nat.min_eq_left (show 2 ≤ 8 by decide),
+  simp only [shortBytes, List.length_take, length_wordBytes, Nat.min_eq_left (show 2 ≤ 8 by native_decide),
     NativeRustcVm.addr_add_add] at h1 h2 hc
   refine ⟨by simpa using hlen, by simpa using h0, fun i hi ↦ ?_, fun i hi ↦ ?_, hc⟩
   · simp only [List.size_toArray] at hi

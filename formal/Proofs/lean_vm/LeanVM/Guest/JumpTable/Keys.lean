@@ -17,7 +17,7 @@ open LeanVM.Guest
 public section
 
 set_option maxRecDepth 100000 in
-theorem jtKeys : allEntries keysOk Data.jtTrie 1 0 = true := by decide +kernel
+theorem jtKeys : allEntries keysOk Data.jtTrie 1 0 = true := by native_decide
 
 end
 end LeanVM.Guest.JumpTable

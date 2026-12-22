@@ -43,7 +43,7 @@ theorem keccakPi_spec [Host] {k : Nat} (hp : Placed code k) :
   obtain ⟨n, hn, rfl⟩ : ∃ n : Nat, n < 2 ^ 64 ∧ x = BitVec.ofNat 64 n :=
     ⟨x.toNat, x.isLt, by simp⟩
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at hx ⊢
-  interval_cases n <;> decide
+  interval_cases n <;> native_decide
 
 end
 

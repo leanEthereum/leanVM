@@ -100,12 +100,12 @@ theorem match_regs [Labels] (m : MachineData) : Match (Env.ofMachine m []) regsS
 
 theorem match_frame [Labels] (h : RingWeightPre m0) (hf : WFr m0 m) :
     Match (Env.ofMachine m [(fb m0, 1088)]) frameS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), trivial⟩
     (by rw [hf.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 theorem wf_frame (h : RingWeightPre m0) (hf : WFr m0 m) :
     (Env.ofMachine m [(fb m0, 1088)]).WF :=
-  win_wf1 ⟨fun i hi ↦ hf.kept _ (frame_mapped h.1 (by decide) i hi), fbw h⟩
+  win_wf1 ⟨fun i hi ↦ hf.kept _ (frame_mapped h.1 (by native_decide) i hi), fbw h⟩
 
 theorem wf_three {a b c : BitVec 64} {n p q : Nat}
     (ha : Readable m a n) (hb : Readable m b p) (hc : Readable m c q)
@@ -193,8 +193,8 @@ theorem FrameSame.word {d d' : DataMem} {lo hi o : Nat} {x : UInt64}
 
 theorem Meta.frame (hm : Meta m0 m) (hx20 : m'.regs.X20 = m.regs.X20)
     {lo hi : Nat} (hs : FrameSame m0 m.dmem m'.dmem lo hi) (hlo : 40 ≤ lo) : Meta m0 m' :=
-  ⟨hx20.trans hm.x20, hs.word hm.bytes (by decide) (Or.inl (by omega)),
-    hs.word hm.count (by decide) (Or.inl (by omega))⟩
+  ⟨hx20.trans hm.x20, hs.word hm.bytes (by native_decide) (Or.inl (by omega)),
+    hs.word hm.count (by native_decide) (Or.inl (by omega))⟩
 
 theorem apartCall (h : RingWeightPre m0) (hf : WFr m0 m) {o n N : Nat}
     (ho : o + n ≤ 1088) (hN' : 1088 + N ≤ ringWeightStack) :

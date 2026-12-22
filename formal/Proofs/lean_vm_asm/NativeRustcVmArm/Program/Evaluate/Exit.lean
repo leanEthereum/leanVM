@@ -72,10 +72,10 @@ theorem fail13 (hp : Placed code k) (h : P m0) {st : MachineState}
   obtain ⟨-, -, -, hk13, hall13, hw13⟩ := f_out
   refine exec_at hk run_b13 hwf hpc hm₀ fun st' hm hpc' ↦ ?_
   rw [← after_eq run_b13] at hm
-  have hfr' := out_block h hfr hm₀ hm hwf rfl hk13 rfl (by decide) hall13
+  have hfr' := out_block h hfr hm₀ hm hwf rfl hk13 rfl (by native_decide) hall13
   refine exit14 hp h (hpc'.trans (by rw [Nat.add_assoc, b13_next])) hfr' ?_
   rw [hres]
-  have := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 0)
+  have := Match.wordAt_write hm (r := 1) (o := 0) rfl (by native_decide) (v := .lit 0)
     fun i hi ↦ by rw [Nat.zero_add]; exact hw13 i hi
   rw [NativeRustcVm.addr_add_zero] at this
   exact this
@@ -97,13 +97,13 @@ theorem done11 (hp : Placed code k) (h : P m0) {st : MachineState}
     rw [show Labels.label label_10 = Host.addrOf (k + b14Offset) from
       hp.label (j := b14Offset) label_10_at])) hfr' ?_
   rw [hres]
-  have w0 := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 1)
+  have w0 := Match.wordAt_write hm (r := 1) (o := 0) rfl (by native_decide) (v := .lit 1)
     fun i hi ↦ by rw [Nat.zero_add]; exact (hw11 i hi).1
-  have w8 := Match.wordAt_write hm (r := 1) (o := 8) rfl (by decide) (v := .reg .X27)
+  have w8 := Match.wordAt_write hm (r := 1) (o := 8) rfl (by native_decide) (v := .reg .X27)
     fun i hi ↦ (hw11 i hi).2.1
-  have w16 := Match.wordAt_write hm (r := 1) (o := 16) rfl (by decide) (v := .reg .X28)
+  have w16 := Match.wordAt_write hm (r := 1) (o := 16) rfl (by native_decide) (v := .reg .X28)
     fun i hi ↦ (hw11 i hi).2.2.1
-  have w24 := Match.wordAt_write hm (r := 1) (o := 24) rfl (by decide) (v := .reg .X26)
+  have w24 := Match.wordAt_write hm (r := 1) (o := 24) rfl (by native_decide) (v := .reg .X26)
     fun i hi ↦ (hw11 i hi).2.2.2
   rw [NativeRustcVm.addr_add_zero] at w0
   refine ⟨w0, NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_, ?_⟩⟩ <;>

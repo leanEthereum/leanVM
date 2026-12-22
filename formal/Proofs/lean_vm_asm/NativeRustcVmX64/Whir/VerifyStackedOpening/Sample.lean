@@ -116,11 +116,11 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
           rw [hc.r14, Env.base_ofMachine _ _ _ _ (r := 1) rfl,
             show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩
   refine h.run hp b16_in_code (List.cons_ne_nil _ _) hpc hok (hwf _) (hm _) run_b16 (o := 8)
-    (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
+    (by native_decide) (by native_decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
   have hd1 := hm1.dmem_eq (hwf _) rfl
   have hk1 : ∀ r ∈ cbRegs ++ [.rax, .r13], reg st1.data r = reg st.data r :=
     fun r hr ↦ kept_reg hm1 (show keeps (cbRegs ++ [.rax, .r13]) (after b16 tailS) = true by
-      rw [after_eq run_b16]; decide) hr
+      rw [after_eq run_b16]; native_decide) hr
   have hc1 := hc.keep hok1 hd1 fun r hr ↦ hk1 r (List.mem_append_left _ hr)
   -- The last claim's column.
   have hcol : ((Sym.loadx 1 0 (.bin .mul .W64 (.reg .rcx) (.lit 904)) 8).eval
@@ -144,8 +144,8 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
       (reg st2.data .rcx).toNat = bitAt layout cs (cs.size - 1) →
       Eventually (step1 Host.exe) R st2 := by
     intro st2 hpc2 hc2 hbx hcx
-    refine h.cbRun hp b19_in_code (List.cons_ne_nil _ _) hpc2 hc2 run_b19 (by decide +kernel) rfl
-      (by decide +kernel) fun st3 hc3 _ hm3 hpc3 ↦ ?_
+    refine h.cbRun hp b19_in_code (List.cons_ne_nil _ _) hpc2 hc2 run_b19 (by native_decide) rfl
+      (by native_decide) fun st3 hc3 _ hm3 hpc3 ↦ ?_
     simp only [PcOk] at hpc3
     refine cont st3 (hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.VerifyStackedOpening.b19_next)) ⟨hc3, ?_⟩
     rw [show reg st3.data .r13 = _ from hm3.regs .r13 _ rfl, eval_add64]
@@ -161,8 +161,8 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
   by_cases hgt : 209 < cs[cs.size - 1].column
   · simp only [hgt, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_14_at] at hpc1
-    refine h.cbRun hp b18_in_code (List.cons_ne_nil _ _) hpc1 hc1 run_b18 (by decide +kernel) rfl
-      (by decide +kernel) fun st2 hc2 _ hm2 hpc2 ↦ ?_
+    refine h.cbRun hp b18_in_code (List.cons_ne_nil _ _) hpc1 hc1 run_b18 (by native_decide) rfl
+      (by native_decide) fun st2 hc2 _ hm2 hpc2 ↦ ?_
     simp only [PcOk] at hpc2
     refine hb19 st2 (hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.VerifyStackedOpening.b18_next)) hc2 ?_ ?_
     · rw [show reg st2.data .r13 = _ from hm2.regs .r13 _ rfl]; exact hbx1
@@ -184,11 +184,11 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
         ⟨by show reg st1.data .rax = _; rw [hk1 .rax (by simp), hA.rax]; rfl, trivial⟩
     refine h.run hp b17_in_code (List.cons_ne_nil _ _)
       (hpc1.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.VerifyStackedOpening.b16_next)) hok1 (hok1.cnt_wf' h hj2) hm' run_b17
-      (o := 8) (by decide +kernel) (by decide) fun st2 hok2 _ hm2 hpc2 ↦ ?_
+      (o := 8) (by native_decide) (by native_decide) fun st2 hok2 _ hm2 hpc2 ↦ ?_
     have hd2 := hm2.dmem_eq (hok1.cnt_wf' h hj2) rfl
     have hk2 : ∀ r ∈ cbRegs ++ [.r13], reg st2.data r = reg st1.data r :=
       fun r hr ↦ kept_reg hm2 (show keeps (cbRegs ++ [.r13]) (after b17 tail2S) = true by
-        rw [after_eq run_b17]; decide) hr
+        rw [after_eq run_b17]; native_decide) hr
     simp only [PcOk] at hpc2
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_15_at] at hpc2
     refine hb19 st2 hpc2 (hc1.keep hok2 hd2 fun r hr ↦ hk2 r (List.mem_append_left _ hr)) ?_ ?_
@@ -202,11 +202,11 @@ theorem tail_b15 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b20Offset) → AtB20 a s layout cs m0 st'.data →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  refine h.cbRun hp b15_in_code (List.cons_ne_nil _ _) hpc hA.cb run_b15 (by decide +kernel) rfl
-    (by decide +kernel) fun st1 hc1 _ hm1 hpc1 ↦ ?_
+  refine h.cbRun hp b15_in_code (List.cons_ne_nil _ _) hpc hA.cb run_b15 (by native_decide) rfl
+    (by native_decide) fun st1 hc1 _ hm1 hpc1 ↦ ?_
   have hk1 : ∀ r ∈ [Reg64.rax, .rcx, .r13], reg st1.data r = reg st.data r :=
     fun r hr ↦ kept_reg hm1 (show keeps [.rax, .rcx, .r13] (after b15 regS) = true by
-      rw [after_eq run_b15]; decide) hr
+      rw [after_eq run_b15]; native_decide) hr
   have hA1 : AtB15 a s layout cs m0 st1.data :=
     ⟨hc1, (hk1 .rax (by simp)).trans hA.rax, (hk1 .rcx (by simp)) ▸ hA.rcx,
       (hk1 .r13 (by simp)) ▸ hA.r13⟩

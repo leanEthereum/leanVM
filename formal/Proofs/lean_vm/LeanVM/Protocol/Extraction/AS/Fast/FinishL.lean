@@ -44,7 +44,7 @@ theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × 
 
 /-- Every certificate of an admissible shape has at most `63` variables and rate bits. -/
 theorem certsOf_small : ∀ μ < 31, ∀ R < 5, ∀ c ∈ Whir.Params.certsOf μ R, c.κ + c.R < 64 := by
-  decide +kernel
+  native_decide
 
 /-- An admissible shape's levels have fewer than `64` variables and rate bits. -/
 theorem lvC_lt64 {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
@@ -56,7 +56,7 @@ theorem lvC_lt64 {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
       exact certsOf_small μ (by have := h.2.1; unfold Whir.maxLogStack at this; omega) R
         (by have := h.2.2.2; omega) _ (List.getElem_mem hi)
     · rw [List.getD_eq_default _ _ hi]
-      decide
+      native_decide
   simp only [lvC, Whir.Params.codesOf, Whir.Params.mkCode]
   split_ifs <;> simp only <;> omega
 
@@ -106,8 +106,8 @@ theorem finishFL_eq (prog : LeanIsaProgram) (input : PublicInput)
     | some T =>
       simp only [Option.bind_some]
       split_ifs
-      · exact candidateD_eq (hk.fresh (by decide) (by decide) hm)
-          (hk.fresh (by decide) (by decide) hc) _ _ _ _
+      · exact candidateD_eq (hk.fresh (by native_decide) (by native_decide) hm)
+          (hk.fresh (by native_decide) (by native_decide) hc) _ _ _ _
       · rfl
   · rfl
 

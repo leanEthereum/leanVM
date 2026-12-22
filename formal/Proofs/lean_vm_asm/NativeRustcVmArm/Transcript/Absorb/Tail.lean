@@ -17,7 +17,7 @@ open NativeRustcVm.Transcript NativeVm.Model NativeRustcArm LeanVM.Parameters Le
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by native_decide
 
 /-- The absorb's outputs: the sponge and the stack. -/
 abbrev Out (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -54,7 +54,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
     rw [hx i (by simpa [NativeRustcVm.ewBytes, length_wordBytes] using hi)]
     rfl
   have hwf : (frameEnv m0 st.data 32 [(p, 368), (a, 24)]).WF := by
-    refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by decide)) hf.kept, hfnw⟩,
+    refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by native_decide)) hf.kept, hfnw⟩,
       ⟨Mapped.keeps hmap hf.kept, hnw⟩, ⟨hax, hxn⟩, trivial⟩ ?_
     refine List.Pairwise.cons (fun e he ↦ ?_) (List.pairwise_pair.mpr (Apart.symm' hxP))
     simp only [List.mem_cons, List.not_mem_nil, or_false] at he
@@ -62,7 +62,7 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
     · exact Apart.symm' hapF
     · exact Apart.symm' hxF
   have hm : Match (frameEnv m0 st.data 32 [(p, 368), (a, 24)]) (pushS n) st.data := by
-    refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, rfl, nofun,
+    refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, rfl, nofun,
       trivial⟩ (by rw [hf.sp]; exact (eval_ptr rfl).symm)
       ⟨known_ptr rfl hx19, ?_, known_ptr rfl hx21, trivial⟩ trivial trivial trivial
     show st.data.regs.X8.toBitVec = BitVec.ofNat 64 n
@@ -106,10 +106,10 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbSta
       rw [off_off, show 200 + 32 * n + 24 = 224 + 32 * n by omega]; exact h
   -- `b4`: the epilogue.
   have hwf4 : (frameEnv m0 st4.data 32 []).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by decide)) hf4.kept, hfnw⟩, trivial⟩
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by native_decide)) hf4.kept, hfnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm4' : Match (frameEnv m0 st4.data 32 []) exitS st4.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       (by rw [hf4.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf4
     (hpc4.trans (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.SpongeWAbsorb.b3_next])) hm4' fun st5 hm5 hpc5 => ?_

@@ -36,19 +36,19 @@ theorem word_bytes (a : Nat) (ha : a < 256) (j : Nat) (hj : j < 8) :
   match j, hj with
   | 0, _ => omega
   | 1, _ =>
-    exact byte_split _ _ (a * 282578800148737) (a * 1) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 282578800148737) (a * 1) (by native_decide) (by omega) (by omega) (by omega)
   | 2, _ =>
-    exact byte_split _ _ (a * 1103823438081) (a * 257) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 1103823438081) (a * 257) (by native_decide) (by omega) (by omega) (by omega)
   | 3, _ =>
-    exact byte_split _ _ (a * 4311810305) (a * 65793) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 4311810305) (a * 65793) (by native_decide) (by omega) (by omega) (by omega)
   | 4, _ =>
-    exact byte_split _ _ (a * 16843009) (a * 16843009) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 16843009) (a * 16843009) (by native_decide) (by omega) (by omega) (by omega)
   | 5, _ =>
-    exact byte_split _ _ (a * 65793) (a * 4311810305) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 65793) (a * 4311810305) (by native_decide) (by omega) (by omega) (by omega)
   | 6, _ =>
-    exact byte_split _ _ (a * 257) (a * 1103823438081) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 257) (a * 1103823438081) (by native_decide) (by omega) (by omega) (by omega)
   | 7, _ =>
-    exact byte_split _ _ (a * 1) (a * 282578800148737) (by decide) (by omega) (by omega) (by omega)
+    exact byte_split _ _ (a * 1) (a * 282578800148737) (by native_decide) (by omega) (by omega) (by omega)
 
 theorem u8_mod (n : Nat) : UInt8.ofNat (n % 256) = UInt8.ofNat n := by
   apply UInt8.toNat.inj
@@ -66,9 +66,9 @@ theorem byteOf_word (x : BitVec 64) {j : Nat} (hj : j < 8) :
   have hv : (BinOp.apply .mul .W64 (BitVec.ofNat 64 72340172838076673)
       (UnOp.apply (.zext .W8) .W32 x)).toNat = x.toNat % 256 * 72340172838076673 := by
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat, hz]
-    have : x.toNat % 256 < 256 := Nat.mod_lt _ (by decide)
+    have : x.toNat % 256 < 256 := Nat.mod_lt _ (by native_decide)
     omega
-  rw [byteOf_mod, hv, word_bytes _ (Nat.mod_lt _ (by decide)) j hj, u8_mod]
+  rw [byteOf_mod, hv, word_bytes _ (Nat.mod_lt _ (by native_decide)) j hj, u8_mod]
 
 /-- The byte `movb %sil` stores. -/
 theorem byteOf_sil (x : BitVec 64) : byteOf (UnOp.apply .trunc .W8 x) 0 = UInt8.ofNat x.toNat := by
@@ -148,7 +148,7 @@ theorem finish {st : MachineState} (hp : Placed code k) (hpre : MemsetPre m) (hd
     rw [inRange_iff hnd, toNat_add_ofNat _ _ (by have := hstk.2.1; omega)]
     omega
   refine Eventually.mono (ret_then (infix_of b8_in_code (by simp [b8]) hp) e8 rfl rfl rfl
-    (by decide) hd.pc hstk hd.rsp hslot) fun st' ⟨h1, h2, h3, h4, h5⟩ =>
+    (by native_decide) hd.pc hstk hd.rsp hslot) fun st' ⟨h1, h2, h3, h4, h5⟩ =>
     ⟨h1, h2, h4.trans hd.rax, ?_, ?_, hd.saved.trans h5⟩
   · show BytesAt _ _ (List.replicate _ _)
     rw [h3, replicate_eq]
@@ -202,7 +202,7 @@ theorem word_step (hp : Placed code k) (hpre : MemsetPre m) (h8 : len m % 8 = 0)
   have hdi : (dst m + BitVec.ofNat 64 i).toNat = (dst m).toNat + i :=
     toNat_add_ofNat _ _ (by omega)
   let env := Env.ofMachine st.data [(dst m + BitVec.ofNat 64 i, 8)]
-  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by decide) hle
+  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by native_decide) hle
   have hm : Match env sWord st.data := match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial
     ⟨by simp [eval_ix, hI.rax, ofNat_toNat_eq hI.rsi], trivial⟩
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) e7 hwf (fun _ h => nomatch h) hI.pc hm
@@ -214,7 +214,7 @@ theorem word_step (hp : Placed code k) (hpre : MemsetPre m) (h8 : len m % 8 = 0)
   have hrsi : (st'.data.regs.get64 .rsi).toNat = i + 8 := by
     rw [hm'.regs .rsi _ rfl]
     exact toNat_add_lit hI.rsi (by omega)
-  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by decide))
+  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by native_decide))
   have hw : ∀ j < 8, st'.data.dmem.get? (dst m + BitVec.ofNat 64 (i + j)) = some (fill m) := by
     intro j hj
     have h := hm'.bytesAt_write (r := 0) (o := 0) (n := 8) (b := dst m + BitVec.ofNat 64 i)
@@ -270,7 +270,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : Mach
   have hdi : (dst m + BitVec.ofNat 64 i).toNat = (dst m).toNat + i :=
     toNat_add_ofNat _ _ (by omega)
   let env := Env.ofMachine st.data [(dst m + BitVec.ofNat 64 i, 1)]
-  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by decide) hle
+  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by native_decide) hle
   have hm : Match env sByte st.data := match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial
     ⟨by simp [eval_ix, hI.rax, ofNat_toNat_eq hI.rcx], trivial⟩
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) e3 hwf (fun _ h => nomatch h) hI.pc hm
@@ -282,7 +282,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : Mach
   have hrcx : (st'.data.regs.get64 .rcx).toNat = i + 1 := by
     rw [hm'.regs .rcx _ rfl]
     exact toNat_add_lit' hI.rcx (by omega)
-  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by decide))
+  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by native_decide))
   have hw : ∀ j < 1, st'.data.dmem.get? (dst m + BitVec.ofNat 64 (i + j)) = some (fill m) := by
     intro j hj
     have h := hm'.bytesAt_write (r := 0) (o := 0) (n := 1) (b := dst m + BitVec.ofNat 64 i)
@@ -348,7 +348,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemsetPre m) {i : Nat} {st : Mach
       exact hp.label NativeRustcX64.Common.Memset.label_7_at
     · exact (keep (match_nil _) hm'' .rax rfl rfl).trans hrax
     · exact (keep (match_nil _) hm'' .rsp rfl rfl).trans hrsp
-    · exact hsaved.trans (Match.saved (match_nil _) hm'' (Env.wf_nil _) rfl (by decide))
+    · exact hsaved.trans (Match.saved (match_nil _) hm'' (Env.wf_nil _) rfl (by native_decide))
     · rw [hd]
       exact hc'
     · intro p hp'
@@ -386,7 +386,7 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       Saved m st0.data ∧ st0.data.dmem = m.dmem :=
     ⟨hax, keep (match_nil m) hm0 .rsi rfl rfl, keep (match_nil m) hm0 .rdx rfl rfl,
       keep (match_nil m) hm0 .rsp rfl rfl,
-      Match.saved (match_nil m) hm0 (Env.wf_nil m) rfl (by decide), hd0⟩
+      Match.saved (match_nil m) hm0 (Env.wf_nil m) rfl (by native_decide), hd0⟩
   /- From a state `st` after `b0`, its registers and memory as there: a block `ds` from `sNone`
   keeping RAX, RSI, RDX, RSP and the callee-saved registers. -/
   have step {ds : List Directive} {j : Nat} {S' : SState} {x : Exit} {st : MachineState}
@@ -442,7 +442,7 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
     rename_i hal
     have h8 : len m % 8 = 0 := align_or hal
     refine step (infix_of b5_in_code (by simp [b5]) hp) e5 (fun _ h => nomatch h) rfl rfl rfl
-      rfl rfl (by decide) (hpc0.trans (hp.label NativeRustcX64.Common.Memset.label_4_at)) hst0 fun st5 hm5 hpc5 hst5 => ?_
+      rfl rfl (by native_decide) (hpc0.trans (hp.label NativeRustcX64.Common.Memset.label_4_at)) hst0 fun st5 hm5 hpc5 hst5 => ?_
     simp only [PcOk] at hpc5
     split at hpc5
     · rename_i hc
@@ -458,7 +458,7 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       · exact (keep (match_nil _) hm6 .rax rfl rfl).trans h1
       · exact (keep (match_nil _) hm6 .rdx rfl rfl).trans h3
       · exact (keep (match_nil _) hm6 .rsp rfl rfl).trans h4
-      · exact h5.trans (Match.saved (match_nil _) hm6 (Env.wf_nil _) rfl (by decide))
+      · exact h5.trans (Match.saved (match_nil _) hm6 (Env.wf_nil _) rfl (by native_decide))
       · exact bytesAt_nil _ _
       · exact sameOutside_of_eq ((hm6.dmem_eq (Env.wf_nil _) rfl).trans h6) _
       · rw [hm6.regs .rsi _ rfl]
@@ -470,7 +470,7 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
         rw [byteOf_word _ hj, h2]
   · -- the byte loop
     refine step (infix_of b1_in_code (by simp [b1]) hp) e1 (fun _ h => nomatch h) rfl rfl rfl
-      rfl rfl (by decide) hpc0 hst0 fun st1 hm1 hpc1 hst1 => ?_
+      rfl rfl (by native_decide) hpc0 hst0 fun st1 hm1 hpc1 hst1 => ?_
     simp only [PcOk] at hpc1
     split at hpc1
     · rename_i hc
@@ -480,7 +480,7 @@ theorem memset_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       rw [hz hst0.2.2.1] at hc
       have hn : len m ≠ 0 := by simpa using hc
       refine step (infix_of b2_in_code (by simp [b2]) hp) e2 (fun _ h => nomatch h) rfl rfl rfl
-        rfl rfl (by decide) hpc1 hst1 fun st2 hm2 hpc2 hst2 => ?_
+        rfl rfl (by native_decide) hpc1 hst1 fun st2 hm2 hpc2 hst2 => ?_
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hst2
       refine byte_loop (i := 0) hp hpre ⟨⟨by omega, h1, h3, h4, h5, ?_, ?_⟩, hpc2, h2, ?_⟩
       · exact bytesAt_nil _ _

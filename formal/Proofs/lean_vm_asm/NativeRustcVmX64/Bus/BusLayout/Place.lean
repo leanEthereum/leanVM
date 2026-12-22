@@ -37,7 +37,7 @@ theorem load_idx [Labels] {m0 d : MachineData} {vars : Nat → BitVec 64} {ret :
     (BitVec.ofNat 64 8)).toNat) 8 = _
   have : (BinOp.mul.apply .W64 (d.regs.get64 .rcx) (BitVec.ofNat 64 8)).toNat = 8 * j := by
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, hc]
-    rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide)]
+    rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by native_decide)]
     omega
   rw [this]
   exact load_ofMachine rfl h
@@ -110,7 +110,7 @@ theorem toNat_ofNat_lt' {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat =
 theorem frame_region {m0 d : MachineData} (hst : StackOk m0 busLayoutStack)
     (hk : Kept m0.dmem d.dmem) {o n : Nat} (hon : o + n ≤ 1968) :
     NativeRustcVm.Mapped d.dmem (off (fb m0) o) n ∧ NativeRustcVm.NoWrap (off (fb m0) o) n := by
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hb : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
@@ -127,7 +127,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧ PEnd L bl m0 st'.data)
       ∨ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset) ∧ PInv L bl m0 (j + 1) st'.data)) st := by
   have hst := hpre.1
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hn54 := pre_n hpre
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hmb : bl.length ≤ 56 := hpre.2.2.2.2.2.1
@@ -265,7 +265,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
           show ((Sym.load 0 72 8).eval (frameEnv m0 st1.data 1968 [] (fun _ ↦ 0) 0)).toNat = t
           rw [← hm2.regs .r8 _ h8_2, show st2.data.regs.get64 .r8 = _ from e2_8]
           exact toNat_toUInt64' (by omega))
-        (toNat_ofNat_lt (by decide))]
+        (toNat_ofNat_lt (by native_decide))]
       simp only [decide_eq_true (show t < 56 by omega), Bool.not_true]
     rw [hc2] at hpc2
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc2
@@ -284,7 +284,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
       simp only [keyT, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
       rw [show st2.data.regs.get64 .rax = _ from e2ax, show st2.data.regs.get64 .r8 = _ from e2_8,
         Nat.cast_zero, ofInt_zero64, BitVec.add_zero, off, off]
-      have hsc : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by decide
+      have hsc : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by native_decide
       rw [hsc, BitVec.add_assoc]
       congr 1
       apply BitVec.eq_of_toNat_eq
@@ -391,7 +391,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
       simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
       rw [ult_of_toNat (show (st1.data.regs.get64 .rdx).toNat = j by
         rw [show st1.data.regs.get64 .rdx = _ from e1dx]; exact toNat_ofNat_lt (by omega))
-        (toNat_ofNat_lt (by decide))]
+        (toNat_ofNat_lt (by native_decide))]
       simp only [decide_eq_true (show j < 3 by omega), Bool.not_true]
     rw [hc2] at hpc2
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc2
@@ -410,7 +410,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
       rw [show st2.data.regs.get64 .rax = _ from e2ax,
         show st2.data.regs.get64 .rdx = _ from (K2 .rdx (by simp)).trans e1dx,
         Nat.cast_zero, ofInt_zero64, BitVec.add_zero, off, off]
-      have hsc : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by decide
+      have hsc : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by native_decide
       rw [hsc, BitVec.add_assoc]
       congr 1
       apply BitVec.eq_of_toNat_eq

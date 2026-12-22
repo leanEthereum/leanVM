@@ -823,7 +823,7 @@ theorem bitE_eq_zero {b : Bool} (h : bitE b = 0) : b = false := by
 theorem rmfeEmbed_lt (i : ℕ) : rmfeEmbed.getD i 0 < 2 ^ 24 := by
   rw [rmfeEmbed_eq]
   by_cases hi : i < 16
-  · revert i; decide
+  · revert i; native_decide
   · rw [List.getD_eq_default _ _ (by simp [embedLit]; omega)]; norm_num
 
 theorem embedMask_lt (m : ℕ) : embedMask m < 2 ^ 24 := by
@@ -853,7 +853,7 @@ theorem embSum_eq (b : ℕ → Bool) (m : ℕ) (hm : ∀ i < 16, m.testBit i = b
   · simp [hc]
 
 theorem kP_eq : kP = polyOfBits (bitsFrom kappaBits 24) :=
-  embSum_eq (fun _ ↦ true) 0xFFFF (by decide)
+  embSum_eq (fun _ ↦ true) 0xFFFF (by native_decide)
 
 theorem polyOfBits_bitsFrom_xor (a b k : ℕ) :
     polyOfBits (bitsFrom a k) + polyOfBits (bitsFrom b k) = polyOfBits (bitsFrom (a ^^^ b) k) := by

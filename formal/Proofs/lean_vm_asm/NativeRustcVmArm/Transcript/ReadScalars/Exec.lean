@@ -47,24 +47,24 @@ sym_block run_b6 := exec b6 oneS
 sym_block run_b7 := exec b7 failS
 
 public theorem ok_b0 : (after b0 entryS).mem = [] ∧ keeps entryS (after b0 entryS) = true := by
-  decide +kernel
+  native_decide
 public theorem ok_b6 : (after b6 oneS).mem = [] ∧ keeps oneS (after b6 oneS) = true ∧
     (after b6 oneS).reg .X30 = some (.reg .X30) ∧ (after b6 oneS).reg .X0 = some (.lit 1) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : ProOk slots (after b1 proS) = true ∧
     (∀ w ∈ (after b1 proS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 112) ∧
     (after b1 proS).reg .X19 = some (.reg .X0) ∧ (after b1 proS).reg .X20 = some (.reg .X1) ∧
     (after b1 proS).reg .X21 = some BulkCount.initial ∧ (after b1 proS).reg .X22 = some (.ptr 0 8) := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : MidOk slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
     (after b2 callS).reg .X0 = some (.ptr 0 8) ∧ (after b2 callS).reg .X1 = some (.reg .X19) ∧
     (after b2 callS).reg .X19 = some (.reg .X19) ∧ (after b2 callS).reg .X20 = some (.reg .X20) ∧
     (after b2 callS).reg .X21 = some (.reg .X21) ∧ (after b2 callS).reg .X22 = some (.reg .X22) := by
-  decide +kernel
+  native_decide
 public theorem ok_b3 : MidOk slots (after b3 tagS) = true ∧ (after b3 tagS).mem = [] ∧
     (after b3 tagS).reg .X19 = some (.reg .X19) ∧ (after b3 tagS).reg .X20 = some (.reg .X20) ∧
     (after b3 tagS).reg .X21 = some (.reg .X21) ∧ (after b3 tagS).reg .X22 = some (.reg .X22) := by
-  decide +kernel
+  native_decide
 public theorem ok_b4 : MidOk slots (after b4 storeS) = true ∧
     (∀ t < 8, findWrite 1 (0 + t) (after b4 storeS).mem = some (.load 0 16 8, t)) ∧
     (∀ t < 8, findWrite 1 (8 + t) (after b4 storeS).mem = some (.load 0 24 8, t)) ∧
@@ -74,12 +74,12 @@ public theorem ok_b4 : MidOk slots (after b4 storeS) = true ∧
     (after b4 storeS).reg .X19 = some (.reg .X19) ∧ (after b4 storeS).reg .X20 = some (.ptr 1 24) ∧
     (after b4 storeS).reg .X21 = some (.bin .sub .W64 (.reg .X21) (.lit 24)) ∧
     (after b4 storeS).reg .X22 = some (.ptr 0 8) := by
-  decide +kernel
+  native_decide
 public theorem ok_b5 : EpiOk 112 slots (after b5 doneS) = true ∧ (after b5 doneS).mem = [] ∧
     (after b5 doneS).reg .X0 = some (.lit 1) := by
-  decide +kernel
+  native_decide
 public theorem ok_b7 : EpiOk 112 slots (after b7 failS) = true ∧ (after b7 failS).mem = [] ∧
     (after b7 failS).reg .X0 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.ReadScalars

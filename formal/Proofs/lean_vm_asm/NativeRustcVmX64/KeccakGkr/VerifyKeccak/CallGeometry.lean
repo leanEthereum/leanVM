@@ -165,7 +165,7 @@ theorem CallGeometry.localRegion (g : CallGeometry (s := s) m d a inst values n 
     Within ⟨off (frontBase m) j, k⟩ (outerStack m) ∧
       NativeRustcVm.Apart (stackBelow d n) (n + 8) (off (frontBase m) j) k := by
   have hS := g.outer.1
-  have hf : frameSize ≤ verifyKeccakStack := by decide +kernel
+  have hf : frameSize ≤ verifyKeccakStack := by native_decide
   have hF := hS.1
   have ht := hS.2.1
   have hsp := g.frame.fr.sp

@@ -51,7 +51,7 @@ theorem card_sub_one_factorization :
     (2 : ℕ) ^ 64 - 1 = 3 * 5 * 17 * 257 * 641 * 65537 * 6700417 := by norm_num
 
 /-- `g` is nonzero, so it lies in `K^×`. -/
-theorem g_ne_zero : g ≠ 0 := by decide
+theorem g_ne_zero : g ≠ 0 := by native_decide
 
 /-- Lagrange: `g^(2^64-1) = 1`. -/
 theorem g_pow_card_sub_one : g ^ (2 ^ 64 - 1) = 1 := by
@@ -72,7 +72,7 @@ private theorem g_pow_div_primes_ne_one :
     g ^ ((2 ^ 64 - 1) / 6700417) ≠ 1 := by
   rw [← phBase3_eq, ← phBase5_eq, ← phBase17_eq, ← phBase257_eq, ← phBase641_eq, ← phBase65537_eq,
     ← phBase6700417_eq]
-  decide +kernel
+  native_decide
 
 /-- The prime-`3` check of the certificate. -/
 theorem g_pow_div_three_ne_one : g ^ ((2 ^ 64 - 1) / 3) ≠ 1 := g_pow_div_primes_ne_one.1

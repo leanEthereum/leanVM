@@ -96,7 +96,7 @@ abbrev Post (m0 : MachineData) (st : MachineState) : Prop :=
 
 omit [Host] in
 theorem geo {m0 : MachineData} (hpre : KpowPre m0) : Geo m0 32 kpowStack :=
-  ⟨hpre, by decide, by decide⟩
+  ⟨hpre, by native_decide, by decide⟩
 
 /-- **From the head to `NativeRustcVmX64.Vm.Kpow.label_6`.** -/
 theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
@@ -109,7 +109,7 @@ theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
   subst hpc
   rw [kpowLoop_ne hnz] at heq
   refine block g hF (vars := fun _ ↦ 0) (hb hp b5_in_code (List.cons_ne_nil _ _)) run_b5 (o := 8)
-    rfl (by decide) (by decide +kernel) fun st5 hm5 hpc5 hF5 ↦ ?_
+    rfl (by native_decide) (by native_decide) fun st5 hm5 hpc5 hF5 ↦ ?_
   have k5bx : reg st5.data .rbx = reg d .rbx := hm5.regs .rbx _ rfl
   have k514 : reg st5.data .r14 = reg d .r14 := hm5.regs .r14 _ rfl
   have k515 : reg st5.data .r15 = reg d .r15 := hm5.regs .r15 _ rfl
@@ -134,12 +134,12 @@ theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     subst hpc5
     simp only at hF5 k5bx k514 k515
     refine block g hF5 (vars := fun _ ↦ 0) (hb hp b6_in_code (List.cons_ne_nil _ _)) run_b6
-      (o := 0) rfl (by decide) (by decide +kernel) fun st6 hm6 hpc6 hF6 ↦ ?_
+      (o := 0) rfl (by native_decide) (by native_decide) fun st6 hm6 hpc6 hF6 ↦ ?_
     have h6di : reg st6.data .rdi = reg d5 .r14 := hm6.regs .rdi _ rfl
     have h6si : reg st6.data .rsi = reg d5 .r15 := hm6.regs .rsi _ rfl
     have h6bx : reg st6.data .rbx = reg d5 .rbx := hm6.regs .rbx _ rfl
     have h615 : reg st6.data .r15 = reg d5 .r15 := hm6.regs .r15 _ rfl
-    refine call g hF6 hpc6 (S := kmulStack) (by decide) hkmul id (fun _ _ h ↦ h.2)
+    refine call g hF6 hpc6 (S := kmulStack) (by native_decide) hkmul id (fun _ _ h ↦ h.2)
       fun st' hpc' hq hF' ↦ ?_
     have hacc := kmul_bv hq.1
     have h'bx : reg st'.data .rbx = reg d5 .rbx := (hq.2.2.1 .rbx rfl).trans h6bx
@@ -149,7 +149,7 @@ theorem head_step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     subst hpc'
     simp only at hF' hacc h'bx h'15
     refine block g hF' (vars := fun _ ↦ 0) (hb hp b7_in_code (List.cons_ne_nil _ _)) run_b7
-      (o := 8) rfl (by decide) (by decide +kernel) fun st7 hm7 hpc7 hF7 ↦ .done _ ?_
+      (o := 8) rfl (by native_decide) (by native_decide) fun st7 hm7 hpc7 hF7 ↦ .done _ ?_
     have h714 : reg st7.data .r14 = reg d' .rax := hm7.regs .r14 _ rfl
     have h7bx : reg st7.data .rbx = reg d' .rbx := hm7.regs .rbx _ rfl
     have h715 : reg st7.data .r15 = reg d' .r15 := hm7.regs .r15 _ rfl
@@ -170,11 +170,11 @@ theorem mid_step (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX6
   simp only at hpc hF hbx heq
   subst hpc
   refine block g hF (vars := fun _ ↦ 0) (hb hp b3_in_code (List.cons_ne_nil _ _)) run_b3 (o := 0)
-    rfl (by decide) (by decide +kernel) fun st3 hm3 hpc3 hF3 ↦ ?_
+    rfl (by native_decide) (by native_decide) fun st3 hm3 hpc3 hF3 ↦ ?_
   have h3di : reg st3.data .rdi = reg d .r15 := hm3.regs .rdi _ rfl
   have h3bx : reg st3.data .rbx = reg d .rbx := hm3.regs .rbx _ rfl
   have h314 : reg st3.data .r14 = reg d .r14 := hm3.regs .r14 _ rfl
-  refine call g hF3 hpc3 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
+  refine call g hF3 hpc3 (S := ksquareStack) (by native_decide) hksq id (fun _ _ h ↦ h.2)
     fun st' hpc' hq hF' ↦ ?_
   have hbase := ksquare_bv hq.1
   have h'bx : reg st'.data .rbx = reg d .rbx := (hq.2.2.1 .rbx rfl).trans h3bx
@@ -184,11 +184,11 @@ theorem mid_step (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX6
   subst hpc'
   simp only at hF' hbase h'bx h'14
   refine block g hF' (vars := fun _ ↦ 0) (hb hp b4_in_code (List.cons_ne_nil _ _)) run_b4 (o := 8)
-    rfl (by decide) (by decide +kernel) fun st4 hm4 hpc4 hF4 ↦ ?_
+    rfl (by native_decide) (by native_decide) fun st4 hm4 hpc4 hF4 ↦ ?_
   have h4bx : reg st4.data .rbx = n >>> 1 := by
     rw [show reg st4.data .rbx = _ from hm4.regs .rbx _ rfl]
     show BinOp.apply .shr .W64 (reg d' .rbx) (BitVec.ofNat 64 1) = _
-    rw [Lin.shr_apply _ (by decide), h'bx, hbx]
+    rw [Lin.shr_apply _ (by native_decide), h'bx, hbx]
   have h414 : reg st4.data .r14 = reg d .r14 := (hm4.regs .r14 _ rfl).trans h'14
   have h415 : reg st4.data .r15 =
       NativeRustcVm.Field.kmul (reg d .r15) (reg d .r15) := by
@@ -197,7 +197,7 @@ theorem mid_step (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX6
   have hc : (SBool.cmp .eq .W64 (.bin .shr .W64 (.reg .rbx) (.lit 1)) (.lit 0)).eval
       (frameEnv m0 d' 32 (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.Kpow.b4Offset + b4.length)).toBitVec) =
       decide ((n >>> 1).toNat = 0) := by
-    simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, Lin.shr_apply _ (show 1 < 64 by decide),
+    simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, Lin.shr_apply _ (show 1 < 64 by native_decide),
       eq64_zero]
     rw [show d'.regs.get64 .rbx = n from h'bx.trans hbx]
   rw [hc] at hpc4
@@ -210,7 +210,7 @@ theorem mid_step (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX6
     subst hpc4
     simp only at hF4 h414
     refine Eventually.mono (epilogue_ret g hF4 hsl (vars := fun _ ↦ 0)
-      (hb hp b9_in_code (List.cons_ne_nil _ _)) run_b9 (by decide +kernel) rfl rfl)
+      (hb hp b9_in_code (List.cons_ne_nil _ _)) run_b9 (by native_decide) rfl rfl)
       fun st ⟨hm, hret, hrsp, hso, hsv⟩ ↦ Or.inl ⟨hret, hrsp, ?_, hso, hsv⟩
     have hx0 : reg st.data .rax = reg d4 .r14 := hm.regs .rax _ rfl
     have ht := NativeRustcVm.Field.kpow_eq 2#64 (reg m0 .rdi)
@@ -235,8 +235,8 @@ theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
   have g := geo hpre
   rw [show Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.Kpow.b0Offset) from hp.label NativeRustcVmX64.Vm.Kpow.entry_at]
   refine prologue (used := used) (slots := slots) (vars := fun _ ↦ 0) g
-    (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 (o := 8) rfl (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
+    (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 (o := 8) rfl (by native_decide)
+    (by native_decide) (by native_decide) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
   have h1di : reg st1.data .rdi = reg m0 .rdi := hm1.regs .rdi _ rfl
   simp only [PcOk] at hpc1
   have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rdi) (.reg .rdi)) (.lit 0)).eval
@@ -252,14 +252,14 @@ theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     subst hpc1
     simp only at hF1 hsl
     refine block g hF1 (vars := fun _ ↦ 0) (hb hp b8_in_code (List.cons_ne_nil _ _)) run_b8
-      (o := 8) rfl (by decide) (by decide +kernel) fun st8 hm8 hpc8 hF8 ↦ ?_
+      (o := 8) rfl (by native_decide) (by native_decide) fun st8 hm8 hpc8 hF8 ↦ ?_
     have h814 : reg st8.data .r14 = 1#64 := hm8.regs .r14 (.lit 1) rfl
     obtain ⟨d8, pc8⟩ := st8
     simp only [PcOk, show k + NativeRustcVmX64.Vm.Kpow.b8Offset + b8.length = k + NativeRustcVmX64.Vm.Kpow.b9Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.Kpow.b8_next]] at hpc8
     subst hpc8
     simp only at hF8 h814
     refine Eventually.mono (epilogue_ret g hF8 hsl (vars := fun _ ↦ 0)
-      (hb hp b9_in_code (List.cons_ne_nil _ _)) run_b9 (by decide +kernel) rfl rfl)
+      (hb hp b9_in_code (List.cons_ne_nil _ _)) run_b9 (by native_decide) rfl rfl)
       fun st ⟨hm, hret, hrsp, hso, hsv⟩ ↦ ⟨hret, hrsp, ?_, hso, hsv⟩
     rw [show reg st.data .rax = reg d8 .r14 from hm.regs .rax _ rfl, h814, hz]
     rfl
@@ -269,7 +269,7 @@ theorem kpow_spec (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVm
     subst hpc1
     simp only at hF1 hsl h1di
     refine block g hF1 (vars := fun _ ↦ 0) (hb hp b1_in_code (List.cons_ne_nil _ _)) run_b1
-      (o := 8) rfl (by decide) (by decide +kernel) fun st2 hm2 hpc2 hF2 ↦ ?_
+      (o := 8) rfl (by native_decide) (by native_decide) fun st2 hm2 hpc2 hF2 ↦ ?_
     simp only [PcOk] at hpc2
     have hH : Head m0 d1 k (reg m0 .rdi) st2 := by
       refine ⟨hpc2.trans (hp.label NativeRustcVmX64.Vm.Kpow.label_4_at), hF2, ?_, fun h ↦ hz (by rw [h]; rfl), ?_⟩

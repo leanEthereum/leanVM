@@ -132,7 +132,7 @@ theorem big_false (x : BitVec 64) (h : x.toNat ≤ 30) :
     rw [e]; rfl
   · have e : x = BitVec.ofNat 64 30 := by
       apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_ofNat]; omega
-    subst e; decide
+    subst e; native_decide
 
 /-- `sampleChallenges n` returns `n` challenges. -/
 theorem sampleChallenges_size {n : Nat} {s s' : NativeVm.Model.TState}

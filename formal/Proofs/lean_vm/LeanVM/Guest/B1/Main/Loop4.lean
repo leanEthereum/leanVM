@@ -57,7 +57,7 @@ def l5Ok (fn : Fn) : Bool :=
   isMul A (.n (val% «main_loop4» "s18#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
   isLoad A (.n (val% «main_loop4» "s18#0")) (.n (val% «main_loop4» "s18#1")) 1
 
-theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop4» default) = true := by decide +kernel
+theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop4» default) = true := by native_decide
 
 theorem l5_idx : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4» default) :=
   find_of_idx

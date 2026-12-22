@@ -122,10 +122,10 @@ theorem an_evals (ρ : AnName → E) :
       anLastB.eval ρ = ρ .base * ρ .b ^ claimBig * ρ .g ^ claimGroup ∧
       anOne.eval ρ = 1 ∧ anGen.eval ρ = gen := by
   refine ⟨?_, ?_, ?_, ?_, word_one, word_gen⟩
-  · rw [anMid, Tm.eval, pw ρ .b _ (by decide)]; rfl
-  · rw [anMidB, Tm.eval, pw ρ .b _ (by decide)]; rfl
-  · rw [anLast, Tm.eval, anMid, Tm.eval, pw ρ .b _ (by decide), pw ρ .g _ (by decide)]; rfl
-  · rw [anLastB, Tm.eval, anMidB, Tm.eval, pw ρ .b _ (by decide), pw ρ .g _ (by decide)]; rfl
+  · rw [anMid, Tm.eval, pw ρ .b _ (by native_decide)]; rfl
+  · rw [anMidB, Tm.eval, pw ρ .b _ (by native_decide)]; rfl
+  · rw [anLast, Tm.eval, anMid, Tm.eval, pw ρ .b _ (by native_decide), pw ρ .g _ (by native_decide)]; rfl
+  · rw [anLastB, Tm.eval, anMidB, Tm.eval, pw ρ .b _ (by native_decide), pw ρ .g _ (by native_decide)]; rfl
 
 private theorem anLoop_iff (ρ : AnName → E) (f : FnId) (x n mk c : Tm AnName) :
     Cmd.Sat rd ρ (anLoop f x n mk c) ↔

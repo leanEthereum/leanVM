@@ -29,24 +29,24 @@ theorem callKf (h : StackOk m keccak256WordsLeafStack) (hc : RcAt m keccak256Wor
   have hn := h.2.1
   have hfnw : (fb m).toNat + 352 ≤ 2 ^ 64 := frame_nw h
   have hs := toNat_stackBelow (m := m) hn
-  have hf := frameBase_toNat (m0 := m) hn (F := 352) (by decide)
+  have hf := frameBase_toNat (m0 := m) hn (F := 352) (by native_decide)
   have h52 : (lb m).toNat = (fb m).toNat + 56 := toNat_off (by omega)
   have hsp : st.data.regs.SP.toNat = m.regs.SP.toNat - 352 := by
     rw [← UInt64.toNat_toBitVec, hb.frame.sp, hf]
   have hks : stackBelow st.data keccakFStack = stackBelow m keccak256WordsLeafStack :=
-    stackBelow_frame (n := keccak256WordsLeafStack) (F := 352) hb.frame.sp hn (by decide)
+    stackBelow_frame (n := keccak256WordsLeafStack) (F := 352) hb.frame.sp hn (by native_decide)
   have hL_nw : NativeRustcVm.NoWrap (lb m) 200 := by
     show (lb m).toNat + 200 ≤ 2 ^ 64
     omega
   have hrBytes := rc_keep hb.same (fun p hp hr ↦
     not_inRange_of_apart hc.2.2 hc.2.1 (stack_nw h) hr hp)
   have hr := RcAt.call (m := m) (m' := st.data) (n := keccak256WordsLeafStack) (F := 352)
-    hc hrBytes hn (by decide) hsp
+    hc hrBytes hn (by native_decide) hsp
   have hpre : KeccakFPre st.data := by
     unfold KeccakFPre
     rw [h0]
-    refine ⟨stackOk_callee h hb.frame.kept hb.frame.sp (by decide) (by decide) (by decide),
-      hr, mapped_off (frame_map h hb.frame.kept) (by decide), hL_nw, ?_, ?_⟩
+    refine ⟨stackOk_callee h hb.frame.kept hb.frame.sp (by native_decide) (by native_decide) (by native_decide),
+      hr, mapped_off (frame_map h hb.frame.kept) (by native_decide), hL_nw, ?_, ?_⟩
     · rw [hks]
       right
       rw [hs, h52, hf, show keccakFStack = 400 from rfl, stackSize]
@@ -63,13 +63,13 @@ theorem callKf (h : StackOk m keccak256WordsLeafStack) (hc : RcAt m keccak256Wor
     rintro j hj hj' (hmem | hstk)
     · rw [inRange_off_iff (by omega) (by decide : 56 + 200 ≤ 2 ^ 64)] at hmem
       omega
-    · exact not_frame_of_callee hn (F := 352) (by decide) hstk
+    · exact not_frame_of_callee hn (F := 352) (by native_decide) hstk
         (inRange_off_self hj' (by omega))
   have hf' := hb.frame.call_slots hsv hso fun p hp i hi ↦
     hdis (p.1 + i) (Or.inr (by have := slots_hi p hp; omega)) (by have := slots_le p hp; omega)
   refine cont st' hp' ⟨hf', fun p hp ↦ ?_⟩ (lanes_of_words (hw _ (lanes_words hL))) hsv
     (fun j hj hj' ↦ hso _ (hdis j hj hj'))
-  refine (hso p (fun hq ↦ hp (hq.elim (stk_lanes h) fun hk ↦ inRange_mono hk (by decide)))).trans
+  refine (hso p (fun hq ↦ hp (hq.elim (stk_lanes h) fun hk ↦ inRange_mono hk (by native_decide)))).trans
     (hb.same p hp)
 
 /-- The epilogue stores the first four state words and restores the frame. -/
@@ -82,7 +82,7 @@ theorem finish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
   obtain ⟨hst, -, -, -, -, -, -, -, -, -, hmO, hnO, haO, -⟩ := h
   have hf : e.WF := Env.wf_of
     ⟨⟨frame_map hst hb.frame.kept, frame_nw hst⟩, ⟨Mapped.keeps hmO hb.frame.kept, hnO⟩, trivial⟩
-    (List.pairwise_pair.mpr (Apart.symm' (apart_frame haO hst.2.1 (by decide))))
+    (List.pairwise_pair.mpr (Apart.symm' (apart_frame haO hst.2.1 (by native_decide))))
   have hm : Match e outS st.data := match_ofMachine
     ⟨rfl, fun _ ↦ frame_al hst, rfl, nofun, trivial⟩
     (by rw [hb.frame.sp]; exact (eval_ptr00 (F := 352) e rfl).symm)

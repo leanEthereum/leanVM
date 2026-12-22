@@ -35,7 +35,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 def bound256W : E := word 9223372036854810629 0
 
 /-- `g^255`, a range check's bound below `256`. -/
-theorem bound256W_eq : bound256W = ofK (addressOfIndex 255) := by decide +kernel
+theorem bound256W_eq : bound256W = ofK (addressOfIndex 255) := by native_decide
 
 /-- **A range check below `n ≤ 256`** on a memory image: `x` is `g` to its exponent, below `n`. Both
 read words are powers `g^i`, `g^j` with `i, j < 2^32`, and `g^(n-1) = g^(i+j)` gives `i + j = n - 1`. -/
@@ -44,7 +44,7 @@ theorem range_sound {rd : Reader} (hr : ImageReader rd) {x y t1 t2 : E} {n : ℕ
     (h2 : LoadHolds rd y 0 t2) : logG x n < n ∧ x = ofK (addressOfIndex (logG x n)) := by
   obtain ⟨κ, -, h32, L, rfl⟩ := hr
   have h64 : κ < 64 := by omega
-  have hp : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) h32
+  have hp : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) h32
   obtain ⟨hx, r1⟩ := h1
   obtain ⟨hy, r2⟩ := h2
   rw [addressOfIndex, pow_zero, mul_one] at r1 r2
@@ -79,7 +79,7 @@ theorem byte_value_sound {X : Type} {rd : Reader} {ρ : X → E} (hr : ImageRead
     logG (x.eval ρ) 256 < 256 ∧ d.eval ρ = word (logG (x.eval ρ) 256) 0 := by
   obtain ⟨a, b, c⟩ := h1
   simp only [Tm.eval, bound256W_eq] at b
-  obtain ⟨hlt, hx⟩ := range_sound hr (n := 256) (by decide) le_rfl a b c
+  obtain ⟨hlt, hx⟩ := range_sound hr (n := 256) (by native_decide) le_rfl a b c
   refine ⟨hlt, byteBits_read hb hlt ?_⟩
   rw [← hx]
   exact h2

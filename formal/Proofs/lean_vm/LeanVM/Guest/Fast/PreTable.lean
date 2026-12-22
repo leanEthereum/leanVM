@@ -36,7 +36,7 @@ theorem fnPreOf_sig (j : ℕ) : fnPreOf (glob.sig j) = preOfCert (listElementOrD
   obtain ⟨⟨_, _, _, _, _, _⟩, _, _, _, _, _, _, _, _, _, _, _, _⟩ := c
   rfl
 
-theorem certs_length : nFns ≤ Data.certs.length := by decide +kernel
+theorem certs_length : nFns ≤ Data.certs.length := by native_decide
 
 /-- **The functions' preconditions**, entry `j` function `j`'s. -/
 kernel_lit compiled preTable : Array (Option FnPre) :=

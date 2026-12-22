@@ -125,7 +125,7 @@ theorem inputSame (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d)
   have hX : WhirIn m0 x 24 N := hx.elim (fun h ↦ h.symm ▸ c.bin) (fun h ↦ h.symm ▸ c.vin)
   have hA : Apart (rspOf m0 + 8#64) 8 x 24 :=
     hx.elim (fun h ↦ h.symm ▸ Apart.symm' hp.1) (fun h ↦ h.symm ▸ Apart.symm' hp.2)
-  exact oneWF c fr hX.1.2 (fun i hi ↦ fr.kept _ (hX.1.1 i hi)) (inputApartFrame c hX (by decide) hA) ret
+  exact oneWF c fr hX.1.2 (fun i hi ↦ fr.kept _ (hX.1.1 i hi)) (inputApartFrame c hX (by native_decide) hA) ret
 
  theorem argLoad (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d)
     {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} :
@@ -228,7 +228,7 @@ theorem countBytes (c : Ctx a q rows m0) : 8 * count m0 < 2 ^ 64 := by
 omit [Labels] in
 theorem count_shift (x : BitVec 64) (hx : x = reg m0 .rdx) :
     BinOp.apply .shl .W64 x 3#64 = BitVec.ofNat 64 (8 * count m0) := by
-  have h3 : shiftCount .W64 3#64 = 3 := by decide
+  have h3 : shiftCount .W64 3#64 = 3 := by native_decide
   rw [hx]
   apply BitVec.eq_of_toNat_eq
   simp [BinOp.apply, low_W64, ext_W64, BitVec.toNat_shiftLeft, h3, Nat.shiftLeft_eq,

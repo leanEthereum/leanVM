@@ -117,11 +117,11 @@ public theorem ok_b0 : ProOk 7088 80 slots (after b0 eS) = true ∧ W0 80 7088 (
     (after b0 eS).reg .r8 = some (.lit 56) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
     (after b0 eS).reg .rbx = some (.reg .rcx) ∧ (after b0 eS).reg .rbp = some (.load 1 8 8) ∧
     (after b0 eS).reg .r14 = some (.ptr 1 0) ∧ (after b0 eS).reg .r13 = some (.reg .rdi) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b1 : exec b1 (fS 88) = some (after b1 (fS 88), .cond (tag32 2088) lF) :=
   run_b1.trans (by rw [after_eq run_b1]; rfl)
-public theorem ok_b1 : TestOk (after b1 (fS 88)) := by decide +kernel
+public theorem ok_b1 : TestOk (after b1 (fS 88)) := by native_decide
 
 public theorem exit_b2 : exec b2 copyS = some (after b2 copyS, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   run_b2.trans (by rw [after_eq run_b2])
@@ -129,7 +129,7 @@ public theorem ok_b2 : Mid 80 (after b2 copyS) ∧ W0 80 104 (after b2 copyS) �
     Wrote 0 [(96, .reg .rbx)] (after b2 copyS) ∧
     (after b2 copyS).reg .rdi = some (.ptr 0 4144) ∧ (after b2 copyS).reg .rsi = some (.ptr 0 2104) ∧
     (after b2 copyS).reg .rdx = some (.lit 960) ∧ (after b2 copyS).reg .rbx = some (.load 0 2096 8) ∧
-    Keeps [.rbp, .r12, .r13, .r14, .r15] (after b2 copyS) := by decide +kernel
+    Keeps [.rbp, .r12, .r13, .r14, .r15] (after b2 copyS) := by native_decide
 
 public theorem exit_b3 : exec b3 (fS 88) = some (after b3 (fS 88), .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b3.trans (by rw [after_eq run_b3])
@@ -138,17 +138,17 @@ public theorem ok_b3 : Mid 80 (after b3 (fS 88)) ∧ W0 80 4144 (after b3 (fS 88
     (after b3 (fS 88)).reg .rcx = some (.label l7) ∧ (after b3 (fS 88)).reg .rdx = some (.lit 3) ∧
     (after b3 (fS 88)).reg .rsi = some (.ptr 0 312) ∧ (after b3 (fS 88)).reg .rdi = some (.ptr 0 2088) ∧
     (after b3 (fS 88)).reg .r8 = some (.lit 56) ∧ (after b3 (fS 88)).reg .r9 = some (.reg .r14) ∧
-    Keeps cs (after b3 (fS 88)) := by decide +kernel
+    Keeps cs (after b3 (fS 88)) := by native_decide
 
 public theorem exit_b4 : exec b4 (fS 88) = some (after b4 (fS 88), .cond (tag8 2088) lF) :=
   run_b4.trans (by rw [after_eq run_b4]; rfl)
-public theorem ok_b4 : TestOk (after b4 (fS 88)) := by decide +kernel
+public theorem ok_b4 : TestOk (after b4 (fS 88)) := by native_decide
 
 public theorem exit_b5 : exec b5 copyS = some (after b5 copyS, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : Mid 80 (after b5 copyS) ∧ W0 80 88 (after b5 copyS) ∧
     (after b5 copyS).reg .rdi = some (.ptr 0 5104) ∧ (after b5 copyS).reg .rsi = some (.ptr 0 2096) ∧
-    (after b5 copyS).reg .rdx = some (.lit 968) ∧ Keeps cs (after b5 copyS) := by decide +kernel
+    (after b5 copyS).reg .rdx = some (.lit 968) ∧ Keeps cs (after b5 copyS) := by native_decide
 
 public theorem exit_b6 : exec b6 (fS 88) = some (after b6 (fS 88), .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b6.trans (by rw [after_eq run_b6])
@@ -156,18 +156,18 @@ public theorem ok_b6 : Mid 80 (after b6 (fS 88)) ∧ W0 80 88 (after b6 (fS 88))
     (after b6 (fS 88)).reg .rcx = some (.label l8) ∧ (after b6 (fS 88)).reg .rdx = some (.lit 0) ∧
     (after b6 (fS 88)).reg .rsi = some (.lit 8) ∧ (after b6 (fS 88)).reg .rdi = some (.ptr 0 2088) ∧
     (after b6 (fS 88)).reg .r8 = some (.lit 49) ∧ (after b6 (fS 88)).reg .r9 = some (.reg .r14) ∧
-    Keeps cs (after b6 (fS 88)) := by decide +kernel
+    Keeps cs (after b6 (fS 88)) := by native_decide
 
 public theorem exit_b7 : exec b7 (fS 88) = some (after b7 (fS 88), .cond (tag8 2088) lF) :=
   run_b7.trans (by rw [after_eq run_b7]; rfl)
-public theorem ok_b7 : TestOk (after b7 (fS 88)) := by decide +kernel
+public theorem ok_b7 : TestOk (after b7 (fS 88)) := by native_decide
 
 public theorem exit_b8 : exec b8 copyS = some (after b8 copyS, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   run_b8.trans (by rw [after_eq run_b8])
 public theorem ok_b8 : Mid 80 (after b8 copyS) ∧ W0 80 120 (after b8 copyS) ∧
     Wrote 0 [(104, .reg .r12), (112, .reg .rbx)] (after b8 copyS) ∧
     (after b8 copyS).reg .rdi = some (.ptr 0 6072) ∧ (after b8 copyS).reg .rsi = some (.ptr 0 2096) ∧
-    (after b8 copyS).reg .rdx = some (.lit 968) ∧ Keeps cs (after b8 copyS) := by decide +kernel
+    (after b8 copyS).reg .rdx = some (.lit 968) ∧ Keeps cs (after b8 copyS) := by native_decide
 
 public theorem exit_b9 : exec b9 (fS 88) =
     some (after b9 (fS 88), .call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) :=
@@ -178,13 +178,13 @@ public theorem ok_b9 : Mid 80 (after b9 (fS 88)) ∧ W0 80 2016 (after b9 (fS 88
       (2008, .lit 0)] (after b9 (fS 88)) ∧
     (after b9 (fS 88)).reg .rdi = some (.reg .r13) ∧ (after b9 (fS 88)).reg .rsi = some (.ptr 0 1920) ∧
     (after b9 (fS 88)).reg .rdx = some (.lit 4) ∧ (after b9 (fS 88)).reg .r12 = some (.ptr 0 1920) ∧
-    Keeps [.rbx, .rbp, .r13, .r14, .r15] (after b9 (fS 88)) := by decide +kernel
+    Keeps [.rbx, .rbp, .r13, .r14, .r15] (after b9 (fS 88)) := by native_decide
 
 /-- The slot point's zeroing misses both output pointers, the depth and the stored side layouts. -/
 public theorem keep_b9 : ((after b9 (fS 88)).mem.all fun w ↦ w.r != 0 ||
     ([(96, 120), (4136, 7040)] : List (Nat × Nat)).all
       (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b10 : exec b10 setS = some (after b10 setS, .call NativeRustcVmX64.Vm.Memset.entryLabel) :=
   run_b10.trans (by rw [after_eq run_b10])
@@ -192,7 +192,7 @@ public theorem ok_b10 : Mid 80 (after b10 setS) ∧ W0 80 88 (after b10 setS) �
     (after b10 setS).reg .rdi = some (.ptr 0 3752) ∧ (after b10 setS).reg .rsi = some (.lit 0) ∧
     (after b10 setS).reg .rdx = some (.lit 384) ∧ (after b10 setS).reg .r13 = some (.ptr 0 3752) ∧
     (after b10 setS).reg .rbx = some (.reg .r13) ∧
-    Keeps [.rbp, .r12, .r14, .r15] (after b10 setS) := by decide +kernel
+    Keeps [.rbp, .r12, .r14, .r15] (after b10 setS) := by native_decide
 
 public theorem exit_b11 : exec b11 (fS 88) =
     some (after b11 (fS 88), .call NativeRustcVmX64.Vm.EqKernel.entryLabel) :=
@@ -200,31 +200,31 @@ public theorem exit_b11 : exec b11 (fS 88) =
 public theorem ok_b11 : Mid 80 (after b11 (fS 88)) ∧ W0 80 88 (after b11 (fS 88)) ∧
     (after b11 (fS 88)).reg .rdi = some (.reg .r12) ∧ (after b11 (fS 88)).reg .rsi = some (.lit 4) ∧
     (after b11 (fS 88)).reg .rdx = some (.reg .r13) ∧ (after b11 (fS 88)).reg .rcx = some (.lit 16) ∧
-    Keeps cs (after b11 (fS 88)) := by decide +kernel
+    Keeps cs (after b11 (fS 88)) := by native_decide
 
 public theorem exit_b12 : exec b12 (fS 88) = some (after b12 (fS 88), .cond al1Z lF) :=
   run_b12.trans (by rw [after_eq run_b12]; rfl)
-public theorem ok_b12 : TestOk (after b12 (fS 88)) := by decide +kernel
+public theorem ok_b12 : TestOk (after b12 (fS 88)) := by native_decide
 
 public theorem exit_b13 : exec b13 (fS 88) =
     some (after b13 (fS 88), .call NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) :=
   run_b13.trans (by rw [after_eq run_b13])
 public theorem ok_b13 : Mid 80 (after b13 (fS 88)) ∧ W0 80 88 (after b13 (fS 88)) ∧
     (after b13 (fS 88)).reg .rdi = some (.ptr 0 2064) ∧ (after b13 (fS 88)).reg .rsi = some (.reg .rbx) ∧
-    Keeps cs (after b13 (fS 88)) := by decide +kernel
+    Keeps cs (after b13 (fS 88)) := by native_decide
 
 public theorem exit_b14 : exec b14 copyS = some (pointCopy.out, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   pointCopy.run
 public theorem ok_b14 : Mid 80 pointCopy.out ∧ W0 80 1920 pointCopy.out ∧
     pointCopy.out.reg .rdi = some (.ptr 0 2168) ∧ pointCopy.out.reg .rsi = some (.ptr 0 408) ∧
     pointCopy.out.reg .rdx = some (.lit 1512) ∧ pointCopy.out.reg .r13 = some (.ptr 0 2168) ∧
-    Keeps [.rbx, .rbp, .r12, .r14, .r15] pointCopy.out := by decide +kernel
+    Keeps [.rbx, .rbp, .r12, .r14, .r15] pointCopy.out := by native_decide
 
 /-- Point initialization misses both output pointers, the depth and the stored side layouts. -/
 public theorem keep_b14 : (pointCopy.out.mem.all fun w ↦ w.r != 0 ||
     ([(96, 120), (4136, 7040)] : List (Nat × Nat)).all
       (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b15 : exec b15 (fS 88) =
     some (after b15 (fS 88), .call NativeRustcVmX64.Vm.VerifyGkrGrandProducts.entryLabel) :=
@@ -233,32 +233,32 @@ public theorem ok_b15 : Mid 80 (after b15 (fS 88)) ∧ W0 80 2168 (after b15 (fS
     Wrote 0 [(128, .reg .rbx)] (after b15 (fS 88)) ∧
     (after b15 (fS 88)).reg .rdi = some (.ptr 0 408) ∧ (after b15 (fS 88)).reg .rsi = some (.reg .rbx) ∧
     (after b15 (fS 88)).reg .rdx = some (.load 0 112 8) ∧ (after b15 (fS 88)).reg .rcx = some (.ptr 0 2088) ∧
-    Keeps cs (after b15 (fS 88)) := by decide +kernel
+    Keeps cs (after b15 (fS 88)) := by native_decide
 
 public theorem exit_b16 : exec b16 (fS 88) = some (after b16 (fS 88), .cond (tag8 408) lF) :=
   run_b16.trans (by rw [after_eq run_b16]; rfl)
-public theorem ok_b16 : TestOk (after b16 (fS 88)) := by decide +kernel
+public theorem ok_b16 : TestOk (after b16 (fS 88)) := by native_decide
 
 public theorem exit_b17 : exec b17 (fS 88) = some (after b17 (fS 88), .cond (.not (wordZ 416)) label_8) :=
   run_b17.trans (by rw [after_eq run_b17]; rfl)
-public theorem ok_b17 : TestOk (after b17 (fS 88)) := by decide +kernel
+public theorem ok_b17 : TestOk (after b17 (fS 88)) := by native_decide
 
 public theorem exit_b18 : exec b18 (fS 88) = some (after b18 (fS 88), .cond (.not (wordZ 424)) label_8) :=
   run_b18.trans (by rw [after_eq run_b18]; rfl)
-public theorem ok_b18 : TestOk (after b18 (fS 88)) := by decide +kernel
+public theorem ok_b18 : TestOk (after b18 (fS 88)) := by native_decide
 
 public theorem exit_b19 : exec b19 (fS 88) = some (after b19 (fS 88), .cond (wordZ 432) lF) :=
   run_b19.trans (by rw [after_eq run_b19]; rfl)
-public theorem ok_b19 : TestOk (after b19 (fS 88)) := by decide +kernel
+public theorem ok_b19 : TestOk (after b19 (fS 88)) := by native_decide
 
 public theorem exit_b56 : exec b56 (fS 88) = some (after b56 (fS 88), .fall) :=
   run_b56.trans (by rw [after_eq run_b56])
 public theorem ok_b56 : Mid 88 (after b56 (fS 88)) ∧ (after b56 (fS 88)).mem = [] ∧
-    (after b56 (fS 88)).reg .rax = some (.lit 0) ∧ Keeps cs (after b56 (fS 88)) := by decide +kernel
+    (after b56 (fS 88)).reg .rax = some (.lit 0) ∧ Keeps cs (after b56 (fS 88)) := by native_decide
 
 public theorem exit_b57 : exec b57 (fS 88) = some (after b57 (fS 88), .ret (.load 0 7088 8)) :=
   run_b57.trans (by rw [after_eq run_b57])
 public theorem ok_b57 : EpiOk 7088 slots (after b57 (fS 88)) = true ∧
-    (after b57 (fS 88)).mem = [] ∧ Keeps [.rax] (after b57 (fS 88)) := by decide +kernel
+    (after b57 (fS 88)).mem = [] ∧ Keeps [.rax] (after b57 (fS 88)) := by native_decide
 
 end NativeRustcVmX64.Bus.VerifyBusBalance

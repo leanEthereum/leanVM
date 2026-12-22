@@ -54,11 +54,11 @@ theorem P.intro (h : RingSwitchPre a s m) : P m a s := by
   exact ⟨hst, hrc, hts, htok, ho, hs, hst', hso, hg⟩
 
 omit [Labels] in
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 464 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 464 := by native_decide
 omit [Labels] in
-theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by native_decide
 omit [Labels] in
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem P.frame_le (_h : P m a s) : 464 ≤ ringSwitchStack := by unfold ringSwitchStack; omega
 
@@ -73,7 +73,7 @@ theorem P.off_nat (h : P m a s) {o : Nat} (ho : o < 472) :
 
 theorem P.in_frame (h : P m a s) {q : BitVec 64} {o n : Nat} (hn : o + n ≤ 464)
     (hq : InRange (off (fb m) o) n q) : InRange (fb m) 464 q :=
-  inRange_of_off (h.frame_nw.mono (by decide)) hn hq
+  inRange_of_off (h.frame_nw.mono (by native_decide)) hn hq
 
 theorem P.frame_ch (h : P m a s) {q : BitVec 64} (hq : InRange (fb m) 464 q) : Ch m q :=
   .inr (.inr (Ring.frame_in h.st h.frame_le hq))
@@ -92,9 +92,9 @@ theorem P.frame_misses (h : P m a s) {q : BitVec 64} (hq : InRange (fb m) 464 q)
     ¬ InRange (tr m) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
   obtain ⟨⟨_, ht⟩, ⟨_, ha⟩, _⟩ := h.ts.footprint
   exact ⟨NativeRustcVm.Apart.not_inRange
-    (apart_frame h.tok.1 h.st.1 h.frame_le).symm h.frame_nw ht (Ring.inRange_le hq (by decide)),
+    (apart_frame h.tok.1 h.st.1 h.frame_le).symm h.frame_nw ht (Ring.inRange_le hq (by native_decide)),
     NativeRustcVm.Apart.not_inRange
-      (apart_frame h.tok.2.1 h.st.1 h.frame_le).symm h.frame_nw ha (Ring.inRange_le hq (by decide))⟩
+      (apart_frame h.tok.2.1 h.st.1 h.frame_le).symm h.frame_nw ha (Ring.inRange_le hq (by native_decide))⟩
 
 theorem P.ch_misses_rc (h : P m a s) {q : BitVec 64} (hq : Ch m q) : ¬ InRange rcAddr 192 q := by
   obtain ⟨⟨_, ht⟩, _, _⟩ := h.ts.footprint
@@ -193,9 +193,9 @@ theorem Ctx.of_block (hp : P m a s) (hc : Ctx m 8 d) {rs : List (BitVec 64 × Na
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m d 464 rs (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m d 464 rs (fun _ ↦ 0) ret) S d') (hb : bodyS S) :
     Ctx m 0 d' ∧ SameOutside d.dmem d'.dmem (InRange (fb m) 8) := by
-  have hs := sameOutside_low hwf hm (r := 0) rfl (show 8 ≤ 472 by decide) hb.2
+  have hs := sameOutside_low hwf hm (r := 0) rfl (show 8 ≤ 472 by native_decide) hb.2
   exact ⟨⟨hc.frame.of_block hwf hm hb.1 slots_le,
-    NativeRustcVm.SameOutside.trans' hc.same (hs.mono fun _ hq ↦ hp.frame_ch (Ring.inRange_le hq (by decide)))⟩, hs⟩
+    NativeRustcVm.SameOutside.trans' hc.same (hs.mono fun _ hq ↦ hp.frame_ch (Ring.inRange_le hq (by native_decide)))⟩, hs⟩
 
 omit [Labels] in
 /-- A subcall preserves the saved slots, its effects being confined to the declared regions. -/

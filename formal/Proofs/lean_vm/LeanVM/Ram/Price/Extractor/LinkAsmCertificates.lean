@@ -41,7 +41,7 @@ def shapeOK (μ ρ : ℕ) : Bool :=
 /-- **The deployed shapes' certificate.** -/
 theorem shapes_check : ((List.range 15).all fun m ↦ (List.range 4).all fun r ↦
     shapeOK (m + 16) (r + 1)) = true := by
-  decide +kernel
+  native_decide
 
 private theorem shapeOK_at {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) : shapeOK μ ρ = true := by
   have h := shapes_check
@@ -108,7 +108,7 @@ theorem capOf_body_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ :
     (hr : roots.map rootShape = commitShapes (AS.skBodyL lay ρ)) : AS.capOf roots ≤ 512 := by
   have hw := commitShapes_width_le hd
   rw [← hr] at hw
-  exact (capOf_le (w := 64) roots fun x hx ↦ hw (rootShape x) (List.mem_map_of_mem hx)).trans (by decide)
+  exact (capOf_le (w := 64) roots fun x hx ↦ hw (rootShape x) (List.mem_map_of_mem hx)).trans (by native_decide)
 
 /-- **The body's roots' longest lookup** (`capOf`): its price. -/
 theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}

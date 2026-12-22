@@ -68,8 +68,8 @@ private theorem novel (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   let E := frameEnv m d frameBytes
   have hwf := frameWf h.fr pre.1.1 stackFrame
   have hm := frameMatch h.fr pre.1.1 stackFrame rfl
-  refine exec_then (b8_in_code.trans hp.1 (by decide)) run_b8 hwf hm fun s hm' pc ↦ ?_
-  have hh := h.block hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (b8_in_code.trans hp.1 (by native_decide)) run_b8 hwf hm fun s hm' pc ↦ ?_
+  have hh := h.block hm hm' hwf rfl (by native_decide) rfl
   have hvs : Limbs v s.data := ⟨(hm'.regs .X28 (.reg .X28) rfl).trans hv.low,
     (hm'.regs .X21 (.reg .X21) rfl).trans hv.mid, (hm'.regs .X23 (.reg .X23) rfl).trans hv.high⟩
   have nwhat : (what mu query).size ≤ 31 := by simpa only [Array.length_toList, rootCap] using hw.1
@@ -78,7 +78,7 @@ private theorem novel (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     change WordAt d.dmem (loc m 2112) (what mu query).size.toUInt64
     simpa only [Array.length_toList] using hw.2.1
   have small : (E.load 0 2112 8).ult 32#64 = true := by
-    rw [len, ult_ofNat (by decide)]
+    rw [len, ult_ofNat (by native_decide)]
     simp only [Nat.toUInt64, UInt64.toNat_toBitVec, UInt64.toNat_ofNat']
     rw [Nat.mod_eq_of_lt (by omega)]
     simp [show (what mu query).size < 32 by omega]
@@ -102,7 +102,7 @@ private theorem novel (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   refine call_then pc hnov hs fun t tp hpost ↦ ?_
   obtain ⟨hw', hc, hsave⟩ := hpost
   have hc' : ChangesIn s.data t.data novelEvalStack [⟨loc m 2368, 32⟩] := by simpa only [e0] using hc
-  have ht := hh.call pre stackNovel hc' (scratchRegion pre (by decide) (by decide)) hsave
+  have ht := hh.call pre stackNovel hc' (scratchRegion pre (by native_decide) (by native_decide)) hsave
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   have hwEq : wordSlice s.data (loc m 2120) (what mu query).size = what mu query := by
     unfold wordSlice
@@ -128,8 +128,8 @@ theorem residualStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hwf : E.WF := frameWf_arg h.fr pre.1.1 stackFrame hin
   have hm : Match E tableS d := frameMatch_arg h.fr pre.1.1 stackFrame rfl (by
     change d.regs.X27.toBitVec = tabPtr m + 0#64; rw [BitVec.add_zero]; exact h.tab)
-  refine exec_then (b7_in_code.trans hp.1 (by decide)) run_b7 hwf hm fun s hm' pc ↦ ?_
-  have hh := h.block hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (b7_in_code.trans hp.1 (by native_decide)) run_b7 hwf hm fun s hm' pc ↦ ?_
+  have hh := h.block hm hm' hwf rfl (by native_decide) rfl
   have ntable : (subspaceTable mu).size ≤ 31 := by simpa only [Array.length_toList, rootCap] using ht.1
   have len : E.load 1 0 8 = (subspaceTable mu).size.toUInt64.toBitVec := by
     rw [load8_eq, show E.base 1 = tabPtr m from rfl, BitVec.add_zero]
@@ -137,7 +137,7 @@ theorem residualStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     rw [NativeRustcVm.wordOf_congr (fun i hi ↦ argEq h.fr pre hin i (by omega)),
       NativeRustcVm.wordOf_of_wordAt ht.2.1, Array.length_toList]
   have small : (E.load 1 0 8).ult 32#64 = true := by
-    rw [len, ult_ofNat (by decide)]
+    rw [len, ult_ofNat (by native_decide)]
     simp only [Nat.toUInt64, UInt64.toNat_toBitVec, UInt64.toNat_ofNat']
     rw [Nat.mod_eq_of_lt (by omega)]
     simp [show (subspaceTable mu).size < 32 by omega]
@@ -165,7 +165,7 @@ theorem residualStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   refine call_then pc hsat hp0 fun t tp hpost ↦ ?_
   obtain ⟨hw, hc, hsave⟩ := hpost
   have hc' : ChangesIn s.data t.data subspaceAtTableStack [⟨loc m 2112, whatBytes⟩] := by simpa only [e0] using hc
-  have ht' := hh.call pre stackTable hc' (scratchRegion pre (by decide) (by decide)) hsave
+  have ht' := hh.call pre stackTable hc' (scratchRegion pre (by native_decide) (by native_decide)) hsave
   have hw' : BufWordsAt t.data.dmem (loc m 2112) rootCap (what mu query).toList := by
     simpa only [e0, e1, e2, e3, tableRead pre hh.fr] using hw
   exact atPC tp (novel hp pre hnov ht' (hvs.move hsave.1) hw' cont)

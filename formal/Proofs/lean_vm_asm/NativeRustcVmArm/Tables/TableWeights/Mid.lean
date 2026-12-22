@@ -40,9 +40,9 @@ theorem callMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
   have hfn := frame_nw hst
   have hmap := fmap hst f.frame.kept
   have hstack : StackOk st.data ewMulStack :=
-    stackOk_callee hst f.frame.kept f.frame.sp frame_le (by decide) (by decide)
+    stackOk_callee hst f.frame.kept f.frame.sp frame_le (by native_decide) (by native_decide)
   have calleeIn {q : BitVec 64} (h : InRange (stackBelow st.data ewMulStack) ewMulStack q) :=
-    inRange_callee f.frame.sp hst.2.1 frame_le (n' := ewMulStack) (by decide) h
+    inRange_callee f.frame.sp hst.2.1 frame_le (n' := ewMulStack) (by native_decide) h
   have hread (o : Nat) (ho : o + 24 ≤ F) :
       Readable st.data (off (fb m0) o) 24 ∧ OffStack st.data (off (fb m0) o) 24 ewMulStack := by
     have hb : (off (fb m0) o).toNat = (fb m0).toNat + o := toNat_off (by
@@ -55,9 +55,9 @@ theorem callMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
     rw [he] at hl
     omega
   have hj := weightFit j
-  have hp := hread productOff (by decide)
-  have ha := hread (weightOff j) (hj.trans (by decide))
-  have hb := hread factorOff (by decide)
+  have hp := hread productOff (by native_decide)
+  have ha := hread (weightOff j) (hj.trans (by native_decide))
+  have hb := hread factorOff (by native_decide)
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
     rw [show st.data.regs.X0.toBitVec = _ from hx0, show st.data.regs.X1.toBitVec = _ from hx1,
@@ -72,7 +72,7 @@ theorem callMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
   have noProd {o : Nat} (ho : o < F) (ho' : o < productOff ∨ productOff + 24 ≤ o) :
       ¬ InRange (off (fb m0) productOff) 24 (off (fb m0) o) := by
     change ¬ NativeRustcVm.InRange (off (fb m0) 224) 24 (off (fb m0) o)
-    rw [inRange_off_iff (by have : F = 368 := rfl; omega) (by decide)]
+    rw [inRange_off_iff (by have : F = 368 := rfl; omega) (by native_decide)]
     change o < 224 ∨ 248 ≤ o at ho'
     omega
   have notChanged {o : Nat} (ho : o < F) (ho' : o < productOff ∨ productOff + 24 ≤ o) :
@@ -80,15 +80,15 @@ theorem callMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
         InRange (stackBelow st.data ewMulStack) ewMulStack (off (fb m0) o)) := by
     rintro (hp | hp)
     · exact noProd ho ho' hp
-    · exact (calleeIn hp).2 (inRange_off_self ho (by decide))
+    · exact (calleeIn hp).2 (inRange_off_self ho (by native_decide))
   have frame' := f.frame.call_slots hsv hso fun p hm i hi ↦ by
     have hp : 272 ≤ p.1 ∧ p.1 + 8 ≤ F := by
-      have hg : ∀ p ∈ slots, 272 ≤ p.1 := by decide
+      have hg : ∀ p ∈ slots, 272 ≤ p.1 := by native_decide
       exact ⟨hg p hm, slots_le p hm⟩
     exact notChanged (by omega) (Or.inr (by change 248 ≤ p.1 + i; omega))
   have same' := NativeRustcVm.SameOutside.trans' f.same
     (NativeRustcVm.SameOutside.mono hso fun _ hr ↦ hr.elim
-      (fun hi ↦ frame_stack hst (inRange_of_off hfn (by decide) hi)) (fun hi ↦ (calleeIn hi).1))
+      (fun hi ↦ frame_stack hst (inRange_of_off hfn (by native_decide) hi)) (fun hi ↦ (calleeIn hi).1))
   have keepWord' {o : Nat} (ho : o + 8 ≤ 224) : fw m0 st'.data o = fw m0 st.data o := by
     apply congrArg UInt64.toBitVec
     refine NativeRustcVm.wordOf_congr (fun i hi ↦ ?_)

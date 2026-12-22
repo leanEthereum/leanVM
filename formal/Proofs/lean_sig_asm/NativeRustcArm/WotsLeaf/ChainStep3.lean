@@ -114,7 +114,7 @@ theorem seg3 (hp : Placed code k) (hc : Callees) {m0 mc m : MachineData} {j : Na
       (by rw [hm6'.regs .X19 _ rfl]; exact hG.x19) (same_trans hG.same hsm fun _ h ↦ h) hkst
       (fun p hp ↦ hm6'.kept hwf p (hG.keptc p hp))
   have hlen42 : BytesAt st6.data.dmem (frA m0 + BitVec.ofNat 64 520) (lenBytes 42) :=
-    bytesAt_write_lit hm6' hb (by decide) b22_cov
+    bytesAt_write_lit hm6' hb (by native_decide) b22_cov
   have hz6 := keepF hFn (o := 520) (n := 8) (by omega) (by rw [List.length_replicate]; omega)
     (by rw [List.length_replicate]; omega) hsm' hH.z
   have hvc6 := keepF hFn (o := 520) (n := 8) (by omega) (by omega) (by omega) hsm' hH.vc

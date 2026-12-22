@@ -39,24 +39,24 @@ theorem entry_step (hp : Placed code k)
   have hn160 : cs.size ≤ 160 := hc.len_le
   let env0 := Env.ofMachine m0 [(base m0 560, 560), (m0.regs.X5.toBitVec, 8)]
   have hwf0 : env0.WF :=
-    Env.wf_of ⟨⟨Ring.frame_mapped hstk (by rw [stack_eq]; decide), base_noWrap (by omega)⟩,
+    Env.wf_of ⟨⟨Ring.frame_mapped hstk (by rw [stack_eq]; native_decide), base_noWrap (by omega)⟩,
       ⟨fun i hi ↦ hcin.1.1 i (by show i < 144648; omega),
         NativeRustcVm.NoWrap.mono hcin.1.2 (by show 8 ≤ 144648; omega)⟩, trivial⟩
       (List.pairwise_pair.mpr (by
         show Apart (base m0 560) 560 m0.regs.X5.toBitVec 8
-        have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; decide) hcin.2
+        have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; native_decide) hcin.2
         have hcb : NativeRustcVm.Layout.claimsBytes = 144648 := rfl
         rw [hcb] at this
         unfold Apart at this ⊢
         omega))
   have hm0 : Match env0 entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hstk (by rw [stack_eq]; decide) rfl, rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hstk (by rw [stack_eq]; native_decide) rfl, rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by simp [Sym.eval, base]) ⟨by simp [Sym.eval]; rfl, trivial⟩ trivial trivial trivial
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk0 run_b0 hwf0 hm0 fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : VFr m0 st1.data :=
-    Fr.ofPrologue h.hN (by rw [stack_eq]; decide) hm1 hwf0 rfl (by decide) slots_le (by decide)
+    Fr.ofPrologue h.hN (by rw [stack_eq]; native_decide) hm1 hwf0 rfl (by native_decide) slots_le (by native_decide)
       (by simp)
   have hn : env0.load 1 0 8 = cs.size.toUInt64.toBitVec := by
     refine Ring.load_word ?_
@@ -64,7 +64,7 @@ theorem entry_step (hp : Placed code k)
     rw [NativeRustcVm.addr_add_zero]
     exact hc.len
   have hult : (cs.size.toUInt64.toBitVec).ult (BitVec.ofNat 64 161) = true := by
-    rw [toBitVec_ult_ofNat (by decide), natCast_toUInt64_toNat (by omega)]
+    rw [toBitVec_ult_ofNat (by native_decide), natCast_toUInt64_toNat (by omega)]
     simp
     omega
   have hb1 : Base cs m0 st1.data := by
@@ -73,7 +73,7 @@ theorem entry_step (hp : Placed code k)
       (rv hm1 (r := .X26) rfl).trans rfl, ?_, ?_, (rv hm1 (r := .X20) rfl).trans rfl,
       (rv hm1 (r := .X21) rfl).trans rfl, (rv hm1 (r := .X25) rfl).trans rfl,
       NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf0) fun q hq ↦
-        written_r0 hwf0 rfl (by decide) hq⟩
+        written_r0 hwf0 rfl (by native_decide) hq⟩
     · refine (hm1.regs .X28 _ rfl).trans ?_
       sym_simp
       rw [hn, hult]

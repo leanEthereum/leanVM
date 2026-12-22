@@ -72,7 +72,7 @@ private theorem quad_step (hp : Placed code k) {m0 st : MachineData} (hpre : Lan
   have hi := hI.left
   have hrem := hI.rem
   have hwf : (window m0 st (lenOf m0 - i - 4) i 4 8).WF :=
-    wf3 hpre hI.body.fr.kept (by omega) (by omega) (by decide) (by decide)
+    wf3 hpre hI.body.fr.kept (by omega) (by omega) (by native_decide) (by native_decide)
   have hm : Match (window m0 st (lenOf m0 - i - 4) i 4 8) quadS st :=
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
       ⟨hI.body.fr.rsp_eval, by
@@ -113,7 +113,7 @@ private theorem quad_step (hp : Placed code k) {m0 st : MachineData} (hpre : Lan
       refine (hm2.regs .rax _ rfl).trans ?_
       change BinOp.apply .add .W64 (reg st1.data .rax) 18446744073709551584#64 = _
       rw [add64, BitVec.add_comm, show (18446744073709551584#64 : BitVec 64) = BitVec.ofNat 64 (2 ^ 64 - 32) from rfl,
-        add_neg _ (d := 32) (by decide), hax1, add_sub_offset _ (by omega)]
+        add_neg _ (d := 32) (by native_decide), hax1, add_sub_offset _ (by omega)]
       congr 2
       omega
     simp only [PcOk, Arrays.eval_not, Arrays.eval_cmp_eq, Arrays.eval_reg, Env.ofMachine_regs] at hpc2
@@ -121,7 +121,7 @@ private theorem quad_step (hp : Placed code k) {m0 st : MachineData} (hpre : Lan
     have hcmp : (rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - i - 4)) == rowOf m0) =
         decide (8 * (lenOf m0 - i - 4) = 0) := by
       simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using
-        ptr_eq (rowOf m0) (i := 8 * (lenOf m0 - i - 4)) (j := 0) (by omega) (by decide)
+        ptr_eq (rowOf m0) (i := 8 * (lenOf m0 - i - 4)) (j := 0) (by omega) (by native_decide)
     rw [hax1, hsi1, hcmp] at hpc2
     obtain ⟨hT2, _⟩ := Arrays.pc_cond hpc2
     exact .done _ (.inr ⟨⟨hb2, hnext, by omega, hax2, (hm2.regs .rdi _ rfl).trans hdi1,
@@ -143,7 +143,7 @@ private theorem quad_start (hp : Placed code k) {m0 st : MachineData} (hpre : La
     refine (hm1.regs .rax _ rfl).trans ?_
     change BinOp.apply .add .W64 18446744073709551584#64 (reg st .rax) = _
     rw [add64, show (18446744073709551584#64 : BitVec 64) = BitVec.ofNat 64 (2 ^ 64 - 32) from rfl,
-        add_neg _ (d := 32) (by decide), hax, add_sub_offset _ (by omega)]
+        add_neg _ (d := 32) (by native_decide), hax, add_sub_offset _ (by omega)]
     congr 2
     omega
   have hcx1 : reg st1.data .rcx = outOf m0 + BitVec.ofNat 64 (24 * lenOf m0) := by
@@ -193,7 +193,7 @@ private theorem short_finish (hp : Placed code k) {m0 st : MachineData} (hpre : 
   have hdx1 : reg st1.data .rdx = reg m0 .rdx := (hm1.regs .rdx _ rfl).trans hdx
   simp only [PcOk] at hpc1
   change st1.pc = (if (!(reg st .r8).ult 24#64) = true then _ else _) at hpc1
-  rw [h8, ult_lit _ (by decide), toNat_ofNat_lt (by omega)] at hpc1
+  rw [h8, ult_lit _ (by native_decide), toNat_ofNat_lt (by omega)] at hpc1
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc1
   by_cases h4 : 4 ≤ lenOf m0
   · have hpc17 := (hT (by simp [show ¬8 * (lenOf m0 - 1) < 24 by omega])).trans (hp.label label_17_at)
@@ -214,7 +214,7 @@ private theorem short_step (hp : Placed code k) {m0 st : MachineData} (hpre : La
   have hlen := pre_len hpre
   have hi := hI.left
   have hwf : (window m0 st (lenOf m0 - i - 1) i 1 8).WF :=
-    wf3 hpre hI.body.fr.kept (by omega) (by omega) (by decide) (by decide)
+    wf3 hpre hI.body.fr.kept (by omega) (by omega) (by native_decide) (by native_decide)
   have hm : Match (window m0 st (lenOf m0 - i - 1) i 1 8) revS st := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
       ⟨hI.body.fr.rsp_eval, ?_, by
@@ -244,7 +244,7 @@ private theorem short_step (hp : Placed code k) {m0 st : MachineData} (hpre : La
     refine (hm1.regs .r9 _ rfl).trans ?_
     change BinOp.apply .add .W64 18446744073709551592#64 (reg st .r9) = _
     rw [add64, show (18446744073709551592#64 : BitVec 64) = BitVec.ofNat 64 (2 ^ 64 - 24) from rfl,
-      add_neg _ (d := 24) (by decide), hI.r9, hr9]
+      add_neg _ (d := 24) (by native_decide), hI.r9, hr9]
   have h81 := (hm1.regs .r8 _ rfl).trans hI.r8
   have hcx1 := (hm1.regs .rcx _ rfl).trans hI.rcx
   have hsi1 : reg st1.data .rsi = rowOf m0 := (hm1.regs .rsi _ rfl).trans hI.rsi
@@ -252,7 +252,7 @@ private theorem short_step (hp : Placed code k) {m0 st : MachineData} (hpre : La
   simp only [PcOk] at hpc1
   change st1.pc = (if (!(BinOp.apply .add .W64 18446744073709551592#64 (reg st .r9) == 0#64)) = true then _ else _) at hpc1
   rw [add64, show (18446744073709551592#64 : BitVec 64) = BitVec.ofNat 64 (2 ^ 64 - 24) from rfl,
-      add_neg _ (d := 24) (by decide), hI.r9, hr9, bv_beq_ofNat _ (by decide), toNat_ofNat_lt (by omega)] at hpc1
+      add_neg _ (d := 24) (by native_decide), hI.r9, hr9, bv_beq_ofNat _ (by native_decide), toNat_ofNat_lt (by omega)] at hpc1
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc1
   by_cases hlast : i + 1 = lenOf m0 % 4
   · rw [hlast] at hb1 hax1 hdi1
@@ -268,13 +268,13 @@ private def remainder (x : BitVec 64) : BitVec 64 :=
 
 omit [Host] in
 private theorem remainder_eq : ∀ n < 65, remainder (BitVec.ofNat 64 n) = BitVec.ofNat 64 (n % 4) := by
-  decide +kernel
+  native_decide
 
 omit [Host] in
 private theorem short_count : ∀ n < 4,
     BinOp.apply .add .W64 (BinOp.apply .shl .W32 (BitVec.ofNat 64 n) 3#64)
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W32 (BitVec.ofNat 64 n) 3#64) 2#64) =
-        BitVec.ofNat 64 (24 * n) := by decide +kernel
+        BitVec.ofNat 64 (24 * n) := by native_decide
 
 /-- At level zero the assembly first handles the remainder, then four reversed words per turn. -/
 theorem rev (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
@@ -290,7 +290,7 @@ theorem rev (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
   have hdx1 : reg st1.data .rdx = reg m0 .rdx := (hm1.regs .rdx _ rfl).trans hdx
   simp only [PcOk, Arrays.eval_test, Arrays.eval_reg, Env.ofMachine_regs] at hpc1
   change st1.pc = (if (reg st .rdx == 0#64) = true then _ else _) at hpc1
-  rw [hdx, bv_beq_ofNat _ (by decide)] at hpc1
+  rw [hdx, bv_beq_ofNat _ (by native_decide)] at hpc1
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc1
   by_cases hz : lenOf m0 = 0
   · obtain ⟨hs, hl⟩ := lanes_rev h0
@@ -324,7 +324,7 @@ theorem rev (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
   change st2.pc = (if CmpOp.apply .eq .W32
       (remainder (reg st1.data .rdx)) 0#64 = true then _ else _) at hpc2
   rw [hdx1, reg_nat m0 .rdx, remainder_eq _ (by omega)] at hpc2
-  have htst : ∀ n < 4, CmpOp.apply .eq .W32 (BitVec.ofNat 64 n) 0#64 = decide (n = 0) := by decide +kernel
+  have htst : ∀ n < 4, CmpOp.apply .eq .W32 (BitVec.ofNat 64 n) 0#64 = decide (n = 0) := by native_decide
   rw [htst _ (by omega)] at hpc2
   obtain ⟨hT2, hF2⟩ := Arrays.pc_cond hpc2
   have hwf2 := wf1 (st := st2.data) (vars := fun _ ↦ 0) (ret := 0) hpre hb2.fr.kept
@@ -336,7 +336,7 @@ theorem rev (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     have hb3 := hb2.keep hpre hm3 (after_eq run_b16 ▸ mid_b16)
     simp only [PcOk] at hpc3
     change st3.pc = (if (reg st2.data .r8).ult 24#64 = true then _ else _) at hpc3
-    rw [h82, ult_lit _ (by decide), toNat_ofNat_lt (by omega)] at hpc3
+    rw [h82, ult_lit _ (by native_decide), toNat_ofNat_lt (by omega)] at hpc3
     obtain ⟨_, hF3⟩ := Arrays.pc_cond hpc3
     have hpc17 : st3.pc = Host.addrOf (k + b17Offset) := hF3 (by simp [show ¬8 * (lenOf m0 - 1) < 24 by omega])
     exact continueAt hpc17 (quad_start hp hpre h0 h4 (hr.symm ▸ hb3)

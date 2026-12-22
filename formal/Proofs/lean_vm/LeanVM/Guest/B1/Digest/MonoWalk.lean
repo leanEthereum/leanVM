@@ -435,21 +435,21 @@ theorem monoBody_walk (hm : MemOk rd) {C : CallRel}
     (child_claim_list_mono_loop0_iff rd 0 (gen ^ a) chain base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl0 hne))
   obtain ⟨os2, c2, O2, hlen2, hw2, hat2, htp2, hr2, ht2, hp2, hall2⟩ :=
-    monoFrames hm bigB (by decide) cBig_eq eBig_eq (pre := []) rfl hstep1 hr0 ht0 a (by omega)
+    monoFrames hm bigB (by native_decide) cBig_eq eBig_eq (pre := []) rfl hstep1 hr0 ht0 a (by omega)
   rw [Nat.zero_add] at hr2 ht2
   have hstep2 := loop_steps (k := 0) hbb (by omega) fun hne =>
     (child_claim_list_mono_loop1_iff rd 0 (gen ^ bb) (monoRecAt chain a) base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl1 hne))
   rw [← monoRecAt_zero (monoRecAt chain a)] at hr2 ht2
   obtain ⟨os3, c3, O3, hlen3, hw3, hat3, htp3, hr3, ht3, hp3, hall3⟩ :=
-    monoFrames hm groupB (by decide) cGroup_eq eGroup_eq hp2 hstep2 hr2 ht2 bb (by omega)
+    monoFrames hm groupB (by native_decide) cGroup_eq eGroup_eq hp2 hstep2 hr2 ht2 bb (by omega)
   rw [Nat.zero_add] at hr3 ht3
   have hlast' : chain * (gen ^ a) ^ monoRec * (gen ^ bb) ^ monoRec =
       monoRecAt (monoRecAt chain a) bb := rfl
   rw [hlast'] at hcall
   have hml := (ml_iff rd c hc _ _).mp (hC _ _ _ hcall)
   obtain ⟨os4, c4, O4, hlen4, hw4, hat4, htp4, hd4, hq4⟩ :=
-    monoLast_walk hm (lt_trans hc (by decide)) hml hr3 hp3 ht3
+    monoLast_walk hm (lt_trans hc (by native_decide)) hml hr3 hp3 ht3
   refine ⟨a, bb, c, ha, rfl, hbb, rfl, hc, by rw [hr', gen_pow_eq_ofK], os2 ++ os3 ++ os4, c2 ++ c3 ++ c4, O4,
     ?_, monoWalk_append (monoWalk_append hw2 hw3) hw4, monoAt_append (monoAt_append hat2 hat3) hat4,
     List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr ⟨htp2, htp3⟩, htp4⟩, ?_,

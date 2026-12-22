@@ -51,7 +51,7 @@ theorem u_mems :
       .atom (.load (.n 167) (.n 56) 0), .atom (.const (.n 168) (word 1 0)),
       .atom (.add (.n 169) (.n 168) (.n 167)), .atom (.copy (.n 170) (.n 167))].all
         (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
-    decide +kernel
+    native_decide
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,
     mem_of_any h.2.2.2.2.1, mem_of_any h.2.2.2.2.2.1, mem_of_any h.2.2.2.2.2.2.1,
@@ -66,7 +66,7 @@ theorem mem_vkT_open {s : Stmt} (hs : s ∈ vkOpenT) : s ∈ vkT := by
   unfold vkT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
 
-theorem steps_noPin : vkStepsT.all (fun s ↦ !pinB s) = true := by decide +kernel
+theorem steps_noPin : vkStepsT.all (fun s ↦ !pinB s) = true := by native_decide
 
 theorem noPin_steps {s : Stmt} (hs : s ∈ vkStepsT) : pinB s = false := by
   simpa using List.all_eq_true.mp steps_noPin s hs

@@ -65,7 +65,7 @@ theorem offStack_work {a : Entry.Areas} {bytes : List UInt8} {words : List UInt6
     (hc : Entry.CountsOk a bytes.length words.length) :
     Apart a.work.toBitVec workAreaBytes (stackBelow m leanvmVerifyStack) leanvmVerifyStack :=
   (hpre.2.2.2.1.used hc) ⟨a.work.toBitVec, workAreaBytes⟩ (by simp [usedRegions])
-    (show 0 < workAreaBytes by decide)
+    (show 0 < workAreaBytes by native_decide)
 
 private theorem keepInput {m st : MachineData} {r : Region} {bs : List UInt8}
     (hs : StackOk m leanvmVerifyStack) (hB : Body m 48 slots (InStack m leanvmVerifyStack) st)
@@ -125,7 +125,7 @@ theorem verifyPre [Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List 
   have hwOk : Region.Ok st.dmem ⟨a.work.toBitVec, workAreaBytes⟩ :=
     ⟨Mapped.kept (mapped_of_wordView hc.workSome) h.body.kept, hwN⟩
   have huOk : Region.Ok st.dmem ⟨frameOf m, 32⟩ :=
-    ⟨NativeRustcVm.Mapped.mono (Mapped.kept (frame_mapped hs) h.body.kept) (show 32 ≤ 48 by decide),
+    ⟨NativeRustcVm.Mapped.mono (Mapped.kept (frame_mapped hs) h.body.kept) (show 32 ≤ 48 by native_decide),
       by change (frameOf m).toNat + 32 ≤ 2 ^ 64; have := m.regs.SP.toBitVec.isLt; omega⟩
   have subCallee : ∀ {p n}, Apart p n (stackBelow m leanvmVerifyStack) leanvmVerifyStack →
       Apart (stackBelow st verifyStack) verifyStack p n := fun hp ↦ (hp.mono_right (by omega) (by omega)).symm
@@ -137,7 +137,7 @@ theorem verifyPre [Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List 
   have hrg : RodataApart a.program.toBitVec (8 * words.length) :=
     hrodUsed ⟨a.program.toBitVec, 8 * words.length⟩ (by simp [usedRegions]) (show 0 < 8 * words.length by omega)
   have hrw : RodataApart a.work.toBitVec workAreaBytes :=
-    hrodUsed ⟨a.work.toBitVec, workAreaBytes⟩ (by simp [usedRegions]) (show 0 < workAreaBytes by decide)
+    hrodUsed ⟨a.work.toBitVec, workAreaBytes⟩ (by simp [usedRegions]) (show 0 < workAreaBytes by native_decide)
   have partRod : ∀ r, RodataApart r.addr r.size →
       ApartRodata [r, ⟨frameOf m, 32⟩, ⟨a.work.toBitVec, workAreaBytes⟩, ⟨a.program.toBitVec, 8 * words.length⟩] := by
     intro r hr s hm
@@ -158,7 +158,7 @@ theorem verifyPre [Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List 
     · have hnil := List.length_eq_zero_iff.mp hz
       rw [proofRegion, proofPtr, ite_eq_left hz, ite_eq_left hz]
       have hzApart : ∀ p n, Apart 0 0 p n := fun p n ↦ Or.inl (Nat.zero_le p.toNat)
-      refine ⟨hstk, hrodV, hN, hc.n32, by decide, rfl, ?_, ?_, by decide, ?_, hgOk, huOk, hwOk,
+      refine ⟨hstk, hrodV, hN, hc.n32, by native_decide, rfl, ?_, ?_, by native_decide, ?_, hgOk, huOk, hwOk,
         disjoint_four (hzApart _ _).symm hfApart (subCallee hwp) (hzApart _ _) (hzApart _ _)
           (subPub hwp).symm, hgd', partRod _ (fun t ↦ hzApart _ _)⟩
       · rw [hnil]; intro i hi; simp at hi

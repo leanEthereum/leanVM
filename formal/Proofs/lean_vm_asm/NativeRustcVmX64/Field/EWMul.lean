@@ -71,7 +71,7 @@ private theorem Spills.call (g : Geo m0 128 ewMulStack) (f : Frame m0 m 0)
     (hs : SameOutside m.dmem m'.dmem (InRange (stackBelow m clmulStack) clmulStack))
     {xs : List (Nat × BitVec 64)} (hxs : Spills m0 m xs)
     (hkeep : ∀ o ∈ xs.map Prod.fst, 8 ≤ o ∧ o + 8 ≤ 128) : Spills m0 m' xs := by
-  have hsp := f.1.sp_toNat g (o := 0) (by decide)
+  have hsp := f.1.sp_toNat g (o := 0) (by native_decide)
   have hN : 184 ≤ (rspOf m0).toNat := g.sp
   have hB : (stackBelow m clmulStack).toNat = (rspOf m0).toNat - 128 - clmulStack := by
     rw [stackBelow_toNat' (by unfold clmulStack; omega), hsp]
@@ -97,9 +97,9 @@ private theorem high63 (a b : BitVec 64) : (clmul a b).2 >>> 63 = 0#64 := by
 
 private theorem eval_reduceShort [Labels] (E : Env) (lo hi : Sym) (h : hi.eval E >>> 63 = 0#64) :
     (reduceShort lo hi).eval E = reduce (lo.eval E) (hi.eval E) := by
-  simp only [reduceShort, xorS, Sym.eval, Lin.xor_apply, eval_shrS E _ (show 61 < 64 by decide),
-    eval_shrS E _ (show 60 < 64 by decide), eval_shlS E _ (show 1 < 64 by decide),
-    eval_shlS E _ (show 3 < 64 by decide), eval_shlS E _ (show 4 < 64 by decide),
+  simp only [reduceShort, xorS, Sym.eval, Lin.xor_apply, eval_shrS E _ (show 61 < 64 by native_decide),
+    eval_shrS E _ (show 60 < 64 by native_decide), eval_shlS E _ (show 1 < 64 by native_decide),
+    eval_shlS E _ (show 3 < 64 by native_decide), eval_shlS E _ (show 4 < 64 by native_decide),
     reduce, h, BitVec.zero_xor]
 
 private theorem squareSum0 (a b c d : BitVec 64) :
@@ -149,7 +149,7 @@ private theorem callClmul (hc : Spec (Labels.label NativeRustcVmX64.Vm.Clmul.ent
       Saved st.data t.data →
       (∀ xs, Spills m0 st.data xs → (∀ o ∈ xs.map Prod.fst, 8 ≤ o ∧ o + 8 ≤ 128) →
         Spills m0 t.data xs) → Eventually (step1 Host.exe) R t) : Eventually (step1 Host.exe) R st := by
-  refine hf.invoke g hpc (C := clmulStack) (by decide) hc (fun _ _ h ↦ h.2.2) fun t hnext hq hF ↦ ?_
+  refine hf.invoke g hpc (C := clmulStack) (by native_decide) hc (fun _ _ h ↦ h.2.2) fun t hnext hq hF ↦ ?_
   refine cont t hnext hF ?_ ?_ hq.2.2.2 (fun xs hs hk ↦ Spills.call g hf hq.2.2.1 hs hk)
   · rw [hq.1, hx, hy]
   · rw [hq.2.1, hx, hy]
@@ -170,7 +170,7 @@ theorem ewMul_spec (hp : Placed code k)
   let e1 := clmul (a.c0.toBitVec ^^^ a.c1.toBitVec) (b.c0.toBitVec ^^^ b.c1.toBitVec)
   let e2 := clmul (a.c0.toBitVec ^^^ a.c2.toBitVec) (b.c0.toBitVec ^^^ b.c2.toBitVec)
   let e3 := clmul (a.c1.toBitVec ^^^ a.c2.toBitVec) (b.c1.toBitVec ^^^ b.c2.toBitVec)
-  have g : Geo m0 128 ewMulStack := ⟨hS, by decide, by decide⟩
+  have g : Geo m0 128 ewMulStack := ⟨hS, by native_decide, by decide⟩
   rw [show Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   let E0 := ptrEnv m0 m0 128 [(pa, 24), (pb, 24)] [1, 2] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
@@ -182,16 +182,16 @@ theorem ewMul_spec (hp : Placed code k)
       by change pb = pb + 0#64; rw [BitVec.add_zero], trivial⟩ trivial trivial trivial
   refine exec_then_ro (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 w0 (fun _ _ ↦ rfl)
     mE0 fun c0 mC0 pc0 ↦ ?_
-  have fC0 : Frame m0 c0.data 0 := Live.start g mC0 w0 rfl (by decide +kernel)
-    (by decide +kernel) (by decide +kernel)
+  have fC0 : Frame m0 c0.data 0 := Live.start g mC0 w0 rfl (by native_decide)
+    (by native_decide) (by native_decide)
   have a0 : reg c0.data .rdi = a.c0.toBitVec :=
     (mC0.regs .rdi _ rfl).trans (loadEW (E := E0) (r := 1) (ewAt_of_mapped ha.1)).1
   have b0' : reg c0.data .rsi = b.c0.toBitVec :=
     (mC0.regs .rsi _ rfl).trans (loadEW (E := E0) (r := 2) (ewAt_of_mapped hb'.1)).1
   have hC0 : Spills m0 c0.data [(72, out)] :=
-    ⟨spill (o := 72) mC0 rfl (by decide) (by decide +kernel) (show (Sym.reg .rdi).eval E0 = out from rfl), trivial⟩
+    ⟨spill (o := 72) mC0 rfl (by native_decide) (by native_decide) (show (Sym.reg .rdi).eval E0 = out from rfl), trivial⟩
   refine callClmul hc g fC0 pc0 a0 b0' fun m1 pc1 f1 lo0 hi0 cs1 sl1 ↦ ?_
-  have h1 := sl1 _ hC0 (by change ∀ o ∈ [72], _; decide +kernel)
+  have h1 := sl1 _ hC0 (by change ∀ o ∈ [72], _; native_decide)
   have h1a : reg m1.data .r14 = pa := by
     change m1.data.regs.get64 .r14 = pa
     rw [cs1.1 .r14 rfl, mC0.regs .r14 _ (by rfl)]
@@ -213,19 +213,19 @@ theorem ewMul_spec (hp : Placed code k)
   refine exec_at_ptr (hb hp b1_in_code (List.cons_ne_nil _ _)) run_b1 w1 (fun _ _ ↦ rfl)
     pc1 mE1 fun c1 mC1 pcC1 ↦ ?_
   have fC1 : Frame m0 c1.data 0 := f1.frameBlock g mC1 w1 (L := 80) rfl
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have a1 : E1.load 1 8 8 = a.c1.toBitVec := (loadEW (E := E1) (r := 1) (arg g f1 ha)).2.1
   have b1' : E1.load 2 8 8 = b.c1.toBitVec := (loadEW (E := E1) (r := 2) (arg g f1 hb')).2.1
   have hC1 : Spills m0 c1.data
       [(8, a.c1.toBitVec), (16, b.c1.toBitVec), (56, p0.1), (32, p0.2), (72, out)] := by
-    refine ⟨spill (o := 8) (v := .load 1 8 8) mC1 rfl (by decide) (by decide +kernel) a1,
-      spill (o := 16) (v := .load 2 8 8) mC1 rfl (by decide) (by decide +kernel) b1',
-      spill (o := 56) (v := .reg .rax) mC1 rfl (by decide) (by decide +kernel) lo0,
-      spill (o := 32) (v := .reg .rdx) mC1 rfl (by decide) (by decide +kernel) hi0, ?_⟩
-    exact Spills.block mC1 rfl rfl h1 (by change ∀ o ∈ [72], _; decide +kernel)
+    refine ⟨spill (o := 8) (v := .load 1 8 8) mC1 rfl (by native_decide) (by native_decide) a1,
+      spill (o := 16) (v := .load 2 8 8) mC1 rfl (by native_decide) (by native_decide) b1',
+      spill (o := 56) (v := .reg .rax) mC1 rfl (by native_decide) (by native_decide) lo0,
+      spill (o := 32) (v := .reg .rdx) mC1 rfl (by native_decide) (by native_decide) hi0, ?_⟩
+    exact Spills.block mC1 rfl rfl h1 (by change ∀ o ∈ [72], _; native_decide)
   refine callClmul hc g fC1 pcC1 ((mC1.regs .rdi _ rfl).trans a1)
     ((mC1.regs .rsi _ rfl).trans b1') fun m2 pc2 f2 lo1 hi1 cs2 sl2 ↦ ?_
-  have h2 := sl2 _ hC1 (by change ∀ o ∈ [8, 16, 56, 32, 72], _; decide +kernel)
+  have h2 := sl2 _ hC1 (by change ∀ o ∈ [8, 16, 56, 32, 72], _; native_decide)
   have h2a : reg m2.data .r14 = pa := by
     change m2.data.regs.get64 .r14 = pa
     rw [cs2.1 .r14 rfl, mC1.regs .r14 _ (by rfl)]
@@ -246,18 +246,18 @@ theorem ewMul_spec (hp : Placed code k)
   refine exec_at_ptr (hb hp b2_in_code (List.cons_ne_nil _ _)) run_b2 w2 (fun _ _ ↦ rfl)
     pc2 mE2 fun c2 mC2 pcC2 ↦ ?_
   have fC2 : Frame m0 c2.data 0 := f2.frameBlock g mC2 w2 (L := 80) rfl
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have a2 : E2.load 1 16 8 = a.c2.toBitVec := (loadEW (E := E2) (r := 1) (arg g f2 ha)).2.2
   have b2' : E2.load 2 16 8 = b.c2.toBitVec := (loadEW (E := E2) (r := 2) (arg g f2 hb')).2.2
   have hC2 : Spills m0 c2.data
       ([(48, p1.1), (24, p1.2)] ++
         [(8, a.c1.toBitVec), (16, b.c1.toBitVec), (56, p0.1), (32, p0.2), (72, out)]) := by
-    refine ⟨spill (o := 48) (v := .reg .rax) mC2 rfl (by decide) (by decide +kernel) lo1,
-      spill (o := 24) (v := .reg .rdx) mC2 rfl (by decide) (by decide +kernel) hi1, ?_⟩
-    exact Spills.block mC2 rfl rfl h2 (by change ∀ o ∈ [8, 16, 56, 32, 72], _; decide +kernel)
+    refine ⟨spill (o := 48) (v := .reg .rax) mC2 rfl (by native_decide) (by native_decide) lo1,
+      spill (o := 24) (v := .reg .rdx) mC2 rfl (by native_decide) (by native_decide) hi1, ?_⟩
+    exact Spills.block mC2 rfl rfl h2 (by change ∀ o ∈ [8, 16, 56, 32, 72], _; native_decide)
   refine callClmul hc g fC2 pcC2 ((mC2.regs .rdi _ rfl).trans a2)
     ((mC2.regs .rsi _ rfl).trans b2') fun m3 pc3 f3 lo2 hi2 cs3 sl3 ↦ ?_
-  have h3 := sl3 _ hC2 (by change ∀ o ∈ [48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+  have h3 := sl3 _ hC2 (by change ∀ o ∈ [48, 24, 8, 16, 56, 32, 72], _; native_decide)
   have h3a0 := (cs3.1 .r13 rfl).trans ((mC2.regs .r13 _ rfl).trans h2a0)
   have h3b0 := (cs3.1 .r15 rfl).trans ((mC2.regs .r15 _ rfl).trans h2b0)
   have h3b1 := (cs3.1 .rbp rfl).trans ((mC2.regs .rbp _ rfl).trans h2b1)
@@ -269,11 +269,11 @@ theorem ewMul_spec (hp : Placed code k)
   refine exec_at (hb hp b3_in_code (List.cons_ne_nil _ _)) run_b3 w3 (fun _ _ ↦ rfl)
     pc3 (match_mid f3.1) fun c3 mC3 pcC3 ↦ ?_
   have fC3 : Frame m0 c3.data 0 := f3.frameBlock g mC3 w3.toWFRo (L := 80) rfl
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have hC3 : Spills m0 c3.data ([(40, p2.1), (48, p1.1), (24, p1.2), (8, a.c1.toBitVec),
       (16, b.c1.toBitVec), (56, p0.1), (32, p0.2), (72, out)]) := by
-    refine ⟨spill (o := 40) (v := .reg .rax) mC3 rfl (by decide) (by decide +kernel) lo2, ?_⟩
-    exact Spills.block mC3 rfl rfl h3 (by change ∀ o ∈ [48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+    refine ⟨spill (o := 40) (v := .reg .rax) mC3 rfl (by native_decide) (by native_decide) lo2, ?_⟩
+    exact Spills.block mC3 rfl rfl h3 (by change ∀ o ∈ [48, 24, 8, 16, 56, 32, 72], _; native_decide)
   have hC3a : reg c3.data .rdi = a.c0.toBitVec ^^^ a.c1.toBitVec := by
     change c3.data.regs.get64 .rdi = _
     rw [mC3.regs .rdi _ (by rfl)]
@@ -285,7 +285,7 @@ theorem ewMul_spec (hp : Placed code k)
     change BinOp.apply .xor .W64 (m3.data.regs.get64 .rbp) (m3.data.regs.get64 .r15) = _
     rw [Lin.xor_apply, h3b1, h3b0, BitVec.xor_comm]
   refine callClmul hc g fC3 pcC3 hC3a hC3b fun m4 pc4 f4 le1 he1 cs4 sl4 ↦ ?_
-  have h4 := sl4 _ hC3 (by change ∀ o ∈ [40, 48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+  have h4 := sl4 _ hC3 (by change ∀ o ∈ [40, 48, 24, 8, 16, 56, 32, 72], _; native_decide)
   have h4p2 := (cs4.1 .rbx rfl).trans ((mC3.regs .rbx _ rfl).trans hi2)
   have h4a0 := (cs4.1 .r13 rfl).trans ((mC3.regs .r13 _ rfl).trans h3a0)
   have h4b0 := (cs4.1 .r15 rfl).trans ((mC3.regs .r15 _ rfl).trans h3b0)
@@ -297,11 +297,11 @@ theorem ewMul_spec (hp : Placed code k)
   refine exec_at (hb hp b4_in_code (List.cons_ne_nil _ _)) run_b4 w4 (fun _ _ ↦ rfl)
     pc4 (match_mid f4.1) fun c4 mC4 pcC4 ↦ ?_
   have fC4 : Frame m0 c4.data 0 := f4.frameBlock g mC4 w4.toWFRo (L := 80) rfl
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have hC4 : Spills m0 c4.data ([(64, e1.1), (40, p2.1), (48, p1.1), (24, p1.2),
       (8, a.c1.toBitVec), (16, b.c1.toBitVec), (56, p0.1), (32, p0.2), (72, out)]) := by
-    refine ⟨spill (o := 64) (v := .reg .rax) mC4 rfl (by decide) (by decide +kernel) le1, ?_⟩
-    exact Spills.block mC4 rfl rfl h4 (by change ∀ o ∈ [40, 48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+    refine ⟨spill (o := 64) (v := .reg .rax) mC4 rfl (by native_decide) (by native_decide) le1, ?_⟩
+    exact Spills.block mC4 rfl rfl h4 (by change ∀ o ∈ [40, 48, 24, 8, 16, 56, 32, 72], _; native_decide)
   have hC4a : reg c4.data .rdi = a.c0.toBitVec ^^^ a.c2.toBitVec := by
     change c4.data.regs.get64 .rdi = _
     rw [mC4.regs .rdi _ (by rfl)]
@@ -313,7 +313,7 @@ theorem ewMul_spec (hp : Placed code k)
     change BinOp.apply .xor .W64 (m4.data.regs.get64 .r15) (m4.data.regs.get64 .r12) = _
     rw [Lin.xor_apply, h4b0, h4b2]
   refine callClmul hc g fC4 pcC4 hC4a hC4b fun m5 pc5 f5 le2 he2 cs5 sl5 ↦ ?_
-  have h5 := sl5 _ hC4 (by change ∀ o ∈ [64, 40, 48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+  have h5 := sl5 _ hC4 (by change ∀ o ∈ [64, 40, 48, 24, 8, 16, 56, 32, 72], _; native_decide)
   have h5p2 := (cs5.1 .rbx rfl).trans ((mC4.regs .rbx _ rfl).trans h4p2)
   have h5e1 := (cs5.1 .rbp rfl).trans ((mC4.regs .rbp _ rfl).trans he1)
   have h5a2 := (cs5.1 .r14 rfl).trans ((mC4.regs .r14 _ rfl).trans h4a2)
@@ -324,9 +324,9 @@ theorem ewMul_spec (hp : Placed code k)
   refine exec_at (hb hp b5_in_code (List.cons_ne_nil _ _)) run_b5 w5 (fun _ _ ↦ rfl)
     pc5 (match_mid f5.1) fun c5 mC5 pcC5 ↦ ?_
   have fC5 : Frame m0 c5.data 0 := f5.frameBlock g mC5 w5.toWFRo (L := 80) rfl
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have hC5 := Spills.block mC5 rfl rfl h5
-    (by change ∀ o ∈ [64, 40, 48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+    (by change ∀ o ∈ [64, 40, 48, 24, 8, 16, 56, 32, 72], _; native_decide)
   obtain ⟨_, _, _, _, v5a1, v5b1, _⟩ := h5
   have hC5a : reg c5.data .rdi = a.c1.toBitVec ^^^ a.c2.toBitVec := by
     change c5.data.regs.get64 .rdi = _
@@ -340,7 +340,7 @@ theorem ewMul_spec (hp : Placed code k)
     rw [Lin.xor_apply, h5b2, savedLoad (E := E5) rfl rfl v5b1, BitVec.xor_comm]
   refine callClmul hc g fC5 pcC5 hC5a hC5b fun m6 pc6 f6 le3 he3 cs6 sl6 ↦ ?_
   obtain ⟨v6e1, v6p2, v6p1l, v6p1h, _, _, v6p0l, v6p0h, v6out, _⟩ :=
-    sl6 _ hC5 (by change ∀ o ∈ [64, 40, 48, 24, 8, 16, 56, 32, 72], _; decide +kernel)
+    sl6 _ hC5 (by change ∀ o ∈ [64, 40, 48, 24, 8, 16, 56, 32, 72], _; native_decide)
   have h6p2 : reg m6.data .rbx = p2.2 := (cs6.1 .rbx rfl).trans ((mC5.regs .rbx _ rfl).trans h5p2)
   have h6e1 : reg m6.data .rbp = e1.2 := (cs6.1 .rbp rfl).trans ((mC5.regs .rbp _ rfl).trans h5e1)
   have h6e2l : reg m6.data .r15 = e2.1 := (cs6.1 .r15 rfl).trans ((mC5.regs .r15 _ rfl).trans le2)
@@ -403,9 +403,9 @@ theorem ewMul_spec (hp : Placed code k)
     change WordAt st.data.dmem (out + 0#64) (a.mul b).c0 at hw
     rw [BitVec.add_zero] at hw
     exact hw
-  · exact storeWord (r := 1) (o := 8) (v := storeValue finish.out 8) hm rfl (by decide)
+  · exact storeWord (r := 1) (o := 8) (v := storeValue finish.out 8) hm rfl (by native_decide)
       limb1_store ((Lin.eval_eq_of_check limb1_check E6).trans (congrArg (·.2.1) hresult))
-  · exact storeWord (r := 1) (o := 16) (v := storeValue finish.out 16) hm rfl (by decide)
+  · exact storeWord (r := 1) (o := 16) (v := storeValue finish.out 16) hm rfl (by native_decide)
       limb2_store ((Lin.eval_eq_of_check limb2_check E6).trans (congrArg (·.2.2) hresult))
 
 end

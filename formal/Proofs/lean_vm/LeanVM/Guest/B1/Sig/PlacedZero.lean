@@ -207,9 +207,9 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
       have h14 := hr.2.2.2.2.1
       have h16 := hr.2.2.2.2.2
       refine pins_putOpt (pins_putOpt hS fun v hv' ↦ ?_) fun v hv' ↦ ?_
-      · have := cellsOf_map (σ := σ) hv' (by decide)
+      · have := cellsOf_map (σ := σ) hv' (by native_decide)
         exact this ▸ h14
-      · have := cellsOf_map (σ := σ) hv' (by decide)
+      · have := cellsOf_map (σ := σ) hv' (by native_decide)
         exact this ▸ h16
     · have hv' : f.val = false := by simpa using hv
       obtain ⟨-, hz, -⟩ := (keccakInput_noVal hv' _ input).mp hin
@@ -220,8 +220,8 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
         simp only [Fin.natAdd] at hz'
         rw [hz'] at this
         exact this ▸ slotTail_zero
-      exact pins_putOpt (pins_putOpt (pins_putOpt (pins_putOpt hS (hk 0 (by decide)))
-        (hk 1 (by decide))) (hk 2 (by decide))) (hk 3 (by decide))
+      exact pins_putOpt (pins_putOpt (pins_putOpt (pins_putOpt hS (hk 0 (by native_decide)))
+        (hk 1 (by native_decide))) (hk 2 (by native_decide))) (hk 3 (by native_decide))
   | _ => exact hS
 
 /-! ## Outcomes -/

@@ -60,11 +60,11 @@ theorem length_KS (m : MachineData) {i : Nat} (hi : 8 ≤ i) (hj : i ≤ np m) :
   rw [Array.length_toList, size_KS m ((Nat.min_le_right _ _).trans hi) hj]
 
 theorem pow_cap {m0 : MachineData} (hn : Nums m0) {i : Nat} (hi : i ≤ np m0) : 2 ^ i ≤ len m0 :=
-  Nat.pow_le_pow_right (by decide) (hi.trans hn.ncap)
+  Nat.pow_le_pow_right (by native_decide) (hi.trans hn.ncap)
 
 theorem mid_wf {m0 st : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hpre : EqKernelScaledPre m0) (hb : BK m0 st) :
-    (frameEnv m0 st 112 vars ret).WF := frame_wf (stackOk_mono hpre.1 (by decide)) hb.kept
+    (frameEnv m0 st 112 vars ret).WF := frame_wf (stackOk_mono hpre.1 (by native_decide)) hb.kept
 
 theorem mid_match [Labels] {m0 st : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (h : rspOf st = fb m0 + BitVec.ofInt 64 8) :
@@ -107,7 +107,7 @@ theorem Level.of_mem {m0 st m : MachineData} {i : Nat} (h : Level m0 i st) (hd :
 
 theorem frame_no_change {m0 : MachineData} (hn : Nums m0) {j : Nat} (hj : j < 120) :
     ¬InRange (tempPtr m0) 24 (fb m0 + BitVec.ofNat 64 j) ↔ j < 40 ∨ 64 ≤ j := by
-  have e : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by decide)
+  have e : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by native_decide)
   have := hn.fbv; have := hn.top
   rw [Sym.inRange_iff (by omega), frame_addr hn hj, e]
   omega
@@ -134,7 +134,7 @@ theorem callee_off {m0 st : MachineData} (hn : Nums m0) (hrsp : rspOf st = fb m0
 
 theorem local_change {m0 : MachineData} (hn : Nums m0) {p : BitVec 64}
     (h : InRange (tempPtr m0) 24 p) : Out m0 p := by
-  have e : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by decide)
+  have e : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by native_decide)
   have := hn.top; have := hn.fbv; have := hn.rsp
   rw [Sym.inRange_iff (by omega), e] at h
   exact out_stack hn (by omega) (by omega)
@@ -147,7 +147,7 @@ theorem callee_reg {m m' : MachineData} (h : Saved m m') {r : Reg64} (hr : r ∈
 
 theorem no_temp_out {m0 : MachineData} (hn : Nums m0) {p : BitVec 64}
     (h : InRange (out m0) (24 * len m0) p) : ¬InRange (tempPtr m0) 24 p := by
-  have e : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by decide)
+  have e : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by native_decide)
   have := hn.top; have := hn.fbv; have := hn.rsp; have := hn.os; have := hn.ow
   rw [Sym.inRange_iff (by omega)] at h
   rw [Sym.inRange_iff (by omega), e]
@@ -255,8 +255,8 @@ private theorem read_loc [Labels] {m0 s : MachineData} {o : Nat} {w : UInt64}
 
 private theorem local_readable {m0 s : MachineData} (hpre : EqKernelScaledPre m0)
     (hn : Nums m0) (hk : Kept m0.dmem s.dmem) : Readable s (tempPtr m0) 24 := by
-  have hS : StackOk m0 112 := stackOk_mono hpre.1 (by decide)
-  have he : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by decide)
+  have hS : StackOk m0 112 := stackOk_mono hpre.1 (by native_decide)
+  have he : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by native_decide)
   refine ⟨fun j hj ↦ ?_, ?_⟩
   · rw [addr_add]
     exact hk _ (hS.2.2 _ (by omega))
@@ -300,7 +300,7 @@ theorem pair_step (hp : Placed code k)
     change rspOf s.data = fb m0 + BitVec.ofInt 64 0 at h
     simpa using h
   have er := regs_eq_of hm hm1 hk
-  have hb1 := l.body.of_frame hn hm1 he hwr (by decide)
+  have hb1 := l.body.of_frame hn hm1 he hwr (by native_decide)
   have keep1 : SameOutside st.data.dmem s.data.dmem (fun p ↦
       (fb m0).toNat ≤ p.toNat ∧ p.toNat < (fb m0).toNat + 8) :=
     fun _ hp ↦ frame_block hm1 he hwr hp
@@ -310,14 +310,14 @@ theorem pair_step (hp : Placed code k)
   have hDi : reg s.data .rdi = tempPtr m0 := (hm1.regs .rdi _ hdi).trans l.rbp
   have hSi : reg s.data .rsi = sc m0 := (hm1.regs .rsi _ hsi).trans l.rbx
   have hDx : reg s.data .rdx = a := (hm1.regs .rdx _ hdx).trans hI.r14
-  have hbase := callee_base hn hs (show scaledMulStack ≤ 296 by decide)
-  have eTemp : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by decide)
+  have hbase := callee_base hn hs (show scaledMulStack ≤ 296 by native_decide)
+  have eTemp : (tempPtr m0).toNat = (fb m0).toNat + 40 := frame_addr hn (by native_decide)
   have hscOff : OffStack m0 (sc m0) scaledBytes eqKernelScaledStack := hpre.2.2.2.2.2.2.1
   have hpre1 : ScaledMulPre s.data := by
     unfold ScaledMulPre
     rw [hDi, hSi, hDx]
-    refine ⟨stackOk_call hpre.1 hb1.kept hs (by decide), local_readable hpre hn hb1.kept, ?_,
-      hsc1, callee_off hn hs (by decide) hscOff, hrd1, ?_⟩
+    refine ⟨stackOk_call hpre.1 hb1.kept hs (by native_decide), local_readable hpre hn hb1.kept, ?_,
+      hsc1, callee_off hn hs (by native_decide) hscOff, hrd1, ?_⟩
     · unfold OffStack Apart
       rw [hbase, eTemp, hn.fbv]
       have := hn.rsp
@@ -359,7 +359,7 @@ theorem pair_step (hp : Placed code k)
   have hloc := l.loc.congr fun x hx hx' ↦ hf x hx (by omega)
   have hcurs := keep_word hI.cursor fun x hx hx' ↦ hf x (by omega) (by omega)
   have soOut : ∀ p, InRange (out m0) (24 * len m0) p → s'.data.dmem.get? p = st.data.dmem.get? p :=
-    fun p h ↦ (hso p (fun h' ↦ h'.elim (no_temp_out hn h) (out_no_callee hn hs (by decide) h))).trans
+    fun p h ↦ (hso p (fun h' ↦ h'.elim (no_temp_out hn h) (out_no_callee hn hs (by native_decide) h))).trans
       (keep1 p fun hf ↦ out_no_frame hn h ⟨hf.1, by omega⟩)
   have hLo2 : EWsAt s'.data.dmem (out m0) (halfF (loF r) K j) :=
     ewsAt_congr hI.low fun x hx ↦ soOut _ (inRange_add hn.ow (by rw [length_halfF, hlen] at hx; omega))
@@ -379,13 +379,13 @@ theorem pair_step (hp : Placed code k)
       rw [scaledBytes_val, NativeRustcVm.inRange_iff hn.cw] at hp
       rcases hr with hr | hr
       · rw [Sym.inRange_iff (local_readable hpre hn hb1.kept).2, eTemp] at hr; omega
-      · have := callee_range hn hs (by decide) hr; omega)
+      · have := callee_range hn hs (by native_decide) hr; omega)
   let E2 := Env.ofMachine s'.data [(fb m0, 120), (a, 24), (b, 24)]
   have haRd := elem_readable hb2 hrd0 (show 24 * j + 24 ≤ 24 * len m0 by omega)
   have hbRd := elem_readable hb2 hrd0 (show 24 * (2 ^ i + j) + 24 ≤ 24 * len m0 by omega)
   have hE2 : E2.WF := by
     have := hn.fbv; have := hn.os; have := hn.ow; have := hn.top; have := hn.rsp
-    have hS : StackOk m0 112 := stackOk_mono hpre.1 (by decide)
+    have hS : StackOk m0 112 := stackOk_mono hpre.1 (by native_decide)
     refine Env.wf_of ⟨⟨fun _ hx ↦ hb2.kept _ (hS.2.2 _ hx), frame_noWrap hS⟩,
       haRd, hbRd, trivial⟩ ?_
     refine List.Pairwise.cons ?_ (List.pairwise_pair.mpr ?_)
@@ -420,9 +420,9 @@ theorem pair_step (hp : Placed code k)
     hmem _ (fun h ↦ (frame_not hn hx).1 (hR _ h))
   have hb3 : BK m0 s''.data := hb2.step (fun j _ hj ↦ hfr3 j (by omega))
     (fun p hp ↦ hmem p (fun h ↦ hp (Or.inl (hR _ h)))) (hm3.kept hE2)
-  have hLo := ewAt_of_writes hm3 (r := 1) (o := 0) (b := a) rfl (by decide)
+  have hLo := ewAt_of_writes hm3 (r := 1) (o := 0) (b := a) rfl (by native_decide)
     (by simpa only [Nat.zero_add] using l0) l1 l2
-  have hHi := ewAt_of_writes hm3 (r := 2) (o := 0) (b := b) rfl (by decide)
+  have hHi := ewAt_of_writes hm3 (r := 2) (o := 0) (b := b) rfl (by native_decide)
     (by simpa only [Nat.zero_add] using u0) u1 u2
   have lo : ewArg (E2.load 1 0 8) (E2.load 1 8 8) (E2.load 1 16 8) = K[j] := by
     rw [← ewOf_loads]
@@ -441,7 +441,7 @@ theorem pair_step (hp : Placed code k)
   have hsub : BitVec.ofNat 64 (2 ^ i - j) - 1#64 = BitVec.ofNat 64 (2 ^ i - (j + 1)) := by
     apply BitVec.eq_of_toNat_eq
     have hb : 2 ^ i < 2 ^ 64 := by simp only [len, eqKernelScaledCapacity] at hpow; omega
-    rw [BitVec.toNat_sub, show (1#64).toNat = 1 by decide,
+    rw [BitVec.toNat_sub, show (1#64).toNat = 1 by native_decide,
       toNat_ofNat_lt (n := 2 ^ i - j) (by omega), toNat_ofNat_lt (n := 2 ^ i - (j + 1)) (by omega)]
     omega
   have hcnt : (Sym.bin .sub .W64 (.reg .r13) (.lit 1)).eval E2 = BitVec.ofNat 64 (2 ^ i - (j + 1)) := by
@@ -458,13 +458,13 @@ theorem pair_step (hp : Placed code k)
   · rw [x11] at hp3
     simp only [PcOk, eval_not, eval_cmp_eq, hcnt, eval_lit] at hp3
     have hbe : (BitVec.ofNat 64 (2 ^ i - (j + 1)) == 0#64) = decide (j + 1 = 2 ^ i) := by
-      rw [beq_ofNat _ (by decide), toNat_ofNat_lt (by simp only [len, eqKernelScaledCapacity] at hpow; omega)]
+      rw [beq_ofNat _ (by native_decide), toNat_ofNat_lt (by simp only [len, eqKernelScaledCapacity] at hpow; omega)]
       simp only [decide_eq_decide]
       omega
     rw [hbe] at hp3
     by_cases h : j + 1 = 2 ^ i
     · simpa only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b11_next] using hp3
-    · have hlabel : label_8Offset = b10Offset := by decide
+    · have hlabel : label_8Offset = b10Offset := by native_decide
       simp only [h, decide_false, Bool.not_false, ↓reduceIte] at hp3
       simpa only [h, ↓reduceIte, hlabel] using hp3.trans (hp.label label_8_at)
   · show s''.data.regs.get64 .r14 = _
@@ -498,21 +498,21 @@ theorem start_level (hp : Placed code k)
     change rspOf s.data = fb m0 + BitVec.ofInt 64 0 at h
     simpa using h
   have er := regs_eq_of hm hm1 hk
-  have hb1 := l.body.of_frame hn hm1 he hwr (by decide)
+  have hb1 := l.body.of_frame hn hm1 he hwr (by native_decide)
   have keep1 : SameOutside st.data.dmem s.data.dmem (fun p ↦
       (fb m0).toNat ≤ p.toNat ∧ p.toNat < (fb m0).toNat + 8) :=
     fun _ hp ↦ frame_block hm1 he hwr hp
   have hsc : reg s.data .rdi = sc m0 := (hm1.regs .rdi _ hdi).trans l.rbx
   have hpt : reg s.data .rsi = coordPtr m0 i := (hm1.regs .rsi _ hsi).trans hI.r14
   have hrcoord := elem_readable hb1 hpre.2.2.1.1 (show 24 * i + 24 ≤ 24 * np m0 by omega)
-  have hbase := callee_base hn hs (show scaledFillStack ≤ 296 by decide)
+  have hbase := callee_base hn hs (show scaledFillStack ≤ 296 by native_decide)
   have ept : (coordPtr m0 i).toNat = (pt m0).toNat + 24 * i := addr_pt hn (by omega)
   have hpre1 : ScaledFillPre s.data := by
     unfold ScaledFillPre
     rw [hsc, hpt]
-    refine ⟨stackOk_call hpre.1 hb1.kept hs (by decide),
+    refine ⟨stackOk_call hpre.1 hb1.kept hs (by native_decide),
       ⟨fun _ h ↦ hb1.kept _ (hpre.2.2.2.2.2.1.1 _ h), hn.cw⟩,
-      callee_off hn hs (by decide) hpre.2.2.2.2.2.2.1, hrcoord, ?_⟩
+      callee_off hn hs (by native_decide) hpre.2.2.2.2.2.2.1, hrcoord, ?_⟩
     unfold OffStack Apart
     rw [hbase, ept]
     have := hn.rsp; have := hn.ps
@@ -537,7 +537,7 @@ theorem start_level (hp : Placed code k)
     (callee_reg hsv hv).trans (er v hv)
   have hout2 (p : BitVec 64) (h : InRange (out m0) (24 * len m0) p) :
       s'.data.dmem.get? p = st.data.dmem.get? p := by
-    refine (hso p (fun h' ↦ h'.elim (fun ha ↦ ?_) (out_no_callee hn hs (by decide) h))).trans
+    refine (hso p (fun h' ↦ h'.elim (fun ha ↦ ?_) (out_no_callee hn hs (by native_decide) h))).trans
       (keep1 p fun hf ↦ out_no_frame hn h ⟨hf.1, by omega⟩)
     have := hn.co
     rw [Sym.inRange_iff hn.ow] at h
@@ -561,7 +561,7 @@ theorem start_level (hp : Placed code k)
   have hw : ∀ w ∈ (counted i).1.mem, w.r = 0 ∧ w.off + w.n ≤ 40 :=
     fun w hw ↦ ⟨(hw' w hw).1, (hw' w hw).2.2⟩
   have hk3 := regs_eq_of hm2 hm3 hkeep
-  have hb3 := hb2.of_frame hn hm3 he2 hw (by decide)
+  have hb3 := hb2.of_frame hn hm3 he2 hw (by native_decide)
   have loc3 : LocK m0 t.data.dmem := loc2.congr fun x hx hx' ↦
     hm3.get?_mem0 he2 fun ⟨w, hw, b, sz, hb, hlo, hhi⟩ ↦ by
       have h := hw' w hw
@@ -571,7 +571,7 @@ theorem start_level (hp : Placed code k)
       rw [frame_addr hn (by omega)] at hlo
       omega
   have ecur : (Sym.reg .r14).eval E2 = coordPtr m0 i := (er2 .r14 (by simp [keptLoop])).trans hI.r14
-  have curs := wordAt_of_write hm3 (r := 0) (o := 32) (b := fb m0) rfl (by decide) wc
+  have curs := wordAt_of_write hm3 (r := 0) (o := 32) (b := fb m0) rfl (by native_decide) wc
   rw [ecur] at curs
   have scaled3 : ScaledAt t.data.dmem (sc m0) (Scaled.fill (rr m0 i)) :=
     (hAt _ harg).keep hn.cw (fun _ h ↦ frame_block hm3 he2 hw h) (fun p h h' ↦ by
@@ -662,7 +662,7 @@ private theorem end_level (hp : Placed code k) {m0 : MachineData} (hpre : EqKern
   have hE1 : (frameEnv m0 s.data 112).WF := mid_wf hpre hl.body
   have hM1 := mid_match (vars := fun _ ↦ 0) (ret := 0) hl.rsp
   obtain ⟨x5, d5, r14, rn, r5⟩ := cert5
-  have hlabel : label_9Offset = b5Offset := by decide
+  have hlabel : label_9Offset = b5Offset := by native_decide
   refine exec_at hb5 k5.run hE1 (by rw [x5]; nofun)
     (by simpa only [hlabel] using hp1.trans (hp.label label_9_at)) hM1 fun t hm2 hp2 ↦ ?_
   have hc : WordAt s.data.dmem (fb m0 + BitVec.ofNat 64 32) (UInt64.ofBitVec (coordPtr m0 i)) := by
@@ -685,7 +685,7 @@ private theorem end_level (hp : Placed code k) {m0 : MachineData} (hpre : EqKern
   · rw [x5] at hp2
     simp only [PcOk, eval_cmp_eq, hcur, read_loc hl.loc.pend, heq] at hp2
     by_cases h : i + 1 = np m0
-    · have hlabel : label_10Offset = b15Offset := by decide
+    · have hlabel : label_10Offset = b15Offset := by native_decide
       simp only [h, decide_true, ↓reduceIte] at hp2
       simpa only [h, ↓reduceIte, hlabel] using hp2.trans (hp.label label_10_at)
     · simpa only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b5_next] using hp2

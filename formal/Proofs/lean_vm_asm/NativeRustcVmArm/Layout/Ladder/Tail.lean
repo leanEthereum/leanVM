@@ -85,10 +85,10 @@ theorem tail (hp : Placed code k) {m : MachineData}
     exact hpc'.trans (retOf_of_x30 hm' rfl hx30)
   · -- The words.
     have hn := nOf_le μ
-    have w0 := Layout.Match.wordAt_write hm' (r := 0) (o := 0) (v := .lit 1) rfl (by decide)
-      (by decide)
+    have w0 := Layout.Match.wordAt_write hm' (r := 0) (o := 0) (v := .lit 1) rfl (by native_decide)
+      (by native_decide)
     have w152 := Layout.Match.wordAt_write hm' (r := 0) (o := 152) (v := .reg .X13) rfl
-      (by decide) (by decide)
+      (by native_decide) (by native_decide)
     rw [addr_add_zero] at w0
     rw [ladder_eq hadm]
     refine ⟨w0, by rw [length_ladderW]; exact hn.2, ?_, ?_⟩
@@ -99,53 +99,53 @@ theorem tail (hp : Placed code k) {m : MachineData}
       have hb := admissible_iff.mp hadm
       refine ⟨show foldAt i < 2 ^ 64 by unfold foldAt; split <;> omega,
         show r + 3 * i < 2 ^ 64 by omega,
-        show qAt μ r i < 2 ^ 64 from lt_of_le_of_lt (qAt_le _ _ _) (by decide), ?_⟩
+        show qAt μ r i < 2 ^ 64 from lt_of_le_of_lt (qAt_le _ _ _) (by native_decide), ?_⟩
       rw [show off (off o 8) (NativeRustcVm.Whir.levelBytes * i) =
         o + BitVec.ofNat 64 (8 + 24 * i) from addr_add_add _ _ _]
       have hi6 : i < 6 := by omega
       interval_cases i
       · refine words3 (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 8) (v := .lit 6)
-          rfl (by decide) (by decide)) rfl) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0)
-          (o := 16) (v := .reg .X2) rfl (by decide) (by decide)) ?_) (wordAt_conv
-          (Layout.Match.wordAt_write hm' (r := 0) (o := 24) (v := .reg .X18) rfl (by decide)
-          (by decide)) hR.x18)
+          rfl (by native_decide) (by native_decide)) rfl) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0)
+          (o := 16) (v := .reg .X2) rfl (by native_decide) (by native_decide)) ?_) (wordAt_conv
+          (Layout.Match.wordAt_write hm' (r := 0) (o := 24) (v := .reg .X18) rfl (by native_decide)
+          (by native_decide)) hR.x18)
         show (st.data.regs.X2).toNat = r + 3 * 0
         rw [hR.x2]; rfl
       · exact words3 (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 32) (v := .lit 4)
-          rfl (by decide) (by decide)) rfl) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0)
-          (o := 40) (v := .reg .X1) rfl (by decide) (by decide)) hR.x1) (wordAt_conv
-          (Layout.Match.wordAt_write hm' (r := 0) (o := 48) (v := .reg .X16) rfl (by decide)
-          (by decide)) hR.x16)
+          rfl (by native_decide) (by native_decide)) rfl) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0)
+          (o := 40) (v := .reg .X1) rfl (by native_decide) (by native_decide)) hR.x1) (wordAt_conv
+          (Layout.Match.wordAt_write hm' (r := 0) (o := 48) (v := .reg .X16) rfl (by native_decide)
+          (by native_decide)) hR.x16)
       · exact words3 (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 56) (v := .lit 4)
-          rfl (by decide) (by decide)) rfl) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0)
-          (o := 64) (v := .reg .X17) rfl (by decide) (by decide)) hR.x17) (wordAt_conv
-          (Layout.Match.wordAt_write hm' (r := 0) (o := 72) (v := .reg .X15) rfl (by decide)
-          (by decide)) hR.x15)
+          rfl (by native_decide) (by native_decide)) rfl) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0)
+          (o := 64) (v := .reg .X17) rfl (by native_decide) (by native_decide)) hR.x17) (wordAt_conv
+          (Layout.Match.wordAt_write hm' (r := 0) (o := 72) (v := .reg .X15) rfl (by native_decide)
+          (by native_decide)) hR.x15)
       · obtain ⟨h12, h8, h3⟩ := hR.l3 hi
         exact words3 (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 80)
-          (v := .reg .X12) rfl (by decide) (by decide)) h12) (wordAt_conv
-          (Layout.Match.wordAt_write hm' (r := 0) (o := 88) (v := .reg .X8) rfl (by decide)
-          (by decide)) h8) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 96)
-          (v := .reg .X3) rfl (by decide) (by decide)) h3)
+          (v := .reg .X12) rfl (by native_decide) (by native_decide)) h12) (wordAt_conv
+          (Layout.Match.wordAt_write hm' (r := 0) (o := 88) (v := .reg .X8) rfl (by native_decide)
+          (by native_decide)) h8) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 96)
+          (v := .reg .X3) rfl (by native_decide) (by native_decide)) h3)
       · obtain ⟨h14, h9, h4⟩ := hR.l4 hi
         exact words3 (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 104)
-          (v := .reg .X14) rfl (by decide) (by decide)) h14) (wordAt_conv
-          (Layout.Match.wordAt_write hm' (r := 0) (o := 112) (v := .reg .X9) rfl (by decide)
-          (by decide)) h9) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 120)
-          (v := .reg .X4) rfl (by decide) (by decide)) h4)
+          (v := .reg .X14) rfl (by native_decide) (by native_decide)) h14) (wordAt_conv
+          (Layout.Match.wordAt_write hm' (r := 0) (o := 112) (v := .reg .X9) rfl (by native_decide)
+          (by native_decide)) h9) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 120)
+          (v := .reg .X4) rfl (by native_decide) (by native_decide)) h4)
       · obtain ⟨h11, h10, h5⟩ := hR.l5 hi
         exact words3 (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 128)
-          (v := .reg .X11) rfl (by decide) (by decide)) h11) (wordAt_conv
-          (Layout.Match.wordAt_write hm' (r := 0) (o := 136) (v := .reg .X10) rfl (by decide)
-          (by decide)) h10) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 144)
-          (v := .reg .X5) rfl (by decide) (by decide)) h5)
+          (v := .reg .X11) rfl (by native_decide) (by native_decide)) h11) (wordAt_conv
+          (Layout.Match.wordAt_write hm' (r := 0) (o := 136) (v := .reg .X10) rfl (by native_decide)
+          (by native_decide)) h10) (wordAt_conv (Layout.Match.wordAt_write hm' (r := 0) (o := 144)
+          (v := .reg .X5) rfl (by native_decide) (by native_decide)) h5)
   · -- Only the result changed.
-    have hs := Layout.Match.sameOutside_regions hm' hwf (by decide)
+    have hs := Layout.Match.sameOutside_regions hm' hwf (by native_decide)
     intro p hp'
     refine (hs p fun ⟨e, he, h⟩ ↦ hp' ?_).trans (congrArg (·.get? p) hR.dmem)
     obtain rfl : e = (o, 160) := List.mem_singleton.mp he
     exact .inl h
-  · exact hR.saved.trans (Match.saved hm hm' hwf rfl (by decide))
+  · exact hR.saved.trans (Match.saved hm hm' hwf rfl (by native_decide))
 
 end
 

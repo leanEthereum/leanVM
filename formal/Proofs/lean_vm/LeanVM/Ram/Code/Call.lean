@@ -89,7 +89,7 @@ theorem fwdArgs_spec {Q : Program} {L : Layout} {a H B fp X : ℕ} (hXr : X < re
   | o :: os, j0, s, pc, hc, hpc, hX, hfp, hpool, hslot, hj, hH => by
     have hB : regEnd ≤ B := by omega
     have hne : ∀ x, regEnd ≤ x → x ≠ rT ∧ x ≠ rV := fun x hx ↦
-      ⟨reg_ne (by decide) hx, reg_ne (by decide) hx⟩
+      ⟨reg_ne (by native_decide) hx, reg_ne (by native_decide) hx⟩
     simp only [List.length_cons] at hj hH
     have hslot0 : ∀ off, o = .slot off → off < L.poolSize ∧ regEnd ≤ fp + off ∧ fp + off < B :=
       fun off ho ↦ hslot off (ho ▸ List.mem_cons_self ..)
@@ -103,7 +103,7 @@ theorem fwdArgs_spec {Q : Program} {L : Layout} {a H B fp X : ℕ} (hXr : X < re
         rw [hfp]; exact Nat.le_trans (limbs_mono (by have := hslot0 off ho; omega)) ha)
     have hX₁ : s₁.m X = B := (hm₁ X hXT hXV).trans hX
     obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := fwdI_spec (a := a) hc'.left.right (by rw [hpc₁, hpc])
-      (by decide)
+      (by native_decide)
       (by rw [hm₁ _ (hne _ (by omega)).1 (hne _ (by omega)).2]; exact hpool j0 (by omega))
       (by rw [hX₁]; exact Nat.le_trans (limbs_mono (by omega)) ha)
     rw [hX₁] at hm₂
@@ -113,7 +113,7 @@ theorem fwdArgs_spec {Q : Program} {L : Layout} {a H B fp X : ℕ} (hXr : X < re
     obtain ⟨s₃, h₃, hpc₃, hm₃, hcell₃⟩ := fwdArgs_spec hXr hXT hXV hrp hpB ha ha1 os (j0 + 1)
       hc'.right (by rw [hpc₂, List.length_append, fwdI_length, Nat.add_assoc])
       (by rw [hm₂' X hXT hXV (by omega), hX])
-      (by rw [hm₂' rFP (by decide) (by decide) (reg_ne (by decide) (by omega)).symm, hfp])
+      (by rw [hm₂' rFP (by native_decide) (by native_decide) (reg_ne (by native_decide) (by omega)).symm, hfp])
       (fun n hn ↦ by
         rw [hm₂' _ (hne _ (by omega)).1 (hne _ (by omega)).2 (by omega)]; exact hpool n hn)
       (fun off ho ↦ hslot off (List.mem_cons_of_mem _ ho)) (by omega) (by omega)
@@ -168,13 +168,13 @@ theorem callCoreI_spec {Q : Program} {L : Layout} {a pc ret B fp : ℕ} {s : Sta
     (by omega)
   rw [hB, hfp] at hm₁
   rw [hB] at h₁
-  have hHP₁ : s₁.m rHP = B := by rw [upd_ne hm₁ (hBne _ (by decide)).1, hB]
+  have hHP₁ : s₁.m rHP = B := by rw [upd_ne hm₁ (hBne _ (by native_decide)).1, hB]
   obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := addrI_spec (L := L) (X := rHP) (j := 1) (a := a)
     (hc.get (i := 1) rfl) (by omega) (by rw [upd_ne hm₁ (by omega)]; exact hp1)
     (by rw [hHP₁]; exact ha)
   rw [hHP₁] at hm₂
   obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := const_spec (d := rV) (n := ret) (hc.get (i := 2) rfl) (by omega)
-  have hT₃ : s₃.m rT = B + 1 := by rw [upd_ne hm₃ (by decide), upd_eq hm₂]
+  have hT₃ : s₃.m rT = B + 1 := by rw [upd_ne hm₃ (by native_decide), upd_eq hm₂]
   obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := store_spec (x := rT) (v := rV) (hc.get (i := 3) rfl) (by omega)
   rw [hT₃, upd_eq hm₃] at hm₄
   rw [hT₃] at h₄
@@ -182,15 +182,15 @@ theorem callCoreI_spec {Q : Program} {L : Layout} {a pc ret B fp : ℕ} {s : Sta
     rw [upd_ne hm₄ (hBne x hx).2, upd_ne hm₃ h2, upd_ne hm₂ h1, upd_ne hm₁ (hBne x hx).1]
   obtain ⟨s₅, h₅, hpc₅, hm₅⟩ := op_spec (o := .add) (d := rFP) (x := rHP) (y := rZero)
     (hc.get (i := 4) rfl) (by omega)
-  rw [hlow₄ rHP (by decide) (by decide) (by decide), hB,
-    hlow₄ rZero (by decide) (by decide) (by decide), h0] at hm₅ h₅
+  rw [hlow₄ rHP (by native_decide) (by native_decide) (by native_decide), hB,
+    hlow₄ rZero (by native_decide) (by native_decide) (by native_decide), h0] at hm₅ h₅
   refine ⟨s₅, (((h₁.trans h₂).trans h₃).trans h₄ |>.trans h₅).mono ?_, by omega, ?_, ?_, ?_, ?_⟩
   · have := add_price_le (x := B) (y := 0) (Nat.le_succ B) ha
     have : limbs B ≤ limbs (B + 1) := limbs_mono (Nat.le_succ B)
     omega
-  · rw [upd_ne hm₅ (hBne _ (by decide)).1.symm, upd_ne hm₄ (by omega), upd_ne hm₃
-      (hBne _ (by decide)).1.symm, upd_ne hm₂ (hBne _ (by decide)).1.symm, upd_eq hm₁]
-  · rw [upd_ne hm₅ (hBne _ (by decide)).2.symm, upd_eq hm₄]
+  · rw [upd_ne hm₅ (hBne _ (by native_decide)).1.symm, upd_ne hm₄ (by omega), upd_ne hm₃
+      (hBne _ (by native_decide)).1.symm, upd_ne hm₂ (hBne _ (by native_decide)).1.symm, upd_eq hm₁]
+  · rw [upd_ne hm₅ (hBne _ (by native_decide)).2.symm, upd_eq hm₄]
   · rw [upd_eq hm₅]; rfl
   · intro x h1 h2 h3 h4 h5
     rw [upd_ne hm₅ h3, upd_ne hm₄ h5, upd_ne hm₃ h2, upd_ne hm₂ h1, upd_ne hm₁ h4]
@@ -246,81 +246,81 @@ theorem copyLoop_iter {Q : Program} {a H p src dst n : ℕ} {s₀ : State}
     intro i s hik hpc hS hD hkeep hcopy
     obtain rfl : i = n := by omega
     have hE' : s.m rE = src + i :=
-      (hkeep rE (by decide) (by decide) (by decide) (by decide) (by decide)
-        (.inl (hlow _ (by decide)))).trans hE
+      (hkeep rE (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+        (.inl (hlow _ (by native_decide)))).trans hE
     obtain ⟨s₁, h₁, hpc₁, hm₁⟩ := op_spec i6 hpc
     rw [hS, hE'] at hm₁ h₁
     obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := const_spec i7 hpc₁
     obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := jumpIf_spec i8 hpc₂
     have hC : s₂.m rC = 0 := by
-      rw [upd_ne hm₂ (by decide), upd_eq hm₁]; simp [Op.eval]
+      rw [upd_ne hm₂ (by native_decide), upd_eq hm₁]; simp [Op.eval]
     rw [hC] at hpc₃
     have hsame : ∀ x, x ≠ rT → x ≠ rC → s₃.m x = s.m x := fun x h1 h2 ↦ by
       rw [hm₃, upd_ne hm₂ h1, upd_ne hm₁ h2]
     refine ⟨s₃, ((h₁.trans h₂).trans h₃).mono ?_, by simp at hpc₃; omega, ?_, ?_, ?_⟩
     · have := lt_price_le (x := src + i) (y := src + i) (H := H) (by omega) ha
       omega
-    · rw [hsame _ (by decide) (by decide), hD]
+    · rw [hsame _ (by native_decide) (by native_decide), hD]
     · intro x h1 h2 h3 h4 h5 hx
       rw [hsame x h1 h3]; exact hkeep x h1 h2 h3 h4 h5 hx
     · intro j hj
-      rw [hsame _ (hrd _ _ (by decide)).symm (hrd _ _ (by decide)).symm]; exact hcopy j hj
+      rw [hsame _ (hrd _ _ (by native_decide)).symm (hrd _ _ (by native_decide)).symm]; exact hcopy j hj
   | succ k ih =>
     intro i s hik hpc hS hD hkeep hcopy
     have hE' : s.m rE = src + n :=
-      (hkeep rE (by decide) (by decide) (by decide) (by decide) (by decide)
-        (.inl (hlow _ (by decide)))).trans hE
+      (hkeep rE (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+        (.inl (hlow _ (by native_decide)))).trans hE
     obtain ⟨s₁, h₁, hpc₁, hm₁⟩ := op_spec i6 hpc
     rw [hS, hE'] at hm₁ h₁
     obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := const_spec i7 hpc₁
     obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := jumpIf_spec i8 hpc₂
     have hC : s₂.m rC = 1 := by
-      rw [upd_ne hm₂ (by decide), upd_eq hm₁]; simp [Op.eval]; omega
+      rw [upd_ne hm₂ (by native_decide), upd_eq hm₁]; simp [Op.eval]; omega
     rw [hC, upd_eq hm₂] at hpc₃
     simp only [ne_eq, one_ne_zero, not_false_eq_true, ite_true] at hpc₃
     have hs₃ : ∀ x, x ≠ rT → x ≠ rC → s₃.m x = s.m x := fun x h1 h2 ↦ by
       rw [hm₃, upd_ne hm₂ h1, upd_ne hm₁ h2]
     obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := load_spec i2 hpc₃
-    have hS₃ : s₃.m rS = src + i := by rw [hs₃ _ (by decide) (by decide), hS]
+    have hS₃ : s₃.m rS = src + i := by rw [hs₃ _ (by native_decide) (by native_decide), hS]
     have hv : s₃.m (src + i) = s₀.m (src + i) := by
-      rw [hs₃ _ (hrs _ _ (by decide)).symm (hrs _ _ (by decide)).symm]
-      exact hkeep _ (hrs _ _ (by decide)).symm (hrs _ _ (by decide)).symm
-        (hrs _ _ (by decide)).symm (hrs _ _ (by decide)).symm (hrs _ _ (by decide)).symm
+      rw [hs₃ _ (hrs _ _ (by native_decide)).symm (hrs _ _ (by native_decide)).symm]
+      exact hkeep _ (hrs _ _ (by native_decide)).symm (hrs _ _ (by native_decide)).symm
+        (hrs _ _ (by native_decide)).symm (hrs _ _ (by native_decide)).symm (hrs _ _ (by native_decide)).symm
         (.inl (by omega))
     rw [hS₃, hv] at hm₄
     rw [hS₃] at h₄
     obtain ⟨s₅, h₅, hpc₅, hm₅⟩ := store_spec i3 hpc₄
     have hD₄ : s₄.m rD = dst + i := by
-      rw [upd_ne hm₄ (by decide), hs₃ _ (by decide) (by decide), hD]
+      rw [upd_ne hm₄ (by native_decide), hs₃ _ (by native_decide) (by native_decide), hD]
     rw [hD₄, upd_eq hm₄] at hm₅
     rw [hD₄] at h₅
     obtain ⟨s₆, h₆, hpc₆, hm₆⟩ := op_spec i4 hpc₅
     have hS₅ : s₅.m rS = src + i := by
-      rw [upd_ne hm₅ (hrd _ _ (by decide)), upd_ne hm₄ (by decide), hS₃]
+      rw [upd_ne hm₅ (hrd _ _ (by native_decide)), upd_ne hm₄ (by native_decide), hS₃]
     have hO₅ : s₅.m rOne = 1 := by
-      rw [upd_ne hm₅ (hrd _ _ (by decide)), upd_ne hm₄ (by decide),
-        hs₃ _ (by decide) (by decide), hkeep _ (by decide) (by decide) (by decide) (by decide)
-          (by decide) (.inl (hlow _ (by decide))), h1]
+      rw [upd_ne hm₅ (hrd _ _ (by native_decide)), upd_ne hm₄ (by native_decide),
+        hs₃ _ (by native_decide) (by native_decide), hkeep _ (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+          (by native_decide) (.inl (hlow _ (by native_decide))), h1]
     rw [hS₅, hO₅] at hm₆ h₆
     obtain ⟨s₇, h₇, hpc₇, hm₇⟩ := op_spec i5 hpc₆
     have hD₆ : s₆.m rD = dst + i := by
-      rw [upd_ne hm₆ (by decide), upd_ne hm₅ (hrd _ _ (by decide)), hD₄]
-    have hO₆ : s₆.m rOne = 1 := by rw [upd_ne hm₆ (by decide), hO₅]
+      rw [upd_ne hm₆ (by native_decide), upd_ne hm₅ (hrd _ _ (by native_decide)), hD₄]
+    have hO₆ : s₆.m rOne = 1 := by rw [upd_ne hm₆ (by native_decide), hO₅]
     rw [hD₆, hO₆] at hm₇ h₇
     have hs₇ : ∀ x, x ≠ rT → x ≠ rV → x ≠ rC → x ≠ rS → x ≠ rD → x ≠ dst + i →
         s₇.m x = s.m x := fun x h1 h2 h3 h4 h5 h6 ↦ by
       rw [upd_ne hm₇ h5, upd_ne hm₆ h4, upd_ne hm₅ h6, upd_ne hm₄ h2, hs₃ x h1 h3]
     obtain ⟨s', h', hpc', hD', hkeep', hcopy'⟩ := ih (i + 1) s₇ (by omega) (by rw [hpc₇])
-      (by rw [upd_ne hm₇ (by decide), upd_eq hm₆]; rfl) (by rw [upd_eq hm₇]; rfl)
+      (by rw [upd_ne hm₇ (by native_decide), upd_eq hm₆]; rfl) (by rw [upd_eq hm₇]; rfl)
       (fun x h1 h2 h3 h4 h5 hx ↦ by
         rw [hs₇ x h1 h2 h3 h4 h5 (by omega)]; exact hkeep x h1 h2 h3 h4 h5 (by omega))
       (fun j hj ↦ by
         by_cases hji : j = i
         · subst hji
-          rw [upd_ne hm₇ (hrd _ _ (by decide)).symm, upd_ne hm₆ (hrd _ _ (by decide)).symm,
+          rw [upd_ne hm₇ (hrd _ _ (by native_decide)).symm, upd_ne hm₆ (hrd _ _ (by native_decide)).symm,
             upd_eq hm₅]
-        · rw [hs₇ _ (hrd _ _ (by decide)).symm (hrd _ _ (by decide)).symm
-            (hrd _ _ (by decide)).symm (hrd _ _ (by decide)).symm (hrd _ _ (by decide)).symm
+        · rw [hs₇ _ (hrd _ _ (by native_decide)).symm (hrd _ _ (by native_decide)).symm
+            (hrd _ _ (by native_decide)).symm (hrd _ _ (by native_decide)).symm (hrd _ _ (by native_decide)).symm
             (by omega)]
           exact hcopy j (by omega))
     refine ⟨s', ((((((h₁.trans h₂).trans h₃).trans h₄).trans h₅).trans h₆).trans h₇ |>.trans
@@ -344,8 +344,8 @@ theorem copyLoop_spec {Q : Program} {a H p src dst n : ℕ} {s : State}
       (∀ i, i < n → s'.m (dst + i) = s.m (src + i)) := by
   obtain ⟨s₁, h₁, hpc₁, hm₁⟩ := jmpI_spec hc.left.left hpc h1
   obtain ⟨s', h', hpc', hD', hkeep', hcopy'⟩ := copyLoop_iter hc h1 hE hsd hsr hH ha n 0 s₁
-    (by omega) hpc₁ (by rw [upd_ne hm₁ (by decide), hS]; rfl)
-    (by rw [upd_ne hm₁ (by decide), hD]; rfl)
+    (by omega) hpc₁ (by rw [upd_ne hm₁ (by native_decide), hS]; rfl)
+    (by rw [upd_ne hm₁ (by native_decide), hD]; rfl)
     (fun x h _ _ _ _ _ ↦ upd_ne hm₁ h) (fun _ h ↦ absurd h (Nat.not_lt_zero _))
   exact ⟨s', (h₁.trans h').mono (by omega), hpc', hD', hkeep', hcopy'⟩
 

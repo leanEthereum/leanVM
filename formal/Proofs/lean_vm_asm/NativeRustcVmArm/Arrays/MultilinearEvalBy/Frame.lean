@@ -49,9 +49,9 @@ public section
 
 variable {m st t : MachineData}
 
-theorem noFree : freeRegs slots = [] := by decide
+theorem noFree : freeRegs slots = [] := by native_decide
 
-theorem slots_bounds : ∀ q ∈ slots, 1632 ≤ q.1 ∧ q.1 + 8 ≤ F := by decide
+theorem slots_bounds : ∀ q ∈ slots, 1632 ≤ q.1 ∧ q.1 + 8 ≤ F := by native_decide
 
 theorem frameRead (h : StackOk m N) : Readable m (fb m) F :=
   ⟨(Arrays.frame_ok h (by decide : F ≤ N)).1, (Arrays.frame_ok h (by decide : F ≤ N)).2.1⟩
@@ -60,8 +60,8 @@ theorem frameArg (hS : StackOk m N) (hb : Body m st) {o : Nat} (ho : o + 24 ≤ 
     Readable st (loc (fb m) o) 24 ∧ OffStack st (loc (fb m) o) 24 ewMulStack := by
   have hw := frameRead hS
   have hN := hS.2.1
-  have hF : F ≤ N := by decide
-  have hsize : F + ewMulStack ≤ N := by decide
+  have hF : F ≤ N := by native_decide
+  have hsize : F + ewMulStack ≤ N := by native_decide
   have he := (Arrays.frame_ok hS hF).2.2
   refine ⟨hb.readable (Whir.Readable.sub hw ho), ?_⟩
   have hsp := Whir.toNat_sp_sub hb.sp (show F ≤ m.regs.SP.toNat by omega)
@@ -101,7 +101,7 @@ theorem blockOut [Labels] (hS : StackOk m N) (hb : Body m st)
     (hwf : (Env.ofMachine st ((fb m, F) :: (out m, 24) :: rs)).WF)
     (hsp : S₁.sp = S₀.sp) (hw : ∀ w ∈ S₁.mem, w.r = 1 ∧ w.off + w.n ≤ 24) :
     Body m t := by
-  refine hb.of_block hm₀ hm hwf rfl (by simp [keepsRegs, noFree, hsp]) (r := 1) rfl (by decide) hw
+  refine hb.of_block hm₀ hm hwf rfl (by simp [keepsRegs, noFree, hsp]) (r := 1) rfl (by native_decide) hw
     (fun p hp ↦ .inl ⟨⟨out m, 24⟩, by simp, hp⟩) (fun q hq i hi ↦ ?_)
   have hq' := slots_bounds q hq
   rw [NativeRustcVm.addr_add]

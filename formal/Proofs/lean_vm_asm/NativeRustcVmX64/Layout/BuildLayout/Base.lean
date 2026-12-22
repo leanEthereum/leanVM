@@ -58,9 +58,9 @@ public section
 
 theorem SS_eq : buildLayoutStack = 7088 := rfl
 theorem layoutBytes_eq : layoutBytes = 5168 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1792 := by decide
-theorem slots_ge : ∀ p ∈ slots, 1744 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1792 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 1744 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   intro r hr
@@ -118,7 +118,7 @@ theorem flag_or (a c : Sym) (b1 b2 : SBool) :
   rw [Arrays.low8_replaceLow, Arrays.low8_replaceLow]
   rcases Bool.eq_false_or_eq_true (SBool.eval env b1) with h1 | h1 <;>
     rcases Bool.eq_false_or_eq_true (SBool.eval env b2) with h2 | h2 <;>
-    simp only [h1, h2] <;> decide
+    simp only [h1, h2] <;> native_decide
 
 /-- A row count past `2 ^ 30`. -/
 theorem cRow_eval (o : Nat) : (cRow o).eval env = decide (2 ^ 30 < (env.load 1 o 8).toNat) := by
@@ -247,7 +247,7 @@ section
 variable [Labels] {bc : Nat}
 
 theorem Facts.of_pre (h : BuildLayoutPre bc m0) : Facts bc m0 := by
-  have hn : buildLayoutStack = 7088 := by decide
+  have hn : buildLayoutStack = 7088 := by native_decide
   have htab : 8 * nTables = 48 := by rw [NativeVm.Model.nTables_eq_six]
   simp only [BuildLayoutPre, hn, htab] at h
   exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
@@ -279,7 +279,7 @@ theorem Facts.lay (hF : Facts bc m0) {o : Nat} {d : MachineData} (hb : B m0 o d)
 theorem Facts.lay_apart (hF : Facts bc m0) {n : Nat} (hn : n ≤ 5168) :
     NativeRustcVm.Apart (fb m0) (1792 + 8) (ll m0) n := by
   show NativeRustcVm.Apart (stackBelow m0 1792) (1792 + 8) (ll m0) n
-  have := apart_frame hF.lo hF.rsp.1 (show 1792 ≤ 7088 by decide)
+  have := apart_frame hF.lo hF.rsp.1 (show 1792 ≤ 7088 by native_decide)
   unfold NativeRustcVm.Apart at this ⊢
   rw [layoutBytes_eq] at this
   omega
@@ -293,8 +293,8 @@ theorem Facts.lay_R (hF : Facts bc m0) {o n : Nat} (h : o + n ≤ 5168) {q : Bit
 /-- The output apart from the frame. -/
 theorem Facts.R_frame (hF : Facts bc m0) {q : BitVec 64} (h : R m0 q) :
     ¬ NativeRustcVm.InRange (fb m0) (1792 + 8) q :=
-  not_inRange_of_apart (apart_frame hF.lo hF.rsp.1 (by decide)) hF.lr.2
-    (frame_noWrap hF.stack (by decide)) h
+  not_inRange_of_apart (apart_frame hF.lo hF.rsp.1 (by native_decide)) hF.lr.2
+    (frame_noWrap hF.stack (by native_decide)) h
 
 end
 
@@ -318,9 +318,9 @@ theorem run0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} 
       PcOk (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
+  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by native_decide)
   exact exec_at hk hx hwf hret hpc (match0 hb trivial) fun st' hm' hpc' ↦
-    cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le)
+    cont st' hm' hpc' (hb.of_block0 hF.stack (by native_decide) hm' hok slots_le)
 
 /-- **A block of registers only**: the body, memory kept. -/
 theorem step0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit}
@@ -334,7 +334,7 @@ theorem step0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState}
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
-    cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by decide)) hmem)
+    cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by native_decide)) hmem)
 
 /-- **A call of `bit_length`**: memory and the callee-saved registers kept, its result in RAX. -/
 theorem callBL (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
@@ -345,7 +345,7 @@ theorem callBL (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitL
       (reg st'.data .rax).toNat = bitLength (reg st.data .rdi).toNat →
       Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  refine call_then hpc hbl (hb.stackOk hF.stack (by decide)) fun st' hpc' hrsp' hpost ↦ ?_
+  refine call_then hpc hbl (hb.stackOk hF.stack (by native_decide)) fun st' hpc' hrsp' hpost ↦ ?_
   obtain ⟨hax, hso, hsv⟩ := hpost
   rw [show bitLengthStack = 0 from rfl] at hso
   have hnot : ∀ q, ¬ NativeRustcVm.InRange (stackBelow st.data 0) 0 q := fun q h ↦ by
@@ -364,7 +364,7 @@ theorem epi (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
       OkAl s.data b ∧ Changes m0 s.data buildLayoutStack (ll m0) layoutBytes ∧ Saved m0 s.data ∧
       s.data.dmem = st.data.dmem) st := by
   obtain ⟨hepi, hmem, hrax⟩ := ok_b20
-  refine hb.done hF.stack (by decide) (b20_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b20 hpc
+  refine hb.done hF.stack (by native_decide) (b20_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b20 hpc
     (match0 hb trivial) hepi hmem fun st' hm' hpc' hrsp' hsv' hd' ↦
       ⟨hpc', hrsp', ?_, fun q hq ↦ by rw [hd']; exact hb.same q hq, hsv', hd'⟩
   show (reg st'.data .rax).toNat % 256 = _

@@ -53,12 +53,12 @@ omit [Host] in
 theorem BytecodeClaimAt.of_same {d d' : DataMem} {w : BitVec 64} {bus : BusResultW}
     (h : BytecodeClaimAt d w bus) (hs : NativeRustcVm.Layout.Same d d' (off w bytecodePointOff) 1640) :
     BytecodeClaimAt d' w bus := by
-  have hv := hs.sub (o := 1616) (k := 24) (by decide)
-  have hvalue : bytecodePointOff + 1616 = bytecodeValueOff := by decide +kernel
+  have hv := hs.sub (o := 1616) (k := 24) (by native_decide)
+  have hvalue : bytecodePointOff + 1616 = bytecodeValueOff := by native_decide
   rw [show off w bytecodePointOff + 1616#64 = off w bytecodeValueOff by
     change off (off w bytecodePointOff) 1616 = off w bytecodeValueOff
     rw [off_off, hvalue]] at hv
-  exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by decide),
+  exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by native_decide),
     NativeRustcVm.Layout.EWAt.of_same h.2 hv le_rfl⟩
 
 /-- **The bytecode's claim**, from `b19`: the function returns phase 8's result. -/
@@ -82,7 +82,7 @@ theorem callEval (hp : Placed code k)
   -- the bus's bytecode point and claimed value
   obtain ⟨⟨hpl', hpw', hpe2⟩, hv⟩ := hbus
   rw [show off (reg m0 .r8) bytecodePointOff + 8#64 = off (reg m0 .r8) (bytecodePointOff + 8) from off_off _ _ _] at hpe2
-  refine callBlock hp g h b19_in_code (by simp [b19]) exit_b19 ok_b19.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b19_in_code (by simp [b19]) exit_b19 ok_b19.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hw8, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ := ok_b19
   -- the registers and the argument word
@@ -110,13 +110,13 @@ theorem callEval (hp : Placed code k)
     omega
   have eR9 : reg st1.data .r9 = off (reg m0 .r8) workLowOff := (hm1.regs .r9 _ hr9).trans (wptr _)
   have ea0 : stackArg st1.data 0 = off (reg m0 .r8) workScaledOff :=
-    (hC.stackArg_written hm1 (by decide) hw8).trans (wptr workScaledOff)
+    (hC.stackArg_written hm1 (by native_decide) hw8).trans (wptr workScaledOff)
   -- what the block kept
   have hsk : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (Chg m0 32 0 0) :=
     hs1.mono fun _ h ↦ h.chg
   have hpt1 : NativeRustcVm.EWsAt st1.data.dmem (off (reg m0 .r8) (bytecodePointOff + 8))
       bus.bytecodePoint.toList :=
-    NativeRustcVm.Tables.EWsAt.of_same hpe2 (g.keep hsk (n := 1608) (by decide) (by decide +kernel)
+    NativeRustcVm.Tables.EWsAt.of_same hpe2 (g.keep hsk (n := 1608) (by native_decide) (by native_decide)
       (Or.inr (Nat.zero_le _))) (by omega)
   have hTb := g.tb
   have hprog : NativeRustcVm.WordsAt st1.data.dmem (reg m0 .rsi)
@@ -132,10 +132,10 @@ theorem callEval (hp : Placed code k)
     unfold slice
     rw [eR8, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt hpt1, Array.toArray_toList]
   -- the precondition
-  have hstackDepth : programEvaluateStack ≤ 17552 := by decide
+  have hstackDepth : programEvaluateStack ≤ 17552 := by native_decide
   have hsb : (stackBelow st1.data programEvaluateStack).toNat = vsb m0 + (17552 - programEvaluateStack) := by
     rw [← Nat.add_sub_assoc hstackDepth]
-    exact hC.sb g (N := programEvaluateStack) (by decide)
+    exact hC.sb g (N := programEvaluateStack) (by native_decide)
   have hfo : ∀ o, o < 136 → (off (fb m0) o).toNat = vsb m0 + 17536 + o := fun o ho ↦ g.fo ho
   have hwo : ∀ o, o < 801568 → (off (reg m0 .r8) o).toNat = (reg m0 .r8).toNat + o :=
     fun o ho ↦ g.wo ho
@@ -145,13 +145,13 @@ theorem callEval (hp : Placed code k)
     have := Array.length_toList (xs := bus.bytecodePoint); omega
   have h8n : (rspOf st1.data + 8#64).toNat = vsb m0 + 17560 := by
     rw [hC.sp, off_add (fb m0) 16 8]
-    exact hfo 24 (by decide)
+    exact hfo 24 (by native_decide)
   have hpre : ProgramEvaluatePre st1.data := by
     as_aux_lemma =>
       unfold ProgramEvaluatePre
       have hstack : StackOk st1.data programEvaluateStack :=
-        hC.stackOk g (N := programEvaluateStack) (by decide)
-      refine ⟨hstack, hC.argsOk g (by decide), ?_, ?_, ?_, ?_, ?_, ?_,
+        hC.stackOk g (N := programEvaluateStack) (by native_decide)
+      refine ⟨hstack, hC.argsOk g (by native_decide), ?_, ?_, ?_, ?_, ?_, ?_,
         ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       all_goals
         simp only [AreaOk, SliceOk, Readable, OffStack, eRdi, eRsi, eRdx, eRcx, eR8,
@@ -163,22 +163,22 @@ theorem callEval (hp : Placed code k)
           refine ⟨⟨Mapped.keeps g.mB hC.frame.kept, ?_⟩, ?_⟩ <;>
             simp only [NativeRustcX64.Apart, NativeRustcX64.NoWrap, hsb] <;> omega
       · have hsize : (bytecodePointOff + 8) + 24 * bus.bytecodePoint.size ≤ 801568 := by
-          rw [show bytecodePointOff + 8 = 149936 by decide +kernel]
+          rw [show bytecodePointOff + 8 = 149936 by native_decide]
           omega
-        exact ⟨hC.readable g (by decide +kernel) hsize, hC.offStack g (by decide +kernel) hsize (by decide +kernel)⟩
-      · exact ⟨hC.readable g (o := workLowOff) (n := 196608) (by decide) (by decide),
-          hC.offStack g (o := workLowOff) (n := 196608) (N := programEvaluateStack) (by decide) (by decide) (by decide)⟩
-      · exact ⟨hC.readable g (o := workScaledOff) (n := 50688) (by decide) (by decide),
-          hC.offStack g (o := workScaledOff) (n := 50688) (N := programEvaluateStack) (by decide) (by decide) (by decide)⟩
+        exact ⟨hC.readable g (by native_decide) hsize, hC.offStack g (by native_decide) hsize (by native_decide)⟩
+      · exact ⟨hC.readable g (o := workLowOff) (n := 196608) (by native_decide) (by native_decide),
+          hC.offStack g (o := workLowOff) (n := 196608) (N := programEvaluateStack) (by native_decide) (by native_decide) (by native_decide)⟩
+      · exact ⟨hC.readable g (o := workScaledOff) (n := 50688) (by native_decide) (by native_decide),
+          hC.offStack g (o := workScaledOff) (n := 50688) (N := programEvaluateStack) (by native_decide) (by native_decide) (by native_decide)⟩
       · as_aux_lemma =>
-          refine ⟨⟨mapped_off hfm (by decide), ?_⟩, ?_⟩ <;>
-            simp only [NativeRustcX64.Apart, NativeRustcX64.NoWrap, hsb, hfo 48 (by decide)] <;> omega
+          refine ⟨⟨mapped_off hfm (by native_decide), ?_⟩, ?_⟩ <;>
+            simp only [NativeRustcX64.Apart, NativeRustcX64.NoWrap, hsb, hfo 48 (by native_decide)] <;> omega
       all_goals
         as_aux_lemma =>
-          simp only [NativeRustcX64.Apart, h8n, hfo 48 (by decide),
-            show bytecodePointOff + 8 = 149936 by decide +kernel,
-            hwo 149936 (by decide), workLowOff, workScaledOff,
-            hwo 538880 (by decide), hwo 735488 (by decide)]
+          simp only [NativeRustcX64.Apart, h8n, hfo 48 (by native_decide),
+            show bytecodePointOff + 8 = 149936 by native_decide,
+            hwo 149936 (by native_decide), workLowOff, workScaledOff,
+            hwo 538880 (by native_decide), hwo 735488 (by native_decide)]
           clear * - hwN hwS hbS hwb hbN hF h8 hsz
           omega
   refine call_then hpc1 hpe hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
@@ -190,27 +190,27 @@ theorem callEval (hp : Placed code k)
       NativeRustcVm.InRange (off (reg m0 .r8) workScaledOff) NativeRustcVm.Field.scaledBytes q ∨
       NativeRustcVm.InRange (stackBelow st1.data programEvaluateStack) programEvaluateStack q) → ChgS m0 80 workLowOff 801568 q := by
     rintro q (hq | hq | hq | hq)
-    · exact Or.inl (by have := g.inF (by decide) (by decide) hq; omega)
-    · have hq' := g.inW (o := workLowOff) (n := 196608) (by decide) (by decide) hq
-      have : workLowOff + 196608 ≤ 801568 := by decide
+    · exact Or.inl (by have := g.inF (by native_decide) (by native_decide) hq; omega)
+    · have hq' := g.inW (o := workLowOff) (n := 196608) (by native_decide) (by native_decide) hq
+      have : workLowOff + 196608 ≤ 801568 := by native_decide
       exact Or.inr (by omega)
-    · have hq' := g.inW (o := workScaledOff) (n := 50688) (by decide) (by decide) hq
-      have : workLowOff ≤ workScaledOff := by decide
-      have : workScaledOff + 50688 ≤ 801568 := by decide
+    · have hq' := g.inW (o := workScaledOff) (n := 50688) (by native_decide) (by native_decide) hq
+      have : workLowOff ≤ workScaledOff := by native_decide
+      have : workScaledOff + 50688 ≤ 801568 := by native_decide
       exact Or.inr (by omega)
-    · exact Or.inl (by have := hC.inS g (by decide) hq; omega)
+    · exact Or.inl (by have := hC.inS g (by native_decide) hq; omega)
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
   have h2 : At m0 st2.data 24 := hC.ret g hsv hrsp2 hch' (L := 80) (lo := workLowOff) (hi := 801568)
-    (by decide) (by decide) fun q hq ↦ (hR2 q hq).chg
+    (by native_decide) (by native_decide) fun q hq ↦ (hR2 q hq).chg
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (ChgS m0 80 workLowOff 801568) :=
-    (hs1.trans (hch'.mono hR2)).mono fun _ h ↦ chgS_join (by decide) (by decide) h
+    (hs1.trans (hch'.mono hR2)).mono fun _ h ↦ chgS_join (by native_decide) (by native_decide) h
   have hsk2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 80 workLowOff 801568) :=
     hs2.mono fun _ h ↦ h.chg
   have hts2 : TStateAt st2.data.dmem (reg m0 .rdi) a s :=
-    g.keepT hts (fun p hp ↦ hsv.2 p (hk1 p hp)) hs2 (by decide) (by decide)
+    g.keepT hts (fun p hp ↦ hsv.2 p (hk1 p hp)) hs2 (by native_decide) (by native_decide)
   have hv' : NativeRustcVm.EWAt st2.data.dmem (off (reg m0 .r8) bytecodeValueOff) bus.bytecodeValue :=
-    NativeRustcVm.Layout.EWAt.of_same hv (g.keep hsk2 (n := 24) (by decide +kernel) (by decide +kernel)
-      (by decide +kernel)) le_rfl
+    NativeRustcVm.Layout.EWAt.of_same hv (g.keep hsk2 (n := 24) (by native_decide) (by native_decide)
+      (by native_decide)) le_rfl
   rw [walkBytecode_run]
   exact evalResult hp g h2 (hpc2.trans (by rw [Nat.add_assoc, b19_next])) hts2 _ _ hout hv'
 

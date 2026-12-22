@@ -159,8 +159,8 @@ theorem ofList_round {s : State} {p h₀ n H : ℕ} {xs : List MachineValue}
   have hs3 : s₁.m (A + 2) = s.m (A + 2) := hkp hkeep _ hA16''.1 hA16''.2
   have hq1 : s₁.m (L.poolBase + 1) = 1 := (hkp hkeep _ hP1.1 hP1.2).trans hp1
   have hq2 : s₁.m (L.poolBase + 2) = 2 := (hkp hkeep _ hP2.1 hP2.2).trans hp2
-  have h1₁ : s₁.m rOne = 1 := (hkeep _ (by decide) (by decide) (by decide) (by decide)
-    (by decide) (.inl (by reg_omega))).trans h1
+  have h1₁ : s₁.m rOne = 1 := (hkeep _ (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide) (.inl (by reg_omega))).trans h1
   have hrun : RunsTo Q s₁ (7 * a + 4) fun s₂ ↦ s₂.pc = p + 1 ∧
       s₂.m rD = h₀ + 1 + (j + 1) ∧ s₂.m rA = s.m (A + 2) ∧
       (∀ k u, xs[k]? = some u → k < j + 1 → ValRep L D s.m (s₂.m (h₀ + 1 + k)) u) ∧
@@ -230,10 +230,10 @@ theorem ofList_exit {s : State} {p h₀ n H : ℕ} {xs : List MachineValue}
   obtain ⟨hDA, hA0, -⟩ := hl₁.ctor_inv
   have hA16 := hDlt _ hDA
   have hs0 : s₁.m A = 0 := (hkp hkeep A hA16.1 hA16.2).trans hA0
-  have h1₁ : s₁.m rOne = 1 := (hkeep _ (by decide) (by decide) (by decide) (by decide)
-    (by decide) (.inl (by reg_omega))).trans h1
-  have hh₁ : s₁.m rHP = h₀ := (hkeep _ (by decide) (by decide) (by decide) (by decide)
-    (by decide) (.inl (by reg_omega))).trans hh
+  have h1₁ : s₁.m rOne = 1 := (hkeep _ (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide) (.inl (by reg_omega))).trans h1
+  have hh₁ : s₁.m rHP = h₀ := (hkeep _ (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide) (.inl (by reg_omega))).trans hh
   have hrun : RunsTo Q s₁ (4 * a + 4) fun s₂ ↦ s₂.pc = p + 17 ∧
       s₂.m rD = h₀ + 1 + n ∧ s₂.m h₀ = n ∧
       (∀ k u, xs[k]? = some u → ValRep L D s.m (s₂.m (h₀ + 1 + k)) u) ∧

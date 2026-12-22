@@ -45,20 +45,20 @@ theorem iterK_totalLeOn {j : ℕ} {f : FnId} (h : wOkK j f = true) :
 
 /-- **`main`'s statically bounded callees' words.** -/
 theorem mainStaticsMain : B1.Main.MainStaticsMain B2C.fs wSB wSK where
-  l1 := iterK_totalLeOn (j := idx% main_loop0) (by decide +kernel)
-  l2 := iterK_totalLeOn (j := idx% main_loop1) (by decide +kernel)
-  l3 := iterK_totalLeOn (j := idx% main_loop2) (by decide +kernel)
-  l4 := iterK_totalLeOn (j := idx% main_loop3) (by decide +kernel)
-  st := wSB_totalLe (j := wIdx fn_idx% «statement_digest») (by decide +kernel)
+  l1 := iterK_totalLeOn (j := idx% main_loop0) (by native_decide)
+  l2 := iterK_totalLeOn (j := idx% main_loop1) (by native_decide)
+  l3 := iterK_totalLeOn (j := idx% main_loop2) (by native_decide)
+  l4 := iterK_totalLeOn (j := idx% main_loop3) (by native_decide)
+  st := wSB_totalLe (j := wIdx fn_idx% «statement_digest») (by native_decide)
 
 /-- The tree over the blob roots, `da_levels__L32_L5`, checked. -/
 theorem dlTop_ok : wOkB (wIdx B1.Da.dlTop) B1.Da.dlTop = true := by
-  decide +kernel
+  native_decide
 
 /-- The column offsets' doubling loops `da_column_offsets_loop{b}`, checked. -/
 theorem offLoops_ok :
     (List.range 7).all (fun b => wOkK (idx% da_column_offsets_loop0 + b) (B1.Da.offLoopName b)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`da_vector`'s words within its static bound**: its frame and buffers, its callees' frames
 and buffers, the doublings' iterations and their runs' phantom frames. -/
@@ -70,11 +70,11 @@ theorem vec_le : B2C.fs fn_idx% «da_vector» + 28 + (B2C.fs fn_idx% «da_factor
     wSB fn_idx% «da_vector» := by
   unfold B1.Main.iterK
   rw [← fsFast_eq, ← wSBFast_eq, ← wSKFast_eq]
-  decide +kernel
+  native_decide
 
 theorem exp_le : B2C.fs fn_idx% «da_expand__L6_L7» ≤ wSB fn_idx% «da_expand__L6_L7» := by
   rw [← fsFast_eq, ← wSBFast_eq]
-  decide +kernel
+  native_decide
 
 /-- A certificate of `128` iterations from the first, constant per iteration. -/
 def cert128B : Cert → Bool
@@ -85,8 +85,8 @@ def cert128B : Cert → Bool
 theorem cell_le : TotalLeOn coreProgram B2C.fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
     (fun _ => B1.Da.cellB B2C.fs wSK) := by
   have hn : (coreProgram[idx% «da_verify_blob_loop0»]?).map Fn.id = some fn_idx% «da_verify_blob_loop0» := by
-    decide +kernel
-  have hb : cert128B (Data.wcertJ idx% «da_verify_blob_loop0») = true := by decide +kernel
+    native_decide
+  have hb : cert128B (Data.wcertJ idx% «da_verify_blob_loop0») = true := by native_decide
   have hc := wcertOf_of_idx hn
   rcases hw : Data.wcertJ idx% «da_verify_blob_loop0» with _ | _ | ⟨endc, pre, ⟨K, cs⟩, ks⟩
   · rw [hw] at hb; cases hb
@@ -110,21 +110,21 @@ theorem blob_le : B2C.fs fn_idx% «da_verify_loop0» + (B2C.fs fn_idx% «da_veri
       B1.Main.iterK B2C.fs wSK fn_idx% «da_verify_loop0» := by
   unfold B1.Da.cellB B1.Main.iterK
   rw [← fsFast_eq, ← wSBFast_eq, ← wSKFast_eq]
-  decide +kernel
+  native_decide
 
 theorem ws_le : B2C.fs fn_idx% «da_weights» + 128 + 128 * B2C.fs fn_idx% «da_expand__L6_L7» ≤ wSB fn_idx% «da_weights» := by
   rw [← fsFast_eq, ← wSBFast_eq]
-  decide +kernel
+  native_decide
 
 /-- **`da_verify`'s static bounds**, at the deployed frame sizes. -/
 theorem dvStatic : B1.Da.DvStaticB B2C.fs wSB wSK where
   tk := B2C.fs_tailKey_le
-  pad := iterK_totalLeOn (j := idx% da_pad_loop0) (by decide +kernel)
+  pad := iterK_totalLeOn (j := idx% da_pad_loop0) (by native_decide)
   cell := cell_le
   blob := blob_le
   off := fun _ hb => iterK_totalLeOn (all_range_get offLoops_ok hb)
   dl := wSB_totalLe dlTop_ok
-  dl7 := wSB_totalLe (j := wIdx fn_idx% «da_levels__L128_L7») (by decide +kernel)
+  dl7 := wSB_totalLe (j := wIdx fn_idx% «da_levels__L128_L7») (by native_decide)
   vec := vec_le
   exp := exp_le
   ws := ws_le
@@ -134,15 +134,15 @@ theorem mainStatics : B1.Main.MainStatics B2C.fs wSB wSK where
   main := mainStaticsMain
   dv := dvStatic
   cl := {
-    ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
-    l0 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by decide +kernel)
-    l1 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by decide +kernel)
-    t := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by decide +kernel) }
-  l26 := iterK_totalLeOn (j := idx% aggregate_claims_loop1) (by decide +kernel)
-  l27 := iterK_totalLeOn (j := idx% aggregate_claims_loop2) (by decide +kernel)
+    ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by native_decide)
+    l0 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by native_decide)
+    l1 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by native_decide)
+    t := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by native_decide) }
+  l26 := iterK_totalLeOn (j := idx% aggregate_claims_loop1) (by native_decide)
+  l27 := iterK_totalLeOn (j := idx% aggregate_claims_loop2) (by native_decide)
   bs := by
     rw [← fsFast_eq, ← wSBFast_eq]
-    decide +kernel
+    native_decide
 
 end
 end LeanVM.Guest.Count

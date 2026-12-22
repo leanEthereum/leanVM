@@ -67,13 +67,13 @@ private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pu
     (mm.regs _ _ (hr2 (.rdi, .reg .r14) (by simp))).trans h14
   have e1si : reg st1.data .rsi = 0#64 := mm.regs _ _ (hr2 (.rsi, .lit 0) (by simp))
   have hat := at_call h fr1
-  have hle : F + layoutWPlacementStack ≤ N := by decide
+  have hle : F + layoutWPlacementStack ≤ N := by native_decide
   have hL : LayoutWAt st1.data.dmem (reg m0 .rsi) L :=
     NativeRustcVm.Tables.LayoutWAt.of_same p.2.2.2.2.2.2.2.1 (same_in h fr1 p.2.2.2.2.2.2.1)
   have hpre : LayoutWPlacementPre L st1.data := by
     unfold LayoutWPlacementPre
     rw [e1di, e1si]
-    exact ⟨(ctx h N_ge).stackOk hat hle, by decide, hL,
+    exact ⟨(ctx h N_ge).stackOk hat hle, by native_decide, hL,
       (readIn_call h fr1 hle p.2.2.2.2.2.2.1).1⟩
   refine Fr.call p.1 N_ge (c := 0) (lo := 0) (len := 0) (by omega) (by simpa using hle)
     (fun p hp ↦ ⟨Nat.zero_le _, Nat.zero_le _, slots_le p hp⟩) (by omega)
@@ -95,7 +95,7 @@ private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pu
   have hpc3 := hF (by
     simp only [SBool.eval, Sym.eval, Env.ofMachine_regs]
     rw [show m2.regs.get64 .rax = reg m2 .rax from rfl, hvc', cond31 hvc31]
-    decide)
+    native_decide)
   have hkeep : ∀ j, 8 ≤ j → j < F + 8 →
       st1.data.dmem.get? (off (fb m0) j) = st.data.dmem.get? (off (fb m0) j) :=
     fun j hj hj' ↦ word_block_keep wf mm (writesIn_of_mid hm2) hj'
@@ -109,7 +109,7 @@ private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pu
   · exact (mm3.regs _ _ (hr3 (.r15, .reg .r15) (by simp))).trans
       ((hcs2 .r15 rfl).trans ((mm.regs _ _ (hr2 (.r15, .reg .r15) (by simp))).trans h15))
   · rw [hd3, hd2]
-    refine NativeRustcVm.Layout.EWAt.of_same hch (n := 24) (fun j hj ↦ ?_) (by decide)
+    refine NativeRustcVm.Layout.EWAt.of_same hch (n := 24) (fun j hj ↦ ?_) (by native_decide)
     rw [off_add]; exact hkeep _ (by omega) (by unfold F; omega)
   · rw [hd3, hd2]; exact hpt.keep fun j hj hj' ↦ hkeep j (by omega) (by unfold F; omega)
   · rw [hd3, hd2]; exact claims_keep h hs1 (fun _ hq ↦ frame_in h hq) hcl
@@ -162,7 +162,7 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
   have edx : (reg st1.data .rdx).toNat = 720 := congrArg BitVec.toNat (mm.regs _ _ (hr (.rdx, .lit 720) (by simp)))
   have hat := at_call h fr1
   have hle : F + 0 ≤ N := N_ge
-  have hO := local_out h hat hle (o := 136) (n := 720) (by decide) (by decide)
+  have hO := local_out h hat hle (o := 136) (n := 720) (by native_decide) (by native_decide)
   have hpre : MemsetPre st1.data := by
     unfold MemsetPre
     rw [edi, edx]
@@ -184,20 +184,20 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
       rcases hq with hq | hq | hq
       · exact frame_in h hq
       · exact callee_in h hat hle hq
-      · exact local_in h (by decide) hq
+      · exact local_in h (by native_decide) hq
   have hk := fun q hq' ↦ hq.2.2.2.2 q (mm.kept hwf q hq')
   refine placement hp h hplace hmle hpush (st := ⟨m2, _⟩) rfl fr2 ?_ ?_ ?_ ?_ hpt
     (claims_keep h hs (fun _ hq ↦ hq) hcl) (tstate_keep h hts hk hs fun _ hq ↦ .inl hq)
   · exact (hcs2 .rbx rfl).trans ((mm.regs _ _ (hr (.rbx, .reg .rbx) (by simp))).trans hbx)
   · exact (hcs2 .r14 rfl).trans ((mm.regs _ _ (hr (.r14, .reg .r14) (by simp))).trans h14)
   · exact (hcs2 .r15 rfl).trans ((mm.regs _ _ (hr (.r15, .reg .r15) (by simp))).trans h15)
-  · refine NativeRustcVm.Layout.EWAt.of_same hch (n := 24) (fun j hj ↦ ?_) (by decide)
+  · refine NativeRustcVm.Layout.EWAt.of_same hch (n := 24) (fun j hj ↦ ?_) (by native_decide)
     rw [off_add]
     exact (by
-      have hKeeps := local_keep h hat hle hs2 (o := 64) (n := 24) (by decide) (by decide)
+      have hKeeps := local_keep h hat hle hs2 (o := 64) (n := 24) (by native_decide) (by native_decide)
         (fun q hq' hq'' ↦ NativeRustcVm.Apart.not_inRange
-          (locals_apart h (by decide) (by decide) (.inr (by decide))) hO.2.1
-          (local_out h hat hle (o := 64) (n := 24) (by decide) (by decide)).2.1 hq' hq'')
+          (locals_apart h (by native_decide) (by native_decide) (.inr (by native_decide))) hO.2.1
+          (local_out h hat hle (o := 64) (n := 24) (by native_decide) (by native_decide)).2.1 hq' hq'')
       simpa only [off_add] using hKeeps j hj : m2.dmem.get? (off (fb m0) (64 + j)) =
         st1.data.dmem.get? (off (fb m0) (64 + j))).trans
       (word_block_keep hwf mm (writesIn_of_mid hmid) (by unfold F; omega)
@@ -232,11 +232,11 @@ theorem publicInputPhase_spec (hp : Placed code k)
   have esi : reg st1.data .rsi = reg m0 .rdi := mm.regs _ _ (hr (.rsi, .reg .rdi) (by simp))
   have edi : reg st1.data .rdi = off (fb m0) 64 :=
     (mm.regs _ _ (hr (.rdi, .ptr 0 64) (by simp))).trans (eval_ptr0 64)
-  have hle : F + squeezeStack ≤ N := by decide
+  have hle : F + squeezeStack ≤ N := by native_decide
   have hat := at_call h fr1
-  have hO := local_out h hat hle (o := 64) (n := 24) (by decide) (by decide)
+  have hO := local_out h hat hle (o := 64) (n := 24) (by native_decide) (by native_decide)
   have hTok := c.tstateOk hat hle
-  have hsle : spongeBytes ≤ tstateBytes := by decide
+  have hsle : spongeBytes ≤ tstateBytes := by native_decide
   have hpre : SqueezePre s.sponge st1.data := by
     unfold SqueezePre SpongeOk
     rw [esi, edi]
@@ -247,7 +247,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
       hts1.sponge, hO.1, hO.2.1, Apart.sub hO.2.2.1 (Nat.le_refl _) (Nat.add_le_add_left hsle _),
       hO.2.2.2.2.2, hO.2.2.2.2.1, ?_⟩
     refine (got_call h fr1 hle (areas := [(reg m0 .rdi, spongeBytes), (off (fb m0) 64, 24), (rcAddr, 192)])
-      (fun l hl b hb ↦ ?_)).symbols (by decide)
+      (fun l hl b hb ↦ ?_)).symbols (by native_decide)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl
     · exact Apart.sub (((got h).1 l hl).2.2.2 (reg m0 .rdi, tstateBytes) (by simp))
@@ -255,7 +255,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
     · exact c.apart_of_stack ((got h).1 l hl).2.2.1 (by decide : 64 + 24 ≤ F)
     · exact ((got h).1 l hl).2.2.2 _ (by simp)
   refine Fr.call p.1 N_ge (c := 0) (lo := 64) (len := 24) (by omega) (by simpa using hle)
-    (fun p hp ↦ ⟨Nat.zero_le _, Nat.le_trans (by decide) (slots_hi p hp), slots_le p hp⟩) (by decide)
+    (fun p hp ↦ ⟨Nat.zero_le _, Nat.le_trans (by native_decide) (slots_hi p hp), slots_le p hp⟩) (by native_decide)
     (fun _ hq ↦ outs_not_frame h hq)
     (X := fun q ↦ NativeRustcVm.InRange (reg m0 .rdi) spongeBytes q ∨ NativeRustcVm.InRange (off (fb m0) 64) 24 q)
     (fun _ hq ↦ hq.elim (fun hq ↦ .inl (.inl (inRange_mono hq hsle))) .inr)
@@ -272,7 +272,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
       rcases hq with hq | hq | hq
       · exact .inr (callee_in h hat hle hq)
       · exact .inl hq
-      · exact .inr (local_in h (by decide) hq)
+      · exact .inr (local_in h (by native_decide) hq)
   have hts2 := hts1.with_sponge hpost.2.2.2.2 (fun _ hq ↦ c.stack_not_t hq)
     (R := NativeRustcVm.InRange (stackBelow m0 N) N) (hs2'.mono fun q hq ↦ by
       rcases hq with hq | hq

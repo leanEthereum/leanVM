@@ -372,34 +372,34 @@ private theorem om_iff (n : ℕ) (hn : n + 1 < 64) (rd : Reader) (rets : List E)
 private theorem om_holds_4 (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd (omName (4, 1)) args rets ↔ MeaningOpeningMessage 4 1 rd args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (4, 1)) (j := idx% «opening_message__L4_L1»)
-    (f := Fn.«opening_message__L4_L1».core) (by kernel_rfl) (by decide +kernel))]
+    (f := Fn.«opening_message__L4_L1».core) (by kernel_rfl) (by native_decide))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
     vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
-    first | exact om_iff 4 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+    first | exact om_iff 4 (by native_decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_8 (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd (omName (8, 1)) args rets ↔ MeaningOpeningMessage 8 1 rd args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (8, 1)) (j := idx% «opening_message__L8_L1»)
-    (f := Fn.«opening_message__L8_L1».core) (by kernel_rfl) (by decide +kernel))]
+    (f := Fn.«opening_message__L8_L1».core) (by kernel_rfl) (by native_decide))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
     vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
-    first | exact om_iff 8 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+    first | exact om_iff 8 (by native_decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_16 (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd (omName (16, 1)) args rets ↔ MeaningOpeningMessage 16 1 rd args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (16, 1)) (j := idx% «opening_message__L16_L1»)
-    (f := Fn.«opening_message__L16_L1».core) (by kernel_rfl) (by decide +kernel))]
+    (f := Fn.«opening_message__L16_L1».core) (by kernel_rfl) (by native_decide))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
     vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
-    first | exact om_iff 16 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+    first | exact om_iff 16 (by native_decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_32 (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd (omName (32, 1)) args rets ↔ MeaningOpeningMessage 32 1 rd args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (n := omName (32, 1)) (j := idx% «opening_message__L32_L1»)
-    (f := Fn.«opening_message__L32_L1».core) (by kernel_rfl) (by decide +kernel))]
+    (f := Fn.«opening_message__L32_L1».core) (by kernel_rfl) (by native_decide))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
     vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
-    first | exact om_iff 32 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+    first | exact om_iff 32 (by native_decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- `opening_message__L{n}_L{nonce}`'s core IR is its meaning, for every deployed message. -/
 def opening_message_Spec : Prop := opening_message_SpecP coreProgram

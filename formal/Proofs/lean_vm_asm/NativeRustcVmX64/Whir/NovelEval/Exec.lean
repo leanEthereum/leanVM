@@ -131,14 +131,14 @@ public theorem b0a_entry : (∀ p ∈ slots, p.1 + 8 ≤ F ∧
     (∀ w ∈ (after b0a entryS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
     (after b0a entryS).reg .rsp = some (.ptr 0 8) ∧
     (∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8], (after b0a entryS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem b0b_call : keepsRegs (gotMidS F "memset") (after b0b (gotMidS F "memset")) (freeRegs slots) = true ∧
     (after b0b (gotMidS F "memset")).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b0b (gotMidS F "memset")).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 384 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
-public theorem freeRegs_nil : freeRegs slots = [] := by decide
+public theorem slots_ok : ∀ p ∈ slots, 384 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
+public theorem freeRegs_nil : freeRegs slots = [] := by native_decide
 
 end NativeRustcVmX64.Whir.NovelEval

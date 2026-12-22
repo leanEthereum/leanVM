@@ -72,7 +72,7 @@ theorem proLen_eq : proLen = Data.jtSlots := jt_span
 
 theorem proLen_pos : 0 < proLen := by
   rw [proLen_eq]
-  decide
+  native_decide
 
 theorem mainCells_eq : Data.mainCells = lit% Data.mainCells := rfl
 
@@ -82,7 +82,7 @@ theorem f0_entry' : Data.f0.entryPc = 0 := by rfl
 
 /-- Every pc the advice gives hints at is past the prologue. -/
 theorem adviceHints_ge : Data.adviceHints.all (fun p ↦ decide (Data.jtSlots ≤ p.1)) = true := by
-  rw [← Mode.allGeK_eq]; decide +kernel
+  rw [← Mode.allGeK_eq]; native_decide
 
 /-- **No hint in the prologue.** -/
 theorem hints_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C)

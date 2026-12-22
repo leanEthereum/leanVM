@@ -50,7 +50,7 @@ def smallCode : LevelCode := ⟨1, 1, 1, 3, by norm_num, le_rfl⟩
 
 example : smallCode.n = 4 := rfl
 example : smallCode.A = 3 := rfl
-example : smallCode.n * smallCode.deg < smallCode.A * smallCode.A := by decide
+example : smallCode.n * smallCode.deg < smallCode.A * smallCode.A := by native_decide
 
 /-! ### Lane order -/
 

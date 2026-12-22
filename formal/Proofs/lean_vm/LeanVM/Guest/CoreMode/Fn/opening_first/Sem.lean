@@ -170,8 +170,8 @@ theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     simp only [oqXpre, Bool.and_eq_true, Nat.beq_eq, CIdx.eqK_iff, basesEqK_iff, Nat.ble_eq] at hq
     obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, hoff1⟩, hoff2⟩ := hq
     obtain ⟨ylo, yhi, jj, hlo, hhi, -, hj1, rfl⟩ := hy
-    have hw8 := slotW_ghost8 (σ := σ) hpar hgh (j := 0) (by decide)
-    have hw9 := slotW_ghost8 (σ := σ) hpar hgh (j := 1) (by decide)
+    have hw8 := slotW_ghost8 (σ := σ) hpar hgh (j := 0) (by native_decide)
+    have hw9 := slotW_ghost8 (σ := σ) hpar hgh (j := 1) (by native_decide)
     change rep ((baseC 9).valW _) = some yhi at hhi
     simp only [baseC, CCell.valW, prodW, pow_one, mul_one] at hhi
     rw [show (9 : ℕ) = 8 + 1 from rfl, hw9, hg1, show addressOfIndex 0 = 1 from pow_zero _, ofK_one,

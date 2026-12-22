@@ -161,7 +161,7 @@ theorem block_spec (hp : Placed code k)
   have hpro : Pro m0 st1.data := ⟨h01, fun p hpm => hm1.bytesAt_write (r := 0) (o := p.1) (n := 8)
     (sz := 376) rfl (by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h <;> rw [h] <;> decide) (b0_slots p hpm), hzero1⟩
+      rcases hpm with h | h | h <;> rw [h] <;> native_decide) (b0_slots p hpm), hzero1⟩
   have hk1 := hm1.kept hwf0
   have hX : ∀ r v, (after b0 entryS).reg r = some v → reg st1.data r = v.eval env0 :=
     fun r v h => hm1.regs r v h
@@ -217,7 +217,7 @@ theorem block_spec (hp : Placed code k)
       show st2.data.regs.get64 r = _
       rw [hsaved2.1 r (by rcases hr with rfl | rfl | rfl <;> rfl)]
       exact hX r (.reg r) (by rw [after_eq run_b0]; rcases hr with rfl | rfl | rfl <;> rfl)
-    · exact hsame2 p fun h => hp (chg_lo g (o := 8) (n := 136) (by decide) (by
+    · exact hsame2 p fun h => hp (chg_lo g (o := 8) (n := 136) (by native_decide) (by
         have := hin2 p h; omega))
   -- `b1`: `memcpy` of the input.
   obtain ⟨d2, pc2⟩ := st2
@@ -248,7 +248,7 @@ theorem block_spec (hp : Placed code k)
   have hwr3 : ∀ p, Written env2 (after b1 cpyS) p →
       (frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + 8 := fun p hw => by
     have := written_frame (lo := 0) (hi := 8) rfl (fun w hw => by
-      rw [b1_mem] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw
+      rw [b1_mem] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw
     omega
   have hmem3 : ∀ i, 8 ≤ i → i < 376 → st3.data.dmem.get? (frAt m0 + BitVec.ofNat 64 i) =
       d2.dmem.get? (frAt m0 + BitVec.ofNat 64 i) := fun i h1 h2 =>
@@ -290,7 +290,7 @@ theorem block_spec (hp : Placed code k)
   rw [hrdi3, hrsi3, hrdx3] at hbytes4
   rw [hrdi3, hrdx3] at hsame4
   have hsame3 : SameOutside st1.data.dmem st3.data.dmem (ChgF m0) := fun p hp => by
-    rw [hm3.get?_mem0 hwf2 fun h => hp (chg_lo g (o := 0) (n := 8) (by decide) (by
+    rw [hm3.get?_mem0 hwf2 fun h => hp (chg_lo g (o := 0) (n := 8) (by native_decide) (by
       have := hwr3 p h; omega))]
     exact hfr2.same p hp
   rw [show bytesOf st3.data.dmem (dAt m0) (nOf m0) = input m0 from
@@ -310,7 +310,7 @@ theorem block_spec (hp : Placed code k)
         rw [after_eq run_b1]
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
-      (fun p hw => chg_lo g (o := 0) (n := 8) (by decide) (by have := hwr3 p hw; omega))
+      (fun p hw => chg_lo g (o := 0) (n := 8) (by native_decide) (by have := hwr3 p hw; omega))
       hrsp4 hsaved4 hsame4 (fun p h => chg_lo g (o := 8) (n := nOf m0) (by omega) (by
         rcases Nat.eq_zero_or_pos (nOf m0) with h0 | h0
         · rw [h0] at h; exact absurd h (Nat.not_lt_zero _)
@@ -370,7 +370,7 @@ theorem final_spec (hp : Placed code k)
       (after b2a padS) p → p = frAt m0 + BitVec.ofNat 64 (8 + nOf m0) := fun p hw => by
     have := written_lim (r := 0) (h := frAt m0 + BitVec.ofNat 64 (8 + nOf m0)) (sz := 1)
       rfl (lim := 1) (fun w hw => by
-        rw [b2a_mem] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw
+        rw [b2a_mem] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw
     apply BitVec.eq_of_toNat_eq
     omega
   have hmem1 : ∀ p, ¬p = frAt m0 + BitVec.ofNat 64 (8 + nOf m0) →
@@ -468,8 +468,8 @@ theorem final_spec (hp : Placed code k)
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rcases hoff with hoff | hoff
-    · exact chg_lo g (o := 0) (n := 8) (by decide) ⟨by omega, by omega⟩
-    · exact chg_lo g (o := 143) (n := 137) (by decide) ⟨by omega, by omega⟩
+    · exact chg_lo g (o := 0) (n := 8) (by native_decide) ⟨by omega, by omega⟩
+    · exact chg_lo g (o := 143) (n := 137) (by native_decide) ⟨by omega, by omega⟩
   have hs2 : SameOutside m1.dmem st2.data.dmem (ChgF m0) := fun p hp => by
     rw [hm2'.get?_mem0 hwf2 fun h => hp (hwr2 p h)]
     exact hfr1.same p hp

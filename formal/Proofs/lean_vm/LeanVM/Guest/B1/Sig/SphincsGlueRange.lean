@@ -38,14 +38,14 @@ variable {rd : Reader} {ρ : SphName → E}
 theorem spg_mask_aux : ∀ a < 256, ∀ b < 256,
     ((a + 256 * b) ^^^ (a + 256 * b) * 2 ^^^ (a + 256 * b) * 8 ^^^ (a + 256 * b) * 16) % 2 ^ 16 = 0 →
       a + 256 * b = 0 := by
-  decide +kernel
+  native_decide
 
 theorem spg_mask {c : ℕ} (hc : c < 2 ^ 16) (h : (c ^^^ c * 2 ^^^ c * 8 ^^^ c * 16) % 2 ^ 16 = 0) : c = 0 := by
   have := spg_mask_aux (c % 256) (Nat.mod_lt _ (by norm_num)) (c / 256) (by omega)
   rw [show c % 256 + 256 * (c / 256) = c by omega] at this
   exact this h
 
-theorem spg_x27 : K.ofBits (2 ^ 16) * K.ofBits (2 ^ 48) = K.ofBits 27 := by decide +kernel
+theorem spg_x27 : K.ofBits (2 ^ 16) * K.ofBits (2 ^ 48) = K.ofBits 27 := by native_decide
 
 /-- **`x^16` times a word whose bits `48` to `63` are `c`**: the word below `2^48`, shifted, plus
 `c` times `x^4 + x^3 + x + 1`, the reduction of `x^64`. -/
@@ -87,7 +87,7 @@ theorem spg_lt48 {n : ℕ} (hn : n < 2 ^ 64) (h : ((word (2 ^ 16) 0 * word n 0).
     simp
   rw [e] at h
   have h1 := congrArg UInt64.toNat h
-  rw [UInt64.toNat_and, show (0xFFFF : UInt64).toNat = 2 ^ 16 - 1 by decide,
+  rw [UInt64.toNat_and, show (0xFFFF : UInt64).toNat = 2 ^ 16 - 1 by native_decide,
     Nat.and_two_pow_sub_one_eq_mod] at h1
   simp only [UInt64.toNat_zero] at h1
   have h2 : (K.ofBits (2 ^ 16 * (n % 2 ^ 48) ^^^ ((n / 2 ^ 48) ^^^ (n / 2 ^ 48) * 2 ^^^ (n / 2 ^ 48) * 8 ^^^

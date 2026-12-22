@@ -54,9 +54,9 @@ end
 
 public section
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1008 := by decide
-theorem slots_hi : ∀ p ∈ slots, 912 ≤ p.1 ∧ p.1 + 8 ≤ 1008 := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1008 := by native_decide
+theorem slots_hi : ∀ p ∈ slots, 912 ≤ p.1 ∧ p.1 + 8 ≤ 1008 := by native_decide
 
 theorem run_b0' : exec b0 entryS =
     some (Bus.after b0 entryS, .call NativeRustcVmArm.Vm.Memset.entryLabel) := by
@@ -75,7 +75,7 @@ theorem ok_b0 : (Bus.after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (Bus.after b0 en
     (Bus.after b0 entryS).reg .X23 = some (.reg .X0) ∧
     (Bus.after b0 entryS).reg .X24 = some maxS ∧
     (Bus.after b0 entryS).reg .X25 = some (.reg .X4) := by
-  rw [Bus.after_eq run_b0]; decide +kernel
+  rw [Bus.after_eq run_b0]; native_decide
 
 theorem run_b1' : exec b1 sF = some (Bus.after b1 sF,
     .cond (hiS (.reg .X24) 30) NativeRustcVmArm.Vm.TableSumcheck.label_8) := by
@@ -83,18 +83,18 @@ theorem run_b1' : exec b1 sF = some (Bus.after b1 sF,
 
 theorem ok_b1 : (Bus.after b1 sF).sp = .ptr 0 0 ∧ (Bus.after b1 sF).mem = [] ∧
     mids.all (fun r ↦ (Bus.after b1 sF).reg r == some (.reg r)) = true := by
-  rw [Bus.after_eq run_b1]; decide
+  rw [Bus.after_eq run_b1]; native_decide
 
 theorem ok_b2 : (Bus.after b2 sF).sp = .ptr 0 0 ∧ (Bus.after b2 sF).mem = [] ∧
     (Bus.after b2 sF).reg .X0 = some (.ptr 0 736) ∧ (Bus.after b2 sF).reg .X1 = some (.reg .X23) ∧
     (Bus.after b2 sF).reg .X2 = some (.reg .X25) ∧ (Bus.after b2 sF).reg .X3 = some (.lit 4) ∧
     (Bus.after b2 sF).reg .X4 = some (.ptr 0 16) ∧ (Bus.after b2 sF).reg .X5 = some (.reg .X24) ∧
     mids.all (fun r ↦ (Bus.after b2 sF).reg r == some (.reg r)) = true := by
-  rw [Bus.after_eq run_b2]; decide
+  rw [Bus.after_eq run_b2]; native_decide
 
 theorem ok_b3 : (Bus.after b3 sF).sp = .ptr 0 0 ∧ (Bus.after b3 sF).mem = [] ∧
     mids.all (fun r ↦ (Bus.after b3 sF).reg r == some (.reg r)) = true := by
-  rw [Bus.after_eq run_b3]; decide
+  rw [Bus.after_eq run_b3]; native_decide
 
 theorem run_b3' : exec b3 sF = some (Bus.after b3 sF,
     .cond (.cmp .eq .W64 (.load 0 736 8) (.lit 0)) NativeRustcVmArm.Vm.TableSumcheck.label_7) := by
@@ -103,7 +103,7 @@ theorem run_b3' : exec b3 sF = some (Bus.after b3 sF,
 theorem ok_b4 : (Bus.after b4 sF).sp = .ptr 0 0 ∧ (Bus.after b4 sF).mem = [] ∧
     mids.all (fun r ↦ (Bus.after b4 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b4 sF).reg .X8 = some (.un (.ubfm 1 63) .W64 (.reg .X24)) := by
-  rw [Bus.after_eq run_b4]; decide
+  rw [Bus.after_eq run_b4]; native_decide
 
 theorem run_b4' : exec b4 sF = some (Bus.after b4 sF,
     .cond (.cmp .eq .W64 (.un (.ubfm 1 63) .W64 (.reg .X24)) (.lit 0)) NativeRustcVmArm.Vm.TableSumcheck.label_5) := by
@@ -114,7 +114,7 @@ theorem ok_b5 : (Bus.after b5 sF).sp = .ptr 0 0 ∧ (Bus.after b5 sF).mem = [] �
     (Bus.after b5 sF).reg .X8 = some (.reg .X8) ∧ (Bus.after b5 sF).reg .X10 = some (.ptr 0 32) ∧
     (Bus.after b5 sF).reg .X9 = some (.bin .sub .W64
       (.bin .add .W64 (.bin .mul .W64 (.reg .X24) (.lit 24)) (.ptr 0 16)) (.lit 8)) := by
-  rw [Bus.after_eq run_b5]; decide
+  rw [Bus.after_eq run_b5]; native_decide
 
 theorem ok_b6 : (Bus.after b6 revS).sp = .sp ∧
     (Bus.after b6 revS).mem = [⟨0, 16, 8, .load 1 16 8⟩, ⟨1, 16, 8, .load 0 16 8⟩,
@@ -124,7 +124,7 @@ theorem ok_b6 : (Bus.after b6 revS).sp = .sp ∧
     (Bus.after b6 revS).reg .X8 = some (.bin .sub .W64 (.reg .X8) (.lit 1)) ∧
     (Bus.after b6 revS).reg .X10 = some (.ptr 0 40) ∧
     (Bus.after b6 revS).reg .X9 = some (.ptr 1 (-8)) := by
-  rw [Bus.after_eq run_b6]; decide
+  rw [Bus.after_eq run_b6]; native_decide
 
 theorem run_b6' : exec b6 revS = some (Bus.after b6 revS,
     .cond (.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .X8) (.lit 1)) (.lit 0)))
@@ -146,7 +146,7 @@ theorem ok_b7 : (Bus.after b7 busS).sp = .ptr 0 0 ∧ (Bus.after b7 busS).mem = 
     (Bus.after b7 busS).reg .X25 = some (.load 0 744 8) ∧
     (Bus.after b7 busS).reg .X26 = some (.load 0 752 8) ∧
     (Bus.after b7 busS).reg .X27 = some (.load 0 760 8) := by
-  rw [Bus.after_eq run_b7]; decide
+  rw [Bus.after_eq run_b7]; native_decide
 
 theorem ok_b8 : (Bus.after b8 sF).sp = .ptr 0 0 ∧
     (Bus.after b8 sF).mem = [⟨0, 0, 8, .reg .X19⟩] ∧
@@ -157,11 +157,11 @@ theorem ok_b8 : (Bus.after b8 sF).sp = .ptr 0 0 ∧
     (Bus.after b8 sF).reg .X6 = some (.reg .X21) ∧ (Bus.after b8 sF).reg .X7 = some (.ptr 0 736) :=
   by
   rw [Bus.after_eq run_b8]
-  exact ⟨rfl, rfl, by decide, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, by native_decide, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem ok_b9 : (Bus.after b9 sF).sp = .ptr 0 0 ∧ (Bus.after b9 sF).mem = [] ∧
     mids.all (fun r ↦ (Bus.after b9 sF).reg r == some (.reg r)) = true := by
-  rw [Bus.after_eq run_b9]; decide
+  rw [Bus.after_eq run_b9]; native_decide
 
 theorem run_b9' : exec b9 sF = some (Bus.after b9 sF,
     .cond (.not (.bit .W32 (.load 0 880 4) 0)) NativeRustcVmArm.Vm.TableSumcheck.label_7) := by
@@ -171,16 +171,16 @@ theorem ok_b10 : (Bus.after b10 sF).sp = .ptr 0 0 ∧ (Bus.after b10 sF).mem = [
     mids.all (fun r ↦ (Bus.after b10 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b10 sF).reg .X0 = some (.ite (.not eqS) (.lit 0) (.lit 1)) := by
   rw [Bus.after_eq run_b10]
-  exact ⟨rfl, rfl, by decide, rfl⟩
+  exact ⟨rfl, rfl, by native_decide, rfl⟩
 
 theorem ok_b11 : (Bus.after b11 sF).sp = .ptr 0 0 ∧ (Bus.after b11 sF).mem = [] ∧
     mids.all (fun r ↦ (Bus.after b11 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b11 sF).reg .X0 = some (.lit 0) := by
-  rw [Bus.after_eq run_b11]; decide
+  rw [Bus.after_eq run_b11]; native_decide
 
 theorem ok_b12 : exitOk (Bus.after b12 sF) 1008 slots keep = true ∧ (Bus.after b12 sF).mem = [] ∧
     (Bus.after b12 sF).reg .X0 = some (.reg .X0) := by
-  rw [Bus.after_eq run_b12]; decide
+  rw [Bus.after_eq run_b12]; native_decide
 
 end
 

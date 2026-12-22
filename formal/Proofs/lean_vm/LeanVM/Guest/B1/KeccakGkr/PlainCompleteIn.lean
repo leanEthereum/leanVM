@@ -36,8 +36,8 @@ theorem plain_ok : ∀ n ∈ [4, 6], RunLeafOk (plainName n) [(1, 2 * n), (0, 13
   intro n hn
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl
-  · exact runLeafOk_of find_plain4 (by decide +kernel)
-  · exact runLeafOk_of find_plain6 (by decide +kernel)
+  · exact runLeafOk_of find_plain4 (by native_decide)
+  · exact runLeafOk_of find_plain6 (by native_decide)
 
 private theorem pairs_length : ∀ ms : List (E × E), (ms.flatMap fun m ↦ [m.1, m.2]).length = 2 * ms.length
   | [] => rfl

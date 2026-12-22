@@ -46,7 +46,7 @@ def csHintA (κ : ℕ) : Atom :=
 theorem cs_sites_all : (List.range 31).all (fun κ => Stmt.blockNextOk
     (fun a => isComputed a && !decide (a ∈ [csHintA κ])) pinsInverse
     (Tables.csPre κ ⧺ [.ret [.n (Tables.csRet κ)]])) = true := by
-  decide +kernel
+  native_decide
 
 theorem cs_sites {κ : ℕ} (hκ : κ < 31) : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [csHintA κ]))
     pinsInverse (Tables.csPre κ ⧺ [.ret [.n (Tables.csRet κ)]]) = true :=

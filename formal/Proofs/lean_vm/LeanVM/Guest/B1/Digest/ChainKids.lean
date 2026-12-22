@@ -106,7 +106,7 @@ theorem chainBuf_rec {c0 a R q : ℕ} {cells : List E} (h : ReadsAt rd (gen ^ c0
     rw [Nat.mul_succ] at this; omega
   have := h (keccakState * q + k) hi
   have e1 : (keccakState * q + k) / keccakState = q := by
-    rw [Nat.add_comm, Nat.add_mul_div_left _ _ (by decide), Nat.div_eq_of_lt hk', Nat.zero_add]
+    rw [Nat.add_comm, Nat.add_mul_div_left _ _ (by native_decide), Nat.div_eq_of_lt hk', Nat.zero_add]
   have e2 : (keccakState * q + k) % keccakState = k := by
     rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hk']
   simp only [chainBuf, List.getElem_map, List.getElem_range, e1, e2, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk,
@@ -203,13 +203,13 @@ theorem tail_honest {c e eP S B k : ℕ} {cells : List E} (hk : k < claimGroup)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem loop0_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 theorem loop1_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop1»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 theorem tail_pure : coreProgram.PureIn (fn_idx% «claim_list_tail» :: clNames) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 /-- A loop's static bound at `g^m` iterations from `g^k`. -/
 theorem loopB_of {f : FnId} {SK : FnId → ℕ} {k m : ℕ} (hm : k < m) (hm' : m < 2 ^ 64 - 1)

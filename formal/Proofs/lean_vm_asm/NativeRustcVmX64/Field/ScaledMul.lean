@@ -43,7 +43,7 @@ private theorem partial_succ (s : Scaled) (a : EW) (j : Nat) :
 private theorem window_lt (c : UInt64) (j : Nat) : windowOf c j < 64 := by
   unfold windowOf
   rw [UInt64.toNat_mod]
-  exact Nat.mod_lt _ (by decide)
+  exact Nat.mod_lt _ (by native_decide)
 
 private theorem shiftCount_eq (y : BitVec 64) (h : y.toNat < 64) : shiftCount .W64 y = y.toNat := by
   unfold shiftCount shiftMask
@@ -52,7 +52,7 @@ private theorem shiftCount_eq (y : BitVec 64) (h : y.toNat < 64) : shiftCount .W
 
 private theorem and63 (x : BitVec 64) :
     BinOp.apply .and .W32 x (BitVec.ofNat 64 63) = x &&& 63#64 :=
-  Lin.and32_apply x (by decide)
+  Lin.and32_apply x (by native_decide)
 
 private theorem window_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
     (hc : env.regs .rcx = BitVec.ofNat 64 (6 * j)) :
@@ -63,7 +63,7 @@ private theorem window_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j <
   rw [and63]
   simp only [BinOp.apply, low_W64, ext_W64, hcnt, BitVec.toNat_and,
     windowOf, UInt64.toNat_mod, UInt64.toNat_shiftRight, UInt64.toNat_ofBitVec, scaledWindow]
-  rw [show (63#64).toNat = 2 ^ 6 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+  rw [show (63#64).toNat = 2 ^ 6 - 1 by native_decide, Nat.and_two_pow_sub_one_eq_mod]
   have h64 : 6 * j < 64 := by omega
   have hcast : (6 * j).toUInt64.toNat = 6 * j := by
     change (6 * j) % 2 ^ 64 = 6 * j
@@ -77,7 +77,7 @@ private theorem triple_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j <
     ((tripleS r).eval env).toNat = 3 * windowOf (UInt64.ofBitVec (env.regs r)) j := by
   have hw := window_lt (UInt64.ofBitVec (env.regs r)) j
   simp only [tripleS, Sym.eval, Lin.add_apply, Lin.mul_apply, BitVec.toNat_add, BitVec.toNat_mul,
-    window_eval env r hj hc, show (2#64).toNat = 2 by decide]
+    window_eval env r hj hc, show (2#64).toNat = 2 by native_decide]
   omega
 
 private theorem index_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 11)
@@ -85,7 +85,7 @@ private theorem index_eval [Labels] (env : Env) (r : Reg64) {j : Nat} (hj : j < 
     ((indexS r).eval env).toNat = 24 * windowOf (UInt64.ofBitVec (env.regs r)) j := by
   have hw := window_lt (UInt64.ofBitVec (env.regs r)) j
   simp only [indexS, Sym.eval, Lin.mul_apply, BitVec.toNat_mul, triple_eval env r hj hc,
-    show (8#64).toNat = 8 by decide]
+    show (8#64).toNat = 8 by native_decide]
   omega
 
 private theorem entry_at {d : DataMem} {b : BitVec 64} {s : Scaled} (hs : ScaledAt d b s)
@@ -189,7 +189,7 @@ private theorem enter (hp : Placed code k) {m : MachineData} (h : ScaledMulPre m
   refine exec_then hb start.run e (by rw [hex]; nofun) hm fun st hm' hpc ↦ ?_
   rw [hex] at hpc
   simp only [PcOk] at hpc
-  have hsame := same01 hm' e (k0 := 24) (k1 := 0) (by decide) (by decide)
+  have hsame := same01 hm' e (k0 := 24) (k1 := 0) (by native_decide) (by native_decide)
     (fun w hw ↦ Or.inl (hwr w hw))
   refine .done _ ⟨by rw [hpc, Nat.add_assoc, b0_next], ?_⟩
   refine ⟨by simpa [env, rspOf, Sym.eval] using hm'.regs .rsp _ hsp, hm'.regs .rdi _ hout,
@@ -200,7 +200,7 @@ private theorem enter (hp : Placed code k) {m : MachineData} (h : ScaledMulPre m
     rw [add_ofNat_zero]
   · intro p hp
     exact hm'.bytesAt_write (r := 0) rfl (by
-      have hslot : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
+      have hslot : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by native_decide
       exact hslot p hp) (hframe p hp)
   · intro a ha'
     obtain ⟨p0, p1, p2⟩ := NativeRustcVm.ewAt_iff.mp ha'
@@ -253,15 +253,15 @@ private theorem loop_step (hp : Placed code k) {m0 : MachineData} (h : ScaledMul
     by_cases hz : j + 1 = 11
     · rw [hz] at hc'
       simp only [hz, ↓reduceIte]
-      have hh : ((BitVec.ofNat 64 (6 * 11)) == BitVec.ofNat 64 66) = true := by decide
+      have hh : ((BitVec.ofNat 64 (6 * 11)) == BitVec.ofNat 64 66) = true := by native_decide
       rw [hh] at hc'
       simpa only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b1_next] using hc'
     · have hh : (BitVec.ofNat 64 (6 * (j + 1)) == BitVec.ofNat 64 66) = false := by
-        rw [beq_ofNat _ (by decide), toNat_ofNat_lt (by omega)]
+        rw [beq_ofNat _ (by native_decide), toNat_ofNat_lt (by omega)]
         exact decide_eq_false (by omega)
       rw [hh] at hc'
       simp only [Bool.not_false, ↓reduceIte] at hc'
-      simpa only [hz, ↓reduceIte, show label_1Offset = b1Offset by decide]
+      simpa only [hz, ↓reduceIte, show label_1Offset = b1Offset by native_decide]
         using hc'.trans (hp.label label_1_at)
   · refine ⟨(hke .rsp (by simp)).trans hI.rsp, (hke .rdi (by simp)).trans hI.out,
       (hm'.regs .rsi _ htab).trans (ptr_succ m0 j), (hm'.regs .rcx _ hc).trans hnext,
@@ -330,7 +330,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (h : ScaledMulPre
       change WordAt st'.data.dmem (reg m0 .rdi + BitVec.ofNat 64 16) (UInt64.ofBitVec (reg st.data .r9)) at hw
       simpa only [v2, UInt64.ofBitVec_toBitVec] using hw
   · intro p hp'
-    have hout := same01 hm' he (k0 := 0) (k1 := 24) (by decide) (by decide)
+    have hout := same01 hm' he (k0 := 0) (k1 := 24) (by native_decide) (by native_decide)
       (fun w hw ↦ Or.inr (hwr w hw)) p (by simp [InRange]) (fun h ↦ hp' (Or.inl h))
     exact hout.trans (hI.same p (fun h ↦ hp' (Or.inr h)))
   · intro r hs

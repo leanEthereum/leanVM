@@ -257,7 +257,7 @@ theorem callAddr_inj {k k' : CallKey} (hk : KeyOk k) (hk' : KeyOk k') :
     have := lt_of_mem_codeDigits hps _ hs
     rw [keySep] at this
     omega
-  rw [callAddr, callAddr, tagKey_inj (by decide) (by decide)] at h
+  rw [callAddr, callAddr, tagKey_inj (by native_decide) (by native_decide)] at h
   rw [packF_one, packF_one] at h
   have h := List.reverse_inj.mp (packDigits_inj (by unfold keyBase; omega)
     (fun x hx ↦ hdig hk x (List.mem_reverse.mp hx))
@@ -314,7 +314,7 @@ theorem emGet_fileIf (d : Dict) {k₀ k : CallKey} (hk₀ : KeyOk k₀) (hk : Ke
 theorem powsOK_emSet {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (k : CallKey) (fp : K) :
     PowsOK (emSet d k fp) tagLanes N := by
   intro x c
-  rw [DecodeR.emSet, callAddr, get_set_ne_tag d (by decide) (by decide) (by decide)]
+  rw [DecodeR.emSet, callAddr, get_set_ne_tag d (by native_decide) (by native_decide) (by native_decide)]
   exact hd x c
 
 theorem powsOK_fileIf {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (k : CallKey) (b : Bool)
@@ -347,7 +347,7 @@ def pcKey (l : ℕ) : ℕ := tagKey tagEntries l
 
 theorem pcKey_ne_callAddr {l : ℕ} (hl : l < 2 ^ 64) (k : CallKey) : pcKey l ≠ callAddr k := by
   intro h
-  rw [pcKey, callAddr, tagKey_inj (by decide) (by decide), keyDigits, packF] at h
+  rw [pcKey, callAddr, tagKey_inj (by native_decide) (by native_decide), keyDigits, packF] at h
   have := le_packF (B := keyBase) (by unfold keyBase; omega) (1 * keyBase + k.1)
     (codeDigits k.2.1 ++ keySep :: codeDigits k.2.2)
   unfold keyBase at this h
@@ -399,7 +399,7 @@ theorem fillPcs_spec : ∀ (n j : ℕ) (d : Dict) (m : SortedMap ℕ (List ℕ))
     by_cases he : laneCode (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0)) = l
     · rw [ite_eq_left (by rw [he]), ite_eq_left he, he, unpackFns_push (by omega), hd l hl]
     · rw [ite_eq_right fun h : pcKey l = pcKey _ ↦
-        he ((tagKey_inj (by decide) (by decide)).mp h).2.symm, ite_eq_right he,
+        he ((tagKey_inj (by native_decide) (by native_decide)).mp h).2.symm, ite_eq_right he,
         hd l hl]
 
 /-- **The fill files the guest's functions**, from a fresh entry map. -/

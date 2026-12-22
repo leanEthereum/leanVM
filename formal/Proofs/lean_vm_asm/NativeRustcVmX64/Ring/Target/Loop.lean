@@ -76,14 +76,14 @@ theorem image_entry (hp : Placed code k) (h : RingTargetPre m0) :
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf nofun hm fun st hm hpc ↦ ?_
   obtain ⟨hok, hmem, ho, hf, hg, hs, hi, h12, h13⟩ := ok_b0
-  have hso := lowFrame hwf hm (n := F) (by decide)
+  have hso := lowFrame hwf hm (n := F) (by native_decide)
     (fun w hw ↦ ⟨hmem w hw, belowRet_spec (NativeRustcVmX64.Sumcheck.belowRet_of_pro hok) w hw (hmem w hw)⟩)
   have ht := Frame.of_prologue Frame.entry hwf hm hok slots_le slots_cs
   have hfr : Ctx m0 8 st.data := ⟨ht, fun q hq ↦ hso q fun hq' ↦ hq (.inr (inRange_frame_stack h.1.2.1 h.1.1 F_le hq'))⟩
   refine .done _ ⟨hpc.trans (by rw [Nat.add_assoc, b0_next]), hfr, ?_, ?_, NativeRustcVm.ewsAt_nil _ _⟩
   · exact ⟨hm.regs _ _ hs, hm.regs _ _ hf, hm.regs _ _ hg, (hm.regs _ _ h13).trans (eval_ptr0 8),
       (hm.regs _ _ h12).trans (eval_ptr0 88), hm.regs _ _ hi⟩
-  · exact NativeRustcVmX64.Sumcheck.wordAt_written hm (r := 0) rfl (by decide) ho rfl
+  · exact NativeRustcVmX64.Sumcheck.wordAt_written hm (r := 0) rfl (by native_decide) ho rfl
 
 private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
     (hpsi : Spec (Labels.label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
@@ -117,10 +117,10 @@ private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
     ⟨by change _ = sa + BitVec.ofInt 64 0; rw [ofInt_zero64, BitVec.add_zero]; exact hc, hc' 8, hc' 16, trivial⟩
   refine exec_then (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf (fun _ _ ↦ rfl) hin fun st hm hpc ↦ ?_
   obtain ⟨hok, hmem, h0, h1, h2, hd, hx, hg, h12, h13, h14, h15, hbp, hbx⟩ := ok_b1
-  obtain ⟨hf, hs⟩ := blockLow h hh.fr hwf hm hok (n := 32) (by decide) hmem
+  obtain ⟨hf, hs⟩ := blockLow h hh.fr hwf hm hok (n := 32) (by native_decide) hmem
   obtain ⟨ho, hi'⟩ := keepAt hs (show i ≤ 64 by omega) (fun j hl hr ↦ by
     have hj : j < F + 8 := by change j < 1720; omega
-    simpa only [loc, off_zero] using localNoByte h (o := 0) (len := 32) (by decide) hj (Or.inr (by omega))) hh.out hh.imgs
+    simpa only [loc, off_zero] using localNoByte h (o := 0) (len := 32) (by native_decide) hj (Or.inr (by omega))) hh.out hh.imgs
   have eDi : reg st.data .rdi = loc m0 88 := (hm.regs .rdi _ hd).trans (eval_ptr0 88)
   have eSi : reg st.data .rsi = loc m0 8 := (hm.regs .rsi _ hx).trans (eval_ptr0 8)
   have eDx : reg st.data .rdx = gA m0 := (hm.regs .rdx _ hg).trans hh.regs.g
@@ -128,8 +128,8 @@ private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
     unfold RingPsiPre
     dsimp only
     rw [eDi, eSi, eDx]
-    refine ⟨stackOk h psi_le hf, localArgAt h psi_le hf (by decide) (by decide), ?_,
-      localArgAt h psi_le hf (by decide) (by decide), ?_, localApart h (by decide) (by decide) (Or.inl (by decide))⟩
+    refine ⟨stackOk h psi_le hf, localArgAt h psi_le hf (by native_decide) (by native_decide), ?_,
+      localArgAt h psi_le hf (by native_decide) (by native_decide), ?_, localApart h (by native_decide) (by native_decide) (Or.inl (by native_decide))⟩
     · change Readable st.data (gA m0) 192 ∧ OffStack st.data (gA m0) 192 ringPsiStack
       simpa only [off_zero] using exteriorArg (o := 0) h.1 psi_le hf.frame h.2.2.2.1.1.1
         h.2.2.2.1.1.2 h.2.2.2.1.2 (by decide : 0 < 192) (by decide : 0 + 192 ≤ 192)
@@ -143,7 +143,7 @@ private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
       · exact .inr (by omega)
       · exact .inl (by omega)
   have hinEW : EWAt st.data.dmem (loc m0 8) (ewOf m0.dmem sa) := by
-    have hcopy := NativeRustcVmX64.Arrays.ewAt_of_writes hm (r := 0) (o := 8) (b := fb m0) rfl (by decide)
+    have hcopy := NativeRustcVmX64.Arrays.ewAt_of_writes hm (r := 0) (o := 8) (b := fb m0) rfl (by native_decide)
       h0 h1 h2
     change EWAt st.data.dmem (loc m0 8)
       (ewArg (E.load 1 0 8) (E.load 1 8 8) (E.load 1 16 8)) at hcopy
@@ -235,7 +235,7 @@ theorem imageLoop (hp : Placed code k) (h : RingTargetPre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset)) (hh : ImageLoop m0 st.data 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Turns m0 st.data) st := by
   refine Sym.loop (fun c q ↦ q.pc = Host.addrOf (k + b1Offset) ∧ ∃ i, 64 - i = c ∧ i < 64 ∧ ImageLoop m0 q.data i)
-    (fun c q ⟨hpc, i, hc, hi, hh⟩ ↦ ?_) ⟨hpc, 0, rfl, by decide, hh⟩
+    (fun c q ⟨hpc, i, hc, hi, hh⟩ ↦ ?_) ⟨hpc, 0, rfl, by native_decide, hh⟩
   obtain ⟨d, z⟩ := q
   change z = _ at hpc
   subst z

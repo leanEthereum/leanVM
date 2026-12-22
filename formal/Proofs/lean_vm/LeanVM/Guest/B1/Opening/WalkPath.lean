@@ -62,7 +62,7 @@ theorem rangeCheck_lt (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E} {c
     (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
   rw [hrd] at h
   have hκ64 : κ < 64 := by omega
-  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hκ
   obtain ⟨⟨hx, h1⟩, hxy, ⟨hy, h2⟩⟩ := h
   rw [addressOfIndex, pow_zero, mul_one] at h1 h2
   obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1

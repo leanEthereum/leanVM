@@ -54,27 +54,27 @@ theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b45Offset + b45.length)).toBitVec
   refine blk r hp b45_in_code (List.cons_ne_nil _ _) run_b45 hwf (fun _ _ ↦ rfl)
     (match_S0 hpre hF h15 _ _) fun st hm hpc ↦ ?_
-  obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
+  obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by native_decide) (by native_decide)
   have h0 : Run.RegIs st.data .rdi (r.off 1136) := regIs_ptr (o := 1136) hm rfl
   have h1 : Run.RegIs st.data .rsi (r.off 2736) := regIs_ptr (o := 2736) hm rfl
-  have h2 : (reg st.data .rdx).toNat = 1600 := toNat_of_lit hm rfl (by decide)
+  have h2 : (reg st.data .rdx).toNat = 1600 := toNat_of_lit hm rfl (by native_decide)
   have hbx : Run.RegIs st.data .rbx (r.off 1136) := regIs_ptr (o := 1136) hm rfl
   have h15' : Run.RegIs st.data .r15 (r.off 180) := regIs_ptr (o := 180) hm rfl
-  have hE' := r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hEl]; decide)
-  have hB' := r.bytesAt_kept hpre hm hwf (by rw [length_be32]; decide) hB
-    (by rw [length_be32]; decide)
-  refine call_then hpc hc.memcpy (r.memcpy_pre hpre hc' h0 h1 h2 (by decide) (by decide) (by decide))
+  have hE' := r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hEl]; native_decide)
+  have hB' := r.bytesAt_kept hpre hm hwf (by rw [length_be32]; native_decide) hB
+    (by rw [length_be32]; native_decide)
+  refine call_then hpc hc.memcpy (r.memcpy_pre hpre hc' h0 h1 h2 (by native_decide) (by native_decide) (by native_decide))
     fun st' hpc' hsp hpost ↦ ?_
   obtain ⟨hcp, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
-  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp (by decide) (by decide)
-    (by decide) hout
+  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp (by native_decide) (by native_decide)
+    (by native_decide) hout
   have he := bytesOf_of_bytesAt hE'
   rw [hEl] at he
   rw [he] at hcp
   exact .done _ ⟨hpc'.trans (by rw [b45_next]),
     ⟨hEl, hF2, hI2, hC2, RegIs.of_saved hS rfl h15', RegIs.of_saved hS rfl hbx, hcp⟩,
-    r.bytesAt_of_call hpre hc' (by decide) (by decide) hout (by rw [length_be32]; decide)
-      (by rw [length_be32]; decide) hB'⟩
+    r.bytesAt_of_call hpre hc' (by native_decide) (by native_decide) hout (by rw [length_be32]; native_decide)
+      (by rw [length_be32]; native_decide) hB'⟩
 
 /-- **`b46`**: the leaf's address `adrs(1, e, 0, 0)` at `440`, `memset(2736, 0, 344)`, the
 leaf's hasher. -/
@@ -86,42 +86,42 @@ theorem stage47 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b46Offset + b46.length)).toBitVec
   refine blk r hp b46_in_code (List.cons_ne_nil _ _) run_b46 hwf (fun _ _ ↦ rfl)
     (match_S1 hpre hF hbx h15 _ _) fun st hm hpc ↦ ?_
-  obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
+  obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by native_decide) (by native_decide)
   have h0 : Run.RegIs st.data .rdi (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have h14 : Run.RegIs st.data .r14 (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have hbx' : Run.RegIs st.data .rbx (r.off 1136) := regIs_ptr (o := 1136) hm rfl
   have h15' : Run.RegIs st.data .r15 (r.off 180) := regIs_ptr (o := 180) hm rfl
   have h1 : Run.RegIs st.data .rsi (BitVec.ofNat 64 0) := regIs_lit hm rfl
-  have h2 : (reg st.data .rdx).toNat = 344 := toNat_of_lit hm rfl (by decide)
-  have hE' := r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hEl]; decide)
+  have h2 : (reg st.data .rdx).toNat = 344 := toNat_of_lit hm rfl (by native_decide)
+  have hE' := r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hEl]; native_decide)
   have hA : BytesAt st.data.dmem (r.off 440) (adrs 1 r.e 0 0) := by
-    have e1 := frame_write_val hm (o := 440) (n := 1) (v := .lit 0) (by decide) (by decide)
-    have e2 := frame_write_val hm (o := 441) (n := 8) (v := .lit 0) (by decide) (by decide)
-    have e3 := frame_write_val hm (o := 449) (n := 1) (v := .lit 1) (by decide) (by decide)
-    have e4 := frame_write_load hm (o := 450) (o' := 12) (n := 4) (by decide) (by decide)
-      (length_be32 r.e) (by decide) hB
-    have e5 := frame_write_val hm (o := 454) (n := 8) (v := .lit 0) (by decide) (by decide)
-    rw [bytes_lit, show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] by decide] at e1
+    have e1 := frame_write_val hm (o := 440) (n := 1) (v := .lit 0) (by native_decide) (by native_decide)
+    have e2 := frame_write_val hm (o := 441) (n := 8) (v := .lit 0) (by native_decide) (by native_decide)
+    have e3 := frame_write_val hm (o := 449) (n := 1) (v := .lit 1) (by native_decide) (by native_decide)
+    have e4 := frame_write_load hm (o := 450) (o' := 12) (n := 4) (by native_decide) (by native_decide)
+      (length_be32 r.e) (by native_decide) hB
+    have e5 := frame_write_val hm (o := 454) (n := 8) (v := .lit 0) (by native_decide) (by native_decide)
+    rw [bytes_lit, show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] by native_decide] at e1
     rw [bytes_lit, show (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = List.replicate 8 0 by
-      decide] at e2 e5
-    rw [bytes_lit, show (List.range 1).map (byteOf (BitVec.ofNat 64 1)) = [1] by decide] at e3
+      native_decide] at e2 e5
+    rw [bytes_lit, show (List.range 1).map (byteOf (BitVec.ofNat 64 1)) = [1] by native_decide] at e3
     rw [adrs_leaf]
     exact BytesAt.cat e1 (BytesAt.cat e2 (BytesAt.cat e3 (BytesAt.cat e4 e5
       (by rw [length_be32])) rfl) rfl) rfl
-  refine call_then hpc hc.memset (r.memset_pre hpre hc' h0 h2 (by decide))
+  refine call_then hpc hc.memset (r.memset_pre hpre hc' h0 h2 (by native_decide))
     fun st' hpc' hsp hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
-  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp (by decide) (by decide)
-    (by decide) hout
+  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp (by native_decide) (by native_decide)
+    (by native_decide) hout
   have k := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
     (hd : o + bs.length ≤ 2736 ∨ 2736 + 344 ≤ o) (hb : BytesAt st.data.dmem (r.off o) bs) ↦
-    r.bytesAt_of_call hpre hc' (by decide) (by decide) hout ho hd hb
+    r.bytesAt_of_call hpre hc' (by native_decide) (by native_decide) hout ho hd hb
   rw [h1] at hz
   exact .done _ ⟨hpc'.trans (by rw [b46_next]),
     ⟨⟨hEl, hF2, hI2, hC2, RegIs.of_saved hS rfl h15', RegIs.of_saved hS rfl hbx',
       k (by omega) (by omega) hE'⟩,
       RegIs.of_saved hS rfl h14,
-      k (by rw [length_adrs]; decide) (by rw [length_adrs]; decide) hA, ⟨_, hz, holds_new⟩⟩⟩
+      k (by rw [length_adrs]; native_decide) (by rw [length_adrs]; native_decide) hA, ⟨_, hz, holds_new⟩⟩⟩
 
 /-- **`b47` to `b49`**: `update(2736, o, n)`, the hasher absorbs the `n` bytes `y` at `o`. -/
 theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : List Directive}
@@ -155,28 +155,28 @@ theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : 
     (hb : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o bs.length = true) ↦
     r.bytesAt_kept hpre hm hwf ho hb hn
   have hE' := kb (by omega) hE (by rw [hEl]; exact k1)
-  have hA' := kb (by rw [length_adrs]; decide) hA (by rw [length_adrs]; exact k2)
-  have hH' := hH.keep fun bs hl hb ↦ kb (by rw [hl]; decide) hb (by rw [hl]; exact k3)
+  have hA' := kb (by rw [length_adrs]; native_decide) hA (by rw [length_adrs]; exact k2)
+  have hH' := hH.keep fun bs hl hb ↦ kb (by rw [hl]; native_decide) hb (by rw [hl]; exact k3)
   have hy' : bytesOf st.data.dmem (r.off o) n = y := by
     rw [← hyl]
     exact bytesOf_of_bytesAt (kb (by omega) hy (by rw [hyl]; exact k4))
-  refine call_then hpc hc.update (r.update_pre hpre hc' h0' h1' h2' (by decide) (by omega)
+  refine call_then hpc hc.update (r.update_pre hpre hc' h0' h1' h2' (by native_decide) (by omega)
     (by omega) hH'.holds_some) fun st' hpc' hsp' hpost ↦ ?_
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
-  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp' (by decide) (by decide)
-    (by decide) hout
+  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp' (by native_decide) (by native_decide)
+    (by native_decide) hout
   have k := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
     (hd : o + bs.length ≤ 2736 ∨ 2736 + 344 ≤ o) (hb : BytesAt st.data.dmem (r.off o) bs) ↦
-    r.bytesAt_of_call hpre hc' (by decide) (by decide) hout ho hd hb
+    r.bytesAt_of_call hpre hc' (by native_decide) (by native_decide) hout ho hd hb
   have hP := hh x hH'.holds
   rw [hy'] at hP
   exact .done _ ⟨hpc',
     ⟨⟨hEl, hF2, hI2, hC2, RegIs.of_saved hS rfl (regIs_ptr hm h15),
       RegIs.of_saved hS rfl (regIs_ptr hm hbx), k (by omega) (by omega) hE'⟩,
       RegIs.of_saved hS rfl (regIs_ptr hm h14),
-      k (by rw [length_adrs]; decide) (by rw [length_adrs]; decide) hA',
+      k (by rw [length_adrs]; native_decide) (by rw [length_adrs]; native_decide) hA',
       ⟨_, Hasher.bytesAt_bytesOf (r.frame_mapped hpre hF2.2.2.2 (a := 2736) (n := 344)
-        (by decide)).1, hP⟩⟩⟩
+        (by native_decide)).1, hP⟩⟩⟩
 
 /-- **`b50`**: `finalize(200, 2736)`, the leaf's 32 bytes, its first 20 the leaf. -/
 theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
@@ -187,16 +187,16 @@ theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b50Offset + b50.length)).toBitVec
   refine blk r hp b50_in_code (List.cons_ne_nil _ _) run_b50 hwf (fun _ _ ↦ rfl)
     (match_S hpre hF hbx h14 h15 _ _) fun st hm hpc ↦ ?_
-  obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
+  obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by native_decide) (by native_decide)
   have h0 : Run.RegIs st.data .rdi (r.off 200) := regIs_ptr (o := 200) hm rfl
   have h1 : Run.RegIs st.data .rsi (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have hH' := hH.keep fun bs hl hb ↦
-    r.bytesAt_kept hpre hm hwf (by rw [hl]; decide) hb (by rw [hl]; decide)
-  refine call_then hpc hc.finalize (r.finalize_pre hpre hc' h0 h1 (by decide) (by decide)
-    (by decide) hH'.holds_some) fun st' hpc' hsp hpost ↦ ?_
+    r.bytesAt_kept hpre hm hwf (by rw [hl]; native_decide) hb (by rw [hl]; native_decide)
+  refine call_then hpc hc.finalize (r.finalize_pre hpre hc' h0 h1 (by native_decide) (by native_decide)
+    (by native_decide) hH'.holds_some) fun st' hpc' hsp hpost ↦ ?_
   obtain ⟨hf, hout, hS⟩ := r.finalize_out h0 h1 hpost
-  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp (by decide) (by decide)
-    (by decide) hout
+  obtain ⟨hF2, hI2, hC2⟩ := keep_call hpre hc' hI' hC' hS hsp (by native_decide) (by native_decide)
+    (by native_decide) hout
   rw [finalize_eq hH'.holds] at hf
   have hleaf : wotsLeafHash r.pp r.e ends = (hashBytes (r.pp ++ adrs 1 r.e 0 0 ++
       ends.flatten)).take 20 := rfl

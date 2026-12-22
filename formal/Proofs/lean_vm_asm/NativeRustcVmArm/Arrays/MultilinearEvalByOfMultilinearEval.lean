@@ -20,19 +20,19 @@ private theorem prologue :
     (after b0 entryS).sp = .ptr 0 0 ∧
     (∀ q ∈ slots, q.1 + 8 ≤ F ∧ ∀ i < 8, findWrite 0 (q.1 + i) (after b0 entryS).mem = some (.reg q.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
-    (∀ j < 5, findWrite 0 (flagAt j) (after b0 entryS).mem = some (.lit 0, 0)) := by decide +kernel
+    (∀ j < 5, findWrite 0 (flagAt j) (after b0 entryS).mem = some (.lit 0, 0)) := by native_decide
 
 private theorem initStores :
     (∀ w ∈ (after b2 frameS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     (∀ q < 8, findWrite 0 (8 + q) (after b2 frameS).mem = some (.ptr 0 120, q)) ∧
-    (∀ q < 8, findWrite 0 (16 + q) (after b2 frameS).mem = some (.ptr 0 96, q)) := by decide +kernel
+    (∀ q < 8, findWrite 0 (16 + q) (after b2 frameS).mem = some (.ptr 0 96, q)) := by native_decide
 
 private theorem flagInit [Labels] {m st : MachineData}
     (hm : Match (frameEnv m m F) (after b0 entryS) st) :
     ∀ j < 5, st.dmem.get? (loc (fb m) (flagAt j)) = some 0 := by
   intro j hj
-  exact byteWrite hm (r := 0) rfl (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by decide))
-    (by decide) (prologue.2.2.2 j hj)
+  exact byteWrite hm (r := 0) rfl (Nat.lt_of_le_of_lt (Nat.sub_le ..) (by native_decide))
+    (by native_decide) (prologue.2.2.2 j hj)
 
 private theorem ptrInit [Labels] {m s t : MachineData} {o p : Nat}
     (hm : Match (frameEnv m s F) (after b2 frameS) t) (ho : o + 8 ≤ F)
@@ -65,7 +65,7 @@ public theorem mleOfMultilinearEval_spec (hp : Placed code k)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost := by
   intro m h
   have hS := h.1
-  have hsize : F ≤ N := by decide
+  have hsize : F ≤ N := by native_decide
   obtain ⟨hwf, hm⟩ := entry_match hS hsize rfl
   rw [jumpEntry hp]
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun s0 hm0 hpc0 ↦ ?_
@@ -93,7 +93,7 @@ public theorem mleOfMultilinearEval_spec (hp : Placed code k)
       hb0 ho0 (target_zero hn)
   · have hi : 0 < count m := Nat.pos_of_ne_zero hn
     have hpc1 := (pc_cond hpc0).2 (fun hc ↦ hn (hz1.mp hc))
-    have he := regs_eq_of hm hm0 [.X1, .X2, .X3, .X4, .X5] (by decide)
+    have he := regs_eq_of hm hm0 [.X1, .X2, .X3, .X4, .X5] (by native_decide)
     have hr1 : s0.data.regs.X1 = m.regs.X3 := (he .X1 (by simp)).trans h.2.1
     have hr2 : s0.data.regs.X2 = m.regs.X2 := he .X2 (by simp)
     have hr3 : s0.data.regs.X3 = m.regs.X3 := he .X3 (by simp)
@@ -101,8 +101,8 @@ public theorem mleOfMultilinearEval_spec (hp : Placed code k)
     have hr5 : s0.data.regs.X5 = m.regs.X5 := he .X5 (by simp)
     have hm1 : Match (Env.ofMachine s0.data []) regsS s0.data := match_nil _
     refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 (Env.wf_nil _) hpc1 hm1 fun s1 hm1' hpc1' ↦ ?_
-    have hb1 := keepFrame hb0 hm1 hm1' (Env.wf_nil _) rfl (by decide) (by decide)
-    have hd1 : s1.data.dmem = s0.data.dmem := hm1'.dmem_eq (Env.wf_nil _) (by decide)
+    have hb1 := keepFrame hb0 hm1 hm1' (Env.wf_nil _) rfl (by native_decide) (by native_decide)
+    have hd1 : s1.data.dmem = s0.data.dmem := hm1'.dmem_eq (Env.wf_nil _) (by native_decide)
     have ho1 : s1.data.regs.X19.toBitVec = out m := (hm1'.regs .X19 (.reg .X19) rfl).trans ho0
     have hs21 : s1.data.regs.X21 = m.regs.X2 := (reg_of hm1' (r := .X21) (v := .reg .X2) rfl).trans hr2
     have hs22 : s1.data.regs.X22 = m.regs.X5 := (reg_of hm1' (r := .X22) (v := .reg .X5) rfl).trans hr5
@@ -129,7 +129,7 @@ public theorem mleOfMultilinearEval_spec (hp : Placed code k)
         rw [beq_iff_eq]
         intro hh
         exact hn ((congrArg UInt64.toNat hs23).symm.trans (congrArg BitVec.toNat hh)))
-      exact finishFirst hp h hpc30 (keepFrame hb1 hm29 hm2 (Env.wf_nil _) rfl (by decide) (by decide))
+      exact finishFirst hp h hpc30 (keepFrame hb1 hm29 hm2 (Env.wf_nil _) rfl (by native_decide) (by native_decide))
         ((hm2.regs .X19 (.reg .X19) rfl).trans ho1) ((reg_of hm2 (r := .X21) (v := .reg .X21) rfl).trans hs21) hi hz
     · have hpos : 0 < dim m := Nat.pos_of_ne_zero hz
       have hpc2 := (pc_cond hpc1').2 (fun hc ↦ hz (hz5.mp hc))
@@ -138,16 +138,16 @@ public theorem mleOfMultilinearEval_spec (hp : Placed code k)
       refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf2 hpc2 hm2 fun s2 hm2' hpc2' ↦ ?_
       rw [← after_eq run_b2] at hm2'
       obtain ⟨hw, f4, f3⟩ := initStores
-      have hb2 := blockFrame hS hb1 hm2 hm2' hwf2 (by decide) fun w hh ↦
-        have e := hw w hh; ⟨e.1, Nat.le_trans e.2 (by decide)⟩
+      have hb2 := blockFrame hS hb1 hm2 hm2' hwf2 (by native_decide) fun w hh ↦
+        have e := hw w hh; ⟨e.1, Nat.le_trans e.2 (by native_decide)⟩
       have hz2 : ∀ j < 5, s2.data.dmem.get? (loc (fb m) (flagAt j)) = some 0 := by
         intro j hj
         rw [frameByte hm2' hwf2 (by dsimp [flagAt, F]; omega) (fun w h ↦
           have e := hw w h; ⟨e.1, .inr (by dsimp [flagAt]; omega)⟩), hd1]
         exact hz0 j hj
       refine outerLoop hp h hmul (hpc2'.trans (hp.label (j := b5Offset) label_5_at))
-        ⟨hb2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ptrInit hm2' (by decide) f4,
-          ptrInit hm2' (by decide) f3, fun j hj ↦ .inl (hz2 j hj)⟩ hi hpos (pendEmpty hz2)
+        ⟨hb2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ptrInit hm2' (by native_decide) f4,
+          ptrInit hm2' (by native_decide) f3, fun j hj ↦ .inl (hz2 j hj)⟩ hi hpos (pendEmpty hz2)
       · exact (hm2'.regs .X19 (.reg .X19) rfl).trans ho1
       · exact (hm2'.regs .X20 (.reg .X4) rfl).trans (congrArg UInt64.toBitVec h4)
       · change (s2.data.regs.getXReg .X21).toBitVec = _

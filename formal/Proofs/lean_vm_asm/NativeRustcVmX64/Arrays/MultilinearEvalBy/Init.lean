@@ -49,7 +49,7 @@ private theorem setup (hp : Placed code p) {m : MachineData} {s : MachineState}
   have hm₀ : Match env mid s.data := hs.body.mid_match
   refine exec_at (place hp b2_in_code) run_setup hwf (by intro l h; cases h) hpc hm₀ fun t ht hpt ↦ ?_
   have hW : ∀ q, Written env (after b2 mid) q → (fb m).toNat + 40 ≤ q.toNat ∧ q.toNat < (fb m).toNat + 80 :=
-    fun _ hq ↦ written_window (r := 0) (o := 40) (n := 40) rfl hq (by decide)
+    fun _ hq ↦ written_window (r := 0) (o := 40) (n := 40) rfl hq (by native_decide)
   have hb := body_of_effect hS ho hs.body ht hwf rfl (Match.reg_eq hm₀ ht (r := .rsp) rfl rfl)
     fun q hq ↦ by
       have he := hW q (by rwa [after_eq run_setup])
@@ -72,18 +72,18 @@ private theorem setup (hp : Placed code p) {m : MachineData} {s : MachineState}
     intro x hx
     simp only [argVals, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl
-    · exact hword (r := .rsi) (o := 40) (by simp [argRegs]) (by decide) (by decide)
-    · exact hword (r := .r8) (o := 48) (by simp [argRegs]) (by decide) (by decide)
-    · exact hword (r := .rcx) (o := 56) (by simp [argRegs]) (by decide) (by decide)
-    · exact hword (r := .r9) (o := 64) (by simp [argRegs]) (by decide) (by decide)
-    · exact hword (r := .rdx) (o := 72) (by simp [argRegs]) (by decide) (by decide)
+    · exact hword (r := .rsi) (o := 40) (by simp [argRegs]) (by native_decide) (by native_decide)
+    · exact hword (r := .r8) (o := 48) (by simp [argRegs]) (by native_decide) (by native_decide)
+    · exact hword (r := .rcx) (o := 56) (by simp [argRegs]) (by native_decide) (by native_decide)
+    · exact hword (r := .r9) (o := 64) (by simp [argRegs]) (by native_decide) (by native_decide)
+    · exact hword (r := .rdx) (o := 72) (by simp [argRegs]) (by native_decide) (by native_decide)
   have hnone : pendOf t.data.dmem m = fun _ ↦ none := by
     funext j
     by_cases hj : j < 64
     · rw [pendOf, hflags j hj]; simp
     · simp [pendOf, hj]
   have hreg : ∀ r ∈ argRegs, reg t.data r = reg m r := fun r hr ↦
-    (regs_eq_of hm₀ ht (rs := argRegs) (by decide) r hr).trans (hs.regs r hr)
+    (regs_eq_of hm₀ ht (rs := argRegs) (by native_decide) r hr).trans (hs.regs r hr)
   have hfr : Fr m t.data := ⟨hb, hargs, (Match.reg_eq hm₀ ht (r := .rbx) rfl rfl).trans hs.rbx,
     ht.regs .r12 _ rfl, fun j hj ↦ .inl (hflags j hj)⟩
   refine .done _ ⟨hpt.trans (by rw [Nat.add_assoc, b2_next]), ⟨hfr, hn, hm, hk,
@@ -98,7 +98,7 @@ private theorem zero_point (hp : Placed code p) {m : MachineData} {s : MachineSt
     Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
   refine exec_at (place hp b16_in_code) run_zeroPointTest (Env.wf_nil _) (by intro l h; cases h)
     hpc (match_nil _) fun t ht hpt ↦ ?_
-  have hs' := hs.keep hS ho ht rfl (by decide)
+  have hs' := hs.keep hS ho ht rfl (by native_decide)
   simp only [PcOk, eval_test, eval_reg, Env.ofMachine_regs,
     show s.data.regs.get64 .rcx = reg m .rcx from hs.regs .rcx (by simp [argRegs]), test_nat] at hpt
   have hpt' : t.pc = Host.addrOf (p + b17Offset) :=
@@ -106,7 +106,7 @@ private theorem zero_point (hp : Placed code p) {m : MachineData} {s : MachineSt
   let env := copyEnv m t.data 0
   have h0 := out_read ho hs'.body.kept
   have h1 := elem_mapped hM.1 hs'.body.kept hn
-  have hap := apart_piece hA hM.1.2 (o := 24 * 0) (w := 24) (by omega) (by decide)
+  have hap := apart_piece hA hM.1.2 (o := 24 * 0) (w := 24) (by omega) (by native_decide)
   have hwf : env.WF := Env.wf_of ⟨h0, h1, trivial⟩ (List.pairwise_pair.mpr hap)
   have he : env.base 1 = reg m .rdx := by simpa only [atOff, Nat.mul_zero, add_ofNat_zero] using
     (Env.base_eq (env := env) (r := 1) (show env.regions[1]? = some (atOff (reg m .rdx) (24 * 0), 24) from rfl))
@@ -116,9 +116,9 @@ private theorem zero_point (hp : Placed code p) {m : MachineData} {s : MachineSt
     trivial trivial trivial
   refine exec_at (place hp b17_in_code) run_zeroPointCopy hwf (by intro l h; cases h)
     hpt' hm fun u hu hpu ↦ .done _ ⟨hpu.trans (hp.label label_12_at), ?_⟩
-  refine ⟨body_out (r := 0) hS ho hs'.body hu hwf rfl (Match.reg_eq hm hu (r := .rsp) rfl rfl) rfl (by decide), ?_⟩
+  refine ⟨body_out (r := 0) hS ho hs'.body hu hwf rfl (Match.reg_eq hm hu (r := .rsp) rfl rfl) rfl (by native_decide), ?_⟩
   have hr := elem_of_apart hs'.body.same hS hM.1.2 hM.2 (apart_symm hA) ho.1.2 hn
-  have hv := copy_value hu (r := 0) (r' := 1) rfl rfl (by decide) (by decide) (by decide)
+  have hv := copy_value hu (r := 0) (r' := 1) rfl rfl (by native_decide) (by native_decide) (by native_decide)
   change EWAt u.data.dmem (out m) (ewOf t.data.dmem (atOff (reg m .rdx) (24 * 0))) at hv
   rw [hr] at hv
   have hlen : 0 < (ents m).length := by simpa only [NativeRustcVm.length_ewsOf] using hn
@@ -141,10 +141,10 @@ theorem entry_step (hp : Placed code p) {m : MachineData} (hpre : MleOfMultiline
   have hwf : env.WF := frame_wf (stackOk_mono hS frame_le) (fun _ h ↦ h)
   refine exec_at (place hp b0_in_code) run_entry hwf (by intro l h; cases h) rfl match_frame
     fun s hs hps ↦ ?_
-  have hb : MleBody m s.data := Body.of_entry hS frame_le hs rfl (by decide)
-    (by rw [free_slots]; nofun) (by decide)
+  have hb : MleBody m s.data := Body.of_entry hS frame_le hs rfl (by native_decide)
+    (by rw [free_slots]; nofun) (by native_decide)
   have hz : ∀ k < 64, s.data.dmem.get? (flag m k) = some 0 := by
-    have hw : ∀ k < 64, findWrite 0 (112 + k) (after b0 entryS).mem = some (.lit 0, k % 8) := by decide
+    have hw : ∀ k < 64, findWrite 0 (112 + k) (after b0 entryS).mem = some (.lit 0, k % 8) := by native_decide
     intro j hj
     have hh := hs.mem 0 (fb m) 1768 rfl (112 + j) (by omega)
     change s.data.dmem.get? (flag m j) = _ at hh
@@ -152,7 +152,7 @@ theorem entry_step (hp : Placed code p) {m : MachineData} (hpre : MleOfMultiline
     unfold memByte
     rw [← after_eq run_entry, hw j hj]
     simp [Sym.eval, byteOf]
-  have hr : ∀ r ∈ argRegs, (after b0 entryS).reg r = some (.reg r) := by decide
+  have hr : ∀ r ∈ argRegs, (after b0 entryS).reg r = some (.reg r) := by native_decide
   have hready : Ready m s.data := ⟨hb, hs.regs .rbx _ rfl, fun r h ↦ hs.regs r (.reg r)
     (after_eq run_entry ▸ hr r h), hz⟩
   simp only [PcOk, eval_test, eval_reg, test_nat] at hps
@@ -166,7 +166,7 @@ theorem entry_step (hp : Placed code p) {m : MachineData} (hpre : MleOfMultiline
       (by rw [Nat.add_assoc, b0_next])
     refine exec_at (place hp b1_in_code) run_pointTest (Env.wf_nil _) (by intro l h; cases h)
       hps' (match_nil _) fun t ht' hpt ↦ ?_
-    have hready' := hready.keep hS ho ht' rfl (by decide)
+    have hready' := hready.keep hS ho ht' rfl (by native_decide)
     simp only [PcOk, eval_test, eval_reg, Env.ofMachine_regs,
       show s.data.regs.get64 .r9 = reg m .r9 from hready.regs .r9 (by simp [argRegs]), test_nat] at hpt
     obtain ⟨hyes, hno⟩ := pc_cond hpt

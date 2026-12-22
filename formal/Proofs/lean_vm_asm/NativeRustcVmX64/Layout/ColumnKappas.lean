@@ -36,7 +36,7 @@ private theorem kapF_eq (lm lb : Nat) (hs : Array Nat) (c : Nat) :
 
 private theorem srcOf_le (c : Nat) : srcOf c ≤ 8 := by
   unfold srcOf
-  split_ifs <;> decide
+  split_ifs <;> native_decide
 
 private abbrev out (m : MachineData) := reg m .rdi
 private abbrev ht (m : MachineData) := reg m .rcx
@@ -96,17 +96,17 @@ private theorem fill_value {d : MachineData} (h : ColumnKappasPre m) (hb : bdy m
     exact UInt64.toNat_inj.mp (by rw [UInt64.toNat_ofBitVec, Nat.toUInt64, UInt64.toNat_ofNat',
       Nat.mod_eq_of_lt (BitVec.isLt _)])
   · simp only [colSym, srcNat, Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [height_load h hb (t := 5) (by decide)]
+    rw [height_load h hb (t := 5) (by native_decide)]
     apply UInt64.toNat_inj.mp
     rw [UInt64.toNat_ofBitVec, BitVec.toNat_add, BitVec.toNat_ofNat, UInt64.toNat_toBitVec,
       Nat.toUInt64, UInt64.toNat_ofNat']
     have hq : (hs m).getD 5 0 + 6 < 2 ^ 64 := h.2.2.2.2.2.2.1
-    rw [Nat.mod_eq_of_lt (show 6 < 2 ^ 64 by decide),
+    rw [Nat.mod_eq_of_lt (show 6 < 2 ^ 64 by native_decide),
       Nat.mod_eq_of_lt (show (hs m).getD 5 0 < 2 ^ 64 by omega)]
     rw [UInt64.toNat_ofNat', Nat.add_comm]
   all_goals
     simp only [colSym, srcNat, Sym.eval]
-    rw [height_load h hb (by decide), UInt64.ofBitVec_toBitVec]
+    rw [height_load h hb (by native_decide), UInt64.ofBitVec_toBitVec]
 
 omit [Host] in
 private theorem filled_copy {d d' : MachineData} (h : Filled m d 210)
@@ -199,7 +199,7 @@ theorem columnKappas_spec (hp : Placed code k)
   obtain ⟨hst, hro, hoo, hrh, hoh, hap, _, hg⟩ := h'
   rw [nTables_eq_six] at hrh hoh hap
   have hNW : NativeRustcVm.NoWrap (fb m) 1736 := frame_noWrap hst le_rfl
-  have hSP := off_fb_toNat hst (F := F) le_rfl (j := 600) (by decide)
+  have hSP := off_fb_toNat hst (F := F) le_rfl (j := 600) (by native_decide)
   let E0 := frameEnv m m F [(gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hmsM : "memset" ∈ (["memcpy", "memset"] : List Label) := by simp
@@ -228,17 +228,17 @@ theorem columnKappas_spec (hp : Placed code k)
     dsimp only [MemsetPre]
     rw [edi0, edx0]
     exact ⟨hb0.stackOk hst le_rfl, mapped_off (Mapped.keeps (frame_mapped hst le_rfl) hb0.fr.kept)
-      (by decide), hNW.sub (by decide), Or.inr (by
+      (by native_decide), hNW.sub (by native_decide), Or.inr (by
         rw [hb0.rsp0, stackBelow_toNat (n := F) hst.1, hSP]; omega)⟩
   refine call_then hpc0 hms hz fun st1 hpc1 hrsp1 ⟨_, _, hso1, hsv1⟩ ↦ ?_
   rw [edi0, edx0] at hso1
   have hmiss : ∀ j, 1696 ≤ j → j < 1736 →
       ¬ NativeRustcVm.InRange (off (fb m) 600) 1096 (off (fb m) j) := by
     intro j h1 h2 hR
-    rw [inRange_off_iff (by omega) (by decide)] at hR
+    rw [inRange_off_iff (by omega) (by native_decide)] at hR
     omega
   have hb1 : bdy m 8 st1.data := hb0.call hsv1 hrsp1 hso1
-    (fun _ hR ↦ .inr (inRange_of_off (frame_noWrap hst le_rfl |>.mono (by decide)) (by decide) hR))
+    (fun _ hR ↦ .inr (inRange_of_off (frame_noWrap hst le_rfl |>.mono (by native_decide)) (by native_decide) hR))
     (fun p hp i hi ↦ hmiss _ (by have := slots_ge p hp; omega) (by
       have h := slots_le p hp
       change p.1 + 8 ≤ 1728 at h
@@ -267,8 +267,8 @@ theorem columnKappas_spec (hp : Placed code k)
     exact hw
   simp only [PcOk] at hpc2
   rw [Nat.add_assoc, b2_next] at hpc2
-  refine Eventually.bind (loop hp hst (j := 0) (by decide) hpc2 hb2 (hm2.regs .rcx _ hcx2)
-    ((hm2.regs .rax _ hax2).trans (height_load h hb1 (t := 5) (by decide)))
+  refine Eventually.bind (loop hp hst (j := 0) (by native_decide) hpc2 hb2 (hm2.regs .rcx _ hcx2)
+    ((hm2.regs .rax _ hax2).trans (height_load h hb1 (t := 5) (by native_decide)))
     ((keeps_reg hm2 hk2 (by simp)).trans hbx1) hf2) fun st3 ⟨hpc3, hb3, hbx3, hf3⟩ ↦ ?_
   let E3 := frameEnv m st3.data F [(gotAddr "memcpy", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b4Offset + b4.length)).toBitVec
@@ -291,7 +291,7 @@ theorem columnKappas_spec (hp : Placed code k)
     fun st4 hm4 hpc4 ↦ ?_
   obtain ⟨hmid4, hw4, hdi4, hsi4, hdx4⟩ := after_eq run_b4 ▸ b4_facts
   have hb4 := hb3.of_block_frame hst le_rfl hwf3 hm4 hmid4 slots_le
-    (fun a ha ↦ ⟨(hw4 a ha).1, (hw4 a ha).2.trans (by decide)⟩)
+    (fun a ha ↦ ⟨(hw4 a ha).1, (hw4 a ha).2.trans (by native_decide)⟩)
   have edi4 : reg st4.data .rdi = out m := (hm4.regs .rdi _ hdi4).trans hbx3
   have esi4 : reg st4.data .rsi = off (fb m) 16 := (hm4.regs .rsi _ hsi4).trans (eval_ptr0 16)
   have edx4 : (reg st4.data .rdx).toNat = 1680 := by
@@ -300,22 +300,22 @@ theorem columnKappas_spec (hp : Placed code k)
   have hf4 : Filled m st4.data 210 := by
     intro c hc
     refine NativeRustcVm.BytesAt.of_sameOutside (hf3 c hc)
-      (sameOutside_low hwf3 hm4 rfl (by decide) hw4) ?_
+      (sameOutside_low hwf3 hm4 rfl (by native_decide) hw4) ?_
     intro i hi
     have hi' : i < 8 := by simpa [NativeRustcVm.length_wordBytes] using hi
     intro hR
     have hR' : NativeRustcVm.InRange (off (fb m) 0) 8 (off (fb m) (16 + 8 * c + i)) := by
       rwa [off_zero, ← off_add]
-    rw [inRange_off_iff (by omega) (by decide)] at hR'
+    rw [inRange_off_iff (by omega) (by native_decide)] at hR'
     omega
   have hpre4 : MemcpyPre st4.data := by
     dsimp only [MemcpyPre]
     rw [edi4, esi4, edx4]
     refine ⟨hb4.stackOk hst le_rfl, Mapped.keeps hro.1 hb4.fr.kept,
-      mapped_off (Mapped.keeps (frame_mapped hst le_rfl) hb4.fr.kept) (by decide), hro.2,
-      hNW.sub (by decide), ?_, ?_⟩
+      mapped_off (Mapped.keeps (frame_mapped hst le_rfl) hb4.fr.kept) (by native_decide), hro.2,
+      hNW.sub (by native_decide), ?_, ?_⟩
     · have hfb := stackBelow_toNat (n := F) hst.1
-      have h8 := off_fb_toNat (F := F) hst le_rfl (j := 16) (by decide)
+      have h8 := off_fb_toNat (F := F) hst le_rfl (j := 16) (by native_decide)
       exact Transcript.Apart.sub (show NativeRustcVm.Apart (out m) kappasBytes (fb m) 1736 from hoo)
         (by rw [h8, hfb]; omega) (by rw [h8, hfb]; omega)
     · rw [hb4.rsp0]

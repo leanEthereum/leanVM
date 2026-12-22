@@ -119,11 +119,11 @@ theorem b0_cov : covers (after b0 entryS).mem 0 1046 4 (.un .rev .W32 (.reg .X4)
     covers (after b0 entryS).mem 0 104 8 (.reg .X5) = true ∧
     covers (after b0 entryS).mem 0 96 8 (.reg .X0) = true ∧
     (∀ p ∈ slotList, covers (after b0 entryS).mem 0 p.1 8 (.reg p.2) = true) := by
-  decide +kernel
+  native_decide
 
 omit [Labels] in
 theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 2336 := by
-  decide +kernel
+  native_decide
 
 
 /-- A block's writes in the frame change only the frame. -/
@@ -149,7 +149,7 @@ theorem b0_regs : (after b0 entryS).reg .X0 = some (.ptr 0 184) ∧
     (after b0 entryS).reg .X1 = some (.ptr 0 984) ∧ (after b0 entryS).reg .X2 = some (.lit 66) ∧
     (after b0 entryS).reg .X20 = some (.ptr 1 0) ∧
     (after b0 entryS).reg .X29 = some (.ptr 0 2240) ∧ (after b0 entryS).sp = .ptr 0 0 := by
-  decide +kernel
+  native_decide
 
 /-- The bytes of a word. -/
 @[expose] def wordB (x : BitVec 64) : List UInt8 := (List.range 8).map (byteOf x)
@@ -188,9 +188,9 @@ theorem b0_post {m0 m1 : MachineData} (hpre : WotsLeafPre m0)
     show (Env.ofMachine m0 (regs0 m0)).base 1 + BitVec.ofInt 64 0 = _
     rw [base1]; simp
   · rw [hm.regs .X29 _ r29]; exact hf 2240
-  · exact bytesAt_write_val hm hb (by decide) c96
-  · exact bytesAt_write_val hm hb (by decide) c104
-  · have := bytesAt_write_val hm hb (by decide) ckey
+  · exact bytesAt_write_val hm hb (by native_decide) c96
+  · exact bytesAt_write_val hm hb (by native_decide) c104
+  · have := bytesAt_write_val hm hb (by native_decide) ckey
     have e : Sym.eval (Env.ofMachine m0 (regs0 m0)) (.ptr 2 0) = keyA m0 := by
       show (Env.ofMachine m0 (regs0 m0)).base 2 + BitVec.ofInt 64 0 = _
       rw [base2]; simp
@@ -199,7 +199,7 @@ theorem b0_post {m0 m1 : MachineData} (hpre : WotsLeafPre m0)
   · intro p hp
     have hle : p.1 + 8 ≤ 2336 := by
       simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     exact bytesAt_write_val hm hb hle (cslots p hp)
   · exact fun p hp ↦ hm.get?_mem0 hwf fun h ↦ hp (written_frame hpre (fun w hw ↦ b0_mem w hw) h)
   · exact hm.kept hwf
@@ -239,18 +239,18 @@ theorem b0_key {m0 m1 : MachineData}
   have ev : ∀ r o n, Sym.eval env (.load r o n) = env.load r o n := fun _ _ _ => rfl
   -- the seed and the message
   have hS : BytesAt m1.dmem (frA m0 + BitVec.ofNat 64 984) (bytesOf m0.dmem (seedA m0) 20) := by
-    have s0 := bytesAt_write_val hm hb (by decide) cs0
-    have s1 := bytesAt_write_val hm hb (by decide) cs8
-    have s2 := bytesAt_write_val hm hb (by decide) cs16
-    rw [ev, load_slice (N := 20) (by decide) (by decide) (base1 m0)] at s0 s1 s2
-    have := BytesAt.cat' s0 (BytesAt.cat' s1 s2 (by rw [lenS _ _ _ _ _ (by decide)]) ) (by rw [lenS _ _ _ _ _ (by decide)])
+    have s0 := bytesAt_write_val hm hb (by native_decide) cs0
+    have s1 := bytesAt_write_val hm hb (by native_decide) cs8
+    have s2 := bytesAt_write_val hm hb (by native_decide) cs16
+    rw [ev, load_slice (N := 20) (by native_decide) (by native_decide) (base1 m0)] at s0 s1 s2
+    have := BytesAt.cat' s0 (BytesAt.cat' s1 s2 (by rw [lenS _ _ _ _ _ (by native_decide)]) ) (by rw [lenS _ _ _ _ _ (by native_decide)])
     rwa [split3 _ (a := 8) (b := 8) (c := 4) (by simp [length_bytesOf])] at this
   have hM : BytesAt m1.dmem (frA m0 + BitVec.ofNat 64 1026) (bytesOf m0.dmem (msgA m0) 20) := by
-    have s0 := bytesAt_write_val hm hb (by decide) cm0
-    have s1 := bytesAt_write_val hm hb (by decide) cm8
-    have s2 := bytesAt_write_val hm hb (by decide) cm16
-    rw [ev, load_slice (N := 20) (by decide) (by decide) (base3 m0)] at s0 s1 s2
-    have := BytesAt.cat' s0 (BytesAt.cat' s1 s2 (by rw [lenS _ _ _ _ _ (by decide)]) ) (by rw [lenS _ _ _ _ _ (by decide)])
+    have s0 := bytesAt_write_val hm hb (by native_decide) cm0
+    have s1 := bytesAt_write_val hm hb (by native_decide) cm8
+    have s2 := bytesAt_write_val hm hb (by native_decide) cm16
+    rw [ev, load_slice (N := 20) (by native_decide) (by native_decide) (base3 m0)] at s0 s1 s2
+    have := BytesAt.cat' s0 (BytesAt.cat' s1 s2 (by rw [lenS _ _ _ _ _ (by native_decide)]) ) (by rw [lenS _ _ _ _ _ (by native_decide)])
     rwa [split3 _ (a := 8) (b := 8) (c := 4) (by simp [length_bytesOf])] at this
   -- the key's fields
   have hkey : keyOfMem m0.dmem (keyA m0) = ⟨leNat (bytesOf m0.dmem (keyA m0) 1),
@@ -259,7 +259,7 @@ theorem b0_key {m0 m1 : MachineData}
   have hk0 : keyA m0 + BitVec.ofNat 64 0 = keyA m0 := by simp
   have hlayer : (List.range 1).map (byteOf (env.load 2 0 1)) =
       [(leNat (bytesOf m0.dmem (keyA m0) 1)).toUInt8] := by
-    rw [bytes_load (by decide)]
+    rw [bytes_load (by native_decide)]
     show bytesOf m0.dmem (env.base 2 + BitVec.ofNat 64 0) 1 = _
     rw [base2, hk0]
     obtain ⟨b, hb1⟩ : ∃ b, bytesOf m0.dmem (keyA m0) 1 = [b] := ⟨_, rfl⟩
@@ -274,11 +274,11 @@ theorem b0_key {m0 m1 : MachineData}
     rfl
   have hadrs : BytesAt m1.dmem (frA m0 + BitVec.ofNat 64 1004)
       ((keyOfMem m0.dmem (keyA m0)).adrs 7 0 0) := by
-    have a0 := bytesAt_write_val hm hb (by decide) cl
-    have a1 := bytesAt_write_val hm hb (by decide) ct
-    have a2 := bytesAt_write_val hm hb (by decide) c7
-    have a3 := bytesAt_write_val hm hb (by decide) cl32
-    have a4 := bytesAt_write_val hm hb (by decide) c0
+    have a0 := bytesAt_write_val hm hb (by native_decide) cl
+    have a1 := bytesAt_write_val hm hb (by native_decide) ct
+    have a2 := bytesAt_write_val hm hb (by native_decide) c7
+    have a3 := bytesAt_write_val hm hb (by native_decide) cl32
+    have a4 := bytesAt_write_val hm hb (by native_decide) c0
     rw [ev, hlayer] at a0
     rw [show Sym.eval env (.un .rev .W64 (.load 2 8 8)) = UnOp.apply .rev .W64 (env.load 2 8 8) from rfl,
       htree] at a1
@@ -286,11 +286,11 @@ theorem b0_key {m0 m1 : MachineData}
       hleaf] at a3
     have h7 : (List.range 1).map (byteOf (Sym.eval env (.lit 7))) = [7] := by
       show (List.range 1).map (byteOf (BitVec.ofNat 64 7)) = [7]
-      decide
+      native_decide
     have h0 : (List.range 8).map (byteOf (Sym.eval env (.lit 0))) =
         Sphincs.be32 0 ++ Sphincs.be32 0 := by
       show (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = _
-      decide
+      native_decide
     rw [h7] at a2
     rw [h0] at a4
     rw [hkey]
@@ -298,21 +298,21 @@ theorem b0_key {m0 m1 : MachineData}
     refine BytesAt.cat' a0 (BytesAt.cat' a1 (BytesAt.cat' a2 (BytesAt.cat' a3 a4 ?_) ?_) ?_) ?_ <;>
       simp [Sphincs.be64, Sphincs.be32]
   have hc : BytesAt m1.dmem (frA m0 + BitVec.ofNat 64 1046) (Sphincs.be32 (UInt32.ofNat m0.regs.X4.toNat)) := by
-    have := bytesAt_write_val hm hb (by decide) cx4
+    have := bytesAt_write_val hm hb (by native_decide) cx4
     rw [show Sym.eval env (.un .rev .W32 (.reg .X4)) = UnOp.apply .rev .W32 (m0.regs.getXReg .X4).toBitVec from rfl,
       bytes_rev32] at this
     exact this
   refine ⟨?_, ?_, ?_, ?_⟩
   · refine BytesAt.cat' (BytesAt.cat' (BytesAt.cat' hS hadrs ?_) hM ?_) hc ?_ <;>
       simp [length_bytesOf, Sphincs.OtsKey.adrs, Sphincs.adrs, Sphincs.be64, Sphincs.be32]
-  · have := bytesAt_write_val hm hb (by decide) c12
+  · have := bytesAt_write_val hm hb (by native_decide) c12
     rw [ev, env_load_eq, base2, hk0] at this
     exact this
-  · have := bytesAt_write_val hm hb (by decide) ctr
+  · have := bytesAt_write_val hm hb (by native_decide) ctr
     rw [show Sym.eval env (.un .rev .W64 (.load 2 8 8)) = UnOp.apply .rev .W64 (env.load 2 8 8) from rfl,
       htree] at this
     exact this
-  · have := bytesAt_write_val hm hb (by decide) c8
+  · have := bytesAt_write_val hm hb (by native_decide) c8
     rw [show Sym.eval env (.un .rev .W32 (.load 2 16 4)) = UnOp.apply .rev .W32 (env.load 2 16 4) from rfl,
       hleaf] at this
     exact this

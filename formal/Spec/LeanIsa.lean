@@ -143,7 +143,7 @@ def KeccakFlagBits.written (f : KeccakFlagBits) : Nat :=
 
 /-- A `KECCAK`'s flags: a valid combination (`KeccakFlagBits.valid`). -/
 structure KeccakFlags extends KeccakFlagBits where
-  valid : toKeccakFlagBits.valid = true := by decide
+  valid : toKeccakFlagBits.valid = true := by native_decide
   deriving DecidableEq
 
 /-- The four values `a, b, c, d` on `Fin 4`: a `KECCAK` instruction's offsets. -/
@@ -264,7 +264,7 @@ a cell's limb `2` is not zero, if, under `val`, the state cells' bytes there or 
 to `31` are not zero, or, without `val`, a slot cell is not zero. -/
 def keccakInput (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState := do
   guard (∀ c : Fin 17, (cells c).limb 2 = 0)
-  let s := stateOfCells (fun c ↦ cells (c.castLE (by decide))) f.odd
+  let s := stateOfCells (fun c ↦ cells (c.castLE (by native_decide))) f.odd
   let slot (k : Fin 4) : E := cells (Fin.natAdd 13 k)
   if f.val then
     let lane := Keccak.lane s

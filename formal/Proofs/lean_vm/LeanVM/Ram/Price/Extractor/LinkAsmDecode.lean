@@ -31,7 +31,7 @@ theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
     LeanVM.bitLength.c0.price n ≤ 12000 := by
   have := op_eq0_le_word hn
   have := log2Rec_le 64 n le_rfl hn
-  have := op_le_word (o := .add) ((Nat.log2_le_self n).trans_lt hn) (b := 1) (by decide)
+  have := op_le_word (o := .add) ((Nat.log2_le_self n).trans_lt hn) (b := 1) (by native_decide)
   rw [LeanVM.bitLength.c0.price_eq]
   split <;> kit_omega [dec_atoms]
 
@@ -66,8 +66,8 @@ open LeanVM.Protocol.EndToEnd.Sound in
 theorem skRound_le {c : ℕ} (hc : c ≤ 5) (e : Bool) : skRound.c0.price c e ≤ 17000 := by
   have := replicate_le_closed Op.read (n := c - 2) (by omega)
   have := replicate_le_closed Op.read (n := c - 1) (by omega)
-  have := op_le_word (o := .truncatedSubtract) (a := c) (b := 2) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c) (b := 1) (by omega) (by decide)
+  have := op_le_word (o := .truncatedSubtract) (a := c) (b := 2) (by omega) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := c) (b := 1) (by omega) (by native_decide)
   rw [skRound.c0.price_eq]
   cases e <;> dsimp only <;> kit_omega [dec_atoms]
 
@@ -170,9 +170,9 @@ theorem mergeSortList_le {α : Type} (le : α → α → Bool) (pa : α → α �
     have := length_le xs (by omega)
     have := take_le ((xs.length + 2 + 1) / 2) (x :: y :: xs) (by omega)
     have := drop_le ((xs.length + 2 + 1) / 2) (x :: y :: xs) (by omega)
-    have := op_le_word (o := .add) (a := xs.length) (b := 2) (by omega) (by decide)
-    have := op_le_word (o := .add) (a := xs.length + 2) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .divide) (a := xs.length + 2 + 1) (b := 2) (by omega) (by decide)
+    have := op_le_word (o := .add) (a := xs.length) (b := 2) (by omega) (by native_decide)
+    have := op_le_word (o := .add) (a := xs.length + 2) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .divide) (a := xs.length + 2 + 1) (b := 2) (by omega) (by native_decide)
     rw [LeanVM.Ram.Lang.InitLib.mergeSortList.c0.price_eq]
     simp only [ht, hd, hn, show (xs.length + 2 + 1) / 2 < xs.length + 2 by omega,
       show xs.length + 2 - (xs.length + 2 + 1) / 2 < xs.length + 2 by omega, ↓reduceIte]
@@ -202,7 +202,7 @@ theorem sum_pow_le {l : List ℕ} {B : ℕ} (h : ∀ s ∈ l, s ≤ B) :
   induction l with
   | nil => simp
   | cons s l ih =>
-    have := Nat.pow_le_pow_right (show 0 < 2 by decide) (h s List.mem_cons_self)
+    have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) (h s List.mem_cons_self)
     have := ih fun x hx ↦ h x (List.mem_cons_of_mem _ hx)
     simp only [List.map_cons, List.sum_cons, List.length_cons]
     rw [Nat.add_mul]; omega
@@ -213,7 +213,7 @@ theorem stackOffsets_le {sizes : List ℕ} (hn : sizes.length ≤ 128) (hs : ∀
       sizes.length * (27000 * sizes.length + 160000) + 30000 := by
   have hsz := getD_le_of_le hs
   have h40 : ∀ i, 2 ^ sizes.getD i 0 ≤ 2 ^ 40 := fun i ↦
-    Nat.pow_le_pow_right (by decide) (hsz i)
+    Nat.pow_le_pow_right (by native_decide) (hsz i)
   have hlen := length_le sizes (by omega)
   have hrange := rangeLoop_le sizes.length [] (by omega)
   have hrep := replicate_le (0 : ℕ) sizes.length (by omega)
@@ -284,7 +284,7 @@ theorem stackOffsets_le {sizes : List ℕ} (hn : sizes.length ≤ 128) (hs : ∀
     rw [htot]
     have := Nat.mul_le_mul_right (2 ^ 40) hn
     omega
-  have := op_le_word (o := .truncatedSubtract) (b := 1) (by omega) (by decide) (a := (List.foldl
+  have := op_le_word (o := .truncatedSubtract) (b := 1) (by omega) (by native_decide) (a := (List.foldl
     (fun (acc : List ℕ × ℕ) i ↦ (acc.1.set i acc.2, acc.2 + 2 ^ sizes.getD i 0))
       (List.replicate sizes.length 0, 0) ((List.range sizes.length).mergeSort le)).2)
   have := bitLength_le (n := (List.foldl
@@ -330,8 +330,8 @@ macro "len_simp" : tactic => `(tactic| simp only [Closed.append_eq, List.length_
 /-- Ring switching's skeleton, as the body builds it. -/
 theorem skRing_le : op .multiply 2 ringMapWidth +
     List.replicate.c0.price (2 * ringMapWidth) Op.sample ≤ 20000 := by
-  have := replicate_le_closed Op.sample (n := 2 * ringMapWidth) (by decide)
-  have := op_le_word (o := .multiply) (a := 2) (b := ringMapWidth) (by decide) (by decide)
+  have := replicate_le_closed Op.sample (n := 2 * ringMapWidth) (by native_decide)
+  have := op_le_word (o := .multiply) (a := 2) (b := ringMapWidth) (by native_decide) (by native_decide)
   have : ringMapWidth = 8 := rfl
   kit_omega [dec_atoms]
 
@@ -352,7 +352,7 @@ theorem skRing_length : skRing.length ≤ 17 := by
 theorem skFolds_le {k : ℕ} (hk : k ≤ 64) :
     List.replicate.c0.price k false + skSum.c0.price 3 (List.replicate k false) ≤ 28000 * k + 1300 := by
   have := replicate_le_closed false (n := k) (by omega)
-  have := skSum_le (c := 3) (by decide) (List.replicate k false)
+  have := skSum_le (c := 3) (by native_decide) (List.replicate k false)
   rw [List.length_replicate] at this
   omega
 
@@ -373,21 +373,21 @@ theorem sqSamples_le_fuel (d : ℕ) : ∀ f r : ℕ, sqSamples d f r ≤ f
 theorem sqSamples_le {d : ℕ} (hd : d < 2 ^ 64) :
     ∀ f r : ℕ, f < 2 ^ 64 → r < 2 ^ 64 → sqSamples.c0.price d f r ≤ 400 * f + 200
   | 0, r, _, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [sqSamples.c0.price_eq]
     simp only [Nat.rec_zero]
     kit_omega [dec_atoms]
   | f + 1, r, hf, hr => by
     have ih := sqSamples_le hd f (r - min (192 / d) r) (by omega) ((Nat.sub_le _ _).trans_lt hr)
     have := op_eq0_le_word hf
-    have := op_le_word (o := .truncatedSubtract) hf (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hf (b := 1) (by native_decide)
     have := op_eq0_le_word hr
-    have := op_le_word (o := .divide) (a := 192) (b := d) (by decide) hd
+    have := op_le_word (o := .divide) (a := 192) (b := d) (by native_decide) hd
     have := op_le_word (o := .lessThan) hr (b := 192 / d)
-      ((Nat.div_le_self 192 d).trans_lt (by decide))
+      ((Nat.div_le_self 192 d).trans_lt (by native_decide))
     have := op_le_word (o := .truncatedSubtract) hr (b := min (192 / d) r) (by omega)
     have := op_le_word (o := .add) (a := 1) (b := sqSamples d f (r - min (192 / d) r))
-      (by decide) (by have := sqSamples_le_fuel d f (r - min (192 / d) r); omega)
+      (by native_decide) (by have := sqSamples_le_fuel d f (r - min (192 / d) r); omega)
     rw [sqSamples.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     split
@@ -405,10 +405,10 @@ theorem skMidTail_le {logN index A : ℕ} {level next : Whir.Level} (hN : logN �
   have := op_le_word (o := .add) (a := logN - A - next.fold) (b := next.logInvRate) (by omega)
     (by omega)
   have := op_shl_one_le_word (k := next.fold) (by omega)
-  have h2 : 2 ^ next.fold ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) hf'
-  have := op_le_word (o := .multiply) (a := 3) (b := 2 ^ next.fold) (by decide) (by omega)
+  have h2 : 2 ^ next.fold ≤ 2 ^ 8 := Nat.pow_le_pow_right (by native_decide) hf'
+  have := op_le_word (o := .multiply) (a := 3) (b := 2 ^ next.fold) (by native_decide) (by omega)
   have := replicate_le_closed Op.sample (n := logN - A) (by omega)
-  have := skGrind_le (b := Whir.queryGrindingBits) (by decide)
+  have := skGrind_le (b := Whir.queryGrindingBits) (by native_decide)
   have := skGrind_length Whir.queryGrindingBits
   have := op_le_word (o := .add) (a := logN - A) (b := level.logInvRate) (by omega) (by omega)
   have := sqSamples_le (d := logN - A + level.logInvRate) (by omega) level.queries
@@ -438,7 +438,7 @@ theorem skLevels_length {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
     have := skFolds_length l.fold
     have := (h l List.mem_cons_self).1
     have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 :=
-      Nat.pow_le_pow_right (by decide) (by simpa using hr)
+      Nat.pow_le_pow_right (by native_decide) (by simpa using hr)
     simp only [skLevels, List.length_append, List.length_replicate, List.length_singleton]
     omega
   | index, A, l :: n :: rest, h, hr => by
@@ -460,7 +460,7 @@ theorem skLevels_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
   | _, A, [l], h, _, hA, hr => by
     have hl := h l List.mem_cons_self
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hA hr
-    have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by decide) hr
+    have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by native_decide) hr
     have := skFolds_le (k := l.fold) (by omega)
     have := skFolds_length l.fold
     have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
@@ -550,9 +550,9 @@ theorem skGkrStep_length (st L : ℕ) :
 /-- A GKR step's skeleton, `1` or `2` levels from a point of `L ≤ 64` coordinates. -/
 theorem skGkrStep_le {st : ℕ} (hs : st ≤ 2) {L : ℕ} (hL : L ≤ 64) :
     skGkrStep.c0.price st L ≤ 40000 * L + 70000 := by
-  have h4 : 2 ^ st ≤ 4 := (Nat.pow_le_pow_right (by decide) hs).trans_eq (by norm_num)
+  have h4 : 2 ^ st ≤ 4 := (Nat.pow_le_pow_right (by native_decide) hs).trans_eq (by norm_num)
   have := op_shl_one_le_word (k := st) (by omega)
-  have := op_le_word (o := .add) (a := 2 ^ st) (b := 1) (by omega) (by decide)
+  have := op_le_word (o := .add) (a := 2 ^ st) (b := 1) (by omega) (by native_decide)
   have := replicate_le_closed true (n := L) (by omega)
   have := skSum_le (c := 2 ^ st + 1) (by omega) (List.replicate L true)
   have := skSum_length (2 ^ st + 1) (List.replicate L true)
@@ -568,7 +568,7 @@ theorem skGkrStep_le {st : ℕ} (hs : st ≤ 2) {L : ℕ} (hL : L ≤ 64) :
 
 theorem skGkrStep_length_le {st : ℕ} (hs : st ≤ 2) {L : ℕ} (hL : L ≤ 64) :
     (skGkrStep st L).length ≤ 529 := by
-  have h4 : 2 ^ st ≤ 4 := (Nat.pow_le_pow_right (by decide) hs).trans_eq (by norm_num)
+  have h4 : 2 ^ st ≤ 4 := (Nat.pow_le_pow_right (by native_decide) hs).trans_eq (by norm_num)
   have := skGkrStep_length st L
   have := Nat.mul_le_mul hL (show 2 ^ st + 4 ≤ 8 by omega)
   omega
@@ -576,15 +576,15 @@ theorem skGkrStep_length_le {st : ℕ} (hs : st ≤ 2) {L : ℕ} (hL : L ≤ 64)
 theorem skGkrLayers_length : ∀ (n L : ℕ), L + n ≤ 64 → (skGkrLayers n L).length ≤ 529 * n
   | 0, _, _ => by simp [skGkrLayers]
   | 1, L, h => by
-    have := skGkrStep_length_le (st := 1) (by decide) (L := L) (by omega)
+    have := skGkrStep_length_le (st := 1) (by native_decide) (L := L) (by omega)
     simp only [skGkrLayers]; omega
   | n + 2, L, h => by
     simp only [skGkrLayers]
     split
-    · have := skGkrStep_length_le (st := 1) (by decide) (L := L) (by omega)
+    · have := skGkrStep_length_le (st := 1) (by native_decide) (L := L) (by omega)
       have := skGkrLayers_length (n + 1) (1 + L) (by omega)
       simp only [List.length_append]; omega
-    · have := skGkrStep_length_le (st := 2) (by decide) (L := L) (by omega)
+    · have := skGkrStep_length_le (st := 2) (by native_decide) (L := L) (by omega)
       have := skGkrLayers_length n (2 + L) (by omega)
       simp only [List.length_append]; omega
 
@@ -592,28 +592,28 @@ theorem skGkrLayers_length : ∀ (n L : ℕ), L + n ≤ 64 → (skGkrLayers n L)
 theorem skGkrLayers_le : ∀ (n L : ℕ), L + n ≤ 64 →
     skGkrLayers.c0.price n L ≤ 2800000 * n + 200
   | 0, _, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [skGkrLayers.c0.price_eq]; simp only [Nat.rec_zero]; kit_omega [dec_atoms]
   | 1, L, h => by
-    have := op_eq0_le_word (a := 1) (by decide)
-    have := op_eq0_le_word (a := 0) (by decide)
-    have := op_le_word (o := .truncatedSubtract) (a := 1) (b := 1) (by decide) (by decide)
-    have := skGkrStep_le (st := 1) (by decide) (L := L) (by omega)
+    have := op_eq0_le_word (a := 1) (by native_decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
+    have := op_le_word (o := .truncatedSubtract) (a := 1) (b := 1) (by native_decide) (by native_decide)
+    have := skGkrStep_le (st := 1) (by native_decide) (L := L) (by omega)
     rw [skGkrLayers.c0.price_eq]; simp only [Nat.rec_zero, Nat.rec_one]; kit_omega [dec_atoms]
   | n + 2, L, h => by
     have := op_eq0_le_word (a := n + 2) (by omega)
     have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 2) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .modulo) (a := n) (b := 2) (by omega) (by decide)
-    have := op_le_word (o := .equal) (a := n % 2) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .add) (a := 1) (b := L) (by decide) (by omega)
-    have := op_le_word (o := .add) (a := 2) (b := L) (by decide) (by omega)
-    have := skGkrStep_le (st := 1) (by decide) (L := L) (by omega)
-    have := skGkrStep_le (st := 2) (by decide) (L := L) (by omega)
-    have := skGkrStep_length_le (st := 1) (by decide) (L := L) (by omega)
-    have := skGkrStep_length_le (st := 2) (by decide) (L := L) (by omega)
+    have := op_le_word (o := .truncatedSubtract) (a := n + 2) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .modulo) (a := n) (b := 2) (by omega) (by native_decide)
+    have := op_le_word (o := .equal) (a := n % 2) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .add) (a := 1) (b := L) (by native_decide) (by omega)
+    have := op_le_word (o := .add) (a := 2) (b := L) (by native_decide) (by omega)
+    have := skGkrStep_le (st := 1) (by native_decide) (L := L) (by omega)
+    have := skGkrStep_le (st := 2) (by native_decide) (L := L) (by omega)
+    have := skGkrStep_length_le (st := 1) (by native_decide) (L := L) (by omega)
+    have := skGkrStep_length_le (st := 2) (by native_decide) (L := L) (by omega)
     have := skGkrLayers_le (n + 1) (1 + L) (by omega)
     have := skGkrLayers_le n (2 + L) (by omega)
     rw [skGkrLayers.c0.price_eq]
@@ -706,11 +706,11 @@ theorem skBus_length {d : ℕ} (hd : d ≤ 36) : (skBus d).length ≤ 19100 := b
 
 /-- The bus phase's skeleton at a depth of at most `36`. -/
 theorem skBus_le {d : ℕ} (hd : d ≤ 36) : skBus.c0.price d ≤ 130000000 := by
-  have := replicate_le_closed Op.sample (n := busBits) (by decide)
+  have := replicate_le_closed Op.sample (n := busBits) (by native_decide)
   have := skGkrLayers_le d 0 (by omega)
   have := skGkrLayers_length d 0 (by omega)
-  have := replicate_le_closed Op.read (n := 2) (by decide)
-  have := replicate_le_closed Op.read (n := 3) (by decide)
+  have := replicate_le_closed Op.read (n := 2) (by native_decide)
+  have := replicate_le_closed Op.read (n := 3) (by native_decide)
   rw [skBus.c0.price_eq]
   len_simp
   generalize (skGkrLayers d 0).length = L at *
@@ -723,7 +723,7 @@ theorem skBus_le {d : ℕ} (hd : d ≤ 36) : skBus.c0.price d ≤ 130000000 := b
 theorem keccak_consts : keccakSegmentBits = 1 ∧ keccakDepth = 12 ∧
     keccakSegments = 2 ∧ kBits = 64 ∧ qkeccakSlotBits = 6 ∧ productBits = 47 ∧
     keccakLocalBits = 11 ∧ embedBits = 24 := by
-  decide
+  native_decide
 
 theorem skLayer_length (P : ℕ) : (skLayer P).length ≤ 6 * P + 131 := by
   obtain ⟨-, -, -, -, -, h7, h8, -⟩ := keccak_consts
@@ -737,19 +737,19 @@ theorem skLayer_length (P : ℕ) : (skLayer P).length ≤ 6 * P + 131 := by
 theorem skLayer_le {P : ℕ} (hP : P ≤ 64) : skLayer.c0.price P ≤ 27000 * P + 800000 := by
   obtain ⟨-, -, -, -, -, h7, h8, h9⟩ := keccak_consts
   have hpb : productBits.c0.price ≤ 100 := by
-    have := op_le_word (o := .multiply) (a := 2) (b := embedBits) (by decide) (by decide)
-    have := op_le_word (o := .truncatedSubtract) (a := 2 * embedBits) (b := 1) (by decide)
-      (by decide)
+    have := op_le_word (o := .multiply) (a := 2) (b := embedBits) (by native_decide) (by native_decide)
+    have := op_le_word (o := .truncatedSubtract) (a := 2 * embedBits) (b := 1) (by native_decide)
+      (by native_decide)
     rw [productBits.c0.price_eq]; kit_omega [dec_atoms]
-  have := replicate_le_closed Op.read (n := productBits) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := productBits) (b := 1) (by decide) (by decide)
+  have := replicate_le_closed Op.read (n := productBits) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := productBits) (b := 1) (by native_decide) (by native_decide)
   have := replicate_le_closed true (n := P) (by omega)
-  have := skSum_le (c := 3) (by decide) (List.replicate P true)
+  have := skSum_le (c := 3) (by native_decide) (List.replicate P true)
   have := skSum_length 3 (List.replicate P true)
-  have := replicate_le_closed false (n := keccakLocalBits) (by decide)
-  have := skSum_le (c := 4) (by decide) (List.replicate keccakLocalBits false)
+  have := replicate_le_closed false (n := keccakLocalBits) (by native_decide)
+  have := skSum_le (c := 4) (by native_decide) (List.replicate keccakLocalBits false)
   have := skSum_length 4 (List.replicate keccakLocalBits false)
-  have := replicate_le_closed Op.read (n := 3) (by decide)
+  have := replicate_le_closed Op.read (n := 3) (by native_decide)
   rw [skLayer.c0.price_eq]
   len_simp
   simp only [List.length_replicate, h7, h8] at *
@@ -772,25 +772,25 @@ theorem skKeccak_length {L : ℕ} (hL : L ≤ 64) : (skKeccak L).length ≤ 7000
 /-- The Keccak reduction's skeleton at an instance point of `L ≤ 64` coordinates. -/
 theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40000000 := by
   obtain ⟨h1, h3, -, h5, h6, -, -, -⟩ := keccak_consts
-  have hdiv := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by decide) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := keccakSegments) (b := 1) (by decide)
-    (by decide)
-  have := bitLength_le (n := keccakSegments - 1) (by decide)
-  have := replicate_le_closed Op.sample (n := keccakSegmentBits) (by decide)
-  have := rangeLoop_le keccakDepth [] (by decide)
+  have hdiv := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by native_decide) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := keccakSegments) (b := 1) (by native_decide)
+    (by native_decide)
+  have := bitLength_le (n := keccakSegments - 1) (by native_decide)
+  have := replicate_le_closed Op.sample (n := keccakSegmentBits) (by native_decide)
+  have := rangeLoop_le keccakDepth [] (by native_decide)
   have hlay := skLayer_le (P := L - 4 + keccakSegmentBits) (by omega)
   have hlen := skLayer_length (L - 4 + keccakSegmentBits)
   have hmap := map_le (fun _ ↦ skLayer (L - 4 + keccakSegmentBits))
     (fun x ↦ skReduction.c0.lam0.price L x + capture 1) (c := 2500000) (List.range keccakDepth)
     fun x _ ↦ by
-      have := op_le_word (o := .truncatedSubtract) (a := L) (b := 4) (by omega) (by decide)
-      have := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by decide) (by decide)
-      have := op_le_word (o := .truncatedSubtract) (a := keccakSegments) (b := 1) (by decide)
-        (by decide)
-      have := bitLength_le (n := keccakSegments - 1) (by decide)
+      have := op_le_word (o := .truncatedSubtract) (a := L) (b := 4) (by omega) (by native_decide)
+      have := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by native_decide) (by native_decide)
+      have := op_le_word (o := .truncatedSubtract) (a := keccakSegments) (b := 1) (by native_decide)
+        (by native_decide)
+      have := bitLength_le (n := keccakSegments - 1) (by native_decide)
       rw [skReduction.c0.lam0.price_eq]
       rw [h1] at hlay ⊢
-      have := op_le_word (o := .add) (a := L - 4) (b := 1) (by omega) (by decide)
+      have := op_le_word (o := .add) (a := L - 4) (b := 1) (by omega) (by native_decide)
       kit_omega [dec_atoms]
   have hfl :
       ((List.range keccakDepth).map fun _ ↦ skLayer (L - 4 + keccakSegmentBits)).flatten.length
@@ -800,15 +800,15 @@ theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40
     flatten_le ((List.range keccakDepth).map fun _ ↦ skLayer (L - 4 + keccakSegmentBits))
   rw [hfl, List.length_map, List.length_range] at hflat
   rw [List.length_range] at hmap
-  have := op_le_word (o := .add) (a := L) (b := qkeccakSlotBits) (by omega) (by decide)
+  have := op_le_word (o := .add) (a := L) (b := qkeccakSlotBits) (by omega) (by native_decide)
   have := replicate_le_closed false (n := L + qkeccakSlotBits) (by omega)
-  have := skSum_le (c := 3) (by decide) (List.replicate (L + qkeccakSlotBits) false)
+  have := skSum_le (c := 3) (by native_decide) (List.replicate (L + qkeccakSlotBits) false)
   have := skSum_length 3 (List.replicate (L + qkeccakSlotBits) false)
-  have := replicate_le_closed Op.read (n := kBits) (by decide)
-  have := op_le_word (o := .multiply) (a := 25) (b := keccakSegments) (by decide) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := 25 * keccakSegments) (b := 1) (by decide)
-    (by decide)
-  have := bitLength_le (n := 25 * keccakSegments - 1) (by decide)
+  have := replicate_le_closed Op.read (n := kBits) (by native_decide)
+  have := op_le_word (o := .multiply) (a := 25) (b := keccakSegments) (by native_decide) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := 25 * keccakSegments) (b := 1) (by native_decide)
+    (by native_decide)
+  have := bitLength_le (n := 25 * keccakSegments - 1) (by native_decide)
   have hfl' : ((List.range keccakDepth).flatMap fun _ ↦ skLayer (L - 4 + keccakSegmentBits)).length
       = 12 * (skLayer (L - 4 + keccakSegmentBits)).length := by
     simp [List.length_flatMap, h3]; omega
@@ -833,7 +833,7 @@ theorem skTablePhaseL_length {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤
       intro k
       simp only [List.length_replicate, List.map_id']
       have := (List.take_sublist k tableWidthsL).sum_le_sum (fun _ _ ↦ Nat.zero_le _)
-      exact this.trans (by decide)
+      exact this.trans (by native_decide)
     exact this _
   simp only [skTablePhaseL]; len_simp
   simp only [List.length_replicate] at *
@@ -852,10 +852,10 @@ theorem skTablePhaseL_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
       rw [LeanVM.Extraction.AS.skTablePhaseL.c0.lam0.price_eq]
       split <;> kit_omega [dec_atoms]
   have := replicate_le_closed false (n := heights.foldl max 0) (by omega)
-  have := skSum_le (c := 4) (by decide) (List.replicate (heights.foldl max 0) false)
+  have := skSum_le (c := 4) (by native_decide) (List.replicate (heights.foldl max 0) false)
   have := skSum_length 4 (List.replicate (heights.foldl max 0) false)
   have hlen := length_le heights (by omega)
-  have := op_le_word (o := .lessThan) (a := 6) (b := heights.length) (by decide) (by omega)
+  have := op_le_word (o := .lessThan) (a := 6) (b := heights.length) (by native_decide) (by omega)
   have htw : LeanVM.Extraction.AS.tableWidthsL.c0.price ≤ 300 := by
     rw [LeanVM.Extraction.AS.tableWidthsL.c0.price_eq]; kit_omega [dec_atoms]
   have := take_le (min heights.length 6) tableWidthsL (by omega)
@@ -890,8 +890,8 @@ theorem kLen_price_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
     (hl : heights.length = 6) : kLen.c0.price heights ≤ 10000 := by
   have hM := List.foldl_max_le _ heights 0 (Nat.zero_le _) hh
   have hg := getD_le_of_le hh opKeccak
-  have := (getD_le heights (i := opKeccak) (by decide) 0).trans
-    (nth_mono (i' := 5) (by decide))
+  have := (getD_le heights (i := opKeccak) (by native_decide) 0).trans
+    (nth_mono (i' := 5) (by native_decide))
   have hf := foldl_le max (fun a a_1 ↦ LeanVM.Extraction.AS.skTablePhaseL.c0.lam0.price a a_1 +
     capture 0) (c := 0) 0 heights fun a x hx ↦ by
       have := op_lt_le_word_left (a := x) (b := a) (by have := hh x hx; omega)
@@ -935,7 +935,7 @@ theorem layOK_of_sizesOfN {n : ℕ} {ann : List LeanVM.Parameters.E}
     cases hb
     obtain ⟨-, -, hm, hrows, hlb, hlen⟩ := hc
     refine ⟨⟨h3.1, h3.2, h2.1, h2.2⟩, hm, hlb, ?_, ?_,
-      (LeanVM.Protocol.Verifier.placementsOf_lanes_le _).trans (by decide)⟩
+      (LeanVM.Protocol.Verifier.placementsOf_lanes_le _).trans (by native_decide)⟩
     · simp only [List.length_zipWith, hlen]
       rfl
     · intro x hx
@@ -945,7 +945,7 @@ theorem layOK_of_sizesOfN {n : ℕ} {ann : List LeanVM.Parameters.E}
         have := List.all_eq_true.mp hrows r (List.of_mem_zip hrf).1
         simpa using this
       have hf : f ≤ 30 :=
-        (show ∀ f ∈ LeanVM.Protocol.Verifier.tableLogFloors, f ≤ 30 by decide) f
+        (show ∀ f ∈ LeanVM.Protocol.Verifier.tableLogFloors, f ≤ 30 by native_decide) f
           (List.of_mem_zip hrf).2
       exact max_le (Protocol.Verifier.log2Ceil_le hr) hf
 
@@ -1258,17 +1258,17 @@ theorem commit_row_skBodyL {lay : LayoutLite} {ρ : ℕ} {h w r : ℕ}
 theorem decFoldsP_le :
     ∀ (n : ℕ) (h : List EvP), n ≤ 8 → decFoldsP.c0.price n h ≤ 400000 * n + 200
   | 0, h, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [decFoldsP.c0.price_eq]; simp only [Nat.rec_zero]; kit_omega [dec_atoms]
   | n + 1, h, hn => by
     have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
-    have := skRound_le (c := 3) (by decide) false
+    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by native_decide)
+    have := skRound_le (c := 3) (by native_decide) false
     have hl := skRound_length 3 false
     have := (length_le (skRound 3 false) (by omega)).trans (loop_mono (n' := 5) hl le_rfl)
     have := (drop_le (skRound 3 false).length h (by omega)).trans (loop_mono (n' := 5) hl le_rfl)
-    have := take_le 1 (h.drop (skRound 3 false).length) (by decide)
-    have := drop_le 1 (h.drop (skRound 3 false).length) (by decide)
+    have := take_le 1 (h.drop (skRound 3 false).length) (by native_decide)
+    have := drop_le 1 (h.drop (skRound 3 false).length) (by native_decide)
     have := skFolds_le (k := n) (by omega)
     have hfl := skFolds_length n
     have := (length_le (skFolds n) (by omega)).trans (loop_mono (n' := 48) (by omega) le_rfl)
@@ -1316,7 +1316,7 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
   | _, A, [l], h, hs, _, _, hA, hr => by
     have hl := hs l List.mem_cons_self
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hA hr
-    have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by decide) hr
+    have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by native_decide) hr
     have := skFolds_le (k := l.fold) (by omega)
     have hfl := skFolds_length l.fold
     have := (length_le (skFolds l.fold) (by omega)).trans
@@ -1451,23 +1451,23 @@ open LeanVM.Extraction.Fast (keccakSlot_lt columnKappas_facts)
 
 /-- A column's `q_keccak` slot. -/
 theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c ≤ 80000 := by
-  have hg := (getD_le globalColumnBases (i := opKeccak) (by decide) 0).trans
-    (nth_mono (i' := 5) (by decide))
-  have hb : globalColumnBases.getD opKeccak 0 = 73 := by decide
+  have hg := (getD_le globalColumnBases (i := opKeccak) (by native_decide) 0).trans
+    (nth_mono (i' := 5) (by native_decide))
+  have hb : globalColumnBases.getD opKeccak 0 = 73 := by native_decide
   have := op_le_word (o := .lessThan) (a := c) (b := globalColumnBases.getD opKeccak 0) hc
-    (by rw [hb]; decide)
+    (by rw [hb]; native_decide)
   have := op_le_word (o := .truncatedSubtract) (a := c) (b := globalColumnBases.getD opKeccak 0)
-    hc (by rw [hb]; decide)
+    hc (by rw [hb]; native_decide)
   have := op_le_word (o := .lessThan) (a := c - globalColumnBases.getD opKeccak 0) (b := 18)
-    (by omega) (by decide)
-  have := op_le_word (o := .add) (a := 18) (b := 25) (by decide) (by decide)
+    (by omega) (by native_decide)
+  have := op_le_word (o := .add) (a := 18) (b := 25) (by native_decide) (by native_decide)
   have := op_le_word (o := .lessThan) (a := c - globalColumnBases.getD opKeccak 0) (b := 18 + 25)
-    (by omega) (by decide)
+    (by omega) (by native_decide)
   have := op_le_word (o := .truncatedSubtract) (a := c - globalColumnBases.getD opKeccak 0)
-    (b := 18) (by omega) (by decide)
+    (b := 18) (by omega) (by native_decide)
   have hf := findIdxOptGo_le (fun x ↦ x == c - globalColumnBases.getD opKeccak 0)
     (fun x ↦ keccakSlot.c0.lam1.price c x + capture 1) (c := 3500)
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] 0 (by decide) fun x hx ↦ by
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] 0 (by native_decide) fun x hx ↦ by
       have := op_le_word (o := .equal) (a := x) (b := c - globalColumnBases.getD opKeccak 0)
         (by simp at hx; omega) (by omega)
       rw [keccakSlot.c0.lam1.price_eq]
@@ -1480,7 +1480,7 @@ theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c 
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] with _ | x
     · rw [Option.map.c0.price_eq]; simp only []; kit_omega [dec_atoms]
     · obtain ⟨hx, -⟩ := List.idxOf?_eq_some_iff.mp ho
-      have := op_le_word (o := .add) (a := 50) (b := x) (by decide) (by simp at hx; omega)
+      have := op_le_word (o := .add) (a := 50) (b := x) (by native_decide) (by simp at hx; omega)
       rw [Option.map.c0.price_eq]; simp only []
       rw [keccakSlot.c0.lam0.price_eq]; kit_omega [dec_atoms]
   have : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].length = 14 := rfl
@@ -1495,17 +1495,17 @@ theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c 
 theorem virtCols_facts :
     keccakVirtualColumns.length = 63 ∧ ∀ c ∈ keccakVirtualColumns, c < 2 ^ 64 := by
   rw [LeanVM.Ram.Extractor.keccakVirtualColumnsLit]
-  decide
+  native_decide
 
 /-- The `KECCAK` table's `63` virtual columns, built, and a column looked up among them. -/
 theorem virtCols_le {c : ℕ} (hc : c < 2 ^ 64) :
     List.range.loop.c0.price 63 [] + List.map.c0.price (fun x ↦ 116 + x)
       (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0) (List.range 63) +
       List.elem.c0.price c keccakVirtualColumns ≤ 3 * loop 63 0 := by
-  have := rangeLoop_le 63 [] (by decide)
+  have := rangeLoop_le 63 [] (by native_decide)
   have := map_le (fun x ↦ 116 + x) (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0)
     (c := 0) (List.range 63) fun x hx ↦ by
-      have := op_le_word (o := .add) (a := 116) (b := x) (by decide)
+      have := op_le_word (o := .add) (a := 116) (b := x) (by native_decide)
         (by simp at hx; omega)
       rw [placementsOf.c0.lam0.lam0.price_eq]; kit_omega [dec_atoms]
   have := elem_le hc keccakVirtualColumns virtCols_facts.2
@@ -1567,7 +1567,7 @@ theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 4
   have hf₂ := (findIdxGo_le (fun x ↦ x == qkeccak)
     (fun x ↦ placementsOf.c0.lam2.lam1.price x + capture 0) (c := 0) cap0 0 (by omega)
     fun y hy ↦ by
-      have := op_le_word (o := .equal) (a := y) (b := qkeccak) (hcm y hy) (by decide)
+      have := op_le_word (o := .equal) (a := y) (b := qkeccak) (hcm y hy) (by native_decide)
       rw [placementsOf.c0.lam2.lam1.price_eq]; kit_omega [dec_atoms]).trans
     (loop_mono (n' := 108) hcap le_rfl)
   have hi₁ : cap0.idxOf col ≤ cap0.length := List.idxOf_le_length
@@ -1577,7 +1577,7 @@ theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 4
   have hg₂ := (getD_le fst (i := cap0.idxOf qkeccak) (by omega) 0).trans
     (nth_mono (i' := 108) (hi₂.trans hcap))
   have hfv := getD_le_of_le hfst (cap0.idxOf qkeccak)
-  have h2 : 2 ^ κ ≤ 2 ^ 40 := Nat.pow_le_pow_right (by decide) hκ
+  have h2 : 2 ^ κ ≤ 2 ^ 40 := Nat.pow_le_pow_right (by native_decide) hκ
   have := op_shl_one_le_word (k := κ) (by omega)
   rw [placementsOf.c0.lam2.price_eq]
   simp only [loop_eq, nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at *
@@ -1596,20 +1596,20 @@ theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 4
 theorem blockCols_length :
     ((List.range 210).filter fun c ↦
       decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns)).length = 108 := by
-  decide +kernel
+  native_decide
 
 /-- The committed lanes of a stack below `2^60` words. -/
 theorem committedLanes_le {placed stackLog : ℕ} (hp : placed < 2 ^ 62) (hs : stackLog ≤ 60) :
     committedLanes.c0.price placed stackLog ≤ 400 := by
   have h2 : 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold) ≤ 2 ^ 60 :=
-    Nat.pow_le_pow_right (by decide) (by omega)
+    Nat.pow_le_pow_right (by native_decide) (by omega)
   have := op_le_word (o := .truncatedSubtract) (a := stackLog) (b := LeanVM.Parameters.Whir.initialFold) (by omega)
-    (by decide)
+    (by native_decide)
   have := op_shl_one_le_word (k := stackLog - LeanVM.Parameters.Whir.initialFold) (by omega)
   have := op_le_word (o := .add) (a := placed) (b := 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold)) (by omega)
     (by omega)
   have := op_le_word (o := .truncatedSubtract)
-    (a := placed + 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold)) (b := 1) (by omega) (by decide)
+    (a := placed + 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold)) (b := 1) (by omega) (by native_decide)
   have := op_le_word (o := .divide) (a := placed + 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold) - 1)
     (b := 2 ^ (stackLog - LeanVM.Parameters.Whir.initialFold)) (by omega) (by omega)
   rw [committedLanes.c0.price_eq]
@@ -1696,7 +1696,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 210)
       (fun o ho ↦ (hfst o ho).trans (by omega))
     kit_omega [dec_atoms]
   rw [List.length_zipIdx, hl] at hm2
-  have := op_lt_le_word (a := snd) (b := LeanVM.Parameters.Whir.minLogStack) (by decide)
+  have := op_lt_le_word (a := snd) (b := LeanVM.Parameters.Whir.minLogStack) (by native_decide)
   rw [hS] at hsnd
   have hlanes := committedLanes_le (placed := ((List.filter (fun c ↦
       decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
@@ -1709,7 +1709,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 210)
 /-- `log2Strict v`, `v < 2^64`. -/
 theorem log2Strict_le {v : ℕ} (hv : v < 2 ^ 64) : log2Strict.c0.price v ≤ 13000 := by
   have := op_lt_le_word (a := 0) hv
-  have := op_le_word (o := .truncatedSubtract) hv (b := 1) (by decide)
+  have := op_le_word (o := .truncatedSubtract) hv (b := 1) (by native_decide)
   have := op_le_word (o := .bitwiseAnd) hv (b := v - 1) (by omega)
   have := op_eq0_le_word (a := v &&& (v - 1)) (Nat.lt_of_le_of_lt Nat.and_le_left hv)
   have := bitLength_le hv
@@ -1718,7 +1718,7 @@ theorem log2Strict_le {v : ℕ} (hv : v < 2 ^ 64) : log2Strict.c0.price v ≤ 13
     split
     · omega
     · have := (Nat.log2_lt (by assumption)).mpr hv; omega
-  have := op_le_word (o := .truncatedSubtract) hb (b := 1) (by decide)
+  have := op_le_word (o := .truncatedSubtract) hb (b := 1) (by native_decide)
   rw [log2Strict.c0.price_eq]
   split
   · split <;> kit_omega [dec_atoms]
@@ -1737,16 +1737,16 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
   have hall := (all_le (fun x ↦ decide (x ≤ 2 ^ 30))
     (fun x ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam0.price x + capture 0) (c := 0) rows
     fun x hx ↦ by
-      have := op_shl_one_le_word (k := 30) (by decide)
-      have := op_lt_le_word_left (a := 2 ^ 30) (b := x) (by decide)
+      have := op_shl_one_le_word (k := 30) (by native_decide)
+      have := op_lt_le_word_left (a := 2 ^ 30) (b := x) (by native_decide)
       rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam0.price_eq]; kit_omega [dec_atoms]).trans
     (loop_mono (n' := 6) hr le_rfl)
   have hrl := (length_le rows (by omega)).trans (loop_mono (n' := 6) hr le_rfl)
-  have hgr := (getD_le rows (i := opKeccak) (by decide) 0).trans (nth_mono (i' := 5) (by decide))
-  have := op_lt_le_word (a := lm) (b := 1) (by decide)
-  have := op_lt_le_word_left (a := 30) (b := lm) (by decide)
+  have hgr := (getD_le rows (i := opKeccak) (by native_decide) 0).trans (nth_mono (i' := 5) (by native_decide))
+  have := op_lt_le_word (a := lm) (b := 1) (by native_decide)
+  have := op_lt_le_word_left (a := 30) (b := lm) (by native_decide)
   have := op_le_word (o := .equal) (a := rows.length) (b := tables.length)
-    (by omega) (by decide)
+    (by omega) (by native_decide)
   have h17 : ctor 5 = 73 := rfl
   rw [LeanVM.Extraction.Fast.layoutOfLength.c0.price_eq]
   rcases hv : log2Strict n with _ | val
@@ -1754,8 +1754,8 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
   · have hval := log2Strict_le_self hv
     have := op_lt_le_word_left (a := val) (b := busBits) (by omega)
     have := op_le_word (o := .truncatedSubtract) (a := val) (b := busBits)
-      (by omega) (by decide)
-    have := op_lt_le_word_left (a := 30) (b := val - busBits) (by decide)
+      (by omega) (by native_decide)
+    have := op_lt_le_word_left (a := 30) (b := val - busBits) (by native_decide)
     simp only []
     by_cases hC : busBits ≤ val ∧ 1 ≤ lm ∧ lm ≤ 30 ∧ (rows.all fun x ↦ decide (x ≤ 2 ^ 30)) = true ∧
         val - busBits ≤ 30 ∧ rows.length = tables.length
@@ -1768,7 +1768,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
         (fun rows floor ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam1.price rows floor +
           capture 0) (c := 25000) rows tableLogFloors fun r hr' f ↦ by
           have hr30 := hrb r hr'
-          have := op_le_word (o := .truncatedSubtract) (a := r) (b := 1) (by omega) (by decide)
+          have := op_le_word (o := .truncatedSubtract) (a := r) (b := 1) (by omega) (by native_decide)
           have := bitLength_le (n := r - 1) (by omega)
           have := op_lt_le_word (a := f) (b := log2Ceil r) (by have := Protocol.Verifier.log2Ceil_le hr30; omega)
           rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam1.price_eq]
@@ -1779,20 +1779,20 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
         rw [← List.map_uncurry_zip_eq_zipWith, List.mem_map] at hx
         obtain ⟨⟨r, f⟩, hrf, rfl⟩ := hx
         exact max_le (Protocol.Verifier.log2Ceil_le (hrb r (List.of_mem_zip hrf).1))
-          ((show ∀ f ∈ tableLogFloors, f ≤ 30 by decide) f (List.of_mem_zip hrf).2)
+          ((show ∀ f ∈ tableLogFloors, f ≤ 30 by native_decide) f (List.of_mem_zip hrf).2)
       have hg := getD_le_of_le hheights opKeccak
       have := (getD_le (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
-        tableLogFloors) (i := opKeccak) (by decide) 0).trans (nth_mono (i' := 5) (by decide))
-      have := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by decide) (by decide)
+        tableLogFloors) (i := opKeccak) (by native_decide) 0).trans (nth_mono (i' := 5) (by native_decide))
+      have := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by native_decide) (by native_decide)
       have := op_le_word (o := .multiply) (a := 25) (b := keccakSegments)
-        (by decide) (by decide)
+        (by native_decide) (by native_decide)
       have := op_le_word (o := .truncatedSubtract) (a := 25 * keccakSegments) (b := 1)
-        (by decide) (by decide)
-      have := bitLength_le (n := 25 * keccakSegments - 1) (by decide)
+        (by native_decide) (by native_decide)
+      have := bitLength_le (n := 25 * keccakSegments - 1) (by native_decide)
       have := op_le_word (o := .add) (a := (List.zipWith (fun rows floor ↦ max (log2Ceil rows)
-        floor) rows tableLogFloors).getD opKeccak 0) (b := qkeccakSlotBits) (by omega) (by decide)
-      have := op_le_word (o := .equal) (a := tables.length) (b := tables.length) (by decide)
-        (by decide)
+        floor) rows tableLogFloors).getD opKeccak 0) (b := qkeccakSlotBits) (by omega) (by native_decide)
+      have := op_le_word (o := .equal) (a := tables.length) (b := tables.length) (by native_decide)
+        (by native_decide)
       have hmap := map_le (fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
         (fun p ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price (List.zipWith
@@ -1839,8 +1839,8 @@ theorem sizesOfN_le {n : ℕ} {ann : List LeanVM.Parameters.E} (hn : n < 2 ^ 64)
     fun v _ ↦ by
       rw [LeanVM.Extraction.AS.sizesOfN.c0.lam0.price_eq]; split_ifs <;> kit_omega [dec_atoms]).trans
     (loop_mono (n' := 9) ha le_rfl)
-  have := drop_le 1 ann (by decide)
-  have := take_le tables.length (ann.drop 1) (by decide)
+  have := drop_le 1 ann (by native_decide)
+  have := take_le tables.length (ann.drop 1) (by native_decide)
   have hmap := (map_le (fun value : LeanVM.Parameters.E ↦ kToNat (value.limb 0))
     (fun value ↦ LeanVM.Extraction.AS.sizesOfN.c0.lam1.price value + capture 0) (c := 0)
     ((ann.drop 1).take tables.length) fun v _ ↦ by
@@ -1848,8 +1848,8 @@ theorem sizesOfN_le {n : ℕ} {ann : List LeanVM.Parameters.E} (hn : n < 2 ^ 64)
     (loop_mono (n' := 6) (by simp [show tables.length = 6 from rfl]) le_rfl)
   have := (reverseAux_le ann []).trans (loop_mono (n' := 9) ha le_rfl)
   have hv := kToNat_lt ((ann.getLastD 0).limb 0)
-  have := op_le_word (o := .lessThan) hv (b := 1) (by decide)
-  have := op_le_word (o := .lessThan) (a := 4) (by decide) hv
+  have := op_le_word (o := .lessThan) hv (b := 1) (by native_decide)
+  have := op_le_word (o := .lessThan) (a := 4) (by native_decide) hv
   have := layoutOfLength_le (lm := kToNat ((ann.headD 0).limb 0))
     (rows := ((ann.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)) hn
     (by simp [show tables.length = 6 from rfl])
@@ -1862,9 +1862,9 @@ theorem sizesOfN_le {n : ℕ} {ann : List LeanVM.Parameters.E} (hn : n < 2 ^ 64)
     (fun layout ↦ LeanVM.Extraction.AS.sizesOfN.c0.lam2.price (kToNat ((ann.getLastD 0).limb 0))
       layout + capture 1) (c := 1000) fun layout ↦ by
       have := op_lt_le_word (a := layout.stackLog) (b := LeanVM.Parameters.Whir.minLogStack)
-        (by decide)
+        (by native_decide)
       have := op_lt_le_word_left (a := LeanVM.Parameters.Whir.maxLogStack) (b := layout.stackLog)
-        (by decide)
+        (by native_decide)
       rw [LeanVM.Extraction.AS.sizesOfN.c0.lam2.price_eq]
       repeat' split
       all_goals kit_omega [dec_atoms]

@@ -116,15 +116,15 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
     holds_mul, holds_const, osLd, osMul, osCst, List.map_cons, List.map_nil] at hhead hlast
   obtain ⟨-, -, -, l1, hdc⟩ := hhead
   obtain ⟨m11, l12⟩ := hlast
-  have hwt' : WinTabs rd (σ (.n 3)) := by rw [ha 3 (by decide)]; exact hwt
-  have hS4 : σ (.n 4) = gen ^ S := by rw [ha 4 (by decide)]; exact hSg
+  have hwt' : WinTabs rd (σ (.n 3)) := by rw [ha 3 (by native_decide)]; exact hwt
+  have hS4 : σ (.n 4) = gen ^ S := by rw [ha 4 (by native_decide)]; exact hSg
   -- the first word
   have hD0 := hdec _ _ (by simpa using hwt') hdc
   -- the loop
   simp only [osLoopCallR, allOk_cons, allOk_nil, and_true, holds_const, holds_add, osCst, osAdd,
     StmtOk, List.map_cons, List.map_nil] at hlp
   obtain ⟨g1, gsum, g3, -, hcall⟩ := hlp
-  have hg1 : gw 1 = gen ^ 1 := gw_eq (by decide)
+  have hg1 : gw 1 = gen ^ 1 := gw_eq (by native_decide)
   have hit : ∀ j, 1 ≤ j → j < 1 + (S - 1) →
       SqIter rd d cd (σ (.n 7)) (σ (.n 2)) (σ (.n 3)) (gen ^ j) := by
     intro j h1 h2
@@ -140,8 +140,8 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
   have h11 : σ (.n 11) = σ (.n 7) * gen ^ (1 + (S - 1)) := by
     rw [m11, hS4, show 1 + (S - 1) = S by omega]
   rw [h11, loadHolds_mul_gen_pow, Nat.add_zero] at l12
-  refine ⟨rs, t', by rw [← ha 1 (by decide)]; exact hs, fun j hj ↦ ?_, ?_⟩
-  · rw [← ha 0 (by decide), ← ha 2 (by decide), ← ha 3 (by decide)]
+  refine ⟨rs, t', by rw [← ha 1 (by native_decide)]; exact hs, fun j hj ↦ ?_, ?_⟩
+  · rw [← ha 0 (by native_decide), ← ha 2 (by native_decide), ← ha 3 (by native_decide)]
     rcases j with _ | j
     · simpa using hD0
     · have := hdecs j (by omega)

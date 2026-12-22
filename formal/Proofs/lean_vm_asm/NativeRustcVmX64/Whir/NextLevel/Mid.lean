@@ -21,14 +21,14 @@ private theorem keep_point {d d' : MachineData} {ood : Array EW}
     (hp : BufEWAt d.dmem (pointRegion m w) stackCap ood.toList)
     (hr : ∀ q, InRange (pendingAddr m w) gluedBytes q → InRange (pointRegion m w) 728 q → ¬ R q) :
     BufEWAt d'.dmem (pointRegion m w) stackCap ood.toList := by
-  apply NativeRustcVm.Layout.BufEWAt.of_same hp (n := 728) ?_ (by decide)
+  apply NativeRustcVm.Layout.BufEWAt.of_same hp (n := 728) ?_ (by native_decide)
   intro j hj
   apply hs _
   apply hr
   · change InRange (pendingAddr m w) gluedBytes (off (pointRegion m w) j)
     rw [off_off]
-    exact inRange_off_self (by unfold gluedBytes; omega) (by decide)
-  · exact inRange_off_self hj (by decide)
+    exact inRange_off_self (by unfold gluedBytes; omega) (by native_decide)
+  · exact inRange_off_self hj (by native_decide)
 
 private theorem point_frame (c : PrefixInput a s level w m) {q : BitVec 64} {L : Nat} (hL : L ≤ 256)
     (hp : InRange (pendingAddr m w) gluedBytes q) : ¬ InRange (prefixFrame m) L q := by
@@ -70,7 +70,7 @@ private theorem nlTag {d : MachineData} {x : UInt64} (hx : x = 0 ∨ x = 1)
     (SBool.cmp .eq .W32 (.load 0 16 4) (.lit 1)).not.eval (envNL m d) = (x != 1) := by
   have hl := load4_of_tag (env := envNL m d) (r := 0) (o := 16) hx h
   simp only [SBool.eval, Sym.eval, hl]
-  rcases hx with rfl | rfl <;> decide
+  rcases hx with rfl | rfl <;> native_decide
 
 omit [Host] in
 private theorem localEW_keep {d d' : MachineData} {v : EW}
@@ -83,8 +83,8 @@ private theorem localEW_keep {d d' : MachineData} {v : EW}
   apply h
   · change InRange (prefixFrame m) 256 (off (atF m 88) i)
     rw [off_off]
-    exact inRange_off_self (by omega) (by decide)
-  · exact inRange_off_self hi (by decide)
+    exact inRange_off_self (by omega) (by native_decide)
+  · exact inRange_off_self hi (by native_decide)
 
 private theorem localEW_store {d d' : MachineData} {v : EW} {ret : BitVec 64}
     (hm : Match (envNL m d [] ret) (after b7 body) d') (hv : EWAt d.dmem (atF m 24) v) :
@@ -93,9 +93,9 @@ private theorem localEW_store {d d' : MachineData} {v : EW} {ret : BitVec 64}
   have hw {o i} (hb : o + 8 ≤ 288)
       (hwrite : ∀ j < 8, findWrite 0 (o + j) (after b7 body).mem = some (.load 0 i 8, j)) :=
     wordAt_write hm (r := 0) (o := o) (v := .load 0 i 8) rfl hb hwrite
-  have hw0 := hw (o := 88) (i := 24) (by decide) (by decide +kernel)
-  have hw1 := hw (o := 96) (i := 32) (by decide) (by decide +kernel)
-  have hw2 := hw (o := 104) (i := 40) (by decide) (by decide +kernel)
+  have hw0 := hw (o := 88) (i := 24) (by native_decide) (by native_decide)
+  have hw1 := hw (o := 96) (i := 32) (by native_decide) (by native_decide)
+  have hw2 := hw (o := 104) (i := 40) (by native_decide) (by native_decide)
   simp only [Sym.eval, hl.1, hl.2.1, hl.2.2, UInt64.ofBitVec_toBitVec] at hw0 hw1 hw2
   refine NativeRustcVm.ewAt_iff.mpr ⟨hw0, ?_, ?_⟩
   · change NativeRustcVm.WordAt d'.dmem (off (atF m 88) 8) v.c1
@@ -132,26 +132,26 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
       TStateAt st.data.dmem (reg m .rdi) a u → OpenOk a u →
       prefixRun m s level w alphas = beforeQueries m level w alphas ood v u →
       Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R st := by
-  refine nlCallBlock c hp b5_in_code (by decide) run_b5 (by decide +kernel)
-    (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm hpc₁ hf hs ↦ ?_
+  refine nlCallBlock c hp b5_in_code (by native_decide) run_b5 (by native_decide)
+    (L := 8) (by native_decide) (by native_decide) hpc hb ht fun p hm hpc₁ hf hs ↦ ?_
   have hm' : Match _ (after b5 body) p.data := after_eq run_b5 ▸ hm
-  have hrsi : reg p.data .rsi = reg m .rdi := (hm'.regs _ (.reg .r15) (by decide +kernel)).trans hr.transcript
-  have hrdi : reg p.data .rdi = atF m 16 := hm'.regs _ (.ptr 0 16) (by decide +kernel)
+  have hrsi : reg p.data .rsi = reg m .rdi := (hm'.regs _ (.reg .r15) (by native_decide)).trans hr.transcript
+  have hrdi : reg p.data .rdi = atF m 16 := hm'.regs _ (.ptr 0 16) (by native_decide)
   have hpr : ∀ r, calleeSaved r = true → reg p.data r = reg st.data r := by
     intro r hk
     exact hm.regs _ (.reg r) (by cases r <;> first | contradiction | rfl)
-  have hp₁ := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by decide) hp)
+  have hp₁ := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by native_decide) hp)
   have ctx := c.context
-  refine AtCall.readScalar ctx (hrs a) hf nlSlots (by decide) (ob := 16) (by decide) (by decide) (by decide)
+  refine AtCall.readScalar ctx (hrs a) hf nlSlots (by native_decide) (ob := 16) (by native_decide) (by native_decide) (by native_decide)
     hrdi hrsi hpc₁ fun q hpc₂ hq hopt hnext hqr hsame ↦ ?_
   have hp₂ := keep_point hsame hp₁ fun r hp _ hh ↦ by
     rcases hh with ⟨hS, _⟩ | hF | hT
     · exact point_stack c hp hS
-    · exact point_frame c le_rfl hp (Transcript.inRange_of_off (NativeRustcVm.NoWrap.mono ctx.fnw (by omega)) (by decide) hF)
+    · exact point_frame c le_rfl hp (Transcript.inRange_of_off (NativeRustcVm.NoWrap.mono ctx.fnw (by omega)) (by native_decide) hF)
     · exact point_t c hp hT
   have hpc6 : q.pc = Host.addrOf (k + b6Offset) := by rwa [Nat.add_assoc, b5_next] at hpc₂
-  refine nlQuiet c hp b6_in_code (by decide) run_b6 (by intro l hh; cases hh)
-    (by decide +kernel) (by decide +kernel) hpc6 hq fun r hmr pc6 hb6 hd6 ↦ ?_
+  refine nlQuiet c hp b6_in_code (by native_decide) run_b6 (by intro l hh; cases hh)
+    (by native_decide) (by native_decide) hpc6 hq fun r hmr pc6 hb6 hd6 ↦ ?_
   have hrr : ∀ r', calleeSaved r' = true → reg r.data r' = reg q.data r' := by
     intro r' hk
     exact hmr.regs _ (.reg r') (by cases r' <;> first | contradiction | rfl)
@@ -165,28 +165,28 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
       simpa only [hres, Option.map_some, OptEWAt, off_off] using hopt
     rw [nlTag (.inr rfl) htag.1] at pc6
     have hpc7 : r.pc = Host.addrOf (k + b7Offset) := by
-      simpa only [show ((1 : UInt64) != 1) = false by decide, Bool.false_eq_true, ↓reduceIte,
+      simpa only [show ((1 : UInt64) != 1) = false by native_decide, Bool.false_eq_true, ↓reduceIte,
         Nat.add_assoc, b6_next] using pc6
     have hr6 := ((hr.keep hpr).keep hqr).keep hrr
     have hp6 : reg r.data .r14 = pendingAddr m w := (hrr _ rfl).trans ((hqr _ rfl).trans ((hpr _ rfl).trans hpend))
-    refine nlCallBlock c hp b7_in_code (by decide) run_b7 (by decide +kernel)
-      (L := 112) (by decide) (by decide +kernel) hpc7 hb6 (hd6 ▸ hnext v t₃ hres) fun g hg pc7 hf7 hs7 ↦ ?_
+    refine nlCallBlock c hp b7_in_code (by native_decide) run_b7 (by native_decide)
+      (L := 112) (by native_decide) (by native_decide) hpc7 hb6 (hd6 ▸ hnext v t₃ hres) fun g hg pc7 hf7 hs7 ↦ ?_
     have hg' : Match _ (after b7 body) g.data := after_eq run_b7 ▸ hg
     have hv := localEW_store hg' (hd6 ▸ htag.2)
-    have hp7 := keep_point hs7 (hd6 ▸ hp₂) (fun q hp _ ↦ point_frame c (by decide) hp)
-    have hi : reg g.data .rdi = reg m .rdi := (hg'.regs _ (.reg .r15) (by decide +kernel)).trans hr6.transcript
+    have hp7 := keep_point hs7 (hd6 ▸ hp₂) (fun q hp _ ↦ point_frame c (by native_decide) hp)
+    have hi : reg g.data .rdi = reg m .rdi := (hg'.regs _ (.reg .r15) (by native_decide)).trans hr6.transcript
     have hrg : ∀ r', calleeSaved r' = true → reg g.data r' = reg r.data r' := by
       intro r' hk
       exact hg.regs _ (.reg r') (by cases r' <;> first | contradiction | rfl)
-    refine AtCall.grind ctx (hgr a) hf7 nlSlots (by decide) hi pc7 fun e pce he hal hnext' hre hsame' ↦ ?_
+    refine AtCall.grind ctx (hgr a) hf7 nlSlots (by native_decide) hi pc7 fun e pce he hal hnext' hre hsame' ↦ ?_
     have hp8 := keep_point hsame' hp7 fun q hp _ hh ↦
       hh.elim (fun h ↦ point_stack c hp h.1) (point_t c hp)
     have hv8 := localEW_keep hsame' hv fun q hf _ hh ↦ hh.elim
-      (fun hh ↦ hh.2 (Transcript.inRange_mono hf (by decide)))
-      (fun hh ↦ ctx.ofr q (.inr hh) (Transcript.inRange_mono hf (by decide)))
+      (fun hh ↦ hh.2 (Transcript.inRange_mono hf (by native_decide)))
+      (fun hh ↦ ctx.ofr q (.inr hh) (Transcript.inRange_mono hf (by native_decide)))
     have hpc8 : e.pc = Host.addrOf (k + b8Offset) := by rwa [Nat.add_assoc, b7_next] at pce
-    refine nlQuiet c hp b8_in_code (by decide) run_b8 (by intro l hh; cases hh)
-      (by decide +kernel) (by decide +kernel) hpc8 he fun f hf pc8 hb8 hd8 ↦ ?_
+    refine nlQuiet c hp b8_in_code (by native_decide) run_b8 (by intro l hh; cases hh)
+      (by native_decide) (by native_decide) hpc8 he fun f hf pc8 hb8 hd8 ↦ ?_
     change f.pc = (if zeroAL.eval (envNL m e.data) then Labels.label label_12
       else Host.addrOf (k + b8Offset + b8.length)) at pc8
     rw [zeroAL_eval hal] at pc8
@@ -219,7 +219,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 private theorem query_range (c : PrefixInput a s level w m) {q : BitVec 64}
     (h : InRange (queryRegion m w) queryBufBytes q) : InRange (pendingAddr m w) gluedBytes q :=
-  Transcript.inRange_of_off (NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound) (by decide) h
+  Transcript.inRange_of_off (NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound) (by native_decide) h
 
 private theorem point_query_apart (c : PrefixInput a s level w m) :
     NativeRustcVm.Apart (pointRegion m w) 728 (queryRegion m w) queryBufBytes := by
@@ -238,7 +238,7 @@ private theorem keep_query (c : PrefixInput a s level w m) {d d' : MachineData} 
     (hr : ∀ q, InRange (pendingAddr m w) gluedBytes q → ¬ R q) :
     BufWordsAt d'.dmem (queryRegion m w) queryCap qs.toList :=
   NativeRustcVm.BufWordsAt.of_sameOutside hq hs (fun q hp hq ↦ hr _ (query_range c hq) hp)
-    (NativeRustcVm.NoWrap.sub (NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound) (by decide))
+    (NativeRustcVm.NoWrap.sub (NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound) (by native_decide))
 
 private theorem queryPre (c : PrefixInput a s level w m) {t : TState} {d : MachineData}
     (hc : PrefixCall m w a t d) (ht : reg d .rdi = reg m .rdi) (hq : reg d .rcx = queryRegion m w)
@@ -246,12 +246,12 @@ private theorem queryPre (c : PrefixInput a s level w m) {t : TState} {d : Machi
   let o := gluedOff + 8 + gluedBytes * w.glued.size + 760
   have ho : o + queryBufBytes ≤ whirBytes := by
     have h := c.pending_bound
-    have he : 760 + queryBufBytes ≤ gluedBytes := by decide
+    have he : 760 + queryBufBytes ≤ gluedBytes := by native_decide
     unfold o
     omega
   have hqOff : queryRegion m w = off (stackArg m 2) o := off_off _ _ _
   have ctx := c.context
-  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by decide
+  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by native_decide
   have hr := c.whir.2.2.1
   have rout := c.output.2
   have hOut : OutOk d (reg m .rdi) a (queryRegion m w) queryBufBytes sampleQueriesStack := by
@@ -314,19 +314,19 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
     (cont : ∀ d, d.pc = Host.addrOf (k + b12Offset) →
       AfterSqueeze a s level w alphas m ood v qs (sq t).1 (sq t).2 d.data →
       Eventually (step1 Host.exe) R d) : Eventually (step1 Host.exe) R st := by
-  refine nlCallBlock c hp b11_in_code (by decide) run_b11 (by decide +kernel)
-    (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm pc hc hs ↦ ?_
+  refine nlCallBlock c hp b11_in_code (by native_decide) run_b11 (by native_decide)
+    (L := 8) (by native_decide) (by native_decide) hpc hb ht fun p hm pc hc hs ↦ ?_
   have hm' : Match _ (after b11 body) p.data := after_eq run_b11 ▸ hm
-  have hsi : reg p.data .rsi = reg m .rdi := (hm'.regs _ (.reg .r15) (by decide +kernel)).trans htreg
-  have hdi : reg p.data .rdi = atF m 184 := hm'.regs _ (.ptr 0 184) (by decide +kernel)
-  have hpoint' := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by decide) hp)
-  have hquery' := keep_query c hs hquery (fun q hp ↦ point_frame c (by decide) hp)
+  have hsi : reg p.data .rsi = reg m .rdi := (hm'.regs _ (.reg .r15) (by native_decide)).trans htreg
+  have hdi : reg p.data .rdi = atF m 184 := hm'.regs _ (.ptr 0 184) (by native_decide)
+  have hpoint' := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by native_decide) hp)
+  have hquery' := keep_query c hs hquery (fun q hp ↦ point_frame c (by native_decide) hp)
   have ctx := c.context
   have hv' := localEW_keep hs hv fun _ _ h ↦ value_no_return_write c h
-  refine AtCall.squeeze ctx hsq hc nlSlots (by decide) (ob := 184) (by decide) (by decide)
-    (by decide) hdi hsi pc fun d hpc' hd hts hlam hkeep hsame ↦ ?_
+  refine AtCall.squeeze ctx hsq hc nlSlots (by native_decide) (ob := 184) (by native_decide) (by native_decide)
+    (by native_decide) hdi hsi pc fun d hpc' hd hts hlam hkeep hsame ↦ ?_
   have hframe {q} (hq : InRange (atF m 184) 24 q) : InRange (prefixFrame m) 256 q :=
-    Transcript.inRange_of_off (ctx.fnw.mono (by decide : 256 ≤ 264)) (by decide) hq
+    Transcript.inRange_of_off (ctx.fnw.mono (by decide : 256 ≤ 264)) (by native_decide) hq
   have avoid {q} (hp : InRange (pendingAddr m w) gluedBytes q) :
       ¬ ((InRange (stackBelow m nextLevelStack) nextLevelStack q ∧ ¬ InRange (prefixFrame m) 264 q) ∨
         InRange (atF m 184) 24 q ∨ InRange (reg m .rdi) tstateBytes q) := by
@@ -336,7 +336,7 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
     · exact point_t c hp ht
   have hv'' := localEW_keep hsame hv' fun q hf hvq hh ↦ by
     rcases hh with ⟨_, hFrame⟩ | hF | hT
-    · exact hFrame (Transcript.inRange_mono hf (by decide))
+    · exact hFrame (Transcript.inRange_mono hf (by native_decide))
     · have hN : (prefixFrame m).toNat + 264 ≤ 2 ^ 64 := ctx.fnw
       have hdj : NativeRustcVm.Apart (atF m 88) 24 (atF m 184) 24 := by
         left
@@ -344,13 +344,13 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
         omega
       exact not_inRange_of_apart hdj (ctx.fnw.sub (by decide : 88 + 24 ≤ 264))
         (ctx.fnw.sub (by decide : 184 + 24 ≤ 264)) hvq hF
-    · exact ctx.ofr _ (.inr hT) (Transcript.inRange_mono hf (by decide))
+    · exact ctx.ofr _ (.inr hT) (Transcript.inRange_mono hf (by native_decide))
   rw [Nat.add_assoc, b11_next] at hpc'
   exact cont d hpc' ⟨hd.fr, c.changes hd.same, c.work_kept hd.same,
     keep_point hsame hpoint' (fun _ hp _ ↦ avoid hp), keep_query c hsame hquery' (fun _ hp ↦ avoid hp),
-    hv'', hlam, hts, ho, (hkeep _ rfl).trans ((hm'.regs _ (.reg .rbx) (by decide +kernel)).trans hi),
-    (hkeep _ rfl).trans ((hm'.regs _ (.reg .r15) (by decide +kernel)).trans htreg),
-    (hkeep _ rfl).trans ((hm'.regs _ (.reg .r14) (by decide +kernel)).trans hpend), hmodel⟩
+    hv'', hlam, hts, ho, (hkeep _ rfl).trans ((hm'.regs _ (.reg .rbx) (by native_decide)).trans hi),
+    (hkeep _ rfl).trans ((hm'.regs _ (.reg .r15) (by native_decide)).trans htreg),
+    (hkeep _ rfl).trans ((hm'.regs _ (.reg .r14) (by native_decide)).trans hpend), hmodel⟩
 
 private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m)
     (hqueries : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel)
@@ -367,18 +367,18 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
     (cont : ∀ d, d.pc = Host.addrOf (k + b12Offset) → (∃ ood v qs lam t,
       AfterSqueeze a s level w alphas m ood v qs lam t d.data) → Eventually (step1 Host.exe) R d) :
     Eventually (step1 Host.exe) R st := by
-  refine nlCallBlock c hp b9_in_code (by decide) run_b9 (by decide +kernel)
-    (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm pc hc hs ↦ ?_
+  refine nlCallBlock c hp b9_in_code (by native_decide) run_b9 (by native_decide)
+    (L := 8) (by native_decide) (by native_decide) hpc hb ht fun p hm pc hc hs ↦ ?_
   have hm' : Match _ (after b9 body) p.data := after_eq run_b9 ▸ hm
-  have htreg : reg p.data .rdi = reg m .rdi := (hm'.regs _ (.reg .r15) (by decide +kernel)).trans hr.transcript
+  have htreg : reg p.data .rdi = reg m .rdi := (hm'.regs _ (.reg .r15) (by native_decide)).trans hr.transcript
   have hq : reg p.data .rcx = queryRegion m w := by
-    have he := hm'.regs .rcx (.bin .add .W64 (.reg .r14) (.lit 760)) (by decide +kernel)
+    have he := hm'.regs .rcx (.bin .add .W64 (.reg .r14) (.lit 760)) (by native_decide)
     change reg p.data .rcx = reg st.data .r14 + 760#64 at he
     rwa [hpend] at he
   have hn : (reg p.data .rdx).toNat = level.queries :=
-    (congrArg BitVec.toNat ((hm'.regs .rdx (.reg .r12) (by decide +kernel)).trans hr.count)).trans c.countReg
+    (congrArg BitVec.toNat ((hm'.regs .rdx (.reg .r12) (by native_decide)).trans hr.count)).trans c.countReg
   have hdepth : (reg p.data .rsi).toNat = nlMu m + level.logInvRate := by
-    have he := hm'.regs .rsi (.bin .add .W64 (.reg .r13) (.reg .rbp)) (by decide +kernel)
+    have he := hm'.regs .rsi (.bin .add .W64 (.reg .r13) (.reg .rbp)) (by native_decide)
     change reg p.data .rsi = reg st.data .r13 + reg st.data .rbp at he
     rw [he, hr.rate, hr.mu, BitVec.toNat_add, c.rateReg]
     have := c.rate
@@ -386,10 +386,10 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
     change (level.logInvRate + nlMu m) % (2 ^ 64) = _
     unfold stackCap at hm
     omega
-  have hpoint' := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by decide) hp)
+  have hpoint' := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by native_decide) hp)
   have ctx := c.context
   have hv' := localEW_keep hs hv fun _ _ h ↦ value_no_return_write c h
-  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by decide
+  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by native_decide
   refine call0 ctx hc.fr hc.same nlSlots hle (hqueries a t) (Lf := fun _ ↦ False)
     (fun d hpost ↦ ⟨hpost.2.2.2, SameOutside.mono hpost.2.2.1 fun q hh ↦ ?_⟩)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) pc (queryPre c hc htreg hq hn) fun e hpc' he hpost _ ↦ ?_
@@ -424,13 +424,13 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
       · exact point_stack c hp (Whir.inRange_callee c.stack hc.sp hle hS)
     have hv₂ := localEW_keep hsame hv' fun z hf _ hh ↦ by
       rcases hh with hQ | hT | hS
-      · exact ctx.ofr _ (.inl (query_range c hQ)) (Transcript.inRange_mono hf (by decide))
-      · exact ctx.ofr _ (.inr hT) (Transcript.inRange_mono hf (by decide))
+      · exact ctx.ofr _ (.inl (query_range c hQ)) (Transcript.inRange_mono hf (by native_decide))
+      · exact ctx.ofr _ (.inr hT) (Transcript.inRange_mono hf (by native_decide))
       · obtain ⟨_, hF⟩ := Transcript.inRange_callee hc.sp ctx.h8 ctx.hN hle hS
-        exact hF (Transcript.inRange_mono hf (by decide))
+        exact hF (Transcript.inRange_mono hf (by native_decide))
     have hpc10 : e.pc = Host.addrOf (k + b10Offset) := by rwa [Nat.add_assoc, b9_next] at hpc'
-    refine nlQuiet c hp b10_in_code (by decide) run_b10 (by intro l hh; cases hh)
-      (by decide +kernel) (by decide +kernel) hpc10 he fun f hf pc10 hb10 hd10 ↦ ?_
+    refine nlQuiet c hp b10_in_code (by native_decide) run_b10 (by intro l hh; cases hh)
+      (by native_decide) (by native_decide) hpc10 he fun f hf pc10 hb10 hd10 ↦ ?_
     change f.pc = (if zeroAL.eval (envNL m e.data) then Labels.label label_12
       else Host.addrOf (k + b10Offset + b10.length)) at pc10
     rw [zeroAL_eval hal] at pc10
@@ -441,9 +441,9 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
       (hf.regs r (.reg r) (by rwa [← after_eq run_b10])).trans
         ((hsv.1 r hc).trans (hm'.regs r (.reg r) h₁))
     exact squeezePrefix hp c hsq hpc11 hb10
-      ((hKeep (r := .rbx) rfl (by decide +kernel) (by decide +kernel)).trans hr.index)
-      ((hKeep (r := .r15) rfl (by decide +kernel) (by decide +kernel)).trans hr.transcript)
-      ((hKeep (r := .r14) rfl (by decide +kernel) (by decide +kernel)).trans hpend)
+      ((hKeep (r := .rbx) rfl (by native_decide) (by native_decide)).trans hr.index)
+      ((hKeep (r := .r15) rfl (by native_decide) (by native_decide)).trans hr.transcript)
+      ((hKeep (r := .r14) rfl (by native_decide) (by native_decide)).trans hpend)
       (hd10 ▸ hpoint₂) (hd10 ▸ hqs) (hd10 ▸ hv₂) (hd10 ▸ hts)
       (prefixOpenKeep (NativeVm.Math.Whir.sampleQueries_keepsRoots _ _) hrun ho)
       (by rw [hmodel]; simp [beforeQueries, hrun])

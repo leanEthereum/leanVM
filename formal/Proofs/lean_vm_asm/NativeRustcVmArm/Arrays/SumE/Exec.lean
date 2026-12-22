@@ -56,24 +56,24 @@ public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 32 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b1 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b1 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 32) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false → (after b1 entryS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
-public theorem b2_keeps : keepsAll regsS (after b2 regsS) keptRegs = true := by decide +kernel
-public theorem b4_keeps : keepsAll (blkS 0) (after b4 (blkS 0)) keptRegs = true := by decide +kernel
-public theorem b5_keeps : keepsAll (blkS (-96)) (after b5 (blkS (-96))) keptRegs = true := by decide +kernel
-public theorem b6_keeps : keepsAll (blkS (-192)) (after b6 (blkS (-192))) keptRegs = true := by decide +kernel
-public theorem b7_keeps : keepsAll (blkS (-288)) (after b7 (blkS (-288))) keptRegs = true := by decide +kernel
-public theorem b8_keeps : keepsAll regsS (after b8 regsS) keptRegs = true := by decide +kernel
-public theorem b9_keeps : keepsAll regsS (after b9 regsS) keptRegs = true := by decide +kernel
-public theorem b10_keeps : keepsAll tailS (after b10 tailS) keptRegs = true := by decide +kernel
-public theorem b5_adds : Adds (after b5 (blkS (-96))) := by unfold Adds; decide +kernel
-public theorem b6_adds : Adds (after b6 (blkS (-192))) := by unfold Adds; decide +kernel
-public theorem b7_adds : Adds (after b7 (blkS (-288))) := by unfold Adds; decide +kernel
+public theorem b2_keeps : keepsAll regsS (after b2 regsS) keptRegs = true := by native_decide
+public theorem b4_keeps : keepsAll (blkS 0) (after b4 (blkS 0)) keptRegs = true := by native_decide
+public theorem b5_keeps : keepsAll (blkS (-96)) (after b5 (blkS (-96))) keptRegs = true := by native_decide
+public theorem b6_keeps : keepsAll (blkS (-192)) (after b6 (blkS (-192))) keptRegs = true := by native_decide
+public theorem b7_keeps : keepsAll (blkS (-288)) (after b7 (blkS (-288))) keptRegs = true := by native_decide
+public theorem b8_keeps : keepsAll regsS (after b8 regsS) keptRegs = true := by native_decide
+public theorem b9_keeps : keepsAll regsS (after b9 regsS) keptRegs = true := by native_decide
+public theorem b10_keeps : keepsAll tailS (after b10 tailS) keptRegs = true := by native_decide
+public theorem b5_adds : Adds (after b5 (blkS (-96))) := by unfold Adds; native_decide
+public theorem b6_adds : Adds (after b6 (blkS (-192))) := by unfold Adds; native_decide
+public theorem b7_adds : Adds (after b7 (blkS (-288))) := by unfold Adds; native_decide
 
 public theorem b11a_slots : ∀ p ∈ slots, (after b11a frameS).reg p.2 = some (.load 0 p.1 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b11a_other : ∀ r ∈ calleeRegs, inSlots slots r = false →
-    (after b11a frameS).reg r = some (.reg r) := by decide +kernel
+    (after b11a frameS).reg r = some (.reg r) := by native_decide
 
 end NativeRustcVmArm.Arrays.SumE

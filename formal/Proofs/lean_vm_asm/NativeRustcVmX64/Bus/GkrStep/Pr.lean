@@ -76,7 +76,7 @@ private theorem ok_b11 :
     MidOk 2096 16 slots S = true ∧ W0 S [(16, 24)] = true ∧
       Keeps S [.rbx, .rbp, .r12, .r14, .r15] = true ∧
       S.reg .r13 = some (.ptr 0 32) ∧ S.reg .rdi = some (.ptr 0 32) ∧
-      S.reg .rsi = some (.ptr 0 1736) ∧ S.reg .rdx = some (.reg .rbp) := by decide +kernel
+      S.reg .rsi = some (.ptr 0 1736) ∧ S.reg .rdx = some (.reg .rbp) := by native_decide
 
 private theorem ok_b12 :
     let S := after b12 headS
@@ -85,7 +85,7 @@ private theorem ok_b12 :
       S.reg .rdi = some (.reg .r13) ∧ S.reg .rsi = some (.ptr 0 1832) ∧
       S.reg .rdx = some (.reg .rbp) ∧
       StoresWord S 0 128 (.load 0 32 8) ∧ StoresWord S 0 136 (.load 0 40 8) ∧
-      StoresWord S 0 144 (.load 0 48 8) := by decide +kernel
+      StoresWord S 0 144 (.load 0 48 8) := by native_decide
 
 private theorem ok_b13 :
     let S := after b13 headS
@@ -94,7 +94,7 @@ private theorem ok_b13 :
       S.reg .r13 = some (.ptr 0 1928) ∧ S.reg .rdi = some (.reg .r13) ∧
       S.reg .rsi = some (.ptr 0 1928) ∧ S.reg .rdx = some (.reg .rbp) ∧
       StoresWord S 0 152 (.load 0 32 8) ∧ StoresWord S 0 160 (.load 0 40 8) ∧
-      StoresWord S 0 168 (.load 0 48 8) := by decide +kernel
+      StoresWord S 0 168 (.load 0 48 8) := by native_decide
 
 private theorem ok_b14 :
     let S := after b14 headS
@@ -102,7 +102,7 @@ private theorem ok_b14 :
       Keeps S cs6 = true ∧ S.reg .rdi = some (.ptr 0 32) ∧ S.reg .rsi = some (.ptr 0 128) ∧
       S.reg .rdx = some (.lit 3) ∧ S.reg .rcx = some (.ptr 0 1712) ∧
       StoresWord S 0 176 (.load 0 32 8) ∧ StoresWord S 0 184 (.load 0 40 8) ∧
-      StoresWord S 0 192 (.load 0 48 8) := by decide +kernel
+      StoresWord S 0 192 (.load 0 48 8) := by native_decide
 
 def eqLimbs (claim result : Nat) : SBool := .cmp .eq .W64 (.load 0 claim 8) (.load 0 result 8)
 
@@ -118,13 +118,13 @@ private theorem exit_b17 : exec b17 headS = some (after b17 headS,
 
 private theorem ok_b15 :
     (after b15 headS).mem = [] ∧ Keeps (after b15 headS) cs6 = true ∧
-      MidOk 2096 24 slots (after b15 headS) = true := by decide +kernel
+      MidOk 2096 24 slots (after b15 headS) = true := by native_decide
 private theorem ok_b16 :
     (after b16 headS).mem = [] ∧ Keeps (after b16 headS) cs6 = true ∧
-      MidOk 2096 24 slots (after b16 headS) = true := by decide +kernel
+      MidOk 2096 24 slots (after b16 headS) = true := by native_decide
 private theorem ok_b17 :
     (after b17 headS).mem = [] ∧ Keeps (after b17 headS) cs6 = true ∧
-      MidOk 2096 24 slots (after b17 headS) = true := by decide +kernel
+      MidOk 2096 24 slots (after b17 headS) = true := by native_decide
 
 
 variable {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
@@ -195,13 +195,13 @@ private theorem productPre [Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData
     (hdx : (reg d .rdx).toNat = 2 ^ (reg m0 .rsi).toNat) : ProdEPre d := by
   have hl := le16 (X := prodEStack) (by simp)
   have hpow : 2 ≤ 2 ^ (reg m0 .rsi).toNat ∧ 2 ^ (reg m0 .rsi).toNat ≤ 4 := by
-    rcases pre_step h with h | h <;> rw [h] <;> decide
+    rcases pre_step h with h | h <;> rw [h] <;> native_decide
   have h24 : 24 * 2 ^ (reg m0 .rsi).toNat ≤ 96 := by omega
   unfold ProdEPre SliceOk EWResultOk EWResultApart
   rw [hdi, hsi, hdx]
   exact ⟨(ctxF h 2080 (by omega)).stackOk (atC h (by omega) fr) hl, hpow.1, hpow.2,
-    readFb h fr hl (by omega) (by omega), readFb h fr hl (by decide) (by decide),
-    apartFb h (by decide) (by omega) (.inl (by omega))⟩
+    readFb h fr hl (by omega) (by omega), readFb h fr hl (by native_decide) (by native_decide),
+    apartFb h (by native_decide) (by omega) (.inl (by omega))⟩
 
 private theorem polyPre [Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (fr : FR m0 16 d) (hdi : reg d .rdi = off (fb m0) 32)
@@ -210,11 +210,11 @@ private theorem polyPre [Labels] (h : GkrStepPre a s0 g0 m0) {d : MachineData}
   have hl := le16 (X := polyEvalStack) (by simp)
   unfold PolyEvalPre SliceOk EWResultOk EWResultApart
   rw [hdi, hsi, hdx, hcx]
-  exact ⟨(ctxF h 2080 (by omega)).stackOk (atC h (by omega) fr) hl, by decide,
-    readFb h fr hl (by decide) (by decide), (readFb h fr hl (by decide) (by decide)).1,
-    (readFb h fr hl (by decide) (by decide)).2, readFb h fr hl (by decide) (by decide),
-    apartFb h (by decide) (by decide) (.inl (by decide)),
-    apartFb h (by decide) (by decide) (.inl (by decide))⟩
+  exact ⟨(ctxF h 2080 (by omega)).stackOk (atC h (by omega) fr) hl, by native_decide,
+    readFb h fr hl (by native_decide) (by native_decide), (readFb h fr hl (by native_decide) (by native_decide)).1,
+    (readFb h fr hl (by native_decide) (by native_decide)).2, readFb h fr hl (by native_decide) (by native_decide),
+    apartFb h (by native_decide) (by native_decide) (.inl (by native_decide)),
+    apartFb h (by native_decide) (by native_decide) (.inl (by native_decide))⟩
 
 private def CoreKept (m0 d d' : MachineData) : Prop :=
   ∀ {o : Nat} {bs : List UInt8}, 104 ≤ o → o + bs.length ≤ 2096 →
@@ -232,7 +232,7 @@ private theorem AtPr.transfer [Labels] (h : GkrStepPre a s0 g0 m0)
     unfold busPointCap at this
     omega
   have hpow : 2 ^ (reg m0 .rsi).toNat ≤ 4 := by
-    rcases pre_step h with h | h <;> rw [h] <;> decide
+    rcases pre_step h with h | h <;> rw [h] <;> native_decide
   have kw {o : Nat} {w : UInt64} (ho : 104 ≤ o) (hh : o + 8 ≤ 128)
       (hw : WordAt d.dmem (off (fb m0) o) w) : WordAt d'.dmem (off (fb m0) o) w :=
     hk (bs := NativeRustcVm.wordBytes w) ho (by rw [NativeRustcVm.length_wordBytes]; omega)
@@ -242,14 +242,14 @@ private theorem AtPr.transfer [Labels] (h : GkrStepPre a s0 g0 m0)
     hk (bs := ls.flatMap NativeRustcVm.ewBytes) (by omega)
       (by rwa [NativeRustcVm.length_ewsBytes]) (.inr ho) hw
   have hc : EWAt d'.dmem (off (fb m0) 1712) c :=
-    hk (bs := NativeRustcVm.ewBytes c) (by decide)
-      (by simp [NativeRustcVm.length_ewBytes]) (.inr (by decide)) p.combiner
-  exact ⟨fr, regs, hc, kw (by decide) (by decide) p.cl120, kw (by decide) (by decide) p.cl112,
-    kw (by decide) (by decide) p.cl104,
-    ke (by decide) (by rw [Array.length_toList]; omega) p.hxs, p.size,
-    ke (by decide) (by rw [Array.length_toList, p.z0]; omega) p.k0,
-    ke (by decide) (by rw [Array.length_toList, p.z1]; omega) p.k1,
-    ke (by decide) (by rw [Array.length_toList, p.z2]; omega) p.k2,
+    hk (bs := NativeRustcVm.ewBytes c) (by native_decide)
+      (by simp [NativeRustcVm.length_ewBytes]) (.inr (by native_decide)) p.combiner
+  exact ⟨fr, regs, hc, kw (by native_decide) (by native_decide) p.cl120, kw (by native_decide) (by native_decide) p.cl112,
+    kw (by native_decide) (by native_decide) p.cl104,
+    ke (by native_decide) (by rw [Array.length_toList]; omega) p.hxs, p.size,
+    ke (by native_decide) (by rw [Array.length_toList, p.z0]; omega) p.k0,
+    ke (by native_decide) (by rw [Array.length_toList, p.z1]; omega) p.k1,
+    ke (by native_decide) (by rw [Array.length_toList, p.z2]; omega) p.k2,
     p.z0, p.z1, p.z2, ts, gs, p.run⟩
 
 variable [Host] {k : Nat}
@@ -307,7 +307,7 @@ private theorem prodCall (h : GkrStepPre a s0 g0 m0)
       SameOutside st.data.dmem d'.dmem (InRange (stackBelow m0 gkrStepStack) gkrStepStack) →
       Eventually (step1 Host.exe) R ⟨d', next⟩) :
     Eventually (step1 Host.exe) R st := by
-  refine arrayCall h (le16 (by simp)) (by decide) (by decide) spec fr pc
+  refine arrayCall h (le16 (by simp)) (by native_decide) (by native_decide) spec fr pc
     (productPre h fr ho hon di si dx) di (fun _ q ↦ q.2) ts fun d' fr' q cs kp ts' hs ↦ ?_
   have val := q.1
   rw [di, si, slice_fb child (dx.trans sz.symm)] at val
@@ -440,7 +440,7 @@ theorem pr_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (p : AtPr a s0 g0 m0 c cl xs h0 h1 h2 s d) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   have hl : 2 ^ (reg m0 .rsi).toNat ≤ 4 := by
-    rcases pre_step h with h | h <;> rw [h] <;> decide
+    rcases pre_step h with h | h <;> rw [h] <;> native_decide
   have h0b : 1736 + 24 * h0.toList.length ≤ 2096 := by rw [Array.length_toList, p.z0]; omega
   have h1b : 1832 + 24 * h1.toList.length ≤ 2096 := by rw [Array.length_toList, p.z1]; omega
   have h2b : 1928 + 24 * h2.toList.length ≤ 2096 := by rw [Array.length_toList, p.z2]; omega
@@ -449,10 +449,10 @@ theorem pr_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (match_head p.fr _) fun st0 hm0 pc0 ↦ ?_
   obtain ⟨mid0, w0, k0, r130, di0, si0, dx0⟩ := ok_b11
   obtain ⟨fr0, kp0, ts0, gs0⟩ := productBlockFrame h wf0' hm0 mid0 w0 (by simp) p.fr p.ts p.gs
-  refine prodCall h hpr fr0 pc0 ts0 (by decide) (by decide)
+  refine prodCall h hpr fr0 pc0 ts0 (by native_decide) (by native_decide)
     ((rv hm0 di0).trans (eval_ptr0 32)) ((rv hm0 si0).trans (eval_ptr0 1736))
     ((congrArg BitVec.toNat (rv hm0 dx0)).trans p.regs.rbp) p.z0
-    (keepChild kp0 (by decide) h0b p.k0) fun d1 fr1 v0 cs1 kp1 ts1 hs1 ↦ ?_
+    (keepChild kp0 (by native_decide) h0b p.k0) fun d1 fr1 v0 cs1 kp1 ts1 hs1 ↦ ?_
   have p1 := AtPr.transfer h p fr1 ((p.regs.block hm0 k0).call cs1) ts1
     (gsKeep h hs1 (fun _ hq ↦ .inl hq) gs0) (fun ho hn hd hb ↦ kp1 (by omega) hn (kp0 ho hn hd hb))
   have r131 := (cs1 .r13 rfl).trans ((rv hm0 r130).trans (eval_ptr0 32))
@@ -461,42 +461,42 @@ theorem pr_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (next_pc b11_next) (match_head fr1 _) fun st1 hm1 pc1 ↦ ?_
   obtain ⟨mid1, w1, k1, di1, si1, dx1, w10, w11, w12⟩ := ok_b12
   obtain ⟨fr1', kp1', ts1', gs1'⟩ := productBlockFrame h wf1 hm1 mid1 w1 (by simp) fr1 p1.ts p1.gs
-  have v0' := ewCopy hm1 (r := 0) (o := 128) rfl (by decide) v0 w10 w11 w12
-  refine prodCall h hpr fr1' pc1 ts1' (by decide) (by decide)
+  have v0' := ewCopy hm1 (r := 0) (o := 128) rfl (by native_decide) v0 w10 w11 w12
+  refine prodCall h hpr fr1' pc1 ts1' (by native_decide) (by native_decide)
     ((rv hm1 di1).trans r131) ((rv hm1 si1).trans (eval_ptr0 1832))
     ((congrArg BitVec.toNat (rv hm1 dx1)).trans p1.regs.rbp) p.z1
-    (keepChild kp1' (by decide) h1b p1.k1) fun d2 fr2 v1 cs2 kp2 ts2 hs2 ↦ ?_
+    (keepChild kp1' (by native_decide) h1b p1.k1) fun d2 fr2 v1 cs2 kp2 ts2 hs2 ↦ ?_
   have p2 := AtPr.transfer h p1 fr2 ((regs_kept p1.regs (fun _ hr ↦ kr hm1 k1 hr)).call cs2) ts2
     (gsKeep h hs2 (fun _ hq ↦ .inl hq) gs1') (fun ho hn hd hb ↦ kp2 (by omega) hn (kp1' ho hn hd hb))
   have r132 := (cs2 .r13 rfl).trans ((kr hm1 k1 (by simp [cs6] : .r13 ∈ _)).trans r131)
   have v02 : EWAt d2.dmem (off (fb m0) 128) (prodE h0) :=
-    kp2 (bs := NativeRustcVm.ewBytes _) (by decide) (by simp [NativeRustcVm.length_ewBytes]) v0'
+    kp2 (bs := NativeRustcVm.ewBytes _) (by native_decide) (by simp [NativeRustcVm.length_ewBytes]) v0'
   have wf2 := wf0 h fr2.frame.kept (Host.addrOf (k + b13Offset + b13.length)).toBitVec
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) exit_b13 wf2 (fun _ _ ↦ rfl)
     (next_pc b12_next) (match_head fr2 _) fun st2 hm2 pc2 ↦ ?_
   obtain ⟨mid2, w2, k2, r133, di2, si2, dx2, w20, w21, w22⟩ := ok_b13
   obtain ⟨fr2', kp2', ts2', gs2'⟩ := productBlockFrame h wf2 hm2 mid2 w2 (by simp) fr2 p2.ts p2.gs
-  have v1' := ewCopy hm2 (r := 0) (o := 152) rfl (by decide) v1 w20 w21 w22
+  have v1' := ewCopy hm2 (r := 0) (o := 152) rfl (by native_decide) v1 w20 w21 w22
   have v02' : EWAt st2.data.dmem (off (fb m0) 128) (prodE h0) :=
     keepIntervals wf2 hm2 mid2 w2 (bs := NativeRustcVm.ewBytes _) (by simp [NativeRustcVm.length_ewBytes])
       (by simp [NativeRustcVm.length_ewBytes]) v02
-  refine prodCall h hpr fr2' pc2 ts2' (by decide) (by decide)
+  refine prodCall h hpr fr2' pc2 ts2' (by native_decide) (by native_decide)
     ((rv hm2 di2).trans r132) ((rv hm2 si2).trans (eval_ptr0 1928))
     ((congrArg BitVec.toNat (rv hm2 dx2)).trans p2.regs.rbp) p.z2
-    (keepChild kp2' (by decide) h2b p2.k2) fun d3 fr3 v2 cs3 kp3 ts3 hs3 ↦ ?_
+    (keepChild kp2' (by native_decide) h2b p2.k2) fun d3 fr3 v2 cs3 kp3 ts3 hs3 ↦ ?_
   have p3 := AtPr.transfer h p2 fr3 ((p2.regs.block hm2 k2).call cs3) ts3
     (gsKeep h hs3 (fun _ hq ↦ .inl hq) gs2') (fun ho hn hd hb ↦ kp3 (by omega) hn (kp2' ho hn hd hb))
   have r13' := (cs3 .r13 rfl).trans ((rv hm2 r133).trans (eval_ptr0 1928))
   have v03 : EWAt d3.dmem (off (fb m0) 128) (prodE h0) :=
-    kp3 (bs := NativeRustcVm.ewBytes _) (by decide) (by simp [NativeRustcVm.length_ewBytes]) v02'
+    kp3 (bs := NativeRustcVm.ewBytes _) (by native_decide) (by simp [NativeRustcVm.length_ewBytes]) v02'
   have v13 : EWAt d3.dmem (off (fb m0) 152) (prodE h1) :=
-    kp3 (bs := NativeRustcVm.ewBytes _) (by decide) (by simp [NativeRustcVm.length_ewBytes]) v1'
+    kp3 (bs := NativeRustcVm.ewBytes _) (by native_decide) (by simp [NativeRustcVm.length_ewBytes]) v1'
   have wf3 := wf0 h fr3.frame.kept (Host.addrOf (k + b14Offset + b14.length)).toBitVec
   refine exec_at (infix_of b14_in_code (by simp [b14]) hp) exit_b14 wf3 (fun _ _ ↦ rfl)
     (next_pc b13_next) (match_head fr3 _) fun st3 hm3 pc3 ↦ ?_
   obtain ⟨mid3, w3, k3, di3, si3, dx3, cx3, w30, w31, w32⟩ := ok_b14
   obtain ⟨fr3', kp3', ts3', gs3'⟩ := productBlockFrame h wf3 hm3 mid3 w3 (by simp) fr3 p3.ts p3.gs
-  have v2' := ewCopy hm3 (r := 0) (o := 176) rfl (by decide) v2 w30 w31 w32
+  have v2' := ewCopy hm3 (r := 0) (o := 176) rfl (by native_decide) v2 w30 w31 w32
   have v04 : EWAt st3.data.dmem (off (fb m0) 128) (prodE h0) :=
     keepIntervals wf3 hm3 mid3 w3 (bs := NativeRustcVm.ewBytes _) (by simp [NativeRustcVm.length_ewBytes])
       (by simp [NativeRustcVm.length_ewBytes]) v03
@@ -506,13 +506,13 @@ theorem pr_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have coeff : EWsAt st3.data.dmem (off (fb m0) 128) (#[prodE h0, prodE h1, prodE h2].toList) :=
     ews3 v04 v14 v2'
   have cb : EWAt st3.data.dmem (off (fb m0) 1712) c :=
-    kp3' (bs := NativeRustcVm.ewBytes _) (by decide) (by simp [NativeRustcVm.length_ewBytes])
-      (.inr (by decide)) p3.combiner
+    kp3' (bs := NativeRustcVm.ewBytes _) (by native_decide) (by simp [NativeRustcVm.length_ewBytes])
+      (.inr (by native_decide)) p3.combiner
   have di := (rv hm3 di3).trans (eval_ptr0 32)
   have si := (rv hm3 si3).trans (eval_ptr0 128)
   have dx : reg st3.data .rdx = 3#64 := rv hm3 dx3
   have cx := (rv hm3 cx3).trans (eval_ptr0 1712)
-  refine arrayCall h (le16 (by simp)) (by decide) (by decide) hpe fr3' pc3
+  refine arrayCall h (le16 (by simp)) (by native_decide) (by native_decide) hpe fr3' pc3
     (polyPre h fr3' di si dx cx) di (fun _ q ↦ q.2) ts3' fun d4 fr4 q4 cs4 kp4 ts4 hs4 ↦ ?_
   have p4 := AtPr.transfer h p3 fr4 ((regs_kept p3.regs (fun _ hr ↦ kr hm3 k3 hr)).call cs4) ts4
     (gsKeep h hs4 (fun _ hq ↦ .inl hq) gs3')

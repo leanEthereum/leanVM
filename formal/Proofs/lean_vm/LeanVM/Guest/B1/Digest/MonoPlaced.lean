@@ -51,7 +51,7 @@ open LeanVM.Guest.Budget (NodeHonest)
 /-- The last claims' callee on `n` claims. -/
 noncomputable def mbLastF (n : ℕ) : FnId := mlNames.getD (lastIdx n) 0
 
-theorem mlNames_getElem! : ∀ i < 17, mlNames[i]! = mlNames.getD i 0 := by decide +kernel
+theorem mlNames_getElem! : ∀ i < 17, mlNames[i]! = mlNames.getD i 0 := by native_decide
 
 /-- `child_claim_list_mono`'s callees on `n` claims, its honest chain buffer at `g^c0`, its digest `[d0, d1]`: each
 reads the caller's words and the buffer. -/
@@ -124,9 +124,9 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
   refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
   · simp only [decide_eq_true_eq] at ht
     have := monoLoop_completeAtBP (fs := fs) (cert := cert) (κ := 23) mlp_find0 mlp_linked0 mlp_oks.1 cBig_eq eBig_eq
-      child_claim_list_mono_loop0_iff (by decide) (by decide) le_rfl (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)])
+      child_claim_list_mono_loop0_iff (by native_decide) (by native_decide) le_rfl (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)])
       (base := base) (c := c0) (rg := rg) (eP := eP) (L := L) (n := n) (s0 := 0) (b0 := 0) (M := a) (o := o)
-      (cells := cells) hL (by omega) (by omega) (by decide)
+      (cells := cells) hL (by omega) (by omega) (by native_decide)
       (fun rd h => ⟨hcm rd h, MonoHon.recs0 (hrecs rd h)⟩) hinc (by omega)
       (by rw [hl]; exact Nat.mul_le_mul_left _ (by omega)) hcs
       (fun q hq i hi => by
@@ -138,7 +138,7 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
     exact this
   · simp only [decide_eq_true_eq] at ht
     have := monoLoop_completeAtBP (fs := fs) (cert := cert) (κ := 23) mlp_find1 mlp_linked1 mlp_oks.2 cGroup_eq
-      eGroup_eq child_claim_list_mono_loop1_iff (by decide) (by decide) le_rfl
+      eGroup_eq child_claim_list_mono_loop1_iff (by native_decide) (by native_decide) le_rfl
       (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)]) (base := base) (c := c0 + monoRec * a) (rg := rg) (eP := eP)
       (L := L) (n := n) (s0 := claimBig * a) (b0 := bigBlocks * a) (M := b) (o := o) (cells := cells) hL (by omega)
       (by omega) (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
@@ -178,7 +178,7 @@ theorem mb_flatCalls {σ : Val} {n : ℕ}
     (h0 : decide (σ (.n (val% «child_claim_list_mono» "s4#1")) ≠ 0) = decide (bigsOf n ≠ 0))
     (h1 : decide (σ (.n (val% «child_claim_list_mono» "s6#1")) ≠ 0) = decide (groupsOf n ≠ 0)) :
     flatCalls mbPre σ = monoCalls n σ := by
-  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by decide)
+  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by native_decide)
   have hlog : logG (σ (.n (val% «child_claim_list_mono» "rest"))) = n % claimGroup := by
     rw [hr, logG_gen_pow (by omega)]
   obtain ⟨n0, n0'⟩ := mbPre_noDisp
@@ -361,7 +361,7 @@ theorem child_claim_list_mono_completeAtTBQ (fs : FnId → ℕ) (cert : FnId →
   refine (key.monoV (by rw [← mono_kidsBound fs Lin eP rg L n 0 o cells base d0 d1]) fun rd t rets hv hH => ?_)
   obtain ⟨σ, ks, rfl, hQ, hcs, hlen, hkT⟩ := hH
   obtain ⟨hQa, hrest, hfc, hsk⟩ := hQ
-  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by decide)
+  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by native_decide)
   have hkv := hv
   obtain ⟨fn0, hf0, -, es0, vs0, hw0, -, -, hk0⟩ := hkv
   rw [mb_find] at hf0

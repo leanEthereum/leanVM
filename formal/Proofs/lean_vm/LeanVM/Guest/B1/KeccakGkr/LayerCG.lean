@@ -547,7 +547,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     fun hn ↦ eqf_complete hf hσ gE (not_mem_of_noneIn hRe) hlocL hlocσ hn
   obtain ⟨⟨rs, hrsL, hrs, hent⟩, -⟩ := eqfT_holds (C := C) (rd := rd) (σ := σ)
     (pt := .n (layOff first + 1033)) (off := 6) (n := 5) (count := 25) (b := layOff first + 1671)
-    (by norm_num) (by norm_num) (by decide) (by decide)
+    (by norm_num) (by norm_num) (by native_decide) (by native_decide)
     (HE (next := True) (kret := fun _ ↦ True) trivial)
   have hrs6 : rs = (D.locPt first).drop 6 := by
     apply List.ext_getElem (by simp [hrsL, hlocL])
@@ -567,7 +567,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       ReadsAt rd (cw.getD 4 0) locC := by
     rcases (by omega : first = 0 ∨ first = 1) with h0 | h1
     · subst h0
-      simp only [show ¬ (0 = 1) by decide, decide_false, Bool.false_eq_true, ↓reduceIte] at hwts
+      simp only [show ¬ (0 = 1) by native_decide, decide_false, Bool.false_eq_true, ↓reduceIte] at hwts
       obtain ⟨-, lc, fl, loc, h4, hl, hr, -⟩ := hwts
       refine ⟨loc, fun _ ↦ ⟨hl, ?_⟩⟩
       rw [loadHolds_unique (hcw' 4 (by norm_num)) h4]
@@ -637,14 +637,14 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have e1734 : σ (.n (layOff first + 1740)) = cw.getD 3 0 := by
     have g := gW (.atom (.load (.n (layOff first + 1740)) (.n (valf% «keccak_layer» "claim")) 3))
       (by unfold weightT; split <;> simp)
-    exact load_val (w := w) g (by interval_cases first <;> decide +kernel)
+    exact load_val (w := w) g (by interval_cases first <;> native_decide)
       (by rw [a7]; exact hcw' 3 (by norm_num))
   have e1735 : first = 0 → σ (.n (layOff first + 1741)) = cw.getD 4 0 := by
     intro h0
     subst h0
     have g := gW (.atom (.load (.n (layOff 0 + 1741)) (.n (valf% «keccak_layer» "claim")) 4))
       (by unfold weightT; simp)
-    exact load_val (w := w) g (by decide +kernel) (by rw [a7]; exact hcw' 4 (by norm_num))
+    exact load_val (w := w) g (by native_decide) (by rw [a7]; exact hcw' 4 (by norm_num))
   refine ⟨⟨e783, by rw [e804, e792, g785, a5, a6], e805, e806, e1734, e1735⟩, ?_⟩
   rw [← List.append_assoc, holdsList_append]
   refine HA ?_

@@ -102,7 +102,7 @@ theorem sum_whSign : ∀ (s u : ℕ), u < 2 ^ s →
     have h1 : ∀ k ∈ range (2 ^ s), whSign (s + 1) k u = whSign s (k % 2 ^ s) (u % 2 ^ s) := by
       intro k hk
       have hk' := mem_range.mp hk
-      rw [whSign_succ, Nat.testBit_lt_two_pow hk', Bool.false_and, ite_eq_right (by decide),
+      rw [whSign_succ, Nat.testBit_lt_two_pow hk', Bool.false_and, ite_eq_right (by native_decide),
         mul_one, Nat.mod_eq_of_lt hk']
       exact whSign_congr_right k fun i hi ↦ by rw [Nat.testBit_mod_two_pow, decide_eq_true hi,
         Bool.true_and]
@@ -177,7 +177,7 @@ theorem wht_eq : ∀ (s : ℕ) (f : ℕ → G) (p : ℕ),
       congr 1
       · refine prod_congr rfl fun j hj ↦ ?_
         have hj' := mem_range.mp hj
-        rw [whSign_succ, Nat.testBit_lt_two_pow hj', Bool.and_false, ite_eq_right (by decide),
+        rw [whSign_succ, Nat.testBit_lt_two_pow hj', Bool.and_false, ite_eq_right (by native_decide),
           mul_one]
         congr 1
         refine whSign_congr_left (fun i hi ↦ ?_) j
@@ -195,11 +195,11 @@ theorem wht_eq : ∀ (s : ℕ) (f : ℕ → G) (p : ℕ),
       congr 1
       · refine prod_congr rfl fun j hj ↦ ?_
         have hj' := mem_range.mp hj
-        rw [whSign_succ, Nat.testBit_lt_two_pow hj', Bool.and_false, ite_eq_right (by decide),
+        rw [whSign_succ, Nat.testBit_lt_two_pow hj', Bool.and_false, ite_eq_right (by native_decide),
           mul_one]
       · refine prod_congr rfl fun j hj ↦ ?_
         rw [whSign_succ, Nat.testBit_two_pow_add_eq, Bool.eq_false_iff.mpr hb, Bool.false_and,
-          ite_eq_right (by decide), mul_one, whSign_two_pow_add_right, ← add_assoc]
+          ite_eq_right (by native_decide), mul_one, whSign_two_pow_add_right, ← add_assoc]
         congr 1
         exact whSign_congr_left (fun i hi ↦ by
           rw [add_comm]; exact Nat.testBit_two_pow_add_gt hi p) j

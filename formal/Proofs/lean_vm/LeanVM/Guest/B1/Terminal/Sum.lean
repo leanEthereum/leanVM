@@ -117,7 +117,7 @@ theorem stackWeight_eq (layout : Layout) {claims : List ColumnClaim}
         lam ^ (1 + poolRank j) * wOf layout x (claims.getD j default) else 0) +
       lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
   have hlen : claims.length = Tables.nClaims := by
-    rw [← List.length_map (f := (·.column)), hcols]; decide +kernel
+    rw [← List.length_map (f := (·.column)), hcols]; native_decide
   have hcol : ∀ i < claims.length,
       (claims.getD i default).column = Tables.claimColumns.getD i 0 := by
     intro i hi

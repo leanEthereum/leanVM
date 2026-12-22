@@ -34,7 +34,7 @@ theorem a33_eq (P : BitVec 64) (s r z i j : Nat) (h : i = z + j) :
       BitVec.ofNat 64 18446744073709551608 = off P (s + 8 * j) := by
   subst h
   simp only [r15v, off, BitVec.ofNat_add, BitVec.ofNat_mul,
-    show BitVec.ofNat 64 18446744073709551608 = -8 by decide,
+    show BitVec.ofNat 64 18446744073709551608 = -8 by native_decide,
     show (8#64 : BitVec 64) = 8 from rfl]
   ring
 
@@ -69,12 +69,12 @@ theorem rbx16_eq (i z : Nat) :
 theorem even_and {W : Nat} (h : W ≤ 64) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 W) (BitVec.ofNat 64 18446744073709551614) =
       BitVec.ofNat 64 (W - W % 2) := by
-  interval_cases W <;> decide
+  interval_cases W <;> native_decide
 
 theorem bit3 {W : Nat} (h1 : 1 ≤ W) (h : W ≤ 64) :
     (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 (8 * W - 8)) (BitVec.ofNat 64 8))
       (BitVec.ofNat 64 0)) = decide (W % 2 = 0) := by
-  interval_cases W <;> decide
+  interval_cases W <;> native_decide
 
 section
 variable (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : MachineData)
@@ -140,9 +140,9 @@ theorem keepAll {rs : List Reg64} {d d' : MachineData}
 theorem Out.keepMem {i : Nat} {d d' : MachineData} (h : Out rows m0 k i d)
     (hd : d'.dmem = d.dmem) : Out rows m0 k i d' := fun j hj ↦ by rw [hd]; exact h j hj
 
-theorem pairS_some : ∀ r ∈ allRegs, (pairS.reg r).isSome := by decide
-theorem copyS_some : ∀ r ∈ allRegs, (copyS.reg r).isSome := by decide
-theorem nextS_some : ∀ r ∈ allRegs, (nextS.reg r).isSome := by decide
+theorem pairS_some : ∀ r ∈ allRegs, (pairS.reg r).isSome := by native_decide
+theorem copyS_some : ∀ r ∈ allRegs, (copyS.reg r).isSome := by native_decide
+theorem nextS_some : ∀ r ∈ allRegs, (nextS.reg r).isSome := by native_decide
 
 variable [Host] {c : Nat}
 
@@ -179,7 +179,7 @@ theorem fin39 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState}
     simp only [PcOk] at hpc2
     have hr : ∀ r ∈ [Reg64.rax, .rcx, .rdx, .rsi, .r9, .r10, .r11],
         reg st2.data r = reg st.data r := fun r h ↦
-      (hr2 r (by revert r h; decide)).trans (hr1 r rfl)
+      (hr2 r (by revert r h; native_decide)).trans (hr1 r rfl)
     refine tail42 hp fd (t := i + 2) (hpc2.trans (hp.label label_35_at))
       (hb.keep hc2 hr) (by omega) ?_ ?_ ((hO.keepMem hd1).keepMem hd2)
     · rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hrdi2]
@@ -229,7 +229,7 @@ theorem at30 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
         (by omega) hs (hM.out j hj1)
     · obtain rfl : j = i + 1 := by omega
       exact hx
-  have hbd : Bd rows m0 P k st'.data := hM.lp.bd.keep hc' fun r h ↦ hr r (by revert r h; decide)
+  have hbd : Bd rows m0 P k st'.data := hM.lp.bd.keep hc' fun r h ↦ hr r (by revert r h; native_decide)
   have hr13' : reg st'.data .r13 = BitVec.ofNat 64 (i + 2) := by
     rw [show reg st'.data .r13 = _ from hm'.regs .r13 _ hr13]
     show BinOp.apply .add .W64 (reg st.data .r13) (BitVec.ofNat 64 1) = _
@@ -303,7 +303,7 @@ theorem at37 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
   simp only [PcOk] at hpc2
   have hk : ∀ r ∈ [Reg64.rax, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .rbx, .r15, .r14, .r13, .rdi],
       reg st2.data r = reg st.data r := fun r h ↦
-    (hr2 r (by revert r h; decide)).trans (hr1 r (by revert r h; decide))
+    (hr2 r (by revert r h; native_decide)).trans (hr1 r (by revert r h; native_decide))
   refine at30 hp fd (hpc2.trans (hp.label label_23_at))
     ⟨hM.lp.keep hc2 fun r h ↦ hk r (by simp only [List.mem_cons] at h ⊢; tauto), (hk .r14 (by simp)).trans hM.r14,
       (hk .r13 (by simp)).trans hM.r13, (hM.out.keepMem hd1).keepMem hd2⟩
@@ -330,7 +330,7 @@ theorem turn31 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
     (show reg st1.data .rdi = _ from hm1.regs .rdi _ hrdi1).trans hL.r13
   have hr14 : reg st1.data .r14 = off (reg m0 .rdx) (8 * i) :=
     (show reg st1.data .r14 = _ from hm1.regs .r14 _ hr141).trans hL.r12
-  have hlp1 : Lp rows m0 P k i st1.data := hL.lp.keep hc1 fun r h ↦ hr1 r (by revert r h; decide)
+  have hlp1 : Lp rows m0 P k i st1.data := hL.lp.keep hc1 fun r h ↦ hr1 r (by revert r h; native_decide)
   have hO1 : Out rows m0 k i st1.data := hL.out.keepMem hd1
   have hcnd := pc_cond hpc1 (b := decide (i < rows.zeros)) (by
     show CmpOp.apply .ult .W64 (reg st.data .r13) (reg st.data .r10) = _
@@ -366,7 +366,7 @@ theorem turn31 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
       show BinOp.apply .add .W64 (reg st1.data .rdi) (BitVec.ofNat 64 1) = _
       rw [hrdi, add_ofNat]
     have hM2 : Mid rows m0 P k i st2.data :=
-      ⟨hlp1.keep hc2 fun r h ↦ hr2 r (by revert r h; decide), (hr2 .r14 rfl).trans hr14, hr132',
+      ⟨hlp1.keep hc2 fun r h ↦ hr2 r (by revert r h; native_decide), (hr2 .r14 rfl).trans hr14, hr132',
         hO2⟩
     have hcnd2 := pc_cond hpc2 (b := decide (i + 1 < rows.zeros)) (by
       show CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (reg st1.data .rdi) (BitVec.ofNat 64 1))
@@ -380,7 +380,7 @@ theorem turn31 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
       obtain ⟨hok3, hr123⟩ := ok_b29
       obtain ⟨hc3, hd3, hr3⟩ := blkR g hc2 hm3 hok3
       refine at30 hp fd (next_pc' b29_next hpc3)
-        ⟨hM2.lp.keep hc3 fun r h ↦ hr3 r (by revert r h; decide), (hr3 .r14 rfl).trans hM2.r14,
+        ⟨hM2.lp.keep hc3 fun r h ↦ hr3 r (by revert r h; native_decide), (hr3 .r14 rfl).trans hM2.r14,
           (hr3 .r13 rfl).trans hM2.r13, hM2.out.keepMem hd3⟩
         ((hr3 .rdi rfl).trans ((hr2 .rdi rfl).trans hrdi)) ?_
       rw [show reg st3.data .r12 = _ from hm3.regs .r12 _ hr123, leafWord_zero hz1]
@@ -458,7 +458,7 @@ theorem turn31 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
     obtain ⟨hc4, hd4, hr4⟩ := blkR g hc3 hm4 ok_b34
     simp only [PcOk] at hpc4
     refine at37 hp fd (hpc4.trans (hp.label label_29_at))
-      ⟨(hlp2.keep hc3 fun r h ↦ hr3 r (by revert r h; decide)).keep hc4 fun r _ ↦ hr4 r rfl,
+      ⟨(hlp2.keep hc3 fun r h ↦ hr3 r (by revert r h; native_decide)).keep hc4 fun r _ ↦ hr4 r rfl,
         (hr4 .r14 rfl).trans ((hr3 .r14 rfl).trans ((hr2 .r14 rfl).trans hr14)),
         (hr4 .r13 rfl).trans hr133', hO3.keepMem hd4⟩
       ((hr4 .rdi rfl).trans ((hr3 .rdi rfl).trans hrdi2)) (by omega)

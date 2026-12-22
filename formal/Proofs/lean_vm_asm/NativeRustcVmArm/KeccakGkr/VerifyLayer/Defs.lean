@@ -44,9 +44,9 @@ end
 
 public section
 
-theorem bounds_frame : frameBytes ≤ verifyLayerStack := by decide
+theorem bounds_frame : frameBytes ≤ verifyLayerStack := by native_decide
 
-theorem slots_hi : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by decide
+theorem slots_hi : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by native_decide
 
 theorem slots_lo {o n : Nat} (h : o + n ≤ localBytes) :
     ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := fun p hp ↦
@@ -108,7 +108,7 @@ theorem out_ws (h : VerifyLayerPre a s c m0) {q : BitVec 64} (hq : outs m0 q) :
   · exact ⟨⟨cA m0, claimBytes⟩, .tail _ List.mem_cons_self, hc⟩
   · have hn := (ws_ok h (w := ⟨sA m0, scratchBytes⟩) (by simp)).2
     exact ⟨⟨sA m0, scratchBytes⟩, by simp,
-      range_sub hn (show weightsOff + (rowsOff - weightsOff) ≤ scratchBytes by decide) hs⟩
+      range_sub hn (show weightsOff + (rowsOff - weightsOff) ≤ scratchBytes by native_decide) hs⟩
 
 theorem ro_stack (h : VerifyLayerPre a s c m0) {r : Region} (hr : r ∈ readonly a) :
     Apart r.addr r.size (stackBelow m0 verifyLayerStack) verifyLayerStack :=
@@ -141,7 +141,7 @@ theorem wf_fr (h : VerifyLayerPre a s c m0) (hb : Body m0 m) :
 
 theorem match_fr (h : VerifyLayerPre a s c m0) (hb : Body m0 m) :
     Match (Env.ofMachine m [(base m0 frameBytes, frameBytes)]) frS m :=
-  Bus.match_frame h.1 bounds_frame (by decide) hb.sp
+  Bus.match_frame h.1 bounds_frame (by native_decide) hb.sp
 
 theorem Body.block (h : VerifyLayerPre a s c m0) (hb : Body m0 m) {m' : MachineData} {S : SState}
     (hm : Match (Env.ofMachine m [(base m0 frameBytes, frameBytes)]) S m') (hsp : S.sp = frS.sp)
@@ -149,7 +149,7 @@ theorem Body.block (h : VerifyLayerPre a s c m0) (hb : Body m0 m) {m' : MachineD
   refine Fr.ofBlockW hb (match_fr h hb) hm (wf_fr h hb) rfl hsp (fun _ hr ↦ by cases hr)
     rfl bounds_frame h.1.2.1 slots_hi fun w hw' ↦ ?_
   obtain ⟨hr, hn⟩ := hw w hw'
-  exact .inl ⟨hr, Nat.le_trans hn (by decide), fun p hp ↦ .inl ((slots_lo hn p hp).1)⟩
+  exact .inl ⟨hr, Nat.le_trans hn (by native_decide), fun p hp ↦ .inl ((slots_lo hn p hp).1)⟩
 
 end
 
@@ -169,7 +169,7 @@ theorem call_foot [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : Mach
       SameOutside st.data.dmem m'.dmem (fun q ↦ InRange (stackBelow st.data N) N q ∨ X q) →
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st :=
   Bus.Gkr.Fr.callLocal hb h.1.2.1 hn (fun _ hr ↦ by cases hr) (slots_lo hon)
-    (hon.trans (by decide)) (outs_not_frame h) hx hs hpc hp hq cont
+    (hon.trans (by native_decide)) (outs_not_frame h) hx hs hpc hp hq cont
 
 end
 end NativeRustcVmArm.KeccakGkr.VerifyLayer

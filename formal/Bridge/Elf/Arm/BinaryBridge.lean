@@ -88,7 +88,7 @@ def ArmElfLayout.flatProg (spec : ArmElfSpec) (lay : ArmElfLayout) : Program :=
 def ArmElfLayout.flatLayout (spec : ArmElfSpec) (lay : ArmElfLayout) : Layout where
   start := flatStartAddr (lay.sortedSections spec)
   instrSize := fun _ => 4
-  instrSize_pos := fun _ => by decide
+  instrSize_pos := fun _ => by native_decide
 
 /-- Build the complete label-to-vaddr lookup table for `spec` and `lay`. -/
 def ArmElfLayout.labelTable (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Label × Nat) :=

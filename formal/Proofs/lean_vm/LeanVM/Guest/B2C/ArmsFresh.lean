@@ -127,7 +127,7 @@ noncomputable def chainFreshOk (k : ℕ) (ch : ℕ × ℕ × List ℕ × ℕ × 
 /-- Both checks, in one declaration: they read the same functions' temporaries. -/
 theorem plumbs_checks :
     armsCheck armOk Data.plumbs 0 = true ∧ chainsCheck chainFreshOk Data.plumbs 0 = true := by
-  decide +kernel
+  native_decide
 
 private theorem not_tmp {body : List Stmt} {ts : List ℕ} (h : (Stmt.tmpsList body).map V.idx = ts)
     {x : ℕ} (hx : ts.contains x = false) : V.n x ∉ Stmt.tmpsList body := fun hm ↦ by

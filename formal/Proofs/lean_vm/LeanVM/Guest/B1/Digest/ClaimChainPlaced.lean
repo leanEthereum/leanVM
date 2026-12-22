@@ -74,10 +74,10 @@ theorem ch_params : (fn% «claim_list_chain»).params =
       .n (val% «claim_list_chain» "rest")] := by
   kernel_rfl
 
-theorem ch_not_loop : coreProgram.loop fn_idx% «claim_list_chain» = false := by decide +kernel
+theorem ch_not_loop : coreProgram.loop fn_idx% «claim_list_chain» = false := by native_decide
 
 private theorem ch_shape : brFlatL chPre = true ∧ chPre.all notIte = true ∧ chPre.all notDisp = true := by
-  decide +kernel
+  native_decide
 
 /-- **The walk under `σ`**: the straight run. -/
 theorem ch_walk (σ : Val) : walk σ (fn% «claim_list_chain»).body =
@@ -91,11 +91,11 @@ theorem chPre_parts : chPre.all Core.Stmt.flat = true ∧ chPre.filterMap Main.S
     chPre.filterMap Main.Stmt.allocSz =
       [(.n (val% «claim_list_chain» "chain"), .inr (.n (val% «claim_list_chain» "chain~7")))] ∧
     chPre.all B1.noLoadIte = true := by
-  decide +kernel
+  native_decide
 
 theorem chPre_loads : chPre.filterMap B1.Stmt.loadS =
     (List.range keccakState).map fun i => ((.n (val% «claim_list_chain» "chain") : V), i) := by
-  decide +kernel
+  native_decide
 
 theorem chPre_calls : chPre.filterMap Main.Stmt.callS =
     [(some (.n (val% «claim_list_chain» "s2#1")), fn_idx% «claim_list_chain_loop0»,
@@ -107,7 +107,7 @@ theorem chPre_calls : chPre.filterMap Main.Stmt.callS =
       (none, fn_idx% «claim_list_tail»,
         [.n (val% «claim_list_chain» "s6#7"), .n (val% «claim_list_chain» "s6#17"), .n (val% «claim_list_chain» "rest")],
         [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")])] := by
-  decide +kernel
+  native_decide
 
 /-! ## The valuation of the names -/
 
@@ -210,8 +210,8 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
     ⟨tn, htn⟩⟩
   · rw [← pow_zero gen] at h
     have ha0 : a ≠ 0 := fun e => h ((gen_add_gen_eq_zero (by norm_num) (by omega)).mpr e.symm)
-    have := loop_rel claim_list_chain_loop0_iff (by decide) (by decide) (c := c0) (eP := eP) (S0 := 0) (B0 := 0)
-      (k := 0) (m := a) (cells := cells) (by decide) (by omega) (by omega)
+    have := loop_rel claim_list_chain_loop0_iff (by native_decide) (by native_decide) (c := c0) (eP := eP) (S0 := 0) (B0 := 0)
+      (k := 0) (m := a) (cells := cells) (by native_decide) (by omega) (by omega)
       (fun j _ hj => by
         have := hrec j (by omega)
         rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this)
@@ -224,7 +224,7 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
     have e2 : gen ^ eP * (gen ^ a) ^ (claimCells * claimBig) = gen ^ (eP + claimCells * (claimBig * a)) := by
       rw [← pow_mul, ← pow_add]; congr 1; ring
     rw [e1, e2]
-    have := loop_rel claim_list_chain_loop1_iff (by decide) (by decide) (c := c0 + keccakState * a) (eP := eP)
+    have := loop_rel claim_list_chain_loop1_iff (by native_decide) (by native_decide) (c := c0 + keccakState * a) (eP := eP)
       (S0 := claimBig * a) (B0 := bigBlocks * a) (k := 0) (m := b) (cells := cells)
       (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
       (by omega) (by omega) (fun j _ hj => by
@@ -327,16 +327,16 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
     set c0 := fp + fs fn_idx% «claim_list_chain»
     refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
     · simp only [decide_eq_true_eq] at ht
-      have := loop_completeAt (fs := fs) (cert := cert) loop0_pure claim_list_chain_loop0_iff (by decide) (by decide)
+      have := loop_completeAt (fs := fs) (cert := cert) loop0_pure claim_list_chain_loop0_iff (by native_decide) (by native_decide)
         (Lin := Lin ++ [(c0, buf)]) (c := c0) (eP := eP) (S0 := 0) (B0 := 0) (k := 0) (m := a) (cells := cells)
-        (by decide) (by omega) (by omega) (le_trans (Nat.mul_le_mul_left _ (by omega)) hcl) hcs
+        (by native_decide) (by omega) (by omega) (le_trans (Nat.mul_le_mul_left _ (by omega)) hcl) hcs
         (fun rd h => ⟨fun j _ hj => by
           have := hrec c0 rd h j (by omega)
           rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this,
           (hmemK c0 rd h).2⟩) hL0 23
       rwa [Nat.mul_zero, Nat.add_zero] at this
     · simp only [decide_eq_true_eq] at ht
-      exact loop_completeAt (fs := fs) (cert := cert) loop1_pure claim_list_chain_loop1_iff (by decide) (by decide)
+      exact loop_completeAt (fs := fs) (cert := cert) loop1_pure claim_list_chain_loop1_iff (by native_decide) (by native_decide)
         (Lin := Lin ++ [(c0, buf)]) (c := c0 + keccakState * a) (eP := eP) (S0 := claimBig * a) (B0 := bigBlocks * a)
         (k := 0) (m := b) (cells := cells) (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
         (by omega) (by omega) hcl hcs

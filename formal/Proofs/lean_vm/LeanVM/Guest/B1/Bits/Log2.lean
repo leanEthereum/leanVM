@@ -147,8 +147,8 @@ private theorem asg_digit {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) {Lm : M
     (∃ d y t1, LoadHolds Lm.read d 0 t1 ∧ word 32768 0 = d * y ∧ ∃ t2, LoadHolds Lm.read y 0 t2 ∧
       ∃ s, LoadHolds Lm.read (q * d) off s ∧ R d s) ↔
       ∃ n < 16, R (gen ^ n) (gen ^ (n * 16 ^ j)) := by
-  have hK : (16 : ℕ) ≤ 2 ^ κ := le_trans (by decide) (Nat.pow_le_pow_right (by decide) hκ6)
-  have hrc := fun d ↦ rangeCheck_gen_iff hκ Lm d (K := 16) (by decide) hK (by decide)
+  have hK : (16 : ℕ) ≤ 2 ^ κ := le_trans (by native_decide) (Nat.pow_le_pow_right (by native_decide) hκ6)
+  have hrc := fun d ↦ rangeCheck_gen_iff hκ Lm d (K := 16) (by native_decide) hK (by native_decide)
   subst hoff
   constructor
   · rintro ⟨d, y, t1, l1, hw, t2, l2, s, ls, hR⟩
@@ -253,7 +253,7 @@ theorem asg_holds_ofD {C : CallRel} {rd : Reader} {q : E} {e : ℕ} (he : e < 16
   · rw [show 15 = 11 + 4 from rfl, eh 4 (by omega), e1, d0]
     simp
   · rw [show 15 = 11 + 4 from rfl, eh 4 (by omega), show 16 = 11 + 5 from rfl, eh 5 (by omega)]
-    simpa using hshare 0 (by decide)
+    simpa using hshare 0 (by native_decide)
   · have dj := ed (j + 1) (by omega)
     rw [show j + 1 + 2 = 3 + j by omega] at dj
     refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
@@ -292,15 +292,15 @@ theorem assert_small_g_power_holds : assert_small_g_power_Spec := by
   vc []
   rw [hrd]
   have d := @asg_digit κ hκ hκ6 Lm q ht
-  simp only [MeaningAssertSmallGPower, @d 0 (by decide) 34 rfl, @d 1 (by decide) 50 rfl,
-    @d 2 (by decide) 66 rfl, @d 3 (by decide) 82 rfl, @d 4 (by decide) 98 rfl,
-    @d 5 (by decide) 114 rfl, @d 6 (by decide) 130 rfl, @d 7 (by decide) 146 rfl,
-    @d 8 (by decide) 162 rfl, ← pow_add, e_add_eq_zero_iff, @eq_comm _ []]
+  simp only [MeaningAssertSmallGPower, @d 0 (by native_decide) 34 rfl, @d 1 (by native_decide) 50 rfl,
+    @d 2 (by native_decide) 66 rfl, @d 3 (by native_decide) 82 rfl, @d 4 (by native_decide) 98 rfl,
+    @d 5 (by native_decide) 114 rfl, @d 6 (by native_decide) 130 rfl, @d 7 (by native_decide) 146 rfl,
+    @d 8 (by native_decide) 162 rfl, ← pow_add, e_add_eq_zero_iff, @eq_comm _ []]
   constructor
   · rintro ⟨n0, h0, n1, h1, n2, h2, n3, h3, n4, h4, n5, h5, n6, h6, n7, h7, n8, h8, hx, rfl⟩
     exact ⟨⟨_, by omega, hx.symm⟩, rfl⟩
   · rintro ⟨⟨e, he, rfl⟩, rfl⟩
-    have hd : ∀ j, e / 16 ^ j % 16 < 16 := fun _ ↦ Nat.mod_lt _ (by decide)
+    have hd : ∀ j, e / 16 ^ j % 16 < 16 := fun _ ↦ Nat.mod_lt _ (by native_decide)
     refine ⟨_, hd 0, _, hd 1, _, hd 2, _, hd 3, _, hd 4, _, hd 5, _, hd 6, _, hd 7, _, hd 8, ?_,
       rfl⟩
     congr 1
@@ -341,7 +341,7 @@ abbrev invGenWord : E := word 9223372036854775821 0
 theorem gen_mul_invGenWord : gen * invGenWord = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl, show invGenWord = ofK (K.ofBits 9223372036854775821)
     from word_eOfNat _, ← ofK_mul, show K.ofBits 2 * K.ofBits 9223372036854775821 = 1 by
-      decide +kernel, ofK_one]
+      native_decide, ofK_one]
 
 theorem gen_pow_mul_invGen (L : ℕ) : gen ^ (L + 1) * invGenWord = gen ^ L := by
   rw [pow_succ, mul_assoc, gen_mul_invGenWord, mul_one]
@@ -395,19 +395,19 @@ theorem meaningLog2CeilExp_pow {fl N : ℕ} (hfl : fl < 34) (hN : N < 2 ^ 60) (q
   constructor
   · rintro ⟨L, hfL, hL, ⟨e, he, h1⟩, h2, rfl⟩
     rw [← pow_add] at h1
-    have hNL : 2 ^ L = N + e := gen_pow_inj (lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) hL)
-      (by decide)) (by omega) h1
+    have hNL : 2 ^ L = N + e := gen_pow_inj (lt_of_lt_of_le (Nat.pow_lt_pow_right (by native_decide) hL)
+      (by native_decide)) (by omega) h1
     have hmax : L = max fl (log2Ceil N) := by
       refine log2Ceil_certified hfL (by omega) fun hne ↦ ?_
       obtain ⟨e', he', h'⟩ := h2 hne
-      have h2L : 2 ^ (L - 1) < 2 ^ 34 := Nat.pow_lt_pow_right (by decide) (by omega)
+      have h2L : 2 ^ (L - 1) < 2 ^ 34 := Nat.pow_lt_pow_right (by native_decide) (by omega)
       have := gen_pow_inj (by omega) (by omega) h'
       omega
     exact ⟨hmax ▸ hL, by rw [← hmax]⟩
   · rintro ⟨hL, rfl⟩
     set L := max fl (log2Ceil N) with hLdef
     have hle : N ≤ 2 ^ L := log2Ceil_le_iff.mp (le_max_right _ _)
-    have h2L : 2 ^ L < 2 ^ 34 := Nat.pow_lt_pow_right (by decide) hL
+    have h2L : 2 ^ L < 2 ^ 34 := Nat.pow_lt_pow_right (by native_decide) hL
     refine ⟨L, le_max_left _ _, hL, ⟨2 ^ L - N, by omega, ?_⟩, fun hne ↦ ?_, rfl⟩
     · rw [← pow_add]; congr 1; omega
     · have hlt : L - 1 < log2Ceil N := by
@@ -417,7 +417,7 @@ theorem meaningLog2CeilExp_pow {fl N : ℕ} (hfl : fl < 34) (hN : N < 2 ^ 60) (q
           · rw [← hLdef] at h; exact h
         omega
       have hlow : 2 ^ (L - 1) < N := lt_log2Ceil_iff.mp hlt
-      have h33 : N ≤ 2 ^ 33 := le_trans hle (Nat.pow_le_pow_right (by decide) (by omega))
+      have h33 : N ≤ 2 ^ 33 := le_trans hle (Nat.pow_le_pow_right (by native_decide) (by omega))
       exact ⟨N - (2 ^ (L - 1) + 1), lt_of_le_of_lt (Nat.sub_le _ _) (by omega),
         by congr 1; omega⟩
 
@@ -427,8 +427,8 @@ theorem meaningLog2CeilExp_pow {fl N : ℕ} (hfl : fl < 34) (hN : N < 2 ^ 60) (q
 theorem rangeCheck34_iff {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (Lm : MemoryImage κ) (x : E) :
     (∃ y t1 t2 : E, LoadHolds Lm.read x 0 t1 ∧ word (2 ^ 33) 0 = x * y ∧
       LoadHolds Lm.read y 0 t2) ↔ ∃ e < 34, x = gen ^ e :=
-  rangeCheck_gen_iff hκ Lm x (K := 34) (by decide)
-    (le_trans (by decide) (Nat.pow_le_pow_right (by decide) hκ6)) (by decide)
+  rangeCheck_gen_iff hκ Lm x (K := 34) (by native_decide)
+    (le_trans (by native_decide) (Nat.pow_le_pow_right (by native_decide) hκ6)) (by native_decide)
 
 /-- The square `g^(2^L)` read at `q·g^L`, `L < 34`. -/
 theorem lc_square {rd : K → Option E} {q s : E} (ht : ExpTables rd q) {L : ℕ} (hL : L < 34)
@@ -505,9 +505,9 @@ theorem lc_iff (fl : ℕ) (hfl : fl < 34) {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6
 /-- **`log2_ceil_in_the_exponent`'s core IR is its meaning**, at both floors. -/
 theorem log2_holds : log2_Spec :=
   ⟨fun hκ hκ6 Lm _ _ ht rd hrd rets =>
-      (lc_L0_iff _ _ _ rets).trans (lc_iff 0 (by decide) hκ hκ6 Lm ht rd hrd rets),
+      (lc_L0_iff _ _ _ rets).trans (lc_iff 0 (by native_decide) hκ hκ6 Lm ht rd hrd rets),
     fun hκ hκ6 Lm _ _ ht rd hrd rets =>
-      (lc_L16_iff _ _ _ rets).trans (lc_iff 16 (by decide) hκ hκ6 Lm ht rd hrd rets)⟩
+      (lc_L16_iff _ _ _ rets).trans (lc_iff 16 (by native_decide) hκ hκ6 Lm ht rd hrd rets)⟩
 
 end
 end LeanVM.Guest.B1

@@ -58,26 +58,26 @@ private theorem g_pow_eq (e : ℕ) (he : e < 2 ^ 64) :
     g ^ e = K.ofBits (powLoopN 64 1 2 e) := K.pow_eq_ofBits_powLoopN 2 e he
 
 theorem phBase3_eq : phBase3 = g ^ ((2 ^ 64 - 1) / 3) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phBase5_eq : phBase5 = g ^ ((2 ^ 64 - 1) / 5) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phBase17_eq : phBase17 = g ^ ((2 ^ 64 - 1) / 17) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phBase257_eq : phBase257 = g ^ ((2 ^ 64 - 1) / 257) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phBase641_eq : phBase641 = g ^ ((2 ^ 64 - 1) / 641) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phBase65537_eq : phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phBase6700417_eq : phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := by
-  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 
 theorem phStride65537_eq : phStride65537 = phBase65537 ^ (65537 - 4096) := by
   unfold phBase65537
-  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 theorem phStride6700417_eq : phStride6700417 = phBase6700417 ^ (6700417 - 65536) := by
   unfold phBase6700417
-  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by native_decide)
 
 end
 

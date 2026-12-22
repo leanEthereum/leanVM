@@ -54,7 +54,7 @@ private theorem sub_apart {p r : Region} {o l u n : Nat} (hap : Apart p.addr p.s
 private theorem stack_sub {m0 d : MachineData} {r : Region} (hs : StackOk m0 N) (hb : BodyAt m0 0 d)
     (h : Apart (stackBelow m0 N) (N + 8) r.addr r.size) :
     Apart (stackBelow d slotWeightsStack) (slotWeightsStack + 8) r.addr r.size := by
-  have hle : F + slotWeightsStack ≤ N := by decide
+  have hle : F + slotWeightsStack ≤ N := by native_decide
   have hsp : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   rw [stackBelow_callee hsp (by have := hs.1; omega)]
   apply h.mono <;> try omega
@@ -80,7 +80,7 @@ private theorem slots_rows_apart [Labels] {a : Region} {s : TState} {inst iw : A
   have hd := h.areas.2.1
   have ha := List.rel_of_pairwise_cons (List.Pairwise.of_cons (List.Pairwise.of_cons
     (List.Pairwise.of_cons hd))) (List.mem_cons_self (a := rowsR m))
-  simpa only [NativeVm.Math.Keccak.qkeccakSlotBits_eq, ewsRegion, show 24 * 2 ^ 6 = 1536 by decide] using ha
+  simpa only [NativeVm.Math.Keccak.qkeccakSlotBits_eq, ewsRegion, show 24 * 2 ^ 6 = 1536 by native_decide] using ha
 
 private theorem row_slots_size {inst : Array EW} {x : OpenData}
     (hp : x.pt.size = inst.size + qkeccakSlotBits) : (x.slotWeights inst).size = 64 := by
@@ -142,11 +142,11 @@ private theorem row_pre (h : PreOk a s inst first claim iw m0) (b : Bool) (hb : 
   have wpOk := Areas.ok h.areas (List.mem_append_right _ wpMem)
   have eqOk := Areas.ok h.areas (List.mem_append_left _ slots_mem)
   have rowOk := Areas.ok h.areas (List.mem_append_left _ rows_mem)
-  have rle : rowOffset b + 1536 ≤ 3072 := by cases b <;> decide
+  have rle : rowOffset b + 1536 ≤ 3072 := by cases b <;> native_decide
   have hmin := h.instMin
   have hmax := h.instMax
   have sle : segOffset inst + 24 ≤ claimBytes := by unfold claimBytes segOffset; omega
-  have ele : 24 * slotFirst b + 24 * (50 - slotFirst b) ≤ 1536 := by cases b <;> decide
+  have ele : 24 * slotFirst b + 24 * (50 - slotFirst b) ≤ 1536 := by cases b <;> native_decide
   have hsz : c.point.size = inst.size - 4 + 1 := by cases b; exact h.claimSize; exact h.firstSize
   have hss : (seg b inst first claim).size = 1 := by
     change (c.point.extract _ _).size = _
@@ -184,22 +184,22 @@ private theorem row_pre (h : PreOk a s inst first claim iw m0) (b : Bool) (hb : 
     have hh : r.addr.toNat + r.size ≤ 2 ^ 64 := hn
     have e := toNat_off (b := r.addr) (j := o) (by omega)
     exact ha.mono_right (by rw [e]; omega) (by rw [e]; omega)
-  have ep : 0 < 24 * (50 - slotFirst b) := by cases b <;> decide
+  have ep : 0 < 24 * (50 - slotFirst b) := by cases b <;> native_decide
   have haSp : Apart row.addr row.size sp.addr sp.size :=
-    sub_apart (p := rowsR m0) (r := cp) (Areas.apart_read h.areas rows_mem cpMem) rowOk.2 cpOk.2 rle sle (show 0 < 1536 by decide) (show 0 < 24 by decide)
+    sub_apart (p := rowsR m0) (r := cp) (Areas.apart_read h.areas rows_mem cpMem) rowOk.2 cpOk.2 rle sle (show 0 < 1536 by native_decide) (show 0 < 24 by native_decide)
   have haWp : Apart row.addr row.size wp.addr wp.size := by
     suffices ha : Apart row.addr row.size (off wp.addr 0) wp.size by simpa only [off_zero] using ha
     exact sub_apart (p := rowsR m0) (r := wp) (u := 0) (Areas.apart_read h.areas rows_mem wpMem) rowOk.2 wpOk.2 rle
-      (Nat.zero_add _).le (show 0 < 1536 by decide) (show 0 < weightsBytes by decide)
+      (Nat.zero_add _).le (show 0 < 1536 by native_decide) (show 0 < weightsBytes by native_decide)
   have haSl : Apart row.addr row.size sl.addr sl.size :=
     sub_apart (p := rowsR m0) (r := slotsR m0) (slots_rows_apart h).symm rowOk.2 eqOk.2 rle ele
-      (show 0 < 1536 by decide) ep
+      (show 0 < 1536 by native_decide) ep
   unfold SlotWeightsPre
   rw [hr.segment, hr.segCount, hr.weights, hr.slots, hr.slotCount, hr.row, hss, hsl]
-  refine ⟨hb.callStack h.stack (by decide), rfl, rfl, wAt.1, ?_, ?_, spAt, wpAt,
+  refine ⟨hb.callStack h.stack (by native_decide), rfl, rfl, wAt.1, ?_, ?_, spAt, wpAt,
     ews_extract hs (slotFirst b) 50, ?_⟩
-  · cases b <;> decide
-  · cases b <;> decide
+  · cases b <;> native_decide
+  · cases b <;> native_decide
   change Areas d slotWeightsStack [row] [sp, wp, sl]
   refine ⟨?_, List.pairwise_pair.mpr (stack_sub h.stack hb rowStack), ?_⟩
   · intro r hr
@@ -214,7 +214,7 @@ private theorem row_pre (h : PreOk a s inst first claim iw m0) (b : Bool) (hb : 
   · intro u hu r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hu hr
     rcases hu with rfl | rfl <;> rcases hr with rfl | rfl | rfl
-    · exact stack_sub (r := sp) h.stack hb (subRight (r := cp) (Areas.stack_read h.areas cpMem) cpOk.2 sle (show 0 < 24 by decide))
+    · exact stack_sub (r := sp) h.stack hb (subRight (r := cp) (Areas.stack_read h.areas cpMem) cpOk.2 sle (show 0 < 24 by native_decide))
     · exact stack_sub h.stack hb (Areas.stack_read h.areas wpMem)
     · exact stack_sub (r := sl) h.stack hb (subRight (r := slotsR m0) (Areas.apart_stack h.areas slots_mem).symm eqOk.2 ele ep)
     · exact haSp
@@ -229,14 +229,14 @@ private theorem row_value (b : Bool) (hp : x.pt.size = inst.size + qkeccakSlotBi
   have hs := row_slots_size hp
   cases b
   · exact (NativeRustcVm.KeccakGkr.keccakSlotRow_eq inst.size claim 0 keccakSegments _
-      (by rw [hs]; decide)).symm
+      (by rw [hs]; native_decide)).symm
   · exact (NativeRustcVm.KeccakGkr.keccakSlotRow_eq inst.size first 1 (keccakSegments - 1) _
-      (by rw [hs]; decide)).symm
+      (by rw [hs]; native_decide)).symm
 
 omit [Labels] in
 private theorem row_apart {r : Region} (b : Bool) (hr : Apart (inputsA m0) 3072 r.addr r.size)
     (hn : NoWrap (inputsA m0) 3072) : Apart (rowRegion m0 b).addr 1536 r.addr r.size := by
-  have hb : rowOffset b + 1536 ≤ 3072 := by cases b <;> decide
+  have hb : rowOffset b + 1536 ≤ 3072 := by cases b <;> native_decide
   have hn' : (inputsA m0).toNat + 3072 ≤ 2 ^ 64 := hn
   have e := toNat_off (b := inputsA m0) (j := rowOffset b) (by omega)
   exact (hr.symm.mono_right (by rw [e]; omega) (by rw [e]; omega)).symm
@@ -258,7 +258,7 @@ private theorem call_same {b : Bool} (h : PreOk a s inst first claim iw m0)
     SameOutside d.dmem d'.dmem (RowWrite m0 b) := by
   have hp : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   exact hm.mono fun q hq ↦ hq.elim
-    (fun hs ↦ Or.inl (inRange_callee hp h.stack.2.1 h.stack.1 (by decide) hs).1) Or.inr
+    (fun hs ↦ Or.inl (inRange_callee hp h.stack.2.1 h.stack.1 (by native_decide) hs).1) Or.inr
 
 omit [Labels] in
 private theorem same_region {R : BitVec 64 → Prop} {r : Region}
@@ -273,7 +273,7 @@ private theorem away_row {r : Region} {b : Bool} (h : PreOk a s inst first claim
     (hs : Apart (stackBelow m0 N) (N + 8) r.addr r.size) :
     ∀ q, RowWrite m0 b q → ¬ r.Holds q := by
   have hrow := (Areas.ok h.areas (List.mem_append_left _ rows_mem)).2
-  have hrl : rowOffset b + 1536 ≤ 3072 := by cases b <;> decide
+  have hrl : rowOffset b + 1536 ≤ 3072 := by cases b <;> native_decide
   intro q hq
   rcases hq with hq | hq
   · exact not_inRange_of_apart hs (noWrap_stackBelow h.stack) hn
@@ -286,7 +286,7 @@ private theorem block_same {ret : BitVec 64} {rest : List (BitVec 64 × Nat)} {S
     (hm : Match (frameEnv m0 d F rest (fun _ ↦ 0) ret) S d') (hw : FrameOnly S)
     {b : Bool} : SameOutside d.dmem d'.dmem (RowWrite m0 b) :=
   fun q hq ↦ hm.get?_mem0 hwf fun hw' ↦ hq (Or.inl
-    (inRange_frame_stack h.stack.2.1 h.stack.1 (by decide) (written_frame hwf hw hw')))
+    (inRange_frame_stack h.stack.2.1 h.stack.1 (by native_decide) (written_frame hwf hw hw')))
 
 private theorem block_word {ret v : BitVec 64} {rest : List (BitVec 64 × Nat)} {S : SState}
     {os : List Nat} {o : Nat}
@@ -363,7 +363,7 @@ private theorem test_false {ret : BitVec 64} (h : OkAl d true) :
   rw [NativeRustcVmX64.Sumcheck.testAl_eq]
   unfold OkAl boolRet at h
   rw [h]
-  decide
+  native_decide
 
 
 private structure RowReturn (b : Bool) (x : OpenData) (inst : Array EW)
@@ -388,12 +388,12 @@ private theorem row_post (h : PreOk a s inst first claim iw m0) (b : Bool)
     unfold Writes at hs
     rw [hr.row] at hs
     intro q hq
-    exact hs q (by simpa only [NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil, or_false, Region.Holds, ewsRegion, show 24 * kBits = 1536 by decide] using hq)
-  refine ⟨call_external h hb (by decide) hsv hsp hso (fun q hq ↦ row_external h b hq),
+    exact hs q (by simpa only [NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil, or_false, Region.Holds, ewsRegion, show 24 * kBits = 1536 by native_decide] using hq)
+  refine ⟨call_external h hb (by native_decide) hsv hsp hso (fun q hq ↦ row_external h b hq),
     hok, hrw, hsv, call_same h hb hso, ?_⟩
   intro o v ho hw
-  have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap h.stack (by decide)
-  exact frame_call_keep h.stack hb (by decide) hso ho
+  have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap h.stack (by native_decide)
+  exact frame_call_keep h.stack hb (by native_decide) hso ho
     (fun j hj hj' hq ↦ (row_external h b hq).2 (inRange_off_self (by omega) (by omega))) hw
 
 end
@@ -410,11 +410,11 @@ private abbrev packs : Sym := .bin .add .W64 (.lit 104) (.reg .r15)
 private abbrev inputWeightsPtr : Sym := .bin .add .W64 (.lit 166752) (.reg .r14)
 
 private theorem writes12 : ∀ w ∈ (after b12 callS).mem, w.n = 8 ∧ w.off ∈ ([0,8,176] : List Nat) :=
-  by decide +kernel
+  by native_decide
 private theorem writes14 : ∀ w ∈ (after b14 callS).mem, w.n = 8 ∧ w.off ∈ ([0,56] : List Nat) :=
-  by decide +kernel
+  by native_decide
 private theorem writes16 : ∀ w ∈ (after b16 midS).mem, w.n = 8 ∧ w.off ∈ ([112,120,192,200] : List Nat) :=
-  by decide +kernel
+  by native_decide
 
 private theorem call12 : exec b12 callS =
     some (after b12 callS, .call NativeRustcVmX64.Vm.SlotWeights.entryLabel) :=
@@ -424,61 +424,61 @@ private theorem call14 : exec b14 callS =
     some (after b14 callS, .call NativeRustcVmX64.Vm.SlotWeights.entryLabel) :=
   slot_call2.trans (by rw [after_eq slot_call2])
 
-private theorem b12_nonempty : b12 ≠ [] := by decide +kernel
-private theorem b14_nonempty : b14 ≠ [] := by decide +kernel
+private theorem b12_nonempty : b12 ≠ [] := by native_decide
+private theorem b14_nonempty : b14 ≠ [] := by native_decide
 
-private theorem b12_frame : FrameOnly (after b12 callS) := by unfold FrameOnly; decide +kernel
-private theorem b12_layout : MidOk F 0 slots (after b12 callS) = true := by decide +kernel
-private theorem b12_writesIn : writesIn (after b12 callS) = true := by decide +kernel
-private theorem b12_rdi : (after b12 callS).reg .rdi = some (.bin .add .W64 (.load 0 96 8) (.bin .mul .W64 pack3 (.lit 8))) := by decide +kernel
-private theorem b12_rsi : (after b12 callS).reg .rsi = some (.reg .r12) := by decide +kernel
-private theorem b12_rdx : (after b12 callS).reg .rdx = some (.bin .add .W64 (.load 1 8 8) (.lit 38400)) := by decide +kernel
-private theorem b12_rcx : (after b12 callS).reg .rcx = some (.reg .r14) := by decide +kernel
-private theorem b12_r8 : (after b12 callS).reg .r8 = some (.lit 50) := by decide +kernel
-private theorem b12_r9 : (after b12 callS).reg .r9 = some (row1) := by decide +kernel
-private theorem b12_r14 : (after b12 callS).reg .r14 = some (.reg .r14) := by decide +kernel
-private theorem b12_r15 : (after b12 callS).reg .r15 = some (.reg .r15) := by decide +kernel
-private theorem b12_rbx : (after b12 callS).reg .rbx = some (.reg .rbx) := by decide +kernel
-private theorem b12_rbp : (after b12 callS).reg .rbp = some (.reg .rbp) := by decide +kernel
-private theorem b12_r13 : (after b12 callS).reg .r13 = some (.reg .r13) := by decide +kernel
-private theorem b12_word0 : ∀ i < 8, findWrite 0 (0 + 8 + i) (after b12 callS).mem = some (pack3, i) := by decide +kernel
-private theorem b12_word168 : ∀ i < 8, findWrite 0 (168 + 8 + i) (after b12 callS).mem = some (row1, i) := by decide +kernel
+private theorem b12_frame : FrameOnly (after b12 callS) := by unfold FrameOnly; native_decide
+private theorem b12_layout : MidOk F 0 slots (after b12 callS) = true := by native_decide
+private theorem b12_writesIn : writesIn (after b12 callS) = true := by native_decide
+private theorem b12_rdi : (after b12 callS).reg .rdi = some (.bin .add .W64 (.load 0 96 8) (.bin .mul .W64 pack3 (.lit 8))) := by native_decide
+private theorem b12_rsi : (after b12 callS).reg .rsi = some (.reg .r12) := by native_decide
+private theorem b12_rdx : (after b12 callS).reg .rdx = some (.bin .add .W64 (.load 1 8 8) (.lit 38400)) := by native_decide
+private theorem b12_rcx : (after b12 callS).reg .rcx = some (.reg .r14) := by native_decide
+private theorem b12_r8 : (after b12 callS).reg .r8 = some (.lit 50) := by native_decide
+private theorem b12_r9 : (after b12 callS).reg .r9 = some (row1) := by native_decide
+private theorem b12_r14 : (after b12 callS).reg .r14 = some (.reg .r14) := by native_decide
+private theorem b12_r15 : (after b12 callS).reg .r15 = some (.reg .r15) := by native_decide
+private theorem b12_rbx : (after b12 callS).reg .rbx = some (.reg .rbx) := by native_decide
+private theorem b12_rbp : (after b12 callS).reg .rbp = some (.reg .rbp) := by native_decide
+private theorem b12_r13 : (after b12 callS).reg .r13 = some (.reg .r13) := by native_decide
+private theorem b12_word0 : ∀ i < 8, findWrite 0 (0 + 8 + i) (after b12 callS).mem = some (pack3, i) := by native_decide
+private theorem b12_word168 : ∀ i < 8, findWrite 0 (168 + 8 + i) (after b12 callS).mem = some (row1, i) := by native_decide
 
-private theorem b14_frame : FrameOnly (after b14 callS) := by unfold FrameOnly; decide +kernel
-private theorem b14_layout : MidOk F 0 slots (after b14 callS) = true := by decide +kernel
-private theorem b14_writesIn : writesIn (after b14 callS) = true := by decide +kernel
-private theorem b14_rdi : (after b14 callS).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.load 0 8 8) (.lit 8))) := by decide +kernel
-private theorem b14_rsi : (after b14 callS).reg .rsi = some (.reg .r13) := by decide +kernel
-private theorem b14_rdx : (after b14 callS).reg .rdx = some (.load 1 8 8) := by decide +kernel
-private theorem b14_rcx : (after b14 callS).reg .rcx = some (.bin .add .W64 (.load 1 8 8) (.lit 161880)) := by decide +kernel
-private theorem b14_r8 : (after b14 callS).reg .r8 = some (.lit 25) := by decide +kernel
-private theorem b14_r9 : (after b14 callS).reg .r9 = some (row2) := by decide +kernel
-private theorem b14_r12 : (after b14 callS).reg .r12 = some (.reg .r14) := by decide +kernel
-private theorem b14_r14 : (after b14 callS).reg .r14 = some (.load 1 8 8) := by decide +kernel
-private theorem b14_r15 : (after b14 callS).reg .r15 = some (.reg .r15) := by decide +kernel
-private theorem b14_rbp : (after b14 callS).reg .rbp = some (.reg .rbp) := by decide +kernel
-private theorem b14_word48 : ∀ i < 8, findWrite 0 (48 + 8 + i) (after b14 callS).mem = some (row2, i) := by decide +kernel
+private theorem b14_frame : FrameOnly (after b14 callS) := by unfold FrameOnly; native_decide
+private theorem b14_layout : MidOk F 0 slots (after b14 callS) = true := by native_decide
+private theorem b14_writesIn : writesIn (after b14 callS) = true := by native_decide
+private theorem b14_rdi : (after b14 callS).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.load 0 8 8) (.lit 8))) := by native_decide
+private theorem b14_rsi : (after b14 callS).reg .rsi = some (.reg .r13) := by native_decide
+private theorem b14_rdx : (after b14 callS).reg .rdx = some (.load 1 8 8) := by native_decide
+private theorem b14_rcx : (after b14 callS).reg .rcx = some (.bin .add .W64 (.load 1 8 8) (.lit 161880)) := by native_decide
+private theorem b14_r8 : (after b14 callS).reg .r8 = some (.lit 25) := by native_decide
+private theorem b14_r9 : (after b14 callS).reg .r9 = some (row2) := by native_decide
+private theorem b14_r12 : (after b14 callS).reg .r12 = some (.reg .r14) := by native_decide
+private theorem b14_r14 : (after b14 callS).reg .r14 = some (.load 1 8 8) := by native_decide
+private theorem b14_r15 : (after b14 callS).reg .r15 = some (.reg .r15) := by native_decide
+private theorem b14_rbp : (after b14 callS).reg .rbp = some (.reg .rbp) := by native_decide
+private theorem b14_word48 : ∀ i < 8, findWrite 0 (48 + 8 + i) (after b14 callS).mem = some (row2, i) := by native_decide
 
-private theorem b16_frame : FrameOnly (after b16 midS) := by unfold FrameOnly; decide +kernel
-private theorem b16_layout : MidOk F 8 slots (after b16 midS) = true := by decide +kernel
-private theorem b16_writesIn : writesIn (after b16 midS) = true := by decide +kernel
-private theorem b16_r14 : (after b16 midS).reg .r14 = some (inputWeightsPtr) := by decide +kernel
-private theorem b16_r12 : (after b16 midS).reg .r12 = some (.reg .r12) := by decide +kernel
-private theorem b16_rax : (after b16 midS).reg .rax = some (.lit 0) := by decide +kernel
-private theorem b16_word104 : ∀ i < 8, findWrite 0 (104 + 8 + i) (after b16 midS).mem = some (.reg .r12, i) := by decide +kernel
-private theorem b16_word184 : ∀ i < 8, findWrite 0 (184 + 8 + i) (after b16 midS).mem = some (inputWeightsPtr, i) := by decide +kernel
-private theorem b16_word112 : ∀ i < 8, findWrite 0 (112 + 8 + i) (after b16 midS).mem = some (packs, i) := by decide +kernel
-private theorem b16_word192 : ∀ i < 8, findWrite 0 (192 + 8 + i) (after b16 midS).mem = some (.reg .rbp, i) := by decide +kernel
+private theorem b16_frame : FrameOnly (after b16 midS) := by unfold FrameOnly; native_decide
+private theorem b16_layout : MidOk F 8 slots (after b16 midS) = true := by native_decide
+private theorem b16_writesIn : writesIn (after b16 midS) = true := by native_decide
+private theorem b16_r14 : (after b16 midS).reg .r14 = some (inputWeightsPtr) := by native_decide
+private theorem b16_r12 : (after b16 midS).reg .r12 = some (.reg .r12) := by native_decide
+private theorem b16_rax : (after b16 midS).reg .rax = some (.lit 0) := by native_decide
+private theorem b16_word104 : ∀ i < 8, findWrite 0 (104 + 8 + i) (after b16 midS).mem = some (.reg .r12, i) := by native_decide
+private theorem b16_word184 : ∀ i < 8, findWrite 0 (184 + 8 + i) (after b16 midS).mem = some (inputWeightsPtr, i) := by native_decide
+private theorem b16_word112 : ∀ i < 8, findWrite 0 (112 + 8 + i) (after b16 midS).mem = some (packs, i) := by native_decide
+private theorem b16_word192 : ∀ i < 8, findWrite 0 (192 + 8 + i) (after b16 midS).mem = some (.reg .rbp, i) := by native_decide
 
-private theorem b13_empty : (after b13 midS).mem = [] := by decide +kernel
+private theorem b13_empty : (after b13 midS).mem = [] := by native_decide
 private theorem b13_regs (r : Reg64) (hn : r ≠ .rsp) : (after b13 midS).reg r = some (.reg r) := by
-  cases r <;> first | contradiction | decide +kernel
-private theorem b13_layout : MidOk F 8 slots (after b13 midS) = true := by decide +kernel
+  cases r <;> first | contradiction | native_decide
+private theorem b13_layout : MidOk F 8 slots (after b13 midS) = true := by native_decide
 
-private theorem b15_empty : (after b15 midS).mem = [] := by decide +kernel
+private theorem b15_empty : (after b15 midS).mem = [] := by native_decide
 private theorem b15_regs (r : Reg64) (hn : r ≠ .rsp) : (after b15 midS).reg r = some (.reg r) := by
-  cases r <;> first | contradiction | decide +kernel
-private theorem b15_layout : MidOk F 8 slots (after b15 midS) = true := by decide +kernel
+  cases r <;> first | contradiction | native_decide
+private theorem b15_layout : MidOk F 8 slots (after b15 midS) = true := by native_decide
 
 
 private theorem branch13 : exec b13 midS = some (after b13 midS, .cond condSlot label_9) :=
@@ -512,14 +512,14 @@ private theorem gamma_keep {m0 d d' : MachineData} {v : EW}
       frameWord m0 d o x → frameWord m0 d' o x) :
     NativeRustcVm.EWAt d'.dmem (off (fbA m0) 256) v := by
   rw [NativeRustcVm.ewAt_iff] at h ⊢
-  have h0 := keep (o := 248) (x := v.c0.toBitVec) (by decide) (by simpa only [UInt64.ofBitVec_toBitVec] using h.1)
-  have h1 := keep (o := 256) (x := v.c1.toBitVec) (by decide) (by
+  have h0 := keep (o := 248) (x := v.c0.toBitVec) (by native_decide) (by simpa only [UInt64.ofBitVec_toBitVec] using h.1)
+  have h1 := keep (o := 256) (x := v.c1.toBitVec) (by native_decide) (by
     change NativeRustcVm.WordAt _ (off (fbA m0) 264) _
     have h' := h.2.1
     change NativeRustcVm.WordAt _ (off (off (fbA m0) 256) 8) _ at h'
     rw [off_off] at h'
     simpa only [UInt64.ofBitVec_toBitVec] using h')
-  have h2 := keep (o := 264) (x := v.c2.toBitVec) (by decide) (by
+  have h2 := keep (o := 264) (x := v.c2.toBitVec) (by native_decide) (by
     change NativeRustcVm.WordAt _ (off (fbA m0) 272) _
     have h' := h.2.2
     change NativeRustcVm.WordAt _ (off (off (fbA m0) 256) 16) _ at h'
@@ -581,7 +581,7 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
   let env := frameEnv m0 st.data F (argPairs m0) (fun _ ↦ 0) rt
   have wf : env.WF := args_wf h hI.body
   have ha : env.load 1 8 8 = openScratch m0 :=
-    args_load h hI.body rfl rfl (i := 1) (by decide)
+    args_load h hI.body rfl rfl (i := 1) (by native_decide)
   have hscale : pack3.eval env = BitVec.ofNat 64 (3 * (inst.size - 4)) := by
     change BinOp.apply .add .W64 (env.load 0 104 8) (BinOp.apply .mul .W64 (env.load 0 104 8) 2#64) = _
     rw [frame_load hI.packSize]
@@ -610,11 +610,11 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
       change env.load 1 8 8 + 162816#64 = off (inputsA m0) 0
       rw [ha, off_zero]; rfl
   have fs : frameWord m0 u.data 0 (BitVec.ofNat 64 (3 * (inst.size - 4))) := by
-    have hw := frame_store hu (o := 0) (by decide) pack3 b12_word0
+    have hw := frame_store hu (o := 0) (by native_decide) pack3 b12_word0
     change frameWord m0 u.data 0 (pack3.eval env) at hw
     rwa [hscale] at hw
   have fr : frameWord m0 u.data 168 (inputsA m0) := by
-    have w := frame_store hu (o := 168) (by decide) row1 b12_word168
+    have w := frame_store hu (o := 168) (by native_decide) row1 b12_word168
     change frameWord m0 u.data 168 (env.load 1 8 8 + 162816#64) at w
     rwa [ha] at w
   have hs := slot_same h same hI.ptSize hI.slotsAt
@@ -643,13 +643,13 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
     row := by simpa only [hd] using hrw
     sls := by simpa only [hd] using hs'
     keep := fun ho hn hh ↦ carry ho (hcopy ho hn hh)
-    scale := carry (by decide) fs
-    rowPtr := carry (by decide) fr
-    r14 := (keep (by decide) (by decide)).trans ((hu.regs .r14 (.reg .r14) b12_r14).trans hI.r14)
-    r15 := (keep (by decide) (by decide)).trans ((hu.regs .r15 (.reg .r15) b12_r15).trans hI.r15)
-    rbx := (keep (by decide) (by decide)).trans ((hu.regs .rbx (.reg .rbx) b12_rbx).trans hI.rbx)
-    rbp := (keep (by decide) (by decide)).trans ((hu.regs .rbp (.reg .rbp) b12_rbp).trans hI.rbp)
-    r13 := (keep (by decide) (by decide)).trans ((hu.regs .r13 (.reg .r13) b12_r13).trans hI.r13) }
+    scale := carry (by native_decide) fs
+    rowPtr := carry (by native_decide) fr
+    r14 := (keep (by native_decide) (by native_decide)).trans ((hu.regs .r14 (.reg .r14) b12_r14).trans hI.r14)
+    r15 := (keep (by native_decide) (by native_decide)).trans ((hu.regs .r15 (.reg .r15) b12_r15).trans hI.r15)
+    rbx := (keep (by native_decide) (by native_decide)).trans ((hu.regs .rbx (.reg .rbx) b12_rbx).trans hI.rbx)
+    rbp := (keep (by native_decide) (by native_decide)).trans ((hu.regs .rbp (.reg .rbp) b12_rbp).trans hI.rbp)
+    r13 := (keep (by native_decide) (by native_decide)).trans ((hu.regs .r13 (.reg .r13) b12_r13).trans hI.r13) }
 
 private structure RowsBuilt (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
     (x : OpenData) (m0 d : MachineData) : Prop where
@@ -672,7 +672,7 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
   let rt := (Host.addrOf (k + b14Offset + b14.length)).toBitVec
   let env := frameEnv m0 w.data F (argPairs m0) (fun _ ↦ 0) rt
   have wf : env.WF := args_wf h p.body
-  have ha : env.load 1 8 8 = openScratch m0 := args_load h p.body rfl rfl (i := 1) (by decide)
+  have ha : env.load 1 8 8 = openScratch m0 := args_load h p.body rfl rfl (i := 1) (by native_decide)
   refine exec_at (infix_of b14_in_code b14_nonempty hp) call14 wf (fun _ _ ↦ rfl)
     hw (args_match p.body) fun u hu pc ↦ ?_
   have honly : FrameOnly (after b14 callS) := b14_frame
@@ -696,7 +696,7 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
       change env.load 1 8 8 + 164352#64 = off (off (openScratch m0) rowsOff) 1536
       rw [ha, off_off]; rfl
   have fr : frameWord m0 u.data 48 (committedA m0) := by
-    have wr := frame_store hu (o := 48) (by decide) row2 b14_word48
+    have wr := frame_store hu (o := 48) (by native_decide) row2 b14_word48
     change frameWord m0 u.data 48 (env.load 1 8 8 + 164352#64) at wr
     rwa [ha] at wr
   have hs := slot_same h same hI.ptSize p.sls
@@ -712,13 +712,13 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
       frameWord m0 z.data o v' := by
     change NativeRustcVm.WordAt z.data.dmem _ _
     rw [hd]; exact ret.fw ho hh
-  have zr12 : reg z.data .r12 = slotsA m0 := (keep (by decide) (by decide)).trans
+  have zr12 : reg z.data .r12 = slotsA m0 := (keep (by native_decide) (by native_decide)).trans
     ((hu.regs .r12 (.reg .r14) b14_r12).trans p.r14)
-  have zr14 : reg z.data .r14 = openScratch m0 := (keep (by decide) (by decide)).trans
+  have zr14 : reg z.data .r14 = openScratch m0 := (keep (by native_decide) (by native_decide)).trans
     ((hu.regs .r14 (.load 1 8 8) b14_r14).trans ha)
-  have zr15 : reg z.data .r15 = oA m0 := (keep (by decide) (by decide)).trans
+  have zr15 : reg z.data .r15 = oA m0 := (keep (by native_decide) (by native_decide)).trans
     ((hu.regs .r15 (.reg .r15) b14_r15).trans p.r15)
-  have zbp : reg z.data .rbp = x.value.c1.toBitVec := (keep (by decide) (by decide)).trans
+  have zbp : reg z.data .rbp = x.value.c1.toBitVec := (keep (by native_decide) (by native_decide)).trans
     ((hu.regs .rbp (.reg .rbp) b14_rbp).trans p.rbp)
   have full : SameOutside w.data.dmem z.data.dmem (RowWrite m0 true) := by
     rw [hd]; exact same_trans same ret.same
@@ -736,19 +736,19 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
   refine .done _ ⟨by rwa [Nat.add_assoc, b15_next] at pz, ?_⟩
   refine ⟨⟨bz, live.1, live.2, ip, rows, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     slot_same h full ip p.sls, commit, ?_, zr12, zr14, zr15, zbp⟩
-  · exact saved (by decide) (by decide) (by decide) hI.ptPtr
-  · exact carry (by decide) fr
-  · exact saved (by decide) (by decide) (by decide) hI.packSize
-  · exact saved (by decide) (by decide) (by decide) hI.claimPoint
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.ptPtr
+  · exact carry (by native_decide) fr
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.packSize
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.claimPoint
   · refine gamma_keep hI.gamma fun {o} {_} hm0 hh ↦ ?_
-    rcases hm0 with he | he | he <;> subst o <;> exact saved (by decide) (by decide) (by decide) hh
-  · exact saved (by decide) (by decide) (by decide) hI.claimPtr
-  · exact carry (by decide) (keep2 (by decide) (by decide) p.rowPtr)
-  · exact saved (by decide) (by decide) (by decide) hI.slicesPtr
-  · exact saved (by decide) (by decide) (by decide) hI.instSize
-  · exact saved (by decide) (by decide) (by decide) hI.instPtr
-  · exact saved (by decide) (by decide) (by decide) hI.value2
-  · exact saved (by decide) (by decide) (by decide) hI.value0
+    rcases hm0 with he | he | he <;> subst o <;> exact saved (by native_decide) (by native_decide) (by native_decide) hh
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.claimPtr
+  · exact carry (by native_decide) (keep2 (by native_decide) (by native_decide) p.rowPtr)
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.slicesPtr
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.instSize
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.instPtr
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.value2
+  · exact saved (by native_decide) (by native_decide) (by native_decide) hI.value0
 
 private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     {z : MachineState} (pz : z.pc = Host.addrOf (k + b16Offset))
@@ -789,29 +789,29 @@ private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first clai
   refine .done _ ⟨pf.trans ((hp.label label_13_at).trans (by rfl)), ?_⟩
   refine ⟨⟨bf, live.1, live.2, p.ready.ptSize, inputs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     slot_same h same p.ready.ptSize p.slotsAt, commit, ?_, ?_, ?_, ?_, ?_, ?_, r14f, r12f⟩
-  · exact keep (by decide) (by decide) p.ready.ptPtr
-  · exact keep (by decide) (by decide) p.ready.committedPtr
-  · exact keep (by decide) (by decide) p.ready.packSize
-  · exact keep (by decide) (by decide) p.ready.claimPoint
+  · exact keep (by native_decide) (by native_decide) p.ready.ptPtr
+  · exact keep (by native_decide) (by native_decide) p.ready.committedPtr
+  · exact keep (by native_decide) (by native_decide) p.ready.packSize
+  · exact keep (by native_decide) (by native_decide) p.ready.claimPoint
   · refine gamma_keep p.ready.gamma fun {o} {_} he hh ↦ ?_
-    rcases he with he | he | he <;> subst o <;> exact keep (by decide) (by decide) hh
-  · exact keep (by decide) (by decide) p.ready.claimPtr
-  · exact keep (by decide) (by decide) p.ready.inputsPtr
-  · exact keep (by decide) (by decide) p.ready.slicesPtr
-  · exact keep (by decide) (by decide) p.ready.instSize
-  · exact keep (by decide) (by decide) p.ready.instPtr
-  · exact keep (by decide) (by decide) p.ready.value2
-  · have hh := frame_store hm (o := 104) (by decide) (.reg .r12) b16_word104
+    rcases he with he | he | he <;> subst o <;> exact keep (by native_decide) (by native_decide) hh
+  · exact keep (by native_decide) (by native_decide) p.ready.claimPtr
+  · exact keep (by native_decide) (by native_decide) p.ready.inputsPtr
+  · exact keep (by native_decide) (by native_decide) p.ready.slicesPtr
+  · exact keep (by native_decide) (by native_decide) p.ready.instSize
+  · exact keep (by native_decide) (by native_decide) p.ready.instPtr
+  · exact keep (by native_decide) (by native_decide) p.ready.value2
+  · have hh := frame_store hm (o := 104) (by native_decide) (.reg .r12) b16_word104
     change frameWord m0 fin.data 104 (reg z.data .r12) at hh
     rwa [p.r12] at hh
-  · have hh := frame_store hm (o := 112) (by decide) packs b16_word112
+  · have hh := frame_store hm (o := 112) (by native_decide) packs b16_word112
     change frameWord m0 fin.data 112 (104#64 + reg z.data .r15) at hh
     rwa [p.r15, BitVec.add_comm] at hh
-  · have hh := frame_store hm (o := 184) (by decide) inputWeightsPtr b16_word184
+  · have hh := frame_store hm (o := 184) (by native_decide) inputWeightsPtr b16_word184
     have e := (hm.regs .r14 inputWeightsPtr b16_r14).symm.trans r14f
     rwa [e] at hh
-  · exact keep (by decide) (by decide) p.value0
-  · have hh := frame_store hm (o := 192) (by decide) (.reg .rbp) b16_word192
+  · exact keep (by native_decide) (by native_decide) p.value0
+  · have hh := frame_store hm (o := 192) (by native_decide) (.reg .rbp) b16_word192
     change frameWord m0 fin.data 192 (reg z.data .rbp) at hh
     rwa [p.rbp] at hh
   · exact hm.regs .rax (.lit 0) b16_rax

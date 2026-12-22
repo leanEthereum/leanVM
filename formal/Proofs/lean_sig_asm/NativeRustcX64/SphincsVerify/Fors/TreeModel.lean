@@ -131,7 +131,7 @@ theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 17) : leafOf r c < 1024 := by
   rw [h, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc,
     Option.map_some, Option.getD_some]
   exact foldl_bits_lt (fun j ↦ digestBit _ (10 * c + j)) (fun j ↦ digestBit_le _ _) _ 0 0
-    (by decide)
+    (by native_decide)
 
 /-! ## The signature's image -/
 

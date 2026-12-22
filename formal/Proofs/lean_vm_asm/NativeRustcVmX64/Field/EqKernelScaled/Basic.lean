@@ -244,7 +244,7 @@ theorem BK.of_frame [Labels] {m0 st m : MachineData} {S : SState} {L : Nat}
 /-- A callee's stack below the frame. -/
 theorem stackOk_call {m0 st : MachineData} (hS : StackOk m0 eqKernelScaledStack)
     (hk : Kept m0.dmem st.dmem) (hrsp : rspOf st = fb m0) {Sc : Nat} (hSc : Sc ≤ 296) :
-    StackOk st Sc := callStackOk hS (by rw [eqKernelScaledStack_eq]; omega) (by decide) hrsp hk
+    StackOk st Sc := callStackOk hS (by rw [eqKernelScaledStack_eq]; omega) (by native_decide) hrsp hk
 
 /-- The callee's stack in our numbers. -/
 theorem callee_range {m0 st : MachineData} (hn : Nums m0) (hrsp : rspOf st = fb m0) {Sc : Nat}

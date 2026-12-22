@@ -394,7 +394,7 @@ theorem layoutBounds_of_buildLayout {bytecode : List K} {logMemory : ℕ} {table
       have hi1 : i < tableRows.length := by simp [hts] at hi; omega
       have hi2 : i < tableLogFloors.length := by simp [hts] at hi; omega
       refine max_le (log2Ceil_le (hall _ (List.getElem_mem hi1))) ?_
-      have : ∀ f ∈ tableLogFloors, f ≤ 30 := by decide
+      have : ∀ f ∈ tableLogFloors, f ≤ 30 := by native_decide
       exact this _ (List.getElem_mem hi2)
 
 /-- The sizes a run of `readAnnouncedSizes` returns: a layout `buildLayout` built, the stack in the
@@ -429,7 +429,7 @@ theorem pushDepth_le {layout : Layout} (h : LayoutBounds layout) :
     simp [hp, busBlocks_push_length _ _ h.heights_length hr]
 
 /-- The GKR walk over at most `36` levels costs at most `gkrBound`. -/
-theorem gkrCost_le : ∀ D ≤ 36, gkrCost D 0 ≤ gkrBound := by decide
+theorem gkrCost_le : ∀ D ≤ 36, gkrCost D 0 ≤ gkrBound := by native_decide
 
 
 /-- **The bus phase** on a built layout. -/
@@ -548,7 +548,7 @@ theorem costs_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     intro x hx
     simp only [keccakVirtualColumns, List.mem_map] at hx
     obtain ⟨_, -, rfl⟩ := hx
-    have : 5 ≤ globalColumnBases.getD opKeccak 0 := by decide
+    have : 5 ≤ globalColumnBases.getD opKeccak 0 := by native_decide
     omega
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
   simp only [List.getElem_zipWith] at hcol
@@ -620,11 +620,11 @@ theorem costs_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
       fun _ ↦ True := by
   have hL : (inst.drop 4).length + keccakSegmentBits ≤ 27 := by
     simp only [List.length_drop, keccakSegmentBits]
-    have : log2Ceil keccakSegments = 1 := by decide
+    have : log2Ceil keccakSegments = 1 := by native_decide
     omega
   have hr3 : roundCost 3 = 6 := rfl
-  have hs : qkeccakSlotBits = 6 := by decide
-  have hk : keccakSegmentBits = 1 := by decide
+  have hs : qkeccakSlotBits = 6 := by native_decide
+  have hk : keccakSegmentBits = 1 := by native_decide
   unfold verifyKeccak
   refine VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun segment hseg ↦
       VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun committed _ ↦ ?_) ?_) ?_
@@ -873,7 +873,7 @@ theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
           (whirHeightsLE costHeight μ levels && stackHeightLE costHeight μ levels &&
             queryDepthsLE μ levels && decide (whirCost costHeight μ levels ≤ whirBound)) =
               true := by
-      decide +kernel
+      native_decide
     have hk := key μ (Nat.lt_succ_of_le hadm.2.1) logInvRate (Nat.lt_succ_of_le hadm.2.2.2)
       hadm levels h
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hk
@@ -970,7 +970,7 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 12745 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = 12745 := by native_decide
 
 /-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 12745` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`

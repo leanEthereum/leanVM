@@ -76,7 +76,7 @@ theorem hash_spec (hp : Placed code k)
       (written_hasher (fun w hw => ⟨(hl0 w hw).1, by have := (hl0 w hw).2.2; omega⟩) hw)),
     fun p hpm => hm1.bytesAt_write (r := 0) (o := p.1) (n := 8) (sz := 400) rfl (by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h | h | h | h | h <;> rw [h] <;> decide)
+      rcases hpm with h | h | h | h | h | h | h <;> rw [h] <;> native_decide)
       (hsl0 p hpm)⟩
   have hfr1 : Fr m0 st1.data st1.data := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, fun r hr => ?_, fun _ _ => rfl, hm1.kept hwf0⟩
@@ -441,7 +441,7 @@ theorem hash_spec (hp : Placed code k)
     intro p hpm
     have hle : 336 ≤ p.1 ∧ p.1 + 8 ≤ 400 := by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h | h | h | h | h <;> rw [h] <;> decide
+      rcases hpm with h | h | h | h | h | h | h <;> rw [h] <;> native_decide
     rw [Env.load_of_bytesAt (bs := (List.range 8).map (byteOf (m0.regs.getXReg p.2).toBitVec))
       (by simp) ?_, ofInt_ofBytes_byteOf]
     intro i hi

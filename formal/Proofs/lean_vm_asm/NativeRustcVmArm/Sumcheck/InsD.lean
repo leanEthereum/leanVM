@@ -76,7 +76,7 @@ theorem finishInsert (hp : Placed code c) (h : InsDPre ps m) {st : MachineState}
     Eventually (step1 Host.exe) (Goal ps m) st := by
   have hn : ps.length < 226 := h.2.2.1
   have hnw : (ptr m).toNat + 1808 ≤ 2 ^ 64 := h.2.2.2.2.2
-  have hwf := chunkWF h hc (o := 8 * i) (n := 8) (by omega) (by decide)
+  have hwf := chunkWF h hc (o := 8 * i) (n := 8) (by omega) (by native_decide)
   let env := Env.ofMachine st.data [(off (ptr m) (8 * i), 8)]
   have hA := endAddr_eval (env := env) (p := ptr m) (i := i) hc.x8 (by omega)
     (congrArg UInt64.toBitVec hc.x0) h9
@@ -90,7 +90,7 @@ theorem finishInsert (hp : Placed code c) (h : InsDPre ps m) {st : MachineState}
   have hs := keepOnChunk (m := m) (o := 8 * i) (n := 8) hwf hm'
     (lo := 0) (hi := 8) hchunk le_rfl hmem
   have hb : env.regions[0]? = some (off (ptr m) (8 * i), 8) := rfl
-  have hx := wordAt_write hm' (o := 0) hb (by decide)
+  have hx := wordAt_write hm' (o := 0) hb (by native_decide)
     (fun j hj ↦ by rw [Nat.zero_add]; exact hw j hj)
   rw [off_zero] at hx
   change NativeRustcVm.WordAt st'.data.dmem (off (ptr m) (8 * i)) st.data.regs.X2 at hx
@@ -172,11 +172,11 @@ private theorem noWrite [Labels] {d d' : MachineData} {R : List (BitVec 64 × Na
     (congrArg UInt64.toBitVec (hR _ h8)).trans hc.x8, (hR _ hlr).trans hc.lr⟩, hd, hR⟩
 
 omit [Host] in
-private theorem regS_regs : ∀ r ∈ allXRegs, regS.reg r = some (.reg r) := by decide +kernel
+private theorem regS_regs : ∀ r ∈ allXRegs, regS.reg r = some (.reg r) := by native_decide
 omit [Host] in
-private theorem scanS_regs : ∀ r ∈ allXRegs, scanS.reg r = some (.reg r) := by decide +kernel
+private theorem scanS_regs : ∀ r ∈ allXRegs, scanS.reg r = some (.reg r) := by native_decide
 omit [Host] in
-private theorem shiftS_regs : ∀ r ∈ allXRegs, shiftS.reg r = some (.reg r) := by decide +kernel
+private theorem shiftS_regs : ∀ r ∈ allXRegs, shiftS.reg r = some (.reg r) := by native_decide
 
 omit [Host] in
 private theorem lenBits (h : InsDPre ps m) : m.regs.X1.toBitVec = BitVec.ofNat 64 ps.length := by
@@ -249,7 +249,7 @@ private theorem shiftLoop (hp : Placed code c) (h : InsDPre ps m) {st : MachineS
   let o := 8 * (j - 1)
   have ho : o + 16 ≤ 1808 := by dsimp [o]; omega
   let env := Env.ofMachine st.data [(off (ptr m) o, 16)]
-  have hwf : env.WF := chunkWF h L.cm ho (by decide)
+  have hwf : env.WF := chunkWF h L.cm ho (by native_decide)
   have hAL := loadAddr_eval (env := env) (T := ps.length) (j := j) (p := ptr m)
     L.cm.x8 (by omega) htop hT L.x13 L.x14 (L.x11.trans (bitsDelta htop hT))
   have hAS := storeAddr_eval (env := env) (j := j) (p := ptr m)
@@ -276,7 +276,7 @@ private theorem shiftLoop (hp : Placed code c) (h : InsDPre ps m) {st : MachineS
     rwa [off_zero]
   have hjoff : o + 8 = 8 * j := by dsimp [o]; omega
   have hw' := wordAt_write hm' (r := 0) (o := 8)
-    (show env.regions[0]? = some (off (ptr m) o, 16) from rfl) (by decide) hw
+    (show env.regions[0]? = some (off (ptr m) o, 16) from rfl) (by native_decide) hw
   change NativeRustcVm.WordAt st'.data.dmem (off (off (ptr m) o) 8)
     (UInt64.ofBitVec (env.load 0 0 8)) at hw'
   rw [off_off, hjoff, hload, UInt64.ofBitVec_toBitVec] at hw'
@@ -370,7 +370,7 @@ private theorem startInsert (hp : Placed code c) (h : InsDPre ps m) {st : Machin
     change (if CmpOp.apply .ult .W64 st.data.regs.X1.toBitVec (BitVec.ofNat 64 225)
       then st.data.regs.X1.toBitVec else BitVec.ofNat 64 225) = _
     rw [hlen]
-    have hlt := natLT (x := ps.length) (y := 225) (by omega) (by decide)
+    have hlt := natLT (x := ps.length) (y := 225) (by omega) (by native_decide)
     by_cases hlt' : ps.length < 225
     · simp [hlt, hlt']
     · have heq : ps.length = 225 := by omega
@@ -468,7 +468,7 @@ private theorem scan (hp : Placed code c) (h : InsDPre ps m) {st : MachineState}
     Eventually (step1 Host.exe) (Goal ps m) st := by
   have hT : ps.length < 226 := h.2.2.1
   let env := Env.ofMachine st.data [(off (ptr m) (8 * i), 8)]
-  have hwf : env.WF := chunkWF h hc (o := 8 * i) (n := 8) (by omega) (by decide)
+  have hwf : env.WF := chunkWF h hc (o := 8 * i) (n := 8) (by omega) (by native_decide)
   have hA := scanAddr_eval (env := env) (p := ptr m) (j := i) hc.x8 (by omega)
     (congrArg UInt64.toBitVec hc.x0) h9
   have hm : Match env scanS st.data :=
@@ -583,7 +583,7 @@ theorem insD_spec (hp : Placed code c) (ps : List UInt64) :
   have hT : ps.length < 226 := h.2.2.1
   simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs,
     show (m.regs.getXReg .X1).toBitVec = _ from lenBits h,
-    natEQ (x := ps.length) (y := 0) (by omega) (by decide)] at hpc'
+    natEQ (x := ps.length) (y := 0) (by omega) (by native_decide)] at hpc'
   by_cases hn : ps.length = 0
   · have hpc7 : st.pc = Host.addrOf (c + b7Offset) := by
       simpa only [hn, decide_true, ↓reduceIte, hp.label (j := b7Offset) label_7_at] using hpc'

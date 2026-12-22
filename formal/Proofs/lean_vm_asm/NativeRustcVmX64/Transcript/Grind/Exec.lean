@@ -34,7 +34,7 @@ public theorem ok_b0 : ProOk 80 0 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 80) ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 40) ∧
     (after b0 entryS).reg .rsi = some (.reg .rdi) ∧
-    (after b0 entryS).reg .rbx = some (.reg .rdi) := by decide +kernel
+    (after b0 entryS).reg .rbx = some (.reg .rdi) := by native_decide
 
 public theorem exit_b1 : exec b1 bodyS = some (after b1 bodyS,
     .cond (.cmp .eq .W8 (.load 0 40 1) (.lit 0)) NativeRustcVmX64.Vm.TStateGrind.label_2) :=
@@ -46,12 +46,12 @@ public theorem ok_b2 : MidOk 80 0 slots (after b2 (after b1 bodyS)) = true ∧
     (after b2 (after b1 bodyS)).reg .rsi = some (.ptr 0 16) ∧
     (∀ i < 8, findWrite 0 (16 + i) (after b2 (after b1 bodyS)).mem = some (.load 0 48 8, i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b2 (after b1 bodyS)).mem = some (.load 0 56 8, i)) ∧
-    (∀ i < 8, findWrite 0 (32 + i) (after b2 (after b1 bodyS)).mem = some (.load 0 64 8, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (32 + i) (after b2 (after b1 bodyS)).mem = some (.load 0 64 8, i)) := by native_decide
 
 public theorem end_b3 : EpiOk 80 slots (after b3 bodyS) = true ∧ (after b3 bodyS).mem = [] ∧
-    (after b3 bodyS).reg .rax = some okSym := by decide +kernel
+    (after b3 bodyS).reg .rax = some okSym := by native_decide
 
 public theorem end_b4 : EpiOk 80 slots (after b4 (after b1 bodyS)) = true ∧ (after b4 (after b1 bodyS)).mem = [] ∧
-    (after b4 (after b1 bodyS)).reg .rax = some (.lit 0) := by decide +kernel
+    (after b4 (after b1 bodyS)).reg .rax = some (.lit 0) := by native_decide
 
 end NativeRustcVmX64.Transcript.Grind

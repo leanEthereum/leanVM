@@ -43,9 +43,9 @@ keeps SP, X29 and the registers of the node's bytes after `k`. -/
         decide (i ≤ k) || S'.reg (nodeRegs.getD i .X0) == some (.reg (nodeRegs.getD i .X0))
   | _ => false
 
-theorem cmp_ok : ∀ k < 20, cmpOk k = true := by decide +kernel
+theorem cmp_ok : ∀ k < 20, cmpOk k = true := by native_decide
 
-theorem cmp_length : ∀ k < 20, (cmpBlock k).length = 3 := by decide +kernel
+theorem cmp_length : ∀ k < 20, (cmpBlock k).length = 3 := by native_decide
 
 theorem cmp_in_code : ∀ k < 20, (cmpBlock k).IsInfixAt code (b52Offset + 3 * k) := by
   intro k hk
@@ -71,7 +71,7 @@ theorem cmp_in_code : ∀ k < 20, (cmpBlock k).IsInfixAt code (b52Offset + 3 * k
   · exact b70_in_code
   · exact b71_in_code
 
-theorem b72Offset_eq : b72Offset = b52Offset + 3 * 20 := by decide
+theorem b72Offset_eq : b72Offset = b52Offset + 3 * 20 := by native_decide
 
 /-! ## Bytes -/
 
@@ -139,9 +139,9 @@ theorem next (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {v : List UInt8}
   refine blk r hp b51_in_code (List.cons_ne_nil _ _) run_b51 hwf (post_match hpre hK)
     fun st hm hpc ↦ .done _ ?_
   have hd := hm.dmem_eq hwf rfl
-  have hF := Run.Frame.of_match r hpre hK.frame hm hwf rfl rfl (by decide)
+  have hF := Run.Frame.of_match r hpre hK.frame hm hwf rfl rfl (by native_decide)
   have hI : r.Inputs st.data := ⟨hd ▸ hK.inputs.1, hd ▸ hK.inputs.2⟩
-  have hregs := regs_load hm (o := 6368) (by decide) hv hV
+  have hregs := regs_load hm (o := 6368) (by native_decide) hv hV
   have hc : (SBool.cmp .eq .W64 (.reg .X22) (.lit 32)).not.eval (r.env m) = decide (z + 1 ≠ 32) := by
     simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine_regs]
     rw [hK.x22]
@@ -254,7 +254,7 @@ theorem cmp_from (hp : Placed code r.k) (hpre : r.Pre) (v : List UInt8) :
     refine blk r hp b72_in_code (List.cons_ne_nil _ _) run_b72 hwf hm0 fun st hm hpc ↦
       pc_at ((show st.pc = _ from hpc).trans (labelAt r hp b74_in_code rfl))
         (done_of_epilogue r hp hpre st.data (Run.Frame.of_match r hpre hF hm hwf rfl rfl
-          (by decide)) ?_)
+          (by native_decide)) ?_)
     exact UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
   | succ n ih =>
     intro k hk m h hpre'

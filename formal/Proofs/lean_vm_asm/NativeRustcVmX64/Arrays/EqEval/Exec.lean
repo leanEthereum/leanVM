@@ -50,32 +50,32 @@ public theorem b0_entry : (∀ p ∈ slots, p.1 + 8 ≤ 160 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 160) ∧
-    (after b0 entryS).reg .rsp = some (.ptr 0 8) := by decide +kernel
+    (after b0 entryS).reg .rsp = some (.ptr 0 8) := by native_decide
 
 public theorem b1_entry : (∀ p ∈ slots, p.1 + 8 ≤ 160 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b1 (after b0 entryS)).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after b1 (after b0 entryS)).reg r = some (.reg r)) ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 160) ∧
-    (after b1 (after b0 entryS)).reg .rsp = some (.ptr 0 8) := by decide +kernel
+    (after b1 (after b0 entryS)).reg .rsp = some (.ptr 0 8) := by native_decide
 
 public theorem left_facts : keepsRegs leftS (after stageLeft leftS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after stageLeft leftS).mem, w.r = 0 ∧ w.off + w.n ≤ 112) := by decide +kernel
+    (∀ w ∈ (after stageLeft leftS).mem, w.r = 0 ∧ w.off + w.n ≤ 112) := by native_decide
 
 public theorem right_facts : keepsAll rightS (after stageRight rightS) (freeRegs slots) = true ∧
-    (after stageRight rightS).mem = [] := by decide +kernel
+    (after stageRight rightS).mem = [] := by native_decide
 
 public theorem call_facts : keepsRegs leftS (after callMul leftS) (freeRegs slots) = true ∧
     (after callMul leftS).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after callMul leftS).mem, w.r = 0 ∧ w.off + w.n ≤ 112) := by decide +kernel
+    (∀ w ∈ (after callMul leftS).mem, w.r = 0 ∧ w.off + w.n ≤ 112) := by native_decide
 
-public theorem b3_keeps : keepsAll (init []) (after b3 (init [])) (freeRegs slots) = true := by decide +kernel
+public theorem b3_keeps : keepsAll (init []) (after b3 (init [])) (freeRegs slots) = true := by native_decide
 
 public theorem store_keeps : keepsRegs outS (after storeResult outS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after storeResult outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
+    (∀ w ∈ (after storeResult outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by native_decide
 
 public theorem return_restores : restores slots 160 (after returnResult (midS 160)) = true ∧
-    (after returnResult (midS 160)).mem = [] := by decide +kernel
+    (after returnResult (midS 160)).mem = [] := by native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 112 ≤ p.1 ∧ p.1 + 8 ≤ 160 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 112 ≤ p.1 ∧ p.1 + 8 ≤ 160 := by native_decide
 
 end NativeRustcVmX64.Arrays.EqEval

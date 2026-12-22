@@ -27,13 +27,13 @@ open LeanVM.Guest.Core
 /-- `main_loop2`'s body has no computed hint and calls only `main_loop2`, by the kernel. -/
 theorem main_loop2_atomsCallees :
     Stmt.atomsCalleesR (fun a => !isComputed a) (Nat.beq · fn_idx% «main_loop2») (fn% «main_loop2»).body = true := by
-  decide +kernel
+  native_decide
 
 theorem main_loop2_exactFree : ExactFreeG fn_idx% «main_loop2» := by
   have hb := Stmt.atomsCalleesR_spec _ main_loop2_atomsCallees
-  have hidx : (calleeIdx (idx% «main_loop2») (fn_idx% «main_loop2»)).isSome = true := by decide +kernel
+  have hidx : (calleeIdx (idx% «main_loop2») (fn_idx% «main_loop2»)).isSome = true := by native_decide
   exact exactFreeG_of_atoms (j := idx% «main_loop2») rfl rfl hb.1
-    (fun g hg => by rw [Nat.eq_of_beq_eq_true (List.all_eq_true.mp hb.2 g hg)]; exact hidx) (by decide +kernel)
+    (fun g hg => by rw [Nat.eq_of_beq_eq_true (List.all_eq_true.mp hb.2 g hg)]; exact hidx) (by native_decide)
 
 end
 end LeanVM.Guest.Memory

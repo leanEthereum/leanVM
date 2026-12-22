@@ -61,10 +61,10 @@ theorem FullScratch.keep (s : FullScratch m r P d)
     intro j hj
     rw [off_add, h _ (by omega), ← off_add]
     exact hw j hj
-  exact ⟨keepBytes (by rw [length_wordBytes]; decide) s.s8,
-    keepBytes (by rw [length_wordBytes]; decide) s.s16,
-    keepBytes (by rw [length_wordBytes]; decide) s.s24,
-    keepBytes (by decide) s.s36, keepBytes (by rw [length_wordBytes]; decide) s.s40,
+  exact ⟨keepBytes (by rw [length_wordBytes]; native_decide) s.s8,
+    keepBytes (by rw [length_wordBytes]; native_decide) s.s16,
+    keepBytes (by rw [length_wordBytes]; native_decide) s.s24,
+    keepBytes (by native_decide) s.s36, keepBytes (by rw [length_wordBytes]; native_decide) s.s40,
     keepBytes (by rw [length_wordBytes]) s.s48⟩
 
 /-- A lane path only changes caller-saved registers, its lane, and its control state. -/

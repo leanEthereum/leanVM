@@ -108,7 +108,7 @@ theorem roundConstsSize_eq : roundConstsSize = 192 := by
   rfl
 theorem frameCtxBytes_eq : frameCtxBytes = NativeRustc.Sphincs.frame := tableAt_of_dataAt frame_data
 theorem frameCtxBytes_length : frameCtxBytes.length = frameCtxSize := by
-  rw [frameCtxBytes_eq]; decide +kernel
+  rw [frameCtxBytes_eq]; native_decide
 
 private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : List UInt8}
     {initState : MachineData} {stackSpan : Nat}

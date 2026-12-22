@@ -83,7 +83,7 @@ theorem ok3 : let s := after b3 eqS
       (∀ w ∈ s.mem, w.r = 0 ∧ 184 ≤ w.off ∧ w.off + w.n ≤ frameBytes) ∧
       (∀ i < 6, WordSet s 0 (240 + 8 * i) (.load 0 (40 + 8 * i) 8)) ∧
       unchanged s [.rbx, .r13, .r14, .rbp, .r12, .rdx] ∧ s.reg .rsi = some (.ptr 0 240) := by
-  rw [after_eq e3]; decide +kernel
+  rw [after_eq e3]; native_decide
 
 theorem exit6 : exec b6 bodyS = some (after b6 bodyS, .call NativeRustcVmX64.Vm.EWMul.entryLabel) :=
   e6.trans (by rw [after_eq e6])
@@ -91,7 +91,7 @@ theorem ok6 : let s := after b6 bodyS
     MidOk frameBytes 0 savedSlots s = true ∧ s.mem = [{ r := 0, off := 0, n := 8, v := .retAddr }] ∧
       regs s [(.r15, lane3), (.rdx, addS (.reg .r12) (scale8 lane3)),
         (.r12, .ptr 0 8), (.rdi, .ptr 0 8)] ∧ unchanged s [.rsi, .rbx, .r13, .r14, .rbp] := by
-  rw [after_eq e6]; decide +kernel
+  rw [after_eq e6]; native_decide
 
 theorem exit7 : exec b7 bodyS = some (after b7 bodyS, .cond (lt25 104) label_7) :=
   e7.trans (by rw [after_eq e7])
@@ -99,7 +99,7 @@ theorem ok7 : let s := after b7 bodyS
     MidOk frameBytes 8 savedSlots s = true ∧ s.mem = [] ∧
       regs s [(.rcx, .load 0 8 8), (.rdi, .load 0 16 8), (.r8, .load 0 24 8)] ∧
       unchanged s [.rbx, .r13, .r14, .rbp, .r15, .r12] := by
-  rw [after_eq e7]; decide +kernel
+  rw [after_eq e7]; native_decide
 
 theorem exit8 : exec b8 slot1S = some (after b8 slot1S, .call NativeRustcVmX64.Vm.EWMul.entryLabel) :=
   e8.trans (by rw [after_eq e8])
@@ -108,7 +108,7 @@ theorem ok8 : let s := after b8 slot1S
       regs s [(.rdx, addS (.load 0 96 8) (scale8 (.reg .r15))), (.r15, .reg .rdi),
         (.rdi, .ptr 0 8), (.rsi, .ptr 0 264), (.rbx, .reg .rcx), (.r12, .reg .r8)] ∧
       unchanged s [.r13, .r14, .rbp] := by
-  rw [after_eq e8]; decide +kernel
+  rw [after_eq e8]; native_decide
 
 theorem exit9 : exec b9 bodyS = some (after b9 bodyS, .fall) := e9.trans (by rw [after_eq e9])
 theorem ok9 : let s := after b9 bodyS
@@ -116,13 +116,13 @@ theorem ok9 : let s := after b9 bodyS
       regs s [(.r8, xorS (.reg .r12) (.load 0 24 8)), (.rdi, xorS (.reg .r15) (.load 0 16 8)),
         (.rcx, xorS (.reg .rbx) (.load 0 8 8)), (.rbx, .load 0 32 8)] ∧
       unchanged s [.r13, .r14, .rbp] := by
-  rw [after_eq e9]; decide +kernel
+  rw [after_eq e9]; native_decide
 
 theorem exit10 : exec b10 bodyS = some (after b10 bodyS, .fall) := e10.trans (by rw [after_eq e10])
 theorem ok10 : let s := after b10 bodyS
     MidOk frameBytes 8 savedSlots s = true ∧ s.mem = [] ∧
       s.reg .rsi = some (.ptr 0 184) ∧ unchanged s [.rbx, .r13, .r14, .rbp, .rcx, .rdi, .r8] := by
-  rw [after_eq e10]; decide +kernel
+  rw [after_eq e10]; native_decide
 
 theorem exit11 : exec b11 bodyS = some (after b11 bodyS, .fall) := e11.trans (by rw [after_eq e11])
 theorem ok11 : let s := after b11 bodyS
@@ -133,7 +133,7 @@ theorem ok11 : let s := after b11 bodyS
       WordSet s 0 152 (addS (.reg .rbp) (.lit 1)) ∧
       WordSet s 0 176 (.reg .r13) ∧ WordSet s 0 168 (.reg .rdi) ∧
       s.reg .r15 = some (.lit 0) ∧ unchanged s [.rbx, .r13, .rcx, .rdi, .r8, .rsi] := by
-  rw [after_eq e11]; decide +kernel
+  rw [after_eq e11]; native_decide
 
 theorem exit12 : exec b12 cellS = some (after b12 cellS, .call NativeRustcVmX64.Vm.EWMul.entryLabel) :=
   e12.trans (by rw [after_eq e12])
@@ -144,7 +144,7 @@ theorem ok12 : let s := after b12 cellS
       regs s [(.rdx, addS (.reg .r15) (.reg .r13)), (.rdi, .ptr 0 8),
         (.r13, .load 1 0 8), (.r14, .load 1 8 8), (.rbp, .load 1 16 8),
         (.rbx, .reg .rcx), (.r12, .reg .r8)] ∧ unchanged s [.rsi, .r15] := by
-  rw [after_eq e12]; decide +kernel
+  rw [after_eq e12]; native_decide
 
 theorem exit13 : exec b13 storeS = some (after b13 storeS, .cond sliceNe label_9) :=
   e13.trans (by rw [after_eq e13])
@@ -157,7 +157,7 @@ theorem ok13 : let s := after b13 storeS
       regs s [(.r8, .reg .r12), (.rdi, .load 0 168 8), (.rcx, .reg .rbx),
         (.rbx, .load 0 32 8), (.rsi, .ptr 0 184), (.r13, .load 0 176 8),
         (.r15, addS (.lit 24) (.reg .r15))] := by
-  rw [after_eq e13]; decide +kernel
+  rw [after_eq e13]; native_decide
 
 theorem exit14 : exec b14 bodyS = some (after b14 bodyS, .cond laneNe label_3) :=
   e14.trans (by rw [after_eq e14])
@@ -166,14 +166,14 @@ theorem ok14 : let s := after b14 bodyS
       regs s [(.rdx, .reg .rsi), (.r13, .load 0 144 8), (.r14, .load 0 160 8),
         (.r12, .load 0 128 8), (.rsi, .ptr 0 240), (.rbp, .load 0 152 8)] ∧
       unchanged s [.rbx] := by
-  rw [after_eq e14]; decide +kernel
+  rw [after_eq e14]; native_decide
 
 end
 
 public section
 
-theorem slots_le : ∀ p ∈ savedSlots, p.1 + 8 ≤ frameBytes := by decide +kernel
-theorem slots_ge : ∀ p ∈ savedSlots, 304 ≤ p.1 := by decide +kernel
+theorem slots_le : ∀ p ∈ savedSlots, p.1 + 8 ≤ frameBytes := by native_decide
+theorem slots_ge : ∀ p ∈ savedSlots, 304 ≤ p.1 := by native_decide
 
 theorem ok_b0 : let s := after b0 entryS
     ProOk frameBytes 0 savedSlots s = true ∧
@@ -182,7 +182,7 @@ theorem ok_b0 : let s := after b0 entryS
       s.reg .r13 = some (.reg .rdx) ∧ s.reg .r12 = some (.reg .rcx) ∧
       s.reg .rdi = some (.reg .rdi) ∧ s.reg .rsi = some (.reg .rsi) ∧
       s.reg .rdx = some (.ptr 0 40) ∧ s.reg .rcx = some (.lit 2) := by
-  rw [after_eq e0]; decide +kernel
+  rw [after_eq e0]; native_decide
 
 theorem exit_b0 : exec b0 entryS = some (after b0 entryS,
     .call NativeRustcVmX64.Vm.EqKernel.entryLabel) := e0.trans (by rw [after_eq e0])
@@ -193,7 +193,7 @@ theorem ok_b1 : let s := after b1 bodyS
       WordSet s 0 88 (.reg .rax) ∧ s.reg .rbx = some (.reg .rbx) ∧
       s.reg .r14 = some (.reg .r14) ∧ s.reg .r13 = some (.reg .r13) ∧
       s.reg .r12 = some (.reg .r12) := by
-  rw [after_eq e1]; decide +kernel
+  rw [after_eq e1]; native_decide
 
 theorem exit_b1 : exec b1 bodyS = some (after b1 bodyS,
     .cond (SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not NativeRustcVmX64.Vm.SlotWeights.label_10) :=
@@ -215,9 +215,9 @@ theorem ok_b2 {n : Nat} (hn : n = 25 ∨ n = 50) : let s := after b2 (zeroS n)
       s.reg .rdx = some (.ptr 0 184) := by
   rcases hn with rfl | rfl
   · rw [after_eq e2_25]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> native_decide
   · rw [after_eq e2_50]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> native_decide
 
 theorem exit_b2 {n : Nat} (hn : n = 25 ∨ n = 50) :
     exec b2 (zeroS n) = some (after b2 (zeroS n), .fall) := by
@@ -229,7 +229,7 @@ theorem ok_b15 : let s := after b15 bodyS
     EpiOk frameBytes savedSlots s = true ∧ s.mem = [] ∧
       s.reg .rax = some (.bin .merge .W8 (.load 0 88 8)
         (.bin .and .W8 (.load 0 88 8) (.lit 1))) := by
-  rw [after_eq e15]; decide +kernel
+  rw [after_eq e15]; native_decide
 
 theorem exit_b15 : exec b15 bodyS = some (after b15 bodyS, .ret (.load 0 352 8)) :=
   e15.trans (by rw [after_eq e15])

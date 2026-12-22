@@ -36,7 +36,7 @@ theorem fp_ready {m m' : MachineData} {S : SState} (hm : Match (sideEnv m0 m) S 
     reg_ptr (x := .X2) 6584 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X3) 6680 hm (hr.get (by simp [fpRegs])),
     reg_ptr (x := .X4) 6704 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X5) 6656 hm (hr.get (by simp [fpRegs])),
     reg_ptr (x := .X6) 5072 hm (hr.get (by simp [fpRegs])), reg_ptr (x := .X7) 5096 hm (hr.get (by simp [fpRegs])), ?_⟩
-  rw [write_arg hm hf hw (by decide : (0, Sym.ptr 0 5120) ∈ [(0, Sym.ptr 0 5120)]) (by decide),
+  rw [write_arg hm hf hw (by decide : (0, Sym.ptr 0 5120) ∈ [(0, Sym.ptr 0 5120)]) (by native_decide),
     UInt64.toBitVec_ofBitVec]
   exact read_ptr 5120
 
@@ -76,26 +76,26 @@ theorem fp_call (h : VerifyBusBalancePre a s0 L m0)
     fun _ _ hle ↦ loc_inOk h hf le_fp hle
   have inEW : ∀ o n, o + 24*n ≤ 7072 → (6784+72 ≤ o ∨ o+24*n ≤ 6784) →
       EWsOk st.data (loc m0 o) n fingerprintsStack ∧ Apart (loc m0 6784) 72 (loc m0 o) (24*n) :=
-    fun _ _ hle hap ↦ ⟨localIn _ _ hle, loc_apart' hS (by decide) hle hap⟩
+    fun _ _ hle hap ↦ ⟨localIn _ _ hle, loc_apart' hS (by native_decide) hle hap⟩
   have hP : FingerprintsPre st.data := by
     unfold FingerprintsPre
     simp only [A.x0, A.x1, A.x2, A.x3, A.x4, A.x5, A.x6, A.x7, A.arg]
-    refine ⟨hf.stackOk hS rfl le_fp, ?_, localIn 6784 72 (by decide), ?_⟩
+    refine ⟨hf.stackOk hS rfl le_fp, ?_, localIn 6784 72 (by native_decide), ?_⟩
     · rw [hf.sp, ← show loc m0 0 = base m0 7072 from Bus.add_zero' _]
-      exact (localIn 0 8 (by decide)).1
+      exact (localIn 0 8 (by native_decide)).1
     · intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact inEW 3096 6 (by decide) (by decide)
-      · exact inEW 6584 3 (by decide) (by decide)
-      · exact inEW 6680 1 (by decide) (by decide)
-      · exact inEW 6704 1 (by decide) (by decide)
-      · exact inEW 6656 1 (by decide) (by decide)
-      · exact inEW 5072 1 (by decide) (by decide)
-      · exact inEW 5096 1 (by decide) (by decide)
-      · exact inEW 5120 1 (by decide) (by decide)
+      · exact inEW 3096 6 (by native_decide) (by native_decide)
+      · exact inEW 6584 3 (by native_decide) (by native_decide)
+      · exact inEW 6680 1 (by native_decide) (by native_decide)
+      · exact inEW 6704 1 (by native_decide) (by native_decide)
+      · exact inEW 6656 1 (by native_decide) (by native_decide)
+      · exact inEW 5072 1 (by native_decide) (by native_decide)
+      · exact inEW 5096 1 (by native_decide) (by native_decide)
+      · exact inEW 5120 1 (by native_decide) (by native_decide)
   refine Fr.callLocal (o := 6784) (n := 72) (X := InRange (loc m0 6784) 72)
-    hf hS.2.1 le_fp keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
+    hf hS.2.1 le_fp keep_callee (slots_lo (by native_decide)) (by native_decide) (outs_not_frame h)
     (fun _ hx ↦ .inr hx) hfp hpc hP ?_ ?_
   · intro m' hq
     unfold FingerprintsPost Changes at hq
@@ -120,10 +120,10 @@ theorem fp_track (h : VerifyBusBalancePre a s0 L m0) {start : Mem 64} {m m' : Ma
     (hf : Body m0 m) (T : SideTrack m0 start m.dmem) (sv : Saved m m')
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m fingerprintsStack)
       fingerprintsStack q ∨ InRange (loc m0 6784) 72 q)) : SideTrack m0 start m'.dmem := by
-  refine T.step (keepIv_call (pre_stack h) hf.sp le_fp hs (by decide) (not_iv (pre_stack h)
-    (by decide) (by decide) (by decide))) sv.2.2 ?_
+  refine T.step (keepIv_call (pre_stack h) hf.sp le_fp hs (by native_decide) (not_iv (pre_stack h)
+    (by native_decide) (by native_decide) (by native_decide))) sv.2.2 ?_
   exact NativeRustcVm.SameOutside.mono hs fun _ hx ↦ .inl (hx.elim (side_callee h hf le_fp)
-    (fun hx ↦ Bus.frame_inRange (pre_stack h).2.1 N_ge (loc_frame (pre_stack h) (by decide) hx)))
+    (fun hx ↦ Bus.frame_inRange (pre_stack h).2.1 N_ge (loc_frame (pre_stack h) (by native_decide) hx)))
 
 /-- The common register/stack setup for the push and pull calls. -/
 theorem front_call (h : VerifyBusBalancePre a s0 L m0)
@@ -148,40 +148,40 @@ theorem front_call (h : VerifyBusBalancePre a s0 L m0)
       Saved st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦ InRange (stackBelow st.data accumulateSideStack)
         accumulateSideStack q ∨ AccWritten m0 6752 q) → Eventually (step1 Host.exe) R ⟨m',next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have A := acc_ready hm B hr (by omega) hlen.symm (by decide)
+  have A := acc_ready hm B hr (by omega) hlen.symm (by native_decide)
   have p0 : (stackArg st.data 0).toBitVec = loc m0 6784 := by
-    rw [write_arg hm hf hw (o := 0) (v := .ptr 0 6784) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+    rw [write_arg hm hf hw (o := 0) (v := .ptr 0 6784) (by simp [accFrontSlots,accSlots]) (by native_decide), UInt64.toBitVec_ofBitVec]
     exact read_ptr _
-  have n0 : stackArg st.data 8 = 3 := write_arg hm hf hw (o := 8) (v := .lit 3) (by simp [accFrontSlots,accSlots]) (by decide)
+  have n0 : stackArg st.data 8 = 3 := write_arg hm hf hw (o := 8) (v := .lit 3) (by simp [accFrontSlots,accSlots]) (by native_decide)
   have p1 : (stackArg st.data 16).toBitVec = loc m0 3096 := by
-    rw [write_arg hm hf hw (o := 16) (v := .ptr 0 3096) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+    rw [write_arg hm hf hw (o := 16) (v := .ptr 0 3096) (by simp [accFrontSlots,accSlots]) (by native_decide), UInt64.toBitVec_ofBitVec]
     exact read_ptr _
-  have n1 : stackArg st.data 24 = 16 := write_arg hm hf hw (o := 24) (v := .lit 16) (by simp [accFrontSlots,accSlots]) (by decide)
+  have n1 : stackArg st.data 24 = 16 := write_arg hm hf hw (o := 24) (v := .lit 16) (by simp [accFrontSlots,accSlots]) (by native_decide)
   have pb : (stackArg st.data 32).toBitVec = loc m0 6952 := by
-    rw [write_arg hm hf hw (o := 32) (v := .ptr 0 6952) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+    rw [write_arg hm hf hw (o := 32) (v := .ptr 0 6952) (by simp [accFrontSlots,accSlots]) (by native_decide), UInt64.toBitVec_ofBitVec]
     exact read_ptr _
   have pp : (stackArg st.data 40).toBitVec = loc m0 3560 := by
-    rw [write_arg hm hf hw (o := 40) (v := .reg .X23) (by simp [accFrontSlots,accSlots]) (by decide)]
+    rw [write_arg hm hf hw (o := 40) (v := .reg .X23) (by simp [accFrontSlots,accSlots]) (by native_decide)]
     exact B.point
   have np : (stackArg st.data 48).toNat = pt.size := by
-    rw [write_arg hm hf hw (o := 48) (v := .reg .X21) (by simp [accFrontSlots,accSlots]) (by decide)]
+    rw [write_arg hm hf hw (o := 48) (v := .reg .X21) (by simp [accFrontSlots,accSlots]) (by native_decide)]
     exact B.count
   have pr : (stackArg st.data 56).toBitVec = loc m0 (3480+24*i) := by
-    rw [write_arg hm hf hw (o := 56) (v := .ptr 0 (3480+24*(i : Int))) (by simp [accFrontSlots,accSlots]) (by decide), UInt64.toBitVec_ofBitVec]
+    rw [write_arg hm hf hw (o := 56) (v := .ptr 0 (3480+24*(i : Int))) (by simp [accFrontSlots,accSlots]) (by native_decide), UInt64.toBitVec_ofBitVec]
     exact (by
       rw [show (3480+24*(i : Int)) = ((3480+24*i : Nat) : Int) from by push_cast; rfl]
       exact read_ptr _)
   have hp := I.pt_size
-  refine acc_call h hacc hf hpc A (by omega) hit (by decide) hol (by decide) hSL hSLs hF hfit
+  refine acc_call h hacc hf hpc A (by omega) hit (by native_decide) hol (by native_decide) hSL hSLs hF hfit
     (by omega) ?_ ?_ ?_ ?_ ?_ ?_ cont
   · intro _
     rw [p0,n0]
-    exact acc_local h hf (by decide) (by decide) (.inr (by decide))
+    exact acc_local h hf (by native_decide) (by native_decide) (.inr (by native_decide))
   · rw [p1,n1]
-    exact acc_local h hf (by decide) (by decide) (.inl (by decide))
-  · rw [pb]; exact acc_local h hf (by decide) (by decide) (.inr (by decide))
-  · rw [pp,np]; exact acc_local h hf (by decide) (by omega) (.inl (by omega))
-  · rw [pr]; exact acc_local h hf (by decide) (by omega) (.inl (by omega))
+    exact acc_local h hf (by native_decide) (by native_decide) (.inl (by native_decide))
+  · rw [pb]; exact acc_local h hf (by native_decide) (by native_decide) (.inr (by native_decide))
+  · rw [pp,np]; exact acc_local h hf (by native_decide) (by omega) (.inl (by omega))
+  · rw [pr]; exact acc_local h hf (by native_decide) (by omega) (.inl (by omega))
   · unfold accArgs
     rw [slice_of_ewsAt (p0 ▸ fp) (by rw [n0,hfps]; rfl),
       slice_of_ewsAt (p1 ▸ I.weights) (by rw [n1,I.w_size]; rfl), pb,

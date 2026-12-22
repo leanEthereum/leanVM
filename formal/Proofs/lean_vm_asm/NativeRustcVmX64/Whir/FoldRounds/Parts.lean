@@ -45,7 +45,7 @@ theorem alpha_range (h : FoldRoundsPre a s w m) {q : BitVec 64} :
 
 private theorem count_range (h : FoldRoundsPre a s w m) {q : BitVec 64} :
     InRange (off (pA m) 24) 8 q → InRange (pA m) stateBytes q :=
-  Transcript.inRange_of_off (hp h).2.1 (by decide)
+  Transcript.inRange_of_off (hp h).2.1 (by native_decide)
 
 private theorem frame_range (h : FoldRoundsPre a s w m) {q : BitVec 64} :
     InRange (fb m) 96 q → InRange (stackBelow m foldRoundsStack) foldRoundsStack q :=
@@ -143,8 +143,8 @@ theorem call_pre (h : FoldRoundsPre a s w m) (hh : HeadAt m w d) : SumcheckPlain
       Apart (alphaA m w) (24 * count m) b l := NativeRustcVm.Apart.mono h hlo hhi le_rfl le_rfl
   have ha : Apart (alphaA m w) (24 * count m) (stackBelow d sumcheckPlainStack)
       (sumcheckPlainStack + 8) := subApart (Transcript.apart_callee hwp.2.2.2.2.1 hs hn hN)
-  have hlocal := c.localOk hh.frame.kept hs hN (ob := 32) (l := 32) (by decide) (by decide)
-  have hclaim := c.localOk hh.frame.kept hs hN (ob := 8) (l := 24) (by decide) (by decide)
+  have hlocal := c.localOk hh.frame.kept hs hN (ob := 32) (l := 32) (by native_decide) (by native_decide)
+  have hclaim := c.localOk hh.frame.kept hs hN (ob := 8) (l := 24) (by native_decide) (by native_decide)
   have apartLocal (o sz : Nat) (hb : o + sz ≤ 96) :
       Apart (off (fb m) o) sz (alphaA m w) (24 * count m) := by
     apply NativeRustcVm.Apart.symm
@@ -161,8 +161,8 @@ theorem call_pre (h : FoldRoundsPre a s w m) (hh : HeadAt m w d) : SumcheckPlain
   unfold SumcheckPlainPre SumcheckOk SumcheckClaimOk
   rw [hh.rsi, hh.rdi, hh.r8, hh.rcx, hh.r9, hh.rdx]
   refine ⟨⟨c.stackOk hh.frame.kept hs hN, c.rcAt hs' hs hN, init_transcript h hh,
-    c.tstateOk hs hN, by decide, by decide, hlocal, ?_, apartLocal 32 32 (by decide), ?_⟩,
-    ⟨hh.claim, hclaim, localApart, apartLocal 8 24 (by decide)⟩⟩
+    c.tstateOk hs hN, by native_decide, by native_decide, hlocal, ?_, apartLocal 32 32 (by native_decide), ?_⟩,
+    ⟨hh.claim, hclaim, localApart, apartLocal 8 24 (by native_decide)⟩⟩
   · refine ⟨?_, NativeRustcVm.NoWrap.sub hwp.2.1 htotal, subApart hwp.2.2.1,
       subApart hwp.2.2.2.1, ha, subApart hwp.2.2.2.2.2⟩
     intro i hi
@@ -182,12 +182,12 @@ theorem call_pre (h : FoldRoundsPre a s w m) (hh : HeadAt m w d) : SumcheckPlain
       rcases har with rfl | rfl | rfl | rfl | rfl | rfl
       · exact ⟨(tA m, tstateBytes), by simp, le_rfl, le_rfl⟩
       · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
-      · obtain ⟨r, hr, h1, h2⟩ := c.got_local (ob := 32) (n := 32) (by decide)
+      · obtain ⟨r, hr, h1, h2⟩ := c.got_local (ob := 32) (n := 32) (by native_decide)
         exact ⟨r, by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
           rcases hr with rfl | rfl | rfl | rfl <;> simp [rc_mem_rodata], h1, h2⟩
       · exact ⟨(pA m, stateBytes), by simp, hlo, hhi⟩
-      · obtain ⟨r, hr, h1, h2⟩ := c.got_local (ob := 8) (n := 24) (by decide)
+      · obtain ⟨r, hr, h1, h2⟩ := c.got_local (ob := 8) (n := 24) (by native_decide)
         exact ⟨r, by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
           rcases hr with rfl | rfl | rfl | rfl <;> simp [rc_mem_rodata], h1, h2⟩

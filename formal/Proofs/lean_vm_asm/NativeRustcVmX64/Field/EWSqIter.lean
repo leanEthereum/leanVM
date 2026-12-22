@@ -50,7 +50,7 @@ private theorem Cursor.updated {m0 m m' : MachineData} {o o' : Nat} (h : Cursor 
   have h32 : s.2 ≥ 32 := by
     change s ∈ [(.r15, 56), (.r14, 48), (.r12, 40), (.rbx, 32)] at hs'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs'
-    rcases hs' with h | h | h | h <;> rw [h] <;> decide
+    rcases hs' with h | h | h | h <;> rw [h] <;> native_decide
   refine ⟨h8, h64, fun i hi ↦ ?_⟩
   simp only [List.length_map, List.length_range] at hi
   change m'.dmem.get? (stackBelow m0 64 + BitVec.ofNat 64 s.2 + BitVec.ofNat 64 i) = _
@@ -94,7 +94,7 @@ private theorem storesIn [Labels] {E : Env} {S : SState} {m : MachineData} {a : 
 private theorem squareBelow {m0 m : MachineData} (g : Geo (anchor m0 m) 64 ewSqIterStack)
     (f : localFrame m0 m 0) : (stackBelow m ewSquareStack).toNat = (rspOf m0).toNat - 112 := by
   have hN : 112 ≤ (rspOf m0).toNat := g.sp
-  have hSP : (rspOf m).toNat = (rspOf m0).toNat - 64 := f.1.sp_toNat g (o := 0) (by decide)
+  have hSP : (rspOf m).toNat = (rspOf m0).toNat - 64 := f.1.sp_toNat g (o := 0) (by native_decide)
   rw [stackBelow_toNat' (by change 48 ≤ (rspOf m).toNat; omega), hSP]
   change (rspOf m0).toNat - 64 - 48 = _
   omega
@@ -103,7 +103,7 @@ private theorem tempOk {m0 m : MachineData} (g : Geo (anchor m0 m) 64 ewSqIterSt
     (f : localFrame m0 m 0) : EWArgOk m (work m0) ewSquareStack := by
   have hN : 112 ≤ (rspOf m0).toNat := g.sp
   have ht : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := g.top
-  have hA : (work m0).toNat = (rspOf m0).toNat - 64 + 8 := g.addr (i := 8) (by decide)
+  have hA : (work m0).toNat = (rspOf m0).toNat - 64 + 8 := g.addr (i := 8) (by native_decide)
   have hB := squareBelow g f
   refine ⟨fun i hi ↦ ?_, ?_, ?_⟩
   · apply g.mapped
@@ -149,7 +149,7 @@ private theorem callRanges {m0 m : MachineData} (g : Geo (anchor m0 m) 64 ewSqIt
   have hs : 112 ≤ (rspOf m0).toNat := g.sp
   have ht : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := g.top
   have hb : (stackBelow m0 64).toNat = (rspOf m0).toNat - 64 := g.base
-  have hw : (work m0).toNat = (rspOf m0).toNat - 64 + 8 := g.addr (i := 8) (by decide)
+  have hw : (work m0).toNat = (rspOf m0).toNat - 64 + 8 := g.addr (i := 8) (by native_decide)
   have hc := squareBelow g f
   change InRange (stackBelow (anchor m0 m) ewSqIterStack) ewSqIterStack p ∧ _
   rw [inRange_N g, hb]
@@ -211,8 +211,8 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} {st : MachineStat
       by change reg d .r14 = input m0 + 0#64; rw [BitVec.add_zero]; exact h.r14, trivial⟩
     trivial trivial trivial
   refine exec_at (hb hp b4_in_code (List.cons_ne_nil _ _)) run_b4 hwf nofun hpc hm0 fun res hm hc ↦ ?_
-  obtain ⟨hr, hs, hso, hsv⟩ := h.frame.finishIn ga hwf hm hc rfl (by decide +kernel) (by decide +kernel)
-  have keepInput := storesIn hm hwf (rfl : E.regions[1]? = some (output m0, 24)) (by decide +kernel)
+  obtain ⟨hr, hs, hso, hsv⟩ := h.frame.finishIn ga hwf hm hc rfl (by native_decide) (by native_decide)
+  have keepInput := storesIn hm hwf (rfl : E.regions[1]? = some (output m0, 24)) (by native_decide)
   have hret : retOf A = retOf m0 := retOf_eq rfl fun j hj ↦ by
     change d.dmem.get? _ = _
     apply h.same _
@@ -225,14 +225,14 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} {st : MachineStat
       omega
   have source := loadEW (E := E) (r := 2) hv
   refine .done _ ⟨hr.trans hret, hs, ewAt_iff.mpr ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
-  · have hw := storeWord (r := 1) (o := 0) (v := .load 2 0 8) hm rfl (by decide)
-      (by decide +kernel) source.1
+  · have hw := storeWord (r := 1) (o := 0) (v := .load 2 0 8) hm rfl (by native_decide)
+      (by native_decide) source.1
     change NativeRustcVm.WordAt res.data.dmem (output m0 + 0#64) (answer m0).c0 at hw
     rwa [BitVec.add_zero] at hw
-  · exact storeWord (r := 1) (o := 8) (v := .load 2 8 8) hm rfl (by decide)
-      (by decide +kernel) source.2.1
-  · exact storeWord (r := 1) (o := 16) (v := .load 2 16 8) hm rfl (by decide)
-      (by decide +kernel) source.2.2
+  · exact storeWord (r := 1) (o := 8) (v := .load 2 8 8) hm rfl (by native_decide)
+      (by native_decide) source.2.1
+  · exact storeWord (r := 1) (o := 16) (v := .load 2 16 8) hm rfl (by native_decide)
+      (by native_decide) source.2.2
   · intro j hj
     have h24 : j < 24 := by simpa only [NativeRustcVm.length_ewBytes] using hj
     rw [keepInput _ (argOutside hi.2.1 ho.2.1 hap.symm h24)]
@@ -264,7 +264,7 @@ private theorem step (hp : Placed code k)
   refine exec_at (hb hp b2_in_code (List.cons_ne_nil _ _)) run_b2 wf (fun _ _ ↦ rfl)
     I.pc hm0 fun c hm hc ↦ ?_
   have fc : Live A c.data 64 ewSqIterStack 0 used slots := I.body.frame.frameBlock ga hm wf.toWFRo
-    (L := 8) rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (L := 8) rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have C := I.body.frameStep fc
     ((hm.regs .rbx _ rfl).trans I.body.rbx) ((hm.regs .r14 _ rfl).trans I.body.r14)
   have ptrTmp : reg c.data .rdi = work m0 := hm.regs .rdi _ rfl
@@ -272,7 +272,7 @@ private theorem step (hp : Placed code k)
   have hcount : (reg c.data .r15).toNat = n := (congrArg BitVec.toNat (hm.regs .r15 _ rfl)).trans I.count
   have gC := C.geo g
   have hP : EWSquarePre c.data := by
-    refine ⟨C.frame.1.stackOk gC (by decide), ?_, ?_⟩
+    refine ⟨C.frame.1.stackOk gC (by native_decide), ?_, ?_⟩
     · rw [ptrTmp]
       exact tempOk gC C.frame
     · rw [ptrIn]
@@ -297,10 +297,10 @@ private theorem step (hp : Placed code k)
     ⟨D.frame.1.sp, by change reg t.data .r14 = input m0 + 0#64; rw [BitVec.add_zero]; exact D.r14,
       trivial⟩ trivial trivial trivial
   refine exec_at (hb hp b3_in_code (List.cons_ne_nil _ _)) run_b3 w3 nofun pc3 m3 fun s hs hpc ↦ ?_
-  have keep := storesIn hs w3 (rfl : E3.regions[1]? = some (input m0, 24)) (by decide +kernel)
+  have keep := storesIn hs w3 (rfl : E3.regions[1]? = some (input m0, 24)) (by native_decide)
   have H : Cursor m0 s.data 8 := D.updated (fun _ hn ↦ keep _ (fun h' ↦ hn (Or.inl h')))
     (hs.kept w3) (hs.regs .rsp _ rfl)
-    (fun r hr hn ↦ hs.regs r _ (keepsExcept_reg (by decide +kernel) hr hn))
+    (fun r hr hn ↦ hs.regs r _ (keepsExcept_reg (by native_decide) hr hn))
     (hs.regs .rbx _ rfl) ((hs.regs .r14 _ (show _ = some (.ptr 1 0) by rfl)).trans
       (show input m0 + 0#64 = reg t.data .r14 by rw [BitVec.add_zero, D.r14]))
     (fun _ _ hu ↦ keep _ (offFrame g pre.2.2.1 (by omega)))
@@ -318,11 +318,11 @@ private theorem step (hp : Placed code k)
     exact hx2
   have newX : EWAt s.data.dmem (input m0) x.square := by
     refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-    · have hw := storeWord (r := 1) (o := 0) (v := .load 0 8 8) hs rfl (by decide) (by decide +kernel) v0
+    · have hw := storeWord (r := 1) (o := 0) (v := .load 0 8 8) hs rfl (by native_decide) (by native_decide) v0
       change NativeRustcVm.WordAt s.data.dmem (input m0 + 0#64) x.square.c0 at hw
       rwa [BitVec.add_zero] at hw
-    · exact storeWord (r := 1) (o := 8) (v := .load 0 16 8) hs rfl (by decide) (by decide +kernel) v1
-    · exact storeWord (r := 1) (o := 16) (v := .load 0 24 8) hs rfl (by decide) (by decide +kernel) v2
+    · exact storeWord (r := 1) (o := 8) (v := .load 0 16 8) hs rfl (by native_decide) (by native_decide) v1
+    · exact storeWord (r := 1) (o := 16) (v := .load 0 24 8) hs rfl (by native_decide) (by native_decide) v2
   have hdec : (reg s.data .r15).toNat = n - 1 := by
     rw [show reg s.data .r15 = _ from hs.regs .r15 _ rfl]
     change (BinOp.apply .sub .W64 (reg t.data .r15) (BitVec.ofNat 64 1)).toNat = _
@@ -357,7 +357,7 @@ public theorem ewSqIter_spec (hp : Placed code k)
     Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost := by
   intro m0 pre
   let n := (reg m0 .rsi).toNat
-  have g : Geo m0 64 ewSqIterStack := ⟨pre.1, by decide, by decide⟩
+  have g : Geo m0 64 ewSqIterStack := ⟨pre.1, by native_decide, by decide⟩
   rw [show Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   let E := ptrEnv m0 m0 64 [] [] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
@@ -365,7 +365,7 @@ public theorem ewSqIter_spec (hp : Placed code k)
   have hM : Match E (frameS 64) m0 := match_frame
   refine exec_then (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 wf nofun hM fun d hm hpc ↦ ?_
   have L : Live m0 d.data 64 ewSqIterStack 8 used slots := Live.start g hm wf.toWFRo rfl
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide)
   have C : Cursor m0 d.data 8 :=
     ⟨⟨⟨L.1.sp, L.1.regs, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ h ↦ h⟩, L.2⟩,
       L.1.kept, fun p hp' ↦ L.1.same _ (fun h' ↦ hp' (Or.inr h')),
@@ -395,7 +395,7 @@ public theorem ewSqIter_spec (hp : Placed code k)
     refine exec_at (hb hp b1_in_code (List.cons_ne_nil _ _)) run_b1 w1 nofun hpc
       (match_mid C.frame.1) fun s hs hpc1 ↦ ?_
     have CS : Live B s.data 64 ewSqIterStack 8 used slots := C.frame.frameBlock gd hs w1.toWFRo
-      (L := 8) rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+      (L := 8) rfl (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     have T := C.frameStep CS ((hs.regs .rbx _ rfl).trans C.rbx) ((hs.regs .r14 _ rfl).trans C.r14)
     simp only [PcOk, Nat.add_assoc, b1_next] at hpc1
     have hI : Inv m0 k n s := by

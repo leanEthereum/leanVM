@@ -68,7 +68,7 @@ private theorem labels_unique : allDistinct ((progLabels (lay.flatProg vmX64ElfS
 
 private theorem lay_ok : lay.structuralOk vmX64ElfSpec = true :=
   VmAsm.Witness.X64.structuralOk_of_linear vmX64ElfSpec lay
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) flat_bound linear_ok labels_unique
+    (by native_decide) (by native_decide) (by native_decide) flat_bound linear_ok labels_unique
 
 instance host : Host := mkX64Host vmX64ElfSpec lay lay_ok
 
@@ -178,7 +178,7 @@ private theorem nodup_of_buckets (xs : List Nat)
   | cons x xs ih =>
     have htail (i : Fin 16) : (bucket xs i).Nodup :=
       ((List.sublist_cons_self x xs).filter _).nodup (h i)
-    let i : Fin 16 := ⟨x % 16, Nat.mod_lt _ (by decide)⟩
+    let i : Fin 16 := ⟨x % 16, Nat.mod_lt _ (by native_decide)⟩
     have hhead : (x :: bucket xs i).Nodup := by
       simpa [bucket, i] using h i
     exact List.nodup_cons.mpr ⟨fun hx =>

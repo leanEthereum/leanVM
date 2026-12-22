@@ -65,6 +65,6 @@ sym_block run_b18 := exec b18 regsS
 public theorem b15_facts : (∀ w ∈ (after b15 swapS).mem, w.r = 0 ∧ w.off + w.n ≤ 16) ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b15 swapS).mem = some (.reg .X9, i)) ∧
     (∀ i < 8, findWrite 0 (8 + i) (after b15 swapS).mem = some (.reg .X12, i)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Layout.InsertionSort

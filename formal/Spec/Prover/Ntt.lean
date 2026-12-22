@@ -116,7 +116,7 @@ def levelCodes (κ k R : Nat) (g : Array E) : Array (Array K) :=
   let tws := nttTwiddles (κ + R) κ
   Array.ofFn (n := 3 * 2 ^ k) fun jl ↦
     ntt tws κ R (Array.ofFn (n := 2 ^ κ) fun v ↦
-      (g.getD (jl.val / 3 + 2 ^ k * v.val) 0).limb ⟨jl.val % 3, Nat.mod_lt _ (by decide)⟩)
+      (g.getD (jl.val / 3 + 2 ^ k * v.val) 0).limb ⟨jl.val % 3, Nat.mod_lt _ (by native_decide)⟩)
 
 /-- **A deeper level's word**: leaf `p` holds the `2^k` lanes' entries at `x_p`, three limbs
 each. -/

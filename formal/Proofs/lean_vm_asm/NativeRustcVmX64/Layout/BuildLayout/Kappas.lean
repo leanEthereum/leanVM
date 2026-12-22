@@ -55,8 +55,8 @@ theorem ite9_eval [Labels] (env : Env) (x : Sym) :
       max (x.eval env).toNat 9 := by
   show (if (!(SBool.cmp .ult .W64 x (.lit 10)).eval env) = true then x.eval env
     else (Sym.lit 9).eval env).toNat = _
-  have h10 : ((Sym.lit 10).eval env).toNat = 10 := lit_eval env (by decide)
-  have h9 : ((Sym.lit 9).eval env).toNat = 9 := lit_eval env (by decide)
+  have h10 : ((Sym.lit 10).eval env).toNat = 10 := lit_eval env (by native_decide)
+  have h9 : ((Sym.lit 9).eval env).toNat = 9 := lit_eval env (by native_decide)
   rw [ult_eval, h10]
   by_cases h : (x.eval env).toNat < 10
   · rw [decide_eq_true h]
@@ -70,7 +70,7 @@ theorem rows_le [Labels] (hc : Chk m0) : ∀ t < 6, (rowsOf m0).getD t 0 ≤ 2 ^
   rw [rows_getD m0 ht]; exact hc.2.2.2.1 t ht
 
 theorem rng1a {A q : Nat} (h : A - 1728 ≤ q) : A - 3520 ≤ q :=
-  Nat.le_trans (Nat.sub_le_sub_left (by decide) A) h
+  Nat.le_trans (Nat.sub_le_sub_left (by native_decide) A) h
 theorem rng1b {A q : Nat} (h : q < A - 1728 + 1680) (hA : 7088 ≤ A) : q < A - 48 := by
   have : A - 1728 + 1680 = A - 48 := by omega
   rwa [this] at h
@@ -79,7 +79,7 @@ theorem rng1 {A q : Nat} (h : A - 1728 ≤ q ∧ q < A - 1728 + 1680) (hA : 7088
 theorem rng2 {A q : Nat} (h : A - 3520 ≤ q ∧ q < A - 3520 + 1728) (hA : 7088 ≤ A) :
     A - 3520 ≤ q ∧ q < A - 48 := by omega
 theorem rng3a {A q : Nat} (h : A - 3520 ≤ q) : A - 7088 ≤ q :=
-  Nat.le_trans (Nat.sub_le_sub_left (by decide) A) h
+  Nat.le_trans (Nat.sub_le_sub_left (by native_decide) A) h
 theorem rng3b {A q : Nat} (h : q < A - 48) (hA : 7088 ≤ A) : q < A - 7088 + 7088 := by
   have : A - 7088 + 7088 = A := by omega
   rw [this]; omega
@@ -115,7 +115,7 @@ theorem kappas (hp : Placed code k)
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, hsi, hdx, hcx, h12, h13, hK⟩ := ok_b15
   refine exec_at (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b15 hwf (fun _ _ ↦ rfl) hpc
     (matchL hb hs.1.r13) fun st1 hm1 hpc1 ↦ ?_
-  have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by decide) hwf hm1 hok slots_le restL
+  have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by native_decide) hwf hm1 hok slots_le restL
   have hin := writesIn_of hok
   have hc := hs.1.chk
   have hr := rows_le hc
@@ -123,15 +123,15 @@ theorem kappas (hp : Placed code k)
   have hws1 : Ws st1.data.dmem (ll m0) (wsK0 m0) := by
     have := Ws.take2 (n := 12) (Ws.keep hwf hm1 hin (r := 1) rfl
       (fun p hp ↦ wsK_le p (List.mem_of_mem_take hp)) (misses_of hmiss rfl) hs.1.ws) rfl rfl
-      (w_write hm1 (r := 1) rfl (by decide) w1 (by
-        show (reg st.data .r15).toNat = _; rw [h15, row_toNat (by decide)]; rfl))
-      (w_write hm1 (r := 1) rfl (by decide) w2 (by
+      (w_write hm1 (r := 1) rfl (by native_decide) w1 (by
+        show (reg st.data .r15).toNat = _; rw [h15, row_toNat (by native_decide)]; rfl))
+      (w_write hm1 (r := 1) rfl (by native_decide) w2 (by
         rw [ite9_eval]
         show max (reg st.data .rax).toNat 9 = _
-        rw [hs.2, ← rows_getD m0 (by decide)]
+        rw [hs.2, ← rows_getD m0 (by native_decide)]
         exact (toNat_toUInt64 (by
           have := bitLength_le (k := 64) (n := (rowsOf m0).getD 5 0 - 1) (by
-            have := hr 5 (by decide); omega)
+            have := hr 5 (by native_decide); omega)
           omega)).symm))
     rwa [List.take_of_length_le (by simp)] at this
   -- the registers at the call
@@ -149,7 +149,7 @@ theorem kappas (hp : Placed code k)
     show (stackBelow st1.data 1728).toNat = _
     rw [stackBelow_callee hsp1 (by omega), stackBelow_toNat (by omega)]
   have hk48 : (off (fb m0) 64).toNat = (rspOf m0).toNat - 1728 := by
-    rw [hF.off_toNat (by decide)]; omega
+    rw [hF.off_toNat (by native_decide)]; omega
   have hl24 : (off (ll m0) 32).toNat = (ll m0).toNat + 32 := toNat_off (by omega)
   have htab := NativeVm.Model.nTables_eq_six
   have htabBytes : 8 * nTables = 48 := by rw [htab]
@@ -157,20 +157,20 @@ theorem kappas (hp : Placed code k)
     rw [hcx1, htab]
     exact natsOf_of_words (heights_words hrs hws1) (heights_lt hrs hr) (heightsF_size hrs)
   have hfm : NativeRustcVm.Mapped st1.data.dmem (fb m0) 1800 :=
-    Mapped.keeps (frame_mapped hF.stack (by decide)) hb1.fr.kept
+    Mapped.keeps (frame_mapped hF.stack (by native_decide)) hb1.fr.kept
   have hlm : NativeRustcVm.Mapped st1.data.dmem (ll m0) 5168 :=
     Mapped.keeps hF.lr.1 hb1.fr.kept
   have hpre : ColumnKappasPre st1.data := by
-    refine ⟨hb1.stackOk hF.stack (by decide), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hb1.stackOk hF.stack (by native_decide), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hdi1]
-      exact ⟨mapped_off hfm (by decide),
+      exact ⟨mapped_off hfm (by native_decide),
         (show (off (fb m0) 64).toNat + 1680 ≤ 2 ^ 64 by rw [hk48]; omega)⟩
     · rw [hdi1]
       exact (show (off (fb m0) 64).toNat + 1680 ≤ (stackBelow st1.data columnKappasStack).toNat ∨
         (stackBelow st1.data columnKappasStack).toNat + (1728 + 8) ≤ (off (fb m0) 64).toNat by
         rw [hk48, hcs]; omega)
     · rw [hcx1, htabBytes]
-      exact ⟨mapped_off hlm (by decide), (show (off (ll m0) 32).toNat + 48 ≤ 2 ^ 64 by rw [hl24]; omega)⟩
+      exact ⟨mapped_off hlm (by native_decide), (show (off (ll m0) 32).toNat + 48 ≤ 2 ^ 64 by rw [hl24]; omega)⟩
     · rw [hcx1, htabBytes]
       exact (show (off (ll m0) 32).toNat + 48 ≤ (stackBelow st1.data columnKappasStack).toNat ∨
         (stackBelow st1.data columnKappasStack).toNat + (1728 + 8) ≤ (off (ll m0) 32).toNat by
@@ -179,18 +179,18 @@ theorem kappas (hp : Placed code k)
       exact (show (off (fb m0) 64).toNat + 1680 ≤ (off (ll m0) 32).toNat ∨
         (off (ll m0) 32).toNat + 48 ≤ (off (fb m0) 64).toNat by rw [hk48, hl24]; omega)
     · rw [hheights]
-      have := heights_le hrs hr (t := opKeccak) (by decide)
-      have hq : qkeccakSlotBits < 64 := by decide
+      have := heights_le hrs hr (t := opKeccak) (by native_decide)
+      have hq : qkeccakSlotBits < 64 := by native_decide
       omega
     · rw [hdi1, hcx1, htabBytes]
       have hgbytes := got_keep hF.got hF.stack (writes := [(ll m0, layoutBytes)])
         (by simp) (by simpa using (noWrap_iff.mp hF.lr.2))
         (hb1.same.mono (by intro q h; simpa [R, SS_eq] using h))
-      apply got_callee hF.got hgbytes hb1.rsp0 hF.stack.1 (by decide)
+      apply got_callee hF.got hgbytes hb1.rsp0 hF.stack.1 (by native_decide)
       intro l hl a ha
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
       rcases ha with rfl | rfl
-      · exact got_apart_frame hF.got hF.stack hl (by decide) (by dsimp only; decide)
+      · exact got_apart_frame hF.got hF.stack hl (by native_decide) (by dsimp only; native_decide)
       · exact Transcript.Apart.sub ((hF.got.1 l hl).2.2.2 (ll m0, layoutBytes) (by simp))
           (by dsimp only; rw [hl24]; omega)
           (by change (off (ll m0) 32).toNat + 48 ≤ (ll m0).toNat + 5168

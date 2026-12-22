@@ -62,7 +62,7 @@ theorem row_ok (h : KeccakOpenPre a s inst first claim iw m) :
     Region.Ok m.dmem ⟨comRowA m, 1536⟩ := by
   have hr := Areas.ok (pre_areas h) (.inl (mem_rows (m0 := m)))
   have he : off (inRowA m) 1536 = comRowA m := NativeRustcVm.addr_add_add ..
-  exact he ▸ sub_ok hr (o := 1536) (n := 1536) (by decide)
+  exact he ▸ sub_ok hr (o := 1536) (n := 1536) (by native_decide)
 
 theorem cell_ok (h : KeccakOpenPre a s inst first claim iw m) {i : Nat} (hi : i < 64) :
     Region.Ok m.dmem ⟨cell m i, 24⟩ :=
@@ -71,7 +71,7 @@ theorem cell_ok (h : KeccakOpenPre a s inst first claim iw m) {i : Nat} (hi : i 
 theorem call_body (h : KeccakOpenPre a s inst first claim iw m) (hb : Body m st)
     (hs : SameOutside st.dmem st'.dmem (InRange (stackBelow st ewMulStack) ewMulStack))
     (hsaved : Saved st st') : Body m st' :=
-  hb.call h.1 (by decide) (fun p hp ↦ (slots_le p hp).2)
+  hb.call h.1 (by native_decide) (fun p hp ↦ (slots_le p hp).2)
     (wsOff_of_areas (pre_areas h) h.1) hs (fun _ q ↦ Or.inl q) hsaved
 
 omit [Labels] in
@@ -102,7 +102,7 @@ theorem row_keep_call (h : KeccakOpenPre a s inst first claim iw m)
   rw [← he, ho] at hc
   have hn : InRange (inRowA m) 3072 (off (inRowA m) (1536 + i)) :=
     NativeRustcVm.inRange_add (by omega) (by omega)
-  have hc' := hb.stack_in h.1 (n := ewMulStack) (show 448 + ewMulStack ≤ keccakOpenStack by decide) hc
+  have hc' := hb.stack_in h.1 (n := ewMulStack) (show 448 + ewMulStack ≤ keccakOpenStack by native_decide) hc
   exact NativeRustcVm.Apart.not_inRange hp hfull (noWrap_stackBelow h.1) hn hc'
 
 omit [Labels] in
@@ -123,11 +123,11 @@ theorem word_not_bits (h : KeccakOpenPre a s inst first claim iw m)
       change InRange (fbA m) 448 (fbA m + BitVec.ofNat 64 o + BitVec.ofNat 64 i)
       rw [NativeRustcVm.addr_add_add]
       exact NativeRustcVm.inRange_add ho (by omega)
-    have hst := local_inStack h.1 frame_le (lo := 448) (by decide) hp
+    have hst := local_inStack h.1 frame_le (lo := 448) (by native_decide) hp
     have he : off (inRowA m) 1536 = comRowA m := NativeRustcVm.addr_add_add ..
     rw [← he] at hr
     exact NativeRustcVm.Apart.not_inRange hh (Areas.ok (pre_areas h) (.inl mem_rows)).2
-      (noWrap_stackBelow h.1) (inRange_mono hr (show 1536 + 1536 ≤ 3072 by decide)) hst
+      (noWrap_stackBelow h.1) (inRange_mono hr (show 1536 + 1536 ≤ 3072 by native_decide)) hst
 
 /-- Scratch words from the word setup are unchanged throughout either bit loop. -/
 theorem word_keep_bits (h : KeccakOpenPre a s inst first claim iw m)
@@ -143,7 +143,7 @@ theorem within_stack_or_row (h : KeccakOpenPre a s inst first claim iw m) {q : B
       InRange (comRowA m) 1536 q := by
   have local' {o n : Nat} (hl : o + n ≤ 352) (hp : InRange (loc m o) n q) :
       InRange (stackBelow m keccakOpenStack) keccakOpenStack q :=
-    local_inStack h.1 frame_le (lo := 352) (by decide) (inRange_mono hp hl)
+    local_inStack h.1 frame_le (lo := 352) (by native_decide) (inRange_mono hp hl)
   rcases hq with (hc | hr) | hf
   · have hb : (fbA m : BitVec 64) = m.regs.SP.toBitVec - BitVec.ofNat 64 448 := rfl
     have he : mulBase m = stackBelow m (448 + ewMulStack) := by
@@ -151,7 +151,7 @@ theorem within_stack_or_row (h : KeccakOpenPre a s inst first claim iw m) {q : B
       rw [hb]
       bv_omega
     rw [he] at hc
-    have hle : 448 + ewMulStack ≤ keccakOpenStack := by decide
+    have hle : 448 + ewMulStack ≤ keccakOpenStack := by native_decide
     have he' : stackBelow m (448 + ewMulStack) =
         stackBelow m keccakOpenStack + BitVec.ofNat 64 (keccakOpenStack - (448 + ewMulStack)) := by
       unfold stackBelow
@@ -160,7 +160,7 @@ theorem within_stack_or_row (h : KeccakOpenPre a s inst first claim iw m) {q : B
     exact .inl (inRange_mono hc (by omega))
   · exact .inr hr
   · refine .inl ?_
-    rcases hf with hy | hy | hy | hy | hy | hy <;> exact local' (by decide) hy
+    rcases hf with hy | hy | hy | hy | hy | hy <;> exact local' (by native_decide) hy
 
 private theorem apart_word_writes (h : KeccakOpenPre a s inst first claim iw m)
     {b : BitVec 64} {n : Nat} (hn : NoWrap b n)
@@ -209,15 +209,15 @@ theorem Fixed.advance {t : TState} {p sl weights inputRow : Array EW} {gamma val
     · exact word_not_bits h hi hb
     · rcases hw with hw | hw | hw | hw | hw | hw <;>
         dsimp only [loc] at hw <;> rw [NativeRustcVm.addr_add_add] at hw <;>
-        exact not_inRange_off (by omega) (by decide) (by omega) hw
+        exact not_inRange_off (by omega) (by native_decide) (by omega) hw
   have keepW {o v} (hword : WordAt st.dmem (loc m o) v)
       (ho : o ∈ [56, 64, 72, 88, 112]) : WordAt st'.dmem (loc m o) v :=
     NativeRustcVm.BytesAt.of_sameOutside hword hs fun i hi ↦ by
       rw [NativeRustcVm.length_wordBytes] at hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       exact noLoc (by omega) (by omega)
-  refine ⟨hb, ?_, keepW hI.w56 (by decide), keepW hI.w64 (by decide), keepW hI.w72 (by decide),
-    keepW hI.w88 (by decide), keepW hI.w112 (by decide), ?_, ?_, ?_⟩
+  refine ⟨hb, ?_, keepW hI.w56 (by native_decide), keepW hI.w64 (by native_decide), keepW hI.w72 (by native_decide),
+    keepW hI.w88 (by native_decide), keepW hI.w112 (by native_decide), ?_, ?_, ?_⟩
   · apply hI.data.keep h hk hs
     · intro o i ho hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
@@ -226,11 +226,11 @@ theorem Fixed.advance {t : TState} {p sl weights inputRow : Array EW} {gamma val
     · exact fun q hq ↦ apart_word_writes h (Areas.ok ha (.inl mem_ts)).2
         (Areas.apart_stack ha mem_ts)
         (hsub (Areas.apart_ws ha (i := 0) (j := 3)
-          (by show 0 < 4; decide) (by show 3 < 4; decide) (by decide))) hq
+          (by show 0 < 4; native_decide) (by show 3 < 4; native_decide) (by native_decide))) hq
     · exact fun q hq ↦ apart_word_writes h (Areas.ok ha (.inl mem_out)).2
         (Areas.apart_stack ha mem_out)
         (hsub (Areas.apart_ws ha (i := 1) (j := 3)
-          (by show 1 < 4; decide) (by show 3 < 4; decide) (by decide))) hq
+          (by show 1 < 4; native_decide) (by show 3 < 4; native_decide) (by native_decide))) hq
     · have hmem : a ∈ rsOf a inst.size m := by simp
       exact fun q hq ↦ apart_word_writes h (Areas.ok ha (.inr hmem)).2
         (Areas.stack_rs ha hmem).symm
@@ -240,18 +240,18 @@ theorem Fixed.advance {t : TState} {p sl weights inputRow : Array EW} {gamma val
     refine keep_ews h (by rw [hiw]; exact hw.2) (by rw [hiw]; exact (Areas.stack_rs ha hm).symm)
       (by rw [hiw]; exact hsub (Areas.apart_rs ha mem_rows hm).symm) hI.iw hs
   · have hw := Areas.ok ha (.inl (mem_eq (m0 := m)))
-    have hp := Areas.apart_ws ha (i := 2) (j := 3) (by show 2 < 4; decide)
-      (by show 3 < 4; decide) (by decide)
+    have hp := Areas.apart_ws ha (i := 2) (j := 3) (by show 2 < 4; native_decide)
+      (by show 3 < 4; native_decide) (by native_decide)
     have hst := Areas.apart_stack ha (mem_eq (m0 := m))
     exact keep_ews h (by rw [hweights]; exact hw.2) (by rw [hweights]; exact hst)
       (by rw [hweights]; exact hsub hp) hI.weights hs
-  · have hn : NoWrap (inRowA m) 1536 := NativeRustcVm.NoWrap.mono hrow.2 (show 1536 ≤ 3072 by decide)
+  · have hn : NoWrap (inRowA m) 1536 := NativeRustcVm.NoWrap.mono hrow.2 (show 1536 ≤ 3072 by native_decide)
     have hps := Areas.apart_stack ha (mem_rows (m0 := m))
     change Apart (inRowA m) 3072 (stackBelow m keccakOpenStack) keccakOpenStack at hps
     have hp : Apart (inRowA m) 1536 (stackBelow m keccakOpenStack) keccakOpenStack :=
       NativeRustcVm.Apart.mono hps (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)
     have hr := apart_in (show NoWrap (inRowA m) 3072 from hrow.2) (o := 0) (n := 1536)
-      (o' := 1536) (n' := 1536) (by decide) (by decide)
+      (o' := 1536) (n' := 1536) (by native_decide) (by native_decide)
     rw [hzero] at hr
     change Apart (inRowA m) 1536 (off (inRowA m) 1536) 1536 at hr
     rw [he] at hr
@@ -284,7 +284,7 @@ theorem row_keep_setup (h : KeccakOpenPre a s inst first claim iw m)
   have hst : InRange (stackBelow m keccakOpenStack) keccakOpenStack
       (comRowA m + BitVec.ofNat 64 i) := by
     rcases hc with hc | hc
-    · have hle : 448 + ewMulStack ≤ keccakOpenStack := by decide
+    · have hle : 448 + ewMulStack ≤ keccakOpenStack := by native_decide
       have e : mulBase m = stackBelow m keccakOpenStack +
           BitVec.ofNat 64 (keccakOpenStack - (448 + ewMulStack)) := by
         unfold mulBase fbA stackBelow
@@ -293,7 +293,7 @@ theorem row_keep_setup (h : KeccakOpenPre a s inst first claim iw m)
       rw [e] at hc
       exact inRange_mono hc (by omega)
     · rcases hc with hc | hc | hc | hc | hc | hc <;> exact
-        local_inStack h.1 frame_le (lo := 352) (by decide) (inRange_mono hc (by decide))
+        local_inStack h.1 frame_le (lo := 352) (by native_decide) (inRange_mono hc (by native_decide))
   exact NativeRustcVm.Apart.not_inRange hp hfull (noWrap_stackBelow h.1) hin hst
 
 /-- A word in the current frame is mapped and above any `EW::mul` callee's stack. -/
@@ -324,9 +324,9 @@ theorem external_mul_ok (h : KeccakOpenPre a s inst first claim iw m) (hb : Body
       OffStack st (r.addr + BitVec.ofNat 64 o) 24 ewMulStack := by
   have hsub := sub_ok hr ho
   have hsep := Apart.sub (n := 24) (o := o) (o' := 0) (n' := keccakOpenStack) hap hr.2
-    (noWrap_stackBelow h.1) ho (by simp) (by decide) (by decide)
+    (noWrap_stackBelow h.1) ho (by simp) (by native_decide) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hsep
-  exact ⟨⟨Mapped.kept' hsub.1 hb.kept, hsub.2⟩, hb.apart_callee h.1 (by decide) hsep⟩
+  exact ⟨⟨Mapped.kept' hsub.1 hb.kept, hsub.2⟩, hb.apart_callee h.1 (by native_decide) hsep⟩
 
 theorem local_setup {S T : SState} {env : Env} (h : KeccakOpenPre a s inst first claim iw m)
     (hb : Body m st) (hm : Match env S st) (hm' : Match env T st') (hwf : env.WF)
@@ -334,14 +334,14 @@ theorem local_setup {S T : SState} {env : Env} (h : KeccakOpenPre a s inst first
     (hlocal : ∀ q, Written env T q → WordLocal m q)
     (hloc : ∀ q, WordLocal m q → InRange (fbA m) 352 q) :
     Body m st' ∧ Kept st.dmem st'.dmem ∧ SameOutside st.dmem st'.dmem (SetupWrites m) := by
-  exact ⟨hb.write_local h.1 frame_le slots_le (by decide) (wsOff_of_areas (pre_areas h) h.1)
+  exact ⟨hb.write_local h.1 frame_le slots_le (by native_decide) (wsOff_of_areas (pre_areas h) h.1)
       hm hm' hwf hd.symm all_slots hk (fun q hh ↦ Or.inr (hloc q (hlocal q hh))),
     hd ▸ hm'.kept hwf, hd ▸ NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf)
       (fun q hh ↦ Or.inr (hlocal q hh))⟩
 
 omit [Labels] in
 theorem wordLoc_local {q : BitVec 64} (h : WordLocal m q) : InRange (fbA m) 352 q := by
-  rcases h with h | h | h | h | h | h <;> exact inRange_mono h (by decide)
+  rcases h with h | h | h | h | h | h <;> exact inRange_mono h (by native_decide)
 
 theorem mul_setup (h : KeccakOpenPre a s inst first claim iw m) (hb : Body m st)
     {o : Nat} (ho : st.regs.X0.toBitVec = loc m o)
@@ -353,7 +353,7 @@ theorem mul_setup (h : KeccakOpenPre a s inst first claim iw m) (hb : Body m st)
     rcases hq with hq | hq
     · exact .inr (.inr (wordLoc_local (hlocal q (ho ▸ hq))))
     · exact .inl hq
-  refine ⟨hb.call_local h.1 (n := ewMulStack) (by decide) slots_le (by decide)
+  refine ⟨hb.call_local h.1 (n := ewMulStack) (by native_decide) slots_le (by native_decide)
     (wsOff_of_areas (pre_areas h) h.1) hpost.2.1 hx hpost.2.2, hpost.2.2.2.2, ?_⟩
   apply NativeRustcVm.SameOutside.mono hpost.2.1
   intro q hq

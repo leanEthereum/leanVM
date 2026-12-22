@@ -36,7 +36,7 @@ theorem mid1 (hp : Placed code k)
       TablePhasePost a s L bus m0 st'.data) st := by
   have p := pre_parts h
   have c := ctx h N_ge
-  have hfnw : NativeRustcVm.NoWrap (stackBelow m0 176) 176 := c.noWrap_frame.mono (by decide)
+  have hfnw : NativeRustcVm.NoWrap (stackBelow m0 176) 176 := c.noWrap_frame.mono (by native_decide)
   set P := powers s.sponge.squeeze.1 3
   have hP3 : P.size = 3 := size_powers _ _
   obtain ⟨hmid, h0, hw, hregs⟩ := after_eq run_b1 ▸ ok_b1
@@ -57,17 +57,17 @@ theorem mid1 (hp : Placed code k)
     rw [off_add, keep_hi hwf hm (writesIn_of_mid hmid) hw (by omega) (by omega), ← off_add]
     exact hxi j hj
   have hts1 := tstate_keep h hts (hm.kept hwf) hs fun _ hq ↦ .inl (frame_in h hq)
-  have hle : 176 + powersStack ≤ N := by decide
-  have hat : At m0 176 st1.data := at_call h fr1 (o := 0) (by decide)
+  have hle : 176 + powersStack ≤ N := by native_decide
+  have hat : At m0 176 st1.data := at_call h fr1 (o := 0) (by native_decide)
   have hpre : PowersPre st1.data := by
-    have hI := local_in h hat hle (o := 80) (n := 24) (by decide) (by decide)
-    have hO := local_in h hat hle (o := 8) (n := 72) (by decide) (by decide)
+    have hI := local_in h hat hle (o := 80) (n := 24) (by native_decide) (by native_decide)
+    have hO := local_in h hat hle (o := 8) (n := 72) (by native_decide) (by native_decide)
     refine ⟨c.stackOk hat hle, ?_, ?_, ?_⟩
     · unfold SliceOk; rw [esi, edx]; exact ⟨hO.1, hO.2.1⟩
     · unfold EWResultOk; rw [edi]; exact ⟨hI.1, hI.2.1⟩
-    · unfold EWResultApart; rw [edi, esi, edx]; exact local_apart h (by decide) (by decide) (by decide)
-  refine Fr.call p.1 N_ge (c := 0) (lo := 8) (len := 72) (by decide) hle
-    (fun p hp ↦ let hs := call_slots p hp; ⟨hs.1, by omega, hs.2.2⟩) (by decide)
+    · unfold EWResultApart; rw [edi, esi, edx]; exact local_apart h (by native_decide) (by native_decide) (by native_decide)
+  refine Fr.call p.1 N_ge (c := 0) (lo := 8) (len := 72) (by native_decide) hle
+    (fun p hp ↦ let hs := call_slots p hp; ⟨hs.1, by omega, hs.2.2⟩) (by native_decide)
     (fun _ ↦ outs_not_frame h) (X := NativeRustcVm.InRange (off (stackBelow m0 176) 8) 72) (fun _ hq ↦ .inr hq)
     hpow fr1 hpc1 hpre (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq' ↦ by
       rw [esi, edx] at hq'; exact hq'.elim .inr .inl, hq.2.2⟩) fun m2 fr2 hq hs2 hcs2 ↦ ?_
@@ -75,7 +75,7 @@ theorem mid1 (hp : Placed code k)
   rw [esi, edx, hxi1] at hpw2
   have hts2 := tstate_keep h hts1 hsv2.2 hs2 fun _ hq ↦ hq.elim
     (fun hq ↦ .inl (c.inRange_callee hat hle hq).1)
-    (fun hq ↦ .inl (frame_in h (inRange_of_off hfnw (o := 8) (l := 72) (by decide) hq)))
+    (fun hq ↦ .inl (frame_in h (inRange_of_off hfnw (o := 8) (l := 72) (by native_decide) hq)))
   have rbp₂ : reg m2 .rbp = off (stackBelow m0 176) 8 :=
     (hcs2 .rbp rfl).trans ((hm.regs _ _ (hregs (.rbp, .ptr 0 8) (by simp))).trans (eval_ptr0 8))
   have r14₂ : reg m2 .r14 = reg m0 .rdx :=
@@ -98,7 +98,7 @@ theorem mid1 (hp : Placed code k)
     congrArg BitVec.toNat (show reg st3.data .rdx = 3#64 from hm3.regs _ _ (hregs3 (.rdx, .lit 3) (by simp)))
   have e38 : (reg st3.data .r8).toNat = 3 :=
     congrArg BitVec.toNat (show reg st3.data .r8 = 3#64 from hm3.regs _ _ (hregs3 (.r8, .lit 3) (by simp)))
-  have hBusOff : NativeRustcVm.Bus.busTotalsOff = 143936 := by decide +kernel
+  have hBusOff : NativeRustcVm.Bus.busTotalsOff = 143936 := by native_decide
   have e3cx : reg st3.data .rcx = off (reg m0 .rdx) NativeRustcVm.Bus.busTotalsOff := by
     rw [hBusOff, show reg st3.data .rcx = _ from hm3.regs _ _
       (hregs3 (.rcx, .bin .add .W64 (.reg .r14) (.lit 143936)) (by simp)), eval_add, eval_lit]
@@ -108,23 +108,23 @@ theorem mid1 (hp : Placed code k)
       rw [off_add]; exact keep_hi hwf3 hm3 (writesIn_of_mid hmid3) hw3 (by omega) (by simp [hP3] at hj; omega)
   have hB := NativeRustcVm.Tables.BusWAt.of_same p.2.2.2.2.2.2.2.2.2.2.2
     (same_in h fr3 p.2.2.2.2.2.2.2.2.2.2.1)
-  have hle3 : 176 + dotStack ≤ N := by decide
-  have hat3 : At m0 176 st3.data := at_call h fr3 (o := 0) (by decide)
+  have hle3 : 176 + dotStack ≤ N := by native_decide
+  have hat3 : At m0 176 st3.data := at_call h fr3 (o := 0) (by native_decide)
   have hpre3 : DotPre st3.data := by
-    have hO := local_in h hat3 hle3 (o := 104) (n := 24) (by decide) (by decide)
-    have hI := local_in h hat3 hle3 (o := 8) (n := 72) (by decide) (by decide)
+    have hO := local_in h hat3 hle3 (o := 104) (n := 24) (by native_decide) (by native_decide)
+    have hI := local_in h hat3 hle3 (o := 8) (n := 72) (by native_decide) (by native_decide)
     have hbt := ReadIn.sub p.2.2.2.2.2.2.2.2.2.2.1 (o := NativeRustcVm.Bus.busTotalsOff) (k := 72)
-      (by decide +kernel) (by decide +kernel)
-    have hB3 := readIn_call h fr3 (o := 0) (by decide) hle3 hbt
+      (by native_decide) (by native_decide)
+    have hB3 := readIn_call h fr3 (o := 0) (by native_decide) hle3 hbt
     refine ⟨c.stackOk hat3 hle3, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · unfold SliceOk; rw [e3si, e3dx]; exact ⟨hI.1, hI.2.1⟩
     · unfold SliceOk; rw [e3cx, e38]; exact ⟨hB3.1, hB3.2.1⟩
     · unfold EWResultOk; rw [e3di]; exact ⟨hO.1, hO.2.1⟩
-    · unfold EWResultApart; rw [e3di, e3si, e3dx]; exact local_apart h (by decide) (by decide) (by decide)
+    · unfold EWResultApart; rw [e3di, e3si, e3dx]; exact local_apart h (by native_decide) (by native_decide) (by native_decide)
     · unfold EWResultApart; rw [e3di, e3cx, e38]
-      exact Apart.symm' (c.apart_of_stack hbt.2.1 (o := 104) (k := 24) (by decide))
-    · rw [e3dx, e38]; decide
-  refine Fr.call p.1 N_ge (c := 0) (lo := 104) (len := 24) (by decide) hle3 call_slots (by decide)
+      exact Apart.symm' (c.apart_of_stack hbt.2.1 (o := 104) (k := 24) (by native_decide))
+    · rw [e3dx, e38]; native_decide
+  refine Fr.call p.1 N_ge (c := 0) (lo := 104) (len := 24) (by native_decide) hle3 call_slots (by native_decide)
     (fun _ ↦ outs_not_frame h) (X := NativeRustcVm.InRange (off (stackBelow m0 176) 104) 24) (fun _ hq ↦ .inr hq)
     hdot fr3 hpc3 hpre3 (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq' ↦ by
       rw [e3di] at hq'; exact hq'.elim .inr .inl, hq.2.2⟩) fun m4 fr4 hq4 hs4 hcs4 ↦ ?_
@@ -138,14 +138,14 @@ theorem mid1 (hp : Placed code k)
   have hts3 := tstate_keep h hts2 (hm3.kept hwf3) hs3 fun _ hq ↦ .inl (frame_in h hq)
   have hts4 := tstate_keep h hts3 hq4.2.2.2 hs4 fun _ hq ↦ hq.elim
     (fun hq ↦ .inl (c.inRange_callee hat3 hle3 hq).1)
-    (fun hq ↦ .inl (frame_in h (inRange_of_off hfnw (o := 104) (l := 24) (by decide) hq)))
+    (fun hq ↦ .inl (frame_in h (inRange_of_off hfnw (o := 104) (l := 24) (by native_decide) hq)))
   have hkeep4 {o n : Nat} (ho : 8 ≤ o) (hon : o + n ≤ 104) :=
     local_keep h hat3 hle3 hs4 (o := o) (n := n) ho (by omega) fun _ hq ↦
       NativeRustcVm.Apart.not_inRange (local_apart h (i := 104) (n := 24) (j := o) (k := n)
-        (by decide) (by omega) (by omega))
-        ((local_out h hat3 hle3 (o := 104) (n := 24) (by decide) (by decide)).2.1)
+        (by native_decide) (by omega) (by omega))
+        ((local_out h hat3 hle3 (o := 104) (n := 24) (by native_decide) (by native_decide)).2.1)
         ((local_out h hat3 hle3 ho (by omega)).2.1) hq
-  have hpw4 := ewsAt_congr hpw3 fun j hj ↦ hkeep4 (o := 8) (n := 72) (by decide) (by decide)
+  have hpw4 := ewsAt_congr hpw3 fun j hj ↦ hkeep4 (o := 8) (n := 72) (by native_decide) (by native_decide)
     j (by simp [hP3] at hj; omega)
   refine tail3 hp hsum h (st := ⟨m4, _⟩) rfl fr4 ?_ ?_ ?_ ?_ ?_ ?_ hpw4 htarget hts4
   · exact (hcs4 .r12 rfl).trans ((hm3.regs _ _ (hregs3 (.r12, .reg .r12) (by simp))).trans r12₂)

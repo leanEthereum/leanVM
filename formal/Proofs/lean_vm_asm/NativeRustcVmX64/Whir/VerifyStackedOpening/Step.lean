@@ -278,7 +278,7 @@ theorem Ok.call_local (h : Parts a s layout target coefficients point slices cs 
     · exact hok.so q hq
     · rintro ((hr | hl) | hs')
       · exact hq (.inl (hR _ hr))
-      · exact hq (.inr (h.frame_stack (inRange_of_off (h.fnw.mono (by decide))
+      · exact hq (.inr (h.frame_stack (inRange_of_off (h.fnw.mono (by native_decide))
           (by omega) hl)))
       · exact hq (.inr (h.callee_stack hok.sp hN hs').1)
   · intro q hf hl
@@ -309,7 +309,7 @@ theorem Parts.mul (h : Parts a s layout target coefficients point slices cs z va
         st2.data.dmem.get? q = st.data.dmem.get? q) →
       Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
-  have hN : 560 + ewMulStack ≤ verifyStackedOpeningStack := by decide
+  have hN : 560 + ewMulStack ≤ verifyStackedOpeningStack := by native_decide
   refine call_then hpc hmul ⟨hok.stackOk h hN, hout ▸ h.ew_arg_local hok hlo hhi hN, hl, hr⟩
     fun st2 hpc2 hrsp2 ⟨hm, hso, hsv⟩ ↦ ?_
   rw [hout] at hm hso
@@ -318,7 +318,7 @@ theorem Parts.mul (h : Parts a s layout target coefficients point slices cs z va
     (NativeRustcVm.SameOutside.mono hso fun _ hq ↦ hq.elim (.inl ∘ .inr) .inr)
   refine cont st2 hpc2 hok2 hm hsv (NativeRustcVm.SameOutside.mono hso ?_) hfs
   rintro q (hq | hq)
-  · exact h.frame_stack (inRange_of_off (h.fnw.mono (by decide)) (by omega) hq)
+  · exact h.frame_stack (inRange_of_off (h.fnw.mono (by native_decide)) (by omega) hq)
   · exact (h.callee_stack hok.sp hN hq).1
 
 /-- **A block** from a state of the frame (RSP at offset `8`) at its address, run from the literal

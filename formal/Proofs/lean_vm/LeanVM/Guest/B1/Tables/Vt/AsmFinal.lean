@@ -149,9 +149,9 @@ theorem vt_weight_guest {rd : Reader} {σ : Val} {point pts : List E} {n : ℕ}
 /-- The batching challenge's powers `ξ^0 .. ξ^2`. -/
 theorem vt_xi_pow {rd : Reader} {σ : Val} (h : VtP rd σ) :
     ∀ k < 3, σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) = σ (.n (val% «verify_tables» "challenge@1")) ^ k := by
-  have a0 := h.atomAt (pos% «verify_tables» "zc_xi_pows[0]") (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by decide +kernel)
-  have a1 := h.atomAt (pos% «verify_tables» "zc_xi_pows[1]") (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "challenge@1"))) (by decide +kernel)
-  have a2 := h.atomAt (pos% «verify_tables» "zc_xi_pows[2]") (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "challenge@1"))) (by decide +kernel)
+  have a0 := h.atomAt (pos% «verify_tables» "zc_xi_pows[0]") (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)) (by native_decide)
+  have a1 := h.atomAt (pos% «verify_tables» "zc_xi_pows[1]") (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "challenge@1"))) (by native_decide)
+  have a2 := h.atomAt (pos% «verify_tables» "zc_xi_pows[2]") (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "challenge@1"))) (by native_decide)
   simp only [Atom.Holds] at a0 a1 a2
   have step : ∀ k < 2, σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + (k + 1))) =
       σ (.n ((val% «verify_tables» "zc_xi_pows[0]") + k)) * σ (.n (val% «verify_tables» "challenge@1")) := by

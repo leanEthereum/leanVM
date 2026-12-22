@@ -88,7 +88,7 @@ theorem spSigOfA_layers (V : FrameMap) (τ : Val) :
 /-- **The claim's pointer** the table holds is `main_loop3`'s `s3#3`, the check's `signer`. -/
 theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop3» "s3#3")) := by
   unfold spSignerA spWordA
-  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop3» "s3#3" from by decide +kernel]
+  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop3» "s3#3" from by native_decide]
 
 /-- **The witnesses are equal.** -/
 theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :

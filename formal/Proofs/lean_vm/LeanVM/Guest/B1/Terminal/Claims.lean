@@ -45,7 +45,7 @@ def claimColOf (j : ℕ) : ℕ :=
   if j < Tables.nBusClaims then j else if j < Tables.nPooled then j + 1 else j - Tables.nPooled
 
 theorem claimColumns_eq : Tables.claimColumns = (List.range Tables.nClaims).map claimColOf := by
-  decide +kernel
+  native_decide
 
 theorem claimColumns_getD {j : ℕ} (hj : j < Tables.nClaims) : Tables.claimColumns.getD j 0 = claimColOf j := by
   rw [claimColumns_eq, List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map,
@@ -53,7 +53,7 @@ theorem claimColumns_getD {j : ℕ} (hj : j < Tables.nClaims) : Tables.claimColu
 
 /-- The pool's sizes: the bus's claims, then the tables', then the public input's three. -/
 theorem claims_sizes : Tables.nBusClaims < Tables.nPooled ∧ Tables.nPooled + 3 = Tables.nClaims := by
-  decide
+  native_decide
 
 theorem gen_pow_inj_le {a b : ℕ} (ha : a ≤ 64) (hb : b ≤ 64) (h : gen ^ a = gen ^ b) : a = b :=
   gen_pow_inj (lt_of_le_of_lt ha (by norm_num)) (lt_of_le_of_lt hb (by norm_num)) h
@@ -84,7 +84,7 @@ abbrev ClaimFact (j : ℕ) : Prop :=
 
 instance (j : ℕ) : Decidable (ClaimFact j) := by unfold ClaimFact ChainFact; infer_instance
 
-theorem claimFact_all : ∀ j < Tables.nClaims, ClaimFact j := by decide +kernel
+theorem claimFact_all : ∀ j < Tables.nClaims, ClaimFact j := by native_decide
 
 theorem claimCol_out {j : ℕ} (hj : j < Tables.nClaims) :
     Tables.claimColumns.getD j 0 ∈ keccakVirtualColumns ↔ termKind j = 4 := by
@@ -180,8 +180,8 @@ theorem slotProd_eq {τ s : ℕ} {x : List E} {s1 s0 : ℕ → E} (h1 : ∀ k < 
     · exact h1 k hk
     · exact h0 k hk
   simp only [slotProd, prod_range_succ, prod_range_zero, one_mul]
-  rw [hf 0 (by decide), hf 1 (by decide), hf 2 (by decide), hf 3 (by decide), hf 4 (by decide),
-    hf 5 (by decide)]
+  rw [hf 0 (by native_decide), hf 1 (by native_decide), hf 2 (by native_decide), hf 3 (by native_decide), hf 4 (by native_decide),
+    hf 5 (by native_decide)]
   ring
 
 /-- A claim on a committed column, its point a prefix of `A`, read by a chain whose values at
@@ -256,7 +256,7 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
     have hp := T.hpc j hj4 hj157
     have hpl : (claims.getD j default).point.length ≤ chis.length := by
       have := congrArg List.length hp; rw [List.length_take] at this; omega
-    have hK4 := T.hK 5 (by decide)
+    have hK4 := T.hK 5 (by native_decide)
     rw [T.hK4] at hK4
     have hκ : (claims.getD j default).point.length = layout.tableLogHeights.getD opKeccak 0 := by
       rw [T.hlen j hj157, ← cLow_kbExp layout hj, cLow, hsrc, hadj]
@@ -269,7 +269,7 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
         T.hlane _ hg66 hg158]
     have hq := T.hq
     rw [T.hK4] at hq
-    rw [wOf_lane hpl' hκ T.hx hK4 hq hslot, T.hsel 5 (by decide), T.hK4,
+    rw [wOf_lane hpl' hκ T.hx hK4 hq hslot, T.hsel 5 (by native_decide), T.hK4,
       slotProd_eq (τ := layout.tableLogHeights.getD opKeccak 0) (fun k hk ↦ T.hs1 k hk)
         (fun k hk ↦ T.hs0 k hk),
       cLow_kbExp layout hj, ← T.hlen j hj157, T.hrc _ hpl (by omega), ← hp, hκ]

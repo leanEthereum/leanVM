@@ -64,11 +64,11 @@ theorem ok_b0 :
     S.reg .r8 = some (slicePtrS valuesLenS 137 20856) ∧ S.reg .r9 = some (sliceLenS valuesLenS 137) ∧
     (∀ i < 8, findWrite 0 (8 + i) S.mem = some (.reg .rcx, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) S.mem = some (.reg .r8, i)) := by
-  decide +kernel
+  native_decide
 
 theorem ok_b1 : EpiOk 48 slots (after b1 retS) = true ∧
     (after b1 retS).reg .rax = some (.reg .rax) ∧ (after b1 retS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end
 

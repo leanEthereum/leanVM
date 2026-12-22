@@ -251,7 +251,7 @@ theorem acc_sat {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true
 theorem spWrites_fors : ∀ ch < 17, spCellOf ch < 2 ∧ spWrites (spCellOf ch) (2 * ch) = true ∧
     (spCrosses ch = true → spCellOf ch + 1 < 2 ∧ spWrites (spCellOf ch + 1) (2 * ch) = true) ∧
     spWrites (spCellOf ch) (2 * ch + 1) = true := by
-  decide +kernel
+  native_decide
 
 theorem spCst_fors_low {ch k q : ℕ} (hch : ch < 17) : spCst (2 * ch) k q = spMdBits ch 0 k q := by
   simp only [spCst, show 2 * ch < 34 by omega, ↓reduceIte, show 2 * ch / 2 = ch by omega,

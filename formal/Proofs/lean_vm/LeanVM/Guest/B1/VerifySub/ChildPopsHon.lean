@@ -77,7 +77,7 @@ theorem childPops_sameStreams {bytecode : List K} {iv : Digest256} {c : Child} {
   refine (SameStreams.refl _).append (sameStreams_append_comm ?_)
   intro p hp q hq
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp hq
-  rcases hp with rfl | rfl | rfl <;> (rw [hq]; dsimp only; decide)
+  rcases hp with rfl | rfl | rfl <;> (rw [hq]; dsimp only; native_decide)
 
 /-! ## The own entries -/
 
@@ -173,9 +173,9 @@ theorem specId_cases (S : SpecTab) (ns : List ℕ) : specId S ns = 0 ∨ ∃ e �
   | some e => exact .inr ⟨e, List.mem_of_find?_eq_some h, rfl⟩
 
 theorem slotFree_spf (μ : ℕ) : slotFree (spfName μ) = true := by
-  have hS : ∀ e ∈ squeezePointFromS, slotFree e.2 = true := by decide +kernel
+  have hS : ∀ e ∈ squeezePointFromS, slotFree e.2 = true := by native_decide
   rcases specId_cases squeezePointFromS [μ] with h | ⟨e, he, h⟩
-  · rw [spfName, h]; decide +kernel
+  · rw [spfName, h]; native_decide
   · rw [spfName, h]; exact hS e he
 
 theorem getD_mem_or {α : Type} (l : List α) (i : ℕ) (d : α) : l.getD i d = d ∨ l.getD i d ∈ l := by
@@ -189,9 +189,9 @@ theorem getD_mem_or {α : Type} (l : List α) (i : ℕ) (d : α) : l.getD i d = 
 theorem openName_ne (μ : ℕ) :
     Whir.openName μ ≠ fn_idx% «certify_placement» ∧ Whir.openName μ ≠ fn_idx% «verify_tables» := by
   have hS : ∀ e ∈ openStackedS, e.2 ≠ fn_idx% «certify_placement» ∧ e.2 ≠ fn_idx% «verify_tables» := by
-    decide +kernel
+    native_decide
   rcases specId_cases openStackedS [μ - Whir.minOpenLog] with h | ⟨e, he, h⟩
-  · rw [Whir.openName, openStackedName, h]; decide +kernel
+  · rw [Whir.openName, openStackedName, h]; native_decide
   · rw [Whir.openName, openStackedName, h]; exact hS e he
 
 theorem slotFree_spec {n : FnId} (h : slotFree n = true) :
@@ -210,7 +210,7 @@ theorem vsSlotNames_slot (μ : ℕ) {i : ℕ} (hi : i < 14) :
       ((vsSlotNames μ).getD i 0 ∈ vsOpen → i = 12) := by
   have ho := openName_ne μ
   have hcv : fn_idx% «certify_placement» ≠ fn_idx% «verify_tables» ∧ fn_idx% «certify_placement» ∉ vsOpen ∧
-      fn_idx% «verify_tables» ∉ vsOpen := by decide +kernel
+      fn_idx% «verify_tables» ∉ vsOpen := by native_decide
   interval_cases i
   all_goals first
     | exact ⟨fun _ ↦ rfl, fun h ↦ absurd h hcv.1, fun h ↦ absurd h hcv.2.1⟩
@@ -299,11 +299,11 @@ theorem vs_childPops {bytecode : List K} {iv : Digest256} {c : Child} {S : Child
   have hh : S.layout.tableLogHeights = S.hs := by rw [S.hlayout]; rfl
   have hm1 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n (val% «verify_sub» "stream")))
       (vsStreamW (Coverage.childStream bytecode iv c)) := by
-    rw [hptr 1 (by norm_num) (val% «verify_sub» "stream") (by decide +kernel), ← (hOw fp).stream]
+    rw [hptr 1 (by norm_num) (val% «verify_sub» "stream") (by native_decide), ← (hOw fp).stream]
     exact hmem 1 (by norm_num) (by rw [(hOw fp).stream]; exact vsStreamW_ne_nil _)
   have hm3 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n (val% «verify_sub» "dims_g")))
       (vsDimsW S.logMem S.layout.tableLogHeights) := by
-    rw [hptr 3 (by norm_num) (val% «verify_sub» "dims_g") (by decide +kernel), hh, ← (hOw fp).dims]
+    rw [hptr 3 (by norm_num) (val% «verify_sub» "dims_g") (by native_decide), hh, ← (hOw fp).dims]
     exact hmem 3 (by norm_num) (by rw [(hOw fp).dims]; exact List.cons_ne_nil _ _)
   have hl6 : S.layout.tableLogHeights.length = 6 := by
     rw [hh, ChildSegs.hs]

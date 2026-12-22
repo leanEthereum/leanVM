@@ -134,19 +134,19 @@ theorem allRet_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
 
 /-! ## The claims' columns -/
 
-theorem claimColumns_length : Tables.claimColumns.length = 212 := by decide +kernel
+theorem claimColumns_length : Tables.claimColumns.length = 212 := by native_decide
 
 theorem claimColumns_front : ∀ x ∈ Tables.claimColumns.take 115, x ∉ keccakVirtualColumns := by
-  decide +kernel
+  native_decide
 
 theorem claimColumns_lanes : (Tables.claimColumns.drop 115).take 63 = keccakVirtualColumns := by
-  decide +kernel
+  native_decide
 
 theorem claimColumns_back : ∀ x ∈ Tables.claimColumns.drop 178, x ∉ keccakVirtualColumns := by
-  decide +kernel
+  native_decide
 
 theorem claimKappaSrc_lanes : ∀ k < 63, Tables.claimKappaSrc.getD (115 + k) 0 = 7 := by
-  decide +kernel
+  native_decide
 
 theorem claims_split {claims : List ColumnClaim} :
     claims = claims.take 115 ++ ((claims.drop 115).take 63 ++ claims.drop 178) := by
@@ -209,7 +209,7 @@ abbrev vsKeccakWords (virt : List ColumnClaim) : List E :=
     (List.range keccakInputWords).map (fun v ↦ (virt.map (·.value)).getD (keccakInw - keccakOut + v) 0)
 
 theorem keccakWord_counts : keccakOutputWords = 36 ∧ keccakInputWords = 27 := by
-  decide +kernel
+  native_decide
 
 /-- **The virtual claims**: `keccakPhaseClaims`' check holds; their point is the table sumcheck's
 `chis`, cut to the `KECCAK` table's height `taus[5]`; the output words and the input words it hands
@@ -245,14 +245,14 @@ theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
     obtain ⟨h1, h2⟩ := hpts 115 claims[115].point (by
       simp only [List.getElem?_map, List.getElem?_eq_getElem (show 115 < claims.length by omega),
         Option.map_some])
-    have hl := h1 (by decide)
+    have hl := h1 (by native_decide)
     have hdim : Tables.claimLowDim logMem taus 115 = taus.getD 5 0 := by
       simp only [Tables.claimLowDim, claimKappaSrc_lanes 0 (by omega)]
-      rw [show Tables.claimKappaAdj 115 = 0 by decide +kernel]
+      rw [show Tables.claimKappaAdj 115 = 0 by native_decide]
       rfl
-    rw [h2 (by decide) (by decide), hl, hdim]
+    rw [h2 (by native_decide) (by native_decide), hl, hdim]
   refine ⟨⟨?_, fun c hc ↦ ?_⟩, ?_, ?_⟩
-  · rw [hvirt]; simp only [laneClaims, List.map_map, Function.comp_def]; decide +kernel
+  · rw [hvirt]; simp only [laneClaims, List.map_map, Function.comp_def]; native_decide
   · rw [hvirt] at hc ⊢
     obtain ⟨lane, -, rfl⟩ := List.mem_map.mp hc
     rfl

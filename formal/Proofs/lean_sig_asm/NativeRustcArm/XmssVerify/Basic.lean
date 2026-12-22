@@ -291,7 +291,7 @@ end Run
 /-- The table rustc's data holds at `framedContextLabel` is `FRAME`. -/
 theorem framedContext_data :
     dataAt framedContextLabel NativeRustcArm.Xmss.rodata = some frame := by
-  decide +kernel
+  native_decide
 
 /-! ## The callees and the regions -/
 

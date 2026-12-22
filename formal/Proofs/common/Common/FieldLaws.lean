@@ -76,7 +76,7 @@ instance instFieldK : Field K where
 instance instCharPK : CharP K 2 := ⟨fun n ↦ by
   show (if n % 2 = 0 then (0 : K) else 1) = 0 ↔ 2 ∣ n
   rw [Nat.dvd_iff_mod_eq_zero]
-  split <;> simp_all [show (1 : K) ≠ 0 by decide]⟩
+  split <;> simp_all [show (1 : K) ≠ 0 by native_decide]⟩
 
 /-- `K` enumerated through its bits. -/
 def K.equivFin : K ≃ Fin (2 ^ 64) where
@@ -262,7 +262,7 @@ instance instFieldE : Field E where
 instance instCharPE : CharP E 2 := ⟨fun n ↦ by
   show (if n % 2 = 0 then (0 : E) else 1) = 0 ↔ 2 ∣ n
   rw [Nat.dvd_iff_mod_eq_zero]
-  split <;> simp_all [show (1 : E) ≠ 0 by decide]⟩
+  split <;> simp_all [show (1 : E) ≠ 0 by native_decide]⟩
 
 instance : Finite E := Finite.of_equiv (Fin 3 → K) E.equivFn.symm
 

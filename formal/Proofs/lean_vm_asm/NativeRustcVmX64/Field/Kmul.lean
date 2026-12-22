@@ -68,7 +68,7 @@ theorem kmul_spec_rust (hp : Placed code k) : Spec (Labels.label NativeRustcVmX6
   obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done hpre hm5 hpc5 r5_rsp r5_keeps r5_mem
   refine .done _ ⟨hpc, hsp, ?_, hso, hsv⟩
   refine (hm5.reg_check c5).trans ?_
-  rw [eval_reduceS, eval_clmulLowS, eval_shrS env _ (by decide)]
+  rw [eval_reduceS, eval_clmulLowS, eval_shrS env _ (by native_decide)]
   rfl
 
 /-- **`kmul` computes the model's product.** -/

@@ -17,9 +17,9 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem blob_ok : blobOk fn% «da_verify_blob» = true := by decide +kernel
+theorem blob_ok : blobOk fn% «da_verify_blob» = true := by native_decide
 
-theorem c_ok : cOk (coreProgram.getD idx% «da_verify_blob_loop0» default) = true := by decide +kernel
+theorem c_ok : cOk (coreProgram.getD idx% «da_verify_blob_loop0» default) = true := by native_decide
 
 theorem find_da_verify_blob :
     coreProgram.find? fn_idx% «da_verify_blob» = some fn% «da_verify_blob» :=

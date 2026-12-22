@@ -13,7 +13,7 @@ namespace LeanVM.Guest.B1.Sig.PlacedZero
 @[expose] public section
 
 /-- `sp_layer` pins its argument `4`, the slot its first hash reads as a `KECCAK` value slot. -/
-theorem spPins_eq : spPins = [4] := by decide +kernel
+theorem spPins_eq : spPins = [4] := by native_decide
 
 end
 

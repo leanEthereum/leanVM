@@ -95,10 +95,10 @@ private theorem push_same {d d' : MachineData} {qs : List UInt64} (hwf : (envOf 
   obtain ⟨hr | hr, hl⟩ := hz'
   · rw [hr] at hb
     cases hb
-    exact hq (.inl (inRange_off_self (by omega) (by decide)))
+    exact hq (.inl (inRange_off_self (by omega) (by native_decide)))
   · rw [hr] at hb
     cases hb
-    exact hq (.inr (inRange_off_self (by omega) (by decide)))
+    exact hq (.inr (inRange_off_self (by omega) (by native_decide)))
 
 private theorem push_buf {d d' : MachineData} {qs : List UInt64} (hlt : qs.length < queryCap)
     (hnw : NativeRustcVm.NoWrap (output m) queryBufBytes)
@@ -106,8 +106,8 @@ private theorem push_buf {d d' : MachineData} {qs : List UInt64} (hlt : qs.lengt
     (hm : Match (envOf m d qs) pushEnd d') (hwf : (envOf m d qs).WF)
     (hv : reg d .rax = v.toBitVec) (hi : reg d .r14 = BitVec.ofNat 64 (qs.length + 1)) :
     BufWordsAt d'.dmem (output m) queryCap (qs ++ [v]) := by
-  have hlen := Transcript.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (wrote_spec push_ok.2.2.1)
-  have hnew := Transcript.wordAt_write hm (r := 2) (o := 0) rfl (by decide) (wrote_spec push_ok.2.1)
+  have hlen := Transcript.wordAt_write hm (r := 1) (o := 0) rfl (by native_decide) (wrote_spec push_ok.2.2.1)
+  have hnew := Transcript.wordAt_write hm (r := 2) (o := 0) rfl (by native_decide) (wrote_spec push_ok.2.1)
   have hlen' : WordAt d'.dmem (output m) (qs.length + 1).toUInt64 := by
     change WordAt d'.dmem (off (output m) 0) (UInt64.ofBitVec (reg d .r14)) at hlen
     rwa [off_zero, hi] at hlen
@@ -146,13 +146,13 @@ theorem pushQuery (hp : Placed code k) {a : NativeRustcVm.Region}
     Eventually (step1 Host.exe) (Pushed m st.data qs v (Host.addrOf (k + b12Offset))
       (Labels.label label_7)) st := by
   have hwf := env_wf hS hO hf qs hlt
-  refine exec_at (Transcript.infix_of b11_in_code (by decide) hp) run_b11 hwf
+  refine exec_at (Transcript.infix_of b11_in_code (by native_decide) hp) run_b11 hwf
     (by intro l hh; cases hh) hpc (match_push hf hb hi) fun st' hm pc ↦ .done _ ?_
   have hm' : Match (envOf m st.data qs) pushEnd st'.data := by
     unfold pushEnd
     rwa [after_eq run_b11]
   obtain ⟨hmok, _, _, _, h13, hbp, h14, h15⟩ := push_ok
-  refine ⟨?_, Frame.of_block hf hwf hm' hmok (by decide), push_buf hlt hO.2.1 hbuf v hm' hwf hv hi,
+  refine ⟨?_, Frame.of_block hf hwf hm' hmok (by native_decide), push_buf hlt hO.2.1 hbuf v hm' hwf hv hi,
     ?_, ?_, ?_, ?_, push_same hwf hm', hm'.kept hwf⟩
   · simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at pc
     have hload := Arrays.load8_eq (envOf m st.data qs) 0 64
@@ -171,9 +171,9 @@ theorem pushQuery (hp : Placed code k) {a : NativeRustcVm.Region}
   · intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
-    · exact (hm'.regs _ (.ptr 1 0) (by decide)).trans ((Transcript.eval_ptr rfl).trans hb.symm)
+    · exact (hm'.regs _ (.ptr 1 0) (by native_decide)).trans ((Transcript.eval_ptr rfl).trans hb.symm)
     · exact hm'.regs _ _ h15
-    · exact hm'.regs _ (.reg .r12) (by decide)
+    · exact hm'.regs _ (.reg .r12) (by native_decide)
 
 end
 

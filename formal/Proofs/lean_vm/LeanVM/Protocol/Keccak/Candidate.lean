@@ -227,7 +227,7 @@ theorem zeroOn_escape (δ : ℕ → E) {n : ℕ} {acc : List E} (hacc : acc.leng
 
 theorem outputWindows_fit : ∀ w < keccakOutputWords, ∀ win ∈ outputWordWindows w,
     WinFits win ∧ win.slot < 25 := by
-  decide +kernel
+  native_decide
 
 /-- `keccakOutputWeights` as its fold, stated of the function: the kernel then compares the two
 bodies as terms, where an equation at an argument would evaluate the fold. -/

@@ -207,7 +207,7 @@ theorem pre_verify [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {wor
       show a.program.toBitVec.toNat + 8 * words.length ≤ 2 ^ 64
       simpa using gpN⟩
   have hubOk : NativeRustcVm.Region.Ok d.dmem ⟨off (fb m0) 8, 32⟩ :=
-    ⟨mapped_off (o := 8) (k := 32) hFm (by decide), by
+    ⟨mapped_off (o := 8) (k := 32) hFm (by native_decide), by
       show (off (fb m0) 8).toNat + 32 ≤ 2 ^ 64; omega⟩
   have hwOk : NativeRustcVm.Region.Ok d.dmem ⟨a.work.toBitVec, workAreaBytes⟩ :=
     ⟨Mapped.keeps (NativeRustcVm.mapped_of_wordView hc.workSome) hf.kept, by

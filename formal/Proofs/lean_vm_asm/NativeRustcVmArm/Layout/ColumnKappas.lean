@@ -38,7 +38,7 @@ theorem kapF_eq (lm lb : Nat) (hs : Array Nat) (c : Nat) :
 
 theorem srcOf_le (c : Nat) : srcOf c ≤ 8 := by
   unfold srcOf
-  split_ifs <;> decide
+  split_ifs <;> native_decide
 
 variable [Host] {k : Nat}
 
@@ -85,27 +85,27 @@ theorem columnKappas_spec (hp : Placed code k) :
       | 0, _ => simp [colSym, srcNat, Sym.eval, env]; rfl
       | 1, _ => simp [colSym, srcNat, Sym.eval, env]; rfl
       | 2, _ =>
-        have h5 := hhs 5 (by decide)
+        have h5 := hhs 5 (by native_decide)
         have hq' : hs.getD 5 0 + 6 < 2 ^ 64 := hq
         simp only [colSym, srcNat, Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64]
         rw [UInt64.toNat_ofBitVec, BitVec.toNat_add, BitVec.toNat_ofNat, ← h5]
       | 3, _ =>
-        simp only [colSym, srcNat, Sym.eval, hhs 0 (by decide), UInt64.toNat_ofBitVec]
+        simp only [colSym, srcNat, Sym.eval, hhs 0 (by native_decide), UInt64.toNat_ofBitVec]
         exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
       | 4, _ =>
-        simp only [colSym, srcNat, Sym.eval, hhs 1 (by decide), UInt64.toNat_ofBitVec]
+        simp only [colSym, srcNat, Sym.eval, hhs 1 (by native_decide), UInt64.toNat_ofBitVec]
         exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
       | 5, _ =>
-        simp only [colSym, srcNat, Sym.eval, hhs 2 (by decide), UInt64.toNat_ofBitVec]
+        simp only [colSym, srcNat, Sym.eval, hhs 2 (by native_decide), UInt64.toNat_ofBitVec]
         exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
       | 6, _ =>
-        simp only [colSym, srcNat, Sym.eval, hhs 3 (by decide), UInt64.toNat_ofBitVec]
+        simp only [colSym, srcNat, Sym.eval, hhs 3 (by native_decide), UInt64.toNat_ofBitVec]
         exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
       | 7, _ =>
-        simp only [colSym, srcNat, Sym.eval, hhs 4 (by decide), UInt64.toNat_ofBitVec]
+        simp only [colSym, srcNat, Sym.eval, hhs 4 (by native_decide), UInt64.toNat_ofBitVec]
         exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
       | 8, _ =>
-        simp only [colSym, srcNat, Sym.eval, hhs 5 (by decide), UInt64.toNat_ofBitVec]
+        simp only [colSym, srcNat, Sym.eval, hhs 5 (by native_decide), UInt64.toNat_ofBitVec]
         exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
     unfold natWords
     rw [NativeRustcVm.wordsAt_iff]

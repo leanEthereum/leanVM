@@ -80,11 +80,11 @@ theorem put_product [Labels] (h : P m0) {j : Nat} (hj : j < 8) (d : MulD m0 p j 
       exact Or.inl ⟨hr, .inr ⟨hl, hh⟩⟩
     · exact Or.inr (copy_window hx)
   have he := copy_element hm (r := 1) (a := rowA m0 p) (sz := 192) (dst := 24*j) (src := 216) rfl (by omega)
-    (ys := []) (by simpa using hw) (fun w h ↦ .inl (by rw [(hxs _ h).1]; decide)) d.prod
+    (ys := []) (by simpa using hw) (fun w h ↦ .inl (by rw [(hxs _ h).1]; native_decide)) d.prod
   have hlen := produced_len (m0 := m0) d.lt j
   change NativeRustcVm.EWsAt _ _ _
   rw [prods_succ, ← List.append_assoc, NativeRustcVm.ewsAt_append_iff, NativeRustcVm.ewsAt_singleton_iff, hlen]
-  refine ⟨out_block h d.toBody hm hwin (by decide) (by omega) (by have := d.lt; omega) d.out, ?_⟩
+  refine ⟨out_block h d.toBody hm hwin (by native_decide) (by omega) (by have := d.lt; omega) d.out, ?_⟩
   rw [rowA, NativeRustcVm.addr_add_add] at he
   rw [Nat.mul_add, show 24 * (8 * p) = 192*p by omega]
   exact he
@@ -100,12 +100,12 @@ theorem call_mul (h : P m0) (b : Body m0 p m)
     (hg : GG m0 p 0 m) (ho : Produced m0 p j m) {R : MachineState → Prop}
     (cont : ∀ m', MulD m0 p j m' → Eventually (step1 Host.exe) R ⟨m', next⟩) :
     Eventually (step1 Host.exe) R ⟨m, pc⟩ := by
-  have hn : 288 + ewMulStack ≤ ringCoefficientsStack := by decide
-  have a0 := h.argF b.fr (lo := 216) (n := 24) (by decide) hn
-  have a1 := h.argExt b.fr h.f h.fs (lo := 24*p) (n := 24) (by have := b.lt; omega) (by decide) hn
+  have hn : 288 + ewMulStack ≤ ringCoefficientsStack := by native_decide
+  have a0 := h.argF b.fr (lo := 216) (n := 24) (by native_decide) hn
+  have a1 := h.argExt b.fr h.f h.fs (lo := 24*p) (n := 24) (by have := b.lt; omega) (by native_decide) hn
   have a2 := h.argF b.fr (lo := 24*j) (n := 24) (by omega) hn
   refine Fr.leafIn b.fr h.hN hn (by decide : 216+24 ≤ 288) keep_cs ?_ (fun _ hx ↦ h.off hx) hs hpc
-    ⟨b.fr.stackOk h.st (by decide) hn, h0 ▸ a0.1, h0 ▸ a0.2, h1 ▸ a1.1, h1 ▸ a1.2, h2 ▸ a2.1, h2 ▸ a2.2⟩
+    ⟨b.fr.stackOk h.st (by native_decide) hn, h0 ▸ a0.1, h0 ▸ a0.2, h1 ▸ a1.1, h1 ▸ a1.2, h2 ▸ a2.1, h2 ▸ a2.2⟩
     (fun _ q ↦ ?_) fun m' hf q hc ↦ ?_
   · exact fun a ha ↦ ⟨slots_le a ha, .inr (slots_ge a ha)⟩
   · refine ⟨NativeRustcVm.SameOutside.mono q.2.1 ?_, q.2.2⟩
@@ -118,8 +118,8 @@ theorem call_mul (h : P m0) (b : Body m0 p m)
       apply q.2.1 a
       rw [h0]
       exact fun ha' ↦ ha (ha'.elim Or.inr Or.inl)
-    refine cont m' ⟨body_call b hf hc, fun a ha ↦ g_keep h b.fr hn hh (by decide) (by decide) ha (hg a ha),
-      out_call h b.fr hn hh (by decide) (by rw [produced_len b.lt]; have := b.lt; omega) ho, ?_⟩
+    refine cont m' ⟨body_call b hf hc, fun a ha ↦ g_keep h b.fr hn hh (by native_decide) (by native_decide) ha (hg a ha),
+      out_call h b.fr hn hh (by native_decide) (by rw [produced_len b.lt]; have := b.lt; omega) ho, ?_⟩
     rw [← h0]
     exact q.1 _ _ (h1 ▸ h.atFp b.fr b.lt) (h2 ▸ by simpa using hg j hj)
 
@@ -130,12 +130,12 @@ theorem step_head (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b2.IsInfixAt Ho
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
   have hwf := body_wf h b.toBody
   refine exec_then hk run_b2 hwf (body_match h b.toBody) fun st hm hpc ↦ ?_
-  have hf := body_block h b.toBody hm rfl (by decide) (flo := 0) (fhi := 0) (olo := 0) (ohi := 0)
-    (by decide) (by decide) (by decide)
-  have hb := body_steady h b.toBody hm (by decide) hf
+  have hf := body_block h b.toBody hm rfl (by native_decide) (flo := 0) (fhi := 0) (olo := 0) (ohi := 0)
+    (by native_decide) (by native_decide) (by native_decide)
+  have hb := body_steady h b.toBody hm (by native_decide) hf
   have hd := hm.dmem_eq hwf rfl
   have hx1 := hm.regs .X1 _ (show _ = some (.reg .X19) from rfl)
-  refine call_mul h hb hs (j := 0) (by decide) hpc (hm.regs .X0 (.ptr 0 216) rfl)
+  refine call_mul h hb hs (j := 0) (by native_decide) hpc (hm.regs .X0 (.ptr 0 216) rfl)
     (hx1.trans b.x19) ?_ ?_ ?_ cont
   · change (st.data.regs.getXReg .X2).toBitVec = _
     simpa [Sym.eval] using hm.regs .X2 (.ptr 0 0) rfl
@@ -155,7 +155,7 @@ theorem step_mul (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S 
     rw [hw]
     intro w hw
     exact Or.inr (copy_window hw)
-  have hf := body_block h b.toBody hm hb.1 hb.2.2.2.2.2 (by decide) (by omega) hwin
+  have hf := body_block h b.toBody hm hb.1 hb.2.2.2.2.2 (by native_decide) (by omega) hwin
   have hB := body_steady h b.toBody hm hb hf
   have hg : GG m0 p 0 st.data := fun a ha ↦ g_block h b.toBody hm hwin (by omega) ha (.inr (Nat.zero_le _)) (b.g a ha)
   refine call_mul h hB hs hj hpc (hm.regs .X0 _ h0) ((hm.regs .X1 _ h1).trans b.x19) ?_ hg
@@ -175,17 +175,17 @@ theorem call_sq (h : P m0) (b : Body m0 p m)
     (hv : NativeRustcVm.EWAt m.dmem (atF m0 216) (gG m0 p j)) {R : MachineState → Prop}
     (cont : ∀ m', SqD m0 p j m' → Eventually (step1 Host.exe) R ⟨m', next⟩) :
     Eventually (step1 Host.exe) R ⟨m, pc⟩ := by
-  have hn : 288 + ewSqIterStack ≤ ringCoefficientsStack := by decide
-  have a0 := h.argF b.fr (lo := 192) (n := 24) (by decide) hn
-  have a2 := h.argF b.fr (lo := 216) (n := 24) (by decide) hn
+  have hn : 288 + ewSqIterStack ≤ ringCoefficientsStack := by native_decide
+  have a0 := h.argF b.fr (lo := 192) (n := 24) (by native_decide) hn
+  have a2 := h.argF b.fr (lo := 216) (n := 24) (by native_decide) hn
   have widen {a : BitVec 64} (hx : InRange (atF m0 216) 24 a) : InRange (atF m0 192) 48 a := by
     rw [show atF m0 216 = atF m0 192 + BitVec.ofNat 64 24 from (NativeRustcVm.addr_add_add (fb m0) 192 24).symm] at hx
-    exact NativeRustcVm.InRange.of_sub hx (NativeRustcVm.NoWrap.sub h.frame.2 (by decide : 192+48 ≤ 288)) (by decide)
+    exact NativeRustcVm.InRange.of_sub hx (NativeRustcVm.NoWrap.sub h.frame.2 (by decide : 192+48 ≤ 288)) (by native_decide)
   have widen' {a : BitVec 64} (hx : InRange (atF m0 192) 24 a) : InRange (atF m0 192) 48 a :=
     NativeRustcVm.InRange.of_sub (o := 0) (by rw [NativeRustcVm.addr_add_zero]; exact hx)
-      (NativeRustcVm.NoWrap.sub h.frame.2 (by decide : 192+48 ≤ 288)) (by decide)
+      (NativeRustcVm.NoWrap.sub h.frame.2 (by decide : 192+48 ≤ 288)) (by native_decide)
   refine Fr.leafIn b.fr h.hN hn (by decide : 192+48 ≤ 288) keep_cs ?_ (fun _ hx ↦ h.off hx) hs hpc
-    ⟨b.fr.stackOk h.st (by decide) hn, h0 ▸ a0.1, h0 ▸ a0.2, h2 ▸ a2.1, h2 ▸ a2.2⟩
+    ⟨b.fr.stackOk h.st (by native_decide) hn, h0 ▸ a0.1, h0 ▸ a0.2, h2 ▸ a2.1, h2 ▸ a2.2⟩
     (fun _ q ↦ ?_) fun m' hf q hc ↦ ?_
   · exact fun a ha ↦ ⟨slots_le a ha, .inr (slots_ge a ha)⟩
   · refine ⟨NativeRustcVm.SameOutside.mono q.2.1 ?_, q.2.2⟩
@@ -204,8 +204,8 @@ theorem call_sq (h : P m0) (b : Body m0 p m)
       · exact ha (.inr (widen' ha'))
       · exact ha (.inr (widen ha'))
       · exact ha (.inl ha')
-    refine cont m' ⟨body_call b hf hc, fun a ha ↦ g_keep h b.fr hn hh (by decide) (by decide) ha (hg a ha),
-      out_call h b.fr hn hh (by decide) (by rw [produced_len b.lt]; have := b.lt; omega) ho, ?_⟩
+    refine cont m' ⟨body_call b hf hc, fun a ha ↦ g_keep h b.fr hn hh (by native_decide) (by native_decide) ha (hg a ha),
+      out_call h b.fr hn hh (by native_decide) (by rw [produced_len b.lt]; have := b.lt; omega) ho, ?_⟩
     rw [gG_succ b.lt hj, frobenius8_one, ← h1, ← h0]
     exact q.1 _ (h2 ▸ hv)
 
@@ -229,7 +229,7 @@ theorem commit_g [Labels] (h : P m0) {j : Nat} (hj : j < 8) (b : SqD m0 p j m)
   · have hi : (if a < j+1 then p+1 else p) = (if a < j then p+1 else p) := by
       split <;> split <;> omega
     rw [hi]
-    exact g_block h b.toBody hm hwin (by decide) ha (by omega) (b.g a ha)
+    exact g_block h b.toBody hm hwin (by native_decide) ha (by omega) (b.g a ha)
 
 omit [Host] in
 theorem sq_regs [Labels] {S : SState} (hm : Match (envB m0 p m) S m')
@@ -244,16 +244,16 @@ theorem step_sq0 (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b10.IsInfixAt Ho
     (cont : ∀ m', SqD m0 p 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+Vm.RingCoefficients.b10.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
   refine exec_then hk run_b10 (body_wf h b.toBody) (body_match h b.toBody) fun st hm hpc ↦ ?_
-  have hf := body_block h b.toBody hm rfl (by decide) (flo := 0) (fhi := 0) (olo := 168) (ohi := 192)
-    (by decide) (by decide) (by decide)
-  have hb := body_steady h b.toBody hm (by decide) hf
+  have hf := body_block h b.toBody hm rfl (by native_decide) (flo := 0) (fhi := 0) (olo := 168) (ohi := 192)
+    (by native_decide) (by native_decide) (by native_decide)
+  have hb := body_steady h b.toBody hm (by native_decide) hf
   have ⟨h0, h1, h2⟩ := sq_regs hm rfl rfl rfl
-  refine call_sq h hb hs (j := 0) (by decide) hpc h0 h1 h2 ?_
-    (put_product h (by decide) b hm (xs := copy3 0 216 0) rfl (fun w hw ↦ copy_window hw)) ?_ cont
+  refine call_sq h hb hs (j := 0) (by native_decide) hpc h0 h1 h2 ?_
+    (put_product h (by native_decide) b hm (xs := copy3 0 216 0) rfl (fun w hw ↦ copy_window hw)) ?_ cont
   · exact fun j hj ↦ g_block h b.toBody hm (flo := 0) (fhi := 0) (olo := 168) (ohi := 192)
-      (by decide) (by decide) hj (.inr (Nat.zero_le _)) (b.g j hj)
+      (by native_decide) (by native_decide) hj (.inr (Nat.zero_le _)) (b.g j hj)
   · exact copy_element hm (r := 0) (dst := 216) (src := 0) (a := fb m0) (sz := 288)
-      rfl (by decide) (xs := []) (ys := copy3 1 168 216) rfl (by simp) (b.g 0 (by decide))
+      rfl (by native_decide) (xs := []) (ys := copy3 1 168 216) rfl (by simp) (b.g 0 (by native_decide))
 
 theorem step_sq (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S : SState}
     (hk : ds.IsInfixAt Host.prog i) (hx : exec ds midS = some (S, .call Vm.EWSqIter.entryLabel))
@@ -270,7 +270,7 @@ theorem step_sq (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S :
     rcases List.mem_append.mp hw with h | h
     · exact Or.inl ⟨(copy_window h).1, .inr (copy_window h).2⟩
     · exact Or.inl ⟨(copy_window h).1, .inl (copy_window h).2⟩
-  have hf := body_block h b.toBody hm hb.1 hb.2.2.2.2.2 (by omega) (by decide) hwin
+  have hf := body_block h b.toBody hm hb.1 hb.2.2.2.2.2 (by omega) (by native_decide) hwin
   have hB := body_steady h b.toBody hm hb hf
   obtain ⟨h0', h1', h2'⟩ := sq_regs hm h0 h1 h2
   refine call_sq h hB hs hj hpc h0' h1' h2'
@@ -278,7 +278,7 @@ theorem step_sq (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S :
   · exact out_block h b.toBody hm hwin (by omega)
       (by rw [produced_len b.lt]; omega) (by rw [produced_len b.lt]; have := b.lt; omega) b.out
   · exact copy_element hm (r := 0) (dst := 216) (src := 24*(j+1)) (a := fb m0) (sz := 288) rfl
-      (by decide) (xs := []) (ys := copy3 0 (24*j) 192) hw (by simp) (by simpa using b.g (j+1) hj)
+      (by native_decide) (xs := []) (ys := copy3 0 (24*j) 192) hw (by simp) (by simpa using b.g (j+1) hj)
 
 end
 

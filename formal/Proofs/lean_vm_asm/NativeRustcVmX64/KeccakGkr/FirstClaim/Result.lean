@@ -19,9 +19,9 @@ private abbrev lastValue (m : MachineData) (segment : Array EW) : EW :=
 omit [Host] in
 private theorem segmentKernel (segment : Array EW) (h : segment.size = 1) :
     (eqKernel segment).getD (keccakSegments - 1) 0 = segment.getD 0 0 := by
-  have hi : keccakSegments - 1 < 2 ^ segment.size := by rw [h]; decide
+  have hi : keccakSegments - 1 < 2 ^ segment.size := by rw [h]; native_decide
   apply NativeVm.Equiv.EW.toE_injective
-  rw [NativeVm.Math.Keccak.eqKernel_getD segment hi, h, show keccakSegments - 1 = 1 by decide]
+  rw [NativeVm.Math.Keccak.eqKernel_getD segment hi, h, show keccakSegments - 1 = 1 by native_decide]
   simp
 
 private theorem loadedEW (h : PreOk inst segment outputWeights m0) {d : MachineData}
@@ -48,8 +48,8 @@ private theorem readArgOk (h : PreOk inst segment outputWeights m0) {st : Machin
   have hR := Areas.ok h.areas (List.mem_append_right _ hr)
   have hs := Areas.stack_read h.areas hr
   have hp : rspOf st = fbA m0 := by rw [hf.sp, off_zero]
-  have hS := sb_call h hp (s := ewMulStack) (by decide)
-  have hl : ewMulStack ≤ 296 := by decide
+  have hS := sb_call h hp (s := ewMulStack) (by native_decide)
+  have hl : ewMulStack ≤ 296 := by native_decide
   have := (nums h).r1
   refine ⟨Mapped.keeps hR.1 hf.kept, hR.2, ?_⟩
   change ((stackBelow m0 firstClaimStack).toNat + (firstClaimStack + 8) ≤ b.toNat ∨
@@ -75,11 +75,11 @@ private theorem value (hp : Placed code k) (hpre : FirstClaimPre inst segment ou
       VDone m0 inst segment outputWeights s'.data) st := by
   have h := preOk hpre
   have hn := nums h
-  have hF : 1328 ≤ firstClaimStack := by rw [stack_eq]; decide
+  have hF : 1328 ≤ firstClaimStack := by rw [stack_eq]; native_decide
   have hfmap := frame_mapped h.st hF
   have hco : ewsRegion (stackArg m0 0) 1 ∈ rsOf m0 inst.size := by simp
   have hseg : ewsRegion (reg m0 .rcx) 1 ∈ rsOf m0 inst.size := by
-    simp [rsOf, show keccakSegmentBits = 1 by decide]
+    simp [rsOf, show keccakSegmentBits = 1 by native_decide]
   have hov : ewsRegion (reg m0 .r9) 1 ∈ rsOf m0 inst.size := by simp
   let b := stackArg m0 0
   have hC := Areas.ok h.areas (List.mem_append_right _ hco)
@@ -90,7 +90,7 @@ private theorem value (hp : Placed code k) (hpre : FirstClaimPre inst segment ou
   obtain ⟨hma, hea, hra⟩ := after_eq t30a ▸ ok_b30a
   have hda : sa.data.dmem = st.data.dmem := ma.dmem_eq wf0 hea
   have hba := hI.body.of_mem (Frame.of_block hI.body.frame wf0 ma hma slots_le') hda
-  have eA : reg sa.data .rax = b := (ma.regs _ _ hra).trans (load_arg h hI.body.same (i := 0) (by decide))
+  have eA : reg sa.data .rax = b := (ma.regs _ _ hra).trans (load_arg h hI.body.same (i := 0) (by native_decide))
   -- The commitment can alias the caller's argument area, so its loads run in a separate environment.
   let env := frameEnv m0 sa.data 1328 [(b, 24)] (fun _ ↦ 0) 0
   have wfa : env.WF := by
@@ -135,16 +135,16 @@ private theorem value (hp : Placed code k) (hpre : FirstClaimPre inst segment ou
   have esi : reg st1.data .rsi = reg m0 .rcx := (hm1.regs _ _ hsi).trans (load_frame hargs.seg)
   have edx : reg st1.data .rdx = reg m0 .r9 := (hm1.regs _ _ hdx).trans (load_frame hargs.ov)
   have hsp : rspOf st1.data = fbA m0 := by rw [hf1.sp, off_zero]
-  have hk : ewMulStack ≤ 296 := by decide
+  have hk : ewMulStack ≤ 296 := by native_decide
   have hsW := sb_call h hsp hk
-  have h136 := fb_off h (j := 136) (by decide)
+  have h136 := fb_off h (j := 136) (by native_decide)
   have := hn.r1
   have := hn.r2
   have hpre1 : EWMulPre st1.data := by
     unfold EWMulPre
     rw [edi, esi, edx]
-    refine ⟨stackOk_callee h.st hf1.kept hsp (by rw [stack_eq]; decide),
-      ⟨Mapped.keeps (mapped_off hfmap (by decide)) hf1.kept, ?_, ?_⟩,
+    refine ⟨stackOk_callee h.st hf1.kept hsp (by rw [stack_eq]; native_decide),
+      ⟨Mapped.keeps (mapped_off hfmap (by native_decide)) hf1.kept, ?_, ?_⟩,
       readArgOk h hf1 hseg, readArgOk h hf1 hov⟩
     · show _ ≤ _; rw [h136]; omega
     · show _ ∨ _; rw [h136, hsW]; omega
@@ -152,26 +152,26 @@ private theorem value (hp : Placed code k) (hpre : FirstClaimPre inst segment ou
     hp1 hmul hpre1 fun st2 hp2 hrsp2 ⟨hvalue, hch, hsv⟩ ↦ ?_
   have hsegSz : segment.size = 1 := h.segSz
   have hs : EWAt st1.data.dmem (reg m0 .rcx) (segment.getD 0 0) := by
-    have he := NativeRustcVm.ewsAt_getElem (seg_keep h hso1) (i := 0) (by rw [Array.length_toList, hsegSz]; decide)
+    have he := NativeRustcVm.ewsAt_getElem (seg_keep h hso1) (i := 0) (by rw [Array.length_toList, hsegSz]; native_decide)
     simpa [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [hsegSz]; decide : 0 < segment.size)] using he
   have hOut : EWAt st1.data.dmem (reg m0 .r9) (firstOutputValue m0) := loadedEW h hso1 hov
   rw [edi, esi, edx, NativeRustcVm.ewOf_of_ewAt hs, NativeRustcVm.ewOf_of_ewAt hOut,
     ← segmentKernel segment h.segSz] at hvalue
   rw [edi] at hch
-  obtain ⟨hb2, hch2⟩ := call_body h hf1 hso1 hsv hrsp2 hk hch (frame_D h (o := 136) (n := 24) (by decide))
+  obtain ⟨hb2, hch2⟩ := call_body h hf1 hso1 hsv hrsp2 hk hch (frame_D h (o := 136) (n := 24) (by native_decide))
   have ha2 := hargs.keep fun hlo hhi hw ↦ keep_fcall h hch2 (by rw [NativeRustcVm.length_wordBytes]; omega)
-    (by decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
+    (by native_decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
     (keep_W h hs1 (by rw [NativeRustcVm.length_wordBytes]; omega) (by omega) hw)
   have hw0 : ElemsAt sb.data.dmem (wA m0) ((keccakOutputWeights outputWeights).getD · 0) 1600 := hdb ▸ hda ▸ hI.w
   have hw1 := w_keep h hs1 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by omega) hq) hw0
-  have hw2 := w_keep h hch2 (stk_w h fun _ hq ↦ hq.elim (fd_stk h (by decide)) (low_stk h)) hw1
+  have hw2 := w_keep h hch2 (stk_w h fun _ hq ↦ hq.elim (fd_stk h (by native_decide)) (low_stk h)) hw1
   have hbuf {o n : Nat} {xs : List EW} (hlo : 160 ≤ o) (hhi : o + 8 + 24 * n ≤ 1336)
       (hw : BufEWAt st.data.dmem (off (fbA m0) o) n xs) : BufEWAt st2.data.dmem (off (fbA m0) o) n xs :=
-    BufEWAt.keep_parts hw fun hlo' hhi' hb ↦ keep_fcall h hch2 (by omega) (by decide) (.inr (by omega))
+    BufEWAt.keep_parts hw fun hlo' hhi' hb ↦ keep_fcall h hch2 (by omega) (by native_decide) (.inr (by omega))
       (keep_W h hs1 (by omega) (by omega) (hdb ▸ hda ▸ hb))
-  have hnext : (b30Offset + 4) + (b30.drop 4).length = b31Offset := by decide
+  have hnext : (b30Offset + 4) + (b30.drop 4).length = b31Offset := by native_decide
   exact .done _ ⟨hp2.trans (by rw [Nat.add_assoc, hnext]),
-    ⟨⟨⟨hb2, hw2, ha2⟩, hbuf (by decide) (by decide) hI.mu, hbuf (by decide) (by decide) hI.pt⟩, hvalue,
+    ⟨⟨⟨hb2, hw2, ha2⟩, hbuf (by native_decide) (by native_decide) hI.mu, hbuf (by native_decide) (by native_decide) hI.pt⟩, hvalue,
       (hsv.1 .rbx rfl).trans ((atoms_eq (r := .rbx) hm1 hat (by simp)).trans eBx),
       (hsv.1 .r14 rfl).trans ((atoms_eq (r := .r14) hm1 hat (by simp)).trans e14),
       (hsv.1 .r15 rfl).trans ((atoms_eq (r := .r15) hm1 hat (by simp)).trans e15)⟩⟩
@@ -211,7 +211,7 @@ private theorem copyBuffer (h : PreOk inst segment outputWeights m0) {st : Machi
   have hsp : rspOf st.data = fbA m0 := by rw [hf.sp, off_zero]
   have hn := nums h
   have := hn.r1; have := hn.r2; have := hn.o; have := hn.os
-  have hfmap := frame_mapped h.st (F := 1328) (by rw [stack_eq]; decide)
+  have hfmap := frame_mapped h.st (F := 1328) (by rw [stack_eq]; native_decide)
   have hom : NativeRustcVm.Mapped m0.dmem (outA m0) 1152 :=
     (Areas.ok h.areas (List.mem_append_left _ List.mem_cons_self)).1
   have ed := toNat_off (b := outA m0) (j := dst) (by omega)
@@ -220,7 +220,7 @@ private theorem copyBuffer (h : PreOk inst segment outputWeights m0) {st : Machi
   have hpre : MemcpyPre st.data := by
     unfold MemcpyPre
     rw [hdi, hsi, hdx, hsp]
-    refine ⟨stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; decide),
+    refine ⟨stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; native_decide),
       Mapped.keeps (mapped_off hom hdBound) hf.kept,
       Mapped.keeps (mapped_off hfmap (by omega)) hf.kept, ?_, ?_, ?_, ?_⟩
     · show _ ≤ _; rw [ed]; omega
@@ -231,7 +231,7 @@ private theorem copyBuffer (h : PreOk inst segment outputWeights m0) {st : Machi
     hpc hcpy hpre fun st' hp hrsp ⟨_, hcopy, hchange, hsv⟩ ↦ ?_
   rw [hdi, hsi, hdx] at hcopy
   rw [hdi, hdx] at hchange
-  obtain ⟨hb, _⟩ := call_body h hf hs hsv hrsp (s := 0) (by decide)
+  obtain ⟨hb, _⟩ := call_body h hf hs hsv hrsp (s := 0) (by native_decide)
     (NativeRustcVm.SameOutside.mono hchange fun _ hq ↦ .inl hq) (out_D h (by omega) hdBound)
   exact cont st' hp hb (BufEWAt.copy hsrc hcopy) hchange hsv.1
 
@@ -283,7 +283,7 @@ private theorem return_claim (hp : Placed code k) (h : PreOk inst segment output
     rw [hd]
     exact weights_at (xs := keccakOutputWeights outputWeights) inst segment
       (firstOutputValue m0) (firstCommitted m0) (NativeVm.Math.Keccak.keccakOutputWeights_size outputWeights) hw
-  exact ⟨hpc'.trans (hb.frame.load_ret h.st (by rw [stack_eq]; decide)), hrsp, hd ▸ htag, hclaim, hweights, hwrites, hsv⟩
+  exact ⟨hpc'.trans (hb.frame.load_ret h.st (by rw [stack_eq]; native_decide)), hrsp, hd ▸ htag, hclaim, hweights, hwrites, hsv⟩
 
 private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
     (hcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
@@ -321,9 +321,9 @@ private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment o
     show UInt64.ofBitVec (BinOp.apply .xor .W64 (reg st.data .r15) (Env.load _ 0 152 8)) = _
     rw [load_of_wordAt hv2, hI.r15]; rfl
   have hmu1 := BufEWAt.keep_parts hI.mu fun hlo hhi hw ↦ keep_W h hs1 (by omega) (by omega) hw
-  refine copyBuffer h hf1 hso1 (by decide) (by decide) hmu1 edi ((hm1.regs _ _ hsi).trans (eval_ptr0 160))
+  refine copyBuffer h hf1 hso1 (by native_decide) (by native_decide) hmu1 edi ((hm1.regs _ _ hsi).trans (eval_ptr0 160))
     (congrArg BitVec.toNat (hm1.regs _ _ hdx)) hcpy hp1 fun st2 hp2 hb2 hmu2 hc2 hcs2 ↦ ?_
-  have hpt2 := BufEWAt.keep_parts hI.pt fun hlo hhi hw ↦ keep_offout h (o' := 32) (n' := 392) (by decide) (by decide) hc2
+  have hpt2 := BufEWAt.keep_parts hI.pt fun hlo hhi hw ↦ keep_offout h (o' := 32) (n' := 392) (by native_decide) (by native_decide) hc2
     (by rw [fb_off h (by omega)]; omega) (by rw [fb_off h (by omega)]; omega)
     (keep_W h hs1 (by omega) (by omega) hw)
   have h13' := (hcs2 .r13 rfl).trans e13
@@ -345,11 +345,11 @@ private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment o
     show BinOp.apply .add .W64 (reg st2.data .r13) 424#64 = _
     rw [h13']; rfl
   have hpt3 := BufEWAt.keep_parts hpt2 fun hlo hhi hw ↦ keep_W h hs3 (by omega) (by omega) hw
-  refine copyBuffer h hf3 hso3 (by decide) (by decide) hpt3 edi3 ((hm3.regs _ _ hsi32).trans (eval_ptr0 552))
+  refine copyBuffer h hf3 hso3 (by native_decide) (by native_decide) hpt3 edi3 ((hm3.regs _ _ hsi32).trans (eval_ptr0 552))
     (congrArg BitVec.toNat (hm3.regs _ _ hdx32)) hcpy hp3 fun st4 hp4 hb4 hpt4 hc4 hcs4 ↦ ?_
   have hmout : NativeRustcVm.Mapped m0.dmem (outA m0) 1152 :=
     (Areas.ok h.areas (List.mem_append_left _ List.mem_cons_self)).1
-  have hF : 1328 ≤ firstClaimStack := by rw [stack_eq]; decide
+  have hF : 1328 ≤ firstClaimStack := by rw [stack_eq]; native_decide
   have wf4 : (frameEnv m0 st4.data 1328 [(outA m0, 1152)] (fun _ ↦ 0) 0).WF := by
     refine frame_wf ⟨Mapped.keeps (frame_mapped h.st hF) hb4.frame.kept, frame_noWrap h.st hF⟩
       (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)
@@ -367,21 +367,21 @@ private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment o
     (hp4.trans (by rw [Nat.add_assoc, b32_next])) mm4 fun st5 hm5 hp5 ↦ ?_
   obtain ⟨hm33, hw33, ht, hv0, hv1, hv2⟩ := after_eq t33 ▸ ok_b33
   have hf5 := Frame.of_block hb4.frame wf4 hm5 hm33 slots_le'
-  have hs5 := sameOutside_touch wf4 hm5 (r := 1) rfl (by decide) (withinR_spec hw33)
+  have hs5 := sameOutside_touch wf4 hm5 (r := 1) rfl (by native_decide) (withinR_spec hw33)
   have hR5 : ∀ q, Touch (outA m0) 1152 (fun j ↦ 0 ≤ j ∧ j < 32) q →
       NativeRustcVm.InRange (outA m0) 32 q := by
     intro q hq
     obtain ⟨j, _, hj, rfl⟩ := hq
     exact inRange_off_self hj.2 (by omega)
   have hb5 : Body m0 st5.data := ⟨hf5, (hb4.same.trans hs5).mono fun q hq ↦
-    hq.elim id fun ht ↦ .inl (inRange_mono (hR5 q ht) (by decide))⟩
+    hq.elim id fun ht ↦ .inl (inRange_mono (hR5 q ht) (by native_decide))⟩
   have ht5 : WordAt st5.data.dmem (outA m0) 1 := by
-    have ht' := wordAt_write hm5 (r := 1) (o := 0) (v := .lit 1) rfl (by decide) ht
+    have ht' := wordAt_write hm5 (r := 1) (o := 0) (v := .lit 1) rfl (by native_decide) ht
     change WordAt st5.data.dmem (off (outA m0) 0) 1 at ht'
     rwa [off_zero] at ht'
-  have v0 := wordAt_write hm5 (r := 1) (o := 8) (v := .reg .rbx) rfl (by decide) hv0
-  have v1 := wordAt_write hm5 (r := 1) (o := 16) (v := .reg .r14) rfl (by decide) hv1
-  have v2 := wordAt_write hm5 (r := 1) (o := 24) (v := .reg .r15) rfl (by decide) hv2
+  have v0 := wordAt_write hm5 (r := 1) (o := 8) (v := .reg .rbx) rfl (by native_decide) hv0
+  have v1 := wordAt_write hm5 (r := 1) (o := 16) (v := .reg .r14) rfl (by native_decide) hv1
+  have v2 := wordAt_write hm5 (r := 1) (o := 24) (v := .reg .r15) rfl (by native_decide) hv2
   have hv5 : EWAt st5.data.dmem (off (outA m0) 8) v := by
     rw [NativeRustcVm.Transcript.ewAt_iff, off_off, off_off]
     refine ⟨?_, ?_, ?_⟩
@@ -398,21 +398,21 @@ private theorem finish (hp : Placed code k) (hpre : FirstClaimPre inst segment o
       have er : reg st3.data .r15 = reg st2.data .r15 := atoms_eq (r := .r15) hm3 hat32 (by simp)
       rwa [er, hcs2 .r15 rfl, e15] at v2
   have hmu5 := BufEWAt.keep_parts hmu2 fun hlo hhi hw ↦
-    keep_outout h (o' := 0) (n' := 32) (by omega) (by decide) (by decide) (.inr (by omega))
+    keep_outout h (o' := 0) (n' := 32) (by omega) (by native_decide) (by native_decide) (.inr (by omega))
       (fun q hq ↦ hs5 q (fun ht ↦ hq (by rw [off_zero]; exact hR5 q ht)))
-      (keep_outout h (o' := 424) (n' := 728) (by omega) (by decide) (by decide) (.inl (by omega)) hc4
+      (keep_outout h (o' := 424) (n' := 728) (by omega) (by native_decide) (by native_decide) (.inl (by omega)) hc4
         (bytesAt_congr hw fun i hi ↦ hs3 _ fun ht ↦ out_not_stk h
           (by rw [NativeRustcVm.Transcript.off_add]; exact inRange_off_self (by omega) (by omega))
           (touch_stk h (fun _ hj ↦ by omega) ht)))
   have hpt5 := BufEWAt.keep_parts hpt4 fun hlo hhi hw ↦
-    keep_outout h (o' := 0) (n' := 32) (by omega) (by decide) (by decide) (.inr (by omega))
+    keep_outout h (o' := 0) (n' := 32) (by omega) (by native_decide) (by native_decide) (.inr (by omega))
       (fun q hq ↦ hs5 q (fun ht ↦ hq (by rw [off_zero]; exact hR5 q ht))) hw
   have w1 := w_keep h hs1 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by omega) hq) hI.w
-  have w2 := w_keep h hc2 (fun q hq ↦ outWeightsApart h (by decide) hq) w1
+  have w2 := w_keep h hc2 (fun q hq ↦ outWeightsApart h (by native_decide) hq) w1
   have w3 := w_keep h hs3 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by omega) hq) w2
-  have w4 := w_keep h hc4 (fun q hq ↦ outWeightsApart h (by decide) hq) w3
+  have w4 := w_keep h hc4 (fun q hq ↦ outWeightsApart h (by native_decide) hq) w3
   have w5 := w_keep h hs5 (fun q hq ↦ outWeightsApart h (o := 0) (n := 32)
-    (by decide) (by rw [off_zero]; exact hR5 q hq)) w4
+    (by native_decide) (by rw [off_zero]; exact hR5 q hq)) w4
   exact return_claim hp h (hp5.trans (hp.label label_9_at)) hb5 ht5 hv5 hmu5 hpt5 w5
 
 /-- Complete the claim after the output bit weights have been tabulated. -/

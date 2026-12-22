@@ -55,14 +55,14 @@ theorem armMute_all {m : ℕ} (hm : m < 11) :
 /-- **No named callee, `level_positions` or `level_residual` is a `level_queries` specialization**, by the kernel
 over the tables' ids. -/
 theorem notLq_tables : (∀ e ∈ osKindTable, lqNameB e.1 = false) ∧ (∀ e ∈ lpTable, lqNameB e.1 = false) ∧
-    ∀ e ∈ lrTable, lqNameB e.1 = false := by decide +kernel
+    ∀ e ∈ lrTable, lqNameB e.1 = false := by native_decide
 
 /-- **A named callee is not `level_queries`.** -/
 theorem lqNameB_of_kind {g : FnId} {K : OsKind} (h : osKindOf g = some K) : lqNameB g = false :=
   notLq_tables.1 (g, K) (os_mem_of_lookup osKindTable h)
 
 /-- **`assert_small_g_power` is not `level_queries`.** -/
-theorem lqNameB_asg : lqNameB fn_idx% «assert_small_g_power» = false := by decide +kernel
+theorem lqNameB_asg : lqNameB fn_idx% «assert_small_g_power» = false := by native_decide
 
 /-- **`level_positions` is not `level_queries`.** -/
 theorem lqNameB_of_lp {g : FnId} {x : FnId × ℕ × ℕ} (he : (g, x) ∈ lpTable) : lqNameB g = false :=

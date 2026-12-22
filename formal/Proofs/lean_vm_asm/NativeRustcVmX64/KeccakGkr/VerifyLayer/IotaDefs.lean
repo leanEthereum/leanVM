@@ -60,7 +60,7 @@ theorem rcBit : ∀ r < 24, ∀ j < 64,
     CmpOp.apply .bit .W64 (rcW r).toBitVec (BitVec.ofNat 64 j) = testBitW (rcW r) j := by
   unfold rcW
   rw [NativeVm.Math.Keccak.keccakRCW_eq]
-  decide +kernel
+  native_decide
 
 /-- `b14` passes the claim point's segment coordinates to `eq_kernel`; the length is one or two. -/
 theorem segmentStart (hp : Placed code k)
@@ -99,8 +99,8 @@ theorem segmentStart (hp : Placed code k)
   have hlen : (BitVec.ofNat 64 len).toNat = len := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by dsimp [len]; omega)]
   have hsize : (segPoint m0 c).size = len := by rw [Array.size_extract, Nat.min_self]
   obtain ⟨w, hw, hacc⟩ := h.accHi
-  refine Body.blk (o' := 0) g h.core.body hwf (blk hp b14_in_code (by decide)) e14
-    (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 0) g h.core.body hwf (blk hp b14_in_code (by native_decide)) e14
+    (fun _ _ ↦ rfl) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
   let valid := CmpOp.apply .ult .W64 (E.load 1 416 8) 31#64
   let npt := if !valid then 0#64 else E.load 1 416 8
@@ -127,16 +127,16 @@ theorem segmentStart (hp : Placed code k)
       hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hdx : reg st.data .rdx = localAddr m0 456 := (hm'.regs .rdx _ rfl).trans (eval_ptr0 456)
   have hcx : reg st.data .rcx = 4#64 := hm'.regs .rcx _ rfl
-  have hbudget : 3920 + eqKernelStack ≤ verifyLayerStack := by decide
+  have hbudget : 3920 + eqKernelStack ≤ verifyLayerStack := by native_decide
   have hLen : len ≤ 2 := hfit2
   have hpN := g.ca (o := 424 + 24 * packN m0) (by omega)
-  have hOutN := g.fa (o := 456) (by decide)
-  have hOut := (ctx hpre (F := 3920) (by decide)).outOk_frame (hb.at_ hpre hW (by decide)) hbudget
-    (o := 456) (n := 96) (by decide) (by decide)
+  have hOutN := g.fa (o := 456) (by native_decide)
+  have hOut := (ctx hpre (F := 3920) (by native_decide)).outOk_frame (hb.at_ hpre hW (by native_decide)) hbudget
+    (o := 456) (n := 96) (by native_decide) (by native_decide)
   have hpre' : EqKernelPre st.data := by
     rw [EqKernelPre, hdi, hsi, hdx, hcx]
     simp only [SliceOk, Readable, OffStack, hlen]
-    refine ⟨(ctx hpre (F := 3920) (by decide)).stackOk (hb.at_ hpre hW (by decide)) hbudget,
+    refine ⟨(ctx hpre (F := 3920) (by native_decide)).stackOk (hb.at_ hpre hW (by native_decide)) hbudget,
       by omega, ?_, ⟨⟨hOut.1, hOut.2.1⟩, hOut.2.2.2.2.1⟩, ?_⟩
     · have hslice := claimSlice hpre hW hb hbudget (o := 424 + 24 * packN m0) (n := 24 * len)
         (by omega) (by dsimp only [len]; omega)
@@ -154,19 +154,19 @@ theorem segmentStart (hp : Placed code k)
     simpa only [NativeRustcVm.Transcript.off_off] using ewsExtract hpt (packN m0) c.point.size
   refine call_then hpc hek hpre' fun st' hpc' hsp' hpost ↦ ?_
   obtain ⟨hr, hso, hsv⟩ := hpost
-  have hpow : 2 ^ len ≤ 4 := Nat.pow_le_pow_right (by decide) hLen
+  have hpow : 2 ^ len ≤ 4 := Nat.pow_le_pow_right (by native_decide) hLen
   simp only [hsi, hcx, hlen, hdx, hdi, exactSlice hslice (hlen.trans hsize.symm)] at hr hso
   simp only [show 2 ^ len ≤ (4#64).toNat from hpow, ↓reduceIte] at hr
-  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 456) (len := 96) (by decide) (by decide) hsv hsp'
+  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 456) (len := 96) (by native_decide) (by native_decide) hsv hsp'
     (NativeRustcVm.SameOutside.mono hso fun _ hq ↦ hq.symm)
-  have hfr := frSame_blk hwf hm' (by decide +kernel) (o := 40) (n := 176) (by decide) (by decide +kernel)
-  have hC := h.core.keep hb (tape_blk hpre hwf hm' (by decide +kernel) (by decide +kernel) h.core.ts)
-    (hfr.sub (by decide) (by decide)) (hfr.sub (by decide) (by decide))
-    (frSame_blk hwf hm' (by decide +kernel) (by decide) (by decide +kernel))
-  have hC' := hC.keep hb' (ht' _ hC.ts) (hfr' _ _ (by decide) (by decide) (.inl (by decide)))
-    (hfr' _ _ (by decide) (by decide) (.inl (by decide))) (hfr' _ _ (by decide) (by decide) (.inr (by decide)))
-  have hw' := ((hfr.sub (o' := 64) (n' := 8) (by decide) (by decide)).trans
-    (hfr' 64 8 (by decide) (by decide) (.inl (by decide)))).word hw (by decide)
+  have hfr := frSame_blk hwf hm' (by native_decide) (o := 40) (n := 176) (by native_decide) (by native_decide)
+  have hC := h.core.keep hb (tape_blk hpre hwf hm' (by native_decide) (by native_decide) h.core.ts)
+    (hfr.sub (by native_decide) (by native_decide)) (hfr.sub (by native_decide) (by native_decide))
+    (frSame_blk hwf hm' (by native_decide) (by native_decide) (by native_decide))
+  have hC' := hC.keep hb' (ht' _ hC.ts) (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide)))
+    (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide))) (hfr' _ _ (by native_decide) (by native_decide) (.inr (by native_decide)))
+  have hw' := ((hfr.sub (o' := 64) (n' := 8) (by native_decide) (by native_decide)).trans
+    (hfr' 64 8 (by native_decide) (by native_decide) (.inl (by native_decide)))).word hw (by native_decide)
   have h15 : reg st'.data .r15 = cA m0 := (hsv.1 .r15 rfl).trans ((hm'.regs .r15 _ rfl).trans hcp)
   have h13 : reg st'.data .r13 = off (cA m0) 424 := (hsv.1 .r13 rfl).trans ((hm'.regs .r13 _ rfl).trans hppt)
   have h12 : reg st'.data .r12 = BitVec.ofNat 64 c.point.size := (hsv.1 .r12 rfl).trans ((hm'.regs .r12 _ rfl).trans hnpt)
@@ -179,8 +179,8 @@ theorem segmentStart (hp : Placed code k)
   let E' := envB m0 d' [] (fun _ ↦ 0) 0
   have hwf' : E'.WF := wf0 (pre_stack hpre) hC'.body
   have hm₂ : Match E' bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨hC'.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 8) g hC'.body hwf' (blk hp b15_in_code (by decide)) e15
-    (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) g hC'.body hwf' (blk hp b15_in_code (by native_decide)) e15
+    (fun _ e ↦ nomatch e) hm₂ (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm₃ hpc₃ hb₃ _
   have hmEq := hm₃.dmem_eq hwf' rfl
   change st.pc = (if CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d' .rax) 1#64) 0#64

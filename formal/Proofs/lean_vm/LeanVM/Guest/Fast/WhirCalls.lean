@@ -84,7 +84,7 @@ def oqLoopAt (i : ℕ) : FnId := ((oqAt i).map (·.2.1)).getD 0
 def oqFirstAt (i : ℕ) : FnId := ((oqAt i).map (·.2.2.1)).getD 0
 
 /-- **The specializations' indices are distinct.** -/
-theorem oqNames_nodup : (openingQueriesLoops.map (·.1)).Nodup := by decide +kernel
+theorem oqNames_nodup : (openingQueriesLoops.map (·.1)).Nodup := by native_decide
 
 theorem find_fst_of_nodup {β : Type} : ∀ {l : List (FnId × β)} {i : ℕ} {p : FnId × β},
     (l.map (·.1)).Nodup → l[i]? = some p → l.find? (·.1 == p.1) = some p
@@ -136,7 +136,7 @@ theorem callMatch_of_N {c : OsCfg} {r : OsCall} {q : ℕ × OsLv × List V × Li
 
 theorem osWordsTab_eq :
     osWordsTab = (List.range (ligNSizes * ligNRates)).map fun j ↦ osWordsLen (osCfgAt j) := by
-  decide +kernel
+  native_decide
 
 /-- Configuration `j`'s dispatches are the table's. -/
 def CallsOK (j : ℕ) : Prop :=

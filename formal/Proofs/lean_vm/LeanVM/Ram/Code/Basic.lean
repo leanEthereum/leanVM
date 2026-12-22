@@ -154,7 +154,7 @@ by `decide` (two registers) or `reg_omega`. -/
 syntax "step_simp" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 
 macro_rules
-  | `(tactic| step_simp [$ls,*]) => `(tactic| simp (disch := first | decide | reg_omega) only
+  | `(tactic| step_simp [$ls,*]) => `(tactic| simp (disch := first | native_decide | reg_omega) only
       [Instruction.step, State.assign, LeanVM.CostMachine.update_eq_update, Function.update_self,
         Function.update_of_ne, Op.eval, Nat.add_le_add_iff_left, ne_eq, one_ne_zero,
         not_false_eq_true, not_true_eq_false, ite_true, ite_false, Nat.add_zero, $ls,*])
@@ -277,11 +277,11 @@ theorem put_bump_spec {s₁ : State} {X : ℕ} (pre : BodyPre L Hmax a D s dest)
         (destCell (s.m rFP) dest) (s₁.m rHP) := by
     cases dest with
     | res =>
-      obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := putI_res_spec hc₁ rfl (by decide)
+      obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := putI_res_spec hc₁ rfl (by native_decide)
       exact ⟨s₂, h₂.mono (by omega), hpc₂, hm₂⟩
     | slot off =>
       obtain ⟨-, hlt, -, -⟩ := pre.dest off rfl
-      obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := putI_slot_spec (a := a) hc₁ rfl (by decide) (hpool off rfl)
+      obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := putI_slot_spec (a := a) hc₁ rfl (by native_decide) (hpool off rfl)
         (limbs_le_of pre.ha (by rw [hfp]; have := pre.hp_le; omega))
       exact ⟨s₂, h₂, hpc₂, by rw [hm₂, hfp]; rfl⟩
   have hW : ∀ x, x < regEnd → rRes < x → destCell (s.m rFP) dest ≠ x := by
@@ -298,7 +298,7 @@ theorem put_bump_spec {s₁ : State} {X : ℕ} (pre : BodyPre L Hmax a D s dest)
       | res => simp only [destCell, rRes, rZero]; omega
       | slot off =>
         have := (pre.dest off rfl).1; simp only [destCell, regEnd, rZero] at *; omega
-    rw [hm₂, Function.update_of_ne this.symm, Function.update_of_ne (by decide), hz]
+    rw [hm₂, Function.update_of_ne this.symm, Function.update_of_ne (by native_decide), hz]
   obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := op_spec (o := .add) (d := rHP) (x := X) (y := rZero) hc₂
     (by rw [hpc₂]; simp)
   refine ⟨s₃, (h₂.trans h₃).mono ?_, by rw [hpc₃]; simp, ?_⟩
@@ -369,9 +369,9 @@ theorem Inv.of_regs {s' : State} (h : Inv L D s Hmax)
     (hm : ∀ x, x < rT ∨ regEnd ≤ x → s'.m x = s.m x) : Inv L D s' Hmax :=
   h.of_kept fun x hx ↦ hm x (by
     rcases hx with h' | h' | h' | h'
-    · exact .inl (by rw [h']; decide)
-    · exact .inl (by rw [h']; decide)
-    · exact .inl (by rw [h']; decide)
+    · exact .inl (by rw [h']; native_decide)
+    · exact .inl (by rw [h']; native_decide)
+    · exact .inl (by rw [h']; native_decide)
     · exact .inr (h.noReg x h'))
 
 theorem EnvOK.get {m : ℕ → ℕ} {fp i : ℕ} {os : List Operand} {vs : List MachineValue}
@@ -425,7 +425,7 @@ theorem fetchAll_spec {os : List Operand} {vs : List MachineValue} {fp : ℕ}
     have hinv₁ : Inv L D s₁ Hmax :=
       hinv.of_regs fun x hx ↦ k₁ x (hkeep x hx).1 (hkeep x hx).2.1
     obtain ⟨s₂, st₂, pc₂, k₂, r₂, c₂, i₂, u₂⟩ := fetch_one (R := rB) (s := s₁)
-      (by rw [pc₁]; exact hc.right) hinv₁ (by rw [k₁ _ (by decide) (by decide), hfp]) hfp'
+      (by rw [pc₁]; exact hc.right) hinv₁ (by rw [k₁ _ (by native_decide) (by native_decide), hfp]) hfp'
       (fun off h ↦ hslot off (by simp [h])) ha
     refine ⟨s₂, st₁.trans st₂, by rw [pc₂, pc₁]; simp [fetchAllI]; omega,
       fun x hx ↦ (k₂ x (hkeep x hx).1 (hkeep x hx).2.2.1).trans
@@ -437,7 +437,7 @@ theorem fetchAll_spec {os : List Operand} {vs : List MachineValue} {fp : ℕ}
     | 0, hv =>
       cases hv
       show ValRep L D s₂.m (s₂.m rA) v₁
-      rw [k₂ _ (by decide) (by decide), r₁]
+      rw [k₂ _ (by native_decide) (by native_decide), r₁]
       exact hval (henv.get (i := 0) rfl rfl) h₂₁
     | 1, hv =>
       cases hv
@@ -452,14 +452,14 @@ theorem fetchAll_spec {os : List Operand} {vs : List MachineValue} {fp : ℕ}
     have hinv₁ : Inv L D s₁ Hmax :=
       hinv.of_regs fun x hx ↦ k₁ x (hkeep x hx).1 (hkeep x hx).2.1
     obtain ⟨s₂, st₂, pc₂, k₂, r₂, c₂, i₂, u₂⟩ := fetch_one (R := rB) (s := s₁)
-      (by rw [pc₁]; exact hc'.right) hinv₁ (by rw [k₁ _ (by decide) (by decide), hfp]) hfp'
+      (by rw [pc₁]; exact hc'.right) hinv₁ (by rw [k₁ _ (by native_decide) (by native_decide), hfp]) hfp'
       (fun off h ↦ hslot off (by simp [h])) ha
     have hinv₂ : Inv L D s₂ Hmax :=
       hinv₁.of_regs fun x hx ↦ k₂ x (hkeep x hx).1 (hkeep x hx).2.2.1
     obtain ⟨s₃, st₃, pc₃, k₃, r₃, c₃, i₃, u₃⟩ := fetch_one (R := rG) (s := s₂)
       (by have := hc.right; rw [List.length_append] at this; rw [pc₂, pc₁, Nat.add_assoc]
           exact this) hinv₂
-      (by rw [k₂ _ (by decide) (by decide), k₁ _ (by decide) (by decide), hfp]) hfp'
+      (by rw [k₂ _ (by native_decide) (by native_decide), k₁ _ (by native_decide) (by native_decide), hfp]) hfp'
       (fun off h ↦ hslot off (by simp [h])) ha
     refine ⟨s₃, (st₁.trans st₂).trans st₃, by rw [pc₃, pc₂, pc₁]; simp [fetchAllI]; omega,
       fun x hx ↦ ((k₃ x (hkeep x hx).1 (hkeep x hx).2.2.2).trans
@@ -478,12 +478,12 @@ theorem fetchAll_spec {os : List Operand} {vs : List MachineValue} {fp : ℕ}
     | 0, hv =>
       cases hv
       show ValRep L D s₃.m (s₃.m rA) v₁
-      rw [k₃ _ (by decide) (by decide), k₂ _ (by decide) (by decide), r₁]
+      rw [k₃ _ (by native_decide) (by native_decide), k₂ _ (by native_decide) (by native_decide), r₁]
       exact hval (henv.get (i := 0) rfl rfl) h₃
     | 1, hv =>
       cases hv
       show ValRep L D s₃.m (s₃.m rB) v₂
-      rw [k₃ _ (by decide) (by decide), r₂, hslotc o₂ h₁]
+      rw [k₃ _ (by native_decide) (by native_decide), r₂, hslotc o₂ h₁]
       exact hval (henv.get (i := 1) rfl rfl) h₃
     | 2, hv =>
       cases hv

@@ -125,7 +125,7 @@ theorem versionTag_eq : versionTag = [108, 101, 97, 110, 118, 109, 45, 118, 49] 
     cases h : ([108, 101, 97, 110, 118, 109, 45, 118, 49] : List UInt8).toByteArray with
     | mk d => rw [← List.data_toByteArray, h]
   rw [hb]
-  decide +kernel
+  native_decide
 
 /-- **The IV's bytes**: the first `9 + 8n` bytes of `ivWords` are the tag's, then the bytecode's. -/
 theorem ivBytes (bytecode : Array UInt64) :
@@ -133,7 +133,7 @@ theorem ivBytes (bytecode : Array UInt64) :
       versionTag ++ (bytecode.toList.map K.ofLane).flatMap K.toBytes := by
   have htag : versionTag = wordBytes tagLow ++ [topByte (tagLast <<< 56)] := by
     rw [versionTag_eq]
-    decide
+    native_decide
   have hlen : (Native.Keccak.wordsBytes bytecode.toList).length = 8 * bytecode.size := by
     simp [Native.Keccak.wordsBytes, wordBytes, List.length_flatMap, mul_comm]
   have hfl : (bytecode.toList.map K.ofLane).flatMap K.toBytes =

@@ -377,7 +377,7 @@ abbrev w15 : E := word 32768 0
 theorem word_g15 : w15 = ofK (Parameters.addressOfIndex 15) := by
   rw [w15, word_eOfNat]
   show ofK (K.ofBits 32768) = ofK (Parameters.addressOfIndex 15)
-  rw [show K.ofBits 32768 = Parameters.addressOfIndex 15 by decide +kernel]
+  rw [show K.ofBits 32768 = Parameters.addressOfIndex 15 by native_decide]
 
 /-- Nibble `k` of `column_selector__L{κ}`: the digit's range check, the eq weight at
 `sel_eq·g^u`, the share at `sel_g·g^u`, the running products. -/
@@ -422,7 +422,7 @@ noncomputable def csCheck (κ : ℕ) : Bool :=
   fnIs coreProgram (lName columnSelectorS κ) csParams
     (csPre κ ⧺ [.ret [.n (csRet κ)]])
 
-theorem csCheck_all : (List.range 31).all csCheck = true := by decide +kernel
+theorem csCheck_all : (List.range 31).all csCheck = true := by native_decide
 
 theorem csFound {κ : ℕ} (hκ : κ < 31) : ∃ fn : Fn,
     coreProgram.find? (lName columnSelectorS κ) = some fn ∧ fn.params = csParams ∧

@@ -21,9 +21,9 @@ public section
 
 theorem leanvmVerifyStack_eq : leanvmVerifyStack = 18768 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by decide
-theorem slots_ge : ∀ p ∈ slots, 40 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 40 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem low8_toNat (x : BitVec 64) : (low .W8 x).toNat = x.toNat % 256 := by
   simp [low, BitVec.toNat_setWidth]
@@ -42,7 +42,7 @@ theorem cond_b0 [Labels] (env : Env) {x y : BitVec 64} (hx : env.load 1 24 8 = x
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hx, hy, shiftCount,
     shiftMask]
   congr 1
-  have e : (low .W8 (BitVec.ofNat 64 32)).toNat &&& 63 = 32 := by decide
+  have e : (low .W8 (BitVec.ofNat 64 32)).toNat &&& 63 = 32 := by native_decide
   rw [e, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj,
     BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, BitVec.toNat_or, Nat.shiftRight_eq_div_pow,
     BitVec.toNat_ofNat]
@@ -68,7 +68,7 @@ theorem and7_eq (x : BitVec 64) :
   simp only [CmpOp.apply, BinOp.apply, low_ext]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_and,
     low8_toNat, low8_toNat]
-  have e : (BitVec.ofNat 64 7).toNat % 256 = 2 ^ 3 - 1 := by decide
+  have e : (BitVec.ofNat 64 7).toNat % 256 = 2 ^ 3 - 1 := by native_decide
   rw [e, Nat.and_two_pow_sub_one_eq_mod]
   simp only [low8_toNat, BitVec.toNat_ofNat]
   omega

@@ -39,19 +39,19 @@ theorem enter (hp : Placed code k) (hmset : Spec (label NativeRustcVmArm.Vm.Mems
     (loop : ∀ st, Inv rows m0 0 st 0 1 → Eventually (step1 Host.exe) R (atBlock k b3Offset st)) :
     Eventually (step1 Host.exe) R (atBlock k b0Offset m0) := by
   have h0 : Match (envAt m0 m0) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.stk frame_le (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.stk frame_le (by native_decide), trivial⟩
       (by change m0.regs.SP.toBitVec = (m0.regs.SP.toBitVec - 2240#64) + 2240#64; bv_omega)
       trivial trivial trivial trivial
   have w0 : (envAt m0 m0).WF := wfFrame h.stk (fun _ hx ↦ hx)
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b0 w0 h0 fun st1 h1 pc1 ↦ ?_
-  have f1 : FR m0 st1.data := Frame.of_entry h.stk frame_le w0 h1 rfl (by decide +kernel)
+  have f1 : FR m0 st1.data := Frame.of_entry h.stk frame_le w0 h1 rfl (by native_decide)
     (fun _ hr ↦ by
-      have hh : freeRegs keptSlots = [] := by decide
+      have hh : freeRegs keptSlots = [] := by native_decide
       exact (List.not_mem_nil (hh ▸ hr)).elim)
-    (by decide +kernel)
+    (by native_decide)
   have out1 : st1.data.regs.X0.toBitVec = leafAddr m0 := h1.regs .X0 _ rfl
   have n1 : st1.data.regs.X2.toNat = 512 := congrArg BitVec.toNat (h1.regs .X2 (.lit 512) rfl)
-  have prologueWrites := same_region h1 w0 (r := 0) (b := fb m0) (sz := F) rfl (by decide +kernel)
+  have prologueWrites := same_region h1 w0 (r := 0) (b := fb m0) (sz := F) rfl (by native_decide)
   have acc1 : Acc m0 st1.data 0 1 := h.init.keepStack h
     (NativeRustcVm.SameOutside.mono prologueWrites (fun _ hx ↦ inRange_frame hx frame_le h.stk.2.1))
   have hpre : MemsetPre st1.data := by
@@ -65,8 +65,8 @@ theorem enter (hp : Placed code k) (hmset : Spec (label NativeRustcVmArm.Vm.Mems
     rw [out1, n1] at hc
     have hc' : ChangesIn st1.data d2 0 [⟨leafAddr m0, 512⟩] :=
       fun p hx ↦ hc p (fun hy ↦ hx (.inl ⟨_, .head _, hy⟩))
-    obtain ⟨f2, mem2⟩ := callTemp (o := 40) (n := 512) (s := 0) h.stk f1 (by decide) (by decide)
-      (by decide) hc' hsv
+    obtain ⟨f2, mem2⟩ := callTemp (o := 40) (n := 512) (s := 0) h.stk f1 (by native_decide) (by native_decide)
+      (by native_decide) hc' hsv
     have acc2 := acc1.keepStack h mem2
     have e21 : rg d2 .X21 = rg m0 .X3 := (savedBits hsv .X21 rfl).trans (h1.regs .X21 _ rfl)
     have e22 : rg d2 .X22 = rg m0 .X1 := (savedBits hsv .X22 rfl).trans (h1.regs .X22 _ rfl)
@@ -77,7 +77,7 @@ theorem enter (hp : Placed code k) (hmset : Spec (label NativeRustcVmArm.Vm.Mems
     change Eventually (step1 Host.exe) R ⟨d2, Host.addrOf (k + (b0Offset + b0.length))⟩
     rw [b0_next]
     refine exec_then (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b1 w2 m2 fun st3 m3 pc3 ↦ ?_
-    obtain ⟨f3, mem3⟩ := blockTemps h.stk f2 w2 m2 m3 rfl (by decide +kernel)
+    obtain ⟨f3, mem3⟩ := blockTemps h.stk f2 w2 m2 m3 rfl (by native_decide)
     have acc3 := acc2.keepStack h mem3
     have g21 : rg st3.data .X21 = rg m0 .X3 := (m3.regs .X21 _ rfl).trans e21
     have g22 : rg st3.data .X22 = rg m0 .X1 := (m3.regs .X22 _ rfl).trans e22
@@ -99,12 +99,12 @@ theorem enter (hp : Placed code k) (hmset : Spec (label NativeRustcVmArm.Vm.Mems
       have w3 := wfInput h.stk f3 h.env
       have hm3 : Match (envAt m0 d3 [(rg m0 .X6, 24)]) setupS d3 := oneMatch h.stk f3 g24
       refine exec_then (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b2 w3 hm3 fun st4 hm4 pc4 ↦ ?_
-      have f4 : FR m0 st4.data := f3.of_regs hm3 hm4 w3 rfl (by decide +kernel) rfl
+      have f4 : FR m0 st4.data := f3.of_regs hm3 hm4 w3 rfl (by native_decide) rfl
       have eq4 : st4.data.dmem = d3.dmem := hm4.dmem_eq w3 rfl
       have p4 : Ptrs m0 st4.data :=
-        ⟨(hm4.regs .X21 _ rfl).trans g21, (hm4.regs .X24 _ rfl).trans (closureLoad h f3 2 (by decide)),
-         (hm4.regs .X25 _ rfl).trans (closureLoad h f3 1 (by decide)),
-         (hm4.regs .X28 _ rfl).trans (closureLoad h f3 0 (by decide)), by
+        ⟨(hm4.regs .X21 _ rfl).trans g21, (hm4.regs .X24 _ rfl).trans (closureLoad h f3 2 (by native_decide)),
+         (hm4.regs .X25 _ rfl).trans (closureLoad h f3 1 (by native_decide)),
+         (hm4.regs .X28 _ rfl).trans (closureLoad h f3 0 (by native_decide)), by
            exact (hm4.regs .X29 (.ptr 0 2088) rfl).trans (show (Sym.ptr 0 2088).eval (envAt m0 d3 [(rg m0 .X6, 24)]) = _ from rfl)⟩
       have q4 : rg st4.data .X22 = queryAddr m0 0 := by
         refine (hm4.regs .X22 (.reg .X22) rfl).trans ?_

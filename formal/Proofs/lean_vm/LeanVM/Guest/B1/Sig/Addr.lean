@@ -140,10 +140,10 @@ theorem bigEndian_four (x : ℕ) : HashSig.bigEndian 4 x =
     [(x / 256 ^ 3).toUInt8, (x / 256 ^ 2).toUInt8, (x / 256 ^ 1).toUInt8, (x / 256 ^ 0).toUInt8] :=
   rfl
 
-theorem bigEndian_eight_zero : HashSig.bigEndian 8 0 = List.replicate 8 0 := by decide
+theorem bigEndian_eight_zero : HashSig.bigEndian 8 0 = List.replicate 8 0 := by native_decide
 
 theorem bigEndian_zero_nine : HashSig.bigEndian 1 0 ++ HashSig.bigEndian 8 0 = List.replicate 9 0 := by
-  decide
+  native_decide
 
 theorem bigEndian_four_take {e : ℕ} :
     (HashSig.bigEndian 4 e).take 2 = [UInt8.ofNat (e / 2 ^ 24 % 256), UInt8.ofNat (e / 2 ^ 16 % 256)] := by

@@ -52,7 +52,7 @@ theorem same_of_apart (g : Geo m0) (hs : SameOutside m0.dmem st.dmem (Stk m0)) {
   omega
 
 omit [Labels] in
-theorem rcBytes_length : rcBytes.length = 192 := by decide +kernel
+theorem rcBytes_length : rcBytes.length = 192 := by native_decide
 
 omit [Labels] in
 /-- Below the frame, a callee's stack is `n'` bytes below `fr`. -/
@@ -160,7 +160,7 @@ theorem update_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0) (hk : Ke
   have hf := fr_toNat g
   have := g.s
   have := g.s8
-  have hB := below_frame (st := st) (n' := updateStack) g hsp (by decide)
+  have hB := below_frame (st := st) (n' := updateStack) g hsp (by native_decide)
   have hu : updateStack = 400 := rfl
   have hh : (reg st .rdi).toNat = (fr m0).toNat + 200 := by
     rw [hrdi]; exact toNat_add_ofNat' (by omega)
@@ -183,7 +183,7 @@ theorem update_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0) (hk : Ke
   rw [hrsi, hn]
   have hr := gr.rs
   have hrn := gr.nw
-  refine ⟨hStk, rc_call hpre g gr hs hsp (by decide), by rw [hrdi]; exact hhold, ?_, ?_, hdm, hdn, ?_,
+  refine ⟨hStk, rc_call hpre g gr hs hsp (by native_decide), by rw [hrdi]; exact hhold, ?_, ?_, hdm, hdn, ?_,
     ?_, ?_, ?_, ?_⟩
   · rw [hrdi]; exact mapped_of_stack hpre g hk (by omega) (by omega)
   · unfold NoWrap; omega
@@ -191,7 +191,7 @@ theorem update_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0) (hk : Ke
   · unfold Apart; omega
   · unfold Apart; omega
   · unfold Apart; omega
-  · refine got_call hpre g hs hsp (by decide) (List.Sublist.cons_cons _ (List.nil_sublist _)) ?_
+  · refine got_call hpre g hs hsp (by native_decide) (List.Sublist.cons_cons _ (List.nil_sublist _)) ?_
     intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     subst ha
@@ -208,7 +208,7 @@ theorem finalize_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0)
   have hf := fr_toNat g
   have := g.s
   have := g.s8
-  have hB := below_frame (st := st) (n' := finalizeStack) g hsp (by decide)
+  have hB := below_frame (st := st) (n' := finalizeStack) g hsp (by native_decide)
   have hu : finalizeStack = 672 := rfl
   have ho : (reg st .rdi).toNat = (fr m0).toNat + 128 := by
     rw [hrdi]; exact toNat_add_ofNat' (by omega)
@@ -233,7 +233,7 @@ theorem finalize_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0)
     GotAt st finalizeStack [(reg st .rdi, 32), (reg st .rsi, 344)] ["memcpy", "memset"]
   have hr := gr.rs
   have hrn := gr.nw
-  refine ⟨hStk, rc_call hpre g gr hs hsp (by decide), by rw [hrsi]; exact hhold, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨hStk, rc_call hpre g gr hs hsp (by native_decide), by rw [hrsi]; exact hhold, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_⟩
   · rw [hrsi]; exact mapped_of_stack hpre g hk (by omega) (by omega)
   · unfold NoWrap; omega
@@ -243,7 +243,7 @@ theorem finalize_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0)
   · unfold Apart; omega
   · unfold Apart; omega
   · unfold Apart; omega
-  · refine got_call hpre g hs hsp (by decide) (List.Sublist.refl _) ?_
+  · refine got_call hpre g hs hsp (by native_decide) (List.Sublist.refl _) ?_
     intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl

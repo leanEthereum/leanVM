@@ -88,7 +88,7 @@ theorem dotOut (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
     · right
       obtain ⟨j, hj, rfl⟩ := NativeRustcVm.InRange.exists hq
       rw [NativeRustcVm.addr_add_add]
-      exact NativeRustcVm.inRange_add (by omega) (by decide)
+      exact NativeRustcVm.inRange_add (by omega) (by native_decide)
     · exact .inl hq
   · have ans := dotPost h hf hr hn hx hl hq
     rw [h0] at ans
@@ -105,15 +105,15 @@ theorem dotLocal (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →
       Changes st.data m' dotStack (loc m0 224) 24 → Eventually (step1 Host.exe) R ⟨m', next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have hpre := dotPre h hf hr (by decide) (by decide) (by decide) (by
+  have hpre := dotPre h hf hr (by native_decide) (by native_decide) (by native_decide) (by
     rw [h0]
     exact Bus.local_ok h.stack (Nat.le_refl _) (by decide : 224 + 24 ≤ 400) hf.kept hf.sp)
-  refine Fr.leafIn hf h.stack.2.1 (Nat.le_refl _) (lo := 224) (n := 24) (by decide)
-    hcallee (by decide) (fun _ hq ↦ outputApart h hq) hd hpc hpre (fun m' hq ↦ ?_)
+  refine Fr.leafIn hf h.stack.2.1 (Nat.le_refl _) (lo := 224) (n := 24) (by native_decide)
+    hcallee (by native_decide) (fun _ hq ↦ outputApart h hq) hd hpc hpre (fun m' hq ↦ ?_)
     fun m' hf' hq cs ↦ ?_
   · refine ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦ ?_, hq.2.2⟩
     rw [h0] at hq; exact hq.elim (.inr ∘ .inl) .inl
-  · have ans := dotPost h hf hr (by decide) hx hl hq
+  · have ans := dotPost h hf hr (by native_decide) hx hl hq
     rw [h0] at ans
     exact cont m' hf' ans cs (by have he := hq.2.1; rwa [h0] at he)
 

@@ -215,7 +215,7 @@ theorem mem_word_complete {data : ProverData K} (i : Fin (2 ^ (imageOf data).1))
     -- No witness slot: the row environment uses the local witnesses vacuously.
     (by simp only [circuit_norm, memTable, -BitVec.reduceNeg]) _
     ProvableType.eval_const_prover
-    (memRowOf_bindings (lt_of_le_of_lt (Nat.min_le_right _ _) (by decide)) _ _ _)).1
+    (memRowOf_bindings (lt_of_le_of_lt (Nat.min_le_right _ _) (by native_decide)) _ _ _)).1
 
 /-! ## The bytecode block -/
 

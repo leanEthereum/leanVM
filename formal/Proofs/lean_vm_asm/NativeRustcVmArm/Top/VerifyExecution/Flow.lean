@@ -70,7 +70,7 @@ theorem At.env (h : At m0 st) (g : Geo a m0) : (envOf m0 st).WF ∧ Match (envOf
         m0.regs.X4.toBitVec.toNat ∨ m0.regs.X4.toBitVec.toNat + 80 ≤
         (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat by rw [hF]; omega)),
     match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat % 16 = 0 by
-      rw [hF]; omega, rfl, fun h ↦ absurd h (by decide),
+      rw [hF]; omega, rfl, fun h ↦ absurd h (by native_decide),
       trivial⟩ (show st.regs.SP.toBitVec = _ + BitVec.ofInt 64 0 by rw [h.body.sp]; simp)
       ⟨show (st.regs.getXReg .X21).toBitVec = _ + BitVec.ofInt 64 0 by
         show st.regs.X21.toBitVec = _

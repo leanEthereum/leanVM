@@ -133,7 +133,7 @@ theorem knowledgeSoundnessRomAS (D : ExactDecoder) {A : Adversary} {Q : ℕ}
 
 /-! ## The numbers -/
 
-theorem rootCap_le : Sound.rootCap ≤ 2 ^ 16 := by decide +kernel
+theorem rootCap_le : Sound.rootCap ≤ 2 ^ 16 := by native_decide
 
 /-- **The agreement-set extractor's error fits the end statement's bound**: for `Q ≤ 2^128`
 queries, with the transfer to the random-permutation model, at most

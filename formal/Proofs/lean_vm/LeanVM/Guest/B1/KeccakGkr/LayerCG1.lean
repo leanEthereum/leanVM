@@ -45,7 +45,7 @@ theorem layer_noStore {first : ℕ} (hf : first < 2) :
     noStoreVia [.n (valf% «keccak_layer» "cursor@1"), .n (valf% «keccak_layer» "claim"),
       .n (valf% «keccak_layer» "sp@1"), .n (layOff first + 1029), .n (layOff first + 1030),
       .n (layOff first + 1031)] (layerSt first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layer_residOk {first : ℕ} (hf : first < 2) :
     noneIn (resid (atomsL (eqfS (layOff first)))) (layerSt first) = true ∧
@@ -56,7 +56,7 @@ theorem layer_residOk {first : ℕ} (hf : first < 2) :
     (∀ i < 7, (layerSt first).contains (.load (.n (lflipB (tW first + 17) i + 42))
       (.n (topV (tW first + 17) + 3)) i) = true) := by
   interval_cases first
-  all_goals decide +kernel
+  all_goals native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -19,7 +19,7 @@ variable [Host] {v : Variant} {k : Nat} {a : NativeRustcVm.Region} {s : TState} 
 abbrev afterS (v : Variant) : Reg64 := v.choose .r14 .rbp
 
 omit [Host] in
-private lemma afterS_cs (v : Variant) : calleeSaved (afterS v) = true := by cases v <;> decide
+private lemma afterS_cs (v : Variant) : calleeSaved (afterS v) = true := by cases v <;> native_decide
 
 /-- The challenge is still in the frame and R13 is the current destination slot. -/
 structure Challenged (v : Variant) (a : NativeRustcVm.Region) (n i : Nat) (m0 : MachineData)
@@ -52,12 +52,12 @@ private theorem squeeze_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
     change 88 + 24 * count v m0 ≤ 256
     have := g.cnt5; omega
   obtain ⟨hf, hs⟩ := local_block h hi.fr hwf hm hok (fun w hw ↦
-    ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩)
+    ⟨(hmem w hw).1, (hmem w hw).2.trans (by native_decide)⟩)
   have t' := g.t_keep hs (hm.kept hwf) (fun _ hq ↦ .inl (g.ctx.inRange_frame hq)) hi.ts
   have xs' := g.sl_keep hs (fun _ hq ↦ g.not_sl_stack (g.ctx.inRange_frame hq)) (by simp [hi.xsSize]; omega) hi.xs
   have hw := hi.words.block hwf hm (writesIn_of_mid hok) (fun w hw _ ↦ Or.inl (hmem w hw).2)
   have msg' := keep_frame hwf hm (writesIn_of_mid hok) (o := 88) (by omega)
-    (fun w hw _ ↦ Or.inl ((hmem w hw).2.trans (by decide))) hi.msg
+    (fun w hw _ ↦ Or.inl ((hmem w hw).2.trans (by native_decide))) hi.msg
   have hdi' := (hm.regs .rdi _ hdi).trans hi.regs.opt
   have hsi' := (hm.regs .rsi _ hsi).trans hi.tReg
   have hm' := (hm.regs _ _ hmreg).trans hi.regs.msg
@@ -68,9 +68,9 @@ private theorem squeeze_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
     rfl
   have hre : ∀ r ∈ [.rbx, claimR v, indexR v, offsetR v], reg st.data r = reg m r :=
     fun r hr ↦ hm.regs r _ (Keeps.reg hk hr)
-  refine call_then hpc (hsq s1.sponge) (g.squeezePre hf (by decide) (by decide) t' hdi' hsi')
+  refine call_then hpc (hsq s1.sponge) (g.squeezePre hf (by native_decide) (by native_decide) t' hdi' hsi')
     fun st' hpc' hsp hp' ↦ ?_
-  obtain ⟨hf', hr, ht', hxs', hloc⟩ := g.afterSqueeze hf (by decide) t' hp' hsp hdi' hsi'
+  obtain ⟨hf', hr, ht', hxs', hloc⟩ := g.afterSqueeze hf (by native_decide) t' hp' hsp hdi' hsi'
   have hreg : ∀ r ∈ [.rbx, claimR v, indexR v, offsetR v], reg st'.data r = reg m r := by
     intro r hr
     have hcs : calleeSaved r = true := by
@@ -80,7 +80,7 @@ private theorem squeeze_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
     (hp'.2.2.2.1 _ (afterS_cs v)).trans hm', (hreg _ (by simp)).trans hi.regs.claim,
     (hreg _ (by simp)).trans hi.regs.index, (hreg _ (by simp)).trans hi.regs.offset,
     (hp'.2.2.2.1 .r13 rfl).trans hsl', hr, hxs' xs.toList (by simp [hi.xsSize]; omega) xs',
-    hloc 88 _ (by decide) hlen (Or.inr (by decide)) msg', ht'⟩
+    hloc 88 _ (by native_decide) hlen (Or.inr (by native_decide)) msg', ht'⟩
   exact hw.keep (fun o w ho hon hb ↦ hloc o (NativeRustcVm.wordBytes w) ho
     (by rw [NativeRustcVm.length_wordBytes]; change o + 8 ≤ 256; omega)
     (Or.inl (by rw [NativeRustcVm.length_wordBytes]; omega)) hb)
@@ -112,7 +112,7 @@ private theorem eval_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
   obtain ⟨hok, hmem, hw0, hw1, hw2, hdi, hsi, hdx, hcx, hmsg, hk⟩ := ok_b9 v
   have hs : SameOutside d.dmem st.data.dmem (fun q ↦ InRange (f m0) F q ∨ InRange ds 24 q) :=
     fun q hn ↦ hm.get?_mem0 hwf fun hw ↦ hn (written_frame_hi hmapped.2 le_rfl g.ctx.noWrap_frame
-      (fun w hw' ↦ (hmem w hw').imp (fun h ↦ ⟨h.1, h.2.trans (by decide)⟩) id) hw)
+      (fun w hw' ↦ (hmem w hw').imp (fun h ↦ ⟨h.1, h.2.trans (by native_decide)⟩) id) hw)
   have hf := g.block hc.fr hwf hm hok hs (fun q hq ↦ hq.elim (fun h ↦ .inl (g.ctx.inRange_frame h))
     fun h ↦ .inr (.inr (.inl (g.slot_in hi.lt h))))
   have hmiss : ∀ w ∈ (after (b v 9) slotS).mem, w.r = 0 → w.off + w.n ≤ 8 := by
@@ -126,8 +126,8 @@ private theorem eval_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
     have := g.cnt5; omega
   have hc' : EWAt st.data.dmem (off (f m0) 56) s1.sponge.squeeze.1 :=
     keep_frame hwf hm (writesIn_of_mid hok) (o := 56) (bs := NativeRustcVm.ewBytes s1.sponge.squeeze.1)
-      (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (fun w hw hr ↦ .inl ((hmiss w hw hr).trans (by decide))) hc.challenge
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (fun w hw hr ↦ .inl ((hmiss w hw hr).trans (by native_decide))) hc.challenge
   have hm' := keep_frame hwf hm (writesIn_of_mid hok) (o := 88) (by omega)
     (fun w hw hr ↦ Or.inl (by have := hmiss w hw hr; omega)) hc.msg
   have hw := hc.words.block hwf hm (writesIn_of_mid hok) (fun w hw hr ↦ Or.inl (hmiss w hw hr))
@@ -139,16 +139,16 @@ private theorem eval_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
       · exact Or.inl hq
     · obtain ⟨w0, w1, w2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hc.challenge
       rw [hi.xsSize, NativeRustcVm.Transcript.ewAt_iff]
-      have hz := wordAt_written hm (r := 1) rfl (by decide) hw0 (load_ofMachine (o := 56) rfl w0)
+      have hz := wordAt_written hm (r := 1) rfl (by native_decide) hw0 (load_ofMachine (o := 56) rfl w0)
       rw [off_zero] at hz
-      exact ⟨hz, wordAt_written hm (r := 1) rfl (by decide) hw1 (load_ofMachine (o := 64) rfl (by rwa [off_off] at w1)),
-        wordAt_written hm (r := 1) rfl (by decide) hw2 (load_ofMachine (o := 72) rfl (by rwa [off_off] at w2))⟩
+      exact ⟨hz, wordAt_written hm (r := 1) rfl (by native_decide) hw1 (load_ofMachine (o := 64) rfl (by rwa [off_off] at w1)),
+        wordAt_written hm (r := 1) rfl (by native_decide) hw2 (load_ofMachine (o := 72) rfl (by rwa [off_off] at w2))⟩
   have hdi' : reg st.data .rdi = cp m0 := (hm.regs .rdi _ hdi).trans hc.claim
   have hsi' : reg st.data .rsi = off (f m0) 88 := (hm.regs .rsi _ hsi).trans hc.msgReg
   have hdx' : (reg st.data .rdx).toNat = count v m0 :=
     (congrArg BitVec.toNat (hm.regs .rdx _ hdx)).trans (count_eval hc.words)
   have hcx' : reg st.data .rcx = off (f m0) 56 := (hm.regs .rcx _ hcx).trans hc.opt
-  refine call_then hpc hpe (g.polyEvalPre hf (by decide) (by decide) (by decide) (by decide) hdi' hsi' hdx' hcx')
+  refine call_then hpc hpe (g.polyEvalPre hf (by native_decide) (by native_decide) (by native_decide) (by native_decide) hdi' hsi' hdx' hcx')
     fun st' hpc' hsp hp' ↦ ?_
   obtain ⟨hf', hclaim, hxs, hts, hloc⟩ := g.afterPolyEval hf hp' hsp hdi'
   have hkeep : ∀ r ∈ [.rbx, claimR v, indexR v, offsetR v], reg st'.data r = reg d r := by
@@ -156,7 +156,7 @@ private theorem eval_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
     have hcs : calleeSaved r = true := by
       cases v <;> exact (by decide : ∀ r ∈ [.rbx, claimR _, indexR _, offsetR _], calleeSaved r = true) r hr
     exact (hp'.2.2.1 r hcs).trans (hm.regs r _ (Keeps.reg hk hr))
-  have hmsgCS : calleeSaved (msgR v) = true := by cases v <;> decide
+  have hmsgCS : calleeSaved (msgR v) = true := by cases v <;> native_decide
   have hr : Regs v m0 i st'.data :=
     ⟨(hkeep .rbx (by simp)).trans hc.opt, (hp'.2.2.1 _ hmsgCS).trans ((hm.regs _ _ hmsg).trans hc.msgReg),
       (hkeep _ (by simp)).trans hc.claim, (hkeep _ (by simp)).trans hc.index, (hkeep _ (by simp)).trans hc.offset⟩

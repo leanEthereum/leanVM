@@ -115,7 +115,7 @@ private theorem plus_one_run_found :
     coreRunB (idxs% «plus_one_run__L» 0 34) (plusOneRunNames.getD · 0)
       (shapeB [.n (valf% «plus_one_run» "out"), .n (valf% «plus_one_run» "src")]
         poBody) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`plus_one_run`'s core IR is its meaning**, every specialization. -/
 theorem plus_one_run_holds : plus_one_run_Spec := fun n hn ↦

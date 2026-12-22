@@ -25,7 +25,7 @@ public section
 private theorem heightWord {d : DataMem} {w : BitVec 64} {L : LayoutW}
     (hL : LayoutWAt d (off w 0) L) : WordAt d (off w 72) (L.tableLogHeights.getD opKeccak 0).toUInt64 := by
   have h6 := hL.heights_size
-  have h5 : 5 < L.tableLogHeights.size := by rw [h6, nTables_eq_six]; decide
+  have h5 : 5 < L.tableLogHeights.size := by rw [h6, nTables_eq_six]; native_decide
   have hw := NativeRustcVm.WordsAt.getElem hL.heights (i := 5) (by simpa using h5)
   simp only [List.getElem_map, Array.getElem_toList] at hw
   rw [show opKeccak = 5 from rfl, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h5, Option.getD_some]
@@ -41,10 +41,10 @@ private abbrev roRegion [Labels] (i : NativeRustcVm.Data.Item) : Region :=
 private theorem keccakTables_eq [Labels] : keccakTables = keccakItems.map roRegion := by
   have ho : (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by
     rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes]
-    decide +kernel
+    native_decide
   have hi : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by
     rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes]
-    decide +kernel
+    native_decide
   have eo : outputWindowsRegion = roRegion .keccakOutputWindows := by
     change ⟨rodataAddr .keccakOutputWindows, 2304⟩ = roRegion .keccakOutputWindows
     simp only [roRegion, ho]
@@ -70,7 +70,7 @@ private theorem keccakTables_eq [Labels] : keccakTables = keccakItems.map roRegi
     simp only [roRegion, h]
   have ee : embedRegion = roRegion .rmfeEmbed := by
     change ⟨rodataAddr .rmfeEmbed, 128⟩ = roRegion .rmfeEmbed
-    have hl : NativeRustcVm.Data.Item.rmfeEmbed.bytes.length = 128 := by decide +kernel
+    have hl : NativeRustcVm.Data.Item.rmfeEmbed.bytes.length = 128 := by native_decide
     simp only [roRegion, hl]
   have ey : yInvRegion = roRegion .yInv := rfl
   simp only [keccakTables, keccakItems, List.map_cons, List.map_nil, erc, eproj, erho, ee, ey, eo, ei]
@@ -101,40 +101,40 @@ private theorem keccakAreas (h : AtCall m0 d) (g : Geo a m0) {s : TState}
     simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hr
     rcases hr with (rfl | rfl | rfl) | ((rfl | rfl) | hr)
     · exact hts.footprint.1
-    · exact h.readable g (n := scratchBytes) (by decide) (by decide)
-    · exact h.readable g (n := outBytes) (by decide) (by decide)
+    · exact h.readable g (n := scratchBytes) (by native_decide) (by native_decide)
+    · exact h.readable g (n := outBytes) (by native_decide) (by native_decide)
     · exact hts.footprint.2.1
-    · exact h.readable g (n := tableEvalsBytes) (by decide +kernel) (by decide +kernel)
+    · exact h.readable g (n := tableEvalsBytes) (by native_decide) (by native_decide)
     · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hr
       exact ⟨(hR.bytesAt i).mapped, hR.noWrap i⟩
   · simp only [NativeRustcVm.disjoint_cons_iff, List.mem_cons, List.mem_nil_iff, or_false,
       forall_eq_or_imp, forall_eq, NativeRustcVm.disjoint_nil, and_true, stackRegion,
       false_implies, implies_true]
     refine ⟨⟨hT.1.symm, ?_, ?_⟩, ⟨?_, ?_⟩, ?_⟩
-    · exact (h.offStack g (by decide) (by decide) hN).symm
-    · exact (h.offStack g (by decide) (by decide) hN).symm
-    · exact (g.apartWT (by decide) (by decide)).symm
-    · exact (g.apartWT (by decide) (by decide)).symm
-    · exact g.apartW (by decide) (by decide) (by decide)
+    · exact (h.offStack g (by native_decide) (by native_decide) hN).symm
+    · exact (h.offStack g (by native_decide) (by native_decide) hN).symm
+    · exact (g.apartWT (by native_decide) (by native_decide)).symm
+    · exact (g.apartWT (by native_decide) (by native_decide)).symm
+    · exact g.apartW (by native_decide) (by native_decide) (by native_decide)
   · intro x hx r hr
     simp only [List.mem_cons, List.mem_append, List.mem_nil_iff, or_false, stackRegion] at hx hr
     rcases hx with rfl | rfl | rfl | rfl
     · rcases hr with (rfl | rfl) | hr <;> dsimp only
       · exact hT.2.1.symm
-      · exact (h.offStack g (by decide +kernel) (by decide +kernel) hN).symm
+      · exact (h.offStack g (by native_decide) (by native_decide) hN).symm
       · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hr
         exact (hR.apart i).symm
     · rcases hr with (rfl | rfl) | hr <;> dsimp only
       · exact hts.footprint.2.2
-      · exact (g.apartWT (by decide +kernel) (by decide +kernel)).symm
+      · exact (g.apartWT (by native_decide) (by native_decide)).symm
       · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hr
         exact g.rt i
     all_goals
       rcases hr with (rfl | rfl) | hr <;> dsimp only
-      · exact g.apartWA (by decide) (by decide)
-      · exact g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      · exact g.apartWA (by native_decide) (by native_decide)
+      · exact g.apartW (by native_decide) (by native_decide) (by native_decide)
       · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hr
-        exact g.wRod (by decide) (by decide) i
+        exact g.wRod (by native_decide) (by native_decide) i
 
 end
 
@@ -167,8 +167,8 @@ theorem callKeccak (hp : Placed code k)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs ev).run s)) st := by
-  have hN : keccakPhaseStack ≤ 17568 := by decide
-  refine callBlock hp g h b14_in_code (by simp [b14]) exit_b14 ok_b14.1 (by decide) (by decide) hpc
+  have hN : keccakPhaseStack ≤ 17568 := by native_decide
+  refine callBlock hp g h b14_in_code (by simp [b14]) exit_b14 ok_b14.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hr8, hrbp, hregs⟩ := ok_b14
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
@@ -183,13 +183,13 @@ theorem callKeccak (hp : Placed code k)
   have eRsi : (reg st1.data .rsi).toNat = L.tableLogHeights.getD opKeccak 0 := by
     have he := (hm1.regs .rsi _ hrsi).trans (wload (heightWord hL))
     rw [show reg st1.data .rsi = _ from he, UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat']
-    have h5 : opKeccak < L.tableLogHeights.size := by rw [hL.heights_size, nTables_eq_six]; decide
+    have h5 : opKeccak < L.tableLogHeights.size := by rw [hL.heights_size, nTables_eq_six]; native_decide
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h5, Option.getD_some]
     have := hL.heights_le _ (Array.getElem_mem h5)
     omega
-  have hts1 := g.keepT hts hk hs1 (by decide) (by decide)
+  have hts1 := g.keepT hts hk hs1 (by native_decide) (by native_decide)
   have hsW : ∀ {o n : Nat}, o + n ≤ 801568 → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
-      (off (reg m0 .r8) o) n := fun hn ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hn (Or.inr (Nat.zero_le _))
+      (off (reg m0 .r8) o) n := fun hn ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by native_decide) hn (Or.inr (Nat.zero_le _))
   have hro := hC.rodataAt g hN
   have hpre : KeccakPhasePre a s L ev st1.data := by
     unfold KeccakPhasePre
@@ -197,24 +197,24 @@ theorem callKeccak (hp : Placed code k)
     refine ⟨hC.stackOk g hN, hro.rcAt, projectAt_of hro, rhoAt_of hro,
       hro.bytesAt .rmfeEmbed, hro.bytesAt .yInv,
       hro.bytesAt .keccakOutputWindows, hro.bytesAt .keccakInputWindows, hts1,
-      NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW (by decide +kernel)), eRsi, hk1.trans eRsi.symm,
+      NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW (by native_decide)), eRsi, hk1.trans eRsi.symm,
       eRsi ▸ hheight, hk2, keccakAreas hC g hts1 hN, ?_⟩
-    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by decide)
+    apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by native_decide)
     apply hC.got g hN
     intro r hr
     simp only [keccakWrites, List.cons_append, List.nil_append, List.map_cons, List.mem_cons] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | hr
     · exact covT
-    · exact g.covW (by decide) (by decide)
-    · exact g.covW (by decide) (by decide)
+    · exact g.covW (by native_decide) (by native_decide)
+    · exact g.covW (by native_decide) (by native_decide)
     · exact covA
-    · exact g.covW (by decide +kernel) (by decide +kernel)
+    · exact g.covW (by native_decide) (by native_decide)
     · rw [keccakTables_eq, List.map_map] at hr
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       apply covRod
       exact List.mem_map.mpr ⟨i, by
         simp only [keccakItems, List.mem_cons, List.mem_nil_iff, or_false] at hi
-        rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide, rfl⟩
+        rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide, rfl⟩
   refine call_then hpc1 (hkp a s L ev) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hok, hres, hch, hsv⟩ := hpost
   simp only [eRdi, eRcx, eR8, Writes, keccakWrites] at hres hch
@@ -234,17 +234,17 @@ theorem callKeccak (hp : Placed code k)
       exact Or.inl (Or.inr (by omega))
     simp only [NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil, or_false] at hq
     rcases hq with hq | hq
-    · exact hw (n := scratchBytes) (by decide) (by decide) (by decide) hq
-    · exact hw (n := outBytes) (by decide) (by decide) (by decide) hq
+    · exact hw (n := scratchBytes) (by native_decide) (by native_decide) (by native_decide) hq
+    · exact hw (n := outBytes) (by native_decide) (by native_decide) (by native_decide) hq
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
-  have h2 := hC.ret g hsv hrsp2 hch' (by decide) (by decide) hR
+  have h2 := hC.ret g hsv hrsp2 hch' (by native_decide) (by native_decide) hR
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workKeccakOff 801568) :=
-    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
-  have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
-  have hb2 := hbus.of_same (g.keep hs2 (by decide +kernel) (by decide +kernel) (by decide +kernel))
-  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
-  have hcs2 := NativeRustcVm.Tables.ClaimsWAt.of_same hcs (g.keep hs2 (by decide) (by decide) (by decide))
-  have hood2 := NativeRustcVm.Top.OodAt.of_same hood (g.keep hs2 (by decide) (by decide) (by decide))
+    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by native_decide) (by native_decide) hq
+  have hn2 := g.keepFrame hs2 (by native_decide) (by native_decide) (by native_decide) hn
+  have hb2 := hbus.of_same (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hcs2 := NativeRustcVm.Tables.ClaimsWAt.of_same hcs (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hood2 := NativeRustcVm.Top.OodAt.of_same hood (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
   rw [walkKeccak, run_bind_eq]
   generalize he : (keccakPhase L ev).run s = r at hok hres ⊢
   refine branch hp g b15_in_code (by simp [b15]) (by simp) h2

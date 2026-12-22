@@ -165,9 +165,9 @@ theorem geo_of [Labels] {a : Region} {s : TState} {m0 : MachineData}
     by omega, by omega, by omega, h12, h13, h14, h15, h23, h24, h34, h45, hst.2.2, hpM, hwM, hbM,
     hrod, hrt, hra, hrp, hrw, hrb, hgot⟩
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
-theorem slots_ge : ∀ p ∈ slots, 80 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 80 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 end
 
@@ -374,7 +374,7 @@ theorem AtCall.inS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 1753
 /-- A callee's stack is a change. -/
 theorem AtCall.chgS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c)
     {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d N) N q) (L lo hi : Nat)
-    (hL : c ≤ L := by decide) : Chg m0 L lo hi q :=
+    (hL : c ≤ L := by native_decide) : Chg m0 L lo hi q :=
   Or.inl (Or.inl (by have := h.inS g hN hq; omega))
 
 /-- **The read-only data** for a callee. -/

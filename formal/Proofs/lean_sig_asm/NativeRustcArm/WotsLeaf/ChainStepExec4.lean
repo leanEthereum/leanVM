@@ -41,57 +41,57 @@ sym_block run_b31s := exec b31 (after b30 s30)
 @[expose] public def s29 : SState := after b29 s27
 
 public theorem b27_label : label_25Offset = b42Offset ∧ label_5Offset = b6Offset ∧
-    label_2Offset = b3Offset := by decide
+    label_2Offset = b3Offset := by native_decide
 
 public theorem b28_mem : ∀ w ∈ s28.mem, w.r = 0 ∧ 2096 ≤ w.off ∧ w.off + w.n ≤ 2232 := by
-  decide +kernel
+  native_decide
 
-public theorem b28_keeps : KeepsS s28 := by decide +kernel
+public theorem b28_keeps : KeepsS s28 := by native_decide
 
 public theorem b28_regs : s28.reg .X0 = some (.ptr 0 2096) ∧ s28.reg .X1 = some (.ptr 0 384) ∧
     s28.reg .X2 = some (.lit 62) ∧ s28.reg .X25 = some (.lit 62) := by
-  decide +kernel
+  native_decide
 
 /-- The block's 136 bytes are zeroed. -/
 public theorem b28_zeros : (List.range 136).all (fun i ↦ match findWrite 0 (2096 + i) s28.mem with
     | some (.lit 0, _) => true
     | _ => false) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b29_mem : ∀ w ∈ s29.mem, w.r = 0 ∧ 1896 ≤ w.off ∧ w.off + w.n ≤ 2232 := by
-  decide +kernel
+  native_decide
 
-public theorem b29_keeps : KeepsS s29 := by decide +kernel
+public theorem b29_keeps : KeepsS s29 := by native_decide
 
-public theorem b29_reg0 : s29.reg .X0 = some (.ptr 0 1896) := by decide +kernel
+public theorem b29_reg0 : s29.reg .X0 = some (.ptr 0 1896) := by native_decide
 
 public theorem b29_final : NativeRustcArm.InlineTh.finalCheck s29.mem 0 1896 2096 62 = true := by
-  decide +kernel
+  native_decide
 
 public theorem b30_mem : ∀ w ∈ (after b30 s30).mem, w.r = 0 ∧ 1816 ≤ w.off ∧ w.off + w.n ≤ 2232 := by
-  decide +kernel
+  native_decide
 
-public theorem b30_keeps : KeepsS (after b30 s30) := by decide +kernel
+public theorem b30_keeps : KeepsS (after b30 s30) := by native_decide
 
 public theorem b30_cov : covers (after b30 s30).mem 0 1816 8 (.load 0 1896 8) = true ∧
     covers (after b30 s30).mem 0 1824 8 (.load 0 1904 8) = true ∧
     covers (after b30 s30).mem 0 1832 4 (.load 0 1912 8) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b30_x19 : (after b30 s30).reg .X19 = some (.reg .X19) ∧
     (after b31 (after b30 s30)).reg .X19 = some (.reg .X19) ∧
     (after b30 s30).reg .X28 = some (.reg .X28) ∧
-    (after b31 (after b30 s30)).reg .X28 = some (.reg .X28) := by decide +kernel
+    (after b31 (after b30 s30)).reg .X28 = some (.reg .X28) := by native_decide
 
-public theorem b31_keeps : KeepsS (after b31 (after b30 s30)) := by decide +kernel
+public theorem b31_keeps : KeepsS (after b31 (after b30 s30)) := by native_decide
 
 public theorem b31_mem : ∀ w ∈ (after b31 (after b30 s30)).mem,
     w.r = 0 ∧ 1816 ≤ w.off ∧ w.off + w.n ≤ 2232 := by
-  decide +kernel
+  native_decide
 
 public theorem b31_cov : covers (after b31 (after b30 s30)).mem 0 1816 8 (.load 0 1896 8) = true ∧
     covers (after b31 (after b30 s30)).mem 0 1824 8 (.load 0 1904 8) = true ∧
     covers (after b31 (after b30 s30)).mem 0 1832 4 (.load 0 1912 8) = true := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.WotsLeaf

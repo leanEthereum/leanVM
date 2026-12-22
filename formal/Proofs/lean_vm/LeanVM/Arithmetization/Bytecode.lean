@@ -203,12 +203,12 @@ def oneNat : Option (Fin 8) → ℕ
   | some s => 2 ^ s.val
   | none => 0
 
-private theorem bitNat_le (b : Bool) : bitNat b ≤ 1 := by cases b <;> decide
+private theorem bitNat_le (b : Bool) : bitNat b ≤ 1 := by cases b <;> native_decide
 
 private theorem oneNat_lt (o : Option (Fin 8)) : oneNat o < 256 := by
   rcases o with _ | s
-  · decide
-  · exact lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) s.isLt) (by decide)
+  · native_decide
+  · exact lt_of_lt_of_le (Nat.pow_lt_pow_right (by native_decide) s.isLt) (by native_decide)
 
 private theorem toNat_bitNat (b : Bool) : b.toNat = bitNat b := by cases b <;> rfl
 
@@ -241,7 +241,7 @@ theorem keccakFlagWord_toNat (f : KeccakFlags) :
   rcases place with _ | s <;>
   · simp only [oneNat] at h1
     simp only [keccakFlagWord, flagNat, K.ofBits, toNat_bitNat, place_oneNat, oneNat]
-    refine (UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 13) ?_ (by decide))).trans ?_ <;>
+    refine (UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 13) ?_ (by native_decide))).trans ?_ <;>
       omega
 
 /-- **A combination's word names its bits.** -/
@@ -284,7 +284,7 @@ private theorem bitsNat_div (bs : List Bool) (k : ℕ) :
   induction bs generalizing k with
   | nil => simp [bitsNat]
   | cons b bs ih =>
-    have hb : b.toNat ≤ 1 := by cases b <;> decide
+    have hb : b.toNat ≤ 1 := by cases b <;> native_decide
     cases k with
     | zero => simp [bitsNat]; omega
     | succ k =>
@@ -315,7 +315,7 @@ theorem flagNat_eq (f : KeccakFlagBits) : flagNat f = bitsNat (flagBitList f) :=
 /-- **The bits of a combination's flag word** are its flags. -/
 theorem wordBit_keccakFlagWord (f : KeccakFlags) {k : ℕ} (hk : k < 13) :
     wordBit (keccakFlagWord f).lane.toNat k = keccakFlagBit f.toKeccakFlagBits k := by
-  have e : ∀ b : Bool, decide (b.toNat = 1) = b := by decide
+  have e : ∀ b : Bool, decide (b.toNat = 1) = b := by native_decide
   rw [keccakFlagWord_toNat, flagNat_eq, wordBit, bitsNat_div, e]
   interval_cases k <;> rfl
 

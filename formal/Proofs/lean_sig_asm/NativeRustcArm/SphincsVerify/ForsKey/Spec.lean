@@ -135,7 +135,7 @@ theorem fors_key_spec : ForsKeySpec := by
   -- b65: the copy of the roots
   refine Run.memcpyCall r hp hpre hc.1 Sphincs.SphincsVerify.b65_in_code rfl run_b65 rfl
     (a := 15256) (b := 16056) (n := 340) hK (knownOK_nil m) rfl rfl rfl
-    ⟨by decide, by decide⟩ (by decide) (by decide) hRl fun m₁ hm₁ hK₁ hkb₁ ↦
+    ⟨by native_decide, by decide⟩ (by native_decide) (by native_decide) hRl fun m₁ hm₁ hK₁ hkb₁ ↦
       ⟨hkb₁ 16056 _ (by omega) (by rw [hRl]; rfl) hR, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ ?_⟩
   have gR := hB₂
   have g21 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h21)
@@ -148,18 +148,18 @@ theorem fors_key_spec : ForsKeySpec := by
   -- b66: the address, the memset of hasher A
   refine Run.memsetCall r hp hpre hc.1 Sphincs.SphincsVerify.b66_in_code rfl run_b66 rfl
     (a := 7512) (n := 344) hK₂ (knownOK_nil m₂) rfl rfl rfl
-    ⟨by decide, by decide⟩ fun m₃ hm₃ hK₃ hkb₃ m₄ hK₄ hS₄ hkc₄ hB₄ ↦ ?_
+    ⟨by native_decide, by decide⟩ fun m₃ hm₃ hK₃ hkb₃ m₄ hK₄ hS₄ hkc₄ hB₄ ↦ ?_
   have gAd : BytesAt m₃.dmem (r.off 13656) (keyAdrs r) := by
     rw [keyAdrs_eq]
-    refine bytesAt_cat (n := 1) rfl (bytesAt_lit hm₃ (o := 13656) (v := 0) (n := 1) (by decide)
-      (by decide) (by decide)) (bytesAt_cat (n := 8) (by simp [be64]) ?_
+    refine bytesAt_cat (n := 1) rfl (bytesAt_lit hm₃ (o := 13656) (v := 0) (n := 1) (by native_decide)
+      (by native_decide) (by native_decide)) (bytesAt_cat (n := 8) (by simp [be64]) ?_
       (bytesAt_cat (n := 1) rfl (bytesAt_lit hm₃ (o := 13656 + 1 + 8) (v := 4) (n := 1)
-        (by decide) (by decide) (by decide)) (bytesAt_cat (n := 4) (by simp [be32]) ?_
-        (bytesAt_lit hm₃ (o := 13656 + 1 + 8 + 1 + 4) (v := 0) (n := 8) (by decide) (by decide)
-          (by decide)))))
+        (by native_decide) (by native_decide) (by native_decide)) (bytesAt_cat (n := 4) (by simp [be32]) ?_
+        (bytesAt_lit hm₃ (o := 13656 + 1 + 8 + 1 + 4) (v := 0) (n := 8) (by native_decide) (by native_decide)
+          (by native_decide)))))
     · rw [← hT]
-      exact bytesAt_reg8 hm₃ (o := 13656 + 1) (by decide) (by decide)
-    · have := bytesAt_reg4 hm₃ (o := 13656 + 1 + 8 + 1) (y := .X22) (by decide) (by decide)
+      exact bytesAt_reg8 hm₃ (o := 13656 + 1) (by native_decide) (by native_decide)
+    · have := bytesAt_reg4 hm₃ (o := 13656 + 1 + 8 + 1) (y := .X22) (by native_decide) (by native_decide)
       rwa [show m₂.regs.getXReg .X22 = r.leaf0 <<< 24 from UInt64.toBitVec_inj.mp g22,
         low4_leaf] at this
   have gR := hkc₄ 15256 _ (by omega) (by omega)
@@ -170,35 +170,35 @@ theorem fors_key_spec : ForsKeySpec := by
   have gH : HasherAt r m₄ 7512 [] := ⟨_, hB₄, Keccak.holds_new⟩
   -- b67: `PK.seed`
   refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b67_in_code rfl run_b67 rfl
-    (a := 7512) (b := 72) (n := 20) hK₄ (knownOK_nil m₄) rfl rfl rfl ⟨by decide, by decide⟩
-    (by decide) (by decide) hSl fun m₅ hm₅ hK₅ hkb₅ ↦
-      ⟨hasherAt_keepB hkb₅ gH (by decide) rfl, bytesAt_seed hK₅.2.1, fun m₆ hK₆ hS₆ hkc₆ hH₆ ↦ ?_⟩
+    (a := 7512) (b := 72) (n := 20) hK₄ (knownOK_nil m₄) rfl rfl rfl ⟨by native_decide, by decide⟩
+    (by native_decide) (by native_decide) hSl fun m₅ hm₅ hK₅ hkb₅ ↦
+      ⟨hasherAt_keepB hkb₅ gH (by native_decide) rfl, bytesAt_seed hK₅.2.1, fun m₆ hK₆ hS₆ hkc₆ hH₆ ↦ ?_⟩
   have gR := hkc₆ 15256 _ (by omega) (by omega) (hkb₅ 15256 _ (by omega) (by rw [hRl]; rfl) gR)
   have gAd := hkc₆ 13656 _ (by omega) (by omega) (hkb₅ 13656 _ (by omega) (by rw [hAl]; rfl) gAd)
   have g19 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g19)
   have g21 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g21)
   -- b68: the address
   refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b68_in_code rfl run_b68 rfl
-    (a := 7512) (b := 13656) (n := 22) hK₆ (knownOK_nil m₆) rfl rfl rfl ⟨by decide, by decide⟩
-    (by decide) (by decide) hAl fun m₇ hm₇ hK₇ hkb₇ ↦
-      ⟨hasherAt_keepB hkb₇ hH₆ (by decide) rfl, hkb₇ 13656 _ (by omega) (by rw [hAl]; rfl) gAd,
+    (a := 7512) (b := 13656) (n := 22) hK₆ (knownOK_nil m₆) rfl rfl rfl ⟨by native_decide, by decide⟩
+    (by native_decide) (by native_decide) hAl fun m₇ hm₇ hK₇ hkb₇ ↦
+      ⟨hasherAt_keepB hkb₇ hH₆ (by native_decide) rfl, hkb₇ 13656 _ (by omega) (by rw [hAl]; rfl) gAd,
         fun m₈ hK₈ hS₈ hkc₈ hH₈ ↦ ?_⟩
   have gR := hkc₈ 15256 _ (by omega) (by omega) (hkb₇ 15256 _ (by omega) (by rw [hRl]; rfl) gR)
   have g19 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g19)
   have g21 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g21)
   -- b69: the roots
   refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b69_in_code rfl run_b69 rfl
-    (a := 7512) (b := 15256) (n := 340) hK₈ (knownOK_nil m₈) rfl rfl rfl ⟨by decide, by decide⟩
-    (by decide) (by decide) hRl fun m₉ hm₉ hK₉ hkb₉ ↦
-      ⟨hasherAt_keepB hkb₉ hH₈ (by decide) rfl, hkb₉ 15256 _ (by omega) (by rw [hRl]; rfl) gR,
+    (a := 7512) (b := 15256) (n := 340) hK₈ (knownOK_nil m₈) rfl rfl rfl ⟨by native_decide, by decide⟩
+    (by native_decide) (by native_decide) hRl fun m₉ hm₉ hK₉ hkb₉ ↦
+      ⟨hasherAt_keepB hkb₉ hH₈ (by native_decide) rfl, hkb₉ 15256 _ (by omega) (by rw [hRl]; rfl) gR,
         fun m₁₀ hK₁₀ hS₁₀ hkc₁₀ hH₁₀ ↦ ?_⟩
   have g19 := regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g19)
   have g21 := regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g21)
   -- b70: the digest
   refine Run.finalizeCall r hp hpre hc.1 Sphincs.SphincsVerify.b70_in_code rfl run_b70 rfl
-    (o := 16056) (a := 7512) hK₁₀ (knownOK_nil m₁₀) rfl rfl ⟨by decide, by decide⟩ (by decide)
-    (by decide) fun m₁₁ hm₁₁ hK₁₁ hkb₁₁ ↦
-      ⟨hasherAt_keepB hkb₁₁ hH₁₀ (by decide) rfl, fun m₁₂ hK₁₂ hS₁₂ hkc₁₂ hD ↦ .done _ ⟨rfl,
+    (o := 16056) (a := 7512) hK₁₀ (knownOK_nil m₁₀) rfl rfl ⟨by native_decide, by decide⟩ (by native_decide)
+    (by native_decide) fun m₁₁ hm₁₁ hK₁₁ hkb₁₁ ↦
+      ⟨hasherAt_keepB hkb₁₁ hH₁₀ (by native_decide) rfl, fun m₁₂ hK₁₂ hS₁₂ hkc₁₂ hD ↦ .done _ ⟨rfl,
         hK₁₂.1, hK₁₂.2.1, hK₁₂.2.2, ?_, ?_, ?_⟩⟩
   · have e : r.forsPk ++ (Keccak.hashBytes (([] ++ r.seed ++ keyAdrs r) ++ rootsBytes r)).drop 20 =
         Keccak.hashBytes (([] ++ r.seed ++ keyAdrs r) ++ rootsBytes r) := by

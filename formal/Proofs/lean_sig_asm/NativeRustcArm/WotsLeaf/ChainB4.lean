@@ -130,7 +130,7 @@ theorem head4 (hp : Placed code k) {m0 m : MachineData} {i : Nat} (hpre : WotsLe
     have hv := eval_dig hI.digits hi
     simp only [c4, SBool.eval, CmpOp.apply, hv, Sym.eval, low_W64]
     generalize digit m0 i = d at hd3 ⊢
-    interval_cases d <;> decide
+    interval_cases d <;> native_decide
   simp only [Sym.PcOk, hcnd] at hpc
   by_cases hd : digit m0 i = 15
   · refine .done _ (Or.inl ⟨hd, ?_, ⟨hCB, hx19, hcur, hends⟩⟩)

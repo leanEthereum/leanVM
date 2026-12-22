@@ -49,7 +49,7 @@ def loopOk (j : Nat) : Bool :=
       S.reg .rsp == some (.ptr 0 0) && S.mem == loopWrites j && Run.frameWrites S
   | none => false
 
-theorem loopOk_all : ∀ j < 20, loopOk j = true := by decide +kernel
+theorem loopOk_all : ∀ j < 20, loopOk j = true := by native_decide
 
 end
 

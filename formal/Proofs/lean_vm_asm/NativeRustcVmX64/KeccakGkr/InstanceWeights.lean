@@ -24,8 +24,8 @@ abbrev point (m : MachineData) := reg m .rsi
 abbrev challenge (m : MachineData) := NativeRustcVm.ewOf m.dmem (point m)
 abbrev locals (m : MachineData) := NativeRustcVm.InRange (stackBelow m instanceWeightsStack) instanceWeightsStack
 
-private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1024 := by decide
-private theorem slots_ge : ∀ p ∈ slots, 984 ≤ p.1 := by decide
+private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1024 := by native_decide
+private theorem slots_ge : ∀ p ∈ slots, 984 ≤ p.1 := by native_decide
 
 private structure Cfg [Labels] (m : MachineData) : Prop where
   stack : StackOk m instanceWeightsStack
@@ -69,7 +69,7 @@ private theorem Cfg.fn_off (h : Cfg m) {a n : Nat} (ha : a + n ≤ 1032) (hn : 0
 private theorem Cfg.in_locals (h : Cfg m) {q : BitVec 64} {a n : Nat} (ha : a + n ≤ 1024)
     (hr : NativeRustcVm.InRange (off (fb m) a) n q) : locals m q := by
   have hn : (fb m).toNat + 1032 ≤ 2 ^ 64 := h.fn
-  exact inRange_frame_stack h.stack.2.1 h.stack.1 frame_le (off_in (h.fn.mono (by decide)) ha hr)
+  exact inRange_frame_stack h.stack.2.1 h.stack.1 frame_le (off_in (h.fn.mono (by native_decide)) ha hr)
 
 private theorem Ctx.wf (h : Cfg m) (c : Ctx m o d) {ret : BitVec 64} :
     (frameEnv m d 1024 [] (fun _ ↦ 0) ret).WF :=
@@ -86,7 +86,7 @@ private theorem Cfg.got_byte (h : Cfg m) (hs : NativeRustcVm.SameOutside m.dmem 
     d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       some (Sym.byteOf (Labels.label l).toBitVec i) := by
   rw [hs _ (fun hq ↦ not_inRange_of_apart (h.got.1 l hl).2.2.1 (h.got.1 l hl).2.1
-    (frame_noWrap h.stack (Nat.le_refl _)) (inRange_off_self hi (by decide)) (inRange_mono hq (by omega)))]
+    (frame_noWrap h.stack (Nat.le_refl _)) (inRange_off_self hi (by native_decide)) (inRange_mono hq (by omega)))]
   exact h.got.byte hl hi
 
 private theorem Ctx.block (h : Cfg m) (c : Ctx m o d) {env : Env} {S : SState} {o' W : Nat}
@@ -117,7 +117,7 @@ private theorem Ctx.local_call (h : Cfg m) (c : Ctx m 0 d) {a len n : Nat}
         NativeRustcVm.InRange (stackBelow d n) n (off (fb m) j)) := by
     rintro (hb | ht)
     · rw [inRange_off_iff (by omega) (by omega)] at hb; omega
-    · exact (hd _ ht).2 (inRange_off_self hlt (by decide))
+    · exact (hd _ ht).2 (inRange_off_self hlt (by native_decide))
   exact ⟨Frame.call_slots c.frame hsaved hrsp hsame
       (fun p hp i hi ↦ hex _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
       (fun j hj ↦ hex _ (by omega) (by omega)),
@@ -146,7 +146,7 @@ private theorem Ctx.loop (h : Cfg m) (c : Ctx m 8 d) (hl : LoopHead d (fb m) (ch
     change ¬ (24 ≤ j ∧ j < 24 + 384)
     omega
   refine ⟨⟨(hl.stable .rsp (by simp [outerRegs])).trans c.frame.sp, ?_, ?_, kept_trans c.frame.kept hl.kept, ?_⟩,
-    fun q hq ↦ (hl.same q (fun hq' ↦ hq (h.in_locals (by decide) hq'))).trans (c.same q hq)⟩
+    fun q hq ↦ (hl.same q (fun hq' ↦ hq (h.in_locals (by native_decide) hq'))).trans (c.same q hq)⟩
   · intro p hp
     refine bytesAt_congr (c.frame.slot p hp) fun i hi ↦ hl.same _ fun hq ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hi
@@ -157,7 +157,7 @@ private theorem Ctx.loop (h : Cfg m) (c : Ctx m 8 d) (hl : LoopHead d (fb m) (ch
     exact c.frame.ret j hj
   · intro r hr hn
     have hb : r = .rbp := by
-      cases r <;> first | rfl | exact absurd hr (by decide) | exact absurd hn (by decide)
+      cases r <;> first | rfl | exact absurd hr (by native_decide) | exact absurd hn (by native_decide)
     subst r
     exact (hl.stable .rbp (by simp [outerRegs])).trans (c.frame.regs .rbp hr hn)
 
@@ -180,7 +180,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   have hfn : (fb m).toNat + 1032 ≤ 2 ^ 64 := h.fn
   have hstack : instanceWeightsStack ≤ (rspOf m).toNat := h.stack.1
   have hprelim : 1024 + powersStack ≤ instanceWeightsStack := le_rfl
-  have hpowN : NativeRustcVm.NoWrap (off (fb m) powOff) 576 := h.fn_off (by decide) (by decide)
+  have hpowN : NativeRustcVm.NoWrap (off (fb m) powOff) 576 := h.fn_off (by native_decide) (by native_decide)
   let ret (i : Nat) (b : List Directive) := (Host.addrOf (k + i + b.length)).toBitVec
   let E (d : MachineData) (ls : List (BitVec 64 × Nat)) (r : BitVec 64) :=
     frameEnv m d 1024 ls (fun _ ↦ 0) r
@@ -199,15 +199,15 @@ theorem instanceWeights_spec (hp : Placed code k)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 h0wf (fun _ _ ↦ rfl) hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hw1, hb1, h141, h151, h121, h131, hdi1, _, hdx1⟩ := ok_b0
-  have c1 : Ctx m 0 st1.data := ⟨Frame.of_prologue Frame.entry h0wf hm1 hpro slots_le (by decide),
-    (sameOutside_low h0wf hm1 (r := 0) rfl (by decide) hw1).mono fun q hq ↦
-      h.in_locals (a := 0) (n := 1024) (by decide) (by simpa only [off_zero] using hq)⟩
+  have c1 : Ctx m 0 st1.data := ⟨Frame.of_prologue Frame.entry h0wf hm1 hpro slots_le (by native_decide),
+    (sameOutside_low h0wf hm1 (r := 0) rfl (by native_decide) hw1).mono fun q hq ↦
+      h.in_locals (a := 0) (n := 1024) (by native_decide) (by simpa only [off_zero] using hq)⟩
   have hRdi1 : reg st1.data .rdi = off (fb m) powOff := (hm1.regs _ _ hdi1).trans (eval_ptr0 _)
   have hRdx1 : reg st1.data .rdx = 576#64 := hm1.regs _ _ hdx1
-  refine call_then hpc1 hzero (memset_local_pre h c1 (by decide) (by decide) (by decide) hRdi1 hRdx1)
+  refine call_then hpc1 hzero (memset_local_pre h c1 (by native_decide) (by native_decide) (by native_decide) hRdi1 hRdx1)
     fun st2 hpc2 rsp2 ⟨_, _, hs2, hsv2⟩ ↦ ?_
   rw [hRdi1, hRdx1] at hs2
-  have c2 := c1.local_call h (a := powOff) (len := 576) (n := 0) (by decide) (by simpa using frame_le)
+  have c2 := c1.local_call h (a := powOff) (len := 576) (n := 0) (by native_decide) (by simpa using frame_le)
     rsp2 hsv2 (fun q hq ↦ hs2 q (fun hx ↦ hq (Or.inl hx)))
   have hRbx2 : reg st2.data .rbx = out m := (hsv2.1 _ rfl).trans (hm1.regs _ _ hb1)
   have hR122 : reg st2.data .r12 = 0#64 := (hsv2.1 _ rfl).trans (hm1.regs _ _ h121)
@@ -221,7 +221,7 @@ theorem instanceWeights_spec (hp : Placed code k)
     (match_ofMachine ⟨rfl, trivial⟩ ⟨c2.frame.rsp_eval, hR152, trivial⟩ trivial trivial trivial)
     fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hmid3, hw3, ha3, hdi3, hsi3, hdx3⟩ := ok_b1
-  have c3 := c2.block h rfl wf2 hm3 hmid3 (by decide) hw3
+  have c3 := c2.block h rfl wf2 hm3 hmid3 (by native_decide) hw3
   have hRdi3 : reg st3.data .rdi = point m := (hm3.regs _ _ hdi3).trans hR142
   have hRsi3 : reg st3.data .rsi = off (fb m) powOff := (hm3.regs _ _ hsi3).trans (eval_ptr0 _)
   have hRdx3 : reg st3.data .rdx = 24#64 := hm3.regs _ _ hdx3
@@ -237,7 +237,7 @@ theorem instanceWeights_spec (hp : Placed code k)
     unfold PowersPre SliceOk EWResultOk EWResultApart Readable OffStack
     rw [hRdi3, hRsi3, hRdx3, show 24 * (24#64).toNat = 576 from rfl]
     refine ⟨stackOk_callee h.stack c3.frame.kept c3.sp hprelim,
-      ⟨⟨mapped_off (h.fmap c3.frame.kept) (by decide), hpowN⟩, Or.inr ?_⟩,
+      ⟨⟨mapped_off (h.fmap c3.frame.kept) (by native_decide), hpowN⟩, Or.inr ?_⟩,
       ⟨⟨Mapped.keeps h.xOk.1 c3.frame.kept, h.xOk.2⟩, hxS⟩, hxp⟩
     rw [stackBelow_callee c3.sp hstack]
     change (stackBelow m instanceWeightsStack).toNat + (powersStack + 8) ≤ (off (fb m) powOff).toNat
@@ -249,11 +249,11 @@ theorem instanceWeights_spec (hp : Placed code k)
     apply NativeRustcVm.ewOf_congr
     intro i hi
     exact c3.same _ fun hq ↦ not_inRange_of_apart h.xStack h.xOk.2
-      (frame_noWrap h.stack (Nat.le_refl _)) (inRange_off_self hi (by decide)) (inRange_mono hq (by omega))
+      (frame_noWrap h.stack (Nat.le_refl _)) (inRange_off_self hi (by native_decide)) (inRange_mono hq (by omega))
   refine call_then hpc3 hpow hP3 fun st4 hpc4 rsp4 ⟨hp4, hs4, hsv4⟩ ↦ ?_
   rw [hRdi3, hRsi3, hRdx3, hval3] at hp4
   rw [hRsi3, hRdx3] at hs4
-  have c4 := c3.local_call h (a := powOff) (len := 576) (n := powersStack) (by decide) hprelim rsp4 hsv4 hs4
+  have c4 := c3.local_call h (a := powOff) (len := 576) (n := powersStack) (by native_decide) hprelim rsp4 hsv4 hs4
   have hRbx4 : reg st4.data .rbx = out m := (hsv4.1 _ rfl).trans ((atoms_eq hm3 ha3 (by simp)).trans hRbx2)
   have hR124 : reg st4.data .r12 = 0#64 := (hsv4.1 _ rfl).trans ((atoms_eq hm3 ha3 (by simp)).trans hR122)
   have hR134 : reg st4.data .r13 = (Labels.label "memset").toBitVec :=
@@ -264,17 +264,17 @@ theorem instanceWeights_spec (hp : Placed code k)
     (match_ofMachine ⟨rfl, trivial⟩ ⟨c4.frame.rsp_eval, hR134, trivial⟩ trivial trivial trivial)
     fun st5 hm5 hpc5 ↦ ?_
   obtain ⟨hmid5, hw5, ha5, h145, hdi5, _, hdx5, hlen5⟩ := ok_b2
-  have c5 := c4.block h rfl wf4 hm5 hmid5 (by decide) hw5
+  have c5 := c4.block h rfl wf4 hm5 hmid5 (by native_decide) hw5
   have hs5 : NativeRustcVm.SameOutside st4.data.dmem st5.data.dmem (NativeRustcVm.InRange (fb m) 24) :=
-    sameOutside_low wf4 hm5 (r := 0) rfl (by decide) hw5
+    sameOutside_low wf4 hm5 (r := 0) rfl (by native_decide) hw5
   have hlen5' : NativeRustcVm.WordAt st5.data.dmem (off (fb m) bufOff) 16 :=
-    wordAt_write hm5 (r := 0) (v := .lit 16) rfl (by decide) hlen5
+    wordAt_write hm5 (r := 0) (v := .lit 16) rfl (by native_decide) hlen5
   have hRdi5 : reg st5.data .rdi = off (fb m) weightsOff := (hm5.regs _ _ hdi5).trans (eval_ptr0 _)
   have hRdx5 : reg st5.data .rdx = 384#64 := hm5.regs _ _ hdx5
-  refine call_then hpc5 hzero (memset_local_pre h c5 (by decide) (by decide) (by decide) hRdi5 hRdx5)
+  refine call_then hpc5 hzero (memset_local_pre h c5 (by native_decide) (by native_decide) (by native_decide) hRdi5 hRdx5)
     fun st6 hpc6 rsp6 ⟨_, _, hs6, hsv6⟩ ↦ ?_
   rw [hRdi5, hRdx5] at hs6
-  have c6 := c5.local_call h (a := weightsOff) (len := 384) (n := 0) (by decide) (by simpa using frame_le)
+  have c6 := c5.local_call h (a := weightsOff) (len := 384) (n := 0) (by native_decide) (by simpa using frame_le)
     rsp6 hsv6 (fun q hq ↦ hs6 q (fun hx ↦ hq (Or.inl hx)))
   have hRbx6 : reg st6.data .rbx = out m := (hsv6.1 _ rfl).trans ((atoms_eq hm5 ha5 (by simp)).trans hRbx4)
   have hR126 : reg st6.data .r12 = 0#64 := (hsv6.1 _ rfl).trans ((atoms_eq hm5 ha5 (by simp)).trans hR124)
@@ -284,18 +284,18 @@ theorem instanceWeights_spec (hp : Placed code k)
     refine bytesAt_congr hlen5' fun i hi ↦ hs6 _ fun hq ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hi
     change NativeRustcVm.InRange (off (fb m) 24) 384 (off (fb m) bufOff + BitVec.ofNat 64 i) at hq
-    rw [off_add, inRange_off_iff (by change 16 + i < 2 ^ 64; omega) (by decide)] at hq
+    rw [off_add, inRange_off_iff (by change 16 + i < 2 ^ 64; omega) (by native_decide)] at hq
     change 24 ≤ 16 + i ∧ 16 + i < 24 + 384 at hq
     omega
   have hpow6 : NativeRustcVm.EWsAt st6.data.dmem (off (fb m) powOff) (powers (challenge m) 24).toList := by
     refine bytesAt_congr hp4 fun i hi ↦ ?_
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, powers_size] at hi
     have hq6 : ¬ NativeRustcVm.InRange (off (fb m) 24) 384 (off (fb m) (408 + i)) := by
-      rw [inRange_off_iff (by omega) (by decide)]; omega
+      rw [inRange_off_iff (by omega) (by native_decide)]; omega
     have hq5 : ¬ NativeRustcVm.InRange (fb m) 24 (off (fb m) (408 + i)) := by
       intro hq
       have hh : NativeRustcVm.InRange (off (fb m) 0) 24 (off (fb m) (408 + i)) := by rwa [off_zero]
-      rw [inRange_off_iff (by omega) (by decide)] at hh; omega
+      rw [inRange_off_iff (by omega) (by native_decide)] at hh; omega
     rw [off_add, hs6 _ hq6, hs5 _ hq5]
   have wf6 := c6.wf h (ret := 0)
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) exit_b3 wf6 nofun
@@ -303,7 +303,7 @@ theorem instanceWeights_spec (hp : Placed code k)
     (match_ofMachine ⟨rfl, trivial⟩ ⟨c6.frame.rsp_eval, trivial⟩ trivial trivial trivial)
     fun st7 hm7 hpc7 ↦ ?_
   obtain ⟨hmid7, hmem7, ha7, hax7, hcx7⟩ := ok_b3
-  have c7 := c6.block h rfl wf6 hm7 hmid7 (W := 0) (by decide) (by simp [hmem7])
+  have c7 := c6.block h rfl wf6 hm7 hmid7 (W := 0) (by native_decide) (by simp [hmem7])
   have hd7 := hm7.dmem_eq wf6 hmem7
   have heF := apart_frame h.embedStack hstack frame_le
   have heAt : EmbedAt st7.data := by
@@ -311,7 +311,7 @@ theorem instanceWeights_spec (hp : Placed code k)
     rw [NativeRustcVm.length_wordsBytes, Array.length_toList, show rmfeEmbedW.size = 16 by
       simp [rmfeEmbedW, NativeVm.Equiv.rmfeEmbed_length]] at hi
     exact not_inRange_of_apart h.embedStack h.embedOk.2 (frame_noWrap h.stack (Nat.le_refl _))
-      (inRange_off_self hi (by decide)) (inRange_mono hq (by omega))
+      (inRange_off_self hi (by native_decide)) (inRange_mono hq (by omega))
   have inp : LoopInput st7.data (fb m) (challenge m) := ⟨h.fmap c7.frame.kept, h.fn,
     Mapped.keeps h.embedOk.1 c7.frame.kept, h.embedOk.2, Apart.symm' heF, heAt, hd7.symm ▸ hpow6,
     (hm7.regs _ _ hax7).trans (eval_ptr0 _), hm7.regs _ _ hcx7,
@@ -324,7 +324,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   have hlen8 : NativeRustcVm.WordAt st8.data.dmem (off (fb m) bufOff) 16 := by
     refine bytesAt_congr (hd7.symm ▸ hlen6) fun i hi ↦ hl8.same _ fun hq ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hi
-    rw [off_add, inRange_off_iff (by change 16 + i < 2 ^ 64; omega) (by decide)] at hq
+    rw [off_add, inRange_off_iff (by change 16 + i < 2 ^ 64; omega) (by native_decide)] at hq
     change 24 ≤ 16 + i ∧ 16 + i < 24 + 384 at hq
     omega
   have hbuf8 : NativeRustcVm.BytesAt st8.data.dmem (off (fb m) bufOff) (bufBytes (challenge m)) := by
@@ -346,7 +346,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) exit_b12 wf8 (fun _ _ ↦ rfl) hpc8 hm8
     fun st9 hm9 hpc9 ↦ ?_
   obtain ⟨hm9', hws9, hdi9, hsi9, hdx9⟩ := ok_b12
-  have c9 := c8.block h rfl wf8 hm9 hm9' (by decide) hws9
+  have c9 := c8.block h rfl wf8 hm9 hm9' (by native_decide) hws9
   have hRdi9 : reg st9.data .rdi = out m := (hm9.regs _ _ hdi9).trans hb8
   have hRsi9 : reg st9.data .rsi = off (fb m) bufOff := (hm9.regs _ _ hsi9).trans (eval_ptr0 _)
   have hRdx9 : reg st9.data .rdx = 392#64 := hm9.regs _ _ hdx9
@@ -356,8 +356,8 @@ theorem instanceWeights_spec (hp : Placed code k)
     unfold MemcpyPre
     rw [hRdi9, hRsi9, hRdx9]
     refine ⟨stackOk_callee h.stack c9.frame.kept c9.sp (by simpa using frame_le),
-      Mapped.keeps h.outOk.1 c9.frame.kept, mapped_off (h.fmap c9.frame.kept) (by decide), h.outOk.2,
-      h.fn_off (by decide) (by decide), ?_, ?_⟩
+      Mapped.keeps h.outOk.1 c9.frame.kept, mapped_off (h.fmap c9.frame.kept) (by native_decide), h.outOk.2,
+      h.fn_off (by native_decide) (by native_decide), ?_, ?_⟩
     · change (out m).toNat + 392 ≤ (off (fb m) bufOff).toNat ∨
         (off (fb m) bufOff).toNat + 392 ≤ (out m).toNat
       rw [toNat_off (show (fb m).toNat + 16 < 2 ^ 64 by omega)]
@@ -366,13 +366,13 @@ theorem instanceWeights_spec (hp : Placed code k)
       change (out m).toNat + 392 ≤ (fb m).toNat ∨ (fb m).toNat + 8 ≤ (out m).toNat
       omega
   have hso9 : NativeRustcVm.SameOutside st8.data.dmem st9.data.dmem (NativeRustcVm.InRange (fb m) 8) :=
-    sameOutside_low wf8 hm9 (r := 0) rfl (by decide) hws9
+    sameOutside_low wf8 hm9 (r := 0) rfl (by native_decide) hws9
   have hbuf9 : NativeRustcVm.BytesAt st9.data.dmem (off (fb m) bufOff) (bufBytes (challenge m)) := by
     refine bytesAt_congr hbuf8 fun i hi ↦ hso9 _ fun hq ↦ ?_
     rw [buf_length] at hi
     rw [off_add] at hq
     have hh : NativeRustcVm.InRange (off (fb m) 0) 8 (off (fb m) (16 + i)) := by rwa [off_zero]
-    rw [inRange_off_iff (by omega) (by decide)] at hh
+    rw [inRange_off_iff (by omega) (by native_decide)] at hh
     omega
   refine call_then hpc9 hcopy hC9 fun st10 hpc10 rsp10 ⟨_, hcopied, hs10, hsv10⟩ ↦ ?_
   rw [hRdi9, hRsi9, hRdx9, show (392#64).toNat = 392 from rfl, ← buf_length, bytesOf_eq hbuf9] at hcopied
@@ -392,7 +392,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   refine .done _ ⟨hpc11.trans (hf10.load_ret h.stack frame_le), hrsp, ?_, ?_, hsv⟩
   · change NativeRustcVm.BytesAt st10.data.dmem (out m) (bufBytes (challenge m)) at hcopied
     rw [bufBytes, NativeRustcVm.bytesAt_append_iff, NativeRustcVm.length_wordBytes] at hcopied
-    refine ⟨by rw [Array.length_toList, iw_size]; decide, ?_, ?_⟩
+    refine ⟨by rw [Array.length_toList, iw_size]; native_decide, ?_, ?_⟩
     · rw [hd11, Array.length_toList, iw_size]; exact hcopied.1
     · rw [hd11]; exact hcopied.2
   · intro q hq

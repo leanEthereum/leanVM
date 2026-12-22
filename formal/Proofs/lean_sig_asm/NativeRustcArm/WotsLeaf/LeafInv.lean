@@ -123,7 +123,7 @@ theorem LF.step {m0 m m' : MachineData} (hpre : WotsLeafPre m0) (hL : LF m0 m)
   · intro q hq
     have h1 : 2240 ≤ q.1 ∧ q.1 + 8 ≤ 2336 := by
       simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     exact kf _ _ (hL.slots q hq) (by simp [wordB]; omega) (by simp [wordB]; omega)
   · exact kf _ _ hL.c12 (by simp [layerW]) (by simp [layerW]; omega)
   · exact kf _ _ hL.c0 (by simp [Sphincs.be64]) (by simp [Sphincs.be64]; omega)

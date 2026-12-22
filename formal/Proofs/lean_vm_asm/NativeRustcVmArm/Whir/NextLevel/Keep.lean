@@ -19,7 +19,7 @@ theorem state_prefix {d d' : Mem 64} {p : BitVec 64} {w : WhirStateW}
       Agree d d' (off p o) n fun _ ↦ False := agree_sub he hle fun _ _ ↦ id
   refine ⟨?_, ?_, hw.glued_le, ?_, ?_⟩
   · exact ewAt_of_agree (by simpa only [off_zero] using sub 0 24 (by omega)) le_rfl hw.claim
-  · exact bufEWAt_of_agree (sub 24 728 (by omega)) (by decide) hw.alphas
+  · exact bufEWAt_of_agree (sub 24 728 (by omega)) (by native_decide) hw.alphas
   · exact wordAt_of_agree (sub 752 8 (by omega)) le_rfl hw.glued_len
   · intro i hi
     have hle : 760 + 2576 * i + 2576 ≤ 760 + 2576 * w.glued.size := by
@@ -39,7 +39,7 @@ theorem frame_not_t (h : NextLevelPre a s level w m0) {q : BitVec 64}
   have c := ctx h
   exact ⟨fun ht ↦ c.frame_outs q (Or.inl ht) hq,
     fun ha ↦ NativeRustcVm.Apart.not_inRange
-      (NativeRustcVmArm.Ring.apart_frame c.hN (by decide) c.tok.2.1)
+      (NativeRustcVmArm.Ring.apart_frame c.hN (by native_decide) c.tok.2.1)
       c.fp.2.1.2 (frNoWrap h) ha hq⟩
 
 /-- **The `TState` across a block** writing the frame. -/

@@ -80,9 +80,9 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 240 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 240 := by native_decide
 
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem Keeps.reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
     S.reg r = some (.reg r) := by
@@ -93,8 +93,8 @@ theorem Keeps.reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Re
 theorem Spills.keep {m0 m m' : MachineData} (h : Spills m0 m)
     (hk : ∀ o w, 8 ≤ o → o + 8 ≤ 40 → NativeRustcVm.WordAt m.dmem (off (fP m0) o) w →
       NativeRustcVm.WordAt m'.dmem (off (fP m0) o) w) : Spills m0 m' :=
-  ⟨hk 8 _ (by decide) (by decide) h.out, hk 16 _ (by decide) (by decide) h.claim,
-    hk 24 _ (by decide) (by decide) h.stop, hk 32 _ (by decide) (by decide) h.slots⟩
+  ⟨hk 8 _ (by native_decide) (by native_decide) h.out, hk 16 _ (by native_decide) (by native_decide) h.claim,
+    hk 24 _ (by native_decide) (by native_decide) h.stop, hk 32 _ (by native_decide) (by native_decide) h.slots⟩
 
 /-- Propagate the live callee-saved registers across a block or call that leaves them alone. -/
 theorem Regs.keep {m0 m m' : MachineData} {i : Nat} (h : Regs m0 i m)
@@ -117,7 +117,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : Machine
 
 theorem geo (h : SumcheckPlainPre a s x m0) :
     Geo a s x m0 (tP m0) (outP m0) (slP m0) (cntP m0) (nP m0) sumcheckPlainStack 240 slots 192 :=
-  ⟨h.1, by unfold sumcheckPlainStack; omega, by decide, by decide, h.2⟩
+  ⟨h.1, by unfold sumcheckPlainStack; omega, by native_decide, by native_decide, h.2⟩
 
 theorem wf_envO (h : SumcheckPlainPre a s x m0) {o : Nat} {m : MachineData} (hf : FrP m0 o m)
     (success : Bool) : (envO m0 m (if success then [(cp m0, 24)] else [])).WF := by

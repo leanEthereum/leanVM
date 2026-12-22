@@ -84,8 +84,8 @@ theorem gpow_ne_pcFinal (prog : LeanIsaProgram) {n : ℕ} (hn : n + 1 < 2 ^ prog
   omega
 
 /-- Reading the address of a literal index gives the cell at that index. -/
-theorem read_lit {κ : ℕ} (L : MemoryImage κ) (j : ℕ) (hκ : κ < 64 := by decide)
-    (hj : j < 2 ^ κ := by decide) : L.read (addressOfIndex j) = some (L ⟨j, hj⟩) :=
+theorem read_lit {κ : ℕ} (L : MemoryImage κ) (j : ℕ) (hκ : κ < 64 := by native_decide)
+    (hj : j < 2 ^ κ := by native_decide) : L.read (addressOfIndex j) = some (L ⟨j, hj⟩) :=
   MemoryImage.read_gpow hκ L ⟨j, hj⟩
 
 /-! ## The image -/
@@ -106,7 +106,7 @@ def S (d : K) : List E := [wA, wB, ofK d, ofK 1, vS]
 `GF(2)`. Checked in the kernel on the `5^3` triples. -/
 theorem S_sumfree_bool :
     (S d₀).all (fun x ↦ (S d₀).all (fun y ↦ (S d₀).all (fun z ↦ decide (z ≠ x + y)))) = true := by
-  decide +kernel
+  native_decide
 
 /-- No word of the five is the sum of two of them. -/
 theorem S_sumfree : ∀ x ∈ S d₀, ∀ y ∈ S d₀, ∀ z ∈ S d₀, z ≠ x + y := by
@@ -116,10 +116,10 @@ theorem S_sumfree : ∀ x ∈ S d₀, ∀ y ∈ S d₀, ∀ z ∈ S d₀, z ≠ 
   exact this x hx y hy z hz
 
 /-- The sentinel counter of a `2^11`-slot program is not `1`. -/
-theorem d₀_ne_one : d₀ ≠ 1 := by decide +kernel
+theorem d₀_ne_one : d₀ ≠ 1 := by native_decide
 
 /-- The sentinel counter of a `2^11`-slot program is not `0`. -/
-theorem d₀_ne_zero : d₀ ≠ 0 := by decide +kernel
+theorem d₀_ne_zero : d₀ ≠ 0 := by native_decide
 
 /-- The image: the two public words, the `JUMP` operand cells `(d, d)` and `1`, and `x²·y`
 everywhere else. -/
@@ -167,7 +167,7 @@ theorem no_xor_execute {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
 /-- No `XOR` executes on the image, at any registers and operands. -/
 theorem badImage_no_xor (r : Registers K) (oA oB oC : K) :
     execute (badImage d₀) r (.xor oA oB oC) = none :=
-  no_xor_execute (by decide) (badImage d₀)
+  no_xor_execute (by native_decide) (badImage d₀)
     (fun i j k ↦ S_sumfree _ (badImage_mem d₀ i) _ (badImage_mem d₀ j) _ (badImage_mem d₀ k))
     r oA oB oC
 
@@ -236,7 +236,7 @@ theorem bad_valid (prog : LeanIsaProgram) (hL : prog.logSize = 11)
 /-- `JUMP [g^2, g^2, g^3]` in slot `0`, `SET_CONSTANT [g^0] 0` in every other slot, the sentinel
 included. -/
 def jumpProg : LeanIsaProgram :=
-  ⟨11, by decide, fun i ↦
+  ⟨11, by native_decide, fun i ↦
     if (i : ℕ) = 0 then .jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3) else .setConstant (addressOfIndex 0) 0⟩
 
 /-- Its first slot is the `JUMP`. -/

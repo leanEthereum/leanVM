@@ -36,7 +36,7 @@ theorem key_adrs {key : OtsKey} {layer tree leaf : Nat} (hk : IsKey key layer tr
 theorem isKey_ofIndex {l : Nat} (hl : l < 3) {idx : UInt64} {index : Nat} (h : idx.toNat = index) :
     IsKey (OtsKey.ofIndex l idx) l (_root_.Sphincs.position index l).1
       (_root_.Sphincs.position index l).2 := by
-  have hh : layerHeights.getD l 0 < 64 := by interval_cases l <;> decide
+  have hh : layerHeights.getD l 0 < 64 := by interval_cases l <;> native_decide
   refine ⟨rfl, ?_, ?_⟩
   · interval_cases l <;>
       simp [OtsKey.ofIndex, layerHeights, _root_.Sphincs.position, _root_.Sphincs.layerHeights,

@@ -76,7 +76,7 @@ theorem rev {st : MachineData} (hb : Body m0 (revL m0) 0 st) (hx2 : st.regs.X2 =
   have hc2 : (SBool.cmp .eq .W64 (.reg .X2) (.lit 0)).eval (Env.ofMachine st []) =
       decide (lenOf m0 = 0) := by
     sym_simp
-    rw [Env.ofMachine_regs, bv_beq_toNat, hl2, toNat_ofNat_lt (by decide)]
+    rw [Env.ofMachine_regs, bv_beq_toNat, hl2, toNat_ofNat_lt (by native_decide)]
   by_cases hz : lenOf m0 = 0
   · have hpc' := pc_taken hpc2 (by rw [hc2]; simp [hz])
     rw [hp.label (j := b13Offset) label_12_at] at hpc'
@@ -114,7 +114,7 @@ theorem rev {st : MachineData} (hb : Body m0 (revL m0) 0 st) (hx2 : st.regs.X2 =
     simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, Sym.low_W64, Sym.ext_W64,
       Env.ofMachine_regs]
     rw [lsl3, hl2', ofNat_sub_ofNat (c := 8) (by omega) (by omega), bv_ult_toNat,
-      toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide)]
+      toNat_ofNat_lt (by omega), toNat_ofNat_lt (by native_decide)]
     exact decide_eq_decide.mpr (by omega)
   by_cases hsmall : lenOf m0 < 4
   · have hpc' := pc_taken hpc3 (by rw [hc3]; simp [hsmall])

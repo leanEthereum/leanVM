@@ -87,32 +87,32 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
   have hpo := h.po
   have hwf : ∀ ret, (frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0) ret).WF := fun _ ↦
     hok.wf1 h (fun i hi ↦ hpo.1.1 i (by unfold whirBytes; omega))
-      (NativeRustcVm.NoWrap.mono hpo.1.2.1 (by decide))
-      (NativeRustcVm.Apart.mono hpo.1.2.2.2.2.1 le_rfl (Nat.add_le_add_left (by decide) _) le_rfl le_rfl)
+      (NativeRustcVm.NoWrap.mono hpo.1.2.1 (by native_decide))
+      (NativeRustcVm.Apart.mono hpo.1.2.2.2.2.1 le_rfl (Nat.add_le_add_left (by native_decide) _) le_rfl le_rfl)
   have hm : ∀ ret, Match (frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0) ret) whirS st.data :=
     fun _ ↦ match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok.fr.rsp_eval, trivial⟩ trivial trivial
       ⟨by show reg st.data .rax = _
           rw [hA.rax, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl, trivial⟩
   refine h.runOut hp b49_in_code (List.cons_ne_nil _ _) hpc hok (hwf _) (hm _) run_b49 (o := 0)
-    (by decide +kernel) (i := 1) rfl (fun q hq ↦ .inl (inRange_mono hq (by decide)))
-    (by decide +kernel) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
+    (by native_decide) (i := 1) rfl (fun q hq ↦ .inl (inRange_mono hq (by native_decide)))
+    (by native_decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
   have hout1 := Outs.keepP h hA.out (hm1.kept (hwf _))
     (fun q hq ↦ hq.elim (fun h' ↦ .inl (h.frame_stack h'))
-      fun h' ↦ .inr (inRange_mono h' (by decide))) hs1
+      fun h' ↦ .inr (inRange_mono h' (by native_decide))) hs1
   have hfw1 := FW.block_os (hwf _) hm1 rfl hA.fw
-    [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336] rfl (by decide +kernel)
-  have hlv1 := levels_keep (hwf _) hm1 rfl (o := 368) (by decide +kernel) hA.len (by omega) hA.lv
+    [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336] rfl (by native_decide)
+  have hlv1 := levels_keep (hwf _) hm1 rfl (o := 368) (by native_decide) hA.len (by omega) hA.lv
   let e := frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0)
     (Host.addrOf (k + b49Offset + b49.length)).toBitVec
   have wP : ∀ (o : Nat) (v : Sym), o + 8 ≤ 760 →
       (∀ i < 8, findWrite 1 (o + i) (after b49 whirS).mem = some (v, i)) →
       NativeRustcVm.WordAt st1.data.dmem (off (pA m0) o) (UInt64.ofBitVec (v.eval e)) := fun o v ho hw ↦
     wordAt_write hm1 (r := 1) (b := pA m0) (sz := 760) rfl ho (by rw [← after_eq run_b49]; exact hw)
-  have w0 := wP 0 (.load 0 24 8) (by omega) (by rw [after_eq run_b49]; decide +kernel)
-  have w8 := wP 8 (.load 0 32 8) (by omega) (by rw [after_eq run_b49]; decide +kernel)
-  have w16 := wP 16 (.load 0 40 8) (by omega) (by rw [after_eq run_b49]; decide +kernel)
-  have w24 := wP 24 (.lit 0) (by omega) (by rw [after_eq run_b49]; decide +kernel)
-  have w752 := wP 752 (.lit 0) (by omega) (by rw [after_eq run_b49]; decide +kernel)
+  have w0 := wP 0 (.load 0 24 8) (by omega) (by rw [after_eq run_b49]; native_decide)
+  have w8 := wP 8 (.load 0 32 8) (by omega) (by rw [after_eq run_b49]; native_decide)
+  have w16 := wP 16 (.load 0 40 8) (by omega) (by rw [after_eq run_b49]; native_decide)
+  have w24 := wP 24 (.lit 0) (by omega) (by rw [after_eq run_b49]; native_decide)
+  have w752 := wP 752 (.lit 0) (by omega) (by rw [after_eq run_b49]; native_decide)
   have hc := hA.fw.left.right
   have hws : WhirStateAt st1.data.dmem (pA m0) ⟨claimOf s layout target cs value, #[], #[]⟩ := by
     refine ⟨?_, ⟨Nat.zero_le _, w24, NativeRustcVm.ewsAt_nil _ _⟩,
@@ -129,7 +129,7 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
       rw [e2, UInt64.ofBitVec_toBitVec] at w16
       exact ⟨w0, w8, w16⟩
     · exact absurd hi (by simp)
-  have harg := fw_reg hm1 (o := 8) (by omega) (r := .rax) (by decide +kernel) hA.rax
+  have harg := fw_reg hm1 (o := 8) (by omega) (r := .rax) (by native_decide) hA.rax
   have hpc1' : st1.pc = Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b50Offset) :=
     ⟨hpc1.1, by rw [hpc1.2, Nat.add_assoc, b49_next]⟩
@@ -152,7 +152,7 @@ theorem call_whir (h : Parts a s layout target coefficients point slices cs z va
       retOf st.data = Host.addrOf (k + b50Offset)) :
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hc.ok
-  have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have hlog : layout.stackLog < 2 ^ 64 := h.lay.stack_log_lt
   have hsp := Ok.sp hok
   have harg : stackArg st.data 0 = pA m0 := by
@@ -197,7 +197,7 @@ theorem call_whir (h : Parts a s layout target coefficients point slices cs z va
     (fun q hq ↦ hq.elim (fun h' ↦ .inl h') fun h' ↦ .inr (.inr h')) hch'
   refine h.run hp b50_in_code (List.cons_ne_nil _ _)
     hpc2 hok2 (vars := fun _ ↦ 0) (hok2.wf0 h)
-    hok2.m_reg run_b50 (o := 8) (by decide +kernel) (by decide) fun st3 hok3 _ hm3 hpc3 ↦ ?_
+    hok2.m_reg run_b50 (o := 8) (by native_decide) (by native_decide) fun st3 hok3 _ hm3 hpc3 ↦ ?_
   simp only [PcOk] at hpc3
   rw [hp.label label_42_at] at hpc3
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq (hok2.wf0 h) rfl

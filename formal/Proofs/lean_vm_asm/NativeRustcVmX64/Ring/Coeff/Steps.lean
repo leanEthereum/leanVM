@@ -56,8 +56,8 @@ theorem runMulCall (h : RingCoefficientsPre m) (hmul : MulSpec)
     unfold EWMulPre
     rw [hdi, hsi, hdx]
     refine ⟨stackOk_callee h.1 hc.frame.kept sp mulLe,
-      argEW (localArg h.1 mulLe hc.frame (by decide) (by decide)),
-      argEW (exteriorArg h.1 mulLe hc.frame h.2.1.1.1 h.2.1.1.2 h.2.1.2 (by decide)
+      argEW (localArg h.1 mulLe hc.frame (by native_decide) (by native_decide)),
+      argEW (exteriorArg h.1 mulLe hc.frame h.2.1.1.1 h.2.1.1.2 h.2.1.2 (by native_decide)
         (by unfold ringWidth; omega)), argEW (localArg h.1 mulLe hc.frame ?_ ?_)⟩
     all_goals unfold gOff; omega
   refine call_then hp hmul hpre fun fin hpc hsp ⟨hw, hso, hsv⟩ ↦ ?_
@@ -65,20 +65,20 @@ theorem runMulCall (h : RingCoefficientsPre m) (hmul : MulSpec)
   rw [hdi, hsi, hdx, fRead h hc hp', ewOf_of_ewAt hgw] at hw
   rw [hdi] at hso
   have hR : CallArea m 304 N 256 (W m) _ :=
-    (localArea h.1 frameLe (by decide) (by decide : 8 + 24 ≤ 256)).union (calleeArea h.1 mulLe sp)
+    (localArea h.1 frameLe (by native_decide) (by decide : 8 + 24 ≤ 256)).union (calleeArea h.1 mulLe sp)
   have hmiss : ∀ i, 32 ≤ i → i < 312 → ¬ (FrameRange m 8 24 (loc m i) ∨ StackWrites st.data ewMulStack (loc m i)) := by
     intro i hi hi'
     rintro (ha | hs)
     · exact missLow h (by decide : 8 + 24 ≤ 312) hi' (.inr hi) ha
     · exact callMissFrame h mulLe hc hi' hs
-  refine cont fin hpc ⟨hc.call hR (by decide) hsv hsp hso slotBounds,
+  refine cont fin hpc ⟨hc.call hR (by native_decide) hsv hsp hso slotBounds,
     callBases hb hso hsv (fun _ hi hi' ↦ hmiss _ (by omega) (by omega)),
     preserveG hg hso (fun i hi b hbi ↦ hmiss _ (by unfold gOff; omega) (by unfold gOff; omega)),
     keepRows h hp' (by omega) hr hso (fun i hi ↦ ?_), hw,
     (hsv.1 .r14 rfl).trans h14, fun hi ↦ (hsv.1 .r13 rfl).trans (h13 hi),
     fun hi ↦ (hsv.1 .r15 rfl).trans (h15 hi)⟩
   rintro (hf | hs)
-  · exact frameMissOutput h (by decide : 8 + 24 ≤ 312) (by decide) (by omega) hf
+  · exact frameMissOutput h (by decide : 8 + 24 ≤ 312) (by native_decide) (by omega) hf
   · exact outStack h (by omega) (inRange_callee sp h.1.2.1 h.1.1 mulLe hs).1
 
 theorem runSqCall (h : RingCoefficientsPre m) (hsq : SqSpec)
@@ -97,15 +97,15 @@ theorem runSqCall (h : RingCoefficientsPre m) (hsq : SqSpec)
     rw [hdi, hdx]
     have hb : (B m).toNat + 312 ≤ 2 ^ 64 := frame_noWrap h.1 frameLe
     refine ⟨stackOk_callee h.1 hc.frame.kept sp sqLe,
-      argEW (localArg h.1 sqLe hc.frame (by decide) (by decide)),
-      argEW (localArg h.1 sqLe hc.frame (by decide) (by decide)), .inr ?_⟩
+      argEW (localArg h.1 sqLe hc.frame (by native_decide) (by native_decide)),
+      argEW (localArg h.1 sqLe hc.frame (by native_decide) (by native_decide)), .inr ?_⟩
     rw [toNat_off (by omega : (B m).toNat + 8 < 2 ^ 64), toNat_off (by omega : (B m).toNat + 32 < 2 ^ 64)]
   refine call_then hp hsq hpre fun fin hpc hsp ⟨hw, _, hso, hsv⟩ ↦ ?_
   rw [hdi, hdx, hsi, ewOf_of_ewAt hx] at hw
   rw [hdi, hdx] at hso
   have hR : CallArea m 304 N 256 (W m) _ :=
-    (localArea h.1 frameLe (by decide) (by decide : 32 + 24 ≤ 256)).union
-      ((localArea h.1 frameLe (by decide) (by decide : 8 + 24 ≤ 256)).union (calleeArea h.1 sqLe sp))
+    (localArea h.1 frameLe (by native_decide) (by decide : 32 + 24 ≤ 256)).union
+      ((localArea h.1 frameLe (by native_decide) (by decide : 8 + 24 ≤ 256)).union (calleeArea h.1 sqLe sp))
   have hmiss : ∀ i, 56 ≤ i → i < 312 → ¬ (FrameRange m 32 24 (loc m i) ∨
       FrameRange m 8 24 (loc m i) ∨ StackWrites st.data ewSqIterStack (loc m i)) := by
     intro i hi hi'
@@ -113,14 +113,14 @@ theorem runSqCall (h : RingCoefficientsPre m) (hsq : SqSpec)
     · exact missLow h (by decide : 32 + 24 ≤ 312) hi' (.inr hi) ha
     · exact missLow h (by decide : 8 + 24 ≤ 312) hi' (.inr (by omega)) ha
     · exact callMissFrame h sqLe hc hi' hs
-  refine cont fin hpc ⟨hc.call hR (by decide) hsv hsp hso slotBounds,
+  refine cont fin hpc ⟨hc.call hR (by native_decide) hsv hsp hso slotBounds,
     callBases hb hso hsv (fun _ hi hi' ↦ hmiss _ hi (by omega)),
     preserveG hg hso (fun i hi b hbi ↦ hmiss _ (by unfold gOff; omega) (by unfold gOff; omega)),
-    keepRows h hp' (by decide) hr hso (fun i hi ↦ ?_), hw,
+    keepRows h hp' (by native_decide) hr hso (fun i hi ↦ ?_), hw,
     (hsv.1 .r14 rfl).trans h14, (hsv.1 .r13 rfl).trans h13, (hsv.1 .r15 rfl).trans h15⟩
   rintro (ha | ha | hs)
-  · exact frameMissOutput h (by decide : 32 + 24 ≤ 312) (by decide) (by omega) ha
-  · exact frameMissOutput h (by decide : 8 + 24 ≤ 312) (by decide) (by omega) ha
+  · exact frameMissOutput h (by decide : 32 + 24 ≤ 312) (by native_decide) (by omega) ha
+  · exact frameMissOutput h (by decide : 8 + 24 ≤ 312) (by native_decide) (by omega) ha
   · exact outStack h (by omega) (inRange_callee sp h.1.2.1 h.1.1 sqLe hs).1
 
 theorem runProd (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec)
@@ -135,8 +135,8 @@ theorem runProd (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.bases.tmp.trans (eval_ptr0 8).symm, trivial⟩
       trivial trivial ⟨(rowAlias hs.bases).trans (BitVec.add_zero _).symm, trivial⟩
   refine exec_at (infix_of c.place c.nonempty hp) c.run hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
-  have hchg := prodChange hwf hm (by omega : j.val < 8) (by decide) (by decide) c.writes
-  have hc := afterProd h hs.ctx hp' (by omega) hwf hm c.frame hchg (by decide)
+  have hchg := prodChange hwf hm (by omega : j.val < 8) (by native_decide) (by native_decide) c.writes
+  have hc := afterProd h hs.ctx hp' (by omega) hwf hm c.frame hchg (by native_decide)
   have miss : ∀ i, 32 ≤ i → i < 312 → ¬ (FrameRange m 0 8 (loc m i) ∨ InRange (cell m p j) 24 (loc m i)) := by
     intro i hi hi'
     rintro (ha | hb)
@@ -149,7 +149,7 @@ theorem runProd (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec
   have hcell := frameCopy hm (r := 1) (a := row m p) (sz := 192) rfl (by omega) c.copy hs.tmp
   have hr := addRowCell h hp' (by omega : j.val < 8) hs.rows hchg hcell (fun i hi ↦ by
     rintro (ha | hb)
-    · exact frameMissOutput h (by decide : 0 + 8 ≤ 312) (by decide) (by omega) ha
+    · exact frameMissOutput h (by decide : 0 + 8 ≤ 312) (by native_decide) (by omega) ha
     · exact rowPrefixMiss h hp' (by omega) hi hb)
   refine runMulCall h hmul hcp hc hp' (by omega) hb hg hr ((hm.regs _ _ c.di).trans (eval_ptr0 8))
     ((hm.regs _ _ c.si).trans hs.r14) ((hm.regs _ _ c.dx).trans (eval_ptr0 _))

@@ -12,7 +12,7 @@ namespace LeanVM.Guest.B1.Da
 
 @[expose] public section
 
-theorem vec_ok : vecOk = true := by decide +kernel
+theorem vec_ok : vecOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Da

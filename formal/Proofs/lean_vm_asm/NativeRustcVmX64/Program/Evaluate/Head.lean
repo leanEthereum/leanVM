@@ -101,8 +101,8 @@ theorem one_shl (n : Nat) (hn : n < 64) :
   rw [shiftCount_of_lt _ (by omega), hl]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  have : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) hn
-  rw [Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide), Nat.one_mul, Nat.mod_eq_of_lt this]
+  have : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) hn
+  rw [Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by native_decide), Nat.one_mul, Nat.mod_eq_of_lt this]
 
 /-- `x >> n`. -/
 theorem shr_n (x : BitVec 64) (n : Nat) (hn : n < 64) :

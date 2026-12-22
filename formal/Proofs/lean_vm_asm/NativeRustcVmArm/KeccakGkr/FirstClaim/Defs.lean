@@ -58,7 +58,7 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, 1248 ≤ p.1 ∧ p.1 + 8 ≤ 1344 := by decide
+theorem slots_le : ∀ p ∈ slots, 1248 ≤ p.1 ∧ p.1 + 8 ≤ 1344 := by native_decide
 
 theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 1344 := fun p hp ↦ (slots_le p hp).2
 
@@ -107,7 +107,7 @@ theorem arg_slice (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st
 theorem local_readable (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {o n : Nat} (hon : o + n ≤ 1344) :
     Readable st (fbA m0 + BitVec.ofNat 64 o) n := by
-  obtain ⟨hmap, hnw, -⟩ := frame_ok hpre.1 (show 1344 ≤ firstClaimStack by decide)
+  obtain ⟨hmap, hnw, -⟩ := frame_ok hpre.1 (show 1344 ≤ firstClaimStack by native_decide)
   have := sub_ok (show Region.Ok m0.dmem ⟨fbA m0, 1344⟩ from ⟨hmap, hnw⟩) hon
   exact ⟨Mapped.kept' this.1 hb.kept, this.2⟩
 
@@ -117,7 +117,7 @@ theorem local_offStack (hpre : FirstClaimPre inst segment output m0) (hb : Body 
     OffStack st (fbA m0 + BitVec.ofNat 64 o) n s := by
   have hS := hpre.1
   have hN : firstClaimStack ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
-  have hfb := (frame_ok hS (show 1344 ≤ firstClaimStack by decide)).2.2
+  have hfb := (frame_ok hS (show 1344 ≤ firstClaimStack by native_decide)).2.2
   have hSP := m0.regs.SP.toBitVec.isLt
   unfold OffStack Apart stackBelow
   right
@@ -132,7 +132,7 @@ theorem arg_local_apart (hpre : FirstClaimPre inst segment output m0) {r : Regio
   have hA := pre_areas hpre
   have hS := hpre.1
   have hN : firstClaimStack ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
-  have hfb := (frame_ok hS (show 1344 ≤ firstClaimStack by decide)).2.2
+  have hfb := (frame_ok hS (show 1344 ≤ firstClaimStack by native_decide)).2.2
   have hSP := m0.regs.SP.toBitVec.isLt
   have hap := Areas.stack_rs hA hr
   have hnw := (Areas.ok hA (Or.inr hr)).2
@@ -168,7 +168,7 @@ theorem arg_sub (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     have hN : firstClaimStack ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
     have hnw : a.toNat + 24 * xs.size ≤ 2 ^ 64 := hok.2
     have hsp' : st.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 1344 :=
-      hb.sp_toNat hS (by decide)
+      hb.sp_toNat hS (by native_decide)
     unfold Apart stackBelow at hst
     rw [toNat_sub_ofNat hN] at hst
     unfold OffStack Apart stackBelow
@@ -187,8 +187,8 @@ theorem arg_sub (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
 /-- The frame is data memory and does not wrap. -/
 theorem frame_word_ok (hpre : FirstClaimPre inst segment output m0) :
     Mapped m0.dmem (fbA m0) 1344 ∧ NoWrap (fbA m0) 1344 :=
-  ⟨(frame_ok hpre.1 (show 1344 ≤ firstClaimStack by decide)).1,
-    (frame_ok hpre.1 (show 1344 ≤ firstClaimStack by decide)).2.1⟩
+  ⟨(frame_ok hpre.1 (show 1344 ≤ firstClaimStack by native_decide)).1,
+    (frame_ok hpre.1 (show 1344 ≤ firstClaimStack by native_decide)).2.1⟩
 
 
 /-- **A frame local kept** by a change in a callee's stack below the body's SP, in the written
@@ -207,7 +207,7 @@ theorem local_keep' (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 
     · unfold stackBelow at h'
       rw [hb.sp] at h'
       exact not_inRange_below (by omega) h'
-    · exact slot_not hpre.1 (by decide) (wsOff hpre) (show o + i < 1344 by omega) h'
+    · exact slot_not hpre.1 (by native_decide) (wsOff hpre) (show o + i < 1344 by omega) h'
     · unfold InRange at h'
       rw [show fbA m0 + BitVec.ofNat 64 (o + i) - (fbA m0 + BitVec.ofNat 64 o') =
         BitVec.ofNat 64 (o + i) - BitVec.ofNat 64 o' by bv_omega, BitVec.toNat_sub,
@@ -222,7 +222,7 @@ theorem local_keep (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 s
     (hn : n < 2 ^ 63) {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (stackBelow st n) n p ∨ NativeRustcVm.InAny (wsOf m0) p) :
     NativeRustcVm.BytesAt st'.dmem (fbA m0 + BitVec.ofNat 64 o) bs :=
-  local_keep' hpre hb h ho hn (o' := 0) (n' := 0) (by decide) (Or.inr (Nat.zero_le _)) hs
+  local_keep' hpre hb h ho hn (o' := 0) (n' := 0) (by native_decide) (Or.inr (Nat.zero_le _)) hs
     fun p hp ↦ (hR p hp).elim Or.inl fun h ↦ Or.inr (Or.inl h)
 
 /-- **Elements of a written region kept** by a change in a callee's stack, `n` bytes below a
@@ -244,7 +244,7 @@ theorem ws_keep (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
       have := hok.2; unfold NativeRustcVm.NoWrap at this; omega)
   rcases hR p hc with h' | h'
   · exact hb.stack_in hS hn h'
-  · exact local_inStack hS (F := 1344) (by decide) (lo := 1344) (by decide) (inRange_mono h' ho')
+  · exact local_inStack hS (F := 1344) (by native_decide) (lo := 1344) (by native_decide) (inRange_mono h' ho')
 
 /-- **Elements of a written region kept** by a callee using `n` bytes below a body's SP. -/
 theorem ws_keep_call (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
@@ -253,7 +253,7 @@ theorem ws_keep_call (hpre : FirstClaimPre inst segment output m0) (hb : Body m0
     (h : ElemsAt st.dmem w.addr f N)
     (hs : SameOutside st.dmem st'.dmem (InRange (stackBelow st n) n)) :
     ElemsAt st'.dmem w.addr f N :=
-  ws_keep hpre hb hw hn (o' := 0) (n' := 0) (by decide) hN h hs fun _ h ↦ Or.inl h
+  ws_keep hpre hb hw hn (o' := 0) (n' := 0) (by native_decide) hN h hs fun _ h ↦ Or.inl h
 
 /-- Saved argument words survive changes below SP or in locations other than the argument area. -/
 theorem Args.keep (ha : Args m0 st) (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
@@ -264,7 +264,7 @@ theorem Args.keep (ha : Args m0 st) (hpre : FirstClaimPre inst segment output m0
       InRange (fbA m0 + BitVec.ofNat 64 o) k p) : Args m0 st' := by
   intro p hp
   have hfit : p.1 + 8 ≤ 1344 :=
-    (show ∀ p ∈ argSlots, p.1 + 8 ≤ 1344 by decide) p hp
+    (show ∀ p ∈ argSlots, p.1 + 8 ≤ 1344 by native_decide) p hp
   exact local_keep' hpre hb (ha p hp) (by simpa using hfit) hn hok
     (by simpa using hdis p hp) hs hR
 
@@ -279,7 +279,7 @@ theorem body_wf (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st) 
 
 theorem body_match (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st) :
     Match (Env.ofMachine st [(fbA m0, 1344)]) bodyS st :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 (F := 1344) (by decide) rfl, trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 (F := 1344) (by native_decide) rfl, trivial⟩
     (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 end

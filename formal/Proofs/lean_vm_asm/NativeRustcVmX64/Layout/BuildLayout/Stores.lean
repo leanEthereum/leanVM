@@ -94,7 +94,7 @@ theorem Facts.lay0 (hF : Facts bc m0) :
 
 theorem wfL (hF : Facts bc m0) {o : Nat} {d : MachineData} (hb : B m0 o d) {ret : BitVec 64} :
     (envL m0 d ret).WF :=
-  fr_wf1 hb hF.stack (by decide) hF.lay0.1 hF.lay0.2 (hF.lay_apart (by decide))
+  fr_wf1 hb hF.stack (by native_decide) hF.lay0.1 hF.lay0.2 (hF.lay_apart (by native_decide))
 
 theorem matchL {d : MachineData} {ret : BitVec 64} (hb : B m0 8 d) (h13 : reg d .r13 = ll m0) :
     Match (envL m0 d ret) layS d :=
@@ -108,7 +108,7 @@ theorem restL : ∀ x ∈ [(ll m0, 128)], ∀ q, NativeRustcVm.InRange x.1 x.2 q
   intro x hx q hq
   rw [List.mem_singleton] at hx
   subst hx
-  exact .inl (inRange_mono' hq (show 128 ≤ layoutBytes by decide))
+  exact .inl (inRange_mono' hq (show 128 ≤ layoutBytes by native_decide))
 
 omit [Labels] in
 theorem writesIn_of {Sy : SState} {o : Nat} (h : MidOk 1792 o slots Sy = true) : writesIn Sy = true := by
@@ -153,7 +153,7 @@ theorem stepL (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel
   have hb := hs.b
   have hwf := wfL (ret := (Host.addrOf (kk + ds.length)).toBitVec) hF hb
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc (matchL hb hs.r13) fun st1 hm1 hpc1 ↦ ?_
-  have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by decide) hwf hm1 hok slots_le restL
+  have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by native_decide) hwf hm1 hok slots_le restL
   have hin := writesIn_of hok
   have hl1 : o1 + 8 ≤ 128 := wsK_le _ (List.mem_of_getElem? hn1)
   have hl2 : o2 + 8 ≤ 128 := wsK_le _ (List.mem_of_getElem? hn2)
@@ -184,24 +184,24 @@ theorem s9 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.Bi
   obtain ⟨hok, h0, w0, w8, w16, w24, w32, w40, hdi, h13, hK⟩ := ok_b9
   refine exec_at (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b9 hwf (fun _ _ ↦ rfl) hpc
     (matchL hb h9.r13) fun st1 hm1 hpc1 ↦ ?_
-  have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by decide) hwf hm1 hok slots_le restL
+  have hb1 : B m0 0 st1.data := hb.of_block hF.stack (by native_decide) hwf hm1 hok slots_le restL
   have hlm : lmN m0 < 2 ^ 64 := (reg m0 .rsi).isLt
   have hlb : bitLength (nN m0) - 5 < 2 ^ 64 := by have := h9.chk.2.2.2.2; omega
   have hws1 : Ws st1.data.dmem (ll m0) ((wsK0 m0).take 2) :=
     Ws.take2 (n := 0) Ws.nil rfl rfl
-      (w_write hm1 (r := 1) rfl (by decide) w0 (by
+      (w_write hm1 (r := 1) rfl (by native_decide) w0 (by
         show (reg st.data .rbx).toNat = _; rw [h9.rbx, toNat_toUInt64 hlm]))
-      (w_write hm1 (r := 1) rfl (by decide) w8 (by
+      (w_write hm1 (r := 1) rfl (by native_decide) w8 (by
         show (reg st.data .rax).toNat = _; rw [h9.rax, toNat_toUInt64 hlb]))
   have hfr1 : Ws st1.data.dmem (fb m0) (frW m0) := by
     refine Ws.cons ?_ (Ws.cons ?_ (Ws.cons ?_ (Ws.cons ?_ Ws.nil)))
-    · exact w_write hm1 (r := 0) rfl (by decide) w16 (by show (reg st.data .r8).toNat = _; rw [h9.r8]; rfl)
-    · exact w_write hm1 (r := 0) rfl (by decide) w24 (by show (reg st.data .rdi).toNat = _; rw [h9.rdi]; rfl)
-    · exact w_write hm1 (r := 0) rfl (by decide) w32 (by show (reg st.data .rsi).toNat = _; rw [h9.rsi]; rfl)
-    · exact w_write hm1 (r := 0) rfl (by decide) w40 (by
+    · exact w_write hm1 (r := 0) rfl (by native_decide) w16 (by show (reg st.data .r8).toNat = _; rw [h9.r8]; rfl)
+    · exact w_write hm1 (r := 0) rfl (by native_decide) w24 (by show (reg st.data .rdi).toNat = _; rw [h9.rdi]; rfl)
+    · exact w_write hm1 (r := 0) rfl (by native_decide) w32 (by show (reg st.data .rsi).toNat = _; rw [h9.rsi]; rfl)
+    · exact w_write hm1 (r := 0) rfl (by native_decide) w40 (by
         show (reg st.data .rax).toNat = _; rw [h9.rax, toNat_toUInt64 hlb])
   have hz : ((Sym.lit 0).eval (envL m0 st.data (Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b9Offset + b9.length)).toBitVec)).toNat = 0 :=
-    lit_eval _ (by decide)
+    lit_eval _ (by native_decide)
   have hrdi : (reg st1.data .rdi).toNat = (rowW m0 0).toNat - 1 := by
     rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ hdi, sat_eval _ _ _ hz]
     show (reg st.data .r12).toNat - 1 = _
@@ -225,11 +225,11 @@ theorem s10 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h13, hK⟩ := ok_b10
   refine stepL hbl hF (n := 2) (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b10 hok h0
     hmiss w1 w2 h13 (keeps_reg_some hK (by simp)) rfl rfl hpc hs.1
-    (by show (reg st.data .r12).toNat = _; rw [h12, row_toNat (by decide)]; rfl)
-    (by rw [hs.2, hgt_toNat (by decide)]) fun st1 st' hm1 hpc' hs' hsv' hax' ↦ ?_
+    (by show (reg st.data .r12).toNat = _; rw [h12, row_toNat (by native_decide)]; rfl)
+    (by rw [hs.2, hgt_toNat (by native_decide)]) fun st1 st' hm1 hpc' hs' hsv' hax' ↦ ?_
   have k1 := fun r (hr : r ∈ [Reg64.rbx, .rbp, .r12, .r14, .r15]) ↦ kreg hm1 hK hr
   have hz : ((Sym.lit 0).eval (envL m0 st.data (Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b10Offset + b10.length)).toBitVec)).toNat = 0 :=
-    lit_eval _ (by decide)
+    lit_eval _ (by native_decide)
   refine .done _ ⟨hpc'.trans rfl, ⟨hs', ?_⟩, ?_, ?_⟩
   · rw [hax', show reg st1.data .rdi = _ from hm1.regs .rdi _ hdi, sat_eval _ _ _ hz]
     show bitLength ((reg st.data .rbp).toNat - 1) = _
@@ -247,11 +247,11 @@ theorem s11 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h12, h13, hK⟩ := ok_b11
   refine stepL hbl hF (n := 4) (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b11 hok h0
     hmiss w1 w2 h13 (keeps_reg_some hK (by simp)) rfl rfl hpc hs.1
-    (by show (reg st.data .rbp).toNat = _; rw [hbp, row_toNat (by decide)]; rfl)
-    (by rw [hs.2, hgt_toNat (by decide)]) fun st1 st' hm1 hpc' hs' hsv' hax' ↦ ?_
+    (by show (reg st.data .rbp).toNat = _; rw [hbp, row_toNat (by native_decide)]; rfl)
+    (by rw [hs.2, hgt_toNat (by native_decide)]) fun st1 st' hm1 hpc' hs' hsv' hax' ↦ ?_
   have k1 := fun r (hr : r ∈ [Reg64.rbx, .rbp, .r14, .r15]) ↦ kreg hm1 hK hr
   have hz : ((Sym.lit 0).eval (envL m0 st.data (Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b11Offset + b11.length)).toBitVec)).toNat = 0 :=
-    lit_eval _ (by decide)
+    lit_eval _ (by native_decide)
   refine .done _ ⟨hpc'.trans rfl, ⟨hs', ?_⟩, ?_, ?_⟩
   · rw [hax', show reg st1.data .rdi = _ from hm1.regs .rdi _ hdi, sat_eval _ _ _ hz]
     show bitLength ((reg st.data .r15).toNat - 1) = _
@@ -302,7 +302,7 @@ theorem s12 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h15', h12', h13, hK⟩ := ok_b12
   refine (sF hbl hF (n := 6) (t := 3) (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b12 hok
     h0 hmiss w1 w2 hdi h15' h13 (keeps_reg_some hK (by simp)) rfl rfl (by simp) hpc hs.1
-    (by rw [h15, row_toNat (by decide)]; rfl) (by rw [hs.2, hgt_toNat (by decide)]) h12).mono
+    (by rw [h15, row_toNat (by native_decide)]; rfl) (by rw [hs.2, hgt_toNat (by native_decide)]) h12).mono
     fun s ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans rfl, h2, h3, (h4 .r12 rfl _ h12').trans rfl⟩
 
 /-- **`b13`**. -/
@@ -315,7 +315,7 @@ theorem s13 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h15', h13, hK⟩ := ok_b13
   refine (sF hbl hF (n := 8) (t := 4) (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b13 hok
     h0 hmiss w1 w2 hdi h15' h13 (keeps_reg_some hK (by simp)) rfl rfl (by simp) hpc hs.1
-    (by rw [h15, row_toNat (by decide)]; rfl) (by rw [hs.2, hgt_toNat (by decide)]) h12).mono
+    (by rw [h15, row_toNat (by native_decide)]; rfl) (by rw [hs.2, hgt_toNat (by native_decide)]) h12).mono
     fun s ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans rfl, h2, h3,
       (h4 .r12 rfl _ (keeps_reg_some hK (by simp))).trans h12⟩
 
@@ -329,7 +329,7 @@ theorem s14 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
   obtain ⟨hok, h0, hmiss, w1, w2, hdi, h15', h13, hK⟩ := ok_b14
   refine (sF hbl hF (n := 10) (t := 5) (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b14 hok
     h0 hmiss w1 w2 hdi h15' h13 (keeps_reg_some hK (by simp)) rfl rfl (by simp) hpc hs.1
-    (by rw [h15, row_toNat (by decide)]; rfl) (by rw [hs.2, hgt_toNat (by decide)]) h12).mono
+    (by rw [h15, row_toNat (by native_decide)]; rfl) (by rw [hs.2, hgt_toNat (by native_decide)]) h12).mono
     fun s ⟨h1, h2, h3, _⟩ ↦ ⟨h1.trans rfl, h2, h3⟩
 
 /-- **`b9` to `b14`**. -/

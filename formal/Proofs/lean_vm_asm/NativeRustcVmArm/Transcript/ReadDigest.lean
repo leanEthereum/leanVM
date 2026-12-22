@@ -12,7 +12,7 @@ open NativeRustcVm.Transcript NativeVm.Model NativeRustcArm
 
 public section
 
-private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 96 := by decide
+private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 96 := by native_decide
 
 private theorem fin_cases4 (i : Fin 4) : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by
   have h : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 ∨ i.val = 3 := by omega
@@ -48,13 +48,13 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
   let t := m.regs.X1.toBitVec
   let fb := frameBase m 96
   have hn := hst.2.1
-  have hfnw : NoWrap fb 96 := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by decide) hn)
+  have hfnw : NoWrap fb 96 := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by native_decide) hn)
   have hsnw : NativeRustcVm.NoWrap (stackBelow m readDigestStack) readDigestStack := by
     show _ + readDigestStack ≤ _
     rw [toNat_stackBelow hn]; have := m.regs.SP.toNat_lt; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨_, hAn⟩, _⟩ := hts.footprint
   have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
-  have hTF : Apart t 728 fb 96 := apart_frame hok.1 hn (by decide)
+  have hTF : Apart t 728 fb 96 := apart_frame hok.1 hn (by native_decide)
   have hspn : NoWrap t 368 := by show t.toNat + 368 ≤ _; omega
   have hS : Apart t 368 (stackBelow m readDigestStack) readDigestStack := by
     have h : Apart t 728 (stackBelow m readDigestStack) readDigestStack := hok.1
@@ -69,16 +69,16 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
     · exact not_inRange_of_apart hok.2.2 hTn hrc.2.1 hq h
     · exact not_inRange_of_apart hrc.2.2 hrc.2.1 hsnw h hq
   have hdsp : st.data.regs.SP.toNat = m.regs.SP.toNat - 96 := by
-    rw [← UInt64.toNat_toBitVec, hf.sp, frameBase_toNat hn (by decide)]
+    rw [← UInt64.toNat_toBitVec, hf.sp, frameBase_toNat hn (by native_decide)]
   have hout : OutOk st.data t a (off fb 8) 24 absorbStack :=
-    OutOk.frame hst (by decide) (by decide) hf.sp hf.kept (by decide) hok hrc
+    OutOk.frame hst (by native_decide) (by native_decide) hf.sp hf.kept (by native_decide) hok hrc
   have hpre : AbsorbPre s.sponge x st.data := by
     unfold AbsorbPre
     rw [hx0, hx1]
-    refine ⟨stackOk_callee hst hf.kept hf.sp (by decide) (by decide) (by decide),
-      RcAt.callee hrc (rc_keep hs hrcOut) hn (by decide) hdsp (by decide),
+    refine ⟨stackOk_callee hst hf.kept hf.sp (by native_decide) (by native_decide) (by native_decide),
+      RcAt.callee hrc (rc_keep hs hrcOut) hn (by native_decide) hdsp (by native_decide),
       ⟨fun i hi ↦ hTm i (by show i < 728; unfold spongeBytes at hi; omega), hspn,
-        apart_callee hS hf.sp hn (by decide) (by decide), hR⟩,
+        apart_callee hS hf.sp hn (by native_decide) (by native_decide), hR⟩,
       hts.sponge, hx, hout.2.1,
       ?_,
       hout.2.2.2.2.1⟩
@@ -91,11 +91,11 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
   rw [hx0] at hs'
   have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st.data absorbStack) absorbStack q →
       NativeRustcVm.InRange (stackBelow m readDigestStack) readDigestStack q ∧
-        ¬ NativeRustcVm.InRange fb 96 q := fun q hq ↦ inRange_callee hf.sp hn (by decide) (by decide) hq
+        ¬ NativeRustcVm.InRange fb 96 q := fun q hq ↦ inRange_callee hf.sp hn (by native_decide) (by native_decide) hq
   have hf' : Frame m 96 slots st'.data := by
     refine Frame.call hf hsv hs' (fun q hq ↦ ?_) hfnw slots_le
     rcases hq with hq | hq
-    · exact not_inRange_of_apart hTF hTn hfnw (inRange_mono hq (by decide))
+    · exact not_inRange_of_apart hTF hTn hfnw (inRange_mono hq (by native_decide))
     · exact (hcal q hq).2
   refine .done _ ⟨hpc', hf', ?_, ?_, hsv⟩
   · refine hts.with_sponge (R := NativeRustcVm.InRange (stackBelow st.data absorbStack) absorbStack)
@@ -104,7 +104,7 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
       exact ⟨fun h ↦ not_inRange_of_apart hok.1 hTn hsnw h hq',
         fun h ↦ not_inRange_of_apart hok.2.1 hAn hsnw h hq'⟩
     · rcases hq with h | h
-      · have ht := touch_of_inRange (b := t) (o := 0) (n := 368) (N := 728) hTn (by decide)
+      · have ht := touch_of_inRange (b := t) (o := 0) (n := 368) (N := 728) hTn (by native_decide)
           (by rwa [off_zero])
         obtain ⟨j, hj, hw, hq⟩ := ht
         exact Or.inl ⟨j, hj, hw.2, hq⟩
@@ -112,7 +112,7 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
   · intro q hq
     rw [hs' q (fun h ↦ ?_), hs q hq]
     rcases h with h | h
-    · exact hq (Or.inl (inRange_mono h (by decide)))
+    · exact hq (Or.inl (inRange_mono h (by native_decide)))
     · exact hq (Or.inr (hcal q h).1)
 
 private theorem finish_none (hp : Placed code k) {m : MachineData} {st : MachineState}
@@ -124,13 +124,13 @@ private theorem finish_none (hp : Placed code k) {m : MachineData} {st : Machine
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ ReadDigestPost a s m st'.data) st := by
   let o := m.regs.X0.toBitVec
   have hn := hst.2.1
-  have hfnw := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by decide) hn)
-  have hoF := apart_frame ho.2.2.2.2.1 hn (F := 96) (by decide)
+  have hfnw := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by native_decide) hn)
+  have hoF := apart_frame ho.2.2.2.2.1 hn (F := 96) (by native_decide)
   have hwf : (frameEnv m st.data 96 [(o, 40)]).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hf.kept, hfnw⟩,
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by native_decide)) hf.kept, hfnw⟩,
       ⟨Mapped.keeps ho.1 hf.kept, ho.2.1⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hoF))
   have hm : Match (frameEnv m st.data 96 [(o, 40)]) noneS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       (by rw [hf.sp]; exact (eval_ptr rfl).symm) ⟨known_ptr rfl hx0, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 hwf hpc hm fun st1 hm1 hpc1 => ?_
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) (exec_after run_b5 run_b6_none) hwf hpc1 hm1
@@ -139,7 +139,7 @@ private theorem finish_none (hp : Placed code k) {m : MachineData} {st : Machine
   rw [after_eq run_b6_none] at hepi hwt hws
   obtain ⟨hsv, hsl⟩ := Frame.epilogue hf hwf hm2 hepi
   have hx30 : st2.data.regs.X30 = m.regs.X30 := hsl (32, .X30) (List.mem_cons_self ..)
-  have hw := wordAt_write hm2 (r := 1) (o := 0) (b := o) (sz := 40) rfl (by decide)
+  have hw := wordAt_write hm2 (r := 1) (o := 0) (b := o) (sz := 40) rfl (by native_decide)
     (by simpa only [Nat.zero_add] using hwt)
   have hs2 := sameOutside_region hwf hm2 (r := 1) rfl hws
   refine .done _ ⟨by simp only [PcOk] at hpc2; rw [hpc2]; simp only [retOf, hx30], ?_⟩
@@ -163,21 +163,21 @@ theorem readDigest_spec (hp : Placed code k)
   let o := m.regs.X0.toBitVec
   let fb := frameBase m 96
   have hn := hst.2.1
-  have hfnw := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by decide) hn)
+  have hfnw := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by native_decide) hn)
   obtain ⟨⟨hTm, hTn⟩, ⟨_, hAn⟩, hTA⟩ := hts.footprint
-  have hTF : Apart t 728 fb 96 := apart_frame hok.1 hn (by decide)
-  have hAF : Apart a.addr a.size fb 96 := apart_frame hok.2.1 hn (by decide)
-  have hoF : Apart o 40 fb 96 := apart_frame ho.2.2.2.2.1 hn (by decide)
+  have hTF : Apart t 728 fb 96 := apart_frame hok.1 hn (by native_decide)
+  have hAF : Apart a.addr a.size fb 96 := apart_frame hok.2.1 hn (by native_decide)
+  have hoF : Apart o 40 fb 96 := apart_frame ho.2.2.2.2.1 hn (by native_decide)
   have hkeepF : ∀ q, NativeRustcVm.InRange fb 96 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
   have wfFrame {d : MachineData} (hk : Kept m.dmem d.dmem) : (frameEnv m d 96 [(t, 728)]).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hk, hfnw⟩,
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by native_decide)) hk, hfnw⟩,
       ⟨Mapped.keeps hTm hk, hTn⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hTF))
   have hwf0 := wfFrame (d := m) (fun _ h ↦ h)
   have hm0 : Match (frameEnv m m 96 [(t, 728)]) entryS m :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       frameBase_add.symm ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   unfold entryLabel
   rw [hp.label NativeRustcVmArm.Vm.TStateReadDigest.entry_at]
@@ -187,7 +187,7 @@ theorem readDigest_spec (hp : Placed code k)
   have hs1 : SameOutside m.dmem st1.data.dmem (NativeRustcVm.InRange fb 96) :=
     sameOutside_region hwf0 hm1 rfl hws
   have hso1 : SameOutside m.dmem st1.data.dmem (Changes m) :=
-    SameOutside.mono hs1 fun q h ↦ Or.inr (inRange_frame_stack hn (by decide) h)
+    SameOutside.mono hs1 fun q h ↦ Or.inr (inRange_frame_stack hn (by native_decide) h)
   have hX0 : st1.data.regs.X0.toBitVec = o := hm1.regs .X0 _ hx0
   have hX1 : st1.data.regs.X1.toBitVec = t := (hm1.regs .X1 _ hx1).trans (eval_ptr rfl)
   have hts1 := hts.frame hf1.kept hkeepF hs1
@@ -212,7 +212,7 @@ theorem readDigest_spec (hp : Placed code k)
     let env1 := frameEnv m st1.data 96 [(t, 728)]
     have hwf1 := wfFrame hf1.kept
     have hm1' : Match env1 lenS st1.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
         (by rw [hf1.sp]; exact (eval_ptr rfl).symm) ⟨known_ptr rfl hX1, trivial⟩ trivial trivial trivial
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf1
       (hpc1.trans (by change Host.addrOf (k + (b0Offset + b0.length)) = _; rw [b0_next])) hm1'
@@ -263,7 +263,7 @@ theorem readDigest_spec (hp : Placed code k)
     have hq32 : q.toNat + 32 < 2 ^ 64 := by have := hts2.proof_end; omega
     let env2 := frameEnv m st2.data 96 [(t, 728), (q, 32)]
     have hwf2 : env2.WF := by
-      refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hf2.kept, hfnw⟩,
+      refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by native_decide)) hf2.kept, hfnw⟩,
         ⟨Mapped.keeps hTm hf2.kept, hTn⟩, ⟨fun i hi ↦ ?_, le_of_lt hq32⟩, trivial⟩ ?_
       · show (st2.data.dmem.get? _).isSome
         rw [hb i (by omega)]; rfl
@@ -281,7 +281,7 @@ theorem readDigest_spec (hp : Placed code k)
           omega
     have hlq : env2.load 1 368 8 = q := load_ofMachine (o := 368) rfl hqw
     have hm2' : Match env2 firstS st2.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, rfl, nofun, trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, rfl, nofun, trivial⟩
         (by rw [hf2.sp]; exact (eval_ptr rfl).symm) ⟨known_ptr rfl hX1', trivial⟩ trivial trivial
         ⟨by change env2.load 1 368 8 = q + BitVec.ofInt 64 0; rw [hlq, ofInt_zero64, BitVec.add_zero], trivial⟩
     refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf2
@@ -293,7 +293,7 @@ theorem readDigest_spec (hp : Placed code k)
         Touch t tstateBytes (fun j ↦ 368 ≤ j ∧ j < 384) q' ∨ NativeRustcVm.InRange fb 96 q') :=
       fun q' hq ↦ hm3.get?_mem0 hwf2 fun hw ↦ hq (by
         have hws' (w : Write) (hw : w ∈ _) := hws3 w hw
-        apply touch_of_written2 hwf2 (r := 1) (r' := 0) rfl rfl (by decide) _ hw
+        apply touch_of_written2 hwf2 (r := 1) (r' := 0) rfl rfl (by native_decide) _ hw
         intro w h
         rcases hws' w h with ⟨hr, -, hhi⟩ | h
         · exact Or.inr ⟨hr, hhi⟩
@@ -301,7 +301,7 @@ theorem readDigest_spec (hp : Placed code k)
     have hbound : ∀ q', (Touch t tstateBytes (fun j ↦ 368 ≤ j ∧ j < 384) q' ∨
         NativeRustcVm.InRange fb 96 q') → Changes m q' := fun q' hq ↦
       hq.elim (fun h ↦ Or.inl (inRange_of_touch hTn h))
-        (fun h ↦ Or.inr (inRange_frame_stack hn (by decide) h))
+        (fun h ↦ Or.inr (inRange_frame_stack hn (by native_decide) h))
     have hso3 : SameOutside m.dmem st3.data.dmem (Changes m) :=
       fun q' hq ↦ by rw [hs3 q' (fun h ↦ hq (hbound q' h)), hso2 q' hq]
     have hX0₃ : st3.data.regs.X0.toBitVec = t := (hm3.regs .X0 _ hx0₃).trans (eval_ptr rfl)
@@ -323,19 +323,19 @@ theorem readDigest_spec (hp : Placed code k)
     let high : EW := ⟨d[2], d[3], 0⟩
     have hlo : NativeRustcVm.EWAt st3.data.dmem (off fb 8) low := by
       refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-      · have h := wordAt_write hm3 (r := 0) (o := 8) rfl (by decide) hw0
+      · have h := wordAt_write hm3 (r := 0) (o := 8) rfl (by native_decide) hw0
         have e : (le8 2 0).eval env2 = d[0].toBitVec := hwords 0
         rwa [e] at h
-      · have h := wordAt_write hm3 (r := 0) (o := 16) rfl (by decide) hw1
+      · have h := wordAt_write hm3 (r := 0) (o := 16) rfl (by native_decide) hw1
         rw [show 8 = 8 * (1 : Fin 4).val from rfl, hwords (1 : Fin 4)] at h
         rwa [off_off]
-      · have h := wordAt_write hm3 (r := 0) (o := 24) rfl (by decide) hw2
+      · have h := wordAt_write hm3 (r := 0) (o := 24) rfl (by native_decide) hw2
         rwa [off_off]
     have hpw' : NativeRustcVm.WordAt st3.data.dmem (off t 368) (UInt64.ofBitVec (off q 32)) := by
-      have h := wordAt_write hm3 (r := 1) (o := 368) rfl (by decide) hpw
+      have h := wordAt_write hm3 (r := 1) (o := 368) rfl (by native_decide) hpw
       simpa only [Sym.eval, BinOp.apply, low_W64, ext_W64, hlq] using h
     have hlw'' : NativeRustcVm.WordAt st3.data.dmem (off (off t 368) 8) (s.proof.drop 32).length.toUInt64 := by
-      have h := wordAt_write hm3 (r := 1) (o := 376) rfl (by decide) hlw'
+      have h := wordAt_write hm3 (r := 1) (o := 376) rfl (by native_decide) hlw'
       have he : env2.regs .X8 - 32#64 = BitVec.ofNat 64 (s.proof.drop 32).length := by
         change st2.data.regs.X8.toBitVec - 32#64 = _
         rw [hX8, List.length_drop]
@@ -364,10 +364,10 @@ theorem readDigest_spec (hp : Placed code k)
     refine (absorb_half habs hst hrc hok hf3 hts3 hso3 hX0₃ hX1₃ hX2₃ hlo hpc3).bind
       (fun st4 ⟨hpc4, hf4, hts4, hso4, hsv4⟩ ↦ ?_)
     have hwf4 : (frameEnv m st4.data 96 []).WF :=
-      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hf4.kept, hfnw⟩, trivial⟩
+      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by native_decide)) hf4.kept, hfnw⟩, trivial⟩
         (List.pairwise_singleton _ _)
     have hm4 : Match (frameEnv m st4.data 96 []) secondS st4.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
         (by rw [hf4.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
     have hreg4 (r : XReg) (hr : calleeSaved r = true) :
         st4.data.regs.getXReg r = st3.data.regs.getXReg r := hsv4.1 r hr
@@ -378,7 +378,7 @@ theorem readDigest_spec (hp : Placed code k)
     have hs5 : SameOutside st4.data.dmem st5.data.dmem (NativeRustcVm.InRange fb 96) :=
       sameOutside_region hwf4 hm5 rfl hws5
     have hso5 : SameOutside m.dmem st5.data.dmem (Changes m) := fun q' hq ↦ by
-      rw [hs5 q' (fun h ↦ hq (Or.inr (inRange_frame_stack hn (by decide) h))), hso4 q' hq]
+      rw [hs5 q' (fun h ↦ hq (Or.inr (inRange_frame_stack hn (by native_decide) h))), hso4 q' hq]
     have hts5 := hts4.frame (hm5.kept hwf4) hkeepF hs5
     have hX0₅ : st5.data.regs.X0.toBitVec = t := by
       show (st5.data.regs.getXReg .X0).toBitVec = t
@@ -396,12 +396,12 @@ theorem readDigest_spec (hp : Placed code k)
       (congrArg UInt64.toBitVec (hreg4 .X25 rfl)).trans (hD₃ 3)
     have hhi : NativeRustcVm.EWAt st5.data.dmem (off fb 8) high := by
       refine ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-      · have h := wordAt_write hm5 (r := 0) (o := 8) rfl (by decide) hw0'
+      · have h := wordAt_write hm5 (r := 0) (o := 8) rfl (by native_decide) hw0'
         rwa [Sym.eval, h24] at h
-      · have h := wordAt_write hm5 (r := 0) (o := 16) rfl (by decide) hw1'
+      · have h := wordAt_write hm5 (r := 0) (o := 16) rfl (by native_decide) hw1'
         rw [Sym.eval, h25] at h
         rwa [off_off]
-      · have h := wordAt_write hm5 (r := 0) (o := 24) rfl (by decide) hw2'
+      · have h := wordAt_write hm5 (r := 0) (o := 24) rfl (by native_decide) hw2'
         rwa [off_off]
     refine (absorb_half habs hst hrc hok hf5 hts5 hso5 hX0₅ hX1₅ hX2₅ hhi hpc5).bind
       (fun st6 ⟨hpc6, hf6, hts6, hso6, hsv6⟩ ↦ ?_)
@@ -411,10 +411,10 @@ theorem readDigest_spec (hp : Placed code k)
     have hX21₆ : st6.data.regs.X21.toBitVec = o :=
       (congrArg UInt64.toBitVec (hR6 .X21 (by simp) rfl)).trans hX21₃
     have hwf6 : (frameEnv m st6.data 96 [(o, 40)]).WF :=
-      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hf6.kept, hfnw⟩,
+      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by native_decide)) hf6.kept, hfnw⟩,
         ⟨Mapped.keeps ho.1 hf6.kept, ho.2.1⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hoF))
     have hm6 : Match (frameEnv m st6.data 96 [(o, 40)]) outS st6.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
         (by rw [hf6.sp]; exact (eval_ptr rfl).symm) ⟨known_ptr rfl hX21₆, trivial⟩ trivial trivial trivial
     refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf6
       (hpc6.trans (by rw [Nat.add_assoc, b3_next])) hm6 fun st7 hm7 hpc7 => ?_
@@ -429,7 +429,7 @@ theorem readDigest_spec (hp : Placed code k)
       sameOutside_region hwf6 hm8 (r := 1) rfl hws8
     have hout : OptDigestAt st8.data.dmem o (some d) := by
       refine ⟨?_, wordsAt_iff.mpr (fun i hi ↦ ?_)⟩
-      · have hw := wordAt_write hm8 (r := 1) (o := 0) (b := o) (sz := 40) rfl (by decide)
+      · have hw := wordAt_write hm8 (r := 1) (o := 0) (b := o) (sz := 40) rfl (by native_decide)
           (by simpa only [Nat.zero_add] using hwt)
         have ht : (frameEnv m st6.data 96 [(o, 40)]).regs .X20 = (1 : UInt64).toBitVec :=
           (congrArg UInt64.toBitVec (hR6 .X20 (by simp) rfl)).trans (congrArg UInt64.toBitVec hX20₃)
@@ -439,7 +439,7 @@ theorem readDigest_spec (hp : Placed code k)
         have hw := wordAt_write hm8 (r := 1) (o := 8 + 8 * i) (b := o) (sz := 40) rfl (by omega) (hdw j)
         have hr := hR6 (digestReg j)
           (by rcases fin_cases4 j with h | h | h | h <;> simp [h, digestReg])
-          (by rcases fin_cases4 j with h | h | h | h <;> rw [h] <;> decide)
+          (by rcases fin_cases4 j with h | h | h | h <;> rw [h] <;> native_decide)
         have hd : (frameEnv m st6.data 96 [(o, 40)]).regs (digestReg j) = d[j].toBitVec :=
           (congrArg UInt64.toBitVec hr).trans (hD₃ j)
         rw [Sym.eval, hd] at hw

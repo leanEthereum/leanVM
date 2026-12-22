@@ -154,7 +154,7 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     rw [hT'] at hn'
     simp only [Tree.name] at hn'
     subst hn'
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   obtain ⟨p0, prest, e1, hps, hσ0, -⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot I hI
     f σ bufs kids fn hn hf hl
@@ -277,7 +277,7 @@ theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H 
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have : ∀ c ∈ carried, c.1 ≠ fn_idx% «main» := by decide
+  have : ∀ c ∈ carried, c.1 ≠ fn_idx% «main» := by native_decide
   exact absurd hcf (this c hc)
 
 end

@@ -288,7 +288,7 @@ def vtPwsS : List (ℕ × ℕ × List ℕ) :=
     (val% «verify_tables» "group_order", 23, List.range 9 ++ (List.range 6).map (18 + ·))]
 
 theorem vtS_ptr_check : ptrRun vtBufsSIdx vtPwsS [0, 19] [] ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) = true := by
-  simp only [vtPre_drop]; decide +kernel
+  simp only [vtPre_drop]; native_decide
 
 theorem pw_of_reads {rd : Reader} {p : E} {ws : List E} (h : ReadsAt rd p ws) {c : ℕ} {j : ℕ}
     (hj : j < ws.length) (hw : ∃ a ≤ c, ws.getD j 0 = gen ^ a) {v : E} (hl : LoadHolds rd p j v) :

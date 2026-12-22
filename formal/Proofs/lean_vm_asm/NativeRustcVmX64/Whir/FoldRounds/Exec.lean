@@ -66,29 +66,29 @@ sym_block run_b4 := exec b4 resultS
 sym_block run_b5 := exec b5 (after b4 resultS)
 sym_block run_b6 := exec b6 (after b4 resultS)
 
-public theorem head_ok : headOk (after b3 s1) = true := by decide +kernel
+public theorem head_ok : headOk (after b3 s1) = true := by native_decide
 
 public theorem head_prologue : NativeRustcVmX64.Transcript.ProOk 96 0 slots (after b3 s1) = true :=
-  by decide +kernel
+  by native_decide
 
-public theorem head_alpha_slots : (after b3 s1).reg .r8 = some alphaSlots := by decide +kernel
+public theorem head_alpha_slots : (after b3 s1).reg .r8 = some alphaSlots := by native_decide
 
-public theorem head_stores : stores (after b3 s1) 32 = true := by decide +kernel
+public theorem head_stores : stores (after b3 s1) 32 = true := by native_decide
 
 public theorem success_ok : returnOk (after b5 (after b4 resultS)) successRax = true ∧
-    stores (after b5 (after b4 resultS)) 24 = true := by decide +kernel
+    stores (after b5 (after b4 resultS)) 24 = true := by native_decide
 
 public theorem success_epi : NativeRustcVmX64.Transcript.EpiOk 96 slots (after b5 (after b4 resultS)) = true :=
-  by decide +kernel
+  by native_decide
 
 public theorem failure_epi : NativeRustcVmX64.Transcript.EpiOk 96 slots (after b6 (after b4 resultS)) = true :=
-  by decide +kernel
+  by native_decide
 
 public theorem success_words :
     (List.range 3).all (fun i ↦ wroteWord (after b5 (after b4 resultS)) 1 (8 * i)
-      (.load 0 (40 + 8 * i) 8)) = true := by decide +kernel
+      (.load 0 (40 + 8 * i) 8)) = true := by native_decide
 
 public theorem failure_ok : returnOk (after b6 (after b4 resultS)) (.lit 0) = true ∧
-    (after b6 (after b4 resultS)).mem = [] := by decide +kernel
+    (after b6 (after b4 resultS)).mem = [] := by native_decide
 
 end NativeRustcVmX64.Whir.FoldRounds

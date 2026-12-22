@@ -28,16 +28,16 @@ theorem mid_wf (hp : RingPsiPre m0) (hf : PFr m0 m) : (envM m0 m).WF :=
 theorem mid_match [Labels] (hp : RingPsiPre m0) (hf : PFr m0 m)
     (hv : m.regs.getXReg .X20 = m0.regs.X1) :
     Match (envM m0 m) midS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hp.1 (by decide : 112 ≤ ringPsiStack) (by decide),
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hp.1 (by decide : 112 ≤ ringPsiStack) (by native_decide),
     rfl, fun h ↦ False.elim (by contradiction), trivial⟩
     (by simpa [Sym.eval] using hf.sp)
     ⟨by simp [Sym.eval, hv], trivial⟩ trivial trivial trivial
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by native_decide
 
-theorem tmp_slots : ∀ p ∈ slots, p.1 + 8 ≤ 112 ∧ (p.1 + 8 ≤ 8 ∨ 8 + 24 ≤ p.1) := by decide
+theorem tmp_slots : ∀ p ∈ slots, p.1 + 8 ≤ 112 ∧ (p.1 + 8 ≤ 8 ∨ 8 + 24 ≤ p.1) := by native_decide
 
 variable [Host]
 
@@ -60,7 +60,7 @@ theorem callMul (hp : RingPsiPre m0)
   have htmp := tmp_arg hp hf (by decide : 112 + ewMulStack ≤ ringPsiStack)
   refine Fr.leafIn hf (stack_le hp) (by decide : 112 + ewMulStack ≤ ringPsiStack)
     (by decide : 8 + 24 ≤ 112) keep_cs tmp_slots (fun _ h ↦ outs_off hp h) hs hpc
-    ⟨hf.stackOk hp.1 (by decide) (by decide), hout ▸ htmp.1, hout ▸ htmp.2,
+    ⟨hf.stackOk hp.1 (by native_decide) (by native_decide), hout ▸ htmp.1, hout ▸ htmp.2,
       h1.1, h1.2, h2.1, h2.2⟩ (fun _ h ↦ ?_) fun m' hf' hq hcs ↦ ?_
   · refine ⟨NativeRustcVm.SameOutside.mono h.2.1 (fun q hr ↦ ?_), h.2.2⟩
     rcases hr with hr | hr
@@ -74,9 +74,9 @@ theorem callMul (hp : RingPsiPre m0)
     have hn := NativeRustcVm.inRange_add (a := val m0) hi (by decide : 24 ≤ 2 ^ 64)
     rw [hout] at hh
     rcases hh with hh | hh
-    · exact outs_off hp hn (NativeRustcVm.InRange.of_sub hh (fb_ok hp).2 (by decide))
+    · exact outs_off hp hn (NativeRustcVm.InRange.of_sub hh (fb_ok hp).2 (by native_decide))
     · exact NativeRustcVm.Apart.not_inRange h2.2 h2.1.2
-        (noWrap_stackBelow (hf.stackOk hp.1 (by decide) (by decide))) hn hh
+        (noWrap_stackBelow (hf.stackOk hp.1 (by native_decide) (by native_decide))) hn hh
 
 /-- A multiplication block reads `g_j` and the current power, and leaves the accumulator registers alone. -/
 theorem stepMul (hp : RingPsiPre m0)
@@ -115,10 +115,10 @@ theorem stepMul (hp : RingPsiPre m0)
     change (st.data.regs.getXReg .X2).toBitVec = _
     simpa [Sym.eval] using rptr hst h2
   have ga := ext_arg hp hf (M := 192) hp.2.2.2.1.1 hp.2.2.2.1.2
-    (o := 24*j) (n := 24) (by omega) (by decide : 112 + ewMulStack ≤ ringPsiStack) (by decide)
+    (o := 24*j) (n := 24) (by omega) (by decide : 112 + ewMulStack ≤ ringPsiStack) (by native_decide)
   have va : Readable st.data (val m0) 24 ∧ OffStack st.data (val m0) 24 ewMulStack := by
-    simpa using ext_arg hp hf hp.2.2.1.1 hp.2.2.1.2 (o := 0) (n := 24) (by decide)
-      (by decide : 112 + ewMulStack ≤ ringPsiStack) (by decide)
+    simpa using ext_arg hp hf hp.2.2.1.1 hp.2.2.1.2 (o := 0) (n := 24) (by native_decide)
+      (by decide : 112 + ewMulStack ≤ ringPsiStack) (by native_decide)
   refine callMul hp hs hf hpc ho' h2' (h1' ▸ g_at hp hf hj) (by rw [h2', hdm]; exact hv)
     (h1' ▸ ga) (h2' ▸ va) fun m' hf' hq hv' hcs ↦ ?_
   have hc' (r : XReg) (hr : calleeSaved r = true) : m'.regs.getXReg r = m.regs.getXReg r := by
@@ -153,15 +153,15 @@ theorem stepSquare (hp : RingPsiPre m0)
     (fun r hr ↦ by
       rcases (show r = .X28 ∨ r = .X29 by simpa [keep] using hr) with rfl | rfl
       · exact ⟨_, rfl, h28⟩
-      · exact ⟨_, rfl, h29⟩) rfl (by decide) (stack_le hp) slots_le (by
+      · exact ⟨_, rfl, h29⟩) rfl (by native_decide) (stack_le hp) slots_le (by
         rw [hw]
         intro w h
         apply Or.inl
         simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-        rcases h with rfl | rfl | rfl <;> decide)
+        rcases h with rfl | rfl | rfl <;> native_decide)
   have va : Readable st.data (val m0) 24 ∧ OffStack st.data (val m0) 24 ewSquareStack := by
-    simpa using ext_arg hp hf' hp.2.2.1.1 hp.2.2.1.2 (o := 0) (n := 24) (by decide)
-      (by decide : 112 + ewSquareStack ≤ ringPsiStack) (by decide)
+    simpa using ext_arg hp hf' hp.2.2.1.1 hp.2.2.1.2 (o := 0) (n := 24) (by native_decide)
+      (by decide : 112 + ewSquareStack ≤ ringPsiStack) (by native_decide)
   have ta := tmp_arg hp hf' (by decide : 112 + ewSquareStack ≤ ringPsiStack)
   have e0 : st.data.regs.X0.toBitVec = val m0 := by
     change (st.data.regs.getXReg .X0).toBitVec = _
@@ -169,12 +169,12 @@ theorem stepSquare (hp : RingPsiPre m0)
   have e1 : st.data.regs.X1.toBitVec = tmp m0 := rptr hm' h1
   have hcopy : NativeRustcVm.EWAt st.data.dmem (tmp m0) (power m0 j) := by
     have he := KeccakGkr.Match.ewAt_write3 hm' (pre := []) (ws := []) hw (by simp)
-      (b := fb m0) (sz := 112) rfl (by decide)
+      (b := fb m0) (sz := 112) rfl (by native_decide)
     have hloads := KeccakGkr.load_ew (env := envM m0 m) (r := 1) (o := 0) (by simpa using hv)
     simpa [Sym.eval, hloads.1, hloads.2.1, hloads.2.2] using he
   refine Fr.leafAt hf' (stack_le hp) (by decide : 112 + ewSquareStack ≤ ringPsiStack)
     keep_cs slots_le (fun _ h ↦ outs_off hp h) hs hpc
-    ⟨hf'.stackOk hp.1 (by decide) (by decide), e0 ▸ va.1, e0 ▸ va.2, e1 ▸ ta.1, e1 ▸ ta.2⟩
+    ⟨hf'.stackOk hp.1 (by native_decide) (by native_decide), e0 ▸ va.1, e0 ▸ va.2, e1 ▸ ta.1, e1 ▸ ta.2⟩
     (fun _ h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.1 (by rw [e0]; exact fun _ hq ↦ hq.elim Or.inr Or.inl),
       h.2.2⟩) fun m' hf2 hq hcs ↦ ?_
   refine cont m' hf2 ?_ fun r v hr hrv ↦ (hcs r hr).trans (reg hm' hrv)

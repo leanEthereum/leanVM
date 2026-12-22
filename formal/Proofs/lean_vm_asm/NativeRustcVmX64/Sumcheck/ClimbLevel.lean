@@ -40,7 +40,7 @@ theorem climbLevel_spec (hp : Placed code k)
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1
   unfold queryCap at hcap
   have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 192) (rest := []) (vars := fun _ ↦ 0) (ret := 0)
-    ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩ (by simp)
+    ⟨frame_mapped hst (by native_decide), frame_noWrap hst (by native_decide)⟩ (by simp)
     (List.pairwise_singleton _ _)
   have hm0 : Match (frameEnv m0 m0 192 [] (fun _ ↦ 0) 0) entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
@@ -66,9 +66,9 @@ theorem climbLevel_spec (hp : Placed code k)
       rw [hc]; rfl
     subst hn0
     have hf1 : Frame m0 192 slots 8 st1.data :=
-      Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
+      Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by native_decide)
     have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fb m0) 192) :=
-      sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hws1
+      sameOutside_low hwf0 hm1 (r := 0) rfl (by native_decide) hws1
     have hrax : reg st1.data .rax = 1#64 := hm1.regs .rax _ hrax1
     refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exit_b17 (wf0 hst hf1 0) nofun
       (hpc1.trans (hp.label label_1_at)) (match_frS hf1 0) fun st2 hm2 hpc2 => ?_
@@ -102,9 +102,9 @@ theorem climbLevel_spec (hp : Placed code k)
     fun st2 hm2 hpc2 => ?_
   obtain ⟨hpro2, hws2, hwt, hwn, hwv, hr14, hr15, hr13, hkeep⟩ := ok_b1
   have hf2 : Frame m0 192 slots 8 st2.data :=
-    Frame.of_prologue Frame.entry hwf0 hm2 hpro2 slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hm2 hpro2 slots_le (by native_decide)
   have hs2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (NativeRustcVm.InRange (fb m0) 192) :=
-    sameOutside_low hwf0 hm2 (r := 0) rfl (by decide) hws2
+    sameOutside_low hwf0 hm2 (r := 0) rfl (by native_decide) hws2
   have hI : Inv m0 a s ns 0 [] s st2.data := by
     refine ⟨⟨hf2, wordAt_written hm2 rfl (by omega) hwt rfl,
       wordAt_written hm2 rfl (by omega) hwn rfl, wordAt_written hm2 rfl (by omega) hwv rfl,

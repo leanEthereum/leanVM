@@ -207,11 +207,11 @@ theorem mem_mlLoads {k : ℕ} {e : Tm CmName × ℕ} (h : e ∈ mlLoads k) :
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact Or.inl (hr h)
-    · exact Or.inl ⟨keccakState, by decide, List.mem_singleton.mp h⟩
+    · exact Or.inl ⟨keccakState, by native_decide, List.mem_singleton.mp h⟩
   · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with ((rfl | rfl) | h) | h
-    · exact Or.inl ⟨keccakState, by decide, rfl⟩
-    · exact Or.inl ⟨keccakState + 1, by decide, rfl⟩
+    · exact Or.inl ⟨keccakState, by native_decide, rfl⟩
+    · exact Or.inl ⟨keccakState + 1, by native_decide, rfl⟩
     · exact Or.inr h
     · exact Or.inl (hr h)
 
@@ -232,39 +232,39 @@ theorem ml_tab : ∀ k, k < 17 → ∃ (fn : Fn) (m : Map CmName),
     coreProgram.find? (mlNames.getD k 0) = some fn ∧ coreProgram.loop (mlNames.getD k 0) = false ∧
       m.check fn (cmlRef k) = true ∧ mlOk k fn m = true
   | 0, _ => ⟨_, cmlMap0, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0») rfl,
-    by decide +kernel, cml_linked0, by decide +kernel⟩
+    by native_decide, cml_linked0, by native_decide⟩
   | 1, _ => ⟨_, cmlMap1, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L1») rfl,
-    by decide +kernel, cml_linked1, by decide +kernel⟩
+    by native_decide, cml_linked1, by native_decide⟩
   | 2, _ => ⟨_, cmlMap2, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L2») rfl,
-    by decide +kernel, cml_linked2, by decide +kernel⟩
+    by native_decide, cml_linked2, by native_decide⟩
   | 3, _ => ⟨_, cmlMap3, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L3») rfl,
-    by decide +kernel, cml_linked3, by decide +kernel⟩
+    by native_decide, cml_linked3, by native_decide⟩
   | 4, _ => ⟨_, cmlMap4, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L4») rfl,
-    by decide +kernel, cml_linked4, by decide +kernel⟩
+    by native_decide, cml_linked4, by native_decide⟩
   | 5, _ => ⟨_, cmlMap5, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L5») rfl,
-    by decide +kernel, cml_linked5, by decide +kernel⟩
+    by native_decide, cml_linked5, by native_decide⟩
   | 6, _ => ⟨_, cmlMap6, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L6») rfl,
-    by decide +kernel, cml_linked6, by decide +kernel⟩
+    by native_decide, cml_linked6, by native_decide⟩
   | 7, _ => ⟨_, cmlMap7, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L7») rfl,
-    by decide +kernel, cml_linked7, by decide +kernel⟩
+    by native_decide, cml_linked7, by native_decide⟩
   | 8, _ => ⟨_, cmlMap8, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L8») rfl,
-    by decide +kernel, cml_linked8, by decide +kernel⟩
+    by native_decide, cml_linked8, by native_decide⟩
   | 9, _ => ⟨_, cmlMap9, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L9») rfl,
-    by decide +kernel, cml_linked9, by decide +kernel⟩
+    by native_decide, cml_linked9, by native_decide⟩
   | 10, _ => ⟨_, cmlMap10, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L10») rfl,
-    by decide +kernel, cml_linked10, by decide +kernel⟩
+    by native_decide, cml_linked10, by native_decide⟩
   | 11, _ => ⟨_, cmlMap11, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L11») rfl,
-    by decide +kernel, cml_linked11, by decide +kernel⟩
+    by native_decide, cml_linked11, by native_decide⟩
   | 12, _ => ⟨_, cmlMap12, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L12») rfl,
-    by decide +kernel, cml_linked12, by decide +kernel⟩
+    by native_decide, cml_linked12, by native_decide⟩
   | 13, _ => ⟨_, cmlMap13, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L13») rfl,
-    by decide +kernel, cml_linked13, by decide +kernel⟩
+    by native_decide, cml_linked13, by native_decide⟩
   | 14, _ => ⟨_, cmlMap14, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L14») rfl,
-    by decide +kernel, cml_linked14, by decide +kernel⟩
+    by native_decide, cml_linked14, by native_decide⟩
   | 15, _ => ⟨_, cmlMap15, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L15») rfl,
-    by decide +kernel, cml_linked15, by decide +kernel⟩
+    by native_decide, cml_linked15, by native_decide⟩
   | 16, _ => ⟨_, cmlMap16, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L16») rfl,
-    by decide +kernel, cml_linked16, by decide +kernel⟩
+    by native_decide, cml_linked16, by native_decide⟩
   | k + 17, hk => absurd hk (by omega)
 
 /-! ## Placed -/

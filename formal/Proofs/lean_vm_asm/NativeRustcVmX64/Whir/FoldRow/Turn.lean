@@ -24,7 +24,7 @@ private theorem pair_cert :
     (∀ j < 8, findWrite 0 (80 + j) (after b9 pairS).mem =
       some (.bin .xor .W64 (.load 1 32 8) (.load 1 8 8), j)) ∧
     (∀ j < 8, findWrite 0 (88 + j) (after b9 pairS).mem =
-      some (.bin .xor .W64 (.load 1 40 8) (.load 1 16 8), j)) := by decide +kernel
+      some (.bin .xor .W64 (.load 1 40 8) (.load 1 16 8), j)) := by native_decide
 
 private theorem write_cert :
     keepsRegs laneS (after b10 laneS) (.rsp :: freeRegs slots) = true ∧
@@ -34,9 +34,9 @@ private theorem write_cert :
     (∀ j < 8, findWrite 1 (8 + j) (after b10 laneS).mem =
       some (.bin .xor .W64 (.reg .r12) (.load 0 56 8), j)) ∧
     (∀ j < 8, findWrite 1 (16 + j) (after b10 laneS).mem =
-      some (.bin .xor .W64 (.reg .r15) (.load 0 64 8), j)) := by decide +kernel
+      some (.bin .xor .W64 (.reg .r15) (.load 0 64 8), j)) := by native_decide
 
-private theorem guard_keeps : keepsAll bodyS (after b8 bodyS) (freeRegs slots) = true := by decide +kernel
+private theorem guard_keeps : keepsAll bodyS (after b8 bodyS) (freeRegs slots) = true := by native_decide
 
 private abbrev env (m st : MachineData) (b : BitVec 64) (n : Nat) (ret : BitVec 64 := 0) :=
   Env.ofMachine st [(fb m, 152), (b, n)] (fun _ ↦ 0) ret
@@ -156,9 +156,9 @@ theorem turn (hp : Placed code k)
     hc.regs .rdx (.ptr 0 72) rfl
   have hP : EWMulPre sc.data := by
     refine ⟨stackOk_callee h.stk hk hspc callee_le, ?_, ?_, ?_⟩
-    · rw [hrd0]; exact frame_arg h hk hspc (by decide) (by decide)
+    · rw [hrd0]; exact frame_arg h hk hspc (by native_decide) (by native_decide)
     · rw [hrd1]; exact ⟨hpin.1, hpin.2, hoff⟩
-    · rw [hrd2]; exact frame_arg h hk hspc (by decide) (by decide)
+    · rw [hrd2]; exact frame_arg h hk hspc (by native_decide) (by native_decide)
   have hkeepPair : ∀ j < lanesBytes,
       sc.data.dmem.get? (a m + BitVec.ofNat 64 j) = s.data.dmem.get? (a m + BitVec.ofNat 64 j) := by
     intro j hj
@@ -166,7 +166,7 @@ theorem turn (hp : Placed code k)
       not_inRange_of_apart (Arrays.apart_mono h.vec.2 (by omega : foldRowStack ≤ foldRowStack + 8))
         h.vec.1.2 (NativeRustcVm.NoWrap.mono (stack_noWrap h.stk) (by omega)) hj
         (inRange_frame h.stk frame_le (by decide : 96 ≤ frameBytes)
-          (Arrays.written_region0 rfl hwf9 (by decide) hw hh))
+          (Arrays.written_region0 rfl hwf9 (by native_decide) hw hh))
   have hp0 : EWAt s.data.dmem (lane m (2 * i)) (lanes m r (2 * i)) := by
     rw [← foldPart_old (alpha m r) (lanes m r) (show i ≤ 2 * i by omega)]
     exact ht.vecAt _ (by change _ < 64; omega)
@@ -191,7 +191,7 @@ theorem turn (hp : Placed code k)
     exact hp1'.2.2
   have hxor : EWAt sc.data.dmem (fb m + BitVec.ofNat 64 72)
       (lanes m r (2 * i) + lanes m r (2 * i + 1)) := by
-    have h' := ewAt_of_writes hc (r := 0) (o := 72) rfl (by decide) hw0 hw1 hw2
+    have h' := ewAt_of_writes hc (r := 0) (o := 72) rfl (by native_decide) hw0 hw1 hw2
     rw [eval_xor, eval_xor, eval_xor, eval_load, eval_load, eval_load, eval_load, eval_load, eval_load,
       h0, h1, h2, h3, h4, h5, ewArg_xor] at h'
     exact ew_add_comm _ _ ▸ h'
@@ -212,7 +212,7 @@ theorem turn (hp : Placed code k)
     · exact not_inRange_of_apart (Arrays.apart_mono h.point.2 (by omega : foldRowStack ≤ foldRowStack + 8))
         h.point.1.2 (NativeRustcVm.NoWrap.mono (stack_noWrap h.stk) (by omega)) hb
         (inRange_frame h.stk frame_le (by decide : 96 ≤ frameBytes)
-          (Arrays.written_region0 rfl hwf9 (by decide) hw hh))
+          (Arrays.written_region0 rfl hwf9 (by native_decide) hw hh))
   have hlo {j : Nat} {w : BitVec 64} (hj : j = 8 ∨ j = 16 ∨ j = 24 ∨ j = 32 ∨ j = 40)
       (hl : Local m s.data j w) : Local m sc.data j w := by
     intro l hlt
@@ -223,7 +223,7 @@ theorem turn (hp : Placed code k)
     exact hl l (by rw [NativeRustcVm.length_wordBytes]; exact hlt)
   have hpcC : PcOk e (.call NativeRustcVmX64.Vm.EWMul.entryLabel)
       (Host.addrOf (k + b10Offset)) sc := by simpa only [Nat.add_assoc, b9_next] using hcc
-  refine hfg.call hmul h.stk callee_le (L := 96) (by decide) slots_ok h.outputs hwf9 hm9 hc hpcC
+  refine hfg.call hmul h.stk callee_le (L := 96) (by native_decide) slots_ok h.outputs hwf9 hm9 hc hpcC
     hregs hsp hw hP (fun _ hq ↦ ⟨hq.2.2, fun p hp ↦ hq.2.1 p (fun hq' ↦ ?_)⟩) ?_
   · rw [hrd0] at hq'
     rcases hq' with ho | hst
@@ -251,7 +251,7 @@ theorem turn (hp : Placed code k)
     apply not_inRange_of_apart (Arrays.apart_mono h.vec.2 (by omega : foldRowStack ≤ foldRowStack + 8))
       h.vec.1.2 (NativeRustcVm.NoWrap.mono (stack_noWrap h.stk) (by omega)) hj
     rcases hh with hh | hh
-    · apply inRange_frame h.stk frame_le (L := 72) (by decide)
+    · apply inRange_frame h.stk frame_le (L := 72) (by native_decide)
       have hn : (fb m).toNat + 152 ≤ 2 ^ 64 := (frame_ok h.stk frame_le).2.1
       rw [Sym.inRange_iff (x := fb m) (n := 72) (by omega)]
       have he := toNat_add_ofNat (fb m) 48 (by omega)
@@ -277,7 +277,7 @@ theorem turn (hp : Placed code k)
   refine exec_at (b10_in_code.trans hp.1 (by simp [b10])) run_b10 hwfd (by intro l h; cases h) hpcd hmd
     fun sf hf hpcf ↦ .done _ ?_
   obtain ⟨hkr, hwr, hs0, hs1, hs2⟩ := after_eq run_b10 ▸ write_cert
-  have hsf := same_region_le hf hwfd (r := 1) rfl (by decide) hwr
+  have hsf := same_region_le hf hwfd (r := 1) rfl (by native_decide) hwr
   have hfR {p : BitVec 64} (hp : InRange (lane m i) 24 p) : InRange (a m) lanesBytes p := by
     have hn : (a m).toNat + 1536 ≤ 2 ^ 64 := h.vec.1.2
     have he := toNat_add_ofNat (a m) (24 * i) (by omega)
@@ -285,7 +285,7 @@ theorem turn (hp : Placed code k)
     change InRange (a m) 1536 p
     rw [Sym.inRange_iff hn]
     omega
-  have hfrf := hfd.of_write hmd hf hwfd rfl hkr (r := 1) rfl (by decide) hwr
+  have hfrf := hfd.of_write hmd hf hwfd rfl hkr (r := 1) rfl (by native_decide) hwr
     (fun p hp ↦ .inl ⟨⟨a m, lanesBytes⟩, by simp only [List.mem_cons, true_or, or_true], hfR hp⟩)
     (fun q hq j hj hp ↦ by
       rw [addr_add] at hp
@@ -306,7 +306,7 @@ theorem turn (hp : Placed code k)
     have z2 : ed.load 0 64 8 = _ := load_word (by
       change WordAt sd.data.dmem (fb m + 64#64) _
       rw [← addr_add (fb m) 48 16]; exact hd.2.2)
-    have hv := ewAt_of_writes hf (r := 1) (o := 0) rfl (by decide) hs0 hs1 hs2
+    have hv := ewAt_of_writes hf (r := 1) (o := 0) rfl (by native_decide) hs0 hs1 hs2
     rw [eval_xor, eval_xor, eval_xor, eval_reg, eval_reg, eval_reg, eval_load, eval_load, eval_load,
       Env.ofMachine_regs, Env.ofMachine_regs, Env.ofMachine_regs,
       show sd.data.regs.get64 .rbp = _ from hreg .rbp rfl (v := .load 1 0 8) rfl,
@@ -318,14 +318,14 @@ theorem turn (hp : Placed code k)
   have hra (x : Reg64) (hx : (after b10 laneS).reg x = some (.reg x)) :
       reg sf.data x = reg sd.data x := hf.regs _ _ (after_eq run_b10 ▸ hx)
   refine ⟨hpcf.trans (hp.label label_6_at), ?_, foldPart_succ _ _ _ ▸ hupdated⟩
-  exact ⟨⟨⟨hfrf, hlf (by decide) (hlocal (.inl rfl) ht.out),
-      hlf (by decide) (hlocal (.inr (.inl rfl)) ht.vec)⟩,
-      hlf (by decide) (hlocal (.inr (.inr (.inl rfl))) ht.last), (hra .r14 rfl).trans h14⟩,
+  exact ⟨⟨⟨hfrf, hlf (by native_decide) (hlocal (.inl rfl) ht.out),
+      hlf (by native_decide) (hlocal (.inr (.inl rfl)) ht.vec)⟩,
+      hlf (by native_decide) (hlocal (.inr (.inr (.inl rfl))) ht.last), (hra .r14 rfl).trans h14⟩,
     ht.hr, hi, (hf.regs .r9 (.load 0 32 8) rfl).trans (hlocal (.inr (.inr (.inr (.inl rfl)))) ht.savedCursor).load,
     (hf.regs .rdx (.load 0 40 8) rfl).trans (hlocal (.inr (.inr (.inr (.inr rfl)))) ht.savedActive).load,
     (hra .r13 rfl).trans ((hreg .r13 rfl rfl).trans ht.index), (hra .rbx rfl).trans hb,
-    hlf (by decide) (hlocal (.inr (.inr (.inr (.inl rfl)))) ht.savedCursor),
-    hlf (by decide) (hlocal (.inr (.inr (.inr (.inr rfl)))) ht.savedActive)⟩
+    hlf (by native_decide) (hlocal (.inr (.inr (.inr (.inl rfl)))) ht.savedCursor),
+    hlf (by native_decide) (hlocal (.inr (.inr (.inr (.inr rfl)))) ht.savedActive)⟩
 
 end
 end NativeRustcVmX64.Whir.FoldRow

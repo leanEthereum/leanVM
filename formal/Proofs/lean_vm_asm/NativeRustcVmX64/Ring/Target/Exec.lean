@@ -180,7 +180,7 @@ theorem ok_b0 : let A := after b0 entryS
     WordW 0 120 (.reg .rdi) A ∧ A.reg .rbp = some (.reg .rdx) ∧ A.reg .rbx = some (.reg .rcx) ∧
     A.reg .r15 = some (.reg .rsi) ∧ A.reg .r14 = some (.lit 0) ∧ A.reg .r12 = some (.ptr 0 88) ∧
     A.reg .r13 = some (.ptr 0 8) := by
-  dsimp only; rw [after_eq run_b0]; decide +kernel
+  dsimp only; rw [after_eq run_b0]; native_decide
 
 theorem exit_b1 : exec b1 imgReadS = some (after b1 imgReadS, .call NativeRustcVmX64.Vm.RingPsi.entryLabel) :=
   run_b1.trans (by rw [after_eq run_b1])
@@ -192,7 +192,7 @@ theorem ok_b1 : let A := after b1 imgReadS
     A.reg .r12 = some (.ptr 0 88) ∧ A.reg .r13 = some (.ptr 0 8) ∧
     A.reg .r14 = some (.reg .r14) ∧ A.reg .r15 = some (.reg .r15) ∧
     A.reg .rbp = some (.reg .rbp) ∧ A.reg .rbx = some (.reg .rbx) := by
-  dsimp only; rw [after_eq run_b1]; decide +kernel
+  dsimp only; rw [after_eq run_b1]; native_decide
 
 /-- The stores copy a full 24-byte image and advance the byte cursor. -/
 theorem imgStoreCert (i : Fin 64) : let S := imgStoreS i; let A := after b2 S
@@ -205,7 +205,7 @@ theorem imgStoreCert (i : Fin 64) : let S := imgStoreS i; let A := after b2 S
     A.reg .r12 = some (.reg .r12) ∧ A.reg .r13 = some (.reg .r13) ∧
     A.reg .r15 = some (.reg .r15) ∧ A.reg .rbp = some (.reg .rbp) ∧ A.reg .rbx = some (.reg .rbx) := by
   revert i
-  decide +kernel
+  native_decide
 
 theorem call_run (j : Fin 32) : exec (callB j) (input j) = some (after (callB j) (input j), .call (callLabel j)) := by
   fin_cases j
@@ -277,69 +277,69 @@ theorem call_run (j : Fin 32) : exec (callB j) (input j) = some (after (callB j)
 theorem call_ok (j : Fin 32) : Mn j (after (callB j) (input j)) := by
   fin_cases j
   · change Mn 0 (after (callB 0) (input 0))
-    rw [after_eq turn0]; decide +kernel
+    rw [after_eq turn0]; native_decide
   · change Mn 1 (after (callB 1) (input 1))
-    rw [after_eq turn1]; decide +kernel
+    rw [after_eq turn1]; native_decide
   · change Mn 2 (after (callB 2) (input 2))
-    rw [after_eq turn2]; decide +kernel
+    rw [after_eq turn2]; native_decide
   · change Mn 3 (after (callB 3) (input 3))
-    rw [after_eq turn3]; decide +kernel
+    rw [after_eq turn3]; native_decide
   · change Mn 4 (after (callB 4) (input 4))
-    rw [after_eq turn4]; decide +kernel
+    rw [after_eq turn4]; native_decide
   · change Mn 5 (after (callB 5) (input 5))
-    rw [after_eq turn5]; decide +kernel
+    rw [after_eq turn5]; native_decide
   · change Mn 6 (after (callB 6) (input 6))
-    rw [after_eq turn6]; decide +kernel
+    rw [after_eq turn6]; native_decide
   · change Mn 7 (after (callB 7) (input 7))
-    rw [after_eq turn7]; decide +kernel
+    rw [after_eq turn7]; native_decide
   · change Mn 8 (after (callB 8) (input 8))
-    rw [after_eq turn8]; decide +kernel
+    rw [after_eq turn8]; native_decide
   · change Mn 9 (after (callB 9) (input 9))
-    rw [after_eq turn9]; decide +kernel
+    rw [after_eq turn9]; native_decide
   · change Mn 10 (after (callB 10) (input 10))
-    rw [after_eq turn10]; decide +kernel
+    rw [after_eq turn10]; native_decide
   · change Mn 11 (after (callB 11) (input 11))
-    rw [after_eq turn11]; decide +kernel
+    rw [after_eq turn11]; native_decide
   · change Mn 12 (after (callB 12) (input 12))
-    rw [after_eq turn12]; decide +kernel
+    rw [after_eq turn12]; native_decide
   · change Mn 13 (after (callB 13) (input 13))
-    rw [after_eq turn13]; decide +kernel
+    rw [after_eq turn13]; native_decide
   · change Mn 14 (after (callB 14) (input 14))
-    rw [after_eq turn14]; decide +kernel
+    rw [after_eq turn14]; native_decide
   · change Mn 15 (after (callB 15) (input 15))
-    rw [after_eq turn15]; decide +kernel
+    rw [after_eq turn15]; native_decide
   · change Mn 16 (after (callB 16) (input 16))
-    rw [after_eq turn16]; decide +kernel
+    rw [after_eq turn16]; native_decide
   · change Mn 17 (after (callB 17) (input 17))
-    rw [after_eq turn17]; decide +kernel
+    rw [after_eq turn17]; native_decide
   · change Mn 18 (after (callB 18) (input 18))
-    rw [after_eq turn18]; decide +kernel
+    rw [after_eq turn18]; native_decide
   · change Mn 19 (after (callB 19) (input 19))
-    rw [after_eq turn19]; decide +kernel
+    rw [after_eq turn19]; native_decide
   · change Mn 20 (after (callB 20) (input 20))
-    rw [after_eq turn20]; decide +kernel
+    rw [after_eq turn20]; native_decide
   · change Mn 21 (after (callB 21) (input 21))
-    rw [after_eq turn21]; decide +kernel
+    rw [after_eq turn21]; native_decide
   · change Mn 22 (after (callB 22) (input 22))
-    rw [after_eq turn22]; decide +kernel
+    rw [after_eq turn22]; native_decide
   · change Mn 23 (after (callB 23) (input 23))
-    rw [after_eq turn23]; decide +kernel
+    rw [after_eq turn23]; native_decide
   · change Mn 24 (after (callB 24) (input 24))
-    rw [after_eq turn24]; decide +kernel
+    rw [after_eq turn24]; native_decide
   · change Mn 25 (after (callB 25) (input 25))
-    rw [after_eq turn25]; decide +kernel
+    rw [after_eq turn25]; native_decide
   · change Mn 26 (after (callB 26) (input 26))
-    rw [after_eq turn26]; decide +kernel
+    rw [after_eq turn26]; native_decide
   · change Mn 27 (after (callB 27) (input 27))
-    rw [after_eq turn27]; decide +kernel
+    rw [after_eq turn27]; native_decide
   · change Mn 28 (after (callB 28) (input 28))
-    rw [after_eq turn28]; decide +kernel
+    rw [after_eq turn28]; native_decide
   · change Mn 29 (after (callB 29) (input 29))
-    rw [after_eq turn29]; decide +kernel
+    rw [after_eq turn29]; native_decide
   · change Mn 30 (after (callB 30) (input 30))
-    rw [after_eq turn30]; decide +kernel
+    rw [after_eq turn30]; native_decide
   · change Mn 31 (after (callB 31) (input 31))
-    rw [after_eq turn31]; decide +kernel
+    rw [after_eq turn31]; native_decide
 
 theorem call_place (j : Fin 32) : (callB j).IsInfixAt code (callO j) := by
   fin_cases j
@@ -376,9 +376,9 @@ theorem call_place (j : Fin 32) : (callB j).IsInfixAt code (callO j) := by
   · exact b33_in_code
   · exact b34_in_code
 
-theorem call_nonempty (j : Fin 32) : callB j ≠ [] := by revert j; decide +kernel
+theorem call_nonempty (j : Fin 32) : callB j ≠ [] := by revert j; native_decide
 
-theorem call_next (j : Fin 32) : callO j + (callB j).length = endO j := by revert j; decide +kernel
+theorem call_next (j : Fin 32) : callO j + (callB j).length = endO j := by revert j; native_decide
 
 theorem exit_b35 : exec b35 retS = some (after b35 retS, .ret (.load 0 1712 8)) :=
   run_b35.trans (by rw [after_eq run_b35])
@@ -386,7 +386,7 @@ theorem exit_b35 : exec b35 retS = some (after b35 retS, .ret (.load 0 1712 8)) 
 theorem ok_b35 : let A := after b35 retS
     EpiOk 1712 slots A = true ∧ (∀ w ∈ A.mem, (w.r = 0 ∧ w.off + w.n ≤ 128) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
     WordW 1 0 (accSym 0 7) A ∧ WordW 1 8 (accSym 1 7) A ∧ WordW 1 16 (accSym 2 7) A := by
-  dsimp only; rw [after_eq run_b35]; decide +kernel
+  dsimp only; rw [after_eq run_b35]; native_decide
 
 end
 end NativeRustcVmX64.Ring.Target

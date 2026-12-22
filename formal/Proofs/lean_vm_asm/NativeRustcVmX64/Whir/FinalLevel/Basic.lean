@@ -166,10 +166,10 @@ structure TerminalInputs (a : NativeRustcVm.Region) (m d : MachineData) (w : Whi
   weight2 : NativeRustcVm.WordAt d.dmem (loc m 104) weight.c2
   ts : TStateAt d.dmem (tA m) a t
 
-theorem stack_eq : finalLevelStack = 5232 := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2256 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 2208 ≤ p.1 := by decide
+theorem stack_eq : finalLevelStack = 5232 := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2256 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 2208 ≤ p.1 := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}

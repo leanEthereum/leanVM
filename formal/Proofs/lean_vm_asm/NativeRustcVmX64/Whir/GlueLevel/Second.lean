@@ -76,19 +76,19 @@ theorem second (hp : Placed code k)
   have hm : Match E t2 st.data := match_ofMachine ⟨rfl,trivial⟩ ⟨h.frame.rsp_eval,trivial⟩ trivial trivial trivial
   have hL := loads (env := E) (r := 0) (o := 16) (x := prod1 m0) h.prod
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 wf (fun _ _ ↦ rfl) hpc hm fun mc hm hpc ↦ ?_
-  have fr : Fr m0 0 mc.data := h.frame.of_block wf hm (by decide) slots_le
+  have fr : Fr m0 0 mc.data := h.frame.of_block wf hm (by native_decide) slots_le
   have hs : SameOutside st.data.dmem mc.data.dmem (InRange (base m0) 8) :=
-    sameOutside_low wf hm (r := 0) rfl (by decide) (by decide)
+    sameOutside_low wf hm (r := 0) rfl (by native_decide) (by native_decide)
   have ⟨hc, hw⟩ := return_block c h.same hs
   have hdi : reg mc.data .rdi = loc m0 16 := hm.regs .rdi _ rfl
   have hsi : reg mc.data .rsi = reg m0 .rsi := (hm.regs .rsi _ rfl).trans h.lambda
-  have hp0 : EWSquarePre mc.data := ⟨c.callee_stack fr (by decide),
-    by rw [hdi]; exact c.local_in fr (by decide) (by decide) (by decide),
-    by rw [hsi]; exact c.ext_in fr (by decide) (by simp)⟩
+  have hp0 : EWSquarePre mc.data := ⟨c.callee_stack fr (by native_decide),
+    by rw [hdi]; exact c.local_in fr (by native_decide) (by native_decide) (by native_decide),
+    by rw [hsi]; exact c.ext_in fr (by native_decide) (by simp)⟩
   refine call_then hpc hsq hp0 fun d hpc hrsp ⟨hE, hc', sv⟩ ↦ ?_
   rw [hdi, hsi, c.old_input hc (by simp : Reg64.rsi ∈ [.rsi,.rdx,.rcx])] at hE
   rw [hdi] at hc'
-  obtain ⟨fr', hs', hw'⟩ := c.field_after fr hc (by decide) (by decide) (by decide) hrsp sv hc'
+  obtain ⟨fr', hs', hw'⟩ := c.field_after fr hc (by native_decide) (by native_decide) (by native_decide) hrsp sv hc'
   have he0 : E.regs .r13 = s.claim.c0.toBitVec := h.c0
   have he1 : E.regs .rbp = s.claim.c1.toBitVec := h.c1
   have he2 : E.regs .rbx = s.claim.c2.toBitVec := h.c2
@@ -98,8 +98,8 @@ theorem second (hp : Placed code k)
     staged_same c h.work (fun j hj ↦ (hw' j hj).trans (hw j hj)),
     (sv.1 .r12 rfl).trans ((hm.regs .r12 _ rfl).trans h.count),
     (sv.1 .r15 rfl).trans ((hm.regs .r15 _ rfl).trans h.ptr), ?_, ?_, ?_, ?_, hE⟩
-  · exact keep_batch c fr (by decide) (by decide) (by decide) hc'
-      (NativeRustcVm.Layout.WordAt.of_same h.batch (keep_local c (by decide) (by decide) hs) le_rfl)
+  · exact keep_batch c fr (by native_decide) (by native_decide) (by native_decide) hc'
+      (NativeRustcVm.Layout.WordAt.of_same h.batch (keep_local c (by native_decide) (by native_decide) hs) le_rfl)
   · change d.data.regs.get64 .r13 = _
     rw [sv.1 .r13 rfl, hm.regs .r13 _ rfl]
     simp [Sym.eval, BinOp.apply, low_W64, ext_W64, hL.1, he0, claim1, ew_xor]
@@ -122,22 +122,22 @@ theorem third (hp : Placed code k)
   have hm : Match E t3 st.data := match_ofMachine ⟨rfl,trivial⟩ ⟨h.frame.rsp_eval,trivial⟩ trivial trivial trivial
   have hL : E.load 0 8 8 = reg m0 .rcx := load_ofMachine (n := 120) rfl h.batch
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 wf (fun _ _ ↦ rfl) hpc hm fun mc hm hpc ↦ ?_
-  have fr : Fr m0 0 mc.data := h.frame.of_block wf hm (by decide) slots_le
+  have fr : Fr m0 0 mc.data := h.frame.of_block wf hm (by native_decide) slots_le
   have hs : SameOutside st.data.dmem mc.data.dmem (InRange (base m0) 8) :=
-    sameOutside_low wf hm (r := 0) rfl (by decide) (by decide)
+    sameOutside_low wf hm (r := 0) rfl (by native_decide) (by native_decide)
   have ⟨hc, hw⟩ := return_block c h.same hs
   have hdi : reg mc.data .rdi = loc m0 40 := hm.regs .rdi _ rfl
   have hsi : reg mc.data .rsi = loc m0 16 := hm.regs .rsi _ rfl
   have hdx : reg mc.data .rdx = reg m0 .rcx := (hm.regs .rdx _ rfl).trans hL
-  have hsquare := NativeRustcVm.Layout.EWAt.of_same h.square (keep_local c (by decide) (by decide) hs) (n := 24) (by decide)
-  have hp0 : EWMulPre mc.data := ⟨c.callee_stack fr (by decide),
-    by rw [hdi]; exact c.local_in fr (by decide) (by decide) (by decide),
-    by rw [hsi]; exact c.local_in fr (by decide) (by decide) (by decide),
-    by rw [hdx]; exact c.ext_in fr (by decide) (by simp)⟩
+  have hsquare := NativeRustcVm.Layout.EWAt.of_same h.square (keep_local c (by native_decide) (by native_decide) hs) (n := 24) (by native_decide)
+  have hp0 : EWMulPre mc.data := ⟨c.callee_stack fr (by native_decide),
+    by rw [hdi]; exact c.local_in fr (by native_decide) (by native_decide) (by native_decide),
+    by rw [hsi]; exact c.local_in fr (by native_decide) (by native_decide) (by native_decide),
+    by rw [hdx]; exact c.ext_in fr (by native_decide) (by simp)⟩
   refine call_then hpc hmul hp0 fun d hpc hrsp ⟨hE, hc', sv⟩ ↦ ?_
   rw [hdi, hsi, hdx, NativeRustcVm.ewOf_of_ewAt hsquare, c.old_input hc (by simp : Reg64.rcx ∈ [.rsi,.rdx,.rcx])] at hE
   rw [hdi] at hc'
-  obtain ⟨fr', hs', hw'⟩ := c.field_after fr hc (by decide) (by decide) (by decide) hrsp sv hc'
+  obtain ⟨fr', hs', hw'⟩ := c.field_after fr hc (by native_decide) (by native_decide) (by native_decide) hrsp sv hc'
   exact .done _ ⟨hpc.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b3_next])), fr', hs',
     staged_same c h.work (fun j hj ↦ (hw' j hj).trans (hw j hj)),
     (sv.1 .r12 rfl).trans ((hm.regs .r12 _ rfl).trans h.count),

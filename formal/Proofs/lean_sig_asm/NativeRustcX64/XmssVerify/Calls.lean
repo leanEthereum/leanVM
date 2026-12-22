@@ -137,12 +137,12 @@ theorem update_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a b n : N
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
   simp only [UpdatePre]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = r.off b from h1]
-  have hN : updateStack ≤ finalizeStack := by decide
+  have hN : updateStack ≤ finalizeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hc.2.2.2 hb
   refine ⟨r.stackOk hpre hc hN, r.rcAt hpre hc hN, hh, m1, w1, m2, w2, r.apart_off hpre ha hb hd,
     r.apart_off_below hpre hc ha hN, r.apart_off_below hpre hc hb hN, r.apart_rc hpre ha, ?_⟩
-  apply r.gotAt hpre hc hN (by decide)
+  apply r.gotAt hpre hc hN (by native_decide)
   intro l hl p hp
   have hl' : l ∈ ["memcpy", "memset"] := by
     simp only [List.mem_singleton] at hl
@@ -157,12 +157,12 @@ theorem hash_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o a n : Nat
     (hn : n < 136) (ho : o + 32 ≤ 6648) (ha : a + n ≤ 6648) : HashPre m := by
   simp only [HashPre]
   rw [h2, show reg m .rdi = r.off o from h0, show reg m .rsi = r.off a from h1]
-  have hN : hashStack ≤ finalizeStack := by decide
+  have hN : hashStack ≤ finalizeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hc.2.2.2 ho
   exact ⟨hn, r.stackOk hpre hc hN, r.rcAt hpre hc hN, m1, w1, m2, w2,
     r.apart_off_below hpre hc ha hN, r.apart_off_below hpre hc ho hN,
-    r.gotAt hpre hc hN (by decide) fun _ _ _ h ↦ nomatch h⟩
+    r.gotAt hpre hc hN (by native_decide) fun _ _ _ h ↦ nomatch h⟩
 
 /-- **`Hasher::finalize(o, a)`**'s precondition, the hasher at `a`, the output at `o`. -/
 theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o a : Nat}
@@ -176,7 +176,7 @@ theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o a : N
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hc.2.2.2 ho
   refine ⟨r.stackOk hpre hc hN, r.rcAt hpre hc hN, hh, m1, w1, m2, w2, r.apart_off hpre ho ha hd,
     r.apart_off_below hpre hc ha hN, r.apart_off_below hpre hc ho hN, r.apart_rc hpre ho, ?_⟩
-  apply r.gotAt hpre hc hN (by decide)
+  apply r.gotAt hpre hc hN (by native_decide)
   intro l hl p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
@@ -188,7 +188,7 @@ theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a : Nat}
     (h0 : RegIs m .rdi (r.off a)) (ha : a + 200 ≤ 6648) : KeccakFPre m := by
   simp only [KeccakFPre]
   rw [show reg m .rdi = r.off a from h0]
-  have hN : keccakFStack ≤ finalizeStack := by decide
+  have hN : keccakFStack ≤ finalizeStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 ha
   exact ⟨r.stackOk hpre hc hN, r.rcAt hpre hc hN, m1, w1, r.apart_off_below hpre hc ha hN,
     r.apart_rc hpre ha⟩

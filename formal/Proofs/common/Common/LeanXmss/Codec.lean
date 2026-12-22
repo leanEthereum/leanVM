@@ -15,7 +15,7 @@ open HashSig
 
 /-! The byte count the statement states. -/
 
-example : signatureByteCount = 2264 := by decide
+example : signatureByteCount = 2264 := by native_decide
 
 /-! ## Public keys -/
 

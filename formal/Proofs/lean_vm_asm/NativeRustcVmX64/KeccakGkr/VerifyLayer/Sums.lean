@@ -130,7 +130,7 @@ theorem masked_eq (mu : Array EW) (j : Nat) (h : mu.size ≤ 16) :
 /-- **The projection**, term by term. -/
 theorem projected_eq (mu p : Array EW) : projectedOf mu p = xs (projTerm mu p) 47 := by
   unfold projectedOf
-  rw [sumE_map_range, show productBits = 47 by decide]
+  rw [sumE_map_range, show productBits = 47 by native_decide]
   rfl
 
 /-- **A round constant's bit weights**, bit by bit. -/
@@ -146,7 +146,7 @@ theorem iota_eq (logSteps step : Nat) (c : KeccakClaimW) :
         (eqKernel (c.point.extract (logSteps - 4) c.point.size)).getD 1 0 *
           bitsOf c.weights (keccakRCW.getD (23 - step) 0) := by
   unfold iotaOf
-  rw [sumE_map_range, show keccakSegments = 2 by decide, xs_succ, xs_succ, xs_zero,
+  rw [sumE_map_range, show keccakSegments = 2 by native_decide, xs_succ, xs_succ, xs_zero,
     ew_zero_add']
   simp only [show keccakDepth = 12 from rfl, show 12 * (0 + 1) - step - 1 = 11 - step by omega,
     show 12 * (1 + 1) - step - 1 = 23 - step by omega]

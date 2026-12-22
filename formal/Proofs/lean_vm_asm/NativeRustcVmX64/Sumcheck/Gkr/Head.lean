@@ -90,9 +90,9 @@ private theorem present (hp : Pinned v k) (h : Input v a s x pt n m0)
   intro _
   obtain ⟨w0, w1, w2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hew
   rw [NativeRustcVm.Transcript.ewAt_iff]
-  exact ⟨wordAt_written hm (r := 0) rfl (by decide) h0 (load_ofMachine (r := 1) rfl (by rwa [off_zero])),
-    by rw [off_off]; exact wordAt_written hm (r := 0) rfl (by decide) h1 (load_ofMachine (r := 1) rfl w1),
-    by rw [off_off]; exact wordAt_written hm (r := 0) rfl (by decide) h2 (load_ofMachine (r := 1) rfl w2)⟩
+  exact ⟨wordAt_written hm (r := 0) rfl (by native_decide) h0 (load_ofMachine (r := 1) rfl (by rwa [off_zero])),
+    by rw [off_off]; exact wordAt_written hm (r := 0) rfl (by native_decide) h1 (load_ofMachine (r := 1) rfl w1),
+    by rw [off_off]; exact wordAt_written hm (r := 0) rfl (by native_decide) h2 (load_ofMachine (r := 1) rfl w2)⟩
 
 /-- Choose `Some pt[i]` when the unsigned coordinate index is in range. -/
 theorem equality_spec (hp : Pinned v k) (h : Input v a s x pt n m0) (hi : Inv v a s x pt n m0 i m) :
@@ -159,14 +159,14 @@ theorem round_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
   have ts' := g.t_keep hs (hm.kept hwf) (fun _ hq ↦ Or.inl (g.ctx.inRange_frame hq)) hts
   have xs' := g.sl_keep hs (fun _ hq ↦ g.not_sl_stack (g.ctx.inRange_frame hq)) (by simp [hsz]; omega) hxs
   have ht' : WordAt st.data.dmem (off (f m0) 56) (if i < pt.size then 1 else 0) :=
-    wordAt_written hm (r := 0) rfl (by decide) ht (by change reg m .rax = _; rw [he.tag]; split <;> rfl)
+    wordAt_written hm (r := 0) rfl (by native_decide) ht (by change reg m .rax = _; rw [he.tag]; split <;> rfl)
   have he' : OptEWAt st.data.dmem (off (f m0) 56) pt[i]? := by
     by_cases hj : i < pt.size
     · rw [Array.getElem?_eq_getElem hj]
       refine ⟨by simpa only [hj, ite_true] using ht', ?_⟩
       rw [off_off]
       exact keep_frame hwf hm (writesIn_of_mid hok) (o := 64) (bs := NativeRustcVm.ewBytes pt[i])
-        (by rw [NativeRustcVm.length_ewBytes]; decide)
+        (by rw [NativeRustcVm.length_ewBytes]; native_decide)
         (fun w hwl _ ↦ Or.inl (by rcases (hmem w hwl).2 with hh | hh <;> omega)) (he.payload hj)
     · rw [Array.getElem?_eq_none (by omega)]
       simpa only [OptEWAt, hj, ite_false] using ht'
@@ -178,14 +178,14 @@ theorem round_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
   have hm' : reg st.data .r8 = off (f m0) 88 := (hm.regs .r8 _ h8).trans hi.regs.msg
   have htR' : reg st.data (tR v) = t m0 := (hm.regs _ _ htR).trans (load_ofMachine (o := 16) rfl hi.words.t)
   refine call_then hpc (hrp a si c pt[i]?)
-    (g.roundPolyPre hf (by decide) (by decide) (by decide) (by decide) (by decide) ts' (frameClaim h hs hc)
+    (g.roundPolyPre hf (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) ts' (frameClaim h hs hc)
       he' hdi' hsi' hx' he'' hm') fun st' hpc' hsp hp' ↦ ?_
-  obtain ⟨hf', hpmsg, hsl', hloc⟩ := g.afterRoundPoly hf (by decide) hp' hsp hdi' hm'
+  obtain ⟨hf', hpmsg, hsl', hloc⟩ := g.afterRoundPoly hf (by native_decide) hp' hsp hdi' hm'
   have hw' := hw.keep (fun o w ho hon hb ↦ hloc o (NativeRustcVm.wordBytes w) ho
     (by rw [NativeRustcVm.length_wordBytes]; change o + 8 ≤ 256; omega)
     (Or.inl (by rw [NativeRustcVm.length_wordBytes]; omega)) hb)
   have hregs' := keepRegs hr (fun r hr ↦ hp'.2.2.2.2.1 r (stable_cs hr))
-  have htCS : calleeSaved (tR v) = true := by cases v <;> decide
+  have htCS : calleeSaved (tR v) = true := by cases v <;> native_decide
   have htR'' := (hp'.2.2.2.2.1 _ htCS).trans htR'
   have hwf' := wfB (ret := 0) h hf'.frame.kept
   refine exec_at (block_at hp 7) (exit_b7 v) hwf' nofun (hpc'.trans (next_pc v k 6)) (matchB hf')

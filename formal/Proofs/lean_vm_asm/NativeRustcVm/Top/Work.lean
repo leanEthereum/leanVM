@@ -55,7 +55,7 @@ theorem workOffs_match :
     (List.range 12).map workOff =
       [workLayoutOff, workOodOff, workBusOff, workEvalsOff, workClaimsOff, workKeccakOff,
         workRingOff, workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] := by
-  decide +kernel
+  native_decide
 
 /-- The offsets as the assembly reads them. -/
 theorem workOffs_val :

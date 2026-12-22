@@ -73,13 +73,13 @@ theorem S_length (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : Machin
     (S L bl m0).length = nf m0 + bl.length := by
   rw [length_szs, fws_size]
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1968 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1968 := by native_decide
 
-theorem slots_lo : ∀ p ∈ slots, 1920 ≤ p.1 := by decide
+theorem slots_lo : ∀ p ∈ slots, 1920 ≤ p.1 := by native_decide
 
 theorem slots_all : ∀ r, calleeSaved r = true → slots.any (·.2 == r) = true := by
   intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide
+  cases r <;> first | exact absurd hr (by native_decide) | native_decide
 
 theorem S_getD_fw {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData} {j : Nat}
     (hj : j < nf m0) :
@@ -124,7 +124,7 @@ theorem wf_got (h : BusLayoutPre L bl m0) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) {l : Label} (hl : l ∈ ["memcpy", "memset"])
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (frameEnv m0 d 1968 [(gotAddr l, 8)] vars ret).WF :=
-  wf1 h.1 (by decide) hk ⟨(pre_got h).mapped hl, ((pre_got h).1 l hl).2.1⟩
+  wf1 h.1 (by native_decide) hk ⟨(pre_got h).mapped hl, ((pre_got h).1 l hl).2.1⟩
     ((pre_got h).1 l hl).2.2.1
 
 /-- Seed a GOT call from its actual loader bytes. -/
@@ -206,7 +206,7 @@ theorem height_word (hpre : BusLayoutPre L bl m0) {d : MachineData}
     NativeRustcVm.wordOf d.dmem (reg m0 .r9 + BitVec.ofNat 64 (32 + 8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   obtain ⟨hst, -, -, -, -, -, -, -, -, -, hL, hLok, -⟩ := hpre
-  have hsz : L.tableLogHeights.size = 6 := hL.heights_size.trans (by decide +kernel)
+  have hsz : L.tableLogHeights.size = 6 := hL.heights_size.trans (by native_decide)
   have hw := NativeRustcVm.WordsAt.getElem hL.heights (i := o) (by simp [hsz, ho])
   simp only [List.getElem_map, Array.getElem_toList] at hw
   rw [show off (reg m0 .r9) 32 + BitVec.ofNat 64 (8 * o) = reg m0 .r9 + BitVec.ofNat 64 (32 + 8 * o)

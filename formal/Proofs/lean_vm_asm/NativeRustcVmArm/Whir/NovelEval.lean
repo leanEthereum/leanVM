@@ -32,12 +32,12 @@ theorem out_env {m0 st : MachineData} (hpre : NovelEvalPre m0) (hfr : NFrame m0 
     (Env.ofMachine st [(fbOf m0, 432), (m0.regs.X0.toBitVec, 32)]).WF ∧
       Match (Env.ofMachine st [(fbOf m0, 432), (m0.regs.X0.toBitVec, 32)]) outS st := by
   obtain ⟨hS, -, -, hout⟩ := hpre
-  have hF : 432 ≤ novelEvalStack := by decide
+  have hF : 432 ≤ novelEvalStack := by native_decide
   obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS hF
   refine ⟨Env.wf_of ⟨⟨(hfr.readable ⟨hfmap, hfnw⟩).1, hfnw⟩, ⟨(hfr.readable hout.1).1, hout.1.2⟩,
       trivial⟩ (List.pairwise_pair.mpr (apart_frame hout.2 hF hS.2.1).symm), ?_⟩
   exact match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl,
-      fun h ↦ absurd h (by decide), trivial⟩
+      fun h ↦ absurd h (by native_decide), trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval, fbOf])
     ⟨by
       show st.regs.X19.toBitVec = m0.regs.X0.toBitVec + BitVec.ofInt 64 0
@@ -75,12 +75,12 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0)
   simp only [show m0.regs.X2.toNat ≤ foldedCap from hc, ↓reduceIte]
   rw [novelEval_done]
   refine ⟨?_, ?_⟩
-  · have h := Match.wordAt_write hm2 hb1 (o := 0) (by decide) (v := .lit 1) (by decide)
+  · have h := Match.wordAt_write hm2 hb1 (o := 0) (by native_decide) (v := .lit 1) (by native_decide)
     rwa [NativeRustcVm.addr_add_zero] at h
   · rw [NativeRustcVm.ewAt_iff]
-    have w0 := Match.wordAt_write hm2 hb1 (o := 8) (by decide) (v := .reg .X24) (by decide)
-    have w1 := Match.wordAt_write hm2 hb1 (o := 16) (by decide) (v := .reg .X27) (by decide)
-    have w2 := Match.wordAt_write hm2 hb1 (o := 24) (by decide) (v := .reg .X25) (by decide)
+    have w0 := Match.wordAt_write hm2 hb1 (o := 8) (by native_decide) (v := .reg .X24) (by native_decide)
+    have w1 := Match.wordAt_write hm2 hb1 (o := 16) (by native_decide) (v := .reg .X27) (by native_decide)
+    have w2 := Match.wordAt_write hm2 hb1 (o := 24) (by native_decide) (v := .reg .X25) (by native_decide)
     change NativeRustcVm.WordAt _ _ st.regs.X24 at w0
     change NativeRustcVm.WordAt _ _ st.regs.X27 at w1
     change NativeRustcVm.WordAt _ _ st.regs.X25 at w2
@@ -111,7 +111,7 @@ private theorem finish_none (hp : Placed code k) {m0 : MachineData} (hpre : Nove
   simp only [h, ↓reduceIte]
   have hb1 : (Env.ofMachine s1.data [(fbOf m0, 432), (m0.regs.X0.toBitVec, 32)]).regions[1]? =
       some (m0.regs.X0.toBitVec, 32) := rfl
-  have hw := Match.wordAt_write hm2 hb1 (o := 0) (by decide) (v := .reg .X8) (by decide)
+  have hw := Match.wordAt_write hm2 hb1 (o := 0) (by native_decide) (v := .reg .X8) (by native_decide)
   change NativeRustcVm.WordAt _ _ s1.data.regs.X8 at hw
   rwa [h8, NativeRustcVm.addr_add_zero] at hw
 
@@ -152,7 +152,7 @@ theorem novelEval_spec (hp : Placed code k)
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hcs, hwin, hout⟩ := hpre'
-  have hF : 432 ≤ novelEvalStack := by decide
+  have hF : 432 ≤ novelEvalStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   rw [show Labels.label NativeRustcVmArm.Vm.NovelEval.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b0Offset) from hp.label NativeRustcVmArm.Vm.NovelEval.entry_at]
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.NovelEval.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)

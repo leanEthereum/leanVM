@@ -60,14 +60,14 @@ theorem slice_store (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (fun _ hx ↦ Or.inl (off_in h.row.2 (by omega) hx))
   have hn := mid_writesIn hmid
   have hloc : Loc m0 st1.data segment slots := Loc.keep hI.loc hwf hm1 hn
-    fun w hw hr ↦ absurd hr (by rw [(hmem w hw).1]; decide)
+    fun w hw hr ↦ absurd hr (by rw [(hmem w hw).1]; native_decide)
   have keep (o : Nat) (v : BitVec 64) (ho : o + 8 ≤ frameBytes + 8) (hw : FWord m0 st.data o v) :
       FWord m0 st1.data o v := fw_keep hwf hm1 hn ho hw fun w hw hr ↦
-    absurd hr (by rw [(hmem w hw).1]; decide)
+    absurd hr (by rw [(hmem w hw).1]; native_decide)
   obtain ⟨hp0, hp1, hp2⟩ := ew_fw hI.prod
   have hv : NativeRustcVm.EWAt st1.data.dmem E
       (partialRow segment weights slots lane z z + bitProduct segment weights slots lane z) := by
-    have hl := Match.ewAt_write hm1 (r := 1) (o := 0) rfl (by decide) h0 h1 h2
+    have hl := Match.ewAt_write hm1 (r := 1) (o := 0) rfl (by native_decide) h0 h1 h2
     obtain ⟨ha0, ha1, ha2⟩ := add_limbs (partialRow segment weights slots lane z z)
       (bitProduct segment weights slots lane z)
     rw [off_zero, eval_xor, eval_xor, eval_xor, eval_reg, eval_reg, eval_reg,
@@ -84,7 +84,7 @@ theorem slice_store (hp : Placed code k) (h : PreOk m0 segment weights slots)
     omega
   have hb : sliceNe.eval env = decide (z + 1 < 64) := by
     rw [sliceNe, eval_not, eval_cmp_eq, ← matchedReg hm1 (hr (.r15, addS (.lit 24) (.reg .r15)) (by simp)), h15, eval_lit,
-      beq_ofNat (by omega) (by decide)]
+      beq_ofNat (by omega) (by native_decide)]
     by_cases hz' : z + 1 < 64
     · simp [hz', show ¬24 * (z + 1) = 1536 by omega]
     · simp [hz', show 24 * (z + 1) = 1536 by omega]
@@ -99,16 +99,16 @@ theorem slice_store (hp : Placed code k) (h : PreOk m0 segment weights slots)
         h15, (matchedReg hm1 (hr (.rcx, .reg .rbx) (by simp))).trans hI.lo,
         (matchedReg hm1 (hr (.rdi, .load 0 168 8) (by simp))).trans (fw_read hI.factorMid),
         (matchedReg hm1 (hr (.r8, .reg .r12) (by simp))).trans hI.hi, hsi,
-        keep _ _ (by decide) hI.left, keep _ _ (by decide) hI.next,
-        keep _ _ (by decide) hI.laneNext, keep _ _ (by decide) hI.laneBase,
-        keep _ _ (by decide) hI.factorMid, hrow⟩⟩)
+        keep _ _ (by native_decide) hI.left, keep _ _ (by native_decide) hI.next,
+        keep _ _ (by native_decide) hI.laneNext, keep _ _ (by native_decide) hI.laneBase,
+        keep _ _ (by native_decide) hI.factorMid, hrow⟩⟩)
   · simp only [hz', decide_false, Bool.false_eq_true, ite_false] at hpc1
     have hpc14 : st1.pc = Host.addrOf (k + b14Offset) := hpc1.trans (by
       rw [Nat.add_assoc]
       exact congrArg (fun o ↦ Host.addrOf (k + o)) b13_next)
     refine .done _ (Or.inl ⟨hpc14,
-      ⟨hctx, hloc, hI.lane_lt, hbx, hsi, keep _ _ (by decide) hI.left, keep _ _ (by decide) hI.next,
-        keep _ _ (by decide) hI.laneNext, ?_⟩⟩)
+      ⟨hctx, hloc, hI.lane_lt, hbx, hsi, keep _ _ (by native_decide) hI.left, keep _ _ (by native_decide) hI.next,
+        keep _ _ (by native_decide) hI.laneNext, ?_⟩⟩)
     intro i hi
     simpa only [show z + 1 = 64 by omega, partialRow_full _ _ _ _ hi] using hrow i hi
 
@@ -126,7 +126,7 @@ theorem next_lane (hp : Placed code k) (h : PreOk m0 segment weights slots) {lan
   have hc := hI.ctx.of_pure hwf hm1 hmid hmem
   have hl := hI.lane_lt
   have hb : laneNe.eval (frameEnv m0 st.data frameBytes []) = decide (lane + 1 < 25) := by
-    rw [laneNe, eval_not, eval_test, eval_load, fw_read hI.left, beq_ofNat (by omega) (by decide)]
+    rw [laneNe, eval_not, eval_test, eval_load, fw_read hI.left, beq_ofNat (by omega) (by native_decide)]
     by_cases he : lane + 1 < 25 <;> simp [he] <;> omega
   simp only [PcOk, hb] at hpc1
   by_cases he : lane + 1 < 25

@@ -39,7 +39,7 @@ public section
 /-- `opening_first` is no loop, and none of its rows' functions. -/
 theorem first_notLoopB : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
     notLoopB p.2.2.1 = true ∧ p.2.2.1 ∉ level0RowFns := by
-  decide +kernel
+  native_decide
 
 /-- **`opening_first`'s obligations at an honest instance**, for core data of the deployed function with the
 registry's contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
@@ -70,10 +70,10 @@ theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId 
   have hxpost' : Cf.xpost = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)
   obtain ⟨es0, vs0, -, hw0, -⟩ := hB.path
   have hag' : ∀ k, k ≤ 24 → σ' (.n k) = σ (.n k) := fun k hk ↦ hag (.n k) (by show k < GB; unfold GB; omega)
-  have hnl' : σ' (.n oqFNLast) = gen ^ (n - 1) := (hag' _ (by decide)).trans hnl
-  have hQ' : σ' (.n oqFQueries) = σ (.n oqFQueries) := hag' _ (by decide)
+  have hnl' : σ' (.n oqFNLast) = gen ^ (n - 1) := (hag' _ (by native_decide)).trans hnl
+  have hQ' : σ' (.n oqFQueries) = σ (.n oqFQueries) := hag' _ (by native_decide)
   have hg0 : σ' (.n GB) = σ' (oqPv p.2.2.2.oq oqAf) := (hσg 0 _ rfl).trans (hag (.n _) hvb).symm
-  have hg1 : σ' (.n (GB + 1)) = σ' (.n 9) := (hσg 1 _ rfl).trans (hag' 9 (by decide)).symm
+  have hg1 : σ' (.n (GB + 1)) = σ' (.n 9) := (hσg 1 _ rfl).trans (hag' 9 (by native_decide)).symm
   -- its frame run cells are guaranteed at return
   have hloop : Cf.fn.loop = false := not_loop_of hnlb hfind
   have hfaT : faTail Cf = true := by

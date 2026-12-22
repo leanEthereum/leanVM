@@ -279,7 +279,7 @@ private theorem eq_prefix_run_rev_found :
       (shapeB [.n (valf% «eq_prefix_run_rev» "chain"), .n (valf% «eq_prefix_run_rev» "out"),
         .n (valf% «eq_prefix_run_rev» "src"), .n (valf% «eq_prefix_run_rev» "b1")]
         rvBody) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`eq_prefix_run_rev`'s core IR is its meaning**, every specialization. -/
 theorem eq_prefix_run_rev_holds : eq_prefix_run_rev_Spec := fun n hn ↦

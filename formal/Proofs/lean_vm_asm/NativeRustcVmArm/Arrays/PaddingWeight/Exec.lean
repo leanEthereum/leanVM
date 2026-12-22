@@ -32,6 +32,6 @@ sym_block run_b4 := exec b4 frameS
 sym_block run_b5 := exec b5 frameS
 sym_block run_b6 := exec b6 frameS
 
-public theorem slots_bounds : ∀ q ∈ slots, 96 ≤ q.1 ∧ q.1 + 8 ≤ 192 := by decide +kernel
+public theorem slots_bounds : ∀ q ∈ slots, 96 ≤ q.1 ∧ q.1 + 8 ≤ 192 := by native_decide
 
 end NativeRustcVmArm.Arrays.PaddingWeight

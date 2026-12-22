@@ -40,23 +40,23 @@ private theorem args_word [Labels] {m d : MachineData} {E : Env} {S : SState} {i
   rw [hsp, NativeRustcVm.wordOf_of_wordAt (wordAt_write hm hb (by omega) hw), UInt64.toBitVec_ofBitVec]
 
 private theorem output_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by native_decide
 
 private theorem input_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by native_decide
 
 private theorem project_length : (rmfeProjectW.toList.flatMap NativeRustcVm.wordBytes).length = 128 := by
   rw [NativeRustcVm.length_wordsBytes]
-  decide +kernel
+  native_decide
 
-private theorem rho_length : rhoBytes.length = 100 := by decide +kernel
+private theorem rho_length : rhoBytes.length = 100 := by native_decide
 
 private theorem embed_length : (rmfeEmbedW.toList.flatMap NativeRustcVm.wordBytes).length = 128 := by
   rw [NativeRustcVm.length_wordsBytes]
-  decide +kernel
+  native_decide
 
 private theorem y_inv_length : (NativeRustcVm.Data.Item.bytes .yInv).length = 24 := by
-  decide +kernel
+  native_decide
 
 variable [Host] {k : Nat}
 
@@ -78,9 +78,9 @@ theorem keccakPhase_spec (hp : Placed code k)
     ((writes m ++ ([a, ⟨reg m .rdx, NativeRustcVm.Tables.tableEvalsBytes⟩] ++ keccakTables)).map
       fun r ↦ (r.addr, r.size)) ["memcpy", "memset"] at hgot
   rw [tableEvalsBytes_eq] at hA hgot
-  have hK : 5 < evals.size := by rw [hev.1]; decide +kernel
+  have hK : 5 < evals.size := by rw [hev.1]; native_decide
   have hget : evals.getD opKeccak (#[], #[]) = evals[5] := by
-    rw [show opKeccak = 5 by decide, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hK,
+    rw [show opKeccak = 5 by native_decide, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hK,
       Option.getD_some]
   rw [hget] at hpt hval
   let inst := (evals[5]'hK).1
@@ -108,18 +108,18 @@ theorem keccakPhase_spec (hp : Placed code k)
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf (fun _ _ ↦ rfl)
     hm fun st hm0 hpc ↦ ?_
   obtain ⟨hpro, hw, hrdi, hrsi, hrdx, hrcx, hr8, hr9, harg0, harg1⟩ := ok_b0
-  have fr := Frame.of_prologue Frame.entry hwf hm0 hpro (by decide) (by decide)
+  have fr := Frame.of_prologue Frame.entry hwf hm0 hpro (by native_decide) (by native_decide)
   have hsp : rspOf st.data = stackBelow m 48 := by rw [fr.sp, off_zero]
   have hSame : NativeRustcVm.SameOutside m.dmem st.data.dmem ((frameR m).Holds) :=
-    sameOutside_low hwf hm0 (r := 0) rfl (show 48 ≤ 56 by decide) hw
+    sameOutside_low hwf hm0 (r := 0) rfl (show 48 ≤ 56 by native_decide) hw
   have hpn : (pointLenS.eval E).toNat = inst.size := by
     exact count_at rfl (b := reg m .rdx) rfl
       (by simpa only [Array.length_toList] using hp0.2.1) (by omega)
   have hvn : (valuesLenS.eval E).toNat = values.size := by
     exact count_at rfl (b := reg m .rdx) rfl
       (by simpa only [Array.length_toList] using hv0.2.1) (by omega)
-  have hcP := cap_ok hpn hi (by decide)
-  have hcV := cap_ok hvn hv (by decide)
+  have hcP := cap_ok hpn hi (by native_decide)
+  have hcV := cap_ok hvn hv (by native_decide)
   have erdi : reg st.data .rdi = reg m .rdi := hm0.regs .rdi _ hrdi
   have ersi : reg st.data .rsi = reg m .rsi := hm0.regs .rsi _ hrsi
   have erdx : reg st.data .rdx = off (reg m .rdx) 20128 := by
@@ -142,16 +142,16 @@ theorem keccakPhase_spec (hp : Placed code k)
     change (if (SBool.cmp .ult .W64 valuesLenS (.lit 138)).eval E then _ else 0#64).toNat = _
     rw [hcV]
     exact hvn
-  have eSc : keccakScratch st.data = reg m .rcx := args_word hm0 rfl hsp (i := 0) (by decide) harg0
-  have eOut : keccakOutArg st.data = reg m .r8 := args_word hm0 rfl hsp (i := 1) (by decide) harg1
+  have eSc : keccakScratch st.data = reg m .rcx := args_word hm0 rfl hsp (i := 0) (by native_decide) harg0
+  have eOut : keccakOutArg st.data = reg m .r8 := args_word hm0 rfl hsp (i := 1) (by native_decide) harg1
   have keepR : ∀ r ∈ [a, evalRegion m] ++ keccakTables, Same m.dmem st.data.dmem r.addr r.size :=
     fun r hr ↦ frame_same hS hSame (Areas.ok hA (List.mem_append.mpr (.inr hr))).2
       (Apart.symm' (Areas.stack_read hA hr))
   have hEt := keepR (evalRegion m) (by simp)
   have hp1 := NativeRustcVm.Layout.BufEWAt.of_same hp0
-    (hEt.sub (o := 20120) (k := 728) (show 20120 + 728 ≤ 24144 by decide)) (by decide)
+    (hEt.sub (o := 20120) (k := 728) (show 20120 + 728 ≤ 24144 by native_decide)) (by native_decide)
   have hv1 := NativeRustcVm.Layout.BufEWAt.of_same hv0
-    (hEt.sub (o := 20848) (k := 3296) (show 20848 + 3296 ≤ 24144 by decide)) (by decide)
+    (hEt.sub (o := 20848) (k := 3296) (show 20848 + 3296 ≤ 24144 by native_decide)) (by native_decide)
   have ht1 : TStateAt st.data.dmem (reg m .rdi) a s := by
     apply hts.frame fr.kept _ hSame
     intro q hq
@@ -159,7 +159,7 @@ theorem keccakPhase_spec (hp : Placed code k)
     have htW : t ∈ writes m := by simp [t, writes, keccakWrites]
     have ht := (Areas.ok hA (List.mem_append.mpr (.inl htW))).2
     have ha := (Areas.ok hA (r := a) (by simp)).2
-    have hf := hFn.mono (show 48 ≤ 56 by decide)
+    have hf := hFn.mono (show 48 ≤ 56 by native_decide)
     exact ⟨NativeRustcVm.Apart.not_inRange
       (Apart.symm' (apart_frame_of hS (Areas.apart_stack hA htW))) hf ht hq,
       NativeRustcVm.Apart.not_inRange
@@ -202,7 +202,7 @@ theorem keccakPhase_spec (hp : Placed code k)
     · have hApart := apart_frame (Areas.apart_stack hA hr) hS.1 hF
       exact ⟨⟨r, List.mem_cons_of_mem _ hr, hq⟩,
         NativeRustcVm.Apart.not_inRange hApart (Areas.ok hA (List.mem_append.mpr (.inl hr))).2 hFn hq⟩
-  have fr' := fr.call hsv hrsp' hWR (fun q hq ↦ (hCallWrites q hq).2) hFn (by decide)
+  have fr' := fr.call hsv hrsp' hWR (fun q hq ↦ (hCallWrites q hq).2) hFn (by native_decide)
   let E' := frameEnv m st'.data 48 [] (fun _ ↦ 0) 0
   have hwf' : E'.WF := frame_wf ⟨Mapped.keeps hFm fr'.kept, hFn⟩ nofun (List.pairwise_singleton _ _)
   have hm' : Match E' retS st'.data := match_ofMachine ⟨rfl, trivial⟩

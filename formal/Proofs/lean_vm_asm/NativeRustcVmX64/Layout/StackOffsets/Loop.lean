@@ -56,7 +56,7 @@ theorem shl1 (x : BitVec 64) (hx : x.toNat < 64) :
     exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 6) (by omega)
   rw [hs, BitVec.toNat_shiftLeft, show (BitVec.ofNat 64 1).toNat = 1 from rfl, Nat.shiftLeft_eq,
     Nat.one_mul]
-  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hx)
+  exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) hx)
 
 variable {m0 : MachineData}
 
@@ -75,7 +75,7 @@ theorem sizes_out [Labels] (hpre : StackOffsetsPre m0) {q : BitVec 64}
   rintro (h' | h')
   · exact not_inRange_of_apart hpre.2.2.2.2.2.2.1 hpre.2.2.1.2 hpre.2.2.2.2.1.2 h h'
   · exact not_inRange_of_apart hpre.2.2.2.1 hpre.2.2.1.2 (noWrap_stackBelow hpre.1) h
-      (inRange_mono h' (show 944 ≤ stackOffsetsStack + 8 by decide))
+      (inRange_mono h' (show 944 ≤ stackOffsetsStack + 8 by native_decide))
 
 /-- **The sizes in a body**: as at the entry. -/
 theorem sizes_same [Labels] (hpre : StackOffsetsPre m0) {o : Nat} {d : MachineData} (hb : B m0 o d) :
@@ -90,7 +90,7 @@ theorem ob_not_R [Labels] (hpre : StackOffsetsPre m0) {o : Nat} (ho : o < 864) :
   have hst : StackOk m0 944 := hpre.1
   refine R_not_frame hst hpre.2.2.2.2.2.1 hpre.2.2.2.2.1.2 h ?_
   rw [ob_add]
-  exact fb_in hst (by decide) (by omega)
+  exact fb_in hst (by native_decide) (by omega)
 
 variable [Host] {k : Nat}
 
@@ -111,7 +111,7 @@ theorem sorted (hp : Placed code k)
     (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b13 (fun _ _ ↦ rfl) hpc hR.init.b
     (match0 hR.init.b) hok fun st1 hm1 hpc1 hb1 ↦ ?_
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b13Offset + b13.length)).toBitVec)
-    hR.init.b hst (by decide)
+    hR.init.b hst (by native_decide)
   have hK1 := kp hm1 hK (rs' := [Reg64.rdi, .rsi, .rdx, .rcx]) (by simp)
   have x7 : reg st1.data .rdi = ob m0 := (hK1 .rdi (by simp)).trans hR.rdi
   have x6 : (reg st1.data .rsi).toNat = n m0 := by rw [hK1 .rsi (by simp)]; exact hR.rsi
@@ -121,7 +121,7 @@ theorem sorted (hp : Placed code k)
   have hbp1 : reg st1.data .rbp = BitVec.ofNat 64 (8 * n m0) :=
     (kp hm1 hK (rs' := [Reg64.rbp]) (by simp [cs]) .rbp (by simp)).trans hR.init.rbp
   -- the order array, kept by `b13` (it writes the return address only)
-  have hs13 := sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw13
+  have hs13 := sameOutside_low hwf1 hm1 (r := 0) rfl (by native_decide) hw13
   have hords1 : Ords m0 (n m0) st1.data.dmem := fun t ht ↦
     NativeRustcVm.Transcript.bytesAt_congr (hR.init.ords t ht) fun i hi ↦ hs13 _ (by
       have hi8 : i < 8 := by simpa [NativeRustcVm.length_wordBytes] using hi
@@ -135,8 +135,8 @@ theorem sorted (hp : Placed code k)
     rw [show 16 + 0 = 16 from rfl, ← ob_eq] at hok
     have hcal : (stackBelow st1.data 16).toNat = (rspOf m0).toNat - 944 := by
       rw [stackBelow_callee hrsp1 (by omega), stackBelow_toNat (by omega)]
-    refine ⟨hb1.stackOk hst (by decide), hok, ?_, ⟨Mapped.keeps hpre.2.2.1.1 hb1.fr.kept,
-      hpre.2.2.1.2⟩, apart_callee hpre.2.2.2.1 hrsp1 hs1 (by decide), ?_⟩
+    refine ⟨hb1.stackOk hst (by native_decide), hok, ?_, ⟨Mapped.keeps hpre.2.2.1.1 hb1.fr.kept,
+      hpre.2.2.1.2⟩, apart_callee hpre.2.2.2.1 hrsp1 hs1 (by native_decide), ?_⟩
     · show (ob m0).toNat + 8 * n m0 ≤ (stackBelow st1.data 16).toNat ∨
         (stackBelow st1.data 16).toNat + (16 + 8) ≤ (ob m0).toNat
       rw [hcal, hob]; omega
@@ -156,19 +156,19 @@ theorem sorted (hp : Placed code k)
   have hb2 : B m0 8 st2.data := hb1.call hsv2 hrsp2 hso2 (fun q h ↦ by
       rcases h with h | h
       · exact Or.inr (off_in_stack hst (o := 16) (l := 8 * n m0) (by omega) h)
-      · exact Or.inr (hb1.callee hst (by decide) h).1)
+      · exact Or.inr (hb1.callee hst (by native_decide) h).1)
     (fun p hp i hi h ↦ by
       have := slots_ge p hp
       have := slots_le p hp
       rcases h with h | h
       · have h' : NativeRustcVm.InRange _ _ _ := h
         rw [ob_eq, inRange_off_iff (by omega) (by omega)] at h'; omega
-      · exact (hb1.callee hst (by decide) h).2 (fb_in hst (by decide) (by omega)))
+      · exact (hb1.callee hst (by native_decide) h).2 (fb_in hst (by native_decide) (by omega)))
     (fun j hj h ↦ by
       rcases h with h | h
       · have h' : NativeRustcVm.InRange _ _ _ := h
         rw [ob_eq, inRange_off_iff (by omega) (by omega)] at h'; omega
-      · exact (hb1.callee hst (by decide) h).2 (fb_in hst (by decide) (by omega)))
+      · exact (hb1.callee hst (by native_decide) h).2 (fb_in hst (by native_decide) (by omega)))
   have hR2 : Regs m0 st2.data := hR1.saved hsv2
   -- `b14`
   obtain ⟨hok14, hmem14, hax, hsx, hdx, hK14⟩ := ok_b14

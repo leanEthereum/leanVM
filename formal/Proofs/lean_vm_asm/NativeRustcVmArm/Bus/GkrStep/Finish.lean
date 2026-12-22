@@ -17,8 +17,8 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : 
 private theorem return_success (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     {xs y vs : Array EW} {s : TState} {m : MachineData} (hd : Copied a s0 g0 m0 xs y vs s m) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k+b28Offset)⟩ := by
-  refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl hd.fr (b28_in_code.trans hp.1 (by decide)) run_b28 rfl rfl
-    (by decide) (by decide) fun st hf hmem hm pc ↦ ?_
+  refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl hd.fr (b28_in_code.trans hp.1 (by native_decide)) run_b28 rfl rfl
+    (by native_decide) (by native_decide) fun st hf hmem hm pc ↦ ?_
   simp only [PcOk] at pc
   refine at_pc (pc.trans (hp.label (j := b30Offset) label_15_at)) (exit_spec hp h hf ?_ ?_)
   · rw [hd.run]

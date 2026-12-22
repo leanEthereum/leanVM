@@ -570,7 +570,7 @@ theorem lanesH (h20 : minOpenLog ≤ μ) {placed : ℕ} (hlo : 2 ^ (μ - 1) < pl
   have hdig : lanes0 < 2 ^ (((osCfgR (μ - minOpenLog) (r - 1)).levels.headD default).folds + 1) := by
     simp only [lvWidth, rowLen, ↓reduceIte] at hw
     rw [pow_succ, hw]
-    decide
+    native_decide
   exact lanesH_of hll (by show 6 ≤ μ; omega) (by show μ ≤ 30; omega) hlo hhi hdig
 
 /-- **The body on the run**, at every choice of the placement's pointers: on `g^placed` for a stack

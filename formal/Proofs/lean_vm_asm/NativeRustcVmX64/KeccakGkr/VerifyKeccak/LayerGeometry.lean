@@ -43,7 +43,7 @@ private theorem layer_parts (g : LayerGeometry m d a s inst values) {r : Region}
   · simp only [layerWs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
     · exact ⟨_, by simp [keccakWrites], within_self _⟩
-    · exact ⟨_, List.mem_cons_self, (g.localRegion (by decide) (by decide) (by decide)).1⟩
+    · exact ⟨_, List.mem_cons_self, (g.localRegion (by native_decide) (by native_decide) (by native_decide)).1⟩
     · exact ⟨_, by simp [keccakWrites], within_self _⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (layer_read_mem hr)), within_self _⟩
 
@@ -55,7 +55,7 @@ private theorem write_under_outer (g : LayerGeometry m d a s inst values) {r : R
 theorem LayerGeometry.areas (g : LayerGeometry m d a s inst values) :
     Areas d verifyLayerStack (layerWs m) (layerRs a) := by
   have ha := outer_areas g.outer
-  have hloc : Within (runningRegion m) (outerStack m) := (g.localRegion (by decide) (by decide) (by decide)).1
+  have hloc : Within (runningRegion m) (outerStack m) := (g.localRegion (by native_decide) (by native_decide) (by native_decide)).1
   have hT : trRegion m ∈ frontWrites m := by simp [keccakWrites]
   have hS : scratchRegion m ∈ frontWrites m := by simp [keccakWrites]
   refine CallGeometry.areas g (fun _ hr ↦ layer_parts g hr) ?_ ?_ ?_
@@ -77,7 +77,7 @@ theorem LayerGeometry.areas (g : LayerGeometry m d a s inst values) :
     · simp only [layerWs, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl
       · exact write_under_outer g hT
-      · exact (g.localRegion (j := runningOff) (k := claimBytes) (by decide) (by decide) (by decide)).2
+      · exact (g.localRegion (j := runningOff) (k := claimBytes) (by native_decide) (by native_decide) (by native_decide)).2
       · exact write_under_outer g hS
     · exact within_apart g.stackWithin (within_self r) (Areas.stack_read ha (layer_read_mem hr))
   · intro w hw r hr
@@ -96,7 +96,7 @@ theorem LayerGeometry.got (g : LayerGeometry m d a s inst values) :
 theorem LayerGeometry.layerWithin (g : LayerGeometry m d a s inst values) :
     Within (layerRegion (keccakScratch m)) (scratchRegion m) :=
   within_off (Areas.ok (outer_areas g.outer) (r := scratchRegion m) (by simp [keccakWrites])).2
-    (by decide) (by decide)
+    (by native_decide) (by native_decide)
 
 omit [Labels] in
 private theorem stay {r : Region} {rs : List Region} (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (InAny rs))
@@ -143,7 +143,7 @@ theorem LayerGeometry.sameFrame (g : LayerGeometry m d a s inst values) (hs : La
       toNat_off (by unfold NativeRustcVm.NoWrap at hF; omega)
     have hcn : (off (frontBase m) runningOff).toNat = (frontBase m).toNat + runningOff :=
       toNat_off (by
-        have : runningOff < frameSize + 8 := by decide
+        have : runningOff < frameSize + 8 := by native_decide
         unfold NativeRustcVm.NoWrap at hF
         omega)
     change NativeRustcVm.Apart (off (frontBase m) j) l (off (frontBase m) runningOff) claimBytes
@@ -180,13 +180,13 @@ theorem LayerGeometry.sameScratch (g : LayerGeometry m d a s inst values) (hs : 
     have h1 := toNat_off (b := keccakScratch m) (j := j) (by omega)
     have h2 := toNat_off (b := keccakScratch m) (j := weightsOff)
       (by
-        have : weightsOff < scratchBytes := by decide
+        have : weightsOff < scratchBytes := by native_decide
         omega)
     change NativeRustcVm.Apart (off (keccakScratch m) j) l
       (off (keccakScratch m) weightsOff) (rowsOff - weightsOff)
     unfold NativeRustcVm.Apart
     rw [h1, h2]
-    have : weightsOff ≤ rowsOff := by decide
+    have : weightsOff ≤ rowsOff := by native_decide
     omega
 
 /-- Restore the caller's body invariant after `verify_layer`, whose stack ends below its claim. -/
@@ -195,7 +195,7 @@ theorem LayerGeometry.returnFrame (g : LayerGeometry m d a s inst values) (hs : 
   have hS := g.outer.1
   have hA := outer_areas g.outer
   have htop : Same d.dmem d'.dmem (off (frontBase m) 3616) 56 :=
-    g.sameFrame hs (by decide) (by decide) (by decide) (.inr (by decide))
+    g.sameFrame hs (by native_decide) (by native_decide) (by native_decide) (.inr (by native_decide))
   have hft (j : Nat) (hj : 3616 ≤ j) (hk : j < 3672) :
       d'.dmem.get? (off (frontBase m) j) = d.dmem.get? (off (frontBase m) j) := by
     have h := htop (j - 3616) (by omega)
@@ -210,7 +210,7 @@ theorem LayerGeometry.returnFrame (g : LayerGeometry m d a s inst values) (hs : 
     have h1 := front_slots_le p hp
     have h2 : 3616 ≤ p.1 := by
       simp only [frontSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     refine NativeRustcVm.Transcript.bytesAt_congr (hfr.slot p hp) fun i hi ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hi
     rw [NativeRustcVm.Transcript.off_add]
@@ -226,7 +226,7 @@ theorem LayerGeometry.returnFrame (g : LayerGeometry m d a s inst values) (hs : 
     · exact .inl ⟨_, by simp [keccakWrites], hq⟩
     · exact .inr (inRange_frame_stack hS.2.1 hS.1 front_frame_le
         (off_in (o := runningOff) (n := claimBytes)
-          ((frame_noWrap hS front_frame_le).mono (by decide)) (by decide) hq))
+          ((frame_noWrap hS front_frame_le).mono (by native_decide)) (by native_decide) hq))
     · have hp : scratchRegion m ∈ frontWrites m := by simp [keccakWrites]
       exact .inl ⟨_, hp, within_range g.layerWithin (Areas.ok hA (List.mem_append_left _ hp)).2 hq⟩
 
@@ -235,23 +235,23 @@ theorem LayerGeometry.fixedAfter (g : LayerGeometry m d a s inst values) (hs : L
     {first : KeccakClaimW} {committed : EW} {inputs : Array EW × EW}
     (h : LayerFixed m first committed inputs d.dmem) : LayerFixed m first committed inputs d'.dmem := by
   have hc := g.sameFrame hs (j := firstOff) (l := claimBytes)
-    (by decide) (by decide) (by decide) (.inr (by decide))
+    (by native_decide) (by native_decide) (by native_decide) (.inr (by native_decide))
   have ci : ClaimAt d'.dmem (off (frontBase m) firstOff) first := by
-    refine ⟨NativeRustcVm.Layout.EWAt.of_same h.initialClaim.1 hc (by decide), ?_, ?_⟩
+    refine ⟨NativeRustcVm.Layout.EWAt.of_same h.initialClaim.1 hc (by native_decide), ?_, ?_⟩
     · exact NativeRustcVm.Layout.BufEWAt.of_same h.initialClaim.2.1
-        (hc.sub (o := muOff) (k := 392) (by decide)) (by decide)
+        (hc.sub (o := muOff) (k := 392) (by native_decide)) (by native_decide)
     · exact NativeRustcVm.Layout.BufEWAt.of_same h.initialClaim.2.2
-        (hc.sub (o := pointOff) (k := 728) (by decide)) (by decide)
+        (hc.sub (o := pointOff) (k := 728) (by native_decide)) (by native_decide)
   have hw := g.sameScratch hs (j := 0) (l := weightsBytes)
-    (by decide) (by decide) (.inl (by decide))
+    (by native_decide) (by native_decide) (.inl (by native_decide))
   change Same d.dmem d'.dmem (keccakScratch m + 0#64) weightsBytes at hw
   rw [BitVec.add_zero] at hw
   have wi : WeightsAt d'.dmem (keccakScratch m) first := ⟨h.initialWeights.1,
     NativeRustcVm.Layout.BytesAt.of_same h.initialWeights.2 hw (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.initialWeights.1]
-      decide)⟩
+      native_decide)⟩
   have hk := g.sameScratch hs (j := inputWeightsOff) (l := 24 * LeanVM.Protocol.Verifier.keccakInputWords)
-    (by decide +kernel) (by decide +kernel) (.inr (by decide +kernel))
+    (by native_decide) (by native_decide) (.inr (by native_decide))
   have wk : NativeRustcVm.EWsAt d'.dmem (off (keccakScratch m) inputWeightsOff) inputs.1.toList :=
     NativeRustcVm.Layout.BytesAt.of_same h.inputWeights hk (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.inputWeightsLen])
@@ -259,15 +259,15 @@ theorem LayerGeometry.fixedAfter (g : LayerGeometry m d a s inst values) (hs : L
       (hw : NativeRustcVm.WordAt d.dmem (off (frontBase m) j) w) :
       NativeRustcVm.WordAt d'.dmem (off (frontBase m) j) w :=
     NativeRustcVm.Layout.WordAt.of_same hw
-      (g.sameFrame hs hj (hle.trans (by decide)) (by decide) (.inl hle)) le_rfl
+      (g.sameFrame hs hj (hle.trans (by native_decide)) (by native_decide) (.inl hle)) le_rfl
   have keepEW {j : Nat} {x : EW} (hj : bodyOff ≤ j) (hle : j + 24 ≤ runningOff)
       (hw : NativeRustcVm.EWAt d.dmem (off (frontBase m) j) x) :
       NativeRustcVm.EWAt d'.dmem (off (frontBase m) j) x :=
     NativeRustcVm.Layout.EWAt.of_same hw
-      (g.sameFrame hs hj (hle.trans (by decide)) (by decide) (.inl hle)) le_rfl
-  exact ⟨ci, wi, wk, h.inputWeightsLen, keepWord (by decide) (by decide) h.log,
-    keepWord (by decide) (by decide) h.instAddr, keepEW (by decide) (by decide) h.committedAt,
-    keepEW (by decide) (by decide) h.inputAt⟩
+      (g.sameFrame hs hj (hle.trans (by native_decide)) (by native_decide) (.inl hle)) le_rfl
+  exact ⟨ci, wi, wk, h.inputWeightsLen, keepWord (by native_decide) (by native_decide) h.log,
+    keepWord (by native_decide) (by native_decide) h.instAddr, keepEW (by native_decide) (by native_decide) h.committedAt,
+    keepEW (by native_decide) (by native_decide) h.inputAt⟩
 
 end
 

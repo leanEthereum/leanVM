@@ -46,7 +46,7 @@ theorem tb_rc_sound' {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {K : ℕ
     (h1 : LoadHolds Lm.read x 0 t1) (h2 : k = x * y) (h3 : LoadHolds Lm.read y 0 t2) :
     ∃ e < K, x = gen ^ e := by
   have hμ64 : μ < 64 := by omega
-  have h32 : 2 ^ μ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hμ
+  have h32 : 2 ^ μ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hμ
   obtain ⟨hx, h1⟩ := h1
   obtain ⟨hy, h3⟩ := h3
   rw [Parameters.addressOfIndex, pow_zero, mul_one] at h1 h3
@@ -158,7 +158,7 @@ theorem tb_stackOffsets_length (sizes : List ℕ) : (stackOffsets sizes).1.lengt
 theorem word_g33 : word 8589934592 0 = ofK (Parameters.addressOfIndex 33) := by
   rw [word_eOfNat]
   show ofK (K.ofBits 8589934592) = ofK (Parameters.addressOfIndex 33)
-  rw [show K.ofBits 8589934592 = Parameters.addressOfIndex 33 by decide +kernel]
+  rw [show K.ofBits 8589934592 = Parameters.addressOfIndex 33 by native_decide]
 
 /-- Choices below `n` as a function. -/
 theorem tb_exists_fun_of_forall {α : Type} [Inhabited α] {n : ℕ} {P : ℕ → α → Prop}

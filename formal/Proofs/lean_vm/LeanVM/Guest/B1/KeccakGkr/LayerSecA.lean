@@ -81,7 +81,7 @@ theorem readerMasks_length : ∀ n, (readerMasks n).length = 16 + n
   | n + 1 => by rw [readerMasks_succ, List.length_append, readerMasks_length n]; simp; omega
 
 theorem proj_lt : ∀ t < 111, projA.getD t 0 < 16 + t ∧ projB.getD t 0 < 16 + t := by
-  decide +kernel
+  native_decide
 
 /-- **The readers' values**: reader `i` is its mask's sum of the instance weights. -/
 theorem readers_val {m : ℕ}
@@ -109,9 +109,9 @@ theorem readers_val {m : ℕ}
 
 theorem readerMasks_proj : ∀ k < 47, ∀ j < 16,
     ((readerMasks 111).getD (projOut.getD k 0) 0).testBit j = (projectLit.getD j 0).testBit k := by
-  decide +kernel
+  native_decide
 
-theorem projOut_lt : ∀ k < 47, projOut.getD k 0 < 127 := by decide +kernel
+theorem projOut_lt : ∀ k < 47, projOut.getD k 0 < 127 := by native_decide
 
 /-- **Coefficient `k`'s reader** is the sum of the instance weights whose projection mask has bit
 `k` (`projIdx`). -/
@@ -142,10 +142,10 @@ theorem prodTab_facts (first : ℕ) (hf : first < 2) :
       (zeroV first) (prodTab first)).all isAtom = true ∧
     (prodTab first).any (fun p ↦ p.ld == some (ldV first)) = true := by
   interval_cases first
-  · exact ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel⟩
-  · exact ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel⟩
+  · exact ⟨rfl, by native_decide, by native_decide, by native_decide, by native_decide,
+      by native_decide⟩
+  · exact ⟨rfl, by native_decide, by native_decide, by native_decide, by native_decide,
+      by native_decide⟩
 
 /-! ## The product section -/
 
@@ -211,8 +211,8 @@ theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (c
       RunOf σ (vRun (layOff first + 813) 13) s.squeeze.2.state ∧ next := by
   have hlen := pendOk_length hs.2
   interval_cases first
-  · simp only [zeroV, layOff, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte] at h hpad ⊢
-    simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, holds_tail3T,
+  · simp only [zeroV, layOff, show (0 : ℕ) ≠ 1 by native_decide, ↓reduceIte] at h hpad ⊢
+    simp only [sqT, show (0 : ℕ) ≠ 1 by native_decide, ↓reduceIte, holdsList_append, holds_tail3T,
       permA, Stmt.HoldsList, Stmt.Holds] at h
     obtain ⟨ht, hk, h⟩ := h
     rw [holds_challengeT] at h
@@ -223,7 +223,7 @@ theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (c
         rateOf s.pend := by
       refine rateIns_words_three (by rw [hlen]; rfl) ht ?_
       have := pendOk_cells hs.2 fun v hv ↦ by
-        simp only [pendF, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, pendCellsV, List.flatMap_cons,
+        simp only [pendF, show (0 : ℕ) ≠ 1 by native_decide, ↓reduceIte, pendCellsV, List.flatMap_cons,
           List.flatMap_nil, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
           or_false] at hv
         rcases hv with rfl | rfl | rfl | rfl | rfl | rfl
@@ -242,14 +242,14 @@ theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (c
     rw [holds_challengeT] at h
     obtain ⟨hch, hn⟩ := h
     have hz : σ (.n 179) = 0 ∧ σ (.n (179 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
-    have hrun := spOk_perm_full hs (by decide) hz hk
+    have hrun := spOk_perm_full hs (by native_decide) hz hk
     exact ⟨(Tables.runOf_challenge hrun hch).symm, rfl, hrun, hn⟩
 
 /-! ## The point -/
 
-theorem word_pointOffset : word 2305843009213693952 0 = keccakPointOffset := by decide
+theorem word_pointOffset : word 2305843009213693952 0 = keccakPointOffset := by native_decide
 
-theorem word_yInv : word 1 0 1 = yInv := by decide
+theorem word_yInv : word 1 0 1 = yInv := by native_decide
 
 /-- **The point** (`pointT`): `s` at `o + 834` is `keccakLayerPoint` of the challenge at
 `o + 828`. -/
@@ -305,7 +305,7 @@ theorem layerA_holds {first : ℕ}
       exact Prod.ext_iff.mpr hp
   obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
   obtain ⟨hrd, hsp, hacc', hpad, h⟩ := prodT_sound hch hacc hall
-    (by interval_cases first <;> decide) ⟨p, hp, _, by simpa using hpe⟩ hs h
+    (by interval_cases first <;> native_decide) ⟨p, hp, _, by simpa using hpe⟩ hs h
   simp only [checkT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨hk, e2, e3, hv, heq, h⟩ := h
   obtain ⟨hsq1, hsq2, hsq3, hn⟩ := sqT_holds hfirst hsp hpad h

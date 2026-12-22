@@ -139,13 +139,13 @@ theorem row_val (j b : ℕ) (os : List ℕ) (k : ℕ) : (Row.mk j b os).val k = 
 theorem main_pad :
     ((List.range' (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length
       (4 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
-  decide +kernel
+  native_decide
 
 theorem main_at (k : ℕ) : siteAt cellTabs.main k = cellOf (fn_idx% «main») k := by
   rw [show cellTabs.main = mainRowCells.toArray from rfl, siteAt_toArray]
   have hL : (certOf (fn_idx% «main»)).locs.length =
       (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length := by
-    rw [LeanVM.Guest.DecoderTables.guestLocsList_eq _ (by decide)]
+    rw [LeanVM.Guest.DecoderTables.guestLocsList_eq _ (by native_decide)]
   by_cases hk : k < (certOf (fn_idx% «main»)).locs.length
   · exact ((mainRow_ok conts).whole hk).symm
   · rw [cellOf, List.getD_eq_default _ _ (by omega)]
@@ -170,11 +170,11 @@ section Sigs
 open LeanVM.Guest.Fast
 
 /-- The owner tables hold every entry the readers read. -/
-theorem xmssWordsList_size : xWordsSize ≤ xmssWordsList.length := by decide +kernel
+theorem xmssWordsList_size : xWordsSize ≤ xmssWordsList.length := by native_decide
 
-theorem spWordsList_size : spWordsSize ≤ spWordsList.length := by decide +kernel
+theorem spWordsList_size : spWordsSize ≤ spWordsList.length := by native_decide
 
-theorem spLayerWordsList_size : slWordsSize ≤ spLayerWordsList.length := by decide +kernel
+theorem spLayerWordsList_size : slWordsSize ≤ spLayerWordsList.length := by native_decide
 
 /-- Entry `j` of leanXMSS's owner table, at its cell. -/
 theorem xmssFrame_at {j : ℕ} (hj : j < xWordsSize) :

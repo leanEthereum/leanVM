@@ -55,10 +55,10 @@ abbrev Post (m0 : MachineData) (st : MachineState) : Prop :=
 
 omit [Host] in
 theorem geo {m0 : MachineData} (hpre : KinvSqPre m0) : Geo m0 16 kinvSqStack :=
-  ⟨hpre.1, by decide, by decide⟩
+  ⟨hpre.1, by native_decide, by decide⟩
 
 omit [Host] in
-theorem count_lt (m0 : MachineData) : kinvSqCount m0 < 2 ^ 32 := Nat.mod_lt _ (by decide)
+theorem count_lt (m0 : MachineData) : kinvSqCount m0 < 2 ^ 32 := Nat.mod_lt _ (by native_decide)
 
 /-- **One squaring**: from the loop's head, back to it or returned. -/
 theorem step (hp : Placed code k)
@@ -72,11 +72,11 @@ theorem step (hp : Placed code k)
   obtain ⟨hpc, hi, hF, hax, hbx⟩ := hI
   simp only at hpc hF hax hbx
   subst hpc
-  refine block g hF (vars := fun _ ↦ 0) (hb1 hp) run_b1 (o := 0) rfl (by decide)
-    (by decide +kernel) fun st1 hm1 hpc1 hF1 ↦ ?_
+  refine block g hF (vars := fun _ ↦ 0) (hb1 hp) run_b1 (o := 0) rfl (by native_decide)
+    (by native_decide) fun st1 hm1 hpc1 hF1 ↦ ?_
   have h1di : reg st1.data .rdi = reg d .rax := hm1.regs .rdi _ rfl
   have h1bx : reg st1.data .rbx = reg d .rbx := hm1.regs .rbx _ rfl
-  refine call g hF1 hpc1 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
+  refine call g hF1 hpc1 (S := ksquareStack) (by native_decide) hksq id (fun _ _ h ↦ h.2)
     fun st2 hpc2 hq hF2 ↦ ?_
   have h2ax : reg st2.data .rax = (ksqIter (i + 1) (.ofBitVec (reg m0 .rdi))).toBitVec := by
     rw [hq.1, h1di, hax, UInt64.ofBitVec_toBitVec]
@@ -86,8 +86,8 @@ theorem step (hp : Placed code k)
   simp only [show k + NativeRustcVmX64.Vm.KinvSq.b1Offset + b1.length = k + NativeRustcVmX64.Vm.KinvSq.b2Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.KinvSq.b1_next]] at hpc2
   subst hpc2
   simp only at hF2 h2ax h2bx
-  refine block g hF2 (vars := fun _ ↦ 0) (hb2 hp) run_b2 (o := 8) rfl (by decide)
-    (by decide +kernel) fun st3 hm3 hpc3 hF3 ↦ ?_
+  refine block g hF2 (vars := fun _ ↦ 0) (hb2 hp) run_b2 (o := 8) rfl (by native_decide)
+    (by native_decide) fun st3 hm3 hpc3 hF3 ↦ ?_
   have h3ax : reg st3.data .rax = reg d2 .rax := hm3.regs .rax _ rfl
   have h3bx : (reg st3.data .rbx).toNat = kinvSqCount m0 - (i + 1) := by
     rw [show reg st3.data .rbx = _ from hm3.regs .rbx _ rfl]
@@ -113,7 +113,7 @@ theorem step (hp : Placed code k)
     subst hpc3
     simp only at hF3 h3ax
     refine Eventually.mono (epilogue_ret g hF3 hsl (vars := fun _ ↦ 0) (hb3 hp) run_b3
-      (by decide +kernel) rfl rfl) fun st ⟨hm, hret, hrsp, hso, hsv⟩ ↦ Or.inl ⟨hret, hrsp, ?_, hso, hsv⟩
+      (by native_decide) rfl rfl) fun st ⟨hm, hret, hrsp, hso, hsv⟩ ↦ Or.inl ⟨hret, hrsp, ?_, hso, hsv⟩
     rw [show reg st.data .rax = _ from hm.regs .rax _ rfl]
     show reg d3 .rax = _
     rw [h3ax, h2ax]
@@ -131,7 +131,7 @@ theorem kinvSq_spec (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcV
   have hlt := count_lt m0
   rw [show Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.KinvSq.b0Offset) from hp.label NativeRustcVmX64.Vm.KinvSq.entry_at]
   refine prologue (used := used) (slots := slots) (vars := fun _ ↦ 0) g (hb0 hp) run_b0 (o := 8)
-    rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
+    rfl (by native_decide) (by native_decide) (by native_decide) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
   have hI : Inv m0 st1.data k 0 st1 := by
     refine ⟨hpc1, Nat.pos_of_ne_zero hpre.2, hF1, hm1.regs .rax _ rfl, ?_⟩
     rw [show reg st1.data .rbx = _ from hm1.regs .rbx _ rfl]

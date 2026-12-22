@@ -80,35 +80,35 @@ def xPostExp : List (String × List (Tm XName)) :=
 noncomputable def xGroupOk (g : ℕ) : Bool :=
   (armsAt (topItemsS xSeg) (.n (xvGrp + g))).all fun a => armItems a == some []
 
-theorem x_topOk : topOkV xSeg = true := by decide +kernel
+theorem x_topOk : topOkV xSeg = true := by native_decide
 
-theorem x_calls : topCalls xSeg = 0 := by decide +kernel
+theorem x_calls : topCalls xSeg = 0 := by native_decide
 
 theorem x_matches : topMatchesC xSeg =
     (List.range 20).map (fun g => (.n (xvGrp + g), 256)) ++ (List.range 4).map (fun w => (.n (xvWin + w), 256)) := by
-  decide +kernel
+  native_decide
 
-theorem x_shape : (topItemsS xSeg).map shapeOf = xShape := by decide +kernel
+theorem x_shape : (topItemsS xSeg).map shapeOf = xShape := by native_decide
 
-theorem x_nodup : (xShape.filterMap Sum.getRight?).Nodup := by decide +kernel
+theorem x_nodup : (xShape.filterMap Sum.getRight?).Nodup := by native_decide
 
 theorem x_preOk : itemsOk xMap (val% «main_loop2» "h[0]") (val% «main_loop2» "s5#0") xPreItems xPreExp = true := by
-  decide +kernel
+  native_decide
 
 theorem x_postOk : itemsOk xMap (val% «main_loop2» "h[0]") (val% «main_loop2» "s5#0") xPostItems xPostExp = true := by
-  decide +kernel
+  native_decide
 
 theorem x_selOk : ((List.range 20).all fun g => valOk xMap (val% «main_loop2» "h[0]") (val% «main_loop2» "s5#0")
       (.n (xvGrp + g)) (.v (.grp g))) &&
     (List.range 4).all (fun w => valOk xMap (val% «main_loop2» "h[0]") (val% «main_loop2» "s5#0")
       (.n (xvWin + w)) (.v (.win w))) = true := by
-  decide +kernel
+  native_decide
 
 theorem x_winOk : (List.range 4).all (fun w => (armsAt (topItemsS xSeg) (.n (xvWin + w))).all
     fun a => armItems a == some []) = true := by
-  decide +kernel
+  native_decide
 
-theorem x_groupOk : (List.range 20).all xGroupOk = true := by decide +kernel
+theorem x_groupOk : (List.range 20).all xGroupOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Sig

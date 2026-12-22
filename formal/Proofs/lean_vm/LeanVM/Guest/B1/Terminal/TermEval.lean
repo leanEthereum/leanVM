@@ -40,7 +40,7 @@ abbrev TrivC : CallRel := fun _ _ _ => True
 def selOfV (i : ℕ) : Option ℕ := (List.range Tables.nCommittedCols).find? fun c => selV c == i
 
 theorem selOfV_selV_all : (List.range Tables.nCommittedCols).all (fun c => selOfV (selV c) == some c) =
-    true := by decide +kernel
+    true := by native_decide
 
 theorem selOfV_selV {c : ℕ} (hc : c < Tables.nCommittedCols) : selOfV (selV c) = some c := by
   have := List.all_eq_true.mp selOfV_selV_all c (List.mem_range.mpr hc)
@@ -49,12 +49,12 @@ theorem selOfV_selV {c : ℕ} (hc : c < Tables.nCommittedCols) : selOfV (selV c)
 /-- The selectors' values lie past `sel_eq` and below the claims. -/
 theorem selV_bounds : ∀ c < Tables.nCommittedCols,
     val% «check_opening_terminal» "sel_eq" < selV c ∧ selV c < claimsStart := by
-  decide +kernel
+  native_decide
 
 /-- The claims' values lie below the tail's. -/
 theorem claims_below_tail : claimsStart + 2 < val% «check_opening_terminal» "s23#0" ∧
     val% «check_opening_terminal» "s23#0" < val% «check_opening_terminal» "ood_chain" := by
-  decide +kernel
+  native_decide
 
 /-- **The oracle of `check_opening_terminal`'s evaluation**: its buffers, its callees' results. -/
 noncomputable def termW (b0 : ℕ) (outs : List (List E × Main.Layout)) : ℕ → E := fun i =>
@@ -126,7 +126,7 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
   have e26 : σ (.n (val% «check_opening_terminal» "pi_chain")) = ofK (addressOfIndex (b0 + 70)) := by
     rw [good_hint_alloc g8]; simp [termW]
   have e27 := good_const g9
-  obtain ⟨e28, l26⟩ := good_load_eq hS (n_ne_piChain (by decide)) g11 h14
+  obtain ⟨e28, l26⟩ := good_load_eq hS (n_ne_piChain (by native_decide)) g11 h14
   have e29 := good_add g12
   have e30 := good_const g14
   have e31 := good_add g15
@@ -138,10 +138,10 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
       exact hpi k (by rw [piW_length]; omega)
   have h31 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "pi_eq~0"))) 0 ((piW rm ps m).getD m 0) := by
     rw [e33, e26, e6, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpk m le_rfl
-  obtain ⟨e34, l32⟩ := good_load_eq hS (n_ne_piChain (by decide)) g19 h31
+  obtain ⟨e34, l32⟩ := good_load_eq hS (n_ne_piChain (by native_decide)) g19 h31
   have kl : ∀ i < kbLen, σ (.n (kbV i)) = kbw.getD i 0 ∧
       (Atom.load (.n (kbV i)) (.n (val% «check_opening_terminal» "kappa_base")) i).Holds rd σ :=
-    fun i hi => good_load_eq hS (n_ne_piChain (by decide)) (gk i hi) (hkb i hi)
+    fun i hi => good_load_eq hS (n_ne_piChain (by native_decide)) (gk i hi) (hkb i hi)
   have r28 := good_rets g28
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq] at r28
   have e43 : σ (.n (val% «check_opening_terminal» "sel_eq")) = (stRes outs).1.getD 0 0 := by rw [r28]; simp [termW]
@@ -238,7 +238,7 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq] at r3
   have e3 : σ (.n (selV c)) = (outs.getD (4 + c) ([], [])).1.getD 0 0 := by
     rw [r3]; exact termW_sel b0 outs hc
-  have hw34 : word 17179869184 0 = gen ^ 34 := word_two_pow (a := 34) (by decide)
+  have hw34 : word 17179869184 0 = gen ^ 34 := word_two_pow (a := 34) (by native_decide)
   have ek : σ (.n (selKap c).2.1) = gen ^ κ := by rw [selKap, k3, hkap]
   have hl : colSelNames.length = 31 := by simp [colSelNames]
   have hd : σ (.n (selKap c).2.1) = ofK (addressOfIndex κ) := by rw [ek, gen_pow_eq_ofK]
@@ -291,7 +291,7 @@ theorem tail_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
     forall_eq_or_imp, forall_eq] at mm
   obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11⟩ := mm
   have h4 : selV qkCol < b := by
-    have := (selV_bounds qkCol (by decide)).2
+    have := (selV_bounds qkCol (by native_decide)).2
     have := claims_below_tail
     omega
   have e0 := good_const g0

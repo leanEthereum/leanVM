@@ -75,7 +75,7 @@ theorem ordw_keep (hst : StackOk m0 944) (hn : n m0 ≤ 108) {d d' : Mem 64}
     have : t < 8 * (natWords (ord m0)).length := by rwa [NativeRustcVm.length_wordsBytes] at ht
     simp only [natWords, List.length_map, Array.length_toList, ord_size] at this
     rw [ob_add]
-    exact fb_in hst (by decide) (by omega))
+    exact fb_in hst (by native_decide) (by omega))
 
 variable [Host] {k : Nat}
 
@@ -90,7 +90,7 @@ theorem fail_end (hp : Placed code k) (hpre : StackOffsetsPre m0) {st : MachineS
   obtain ⟨hok25, hmem25, hK25⟩ := ok_b25
   have hrax1 : reg st1.data .rax = 0#64 :=
     (kp hm1 hK (rs' := [Reg64.rax]) (by simp) .rax (by simp)).trans hrax
-  refine hb1.done hst (by decide) (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b25
+  refine hb1.done hst (by native_decide) (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b25
     (hpc1.trans (hp.label NativeRustcVmX64.Vm.StackOffsets.label_21_at)) (match0 hb1) hok25 hmem25
     fun st2 hm2 hpc2 hrsp2 hsv2 hd2 ↦ ⟨hpc2, hrsp2, ?_, fun q hq ↦ by
       rw [hd2]; exact hb1.same q hq, hsv2⟩
@@ -151,7 +151,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   obtain ⟨hok19, hmem19, hcx19, hK19⟩ := ok_b19
   refine run0 hst (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b19 nofun
     (hno1 (by omega)) hb1 hm19 hok19 fun st2 hm2 hpc2 hb2 ↦ ?_
-  have hwf19 := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb1 hst (by decide)
+  have hwf19 := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb1 hst (by native_decide)
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf19 hmem19
   have hld : (Sym.loadx 0 16 (.reg .rsi) 8).eval (frameEnv m0 st1.data 928 [] (fun _ ↦ 0) 0) =
       i.toUInt64.toBitVec := by
@@ -204,7 +204,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   have hs3 : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem
       (NativeRustcVm.InRange (out m0 + BitVec.ofNat 64 (8 * i)) 8) :=
     sameOutside_region hwf3 hm3 (r := 1) rfl hws20
-  have hw3 := wordAt_write hm3 (r := 1) (o := 0) rfl (by decide)
+  have hw3 := wordAt_write hm3 (r := 1) (o := 0) rfl (by native_decide)
     (fun t ht ↦ by simpa using hw20 t ht)
   have hv3 : ((Sym.reg .rdx).eval (frameEnv m0 st2.data 928
       [(out m0 + BitVec.ofNat 64 (8 * i), 8)] (fun _ ↦ 0) 0)).toNat = (P m0 j).2 := hdx2
@@ -245,7 +245,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   have hsf : NativeRustcVm.Apart (stackBelow m0 928) (928 + 8)
       (reg m0 .rdi + BitVec.ofNat 64 (8 * i)) 8 := by
     unfold NativeRustcVm.Apart; rw [toNat_off (by omega)]; omega
-  have hwf21 := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb3 hst (by decide) hsa hsn hsf
+  have hwf21 := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb3 hst (by native_decide) hsa hsn hsf
   have hm21 : Match (frameEnv m0 st3.data 928 [(reg m0 .rdi + BitVec.ofNat 64 (8 * i), 8)]
       (fun _ ↦ 0) 0) (oneS .r12 .rcx) st3.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb3.fr.rsp_eval, trivial⟩ trivial trivial
@@ -310,7 +310,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     by omega, ?_, (kreg hm5 hK17 (by simp [cs])).trans hbp4, ?_, hax5,
     (by rw [hd5, hd4]; exact hordw3), (by rw [hd5, hd4]; exact hout3)⟩⟩))
   · show (st5.data.regs.get64 .rsi).toNat = _
-    rw [hm5.regs .rsi _ hsx17, litAdd_eval (r := .rsi) hsi4 (by omega) (by decide)]
+    rw [hm5.regs .rsi _ hsx17, litAdd_eval (r := .rsi) hsi4 (by omega) (by native_decide)]
     omega
   · show (st5.data.regs.get64 .rdx).toNat = _
     rw [hm5.regs .rdx _ hdx17]

@@ -106,7 +106,7 @@ theorem vt_tabOf_piece : ∀ t < 6, ∀ c < vtWd.getD t 0, vtTabOf (vtB7.getD t 
     simp only [vtB7, vtWd, vtTabOf, List.getD_cons_succ, List.getD_cons_zero] at hc ⊢ <;>
     split_ifs <;> omega
 
-theorem vt_opcode_lt : ∀ t < 6, (tables.getD t default).opcode = t := by decide
+theorem vt_opcode_lt : ∀ t < 6, (tables.getD t default).opcode = t := by native_decide
 
 /-- **A table's claims**: its evaluations, at the table's height. -/
 theorem vt_piece_claims (rows : List ℕ) (chis : List E) (σ : Val) {t : ℕ} (ht : t < 6) :
@@ -154,14 +154,14 @@ theorem vt_tab_claims {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (L
 theorem vt_claimColumns :
     [memory0, memory1, memory2, memoryFinalCounters, bytecodeFinalCounters] ++
       (List.range vtNEv).map vtColOf ++ [memory0, memory1, memory2] = claimColumns := by
-  decide +kernel
+  native_decide
 
 theorem vt_tabOf_lt (k : ℕ) : vtTabOf k < 6 := by
   unfold vtTabOf; split_ifs <;> omega
 
 /-- The tables' claims' kappa sources: claim `5 + k` is table `vtTabOf k`'s height. -/
 theorem vt_claimKappa_tab : ∀ k < vtNEv, claimKappaSrc.getD (5 + k) 0 = vtTabOf k + 2 ∧
-    claimKappaAdj (5 + k) = 0 := by decide +kernel
+    claimKappaAdj (5 + k) = 0 := by native_decide
 
 theorem vt_claimLowDim_tab (lm : ℕ) (τ : ℕ → ℕ) {k : ℕ} (hk : k < vtNEv) :
     claimLowDim lm (vtTauList τ) (5 + k) = τ (vtTabOf k) := by

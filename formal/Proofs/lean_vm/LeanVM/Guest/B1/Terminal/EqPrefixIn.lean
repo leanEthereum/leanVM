@@ -52,7 +52,7 @@ noncomputable def epChk (n : ℕ) : Bool :=
       Lift.Stmt.leafOkList (epLok n) fn.body
   | none => false
 
-theorem ep_chk : (List.range 41).all epChk = true := by decide +kernel
+theorem ep_chk : (List.range 41).all epChk = true := by native_decide
 
 theorem ep_found {n : ℕ} (hn : n ≤ 40) : ∃ fn, coreProgram.find? (eqPrefixRunNames.getD n 0) = some fn ∧
     fn.params = [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"), .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")] ∧ Lift.Stmt.leafOkList (epLok n) fn.body = true := by
@@ -129,7 +129,7 @@ theorem eqc_relIn {rd : Reader} {bc ba bb n : ℕ} (hn : n ≤ 40) {seed : E} {R
     exact gpow_injOn (by simp; omega) (by simp; omega) (ofK_injective hx).symm
   subst hjn
   have hlog : logG (σ (.n (val% «eq_prefix_chain» "count_g"))) = j := by rw [hx]; exact logG_spec (by omega)
-  have hw := walk_flat σ [] eqcPre (by decide) (fun s hs => by
+  have hw := walk_flat σ [] eqcPre (by native_decide) (fun s hs => by
     simp only [eqcPre, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl
     · trivial

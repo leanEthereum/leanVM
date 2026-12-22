@@ -37,23 +37,23 @@ def canonIndex (j : ℕ) : ℕ := if isFunctionIndex j then j else 1
 
 /-! ## The functions the readers name -/
 
-theorem canon_verify_sub : canonIndex (fn_idx% verify_sub) = fn_idx% verify_sub := by decide +kernel
-theorem canon_xmss : canonIndex (fn_idx% main_loop2) = fn_idx% main_loop2 := by decide +kernel
-theorem canon_sp_layer : canonIndex (fn_idx% sp_layer) = fn_idx% sp_layer := by decide +kernel
-theorem canon_main_loop3 : canonIndex (fn_idx% main_loop3) = fn_idx% main_loop3 := by decide +kernel
-theorem canon_da_verify : canonIndex (fn_idx% da_verify) = fn_idx% da_verify := by decide +kernel
+theorem canon_verify_sub : canonIndex (fn_idx% verify_sub) = fn_idx% verify_sub := by native_decide
+theorem canon_xmss : canonIndex (fn_idx% main_loop2) = fn_idx% main_loop2 := by native_decide
+theorem canon_sp_layer : canonIndex (fn_idx% sp_layer) = fn_idx% sp_layer := by native_decide
+theorem canon_main_loop3 : canonIndex (fn_idx% main_loop3) = fn_idx% main_loop3 := by native_decide
+theorem canon_da_verify : canonIndex (fn_idx% da_verify) = fn_idx% da_verify := by native_decide
 theorem canon_da_verify_blob : canonIndex (fn_idx% da_verify_blob) = fn_idx% da_verify_blob := by
-  decide +kernel
+  native_decide
 theorem canon_da_verify_loop0 : canonIndex (fn_idx% da_verify_loop0) = fn_idx% da_verify_loop0 := by
-  decide +kernel
+  native_decide
 theorem canon_da_verify_cell : canonIndex (fn_idx% da_verify_cell) = fn_idx% da_verify_cell := by
-  decide +kernel
+  native_decide
 theorem canon_aggregate_claims :
     canonIndex (fn_idx% aggregate_claims) = fn_idx% aggregate_claims := by
-  decide +kernel
+  native_decide
 theorem canon_da_blob_loop :
     canonIndex (fn_idx% da_verify_blob_loop0) = fn_idx% da_verify_blob_loop0 := by
-  decide +kernel
+  native_decide
 
 /-- `open_stacked__L{m}` is function `fn_idx% open_stacked__L0 + m`. -/
 def openStackedIdx (m : ℕ) : ℕ := fn_idx% open_stacked__L0 + m

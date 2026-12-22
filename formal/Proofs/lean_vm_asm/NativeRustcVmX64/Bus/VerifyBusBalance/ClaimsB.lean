@@ -44,17 +44,17 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
   have he : SliceOk t.data (reg t.data .rdx) (reg t.data .rcx) pushClaimStack := by
     unfold SliceOk
     rw [edx, en]
-    exact cal_localIn h hfr (by decide) hle (by decide) (by omega)
+    exact cal_localIn h hfr (by native_decide) hle (by native_decide) (by omega)
   have hew : EWArgOk t.data (loc m0 o) pushClaimStack := by
-    have hl := cal_localIn h hfr (by decide) hle ho₁ ho₂
+    have hl := cal_localIn h hfr (by native_decide) hle ho₁ ho₂
     exact ⟨hl.1.1, hl.1.2, hl.2⟩
-  have hc' := cal_out h hfr (by decide) hle (pre_cl h)
-  refine callF h (c := 80) (Nc := pushClaimStack) (lo := 0) (len := 0) (by decide) hle (by decide)
+  have hc' := cal_out h hfr (by native_decide) hle (pre_cl h)
+  refine callF h (c := 80) (Nc := pushClaimStack) (lo := 0) (len := 0) (by native_decide) hle (by native_decide)
     (X := InRange (reg m0 .rcx) claimsBytes) (fun _ hx ↦ .inl (.inr (.inr hx)))
     (hclaim xs) hfr hc ?_ ?_ fun u hu hq hsame hsv ↦ ?_
   · unfold PushClaimPre
     rw [edi, e8]
-    refine ⟨cal_stack h hfr (by decide) hle, hxs, ⟨hc'.1, hc'.2.1⟩, hc'.2.2.2.2.1, he, ?_, hew, ?_⟩
+    refine ⟨cal_stack h hfr (by native_decide) hle, hxs, ⟨hc'.1, hc'.2.1⟩, hc'.2.2.2.2.1, he, ?_, hew, ?_⟩
     · rw [edx, en]
       exact apart_loc hS (pre_cl h).2.2.2.2.1 (by omega)
     · exact apart_loc hS (pre_cl h).2.2.2.2.1 ho₂
@@ -68,10 +68,10 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L m0) (hclaim : PushClaimSpec)
     rw [edi, esi, edx, ecx, e8, localSlice hpt hp, NativeRustcVm.ewOf_of_ewAt hv] at hnew
     have hsp : rspOf t.data = loc m0 80 := hfr.frame.sp
     have hk : KeepIv claimIv m0 t.data.dmem u.dmem := by
-      refine keepIv_call hS hsp (by decide) hle hsame (by decide) (by decide) fun j' hj' hx ↦ ?_
-      exact clOutFrame h (inIv_lt (by decide) hj') (.inr (.inr hx))
+      refine keepIv_call hS hsp (by native_decide) hle hsame (by native_decide) (by native_decide) fun j' hj' hx ↦ ?_
+      exact clOutFrame h (inIv_lt (by native_decide) hj') (.inr (.inr hx))
     have ht' := ts_keep h hs.2 hsame (fun _ hx ↦ hx.elim
-      (fun hstk ↦ .inl (callee_stack hS hsp (by decide) hle hstk)) (fun hcl ↦ .inr (.inr hcl))) hts
+      (fun hstk ↦ .inl (callee_stack hS hsp (by native_decide) hle hstk)) (fun hcl ↦ .inr (.inr hcl))) hts
     exact cont u hu hal hnew ht' hsv hk
 
 /-- An ordinary push block does not modify any of the live locals. -/
@@ -91,9 +91,9 @@ theorem pushBlock (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) (hcla
     (next : ∀ d', ClSt a L m0 w sp pt tv mem beta mf bf s (xs.push ⟨id, pt.extract 0 j, v⟩) d' →
       boolRet d' = 1 → Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + i')⟩) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ := by
-  refine claimBlock h (infix_of hi hne hp) hr hm hw (by decide) A.fr fun t hf ht he hpc ↦ ?_
+  refine claimBlock h (infix_of hi hne hp) hr hm hw (by native_decide) A.fr fun t hf ht he hpc ↦ ?_
   have hwf := wf0 h A.fr.frame.kept (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + i + b.length)).toBitVec)
-  have hmem := A.sm.keep (keepIv_block hwf ht (writesIn_of_mid hm) (W0.reg0 hw) (by decide) (by decide))
+  have hmem := A.sm.keep (keepIv_block hwf ht (writesIn_of_mid hm) (W0.reg0 hw) (by native_decide) (by native_decide))
   have ⟨hts, hcl⟩ := tc_keep h (ht.kept hwf) he (fun _ hf ↦ .inl (frame_stack (pre_stack h) hf)) A.ts A.cl
   have hval : EWAt t.data.dmem (loc m0 o) v := NativeRustcVm.Layout.EWAt.of_same hv
     (keepB hwf ht (writesIn_of_mid hm) (by omega) (miss0 hw (.inr ho₁))) le_rfl
@@ -137,7 +137,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 theorem scalarGot (h : VerifyBusBalancePre a s0 L m0) {N o n : Nat} {t : MachineData}
     (hf : St m0 80 t) (hn : 7088 - 80 + N ≤ NN) (ho : o + n ≤ 7088) :
     GotAt t N [(reg m0 .rdi, tstateBytes), (a.addr, a.size), (loc m0 o, n), (rcAddr, 192)] ["memcpy"] := by
-  refine cal_got h hf (by decide) hn (by decide) fun l hl b hb ↦ ?_
+  refine cal_got h hf (by native_decide) hn (by native_decide) fun l hl b hb ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl | rfl | rfl
   · exact ((pre_got h).1 l hl).2.2.2 _ (by simp)
@@ -153,7 +153,7 @@ theorem keepOne (h : VerifyBusBalancePre a s0 L m0) {ivs : List (Nat × Nat)} {x
     (hge : ivs.all (fun p ↦ decide (80 ≤ p.1)) = true)
     (hdis : ivs.all (fun p ↦ decide (p.2 ≤ 408) || decide (408 + 32 ≤ p.1)) = true) :
     KeepIv ivs m0 x.dmem u.dmem :=
-  keepLocalT h hf.frame.sp (by decide) le_rs hs (by decide) hle hge hdis
+  keepLocalT h hf.frame.sp (by native_decide) le_rs hs (by native_decide) hle hge hdis
 
 /-- The claims kept by a call writing its stack, a local and the transcript. -/
 theorem clKeepRead (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {st : MachineData}
@@ -168,7 +168,7 @@ theorem clKeepRead (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {st : Mac
     NativeRustcVm.Apart.not_inRange_add hc.2.2.2.2.1 hc.2.1 (noWrap_stackBelow hS) hj
       (inRange_mono hs (by omega))
   rcases hj' with hj' | hj' | hj'
-  · exact hno (callee_stack hS hsp (by decide) hle hj')
+  · exact hno (callee_stack hS hsp (by native_decide) hle hj')
   · exact hno (loc_stack hS hon hj')
   · exact NativeRustcVm.Apart.not_inRange_add hc.2.2.1 hc.2.1 (pre_ts h).footprint.1.2 hj hj'
 
@@ -185,14 +185,14 @@ theorem readOne (h : VerifyBusBalancePre a s0 L m0) (hspec : ReadOneSpec a)
       (∀ r, calleeSaved r = true → reg u r = reg t.data r) →
       Eventually (step1 Host.exe) R ⟨u, next⟩) : Eventually (step1 Host.exe) R t := by
   have hle : 7088 - 80 + readScalarStack ≤ NN := le_rs
-  refine callF h (c := 80) (Nc := readScalarStack) (lo := 408) (len := 32) (by decide) hle (by decide)
+  refine callF h (c := 80) (Nc := readScalarStack) (lo := 408) (len := 32) (by native_decide) hle (by native_decide)
     (X := LocalT m0 408 32) (fun _ hx ↦ hx.elim .inr (fun ht ↦ .inl (.inl ht)))
     (hspec s) hf hpc ?_ ?_ fun u hu hq he hk ↦ ?_
   · unfold ReadScalarPre
     rw [edi, esi]
-    exact ⟨cal_stack h hf (by decide) hle, cal_rc h hf (by decide) hle, ht,
-      cal_tok h hf (by decide) hle, cal_local h hf (by decide) hle (by decide) (by decide),
-      scalarGot h hf hle (by decide)⟩
+    exact ⟨cal_stack h hf (by native_decide) hle, cal_rc h hf (by native_decide) hle, ht,
+      cal_tok h hf (by native_decide) hle, cal_local h hf (by native_decide) hle (by native_decide) (by native_decide),
+      scalarGot h hf hle (by native_decide)⟩
   · intro u hq
     refine ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hx ↦ ?_, hq.2.2.2⟩
     rw [edi, esi] at hx

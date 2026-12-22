@@ -223,14 +223,14 @@ theorem pBytes_take (h : Hint) :
 /-- **`EP0`**: `c0` holds `P`'s first sixteen bytes. -/
 theorem xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
     cellBytes (xC0.eval ρ) = h.pBytes.take 16 := by
-  have e0 : ρ (.h 0) = word (h.p 0) 0 := hw.p 0 (by decide)
-  have e1 : ρ (.h 1) = word (h.p 1) 0 := hw.p 1 (by decide)
-  have e2 : ρ (.h 2) = word (h.p 2) 0 := hw.p 2 (by decide)
-  have e3 : ρ (.h 3) = word (h.p 3) 0 := hw.p 3 (by decide)
-  have p0 := ho.p 0 (by decide)
-  have p1 := ho.p 1 (by decide)
-  have p2 := ho.p 2 (by decide)
-  have p3 := ho.p 3 (by decide)
+  have e0 : ρ (.h 0) = word (h.p 0) 0 := hw.p 0 (by native_decide)
+  have e1 : ρ (.h 1) = word (h.p 1) 0 := hw.p 1 (by native_decide)
+  have e2 : ρ (.h 2) = word (h.p 2) 0 := hw.p 2 (by native_decide)
+  have e3 : ρ (.h 3) = word (h.p 3) 0 := hw.p 3 (by native_decide)
+  have p0 := ho.p 0 (by native_decide)
+  have p1 := ho.p 1 (by native_decide)
+  have p2 := ho.p 2 (by native_decide)
+  have p3 := ho.p 3 (by native_decide)
   have hc : xC0.eval ρ = cellOf (h.p 0 + 2 ^ 32 * h.p 1) (h.p 2 + 2 ^ 32 * h.p 3) := by
     simp only [xC0, xh, xPow, kn, yT, Tm.eval, e0, e1, e2, e3]
     rw [pack32 p0 p1, pack32 p2 p3, ← y_word, pack_y]
@@ -241,7 +241,7 @@ theorem xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.O
 theorem xTc_word (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) (he : e < 2 ^ 32)
     (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) :
     xTc.eval ρ = wordN (h.p 4 + 2 ^ 104 * 0 + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)) := by
-  have e4 : ρ (.h 4) = word (h.p 4) 0 := hw.p 4 (by decide)
+  have e4 : ρ (.h 4) = word (h.p 4) 0 := hw.p 4 (by native_decide)
   have h3 : ρ (.his 3) = word (e / 2 ^ 24 % 256) 0 := by
     rw [hhis 3 (by norm_num), Nat.mod_eq_of_lt (by omega)]
   have h2 : ρ (.his 2) + gen ^ 8 * ρ (.his 3) = word (e / 2 ^ 16 % 256) 0 := by
@@ -251,13 +251,13 @@ theorem xTc_word (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
       norm_num
     rw [a2, a3, byte_word (by omega)]
     rfl
-  have p4 := ho.p 4 (by decide)
+  have p4 := ho.p 4 (by native_decide)
   have := tc_word (p4 := h.p 4) (b3 := e / 2 ^ 24 % 256) (b2 := e / 2 ^ 16 % 256)
     (by omega) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
   simp only [mul_zero, add_zero]
   rw [← this, ← e4, ← h3, ← h2]
   simp only [xTc, xh, yT, xPow, kn, xB, Tm.eval, xHis, ↓reduceIte,
-    show (2 : ℕ) ≠ 3 by decide]
+    show (2 : ℕ) ≠ 3 by native_decide]
   simp only [Nat.reduceAdd]
   have w48 : (word (2 ^ 48) 0 : E) = gen ^ 48 := word_two_pow_eq_gen (s := 48) (by norm_num)
   have w8 : (word (2 ^ 8) 0 : E) = gen ^ 8 := word_two_pow_eq_gen (s := 8) (by norm_num)
@@ -273,10 +273,10 @@ theorem xKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 
     · simp only [hk, ↓reduceIte]; exact hhis k hk
     · simp only [hk, ↓reduceIte]
   have := kp_word he hh
-  simp only [show (1 : ℕ) < 4 by decide, show (2 : ℕ) < 4 by decide, show (0 : ℕ) < 4 by decide,
+  simp only [show (1 : ℕ) < 4 by native_decide, show (2 : ℕ) < 4 by native_decide, show (0 : ℕ) < 4 by native_decide,
     ↓reduceIte] at this
   rw [← this]
-  simp only [xKp, xB, xHis, xPow, kn, Tm.eval, show (1 : ℕ) ≠ 3 by decide, show (0 : ℕ) ≠ 3 by decide,
+  simp only [xKp, xB, xHis, xPow, kn, Tm.eval, show (1 : ℕ) ≠ 3 by native_decide, show (0 : ℕ) ≠ 3 by native_decide,
     ↓reduceIte]
   rw [word_two_pow_eq_gen (by norm_num)]
   simp only [Nat.reduceAdd, Nat.zero_add]
@@ -290,7 +290,7 @@ theorem xChainPre_eval (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho 
       xChainPre h.pBytes e i j := by
   rw [chainStepAddr_eval hi hj, xKp_word he hhis]
   exact thPre_address (xC0_bytes hw ho)
-    (tcell_thPre (pBytes_drop h) (ho.p 4 (by decide)) (by norm_num) (xTc_word hw ho he hhis))
+    (tcell_thPre (pBytes_drop h) (ho.p 4 (by native_decide)) (by norm_num) (xTc_word hw ho he hhis))
     (chainAddr_bytes hi hj rfl)
 
 end Context
@@ -394,7 +394,7 @@ theorem xChain_sound (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : 
       rw [ite_eq_left h0] at hc
       simp only [Cmd.SatList, Cmd.Sat, Tm.eval, xSlot, and_true] at hc
       simp only [xChainEnd, hi2, ↓reduceIte, show ¬ 2 ≤ i by omega, false_and]
-      simp only [Nat.add_zero, show 0 < 2 by decide, show 1 < 2 by decide] at hc
+      simp only [Nat.add_zero, show 0 < 2 by native_decide, show 1 < 2 by native_decide] at hc
       rw [hc.1, hc.2]
       rfl
     · simp only [xChainEnd, hi2, ↓reduceIte, show 2 ≤ i by omega, true_and]
@@ -404,7 +404,7 @@ theorem xChain_sound (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : 
     rw [xChainEnd_cells] at this
     rw [this]
     simp only [xChainVal, h3, and_false, ↓reduceIte, xSlot, Tm.eval, Nat.add_zero,
-      show 0 < 2 by decide, show 1 < 2 by decide]
+      show 0 < 2 by native_decide, show 1 < 2 by native_decide]
 
 /-- **(b) The chains**: with `D` the digest's slot, every chain `i < 80`'s end is the walk from its
 digit `xDigit D i` to the top over its prefixes, from the signature's value (or, at a top digit past

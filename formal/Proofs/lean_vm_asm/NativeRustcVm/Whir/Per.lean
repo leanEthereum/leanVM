@@ -15,11 +15,11 @@ open NativeRustcVm.Data
 
 @[expose] public section
 
-theorem perChallenge_length : Item.perChallenge.bytes.length = 193 := by decide +kernel
+theorem perChallenge_length : Item.perChallenge.bytes.length = 193 := by native_decide
 
 theorem perChallenge_getElem? :
     ∀ d : Fin 193, Item.perChallenge.bytes[d.val]? = some (UInt8.ofNat (192 / d.val)) := by
-  decide +kernel
+  native_decide
 
 /-- **Byte `d`** of `PER_CHALLENGE` at its address. -/
 theorem perChallenge_byte {m : Mem 64} {a : BitVec 64} (h : BytesAt m a Item.perChallenge.bytes)

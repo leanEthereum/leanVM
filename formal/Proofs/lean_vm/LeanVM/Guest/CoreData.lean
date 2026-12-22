@@ -39,11 +39,11 @@ open Core
 /-- The guest's core IR, `main` first. -/
 noncomputable def coreProgram : Program := Data.coreFunctions
 
-theorem coreProgram_length : coreProgram.length = core_count% := by decide +kernel
+theorem coreProgram_length : coreProgram.length = core_count% := by native_decide
 
 /-- **Function `j` (from `0`) has the index `j + 1`** (`Fn.id`, `FnId`): its compiled function's, after
 `__jump_tables`. -/
-theorem coreProgram_ids : coreProgram.map Fn.id = List.range' 1 core_count% := by decide +kernel
+theorem coreProgram_ids : coreProgram.map Fn.id = List.range' 1 core_count% := by native_decide
 
 end
 end LeanVM.Guest

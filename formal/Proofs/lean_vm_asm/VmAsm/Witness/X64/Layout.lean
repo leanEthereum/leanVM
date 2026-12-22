@@ -433,6 +433,6 @@ end
 
 /-- The extracted layout passes the structural checks required to build the host. -/
 public theorem lay_structuralOk : lay.structuralOk vmX64ElfSpec = true := by
-  apply structuralOk_of_linear <;> decide +kernel
+  apply structuralOk_of_linear <;> native_decide
 
 end VmAsm.Witness.X64

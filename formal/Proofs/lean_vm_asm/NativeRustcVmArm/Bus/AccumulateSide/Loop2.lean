@@ -43,14 +43,14 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   have hok := (h.inputOk (a, busLayoutBytes) (by simp [a, inputs])).1
   have hmax := tableCountBound h
-  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 72 + 16 * j + 16 ≤ 968; omega) (by decide))
+  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 72 + 16 * j + 16 ≤ 968; omega) (by native_decide))
   have hptr : (m.regs.getXReg .X25).toBitVec = p + BitVec.ofNat 64 8 := by
-    rw [Holds.regv hst.hd (i := 34) (by decide)]
+    rw [Holds.regv hst.hd (i := 34) (by native_decide)]
     change a + BitVec.ofNat 64 (80 + 16 * j) = p + BitVec.ofNat 64 8
     dsimp only [p]
     rw [NativeRustcVm.addr_add_add, show 72 + 16 * j + 8 = 80 + 16 * j by omega]
   have hm : Match env sP m := matchR h hst.fr.sp hptr
-  have hh := hst.lift (by decide) 0 rs
+  have hh := hst.lift (by native_decide) 0 rs
   have hj' : j < SL.tables.size := h.sl_size ▸ hj
   obtain ⟨hs, hi, hsw, hiw⟩ := tb_p h hj'
   have hread (i : Nat) (hb : i + 8 ≤ 16) :
@@ -61,24 +61,24 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [NativeRustcVm.addr_add_add,
       word_in h hst.fr (n := busLayoutBytes) (by simp [a, inputs]) (by change _ ≤ 968; omega)]
   have hc : ((Sym.load 1 0 8).eval env).toNat = SL.tables[j].variableCount := by
-    rw [hread 0 (by decide), Nat.add_zero, hsw, UInt64.toNat_toBitVec, Nat.toUInt64,
+    rw [hread 0 (by native_decide), Nat.add_zero, hsw, UInt64.toNat_toBitVec, Nat.toUInt64,
       UInt64.toNat_ofNat_of_lt' hs]
   have hidx : ((Sym.load 1 8 8).eval env).toNat = SL.tables[j].index := by
-    rw [hread 8 (by decide), show 72 + 16 * j + 8 = 80 + 16 * j by omega, hiw,
+    rw [hread 8 (by native_decide), show 72 + 16 * j + 8 = 80 + 16 * j by omega, hiw,
       UInt64.toNat_toBitVec, Nat.toUInt64, UInt64.toNat_ofNat_of_lt' hi]
   have hn : ((Sym.reg .X28).eval env).toNat = (stackArg m0 48).toNat := by
-    rw [Holds.evc hh (i := 14) (by decide), UInt64.toNat_toBitVec]; rfl
-  have ha : (Sym.reg .X27).eval env = (stackArg m0 40).toBitVec := Holds.evc hh (i := 13) (by decide)
+    rw [Holds.evc hh (i := 14) (by native_decide), UInt64.toNat_toBitVec]; rfl
+  have ha : (Sym.reg .X27).eval env = (stackArg m0 40).toBitVec := Holds.evc hh (i := 13) (by native_decide)
   let D := tableEqKept.filter (fun p ↦ p.1 != .reg .X25)
   refine St.run (A := 0) (rs := rs) (sz := [368, 16]) h.stack rfl
-    (b23_in_code.trans hp.1 (by simp [b23])) run_b23 hst.fr hh hwf hm rfl (by decide)
-    (D' := D) (E := [(.reg .X25, 34)]) (by decide) (by decide) (fun st hm' ↦ ?_) ?_
+    (b23_in_code.trans hp.1 (by simp [b23])) run_b23 hst.fr hh hwf hm rfl (by native_decide)
+    (D' := D) (E := [(.reg .X25, 34)]) (by native_decide) (by native_decide) (fun st hm' ↦ ?_) ?_
   · apply holds_reg hm' rfl
     change UInt64.ofBitVec (p + BitVec.ofNat 64 8) = _
-    rw [← hptr, Holds.regv hst.hd (i := 34) (by decide), UInt64.ofBitVec_toBitVec]
+    rw [← hptr, Holds.regv hst.hd (i := 34) (by native_decide), UInt64.ofBitVec_toBitVec]
   · intro st hm' pc hs'
     have hkeep : St m0 (TV SL m0 L rows bl Fm j) tableEqKept st.data :=
-      ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
+      ⟨hs'.fr, Holds.sub hs'.hd (by native_decide)⟩
     have h0 : st.data.regs.X0.toBitVec = frameWord m0 248 := hm'.regs .X0 _ rfl
     have h1 : st.data.regs.X1.toNat = (stackArg m0 48).toNat - SL.tables[j].variableCount := by
       change (st.data.regs.getXReg .X1).toBitVec.toNat = _
@@ -89,8 +89,8 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     have h3 : st.data.regs.X3.toBitVec = if (stackArg m0 48).toNat < SL.tables[j].variableCount
         then 8#64 else (stackArg m0 40).toBitVec + BitVec.ofNat 64 (24 * SL.tables[j].variableCount) := by
       rw [show st.data.regs.X3 = st.data.regs.getXReg .X3 from rfl, hm'.regs .X3 _ rfl]
-      have e13 : (Sym.reg .X13).eval env = 8#64 := Holds.evc hh (i := 37) (by decide)
-      have e26 : (Sym.reg .X26).eval env = 24#64 := Holds.evc hh (i := 36) (by decide)
+      have e13 : (Sym.reg .X13).eval env = 8#64 := Holds.evc hh (i := 37) (by native_decide)
+      have e26 : (Sym.reg .X26).eval env = 24#64 := Holds.evc hh (i := 36) (by native_decide)
       have he : (Sym.ite (.cmp .ult .W64 (.reg .X28) (.load 1 0 8)) (.reg .X13)
           (.bin .add .W64 (.bin .mul .W64 (.load 1 0 8) (.reg .X26)) (.reg .X27))).eval env =
           (Sym.ite (.cmp .ult .W64 (.reg .X28) (.load 1 0 8)) (.reg .X13)
@@ -101,10 +101,10 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       change (st.data.regs.getXReg .X4).toBitVec.toNat = _
       rw [hm'.regs .X4 _ rfl, ev_satSub, hn, hc]
     rw [show k + b23Offset + b23.length = k + b24Offset by rw [Nat.add_assoc, b23_next]] at pc
-    refine St.eqLocalFrame h hee hkeep (by decide) SL.tables[j] (by decide) pc
+    refine St.eqLocalFrame h hee hkeep (by native_decide) SL.tables[j] (by native_decide) pc
       h0 h1 h2 h3 h4 fun m' hs' hv hchg ↦ ?_
-    have hG' := tableFormsOnStack h (sameLocalCall h.stack hkeep.fr.sp le_ee (by decide) hchg)
-      (forms_wrOk h (.inl rfl) hm' hwf (by decide) hG)
+    have hG' := tableFormsOnStack h (sameLocalCall h.stack hkeep.fr.sp le_ee (by native_decide) hchg)
+      (forms_wrOk h (.inl rfl) hm' hwf (by native_decide) hG)
     exact cont m' hs' (by simpa [tsl, tsel, Array.getD_eq_getD_getElem?, hj'] using hv) hG'
 
 end

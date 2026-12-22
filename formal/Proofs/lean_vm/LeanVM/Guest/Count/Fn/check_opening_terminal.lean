@@ -30,7 +30,7 @@ noncomputable def kCsW (op : Opcode) : ℕ :=
 theorem cs_okW_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all (fun op =>
     (List.range 31).all fun κ => kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) =
       true := by
-  decide +kernel
+  native_decide
 
 theorem cs_okW (op : Opcode) : (List.range 31).all (fun κ =>
     kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) = true :=

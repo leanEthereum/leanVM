@@ -265,12 +265,12 @@ theorem writers (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c 
     rcases cases_m m hm with h | ⟨h1, h2⟩ | ⟨c, hc, ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩⟩
     · have hr : S.region m = 0 := by unfold Segs.region; rw [hRX, ite_pos' h]
       rw [hr, slOf_rx h]
-      exact ⟨fun _ => (hrx m h).1, fun h => absurd h (by decide)⟩
+      exact ⟨fun _ => (hrx m h).1, fun h => absurd h (by native_decide)⟩
     · have hr : S.region m = 1 := by
         unfold Segs.region; rw [hRX, hRS, ite_neg' (by omega), ite_pos' h2]
       rw [hr, slOf_rs h1 h2]
       have := (hrs (m - lg σ 2) (by omega)).1
-      exact ⟨fun h => absurd h (by decide), fun _ => ⟨by omega, by omega⟩⟩
+      exact ⟨fun h => absurd h (by native_decide), fun _ => ⟨by omega, by omega⟩⟩
     · have h0 := S.a0_le c
       rw [hRX, hRS] at h0
       have hk := S.kid_eq (m := S.a c + j) (by rw [hS, segsOf_NC]; exact hc) (by omega)
@@ -280,7 +280,7 @@ theorem writers (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c 
         rw [hRX, hRS, ite_neg' (by omega), ite_neg' (by omega), hk, hS, segsOf_ex,
           ite_pos' (by omega)]
       rw [hr, slOf_x hc hj]
-      exact ⟨fun _ => (kid_wx MF hK hc hj).1, fun h => absurd h (by decide)⟩
+      exact ⟨fun _ => (kid_wx MF hK hc hj).1, fun h => absurd h (by native_decide)⟩
     · have h0 := S.a0_le c
       rw [hRX, hRS] at h0
       have hk := S.kid_eq (m := S.a c + (K c).ex + j) (by rw [hS, segsOf_NC]; exact hc)
@@ -291,7 +291,7 @@ theorem writers (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c 
           ite_neg' (by omega)]
       rw [hr, slOf_s hc hj]
       have := (kid_ws MF hK hc hj).1
-      exact ⟨fun h => absurd h (by decide), fun _ => ⟨by omega, by omega⟩⟩
+      exact ⟨fun h => absurd h (by native_decide), fun _ => ⟨by omega, by omega⟩⟩
   · -- one mark, a gap-walked list: increasing slots
     have hle1 := (S.wmark_range (m := m₁) (by rw [htot]; omega)).1
     rcases cases_m m₂ hm₂ with h | ⟨h1, h2⟩ | ⟨c, hc, ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩⟩

@@ -216,7 +216,7 @@ limbs zero. -/
 theorem osPerm_two_limb2 {a b c d z cap out : ℕ} (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
     (h : StmtOk C rd σ (osPerm 2 [a, b, c, d] z cap out)) :
     (σ (.n a)).limb 2 = 0 ∧ (σ (.n c)).limb 2 = 0 := by
-  have ho := (holds_keccak_permA (rd := rd) (σ := σ) (osPerm_len (k := 2) (by decide)
+  have ho := (holds_keccak_permA (rd := rd) (σ := σ) (osPerm_len (k := 2) (by native_decide)
     (xs := [a, b, c, d]) rfl z cap) (by simp [osRun]) hz).mp h
   exact ⟨by simpa [rateIns] using ho.1 ⟨0, by decide⟩, by simpa [rateIns] using ho.1 ⟨2, by decide⟩⟩
 

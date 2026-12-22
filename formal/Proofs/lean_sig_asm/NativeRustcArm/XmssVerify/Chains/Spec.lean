@@ -45,7 +45,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
       Eventually (step1 NativeRustcArm.Host.exe)
         (fun st ↦ st.pc = r.pc b39Offset ∧
           r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m, r.pc b10Offset⟩
-  | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
+  | 0, _, _, _, hn, _, _, _, _ => absurd hn (by native_decide)
   | n + 1, i, m, hin, _, hK, h28, h10, h12 => by
     have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
@@ -70,7 +70,7 @@ variable [NativeRustcArm.Host] in
 /-- **Region 4, the chains**: from `AtChains x` at `b10` to `AtLeaf` of the chain ends at `b39`. -/
 theorem chains_spec : ChainsSpec := by
   intro x r hp hc hpre m ⟨hx, hF, hI, hX, h28, h10, h12, h19, h23, h24, h26, w8, w448, hbe⟩
-  exact chains_loop hp hc hpre hx 80 0 rfl (by decide)
+  exact chains_loop hp hc hpre hx 80 0 rfl (by native_decide)
     ⟨hF, hI, w8, w448, hbe, hX, fun _ h ↦ absurd h (by simp), h19, h23, h24, h26⟩ h28 h10 h12
 
 end

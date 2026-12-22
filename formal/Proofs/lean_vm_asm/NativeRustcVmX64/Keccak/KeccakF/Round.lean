@@ -61,18 +61,18 @@ theorem round_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
   refine exec_then hk body hwf nofun hm fun st hm' hpc => .done _ ⟨?_, ?_⟩
   · obtain ⟨hregs, hslots⟩ := body_lanes body hm' hb0 hA.regs
       (allOf_imp (fun p _ h => load_of_wordAt (r := 0) h) hA.slots) hrcl
-    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by decide
-    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by decide
+    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by native_decide
+    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by native_decide
     have hsv := hA.saved
     simp only [AllOf, savedSlots] at hsv
     obtain ⟨s0, s1, s2, s3, s4, s5, -⟩ := hsv
-    refine ⟨(hm'.regs .rsp _ rfl).trans rfl, ?_, wordAt_keep hm' hb0 (by decide) rfl hA.ptr,
+    refine ⟨(hm'.regs .rsp _ rfl).trans rfl, ?_, wordAt_keep hm' hb0 (by native_decide) rfl hA.ptr,
       ?_, ?_,
-      ⟨wordAt_keep hm' hb0 (by decide) rfl s0, wordAt_keep hm' hb0 (by decide) rfl s1,
-        wordAt_keep hm' hb0 (by decide) rfl s2, wordAt_keep hm' hb0 (by decide) rfl s3,
-        wordAt_keep hm' hb0 (by decide) rfl s4, wordAt_keep hm' hb0 (by decide) rfl s5, trivial⟩,
-      bytesAt_keep hm' hb0 (by rw [length_rcBytes]; decide) (by rw [length_rcBytes]; rfl) hA.rc,
-      fun p hp => (same_region hm' hwf hb0 (by decide) (by decide) p hp).trans (hA.same p hp),
+      ⟨wordAt_keep hm' hb0 (by native_decide) rfl s0, wordAt_keep hm' hb0 (by native_decide) rfl s1,
+        wordAt_keep hm' hb0 (by native_decide) rfl s2, wordAt_keep hm' hb0 (by native_decide) rfl s3,
+        wordAt_keep hm' hb0 (by native_decide) rfl s4, wordAt_keep hm' hb0 (by native_decide) rfl s5, trivial⟩,
+      bytesAt_keep hm' hb0 (by rw [length_rcBytes]; native_decide) (by rw [length_rcBytes]; rfl) hA.rc,
+      fun p hp => (same_region hm' hwf hb0 (by native_decide) (by native_decide) p hp).trans (hA.same p hp),
       fun p h => hm'.kept hwf p (hA.kept p h)⟩
     · rw [hm'.regs .rax _ rfl]
       sym_simp

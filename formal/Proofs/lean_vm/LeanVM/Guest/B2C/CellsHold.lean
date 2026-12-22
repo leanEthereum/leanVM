@@ -41,7 +41,7 @@ theorem packC_digit : ∀ (l : List ℕ), (∀ c ∈ l, c < 65536) → ∀ k (hk
     rw [List.getElem_cons_succ]
     show (c + packC cs * 65536) / 65536 ^ (k + 1) % 65536 = cs[k]
     rw [Nat.pow_succ, Nat.mul_comm (65536 ^ k), ← Nat.div_div_eq_div_mul,
-      Nat.add_mul_div_right _ _ (by decide), Nat.div_eq_of_lt hc, Nat.zero_add]
+      Nat.add_mul_div_right _ _ (by native_decide), Nat.div_eq_of_lt hc, Nat.zero_add]
     exact ih
 
 theorem insC_get : ∀ {v c : ℕ} (ps : List (ℕ × ℕ × ℕ)), insC v ps = some c → ∃ j, (v, c, j) ∈ ps

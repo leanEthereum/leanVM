@@ -157,7 +157,7 @@ theorem vtAllocVars_Z : vtAllocVars.getD 126 0 = (val% «verify_tables» "zc_rou
     (val% «verify_tables» "zc_cprod") ∧
     vtAllocVars.getD 128 0 = (val% «verify_tables» "zc_rk") ∧ vtAllocVars.getD 129 0 = (val% «verify_tables» "zc_peq") ∧
     vtAllocVars.getD 16 0 = (val% «verify_tables» "zeta1") := by
-  decide +kernel
+  native_decide
 
 /-- **The table sumcheck's buffers' pointers.** -/
 theorem vtAB_zPtrs :
@@ -171,10 +171,10 @@ theorem vtAB_zPtrs :
       vtAllocVars.getD j 0 = d → j < 130 → σh (.n d) = ptr (H.ownJ fs fp j) := by
     intro p d j k heq hj hj'
     rw [vt_allocAt hl p heq, ← hj, vtWb_alloc H cert fs fp hj']
-  exact ⟨e (pos% «verify_tables» "zc_rounds") _ 126 105 (by decide +kernel) a5 (by norm_num),
-    e (pos% «verify_tables» "zc_cprod") _ 127 35 (by decide +kernel) a6 (by norm_num),
-    e (pos% «verify_tables» "zc_rk") _ 128 34 (by decide +kernel) a7 (by norm_num),
-    e (pos% «verify_tables» "zc_peq") _ 129 35 (by decide +kernel) a8 (by norm_num)⟩
+  exact ⟨e (pos% «verify_tables» "zc_rounds") _ 126 105 (by native_decide) a5 (by norm_num),
+    e (pos% «verify_tables» "zc_cprod") _ 127 35 (by native_decide) a6 (by norm_num),
+    e (pos% «verify_tables» "zc_rk") _ 128 34 (by native_decide) a7 (by norm_num),
+    e (pos% «verify_tables» "zc_peq") _ 129 35 (by native_decide) a8 (by norm_num)⟩
 
 /-- The batching challenge's statements evaluation does not settle: its permutation. -/
 noncomputable def vtXiRest : List Stmt := [
@@ -184,7 +184,7 @@ noncomputable def vtXiRest : List Stmt := [
       (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags)]
 
 theorem vtXiRest_eq : stmtsEqb (((vtAt vtXiLo).take (vtXiHi - vtXiLo)).filter (fun s ↦ !autoB s)) vtXiRest = true := by
-  decide +kernel
+  native_decide
 
 /-- **The batching challenge**: its permutation's run is the state the rounds start from. -/
 theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
@@ -195,10 +195,10 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
   have z := vt_zeros (rd := rd) (w := vtWb H cert fs fp) hl
   have p5 := vtc_packTop (rd := rd) (wo := vtWb H cert fs fp) hl (x := .n (val% «verify_tables» "x@5"))
     (b := (val% «verify_tables» "x@5") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@5") + 1) (by simp)
-    (by decide +kernel)
+    (by native_decide)
   have p6 := vtc_packTop (rd := rd) (wo := vtWb H cert fs fp) hl (x := .n (val% «verify_tables» "x@6"))
     (b := (val% «verify_tables» "x@6") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@6") + 1) (by simp)
-    (by decide +kernel)
+    (by native_decide)
   have hk : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
       .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n vtZ, .n (vtZ + 1),
       .n (vtZ + 2), .n (vtZ + 3)] ++ vRun (val% «verify_tables» "nxt[8]@1") 5, (σh v).limb 2 = 0 := by
@@ -219,7 +219,7 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
     refine VtHS.of_vsh (vt_blockR hl vtXiLo (vtXiHi - vtXiLo) vtXiRest vtXiRest_eq fun s hs _ ↦ ?_)
     simp only [vtXiRest, List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs
-    exact vtB_keccakAt hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel) rfl rfl
+    exact vtB_keccakAt hl (pos% «verify_tables» "nxt[0]@2") (by native_decide) rfl rfl
       ⟨z 0 (by norm_num), z 1 (by norm_num)⟩ hk
   have p0 : σh (.n (val% «verify_tables» "sp@1")) = ptr B.fsE := vtAB_param (by norm_num)
   have p1 : σh (.n (val% «verify_tables» "cursor@1")) = ptr B.cur := vtAB_param (by norm_num)
@@ -252,15 +252,15 @@ theorem vtAB_target (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S)
   obtain ⟨-, -, -, -, T0, T1, T2, -⟩ := vtB_complete (vtAB_hyp h hs M)
   dsimp only at T0 T1 T2
   have p0 : σh (.n (val% «verify_tables» "zc_xi_pows[0]")) = σh (.n (val% «verify_tables» "challenge@1")) ^ 0 :=
-    (zK hl (pos% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "zc_xi_pows[0]") (word 1 0) (by decide +kernel)).trans (word_one.trans (pow_zero _).symm)
+    (zK hl (pos% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "zc_xi_pows[0]") (word 1 0) (by native_decide)).trans (word_one.trans (pow_zero _).symm)
   have p1 : σh (.n (val% «verify_tables» "zc_xi_pows[1]")) = σh (.n (val% «verify_tables» "challenge@1")) ^ 1 := by
-    rw [zM hl (pos% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "challenge@1") (by omega) (by omega) (by decide +kernel), p0, pow_zero, one_mul, pow_one]
+    rw [zM hl (pos% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "challenge@1") (by omega) (by omega) (by native_decide), p0, pow_zero, one_mul, pow_one]
   have p2 : σh (.n (val% «verify_tables» "zc_xi_pows[2]")) = σh (.n (val% «verify_tables» "challenge@1")) ^ 2 := by
-    rw [zM hl (pos% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "challenge@1") (by omega) (by omega) (by decide +kernel), p1, ← pow_succ]
-  rw [zA hl (pos% «verify_tables» "bus_target@3") (val% «verify_tables» "bus_target@3") (val% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@3~0") (by decide +kernel), zA hl (pos% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@1") (val% «verify_tables» "bus_target@2~0") (by decide +kernel),
-    zM hl (pos% «verify_tables» "bus_target@1") (val% «verify_tables» "bus_target@1") (val% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "bus_table_total[0]") (by omega) (by omega) (by decide +kernel),
-    zM hl (pos% «verify_tables» "bus_target@2~0") (val% «verify_tables» "bus_target@2~0") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "bus_table_total[1]") (by omega) (by omega) (by decide +kernel),
-    zM hl (pos% «verify_tables» "bus_target@3~0") (val% «verify_tables» "bus_target@3~0") (val% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "bus_table_total[2]") (by omega) (by omega) (by decide +kernel), p0, p1, p2, ex]
+    rw [zM hl (pos% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "challenge@1") (by omega) (by omega) (by native_decide), p1, ← pow_succ]
+  rw [zA hl (pos% «verify_tables» "bus_target@3") (val% «verify_tables» "bus_target@3") (val% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@3~0") (by native_decide), zA hl (pos% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@2") (val% «verify_tables» "bus_target@1") (val% «verify_tables» "bus_target@2~0") (by native_decide),
+    zM hl (pos% «verify_tables» "bus_target@1") (val% «verify_tables» "bus_target@1") (val% «verify_tables» "zc_xi_pows[0]") (val% «verify_tables» "bus_table_total[0]") (by omega) (by omega) (by native_decide),
+    zM hl (pos% «verify_tables» "bus_target@2~0") (val% «verify_tables» "bus_target@2~0") (val% «verify_tables» "zc_xi_pows[1]") (val% «verify_tables» "bus_table_total[1]") (by omega) (by omega) (by native_decide),
+    zM hl (pos% «verify_tables» "bus_target@3~0") (val% «verify_tables» "bus_target@3~0") (val% «verify_tables» "zc_xi_pows[2]") (val% «verify_tables» "bus_table_total[2]") (by omega) (by omega) (by native_decide), p0, p1, p2, ex]
   refine vt_target_eq H _ _ _ ?_ ?_ ?_
   · rw [T0, vtAB_busH_totals hx5]
     simp only [List.getD_cons_zero]
@@ -311,7 +311,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (rd := rd)
   obtain ⟨-, -, -, -, a16⟩ := vtAllocVars_Z
   have g := vt_goodAt (rd := rd) (w := vtWb H cert fs fp) hl (pos% «verify_tables» "s47.i0:fs_store.s1#0")
-    (.atom (.frameAddr (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@2") 13))) (by decide +kernel)
+    (.atom (.frameAddr (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@2") 13))) (by native_decide)
   simp only [GoodS, fixNe, Good] at g
   have e2355 : σh (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) := by
     rw [g]; exact (vtWb_frames H cert fs fp).1

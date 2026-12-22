@@ -44,7 +44,7 @@ structure Inv (m : MachineData) (i : Nat) (s : MachineData) : Prop where
 variable [Host] {k : Nat}
 
 private theorem place (hp : Placed code k) {b : List Directive} {j : Nat}
-    (h : b.IsInfixAt code j) (hn : b ≠ [] := by decide) :
+    (h : b.IsInfixAt code j) (hn : b ≠ [] := by native_decide) :
     b.IsInfixAt Host.prog (k + j) := h.trans hp.1 (by simpa using hn)
 
 abbrev Post (m : MachineData) (s : MachineState) := s.pc = retOf m ∧ ProdEPost m s.data
@@ -52,7 +52,7 @@ abbrev Post (m : MachineData) (s : MachineState) := s.pc = retOf m ∧ ProdEPost
 private theorem finish (hp : Placed code k) {m : MachineData} (hpre : ProdEPre m)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b6Offset))
     (h : Inv m (len m) s.data) : Eventually (step1 Host.exe) (Post m) s := by
-  have g : Field.Geo m 96 prodEStack := ⟨hpre.1, by decide, by decide⟩
+  have g : Field.Geo m 96 prodEStack := ⟨hpre.1, by native_decide, by decide⟩
   obtain ⟨hr, hn⟩ := hpre.2.2.2.2
   obtain ⟨s, pc⟩ := s
   dsimp only at hpc h
@@ -67,7 +67,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hpre : ProdEPre m
   let env := Field.dataEnv m s 96 m.regs.X0.toBitVec 24
   have lw := loadEW (env := env) (r := 0) (o := 8) h.product
   have res := writeEW (r := 1) (o := 0) (n := 24) hm
-    (show env.regions[1]? = some (m.regs.X0.toBitVec, 24) from rfl) (by decide)
+    (show env.regions[1]? = some (m.regs.X0.toBitVec, 24) from rfl) (by native_decide)
     (after_eq run_b6 ▸ h0) (after_eq run_b6 ▸ h1) (after_eq run_b6 ▸ h2)
   show EWAt s'.data.dmem m.regs.X0.toBitVec _
   rw [prodE_eq_acc]
@@ -90,18 +90,18 @@ private theorem doMul
     {Q : MachineState → Prop} (cont : ∀ s', s'.pc = next → Inv m (i + 1) s'.data →
       Eventually (step1 Host.exe) Q s') : Eventually (step1 Host.exe) Q s := by
   obtain ⟨hr, hoff, hv⟩ := hb.inputEW g hc hi
-  have r0 := hb.localEW g (o := 8) (C := ewMulStack) (by decide) (by decide)
-  have r1 := hb.localEW g (o := 32) (C := ewMulStack) (by decide) (by decide)
+  have r0 := hb.localEW g (o := 8) (C := ewMulStack) (by native_decide) (by native_decide)
+  have r1 := hb.localEW g (o := 32) (C := ewMulStack) (by native_decide) (by native_decide)
   have hcall : EWMulPre s.data := by
-    refine ⟨hb.stackOk g.ok rfl (by decide), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hb.stackOk g.ok rfl (by native_decide), ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hx]; exact r0.1
     · rw [hx]; exact r0.2
     · rw [hy]; exact r1.1
     · rw [hy]; exact r1.2
     · rwa [hz]
-    · rw [hz]; exact hb.offCallee g (by decide) hoff
+    · rw [hz]; exact hb.offCallee g (by native_decide) hoff
   refine call_then hpc hmul hcall fun s' hp' hpost ↦ cont s' hp' ⟨?_, ?_, ?_⟩
-  · exact hb.mulLocal g (by decide) (by decide)
+  · exact hb.mulLocal g (by native_decide) (by native_decide)
       (fun p hp ↦ ⟨by have := (scratch_before_slots p hp).1; omega, (scratch_before_slots p hp).2⟩) hx hpost
   · exact ⟨(hpost.2.2.1 .X19 rfl).trans ha.out, (hpost.2.2.1 .X20 rfl).trans ha.arr,
       (hpost.2.2.1 .X21 rfl).trans ha.count⟩
@@ -121,11 +121,11 @@ private theorem mulStep
     (facts : Prep S (24 * i)) {Q : MachineState → Prop}
     (cont : ∀ s', s'.pc = Host.addrOf (j + ds.length) → Inv m (i + 1) s'.data →
       Eventually (step1 Host.exe) Q s') : Eventually (step1 Host.exe) Q s := by
-  obtain ⟨wf, hm⟩ := h.body.exit_match g.ok (by decide) rfl
+  obtain ⟨wf, hm⟩ := h.body.exit_match g.ok (by native_decide) rfl
   obtain ⟨hsp, hregs, h0, h1, h2, hw, hlow, hmid, hhigh⟩ := facts
   refine exec_at hk run wf hpc hm fun s1 hm1 hp1 ↦ ?_
   have hb := (h.body.of_scratch g (o := 32) (n := 32) hm1 hsp
-    (fun r hr _ ↦ hregs r (mem_calleeRegs hr)) hw (by decide) scratch_before_slots).1
+    (fun r hr _ ↦ hregs r (mem_calleeRegs hr)) hw (by native_decide) scratch_before_slots).1
   have args : Args m s1.data := by
     refine ⟨?_, ?_, ?_⟩
     · exact (Match.reg_eq hm hm1 rfl (hregs .X19 (mem_calleeRegs rfl))).trans h.args.out
@@ -137,7 +137,7 @@ private theorem mulStep
   have lw := loadEW (env := frameEnv m s.data 96) (r := 0) (o := 8) h.product
   have res := writeEW (r := 0) (o := 32) (n := 96) hm1
     (show (frameEnv m s.data 96).regions[0]? = some (stackBelow m 96, 96) from rfl)
-    (by decide) hlow hmid hhigh
+    (by native_decide) hlow hmid hhigh
   have hc' : EWAt s1.data.dmem (localAddr m 32) (acc m i) := by
     simpa only [Sym.eval, lw.1, show (frameEnv m s.data 96).load 0 16 8 = _ from lw.2.1,
       show (frameEnv m s.data 96).load 0 24 8 = _ from lw.2.2, UInt64.ofBitVec_toBitVec] using res
@@ -157,7 +157,7 @@ private theorem checkLength {m : MachineData} (g : Field.Geo m 96 prodEStack)
     (yes : ∀ s', s'.pc = Labels.label l → len m = i → Inv m i s'.data → Eventually (step1 Host.exe) Q s')
     (no : ∀ s', s'.pc = Host.addrOf (j + ds.length) → len m ≠ i → Inv m i s'.data →
       Eventually (step1 Host.exe) Q s') (hi : i < 2 ^ 64) : Eventually (step1 Host.exe) Q s := by
-  obtain ⟨wf, hm⟩ := h.body.exit_match g.ok (by decide) rfl
+  obtain ⟨wf, hm⟩ := h.body.exit_match g.ok (by native_decide) rfl
   refine exec_at hf run wf hp hm fun s' hm' hp' ↦ ?_
   have hb := h.body.of_block hm hm' wf rfl (by
     simp only [keepsAll, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, hw,
@@ -187,7 +187,7 @@ theorem prodE_spec (hp : Placed code k)
     Spec (Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost := by
   intro m hpre
   rw [hp.label entry_at]
-  have g : Field.Geo m 96 prodEStack := ⟨hpre.1, by decide, by decide⟩
+  have g : Field.Geo m 96 prodEStack := ⟨hpre.1, by native_decide, by decide⟩
   have hn : 2 ≤ len m := hpre.2.1
   have hN : len m ≤ 4 := hpre.2.2.1
   have hc := hpre.2.2.2.1
@@ -200,7 +200,7 @@ theorem prodE_spec (hp : Placed code k)
     (Field.reg_word hm0 (r := .X20) rfl).trans (UInt64.ofBitVec_toBitVec _),
     (Field.reg_word hm0 (r := .X21) rfl).trans (UInt64.ofBitVec_toBitVec _)⟩
   have res := writeEW (r := 0) (o := 32) (n := 96) hm0
-    (show (frameEnv m m 96).regions[0]? = some (stackBelow m 96, 96) from rfl) (by decide)
+    (show (frameEnv m m 96).regions[0]? = some (stackBelow m 96, 96) from rfl) (by native_decide)
     (after_eq run_b0 ▸ hw0) (after_eq run_b0 ▸ hw1) (after_eq run_b0 ▸ hw2)
   have one : EWAt s0.data.dmem (localAddr m 32) (acc m 0) := res
   refine doMul hmul g hc (i := 0) (by omega) hb args ?_ ?_ ?_ one pc0 fun s1 pc1 inv1 ↦ ?_
@@ -209,13 +209,13 @@ theorem prodE_spec (hp : Placed code k)
   · rw [Nat.mul_zero, add_ofNat_zero]; exact hm0.regs .X2 _ rfl
   refine mulStep hmul g hc (i := 1) (by omega) inv1 (place hp b1_in_code) pc1 run_b1
     (after_eq run_b1 ▸ prep1) fun s2 pc2 inv2 ↦ ?_
-  refine checkLength g inv2 (place hp b2_in_code) pc2 run_b2 (by decide +kernel) rfl rfl ?_ ?_ (by decide)
+  refine checkLength g inv2 (place hp b2_in_code) pc2 run_b2 (by native_decide) rfl rfl ?_ ?_ (by native_decide)
   · intro s' hs' hn' hi'
     exact finish hp hpre (hs'.trans (hp.label label_3_at)) (hn'.symm ▸ hi')
   · intro s3 pc3 ne2 inv3
     refine mulStep hmul g hc (i := 2) (by omega) inv3 (place hp b3_in_code) pc3 run_b3
       (after_eq run_b3 ▸ prep3) fun s4 pc4 inv4 ↦ ?_
-    refine checkLength g inv4 (place hp b4_in_code) pc4 run_b4 (by decide +kernel) rfl rfl ?_ ?_ (by decide)
+    refine checkLength g inv4 (place hp b4_in_code) pc4 run_b4 (by native_decide) rfl rfl ?_ ?_ (by native_decide)
     · intro s' hs' hn' hi'
       exact finish hp hpre (hs'.trans (hp.label label_3_at)) (hn'.symm ▸ hi')
     · intro s5 pc5 ne3 inv5

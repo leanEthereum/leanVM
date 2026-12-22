@@ -56,7 +56,7 @@ theorem and_self_eval [Labels] {env : Env} {x : Nat} (hx : (env.regs .r14).toNat
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)).eval env =
       decide (x = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-  exact beq_of_toNat hx (toNat_ofNat_lt (by decide))
+  exact beq_of_toNat hx (toNat_ofNat_lt (by native_decide))
 
 theorem eq_lit_eval [Labels] {env : Env} {x c : Nat} (hc : c < 2 ^ 64)
     (hx : (env.regs .r14).toNat = x) :
@@ -88,7 +88,7 @@ theorem fw_copy {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Machine
     (hbd : ∀ w ∈ Sy.mem, 976 + 8 * j ≤ w.off ∧ w.off + w.n ≤ 976 + 8 * j + 8) :
     Body m0 1968 busLayoutStack slots 8 st' ∧ SizesAt st'.dmem L bl m0 (j + 1) := by
   have hst := hpre.1
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hF := hpre.2.2.2.1
   have hs := sameOutside_sub hwf hm (r := 0) rfl (show 976 + 8 * j + 8 ≤ 1968 + 8 by omega)
@@ -120,7 +120,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
       SzDone L bl m0 st'.data) st := by
   have hst := hpre.1
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hblLen := hpre.2.2.2.2.1
   have hbl2 : 2 ≤ bl.length := by omega
@@ -188,7 +188,7 @@ theorem sizes_run (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
       SzDone L bl m0 st'.data) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b0Offset)⟩ := by
   have hst := hpre.1
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hF := hpre.2.2.2.1
   have hrsp := hst.1
@@ -203,7 +203,7 @@ theorem sizes_run (hp : Placed code k)
   obtain ⟨hpro1, hw1, hdi1, hdx1, hsi1, hbx1, hbp1, h12_1, h13_1, h14_1, h15_1⟩ :=
     after_eq run_b0 ▸ ok_b0
   have bd1 : Body m0 1968 busLayoutStack slots 0 st1.data :=
-    Body.of_prologue hst hN hwf0 hm1 hpro1 hw1 slots_le (by decide)
+    Body.of_prologue hst hN hwf0 hm1 hpro1 hw1 slots_le (by native_decide)
   have rg1 : Rg m0 st1.data := ⟨hm1.regs .rbx _ hbx1, hm1.regs .r12 _ h12_1,
     hm1.regs .r13 _ h13_1, hm1.regs .r14 _ h14_1, hm1.regs .rbp _ hbp1⟩
   have e15 : reg st1.data .r15 = reg m0 .rsi := hm1.regs .r15 _ h15_1
@@ -278,10 +278,10 @@ theorem sizes_run (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
     rcases hr with h | h | h | h | h <;> simp [h])
   have e15_4 : reg st4.data .r15 = reg m0 .rsi := by
-    have : reg st4.data .r15 = _ := hm4.regs .r15 (.ptr 1 0) (by decide +kernel)
+    have : reg st4.data .r15 = _ := hm4.regs .r15 (.ptr 1 0) (by native_decide)
     exact this.trans (eval_ptr rfl)
   simp only [PcOk] at hpc4
-  rw [eq_lit_eval (by decide) (e14 _ rg3)] at hpc4
+  rw [eq_lit_eval (by native_decide) (e14 _ rg3)] at hpc4
   by_cases h1 : nf m0 = 1
   · rw [decide_eq_true h1] at hpc4
     simp only [↓reduceIte] at hpc4
@@ -300,10 +300,10 @@ theorem sizes_run (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
     rcases hr with h | h | h | h | h <;> simp [h])
   have e15_5 : reg st5.data .r15 = reg m0 .rsi := by
-    have : reg st5.data .r15 = _ := hm5.regs .r15 (.ptr 1 0) (by decide +kernel)
+    have : reg st5.data .r15 = _ := hm5.regs .r15 (.ptr 1 0) (by native_decide)
     exact this.trans (eval_ptr rfl)
   simp only [PcOk] at hpc5
-  rw [eq_lit_eval (by decide) (e14 _ rg4)] at hpc5
+  rw [eq_lit_eval (by native_decide) (e14 _ rg4)] at hpc5
   by_cases h2 : nf m0 = 2
   · rw [decide_eq_true h2] at hpc5
     simp only [↓reduceIte] at hpc5

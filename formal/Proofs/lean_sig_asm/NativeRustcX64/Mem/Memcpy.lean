@@ -89,7 +89,7 @@ theorem finish {st : MachineState} (hp : Placed code k) (hpre : MemcpyPre m) (hd
     rw [inRange_iff hnd, toNat_add_ofNat _ _ (by have := hstk.2.1; omega)]
     omega
   refine Eventually.mono (ret_then (infix_of b8_in_code (by simp [b8]) hp) e8 rfl rfl rfl
-    (by decide) hd.pc hstk hd.rsp hslot) fun st' ⟨h1, h2, h3, h4, h5⟩ =>
+    (by native_decide) hd.pc hstk hd.rsp hslot) fun st' ⟨h1, h2, h3, h4, h5⟩ =>
     ⟨h1, h2, h4.trans hd.rax, ?_, ?_, hd.saved.trans h5⟩
   · rw [h3]
     exact hd.copied
@@ -183,7 +183,7 @@ theorem word_step (hp : Placed code k) (hpre : MemcpyPre m) (h8 : len m % 8 = 0)
   have hdi : (dst m + BitVec.ofNat 64 i).toNat = (dst m).toNat + i :=
     toNat_add_ofNat _ _ (by omega)
   let env := Env.ofMachine st.data [(dst m + BitVec.ofNat 64 i, 8), (src m + BitVec.ofNat 64 i, 8)]
-  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by decide) hle
+  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by native_decide) hle
   have hm : Match env sWord st.data := match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial
     trivial (loopAliases hI.toLoop rfl)
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) e7 hwf (fun _ h => nomatch h) hI.pc hm
@@ -195,7 +195,7 @@ theorem word_step (hp : Placed code k) (hpre : MemcpyPre m) (h8 : len m % 8 = 0)
   have hrcx : (st'.data.regs.get64 .rcx).toNat = i + 8 := by
     rw [hm'.regs .rcx _ rfl]
     exact toNat_add_lit hI.rcx (by omega)
-  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by decide))
+  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by native_decide))
   -- the word written
   have hw : ∀ j < 8, st'.data.dmem.get? (dst m + BitVec.ofNat 64 (i + j)) =
       some ((m.dmem.get? (src m + BitVec.ofNat 64 (i + j))).getD 0) := by
@@ -208,7 +208,7 @@ theorem word_step (hp : Placed code k) (hpre : MemcpyPre m) (h8 : len m % 8 = 0)
     rw [h]
     congr 1
     show byteOf (env.load 1 0 8) j = _
-    rw [byteOf_load hj (by decide), Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0,
+    rw [byteOf_load hj (by native_decide), Env.base_ofMachine _ _ _ _ rfl, Env.ofMachine_mem0,
       Nat.zero_add, addr_add, src_same hpre (by omega) (by omega) hI.same]
   have hout : ∀ a : BitVec 64, ¬((dst m).toNat + i ≤ a.toNat ∧ a.toNat < (dst m).toNat + i + 8) →
       st'.data.dmem.get? a = st.data.dmem.get? a := by
@@ -267,7 +267,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemcpyPre m) {i : Nat} {st : Mach
   have hdi : (dst m + BitVec.ofNat 64 i).toNat = (dst m).toNat + i :=
     toNat_add_ofNat _ _ (by omega)
   let env := Env.ofMachine st.data [(dst m + BitVec.ofNat 64 i, 1), (src m + BitVec.ofNat 64 i, 1)]
-  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by decide) hle
+  have hwf : env.WF := loopEnv_wf hpre hI.saved.2 (by native_decide) hle
   have hm : Match env sByte st.data := match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial
     trivial (loopAliases hI.toLoop rfl)
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) e3 hwf (fun _ h => nomatch h) hI.pc hm
@@ -279,7 +279,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemcpyPre m) {i : Nat} {st : Mach
   have hrcx : (st'.data.regs.get64 .rcx).toNat = i + 1 := by
     rw [hm'.regs .rcx _ rfl]
     exact toNat_add_lit' hI.rcx (by omega)
-  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by decide))
+  have hsaved : Saved m st'.data := hI.saved.trans (Match.saved hm hm' hwf rfl (by native_decide))
   have hw : ∀ j < 1, st'.data.dmem.get? (dst m + BitVec.ofNat 64 (i + j)) =
       some ((m.dmem.get? (src m + BitVec.ofNat 64 (i + j))).getD 0) := by
     intro j hj
@@ -291,7 +291,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemcpyPre m) {i : Nat} {st : Mach
     congr 1
     obtain rfl : j = 0 := by omega
     show byteOf (UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 (env.load 1 0 1))) 0 = _
-    rw [byteOf_movzb, byteOf_load (by decide) (by decide), Env.base_ofMachine _ _ _ _ rfl,
+    rw [byteOf_movzb, byteOf_load (by native_decide) (by native_decide), Env.base_ofMachine _ _ _ _ rfl,
       Env.ofMachine_mem0, addr_add, src_same hpre (by omega) (by omega) hI.same]
   have hout : ∀ a : BitVec 64, ¬((dst m).toNat + i ≤ a.toNat ∧ a.toNat < (dst m).toNat + i + 1) →
       st'.data.dmem.get? a = st.data.dmem.get? a := by
@@ -349,7 +349,7 @@ theorem byte_step (hp : Placed code k) (hpre : MemcpyPre m) {i : Nat} {st : Mach
       exact hp.label NativeRustcX64.Common.Memcpy.label_7_at
     · exact (keep (match_nil _) hm'' .rax rfl rfl).trans hrax
     · exact (keep (match_nil _) hm'' .rsp rfl rfl).trans hrsp
-    · exact hsaved.trans (Match.saved (match_nil _) hm'' (Env.wf_nil _) rfl (by decide))
+    · exact hsaved.trans (Match.saved (match_nil _) hm'' (Env.wf_nil _) rfl (by native_decide))
     · rw [hd]
       exact hc'
     · intro p hp'
@@ -385,7 +385,7 @@ theorem memcpy_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
   have hax : st0.data.regs.get64 .rax = dst m := by
     rw [hm0.regs .rax _ rfl]
     rfl
-  have hs0 : Saved m st0.data := Match.saved (match_nil m) hm0 (Env.wf_nil m) rfl (by decide)
+  have hs0 : Saved m st0.data := Match.saved (match_nil m) hm0 (Env.wf_nil m) rfl (by native_decide)
   /- From a state `st` after `b0`, its registers and memory as there: a block `ds` from `sNone`
   keeping RAX, RSI, RDX, RSP and the callee-saved registers. -/
   have step {ds : List Directive} {j : Nat} {S' : SState} {x : Exit} {st : MachineState}
@@ -444,7 +444,7 @@ theorem memcpy_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
     rename_i hal
     have h8 : len m % 8 = 0 := align_or hal
     refine step (infix_of b5_in_code (by simp [b5]) hp) e5 (fun _ h => nomatch h) rfl rfl rfl
-      rfl rfl (by decide) (hpc0.trans (hp.label NativeRustcX64.Common.Memcpy.label_4_at)) hst0 fun st5 hm5 hpc5 hst5 => ?_
+      rfl rfl (by native_decide) (hpc0.trans (hp.label NativeRustcX64.Common.Memcpy.label_4_at)) hst0 fun st5 hm5 hpc5 hst5 => ?_
     simp only [PcOk] at hpc5
     split at hpc5
     · rename_i hc
@@ -454,7 +454,7 @@ theorem memcpy_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       rw [hz hst0.2.2.1] at hc
       have hn : len m ≠ 0 := by simpa using hc
       refine step (infix_of b6_in_code (by simp [b6]) hp) e6 (fun _ h => nomatch h) rfl rfl rfl
-        rfl rfl (by decide) hpc5 hst5 fun st6 hm6 hpc6 hst6 => ?_
+        rfl rfl (by native_decide) hpc5 hst5 fun st6 hm6 hpc6 hst6 => ?_
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hst6
       refine word_loop (i := 0) hp hpre h8 ⟨⟨by omega, h1, h2, h3, ?_, h4, h5, ?_, ?_⟩, hpc6, rfl⟩
       · rw [hm6.regs .rcx _ rfl]
@@ -463,7 +463,7 @@ theorem memcpy_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       · exact sameOutside_of_eq h6 _
   · -- the byte loop
     refine step (infix_of b1_in_code (by simp [b1]) hp) e1 (fun _ h => nomatch h) rfl rfl rfl
-      rfl rfl (by decide) hpc0 hst0 fun st1 hm1 hpc1 hst1 => ?_
+      rfl rfl (by native_decide) hpc0 hst0 fun st1 hm1 hpc1 hst1 => ?_
     simp only [PcOk] at hpc1
     split at hpc1
     · rename_i hc
@@ -473,7 +473,7 @@ theorem memcpy_spec (hp : Placed code k) : Spec (label NativeRustcX64.Common.Mem
       rw [hz hst0.2.2.1] at hc
       have hn : len m ≠ 0 := by simpa using hc
       refine step (infix_of b2_in_code (by simp [b2]) hp) e2 (fun _ h => nomatch h) rfl rfl rfl
-        rfl rfl (by decide) hpc1 hst1 fun st2 hm2 hpc2 hst2 => ?_
+        rfl rfl (by native_decide) hpc1 hst1 fun st2 hm2 hpc2 hst2 => ?_
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hst2
       refine byte_loop (i := 0) hp hpre ⟨⟨by omega, h1, h2, h3, ?_, h4, h5, ?_, ?_⟩, hpc2⟩
       · rw [hm2.regs .rcx _ rfl]

@@ -155,7 +155,7 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
         dsimp only
         rcases hv : absorbD d sp x dsObserve with _ | v
         · dsimp only; kit_omega [sponge_atoms]
-        · have := ih cs ⟨v, rest, roots⟩ (spOK_of_absorbD hs (by decide) hv) (hrest.trans_lt hplen)
+        · have := ih cs ⟨v, rest, roots⟩ (spOK_of_absorbD hs (by native_decide) hv) (hrest.trans_lt hplen)
             (by simpa [commitShapes] using hr) hro hsk'
           have := Nat.mul_le_mul_left (queryShapes sk).length hrest
           dsimp only at *
@@ -209,7 +209,7 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
         dsimp only
         rcases hv : absorbD d sp (KeccakHash.digestHalves root).1 dsObserve with _ | v
         · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-        have hv' := spOK_of_absorbD hs (by decide) hv
+        have hv' := spOK_of_absorbD hs (by native_decide) hv
         have hB := absorbD_price_le hd hv' (KeccakHash.digestHalves root).2 dsObserve
         dsimp only
         rcases hw : absorbD d v (KeccakHash.digestHalves root).2 dsObserve with _ | u
@@ -225,7 +225,7 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
             subst hz
             exact hop
         have hR := ih [] ⟨u, rest, roots ++ [(root, h, w, row)]⟩
-          (spOK_of_absorbD hv' (by decide) hw) (hrest.trans_lt hplen) hl hro' hsk'
+          (spOK_of_absorbD hv' (by native_decide) hw) (hrest.trans_lt hplen) hl hro' hsk'
         have := Nat.mul_le_mul_left (queryShapes sk).length hrest
         have := (append_le [(root, h, w, row)] roots).trans
           (loop_mono (show roots.length ≤ 64 by omega) le_rfl)
@@ -417,7 +417,7 @@ theorem levelsKnown_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : �
       levelsKnown.c0.price logN index A levels n ≤ 2000000 * levels.length + 100000
   | _, _, [], _, _, _, _, _ => by rw [levelsKnown.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | _, A, [l], n, h, _, hA, hn => by
-    have := op_le_word (o := .divide) hn (b := 3) (by decide)
+    have := op_le_word (o := .divide) hn (b := 3) (by native_decide)
     rw [levelsKnown.c0.price_eq]
     simp only at *
     kit_omega [dec_atoms]
@@ -431,7 +431,7 @@ theorem levelsKnown_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : �
       (by simp only [List.length_cons]; omega)
       (by simp only [List.map_cons, List.sum_cons]; omega) (by omega)
     simp only [List.length_cons] at ih
-    have := op_le_word (o := .divide) hn (b := 3) (by decide)
+    have := op_le_word (o := .divide) hn (b := 3) (by native_decide)
     have := skFolds_le (k := l.fold) (by omega)
     have hfs := skFolds_length l.fold
     have := (length_le (skFolds l.fold) (by omega)).trans

@@ -51,7 +51,7 @@ theorem Ok.cl_wf {st : MachineData} {o : Nat} (hok : Ok m0 st o) {i : Nat} (hi :
   have hcn : (clA m0).toNat + 144648 ≤ 2 ^ 64 := hnw
   have ho : (off (clA m0) (8 + 904 * i)).toNat = (clA m0).toNat + (8 + 904 * i) := toNat_off (by omega)
   refine hok.wf1 h (mapped_off hm (by change 8 + 904 * i + 904 ≤ 144648; omega))
-    (noWrap_off' hnw (by decide) (by change 8 + 904 * i + 904 ≤ 144648; omega)) ?_
+    (noWrap_off' hnw (by native_decide) (by change 8 + 904 * i + 904 ≤ 144648; omega)) ?_
   have hap : NativeRustcVm.Apart (clA m0) 144648 (stackBelow m0 verifyStackedOpeningStack)
       (verifyStackedOpeningStack + 8) := ha
   unfold NativeRustcVm.Apart at hap ⊢
@@ -72,7 +72,7 @@ theorem Ok.sc_wf {st : MachineData} {o j : Nat} (hok : Ok m0 st o) (hj : j < cnt
   have hn' : (scA m0).toNat + scalesBytes ≤ 2 ^ 64 := hn
   have hs : NativeRustcVm.Apart (scA m0) scalesBytes (stackBelow m0 verifyStackedOpeningStack)
       (verifyStackedOpeningStack + 8) := h.so.1.2.2.2.2.1
-  refine hok.wf1 h (mapped_off h.so.1.1 (by omega)) (noWrap_off' hn (by decide) (by omega)) ?_
+  refine hok.wf1 h (mapped_off h.so.1.1 (by omega)) (noWrap_off' hn (by native_decide) (by omega)) ?_
   unfold NativeRustcVm.Apart at hs ⊢
   rw [toNat_off (by omega)]
   omega
@@ -92,9 +92,9 @@ theorem scale_spill {st st' : MachineData} {j : Nat} {ret : BitVec 64} {S : SSta
       (scalesOf s layout cs).toList[j] := by rw [off_zero]; exact hw
   obtain ⟨w0,w1,w2⟩ := ew_loads (rs := [(fb m0, 568), (off (scA m0) (8 + 24 * j), 24)])
     (vs := fun _ ↦ 0) (ret := ret) (r := 1) (n := 24) (o := 0) rfl hw'
-  have v0 := fw_write hm (by decide) h0
-  have v1 := fw_write hm (by decide) h1
-  have v2 := fw_write hm (by decide) h2
+  have v0 := fw_write hm (by native_decide) h0
+  have v1 := fw_write hm (by native_decide) h1
+  have v2 := fw_write hm (by native_decide) h2
   change (scEnv m0 st j ret).load 1 0 8 = _ at w0
   change (scEnv m0 st j ret).load 1 8 8 = _ at w1
   change (scEnv m0 st j ret).load 1 16 8 = _ at w2
@@ -147,8 +147,8 @@ theorem mid_b33 (h : Parts a s layout target coefficients point slices cs z valu
   let E := frameEnv m0 st.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + b33Offset + b33.length)).toBitVec
   have hwf : E.WF := hok.wf0 h
   refine h.run hp b33_in_code (List.cons_ne_nil _ _) hpc hok hwf hok.m_reg run_b33
-    (o := 8) (by decide +kernel) (by decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
-  have hacc := hM.acc.blk h hwf hm1 hok1 hs1 rfl (by decide +kernel) (by decide +kernel)
+    (o := 8) (by native_decide) (by native_decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
+  have hacc := hM.acc.blk h hwf hm1 hok1 hs1 rfl (by native_decide) (by native_decide)
   have hd := hm1.dmem_eq hwf rfl
   let sub : Sym := .bin .add .W64 (.lit 18446744073709550712) (.reg .r13)
   have hsub : (sub.eval E).toNat = 904 * (cs.size - (i + 1)) := by

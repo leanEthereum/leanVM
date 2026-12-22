@@ -89,7 +89,7 @@ def Agrees (img m : ℕ → ℕ) (b : ℕ) : Prop :=
 
 /-- A write to a scratch register. -/
 theorem Agrees.reg {img m : ℕ → ℕ} {b r w : ℕ} (h : Agrees img m b)
-    (hr : 2 ≤ r ∧ r < regEnd := by decide) : Agrees img (Function.update m r w) b :=
+    (hr : 2 ≤ r ∧ r < regEnd := by native_decide) : Agrees img (Function.update m r w) b :=
   ⟨fun x hx ↦ by rw [Function.update_of_ne (by unfold regEnd at *; omega)]; exact h.1 x hx,
     fun x hx hx' ↦ by rw [Function.update_of_ne (by omega)]; exact h.2 x hx hx'⟩
 
@@ -109,10 +109,10 @@ theorem Agrees.push {img m : ℕ → ℕ} {b w : ℕ} (h : Agrees img m b) (hb :
   · rw [Function.update_of_ne (by omega)]; exact h.2 x (by omega) hx'
 
 theorem Agrees.zero {img m : ℕ → ℕ} {b : ℕ} (h : Agrees img m b) : m rZero = img rZero :=
-  h.1 _ (.inl (by decide))
+  h.1 _ (.inl (by native_decide))
 
 theorem Agrees.one {img m : ℕ → ℕ} {b : ℕ} (h : Agrees img m b) : m rOne = img rOne :=
-  h.1 _ (.inl (by decide))
+  h.1 _ (.inl (by native_decide))
 
 /-- The cells the prelude writes: `rOne`, the pool, the tag records, the static data, the input
 array (its length at `heapBase`, its numbers after). -/
@@ -136,8 +136,8 @@ theorem preImg_facts {L : Layout} {l : List ℕ} (hpb : L.poolBase = regEnd)
   unfold regEnd at hpb
   refine ⟨?_, ?_, fun j hj ↦ ?_, fun k hk ↦ ?_, fun i hi ↦ ?_, ?_, fun j hj ↦ ?_⟩ <;>
     unfold preImg
-  · rw [ite_eq_left (show 0 < 2 by decide)]
-  · rw [ite_eq_left (show 1 < 2 by decide)]
+  · rw [ite_eq_left (show 0 < 2 by native_decide)]
+  · rw [ite_eq_left (show 1 < 2 by native_decide)]
   · rw [ite_eq_right (show ¬ L.poolBase + j < 2 by omega),
       ite_eq_left (show L.poolBase + j < L.tagBase by omega)]
     omega
@@ -223,17 +223,17 @@ theorem readLoop_spec {p : ℕ} (hc : CodeAt Q p (readInputI L p)) (hH : regEnd 
     have hS : s₁.m rS = 0 := by
       rw [m₁, Function.update_self, hD, hC]; simp [Op.eval]
     obtain ⟨s₂, w₂, pc₂, m₂⟩ := jnzI_not_taken (s := s₁) (C := rS) (ℓ := p + 10) (hc.sub 6 rfl)
-      (by omega) (by decide) hS
+      (by omega) (by native_decide) hS
     obtain ⟨s₃, w₃, pc₃, m₃⟩ := jmpI_spec (s := s₂) (ℓ := p + 15) (hc.sub 8 rfl) (by omega)
-      (by rw [m₂, Function.update_of_ne (by decide), m₁, Function.update_of_ne (by decide), ho])
+      (by rw [m₂, Function.update_of_ne (by native_decide), m₁, Function.update_of_ne (by native_decide), ho])
     obtain ⟨s₄, w₄, pc₄, m₄⟩ :=
       op_spec (s := s₃) (o := .add) (d := rHP) (x := rC) (y := rZero) (hc.sub 15 rfl) (by omega)
     have hC₃ : s₃.m rC = L.heapBase + 1 + l.length := by
-      rw [m₃, Function.update_of_ne (by decide), m₂, Function.update_of_ne (by decide), m₁,
-        Function.update_of_ne (by decide), hC]
+      rw [m₃, Function.update_of_ne (by native_decide), m₂, Function.update_of_ne (by native_decide), m₁,
+        Function.update_of_ne (by native_decide), hC]
     have hZ₃ : s₃.m rZero = 0 := by
-      rw [m₃, Function.update_of_ne (by decide), m₂, Function.update_of_ne (by decide), m₁,
-        Function.update_of_ne (by decide), hz]
+      rw [m₃, Function.update_of_ne (by native_decide), m₂, Function.update_of_ne (by native_decide), m₁,
+        Function.update_of_ne (by native_decide), hz]
     have hHP : s₄.m rHP = L.heapBase + l.length + 1 := by
       rw [m₄, Function.update_self, hC₃, hZ₃]; simp only [Op.eval]; omega
     refine ⟨s₄, ((w₁.trans w₂).trans (w₃.trans w₄)).reads.mono ?_, by omega, hHP, ?_⟩
@@ -252,15 +252,15 @@ theorem readLoop_spec {p : ℕ} (hc : CodeAt Q p (readInputI L p)) (hH : regEnd 
     have hS : s₁.m rS = 1 := by
       rw [m₁, Function.update_self, hD, hC]; simp only [Op.eval]; split <;> omega
     obtain ⟨s₂, w₂, pc₂, m₂⟩ := jnzI_taken (s := s₁) (C := rS) (ℓ := p + 10) (hc.sub 6 rfl)
-      (by omega) (by decide) (by rw [hS]; decide)
+      (by omega) (by native_decide) (by rw [hS]; native_decide)
     obtain ⟨s₃, st₃, pc₃, m₃, c₃, in₃, out₃⟩ :=
       input_spec (s := s₂) (d := rV) (hc.sub 10 rfl) (by omega)
     obtain ⟨s₄, w₄, pc₄, m₄⟩ := store_spec (s := s₃) (x := rD) (v := rV) (hc.sub 11 rfl) (by omega)
     obtain ⟨s₅, w₅, pc₅, m₅⟩ :=
       op_spec (s := s₄) (o := .add) (d := rD) (x := rD) (y := rOne) (hc.sub 12 rfl) (by omega)
     have hD₃ : s₃.m rD = L.heapBase + 1 + i := by
-      rw [m₃, Function.update_of_ne (by decide), m₂, Function.update_of_ne (by decide), m₁,
-        Function.update_of_ne (by decide), hD]
+      rw [m₃, Function.update_of_ne (by native_decide), m₂, Function.update_of_ne (by native_decide), m₁,
+        Function.update_of_ne (by native_decide), hD]
     have hdrop := List.drop_eq_getElem_cons hi
     have hV₃ : s₃.m rV = l[i] := by
       rw [m₃, Function.update_self, w₂.input_eq, w₁.input_eq, hin, hdrop]; rfl
@@ -273,14 +273,14 @@ theorem readLoop_spec {p : ℕ} (hc : CodeAt Q p (readInputI L p)) (hH : regEnd 
       rw [m₄, Function.update_of_ne (by rw [hD₃]; unfold rD regEnd at *; omega), hD₃]
     have hO₄ : s₄.m rOne = 1 := hA₄.one.trans h1
     obtain ⟨s₆, w₆, pc₆, m₆⟩ := jmpI_spec (s := s₅) (ℓ := p + 5) (hc.sub 13 rfl) (by omega)
-      (by rw [m₅, Function.update_of_ne (by decide), hO₄])
+      (by rw [m₅, Function.update_of_ne (by native_decide), hO₄])
     have hne : L.heapBase + 1 + i ≠ rC := by unfold rC regEnd at *; omega
     obtain ⟨s', w', pc', hp', hA'⟩ := readLoop_spec hc hH ha h0 h1 hl k (i + 1) s₆ (by omega) pc₆
-      (by rw [m₆, Function.update_of_ne (by decide), m₅, Function.update_self, hD₄, hO₄]; rfl)
+      (by rw [m₆, Function.update_of_ne (by native_decide), m₅, Function.update_self, hD₄, hO₄]; rfl)
       (by
-        rw [m₆, Function.update_of_ne (by decide), m₅, Function.update_of_ne (by decide), m₄,
-          hD₃, Function.update_of_ne hne.symm, m₃, Function.update_of_ne (by decide), m₂,
-          Function.update_of_ne (by decide), m₁, Function.update_of_ne (by decide), hC])
+        rw [m₆, Function.update_of_ne (by native_decide), m₅, Function.update_of_ne (by native_decide), m₄,
+          hD₃, Function.update_of_ne hne.symm, m₃, Function.update_of_ne (by native_decide), m₂,
+          Function.update_of_ne (by native_decide), m₁, Function.update_of_ne (by native_decide), hC])
       (by
         rw [w₆.input_eq, w₅.input_eq, w₄.input_eq, in₃, w₂.input_eq, w₁.input_eq, hin, hdrop]
         rfl)
@@ -315,7 +315,7 @@ theorem readInput_spec {p : ℕ} (hc : CodeAt Q p (readInputI L p)) (hH : regEnd
   have hin₁ : s₁.input = l.length :: l := by rw [w₁.input_eq, hin]
   have hV₂ : s₂.m rV = l.length := by rw [m₂, Function.update_self, hin₁]; rfl
   have hHP₂ : s₂.m rHP = L.heapBase := by
-    rw [m₂, Function.update_of_ne (by decide), m₁, Function.update_self]
+    rw [m₂, Function.update_of_ne (by native_decide), m₁, Function.update_self]
   obtain ⟨s₃, w₃, pc₃, m₃⟩ := store_spec (s := s₂) (x := rHP) (v := rV) (hc.sub 2 rfl) (by omega)
   rw [hHP₂, hV₂] at m₃
   rw [hHP₂] at w₃
@@ -331,9 +331,9 @@ theorem readInput_spec {p : ℕ} (hc : CodeAt Q p (readInputI L p)) (hH : regEnd
   have hHP₃ : s₃.m rHP = L.heapBase := by rw [m₃]; rd; exact hHP₂
   have hV₃ : s₃.m rV = l.length := by rw [m₃]; rd; exact hV₂
   have hD₄ : s₄.m rD = L.heapBase + 1 := by rw [m₄, Function.update_self, hHP₃, hO₃]; rfl
-  have hD₅ : s₅.m rD = L.heapBase + 1 + 0 := by rw [m₅, Function.update_of_ne (by decide), hD₄]
+  have hD₅ : s₅.m rD = L.heapBase + 1 + 0 := by rw [m₅, Function.update_of_ne (by native_decide), hD₄]
   have hC₅ : s₅.m rC = L.heapBase + 1 + l.length := by
-    rw [m₅, Function.update_self, hD₄, m₄, Function.update_of_ne (by decide), hV₃]; rfl
+    rw [m₅, Function.update_self, hD₄, m₄, Function.update_of_ne (by native_decide), hV₃]; rfl
   obtain ⟨s₆, w₆, pc₆, hHP₆, hA₆⟩ := readLoop_spec (img := img) (l := l) hc hH ha h0 h1 hl
     l.length 0 s₅ (by omega) (by omega) hD₅ hC₅
     (by rw [w₅.input_eq, w₄.input_eq, w₃.input_eq, in₂, hin₁]; rfl)
@@ -346,7 +346,7 @@ theorem readInput_spec {p : ℕ} (hc : CodeAt Q p (readInputI L p)) (hH : regEnd
     (by rw [hHP₃, hO₃]; exact hFa _ (by omega))
   have e₅ := price_add_le_limbs (x := s₄.m rD) (y := s₄.m rV) (a := a)
     (by
-      rw [hD₄, m₄, Function.update_of_ne (by decide), hV₃]
+      rw [hD₄, m₄, Function.update_of_ne (by native_decide), hV₃]
       exact hFa _ (by omega))
   omega
 
@@ -372,7 +372,7 @@ theorem callSeq_spec {q ret e F : ℕ} (cE : CodeAt Q q [.const rV L.heapBase])
   have hHP₁ : s₁.m rHP = F := by rw [m₁]; rd; exact hHP
   have hV₁ : s₁.m rV = L.heapBase := by rw [m₁, Function.update_self]
   obtain ⟨s₂, w₂, pc₂, m₂⟩ := fwdI_spec (s := s₁) (X := rHP) (j := 2) (R := rV) (a := a) cF
-    (by omega) (by decide) (hpool 2 (by omega) hp2) (by rw [hHP₁]; exact hFa _ (by omega))
+    (by omega) (by native_decide) (hpool 2 (by omega) hp2) (by rw [hHP₁]; exact hFa _ (by omega))
   rw [hHP₁, hV₁] at m₂
   have hHP₂ : s₂.m rHP = F := by rw [m₂]; rd; exact hHP₁
   obtain ⟨s₃, w₃, pc₃, m₃⟩ :=
@@ -459,10 +459,10 @@ theorem static_spec (P : MachineProgram) (l : List ℕ) :
     · rw [hpb] at hx
       unfold regEnd at hx
       obtain rfl | rfl : x = 0 ∨ x = 1 := by omega
-      · rw [m₁, Function.update_of_ne (by decide)]; exact i0.symm
+      · rw [m₁, Function.update_of_ne (by native_decide)]; exact i0.symm
       · rw [m₁]; exact (Function.update_self _ _ _).trans i1.symm
     · rw [m₁, Function.update_of_ne (by unfold rOne regEnd at *; omega)]; rfl
-  obtain ⟨s₂, w₂, pc₂, hA₂⟩ := constRun_spec (by rw [hpb]; decide) L.poolSize s₁ cB
+  obtain ⟨s₂, w₂, pc₂, hA₂⟩ := constRun_spec (by rw [hpb]; native_decide) L.poolSize s₁ cB
     (by rw [pc₁]) ipool hA₁
   obtain ⟨s₃, w₃, pc₃, hA₃⟩ := constRun_spec (b := L.tagBase) (by unfold regEnd; omega)
     L.tagCount s₂ cC pc₂ itag (by rw [htb]; exact hA₂)
@@ -523,7 +523,7 @@ theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
     cR (by unfold regEnd; omega) (limbs_le_of ha (by omega)) i0 i1 iH il s₁ pc₁
     (by rw [w₁.input_eq]; rfl) hA₁
   obtain ⟨s₃, w₃, pc₃, hHP₃, hFP₃, hRet, hArg, hA⟩ := callSeq_spec (img := preImg L l) (a := a)
-    cE cF cG cJ (by rw [hpb]; decide) (by omega) (limbs_le_of ha (by omega)) i0 i1
+    cE cF cG cJ (by rw [hpb]; native_decide) (by omega) (limbs_le_of ha (by omega)) i0 i1
     (ipool 1 (by omega)) (ipool 2 (by omega)) s₂ pc₂ hHP₂ hA₂
   -- each `omega` below pays for every fact about a state in context: drop the spent ones
   clear pc₁ pc₂ hHP₂
@@ -574,7 +574,7 @@ theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
 
 /-- Writes through scratch registers keep what `Inv` reads (`Kept`). -/
 theorem kept_update {L : Layout} {D : ℕ → Prop} {s : State} {Hmax : ℕ} (h : Inv L D s Hmax)
-    {m : ℕ → ℕ} {r w y : ℕ} (hy : Kept D y) (hr : rFP ≤ r ∧ r < regEnd := by decide) :
+    {m : ℕ → ℕ} {r w y : ℕ} (hy : Kept D y) (hr : rFP ≤ r ∧ r < regEnd := by native_decide) :
     Function.update m r w y = m y :=
   Function.update_of_ne (hy.ne_reg h hr.1 hr.2) _ _
 
@@ -596,7 +596,7 @@ theorem epiLoop_spec {L : Layout} {Q : Program} {a Hmax E endPc : ℕ}
     obtain ⟨hDp, hk, -⟩ := ValRep.ctor_inv (k := 0) (fs := []) hv
     obtain ⟨s₁, w₁, pc₁, m₁⟩ := load_spec (d := rG) (x := rP) (hc.sub 2 rfl) hpc
     obtain ⟨s₂, w₂, pc₂, m₂⟩ := jnzI_not_taken (s := s₁) (C := rG) (ℓ := E + 7) (hc.sub 3 rfl)
-      (by omega) (by decide) (by rw [m₁, Function.update_self, hk])
+      (by omega) (by native_decide) (by rw [m₁, Function.update_self, hk])
     obtain ⟨s₃, w₃, pc₃, m₃⟩ := jmpI_spec (s := s₂) (ℓ := endPc) (hc.sub 5 rfl) (by omega)
       (by rw [m₂, kept_update h (.inr (.inl rfl)), m₁, kept_update h (.inr (.inl rfl)), h.one])
     have w := (w₁.trans w₂).trans w₃
@@ -616,7 +616,7 @@ theorem epiLoop_spec {L : Layout} {Q : Program} {a Hmax E endPc : ℕ}
       h.static.1
     obtain ⟨s₁, w₁, pc₁, m₁⟩ := load_spec (d := rG) (x := rP) (hc.sub 2 rfl) hpc
     obtain ⟨s₂, w₂, pc₂, m₂⟩ := jnzI_taken (s := s₁) (C := rG) (ℓ := E + 7) (hc.sub 3 rfl)
-      (by omega) (by decide) (by rw [m₁, Function.update_self, hk]; decide)
+      (by omega) (by native_decide) (by rw [m₁, Function.update_self, hk]; native_decide)
     have hP₂ : s₂.m rP = p := by rw [m₂, m₁]; rd; rfl
     obtain ⟨s₃, w₃, pc₃, m₃⟩ := addrI_spec (s := s₂) (X := rP) (j := 1) (a := a) (hc.sub 7 rfl)
       (by omega)
@@ -655,7 +655,7 @@ theorem epiLoop_spec {L : Layout} {Q : Program} {a Hmax E endPc : ℕ}
     have hK₈ : ∀ y, Kept D y → s₈.m y = s.m y := fun y hy ↦ by
       rw [m₈, kept_update h hy, m₇, kept_update h hy, hK₆ y hy]
     have hP₈ : s₈.m rP = s.m (p + 2) := by
-      rw [m₈, Function.update_of_ne (by decide), m₇, Function.update_self, hK₆ _ (K _ hDp2)]
+      rw [m₈, Function.update_of_ne (by native_decide), m₇, Function.update_self, hK₆ _ (K _ hDp2)]
     obtain ⟨s', st', pc', out', cost'⟩ := epiLoop_spec hc ha hps xs s₈ D pc₈
       (h.of_kept hK₈)
       (by rw [hP₈]; exact hr.mono (.of_eq fun y hy ↦ hK₈ y (K _ hy)))
@@ -680,7 +680,7 @@ theorem epilogue_spec {P : MachineProgram} {a Hmax : ℕ} {out : List ℕ} {s : 
       s'.cost ≤ s.cost + (5 * a + 5) * out.length + (a + 6) := by
   have hc := compile_epilogue_at P
   obtain ⟨s₁, w₁, pc₁, m₁⟩ := copyI_spec (Dst := rP) (Src := rRes) (hc.sub 0 rfl) hpc
-    (by decide) (by decide)
+    (by native_decide) (by native_decide)
   have hK : ∀ y, Kept D y → s₁.m y = s.m y := fun y hy ↦ by
     rw [m₁, kept_update h hy, kept_update h hy]
   obtain ⟨s', st', pc', out', cost'⟩ := epiLoop_spec hc ha (three_le_poolSize P) out s₁ D

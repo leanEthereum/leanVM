@@ -17,15 +17,15 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem dv_ok : dvOk = true := by decide +kernel
+theorem dv_ok : dvOk = true := by native_decide
 
-theorem ws_ok : wsOk = true := by decide +kernel
+theorem ws_ok : wsOk = true := by native_decide
 
-theorem b_ok : bOk (coreProgram.getD idx% «da_verify_loop0» default) = true := by decide +kernel
+theorem b_ok : bOk (coreProgram.getD idx% «da_verify_loop0» default) = true := by native_decide
 
-theorem padL_ok : padLOk (coreProgram.getD idx% «da_pad_loop0» default) = true := by decide +kernel
+theorem padL_ok : padLOk (coreProgram.getD idx% «da_pad_loop0» default) = true := by native_decide
 
-theorem dpad_ok : dpadOk fn% «da_pad» = true := by decide +kernel
+theorem dpad_ok : dpadOk fn% «da_pad» = true := by native_decide
 
 theorem dv_loops_idx :
     coreProgram.find? fn_idx% «da_verify_loop0» = some (coreProgram.getD idx% «da_verify_loop0» default) ∧

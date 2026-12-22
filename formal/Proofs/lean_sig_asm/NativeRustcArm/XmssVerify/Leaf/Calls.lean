@@ -94,16 +94,16 @@ theorem stage39 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
-  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by native_decide) (by native_decide)
   have h19 : Run.RegIs st.data .X19 (r.off 2856) := regIs_ptr hm rfl
   have h0' : Run.RegIs st.data .X0 (r.off 2856) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 4456) := regIs_ptr hm rfl
-  have h2' : st.data.regs.X2.toNat = 1600 := x2_eq hm rfl (by decide)
-  refine call_then hpc hc.memcpy (r.memcpy_pre hpre hB1.1 h0' h1' h2' (by decide) (by decide)
-    (by decide)) fun st' hpc' hpost ↦ ?_
+  have h2' : st.data.regs.X2.toNat = 1600 := x2_eq hm rfl (by native_decide)
+  refine call_then hpc hc.memcpy (r.memcpy_pre hpre hB1.1 h0' h1' h2' (by native_decide) (by native_decide)
+    (by native_decide)) fun st' hpc' hpost ↦ ?_
   obtain ⟨hcp, hout, hS⟩ := r.memcpy_out h0' h1' h2' hpost
-  refine .done _ ⟨by rw [hpc', b39_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl h19, ?_, hlen⟩
+  refine .done _ ⟨by rw [hpc', b39_next], hB1.of_call hpre hS (by native_decide) (by native_decide)
+    (by native_decide) hout, RegIs.of_saved hS rfl h19, ?_, hlen⟩
   have := bytesOf_of_bytesAt (d := st.data.dmem) (by rw [hmem]; exact hE)
   rw [hlen] at this
   rwa [this] at hcp
@@ -117,27 +117,27 @@ theorem stage40 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
   refine blk r hp b40_in_code (List.cons_ne_nil _ _) run_b40 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_
-  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by native_decide) (by native_decide)
   have h19' : Run.RegIs st.data .X19 (r.off 2856) := regIs_reg hm rfl h19
   have hE1 : BytesAt st.data.dmem (r.off 2856) ends.flatten :=
-    r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hlen]; decide)
+    r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hlen]; native_decide)
   have hA : BytesAt st.data.dmem (r.off 6168) (leafAddr r) := by
     rw [leafAddr, adrs_leaf]
-    refine BytesAt.cat (frame_write_zero hm (o := 6168) (n := 9) (by decide) (by decide))
-      (BytesAt.cat ?_ (BytesAt.cat (frame_write_load hm (o := 6178) (o' := 468) (by decide)
-        (by decide) (length_be32 _) (by decide) hB.2.2.2.1)
-        (frame_write_zero hm (o := 6182) (n := 8) (by decide) (by decide))
+    refine BytesAt.cat (frame_write_zero hm (o := 6168) (n := 9) (by native_decide) (by native_decide))
+      (BytesAt.cat ?_ (BytesAt.cat (frame_write_load hm (o := 6178) (o' := 468) (by native_decide)
+        (by native_decide) (length_be32 _) (by native_decide) hB.2.2.2.1)
+        (frame_write_zero hm (o := 6182) (n := 8) (by native_decide) (by native_decide))
         (by rw [length_be32])) rfl) (by rw [List.length_replicate])
-    have := frame_write_lit hm (o := 6177) (n := 1) (c := 1) (by decide) (by decide)
-    rwa [show (List.range 1).map (byteOf (BitVec.ofNat 64 1)) = [1] by decide] at this
+    have := frame_write_lit hm (o := 6177) (n := 1) (c := 1) (by native_decide) (by native_decide)
+    rwa [show (List.range 1).map (byteOf (BitVec.ofNat 64 1)) = [1] by native_decide] at this
   have h0' : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
-  have h2' : st.data.regs.X2.toNat = 344 := x2_eq hm rfl (by decide)
-  refine call_then hpc hc.memset (r.memset_pre hpre hB1.1 h0' h2' (by decide)) fun st' hpc' hpost ↦ ?_
+  have h2' : st.data.regs.X2.toNat = 344 := x2_eq hm rfl (by native_decide)
+  refine call_then hpc hc.memset (r.memset_pre hpre hB1.1 h0' h2' (by native_decide)) fun st' hpc' hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0' h2' hpost
-  refine .done _ ⟨by rw [hpc', b40_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl h19', ?_, hlen, ?_, ?_⟩
-  · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout (by omega) (by omega) hE1
-  · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout
+  refine .done _ ⟨by rw [hpc', b40_next], hB1.of_call hpre hS (by native_decide) (by native_decide)
+    (by native_decide) hout, RegIs.of_saved hS rfl h19', ?_, hlen, ?_, ?_⟩
+  · exact r.bytesAt_of_call hpre hB1.1 (by native_decide) (by native_decide) hout (by omega) (by omega) hE1
+  · exact r.bytesAt_of_call hpre hB1.1 (by native_decide) (by native_decide) hout
       (by rw [length_leafAddr]; omega) (by rw [length_leafAddr]; omega) hA
   · rw [x1_zero hm rfl] at hz
     exact hz
@@ -152,25 +152,25 @@ theorem stage41 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
-  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by native_decide) (by native_decide)
   have h28' : Run.RegIs st.data .X28 (r.off 472) := regIs_ptr hm rfl
   have h0' : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 492) := regIs_ptr hm rfl
-  have h2' : st.data.regs.X2.toNat = 20 := x2_eq hm rfl (by decide)
+  have h2' : st.data.regs.X2.toNat = 20 := x2_eq hm rfl (by native_decide)
   have hH1 : HasherHolds (bytesOf st.data.dmem (r.off 4456) 344) [] := by
     have := bytesOf_of_bytesAt hH
     rw [show Keccak.new.length = 344 from List.length_replicate] at this
     rw [hmem, this]
     exact holds_new
-  refine call_then hpc hc.update (r.update_pre hpre hB1.1 h0' h1' h2' (by decide) (by decide)
-    (by decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
+  refine call_then hpc hc.update (r.update_pre hpre hB1.1 h0' h1' h2' (by native_decide) (by native_decide)
+    (by native_decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
-  refine .done _ ⟨by rw [hpc', b41_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
+  refine .done _ ⟨by rw [hpc', b41_next], hB1.of_call hpre hS (by native_decide) (by native_decide)
+    (by native_decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
     RegIs.of_saved hS rfl h28', ?_, hlen, ?_, ?_⟩
-  · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout (by omega) (by omega)
+  · exact r.bytesAt_of_call hpre hB1.1 (by native_decide) (by native_decide) hout (by omega) (by omega)
       (by rw [hmem]; exact hE)
-  · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout
+  · exact r.bytesAt_of_call hpre hB1.1 (by native_decide) (by native_decide) hout
       (by rw [length_leafAddr]; omega) (by rw [length_leafAddr]; omega) (by rw [hmem]; exact hA)
   · have := hh _ hH1
     rwa [List.nil_append, pp_bytes hB1.2.1] at this
@@ -185,20 +185,20 @@ theorem stage42 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
-  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by native_decide) (by native_decide)
   have h21' : Run.RegIs st.data .X21 (r.off 6168) := regIs_ptr hm rfl
   have h0' : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 6168) := regIs_ptr hm rfl
-  have h2' : st.data.regs.X2.toNat = 22 := x2_eq hm rfl (by decide)
+  have h2' : st.data.regs.X2.toNat = 22 := x2_eq hm rfl (by native_decide)
   have hH1 : HasherHolds (bytesOf st.data.dmem (r.off 4456) 344) r.pp := by
     rw [hmem]; exact hH
-  refine call_then hpc hc.update (r.update_pre hpre hB1.1 h0' h1' h2' (by decide) (by decide)
-    (by decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
+  refine call_then hpc hc.update (r.update_pre hpre hB1.1 h0' h1' h2' (by native_decide) (by native_decide)
+    (by native_decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
-  refine .done _ ⟨by rw [hpc', b42_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
+  refine .done _ ⟨by rw [hpc', b42_next], hB1.of_call hpre hS (by native_decide) (by native_decide)
+    (by native_decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
     RegIs.of_saved hS rfl (regIs_ptr hm rfl), RegIs.of_saved hS rfl h21', ?_, hlen, ?_⟩
-  · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout (by omega) (by omega)
+  · exact r.bytesAt_of_call hpre hB1.1 (by native_decide) (by native_decide) hout (by omega) (by omega)
       (by rw [hmem]; exact hE)
   · have hb := bytesOf_of_bytesAt hA
     rw [length_leafAddr] at hb
@@ -215,17 +215,17 @@ theorem stage43 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine blk r hp b43_in_code (List.cons_ne_nil _ _) run_b43 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
-  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by native_decide) (by native_decide)
   have h0' : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 2856) := regIs_ptr hm rfl
-  have h2' : st.data.regs.X2.toNat = 1600 := x2_eq hm rfl (by decide)
+  have h2' : st.data.regs.X2.toNat = 1600 := x2_eq hm rfl (by native_decide)
   have hH1 : HasherHolds (bytesOf st.data.dmem (r.off 4456) 344) (r.pp ++ leafAddr r) := by
     rw [hmem]; exact hH
-  refine call_then hpc hc.update (r.update_pre hpre hB1.1 h0' h1' h2' (by decide) (by decide)
-    (by decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
+  refine call_then hpc hc.update (r.update_pre hpre hB1.1 h0' h1' h2' (by native_decide) (by native_decide)
+    (by native_decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
-  refine .done _ ⟨by rw [hpc', b43_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
+  refine .done _ ⟨by rw [hpc', b43_next], hB1.of_call hpre hS (by native_decide) (by native_decide)
+    (by native_decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
     RegIs.of_saved hS rfl (regIs_ptr hm rfl), RegIs.of_saved hS rfl (regIs_reg hm rfl h21), ?_⟩
   have hb := bytesOf_of_bytesAt hE
   rw [hlen] at hb
@@ -242,17 +242,17 @@ theorem stage44 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine blk r hp b44_in_code (List.cons_ne_nil _ _) run_b44 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
-  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by native_decide) (by native_decide)
   have h0' : Run.RegIs st.data .X0 (r.off 6056) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 4456) := regIs_ptr hm rfl
   have hH1 : HasherHolds (bytesOf st.data.dmem (r.off 4456) 344)
       (r.pp ++ leafAddr r ++ ends.flatten) := by
     rw [hmem]; exact hH
-  refine call_then hpc hc.finalize (r.finalize_pre hpre hB1.1 h0' h1' (by decide) (by decide)
-    (by decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
+  refine call_then hpc hc.finalize (r.finalize_pre hpre hB1.1 h0' h1' (by native_decide) (by native_decide)
+    (by native_decide) ⟨_, hH1⟩) fun st' hpc' hpost ↦ ?_
   obtain ⟨hf, hout, hS⟩ := r.finalize_out h0' h1' hpost
-  refine .done _ ⟨by rw [hpc', b44_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
+  refine .done _ ⟨by rw [hpc', b44_next], hB1.of_call hpre hS (by native_decide) (by native_decide)
+    (by native_decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
     RegIs.of_saved hS rfl (regIs_ptr hm rfl), RegIs.of_saved hS rfl (regIs_reg hm rfl h21), ?_⟩
   rw [finalize_eq hH1] at hf
   exact hf

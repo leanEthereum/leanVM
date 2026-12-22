@@ -38,7 +38,7 @@ def firstReads : List Atom :=
   .load (.n 167) (.n 56) 0 :: ((List.range 16).map fun i ↦ .load (.n (151 + i)) (.n 96) (14 + i)) ++
     eqtreeReads (.n 3) (.n 96) 0 97 4
 
-theorem first_st : noneIn firstReads vkSt = true := by decide +kernel
+theorem first_st : noneIn firstReads vkSt = true := by native_decide
 
 /-- **The first claim's record, completely.** -/
 theorem vkFirst_complete (hg : ∀ s ∈ vkFirstT, GoodS rd vkSt w σ s) {rs : List E}

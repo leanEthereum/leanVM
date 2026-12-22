@@ -154,9 +154,9 @@ theorem region_kid' {S : Segs} {c m : ℕ} (hc : c < S.NC) (h1 : S.a c ≤ m) (h
   have hs : S.a (c + 1) = S.a c + (S.ex c + S.es c) := rfl
   by_cases ha : m - S.a c < S.ex c
   · rw [ite_pos' ha]
-    exact ⟨⟨fun _ => by omega, fun _ => rfl⟩, ⟨fun h => absurd h (by decide), fun h => by omega⟩⟩
+    exact ⟨⟨fun _ => by omega, fun _ => rfl⟩, ⟨fun h => absurd h (by native_decide), fun h => by omega⟩⟩
   · rw [ite_neg' ha]
-    exact ⟨⟨fun h => absurd h (by decide), fun h => by omega⟩, ⟨fun _ => ⟨by omega, by omega⟩,
+    exact ⟨⟨fun h => absurd h (by native_decide), fun h => by omega⟩, ⟨fun _ => ⟨by omega, by omega⟩,
       fun _ => rfl⟩⟩
 
 /-! ## A child's statement -/

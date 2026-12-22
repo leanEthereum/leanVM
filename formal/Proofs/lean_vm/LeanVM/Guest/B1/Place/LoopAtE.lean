@@ -115,7 +115,7 @@ theorem osLoopTailA_step (e : ℕ) :
       addOf (atomsIn (osLoopTailA e)) (.n (e + 2)) = some (.n (e + 1), .n 1) ∧
       (atomsIn (osLoopTailA e)).any (isConstAt (.n (e + 3)) 2 0) = true ∧
       (atomsIn (osLoopTailA e)).any (isConstAt (.n e) 2 0) = true := by
-  have hg : gw 1 = word 2 0 := by rw [Whir.gw_eq (by decide), pow_one, word_gen]
+  have hg : gw 1 = word 2 0 := by rw [Whir.gw_eq (by native_decide), pow_one, word_gen]
   have he : eEqb (word 2 0) (word 2 0) = true := by simp [eEqb]
   simp [osLoopTailA, atomsIn, mulOf, addOf, isConstAt, hg, he]
 

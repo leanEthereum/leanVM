@@ -57,7 +57,7 @@ private theorem height_toNat (x4 x5 x7 : BitVec 64) (h7 : x7.toNat ≤ 30) (h5 :
 
 private theorem width_toNat (x : BitVec 64) (hw : 3 * 2 ^ x.toNat ≤ maxLeafWords) :
     (3#64 <<< (x.toNat % 64)).toNat = 3 * 2 ^ x.toNat := by
-  have hw' : 3 * 2 ^ x.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt hw (by decide)
+  have hw' : 3 * 2 ^ x.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt hw (by native_decide)
   have hx : x.toNat < 64 := by
     by_contra hn
     have := Nat.pow_le_pow_right (by decide : 0 < 2) (show 64 ≤ x.toNat by omega)
@@ -79,17 +79,17 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
     Eventually (step1 Host.exe) (Goal a s level w m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have d := input h
   have c := ctx h
-  have hwf : (envF m0 m0).WF := wf_one (frame_mapped c.stack (by decide)) (frNoWrap h)
+  have hwf : (envF m0 m0).WF := wf_one (frame_mapped c.stack (by native_decide)) (frNoWrap h)
   have hm : Match (envF m0 m0) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frAligned h, trivial⟩
       (by change m0.regs.SP.toBitVec = base m0 272 + BitVec.ofNat 64 272; rw [base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
-  have hmem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 272 := by rw [after_eq run_b0]; decide
-  have hok : slotsOk (after b0 entryS) slots = true := by rw [after_eq run_b0]; decide
-  have hkeep : ∀ r ∈ keptRegs, (after b0 entryS).reg r = some (.reg r) := by rw [after_eq run_b0]; decide
+  have hmem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 272 := by rw [after_eq run_b0]; native_decide
+  have hok : slotsOk (after b0 entryS) slots = true := by rw [after_eq run_b0]; native_decide
+  have hkeep : ∀ r ∈ keptRegs, (after b0 entryS).reg r = some (.reg r) := by rw [after_eq run_b0]; native_decide
   rw [after_eq run_b0] at hmem hok hkeep
-  have hf1 : NFr m0 st1.data := Fr.ofPrologue c.hN (by decide) hm1 hwf rfl hok slots_le' hmem hkeep
+  have hf1 : NFr m0 st1.data := Fr.ofPrologue c.hN (by native_decide) hm1 hwf rfl hok slots_le' hmem hkeep
   have hs1 : SameOutside m0.dmem st1.data.dmem (InRange (base m0 272) 272) :=
     NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun q hq ↦ written_r0 hwf rfl hmem hq
   have hts1 := tsB h (hm1.kept hwf) hs1 d.ts
@@ -116,8 +116,8 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
     change (st1.data.regs.getXReg .X3).toBitVec.toNat = _
     rw [e]
     exact width_toNat _ d.width
-  have hle : 272 + readCommitmentStack ≤ nextLevelStack := by decide
-  refine ncall c hf1 hle (o := 0) (n := 0) (by decide) (hrc a s) hpc1 ?_
+  have hle : 272 + readCommitmentStack ≤ nextLevelStack := by native_decide
+  refine ncall c hf1 hle (o := 0) (n := 0) (by native_decide) (hrc a s) hpc1 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ ?_, hq.2.2.2⟩)
     fun m2 hf2 hq _ hcs ↦ ?_
   · exact ⟨c.stackOk hf1 hle, c.rcAt hf1 hle, hx0.symm ▸ hts1, hx0.symm ▸ c.tstateOk hf1 hle, d.roots⟩
@@ -130,7 +130,7 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hs2 : WhirStateAt m2.dmem (pA m0) w := by
       refine d.state.agree fun j hj _ ↦ ?_
       have hpj : InRange (pA m0) whirBytes (off (pA m0) j) :=
-        NativeRustcVm.inRange_add (Nat.lt_of_lt_of_le hj (by decide : stateBytes ≤ whirBytes)) (by decide)
+        NativeRustcVm.inRange_add (Nat.lt_of_lt_of_le hj (by decide : stateBytes ≤ whirBytes)) (by native_decide)
       rw [hsame _ ?_, hs1 _ ((ctx h).frame_outs _ (Or.inr hpj))]
       intro ht
       rcases ht with ht | hs
@@ -153,14 +153,14 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
         rw [NativeRustcVm.length_wordBytes] at hj
         rcases hq with ht | hst
         · exact NativeRustcVm.Apart.not_inRange d.argApart d.arg.2 d.ts.footprint.1.2
-            (NativeRustcVm.inRange_add hj (by decide)) (hx0 ▸ ht)
+            (NativeRustcVm.inRange_add hj (by native_decide)) (hx0 ▸ ht)
         · have hnat := (stack_nat h hf1 hle hst).2
           have hwrap : m0.regs.SP.toBitVec.toNat + 8 ≤ 2 ^ 64 := d.arg.2
           rw [NativeRustcVm.toNat_add_ofNat (by omega), UInt64.toNat_toBitVec] at hnat
           omega
     simp only [b0_length, b0Length] at *
     refine blk hp h b1_in_code (by simp [b1]) run_b1 (wfF h hf2) (mF h hf2)
-      (by decide) rfl (by decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
+      (by native_decide) rfl (by native_decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
     have hdm3 := hm3.dmem_eq (wfF h hf2) rfl
     have hr3 := (hR.of_cs hcs).of_cs (fun r hr ↦ by cases r <;>
       first | contradiction | exact Match.reg_eq (mF h hf2) hm3 rfl rfl)

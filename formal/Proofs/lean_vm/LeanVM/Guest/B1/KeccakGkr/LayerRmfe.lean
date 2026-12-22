@@ -415,17 +415,17 @@ def rmfeCheck (o : ℕ) : Bool :=
   | none => false
 
 theorem rmfeCheck_true {o : ℕ} (ho : LayOff o) : rmfeCheck o = true := by
-  rcases ho with rfl | rfl <;> decide +kernel
+  rcases ho with rfl | rfl <;> native_decide
 
 theorem rmfeBlock_atoms (o : ℕ) : (rmfeBlockT o).all isAtom = true := rfl
 
 theorem rmfeBlock_stores {o : ℕ} (ho : LayOff o) : ∀ i < 16, (rmfeBlockT o).any (fun s ↦ stmtEqb s
     (.atom (.load (.n (o + rmfeStores.getD i 0)) (.n (valf% «keccak_layer» "out")) (6 + i)))) = true := by
-  rcases ho with rfl | rfl <;> decide +kernel
+  rcases ho with rfl | rfl <;> native_decide
 
 theorem rmfeBlock_kappa {o : ℕ} (ho : LayOff o) :
     (rmfeBlockT o).any (fun s ↦ stmtEqb s (.atom (.load (.n (o + 563)) (.n (valf% «keccak_layer» "out")) 1))) = true := by
-  rcases ho with rfl | rfl <;> decide +kernel
+  rcases ho with rfl | rfl <;> native_decide
 
 /-! ## The weights as masks -/
 
@@ -442,7 +442,7 @@ theorem pe_of_lt (m : ℕ) (hm : m < 2 ^ 24) (x : E) :
   rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hm (Nat.pow_le_pow_right (by norm_num) h24))]
   simp
 
-theorem embedLit_lt : ∀ e ∈ embedLit, e < 2 ^ 24 := by decide +kernel
+theorem embedLit_lt : ∀ e ∈ embedLit, e < 2 ^ 24 := by native_decide
 
 /-- The instance weights at `s` are the embeddings' masks at `s`. -/
 theorem keccakInstanceWeights_pe (s : E) :

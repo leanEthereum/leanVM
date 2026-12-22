@@ -116,7 +116,7 @@ theorem outputWordK_of_le (S : KeccakState) {w : ℕ} (hw : 36 ≤ w) : outputWo
 theorem inputWordK_of_le (L : KeccakState) (F pb pa : K) {v : ℕ} (hv : 27 ≤ v) :
     inputWordK L F pb pa v = 0 := by
   unfold inputWordK inputWords
-  have hn : keccakInputWords = 27 := by decide
+  have hn : keccakInputWords = 27 := by native_decide
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [hn]; omega)]
   rfl
 
@@ -164,7 +164,7 @@ theorem eq_true_of_bitK {b : Bool} (h : bitK b = 1) : b = true := by
 `f`'s is `f`'s bit `k`. -/
 theorem inputWordK_flag (L : KeccakState) (f : KeccakFlags) (pb pa : K) {k : ℕ} (hk : k < 13) :
     inputWordK L (keccakFlagWord f) pb pa k = bitK (keccakFlagBit f.toKeccakFlagBits k) := by
-  have hn : keccakInputWords = 27 := by decide
+  have hn : keccakInputWords = 27 := by native_decide
   rw [inputWordK_eq L _ pb pa (by omega), ← wordBit_keccakFlagWord f hk]
   have hw : inputWordWindows k = [⟨flagSlot, k, 1, 0⟩] := by
     simp [inputWordWindows, keccakFlagCount, hk]
@@ -316,8 +316,8 @@ theorem keccakCells_eq (f : KeccakFlags) (L : Vector K 25) (W : Vector K 27) (fi
     (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) (c : Fin 17) :
     keccakCells L W fill c =
       rowCells f.toKeccakFlagBits (Vector.ofFn fun l : Fin 25 ↦ L[l].lane) (colOf W) fill c := by
-  have h0 := hW 0 (by decide)
-  have h2 := hW 2 (by decide)
+  have h0 := hW 0 (by native_decide)
+  have h2 := hW 2 (by native_decide)
   obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
   simp only [keccakFlagBit] at h0 h2
   cases odd <;> cases val <;> fin_cases c <;> cell_simp
@@ -328,9 +328,9 @@ theorem windowWord_table :
     windowWord 2 = 29 ∧ windowWord 4 = 30 ∧ windowWord 6 = 31 ∧ windowWord 8 = 1 ∧
     windowWord 10 = 32 ∧ windowWord 12 = 33 ∧ windowWord 14 = 34 ∧ windowWord 16 = 25 ∧
     windowWord 18 = 35 := by
-  decide
+  native_decide
 
-theorem iwPartLo_eq : iwPartLo = 21 := by decide
+theorem iwPartLo_eq : iwPartLo = 21 := by native_decide
 
 set_option hygiene false in
 /-- Rewrites the writes' flag columns by the flags and unfolds `writeCell`. -/
@@ -407,7 +407,7 @@ private theorem keccakWrites_eq_rest (f : KeccakFlags) (O : Vector K 36) (W : Ve
   obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
   simp only [keccakFlagBit] at h
   cases outOdd <;> fin_cases c
-  all_goals try exact absurd hc (by decide)
+  all_goals try exact absurd hc (by native_decide)
   all_goals simp (disch := omega) [keccakWrites, outLimb, cellLanes, colOf, h, bitK_mul,
     CharTwo.add_self_eq_zero]
 
@@ -428,7 +428,7 @@ theorem keccakWrites_eq (f : KeccakFlags) (O : Vector K 36) (W : Vector K 27) (f
 theorem keccak_gates (f : KeccakFlags) (W : Vector K 27)
     (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) :
     W[3] + W[12] = bitK (f.writes 2) ∧ ∀ c : Fin 13, 3 ≤ c.val → W[3] = bitK (f.writes c) := by
-  rw [hW 3 (by decide), hW 12 (by decide)]
+  rw [hW 3 (by native_decide), hW 12 (by native_decide)]
   obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
   simp only [keccakFlagBit, KeccakFlagBits.writes]
   refine ⟨?_, fun c hc ↦ ?_⟩
@@ -500,17 +500,17 @@ theorem keccak_bound_of {κ : ℕ} {mem : MemoryImage κ}
     · exact w0
     · exact w1
     · exact w2 (gw2.trans ((congrArg bitK hcw).trans rfl))
-    · exact w3 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w4 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w5 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w6 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w7 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w8 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w9 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w10 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w11 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-    · exact w12 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
-  · rw [gw2, gw 3 (by decide)]
+    · exact w3 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w4 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w5 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w6 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w7 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w8 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w9 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w10 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w11 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w12 ((gw _ (by native_decide)).trans ((congrArg bitK hcw).trans rfl))
+  · rw [gw2, gw 3 (by native_decide)]
     exact ⟨bitK_bit _, bitK_bit _⟩
 
 /-- **What a bound row's circuit checks**: the decoded bytecode entry and the reads its gates
@@ -569,9 +569,9 @@ theorem keccak_holds_of {κ : ℕ} {mem : MemoryImage κ}
     hr 6, hr 7, hr 8, hr 9, hr 10, hr 11, hr 12, hr 13, hr 14, hr 15, hr 16,
     hw 0 (by simp [KeccakFlagBits.writes]), hw 1 (by simp [KeccakFlagBits.writes]),
     fun h2 ↦ hw 2 (eq_true_of_bitK (gw2.symm.trans h2)),
-    hg 3 (by decide), hg 4 (by decide), hg 5 (by decide), hg 6 (by decide),
-    hg 7 (by decide), hg 8 (by decide), hg 9 (by decide), hg 10 (by decide), hg 11 (by decide),
-    hg 12 (by decide)⟩
+    hg 3 (by native_decide), hg 4 (by native_decide), hg 5 (by native_decide), hg 6 (by native_decide),
+    hg 7 (by native_decide), hg 8 (by native_decide), hg 9 (by native_decide), hg 10 (by native_decide), hg 11 (by native_decide),
+    hg 12 (by native_decide)⟩
 
 /-! ## The table -/
 

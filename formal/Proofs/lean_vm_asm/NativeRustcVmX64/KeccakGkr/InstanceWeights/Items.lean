@@ -198,7 +198,7 @@ theorem bit_loop (hp : Placed code k) {p : BitVec 64} {s : EW} {e : Nat} {st : M
       rcases h with ⟨hlt, hpc⟩ | ⟨heq, hpc⟩
       · exact Or.inr ⟨24 - (j + 1), by omega, j + 1, rfl, hlt, hpc, hI⟩
       · exact Or.inl ⟨hpc, heq ▸ hI⟩)
-    ⟨0, rfl, by decide, hpc, hI⟩
+    ⟨0, rfl, by native_decide, hpc, hI⟩
 
 end
 

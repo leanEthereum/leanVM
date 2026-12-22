@@ -78,7 +78,7 @@ theorem sl_wots_ends (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.body) 
   obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hB hs hc.len (sl_preE hc)
   have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
   have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) HashSig.valueBytes = (List.range spV).map (spChainValue ρ) :=
-    spl_chunks_flatMap (by decide) (length_spChainValue ρ) _
+    spl_chunks_flatMap (by native_decide) (length_spChainValue ρ) _
   have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>
       Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i value
         (((List.range spV).map (spDigit ρ)).getD i 0) (Sphincs.chainLength - 1)) =

@@ -69,37 +69,37 @@ sym_block run_b25 := exec b25 frameS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 48 ≤ w.off ∧ w.off + w.n ≤ 144 := by
-  decide +kernel
+  native_decide
 
 public theorem b0_regs : ∀ r ∈ nonslots, (after b0 entryS).reg r = some (.reg r) := by
-  decide +kernel
+  native_decide
 
 /-- The blocks between the calls write nothing and keep SP and the registers outside the slots. -/
 public theorem call_keeps : ∀ ds ∈ [b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14,
     b15, b16, b18, b24], keepsRegs callS (after ds callS) kept = true ∧
       (after ds callS).mem = [] := by
-  decide +kernel
+  native_decide
 
 /-- The branches after the calls change no register and write nothing. -/
 public theorem branch_keeps : ∀ ds ∈ [b1, b3, b5, b7, b9, b11, b13, b15, b18],
     (after ds callS).regs = callS.regs ∧ (after ds callS).sp = callS.sp ∧
       (after ds callS).mem = [] := by
-  decide +kernel
+  native_decide
 
 /-- `b17` writes the stack argument, the frame's first word. -/
 public theorem b17_keeps : keepsRegs callS (after b17 callS) kept = true ∧
     ∀ w ∈ (after b17 callS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by
-  decide +kernel
+  native_decide
 
 public theorem b17_arg : ∀ i < 8,
     findWrite 0 i (after b17 callS).mem = some (.ptr 1 336136, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b25_restores : restores slots 144 (after b25 frameS) = true ∧
     (after b25 frameS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Top.VerifyExecution

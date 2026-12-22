@@ -217,7 +217,7 @@ theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advic
     le_trans (le_max_right _ _) (le_trans le1.used (le_trans le2.used les.used))
   obtain ⟨-, -, hκ1, hκ28⟩ := image_log hu2 hSf.used
   have hF := final_image gs.wf hu2 hSf.used fun p hp ↦ (hSf.links p hp).1
-  refine ⟨⟨hκ1, le_trans hκ28 (by decide), ?_, ?_⟩, ?_⟩
+  refine ⟨⟨hκ1, le_trans hκ28 (by native_decide), ?_, ?_⟩, ?_⟩
   · exact hF.get (Mem.le_trans le2 les) g1
   · exact hF.get les g2
   · have hinit : (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ := by rw [pow_zero]; rfl

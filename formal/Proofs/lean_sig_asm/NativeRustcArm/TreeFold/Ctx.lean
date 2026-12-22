@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-theorem slot_range : ∀ p ∈ slotList, 528 ≤ p.1 ∧ p.1 + 8 ≤ 624 := by decide
+theorem slot_range : ∀ p ∈ slotList, 528 ≤ p.1 ∧ p.1 + 8 ≤ 624 := by native_decide
 
 /-- The key at X2. -/
 def keyOf (m : MachineData) : Sphincs.OtsKey := keyOfMem m.dmem m.regs.X2.toBitVec

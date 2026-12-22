@@ -49,10 +49,10 @@ sym_block run_b12 := exec b12 retS
 public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 144 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 144) ∧
-    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by native_decide
 
 public theorem b12_restores : restores slots 144 (after b12 retS) = true ∧
-    (after b12 retS).mem = [] := by decide +kernel
+    (after b12 retS).mem = [] := by native_decide
 
 public theorem loadResult_in : loadResult.IsInfixAt code b10Offset :=
   (List.take_prefix 2 b10).trans b10_in_code
@@ -61,7 +61,7 @@ public theorem writeResult_in : writeResult.IsInfixAt code (b10Offset + 2) := by
   obtain ⟨t, ht⟩ := b10_in_code
   refine ⟨t, ?_⟩
   rw [show code.drop (b10Offset + 2) = (code.drop b10Offset).drop 2 by rw [List.drop_drop]]
-  rw [← ht, List.drop_append_of_le_length (by decide)]
+  rw [← ht, List.drop_append_of_le_length (by native_decide)]
   rfl
 
 end NativeRustcVmArm.Whir.FoldRow

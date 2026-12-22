@@ -62,11 +62,11 @@ abbrev T (m : MachineData) (k : Nat) := (A m k).1
 abbrev part (m : MachineData) (k i : Nat) := prodPart (A m k).2 (qL m) (C m k) i
 abbrev term (m : MachineData) (k : Nat) := prodOf (A m k).2 (qL m) (C m k)
 
-abbrev frameLe : F ≤ N := by decide
-abbrev mulLe : F + ewMulStack ≤ N := by decide
-abbrev sqLe : F + ewSquareStack ≤ N := by decide
-abbrev slotsBounds : ∀ p ∈ slots, 1056 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
-abbrev slotsCs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+abbrev frameLe : F ≤ N := by native_decide
+abbrev mulLe : F + ewMulStack ≤ N := by native_decide
+abbrev sqLe : F + ewSquareStack ≤ N := by native_decide
+abbrev slotsBounds : ∀ p ∈ slots, 1056 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
+abbrev slotsCs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem rSize (m : MachineData) : (rL m).size = nR m := by simp [slice]
 theorem qSize (m : MachineData) : (qL m).size = nQ m := by simp [slice]
@@ -159,9 +159,9 @@ theorem blockLow {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {
     (h : RingWeightPre m) (hc : Ctx m i d) (hwf : (E m d rs ret).WF) (hm : Match (E m d rs ret) S d')
     (hs : MidOk F j slots S = true) (hw : Writes S (fun o n ↦ o + n ≤ 1056)) : Ctx m j d' :=
   hc.block hwf hm hs (fun p hp ↦ (slotsBounds p hp).2) fun q hq ↦
-    lowFrame hwf hm (by decide) hw q fun hq' ↦ hq
-      ((localArea (W := fun _ ↦ False) h.1 frameLe (L := 1056) (o := 0) (n := 1056) (by decide)
-        (by decide)).own q (by simpa only [off_zero] using hq'))
+    lowFrame hwf hm (by native_decide) hw q fun hq' ↦ hq
+      ((localArea (W := fun _ ↦ False) h.1 frameLe (L := 1056) (o := 0) (n := 1056) (by native_decide)
+        (by native_decide)).own q (by simpa only [off_zero] using hq'))
 
 theorem blockKeep {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {i : Nat}
     (h : RingWeightPre m) (hwf : (E m d rs ret).WF) (hm : Match (E m d rs ret) S d')
@@ -272,7 +272,7 @@ abbrev Goal (m : MachineData) (s : MachineState) :=
   s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ RingWeightPost m s.data
 
 theorem placed {k : Nat} (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
-    (hne : b ≠ [] := by decide) : b.IsInfixAt Host.prog (k + j) := hb.trans hp.1 hne
+    (hne : b ≠ [] := by native_decide) : b.IsInfixAt Host.prog (k + j) := hb.trans hp.1 hne
 
 end
 end NativeRustcVmX64.Ring.Weight

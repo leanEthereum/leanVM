@@ -147,7 +147,7 @@ theorem Run.tail (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : 
       S'.reg .X21 = some (.ptr 0 15256) → KnownOK r m₁ kCmp1 := fun m m₁ S' hm h h' ↦
     knownOK_ptr (regIs_ptr hm h) (knownOK_ptr (regIs_ptr hm h') (knownOK_nil m₁))
   refine Run.condStep r hp hpre Sphincs.SphincsVerify.b80_in_code Sphincs.SphincsVerify.b80_next
-    (List.cons_ne_nil _ _) run_b79 (by decide) hK hk0 fun m₁ hm₁ hK₁ hkb ↦ ?_
+    (List.cons_ne_nil _ _) run_b79 (by native_decide) hK hk0 fun m₁ hm₁ hK₁ hkb ↦ ?_
   have e1 : (r.env m).load 0 92 1 = BitVec.ofNat 64 (r.pk.root[0]'(by omega)).toNat :=
     r.load_byte (bytesAt_index (hbr m hK) (by omega))
   have e0 : BitVec.ofNat 64 (((r.env m).load 0 7512 8).toNat / 2 ^ (8 * 0) % 2 ^ (8 * 1)) =
@@ -174,9 +174,9 @@ theorem Run.tail (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : 
     rw [e0, e1]
     exact cmp_bytes _ _
   have hbs1 : BytesAt m₁.dmem (r.off 16056) s :=
-    r.copy20 hm₁ (o := 16056) (a := 7512) (by omega) (by decide) (by decide) (by decide) hs hbs
-  have hbr1 := hkb 92 r.pk.root (by omega) (by rw [hroot]; decide) (hbr m hK)
-  have hk1 : KnownOK r m₁ kCmp0 := hreg0 m m₁ _ hm₁ (by decide)
+    r.copy20 hm₁ (o := 16056) (a := 7512) (by omega) (by native_decide) (by native_decide) (by native_decide) hs hbs
+  have hbr1 := hkb 92 r.pk.root (by omega) (by rw [hroot]; native_decide) (hbr m hK)
+  have hk1 : KnownOK r m₁ kCmp0 := hreg0 m m₁ _ hm₁ (by native_decide)
   refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · rw [hc79] at h
     have hne : s[0]'(by omega) ≠ r.pk.root[0]'(by omega) := by simpa using h
@@ -186,105 +186,105 @@ theorem Run.tail (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : 
   have heq0 : s[0]'(by omega) = r.pk.root[0]'(by omega) := by simpa using h
   clear hc79 e0 e1 h
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b81_in_code Sphincs.SphincsVerify.b81_next
-    (List.cons_ne_nil _ _) (i := 1) run_b80 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by decide)) hl99 hK₁ hk1 hs hroot hbs1 hbr1 (by omega)
+    (List.cons_ne_nil _ _) (i := 1) run_b80 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by native_decide)) hl99 hK₁ hk1 hs hroot hbs1 hbr1 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 1 (by omega) hne) ?_
   intro m₁ hK2 hk2 hbs2 hbr2 heq1
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b82_in_code Sphincs.SphincsVerify.b82_next
-    (List.cons_ne_nil _ _) (i := 2) run_b81 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by decide)) hl99 hK2 hk2 hs hroot hbs2 hbr2 (by omega)
+    (List.cons_ne_nil _ _) (i := 2) run_b81 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by native_decide)) hl99 hK2 hk2 hs hroot hbs2 hbr2 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 2 (by omega) hne) ?_
   intro m₁ hK3 hk3 hbs3 hbr3 heq2
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b83_in_code Sphincs.SphincsVerify.b83_next
-    (List.cons_ne_nil _ _) (i := 3) run_b82 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by decide)) hl99 hK3 hk3 hs hroot hbs3 hbr3 (by omega)
+    (List.cons_ne_nil _ _) (i := 3) run_b82 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by native_decide)) hl99 hK3 hk3 hs hroot hbs3 hbr3 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 3 (by omega) hne) ?_
   intro m₁ hK4 hk4 hbs4 hbr4 heq3
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b84_in_code Sphincs.SphincsVerify.b84_next
-    (List.cons_ne_nil _ _) (i := 4) run_b83 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by decide)) hl99 hK4 hk4 hs hroot hbs4 hbr4 (by omega)
+    (List.cons_ne_nil _ _) (i := 4) run_b83 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg0 m m₁ _ hm (by native_decide)) hl99 hK4 hk4 hs hroot hbs4 hbr4 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 4 (by omega) hne) ?_
   intro m₁ hK5 hk5 hbs5 hbr5 heq4
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b85_in_code Sphincs.SphincsVerify.b85_next
-    (List.cons_ne_nil _ _) (i := 5) run_b84 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK5 hk5 hs hroot hbs5 hbr5 (by omega)
+    (List.cons_ne_nil _ _) (i := 5) run_b84 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK5 hk5 hs hroot hbs5 hbr5 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 5 (by omega) hne) ?_
   intro m₁ hK6 hk6 hbs6 hbr6 heq5
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b86_in_code Sphincs.SphincsVerify.b86_next
-    (List.cons_ne_nil _ _) (i := 6) run_b85 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK6 hk6 hs hroot hbs6 hbr6 (by omega)
+    (List.cons_ne_nil _ _) (i := 6) run_b85 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK6 hk6 hs hroot hbs6 hbr6 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 6 (by omega) hne) ?_
   intro m₁ hK7 hk7 hbs7 hbr7 heq6
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b87_in_code Sphincs.SphincsVerify.b87_next
-    (List.cons_ne_nil _ _) (i := 7) run_b86 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK7 hk7 hs hroot hbs7 hbr7 (by omega)
+    (List.cons_ne_nil _ _) (i := 7) run_b86 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK7 hk7 hs hroot hbs7 hbr7 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 7 (by omega) hne) ?_
   intro m₁ hK8 hk8 hbs8 hbr8 heq7
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b88_in_code Sphincs.SphincsVerify.b88_next
-    (List.cons_ne_nil _ _) (i := 8) run_b87 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK8 hk8 hs hroot hbs8 hbr8 (by omega)
+    (List.cons_ne_nil _ _) (i := 8) run_b87 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK8 hk8 hs hroot hbs8 hbr8 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 8 (by omega) hne) ?_
   intro m₁ hK9 hk9 hbs9 hbr9 heq8
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b89_in_code Sphincs.SphincsVerify.b89_next
-    (List.cons_ne_nil _ _) (i := 9) run_b88 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK9 hk9 hs hroot hbs9 hbr9 (by omega)
+    (List.cons_ne_nil _ _) (i := 9) run_b88 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK9 hk9 hs hroot hbs9 hbr9 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 9 (by omega) hne) ?_
   intro m₁ hK10 hk10 hbs10 hbr10 heq9
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b90_in_code Sphincs.SphincsVerify.b90_next
-    (List.cons_ne_nil _ _) (i := 10) run_b89 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK10 hk10 hs hroot hbs10 hbr10 (by omega)
+    (List.cons_ne_nil _ _) (i := 10) run_b89 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK10 hk10 hs hroot hbs10 hbr10 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 10 (by omega) hne) ?_
   intro m₁ hK11 hk11 hbs11 hbr11 heq10
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b91_in_code Sphincs.SphincsVerify.b91_next
-    (List.cons_ne_nil _ _) (i := 11) run_b90 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK11 hk11 hs hroot hbs11 hbr11 (by omega)
+    (List.cons_ne_nil _ _) (i := 11) run_b90 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK11 hk11 hs hroot hbs11 hbr11 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 11 (by omega) hne) ?_
   intro m₁ hK12 hk12 hbs12 hbr12 heq11
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b92_in_code Sphincs.SphincsVerify.b92_next
-    (List.cons_ne_nil _ _) (i := 12) run_b91 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK12 hk12 hs hroot hbs12 hbr12 (by omega)
+    (List.cons_ne_nil _ _) (i := 12) run_b91 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK12 hk12 hs hroot hbs12 hbr12 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 12 (by omega) hne) ?_
   intro m₁ hK13 hk13 hbs13 hbr13 heq12
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b93_in_code Sphincs.SphincsVerify.b93_next
-    (List.cons_ne_nil _ _) (i := 13) run_b92 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK13 hk13 hs hroot hbs13 hbr13 (by omega)
+    (List.cons_ne_nil _ _) (i := 13) run_b92 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK13 hk13 hs hroot hbs13 hbr13 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 13 (by omega) hne) ?_
   intro m₁ hK14 hk14 hbs14 hbr14 heq13
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b94_in_code Sphincs.SphincsVerify.b94_next
-    (List.cons_ne_nil _ _) (i := 14) run_b93 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK14 hk14 hs hroot hbs14 hbr14 (by omega)
+    (List.cons_ne_nil _ _) (i := 14) run_b93 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK14 hk14 hs hroot hbs14 hbr14 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 14 (by omega) hne) ?_
   intro m₁ hK15 hk15 hbs15 hbr15 heq14
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b95_in_code Sphincs.SphincsVerify.b95_next
-    (List.cons_ne_nil _ _) (i := 15) run_b94 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK15 hk15 hs hroot hbs15 hbr15 (by omega)
+    (List.cons_ne_nil _ _) (i := 15) run_b94 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK15 hk15 hs hroot hbs15 hbr15 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 15 (by omega) hne) ?_
   intro m₁ hK16 hk16 hbs16 hbr16 heq15
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b96_in_code Sphincs.SphincsVerify.b96_next
-    (List.cons_ne_nil _ _) (i := 16) run_b95 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK16 hk16 hs hroot hbs16 hbr16 (by omega)
+    (List.cons_ne_nil _ _) (i := 16) run_b95 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK16 hk16 hs hroot hbs16 hbr16 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 16 (by omega) hne) ?_
   intro m₁ hK17 hk17 hbs17 hbr17 heq16
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b97_in_code Sphincs.SphincsVerify.b97_next
-    (List.cons_ne_nil _ _) (i := 17) run_b96 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK17 hk17 hs hroot hbs17 hbr17 (by omega)
+    (List.cons_ne_nil _ _) (i := 17) run_b96 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK17 hk17 hs hroot hbs17 hbr17 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 17 (by omega) hne) ?_
   intro m₁ hK18 hk18 hbs18 hbr18 heq17
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b98_in_code Sphincs.SphincsVerify.b98_next
-    (List.cons_ne_nil _ _) (i := 18) run_b97 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK18 hk18 hs hroot hbs18 hbr18 (by omega)
+    (List.cons_ne_nil _ _) (i := 18) run_b97 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK18 hk18 hs hroot hbs18 hbr18 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 18 (by omega) hne) ?_
   intro m₁ hK19 hk19 hbs19 hbr19 heq18
   refine r.cmpByte hp hpre Sphincs.SphincsVerify.b99_in_code Sphincs.SphincsVerify.b99_next
-    (List.cons_ne_nil _ _) (i := 19) run_b98 (by decide) (by decide) (by decide)
-    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by decide) (by decide)) hl99 hK19 hk19 hs hroot hbs19 hbr19 (by omega)
+    (List.cons_ne_nil _ _) (i := 19) run_b98 (by native_decide) (by native_decide) (by native_decide)
+    (fun m m₁ hm ↦ hreg1 m m₁ _ hm (by native_decide) (by native_decide)) hl99 hK19 hk19 hs hroot hbs19 hbr19 (by omega)
     (fun m₁ hK' hne ↦ hFail m₁ hK' 19 (by omega) hne) ?_
   intro m₁ hK20 hk20 hbs20 hbr20 heq19
   have hall : s = r.pk.root := List.ext_getElem (by omega) fun i h1 h2 ↦ by
     have : i < 20 := by omega
     interval_cases i <;> assumption
   refine Run.jumpStep r hp hpre Sphincs.SphincsVerify.b100_in_code (List.cons_ne_nil _ _) run_b99
-    (by decide) hK20 hk20 fun m₂ hm₂ hK₂ ↦ ?_
+    (by native_decide) hK20 hk20 fun m₂ hm₂ hK₂ ↦ ?_
   rw [r.label_of_block hp Sphincs.SphincsVerify.b104_in_code rfl]
   have hx0 : m₂.regs.X0 = 1 := by
     have := regIs_lit hm₂ (by decide : (_ : SState).reg .X0 = some (.lit 1))

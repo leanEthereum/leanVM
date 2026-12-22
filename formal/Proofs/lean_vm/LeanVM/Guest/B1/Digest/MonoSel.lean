@@ -42,7 +42,7 @@ private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (C
 theorem mb_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd mbRef.body := by
   show Cmd.CallsOk _ rd (zeroLoads (.v MbName.chain) ++ _)
   rw [Cmd.callsOk_append]
-  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), trivial, trivial, ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+  exact ⟨Cmd.callsOk_of_noCalls _ (by native_decide), trivial, trivial, ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     callsOkArms_map _ _ fun k hk => ⟨ml_iff rd k (List.mem_range.mp hk), trivial⟩, trivial, trivial, trivial⟩
 
@@ -56,11 +56,11 @@ theorem mb_body : (fn% «child_claim_list_mono»).body =
     mbPre ++ [.ret [.n (val% «child_claim_list_mono» "s11#0"), .n (val% «child_claim_list_mono» "s11#0[1]")]] := by
   kernel_rfl
 
-theorem mb_not_loop : coreProgram.loop fn_idx% «child_claim_list_mono» = false := by decide +kernel
+theorem mb_not_loop : coreProgram.loop fn_idx% «child_claim_list_mono» = false := by native_decide
 
 private theorem mb_shape : brFlatL mbPre = true ∧ mbPre.all notIte = true ∧
     mbPre.all (dispOn (.n (val% «child_claim_list_mono» "rest"))) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The walk under `σ`**, `rest` a power of `g` below `17`. -/
 theorem mb_walk (σ : Val) {r : ℕ} (hr : σ (.n (val% «child_claim_list_mono» "rest")) = gen ^ r)
@@ -77,21 +77,21 @@ theorem mbPre_parts : mbPre.all Core.Stmt.flat = true ∧ mbPre.filterMap Main.S
     mbPre.filterMap Main.Stmt.allocSz =
       [(.n (val% «child_claim_list_mono» "chain"), .inr (.n (val% «child_claim_list_mono» "chain~8")))] ∧
     mbPre.all B1.noLoadIte = true ∧ mbPre.all flatND = true := by
-  decide +kernel
+  native_decide
 
 /-- **The run's loads**: the zero record's, then the walk's first slot and entry. -/
 theorem mbPre_loads : mbPre.filterMap B1.Stmt.loadS =
     (List.range monoRec).map fun i => ((.n (val% «child_claim_list_mono» "chain") : V), i) := by
-  decide +kernel
+  native_decide
 
 /-- **The run's skeleton**: the frames of the loops and the last claims. -/
 theorem mbPre_pops : mbPre.filterMap popSD = [none, none, none] := by
-  decide +kernel
+  native_decide
 
 theorem mbPre_split : mbPre = dPre mbPre ++ dStmt mbPre :: dPost mbPre := by kernel_rfl
 
 theorem mbPre_noDisp : (dPre mbPre).all notDisp = true ∧ (dPost mbPre).all notDisp = true := by
-  decide +kernel
+  native_decide
 
 /-- The last claims' callees: `child_claim_list_mono_last__L{k}` at `k` in `mlNames`. -/
 theorem mbPre_disp :
@@ -109,7 +109,7 @@ theorem mbPre_calls : (dPre mbPre).filterMap Main.Stmt.callS =
         [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"),
           .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [])] ∧
     (dPost mbPre).filterMap Main.Stmt.callS = [] := by
-  decide +kernel
+  native_decide
 
 /-! ## The valuation of the names -/
 

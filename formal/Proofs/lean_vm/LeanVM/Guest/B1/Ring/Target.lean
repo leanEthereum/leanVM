@@ -88,12 +88,12 @@ theorem holds_psRowAt {b r : ℕ} {kret : List E → Prop}
     have := hs k hk
     simp only [psStage, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at this
     exact ⟨this.1, this.2.1, this.2.2.1⟩
-  obtain ⟨a0, b0, c0⟩ := st 0 (by decide)
-  obtain ⟨a1, b1, c1⟩ := st 1 (by decide)
-  obtain ⟨a2, b2, c2⟩ := st 2 (by decide)
-  obtain ⟨a3, b3, c3⟩ := st 3 (by decide)
-  obtain ⟨a4, b4, c4⟩ := st 4 (by decide)
-  obtain ⟨a5, b5, c5⟩ := st 5 (by decide)
+  obtain ⟨a0, b0, c0⟩ := st 0 (by native_decide)
+  obtain ⟨a1, b1, c1⟩ := st 1 (by native_decide)
+  obtain ⟨a2, b2, c2⟩ := st 2 (by native_decide)
+  obtain ⟨a3, b3, c3⟩ := st 3 (by native_decide)
+  obtain ⟨a4, b4, c4⟩ := st 4 (by native_decide)
+  obtain ⟨a5, b5, c5⟩ := st 5 (by native_decide)
   simp only [Nat.add_assoc, Nat.reduceAdd, Nat.reduceMul] at a0 b0 c0 a1 b1 c1 a2 b2 c2
   simp only [Nat.add_assoc, Nat.reduceAdd, Nat.reduceMul] at a3 b3 c3 a4 b4 c4 a5 b5 c5
   refine ⟨l0, ?_⟩
@@ -340,7 +340,7 @@ theorem find_rst : coreProgram.find? fn_idx% «ring_switch_target» = some fn% �
 
 theorem word_27 : word 27 0 = gen ^ 64 := by
   rw [word_eOfNat, gen_pow_eq_ofK]
-  exact congrArg ofK (by decide +kernel)
+  exact congrArg ofK (by native_decide)
 
 theorem hstep_foldl_eq (w : E) (l : List E) (a : E) :
     l.foldl (hstep w) a = l.foldl (fun acc c ↦ acc * w + c) a := rfl
@@ -366,18 +366,18 @@ theorem ring_switch_target_holds : ring_switch_target_Spec := by
     have := loop_sound (P := coreProgram) (f := fn_idx% «ring_switch_target_loop0») (ps := [σ (.n (val% «ring_switch_target» "map_challenges")),
         σ (.n (val% «ring_switch_target» "slices")), σ (.n (val% «ring_switch_target» "rs_chain"))])
       (N := gen ^ 8) (m := 8) (B := RowOk13 rd (σ (.n (val% «ring_switch_target» "map_challenges"))) (σ (.n (val% «ring_switch_target» "slices"))) (σ (.n (val% «ring_switch_target» "rs_chain"))))
-      (fun d x h => loop13_step d x _ _ _ h) rfl (by decide) 0
+      (fun d x h => loop13_step d x _ _ _ h) rfl (by native_decide) 0
       (by rw [pow_zero, ← word_one, ← e11]; exact hloop)
     exact fun j hj => this j (Nat.zero_le j) hj
   choose gs vs hgl hvl hg hvs hch using hrows
-  set G := gs 0 (by decide) with hG
+  set G := gs 0 (by native_decide) with hG
   have hgsame : ∀ j (hj : j < 8), gs j hj = G := by
     intro j hj
     apply List.ext_getElem (by rw [hgl, hgl])
     intro b h1 h2
     have hb8 : b < 8 := by rw [hgl] at h1; exact h1
     have a := hg j hj b hb8
-    have c := hg 0 (by decide) b hb8
+    have c := hg 0 (by native_decide) b hb8
     rw [List.getD_eq_getElem _ _ h1] at a
     rw [List.getD_eq_getElem _ _ h2] at c
     exact loadHolds_unique a c
@@ -439,7 +439,7 @@ theorem ring_switch_target_holds : ring_switch_target_Spec := by
     | zero =>
       intro _
       simp only [↓reduceIte]
-      rw [Finset.sum_range_one, e16, loadHolds_unique l15 (hsum 0 (by decide))]
+      rw [Finset.sum_range_one, e16, loadHolds_unique l15 (hsum 0 (by native_decide))]
       simp [fV, H]
     | succ q ih =>
       intro hq
@@ -486,17 +486,17 @@ theorem ring_switch_target_holds : ring_switch_target_Spec := by
       exact hf k hk8
     · rw [List.getElem_append_right (by simpa using hk8)]
       simp only [List.length_ofFn, List.getElem_ofFn, gFn]
-      have := hg 0 (by decide) (k - 8) (by omega)
+      have := hg 0 (by native_decide) (k - 8) (by omega)
       rw [show 8 + (k - 8) = k by omega] at this
       exact this
   · rw [← hret]
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
     have hl : (List.ofFn fFn).length = ringMapWidth := by simp [ringMapWidth]
     rw [List.take_left' hl, List.drop_left' hl, ← guest_target_eq, e270, e269,
-      show (9223372036854775808 : ℕ) = 2 ^ 63 from rfl, word_two_pow (by decide), Protocol.Ring.verifier_gen]
+      show (9223372036854775808 : ℕ) = 2 ^ 63 from rfl, word_two_pow (by native_decide), Protocol.Ring.verifier_gen]
     congr 1
-    have := hrun 7 (by decide)
-    simp only [show (7 : ℕ) ≠ 0 by decide, ↓reduceIte, show tbBase 7 + 8 * 7 + 3 = 268 from rfl]
+    have := hrun 7 (by native_decide)
+    simp only [show (7 : ℕ) ≠ 0 by native_decide, ↓reduceIte, show tbBase 7 + 8 * 7 + 3 = 268 from rfl]
       at this
     rw [this, Finset.sum_range, ← Finset.sum_congr rfl fun p _ ↦ by rw [himg p]]
 

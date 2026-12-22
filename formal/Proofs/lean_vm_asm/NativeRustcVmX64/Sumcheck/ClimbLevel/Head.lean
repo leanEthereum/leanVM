@@ -114,7 +114,7 @@ theorem node_region [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
 theorem wf0 (hst : StackOk m0 climbLevelStack) {o : Nat} {d : MachineData}
     (hf : Frame m0 192 slots o d) (ret : BitVec 64) :
     (frameEnv m0 d 192 [] (fun _ ↦ 0) ret).WF :=
-  frame_wf ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, frame_noWrap hst (by decide)⟩
+  frame_wf ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, frame_noWrap hst (by native_decide)⟩
     (by simp) (List.pairwise_singleton _ _)
 
 /-- `frS` describes the frame. -/
@@ -128,8 +128,8 @@ theorem wf1 [Labels] (hpre : ClimbLevelPre a s ns m0) {o : Nat} {d : MachineData
     {i : Nat} (hi : i < ns.length) :
     (frameEnv m0 d 192 [(off (reg m0 .rsi) (40 * i), 40)] (fun _ ↦ 0) 0).WF := by
   obtain ⟨hok, hap⟩ := node_region hpre hs hi
-  exact frame_wf ⟨Mapped.keeps (frame_mapped hpre.1 (by decide)) hf.kept,
-      frame_noWrap hpre.1 (by decide)⟩
+  exact frame_wf ⟨Mapped.keeps (frame_mapped hpre.1 (by native_decide)) hf.kept,
+      frame_noWrap hpre.1 (by native_decide)⟩
     (fun x hx ↦ by rw [List.mem_singleton] at hx; subst hx; exact hok)
     (List.pairwise_pair.mpr hap)
 
@@ -215,7 +215,7 @@ theorem back_spec (hp : Placed code k)
         0 104 1 = BitVec.ofNat 64 0 := load1_of_tag (Or.inl rfl) hopt
     have hc : c10.eval (frameEnv m0 st2.data 192 [(off (reg m0 .rsi) (40 * i), 40)]
         (fun _ ↦ 0) 0) = true := by
-      simp only [c10, SBool.eval, CmpOp.apply, Sym.eval, ht]; decide
+      simp only [c10, SBool.eval, CmpOp.apply, Sym.eval, ht]; native_decide
     rw [hc] at hpc3
     simp only [↓reduceIte] at hpc3
     obtain ⟨hmid3, hmem3⟩ := ok_b10
@@ -232,7 +232,7 @@ theorem back_spec (hp : Placed code k)
         0 104 1 = BitVec.ofNat 64 1 := load1_of_tag (Or.inr rfl) htag
     have hc : c10.eval (frameEnv m0 st2.data 192 [(off (reg m0 .rsi) (40 * i), 40)]
         (fun _ ↦ 0) 0) = false := by
-      simp only [c10, SBool.eval, CmpOp.apply, Sym.eval, ht]; decide
+      simp only [c10, SBool.eval, CmpOp.apply, Sym.eval, ht]; native_decide
     rw [hc] at hpc3
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc3
     refine exec_at (infix_of b11_in_code (by simp [b11]) hp) exit_b11 hwf2 nofun
@@ -323,8 +323,8 @@ theorem head_spec (hp : Placed code k)
     have hnw := (areas hpre).nnw
     have hwf1 : (frameEnv m0 st1.data 192 [(off (reg m0 .rsi) (40 * i), 40),
         (off (reg m0 .rsi) (40 * (i + 1)), 40)] (fun _ ↦ 0) 0).WF :=
-      frame_wf ⟨Mapped.keeps (frame_mapped hst (by decide)) hm1'.frame.kept,
-          frame_noWrap hst (by decide)⟩
+      frame_wf ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hm1'.frame.kept,
+          frame_noWrap hst (by native_decide)⟩
         (fun x hx ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl

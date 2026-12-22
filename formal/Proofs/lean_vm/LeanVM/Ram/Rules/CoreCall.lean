@@ -39,19 +39,19 @@ variable {P : MachineProgram} {env : List MachineValue}
 end below the callee's frame at `B`, the dictionary's. -/
 private abbrev Out (B x : ℕ) : Prop := x < rFP ∨ (regEnd ≤ x ∧ x < B) ∨ heapCap ≤ x
 
-private theorem Out.ne_reg {x r B : ℕ} (hx : Out B x) (hr : rFP ≤ r := by decide)
-    (hr' : r < regEnd := by decide) : x ≠ r := by
+private theorem Out.ne_reg {x r B : ℕ} (hx : Out B x) (hr : rFP ≤ r := by native_decide)
+    (hr' : r < regEnd := by native_decide) : x ≠ r := by
   have := regEnd_lt_heapCap
   rcases hx with h | h | h <;> omega
 
 private theorem Out.ne_heap {x y B : ℕ} (hx : Out B x) (hy : B ≤ y) (hy' : y < heapCap)
     (hB : regEnd ≤ B) : x ≠ y := by
-  have : rFP < regEnd := by decide
+  have : rFP < regEnd := by native_decide
   rcases hx with h | h | h <;> omega
 
 /-- A cell below `rT` or past the registers is no scratch register. -/
-private theorem ne_scratch {x r : ℕ} (hx : x < rT ∨ regEnd ≤ x) (hr : rT ≤ r := by decide)
-    (hr' : r < regEnd := by decide) : x ≠ r := by
+private theorem ne_scratch {x r : ℕ} (hx : x < rT ∨ regEnd ≤ x) (hr : rT ≤ r := by native_decide)
+    (hr' : r < regEnd := by native_decide) : x ≠ r := by
   rcases hx with h | h <;> omega
 
 /-- The result's store (`putI L dest rRes`), with the cells it keeps: those past the registers from the heap pointer on. -/
@@ -67,41 +67,41 @@ private theorem putRes_spec_keep {Q : Program} {L : Layout} {D : ℕ → Prop} {
       ∀ x, regEnd ≤ x → s.m rHP ≤ x → s'.m x = s.m x := by
   cases dest with
   | res =>
-    obtain ⟨s', h', hpc', hm'⟩ := putI_res_spec hc hpc (by decide)
+    obtain ⟨s', h', hpc', hm'⟩ := putI_res_spec hc hpc (by native_decide)
     have hsame : ∀ x, x ≠ rT → x ≠ rRes → s'.m x = s.m x := fun x h1 h2 ↦ by
       rw [hm', Function.update_of_ne h2, Function.update_of_ne h1]
     have hI : Inv L D {s with m := Function.update s.m rT rRes} Hmax :=
-      hInv.update_reg rfl (by decide) (by decide)
+      hInv.update_reg rfl (by native_decide) (by native_decide)
     have hE : Extends D D s.m s'.m := Extends.of_eq fun x hx ↦
-      hsame x (reg_ne (by decide) (hInv.noReg x hx)) (reg_ne (by decide) (hInv.noReg x hx))
-    refine ⟨s', D, h'.mono (by omega), hpc', hI.update_reg hm' (by decide) (by decide), hE,
-      fun x h1 h2 ↦ absurd h1 h2, ?_, hsame _ (by decide) (by decide),
-      by rw [hsame _ (by decide) (by decide), hfp],
-      fun x hx _ ↦ hsame x (reg_ne (by decide) hx) (reg_ne (by decide) hx)⟩
+      hsame x (reg_ne (by native_decide) (hInv.noReg x hx)) (reg_ne (by native_decide) (hInv.noReg x hx))
+    refine ⟨s', D, h'.mono (by omega), hpc', hI.update_reg hm' (by native_decide) (by native_decide), hE,
+      fun x h1 h2 ↦ absurd h1 h2, ?_, hsame _ (by native_decide) (by native_decide),
+      by rw [hsame _ (by native_decide) (by native_decide), hfp],
+      fun x hx _ ↦ hsame x (reg_ne (by native_decide) hx) (reg_ne (by native_decide) hx)⟩
     show ValRep L D s'.m (s'.m rRes) w
     rw [show s'.m rRes = s.m rRes by rw [hm', Function.update_self]]
     exact hw.mono hE
   | slot o =>
     obtain ⟨hp, hnD, hr, hlt, hla⟩ := hslot o rfl
-    obtain ⟨s', h', hpc', hm'⟩ := putI_slot_spec (a := a) hc hpc (by decide)
+    obtain ⟨s', h', hpc', hm'⟩ := putI_slot_spec (a := a) hc hpc (by native_decide)
       (hInv.static.1 o hp).2 (by rw [hfp]; exact hla)
     rw [hfp] at hm'
     have hI : Inv L D {s with m := Function.update s.m rT (fp + o)} Hmax :=
-      hInv.update_reg rfl (by decide) (by decide)
+      hInv.update_reg rfl (by native_decide) (by native_decide)
     have hsame : ∀ x, x ≠ rT → x ≠ fp + o → s'.m x = s.m x := fun x h1 h2 ↦ by
       rw [hm', Function.update_of_ne h2, Function.update_of_ne h1]
     have hE : Extends D (fun y ↦ D y ∨ y = fp + o) s.m s'.m := by
       rw [hm']
-      exact (Extends.update_reg (by decide) hInv.noReg).trans
+      exact (Extends.update_reg (by native_decide) hInv.noReg).trans
         (Extends.update_fresh (m := Function.update s.m rT (fp + o)) hnD)
     refine ⟨s', fun y ↦ D y ∨ y = fp + o, h', hpc',
       hI.write_freeze hm' hr hnD (by
         show fp + o < Function.update s.m rT (fp + o) rHP
-        rw [Function.update_of_ne (by decide)]; exact hlt),
+        rw [Function.update_of_ne (by native_decide)]; exact hlt),
       hE, fun x h1 h2 ↦ ⟨o, rfl, h1.resolve_left h2⟩, ⟨.inr rfl, ?_⟩,
-      hsame _ (by decide) (reg_ne (by decide) hr).symm,
-      by rw [hsame _ (by decide) (reg_ne (by decide) hr).symm, hfp],
-      fun x hx hx' ↦ hsame x (reg_ne (by decide) hx) (by omega)⟩
+      hsame _ (by native_decide) (reg_ne (by native_decide) hr).symm,
+      by rw [hsame _ (by native_decide) (reg_ne (by native_decide) hr).symm, hfp],
+      fun x hx hx' ↦ hsame x (reg_ne (by native_decide) hx) (by omega)⟩
     rw [show s'.m (fp + o) = s.m rRes by rw [hm', Function.update_self]]
     exact hw.mono hE
 
@@ -140,12 +140,12 @@ theorem RunsBodyS.intro {d d' : Dict} {f : ℕ} {b : Term} {vs : List MachineVal
   rw [(hInv.static.1 _ (by omega)).2] at hm₁ h₁
   simp only [Op.eval] at hm₁
   have hHP₁ : s₁.m rHP = s.m rFP + (layoutOf P).frameSize f := upd_eq hm₁
-  have hFP₁ : s₁.m rFP = s.m rFP := upd_ne hm₁ (by decide)
+  have hFP₁ : s₁.m rFP = s.m rFP := upd_ne hm₁ (by native_decide)
   have hsame₁ : ∀ x, x ≠ rHP → s₁.m x = s.m x := fun x hx ↦ upd_ne hm₁ hx
   let D₁ : ℕ → Prop := fun y ↦ D y ∨ y = s.m rFP ∨ y = s.m rFP + 1 ∨
     ∃ j, j < vs.length ∧ y = s.m rFP + 2 + j
   have hE₁ : Extends D D₁ s.m s₁.m := by
-    have : Extends D D s.m s₁.m := by rw [hm₁]; exact Extends.update_reg (by decide) hInv.noReg
+    have : Extends D D s.m s₁.m := by rw [hm₁]; exact Extends.update_reg (by native_decide) hInv.noReg
     exact this.trans (Extends.of_imp fun _ ↦ Or.inl)
   have hvs := hCF.argsLen
   have hInv₁ : Inv (layoutOf P) D₁ s₁ heapCap := by
@@ -168,22 +168,22 @@ theorem RunsBodyS.intro {d d' : Dict} {f : ℕ} {b : Term} {vs : List MachineVal
     refine ⟨_, argOps_getElem? (by omega), fun off ho ↦ ?_, ?_⟩
     · cases ho; exact .inr (.inr (.inr ⟨i, hi, by omega⟩))
     · show ValRep _ _ _ (s₁.m (s.m rFP + (2 + i))) u
-      rw [hsame₁ _ (reg_ne (by decide) (by omega)), ← Nat.add_assoc]
+      rw [hsame₁ _ (reg_ne (by native_decide) (by omega)), ← Nat.add_assoc]
       exact (hCF.args i u hu).mono hE₁
   -- the term
   obtain ⟨s₂, D₂, h₂, hpc₂, hFI₂, hFp₂, hres₂⟩ := RunsS.code h hP ⟨f, b, hb, .refl⟩ hcode hpc₁
     (compileTerm_slots_le_temps hP hb _) hInv₁ hFI₁ hEnv₁ (fun _ ho ↦ argOps_slot ho) trivial
-    (hd.frame fun x hx ↦ hsame₁ x (reg_ne (by decide) (by omega))) (by omega)
+    (hd.frame fun x hx ↦ hsame₁ x (reg_ne (by native_decide) (by omega))) (by omega)
   have hInv₂ := h₂.inv
   have hE₂ := h₂.ext
   have hHP₂ := h₂.hp_le
   have hHP₂' := h₂.hp_grow
   have hFP₂ : s₂.m rFP = s.m rFP := hFI₂.fpReg
   have hret₂ : s₂.m (s.m rFP + 1) = ret := by
-    rw [(hE₂ _ (.inr (.inr (.inl rfl)))).2, hsame₁ _ (reg_ne (by decide) (by omega))]
+    rw [(hE₂ _ (.inr (.inr (.inl rfl)))).2, hsame₁ _ (reg_ne (by native_decide) (by omega))]
     exact hCF.retAddr
   have hcal₂ : s₂.m (s.m rFP) = callerFp := by
-    rw [(hE₂ _ (.inr (.inl rfl))).2, hsame₁ _ (reg_ne (by decide) (by omega))]
+    rw [(hE₂ _ (.inr (.inl rfl))).2, hsame₁ _ (reg_ne (by native_decide) (by omega))]
     exact hCF.caller
   have hlen : ∀ (X : List Instruction), (prologueI (layoutOf P) f ++ X).length = 1 + X.length :=
     fun X ↦ by simp only [prologueI, List.length_append, List.length_singleton]
@@ -197,12 +197,12 @@ theorem RunsBodyS.intro {d d' : Dict} {f : ℕ} {b : Term} {vs : List MachineVal
     (by rw [hFP₂]; exact limbs_le_A hlt₂)
   rw [hFP₂] at hm₃
   obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := load_spec (d := rT) (x := rT) (hcr.get (i := 1) rfl) (by omega)
-  rw [upd_eq hm₃, upd_ne hm₃ (reg_ne (by decide) (by omega)), hret₂] at hm₄
+  rw [upd_eq hm₃, upd_ne hm₃ (reg_ne (by native_decide) (by omega)), hret₂] at hm₄
   rw [upd_eq hm₃] at h₄
   obtain ⟨s₅, h₅, hpc₅, hm₅⟩ := load_spec (d := rFP) (x := rFP) (hcr.get (i := 2) rfl)
     (by omega)
-  have hFP₄ : s₄.m rFP = s.m rFP := by rw [upd_ne hm₄ (by decide), upd_ne hm₃ (by decide), hFP₂]
-  rw [hFP₄, upd_ne hm₄ (reg_ne (by decide) (by omega)), upd_ne hm₃ (reg_ne (by decide) (by omega)),
+  have hFP₄ : s₄.m rFP = s.m rFP := by rw [upd_ne hm₄ (by native_decide), upd_ne hm₃ (by native_decide), hFP₂]
+  rw [hFP₄, upd_ne hm₄ (reg_ne (by native_decide) (by omega)), upd_ne hm₃ (reg_ne (by native_decide) (by omega)),
     hcal₂] at hm₅
   rw [hFP₄] at h₅
   obtain ⟨s₆, h₆, hpc₆, hm₆⟩ := jumpIf_spec (c := rOne) (x := rT) (hcr.get (i := 3) rfl)
@@ -211,25 +211,25 @@ theorem RunsBodyS.intro {d d' : Dict} {f : ℕ} {b : Term} {vs : List MachineVal
     rw [hm₆, upd_ne hm₅ h2, upd_ne hm₄ h1, upd_ne hm₃ h1]
   have hInv₆ : Inv (layoutOf P) D₂ s₆ heapCap := by
     refine hInv₂.of_kept fun x hx ↦ hsame₅ x ?_ ?_
-    · exact hx.ne_reg hInv₂ (by decide) (by decide)
-    · exact hx.ne_reg hInv₂ (le_refl _) (by decide)
+    · exact hx.ne_reg hInv₂ (by native_decide) (by native_decide)
+    · exact hx.ne_reg hInv₂ (le_refl _) (by native_decide)
   have hE₆ : Extends D₂ D₂ s₂.m s₆.m := Extends.of_eq fun x hx ↦
-    hsame₅ x (reg_ne (by decide) (hInv₂.noReg x hx)) (reg_ne (by decide) (hInv₂.noReg x hx))
+    hsame₅ x (reg_ne (by native_decide) (hInv₂.noReg x hx)) (reg_ne (by native_decide) (hInv₂.noReg x hx))
   have l₁ := add_price_le (x := s.m rFP) (y := (layoutOf P).frameSize f) (H := heapCap - 1)
     (by omega) ha
   have l₄ := limbs_le_A hlt₂
   have l₅ := limbs_le_A (x := s.m rFP) (by omega)
   refine ⟨s₆, D₂, ⟨(h₁.trans (h₂.run.trans (h₃.trans (h₄.trans (h₅.trans h₆))))).mono
       (by unfold Price.body; omega), hInv₆, (hE₁.trans hE₂).trans hE₆,
-      by rw [hsame₅ rHP (by decide) (by decide)]; omega,
-      by rw [hsame₅ rHP (by decide) (by decide)]; omega,
-      h₂.dict.frame fun x hx ↦ hsame₅ x (reg_ne (by decide) (by omega))
-        (reg_ne (by decide) (by omega))⟩, ?_, by rw [hm₆, upd_eq hm₅], ?_, ?_⟩
+      by rw [hsame₅ rHP (by native_decide) (by native_decide)]; omega,
+      by rw [hsame₅ rHP (by native_decide) (by native_decide)]; omega,
+      h₂.dict.frame fun x hx ↦ hsame₅ x (reg_ne (by native_decide) (by omega))
+        (reg_ne (by native_decide) (by omega))⟩, ?_, by rw [hm₆, upd_eq hm₅], ?_, ?_⟩
   · rw [hpc₆, hm₅]
     have : s₄.m rOne = 1 := by
-      rw [upd_ne hm₄ (by decide), upd_ne hm₃ (by decide)]; exact hInv₂.one
-    simp only [Function.update_of_ne (show rOne ≠ rFP by decide), this, ne_eq, one_ne_zero,
-      not_false_eq_true, ite_true, Function.update_of_ne (show rT ≠ rFP by decide), upd_eq hm₄]
+      rw [upd_ne hm₄ (by native_decide), upd_ne hm₃ (by native_decide)]; exact hInv₂.one
+    simp only [Function.update_of_ne (show rOne ≠ rFP by native_decide), this, ne_eq, one_ne_zero,
+      not_false_eq_true, ite_true, Function.update_of_ne (show rT ≠ rFP by native_decide), upd_eq hm₄]
   · intro x hx hx'
     by_cases hx₁ : D₁ x
     · rcases hx₁ with hx₁ | rfl | rfl | ⟨j, -, rfl⟩
@@ -241,7 +241,7 @@ theorem RunsBodyS.intro {d d' : Dict} {f : ℕ} {b : Term} {vs : List MachineVal
       · omega
       · cases hd
       · omega
-  · rw [hsame₅ rRes (by decide) (by decide)]; exact ValRep.mono hres₂ hE₆
+  · rw [hsame₅ rRes (by native_decide) (by native_decide)]; exact ValRep.mono hres₂ hE₆
 
 /-! ## A call's end -/
 
@@ -272,12 +272,12 @@ private theorem RunsBodyS.run_put {d₁ d₂ : Dict} {f : ℕ} {vs : List Machin
   have hlow : ∀ y, D₁ y → Out (s₁.m rHP) y := fun y hy ↦
     .inr (.inl ⟨hI₁.noReg y hy, hI₁.lt_hp hy⟩)
   have hE₂ : Extends D₁ D₁ s₁.m s₂.m := Extends.of_eq fun x hx ↦ hout x (hlow x hx)
-  have hHP₂ : s₂.m rHP = s₁.m rHP := hout _ (.inl (by decide))
+  have hHP₂ : s₂.m rHP = s₁.m rHP := hout _ (.inl (by native_decide))
   have hkeep : ∀ x, Kept D₁ x → s₂.m x = s₁.m x := by
     intro x hx
     rcases hx with rfl | rfl | rfl | hx
-    · exact hout _ (.inl (by decide))
-    · exact hout _ (.inl (by decide))
+    · exact hout _ (.inl (by native_decide))
+    · exact hout _ (.inl (by native_decide))
     · exact hHP₂
     · exact hout _ (hlow x hx)
   -- the body
@@ -293,7 +293,7 @@ private theorem RunsBodyS.run_put {d₁ d₂ : Dict} {f : ℕ} {vs : List Machin
   have hI₃ := h₃.inv.hp
   -- the result
   obtain ⟨s₄, D₄, h₄, hpc₄, hI₄, hE₄, hnew₄, hdest₄, hHP₄, hFP₄, hm₄⟩ := putRes_spec_keep (w := w)
-    (a := A) hcP hpc₃ h₃.inv hFP₃ (by decide)
+    (a := A) hcP hpc₃ h₃.inv hFP₃ (by native_decide)
     (fun o ho ↦ by
       subst ho
       obtain ⟨hon, hoD⟩ := hdf
@@ -352,7 +352,7 @@ theorem RunsS.call {d₀ d₁ d₂ : Dict} {f : ℕ} {ts : List Term} {vs : List
   have hn₁ := compileArgs_next_le (layoutOf P) ops next pc ts
   have hfpH := hFI.inHeap.1
   have hfpS := hFI.inHeap.2
-  have hFPr : rFP < regEnd := by decide
+  have hFPr : rFP < regEnd := by native_decide
   -- the arguments
   obtain ⟨s₁, D₁, h₁, hpc₁, hFI₁, hFp₁, hEnv₁, hlen₁, hslot₁⟩ :=
     hl hP (fun t ht ↦ hIP.of_child ht) hc.left hpc hle hInv hFI hEnv hops hd (by omega)
@@ -372,8 +372,8 @@ theorem RunsS.call {d₀ d₁ d₂ : Dict} {f : ℕ} {ts : List Term} {vs : List
   have hBH : s₁.m rHP + ((layoutOf P).maxFrame + 2) ≤ heapCap := by omega
   -- the arguments forwarded
   obtain ⟨s₂, h₂, hpc₂, hm₂, hcell₂⟩ := fwdArgs_spec (X := rHP) (B := s₁.m rHP) (fp := fp)
-    (H := heapCap - 1) (by decide) (by decide) (by decide) (by omega) (by omega) ha
-    (by decide) ra.2.1 2 hcA (by omega) rfl hFP₁ (fun n hn ↦ (hInv₁.static.1 n hn).2)
+    (H := heapCap - 1) (by native_decide) (by native_decide) (by native_decide) (by omega) (by omega) ha
+    (by native_decide) ra.2.1 2 hcA (by omega) rfl hFP₁ (fun n hn ↦ (hInv₁.static.1 n hn).2)
     (fun off ho ↦ by have := hslot₁ off ho; exact ⟨by omega, by omega, by omega⟩)
     (by omega) (by omega)
   have hreg : ∀ x, x < regEnd → x < s₁.m rHP + 2 := fun x hx ↦ by omega
@@ -381,16 +381,16 @@ theorem RunsS.call {d₀ d₁ d₂ : Dict} {f : ℕ} {ts : List Term} {vs : List
     hm₂ x h1 h2 (.inl h3)
   -- the call
   obtain ⟨s₃, h₃, hpc₃, hB₃, hret₃, hFP₃, hm₃⟩ := callCoreI_spec (a := A) (B := s₁.m rHP)
-    (fp := fp) hcB (by omega) (hlow₂ _ (by decide) (by decide) (hreg _ (by decide)))
-    (by rw [hlow₂ _ (by decide) (by decide) (hreg _ (by decide)), hFP₁])
-    (by rw [hlow₂ _ (by decide) (by decide) (hreg _ (by decide))]; exact hInv₁.zero)
-    (by rw [hlow₂ _ (reg_ne (by decide) (by omega)) (reg_ne (by decide) (by omega)) (by omega)]
+    (fp := fp) hcB (by omega) (hlow₂ _ (by native_decide) (by native_decide) (hreg _ (by native_decide)))
+    (by rw [hlow₂ _ (by native_decide) (by native_decide) (hreg _ (by native_decide)), hFP₁])
+    (by rw [hlow₂ _ (by native_decide) (by native_decide) (hreg _ (by native_decide))]; exact hInv₁.zero)
+    (by rw [hlow₂ _ (reg_ne (by native_decide) (by omega)) (reg_ne (by native_decide) (by omega)) (by omega)]
         exact (hInv₁.static.1 1 (by omega)).2)
     (by omega) (by omega) (limbs_le_A (by omega))
   obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := jmpI_spec (ℓ := (layoutOf P).entry f) hcC (by omega)
-    (by rw [hm₃ _ (by decide) (by decide) (by decide) (reg_ne (by decide) (by omega)).symm
-          (reg_ne (by decide) (by omega)).symm,
-        hlow₂ _ (by decide) (by decide) (hreg _ (by decide))]; exact hInv₁.one)
+    (by rw [hm₃ _ (by native_decide) (by native_decide) (by native_decide) (reg_ne (by native_decide) (by omega)).symm
+          (reg_ne (by native_decide) (by omega)).symm,
+        hlow₂ _ (by native_decide) (by native_decide) (hreg _ (by native_decide))]; exact hInv₁.one)
   have hout : ∀ x, Out (s₁.m rHP) x → s₄.m x = s₁.m x := fun x hx ↦ by
     rw [upd_ne hm₄ hx.ne_reg, hm₃ x hx.ne_reg hx.ne_reg (hx.ne_reg (le_refl _))
       (hx.ne_heap (le_refl _) (by omega) (by omega)) (hx.ne_heap (by omega) (by omega) (by omega)),
@@ -399,15 +399,15 @@ theorem RunsS.call {d₀ d₁ d₂ : Dict} {f : ℕ} {ts : List Term} {vs : List
   obtain ⟨s₆, D₆, h₆, hpc₆, hFI₆, hFp₆, hdest₆⟩ := RunsBodyS.run_put
     (ret := pc + ra.1.length + (fwdArgs (layoutOf P) rHP 2 ra.2.1).length + 7) hb hP hInv₁ hFI₁ hle
     (hDF.of_footprint hFp₁ hn₁ fun off ho ↦ by subst ho; have := hDF.1; omega) h₁.dict
-    (by omega) ((h₂.trans h₃).trans h₄) hpc₄ hout (by rw [upd_ne hm₄ (by decide), hFP₃])
-    (by rw [upd_ne hm₄ (reg_ne (by decide) (by omega)), hB₃])
-    (by rw [upd_ne hm₄ (reg_ne (by decide) (by omega)), hret₃])
+    (by omega) ((h₂.trans h₃).trans h₄) hpc₄ hout (by rw [upd_ne hm₄ (by native_decide), hFP₃])
+    (by rw [upd_ne hm₄ (reg_ne (by native_decide) (by omega)), hB₃])
+    (by rw [upd_ne hm₄ (reg_ne (by native_decide) (by omega)), hret₃])
     (fun j u hu ↦ by
       obtain ⟨o, ho, hok⟩ := hEnv₁ j u hu
       have hj : j < ra.2.1.length := (List.getElem?_eq_some_iff.1 ho).1
-      rw [upd_ne hm₄ (reg_ne (by decide) (by omega)),
-        hm₃ _ (reg_ne (by decide) (by omega)) (reg_ne (by decide) (by omega))
-          (reg_ne (by decide) (by omega)) (by omega) (by omega), hcell₂ j o ho]
+      rw [upd_ne hm₄ (reg_ne (by native_decide) (by omega)),
+        hm₃ _ (reg_ne (by native_decide) (by omega)) (reg_ne (by native_decide) (by omega))
+          (reg_ne (by native_decide) (by omega)) (by omega) (by omega), hcell₂ j o ho]
       exact hok.2)
     (by omega) (hcD.of_eq (by omega))
   have hk : ra.2.1.length * (4 * A) = 4 * A * ts.length := by rw [hosl]; ring
@@ -470,7 +470,7 @@ private theorem applyHeader_spec {og : Operand} {os : List Operand} {p : ℕ} {d
   have hPB := layoutOf_poolBase (P := P)
   -- the closure's pointer into `rG`
   obtain ⟨sa, ha, hpca, hma, hGa, hcosta, hina, houta⟩ := fetchI_spec (a := A) (R := rG) (s := s)
-    (by rw [hpc]; exact hc.fetch) (fun off ho ↦ reg_ne (by decide) (hog off ho).1) (by decide)
+    (by rw [hpc]; exact hc.fetch) (fun off ho ↦ reg_ne (by native_decide) (hog off ho).1) (by native_decide)
     (fun off ho ↦ (hog off ho).2.2) (fun off ho ↦ limbs_le_A (hog off ho).2.1)
   rw [hG] at hGa
   rw [hg, hpc] at hpca
@@ -481,32 +481,32 @@ private theorem applyHeader_spec {og : Operand} {os : List Operand} {p : ℕ} {d
   rw [hGa, hka G (.inr hGr), hGe] at hmb
   rw [hGa] at hb
   obtain ⟨sc, hc', hpcc, hmc⟩ := addrI_spec (X := rG) (j := 1) (a := A) hc.next (by omega)
-    (by rw [upd_ne hmb (reg_ne (by decide) (by omega)), hka _ (.inr (by omega))]; exact hp1)
-    (by rw [upd_ne hmb (by decide), hGa]; exact limbs_le_A (by omega))
-  rw [upd_ne hmb (by decide), hGa] at hmc
+    (by rw [upd_ne hmb (reg_ne (by native_decide) (by omega)), hka _ (.inr (by omega))]; exact hp1)
+    (by rw [upd_ne hmb (by native_decide), hGa]; exact limbs_le_A (by omega))
+  rw [upd_ne hmb (by native_decide), hGa] at hmc
   -- `rM := n`, `rS := G + 2`, `rE := G + 2 + n`, `rD := m[rHP] + 2`
   obtain ⟨sd, hd, hpcd, hmd⟩ := load_spec (d := rM) (x := rT) (hc.header.get (i := 0) rfl)
     (by omega)
-  rw [upd_eq hmc, upd_ne hmc (reg_ne (by decide) (by omega)), upd_ne hmb (reg_ne (by decide)
+  rw [upd_eq hmc, upd_ne hmc (reg_ne (by native_decide) (by omega)), upd_ne hmb (reg_ne (by native_decide)
     (by omega)), hka _ (.inr (by omega)), hGn] at hmd
   rw [upd_eq hmc] at hd
   obtain ⟨se, he, hpce, hme⟩ := op_spec (o := .add) (d := rS) (x := rT) (y := rOne)
     (hc.header.get (i := 1) rfl) (by omega)
-  have hTd : sd.m rT = G + 1 := by rw [upd_ne hmd (by decide), upd_eq hmc]
+  have hTd : sd.m rT = G + 1 := by rw [upd_ne hmd (by native_decide), upd_eq hmc]
   have hOd : sd.m rOne = 1 := by
-    rw [upd_ne hmd (by decide), upd_ne hmc (by decide), upd_ne hmb (by decide),
-      hka _ (.inl (by decide)), h1]
+    rw [upd_ne hmd (by native_decide), upd_ne hmc (by native_decide), upd_ne hmb (by native_decide),
+      hka _ (.inl (by native_decide)), h1]
   rw [hTd, hOd] at hme he
   obtain ⟨sf, hf, hpcf, hmf⟩ := op_spec (o := .add) (d := rE) (x := rS) (y := rM)
     (hc.header.get (i := 2) rfl) (by omega)
-  have hMe : se.m rM = n := by rw [upd_ne hme (by decide), upd_eq hmd]
+  have hMe : se.m rM = n := by rw [upd_ne hme (by native_decide), upd_eq hmd]
   rw [upd_eq hme, hMe] at hmf hf
   obtain ⟨sg, hg', hpcg, hmg⟩ := op_spec (o := .add) (d := rD) (x := rHP)
     (y := (layoutOf P).poolBase + 2) (hc.header.get (i := 3) rfl) (by omega)
   have hkf : ∀ x, x < rT ∨ regEnd ≤ x → sf.m x = s.m x := fun x hx ↦ by
     rw [upd_ne hmf (ne_scratch hx), upd_ne hme (ne_scratch hx), upd_ne hmd (ne_scratch hx),
       upd_ne hmc (ne_scratch hx), upd_ne hmb (ne_scratch hx), hka x hx]
-  rw [hkf rHP (.inl (by decide)), hkf ((layoutOf P).poolBase + 2) (.inr (by omega)), hp2]
+  rw [hkf rHP (.inl (by native_decide)), hkf ((layoutOf P).poolBase + 2) (.inr (by omega)), hp2]
     at hmg hg'
   have lG : limbs G ≤ A := limbs_le_A (by omega)
   have lG1 : limbs (G + 1) ≤ A := limbs_le_A (by omega)
@@ -516,10 +516,10 @@ private theorem applyHeader_spec {og : Operand} {os : List Operand} {p : ℕ} {d
   have lg := add_price_le (x := s.m rHP) (y := 2) (H := heapCap - 1) (by omega) limbs_heapTop
   refine ⟨sg, ((((((StepsWithin.mk ha hcosta hina houta).trans hb).trans hc').trans hd).trans
     he).trans hf).trans hg' |>.mono (by omega), by omega, ?_, ?_, ?_, upd_eq hmg, fun x hx ↦ ?_⟩
-  · rw [upd_ne hmg (by decide), upd_ne hmf (by decide), upd_ne hme (by decide),
-      upd_ne hmd (by decide), upd_ne hmc (by decide), upd_eq hmb]
-  · rw [upd_ne hmg (by decide), upd_ne hmf (by decide), upd_eq hme]; rfl
-  · rw [upd_ne hmg (by decide), upd_eq hmf]; rfl
+  · rw [upd_ne hmg (by native_decide), upd_ne hmf (by native_decide), upd_ne hme (by native_decide),
+      upd_ne hmd (by native_decide), upd_ne hmc (by native_decide), upd_eq hmb]
+  · rw [upd_ne hmg (by native_decide), upd_ne hmf (by native_decide), upd_eq hme]; rfl
+  · rw [upd_ne hmg (by native_decide), upd_eq hmf]; rfl
   · rw [upd_ne hmg (ne_scratch hx), hkf x hx]
 
 /-- The application's call, from `s` after its header (`rA` the entry `e`, the `n` captured values
@@ -544,8 +544,8 @@ private theorem applyCall_spec {og : Operand} {os : List Operand} {p : ℕ} {des
       (∀ j o, os[j]? = some o → s'.m (B + 2 + n + j) = o.read s.m fp) ∧
       ∀ x, Out B x → s'.m x = s.m x := by
   have hrh := regEnd_lt_heapCap
-  have hFT : rFP < rT := by decide
-  have hFPr : rFP < regEnd := by decide
+  have hFT : rFP < rT := by native_decide
+  have hFPr : rFP < regEnd := by native_decide
   have hPB := layoutOf_poolBase (P := P)
   have hBr : regEnd ≤ B := by omega
   have hPS := maxFrame_add_three_le_poolSize P
@@ -559,9 +559,9 @@ private theorem applyCall_spec {og : Operand} {os : List Operand} {p : ℕ} {des
       (ne_scratch hx) hx'
   -- the arguments after them
   obtain ⟨si, hi, hpci, hmi, hcelli⟩ := fwdArgs_spec (s := sh) (X := rD) (B := B + 2 + n)
-    (fp := fp) (H := heapCap - 1) (by decide) (by decide) (by decide) (by omega) (by omega)
-    limbs_heapTop (by decide) os 0 hc.fwd (by omega) hDh
-    (by rw [hlh _ (.inl (by decide)) (.inl (hreg _ (by decide))), hfp])
+    (fp := fp) (H := heapCap - 1) (by native_decide) (by native_decide) (by native_decide) (by omega) (by omega)
+    limbs_heapTop (by native_decide) os 0 hc.fwd (by omega) hDh
+    (by rw [hlh _ (.inl (by native_decide)) (.inl (hreg _ (by native_decide))), hfp])
     (fun j hj ↦ by rw [hlh _ (.inr (by omega)) (.inl (by omega))]; exact hpool j hj)
     (fun off ho ↦ by have := hslot off ho; exact ⟨this.1, this.2.1, by omega⟩)
     (by omega) (by omega)
@@ -570,34 +570,34 @@ private theorem applyCall_spec {og : Operand} {os : List Operand} {p : ℕ} {des
     rw [hmi x (ne_scratch hx) (ne_scratch hx) (by omega), hlh x hx (by omega)]
   -- the call
   obtain ⟨sj, hj, hpcj, hBj, hretj, hFPj, hmj⟩ := callCoreI_spec (s := si) (a := A) (B := B)
-    (fp := fp) hc.call (by omega) (by rw [hli _ (.inl (by decide)) (.inl (hreg _ (by decide))), hB])
-    (by rw [hli _ (.inl (by decide)) (.inl (hreg _ (by decide))), hfp])
-    (by rw [hli _ (.inl (by decide)) (.inl (hreg _ (by decide))), h0])
+    (fp := fp) hc.call (by omega) (by rw [hli _ (.inl (by native_decide)) (.inl (hreg _ (by native_decide))), hB])
+    (by rw [hli _ (.inl (by native_decide)) (.inl (hreg _ (by native_decide))), hfp])
+    (by rw [hli _ (.inl (by native_decide)) (.inl (hreg _ (by native_decide))), h0])
     (by rw [hli _ (.inr (by omega)) (.inl (by omega))]; exact hpool 1 (by omega))
     (by omega) (by omega) (limbs_le_A (by omega))
   have hlj : ∀ x, x < rT ∨ regEnd ≤ x → x ≠ rFP → x ≠ B → x ≠ B + 1 →
       x < B + 2 ∨ B + 2 + n + os.length ≤ x → sj.m x = s.m x := fun x hx h3 h4 h5 hx' ↦ by
     rw [hmj x (ne_scratch hx) (ne_scratch hx) h3 h4 h5, hli x hx hx']
   have hAj : sj.m rA = e := by
-    have := hreg rA (by decide)
-    rw [hmj rA (by decide) (by decide) (by decide) (reg_ne (by decide) hBr).symm
-      (reg_ne (by decide) (by omega)).symm, hmi rA (by decide) (by decide) (.inl (by omega)),
-      hkh rA (by decide) (by decide) (by decide) (by decide) (by decide) (.inl this), hA]
+    have := hreg rA (by native_decide)
+    rw [hmj rA (by native_decide) (by native_decide) (by native_decide) (reg_ne (by native_decide) hBr).symm
+      (reg_ne (by native_decide) (by omega)).symm, hmi rA (by native_decide) (by native_decide) (.inl (by omega)),
+      hkh rA (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (.inl this), hA]
   -- the jump to the entry
   obtain ⟨sk, hk, hpck, hmk⟩ := jumpIf_spec (s := sj) (c := rOne) (x := rA) hc.jump (by omega)
-  rw [hlj rOne (.inl (by decide)) (by decide) (reg_ne (by decide) hBr).symm
-    (reg_ne (by decide) (by omega)).symm (.inl (hreg _ (by decide))), h1, hAj] at hpck
+  rw [hlj rOne (.inl (by native_decide)) (by native_decide) (reg_ne (by native_decide) hBr).symm
+    (reg_ne (by native_decide) (by omega)).symm (.inl (hreg _ (by native_decide))), h1, hAj] at hpck
   simp only [ne_eq, one_ne_zero, not_false_eq_true, ite_true] at hpck
   refine ⟨sk, (((hh.trans hi).trans hj).trans hk), hpck, by rw [hmk, hFPj], by rw [hmk, hBj],
     by rw [hmk, hretj], fun j hjn ↦ ?_, fun j o ho ↦ ?_, fun x hx ↦ ?_⟩
-  · rw [hmk, hmj _ (reg_ne (by decide) (by omega)) (reg_ne (by decide) (by omega))
-      (reg_ne (by decide) (by omega)) (by omega) (by omega),
-      hmi _ (reg_ne (by decide) (by omega)) (reg_ne (by decide) (by omega)) (.inl (by omega)),
+  · rw [hmk, hmj _ (reg_ne (by native_decide) (by omega)) (reg_ne (by native_decide) (by omega))
+      (reg_ne (by native_decide) (by omega)) (by omega) (by omega),
+      hmi _ (reg_ne (by native_decide) (by omega)) (reg_ne (by native_decide) (by omega)) (.inl (by omega)),
       hcph j hjn]
   · have hc := hcelli j o ho
     rw [Nat.add_zero] at hc
-    rw [hmk, hmj _ (reg_ne (by decide) (by omega)) (reg_ne (by decide) (by omega))
-      (reg_ne (by decide) (by omega)) (by omega) (by omega), hc]
+    rw [hmk, hmj _ (reg_ne (by native_decide) (by omega)) (reg_ne (by native_decide) (by omega))
+      (reg_ne (by native_decide) (by omega)) (by omega) (by omega), hc]
     cases o with
     | slot off =>
       have := hslot off (List.mem_of_getElem? ho)
@@ -622,7 +622,7 @@ theorem RunsS.applyClosure {d₀ d₁ d₂ d₃ : Dict} {t : Term} {ts : List Te
   generalize hr : subOf (operand? (layoutOf P) ops t) next
     (compileTerm (layoutOf P) ops (next + 1) pc (.slot next) t) = r at hc hle ⊢
   have hrh := regEnd_lt_heapCap
-  have hFT : rFP < rT := by decide
+  have hFT : rFP < rT := by native_decide
   have hFS := frameSize_le_maxFrame (P := P) g
   have hPS := maxFrame_add_three_le_poolSize P
   have hRH := regEnd_le_heapBase (P := P)
@@ -691,9 +691,9 @@ theorem RunsS.applyClosure {d₀ d₁ d₂ d₃ : Dict} {t : Term} {ts : List Te
     (hI₁.static.1 1 (by omega)).2 (hI₁.static.1 2 (by omega)).2
   obtain ⟨sK, hK, hpcK, hFPK, hBK, hretK, hcopyK, hfwdK, houtK⟩ :=
     applyCall_spec (B := s₁.m rHP) (fp := fp) hA hF hpcH hAH hSH hEH hDH
-      (hkH _ (.inl (by decide))) (by rw [hkH _ (.inl (by decide)), hFP₁])
-      (by rw [hkH _ (.inl (by decide))]; exact hI₁.zero)
-      (by rw [hkH _ (.inl (by decide))]; exact hI₁.one)
+      (hkH _ (.inl (by native_decide))) (by rw [hkH _ (.inl (by native_decide)), hFP₁])
+      (by rw [hkH _ (.inl (by native_decide))]; exact hI₁.zero)
+      (by rw [hkH _ (.inl (by native_decide))]; exact hI₁.one)
       (fun j hj ↦ by rw [hkH _ (.inr (by omega))]; exact (hI₁.static.1 j hj).2) (by omega) hGus
       (by omega) (fun off ho ↦ by have := hslot₁ off ho; exact ⟨by omega, by omega, by omega⟩)
       (by omega) (by omega)

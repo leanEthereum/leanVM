@@ -88,12 +88,12 @@ theorem vsSigFacts (hbl : bytecode.length = 2 ^ 23) : VsSigFacts S where
   hzl := (S.gkr_inv hbl).2.2.1
   hxsT := by
     rw [(S.H_run (S.s4_pend hbl)).2.2.2]
-    have : Tables.nColEvals ≤ Tables.vtNW := by decide +kernel
+    have : Tables.nColEvals ≤ Tables.vtNW := by native_decide
     omega
 
 /-- `idx_tab`'s constants are the squares' bits plus one. -/
 theorem vs_idxWords : ∀ t < 34, vsIdxWords.getD t 0 = Tables.tbGSquaresBits.getD t 0 ^^^ 1 := by
-  decide +kernel
+  native_decide
 
 /-- **The own buffers' honest words have the shape the body reads.** -/
 theorem vsOwnShape (hbl : bytecode.length = 2 ^ 23) : VsOwnShape S S.ownW where

@@ -65,7 +65,7 @@ abbrev rankKeyBound : ℕ := guest_const% RANK_KEY_BOUND
 
 theorem vtWRank_eq : vtWRank = ofK (Parameters.addressOfIndex (rankKeyBound - 1)) := by
   rw [vtWRank, word_eOfNat]
-  exact congrArg ofK (by decide +kernel)
+  exact congrArg ofK (by native_decide)
 
 /-- Rank `r`'s group size read. -/
 def vtSz (v0 r : ℕ) : ℕ := if r = 0 then v0 + 12 else vtRv v0 r + 18
@@ -137,7 +137,7 @@ theorem vt_rank {rd : Reader} (hrd : rd = Lm.read) {σ : Val} {v0 R0 s r : ℕ} 
   refine ⟨d, hd, ?_⟩
   have h10 : σ (.n (vtRv v0 r + 10)) = gen ^ (d + 1) := by
     calc σ (.n (vtRv v0 r + 10)) = σ (.n (vtRv v0 r + 10)) * (vtWInvGen * gen ^ 1) := by
-          rw [vt_wInv (by decide +kernel), mul_one]
+          rw [vt_wInv (by native_decide), mul_one]
       _ = gen ^ (d + 1) := by rw [← mul_assoc, ← c11, ← m12, hdv, ← pow_add]
   rw [mpk, h10]
 
@@ -153,7 +153,7 @@ theorem vt_sideTab_getD : ∀ e < 24, sideTabList.getD e 0 = word (vtGroupSide e
   rw [word_eOfNat, List.getD_eq_getElem _ _ (by simp [sideTabList]; exact he)]
   simp only [sideTabList, List.getElem_map, List.getElem_range]
   congr 1
-  revert e; decide
+  revert e; native_decide
 
 /-- **A side's certified offsets.** The side's blocks `x < n` (global `base + x`) in `m` groups
 `G0 + j` (`st`, `grp`, log-sizes `kg`), each group's key and size stored at `G0 + j`, its first
@@ -268,7 +268,7 @@ def vtBoffV (b : ℕ) : ℕ := (vtBoffData.getD (vtBk b) default).2.2.2 + (b - v
 theorem vt_kap_lt (lm : ℕ) (τ : ℕ → ℕ) (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33) {b : ℕ}
     (hb : b < 167) : vtKap lm τ b < 34 := by
   have hadj : ∀ b < 167, blockKappaAdj b = 0 ∨
-      (blockKappaAdj b ≤ 19 ∧ blockKappaSrc.getD b 0 = 0) := by decide +kernel
+      (blockKappaAdj b ≤ 19 ∧ blockKappaSrc.getD b 0 = 0) := by native_decide
   have hle : ∀ i, ([0, lm] ++ vtTauList τ).getD i 0 ≤ 32 := by
     intro i
     match i with
@@ -382,12 +382,12 @@ theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {l
     (∀ x < 49, σ (.n (vtBoffV (118 + x))) =
       gen ^ (stackOffsets ((List.range 49).map fun c ↦ vtKap lm τ (118 + c))).1.getD x 0) := by
   obtain ⟨hsq, hrk, hsd, -⟩ := hE
-  have hsrc : ∀ k < 15, blockKappaSrc.getD (vtB0 k) 0 < 8 := by decide +kernel
+  have hsrc : ∀ k < 15, blockKappaSrc.getD (vtB0 k) 0 < 8 := by native_decide
   have hkx : ∀ k < 15, σ (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
   have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk =>
-    vt_kap_lt lm τ hlm hτ (by have : ∀ k < 15, vtB0 k < 167 := by decide +kernel
+    vt_kap_lt lm τ hlm hτ (by have : ∀ k < 15, vtB0 k < 167 := by native_decide
                               exact this k hk)
   -- the groups' keys and sizes
   have hG : ∀ k < 15, (∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
@@ -443,14 +443,14 @@ theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {l
         exact vt_rank0 hμ Lm hrd hs
       · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtPush_check r hr hr0)
         exact vt_rank hμ Lm hrd hr0 hs)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have hC := side 118 18 9 6 49 vtCountV0 2 (by norm_num) (by norm_num) (fun r hr => by
       rcases Nat.eq_zero_or_pos r with rfl | hr0
       · obtain ⟨k, hs⟩ := h.sliceAt vtCountP0 _ vtCount0_check
         exact vt_rank0 hμ Lm hrd hs
       · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtCount_check r hr hr0)
         exact vt_rank hμ Lm hrd hr0 hs)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   simp only [Nat.zero_add] at hP
   exact ⟨hP, hC⟩
 end

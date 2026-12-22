@@ -144,7 +144,7 @@ theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV qkC
   have ls : ∀ k < 6, ∀ d, GoodS rd S w σ (.atom (.load (.n d) (.n (slotPt s k)) k)) →
       (Atom.load (.n d) (.n (slotPt s k)) k).Holds rd σ := fun k hk d g => by
     obtain ⟨v, hv⟩ := (hslot k hk _ (hsp k hk)).1
-    exact (good_load_eq hS (n_ne_piChain (by rcases hsp k hk with h | h <;> rw [h] <;> decide)) g hv).2
+    exact (good_load_eq hS (n_ne_piChain (by rcases hsp k hk with h | h <;> rw [h] <;> native_decide)) g hv).2
   have e11 := goodS_mul g11 (by omega) (by omega)
   rw [ekr] at e11
   rw [← e11] at hch ach
@@ -153,16 +153,16 @@ theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV qkC
   · simp only [qT, List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl
-    · exact ls 5 (by decide) _ g0
-    · exact ls 4 (by decide) _ g1
+    · exact ls 5 (by native_decide) _ g0
+    · exact ls 4 (by native_decide) _ g1
     · exact goodS_mul g2 (by omega) (by omega)
-    · exact ls 3 (by decide) _ g3
+    · exact ls 3 (by native_decide) _ g3
     · exact goodS_mul g4 (by omega) (by omega)
-    · exact ls 2 (by decide) _ g5
+    · exact ls 2 (by native_decide) _ g5
     · exact goodS_mul g6 (by omega) (by omega)
-    · exact ls 1 (by decide) _ g7
+    · exact ls 1 (by native_decide) _ g7
     · exact goodS_mul g8 (by omega) (by omega)
-    · exact ls 0 (by decide) _ g9
+    · exact ls 0 (by native_decide) _ g9
     · exact goodS_mul g10 (by omega) (by omega)
     · exact (by rw [e11, ekr] : σ (.n (r + 11)) = σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * σ (.n kr))
     · exact l12
@@ -174,12 +174,12 @@ theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV qkC
   · simp only [qT, List.filterMap_cons, Stmt.loadS, List.filterMap_nil, List.mem_cons,
       List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact (hslot 5 (by decide) _ (hsp 5 (by decide))).2
-    · exact (hslot 4 (by decide) _ (hsp 4 (by decide))).2
-    · exact (hslot 3 (by decide) _ (hsp 3 (by decide))).2
-    · exact (hslot 2 (by decide) _ (hsp 2 (by decide))).2
-    · exact (hslot 1 (by decide) _ (hsp 1 (by decide))).2
-    · exact (hslot 0 (by decide) _ (hsp 0 (by decide))).2
+    · exact (hslot 5 (by native_decide) _ (hsp 5 (by native_decide))).2
+    · exact (hslot 4 (by native_decide) _ (hsp 4 (by native_decide))).2
+    · exact (hslot 3 (by native_decide) _ (hsp 3 (by native_decide))).2
+    · exact (hslot 2 (by native_decide) _ (hsp 2 (by native_decide))).2
+    · exact (hslot 1 (by native_decide) _ (hsp 1 (by native_decide))).2
+    · exact (hslot 0 (by native_decide) _ (hsp 0 (by native_decide))).2
     · exact ach
 
 /-- **A public input's claim, completely**: no load. -/
@@ -212,13 +212,13 @@ def ClaimIn (rd : Reader) (σ : Val) (R : ℕ → Prop) (e : ℕ → ℕ) (j : �
   | _ => True
 
 /-- The claims' first value lies past the head's. -/
-theorem claimsStart_gt : kbV kbLen < claimsStart := by decide +kernel
+theorem claimsStart_gt : kbV kbLen < claimsStart := by native_decide
 
-theorem termCol_lt_all : ∀ j < Tables.nClaims, termCol j < Tables.nCommittedCols := by decide +kernel
+theorem termCol_lt_all : ∀ j < Tables.nClaims, termCol j < Tables.nCommittedCols := by native_decide
 
 theorem termCol_lt {j : ℕ} (hj : j < Tables.nClaims) : termCol j < Tables.nCommittedCols := termCol_lt_all j hj
 
-theorem selV_lt_all : ∀ c < Tables.nCommittedCols, selV c < claimsStart := by decide +kernel
+theorem selV_lt_all : ∀ c < Tables.nCommittedCols, selV c < claimsStart := by native_decide
 
 theorem selV_lt {c : ℕ} (hc : c < Tables.nCommittedCols) : selV c < claimsStart := selV_lt_all c hc
 
@@ -240,7 +240,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     have hin' : ∀ j' ∈ js, ClaimIn rd σ R e j' := fun j' h => hin j' (List.mem_cons_of_mem _ h)
     have hij := hin j List.mem_cons_self
     have hsel : selV (termCol j) < r := lt_of_lt_of_le (selV_lt (termCol_lt hj)) hr
-    have hsel4 : selV qkCol < r := lt_of_lt_of_le (selV_lt (by decide)) hr
+    have hsel4 : selV qkCol < r := lt_of_lt_of_le (selV_lt (by native_decide)) hr
     simp only [claimsT, List.mem_append, List.filterMap_append] at hg ⊢
     have hg1 : ∀ s ∈ (claimT j r acc lr).1, GoodS rd S w σ s := fun s h => hg s (Or.inl h)
     have hg2 := fun s h => hg s (Or.inr h)

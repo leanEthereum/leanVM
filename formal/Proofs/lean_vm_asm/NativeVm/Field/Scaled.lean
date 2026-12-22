@@ -217,7 +217,7 @@ theorem windowOf_eq (c : UInt64) {j : Nat} (hj : j < scaledWindows) :
 
 theorem windowOf_lt (c : UInt64) (j : Nat) : windowOf c j < 64 := by
   simp only [windowOf, UInt64.toNat_mod]
-  exact Nat.mod_lt _ (by decide)
+  exact Nat.mod_lt _ (by native_decide)
 
 /-- The sum of the three limbs' entries over `k` windows. -/
 private theorem toE_foldl_add (A B C : Nat → EW) (k : Nat) :

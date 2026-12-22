@@ -69,15 +69,15 @@ sym_block run_b32 := exec b32 (frameS [])
 
 public section
 
-theorem length_b28A : b28A.length = 35 := by decide
-theorem length_b28B : b28B.length = 35 := by decide
+theorem length_b28A : b28A.length = 35 := by native_decide
+theorem length_b28B : b28B.length = 35 := by native_decide
 
 theorem b28A_in_code : b28A.IsInfixAt Sphincs.SphincsVerify.code b28Offset :=
   isInfixAt_take b28_in_code 35
 
 theorem b28B_in_code : b28B.IsInfixAt Sphincs.SphincsVerify.code (b28Offset + 35) := by
   have h := isInfixAt_drop b28_in_code 35
-  rwa [show min 35 b28.length = 35 by decide] at h
+  rwa [show min 35 b28.length = 35 by native_decide] at h
 
 end
 

@@ -127,7 +127,7 @@ theorem sl_lastCell (hlo : IsInK (ρ .lo)) (hlw : IsInK (ρ .lw)) (h : ((ρ .lw)
   rw [show 10 = (K.toBytes ((ρ .lo + E.ofLimbs 0 ((ρ .lw).limb 0 + K.ofBits (2 ^ 16)) 0).limb 0)).length + 2 by
     simp [K.toBytes], List.drop_length_add_append, limb_add, hlo.1, Value.ofLimbs_limb1, zero_add, spl_toBytes_add,
     List.drop_zipWith, hz]
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Sig

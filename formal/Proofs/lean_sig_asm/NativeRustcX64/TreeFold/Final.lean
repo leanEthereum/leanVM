@@ -95,19 +95,19 @@ theorem b7_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
     exact slice_eq Cb hoff hle
   have l16 : (List.range 8).map (byteOf (env.load 0 16 8)) =
       ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 0).take 8 :=
-    lc (off := 0) (n := 8) (by decide) (by decide)
-      (addr_eq (a := fr m0) (c := 16) (d := 0) (e := 16) (by decide))
+    lc (off := 0) (n := 8) (by native_decide) (by native_decide)
+      (addr_eq (a := fr m0) (c := 16) (d := 0) (e := 16) (by native_decide))
   have l24 : (List.range 8).map (byteOf (env.load 0 24 8)) =
       ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 8).take 8 :=
-    lc (off := 8) (n := 8) (by decide) (by decide)
-      (addr_eq (a := fr m0) (c := 16) (d := 8) (e := 24) (by decide))
+    lc (off := 8) (n := 8) (by native_decide) (by native_decide)
+      (addr_eq (a := fr m0) (c := 16) (d := 8) (e := 24) (by native_decide))
   have l32 : (List.range 4).map (byteOf (env.load 0 32 4)) =
       ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 16).take 4 :=
-    lc (off := 16) (n := 4) (by decide) (by decide)
-      (addr_eq (a := fr m0) (c := 16) (d := 16) (e := 32) (by decide))
-  have q0 := hwrite (o := 0) (n := 8) (v := .load 0 16 8) (by decide) b7_c0
-  have q8 := hwrite (o := 8) (n := 8) (v := .load 0 24 8) (by decide) b7_c8
-  have q16 := hwrite (o := 16) (n := 4) (v := .load 0 32 4) (by decide) b7_c16
+    lc (off := 16) (n := 4) (by native_decide) (by native_decide)
+      (addr_eq (a := fr m0) (c := 16) (d := 16) (e := 32) (by native_decide))
+  have q0 := hwrite (o := 0) (n := 8) (v := .load 0 16 8) (by native_decide) b7_c0
+  have q8 := hwrite (o := 8) (n := 8) (v := .load 0 24 8) (by native_decide) b7_c8
+  have q16 := hwrite (o := 16) (n := 4) (v := .load 0 32 4) (by native_decide) b7_c16
   rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 16 8))) =
     ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 0).take 8 from l16] at q0
   rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 24 8))) =
@@ -212,7 +212,7 @@ namespace NativeRustcX64
 set_option Elab.async false
 
 public theorem Sphincs.TreeFold.code_noZmmsDf : Sphincs.TreeFold.code.all noZmmsDf = true := by
-  decide +kernel
+  native_decide
 
 /-- **`tree_fold` meets its contract and keeps `zmms` and `df`**, from the shared functions' contracts
 in `stripZmmsDfHost h`. -/

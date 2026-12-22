@@ -44,24 +44,24 @@ sym_block run_b4 := exec b4 exitS
 public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 144 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 144) ∧
-    (∀ r ∈ Whir.freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ Whir.freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by native_decide
 
 public theorem b1_keeps : Whir.keepsRegs regsS (after b1 regsS) (Whir.freeRegs slots) = true ∧
-    (after b1 regsS).mem = [] := by decide +kernel
+    (after b1 regsS).mem = [] := by native_decide
 
 public theorem b2a_keeps : Whir.keepsRegs leftS (after b2a leftS) (Whir.freeRegs slots) = true ∧
-    ∀ w ∈ (after b2a leftS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 48 := by decide +kernel
+    ∀ w ∈ (after b2a leftS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 48 := by native_decide
 
 public theorem b2b_keeps : Whir.keepsRegs rightS (after b2b rightS) (Whir.freeRegs slots) = true ∧
-    ∀ w ∈ (after b2b rightS).mem, w.r = 0 ∧ 48 ≤ w.off ∧ w.off + w.n ≤ 64 := by decide +kernel
+    ∀ w ∈ (after b2b rightS).mem, w.r = 0 ∧ 48 ≤ w.off ∧ w.off + w.n ≤ 64 := by native_decide
 
 public theorem b2c_keeps : Whir.keepsRegs leftS (after b2c leftS) (Whir.freeRegs slots) = true ∧
-    ∀ w ∈ (after b2c leftS).mem, w.r = 0 ∧ 64 ≤ w.off ∧ w.off + w.n ≤ 96 := by decide +kernel
+    ∀ w ∈ (after b2c leftS).mem, w.r = 0 ∧ 64 ≤ w.off ∧ w.off + w.n ≤ 96 := by native_decide
 
 public theorem b3_keeps : Whir.keepsRegs regsS (after b3 regsS) (Whir.freeRegs slots) = true ∧
-    (after b3 regsS).mem = [] := by decide +kernel
+    (after b3 regsS).mem = [] := by native_decide
 
 public theorem b4_restores : restores slots 144 (after b4 exitS) = true ∧
-    ∀ w ∈ (after b4 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by decide +kernel
+    ∀ w ∈ (after b4 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by native_decide
 
 end NativeRustcVmArm.Arrays.EqEval

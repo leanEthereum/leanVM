@@ -205,7 +205,7 @@ theorem glLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.
   refine insts_all hr (glLQ_step hr) fun J hroot ↦ ?_
   intro p hp o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
-  interval_cases p <;> interval_cases o <;> exact absurd this (by decide)
+  interval_cases p <;> interval_cases o <;> exact absurd this (by native_decide)
 
 end
 

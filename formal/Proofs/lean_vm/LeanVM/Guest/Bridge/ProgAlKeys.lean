@@ -24,7 +24,7 @@ public section
 
 /-- **The callees the checks name are compiled functions.** -/
 theorem calleesOk : trieAll (fun l ↦ l.all fun c ↦ Nat.ble 1 c && Nat.blt c nFns) alignCallees = true := by
-  decide +kernel
+  native_decide
 
 theorem calleesOf_mem {j c : ℕ} (h : c ∈ calleesOf j) : 1 ≤ c ∧ c < nFns := by
   unfold calleesOf at h

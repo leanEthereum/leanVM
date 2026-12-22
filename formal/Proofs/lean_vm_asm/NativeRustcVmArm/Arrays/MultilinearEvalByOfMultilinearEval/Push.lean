@@ -28,9 +28,9 @@ private theorem pushPrepFacts (j : Fin 5) :
     (pushPrepAfter j).reg .X9 = some (.ptr 0 (flagAt j.val)) ∧
     (loopRegs.all fun r ↦ (frameS.reg r).isSome && (pushPrepAfter j).reg r == frameS.reg r) = true ∧
     exitOf (pushPrepCode j) frameS = (if j.val = 0 then .fall else .jump label_4) := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
-private theorem pushPrepNext : pushPrepOff 0 + (pushPrepCode 0).length = b4Offset := by decide +kernel
+private theorem pushPrepNext : pushPrepOff 0 + (pushPrepCode 0).length = b4Offset := by native_decide
 
 private theorem pushFacts (j : Fin 5) :
     (pushAfter j).sp = (pushS j).sp ∧
@@ -41,18 +41,18 @@ private theorem pushFacts (j : Fin 5) :
     (pushAfter j).reg .X25 = some (.bin .add .W64 (.reg .X25) (.lit 1)) ∧
     findWrite 0 (flagAt j) (pushAfter j).mem = some (.reg .X28, 0) ∧
     exitOf b4 (pushS j) = .cond (.cmp .eq .W64 (.reg .X24) (.bin .add .W64 (.reg .X25) (.lit 1))) label_22 := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem pushWrites (j : Fin 5) :
     (∀ i < 8, findWrite 0 (pendingAt j.val + i) (pushAfter j).mem = some (.load 1 0 8, i)) ∧
     (∀ i < 8, findWrite 0 (pendingAt j.val + 8 + i) (pushAfter j).mem = some (.load 1 8 8, i)) ∧
     (∀ i < 8, findWrite 0 (pendingAt j.val + 16 + i) (pushAfter j).mem = some (.load 1 16 8, i)) := by
-  levels j <;> decide +kernel
+  levels j <;> native_decide
 
 private theorem zeroWrites : (∀ w ∈ (after b31 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 1 i (after b31 outS).mem = some (.lit 0, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b31 outS).mem = some (.lit 0, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) (after b31 outS).mem = some (.lit 0, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (16 + i) (after b31 outS).mem = some (.lit 0, i)) := by native_decide
 
 variable [Host] {k : Nat} {m : MachineData}
 
@@ -69,8 +69,8 @@ public theorem finishZero (hp : Placed code k) (h : MleOfMultilinearEvalPre m) {
   refine exec_at (b31_in_code.trans hp.1 (by simp [b31])) run_b31 hwf hpc hm fun t ht hpc' ↦ ?_
   rw [← after_eq run_b31] at ht
   obtain ⟨hw, f0, f1, f2⟩ := zeroWrites
-  have hb' := blockOut h.1 hb h.2.2.2.2.2.2.1 h.2.2.2.2.2.1 hm ht hwf (by decide) hw
-  have he := writeEW ht (r := 1) (o := 0) rfl (by decide) (by simpa using f0)
+  have hb' := blockOut h.1 hb h.2.2.2.2.2.2.1 h.2.2.2.2.2.1 hm ht hwf (by native_decide) hw
+  have he := writeEW ht (r := 1) (o := 0) rfl (by native_decide) (by simpa using f0)
     (by simpa using f1) (by simpa using f2) (x := 0) rfl rfl rfl
   rw [show loc (out m) 0 = out m by simp [loc], ← hv] at he
   exact finish hp h.1 hpc' hb' he
@@ -85,7 +85,7 @@ public theorem push (hp : Placed code k) (h : MleOfMultilinearEvalPre m)
   have hS := h.1
   have hwf := Arrays.wf_one (hl.frame.readable (frameRead hS)).1 (frameRead hS).2
   have hm := frame_match hS hl.frame
-  refine exec_at ((pushPrepIn j).trans hp.1 (by levels j <;> decide +kernel)) (runPushPrep j) hwf hpc hm
+  refine exec_at ((pushPrepIn j).trans hp.1 (by levels j <;> native_decide)) (runPushPrep j) hwf hpc hm
     fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hsp1, hmem1, hx8, hx9, hregs1, he1⟩ := pushPrepFacts j
   have hd1 : s1.data.dmem = st.data.dmem := hm1.dmem_eq hwf hmem1

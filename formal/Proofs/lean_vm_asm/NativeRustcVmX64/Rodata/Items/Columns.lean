@@ -17,18 +17,18 @@ set_option Elab.async false
 
 public theorem data_keccakSlot :
     dataAt (itemLabel .keccakSlot) Vm.rodata = some (Item.bytes .keccakSlot) := by
-  decide +kernel
+  native_decide
 
 public theorem data_keccakVirtual :
     dataAt (itemLabel .keccakVirtual) Vm.rodata = some (Item.bytes .keccakVirtual) := by
-  decide +kernel
+  native_decide
 
 public theorem data_keccakOutputWindows :
     dataAt (itemLabel .keccakOutputWindows) Vm.rodata = some (Item.bytes .keccakOutputWindows) := by
-  decide +kernel
+  native_decide
 
 public theorem data_keccakInputWindows :
     dataAt (itemLabel .keccakInputWindows) Vm.rodata = some (Item.bytes .keccakInputWindows) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Rodata

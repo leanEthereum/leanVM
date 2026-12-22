@@ -53,7 +53,7 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 72 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 72 := by native_decide
 
 /-- `x + L` with `L = 2^64 - c`: `x - c` below `k` iff `x` in `[c, c + k)`. -/
 theorem add_neg_ult (x : BitVec 64) (L c k : Nat) (hL : L + c = 2 ^ 64) (hc : 0 < c)
@@ -93,10 +93,10 @@ theorem merge_test (x : BitVec 64) (b : Bool) :
 /-- The window's test, as `b0` computes it. -/
 theorem window_eval [Labels] {env : Env} {μ r : Nat} (h1 : (env.regs .rsi).toNat = μ)
     (h2 : (env.regs .rdx).toNat = r) : winSym.eval env = !decide (Whir.Admissible μ r) := by
-  have k1 := add_neg_ult (env.regs .rsi) 18446744073709551600 16 15 (by decide) (by decide)
-    (by decide) (by decide)
-  have k2 := add_neg_ult (env.regs .rdx) 18446744073709551615 1 4 (by decide) (by decide)
-    (by decide) (by decide)
+  have k1 := add_neg_ult (env.regs .rsi) 18446744073709551600 16 15 (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide)
+  have k2 := add_neg_ult (env.regs .rdx) 18446744073709551615 1 4 (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide)
   rw [h1] at k1
   rw [h2] at k2
   simp only [winSym, SBool.eval, Sym.eval, CmpOp.apply, low_W64, k1, k2]
@@ -106,12 +106,12 @@ theorem window_eval [Labels] {env : Env} {μ r : Nat} (h1 : (env.regs .rsi).toNa
       (decide (16 ≤ μ ∧ μ < 16 + 15) && decide (1 ≤ r ∧ r < 1 + 4)) by
     rw [← Bool.decide_and]
     exact decide_eq_decide.mpr (by rw [admissible_iff]; omega)]
-  cases decide (16 ≤ μ ∧ μ < 16 + 15) <;> cases decide (1 ≤ r ∧ r < 1 + 4) <;> decide
+  cases decide (16 ≤ μ ∧ μ < 16 + 15) <;> cases decide (1 ≤ r ∧ r < 1 + 4) <;> native_decide
 
 theorem ge_table : ∀ μ < 31, ∀ c ∈ [20, 24, 28],
     ((low .W64 (BinOp.apply .sub .W64 (BitVec.ofNat 64 μ) (BitVec.ofNat 64 c))).msb ==
       CmpOp.apply .subV .W64 (BitVec.ofNat 64 μ) (BitVec.ofNat 64 c)) = decide (c ≤ μ) := by
-  decide +kernel
+  native_decide
 
 /-- `μ ≥ c`, signed, as `b1`, `b3`, `b5` compute it. -/
 theorem ge_eval [Labels] {env : Env} {μ : Nat} (hμ : μ < 31) (h1 : (env.regs .rsi).toNat = μ)
@@ -157,7 +157,7 @@ theorem lvSym_eval {m : MachineData} (hadm : Whir.Admissible (reg m .rsi).toNat 
     (BitVec.ofNat 64 18446744073709551488) = lvBase m
   have hR4 : (reg m .rdx).toNat ≤ 4 := hb.2.2.2
   have t1 : (BinOp.apply .add .W64 (reg m .rdx) (BitVec.ofNat 64 18446744073709551615)).toNat =
-      (reg m .rdx).toNat - 1 := add_neg_toNat _ _ 1 (by decide) hb.2.2.1
+      (reg m .rdx).toNat - 1 := add_neg_toNat _ _ 1 (by native_decide) hb.2.2.1
   have t2 : (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (reg m .rdx)
       (BitVec.ofNat 64 18446744073709551615)) (BitVec.ofNat 64 120)).toNat =
       120 * ((reg m .rdx).toNat - 1) := by
@@ -167,7 +167,7 @@ theorem lvSym_eval {m : MachineData} (hadm : Whir.Admissible (reg m .rsi).toNat 
       8 * (reg m .rsi).toNat := by
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
-  exact addr_eq _ _ _ _ (by decide) hn' _ _ (by omega) hb.1 hb.2.1 t2 t3
+  exact addr_eq _ _ _ _ (by native_decide) hn' _ _ (by omega) hb.1 hb.2.1 t2 t3
 
 /-- `b8`'s check passes: `QUERY_LEVELS`' entry is the count. -/
 theorem count_eval {m : MachineData} (hR : RodataAt m 72)
@@ -202,14 +202,14 @@ theorem r9_of {m st : MachineData} (hwf : (envA m).WF)
   have hlit : ∀ {r : Reg64} {c : Nat}, S.reg r = some (.lit c) → c < 2 ^ 64 →
       (reg st r).toNat = c := fun h hc ↦ by rw [hreg h]; exact toNat_lit hc
   have hnn := nOf_le (reg m .rsi).toNat
-  refine ⟨Frame.of_prologue Frame.entry hwf hm hpro slots_le (by decide),
-    sameOutside_low hwf hm (r := 0) rfl (by decide) hws, hreg h7, hreg h2, ?_, ?_, ?_,
-    fun h ↦ ⟨hlit (h3 (hn ▸ h)).1 (by decide), hadd (h3 (hn ▸ h)).2 (by decide)⟩,
-    fun h ↦ ⟨hlit (h4 (hn ▸ h)).1 (by decide), hadd (h4 (hn ▸ h)).2 (by decide)⟩,
-    fun h ↦ ⟨hlit (h5 (hn ▸ h)).1 (by decide), hadd (h5 (hn ▸ h)).2 (by decide)⟩⟩
+  refine ⟨Frame.of_prologue Frame.entry hwf hm hpro slots_le (by native_decide),
+    sameOutside_low hwf hm (r := 0) rfl (by native_decide) hws, hreg h7, hreg h2, ?_, ?_, ?_,
+    fun h ↦ ⟨hlit (h3 (hn ▸ h)).1 (by native_decide), hadd (h3 (hn ▸ h)).2 (by native_decide)⟩,
+    fun h ↦ ⟨hlit (h4 (hn ▸ h)).1 (by native_decide), hadd (h4 (hn ▸ h)).2 (by native_decide)⟩,
+    fun h ↦ ⟨hlit (h5 (hn ▸ h)).1 (by native_decide), hadd (h5 (hn ▸ h)).2 (by native_decide)⟩⟩
   · rw [hlit h1 (by omega), hn]
-  · rw [hreg h14]; exact add_neg_toNat _ _ 16 (by decide) hb.1
-  · rw [hreg h15]; exact add_neg_toNat _ _ 1 (by decide) hb.2.2.1
+  · rw [hreg h14]; exact add_neg_toNat _ _ 16 (by native_decide) hb.1
+  · rw [hreg h15]; exact add_neg_toNat _ _ 1 (by native_decide) hb.2.2.1
 
 end
 
@@ -224,9 +224,9 @@ theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       LadderPost m st.data) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
   obtain ⟨hst, -, ⟨hOm, hOn⟩, hOS, -⟩ := hpre
   set o := reg m .rdi with hodef
-  have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by native_decide)
   let env := frameEnv m m 72 [(o, 160)] (fun _ ↦ 0) 0
-  have hwf : env.WF := frame_wf ⟨frame_mapped hst (by decide), hfnw⟩
+  have hwf : env.WF := frame_wf ⟨frame_mapped hst (by native_decide), hfnw⟩
     (fun x hx ↦ by obtain rfl := List.mem_singleton.mp hx; exact ⟨hOm, hOn⟩)
     (List.pairwise_pair.mpr (Apart.symm' hOS))
   have hm : Match env outS m :=
@@ -249,14 +249,14 @@ theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hk, hrsp, hws, hW⟩ := end_o16
   simp only [PcOk] at hpc3
-  refine .done _ ⟨by rw [hpc3]; exact Frame.entry.load_ret hst (by decide), ?_, ?_, ?_,
+  refine .done _ ⟨by rw [hpc3]; exact Frame.entry.load_ret hst (by native_decide), ?_, ?_, ?_,
     Match.saved hm hm3 hwf rfl hk⟩
   · show reg st3.data .rsp = _
     rw [show reg st3.data .rsp = _ from hm3.regs .rsp _ hrsp,
       show (Sym.ptr 0 80).eval env = off (stackBelow m 72) 80 from eval_ptr0 (o := 80),
       frame_add 72 8]
   · rw [ladder_none hadm]
-    have w := wordAt_writesW hm3 (r := 1) rfl hW (o := 0) (v := .lit 0) (by simp) (by decide)
+    have w := wordAt_writesW hm3 (r := 1) rfl hW (o := 0) (v := .lit 0) (by simp) (by native_decide)
     rw [off_zero] at w
     exact w
   · have h := sameOutside_W2 hwf hm3 (r := 0) (r' := 1) rfl rfl
@@ -287,12 +287,12 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   have hlv : (lvBase m).toNat =
       (rodataAddr .queryLevels).toNat + (120 * ((reg m .rdx).toNat - 1) + 8 * (μ - 16)) :=
     NativeRustcVm.toNat_add_ofNat (by unfold NativeRustcVm.NoWrap at hLn; omega)
-  have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by native_decide)
   have hap : NativeRustcVm.Apart (stackBelow m 72) (72 + 8) (lvBase m) 8 := by
     have h := hR.apart .queryLevels
     rw [length_levels_bytes] at h
     exact NativeRustcVm.Apart.mono (Apart.symm' h) le_rfl le_rfl (by omega) (by omega)
-  have hwf : (envA m).WF := frame_wf ⟨frame_mapped hst (by decide), hfnw⟩
+  have hwf : (envA m).WF := frame_wf ⟨frame_mapped hst (by native_decide), hfnw⟩
     (fun x hx ↦ by
       obtain rfl := List.mem_singleton.mp hx
       exact ⟨NativeRustcVm.Mapped.sub hLm hsub, NativeRustcVm.NoWrap.sub hLn hsub⟩)

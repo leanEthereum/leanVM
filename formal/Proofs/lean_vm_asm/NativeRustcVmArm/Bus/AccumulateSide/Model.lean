@@ -236,18 +236,18 @@ theorem padding_read {o : Nat} (ho : o < 6) :
   have h1 : ∀ o : Fin 6,
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
         (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 205 := by
-    decide +kernel
+    native_decide
   have h2 : ∀ o : Fin 6,
       ((NativeRustcVm.Data.padding.drop
           (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat).take
         (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat) =
         ((LeanVM.Protocol.Verifier.tables.map TableW.ofTable).getD o.val default).padding.toList := by
-    decide +kernel
+    native_decide
   refine ⟨h1 ⟨o, ho⟩, ?_⟩
   rw [NativeVm.Math.Tables.tablesW_get]
   exact h2 ⟨o, ho⟩
 
-theorem padding_length : NativeRustcVm.Data.padding.length = 204 := by decide +kernel
+theorem padding_length : NativeRustcVm.Data.padding.length = 204 := by native_decide
 
 /-! ## The forms grow -/
 

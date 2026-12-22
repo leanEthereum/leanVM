@@ -52,7 +52,7 @@ walk of the functions' chunks (`offSmallR`). -/
 theorem functions_offSmall : Data.functions.all (fun f ↦ f.chunks.all (·.all offSmall)) = true := by
   have h : ListK.allK Data.functions
       (fun f ↦ ListK.allK f.chunks (fun c ↦ ListK.allK c offSmallR)) = true := by
-    decide +kernel
+    native_decide
   simp only [ListK.allK_eq, List.all_eq_true] at h ⊢
   exact fun f hf c hc ins hi ↦ offSmall_of_offSmallR (h f hf c hc ins hi)
 
@@ -65,7 +65,7 @@ theorem listElementOrDefault_of {α : Type} {p : α → Prop} {d : α} (hd : p d
 theorem offSmall_instructionAt {f : CompiledFunction} (hf : f.chunks.all (·.all offSmall) = true)
     (i : ℕ) : offSmall (f.instructionAt i) = true := by
   unfold CompiledFunction.instructionAt
-  refine listElementOrDefault_of (p := fun x ↦ offSmall x = true) (by decide) _ _ ?_
+  refine listElementOrDefault_of (p := fun x ↦ offSmall x = true) (by native_decide) _ _ ?_
   refine listElementOrDefault_of (p := fun c ↦ ∀ x ∈ c, offSmall x = true) (fun _ h ↦ absurd h
     List.not_mem_nil) _ _ fun c hc ↦ ?_
   exact List.all_eq_true.mp (List.all_eq_true.mp hf c hc)

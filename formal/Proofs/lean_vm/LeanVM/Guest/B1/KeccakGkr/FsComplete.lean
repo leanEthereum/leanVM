@@ -48,7 +48,7 @@ theorem fsPack_vals_of_good {x : V} {b t : ℕ} (hx : x.idx < b)
   simp only [show b + 3 < b + 4 ∧ b + 2 < b + 4 from ⟨by omega, by omega⟩] at h4
   have h2 : σ (.n (b + 2)) = ofK ((σ x).limb 2) := by
     have := hl 0 (by simp)
-    simp only [List.getElem_cons_zero, limbAt, show (0 : ℕ) < 3 by decide, ↓reduceDIte] at this
+    simp only [List.getElem_cons_zero, limbAt, show (0 : ℕ) < 3 by native_decide, ↓reduceDIte] at this
     rw [this, h1, h0, ← mul_y_limb0]
     rfl
   exact ⟨⟨h0, h1, by rw [h2]; exact ofK_isInK _, h3, h4, h5, h6, h7⟩, h2⟩

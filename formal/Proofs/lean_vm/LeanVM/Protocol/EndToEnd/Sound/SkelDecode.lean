@@ -828,7 +828,7 @@ def OffKeccak (claims : List Verifier.ColumnClaim) : Prop := ∀ c ∈ claims, c
 theorem bus_columns_off : memory0 ∉ keccakVirtualColumns ∧ memory1 ∉ keccakVirtualColumns ∧
     memory2 ∉ keccakVirtualColumns ∧ memoryFinalCounters ∉ keccakVirtualColumns ∧
     bytecodeFinalCounters ∉ keccakVirtualColumns := by
-  decide +kernel
+  native_decide
 
 /-- The bytecode's value is checked without a transcript operation. -/
 theorem skel_computedBytecodeValue (w : List K) (p : List E) (v : E) :
@@ -916,11 +916,11 @@ theorem KL.append {L : ℕ} {a b : List Verifier.ColumnClaim} (ha : KL L a) (hb 
 /-- Only the `KECCAK` table's columns are `KECCAK` virtual columns. -/
 theorem table_columns_keccak : ∀ t ∈ tables, ∀ j < t.width,
     globalColumnBases.getD t.opcode 0 + j ∈ keccakVirtualColumns → t.opcode = opKeccak := by
-  decide +kernel
+  native_decide
 
 /-- A table's opcode is its index. -/
 theorem tables_opcode : ∀ i (h : i < tables.length), tables[i].opcode = i := by
-  decide +kernel
+  native_decide
 
 theorem map_comp_isSome_some (l : List E) :
     l.map (Option.isSome ∘ some) = List.replicate l.length true := by
@@ -1132,7 +1132,7 @@ theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifie
       rcases hl : claims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) with
         _ | ⟨c, rest⟩
       · rw [hl] at hmap
-        exact absurd hmap (by decide +kernel)
+        exact absurd hmap (by native_decide)
       · have hcm : c ∈ claims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) := by
           rw [hl]; exact List.mem_cons_self
         obtain ⟨hcm, hck⟩ := List.mem_filter.mp hcm
@@ -1235,7 +1235,7 @@ theorem skel_midTailPre (logN index : ℕ) (level next : Whir.Level) (s : WhirSt
   · -- The query's proof of work empties the context, whatever it was.
     exact (Skel.bind (skel_readCommitment _ _ _).1 fun _ _ ↦
       Skel.bind (skel_sampleChallenges _).1 fun _ _ ↦ Skel.bind skel_readScalar.1 fun _ _ _ ↦
-      SkelAt.grindProofOfWork_bind (by decide)
+      SkelAt.grindProofOfWork_bind (by native_decide)
         (SkelAt.queries _ _ _ fun _ _ _ ↦ SkelAt.ret [] _)).mono
       (by simp [skMidTail, levelHeight, List.append_assoc])
   · iterate 7 obtain ⟨_, -, ha⟩ := VerifierProgram.returns_bind ha

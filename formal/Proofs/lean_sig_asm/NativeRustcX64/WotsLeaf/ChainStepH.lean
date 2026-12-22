@@ -75,35 +75,35 @@ theorem seg_b19 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
   refine pc_at_c (a := r.pcAt b27Offset) (pc_false_c hpc5) ?_
   refine blk_c r hp b27_in_code (List.cons_ne_nil _ _) (exec_after run_b26 run_b27) hwf
     (fun _ _ ↦ rfl) hm5 fun st6 hm6 hpc6 ↦ ?_
-  have hC := Run.AtCall.of_matchS r hpre hF hm6 hwf rfl (frameWrites_of_restOK (by decide +kernel))
+  have hC := Run.AtCall.of_matchS r hpre hF hm6 hwf rfl (frameWrites_of_restOK (by native_decide))
   have h0 : Run.RegIs st6.data .rdi (r.off 770) := regIs_ptrS hm6 rfl
   have h1 : Run.RegIs st6.data .rsi (r.off 496) := regIs_ptrS hm6 rfl
-  have h2 := toNat_of_lit hm6 (y := .rdx) (c := 20) rfl (by decide)
-  refine call_then hpc6 hc.1 (r.memcpy_pre hpre hC h0 h1 h2 (by decide) (by decide) (by decide))
+  have h2 := toNat_of_lit hm6 (y := .rdx) (c := 20) rfl (by native_decide)
+  refine call_then hpc6 hc.1 (r.memcpy_pre hpre hC h0 h1 h2 (by native_decide) (by native_decide) (by native_decide))
     fun st7 hpc7 hrsp7 hpost ↦ ?_
   obtain ⟨hcp, hout, hSv⟩ := Run.memcpy_out r h0 h1 h2 hpost
   have hV1 : BytesAt st6.data.dmem (r.off 496) V :=
-    r.bytesAt_keptS hpre hm6 hwf (by omega) hVc (by rw [hV]; decide +kernel)
+    r.bytesAt_keptS hpre hm6 hwf (by omega) hVc (by rw [hV]; native_decide)
   rw [bytesOf_of_bytesAt' hV1 hV] at hcp
-  obtain ⟨hF7, hS7, h200'⟩ := Run.keepBC hpre hx hE hS h200 hm6 hwf (by decide +kernel) hC hSv hrsp7
-    (a := 770) (n := 20) (N := 0) (by unfold Scratch; omega) (by decide) hout
+  obtain ⟨hF7, hS7, h200'⟩ := Run.keepBC hpre hx hE hS h200 hm6 hwf (by native_decide) hC hSv hrsp7
+    (a := 770) (n := 20) (N := 0) (by unfold Scratch; omega) (by native_decide) hout
   have hBC := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2408)
       (hn : Run.noWriteIn _ o bs.length = true) (hd : o + bs.length ≤ 770 ∨ 790 ≤ o)
       (h : BytesAt m.dmem (r.off o) bs) ↦
-    Run.bytesBC hpre hm6 hwf hC (N := 0) (a := 770) (n := 20) (by decide) hout (by decide) ho hn
+    Run.bytesBC hpre hm6 hwf hC (N := 0) (a := 770) (n := 20) (by native_decide) hout (by native_decide) ho hn
       (by omega) h
   have hbuf' : BytesAt st7.data.dmem (r.off 728) (S0 ++ A ++ V) :=
-    BytesAt.cat_c (hBC (o := 728) (bs := S0 ++ A) (by simp [hS0, hA]) (by simp [hS0, hA]; decide +kernel)
+    BytesAt.cat_c (hBC (o := 728) (bs := S0 ++ A) (by simp [hS0, hA]) (by simp [hS0, hA]; native_decide)
       (by simp [hS0, hA]) hbuf) hcp (by simp [hS0, hA])
-  have h1384' := r.bytesAt_of_call hpre hC (a := 770) (n := 20) (N := 0) (by decide) (by decide)
+  have h1384' := r.bytesAt_of_call hpre hC (a := 770) (n := 20) (N := 0) (by native_decide) (by native_decide)
     hout (o := 864) (bs := wordBytes 42) (by simp [NativeRustc.length_wordBytes])
     (by simp [NativeRustc.length_wordBytes]) (wordAt_of_lit (r := r) (c := 42)
-      (fwVal hm6 (o := 864) (n := 8) (v := .lit 42) (by decide) (by decide +kernel)))
+      (fwVal hm6 (o := 864) (n := 8) (v := .lit 42) (by native_decide) (by native_decide)))
   have h120' := hBC (o := 88) (bs := wordBytes (pos + 1).toUInt64)
-    (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]; decide +kernel)
+    (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]; native_decide)
     (by simp [NativeRustc.length_wordBytes]) h120
   have hZ' := hBC (o := 528) (bs := List.replicate 200 0) (by rw [List.length_replicate]; omega)
-    (by rw [List.length_replicate]; decide +kernel) (by rw [List.length_replicate]; omega) hZ
+    (by rw [List.length_replicate]; native_decide) (by rw [List.length_replicate]; omega) hZ
   have hR2 : r.RegsA st7.data :=
     ⟨RegIs.of_saved_c hSv rfl (regIs_lit_c hm6 rfl), RegIs.of_saved_c hSv rfl (regIs_label_c hm6 rfl),
       RegIs.of_saved_c hSv rfl (regIs_ptrS hm6 rfl), RegIs.of_saved_c hSv rfl (regIs_lit_c hm6 rfl),

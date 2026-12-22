@@ -51,12 +51,12 @@ abbrev fE (m0 st : MachineData) : Env := Env.ofMachine st [(fb m0, 128)]
 
 theorem fE_wf {m0 st : MachineData} (hS : StackOk m0 848) (hk : Kept m0.dmem st.dmem) :
     (fE m0 st).WF := by
-  obtain ⟨hmap, hnw, -⟩ := frame_ok hS (show 128 ≤ 848 by decide)
+  obtain ⟨hmap, hnw, -⟩ := frame_ok hS (show 128 ≤ 848 by native_decide)
   exact Env.wf_of ⟨⟨fun i hi ↦ hk _ (hmap i hi), hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 theorem fE_match [Labels] {m0 st : MachineData} (hS : StackOk m0 848) (hb : BK m0 st) :
     Match (fE m0 st) midS st :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (by decide) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (by native_decide) (by native_decide), trivial⟩
     (by show st.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 0; rw [hb.sp]; simp)
     trivial trivial trivial trivial
 
@@ -118,7 +118,7 @@ theorem regs_step {m0 : MachineData} (hS : StackOk m0 848) {ds : List Directive}
     Eventually (step1 Host.exe) R s := by
   have hwf := fE_wf hS hb.kept
   have hm : Match (fE m0 s.data) (knownS known) s.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (by native_decide) (by native_decide), trivial⟩
       (by show s.data.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 0; rw [hb.sp]; simp)
       hknown trivial trivial trivial
   refine exec_at hk hx hwf hpc hm fun st hm1 hpc1 ↦ ?_
@@ -163,7 +163,7 @@ theorem fill_step {m0 : MachineData} (hpre : EqKernelScaledPre m0) (hn : Nums m0
     rw [show a = pt m0 + BitVec.ofNat 64 (24 * l) from rfl, addr_add]
     exact hb1.kept _ (hpre.2.2.1.1.1 _ (by show 24 * l + i < 24 * np m0; omega))
   have hpre1 : ScaledFillPre s1.data := by
-    refine ⟨stackOk_fb hS hb1 (by decide), ?_, ?_, ?_, ?_⟩
+    refine ⟨stackOk_fb hS hb1 (by native_decide), ?_, ?_, ?_, ?_⟩
     · rw [hX0]
       exact ⟨fun i hi ↦ hb1.kept _ (hpre.2.2.2.2.2.1.1 i hi), hpre.2.2.2.2.2.1.2⟩
     · rw [hX0]
@@ -209,7 +209,7 @@ abbrev ctx (m0 : MachineData) (l : Nat) : LoopCtx :=
 
 theorem pow_le_len {m0 : MachineData} (hle : 2 ^ np m0 ≤ len m0) {l : Nat} (hl : l < np m0) :
     2 * 2 ^ l ≤ len m0 := by
-  have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show l + 1 ≤ np m0 from hl)
+  have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) (show l + 1 ≤ np m0 from hl)
   rw [Nat.pow_succ] at this
   omega
 
@@ -224,10 +224,10 @@ theorem loop_ok {m0 st : MachineData} (hpre : EqKernelScaledPre m0) (hn : Nums m
   have hco := hn.co; have hcw := hn.cw; have hal := hn.al
   have h2 := pow_le_len hle hl
   have hcs := hn.cs
-  have hsm : 2 ^ l < 2 ^ 58 := Nat.pow_lt_pow_right (by decide) (by have := hn.np13; omega)
-  obtain ⟨hmapF, hnwF, -⟩ := frame_ok hS (show 128 ≤ 848 by decide)
+  have hsm : 2 ^ l < 2 ^ 58 := Nat.pow_lt_pow_right (by native_decide) (by have := hn.np13; omega)
+  obtain ⟨hmapF, hnwF, -⟩ := frame_ok hS (show 128 ≤ 848 by native_decide)
   refine ⟨length_KS m0 h8 hl.le, Nat.two_pow_pos l, hsm, by show (out m0).toNat + 48 * 2 ^ l ≤ 2 ^ 64; omega, hnwF,
-    frame_aligned hS (by decide) (by decide), hcw, ?_, ?_, ?_, hb.sp,
+    frame_aligned hS (by native_decide) (by native_decide), hcw, ?_, ?_, ?_, hb.sp,
     fun i hi ↦ hb.kept _ (hpre.2.2.2.1.1.1 i (by
       have : i < 48 * 2 ^ l := hi
       show i < 24 * len m0; omega)),
@@ -270,7 +270,7 @@ theorem loop_end {m0 s0 st : MachineData} {P Q C : XReg} (hn : Nums m0)
     rw [Sym.inRange_iff hlen]
     show (out m0).toNat ≤ p.toNat ∧ p.toNat < (out m0).toNat + 24 * len m0
     omega
-  have hts : ((ctx m0 l).tmp).toNat = (fb m0).toNat + 8 := fb_toNat_add hn (by decide)
+  have hts : ((ctx m0 l).tmp).toNat = (fb m0).toNat + 8 := fb_toNat_add hn (by native_decide)
   have htw : (ctx m0 l).tmp.toNat + 24 ≤ 2 ^ 64 := by have := hn.fbv; have := hn.sp; omega
   refine ⟨hb.step hD.sp (fun j h1 h2 ↦ hD.same _ ?_) (fun p hp ↦ hD.same p ?_) hD.kept, ?_⟩
   · rintro (h | h)

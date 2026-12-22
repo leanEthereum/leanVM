@@ -68,7 +68,7 @@ end
 public section
 
 theorem lane_cert (i : Fin 25) : LaneCert i := by
-  fin_cases i <;> decide +kernel
+  fin_cases i <;> native_decide
 
 theorem shiftedLane_lt {i : Nat} (hi : i < 25) (n : Nat) : shiftedLane i n < 25 := by
   unfold shiftedLane

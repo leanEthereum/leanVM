@@ -102,8 +102,8 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hc := claimWords hpre hf.body
   have hvL := loadLocalEW (rest := [(cA m,1144)]) (ret := 0) hv
   have ct0 : (neqLimb (.reg .rbp) 1368 0).eval E = !eq0 := eval_limb _ _ _ rfl hvL.1 hc.1
-  refine Body.blk (o' := 8) g hf.body wf (blk hp b32_in_code (by decide)) cmp32 nofun hm
-    (by decide +kernel) (hex0 (by decide +kernel)) fun st0 hm0 pc0 hb0 _ ↦ ?_
+  refine Body.blk (o' := 8) g hf.body wf (blk hp b32_in_code (by native_decide)) cmp32 nofun hm
+    (by native_decide) (hex0 (by native_decide)) fun st0 hm0 pc0 hb0 _ ↦ ?_
   have hd0 : st0.data.dmem = d.dmem := hm0.dmem_eq wf rfl
   have hf0 := hf.noWrites hb0 hd0 (hm0.regs .r13 (.reg .r13) rfl)
   have hax0 : reg st0.data .rax = cA m := (hm0.regs .rax _ rfl).trans hcp
@@ -127,8 +127,8 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     have hc1 := claimWords hpre hb0
     have hv1 := loadLocalEW (rest := [(cA m,1144)]) (ret := 0) (by rw [hd0]; exact hv)
     have ct1 : (neqLimb (.reg .r14) 1376 1).eval E1 = !eq1 := eval_limb _ _ _ h14 hv1.2.1 hc1.2.1
-    refine Body.blk (o' := 8) g hb0 wf1 (blk hp b33_in_code (by decide)) cmp33 nofun hm1
-      (by decide +kernel) (hex0 (by decide +kernel)) fun st1 hm1' pc1 hb1 _ ↦ ?_
+    refine Body.blk (o' := 8) g hb0 wf1 (blk hp b33_in_code (by native_decide)) cmp33 nofun hm1
+      (by native_decide) (hex0 (by native_decide)) fun st1 hm1' pc1 hb1 _ ↦ ?_
     have hd1 : st1.data.dmem = st0.data.dmem := hm1'.dmem_eq wf1 rfl
     have hf1 := hf0.noWrites hb1 hd1 (hm1'.regs .r13 (.reg .r13) rfl)
     have hax1 : reg st1.data .rax = cA m := (hm1'.regs .rax (.reg .rax) rfl).trans hax0
@@ -152,8 +152,8 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       have hv2 := loadLocalEW (rest := [(cA m,1144)]) (ret := 0) (by rw [hd1,hd0]; exact hv)
       have hw2 : E2.load 0 64 8 = w.toBitVec := fload8 (by rw [hd1,hd0]; exact hw)
       have ct2 : (neqLimb (.load 0 64 8) 1384 2).eval E2 = !eq2 := eval_limb _ _ _ hw2 hv2.2.2 hc2'.2.2
-      refine Body.blk (o' := 8) g hb1 wf2 (blk hp b34_in_code (by decide)) cmp34 nofun hm2
-        (by decide +kernel) (hex0 (by decide +kernel)) fun st2 hm2' pc2 hb2 _ ↦ ?_
+      refine Body.blk (o' := 8) g hb1 wf2 (blk hp b34_in_code (by native_decide)) cmp34 nofun hm2
+        (by native_decide) (hex0 (by native_decide)) fun st2 hm2' pc2 hb2 _ ↦ ?_
       have hd2 : st2.data.dmem = st1.data.dmem := hm2'.dmem_eq wf2 rfl
       have hf2 := hf1.noWrites hb2 hd2 (hm2'.regs .r13 (.reg .r13) rfl)
       have hbx2 : reg st2.data .rbx = 0#64 := (hm2'.regs .rbx (.reg .rbx) rfl).trans hbx1

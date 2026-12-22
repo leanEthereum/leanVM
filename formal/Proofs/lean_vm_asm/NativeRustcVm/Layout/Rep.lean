@@ -66,7 +66,7 @@ theorem layoutBytes_eq : layoutBytes = 5168 := rfl
 theorem claimsBytes_eq : claimsBytes = 144648 := rfl
 
 /-- The model's `columnCount` is `COLUMN_COUNT`. -/
-theorem columnCount_eq : columnCount = columnCountW := by decide +kernel
+theorem columnCount_eq : columnCount = columnCountW := by native_decide
 
 /-! ## Forms -/
 

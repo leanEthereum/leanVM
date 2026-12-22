@@ -25,8 +25,8 @@ theorem form_at (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineD
   FormBufAt.of_same ((Pre.fms h).forms i hi j hj) ((same_readIn h hb (Pre.fs h)).sub (by
     have h1 : forms.size = 6 := (Pre.fms h).size.trans NativeVm.Math.Tables.tablesW_size
     have h2 := (Pre.fms h).row_size i hi
-    rw [show formsBytes = 142416 by decide +kernel]
-    rw [show formBufBytes = 7912 by decide +kernel]
+    rw [show formsBytes = 142416 by native_decide]
+    rw [show formBufBytes = 7912 by native_decide]
     omega))
 
 omit [Labels] in
@@ -58,7 +58,7 @@ omit [Labels] in
 theorem formAddr (m0 : MachineData) (i j : Nat) :
     fR m0 i + BitVec.ofNat 64 (7912 * j) = off (fA m0) (formBufBytes * (3 * i + j)) := by
   unfold fR off
-  rw [NativeRustcVm.addr_add_add, show formBufBytes = 7912 by decide +kernel]
+  rw [NativeRustcVm.addr_add_add, show formBufBytes = 7912 by native_decide]
   congr 2
   omega
 
@@ -124,12 +124,12 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
       (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
       Eventually (step1 Host.exe) R ⟨d', next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have hc : 272 + evaluateStack ≤ N := by rw [N_eq]; decide
+  have hc : 272 + evaluateStack ≤ N := by rw [N_eq]; native_decide
   have hf := hF.len_le
   have hsub : formBufBytes * (3 * i + j) + 8 + termBytes * f.size ≤ formsBytes := by
     change f.size ≤ 247 at hf
-    rw [show formsBytes = 142416 by decide +kernel, show formBufBytes = 7912 by decide +kernel,
-      show termBytes = 32 by decide +kernel]
+    rw [show formsBytes = 142416 by native_decide, show formBufBytes = 7912 by native_decide,
+      show termBytes = 32 by native_decide]
     omega
   have hterm := rin_sub (Pre.fs h) hsub
   have hpre : EvaluatePre f st.data := by

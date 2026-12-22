@@ -65,7 +65,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset)) (hD : Done m0 st.data) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hS, hn31, htin, houtin, hap, hgot⟩ := hpre
-  have hF : 336 ≤ subspaceAtTableStack := by decide
+  have hF : 336 ≤ subspaceAtTableStack := by native_decide
   have hn : nOf m0 ≤ 31 := hn31
   have hwb : whatBytes = 256 := rfl
   have hout := out_one houtin
@@ -96,8 +96,8 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
   have hrsp1 := rsp_call hm1 hsp1
   have hcount : NativeRustcVm.WordAt st1.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 32)
       (.ofBitVec (reg m0 .rdx)) := by
-    have := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by decide) (v := .load 0 16 8)
-      (by decide)
+    have := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by native_decide) (v := .load 0 16 8)
+      (by native_decide)
     rwa [eval_load, load8_eq, show (gotEnv m0 st.data 336 "memcpy" (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b8Offset)).toBitVec).base 0 = stackBelow m0 336 from rfl,
       gotEnv_mem0, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt st.data.dmem
@@ -138,7 +138,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
     · unfold Apart; rw [h32]; omega
     · unfold Apart; rw [hrsp1, hfb]; omega
   refine Frame.call hmemcpy hfr hS (by decide : 336 + 0 ≤ subspaceAtTableStack) (L := 288)
-    (by decide) slots_ok hout hwf7 hm7 hm1 hpc1 hk1 hsp1
+    (by native_decide) slots_ok hout hwf7 hm7 hm1 hpc1 hk1 hsp1
     (fun w hw ↦ ⟨(hw1 w hw).1, by have := (hw1 w hw).2.2; omega⟩) hpre1
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inl (by
       simp only [hrdi, hrdx] at h
@@ -177,7 +177,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hS, hn31, htin, houtin, hap, hgot⟩ := hpre'
-  have hF : 336 ≤ subspaceAtTableStack := by decide
+  have hF : 336 ≤ subspaceAtTableStack := by native_decide
   have hn : nOf m0 ≤ 31 := hn31
   have hnn : nOf m0 = (reg m0 .rdx).toNat := rfl
   have hout := out_one houtin
@@ -214,7 +214,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   have hkept2 : Kept m0.dmem st2.data.dmem := fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)
   have hout2 : NativeRustcVm.WordAt st2.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 24)
       (.ofBitVec (reg m0 .rdi)) := by
-    have := wordAt_of_write hm2 (r := 0) (o := 24) rfl (by decide) (v := .reg .rdi) (by decide)
+    have := wordAt_of_write hm2 (r := 0) (o := 24) rfl (by native_decide) (v := .reg .rdi) (by native_decide)
     rwa [eval_reg, gotEnv_regs, harg .rdi (by simp)] at this
   have hrdi2 : reg st2.data .rdi = stackBelow m0 336 + BitVec.ofNat 64 40 :=
     (hm2.regs .rdi _ rfl).trans (gotEnv_ptr 40)
@@ -231,7 +231,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
     · unfold NoWrap; rw [h40]; omega
     · unfold Apart; rw [hrsp2, hfb, h40]; omega
   refine Frame.call hmemset hfr1 hS (by decide : 336 + 0 ≤ subspaceAtTableStack) (L := 288)
-    (by decide) slots_ok hout hwf2 hm2start hm2 hpc2 hk2 hsp2
+    (by native_decide) slots_ok hout hwf2 hm2start hm2 hpc2 hk2 hsp2
     (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩) hpre2
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inl (by
       simp only [hrdi2, hrdx2] at h
@@ -267,7 +267,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
         (by rw [hfb]; have := slots_ok q hq; omega))
   have hcnt4 : NativeRustcVm.WordAt st4.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 16)
       (.ofBitVec (reg m0 .rdx)) := by
-    have := wordAt_of_write hm4 (r := 0) (o := 16) rfl (by decide) (v := .reg .rbx) (by decide)
+    have := wordAt_of_write hm4 (r := 0) (o := 16) rfl (by native_decide) (v := .reg .rbx) (by native_decide)
     rwa [eval_reg, Env.ofMachine_regs, show st3.data.regs.get64 .rbx = reg m0 .rdx from
       e3 .rbx (by simp)] at this
   have hout4 : NativeRustcVm.WordAt st4.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 24)

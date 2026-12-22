@@ -339,7 +339,7 @@ theorem rr_iff {name : FnId} {f : Fn} (n : ℕ) (hn : 0 < n)
     (hbody : f.body = rrBody n) (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd name args rets ↔ MeaningRsEqRows n rd args rets := by
   rw [rr_unfold n hfind hparams hbody]
-  have hk27 : K.ofBits 27 = K.ofBits 2 ^ 64 := by decide +kernel
+  have hk27 : K.ofBits 27 = K.ofBits 2 ^ 64 := by native_decide
   have w27 : word 27 0 = gen ^ 64 := by
     rw [word_eOfNat, show gen = ofK (K.ofBits 2) from rfl, ← ofK_pow, ← hk27]
     rfl
@@ -454,7 +454,7 @@ private theorem rs_eq_rows_found :
     coreRunB (idxs% «rs_eq_rows__L» 1 9) (fun i ↦ rsEqRowsNames.getD (i + 1) 0)
       (shapeB [.n (valf% «rs_eq_rows» "row"), .n (valf% «rs_eq_rows» "zs"),
         .n (valf% «rs_eq_rows» "ps")] fun i ↦ rrBody (i + 1)) = true :=
-  coreRunB_iff.mpr (by decide +kernel)
+  coreRunB_iff.mpr (by native_decide)
 
 /-- **`rs_eq_rows__L{n}`'s core IR is its meaning**, `n ≤ 8`. -/
 theorem rs_eq_rows_holds : rs_eq_rows_Spec := by

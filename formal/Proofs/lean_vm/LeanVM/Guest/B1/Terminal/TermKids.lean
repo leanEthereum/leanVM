@@ -72,14 +72,14 @@ theorem l15_body : Fn.body fn% «check_opening_terminal_loop0» = l15Pre ⧺ [.r
   subst hf
   rw [hb]; rfl
 
-theorem l15_straight : l15Pre.all Main.Stmt.straight = true := by decide +kernel
+theorem l15_straight : l15Pre.all Main.Stmt.straight = true := by native_decide
 
 theorem l15_loads : l15Pre.filterMap Stmt.loadS = [(.n (val% «check_opening_terminal_loop0» "s0#0"), 0), (.n (val% «check_opening_terminal_loop0» "s0#2"), 0), (.n (val% «check_opening_terminal_loop0» "s0#5"), 1)] := by
-  decide +kernel
+  native_decide
 
 theorem l15_callS : l15Pre.filterMap Main.Stmt.callS =
     [(some (.n (val% «check_opening_terminal_loop0» "s2#2")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")],
-        [])] := by decide +kernel
+        [])] := by native_decide
 
 /-- `check_opening_terminal_loop0`'s evident valuation at `x`, the chain's word `a` and the point's
 `b`. -/
@@ -383,10 +383,10 @@ theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
 /-! ## Each callee, complete -/
 
 theorem eqc_pure : coreProgram.PureIn (fn_idx% «eq_prefix_chain» :: eqPrefixRunNames) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 theorem l15_pure : coreProgram.PureIn [fn_idx% «check_opening_terminal_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 40) :
     RangeChecked rd (gen ^ n) (gen ^ 40) := by

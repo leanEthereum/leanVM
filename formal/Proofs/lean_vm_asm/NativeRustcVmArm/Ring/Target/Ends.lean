@@ -44,13 +44,13 @@ theorem step_exit [Host] {k : Nat} (hp : Placed code k) (h : P m0) (b : EvalCtx 
   have hwf : env.WF := Env.wf_of ⟨⟨fun i hi ↦ b.fr.kept _ (h.frame.1 i hi),h.frame.2⟩,
     ⟨fun i hi ↦ b.fr.kept _ (h.o.1 i hi),h.o.2⟩,trivial⟩ (List.pairwise_pair.mpr hap.symm)
   have hm : Match env exitT m :=
-    match_ofMachine ⟨rfl,fun _ ↦ frame_aligned h.st (by decide : 1712 ≤ ringTargetStack) (by decide),
+    match_ofMachine ⟨rfl,fun _ ↦ frame_aligned h.st (by decide : 1712 ≤ ringTargetStack) (by native_decide),
       rfl,fun he ↦ False.elim (by contradiction),trivial⟩
       (by simpa [Sym.eval] using b.fr.sp) ⟨by simpa [Sym.eval,Env.ofMachine_regs] using b.x19,trivial⟩ trivial trivial trivial
-  refine exec_then (hb b35_in_code (by decide) hp) run_b35 hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨hr,hs⟩ := b.fr.exit hm' hwf (by decide)
+  refine exec_then (hb b35_in_code (by native_decide) hp) run_b35 hwf hm fun st hm' hpc ↦ ?_
+  obtain ⟨hr,hs⟩ := b.fr.exit hm' hwf (by native_decide)
   refine .done _ ⟨hpc.trans hr,?_,?_,hs⟩
-  · have hs := KeccakGkr.Match.ewAt_write hm' (r := 1) (o := 0) (b := oA m0) (sz := 24) rfl (by decide)
+  · have hs := KeccakGkr.Match.ewAt_write hm' (r := 1) (o := 0) (b := oA m0) (sz := 24) rfl (by native_decide)
       (v0 := .bin .eor .W64 (.load 0 0 8) (.reg .X21))
       (v1 := .bin .eor .W64 (.load 0 8 8) (.reg .X22))
       (v2 := .bin .eor .W64 (.load 0 16 8) (.reg .X23))
@@ -70,7 +70,7 @@ theorem step_exit [Host] {k : Nat} (hp : Placed code k) (h : P m0) (b : EvalCtx 
     · rintro ⟨w, hw, a, sz, ha, hlo, hhi⟩
       have hw' : ∀ w ∈ ([⟨1,0,8,.bin .eor .W64 (.load 0 0 8) (.reg .X21)⟩,
           ⟨1,16,8,.bin .eor .W64 (.load 0 16 8) (.reg .X23)⟩,
-          ⟨1,8,8,.bin .eor .W64 (.load 0 8 8) (.reg .X22)⟩] : List Write), w.r = 1 ∧ w.off+w.n ≤ 24 := by decide
+          ⟨1,8,8,.bin .eor .W64 (.load 0 8 8) (.reg .X22)⟩] : List Write), w.r = 1 ∧ w.off+w.n ≤ 24 := by native_decide
       obtain ⟨hr,hb⟩ := hw' _ hw
       rw [hr] at ha
       change some (oA m0,24) = some (a,sz) at ha

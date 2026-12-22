@@ -59,16 +59,16 @@ theorem head_spec (hp : Placed code k)
   have hk3 := b3_in_code.trans hp.1 (by simp [b3])
   have hk4 := b4_in_code.trans hp.1 (by simp [b4])
   let env := Env.ofMachine m [(fb m0, 224)]
-  have hwf := Bus.wf_frame (F := 224) hS (by decide) hi.fr.kept
-  have hm : Match env frS m := Bus.match_frame hS (by decide) (by decide) hi.fr.sp
+  have hwf := Bus.wf_frame (F := 224) hS (by native_decide) hi.fr.kept
+  have hm : Match env frS m := Bus.match_frame hS (by native_decide) (by native_decide) hi.fr.sp
   refine exec_then hk3 run_b3 hwf hm fun st3 hm3 hpc3 ↦ ?_
   have hm3A : Match env (after b3 frS) st3.data := by rw [after_eq run_b3]; exact hm3
   have hW3 : ∀ w ∈ (after b3 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 224 ∧
       ∀ p ∈ slotsP, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off := by
-    rw [after_eq run_b3]; decide +kernel
+    rw [after_eq run_b3]; native_decide
   have hfr3 : FrP m0 st3.data :=
-    Bus.Fr.block hi.fr g.hN (by decide) hm3A hwf (by rw [after_eq run_b3]) hW3
-      (by rw [after_eq run_b3]; decide +kernel) slotsP8
+    Bus.Fr.block hi.fr g.hN (by native_decide) hm3A hwf (by rw [after_eq run_b3]) hW3
+      (by rw [after_eq run_b3]; native_decide) slotsP8
   have hWr3 : ∀ q, Written env (after b3 frS) q → InRange (stackBelow m0 sumcheckPlainStack) sumcheckPlainStack q :=
     fun q hq ↦ g.ctx.inRange_frame (Written.inRange rfl g.ctx.noWrap_fr
       (fun w hw ↦ ⟨(hW3 w hw).1, (hW3 w hw).2.1⟩) hq)
@@ -77,8 +77,8 @@ theorem head_spec (hp : Placed code k)
   have hxs3 := g.sl_keep hs3 (fun q hq ↦ .inl (hWr3 q hq)) hxslen hxs
   have hci3 := g.claim_keep hs3 (fun q hq ↦ .inl (hWr3 q hq)) hci
   have heq : OptEWAt st3.data.dmem (fb m0 + BitVec.ofNat 64 128) none :=
-    NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 128) rfl (by decide)
-      (v := .lit 0) (by decide +kernel)
+    NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 128) rfl (by native_decide)
+      (v := .lit 0) (by native_decide)
   have hx0 : st3.data.regs.X0.toBitVec = tP m0 :=
     (hm3.regs .X0 _ rfl).trans (congrArg UInt64.toBitVec hi.fixed.x22)
   have hx1 : st3.data.regs.X1.toNat = cntP m0 :=
@@ -87,7 +87,7 @@ theorem head_spec (hp : Placed code k)
     (hm3.regs .X2 _ rfl).trans (congrArg UInt64.toBitVec hi.fixed.x20)
   have hx3 : st3.data.regs.X3.toBitVec = fb m0 + BitVec.ofNat 64 128 := hm3.regs .X3 _ rfl
   have hx4 : st3.data.regs.X4.toBitVec = fb m0 + BitVec.ofNat 64 8 := hm3.regs .X4 _ rfl
-  have fixed3 := hi.fixed.of_match hm3 (by decide +kernel)
+  have fixed3 := hi.fixed.of_match hm3 (by native_decide)
   refine call_then hpc3 (hrp a si ci none) (g.roundPolyPre hfr3 hts3 hci3 heq hx0 hx1 hx2 hx3 hx4)
     fun st4 hpc4 hpost4 ↦ ?_
   obtain ⟨hfr4, hmsg, hsl4, -⟩ := g.afterRoundPoly hfr3 hpost4 hx0 hx4 keepP_saved
@@ -99,12 +99,12 @@ theorem head_spec (hp : Placed code k)
     rw [hsv4.1 .X23 rfl, regKeep hm3 rfl]; exact hi.x23
   have hx24 : (st4.data.regs.getXReg .X24).toBitVec = BitVec.ofNat 64 (24 * (nP m0 - i)) := by
     rw [hsv4.1 .X24 rfl, regKeep hm3 rfl]; exact hi.x24
-  have hwf4 := Bus.wf_frame (F := 224) hS (by decide) hfr4.kept
+  have hwf4 := Bus.wf_frame (F := 224) hS (by native_decide) hfr4.kept
   have hm4 : Match (Env.ofMachine st4.data [(fb m0, 224)]) frS st4.data :=
-    Bus.match_frame hS (by decide) (by decide) hfr4.sp
+    Bus.match_frame hS (by native_decide) (by native_decide) hfr4.sp
   refine exec_at hk4 run_b4 hwf4 hpc4 hm4 fun st5 hm5 hpc5 ↦ ?_
-  obtain ⟨hfr5, hd5⟩ := frBlock hfr4 hS (by decide) (by decide) hm5 rfl rfl (by decide) (by decide)
-  have fixed5 := fixed4.of_match hm5 (by decide +kernel)
+  obtain ⟨hfr5, hd5⟩ := frBlock hfr4 hS (by native_decide) (by native_decide) hm5 rfl rfl (by native_decide) (by native_decide)
+  have fixed5 := fixed4.of_match hm5 (by native_decide)
   have hX0 : (Env.ofMachine st4.data [(fb m0, 224)]).regs .X0 = st4.data.regs.X0.toBitVec := rfl
   simp only [PcOk, SBool.eval, Sym.eval, hX0, getLsbD_low_zero] at hpc5
   cases hr : (sumcheckRoundPoly (cntP m0) ci none).run si with

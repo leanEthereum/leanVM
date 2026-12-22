@@ -230,11 +230,11 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
       · rw [hrec]
         refine ⟨_, Da.limb0_gen_pow_mul _ _, ?_⟩
         rw [show c + monoRec * j + (monoRec + keccakState) = c + monoRec * (j + 1) + keccakState by ring]
-        exact hR1 _ hj _ (by decide)
+        exact hR1 _ hj _ (by native_decide)
       · rw [hrec]
         refine ⟨_, Da.limb0_gen_pow_mul _ _, ?_⟩
         rw [show c + monoRec * j + (monoRec + keccakState + 1) = c + monoRec * (j + 1) + (keccakState + 1) by ring]
-        exact hR1 _ hj _ (by decide)
+        exact hR1 _ hj _ (by native_decide)
       · rw [hrec]; exact hrecR j hj.le _ (by simp only [monoRec, keccakState] at hi ⊢; omega)
       · rw [hrec]
         refine ⟨_, Da.limb0_gen_pow_mul _ _, ?_⟩
@@ -253,7 +253,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
 theorem mlp_oks :
     mlpOk claimBig Fn.«child_claim_list_mono_loop0».core fn_idx% «child_claim_list_mono_loop0» mlpMap0 = true ∧
     mlpOk claimGroup Fn.«child_claim_list_mono_loop1».core fn_idx% «child_claim_list_mono_loop1» mlpMap1 = true := by
-  decide +kernel
+  native_decide
 
 theorem mlp_find0 :
     coreProgram.find? fn_idx% «child_claim_list_mono_loop0» = some Fn.«child_claim_list_mono_loop0».core :=

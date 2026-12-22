@@ -96,7 +96,7 @@ def DlDepth (k : ℕ) : Prop := k = guest_const% DA_LOG_MAX_ROWS ∨ k = guest_c
 instance (k : ℕ) : Decidable (DlDepth k) := inferInstanceAs (Decidable (_ ∨ _))
 
 /-- **The specification's row cap is the guest's**: `LeanDa.maxRows` is `DA_MAX_ROWS`. -/
-theorem maxRows_eq : LeanDa.maxRows = guest_const% DA_MAX_ROWS := by decide
+theorem maxRows_eq : LeanDa.maxRows = guest_const% DA_MAX_ROWS := by native_decide
 
 /-- **`da_levels(tree, 2^k, k)`**: the `2^k` leaves at `tree` (two cells each), and the function
 returns the root's cells (`cellRoot`). -/

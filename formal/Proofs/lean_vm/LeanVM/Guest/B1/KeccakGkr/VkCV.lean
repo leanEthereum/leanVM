@@ -46,14 +46,14 @@ theorem vk_mems :
   have h : [Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))), .atom (.hint (.alloc (.n 92) 286)),
       .atom (.hint (.alloc (.n 96) 30)), addrT step0I (vRun 67 13), addrT 679 (vRun 658 13),
       addrT (vkE + 6) (vRun (slP 726 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
-    decide +kernel
+    native_decide
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,
     mem_of_any h.2.2.2.2.1, mem_of_any h.2.2.2.2.2⟩
 
-theorem top_mem : Stmt.atom vkTopA ∈ vkT := mem_of_any (by decide +kernel : vkT.any (stmtEqb · (.atom vkTopA)) = true)
+theorem top_mem : Stmt.atom vkTopA ∈ vkT := mem_of_any (by native_decide : vkT.any (stmtEqb · (.atom vkTopA)) = true)
 
-theorem vk_params : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
+theorem vk_params : (fn% «verify_keccak»).params = (List.range 10).map V.n := by native_decide
 
 namespace VkData
 

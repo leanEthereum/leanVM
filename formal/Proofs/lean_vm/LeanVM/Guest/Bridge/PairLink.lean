@@ -37,7 +37,7 @@ public section
 /-- The advice by function as a trie by index. -/
 private kernel_rfl alignAdvice_eq : buildT 11 Data.adviceFns = alignAdvice
 
-private theorem advice_bounds : nFns ≤ Data.adviceFns.length ∧ nFns + 1 < 2 ^ 11 := by decide +kernel
+private theorem advice_bounds : nFns ≤ Data.adviceFns.length ∧ nFns + 1 < 2 ^ 11 := by native_decide
 
 /-- **Entry `j` of the advice by function is `adviceOf j`**, for every compiled function `j`. -/
 theorem adviceFns_getElem? {j : ℕ} (hj : j < nFns) : Data.adviceFns[j]? = some (adviceOf j) := by

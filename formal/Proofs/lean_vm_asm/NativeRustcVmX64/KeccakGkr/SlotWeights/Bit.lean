@@ -54,16 +54,16 @@ theorem slice_start (hp : Placed code k) (h : PreOk m0 segment weights slots) {l
     (match_body hI.ctx.frame) fun st' hm hc ↦ ?_
   obtain ⟨hb, hmem, hnext, hleft, hinc, hbase, hmid, hz, hr⟩ := ok11
   have hW : ∀ w ∈ (Transcript.after b11 bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes := fun w hw ↦
-    ⟨(hmem w hw).1, (hmem w hw).2.2.trans (by decide)⟩
+    ⟨(hmem w hw).1, (hmem w hw).2.2.trans (by native_decide)⟩
   have keep (r : Reg64) (hr' : r ∈ [.rbx, .r13, .rcx, .rdi, .r8, .rsi]) :
       reg st'.data r = reg st.data r := matchedReg hm (hr r hr')
   have hl := hI.lane_lt
   have hn : FWord m0 st'.data 144 (off (wA m0) (1536 * (lane + 1))) := by
-    have hh := fw_write hm (by decide) hnext
+    have hh := fw_write hm (by native_decide) hnext
     simp only [eval_add, eval_reg, frame_reg, eval_lit, hI.weightReg, off_add] at hh
     exact (by simpa only [Nat.mul_succ] using hh)
   have hL : FWord m0 st'.data 160 (BitVec.ofNat 64 (64 * (25 - (lane + 1)))) := by
-    have hh := fw_write hm (by decide) hleft
+    have hh := fw_write hm (by native_decide) hleft
     simp only [eval_add, eval_reg, frame_reg, eval_lit, hI.leftReg, ← BitVec.ofNat_add] at hh
     have he : BitVec.ofNat 64 ((2 ^ 64 - 64) + 64 * (25 - lane)) =
         BitVec.ofNat 64 (64 * (25 - (lane + 1))) := by
@@ -72,7 +72,7 @@ theorem slice_start (hp : Placed code k) (h : PreOk m0 segment weights slots) {l
       omega
     rwa [he] at hh
   have hi : FWord m0 st'.data 152 (BitVec.ofNat 64 (lane + 1)) := by
-    simpa only [eval_add, eval_reg, frame_reg, eval_lit, hI.laneReg, ← BitVec.ofNat_add] using fw_write hm (by decide) hinc
+    simpa only [eval_add, eval_reg, frame_reg, eval_lit, hI.laneReg, ← BitVec.ofNat_add] using fw_write hm (by native_decide) hinc
   simp only [PcOk] at hc
   refine .done _ ⟨hc.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b11_next),
     ⟨hI.ctx.of_block h hwf hm hb hW, Loc.keep hI.loc hwf hm (mid_writesIn hb)
@@ -81,8 +81,8 @@ theorem slice_start (hp : Placed code k) (h : PreOk m0 segment weights slots) {l
       matchedReg hm hz, (keep .rcx (by simp)).trans hI.lo, (keep .rdi (by simp)).trans hI.mid,
       (keep .r8 (by simp)).trans hI.hi, (keep .rsi (by simp)).trans hI.scratch,
       hL, hn, hi, ?_, ?_, ?_⟩⟩
-  · simpa only [eval_reg, frame_reg, hI.weightReg] using fw_write hm (by decide) hbase
-  · simpa only [eval_reg, frame_reg, hI.mid] using fw_write hm (by decide) hmid
+  · simpa only [eval_reg, frame_reg, hI.weightReg] using fw_write hm (by native_decide) hbase
+  · simpa only [eval_reg, frame_reg, hI.mid] using fw_write hm (by native_decide) hmid
   · rw [partialRow_zero]
     exact rowFrame h hwf hm hI.row hW
 
@@ -132,13 +132,13 @@ theorem slice_mul (hp : Placed code k) (h : PreOk m0 segment weights slots)
     fun st1 hm1 hc ↦ ?_
   obtain ⟨hb, hmem, hF0, hF1, hF2, hr, hk⟩ := ok12
   have hW : ∀ w ∈ (Transcript.after b12 cellS).mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes := fun w hw ↦
-    ⟨(hmem w hw).1, (hmem w hw).2.1.trans (by decide)⟩
+    ⟨(hmem w hw).1, (hmem w hw).2.1.trans (by native_decide)⟩
   have c := hI.ctx.of_block h hwf hm1 hb hW
   have hf : EWAt st1.data.dmem (off (fb m0) 184) (factor segment slots lane) := by
     apply fw_ew
-    · simpa only [eval_reg, frame_reg, hI.lo] using fw_write hm1 (by decide) hF0
-    · simpa only [eval_reg, frame_reg, hI.mid] using fw_write hm1 (by decide) hF1
-    · simpa only [eval_reg, frame_reg, hI.hi] using fw_write hm1 (by decide) hF2
+    · simpa only [eval_reg, frame_reg, hI.lo] using fw_write hm1 (by native_decide) hF0
+    · simpa only [eval_reg, frame_reg, hI.mid] using fw_write hm1 (by native_decide) hF1
+    · simpa only [eval_reg, frame_reg, hI.hi] using fw_write hm1 (by native_decide) hF2
   have hdi : reg st1.data .rdi = off (fb m0) 8 := (matchedReg hm1 (hr (.rdi, .ptr 0 8) (by simp))).trans (eval_ptr0 8)
   have hsi := (matchedReg hm1 (hk .rsi (by simp))).trans hI.scratch
   have hdx : reg st1.data .rdx = off (wA m0) (24 * (64 * lane + z)) := by
@@ -156,7 +156,7 @@ theorem slice_mul (hp : Placed code k) (h : PreOk m0 segment weights slots)
   have hwt := ewsAt_getD hwts (i := 64 * lane + z) (by rw [h.weightSize]; omega)
   have hrow := rowFrame h hwf hm1 hI.row hW
   refine call_mul h c hmul hc hdi ?_ ?_ fun st2 hp2 c2 hm2 hs ↦ ?_
-  · rw [hsi]; exact mul_arg_local h c (by decide) (by decide)
+  · rw [hsi]; exact mul_arg_local h c (by native_decide) (by native_decide)
   · rwa [hdx]
   have hprod := hm2.1
   rw [hdi, hsi, hdx, ewOf_of_ewAt hf, ewOf_of_ewAt hwt] at hprod
@@ -187,9 +187,9 @@ theorem slice_mul (hp : Placed code k) (h : PreOk m0 segment weights slots)
       (hsv .r13 rfl).trans ((matchedReg hm1 (hr (.r13, .load 1 0 8) (by simp))).trans hrd0),
       (hsv .r14 rfl).trans ((matchedReg hm1 (hr (.r14, .load 1 8 8) (by simp))).trans hrd1),
       (hsv .rbp rfl).trans ((matchedReg hm1 (hr (.rbp, .load 1 16 8) (by simp))).trans hrd2),
-      hkeep (by decide) (by decide) hI.left, hkeep (by decide) (by decide) hI.next,
-      hkeep (by decide) (by decide) hI.laneNext, hkeep (by decide) (by decide) hI.laneBase,
-      hkeep (by decide) (by decide) hI.factorMid, hprod⟩⟩
+      hkeep (by native_decide) (by native_decide) hI.left, hkeep (by native_decide) (by native_decide) hI.next,
+      hkeep (by native_decide) (by native_decide) hI.laneNext, hkeep (by native_decide) (by native_decide) hI.laneBase,
+      hkeep (by native_decide) (by native_decide) hI.factorMid, hprod⟩⟩
 
 end
 

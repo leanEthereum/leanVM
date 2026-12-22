@@ -62,7 +62,7 @@ theorem bix_lt (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .r13 = BitVec.
     rw [hx]
     clear hx
     revert c
-    decide
+    native_decide
 
 /-- The loop's branch back: another turn while `c + 1 < 17`. -/
 theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c)) :
@@ -72,7 +72,7 @@ theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .r13 = BitV
   rw [hx]
   clear hx
   revert c
-  decide
+  native_decide
 
 /-- The bit index's next value. -/
 theorem add10_eval (env : Env) {c : Nat} (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c)) :
@@ -163,7 +163,7 @@ theorem wr_area (hpre : r.Pre) {c : Nat} (hc : c < 17) :
     ∀ p, Wr r c p → r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   intro p hp
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 16888) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by native_decide)
   unfold Wr at hp
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
@@ -187,15 +187,15 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial ?_ ?_
     · show rspOf m = r.off 768 + BitVec.ofInt 64 (-768)
       rw [hF.1, Run.off, BitVec.add_assoc, show BitVec.ofNat 64 768 + BitVec.ofInt 64 (-768) = 0#64
-        by decide, BitVec.add_zero]
+        by native_decide, BitVec.add_zero]
     · show reg m .rbx = r.off (9944 + 8 * c) + BitVec.ofInt 64 0
-      rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+      rw [show BitVec.ofInt 64 0 = 0#64 by native_decide, BitVec.add_zero]
       exact hbp
     · simp only [List.map_cons, List.map_nil, AllOf]
-      exact ⟨bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide),
-        bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide),
-        bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide),
-        bix_lt _ hc hx12 (by decide), trivial⟩
+      exact ⟨bix_lt _ hc hx12 (by native_decide), bix_lt _ hc hx12 (by native_decide),
+        bix_lt _ hc hx12 (by native_decide), bix_lt _ hc hx12 (by native_decide), bix_lt _ hc hx12 (by native_decide),
+        bix_lt _ hc hx12 (by native_decide), bix_lt _ hc hx12 (by native_decide), bix_lt _ hc hx12 (by native_decide),
+        bix_lt _ hc hx12 (by native_decide), trivial⟩
     · refine ⟨?_, trivial⟩
       show r.off 768 + BitVec.ofInt 64 (-760) = r.off 8 + BitVec.ofInt 64 0
       simp only [Run.off, BitVec.add_assoc]
@@ -214,7 +214,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     rw [rspOf, show m'.regs.get64 .rsp = _ from hm'.regs .rsp _ rfl]
     show r.off 768 + BitVec.ofInt 64 (-768) = r.base
     rw [Run.off, BitVec.add_assoc, show BitVec.ofNat 64 768 + BitVec.ofInt 64 (-768) = 0#64
-      by decide, BitVec.add_zero]
+      by native_decide, BitVec.add_zero]
   have hF' : r.Frame m' := Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 hsp hso (wr_area hpre hc) hk'
   have hK' : Keep r m' :=
     ⟨hF', ⟨keep_turn hpre hc hso (by rw [length_pkBytes]; omega) (by rw [length_pkBytes]; omega)
@@ -225,7 +225,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
       BitVec.setWidth 64 (H.getD k 0).toBitVec := fun k hk ↦ load_byte hHb (by omega)
   have hleaf : BytesAt m'.dmem (r.off (9944 + 8 * c)) (wordBytes (leafOf H c).toUInt64) := by
     have := hm'.bytesAt_write (r := 1) (o := 0) (n := 8) (b := r.off (9944 + 8 * c)) (sz := 8)
-      rfl (by decide) (v := leafSym)
+      rfl (by native_decide) (v := leafSym)
       (fun i hi ↦ by rw [leafSym, run_b31]; exact findWrite_head hi)
     rw [leaf_eval _ H hc hx12 hbl, bytes_word,
       show r.off (9944 + 8 * c) + BitVec.ofNat 64 0 = r.off (9944 + 8 * c) by simp] at this
@@ -246,7 +246,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     · unfold Run.RegIs
       rw [show reg m' .rbx = _ from hm'.regs .rbx _ rfl]
       show r.off (9944 + 8 * c) + BitVec.ofInt 64 8 = _
-      rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 by decide, Run.off_add,
+      rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 by native_decide, Run.off_add,
         show 9944 + 8 * c + 8 = 9944 + 8 * (c + 1) by omega]
   · have hc16 : c = 16 := by omega
     subst hc16

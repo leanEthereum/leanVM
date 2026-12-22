@@ -111,8 +111,8 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
     simp only [List.getElem_zipWith, List.length_zipWith] at hi ⊢
     have : i < 3 := by simp at hi; omega
     interval_cases i <;> simp [memory0, memory1, memory2]
-  · show memoryFinalCounters < 6; decide
-  · show bytecodeFinalCounters < 6; decide
+  · show memoryFinalCounters < 6; native_decide
+  · show bytecodeFinalCounters < 6; native_decide
 
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
 /-- The public-input phase claims the memory columns only. -/
@@ -155,7 +155,7 @@ theorem honestVirt_columns (z : Vector E (s.τ 5)) :
     (honestVirt prog s q z).map (·.column) = keccakVirtualColumns := by
   rw [honestVirt, List.map_map]
   show (List.finRange 63).map (fun j : Fin 63 ↦ globalColumnBases.getD 5 0 + 43 + j.val) = _
-  decide +kernel
+  native_decide
 
 /-- The honest virtual claims' point. -/
 theorem honestVirt_point (z : Vector E (s.τ 5)) :
@@ -177,7 +177,7 @@ theorem filter_virt_of_lt {l : List Verifier.ColumnClaim} (h : ∀ c ∈ l, c.co
     virtOf l = [] := by
   refine List.filter_eq_nil_iff.mpr fun c hc ↦ ?_
   have := h c hc
-  have hv : ∀ v ∈ keccakVirtualColumns, 107 ≤ v := by decide +kernel
+  have hv : ∀ v ∈ keccakVirtualColumns, 107 ≤ v := by native_decide
   simp only [decide_eq_true_eq]
   exact fun hm ↦ absurd (hv _ hm) (by omega)
 

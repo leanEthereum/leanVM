@@ -53,14 +53,14 @@ kernel_rfl ol_split : openLoopT = olA ++ [olCall, .ret []]
 /-- The loop's number of parameters. -/
 abbrev olNParams : ℕ := 6
 
-theorem ol_chk : Fwd.chk olNParams openLoopT = some 82 := by decide +kernel
+theorem ol_chk : Fwd.chk olNParams openLoopT = some 82 := by native_decide
 
 /-- The stores of the body. -/
 def olSt : List Atom := storesOf olNParams openLoopT
 
 theorem ol_st : olSt = [.load (.n 55) (.n 56) 0, .load (.n 59) (.n 9) 5, .load (.n 61) (.n 9) 6,
     .load (.n 66) (.n 9) 7, .load (.n 71) (.n 9) 8, .load (.n 76) (.n 9) 9] := by
-  decide +kernel
+  native_decide
 
 /-- **The honest valuation of an iteration.** -/
 noncomputable def olσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -83,7 +83,7 @@ theorem olσ_idx (v : V) : olσ rd w args v = olσ rd w args (.n v.idx) := rfl
 
 end
 
-theorem olA_atoms : olA.all isAtom = true := by decide +kernel
+theorem olA_atoms : olA.all isAtom = true := by native_decide
 
 /-- The atoms the equations do not give: the loads, the permutation, the frame run. -/
 def olRes : List Atom :=
@@ -96,7 +96,7 @@ def olRes : List Atom :=
     .load (.n 67) (.n 9) 3, .load (.n 69) (.n 68) 0, .load (.n 71) (.n 9) 8,
     .load (.n 72) (.n 9) 4, .load (.n 74) (.n 73) 0, .load (.n 76) (.n 9) 9]
 
-theorem ol_resid : resid (atomsL olA) = olRes := by decide +kernel
+theorem ol_resid : resid (atomsL olA) = olRes := by native_decide
 
 variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
 

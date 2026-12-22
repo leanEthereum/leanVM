@@ -116,7 +116,7 @@ theorem stage2_spec (hp : Placed code k)
   have hpro : Pro m0 st1.data := ⟨h01, fun p hpm => hm1.bytesAt_write (r := 0) (o := p.1) (n := 8)
     (sz := 384) rfl (by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h | h | h | h <;> rw [h] <;> decide) (hsl0 p hpm)⟩
+      rcases hpm with h | h | h | h | h | h <;> rw [h] <;> native_decide) (hsl0 p hpm)⟩
   have hk1 := hm1.kept hwf0
   have hH1 : ∀ i < 344, st1.data.dmem.get? (hAt m0 + BitVec.ofNat 64 i) =
       m0.dmem.get? (hAt m0 + BitVec.ofNat 64 i) := fun i hi => h01 _ (by

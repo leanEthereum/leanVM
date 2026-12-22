@@ -171,7 +171,7 @@ theorem cmlEnt_eval (ρ : CmName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j)
     (j : ℕ) : (cmlEnt j).eval ρ = entW (ρ .ent0) gaps j := by
   induction j with
   | zero => rfl
-  | succ j ih => simp only [cmlEnt, Tm.eval, entW, ih, hg, Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
+  | succ j ih => simp only [cmlEnt, Tm.eval, entW, ih, hg, Tm.powC_eval ρ _ (show 1 ≤ claimCells by native_decide)]
 
 private theorem satList_map {α : Type} {ρ : CmName → E} (f : α → Cmd CmName) :
     ∀ l : List α, Cmd.SatList rd ρ (l.map f) ↔ ∀ x ∈ l, (f x).Sat rd ρ
@@ -217,7 +217,7 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
     | zero => rfl
     | succ j ih =>
       simp only [cmlEnt, Tm.eval, entW, ih (by omega), hG j (by omega),
-        Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
+        Tm.powC_eval ρ _ (show 1 ≤ claimCells by native_decide)]
   rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_unroll, rec_iff, cmlEnd_iff] at hb
   obtain ⟨⟨⟨⟨⟨hc0, he0, -⟩, hcl⟩, hrc⟩, hch⟩, hend, hr⟩ := hb

@@ -25,10 +25,10 @@ theorem byteOf_ofNat_eq {a b : Nat} (h : a % 256 = b % 256) : UInt8.ofNat a = UI
   simp only [UInt8.toNat_ofNat']
   exact h
 
-theorem bits_le (w : Width) : w.bits ≤ 64 := by cases w <;> decide
+theorem bits_le (w : Width) : w.bits ≤ 64 := by cases w <;> native_decide
 
 theorem mod_mod_pow (x a b : Nat) (h : a ≤ b) : x % 2 ^ a % 2 ^ b = x % 2 ^ a :=
-  Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (Nat.pow_le_pow_right (by decide) h))
+  Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (Nat.pow_le_pow_right (by native_decide) h))
 
 /-- A truncation keeps the bytes below its width. -/
 theorem byteOf_ext_low (w : Width) (x : BitVec 64) (t : Nat) (ht : 8 * t + 8 ≤ w.bits) :

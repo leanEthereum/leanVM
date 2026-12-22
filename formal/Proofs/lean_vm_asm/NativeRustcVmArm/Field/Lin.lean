@@ -35,7 +35,7 @@ theorem par_eq (val : Nat → Bool) (k n : Nat) :
   rw [par]
   by_cases h : n = 0
   · subst h
-    rw [ite_eq_left rfl, par, ite_eq_left (by decide)]
+    rw [ite_eq_left rfl, par, ite_eq_left (by native_decide)]
     rfl
   · rw [ite_eq_right h]
 

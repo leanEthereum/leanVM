@@ -22,7 +22,7 @@ abbrev Fr (m d : MachineData) := Frame m F N slots [] d
 
 variable {m d d' : MachineData}
 
-theorem frame_le : F ≤ N := by decide
+theorem frame_le : F ≤ N := by native_decide
 
 theorem frame_addr_nat (hS : StackOk m N) {o : Nat} (ho : o < F + 8) :
     (loc m o).toNat = (fb m).toNat + o := by
@@ -64,7 +64,7 @@ theorem ewArg {a : BitVec 64} {D : Nat} (h : WhirIn d a 24 D) : EWArgOk d a D :=
 
 theorem localChange (hS : StackOk m N) {o n : Nat} (_ho : o < F + 8) (hn : o + n ≤ 160)
     {p : BitVec 64} (h : InRange (loc m o) n p) : InRange (fb m) 160 p :=
-  inRange_low_of hS frame_le (by decide) hn h
+  inRange_low_of hS frame_le (by native_decide) hn h
 
 theorem localKeep {a n o : Nat} (hS : StackOk m N) (hsp : rspOf d = fb m)
     {D : Nat} (hD : F + D ≤ N)
@@ -122,7 +122,7 @@ theorem callLocal [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData
     (cont : ∀ s' : MachineState, s'.pc = next → Fr m s'.data → Q s.data s'.data →
       Eventually (step1 Host.exe) R s') : Eventually (step1 Host.exe) R s := by
   unfold CallFoot at hf
-  refine Frame.call hspec hfr hS hD (L := 160) (by decide) slots_ok out_nil hwf hm₀ hm hpc
+  refine Frame.call hspec hfr hS hD (L := 160) (by native_decide) slots_ok out_nil hwf hm₀ hm hpc
     hf.1 hf.2.1 hf.2.2 hP (fun d' hq ↦ ?_) cont
   obtain ⟨hs, hc⟩ := hQ d' hq
   exact ⟨hs, fun p hp ↦ hc p fun h ↦ hp (.inr (h.elim

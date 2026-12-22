@@ -38,7 +38,7 @@ def l6Ok (fn : Fn) : Bool :=
   monoIs A (.n (val% «main_loop5» "s1#9")) (.n (val% «main_loop5» "child_fresh")) (.n (val% «main_loop5» "xc")) 24 &&
   hasCall P fn_idx% «verify_sub» [.n (val% «main_loop5» "s1#1"), .n (val% «main_loop5» "s1#3"), .n (val% «main_loop5» "iv_0"), .n (val% «main_loop5» "iv_1"), .n (val% «main_loop5» "g_squares"), .n (val% «main_loop5» "s1#9")] []
 
-theorem l6_ok : l6Ok (coreProgram.getD idx% «main_loop5» default) = true := by decide +kernel
+theorem l6_ok : l6Ok (coreProgram.getD idx% «main_loop5» default) = true := by native_decide
 
 theorem l6_idx : coreProgram.find? fn_idx% «main_loop5» = some (coreProgram.getD idx% «main_loop5» default) :=
   find_of_idx

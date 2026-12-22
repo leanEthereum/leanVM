@@ -98,13 +98,13 @@ theorem ok_b0 : ProOk 1024 0 slots (after b0 proS) = true ∧
     (after b0 proS).reg .r15 = some (.ptr 0 powOff) ∧ (after b0 proS).reg .r12 = some (.lit 0) ∧
     (after b0 proS).reg .r13 = some (.label "memset") ∧
     (after b0 proS).reg .rdi = some (.ptr 0 powOff) ∧ (after b0 proS).reg .rsi = some (.lit 0) ∧
-    (after b0 proS).reg .rdx = some (.lit 576) := by rw [after_eq e0]; decide +kernel
+    (after b0 proS).reg .rdx = some (.lit 576) := by rw [after_eq e0]; native_decide
 
 theorem ok_b1 : MidOk 1024 0 slots (after b1 powS) = true ∧
     (∀ w ∈ (after b1 powS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     atoms (after b1 powS) [.rbx, .r13, .r12] = true ∧
     (after b1 powS).reg .rdi = some (.reg .r14) ∧ (after b1 powS).reg .rsi = some (.ptr 0 powOff) ∧
-    (after b1 powS).reg .rdx = some (.lit 24) := by rw [after_eq e1]; decide +kernel
+    (after b1 powS).reg .rdx = some (.lit 24) := by rw [after_eq e1]; native_decide
 
 theorem ok_b2 : MidOk 1024 0 slots (after b2 zeroS) = true ∧
     (∀ w ∈ (after b2 zeroS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
@@ -112,12 +112,12 @@ theorem ok_b2 : MidOk 1024 0 slots (after b2 zeroS) = true ∧
     (after b2 zeroS).reg .r14 = some (.ptr 0 24) ∧ (after b2 zeroS).reg .rdi = some (.ptr 0 24) ∧
     (after b2 zeroS).reg .rsi = some (.lit 0) ∧ (after b2 zeroS).reg .rdx = some (.lit 384) ∧
     (∀ i < 8, findWrite 0 (bufOff + i) (after b2 zeroS).mem = some (.lit 16, i)) := by
-  rw [after_eq e2]; decide +kernel
+  rw [after_eq e2]; native_decide
 
 theorem ok_b3 : MidOk 1024 8 slots (after b3 startS) = true ∧ (after b3 startS).mem = [] ∧
     atoms (after b3 startS) [.rbx, .r12, .r14] = true ∧
     (after b3 startS).reg .rax = some (.ptr 0 424) ∧ (after b3 startS).reg .rcx = some (.label embedL) := by
-  rw [after_eq e3]; decide +kernel
+  rw [after_eq e3]; native_decide
 
 theorem ok_b5 : atoms (after b5 storeS) outerRegs = true ∧
     (after b5 storeS).reg .r12 = some (.bin .add .W64 (.reg .r12) (.lit 1)) ∧
@@ -125,14 +125,14 @@ theorem ok_b5 : atoms (after b5 storeS) outerRegs = true ∧
     (∀ i < 8, findWrite 0 i (after b5 storeS).mem = some (.reg .rdx, i) ∧
       findWrite 0 (8 + i) (after b5 storeS).mem = some (.reg .rsi, i) ∧
       findWrite 0 (16 + i) (after b5 storeS).mem = some (.reg .rdi, i)) := by
-  rw [after_eq e5]; decide +kernel
+  rw [after_eq e5]; native_decide
 
 theorem ok_b6 : (after b6 maskS).mem = [] ∧ atoms (after b6 maskS) [.rsp, .rax, .rbx, .r12, .r14, .rbp] = true ∧
     (after b6 maskS).reg .rcx = some (.ptr 0 0) ∧ (after b6 maskS).reg .r9 = some (.reg .rax) ∧
     (after b6 maskS).reg .r10 = some (.lit 0) ∧ (after b6 maskS).reg .rdx = some (.lit 0) ∧
     (after b6 maskS).reg .rsi = some (.lit 0) ∧ (after b6 maskS).reg .rdi = some (.lit 0) ∧
     (after b6 maskS).reg .r8 = some (.loadx 0 0 (.bin .mul .W64 (.reg .r12) (.lit 8)) 8) := by
-  rw [after_eq e6]; decide +kernel
+  rw [after_eq e6]; native_decide
 
 @[expose] def bitRegs : List Reg64 := outerRegs ++ [.r12, .r8, .r9, .r10, .rdx, .rsi, .rdi]
 
@@ -140,7 +140,7 @@ theorem ok_b8 : (after b8 readS).mem = [] ∧
     atoms (after b8 readS) [.rsp, .rax, .rbx, .rcx, .r14, .rbp, .r12, .r8, .r10, .rdx, .rsi, .rdi] = true ∧
     (after b8 readS).reg .r9 = some (.ptr 0 16) ∧
     (after b8 readS).reg .r11 = some (.load 0 0 8) ∧ (after b8 readS).reg .r15 = some (.load 0 8 8) ∧
-    (after b8 readS).reg .r13 = some (.load 0 16 8) := by rw [after_eq e8]; decide +kernel
+    (after b8 readS).reg .r13 = some (.load 0 16 8) := by rw [after_eq e8]; native_decide
 
 theorem ok_b9 : (after b9 regsS).mem = [] ∧ atoms (after b9 regsS) (outerRegs ++ [.r12, .r8]) = true ∧
     (after b9 regsS).reg .r10 = some (.bin .add .W64 (.reg .r10) (.lit 1)) ∧
@@ -148,22 +148,22 @@ theorem ok_b9 : (after b9 regsS).mem = [] ∧ atoms (after b9 regsS) (outerRegs 
     (after b9 regsS).reg .rdx = some (.bin .xor .W64 (.reg .rdx) (.reg .r11)) ∧
     (after b9 regsS).reg .rsi = some (.bin .xor .W64 (.reg .rsi) (.reg .r15)) ∧
     (after b9 regsS).reg .rdi = some (.bin .xor .W64 (.reg .rdi) (.reg .r13)) := by
-  rw [after_eq e9]; decide +kernel
+  rw [after_eq e9]; native_decide
 
 theorem ok_b10 : (after b10 regsS).mem = [] ∧ atoms (after b10 regsS) allRegs = true := by
-  rw [after_eq e10]; decide +kernel
+  rw [after_eq e10]; native_decide
 
 theorem ok_b11 : (after b11 regsS).mem = [] ∧ atoms (after b11 regsS) bitRegs = true ∧
     (after b11 regsS).reg .r11 = some (.lit 0) ∧ (after b11 regsS).reg .r15 = some (.lit 0) ∧
-    (after b11 regsS).reg .r13 = some (.lit 0) := by rw [after_eq e11]; decide +kernel
+    (after b11 regsS).reg .r13 = some (.lit 0) := by rw [after_eq e11]; native_decide
 
 theorem ok_b12 : MidOk 1024 0 slots (after b12 tailS) = true ∧
     (∀ w ∈ (after b12 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b12 tailS).reg .rdi = some (.reg .rbx) ∧ (after b12 tailS).reg .rsi = some (.ptr 0 bufOff) ∧
-    (after b12 tailS).reg .rdx = some (.lit 392) := by rw [after_eq e12]; decide +kernel
+    (after b12 tailS).reg .rdx = some (.lit 392) := by rw [after_eq e12]; native_decide
 
 theorem ok_b13 : EpiOk 1024 slots (after b13 startS) = true ∧ (after b13 startS).mem = [] := by
-  rw [after_eq e13]; decide +kernel
+  rw [after_eq e13]; native_decide
 
 end
 

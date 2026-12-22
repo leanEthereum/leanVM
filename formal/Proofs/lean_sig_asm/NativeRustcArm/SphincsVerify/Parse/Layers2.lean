@@ -101,26 +101,26 @@ theorem l18 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineDat
       ⟨m, r.pc b18Offset⟩ := by
   have hP := h
   obtain ⟨hF, hSp, hL, hK, hC⟩ := h
-  refine scall r hp hpre hc b18_in_code b18_next run_s18 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 16056) (b := 112) (n := 800) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega) hP ?_
+  refine scall r hp hpre hc b18_in_code b18_next run_s18 (by native_decide) (by native_decide)
+    (by native_decide) (a := 16056) (b := 112) (n := 800) (by native_decide)
+    (by native_decide) (by native_decide) (by omega) (by omega) (by omega) hP ?_
   intro m₁ m₂ hm₁ hF₁ hF₂ hS hB hout
   have hwf := r.envG_wf hpre hF (r.sig_mapped hpre hF).1 (r.sig_mapped hpre hF).2 (r.pre_sig hpre).2.2
   have hctr := sigCopy r hpre hF hm₁ (o := 36) (s := 5568) (n := 4) (by omega) (by omega)
-    (by decide +kernel)
+    (by native_decide)
   have hch := sigCopy r hpre hF hm₁ (o := 112) (s := 5572) (n := 800) (by omega) (by omega)
-    (by decide +kernel)
+    (by native_decide)
   have hB' : BytesAt m₂.dmem (r.off 16056) (slice r.sigBytes 5572 800) := by
     have hl : (slice r.sigBytes 5572 800).length = 800 := by simp [slice, r.hsig]
     rwa [bytesOf_eq hch hl] at hB
   have hSp₂ : Facts r m₂ (spillFacts r sd18) :=
     Facts.of_range r hpre (by fdec [sd18]) (a := 16056) (n := 800)
       (by omega) (by fdec [sd18]) hout
-      (spillOfHolds r hm₁ (by decide +kernel) (by decide +kernel))
-  have hL₂ := Facts.thru2 r hpre hm₁ hwf (frameWrites_all0 (by decide +kernel)) (Ln := [ctr2 r])
+      (spillOfHolds r hm₁ (by native_decide) (by native_decide))
+  have hL₂ := Facts.thru2 r hpre hm₁ hwf (frameWrites_all0 (by native_decide)) (Ln := [ctr2 r])
     (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (a := 16056) (n := 800) (by omega)
     (by fdec [LL1, LL0]) hout (Facts.cons r hctr (Facts.nil r m₁)) hL
-  exact .done _ ⟨rfl, hF₂, hSp₂, Facts.cons r hB' hL₂, KR.after r hm₁ hS (by decide +kernel),
+  exact .done _ ⟨rfl, hF₂, hSp₂, Facts.cons r hB' hL₂, KR.after r hm₁ hS (by native_decide),
     fun _ h ↦ by simp at h⟩
 
 /-- **`b19`**: layer 2's path nodes from the raw signature to `7112`, the three counters reversed
@@ -131,24 +131,24 @@ theorem l19 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineDat
       st.pc = r.pc b20Offset ∧ PS r sd18 (ch2 r 14456 :: pa2 r :: ctr2 r :: LL1 r) kn19 (cr19 r) st.data)
       ⟨m, r.pc b19Offset⟩ := by
   have hF := h.1
-  refine shop r hp hpre hc b19_in_code b19_next run_s19 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 14456) (b := 16056) (s := 5572) (n := 800) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
-    (Ln := [pa2 r]) (kn' := kn19) (cr' := cr19 r) h (by decide +kernel) (by decide +kernel)
+  refine shop r hp hpre hc b19_in_code b19_next run_s19 (by native_decide) (by native_decide)
+    (by native_decide) (a := 14456) (b := 16056) (s := 5572) (n := 800) (by native_decide)
+    (by native_decide) (by native_decide) (by native_decide) (by omega) (by omega) (by omega)
+    (Ln := [pa2 r]) (kn' := kn19) (cr' := cr19 r) h (by native_decide) (by native_decide)
     (by fdec [sd18]) (by fdec [sd18])
     (fun m₁ hm₁ ↦ Facts.cons r (sigCopy r hpre hF hm₁ (o := 7112) (s := 6372) (n := 400)
-      (by omega) (by omega) (by decide +kernel)) (Facts.nil r m₁))
-    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by decide +kernel) (by fdec [LL1, LL0])
-    (by decide +kernel) ?_ ?_
+      (by omega) (by omega) (by native_decide)) (Facts.nil r m₁))
+    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by native_decide) (by fdec [LL1, LL0])
+    (by native_decide) ?_ ?_
   · intro m₁ m₂ hm₁ hS p hp
     simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.mem_cons,
       List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · exact crRev0 r hm₁ hS (y := .X19) (o := 36) (by decide) (by decide +kernel)
+    · exact crRev0 r hm₁ hS (y := .X19) (o := 36) (by native_decide) (by native_decide)
         (h.2.2.1 (ctr2 r) (by simp)) (by simp [slice, r.hsig])
-    · exact crRev0 r hm₁ hS (y := .X20) (o := 40) (by decide) (by decide +kernel)
+    · exact crRev0 r hm₁ hS (y := .X20) (o := 40) (by native_decide) (by native_decide)
         (h.2.2.1 (ctr1 r) (by simp [LL1, LL0])) (by simp [slice, r.hsig])
-    · exact crRev0 r hm₁ hS (y := .X21) (o := 56) (by decide) (by decide +kernel)
+    · exact crRev0 r hm₁ hS (y := .X21) (o := 56) (by native_decide) (by native_decide)
         (h.2.2.1 (ctr0 r) (by simp [LL1, LL0])) (by simp [slice, r.hsig])
   · intro m₂ hm₂
     exact .done _ ⟨rfl, hm₂⟩
@@ -159,14 +159,14 @@ theorem l20 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineDat
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       st.pc = r.pc b21Offset ∧ PS r sd18 (ch2 r 13656 :: (pa2 r :: ctr2 r :: LL1 r)) kn19 (cr19 r) st.data)
       ⟨m, r.pc b20Offset⟩ := by
-  refine shop r hp hpre hc b20_in_code b20_next run_s20 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 13656) (b := 14456) (s := 5572) (n := 800) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
-    (Ln := []) (kn' := kn19) (cr' := cr19 r) h (by decide +kernel) (by decide +kernel)
+  refine shop r hp hpre hc b20_in_code b20_next run_s20 (by native_decide) (by native_decide)
+    (by native_decide) (a := 13656) (b := 14456) (s := 5572) (n := 800) (by native_decide)
+    (by native_decide) (by native_decide) (by native_decide) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn19) (cr' := cr19 r) h (by native_decide) (by native_decide)
     (by fdec [sd18]) (by fdec [sd18]) (fun _ _ ↦ Facts.nil r _)
-    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by decide +kernel) (by fdec [LL1, LL0])
-    (by decide +kernel)
-    (fun m₁ m₂ hm₁ hS ↦ CR.after' r hm₁ hS (by simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.map_cons, List.map_nil]; decide +kernel) h.2.2.2.2) ?_
+    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by native_decide) (by fdec [LL1, LL0])
+    (by native_decide)
+    (fun m₁ m₂ hm₁ hS ↦ CR.after' r hm₁ hS (by simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.map_cons, List.map_nil]; native_decide) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
@@ -176,14 +176,14 @@ theorem l21 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineDat
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       st.pc = r.pc b22Offset ∧ PS r sd18 (ch2 r 12856 :: (pa2 r :: ctr2 r :: LL1 r)) kn19 (cr19 r) st.data)
       ⟨m, r.pc b21Offset⟩ := by
-  refine shop r hp hpre hc b21_in_code b21_next run_s21 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 12856) (b := 13656) (s := 5572) (n := 800) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
-    (Ln := []) (kn' := kn19) (cr' := cr19 r) h (by decide +kernel) (by decide +kernel)
+  refine shop r hp hpre hc b21_in_code b21_next run_s21 (by native_decide) (by native_decide)
+    (by native_decide) (a := 12856) (b := 13656) (s := 5572) (n := 800) (by native_decide)
+    (by native_decide) (by native_decide) (by native_decide) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn19) (cr' := cr19 r) h (by native_decide) (by native_decide)
     (by fdec [sd18]) (by fdec [sd18]) (fun _ _ ↦ Facts.nil r _)
-    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by decide +kernel) (by fdec [LL1, LL0])
-    (by decide +kernel)
-    (fun m₁ m₂ hm₁ hS ↦ CR.after' r hm₁ hS (by simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.map_cons, List.map_nil]; decide +kernel) h.2.2.2.2) ?_
+    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by native_decide) (by fdec [LL1, LL0])
+    (by native_decide)
+    (fun m₁ m₂ hm₁ hS ↦ CR.after' r hm₁ hS (by simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.map_cons, List.map_nil]; native_decide) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
@@ -193,14 +193,14 @@ theorem l22 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineDat
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       st.pc = r.pc b23Offset ∧ PS r sd18 (ch2 r 15256 :: (pa2 r :: ctr2 r :: LL1 r)) kn19 (cr19 r) st.data)
       ⟨m, r.pc b22Offset⟩ := by
-  refine shop r hp hpre hc b22_in_code b22_next run_s22 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 15256) (b := 12856) (s := 5572) (n := 800) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
-    (Ln := []) (kn' := kn19) (cr' := cr19 r) h (by decide +kernel) (by decide +kernel)
+  refine shop r hp hpre hc b22_in_code b22_next run_s22 (by native_decide) (by native_decide)
+    (by native_decide) (a := 15256) (b := 12856) (s := 5572) (n := 800) (by native_decide)
+    (by native_decide) (by native_decide) (by native_decide) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn19) (cr' := cr19 r) h (by native_decide) (by native_decide)
     (by fdec [sd18]) (by fdec [sd18]) (fun _ _ ↦ Facts.nil r _)
-    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by decide +kernel) (by fdec [LL1, LL0])
-    (by decide +kernel)
-    (fun m₁ m₂ hm₁ hS ↦ CR.after' r hm₁ hS (by simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.map_cons, List.map_nil]; decide +kernel) h.2.2.2.2) ?_
+    (by fdec [LL1, LL0]) (by fdec [LL1, LL0]) (by native_decide) (by fdec [LL1, LL0])
+    (by native_decide)
+    (fun m₁ m₂ hm₁ hS ↦ CR.after' r hm₁ hS (by simp only [cr19, cr26, cr27, List.cons_append, List.nil_append, List.map_cons, List.map_nil]; native_decide) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 

@@ -54,11 +54,11 @@ def _root_.LeanVM.Guest.B1.OsKind.exactS : OsKind → Bool
   | .iz => true
   | _ => false
 
-theorem lq_not_exactS : lqTable.all (fun e ↦ !armExactS e.1) = true := by decide +kernel
+theorem lq_not_exactS : lqTable.all (fun e ↦ !armExactS e.1) = true := by native_decide
 
-theorem lr_not_exactS : lrTable.all (fun e ↦ !armExactS e.1) = true := by decide +kernel
+theorem lr_not_exactS : lrTable.all (fun e ↦ !armExactS e.1) = true := by native_decide
 
-theorem kind_not_exactS : osKindTable.all (fun e ↦ e.2.exactS || !armExactS e.1) = true := by decide +kernel
+theorem kind_not_exactS : osKindTable.all (fun e ↦ e.2.exactS || !armExactS e.1) = true := by native_decide
 
 theorem armExactS_lq {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
     armExactS e.1 = false := by

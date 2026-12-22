@@ -54,9 +54,9 @@ theorem stepTarget (hp : Placed code k) (h : RingSwitchPre a s m0)
   have hwf := envM_wf h hG.fr
   have hm := matchM h hG.fr
   refine exec_then (hb b5_in_code (by simp [b5]) hp) run_b5 hwf hm fun st hm' hpc ↦ ?_
-  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by decide)
+  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
-  have hn : 464 + ringTargetStack ≤ ringSwitchStack := by decide
+  have hn : 464 + ringTargetStack ≤ ringSwitchStack := by native_decide
   have e0 : st.data.regs.X0.toBitVec = off (fb m0) targetOff := hm'.regs .X0 (.ptr 0 392) rfl
   have e1 : st.data.regs.X1 = m0.regs.X1 := reg_of hm' (r := .X1) (v := .reg .X20) rfl
     (by simp [Sym.eval, hG.x20])
@@ -65,13 +65,13 @@ theorem stepTarget (hp : Placed code k) (h : RingSwitchPre a s m0)
   have hsl := h.2.2.2.2.2.1
   have hpre : RingTargetPre st.data := by
     simp only [RingTargetPre, ArrOk, e0, e1, e2, e3]
-    exact ⟨hf.stackOk h.1 (by decide) hn,
-      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩,
+    exact ⟨hf.stackOk h.1 (by native_decide) hn,
+      ⟨local_readable h hf (by native_decide), local_offStack h hf (by native_decide) hn⟩,
       ⟨⟨fun i hi ↦ hf.kept _ (hsl.1.1 i hi), hsl.1.2⟩, hf.apart (hN h) hsl.2 hn⟩,
-      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩,
-      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩⟩
+      ⟨local_readable h hf (by native_decide), local_offStack h hf (by native_decide) hn⟩,
+      ⟨local_readable h hf (by native_decide), local_offStack h hf (by native_decide) hn⟩⟩
   have hnext : k + b5Offset + b5.length = k + b6Offset := by rw [Nat.add_assoc, b5_next]
-  refine hf.leafIn (hN h) hn (lo := targetOff) (n := 24) (by decide) keep_cs (by decide)
+  refine hf.leafIn (hN h) hn (lo := targetOff) (n := 24) (by native_decide) keep_cs (by native_decide)
     (outs_frame h) hrt (by simpa only [PcOk, hnext] using hpc) hpre
     (fun _ q ↦ ⟨NativeRustcVm.SameOutside.mono q.2.1 fun _ hq ↦ hq.elim
       (fun hq ↦ .inr (.inl (by rwa [e0] at hq))) .inl, q.2.2⟩) fun m' hf' q hcs ↦ ?_
@@ -86,7 +86,7 @@ theorem stepTarget (hp : Placed code k) (h : RingSwitchPre a s m0)
     ?_, ?_, ht⟩
   · apply ts_keep h (by rw [hd]; exact hG.ts) q.2.2.2.2 q.2.1
     intro p hp
-    exact hp.elim (fun hq ↦ local_within h (o := targetOff) (n := 24) (by decide) (by decide)
+    exact hp.elim (fun hq ↦ local_within h (o := targetOff) (n := 24) (by native_decide) (by native_decide)
       (by rwa [e0] at hq))
       (stack_within h hf hn)
   · have hs : NativeRustcVm.EWsAt st.data.dmem (off (oA m0) 24) (ringCoefficients f g).toList := by
@@ -107,7 +107,7 @@ theorem stepTarget (hp : Placed code k) (h : RingSwitchPre a s m0)
             NativeRustcVm.toNat_add_ofNat (by unfold targetOff; omega)] at hq
         exact (Sym.inRange_iff (fbw h)).mpr (by unfold targetOff at hq; omega))
     · exact NativeRustcVm.Apart.not_inRange (hf.apart (hN h) h.2.2.2.2.1.2.2.2.2.1 hn)
-        (o_noWrap h) (base_noWrap (hf.stackOk h.1 (by decide) hn).2.1) hp hq
+        (o_noWrap h) (base_noWrap (hf.stackOk h.1 (by native_decide) hn).2.1) hp hq
 
 private theorem store_word {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {b : BitVec 64} {o j : Nat} {v : UInt64} (h1 : env.regions[1]? = some (b, 24))
@@ -127,7 +127,7 @@ theorem stepExit (hp : Placed code k) (h : RingSwitchPre a s m0) {s2 : TState} {
       SameOutside m0.dmem st.data.dmem (fun q ↦ InRange (base m0 ringSwitchStack) ringSwitchStack q ∨ outs m0 q) →
       R st) : Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b6Offset)⟩ := by
   let env := Env.ofMachine m [(fb m0, 464), (oA m0, 24)]
-  have hon : 24 ≤ ringWBytes := by decide
+  have hon : 24 ≤ ringWBytes := by native_decide
   have how := NativeRustcVm.NoWrap.mono (o_noWrap h) hon
   have hwf : env.WF :=
     Env.wf_of ⟨⟨fun i hi ↦ hG.fr.kept _ (frame_mapped h.1 frame_le i hi), fbw h⟩,
@@ -135,8 +135,8 @@ theorem stepExit (hp : Placed code k) (h : RingSwitchPre a s m0) {s2 : TState} {
       (List.pairwise_pair.mpr (NativeRustcVm.Apart.mono (o_frame h).symm le_rfl le_rfl le_rfl
         (Nat.add_le_add_left hon _)))
   have hm : Match env storeS m :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by decide), rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by native_decide), rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hG.fr.sp]; simp [Sym.eval])
       ⟨by show (m.regs.getXReg .X19).toBitVec = _; rw [hG.x19]; simp [Sym.eval]; rfl, trivial⟩
       trivial trivial trivial
@@ -147,23 +147,23 @@ theorem stepExit (hp : Placed code k) (h : RingSwitchPre a s m0) {s2 : TState} {
   have hw1 : env.load 0 400 8 = tgt.c1.toBitVec := load_word ht.2.1
   have hw2 : env.load 0 408 8 = tgt.c2.toBitVec := load_word ht.2.2
   refine exec_then (hb b6_in_code (by simp [b6]) hp) run_b6 hwf hm fun st hm' hpc ↦ .done _ ?_
-  obtain ⟨hret, hsaved⟩ := hG.fr.exit hm' hwf (by decide)
+  obtain ⟨hret, hsaved⟩ := hG.fr.exit hm' hwf (by native_decide)
   have hs : SameOutside m.dmem st.data.dmem (InRange (oA m0) 24) := by
     refine NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) fun q ⟨w, hw, b, n, hb, h1, h2⟩ ↦ ?_
     have writes {S : SState} (_ : Match env S st.data)
         (h : ∀ w ∈ S.mem, w.r = 1 ∧ w.off + w.n ≤ 24) := h
-    obtain ⟨hr, hn⟩ := writes hm' (by decide) w hw
+    obtain ⟨hr, hn⟩ := writes hm' (by native_decide) w hw
     rw [hr] at hb
     change some (oA m0, 24) = some (b, n) at hb
     cases hb
     exact (Sym.inRange_iff how).mpr (by omega)
   refine cont st (by simpa only [PcOk, hret] using hpc) hsaved ⟨?_, coef_size hfs hgs, ?_⟩ ?_ ?_
   · rw [NativeRustcVm.ewAt_iff]
-    have h0 := store_word hm' (o := 0) rfl (by decide) (by decide) hw0
+    have h0 := store_word hm' (o := 0) rfl (by native_decide) (by native_decide) hw0
     change NativeRustcVm.WordAt st.data.dmem (oA m0 + 0#64) tgt.c0 at h0
     rw [NativeRustcVm.addr_add_zero] at h0
-    exact ⟨h0, store_word hm' (o := 8) rfl (by decide) (by decide) hw1,
-      store_word hm' (o := 16) rfl (by decide) (by decide) hw2⟩
+    exact ⟨h0, store_word hm' (o := 8) rfl (by native_decide) (by native_decide) hw1,
+      store_word hm' (o := 16) rfl (by native_decide) (by native_decide) hw2⟩
   · refine NativeRustcVm.BytesAt.of_sameOutside hG.coef hs fun i hi hq ↦ ?_
     have hw := o_noWrap h
     unfold NoWrap ringWBytes coeffCount at hw

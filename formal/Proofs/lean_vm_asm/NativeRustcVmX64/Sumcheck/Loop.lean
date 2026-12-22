@@ -479,7 +479,7 @@ theorem squeezePre (hf : SF m0 t sl n N F slots 0 d) {si : TState} {So : Nat}
   have hle : F + squeezeStack ≤ N := by have := g.le; have := sq_le; omega
   have htok := c.tstateOk hat hle
   have hfp := hts.footprint
-  have hsize : spongeBytes ≤ tstateBytes := by decide
+  have hsize : spongeBytes ≤ tstateBytes := by native_decide
   have ho := c.outOk_frame hat hle hS hS'
   unfold SqueezePre
   rw [hrdi, hrsi]
@@ -525,7 +525,7 @@ theorem afterSqueeze (hf : SF m0 t sl n N F slots 0 d) {si : TState} {So : Nat}
       (NativeRustcVm.InRange (off (stackBelow m0 F) So) 24 q ∨ NativeRustcVm.InRange t tstateBytes q) ∨
         NativeRustcVm.InRange (stackBelow d squeezeStack) squeezeStack q) :=
     NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim (.inl ∘ .inl)
-      (fun hq ↦ hq.elim (fun h ↦ .inl (.inr (inRange_mono h (by decide)))) .inr)
+      (fun hq ↦ hq.elim (fun h ↦ .inl (.inr (inRange_mono h (by native_decide)))) .inr)
   refine ⟨g.call hf hle hsv hrsp (fun q hq ↦ ?_) hs', hw, ?_,
     fun xs hlen hxs ↦ g.sl_keep hs' (fun q hq ↦ ?_) hlen hxs,
     fun o bs ho hon hdis hb ↦ g.keep_call hat hle hs' ho hon (fun q hq ↦ ?_) hb⟩
@@ -540,7 +540,7 @@ theorem afterSqueeze (hf : SF m0 t sl n N F slots 0 d) {si : TState} {So : Nat}
     rintro (h | h | h)
     · exact hq (.inr (.inl h))
     · obtain ⟨j, hj, hw', hq'⟩ := touch_of_inRange (o := 0) (n := spongeBytes) hnwt
-        (by simpa only [Nat.zero_add] using (show spongeBytes ≤ tstateBytes by decide))
+        (by simpa only [Nat.zero_add] using (show spongeBytes ≤ tstateBytes by native_decide))
         (by rwa [off_zero])
       exact hq (.inl ⟨j, hj, hw'.2, hq'⟩)
     · exact hq (.inr (.inr h))

@@ -46,7 +46,7 @@ theorem fin9 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : Machi
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf.frame hwf hm' hepi
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf hmem
   simp only [PcOk, Sym.eval] at hpc'
-  refine ⟨hpc'.trans (hf.frame.load_ret (pre_stack hpre) (by decide)), hrsp, ?_⟩
+  refine ⟨hpc'.trans (hf.frame.load_ret (pre_stack hpre) (by native_decide)), hrsp, ?_⟩
   unfold QueryOpeningsPost
   dsimp only
   rw [hd]

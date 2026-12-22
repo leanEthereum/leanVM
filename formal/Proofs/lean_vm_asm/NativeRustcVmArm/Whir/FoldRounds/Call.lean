@@ -36,7 +36,7 @@ private theorem hframe : 96 ≤ foldRoundsStack := by unfold foldRoundsStack; om
 
 private theorem callWrites : ∀ wr ∈ callS.mem,
     (wr.r = 0 ∧ wr.off + wr.n ≤ 96) ∨ (wr.r = 1 ∧ 24 ≤ wr.off ∧ wr.off + wr.n ≤ 32) := by
-  decide +kernel
+  native_decide
 
 variable [Host]
 
@@ -67,12 +67,12 @@ theorem callRegions (pre : FoldRoundsPre a s w m) {q : BitVec 64}
 theorem callFrame (pre : FoldRoundsPre a s w m) (hm : Match (entryEnv m) callS st) :
     Frame m 96 foldRoundsStack slots (outputs m) st := by
   have hwf := entryWf pre
-  refine ⟨?_, slotsAt_of_writes hm (by decide), ?_, ?_, hm.kept hwf⟩
+  refine ⟨?_, slotsAt_of_writes hm (by native_decide), ?_, ?_, hm.kept hwf⟩
   · have hs : st.regs.SP.toBitVec = frameBase m + BitVec.ofInt 64 0 := hm.sp
     change st.regs.SP.toBitVec = frameBase m
     simpa only [BitVec.ofInt_ofNat, BitVec.add_zero] using hs
   · intro r hr hn
-    have hk : ∀ x ∈ freeRegs slots, callS.reg x = some (.reg x) := by decide +kernel
+    have hk : ∀ x ∈ freeRegs slots, callS.reg x = some (.reg x) := by native_decide
     exact reg_eq (hm.regs r _ (hk r (mem_freeRegs hr hn)))
   · intro q hq
     refine hm.get?_mem0 hwf fun hw ↦ hq ?_
@@ -122,13 +122,13 @@ theorem callClaim (pre : FoldRoundsPre a s w m) (hm : Match (entryEnv m) callS s
     load_word (env := entryEnv m) (r := 1) (off := 16) h2
   apply NativeRustcVm.ewAt_iff.mpr
   refine ⟨?_, ?_, ?_⟩
-  · have h := Match.wordAt_write hm (r := 0) (o := 32) rfl (by decide) (v := .load 1 0 8) (by decide)
+  · have h := Match.wordAt_write hm (r := 0) (o := 32) rfl (by native_decide) (v := .load 1 0 8) (by native_decide)
     exact (by simpa only [Sym.eval, hload0, UInt64.ofBitVec_toBitVec] using h)
-  · have h := Match.wordAt_write hm (r := 0) (o := 40) rfl (by decide) (v := .load 1 8 8) (by decide)
+  · have h := Match.wordAt_write hm (r := 0) (o := 40) rfl (by native_decide) (v := .load 1 8 8) (by native_decide)
     change WordAt st.dmem (off (off (frameBase m) 32) 8) w.claim.c1
     rw [off_off]
     simpa only [Sym.eval, hload1, UInt64.ofBitVec_toBitVec] using h
-  · have h := Match.wordAt_write hm (r := 0) (o := 48) rfl (by decide) (v := .load 1 16 8) (by decide)
+  · have h := Match.wordAt_write hm (r := 0) (o := 48) rfl (by native_decide) (v := .load 1 16 8) (by native_decide)
     change WordAt st.dmem (off (off (frameBase m) 32) 16) w.claim.c2
     rw [off_off]
     simpa only [Sym.eval, hload2, UInt64.ofBitVec_toBitVec] using h
@@ -138,8 +138,8 @@ theorem callLength (pre : FoldRoundsPre a s w m) (hm : Match (entryEnv m) callS 
     WordAt st.dmem (off (wptr m) alphasOff) (w.alphas.size + m.regs.X1.toNat).toUInt64 := by
   have hload : (entryEnv m).load 1 24 8 = w.alphas.size.toUInt64.toBitVec :=
     load_word (env := entryEnv m) (r := 1) (off := 24) pre.2.2.1.alphas.2.1
-  have h := Match.wordAt_write hm (r := 1) (o := 24) rfl (by decide)
-    (v := .bin .add .W64 (.load 1 24 8) (.reg .X1)) (by decide)
+  have h := Match.wordAt_write hm (r := 1) (o := 24) rfl (by native_decide)
+    (v := .bin .add .W64 (.load 1 24 8) (.reg .X1)) (by native_decide)
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at h
   change WordAt st.dmem (off (wptr m) alphasOff)
     (UInt64.ofBitVec ((entryEnv m).load 1 24 8 + m.regs.X1.toBitVec)) at h
@@ -166,7 +166,7 @@ private theorem callerCtx (pre : FoldRoundsPre a s w m) :
   obtain ⟨⟨hs, hrc, -, ht, -⟩, hts, -, -, ⟨ho, -⟩⟩ := pre
   obtain ⟨hmt, hma, hta⟩ := hts.footprint
   have hfn := (frame_ok hs hframe).2.1
-  refine ⟨hs, hrc, ht, hts.footprint, hframe, by decide, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs, hrc, ht, hts.footprint, hframe, by native_decide, ?_, ?_, ?_, ?_⟩
   · rintro q ⟨r, hr, hq⟩
     simp only [outputs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
@@ -212,9 +212,9 @@ theorem callPre (pre : FoldRoundsPre a s w m) (hm : Match (entryEnv m) callS st)
   have ho := pre.2.2.2.2.1
   have hf96 : 96 + sumcheckPlainStack ≤ foldRoundsStack := le_rfl
   have hloc0 : OutOk st (tptr m) a (off (frameBase m) 0) 32 sumcheckPlainStack :=
-    hctx.localOk hfr hf96 (o := 0) (by decide)
+    hctx.localOk hfr hf96 (o := 0) (by native_decide)
   have hloc32 : OutOk st (tptr m) a (off (frameBase m) 32) 24 sumcheckPlainStack :=
-    hctx.localOk hfr hf96 (o := 32) (by decide)
+    hctx.localOk hfr hf96 (o := 32) (by native_decide)
   have htail0 : OutOk m (tptr m) a (tailPtr m w) (24 * m.regs.X1.toNat) foldRoundsStack :=
     ⟨NativeRustcVm.Mapped.sub ho.1 (tail_in pre),
       NativeRustcVm.NoWrap.sub ho.2.1 (tail_in pre), tail_apart pre ho.2.2.1,
@@ -240,7 +240,7 @@ theorem callPre (pre : FoldRoundsPre a s w m) (hm : Match (entryEnv m) callS st)
   unfold SumcheckPlainPre SumcheckOk
   rw [h0, h1, h2, h3, h4, h5]
   refine ⟨hctx.stackOk hfr hf96, hctx.rcAt hfr hf96, hcopy, hctx.tstateOk hfr hf96,
-    by decide, by decide, ?_, htail, ?_, callClaim pre hm, hloc32, ?_, ?_⟩
+    by native_decide, by native_decide, ?_, htail, ?_, callClaim pre hm, hloc32, ?_, ?_⟩
   · simpa only [off_zero] using hloc0
   all_goals unfold Apart at *
   · omega

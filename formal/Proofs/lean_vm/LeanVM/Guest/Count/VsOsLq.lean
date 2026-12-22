@@ -20,7 +20,7 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
 theorem lqBounds_ok : (lqTable.all fun e ↦ Nat.ble
     (B1.lqNB fsFast e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
       e.2.2.2.2.2.2.2.2) (wSBos e.1)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`level_queries`' words within `wSBos`**, at any count of zero lanes. -/
 theorem osLqBounds : B1.OsLqBounds B2C.fs wSBos := fun e he ↦ by

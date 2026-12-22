@@ -75,59 +75,59 @@ sym_block run_b13 := exec b13 bodyS
 public theorem ok_b0 : BlockOk b0 entryS (.cond tagZero label_3) (fun S ↦
     ProOk F 8 slots S = true ∧ localWrites S F ∧
     RegsAre S ([(.rbx, .reg .r8), (.r15, .reg .rdx), (.r14, .reg .rsi), (.r13, .reg .rdi)] ++
-      keep [.rcx])) := by decide +kernel
+      keep [.rcx])) := by native_decide
 
 public theorem ok_b1 : MidOk F 0 slots (after b1 bodyS) = true ∧ localWrites (after b1 bodyS) 8 ∧
     RegsAre (after b1 bodyS) ([(.r12, .reg .rcx), (.rbp, .bin .add .W64 (.reg .rbx) (.lit 24)),
       (.rsi, .bin .add .W64 (.reg .rbx) (.lit 24)), (.rdi, .reg .r13),
       (.rdx, .bin .sub .W64 (.reg .r14) (.lit 1)), (.r14, .bin .sub .W64 (.reg .r14) (.lit 1))] ++
-      keep [.rbx, .r15]) := by decide +kernel
+      keep [.rbx, .r15]) := by native_decide
 
 public theorem ok_check (b : List Directive) (h : b = b2 ∨ b = b9) :
     BlockOk b bodyS (.cond failed label_5) (fun S ↦ MidOk F 8 slots S = true ∧
       S.mem = [] ∧ KeptBut S [.rsp]) := by
-  rcases h with rfl | rfl <;> decide +kernel
+  rcases h with rfl | rfl <;> native_decide
 
 public theorem ok_b3 : MidOk F 0 slots (after b3 claimS) = true ∧ localWrites (after b3 claimS) 8 ∧
     RegsAre (after b3 claimS) ([(.r12, .bin .add .W64 (.lit 8) (.reg .r12)),
       (.rsi, .reg .rbp), (.rdi, .ptr 0 16), (.rdx, .reg .r14),
       (.r13, .load 1 0 8), (.rbp, .load 1 8 8), (.r15, .load 1 16 8)] ++ keep [.rbx]) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b4 : MidOk F 0 slots (after b4 bodyS) = true ∧ localWrites (after b4 bodyS) 8 ∧
     RegsAre (after b4 bodyS) ([(.rdi, .ptr 0 48), (.rsi, .reg .r12), (.rdx, .ptr 0 16)] ++
-      keep [.rbx, .r13, .rbp, .r15]) := by decide +kernel
+      keep [.rbx, .r13, .rbp, .r15]) := by native_decide
 
 public theorem ok_b5 : MidOk F 8 slots (after b5 msgS) = true ∧ msgWrites (after b5 msgS) 0 0 24 ∧
     RegsAre (after b5 msgS) [(.rax, .bin .merge .W8 (.reg .rax) (.lit 1))] ∧
     storesEW (after b5 msgS) 0 (xorAt 48 .r13) (xorAt 56 .rbp) (xorAt 64 .r15) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b6 : MidOk F 0 slots (after b6 bodyS) = true ∧ localWrites (after b6 bodyS) 8 ∧
     RegsAre (after b6 bodyS) ([(.rdi, .ptr 0 16), (.rsi, .reg .r13)] ++ keep [.rbx, .r13, .r14, .r15]) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b7 : BlockOk b7 bodyS (.cond scalarBad label_5) (fun S ↦
-    MidOk F 8 slots S = true ∧ S.mem = [] ∧ KeptBut S [.rsp]) := by decide +kernel
+    MidOk F 8 slots S = true ∧ S.mem = [] ∧ KeptBut S [.rsp]) := by native_decide
 
 public theorem ok_b8 : MidOk F 0 slots (after b8 msgS) = true ∧ msgWrites (after b8 msgS) 96 0 24 ∧
     RegsAre (after b8 msgS) ([(.r14, .bin .add .W64 (.lit (2^64 - 2)) (.reg .r14)),
       (.rdx, .bin .add .W64 (.lit (2^64 - 2)) (.reg .r14)), (.r12, .bin .add .W64 (.reg .rbx) (.lit 48)),
       (.rsi, .bin .add .W64 (.reg .rbx) (.lit 48)), (.rdi, .reg .r13)] ++ keep [.rbx, .r15]) ∧
-    storesEW (after b8 msgS) 0 (.load 0 24 8) (.load 0 32 8) (.load 0 40 8) := by decide +kernel
+    storesEW (after b8 msgS) 0 (.load 0 24 8) (.load 0 32 8) (.load 0 40 8) := by native_decide
 
 public theorem ok_b10 : MidOk F 0 slots (after b10 claimS) = true ∧ localWrites (after b10 claimS) 8 ∧
     RegsAre (after b10 claimS) ([(.rsi, .reg .r12), (.rdi, .ptr 0 16), (.rdx, .reg .r14),
-      (.r13, .load 1 0 8), (.rbp, .load 1 8 8), (.r15, .load 1 16 8)] ++ keep [.rbx]) := by decide +kernel
+      (.r13, .load 1 0 8), (.rbp, .load 1 8 8), (.r15, .load 1 16 8)] ++ keep [.rbx]) := by native_decide
 
 public theorem ok_b11 : MidOk F 8 slots (after b11 msgS) = true ∧ msgWrites (after b11 msgS) 0 24 48 ∧
     RegsAre (after b11 msgS) [(.rax, .bin .merge .W8 (.reg .rax) (.lit 1))] ∧
-    storesEW (after b11 msgS) 24 (xorAt 16 .r13) (xorAt 24 .rbp) (xorAt 32 .r15) := by decide +kernel
+    storesEW (after b11 msgS) 24 (xorAt 16 .r13) (xorAt 24 .rbp) (xorAt 32 .r15) := by native_decide
 
 public theorem ok_b12 : MidOk F 8 slots (after b12 bodyS) = true ∧ (after b12 bodyS).mem = [] ∧
-    RegsAre (after b12 bodyS) [(.rax, .lit 0)] := by decide +kernel
+    RegsAre (after b12 bodyS) [(.rax, .lit 0)] := by native_decide
 
 public theorem ok_b13 : EpiOk F slots (after b13 bodyS) = true ∧ (after b13 bodyS).mem = [] ∧
-    RegsAre (after b13 bodyS) [(.rax, .reg .rax)] := by decide +kernel
+    RegsAre (after b13 bodyS) [(.rax, .reg .rax)] := by native_decide
 
 end NativeRustcVmX64.Sumcheck.RoundPoly

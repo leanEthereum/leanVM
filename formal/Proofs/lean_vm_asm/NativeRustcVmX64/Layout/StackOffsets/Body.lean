@@ -39,9 +39,9 @@ public section
 
 theorem SS_eq : stackOffsetsStack = 944 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 928 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 880 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 928 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 880 ≤ p.1 := by native_decide
 
 theorem Regs.saved {m0 d d' : MachineData} (h : Regs m0 d) (hs : Saved d d') : Regs m0 d' :=
   ⟨(hs.1 .rbx rfl).trans h.rbx, (hs.1 .r12 rfl).trans h.r12, (hs.1 .r14 rfl).trans h.r14,
@@ -122,7 +122,7 @@ theorem fb_toNat (hst : StackOk m0 944) : (stackBelow m0 928).toNat = (rspOf m0)
   stackBelow_toNat (by have := hst.1; omega)
 
 theorem fb_noWrap (hst : StackOk m0 944) : NativeRustcVm.NoWrap (stackBelow m0 928) (928 + 8) :=
-  frame_noWrap hst (by decide)
+  frame_noWrap hst (by native_decide)
 
 theorem ob_eq (m0 : MachineData) : ob m0 = off (stackBelow m0 928) 16 := rfl
 
@@ -135,12 +135,12 @@ theorem ob_toNat (hst : StackOk m0 944) : (ob m0).toNat = (rspOf m0).toNat - 912
 theorem frame_in (hst : StackOk m0 944) {q : BitVec 64}
     (h : NativeRustcVm.InRange (stackBelow m0 928) 928 q) :
     NativeRustcVm.InRange (stackBelow m0 944) 944 q :=
-  inRange_frame_stack hst.2.1 hst.1 (by decide) h
+  inRange_frame_stack hst.2.1 hst.1 (by native_decide) h
 
 /-- What is off the stack is apart from the frame. -/
 theorem apart_fr (hst : StackOk m0 944) {a : BitVec 64} {l : Nat} (h : OffStack m0 a l 944) :
     NativeRustcVm.Apart a l (stackBelow m0 928) (928 + 8) :=
-  apart_frame h hst.1 (by decide)
+  apart_frame h hst.1 (by native_decide)
 
 /-- The output's bytes are not the frame's. -/
 theorem R_not_frame (hst : StackOk m0 944) (hoff : OffStack m0 (out m0) (8 * cap m0) 944)
@@ -181,9 +181,9 @@ theorem run0 {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit} {st 
       PcOk (frameEnv m0 st.data 928 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hst (by decide)
+  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hst (by native_decide)
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
-    cont st' hm' hpc' (hb.of_block0 hst (by decide) hm' hok slots_le)
+    cont st' hm' hpc' (hb.of_block0 hst (by native_decide) hm' hok slots_le)
 
 /-- **A block of the frame and one more region** inside the output or the stack keeps the body. -/
 theorem run1 {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit} {st : MachineState}
@@ -202,9 +202,9 @@ theorem run1 {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit} {st 
       (frameEnv m0 st.data 928 [(a, l)] (fun _ ↦ 0) 0).WF →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hst (by decide) hma hna hap
+  have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hst (by native_decide) hma hna hap
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
-    cont st' hm' hpc' hwf (hb.of_block hst (by decide) hwf hm' hok slots_le (by
+    cont st' hm' hpc' hwf (hb.of_block hst (by native_decide) hwf hm' hok slots_le (by
       intro x hx
       rw [List.mem_singleton] at hx
       subst hx

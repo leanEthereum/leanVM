@@ -53,12 +53,12 @@ theorem alignA_halt : regs alignHalt 0 = Registers.final guestProgram := by
   simp only [regs, Registers.final, LeanIsaProgram.pcFinal, guest_logSize, Exec.gpow_zero',
     alignHalt, CoreMode.haltPc]
 
-private theorem idxOf_main : B2C.idxOf fn_idx% «main» = some 1 := by decide +kernel
+private theorem idxOf_main : B2C.idxOf fn_idx% «main» = some 1 := by native_decide
 
 /-- **`main` is entered at `mainEntry`.** -/
 theorem alignA_main : entOf alignA fn_idx% «main» = mainEntry := by
   rw [entOf, alignA_of idxOf_main]
-  decide +kernel
+  native_decide
 
 /-- **The deployed guest's functions align.** -/
 theorem progAl : ProgAl guestProgram coreProgram alignA where

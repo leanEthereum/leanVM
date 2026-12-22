@@ -73,7 +73,7 @@ theorem sz_lt {m : MachineData} {t : Nat} (h : t < ns m) :
 theorem sz_lt64 (m : MachineData) (t : Nat) : sz m t < 2 ^ 64 := by
   rcases Nat.lt_or_ge t (ns m) with h | h
   · rw [sz_lt h]; exact UInt64.toNat_lt _
-  · rw [sz_ge h]; decide
+  · rw [sz_ge h]; native_decide
 
 theorem lt_def (m0 : MachineData) (a b : Nat) : lt m0 a b =
     (decide (sz m0 b < sz m0 a) || (decide (sz m0 a = sz m0 b) && decide (a < b))) := rfl
@@ -768,7 +768,7 @@ theorem outer (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat}
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
     BitVec.and_self] at hy hn'
   rw [show (frameEnv m0 st.data 16 []).regs .r8 = reg st.data .r8 from rfl, hO.r8,
-    NativeRustcX64.Sym.ofNat_beq (by omega) (by decide)] at hy hn'
+    NativeRustcX64.Sym.ofNat_beq (by omega) (by native_decide)] at hy hn'
   by_cases h0 : i = 0
   · refine .done _ ⟨(hy (by simpa using h0)).trans (hp.label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.label_17_at), hb1,
       (e1 .r8 (by simp [kB])).trans hO.r8, by rw [e1 .rax (by simp [kB])]; exact hO.rax, hil, ?_⟩
@@ -858,7 +858,7 @@ theorem insertionSort_spec (hp : Placed code k) :
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
     BitVec.and_self] at hy hn'
   rw [show (frameEnv m0 m0 16 []).regs .rsi = BitVec.ofNat 64 (n m0) by simp,
-    NativeRustcX64.Sym.ofNat_beq (by omega) (by decide)] at hy hn'
+    NativeRustcX64.Sym.ofNat_beq (by omega) (by native_decide)] at hy hn'
   by_cases h0 : n m0 = 0
   · -- no elements: `b22` returns
     refine exec_at (infix_of b22_in_code (by simp [b22]) hp) (exec_after run_b0 run_b22e) hwf
@@ -902,7 +902,7 @@ theorem insertionSort_spec (hp : Placed code k) :
       ⟨hb, hm2.regs .r8 _ hr8, by
         rw [show reg s1.data .rax = _ from hm2.regs .rax _ hrax]
         show BitVec.ofNat 64 18446744073709551615 + 1#64 = BitVec.ofNat 64 0
-        decide,
+        native_decide,
         by omega, harr⟩
     refine Sym.loop (fun r s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b4Offset) ∧ ∃ i, n m0 - i = r ∧ Outer m0 i s.data)
       (fun r s ⟨hpc, i, hr, hO⟩ ↦ ?_) ⟨hpc2.trans (hp.label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.label_2_at), 0, rfl, hO⟩

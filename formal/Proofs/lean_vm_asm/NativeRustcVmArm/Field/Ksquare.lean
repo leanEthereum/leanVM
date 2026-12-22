@@ -32,7 +32,7 @@ public section
 theorem check_x0 : (match exec b0 (frameS 0) with
     | some (S, _) => (S.reg .X0).map fun v ↦ Lin.checkN 64 v rustS
     | none => none) = some true := by
-  decide +kernel
+  native_decide
 
 /-- The block's result in X0. -/
 theorem ksquare_val [Labels] {env : Env} {m : MachineData} {S' : SState} {x : Exit}
@@ -55,10 +55,10 @@ theorem ksquare_spec [Host] {k : Nat} (hp : Placed code k) :
     hp.label (j := NativeRustcVmArm.Vm.FieldKsquare.entryOffset)
       NativeRustcVmArm.Vm.FieldKsquare.entry_at
   refine leaf_spec (Q := fun m m' ↦ m'.regs.X0 = NativeVm.Model.ksquare m.regs.X0) hk hl
-    (by decide) run_b0 ?_ ?_ ?_ ?_
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
+    (by native_decide) run_b0 ?_ ?_ ?_ ?_
+  · native_decide
+  · native_decide
+  · native_decide
   · intro m m' _ hm'
     have h := ksquare_val run_b0 hm'
     rw [Env.ofMachine_regs, NativeRustcVm.Field.ksquare_eq, UInt64.ofBitVec_toBitVec] at h

@@ -22,9 +22,9 @@ def vtTieCheck (spec : List (List FormC)) (baked : List (List (List (List ℕ ×
     (List.zip spec baked).all fun p ↦ decide (p.1.length = p.2.length) &&
       (List.zip p.1 p.2).all fun q ↦ decide (canon q.1.termsK = canon (vtTermsK q.2))
 
-theorem vtTie00 : vtTieCheck (refSideC 0 .push) vtBTerms00 = true := by decide +kernel
+theorem vtTie00 : vtTieCheck (refSideC 0 .push) vtBTerms00 = true := by native_decide
 
-theorem vtTie10 : vtTieCheck (refSideC 0 .pull) vtBTerms10 = true := by decide +kernel
+theorem vtTie10 : vtTieCheck (refSideC 0 .pull) vtBTerms10 = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables
@@ -36,9 +36,9 @@ open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC)
 
 @[expose] public section
 
-theorem vtTie05 : vtTieCheck (refSideC 5 .push) vtBTerms05 = true := by decide +kernel
+theorem vtTie05 : vtTieCheck (refSideC 5 .push) vtBTerms05 = true := by native_decide
 
-theorem vtTie15 : vtTieCheck (refSideC 5 .pull) vtBTerms15 = true := by decide +kernel
+theorem vtTie15 : vtTieCheck (refSideC 5 .pull) vtBTerms15 = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables

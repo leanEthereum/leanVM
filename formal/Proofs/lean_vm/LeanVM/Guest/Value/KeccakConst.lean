@@ -61,7 +61,7 @@ def keccakFZero : KeccakState :=
 
 /-- **Keccak-f[1600] of the zero state**, the `KECCAK` table's padding row's output. -/
 theorem keccakF_zero : keccakF1600 zeroState = keccakFZero := by
-  rw [keccakF_eq_iff]; decide +kernel
+  rw [keccakF_eq_iff]; native_decide
 
 /-! ## The batching seed (`AGG_SEED_*`) -/
 
@@ -76,10 +76,10 @@ theorem batchLabel_eq : Node.batchingLabel = [108, 101, 97, 110, 118, 109, 47, 1
       'v', 'm', '/', 'r', 'e', 'c', 'u', 'r', 's', 'i', 'o', 'n', '-', 'a', 'g', 'g', 'r', 'e', 'g',
       'a', 't', 'i', 'o', 'n', '/', 'v', '1'] from rfl,
     String.toUTF8_eq_toByteArray, String.toByteArray_ofList]
-  decide +kernel
+  native_decide
 
 theorem keccak256_batchLabel : keccak256 Node.batchingLabel = batchLabelDigest := by
-  rw [batchLabel_eq, keccak256_eq_iff]; decide +kernel
+  rw [batchLabel_eq, keccak256_eq_iff]; native_decide
 
 /-- The seed input of two digests, lane by lane. -/
 theorem seedInput_eq (iv pi : Digest256) :
@@ -143,11 +143,11 @@ theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.P
   refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
   have hcell : ((List.replicate LeanDa.cellSymbols (0 : LeanDa.Symbol)).flatMap LeanDa.Symbol.toBytes).map UInt8.toNat =
       List.replicate (rate * 15 + 8) 0 := by
-    rw [flatMap_replicate _ _ 0 16 (by decide +kernel), List.map_replicate]
+    rw [flatMap_replicate _ _ 0 16 (by native_decide), List.map_replicate]
     rfl
   rw [keccak256_eq_iff, hcell, keccak256N, List.length_replicate,
     show (rate * 15 + 8) / rate = 15 from rfl, absorbN_zero]
-  decide +kernel
+  native_decide
 
 /-- The zero codeword's blob root, level `7` of its tree. -/
 def daPadBlobDigest : Digest256 :=
@@ -169,7 +169,7 @@ def daPadLevel : ℕ → Digest256
 theorem daPadLevel_succ : ∀ k < 7, keccak256 (digestBytes (daPadLevel k) ++ digestBytes (daPadLevel k)) =
     daPadLevel (k + 1) := by
   intro k hk
-  interval_cases k <;> (rw [keccak256_eq_iff]; decide +kernel)
+  interval_cases k <;> (rw [keccak256_eq_iff]; native_decide)
 
 /-- The root of a tree over `2^k` copies of one leaf. -/
 theorem merkleRoot_const (H : List UInt8 → Common.DigestBytes) (d : Common.DigestBytes) :

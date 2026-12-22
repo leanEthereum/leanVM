@@ -310,7 +310,7 @@ word, at the announced memory size. -/
 theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
     imageOf (witnessOf prog s q).data = ⟨s.logMem, imageWord prog s q⟩ := by
   unfold imageOf
-  rw [memRows_witnessOf prog s q (lt_of_le_of_lt h (by decide))]
+  rw [memRows_witnessOf prog s q (lt_of_le_of_lt h (by native_decide))]
   have hsz : (imageRows prog s q).size = 2 ^ s.logMem := Array.size_ofFn
   refine image_sigma_eq (by rw [hsz, Nat.log_pow (by norm_num), Nat.min_eq_left h]) _ _
     fun i ↦ ?_

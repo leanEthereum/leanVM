@@ -79,7 +79,7 @@ theorem frame_stack (h : P m0) {o n : Nat} (hon : o + n ≤ 224) {q : BitVec 64}
   have hs := g.sp
   rw [Sym.inRange_iff (by rw [ho]; omega), ho] at hq
   rw [NativeRustcVmX64.Field.inRange_N g]
-  have : 224 ≤ NE := by decide
+  have : 224 ≤ NE := by native_decide
   omega
 
 /-- A callee output in one of the slots omitted by a template does not invalidate its writes. -/
@@ -121,14 +121,14 @@ private theorem iterWeight (hp : Placed code k) (h : P m0)
       (fun m ↦ IM m0 acc m ∧ EWAt m.dmem (fW m0) (wt m0 b))) st := by
   have hL := lay h
   have hhN : hN m0 < 64 := by have : hN m0 = pN m0 - lowN m0 := rfl; omega
-  have hbl : b < 2 ^ 64 := Nat.lt_of_lt_of_le hb (Nat.pow_le_pow_right (by decide) hhN.le)
+  have hbl : b < 2 ^ 64 := Nat.lt_of_lt_of_le hb (Nat.pow_le_pow_right (by native_decide) hhN.le)
   have hlp : lowN m0 + hN m0 ≤ pN m0 := by
     have : hN m0 = pN m0 - lowN m0 := rfl
     have : lowN m0 ≤ pN m0 := Nat.min_le_left _ _
     omega
   obtain ⟨-, hwr5, hsp5, -, -⟩ := COk.spec f_b5
   obtain ⟨a_di, a_si, a_dx, a_cx, a_r8⟩ := a_b5
-  have hS5 : 224 + eqEvalFnStack ≤ NE := by decide
+  have hS5 : 224 + eqEvalFnStack ≤ NE := by native_decide
   let R (mc : MachineData) := reg mc .rdi = fW m0 ∧
     eqEval (selectorPoint (reg mc .rdx).toNat (reg mc .rsi).toNat)
       (slice mc (reg mc .rcx) (reg mc .r8)) = wt m0 b
@@ -136,9 +136,9 @@ private theorem iterWeight (hp : Placed code k) (h : P m0)
     (vals' := vv m0 (s5 m0 b acc)) (I' := fun m ↦ IM m0 acc m ∧ EWAt m.dmem (fW m0) (wt m0 b))
     (W := InRange (fW m0) 24)
     (fun m hB _ mc hm hk hst ↦ ?_) (fun mc m' hq ↦ ?_)
-    (fun _ hq ↦ .inl (frame_stack h (by decide) hq)) (fun _ _ _ _ ↦ by wl)
+    (fun _ hq ↦ .inl (frame_stack h (by native_decide) hq)) (fun _ _ _ _ ↦ by wl)
     (fun _ _ _ _ hi ↦ by cases hi) (fun _ _ _ _ hi ↦ by cases hi)
-    (fun _ _ _ _ _ _ _ _ hreg hj hf ↦ slot_miss h (T := t5) (by decide) (by decide) hreg hj hf)
+    (fun _ _ _ _ _ _ _ _ hreg hj hf ↦ slot_miss h (T := t5) (by native_decide) (by native_decide) hreg hj hf)
     rfl rfl rfl (fun _ _ ↦ al_ok) rfl (fun m mc m' hB hI ⟨_, hm⟩ hsp hq ↦ ?_) hat
   · have hsp := rsp_call hm hsp5
     have rdi : reg mc .rdi = fW m0 := (hm.regs .rdi _ a_di).trans (eval_ptr0 152)
@@ -154,9 +154,9 @@ private theorem iterWeight (hp : Placed code k) (h : P m0)
     · rw [rsi, r8, hn, Nat.min_self]; omega
     · rw [rcx, r8]; unfold SliceOk; rw [hn]
       exact slice_callee h hk hsp hS5 (hi_area h).1 (hi_area h).2
-    · unfold EWResultOk; rw [rdi]; exact frame_area h hk hsp hS5 (by decide) (by decide) (by decide)
+    · unfold EWResultOk; rw [rdi]; exact frame_area h hk hsp hS5 (by native_decide) (by native_decide) (by native_decide)
     · unfold EWResultApart; rw [rdi, rcx, r8, hn]
-      exact in_frame h (hi_area h).2 (by decide) (by decide)
+      exact in_frame h (hi_area h).2 (by native_decide) (by native_decide)
     · rw [hsl, rsi, rdx, hn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hbl]
   · obtain ⟨⟨rdi, _⟩, _, hso, hsv⟩ := hq
     exact ⟨fun q hq' ↦ hso q (fun h' ↦ hq' (h'.elim (fun ho ↦ .inr (rdi ▸ ho)) Or.inl)), hsv⟩
@@ -165,11 +165,11 @@ private theorem iterWeight (hp : Placed code k) (h : P m0)
     have hq' : SameOutside mc.dmem m'.dmem
         (fun q ↦ InRange (stackBelow mc eqEvalFnStack) eqEvalFnStack q ∨ InRange (fW m0) 24 q) :=
       fun q hq' ↦ hso q (fun h' ↦ hq' (h'.elim (fun ho ↦ .inr (rdi ▸ ho)) Or.inl))
-    refine ⟨⟨low_callee h hsp hS5 hq' (low_not_frame h (o := 152) (by decide) (by decide))
+    refine ⟨⟨low_callee h hsp hS5 hq' (low_not_frame h (o := 152) (by native_decide) (by native_decide))
       hlw (low_keep hm rfl m_b5 hlw hI.1),
-      word_callee h hsp hS5 hq' (o := 40) (by decide) (fun j hj ho ↦ ?_)
+      word_callee h hsp hS5 hq' (o := 40) (by native_decide) (fun j hj ho ↦ ?_)
         (cur_keep hm rfl m_b5 hI.2)⟩, hwt⟩
-    have := frame_inRange h (by decide) (by decide) (by omega : 40 + j < 232) ho
+    have := frame_inRange h (by native_decide) (by native_decide) (by omega : 40 + j < 232) ho
     omega
 
 /-- **A block's weight and value**: from `b5` to `b7` with `block_value`'s result. -/
@@ -188,19 +188,19 @@ theorem iterA (hp : Placed code k) (h : P m0)
   -- `b6`: `block_value`
   obtain ⟨-, hwr6, hsp6, -, -⟩ := COk.spec f_b6
   obtain ⟨b_di, b_si, b_dx, b_cx, b_r8, b_r9⟩ := a_b6
-  have hS6 : 224 + programBlockValueStack ≤ NE := by decide
+  have hS6 : 224 + programBlockValueStack ≤ NE := by native_decide
   have hpw := pow_lowN (m0 := m0)
   have hacc' := acc_lt h hacc
   refine cstepW hp (Spec.pre hbv (Rb m0 acc)) hS6 hL b6_in_code (by simp [b6]) b6_next f_b6
     (vals' := vv m0 (s5 m0 b acc)) (I' := I7 m0 b acc)
     (W := fun q ↦ InRange (fR m0) 32 q ∨ InRange (fC m0) 8 q)
     (fun m hB hI mc hm hk hst ↦ ?_) (fun mc m' hq ↦ ?_)
-    (fun q hq ↦ .inl (hq.elim (frame_stack h (by decide)) (frame_stack h (by decide))))
+    (fun q hq ↦ .inl (hq.elim (frame_stack h (by native_decide)) (frame_stack h (by native_decide))))
     (fun _ _ _ _ ↦ by wl)
     (fun _ _ _ _ hi ↦ by cases hi) (fun _ _ _ _ hi ↦ by cases hi)
     (fun _ _ _ _ _ _ _ _ hreg hj hf hq ↦ hq.elim
-      (slot_miss h (T := t5) (by decide) (o := 120) (by decide) hreg hj hf)
-      (slot_miss h (T := t5) (by decide) (o := 40) (by decide) hreg hj hf)) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
+      (slot_miss h (T := t5) (by native_decide) (o := 120) (by native_decide) hreg hj hf)
+      (slot_miss h (T := t5) (by native_decide) (o := 40) (by native_decide) hreg hj hf)) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun m mc m' hB hI ⟨_, hm⟩ hsp hq ↦ ?_) h1
   · -- `block_value`'s precondition
     have hsp := rsp_call hm hsp6
@@ -221,16 +221,16 @@ theorem iterA (hp : Placed code k) (h : P m0)
       simp only
       rw [rdi, rsi, rdx, rcx, r8, h9]
       refine ⟨hst, slice_callee h hk hsp hS6 h.w.1 h.w.2, ?_,
-        frame_area h hk hsp hS6 (o := 40) (n := 8) (by decide) (by decide) (by decide),
-        frame_area h hk hsp hS6 (o := 120) (n := 32) (by decide) (by decide) (by decide), ?_,
-        in_frame h h.w.2 (o := 40) (by decide) (by decide),
-        in_frame h (offStack_shrink h.l.2 hl24) (o := 40) (by decide) (by decide),
-        in_frame h h.w.2 (o := 120) (by decide) (by decide),
-        in_frame h (offStack_shrink h.l.2 hl24) (o := 120) (by decide) (by decide)⟩
+        frame_area h hk hsp hS6 (o := 40) (n := 8) (by native_decide) (by native_decide) (by native_decide),
+        frame_area h hk hsp hS6 (o := 120) (n := 32) (by native_decide) (by native_decide) (by native_decide), ?_,
+        in_frame h h.w.2 (o := 40) (by native_decide) (by native_decide),
+        in_frame h (offStack_shrink h.l.2 hl24) (o := 40) (by native_decide) (by native_decide),
+        in_frame h h.w.2 (o := 120) (by native_decide) (by native_decide),
+        in_frame h (offStack_shrink h.l.2 hl24) (o := 120) (by native_decide) (by native_decide)⟩
       · unfold SliceOk; rw [h9]
         exact slice_callee h hk hsp hS6 (readable_shrink h.l.1 hl24) (offStack_shrink h.l.2 hl24)
       · unfold Apart
-        rw [frame_toNat h (j := 40) (by decide), frame_toNat h (j := 120) (by decide)]
+        rw [frame_toNat h (j := 40) (by native_decide), frame_toNat h (j := 120) (by native_decide)]
         omega
     · unfold programBlockValueRes
       rw [rsi, rdx, rcx, r8, NativeRustcVm.wordOf_of_wordAt hcur, prog_same h hs]
@@ -253,12 +253,12 @@ theorem iterA (hp : Placed code k) (h : P m0)
         · rw [rcx] at h'; exact .inr (.inr h')
         · exact .inl h')
     refine ⟨low_callee h hsp hS6 hq' (fun j hj h' ↦ h'.elim
-        (low_not_frame h (o := 120) (by decide) (by decide) j hj)
-        (low_not_frame h (o := 40) (by decide) (by decide) j hj)) hlw
+        (low_not_frame h (o := 120) (by native_decide) (by native_decide) j hj)
+        (low_not_frame h (o := 40) (by native_decide) (by native_decide) j hj)) hlw
         (low_keep hm rfl m_b6 hlw hI.1.1), ?_, (fun v n hvn ↦ ?_), ?_⟩
     · rw [← rdi, ← hres]; exact hv
     · rw [← rcx]; exact hc v n (by rw [hres]; exact hvn)
-    · have hwt := ew_frame_keep hm rfl m_b6 (o := 152) (by decide) hI.2
+    · have hwt := ew_frame_keep hm rfl m_b6 (o := 152) (by native_decide) hI.2
       intro j hj
       rw [NativeRustcVm.length_ewBytes] at hj
       change m'.dmem.get? (stackBelow m0 224 + BitVec.ofNat 64 152 + BitVec.ofNat 64 j) = _
@@ -267,9 +267,9 @@ theorem iterA (hp : Placed code k) (h : P m0)
       · exact hwt j (by rwa [NativeRustcVm.length_ewBytes])
       · intro h'
         rcases h' with hr | hc
-        · have := frame_inRange h (by decide) (by decide) (by omega : 152 + j < 232) hr
+        · have := frame_inRange h (by native_decide) (by native_decide) (by omega : 152 + j < 232) hr
           omega
-        · have := frame_inRange h (by decide) (by decide) (by omega : 152 + j < 232) hc
+        · have := frame_inRange h (by native_decide) (by native_decide) (by omega : 152 + j < 232) hc
           omega
 
 omit [Host] in
@@ -314,11 +314,11 @@ private theorem copied_value [Labels] {m mc : MachineData} {ret : BitVec 64} {va
     simpa only [off, fR, NativeRustcVm.addr_add_add] using h1
   have hw2 : WordAt m.dmem (stackBelow m0 224 + BitVec.ofNat 64 144) v.c2 := by
     simpa only [off, fR, NativeRustcVm.addr_add_add] using h2
-  have w0 := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 96) rfl (by decide)
+  have w0 := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 96) rfl (by native_decide)
     fun j hj ↦ (copy_b8 j hj).1
-  have w1 := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 104) rfl (by decide)
+  have w1 := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 104) rfl (by native_decide)
     fun j hj ↦ (copy_b8 j hj).2.1
-  have w2 := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 112) rfl (by decide)
+  have w2 := NativeRustcVmX64.Transcript.wordAt_write hm (r := 0) (o := 112) rfl (by native_decide)
     fun j hj ↦ (copy_b8 j hj).2.2
   simp only [Sym.eval, load_frame hw0, load_frame hw1, load_frame hw2, UInt64.ofBitVec_toBitVec]
     at w0 w1 w2
@@ -336,34 +336,34 @@ private theorem iterMul (hp : Placed code k) (h : P m0)
       (fun m ↦ IM m0 (acc.1 + wt m0 b * v, n) m ∧ EWAt m.dmem (fM m0) (wt m0 b * v))) st := by
   obtain ⟨-, -, hsp8, -, -⟩ := COk.spec f_b8
   obtain ⟨a_di, a_si, a_dx⟩ := a_b8
-  have hS : 224 + ewMulStack ≤ NE := by decide
+  have hS : 224 + ewMulStack ≤ NE := by native_decide
   let R (mc : MachineData) := reg mc .rdi = fM m0 ∧
     (ewOf mc.dmem (reg mc .rsi)).mul (ewOf mc.dmem (reg mc .rdx)) = wt m0 b * v
   refine cstepW hp (Spec.pre hmul R) hS (lay h) b8_in_code (by simp [b8]) b8_next f_b8
     (W := InRange (fM m0) 24)
     (fun m hB hI mc hm hk hst ↦ ?_) (fun mc m' hq ↦ ?_)
-    (fun _ hq ↦ .inl (frame_stack h (by decide) hq))
+    (fun _ hq ↦ .inl (frame_stack h (by native_decide) hq))
     (fun _ _ _ _ ↦ by
       wl
       simp only [Sym.eval, envS_vars, vv, s5, BinOp.apply, low_W64, ext_W64]
       rw [← BitVec.ofNat_add])
     (fun _ _ _ _ hi ↦ by cases hi) (fun _ _ _ _ hi ↦ by cases hi)
-    (fun _ _ _ _ _ _ _ _ hreg hj hf ↦ slot_miss h (T := t8) (by decide) (by decide) hreg hj hf)
+    (fun _ _ _ _ _ _ _ _ hreg hj hf ↦ slot_miss h (T := t8) (by native_decide) (by native_decide) hreg hj hf)
     rfl rfl rfl (fun _ _ ↦ al_ok) rfl (fun m mc m' hB hI ⟨_, hm⟩ hsp hq ↦ ?_) hat
   · have hsp := rsp_call hm hsp8
     have rdi : reg mc .rdi = fM m0 := (hm.regs .rdi _ a_di).trans (eval_ptr0 72)
     have rsi : reg mc .rsi = fW m0 := (hm.regs .rsi _ a_si).trans (eval_ptr0 152)
     have rdx : reg mc .rdx = fV m0 := (hm.regs .rdx _ a_dx).trans (eval_ptr0 96)
     have hval : OptEWAt m.dmem (fR m0) (some v) := by simpa [hv] using hI.2.1
-    have hw := ew_frame_keep hm rfl m_b8 (o := 152) (by decide) hI.2.2.2
+    have hw := ew_frame_keep hm rfl m_b8 (o := 152) (by native_decide) hI.2.2.2
     have area (o : Nat) (h8 : 8 ≤ o) (hbound : o + 24 ≤ 232) :
         EWArgOk mc (stackBelow m0 224 + BitVec.ofNat 64 o) ewMulStack := by
       obtain ⟨⟨hmap, hw⟩, hdisj⟩ := frame_area h hk hsp hS h8 hbound (by omega)
       exact ⟨hmap, hw, hdisj⟩
     refine ⟨⟨hst, ?_, ?_, ?_⟩, rdi, ?_⟩
-    · rw [rdi]; exact area 72 (by decide) (by decide)
-    · rw [rsi]; exact area 152 (by decide) (by decide)
-    · rw [rdx]; exact area 96 (by decide) (by decide)
+    · rw [rdi]; exact area 72 (by native_decide) (by native_decide)
+    · rw [rsi]; exact area 152 (by native_decide) (by native_decide)
+    · rw [rdx]; exact area 96 (by native_decide) (by native_decide)
     · rw [rsi, rdx, NativeRustcVm.ewOf_of_ewAt hw, NativeRustcVm.ewOf_of_ewAt (copied_value hm hval.2)]
       rfl
   · obtain ⟨⟨rdi, _⟩, _, hso, hsv⟩ := hq
@@ -373,10 +373,10 @@ private theorem iterMul (hp : Placed code k) (h : P m0)
     have hq' : SameOutside mc.dmem m'.dmem
         (fun q ↦ InRange (stackBelow mc ewMulStack) ewMulStack q ∨ InRange (fM m0) 24 q) :=
       fun q hq' ↦ hso q (fun h' ↦ hq' (h'.elim (fun ho ↦ .inr (rdi ▸ ho)) Or.inl))
-    refine ⟨⟨low_callee h hsp hS hq' (low_not_frame h (o := 72) (by decide) (by decide)) hlw
-      (low_keep hm rfl m_b8 hlw hI.1), word_callee h hsp hS hq' (o := 40) (by decide)
+    refine ⟨⟨low_callee h hsp hS hq' (low_not_frame h (o := 72) (by native_decide) (by native_decide)) hlw
+      (low_keep hm rfl m_b8 hlw hI.1), word_callee h hsp hS hq' (o := 40) (by native_decide)
       (fun j hj ho ↦ ?_) (cur_keep hm rfl m_b8 (hI.2.2.1 v n hv))⟩, hmul⟩
-    have := frame_inRange h (by decide) (by decide) (by omega : 40 + j < 232) ho
+    have := frame_inRange h (by native_decide) (by native_decide) (by omega : 40 + j < 232) ho
     omega
 
 /-- **A block's product and sum**: from `b7` to `fail13`'s goal, or to `b5` (another block) or
@@ -393,7 +393,7 @@ theorem iterB (hp : Placed code k) (h : P m0)
   have hL := lay h
   have hhN : hN m0 < 64 := by have : hN m0 = pN m0 - lowN m0 := rfl; omega
   have hb1 : b + 1 < 2 ^ 64 :=
-    Nat.lt_of_le_of_lt hb (Nat.pow_lt_pow_right (by decide) hhN)
+    Nat.lt_of_le_of_lt hb (Nat.pow_lt_pow_right (by native_decide) hhN)
   cases hv : bv m0 acc with
   | none =>
     -- `b7`: `None`, to `b13`
@@ -403,7 +403,7 @@ theorem iterB (hp : Placed code k) (h : P m0)
       (fun m hB hI ↦ ?_) (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
       (fun _ _ _ hI hm ↦ ⟨low_keep hm rfl m_b7 hlw hI.1, res_keep hm rfl m_b7 hI.2.1,
         (fun v n hvn ↦ cur_keep hm rfl m_b7 (hI.2.2.1 v n hvn)),
-        ew_frame_keep hm rfl m_b7 (o := 152) (by decide) hI.2.2.2⟩) hat).bind fun st1 h1 ↦ ?_
+        ew_frame_keep hm rfl m_b7 (o := 152) (by native_decide) hI.2.2.2⟩) hat).bind fun st1 h1 ↦ ?_
     · have h0 : WordAt m.dmem (fR m0) 0 := by have := hI.2.1; rw [hv] at this; exact this
       simp only [SBool.eval, Sym.eval, CmpOp.apply]
       rw [NativeRustcVmX64.Transcript.load1_of_tag
@@ -424,7 +424,7 @@ theorem iterB (hp : Placed code k) (h : P m0)
       (fun m hB hI ↦ ?_) (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
       (fun _ _ _ hI hm ↦ ⟨low_keep hm rfl m_b7 hlw hI.1, res_keep hm rfl m_b7 hI.2.1,
         (fun v n hvn ↦ cur_keep hm rfl m_b7 (hI.2.2.1 v n hvn)),
-        ew_frame_keep hm rfl m_b7 (o := 152) (by decide) hI.2.2.2⟩) hat).bind fun st1 h1 ↦ ?_
+        ew_frame_keep hm rfl m_b7 (o := 152) (by native_decide) hI.2.2.2⟩) hat).bind fun st1 h1 ↦ ?_
     · have h0 : WordAt m.dmem (fR m0) 1 := by have := hI.2.1; rw [hv] at this; exact this.1
       simp only [SBool.eval, Sym.eval, CmpOp.apply]
       rw [NativeRustcVmX64.Transcript.load1_of_tag

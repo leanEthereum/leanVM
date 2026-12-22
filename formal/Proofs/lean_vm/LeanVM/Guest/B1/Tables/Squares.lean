@@ -65,7 +65,7 @@ def tbGSquaresBits : List ℕ := [
   0x5c62236777028505, 0xb964dc682c67ddcd]
 
 /-- The words are the tbSquares of `g`, decided by the kernel over `tbSquares`. -/
-theorem tbGSquaresBits_eq : tbGSquaresBits.map K.ofBits = tbSquares tbSizeBits g := by decide +kernel
+theorem tbGSquaresBits_eq : tbGSquaresBits.map K.ofBits = tbSquares tbSizeBits g := by native_decide
 
 theorem length_tbGSquaresBits : tbGSquaresBits.length = tbSizeBits := rfl
 

@@ -40,7 +40,7 @@ theorem frame_operand (h : Pre L rows bl Fm SL m0) {st : MachineData}
     omega
   refine ⟨⟨fun i hi ↦ hfr.kept _ ?_, ?_⟩, ?_⟩
   · rw [frameWord, NativeRustcVm.addr_add_add]
-    exact (Bus.frame_mapped h.stack (show F ≤ N by decide)).1 (o + i) (by omega)
+    exact (Bus.frame_mapped h.stack (show F ≤ N by native_decide)).1 (o + i) (by omega)
   · unfold NoWrap
     rw [hfw]
     have := m0.regs.SP.toNat_lt

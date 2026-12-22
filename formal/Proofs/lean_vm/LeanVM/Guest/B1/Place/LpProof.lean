@@ -467,7 +467,7 @@ theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {na
 theorem lpTable_facts : ∀ e ∈ lpTable,
     digitsVal (osPowDigits (192 / e.2.2.1)) 1 = 192 / e.2.2.1 ∧
     (dqwName e.2.2.1 e.2.2.2, e.2.2.1, e.2.2.2) ∈ queryWindowsShapes := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1

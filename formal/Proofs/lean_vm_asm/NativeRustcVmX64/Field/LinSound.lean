@@ -24,7 +24,7 @@ theorem par_eq (val : Nat → Bool) (k n : Nat) :
   rw [par]
   by_cases h : n = 0
   · subst h
-    rw [ite_eq_left rfl, par, ite_eq_left (by decide)]
+    rw [ite_eq_left rfl, par, ite_eq_left (by native_decide)]
     rfl
   · rw [ite_eq_right h]
 
@@ -159,7 +159,7 @@ theorem and32_apply (x : BitVec 64) {n : Nat} (hn : n < 2 ^ 32) :
   by_cases h : i < 32
   · simp [h, hi]
   · have : n.testBit i = false := Nat.testBit_lt_two_pow (by
-      have hpow : 2 ^ 32 ≤ 2 ^ i := Nat.pow_le_pow_right (by decide) (by omega)
+      have hpow : 2 ^ 32 ≤ 2 ^ i := Nat.pow_le_pow_right (by native_decide) (by omega)
       omega)
     simp [h, this]
 
@@ -228,7 +228,7 @@ theorem sound_atom (key : Nat) : Sound env tbl (keyVal env tbl key) (atomF key) 
 
 theorem keyVal_reg (r : Reg64) : keyVal env tbl (r.idx + 1) = env.regs r := by
   have h := allRegs_idx r
-  have hr : r.idx < 16 := by cases r <;> decide
+  have hr : r.idx < 16 := by cases r <;> native_decide
   rw [keyVal, ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel, h]
 
 theorem keyVal_var {i : Nat} (hi : i < 15) : keyVal env tbl (17 + i) = env.vars i := by
@@ -426,7 +426,7 @@ theorem lin_sound (env : Env) :
             rw [beq_iff_eq] at heq
             subst heq
             rw [← hsa.eq hsb, add_self]
-            exact hsa.shl (by decide)
+            exact hsa.shl (by native_decide)
           · cases h
       · cases h
     · rename_i a n

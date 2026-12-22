@@ -39,12 +39,12 @@ theorem keep_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64
   simp only [Bool.and_eq_true] at hk
   obtain ⟨⟨⟨k1, k2⟩, k3⟩, k4⟩ := hk
   refine ⟨Run.AtCall.of_match r hpre hF hm hwf hsp hw,
-    ⟨r.bytesAt_kept hpre hm hwf (by rw [length_keyMem]; decide) hI.1 (by rw [length_keyMem]; exact k1),
-      r.bytesAt_kept hpre hm hwf (by rw [length_sigMem]; decide) hI.2
+    ⟨r.bytesAt_kept hpre hm hwf (by rw [length_keyMem]; native_decide) hI.1 (by rw [length_keyMem]; exact k1),
+      r.bytesAt_kept hpre hm hwf (by rw [length_sigMem]; native_decide) hI.2
         (by rw [length_sigMem]; exact k2)⟩,
-    r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; decide) hC.1
+    r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; native_decide) hC.1
       (by rw [length_wordBytes]; exact k3),
-    r.bytesAt_kept hpre hm hwf (by rw [length_u32Bytes]; decide) hC.2
+    r.bytesAt_kept hpre hm hwf (by rw [length_u32Bytes]; native_decide) hC.2
       (by rw [length_u32Bytes]; exact k4)⟩
 
 /-- **A call of the leaf** that changed the frame's bytes `a .. a + n`: between the key and the
@@ -59,10 +59,10 @@ theorem keep_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI : r.
     (hd : o + bs.length ≤ a ∨ a + n ≤ o) (hb : BytesAt m.dmem (r.off o) bs) ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout ho hd hb
   refine ⟨r.frame_of_call hpre hc hS hsp ha hN hout,
-    ⟨k (by rw [length_keyMem]; decide) (by rw [length_keyMem]; omega) hI.1,
-      k (by rw [length_sigMem]; decide) (by rw [length_sigMem]; omega) hI.2⟩,
-    k (by rw [length_wordBytes]; decide) (by rw [length_wordBytes]; omega) hC.1,
-    k (by rw [length_u32Bytes]; decide) (by rw [length_u32Bytes]; omega) hC.2⟩
+    ⟨k (by rw [length_keyMem]; native_decide) (by rw [length_keyMem]; omega) hI.1,
+      k (by rw [length_sigMem]; native_decide) (by rw [length_sigMem]; omega) hI.2⟩,
+    k (by rw [length_wordBytes]; native_decide) (by rw [length_wordBytes]; omega) hC.1,
+    k (by rw [length_u32Bytes]; native_decide) (by rw [length_u32Bytes]; omega) hC.2⟩
 
 /-! ## The blocks' start states -/
 

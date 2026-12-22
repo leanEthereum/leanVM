@@ -39,9 +39,9 @@ theorem BytecodeClaimAt.of_bus {d : DataMem} {w : BitVec 64} {bus : BusResultW}
 theorem BytecodeClaimAt.of_same {d d' : DataMem} {w : BitVec 64} {bus : BusResultW}
     (h : BytecodeClaimAt d w bus) (hs : NativeRustcVm.Layout.Same d d' (off w 149928) 1640) :
     BytecodeClaimAt d' w bus := by
-  have hv := hs.sub (o := 1616) (k := 24) (by decide)
+  have hv := hs.sub (o := 1616) (k := 24) (by native_decide)
   rw [show off w 149928 + 1616#64 = off w 151544 from off_off w 149928 1616] at hv
-  exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by decide),
+  exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by native_decide),
     NativeRustcVm.Layout.EWAt.of_same h.2 hv le_rfl⟩
 
 private theorem walkBytecode_run (p : NativeVm.Model.Program) (bus : BusResultW) (s : TState) :
@@ -84,7 +84,7 @@ private theorem evalEnv_match {st : MachineData} (h : At m0 st) (g : Geo a m0)
   have hal := g.al
   have hF := evalFrame_toNat g
   exact match_ofMachine ⟨rfl, fun _ ↦ show (evalFrame m0).toNat % 16 = 0 by rw [hF]; omega,
-    rfl, fun he ↦ absurd he (by decide), trivial⟩
+    rfl, fun he ↦ absurd he (by native_decide), trivial⟩
     (show st.regs.SP.toBitVec = evalFrame m0 + 0#64 by rw [BitVec.add_zero]; exact h.body.sp)
     hk trivial trivial trivial
 
@@ -150,7 +150,7 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
   rw [ew_beq]
   have hm := cmpEnv_match h g hx
   refine exec_at (hb21 hp) run_cmp0 (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by decide) rfl
+  obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by native_decide) rfl
   have hz1 : st1.data.regs.X0 = 0 := UInt64.toBitVec_inj.mp (hm1.regs .X0 (.lit 0) rfl)
   have hx1 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 :=
     hm1.regs .X22 (.ptr 1 149928) rfl
@@ -166,7 +166,7 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
     simp only [h0, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b21_next] at hpc1
     have hm := cmpEnv_match h1 g hx1
     refine exec_at (hb22 hp) run_cmp1 (evalEnv_ok h1 g) hpc1 hm fun st2 hm2 hpc2 ↦ ?_
-    obtain ⟨h2, hd2⟩ := evalBlock h1 g hm hm2 (by decide) rfl
+    obtain ⟨h2, hd2⟩ := evalBlock h1 g hm hm2 (by native_decide) rfl
     have hx2 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 :=
       hm2.regs .X22 (.ptr 1 149928) rfl
     change st2.pc = (if (limbEq 32 151552).not.eval (evalEnv m0 st1.data) then
@@ -183,7 +183,7 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
       simp only [h1eq, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b22_next] at hpc2
       have hm := cmpEnv_match h2 g hx2
       refine exec_at (hb23 hp) run_cmp2 (evalEnv_ok h2 g) hpc2 hm fun st3 hm3 hpc3 ↦ ?_
-      obtain ⟨h3, hd3⟩ := evalBlock h2 g hm hm3 (by decide) rfl
+      obtain ⟨h3, hd3⟩ := evalBlock h2 g hm hm3 (by native_decide) rfl
       have he := limbEq_eval (st := st2.data) (i := 40) (j := 151560)
         (hd2 ▸ hd1 ▸ hc2) (hd2 ▸ hd1 ▸ hv2)
       have hv' : st3.data.regs.X0 = okWord (c.c2 == v.c2) := by
@@ -212,7 +212,7 @@ private theorem evalResult (hp : Placed code k) (g : Geo a m0) {st : MachineStat
     Eventually (step1 Host.exe) (Done a m0 (ev.bind fun c ↦ if c == v then some ((), s) else none)) st := by
   have hm := cmpEnv_match h g hx
   refine exec_at (hb20 hp) run_evalTag (evalEnv_ok h g) hpc hm fun st' hm' hpc' ↦ ?_
-  obtain ⟨h', hd⟩ := evalBlock h g hm hm' (by decide) rfl
+  obtain ⟨h', hd⟩ := evalBlock h g hm hm' (by native_decide) rfl
   have hx' : st'.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 :=
     hm'.regs .X22 (.ptr 1 149928) rfl
   have htag {w : UInt64} (hw : WordAt st.data.dmem (off (evalFrame m0) 16) w) :
@@ -238,7 +238,7 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
     (e3 : st.regs.X3.toBitVec = off m0.regs.X4.toBitVec 149936)
     (e4 : st.regs.X4.toNat ≤ 67) (e5 : st.regs.X5.toBitVec = off m0.regs.X4.toBitVec 538880)
     (e6 : st.regs.X6.toBitVec = off m0.regs.X4.toBitVec 735488) : ProgramEvaluatePre st := by
-  have hN : programEvaluateStack ≤ 17984 := by decide
+  have hN : programEvaluateStack ≤ 17984 := by native_decide
   have hp : 149936 + 24 * st.regs.X4.toNat ≤ 151544 := by omega
   have hF := evalFrame_toNat g
   have ho : (off (evalFrame m0) 16).toNat = m0.regs.SP.toBitVec.toNat - 144 + 16 := by
@@ -272,14 +272,14 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
     · show _ ≤ _; rw [ho]; omega
     · show _ ∨ _; rw [ho, hsb]; omega
   refine ⟨h.stackOk g hN, g.hdr, ⟨⟨h.mapped g.mB, g.bN⟩, ?_⟩,
-    ⟨h.readable g (by decide) (by omega), h.offStack g (by decide) (by omega) hN⟩,
-    ⟨h.readable g (by decide) (by decide), h.offStack g (by decide) (by decide) hN⟩,
-    ⟨h.readable g (by decide) (by decide), h.offStack g (by decide) (by decide) hN⟩,
+    ⟨h.readable g (by native_decide) (by omega), h.offStack g (by native_decide) (by omega) hN⟩,
+    ⟨h.readable g (by native_decide) (by native_decide), h.offStack g (by native_decide) (by native_decide) hN⟩,
+    ⟨h.readable g (by native_decide) (by native_decide), h.offStack g (by native_decide) (by native_decide) hN⟩,
     hfr, ?_,
-    hap (by decide) (by omega), hap (by decide) (by decide), hap (by decide) (by decide),
-    hbp (by decide) (by decide), g.apartW (by decide) (by decide) (Or.inr (by omega)),
-    g.apartW (by decide) (by decide) (by decide), hbp (by decide) (by decide),
-    g.apartW (by decide) (by decide) (Or.inr (by omega))⟩
+    hap (by native_decide) (by omega), hap (by native_decide) (by native_decide), hap (by native_decide) (by native_decide),
+    hbp (by native_decide) (by native_decide), g.apartW (by native_decide) (by native_decide) (Or.inr (by omega)),
+    g.apartW (by native_decide) (by native_decide) (by native_decide), hbp (by native_decide) (by native_decide),
+    g.apartW (by native_decide) (by native_decide) (Or.inr (by omega))⟩
   · show _ ∨ _; rw [hsb]; omega
   · show _ ∨ _; rw [ho]; omega
 
@@ -296,10 +296,10 @@ private theorem evalWrites_where (g : Geo a m0) {st : MachineData} (h : At m0 st
   have hs := g.s
   have hF := evalFrame_toNat g
   have hsl := m0.regs.SP.toBitVec.isLt
-  have hN : programEvaluateStack ≤ 17984 := by decide
+  have hN : programEvaluateStack ≤ 17984 := by native_decide
   have hl : 24 * lowCount = 196608 := rfl
   have hc : scaledBytes = 50688 := rfl
-  have ha := g.wAddr (o := 538880) (by decide)
+  have ha := g.wAddr (o := 538880) (by native_decide)
   have hn : (off (evalFrame m0) 16).toNat + 32 ≤ 2 ^ 64 := by
     rw [toNat_addr (by rw [hF]; omega), hF]
     omega
@@ -309,10 +309,10 @@ private theorem evalWrites_where (g : Geo a m0) {st : MachineData} (h : At m0 st
   · have hr := (inRange_nat hn).mp hq
     rw [ho] at hr
     exact Or.inl (by clear * - hs hr; omega)
-  · have hr := g.inW (by decide) (by decide) hq
+  · have hr := g.inW (by native_decide) (by native_decide) hq
     rw [hl] at hr
     exact Or.inr (hwide (by rw [ha]; clear * - hr; omega))
-  · have hr := g.inW (by decide) (by decide) hq
+  · have hr := g.inW (by native_decide) (by native_decide) hq
     rw [hc] at hr
     exact Or.inr (hwide (by rw [ha]; clear * - hr; omega))
   · have hr := h.inStk g hN hq
@@ -336,7 +336,7 @@ theorem callEval (hp : Placed code k)
       show st.data.regs.X21.toBitVec = m0.regs.X4.toBitVec + 0#64
       rw [h.x21, BitVec.add_zero], trivial⟩
   refine exec_at (hb19 hp) run_evalCall (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by decide) rfl
+  obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by native_decide) rfl
   have hsz : bus.bytecodePoint.size ≤ 67 := by simpa only [Array.length_toList] using hbound
   have hdCount : bus.bytecodePoint.toList.length.toUInt64.toNat = bus.bytecodePoint.size := by
     simp only [Array.length_toList, Nat.toUInt64_eq, UInt64.toNat_ofNat']
@@ -347,7 +347,7 @@ theorem callEval (hp : Placed code k)
   have hvalid : valid.eval (evalEnv m0 st.data) = true := by
     simp only [valid, SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq,
       hld, UInt64.toNat_toBitVec, hdCount]
-    exact Nat.lt_of_le_of_lt hsz (by decide)
+    exact Nat.lt_of_le_of_lt hsz (by native_decide)
   have hi {x y : Sym} : (Sym.ite valid x y).eval (evalEnv m0 st.data) = x.eval (evalEnv m0 st.data) := by
     simp only [Sym.eval, hvalid, ↓reduceIte]
   have e0 : st1.data.regs.X0.toBitVec = off (evalFrame m0) 16 := hm1.regs .X0 (.ptr 0 16) rfl
@@ -388,7 +388,7 @@ theorem callEval (hp : Placed code k)
       show InRange (stackBelow m0 verifyExecutionStack) verifyExecutionStack q
       rw [verifyExecutionStack_eq, stackBelow, inRange_below hS]
       exact ⟨hs.1, by omega⟩
-    · exact wr_w g (by decide) (by decide) hw
+    · exact wr_w g (by native_decide) (by native_decide) hw
   have hts2 := (hd1 ▸ hts : TStateAt st1.data.dmem m0.regs.X0.toBitVec a s).frame hsv.2.2 (fun q hq ↦ by
     rcases hwhere q hq with hs | hw
     · have hS := g.s
@@ -397,13 +397,13 @@ theorem callEval (hp : Placed code k)
       refine ⟨fun hi ↦ ?_, fun hi ↦ ?_⟩
       · have := (inRange_nat g.tN).mp hi; omega
       · have := (inRange_nat g.aN).mp hi; omega
-    · exact g.notTA_w (by decide) (by decide) hw) hch'
-  have hv2 := NativeRustcVm.Layout.EWAt.of_same (hd1 ▸ hv) (g.sameW hch' (by decide) (by decide) (fun q hq ↦ by
+    · exact g.notTA_w (by native_decide) (by native_decide) hw) hch'
+  have hv2 := NativeRustcVm.Layout.EWAt.of_same (hd1 ▸ hv) (g.sameW hch' (by native_decide) (by native_decide) (fun q hq ↦ by
     rcases hwhere q hq with hs | hw
     · have := g.wS
       have := g.s
       omega
-    · have := g.inW (by decide) (by decide) hw
+    · have := g.inW (by native_decide) (by native_decide) hw
       omega)) (n := 24) le_rfl
   have hpc2' : st2.pc = Host.addrOf (k + b20Offset) := hpc2.trans (by rw [Nat.add_assoc, b19_next])
   have h22 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149928 := by

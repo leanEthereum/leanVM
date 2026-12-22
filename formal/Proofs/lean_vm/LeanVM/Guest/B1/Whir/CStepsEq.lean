@@ -364,7 +364,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       unfold levelLast at h2 hq
       simp only [VerifierProgram.bind_eq] at h2 hq
       obtain ⟨poly, xs1, hfl, hs1, h, hq⟩ := rqe_readScalars (2 ^ mu) _ _ rfl h2 hq
-      obtain ⟨nn, xs2, hs2, -, h, hq⟩ := rqe_grindPoW (by decide) h hq
+      obtain ⟨nn, xs2, hs2, -, h, hq⟩ := rqe_grindPoW (by native_decide) h hq
       obtain ⟨qs', st2, hq1, h, hq⟩ := rqe_bind_nc
         ((noCommit_iff _).2 ((noCommit_iff _).1 (Child.noCommit_sampleQueriesAux _ _ _))) h hq
       simp only at hs1 hs2
@@ -422,7 +422,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       obtain ⟨x0, x1, xs1, hs1, -, -, h, hq⟩ := rqe_commitB h2 hq
       obtain ⟨h, hq⟩ := rqe_sampleChallenges mu _ _ rfl h hq
       obtain ⟨y0, xs2, hs2, -, h, hq⟩ := rqe_readE h hq
-      obtain ⟨nn, xs3, hs3, -, h, hq⟩ := rqe_grindPoW (by decide) h hq
+      obtain ⟨nn, xs3, hs3, -, h, hq⟩ := rqe_grindPoW (by native_decide) h hq
       obtain ⟨qs', st2, hq1, h, hq⟩ := rqe_bind_nc
         ((noCommit_iff _).2 ((noCommit_iff _).1 (Child.noCommit_sampleQueriesAux _ _ _))) h hq
       simp only at hs1 hs2 hs3

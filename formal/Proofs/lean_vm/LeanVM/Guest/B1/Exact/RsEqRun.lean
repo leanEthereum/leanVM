@@ -39,7 +39,7 @@ def rsHint : Atom := .hint (.bitsExp (.n (val% «rs_eq_run» "count_g")) 6 (.sta
 
 theorem rs_sites : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [rsHint])) pinsInverse
     (fn% «rs_eq_run»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- **Every path of `rs_eq_run` that holds is exact.** -/
 theorem rs_pathExact : PathExactFn fn% «rs_eq_run» := by
@@ -77,7 +77,7 @@ theorem rs_pathExact : PathExactFn fn% «rs_eq_run» := by
 theorem rs_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «rs_eq_run»).body, ExactFreeG g := by
   intro g hg
   have hall : (Stmt.blockCallees (fn% «rs_eq_run»).body).all (fun g => exactCallee idx% «rs_eq_run» g) = true := by
-    decide +kernel
+    native_decide
   exact exactFreeG_of_callee (List.all_eq_true.mp hall g hg)
 
 /-- **`rs_eq_run` is exact on every valid tree.** -/
@@ -90,9 +90,9 @@ theorem find_rsw : coreProgram.find? fn_idx% «ring_switch_weight» = some fn% �
 /-- **`ring_switch_weight` is exact on every valid tree**: its body has no computed hint, its callee is
 `rs_eq_run`. -/
 theorem rsw_exactOk : ExactOk fn_idx% «ring_switch_weight» := by
-  refine .node find_rsw (pathExact_of_sites (sites := []) (by decide +kernel) fun _ _ _ _ _ _ _ ha _ => absurd ha
+  refine .node find_rsw (pathExact_of_sites (sites := []) (by native_decide) fun _ _ _ _ _ _ _ ha _ => absurd ha
     List.not_mem_nil) fun g hg _ => ?_
-  rw [show Stmt.blockCallees (fn% «ring_switch_weight»).body = [fn_idx% «rs_eq_run»] by decide +kernel,
+  rw [show Stmt.blockCallees (fn% «ring_switch_weight»).body = [fn_idx% «rs_eq_run»] by native_decide,
     List.mem_singleton] at hg
   rw [hg]; exact rs_exactOk
 

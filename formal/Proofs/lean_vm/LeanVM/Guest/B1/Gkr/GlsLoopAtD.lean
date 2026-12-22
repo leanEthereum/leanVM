@@ -56,7 +56,7 @@ noncomputable def glslLChk (o : ℕ) : Bool :=
     ((glslPre o).filterMap Stmt.loadS).isEmpty &&
     decide ((glslPre o).filterMap Main.Stmt.callS = glcCalls o [.n 2, .n 3, .n 4, .n 0] 8 9 4)
 
-theorem glsl_chk : ∀ o < 2, glslLChk o = true := by decide +kernel
+theorem glsl_chk : ∀ o < 2, glslLChk o = true := by native_decide
 
 /-- Iteration `c`'s arguments. -/
 noncomputable def glslA (o c n eL eR eP : ℕ) (stream : E) : List E :=

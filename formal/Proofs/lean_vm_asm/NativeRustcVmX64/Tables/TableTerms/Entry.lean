@@ -46,19 +46,19 @@ theorem ld_arg {ret : BitVec 64} {j : Nat} :
   rfl
 
 omit [Host] in
-private theorem entryW8 : WordW 0 8 (.reg .rdi) S0 := by decide +kernel
+private theorem entryW8 : WordW 0 8 (.reg .rdi) S0 := by native_decide
 omit [Host] in
-private theorem entryW56 : WordW 0 56 (.reg .rdx) S0 := by decide +kernel
+private theorem entryW56 : WordW 0 56 (.reg .rdx) S0 := by native_decide
 omit [Host] in
-private theorem entryW64 : WordW 0 64 (.reg .rcx) S0 := by decide +kernel
+private theorem entryW64 : WordW 0 64 (.reg .rcx) S0 := by native_decide
 omit [Host] in
-private theorem entryW72 : WordW 0 72 (.reg .r8) S0 := by decide +kernel
+private theorem entryW72 : WordW 0 72 (.reg .r8) S0 := by native_decide
 omit [Host] in
-private theorem entryW80 : WordW 0 80 (.reg .rsi) S0 := by decide +kernel
+private theorem entryW80 : WordW 0 80 (.reg .rsi) S0 := by native_decide
 omit [Host] in
-private theorem entryW40 : WordW 0 40 (.load 1 8 8) S0 := by decide +kernel
+private theorem entryW40 : WordW 0 40 (.load 1 8 8) S0 := by native_decide
 omit [Host] in
-private theorem entryW48 : WordW 0 48 (.reg .r9) S0 := by decide +kernel
+private theorem entryW48 : WordW 0 48 (.reg .r9) S0 := by native_decide
 
 /-- The prologue establishes the first loop head. -/
 theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
@@ -79,8 +79,8 @@ theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       ⟨hal 0, hal 8, hal 16, trivial⟩
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf nofun hm
     fun st hm' hpc ↦ ?_
-  have hpro : ProOk 272 8 slots S0 = true := by decide +kernel
-  have hW : WrOk S0 [] = true := by decide +kernel
+  have hpro : ProOk 272 8 slots S0 = true := by native_decide
+  have hW : WrOk S0 [] = true := by native_decide
   have hfr : Frame m0 272 slots 8 st.data :=
     Frame.of_prologue Frame.entry hwf hm' hpro (fun p hp ↦ (slots_le p hp).2) slots_cs
   have hs0 := same_block hwf hm' (writesIn_of_pro hpro) (belowRet_of_pro hpro) hW

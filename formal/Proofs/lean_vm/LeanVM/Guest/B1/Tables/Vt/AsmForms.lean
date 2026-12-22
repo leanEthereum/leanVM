@@ -46,7 +46,7 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 `TABLE_WIDTHS`). -/
 def vtWd : List ℕ := [15, 15, 8, 15, 14, 137]
 
-theorem vtWd_eq : ∀ t < 6, (tables.getD t default).width = vtWd.getD t 0 := by decide +kernel
+theorem vtWd_eq : ∀ t < 6, (tables.getD t default).width = vtWd.getD t 0 := by native_decide
 
 /-- Each table's first evaluation read (the guest's `TABLE_COL_BASE`). -/
 def vtB7 : List ℕ := [0, 15, 30, 38, 53, 67]

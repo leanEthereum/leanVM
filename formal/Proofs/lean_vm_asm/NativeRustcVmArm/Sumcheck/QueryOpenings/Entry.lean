@@ -130,20 +130,20 @@ private theorem rejectBefore (hp : Placed code k) (h : QueryOpeningsPre a s Q m0
   have hm : Match E rejectS st.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
       ⟨by change st.data.regs.X0.toBitVec = result m0 + BitVec.ofInt 64 0
-          have hx : st.data.regs.X0 = m0.regs.X0 := hb.regs .X0 (by decide)
+          have hx : st.data.regs.X0 = m0.regs.X0 := hb.regs .X0 (by native_decide)
           simp [result, hx], trivial⟩ trivial trivial trivial
   refine exec_at (b10_in_code.trans hp.1 (by simp [b10])) run_b10 hwf hpc hm fun st' hm' hc ↦ ?_
   have hx30 : st'.data.regs.X30 = m0.regs.X30 :=
-    (UInt64.toBitVec_inj.mp (hm'.regs .X30 _ rfl)).trans (hb.regs .X30 (by decide))
+    (UInt64.toBitVec_inj.mp (hm'.regs .X30 _ rfl)).trans (hb.regs .X30 (by native_decide))
   have hmout : WordAt st'.data.dmem (result m0) 0 := by
-    have hw := wordAt_write hm' (r := 0) (o := 0) rfl (by decide) (v := .lit 0) (by decide +kernel)
+    have hw := wordAt_write hm' (r := 0) (o := 0) rfl (by native_decide) (v := .lit 0) (by native_decide)
     rw [off_zero] at hw
     exact hw
-  have hs := sameOutside_region hwf hm' (r := 0) rfl (by decide +kernel)
+  have hs := sameOutside_region hwf hm' (r := 0) rfl (by native_decide)
   have hsv : Saved m0 st'.data := by
     refine ⟨fun r hr ↦ ?_, ?_, kept_trans hb.saved.2.2 (hm'.kept hwf)⟩
     · have hkeep : ∀ r, calleeSaved r = true → (after b10 rejectS).reg r = some (.reg r) := by
-        intro x; cases x <;> decide +kernel
+        intro x; cases x <;> native_decide
       have he := hkeep r hr
       rw [after_eq run_b10] at he
       exact (UInt64.toBitVec_inj.mp (hm'.regs r _ he)).trans (hb.saved.1 r hr)
@@ -157,7 +157,7 @@ private theorem rejectBefore (hp : Placed code k) (h : QueryOpeningsPre a s Q m0
     · intro x t hx
       cases hx
     · intro p hp
-      have hsize : 8 ≤ rowsBytes := by decide
+      have hsize : 8 ≤ rowsBytes := by native_decide
       have hs' := hs p fun hq ↦ hp (.inl (hq.mono hN ho.2.1 le_rfl (Nat.add_le_add_left hsize _)))
       change st'.data.dmem.get? p = st.data.dmem.get? p at hs'
       rwa [hb.dm] at hs'
@@ -176,7 +176,7 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
     (match_nil _) fun st1 hm1 hc ↦ ?_
   have hr1 : ∀ r : XReg, st1.data.regs.getXReg r = st.data.regs.getXReg r := by
     have hh : ∀ r : XReg, (after b3 regsS).reg r = some (.reg r) := by
-      intro r; cases r <;> decide +kernel
+      intro r; cases r <;> native_decide
     intro r
     have he := hh r
     rw [after_eq run_b3] at he
@@ -211,8 +211,8 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
           have hx : st1.data.regs.X8 = st.data.regs.X8 := hr1 .X8
           simpa [hx] using hr.x8, trivial⟩ trivial trivial trivial
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hwf hpc1 hm fun st2 hm2 hc2 ↦ ?_
-  have hF := hf1.of_block hwf hm2 (by decide +kernel) slots_le
-  have hs2 := sameOutside_region hwf hm2 (r := 0) rfl (by decide +kernel)
+  have hF := hf1.of_block hwf hm2 (by native_decide) slots_le
+  have hs2 := sameOutside_region hwf hm2 (r := 0) rfl (by native_decide)
   have hs' : SameOutside m0.dmem st2.data.dmem (InRange (fb m0) frameBytes) :=
     NativeRustcVm.SameOutside.mono (NativeRustcVm.SameOutside.trans hs1 hs2) (fun _ hq ↦ hq.elim id id)
   obtain ⟨ht, hq⟩ := keepInputs h hF.kept hs'
@@ -240,24 +240,24 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
     change WordAt st2.data.dmem (off (off (fb m0) 8) (8 * i)) _
     rw [show off (off (fb m0) 8) (8 * i) = off (fb m0) (8 + 8 * i) from off_off ..]
     rcases he with rfl | rfl | rfl
-    · exact hd 8 3 (by decide) (by decide +kernel)
-    · exact hd 16 2 (by decide) (by decide +kernel)
-    · exact hd 24 1 (by decide) (by decide +kernel)
+    · exact hd 8 3 (by native_decide) (by native_decide)
+    · exact hd 16 2 (by native_decide) (by native_decide)
+    · exact hd 24 1 (by native_decide) (by native_decide)
   let reg (r r' : XReg) (he : (after b4 readRootS).reg r = some (.reg r')) :
       st2.data.regs.getXReg r = st1.data.regs.getXReg r' := by
     rw [after_eq run_b4] at he
     exact UInt64.toBitVec_inj.mp (hm2.regs _ _ he)
   have hx4 : st1.data.regs.X4 = m0.regs.X4 := (hr1 .X4).trans hr.x4
   refine cont st2 ⟨⟨hF, NativeRustcVm.SameOutside.mono hs' (fun _ hx ↦ frame_work h hx)⟩, hg, hrow, hw, ht, hq,
-    (reg .X3 .X3 (by decide)).trans ((hr1 .X3).trans hr.x3), (reg .X4 .X4 (by decide)).trans hx4,
-    (reg .X19 .X5 (by decide)).trans ((hr1 .X5).trans hr.x5),
-    congrArg UInt64.toNat ((reg .X21 .X21 (by decide)).trans (hr1 .X21)) |>.trans hr.x21,
-    congrArg UInt64.toNat ((reg .X23 .X23 (by decide)).trans (hr1 .X23)) |>.trans hr.x23,
-    congrArg UInt64.toNat ((reg .X24 .X24 (by decide)).trans (hr1 .X24)) |>.trans hr.x24,
-    UInt64.toBitVec_inj.mp ((hm2.regs .X25 _ rfl).trans (hload 0 (by decide))),
+    (reg .X3 .X3 (by native_decide)).trans ((hr1 .X3).trans hr.x3), (reg .X4 .X4 (by native_decide)).trans hx4,
+    (reg .X19 .X5 (by native_decide)).trans ((hr1 .X5).trans hr.x5),
+    congrArg UInt64.toNat ((reg .X21 .X21 (by native_decide)).trans (hr1 .X21)) |>.trans hr.x21,
+    congrArg UInt64.toNat ((reg .X23 .X23 (by native_decide)).trans (hr1 .X23)) |>.trans hr.x23,
+    congrArg UInt64.toNat ((reg .X24 .X24 (by native_decide)).trans (hr1 .X24)) |>.trans hr.x24,
+    UInt64.toBitVec_inj.mp ((hm2.regs .X25 _ rfl).trans (hload 0 (by native_decide))),
     (congrArg BitVec.toNat ((hm2.regs .X27 _ rfl).trans hheightW)).trans (u64Nat hheight),
-    (reg .X28 .X0 (by decide)).trans ((hr1 .X0).trans hr.x0),
-    (reg .X29 .X1 (by decide)).trans ((hr1 .X1).trans hr.x1), hdigest⟩ ?_
+    (reg .X28 .X0 (by native_decide)).trans ((hr1 .X0).trans hr.x0),
+    (reg .X29 .X1 (by native_decide)).trans ((hr1 .X1).trans hr.x1), hdigest⟩ ?_
   have hn : Q.size = m0.regs.X4.toNat := h.2.2.2.2.2.1
   have he : E.regs .X4 = (0 : BitVec 64) ↔ st1.data.regs.X4 = 0 := UInt64.toBitVec_inj
   have hc' : st2.pc = if st1.data.regs.X4 = 0 then Labels.label label_9
@@ -299,8 +299,8 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
   have ha : rootSym.eval E = rootBase m0 := by
     change (Sym.bin .add .W64 (.bin .mul .W64 (.reg .X2) (.lit 56)) (.reg .X1)).eval E = rootBase m0
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [show E.regs .X1 = m0.regs.X1.toBitVec from congrArg UInt64.toBitVec (hb.regs .X1 (by decide)),
-      show E.regs .X2 = m0.regs.X2.toBitVec from congrArg UInt64.toBitVec (hb.regs .X2 (by decide))]
+    rw [show E.regs .X1 = m0.regs.X1.toBitVec from congrArg UInt64.toBitVec (hb.regs .X1 (by native_decide)),
+      show E.regs .X2 = m0.regs.X2.toBitVec from congrArg UInt64.toBitVec (hb.regs .X2 (by native_decide))]
     change m0.regs.X2.toBitVec * 56 + transcript m0 = transcript m0 + BitVec.ofNat 64 (56 * m0.regs.X2.toNat)
     rw [BitVec.ofNat_mul, ← UInt64.toNat_toBitVec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     ac_rfl
@@ -319,9 +319,9 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
     exact NativeRustcVmArm.Top.load_wordAt (env := E) (r := 1) hrw
   refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf hpc hm fun st1 hm1 hc ↦ ?_
   have hf := Frame.of_prologue_from hb.saved (fun p hp ↦ hb.regs p.2 (by
-    have hn : ∀ p ∈ slots, p.2 ≠ .X8 := by decide
-    exact hn p hp)) hwf hm1 (by decide +kernel) slots_le
-  have hsm := sameOutside_region hwf hm1 (r := 0) rfl (by decide +kernel)
+    have hn : ∀ p ∈ slots, p.2 ≠ .X8 := by native_decide
+    exact hn p hp)) hwf hm1 (by native_decide) slots_le
+  have hsm := sameOutside_region hwf hm1 (r := 0) rfl (by native_decide)
   have hs : SameOutside m0.dmem st1.data.dmem (InRange (fb m0) frameBytes) := by
     have hh : E.mem0 = m0.dmem := hb.dm
     rwa [hh] at hsm
@@ -341,8 +341,8 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
     have hp' : st1.pc = Host.addrOf (k + b3Offset) := by
       simpa only [Nat.not_lt.mpr hrow, ite_false, Nat.add_assoc, b2_next] using hc'
     exact checkRows hp h hi hg hrow hwidth hp' hf hs
-      ⟨reg .X0 (by decide) (by decide), reg .X1 (by decide) (by decide), reg .X3 (by decide) (by decide),
-        reg .X4 (by decide) (by decide), reg .X5 (by decide) (by decide), (hm1.regs .X8 _ rfl).trans ha,
+      ⟨reg .X0 (by native_decide) (by native_decide), reg .X1 (by native_decide) (by native_decide), reg .X3 (by native_decide) (by native_decide),
+        reg .X4 (by native_decide) (by native_decide), reg .X5 (by native_decide) (by native_decide), (hm1.regs .X8 _ rfl).trans ha,
         (congrArg BitVec.toNat ((hm1.regs .X21 _ rfl).trans hww')).trans (u64Nat hwlt),
         (congrArg BitVec.toNat ((hm1.regs .X23 _ rfl).trans hrw')).trans (u64Nat hrlt),
         by have he := hm1.regs .X24 _ rfl
@@ -353,7 +353,7 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
       simpa only [Nat.lt_of_not_ge hrow, ite_true, hp.label label_21_at,
         show label_21Offset = b25Offset from rfl] using hc'
     exact reject st1 hp' ⟨hf, NativeRustcVm.SameOutside.mono hs fun _ hx ↦ frame_work h hx⟩
-      (reg .X0 (by decide) (by decide)) (by simp only [NativeVm.Equiv.queryOpenings_run, hg, ite_eq_right hrow])
+      (reg .X0 (by native_decide) (by native_decide)) (by simp only [NativeVm.Equiv.queryOpenings_run, hg, ite_eq_right hrow])
 
 public section
 
@@ -391,7 +391,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
       change st1.data.regs.X1 = m0.regs.X1
       exact UInt64.toBitVec_inj.mp (by simpa using he)
     · have hk : ∀ r : XReg, r ≠ .X8 → r ≠ .X1 → (after b0 checkRootS).reg r = some (.reg r) := by
-        intro r; cases r <;> decide +kernel
+        intro r; cases r <;> native_decide
       have he := hk r hr h1
       rw [after_eq run_b0] at he
       exact UInt64.toBitVec_inj.mp (hm1.regs r _ he)
@@ -412,7 +412,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
     (match_nil _) fun st2 hm2 hc2 ↦ ?_
   have he : ∀ r : XReg, st2.data.regs.getXReg r = st1.data.regs.getXReg r := by
     have hh : ∀ r : XReg, (after b1 regsS).reg r = some (.reg r) := by
-      intro r; cases r <;> decide +kernel
+      intro r; cases r <;> native_decide
     intro r
     have hreg := hh r
     rw [after_eq run_b1] at hreg
@@ -422,7 +422,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
       (UInt64.toBitVec_inj.mp hm2.sp).trans hb.sp, fun r hr ↦ (he r).trans (hb.regs r hr)⟩
   have hc2' : st2.pc = if m0.regs.X2.toNat < s.roots.size then Host.addrOf (k + b2Offset)
       else Labels.label label_8 := by
-    have hx2 : st1.data.regs.X2 = m0.regs.X2 := hb.regs .X2 (by decide)
+    have hx2 : st1.data.regs.X2 = m0.regs.X2 := hb.regs .X2 (by native_decide)
     by_cases hi : m0.regs.X2.toNat < s.roots.size <;>
       simpa [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, BitVec.ult, show st1.data.regs.getXReg .X2 = _ from hx2,
         show (st1.data.regs.getXReg .X8).toNat = _ from hx, hi, Nat.add_assoc, b1_next] using hc2

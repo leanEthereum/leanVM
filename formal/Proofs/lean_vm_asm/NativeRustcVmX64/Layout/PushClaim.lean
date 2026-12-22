@@ -24,7 +24,7 @@ public section
 /-- The next claim's address. -/
 abbrev slot (c : BitVec 64) (n : Nat) : BitVec 64 := off c (8 + 904 * n)
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by native_decide
 
 theorem stack_eq : pushClaimStack = 40 := rfl
 
@@ -75,7 +75,7 @@ theorem full (hp : Placed code k) (cs : Array ColumnClaimW) {m0 : MachineData}
   have hcs' : c.toNat + 144648 ≤ (stackBelow m0 40).toNat ∨
       (stackBelow m0 40).toNat + (40 + 8) ≤ c.toNat := hcs
   have hwf := frame_wf (m0 := m0) (d := m0) (F := 0) (rest := [(c, 8)]) (vars := fun _ ↦ 0)
-    (ret := 0) ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩
+    (ret := 0) ⟨frame_mapped hst (by native_decide), frame_noWrap hst (by native_decide)⟩
     (fun x hx ↦ by
       obtain rfl := List.mem_singleton.mp hx
       exact ⟨fun i hi ↦ hcm i (by unfold claimsBytes columnClaimBytes claimCap; omega),
@@ -93,7 +93,7 @@ theorem full (hp : Placed code k) (cs : Array ColumnClaimW) {m0 : MachineData}
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_full hwf nofun hm
     fun st1 hm1 hpc1 ↦ ?_
   have hc : fullSym.eval (frameEnv m0 m0 0 [(c, 8)] (fun _ ↦ 0) 0) = true := by
-    simp only [fullSym, SBool.eval, Sym.eval, hl]; decide
+    simp only [fullSym, SBool.eval, Sym.eval, hl]; native_decide
   simp only [PcOk] at hpc1
   rw [hc] at hpc1
   simp (config := { decide := true }) only [↓reduceIte] at hpc1
@@ -104,7 +104,7 @@ theorem full (hp : Placed code k) (cs : Array ColumnClaimW) {m0 : MachineData}
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue Frame.entry hwf hm2 hepi
   have hd : st2.data.dmem = m0.dmem := hm2.dmem_eq hwf hmem
   simp only [PcOk] at hpc2
-  refine .done _ ⟨by rw [hpc2]; exact Frame.entry.load_ret hst (by decide), hrsp, ?_, ?_, hsv⟩
+  refine .done _ ⟨by rw [hpc2]; exact Frame.entry.load_ret hst (by native_decide), hrsp, ?_, ?_, hsv⟩
   · simp only [hn, false_and, ↓reduceIte]
     show (reg st2.data .rax).toNat % 256 = 0
     rw [show reg st2.data .rax = _ from hm2.regs .rax _ hrax]; rfl
@@ -140,7 +140,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     rw [toNat_off (by omega)]; omega
   have hs8N : (off (slot c n) 8).toNat = c.toNat + 16 + 904 * n := by
     rw [toNat_off (by omega), hsN]; omega
-  have hfnw : NativeRustcVm.NoWrap fb (32 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap fb (32 + 8) := frame_noWrap hst (by native_decide)
   have hcnw : NativeRustcVm.NoWrap c 144648 := hcn
   -- The claims are apart from the frame and the stack; the point from both.
   have hClF : ∀ q, NativeRustcVm.InRange c 144648 q → ¬ NativeRustcVm.InRange fb (32 + 8) q :=
@@ -170,7 +170,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
   -- `b0`, `b1`: the entry's environment.
   set env0 := frameEnv m0 m0 32 [(c, 8), (slot c n, 904)] (fun _ ↦ 0)
     (Host.addrOf (k + NativeRustcVmX64.Vm.PushClaim.b1Offset + b1.length)).toBitVec with henv0
-  have hwf0 : env0.WF := frame_wf ⟨frame_mapped hst (by decide), hfnw⟩
+  have hwf0 : env0.WF := frame_wf ⟨frame_mapped hst (by native_decide), hfnw⟩
     (rest2_ok hok1 hok2 fun _ h ↦ h) hap
   have hcnt0 : env0.load 1 0 8 = BitVec.ofNat 64 n :=
     load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hC.len)
@@ -188,7 +188,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     fun st0 hm1 hpc1 ↦ ?_
   have hc0 : fullSym.eval env0 = false := by
     simp only [fullSym, SBool.eval, Sym.eval, hcnt0]
-    exact le_false _ 159 (by decide) (by rw [BitVec.toNat_ofNat]; omega)
+    exact le_false _ 159 (by native_decide) (by rw [BitVec.toNat_ofNat]; omega)
   simp only [PcOk] at hpc1
   rw [hc0] at hpc1
   simp (config := { decide := true }) only [↓reduceIte] at hpc1
@@ -196,7 +196,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     (hpc1.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.PushClaim.b0_next)) hm1 fun st1 hm2 hpc2 ↦ ?_
   obtain ⟨hpro, hws1, hW1, hrdi, hrsi, hrdx, hr14, hr15, hr3⟩ := ok_b1
   have hf1 : Frame m0 32 slots 0 st1.data :=
-    Frame.of_prologue Frame.entry hwf0 hm2 hpro slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hm2 hpro slots_le (by native_decide)
   have hsp1 : rspOf st1.data = fb := by rw [hf1.sp, off_zero]
   have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem
       (fun q ↦ NativeRustcVm.InRange fb 32 q ∨ NativeRustcVm.InRange (slot c n) 16 q) := by
@@ -226,8 +226,8 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     simp only [BinOp.apply, low_W64, ext_W64]
   have hX3 : reg st1.data .rbx = v := hm2.regs .rbx _ hr3
   have hcol1 := wordAt_writesW hm2 (r := 2) rfl hW1 (o := 0) (v := .reg .rsi) (by simp)
-    (by decide)
-  have hbuf1 := wordAt_writesW hm2 (r := 2) rfl hW1 (o := 8) (v := .lit 0) (by simp) (by decide)
+    (by native_decide)
+  have hbuf1 := wordAt_writesW hm2 (r := 2) rfl hW1 (o := 8) (v := .lit 0) (by simp) (by native_decide)
   have hw0 : (NativeRustcVm.wordOf st1.data.dmem (off (slot c n) 8)).toNat = 0 := by
     rw [NativeRustcVm.wordOf_of_wordAt hbuf1]; rfl
   -- Bytes of the claims before the next one, and the point, untouched by `b1`.
@@ -267,7 +267,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     rw [hX7, hX6, hX2, hw0]
     have hcb : (stackBelow st1.data 8).toNat = (rspOf m0).toNat - 40 := by
       rw [stackBelow_callee hsp1 (by omega), stackBelow_toNat (by omega)]
-    refine ⟨stackOk_callee hst hf1.kept hsp1 (by decide), by decide, ⟨fun i hi ↦ ?_, ?_⟩,
+    refine ⟨stackOk_callee hst hf1.kept hsp1 (by native_decide), by native_decide, ⟨fun i hi ↦ ?_, ?_⟩,
       ⟨Mapped.keeps hpm hf1.kept, hpn⟩, ?_, ?_, ?_⟩
     · rw [off_add, off_off]
       exact hf1.kept _ (hcm _ (show 8 + 904 * n + (8 + i) < 144648 by omega))
@@ -282,7 +282,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
   rw [hX7] at hch
   have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st1.data bufEWExtendStack) bufEWExtendStack q →
       NativeRustcVm.InRange (stackBelow m0 40) 40 q ∧ ¬ NativeRustcVm.InRange fb (32 + 8) q :=
-    fun q hq ↦ inRange_callee hsp1 h8 hR (by decide) hq
+    fun q hq ↦ inRange_callee hsp1 h8 hR (by native_decide) hq
   have hchC : ∀ q, (NativeRustcVm.InRange (off (slot c n) 8) (8 + 24 * 36) q ∨
       NativeRustcVm.InRange (stackBelow st1.data bufEWExtendStack) bufEWExtendStack q) →
       (NativeRustcVm.InRange c 144648 q ∨ NativeRustcVm.InRange (stackBelow m0 40) 40 q) := by
@@ -298,7 +298,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
       (fun q ↦ NativeRustcVm.InRange c claimsBytes q ∨
         NativeRustcVm.InRange (stackBelow m0 pushClaimStack) pushClaimStack q) := fun q hq ↦ by
     rw [hch q fun h ↦ hq (hchC q h)]
-    exact hs1 q fun h ↦ hq (h.elim (fun h' ↦ .inr (inRange_frame_stack h8 hR (by decide) h'))
+    exact hs1 q fun h ↦ hq (h.elim (fun h' ↦ .inr (inRange_frame_stack h8 hR (by native_decide) h'))
       fun h' ↦ .inl (hinC (o := 8 + 904 * n) (by omega) h'))
   have hkeepC : ∀ {a : BitVec 64} {bs : List UInt8}, NativeRustcVm.BytesAt st1.data.dmem a bs →
       (∀ i < bs.length, NativeRustcVm.InRange c 144648 (a + BitVec.ofNat 64 i) ∧
@@ -333,8 +333,8 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     fun q hv hs ↦ not_inRange_of_apart hvs hvn (noWrap_stackBelow hst) hv hs
   have hvKeep : NativeRustcVm.ewOf st2.data.dmem v = NativeRustcVm.ewOf m0.dmem v :=
     NativeRustcVm.ewOf_congr fun i hi ↦ hso2 _ fun h ↦
-      let hv := inRange_off_self (b := v) hi (by decide)
-      h.elim (hvC _ hv) (fun hs ↦ hvS _ hv (inRange_mono hs (by decide)))
+      let hv := inRange_off_self (b := v) hi (by native_decide)
+      h.elim (hvC _ hv) (fun hs ↦ hvS _ hv (inRange_mono hs (by native_decide)))
   -- From the return: the frame, claim, count, and source value.
   set envC := frameEnv m0 st2.data 32 [(c, 8), (slot c n, 904), (v, 24)] (fun _ ↦ 0) 0
   have hap' : [(fb, 40), (c, 8), (slot c n, 904), (v, 24)].Pairwise
@@ -356,7 +356,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
       rcases hcva with h | h <;> omega
     · show (slot c n).toNat + 904 ≤ v.toNat ∨ v.toNat + 24 ≤ (slot c n).toNat
       rw [hsN]; rcases hcva with h | h <;> omega
-  have hwfC : envC.WF := frame_wf ⟨Mapped.keeps (frame_mapped hst (by decide)) hf2.kept, hfnw⟩
+  have hwfC : envC.WF := frame_wf ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf2.kept, hfnw⟩
     (by intro x hx
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl
@@ -385,7 +385,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
   have hchanges : ∀ {d : MachineData}, NativeRustcVm.SameOutside st2.data.dmem d.dmem
       (fun q ↦ NativeRustcVm.InRange c 8 q ∨ NativeRustcVm.InRange (off (slot c n) 880) 24 q) →
       Changes m0 d pushClaimStack c claimsBytes := fun hd q hq ↦ by
-    rw [hd q fun h ↦ hq (.inl (h.elim (fun h' ↦ inRange_mono h' (by decide))
+    rw [hd q fun h ↦ hq (.inl (h.elim (fun h' ↦ inRange_mono h' (by native_decide))
       fun h' ↦ hinS (by omega) h'))]
     exact hso2 q hq
   by_cases hlenp : (reg m0 .rcx).toNat ≤ 36
@@ -410,7 +410,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
       · exact .inl (inRange_off_self hj (by omega))
       · exact .inr ((inRange_off_iff (by omega) (by omega)).mpr ⟨hj.1, by omega⟩)
     simp only [PcOk] at hpc6
-    refine .done _ ⟨by rw [hpc6]; exact hf2.load_ret hst (by decide), hrsp5, ?_, hchanges hs5,
+    refine .done _ ⟨by rw [hpc6]; exact hf2.load_ret hst (by native_decide), hrsp5, ?_, hchanges hs5,
       hsv5⟩
     have hlenp' : (reg m0 .rcx).toNat ≤ pointCap := hlenp
     have hcond : cs.size < claimCap ∧ (reg m0 .rcx).toNat ≤ pointCap := ⟨hn, hlenp'⟩
@@ -421,7 +421,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
       exact merge_one_mod _
     -- The count word, one more.
     have hcnt5 : NativeRustcVm.WordAt st5.data.dmem c (n + 1).toUInt64 := by
-      have h := wordAt_writesW hm5 (r := 1) rfl hW61 (List.mem_singleton_self _) (by decide)
+      have h := wordAt_writesW hm5 (r := 1) rfl hW61 (List.mem_singleton_self _) (by native_decide)
       rw [off_zero] at h
       refine (congrArg (NativeRustcVm.WordAt st5.data.dmem c) ?_).mp h
       apply UInt64.toBitVec_inj.mp
@@ -451,13 +451,13 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
         (Same.of_sameOutside hch fun j hj h ↦ ?_)).trans (Same.of_sameOutside hs5 fun j hj h ↦ ?_)
       · rcases h with h | h
         · exact hClF _ (hinq j hj) (inRange_mono h (by omega))
-        · exact hns (o := 0) (l := 16) (by omega) (by decide) j hj (by rw [off_zero]; exact h)
+        · exact hns (o := 0) (l := 16) (by omega) (by native_decide) j hj (by rw [off_zero]; exact h)
       · rcases h with h | h
-        · exact hns (by omega) (by decide) j hj h
+        · exact hns (by omega) (by native_decide) j hj h
         · exact hClS _ (hinq j hj) (inRange_mono (hcal _ h).1 (by omega))
       · rcases h with h | h
         · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega), hq j hj] at h; omega
-        · exact hns (by omega) (by decide) j hj h
+        · exact hns (by omega) (by native_decide) j hj h
     -- The new claim.
     have hkeep5 : ∀ {o l : Nat}, 8 ≤ o → o + l ≤ 880 →
         Same st2.data.dmem st5.data.dmem (off (slot c n) o) l := by
@@ -487,10 +487,10 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     have hpt5 : NativeRustcVm.BufEWAt st5.data.dmem (off (slot c n) 8) pointCap
         (slice m0 p (reg m0 .rcx)).toList :=
       NativeRustcVm.Layout.BufEWAt.of_same hbufw (hkeep5 (o := 8) (l := 872) le_rfl le_rfl)
-        (by decide)
-    have w0 := wordAt_writesW hm5 (r := 2) rfl hW62 (o := 880) (v := .load 3 0 8) (by simp) (by decide)
-    have w1 := wordAt_writesW hm5 (r := 2) rfl hW62 (o := 888) (v := .load 3 8 8) (by simp) (by decide)
-    have w2 := wordAt_writesW hm5 (r := 2) rfl hW62 (o := 896) (v := .load 3 16 8) (by simp) (by decide)
+        (by native_decide)
+    have w0 := wordAt_writesW hm5 (r := 2) rfl hW62 (o := 880) (v := .load 3 0 8) (by simp) (by native_decide)
+    have w1 := wordAt_writesW hm5 (r := 2) rfl hW62 (o := 888) (v := .load 3 8 8) (by simp) (by native_decide)
+    have w2 := wordAt_writesW hm5 (r := 2) rfl hW62 (o := 896) (v := .load 3 16 8) (by simp) (by native_decide)
     have hv5 : NativeRustcVm.EWAt st5.data.dmem (off (slot c n) 880) (NativeRustcVm.ewOf st2.data.dmem v) := by
       rw [NativeRustcVm.Transcript.ewAt_iff]
       have hload (o : Nat) : envC.load 3 o 8 = (NativeRustcVm.wordOf st2.data.dmem (off v o)).toBitVec := by
@@ -522,7 +522,7 @@ theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     obtain ⟨hsv5, hrsp5⟩ := Frame.epilogue hf2 hwfC hm5 hepi
     have hd5 : st5.data.dmem = st2.data.dmem := hm5.dmem_eq hwfC hmem6
     simp only [PcOk] at hpc6
-    refine .done _ ⟨by rw [hpc6]; exact hf2.load_ret hst (by decide), hrsp5, ?_,
+    refine .done _ ⟨by rw [hpc6]; exact hf2.load_ret hst (by native_decide), hrsp5, ?_,
       hchanges fun q _ ↦ by rw [hd5], hsv5⟩
     have hlenp' : ¬(reg m0 .rcx).toNat ≤ pointCap := hlenp
     have hcond : ¬(cs.size < claimCap ∧ (reg m0 .rcx).toNat ≤ pointCap) := fun h ↦ hlenp' h.2

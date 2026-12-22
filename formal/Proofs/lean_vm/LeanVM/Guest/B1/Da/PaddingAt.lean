@@ -48,7 +48,7 @@ theorem pad_split : Fn.body fn% «da_padding» = padAs.map Stmt.atom ⧺ [.ret [
   rw [da_padding_body]; rfl
 
 theorem pad_loop : coreProgram.loop fn_idx% «da_padding» = false := by
-  rw [Program.loop_of_find? find_da_padding]; decide +kernel
+  rw [Program.loop_of_find? find_da_padding]; native_decide
 
 end
 end LeanVM.Guest.B1.Da

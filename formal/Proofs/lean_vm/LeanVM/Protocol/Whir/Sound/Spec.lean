@@ -1256,7 +1256,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
       exact escRet_mid_ood_le M.hκ M.gap s rounds h₀ hp).bind' fun z ↦
   (readInv (MidI2 μ ℓ₀ w i P P' pre B s rounds z) (T := 0) zero_le).bind' fun y ↦
   (grindInv (MidI2 μ ℓ₀ w i P P' pre B s rounds z)
-    (b := Whir.queryGrindingBits) (by decide)
+    (b := Whir.queryGrindingBits) (by native_decide)
     (T := eQuery P level.queries + (eLam P' level.queries + 0))
     (by simpa using M.eQ)).bind' fun _ ↦
   (Spec.ofNoMove (Pre := fun h ↦ MidI2 μ ℓ₀ w i P P' pre B s rounds z (commits h))
@@ -1708,7 +1708,7 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
   (readNInv I (T := 0) zero_le (2 ^ (μ - s.alphas.length))).bind' fun folded ↦
   if hfl : folded.length = 2 ^ (μ - s.alphas.length) then
   (grindInv (fun cs ↦ folded.length = 2 ^ (μ - s.alphas.length) ∧ I cs)
-    (b := Whir.queryGrindingBits) (by decide) (T := eQuery P level.queries + 0)
+    (b := Whir.queryGrindingBits) (by native_decide) (T := eQuery P level.queries + 0)
     (by simpa using F.eQ)).bind' fun _ ↦
   (finalQueriesSpec (Pre := fun h ↦ folded.length = 2 ^ (μ - s.alphas.length) ∧
       I (commits h))

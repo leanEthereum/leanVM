@@ -101,7 +101,7 @@ theorem bits_exact_of_sum {rd : Reader} {σ : Val} {v : V} {nbits : ℕ} {ds : L
       have := Finset.mem_range.mp hj
       rw [Nat.zero_add, coordBasis_of_lt (by omega), gen_pow_eq_eOfNat (by omega)]
   obtain ⟨N, hN, hxv, hbits⟩ := bits_of_reconstruct hb hx
-  have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (Nat.pow_le_pow_right (by decide) hn)
+  have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (Nat.pow_le_pow_right (by native_decide) hn)
   rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hN64] at hxv
   exact bits_exact_of_eq hN64 hxv (by
     rw [hds]; exact List.map_congr_left fun j hj => hbits j (List.mem_range.mp hj))

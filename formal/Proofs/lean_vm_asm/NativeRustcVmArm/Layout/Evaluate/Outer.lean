@@ -43,7 +43,7 @@ private theorem finish (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF :
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) run_b12 hwf hpc hm fun s hm' hpc' ↦ .done _ ?_
   obtain ⟨hr, hmem, hw0, hw1, hw2⟩ := after_eq run_b12 ▸ b12_ok
   obtain ⟨hsv, hx30⟩ := hc.fr.saved hm' hwf (by simp [slots]) hr
-  have hout := storeEW hm' (r := 1) (o := 0) rfl (by decide) hw0 hw1 hw2
+  have hout := storeEW hm' (r := 1) (o := 0) rfl (by native_decide) hw0 hw1 hw2
     (x := acc st.data) rfl rfl rfl
   rw [addr_add_zero, hs] at hout
   have hd := same_of_region hm' hwf (r := 1) rfl hmem
@@ -89,7 +89,7 @@ private theorem head (hp : Placed code k) (hinner : InnerStep k)
   have hi := hR.lt
   have hT := hF.term hc1 hi
   have hd := hT.degree_le
-  obtain ⟨hread, hsep⟩ := hF.termInfo hc1 hi (o := 0) (n := 32) (by decide) (by decide)
+  obtain ⟨hread, hsep⟩ := hF.termInfo hc1 hi (o := 0) (n := 32) (by native_decide) (by native_decide)
   rw [Nat.add_zero] at hread hsep
   let rs := [(fb m0, 192), (ad, 32)]
   let env := Env.ofMachine s1.data rs
@@ -108,7 +108,7 @@ private theorem head (hp : Placed code k) (hinner : InnerStep k)
   have l0 : env.load 1 0 2 = BitVec.ofNat 64 f[i].cols.size := load_short (by omega)
     (by change NativeRustcVm.BytesAt s1.data.dmem (ad + BitVec.ofNat 64 0) _; rw [addr_add_zero]; exact hT.degree)
   obtain ⟨l8, l16, l24⟩ := readEW (rs := rs) (r := 1) (o := 8) rfl hT.coeff
-  have hprod := storeEW hm2 (r := 0) (o := 16) rfl (by decide) hw0 hw1 hw2 l8 l16 l24
+  have hprod := storeEW hm2 (r := 0) (o := 16) rfl (by native_decide) hw0 hw1 hw2 l8 l16 l24
   have h28 := hm2.regs .X28 _ rfl
   have h19 := hm2.regs .X19 _ rfl
   simp only [PcOk] at hpc2
@@ -116,13 +116,13 @@ private theorem head (hp : Placed code k) (hinner : InnerStep k)
   rw [l0] at h28 h19 hpc2
   obtain ⟨yes, no⟩ := pc_cond hpc2
   by_cases hz : f[i].cols.size = 0
-  · have hpc4 : s2.pc = Host.addrOf (k + b4Offset) := (no (by rw [hz]; decide)).trans rfl
+  · have hpc4 : s2.pc = Host.addrOf (k + b4Offset) := (no (by rw [hz]; native_decide)).trans rfl
     refine jump_b2 hp hF hpc4 hR2 ?_
     rw [← part_size, hz, part_zero]
     exact hprod
   · have hpc7 : s2.pc = Host.addrOf (k + b7Offset) := by
       refine (yes ?_).trans (hp.label label_5_at)
-      rcases (show f[i].cols.size = 1 ∨ f[i].cols.size = 2 by omega) with h | h <;> rw [h] <;> decide
+      rcases (show f[i].cols.size = 1 ∨ f[i].cols.size = 2 by omega) with h | h <;> rw [h] <;> native_decide
     have hnext : s2.data.regs.X28.toBitVec = colAddr m0 i 0 := by
       change s2.data.regs.X28.toBitVec = _ at h28
       rw [h28]
@@ -194,14 +194,14 @@ theorem evaluate_outer (hp : Placed code k) (hinner : InnerStep k) {f : FormW} :
     Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
-  obtain ⟨hwf, hm⟩ := entry_match hF.stack (F := 192) frame_le (by decide)
+  obtain ⟨hwf, hm⟩ := entry_match hF.stack (F := 192) frame_le (by native_decide)
   rw [show Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := NativeRustcVmArm.Vm.Evaluate.entryOffset) NativeRustcVmArm.Vm.Evaluate.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun s0 hm0 hpc0 ↦ ?_
   obtain ⟨hw, hmem, hregs, hout⟩ := after_eq run_b0 ▸ b0_frame
   have hm00 : Match (Env.ofMachine m0 [(fb m0, 192)]) _ s0.data := hm0
   have hfr0 : Fr m0 s0.data := Frame.of_entry (rs := []) hF.stack frame_le hm00 hwf rfl hw hregs hmem
-  have hptr := Match.wordAt_write hm00 (r := 0) (o := 8) (b := fb m0) (sz := 192) rfl (by decide) hout
+  have hptr := Match.wordAt_write hm00 (r := 0) (o := 8) (b := fb m0) (sz := 192) rfl (by native_decide) hout
   have hc0 : Ctx m0 s0.data := ⟨hfr0, hptr⟩
   simp only [PcOk] at hpc0
   sym_simp at hpc0
@@ -211,7 +211,7 @@ theorem evaluate_outer (hp : Placed code k) (hinner : InnerStep k) {f : FormW} :
   obtain ⟨yes, no⟩ := pc_cond hpc0
   obtain ⟨hwf0, hm0'⟩ := frame_match hF.stack hc0
   by_cases hz : f.size = 0
-  · have hpc11 : s0.pc = Host.addrOf (k + b11Offset) := (yes (by rw [hz]; decide)).trans (hp.label label_7_at)
+  · have hpc11 : s0.pc = Host.addrOf (k + b11Offset) := (yes (by rw [hz]; native_decide)).trans (hp.label label_7_at)
     refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwf0 hpc11 hm0' fun s hm' hpc' ↦ ?_
     refine finish hp hF (hpc'.trans rfl) (hc0.step hF.stack hm0' hm' hwf0 rfl (after_eq run_b11 ▸ b11_ok)) ?_
     rw [evaluate_eq, hz, sumAcc_zero]

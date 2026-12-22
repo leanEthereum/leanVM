@@ -163,9 +163,9 @@ theorem outerStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
       ((reg_of hm2 (r := .X1) (v := .reg .X23) rfl rfl).trans ((k1 .X23).trans ho.transcript))
     have hctx := context h
     have hle : 128 + squeezeStack ≤ sampleQueriesStack := by unfold sampleQueriesStack; omega
-    have hfW := hctx.localOk hf2 hle (o := 8) (n := 24) (by decide)
+    have hfW := hctx.localOk hf2 hle (o := 8) (n := 24) (by native_decide)
     have hsW : OutOk st2.data (tA m) a (fA m) 8 squeezeStack := by
-      simpa only [addr_add_zero] using hctx.localOk hf2 hle (o := 0) (n := 8) (by decide)
+      simpa only [addr_add_zero] using hctx.localOk hf2 hle (o := 0) (n := 8) (by native_decide)
     have hN := pre_N h
     have hnF : NoWrap (fA m) 128 := base_noWrap (by omega)
     have hnS : NoWrap (stackBelow st2.data squeezeStack) squeezeStack := by
@@ -184,7 +184,7 @@ theorem outerStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
         rw [NativeRustcVm.toNat_add_ofNat (by unfold NoWrap at hnF; omega)]; omega
     have hsSub : Apart (oA m) queryBufBytes (stackBelow st2.data squeezeStack) squeezeStack :=
       (hctx.outOk hf2 hle h.2.2.2.1).2.2.2.2.1
-    refine tsqueezeWrites hctx hsq hf2 hle (by simp) (by decide) hp2 (o := 8) (by decide) (by decide)
+    refine tsqueezeWrites hctx hsq hf2 hle (by simp) (by native_decide) hp2 (o := 8) (by native_decide) (by native_decide)
       (reg_val hm2 (r := .X0) (v := .ptr 0 8) rfl) htptr (hd2.symm ▸ ho.ts) fun st3 hf3 ht3 he3 k3 hs ↦ ?_
     have hout := h.2.2.2.1
     have hnT : NoWrap (tA m) spongeBytes := NativeRustcVm.NoWrap.mono ho.ts.footprint.1.2 sponge_le'
@@ -199,8 +199,8 @@ theorem outerStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     have hspill' : WordAt st3.dmem (fA m) m.regs.X0 :=
       (hd2.symm ▸ ho.spill).of_sameOutside hs fun z hz hq ↦ by
         have hin : InRange (fA m) 8 (fA m + BitVec.ofNat 64 z) :=
-          inRange_add (by rwa [NativeRustcVm.length_wordBytes] at hz) (by decide)
-        have hn8 : NoWrap (fA m) 8 := hnF.mono (by decide)
+          inRange_add (by rwa [NativeRustcVm.length_wordBytes] at hz) (by native_decide)
+        have hn8 : NoWrap (fA m) 8 := hnF.mono (by native_decide)
         rcases hq with hq | hq | hq
         · exact NativeRustcVm.Apart.not_inRange hfSub hn8 hfW.2.1 hin hq
         · have hs : Apart (fA m) 8 (tA m) spongeBytes :=

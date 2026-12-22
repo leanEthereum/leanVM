@@ -28,7 +28,7 @@ open NativeRustcVmArm.Layout.Ladder (nOf ladderW ladder_eq ladder_none admissibl
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by native_decide
 
 theorem stack_eq : commitStackStack = 672 := rfl
 
@@ -51,7 +51,7 @@ theorem run_none {μ lanes r : Nat} (h : ¬Whir.Admissible μ r) (s : TState) :
 theorem count_ok (n : Nat) (h1 : 1 ≤ n) (h6 : n ≤ 6) :
     CmpOp.apply .addC .W64 (BinOp.apply .sub .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 7))
       (BitVec.ofNat 64 6) = true := by
-  interval_cases n <;> decide
+  interval_cases n <;> native_decide
 
 /-- `b4`'s height: `μ - 6`, saturating, plus `r`. -/
 theorem height_eq (μ r : Nat) (hμ : μ < 2 ^ 32) (hr : r < 2 ^ 32) :
@@ -85,27 +85,27 @@ theorem commitStack_spec (hp : Placed code k)
   set fb := frameBase m0 192 with hfb
   have hn : 672 ≤ m0.regs.SP.toNat := hst.2.1
   have hlt := m0.regs.SP.toNat_lt
-  have hfbN : fb.toNat = m0.regs.SP.toNat - 192 := frameBase_toNat hn (by decide)
+  have hfbN : fb.toNat = m0.regs.SP.toNat - 192 := frameBase_toNat hn (by native_decide)
   have hsbN : (stackBelow m0 672).toNat = m0.regs.SP.toNat - 672 := toNat_stackBelow hn
   have hfnw : NativeRustcVm.NoWrap fb 192 := by unfold NativeRustcVm.NoWrap; omega
   have hsnw : NativeRustcVm.NoWrap (stackBelow m0 672) 672 := by
     unfold NativeRustcVm.NoWrap; omega
-  have hfm : Mapped m0.dmem fb 192 := frame_mapped hst (by decide)
+  have hfm : Mapped m0.dmem fb 192 := frame_mapped hst (by native_decide)
   -- Frame bytes are stack bytes, apart from the `TState`, its area, the constants, the data.
   have hfs : ∀ q, NativeRustcVm.InRange fb 192 q →
       NativeRustcVm.InRange (stackBelow m0 672) 672 q :=
-    fun q h ↦ inRange_frame_stack hn (by decide) h
+    fun q h ↦ inRange_frame_stack hn (by native_decide) h
   have hTn := hts.footprint.1.2
   have hAn := hts.footprint.2.1.2
   have hfT : ∀ q, NativeRustcVm.InRange fb 192 q →
       ¬NativeRustcVm.InRange t tstateBytes q ∧ ¬NativeRustcVm.InRange a.addr a.size q :=
-    fun q h ↦ ⟨NativeRustcVm.Apart.not_inRange (apart_frame htok.1 hn (by decide)).symm hfnw hTn h,
-      NativeRustcVm.Apart.not_inRange (apart_frame htok.2.1 hn (by decide)).symm hfnw hAn h⟩
+    fun q h ↦ ⟨NativeRustcVm.Apart.not_inRange (apart_frame htok.1 hn (by native_decide)).symm hfnw hTn h,
+      NativeRustcVm.Apart.not_inRange (apart_frame htok.2.1 hn (by native_decide)).symm hfnw hAn h⟩
   -- The prologue and the call of `ladder`.
   let env0 := frameEnv m0 m0 192 []
   have hwf0 : env0.WF := Env.wf_of ⟨⟨hfm, hfnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env0 entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       (show _ = fb + BitVec.ofInt 64 ((192 : Nat) : Int) from frameBase_add.symm)
       trivial trivial trivial trivial
   rw [show Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.CommitStack.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.CommitStack.entryOffset) NativeRustcVmArm.Vm.CommitStack.entry_at]
@@ -114,7 +114,7 @@ theorem commitStack_spec (hp : Placed code k)
   rw [← after_eq run_b0] at hm1
   have hf0 : Frame m0 192 slots st0.data := Frame.of_prologue hwf0 hm1 okp slots_le
   have hso0 : NativeRustcVm.SameOutside m0.dmem st0.data.dmem (NativeRustcVm.InRange fb 192) :=
-    NativeRustcVm.SameOutside.mono (Layout.Match.sameOutside_regions hm1 hwf0 (by decide))
+    NativeRustcVm.SameOutside.mono (Layout.Match.sameOutside_regions hm1 hwf0 (by native_decide))
       fun q ⟨e, he, h⟩ ↦ by obtain rfl := List.mem_singleton.mp he; exact h
   have hX0 : st0.data.regs.X0.toBitVec = fb := (hm1.regs .X0 _ ok0).trans (eval_ptr00 _ rfl)
   have hX1 : st0.data.regs.X1 = m0.regs.X1 := UInt64.toBitVec_inj.mp (hm1.regs .X1 _ ok1)
@@ -148,7 +148,7 @@ theorem commitStack_spec (hp : Placed code k)
       fun h' ↦ absurd h' (Nat.not_lt_zero _)
   have hf1 : Frame m0 192 slots st1.data := by
     refine Frame.call_slots hf0 hsv hch' fun p hp i hi h ↦ ?_
-    refine not_slot_out (o := 0) (n := 160) hfnw (by decide) slots_le (by decide) p hp i hi ?_
+    refine not_slot_out (o := 0) (n := 160) hfnw (by native_decide) slots_le (by native_decide) p hp i hi ?_
     rw [show off (frameBase m0 192) 0 = fb from NativeRustcVm.addr_add_zero _]
     exact h
   have hso1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange fb 192) :=
@@ -162,7 +162,7 @@ theorem commitStack_spec (hp : Placed code k)
   have hwf1 : env1.WF := Env.wf_of ⟨⟨fun i hi ↦ hf1.kept _ (hfm i hi), hfnw⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hm2 : Match env1 retS st1.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
       ((congrArg id hf1.sp).trans (eval_ptr00 _ rfl).symm) trivial trivial trivial trivial
   have hpc2' : st1.pc = Host.addrOf (k + NativeRustcVmArm.Vm.CommitStack.b1Offset) := hpc2
   have hd1 : env1.mem0 = st1.data.dmem := rfl
@@ -197,7 +197,7 @@ theorem commitStack_spec (hp : Placed code k)
     have hl0 : env1.load 0 0 8 = (1 : UInt64).toBitVec :=
       Layout.load_word (by rw [NativeRustcVm.addr_add_zero]; exact htag)
     simp only [SBool.eval, Sym.eval, CmpOp.apply, Sym.low_W64, hl0] at hpc3
-    simp only [show ((1 : UInt64).toBitVec == BitVec.ofNat 64 0) = false by decide,
+    simp only [show ((1 : UInt64).toBitVec == BitVec.ofNat 64 0) = false by native_decide,
       Bool.false_eq_true, ↓reduceIte] at hpc3
     rw [NativeRustcVmArm.Vm.CommitStack.b1_length, NativeRustcVmArm.Vm.CommitStack.b1Length] at hpc3
     refine exec_at (infix_of b2_in_code (by simp [b2]) hp) (exec_after run_b1 run_b2) hwf1 hpc3 hm3
@@ -254,7 +254,7 @@ theorem commitStack_spec (hp : Placed code k)
       show (st5.data.regs.getXReg .X2).toBitVec.toNat = _
       rw [hm5.regs _ _ okx2]
       simp only [Sym.eval, hlf]
-      decide
+      native_decide
     have hy3 : st5.data.regs.X3 = m0.regs.X2 := by
       apply UInt64.toBitVec_inj.mp
       rw [show st5.data.regs.X3 = st5.data.regs.getXReg .X3 from rfl, hm5.regs _ _ okx3]
@@ -286,7 +286,7 @@ theorem commitStack_spec (hp : Placed code k)
     have hl0 : env1.load 0 0 8 = (0 : UInt64).toBitVec :=
       Layout.load_word (by rw [NativeRustcVm.addr_add_zero]; exact hL)
     simp only [SBool.eval, Sym.eval, CmpOp.apply, Sym.low_W64, hl0] at hpc3
-    simp only [show ((0 : UInt64).toBitVec == BitVec.ofNat 64 0) = true by decide,
+    simp only [show ((0 : UInt64).toBitVec == BitVec.ofNat 64 0) = true by native_decide,
       ↓reduceIte] at hpc3
     rw [hp.label (j := NativeRustcVmArm.Vm.CommitStack.b3Offset) NativeRustcVmArm.Vm.CommitStack.label_2_at] at hpc3
     refine exec_at (infix_of b3_in_code (by simp [b3]) hp) (exec_after run_b1 run_b3) hwf1 hpc3 hm3

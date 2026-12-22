@@ -49,9 +49,9 @@ public section
 theorem N_eq : gkrLayersStack = 48 + gkrStepStack := rfl
 theorem N_ge : 48 ≤ gkrLayersStack := Nat.le_add_right _ _
 theorem le_step : 48 - 0 + gkrStepStack ≤ gkrLayersStack := Nat.le_refl _
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_call : ∀ p ∈ slots, 0 ≤ p.1 ∧ 8 + 0 ≤ p.1 ∧ p.1 + 8 ≤ 48 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_call : ∀ p ∈ slots, 0 ≤ p.1 ∧ 8 + 0 ≤ p.1 ∧ p.1 + 8 ≤ 48 := by native_decide
 
 /-! ## Arithmetic -/
 
@@ -64,7 +64,7 @@ theorem eq64_lit (x : BitVec 64) (v : Nat) (hv : v < 2 ^ 64) :
 theorem test64 (x : BitVec 64) :
     CmpOp.apply .eq .W64 (BinOp.apply .and .W64 x x) (BitVec.ofNat 64 0) = decide (x.toNat = 0) := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-  exact eq64_lit x 0 (by decide)
+  exact eq64_lit x 0 (by native_decide)
 
 theorem and1 (x : BitVec 64) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) =
@@ -328,7 +328,7 @@ theorem decrement_turn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       Nat.mod_eq_of_lt (by omega)]
   have hc : more.eval (frameEnv m0 d 48 [] (fun _ ↦ 0) 0) = decide (n - j ≠ 0) := by
     simp only [more, SBool.eval, Sym.eval]
-    rw [eq64_lit _ 0 (by decide), hdec, decide_not]
+    rw [eq64_lit _ 0 (by native_decide), hdec, decide_not]
   simp only [PcOk, hc] at hpc
   simp only [Keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hk
   obtain ⟨g, s, hrun, hts, hgs, hsz⟩ := ha
@@ -416,7 +416,7 @@ theorem testStep (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       simp only [he, Option.isSome_some, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc
       exact at_pc (hpc.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b8_next])))
         (success hm ok_b8 he)
-  · simp only [show ¬ (2 : Nat) = 1 by decide, ↓reduceIte]
+  · simp only [show ¬ (2 : Nat) = 1 by native_decide, ↓reduceIte]
     refine exec_then (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hwf nofun
       (match_head fr 0) fun st hm hpc ↦ ?_
     have hc := htest _ rfl

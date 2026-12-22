@@ -46,7 +46,7 @@ theorem stage2 (hp : Placed code k)
       ⟨Mapped.kept hpubM hB4.kept, hpubN⟩, trivial⟩ (List.pairwise_pair.mpr hpubF)
   have hm4 : Match (Env.ofMachine st4.data [(F, 240), (m0.regs.X2.toBitVec, 32)]) pubS
       st4.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ show F.toNat % 16 = 0 by omega, rfl, fun h ↦ absurd h (by decide),
+    match_ofMachine ⟨rfl, fun _ ↦ show F.toNat % 16 = 0 by omega, rfl, fun h ↦ absurd h (by native_decide),
       trivial⟩
       (show st4.data.regs.SP.toBitVec = F + BitVec.ofInt 64 0 by rw [hsp4]; simp)
       ⟨show (st4.data.regs.getXReg .X19).toBitVec = m0.regs.X2.toBitVec + BitVec.ofInt 64 0 by

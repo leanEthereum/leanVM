@@ -284,7 +284,7 @@ kernel_copy costMaxA within LeanVM.Guest.B2C replace LeanVM.Guest.elemR_csimp Li
 theorem costMaxA_arm :
     costMaxA (listElementOrDefault Data.cplArms Data.armFn []) (coreOf Data.armFn).body C6.zero =
       C6.ofList Data.armMax := by
-  rw [← costMaxA.kc_eq]; decide +kernel
+  rw [← costMaxA.kc_eq]; native_decide
 
 theorem costMaxW_xmss (op : Opcode) :
     costMaxW (listElementOrDefault Data.cplArms Data.armFn []) op (coreOf Data.armFn).body = xmssArmC op := by

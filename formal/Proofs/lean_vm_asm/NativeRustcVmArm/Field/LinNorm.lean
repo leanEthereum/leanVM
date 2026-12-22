@@ -58,7 +58,7 @@ theorem bfm_ins (d s : BitVec 64) {immr imms : Nat} (h : imms + 1 = immr) (h64 :
   have hm : maskOfLen (w := .W64) immr = BitVec.ofNat 64 (2 ^ immr - 1) := by
     show (if immr ≥ 64 then ~~~(0 : BitVec 64) else ((1 : BitVec 64) <<< immr) - 1) = _
     rw [ite_eq_right (by omega)]
-    have hp : 2 ^ immr < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) h64
+    have hp : 2 ^ immr < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) h64
     have h1 := Nat.one_le_two_pow (n := immr)
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_sub, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,

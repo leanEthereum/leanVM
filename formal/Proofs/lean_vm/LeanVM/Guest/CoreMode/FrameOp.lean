@@ -265,8 +265,8 @@ theorem has_keccakMask {m0 m1 m2 m3 tail b8 cap x0 x1 j : ℕ} (hj : j ∈ kecca
     Bits.has (keccakMask m0 m1 m2 m3 tail b8 cap x0 x1) j = true := by
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hj
   have hc : c < 17 := List.mem_range.mp hc
-  have h15 : ∀ k < 4, Nat.testBit 15 k = true := by decide
-  have h3 : ∀ k < 2, Nat.testBit 3 k = true := by decide
+  have h15 : ∀ k < 4, Nat.testBit 15 k = true := by native_decide
+  have h3 : ∀ k < 2, Nat.testBit 3 k = true := by native_decide
   interval_cases c <;>
     simp [keccakInOff, keccakMask, Bits.has, Nat.testBit_or, Nat.testBit_two_pow, Nat.testBit_shiftLeft, h15, h3]
 

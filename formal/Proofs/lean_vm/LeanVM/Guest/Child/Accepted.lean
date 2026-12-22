@@ -88,7 +88,7 @@ theorem built_of_announced {bytecode : List K} {proof : Proof} {layout : Layout}
 
 /-- The guest's first five columns are committed: the memory's four and the bytecode's. -/
 theorem committedCols_take : (B1.Tables.committedCols B1.Tables.nGlobalCols).take 5 = [0, 1, 2, 3, 4] := by
-  decide +kernel
+  native_decide
 
 /-- **A layout of a bytecode of `2^23` words stacks more than `2^19` words**, so its stack log is
 at least `20`: its bytecode column alone has `2^19`. -/
@@ -96,7 +96,7 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
     {logMemory : ℕ} {tableRows : List ℕ} {layout : Layout}
     (h : buildLayout bytecode logMemory tableRows = some layout) :
     Coverage.minChildStackLog ≤ layout.stackLog := by
-  have hls : log2Strict bytecode.length = some 23 := by rw [hbl]; decide
+  have hls : log2Strict bytecode.length = some 23 := by rw [hbl]; native_decide
   have hc : 1 ≤ logMemory ∧ logMemory ≤ 30 ∧ tableRows.all (· ≤ 2 ^ 30) ∧
       tableRows.length = tables.length := by
     have h' := h

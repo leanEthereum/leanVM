@@ -34,10 +34,10 @@ private def squares (hp : Placed code k) : SqCode .X22 .X19 (k+b10Offset) (k+b11
   storeSP := rfl
   ptrNext := rfl
   countNext := rfl
-  writes := by decide +kernel
-  w0 := by decide +kernel
-  w1 := by decide +kernel
-  w2 := by decide +kernel
+  writes := by native_decide
+  w0 := by native_decide
+  w1 := by native_decide
+  w2 := by native_decide
   keep := by
     intro r hr hrp hrt hrN
     simp only [calleeRegs,List.mem_cons,List.not_mem_nil,or_false] at hr
@@ -51,7 +51,7 @@ private theorem coeffLoop (hp : Placed code k) (h : RingWeightPre m0) (hmul : Mu
       ⟨m, Host.addrOf (k+b6Offset)⟩ := by
   have hlim : 0 < limit m0 := Nat.lt_min.mpr ⟨hr,hq⟩
   refine loadCoef h (hb b6_in_code (by simp [b6]) hp)
-    ⟨run_b6,rfl,by decide +kernel,by decide +kernel,by decide +kernel,by decide +kernel,rfl,rfl,rfl,rfl⟩ hi hI
+    ⟨run_b6,rfl,by native_decide,by native_decide,by native_decide,by native_decide,rfl,rfl,rfl,rfl⟩ hi hI
     fun st hm hf ha ht hpow hcoef ↦ ?_
   rw [show k+b6Offset+b6.length = k+b7Offset by rw [Nat.add_assoc,b6_next]]
   have hx22 : st.regs.X22.toBitVec = slotA m0 0 := hm.regs .X22 (.ptr 0 40) rfl
@@ -105,7 +105,7 @@ private theorem coeffLoop (hp : Placed code k) (h : RingWeightPre m0) (hmul : Mu
     rw [e28,hP.idx,hidx]
   simp only [PcOk] at hpc3
   rw [show k+b9Offset+b9.length = k+b10Offset by rw [Nat.add_assoc,b9_next]] at hpc3
-  refine at_pc hpc3 (squareLoop h hsq rfl rfl (by decide) (by decide) (squares hp)
+  refine at_pc hpc3 (squareLoop h hsq rfl rfl (by native_decide) (by native_decide) (squares hp)
     hf3 hargs hr hp0 hc (hd3.symm ▸ hP.powers) ?_)
   intro m4 hf4 hm4 hs4 hp4
   change Eventually _ _ (⟨m4, Host.addrOf (k+b11Offset+b11.length)⟩ : MachineState)
@@ -113,16 +113,16 @@ private theorem coeffLoop (hp : Placed code k) (h : RingWeightPre m0) (hmul : Mu
   have same (r : XReg) (hcs : calleeSaved r = true) (hrp : r ≠ .X22) (hrt : r ≠ .X19) (hrn : r ≠ .X25) :=
     hs4 r (mem_calleeRegs hcs) hrp hrt hrn
   have idx4 : (m4.regs.getXReg .X28).toBitVec = BitVec.ofNat 64 (24*i) :=
-    (congrArg UInt64.toBitVec (same .X28 rfl (by decide) (by decide) (by decide))).trans idx3
+    (congrArg UInt64.toBitVec (same .X28 rfl (by native_decide) (by native_decide) (by native_decide))).trans idx3
   have sum4 : total m4 = (Acc m0 i).1 := by
     change (⟨m4.regs.getXReg .X24,m4.regs.getXReg .X26,m4.regs.getXReg .X23⟩ : EW) = _
-    rw [same .X24 rfl (by decide) (by decide) (by decide),same .X26 rfl (by decide) (by decide) (by decide),
-      same .X23 rfl (by decide) (by decide) (by decide)]
+    rw [same .X24 rfl (by native_decide) (by native_decide) (by native_decide),same .X26 rfl (by native_decide) (by native_decide) (by native_decide),
+      same .X23 rfl (by native_decide) (by native_decide) (by native_decide)]
     exact sum3
   have prod4 : (⟨m4.regs.getXReg .X27,m4.regs.getXReg .X29,m4.regs.getXReg .X21⟩ : EW) =
       prodOf (Acc m0 i).2 (qL m0) ((cL m0).getD i 0) := by
-    rw [same .X27 rfl (by decide) (by decide) (by decide),same .X29 rfl (by decide) (by decide) (by decide),
-      same .X21 rfl (by decide) (by decide) (by decide)]
+    rw [same .X27 rfl (by native_decide) (by native_decide) (by native_decide),same .X29 rfl (by native_decide) (by native_decide) (by native_decide),
+      same .X21 rfl (by native_decide) (by native_decide) (by native_decide)]
     exact prod
   refine addTurn (r := .X28) (a := .X27) (b := .X29) (c := .X21) (l := label_5)
     (hb b12_in_code (by simp [b12]) hp) ⟨run_b12,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
@@ -154,7 +154,7 @@ theorem stepNonempty (hp : Placed code k) (h : RingWeightPre m0) (hmul : MulSpec
     (reg_of hm (r := .X22) (v := .reg .X22) rfl rfl).trans hC.x22⟩
   simp only [PcOk] at hpc
   rw [show k+b5Offset+b5.length = k+b6Offset by rw [Nat.add_assoc,b5_next]] at hpc
-  exact at_pc hpc (coeffLoop hp h hmul hsq hr hq 0 st.data (by decide) (turnStart hc (hm.regs .X28 (.lit 0) rfl)))
+  exact at_pc hpc (coeffLoop hp h hmul hsq hr hq 0 st.data (by native_decide) (turnStart hc (hm.regs .X28 (.lit 0) rfl)))
 
 end
 

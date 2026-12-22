@@ -351,13 +351,13 @@ theorem vsOutWord_eq : vsOutWord = gen ^ 110 := by
 /-- `fp_w`'s offset in `fp_tree`. -/
 theorem vsFpwWord_eq : vsFpwWord = gen ^ (2 ^ busBits - 2) := by
   rw [vsFpwWord, show (16384 : ℕ) = 2 ^ (2 ^ busBits - 2) from rfl]
-  exact word_two_pow (by decide)
+  exact word_two_pow (by native_decide)
 
 /-- `LIG_MIN_SHIFT_INV = INV_GEN^BUS_MIN_MU = g^-20`. -/
 theorem vsGinv20_mul : vsGinv20 * gen ^ 20 = 1 := by
   rw [show vsGinv20 = ofK (K.ofBits 14347465658197868555) by rw [vsGinv20, word_eOfNat]; rfl,
     gen_pow_eq_ofK, ← ofK_mul,
-    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
+    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by native_decide]
   exact map_one (algebraMap K E)
 
 end

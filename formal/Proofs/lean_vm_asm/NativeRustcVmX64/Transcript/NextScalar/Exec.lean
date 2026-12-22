@@ -75,19 +75,19 @@ public theorem exit_b1 : exec b1 tsS = some (after b1 tsS,
   run_b1.trans (by rw [after_eq run_b1])
 public theorem ok_b0 : keeps tsS (after b0 tsS) = true ∧ (after b0 tsS).mem = [] ∧
     (∀ r ∈ allRegs, (after b0 tsS).reg r = tsS.reg r) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : keeps tsS (after b1 tsS) = true ∧ (after b1 tsS).mem = [] ∧
     (after b1 tsS).reg .rax = some (.load 0 376 8) ∧
     (∀ r ∈ allRegs, r ≠ .rax → (after b1 tsS).reg r = tsS.reg r) := by
-  decide +kernel
-public theorem body_b2 : BodyOk (after (b2.take 13) bodyS) := by decide +kernel
-public theorem none_b3 : NoneOk (after (b3.take 3) noneS) := by decide +kernel
+  native_decide
+public theorem body_b2 : BodyOk (after (b2.take 13) bodyS) := by native_decide
+public theorem none_b3 : NoneOk (after (b3.take 3) noneS) := by native_decide
 public theorem ok_ret : exec (b2.drop 13) retS =
       some (after (b2.drop 13) retS, .ret (.load 0 0 8)) ∧
     exec (b3.drop 3) retS = some (after (b3.drop 3) retS, .ret (.load 0 0 8)) ∧
     EpiOk 0 [] (after (b2.drop 13) retS) = true ∧ (after (b2.drop 13) retS).mem = [] ∧
     EpiOk 0 [] (after (b3.drop 3) retS) = true ∧ (after (b3.drop 3) retS).mem = [] :=
   ⟨run_b2r.trans (by rw [after_eq run_b2r]), run_b3r.trans (by rw [after_eq run_b3r]),
-    by decide +kernel⟩
+    by native_decide⟩
 
 end NativeRustcVmX64.Transcript.NextScalar

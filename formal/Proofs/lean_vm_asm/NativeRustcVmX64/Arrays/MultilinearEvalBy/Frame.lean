@@ -90,8 +90,8 @@ public section
 
 theorem frame_le : 1760 ≤ mleStack := by unfold mleStack; omega
 theorem call_le : 1760 + ewMulStack ≤ mleStack := Nat.le_refl _
-theorem slots_ok : ∀ p ∈ mleSlots, 1712 ≤ p.1 ∧ p.1 + 8 ≤ 1760 := by decide
-theorem free_slots : freeRegs mleSlots = [] := by decide
+theorem slots_ok : ∀ p ∈ mleSlots, 1712 ≤ p.1 ∧ p.1 + 8 ≤ 1760 := by native_decide
+theorem free_slots : freeRegs mleSlots = [] := by native_decide
 
 theorem frame_nat {m : MachineData} (h : StackOk m mleStack) :
     (fb m).toNat = (rspOf m).toNat - 1760 := stackBelow_toNat (by have := h.1; have := frame_le; omega)
@@ -247,7 +247,7 @@ theorem body_of_effect [Labels] {m s s' : MachineData} {env : Env} {S : SState}
     MleBody m s' := by
   have hn : (fb m).toNat + 1768 ≤ 2 ^ 64 := frame_noWrap (stackOk_mono hS frame_le)
   have hain : Apart (atOff (fb m) 0) 1768 (out m) 24 :=
-    frame_off hS (by decide) (by decide) ho.2
+    frame_off hS (by native_decide) (by native_decide) ho.2
   simp only [atOff, add_ofNat_zero] at hain
   have hsame : ∀ p, ¬Written env S p → s'.dmem.get? p = s.dmem.get? p := fun p hp ↦ by
     rw [hm.get?_mem0 hwf hp, hm0]

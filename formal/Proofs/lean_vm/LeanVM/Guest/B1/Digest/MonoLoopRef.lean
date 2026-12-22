@@ -125,7 +125,7 @@ def MonoFrameM (G nb : ℕ) (cG cE : E) (rd : Reader) (chain mark x : E) : Prop 
 variable {rd : Reader} {C : CallRel}
 
 theorem mlRec_eval (ρ : MlName → E) : mlRec.eval ρ = ρ .chain * ρ .x ^ monoRec := by
-  rw [mlRec, Tm.eval, Tm.powC_eval ρ _ (by decide)]; rfl
+  rw [mlRec, Tm.eval, Tm.powC_eval ρ _ (by native_decide)]; rfl
 
 theorem mlNext_eval (ρ : MlName → E) : mlNext.eval ρ = ρ .x * gen := by
   rw [mlNext, Tm.eval, Tm.eval, Tm.eval, word_gen]
@@ -144,7 +144,7 @@ theorem mlEnt_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) 
     (j : ℕ) : (mlEnt j).eval ρ = entW (ρ .ent0) gaps j := by
   induction j with
   | zero => rfl
-  | succ j ih => simp only [mlEnt, Tm.eval, entW, ih, hg, Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
+  | succ j ih => simp only [mlEnt, Tm.eval, entW, ih, hg, Tm.powC_eval ρ _ (show 1 ≤ claimCells by native_decide)]
 
 private theorem satList_map {α : Type} {ρ : MlName → E} (f : α → Cmd MlName) :
     ∀ l : List α, Cmd.SatList rd ρ (l.map f) ↔ ∀ x ∈ l, (f x).Sat rd ρ
@@ -206,7 +206,7 @@ theorem mlFrame_fwdAt {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
     induction j with
     | zero => rfl
     | succ j ih =>
-      simp only [mlEnt, Tm.eval, entW, ih (by omega), hG j (by omega), Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
+      simp only [mlEnt, Tm.eval, entW, ih (by omega), hG j (by omega), Tm.powC_eval ρ _ (show 1 ≤ claimCells by native_decide)]
   refine ⟨hc0, he0,
     (List.range (claimCells * G)).map fun i => ρ (.cell i), by simp [mlGaps], by simp,
     fun j hj => ?_, by rw [← hcov G le_rfl]; exact hcG, by rw [← hent G le_rfl]; exact heE, hst,

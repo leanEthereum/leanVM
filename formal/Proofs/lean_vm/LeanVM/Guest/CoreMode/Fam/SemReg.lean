@@ -27,7 +27,7 @@ theorem lookup_of_mem {α β : Type} [BEq α] [LawfulBEq α] :
       exact lookup_of_mem hnd.2 h
 
 /-- **The registry's contracts are keyed by distinct functions.** -/
-theorem sems_nodup : (FnReg.sems.map (·.1)).Nodup := by decide +kernel
+theorem sems_nodup : (FnReg.sems.map (·.1)).Nodup := by native_decide
 
 /-- **A registry entry's contract** is its function's (`FnReg.semOf`). -/
 theorem semOf_of_mem {k : FnId} {S : SemC} (h : (k, S) ∈ FnReg.sems) : FnReg.semOf k = some S :=

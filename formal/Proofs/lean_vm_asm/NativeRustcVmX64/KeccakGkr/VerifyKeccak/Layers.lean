@@ -33,7 +33,7 @@ theorem push_local (hS : StackOk m verifyKeccakStack) (hs : PushOnly m d d')
     Same d.dmem d'.dmem (off (frontBase m) j) n := by
   have hw : (frontBase m).toNat + 3672 ≤ 2 ^ 64 := frontNoWrap hS
   refine Same.of_sameOutside hs fun i hi hq ↦ ?_
-  have ho : callOff + 8 ≤ 2 ^ 64 := by decide
+  have ho : callOff + 8 ≤ 2 ^ 64 := by native_decide
   have hi' : j + i < 2 ^ 64 := by change j + n ≤ 3672 at hn; omega
   rw [NativeRustcVm.Transcript.off_add, NativeRustcVm.Transcript.inRange_off_iff hi' ho] at hq
   change 40 ≤ j at hj
@@ -52,14 +52,14 @@ theorem push_external (hS : StackOk m verifyKeccakStack) (hs : PushOnly m d d')
     unfold NativeRustcVm.NoWrap at *
     omega
   refine Same.of_sameOutside hs fun i hi hq ↦ ?_
-  exact ap.not_inRange_add nr hn hi (off_in hn (o := callOff) (n := 8) (by change 32 + 8 ≤ 3672; decide) hq)
+  exact ap.not_inRange_add nr hn hi (off_in hn (o := callOff) (n := 8) (by change 32 + 8 ≤ 3672; native_decide) hq)
 
 /-- Refinement of a cubic claim across a byte-preserving range. -/
 theorem claim_of_same {p : BitVec 64} {c : KeccakClaimW}
     (h : ClaimAt d.dmem p c) (hs : Same d.dmem d'.dmem p claimBytes) : ClaimAt d'.dmem p c :=
-  ⟨NativeRustcVm.Layout.EWAt.of_same h.1 hs (by decide),
-    NativeRustcVm.Layout.BufEWAt.of_same h.2.1 (hs.sub (o := muOff) (k := 392) (by decide)) (by decide),
-    NativeRustcVm.Layout.BufEWAt.of_same h.2.2 (hs.sub (o := pointOff) (k := 728) (by decide)) (by decide)⟩
+  ⟨NativeRustcVm.Layout.EWAt.of_same h.1 hs (by native_decide),
+    NativeRustcVm.Layout.BufEWAt.of_same h.2.1 (hs.sub (o := muOff) (k := 392) (by native_decide)) (by native_decide),
+    NativeRustcVm.Layout.BufEWAt.of_same h.2.2 (hs.sub (o := pointOff) (k := 728) (by native_decide)) (by native_decide)⟩
 
 section
 variable [Labels]
@@ -76,21 +76,21 @@ private theorem weight_push (hpre : VerifyKeccakPre a s inst values m) (hs : Pus
 
 private theorem first_weights_push (hpre : VerifyKeccakPre a s inst values m) (hs : PushOnly m d d')
     (h : WeightsAt d.dmem (keccakScratch m) first) : WeightsAt d'.dmem (keccakScratch m) first := by
-  have hw := weight_push hpre hs (j := 0) (n := weightsBytes) (by decide) (by decide)
+  have hw := weight_push hpre hs (j := 0) (n := weightsBytes) (by native_decide) (by native_decide)
   rw [NativeRustcVm.Transcript.off_zero] at hw
   exact ⟨h.1, NativeRustcVm.Layout.BytesAt.of_same h.2 hw (by
-    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.1]; decide +kernel)⟩
+    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.1]; native_decide)⟩
 
 private theorem fixed_push (hpre : VerifyKeccakPre a s inst values m) (hs : PushOnly m d d')
     (h : LayerFixed m first committed inputs d.dmem) : LayerFixed m first committed inputs d'.dmem := by
-  have hw := weight_push hpre hs (j := inputWeightsOff) (n := 24 * keccakInputWords) (by decide +kernel) (by decide +kernel)
-  refine ⟨claim_of_same h.initialClaim (push_local hpre.1 hs (by decide) (by decide)),
+  have hw := weight_push hpre hs (j := inputWeightsOff) (n := 24 * keccakInputWords) (by native_decide) (by native_decide)
+  refine ⟨claim_of_same h.initialClaim (push_local hpre.1 hs (by native_decide) (by native_decide)),
     first_weights_push hpre hs h.initialWeights, NativeRustcVm.Layout.BytesAt.of_same h.inputWeights hw ?_,
     h.inputWeightsLen,
-    NativeRustcVm.Layout.WordAt.of_same h.log (push_local hpre.1 hs (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.WordAt.of_same h.instAddr (push_local hpre.1 hs (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.EWAt.of_same h.committedAt (push_local hpre.1 hs (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.EWAt.of_same h.inputAt (push_local hpre.1 hs (by decide) (by decide)) le_rfl⟩
+    NativeRustcVm.Layout.WordAt.of_same h.log (push_local hpre.1 hs (by native_decide) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.WordAt.of_same h.instAddr (push_local hpre.1 hs (by native_decide) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same h.committedAt (push_local hpre.1 hs (by native_decide) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same h.inputAt (push_local hpre.1 hs (by native_decide) (by native_decide)) le_rfl⟩
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.inputWeightsLen]
 
 private theorem fit_of_point (hpre : VerifyKeccakPre a s inst values m)
@@ -109,16 +109,16 @@ theorem layer_rodata (hpre : VerifyKeccakPre a s inst values m) {o : Nat} (hb : 
   have hy := hpre.2.2.2.2.2.2.1
   exact ⟨NativeRustcVm.Layout.BytesAt.of_same hp
       (front_read hpre hb (r := projectRegion) (by simp [outerReads, keccakTables]))
-      (by change _ ≤ 128; decide +kernel),
+      (by change _ ≤ 128; native_decide),
     NativeRustcVm.Layout.BytesAt.of_same hh
       (front_read hpre hb (r := rhoRegion) (by simp [outerReads, keccakTables]))
-      (by change _ ≤ 100; decide +kernel),
+      (by change _ ≤ 100; native_decide),
     NativeRustcVm.Layout.BytesAt.of_same he
       (front_read hpre hb (r := embedRegion) (by simp [outerReads, keccakTables]))
-      (by change _ ≤ 128; decide +kernel),
+      (by change _ ≤ 128; native_decide),
     NativeRustcVm.Layout.BytesAt.of_same hy
       (front_read hpre hb (r := yInvRegion) (by simp [outerReads, keccakTables]))
-      (by change _ ≤ 24; decide +kernel)⟩
+      (by change _ ≤ 24; native_decide)⟩
 
 /-- The zero test of an `Option<()>`'s return register. -/
 theorem ok_al_test {b : Bool} (hok : OkAl d b) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} :
@@ -134,7 +134,7 @@ theorem ok_al_test {b : Bool} (hok : OkAl d b) {rs : List (BitVec 64 × Nat)} {r
   change decide (boolRet d = 0) = !b
   change boolRet d = (okWord b).toNat at hok
   rw [hok]
-  cases b <;> decide
+  cases b <;> native_decide
 
 end
 
@@ -164,12 +164,12 @@ theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     rw [cert.callWrites]
     intro w hmem
     obtain rfl := List.mem_singleton.mp hmem
-    decide
+    native_decide
   refine frontBlock hp hS h.frame cert.callPlace cert.callNonempty cert.callRun hwf hm₀
     (fun _ _ ↦ by rw [cert.callNext]) cert.callFrame (fun w hmem ↦
-      ⟨(hw w hmem).1, (hw w hmem).2.2.trans (by decide)⟩) fun st hb hm hpc ↦ ?_
-  have g : LayerGeometry m st.data a s inst values := geom hpre hb (by decide) (by decide +kernel)
-  have hso : PushOnly m d st.data := frontBlockSame hwf hm (by decide) (by decide) hw
+      ⟨(hw w hmem).1, (hw w hmem).2.2.trans (by native_decide)⟩) fun st hb hm hpc ↦ ?_
+  have g : LayerGeometry m st.data a s inst values := geom hpre hb (by native_decide) (by native_decide)
+  have hso : PushOnly m d st.data := frontBlockSame hwf hm (by native_decide) (by native_decide) hw
   have hdi : reg st.data .rdi = reg m .rdi := (hm.regs _ _ cert.callRdi).trans h.transcriptReg
   have hsi : reg st.data .rsi = reg m .rsi := by
     rw [show reg st.data .rsi = _ from hm.regs _ _ cert.callRsi]
@@ -191,17 +191,17 @@ theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     have htAp := apart_frame (Areas.apart_stack ha htm) hS.1 front_frame_le
     have hReadAp := apart_frame (Apart.symm' (Areas.stack_read ha ham)) hS.1 front_frame_le
     refine h.transcript.frame (hm.kept hwf) (fun q hq ↦ ?_) hso
-    have hh := off_in hF (o := callOff) (n := 8) (by decide) hq
+    have hh := off_in hF (o := callOff) (n := 8) (by native_decide) hq
     exact ⟨fun ht ↦ htAp.not_inRange hT.2 hF ht hh, fun ht ↦ hReadAp.not_inRange hA.2 hF ht hh⟩
-  have hc := claim_of_same h.runningClaim (push_local hS hso (by decide) (by decide))
+  have hc := claim_of_same h.runningClaim (push_local hS hso (by native_decide) (by native_decide))
   have hwc : WeightsAt st.data.dmem
       (off (keccakScratch m) (if j.val = 0 then firstWeightsOff else weightsOff)) claim := by
     refine ⟨h.runningWeights.1, NativeRustcVm.Layout.BytesAt.of_same h.runningWeights.2
       (weight_push hpre hso (n := weightsBytes) ?_ ?_) ?_⟩
-    · split <;> decide +kernel
-    · split <;> decide +kernel
+    · split <;> native_decide
+    · split <;> native_decide
     · rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.runningWeights.1]
-      decide +kernel
+      native_decide
   have hj : j.val < keccakDepth := j.isLt
   have hPre : VerifyLayerPre a tr claim st.data := by
     unfold VerifyLayerPre

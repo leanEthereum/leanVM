@@ -55,14 +55,14 @@ sym_block run_b6n := exec b6 (after b5 rejectS)
 public theorem ok_b0 : ProOk 96 8 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 96) ∧
     (after b0 entryS).reg .rsi = some (.ptr 1 0) ∧ (after b0 entryS).reg .rdi = some (.reg .rdi) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk 96 8 slots (after b1 countS) = true ∧ (after b1 countS).mem = [] ∧
     (after b1 countS).reg .rax = some (.load 1 376 8) ∧
     (after b1 countS).reg .rsi = some (.ptr 1 0) ∧ (after b1 countS).reg .rdi = some (.reg .rdi) := by
-  decide +kernel
+  native_decide
 
-public theorem ok_b2 : ParseOk (after b2 parseS) := by decide +kernel
+public theorem ok_b2 : ParseOk (after b2 parseS) := by native_decide
 
 public theorem ok_b3 : MidOk 96 0 slots (after b3 callS) = true ∧
     (∀ w ∈ (after b3 callS).mem, w.r = 0 ∧ w.off + w.n ≤ 40) ∧
@@ -71,7 +71,7 @@ public theorem ok_b3 : MidOk 96 0 slots (after b3 callS) = true ∧
     (∀ r ∈ [.rbp, .rbx, .r12, .r13, .r14, .r15], (after b3 callS).reg r = some (.reg r)) ∧
     (∀ i < 8, findWrite 0 (16 + i) (after b3 callS).mem = some (.reg .r12, i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b3 callS).mem = some (.reg .r13, i)) ∧
-    (∀ i < 8, findWrite 0 (32 + i) (after b3 callS).mem = some (.lit 0, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (32 + i) (after b3 callS).mem = some (.lit 0, i)) := by native_decide
 
 public theorem ok_some : EpiOk 96 slots (after b6 (after b4 storeS)) = true ∧
     (∀ w ∈ (after b6 (after b4 storeS)).mem, w.r = 1 ∧ w.off + w.n ≤ 40) ∧
@@ -79,10 +79,10 @@ public theorem ok_some : EpiOk 96 slots (after b6 (after b4 storeS)) = true ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b6 (after b4 storeS)).mem = some (.load 0 40 8, i)) ∧
     (∀ i < 8, findWrite 1 (16 + i) (after b6 (after b4 storeS)).mem = some (.reg .r15, i)) ∧
     (∀ i < 8, findWrite 1 (24 + i) (after b6 (after b4 storeS)).mem = some (.reg .r12, i)) ∧
-    (∀ i < 8, findWrite 1 (32 + i) (after b6 (after b4 storeS)).mem = some (.reg .r13, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (32 + i) (after b6 (after b4 storeS)).mem = some (.reg .r13, i)) := by native_decide
 
 public theorem ok_none : EpiOk 96 slots (after b6 (after b5 rejectS)) = true ∧
     (∀ w ∈ (after b6 (after b5 rejectS)).mem, w.r = 1 ∧ w.off + w.n ≤ 40) ∧
-    (∀ i < 8, findWrite 1 i (after b6 (after b5 rejectS)).mem = some (.lit 0, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 i (after b6 (after b5 rejectS)).mem = some (.lit 0, i)) := by native_decide
 
 end NativeRustcVmX64.Transcript.ReadDigest

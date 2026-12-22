@@ -76,7 +76,7 @@ private theorem epi (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelScal
   simp only [restores, Bool.and_eq_true, beq_iff_eq] at hrest
   obtain ⟨hregs, hsp'⟩ := hrest
   have hr : s.pc = retOf m0 := by
-    refine hc.trans (load_ret (stackOk_mono hpre.1 (by decide)) fun j hj ↦ hb.same _ (fun hout ↦ ?_))
+    refine hc.trans (load_ret (stackOk_mono hpre.1 (by native_decide)) fun j hj ↦ hb.same _ (fun hout ↦ ?_))
     have he : (rspOf m0 + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat + j := by
       apply toNat_add_ofNat
       have := hn.top
@@ -125,13 +125,13 @@ private theorem plain_pre {m0 s : MachineData} (hpre : EqKernelScaledPre m0) (hb
   have capN : (BitVec.ofNat 64 (len m0)).toNat = len m0 := rfl
   unfold EqKernelPre SliceOk
   simp only [hi, hn', ho, hc, plN, capN]
-  refine ⟨stackOk_call hpre.1 hb.kept hs (by decide), by omega,
+  refine ⟨stackOk_call hpre.1 hb.kept hs (by native_decide), by omega,
     ⟨⟨fun i h ↦ hb.kept _ (hpre.2.2.1.1.1 i (Nat.lt_of_lt_of_le h (Nat.mul_le_mul_left 24 pil))), ?_⟩, ?_⟩,
     ⟨⟨fun _ h ↦ hb.kept _ (hpre.2.2.2.1.1.1 _ h), hn.ow⟩,
-      callee_off hn hs (by decide) hpre.2.2.2.1.2⟩, ?_⟩
+      callee_off hn hs (by native_decide) hpre.2.2.2.1.2⟩, ?_⟩
   · unfold NoWrap; have := hn.pw; omega
   · unfold OffStack Apart
-    rw [callee_base hn hs (show eqKernelStack ≤ 296 by decide), show eqKernelStack = 296 from rfl]
+    rw [callee_base hn hs (show eqKernelStack ≤ 296 by native_decide), show eqKernelStack = 296 from rfl]
     have := hn.ps; have := hn.rsp
     omega
   · unfold Apart
@@ -183,7 +183,7 @@ private theorem entry (hp : Placed code k)
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b1Offset) ∧ Plain m0 s.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hn := nums hpre
-  have hS : StackOk m0 112 := stackOk_mono hpre.1 (by decide)
+  have hS : StackOk m0 112 := stackOk_mono hpre.1 (by native_decide)
   let E := frameEnv m0 m0 112 (fun _ ↦ 0) (Host.addrOf (k + b1Offset)).toBitVec
   have he : E.WF := frame_wf hS fun _ h ↦ h
   have hm : Match E (frameS 112) m0 := match_frame
@@ -208,7 +208,7 @@ private theorem entry (hp : Placed code k)
   have ho : reg s.data .rdx = out m0 := hm1.regs .rdx _ hdx
   have hc : reg s.data .rcx = BitVec.ofNat 64 (len m0) := hm1.regs .rcx _ hcx
   have hp1' := plain_pre hpre hb1 hs hi hn' ho hc
-  have hout := wordAt_of_write hm1 (r := 0) (o := 16) (b := fb m0) (sz := 120) rfl (by decide) wo
+  have hout := wordAt_of_write hm1 (r := 0) (o := 16) (b := fb m0) (sz := 120) rfl (by native_decide) wo
   have eout : (Sym.reg .rdx).eval E = out m0 := rfl
   rw [eout] at hout
   refine call_then hp1 hek hp1' fun s' hp2 hrsp hpost ↦ ?_
@@ -270,7 +270,7 @@ private theorem after_plain (hp : Placed code k)
   have hbT := hI.body.of_mem hd2
   have hsT : rspOf t.data = fb m0 + BitVec.ofInt 64 8 := (rk2 .rsp (by simp)).trans ((rk1 .rsp (by simp)).trans hI.rsp)
   by_cases h : np m0 < 9
-  · have hl : label_11Offset = b16Offset := by decide
+  · have hl : label_11Offset = b16Offset := by native_decide
     have hp2 : t.pc = Labels.label label_11 := by simpa only [h, ↓reduceIte] using hp2
     refine epi hp hpre (by simpa only [hl] using hp2.trans (hp.label label_11_at)) hbT hsT
       (hm2.regs .rax _ hax) (hm2.regs .rdx _ hdx) ?_
@@ -290,7 +290,7 @@ private theorem after_plain (hp : Placed code k)
     have rT (r : Reg64) (hr : r ∈ [.rbx, .rbp, .r13, .r14]) (hr' : r ∈ keptLoop) : reg t.data r = reg st.data r :=
       (rk2 r (List.mem_cons_of_mem _ hr)).trans (rk1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr')))
     have rk3 := regs_eq_of hmT hm3 r3
-    have hB := hbT.of_frame hn hm3 he2 w3 (by decide)
+    have hB := hbT.of_frame hn hm3 he2 w3 (by native_decide)
     have e8 : (Sym.reg .rdx).eval E2 = BitVec.ofNat 64 (2 ^ np m0) := hm2.regs .rdx _ hdx
     have e24 : (Sym.bin .add .W64 (.reg .r13) (ofsS .rbp)).eval E2 = coordPtr m0 (np m0) := by
       rw [eval_add, eval_reg, ofs_eval ((rk2 .rbp (by simp)).trans hrbp)]
@@ -298,8 +298,8 @@ private theorem after_plain (hp : Placed code k)
     have hu14 : (Sym.bin .add .W64 (.reg .r13) (ofsS .r14)).eval E2 = coordPtr m0 8 := by
       rw [eval_add, eval_reg, ofs_eval ((rT .r14 (by simp) (by simp [keptLoop])).trans (h8 ▸ hI.r14))]
       exact congrArg (· + BitVec.ofNat 64 (24 * 8)) ((rT .r13 (by simp) (by simp [keptLoop])).trans hI.r13)
-    have hw8 := wordAt_of_write hm3 (r := 0) (o := 8) (b := fb m0) rfl (by decide) w8
-    have hw24 := wordAt_of_write hm3 (r := 0) (o := 24) (b := fb m0) rfl (by decide) w24
+    have hw8 := wordAt_of_write hm3 (r := 0) (o := 8) (b := fb m0) rfl (by native_decide) w8
+    have hw24 := wordAt_of_write hm3 (r := 0) (o := 24) (b := fb m0) rfl (by native_decide) w24
     rw [e8] at hw8
     rw [e24] at hw24
     have wo : WordAt t.data.dmem (fb m0 + BitVec.ofNat 64 16) (UInt64.ofBitVec (out m0)) := by
@@ -327,7 +327,7 @@ private theorem after_plain (hp : Placed code k)
       have e := addr_out hn hcap
       have := hn.os; have := hn.fbv; have := hn.rsp; have := hn.top
       exact (frame_block hm3 he2 w3 (by rw [e]; omega)).trans (by rw [hd2])
-    have hl : label_4Offset = b6Offset := by decide
+    have hl : label_4Offset = b6Offset := by native_decide
     refine Eventually.bind (levels hp hfill hmul hpre (np m0 - 8) 8 le_rfl (by omega) ?_ hIu)
       fun v ⟨hv, hvI⟩ ↦ finish_levels hp hpre hv hvI
     simpa only [show 8 ≠ np m0 by omega, ↓reduceIte, hl] using hp4.trans (hp.label label_4_at)

@@ -17,9 +17,9 @@ abbrev slots : List (Nat × XReg) :=
   [(32, .X30), (40, .X25), (48, .X24), (56, .X23), (64, .X22), (72, .X21), (80, .X20), (88, .X19)]
 
 abbrev keep : List XReg := [.X26, .X27, .X28, .X29]
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 96 := by decide
-theorem slots_ge : ∀ p ∈ slots, 32 ≤ p.1 := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 96 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 32 ≤ p.1 := by native_decide
 
 abbrev output (m : MachineData) := m.regs.X4.toBitVec
 abbrev outs (m : MachineData) := InRange (output m) formBufBytes
@@ -40,9 +40,9 @@ theorem tsp_end {m : MachineData} (h : m.regs.X0.toNat < NativeRustcVm.Data.tupl
     (tsp m).start + (tsp m).len ≤ 727 := by
   rw [tsp_eq h]; exact tuple_end_le _ h
 
-theorem frame_le : 96 ≤ blockFormStack := by decide
-theorem terms_le : 96 + formTermsStack ≤ blockFormStack := by decide
-theorem scaled_le : 96 + formBufAddScaledStack ≤ blockFormStack := by decide
+theorem frame_le : 96 ≤ blockFormStack := by native_decide
+theorem terms_le : 96 + formTermsStack ≤ blockFormStack := by native_decide
+theorem scaled_le : 96 + formBufAddScaledStack ≤ blockFormStack := by native_decide
 
 structure Inv (m : MachineData) (j : Nat) (st : MachineData) : Prop where
   frame : Frame m st

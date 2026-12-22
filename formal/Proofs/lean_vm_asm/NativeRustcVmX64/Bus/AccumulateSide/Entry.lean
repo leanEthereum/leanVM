@@ -33,13 +33,13 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
     · exact h.argsIn.1
     · exact h.slIn.1)
   have hsl : env.load 1 8 8 = stackArg m0 1 :=
-    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 8) (n := 80) rfl (argWord0 h (i := 1) (by decide))
+    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 8) (n := 80) rfl (argWord0 h (i := 1) (by native_decide))
   have hfw : env.load 2 8 8 = BitVec.ofNat 64 SL.framework.size :=
     load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 2) (o := 8) (n := 968) rfl h.fw.2
   have hfp : env.load 1 24 8 = stackArg m0 3 :=
-    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 24) (n := 80) rfl (argWord0 h (i := 3) (by decide))
+    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 24) (n := 80) rfl (argWord0 h (i := 3) (by native_decide))
   have hpt : env.load 1 56 8 = stackArg m0 7 :=
-    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 56) (n := 80) rfl (argWord0 h (i := 7) (by decide))
+    load_ofMachine (vs := fun _ ↦ 0) (ret := 0) (r := 1) (o := 56) (n := 80) rfl (argWord0 h (i := 7) (by native_decide))
   have hb : (fwRaw.eval env).toNat = SL.framework.size := by
     change (env.load 2 8 8).toNat = _
     rw [hfw, bvNat (by have := h.fw.1; omega)]
@@ -71,8 +71,8 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
   have hr : exec b0 entryS = some (prologue.out, .cond (zeroQ minS) label_3) := prologue.run
   refine exec_then_ro (infix_of b0_in_code (by simp [b0]) hp) hr hwf nofun hmatch
     fun st hm hpc ↦ ?_
-  have hpro : ProOk F 8 slots prologue.out = true := by decide +kernel
-  have hw : prologue.out.mem.all (fun w ↦ w.r == 0) = true := by decide +kernel
+  have hpro : ProOk F 8 slots prologue.out = true := by native_decide
+  have hw : prologue.out.mem.all (fun w ↦ w.r == 0) = true := by native_decide
   have hf : Frame m0 F slots 8 st.data := prologue_frame h hwf hm hpro hw
   have hH : Holds ((fb m0, F + 8) :: rs) V
       (frontArgs ++ [(bits 1 56, 8), (.lit 8, 9), (.lit 0, 13), (.lit 0, 14), (.lit 0, 15)]) m0 := by
@@ -81,8 +81,8 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
       (holds_cons rfl (holds_cons rfl (holds_cons rfl (holds_nil _ _ _)))))))))))
     change U (env.load 1 56 8) = U (stackArg m0 7)
     rw [hpt]
-  have hkeep := Holds.after (sz := [296, 80, 968]) (D' := savedEntry) rfl hH (by decide) hm
-    (by decide +kernel)
+  have hkeep := Holds.after (sz := [296, 80, 968]) (D' := savedEntry) rfl hH (by native_decide) hm
+    (by native_decide)
   have hget (s x : Sym) (hs : loc0 s = true)
       (hc' : content [296, 80, 968] prologue.out s = some x) :
       tval [(fb m0, F + 8)] st.data s = U (x.eval env) := by
@@ -94,10 +94,10 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) :
     · rw [hget (Lw 64) fwS rfl (by rfl), hc]; rfl
     · rw [hget (Rg .r15) baseS rfl (by rfl), hbase]; rfl
     · rw [hget (Lw 8) minS rfl (by rfl), bv_eq hmin]; rfl
-  have hall := (Holds.reg0 (rs' := [(fb m0, F + 8)]) hkeep (by decide) rfl).append hnew
+  have hall := (Holds.reg0 (rs' := [(fb m0, F + 8)]) hkeep (by native_decide) rfl).append hnew
   refine .done _ ⟨?_, ⟨hf, fun q hq ↦ hm.get?_mem0_ro hwf
     (fun hW ↦ hq (.inr (written_stack h hw (belowRet_of_pro hpro) hW))),
-    hall.mono (by decide)⟩⟩
+    hall.mono (by native_decide)⟩⟩
   simp only [PcOk] at hpc
   rw [eval_zero, hmin] at hpc
   by_cases hn : cA SL m0 = 0

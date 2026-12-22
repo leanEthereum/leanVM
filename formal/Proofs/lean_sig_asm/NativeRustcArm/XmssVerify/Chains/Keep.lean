@@ -161,11 +161,11 @@ theorem copy20 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
       have := BytesAt.slice h c n
       rwa [addr_add_add] at this
   have h1 := bytesAt_write_load hm hb (by omega) hw1 (bs := bs.take 8) (by simp [hlen])
-    (by decide) (by simpa using sl 0 8)
+    (by native_decide) (by simpa using sl 0 8)
   have h2 := bytesAt_write_load hm hb (by omega) hw2 (bs := (bs.drop 8).take 8) (by simp [hlen])
-    (by decide) (sl 8 8)
+    (by native_decide) (sl 8 8)
   have h3 := bytesAt_write_load hm hb (by omega) hw3 (bs := bs.drop 16) (by simp [hlen])
-    (by decide) (by simpa [List.take_of_length_le, hlen] using sl 16 4)
+    (by native_decide) (by simpa [List.take_of_length_le, hlen] using sl 16 4)
   rw [split20 bs]
   refine BytesAt.append h1 (BytesAt.append ?_ ?_)
   · rw [List.length_take, Nat.min_eq_left (by omega), addr_add_add]

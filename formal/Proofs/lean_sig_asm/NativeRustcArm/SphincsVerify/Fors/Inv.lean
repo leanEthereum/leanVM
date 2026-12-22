@@ -155,7 +155,7 @@ theorem Fix.of_block {m m₁ : MachineData} {S : SState} (h : Fix r m)
 
 omit [Labels] in
 theorem Fix.of_saved {m₁ m₂ : MachineData} (h : Fix r m₁) (hS : Saved m₁ m₂) : Fix r m₂ :=
-  ⟨regIs_of_saved hS (by decide) h.x20, regIs_of_saved hS (by decide) h.x24⟩
+  ⟨regIs_of_saved hS (by native_decide) h.x20, regIs_of_saved hS (by native_decide) h.x24⟩
 
 theorem BeIn.keep {m m₁ : MachineData} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {S : SState} (hm : Match (Env.ofMachine m rs vars) S m₁) {x : XReg}
@@ -197,9 +197,9 @@ theorem LeafRegs.of_block {m m₁ : MachineData} {S : SState}
 omit [Labels] in
 theorem LeafRegs.of_saved {m₁ m₂ : MachineData} (h : LeafRegs r c m₁)
     (hS : Saved m₁ m₂) : LeafRegs r c m₂ :=
-  ⟨h.fix.of_saved hS, regIs_of_saved hS (by decide) h.x19, regIs_of_saved hS (by decide) h.x21,
-    regIs_of_saved hS (by decide) h.x22, BeIn.of_saved hS (by decide) h.x23,
-    regIs_of_saved hS (by decide) h.x25, regIs_of_saved hS (by decide) h.x26⟩
+  ⟨h.fix.of_saved hS, regIs_of_saved hS (by native_decide) h.x19, regIs_of_saved hS (by native_decide) h.x21,
+    regIs_of_saved hS (by native_decide) h.x22, BeIn.of_saved hS (by native_decide) h.x23,
+    regIs_of_saved hS (by native_decide) h.x25, regIs_of_saved hS (by native_decide) h.x26⟩
 
 omit [Labels] in
 /-- `PK.seed` in the frame. -/

@@ -59,17 +59,17 @@ end
 public section
 
 theorem nb_val : ∀ W, W < 65 → nbF (BitVec.ofNat 64 (8 * W)) = BitVec.ofNat 64 (8 * W / 136) := by
-  decide +kernel
+  native_decide
 
 theorem pad_val : ∀ W, W < 65 → raxF (BitVec.ofNat 64 (8 * W)) = BitVec.ofNat 64 1 ∧
     r14F (BitVec.ofNat 64 (8 * W)) = BitVec.ofNat 64 (8 * W % 136) := by
-  decide +kernel
+  native_decide
 
 theorem n17_val : ∀ n, n < 4 → n17F (BitVec.ofNat 64 n) = BitVec.ofNat 64 (17 * n) := by
-  decide +kernel
+  native_decide
 
 theorem n136_val : ∀ n, n < 4 → n136F (BitVec.ofNat 64 n) = BitVec.ofNat 64 (136 * n) := by
-  decide +kernel
+  native_decide
 
 /-! ## The last state -/
 
@@ -85,7 +85,7 @@ theorem last_lane (A : KeccakState) (w : Nat → UInt64) (n len : Nat) (hl : len
   have h8 : len % 136 % 8 = 0 := by omega
   rw [Native.Keccak.Proof.lane_xorRate _ _ hi]
   simp only [pre, padLane, h8, Nat.mul_zero]
-  have h1 : (1 : UInt64) <<< (0 : Nat).toUInt64 = 1 := by decide
+  have h1 : (1 : UInt64) <<< (0 : Nat).toUInt64 = 1 := by native_decide
   rw [h1]
   by_cases h16 : i = 16
   · subst h16

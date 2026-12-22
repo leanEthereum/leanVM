@@ -29,7 +29,7 @@ theorem exit (hp : Placed code k) (h : VerifyLayerPre a s c m0) {st : MachineSta
   have hwf := wf_fr h hb
   refine exec_at (blk hp b76_in_code (by simp [b76])) e76 hwf hpc (match_fr h hb)
     fun st' hm hpc' ↦ Eventually.done _ ?_
-  obtain ⟨hret, hsv⟩ := Fr.exit hb hm hwf (by decide)
+  obtain ⟨hret, hsv⟩ := Fr.exit hb hm hwf (by native_decide)
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq hwf rfl
   have h0 : st'.data.regs.X0 = st.data.regs.X0 := UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
   refine ⟨hpc'.trans hret, h0.trans hx, fun c' s' hr ↦ hd ▸ hok c' s' hr, ?_, hsv⟩
@@ -49,9 +49,9 @@ theorem reject (hp : Placed code k) (h : VerifyLayerPre a s c m0) {st : MachineS
   have hwf := wf_fr h hb
   refine exec_at (blk hp b75_in_code (by simp [b75])) e75 hwf hpc (match_fr h hb)
     fun st' hm hpc' ↦ ?_
-  have hnext : b75Offset + b75.length = b76Offset := by decide
+  have hnext : b75Offset + b75.length = b76Offset := by native_decide
   simp only [PcOk, Nat.add_assoc, hnext] at hpc'
-  refine exit hp h hpc' (hb.block h hm rfl (by decide)) ?_ fun _ _ he ↦ by rw [hr] at he; cases he
+  refine exit hp h hpc' (hb.block h hm rfl (by native_decide)) ?_ fun _ _ he ↦ by rw [hr] at he; cases he
   rw [hr]
   exact UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
 

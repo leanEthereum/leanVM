@@ -88,7 +88,7 @@ theorem length_slice {b : List UInt8} {off len : Nat} (h : off + len ≤ b.lengt
 
 theorem sigLayerOff_le {l : Nat} (hl : l < 3) :
     sigLayerOff l + 804 + 20 * layerHeights.getD l 0 ≤ 6772 := by
-  interval_cases l <;> decide
+  interval_cases l <;> native_decide
 
 namespace SigMemBytes
 

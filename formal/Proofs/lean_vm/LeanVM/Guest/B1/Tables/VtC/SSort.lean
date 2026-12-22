@@ -217,7 +217,7 @@ theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v)
     rw [g9, hpkv, e8, mul_assoc, mul_inv_cancel₀ hk0, mul_one]
   have e12 : σ (.n (v + 12)) = gen ^ d := by
     rw [g11, e10, g10, pow_succ, mul_assoc, mul_comm gen, ← pow_one gen,
-      vt_wInv (W := 9223372036854775821) (b := 1) (by decide +kernel), mul_one]
+      vt_wInv (W := 9223372036854775821) (b := 1) (by native_decide), mul_one]
   obtain ⟨q1, q2, q3⟩ := g12
   obtain ⟨hrc12, -⟩ := rc_holds (κ := 14) hlow q1 q2 q3 e12 (by rw [g8, vtWRank_gen]) hd
     (by norm_num)

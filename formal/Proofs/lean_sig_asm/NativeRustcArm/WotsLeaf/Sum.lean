@@ -156,7 +156,7 @@ omit [Labels] in
 theorem nib_u8 : ∀ n < 256,
     ((UInt8.ofNat n >>> (4 : Nat).toUInt8) &&& 15 = UInt8.ofNat (n / 16)) ∧
     ((UInt8.ofNat n >>> (0 : Nat).toUInt8) &&& 15 = UInt8.ofNat (n % 16)) := by
-  decide +kernel
+  native_decide
 
 omit [Labels] in
 /-- **A digit** is the nibble of the digest byte it is. -/
@@ -180,7 +180,7 @@ theorem digOf_getElem {m0 m : MachineData} (hd : BytesAt m.dmem (frA m0 + BitVec
   rcases Nat.mod_two_eq_zero_or_one i with h0 | h1
   · simp only [h0, beq_self_eq_true, ↓reduceIte, Nat.mul_zero, Nat.sub_zero]
     exact hn.1
-  · simp only [h1, show ¬ ((1 : Nat) == 0) = true by decide, Nat.mul_one, Nat.sub_self]
+  · simp only [h1, show ¬ ((1 : Nat) == 0) = true by native_decide, Nat.mul_one, Nat.sub_self]
     exact hn.2
 
 end
@@ -190,7 +190,7 @@ public section
 variable [Host] {k : Nat}
 
 omit [Host] in
-theorem slot_ge : ∀ q ∈ slotList, 2240 ≤ q.1 ∧ q.1 + 8 ≤ 2336 := by decide
+theorem slot_ge : ∀ q ∈ slotList, 2240 ≤ q.1 ∧ q.1 + 8 ≤ 2336 := by native_decide
 
 omit [Host] in
 theorem b1_ex : ∃ S E L, exec b1 s1 = some (S, .cond (.not (.cmp .eq .W64 E (.lit 375))) label_21) ∧
@@ -272,7 +272,7 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
       · intro hh
         have := congrArg BitVec.toNat hh
         simp only [BitVec.toNat_ofNat] at this
-        rw [Nat.mod_eq_of_lt hS64, Nat.mod_eq_of_lt (by decide)] at this
+        rw [Nat.mod_eq_of_lt hS64, Nat.mod_eq_of_lt (by native_decide)] at this
         exact this
       · intro hh
         rw [hh]
@@ -352,12 +352,12 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
       · exact hcs 12 _ hH.c12 (by simp [layerW]) (by simp [layerW])
       · exact hcs 0 _ hH.c0 (by simp [Sphincs.be64]) (by simp [Sphincs.be64])
       · exact hcs 8 _ hH.c8 (by simp [Sphincs.be32]) (by simp [Sphincs.be32])
-      · have := bytesAt_write_val hm2 hbr (by decide) hcv.1
+      · have := bytesAt_write_val hm2 hbr (by native_decide) hcv.1
         rw [ev, env_load_eq, baseK1, hk0] at this
         have e : layerW (keyOfMem m0.dmem (keyA m0)).layer = (List.range 4).map (byteOf
             (BitVec.ofNat 64 (leNat (bytesOf m.dmem (keyA m0) 1)))) := by rw [← hkey]; rfl
         rw [e]; exact this
-      · have := bytesAt_write_val hm2 hbr (by decide) hcv.2.1
+      · have := bytesAt_write_val hm2 hbr (by native_decide) hcv.2.1
         rw [show Sym.eval (Env.ofMachine m (regsK m0)) (.un .rev .W64 (.load 1 8 8)) =
           UnOp.apply .rev .W64 ((Env.ofMachine m (regsK m0)).load 1 8 8) from rfl, bytes_rev64,
           uint64_ofBitVec_load, baseK1] at this
@@ -365,7 +365,7 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
             (UInt64.ofNat (leNat (bytesOf m.dmem (keyA m0 + BitVec.ofNat 64 8) 8))) := by
           rw [← hkey]; rfl
         rw [e]; exact this
-      · have := bytesAt_write_val hm2 hbr (by decide) hcv.2.2
+      · have := bytesAt_write_val hm2 hbr (by native_decide) hcv.2.2
         rw [show Sym.eval (Env.ofMachine m (regsK m0)) (.un .rev .W32 (.load 1 16 4)) =
           UnOp.apply .rev .W32 ((Env.ofMachine m (regsK m0)).load 1 16 4) from rfl, bytes_rev32,
           uint32_ofNat_load, baseK1] at this

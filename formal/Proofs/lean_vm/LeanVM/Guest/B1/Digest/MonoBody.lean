@@ -59,7 +59,7 @@ noncomputable def mbMap : Map MbName := mb_map%
 
 /-- **`child_claim_list_mono`'s core function is linked to `mbRef`**, calls included. -/
 theorem mb_linked : mbMap.checkC Fn.«child_claim_list_mono».core mbRef = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_mono`'s core IR gives its meaning**, its calls the program's. -/
 theorem child_claim_list_mono_fwd {rd : Reader} {args rets : List E}

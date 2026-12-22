@@ -38,11 +38,11 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 theorem kcCs_length (S : KeccakState) : (kcCs S).length = keccakOutputWords := by
   rw [kcCs, List.length_take, kcPowers_length]
-  decide +kernel
+  native_decide
 
 theorem kcEs_length (S : KeccakState) : (kcEs S).length = keccakInputWords := by
   rw [kcEs, List.length_drop, kcPowers_length]
-  decide +kernel
+  native_decide
 
 namespace ChildSegs
 
@@ -62,7 +62,7 @@ theorem tau_bounds (hbl : bytecode.length = 2 ^ 23) : 9 ≤ S.τ ∧ S.τ ≤ 24
   have hl : S.rowsN.length = 6 := S.hrowsL
   generalize S.rowsN = l at hl ⊢
   match l, hl with
-  | [_, _, _, _, _, _], _ => exact le_max_of_le_right (by decide +kernel)
+  | [_, _, _, _, _, _], _ => exact le_max_of_le_right (by native_decide)
 
 /-- **`keccak_claims` on the honest child**: its weights and sums the honest ones, its end sponge `kcSt`'s. -/
 theorem kc_hon (hbl : bytecode.length = 2 ^ 23) :

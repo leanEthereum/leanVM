@@ -45,7 +45,7 @@ theorem q226_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {x : Sym}
   show UnOp.apply (.ubfm 7 63) .W64 (BinOp.apply .umulh .W64 (x.eval env) (env.regs .X8)) = 0
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, low_W64, ext_W64]
-  rw [evalUBFM_lsr _ (by decide), BitVec.toNat_ushiftRight, umulh_toNat, h8,
+  rw [evalUBFM_lsr _ (by native_decide), BitVec.toNat_ushiftRight, umulh_toNat, h8,
     BitVec.toNat_ofNat]
   simp only [magic, Nat.shiftRight_eq_div_pow]
   rw [show (0 : BitVec 64).toNat = 0 from rfl]
@@ -106,7 +106,7 @@ theorem storeAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 6
   show BinOp.apply .add .W64 (env.regs .X12) (UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64
     (BinOp.apply .mul .W64 ((q226 (.reg .X16)).eval env) (env.regs .X15))) = _
   rw [hq]
-  rw [mul_zero_left, show UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64 0 = 0 by decide]
+  rw [mul_zero_left, show UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64 0 = 0 by native_decide]
   apply BitVec.eq_of_toNat_eq
   rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl]
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, h12, off, BitVec.toNat_ofNat]

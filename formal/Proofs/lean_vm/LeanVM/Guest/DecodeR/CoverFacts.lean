@@ -63,7 +63,7 @@ theorem total_lt {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ}
 variable {input : PublicInput} {t : Execution guestProgram}
 
 theorem memOk_valid (hv : ValidExecution guestProgram input t) : MemOk t.memory.read :=
-  ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+  ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by native_decide), t.memory, rfl⟩
 
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s certificate), on
 its memory, the decoder's obligations holding. -/

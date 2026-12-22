@@ -301,7 +301,7 @@ def section_fns(S):
 def placed_theorems(S, idx_of):
     return "\n".join(
         f"theorem placed_{name} : Placed {code} (flatOffsetOf realSecs {idx_of[sym]}) :=\n"
-        f"  placed_real (m := {idx_of[sym]}) (by decide)"
+        f"  placed_real (m := {idx_of[sym]}) (by native_decide)"
         for sym, code, name in section_fns(S)
     )
 
@@ -349,7 +349,7 @@ def subslice_proof(p, hyp, reg, expr, off, size):
     """`{p}_{reg}` points `off` bytes into the signature buffer, whose bytes there are `expr`."""
     return f"""  have {hyp} : BytesAt {p}_dmem {p}_{reg}.toBitVec {expr} := by
     have hs := bytesAt_subslice hsigB (off := {off}) (len := {size}) (by rw [hsigListLen]; omega)
-    have ha : {p}_{reg}.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {off} := by decide
+    have ha : {p}_{reg}.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {off} := by native_decide
     rw [ha]; unfold {expr}; exact hs
 """
 
@@ -367,9 +367,9 @@ def table_addr_theorem(t, vaddr, m):
     """`real_<key>Addr`: the address the end theorem names for table `t` is `vaddr`, the start of
     section `m`."""
     return f"""theorem real_{t['key']}Addr : {t['addr']} = ({vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {m}) (by decide)
+  have hp := placed_real (m := {m}) (by native_decide)
   have hlab := hp.label (j := 0) (l := {t['label']}) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {m}) (by decide)
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {m}) (by native_decide)
   change (Labels.label {t['label']}).toBitVec = _
   rw [hlab, Nat.add_zero]
   change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {m})).toBitVec = _
@@ -479,7 +479,7 @@ private theorem {p}_premises :
   have hrcLen : roundConstsBytes.length = 192 := roundConstsSize_eq
 {tbl_len}  have hgot1Len : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hgot2Len : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have hretLen : (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)).length = 8 := by native_decide
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
   have hsigListLen : {sig_expr}.length = sigSize := {sig_len_thm}
@@ -767,7 +767,7 @@ def emit_x64_lean(
         sizes = fn_sizes[sym]
         size_defs.append(f"private def instrSizes{idx} : List Nat := {fmt_list(sizes)}")
         size_defs.append(
-            f"private theorem instrSizes{idx}_fit : instrSizesFit {lean_code} instrSizes{idx} = true := by decide +kernel")
+            f"private theorem instrSizes{idx}_fit : instrSizesFit {lean_code} instrSizes{idx} = true := by native_decide")
         raw_secs.append((
             vaddr,
             sym,
@@ -952,17 +952,17 @@ private def realGotSlot (l : Kraken.Label) : Int64 :=
   else 0
 
 set_option maxRecDepth 20000 in
-private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
+private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by native_decide
 set_option maxRecDepth 20000 in
 private theorem realLabels_nodup : (progLabels realProg).Nodup :=
-  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
+  nodup_of_labelKeys (allDistinct_sound (by native_decide))
 
 instance realHost : Host where
   prog := realProg
   layout := realLayout
   gotSlot := realGotSlot
   addr_determines_offset :=
-    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
+    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by native_decide) rfl realSecs_ok
 
 private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
     Placed realSecs[m].prog (flatOffsetOf realSecs m) := by
@@ -990,9 +990,9 @@ private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
 {placed_theorems(S, idx_of)}
 
 theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {idx_of['rc']}) (by decide)
+  have hp := placed_real (m := {idx_of['rc']}) (by native_decide)
   have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by decide)
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by native_decide)
   change (Labels.label roundConstantsLabel).toBitVec = _
   rw [hlab, Nat.add_zero]
   change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
@@ -1242,19 +1242,19 @@ private def realProg : Program := flattenProg (ConstExpr.int64 0) realSecs
 private def realLayout : Layout :=
   {{ start := flatStartAddr realSecs,
      instrSize := fun _ => 4,
-     instrSize_pos := fun _ => by decide }}
+     instrSize_pos := fun _ => by native_decide }}
 
 set_option maxRecDepth 20000 in
-private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
+private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by native_decide
 set_option maxRecDepth 20000 in
 private theorem realLabels_nodup : (progLabels realProg).Nodup :=
-  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
+  nodup_of_labelKeys (allDistinct_sound (by native_decide))
 
 instance realHost : NativeRustcArm.Host where
   prog := realProg
   layout := realLayout
   addr_determines_offset :=
-    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
+    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by native_decide) rfl realSecs_ok
 
 private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
     Placed realSecs[m].prog (flatOffsetOf realSecs m) := by
@@ -1282,9 +1282,9 @@ private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
 {placed_theorems(S, idx_of)}
 
 theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {idx_of['rc']}) (by decide)
+  have hp := placed_real (m := {idx_of['rc']}) (by native_decide)
   have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by decide)
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by native_decide)
   change (Labels.label roundConstantsLabel).toBitVec = _
   rw [hlab, Nat.add_zero]
   change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _

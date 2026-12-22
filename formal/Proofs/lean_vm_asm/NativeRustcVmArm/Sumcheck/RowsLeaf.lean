@@ -112,7 +112,7 @@ private theorem empty30 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : Mac
   refine exec_at (infix_of b30_in_code (by simp [b30]) hp) exit_b30 hf hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨hok, hmem, h0, h1s⟩ := ok_b30
   obtain ⟨hc', -⟩ := hc.step0 hf hm hm' hok rfl hmem
-  have h1' : st'.data.regs.X1 = st.data.regs.X1 := keepRegs hm hm' (by decide) h1s .X1 (by simp)
+  have h1' : st'.data.regs.X1 = st.data.regs.X1 := keepRegs hm hm' (by native_decide) h1s .X1 (by simp)
   refine .done _ ⟨?_, ?_, ?_, hc'.same, hc'.sv⟩
   · simp only [PcOk] at hpc'
     rw [hpc', retOf, retOf, hc'.x30]
@@ -146,9 +146,9 @@ private theorem setupCopy (hp : Placed code c) (rwds : Rw (q := q) (rows := rows
   have hend := rowEnd_le fd.hk fd.hlen
   rw [Nat.add_mul, Nat.one_mul] at hend
   have hload8 : (Sym.load 0 8 8).eval e = BitVec.ofNat 64 rows.bytes.length :=
-    loadR fd.g hc (by decide) rwds.w8
+    loadR fd.g hc (by native_decide) rwds.w8
   have hload0 : (Sym.load 0 0 8).eval e = P := by
-    exact (loadR fd.g hc (by decide) rwds.w0).trans (UInt64.toBitVec_ofBitVec P)
+    exact (loadR fd.g hc (by native_decide) rwds.w0).trans (UInt64.toBitVec_ofBitVec P)
   have hc8 : (Sym.reg .X8).eval e = BitVec.ofNat 64 k := h8
   have hc9 : (Sym.reg .X9).eval e = BitVec.ofNat 64 rows.zeros := h9
   have hc10 : (Sym.reg .X10).eval e = BitVec.ofNat 64 rows.row := h10
@@ -229,9 +229,9 @@ private theorem found (hp : Placed code c) (rwds : Rw (q := q) (rows := rows) (m
   obtain ⟨hf, hm⟩ := rowsEnv fd.g hc h0
   have hW := fd.hW
   have hrw : (Sym.load 0 32 8).eval e = BitVec.ofNat 64 rows.row :=
-    loadR fd.g hc (by decide) rwds.w32
+    loadR fd.g hc (by native_decide) rwds.w32
   have hzw : (Sym.load 0 40 8).eval e = BitVec.ofNat 64 rows.zeros :=
-    loadR fd.g hc (by decide) rwds.w40
+    loadR fd.g hc (by native_decide) rwds.w40
   have hwidth : widthS.eval e = BitVec.ofNat 64 (rows.zeros + rows.row) := by
     change BinOp.apply .add .W64 ((Sym.load 0 32 8).eval e) ((Sym.load 0 40 8).eval e) = _
     rw [hrw, hzw, add64, ofNat_add, Nat.add_comm]
@@ -378,7 +378,7 @@ private theorem scanRows (hp : Placed code c) (g : Geo a q rows m0)
       by_cases hij : i = j
       · subst i; exact he
       · exact s.ne i (by omega)
-    have hcond := ofNat_beq (a := 8 * (rows.positions.size - j)) (b := 8) (by omega) (by decide)
+    have hcond := ofNat_beq (a := 8 * (rows.positions.size - j)) (b := 8) (by omega) (by native_decide)
     simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs,
       show (st'.data.regs.getXReg .X10).toBitVec = _ from hx10, CmpOp.apply, low_W64, hcond] at hpc''
     by_cases hlast : j + 1 = rows.positions.size
@@ -428,7 +428,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
   obtain ⟨hf, hm⟩ := rowsEnv g hc rfl
   let e := Env.ofMachine m0 [(rp m0, 48)]
   have hload : (Sym.load 0 24 8).eval e = BitVec.ofNat 64 rows.positions.size :=
-    loadR g hc (by decide) g.ra.positions_len
+    loadR g hc (by native_decide) g.ra.positions_len
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) exit_b0
     (show e.WF from hf) hpc (show Match e rowsS m0 from hm) fun st hm' hpc' ↦ ?_
   obtain ⟨hok, hmem, h8s, hk⟩ := ok_b0
@@ -438,7 +438,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
     (hm'.regs .X8 _ h8s).trans hload
   change PcOk e _ _ _ at hpc'
   simp only [PcOk, SBool.eval, hload, show (Sym.lit 0).eval e = 0#64 from rfl, CmpOp.apply, low_W64,
-    ofNat_beq (a := rows.positions.size) (b := 0) (by omega) (by decide)] at hpc'
+    ofNat_beq (a := rows.positions.size) (b := 0) (by omega) (by native_decide)] at hpc'
   by_cases hz : rows.positions.size = 0
   · have hp10 : st.pc = Host.addrOf (c + b10Offset) := by
       simpa only [hz, decide_true, ↓reduceIte, hp.label (j := b10Offset) label_9_at] using hpc'
@@ -448,7 +448,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
     exact none10 hp hp10 hc' hNone
   · have hp1 : st.pc = Host.addrOf (c + b0Offset + b0.length) := by
       simpa only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] using hpc'
-    have h0s : (after b0 rowsS).reg .X0 = some (.ptr 0 0) := by decide +kernel
+    have h0s : (after b0 rowsS).reg .X0 = some (.ptr 0 0) := by native_decide
     have hp_eval {d : MachineData} :
         (Sym.ptr 0 0).eval (Env.ofMachine d [(rp m0, 48)]) = rp m0 := by
       change rp m0 + 0#64 = rp m0
@@ -467,7 +467,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
       (hr' .X1 (by simp)).trans (hr .X1 (by simp)), (hr' .X2 (by simp)).trans (hr .X2 (by simp)),
       hm''.regs .X8 _ h8s1, ?_, ?_, by omega, fun i hi ↦ by omega⟩
     · exact (hm''.regs .X9 _ h9s).trans
-        ((loadR g hc' (by decide) g.ra.positions_ptr).trans (UInt64.toBitVec_ofBitVec q))
+        ((loadR g hc' (by native_decide) g.ra.positions_ptr).trans (UInt64.toBitVec_ofBitVec q))
     · have h' := hm''.regs .X10 _ h10s
       change st'.data.regs.X10.toBitVec = UnOp.apply (.ubfm 61 60) .W64 st.data.regs.X8.toBitVec at h'
       rw [h', hx8, lsl3, toNat_ofNat_lt (by omega)]

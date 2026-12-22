@@ -17,7 +17,7 @@ set_option Elab.async false
 
 /-- The round constants in rustc's data are Keccak's. -/
 public theorem Common.rc_data : dataAt NativeRustcArm.roundConstantsLabel NativeRustcArm.Common.rodata = some rcBytes := by
-  decide +kernel
+  native_decide
 
 public theorem rcTable_eq : rcTable = rcBytes := tableAt_of_dataAt Common.rc_data
 
@@ -25,7 +25,7 @@ public theorem rcTable_eq : rcTable = rcBytes := tableAt_of_dataAt Common.rc_dat
 public theorem RcAt.of_table [Labels] {m : MachineData} {n : Nat} (hb : BytesAt m.dmem rcAddr rcTable)
     (hw : NoWrap rcAddr rcTable.length) (ha : Apart rcAddr rcTable.length (stackBelow m n) n) :
     RcAt m n := by
-  have hlen : rcTable.length = 192 := by rw [rcTable_eq]; decide +kernel
+  have hlen : rcTable.length = 192 := by rw [rcTable_eq]; native_decide
   rw [hlen] at hw ha
   exact ⟨rcTable_eq ▸ hb, hw, ha⟩
 

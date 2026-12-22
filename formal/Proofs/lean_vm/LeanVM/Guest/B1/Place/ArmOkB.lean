@@ -20,31 +20,31 @@ theorem armOk6 :
     armExactOk (openStackedName 6) idx% «open_stacked__L6» = true ∧
       armMuteOk (openStackedName 6) idx% «open_stacked__L6» = true := by
   rw [← armExactOkR_eq, ← armMuteOkR_eq]
-  decide +kernel
+  native_decide
 
 theorem armOk7 :
     armExactOk (openStackedName 7) idx% «open_stacked__L7» = true ∧
       armMuteOk (openStackedName 7) idx% «open_stacked__L7» = true := by
   rw [← armExactOkR_eq, ← armMuteOkR_eq]
-  decide +kernel
+  native_decide
 
 theorem armOk8 :
     armExactOk (openStackedName 8) idx% «open_stacked__L8» = true ∧
       armMuteOk (openStackedName 8) idx% «open_stacked__L8» = true := by
   rw [← armExactOkR_eq, ← armMuteOkR_eq]
-  decide +kernel
+  native_decide
 
 theorem armOk9 :
     armExactOk (openStackedName 9) idx% «open_stacked__L9» = true ∧
       armMuteOk (openStackedName 9) idx% «open_stacked__L9» = true := by
   rw [← armExactOkR_eq, ← armMuteOkR_eq]
-  decide +kernel
+  native_decide
 
 theorem armOk10 :
     armExactOk (openStackedName 10) idx% «open_stacked__L10» = true ∧
       armMuteOk (openStackedName 10) idx% «open_stacked__L10» = true := by
   rw [← armExactOkR_eq, ← armMuteOkR_eq]
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Arm

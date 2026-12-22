@@ -222,9 +222,9 @@ theorem PlacedStep.run [Host] {s x P pc next} (h : PlacedStep s x P pc next)
   obtain ⟨S, hx, hp⟩ := hok.run
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hc ↦ cont st' S hm' hp hc
 
-theorem slots_ok : ∀ p ∈ slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+theorem slots_ok : ∀ p ∈ slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
 
-theorem freeRegs_slots : freeRegs slots = [] := by decide
+theorem freeRegs_slots : freeRegs slots = [] := by native_decide
 
 theorem KeptBut.reg_eq [Labels] {st st' : MachineData} {rs : List Reg64} {S : SState}
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}

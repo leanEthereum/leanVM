@@ -44,7 +44,7 @@ theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
   unfold osC osCF osCFWith B1.osBos
   rw [fsFast_eq]
   simp only [hK]
-  exact foldl_max_map_add0 _ _ _ _ (by decide)
+  exact foldl_max_map_add0 _ _ _ _ (by native_decide)
 
 /-- `osBosAt` at an arm is `osC`. -/
 theorem osBosAt_eq (μ : ℕ) :

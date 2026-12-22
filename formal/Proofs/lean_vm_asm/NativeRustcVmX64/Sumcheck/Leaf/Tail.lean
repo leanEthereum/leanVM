@@ -71,7 +71,7 @@ theorem words4 {d : Mem 64} {x : BitVec 64} {F : KeccakState}
   · exact hw 2 (by omega)
   · exact hw 3 (by omega)
 
-theorem outS_some : ∀ r ∈ allRegs, (outS.reg r).isSome := by decide
+theorem outS_some : ∀ r ∈ allRegs, (outS.reg r).isSome := by native_decide
 
 variable [Host] {c0 : Nat}
 
@@ -83,10 +83,10 @@ theorem fin30 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState}
       (Keccak.lane (finalState (wv rows (kk m0)) (8 * wid rows)))) :
     Eventually (step1 Host.exe) (Goal rows m0) st := by
   have hwf : (frameEnv m0 st.data 336 [(reg m0 .rdi, 32)]).WF :=
-    frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc.fr.kept, g.fnw⟩
+    frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by native_decide)) hc.fr.kept, g.fnw⟩
       (fun y hy ↦ by
         rw [List.mem_singleton] at hy; rw [hy]; exact ⟨Mapped.keeps g.mO hc.fr.kept, g.nwO⟩)
-      (List.pairwise_pair.mpr (Apart.symm' (apart_frame g.apO g.stk.1 (by decide))))
+      (List.pairwise_pair.mpr (Apart.symm' (apart_frame g.apO g.stk.1 (by native_decide))))
   have hm : Match (frameEnv m0 st.data 336 [(reg m0 .rdi, 32)]) outS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.fr.rsp_eval, known_ptr rfl hr12, trivial⟩ trivial
       trivial trivial
@@ -96,7 +96,7 @@ theorem fin30 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState}
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hc.fr hwf hm' hepi
   have hso : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
       (NativeRustcVm.InRange (reg m0 .rdi) 32) :=
-    sameOutside_region hwf hm' (r := 1) rfl (by rw [hmem]; decide)
+    sameOutside_region hwf hm' (r := 1) rfl (by rw [hmem]; native_decide)
   have hlane : ∀ j < 4, (frameEnv m0 st.data 336 [(reg m0 .rdi, 32)]).load 0 (88 + 8 * j) 8 =
       (Keccak.lane (finalState (wv rows (kk m0)) (8 * wid rows)) j).toBitVec := fun j hj ↦
     load_ofMachine rfl (hl j (by omega))
@@ -109,7 +109,7 @@ theorem fin30 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState}
     rw [Sym.eval, hlane j hj, UInt64.ofBitVec_toBitVec] at this
     exact this
   simp only [PcOk] at hpc'
-  refine .done _ ⟨by rw [hpc']; exact hc.fr.load_ret g.stk (by decide), hrsp, ?_, ?_, hsv⟩
+  refine .done _ ⟨by rw [hpc']; exact hc.fr.load_ret g.stk (by native_decide), hrsp, ?_, ?_, hsv⟩
   · rw [NativeRustcVm.Keccak.hashWords_leafAt, NativeRustcVm.Keccak.keccak256Words_toList]
     exact words4 hw
   · intro q hq
@@ -159,7 +159,7 @@ theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
   have hcl : 8 * wid rows % 136 / 8 < 17 := by omega
   have h8c : 8 * (8 * wid rows % 136 / 8) = 8 * wid rows % 136 := by omega
   have hmx : NativeRustcVm.Mapped st1.data.dmem (off (fb m0) (88 + 8 * (8 * wid rows % 136 / 8))) 8 :=
-    mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) hc1.fr.kept) (by omega)
+    mapped_off (Mapped.keeps (frame_mapped g.stk (by native_decide)) hc1.fr.kept) (by omega)
   have hx : NativeRustcVm.NoWrap (off (fb m0) (88 + 8 * (8 * wid rows % 136 / 8))) 8 := by
     have := g.off_toNat (j := 88 + 8 * (8 * wid rows % 136 / 8)) (by omega)
     unfold NativeRustcVm.NoWrap at hnw ⊢; omega
@@ -179,7 +179,7 @@ theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
   obtain ⟨hk2, hmem2⟩ := ok_b29b
   have hr2 := keepR hm2 hm2' hk2 (laneS_some _)
   obtain ⟨hc2, hln2, -⟩ := lane_blk g (by omega) hc1 hm2' hmem2 (hr2 .rsp rfl)
-    (cs_keep hr2 (cs_of (by decide))) (by rw [hd1]; exact h.ln)
+    (cs_keep hr2 (cs_of (by native_decide))) (by rw [hd1]; exact h.ln)
   rw [hrax1', show UInt64.ofBitVec (BitVec.ofNat 64 1) = 1 from rfl] at hln2
   simp only [PcOk, show b29b.length = 1 from rfl] at hpc2
   -- `b29c`: `PAD_LAST`, then `keccak_f`.
@@ -190,7 +190,7 @@ theorem fin29 (hp : Placed code c0) (g : Geo a rows m0 P)
   have hr3 := keepR (hc2.match0 (ret := _)) hm3 hk3 bodyS_some
   have hfr3 : Frame m0 336 slots 0 st3.data := Frame.of_block hc2.fr hwf3 hm3 hmid3 slots_le
   have hso3 := sameOutside_low hwf3 hm3 (r := 0) rfl (hi := 224) (by omega)
-    (by rw [hmem3]; decide)
+    (by rw [hmem3]; native_decide)
   have hc3 : Cm m0 0 st3.data := ⟨hfr3, fun q hq ↦ by
     exact (hso3 q fun h' ↦ hq (g.stk_in (inRange_mono h' (by omega)))).trans (hc2.so q hq)⟩
   have hin3 : writesIn (after b29c bodyS) = true := by

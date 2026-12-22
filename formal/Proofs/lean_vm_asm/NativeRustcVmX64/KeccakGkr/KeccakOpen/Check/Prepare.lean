@@ -66,7 +66,7 @@ theorem check_pieces (h : PreOk a s inst first claim iw m0) (hI : CheckInput a i
   refine ⟨check_inst h hR.body, check_out_slice h hR (l := 0) (r := inst.size) (Nat.zero_le _) hpt,
     ?_, ?_, ?_, ?_, hmw', hm, ?_, ?_, ?_⟩
   · rw [hl]
-    exact check_out_slice h hR (l := 0) (r := 4) (by decide) (hmin.trans hpt)
+    exact check_out_slice h hR (l := 0) (r := 4) (by native_decide) (hmin.trans hpt)
   · rw [hh]
     exact check_out_slice h hR (l := 4) (r := inst.size) hmin hpt
   · have hcap : inst.size - 4 ≤ claim.point.size := by rw [h.claimSize]; omega
@@ -83,11 +83,11 @@ theorem check_pieces (h : PreOk a s inst first claim iw m0) (hI : CheckInput a i
       (by change 32 + 24 * _ ≤ 1144; omega)
       (by omega), hma, toNat_ofNat_lt (by omega)⟩
   · refine ⟨?_, hR.inputs, his.symm⟩
-    simpa only [off_zero] using check_region h.areas (.inl hrow) (p := 0) (n := 64) (by decide) (by decide)
+    simpa only [off_zero] using check_region h.areas (.inl hrow) (p := 0) (n := 64) (by native_decide) (by native_decide)
   · refine ⟨?_, hI.committed, hcs.symm⟩
-    have he := check_region h.areas (.inl hrow) (p := 1536) (n := 64) (by decide) (by decide)
+    have he := check_region h.areas (.inl hrow) (p := 1536) (n := 64) (by native_decide) (by native_decide)
     simpa only [off_off] using he
-  · exact ⟨check_region h.areas (.inl check_output_region) (p := slicesOff) (n := 64) (by decide) (by decide),
+  · exact ⟨check_region h.areas (.inl check_output_region) (p := slicesOff) (n := 64) (by native_decide) (by native_decide),
       hR.out.2.2, hR.out.2.1.symm⟩
 
 private theorem claimEnv_wf {ret : BitVec 64} (h : PreOk a s inst first claim iw m0) (hb : Body m0 d) :
@@ -96,7 +96,7 @@ private theorem claimEnv_wf {ret : BitVec 64} (h : PreOk a s inst first claim iw
   have ho := Areas.ok h.areas (List.mem_append_right _ check_claim_region)
   have hst := h.stack
   have h256 := hst.1
-  have hF : F ≤ N := by decide
+  have hF : F ≤ N := by native_decide
   have hs : NativeRustcVm.Apart (fbA m0) (F + 8) (reg m0 .r8) 1144 := by
     change (stackBelow m0 N).toNat + (N + 8) ≤ (reg m0 .r8).toNat ∨
       (reg m0 .r8).toNat + 1144 ≤ (stackBelow m0 N).toNat at ha
@@ -137,7 +137,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
   have hnat : claim.mu.size.toUInt64.toBitVec.toNat = claim.mu.size := by
     change (BitVec.ofNat 64 claim.mu.size).toNat = claim.mu.size
     exact toNat_ofNat_lt (by omega)
-  have hle : F + mleStack ≤ N := by decide
+  have hle : F + mleStack ≤ N := by native_decide
   let ret := (Host.addrOf (k + b37Offset + b37.length)).toBitVec
   let e := checkEnv m0 st.data rest ret
   have hload : e.load 1 24 8 = claim.mu.size.toUInt64.toBitVec :=
@@ -151,7 +151,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     after_eq check_run37 ▸ check_run37
   refine check_call h.stack hI.ready.body hle (infix_of b37_in_code (by simp [b37]) hp) hpc
     hex hmid hw (claimEnv_wf h hI.ready.body) (claimEnv_match hI.ready.body hI.ready.claimPtr)
-    (check_mle_spec hmle claim.mu (stepInst x inst)) (o := 144) (by decide)
+    (check_mle_spec hmle claim.mu (stepInst x inst)) (o := 144) (by native_decide)
     (fun _ hm ↦ arg_loc hm (hr (.rdi, loc 144) (by simp))) ?_ ?_
   · intro mc hm hb hk
     have di : reg mc .rdi = slotA m0 144 := arg_loc hm (hr (.rdi, loc 144) (by simp))
@@ -173,13 +173,13 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
       rw [ite_eq_left hcond, hload]
     have r8 : reg mc .r8 = off (oA m0) 8 := arg_word hm (hr (.r8, word 224) (by simp)) hI.ready.ptPtr
     have r9 : reg mc .r9 = 4#64 := hm.regs .r9 _ (hr (.r9, .lit 4) (by simp))
-    obtain ⟨hmapped, hn, ha⟩ := check_slot_ok h.stack hb hle (o := 144) (by decide)
-    refine ⟨⟨hb.callStack h.stack hle, si.trans cx.symm, by rw [r9]; decide, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+    obtain ⟨hmapped, hn, ha⟩ := check_slot_ok h.stack hb hle (o := 144) (by native_decide)
+    refine ⟨⟨hb.callStack h.stack hle, si.trans cx.symm, by rw [r9]; native_decide, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
     · rw [dx, cx]; exact check_sliceOk h.stack hb hle args.mu.ok
     · rw [r8, r9]; exact check_sliceOk h.stack hb hle args.pointLow.ok
     · unfold EWResultOk; rw [di]; exact ⟨⟨hmapped, hn⟩, ha⟩
-    · unfold EWResultApart; rw [di, dx, cx]; exact check_slot_apart h.stack (by decide) args.mu.ok
-    · unfold EWResultApart; rw [di, r8, r9]; exact check_slot_apart h.stack (by decide) args.pointLow.ok
+    · unfold EWResultApart; rw [di, dx, cx]; exact check_slot_apart h.stack (by native_decide) args.mu.ok
+    · unfold EWResultApart; rw [di, r8, r9]; exact check_slot_apart h.stack (by native_decide) args.pointLow.ok
     · rw [dx, cx]; exact (args.mu.keep h.stack hk).slice
     · rw [r8, r9]; exact (args.pointLow.keep h.stack hk).slice
   · intro mc st' hpc' hb' hm hk hsv hv

@@ -70,7 +70,7 @@ theorem hornerT_holds {a : ℕ → ℕ} {s b : ℕ} {cs : List E} (hl : cs.lengt
 /-! ## The pack rounds' setup -/
 
 theorem gen47 : word 140737488355328 0 = gen ^ 47 := by
-  rw [show (140737488355328 : ℕ) = 2 ^ 47 from rfl]; exact word_two_pow (by decide)
+  rw [show (140737488355328 : ℕ) = 2 ^ 47 from rfl]; exact word_two_pow (by native_decide)
 
 /-- **The pack rounds' setup**: the first record at `rounds` (value `o + 1010`, its pointer the
 address of `s`'s run), the

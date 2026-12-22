@@ -122,7 +122,7 @@ private theorem stepLast (hp : Placed code c) (h : StackOk m keccak256WordsLeafS
     have hb2 := hb1.frameStep h hf1 hm2 hc.zeroOk (fun w hw ↦ by rw [hc.zeroMem] at hw; cases hw)
     have hd : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hf1 hc.zeroMem
     have hKeep0 : Keep frameS (if i.val = 16 then lastKept else .X8 :: lastKept) := by
-      split <;> decide
+      split <;> native_decide
     have hR := regKeep hm1a hm2 hKeep0 hc.zeroKeep
     have hRegs : LastRegs m r st2.data := fun x hx ↦ by
       have hx' : x ∈ (if i.val = 16 then lastKept else .X8 :: lastKept) := by split <;> simp [hx]

@@ -57,7 +57,7 @@ theorem Ctx.frame (c : Ctx s p qs m0) (hk : Kept m0.dmem d.dmem)
     {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
     (areas : ∀ x ∈ rs, WhirIn m0 x.1 x.2 glueLevelStack)
     (hap : rs.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) : (frameEnv m0 d 112 rs (fun _ ↦ 0) ret).WF := by
-  refine frame_wf ⟨fun i hi ↦ hk _ (frame_mapped c.stack (by decide) i hi),
+  refine frame_wf ⟨fun i hi ↦ hk _ (frame_mapped c.stack (by native_decide) i hi),
     (noWrap_stackBelow (stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack)))⟩ ?_ ?_
   · intro x hx
     exact ⟨fun i hi ↦ hk _ ((areas x hx).1.1 i hi), (areas x hx).1.2⟩
@@ -68,7 +68,7 @@ theorem Ctx.old_input (c : Ctx s p qs m0) (h : Changes m0 d) {r : Reg64}
   have ⟨hi, ha⟩ := c.inputIn r hr
   have ew := NativeRustcVm.ewAt_of_mapped hi.1.1
   refine NativeRustcVm.ewOf_of_ewAt (NativeRustcVm.Layout.EWAt.of_same ew
-    (n := 24) (fun j hj ↦ h _ ?_) (by decide))
+    (n := 24) (fun j hj ↦ h _ ?_) (by native_decide))
   simp only [out_range]
   exact fun hp ↦ hp.elim (not_inRange_of_apart ha hi.1.2 c.stateIn.1.2 hj)
     (not_inRange_of_apart (Arrays.apart_mono hi.2 (by omega)) hi.1.2
@@ -90,13 +90,13 @@ theorem loads {env : Env} {r o : Nat} {x : EW}
 
 theorem of_same_glued {d d' : DataMem} {b : BitVec 64} {g : GluedClaimW}
     (hg : GluedAt d b g) (hs : Same d d' b gluedBytes) : GluedAt d' b g := by
-  refine ⟨NativeRustcVm.Layout.EWAt.of_same hg.1 hs (by decide), hg.2.1,
-    NativeRustcVm.Layout.WordAt.of_same hg.2.2.1 (hs.sub (o := 24) (k := 8) (by decide)) le_rfl,
-    NativeRustcVm.Layout.BufEWAt.of_same hg.2.2.2.1 (hs.sub (o := 32) (k := 728) (by decide)) (by decide), ?_⟩
+  refine ⟨NativeRustcVm.Layout.EWAt.of_same hg.1 hs (by native_decide), hg.2.1,
+    NativeRustcVm.Layout.WordAt.of_same hg.2.2.1 (hs.sub (o := 24) (k := 8) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.BufEWAt.of_same hg.2.2.2.1 (hs.sub (o := 32) (k := 728) (by native_decide)) (by native_decide), ?_⟩
   obtain ⟨hl, hw, hwds⟩ := hg.2.2.2.2
-  have hh := hs.sub (o := 760) (k := 1816) (by decide)
-  exact ⟨hl, NativeRustcVm.Layout.WordAt.of_same hw hh (by decide),
-    NativeRustcVm.Layout.BytesAt.of_same hwds (hh.sub (o := 8) (k := 1808) (by decide))
+  have hh := hs.sub (o := 760) (k := 1816) (by native_decide)
+  exact ⟨hl, NativeRustcVm.Layout.WordAt.of_same hw hh (by native_decide),
+    NativeRustcVm.Layout.BytesAt.of_same hwds (hh.sub (o := 8) (k := 1808) (by native_decide))
     (by rw [NativeRustcVm.length_wordsBytes]; unfold queryCap at hl; omega)⟩
 
 /-- The occupied prefix of the work state ends at the pending record. -/
@@ -104,7 +104,7 @@ theorem state_of_same_prefix {d d' : DataMem} {b : BitVec 64} {s : WhirStateW}
     (hs : WhirStateAt d b s) (h : Same d d' b (pos s)) : WhirStateAt d' b s where
   claim := NativeRustcVm.Layout.EWAt.of_same hs.claim h (by dsimp [pos]; omega)
   alphas := NativeRustcVm.Layout.BufEWAt.of_same hs.alphas
-    (h.sub (o := 24) (k := 728) (by dsimp [pos]; omega)) (by decide)
+    (h.sub (o := 24) (k := 728) (by dsimp [pos]; omega)) (by native_decide)
   glued_le := hs.glued_le
   glued_len := NativeRustcVm.Layout.WordAt.of_same hs.glued_len
     (h.sub (o := 752) (k := 8) (by dsimp [pos]; omega)) le_rfl

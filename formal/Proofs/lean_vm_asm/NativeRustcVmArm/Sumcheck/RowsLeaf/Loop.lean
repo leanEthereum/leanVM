@@ -138,7 +138,7 @@ theorem fin11 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState}
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11r hwf hpc hm fun st1 hm1 hpc1 => ?_
   obtain ⟨hok, hmem, hkeep⟩ := after_eq run_b11r ▸ ok_b11
   obtain ⟨hc1, hd1⟩ := hc.step0 hwf hm hm1 hok rfl hmem
-  have hk := keepRegs hm hm1 (by decide) hkeep
+  have hk := keepRegs hm hm1 (by native_decide) hkeep
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   refine .done _ ⟨by simp only [PcOk] at hpc1; rw [hpc1]; simp only [retOf, hc1.x30], ?_, ?_,
     hc1.same, hc1.sv⟩
@@ -176,7 +176,7 @@ theorem step23 (hp : Placed code c) (fd : Fd a q rows m0 P k) {i : Nat} {st : Ma
     fun st1 hm1 hpc1 => ?_
   obtain ⟨hok1, hmem1, hkeep1⟩ := after_eq run_b23 ▸ ok_b23
   obtain ⟨hc1, hd1⟩ := h.cm.step0 hwf0 hm0 hm1 hok1 rfl hmem1
-  have hk1 := keepRegs hm0 hm1 (by decide) hkeep1
+  have hk1 := keepRegs hm0 hm1 (by native_decide) hkeep1
   have r1 : ∀ r ∈ [XReg.X0, .X1, .X2, .X8, .X9, .X10, .X11, .X12],
       st1.data.regs.getXReg r = st.data.regs.getXReg r := hk1
   have hO1 : Out rows m0 k i st1.data := fun j hj ↦ by rw [hd1]; exact h.out j hj
@@ -249,7 +249,7 @@ theorem step23 (hp : Placed code c) (fd : Fd a q rows m0 P k) {i : Nat} {st : Ma
       rw [hx] at h1 h2
       have := g.nwO
       omega
-    have hk2 := keepRegs hm hm2 (by decide) hkeep
+    have hk2 := keepRegs hm hm2 (by native_decide) hkeep
     have hw2 : NativeRustcVm.WordAt st2.data.dmem (off (out m0) (8 * i)) (rows.leafWord k i) := by
       have := Match.wordAt_write hm2 (r := 0) (o := 0) rfl (by omega) hW0
       rw [leafWord_zero hz]
@@ -289,7 +289,7 @@ theorem step23 (hp : Placed code c) (fd : Fd a q rows m0 P k) {i : Nat} {st : Ma
       (hpc1.trans (by rw [Nat.add_assoc, b23_next])) hm1' fun st2 hm2 hpc2 => ?_
     obtain ⟨hok2, hmem2, hkeep2⟩ := after_eq run_b24 ▸ ok_b24
     obtain ⟨hc2, hd2⟩ := L1.cm.step0 hwf1 hm1' hm2 hok2 rfl hmem2
-    have hk2 := keepRegs hm1' hm2 (by decide) hkeep2
+    have hk2 := keepRegs hm1' hm2 (by native_decide) hkeep2
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc2
     rw [show (st1.data.regs.getXReg .X10).toBitVec = _ from L1.x10,
       show (st1.data.regs.getXReg .X11).toBitVec = _ from L1.x11, e11,
@@ -344,7 +344,7 @@ theorem step23 (hp : Placed code c) (fd : Fd a q rows m0 P k) {i : Nat} {st : Ma
       rw [hdn] at h1 h2
       have := g.nwO
       omega
-    have hk3 := keepRegs hm hm3 (by decide) hkeep
+    have hk3 := keepRegs hm hm3 (by native_decide) hkeep
     have hw3 : NativeRustcVm.WordAt st3.data.dmem dst (rows.leafWord k i) := by
       have := Match.wordAt_write hm3 (r := 1) (o := 0) rfl (by omega) hW0
       rw [le8_ofMachine (r := 0) (o := 0) rfl (by rw [off_zero]; exact hsw),
@@ -390,7 +390,7 @@ theorem step23 (hp : Placed code c) (fd : Fd a q rows m0 P k) {i : Nat} {st : Ma
         (hpc3.trans (by rw [Nat.add_assoc, b25_next])) hm4 fun st4 hm5 hpc4 => ?_
       obtain ⟨hok4, hmem4, hkeep4⟩ := after_eq run_b26 ▸ ok_b26
       obtain ⟨hc4, hd4⟩ := hc3.step0 hwf4 hm4 hm5 hok4 rfl hmem4
-      have hk4 := keepRegs hm4 hm5 (by decide) hkeep4
+      have hk4 := keepRegs hm4 hm5 (by native_decide) hkeep4
       simp only [PcOk] at hpc4
       refine Eventually.mono (fin11 hp fd (hpc4.trans (hp.label (j := b11Offset) label_10_at)) hc4
         (by rw [show st4.data.regs.X0 = _ from hk4 .X0 (by simp)]; exact hx0)

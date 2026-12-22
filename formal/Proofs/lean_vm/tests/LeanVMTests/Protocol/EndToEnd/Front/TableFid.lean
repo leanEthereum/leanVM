@@ -155,10 +155,10 @@ open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Tab
 open CompPoly CPoly
 
 /-- Four `XOR` instructions. -/
-def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
+def prog4 : LeanIsaProgram := ⟨2, by native_decide, fun _ ↦ .xor 0 0 0⟩
 
 /-- A size vector with a table as tall as the memory. -/
-def s₁ : Sizes := ⟨16, by decide, ![2 ^ 16, 2 ^ 3, 2 ^ 16, 2 ^ 4, 2 ^ 16, 2 ^ 16]⟩
+def s₁ : Sizes := ⟨16, by native_decide, ![2 ^ 16, 2 ^ 3, 2 ^ 16, 2 ^ 4, 2 ^ 16, 2 ^ 16]⟩
 
 /-- The instance at the test's sizes. -/
 abbrev I₁ : M3Instance := leanIsaInstance prog4 s₁
@@ -214,7 +214,7 @@ example (k : Fin 16) : (fingerprintWeights (toAlpha α₁₆))[k.val] = α₁₆
   fingerprintWeights_toAlpha rfl k
 
 /-- Sizes with a one-variable memory and one-row tables, to evaluate the boundary blocks. -/
-def sTiny : Sizes := ⟨1, by decide, ![1, 1, 1, 1, 1, 1]⟩
+def sTiny : Sizes := ⟨1, by native_decide, ![1, 1, 1, 1, 1, 1]⟩
 
 /-- The bytecode's true share at a point's low coordinates, for the slot weights `α₁₆`. -/
 def trueShare (s : Sizes) (point : List E) : E :=
@@ -245,7 +245,7 @@ def rWrong : BusWit := { r₁₆ with share := r₁₆.share + 1 }
 
 example : bndPushAgrees r₁₆ = true := by
   unfold bndPushAgrees
-  rw [bnd_push prog4 sTiny r₁₆ rfl rfl rfl (by decide) (by decide)]
+  rw [bnd_push prog4 sTiny r₁₆ rfl rfl rfl (by native_decide) (by native_decide)]
   simp
 
 /-! ### Inhabitants -/

@@ -152,9 +152,9 @@ variable {m0 : MachineData}
 
 theorem stack_eq : ringClaimWeightStack = 1824 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by native_decide
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 theorem xOf_size : (xOf m0).size = m0.regs.X7.toNat := by simp [xOf, slice]
 
@@ -170,7 +170,7 @@ theorem fbN : (fb m0).toNat = m0.regs.SP.toNat - 144 :=
 theorem fbw : NoWrap (fb m0) 144 := base_noWrap (by have := hN h; rw [stack_eq] at this; omega)
 
 theorem out_frame : Apart (oA m0) 32 (fb m0) 144 :=
-  apart_frame (hN h) (by decide) h.2.2.2.2.2.2.2
+  apart_frame (hN h) (by native_decide) h.2.2.2.2.2.2.2
 
 /-- A range in the frame is apart from a callee's stack. -/
 theorem apart_callee {m : MachineData} (hfr : CFr m0 m) {o n N' : Nat} (hon : o + n ≤ 144)
@@ -209,12 +209,12 @@ end
 
 theorem envM_wf (h : RingClaimWeightPre m0) {m : MachineData} (hfr : CFr m0 m) :
     (envM m0 m).WF :=
-  Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by decide) i hi), fbw h⟩, trivial⟩
+  Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by native_decide) i hi), fbw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
 theorem envR_wf (h : RingClaimWeightPre m0) {m : MachineData} (hk : Kept m0.dmem m.dmem) :
     (envR m0 m).WF :=
-  Env.wf_of ⟨⟨fun i hi ↦ hk _ (frame_mapped h.1 (by decide) i hi), fbw h⟩,
+  Env.wf_of ⟨⟨fun i hi ↦ hk _ (frame_mapped h.1 (by native_decide) i hi), fbw h⟩,
     ⟨fun i hi ↦ hk _ (h.2.2.2.2.2.2.1.1 i hi), h.2.2.2.2.2.2.1.2⟩, trivial⟩
     (List.pairwise_pair.mpr (out_frame h).symm)
 
@@ -264,7 +264,7 @@ theorem keep_regs {S : SState}
 
 theorem matchM (h : RingClaimWeightPre m0) {m : MachineData} (hfr : CFr m0 m) :
     Match (envM m0 m) midS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 end
@@ -286,17 +286,17 @@ theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
   have hN' := hN h
   rw [stack_eq] at hN'
   have hwf : (Env.ofMachine m0 [(fb m0, 144)]).WF :=
-    Env.wf_of ⟨⟨frame_mapped h.1 (by decide), hfw⟩, trivial⟩ (List.pairwise_singleton _ _)
+    Env.wf_of ⟨⟨frame_mapped h.1 (by native_decide), hfw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (Env.ofMachine m0 [(fb m0, 144)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), trivial⟩
       (by
         show m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 (144 : Nat)
         rw [BitVec.ofInt_natCast, base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (hb b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   have hfr1 : CFr m0 st.data :=
-    Fr.ofPrologue (rs := []) (hN h) (by decide) hm1 hwf rfl (by decide +kernel) slots_le
-      (by decide +kernel) (fun _ hr ↦ keep_regs rfl rfl rfl rfl rfl hr)
+    Fr.ofPrologue (rs := []) (hN h) (by native_decide) hm1 hwf rfl (by native_decide) slots_le
+      (by native_decide) (fun _ hr ↦ keep_regs rfl rfl rfl rfl rfl hr)
   have e0 : st.data.regs.X0.toBitVec = fb m0 := by
     have := hm1.regs .X0 (.ptr 0 0) rfl
     change (st.data.regs.getXReg .X0).toBitVec = _
@@ -334,10 +334,10 @@ theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
       exact slice_above (by omega) e3 e4
   have hpre : EqEvalFnOfProgramEvaluatePre st.data := by
     have hxs : OffStack st.data m0.regs.X6.toBitVec (24 * m0.regs.X7.toNat) eqEvalFnStack :=
-      hfr1.apart (hN h) hx.2 (by decide)
+      hfr1.apart (hN h) hx.2 (by native_decide)
     have hf : Readable st.data (fb m0) 144 :=
-      readable_of hfr1 ⟨frame_mapped h.1 (by decide), hfw⟩
-    refine ⟨hfr1.stackOk h.1 (by decide) (by decide), by omega, ?_, ?_, ?_⟩
+      readable_of hfr1 ⟨frame_mapped h.1 (by native_decide), hfw⟩
+    refine ⟨hfr1.stackOk h.1 (by native_decide) (by native_decide), by omega, ?_, ?_, ?_⟩
     · unfold SliceOk
       by_cases hlt : m0.regs.X7.toNat < m0.regs.X1.toNat
       · rw [ite_eq_left hlt] at e3
@@ -345,7 +345,7 @@ theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
         refine ⟨⟨fun j hj ↦ absurd hj (by omega), by unfold NoWrap; omega⟩, ?_⟩
         unfold OffStack Apart
         have hle : 144 + eqEvalFnStack ≤ m0.regs.SP.toNat :=
-          Nat.le_trans (by decide) (hN h)
+          Nat.le_trans (by native_decide) (hN h)
         rw [e3, stackBelow_eq hfr1.sp hle, base_toNat hle]
         left
         change 8 ≤ m0.regs.SP.toNat - (144 + 736)
@@ -355,11 +355,11 @@ theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
           24 * m0.regs.X7.toNat - 24 * m0.regs.X1.toNat by omega]
         exact ⟨Readable.sub (readable_of hfr1 hx.1) (by omega), OffStack.sub hxs hx.1.2 (by omega)⟩
     · rw [e0]
-      exact Readable.mono hf (by decide)
+      exact Readable.mono hf (by native_decide)
     · rw [e0, ← NativeRustcVm.addr_add_zero (fb m0)]
-      exact apart_callee h hfr1 (by decide : 0 + 24 ≤ 144) (by decide)
+      exact apart_callee h hfr1 (by decide : 0 + 24 ≤ 144) (by native_decide)
   refine Fr.leafIn hfr1 (hN h) (N' := eqEvalFnStack) (lo := 0) (n := 24)
-    (by decide) (by decide) keep_cs (by decide) (fun _ h ↦ h.elim) hee hpc hpre
+    (by native_decide) (by native_decide) keep_cs (by native_decide) (fun _ h ↦ h.elim) hee hpc hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦
       hq.elim (fun hq ↦ .inr (.inl (by simpa [e0] using hq))) .inl, hq.2.2⟩)
     fun m1 hfr2 hq hcs ↦ ?_

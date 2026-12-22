@@ -77,7 +77,7 @@ theorem eval_shlD {k : Nat} (hk : k < 64) (s : Sym) : (shlD k s).eval env = s.ev
 omit [Labels] in
 theorem zext16_apply (x : BitVec 64) :
     UnOp.apply (.zext .W16) .W32 x = x &&& BitVec.ofNat 64 0xFFFF := by
-  have hm : ∀ i < 64, (BitVec.ofNat 64 0xFFFF).getLsbD i = decide (i < 16) := by decide +kernel
+  have hm : ∀ i < 64, (BitVec.ofNat 64 0xFFFF).getLsbD i = decide (i < 16) := by native_decide
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   rw [BitVec.getLsbD_and, hm i hi]

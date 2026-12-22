@@ -231,9 +231,9 @@ theorem Frame.update [Labels] {m0 m m' : MachineData} (g : Geo m0) (hf : Frame m
       simp only [List.length_map, List.length_range] at hi
       rw [hd _ (push_not_chgL g ho (by omega))]
       exact hw i (by simp [hi])
-    exact ⟨key (by decide) (by decide) s0, key (by decide) (by decide) s1,
-      key (by decide) (by decide) s2, key (by decide) (by decide) s3,
-      key (by decide) (by decide) s4, key (by decide) (by decide) s5, trivial⟩
+    exact ⟨key (by native_decide) (by native_decide) s0, key (by native_decide) (by native_decide) s1,
+      key (by native_decide) (by native_decide) s2, key (by native_decide) (by native_decide) s3,
+      key (by native_decide) (by native_decide) s4, key (by native_decide) (by native_decide) s5, trivial⟩
   same p hp := by
     rw [hd p fun h => hp (chg_of_chgL g h)]
     exact hf.same p hp

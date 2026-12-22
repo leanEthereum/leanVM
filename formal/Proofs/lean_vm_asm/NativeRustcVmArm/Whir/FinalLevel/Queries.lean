@@ -24,7 +24,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {b
 
 private theorem arg_wf (c : Ctx a s0 level ba b w m0) {st : MachineData} (hf : FFr m0 st) :
     (aenv m0 st).WF := by
-  have hsp := base_toNat (m0 := m0) (F := frameBytes) (Nat.le_trans (by decide) c.hN)
+  have hsp := base_toNat (m0 := m0) (F := frameBytes) (Nat.le_trans (by native_decide) c.hN)
   have hn := c.arg.2
   refine Env.wf_of ⟨⟨?_, ?_⟩, trivial⟩ (List.pairwise_singleton _ _)
   · intro j hj
@@ -39,7 +39,7 @@ private theorem arg_wf (c : Ctx a s0 level ba b w m0) {st : MachineData} (hf : F
   · unfold NoWrap at hn ⊢
     rw [hsp]
     rw [UInt64.toNat_toBitVec] at hn
-    have hF : frameBytes ≤ m0.regs.SP.toNat := Nat.le_trans (by decide) c.hN
+    have hF : frameBytes ≤ m0.regs.SP.toNat := Nat.le_trans (by native_decide) c.hN
     omega
 
 private theorem sample (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
@@ -89,13 +89,13 @@ private theorem sample (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have x2 : st7.data.regs.X2.toNat = level.queries :=
     (congrArg UInt64.toNat ((reg_of hm7 (r := .X2) (v := .reg .X26) rfl rfl).trans hs.2.1)).trans
       c.levelQueries.symm
-  have hle : frameBytes + sampleQueriesStack ≤ finalLevelStack := by decide
+  have hle : frameBytes + sampleQueriesStack ≤ finalLevelStack := by native_decide
   have hP : SampleQueriesPre a s2 st7.data := by
     unfold SampleQueriesPre
     rw [x0, x2, x3]
     exact ⟨c.whirT hf7 hle, hd7 ▸ hts, c.queries,
-      ⟨c.tctx.outOk hf7 hle (WhirLevels.whirOut_sub c.pout (o := queriesOff) (k := queryBufBytes) (by decide)).1,
-        (WhirLevels.whirOut_sub c.pout (o := queriesOff) (k := queryBufBytes) (by decide)).2⟩⟩
+      ⟨c.tctx.outOk hf7 hle (WhirLevels.whirOut_sub c.pout (o := queriesOff) (k := queryBufBytes) (by native_decide)).1,
+        (WhirLevels.whirOut_sub c.pout (o := queriesOff) (k := queryBufBytes) (by native_decide)).2⟩⟩
   have hso : ∀ m', SampleQueriesPost a s2 st7.data m' → SameOutside st7.data.dmem m'.dmem fun q ↦
       InRange (stackBelow st7.data sampleQueriesStack) sampleQueriesStack q ∨
         InRange (qA m0) outBytes q ∨ InRange (tA m0) tstateBytes q := fun _ hq ↦
@@ -112,15 +112,15 @@ private theorem sample (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       InRange (loc m0 0) 0 q ∨ outs m0 q := fun m' hq ↦
     NativeRustcVm.SameOutside.mono (hso m' hq) fun _ h ↦ h.imp id
       (fun h ↦ .inr (h.imp Or.inl id))
-  refine c.call hf7 hle (by decide) (hsq a s2) hpc7 hP
+  refine c.call hf7 hle (by native_decide) (hsq a s2) hpc7 hP
     (fun m' hq ↦ ⟨safe m' hq, hq.2.2.2⟩) fun m8 hf8 hq hcs ↦ ?_
   have hal8 := c.alpha_keep (NativeRustcVm.SameOutside.mono (hso m8 hq) fun _ h ↦
-    h.imp (fun h ↦ c.in_stack hf7 hle (lo := 0) (n := 0) (by decide) (.inl h)) id)
+    h.imp (fun h ↦ c.in_stack hf7 hle (lo := 0) (n := 0) (by native_decide) (.inl h)) id)
     (by simpa only [hd7] using hal)
-  have hl7 := hl.saved hf7 (fun r hr ↦ reg_of hm7 (kept_of (by decide) r hr) rfl)
+  have hl7 := hl.saved hf7 (fun r hr ↦ reg_of hm7 (kept_of (by native_decide) r hr) rfl)
     (fun _ _ ↦ by rw [hd7]) c.foldedCap
   have hl8 := hl7.saved hf8 (base_cs hcs)
-    (c.same_call hf7 hle (safe m8 hq) (by decide) (by decide) (by decide)) c.foldedCap
+    (c.same_call hf7 hle (safe m8 hq) (by native_decide) (by native_decide) (by native_decide)) c.foldedCap
   obtain ⟨h0, ⟨qs, s3, hres, hqs, hts3⟩, -, -⟩ := hq
   rw [x1, x2] at hres
   rw [x3] at hqs
@@ -131,7 +131,7 @@ private theorem sample (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   rw [cbz_ok (b := true) (show (fenv m0 m8 []).regs .X0 = _ from congrArg UInt64.toBitVec h0)] at hpc8
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b8_next] at hpc8
   exact cont st8 qs s3 hpc8
-    (hl8.saved hf8' (fun r hr ↦ hk8 r (kept_of (by decide) r hr)) (fun _ _ ↦ by rw [hd8]) c.foldedCap)
+    (hl8.saved hf8' (fun r hr ↦ hk8 r (kept_of (by native_decide) r hr)) (fun _ _ ↦ by rw [hd8]) c.foldedCap)
     ⟨(hk8 .X25 rfl).trans ((hcs .X25 rfl).trans ((reg_of hm7 (r := .X25) rfl rfl).trans hs.1)),
       (congrArg UInt64.toBitVec ((hk8 .X29 rfl).trans (hcs .X29 rfl))).trans x29⟩
     (by simpa only [hd8] using hqs) (by simpa only [hd8] using hal8) (by simpa only [hd8] using hts3)
@@ -159,7 +159,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   rw [Nat.add_assoc, b5_next] at hpc5
   have x0 : st5.data.regs.X0.toBitVec = tA m0 :=
     (reg_val hm5 (r := .X0) (v := .reg .X24) rfl).trans (congrArg UInt64.toBitVec hl.x24)
-  have hle : frameBytes + grindStack ≤ finalLevelStack := by decide
+  have hle : frameBytes + grindStack ≤ finalLevelStack := by native_decide
   have hP : GrindPre a s1 st5.data := by
     unfold GrindPre; rw [x0]
     exact ⟨c.stackOk' hf5 hle, c.rcAt' hf5 hle, hd5 ▸ hts, c.tstateOk' hf5 hle⟩
@@ -169,16 +169,16 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have safe : ∀ m', GrindPost a s1 st5.data m' → SameOutside st5.data.dmem m'.dmem fun q ↦
       InRange (stackBelow st5.data grindStack) grindStack q ∨ InRange (loc m0 0) 0 q ∨ outs m0 q :=
     fun m' hq ↦ NativeRustcVm.SameOutside.mono (hso m' hq) fun _ h ↦ h.imp id (fun h ↦ .inr (.inr h))
-  refine c.call hf5 hle (by decide) (hgr a s1) hpc5 hP
+  refine c.call hf5 hle (by native_decide) (hgr a s1) hpc5 hP
     (fun m' hq ↦ ⟨safe m' hq, hq.2.2.2⟩) fun m6 hf6 hq hcs ↦ ?_
   have hkept := NativeRustcVm.SameOutside.mono (hso m6 hq) fun _ h ↦
-    h.imp (fun h ↦ c.in_stack hf5 hle (lo := 0) (n := 0) (by decide) (.inl h)) id
+    h.imp (fun h ↦ c.in_stack hf5 hle (lo := 0) (n := 0) (by native_decide) (.inl h)) id
   have ha6 := c.arg_keep hkept (by simpa only [ArgAt, hd5] using ha)
   have hal6 := c.alpha_keep (NativeRustcVm.SameOutside.mono hkept fun _ h ↦ h.imp id Or.inr)
     (by simpa only [hd5] using hal)
-  have hl5 := hl.saved hf5 (fun r hr ↦ hk5 r (kept_of (by decide) r hr)) (fun _ _ ↦ by rw [hd5]) c.foldedCap
+  have hl5 := hl.saved hf5 (fun r hr ↦ hk5 r (kept_of (by native_decide) r hr)) (fun _ _ ↦ by rw [hd5]) c.foldedCap
   have hl6 := hl5.saved hf6 (base_cs hcs)
-    (c.same_call hf5 hle (safe m6 hq) (by decide) (by decide) (by decide)) c.foldedCap
+    (c.same_call hf5 hle (safe m6 hq) (by native_decide) (by native_decide) (by native_decide)) c.foldedCap
   obtain ⟨h0, hnext, -, -⟩ := hq
   rw [x0] at hnext
   refine c.fblock hp b6_in_code (by simp [b6]) run_b6 rfl rfl rfl hf6
@@ -200,7 +200,7 @@ theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
         st6.data.regs.getXReg r = st.data.regs.getXReg r :=
       (hk6 r (by cases r <;> rfl)).trans ((hcs r h).trans (hk5 r h'))
     exact sample hp c hsq hpc6
-      (hl6.saved hf6' (fun r hr ↦ hk6 r (kept_of (by decide) r hr)) (fun _ _ ↦ by rw [hd6]) c.foldedCap)
+      (hl6.saved hf6' (fun r hr ↦ hk6 r (kept_of (by native_decide) r hr)) (fun _ _ ↦ by rw [hd6]) c.foldedCap)
       ⟨(kr .X25 rfl rfl).trans hs.1, (kr .X26 rfl rfl).trans hs.2.1, (kr .X27 rfl rfl).trans hs.2.2⟩
       (by simpa only [ArgAt, hd6] using ha6) (by simpa only [hd6] using hal6)
       (by rw [hd6]; exact hnext u s2 hr) (((NativeVm.Math.KeepsRoots.grind _).keeps s1 _ s2 hr).trans hro)

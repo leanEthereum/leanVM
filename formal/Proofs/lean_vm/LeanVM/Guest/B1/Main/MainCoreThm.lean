@@ -137,14 +137,14 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       Atom.add (.n d) (.n x) (.n y) ∈ mDefAtoms → σ (.n y) = gen ^ e → σ (.n d) = 1 + gen ^ e :=
     fun d x y e hx hd hy => by rw [gA d x y hd, one x hx, hy]
   -- the counts
-  have v0 : σ (.n (val% «main» "meta[0]")) = gen ^ m.nlx := by rw [hO (by decide)]; rfl
-  have v1 : σ (.n (val% «main» "meta[1]")) = gen ^ m.nxd := by rw [hO (by decide)]; rfl
-  have v2 : σ (.n (val% «main» "meta[2]")) = gen ^ m.nrx := by rw [hO (by decide)]; rfl
-  have v3 : σ (.n (val% «main» "meta[3]")) = gen ^ m.nls := by rw [hO (by decide)]; rfl
-  have v4 : σ (.n (val% «main» "meta[4]")) = gen ^ m.nsd := by rw [hO (by decide)]; rfl
-  have v5 : σ (.n (val% «main» "meta[5]")) = gen ^ m.nrs := by rw [hO (by decide)]; rfl
-  have v6 : σ (.n (val% «main» "meta[6]")) = gen ^ m.nc := by rw [hO (by decide)]; rfl
-  have v7 : σ (.n (val% «main» "meta[7]")) = gen ^ m.nd := by rw [hO (by decide)]; rfl
+  have v0 : σ (.n (val% «main» "meta[0]")) = gen ^ m.nlx := by rw [hO (by native_decide)]; rfl
+  have v1 : σ (.n (val% «main» "meta[1]")) = gen ^ m.nxd := by rw [hO (by native_decide)]; rfl
+  have v2 : σ (.n (val% «main» "meta[2]")) = gen ^ m.nrx := by rw [hO (by native_decide)]; rfl
+  have v3 : σ (.n (val% «main» "meta[3]")) = gen ^ m.nls := by rw [hO (by native_decide)]; rfl
+  have v4 : σ (.n (val% «main» "meta[4]")) = gen ^ m.nsd := by rw [hO (by native_decide)]; rfl
+  have v5 : σ (.n (val% «main» "meta[5]")) = gen ^ m.nrs := by rw [hO (by native_decide)]; rfl
+  have v6 : σ (.n (val% «main» "meta[6]")) = gen ^ m.nc := by rw [hO (by native_decide)]; rfl
+  have v7 : σ (.n (val% «main» "meta[7]")) = gen ^ m.nd := by rw [hO (by native_decide)]; rfl
   have v40 : σ (.n (val% «main» "lx_slots_g")) = gen ^ (m.nlx + m.nxd) := by
     rw [gM (val% «main» "lx_slots_g") (val% «main» "meta[0]") (val% «main» "meta[1]") (by norm_num) (by norm_num) (mD rfl), v0, v1, pow_add]
   have v41 : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (m.nls + m.nsd) := by
@@ -164,11 +164,11 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
   have v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd) := by
-    rw [gM (val% «main» "sp_cover") (val% «main» "cover") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, hO (by decide)]
+    rw [gM (val% «main» "sp_cover") (val% «main» "cover") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, hO (by native_decide)]
     simp [mOrc]
-  have vDa : σ (.n (val% «main» "da_digests")) = m.aDa := by rw [hO (by decide)]; simp [mOrc]
-  have v409 : σ (.n (val% «main» "written")) = m.a409 := by rw [hO (by decide)]; simp [mOrc]
-  have vpick : σ (.n (val% «main» "da_pick")) = gen ^ m.pick := by rw [hO (by decide)]; simp [mOrc]
+  have vDa : σ (.n (val% «main» "da_digests")) = m.aDa := by rw [hO (by native_decide)]; simp [mOrc]
+  have v409 : σ (.n (val% «main» "written")) = m.a409 := by rw [hO (by native_decide)]; simp [mOrc]
+  have vpick : σ (.n (val% «main» "da_pick")) = gen ^ m.pick := by rw [hO (by native_decide)]; simp [mOrc]
   have v384 : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1)) := by
     rw [gM (val% «main» "da_digests_size") (val% «main» "da_digests_size~1") (val% «main» "da_digests_size~1") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "da_digests_size~1") 6 (val% «main» "da_digests_size~0") (by norm_num) (by norm_num) (mD rfl), v6,
@@ -241,16 +241,16 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have hDa0 := da_ok
   simp only [daOk, Bool.and_eq_true, decide_eq_true_eq] at hDa0
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hc1⟩, hm1⟩, htl⟩, -⟩, hc2⟩, hm2⟩, ha⟩, -⟩ := hDa0
-  have v80 : σ (.n (val% «main» "root_0")) = m.daR.getD 0 0 := by rw [hO (by decide)]; simp [mOrc]
-  have v81 : σ (.n (val% «main» "root_1")) = m.daR.getD 1 0 := by rw [hO (by decide)]; simp [mOrc]
-  have vz : σ (.n (val% «main» "z")) = m.daR.getD 2 0 := by rw [hO (by decide)]; simp [mOrc]
+  have v80 : σ (.n (val% «main» "root_0")) = m.daR.getD 0 0 := by rw [hO (by native_decide)]; simp [mOrc]
+  have v81 : σ (.n (val% «main» "root_1")) = m.daR.getD 1 0 := by rw [hO (by native_decide)]; simp [mOrc]
+  have vz : σ (.n (val% «main» "z")) = m.daR.getD 2 0 := by rw [hO (by native_decide)]; simp [mOrc]
   have c83 : σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#0")) = word 0 1 := hgA _ (inDa hc1)
   have m84 : σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#1")) =
       σ (.n (val% «main» "z")) * σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#0")) :=
     good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm1))
   have vtop : σ (.n (val% «main» "top[0]")) = ofK ((m.daR.getD 2 0).limb 2) := by
     have h : σ (.n (val% «main» "top[0]")) = limbAt (σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#1"))) 0 :=
-      (hgA _ (inDa htl) : Good rd mStores (mOrc m) σ mTop) 0 (by decide)
+      (hgA _ (inDa htl) : Good rd mStores (mOrc m) σ mTop) 0 (by native_decide)
     rw [h, m84, c83, vz]
     exact congrArg ofK (mul_y_limb0 _)
   have c86 : σ (.n (val% «main» "s47.t.s2#0")) = word 0 0 1 := hgA _ (inDa hc2)
@@ -351,8 +351,8 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
         · rw [h, pow_zero, show (1 : E) + 1 = 0 from e_add_eq_zero_iff.mpr rfl, mul_zero]
         · rw [hb.pickD h, show gen ^ m.nc + gen ^ m.nc = 0 from e_add_eq_zero_iff.mpr rfl,
             zero_mul]
-      · rw [r481, hO (by decide)]; simp [mOrc]
-      · rw [r485, hO (by decide)]; simp [mOrc]
+      · rw [r481, hO (by native_decide)]; simp [mOrc]
+      · rw [r485, hO (by native_decide)]; simp [mOrc]
     | assertInK x y =>
       simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq] at hok
       obtain ⟨rfl, rfl⟩ := hok
@@ -460,12 +460,12 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     simp only [List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at this
     rcases this with ⟨k, hk, rfl⟩ | rfl
     · show LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) k (σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)))
-      rw [hO (by decide), hleafc k hk]
+      rw [hO (by native_decide), hleafc k hk]
       have := hm.leaf h0 k (by simp; omega)
       rw [List.getElem_append_left (by simp; omega), List.getElem_replicate] at this
       simpa [mOrc] using this
     · show LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) 23 (σ (.n (val% «main» "leaf_value")))
-      rw [hO (by decide), hO (by decide)]
+      rw [hO (by native_decide), hO (by native_decide)]
       have := hm.leaf h0 23 (by simp)
       simpa [mOrc] using this
   have hAgg : ∀ a ∈ atomsIn mAgg, a.Holds rd σ :=
@@ -474,7 +474,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have tw : ∀ d c, Atom.const (.n c) (word 133823759239872512 0) ∈ mDefAtoms →
       Atom.mul (.n d) (.n (val% «main» "g_squares")) (.n c) ∈ mDefAtoms → (val% «main» "g_squares") < d → c < d →
       σ (.n d) = m.tabsW := fun d c hc hd h1 h2 => by
-    rw [gM d _ c h1 h2 hd, gC c _ hc, hO (by decide)]
+    rw [gM d _ c h1 h2 hd, gC c _ hc, hO (by native_decide)]
     simp [mOrc, MainIn.tabsW]
   have w44 := tw (val% «main» "s44#4") (val% «main» "s44#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   have wDa := tw (val% «main» "s47.t.s0#4") (val% «main» "s47.t.s0#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)

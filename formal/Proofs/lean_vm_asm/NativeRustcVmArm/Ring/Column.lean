@@ -23,8 +23,8 @@ variable [Host] {k : Nat}
 
 private theorem outMatch (h : ColumnWeightPre m0) {m : MachineData} (hf : OutFr m0 m)
     (hx : m.regs.getXReg .X19 = m0.regs.X0) : Match (envR m0 m) retS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by decide), rfl,
-      fun h ↦ absurd h (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by native_decide), rfl,
+      fun h ↦ absurd h (by native_decide), trivial⟩
     (by rw [hf.sp]; simp [Sym.eval])
     ⟨by show (m.regs.getXReg .X19).toBitVec = _; rw [hx]; simp [Sym.eval, oA], trivial⟩
     trivial trivial trivial
@@ -39,9 +39,9 @@ private theorem finish (hp : Placed code k) (h : ColumnWeightPre m0) {m : Machin
   have hwf := envR_wf h hf.kept
   refine exec_then (hb b4_in_code (by simp [b4]) hp) run_b4 hwf (outMatch h hf h19)
     fun st hm hpc ↦ .done _ ?_
-  obtain ⟨hr, hsv⟩ := hf.exit hm hwf (by decide)
+  obtain ⟨hr, hsv⟩ := hf.exit hm hwf (by native_decide)
   have htag := hm.bytesAt_write (r := 1) (o := 0) (n := 8) (v := .reg .X8) rfl
-    (by decide) (by decide)
+    (by native_decide) (by native_decide)
   rw [wordBytes_reg, NativeRustcVm.addr_add_zero] at htag
   change NativeRustcVm.WordAt st.data.dmem (oA m0) (m.regs.getXReg .X8) at htag
   rw [h8] at htag
@@ -49,12 +49,12 @@ private theorem finish (hp : Placed code k) (h : ColumnWeightPre m0) {m : Machin
     refine NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun p ⟨w, hw, b, n, hb, h1, h2⟩ ↦ ?_
     have bounds {S : SState} (_ : Match (envR m0 m) S st.data)
         (h : ∀ w ∈ S.mem, w.r = 1 ∧ w.off + w.n ≤ 8) := h
-    obtain ⟨hr, hle⟩ := bounds hm (by decide) w hw
+    obtain ⟨hr, hle⟩ := bounds hm (by native_decide) w hw
     rw [hr] at hb
     change some (oA m0, 32) = some (b, n) at hb
     cases hb
     have how : NoWrap (oA m0) 32 := h.2.2.2.1.1.2
-    exact (Sym.inRange_iff (NativeRustcVm.NoWrap.mono how (by decide))).mpr (by omega)
+    exact (Sym.inRange_iff (NativeRustcVm.NoWrap.mono how (by native_decide))).mpr (by omega)
   have hv' : OptEWAt st.data.dmem (oA m0) v := by
     cases v with
     | none => exact htag
@@ -63,14 +63,14 @@ private theorem finish (hp : Placed code k) (h : ColumnWeightPre m0) {m : Machin
       have hn := h.2.2.2.1.1.2
       change NoWrap (oA m0) 32 at hn
       rw [NativeRustcVm.length_ewBytes] at hi
-      rw [Sym.inRange_iff (NativeRustcVm.NoWrap.mono hn (by decide)),
+      rw [Sym.inRange_iff (NativeRustcVm.NoWrap.mono hn (by native_decide)),
         NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat] at hq
       all_goals unfold NoWrap at hn; omega
   refine ⟨by simpa only [PcOk, hr] using hpc, ?_, ?_, hsv⟩
   · rw [hval] at hv'
     exact hv'
   · intro p hp
-    rw [hs p (fun hq ↦ hp (.inl (Nat.lt_of_lt_of_le hq (by decide))))]
+    rw [hs p (fun hq ↦ hp (.inl (Nat.lt_of_lt_of_le hq (by native_decide))))]
     exact hf.same p fun hq ↦ hp (hq.elim .inr .inl)
 
 /-- `column_weight`'s machine contract. -/
@@ -134,10 +134,10 @@ theorem columnWeight_spec (hp : Placed code k)
       NativeRustcVm.toNat_add_ofNat (by unfold NoWrap at how; omega)
     have hpre : EqEvalPre st2.data := by
       simp only [EqEvalPre, SliceOk, Readable, OffStack, e0, e1, e2, e3, e4]
-      refine ⟨hf2.stackOk h.1 (by decide) hle, ⟨⟨fun i hi ↦ hf2.kept _
+      refine ⟨hf2.stackOk h.1 (by native_decide) hle, ⟨⟨fun i hi ↦ hf2.kept _
         (frame_mapped h.1 frame_le i (by omega)), NativeRustcVm.NoWrap.mono (fbw h) hlen⟩, ?_⟩,
         ⟨⟨fun i hi ↦ hf2.kept _ (hx.1.1 i hi), hx.1.2⟩, hf2.apart (hN h) hx.2 hle⟩,
-        ⟨NativeRustcVm.Mapped.sub hrd (by decide), NativeRustcVm.NoWrap.sub how (by decide)⟩,
+        ⟨NativeRustcVm.Mapped.sub hrd (by native_decide), NativeRustcVm.NoWrap.sub how (by native_decide)⟩,
         NativeRustcVm.Apart.mono hout (by rw [hsub]; omega) (by rw [hsub]) le_rfl le_rfl⟩
       have ha := apart_callee h hf2 (o := 0) (n := 24 * nOf m0) (by omega) hle
       rwa [NativeRustcVm.addr_add_zero] at ha
@@ -146,7 +146,7 @@ theorem columnWeight_spec (hp : Placed code k)
       (fun p hp ↦ NativeRustcVm.Apart.not_inRange (out_frame h) how (fbw h) hp)
       hee (by simpa only [PcOk, h3] using hpc2) hpre (fun _ q ↦ ⟨?_, q.2.2⟩) fun m3 hf3 q hcs ↦ ?_
     · refine NativeRustcVm.SameOutside.mono q.2.1 fun p hp ↦ hp.elim (fun hp ↦ .inr ?_) .inl
-      rw [e0, Sym.inRange_iff (NativeRustcVm.NoWrap.sub how (by decide)), hsub] at hp
+      rw [e0, Sym.inRange_iff (NativeRustcVm.NoWrap.sub how (by native_decide)), hsub] at hp
       exact (Sym.inRange_iff how).mpr (by omega)
     · have hzs : slice st2.data st2.data.regs.X1 st2.data.regs.X2 = zOf m0 := by
         unfold slice

@@ -248,7 +248,7 @@ end
 /-- `ref_no_calls` proves `Cmd.CallsOk C rd body` for a closed block without calls, by the
 kernel's evaluation of `Cmd.noCalls`. -/
 macro "ref_no_calls" : tactic =>
-  `(tactic| exact Cmd.callsOk_of_noCalls _ (by decide +kernel))
+  `(tactic| exact Cmd.callsOk_of_noCalls _ (by native_decide))
 
 theorem Cmd.callsOk_append {C : CallRel} {rd : Reader} (as bs : List (Cmd X)) :
     Cmd.CallsOk C rd (as ++ bs) ↔ Cmd.CallsOk C rd as ∧ Cmd.CallsOk C rd bs := by

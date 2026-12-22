@@ -51,8 +51,8 @@ theorem lane_eval [Labels] {m : MachineData} {sp : SpongeW}
     rcases this with c | c | c | c
     · simp (config := {decide := true}) only [c, Nat.mul_zero, Nat.add_zero, Sym.eval, h0, ↓reduceIte]
     · simp (config := {decide := true}) only [c, Nat.mul_one, Sym.eval, h1, ↓reduceIte]
-    · simp (config := {decide := true}) only [c, show 8 * 2 = 16 by decide, Sym.eval, h2, ↓reduceIte]
-    · simp (config := {decide := true}) only [c, show 8 * 3 = 24 by decide, Sym.eval, h3, ↓reduceIte]
+    · simp (config := {decide := true}) only [c, show 8 * 2 = 16 by native_decide, Sym.eval, h2, ↓reduceIte]
+    · simp (config := {decide := true}) only [c, show 8 * 3 = 24 by native_decide, Sym.eval, h3, ↓reduceIte]
   · simp only [h, dite_false, show ¬ i < 4 * sp.pending.size by omega, ite_false, Sym.eval]
     rfl
 

@@ -262,7 +262,7 @@ theorem gls_calls {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hn : n < 2 ^ 30) {rd 
   · -- the loop's
     have hne : 1 + gen ^ n ≠ 0 := by
       intro h0'
-      have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h0').symm.trans
+      have := gen_pow_inj (by omega) (by native_decide) ((e_add_eq_zero_iff.mp h0').symm.trans
         (pow_zero gen).symm)
       omega
     have hrel := hloop hne

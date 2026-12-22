@@ -43,7 +43,7 @@ def outBound (S : SState) : Bool :=
 bytes (`outOK`). -/
 theorem b48_facts : ∃ S : SState, exec b48 outS = some (S, .jump label_25) ∧ outOK S = true ∧
     outBound S = true ∧ S.reg .rsp = some (.ptr 0 0) :=
-  ⟨_, run_b48, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  ⟨_, run_b48, by native_decide, by native_decide, by native_decide⟩
 
 section
 variable (r : Run) [Labels]
@@ -63,7 +63,7 @@ theorem Run.written_none (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec
   · rw [hw0] at hr
     cases hr
     left
-    exact r.inRange_off hpre (a := 0) (n := 2360) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 2360) (by native_decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw2] at hr
@@ -89,7 +89,7 @@ theorem Run.FrameO.of_none (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     have hb := r.base_toNat hpre
     have h1 := r.off_toNat hpre (a := 2360) (by omega)
     rcases hp with ⟨-, hn⟩ | hp
-    · exact hn (inRange_self_add (by omega) (by decide))
+    · exact hn (inRange_self_add (by omega) (by native_decide))
     · refine r.not_out_of_area hpre ?_ hp
       rw [r.stackArea_iff hpre, Sym.toNat_add_ofNat _ _ (by omega)]
       omega
@@ -122,8 +122,8 @@ theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : Lis
     · trivial
     · refine ⟨Run.alias8 r, ?_, ?_, trivial⟩
       · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-        rw [show BitVec.ofInt 64 (-16) = -16#64 by decide,
-          show BitVec.ofInt 64 0 = 0#64 by decide]
+        rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide,
+          show BitVec.ofInt 64 0 = 0#64 by native_decide]
         bv_omega
       · have := load_word (env := r.noneEnv m (fun _ ↦ 0) 0) (r := r) (o := 184)
           (w := r.outPtr.toNat.toUInt64) (n := frameRegion) rfl (by exact hK.out)
@@ -145,7 +145,7 @@ theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : Lis
     have hi' : i < 61 := by rwa [hlen] at hi
     cases i with
     | zero =>
-      have hf := findWrite_of_covers hcov 0 (by decide)
+      have hf := findWrite_of_covers hcov 0 (by native_decide)
       rw [Nat.add_zero] at hf
       rw [hm1.mem 2 r.outPtr 61 rfl 0 hi']
       simp only [Sym.memByte, hf]

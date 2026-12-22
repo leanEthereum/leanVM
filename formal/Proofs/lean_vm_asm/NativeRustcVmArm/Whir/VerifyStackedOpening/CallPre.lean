@@ -97,7 +97,7 @@ theorem Parts.loc_apart {x : BitVec 64} {n o k : Nat} (hx : Apart (base m0 560) 
 theorem Parts.frame_apart {x : BitVec 64} {n : Nat}
     (hx : Apart x n (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack) :
     Apart (base m0 560) 560 x n :=
-  NativeRustcVm.Apart.symm (Ring.apart_frame h.hN (by rw [stack_eq]; decide) hx)
+  NativeRustcVm.Apart.symm (Ring.apart_frame h.hN (by rw [stack_eq]; native_decide) hx)
 
 /-- A window of the frame, off a callee's stack. -/
 theorem Parts.loc_off {O : BitVec 64 → Prop} {st : MachineData} (hf : OFr m0 O st) {N' o k : Nat}
@@ -161,7 +161,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
       (basisOf s layout target point coefficients cs z value) (claimOf s layout target cs value)
       st := by
   have hS := h.hS
-  have hle : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have hF : ∀ q, outsF m0 q → outsF m0 q := fun _ hq ↦ hq
   have cF : TCtx m0 560 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
     h.ctxOf hF fun _ hq ↦ .inr (.inr hq)
@@ -204,7 +204,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
   have hbin : ∀ (o : BitVec 64) (n : Nat), Apart (base m0 560) 560 o n →
       (∀ r ∈ (baOf layout cs m0).regions, Apart r.addr r.size o n) →
       BasisIn st (loc m0 104) (baOf layout cs m0) whirLevelsStack o n := fun o n ho hr ↦
-    ⟨⟨h.loc_readable hf (by decide), h.loc_off hf hle (by decide)⟩, h.loc_apart ho (by decide),
+    ⟨⟨h.loc_readable hf (by native_decide), h.loc_off hf hle (by native_decide)⟩, h.loc_apart ho (by native_decide),
       fun r hr' ↦ ⟨(hregs r hr').1, hr r hr'⟩⟩
   refine ⟨?_, ?_, ?_, h.openOk, ⟨m0.regs.X2.toNat, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_⟩

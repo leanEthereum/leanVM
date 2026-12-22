@@ -58,7 +58,7 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     rw [NativeRustcVm.addr_add_add]
   have hr := scratch24 hpre g hbound
   have hA := NativeRustcVmX64.Arrays.offStack_apart_frame (pre_stack hpre) (F := frameBytes)
-    (by decide) hr.2
+    (by native_decide) hr.2
   have hr' : Readable m p 24 := ps.symm ▸ hr.1
   have hap : Apart (wBase m) (frameBytes + 8) p 24 := ps.symm ▸ hA
   have hwf : e.WF := wf1 (pre_stack hpre) h.body (x := (p,24))
@@ -82,19 +82,19 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     rw [Sym.inRange_iff (hwf.noWrap 1 p 24 rfl)]
     omega
   refine Body.blk (o' := 8) g h.body hwf (blk hp b70_in_code (by simp [b70])) e70 (by intro l h; cases h)
-    hm (by decide +kernel) ?_ fun st hst hpc hb hsame ↦ ?_
+    hm (by native_decide) ?_ fun st hst hpc hb hsame ↦ ?_
   · intro w hw hr q n hh r h1 h2
-    exact Or.inr (weight_range g (o := 24 * j) (n := 24) (by omega) (by decide)
-      (hwr _ (by decide +kernel) ⟨w, hw, q, n, hh, h1, h2⟩))
+    exact Or.inr (weight_range g (o := 24 * j) (n := 24) (by omega) (by native_decide)
+      (hwr _ (by native_decide) ⟨w, hw, q, n, hh, h1, h2⟩))
   have hs : SameOutside d.dmem st.data.dmem (InRange p 24) :=
-    NativeRustcVm.SameOutside.mono hsame (fun _ hq ↦ hwr _ (by decide +kernel) hq)
-  have h64 := frSame_blk hwf hst (by decide +kernel) (o := 64) (n := 8) (by decide) (by decide +kernel)
+    NativeRustcVm.SameOutside.mono hsame (fun _ hq ↦ hwr _ (by native_decide) hq)
+  have h64 := frSame_blk hwf hst (by native_decide) (o := 64) (n := 8) (by native_decide) (by native_decide)
   obtain ⟨v0,v1,v2⟩ := wReadEW (m := m) (ret := 0) hv
   have hwr : EWAt st.data.dmem p ((layerWeights lp b).getD j 0) := by
-    have hval := NativeRustcVmX64.Arrays.ewAt_of_writes hst (r := 1) (o := 0) rfl (by decide)
-      (by decide +kernel : wWrite _ 1 0 (wLoad 72))
-      (by decide +kernel : wWrite _ 1 8 (wLoad 80))
-      (by decide +kernel : wWrite _ 1 16 (wLoad 88))
+    have hval := NativeRustcVmX64.Arrays.ewAt_of_writes hst (r := 1) (o := 0) rfl (by native_decide)
+      (by native_decide : wWrite _ 1 0 (wLoad 72))
+      (by native_decide : wWrite _ 1 8 (wLoad 80))
+      (by native_decide : wWrite _ 1 16 (wLoad 88))
     simp only [BitVec.add_zero] at hval
     change EWAt st.data.dmem p (ewArg ((wLoad 72).eval (wEnv m d))
       ((wLoad 80).eval (wEnv m d)) ((wLoad 88).eval (wEnv m d))) at hval
@@ -104,11 +104,11 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hpN' : p.toNat = (sA m).toNat + (76800 + 24 * j) := by rw [ps]; exact hpN
   have hk : WRun m before lp b (j + 1) st.data := by
     refine ⟨hb, fun q hq ↦ hst.kept hwf _ (h.mapped _ hq), fun q hq ↦ ?_, ?_,
-      h64.word h.zptr (by decide), ?_⟩
+      h64.word h.zptr (by native_decide), ?_⟩
     · exact (hs _ (fun hq' ↦ hq (Or.inl (Or.inr (weight_range g (o := 24 * j) (n := 24)
-        (by omega) (by decide) hq'))))).trans (h.kept q hq)
-    · exact (frSame_blk hwf hst (by decide +kernel) (o := 136) (n := 8) (by decide) (by decide +kernel)).word
-        h.base (by decide)
+        (by omega) (by native_decide) hq'))))).trans (h.kept q hq)
+    · exact (frSame_blk hwf hst (by native_decide) (o := 136) (n := 8) (by native_decide) (by native_decide)).word
+        h.base (by native_decide)
     · intro l hl
       by_cases hl' : l = j
       · subst l; exact hwr
@@ -127,7 +127,7 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     congr 1
     omega
   have hcmp : (24#64 + reg d .rbp == 1536#64) = decide (z + 1 = 64) := by
-    rw [hinc, NativeRustcX64.Sym.ofNat_beq (X := 24 * (z + 1)) (k := 1536) (by omega) (by decide)]
+    rw [hinc, NativeRustcX64.Sym.ofNat_beq (X := 24 * (z + 1)) (k := 1536) (by omega) (by native_decide)]
     have hh : 24 * (z + 1) = 1536 ↔ z + 1 = 64 := by omega
     simp only [hh]
   have hd' : SliceHead m st.data i (z + 1) (laneFactor lp b i) := by
@@ -136,10 +136,10 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     · change ewArg (st.data.regs.get64 .r15) (st.data.regs.get64 .r12) (st.data.regs.get64 .r14) = _
       rw [hst.regs .r15 (.reg .r15) rfl, hst.regs .r12 (.reg .r12) rfl, hst.regs .r14 (.reg .r14) rfl]
       exact hHd.lane
-    · exact (frSame_blk hwf hst (by decide +kernel) (o := 48) (n := 8) (by decide) (by decide +kernel)).word
-        hHd.laneIdx (by decide)
-    · exact (frSame_blk hwf hst (by decide +kernel) (o := 56) (n := 8) (by decide) (by decide +kernel)).word
-        hHd.count (by decide)
+    · exact (frSame_blk hwf hst (by native_decide) (o := 48) (n := 8) (by native_decide) (by native_decide)).word
+        hHd.laneIdx (by native_decide)
+    · exact (frSame_blk hwf hst (by native_decide) (o := 56) (n := 8) (by native_decide) (by native_decide)).word
+        hHd.count (by native_decide)
   change st.pc = (if !(24#64 + reg d .rbp == 1536#64) then Labels.label label_35
     else Host.addrOf (k + b71Offset)) at hpc
   rw [hcmp] at hpc
@@ -169,7 +169,7 @@ theorem weights_slice (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : 
   have hm : Match (wEnv m d ret) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   refine weights_local_block g (pre_stack hpre) h.body (o := 0) (blk hp b69_in_code (by simp [b69])) e69 (fun _ _ ↦ rfl)
-    hm (by decide +kernel) (by decide +kernel) fun st hs hpc hb hloc hmap hfr ↦ ?_
+    hm (by native_decide) (by native_decide) fun st hs hpc hb hloc hmap hfr ↦ ?_
   have hd : reg st.data .rdi = off (wBase m) 72 := hs.regs .rdi (.ptr 0 72) rfl
   have hx : reg st.data .rsi = off (wBase m) 16 := hs.regs .rsi (.ptr 0 16) rfl
   have hy : reg st.data .rdx = off (zScratch m) (24 * z) := by
@@ -179,8 +179,8 @@ theorem weights_slice (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : 
   have ha : EWAt st.data.dmem (off (wBase m) 16) (laneFactor lp b i) := by
     rw [← hHd.lane]
     exact NativeRustcVmX64.Arrays.ewAt_of_writes hs (r := 0) (o := 16)
-      (u := .reg .r15) (v := .reg .r12) (w := .reg .r14) rfl (by decide)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (u := .reg .r15) (v := .reg .r12) (w := .reg .r14) rfl (by native_decide)
+      (by native_decide) (by native_decide) (by native_decide)
   have hz' : EWAt st.data.dmem (off (zScratch m) (24 * z)) ((sliceEq lp).getD z 0) := by
     apply NativeRustcVm.BytesAt.of_sameOutside (h.slice g hIn hz) hloc
     intro j hj
@@ -194,11 +194,11 @@ theorem weights_slice (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : 
     rw [NativeRustcVm.addr_add_add]
     exact Or.inr (scratch24 hpre g (by omega))
   refine weights_call_mul g (pre_stack hpre) hmul hb hpc hd (.inr rfl)
-    (hx ▸ local_operand (by decide) (by decide)) hyA fun st' hpc' hb' hv hsv hloc' hfr' ↦ ?_
+    (hx ▸ local_operand (by native_decide) (by native_decide)) hyA fun st' hpc' hb' hv hsv hloc' hfr' ↦ ?_
   rw [hx, hy, NativeRustcVm.ewOf_of_ewAt ha, NativeRustcVm.ewOf_of_ewAt hz'] at hv
   change EWAt _ _ (laneFactor lp b i * (sliceEq lp).getD z 0) at hv
   rw [← weight_value lp b hi hz] at hv
-  have h64 := (hfr 64 8 (by decide) (by decide +kernel)).trans (hfr' 64 8 (by decide) (by decide) (.inl (by decide)))
+  have h64 := (hfr 64 8 (by native_decide) (by native_decide)).trans (hfr' 64 8 (by native_decide) (by native_decide) (.inl (by native_decide)))
   have h' := h.localStep g hb' (fun p hp ↦ (hloc' _ hp).trans (hloc _ hp))
     (fun p hp ↦ hsv.2 _ (hmap _ hp)) h64 (by omega)
   have hd' : SliceHead m st'.data i z (laneFactor lp b i) := by
@@ -209,10 +209,10 @@ theorem weights_slice (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : 
       rw [hsv.1 .r15 rfl, hsv.1 .r12 rfl, hsv.1 .r14 rfl, hs.regs .r15 (.reg .r15) rfl,
         hs.regs .r12 (.reg .r12) rfl, hs.regs .r14 (.reg .r14) rfl]
       exact hHd.lane
-    · exact ((hfr 48 8 (by decide) (by decide +kernel)).trans
-        (hfr' 48 8 (by decide) (by decide) (.inl (by decide)))).word hHd.laneIdx (by decide)
-    · exact ((hfr 56 8 (by decide) (by decide +kernel)).trans
-        (hfr' 56 8 (by decide) (by decide) (.inl (by decide)))).word hHd.count (by decide)
+    · exact ((hfr 48 8 (by native_decide) (by native_decide)).trans
+        (hfr' 48 8 (by native_decide) (by native_decide) (.inl (by native_decide)))).word hHd.laneIdx (by native_decide)
+    · exact ((hfr 56 8 (by native_decide) (by native_decide)).trans
+        (hfr' 56 8 (by native_decide) (by native_decide) (.inl (by native_decide)))).word hHd.count (by native_decide)
   have hp' : st'.pc = Host.addrOf (k + b70Offset) := by
     simpa only [Nat.add_assoc, show b69Offset + b69.length = b70Offset from rfl] using hpc'
   have hh := slice_store hp hpre g hi hz h' hd' hv more done

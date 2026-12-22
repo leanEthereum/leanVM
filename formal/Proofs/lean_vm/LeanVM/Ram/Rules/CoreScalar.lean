@@ -36,7 +36,7 @@ variable {Q : Program} {L : Layout} {Hmax a : ℕ} {D : ℕ → Prop} {s : State
 theorem BodyRuns.bin {o : Op} {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
     (hc : CodeAt Q s.pc (binI L o dest)) (hA : s.m rA = x) (hB : s.m rB = y) :
     BodyRuns Q L Hmax D s dest (.nat (o.eval x y)) 0 (o.price x y + 2 * a) (s.pc + 3) := by
-  refine BodyRuns.regs pre (by decide) ?_ hc.right
+  refine BodyRuns.regs pre (by native_decide) ?_ hc.right
   code_norm hc
   rstep hc 0 (o.price x y) [hA, hB]
   refine RunsTo.stop ⟨by simp, fun x hx ↦ by step_simp [], ?_⟩
@@ -49,7 +49,7 @@ theorem BodyRuns.or {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
     BodyRuns Q L Hmax D s dest (.nat (x ||| y)) 0
       (Op.price .xor x y + Op.price .and x y + Op.price .xor (x ^^^ y) (x &&& y) + 2 * a)
       (s.pc + 5) := by
-  refine BodyRuns.regs pre (by decide) ?_ (hc.drop 3)
+  refine BodyRuns.regs pre (by native_decide) ?_ (hc.drop 3)
   code_norm hc
   rstep hc 0 (Op.price .xor x y) [hA, hB]
   rstep hc 1 (Op.price .and x y) [hA, hB]
@@ -64,7 +64,7 @@ theorem BodyRuns.mod {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
     BodyRuns Q L Hmax D s dest (.nat (x % y)) 0
       (Op.price .div x y + Op.price .mul y (x / y) + Op.price .sub x (y * (x / y)) + 2 * a)
       (s.pc + 5) := by
-  refine BodyRuns.regs pre (by decide) ?_ (hc.drop 3)
+  refine BodyRuns.regs pre (by native_decide) ?_ (hc.drop 3)
   code_norm hc
   rstep hc 0 (Op.price .div x y) [hA, hB]
   rstep hc 1 (Op.price .mul y (x / y)) [hA, hB]
@@ -84,11 +84,11 @@ theorem BodyRuns.equal {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
   have h1 := pre.inv.one
   have p1 : Op.price .lessThan (x ^^^ y) 1 ≤ 1 := by
     simp only [Op.price]
-    rw [show limbs 1 = 1 from limbs_eq_one (by decide)]
+    rw [show limbs 1 = 1 from limbs_eq_one (by native_decide)]
     exact Nat.min_le_right _ _
   have p0 := price_add_one (x := 0) (y := L.tagBase) (by omega)
   have p1' := price_add_one (x := 1) (y := L.tagBase) (by omega)
-  refine BodyRuns.regs pre (by decide) ?_ (hc.drop 4)
+  refine BodyRuns.regs pre (by native_decide) ?_ (hc.drop 4)
   code_norm hc
   rstep hc 0 (Op.price .xor x y) [hA, hB]
   rstep hc 1 1 [hA, hB, h1]
@@ -119,7 +119,7 @@ theorem BodyRuns.lt {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
   have htags := pre.tags
   have p0 := price_add_one (x := 0) (y := L.tagBase) (by omega)
   have p1 := price_add_one (x := 1) (y := L.tagBase) (by omega)
-  refine BodyRuns.regs pre (by decide) ?_ (hc.drop 3)
+  refine BodyRuns.regs pre (by native_decide) ?_ (hc.drop 3)
   code_norm hc
   rstep hc 0 (Op.price .lessThan x y) [hA, hB]
   rstep hc 1 1 []
@@ -159,7 +159,7 @@ theorem RunsS.op {d d' : Dict} {o : PrimitiveOperation} {ts : List Term} {a b : 
     (ho : scalarResult o a b = some v) :
     RunsS P env d (.primitive o ts) v d' (c + Price.op o a b) :=
   RunsS.prim hl (fun hP _ _ _ pre hc hargs _ ↦ BodyRuns.scalar pre hc (tagBase_lt hP)
-    (hargs.nat (j := 0) (by decide) rfl) (hargs.nat (j := 1) (by decide) rfl) ho)
+    (hargs.nat (j := 0) (by native_decide) rfl) (hargs.nat (j := 1) (by native_decide) rfl) ho)
     (by simp only [Price.op, Price.fetch, Price.put, List.length_cons, List.length_nil]; omega)
     (by simp only [Price.op, Price.fetch, Price.put, A]; omega)
 

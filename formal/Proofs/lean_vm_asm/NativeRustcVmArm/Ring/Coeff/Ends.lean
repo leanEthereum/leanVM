@@ -20,7 +20,7 @@ private theorem start_wf (h : P m0) (hf : CFr m0 m) : (Env.ofMachine m [(fb m0,2
   Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (h.frame.1 i hi), h.frame.2⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 private theorem start_match (h : P m0) (hf : CFr m0 m) : Match (Env.ofMachine m [(fb m0,288)]) startS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by native_decide), trivial⟩
     (by simpa [Sym.eval] using hf.sp) trivial trivial trivial trivial
 
 theorem step_entry (hp : Placed code k) (h : P m0)
@@ -30,11 +30,11 @@ theorem step_entry (hp : Placed code k) (h : P m0)
   have hwf : (Env.ofMachine m0 [(fb m0,288)]).WF :=
     Env.wf_of ⟨h.frame, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (Env.ofMachine m0 [(fb m0,288)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by native_decide), trivial⟩
       (by change m0.regs.SP.toBitVec = fb m0 + BitVec.ofNat 64 288; exact base_add_eq.symm)
       trivial trivial trivial trivial
-  refine exec_then (hb b0_in_code (by decide) hp) run_b0 hwf hm fun st hm' hpc ↦ ?_
-  have hf : CFr m0 st.data := Fr.ofPrologue h.hN (by decide) hm' hwf rfl (by decide) slots_le (by decide)
+  refine exec_then (hb b0_in_code (by native_decide) hp) run_b0 hwf hm fun st hm' hpc ↦ ?_
+  have hf : CFr m0 st.data := Fr.ofPrologue h.hN (by native_decide) hm' hwf rfl (by native_decide) slots_le (by native_decide)
     (fun r hr ↦ by
       simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
@@ -58,7 +58,7 @@ theorem step_entry (hp : Placed code k) (h : P m0)
   rw [e0, e1, e2] at hcopy
   rw [e0, e2] at hs'
   have hcop : CFr m0 st'.data := hf.callIn (N' := 0) (lo := 0) (n := 192) (outs' := fun _ ↦ False)
-    h.hN (by decide) (by decide) keep_cs (fun p hp ↦ ⟨slots_le p hp, .inr (by have := slots_ge p hp; omega)⟩)
+    h.hN (by native_decide) (by native_decide) keep_cs (fun p hp ↦ ⟨slots_le p hp, .inr (by have := slots_ge p hp; omega)⟩)
     (fun _ hx ↦ hx.elim) (fun _ hx ↦ h.off hx) hsave
     (NativeRustcVm.SameOutside.mono hs' fun _ hx ↦ .inr (.inl (by simpa using hx)))
   have hG : GG m0 0 0 st'.data := by
@@ -77,14 +77,14 @@ theorem step_entry (hp : Placed code k) (h : P m0)
   have h20 := (hsave.1 .X20 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X20 (.reg .X2) rfl))
   have h21 := (hsave.1 .X21 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X21 (.ptr 0 0) rfl))
   rw [Nat.add_assoc, b0_next] at hpc'
-  refine exec_at (hb b1_in_code (by decide) hp) run_b1 (start_wf h hcop) hpc' (start_match h hcop) fun st'' hm'' hpc'' ↦ ?_
+  refine exec_at (hb b1_in_code (by native_decide) hp) run_b1 (start_wf h hcop) hpc' (start_match h hcop) fun st'' hm'' hpc'' ↦ ?_
   have hfr := hcop.ofBlock (start_match h hcop) hm'' (start_wf h hcop) rfl rfl rfl (fun r hr ↦ by
     simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl, rfl⟩)
   have hmem := hm''.dmem_eq (start_wf h hcop) rfl
   have hh : Head m0 0 st''.data := {
     fr := hfr
-    lt := by decide
+    lt := by native_decide
     x19 := by
       rw [hm''.regs .X19 (.reg .X19) rfl]
       change (st'.data.regs.getXReg .X19).toBitVec = fA m0 + BitVec.ofNat 64 0
@@ -112,13 +112,13 @@ theorem step_tail {p : Nat} (h : P m0) (hp : Placed code k) (b : SqD m0 p 7 m) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k+b2Offset) ∧ Head m0 (p+1) st.data) ∨
       (st.pc = Host.addrOf (k+b19Offset) ∧ Done m0 st.data)) ⟨m, Host.addrOf (k+b18Offset)⟩ := by
-  refine exec_then (hb b18_in_code (by decide) hp) run_b18 (body_wf h b.toBody) (body_match h b.toBody) fun st hm hpc ↦ ?_
-  have hf := body_block h b.toBody hm rfl (by decide) (flo := 168) (fhi := 192) (olo := 192) (ohi := 192)
-    (by decide) (by decide) (by decide)
+  refine exec_then (hb b18_in_code (by native_decide) hp) run_b18 (body_wf h b.toBody) (body_match h b.toBody) fun st hm hpc ↦ ?_
+  have hf := body_block h b.toBody hm rfl (by native_decide) (flo := 168) (fhi := 192) (olo := 192) (ohi := 192)
+    (by native_decide) (by native_decide) (by native_decide)
   have hg := commit_g h (by decide : 7 < 8) b hm (xs := []) rfl (by simp)
   have hwin : ∀ w ∈ copy3 0 168 192, window 168 192 192 192 w := fun w hw ↦
     Or.inl ⟨(copy_window hw).1, .inl (copy_window hw).2⟩
-  have ho : Produced m0 p 8 st.data := out_block h b.toBody hm hwin (by decide)
+  have ho : Produced m0 p 8 st.data := out_block h b.toBody hm hwin (by native_decide)
     (by rw [produced_len b.lt]; omega) (by rw [produced_len b.lt]; have := b.lt; omega) b.out
   unfold Produced at ho
   rw [← rc_succ_fst b.lt] at ho
@@ -132,7 +132,7 @@ theorem step_tail {p : Nat} (h : P m0) (hp : Placed code k) (b : SqD m0 p 7 m) :
     rw [hz]
     change (!(BitVec.ofNat 64 (8-p) == BitVec.ofNat 64 1)) = decide (p+1 < 8)
     have hlt := b.lt
-    interval_cases p <;> decide
+    interval_cases p <;> native_decide
   rw [hh] at hpc
   by_cases hn : p+1 < 8
   · have hlabel : Labels.label label_1 = Host.addrOf (k+b2Offset) := hp.label label_1_at
@@ -166,8 +166,8 @@ theorem step_exit (h : P m0) (hp : Placed code k) (b : Done m0 m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingCoefficientsPost m0 st.data)
       ⟨m, Host.addrOf (k+b19Offset)⟩ := by
   have hwf := start_wf h b.fr
-  refine exec_then (hb b19_in_code (by decide) hp) run_b19 hwf (start_match h b.fr) fun st hm hpc ↦ ?_
-  obtain ⟨hr, hs⟩ := b.fr.exit hm hwf (by decide)
+  refine exec_then (hb b19_in_code (by native_decide) hp) run_b19 hwf (start_match h b.fr) fun st hm hpc ↦ ?_
+  obtain ⟨hr, hs⟩ := b.fr.exit hm hwf (by native_decide)
   have hd := hm.dmem_eq hwf rfl
   refine .done _ ⟨hpc.trans hr, ?_, ?_, hs⟩
   · rw [hd]

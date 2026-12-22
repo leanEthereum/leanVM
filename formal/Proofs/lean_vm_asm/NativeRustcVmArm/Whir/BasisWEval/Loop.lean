@@ -59,21 +59,21 @@ theorem b9_step (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : MachineS
     · simp only [hc, decide_true, decide_eq_true_eq]; omega
     · simp only [hc, decide_false, decide_eq_false_iff_not]; omega
   rw [hcond] at hpc1
-  have keep1 : Keep m0 ba st1.data := ⟨hf1, (hk1 .X21 (by decide) (by decide)).trans ha.keep.x21,
-    (hk1 .X22 (by decide) (by decide)).trans ha.keep.x22,
-    (hk1 .X23 (by decide) (by decide)).trans ha.keep.x23⟩
+  have keep1 : Keep m0 ba st1.data := ⟨hf1, (hk1 .X21 (by native_decide) (by native_decide)).trans ha.keep.x21,
+    (hk1 .X22 (by native_decide) (by native_decide)).trans ha.keep.x22,
+    (hk1 .X23 (by native_decide) (by native_decide)).trans ha.keep.x23⟩
   have acc1 : Acc ba b (ws v (xpt m0) (i + 1)) st1.data :=
-    ⟨(hk1 .X25 (by decide) (by decide)).trans ha.acc.x25,
-      (hk1 .X26 (by decide) (by decide)).trans ha.acc.x26,
-      (hk1 .X27 (by decide) (by decide)).trans ha.acc.x27,
-      (congrArg UInt64.toBitVec (hk1 .X24 (by decide) (by decide))).trans ha.acc.x24,
-      (congrArg UInt64.toBitVec (hk1 .X28 (by decide) (by decide))).trans ha.acc.x28⟩
+    ⟨(hk1 .X25 (by native_decide) (by native_decide)).trans ha.acc.x25,
+      (hk1 .X26 (by native_decide) (by native_decide)).trans ha.acc.x26,
+      (hk1 .X27 (by native_decide) (by native_decide)).trans ha.acc.x27,
+      (congrArg UInt64.toBitVec (hk1 .X24 (by native_decide) (by native_decide))).trans ha.acc.x24,
+      (congrArg UInt64.toBitVec (hk1 .X28 (by native_decide) (by native_decide))).trans ha.acc.x28⟩
   by_cases hc : i + 1 = v.cs.size
   · simp only [hc, decide_true, ↓reduceIte] at hpc1
     rw [hp.label (j := NativeRustcVmArm.Vm.BasisWEval.b21Offset) NativeRustcVmArm.Vm.BasisWEval.label_16_at] at hpc1
     exact hend st1 hpc1 ⟨keep1, hc ▸ acc1⟩
   · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
-    exact hloop st1 hpc1 ⟨keep1, acc1, by omega, hx29, hx20, (congrArg UInt64.toBitVec (hk1 .X19 (by decide) (by decide))).trans ha.x19⟩
+    exact hloop st1 hpc1 ⟨keep1, acc1, by omega, hx29, hx20, (congrArg UInt64.toBitVec (hk1 .X19 (by native_decide) (by native_decide))).trans ha.x19⟩
 
 /-- **The loop**, from `Loop i` at `b10` to `End` at `b21`. -/
 theorem loop_run (hp : Placed code k) (h : In m0 ba b v)

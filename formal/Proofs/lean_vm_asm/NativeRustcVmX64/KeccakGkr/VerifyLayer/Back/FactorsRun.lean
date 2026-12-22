@@ -27,10 +27,10 @@ private theorem clear_lanes (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s c m) st := by
   have g := geo_of hpre
-  refine back_memset hpre (front_outs hpre) hms hpc hb (by decide) (by decide) hdi hdx fun d1 hb1 hs hz ↦ ?_
-  have h1 := h.keep hb1 (back_tape_local hpre (by decide) hs.2 hz ht)
-    (hlo.trans (keep_local g hz (by decide) (by decide) (by decide)))
-    (hhi.trans (keep_local g hz (by decide) (by decide) (by decide)))
+  refine back_memset hpre (front_outs hpre) hms hpc hb (by native_decide) (by native_decide) hdi hdx fun d1 hb1 hs hz ↦ ?_
+  have h1 := h.keep hb1 (back_tape_local hpre (by native_decide) hs.2 hz ht)
+    (hlo.trans (keep_local g hz (by native_decide) (by native_decide) (by native_decide)))
+    (hhi.trans (keep_local g hz (by native_decide) (by native_decide) (by native_decide)))
     (fun r hr ↦ (hs.1 r (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl <;> rfl)).trans (hreg r hr))
@@ -40,7 +40,7 @@ omit [Host] in
 /-- The immediate is the byte offset of the slice table. -/
 private theorem slice_pointer (x : BitVec 64) :
     BinOp.apply .add .W64 x (BitVec.ofInt 64 161280) = x + BitVec.ofNat 64 161280 := by
-  have he : BitVec.ofInt 64 161280 = BitVec.ofNat 64 161280 := by decide +kernel
+  have he : BitVec.ofInt 64 161280 = BitVec.ofNat 64 161280 := by native_decide
   rw [he]
   simp only [BinOp.apply, low_W64, ext_W64]
 
@@ -57,17 +57,17 @@ theorem factors (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   obtain ⟨hwf, hm0⟩ := back_got_env hpre hW h.body (l := "memset") (by simp)
     (ret := (Host.addrOf (k + b49Offset + b49.length)).toBitVec)
   refine h.body.blk (o' := 0) g hwf (blk hp b49_in_code (by simp [b49])) e49 (fun _ _ ↦ rfl)
-    hm0 (by decide +kernel) (hex0 (by decide +kernel)) fun st hm hpc hb _ ↦ ?_
+    hm0 (by native_decide) (hex0 (by native_decide)) fun st hm hpc hb _ ↦ ?_
   have hdi : reg st.data .rdi = backLoc m 576 := (hm.regs .rdi (.ptr 0 576) rfl).trans rfl
   have hdx : (reg st.data .rdx).toNat = 768 := congrArg BitVec.toNat (hm.regs .rdx (.lit 768) rfl)
   have hbx : reg st.data .rbx = sliceAddr m := by
     rw [show reg st.data .rbx = Sym.eval _ (.bin .add .W64 (.load 0 112 8) (.lit 161280)) from hm.regs .rbx _ rfl]
     simp only [Sym.eval, back_load h.live.args.scratch]
     exact slice_pointer (sA m)
-  have htf := back_tape_blk hpre hwf hm (by decide +kernel) (by decide +kernel) h.tape
+  have htf := back_tape_blk hpre hwf hm (by native_decide) (by native_decide) h.tape
   exact clear_lanes hp hpre hms heq h hpc hb hdi hdx hbx htf
-    (frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel))
-    (frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel))
+    (frSame_blk hwf hm (by native_decide) (by native_decide) (by native_decide))
+    (frSame_blk hwf hm (by native_decide) (by native_decide) (by native_decide))
     (keep_value_regs hm rfl rfl rfl) cont
 
 end

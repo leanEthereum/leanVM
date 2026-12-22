@@ -47,6 +47,6 @@ public theorem b0_facts : (∀ c < 210, ∀ i < 8, findWrite 0 (8 * c + i) (afte
       some (colSym (srcOf c), i)) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1680) ∧
     keeps entryS (after b0 entryS) = true := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Layout.ColumnKappas

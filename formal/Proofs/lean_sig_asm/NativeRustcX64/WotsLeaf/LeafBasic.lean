@@ -148,19 +148,19 @@ theorem epilogueO (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     Sym.match_ofMachine ⟨rfl, trivial⟩
       ⟨by show rspOf m = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
         BitVec.add_zero]; exact hF.1, trivial⟩ trivial trivial trivial
-  have hread := hm.read hwf (r := 0) (o := 2408) (n := 8) rfl (by decide) (by decide)
+  have hread := hm.read hwf (r := 0) (o := 2408) (n := 8) rfl (by native_decide) (by native_decide)
   refine Sym.exec_then hk run_b40 hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ .done _ ?_
   have ls := fun j o ho hj x hx ↦ r.loadSavedO hF (env := Sym.Env.ofMachine m [(r.base, frameRegion)]
     (fun _ ↦ 0) 0) rfl rfl j o ho hj x hx
   have hreg : ∀ x : Reg64, calleeSaved x = true → st.data.regs.get64 x = r.m0.regs.get64 x := by
     intro x hx
     cases x <;> simp only [calleeSaved, Bool.false_eq_true] at hx
-    · exact (hm'.regs .rbx _ rfl).trans (ls 0 2360 rfl (by decide) _ rfl)
-    · exact (hm'.regs .rbp _ rfl).trans (ls 5 2400 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r12 _ rfl).trans (ls 1 2368 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r13 _ rfl).trans (ls 2 2376 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r14 _ rfl).trans (ls 3 2384 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r15 _ rfl).trans (ls 4 2392 rfl (by decide) _ rfl)
+    · exact (hm'.regs .rbx _ rfl).trans (ls 0 2360 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .rbp _ rfl).trans (ls 5 2400 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r12 _ rfl).trans (ls 1 2368 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r13 _ rfl).trans (ls 2 2376 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r14 _ rfl).trans (ls 3 2384 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r15 _ rfl).trans (ls 4 2392 rfl (by native_decide) _ rfl)
   have hdm : st.data.dmem = m.dmem := hm'.dmem_eq hwf rfl
   refine ⟨?_, ?_, ?_, ?_, hreg, fun p h ↦ hm'.kept hwf p (hF.2.2.2 p h)⟩
   · simp only [Sym.PcOk] at hpc

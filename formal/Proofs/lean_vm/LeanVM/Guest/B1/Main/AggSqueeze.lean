@@ -68,7 +68,7 @@ def l26Ok (fn : Fn) : Bool :=
   A.any (isAddAt (.n (val% «aggregate_claims_loop1» "s6#6")) (.n (val% «aggregate_claims_loop1» "s6#0")) (.n (val% «aggregate_claims_loop1» "s6#5"))) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "s6#6")) (.n (val% «aggregate_claims_loop1» "row")) 3)
 
 theorem l26_ok : l26Ok (coreProgram.getD idx% «aggregate_claims_loop1» default) = true :=
-  by decide +kernel
+  by native_decide
 
 theorem l26_idx : coreProgram.find? fn_idx% «aggregate_claims_loop1» = some (coreProgram.getD idx% «aggregate_claims_loop1» default) :=
   find_of_idx
@@ -207,7 +207,7 @@ def l27Ok (fn : Fn) : Bool :=
   A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "s4#6")) (.n (val% «aggregate_claims_loop2» "s4#7")) 1)
 
 theorem l27_ok : l27Ok (coreProgram.getD idx% «aggregate_claims_loop2» default) = true :=
-  by decide +kernel
+  by native_decide
 
 theorem l27_idx : coreProgram.find? fn_idx% «aggregate_claims_loop2» = some (coreProgram.getD idx% «aggregate_claims_loop2» default) :=
   find_of_idx

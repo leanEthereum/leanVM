@@ -73,13 +73,13 @@ theorem mask_toNat (s : Nat) (hs : s < 64) :
     (0#64 ||| ~~~(18446744073709551615#64 <<< s)).toNat = 2 ^ s - 1 := by
   rw [BitVec.zero_or, show (18446744073709551615#64) = BitVec.allOnes 64 from rfl]
   rw [BitVec.toNat_not, BitVec.toNat_shiftLeft, BitVec.toNat_allOnes, Nat.shiftLeft_eq]
-  have h1 : 2 ^ s ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h1 : 2 ^ s ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
   have h0 : 1 ≤ 2 ^ s := Nat.one_le_two_pow
   have h2 : (2 ^ 64 - 1) * 2 ^ s % 2 ^ 64 = 2 ^ 64 - 2 ^ s := by
     generalize 2 ^ s = x at *
     have e : (2 ^ 64 - 1) * x = (2 ^ 64 - x) + 2 ^ 64 * (x - 1) := by
       rw [Nat.sub_mul, Nat.one_mul, Nat.mul_sub_one]
-      have : x ≤ 2 ^ 64 * x := Nat.le_mul_of_pos_left _ (by decide)
+      have : x ≤ 2 ^ 64 * x := Nat.le_mul_of_pos_left _ (by native_decide)
       have : 2 ^ 64 ≤ 2 ^ 64 * x := Nat.le_mul_of_pos_right _ h0
       omega
     rw [e, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
@@ -129,13 +129,13 @@ theorem to4 (hp : Placed code k) {m0 : MachineData} {st : MachineState}
     apply BitVec.eq_of_toNat_eq
     show st.data.regs.X21.toNat = _
     rw [hI.x21]; rfl
-  rw [e23, ofNat_ult' hL64 (by decide), ofNat_beq' hL64 (by decide)] at g8
+  rw [e23, ofNat_ult' hL64 (by native_decide), ofNat_beq' hL64 (by native_decide)] at g8
   rw [e21] at g10
   simp only [PcOk] at hpc1
   refine .done _ ⟨pc_of hpc1 (show k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset + b28.length = k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b28_next]),
     hb1, by omega, ?_, ?_, ?_, ?_, ?_, ?_, hd1 ▸ hI.sizes, hd1 ▸ hI.pl⟩
   · show (st1.data.regs.getXReg .X10).toBitVec.toNat = _
-    rw [g10]; decide
+    rw [g10]; native_decide
   · show (st1.data.regs.getXReg .X11).toBitVec = _
     rw [g11]
     show st.data.regs.SP.toBitVec + _ = _
@@ -174,11 +174,11 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
     rw [hI.x10, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [e10, ofNat_beq' (by omega) (by decide)] at hpc1
+  rw [e10, ofNat_beq' (by omega) (by native_decide)] at hpc1
   obtain ⟨f1, t1⟩ := Arrays.pc_cond hpc1
   by_cases hj : j = 108
   · subst hj
-    exact .done _ (.inr ⟨rfl, (f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b33Offset) NativeRustcVmArm.Vm.PlacementsOf.label_26_at), hI1⟩)
+    exact .done _ (.inr ⟨rfl, (f1 (by native_decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b33Offset) NativeRustcVmArm.Vm.PlacementsOf.label_26_at), hI1⟩)
   have hpc2 := pc_of (t1 (by simp; omega)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset + b29.length = k + NativeRustcVmArm.Vm.PlacementsOf.b30Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b29_next])
   -- `b30`: the size
   have hjl : j < blockList.length := by rw [blockList_length]; omega
@@ -205,7 +205,7 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
   sym_simp at g13 g11
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [hld, ofNat_ult' (by omega) (by decide)] at hpc3
+  rw [hld, ofNat_ult' (by omega) (by native_decide)] at hpc3
   have hpc4 := pc_of ((Arrays.pc_cond hpc3).2 (by
       simp only [Bool.not_eq_true', decide_eq_false_iff_not, not_not]; omega))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b30Offset + b30.length = k + NativeRustcVmArm.Vm.PlacementsOf.b31Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b30_next])
@@ -227,7 +227,7 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
     show (st2.data.regs.getXReg .X9).toBitVec.toNat = _
     rw [e2 .X9 (by simp)]
     exact hI1.x9
-  have hp36 : 2 ^ κ m0 blockList[j] ≤ 2 ^ 36 := Nat.pow_le_pow_right (by decide) hκ
+  have hp36 : 2 ^ κ m0 blockList[j] ≤ 2 ^ 36 := Nat.pow_le_pow_right (by native_decide) hκ
   have hsh := shl_toNat (x := (Env.ofMachine st2.data []).regs .X12)
     (y := (Env.ofMachine st2.data []).regs .X13) v12 v13 (by omega) (by omega)
   rw [Nat.one_mul] at hsh
@@ -307,7 +307,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   simp only [PcOk] at hpc1
   sym_simp at hpc1
   rw [e8] at hpc1
-  simp only [esub, ofNat_ult' (show sl - 6 < 2 ^ 64 by omega) (show 64 < 2 ^ 64 by decide)] at hpc1
+  simp only [esub, ofNat_ult' (show sl - 6 < 2 ^ 64 by omega) (show 64 < 2 ^ 64 by native_decide)] at hpc1
   have hpc2 := pc_of ((Arrays.pc_cond hpc1).2 (by simp; omega))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b33Offset + b33.length = k + NativeRustcVmArm.Vm.PlacementsOf.b34Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b33_next])
   have x10 : st1.data.regs.X10.toNat = sl - 6 := by
@@ -329,7 +329,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       2 ^ (sl - 6) - 1 := by
     rw [v10, show RegWidth.W64.bits = 64 from rfl, Nat.mod_eq_of_lt (by omega)]
     exact mask_toNat _ (by omega)
-  have hp58 : 2 ^ (sl - 6) ≤ 2 ^ 58 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hp58 : 2 ^ (sl - 6) ≤ 2 ^ 58 := Nat.pow_le_pow_right (by native_decide) (by omega)
   have hsum : ((Env.ofMachine st1.data []).regs .X9).toNat + (0#64 ||| ~~~(18446744073709551615#64 <<<
       (((Env.ofMachine st1.data []).regs .X10).toNat % RegWidth.W64.bits))).toNat < 2 ^ 64 := by
     rw [v9, hmask]; omega
@@ -357,11 +357,11 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     fun st3 hm3 hpc5 ↦ ?_
   obtain ⟨k35, w35, f0, f8, f16⟩ := Arrays.after_eq run_b35 ▸ b35_facts
   have hb3 := Arrays.Body.of_write hb2' hF.stack hm hm3 hwf (fun p _ ↦ BitVec.isLt _) k35 w35
-    hF.oo_off (by decide) slots_le
+    hF.oo_off (by native_decide) slots_le
   have hs3 := Layout.same_of_region hm3 hwf (r := 0) (b := oo m0) (sz := placementsRetBytes) rfl w35
-  have n0 := Layout.Match.wordAt_write hm3 (r := 0) (o := 0) rfl (by decide) f0
-  have n8 := Layout.Match.wordAt_write hm3 (r := 0) (o := 8) rfl (by decide) f8
-  have n16 := Layout.Match.wordAt_write hm3 (r := 0) (o := 16) rfl (by decide) f16
+  have n0 := Layout.Match.wordAt_write hm3 (r := 0) (o := 0) rfl (by native_decide) f0
+  have n8 := Layout.Match.wordAt_write hm3 (r := 0) (o := 8) rfl (by native_decide) f8
+  have n16 := Layout.Match.wordAt_write hm3 (r := 0) (o := 16) rfl (by native_decide) f16
   rw [addr_add_zero] at n0
   simp only [PcOk] at hpc5
   refine Eventually.mono (epi hp hF (hpc5.trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b37Offset) NativeRustcVmArm.Vm.PlacementsOf.label_30_at)) hb3)

@@ -160,7 +160,7 @@ theorem l3Load_load {d p : V} {off : ℕ} (h : l3Load (.load d p off) = true) :
 
 /-- **`main_loop3`'s body loads only `l3Load`'s words**, by the kernel. -/
 theorem loop3_lok : lokListT l3Load (fn% «main_loop3»).body = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.Lift

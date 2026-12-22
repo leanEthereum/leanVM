@@ -131,7 +131,7 @@ def slices(pos):
     L=[]
     for i,r in enumerate(runs(pos)):
         L.append(f'  obtain ⟨_, hs{i}⟩ := h.sliceAt {r[0]} [')
-        L.append(',\n'.join('    '+RAW[q] for q in r)+'] (by decide +kernel)')
+        L.append(',\n'.join('    '+RAW[q] for q in r)+'] (by native_decide)')
         L.append(f'  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at hs{i}')
         L.append('  obtain ⟨'+wrapl(', '.join([f'a{q}' for q in r]+['-']),'    ',96)+f'⟩ := hs{i}')
     return L
@@ -281,7 +281,7 @@ def pull_side(t,with_side=True,blocks=None):
         L.append(f'  have hF0 : σ (.n {F0}) =')
         L.append('      vtSideVal '+wrapl(sels,'        ',90)+f'\n        (σ (.n {BV})) W ev vtBTerms0{t} := by')
         L.append(f'    rw [hq]; exact vtSide0{t} h hw {ev_args(t)}')
-        L.append(f'  have a{p1} := h.atomAt {p1} {RAW[p1][len(".atom "):]} (by decide +kernel)')
+        L.append(f'  have a{p1} := h.atomAt {p1} {RAW[p1][len(".atom "):]} (by native_decide)')
         L.append(f'  simp only [Atom.Holds] at a{p1}')
         L.append(f'  rw [vtSideVal_pull _ _ _ _ _ _ _ vtPull{t}, ← hF0, a{p1}, '+wrapl(', '.join(f'{b} h hw {ev_args(t)}' for b in reversed(bn)),'    ',96)+']')
         assoc=', add_assoc' if len(ch)>=3 else ''

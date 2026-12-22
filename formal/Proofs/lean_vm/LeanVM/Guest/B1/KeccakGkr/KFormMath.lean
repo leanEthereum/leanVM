@@ -94,7 +94,7 @@ theorem later_dot (locPt a6 lanes : List E) (hl : locPt.length = 11) (ha : a6.le
     keccakLinearTranspose_length _
   have h6 : (locPt.take 6).length = 6 := by simp [hl]
   rw [show keccakBits = (laterWeights lanes (eqKernel a6)).length from hlen.symm,
-    dot_eqKernel locPt _ (by rw [hlen, hl]; decide), hlen, show keccakBits = 25 * 64 from rfl,
+    dot_eqKernel locPt _ (by rw [hlen, hl]; native_decide), hlen, show keccakBits = 25 * 64 from rfl,
     Finset.sum_range_mul]
   set fZ := eqAt (locPt.take 6) with hfZ
   set fL := eqAt (locPt.drop 6) with hfL

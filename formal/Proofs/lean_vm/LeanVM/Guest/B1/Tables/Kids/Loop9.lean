@@ -65,19 +65,19 @@ def lpPreC : List Stmt := lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_
 
 theorem lpBody_eq : lpBody = lpPreC ⧺ [.ret []] := by simp [lpBody, lpPreC]
 
-theorem lp_flat : lpPreC.all Stmt.flat = true := by decide +kernel
+theorem lp_flat : lpPreC.all Stmt.flat = true := by native_decide
 
-theorem lp_noDisp : lpPreC.all noDispB = true := by decide +kernel
+theorem lp_noDisp : lpPreC.all noDispB = true := by native_decide
 
 /-- The pointers `shared_selector_tables_loop0` loads through, and their runs. -/
 def lpTbl : List (ℕ × ℕ) := [(12, 32), (13, 4), (14, 4), (53, 16), (54, 4)]
 
-theorem lp_loads : lpPreC.all (loadsViaB lpTbl) = true := by decide +kernel
+theorem lp_loads : lpPreC.all (loadsViaB lpTbl) = true := by native_decide
 
 theorem lp_calls : lpPreC.filterMap Main.Stmt.callS =
     [(some (.n (val% «shared_selector_tables_loop0» "s5#2")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"),
         .n (val% «shared_selector_tables_loop0» "gsq_hi")], [])] := by
-  decide +kernel
+  native_decide
 
 /-- **`shared_selector_tables_loop0` loads from `R`**, every iteration `k < K`. -/
 theorem loop9_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {eqt z z1 gt gsq : E}

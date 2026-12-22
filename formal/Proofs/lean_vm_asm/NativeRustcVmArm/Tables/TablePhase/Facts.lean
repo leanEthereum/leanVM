@@ -32,9 +32,9 @@ end
 
 public section
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by decide
-theorem slots_hi : ∀ p ∈ slots, 128 ≤ p.1 ∧ p.1 + 8 ≤ 176 := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by native_decide
+theorem slots_hi : ∀ p ∈ slots, 128 ≤ p.1 ∧ p.1 + 8 ≤ 176 := by native_decide
 
 theorem reg_keep {S : SState} {L : List XReg}
     (h : L.all (fun r ↦ S.reg r == some (.reg r)) = true) {r : XReg} (hr : r ∈ L) :
@@ -64,18 +64,18 @@ theorem ok_b0 : (Bus.after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (Bus.after b0 en
     (Bus.after b0 entryS).reg .X20 = some (.reg .X2) ∧
     (Bus.after b0 entryS).reg .X21 = some (.reg .X1) ∧
     (Bus.after b0 entryS).reg .X22 = some (.reg .X0) := by
-  rw [Bus.after_eq run_b0]; decide
+  rw [Bus.after_eq run_b0]; native_decide
 
 theorem ok_b1 : mids.all (fun r ↦ (Bus.after b1 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b1 sF).reg .X0 = some (.ptr 0 32) ∧
     (Bus.after b1 sF).reg .X2 = some (.lit 72) := by
-  rw [Bus.after_eq run_b1]; decide
+  rw [Bus.after_eq run_b1]; native_decide
 
 theorem ok_b2 : mids.all (fun r ↦ (Bus.after b2 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b2 sF).reg .X0 = some (.ptr 0 8) ∧
     (Bus.after b2 sF).reg .X1 = some (.ptr 0 32) ∧
     (Bus.after b2 sF).reg .X2 = some (.lit 3) := by
-  rw [Bus.after_eq run_b2]; decide
+  rw [Bus.after_eq run_b2]; native_decide
 
 theorem ok_b3 : mids.all (fun r ↦ (Bus.after b3 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b3 sF).reg .X0 = some (.ptr 0 104) ∧
@@ -83,18 +83,18 @@ theorem ok_b3 : mids.all (fun r ↦ (Bus.after b3 sF).reg r == some (.reg r)) = 
     (Bus.after b3 sF).reg .X2 = some (.lit 3) ∧
     (Bus.after b3 sF).reg .X3 = some (.bin .add .W64 (.reg .X20) (.lit 143936)) ∧
     (Bus.after b3 sF).reg .X4 = some (.lit 3) := by
-  rw [Bus.after_eq run_b3]; decide
+  rw [Bus.after_eq run_b3]; native_decide
 
 theorem ok_b4 : (Bus.after b4 sF).reg .X0 = some (.reg .X22) ∧
     (Bus.after b4 sF).reg .X1 = some (.bin .add .W64 (.reg .X21) (.lit 32)) ∧
     (Bus.after b4 sF).reg .X2 = some (.reg .X20) ∧ (Bus.after b4 sF).reg .X3 = some (.ptr 0 32) ∧
     (Bus.after b4 sF).reg .X4 = some (.ptr 0 104) ∧
     (Bus.after b4 sF).reg .X5 = some (.reg .X19) := by
-  rw [Bus.after_eq run_b4]; decide
+  rw [Bus.after_eq run_b4]; native_decide
 
 theorem ok_b5 : exitOk (Bus.after b5 sF) 176 slots keep = true ∧ (Bus.after b5 sF).mem = [] ∧
     (Bus.after b5 sF).reg .X0 = some (.reg .X0) := by
-  rw [Bus.after_eq run_b5]; decide
+  rw [Bus.after_eq run_b5]; native_decide
 
 end
 

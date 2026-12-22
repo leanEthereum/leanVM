@@ -40,10 +40,10 @@ def pwHintA (τ : ℕ) : Atom :=
 
 theorem pw_sites_all : (List.range 31).all (fun τ => Stmt.blockNextOk
     (fun a => isComputed a && !decide (a ∈ [pwHintA τ])) pinsInverse (pwBodyOf τ)) = true := by
-  decide +kernel
+  native_decide
 
 theorem pw_callees_all : (List.range 31).all (fun τ => Stmt.blockCallees (pwBodyOf τ) == []) = true := by
-  decide +kernel
+  native_decide
 
 /-- The template's conditions, at a valuation. -/
 theorem pw_holds_iff {C : CallRel} {rd : Reader} {σ : Val} (τ : ℕ) (rets : List E) :
@@ -109,10 +109,10 @@ theorem pw_pathExact {τ : ℕ} (hτ : τ < 31) {fn : Fn} (hb : fn.body = pwBody
       (by simp [(e_add_eq_zero_iff.mp a0).symm])
   by_cases h1 : τ = 1
   · subst h1
-    simp only [show (1 : ℕ) ≠ 0 from by decide, ↓reduceIte, pwBody1, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
+    simp only [show (1 : ℕ) ≠ 0 from by native_decide, ↓reduceIte, pwBody1, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
       true_and] at h
     obtain ⟨-, -, b4, -, -, -, -, b5, -, -, -, c13, m14, a15, e15, -⟩ := h
-    simp only [pwHintA, show (1 : ℕ) ≠ 0 from by decide, ↓reduceIte]
+    simp only [pwHintA, show (1 : ℕ) ≠ 0 from by native_decide, ↓reduceIte]
     refine bits_exact_of_sum (fun k => σ (.n (4 + k))) (by norm_num) rfl (fun k hk => ?_) ?_
     · interval_cases k
       exacts [b4.symm, b5.symm]

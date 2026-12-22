@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-theorem vt_iteOk : vtPre.all iteOk = true := by decide +kernel
+theorem vt_iteOk : vtPre.all iteOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables
@@ -51,7 +51,7 @@ def vtStorePtrs : List ℕ :=
   [11, 24, 25, 107, 111, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270,
     410, 414, 423, 433, 443, 453, 463, 473, 483, 493, 503, 513, 786, 2293, 2294]
 
-theorem vtSL_ptrs : vtSL.all (ptrInB vtStorePtrs) = true := by decide +kernel
+theorem vtSL_ptrs : vtSL.all (ptrInB vtStorePtrs) = true := by native_decide
 
 instance (priority := high) instDecidableNotMemVtSL (a : Atom) : Decidable (a ∉ vtSL) :=
   decidable_of_iff _ (notStoredB_iff vtSL_ptrs a)

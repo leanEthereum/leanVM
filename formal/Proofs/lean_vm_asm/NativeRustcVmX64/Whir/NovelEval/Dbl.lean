@@ -25,7 +25,7 @@ theorem noOut {rs : List (BitVec 64 × Nat)} {q : BitVec 64} : ¬outsOf rs ro q 
 theorem whatLayout (hpre : NovelEvalPre m0) {j : Nat} (hj : j < wn m0) :
     Lay m0 F N (whatWin m0 j) := by
   have hw : WhirIn m0 (whatPtr m0 j) 8 N := WhirIn.sub hpre.2.2.1 (by unfold wn at hj; omega)
-  exact ⟨hpre.1, by decide, by decide, ⟨⟨hw.1.1, hw.1.2, hw.2⟩, trivial⟩, List.pairwise_singleton _ _⟩
+  exact ⟨hpre.1, by native_decide, by native_decide, ⟨⟨hw.1.1, hw.1.2, hw.2⟩, trivial⟩, List.pairwise_singleton _ _⟩
 
 theorem whatAlias {j : Nat} {T : SState} {m : MachineData} {ret : BitVec 64} :
     AliasesOk (useWhat j T) (envS m0 m F (whatWin m0 j) (vals m0) ret) := by
@@ -100,7 +100,7 @@ theorem oneCall (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
     exact (congrArg (· ++ (code.drop o).drop s.block.length) hc.symm).trans (List.take_append_drop ..)
   have hnorm (d : MachineData) (hd : Bnd m0 F N (whatWin m0 j) ro T (vals m0) d) (ret : BitVec 64) :=
     normEval (m0 := m0) (env := envS m0 d F (whatWin m0 j) (vals m0) ret) rfl (whatLoad hpre hj hd)
-  refine cstep hp hkmul (S := kmulStack) (by decide) (whatLayout hpre hj) hin hne rfl hok
+  refine cstep hp hkmul (S := kmulStack) (by native_decide) (whatLayout hpre hj) hin hne rfl hok
     (fun _ _ _ _ _ _ hk ↦ hk) (fun _ _ hq ↦ ⟨hq.2.1, hq.2.2⟩)
     (fun _ hd _ _ ↦ wordLinks rfl (whatLoad hpre hj hd) hlinks) ?_ ?_ rfl rfl rfl (fun _ _ ↦ whatAlias)
     rfl (fun _ _ _ _ _ _ _ _ ↦ trivial) h

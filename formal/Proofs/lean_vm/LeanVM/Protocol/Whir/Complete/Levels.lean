@@ -412,7 +412,7 @@ def ladderOK : ℕ → List Whir.Level → Bool
 theorem ladderOK_of_ladder {μ R : ℕ} (h : Whir.Admissible μ R) {levels : List Whir.Level}
     (hl : Whir.ladder μ R = some levels) : ladderOK μ levels = true := by
   have key : ∀ μ < Whir.maxLogStack + 1, ∀ r < 5, Whir.Admissible μ r →
-      ∀ levels, Whir.ladder μ r = some levels → ladderOK μ levels = true := by decide +kernel
+      ∀ levels, Whir.ladder μ r = some levels → ladderOK μ levels = true := by native_decide
   exact key μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h levels hl
 
 theorem require_bind_of {α : Type} {c : Prop} [Decidable c] (hc : c) (G : Unit → VerifierProgram α) :

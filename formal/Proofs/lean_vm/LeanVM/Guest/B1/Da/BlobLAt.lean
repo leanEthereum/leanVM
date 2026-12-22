@@ -58,7 +58,7 @@ theorem blobL_body_split : Fn.body (coreProgram.getD idx% «da_verify_loop0» de
 theorem blobLP_straight : blobLP.all Main.Stmt.straight = true := rfl
 
 theorem blobL_loop : coreProgram.loop fn_idx% «da_verify_loop0» = true := by
-  rw [Program.loop_of_find? find_blobL]; decide +kernel
+  rw [Program.loop_of_find? find_blobL]; native_decide
 
 /-- An iteration's calls: the blob, then the tail call, taken unless `i + 1 = r`. -/
 def blobLCalls (i r : ℕ) : List Call :=

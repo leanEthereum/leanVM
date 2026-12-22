@@ -31,7 +31,7 @@ theorem coreProgram_getElem_id {j : ℕ} (h : j < coreProgram.length) : coreProg
 
 theorem coreProgram_ids_nodup : (coreProgram.map (·.id)).Nodup := by
   rw [coreProgram_ids]
-  exact List.nodup_range' (s := 1) (n := core_count%) (step := 1) (by decide)
+  exact List.nodup_range' (s := 1) (n := core_count%) (step := 1) (by native_decide)
 
 private theorem find_getElem_of_nodup :
     ∀ {l : List Fn}, (l.map (·.id)).Nodup → ∀ {j : ℕ} (h : j < l.length),

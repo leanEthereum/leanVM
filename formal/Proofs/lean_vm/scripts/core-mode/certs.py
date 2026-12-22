@@ -140,7 +140,7 @@ def render():
     t.append(imports({'LeanVM.Guest.CoreMode.Gen.Certs.List'}))
     t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Guest LeanVM.Guest.Mode\n\n'
              'public section\n\n')
-    t.append('/-- No entry twice. -/\ntheorem coreCerts_nodup : nodupB (coreCerts.map (·.F.entry)) 0 = true := by decide +kernel\n\n')
+    t.append('/-- No entry twice. -/\ntheorem coreCerts_nodup : nodupB (coreCerts.map (·.F.entry)) 0 = true := by native_decide\n\n')
     t.append('end\n\nend LeanVM.Guest.CoreMode\n')
     files[os.path.join(OUT, 'Certs', 'Nodup.lean')] = ''.join(t)
     # a fixed number of packs a module, so that a function added to or removed from a pack changes only its own
@@ -188,8 +188,8 @@ def render():
         wrap(['CorePack.«%s».certs_sigs' % p for p in pk], 6)))
     t.append('/-- **What the core route gives of the end theorem\'s assembly.** -/\n'
              'theorem coreFacts : CoreFacts CoreMode.hcTab coreCerts coreTable coreNzs Fn.«main».modeCert :=\n'
-             '  CoreFacts.of corePacks coreCerts_sigs coreNzs_ok coreCerts_nodup Fn.«main».modeCert_in rfl (by decide +kernel) rfl\n'
-             '    (by decide +kernel)\n\n')
+             '  CoreFacts.of corePacks coreCerts_sigs coreNzs_ok coreCerts_nodup Fn.«main».modeCert_in rfl (by native_decide) rfl\n'
+             '    (by native_decide)\n\n')
     t.append('/-- **`main`\'s certificate starts as the prologue leaves it.** -/\n'
              'theorem mainOk_core : MainOk Fn.«main».modeCert guestE0 := mainOk_guest rfl rfl\n\nend\n\nend LeanVM.Guest.CoreMode\n')
     files[os.path.join(OUT, 'Certs.lean')] = ''.join(t)

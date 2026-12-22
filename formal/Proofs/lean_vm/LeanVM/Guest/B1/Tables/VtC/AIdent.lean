@@ -45,12 +45,12 @@ section
 variable {rd : Reader} {σ : Val} {lo hi : ℕ}
 
 theorem VtHS.sliceAt (h : VtHS lo hi rd σ) (n : ℕ) (blk : List Stmt)
-    (heq : stmtsEqb blk ((vtAt n).take blk.length) = true) (hr : lo ≤ n ∧ n + blk.length ≤ hi := by decide) :
+    (heq : stmtsEqb blk ((vtAt n).take blk.length) = true) (hr : lo ≤ n ∧ n + blk.length ≤ hi := by native_decide) :
     ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
   h n blk (vtPre_drop n ▸ heq) hr.1 hr.2
 
 theorem VtHS.atomAt (h : VtHS lo hi rd σ) (n : ℕ) (a : Atom)
-    (heq : stmtsEqb [.atom a] ((vtAt n).take 1) = true) (hr : lo ≤ n ∧ n + 1 ≤ hi := by decide) :
+    (heq : stmtsEqb [.atom a] ((vtAt n).take 1) = true) (hr : lo ≤ n ∧ n + 1 ≤ hi := by native_decide) :
     a.Holds rd σ := by
   obtain ⟨_, hs⟩ := h.sliceAt n [.atom a] heq hr
   exact hs.1
@@ -73,7 +73,7 @@ theorem VtHS.of_vsh (h : ∀ s ∈ (vtPre.drop lo).take (hi - lo), VSH (coreProg
 theorem vt_padRunS (h : VtHS lo hi rd σ)
     (hr : lo ≤ (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") ∧ (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + (padRunT (vtZ - 1)).length ≤ hi) :
     PadRunOk σ (vtZ - 1) := by
-  obtain ⟨_, hp⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") (padRunT (vtZ - 1)) (by decide +kernel) hr
+  obtain ⟨_, hp⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") (padRunT (vtZ - 1)) (by native_decide) hr
   exact ((holds_padRunT _ _ _).mp hp).1
 
 end
@@ -93,17 +93,17 @@ theorem vt_freshR {rd : Reader} {σ : Val} (h : VtHS 0 (pos% «verify_tables» "
       σ (.n (val% «verify_tables» "challenge@1")) = (vtFreshFs S0 σ).squeeze.1 ∧
       RunOf σ (vRun (val% «verify_tables» "nxt[0]@2") 13) (vtFreshFs S0 σ).squeeze.2.state := by
   obtain ⟨_, f0⟩ := h.sliceAt (pos% «verify_tables» "x@1") (fsNextT (.n (val% «verify_tables» "cursor@1")) 0 (val% «verify_tables» "x@1"))
-    (by decide +kernel)
+    (by native_decide)
   obtain ⟨_, f1⟩ := h.sliceAt (pos% «verify_tables» "x@2") (fsNextT (.n (val% «verify_tables» "cursor@1")) 1 (val% «verify_tables» "x@2"))
-    (by decide +kernel)
+    (by native_decide)
   obtain ⟨_, f2⟩ := h.sliceAt (pos% «verify_tables» "x@3") (fsNextT (.n (val% «verify_tables» "cursor@1")) 2 (val% «verify_tables» "x@3"))
-    (by decide +kernel)
+    (by native_decide)
   obtain ⟨_, f3⟩ := h.sliceAt (pos% «verify_tables» "x@4") (fsNextT (.n (val% «verify_tables» "cursor@1")) 3 (val% «verify_tables» "x@4"))
-    (by decide +kernel)
+    (by native_decide)
   obtain ⟨_, f4⟩ := h.sliceAt (pos% «verify_tables» "x@5") (fsNextT (.n (val% «verify_tables» "cursor@1")) 4 (val% «verify_tables» "x@5"))
-    (by decide +kernel)
+    (by native_decide)
   obtain ⟨_, f5⟩ := h.sliceAt (pos% «verify_tables» "x@6") (fsNextT (.n (val% «verify_tables» "cursor@1")) 5 (val% «verify_tables» "x@6"))
-    (by decide +kernel)
+    (by native_decide)
   rw [holds_fsNextT] at f0 f1 f2 f3 f4 f5
   obtain ⟨⟨l0, p0⟩, -⟩ := f0
   obtain ⟨⟨l1, p1⟩, -⟩ := f1
@@ -111,25 +111,25 @@ theorem vt_freshR {rd : Reader} {σ : Val} (h : VtHS 0 (pos% «verify_tables» "
   obtain ⟨⟨l3, p3⟩, -⟩ := f3
   obtain ⟨⟨l4, p4⟩, -⟩ := f4
   obtain ⟨⟨l5, p5⟩, -⟩ := f5
-  have hz := vt_padRunS h (by decide)
+  have hz := vt_padRunS h (by native_decide)
   -- the first permutation, from the pointer's five loads
   obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
-    (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)
+    (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by native_decide)
   rw [holds_stLoadT] at hl
   have r1 := vt_rate_words (bs := [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")])
-    (by simp) (by simp) hz (by decide) fun b hb ↦ by
+    (by simp) (by simp) hz (by native_decide) fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl <;> assumption
   have r2 := vt_rate_words (bs := [(val% «verify_tables» "x@5"), (val% «verify_tables» "x@6")])
-    (by simp) (by simp) hz (by decide) fun b hb ↦ by
+    (by simp) (by simp) hz (by native_decide) fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl <;> assumption
   have k1 := perm_ptr (o := (val% «verify_tables» "nxt[0]@1")) (z := vtZ) (length_rateIns (by simp)
-    (by simp [length_vtCells]) _) r1 ht hl.1 (h.sliceAt (pos% «verify_tables» "nxt[0]@1") _ (by decide +kernel))
+    (by simp [length_vtCells]) _) r1 ht hl.1 (h.sliceAt (pos% «verify_tables» "nxt[0]@1") _ (by native_decide))
   have k2 := perm_next (o := (val% «verify_tables» "nxt[0]@2")) (z := vtZ) (length_rateIns (by simp)
-    (by simp [length_vtCells]) _) r2 k1 (h2.sliceAt (pos% «verify_tables» "nxt[0]@2") _ (by decide +kernel))
+    (by simp [length_vtCells]) _) r2 k1 (h2.sliceAt (pos% «verify_tables» "nxt[0]@2") _ (by native_decide))
   obtain ⟨_, hc⟩ := h2.sliceAt (pos% «verify_tables» "challenge@1~0")
-    (challengeT (.n (val% «verify_tables» "nxt[0]@2")) (.n ((val% «verify_tables» "nxt[0]@2") + 1)) (val% «verify_tables» "challenge@1~0")) (by decide +kernel)
+    (challengeT (.n (val% «verify_tables» "nxt[0]@2")) (.n ((val% «verify_tables» "nxt[0]@2") + 1)) (val% «verify_tables» "challenge@1~0")) (by native_decide)
   rw [holds_challengeT] at hc
   have hF : vtFreshFs S0 σ = ⟨(⟨S0, [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")].map fun b ↦ (σ (.n b), dsObserve)⟩ : Fs).perm,
       [(val% «verify_tables» "x@5"), (val% «verify_tables» "x@6")].map fun b ↦ (σ (.n b), dsObserve)⟩ := by
@@ -166,14 +166,14 @@ theorem vt_piR {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ 
   obtain ⟨S', hc', he⟩ := vt_evalFs hF hz hc
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
   rw [vtLastT] at hk
-  have hl := permLimbs_of (length_vtIns (by decide) _) hk
+  have hl := permLimbs_of (length_vtIns (by native_decide) _) hk
   have hr : RunOf σ (vRun vtLastOut 13) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
     permA_carried (by simp) (by rw [List.map_append, vt_lastRate hF hz
       (fun v hv ↦ hl v (List.mem_append_left _ hv)), hc'])
-      (permHolds_of (length_vtIns (by decide) _) hk).1
+      (permHolds_of (length_vtIns (by native_decide) _) hk).1
   rw [← he] at hr
   obtain ⟨_, hch⟩ := h.sliceAt (pos% «verify_tables» "challenge@2~0")
-    (challengeT (.n vtLastOut) (.n (vtLastOut + 1)) (val% «verify_tables» "challenge@2~0")) (by decide +kernel)
+    (challengeT (.n vtLastOut) (.n (vtLastOut + 1)) (val% «verify_tables» "challenge@2~0")) (by native_decide)
   rw [holds_challengeT] at hch
   exact ⟨runOf_challenge hr hch.1, hr⟩
 

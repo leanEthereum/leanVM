@@ -65,7 +65,7 @@ theorem frame_nat (h : NextLevelPre a s level w m0)
 theorem sponge_t (h : NextLevelPre a s level w m0) (hq : InRange (tA m0) spongeBytes q) :
     InRange (tA m0) tstateBytes q := by
   have hw : (tA m0).toNat + tstateBytes ≤ 2 ^ 64 := (input h).ts.footprint.1.2
-  have hn : spongeBytes ≤ tstateBytes := by decide
+  have hn : spongeBytes ≤ tstateBytes := by native_decide
   have ht := inr (n := spongeBytes) (Nat.le_trans (Nat.add_le_add_left hn _) hw) hq
   exact (Sym.inRange_iff hw).2 ⟨ht.1, Nat.lt_of_lt_of_le ht.2 (Nat.add_le_add_left hn _)⟩
 

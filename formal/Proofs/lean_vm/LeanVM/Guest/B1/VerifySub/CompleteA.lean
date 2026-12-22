@@ -71,14 +71,14 @@ private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
 
 /-- The three runs, by their positions in the body. -/
 private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 363) (.n 346 :: (List.range 12).map fun i ↦ .n (347 + i)))]
-    ((vsCPre.drop 325).take 1) = true := by decide +kernel
+    ((vsCPre.drop 325).take 1) = true := by native_decide
 
 private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n 521) (.n 505 :: (List.range 12).map fun i ↦ .n (506 + i)))]
-    ((vsCPre.drop 456).take 1) = true := by decide +kernel
+    ((vsCPre.drop 456).take 1) = true := by native_decide
 
 private theorem vs_run1363 :
     stmtsEqb [.atom (.frameAddr (.n 1977) (.n 1363 :: (List.range 12).map fun i ↦ .n (1364 + i)))]
-      ((vsCPre.drop 1824).take 1) = true := by decide +kernel
+      ((vsCPre.drop 1824).take 1) = true := by native_decide
 
 /-- A run of `verify_sub`'s body is a run of its path, on any valuation. -/
 private theorem vs_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}

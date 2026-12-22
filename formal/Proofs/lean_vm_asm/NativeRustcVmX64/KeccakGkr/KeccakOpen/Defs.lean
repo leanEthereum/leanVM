@@ -174,18 +174,18 @@ abbrev preOk (h : KeccakOpenPre a s inst first claim inputWeights m0) :
   exact ⟨hs, ha, hr, hw, ht, hc, hmin, hmax, hi, hf, hq, hfs, hqs, hfw, hqw, his, hiw, har, hg⟩
 
 omit [Labels] in
-public theorem slots_le : ∀ p ∈ slots, 400 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+public theorem slots_le : ∀ p ∈ slots, 400 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
 
 omit [Labels] in
 public theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ F := fun p hp ↦ (slots_le p hp).2
 
 omit [Labels] in
-public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 omit [Labels] in
 public theorem frame_inside (h : StackOk m0 N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fbA m0) F q) : Out m0 q :=
-  ⟨_, .head _, inRange_frame_stack h.2.1 h.1 (by decide) hq⟩
+  ⟨_, .head _, inRange_frame_stack h.2.1 h.1 (by native_decide) hq⟩
 
 public theorem read_kept (h : PreOk a s inst first claim inputWeights m0)
     (hs : Writes m0 d N (openWrites m0)) {r : Region} (hr : r ∈ reads a inst m0)
@@ -230,7 +230,7 @@ public theorem BodyAt.frameBlock {o o' : Nat} (hs : StackOk m0 N) (hb : BodyAt m
 omit [Labels] in
 public theorem frame_only_wf (hs : StackOk m0 N) (hk : Kept m0.dmem d.dmem)
     {vs : Nat → BitVec 64} {ret : BitVec 64} : (frameEnv m0 d F [] vs ret).WF :=
-  frame_wf ⟨Mapped.keeps (frame_mapped hs (by decide)) hk, frame_noWrap hs (by decide)⟩
+  frame_wf ⟨Mapped.keeps (frame_mapped hs (by native_decide)) hk, frame_noWrap hs (by native_decide)⟩
     (by simp) (List.pairwise_singleton _ _)
 
 omit [Labels] in
@@ -248,7 +248,7 @@ public theorem BodyAt.call {S : Nat} (hs : StackOk m0 N) (hb : BodyAt m0 0 d) (h
   have hbase : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   have hstack {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d S) S q) :=
     inRange_callee hbase hs.2.1 hs.1 hS hq
-  have hn := frame_noWrap hs (F := F) (by decide)
+  have hn := frame_noWrap hs (F := F) (by native_decide)
   have hF : F = 448 := rfl
   have keep : ∀ j, 400 ≤ j → j < F + 8 →
       ¬ (NativeRustcVm.InRange (stackBelow d S) S (off (fbA m0) j) ∨ W (off (fbA m0) j)) := by

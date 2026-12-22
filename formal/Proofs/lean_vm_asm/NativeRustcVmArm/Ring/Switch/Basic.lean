@@ -55,11 +55,11 @@ variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 theorem frame_le : 464 ≤ ringSwitchStack := Nat.le_add_right _ _
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 464 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 464 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by native_decide
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 section
 variable [Labels] (h : RingSwitchPre a s m0)
@@ -95,12 +95,12 @@ end
 
 theorem envM_wf [Labels] (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) :
     (envM m0 m).WF :=
-  Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by decide) i hi), fbw h⟩, trivial⟩
+  Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by native_decide) i hi), fbw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
 theorem matchM [Labels] (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) :
     Match (envM m0 m) midS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide), trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 theorem reg_of [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}

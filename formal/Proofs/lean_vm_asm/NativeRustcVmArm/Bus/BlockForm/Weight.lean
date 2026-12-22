@@ -25,7 +25,7 @@ private theorem weight_form {m : MachineData} (h : BlockFormPre m) {d d' : Mem 6
   exact NativeRustcVm.Tables.FormBufAt.of_same hf (Same.of_sameOutside hs fun i hi hq ↦
     outs_frame h _ (NativeRustcVm.inRange_add hi (by omega))
       (inRange_local (F := 96) (N := 96) (o := 0) (n := 24) (frame_le.trans h.1.2.1) le_rfl
-        (by decide) (by simpa using hq)))
+        (by native_decide) (by simpa using hq)))
 
 private theorem weight_at {m st : MachineData} (hpre : BlockFormPre m) (hf : Frame m st)
     {j : Nat} (hj : j < m.regs.X2.toNat) :
@@ -56,7 +56,7 @@ theorem stageWeight (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre 
   have hN := hS.2.1
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 (Env.wf_nil _) hpc
     (match_nil _) fun st1 hm1 hpc1 ↦ ?_
-  have hf1 := Fr.ofBlock hf (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide))
+  have hf1 := Fr.ofBlock hf (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
   have hg1 : FormBufAt st1.data.dmem (output m) (g m j) := by rw [hd1]; exact hg
   have K1 : KeepRegs loopRegs st.data st1.data := KeepRegs.of_block hm1 rfl
@@ -82,12 +82,12 @@ theorem stageWeight (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre 
           trivial⟩ trivial trivial trivial
     refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 hwf
       ((hT (by rw [cmp, decide_eq_true hj])).trans (lbl_4 hp)) hm fun st2 hm2 hpc2 ↦ ?_
-    have hf2 := Fr.ofBlockW hf1 hm hm2 hwf rfl rfl (ofBlock_keep (by decide)) rfl frame_le hN slots_le
+    have hf2 := Fr.ofBlockW hf1 hm hm2 hwf rfl rfl (ofBlock_keep (by native_decide)) rfl frame_le hN slots_le
       (fun w hw ↦ .inl ((show ∀ w ∈ (after b6 s6).mem,
-        w.r = 0 ∧ w.off + w.n ≤ 96 ∧ ∀ p ∈ slots, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off by decide) w hw))
+        w.r = 0 ∧ w.off + w.n ≤ 96 ∧ ∀ p ∈ slots, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off by native_decide) w hw))
     have K2 : KeepRegs (.X2 :: .X4 :: loopRegs) st1.data st2.data := KeepRegs.of_block' hm hm2 rfl
     have hs := same_of_writes_in hm2 hwf (r := 0) (lo := 0) (hi := 24) rfl
-      (Bus.frame_mapped hS frame_le).2 (by decide) (by decide) (by decide)
+      (Bus.frame_mapped hS frame_le).2 (by native_decide) (by native_decide) (by native_decide)
     simp only [BitVec.ofNat_eq_ofNat, BitVec.add_zero, Nat.sub_zero] at hs
     refine next st2 hpc2 hf2 (K1.trans fun r hr ↦ K2 r (by simp [hr]))
       ((K2 _ (by simp)).trans e2) ((K2 _ (by simp)).trans e4) (weight_form hpre hs hg1) ?_
@@ -96,21 +96,21 @@ theorem stageWeight (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre 
     rw [NativeRustcVm.ewAt_iff]
     simp only [NativeRustcVm.ewOf]
     exact ⟨by simpa [Sym.eval, load_eq_wordOf, a] using
-        (wordAt_write hm2 (r := 0) (o := 0) (v := .load 1 0 8) rfl (by decide) (by decide)),
+        (wordAt_write hm2 (r := 0) (o := 0) (v := .load 1 0 8) rfl (by native_decide) (by native_decide)),
       by simpa [Sym.eval, load_eq_wordOf, a] using
-        (wordAt_write hm2 (r := 0) (o := 8) (v := .load 1 8 8) rfl (by decide) (by decide)),
+        (wordAt_write hm2 (r := 0) (o := 8) (v := .load 1 8 8) rfl (by native_decide) (by native_decide)),
       by simpa [Sym.eval, load_eq_wordOf, a] using
-        (wordAt_write hm2 (r := 0) (o := 16) (v := .load 1 16 8) rfl (by decide) (by decide))⟩
+        (wordAt_write hm2 (r := 0) (o := 16) (v := .load 1 16 8) rfl (by native_decide) (by native_decide))⟩
   · have hwf := Bus.wf_frame hS frame_le hf1.kept
     have hm := Bus.match_frame hS frame_le rfl hf1.sp
     refine exec_at (infix_of b12_in_code (by simp [b12]) hp) run_b12 hwf
       (hF (by rw [cmp, decide_eq_false hj])) hm fun st2 hm2 hpc2 ↦ ?_
-    have hf2 := Fr.ofBlockW hf1 hm hm2 hwf rfl rfl (ofBlock_keep (by decide)) rfl frame_le hN slots_le
+    have hf2 := Fr.ofBlockW hf1 hm hm2 hwf rfl rfl (ofBlock_keep (by native_decide)) rfl frame_le hN slots_le
       (fun w hw ↦ .inl ((show ∀ w ∈ (after b12 sF).mem,
-        w.r = 0 ∧ w.off + w.n ≤ 96 ∧ ∀ p ∈ slots, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off by decide) w hw))
+        w.r = 0 ∧ w.off + w.n ≤ 96 ∧ ∀ p ∈ slots, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off by native_decide) w hw))
     have K2 : KeepRegs (.X2 :: .X4 :: loopRegs) st1.data st2.data := KeepRegs.of_block hm2 rfl
     have hs := same_of_writes_in hm2 hwf (r := 0) (lo := 0) (hi := 24) rfl
-      (Bus.frame_mapped hS frame_le).2 (by decide) (by decide) (by decide)
+      (Bus.frame_mapped hS frame_le).2 (by native_decide) (by native_decide) (by native_decide)
     simp only [BitVec.ofNat_eq_ofNat, BitVec.add_zero, Nat.sub_zero] at hs
     simp only [PcOk] at hpc2
     refine next st2 (hpc2.trans (lbl_5 hp)) hf2 (K1.trans fun r hr ↦ K2 r (by simp [hr]))
@@ -125,11 +125,11 @@ theorem stageWeight (hp : Placed code k) {m : MachineData} (hpre : BlockFormPre 
     change NativeRustcVm.WordAt _ (base m 96) 0 ∧ NativeRustcVm.WordAt _ (base m 96 + 8#64) 0 ∧
       NativeRustcVm.WordAt _ (base m 96 + 16#64) 0
     exact ⟨by simpa [Sym.eval] using
-        (wordAt_write hm2 (r := 0) (o := 0) (v := .lit 0) rfl (by decide) (by decide)),
+        (wordAt_write hm2 (r := 0) (o := 0) (v := .lit 0) rfl (by native_decide) (by native_decide)),
       by simpa [Sym.eval] using
-        (wordAt_write hm2 (r := 0) (o := 8) (v := .lit 0) rfl (by decide) (by decide)),
+        (wordAt_write hm2 (r := 0) (o := 8) (v := .lit 0) rfl (by native_decide) (by native_decide)),
       by simpa [Sym.eval] using
-        (wordAt_write hm2 (r := 0) (o := 16) (v := .lit 0) rfl (by decide) (by decide))⟩
+        (wordAt_write hm2 (r := 0) (o := 16) (v := .lit 0) rfl (by native_decide) (by native_decide))⟩
 
 end
 end NativeRustcVmArm.Bus.BlockForm

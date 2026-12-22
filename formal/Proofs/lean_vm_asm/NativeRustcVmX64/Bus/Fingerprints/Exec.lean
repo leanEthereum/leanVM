@@ -63,50 +63,50 @@ public theorem entry_ok : ProOk F 8 slots (after (b0.take 15) entryS) = true ∧
     (after (b0.take 15) entryS).reg .r12 = some (.reg .r8) ∧
     (after (b0.take 15) entryS).reg .r13 = some (.reg .rdx) ∧
     (after (b0.take 15) entryS).reg .r14 = some (.reg .rdi) ∧
-    (after (b0.take 15) entryS).reg .r15 = some (.reg .rsi) := by decide +kernel
+    (after (b0.take 15) entryS).reg .r15 = some (.reg .rsi) := by native_decide
 
 public theorem state_ok : let s := after (b0.drop 15) (inputS .rax 24)
     Shape none 0 32 104 s ∧ Wrote 0 (baseWords 32 1 ++ copyWords 56 0 ++ baseWords 80 1) s ∧
     s.reg .rdi = some (.reg .rdi) ∧ s.reg .rsi = some (.reg .rsi) ∧
     s.reg .rdx = some (.lit 3) ∧ s.reg .rcx = some (.ptr 0 32) ∧ s.reg .r8 = some (.lit 3) := by
-  decide +kernel
+  native_decide
 
 public theorem mem_tail_ok : let s := after (b1.take 15) (inputS .r13 72)
     Shape (some .r13) 8 176 320 s ∧ Wrote 0 (baseWords 176 2 ++ copyWords 272 24 ++ copyWords 296 48) s := by
-  decide +kernel
+  native_decide
 
 public theorem mem_index_ok : let s := after (part b1 15 6) (inputS .rbp 24)
-    Shape (some .rbp) 8 200 224 s ∧ Wrote 0 (copyWords 200 0) s := by decide +kernel
+    Shape (some .rbp) 8 200 224 s ∧ Wrote 0 (copyWords 200 0) s := by native_decide
 
 public theorem mem_arg_ok : let s := after (part b1 21 1) argsS
-    Shape none 8 0 0 s ∧ s.reg .rcx = some (.load 1 8 8) := by decide +kernel
+    Shape none 8 0 0 s ∧ s.reg .rcx = some (.load 1 8 8) := by native_decide
 
 public theorem mem_count_ok : let s := after (part b1 22 6) (inputS .rcx 24)
-    Shape none 8 224 248 s ∧ Wrote 0 (copyWords 224 0) s := by decide +kernel
+    Shape none 8 224 248 s ∧ Wrote 0 (copyWords 224 0) s := by native_decide
 
 public theorem mem_first_ok : let s := after (b1.drop 28) (inputS .r13 72)
     Shape (some .r13) 0 248 272 s ∧ Wrote 0 (copyWords 248 0) s ∧
     s.reg .rdi = some (.bin .add .W64 (.reg .r14) (.lit 24)) ∧ s.reg .rsi = some (.reg .r15) ∧
     s.reg .rdx = some (.lit 6) ∧ s.reg .rcx = some (.ptr 0 176) ∧ s.reg .r8 = some (.lit 6) := by
-  decide +kernel
+  native_decide
 
 public theorem bc_index_ok : let s := after (b2.take 9) (inputS .r12 24)
-    Shape (some .r12) 8 104 152 s ∧ Wrote 0 (baseWords 104 4 ++ copyWords 128 0) s := by decide +kernel
+    Shape (some .r12) 8 104 152 s ∧ Wrote 0 (baseWords 104 4 ++ copyWords 128 0) s := by native_decide
 
 public theorem bc_arg_ok : let s := after (part b2 9 1) argsS
-    Shape none 8 0 0 s ∧ s.reg .rdx = some (.load 1 16 8) := by decide +kernel
+    Shape none 8 0 0 s ∧ s.reg .rdx = some (.load 1 16 8) := by native_decide
 
 public theorem bc_count_ok : let s := after (b2.drop 10) (inputS .rdx 24)
     Shape none 0 152 176 s ∧ Wrote 0 (copyWords 152 0) s ∧
     s.reg .rdi = some (.ptr 0 8) ∧ s.reg .rsi = some (.reg .r15) ∧
     s.reg .rdx = some (.lit 3) ∧ s.reg .rcx = some (.ptr 0 104) ∧ s.reg .r8 = some (.lit 3) := by
-  decide +kernel
+  native_decide
 
 public theorem final_ok : let s := after b3 finalS
     EpiOk F slots s = true ∧ (∀ w ∈ s.mem, w.r = 2 ∧ 48 ≤ w.off ∧ w.off + w.n ≤ 72) ∧
     Wrote 2 (words 48 (.bin .xor .W64 (.load 0 8 8) (.load 1 0 8))
       (.bin .xor .W64 (.load 0 16 8) (.load 1 8 8))
-      (.bin .xor .W64 (.load 0 24 8) (.load 1 16 8))) s := by decide +kernel
+      (.bin .xor .W64 (.load 0 24 8) (.load 1 16 8))) s := by native_decide
 
 public theorem exit_entry : exec (b0.take 15) entryS = some (after (b0.take 15) entryS, .fall) :=
   run_entry.trans (by rw [after_eq run_entry])

@@ -52,7 +52,7 @@ public theorem ok_b1 : let S := after b1 (after b0 entryS)
     (∀ t < 8, findWrite 1 t S.mem = some (.reg .rsi, t)) ∧
     S.reg .rdi = some (.reg .rdi) ∧ S.reg .rsi = some (.ptr 1 8) ∧
     S.reg .rdx = some (.reg .rsi) ∧ S.reg .rbx = some (.ptr 1 0) ∧ S.reg .r14 = some (.reg .rdi) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b2 : exec b2 callS = some (after b2 callS,
     .call NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) :=
@@ -62,7 +62,7 @@ public theorem ok_b2 : MidOk F 0 slots (after b2 callS) = true ∧
     (∀ w ∈ (after b2 callS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b2 callS).reg .rdi = some (.ptr 0 8) ∧ (after b2 callS).reg .rsi = some (.reg .r14) ∧
     (after b2 callS).reg .rbx = some (.reg .rbx) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b3 : exec b3 outS = some (after b3 outS, .cond tagFail label_4) :=
   run_b3.trans (by rw [after_eq run_b3]; rfl)
@@ -78,7 +78,7 @@ public theorem ok_b4 : let S := after b4 (after b3 outS)
     (∀ t < 8, findWrite 1 (736 + t) S.mem = some (.load 0 24 8, t)) ∧
     (∀ t < 8, findWrite 1 (744 + t) S.mem = some (.load 0 32 8, t)) ∧
     (∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ 64) ∨ (w.r = 1 ∧ 728 ≤ w.off ∧ w.off + w.n ≤ 752)) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b6 : exec b6 (after b3 outS) =
     some (after b6 (after b3 outS), .ret (.load 0 80 8)) :=
@@ -86,6 +86,6 @@ public theorem exit_b6 : exec b6 (after b3 outS) =
 
 public theorem ok_b6 : let S := after b6 (after b3 outS)
     EpiOk F slots S = true ∧ S.mem = [] ∧ S.reg .rax = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Layout.ReadOod

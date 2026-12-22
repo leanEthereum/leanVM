@@ -32,16 +32,16 @@ theorem ite_neg {α : Sort _} {c : Prop} [Decidable c] (h : ¬c) (a b : α) :
 @[simp] theorem ext_W64 (v : BitVec 64) : ext .W64 v = v := BitVec.setWidth_eq v
 
 theorem bits_le (w : Width) : w.bits ≤ 64 := by
-  cases w <;> decide
+  cases w <;> native_decide
 
 theorem bits_eq (w : Width) : w.bits = 8 * w.bytes := by
   cases w <;> rfl
 
 theorem bytes_le (w : Width) : w.bytes ≤ 8 := by
-  cases w <;> decide
+  cases w <;> native_decide
 
 theorem bytes_pos (w : Width) : 0 < w.bytes := by
-  cases w <;> decide
+  cases w <;> native_decide
 
 @[simp] theorem low_ext (w : Width) (v : w.type) : low w (ext w v) = v := by
   unfold low ext
@@ -51,7 +51,7 @@ theorem toNat_ext (w : Width) (v : w.type) : (ext w v).toNat = v.toNat := by
   unfold ext
   rw [BitVec.toNat_setWidth]
   have := v.isLt
-  have : 2 ^ w.bits ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (bits_le w)
+  have : 2 ^ w.bits ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (bits_le w)
   omega
 
 theorem toNat_low (w : Width) (x : BitVec 64) : (low w x).toNat = x.toNat % 2 ^ w.bits :=

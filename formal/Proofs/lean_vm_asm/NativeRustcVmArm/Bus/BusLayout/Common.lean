@@ -34,9 +34,9 @@ abbrev slots : List (Nat × XReg) :=
 /-- The callee-saved registers it does not save. -/
 abbrev keep : List XReg := [.X27, .X28]
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2000 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2000 := by native_decide
 
 /-- The output's bytes. -/
 abbrev outs (m0 : MachineData) : BitVec 64 → Prop :=
@@ -129,7 +129,7 @@ theorem outs_frame [Labels] (hpre : BusLayoutPre L bl m0) :
     ∀ q, outs m0 q → ¬InRange (fb m0) 2000 q := by
   intro q hq hq'
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hpre.1.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hO := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hA := apart_frame hN hF hO.2
   change InRange m0.regs.X0.toBitVec optBusLayoutBytes q at hq

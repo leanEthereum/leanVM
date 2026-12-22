@@ -126,7 +126,7 @@ def tableOpcodes : List Opcode := [.xor, .mulNative, .setConstant, .deref, .jump
 
 /-- Every opcode has a table. -/
 theorem mem_tableOpcodes (o : Opcode) : o ∈ tableOpcodes := by
-  cases o <;> decide
+  cases o <;> native_decide
 
 /-- The opcode of table `j`, in the ensemble's order. -/
 def tableOpcode (j : Fin 6) : Opcode := tableOpcodes.getD j .xor

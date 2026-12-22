@@ -24,7 +24,7 @@ abbrev entryEnv (m0 : MachineData) : Env :=
   Env.ofMachine m0 [(fA m0, 128), (oA m0, 8)]
 
 omit [Labels] in
-theorem eight_le : 8 ≤ queryBufBytes := by decide
+theorem eight_le : 8 ≤ queryBufBytes := by native_decide
 
 theorem entry_wf (h : SampleQueriesPre a s0 m0) : (entryEnv m0).WF := by
   have hN := pre_N h
@@ -68,7 +68,7 @@ theorem fr_entry (h : SampleQueriesPre a s0 m0) {S : SState} {st : MachineData}
     have hw := hm.bytesAt_write (r := 0) (o := p.1) (n := 8) (b := fA m0) (sz := 128) rfl
       (by simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hp
           rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            decide)
+            native_decide)
       (v := .reg p.2) fun i hi ↦ slotsOk_iff hok p hp i hi
     rw [wordBytes_reg] at hw
     exact hw
@@ -119,23 +119,23 @@ private theorem tableValue {st : MachineData} (hf : SFr m0 st) (h : SampleQuerie
     (perEnv st).load 0 i 1 = BitVec.ofNat 64 (192 / i) := by
   rw [Env.load_of_bytesAt (env := perEnv st) (r := 0)
     (n := 1) (bs := [UInt8.ofNat (192 / i)]) rfl (perChallenge_byte (per_at h hf) hi),
-    byteVal _ (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide))]
+    byteVal _ (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by native_decide))]
 
 omit [Labels] in
 private theorem proWrites : ∀ w ∈ (after b0 entryS).mem,
     (w.r = 0 ∧ w.off + w.n ≤ 128) ∨ (w.r = 1 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
 private theorem afterPrologue (h : SampleQueriesPre a s0 m0) {st : MachineData}
     (hm : Match (entryEnv m0) (after b0 entryS) st) :
     SFr m0 st ∧ TStateAt st.dmem (tA m0) a s0 ∧ BufWordsAt st.dmem (oA m0) queryCap [] := by
   have hwf := entry_wf h
-  have hf := fr_entry h hm rfl (by decide +kernel) proWrites
-  have hcnt := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 0) (by decide)
+  have hf := fr_entry h hm rfl (by native_decide) proWrites
+  have hcnt := Match.wordAt_write hm (r := 1) (o := 0) rfl (by native_decide) (v := .lit 0) (by native_decide)
   have hts := h.2.1
   have hout := h.2.2.2.1
   have hloc : OutOk st (tA m0) a (fA m0 + BitVec.ofNat 64 0) 128 0 :=
-    (context h).localOk hf (by simpa using frame_le) (o := 0) (n := 128) (by decide)
+    (context h).localOk hf (by simpa using frame_le) (o := 0) (n := 128) (by native_decide)
   have hfr : OutOk st (tA m0) a (fA m0) 128 0 := by
     simpa only [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using hloc
   refine ⟨hf, ?_, ⟨by simp, ?_, by intro i hi; cases hi⟩⟩

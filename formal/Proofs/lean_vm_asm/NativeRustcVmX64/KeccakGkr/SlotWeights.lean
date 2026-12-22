@@ -32,7 +32,7 @@ private theorem slice_loop (hp : Placed code k) (h : PreOk m0 segment weights sl
         rcases hs with hs | ⟨hlt, hp', hs⟩
         · exact Or.inl hs
         · exact Or.inr ⟨64 - (z + 1), by omega, z + 1, rfl, hlt, hp', hs⟩)
-    ⟨0, rfl, by decide, hpc, hI⟩
+    ⟨0, rfl, by native_decide, hpc, hI⟩
 
 private theorem lane_loop (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)

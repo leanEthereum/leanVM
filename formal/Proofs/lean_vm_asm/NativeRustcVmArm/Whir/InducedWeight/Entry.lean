@@ -57,9 +57,9 @@ theorem entry_a (hp : Placed code k)
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 wf mt fun s0 mat0 pc0 ↦ ?_
   have hb0 := after_eq run_b0 ▸ b0_frame
   have hf0 : Fr m s0.data := Frame.of_entry hS stk.1 wf mat0 rfl hb0.1 hb0.2.2 hb0.2.1
-  have w24 : W m s0.data 24 m.regs.X5 := Match.wordAt_write mat0 (r := 0) rfl (o := 24) (by decide) (v := .reg .X5) (by decide)
-  have w56 : W m s0.data 56 m.regs.X4 := Match.wordAt_write mat0 (r := 0) rfl (o := 56) (by decide) (v := .reg .X4) (by decide)
-  have w64 : W m s0.data 64 m.regs.X6 := Match.wordAt_write mat0 (r := 0) rfl (o := 64) (by decide) (v := .reg .X6) (by decide)
+  have w24 : W m s0.data 24 m.regs.X5 := Match.wordAt_write mat0 (r := 0) rfl (o := 24) (by native_decide) (v := .reg .X5) (by native_decide)
+  have w56 : W m s0.data 56 m.regs.X4 := Match.wordAt_write mat0 (r := 0) rfl (o := 56) (by native_decide) (v := .reg .X4) (by native_decide)
+  have w64 : W m s0.data 64 m.regs.X6 := Match.wordAt_write mat0 (r := 0) rfl (o := 64) (by native_decide) (v := .reg .X6) (by native_decide)
   have hx0 : s0.data.regs.X0.toBitVec = a m 576 := by refine (mat0.regs .X0 _ rfl).trans ?_; sym_simp; rfl
   have hx1 : s0.data.regs.X1 = m.regs.X1 := UInt64.toBitVec_inj.mp (mat0.regs .X1 _ rfl)
   have hx19 : s0.data.regs.X19.toBitVec = a m 576 := by refine (mat0.regs .X19 _ rfl).trans ?_; sym_simp; rfl
@@ -68,13 +68,13 @@ theorem entry_a (hp : Placed code k)
   have hx24 : s0.data.regs.X24 = m.regs.X3 := UInt64.toBitVec_inj.mp (mat0.regs .X24 _ rfl)
   have pre0 : SubspaceTablePre s0.data := by
     refine ⟨hf0.stackOk hS rfl hN, ?_, ?_⟩
-    · rw [hx0]; exact frameIn hS hf0 (o := 576) (by decide) hN
+    · rw [hx0]; exact frameIn hS hf0 (o := 576) (by native_decide) hN
     · rw [hx1]; exact hpre.2.1
   refine call_then pc0 htab pre0 fun s1 pc1 ⟨hv, hc, hs⟩ ↦ ?_
   rw [hx0, hx1] at hv
   rw [hx0] at hc
-  have hf1 := call_out hS hf0 hN (o := 576) (n := 512) (by decide) hc hs
-  have hk01 : Keep m s0.data s1.data 24 72 := call_keep hS hf0 hN (o := 576) (n := 512) (by decide) (by decide) (by decide) hc
+  have hf1 := call_out hS hf0 hN (o := 576) (n := 512) (by native_decide) hc hs
+  have hk01 : Keep m s0.data s1.data 24 72 := call_keep hS hf0 hN (o := 576) (n := 512) (by native_decide) (by native_decide) (by native_decide) hc
   obtain ⟨w576, hlen, w584, hpair⟩ := hv
   have hsize : (table m).size ≤ 31 := hlen
   have w584 : W m s1.data 584 (table m).size.toUInt64 := by
@@ -109,12 +109,12 @@ theorem entry_a (hp : Placed code k)
   have mt2 : Match e2 copyS s2.data := match_ofMachine
     ⟨rfl, fun _ ↦ frame_aligned hS stk.1 rfl, trivial⟩
     (by rw [hf2.sp]; simp [Sym.eval]) ⟨hx19', trivial⟩ trivial trivial trivial
-  have htl := loadW (env := e2) rfl rfl ((dmem_keep hd2).word (lo := 584) (hi := 592) (by decide) (by decide) w584)
+  have htl := loadW (env := e2) rfl rfl ((dmem_keep hd2).word (lo := 584) (hi := 592) (by native_decide) (by native_decide) w584)
   refine exec_at (inf hp b2_in_code (by simp [b2])) run_b2 wf2 pc2' mt2 fun s3 mat3 pc3 ↦ ?_
   have hb2 := after_eq run_b2 ▸ b2_keeps
-  have hf3 := block_fr hS hf2 mt2 mat3 wf2 rfl hb2.1 (o := 0) region0 (by decide) (by decide)
+  have hf3 := block_fr hS hf2 mt2 mat3 wf2 rfl hb2.1 (o := 0) region0 (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hb2.2 w hw).1, (hb2.2 w hw).2.2⟩)
-  have hk23 := block_keep wf2 mat3 rfl hS (o := 0) (lo := 16) (hi := 1296) region0 (by decide) (by decide)
+  have hk23 := block_keep wf2 mat3 rfl hS (o := 0) (lo := 16) (hi := 1296) region0 (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hb2.2 w hw).1, .inr (by have := (hb2.2 w hw).2.2; omega)⟩)
   have h0 : s3.data.regs.X0.toBitVec = a m 80 := by refine (mat3.regs .X0 _ rfl).trans ?_; sym_simp; rfl
   have h1 : s3.data.regs.X1.toBitVec = a m 592 := by refine (mat3.regs .X1 _ rfl).trans ?_; sym_simp; rfl
@@ -123,35 +123,35 @@ theorem entry_a (hp : Placed code k)
   have h22 : s3.data.regs.X22 = (table m).size.toUInt64 := UInt64.toBitVec_inj.mp ((mat3.regs .X22 _ rfl).trans htl)
   have h25 : s3.data.regs.X25.toBitVec = a m 80 := by refine (mat3.regs .X25 _ rfl).trans ?_; sym_simp; rfl
   have w8 : W m s3.data 8 m.regs.X0 := by
-    have hw := Match.wordAt_write mat3 (r := 0) rfl (o := 8) (by decide) (v := .reg .X20) (by decide)
+    have hw := Match.wordAt_write mat3 (r := 0) rfl (o := 8) (by native_decide) (v := .reg .X20) (by native_decide)
     change W m s3.data 8 s2.data.regs.X20 at hw
     rwa [hx20'] at hw
   have pre3 : MemcpyPre s3.data := by
     unfold MemcpyPre
     rw [h0, h1, h2]
-    have p0 := hf3.readable (inside (o := 80) (n := 496) (by decide) hS)
-    have p1 := hf3.readable (inside (o := 592) (n := 496) (by decide) hS)
-    exact ⟨p0.1, p1.1, p0.2, p1.2, NativeRustcVm.apart_of_le hn (by decide) (by decide) (Or.inl (by decide))⟩
+    have p0 := hf3.readable (inside (o := 80) (n := 496) (by native_decide) hS)
+    have p1 := hf3.readable (inside (o := 592) (n := 496) (by native_decide) hS)
+    exact ⟨p0.1, p1.1, p0.2, p1.2, NativeRustcVm.apart_of_le hn (by native_decide) (by native_decide) (Or.inl (by native_decide))⟩
   refine call_then pc3 hmemcpy pre3 fun s4 pc4 ⟨_, hcopy, hc4, hs4⟩ ↦ ?_
   rw [h0, h1, h2] at hcopy
   rw [h0, h2] at hc4
   have hf4 := hf3.change hc4
-    (fun _ hw ↦ .inr (inRange_frame_sub hS stk.1 (o := 80) (n := 496) (by decide) hw))
-    (fun q hq i hi ↦ not_inRange_slot hS stk.1 (o := 80) (n := 496) (by decide) (slots_hi q hq) hi
-      (Or.inl (Nat.le_trans (by decide) (slots_lo q hq))))
+    (fun _ hw ↦ .inr (inRange_frame_sub hS stk.1 (o := 80) (n := 496) (by native_decide) hw))
+    (fun q hq i hi ↦ not_inRange_slot hS stk.1 (o := 80) (n := 496) (by native_decide) (slots_hi q hq) hi
+      (Or.inl (Nat.le_trans (by native_decide) (slots_lo q hq))))
     (fun r hr _ ↦ hs4.1 r hr) hs4.2.1 hs4.2.2
   have hk34 : Keep m s3.data s4.data 8 80 := by
     intro i _ hi
     refine hc4 _ ?_
     have hfnw : NativeRustcVm.NoWrap (fb m) 1296 := hn
-    exact NativeRustcVm.not_inRange_sub hfnw (o := 80) (m := 496) (by decide) (by omega) (Or.inl hi)
+    exact NativeRustcVm.not_inRange_sub hfnw (o := 80) (m := 496) (by native_decide) (by omega) (Or.inl hi)
   have hk04 : Keep m s0.data s4.data 24 72 := by
     intro i lo hi
     rw [hk34 i (by omega) (by omega), hk23 i (by omega) (by omega), hd2, hk01 i lo hi]
-  have hpair3 := hk23.pairs (o := 592) (by decide) (by change 592 + 16 * (table m).size ≤ 1296; omega)
-    ((dmem_keep hd2).pairs (lo := 592) (hi := 1088) (by decide) (by change 592 + 16 * (table m).size ≤ 1088; omega) hpair)
-  exact cont s4 pc4 ⟨hf4, hk34.word (by decide) (by decide) w8,
-    hk04.word (by decide) (by decide) w24, hk04.word (by decide) (by decide) w56, hk04.word (by decide) (by decide) w64,
+  have hpair3 := hk23.pairs (o := 592) (by native_decide) (by change 592 + 16 * (table m).size ≤ 1296; omega)
+    ((dmem_keep hd2).pairs (lo := 592) (hi := 1088) (by native_decide) (by change 592 + 16 * (table m).size ≤ 1088; omega) hpair)
+  exact cont s4 pc4 ⟨hf4, hk34.word (by native_decide) (by native_decide) w8,
+    hk04.word (by native_decide) (by native_decide) w24, hk04.word (by native_decide) (by native_decide) w56, hk04.word (by native_decide) (by native_decide) w64,
     copy_pairs hpair3 hsize hcopy, hsize, (hs4.1 .X22 rfl).trans h22,
     (congrArg UInt64.toBitVec (hs4.1 .X25 rfl)).trans h25,
     (hs4.1 .X23 rfl).trans ((UInt64.toBitVec_inj.mp (mat3.regs .X23 _ rfl)).trans hx23'),

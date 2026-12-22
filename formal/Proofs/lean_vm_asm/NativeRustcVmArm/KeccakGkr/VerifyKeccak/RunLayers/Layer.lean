@@ -37,7 +37,7 @@ private theorem read_mem {r : Region} (hr : r ∈ [a, rcRegion, projectRegion, r
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [inputs]
 
 omit [Labels] in
-private theorem layer_le : 3648 + verifyLayerStack ≤ verifyKeccakStack := by decide
+private theorem layer_le : 3648 + verifyLayerStack ≤ verifyKeccakStack := by native_decide
 
 private theorem layer_areas (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
     (ha : Areas m0 verifyKeccakStack (outputs m0) (inputs a inst values m0)) :
@@ -45,7 +45,7 @@ private theorem layer_areas (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
   have stack_ws : ∀ r ∈ sideR m0, Apart (stackBelow m verifyLayerStack) verifyLayerStack r.addr r.size :=
     fun _ hr ↦ (Sumcheck.Apart.stack_sub (Areas.apart_stack ha (side_mem hr)) hb.sp layer_le hs.2.1).symm
   have loc_ws : ∀ r ∈ sideR m0, Apart r.addr r.size (loc m0 1248) claimBytes :=
-    fun _ hr ↦ loc_apart hs (Areas.apart_stack ha (side_mem hr)) (by decide)
+    fun _ hr ↦ loc_apart hs (Areas.apart_stack ha (side_mem hr)) (by native_decide)
   refine ⟨?_, ?_, ?_⟩
   · intro r hr
     have hor : r ∈ sideR m0 ∨ r = cR m0 ∨ r ∈ [a, rcRegion, projectRegion, rhoRegion, embedRegion, yInvRegion] := by
@@ -54,7 +54,7 @@ private theorem layer_areas (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
       all_goals simp_all [sideR]
     rcases hor with hr | rfl | hr
     · exact outer_ok ha hb (.inl (side_mem hr))
-    · exact loc_ok hs hb (by decide)
+    · exact loc_ok hs hb (by native_decide)
     · exact outer_ok ha hb (.inr (read_mem hr))
   · simp only [NativeRustcVm.disjoint_cons_iff, List.mem_cons, List.not_mem_nil, or_false]
     refine ⟨?_, ?_, ?_, ?_, List.Pairwise.nil⟩
@@ -66,7 +66,7 @@ private theorem layer_areas (hs : StackOk m0 verifyKeccakStack) (hb : Body m0 m)
     · intro r hr
       rcases hr with rfl | rfl
       · exact loc_ws (tR m0) (by simp [sideR])
-      · exact Areas.apart_ws ha (i := 0) (j := 1) (by simp [outputs]) (by simp [outputs]) (by decide)
+      · exact Areas.apart_ws ha (i := 0) (j := 1) (by simp [outputs]) (by simp [outputs]) (by native_decide)
     · intro r hr
       subst r
       exact (loc_ws (wR m0) (by simp [sideR])).symm
@@ -85,16 +85,16 @@ private theorem layer_rc (hpre : VerifyKeccakPre a s inst values m0) (hb : Body 
   have hs := hpre.1
   have h := body_read hs (mainAreas hpre) hb (r := rcRegion) (by simp [inputs])
   exact NativeRustcVmArm.Transcript.RcAt.callee hpre.2.1 h hs.2.1 frame_le
-    (Sumcheck.toNat_sp_sub hb.sp (frame_le.trans hs.2.1)) (by decide)
+    (Sumcheck.toNat_sp_sub hb.sp (frame_le.trans hs.2.1)) (by native_decide)
 
 private theorem layer_project (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) : ProjectAt m := by
   have h := body_read hpre.1 (mainAreas hpre) hb (r := projectRegion) (by simp [inputs])
   exact NativeRustcVm.Tables.WordsAt.of_same hpre.2.2.1 h
-    (by decide +kernel : 8 * NativeVm.Model.rmfeProjectW.toList.length ≤ 128)
+    (by native_decide : 8 * NativeVm.Model.rmfeProjectW.toList.length ≤ 128)
 
 private theorem layer_rho (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) : RhoAt m := by
   have h := body_read hpre.1 (mainAreas hpre) hb (r := rhoRegion) (by simp [inputs])
-  exact BytesAt.of_same hpre.2.2.2.1 h (by decide +kernel : rhoBytes.length ≤ 100)
+  exact BytesAt.of_same hpre.2.2.2.1 h (by native_decide : rhoBytes.length ≤ 100)
 
 private theorem layer_data (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) :
     LayerDataAt m :=
@@ -114,7 +114,7 @@ private theorem body_layer (hpre : VerifyKeccakPre a s inst values m0) (hb : Bod
   have hs := hpre.1
   have hwsc := (sc_ok ha).2
   refine hb.callIn (N' := verifyLayerStack) (lo := 1248) (n := claimBytes) (outs' := InAny (outputs m0))
-    hs.2.1 layer_le (by decide) keep_cs
+    hs.2.1 layer_le (by native_decide) keep_cs
     (fun p hp ↦ ⟨slots_fit p hp, Or.inr (show 2392 ≤ p.1 from (by decide : 2392 ≤ 3568).trans (slots_lower p hp))⟩)
     (fun _ h ↦ h) (fun _ h ↦ body_outside hs ha h) hv
     (NativeRustcVm.SameOutside.mono hw ?_)
@@ -123,7 +123,7 @@ private theorem body_layer (hpre : VerifyKeccakPre a s inst values m0) (hb : Bod
   · exact .inl hq
   · exact .inr (.inl hq)
   · exact .inr (.inr ⟨tR m0, by simp [outputs], hq⟩)
-  · exact .inr (.inr ⟨wR m0, by simp [outputs], scratch_in hwsc (by decide) hq⟩)
+  · exact .inr (.inr ⟨wR m0, by simp [outputs], scratch_in hwsc (by native_decide) hq⟩)
 
 private theorem keep_local (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
     (hw : SameOutside m.dmem m'.dmem (LayerWrites m0 m)) {o n : Nat}
@@ -131,20 +131,20 @@ private theorem keep_local (hpre : VerifyKeccakPre a s inst values m0) (hb : Bod
     Same m.dmem m'.dmem (loc m0 o) n := by
   have ha := mainAreas hpre
   have hs := hpre.1
-  have hstk := body_stack hs hb (n := verifyLayerStack) (by decide)
+  have hstk := body_stack hs hb (n := verifyLayerStack) (by native_decide)
   refine Same.of_sameOutside hw fun j hj hq ↦ ?_
   have hp : InRange (base m0 3648) 3648 (loc m0 o + BitVec.ofNat 64 j) := by
     change InRange _ _ (base m0 3648 + BitVec.ofNat 64 o + BitVec.ofNat 64 j)
     rw [addr_add_add]
-    exact NativeRustcVm.inRange_add (by omega) (by decide)
+    exact NativeRustcVm.inRange_add (by omega) (by native_decide)
   rcases hq with hq | hq | hq | hq
   · have hin := NativeRustcVm.inRange_add (a := loc m0 o) hj (by omega)
     exact NativeRustcVm.Apart.not_inRange (stack_apart_loc hs hb layer_le hon)
       (noWrap_stackBelow hstk) (loc_ok hs hb hon).2 hq hin
   · rw [show loc m0 o + BitVec.ofNat 64 j = loc m0 (o + j) from addr_add_add _ _ _] at hq
-    exact Bus.Gkr.not_loc (frame_le.trans hs.2.1) (by decide) (by omega) (by omega) hq
+    exact Bus.Gkr.not_loc (frame_le.trans hs.2.1) (by native_decide) (by omega) (by omega) hq
   · exact body_outside hs ha ⟨tR m0, by simp [outputs], hq⟩ hp
-  · exact body_outside hs ha ⟨wR m0, by simp [outputs], scratch_in (sc_ok ha).2 (by decide) hq⟩ hp
+  · exact body_outside hs ha ⟨wR m0, by simp [outputs], scratch_in (sc_ok ha).2 (by native_decide) hq⟩ hp
 
 private theorem keep_scratch (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
     (hw : SameOutside m.dmem m'.dmem (LayerWrites m0 m)) {o n : Nat} (hon : o + n ≤ scratchBytes)
@@ -152,10 +152,10 @@ private theorem keep_scratch (hpre : VerifyKeccakPre a s inst values m0) (hb : B
   have ha := mainAreas hpre
   have hs := hpre.1
   have hsc : NativeRustcVm.NoWrap (scA m0) scratchBytes := (sc_ok ha).2
-  have hstack := body_stack hs hb (n := verifyLayerStack) (by decide)
+  have hstack := body_stack hs hb (n := verifyLayerStack) (by native_decide)
   have hwMem : wR m0 ∈ outputs m0 := by simp [outputs]
   refine Same.of_sameOutside hw fun j hj hq ↦ ?_
-  have hN : scratchBytes ≤ 2 ^ 64 := by decide
+  have hN : scratchBytes ≤ 2 ^ 64 := by native_decide
   have hp := scratch_in hsc hon (NativeRustcVm.inRange_add (a := off (scA m0) o) hj (by omega))
   rcases hq with hq | hq | hq | hq
   · exact NativeRustcVm.Apart.not_inRange
@@ -167,11 +167,11 @@ private theorem keep_scratch (hpre : VerifyKeccakPre a s inst values m0) (hb : B
         (by rw [loc_toNat hs (by decide : 1248 ≤ 3648), base_toNat (frame_le.trans hs.2.1)];
             change _ + 1144 ≤ _; omega) hq)
   · exact NativeRustcVm.Apart.not_inRange
-      (Areas.apart_ws ha (i := 1) (j := 0) (by simp [outputs]) (by simp [outputs]) (by decide))
+      (Areas.apart_ws ha (i := 1) (j := 0) (by simp [outputs]) (by simp [outputs]) (by native_decide))
       hsc (Areas.ok ha (r := tR m0) (.inl (by simp [outputs]))).2 hp hq
   · rw [show off (scA m0) o + BitVec.ofNat 64 j = scA m0 + BitVec.ofNat 64 (o + j) from addr_add_add _ _ _] at hq
-    have hEnd : weightsOff + (rowsOff - weightsOff) = rowsOff := by decide
-    have hbound : weightsOff + (rowsOff - weightsOff) ≤ scratchBytes := by decide
+    have hEnd : weightsOff + (rowsOff - weightsOff) = rowsOff := by native_decide
+    have hbound : weightsOff + (rowsOff - weightsOff) ≤ scratchBytes := by native_decide
     have hsep : o + j < weightsOff ∨ weightsOff + (rowsOff - weightsOff) ≤ o + j := by
       rw [hEnd]; omega
     exact NativeRustcVm.not_inRange_sub hsc hbound (by omega) hsep hq
@@ -304,19 +304,19 @@ theorem stepLayer (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     simp only [PcOk, hbr, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc3
     refine Bus.Gkr.at_pc (hpc3.trans (congrArg Host.addrOf hi'')) ?_
     obtain ⟨hts, hclaim, hweights⟩ := hok c' sj' hstep
-    have hfirst := claim_same (hd ▸ hl.firstAt) (keep_local hpre hf hwrite (by decide) (by decide))
-    have hkeepW := keep_scratch hpre hf hwrite (o := 0) (n := weightsBytes) (by decide) (by decide)
+    have hfirst := claim_same (hd ▸ hl.firstAt) (keep_local hpre hf hwrite (by native_decide) (by native_decide))
+    have hkeepW := keep_scratch hpre hf hwrite (o := 0) (n := weightsBytes) (by native_decide) (by native_decide)
     rw [show off (scA m0) 0 = scA m0 from addr_add_zero _] at hkeepW
     have hfw : WeightsAt st2.data.dmem (scA m0) first := by
       refine ⟨hl.firstWeights.1, NativeRustcVm.Tables.EWsAt.of_same (hd ▸ hl.firstWeights.2) hkeepW ?_⟩
-      rw [Array.length_toList, hl.firstWeights.1]; decide
+      rw [Array.length_toList, hl.firstWeights.1]; native_decide
     have hiw := keep_scratch hpre hf hwrite (o := wordWeightsOff + 24 * keccakOutputWords)
-      (n := 24 * keccakInputWords) (by decide) (by decide)
+      (n := 24 * keccakInputWords) (by native_decide) (by native_decide)
     have hiw' := NativeRustcVm.Tables.EWsAt.of_same (hd ▸ hl.inputsAt) hiw
       (by rw [Array.length_toList, hl.inputSize])
     obtain ⟨hpoint, hmu⟩ := layer_sizes hstep
-    have hin := EWAt.of_same (hd ▸ hl.inputAt) (keep_local hpre hf hwrite (by decide) (by decide)) le_rfl
-    have hcomm := EWAt.of_same (hd ▸ hl.committedAt) (keep_local hpre hf hwrite (by decide) (by decide)) le_rfl
+    have hin := EWAt.of_same (hd ▸ hl.inputAt) (keep_local hpre hf hwrite (by native_decide) (by native_decide)) le_rfl
+    have hcomm := EWAt.of_same (hd ▸ hl.committedAt) (keep_local hpre hf hwrite (by native_decide) (by native_decide)) le_rfl
     exact cont st3.data sj' c'
       ⟨⟨hf3, hregs3, hd3 ▸ hts, hd3 ▸ hfirst, hd3 ▸ hclaim, hd3 ▸ hfw,
         hd3 ▸ hiw', hl.inputSize, hl.firstSize, hpoint.trans hl.claimSize, hd3 ▸ hin, hd3 ▸ hcomm⟩,

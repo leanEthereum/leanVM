@@ -79,7 +79,7 @@ public section
 
 theorem fullCert (i : Fin 15) : FullCert i := by
   obtain ⟨i, hi⟩ := i
-  interval_cases i <;> constructor <;> decide +kernel +revert
+  interval_cases i <;> constructor <;> native_decide +revert
 
 theorem fullPlaced (i : Fin 15) :
     (fullCode i).test.code.IsInfixAt code (fullCode i).test.pos ∧
@@ -118,7 +118,7 @@ theorem fullNonempty (i : Fin 15) :
     (fullCode i).test.code ≠ [] ∧ (fullCode i).check.code ≠ [] ∧
       (fullCode i).read.code ≠ [] ∧ (fullCode i).zero.code ≠ [] := by
   obtain ⟨i, hi⟩ := i
-  interval_cases i <;> decide +kernel +revert
+  interval_cases i <;> native_decide +revert
 
 end
 
@@ -151,65 +151,65 @@ public section
 
 theorem exit_b146 : exec b146 frameS = some (after b146 frameS,
     .cond (skipWord (fullIndex 15)) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_144) := by
-  decide +kernel
+  native_decide
 
 theorem ok_b146 : MidOk slots (after b146 frameS) = true ∧ Keep (after b146 frameS) fullKept ∧
-    WritesLane (after b146 frameS) 14 (laneValue 14 (.reg .X8)) := by decide +kernel
+    WritesLane (after b146 frameS) 14 (laneValue 14 (.reg .X8)) := by native_decide
 
 theorem exit_b147 : exec b147 frameS = some (after b147 frameS,
     .cond (skipOffset (fullDelta 15)) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_144) := by
-  decide +kernel
+  native_decide
 
-theorem ok_b147 : WholeQuiet (after b147 frameS) := by decide +kernel
+theorem ok_b147 : WholeQuiet (after b147 frameS) := by native_decide
 
 theorem read15_split : b148 = read15 ++ test16 := (List.take_append_drop 18 b148).symm
 
 theorem exit_read15 : exec read15 (fullReader 15) = some (after read15 (fullReader 15), .fall) := by
-  decide +kernel
+  native_decide
 
-theorem ok_read15 : WholeRead 15 (after read15 (fullReader 15)) := by decide +kernel
+theorem ok_read15 : WholeRead 15 (after read15 (fullReader 15)) := by native_decide
 
 theorem exit_test16 : exec test16 frameS = some (after test16 frameS,
     .cond (skipWord (.reg .X20)) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_79) := by
-  decide +kernel
+  native_decide
 
 theorem ok_test16 : MidOk slots (after test16 frameS) = true ∧ Keep (after test16 frameS) fullKept ∧
-    WritesLane (after test16 frameS) 15 (laneValue 15 (.reg .X8)) := by decide +kernel
+    WritesLane (after test16 frameS) 15 (laneValue 15 (.reg .X8)) := by native_decide
 
 theorem exit_b149 : exec b149 frameS = some (after b149 frameS,
-    .jump NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_145) := by decide +kernel
+    .jump NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_145) := by native_decide
 
-theorem ok_b149 : WholeQuiet (after b149 frameS) := by decide +kernel
+theorem ok_b149 : WholeQuiet (after b149 frameS) := by native_decide
 
 theorem exit_b150 : exec b150 frameS = some (after b150 frameS,
     .cond (skipWord (.reg .X20)) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_79) := by
-  decide +kernel
+  native_decide
 
 theorem ok_b150 : MidOk slots (after b150 frameS) = true ∧ Keep (after b150 frameS) fullKept ∧
-    WritesLane (after b150 frameS) 15 (.load 0 176 8) := by decide +kernel
+    WritesLane (after b150 frameS) 15 (.load 0 176 8) := by native_decide
 
 theorem exit_b151 : exec b151 frameS = some (after b151 frameS,
     .cond (skipOffset (fullDelta 16)) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_79) := by
-  decide +kernel
+  native_decide
 
-theorem ok_b151 : WholeQuiet (after b151 frameS) := by decide +kernel
+theorem ok_b151 : WholeQuiet (after b151 frameS) := by native_decide
 
 theorem exit_b152 : exec b152 (fullReader 16) = some (after b152 (fullReader 16),
-    .jump NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_80) := by decide +kernel
+    .jump NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_80) := by native_decide
 
-theorem ok_b152 : WholeRead 16 (after b152 (fullReader 16)) := by decide +kernel
+theorem ok_b152 : WholeRead 16 (after b152 (fullReader 16)) := by native_decide
 
-theorem exit_b83 : exec b83 frameS = some (after b83 frameS, .fall) := by decide +kernel
+theorem exit_b83 : exec b83 frameS = some (after b83 frameS, .fall) := by native_decide
 
 theorem ok_b83 : WholeQuiet (after b83 frameS) ∧ (after b83 frameS).reg .X8 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 theorem exit_b84 : exec b84 frameS = some (after b84 frameS,
-    .call NativeRustcVmArm.Vm.KeccakF.entryLabel) := by decide +kernel
+    .call NativeRustcVmArm.Vm.KeccakF.entryLabel) := by native_decide
 
 theorem ok_b84 : MidOk slots (after b84 frameS) = true ∧ Keep (after b84 frameS) fullKept ∧
     WritesLane (after b84 frameS) 16 (laneValue 16 (.reg .X8)) ∧ (after b84 frameS).reg .X0 = some (.ptr 0 56) := by
-  decide +kernel
+  native_decide
 
 end
 end NativeRustcVmArm.Sumcheck.Leaf

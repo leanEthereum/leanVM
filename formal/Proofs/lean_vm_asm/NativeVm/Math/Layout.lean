@@ -39,13 +39,13 @@ def slotF (c : Nat) : Option Nat :=
 /-- A `KECCAK` virtual column. -/
 def virtualF (c : Nat) : Bool := decide (116 ≤ c ∧ c < 179)
 
-theorem keccakSlot_eq : ∀ c < 210, keccakSlot c = slotF c := by decide +kernel
+theorem keccakSlot_eq : ∀ c < 210, keccakSlot c = slotF c := by native_decide
 
 theorem keccakVirtual_eq : ∀ c < 210, decide (c ∈ keccakVirtualColumns) = virtualF c := by
-  decide +kernel
+  native_decide
 
 theorem isBlockF_eq : ∀ c < 210, isBlockF c = ((slotF c).isNone && !virtualF c) := by
-  decide +kernel
+  native_decide
 
 /-! ## Sums -/
 
@@ -183,12 +183,12 @@ theorem stackOffsets_spec (sizes : Array Nat) :
 
 /-! ## `placementsOf` column by column -/
 
-theorem columnCount_eq : columnCount = 210 := by decide +kernel
+theorem columnCount_eq : columnCount = 210 := by native_decide
 
 /-- The block columns, in order. -/
 def blockList : List Nat := (List.range 210).filter isBlockF
 
-theorem blockList_length : blockList.length = 108 := by decide +kernel
+theorem blockList_length : blockList.length = 108 := by native_decide
 
 theorem blockList_pairwise : blockList.Pairwise (· < ·) := List.pairwise_lt_range.filter _
 
@@ -330,7 +330,7 @@ theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 210) :
       simp only [ho, Bool.false_eq_true, ↓reduceIte]
       rw [hoff c (mem_blockList hc (by simp [hs]) ho), hκ]
   · simp only []
-    rw [hoff qkeccak (by decide), hκ]
+    rw [hoff qkeccak (by native_decide), hκ]
 
 /-! ## The columns' log-sizes -/
 
@@ -342,7 +342,7 @@ def kapF (lm lb : Nat) (hs : Array Nat) (c : Nat) : Nat :=
   else if c < 59 then hs.getD 3 0 else if c < 73 then hs.getD 4 0 else hs.getD 5 0
 
 theorem tablesW_shape : tablesW.map (fun t ↦ (t.opcode, t.width)) =
-    #[(0, 15), (1, 15), (2, 8), (3, 15), (4, 14), (5, 137)] := by decide +kernel
+    #[(0, 15), (1, 15), (2, 8), (3, 15), (4, 14), (5, 137)] := by native_decide
 
 theorem columnKappas_eq (lm lb : Nat) (hs : Array Nat) :
     (Model.columnKappas lm lb hs).toList = [lm, lm, lm, lm, lb, hs.getD 5 0 + 6] ++
@@ -354,7 +354,7 @@ theorem columnKappas_eq (lm lb : Nat) (hs : Array Nat) :
         (fun p ↦ Array.replicate p.2 (hs.getD p.1 0)) := by
     rw [Array.flatMap_map]
   rw [Model.columnKappas, h, tablesW_shape]
-  have hq : qkeccakSlotBits = 6 := by decide
+  have hq : qkeccakSlotBits = 6 := by native_decide
   simp [Array.flatMap, hq]
   exact ⟨rfl, rfl⟩
 
@@ -452,7 +452,7 @@ theorem sumF_congr {κ κ' : Nat → Nat} (h : ∀ c < 210, κ c = κ' c) (kr : 
 theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 210, κ c = κ' c) {c : Nat} (hc : c < 210) :
     plF κ c = plF κ' c := by
   unfold plF
-  simp only [keyF, h c hc, h qkeccak (by decide), sumF_congr h]
+  simp only [keyF, h c hc, h qkeccak (by native_decide), sumF_congr h]
 
 /-! ## Bit lengths -/
 

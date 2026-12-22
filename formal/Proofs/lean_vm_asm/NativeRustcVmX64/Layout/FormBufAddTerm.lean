@@ -114,8 +114,8 @@ abbrev cc (m0 : MachineData) : EW := NativeRustcVm.ewOf m0.dmem (reg m0 .rdx)
 /-- The frame's base. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 58
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 58 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 58 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (f : FormW) (t : TermW) (m0 : MachineData) : Prop where
@@ -294,7 +294,7 @@ theorem Ctx.coeff {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
     (hc : Ctx f t m0 st) : NativeRustcVm.ewOf st.dmem (reg m0 .rdx) = cc m0 :=
   NativeRustcVm.ewOf_congr fun i hi ↦ hc.same _ fun h ↦
     NativeRustcVm.Transcript.not_inRange_of_apart hF.co hF.cn hF.fnw
-      (NativeRustcVm.Transcript.inRange_off_self hi (by decide)) (Transcript.inRange_mono h (by decide))
+      (NativeRustcVm.Transcript.inRange_off_self hi (by native_decide)) (Transcript.inRange_mono h (by native_decide))
 
 theorem Facts.term_coeff_apart {f : FormW} {t : TermW} {m0 : MachineData}
     (hF : Facts f t m0) {j : Nat} (hj : j < 247) :
@@ -415,21 +415,21 @@ private theorem push_coeff_bytes [Labels] {env : Env} {d : MachineData} {u p b :
     apply Option.some.inj
     rw [← memByte_eq hwf hb (by omega : 2 + i < 66), memByte, hs i hi]
     change some (byteOf (env.load 2 (8 * (i / 8)) 8) (i % 8)) = _
-    rw [byteOf_load (Nat.mod_lt _ (by decide)) (by decide), hp, Nat.div_add_mod]
+    rw [byteOf_load (Nat.mod_lt _ (by native_decide)) (by native_decide), hp, Nat.div_add_mod]
   rw [hm.mem 1 u 32 hu (8 + i) (by omega), memByte]
   if h6 : i < 6 then
     rw [h0 i h6]
-    exact congrArg some (hr (o := 0) (n := 8) (j := 2 + i) (by decide) (by decide) (by omega) (by omega))
+    exact congrArg some (hr (o := 0) (n := 8) (j := 2 + i) (by native_decide) (by native_decide) (by omega) (by omega))
   else if h14 : i < 14 then
     rw [show 8 + i = 14 + (i - 6) by omega, h1 (i - 6) (by omega)]
-    exact congrArg some (hr (o := 8) (n := 8) (j := i - 6) (by decide) (by decide) (by omega) (by omega))
+    exact congrArg some (hr (o := 8) (n := 8) (j := i - 6) (by native_decide) (by native_decide) (by omega) (by omega))
   else if h22 : i < 22 then
     rw [show 8 + i = 22 + (i - 14) by omega, h2 (i - 14) (by omega)]
-    exact congrArg some (hr (o := 16) (n := 8) (j := i - 14) (by decide) (by decide) (by omega) (by omega))
+    exact congrArg some (hr (o := 16) (n := 8) (j := i - 14) (by native_decide) (by native_decide) (by omega) (by omega))
   else
     rw [show 8 + i = 30 + (i - 22) by omega, h3 (i - 22) (by omega)]
     exact congrArg some ((byte_trunc16 _ (by omega)).trans
-      (hr (o := 24) (n := 2) (j := i - 22) (by decide) (by decide) (by omega) (by omega)))
+      (hr (o := 24) (n := 2) (j := i - 22) (by native_decide) (by native_decide) (by omega) (by omega)))
 
 /-- **No room**: `b13` sets AL = `0`; the model's form has `248` terms. -/
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
@@ -572,7 +572,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
         generalize 2 * i + k = j at hK ⊢
         interval_cases j <;> simp only [byteOf_mod, UnOp.apply, toNat_ext, toNat_low, Width.bits,
           Nat.reducePow, Nat.reduceMul, Nat.div_one] <;> congr 1 <;> omega
-      rw [hl, byteOf_load (by omega) (by decide)] at hw
+      rw [hl, byteOf_load (by omega) (by native_decide)] at hw
       have hv := hT.cols i hi k hk'
       simp only [off, NativeRustcVm.addr_add_add] at hv ⊢
       rw [show 2 + 2 * i + k = 2 + (2 * i + k) by omega] at hv ⊢
@@ -588,7 +588,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
         change st'.data.dmem.get? (u + BitVec.ofNat 64 (8 + i)) =
           some ((sa.data.dmem.get? (p + BitVec.ofNat 64 i)).getD 0) at h
         rw [hda, hc.same _ (fun hq ↦ NativeRustcVm.Transcript.not_inRange_of_apart hF.co hF.cn hF.fnw
-          (NativeRustcVm.Transcript.inRange_off_self hi (by decide)) (Transcript.inRange_mono hq (by decide)))] at h
+          (NativeRustcVm.Transcript.inRange_off_self hi (by native_decide)) (Transcript.inRange_mono hq (by native_decide)))] at h
         have hmapped : (m0.dmem.get? (p + BitVec.ofNat 64 i)).isSome = true := hF.cm i hi
         cases hx : m0.dmem.get? (p + BitVec.ofNat 64 i) with
         | none => rw [hx] at hmapped; cases hmapped
@@ -624,18 +624,18 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
           (bb m0 + BitVec.ofNat 64 (8 + 32 * j + i)) := by
         apply (Sym.inRange_iff hpart).mpr; omega
       exact NativeRustcVm.Transcript.not_inRange_of_apart
-        (hF.bfr (o := 8 + 32 * j + i) (n := 1) (by omega) (by decide)) hF.fnw hpart
-        (Transcript.inRange_mono hq (by decide)) hself
+        (hF.bfr (o := 8 + 32 * j + i) (n := 1) (by omega) (by native_decide)) hF.fnw hpart
+        (Transcript.inRange_mono hq (by native_decide)) hself
   simp only [PcOk] at hpc'
   have hpc'' : st'.pc = Host.addrOf (k + b15Offset) := hpc'.trans (congrArg Host.addrOf (by
-    exact congrArg (k + ·) (show b14Offset + 2 + (b14.drop 2).length = b15Offset by decide)))
+    exact congrArg (k + ·) (show b14Offset + 2 + (b14.drop 2).length = b15Offset by native_decide)))
   refine ok hp hF hpc'' hf' (by rw [hsize]; unfold formCap; omega) hg fun q hq ↦ ?_
   rw [hws q fun h ↦ hq ?_, hda]
   · exact hc.same q fun h ↦ hq (.inr h)
   · rcases h with h | h | h
-    · exact .inl (NativeRustcVm.InRange.of_sub (o := 0) (by rw [BitVec.add_zero]; exact h) hF.bn (by decide))
+    · exact .inl (NativeRustcVm.InRange.of_sub (o := 0) (by rw [BitVec.add_zero]; exact h) hF.bn (by native_decide))
     · exact .inl (NativeRustcVm.InRange.of_sub h hF.bn (by change 8 + 32 * n + 32 ≤ 7912; omega))
-    · exact .inr (Transcript.inRange_mono h (by decide))
+    · exact .inr (Transcript.inRange_mono h (by native_decide))
 
 /-- **A term with `t`'s columns**: `b11` adds `c` to its coefficient. -/
 theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)

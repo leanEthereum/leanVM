@@ -60,25 +60,25 @@ def CmpBlk (i : Nat) : Prop :=
 
 theorem cmpBlk {i : Nat} (hi : i < 19) : CmpBlk i := by
   interval_cases i
-  · exact ⟨b86, _, b86_in_code, rfl, run_b86, by decide, rfl⟩
-  · exact ⟨b87, _, b87_in_code, rfl, run_b87, by decide, rfl⟩
-  · exact ⟨b88, _, b88_in_code, rfl, run_b88, by decide, rfl⟩
-  · exact ⟨b89, _, b89_in_code, rfl, run_b89, by decide, rfl⟩
-  · exact ⟨b90, _, b90_in_code, rfl, run_b90, by decide, rfl⟩
-  · exact ⟨b91, _, b91_in_code, rfl, run_b91, by decide, rfl⟩
-  · exact ⟨b92, _, b92_in_code, rfl, run_b92, by decide, rfl⟩
-  · exact ⟨b93, _, b93_in_code, rfl, run_b93, by decide, rfl⟩
-  · exact ⟨b94, _, b94_in_code, rfl, run_b94, by decide, rfl⟩
-  · exact ⟨b95, _, b95_in_code, rfl, run_b95, by decide, rfl⟩
-  · exact ⟨b96, _, b96_in_code, rfl, run_b96, by decide, rfl⟩
-  · exact ⟨b97, _, b97_in_code, rfl, run_b97, by decide, rfl⟩
-  · exact ⟨b98, _, b98_in_code, rfl, run_b98, by decide, rfl⟩
-  · exact ⟨b99, _, b99_in_code, rfl, run_b99, by decide, rfl⟩
-  · exact ⟨b100, _, b100_in_code, rfl, run_b100, by decide, rfl⟩
-  · exact ⟨b101, _, b101_in_code, rfl, run_b101, by decide, rfl⟩
-  · exact ⟨b102, _, b102_in_code, rfl, run_b102, by decide, rfl⟩
-  · exact ⟨b103, _, b103_in_code, rfl, run_b103, by decide, rfl⟩
-  · exact ⟨b104, _, b104_in_code, rfl, run_b104, by decide, rfl⟩
+  · exact ⟨b86, _, b86_in_code, rfl, run_b86, by native_decide, rfl⟩
+  · exact ⟨b87, _, b87_in_code, rfl, run_b87, by native_decide, rfl⟩
+  · exact ⟨b88, _, b88_in_code, rfl, run_b88, by native_decide, rfl⟩
+  · exact ⟨b89, _, b89_in_code, rfl, run_b89, by native_decide, rfl⟩
+  · exact ⟨b90, _, b90_in_code, rfl, run_b90, by native_decide, rfl⟩
+  · exact ⟨b91, _, b91_in_code, rfl, run_b91, by native_decide, rfl⟩
+  · exact ⟨b92, _, b92_in_code, rfl, run_b92, by native_decide, rfl⟩
+  · exact ⟨b93, _, b93_in_code, rfl, run_b93, by native_decide, rfl⟩
+  · exact ⟨b94, _, b94_in_code, rfl, run_b94, by native_decide, rfl⟩
+  · exact ⟨b95, _, b95_in_code, rfl, run_b95, by native_decide, rfl⟩
+  · exact ⟨b96, _, b96_in_code, rfl, run_b96, by native_decide, rfl⟩
+  · exact ⟨b97, _, b97_in_code, rfl, run_b97, by native_decide, rfl⟩
+  · exact ⟨b98, _, b98_in_code, rfl, run_b98, by native_decide, rfl⟩
+  · exact ⟨b99, _, b99_in_code, rfl, run_b99, by native_decide, rfl⟩
+  · exact ⟨b100, _, b100_in_code, rfl, run_b100, by native_decide, rfl⟩
+  · exact ⟨b101, _, b101_in_code, rfl, run_b101, by native_decide, rfl⟩
+  · exact ⟨b102, _, b102_in_code, rfl, run_b102, by native_decide, rfl⟩
+  · exact ⟨b103, _, b103_in_code, rfl, run_b103, by native_decide, rfl⟩
+  · exact ⟨b104, _, b104_in_code, rfl, run_b104, by native_decide, rfl⟩
 
 variable (r : Run) [Host]
 
@@ -105,8 +105,8 @@ theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s
     have hk' : b105.IsInfixAt (Host.prog) (r.k + b105Offset) :=
       b105_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine exec_then hk' run_b105 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
-    have hreg := keepsRegs_regs (rs := [.rsp]) hm₀ hm' (by decide)
-    have hd := hm'.dmem_eq hwf (by decide)
+    have hreg := keepsRegs_regs (rs := [.rsp]) hm₀ hm' (by native_decide)
+    have hd := hm'.dmem_eq hwf (by native_decide)
     have hF' : r.Frame st.data := Frame_of_same r hF hd (hreg .rsp (by simp))
     simp only [PcOk] at hpc
     have hpc' : st.pc = r.pc b109Offset := hpc.trans (hp.label label_48_at)
@@ -164,12 +164,12 @@ theorem final_cmp (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s
   have hk' : b85.IsInfixAt (Host.prog) (r.k + b85Offset) :=
     b85_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk' run_b85 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
-  have hF' := Run.Frame.of_match r hpre hF hm' hwf rfl (by decide)
+  have hF' := Run.Frame.of_match r hpre hF hm' hwf rfl (by native_decide)
   have hs80 : BytesAt st.data.dmem (r.off 8344) s :=
-    copy hm' (r := 0) (o := 8344) (r' := 0) (o' := 9944) (n := 20) rfl (by decide) (by decide) hs
+    copy hm' (r := 0) (o := 8344) (r' := 0) (o' := 9944) (n := 20) rfl (by native_decide) (by native_decide) hs
       (by rw [Run.env_base0]; exact hroot)
   have hpk' : BytesAt st.data.dmem (r.off 40) r.pkB :=
-    r.bytesAt_kept hpre hm' hwf (by rw [r.hpk]; omega) hpk (by rw [r.hpk]; decide)
+    r.bytesAt_kept hpre hm' hwf (by rw [r.hpk]; omega) hpk (by rw [r.hpk]; native_decide)
   have hX : low .W8 (Sym.eval (r.env m (fun _ ↦ 0) 0) (.load 0 9944 8)) =
       BitVec.ofNat 8 (s[0]'(by omega)).toNat :=
     low8_load8 _ (by rw [Run.env_base0]; exact hroot) (by omega)

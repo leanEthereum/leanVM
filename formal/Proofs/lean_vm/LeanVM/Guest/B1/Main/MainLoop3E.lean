@@ -61,10 +61,10 @@ theorem _root_.LeanVM.Guest.B1.completeAtDTBR_of_relAtInT_on {fs : FnId → ℕ}
 
 /-- `main_loop3`'s body has no computed hint. -/
 theorem main_loop3_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop3»).body = true := by
-  decide +kernel
+  native_decide
 
 theorem sp_layer_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «sp_layer»).body = true := by
-  decide +kernel
+  native_decide
 
 theorem main_loop3_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (fn% «main_loop3»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :

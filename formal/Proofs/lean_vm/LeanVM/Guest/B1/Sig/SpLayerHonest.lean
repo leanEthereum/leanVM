@@ -74,7 +74,7 @@ theorem range_rc {X : Type} {rd : Reader} {ρ : X → E} (hm : MemOK rd 256) {a 
 
 theorem bound256W_gpow : bound256W = gpow 255 := by
   rw [gpow_addr]
-  decide +kernel
+  native_decide
 
 theorem bound16W_gpow : bound16W = gpow 15 := by
   rw [gpow_addr, ← sl_word_pow 15 (by norm_num)]
@@ -96,8 +96,8 @@ theorem sl_bytes (hm : MemOK rd 256) (hbb : ByteBits rd (ρ .bb)) {c : ℕ → �
     Cmd.SatList rd ρ (unroll 0 4 slByte) := by
   rw [Cmd.satList_unroll]
   intro j _ hj
-  refine ⟨range_rc hm (by have := hc j hj; omega) (by decide) (hctr j hj) (hrc j hj 0 (by decide))
-    (hrc j hj 1 (by decide)) (hrc j hj 2 (by decide)) bound256W_gpow, ?_, trivial⟩
+  refine ⟨range_rc hm (by have := hc j hj; omega) (by native_decide) (hctr j hj) (hrc j hj 0 (by native_decide))
+    (hrc j hj 1 (by native_decide)) (hrc j hj 2 (by native_decide)) bound256W_gpow, ?_, trivial⟩
   show LoadHolds rd (ρ .bb * ρ (.ctr j)) 0 (ρ (.cbyte j))
   rw [hctr j hj, hb j hj, gpow_addr]
   exact loadHolds_mul_gen (hbb _ (hc j hj))
@@ -112,8 +112,8 @@ theorem sl_ranges (hm : MemOK rd 256) {d : ℕ → ℕ} (hd : ∀ i < spV, d i <
   intro i _ hi
   have hr : Cmd.Sat rd ρ (.range (lv (.dig i)) (lv (.rc i 0)) (lv (.rc i 1)) (lv (.rc i 2))
       (.const bound16W)) :=
-    range_rc hm (by have := hd i hi; omega) (by decide) (hdig i hi) (hrc i hi 0 (by decide))
-      (hrc i hi 1 (by decide)) (hrc i hi 2 (by decide)) bound16W_gpow
+    range_rc hm (by have := hd i hi; omega) (by native_decide) (hdig i hi) (hrc i hi 0 (by native_decide))
+      (hrc i hi 1 (by native_decide)) (hrc i hi 2 (by native_decide)) bound16W_gpow
   by_cases h0 : i = 0
   · subst h0
     simp only [↓reduceIte]
@@ -200,8 +200,8 @@ end Fold
 theorem sl_counter_cb {ρ : LName → E} {cb : List UInt8} (hcb : cb.length = 4)
     (hb : ∀ j < 4, ρ (.cbyte j) = word (cb.getD j 0).toNat 0) :
     slotValue (slCounter.eval ρ + word (2 ^ 32) 0) (word 0 0) = cb ++ 1 :: List.replicate 15 0 := by
-  simp only [slCounter, Tm.eval, hb 0 (by decide), hb 1 (by decide), hb 2 (by decide),
-    hb 3 (by decide), gk]
+  simp only [slCounter, Tm.eval, hb 0 (by native_decide), hb 1 (by native_decide), hb 2 (by native_decide),
+    hb 3 (by native_decide), gk]
   rw [spl_counter_slot (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)]
   match cb, hcb with
   | [b0, b1, b2, b3], _ => simp [UInt8.ofNat_toNat]
@@ -222,11 +222,11 @@ theorem sl_enc {rd : Reader} {ρ : LName → E} {cb : List UInt8} (hcb : cb.leng
     (hm0 : (ρ (.m 0)).limb 2 = 0) (hm1 : (ρ (.m 1)).limb 2 = 0) (he0 : (ρ (.enc 0)).limb 2 = 0)
     (he1 : (ρ (.enc 1)).limb 2 = 0) : Cmd.Sat rd ρ slEncCmd := by
   have hy0 : ((Tm.add slCounter (kn (2 ^ 32)) : Tm LName).eval ρ).limb 2 = 0 := by
-    simp only [Tm.eval, slCounter, lv, gk, hb 0 (by decide), hb 1 (by decide), hb 2 (by decide),
-      hb 3 (by decide), word_ofK', ← ofK_mul, ← ofK_add]
+    simp only [Tm.eval, slCounter, lv, gk, hb 0 (by native_decide), hb 1 (by native_decide), hb 2 (by native_decide),
+      hb 3 (by native_decide), word_ofK', ← ofK_mul, ← ofK_add]
     rfl
   have hyv := sl_counter_cb hcb hb
-  refine ⟨rfl, by rw [List.length_map]; decide, th_enc_holds (c := 0) hcb hyv hkp1 hm slotTail_zero ?_ ?_ he⟩
+  refine ⟨rfl, by rw [List.length_map]; native_decide, th_enc_holds (c := 0) hcb hyv hkp1 hm slotTail_zero ?_ ?_ he⟩
   · exact thWords_tops hc0 htT hkp rfl rfl rfl hm0 hm1 hy0 rfl
   · intro x hx
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -269,7 +269,7 @@ theorem chainEndCells_limb2 (hv : ∀ j, (ρ (.vals j)).limb 2 = 0) (hst : ∀ k
     obtain ⟨k, _, rfl⟩ := hx
     exact hst _
 
-theorem slh_placed0 : placedCells (0 : Fin 8) = 2 := by decide
+theorem slh_placed0 : placedCells (0 : Fin 8) = 2 := by native_decide
 
 theorem chainEndCells_length (i : ℕ) :
     (chainEndCells (fun k => lv (.vals k)) slSt i).length = placedCells (placeAt (chainEndAt i)) := by
@@ -409,8 +409,8 @@ theorem digits_eq : D.digits = (List.range 40).map fun i =>
 theorem d_lt (i : ℕ) : D.d i < 16 := by
   rw [d, digits_eq, List.getD_eq_getElem?_getD]
   by_cases hi : i < 40
-  · rw [List.getElem?_map, List.getElem?_range hi]; exact Nat.mod_lt _ (by decide)
-  · rw [List.getElem?_eq_none (by simp; omega)]; decide
+  · rw [List.getElem?_map, List.getElem?_range hi]; exact Nat.mod_lt _ (by native_decide)
+  · rw [List.getElem?_eq_none (by simp; omega)]; native_decide
 
 theorem chainAt_walk (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
     D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
@@ -498,8 +498,8 @@ theorem sl_chain (D : SlData) {i : ℕ} (hi : i < spV) (hP : D.P.length = 20)
     rw [ite_eq_left h15']
     by_cases h2 : i / 2 = 0
     · rw [ite_eq_left h2]
-      have e0 := hvals h2 0 (by decide)
-      have e1 := hvals h2 1 (by decide)
+      have e0 := hvals h2 0 (by native_decide)
+      have e1 := hvals h2 1 (by native_decide)
       have c0 := hcv 0
       have c1 := hcv 1
       have hz : D.endAt i = D.chainAt i 0 := by simp only [SlData.endAt, h15', Nat.sub_self]
@@ -786,7 +786,7 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} {v a b ky : List UInt8} (h
     (hstate : ∀ j, j < 13 * (spBlocks - 1) → ρ (.state j) =
       cellsOfState (absorbChunks (j / 13 + 1) zeroState (cellsBytes (streamCells ρ (lv .c0)
         (slT spPkType) (lv .kp) (fun k => lv (.vals k)) slSt spLast spBlocks))) (inLayout (j / 13 + 1))
-        ⟨j % 13, Nat.mod_lt _ (by decide)⟩)
+        ⟨j % 13, Nat.mod_lt _ (by native_decide)⟩)
     (hleaf : ∀ j, ρ (.leaf j) = (Prover.bytesCells ky).getD j 0)
     (hK : ky = kHash (thPre (ρ .c0) ((slT spPkType).eval ρ) (ρ .kp) ++ v)) :
     Cmd.SatList rd ρ slKey := by
@@ -837,7 +837,7 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} {v a b ky : List UInt8} (h
     · rw [hv3]; exact bytesCells_limb2' _ _
   show Cmd.SatList rd ρ (streamHash (lv .c0) (slT spPkType) (lv .kp) (fun k => lv (.vals k)) slSt
     (fun j => lv (.state j)) [lv (.leaf 0), lv (.leaf 1)] 52 7)
-  refine streamHash_complete_honest (by norm_num) (by norm_num) (by norm_num) (by decide)
+  refine streamHash_complete_honest (by norm_num) (by norm_num) (by norm_num) (by native_decide)
     (streamCells_limb2 hc0 htpk hgz) (valWords_tops hc0 htpk hkp (hgz 1) (hgz 2) (hgz 3) (hgz 4)
       (hvz 0 (by norm_num)) (hvz 1 (by norm_num)) (hvz 2 (by norm_num)) (hvz 3 (by norm_num))) rfl
     hkp1 h5 hs hu (fun j hj => hstate j hj) ?_ ?_
@@ -863,7 +863,7 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} {v a b ky : List UInt8} (h
 `k` is cell `k mod 13` of the state after `k / 13 + 1` blocks, in the next block's layout. -/
 def slKeyStates (P : List E) (k : ℕ) : E :=
   cellsOfState (absorbChunks (k / 13 + 1) zeroState (cellsBytes P)) (inLayout (k / 13 + 1))
-    ⟨k % 13, Nat.mod_lt _ (by decide)⟩
+    ⟨k % 13, Nat.mod_lt _ (by native_decide)⟩
 
 /-- **The honest words of a call's names but the key's states**: the call's words `args`, the
 counter's bytes and the digits in the exponent with their range checks' witnesses and byte table
@@ -952,14 +952,14 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     Cmd.SatList rd (slHonest rd D args) spLayerRef.body := by
   have hP := hc.len
   set ρ := slHonest rd D args with hρ
-  have hc0 : (ρ .c0).limb 2 = 0 := hz 0 (by decide)
-  have hkp : (ρ .kp).limb 2 = 0 := hz 2 (by decide)
+  have hc0 : (ρ .c0).limb 2 = 0 := hz 0 (by native_decide)
+  have hkp : (ρ .kp).limb 2 = 0 := hz 2 (by native_decide)
   have htT : ∀ ty, ((slT ty).eval ρ).limb 2 = 0 := fun ty => by
     unfold slT
     split_ifs
-    · exact hz 1 (by decide)
+    · exact hz 1 (by native_decide)
     · show ((args.getD 1 0) + wordN ty).limb 2 = 0
-      rw [limb_add, hz 1 (by decide), limb2_wordN', add_zero]
+      rw [limb_add, hz 1 (by native_decide), limb2_wordN', add_zero]
   have hlenM : D.signed.length = 20 := by rw [← hM]; exact length_slotValue _ _
   have hctr := SlData.ctr_length hsig
   have hd := SlData.d_lt (D := D)
@@ -1015,7 +1015,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   -- the chains
   have hchain : ∀ i < spV, Cmd.SatList rd ρ (slChain i (D.d i)) := by
     intro i hi
-    refine sl_chain D hi hP hsig (hd i) (fun j hj => sl_preC hc (lt_of_lt_of_le hi (by decide)) (lt_of_lt_of_le hj (by decide)))
+    refine sl_chain D hi hP hsig (hd i) (fun j hj => sl_preC hc (lt_of_lt_of_le hi (by native_decide)) (lt_of_lt_of_le hj (by native_decide)))
       (fun u => ?_) (hend i hi) (fun h2 u hu => ?_) hc0 (htT 0) hkp hkp1 hvz hgrid
     · unfold slSlot
       split_ifs with hu
@@ -1062,8 +1062,8 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     (fun _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ => rfl), ?_⟩,
     sl_ranges hm (fun i _ => hd i) hdigW (fun _ _ _ _ => rfl) (sl_prod hdigW hprod)⟩,
     sl_target hprod hs375⟩, sl_digits D (fun i _ => hd i) hdigW hchain hencd rfl rfl⟩, hkey⟩
-  refine sl_enc (cb := D.ctr) hctr (fun _ _ => rfl) hMt ?_ hkp1 hc0 (htT _) hkp (hz 3 (by decide))
-    (hz 4 (by decide)) (slEncW_limb2 _ _) (slEncW_limb2 _ _)
+  refine sl_enc (cb := D.ctr) hctr (fun _ _ => rfl) hMt ?_ hkp1 hc0 (htT _) hkp (hz 3 (by native_decide))
+    (hz 4 (by native_decide)) (slEncW_limb2 _ _) (slEncW_limb2 _ _)
   rw [hpreE, show slotValue (ρ (.m 0)) (ρ (.m 1)) = D.signed from hM]
   exact henc
 

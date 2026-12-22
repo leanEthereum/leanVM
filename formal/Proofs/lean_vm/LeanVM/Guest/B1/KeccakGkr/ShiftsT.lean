@@ -232,7 +232,7 @@ theorem carryK_single (α β : E) {c r : ℕ} (hr : r < 2) (hc : c < 2) :
   have := carryK_snoc [] [] rfl α β (p := 0) (r := r) (c' := c) (by simp) hr hc
   simpa [carryK_nil, carryK_one_zero] using this
 
-theorem shiftUsed_lt : ∀ r ∈ shiftUsed, r < 64 := by decide
+theorem shiftUsed_lt : ∀ r ∈ shiftUsed, r < 64 := by native_decide
 
 /-- **`keccak_shifts_eq`**: the points' first six coordinates read at `aP`, `bP`,
 and every used shift `r`'s value `Σ_z eq(a, (z + r) mod 64)·eq(b, z)`. -/

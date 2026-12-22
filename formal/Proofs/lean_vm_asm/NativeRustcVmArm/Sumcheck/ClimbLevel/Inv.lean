@@ -86,8 +86,8 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 208 := by decide
-theorem slots_ge : ∀ p ∈ slots, 112 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 208 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 112 ≤ p.1 := by native_decide
 theorem N_eq : climbLevelStack = 912 := rfl
 theorem hashPairStack_eq : hashPairStack = 704 := rfl
 
@@ -96,7 +96,7 @@ variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState} {ns : List N
 theorem geo (hst : StackOk m0 climbLevelStack) : Geo m0 := by
   have h1 := hst.2.1
   rw [N_eq] at h1
-  exact ⟨h1, m0.regs.SP.toNat_lt, frameBase_toNat (n := 912) h1 (by decide),
+  exact ⟨h1, m0.regs.SP.toNat_lt, frameBase_toNat (n := 912) h1 (by native_decide),
     by rw [N_eq]; exact toNat_stackBelow h1⟩
 
 theorem Geo.offN (g : Geo m0) {o : Nat} (ho : o ≤ 208) :
@@ -121,21 +121,21 @@ theorem Geo.snw (g : Geo m0) : NativeRustcVm.NoWrap (stackBelow m0 climbLevelSta
 theorem Geo.frame_out (g : Geo m0) {q : BitVec 64} (h : NativeRustcVm.InRange (fb m0) 208 q) :
     Out m0 q :=
   Or.inr (Or.inr (inRange_frame_stack (n := climbLevelStack) (by rw [N_eq]; exact g.le)
-    (by decide) h))
+    (by native_decide) h))
 
 /-- What is apart from the stack is apart from the frame. -/
 theorem Geo.not_frame (g : Geo m0) {x : BitVec 64} {n : Nat}
     (h : NativeRustcVm.Apart x n (stackBelow m0 climbLevelStack) climbLevelStack)
     (hnw : NativeRustcVm.NoWrap x n) {q : BitVec 64} (hq : NativeRustcVm.InRange x n q) :
     ¬ NativeRustcVm.InRange (fb m0) 208 q :=
-  fun hf ↦ not_inRange_of_apart (apart_frame h (by rw [N_eq]; exact g.le) (by decide)) hnw g.fnw
+  fun hf ↦ not_inRange_of_apart (apart_frame h (by rw [N_eq]; exact g.le) (by native_decide)) hnw g.fnw
     hq hf
 
 /-- The frame's bytes from `o` are in the stack. -/
 theorem Geo.in_stack (g : Geo m0) {o l : Nat} (h : o + l ≤ 208) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (fb m0) o) l q) :
     NativeRustcVm.InRange (stackBelow m0 climbLevelStack) climbLevelStack q :=
-  inRange_frame_stack (n := climbLevelStack) (by rw [N_eq]; exact g.le) (by decide)
+  inRange_frame_stack (n := climbLevelStack) (by rw [N_eq]; exact g.le) (by native_decide)
     (inRange_of_off g.fnw h hq)
 
 /-! ## Nodes -/

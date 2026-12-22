@@ -186,12 +186,12 @@ theorem argBlock (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
       rw [hm] at hw
       simp only [List.mem_singleton] at hw
       subst w
-      exact .inl (by decide)
-  have hmem : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ 112 := by rw [hm]; decide
+      exact .inl (by native_decide)
+  have hmem : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ 112 := by rw [hm]; native_decide
   have hsame := NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hq ↦
     written_r0 hwf rfl hmem hq
   have harg := NativeRustcVmArm.Transcript.wordAt_write hm1 (r := 0) (o := 0) (v := .reg .X19)
-    (b := base m0 112) (sz := 112) rfl (by decide) (by rw [hm]; decide)
+    (b := base m0 112) (sz := 112) rfl (by native_decide) (by rw [hm]; native_decide)
   have hparg : (whirStackArg st1.data 0).toBitVec = pA m0 := by
     unfold whirStackArg
     rw [hf1.sp]
@@ -340,7 +340,7 @@ theorem final_stage (hp : Placed code k0)
     fun i hi ↦ hf1.kept _ (hregion.1.1 i hi)
   simp only [PcOk] at hpc1
   rw [hp.label (j := b4Offset) label_3_at] at hpc1
-  have hargs : FinalOk (after b4 (argS 24)) = true := by decide +kernel
+  have hargs : FinalOk (after b4 (argS 24)) = true := by native_decide
   rw [after_eq run_b4] at hargs
   simp only [FinalOk, Bool.and_eq_true, beq_iff_eq] at hargs
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨haw, h0⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hargs

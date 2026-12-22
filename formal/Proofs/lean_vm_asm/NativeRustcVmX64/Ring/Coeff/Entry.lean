@@ -48,7 +48,7 @@ private theorem setupLoop (h : RingCoefficientsPre m) (hp : Placed code k) {st :
   have hs : SameOutside st.data.dmem cs.data.dmem (fun _ ↦ False) := by
     intro q _
     exact hm.get?_mem0 hwf (by rintro ⟨w, hw, _⟩; cases hw)
-  have hc' := hc.block (o' := 8) hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2)
+  have hc' := hc.block (o' := 8) hwf hm (by native_decide) (fun p hp ↦ (slotBounds p hp).2)
     (NativeRustcVm.SameOutside.mono hs nofun)
   refine cont cs (hcp.trans (by rw [Nat.add_assoc]; rfl)) hc'
     ⟨(hm.regs _ (.reg .rbx) rfl).trans hb, hm.regs _ (.lit 0) rfl,
@@ -75,22 +75,22 @@ theorem enter (h : RingCoefficientsPre m) (hp : Placed code k) (hmcpy : CopySpec
       simpa [E, Sym.eval, Env.base, frameEnv] using hgot.byte (by simp : "memcpy" ∈ _) hi
   rw [hp.label NativeRustcVmX64.Vm.RingCoefficients.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf (fun _ _ ↦ rfl) hin fun cs hm hcp ↦ ?_
-  have hs := lowFrame hwf hm (by decide : 304 ≤ 312) (by decide +kernel)
+  have hs := lowFrame hwf hm (by decide : 304 ≤ 312) (by native_decide)
   have hc : Ctx m 0 cs.data :=
-    ⟨Frame.entry.of_prologue hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2) (by decide +kernel),
+    ⟨Frame.entry.of_prologue hwf hm (by native_decide) (fun p hp ↦ (slotBounds p hp).2) (by native_decide),
       NativeRustcVm.SameOutside.mono hs fun _ hq ↦ localOwn h (by decide : 0 + 304 ≤ 304)
         (by simpa only [FrameRange, off_zero] using hq)⟩
   have hspill : WordAt cs.data.dmem (loc m 56) (UInt64.ofBitVec (f m)) :=
-    wordAt_write (r := 0) (o := 56) (b := B m) hm rfl (by decide) (v := .reg .rdi) (by decide +kernel)
+    wordAt_write (r := 0) (o := 56) (b := B m) hm rfl (by native_decide) (v := .reg .rdi) (by native_decide)
   have eDi : reg cs.data .rdi = loc m 64 := (hm.regs _ (.ptr 0 64) rfl).trans (eval_ptr0 64)
   have eSi : reg cs.data .rsi = g m := hm.regs _ (.reg .rsi) rfl
   have eDx : reg cs.data .rdx = 192#64 := hm.regs _ (.lit 192) rfl
   have sp := hc.frame.sp.trans (off_zero _)
   have hle : 304 + 0 ≤ N := frameLe
-  have dst := localArg (o := 64) (k := 192) h.1 hle hc.frame (by decide) (by decide)
+  have dst := localArg (o := 64) (k := 192) h.1 hle hc.frame (by native_decide) (by native_decide)
   have src : Readable cs.data (g m) 192 ∧ OffStack cs.data (g m) 192 0 := by
     simpa only [off_zero] using exteriorArg (o := 0) (k := 192) h.1 hle hc.frame h.2.2.1.1.1
-      h.2.2.1.1.2 h.2.2.1.2 (by decide) (by decide)
+      h.2.2.1.1.2 h.2.2.1.2 (by native_decide) (by native_decide)
   have hap : Apart (loc m 64) 192 (g m) 192 := by
     have hb : (B m).toNat + 312 ≤ 2 ^ 64 := frame_noWrap h.1 frameLe
     have ha := apart_frame h.2.2.1.2 h.1.1 frameLe
@@ -113,8 +113,8 @@ theorem enter (h : RingCoefficientsPre m) (hp : Placed code k) (hmcpy : CopySpec
   rw [eDi, eSi, eDx] at hbytes
   rw [eDi, eDx] at hso
   have harea : CallArea m 304 N 256 (W m) (FrameRange m 64 192) :=
-    localArea h.1 frameLe (by decide) (by decide)
-  have hc' := hc.call harea (by decide) hsv hp' hso slotBounds
+    localArea h.1 frameLe (by native_decide) (by native_decide)
+  have hc' := hc.call harea (by native_decide) hsv hp' hso slotBounds
   have hf' := wordKeep hspill hso (fun i hi ↦ by
     change ¬ FrameRange m 64 192 (loc m 56 + BitVec.ofNat 64 i)
     rw [off_add]
@@ -122,7 +122,7 @@ theorem enter (h : RingCoefficientsPre m) (hp : Placed code k) (hmcpy : CopySpec
   have hsrc : EWsAt cs.data.dmem (g m) (ewsOf m.dmem (g m) 8) := by
     refine NativeRustcVm.BytesAt.of_sameOutside (NativeRustcVm.ewsAt_of_mapped h.2.2.1.1.1) hs (fun i hi hq ↦ ?_)
     rw [NativeRustcVm.length_ewsBytes, NativeRustcVm.length_ewsOf] at hi
-    exact offFrame h h.2.2.1.2 h.2.2.1.1.2 hi (inRange_mono hq (by decide))
+    exact offFrame h h.2.2.1.2 h.2.2.1.1.2 hi (inRange_mono hq (by native_decide))
   have hlen : ((ewsOf m.dmem (g m) 8).flatMap NativeRustcVm.ewBytes).length = 192 := by
     rw [NativeRustcVm.length_ewsBytes, NativeRustcVm.length_ewsOf]
   have hcopied := bytesOf_eq hsrc

@@ -64,7 +64,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
     show (st0.data.regs.get64 .rdx).toNat = _; rw [hm0.regs .rdx _ xdx]; rfl
   have hmsPre : MemsetPre st0.data := by
     have hat := at0 h hb0
-    have ho := c.outOk_frame hat (show 288 + 0 ≤ NS from F_le) (o := 56) (n := 192) (by decide) (by decide)
+    have ho := c.outOk_frame hat (show 288 + 0 ≤ NS from F_le) (o := 56) (n := 192) (by native_decide) (by native_decide)
     unfold MemsetPre
     rw [hz0, hn0]
     refine ⟨c.stackOk hat (show 288 + 0 ≤ NS from F_le), ho.1, ho.2.1, ?_⟩
@@ -74,11 +74,11 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   obtain ⟨-, -, hsoZ, hsvZ⟩ := hpost
   rw [hz0, hn0] at hsoZ
   have hAnnFrame : ∀ q, NativeRustcVm.InRange zs 192 q → NativeRustcVm.InRange (fb m0) 288 q :=
-    fun q hq ↦ inRange_of_off (c.noWrap_frame.mono (by decide)) (by decide) hq
+    fun q hq ↦ inRange_of_off (c.noWrap_frame.mono (by native_decide)) (by native_decide) hq
   have hAnnMiss : ∀ j, 248 ≤ j → j < 296 → ¬ NativeRustcVm.InRange zs 192 (off (fb m0) j) := by
     intro j h1 h2 hq
     have hq' : NativeRustcVm.InRange (off (fb m0) 56) 192 (off (fb m0) j) := hq
-    rw [inRange_off_iff (by omega) (by decide)] at hq'; omega
+    rw [inRange_off_iff (by omega) (by native_decide)] at hq'; omega
   have hbZ : Bod m0 8 stZ.data := hb0.call_at hsvZ hrspZ hsoZ
     (fun q hq ↦ .inr (c.inRange_frame (hAnnFrame q hq)))
     (fun p hp i hi ↦ hAnnMiss _ (by have := slots_ge p hp; omega) (by have := slots_ge p hp; omega))
@@ -112,7 +112,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
     simp only [ReadScalarsPre]
     rw [hx0, hx1, hx2]
     refine ⟨c.stackOk hat le_rs, c.rcAt hat le_rs, hts1, c.tstateOk hat le_rs,
-      c.outOk_frame hat le_rs (o := 56) (n := 24 * 8) (by decide) (by decide), ?_⟩
+      c.outOk_frame hat le_rs (o := 56) (n := 24 * 8) (by native_decide) (by native_decide), ?_⟩
     apply got_callee (hg.symbols (by decide : ["memcpy"].Sublist ["memcpy", "memset"]))
       (fun l hl ↦ got_bytes h hb1 l (by simp_all)) hat.sp c.spN le_rs
     intro l hl a' ha
@@ -120,7 +120,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
     rcases ha with rfl | rfl | rfl | rfl
     · exact (hg.1 l (by simp_all)).2.2.2 _ (by simp)
     · exact (hg.1 l (by simp_all)).2.2.2 _ (by simp)
-    · exact got_apart_frame hg c.stack (by simp_all) F_le (by dsimp only; decide)
+    · exact got_apart_frame hg c.stack (by simp_all) F_le (by dsimp only; native_decide)
     · exact (hg.1 l (by simp_all)).2.2.2 _ (by simp)
   refine call_then hpc1 (hrs a s) hpre fun st2 hpc2 hrsp2 hq2 ↦ ?_
   simp only [ReadScalarsPost] at hq2
@@ -170,49 +170,49 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   have hsz := hM.size
   obtain ⟨o3, o4, o5, o6, o7, o8, o9, o10⟩ := ok_b3_b10
   refine check h (infix_of b3_in_code (by simp [b3]) hp) exit_b3 o3 hpc3' hM
-    (hM.word (i := 0) (by decide)).2.1 (hM.word (i := 0) (by decide)).2.2
+    (hM.word (i := 0) (by native_decide)).2.1 (hM.word (i := 0) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h0 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b4Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b3_next]))
   refine check h (infix_of b4_in_code (by simp [b4]) hp) exit_b4 o4 hpc hM
-    (hM.word (i := 1) (by decide)).2.1 (hM.word (i := 1) (by decide)).2.2
+    (hM.word (i := 1) (by native_decide)).2.1 (hM.word (i := 1) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h1 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b5Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b4_next]))
   refine check h (infix_of b5_in_code (by simp [b5]) hp) exit_b5 o5 hpc hM
-    (hM.word (i := 2) (by decide)).2.1 (hM.word (i := 2) (by decide)).2.2
+    (hM.word (i := 2) (by native_decide)).2.1 (hM.word (i := 2) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h2 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b6Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b5_next]))
   refine check h (infix_of b6_in_code (by simp [b6]) hp) exit_b6 o6 hpc hM
-    (hM.word (i := 3) (by decide)).2.1 (hM.word (i := 3) (by decide)).2.2
+    (hM.word (i := 3) (by native_decide)).2.1 (hM.word (i := 3) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h3 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b7Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b6_next]))
   refine check h (infix_of b7_in_code (by simp [b7]) hp) exit_b7 o7 hpc hM
-    (hM.word (i := 4) (by decide)).2.1 (hM.word (i := 4) (by decide)).2.2
+    (hM.word (i := 4) (by native_decide)).2.1 (hM.word (i := 4) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h4 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b8Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b7_next]))
   refine check h (infix_of b8_in_code (by simp [b8]) hp) exit_b8 o8 hpc hM
-    (hM.word (i := 5) (by decide)).2.1 (hM.word (i := 5) (by decide)).2.2
+    (hM.word (i := 5) (by native_decide)).2.1 (hM.word (i := 5) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h5 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b9Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b8_next]))
   refine check h (infix_of b9_in_code (by simp [b9]) hp) exit_b9 o9 hpc hM
-    (hM.word (i := 6) (by decide)).2.1 (hM.word (i := 6) (by decide)).2.2
+    (hM.word (i := 6) (by native_decide)).2.1 (hM.word (i := 6) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h6 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b10Offset) :=
     hpc.trans (addr_eq (by rw [Nat.add_assoc, b9_next]))
   refine check h (infix_of b10_in_code (by simp [b10]) hp) exit_b10 o10 hpc hM
-    (hM.word (i := 7) (by decide)).2.1 (hM.word (i := 7) (by decide)).2.2
+    (hM.word (i := 7) (by native_decide)).2.1 (hM.word (i := 7) (by native_decide)).2.2
     (fun st' hpc' hM' hv ↦ fail_high hp h hM'.bd (hpc'.trans (lbl_13 hp))
       (run_none_high hr (by omega) hv)) fun st hpc hM h7 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + b11Offset) :=

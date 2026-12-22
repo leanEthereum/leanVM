@@ -17,7 +17,7 @@ public section
 abbrev AtTableSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel)
   SubspaceAtTablePre SubspaceAtTablePost
 
-private theorem at_le : F + subspaceAtTableStack ≤ N := by decide
+private theorem at_le : F + subspaceAtTableStack ≤ N := by native_decide
 
 private theorem low8_merge (x y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x y) = low .W8 y := by
   apply BitVec.eq_of_getLsbD_eq
@@ -34,7 +34,7 @@ private theorem byteTest (a b : BitVec 64) (v : Bool) :
   change (!(low .W8 (ext .W8 (low .W8 (BinOp.apply .merge .W8 a (if v then 1#64 else 0#64)) |||
     low .W8 (BinOp.apply .merge .W8 b 0#64))) == low .W8 0#64)) = v
   rw [low8_merge, low8_merge]
-  cases v <;> decide +kernel
+  cases v <;> native_decide
 
 variable [Host] {k : Nat} {m : MachineData}
 
@@ -116,22 +116,22 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
   have hlen0 : (BitVec.ofNat 64 (len m)).toNat = len m := NativeRustcVmX64.Arrays.toNat_ofNat_lt (by omega)
   refine exec_at (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hwf (by intro l h; cases h) hpc hm0
     fun s1 hm1 hp1 ↦ ?_
-  have hf1 : Fr m s1.data := stepWrite hS hf hm0 hm1 hwf rfl rfl (by decide +kernel) (by decide +kernel)
+  have hf1 : Fr m s1.data := stepWrite hS hf hm0 hm1 hwf rfl rfl (by native_decide) (by native_decide)
   have kb (o n : Nat) (he : o + n ≤ F + 8) (hsep : o + n ≤ 40 ∨ 64 ≤ o) :=
     keepBlock hm1 hwf (o := o) (n := n) (rfl : e.regions[0]? = some (fb m, F + 8)) he
       (by intro w hw; have hh : w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 64 := by
-            have ok : ∀ w ∈ (after b9 argS).mem, w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 64 := by decide +kernel
+            have ok : ∀ w ∈ (after b9 argS).mem, w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 64 := by native_decide
             exact (after_eq run_b9 ▸ ok) w hw
           exact ⟨hh.1, by omega⟩)
-  have fixed1 := h.fixed.keep hf1 (kb 64 48 (by decide) (by decide)) (kb 728 504 (by decide) (by decide))
-  have base1 := h.keep fixed1 (kb 16 24 (by decide) (by decide)) (kb 112 32 (by decide) (by decide))
-    (kb 216 256 (by decide) (by decide))
+  have fixed1 := h.fixed.keep hf1 (kb 64 48 (by native_decide) (by native_decide)) (kb 728 504 (by native_decide) (by native_decide))
+  have base1 := h.keep fixed1 (kb 16 24 (by native_decide) (by native_decide)) (kb 112 32 (by native_decide) (by native_decide))
+    (kb 216 256 (by native_decide) (by native_decide))
   have hpow : EWAt s1.data.dmem (loc m 40) (prod m j q 0) := by
     rw [show prod m j q 0 = (acc m j).2 from indProd_zero _ _ _]
     obtain ⟨hw0, hw1, hw2⟩ := NativeRustcVm.ewAt_iff.mp h.weight
-    have h := ewAt_of_writes hm1 (r := 0) (o := 40) (b := fb m) (sz := F + 8) rfl (by decide)
+    have h := ewAt_of_writes hm1 (r := 0) (o := 40) (b := fb m) (sz := F + 8) rfl (by native_decide)
       (u := .load 0 16 8) (v := .load 0 24 8) (w := .load 0 32 8)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by native_decide) (by native_decide) (by native_decide)
     have hw1' : WordAt st.data.dmem (loc m 24) (acc m j).2.c1 := by
       rw [show loc m 24 = loc m 16 + 8#64 from (addr_add _ 16 8).symm]; exact hw1
     have hw2' : WordAt st.data.dmem (loc m 32) (acc m j).2.c2 := by
@@ -169,7 +169,7 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
     refine exec_at (b10_in_code.trans hp.1 (by simp [b10])) run_b10 hwf1 (by intro l h; cases h) hpc1
       hf1.mid_match fun s2 hm2 hp2 ↦ ?_
     rw [Nat.add_assoc, b10_next] at hp2
-    have hf2 := hf1.of_block hf1.mid_match hm2 hwf1 rfl (by decide +kernel)
+    have hf2 := hf1.of_block hf1.mid_match hm2 hwf1 rfl (by native_decide)
     have hd : s2.data.dmem = s1.data.dmem := hm2.dmem_eq hwf1 rfl
     have base2 := base1.keep (fixed1.keep hf2 (fun _ _ ↦ by rw [hd]) (fun _ _ ↦ by rw [hd]))
       (fun _ _ ↦ by rw [hd]) (fun _ _ ↦ by rw [hd]) (fun _ _ ↦ by rw [hd])
@@ -220,7 +220,7 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
   refine exec_at (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hwf
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc, b8_next]) hpc hm0 fun s1 hm1 hp1 ↦ ?_
   rw [Nat.add_assoc, b8_next] at hp1
-  have hfoot : CallFoot qS (after b8 qS) := by unfold CallFoot; decide +kernel
+  have hfoot : CallFoot qS (after b8 qS) := by unfold CallFoot; native_decide
   have hfoot1 := after_eq run_b8 ▸ hfoot
   have hsp := rsp_call hm1 hfoot1.2.1
   have hk := fun p h ↦ hm1.kept hwf p (hf.kept p h)
@@ -235,22 +235,22 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
   have hpre : SubspaceAtTablePre s1.data := by
     rw [SubspaceAtTablePre, h0, h1, h2, htn]
     refine ⟨stackOk_callee hS hk hsp at_le, hts,
-      localIn hS hk hsp (by decide) (by decide) (by omega) at_le,
-      localIn hS hk hsp (by decide) (by decide) (by decide) at_le,
-      locApart hS (by decide) (by decide) (.inl (by decide)), ?_⟩
+      localIn hS hk hsp (by native_decide) (by native_decide) (by omega) at_le,
+      localIn hS hk hsp (by native_decide) (by native_decide) (by native_decide) at_le,
+      locApart hS (by native_decide) (by native_decide) (.inl (by native_decide)), ?_⟩
     refine hf.got_after hS at_le hg hwf hm1 (fun w h ↦ ⟨(hfoot1.2.2 w h).1,
-      le_trans (hfoot1.2.2 w h).2 (by decide)⟩) hsp ?_
+      le_trans (hfoot1.2.2 w h).2 (by native_decide)⟩) hsp ?_
     intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl
-    · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 736) (by decide)
+    · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 736) (by native_decide)
       have hf := (frame_ok hS frame_le).2.2
       change (fb m).toNat ≤ (loc m 736).toNat ∧ _
       rw [hb, hf]; omega
-    · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 216) (by decide)
+    · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 216) (by native_decide)
       have hf := (frame_ok hS frame_le).2.2
       change (fb m).toNat ≤ (loc m 216).toNat ∧ _
-      have hle : 216 + whatBytes ≤ F := by decide
+      have hle : 216 + whatBytes ≤ F := by native_decide
       change (fb m).toNat ≤ (loc m 216).toNat ∧
         (loc m 216).toNat + whatBytes ≤ (fb m).toNat + F
       rw [hb, hf]; omega
@@ -267,9 +267,9 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
       have hl : (pairWords (tab m).toList).length = 2 * (tab m).size := by simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm]
       change (tab m).size ≤ 31 at hts
       omega
-    rw [kb 736 496 (by decide) (by decide +kernel) i hsz]
+    rw [kb 736 496 (by native_decide) (by native_decide) i hsz]
     exact ht i hi
-  refine callLocal hat hf hS at_le (o := 216) (n := whatBytes) (by decide) hwf hm0 hm1 hp1 hfoot1 hpre
+  refine callLocal hat hf hS at_le (o := 216) (n := whatBytes) (by native_decide) hwf hm0 hm1 hp1 hfoot1 hpre
     (fun _ ⟨_, hs, hv⟩ ↦ ⟨hv, fun p hp ↦ hs p fun h ↦ hp
       (h.elim (fun ⟨r, hr, h⟩ ↦ by rw [List.mem_singleton] at hr; subst r; exact .inl (h0 ▸ h)) .inr)⟩)
     fun s2 hp2 hf2 ⟨hv, hs, hsv⟩ ↦ ?_
@@ -281,24 +281,24 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
       (fun p ↦ InRange (loc m 216) whatBytes p ∨ InRange (stackBelow s1.data subspaceAtTableStack) subspaceAtTableStack p) :=
     fun p hp ↦ hs p fun h ↦ hp (h.elim (fun ⟨r, hr, h⟩ ↦ by rw [List.mem_singleton] at hr; subst r; exact .inl (h0 ▸ h)) .inr)
   have kc (o n : Nat) (he : o + n ≤ F + 8) (ha : 216 + whatBytes ≤ o ∨ o + n ≤ 216) :=
-    keepCall hS hsp at_le (o := o) (l := n) (by decide) (by decide) he ha hs'
-  have fixed2 := h.fixed.keep hf2 ((kb 64 48 (by decide) (by decide +kernel)).trans (kc 64 48 (by decide) (by decide)))
-    ((kb 728 504 (by decide) (by decide +kernel)).trans (kc 728 504 (by decide) (by decide)))
-  have hcur := wordAt_of_write hm1 (r := 0) (o := 136) (b := fb m) (sz := F + 8) rfl (by decide)
-    (v := .ptr 1 0) (by decide +kernel)
+    keepCall hS hsp at_le (o := o) (l := n) (by native_decide) (by native_decide) he ha hs'
+  have fixed2 := h.fixed.keep hf2 ((kb 64 48 (by native_decide) (by native_decide)).trans (kc 64 48 (by native_decide) (by native_decide)))
+    ((kb 728 504 (by native_decide) (by native_decide)).trans (kc 728 504 (by native_decide) (by native_decide)))
+  have hcur := wordAt_of_write hm1 (r := 0) (o := 136) (b := fb m) (sz := F + 8) rfl (by native_decide)
+    (v := .ptr 1 0) (by native_decide)
   have hcur1 : WordAt s1.data.dmem (loc m 136) (.ofBitVec qa) := by
     change WordAt _ _ (.ofBitVec (qa + 0#64)) at hcur
     rwa [BitVec.add_zero] at hcur
-  have htot := ewAt_of_writes hm1 (r := 0) (o := 112) (b := fb m) (sz := F + 8) rfl (by decide)
-    (u := .reg .r13) (v := .reg .r12) (w := .reg .rbx) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  have htot := ewAt_of_writes hm1 (r := 0) (o := 112) (b := fb m) (sz := F + 8) rfl (by native_decide)
+    (u := .reg .r13) (v := .reg .r12) (w := .reg .rbx) (by native_decide) (by native_decide) (by native_decide)
   have htot1 : EWAt s1.data.dmem (loc m 112) (acc m j).1 := by
     change EWAt _ _ (NativeRustcVmX64.ewArg (reg st.data .r13) (reg st.data .r12) (reg st.data .rbx)) at htot
     rw [h.sum0, h.sum1, h.sum2] at htot
     generalize (acc m j).1 = a at htot ⊢
     cases a; simpa [NativeRustcVmX64.ewArg] using htot
-  refine initProduct hp p hp2 ⟨fixed2, h.hj, rfl, kWord (kc 136 8 (by decide) (by decide)) hcur1,
-    kEW (kc 112 24 (by decide) (by decide)) htot1,
-    kEW ((kb 16 24 (by decide) (by decide +kernel)).trans (kc 16 24 (by decide) (by decide))) h.weight, hv⟩
+  refine initProduct hp p hp2 ⟨fixed2, h.hj, rfl, kWord (kc 136 8 (by native_decide) (by native_decide)) hcur1,
+    kEW (kc 112 24 (by native_decide) (by native_decide)) htot1,
+    kEW ((kb 16 24 (by native_decide) (by native_decide)).trans (kc 16 24 (by native_decide) (by native_decide))) h.weight, hv⟩
     ((hsv.1 .rbp rfl).trans ((hm1.regs .rbp (.reg .rbp) rfl).trans h.dest)) hts (onZero q) (onProduct q)
 
 end

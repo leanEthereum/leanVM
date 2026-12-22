@@ -372,7 +372,7 @@ def texts(P, k, header, guest, sig_imports, site):
         a, cut(i), i, 'emitSitesC%d' % i if i < len(ws) - 1 else '[]', 'emitW%d' % i if i < len(ws) - 1 else '[]',
         'emitT%d' % i if i < len(ws) - 1 else '[]')) for i, (a, c, *_) in enumerate(ws) if i > 0]
     loc_ok = ('/-- `%s`: the values\' cells\' lanes hold its choices\' cells. -/\n' % k +
-              'theorem emitCells_ok : Emit.lanesOk emitCells emitChoices.locs = true := by\n  decide +kernel\n\n')
+              'theorem emitCells_ok : Emit.lanesOk emitCells emitChoices.locs = true := by\n  native_decide\n\n')
     wl = lst('((%s, emitK%d, emitN%d, %d), emitS%d)' % (e, i, i, ks[i][1], i) for i, e in ents)
     win = (loc_ok +
            "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
@@ -387,11 +387,11 @@ def texts(P, k, header, guest, sig_imports, site):
            '    false 0 %d = true :=\n' % (P.sigs(k), P.j[k], P.cells(k)[0], lkc) +
            '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (ch0 := emitSitesC0) (W0 := emitW0)\n'
            '    (T0 := emitT0) (ws := %s)\n' % wl +
-           '    emitQ_eq rfl emitCells_ok (Emit.cellsOk_lanes emitCells_ok) (List.isEmpty_iff.mp (by decide +kernel)) rfl\n'
+           '    emitQ_eq rfl emitCells_ok (Emit.cellsOk_lanes emitCells_ok) (List.isEmpty_iff.mp (by native_decide)) rfl\n'
            '    %s\n' % chain(0) +
            # the body's `ret`, returns' and arities' tests in one walk (`bodyK`)
-           '    rfl rfl (by decide +kernel) (Emit.hr_of_bodyK (by decide +kernel)) (by decide +kernel)\n'
-           '    (by decide +kernel) rfl\n\n' +
+           '    rfl rfl (by native_decide) (Emit.hr_of_bodyK (by native_decide)) (by native_decide)\n'
+           '    (by native_decide) rfl\n\n' +
            P.cpl_tail(k) +
            P.ok_text(k))
     mod = base + 'EmitWin'

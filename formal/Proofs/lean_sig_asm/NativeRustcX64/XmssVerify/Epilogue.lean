@@ -105,18 +105,18 @@ theorem epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     Sym.match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
       ⟨by show rspOf m = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
         BitVec.add_zero]; exact hF.1, trivial⟩ trivial trivial trivial
-  have hread := hm.read hwf (r := 0) (o := 6648) (n := 8) rfl (by decide) (by decide)
+  have hread := hm.read hwf (r := 0) (o := 6648) (n := 8) rfl (by native_decide) (by native_decide)
   refine Sym.exec_then hk b81_exec hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ .done _ ?_
   have ls := fun j o ho hj x hx ↦ r.load_saved hF (fun _ ↦ 0) 0 j o ho hj x hx
   have hreg : ∀ x : Reg64, calleeSaved x = true → st.data.regs.get64 x = r.m0.regs.get64 x := by
     intro x hx
     cases x <;> simp only [calleeSaved, Bool.false_eq_true] at hx
-    · exact (hm'.regs .rbx _ rfl).trans (ls 0 6600 rfl (by decide) _ rfl)
-    · exact (hm'.regs .rbp _ rfl).trans (ls 5 6640 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r12 _ rfl).trans (ls 1 6608 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r13 _ rfl).trans (ls 2 6616 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r14 _ rfl).trans (ls 3 6624 rfl (by decide) _ rfl)
-    · exact (hm'.regs .r15 _ rfl).trans (ls 4 6632 rfl (by decide) _ rfl)
+    · exact (hm'.regs .rbx _ rfl).trans (ls 0 6600 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .rbp _ rfl).trans (ls 5 6640 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r12 _ rfl).trans (ls 1 6608 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r13 _ rfl).trans (ls 2 6616 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r14 _ rfl).trans (ls 3 6624 rfl (by native_decide) _ rfl)
+    · exact (hm'.regs .r15 _ rfl).trans (ls 4 6632 rfl (by native_decide) _ rfl)
   refine ⟨?_, ?_, (hm'.regs .rax _ rfl), ?_, hreg, fun p h ↦ hm'.kept hwf p (hF.2.2.2 p h)⟩
   · simp only [Sym.PcOk] at hpc
     rw [hpc]

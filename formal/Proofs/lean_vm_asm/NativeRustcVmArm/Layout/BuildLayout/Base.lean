@@ -51,9 +51,9 @@ abbrev kb (m0 : MachineData) : BitVec 64 := fb m0 + BitVec.ofNat 64 8
 abbrev Bd (m0 st : MachineData) : Prop := Body m0 1808 SS slots (ll m0) layoutBytes st
 
 omit [Host] in
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1808 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1808 := by native_decide
 omit [Host] in
-theorem slots_top : ∀ p ∈ slots, 1808 - 96 ≤ p.1 ∧ p.1 + 8 ≤ 1808 := by decide
+theorem slots_top : ∀ p ∈ slots, 1808 - 96 ≤ p.1 ∧ p.1 + 8 ≤ 1808 := by native_decide
 
 /-- `build_layout`'s postcondition, reached. -/
 abbrev Post (bc : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -80,7 +80,7 @@ theorem Facts.of_pre {bc : Nat} {m0 : MachineData} (h : BuildLayoutPre bc m0) :
 theorem Facts.sp {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) :
     1808 ≤ m0.regs.SP.toNat := by
   have := hF.stack.2.1
-  have : 1808 ≤ SS := by decide
+  have : 1808 ≤ SS := by native_decide
   omega
 
 theorem pc_of {pc : Int64} {a b : Nat} (h : pc = Host.addrOf a) (e : a = b) : pc = Host.addrOf b :=
@@ -93,7 +93,7 @@ theorem epi (hp : Placed code k) {bc : Nat} {m0 : MachineData} (hF : Facts bc m0
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b21Offset)) (hb : Bd m0 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ s.data.regs.X0 = st.data.regs.X0 ∧
       Changes m0 s.data SS (ll m0) layoutBytes ∧ Saved m0 s.data ∧ s.data.dmem = st.data.dmem) st := by
-  obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by native_decide) (by native_decide)
   refine exec_at (infix_of b21_in_code (by simp [b21]) hp) run_b21 hwf hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hm' hwf (List.mem_map.mpr ⟨(1720, .X30), by simp [slots], rfl⟩)
@@ -124,7 +124,7 @@ theorem fail (hp : Placed code k) {bc : Nat} {m0 : MachineData} (hF : Facts bc m
 theorem Facts.wf_lay {bc : Nat} {m0 st : MachineData} (hF : Facts bc m0)
     (hb : Bd m0 st) : (Env.ofMachine st [(ll m0, 128)]).WF :=
   Arrays.wf_one (fun i hi ↦ hb.kept _ (hF.lr.1 i (by unfold layoutBytes placementBytes columnCountW; omega)))
-    (NativeRustcVm.NoWrap.mono hF.lr.2 (by decide))
+    (NativeRustcVm.NoWrap.mono hF.lr.2 (by native_decide))
 
 omit [Host] in
 theorem satsub_eval (x : BitVec 64) {inst : Decidable (x.ult (BitVec.ofNat 64 1) = true)} :
@@ -173,10 +173,10 @@ theorem blk (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) 
   refine exec_at hbk hx hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   simp only [InR0, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hin
   have hb1 : Bd m0 st1.data := Layout.Body.of_write' hbd hF.stack hm hm1 hwf
-    (fun p hp ↦ NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hF.lr.2 (by decide)) hF.lr.2
+    (fun p hp ↦ NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hF.lr.2 (by native_decide)) hF.lr.2
       (Nat.le_refl _) (by unfold layoutBytes placementBytes columnCountW; omega))
     hk hin (NativeRustcVm.Apart.mono_right hF.lo.symm (Nat.le_refl _) (by
-      unfold layoutBytes placementBytes columnCountW; omega) |>.symm) slots_le (by decide)
+      unfold layoutBytes placementBytes columnCountW; omega) |>.symm) slots_le (by native_decide)
   have hW1 : Ws st1.data.dmem (ll m0) ((o1, st.data.regs.getXReg r1) :: (o2, st.data.regs.getXReg r2) :: ws) :=
     Ws.cons (Arrays.wordAt_of_write hm1 ho1 hw1) (Ws.cons (Arrays.wordAt_of_write hm1 ho2 hw2)
       (Ws.keep hm1 hwf hws hW hmiss))
@@ -189,7 +189,7 @@ theorem blk (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) 
     rfl
   refine call_then hpc1 hbl trivial fun st2 hpc2 hpost ↦ cont st2 hpc2 ?_ ?_ ?_ ?_ ?_
   · exact Body.of_call_stack (G := 96) hb1 hpost.2.1
-      (fun p hp ↦ absurd hp (by unfold InRange bitLengthStack; omega)) hpost.2.2 slots_top (by decide) hF.sp
+      (fun p hp ↦ absurd hp (by unfold InRange bitLengthStack; omega)) hpost.2.2 slots_top (by native_decide) hF.sp
   · rw [bl_same hpost]; exact hW1
   · intro r hr; rw [hpost.2.2.1 r (hcs r hr)]; exact hr1 r hr
   · rw [hpost.1, hx0]

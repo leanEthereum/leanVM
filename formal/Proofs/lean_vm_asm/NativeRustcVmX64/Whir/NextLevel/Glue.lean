@@ -40,42 +40,42 @@ private theorem glueEnter (hp : Placed code k) (c : PrefixInput a s level w m)
   let ret := (Host.addrOf (k + b18Offset)).toBitVec
   let env := envNL m st.data [] ret
   have hwf := c.wf (ret := ret) h.body.fr.kept
-  refine exec_at (infix_of b17_in_code (by decide) hp) run_b17 hwf (fun _ _ ↦ rfl) pc
+  refine exec_at (infix_of b17_in_code (by native_decide) hp) run_b17 hwf (fun _ _ ↦ rfl) pc
     (tailMatch h.body) fun st1 hm1 pc1 ↦ ?_
-  have hmid : MidOk 256 0 slots (after b17 body) = true := by decide +kernel
-  have hL : ∀ wr ∈ (after b17 body).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 8 := by decide +kernel
+  have hmid : MidOk 256 0 slots (after b17 body) = true := by native_decide
+  have hL : ∀ wr ∈ (after b17 body).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 8 := by native_decide
   rw [after_eq run_b17] at hmid hL
   have hf1 := Frame.of_blockA h.body.fr hwf hm1 hmid nlSlots
   have hs : SameOutside st.data.dmem st1.data.dmem (InRange (prefixFrame m) 8) :=
-    sameOutside_low hwf hm1 (r := 0) rfl (by decide) hL
+    sameOutside_low hwf hm1 (r := 0) rfl (by native_decide) hL
   have hsp1 : rspOf st1.data = prefixFrame m := by rw [hf1.sp, off_zero]
   have hc1 : tailSame m st1.data := by
     intro p hp
-    rw [hs p fun hq ↦ hp (.inr (ctx.frame_stack (inRange_mono hq (by decide))))]
+    rw [hs p fun hq ↦ hp (.inr (ctx.frame_stack (inRange_mono hq (by native_decide))))]
     exact h.body.same p hp
   have rdi : reg st1.data .rdi = workPtr m := (hm1.regs _ (.reg .r14) rfl).trans h.workReg
   have rsi : reg st1.data .rsi = atF m 184 := hm1.regs _ (.ptr 0 184) rfl
   have rdx : reg st1.data .rdx = atF m 88 := hm1.regs _ (.ptr 0 88) rfl
   have rcx : reg st1.data .rcx = atF m 64 := hm1.regs _ (.ptr 0 64) rfl
-  have hl : 256 + glueLevelStack ≤ nextLevelStack := by decide
+  have hl : 256 + glueLevelStack ≤ nextLevelStack := by native_decide
   have hworkSame : Same st.data.dmem st1.data.dmem (workPtr m) merkleOff := by
-    refine Same.of_sameOutside hs fun i hi hq ↦ ctx.ofr _ (.inl ?_) (inRange_mono hq (by decide))
+    refine Same.of_sameOutside hs fun i hi hq ↦ ctx.ofr _ (.inl ?_) (inRange_mono hq (by native_decide))
     have hn := c.workOut.2.1
     change (workPtr m).toNat + whirBytes ≤ 2 ^ 64 at hn
-    have : merkleOff ≤ whirBytes := by decide
+    have : merkleOff ≤ whirBytes := by native_decide
     exact inRange_off_self (by omega) (by omega)
   have hlocSame {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 256) :
       Same st.data.dmem st1.data.dmem (atF m o) 24 :=
     Same.of_sameOutside hs fun i hi hq ↦ by
       change InRange (prefixFrame m) 8 (off (atF m o) i) at hq
       rw [off_off] at hq
-      have hn : NativeRustcVm.NoWrap (prefixFrame m) 8 := ctx.fnw.mono (by decide)
+      have hn : NativeRustcVm.NoWrap (prefixFrame m) 8 := ctx.fnw.mono (by native_decide)
       rw [Sym.inRange_iff hn, c.frameOff (by omega)] at hq
       omega
   have hkeep := h.staged.keep c hworkSame
-    (hlocSame (o := 88) (by decide) (by decide)) (hlocSame (o := 184) (by decide) (by decide))
-  have hb1 := NativeRustcVm.Layout.EWAt.of_same h.batch (hlocSame (o := 64) (by decide) (by decide)) le_rfl
-  have ts1 := ctx.ts_frame (hm1.kept hwf) (by decide) hs h.ts
+    (hlocSame (o := 88) (by native_decide) (by native_decide)) (hlocSame (o := 184) (by native_decide) (by native_decide))
+  have hb1 := NativeRustcVm.Layout.EWAt.of_same h.batch (hlocSame (o := 64) (by native_decide) (by native_decide)) le_rfl
+  have ts1 := ctx.ts_frame (hm1.kept hwf) (by native_decide) hs h.ts
   have geo : Apart (workPtr m) whirBytes (prefixFrame m) 264 :=
     Transcript.apart_frame c.workOut.2.2.2.2.1 c.stack.1 ctx.hF
   have hin {o : Nat} (ho : 8 ≤ o) (hn : o + 24 ≤ 256) :
@@ -83,9 +83,9 @@ private theorem glueEnter (hp : Placed code k) (c : PrefixInput a s level w m)
     refine ⟨Levels.in_frame c.stack hf1.kept hsp1 hl ho (by omega) (by omega), ?_⟩
     unfold Apart at geo ⊢
     rw [c.frameOff (by omega)]
-    have hb : stateBytes ≤ whirBytes := by decide
+    have hb : stateBytes ≤ whirBytes := by native_decide
     omega
-  have hw1 := c.workIn hf1.kept hsp1 hl (o := 0) (n := stateBytes) (by decide)
+  have hw1 := c.workIn hf1.kept hsp1 hl (o := 0) (n := stateBytes) (by native_decide)
   rw [off_zero] at hw1
   have hpre : GlueLevelPre w ood qs st1.data := by
     simp only [GlueLevelPre, glueSlot, rdi, rsi, rdx, rcx]
@@ -93,9 +93,9 @@ private theorem glueEnter (hp : Placed code k) (c : PrefixInput a s level w m)
       fun x hx ↦ ?_⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
-    · exact hin (o := 184) (by decide) (by decide)
-    · exact hin (o := 88) (by decide) (by decide)
-    · exact hin (o := 64) (by decide) (by decide)
+    · exact hin (o := 184) (by native_decide) (by native_decide)
+    · exact hin (o := 88) (by native_decide) (by native_decide)
+    · exact hin (o := 64) (by native_decide) (by native_decide)
   simp only [PcOk, Nat.add_assoc, b17_next] at pc1
   refine cont st1 pc1.1 pc1.2 ⟨hf1, hc1, hpre, ts1, rdi, ?_, ?_, ?_⟩
   · rw [rsi]; exact NativeRustcVm.ewOf_of_ewAt hkeep.challenge
@@ -112,7 +112,7 @@ theorem glueTail (hp : Placed code k) (c : PrefixInput a s level w m)
     Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
   refine glueEnter hp c pc h fun st1 pc1 ret1 h1 ↦ ?_
   have ctx := c.tailCtx
-  have hl : 256 + glueLevelStack ≤ nextLevelStack := by decide
+  have hl : 256 + glueLevelStack ≤ nextLevelStack := by native_decide
   have hsp1 : rspOf st1.data = prefixFrame m := by rw [h1.frame.sp, off_zero]
   refine Whir.call0 ctx h1.frame h1.changes nlSlots hl (hgl w ood qs) (Lf := fun _ ↦ False)
     (fun d hd ↦ ⟨hd.2.2.2, ?_⟩) (fun _ h ↦ False.elim h) (fun _ _ _ _ h ↦ h.elim)
@@ -125,7 +125,7 @@ theorem glueTail (hp : Placed code k) (c : PrefixInput a s level w m)
       subst r
       change InRange (reg st1.data .rdi) stateBytes p at hq
       rw [h1.work] at hq
-      exact hp (.inr (.inr (.inl (inRange_mono hq (by decide)))))
+      exact hp (.inr (.inr (.inl (inRange_mono hq (by native_decide)))))
     · exact hp (.inl hq)
   obtain ⟨hal, hw2, hm2, hsv⟩ := hd
   change WhirStateAt st2.data.dmem (reg st1.data .rdi)
@@ -139,15 +139,15 @@ theorem glueTail (hp : Placed code k) (c : PrefixInput a s level w m)
       subst r
       change InRange (reg st1.data .rdi) stateBytes p at hq
       rw [h1.work] at hq
-      have hw : InRange (workPtr m) whirBytes p := inRange_mono hq (by decide)
+      have hw : InRange (workPtr m) whirBytes p := inRange_mono hq (by native_decide)
       exact ⟨not_inRange_of_apart c.workOut.2.2.1 c.workOut.2.1 ctx.fp.1.2 hw,
         ctx.oa _ (.inl hw)⟩
     · exact ctx.stack_not_t (Transcript.inRange_callee hsp1 ctx.h8 ctx.hN hl hq).1
   have hwf2 := c.wf (ret := 0) hb2.fr.kept
-  refine exec_at (infix_of b18_in_code (by decide) hp) run_b18 hwf2 nofun pc2 (tailMatch hb2)
+  refine exec_at (infix_of b18_in_code (by native_decide) hp) run_b18 hwf2 nofun pc2 (tailMatch hb2)
     fun st3 hm3 pc3 ↦ ?_
-  have hd3 := hm3.dmem_eq hwf2 (by decide +kernel)
-  have hf3 := Frame.of_blockA hb2.fr hwf2 hm3 (o' := 8) (by decide +kernel) nlSlots
+  have hd3 := hm3.dmem_eq hwf2 (by native_decide)
+  have hf3 := Frame.of_blockA hb2.fr hwf2 hm3 (o' := 8) (by native_decide) nlSlots
   have hs3 : TailBody m st3.data := ⟨hf3, fun p hp ↦ by rw [hd3]; exact hb2.same p hp⟩
   have r14 := hm3.regs .r14 (.un .trunc .W32 (.reg .rax)) rfl
   have hAl : (reg st3.data .r14).toNat % 256 = 1 := by

@@ -66,7 +66,7 @@ theorem cc_body : (fn% «child_claim_list_digest»).body =
       [.ret [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")]] := by
   kernel_rfl
 
-theorem cc_not_loop : coreProgram.loop fn_idx% «child_claim_list_digest» = false := by decide +kernel
+theorem cc_not_loop : coreProgram.loop fn_idx% «child_claim_list_digest» = false := by native_decide
 
 /-- The empty list's run. -/
 noncomputable def ccSel0 : List Stmt := ccPre ++ .ite ccC [] [] :: (ccZ ++ ccPost)
@@ -79,7 +79,7 @@ private theorem cc_shape : brFlatL (ccPre ++ .ite ccC ccZ (ccNpre ++ [.ite ccC2 
     ccPre.all notIte = true ∧ ccPost.all notIte = true ∧ ccZ.all notIte = true ∧ ccNpre.all notIte = true ∧
     ccM.all notIte = true ∧ ccA.all notIte = true ∧ ccSel0.all notDisp = true ∧ ccSelM.all notDisp = true ∧
     ccSelA.all notDisp = true := by
-  decide +kernel
+  native_decide
 
 theorem cc_walk (σ : Val) : walk σ (fn% «child_claim_list_digest»).body =
     .ret ((if σ ccC = 0 then ccSel0 else if σ ccC2 = 0 then ccSelM else ccSelA).flatMap (flEvs σ))
@@ -107,7 +107,7 @@ theorem ccSel_parts : ccSel0.all Core.Stmt.flat = true ∧ ccSelM.all Core.Stmt.
     ccSel0.filterMap B1.Stmt.loadS = [] ∧ ccSelM.filterMap B1.Stmt.loadS = [] ∧
     ccSelA.filterMap B1.Stmt.loadS = [] ∧
     ccSel0.all flatND = true ∧ ccSelM.all flatND = true ∧ ccSelA.all flatND = true := by
-  decide +kernel
+  native_decide
 
 theorem ccSel_calls : ccSel0.filterMap Main.Stmt.callS = [] ∧
     ccSelM.filterMap Main.Stmt.callS = [(none, fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")],
@@ -126,13 +126,13 @@ theorem ccSel_calls : ccSel0.filterMap Main.Stmt.callS = [] ∧
           .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"),
           .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
         [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")])] := by
-  decide +kernel
+  native_decide
 
 /-- The runs' skeletons: nothing for the empty list; the split, the hint, the walk. -/
 theorem ccSel_pops : ccSel0.filterMap popSD = [] ∧
     ccSelM.filterMap popSD = [none, some ("child_mono", .stack [.n (val% «child_claim_list_digest» "mono")]), none] ∧
     ccSelA.filterMap popSD = [none, some ("child_mono", .stack [.n (val% «child_claim_list_digest» "mono")]), none] := by
-  decide +kernel
+  native_decide
 
 /-! ## The valuation of the names -/
 
@@ -168,7 +168,7 @@ theorem ccσ_rets (ρ : CcdName → E) :
   ⟨by kernel_rfl, by kernel_rfl⟩
 
 theorem ccd_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd ccdRef.body :=
-  ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl,
+  ⟨⟨Cmd.callsOk_of_noCalls _ (by native_decide), fun _ _ => Iff.rfl,
     ⟨⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩, ⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩⟩,
     trivial⟩, trivial⟩
 
@@ -445,7 +445,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
     exact ⟨s5.trans hb, s6.trans hg, s7.trans hr, sm⟩
   · have h0 : n = 0 := by
       rw [s4, ← pow_zero gen] at h1
-      exact gen_pow_inj (lt_trans hn (by decide)) (by decide) h1
+      exact gen_pow_inj (lt_trans hn (by native_decide)) (by native_decide) h1
     rw [rq0, rq1]
     exact hd h0
   · unfold ccSelOf

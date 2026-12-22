@@ -26,11 +26,11 @@ private theorem to_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : M
       ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   have hr : exec b5 fS = some (testFramework.out, .cond (zeroQ (Lw 64)) label_4) := testFramework.run
   refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := OnesPrep) (o' := 8) rfl
-    (infix_of b5_in_code (by simp [b5]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
-    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun d _ hpc hd _ ↦ ?_
+    (infix_of b5_in_code (by simp [b5]) hp) hr nofun hs.fr hs.same hs.hd (by native_decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun d _ hpc hd _ ↦ ?_
   have hn : (Lw 64).eval (envRo m0 m [] 0) = BitVec.ofNat 64 SL.framework.size :=
-    hs.hd.load (r := 0) (o := 72) (i := 6) (by decide)
+    hs.hd.load (r := 0) (o := 72) (i := 6) (by native_decide)
   have hl := h.fw.1
   simp only [PcOk] at hpc
   rw [eval_zero, hn, bvNat (by omega)] at hpc
@@ -52,11 +52,11 @@ private theorem ones_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m :
   let D := frontCore ++ knownSpill ++ [(Rg .r11, 8)]
   have hr : exec b6 fS = some (initFramework.out, .fall) := initFramework.run
   refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := D) (o' := 8) rfl
-    (infix_of b6_in_code (by simp [b6]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
-    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun d _ hpc hd hfresh ↦ ?_
-  have hn := hs.hd.reg (r := .r14) (i := 6) (by decide)
-  have ha := hs.hd.reg (r := .r15) (i := 7) (by decide)
+    (infix_of b6_in_code (by simp [b6]) hp) hr nofun hs.fr hs.same hs.hd (by native_decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun d _ hpc hd hfresh ↦ ?_
+  have hn := hs.hd.reg (r := .r14) (i := 6) (by native_decide)
+  have ha := hs.hd.reg (r := .r15) (i := 7) (by native_decide)
   have hlen := h.fw.1
   have hnew : Holds [(fb m0, F + 8)] V
       (onesSum ++ [(Rg .r14, 23), (Rg .r12, 24), (Rg .r15, 25)]) d.data := by
@@ -75,7 +75,7 @@ private theorem ones_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m :
     · exact hfresh (Rg .r12) (.lit 0) rfl (by rfl)
     · rw [hfresh (Rg .r15) (Rg .r15) rfl (by rfl)]
       exact congrArg U ha
-  refine .done _ ⟨?_, (St.add hd (V' := V) (fun _ _ ↦ rfl) hnew).sub (D' := onesHead) (by decide)⟩
+  refine .done _ ⟨?_, (St.add hd (V' := V) (fun _ _ ↦ rfl) hnew).sub (D' := onesHead) (by native_decide)⟩
   rw [hpc]
   rw [Nat.add_assoc, b6_next]
 
@@ -87,9 +87,9 @@ private theorem empty_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m 
   let D := frontCore ++ knownSpill ++ [(Rg .r11, 8)]
   have hr : exec b10 fS = some (emptyFramework.out, .fall) := emptyFramework.run
   refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := D) (o' := 8) rfl
-    (infix_of b10_in_code (by simp [b10]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
-    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun d _ hpc hd hfresh ↦ ?_
+    (infix_of b10_in_code (by simp [b10]) hp) hr nofun hs.fr hs.same hs.hd (by native_decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun d _ hpc hd hfresh ↦ ?_
   have hnew : Holds [(fb m0, F + 8)] (frontV SL m0 (cA SL m0) 0) onesSum d.data :=
     holds_cons (hfresh (Rg .r13) (.lit 1) rfl (by rfl))
       (holds_cons (hfresh (Rg .rbp) (.lit 0) rfl (by rfl))
@@ -98,7 +98,7 @@ private theorem empty_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m 
   · rw [hpc]
     rw [Nat.add_assoc, b10_next]
   · rw [hn]
-    exact (St.add hd (V' := frontV SL m0 (cA SL m0) 0) (fun _ _ ↦ rfl) hnew).sub (by decide)
+    exact (St.add hd (V' := frontV SL m0 (cA SL m0) 0) (fun _ _ ↦ rfl) hnew).sub (by native_decide)
 
 private theorem jump_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hs : St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 m) :
@@ -107,9 +107,9 @@ private theorem jump_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m :
       ⟨m, Host.addrOf (k + b9Offset)⟩ := by
   have hr : exec b9 fS = some (jumpFramework.out, .jump label_7) := jumpFramework.run
   refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := frontDone) (o' := 8) rfl
-    (infix_of b9_in_code (by simp [b9]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
-    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun d _ hpc hd _ ↦ .done _ ⟨hpc.trans (hp.label label_7_at), hd⟩
+    (infix_of b9_in_code (by simp [b9]) hp) hr nofun hs.fr hs.same hs.hd (by native_decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun d _ hpc hd _ ↦ .done _ ⟨hpc.trans (hp.label label_7_at), hd⟩
 
 private theorem known_loop (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec)
     {i : Nat} (hi : i < cA SL m0) {m : MachineData} (hs : St m0 noWrites (frontV SL m0 i 0) knownHead 8 m) :
@@ -152,7 +152,7 @@ theorem front (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (
       simp only at hpc hd; subst pc
       exact known_loop hp h hee hmul hi hd
     · rw [hi]
-      exact .done _ ⟨hpc, hs.sub (D' := knownAfter) (by decide)⟩
+      exact .done _ ⟨hpc, hs.sub (D' := knownAfter) (by native_decide)⟩
   refine Eventually.bind hknown fun ⟨d, pc⟩ ⟨hpc, hd⟩ ↦ ?_
   simp only at hpc hd; subst pc
   refine Eventually.bind (to_ones hp h hd) fun ⟨d, pc⟩ ⟨hbranch, hs⟩ ↦ ?_

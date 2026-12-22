@@ -48,12 +48,12 @@ public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .X0 = some (.ptr 0 8) ∧ (after b0 entryS).reg .X1 = some (.reg .X0) ∧
     (after b0 entryS).reg .X20 = some (.reg .X0) ∧ (after b0 entryS).reg .X22 = some (.reg .X1) ∧
     (after b0 entryS).reg .X21 = some (.reg .X2) ∧ (after b0 entryS).reg .X19 = some (.reg .X3) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : MidOk slots (after b1 tagS) = true ∧ (after b1 tagS).mem = [] ∧
     (∀ r, calleeSaved r = true → (after b1 tagS).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+  refine ⟨by native_decide, by native_decide, ?_⟩
   intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide +kernel
+  cases r <;> first | exact absurd hr (by native_decide) | native_decide
 public theorem ok_b2 : MidOk slots (after b2 countS) = true ∧
     (after b2 countS).reg .X8 = some (.load 1 720 8) ∧
     (after b2 countS).reg .X20 = some (.ptr 1 0) ∧
@@ -63,7 +63,7 @@ public theorem ok_b2 : MidOk slots (after b2 countS) = true ∧
     (∀ i < 8, findWrite 0 (72 + i) (after b2 countS).mem = some (.load 0 40 8, i)) ∧
     (∀ w ∈ (after b2 countS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 128) ∧
     (∀ r ∈ [.X19, .X21, .X22], (after b2 countS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b3 : EpiOk 128 slots (after b3 pushS) = true ∧ (after b3 pushS).reg .X0 = some (.lit 1) ∧
     (∀ t < 8, findWrite 1 (0 + t) (after b3 pushS).mem = some (.load 0 48 8, t)) ∧
@@ -78,9 +78,9 @@ public theorem ok_b3 : EpiOk 128 slots (after b3 pushS) = true ∧ (after b3 pus
     (∀ w ∈ (after b3 pushS).mem,
       (w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 56) ∨
       (w.r = 2 ∧ w.off + w.n ≤ 8)) := by
-  decide +kernel
+  native_decide
 public theorem ok_b4 : EpiOk 128 slots (after b4 failS) = true ∧ (after b4 failS).mem = [] ∧
     (after b4 failS).reg .X0 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.ReadCommitment

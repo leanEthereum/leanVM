@@ -82,7 +82,7 @@ noncomputable def stCheck : Bool :=
   fnIs coreProgram (fn_idx% «selector_tables») stParams
     (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
 
-theorem stCheck_eq : stCheck = true := by decide +kernel
+theorem stCheck_eq : stCheck = true := by native_decide
 
 theorem stFound : ∃ fn : Fn, coreProgram.find? fn_idx% «selector_tables» = some fn ∧
     fn.params = stParams ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
@@ -193,7 +193,7 @@ theorem stLevels {j : ℕ} (hj : j < 8) {p p1 : List E} (hp : p.length = 32) (hp
     · simp only [selEqEntry]
       rw [show (3 : ℕ) - 0 = 3 from rfl, Finset.prod_Ico_succ_top (by omega), Finset.Ico_self,
         Finset.prod_empty, one_mul, show 1 * 2 ^ 3 = 8 from rfl,
-        show (8 : ℕ).testBit 3 = true by decide, ite_eq_left rfl, ← e1]
+        show (8 : ℕ).testBit 3 = true by native_decide, ite_eq_left rfl, ← e1]
       rfl
   | succ w ih =>
     intro i hi

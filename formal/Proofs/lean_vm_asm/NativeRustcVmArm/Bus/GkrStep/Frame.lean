@@ -46,24 +46,24 @@ end
 
 public section
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2096 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2096 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 2000 ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by decide
+theorem slots_ge : ∀ p ∈ slots, 2000 ≤ p.1 ∧ p.1 + 8 ≤ 2096 := by native_decide
 
 theorem slots_lo {endOff : Nat} (h : endOff ≤ 2000) : ∀ p ∈ slots, endOff ≤ p.1 ∧ p.1 + 8 ≤ 2096 :=
   fun p hp ↦ ⟨le_trans h (slots_ge p hp).1, (slots_ge p hp).2⟩
 
-theorem N_ge : 2096 ≤ gkrStepStack := by decide
+theorem N_ge : 2096 ≤ gkrStepStack := by native_decide
 
-theorem le_sq : 2096 + squeezeStack ≤ gkrStepStack := by decide
-theorem le_pe : 2096 + polyEvalStack ≤ gkrStepStack := by decide
-theorem le_sc : 2096 + sumcheckGkrStack ≤ gkrStepStack := by decide
-theorem le_rs : 2096 + readScalarsStack ≤ gkrStepStack := by decide
-theorem le_prod : 2096 + prodEStack ≤ gkrStepStack := by decide
-theorem le_samp : 2096 + sampleChallengesStack ≤ gkrStepStack := by decide
-theorem le_mle : 2096 + mleStack ≤ gkrStepStack := by decide
+theorem le_sq : 2096 + squeezeStack ≤ gkrStepStack := by native_decide
+theorem le_pe : 2096 + polyEvalStack ≤ gkrStepStack := by native_decide
+theorem le_sc : 2096 + sumcheckGkrStack ≤ gkrStepStack := by native_decide
+theorem le_rs : 2096 + readScalarsStack ≤ gkrStepStack := by native_decide
+theorem le_prod : 2096 + prodEStack ≤ gkrStepStack := by native_decide
+theorem le_samp : 2096 + sampleChallengesStack ≤ gkrStepStack := by native_decide
+theorem le_mle : 2096 + mleStack ≤ gkrStepStack := by native_decide
 
 theorem add_loc (m0 : MachineData) (o i : Nat) : loc m0 o + BitVec.ofNat 64 i = loc m0 (o + i) :=
   NativeRustcVm.addr_add_add _ _ _
@@ -73,20 +73,20 @@ theorem add_dst (m0 : MachineData) (o i : Nat) : dst m0 o + BitVec.ofNat 64 i = 
 
 /-- The nonzero supported strides give two or four children. -/
 theorem arity_cases {step : Nat} (h : step = 1 ∨ step = 2) : 2 ^ step = 2 ∨ 2 ^ step = 4 := by
-  rcases h with rfl | rfl <;> decide
+  rcases h with rfl | rfl <;> native_decide
 
 theorem lsl_one (x : UInt64) (h : x.toNat = 1 ∨ x.toNat = 2) :
     BinOp.apply .lslv .W64 (BitVec.ofNat 64 1) x.toBitVec = BitVec.ofNat 64 (2 ^ x.toNat) := by
   rcases h with h | h
-  · rw [show x = 1 from UInt64.toNat_inj.mp h]; decide
-  · rw [show x = 2 from UInt64.toNat_inj.mp h]; decide
+  · rw [show x = 1 from UInt64.toNat_inj.mp h]; native_decide
+  · rw [show x = 2 from UInt64.toNat_inj.mp h]; native_decide
 
 theorem orr_one (x : UInt64) (h : x.toNat = 1 ∨ x.toNat = 2) :
     BinOp.apply .orr .W64 (BinOp.apply .lslv .W64 (BitVec.ofNat 64 1) x.toBitVec)
       (BitVec.ofNat 64 1) = BitVec.ofNat 64 (2 ^ x.toNat + 1) := by
   rcases h with h | h
-  · rw [show x = 1 from UInt64.toNat_inj.mp h]; decide
-  · rw [show x = 2 from UInt64.toNat_inj.mp h]; decide
+  · rw [show x = 1 from UInt64.toNat_inj.mp h]; native_decide
+  · rw [show x = 2 from UInt64.toNat_inj.mp h]; native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
@@ -114,7 +114,7 @@ theorem at_ (h : GkrStepPre a s0 g0 m0) {m : MachineData} (hf : SFr m0 m) : At m
 
 theorem arity_le (h : GkrStepPre a s0 g0 m0) : 24 * 2 ^ m0.regs.X1.toNat ≤ 96 := by
   rcases arity_cases (pre_step h) with h2 | h4
-  · rw [h2]; decide
+  · rw [h2]; native_decide
   · rw [h4]
 
 theorem loc_in (h : GkrStepPre a s0 g0 m0) {o n : Nat} (ho : o + n ≤ 2096) {q : BitVec 64}
@@ -259,7 +259,7 @@ theorem exit_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {m : MachineD
   have hwf := Bus.wf_frame h.1 N_ge hf.kept
   have hm := Bus.match_frame h.1 N_ge rfl hf.sp
   refine exec_then (b30_in_code.trans hp.1 (by simp [b30])) run_b30 hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by decide)
+  obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
   have e0 : st.data.regs.X0 = m.regs.X0 := reg_of hm' (r := .X0) (r' := .X0) rfl
   refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc, hret], e0.trans h0,
@@ -272,7 +272,7 @@ theorem fail_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {m : MachineD
     (hf : SFr m0 m) (hr : run0 s0 g0 m0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k + b29Offset)⟩ := by
   refine Bus.Gkr.Fr.runBlock h.1 N_ge rfl hf (b29_in_code.trans hp.1 (by simp [b29])) run_b29
-    rfl rfl (by decide) (by decide) fun st hf' _ hm hpc ↦ ?_
+    rfl rfl (by native_decide) (by native_decide) fun st hf' _ hm hpc ↦ ?_
   simp only [PcOk] at hpc
   refine Bus.Gkr.at_pc hpc (exit_spec hp h hf' ?_ fun _ _ he ↦ by rw [hr] at he; cases he)
   rw [hr]

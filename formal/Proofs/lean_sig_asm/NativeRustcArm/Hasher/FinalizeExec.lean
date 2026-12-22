@@ -95,32 +95,32 @@ sym_block run_b5 := exec b5 outS
 
 public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 336 ≤ w.off ∧ w.off + w.n ≤ 384 := by
-  decide +kernel
+  native_decide
 
 public theorem b3_mem : ∀ j < 384, findWrite 0 j (after b3 (after b2 (after b1 copyS))).mem =
     if 200 ≤ j ∧ j < 336 then some (.lit 0, (j - 200) % 8) else none := by
-  decide +kernel
+  native_decide
 
 public theorem b3_mem1 : ∀ w ∈ (after b3 (after b2 (after b1 copyS))).mem,
     w.r = 0 ∧ 200 ≤ w.off ∧ w.off + w.n ≤ 336 := by
-  decide +kernel
+  native_decide
 
 public theorem b5_out : ∀ j < 32, findWrite 1 j (after b5 outS).mem =
     some (.load 0 (8 * (j / 8)) 8, j % 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b5_mem : ∀ w ∈ (after b5 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by
-  decide +kernel
+  native_decide
 
-public theorem b4b_mem : (after b4b xorS).mem = finMem := by decide +kernel
+public theorem b4b_mem : (after b4b xorS).mem = finMem := by native_decide
 
-public theorem finMem_bounds : ∀ w ∈ finMem, w.r = 0 ∧ w.off + w.n ≤ 336 := by decide +kernel
+public theorem finMem_bounds : ∀ w ∈ finMem, w.r = 0 ∧ w.off + w.n ≤ 336 := by native_decide
 
 public theorem b4a_mem : (after b4a padS).mem =
-    [⟨0, 0, 1, .bin .eor .W32 (.load 0 0 1) (.lit 1)⟩] := by decide +kernel
+    [⟨0, 0, 1, .bin .eor .W32 (.load 0 0 1) (.lit 1)⟩] := by native_decide
 
 /-- The write covering byte `j` of the frame after `b4b`. -/
 public theorem findWrite_finMem : ∀ j < 384, findWrite 0 j finMem =
@@ -128,6 +128,6 @@ public theorem findWrite_finMem : ∀ j < 384, findWrite 0 j finMem =
     else if j < 136 then some (lane16.v, j - 128)
     else if j = 335 then some (padW.v, 0)
     else none := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.Hasher.Finalize

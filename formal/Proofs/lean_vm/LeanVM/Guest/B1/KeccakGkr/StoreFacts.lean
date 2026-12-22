@@ -32,7 +32,7 @@ theorem not_mem_of_noStoreVia {ps : List V} {S : List Atom} (h : noStoreVia ps S
   have h' := List.all_eq_true.mp h _ hm
   simp only at h'
   rw [List.contains_iff_mem.mpr hp] at h'
-  exact absurd h' (by decide)
+  exact absurd h' (by native_decide)
 
 private theorem atomEqb_refl (a : Atom) : atomEqb a a = true := by
   cases a <;> simp [atomEqb, vEqb, eEqb, vsEqb_iff]
@@ -84,7 +84,7 @@ theorem not_mem_of_noneIn {as S : List Atom} (h : noneIn as S = true) : ∀ a �
   rw [noneIn_eq] at h
   have h' := List.all_eq_true.mp h a ha
   rw [List.any_eq_true.mpr ⟨a, hm, atomEqb_refl a⟩] at h'
-  exact absurd h' (by decide)
+  exact absurd h' (by native_decide)
 
 end
 end LeanVM.Guest.B1.VerifySub

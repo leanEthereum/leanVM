@@ -58,7 +58,7 @@ theorem not_shl_eq (n : Nat) (h : n < 64) :
 /-- The model's mask. -/
 theorem mask_toBitVec (n : Nat) (h : n < 64) :
     ((1 : UInt64) <<< n.toUInt64 - 1).toBitVec = BitVec.ofNat 64 (2 ^ n - 1) := by
-  have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) h
+  have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) h
   have hp1 : 1 ≤ 2 ^ n := Nat.one_le_two_pow
   apply BitVec.eq_of_toNat_eq
   have hn : (n.toUInt64.toBitVec % 64).toNat = n := by
@@ -86,7 +86,7 @@ theorem and_maskB (v d : UInt64) :
         simp at this; omega
       simp [BitVec.ult, hne]; omega
     simp only [hc, h, ↓reduceIte,
-      show (18446744073709551615#64 : BitVec 64) = BitVec.allOnes 64 by decide, BitVec.and_allOnes]
+      show (18446744073709551615#64 : BitVec 64) = BitVec.allOnes 64 by native_decide, BitVec.and_allOnes]
   · have hc : (!d.toBitVec.ult 63#64 && !d.toBitVec == 63#64) = false := by
       by_cases h63 : d.toNat = 63
       · have : d.toBitVec = 63#64 := BitVec.eq_of_toNat_eq (by simp [h63])
@@ -141,9 +141,9 @@ private theorem clearLow (x : BitVec 64) :
   intro i hi
   rw [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
   have hm : (18446744073709551552#64 : BitVec 64).getLsbD i = decide (6 ≤ i) := by
-    rw [show (18446744073709551552#64 : BitVec 64) = ~~~(63#64) by decide]
+    rw [show (18446744073709551552#64 : BitVec 64) = ~~~(63#64) by native_decide]
     rw [BitVec.getLsbD_not, BitVec.getLsbD_ofNat]
-    rw [show (63 : Nat) = 2 ^ 6 - 1 by decide, Nat.testBit_two_pow_sub_one]
+    rw [show (63 : Nat) = 2 ^ 6 - 1 by native_decide, Nat.testBit_two_pow_sub_one]
     simp only [hi, decide_true, Bool.true_and]
     rw [← decide_not]
     simp only [Nat.not_lt]
@@ -154,11 +154,11 @@ private theorem clearLow (x : BitVec 64) :
 
 private theorem beq_high (x : BitVec 64) :
     (x &&& 18446744073709551552#64 == 128#64) = decide (128 ≤ x.toNat ∧ x.toNat < 192) := by
-  rw [clearLow, beq_ofNat _ 128 (by decide), Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq,
+  rw [clearLow, beq_ofNat _ 128 (by native_decide), Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq,
     BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
   have hx := x.isLt
   have hm : x.toNat / 64 * 64 < 2 ^ 64 := by omega
-  rw [show 2 ^ 6 = 64 by decide, Nat.mod_eq_of_lt hm]
+  rw [show 2 ^ 6 = 64 by native_decide, Nat.mod_eq_of_lt hm]
   omega
 
 private theorem pair_window (lo hi : UInt64) (s : BitVec 64) (hs : 0 < s.toNat)
@@ -220,9 +220,9 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   rw [hentry]
   have hwf := envWf h
   have hm := initMatch m
-  have h0 := loadLimb h 0 (by decide)
-  have h1 := loadLimb h 8 (by decide)
-  have h2 := loadLimb h 16 (by decide)
+  have h0 := loadLimb h 0 (by native_decide)
+  have h1 := loadLimb h 8 (by native_decide)
+  have h2 := loadLimb h 16 (by native_decide)
   let c := NativeRustcVm.ewOf m.dmem m.regs.X0.toBitVec
   let s := m.regs.X1.toBitVec
   let d := m.regs.X2
@@ -236,17 +236,17 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   simp only [PcOk] at hpc1
   sym_simp at hpc1
   change st1.pc = (if (s == 0#64) = true then Labels.label ".LQueryBits_3" else _) at hpc1
-  rw [beq_ofNat s 0 (by decide)] at hpc1
+  rw [beq_ofNat s 0 (by native_decide)] at hpc1
   by_cases hs0 : s.toNat = 0
   · simp only [hs0, decide_true, ↓reduceIte, hp.label label_3_at] at hpc1
     refine exec_at (inf b3_in_code (by simp [b3])) (exec_after run_b0 run_b3) hwf hpc1 hm1
-      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by decide) rfl ?_
+      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by native_decide) rfl ?_
     have hv := hm'.regs .X0 _ rfl
     sym_simp at hv
     change st.data.regs.X0.toBitVec = (envOf m).load 0 0 8 &&& maskB d.toBitVec at hv
     change st.data.regs.X0 = queryBits c s.toNat d.toNat
     rw [lc0] at hv
-    simp only [queryBits, hs0, show (0 : Nat) < 64 by decide, queryPair, ↓reduceIte]
+    simp only [queryBits, hs0, show (0 : Nat) < 64 by native_decide, queryPair, ↓reduceIte]
     exact fin_eq (d := d) hv rfl
   simp only [hs0, decide_false, Bool.false_eq_true, ↓reduceIte, e0] at hpc1
   refine exec_at (inf b1_in_code (by simp [b1])) (exec_after run_b0 run_b1) hwf hpc1 hm1
@@ -255,17 +255,17 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   simp only [PcOk] at hpc2
   sym_simp at hpc2
   change st2.pc = (if !(s == 64#64) = true then Labels.label ".LQueryBits_4" else _) at hpc2
-  rw [beq_ofNat s 64 (by decide)] at hpc2
+  rw [beq_ofNat s 64 (by native_decide)] at hpc2
   by_cases hs64 : s.toNat = 64
   · simp only [hs64, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, e1] at hpc2
     refine exec_at (inf b2_in_code (by simp [b2])) (exec_after run_b1 run_b2) hwf hpc2 hm2
-      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by decide) rfl ?_
+      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by native_decide) rfl ?_
     have hv := hm'.regs .X0 _ rfl
     sym_simp at hv
     change st.data.regs.X0.toBitVec = (envOf m).load 0 8 8 &&& maskB d.toBitVec at hv
     change st.data.regs.X0 = queryBits c s.toNat d.toNat
     rw [lc1] at hv
-    simp only [queryBits, hs64, Nat.lt_irrefl, show (64 : Nat) < 128 by decide,
+    simp only [queryBits, hs64, Nat.lt_irrefl, show (64 : Nat) < 128 by native_decide,
       Nat.sub_self, queryPair, ↓reduceIte]
     exact fin_eq (d := d) hv rfl
   simp only [hs64, decide_false, hp.label label_4_at] at hpc2
@@ -275,14 +275,14 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   simp only [PcOk] at hpc4
   sym_simp at hpc4
   change st4.pc = (if !((s - 1#64).ult 63#64) = true then Labels.label ".LQueryBits_6" else _) at hpc4
-  rw [sub_ult s 1 (by decide)] at hpc4
+  rw [sub_ult s 1 (by native_decide)] at hpc4
   by_cases h64 : s.toNat < 64
   · simp only [show 1 ≤ s.toNat ∧ s.toNat < 1 + 63 by omega, e4] at hpc4
     refine exec_at (inf b5_in_code (by simp [b5])) (exec_after run_b4 run_b5) hwf hpc4 hm4
       fun st5 hm5 hpc5 ↦ ?_
     have hj : st5.pc = Host.addrOf (k + b8Offset) := hpc5.trans (hp.label label_8_at)
     refine exec_at (inf b8_in_code (by simp [b8])) (exec_after run_b5 run_b8a) hwf hj hm5
-      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by decide) rfl ?_
+      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by native_decide) rfl ?_
     have hv := hm'.regs .X0 _ rfl
     sym_simp at hv
     change st.data.regs.X0 = queryBits c s.toNat d.toNat
@@ -298,7 +298,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   simp only [PcOk] at hpc6
   sym_simp at hpc6
   change st6.pc = (if !((s - 65#64).ult 63#64) = true then Labels.label ".LQueryBits_9" else _) at hpc6
-  rw [sub_ult s 65 (by decide)] at hpc6
+  rw [sub_ult s 65 (by native_decide)] at hpc6
   by_cases h128 : s.toNat < 128
   · simp only [show 65 ≤ s.toNat ∧ s.toNat < 65 + 63 by omega, e6] at hpc6
     refine exec_at (inf b7_in_code (by simp [b7])) (exec_after run_b6 run_b7) hwf hpc6 hm6
@@ -307,7 +307,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
     change st7.pc = Host.addrOf _ at hpc7
     rw [e7] at hpc7
     refine exec_at (inf b8_in_code (by simp [b8])) (exec_after run_b7 run_b8b) hwf hpc7 hm7
-      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by decide) rfl ?_
+      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by native_decide) rfl ?_
     have hv := hm'.regs .X0 _ rfl
     sym_simp at hv
     change st.data.regs.X0 = queryBits c s.toNat d.toNat
@@ -345,7 +345,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   by_cases h192 : s.toNat < 192
   · simp only [show 128 ≤ s.toNat ∧ s.toNat < 192 by omega, e9] at hpc9
     refine exec_at (inf b10_in_code (by simp [b10])) (exec_after run_b9 run_b10) hwf hpc9 hm9
-      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by decide) rfl ?_
+      fun st hm' hpc ↦ finish hwf hm' hpc rfl (by native_decide) rfl ?_
     have hv := hm'.regs .X0 _ rfl
     sym_simp at hv
     change st.data.regs.X0 = queryBits c s.toNat d.toNat
@@ -361,7 +361,7 @@ theorem queryBits_spec [Host] (hp : Placed code k) :
   simp only [show ¬(128 ≤ s.toNat ∧ s.toNat < 192) by omega, decide_false,
     hp.label label_11_at] at hpc9
   refine exec_at (inf b11_in_code (by simp [b11])) (exec_after run_b9 run_b11) hwf hpc9 hm9
-    fun st hm' hpc ↦ finish hwf hm' hpc rfl (by decide) rfl ?_
+    fun st hm' hpc ↦ finish hwf hm' hpc rfl (by native_decide) rfl ?_
   have hv := hm'.regs .X0 _ rfl
   sym_simp at hv
   change st.data.regs.X0 = queryBits c s.toNat d.toNat

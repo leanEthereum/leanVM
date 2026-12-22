@@ -55,7 +55,7 @@ theorem HRx.of_eq [Labels] {r : Run} {c : Nat} {vb : BitVec 64} {m m₁ : Machin
 theorem six {P : Reg64 → Prop} (h12 : P .r15) (h13 : P .r12) (h14 : P .rbx) (h15 : P .r13)
     (hbx : P .r14) (hbp : P .rbp) : ∀ y, calleeSaved y = true → P y := by
   intro y hy
-  cases y <;> first | exact absurd hy (by decide) | assumption
+  cases y <;> first | exact absurd hy (by native_decide) | assumption
 
 /-- A register a block keeps. -/
 theorem regEq [Labels] {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
@@ -168,9 +168,9 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
         exact hc16, trivial⟩
   refine blk r hp b34_in_code (List.cons_ne_nil _ _) run_b34 hwf (fun _ _ ↦ rfl) hm
     fun st₁ hm₁ hpc₁ ↦ ?_
-  have hAC : r.AtCall st₁.data := Run.AtCall.of_match r hpre hF hm₁ hwf rfl (by decide +kernel)
+  have hAC : r.AtCall st₁.data := Run.AtCall.of_match r hpre hF hm₁ hwf rfl (by native_decide)
   have hk₁ : KeptBy r _ m st₁.data := keptBy_of_match hpre hm₁ hwf
-  have hB₁ : Base r c st₁.data := hB.of_kept hk₁ (by decide +kernel)
+  have hB₁ : Base r c st₁.data := hB.of_kept hk₁ (by native_decide)
   have hmul : (BinOp.apply .mul .W64 (m.regs.get64 .r13) (BitVec.ofNat 64 8)).toNat = 8 * c := by
     rw [h13']
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
@@ -181,29 +181,29 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     rw [hmul]
     exact env_load_word rfl (wordAt_leaf hleaves hc16)
   have p8 : r.WordAt st₁.data 8 (addr r (2388 + 220 * c)) :=
-    frame_write_word hm₁ rfl (o := 8) (by decide)
+    frame_write_word hm₁ rfl (o := 8) (by native_decide)
       (v := .bin .add .W64 (.lit 200) (.bin .add .W64 (.ptr 0 2188) (.bin .mul .W64 (.reg .r13) (.lit 220))))
-      (by decide +kernel) (eval_secAddr hpre hc16 _ h13')
+      (by native_decide) (eval_secAddr hpre hc16 _ h13')
   have p144 : r.WordAt st₁.data 144 (addr r (2188 + 220 * c)) :=
-    frame_write_word hm₁ rfl (o := 144) (by decide)
+    frame_write_word hm₁ rfl (o := 144) (by native_decide)
       (v := .bin .add .W64 (.ptr 0 2188) (.bin .mul .W64 (.reg .r13) (.lit 220)))
-      (by decide +kernel) (eval_openAddr hpre (o := 2188) (by omega) _ h13')
+      (by native_decide) (eval_openAddr hpre (o := 2188) (by omega) _ h13')
   have l152 : r.WordAt st₁.data 152 (leafOf r c).toUInt64 :=
-    frame_write_word hm₁ rfl (o := 152) (by decide)
-      (v := .loadx 0 16096 (.bin .mul .W64 (.reg .r13) (.lit 8)) 8) (by decide +kernel) hl832
+    frame_write_word hm₁ rfl (o := 152) (by native_decide)
+      (v := .loadx 0 16096 (.bin .mul .W64 (.reg .r13) (.lit 8)) 8) (by native_decide) hl832
   have hK₁ : Keep0 r c st₁.data := ⟨hB₁, p8, p144, l152⟩
   have had : BytesAt st₁.data.dmem (r.off 768) (forsNodeAdrs r.idx c 0 (leafOf r c)) := by
     rw [nodeAdrs_eq']
-    have a0 := bytesAt_lit hm₁ (o := 768) (n := 1) (v := 0) (by decide) (by decide +kernel) bytes_zero1
-    have a1 := bytesAt_reg8 hm₁ (o := 769) (y := .r14) (by decide) (by decide +kernel)
+    have a0 := bytesAt_lit hm₁ (o := 768) (n := 1) (v := 0) (by native_decide) (by native_decide) bytes_zero1
+    have a1 := bytesAt_reg8 hm₁ (o := 769) (y := .r14) (by native_decide) (by native_decide)
     rw [h14] at a1
-    have a2 := bytesAt_lit hm₁ (o := 777) (n := 1) (v := 3) (by decide) (by decide +kernel) bytes_three1
-    have a3 := bytesAt_trunc4 hm₁ (o := 778) (y := .r10) (by decide) (by decide +kernel) h10 rfl
-    have a4 := bytesAt_lit hm₁ (o := 782) (n := 4) (v := 0) (by decide) (by decide +kernel) bytes_zero4
+    have a2 := bytesAt_lit hm₁ (o := 777) (n := 1) (v := 3) (by native_decide) (by native_decide) bytes_three1
+    have a3 := bytesAt_trunc4 hm₁ (o := 778) (y := .r10) (by native_decide) (by native_decide) h10 rfl
+    have a4 := bytesAt_lit hm₁ (o := 782) (n := 4) (v := 0) (by native_decide) (by native_decide) bytes_zero4
     have a5 := frame_write_val (r := r) hm₁ rfl (o := 786) (n := 4)
       (v := .un .trunc .W32 (.un .bswap .W32 (.bin .or .W32 (.bin .shl .W32 (.un .trunc .W32 (.reg .r13))
         (.lit 10)) (.loadx 0 16096 (.bin .mul .W64 (.reg .r13) (.lit 8)) 8))))
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     have hv : Sym.eval (r.env m (fun _ ↦ 0) (r.pc b35Offset).toBitVec)
         (.un .trunc .W32 (.un .bswap .W32 (.bin .or .W32 (.bin .shl .W32 (.un .trunc .W32 (.reg .r13))
           (.lit 10)) (.loadx 0 16096 (.bin .mul .W64 (.reg .r13) (.lit 8)) 8)))) =
@@ -224,7 +224,7 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     six (P := fun y ↦ reg st₁.data y = reg m y) (regEq hm₁ rfl) (regEq hm₁ rfl)
       (regEq hm₁ rfl) (regEq hm₁ rfl) (regEq hm₁ rfl) ((regIs_label hm₁ rfl).trans hbp.symm)
   refine memset_then hpre hc (Keep0.callClosed c) hpc₁ hAC hK₁ h0
-    (toNat_of_lit hm₁ rfl (by decide)) (toNat_of_lit hm₁ rfl (by decide)) (by decide)
+    (toNat_of_lit hm₁ rfl (by native_decide)) (toNat_of_lit hm₁ rfl (by native_decide)) (by native_decide)
     fun m₂ hF₂ hK₂ hS₂ hkc₂ hz₂ ↦ ?_
   have gR : HRx r c (r.off 40) m₂ := (hHR.of_eq e₁).of_eq fun y hy ↦ hS₂.1 y hy
   have gad := hkc₂ (by rw [hadl]; omega) (by rw [hadl]; omega) had
@@ -234,43 +234,43 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   refine blk r hp b35_in_code (List.cons_ne_nil _ _) run_b35 hwf₂ (fun _ _ ↦ rfl)
     (match_frameS hpre hF₂ (k := [(.rbx, .ptr 0 40)]) ⟨known_ptr gR.rbx, trivial⟩ trivial)
     fun st₃ hm₃ hpc₃ ↦ ?_
-  have hAC₃ : r.AtCall st₃.data := Run.AtCall.of_match r hpre hF₂ hm₃ hwf₂ rfl (by decide +kernel)
+  have hAC₃ : r.AtCall st₃.data := Run.AtCall.of_match r hpre hF₂ hm₃ hwf₂ rfl (by native_decide)
   have hk₃ : KeptBy r _ m₂ st₃.data := keptBy_of_match hpre hm₃ hwf₂
-  have hK₃ : Keep0 r c st₃.data := hK₂.of_kept hk₃ (by decide +kernel)
+  have hK₃ : Keep0 r c st₃.data := hK₂.of_kept hk₃ (by native_decide)
   have e₃ : ∀ y, calleeSaved y = true → reg st₃.data y = reg m₂ y :=
     six (P := fun y ↦ reg st₃.data y = reg m₂ y) (regEq hm₃ rfl) (regEq hm₃ rfl)
       ((regIs_ptr hm₃ (y := .rbx) rfl).trans gR.rbx.symm) (regEq hm₃ rfl) (regEq hm₃ rfl) (regEq hm₃ rfl)
   refine update_then hpre hc (Keep0.callClosed c) hpc₃ hAC₃ hK₃ (a := 9944) (b := 40) (n := 20)
-    (regIs_via hm₃ rfl gR.r12) (regIs_ptr hm₃ rfl) (toNat_of_lit hm₃ rfl (by decide))
-    (by decide) (by decide) (by decide) hseed
-    (HasherAt.of_kept hk₃ gH (by decide) (by decide +kernel))
+    (regIs_via hm₃ rfl gR.r12) (regIs_ptr hm₃ rfl) (toNat_of_lit hm₃ rfl (by native_decide))
+    (by native_decide) (by native_decide) (by native_decide) hseed
+    (HasherAt.of_kept hk₃ gH (by native_decide) (by native_decide))
     (take_of_bytesAt hK₃.1.inputs.1 20) fun m₄ hF₄ hK₄ hS₄ hkc₄ hH₄ ↦ ?_
   have gR := (gR.of_eq e₃).of_eq fun y hy ↦ hS₄.1 y hy
   have gad := hkc₄ (by rw [hadl]; omega) (by rw [hadl]; omega)
-    (hk₃ (by rw [hadl]; omega) (by rw [hadl]; decide +kernel) gad)
+    (hk₃ (by rw [hadl]; omega) (by rw [hadl]; native_decide) gad)
   -- b36: the leaf's address
   have hwf₄ := r.frame_wf hpre hF₄.2.2.2 (fun _ ↦ 0) (r.pc b37Offset).toBitVec
   refine blk r hp b36_in_code (List.cons_ne_nil _ _) run_b36 hwf₄ (fun _ _ ↦ rfl)
     (match_frameS hpre hF₄ (k := []) trivial trivial) fun st₅ hm₅ hpc₅ ↦ ?_
-  have hAC₅ : r.AtCall st₅.data := Run.AtCall.of_match r hpre hF₄ hm₅ hwf₄ rfl (by decide +kernel)
+  have hAC₅ : r.AtCall st₅.data := Run.AtCall.of_match r hpre hF₄ hm₅ hwf₄ rfl (by native_decide)
   have hk₅ : KeptBy r _ m₄ st₅.data := keptBy_of_match hpre hm₅ hwf₄
-  have hK₅ : Keep0 r c st₅.data := hK₄.of_kept hk₅ (by decide +kernel)
+  have hK₅ : Keep0 r c st₅.data := hK₄.of_kept hk₅ (by native_decide)
   have e₅ : ∀ y, calleeSaved y = true → reg st₅.data y = reg m₄ y :=
     six (P := fun y ↦ reg st₅.data y = reg m₄ y) (regEq hm₅ rfl) (regEq hm₅ rfl) (regEq hm₅ rfl)
       (regEq hm₅ rfl) (regEq hm₅ rfl) (regEq hm₅ rfl)
   refine update_then hpre hc (Keep0.callClosed c) hpc₅ hAC₅ hK₅ (a := 9944) (b := 768) (n := 22)
-    (regIs_via hm₅ rfl gR.r12) (regIs_ptr hm₅ rfl) (toNat_of_lit hm₅ rfl (by decide))
-    (by decide) (by decide) (by decide) hadl
-    (HasherAt.of_kept hk₅ hH₄ (by decide) (by decide +kernel))
-    (hk₅ (by rw [hadl]; omega) (by rw [hadl]; decide +kernel) gad) fun m₆ hF₆ hK₆ hS₆ hkc₆ hH₆ ↦ ?_
+    (regIs_via hm₅ rfl gR.r12) (regIs_ptr hm₅ rfl) (toNat_of_lit hm₅ rfl (by native_decide))
+    (by native_decide) (by native_decide) (by native_decide) hadl
+    (HasherAt.of_kept hk₅ hH₄ (by native_decide) (by native_decide))
+    (hk₅ (by rw [hadl]; omega) (by rw [hadl]; native_decide) gad) fun m₆ hF₆ hK₆ hS₆ hkc₆ hH₆ ↦ ?_
   have gR := (gR.of_eq e₅).of_eq fun y hy ↦ hS₆.1 y hy
   -- b37: the secret
   have hwf₆ := r.frame_wf hpre hF₆.2.2.2 (fun _ ↦ 0) (r.pc b38Offset).toBitVec
   refine blk r hp b37_in_code (List.cons_ne_nil _ _) run_b37 hwf₆ (fun _ _ ↦ rfl)
     (match_frameS hpre hF₆ (k := []) trivial trivial) fun st₇ hm₇ hpc₇ ↦ ?_
-  have hAC₇ : r.AtCall st₇.data := Run.AtCall.of_match r hpre hF₆ hm₇ hwf₆ rfl (by decide +kernel)
+  have hAC₇ : r.AtCall st₇.data := Run.AtCall.of_match r hpre hF₆ hm₇ hwf₆ rfl (by native_decide)
   have hk₇ : KeptBy r _ m₆ st₇.data := keptBy_of_match hpre hm₇ hwf₆
-  have hK₇ : Keep0 r c st₇.data := hK₆.of_kept hk₇ (by decide +kernel)
+  have hK₇ : Keep0 r c st₇.data := hK₆.of_kept hk₇ (by native_decide)
   have gR₇ : HR r c st₇.data := ⟨(regEq hm₇ rfl).trans gR.r15, (regEq hm₇ rfl).trans gR.r12,
     regIs_ptr hm₇ rfl, (regEq hm₇ rfl).trans gR.r13, by rw [regEq hm₇ rfl]; exact gR.r14,
     (regEq hm₇ rfl).trans gR.rbp⟩
@@ -280,24 +280,24 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     exact load_word rfl hK₆.2.p8
   have hsecl := length_secret r hc16
   refine update_then hpre hc (Keep0.callClosed c) hpc₇ hAC₇ hK₇ (a := 9944) (b := 2388 + 220 * c) (n := 20)
-    (regIs_via hm₇ rfl gR.r12) h1 (toNat_of_lit hm₇ rfl (by decide))
-    (by decide) (by omega) (by omega) hsecl
-    (HasherAt.of_kept hk₇ hH₆ (by decide) (by decide +kernel))
+    (regIs_via hm₇ rfl gR.r12) h1 (toNat_of_lit hm₇ rfl (by native_decide))
+    (by native_decide) (by omega) (by omega) hsecl
+    (HasherAt.of_kept hk₇ hH₆ (by native_decide) (by native_decide))
     (Inputs.secret hK₇.1.inputs hc16) fun m₈ hF₈ hK₈ hS₈ hkc₈ hH₈ ↦ ?_
   have gR := gR₇.of_eq fun y hy ↦ hS₈.1 y hy
   -- b38: `finalize` into `13688`
   have hwf₈ := r.frame_wf hpre hF₈.2.2.2 (fun _ ↦ 0) (r.pc b39Offset).toBitVec
   refine blk r hp b38_in_code (List.cons_ne_nil _ _) run_b38 hwf₈ (fun _ _ ↦ rfl)
     (match_frameS hpre hF₈ (k := []) trivial trivial) fun st₉ hm₉ hpc₉ ↦ ?_
-  have hAC₉ : r.AtCall st₉.data := Run.AtCall.of_match r hpre hF₈ hm₉ hwf₈ rfl (by decide +kernel)
+  have hAC₉ : r.AtCall st₉.data := Run.AtCall.of_match r hpre hF₈ hm₉ hwf₈ rfl (by native_decide)
   have hk₉ : KeptBy r _ m₈ st₉.data := keptBy_of_match hpre hm₉ hwf₈
-  have hK₉ : Keep0 r c st₉.data := hK₈.of_kept hk₉ (by decide +kernel)
+  have hK₉ : Keep0 r c st₉.data := hK₈.of_kept hk₉ (by native_decide)
   have e₉ : ∀ y, calleeSaved y = true → reg st₉.data y = reg m₈ y :=
     six (P := fun y ↦ reg st₉.data y = reg m₈ y) (regEq hm₉ rfl) (regEq hm₉ rfl) (regEq hm₉ rfl)
       (regEq hm₉ rfl) (regEq hm₉ rfl) (regEq hm₉ rfl)
   refine finalize_then hpre hc (Keep0.callClosed c) hpc₉ hAC₉ hK₉ (o := 13688) (a := 9944)
-    (regIs_ptr hm₉ rfl) (regIs_via hm₉ rfl gR.r12) (by decide) (by decide) (by decide)
-    (HasherAt.of_kept hk₉ hH₈ (by decide) (by decide +kernel)) fun m₁₀ hF₁₀ hK₁₀ hS₁₀ hkc₁₀ hD ↦ ?_
+    (regIs_ptr hm₉ rfl) (regIs_via hm₉ rfl gR.r12) (by native_decide) (by native_decide) (by native_decide)
+    (HasherAt.of_kept hk₉ hH₈ (by native_decide) (by native_decide)) fun m₁₀ hF₁₀ hK₁₀ hS₁₀ hkc₁₀ hD ↦ ?_
   have gR := (gR.of_eq e₉).of_eq fun y hy ↦ hS₁₀.1 y hy
   have hcur : BytesAt m₁₀.dmem (r.off 13688) (forsUpTo r c 0) := by
     have hD' := take_of_bytesAt hD 20
@@ -311,13 +311,13 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf₁₀ (fun _ h ↦ nomatch h)
     (match_frameS hpre hF₁₀ (k := []) trivial trivial) fun st₁₁ hm₁₁ hpc₁₁ ↦ ?_
   have hk₁₁ : KeptBy r _ m₁₀ st₁₁.data := keptBy_of_match hpre hm₁₁ hwf₁₀
-  have hK₁₁ : Keep0 r c st₁₁.data := hK₁₀.of_kept hk₁₁ (by decide +kernel)
+  have hK₁₁ : Keep0 r c st₁₁.data := hK₁₀.of_kept hk₁₁ (by native_decide)
   have e₁₁ : ∀ y, calleeSaved y = true → reg st₁₁.data y = reg m₁₀ y :=
     six (P := fun y ↦ reg st₁₁.data y = reg m₁₀ y) (regEq hm₁₁ rfl) (regEq hm₁₁ rfl) (regEq hm₁₁ rfl)
       (regEq hm₁₁ rfl) (regEq hm₁₁ rfl) (regEq hm₁₁ rfl)
   have hl18 := length_forsUpTo r c 0
   have hc136 : r.WordAt st₁₁.data 136 c.toUInt64 := by
-    have := bytesAt_reg8 hm₁₁ (o := 136) (y := .r13) (by decide) (by decide +kernel)
+    have := bytesAt_reg8 hm₁₁ (o := 136) (y := .r13) (by native_decide) (by native_decide)
     rw [show reg m₁₀ .r13 = BitVec.ofNat 64 c from gR.r13] at this
     exact this
   have hr10 : wordBytes (UInt64.ofBitVec (reg st₁₁.data .r10)) = be32 (r.key 0).leaf ++ [0, 0, 0, 0] := by
@@ -326,9 +326,9 @@ theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     exact bytes_load4 (env := r.env m₁₀ (fun _ ↦ 0) (r.pc b40Offset).toBitVec) (k := 0) (o := 92)
       (hK₁₀.1.w92) rfl
   exact pc_at hpc₁₁ (cont _ ⟨Run.Frame.of_match r hpre hF₁₀ hm₁₁ hwf₁₀ rfl
-    (frameWrites_of (keepOK0_keepOKB (by decide +kernel))), hK₁₁, by decide, hc136, gR.of_eq e₁₁,
+    (frameWrites_of (keepOK0_keepOKB (by native_decide))), hK₁₁, by native_decide, hc136, gR.of_eq e₁₁,
     hr10, regIs_lit hm₁₁ rfl,
-    hk₁₁ (by rw [hl18]; omega) (by rw [hl18]; decide +kernel) hcur⟩)
+    hk₁₁ (by rw [hl18]; omega) (by rw [hl18]; native_decide) hcur⟩)
 
 end
 

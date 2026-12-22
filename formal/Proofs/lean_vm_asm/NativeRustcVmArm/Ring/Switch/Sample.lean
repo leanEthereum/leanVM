@@ -51,7 +51,7 @@ private theorem sample_call (h : RingSwitchPre a s m0) {st : MachineState} {next
         InRange (tA m0) tstateBytes q ∨ InRange (stackBelow st.data sampleChallengesStack) sampleChallengesStack q) →
       Eventually (step1 Host.exe) R ⟨m, next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have hn : 464 + sampleChallengesStack ≤ ringSwitchStack := by decide
+  have hn : 464 + sampleChallengesStack ≤ ringSwitchStack := by native_decide
   have hout : OutOk st.data (tA m0) a (off (fb m0) o) 192 sampleChallengesStack :=
     ⟨(local_readable h hG.fr hle).1, (local_readable h hG.fr hle).2,
       local_apart h ho hle (t_frame h).symm, local_apart h ho hle (w_frame h).symm,
@@ -59,7 +59,7 @@ private theorem sample_call (h : RingSwitchPre a s m0) {st : MachineState} {next
       local_apart h ho hle (apart_frame (hN h) frame_le h.2.1.2.2).symm⟩
   refine hG.fr.leafIn (hN h) hn hle keep_cs hslots (outs_frame h) (hsc a s1) hpc ?_
     (fun _ q ↦ ⟨?_, q.2.2⟩) fun m hf q hcs ↦ ?_
-  · refine ⟨hG.fr.stackOk h.1 (by decide) hn, rc_of h hG.fr hn, ?_, ?_, ?_⟩
+  · refine ⟨hG.fr.stackOk h.1 (by native_decide) hn, rc_of h hG.fr hn, ?_, ?_, ?_⟩
     · rw [h0]; exact hG.ts
     · rw [h0]; exact tok_of h hG.fr hn
     · rw [h0, h1, h2]; exact hout
@@ -91,7 +91,7 @@ theorem stepSample (hp : Placed code k) (h : RingSwitchPre a s m0)
   have hwf := envM_wf h hG.fr
   have hm := matchM h hG.fr
   refine exec_then (hb b2_in_code (by simp [b2]) hp) run_b2 hwf hm fun st hm' hpc ↦ ?_
-  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by decide)
+  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
   have hg : G1 a s m0 st.data :=
     ⟨hf, (Match.reg_eq hm hm' (r := .X19) rfl rfl).trans hG.x19,
@@ -101,13 +101,13 @@ theorem stepSample (hp : Placed code k) (h : RingSwitchPre a s m0)
     reg_of hm' (r := .X0) (v := .reg .X21) rfl (by simp [Sym.eval, hG.x21])
   have h2 := congrArg UInt64.toNat (reg_of hm' (r := .X2) (v := .lit 8) rfl rfl)
   have hnext : k + b2Offset + b2.length = k + b3Offset := by rw [Nat.add_assoc, b2_next]
-  refine sample_call h hsc hg (o := fOff) (by decide) (by decide) (by decide) h0
+  refine sample_call h hsc hg (o := fOff) (by native_decide) (by native_decide) (by native_decide) h0
     (hm'.regs .X1 (.ptr 0 8) rfl) h2 (by simpa only [PcOk, hnext] using hpc) ?_
   intro m f s1 hrf hfs hG hfat _
   have hwf := envM_wf h hG.fr
   have hm := matchM h hG.fr
   refine exec_then (hb b3_in_code (by simp [b3]) hp) run_b3 hwf hm fun st hm' hpc ↦ ?_
-  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by decide)
+  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
   have hg : G1 a s1 m0 st.data :=
     ⟨hf, (Match.reg_eq hm hm' (r := .X19) rfl rfl).trans hG.x19,
@@ -117,25 +117,25 @@ theorem stepSample (hp : Placed code k) (h : RingSwitchPre a s m0)
     reg_of hm' (r := .X0) (v := .reg .X21) rfl (by simp [Sym.eval, hG.x21])
   have h2 := congrArg UInt64.toNat (reg_of hm' (r := .X2) (v := .lit 8) rfl rfl)
   have hnext : k + b3Offset + b3.length = k + b4Offset := by rw [Nat.add_assoc, b3_next]
-  refine sample_call h hsc hg (o := gOff) (by decide) (by decide) (by decide) h0
+  refine sample_call h hsc hg (o := gOff) (by native_decide) (by native_decide) (by native_decide) h0
     (hm'.regs .X1 (.ptr 0 200) rfl) h2 (by simpa only [PcOk, hnext] using hpc) ?_
   intro m' g s2 hrg hgs hG' hgat hsame
   refine cont m' f g s1 s2 hrf hrg ⟨hG', hfs, hgs, ?_, hgat⟩
-  have hn : 464 + sampleChallengesStack ≤ ringSwitchStack := by decide
+  have hn : 464 + sampleChallengesStack ≤ ringSwitchStack := by native_decide
   have hsize : (f.toList.flatMap NativeRustcVm.ewBytes).length = 192 := by
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hfs]
   apply NativeRustcVm.BytesAt.of_sameOutside (show NativeRustcVm.EWsAt st.data.dmem _ _ by rw [hd]; exact hfat) hsame
   intro i hi hq
   rw [hsize] at hi
-  have hf' := (local_readable h hf (o := fOff) (n := 192) (by decide)).2
+  have hf' := (local_readable h hf (o := fOff) (n := 192) (by native_decide)).2
   rcases hq with hq | hq | hq
   · exact NativeRustcVm.Apart.not_inRange_add (NativeRustcVm.apart_of_le (fbw h)
-      (by decide : fOff + 192 ≤ 464) (by decide : gOff + 192 ≤ 464) (.inl (by decide)))
-      hf' (local_readable h hf (by decide)).2 hi hq
-  · exact NativeRustcVm.Apart.not_inRange_add (local_apart h (by decide) (by decide) (t_frame h).symm)
+      (by decide : fOff + 192 ≤ 464) (by decide : gOff + 192 ≤ 464) (.inl (by native_decide)))
+      hf' (local_readable h hf (by native_decide)).2 hi hq
+  · exact NativeRustcVm.Apart.not_inRange_add (local_apart h (by native_decide) (by native_decide) (t_frame h).symm)
       hf' (t_noWrap h) hi hq
-  · exact NativeRustcVm.Apart.not_inRange_add (local_offStack h hf (by decide) hn) hf'
-      (base_noWrap (hf.stackOk h.1 (by decide) hn).2.1) hi hq
+  · exact NativeRustcVm.Apart.not_inRange_add (local_offStack h hf (by native_decide) hn) hf'
+      (base_noWrap (hf.stackOk h.1 (by native_decide) hn).2.1) hi hq
 
 end
 

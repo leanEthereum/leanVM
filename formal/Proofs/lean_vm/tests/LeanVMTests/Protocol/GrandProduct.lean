@@ -376,7 +376,7 @@ theorem unchecked_round_one_le {e : ℝ≥0}
     ((x, (#v[], Φ.claim ((x, noO), ()) 0 #v[] + 1)), Φ.poly ((x, noO), ()) 0 #v[]) noO
     (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
       ⟨(), trivial,
-        (family_honest 3 4 sixteen noSide 2 2).next ((x, noO), ()) 0 #v[] c (by decide)⟩
+        (family_honest 3 4 sixteen noSide 2 2).next ((x, noO), ()) 0 #v[] c (by native_decide)⟩
 
 /-! ### The descendants' check is load-bearing -/
 

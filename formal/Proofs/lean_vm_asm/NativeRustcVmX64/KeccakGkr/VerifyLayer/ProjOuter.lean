@@ -40,10 +40,10 @@ theorem maskAdd (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machi
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.head.outer.core.body.rsp, trivial⟩ trivial trivial trivial
   have hn : c.mu.size ≤ 16 := by simpa [NativeRustcVm.KeccakGkr.muCap] using (pre_claim hpre).2.1.1
   have hi := h.head.lt
-  refine Body.blk (o' := 8) (geo_of hpre) h.head.outer.core.body hwf (blk hp b11_in_code (by decide)) e11
-    (fun _ e ↦ nomatch e) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) (geo_of hpre) h.head.outer.core.body hwf (blk hp b11_in_code (by native_decide)) e11
+    (fun _ e ↦ nomatch e) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
-  have ho := h.head.outer.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by decide +kernel) (fun _ ↦ rfl))
+  have ho := h.head.outer.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by native_decide) (fun _ ↦ rfl))
   have hidx : reg st.data .r8 = BitVec.ofNat 64 (8 * (i + 1)) := by
     have he : reg st.data .r8 = 8#64 + reg d .r8 := hm'.regs .r8 _ rfl
     rw [he, h.head.idx]
@@ -107,10 +107,10 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨h.core.body.rsp, trivial⟩ trivial trivial trivial
   have hlen : c.mu.size ≤ 16 := by simpa [NativeRustcVm.KeccakGkr.muCap] using (pre_claim hpre).2.1.1
   have hl : E.load 0 56 8 = BitVec.ofNat 64 c.mu.size := fload8 h.core.nMu
-  refine Body.blk (o' := 8) (geo_of hpre) h.core.body hwf (blk hp b8_in_code (by decide)) e8
-    (fun _ e ↦ nomatch e) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) (geo_of hpre) h.core.body hwf (blk hp b8_in_code (by native_decide)) e8
+    (fun _ e ↦ nomatch e) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
-  have ho := h.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by decide +kernel) (fun _ ↦ rfl))
+  have ho := h.keep hb (hm'.dmem_eq hwf rfl) (keepR_regs hm' (by native_decide) (fun _ ↦ rfl))
   change st.pc = (if CmpOp.apply .eq .W64 (E.load 0 56 8) 0#64
     then Labels.label ".LVerifyLayer_2" else Host.addrOf (k + b8Offset + b8.length)) at hpc
   rw [hl] at hpc
@@ -123,10 +123,10 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
     let E' := envB m0 d' [] (fun _ ↦ 0) 0
     have hwf' : E'.WF := wf0 (pre_stack hpre) ho.core.body
     have hm₂ : Match E' bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨ho.core.body.rsp, trivial⟩ trivial trivial trivial
-    refine Body.blk (o' := 8) (geo_of hpre) ho.core.body hwf' (blk hp b5_in_code (by decide)) e5
-      (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
+    refine Body.blk (o' := 8) (geo_of hpre) ho.core.body hwf' (blk hp b5_in_code (by native_decide)) e5
+      (fun _ e ↦ nomatch e) hm₂ (by native_decide) (hex0 (by native_decide)) ?_
     intro st hm₃ hpc₃ hb₃ _
-    have ho₃ := ho.keep hb₃ (hm₃.dmem_eq hwf' rfl) (keepR_regs hm₃ (by decide +kernel) (fun _ ↦ rfl))
+    have ho₃ := ho.keep hb₃ (hm₃.dmem_eq hwf' rfl) (keepR_regs hm₃ (by native_decide) (fun _ ↦ rfl))
     have he : st.pc = Host.addrOf (k + b6Offset) := hpc₃.trans (by rw [Nat.add_assoc]; rfl)
     have hz : ewArg (reg st.data .rax) (reg st.data .rcx) (reg st.data .rsi) = maskedOf c.mu j := by
       rw [show reg st.data .rax = 0#64 from hm₃.regs .rax _ rfl,
@@ -153,10 +153,10 @@ theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machin
     let E' := envB m0 d' [] (fun _ ↦ 0) 0
     have hwf' : E'.WF := wf0 (pre_stack hpre) ho.core.body
     have hm₂ : Match E' bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨ho.core.body.rsp, trivial⟩ trivial trivial trivial
-    refine Body.blk (o' := 8) (geo_of hpre) ho.core.body hwf' (blk hp b9_in_code (by decide)) e9
-      (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
+    refine Body.blk (o' := 8) (geo_of hpre) ho.core.body hwf' (blk hp b9_in_code (by native_decide)) e9
+      (fun _ e ↦ nomatch e) hm₂ (by native_decide) (hex0 (by native_decide)) ?_
     intro st hm₃ hpc₃ hb₃ _
-    have ho₃ := ho.keep hb₃ (hm₃.dmem_eq hwf' rfl) (keepR_regs hm₃ (by decide +kernel) (fun _ ↦ rfl))
+    have ho₃ := ho.keep hb₃ (hm₃.dmem_eq hwf' rfl) (keepR_regs hm₃ (by native_decide) (fun _ ↦ rfl))
     have he : st.pc = Host.addrOf (k + b12Offset) := hpc₃.trans (lbl hp b12_in_code rfl)
     have hptr : reg st.data .rdi = off (cA m0) 48 :=
       (hm₃.regs .rdi _ rfl).trans (fload8 ho.core.muThird)

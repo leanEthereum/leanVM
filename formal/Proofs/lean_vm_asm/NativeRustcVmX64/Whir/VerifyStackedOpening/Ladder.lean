@@ -92,26 +92,26 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
   have hlog : ∀ ret, (frameEnv m0 st.data 560 [(layA m0, 24)] (fun _ ↦ 0) ret).load 1 16 8 =
       layout.stackLog.toUInt64.toBitVec := fun _ ↦ load_ofMachine (r := 1) rfl hlay.stack_log
   refine h.run hp b43_in_code (List.cons_ne_nil _ _) hpc hok (hwf1 _) (hm1 _) run_b43 (o := 0)
-    (by decide +kernel) (by decide +kernel) fun st1 hok1 hs1 hm1' hpc1 ↦ ?_
+    (by native_decide) (by native_decide) fun st1 hok1 hs1 hm1' hpc1 ↦ ?_
   have hout1 := Outs.keep h hA.out (hm1'.kept (hwf1 _)) (h.blk_stack hs1)
-  have hfwL := FW.block_os (hwf1 _) hm1' rfl hA.fw.left [48, 56, 64, 80, 112] rfl (by decide +kernel)
+  have hfwL := FW.block_os (hwf1 _) hm1' rfl hA.fw.left [48, 56, 64, 80, 112] rfl (by native_decide)
   have hbw : FW st1.data.dmem m0 (basisW m0 layout cs) := by
-    refine FW.cons (fw_copy hm1' (o' := 88) (by omega) (by decide +kernel) hA.fw (by simp [fwA]))
-      (FW.cons (fw_copy hm1' (o' := 96) (by omega) (by decide +kernel) hA.fw (by simp [fwA]))
-      (FW.cons (fw_reg hm1' (by omega) (r := .r15) (by decide +kernel) hA.r15)
-      (FW.cons (fw_copy hm1' (o' := 64) (by omega) (by decide +kernel) hA.fw (by simp [fwA, fwL]))
-      (FW.cons (fw_copy hm1' (o' := 56) (by omega) (by decide +kernel) hA.fw (by simp [fwA, fwL]))
-      (FW.cons (fw_copy hm1' (o' := 104) (by omega) (by decide +kernel) hA.fw (by simp [fwA]))
-      (FW.one (fw_reg hm1' (by omega) (r := .r14) (by decide +kernel) hA.r14)))))))
+    refine FW.cons (fw_copy hm1' (o' := 88) (by omega) (by native_decide) hA.fw (by simp [fwA]))
+      (FW.cons (fw_copy hm1' (o' := 96) (by omega) (by native_decide) hA.fw (by simp [fwA]))
+      (FW.cons (fw_reg hm1' (by omega) (r := .r15) (by native_decide) hA.r15)
+      (FW.cons (fw_copy hm1' (o' := 64) (by omega) (by native_decide) hA.fw (by simp [fwA, fwL]))
+      (FW.cons (fw_copy hm1' (o' := 56) (by omega) (by native_decide) hA.fw (by simp [fwA, fwL]))
+      (FW.cons (fw_copy hm1' (o' := 104) (by omega) (by native_decide) hA.fw (by simp [fwA]))
+      (FW.one (fw_reg hm1' (by omega) (r := .r14) (by native_decide) hA.r14)))))))
   have hlp := ew_loads (r := 0) (o := 368) (rs := [(fb m0, 568), (layA m0, 24)])
     (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + b43Offset + b43.length)).toBitVec) rfl hA.product
   have hclaim : FW st1.data.dmem m0 (claimW (claimOf s layout target cs value)) := by
     have w0 := fw_write hm1' (o := 24) (v := .bin .xor .W64 (.reg .r12) (.load 0 368 8))
-      (by omega) (by decide +kernel)
+      (by omega) (by native_decide)
     have w1 := fw_write hm1' (o := 32) (v := .bin .xor .W64 (.reg .rbp) (.load 0 376 8))
-      (by omega) (by decide +kernel)
+      (by omega) (by native_decide)
     have w2 := fw_write hm1' (o := 40) (v := .bin .xor .W64 (.reg .rbx) (.load 0 384 8))
-      (by omega) (by decide +kernel)
+      (by omega) (by native_decide)
     let e := frameEnv m0 st.data 560 [(layA m0, 24)] (fun _ ↦ 0)
       (Host.addrOf (k + b43Offset + b43.length)).toBitVec
     rw [eval_xor64, show (Sym.reg .r12).eval e = _ from hA.r12,
@@ -137,7 +137,7 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
   have e1_rdx : reg st1.data .rdx = reg m0 .rdx := by
     rw [show reg st1.data .rdx = _ from hm1'.regs .rdx _ rfl]
     exact fw_load hA.fw (o := 112) (v := UInt64.ofBitVec (reg m0 .rdx)) (by simp [fwA, fwL])
-  have hN : 560 + ladderStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hN : 560 + ladderStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have hpre : LadderPre st1.data := by
     unfold LadderPre
     rw [e1_rdi]
@@ -161,10 +161,10 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
         List.mem_map.mpr ⟨p, hp, rfl⟩
       exact (by decide : ∀ x ∈ [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336],
         x + 8 ≤ 128 ∨ 128 + 160 ≤ x) _ hm)
-    (le_of_map [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336] rfl (by decide))
+    (le_of_map [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336] rfl (by native_decide))
   refine h.run hp b44_in_code (List.cons_ne_nil _ _)
     (by rw [hpc2, Nat.add_assoc, b43_next]) hok2 (vars := fun _ ↦ 0) (hok2.wf0 h)
-    hok2.m_reg run_b44 (o := 8) (by decide +kernel) (by decide) fun st3 hok3 _ hm3 hpc3 ↦ ?_
+    hok2.m_reg run_b44 (o := 8) (by native_decide) (by native_decide) fun st3 hok3 _ hm3 hpc3 ↦ ?_
   have hd3 := hm3.dmem_eq (hok2.wf0 h) rfl
   simp only [PcOk] at hpc3
   cases hls : Whir.ladder layout.stackLog (reg m0 .rdx).toNat with
@@ -174,7 +174,7 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
       (Host.addrOf (k + b44Offset + b44.length)).toBitVec) (r := 0) (o := 128) (Or.inl rfl) hlat
     have hc : (SBool.cmp .eq .W8 (.load 0 128 1) (.lit 0)).eval (frameEnv m0 st2.data 560 []
         (fun _ ↦ 0) (Host.addrOf (k + b44Offset + b44.length)).toBitVec) = true := by
-      simp only [SBool.eval, Sym.eval, CmpOp.apply, hl1]; decide
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, hl1]; native_decide
     rw [hc] at hpc3
     simp only [↓reduceIte] at hpc3
     rw [hp.label label_41_at] at hpc3
@@ -188,7 +188,7 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
       (Host.addrOf (k + b44Offset + b44.length)).toBitVec) (r := 0) (o := 128) (Or.inr rfl) hlat.1
     have hc : (SBool.cmp .eq .W8 (.load 0 128 1) (.lit 0)).eval (frameEnv m0 st2.data 560 []
         (fun _ ↦ 0) (Host.addrOf (k + b44Offset + b44.length)).toBitVec) = false := by
-      simp only [SBool.eval, Sym.eval, CmpOp.apply, hl1]; decide
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, hl1]; native_decide
     rw [hc] at hpc3
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc3
     refine cont ls st3 (by rw [hpc3, Nat.add_assoc, b44_next])

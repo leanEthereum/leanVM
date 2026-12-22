@@ -81,7 +81,7 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   obtain ⟨hk1, hmem1, hax1, hr1⟩ := ok_b0
   have hK1 : Same m0 st1.data :=
     Same.of_block hwfT hmT hm1 hk1 hmem1
-      fun r hr ↦ ⟨hr1 r (mem_allRegs r) (by revert hr; revert r; decide), by revert hr; revert r; decide⟩
+      fun r hr ↦ ⟨hr1 r (mem_allRegs r) (by revert hr; revert r; native_decide), by revert hr; revert r; decide⟩
   have hrax1 : reg st1.data .rax = s.proof.length.toUInt64.toBitVec :=
     (hm1.regs .rax _ hax1).trans hlen'
   have hcond : condB0.eval (Env.ofMachine m0 [(t, 728)]) = decide (32 ≤ s.proof.length) := by

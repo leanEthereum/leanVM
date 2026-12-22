@@ -132,41 +132,41 @@ public theorem ok_b0 : ProOk 48 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rcx = some (.reg .rdx) ∧ (after b0 entryS).reg .r8 = some (.lit 0) ∧
     (after b0 entryS).reg .r14 = some (.lit magic) ∧ (after b0 entryS).reg .rdi = some (.reg .rdi) ∧
     (after b0 entryS).reg .rsi = some (.reg .rsi) := by
-  decide +kernel
+  native_decide
 public theorem exit_b1 : exec b1 regS = some (after b1 regS, .fall) :=
   run_b1.trans (by rw [after_eq run_b1])
-public theorem ok_b1 : RegsOk regS (after b1 regS) [] := by decide +kernel
+public theorem ok_b1 : RegsOk regS (after b1 regS) [] := by native_decide
 public theorem exit_b2 : exec b2 scanS = some (S2, .cond
     (SBool.cmp .ult .W64 (.load 1 0 8) (.reg .rcx)).not NativeRustcVmX64.Vm.TranscriptInsD.label_11) :=
   run_b2.trans (by rw [show S2 = _ from after_eq run_b2])
 public theorem ok_b2 : MidOk 48 0 slots S2 = true ∧ S2.mem = [] ∧
     ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → S2.reg r = scanS.reg r := by
-  decide +kernel
+  native_decide
 public theorem exit_b3 : exec b3 regS = some (after b3 regS, .cond
     (SBool.cmp .eq .W64 (.reg .rsi) (.bin .add .W64 (.reg .r8) (.lit 1))).not
     NativeRustcVmX64.Vm.TranscriptInsD.label_7) :=
   run_b3.trans (by rw [after_eq run_b3])
 public theorem ok_b3 : RegsOk regS (after b3 regS) [.r8] ∧
     (after b3 regS).reg .r8 = some (.bin .add .W64 (.reg .r8) (.lit 1)) := by
-  decide +kernel
+  native_decide
 public theorem exit_b4 : exec b4 regS = some (after b4 regS,
     .jump NativeRustcVmX64.Vm.TranscriptInsD.label_10) :=
   run_b4.trans (by rw [after_eq run_b4])
 public theorem ok_b4 : RegsOk regS (after b4 regS) [.r8] ∧
     (after b4 regS).reg .r8 = some (.reg .rsi) := by
-  decide +kernel
+  native_decide
 public theorem exit_b5 : exec b5 S2 = some (after b5 S2, .cond
     (SBool.cmp .eq .W64 (.load 1 0 8) (.reg .rcx)) NativeRustcVmX64.Vm.TranscriptInsD.label_12) :=
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : MidOk 48 0 slots (after b5 S2) = true ∧ (after b5 S2).mem = [] ∧
     ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → (after b5 S2).reg r = scanS.reg r := by
-  decide +kernel
+  native_decide
 public theorem exit_b6 : exec b6 regS = some (after b6 regS, .cond
     ((SBool.cmp .ult .W64 min225 (.reg .r8)).or (SBool.cmp .eq .W64 min225 (.reg .r8)))
     NativeRustcVmX64.Vm.TranscriptInsD.label_10) :=
   run_b6.trans (by rw [after_eq run_b6]; rfl)
 public theorem ok_b6 : RegsOk regS (after b6 regS) [.r10] ∧ (after b6 regS).reg .r10 = some min225 := by
-  decide +kernel
+  native_decide
 public theorem exit_b7 : exec b7 regS = some (after b7 regS, .cond
     (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .sub .W32 (.un .trunc .W32 (.reg .r10)) (.reg .r8))
       (.lit 1)) (.lit 0)) NativeRustcVmX64.Vm.TranscriptInsD.label_4) :=
@@ -174,7 +174,7 @@ public theorem exit_b7 : exec b7 regS = some (after b7 regS, .cond
 public theorem ok_b7 : RegsOk regS (after b7 regS) [.rax, .r11, .r9] ∧
     (after b7 regS).reg .r11 = some (.bin .add .W64 (.reg .r8) (.lit 1)) ∧
     (after b7 regS).reg .r9 = some (.reg .r10) := by
-  decide +kernel
+  native_decide
 public theorem exit_b8 : exec b8 oddS = some (after b8 oddS, .fall) :=
   run_b8.trans (by rw [after_eq run_b8])
 public theorem ok_b8 : MidOk 48 0 slots (after b8 oddS) = true ∧
@@ -182,11 +182,11 @@ public theorem ok_b8 : MidOk 48 0 slots (after b8 oddS) = true ∧
     (∀ w ∈ (after b8 oddS).mem, w.r = 1 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 16) ∧
     (after b8 oddS).reg .r9 = some r10m1 ∧
     ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → r ≠ .r9 → (after b8 oddS).reg r = oddS.reg r := by
-  decide +kernel
+  native_decide
 public theorem exit_b9 : exec b9 regS = some (after b9 regS, .cond
     (SBool.cmp .eq .W64 (.reg .r10) (.reg .r11)) NativeRustcVmX64.Vm.TranscriptInsD.label_10) :=
   run_b9.trans (by rw [after_eq run_b9])
-public theorem ok_b9 : RegsOk regS (after b9 regS) [] := by decide +kernel
+public theorem ok_b9 : RegsOk regS (after b9 regS) [] := by native_decide
 public theorem exit_b10 : exec b10 regS = some (after b10 regS, .fall) :=
   run_b10.trans (by rw [after_eq run_b10])
 public theorem ok_b10 : RegsOk regS (after b10 regS) [.r10, .rbx, .r11, .rbp, .r13] ∧
@@ -195,7 +195,7 @@ public theorem ok_b10 : RegsOk regS (after b10 regS) [.r10, .rbx, .r11, .rbp, .r
     (after b10 regS).reg .r11 = some (.bin .add .W64 (.reg .r9) (.lit 18446744073709551615)) ∧
     (after b10 regS).reg .rbp = some (.lit 0) ∧
     (after b10 regS).reg .r13 = some (.bin .add .W64 (.lit 18446744073709551608) topAddr) := by
-  decide +kernel
+  native_decide
 public theorem exit_b11 : exec b11 shiftS = some (after b11 shiftS, .cond
     ((SBool.cmp .ult .W64 jNext (.reg .r8)).not.and (SBool.cmp .eq .W64 jNext (.reg .r8)).not)
     NativeRustcVmX64.Vm.TranscriptInsD.label_6) :=
@@ -210,18 +210,18 @@ public theorem ok_b11 : MidOk 48 0 slots (after b11 shiftS) = true ∧
     (after b11 shiftS).reg .r11 = some (.bin .add .W64 (.lit 18446744073709551614) (.reg .r11)) ∧
     ∀ r ∈ allRegs, [Reg64.rax, .rdx, .r15, .r12, .rbp, .r10, .rbx, .r11].contains r = false →
       (after b11 shiftS).reg r = shiftS.reg r := by
-  decide +kernel
+  native_decide
 public theorem exit_b12 : exec b12 endS = some (after b12 endS, .fall) :=
   run_b12.trans (by rw [after_eq run_b12])
 public theorem ok_b12 : MidOk 48 0 slots (after b12 endS) = true ∧
     (∀ t < 8, findWrite 1 t (after b12 endS).mem = some (.reg .rcx, t)) ∧
     (∀ w ∈ (after b12 endS).mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
     (after b12 endS).reg .rsi = some (.bin .add .W64 (.reg .rsi) (.lit 1)) := by
-  decide +kernel
+  native_decide
 public theorem exit_b13 : exec b13 regS = some (after b13 regS, .ret (.load 0 48 8)) :=
   run_b13.trans (by rw [after_eq run_b13])
 public theorem ok_b13 : EpiOk 48 slots (after b13 regS) = true ∧ (after b13 regS).mem = [] ∧
     (after b13 regS).reg .rax = some (.reg .rsi) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Sumcheck.InsD

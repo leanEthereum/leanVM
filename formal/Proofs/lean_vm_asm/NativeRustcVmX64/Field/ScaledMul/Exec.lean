@@ -63,7 +63,7 @@ public theorem entry_cert :
     start.out.reg .r9 = some (.lit 0) ∧ start.out.reg .rdi = some (.reg .rdi) ∧
     (∀ p ∈ slots, ∀ i < 8, findWrite 0 (p.1 + i) start.out.mem = some (.reg p.2, i)) ∧
     (∀ w ∈ start.out.mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
-    keepsRegs entryS start.out [.rbp, .r12, .r13] = true := by decide +kernel
+    keepsRegs entryS start.out [.rbp, .r12, .r13] = true := by native_decide
 
 public theorem loop_cert :
     loop.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 6) (.reg .rcx)) (.lit 66)))
@@ -72,7 +72,7 @@ public theorem loop_cert :
     loop.out.reg .r11 = some (sumS .r11 0) ∧ loop.out.reg .r10 = some (sumS .r10 8) ∧
     loop.out.reg .r9 = some (sumS .r9 16) ∧ loop.out.mem = [] ∧
     keepsRegs loopS loop.out [.rsp, .rdi, .rax, .rdx, .r8, .rbp, .r12, .r13] = true := by
-  decide +kernel
+  native_decide
 
 public theorem result_cert :
     result.exit = .ret (.load 0 24 8) ∧ result.out.reg .rsp = some (.ptr 0 32) ∧
@@ -81,6 +81,6 @@ public theorem result_cert :
     (∀ w ∈ result.out.mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 1 i result.out.mem = some (.reg .r11, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) result.out.mem = some (.reg .r10, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) result.out.mem = some (.reg .r9, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (16 + i) result.out.mem = some (.reg .r9, i)) := by native_decide
 
 end NativeRustcVmX64.Field.ScaledMul

@@ -56,11 +56,11 @@ public section
 
 theorem stack_eq : nextLevelStack = 3248 := rfl
 
-theorem slots_le : ∀ p ∈ slots, 192 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by decide
+theorem slots_le : ∀ p ∈ slots, 192 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by native_decide
 
 theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 272 := fun p hp ↦ (slots_le p hp).2
 
-theorem kept_saved : ∀ r ∈ keptRegs, calleeSaved r = true := by decide
+theorem kept_saved : ∀ r ∈ keptRegs, calleeSaved r = true := by native_decide
 
 theorem apart_nat {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) :
     a.toNat + n ≤ b.toNat ∨ b.toNat + m ≤ a.toNat := h
@@ -121,7 +121,7 @@ theorem ctx (h : NextLevelPre a s level w m0) : TCtx m0 272 nextLevelStack (tA m
   have hfp := (input h).ts.footprint
   have ho := (input h).output.1
   have hfr := base_noWrap (F := 272) (hN8 h)
-  refine ⟨hS, hrc, htok, hfp, by decide, rfl, ?_, ?_, fun _ hq ↦ Or.inl hq, ?_⟩
+  refine ⟨hS, hrc, htok, hfp, by native_decide, rfl, ?_, ?_, fun _ hq ↦ Or.inl hq, ?_⟩
   · intro q hq
     rcases hq with hq | hq
     · exact NativeRustcVm.Apart.not_inRange htok.2.2 hfp.1.2 hrc.2.1 hq
@@ -133,9 +133,9 @@ theorem ctx (h : NextLevelPre a s level w m0) : TCtx m0 272 nextLevelStack (tA m
   · intro q hq
     rcases hq with hq | hq
     · exact NativeRustcVm.Apart.not_inRange
-        (NativeRustcVmArm.Ring.apart_frame hS.2.1 (by decide) htok.1) hfp.1.2 hfr hq
+        (NativeRustcVmArm.Ring.apart_frame hS.2.1 (by native_decide) htok.1) hfp.1.2 hfr hq
     · exact NativeRustcVm.Apart.not_inRange
-        (NativeRustcVmArm.Ring.apart_frame hS.2.1 (by decide) ho.2.2.2.2.1) ho.2.1 hfr hq
+        (NativeRustcVmArm.Ring.apart_frame hS.2.1 (by native_decide) ho.2.2.2.2.1) ho.2.1 hfr hq
 
 end
 

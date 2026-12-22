@@ -179,7 +179,7 @@ theorem sample_local {st₀ : MachineState} {t : TState} {j n : Nat} {env : Env}
       Writes st₀.data st.data sampleChallengesStack [fLocal m j (24 * n), tRegion m] →
       Saved st₀.data st.data → Eventually (step1 Host.exe) Q st) :
     Eventually (step1 Host.exe) Q st₀ := by
-  have hj' : j + 24 * n ≤ frameSize + 8 := hend.trans (by decide)
+  have hj' : j + 24 * n ≤ frameSize + 8 := hend.trans (by native_decide)
   have hN : 0 < 24 * n := by omega
   have hpre' : SampleChallengesPre a t st₀.data := by
     unfold SampleChallengesPre
@@ -190,7 +190,7 @@ theorem sample_local {st₀ : MachineState} {t : TState} {j n : Nat} {env : Env}
   rw [hdi, hsi, hn] at hpost
   obtain ⟨⟨xs, tr, hrun, hxs, htr⟩, hW, hsv⟩ := hpost
   have hw := tape_writes (r := fLocal m j (24 * n)) hW
-  exact cont st xs tr hpc' hrun (frontCallBody g (by decide) (tape_cover_local g.outer hend) hw hsv hsp)
+  exact cont st xs tr hpc' hrun (frontCallBody g (by native_decide) (tape_cover_local g.outer hend) hw hsv hsp)
     htr hxs hw hsv
 
 /-- Squeeze into a local slot and keep the exact challenge, transcript and write footprint. -/
@@ -205,11 +205,11 @@ theorem squeeze_local {st₀ : MachineState} {t : TState} {j : Nat} {env : Env} 
       Writes st₀.data st.data squeezeStack [fLocal m j 24, tRegion m] →
       Saved st₀.data st.data → Eventually (step1 Host.exe) Q st) :
     Eventually (step1 Host.exe) Q st₀ := by
-  have hj' : j + 24 ≤ frameSize + 8 := hend.trans (by decide)
+  have hj' : j + 24 ≤ frameSize + 8 := hend.trans (by native_decide)
   have tok := tapeOk g
-  have ho := tapeOut g hj hj' (by decide)
+  have ho := tapeOut g hj hj' (by native_decide)
   have hs := ht.footprint.1
-  have hsz : NativeRustcVm.Transcript.spongeBytes ≤ tstateBytes := by decide
+  have hsz : NativeRustcVm.Transcript.spongeBytes ≤ tstateBytes := by native_decide
   have hpre' : SqueezePre t.sponge st₀.data := by
     unfold SqueezePre
     rw [hdi, hsi]
@@ -231,7 +231,7 @@ theorem squeeze_local {st₀ : MachineState} {t : TState} {j : Nat} {env : Env} 
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl
       · exact ⟨_, .tail _ (List.mem_append_left _ transcript_mem), le_rfl, Nat.add_le_add_left hsz _⟩
-      · exact ⟨_, List.mem_cons_self, (g.localRegion hj hj' (by decide)).1⟩
+      · exact ⟨_, List.mem_cons_self, (g.localRegion hj hj' (by native_decide)).1⟩
       · exact ⟨_, .tail _ (List.mem_append_right _ rc_mem), within_self _⟩
   refine call_then hpc (hsq t.sponge) hpre' fun st hpc' hsp hpost ↦ ?_
   obtain ⟨hc, hsp', hso, hsv⟩ := hpost
@@ -242,7 +242,7 @@ theorem squeeze_local {st₀ : MachineState} {t : TState} {j : Nat} {env : Env} 
     hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inl (inRange_mono' h hsz))) (.inr ∘ .inr))
   have ht' := tapeSqueeze g ht hsv (r := fLocal m j 24) hso ⟨ho.2.1, ho.2.2.1, ho.2.2.2.1⟩ hsp'
   exact cont st t.sponge.squeeze.1 { t with sponge := t.sponge.squeeze.2 } hpc' rfl
-    (frontCallBody g (by decide) (tape_cover_local g.outer hend) hw hsv hsp) ht' hc hw hsv
+    (frontCallBody g (by native_decide) (tape_cover_local g.outer hend) hw hsv hsp) ht' hc hw hsv
 
 /-- The entry check falls through for a full instance point; the prologue then squeezes the
 batching challenge, keeping the original arguments. -/
@@ -260,11 +260,11 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     rw [BitVec.ult, decide_eq_false]
     simpa [← hl] using Nat.not_lt_of_ge h4
   rw [hp.label (j := b0Offset) entry_at]
-  refine exec_then (b0_in_code.trans hp.1 (by decide)) front_b0 hwf (by intro l hh; cases hh) hm ?_
+  refine exec_then (b0_in_code.trans hp.1 (by native_decide)) front_b0 hwf (by intro l hh; cases hh) hm ?_
   intro st0 hm0 hpc0
   have hd0 : st0.data.dmem = m.dmem := hm0.dmem_eq hwf front_check.2
   have hr0 : ∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg st0.data r = reg m r := fun r hr ↦
-    keeps_reg hm0 (by decide +kernel) hr
+    keeps_reg hm0 (by native_decide) hr
   have hf0 : Frame m frameSize [] frameSize st0.data :=
     Frame.of_block Frame.entry hwf hm0 (after_eq front_b0 ▸ front_check.1) (by simp)
   simp only [PcOk] at hpc0
@@ -278,7 +278,7 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   have hwf1 : E1.WF := frontWfArgsKept hpre hf0.kept
   have hm1 : Match E1 squeezeS st0.data := match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf0.rsp_eval, trivial⟩
     trivial trivial ⟨arg_alias 0, arg_alias 1, trivial⟩
-  refine exec_then (b1_in_code.trans hp.1 (by decide)) front_b1 hwf1 (fun _ _ ↦ rfl) hm1
+  refine exec_then (b1_in_code.trans hp.1 (by native_decide)) front_b1 hwf1 (fun _ _ ↦ rfl) hm1
     fun st1 hm1' hpc1 ↦ ?_
   rw [← after_eq front_b1] at hm1'
   obtain ⟨hpro, hpw⟩ := front_entry
@@ -290,42 +290,42 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
       exact hlow.mono fun _ h ↦ Or.inr (inRange_frame_stack hpre.1.2.1 hpre.1.1 frame_le h)⟩
   rw [Nat.add_assoc, b1_next] at hpc1
   have g : CallGeometry (s := s) m st1.data a inst values squeezeStack callOff :=
-    geom hpre hb1 (by decide) (by decide +kernel)
+    geom hpre hb1 (by native_decide) (by native_decide)
   have ht1 := setup_transcript hpre (by rw [hd0]; exact ht) (hm1'.kept hwf1) (Nat.le_add_right _ _) hlow
   have hdi : reg st1.data .rdi = off (frontBase m) challengeOff :=
-    (hm1'.regs .rdi (.ptr 0 128) (by decide +kernel)).trans (eval_ptr0 challengeOff)
+    (hm1'.regs .rdi (.ptr 0 128) (by native_decide)).trans (eval_ptr0 challengeOff)
   have hsi : reg st1.data .rsi = reg m .rdi :=
-    (hm1'.regs .rsi (.reg .rdi) (by decide +kernel)).trans (hr0 .rdi (by simp))
+    (hm1'.regs .rsi (.reg .rdi) (by native_decide)).trans (hr0 .rdi (by simp))
   have hlogAt := wordAt_write hm1' (r := 0) (o := 40) (b := frontBase m) (sz := 3672) rfl
-    (by decide) (v := .reg .rcx) (by decide +kernel)
+    (by native_decide) (v := .reg .rcx) (by native_decide)
   have hinstAt := wordAt_write hm1' (r := 0) (o := 48) (b := frontBase m) (sz := 3672) rfl
-    (by decide) (v := .reg .rdx) (by decide +kernel)
+    (by native_decide) (v := .reg .rdx) (by native_decide)
   rw [show (Sym.reg .rcx).eval E1 = reg st0.data .rcx from rfl, hr0 _ (by simp), hc] at hlogAt
   rw [show (Sym.reg .rdx).eval E1 = reg st0.data .rdx from rfl, hr0 _ (by simp)] at hinstAt
   have hArg : E1.load 1 0 8 = stackArg m 0 :=
-    frontLoadArgOf hpre (by rw [hd0]; exact fun _ _ ↦ rfl) (i := 0) (by decide)
-  refine squeeze_local g hsq hpc1 hdi hsi ht1 (by decide) (by decide)
+    frontLoadArgOf hpre (by rw [hd0]; exact fun _ _ ↦ rfl) (i := 0) (by native_decide)
+  refine squeeze_local g hsq hpc1 hdi hsi ht1 (by native_decide) (by native_decide)
     fun st2 c tr hpc2 hrun hfr ht2 hch hW hsv ↦ ?_
   have hSp := spillSame ⟨hlogAt, hinstAt⟩ (d' := st2.data) fun j hj ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-    rcases hj with rfl | rfl <;> exact tape_preserve_local g hW (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide)
+    rcases hj with rfl | rfl <;> exact tape_preserve_local g hW (by native_decide) (by native_decide)
+      (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have keep (r : Reg64) (cr : calleeSaved r = true) (v : Sym) (hv : (after b1 squeezeS).reg r = some v) :=
     (hsv.1 r cr).trans (hm1'.regs r v hv)
   show Eventually (step1 Host.exe) Q ⟨st2.data, st2.pc⟩
   rw [hpc2]
   exact cont st2.data c tr hrun ⟨hfr, ht2, hSp, hch,
-    (keep .rbx rfl (.reg .rdi) (by decide +kernel)).trans (hr0 .rdi (by simp)),
-    (keep .r13 rfl (.reg .r8) (by decide +kernel)).trans (hr0 .r8 (by simp)),
-    (keep .r12 rfl (.reg .r9) (by decide +kernel)).trans (hr0 .r9 (by simp)),
-    (keep .rbp rfl (.load 1 0 8) (by decide +kernel)).trans hArg,
-    (keep .r14 rfl (.ptr 0 128) (by decide +kernel)).trans (eval_ptr0 challengeOff)⟩
+    (keep .rbx rfl (.reg .rdi) (by native_decide)).trans (hr0 .rdi (by simp)),
+    (keep .r13 rfl (.reg .r8) (by native_decide)).trans (hr0 .r8 (by simp)),
+    (keep .r12 rfl (.reg .r9) (by native_decide)).trans (hr0 .r9 (by simp)),
+    (keep .rbp rfl (.load 1 0 8) (by native_decide)).trans hArg,
+    (keep .r14 rfl (.ptr 0 128) (by native_decide)).trans (eval_ptr0 challengeOff)⟩
 
 omit [Host] in
 theorem wordEqWithin [Labels] (hpre : VerifyKeccakPre a s inst values m) :
     Within (wordEqRegion m) (sRegion m) :=
   within_off (Areas.ok (outer_areas hpre) (List.mem_append_left _ scratch_mem)).2
-    (by decide +kernel) (by decide +kernel)
+    (by native_decide) (by native_decide)
 
 omit [Host] in
 theorem wordEqOk [Labels] {d : MachineData} {n o : Nat}
@@ -372,27 +372,27 @@ theorem powers_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
   have hm : Match E challengeS d := match_ofMachine ⟨rfl, trivial⟩
     ⟨h.frame.fr.rsp_eval, h.challengeReg.trans (eval_ptr0 challengeOff).symm, trivial⟩ trivial trivial trivial
   obtain ⟨hmid, hmem⟩ := front_frames.1
-  refine frontBlock hp hpre.1 h.frame b2_in_code (by decide) front_b2 hwf hm
+  refine frontBlock hp hpre.1 h.frame b2_in_code (by native_decide) front_b2 hwf hm
     (fun _ _ ↦ by rw [b2_next]) (after_eq front_b2 ▸ hmid) (fun w hw ↦ ?_) fun st hb hmt hpc ↦ ?_
   · rw [← after_eq front_b2] at hw
-    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
+    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by native_decide)⟩
   rw [← after_eq front_b2] at hmt
   have g : CallGeometry (s := s) m st.data a inst values powersStack callOff :=
-    geom hpre hb (by decide) (by decide +kernel)
+    geom hpre hb (by native_decide) (by native_decide)
   have hdi : reg st.data .rdi = off (frontBase m) challengeOff :=
-    (hmt.regs .rdi (.ptr 0 128) (by decide +kernel)).trans (eval_ptr0 challengeOff)
+    (hmt.regs .rdi (.ptr 0 128) (by native_decide)).trans (eval_ptr0 challengeOff)
   have hdx : (reg st.data .rdx).toNat = wordCount := by
-    rw [matchedReg hmt (r := .rdx) (v := .lit 63) (by decide +kernel)]; rfl
+    rw [matchedReg hmt (r := .rdx) (v := .lit 63) (by native_decide)]; rfl
   let z : Sym := .bin .add .W64 (.lit 165888) (.reg .rbp)
   have hz : z.eval E = (wordEqRegion m).addr := by
     show 165888#64 + reg d .rbp = _
     rw [h.scratchReg, BitVec.add_comm]
     rfl
-  have hsi : reg st.data .rsi = (wordEqRegion m).addr := (hmt.regs .rsi z (by decide +kernel)).trans hz
-  have hbp : reg st.data .rbp = (wordEqRegion m).addr := (hmt.regs .rbp z (by decide +kernel)).trans hz
+  have hsi : reg st.data .rsi = (wordEqRegion m).addr := (hmt.regs .rsi z (by native_decide)).trans hz
+  have hbp : reg st.data .rbp = (wordEqRegion m).addr := (hmt.regs .rbp z (by native_decide)).trans hz
   have h15 : reg st.data .r15 = keccakScratch m :=
-    (hmt.regs .r15 (.reg .rbp) (by decide +kernel)).trans h.scratchReg
-  have hl := g.localRegion (j := challengeOff) (k := 24) (by decide) (by decide) (by decide)
+    (hmt.regs .r15 (.reg .rbp) (by native_decide)).trans h.scratchReg
+  have hl := g.localRegion (j := challengeOff) (k := 24) (by native_decide) (by native_decide) (by native_decide)
   have hK := wordEqWithin hpre
   have hA := outer_areas hpre
   have hpre' : PowersPre st.data := by
@@ -400,13 +400,13 @@ theorem powers_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
     rw [hdi, hsi, hdx]
     exact ⟨g.stack, ⟨wordEqOk g, within_apart hK (within_self (stackRegion st.data powersStack))
         (Apart.symm' (extStack g (.inl scratch_mem)))⟩,
-      ⟨localOk g (by decide) (by decide) (by decide), Apart.symm' hl.2⟩,
+      ⟨localOk g (by native_decide) (by native_decide) (by native_decide), Apart.symm' hl.2⟩,
       within_apart (r := fLocal m challengeOff 24) hl.1 hK (Apart.symm' (Areas.apart_stack hA scratch_mem))⟩
-  have hP : PushOnly m d st.data := frontBlockSame hwf hmt (lo := 32) (hi := 40) (by decide) (by decide)
-    (by decide +kernel)
+  have hP : PushOnly m d st.data := frontBlockSame hwf hmt (lo := 32) (hi := 40) (by native_decide) (by native_decide)
+    (by native_decide)
   have hc := NativeRustcVm.Layout.EWAt.of_same h.challenge
-    (push_local hpre.1 hP (j := challengeOff) (n := 24) (by decide) (by decide)) le_rfl
-  have hw' := frontBlockSame hwf hmt (lo := 0) (hi := 40) (by decide) (by decide)
+    (push_local hpre.1 hP (j := challengeOff) (n := 24) (by native_decide) (by native_decide)) le_rfl
+  have hw' := frontBlockSame hwf hmt (lo := 0) (hi := 40) (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
   have ht := setup_transcript hpre h.transcript (hmt.kept hwf) (by decide : 40 ≤ frameSize + 8)
     (by simpa only [off_zero, Nat.sub_zero] using hw')
@@ -420,7 +420,7 @@ theorem powers_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
     intro r hr
     obtain rfl := List.mem_singleton.mp hr
     exact .inr ⟨_, scratch_mem, hK⟩
-  have hfr := frontCallBody g (by decide) hcov hw hsv hsp
+  have hfr := frontCallBody g (by native_decide) hcov hw hsv hsp
   have ht' := tapeKeep g ht hsv hw (by
     intro r hr
     obtain rfl := List.mem_singleton.mp hr
@@ -431,15 +431,15 @@ theorem powers_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
   have hSp := spillSame h.spill (d' := fin.data) fun j hj ↦ by
     have hJ : bodyOff ≤ j ∧ j + 8 ≤ frameSize + 8 := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-      rcases hj with rfl | rfl <;> decide
-    have hj' := g.localRegion hJ.1 hJ.2 (by decide)
+      rcases hj with rfl | rfl <;> native_decide
+    have hj' := g.localRegion hJ.1 hJ.2 (by native_decide)
     refine (push_local hpre.1 hP hJ.1 hJ.2).trans
-      (callSame g (r := fLocal m j 8) hw (localOk g hJ.1 hJ.2 (by decide)).2 (Apart.symm' hj'.2) ?_)
+      (callSame g (r := fLocal m j 8) hw (localOk g hJ.1 hJ.2 (by native_decide)).2 (Apart.symm' hj'.2) ?_)
     intro r hr
     obtain rfl := List.mem_singleton.mp hr
     exact ⟨(wordEqOk g).2, within_apart hj'.1 hK (Apart.symm' (Areas.apart_stack hA scratch_mem))⟩
   have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r12]) :
-      reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hmt (by decide +kernel) hr)
+      reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hmt (by native_decide) hr)
   show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont fin.data ⟨hfr, ht', hSp, hwk, NativeVm.Math.Tables.powers_size _ _,
@@ -540,7 +540,7 @@ theorem dot_batch {st : MachineState} {env : Env} {next : Int64} {w : Array EW} 
   have hQb : Within (ewsRegion (off (reg m .r8) (24 * p)) n) vr := by
     have hpos : 24 * p < vr.size := by simp only [vr, ewsRegion]; omega
     exact within_off hb.2 hpos (by show 24 * p + 24 * n ≤ 24 * values.size; omega)
-  have hd' := g.localRegion (j := i) (k := 24) hi (hi'.trans (by decide)) (by decide)
+  have hd' := g.localRegion (j := i) (k := 24) hi (hi'.trans (by native_decide)) (by native_decide)
   have hsk := within_apart (wordEqWithin g.outer) (within_self (stackRegion st.data dotStack))
     (Apart.symm' (extStack g (.inl scratch_mem)))
   have hP : DotPre st.data := by
@@ -549,7 +549,7 @@ theorem dot_batch {st : MachineState} {env : Env} {next : Int64} {w : Array EW} 
     exact ⟨g.stack, ⟨within_ok hQa ha, within_apart hQa (within_self (stackRegion st.data dotStack)) hsk⟩,
       ⟨within_ok hQb hb, within_apart hQb (within_self (stackRegion st.data dotStack))
         (Apart.symm' (extStack g (.inr hvr)))⟩,
-      ⟨localOk g hi (hi'.trans (by decide)) (by decide), Apart.symm' hd'.2⟩,
+      ⟨localOk g hi (hi'.trans (by native_decide)) (by native_decide), Apart.symm' hd'.2⟩,
       within_apart hd'.1 ⟨(wordEqWithin g.outer).1.trans hQa.1, hQa.2.trans (wordEqWithin g.outer).2⟩
         (Apart.symm' (Areas.apart_stack hA scratch_mem)),
       within_apart hd'.1 hQb (Areas.stack_read hA hvr), by simpa using hn⟩
@@ -564,7 +564,7 @@ theorem dot_batch {st : MachineState} {env : Env} {next : Int64} {w : Array EW} 
   rw [hd, hX, hY] at hpost
   obtain ⟨hv, hW, hsv⟩ := hpost
   have hw' := changes_one (r := fLocal m i 24) hW
-  exact cont st' hpc' (frontCallBody g (by decide) (call_cover_local g.outer hi') hw' hsv hsp) hv hw' hsv
+  exact cont st' hpc' (frontCallBody g (by native_decide) (call_cover_local g.outer hi') hw' hsv hsp) hv hw' hsv
 
 end
 end NativeRustcVmX64.KeccakGkr.VerifyKeccak

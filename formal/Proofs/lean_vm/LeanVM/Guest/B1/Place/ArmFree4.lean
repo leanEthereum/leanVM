@@ -17,7 +17,7 @@ namespace LeanVM.Guest.B1.Arm
 
 /-- Group 4's two checks in one kernel evaluation, which shares each function's callees' check (`idxdCallees`). -/
 theorem armFree4 : armGrpOk exLocR exRootS 4 = true ∧ armGrpOk nwLocR lqRootS 4 = true :=
-  armFree_kc (by decide +kernel)
+  armFree_kc (by native_decide)
 
 theorem armFreeE4 : armGrpOk exLoc exRootS 4 = true := armGrpOk_of exLocR_eq (fun h ↦ h) armFree4.1
 

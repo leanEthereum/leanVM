@@ -226,7 +226,7 @@ theorem osQGrind_complete {s : OsSt} (σ : Val) (rd0 : Reader) (hl0 : LowDef 11 
     show s.k + gcLen queryGrind - 2 = _; omega
   rw [e3]
   refine BlkA.monoH (gc_blk (M := M) (H := H) (σ := σ) (b := queryGrind) (o := s.k) (wi := s.pow0) (ti := osTabs)
-    rd0 hl0 (by decide) hpw (by show 7 < s.k; omega) hwk hlow htab htW).agree fun C rd hH σ' _ ⟨_, ha⟩ ↦ ?_
+    rd0 hl0 (by native_decide) hpw (by show 7 < s.k; omega) hwk hlow htab htW).agree fun C rd hH σ' _ ⟨_, ha⟩ ↦ ?_
   exact ⟨by
     have := ((hok C rd hH).agree ha).withK (k' := s.k + gcLen queryGrind - 2) (by omega)
     exact this, by show s.k ≤ s.k + gcLen queryGrind - 2; omega, ha⟩

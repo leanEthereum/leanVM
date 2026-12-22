@@ -189,8 +189,8 @@ sym_block run_b11 := exec b11 eqS
 sym_block run_b12 := exec b12 copyS
 sym_block run_b13 := exec b13 mS
 
-public theorem slots_ok : ∀ p ∈ slots, 352 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
-public theorem freeRegs_slots : freeRegs slots = [] := by decide
+public theorem slots_ok : ∀ p ∈ slots, 352 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
+public theorem freeRegs_slots : freeRegs slots = [] := by native_decide
 
 public theorem b0_ok : (∀ p ∈ slots, p.1 + 8 ≤ F ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
@@ -198,7 +198,7 @@ public theorem b0_ok : (∀ p ∈ slots, p.1 + 8 ≤ F ∧
       [(.rsp, .ptr 0 8), (.rsi, .reg .rsi), (.r8, .reg .r8), (.r9, .reg .r9)] ∧
     WrW (after b0 entryS) 88 (.reg .rdi) ∧ WrW (after b0 entryS) 96 (.reg .rdx) ∧
     WrW (after b0 entryS) 168 (.reg .rcx) ∧
-    (∀ j < 6, WrE (after b0 entryS) (woff j) (.lit 1) (.lit 0) (.lit 0)) := by decide +kernel
+    (∀ j < 6, WrE (after b0 entryS) (woff j) (.lit 1) (.lit 0) (.lit 0)) := by native_decide
 
 public theorem b1_ok : RegsAre (after b1 htS) [(.rcx, .lit 0), (.r10, .lit 0),
       (.r8, .reg .r8), (.rsp, .ptr 0 8)] ∧ InFrame (after b1 htS) 352 ∧
@@ -206,11 +206,11 @@ public theorem b1_ok : RegsAre (after b1 htS) [(.rcx, .lit 0), (.r10, .lit 0),
     WrW (after b1 htS) 152 (addS (.reg .r8)
       (mulS (addS (.reg .r9) (mulS (.reg .r9) (.lit 2))) (.lit 8))) ∧
     WrW (after b1 htS) 160 (.reg .r8) ∧ KeepW (after b1 htS) ([88, 96, 168] ++ allWeights) := by
-  decide +kernel
+  native_decide
 
 public theorem mul_ok {j : Nat} (hj : j < 6) : MulOk j (after (mulBlock j) (mulStart j)) := by
   match j, hj with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ => decide +kernel
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ => native_decide
 
 public theorem mul_run {j : Nat} (hj : j < 6) :
     exec (mulBlock j) (mulStart j) =
@@ -226,27 +226,27 @@ public theorem mul_run {j : Nat} (hj : j < 6) :
 public theorem mul_advance {j : Nat} (hj : j < 6) :
     mulOffset j + (mulBlock j).length = advanceOffset j := by
   match j, hj with
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ => decide
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ => native_decide
 
 public theorem spill_init : Rebind (after (mulBlock 0) (mulStart 0)) (L 184) (.reg .rsi) := by
-  decide +kernel
+  native_decide
 
 public theorem spill_mid :
     Rebind (after (mulBlock 1) (mulStart 1)) (L 176) (.reg .r14) ∧
-    Rebind (after (mulBlock 1) (mulStart 1)) (L 72) (.reg .r12) := by decide +kernel
+    Rebind (after (mulBlock 1) (mulStart 1)) (L 72) (.reg .r12) := by native_decide
 
 public theorem spill_low : Rebind (after (mulBlock 3) (mulStart 3)) (L 192) (.reg .r15) := by
-  decide +kernel
+  native_decide
 
 public theorem b9_ok :
     RegsAre (after b9 (postMulS 5)) [(.rsp, .ptr 0 8), (.r8, L 160),
       (.r10, addS (L 64) (.lit 1)), (.rcx, addS (.lit 24) (L 80))] ∧
     InFrame (after b9 (postMulS 5)) 352 ∧
     WrE (after b9 (postMulS 5)) (woff 5) (L 16) (L 24) (L 32) ∧
-    KeepW (after b9 (postMulS 5)) (kfo ++ weightsExcept 5) := by decide +kernel
+    KeepW (after b9 (postMulS 5)) (kfo ++ weightsExcept 5) := by native_decide
 
 public theorem b13_ok : restores slots F (after b13 mS) = true ∧ (after b13 mS).mem = [] := by
-  decide +kernel
+  native_decide
 
 public theorem b0_run : exec b0 entryS = some (after b0 entryS,
     .cond (.cmp .eq .W64 (.bin .and .W64 (.reg .r9) (.reg .r9)) (.lit 0)) label_5) := run_b0
@@ -266,15 +266,15 @@ public theorem b12_run : exec b12 copyS = some (after b12 copyS, .call "memcpy")
 public theorem b13_run : exec b13 mS = some (after b13 mS, .ret (.load 0 F 8)) := run_b13
 
 public theorem b1_keeps : keepsRegs htS (after b1 htS) (.rsp :: freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b9_keeps : keepsRegs (postMulS 5) (after b9 (postMulS 5)) (.rsp :: freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b10_keeps : keepsAll ptS (after b10 ptS) (freeRegs slots) = true ∧
-    ∀ r ∈ [.r8, .rcx, .r10], (after b10 ptS).reg r = some (.reg r) := by decide +kernel
+    ∀ r ∈ [.r8, .rcx, .r10], (after b10 ptS).reg r = some (.reg r) := by native_decide
 
 public theorem b11_keeps : keepsAll eqS (after b11 eqS) (freeRegs slots) = true ∧
-    ∀ r ∈ [.r8, .rcx, .r10], (after b11 eqS).reg r = some (.reg r) := by decide +kernel
+    ∀ r ∈ [.r8, .rcx, .r10], (after b11 eqS).reg r = some (.reg r) := by native_decide
 
 end NativeRustcVmX64.Tables.TableWeights

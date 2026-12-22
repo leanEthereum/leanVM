@@ -45,7 +45,7 @@ theorem ofBits_two_pow_mul {s v : ℕ} (h : 2 ^ s * v < 2 ^ 64) :
   have hs : s < 64 := by
     by_contra hs
     have : 2 ^ 64 ≤ 2 ^ s * v :=
-      le_trans (Nat.pow_le_pow_right (by decide) (Nat.le_of_not_lt hs)) (Nat.le_mul_of_pos_right _ hv)
+      le_trans (Nat.pow_le_pow_right (by native_decide) (Nat.le_of_not_lt hs)) (Nat.le_mul_of_pos_right _ hv)
     omega
   apply K.toBF_injective
   rw [K.toBF_mul, K.toBF_ofBits, K.toBF_ofBits, K.toBF_ofBits]
@@ -72,7 +72,7 @@ theorem g_pow_eq_ofBits {a : ℕ} (h : a < 64) : g ^ a = K.ofBits (2 ^ a) := by
   | zero => rfl
   | succ a ih =>
     rw [pow_succ', ih (by omega), g, show K.ofBits 0x2 = K.ofBits (2 ^ 1) from rfl,
-      ofBits_two_pow_mul (by rw [← pow_add]; exact Nat.pow_lt_pow_right (by decide) (by omega)),
+      ofBits_two_pow_mul (by rw [← pow_add]; exact Nat.pow_lt_pow_right (by native_decide) (by omega)),
       ← pow_add, add_comm]
 
 end

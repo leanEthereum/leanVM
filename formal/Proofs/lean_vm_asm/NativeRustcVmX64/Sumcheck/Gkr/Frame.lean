@@ -109,15 +109,15 @@ variable [Labels] {v : Variant} {a : NativeRustcVm.Region} {s : TState} {x : EW}
   {n : Nat} {m0 m m' : MachineData} {i : Nat} {ret : BitVec 64}
 
 omit [Labels] in
-lemma slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
+lemma slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
 omit [Labels] in
-lemma slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+lemma slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 omit [Labels] in
-lemma slots_shape : ∀ p ∈ slots, 208 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+lemma slots_shape : ∀ p ∈ slots, 208 ≤ p.1 ∧ p.1 + 8 ≤ F := by native_decide
 omit [Labels] in
-lemma argN_pos (v : Variant) : 0 < argN v := by cases v <;> decide
+lemma argN_pos (v : Variant) : 0 < argN v := by cases v <;> native_decide
 omit [Labels] in
-lemma roundsArg_lt (v : Variant) : roundsArg v < argN v := by cases v <;> decide
+lemma roundsArg_lt (v : Variant) : roundsArg v < argN v := by cases v <;> native_decide
 omit [Labels] in
 lemma stable_cs {r : Reg64} (hr : r ∈ stable v) : calleeSaved r = true := by
   cases v <;> exact (by decide : ∀ r ∈ stable _, calleeSaved r = true) r hr
@@ -168,9 +168,9 @@ omit [Labels] in
 lemma Words.keep (hw : Words v m0 n m.dmem)
     (h : ∀ o w, 8 ≤ o → o + 8 ≤ 56 → WordAt m.dmem (off (f m0) o) w → WordAt m'.dmem (off (f m0) o) w) :
     Words v m0 n m'.dmem := by
-  refine ⟨h _ _ (by decide) (by decide) hw.out, h _ _ (by decide) (by decide) hw.t,
-    h _ _ ?_ ?_ hw.point, h _ _ (by decide) (by decide) hw.len, h _ _ ?_ ?_ hw.extra, h _ _ ?_ ?_ hw.limit⟩ <;>
-    cases v <;> decide
+  refine ⟨h _ _ (by native_decide) (by native_decide) hw.out, h _ _ (by native_decide) (by native_decide) hw.t,
+    h _ _ ?_ ?_ hw.point, h _ _ (by native_decide) (by native_decide) hw.len, h _ _ ?_ ?_ hw.extra, h _ _ ?_ ?_ hw.limit⟩ <;>
+    cases v <;> native_decide
 
 lemma Words.block {rest ret A} (hw : Words v m0 n m.dmem)
     (hwf : (frameEnv m0 m F rest (fun _ ↦ 0) ret).WF)
@@ -217,7 +217,7 @@ lemma slotArg (h : Input .gkr a s x pt n m0) (hf : Fr .gkr m0 n 8 m) :
     WordAt m.dmem (ap m0) (UInt64.ofBitVec (stackArg m0 0)) := by
   have hr := args_readable h.args (argN_pos .gkr)
   have hn : (ap m0).toNat + 16 ≤ 2 ^ 64 := hr.2
-  have hw := stackArg_wordAt h.args (i := 0) (by decide)
+  have hw := stackArg_wordAt h.args (i := 0) (by native_decide)
   rw [Nat.mul_zero, off_zero] at hw
   refine NativeRustcVm.BytesAt.of_sameOutside hw hf.same fun j hj hq ↦ ?_
   rw [NativeRustcVm.length_wordBytes] at hj
@@ -245,9 +245,9 @@ lemma slots_eval (h : Input v a s x pt n m0) (hf : Fr v m0 n 8 m) (w : Words v m
 lemma span_eval {rs ret} (h : reg m .rax = BitVec.ofNat 64 n) :
     span.eval (frameEnv m0 m F rs (fun _ ↦ 0) ret) = BitVec.ofNat 64 (24 * n) := by
   simp only [span, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-  rw [show m.regs.get64 .rax = _ from h, show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by decide]
+  rw [show m.regs.get64 .rax = _ from h, show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by native_decide]
   change ((BitVec.ofNat 64 n <<< (3 : Nat)) + (BitVec.ofNat 64 n <<< (3 : Nat)) * BitVec.ofNat 64 2) = _
-  rw [BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 3 = BitVec.ofNat 64 8 by decide, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+  rw [BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 3 = BitVec.ofNat 64 8 by native_decide, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
   exact congrArg (BitVec.ofNat 64) (by omega)
 
 end

@@ -101,19 +101,19 @@ theorem from11 (hp : Placed code k)
   have hts2 : TStateAt st2.data.dmem (tA m0) a s1 :=
     ts_keep h hts1 (hm2.kept hwf2) hs2 fun q hq ↦ .inl (hq.elim c.inRange_frame False.elim)
   have hat := at0 h hb2
-  have hout := c.outOk_frame hat le_bl (o := 8) (n := 8 * nTables) (by omega) (by rw [nTables_eq_six]; decide)
+  have hout := c.outOk_frame hat le_bl (o := 8) (n := 8 * nTables) (by omega) (by rw [nTables_eq_six]; native_decide)
   have hpre : BuildLayoutPre bc st2.data := by
     simp only [BuildLayoutPre]
     rw [edx, ecx, edi]
     refine ⟨c.stackOk hat le_bl, rodata_call h hb2 le_bl, hsize, ⟨hout.1, hout.2.1⟩,
       hout.2.2.2.2.1, ⟨Mapped.keeps hlr.1 hat.kept, hlr.2⟩, c.apart hat le_bl hlo, hlrod,
-      Apart.symm' (c.apart_of_stack hlo (o := 8) (k := 8 * nTables) (by rw [nTables_eq_six]; decide)), ?_⟩
+      Apart.symm' (c.apart_of_stack hlo (o := 8) (k := 8 * nTables) (by rw [nTables_eq_six]; native_decide)), ?_⟩
     apply got_callee (pre_got h)
       (fun l hl => got_bytes h hb2 l (by simp_all)) hat.sp c.spN le_bl
     intro l hl a' ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl
-    · exact got_apart_frame (pre_got h) c.stack (by simp_all) F_le (by dsimp only; rw [nTables_eq_six]; decide)
+    · exact got_apart_frame (pre_got h) c.stack (by simp_all) F_le (by dsimp only; rw [nTables_eq_six]; native_decide)
     · exact ((pre_got h).1 l (by simp_all)).2.2.2 _ (by simp)
   refine call_then hpc2 (hbl bc) hpre fun st3 hpc3 hrsp3 hq3 ↦ ?_
   simp only [BuildLayoutPost] at hq3

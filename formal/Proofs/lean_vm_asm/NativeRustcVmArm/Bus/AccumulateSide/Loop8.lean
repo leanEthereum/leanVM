@@ -37,7 +37,7 @@ private theorem advanceHead {m : MachineData} {j : Nat}
   have he := hs.hd _ (List.mem_map_of_mem hp)
   change tval (rs0 m0) m p.1 = _ at he
   have hsmall : p.2 < 38 ∨ p.2 = 47 := of_decide_eq_true (List.all_eq_true.mp
-    (show tableHead.all (fun p ↦ decide (p.2 < 38 ∨ p.2 = 47)) = true by decide) p hp)
+    (show tableHead.all (fun p ↦ decide (p.2 < 38 ∨ p.2 = 47)) = true by native_decide) p hp)
   exact he.trans (advanceValue hsmall)
 
 /-- `b33` performs the three XORs, reloads the scratch and beta cursors, and decides whether
@@ -57,9 +57,9 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let B := BA L rows bl
   let env := Env.ofMachine m [(base m0 F, F)]
   have hwf := wf0 h hst.fr.kept
-  have hh := hst.lift (by decide) 0 []
+  have hh := hst.lift (by native_decide) 0 []
   have hv : (Sym.load 0 144 8).eval env = (bl.length - j).toUInt64.toBitVec := by
-    rw [Holds.evc hh (i := 33) (by decide)]
+    rw [Holds.evc hh (i := 33) (by native_decide)]
     change (B.size - j).toUInt64.toBitVec = _
     rw [BA_size]
   have hlim := tableCountBound h
@@ -75,7 +75,7 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let D := nextHead.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
     (b33_in_code.trans hp.1 (by simp [b33])) run_b33 hst.fr hh hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := D) (E := E) (by decide) (by decide) ?_ ?_
+    rfl (by native_decide) (D' := D) (E := E) (by native_decide) (by native_decide) ?_ ?_
   · intro st hs p hp
     have h0 := tableLocalWord ht.limb0
     have h1 : (Sym.load 0 232 8).eval env = (pterm SL m0 B j).c1.toBitVec :=
@@ -84,19 +84,19 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       tableLocalWord (by simpa only [frameWord, NativeRustcVm.addr_add_add] using ht.limb2)
     simp only [E, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl <;> dsimp only [Prod.fst, Prod.snd]
-    · rw [tval_reg_of hs rfl, ofBitVec_eor, h0, Holds.evc hh (i := 30) (by decide)]
+    · rw [tval_reg_of hs rfl, ofBitVec_eor, h0, Holds.evc hh (i := 30) (by native_decide)]
       change _ = (stAt Fm m0.regs.X3.toNat B SL (wA m0) (betaA m0) (ptA m0) (j + 1)).2.c0
       rw [stAt_succ]
       change _ = ((sta SL m0 B Fm j).2 + pterm SL m0 B j).c0
       rw [add_c0, UInt64.xor_comm, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec]
       rfl
-    · rw [tval_reg_of hs rfl, ofBitVec_eor, h1, Holds.evc hh (i := 31) (by decide)]
+    · rw [tval_reg_of hs rfl, ofBitVec_eor, h1, Holds.evc hh (i := 31) (by native_decide)]
       change _ = (stAt Fm m0.regs.X3.toNat B SL (wA m0) (betaA m0) (ptA m0) (j + 1)).2.c1
       rw [stAt_succ]
       change _ = ((sta SL m0 B Fm j).2 + pterm SL m0 B j).c1
       rw [add_c1, UInt64.xor_comm, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec]
       rfl
-    · rw [tval_reg_of hs rfl, ofBitVec_eor, h2, Holds.evc hh (i := 32) (by decide)]
+    · rw [tval_reg_of hs rfl, ofBitVec_eor, h2, Holds.evc hh (i := 32) (by native_decide)]
       change _ = (stAt Fm m0.regs.X3.toNat B SL (wA m0) (betaA m0) (ptA m0) (j + 1)).2.c2
       rw [stAt_succ]
       change _ = ((sta SL m0 B Fm j).2 + pterm SL m0 B j).c2
@@ -109,11 +109,11 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [tval_reg_of hs rfl]
       rfl
   · intro st hs pc hf
-    have hG' := forms_wrOk h (.inl rfl) hs hwf (by decide) hG
+    have hG' := forms_wrOk h (.inl rfl) hs hwf (by native_decide) hG
     let c := SBool.not (.cmp .eq .W64 (.load 0 144 8) (.lit 1))
     have he : c.eval env = decide (j + 1 < bl.length) := by
       change (!(SBool.cmp .eq .W64 (.load 0 144 8) (.lit 1)).eval env) = _
-      rw [cmp_eq_lit env hv (by decide), hn]
+      rw [cmp_eq_lit env hv (by native_decide), hn]
       by_cases hj' : j + 1 < bl.length
       · have : bl.length - j ≠ 1 := by omega
         simp [hj', this]
@@ -126,12 +126,12 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       cases st with | mk data ptr =>
         dsimp at pc
         subst ptr
-        exact again data hj' (advanceHead ⟨hf.fr, Holds.sub hf.hd (by decide)⟩) hG'
+        exact again data hj' (advanceHead ⟨hf.fr, Holds.sub hf.hd (by native_decide)⟩) hG'
     · rw [ite_eq_right (by simp [hj']), Nat.add_assoc, b33_next] at pc
       cases st with | mk data ptr =>
         dsimp at pc
         subst ptr
-        exact done data (by omega) ⟨hf.fr, Holds.sub hf.hd (by decide)⟩ hG'
+        exact done data (by omega) ⟨hf.fr, Holds.sub hf.hd (by native_decide)⟩ hG'
 
 /-- The non-branching latch path jumps past the unreachable invalid-count case. -/
 theorem tableExitJump (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -141,10 +141,10 @@ theorem tableExitJump (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b36Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b34Offset)⟩ := by
   have hwf := wf0 h hst.fr.kept
-  have hh := hst.lift (by decide) 0 []
+  have hh := hst.lift (by native_decide) 0 []
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
     (b34_in_code.trans hp.1 (by simp [b34])) run_b34 hst.fr hh hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := tableExit) (E := []) (by decide) (by decide)
+    rfl (by native_decide) (D' := tableExit) (E := []) (by native_decide) (by native_decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
   change st.pc = Labels.label ".LAccumulateSide_19" at pc

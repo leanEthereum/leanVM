@@ -118,7 +118,7 @@ theorem nodupB_sound : ∀ {l : List ℕ} {s : ℕ}, nodupB l s = true → l.Nod
       refine ⟨fun e ↦ ?_, this.1⟩
       subst e
       rw [Nat.testBit_two_pow_self] at this
-      exact absurd this.2 (by decide)
+      exact absurd this.2 (by native_decide)
     refine ⟨List.nodup_cons.2 ⟨fun hm ↦ (hb a hm).1 rfl, ha⟩, fun b hb' ↦ ?_⟩
     rcases List.mem_cons.1 hb' with rfl | hb'
     · exact h.1
@@ -168,7 +168,7 @@ open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.EndExec
 /-- The guest's program as every certificate's environment has it, but the signatures. -/
 noncomputable def guestE0 : Env := ⟨Data.powTree, Data.jtTrie, CoreMode.jtLo, CoreMode.jtHi, .nil, CoreMode.haltPc⟩
 
-theorem jt_guest : ∀ d e, Data.jtTrie.get d = some e → e < 2 ^ 62 := jt_lt_of (by decide +kernel)
+theorem jt_guest : ∀ d e, Data.jtTrie.get d = some e → e < 2 ^ 62 := jt_lt_of (by native_decide)
 
 /-- **The certificates closed**, from each one's facts. -/
 theorem modeCerts_of {Ks : List Cert} {Km : Cert} {tab : List CoreMode.HcEnt} {T : List CoreMode.CFun}
@@ -189,7 +189,7 @@ theorem modeCerts_of {Ks : List Cert} {Km : Cert} {tab : List CoreMode.HcEnt} {T
     exact ⟨(hst K hK).pows, (hst K hK).jt, h1, h2, h3⟩
   pows := PowTree.ok_of_okW Checked.powTree_ok
   jt := jt_guest
-  halt := by show CoreMode.haltPc = _; rw [guest_logSize]; decide
+  halt := by show CoreMode.haltPc = _; rw [guest_logSize]; native_decide
   main := hm
   mainF := hmF
   mainRet := not_ret_of hmR

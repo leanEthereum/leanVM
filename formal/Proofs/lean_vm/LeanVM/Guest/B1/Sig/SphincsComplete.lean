@@ -54,10 +54,10 @@ def sphValOk (v : V) : Bool :=
 
 /-- **The values of `sphSeg`**: the claim's pointer, the window table, and those it defines. -/
 theorem sph_frame : (Stmt.valsList sphSeg).all sphValOk = true := by
-  rw [← valsAllB_eq]; decide +kernel
+  rw [← valsAllB_eq]; native_decide
 
 /-- The pointer and the table lie below the values the segment defines. -/
-theorem sph_pre_lo : sphSigner.idx < sphLo ∧ sphBb.idx < sphLo := by decide
+theorem sph_pre_lo : sphSigner.idx < sphLo ∧ sphBb.idx < sphLo := by native_decide
 
 /-- The valuation taking `sphMap.sig ρ` on `sphLo ..< sphHi` and `σ` elsewhere. -/
 noncomputable def sphPatch (σ : Val) (ρ : SphName → E) : Val := fun v =>
@@ -115,7 +115,7 @@ noncomputable def sphCallsChk : Bool :=
         sphArgsOk r ((spLayerRetNames l).map .v)
     | none => false
 
-theorem sph_calls_chk : sphCallsChk = true := by decide +kernel
+theorem sph_calls_chk : sphCallsChk = true := by native_decide
 
 theorem sphArgsOk_map {σ' : Val} {ρ : SphName → E}
     (hσ : ∀ k, sphLo ≤ k → k < sphHi → σ' (.n k) = sphMap.sig ρ (.n k)) (hb : σ' sphBb = ρ .bb) :
@@ -173,7 +173,7 @@ theorem sph_tab_terms :
       (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#5")).1.eqb (.mul (.v .bb) (.v (.junk 3))) &&
       (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#11")).1.eqb (.mul (.v .bb) (.v (.junk 4))) &&
       (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#18")).1.eqb (.mul (.v .bb) (.v (.junk 1)))) =
-      true := by decide +kernel
+      true := by native_decide
 
 /-- **The window table's pointers at names' words** are the table's words below `256` when the
 digest's hinted bytes `junk[1]` to `junk[4]` are exponents below `256`. -/
@@ -200,7 +200,7 @@ noncomputable def slLoad : Atom → Bool
       (List.range 4).any fun j => (slMap.e idx).1.eqb (.mul (.v .bb) (.v (.ctr j)))
   | _ => true
 
-theorem sl_atoms_ok : (atomsOf Fn.«sp_layer».core.body.dropLast).all slLoad = true := by decide +kernel
+theorem sl_atoms_ok : (atomsOf Fn.«sp_layer».core.body.dropLast).all slLoad = true := by native_decide
 
 theorem loadAddr?_some {σ : Val} {e : Ev} {A : K} (h : Ev.loadAddr? σ e = some A) :
     ∃ d p off, e = .atom (.load d p off) ∧ A = (σ p).limb 0 * addressOfIndex off := by

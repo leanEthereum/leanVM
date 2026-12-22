@@ -94,7 +94,7 @@ noncomputable def mainCOk : Bool :=
   (chk 0 mFlatE).isSome &&
   (atomsIn mFlat).all (fun a => !needsSide a || mSideOk a)
 
-theorem mainc_ok : mainCOk = true := by decide +kernel
+theorem mainc_ok : mainCOk = true := by native_decide
 
 /-- The listed statements of `mOrcStmts`. -/
 def mOrcStmtsL : List Stmt :=

@@ -131,21 +131,21 @@ def glCallS (p o : ℕ) : Stmt := .callIf (.n (glCI p)) (glLoopName p o) (glArgs
 
 private theorem glLayer_bodyB : ∀ p < 4, ∀ o < 2,
     stmtsEqb (glLayerFn p o).body (glLA1 p o ++ [glCallS p o] ++ glLA2 p o ++ [.ret []]) = true := by
-  decide +kernel
+  native_decide
 
 theorem glLayer_body {p o : ℕ} (hp : p < 4) (ho : o < 2) :
     (glLayerFn p o).body = (glLA1 p o ++ [glCallS p o] ++ glLA2 p o) ++ [.ret []] :=
   stmtsEqb_sound (glLayer_bodyB p hp o ho)
 
 private theorem glLayer_paramsB : ∀ p < 4, ∀ o < 2, (glLayerFn p o).params = (List.range 7).map V.n := by
-  decide +kernel
+  native_decide
 
 theorem glLayer_params {p o : ℕ} (hp : p < 4) (ho : o < 2) :
     (glLayerFn p o).params = (List.range 7).map V.n :=
   glLayer_paramsB p hp o ho
 
 private theorem glLayer_loopB : ∀ p < 4, ∀ o < 2, coreProgram.loop (glLayerName p o) = false := by
-  decide +kernel
+  native_decide
 
 theorem glLayer_loop {p o : ℕ} (hp : p < 4) (ho : o < 2) : coreProgram.loop (glLayerName p o) = false :=
   glLayer_loopB p hp o ho
@@ -161,7 +161,7 @@ theorem allAtoms_of_glAtomsB {l : List Stmt} (h : glAtomsB l = true) : AllAtoms 
   | _ => simp at this
 
 private theorem glLA_atomsB : ∀ p < 4, ∀ o < 2, glAtomsB (glLA1 p o) = true ∧ glAtomsB (glLA2 p o) = true := by
-  decide +kernel
+  native_decide
 
 theorem glLA1_atoms {p o : ℕ} (hp : p < 4) (ho : o < 2) : AllAtoms (glLA1 p o) :=
   allAtoms_of_glAtomsB (glLA_atomsB p hp o ho).1
@@ -175,7 +175,7 @@ private theorem glLayer_shapeB : ∀ p < 4, ∀ o < 2,
         [(.n (glHA p), .n (glHR p)), (.n (glNA p o), .n (glNA p o - 16))] ∧
       (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Main.Stmt.allocSz = [] ∧
       (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).all noLoadIte = true := by
-  decide +kernel
+  native_decide
 
 theorem glLayer_addrS {p o : ℕ} (hp : p < 4) (ho : o < 2) :
     (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Main.Stmt.addrS =
@@ -235,7 +235,7 @@ def glNeed (p o : ℕ) : List Atom := glNeedC p o ++ glNeedT p
 
 private theorem glNeedB : ∀ p < 4, ∀ o < 2,
     (glNeed p o).all (fun a ↦ (glLA1 p o ++ glLA2 p o).any fun s ↦ stmtEqb s (.atom a)) = true := by
-  decide +kernel
+  native_decide
 
 theorem glNeed_mem {p o : ℕ} (hp : p < 4) (ho : o < 2) {a : Atom} (ha : a ∈ glNeed p o) :
     Stmt.atom a ∈ glLA1 p o ++ glLA2 p o := by
@@ -261,7 +261,7 @@ def glLoadOk (p o : ℕ) (q : V × ℕ) : Bool :=
 
 private theorem glLoadsB : ∀ p < 4, ∀ o < 2,
     ((glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Stmt.loadS).all (glLoadOk p o) = true := by
-  decide +kernel
+  native_decide
 
 theorem glLayer_loads {p o : ℕ} (hp : p < 4) (ho : o < 2) {q : V × ℕ}
     (hq : q ∈ (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Stmt.loadS) : glLoadOk p o q = true :=

@@ -71,15 +71,15 @@ public theorem exit_b0 : exec b0 tsS = some (after b0 tsS,
 public theorem ok_b0 : keeps tsS (after b0 tsS) = true ∧ (after b0 tsS).mem = [] ∧
     (after b0 tsS).reg .rax = some (.load 0 376 8) ∧
     (∀ r ∈ allRegs, r ≠ .rax → (after b0 tsS).reg r = tsS.reg r) := by
-  decide +kernel
-public theorem body_b2 : BodyOk (after (b2.take 14) bodyS) := by decide +kernel
-public theorem none_b1 : NoneOk (after (b1.take 2) noneS) := by decide +kernel
+  native_decide
+public theorem body_b2 : BodyOk (after (b2.take 14) bodyS) := by native_decide
+public theorem none_b1 : NoneOk (after (b1.take 2) noneS) := by native_decide
 public theorem ok_ret : exec (b2.drop 14) retS =
       some (after (b2.drop 14) retS, .ret (.load 0 0 8)) ∧
     exec (b1.drop 2) retS = some (after (b1.drop 2) retS, .ret (.load 0 0 8)) ∧
     EpiOk 0 [] (after (b2.drop 14) retS) = true ∧ (after (b2.drop 14) retS).mem = [] ∧
     EpiOk 0 [] (after (b1.drop 2) retS) = true ∧ (after (b1.drop 2) retS).mem = [] :=
   ⟨run_b2r.trans (by rw [after_eq run_b2r]), run_b1r.trans (by rw [after_eq run_b1r]),
-    by decide +kernel⟩
+    by native_decide⟩
 
 end NativeRustcVmX64.Transcript.BackDigest

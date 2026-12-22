@@ -202,7 +202,7 @@ theorem done47 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState
     rw [hrcx, leafAt_size, toNat_ofNat_lt (by have : rows.zeros + rows.row ≤ 64 := fd.hW; omega)]
 
 omit [Host] in
-theorem storeS_some : ∀ r ∈ allRegs, (storeS.reg r).isSome := by decide
+theorem storeS_some : ∀ r ∈ allRegs, (storeS.reg r).isSome := by native_decide
 
 /-- **`b46`**: the last word, RDX, stored at R12. -/
 theorem at46 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} {t : Nat}
@@ -239,7 +239,7 @@ theorem at46 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} 
     exact hx
 
 omit [Host] in
-theorem tailS_some : ∀ r ∈ allRegs, (tailS.reg r).isSome := by decide
+theorem tailS_some : ∀ r ∈ allRegs, (tailS.reg r).isSome := by native_decide
 
 omit [Host] in
 theorem beq_self_reg (r : Reg64) : (r == r) = true := by cases r <;> rfl

@@ -62,7 +62,7 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
   refine every_node_of_exact (Ts := (D.kidsA fs cert A fp).map fun _ => exT rd) find_vk hw
     (vk_pathExact rd σ _ _ hw hes htop) hv ?_ (fun T hT t hTt => ?_) (hc ▸ hK)
   · rw [hc, List.length_map, flatCalls, List.length_map, vkPre_callSF, VkData.kidsA, VkData.kids_length]
-    decide
+    native_decide
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact hTt
 
@@ -70,9 +70,9 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
 theorem plain_fs : LeanVM.Guest.B2C.fs (plainName 4) ≤ 172 ∧ LeanVM.Guest.B2C.fs (plainName 6) ≤ 244 := by
   show LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L4» ≤ 172 ∧
     LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L6» ≤ 244
-  rw [fs_idx (j := idx% «keccak_plain_rounds__L4») (by decide +kernel),
-    fs_idx (j := idx% «keccak_plain_rounds__L6») (by decide +kernel)]
-  decide +kernel
+  rw [fs_idx (j := idx% «keccak_plain_rounds__L4») (by native_decide),
+    fs_idx (j := idx% «keccak_plain_rounds__L6») (by native_decide)]
+  native_decide
 
 /-- **`verify_keccak` is complete, placed, within `vkBound` words at `B2C.fs`, by a tree exact at
 every node**, given the deployed certificates' facts: the frame runs fit their frames

@@ -92,15 +92,15 @@ theorem store (hp : Placed code k) (hF : Facts m0) {c : Nat} {st : MachineState}
     have hpb2 : NativeRustcVm.NoWrap (pp m0) 5040 := hpb.2
     rw [inRange_iff' hpb2]
     omega
-  have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by decide) hwf hm1 hok (L := 4304)
-    (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨hinR q (hin q h), hF.R_frame (hinR q (hin q h))⟩
+  have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by native_decide) hwf hm1 hok (L := 4304)
+    (by native_decide) slots_ge slots_le fun q h ↦ Or.inl ⟨hinR q (hin q h), hF.R_frame (hinR q (hin q h))⟩
   have hsame : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (NativeRustcVm.InRange a 24) :=
     fun q hq ↦ hm1.get?_mem0 hwf fun h ↦ hq (hin q h)
   -- the words kept: the frame's, the other columns'
   have kf : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 4352 →
       WordAt st.data.dmem (off (fb m0) o) v → WordAt st1.data.dmem (off (fb m0) o) v :=
     fun ho h ↦ word_keep h hsame fun i hi h' ↦ hF.R_frame (hinR _ h')
-      (fb_in hF.stack (by decide) (by omega))
+      (fb_in hF.stack (by native_decide) (by omega))
   have kp : ∀ {c' : Nat} {P : Option Placement}, c' < c →
       PlacementWAt st.data.dmem (off (pp m0) (24 * c')) P →
       PlacementWAt st1.data.dmem (off (pp m0) (24 * c')) P := by
@@ -126,9 +126,9 @@ theorem store (hp : Placed code k) (hF : Facts m0) {c : Nat} {st : MachineState}
       rw [off_zero] at this
       exact ⟨this, h2, h3, kw (by omega) h4, kw (by omega) h5⟩
   -- the new words
-  have w0 := wordAt_write hm1 (r := 0) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hws t ht)
-  have w8 := wordAt_write hm1 (r := 0) (o := 8) rfl (by decide) hwc
-  have w16 := wordAt_write hm1 (r := 0) (o := 16) rfl (by decide) hwd
+  have w0 := wordAt_write hm1 (r := 0) (o := 0) rfl (by native_decide) (fun t ht ↦ by simpa using hws t ht)
+  have w8 := wordAt_write hm1 (r := 0) (o := 8) rfl (by native_decide) hwc
+  have w16 := wordAt_write hm1 (r := 0) (o := 16) rfl (by native_decide) hwd
   rw [off_zero] at w0
   have hnew : PlacementWAt st1.data.dmem a (plF (κ m0) c) := by
     cases hP : plF (κ m0) c with

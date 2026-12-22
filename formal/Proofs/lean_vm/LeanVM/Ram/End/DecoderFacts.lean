@@ -53,10 +53,10 @@ noncomputable def decoderFacts (hD : DecoderObligations) :
   supported := decoderProgram_supported
   size_le := by
     rw [decoderProgram_size]
-    decide
+    native_decide
   layout := by
     rw [decoderProgram_layout]
-    decide
+    native_decide
   price t := decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray
   spec _ _ hv := ⟨_, decoderProgram_spec hv⟩
   price_le := decoder_price_le hD

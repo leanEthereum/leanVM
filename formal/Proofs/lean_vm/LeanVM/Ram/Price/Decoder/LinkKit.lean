@@ -100,10 +100,10 @@ theorem words_of_all {l : List ℕ} (h : (l.all fun x ↦ decide (x < 2 ^ 64)) =
     exact of_decide_eq_true (List.all_eq_true.1 h _ (List.getElem_mem (by simpa using hi)))
   · exact Nat.two_pow_pos 64
 
-theorem gLoTab_words : Words gLoTab := words_of_all (l := Guest.Fast.gLanes) (by decide +kernel)
+theorem gLoTab_words : Words gLoTab := words_of_all (l := Guest.Fast.gLanes) (by native_decide)
 
 theorem gHiTab_words : Words gHiTab :=
-  words_of_all (l := Guest.Fast.gHiLanes) (by decide +kernel)
+  words_of_all (l := Guest.Fast.gHiLanes) (by native_decide)
 
 /-- **`g^c`**: for `c < 2^14` two tables' entries and a product, else by squaring. -/
 theorem cellPow_le {c k : ℕ} (hc : c < 2 ^ k) (hk : k ≤ 64) :

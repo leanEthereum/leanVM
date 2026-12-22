@@ -43,17 +43,17 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem eqc_exactFree : ExactFreeG fn_idx% «eq_prefix_chain» :=
-  exactFreeG_of (j := idx% «eq_prefix_chain») (by decide +kernel)
+  exactFreeG_of (j := idx% «eq_prefix_chain») (by native_decide)
 
 theorem l15_exactFree : ExactFreeG fn_idx% «check_opening_terminal_loop0» :=
-  exactFreeG_of (j := idx% «check_opening_terminal_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «check_opening_terminal_loop0») (by native_decide)
 
 theorem st_exactFree : ExactFreeG fn_idx% «selector_tables» :=
-  exactFreeG_of (j := idx% «selector_tables») (by decide +kernel)
+  exactFreeG_of (j := idx% «selector_tables») (by native_decide)
 
 /-- The terminal's own computed hints are pinned by the next atom: it has none. -/
 theorem term_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «check_opening_terminal»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- Every node of a tree exact on the memory. -/
 def everyE : Reader → Tree → Prop := fun rd t => t.Every (ExactAt coreProgram rd)
@@ -256,14 +256,14 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   have hO : ∀ c, D.OF.getD c 0 < 2 ^ layout.stackLog := fun c ↦ by
     rw [hOF]
     exact lt_of_lt_of_le (stackOffsets_lt D.KC c)
-      (Nat.pow_le_pow_right (by decide) (by rw [hLdef]; omega))
+      (Nat.pow_le_pow_right (by native_decide) (by rw [hLdef]; omega))
   have hk6 : (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights).take 6 =
       [layout.logMemory, layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode,
         D.τ + 6] := by
     rw [hτD]; exact kappas_small hHL
   have hK4 : D.KC.getD 5 0 = D.τ + 6 := by
-    rw [hKC, committedKappas_small hkap (by decide), ← getD_take_nat (n := 6) (by decide), hk6]; rfl
-  have hK4L := hK 5 (by decide)
+    rw [hKC, committedKappas_small hkap (by native_decide), ← getD_take_nat (n := 6) (by native_decide), hk6]; rfl
+  have hK4L := hK 5 (by native_decide)
   rw [hK4] at hK4L
   have hst : ∀ rd, LowDef κ rd → MemL rd Lin →
       MemL rd (Tables.stLin B.pt B.pt1 (pt32 x) (pt132 x)) := fun rd hl hm q hq => by
@@ -288,7 +288,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   have hKC31 : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31 := fun c hc => by
     have := hK c hc; omega
   refine (completeAt_flatDepRBPR find_term term_not_loop κ Lin _ [] term_body' term_flat term_addrs
-    (by decide +kernel)
+    (by native_decide)
     [35, 35, 35, 31] (fun _ => termOwn D) (fun _ => ?_)
     (fun fp => termKids Lin D (fp + fs fn_idx% «check_opening_terminal»)) (termNames D)
     (termBs fs Beqc K15 Bcs Brs) termPsE (fun _ _ => True) (fun fp => termKids_names Lin D _)
@@ -308,7 +308,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   · refine termKids_completeBE κ hκ Lin D _ hreg' hbus f7 f4 f1 f2 f3 hgmu hgzc hglm hgtau hlm1
       hlm32 hKC31 (fun c hc => ?_)
       (fun rd hl hm => ?_) f8 f9 (fun rd hl hm => ?_) hEqc hL15 hCsF hrs
-    · refine ⟨lt_of_lt_of_le (hO c) (Nat.pow_le_pow_right (by decide) hSL28), ?_⟩
+    · refine ⟨lt_of_lt_of_le (hO c) (Nat.pow_le_pow_right (by native_decide) hSL28), ?_⟩
       rw [hOF]; exact Tables.dvd_stackOffset D.KC (by omega)
     · have P := hpre rd hl hm
       simp only [TermPre, termArgs] at P

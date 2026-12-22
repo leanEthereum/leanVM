@@ -53,7 +53,7 @@ theorem call10 (hp : Placed code k)
         walkBytecode (progOf m0 m0.regs.X1 m0.regs.X2) bus).run s)) st := by
   have hs := g.s
   have hF := frame_toNat g
-  have hN : verifyStackedOpeningStack ≤ 17984 := by decide
+  have hN : verifyStackedOpeningStack ≤ 17984 := by native_decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb17 hp) run_b17 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hm1' : Match (envOf m0 st.data) (after b17 callS) st1.data := by
@@ -109,7 +109,7 @@ theorem call10 (hp : Placed code k)
     rw [h26]; rfl
   have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec 332240 := hm1.regs .X7 (.ptr 1 332240) rfl
   have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec 336136 := by
-    have hb := Match.bytesAt_write hm1' (r := 0) (o := 0) (n := 8) rfl (by decide)
+    have hb := Match.bytesAt_write hm1' (r := 0) (o := 0) (n := 8) rfl (by native_decide)
       (v := .ptr 1 336136) fun i hi ↦ by rw [Nat.zero_add]; exact b17_arg i hi
     rw [eval_ptrW, ← wordBytes_byteOf (UInt64.ofBitVec _)] at hb
     unfold whirStackArg
@@ -127,11 +127,11 @@ theorem call10 (hp : Placed code k)
     NativeRustcVm.Tables.LayoutWAt.of_same (by
       show LayoutWAt st.data.dmem (m0.regs.X4.toBitVec + 0#64) L
       rwa [BitVec.add_zero])
-      (hsW (o := 0) (n := layoutBytes) (by decide) (by decide))
-  have hring1 := NativeRustcVm.Top.RingWAt.of_same hring (hsW (by decide) (by decide))
-  have hko1 := NativeRustcVm.Top.KeccakOutAt.of_same hko (hsW (by decide) (by decide))
-  have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by decide) (by decide))
-  obtain ⟨z, hz, hood1⟩ := NativeRustcVm.Top.OodAt.of_same hood (hsW (by decide) (by decide))
+      (hsW (o := 0) (n := layoutBytes) (by native_decide) (by native_decide))
+  have hring1 := NativeRustcVm.Top.RingWAt.of_same hring (hsW (by native_decide) (by native_decide))
+  have hko1 := NativeRustcVm.Top.KeccakOutAt.of_same hko (hsW (by native_decide) (by native_decide))
+  have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by native_decide) (by native_decide))
+  obtain ⟨z, hz, hood1⟩ := NativeRustcVm.Top.OodAt.of_same hood (hsW (by native_decide) (by native_decide))
   have hpre : VerifyStackedOpeningPre a s L target coeffs kp ks cs z ood.value st1.data := by
     have hin : ∀ {o n : Nat}, o < 801568 → o + n ≤ 332240 →
         WhirIn st1.data (off m0.regs.X4.toBitVec o) n verifyStackedOpeningStack ∧
@@ -139,8 +139,8 @@ theorem call10 (hp : Placed code k)
         NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 336136) whirBytes ∧
         NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 332240) scalesBytes :=
       fun ho hn ↦ ⟨⟨h1.readable g ho (by omega), h1.offStack g ho (by omega) hN⟩,
-        g.apartWT ho (by omega), g.apartW ho (by decide) (Or.inl (by omega)),
-        g.apartW ho (by decide) (Or.inl hn)⟩
+        g.apartWT ho (by omega), g.apartW ho (by native_decide) (Or.inl (by omega)),
+        g.apartW ho (by native_decide) (Or.inl hn)⟩
     unfold VerifyStackedOpeningPre vsoInputs NativeRustcVm.Whir.BasisAddrs.regions WhirT
     simp only [r0, r1, r3, r4, r5, r6, r7, harg, List.tail_cons, List.mem_cons, List.mem_nil_iff,
       or_false, forall_eq_or_imp, forall_eq, List.pairwise_cons, List.Pairwise.nil, and_true,
@@ -148,12 +148,12 @@ theorem call10 (hp : Placed code k)
     have hR := h1.rodataAt g hN
     refine ⟨⟨h1.stackOk g hN, hR.rcAt, hR, h1.tstateOk g hN, g.rt⟩, hts1, hroots, hop,
       hL1, hring1, hko1, hcl1, hood1, h1.readableSP g, h1.spApartT g,
-      h1.spApartW g (by decide) (by decide), h1.whirOut g (by decide) (by decide) hN,
-      h1.whirOut g (by decide) (by decide) hN,
-      g.apartW (by decide) (by decide) (by decide),
-      ⟨hin (by decide) (by decide), hin (by decide) (by decide), hin (by decide) (by decide),
-        hin (by decide) (by decide), hin (by decide) (by decide)⟩, ?_⟩
-    repeat' first | apply And.intro | exact g.apartW (by decide) (by decide) (by decide)
+      h1.spApartW g (by native_decide) (by native_decide), h1.whirOut g (by native_decide) (by native_decide) hN,
+      h1.whirOut g (by native_decide) (by native_decide) hN,
+      g.apartW (by native_decide) (by native_decide) (by native_decide),
+      ⟨hin (by native_decide) (by native_decide), hin (by native_decide) (by native_decide), hin (by native_decide) (by native_decide),
+        hin (by native_decide) (by native_decide), hin (by native_decide) (by native_decide)⟩, ?_⟩
+    repeat' first | apply And.intro | exact g.apartW (by native_decide) (by native_decide) (by native_decide)
   refine call_then hpc1 (hvso a s L target coeffs kp ks cs z ood.value) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hnext, hch, hsv⟩ := hpost
   have hclaims : stackClaims L target kp coeffs cs z ood.value =
@@ -171,22 +171,22 @@ theorem call10 (hp : Placed code k)
       NativeRustcVm.Region.Holds, or_false, or_assoc] using hch
   have h2 : At m0 st2.data := h1.call g hch' hsv fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
-    · exact wr_w g (by decide) (by decide) hq
-    · exact wr_w g (by decide) (by decide) hq
+    · exact wr_w g (by native_decide) (by native_decide) hq
+    · exact wr_w g (by native_decide) (by native_decide) hq
     · exact wr_t g hq
     · exact wr_stk h1 g hN hq
-  have hbus2 := (hbus.of_same (hsW (by decide) (by decide))).of_same
-    (g.sameW hch' (by decide) (by decide) fun q hq ↦ by
+  have hbus2 := (hbus.of_same (hsW (by native_decide) (by native_decide))).of_same
+    (g.sameW hch' (by native_decide) (by native_decide) fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
-      · have := g.inW (by decide) (by decide) hq; omega
-      · have := g.inW (by decide) (by decide) hq; omega
+      · have := g.inW (by native_decide) (by native_decide) hq; omega
+      · have := g.inW (by native_decide) (by native_decide) hq; omega
       · have := g.inT hq; have := g.tw; omega
       · have := h1.inStk g hN hq; have := g.wS; omega)
   rw [run_bind_eq]
   generalize he : (verifyStackedOpening L.stackLog rate (#[ringSwitchClaim L target kp coeffs] ++
     cs.filterMap (·.onStack L) ++ #[ood])).run s = r at hx0 hnext ⊢
   have hpc18 : st2.pc = Host.addrOf (k + b18Offset) := hpc2.trans (by rw [Nat.add_assoc, b17_next])
-  refine branch hp g (hb18 hp) run_b18 (by decide) (by decide) h2 hpc18 (cbz_eval hx0) hx0
+  refine branch hp g (hb18 hp) run_b18 (by native_decide) (by native_decide) h2 hpc18 (cbz_eval hx0) hx0
     (fun hb ↦ by cases r with | none => rfl | some _ => cases hb) ?_
   intro hb st3 h3 _ hd hpc3
   obtain ⟨⟨⟨⟩, s'⟩, hr'⟩ := Option.isSome_iff_exists.mp hb

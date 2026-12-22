@@ -139,7 +139,7 @@ private def rhoPiSrc : List Nat :=
   [0, 6, 12, 18, 24, 3, 9, 10, 16, 22, 1, 7, 13, 19, 20, 4, 5, 11, 17, 23, 2, 8, 14, 15, 21]
 
 private theorem find_keccakPi : ∀ p < 25,
-    (List.range 25).reverse.find? (keccakPi · = p) = some (rhoPiSrc.getD p 0) := by decide
+    (List.range 25).reverse.find? (keccakPi · = p) = some (rhoPiSrc.getD p 0) := by native_decide
 
 -- Lane by lane, ρ and π's twenty-five writes read through `getElem_foldl_setIfInBounds` rather
 -- than unfolded.

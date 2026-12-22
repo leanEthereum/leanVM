@@ -20,6 +20,6 @@ is not closed, and the core's extensions follow.
 
 public section
 
-macro_rules | `(tactic| get_elem_tactic_extensible) => `(tactic| decide)
+macro_rules | `(tactic| get_elem_tactic_extensible) => `(tactic| native_decide)
 
 end

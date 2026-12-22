@@ -118,7 +118,7 @@ private theorem pre_climb (h : QueryOpeningsPre a s Q m0) (hf : BodyAt m0 d)
       sub_apart h (j + 1) hM.2.2.2.2.2⟩
   unfold ClimbLevelPre
   rw [h0, h1, h2, h3]
-  exact ⟨stackOk_callee h.1 hk sp frame_le (by decide) climb_stack_le, hrc, hts,
+  exact ⟨stackOk_callee h.1 hk sp frame_le (by native_decide) climb_stack_le, hrc, hts,
     TStateOk.callee hT sp h.1.2.1 frame_le climb_stack_le, rfl, hcap, hn,
     NativeRustcVm.NoWrap.sub hM.2.1 hbound,
     NativeRustcVm.Apart.mono oldStack le_rfl (Nat.add_le_add_left hsub _) le_rfl le_rfl,
@@ -160,7 +160,7 @@ theorem call_level (hpre : QueryOpeningsPre a s Q m0)
   have houtNW : NoWrap out (nodeBytes * queryCap) := NativeRustcVm.NoWrap.sub hM.2.1 (array_bound (j + 1))
   have htnw := hts.footprint.1.2
   have hsnw : NoWrap (stackBelow st.data climbLevelStack) climbLevelStack :=
-    frame_noWrap (stackOk_callee hpre.1 hf.frame.kept hf.frame.sp frame_le (by decide) climb_stack_le).2.1
+    frame_noWrap (stackOk_callee hpre.1 hf.frame.kept hf.frame.sp frame_le (by native_decide) climb_stack_le).2.1
   have hstk := fun q hq ↦ inRange_callee hf.frame.sp hpre.1.2.1 frame_le climb_stack_le (q := q) hq
   have hwork : ∀ q, R q → Work m0 q := by
     rintro q (hq | hq | hq)

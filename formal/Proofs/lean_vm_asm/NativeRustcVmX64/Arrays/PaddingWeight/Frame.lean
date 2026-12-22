@@ -111,7 +111,7 @@ theorem call_mul [Host] (hmul : MulSpec) {m st : MachineData} {c : MachineState}
     stackBelow_toNat (m := m) (n := 192) (by have := frame_le; omega)
   have hcstk : ewMulStack ≤ (fb m).toNat := by rw [hbase]; have := call_le; omega
   have hnoWrap : (fb m).toNat + 200 ≤ 2 ^ 64 := frame_noWrap (stackOk_mono hS frame_le)
-  refine Body.callEW (L := 144) hmul hb hS call_le (by decide) (by decide) slots_ok hwf hm hc hpc
+  refine Body.callEW (L := 144) hmul hb hS call_le (by native_decide) (by native_decide) slots_ok hwf hm hc hpc
     hk hsp hw ?_ ?_ hframe fun t pc body hv sv hs ↦ ?_
   · intro hRsp hKept hStack
     rw [EWMulPre, hd, ha, hB]
@@ -119,7 +119,7 @@ theorem call_mul [Host] (hmul : MulSpec) {m st : MachineData} {c : MachineState}
       ewArgOk_local hS call_le hb₀ hb₁ hRsp hKept⟩
     rcases hDst with ⟨o, ho₀, ho₁, rfl⟩ | rfl
     · exact ewArgOk_local hS call_le ho₀ (by omega) hRsp hKept
-    · exact ewArgOk_offStack hS call_le (by decide) hRsp hKept ho.1 ho.2
+    · exact ewArgOk_offStack hS call_le (by native_decide) hRsp hKept ho.1 ho.2
   · intro p hp
     rw [hd] at hp
     rcases hDst with ⟨o, -, ho₁, rfl⟩ | rfl

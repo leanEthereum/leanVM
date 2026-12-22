@@ -109,9 +109,9 @@ def onLine : List E := [y, 0]
 /-- The point `(y, 1)`: second coordinate `1`. -/
 def offLine : Vector E 2 := #v[y, ofK 1]
 
-#guard (linePoint (n := 2) (by decide) y).toList = onLine
+#guard (linePoint (n := 2) (by native_decide) y).toList = onLine
 -- On the line: `(1 - y)·1 + y·2`, the line through cells 0 and 1.
-#guard CMlPolynomialEval.eval₂Mle table (algebraMap K E) (linePoint (n := 2) (by decide) y) =
+#guard CMlPolynomialEval.eval₂Mle table (algebraMap K E) (linePoint (n := 2) (by native_decide) y) =
   (1 - y) * ofK 1 + y * ofK (K.ofBits 2)
 -- Off the line the second coordinate selects cells 2 and 3.
 #guard CMlPolynomialEval.eval₂Mle table (algebraMap K E) offLine =
@@ -126,11 +126,11 @@ def r₂ : E := y * y + 1
 
 /-- The toy's statement `1` with the three columns' cells 0 received. -/
 def stmt1 : K × TableOut toy :=
-  (1, ⟨received toy (by decide) (by decide) (by decide) (by decide) 0 ![1, 1, 1], #v[0]⟩)
+  (1, ⟨received toy (by native_decide) (by native_decide) (by native_decide) (by native_decide) 0 ![1, 1, 1], #v[0]⟩)
 
 /-- The toy's statement `0` with the same received claims. -/
 def stmt0 : K × TableOut toy :=
-  (0, ⟨received toy (by decide) (by decide) (by decide) (by decide) 0 ![1, 1, 1], #v[0]⟩)
+  (0, ⟨received toy (by native_decide) (by native_decide) (by native_decide) (by native_decide) 0 ![1, 1, 1], #v[0]⟩)
 
 /-- The value of the toy's line at statement `1` and challenge `y`: `(1 + y)·1 + y·0`. -/
 def good : List E := [1 + y]
@@ -207,7 +207,7 @@ abbrev noneSent : M3Instance :=
 
 /-- Its statement `1` with the received claims. -/
 def stmtNone : K × TableOut noneSent :=
-  (1, ⟨received noneSent (by decide) (by decide) (by decide) (by decide) 0 ![1, 1, 1], #v[0]⟩)
+  (1, ⟨received noneSent (by native_decide) (by native_decide) (by native_decide) (by native_decide) 0 ![1, 1, 1], #v[0]⟩)
 
 -- The message is empty, a value is rejected, and the line is pooled all the same.
 #guard expectedValues noneSent (1: K) y = []
@@ -227,7 +227,7 @@ abbrev threeLimbs : M3Instance :=
 
 /-- Its statement `1` with the three columns' cells 1 received. -/
 def stmtLimbs : K × TableOut threeLimbs :=
-  (1, ⟨received threeLimbs (by decide) (by decide) (by decide) (by decide) 1 ![1, 1, 0], #v[0]⟩)
+  (1, ⟨received threeLimbs (by native_decide) (by native_decide) (by native_decide) (by native_decide) 1 ![1, 1, 0], #v[0]⟩)
 
 /-- A stack whose three columns hold their lines: `[1, 1]`, `[1, 1]`, `[0, 0]`. -/
 def goodLimbs : Column 3 := ⟨#v[1, 1, 1, 1, 0, 0, 0, 0]⟩
@@ -263,7 +263,7 @@ abbrev twoLimbs : M3Instance :=
 
 /-- Its statement with the received claims. -/
 def stmtTwo : K × TableOut twoLimbs :=
-  (0, ⟨received twoLimbs (by decide) (by decide) (by decide) (by decide) 0 ![0, 1, 0], #v[0]⟩)
+  (0, ⟨received twoLimbs (by native_decide) (by native_decide) (by native_decide) (by native_decide) 0 ![0, 1, 0], #v[0]⟩)
 
 /-- A stack whose two limbs are `[0, 1]` and `[1, 0]`: both violate the public input. -/
 def badLimbs : Column 3 := ⟨#v[0, 1, 1, 0, 0, 0, 0, 0]⟩
@@ -346,10 +346,10 @@ abbrev noCheck := phaseWith toy (fun _ _ _ ↦ true) (pooledFrom toy)
 
 /-- The statement `1` with the received claims true of `badLine`, whose line fails. -/
 def stmtBad : K × TableOut toy :=
-  (1, ⟨receivedTrue toy (by decide) (by decide) (by decide) (by decide) badLine, #v[0]⟩)
+  (1, ⟨receivedTrue toy (by native_decide) (by native_decide) (by native_decide) (by native_decide) badLine, #v[0]⟩)
 
 theorem stmtBad_not_table : ((stmtBad, oracleOf badLine), ()) ∉ Seam.table toy :=
-  fun h ↦ absurd (h.2.1 ⟨⟨0, 2⟩, 1, 0, true, by decide⟩ (by simp [stmtBad])).2 (by decide)
+  fun h ↦ absurd (h.2.1 ⟨⟨0, 2⟩, 1, 0, true, by decide⟩ (by simp [stmtBad])).2 (by native_decide)
 
 /-- At every challenge, the verdict on the true values of `badLine` is in the public seam. -/
 theorem noCheck_pub (c : E) :
@@ -360,7 +360,7 @@ theorem noCheck_pub (c : E) :
     sentCount toy (toy.publicLines stmtBad.1) from trueValues_length toy badLine 1 c)] at hcl
   simp only [pooledFrom, Vector.toList_append, List.mem_append] at hcl
   rcases hcl with hcl | hcl
-  · exact receivedTrue_holds toy (by decide) (by decide) (by decide) (by decide) badLine cl hcl
+  · exact receivedTrue_holds toy (by native_decide) (by native_decide) (by native_decide) (by native_decide) badLine cl hcl
   · simp only [claimsFrom, claimsWith, Vector.toList_ofFn, List.mem_ofFn] at hcl
     obtain ⟨i, rfl⟩ := hcl
     fin_cases i
@@ -389,10 +389,10 @@ def oneBadLimb : Column 3 := ⟨#v[0, 0, 1, 0, 0, 0, 0, 0]⟩
 
 /-- The statement `0` with the received claims true of `oneBadLimb`. -/
 def stmtOneBad : K × TableOut twoLimbs :=
-  (0, ⟨receivedTrue twoLimbs (by decide) (by decide) (by decide) (by decide) oneBadLimb, #v[0]⟩)
+  (0, ⟨receivedTrue twoLimbs (by native_decide) (by native_decide) (by native_decide) (by native_decide) oneBadLimb, #v[0]⟩)
 
 theorem stmtOneBad_not_table : ((stmtOneBad, oracleOf oneBadLimb), ()) ∉ Seam.table twoLimbs :=
-  fun h ↦ absurd (h.2.1 ⟨⟨0, 1⟩, 0, 0, true, by decide⟩ (by simp)).1 (by decide)
+  fun h ↦ absurd (h.2.1 ⟨⟨0, 1⟩, 0, 0, true, by decide⟩ (by simp)).1 (by native_decide)
 
 /-- The message that passes the first-value check: the expected value of limb 0, then the true
 value of limb 1 on `oneBadLimb`, the line through its cells `1, 0` at `c`. -/
@@ -402,26 +402,26 @@ def firstOnlyMsg (c : E) : List E :=
 theorem firstOnly_pub (c : E) :
     ((verdict twoLimbs (pooledFrom twoLimbs) stmtOneBad c (firstOnlyMsg c), oracleOf oneBadLimb),
       ()) ∈ Seam.pub twoLimbs := by
-  have c0 : (twoLimbs.column oneBadLimb ⟨0, 0⟩).values.get ⟨0, by decide⟩ = 0 := by decide
-  have c1 : (twoLimbs.column oneBadLimb ⟨0, 0⟩).values.get ⟨1, by decide⟩ = 0 := by decide
-  have d0 : (twoLimbs.column oneBadLimb ⟨0, 1⟩).values.get ⟨0, by decide⟩ = 1 := by decide
-  have d1 : (twoLimbs.column oneBadLimb ⟨0, 1⟩).values.get ⟨1, by decide⟩ = 0 := by decide
+  have c0 : (twoLimbs.column oneBadLimb ⟨0, 0⟩).values.get ⟨0, by decide⟩ = 0 := by native_decide
+  have c1 : (twoLimbs.column oneBadLimb ⟨0, 0⟩).values.get ⟨1, by decide⟩ = 0 := by native_decide
+  have d0 : (twoLimbs.column oneBadLimb ⟨0, 1⟩).values.get ⟨0, by decide⟩ = 1 := by native_decide
+  have d1 : (twoLimbs.column oneBadLimb ⟨0, 1⟩).values.get ⟨1, by decide⟩ = 0 := by native_decide
   refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show (firstOnlyMsg c).length =
     sentCount twoLimbs (twoLimbs.publicLines stmtOneBad.1) from rfl)] at hcl
   simp only [pooledFrom, Vector.toList_append, List.mem_append] at hcl
   rcases hcl with hcl | hcl
-  · exact receivedTrue_holds twoLimbs (by decide) (by decide) (by decide) (by decide) oneBadLimb
+  · exact receivedTrue_holds twoLimbs (by native_decide) (by native_decide) (by native_decide) (by native_decide) oneBadLimb
       cl hcl
   · simp only [claimsFrom, claimsWith, Vector.toList_ofFn, List.mem_ofFn] at hcl
     obtain ⟨i, rfl⟩ := hcl
     fin_cases i
     · show CMlPolynomialEval.eval₂Mle (twoLimbs.column oneBadLimb ⟨0, 0⟩).values
-        (algebraMap K E) (linePoint (by decide) c) = lineValue twoLimbs c _
+        (algebraMap K E) (linePoint (by native_decide) c) = lineValue twoLimbs c _
       rw [eval₂Mle_linePoint, c0, c1]
       simp [lineValue]
     · show CMlPolynomialEval.eval₂Mle (twoLimbs.column oneBadLimb ⟨0, 1⟩).values
-        (algebraMap K E) (linePoint (by decide) c) = 1 - c
+        (algebraMap K E) (linePoint (by native_decide) c) = 1 - c
       rw [eval₂Mle_linePoint, d0, d1]
       simp
 
@@ -451,29 +451,29 @@ abbrev dropped := phaseWith noneSent (check noneSent) poolDropped
 /-- The statement `1` with the received claims true of `goodLimbs`, whose column 2 is `[0, 0]`
 against the line's cells `(1, 0)`. -/
 def stmtDropped : K × TableOut noneSent :=
-  (1, ⟨receivedTrue noneSent (by decide) (by decide) (by decide) (by decide) goodLimbs, #v[0]⟩)
+  (1, ⟨receivedTrue noneSent (by native_decide) (by native_decide) (by native_decide) (by native_decide) goodLimbs, #v[0]⟩)
 
 theorem stmtDropped_not_table :
     ((stmtDropped, oracleOf goodLimbs), ()) ∉ Seam.table noneSent :=
-  fun h ↦ absurd (h.2.1 ⟨⟨0, 2⟩, 1, 0, false, by decide⟩ (by simp [stmtDropped])).1 (by decide)
+  fun h ↦ absurd (h.2.1 ⟨⟨0, 2⟩, 1, 0, false, by decide⟩ (by simp [stmtDropped])).1 (by native_decide)
 
 theorem dropped_pub (c : E) :
     ((verdict noneSent poolDropped stmtDropped c [], oracleOf goodLimbs), ()) ∈
       Seam.pub noneSent := by
-  have c0 : (noneSent.column goodLimbs ⟨0, 2⟩).values.get ⟨0, by decide⟩ = 0 := by decide
-  have c1 : (noneSent.column goodLimbs ⟨0, 2⟩).values.get ⟨1, by decide⟩ = 0 := by decide
+  have c0 : (noneSent.column goodLimbs ⟨0, 2⟩).values.get ⟨0, by decide⟩ = 0 := by native_decide
+  have c1 : (noneSent.column goodLimbs ⟨0, 2⟩).values.get ⟨1, by decide⟩ = 0 := by native_decide
   refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show ([] : List E).length =
     sentCount noneSent (noneSent.publicLines stmtDropped.1) from rfl)] at hcl
   simp only [poolDropped, Vector.toList_append, List.mem_append] at hcl
   rcases hcl with hcl | hcl
-  · exact receivedTrue_holds noneSent (by decide) (by decide) (by decide) (by decide) goodLimbs
+  · exact receivedTrue_holds noneSent (by native_decide) (by native_decide) (by native_decide) (by native_decide) goodLimbs
       cl hcl
   · simp only [claimsWith, Vector.toList_ofFn, List.mem_ofFn] at hcl
     obtain ⟨i, rfl⟩ := hcl
     fin_cases i
     show CMlPolynomialEval.eval₂Mle (noneSent.column goodLimbs ⟨0, 2⟩).values (algebraMap K E)
-      (linePoint (by decide) c) = 0
+      (linePoint (by native_decide) c) = 0
     rw [eval₂Mle_linePoint, c0, c1]
     simp
 
@@ -490,10 +490,10 @@ example {err : Typed.Errors pubSlot.tree pubSlot.roles}
 
 /-- The statement `1` with the received claims true of the honest stack: in the table seam. -/
 def stmtHonest : K × TableOut toy :=
-  (1, ⟨receivedTrue toy (by decide) (by decide) (by decide) (by decide) honest, #v[0]⟩)
+  (1, ⟨receivedTrue toy (by native_decide) (by native_decide) (by native_decide) (by native_decide) honest, #v[0]⟩)
 
 theorem stmtHonest_table : ((stmtHonest, oracleOf honest), ()) ∈ Seam.table toy :=
-  ⟨receivedTrue_holds toy (by decide) (by decide) (by decide) (by decide) honest, by decide,
+  ⟨receivedTrue_holds toy (by native_decide) (by native_decide) (by native_decide) (by native_decide) honest, by native_decide,
     aux_of_none rfl _ _⟩
 
 /-- The check with the two cells swapped: `(1 + r)·cell1 + r·cell0`. -/
@@ -568,9 +568,9 @@ abbrev topOne : M3Instance :=
 
 -- There the two pools differ: the value computed for the top line at `y` is `1 + y`, and the
 -- constant is `0`.
-#guard ((poolZero topOne (1, ⟨receivedTrue topOne (by decide) (by decide) (by decide) (by decide)
+#guard ((poolZero topOne (1, ⟨receivedTrue topOne (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     goodLimbs, #v[0]⟩) y [1, 1] rfl).2.columns.toList.map fun c ↦ c.value) ≠
-  ((pooledFrom topOne (1, ⟨receivedTrue topOne (by decide) (by decide) (by decide) (by decide)
+  ((pooledFrom topOne (1, ⟨receivedTrue topOne (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     goodLimbs, #v[0]⟩) y [1, 1] rfl).2.columns.toList.map fun c ↦ c.value)
 
 /-- The phase with the specification's check and that pool, on the statement with the top line
@@ -580,10 +580,10 @@ abbrev zeroTop := phaseWith topOne (check topOne) (poolZero topOne)
 /-- The statement `1` with the received claims true of `goodLimbs`, whose top column `[0, 0]`
 is not the top line's `(1, 0)`. -/
 def stmtTop : K × TableOut topOne :=
-  (1, ⟨receivedTrue topOne (by decide) (by decide) (by decide) (by decide) goodLimbs, #v[0]⟩)
+  (1, ⟨receivedTrue topOne (by native_decide) (by native_decide) (by native_decide) (by native_decide) goodLimbs, #v[0]⟩)
 
 theorem stmtTop_not_table : ((stmtTop, oracleOf goodLimbs), ()) ∉ Seam.table topOne :=
-  fun h ↦ absurd (h.2.1 ⟨⟨0, 2⟩, 1, 0, false, by decide⟩ (by simp [stmtTop])).1 (by decide)
+  fun h ↦ absurd (h.2.1 ⟨⟨0, 2⟩, 1, 0, false, by decide⟩ (by simp [stmtTop])).1 (by native_decide)
 
 /-- The two sent limbs hold their lines, so the message `[1, 1]`, their values at every
 challenge, passes the check whatever the top column holds. -/
@@ -603,32 +603,32 @@ all-zero top column. -/
 theorem zeroTop_pub (c : E) :
     ((verdict topOne (poolZero topOne) stmtTop c [1, 1], oracleOf goodLimbs), ()) ∈
       Seam.pub topOne := by
-  have c0 : (topOne.column goodLimbs ⟨0, 0⟩).values.get ⟨0, by decide⟩ = 1 := by decide
-  have c1 : (topOne.column goodLimbs ⟨0, 0⟩).values.get ⟨1, by decide⟩ = 1 := by decide
-  have d0 : (topOne.column goodLimbs ⟨0, 1⟩).values.get ⟨0, by decide⟩ = 1 := by decide
-  have d1 : (topOne.column goodLimbs ⟨0, 1⟩).values.get ⟨1, by decide⟩ = 1 := by decide
-  have e0 : (topOne.column goodLimbs ⟨0, 2⟩).values.get ⟨0, by decide⟩ = 0 := by decide
-  have e1 : (topOne.column goodLimbs ⟨0, 2⟩).values.get ⟨1, by decide⟩ = 0 := by decide
+  have c0 : (topOne.column goodLimbs ⟨0, 0⟩).values.get ⟨0, by decide⟩ = 1 := by native_decide
+  have c1 : (topOne.column goodLimbs ⟨0, 0⟩).values.get ⟨1, by decide⟩ = 1 := by native_decide
+  have d0 : (topOne.column goodLimbs ⟨0, 1⟩).values.get ⟨0, by decide⟩ = 1 := by native_decide
+  have d1 : (topOne.column goodLimbs ⟨0, 1⟩).values.get ⟨1, by decide⟩ = 1 := by native_decide
+  have e0 : (topOne.column goodLimbs ⟨0, 2⟩).values.get ⟨0, by decide⟩ = 0 := by native_decide
+  have e1 : (topOne.column goodLimbs ⟨0, 2⟩).values.get ⟨1, by decide⟩ = 0 := by native_decide
   refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show ([1, 1] : List E).length =
     sentCount topOne (topOne.publicLines stmtTop.1) from rfl)] at hcl
   simp only [poolZero, Vector.toList_append, List.mem_append] at hcl
   rcases hcl with hcl | hcl
-  · exact receivedTrue_holds topOne (by decide) (by decide) (by decide) (by decide) goodLimbs
+  · exact receivedTrue_holds topOne (by native_decide) (by native_decide) (by native_decide) (by native_decide) goodLimbs
       cl hcl
   · simp only [claimsWith, Vector.toList_ofFn, List.mem_ofFn] at hcl
     obtain ⟨i, rfl⟩ := hcl
     fin_cases i
     · show CMlPolynomialEval.eval₂Mle (topOne.column goodLimbs ⟨0, 0⟩).values
-        (algebraMap K E) (linePoint (by decide) c) = 1
+        (algebraMap K E) (linePoint (by native_decide) c) = 1
       rw [eval₂Mle_linePoint, c0, c1]
       simp
     · show CMlPolynomialEval.eval₂Mle (topOne.column goodLimbs ⟨0, 1⟩).values
-        (algebraMap K E) (linePoint (by decide) c) = 1
+        (algebraMap K E) (linePoint (by native_decide) c) = 1
       rw [eval₂Mle_linePoint, d0, d1]
       simp
     · show CMlPolynomialEval.eval₂Mle (topOne.column goodLimbs ⟨0, 2⟩).values
-        (algebraMap K E) (linePoint (by decide) c) = 0
+        (algebraMap K E) (linePoint (by native_decide) c) = 0
       rw [eval₂Mle_linePoint, e0, e1]
       simp
 
@@ -758,14 +758,14 @@ def badBalanceSum : Column 3 := ⟨#v[0, 0, 1, 1, 1, 0, 0, 0]⟩
 
 -- The one table has a flush, so it is a sumcheck table; its height is the largest.
 #guard toy.SumcheckTable 0
-example : toy.τmax = 1 := by decide
+example : toy.τmax = 1 := by native_decide
 -- Two push leaves (the flush on two rows), no pushing boundary block: leaf stacks of height 2.
-example : toy.pushLeaves = 2 := by decide
-example : toy.μBus = 1 := by decide
+example : toy.pushLeaves = 2 := by native_decide
+example : toy.μBus = 1 := by native_decide
 -- No committed boundary column; three table columns; one public line.
-example : toy.boundaryColumns = [] := by decide
-example : toy.tableColumns = 3 := by decide
-example : toy.pubClaims = 4 := by decide
+example : toy.boundaryColumns = [] := by native_decide
+example : toy.tableColumns = 3 := by native_decide
+example : toy.pubClaims = 4 := by native_decide
 
 /-! ### The slots -/
 
@@ -817,11 +817,11 @@ example (c : WeightedClaim toy) (q : Column 3) :
 /-! ### The bus seam bounds the degree of its row polynomials -/
 
 /-- The square `X₂²` is a row polynomial of the bus seam: degree at most `d = 2`. -/
-example : toy.RowPoly 0 := ⟨CMvPolynomial.X 2 * CMvPolynomial.X 2, by decide +kernel⟩
+example : toy.RowPoly 0 := ⟨CMvPolynomial.X 2 * CMvPolynomial.X 2, by native_decide⟩
 
 /-- The cubic `X₂³` is not: the bound is not vacuous at `d = 2`. -/
 example : ¬ ((CMvPolynomial.X 2 * CMvPolynomial.X 2 * CMvPolynomial.X 2 :
-    CMvPolynomial 3 K).totalDegree ≤ toy.d) := by decide +kernel
+    CMvPolynomial 3 K).totalDegree ≤ toy.d) := by native_decide
 
 /-! ### Refinements -/
 
@@ -832,7 +832,7 @@ def double :
   map_valid := fun _ w h ↦ by simp only [Set.mem_ofPred_eq] at h ⊢; omega
 
 example : ∀ w' ∈ (some 6).map (double.map ()), ((), w') ∈ {p : Unit × ℕ | p.2 % 4 = 0} :=
-  double.map_option_valid () (some 6) (by decide)
+  double.map_option_valid () (some 6) (by native_decide)
 
 end LeanVMTests.Protocol.Spine
 
@@ -875,7 +875,7 @@ def arbitrary : Column 3 := ⟨#v[K.ofBits 9, K.ofBits 8, K.ofBits 7, K.ofBits 6
 /-- A point of `E` outside `K`. -/
 def u : E := E.ofLimbs 0 1 0
 
-example : ¬ IsInK u := by decide
+example : ¬ IsInK u := by native_decide
 
 -- The blocks read off it are its windows: cells 0 to 3, cells 4 and 5, cell 6.
 #guard (blocks.readColumn blocks_total_le arbitrary (0 : Fin 3)).values.toList = [K.ofBits 9, K.ofBits 8, K.ofBits 7, K.ofBits 6]
@@ -912,7 +912,7 @@ example : ¬ IsInK u := by decide
 
 -- Sizes 0, 1, 2 in that order are not a `Blocks`.
 example : ¬ Antitone (![0, 1, 2] : Fin 3 → ℕ) := fun h ↦
-  absurd (h (show (0 : Fin 3) ≤ 1 by decide)) (by decide)
+  absurd (h (show (0 : Fin 3) ≤ 1 by native_decide)) (by native_decide)
 
 /-- The same cells with the small block first: the block `[5, 6]` sits at offset 1. -/
 def smallFirst : CMlPolynomialEval K 3 := #v[K.ofBits 7, K.ofBits 5, K.ofBits 6, 1, K.ofBits 2, K.ofBits 3, K.ofBits 4, 0]
@@ -932,7 +932,7 @@ def toyBlocks : Blocks where
   size := fun _ ↦ 1
   descending := fun _ _ _ ↦ le_refl 1
 
-theorem toyBlocks_total_le : toyBlocks.total ≤ 2 ^ 3 := by decide
+theorem toyBlocks_total_le : toyBlocks.total ≤ 2 ^ 3 := by native_decide
 
 /-- The aligned layout of `toyBlocks`, its blocks renamed to the columns of the toy's table. -/
 def toyLayout : Layout 3 Toy.Col (fun _ ↦ 1) :=
@@ -993,7 +993,7 @@ def oneBlock : Blocks where
   size := fun _ ↦ 3
   descending := fun _ _ _ ↦ le_refl 3
 
-theorem oneBlock_total_le : oneBlock.total ≤ 2 ^ 3 := by decide
+theorem oneBlock_total_le : oneBlock.total ≤ 2 ^ 3 := by native_decide
 
 /-- Stride two: slots `0` and `1` of the block, each a column of height `2 ^ 2`. -/
 def strided : Layout 3 (Fin 2) (fun _ ↦ 2) :=
@@ -1433,7 +1433,7 @@ theorem nodes4_injective : Function.Injective nodes4 := by
       y_add_one_ne_zero.symm, h1.symm, h2.symm]
 
 theorem Vtoy_degree : ∀ ctx, IndividualDegreeLE (Vtoy.summand ctx) 3 := fun ctx k ↦ by
-  have h2 : 2 < Toy.toy.tableColumns := by decide
+  have h2 : 2 < Toy.toy.tableColumns := by native_decide
   have e : Vtoy.summand ctx = fun z ↦
       evalMle (Vtoy.tables ctx ⟨2, h2⟩) z * evalMle (Vtoy.tables ctx ⟨2, h2⟩) z +
         evalMle (Vtoy.tables ctx ⟨2, h2⟩) z := by
@@ -1469,7 +1469,7 @@ theorem unchecked_round_one_le {e : ℝ≥0}
     (((), (#v[], Φ.claim ctx 0 #v[] + 1)), Φ.poly ctx 0 #v[]) noO
     (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
       ⟨(), trivial, (family_honest V wtOne nodes noSide V_degree nodes_injective).next ctx 0 #v[] c
-        (by decide)⟩
+        (by native_decide)⟩
 
 /-- The wire: a round read on the wire, `d` of its coefficients, keeps the round's security at
 the same errors. -/
@@ -1538,7 +1538,7 @@ def blocks : Blocks := ⟨2, fun b ↦ if b.val = 0 then 2 else 1, fun a b h ↦
 
 theorem blocks_total : blocks.total ≤ 2 ^ 3 := by
   simp [blocks, Blocks.total, Blocks.offsetNat]
-  decide
+  native_decide
 
 /-- Table `j`'s column is block `j`: cells `0 to 3` and `4 to 5` of a stack of eight. -/
 def layout : Layout 3 shape.ColumnId (fun c ↦ shape.τ c.1) :=
@@ -1775,7 +1775,7 @@ def groupBlocks : Blocks :=
 
 theorem groupBlocks_total : groupBlocks.total ≤ 2 ^ 4 := by
   simp [groupBlocks, Blocks.total, Blocks.offsetNat]
-  decide
+  native_decide
 
 /-- The instance: table 0 a column group, tables 1 and 2 with a count column. -/
 abbrev withGroup : M3Instance where
@@ -1942,6 +1942,6 @@ theorem round_unchecked_one_le {e : ℝ≥0}
     (oracles honest) (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
       ⟨(), side_twoTab x honest rfl,
         (Sumcheck.family_honest (tableSummand twoTab) Sumcheck.unitWeights nodes (side twoTab)
-          (tableSummand_degree twoTab le_rfl) nodes_injective).next ctx 0 #v[] c (by decide)⟩
+          (tableSummand_degree twoTab le_rfl) nodes_injective).next ctx 0 #v[] c (by native_decide)⟩
 
 end LeanVMTests.Protocol.TableSumcheck

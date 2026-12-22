@@ -186,7 +186,7 @@ theorem daPre_bytes (c : DaClaim) :
       List.replicate 8 0 := by
   rw [digestBytes_eq_cells]
   simp [daPre, daCells, digestCells, cellsBytes, Keccak.cellBytes, E.toBytes, List.append_assoc]
-  decide +kernel
+  native_decide
 
 /-- A run of digests' cells: digest `k`'s at `2k`. -/
 theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}

@@ -42,21 +42,21 @@ sym_block run_b4 := exec b4 epiS
 sym_block run_b5 := exec b5 retS
 
 public theorem ok_b0 : (after b0 entryS).mem = [] ∧ keeps entryS (after b0 entryS) = true := by
-  decide +kernel
+  native_decide
 public theorem ok_b5 : (after b5 retS).mem = [] ∧ keeps retS (after b5 retS) = true ∧
     (after b5 retS).reg .X30 = some (.reg .X30) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : ProOk slots (after b1 proS) = true ∧
     (∀ w ∈ (after b1 proS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 80) ∧
     (after b1 proS).reg .X19 = some (.reg .X0) ∧ (after b1 proS).reg .X20 = some (.reg .X1) ∧
     (after b1 proS).reg .X21 = some BulkCount.initial := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : MidOk slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
     (after b2 callS).reg .X0 = some (.ptr 0 8) ∧ (after b2 callS).reg .X1 = some (.reg .X19) ∧
     (after b2 callS).reg .X19 = some (.reg .X19) ∧
     (after b2 callS).reg .X20 = some (.bin .add .W64 (.reg .X20) (.lit 24)) ∧
     (after b2 callS).reg .X21 = some (.reg .X21) ∧ (after b2 callS).reg .X22 = some (.reg .X20) := by
-  decide +kernel
+  native_decide
 public theorem ok_b3 : MidOk slots (after b3 storeS) = true ∧
     (∀ t < 8, findWrite 1 (0 + t) (after b3 storeS).mem = some (.load 0 8 8, t)) ∧
     (∀ t < 8, findWrite 1 (8 + t) (after b3 storeS).mem = some (.load 0 16 8, t)) ∧
@@ -64,8 +64,8 @@ public theorem ok_b3 : MidOk slots (after b3 storeS) = true ∧
     (∀ w ∈ (after b3 storeS).mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
     (after b3 storeS).reg .X19 = some (.reg .X19) ∧ (after b3 storeS).reg .X20 = some (.reg .X20) ∧
     (after b3 storeS).reg .X21 = some (.bin .sub .W64 (.reg .X21) (.lit 24)) := by
-  decide +kernel
+  native_decide
 public theorem ok_b4 : EpiOk 80 slots (after b4 epiS) = true ∧ (after b4 epiS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.SampleChallenges

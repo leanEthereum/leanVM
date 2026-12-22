@@ -31,7 +31,7 @@ theorem blockList_nodup : blockList.Nodup := List.nodup_range.filter _
 theorem mem_blockList_iff {c : Nat} (hc : c < 210) : c ∈ blockList ↔ isBlockF c = true := by
   simp [blockList, List.mem_filter, hc]
 
-theorem blockList_qkeccak : blockList[5]'(by rw [blockList_length]; omega) = qkeccak := by decide +kernel
+theorem blockList_qkeccak : blockList[5]'(by rw [blockList_length]; omega) = qkeccak := by native_decide
 
 /-- The stacked columns below `c`. -/
 @[expose] def below (c : Nat) : List Nat := (List.range c).filter isBlockF

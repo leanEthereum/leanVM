@@ -68,7 +68,7 @@ private theorem frame_env {m0 m : MachineData} {a : BitVec 64}
     (h : StackOk m0 S) (hk : Kept m0.dmem m.dmem) (hr : Readable m a 24)
     (ho : OffStack m0 a 24 S) : (Env.ofMachine m [(fb m0, 96), (a, 24)]).WF :=
   Env.wf_of ⟨Field.Readable.keep (frame_readable h) hk, hr, trivial⟩
-    (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (apart_frame ho (by decide) h.2.1)))
+    (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (apart_frame ho (by native_decide) h.2.1)))
 
 private theorem one_out {m : MachineData} {p : BitVec 64} :
     InAny [⟨out m, 24⟩] p ↔ InRange (out m) 24 p := by
@@ -132,7 +132,7 @@ private theorem advance (hp : Placed code k) (h : PolyEvalPre m0) {t : Nat} {st 
   let xorLoad (o : Nat) (r : XReg) := Sym.bin .eor .W64 (.load 0 o 8) (.reg r)
   have hw := KeccakGkr.Match.ewAt_write hu (r := 1) (o := 0) rfl (by decide : 0 + 24 ≤ 24)
     (v0 := xorLoad 8 .X23) (v1 := xorLoad 16 .X24) (v2 := xorLoad 24 .X25)
-    (by decide) (by decide) (by decide)
+    (by native_decide) (by native_decide) (by native_decide)
   simp only [xorLoad, Sym.eval, BinOp.apply, low_W64, ext_W64, l0, l1, l2,
     NativeRustcVm.addr_add_zero] at hw
   have hval : EWAt u.data.dmem (out m0) (acc m0 (t + 1)) := by
@@ -206,13 +206,13 @@ private theorem step (hp : Placed code k) (h : PolyEvalPre m0)
   have a0 : c.data.regs.X0.toBitVec = fb m0 + BitVec.ofNat 64 8 := hc.regs .X0 _ rfl
   have a1 : c.data.regs.X1.toBitVec = out m0 := (hc.regs .X1 _ rfl).trans (congrArg UInt64.toBitVec hs.output)
   have a2 : c.data.regs.X2.toBitVec = m0.regs.X3.toBitVec := (hc.regs .X2 _ rfl).trans (congrArg UInt64.toBitVec hs.point)
-  have hsize : 96 + ewMulStack ≤ S := by decide
+  have hsize : 96 + ewMulStack ≤ S := by native_decide
   have hpre : EWMulPre c.data := by
     unfold EWMulPre
     rw [a0, a1, a2]
     refine ⟨hf.stackOk hS rfl hsize, hf.readable (Readable.sub (frame_readable hS) (by decide : 8 + 24 ≤ 96)),
       ?_, hf.readable hO, hf.offStack hS hsize ho, hf.readable hP, hf.offStack hS hsize hp'⟩
-    have hsp := toNat_sp_sub hf.sp (show 96 ≤ m0.regs.SP.toNat from Nat.le_trans (by decide) hS.2.1)
+    have hsp := toNat_sp_sub hf.sp (show 96 ≤ m0.regs.SP.toNat from Nat.le_trans (by native_decide) hS.2.1)
     have hn : S ≤ m0.regs.SP.toNat := hS.2.1
     have he : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
     have hfb := (Arrays.frame_ok hS (by decide : 96 ≤ S)).2.2
@@ -237,7 +237,7 @@ private theorem step (hp : Placed code k) (h : PolyEvalPre m0)
   have h21 := congrArg UInt64.toBitVec ((hsv.1 .X21 rfl).trans (Match.reg_eq hm hc (r := .X21) rfl rfl))
   have h22 : v.data.regs.X22.toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 (24 * j + 16) - 24#64 := by
     change (v.data.regs.getXReg .X22).toBitVec = _
-    rw [hsv.1 .X22 rfl, hc.regs .X22 (.ptr 1 (-8)) (by decide)]
+    rw [hsv.1 .X22 rfl, hc.regs .X22 (.ptr 1 (-8)) (by native_decide)]
     change a + (-8 : BitVec 64) = _
     rw [← NativeRustcVm.addr_add_add]
     dsimp [a]
@@ -294,7 +294,7 @@ theorem polyEval_spec (hp : Placed code k)
       rcases b0_writes w hw with ⟨hr, hle⟩ | ⟨hr, hle⟩
       · rw [hr] at hb
         cases hb
-        refine .inr (inRange_frame (f := 96) ?_ (by decide) hS.2.1)
+        refine .inr (inRange_frame (f := 96) ?_ (by native_decide) hS.2.1)
         rw [Sym.inRange_iff (frame_readable hS).2]
         omega
       · rw [hr] at hb
@@ -306,7 +306,7 @@ theorem polyEval_spec (hp : Placed code k)
   have hz : EWAt u.data.dmem (out m0) (acc m0 0) := by
     rw [acc_zero]
     have hw := KeccakGkr.Match.ewAt_write hu (r := 1) (o := 0) rfl (by decide : 0 + 24 ≤ 24)
-      (v0 := .lit 0) (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
+      (v0 := .lit 0) (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at hw
     exact hw
   refine loop hp h hmul (len m0) 0 u (Nat.sub_zero _) hn ?_

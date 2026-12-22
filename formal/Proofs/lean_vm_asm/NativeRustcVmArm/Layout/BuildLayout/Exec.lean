@@ -100,63 +100,63 @@ public theorem b1_frame : (∀ p ∈ slots, p.1 + 8 ≤ 1808 ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 1808) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false →
       (after b1 (after b0 entryS)).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem b19_keeps : keeps entryS (after b19 (after b0 entryS)) = true ∧
-    (after b19 (after b0 entryS)).mem = [] := by decide +kernel
+    (after b19 (after b0 entryS)).mem = [] := by native_decide
 public theorem chk_keeps : keepsAll rowsS chkS keptRegs = true ∧ keepR rowsS chkS [.X19, .X22] = true := by
-  decide +kernel
+  native_decide
 public theorem chk_all : ∀ S ∈ [after b2 rowsS, after b3 (after b2 rowsS),
     after b4 (after b3 (after b2 rowsS)), after b5 (after b4 (after b3 (after b2 rowsS))),
     after b6 (after b5 (after b4 (after b3 (after b2 rowsS)))),
     after b7 (after b6 (after b5 (after b4 (after b3 (after b2 rowsS)))))],
     keepsAll rowsS S keptRegs = true := by
-  decide +kernel
-public theorem b20_keeps : keepsAll regsS (after b20 regsS) keptRegs = true := by decide +kernel
+  native_decide
+public theorem b20_keeps : keepsAll regsS (after b20 regsS) keptRegs = true := by native_decide
 public theorem b21_restores : restores slots 1808 (after b21 exitS) = true ∧
-    (after b21 exitS).mem = [] := by decide +kernel
+    (after b21 exitS).mem = [] := by native_decide
 public theorem b16_keeps : keepsAll regsS (after b16 regsS) keptRegs = true ∧
-    keepR regsS (after b16 regsS) (.X21 :: cs) = true := by decide +kernel
+    keepR regsS (after b16 regsS) (.X21 :: cs) = true := by native_decide
 public theorem b17_keeps : keepsAll finS (after b17 finS) keptRegs = true ∧
     (after b17 finS).mem = [] ∧ keepR finS (after b17 finS) (.X21 :: cs) = true ∧
-    (after b17 finS).reg .X0 = some (.load 1 1688 8) := by decide +kernel
+    (after b17 finS).reg .X0 = some (.load 1 1688 8) := by native_decide
 
 public theorem b9_facts : keepsAll lay9S { after b9 lay9S with mem := [] } keptRegs = true ∧
     InR0 (after b9 lay9S) 128 = true ∧ keepR lay9S (after b9 lay9S) cs = true ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b9 lay9S).mem = some (.reg .X19, i)) ∧
     (∀ i < 8, findWrite 0 (8 + i) (after b9 lay9S).mem = some (.reg .X20, i)) ∧
     Misses (after b9 lay9S) [] = true := by
-  decide +kernel
+  native_decide
 public theorem b10_facts : keepsAll (layS 0) { after b10 (layS 0) with mem := [] } keptRegs = true ∧
     InR0 (after b10 (layS 0)) 128 = true ∧ keepR (layS 0) (after b10 (layS 0)) cs = true ∧
     (∀ i < 8, findWrite 0 (32 + i) (after b10 (layS 0)).mem = some (.reg .X0, i)) ∧
     (∀ i < 8, findWrite 0 (80 + i) (after b10 (layS 0)).mem = some (.reg .X28, i)) ∧
     Misses (after b10 (layS 0)) [0, 8] = true := by
-  decide +kernel
+  native_decide
 public theorem b11_facts : keepsAll (layS 32) { after b11 (layS 32) with mem := [] } keptRegs = true ∧
     InR0 (after b11 (layS 32)) 128 = true ∧ keepR (layS 32) (after b11 (layS 32)) (.X21 :: cs) = true ∧
     (∀ i < 8, findWrite 0 (40 + i) (after b11 (layS 32)).mem = some (.reg .X0, i)) ∧
     (∀ i < 8, findWrite 0 (88 + i) (after b11 (layS 32)).mem = some (.reg .X27, i)) ∧
     Misses (after b11 (layS 32)) [32, 80, 0, 8] = true := by
-  decide +kernel
+  native_decide
 public theorem b12_facts : keepsAll (layS 32) { after b12 (layS 32) with mem := [] } keptRegs = true ∧
     InR0 (after b12 (layS 32)) 128 = true ∧ keepR (layS 32) (after b12 (layS 32)) (.X21 :: cs) = true ∧
     (∀ i < 8, findWrite 0 (48 + i) (after b12 (layS 32)).mem = some (.reg .X0, i)) ∧
     (∀ i < 8, findWrite 0 (96 + i) (after b12 (layS 32)).mem = some (.reg .X26, i)) ∧
     Misses (after b12 (layS 32)) [40, 88, 32, 80, 0, 8] = true := by
-  decide +kernel
+  native_decide
 public theorem b13_facts : keepsAll (layS 32) { after b13 (layS 32) with mem := [] } keptRegs = true ∧
     InR0 (after b13 (layS 32)) 128 = true ∧ keepR (layS 32) (after b13 (layS 32)) (.X21 :: cs) = true ∧
     (∀ i < 8, findWrite 0 (56 + i) (after b13 (layS 32)).mem = some (.reg .X0, i)) ∧
     (∀ i < 8, findWrite 0 (104 + i) (after b13 (layS 32)).mem = some (.reg .X25, i)) ∧
     Misses (after b13 (layS 32)) [48, 96, 40, 88, 32, 80, 0, 8] = true := by
-  decide +kernel
+  native_decide
 public theorem b14_facts : keepsAll (layS 32) { after b14 (layS 32) with mem := [] } keptRegs = true ∧
     InR0 (after b14 (layS 32)) 128 = true ∧ keepR (layS 32) (after b14 (layS 32)) (.X21 :: cs) = true ∧
     (∀ i < 8, findWrite 0 (64 + i) (after b14 (layS 32)).mem = some (.reg .X0, i)) ∧
     (∀ i < 8, findWrite 0 (112 + i) (after b14 (layS 32)).mem = some (.reg .X24, i)) ∧
     Misses (after b14 (layS 32)) [56, 104, 48, 96, 40, 88, 32, 80, 0, 8] = true := by
-  decide +kernel
+  native_decide
 public theorem b15_facts : keepsAll (layS 32) { after b15 (layS 32) with mem := [] } keptRegs = true ∧
     InR0 (after b15 (layS 32)) 128 = true ∧ keepR (layS 32) (after b15 (layS 32)) (.X21 :: cs) = true ∧
     (∀ i < 8, findWrite 0 (72 + i) (after b15 (layS 32)).mem = some (Sym.ite
@@ -164,7 +164,7 @@ public theorem b15_facts : keepsAll (layS 32) { after b15 (layS 32) with mem := 
         (SBool.cmp CmpOp.eq RegWidth.W64 (.reg .X0) (.lit 9)).not) (.reg .X0) (.lit 9), i)) ∧
     (∀ i < 8, findWrite 0 (120 + i) (after b15 (layS 32)).mem = some (.reg .X23, i)) ∧
     Misses (after b15 (layS 32)) [64, 112, 56, 104, 48, 96, 40, 88, 32, 80, 0, 8] = true := by
-  decide +kernel
+  native_decide
 public theorem b18_facts :
     keepsAll finS { after b18 finS with mem := [] } keptRegs = true ∧
     InR0 (after b18 finS) 128 = true ∧
@@ -173,6 +173,6 @@ public theorem b18_facts :
     Misses (after b18 finS) [72, 120, 64, 112, 56, 104, 48, 96, 40, 88, 32, 80, 0, 8] =
       true ∧
     (after b18 finS).reg .X0 = some (.reg .X0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Layout.BuildLayout

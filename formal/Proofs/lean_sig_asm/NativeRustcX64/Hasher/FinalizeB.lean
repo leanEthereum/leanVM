@@ -82,7 +82,7 @@ theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : Finaliz
     hm'.get?_mem0 hwf fun hw => hp (by
       have := written_lim (r := 0) (h := frAt m0 + BitVec.ofNat 64 (16 + lenOf m0)) (sz := 1)
         rfl (lim := 1) (fun w hw => by
-          rw [hl] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw
+          rw [hl] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw
       apply BitVec.eq_of_toNat_eq
       omega)
   have hpad : st.data.dmem.get? (frAt m0 + BitVec.ofNat 64 (16 + lenOf m0)) =
@@ -103,7 +103,7 @@ theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : Finaliz
     (fun p hw => by
       have := written_lim (r := 0) (h := frAt m0 + BitVec.ofNat 64 (16 + lenOf m0)) (sz := 1)
         rfl (lim := 1) (fun w hw => by
-          rw [hl] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw
+          rw [hl] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw
       exact chg_of_frame g (o := 16 + lenOf m0) (n := 1) (by omega) (by omega))
   refine Eventually.done _ ⟨by rw [hpc]; rfl, hfr', fun i hi => ?_⟩
   have h2 := hs2.bytes

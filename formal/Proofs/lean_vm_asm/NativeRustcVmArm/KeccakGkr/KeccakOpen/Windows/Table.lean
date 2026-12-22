@@ -36,21 +36,21 @@ theorem wordCount : keccakInputWords = 27 := rfl
 
 private theorem shapes : ∀ v : Fin 27,
     inputWordWindows v = if splitWord v then [firstWin v, secondWin v] else [firstWin v] := by
-  decide +kernel
+  native_decide
 
 theorem first_fits {v : Nat} (hv : v < 27) :
     (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
       (firstWin v).fromBit + (firstWin v).len ≤ 64 ∧ (firstWin v).toBit + (firstWin v).len ≤ 64 := by
   have h : ∀ v : Fin 27, (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
       (firstWin v).fromBit + (firstWin v).len ≤ 64 ∧ (firstWin v).toBit + (firstWin v).len ≤ 64 := by
-    decide +kernel
+    native_decide
   exact h ⟨v, hv⟩
 
 theorem second_fits {v : Nat} (hv : v < 27) (hs : splitWord v) :
     (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧ (secondWin v).fromBit = 0 ∧
       (secondWin v).toBit + (secondWin v).len ≤ 64 := by
   have h : ∀ v : Fin 27, splitWord v → (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧
-      (secondWin v).fromBit = 0 ∧ (secondWin v).toBit + (secondWin v).len ≤ 64 := by decide +kernel
+      (secondWin v).fromBit = 0 ∧ (secondWin v).toBit + (secondWin v).len ≤ 64 := by native_decide
   exact h ⟨v, hv⟩ hs
 
 theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v < 27) :
@@ -64,13 +64,13 @@ theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v <
 private def record (v : Nat) : List UInt64 :=
   Data.windowWords (firstWin v) ++ Data.windowWords (secondWin v)
 
-private theorem tableWords : Data.keccakInputWindows.length = 216 := by decide +kernel
+private theorem tableWords : Data.keccakInputWindows.length = 216 := by native_decide
 
-theorem tableBytes : (Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
+theorem tableBytes : (Data.Item.bytes .keccakInputWindows).length = 1728 := by native_decide
 
 private theorem record_exact : ∀ (v : Fin 27) (j : Fin 8),
     Data.keccakInputWindows.getD (8 * v.val + j.val) 0 = (record v).getD j 0 := by
-  decide +kernel
+  native_decide
 
 private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 27) (hj : j < 8)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
@@ -92,9 +92,9 @@ theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
     WordAt d (off (recordAddr v) 16) (firstWin v).len.toUInt64 ∧
     WordAt d (off (recordAddr v) 24) (firstWin v).toBit.toUInt64 :=
   ⟨by simpa only [Nat.mul_zero, off, addr_add_zero, record, Data.windowWords, List.cons_append,
-      List.getD_cons_zero] using record_word hv (j := 0) (by decide) h,
-    record_word hv (j := 1) (by decide) h, record_word hv (j := 2) (by decide) h,
-    record_word hv (j := 3) (by decide) h⟩
+      List.getD_cons_zero] using record_word hv (j := 0) (by native_decide) h,
+    record_word hv (j := 1) (by native_decide) h, record_word hv (j := 2) (by native_decide) h,
+    record_word hv (j := 3) (by native_decide) h⟩
 
 /-- The second descriptor is read only for the two words that straddle lanes. -/
 theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
@@ -102,8 +102,8 @@ theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
     WordAt d (off (recordAddr v) 32) (secondWin v).slot.toUInt64 ∧
     WordAt d (off (recordAddr v) 48) (secondWin v).len.toUInt64 ∧
     WordAt d (off (recordAddr v) 56) (secondWin v).toBit.toUInt64 :=
-  ⟨record_word hv (j := 4) (by decide) h, record_word hv (j := 6) (by decide) h,
-    record_word hv (j := 7) (by decide) h⟩
+  ⟨record_word hv (j := 4) (by native_decide) h, record_word hv (j := 6) (by native_decide) h,
+    record_word hv (j := 7) (by native_decide) h⟩
 
 /-- The words without a second window are the set bits of rustc's mask `0x7E27FFF`. -/
 theorem mask_second {v : Nat} (hv : v < 27) :
@@ -112,7 +112,7 @@ theorem mask_second {v : Nat} (hv : v < 27) :
   have h : ∀ v : Fin 27,
       (BitVec.setWidth 32 ((132284415#64).ushiftRight ((BitVec.ofNat 64 v.val).toNat % RegWidth.W64.bits))).getLsbD 0 =
         true ↔ ¬ splitWord v := by
-    decide +kernel
+    native_decide
   exact h ⟨v, hv⟩
 
 end

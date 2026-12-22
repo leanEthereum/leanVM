@@ -84,7 +84,7 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 theorem shl3 {x : Nat} (hx : 8 * x < 2 ^ 64) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * x) := by
   apply BitVec.eq_of_toNat_eq
-  have hc : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := by decide
+  have hc : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := by native_decide
   simp only [BinOp.apply, low_W64, ext_W64, hc, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
     Nat.shiftLeft_eq]
   rw [Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega)]
@@ -174,8 +174,8 @@ theorem geo (h : RowsLeafPre a q rows m0) : Geo a q rows m0 :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
   ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 40 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 40 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem frame_nw (g : Geo a q rows m0) : NativeRustcVm.NoWrap (stackBelow m0 40) 48 :=
   frame_noWrap g.stk le_rfl
@@ -249,7 +249,7 @@ theorem wf2 (g : Geo a q rows m0) {d : MachineData} (hf : Frame m0 40 slots 0 d)
 
 /-! ## Blocks -/
 
-theorem regS_some : ∀ r ∈ allRegs, (regS.reg r).isSome := by decide
+theorem regS_some : ∀ r ∈ allRegs, (regS.reg r).isSome := by native_decide
 
 /-- Bytes the output's chunk at `o` covers, at offsets `[lo, hi)` of it, are the output's. -/
 theorem touch_out {o sz lo hi : Nat} {p : BitVec 64} (hle : o + sz ≤ 512)

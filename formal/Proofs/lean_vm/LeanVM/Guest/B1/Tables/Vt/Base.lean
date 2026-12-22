@@ -102,7 +102,7 @@ def vtRets : List V := [.n (val% «verify_tables» "s73#0"), .n (val% «verify_t
   .n (val% «verify_tables» "s73#0[2]"), .n (val% «verify_tables» "s73#0[3]"), .n (val% «verify_tables» "s73#0[4]"),
   .n (val% «verify_tables» "s73#0[5]")]
 
-theorem vtChunk_noRet' : ∀ i < 18, Stmt.noRetList (vtChunk i) = true := by decide +kernel
+theorem vtChunk_noRet' : ∀ i < 18, Stmt.noRetList (vtChunk i) = true := by native_decide
 
 theorem vtChunk_noRet (i : ℕ) : Stmt.noRetList (vtChunk i) = true := by
   rcases Nat.lt_or_ge i 18 with hi | hi
@@ -115,7 +115,7 @@ theorem vtChunk_noRet (i : ℕ) : Stmt.noRetList (vtChunk i) = true := by
 theorem verify_tables_body :
     (core% «verify_tables» body) = ((List.range 18).map vtChunk).flatten ⧺ [.ret vtRets] := by
   have h18 : (core% «verify_tables» c17) = (core% «verify_tables» c17).dropLast ⧺ [.ret vtRets] :=
-    stmtsEqb_sound (by decide +kernel)
+    stmtsEqb_sound (by native_decide)
   conv_lhs => rw [core_eq% «verify_tables» body, h18]
   simp only [Core.flatR_eq, List.range_succ, List.range_zero, List.map_append, List.map_cons,
     List.map_nil, List.flatten_append, List.flatten_cons, List.flatten_nil, List.nil_append,
@@ -125,7 +125,7 @@ noncomputable def vtCheck : Bool :=
   fnIs coreProgram (fn_idx% «verify_tables») ((List.range 16).map V.n)
     (core% «verify_tables» body)
 
-theorem vtCheck_eq : vtCheck = true := by decide +kernel
+theorem vtCheck_eq : vtCheck = true := by native_decide
 
 theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 16).map V.n ∧
@@ -273,27 +273,27 @@ def VtF (rd : Reader) (σ : Val) : Prop :=
 
 theorem VtF.slice (h : VtF rd σ) (n : ℕ) (blk : List Stmt)
     (heq : stmtsEqb blk ((vtPre.drop n).take blk.length) = true)
-    (hr : vtFLo ≤ n ∧ n + blk.length ≤ vtFHi := by decide) :
+    (hr : vtFLo ≤ n ∧ n + blk.length ≤ vtFHi := by native_decide) :
     ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
   h n blk heq hr.1 hr.2
 
 theorem VtF.atom (h : VtF rd σ) (n : ℕ) (a : Atom)
     (heq : stmtsEqb [.atom a] ((vtPre.drop n).take 1) = true)
-    (hr : vtFLo ≤ n ∧ n + 1 ≤ vtFHi := by decide) : a.Holds rd σ := by
+    (hr : vtFLo ≤ n ∧ n + 1 ≤ vtFHi := by native_decide) : a.Holds rd σ := by
   obtain ⟨_, hs⟩ := h.slice n [.atom a] heq hr
   exact hs.1
 
 /-- `VtF.slice` at `vtAt`, what a kernel check evaluates fast. -/
 theorem VtF.sliceAt (h : VtF rd σ) (n : ℕ) (blk : List Stmt)
     (heq : stmtsEqb blk ((vtAt n).take blk.length) = true)
-    (hr : vtFLo ≤ n ∧ n + blk.length ≤ vtFHi := by decide) :
+    (hr : vtFLo ≤ n ∧ n + blk.length ≤ vtFHi := by native_decide) :
     ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
   h.slice n blk (vtPre_drop n ▸ heq) hr
 
 /-- `VtF.atom` at `vtAt`, what a kernel check evaluates fast. -/
 theorem VtF.atomAt (h : VtF rd σ) (n : ℕ) (a : Atom)
     (heq : stmtsEqb [.atom a] ((vtAt n).take 1) = true)
-    (hr : vtFLo ≤ n ∧ n + 1 ≤ vtFHi := by decide) : a.Holds rd σ :=
+    (hr : vtFLo ≤ n ∧ n + 1 ≤ vtFHi := by native_decide) : a.Holds rd σ :=
   h.atom n a (vtPre_drop n ▸ heq) hr
 
 /-- The atoms `VtP` keeps: constants, sums, copies, products of older values, reads through

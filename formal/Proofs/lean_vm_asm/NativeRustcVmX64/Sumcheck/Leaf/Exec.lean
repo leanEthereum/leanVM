@@ -187,23 +187,23 @@ sym_block run_b37 := exec b37 (wordS a37)
 
 public theorem exit_b22 : exec b22 bodyS = some (after b22 bodyS, .cond (zeroC iA .rsi) label_13) :=
   run_b22.trans (by rw [after_eq run_b22]; rfl)
-public theorem ok_b22 : RegsOk bodyS (after b22 bodyS) [.rdx, .rsi] := by decide +kernel
+public theorem ok_b22 : RegsOk bodyS (after b22 bodyS) [.rdx, .rsi] := by native_decide
 
 public theorem exit_b20 : exec b20 bodyS = some (after b20 bodyS, .fall) :=
   run_b20.trans (by rw [after_eq run_b20])
 public theorem ok_b20 : RegsOk bodyS (after b20 bodyS) [.rdx] ∧
-    (after b20 bodyS).reg .rdx = some (.lit 0) := by decide +kernel
+    (after b20 bodyS).reg .rdx = some (.lit 0) := by native_decide
 
 public theorem exit_b23 : exec b23 bodyS =
     some (after b23 bodyS, .cond (leC (.reg .r8) (.reg .rax)) label_13) :=
   run_b23.trans (by rw [after_eq run_b23]; rfl)
-public theorem ok_b23 : RegsOk bodyS (after b23 bodyS) [] := by decide +kernel
+public theorem ok_b23 : RegsOk bodyS (after b23 bodyS) [] := by native_decide
 
 public theorem exit_b24 : exec b24 (wordS a24) = some (after b24 (wordS a24), .jump label_14) :=
   run_b24.trans (by rw [after_eq run_b24])
 public theorem ok_b24 : MidOk 336 8 slots (after b24 (wordS a24)) = true ∧
     (after b24 (wordS a24)).mem = [] ∧ KeepOk (wordS a24) (after b24 (wordS a24)) [.rdx] ∧
-    (after b24 (wordS a24)).reg .rdx = some (.load 1 0 8) := by decide +kernel
+    (after b24 (wordS a24)).reg .rdx = some (.load 1 0 8) := by native_decide
 
 public theorem exit_b21 : exec b21 (laneS l21) = some (after b21 (laneS l21),
     .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .rcx) (.lit 1)) (.lit 17)) label_11) :=
@@ -212,27 +212,27 @@ public theorem ok_b21 : KeepOk (laneS l21) (after b21 (laneS l21)) [.rax, .rcx] 
     (after b21 (laneS l21)).reg .rax = some (.bin .add .W64 (.lit 8) (.reg .rax)) ∧
     (after b21 (laneS l21)).reg .rcx = some (.bin .add .W64 (.reg .rcx) (.lit 1)) ∧
     (after b21 (laneS l21)).mem = [⟨0, 0, 8, .bin .xor .W64 (.load 0 0 8) (.reg .rdx)⟩] := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b35 : exec b35 bodyS = some (after b35 bodyS, .cond (zeroC iB .rdi) label_25) :=
   run_b35.trans (by rw [after_eq run_b35]; rfl)
-public theorem ok_b35 : RegsOk bodyS (after b35 bodyS) [.rsi, .rdi] := by decide +kernel
+public theorem ok_b35 : RegsOk bodyS (after b35 bodyS) [.rsi, .rdi] := by native_decide
 
 public theorem exit_b33 : exec b33 bodyS = some (after b33 bodyS, .fall) :=
   run_b33.trans (by rw [after_eq run_b33])
 public theorem ok_b33 : RegsOk bodyS (after b33 bodyS) [.rsi] ∧
-    (after b33 bodyS).reg .rsi = some (.lit 0) := by decide +kernel
+    (after b33 bodyS).reg .rsi = some (.lit 0) := by native_decide
 
 public theorem exit_b36 : exec b36 bodyS =
     some (after b36 bodyS, .cond (leC (.reg .r8) (.reg .rcx)) label_25) :=
   run_b36.trans (by rw [after_eq run_b36]; rfl)
-public theorem ok_b36 : RegsOk bodyS (after b36 bodyS) [] := by decide +kernel
+public theorem ok_b36 : RegsOk bodyS (after b36 bodyS) [] := by native_decide
 
 public theorem exit_b37 : exec b37 (wordS a37) = some (after b37 (wordS a37), .jump label_26) :=
   run_b37.trans (by rw [after_eq run_b37])
 public theorem ok_b37 : MidOk 336 8 slots (after b37 (wordS a37)) = true ∧
     (after b37 (wordS a37)).mem = [] ∧ KeepOk (wordS a37) (after b37 (wordS a37)) [.rsi] ∧
-    (after b37 (wordS a37)).reg .rsi = some (.load 1 0 8) := by decide +kernel
+    (after b37 (wordS a37)).reg .rsi = some (.load 1 0 8) := by native_decide
 
 public theorem exit_b34 : exec b34 (laneS l34) = some (after b34 (laneS l34),
     .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .rdx) (.lit 1)) (.lit 17)) label_23) :=
@@ -241,7 +241,7 @@ public theorem ok_b34 : KeepOk (laneS l34) (after b34 (laneS l34)) [.rcx, .rdx] 
     (after b34 (laneS l34)).reg .rcx = some (.bin .add .W64 (.lit 8) (.reg .rcx)) ∧
     (after b34 (laneS l34)).reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧
     (after b34 (laneS l34)).mem = [⟨0, 0, 8, .bin .xor .W64 (.load 0 0 8) (.reg .rsi)⟩] := by
-  decide +kernel
+  native_decide
 
 /-! ## The whole blocks' loop -/
 
@@ -252,7 +252,7 @@ public theorem ok_b16 : MidOk 336 0 slots (after b16 bodyS) = true ∧
     (∀ w ∈ (after b16 bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     KeepOk bodyS (after b16 bodyS) [.rdi, .rsp, .r12] ∧
     (after b16 bodyS).reg .rdi = some (.ptr 0 88) ∧
-    (after b16 bodyS).reg .r12 = some (.bin .add .W64 (.reg .r12) (.lit 1)) := by decide +kernel
+    (after b16 bodyS).reg .r12 = some (.bin .add .W64 (.reg .r12) (.lit 1)) := by native_decide
 
 public theorem exit_b17 : exec b17 bodyS = some (after b17 bodyS,
     .cond (.cmp .eq .W64 (.reg .r12) (.load 0 16 8)) label_19) :=
@@ -261,20 +261,20 @@ public theorem ok_b17 : RegsOk bodyS (after b17 bodyS) [.rbp, .r8, .r13, .r14] �
     (after b17 bodyS).reg .rbp = some (.bin .add .W64 (.lit 136) (.reg .rbp)) ∧
     (after b17 bodyS).reg .r8 = some (.load 0 64 8) ∧
     (after b17 bodyS).reg .r13 = some (.bin .add .W64 (.lit 136) (.reg .r13)) ∧
-    (after b17 bodyS).reg .r14 = some (.bin .add .W64 (.lit 17) (.reg .r14)) := by decide +kernel
+    (after b17 bodyS).reg .r14 = some (.bin .add .W64 (.lit 17) (.reg .r14)) := by native_decide
 
 public theorem exit_b18 : exec b18 bodyS = some (after b18 bodyS, .jump label_15) :=
   run_b18.trans (by rw [after_eq run_b18])
 public theorem ok_b18 : RegsOk bodyS (after b18 bodyS) [.rax, .rcx] ∧
     (after b18 bodyS).reg .rax = some (.reg .r13) ∧ (after b18 bodyS).reg .rcx = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 /-! ## The last block -/
 
 public theorem exit_b28 : exec b28 bodyS = some (after b28 bodyS,
     .cond (.not (.cmp .ult .W64 (.reg .rdx) (.reg .r8))) label_24) :=
   run_b28.trans (by rw [after_eq run_b28])
-public theorem ok_b28 : RegsOk bodyS (after b28 bodyS) [] := by decide +kernel
+public theorem ok_b28 : RegsOk bodyS (after b28 bodyS) [] := by native_decide
 
 public theorem exit_b31 : exec b31 bodyS = some (after b31 bodyS, .jump label_27) :=
   run_b31.trans (by rw [after_eq run_b31])
@@ -285,19 +285,19 @@ public theorem ok_b31 : RegsOk bodyS (after b31 bodyS) [.rax, .rcx, .rdx, .r9] �
       (.bin .shl .W32 (.un .trunc .W32 nbS) (.lit 7)) (.bin .mul .W64 nbS (.lit 8)))
       (.bin .mul .W64 (.reg .rbx) (.lit 8))) ∧
     (after b31 bodyS).reg .rdx = some (.lit 0) ∧
-    (after b31 bodyS).reg .r9 = some (.bin .add .W64 (.reg .rdi) (.reg .r9)) := by decide +kernel
+    (after b31 bodyS).reg .r9 = some (.bin .add .W64 (.reg .rdi) (.reg .r9)) := by native_decide
 
 public theorem exit_b29a : exec b29a bodyS = some (after b29a bodyS, .fall) :=
   run_b29a.trans (by rw [after_eq run_b29a])
 public theorem ok_b29a : RegsOk bodyS (after b29a bodyS) [.rax, .rcx, .r14] ∧
     (after b29a bodyS).reg .rax = some raxP ∧ (after b29a bodyS).reg .r14 = some r14P := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b29b : exec b29b (laneS l29) = some (after b29b (laneS l29), .fall) :=
   run_b29b.trans (by rw [after_eq run_b29b])
 public theorem ok_b29b : KeepOk (laneS l29) (after b29b (laneS l29)) [] ∧
     (after b29b (laneS l29)).mem = [⟨0, 0, 8, .bin .xor .W64 (.load 0 0 8) (.reg .rax)⟩] := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b29c : exec b29c bodyS =
     some (after b29c bodyS, .call NativeRustcVmX64.Vm.KeccakF.entryLabel) :=
@@ -306,14 +306,14 @@ public theorem ok_b29c : MidOk 336 0 slots (after b29c bodyS) = true ∧
     (after b29c bodyS).mem = [⟨0, 0, 8, .retAddr⟩,
       ⟨0, 223, 1, .bin .xor .W8 (.load 0 223 1) (.lit 18446744073709551488)⟩] ∧
     KeepOk bodyS (after b29c bodyS) [.rdi, .rsp] ∧ (after b29c bodyS).reg .rdi = some (.ptr 0 88) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b30 : exec b30 outS = some (after b30 outS, .ret (.load 0 336 8)) :=
   run_b30.trans (by rw [after_eq run_b30])
 public theorem ok_b30 : EpiOk 336 slots (after b30 outS) = true ∧
     (after b30 outS).mem = [⟨1, 24, 8, .load 0 112 8⟩, ⟨1, 16, 8, .load 0 104 8⟩,
       ⟨1, 8, 8, .load 0 96 8⟩, ⟨1, 0, 8, .load 0 88 8⟩] := by
-  decide +kernel
+  native_decide
 
 /-! ## The entry and the whole blocks' path -/
 
@@ -327,7 +327,7 @@ public theorem ok_b0 : ProOk 336 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .r12 = some (.reg .rdi) ∧ (after b0 entryS).reg .r13 = some (.reg .r8) ∧
     (after b0 entryS).reg .r14 = some (.reg .rdx) ∧ (after b0 entryS).reg .r15 = some (.reg .rsi) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 288 ≤ w.off)) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b1 : exec b1 rowsS = some (after b1 rowsS,
     .cond (.and (.not (.cmp .ult .W64 (.reg .r14) (.lit 135)))
@@ -338,7 +338,7 @@ public theorem ok_b1 : MidOk 336 8 slots (after b1 rowsS) = true ∧
     KeepOk rowsS (after b1 rowsS) [.rax, .rbx, .rcx, .rsi] ∧
     (after b1 rowsS).reg .rbx = some (.load 1 40 8) ∧ (after b1 rowsS).reg .rcx = some (.load 1 32 8) ∧
     (after b1 rowsS).reg .rsi = some (.load 1 8 8) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b2 : exec b2 rowsS = some (after b2 rowsS, .cond flag2 label_23) :=
   run_b2.trans (by rw [after_eq run_b2]; rfl)
@@ -347,11 +347,11 @@ public theorem ok_b2 : MidOk 336 8 slots (after b2 rowsS) = true ∧ (after b2 r
     (after b2 rowsS).reg .rdx = some (.bin .sub .W64 (.reg .rsi) kr2) ∧
     (after b2 rowsS).reg .rdi = some (.bin .sub .W64 (.bin .sub .W64 (.reg .rsi) kr2) row2) ∧
     (after b2 rowsS).reg .r8 = some row2 ∧ (after b2 rowsS).reg .r9 = some (.load 1 0 8) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b3 : exec b3 bodyS = some (after b3 bodyS, .jump label_22) :=
   run_b3.trans (by rw [after_eq run_b3])
-public theorem ok_b3 : RegsOk bodyS (after b3 bodyS) [] := by decide +kernel
+public theorem ok_b3 : RegsOk bodyS (after b3 bodyS) [] := by native_decide
 
 public theorem exit_b4 : exec b4 rowsS =
     some (after b4 rowsS, .cond (.not (.cmp .eq .W8 al4 (.lit 1))) label_6) :=
@@ -362,14 +362,14 @@ public theorem ok_b4 : MidOk 336 8 slots (after b4 rowsS) = true ∧
     KeepOk rowsS (after b4 rowsS) [.rax, .rdx, .rdi, .r8, .r9, .r10] ∧
     (after b4 rowsS).reg .rdx = some (.load 1 0 8) ∧ (after b4 rowsS).reg .rdi = some start4 ∧
     (after b4 rowsS).reg .r8 = some row4 ∧ (after b4 rowsS).reg .r9 = some stop4 := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b9 : exec b9 bodyS =
     some (after b9 bodyS, .cond (.not (.cmp .ult .W64 (.reg .r9) (.reg .r8))) label_10) :=
   run_b9.trans (by rw [after_eq run_b9])
 public theorem ok_b9 : MidOk 336 8 slots (after b9 bodyS) = true ∧
     (after b9 bodyS).mem = [⟨0, 72, 8, .reg .r14⟩] ∧ KeepOk bodyS (after b9 bodyS) [] := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b14 : exec b14 bodyS = some (after b14 bodyS, .jump label_12) :=
   run_b14.trans (by rw [after_eq run_b14])
@@ -379,23 +379,23 @@ public theorem ok_b14 : MidOk 336 8 slots (after b14 bodyS) = true ∧
     (after b14 bodyS).reg .rbp = some rbp14 ∧ (after b14 bodyS).reg .r12 = some (.lit 0) ∧
     (after b14 bodyS).reg .r13 = some (.un .neg .W64 (.bin .mul .W64 (.reg .rbx) (.lit 8))) ∧
     (after b14 bodyS).reg .r14 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b25 : exec b25 bodyS = some (after b25 bodyS, .fall) :=
   run_b25.trans (by rw [after_eq run_b25])
 public theorem ok_b25 : RegsOk bodyS (after b25 bodyS) [.r12, .r14] ∧
     (after b25 bodyS).reg .r12 = some (.load 0 80 8) ∧
-    (after b25 bodyS).reg .r14 = some (.load 0 72 8) := by decide +kernel
+    (after b25 bodyS).reg .r14 = some (.load 0 72 8) := by native_decide
 
 public theorem exit_b26 : exec b26 bodyS = some (after b26 bodyS, .fall) :=
   run_b26.trans (by rw [after_eq run_b26])
 public theorem ok_b26 : RegsOk bodyS (after b26 bodyS) [.r9] ∧
-    (after b26 bodyS).reg .r9 = some (.load 0 24 8) := by decide +kernel
+    (after b26 bodyS).reg .r9 = some (.load 0 24 8) := by native_decide
 
 public theorem exit_b27 : exec b27 bodyS = some (after b27 bodyS, .cond flag27 label_23) :=
   run_b27.trans (by rw [after_eq run_b27]; rfl)
 public theorem ok_b27 : RegsOk bodyS (after b27 bodyS) [.rax, .rdx, .rsi, .rdi, .r10] ∧
     (after b27 bodyS).reg .rdx = some (.load 0 32 8) ∧
-    (after b27 bodyS).reg .rdi = some (.load 0 40 8) := by decide +kernel
+    (after b27 bodyS).reg .rdi = some (.load 0 40 8) := by native_decide
 
 end NativeRustcVmX64.Sumcheck.Leaf

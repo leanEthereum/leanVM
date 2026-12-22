@@ -34,7 +34,7 @@ def blocks : Blocks where
   size := ![2, 1, 0]
   descending := by
     show ∀ a b : Fin 3, a ≤ b → ![2, 1, 0] b ≤ ![2, 1, 0] a
-    decide
+    native_decide
 
 /-- The tables `[1, 2, 3, 4]`, `[5, 6]`, `[7]` over `K`. -/
 def tables : blocks.Tables K :=
@@ -44,15 +44,15 @@ def tables : blocks.Tables K :=
     | 2 => (#v[K.ofBits 7] : CMlPolynomialEval K 0)
 
 /-- The blocks fit on three variables. -/
-theorem blocks_total_le : blocks.total ≤ 2 ^ 3 := by decide
+theorem blocks_total_le : blocks.total ≤ 2 ^ 3 := by native_decide
 
 -- Offsets are prefix sums of the heights; selectors are the offsets shifted by the sizes.
-example : blocks.total = 7 := by decide
-example : blocks.offset (1 : Fin 3) = 4 := by decide
-example : blocks.offset (2 : Fin 3) = 6 := by decide
-example : (blocks.selector blocks_total_le (0 : Fin 3)).val = 0 := by decide
-example : (blocks.selector blocks_total_le (1 : Fin 3)).val = 2 := by decide
-example : (blocks.selector blocks_total_le (2 : Fin 3)).val = 6 := by decide
+example : blocks.total = 7 := by native_decide
+example : blocks.offset (1 : Fin 3) = 4 := by native_decide
+example : blocks.offset (2 : Fin 3) = 6 := by native_decide
+example : (blocks.selector blocks_total_le (0 : Fin 3)).val = 0 := by native_decide
+example : (blocks.selector blocks_total_le (1 : Fin 3)).val = 2 := by native_decide
+example : (blocks.selector blocks_total_le (2 : Fin 3)).val = 6 := by native_decide
 
 /-- The stack with pad `0`. -/
 def stack0 : CMlPolynomialEval K 3 := blocks.stackAt tables 3 0
@@ -98,7 +98,7 @@ example (z : Vector E 2) :
   blocks.stack_eval₂ (algebraMap K E) tables blocks_total_le 0 (0 : Fin 3) z
 
 -- This point is outside the embedded base field.
-example : ¬ IsInK (E.ofLimbs 0 1 0) := by decide
+example : ¬ IsInK (E.ofLimbs 0 1 0) := by native_decide
 #guard eval₂Mle stack0 (algebraMap K E)
     (#v[E.ofLimbs 0 1 0, E.ofLimbs 1 1 0, 0] : Vector E 3) =
   eval₂Mle (tables (0 : Fin 3)) (algebraMap K E) #v[E.ofLimbs 0 1 0, E.ofLimbs 1 1 0]
@@ -119,7 +119,7 @@ def emptyTables : emptyBlocks.Tables K := fun b ↦ Fin.elim0 b
 #guard emptyBlocks.stackAt emptyTables 2 1 = (#v[1, 1, 1, 1] : CMlPolynomialEval K 2)
 
 -- A stack too small for its tables truncates, and mapping still commutes with it.
-example : ¬ blocks.total ≤ 2 ^ 0 := by decide
+example : ¬ blocks.total ≤ 2 ^ 0 := by native_decide
 #guard blocks.stackAt tables 0 1 = (#v[1] : CMlPolynomialEval K 0)
 example : CMlPolynomialEval.map (algebraMap K E) (blocks.stackAt tables 0 1) =
     blocks.stackAt (fun b ↦ CMlPolynomialEval.map (algebraMap K E) (tables b)) 0 1 := by
@@ -128,13 +128,13 @@ example : CMlPolynomialEval.map (algebraMap K E) (blocks.stackAt tables 0 1) =
 -- The map need not be injective: this one identifies 0 and 5, and sends the pad 7 to 2.
 example : ¬ Function.Injective (Int.castRingHom (ZMod 5)) := by
   intro h
-  have h05 : (0 : ℤ) = 5 := h (by decide)
+  have h05 : (0 : ℤ) = 5 := h (by native_decide)
   norm_num at h05
 
 example (B : Blocks) (t : B.Tables ℤ) (μ : ℕ) :
     CMlPolynomialEval.map (Int.castRingHom (ZMod 5)) (B.stackAt t μ 7) =
       B.stackAt (fun b ↦ CMlPolynomialEval.map (Int.castRingHom (ZMod 5)) (t b)) μ 2 := by
-  have hpad : (Int.castRingHom (ZMod 5)) 7 = 2 := by decide
+  have hpad : (Int.castRingHom (ZMod 5)) 7 = 2 := by native_decide
   simpa only [hpad] using B.map_stackAt (Int.castRingHom (ZMod 5)) t μ 7
 
 end

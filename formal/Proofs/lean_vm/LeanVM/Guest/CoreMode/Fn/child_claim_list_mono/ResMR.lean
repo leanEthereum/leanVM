@@ -147,14 +147,14 @@ theorem cm_reads {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h
   · obtain rfl : fn = Fn.«child_claim_list_mono_loop0».core :=
       Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «child_claim_list_mono_loop0») rfl))
-    obtain ⟨aP, L, h⟩ := cm_read hr hO hI ht hf (by decide) cBig_eq (by decide) (by decide) mlp_linked0
-      (by decide +kernel)
-    exact ⟨aP, L, h.1, h.2.1, h.2.2.1, h.2.2.2.1, by decide, h.2.2.2.2⟩
+    obtain ⟨aP, L, h⟩ := cm_read hr hO hI ht hf (by native_decide) cBig_eq (by native_decide) (by native_decide) mlp_linked0
+      (by native_decide)
+    exact ⟨aP, L, h.1, h.2.1, h.2.2.1, h.2.2.2.1, by native_decide, h.2.2.2.2⟩
   · obtain rfl : fn = Fn.«child_claim_list_mono_loop1».core :=
       Option.some.inj (hf.symm.trans (coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl))
-    obtain ⟨aP, L, h⟩ := cm_read hr hO hI ht hf (by decide) cGroup_eq (by decide) (by decide) mlp_linked1
-      (by decide +kernel)
-    exact ⟨aP, L, h.1, h.2.1, h.2.2.1, h.2.2.2.1, by decide, h.2.2.2.2⟩
+    obtain ⟨aP, L, h⟩ := cm_read hr hO hI ht hf (by native_decide) cGroup_eq (by native_decide) (by native_decide) mlp_linked1
+      (by native_decide)
+    exact ⟨aP, L, h.1, h.2.1, h.2.2.1, h.2.2.2.1, by native_decide, h.2.2.2.2⟩
 
 /-- **The last claims' links**: `child_claim_list_mono_last__L{k}`, `1 ≤ k`, is linked to `cmlRef k`, its entry and
 gaps owning their names, its parameter `3` its `limit_g`. -/
@@ -164,52 +164,52 @@ theorem ml_link : ∀ k, 1 ≤ k → k < 17 → ∃ (m : Map CmName) (fn : Fn),
     fn.params.length = 4 ∧ fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g"))
   | 1, _, _ => ⟨cmlMap1, Fn.«child_claim_list_mono_last__L1».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L1») rfl, cml_linked1,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 2, _, _ => ⟨cmlMap2, Fn.«child_claim_list_mono_last__L2».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L2») rfl, cml_linked2,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 3, _, _ => ⟨cmlMap3, Fn.«child_claim_list_mono_last__L3».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L3») rfl, cml_linked3,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 4, _, _ => ⟨cmlMap4, Fn.«child_claim_list_mono_last__L4».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L4») rfl, cml_linked4,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 5, _, _ => ⟨cmlMap5, Fn.«child_claim_list_mono_last__L5».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L5») rfl, cml_linked5,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 6, _, _ => ⟨cmlMap6, Fn.«child_claim_list_mono_last__L6».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L6») rfl, cml_linked6,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 7, _, _ => ⟨cmlMap7, Fn.«child_claim_list_mono_last__L7».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L7») rfl, cml_linked7,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 8, _, _ => ⟨cmlMap8, Fn.«child_claim_list_mono_last__L8».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L8») rfl, cml_linked8,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 9, _, _ => ⟨cmlMap9, Fn.«child_claim_list_mono_last__L9».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L9») rfl, cml_linked9,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 10, _, _ => ⟨cmlMap10, Fn.«child_claim_list_mono_last__L10».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L10») rfl, cml_linked10,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 11, _, _ => ⟨cmlMap11, Fn.«child_claim_list_mono_last__L11».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L11») rfl, cml_linked11,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 12, _, _ => ⟨cmlMap12, Fn.«child_claim_list_mono_last__L12».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L12») rfl, cml_linked12,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 13, _, _ => ⟨cmlMap13, Fn.«child_claim_list_mono_last__L13».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L13») rfl, cml_linked13,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 14, _, _ => ⟨cmlMap14, Fn.«child_claim_list_mono_last__L14».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L14») rfl, cml_linked14,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 15, _, _ => ⟨cmlMap15, Fn.«child_claim_list_mono_last__L15».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L15») rfl, cml_linked15,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 16, _, _ => ⟨cmlMap16, Fn.«child_claim_list_mono_last__L16».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L16») rfl, cml_linked16,
-      by decide +kernel, by decide +kernel, by decide +kernel⟩
+      by native_decide, by native_decide, by native_decide⟩
   | 0, h, _ | _ + 17, _, h => by omega
 
 /-- **The last claims' reads at an honest instance**: claim `jj`'s entry

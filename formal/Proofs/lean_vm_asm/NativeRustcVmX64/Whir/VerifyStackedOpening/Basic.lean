@@ -69,13 +69,13 @@ end
 
 public section
 
-theorem stack_eq : verifyStackedOpeningStack = 5936 := by decide
+theorem stack_eq : verifyStackedOpeningStack = 5936 := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 560 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 560 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 512 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 512 ≤ p.1 := by native_decide
 
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem inR {a q : BitVec 64} {n : Nat} (h : NativeRustcVm.NoWrap a n) :
     NativeRustcVm.InRange a n q ↔ a.toNat ≤ q.toNat ∧ q.toNat < a.toNat + n :=
@@ -212,11 +212,11 @@ theorem Parts.out_nat {x : BitVec 64} {n : Nat} (hn : 0 < n) (ho : WhirOut m0 (t
 
 theorem Parts.p_nat : (pA m0).toNat + whirBytes ≤ 2 ^ 64 ∧
     ((pA m0).toNat + whirBytes ≤ R0 m0 - 5936 ∨ R0 m0 + 32 ≤ (pA m0).toNat) :=
-  h.out_nat (by decide) h.po h.argp
+  h.out_nat (by native_decide) h.po h.argp
 
 theorem Parts.sc_nat : (scA m0).toNat + scalesBytes ≤ 2 ^ 64 ∧
     ((scA m0).toNat + scalesBytes ≤ R0 m0 - 5936 ∨ R0 m0 + 32 ≤ (scA m0).toNat) :=
-  h.out_nat (by decide) h.so h.argsc
+  h.out_nat (by native_decide) h.so h.argsc
 
 /-- An input as numbers: below the stack or above the return address. -/
 theorem Parts.in_nat {r : NativeRustcVm.Region} (hr : r ∈ vsoInputs m0) :
@@ -257,8 +257,8 @@ theorem Parts.frame_stack {q : BitVec 64} (hq : NativeRustcVm.InRange (fb m0) 56
   rw [h.inFrame (n := 560) (by omega)] at hq
   rw [h.inStack]
   obtain ⟨h1, h2⟩ := hq
-  exact ⟨Nat.le_trans (Nat.sub_le_sub_left (by decide) _) h1,
-    Nat.lt_of_lt_of_eq h2 (Nat.sub_add_cancel (Nat.le_trans (by decide) hr.1))⟩
+  exact ⟨Nat.le_trans (Nat.sub_le_sub_left (by native_decide) _) h1,
+    Nat.lt_of_lt_of_eq h2 (Nat.sub_add_cancel (Nat.le_trans (by native_decide) hr.1))⟩
 
 /-- A callee's stack below the frame: the stack's, none of the frame's. -/
 theorem Parts.callee_stack {st : MachineData} (hsp : rspOf st = fb m0) {N' : Nat}

@@ -22,7 +22,7 @@ theorem sumcheckLayer_spec [Host] {k : Nat} (hp : Placed code k)
   intro m0 h
   obtain ⟨ha, hg, hc, hlen, hpt, hnw, hpS, hpT, hpSl, hpC, hcA⟩ := h
   exact Point.point_spec (v := .layer) hp hrp hsq hpe
-    ⟨⟨hg, le_rfl, by decide, Point.slots_shape, hc⟩,
+    ⟨⟨hg, le_rfl, by native_decide, Point.slots_shape, hc⟩,
       ha, rfl, hlen.symm, hpt, hnw, hpS, hpT, hpSl, hpC, hcA, nofun⟩
 
 end

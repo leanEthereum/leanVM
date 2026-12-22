@@ -97,9 +97,9 @@ private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m
   obtain ⟨hmid', hmem', hat'⟩ := ok_b14
   let e := frameEnv m0 u.data 1328 [(argA m0,16)] (fun _ ↦ 0) 0
   have hlt : (SBool.cmp .ult .W64 (.reg .rcx) (.lit 1600)).eval e = decide (winBase (win2 j) + (win2 j).len < 1600) :=
-    ult_nat (env := e) he' rfl (by have := w.1; omega) (by decide)
+    ult_nat (env := e) he' rfl (by have := w.1; omega) (by native_decide)
   have heq : (SBool.cmp .eq .W64 (.reg .rcx) (.lit 1600)).eval e = decide (winBase (win2 j) + (win2 j).len = 1600) :=
-    eq_nat (env := e) he' rfl (by have := w.1; omega) (by decide)
+    eq_nat (env := e) he' rfl (by have := w.1; omega) (by native_decide)
   have htest : ((SBool.cmp .ult .W64 (.reg .rcx) (.lit 1600)).not.and
       (SBool.cmp .eq .W64 (.reg .rcx) (.lit 1600)).not).eval e = false := by
     change (!(SBool.cmp .ult .W64 (.reg .rcx) (.lit 1600)).eval e &&
@@ -119,7 +119,7 @@ private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m
   exact .done _ ⟨hpc15, transport hi' hb' mem (a .r8 (by simp)) (a .rbp (by simp)) (a .r13 (by simp)),
     (a .r9 (by simp)).trans ((hu.regs _ _ ht).trans htable),
     (a .rsi (by simp)).trans ((hu.regs _ _ hd).trans
-      (load_arg h hi.body.same (vars := fun _ ↦ 0) (ret := 0) (i := 1) (by decide) [(tableA j,64)])),
+      (load_arg h hi.body.same (vars := fun _ ↦ 0) (ret := 0) (i := 1) (by native_decide) [(tableA j,64)])),
     (a .rdx (by simp)).trans ((hu.regs _ _ hb).trans eb), (a .rax (by simp)).trans ((hu.regs _ _ hl).trans l.len2)⟩
 
 private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words m0)
@@ -135,19 +135,19 @@ private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words 
   have hwf := wf_table h hi.old.body hj
   refine exec_at_readonly (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf nofun hpu hm fun v hv hpv ↦ ?_
   obtain ⟨hmid, hwi, hcursor, hbit, hstop, htop, hat⟩ := ok_b15
-  have hsh := window_writes hwf hv hwi (by decide)
+  have hsh := window_writes hwf hv hwi (by native_decide)
   have hf := keep_slots hi.old.body.frame hwf hv hmid hsh (by intro i hi; omega)
-    (frame_noWrap h.st (by rw [stack_eq]; decide))
-  have hb := block_body h hi.old.body hf (by decide) hsh
+    (frame_noWrap h.st (by rw [stack_eq]; native_decide))
+  have hb := block_body h hi.old.body hf (by native_decide) hsh
   have keepW {o w} (ho : o+8 ≤ 1336) (hmiss : o+8 ≤ 24 ∨ 40 ≤ o)
       (hw : NativeRustcVm.WordAt u.data.dmem (off (fbA m0) o) w) : NativeRustcVm.WordAt v.data.dmem (off (fbA m0) o) w := by
     exact keep_touch h hsh (by rwa [NativeRustcVm.length_wordBytes]) (by simpa only [NativeRustcVm.length_wordBytes] using hmiss) hw
-  have hargs : ArgLocals m0 v.data.dmem := ⟨keepW (by decide) (by decide) hi.old.spills.args.out,
-    keepW (by decide) (by decide) hi.old.spills.args.seg, keepW (by decide) (by decide) hi.old.spills.args.ip,
-    keepW (by decide) (by decide) hi.old.spills.args.ov, keepW (by decide) (by decide) hi.old.spills.args.il,
-    keepW (by decide) (by decide) hi.old.spills.args.wp⟩
-  have hspills : WordSpills m0 j v.data.dmem := ⟨hargs, keepW (by decide) (by decide) hi.old.spills.next,
-    keepW (by decide) (by decide) hi.old.spills.index, keepW (by decide) (by decide) hi.old.spills.table⟩
+  have hargs : ArgLocals m0 v.data.dmem := ⟨keepW (by native_decide) (by native_decide) hi.old.spills.args.out,
+    keepW (by native_decide) (by native_decide) hi.old.spills.args.seg, keepW (by native_decide) (by native_decide) hi.old.spills.args.ip,
+    keepW (by native_decide) (by native_decide) hi.old.spills.args.ov, keepW (by native_decide) (by native_decide) hi.old.spills.args.il,
+    keepW (by native_decide) (by native_decide) hi.old.spills.args.wp⟩
+  have hspills : WordSpills m0 j v.data.dmem := ⟨hargs, keepW (by native_decide) (by native_decide) hi.old.spills.next,
+    keepW (by native_decide) (by native_decide) hi.old.spills.index, keepW (by native_decide) (by native_decide) hi.old.spills.table⟩
   have hweights := w_keep h hsh (stk_w h (fun _ hq ↦ touch_stk h (by omega) hq)) hi.old.w
   have hweights' : ElemsAt v.data.dmem (wA m0)
       ((windowPrefix (prefix1 words j) (winBase (win2 j)) (win2 j).toBit 0 (words.getD j 0)).getD · 0) 1600 := by
@@ -166,16 +166,16 @@ private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words 
     rw [off_off, show 24 * winBase (win2 j) + 24 * (win2 j).len = 24 * (winBase (win2 j) + (win2 j).len) by omega]
   have hs : FrameWord m0 v.data.dmem 32 (off (wA m0) (24 * (winBase (win2 j) + (win2 j).len))) := by
     rw [← he']
-    exact wordAt_write hv (r := 0) rfl (by decide) hstop
+    exact wordAt_write hv (r := 0) rfl (by native_decide) hstop
   have ht : NativeRustcVm.WordAt v.data.dmem (off (fbA m0) 24) (words.getD j 0).c2 := by
-    have ht := wordAt_write hv (r := 0) rfl (by decide) htop
+    have ht := wordAt_write hv (r := 0) rfl (by native_decide) htop
     change FrameWord m0 v.data.dmem 24 (reg u.data .r13) at ht
     rwa [hi.old.scale2, FrameWord, UInt64.ofBitVec_toBitVec] at ht
   have l := window_loads (m0 := m0) (rest := []) (windows_kept h hi.old.body hj)
   exact .done _ ⟨hpv.trans (by rw [Nat.add_assoc, b15_next]), hspills, hj', hb,
     hweights', (hv.regs _ _ hcursor).trans hc', hs, (hv.regs _ _ hbit).trans l.to2,
     (atoms_eq hv hat (by simp)).trans hi.old.scale0, (atoms_eq hv hat (by simp)).trans hi.old.scale1,
-    load_of_wordAt ht, keepW (by decide) (by decide) hi.old.spill0, keepW (by decide) (by decide) hi.old.spill1⟩
+    load_of_wordAt ht, keepW (by native_decide) (by native_decide) hi.old.spill0, keepW (by native_decide) (by native_decide) hi.old.spill1⟩
 
 /-- The window table has a second window exactly for the two-window output words (`twoWin`). -/
 theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)

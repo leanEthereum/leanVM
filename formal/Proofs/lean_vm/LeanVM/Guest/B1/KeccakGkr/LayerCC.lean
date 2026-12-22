@@ -121,7 +121,7 @@ theorem last_kernel {first : ℕ} (hf : first < 2) :
     (lastT (layOff first)).all isAtom = true ∧
       resid (atomsL (lastT (layOff first))) = (List.range 3).map (fun j ↦
         .load (.n (layOff first + 1030 + j)) (.n (layOff first + 1029)) (11 * j)) := by
-  interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel⟩
+  interval_cases first <;> exact ⟨by native_decide, by native_decide⟩
 
 set_option maxRecDepth 20000 in
 /-- **The last record, completely**: with the record `rounds·step_g·rem_g` in memory, its

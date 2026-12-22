@@ -57,7 +57,7 @@ residual atoms are reads through `eqLowPs`. -/
 theorem open_ker : vkOpenT.all (fun s ↦ !pinB s) = true ∧ noneIn openRd vkSt = true ∧
     (eqLowT 683).all isAtom = true ∧ (resid (atomsL (eqLowT 683))).all (ldR eqLowPs) = true ∧
     noneIn (resid (atomsL (eqLowT 683))) vkSt = true := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_keccak`'s opening up to the slices, completely.** The hypotheses: the head's
 values (`τ`, `pack_g` at `11`, `g^τ` at `2`, the padding run at `62`); the pointer `651` to the

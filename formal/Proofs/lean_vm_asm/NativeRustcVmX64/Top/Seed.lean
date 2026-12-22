@@ -23,9 +23,9 @@ open NativeRustcVm.Transcript NativeRustcVmX64.Top NativeVm.Model LeanVM.Semanti
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 224 := by decide
-theorem slots_ge : ∀ p ∈ slots, 208 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 224 := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 208 ≤ p.1 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 /-- The frame's base. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 224
@@ -104,7 +104,7 @@ theorem seed_spec (hp : Placed code k)
   have hkf' : keccakFStack = 480 := rfl
   have hn : seedStack ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hfnw := frame_noWrap (F := 224) hst (by decide)
+  have hfnw := frame_noWrap (F := 224) hst (by native_decide)
   have hBn : (fb m0).toNat = (rspOf m0).toNat - 224 := stackBelow_toNat (by omega)
   have hBn' : (stackBelow m0 224).toNat = (rspOf m0).toNat - 224 := hBn
   have hoff : ∀ j, j < 232 → (off (fb m0) j).toNat = (rspOf m0).toNat - 224 + j := fun j hj ↦ by
@@ -125,10 +125,10 @@ theorem seed_spec (hp : Placed code k)
   unfold NativeRustcVm.Apart at hrcA
   unfold NativeRustcVm.NoWrap at hrcN
   rw [hsbn, hss] at hrcA
-  have ha_n : a.toNat = (rspOf m0).toNat - 216 := by rw [ha, hoff 8 (by decide)]; omega
+  have ha_n : a.toNat = (rspOf m0).toNat - 216 := by rw [ha, hoff 8 (by native_decide)]; omega
   have hFm : ∀ d : MachineData, Kept m0.dmem d.dmem →
       NativeRustcVm.Mapped d.dmem (fb m0) (224 + 8) :=
-    fun d hk ↦ Mapped.keeps (frame_mapped hst (by decide)) hk
+    fun d hk ↦ Mapped.keeps (frame_mapped hst (by native_decide)) hk
   have hstk : ∀ q, (rspOf m0).toNat - 704 ≤ q.toNat → q.toNat < (rspOf m0).toNat →
       NativeRustcVm.InRange (stackBelow m0 seedStack) seedStack q := by
     intro q h1 h2
@@ -165,7 +165,7 @@ theorem seed_spec (hp : Placed code k)
   have hgI := hga (iv, 32) (by simp)
   have hwf0 : (frameEnv m0 m0 224 [(iv, 32), (gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.Seed.b0Offset + b0.length)).toBitVec).WF :=
-    frame_wf ⟨frame_mapped hst (by decide), hfnw⟩
+    frame_wf ⟨frame_mapped hst (by native_decide), hfnw⟩
       (by
         intro x hx
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -197,7 +197,7 @@ theorem seed_spec (hp : Placed code k)
     Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le slots_cs
   have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem
       (NativeRustcVm.InRange (fb m0) 224) :=
-    sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hw1
+    sameOutside_low hwf0 hm1 (r := 0) rfl (by native_decide) hw1
   have hR1 : ∀ q, NativeRustcVm.InRange (fb m0) 224 q →
       (fb m0).toNat ≤ q.toNat ∧ q.toNat < (fb m0).toNat + 224 := fun q h ↦ by
     rw [inR (by unfold NativeRustcVm.NoWrap; omega)] at h; exact h
@@ -209,16 +209,16 @@ theorem seed_spec (hp : Placed code k)
   have eR141 : reg st1.data .r14 = pub := hm1.regs .r14 _ hr141
   have hI1 : ∀ I : Vector UInt64 4, NativeRustcVm.WordsAt m0.dmem iv I.toList →
       NativeRustcVm.WordsAt st1.data.dmem a I.toList := fun I hI ↦
-    copied hm1 rfl (by decide) hiv1 fun q hq ↦ by
+    copied hm1 rfl (by native_decide) hiv1 fun q hq ↦ by
       exact load_ofMachine (r := 1) rfl ((wordsAt_iff.mp hI) q hq)
   have hpre1 : MemsetPre st1.data := by
     unfold MemsetPre
     simp only [eRdi1, eRdx1, show (BitVec.ofNat 64 136).toNat = 136 from rfl]
     refine ⟨stackOk_callee hst hf1.kept hsp1 (by omega), mapped_off (hFm _ hf1.kept)
-      (by decide), by unfold NativeRustcX64.NoWrap; rw [hoff 72 (by decide)]; omega, ?_⟩
+      (by native_decide), by unfold NativeRustcX64.NoWrap; rw [hoff 72 (by native_decide)]; omega, ?_⟩
     rw [hsp1]
     unfold NativeRustcX64.Apart
-    rw [hoff 72 (by decide), hBn]
+    rw [hoff 72 (by native_decide), hBn]
     omega
   refine call_then hpc1 hmemset hpre1 fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   obtain ⟨-, hz2, hs2, hsv2⟩ := hpost2
@@ -227,11 +227,11 @@ theorem seed_spec (hp : Placed code k)
       (fb m0).toNat + 72 ≤ q.toNat ∧ q.toNat < (fb m0).toNat + 208 := by
     intro q h
     rw [show (BitVec.ofNat 64 136).toNat = 136 from rfl,
-      inR (by unfold NativeRustcVm.NoWrap; rw [hoff 72 (by decide)]; omega),
-      hoff 72 (by decide)] at h
+      inR (by unfold NativeRustcVm.NoWrap; rw [hoff 72 (by native_decide)]; omega),
+      hoff 72 (by native_decide)] at h
     omega
   have hf2 : Frame m0 224 slots 8 st2.data :=
-    Frame.call_low hf1 hsv2 hrsp2 hs2 (fun q h ↦ Or.inl (hR2 q h).2) slots_ge (by decide) hfnw
+    Frame.call_low hf1 hsv2 hrsp2 hs2 (fun q h ↦ Or.inl (hR2 q h).2) slots_ge (by native_decide) hfnw
       slots_le
   -- `b1`: the public input to the state, `call keccak_f`.
   have hwf2 := frame_wf (m0 := m0) (d := st2.data) (F := 224) (rest := [(pub, 32)])
@@ -297,7 +297,7 @@ theorem seed_spec (hp : Placed code k)
           rw [NativeRustcVm.length_wordsBytes, Vector.length_toList] at hi
           have := hR2 _ h
           exact hnp i (by omega) _ rfl ⟨by omega, by omega⟩
-      have hw := copied hm3 rfl (by decide) hwr3 (P := P) fun q hq ↦ by
+      have hw := copied hm3 rfl (by native_decide) hwr3 (P := P) fun q hq ↦ by
         exact load_ofMachine (r := 1) rfl ((wordsAt_iff.mp hP2) q hq)
       simp only [Vector.length_toList, ha, off_add]
       exact hw
@@ -338,7 +338,7 @@ theorem seed_spec (hp : Placed code k)
     simp only [eRdi3]
     refine ⟨stackOk_callee hst hf3.kept hsp3 (by omega),
       RcAt.callee hrc hrc3 hsp3 hn (by omega),
-      mapped_off (hFm _ hf3.kept) (by decide), by unfold NativeRustcX64.NoWrap; omega, ?_, ?_, ?_⟩
+      mapped_off (hFm _ hf3.kept) (by native_decide), by unfold NativeRustcX64.NoWrap; omega, ?_, ?_, ?_⟩
     · rw [stackBelow_callee hsp3 (by omega)]
       unfold NativeRustcX64.Apart
       rw [stackBelow_toNat (by omega)]
@@ -376,7 +376,7 @@ theorem seed_spec (hp : Placed code k)
     · have := callee_nat hsp3 (by omega) h
       omega
   have hf4 : Frame m0 224 slots 8 st4.data :=
-    Frame.call_low hf3 hsv4 hrsp4 hs4 (fun q h ↦ Or.inl (hR4 q h).2) slots_ge (by decide) hfnw
+    Frame.call_low hf3 hsv4 hrsp4 hs4 (fun q h ↦ Or.inl (hR4 q h).2) slots_ge (by native_decide) hfnw
       slots_le
   -- `b2`: `call memcpy`.
   have hgk4 : ∀ l ∈ ["memcpy", "memset"], ∀ i < 8,
@@ -409,7 +409,7 @@ theorem seed_spec (hp : Placed code k)
   have hsp5 : rspOf st5.data = fb m0 := by rw [hf5.sp, off_zero]
   have hs5 : NativeRustcVm.SameOutside st4.data.dmem st5.data.dmem
       (NativeRustcVm.InRange (fb m0) 8) :=
-    sameOutside_low hwf4 hm5 (r := 0) rfl (by decide) hw5
+    sameOutside_low hwf4 hm5 (r := 0) rfl (by native_decide) hw5
   have eRdi5 : reg st5.data .rdi = out :=
     (hm5.regs .rdi _ hrdi5).trans ((hsv4.1 .rbx rfl).trans eRbx3)
   have eRsi5 : reg st5.data .rsi = a :=
@@ -420,7 +420,7 @@ theorem seed_spec (hp : Placed code k)
     unfold MemcpyPre
     simp only [eRdi5, eRsi5, eRdx5]
     refine ⟨stackOk_callee hst hf5.kept hsp5 (by omega), Mapped.keeps houtM hf5.kept,
-      mapped_off (hFm _ hf5.kept) (by decide), houtN, by unfold NativeRustcX64.NoWrap; omega,
+      mapped_off (hFm _ hf5.kept) (by native_decide), houtN, by unfold NativeRustcX64.NoWrap; omega,
       by unfold NativeRustcX64.Apart; omega, ?_⟩
     rw [hsp5]
     unfold NativeRustcX64.Apart
@@ -444,7 +444,7 @@ theorem seed_spec (hp : Placed code k)
   obtain ⟨hsv7, hrsp7⟩ := Frame.epilogue hf6 hwf6 hm7 hepi
   have hd7 : st7.data.dmem = st6.data.dmem := hm7.dmem_eq hwf6 hmem7
   simp only [PcOk] at hpc7
-  refine .done _ ⟨by rw [hpc7]; exact hf6.load_ret hst (by decide), hrsp7, ?_, ?_, hsv7⟩
+  refine .done _ ⟨by rw [hpc7]; exact hf6.load_ret hst (by native_decide), hrsp7, ?_, ?_, hsv7⟩
   · intro I P hI hP
     rw [hd7]
     have h4 := hkf4 _ (hst3 I P hI hP)

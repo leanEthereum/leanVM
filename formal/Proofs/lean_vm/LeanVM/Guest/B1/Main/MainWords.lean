@@ -93,9 +93,9 @@ open B1.Digest (bigsOf groupsOf frames lastIdx) in
 theorem frames_mul_le (n K₀ K₁ : ℕ) :
     bigsOf n * K₀ ≤ n * ((K₀ + guest_const% CLAIM_BIG - 1) / guest_const% CLAIM_BIG) ∧
       groupsOf n * K₁ ≤ n * ((K₁ + guest_const% CLAIM_GROUP - 1) / guest_const% CLAIM_GROUP) :=
-  ⟨div_mul_le_ceil n K₀ _ (by decide),
+  ⟨div_mul_le_ceil n K₀ _ (by native_decide),
     (Nat.mul_le_mul_right _ (show groupsOf n ≤ n / guest_const% CLAIM_GROUP by
-      unfold groupsOf; exact Nat.div_le_div_right (Nat.mod_le _ _))).trans (div_mul_le_ceil n K₁ _ (by decide))⟩
+      unfold groupsOf; exact Nat.div_le_div_right (Nat.mod_le _ _))).trans (div_mul_le_ceil n K₁ _ (by native_decide))⟩
 
 open B1.Digest (bigsOf groupsOf frames) in
 /-- A list's records, `r ≤ MONO_REC` words a frame, within one record and a word per claim. -/
@@ -112,7 +112,7 @@ theorem clB_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (n : ℕ) :
     B1.Digest.clB fs SB SK n ≤ clC fs SB + n * clS fs SK := by
   have t0 := htk fn_idx% «claim_list_chain_loop0»
   have t1 := htk fn_idx% «claim_list_chain_loop1»
-  have hr := recs_le (r := guest_const% KECCAK_STATE) (by decide) n
+  have hr := recs_le (r := guest_const% KECCAK_STATE) (by native_decide) n
   have m := frames_mul_le n (iterK fs SK fn_idx% «claim_list_chain_loop0»)
     (iterK fs SK fn_idx% «claim_list_chain_loop1»)
   unfold B1.Digest.clB B1.Digest.chB B1.Digest.chLoopB clC clS
@@ -155,16 +155,16 @@ theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) :
   have hS' := le_max_right (nameSum (fun g => fs g) B1.Digest.cclNames guest_const% CLAIM_GROUP)
     (nameSum (fun g => fs g) B1.Digest.mlNames guest_const% CLAIM_GROUP)
   have hx := nameSum_getD fs (names := B1.Digest.cclNames) (B1.Digest.lastIdx_lt n)
-    ((B1.Digest.lastIdx_lt n).trans_le (by decide))
+    ((B1.Digest.lastIdx_lt n).trans_le (by native_decide))
   have hm := nameSum_getD fs (names := B1.Digest.mlNames) (B1.Digest.lastIdx_lt n)
-    ((B1.Digest.lastIdx_lt n).trans_le (by decide))
+    ((B1.Digest.lastIdx_lt n).trans_le (by native_decide))
   unfold B1.Digest.ccBM ccC ccS
   split
   · omega
   · cases mono
     · have hw := walkB_le fs htk (F := fs fn_idx% «child_claim_list_any») (r := guest_const% KECCAK_STATE)
         (big := fn_idx% «child_claim_list_any_loop0») (group := fn_idx% «child_claim_list_any_loop1»)
-        (names := B1.Digest.cclNames) n (by decide)
+        (names := B1.Digest.cclNames) n (by native_decide)
         (le_max_left _ (fs fn_idx% «child_claim_list_mono_loop0»))
         (le_max_left _ (fs fn_idx% «child_claim_list_mono_loop1»)) (hx.trans hS)
       simp only [Bool.false_eq_true, ↓reduceIte, B1.Digest.anyB]

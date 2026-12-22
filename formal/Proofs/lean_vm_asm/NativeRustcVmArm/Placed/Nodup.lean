@@ -18,6 +18,6 @@ set_option Elab.async false
 
 /-- **The program's labels are pairwise distinct.** -/
 public theorem labels_nodup : (progLabels Vm.code).Nodup :=
-  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
+  nodup_of_labelKeys (allDistinct_sound (by native_decide))
 
 end NativeRustcVmArm.Placement

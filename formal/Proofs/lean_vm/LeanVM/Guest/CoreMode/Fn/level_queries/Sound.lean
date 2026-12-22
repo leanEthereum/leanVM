@@ -27,7 +27,7 @@ theorem lq_rows : ∀ e ∈ lqTable, semsBits.testBit e.1 = false ∧
     semsBits.testBit (merkleCapName e.2.2.2.2.2.2.1) = false ∧
     semsBits.testBit (finalFoldsName e.2.2.2.2.2.2.2.1) = false ∧
     oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ∈ B1.openingQueriesLoops.map (·.1) := by
-  decide +kernel
+  native_decide
 
 /-- **Its semantic contracts' obligations** (`lq_semAt`), the callees' contracts the registry's. -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by

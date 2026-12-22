@@ -133,7 +133,7 @@ theorem Pr_query {α : Type} (n : Nat) (k : Fin (n + 1) → Coins α) (p : α �
 /-- A probability is nonnegative. -/
 theorem Pr_nonneg {α : Type} (c : Coins α) (p : α → Prop) : 0 ≤ Pr c p := by
   induction c with
-  | pure a => rw [Pr_pure]; split_ifs <;> decide
+  | pure a => rw [Pr_pure]; split_ifs <;> native_decide
   | query n k ih =>
     rw [Pr_query]
     refine div_nonneg (List.sum_nonneg fun x hx ↦ ?_) (by positivity)

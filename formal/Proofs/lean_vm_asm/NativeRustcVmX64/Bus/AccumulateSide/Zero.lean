@@ -41,7 +41,7 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · exact h.argsIn.1
     · exact h.slIn.1
   have hslarg : e.load 1 8 8 = stackArg m0 1 :=
-    hf.arg h noWrites_outs (rest := [side]) (ret := 0) (vs := fun _ ↦ 0) (i := 1) (by decide)
+    hf.arg h noWrites_outs (rest := [side]) (ret := 0) (vs := fun _ ↦ 0) (i := 1) (by native_decide)
   have hm : Match e slS m := hf.mt ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (allOf_append argAliases_ok ⟨by
       change e.load 1 8 8 = stackArg m0 1 + BitVec.ofInt 64 0
@@ -50,9 +50,9 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
   have hhi : bl.length ≤ 56 := h.sl_size ▸ h.tb.1
   have hc : e.load 2 64 8 = BitVec.ofNat 64 bl.length := by
     rw [← h.sl_size]
-    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := 968) (by simp [off, side]) (by decide) h.tb.2
+    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := 968) (by simp [off, side]) (by native_decide) h.tb.2
   have ha : e.load 0 64 8 = BitVec.ofNat 64 bl.length :=
-    (hf.hd.load (r := 0) (o := 64) (i := 0) (by decide)).trans (bv_eq h.count)
+    (hf.hd.load (r := 0) (o := 64) (i := 0) (by native_decide)).trans (bv_eq h.count)
   have hdec : capDec.eval e = BitVec.ofNat 64 (bl.length - 1) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hc]
     apply BitVec.eq_of_toNat_eq
@@ -66,14 +66,14 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     rw [hdec]
     by_cases hlt : bl.length - 1 < 55
     · simp [CmpOp.apply, low_W64, BitVec.ult, bvNat (show bl.length - 1 < 2 ^ 64 by omega), hlt]
-    · rw [show bl.length - 1 = 55 by omega]; decide
+    · rw [show bl.length - 1 = 55 by omega]; native_decide
   have hstep : exec b11 slS = some (after b11 slS, .cond capTest ".LAccumulateSide_8") :=
     run_b11.trans (by rw [after_eq run_b11])
   refine St.run h (rest := [args, side]) (ret := 0) (vs := fun _ ↦ 0)
     (D' := frontDone) (o' := 8) rfl (infix_of b11_in_code (by simp [b11]) hp)
-    hstep nofun hf.fr hf.same (hf.hd.reg0 (by decide) rfl) (by decide) hwf hm
-    (by rw [after_eq run_b11]; decide +kernel) (by rw [after_eq run_b11]; decide +kernel)
-    (by decide) (by change trackOk [296, 80, 968] _ _ _ = true; rw [after_eq run_b11]; decide +kernel)
+    hstep nofun hf.fr hf.same (hf.hd.reg0 (by native_decide) rfl) (by native_decide) hwf hm
+    (by rw [after_eq run_b11]; native_decide) (by rw [after_eq run_b11]; native_decide)
+    (by native_decide) (by change trackOk [296, 80, 968] _ _ _ = true; rw [after_eq run_b11]; native_decide)
     fun st hmatch hpc hf' _ ↦ ?_
   change PcOk e (.cond capTest ".LAccumulateSide_8") (Host.addrOf (k + b11Offset + b11.length)) st at hpc
   simp only [PcOk, hguard, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b11_next] at hpc
@@ -98,18 +98,18 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
   have hstep' : exec b12 aS = some (after b12 aS, .fall) := run_b12.trans (by rw [after_eq run_b12])
   refine St.run h (rest := [args]) (ret := 0) (vs := fun _ ↦ 0)
     (D' := kept) (o' := 8) rfl (infix_of b12_in_code (by simp [b12]) hp)
-    hstep' nofun hf''.fr hf''.same (hf''.hd.reg0 (by decide) rfl) (by decide) hwf' hm'
-    (by rw [after_eq run_b12]; decide +kernel) (by rw [after_eq run_b12]; decide +kernel)
-    (by decide) (by change trackOk [296, 80] _ _ _ = true; rw [after_eq run_b12]; decide +kernel)
+    hstep' nofun hf''.fr hf''.same (hf''.hd.reg0 (by native_decide) rfl) (by native_decide) hwf' hm'
+    (by rw [after_eq run_b12]; native_decide) (by rw [after_eq run_b12]; native_decide)
+    (by native_decide) (by change trackOk [296, 80] _ _ _ = true; rw [after_eq run_b12]; native_decide)
     fun st' _ hpc' hs hout ↦ ?_
   have put {s : Sym} {i : Nat} {c : Sym} (hl : loc0 s = true)
       (hc' : content [296, 80] (after b12 aS) s = some c) (hv : c.eval e' = (TV h 0 i).toBitVec) :
       tval [(fb m0, F + 8)] st'.data s = TV h 0 i := by
     rw [hout s c hl hc', hv, UInt64.ofBitVec_toBitVec]
   have h16 : e'.load 0 24 8 = reg m0 .rcx :=
-    hf''.hd.load (r := 0) (o := 24) (i := 2) (by decide)
-  have h72 : e'.load 0 80 8 = reg m0 .rdx := hf''.hd.load (r := 0) (o := 80) (i := 3) (by decide)
-  have h136 : e'.load 0 144 8 = reg m0 .rsi := hf''.hd.load (r := 0) (o := 144) (i := 4) (by decide)
+    hf''.hd.load (r := 0) (o := 24) (i := 2) (by native_decide)
+  have h72 : e'.load 0 80 8 = reg m0 .rdx := hf''.hd.load (r := 0) (o := 80) (i := 3) (by native_decide)
+  have h136 : e'.load 0 144 8 = reg m0 .rsi := hf''.hd.load (r := 0) (o := 144) (i := 4) (by native_decide)
   refine .done _ ⟨by simpa only [PcOk, Nat.add_assoc, b12_next] using hpc',
     ⟨hs.fr, (hs.widen (O' := outs m0) noWrites_outs).same, ?_⟩, ?_⟩
   · intro p hp'
@@ -119,18 +119,18 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · apply put rfl (by rw [after_eq run_b12]; rfl)
       change BinOp.apply .shl .W64 (d.regs.get64 .rcx) 4#64 = _
       rw [hcx, shl4, bvNat (by omega : bl.length < 2 ^ 64)]; rfl
-    · exact hs.hd (Lw 72, 3) (by decide)
-    · exact hs.hd (Lw 104, 14) (by decide)
-    · exact hs.hd (Lw 112, 15) (by decide)
-    · exact hs.hd (Lw 120, 13) (by decide)
-    · exact hs.hd (Lw 128, 5) (by decide)
+    · exact hs.hd (Lw 72, 3) (by native_decide)
+    · exact hs.hd (Lw 104, 14) (by native_decide)
+    · exact hs.hd (Lw 112, 15) (by native_decide)
+    · exact hs.hd (Lw 120, 13) (by native_decide)
+    · exact hs.hd (Lw 128, 5) (by native_decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)
       change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) 7912#64) (e'.load 0 144 8) = _
       rw [h16, h136]
       simp only [BinOp.apply, low_W64, ext_W64, TV, formSide, UInt64.toBitVec_ofBitVec, off]
       rw [BitVec.add_comm, show formBufBytes = 7912 from rfl, BitVec.ofNat_mul]
       simp [BitVec.mul_comm]
-    · exact hs.hd (Lw 144, 1) (by decide)
+    · exact hs.hd (Lw 144, 1) (by native_decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)
       change BinOp.apply .add .W64 8#64 (e'.load 0 80 8) = _
       rw [h72]
@@ -139,17 +139,17 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · exact put rfl (by rw [after_eq run_b12]; rfl) rfl
     · exact put rfl (by rw [after_eq run_b12]; rfl) rfl
     · exact put rfl (by rw [after_eq run_b12]; rfl) rfl
-    · exact hs.hd (Rg .r13, 16) (by decide)
-    · exact hs.hd (Rg .rbp, 17) (by decide)
-    · exact hs.hd (Rg .rbx, 18) (by decide)
+    · exact hs.hd (Rg .r13, 16) (by native_decide)
+    · exact hs.hd (Rg .rbp, 17) (by native_decide)
+    · exact hs.hd (Rg .rbx, 18) (by native_decide)
     · exact put rfl (by rw [after_eq run_b12]; rfl) (by
         simp only [Sym.eval, localAt, TV, off, UInt64.toBitVec_ofBitVec]
         rfl)
     · exact put rfl (by rw [after_eq run_b12]; rfl) rfl
     · exact put rfl (by rw [after_eq run_b12]; rfl) rfl
-    · exact hs.hd (Rg .r11, 8) (by decide)
+    · exact hs.hd (Rg .r11, 8) (by native_decide)
     · exact put (i := 20) (c := .load 1 64 8) rfl (by rw [after_eq run_b12]; rfl)
-        (hf''.arg h noWrites_outs (rest := []) (ret := 0) (vs := fun _ ↦ 0) (i := 8) (by decide))
+        (hf''.arg h noWrites_outs (rest := []) (ret := 0) (vs := fun _ ↦ 0) (i := 8) (by native_decide))
   · change FormsAt st'.data.dmem (reg m0 .rsi) Fm
     exact FormsAt.of_same h.forms (fun i hi ↦ hs.same _ fun hc' ↦
       hc'.elim False.elim (forms_not_stack h hi))

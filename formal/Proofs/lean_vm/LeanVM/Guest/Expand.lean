@@ -2027,7 +2027,7 @@ def lowerKeccakRow : Nat → List Expr → M Unit
           let o ← keccakFlag kwargs "place" 255
           if o % 2 != 0 || 16 ≤ o then
             fail "keccak flags are not a valid combination (`KeccakFlagBits.valid`)"
-          pure (some ⟨o / 2 % 8, Nat.mod_lt _ (by decide)⟩)
+          pure (some ⟨o / 2 % 8, Nat.mod_lt _ (by native_decide)⟩)
     let bits : LeanVM.Semantics.KeccakFlagBits := {
       odd := ← bit "odd", outOdd := ← bit "out_odd", val := ← bit "val",
       state := ← bit "state", two := ← bit "two", place := place }

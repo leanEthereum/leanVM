@@ -128,9 +128,9 @@ theorem byteOf_littleEndianLane (bs : List UInt8) {k : ℕ} (hk : k < 8) :
   rw [byteOf_toNat _ _ hk]
   simp [UInt64.toNat_ofNat]
 
-@[simp] theorem UInt8.and_ff (x : UInt8) : x &&& 255 = x := by revert x; decide
+@[simp] theorem UInt8.and_ff (x : UInt8) : x &&& 255 = x := by revert x; native_decide
 
-@[simp] theorem UInt8.ff_and (x : UInt8) : 255 &&& x = x := by revert x; decide
+@[simp] theorem UInt8.ff_and (x : UInt8) : 255 &&& x = x := by revert x; native_decide
 
 theorem UInt8.xor_left_comm' (a b c : UInt8) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
   rw [← UInt8.xor_assoc, UInt8.xor_comm a b, UInt8.xor_assoc]

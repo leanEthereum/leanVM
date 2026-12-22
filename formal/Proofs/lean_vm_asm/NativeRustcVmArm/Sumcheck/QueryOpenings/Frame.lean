@@ -54,13 +54,13 @@ end
 
 public section
 
-@[simp] theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by decide
+@[simp] theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by native_decide
 
-theorem frame_le : frameBytes ≤ queryOpeningsStack := by decide
+theorem frame_le : frameBytes ≤ queryOpeningsStack := by native_decide
 
-theorem leaf_stack_le : keccak256WordsLeafStack ≤ queryOpeningsStack - frameBytes := by decide
+theorem leaf_stack_le : keccak256WordsLeafStack ≤ queryOpeningsStack - frameBytes := by native_decide
 
-theorem climb_stack_le : climbLevelStack ≤ queryOpeningsStack - frameBytes := by decide
+theorem climb_stack_le : climbLevelStack ≤ queryOpeningsStack - frameBytes := by native_decide
 
 variable [Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
 

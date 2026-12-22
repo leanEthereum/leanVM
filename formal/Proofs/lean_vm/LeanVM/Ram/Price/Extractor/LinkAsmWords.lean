@@ -66,21 +66,21 @@ theorem bytesFoldr_le : ∀ l : List UInt8, l.length ≤ 8 →
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     rw [bytesWord.c0.lam0.price_eq]
     generalize List.foldr (fun x acc ↦ x.toNat + 256 * acc) 0 l = a at hacc ⊢
-    have := op_le_word (o := .multiply) (a := 256) (b := a) (by omega) (by omega) (by decide)
+    have := op_le_word (o := .multiply) (a := 256) (b := a) (by omega) (by omega) (by native_decide)
     have := op_le_word (o := .add) (a := x.toNat) (b := 256 * a) (by omega) (by omega)
-      (by decide)
+      (by native_decide)
     words_omega
 
 /-- **`bytesWord b`**. -/
 theorem bytesWord_le (b : List UInt8) : bytesWord.c0.price b ≤ bytesWordM := by
   have h8 : (b.take 8).length ≤ 8 := by simp
   have := bytesFoldr_le (b.take 8) h8
-  have := take_le 8 b (by decide)
+  have := take_le 8 b (by native_decide)
   have := foldr_bytes_lt (b.take 8)
   have h64 : 256 ^ (b.take 8).length ≤ 256 ^ 8 := Nat.pow_le_pow_right (by omega) h8
   have := op_le_word (o := .bitwiseAnd)
     (a := List.foldr (fun x acc ↦ x.toNat + 256 * acc) 0 (b.take 8))
-    (b := 18446744073709551615) (by omega) (by decide) (by decide)
+    (b := 18446744073709551615) (by omega) (by native_decide) (by native_decide)
   have hl := Nat.mul_le_mul_right 439 h8
   rw [bytesWord.c0.price_eq]
   unfold bytesWordM
@@ -90,16 +90,16 @@ theorem bytesWord_le (b : List UInt8) : bytesWord.c0.price b ≤ bytesWordM := b
 theorem bytesLanes_le : ∀ (w : ℕ) (b : List UInt8), w < 2 ^ 64 →
     bytesLanes.c0.price w b ≤ bytesLanesM w
   | 0, b, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [bytesLanes.c0.price_eq, bytesLanesM]
     simp only [Nat.rec_zero]
     words_omega
   | w + 1, b, hw => by
     have ih := bytesLanes_le w (b.drop 8) (by omega)
     have := op_eq0_le_word hw
-    have := op_le_word (o := .truncatedSubtract) hw (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hw (b := 1) (by native_decide)
     have := bytesWord_le b
-    have := drop_le 8 b (by decide)
+    have := drop_le 8 b (by native_decide)
     rw [bytesLanes.c0.price_eq, bytesLanesM]
     simp only [Nat.lt_add_one, ↓reduceIte]
     words_omega
@@ -110,10 +110,10 @@ theorem bytesLanes_length : ∀ (w : ℕ) (b : List UInt8), (bytesLanes w b).len
 
 /-- `bytesDigest b`: the model and the compiled entry's call and return. -/
 theorem bytesDigest_le (b : List UInt8) : bytesDigest.c0.price b ≤ bytesDigestM + 56 := by
-  have hl := bytesLanes_le 4 b (by decide)
+  have hl := bytesLanes_le 4 b (by native_decide)
   have h := ofFnFrom_zero_le (n := 4) (fun i ↦ (bytesLanes 4 b).getD (↑i) 0)
     (fun i ↦ bytesDigest.c0.lam0.price b i + capture 1) (c := bytesLanesM 4 + nth 4)
-    (by decide) fun i ↦ by
+    (by native_decide) fun i ↦ by
       have := getD_le (bytesLanes 4 b) (i := i) (by omega) 0
       have := nth_mono (show (i : ℕ) ≤ 4 by omega)
       rw [bytesDigest.c0.lam0.price_eq]
@@ -192,7 +192,7 @@ include hpre
 theorem leafOfD_le {w : ℕ} (hw : w < 2 ^ 32) (dg : Digest256) :
     leafOfD.c0.price d w dg ≤ leafOfM w := by
   have := hpre dg (8 * w)
-  have := op_le_word (o := .multiply) (a := 8) (b := w) (by decide) (by omega) (by decide)
+  have := op_le_word (o := .multiply) (a := 8) (b := w) (by native_decide) (by omega) (by native_decide)
   rw [leafOfD.c0.price_eq]
   unfold leafOfM bytesWordsM
   cases preimageInD d dg (8 * w) with
@@ -215,20 +215,20 @@ theorem leavesGo_le {w : ℕ} (hw : w < 2 ^ 32) :
     ∀ h, h < 64 → ∀ dg acc, leavesGo.c0.price d w h dg acc ≤ leavesGoM w h
   | 0, _, dg, acc => by
     have := leafOfD_le hpre hw dg
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [leavesGo.c0.price_eq, leavesGoM]
     simp only [Nat.rec_zero]
     words_omega
   | h + 1, hh, dg, acc => by
     have := hpre dg 64
     have := op_eq0_le_word (a := h + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := h + 1) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .truncatedSubtract) (a := h + 1) (b := 1) (by omega) (by native_decide)
     rw [leavesGo.c0.price_eq, leavesGoM]
     simp only [Nat.lt_add_one, ↓reduceIte]
     have hp : 2 ^ (h + 1) < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
     cases preimageInD d dg 64 with
     | none =>
-      have := op_le_word (o := .add) (a := h) (b := 1) (by omega) (by decide) (by decide)
+      have := op_le_word (o := .add) (a := h) (b := 1) (by omega) (by native_decide) (by native_decide)
       have := op_shl_one_le_word (k := h + 1) (by omega)
       have := replicate_le (0 : K) w (by omega)
       have := replicate_le (List.replicate w (0 : K)) (2 ^ (h + 1)) hp
@@ -243,7 +243,7 @@ theorem leavesGo_le {w : ℕ} (hw : w < 2 ^ 32) :
     | some x =>
       have := bytesDigest_le x
       have := bytesDigest_le (x.drop 32)
-      have := drop_le 32 x (by decide)
+      have := drop_le 32 x (by native_decide)
       simp only []
       generalize splitNode x = p
       obtain ⟨l, r⟩ := p
@@ -277,7 +277,7 @@ theorem leafAt_le (lv : Array (List K)) {h w v : ℕ} (hh : h < 64) (hw : w < 2 
     (hv : v < 2 ^ 64) : leafAt.c0.price lv h w v ≤ 439 * w + 404 := by
   have hp : 2 ^ h < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hh
   have := op_shl_one_le_word hh
-  have := op_le_word (o := .modulo) hv hp (by decide)
+  have := op_le_word (o := .modulo) hv hp (by native_decide)
   have := replicate_le (0 : K) w (by omega)
   rw [leafAt.c0.price_eq]
   words_omega
@@ -388,7 +388,7 @@ theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
   have hN' := hN
   unfold lvN at hN'
   have := op_le_word (o := .add) (a := (Whir.Sound.lvC μ R i).1)
-    (b := (Whir.Sound.lvC μ R i).2.1) (by omega) (by omega) (by decide)
+    (b := (Whir.Sound.lvC μ R i).2.1) (by omega) (by omega) (by native_decide)
   have := op_shl_one_le_word hN
   rw [wordArrD.c0.price_eq]
   have e : 2 ^ x.2.1 * (35587 * x.2.2.1 + 1895236) = 2 ^ x.2.1 * (x.2.2.1 * 35587 + 1895211) +
@@ -409,7 +409,7 @@ theorem wordsGoD_le_cost {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
     obtain ⟨⟨⟨⟨hi, hh⟩, hw⟩, hN⟩, hok⟩ := hok
     have ih := wordsGoD_le_cost hμ hR (i + 1) xs hok
     have := wordArrD_le hpre hμ hR hi (g, h, w, r) hh (by simp only; omega) hN
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide) (by decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide) (by native_decide)
     rw [wordsGoDC.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, List.map_cons, rootShape,
       wordsCostM] at *
@@ -426,7 +426,7 @@ theorem capOf_price_le : ∀ roots : List (Digest256 × ℕ × ℕ × ℕ), (∀
   | x :: xs, hw => by
     have ih := capOf_price_le xs fun y hy ↦ hw y (List.mem_cons_of_mem _ hy)
     have hx := hw x List.mem_cons_self
-    have := op_le_word (o := .multiply) (a := 8) (b := x.2.2.1) (by decide) (by omega) (by decide)
+    have := op_le_word (o := .multiply) (a := 8) (b := x.2.2.1) (by native_decide) (by omega) (by native_decide)
     have := op_lt_le_word (a := AS.capOf xs) (b := 8 * x.2.2.1) (by omega)
     rw [AS.capOf.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]

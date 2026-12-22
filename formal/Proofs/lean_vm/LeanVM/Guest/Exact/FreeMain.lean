@@ -26,26 +26,26 @@ open LeanVM.Guest.Core
 @[expose] public section
 
 theorem exponent_tables_exactFree : ExactFreeG fn_idx% «exponent_tables» :=
-  exactFreeG_of (j := idx% «exponent_tables») (by decide +kernel)
+  exactFreeG_of (j := idx% «exponent_tables») (by native_decide)
 
 theorem statement_digest_exactFree : ExactFreeG fn_idx% «statement_digest» :=
-  exactFreeG_of (j := idx% «statement_digest») (by decide +kernel)
+  exactFreeG_of (j := idx% «statement_digest») (by native_decide)
 
 theorem claim_list_digest_exactFree : ExactFreeG fn_idx% «claim_list_digest» :=
-  exactFreeG_of (j := idx% «claim_list_digest») (by decide +kernel)
+  exactFreeG_of (j := idx% «claim_list_digest») (by native_decide)
 
 theorem da_verify_exactFree : ExactFreeG fn_idx% «da_verify» :=
-  exactFreeG_of (j := idx% «da_verify») (by decide +kernel)
+  exactFreeG_of (j := idx% «da_verify») (by native_decide)
 
 theorem main_loop0_exactFree : ExactFreeG fn_idx% «main_loop0» :=
-  exactFreeG_of (j := idx% «main_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «main_loop0») (by native_decide)
 
 theorem main_loop1_exactFree : ExactFreeG fn_idx% «main_loop1» :=
-  exactFreeG_of (j := idx% «main_loop1») (by decide +kernel)
+  exactFreeG_of (j := idx% «main_loop1») (by native_decide)
 
 /-- `main`'s own computed hints pass `pinsAll`. -/
 theorem main_pinned : Stmt.blockPinOk isComputed pinsAll [] (fn% «main»).body = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.Memory

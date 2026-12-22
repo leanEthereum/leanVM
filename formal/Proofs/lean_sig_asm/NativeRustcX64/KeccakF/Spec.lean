@@ -47,7 +47,7 @@ theorem keccakF_spec {k : Nat} (hp : Placed Common.KeccakF.code k) :
       · simp only [h, ↓reduceIte] at hpc'
         refine .inr ⟨12 - (i + 1), by omega, i + 1, rfl, by omega, hpc', ?_⟩
         simpa only [Nat.mul_add, Nat.mul_one] using hA')
-    (n := 12) ⟨0, rfl, by decide, hpc₁, hA₁⟩
+    (n := 12) ⟨0, rfl, by native_decide, hpc₁, hA₁⟩
   refine Eventually.bind hloop fun st₂ ⟨hA₂, hpc₂⟩ => ?_
   obtain ⟨m, pc⟩ := st₂
   simp only at hpc₂

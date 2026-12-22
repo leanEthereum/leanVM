@@ -154,58 +154,58 @@ theorem finish {m d d' : MachineData} (hpre : LadderPre m)
         (by rw [off_off, off_off]; exact hc')
     rw [ladder_eq hadm]
     refine ⟨?_, by rw [length_ladderW]; exact hn.2, ?_, fun i hi ↦ ?_⟩
-    · have := W 0 (.lit 1) (hc (by decide)) (by decide) (hlit 1 (by decide))
+    · have := W 0 (.lit 1) (hc (by native_decide)) (by native_decide) (hlit 1 (by native_decide))
       rwa [off_zero] at this
     · rw [length_ladderW]
-      exact W 152 (.reg .rcx) (hc (by decide)) (by decide) hR9.rcx
+      exact W 152 (.reg .rcx) (hc (by native_decide)) (by native_decide) hR9.rcx
     · rw [length_ladderW] at hi
       simp only [ladderW, List.getElem_map, List.getElem_range]
       refine ⟨show foldAt i < 2 ^ 64 by unfold foldAt; split <;> omega,
         show r + 3 * i < 2 ^ 64 by omega,
-        show qAt μ r i < 2 ^ 64 from lt_of_le_of_lt (qAt_le _ _ _) (by decide), ?_⟩
+        show qAt μ r i < 2 ^ 64 from lt_of_le_of_lt (qAt_le _ _ _) (by native_decide), ?_⟩
       have hi6 : i < 6 := by omega
       rw [off_off, show NativeRustcVm.Whir.levelBytes = 24 from rfl]
       have hr0 : ((Sym.reg .rdx).eval (envM m d)).toNat = r := by rw [hdx]
       interval_cases i
       · show NativeRustcVm.WordsAt d'.dmem (off o 8)
           [(6 : Nat).toUInt64, r.toUInt64, (qAt μ r 0).toUInt64]
-        exact lev 8 _ _ _ (W 8 (.lit 6) (hc (by decide)) (by decide) (hlit 6 (by decide)))
-          (W (8 + 8) (.reg .rdx) (hc (by decide)) (by decide) hr0)
-          (W (8 + 8 + 8) (.load 2 0 8) (hc (by decide)) (by decide) (hq 0 (by decide)))
+        exact lev 8 _ _ _ (W 8 (.lit 6) (hc (by native_decide)) (by native_decide) (hlit 6 (by native_decide)))
+          (W (8 + 8) (.reg .rdx) (hc (by native_decide)) (by native_decide) hr0)
+          (W (8 + 8 + 8) (.load 2 0 8) (hc (by native_decide)) (by native_decide) (hq 0 (by native_decide)))
       · show NativeRustcVm.WordsAt d'.dmem (off o 32)
           [(4 : Nat).toUInt64, (r + 3).toUInt64, (qAt μ r 1).toUInt64]
-        exact lev 32 _ _ _ (W 32 (.lit 4) (hc (by decide)) (by decide) (hlit 4 (by decide)))
-          (W (32 + 8) (addS .rdx 3) (hc (by decide)) (by decide) (hadd 3 (by decide)))
-          (W (32 + 8 + 8) (.load 2 8 8) (hc (by decide)) (by decide) (hq 1 (by decide)))
+        exact lev 32 _ _ _ (W 32 (.lit 4) (hc (by native_decide)) (by native_decide) (hlit 4 (by native_decide)))
+          (W (32 + 8) (addS .rdx 3) (hc (by native_decide)) (by native_decide) (hadd 3 (by native_decide)))
+          (W (32 + 8 + 8) (.load 2 8 8) (hc (by native_decide)) (by native_decide) (hq 1 (by native_decide)))
       · show NativeRustcVm.WordsAt d'.dmem (off o 56)
           [(4 : Nat).toUInt64, (r + 6).toUInt64, (qAt μ r 2).toUInt64]
-        exact lev 56 _ _ _ (W 56 (.lit 4) (hc (by decide)) (by decide) (hlit 4 (by decide)))
-          (W (56 + 8) (addS .rdx 6) (hc (by decide)) (by decide) (hadd 6 (by decide)))
-          (W (56 + 8 + 8) (.load 2 16 8) (hc (by decide)) (by decide) (hq 2 (by decide)))
+        exact lev 56 _ _ _ (W 56 (.lit 4) (hc (by native_decide)) (by native_decide) (hlit 4 (by native_decide)))
+          (W (56 + 8) (addS .rdx 6) (hc (by native_decide)) (by native_decide) (hadd 6 (by native_decide)))
+          (W (56 + 8 + 8) (.load 2 16 8) (hc (by native_decide)) (by native_decide) (hq 2 (by native_decide)))
       · obtain ⟨h12, h9⟩ := hR9.l3 hi
         show NativeRustcVm.WordsAt d'.dmem (off o 80)
           [(4 : Nat).toUInt64, (r + 9).toUInt64, (qAt μ r 3).toUInt64]
-        exact lev 80 _ _ _ (W 80 (.reg .r12) (hc (by decide)) (by decide) h12)
-          (W (80 + 8) (.reg .r9) (hc (by decide)) (by decide) h9)
-          (W (80 + 8 + 8) v3 (List.mem_append_right _ (by simp)) (by decide) (hv3 hi))
+        exact lev 80 _ _ _ (W 80 (.reg .r12) (hc (by native_decide)) (by native_decide) h12)
+          (W (80 + 8) (.reg .r9) (hc (by native_decide)) (by native_decide) h9)
+          (W (80 + 8 + 8) v3 (List.mem_append_right _ (by simp)) (by native_decide) (hv3 hi))
       · obtain ⟨h13, h10⟩ := hR9.l4 hi
         show NativeRustcVm.WordsAt d'.dmem (off o 104)
           [(4 : Nat).toUInt64, (r + 12).toUInt64, (qAt μ r 4).toUInt64]
-        exact lev 104 _ _ _ (W 104 (.reg .r13) (hc (by decide)) (by decide) h13)
-          (W (104 + 8) (.reg .r10) (hc (by decide)) (by decide) h10)
-          (W (104 + 8 + 8) v4 (List.mem_append_right _ (by simp)) (by decide) (hv4 hi))
+        exact lev 104 _ _ _ (W 104 (.reg .r13) (hc (by native_decide)) (by native_decide) h13)
+          (W (104 + 8) (.reg .r10) (hc (by native_decide)) (by native_decide) h10)
+          (W (104 + 8 + 8) v4 (List.mem_append_right _ (by simp)) (by native_decide) (hv4 hi))
       · obtain ⟨h11, h3⟩ := hR9.l5 hi
         show NativeRustcVm.WordsAt d'.dmem (off o 128)
           [(4 : Nat).toUInt64, (r + 15).toUInt64, (qAt μ r 5).toUInt64]
-        exact lev 128 _ _ _ (W 128 (.reg .r11) (hc (by decide)) (by decide) h11)
-          (W (128 + 8) (.reg .rbx) (hc (by decide)) (by decide) h3)
-          (W (128 + 8 + 8) v5 (List.mem_append_right _ (by simp)) (by decide) (hv5 hi))
+        exact lev 128 _ _ _ (W 128 (.reg .r11) (hc (by native_decide)) (by native_decide) h11)
+          (W (128 + 8) (.reg .rbx) (hc (by native_decide)) (by native_decide) h3)
+          (W (128 + 8 + 8) v5 (List.mem_append_right _ (by simp)) (by native_decide) (hv5 hi))
   · have h2 := sameOutside_W2 hwf hm (r := 0) (r' := 1) rfl rfl
       (W := fun j ↦ j < 24) (W' := fun j ↦ j < 160) fun w hw ↦ by
         rcases hws w hw with ⟨h1, h2⟩ | ⟨h1, h2⟩
         · exact .inl ⟨h1, by omega, fun j _ hj ↦ by omega⟩
         · exact .inr ⟨h1, by omega, fun j _ hj ↦ by omega⟩
-    have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by decide)
+    have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by native_decide)
     intro q hq
     rw [h2 q fun hq' ↦ hq ?_]
     · exact hR9.dmem q fun h ↦ hq (.inr h)
@@ -233,7 +233,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   have hb := admissible_iff.mp hadm
   have hn := nOf_le μ
   have hf := hR9.frame
-  have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by decide)
+  have hfnw : NativeRustcVm.NoWrap (stackBelow m 72) (72 + 8) := frame_noWrap hst (by native_decide)
   have hTn := hR.noWrap .queryTable
   have hTap := hR.apart .queryTable
   have hTm := (hR.bytesAt .queryTable).mapped
@@ -243,7 +243,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   have hqb : (qtBase m).toNat = (rodataAddr .queryTable).toNat + (720 * (r - 1) + 48 * (μ - 16)) :=
     NativeRustcVm.toNat_add_ofNat (by unfold NativeRustcVm.NoWrap at hTn; omega)
   have hwf : (envM m st.data).WF := frame_wf
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, hfnw⟩
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, hfnw⟩
     (rest2_ok ⟨hOm, hOn⟩ ⟨NativeRustcVm.Mapped.sub hTm hsub, NativeRustcVm.NoWrap.sub hTn hsub⟩
       hf.kept)
     (pairwise3 (Apart.symm' hOS)
@@ -274,7 +274,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     fun hm' hE hpc' h3 h4 h5 ↦ by
       obtain ⟨hpost, hrsp⟩ := finish hpre hadm hR9 hwf hm' hE h3 h4 h5
       simp only [PcOk] at hpc'
-      exact .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by decide), hrsp, hpost⟩
+      exact .done _ ⟨by rw [hpc']; exact hf.load_ret hst (by native_decide), hrsp, hpost⟩
   have hpcret : ∀ {x : Int64} {st' : MachineState},
       PcOk (envM m st.data) (.ret (.load 0 72 8)) x st' →
       PcOk (envM m st.data) (.ret (.load 0 72 8)) (Host.addrOf 0) st' := fun h ↦ h
@@ -312,7 +312,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     have c9 : (!CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 (nOf μ))
         (BitVec.ofNat 64 18446744073709551615)) (BitVec.ofNat 64 2)) = true := by
       rcases (show nOf μ = 4 ∨ nOf μ = 5 ∨ nOf μ = 6 by omega) with h | h | h <;> rw [h] <;>
-        decide
+        native_decide
     rw [c9] at hpc9
     simp only [↓reduceIte] at hpc9
     refine exec_at (infix_of b12_in_code (by simp [b12]) hp) exit_b12 hwf nofun
@@ -324,7 +324,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       exact k4 h4 s12 hpc12 hm12
     · have c12 : (!CmpOp.apply .eq .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 (nOf μ))
           (BitVec.ofNat 64 18446744073709551615)) (BitVec.ofNat 64 3)) = true := by
-        rcases (show nOf μ = 5 ∨ nOf μ = 6 by omega) with h | h <;> rw [h] <;> decide
+        rcases (show nOf μ = 5 ∨ nOf μ = 6 by omega) with h | h <;> rw [h] <;> native_decide
       rw [c12] at hpc12
       simp only [↓reduceIte] at hpc12
       exact k5 h4 s12 (hpc12.trans (hp.label NativeRustcVmX64.Vm.Ladder.label_17_at)) hm12
@@ -350,7 +350,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       (hpc13.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.Ladder.b13_next)) hm13 fun s14 hm14 hpc14 ↦ ?_
     simp only [PcOk] at hpc14
     exact fin15 exit_b15b exit_b16b end_b (hpc14.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.Ladder.b14_next))
-      hm14 (fun _ ↦ hl 3 (by decide) rfl) (by omega) (by omega)
+      hm14 (fun _ ↦ hl 3 (by native_decide) rfl) (by omega) (by omega)
   all_goals
     refine at12 (by omega) (fun h _ _ _ ↦ absurd h (by omega)) (fun _ s12 hpc12 hm12 ↦ ?_)
     refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exit_b17 hwf nofun hpc12 hm12
@@ -362,15 +362,15 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       (hpc17.trans (hp.label NativeRustcVmX64.Vm.Ladder.label_14_at)) hm17 fun s14 hm14 hpc14 ↦ ?_
     simp only [PcOk] at hpc14
     exact fin15 exit_b15c exit_b16c end_c (hpc14.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.Ladder.b14_next))
-      hm14 (fun _ ↦ hl 3 (by decide) rfl) (fun _ ↦ hl 4 (by decide) rfl) (by omega)
+      hm14 (fun _ ↦ hl 3 (by native_decide) rfl) (fun _ ↦ hl 4 (by native_decide) rfl) (by omega)
   · rw [h6] at hpc17
     simp (config := { decide := true }) only [↓reduceIte] at hpc17
     refine exec_at (infix_of b18_in_code (by simp [b18]) hp) exit_b18 hwf nofun
       (hpc17.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.Ladder.b17_next)) hm17 fun s18 hm18 hpc18 ↦ ?_
     simp only [PcOk] at hpc18
     exact fin15 exit_b15d exit_b16d end_d (hpc18.trans (hp.label NativeRustcVmX64.Vm.Ladder.label_15_at)) hm18
-      (fun _ ↦ hl 3 (by decide) rfl) (fun _ ↦ hl 4 (by decide) rfl)
-      (fun _ ↦ hl 5 (by decide) rfl)
+      (fun _ ↦ hl 3 (by native_decide) rfl) (fun _ ↦ hl 4 (by native_decide) rfl)
+      (fun _ ↦ hl 5 (by native_decide) rfl)
 
 
 end

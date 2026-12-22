@@ -207,7 +207,7 @@ abbrev ResIter (rd : Reader) (P : E → E) (po : ℕ) (qpos chain mu x : E) : Pr
   ResIterG (foldRead rd) rd (resStep P mu) po qpos chain x
 
 /-- `osBatchPow`'s digits spell `resBatch`. -/
-theorem batch_digits : digitsVal (osPowDigits resBatch) 1 = resBatch := by decide +kernel
+theorem batch_digits : digitsVal (osPowDigits resBatch) 1 = resBatch := by native_decide
 
 /-- **`osBatchPow` computes `x^resBatch`**, `x` the value `0`. -/
 theorem osBatchPow_val {C : CallRel} {σ : Val} (k : ℕ) (h : AllOk C rd σ (osBatchPow k).1) :
@@ -432,7 +432,7 @@ theorem osLoopCallR0_val {C : CallRel} {σ : Val} {name : FnId} {nv : ℕ} {n : 
   simp only [osLoopCallR, allOk_cons, allOk_nil, and_true, osCst, osAdd, StmtOk, List.map_cons,
     Atom.Holds] at h
   obtain ⟨g0, gsum, g3, -, hcall⟩ := h
-  have hg0 : gw 0 = 1 := by rw [gw_eq (by decide), pow_zero]
+  have hg0 : gw 0 = 1 := by rw [gw_eq (by native_decide), pow_zero]
   intro hne
   have := hcall (by rw [gsum, g0, hn, hg0]; exact hne)
   rw [g3, hn, hg0] at this
@@ -461,9 +461,9 @@ theorem resBodyG_sound {α : Type} {R : QRead α} {np : ℕ} {z : Stmt} {l1 l2 :
       LoadHolds rd (σ (.n (resEnd np - 1))) 1 (((List.range q).map Pos).foldl F (0, σ (.n (np + 6)))).2 := by
   set nb := q / resBatch with hnb
   set r := q % resBatch with hr
-  have hnb0 : 0 < nb := Nat.div_pos hq8 (by decide)
+  have hnb0 : 0 < nb := Nat.div_pos hq8 (by native_decide)
   have hnbo : nb < ordG := lt_of_le_of_lt (Nat.div_le_self _ _) hqo
-  have hr8 : r < resBatch := Nat.mod_lt _ (by decide)
+  have hr8 : r < resBatch := Nat.mod_lt _ (by native_decide)
   have hro : r < ordG := lt_of_lt_of_le hr8 (by unfold ordG; norm_num)
   have hPos' : ∀ i < resBatch * nb, R.holds (σ (.n 0)) (0 + i) (Pos i) := by
     intro i hi; rw [Nat.zero_add]; exact hPos i (lt_of_lt_of_le hi (Nat.mul_div_le q resBatch))

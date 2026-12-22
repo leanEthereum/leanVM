@@ -56,17 +56,17 @@ public theorem runSegment [Host] {k : Nat} {m0 m : MachineData} {a : Region} {s 
   have hwf := body_wf hpre.1 hd.body
   have hm := body_match hpre.1 hd.body
   refine exec_then (b7_in_code.trans hp.1 (by simp [b7])) e7 hwf hm fun st hm' hpc ↦ ?_
-  have hf := body_step hpre.1 hd.body hwf hm' rfl (by decide) (by decide)
-  have hr := batch_kept hd.regs hm hm' (by decide)
-  have hs₁ := block_localSame hpre.1 hm' hwf (o := 80) (n := 24) (by decide) (by decide +kernel)
-  have hN : 3648 + sampleChallengesStack ≤ verifyKeccakStack := by decide
+  have hf := body_step hpre.1 hd.body hwf hm' rfl (by native_decide) (by native_decide)
+  have hr := batch_kept hd.regs hm hm' (by native_decide)
+  have hs₁ := block_localSame hpre.1 hm' hwf (o := 80) (n := 24) (by native_decide) (by native_decide)
+  have hN : 3648 + sampleChallengesStack ≤ verifyKeccakStack := by native_decide
   have h26 : st.data.regs.getXReg .X26 = m.regs.getXReg .X26 := UInt64.toBitVec_inj.mp (hm'.regs .X26 _ rfl)
   have ht := frame_keeps_t hpre hd.ts (hm'.kept hwf) hs₁
     (fun _ q => NativeRustcVm.InRange.of_sub q (base_noWrap (frame_le.trans hpre.1.2.1)) (by decide : 80 + 24 ≤ 3648))
   have h0 : st.data.regs.X0.toBitVec = tA m0 :=
     (hm'.regs .X0 _ rfl).trans (congrArg UInt64.toBitVec hd.regs.x20)
   simp only [PcOk, Nat.add_assoc, b7_next] at hpc
-  refine sampleLocal hpre hsc hf hr ht (o := 80) (n := 1) (by decide) h0 (framePtr hm' (r := .X1) rfl)
+  refine sampleLocal hpre hsc hf hr ht (o := 80) (n := 1) (by native_decide) h0 (framePtr hm' (r := .X1) rfl)
     (congrArg BitVec.toNat (hm'.regs .X2 _ rfl)) hpc fun z seg s' hz regs hrun hsz hseg hts hsv hs₂ ↦ ?_
   have he : ∀ q, InRange (loc m0 80) 24 q ∨ InRange (tA m0) tstateBytes q ∨
       InRange (stackBelow st.data sampleChallengesStack) sampleChallengesStack q →
@@ -81,13 +81,13 @@ public theorem runSegment [Host] {k : Nat} {m0 m : MachineData} {a : Region} {s 
     (fun h => .inl (local_in hpre.1 (by decide : 80 + 24 ≤ 3648) h))
     (fun h => h.elim Or.inr (fun h => .inl (callee_in hpre.1 hf hN h))))
   have out₁ := local_ew_keep hpre hd.body (by decide : 32 + 24 ≤ 3648) (by decide : 80 + 24 ≤ 3648)
-    (N := sampleChallengesStack) hN (.inl (by decide)) hd.outAt hs₁ (fun _ h => Or.inl h)
+    (N := sampleChallengesStack) hN (.inl (by native_decide)) hd.outAt hs₁ (fun _ h => Or.inl h)
   have inp₁ := local_ew_keep hpre hd.body (by decide : 56 + 24 ≤ 3648) (by decide : 80 + 24 ≤ 3648)
-    (N := sampleChallengesStack) hN (.inl (by decide)) hd.inputAt hs₁ (fun _ h => Or.inl h)
+    (N := sampleChallengesStack) hN (.inl (by native_decide)) hd.inputAt hs₁ (fun _ h => Or.inl h)
   have out₂ := local_ew_keep hpre hf (by decide : 32 + 24 ≤ 3648) (by decide : 80 + 24 ≤ 3648)
-    hN (.inl (by decide)) out₁ hs₂ he
+    hN (.inl (by native_decide)) out₁ hs₂ he
   have inp₂ := local_ew_keep hpre hf (by decide : 56 + 24 ≤ 3648) (by decide : 80 + 24 ≤ 3648)
-    hN (.inl (by decide)) inp₁ hs₂ he
+    hN (.inl (by native_decide)) inp₁ hs₂ he
   have hr26 := (congrArg UInt64.toNat ((hsv.1 .X26 rfl).trans h26)).trans hd.x26
   refine cont z seg s' ⟨hz, regs, hr26, hts, rows₂, out₂, inp₂, hseg, hsz, hd.run.trans ?_⟩
   exact segment_model hrun

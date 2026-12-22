@@ -56,7 +56,7 @@ noncomputable def cclMap0 : Map CcName := ccl_map% 0
 
 /-- **`child_claim_list_last__L0`'s core function is linked to `cclRef 0`.** -/
 theorem ccl_linked0 : cclMap0.check Fn.«child_claim_list_last__L0».core (cclRef 0) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L0`'s core IR is its meaning.** -/
 theorem child_claim_list_last0_iff (rd : Reader) (args rets : List E) :
@@ -70,7 +70,7 @@ noncomputable def cclMap1 : Map CcName := ccl_map% 1
 
 /-- **`child_claim_list_last__L1`'s core function is linked to `cclRef 1`.** -/
 theorem ccl_linked1 : cclMap1.check Fn.«child_claim_list_last__L1».core (cclRef 1) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L1`'s core IR is its meaning.** -/
 theorem child_claim_list_last1_iff (rd : Reader) (args rets : List E) :
@@ -84,7 +84,7 @@ noncomputable def cclMap2 : Map CcName := ccl_map% 2
 
 /-- **`child_claim_list_last__L2`'s core function is linked to `cclRef 2`.** -/
 theorem ccl_linked2 : cclMap2.check Fn.«child_claim_list_last__L2».core (cclRef 2) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L2`'s core IR is its meaning.** -/
 theorem child_claim_list_last2_iff (rd : Reader) (args rets : List E) :
@@ -98,7 +98,7 @@ noncomputable def cclMap3 : Map CcName := ccl_map% 3
 
 /-- **`child_claim_list_last__L3`'s core function is linked to `cclRef 3`.** -/
 theorem ccl_linked3 : cclMap3.check Fn.«child_claim_list_last__L3».core (cclRef 3) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L3`'s core IR is its meaning.** -/
 theorem child_claim_list_last3_iff (rd : Reader) (args rets : List E) :
@@ -112,7 +112,7 @@ noncomputable def cclMap4 : Map CcName := ccl_map% 4
 
 /-- **`child_claim_list_last__L4`'s core function is linked to `cclRef 4`.** -/
 theorem ccl_linked4 : cclMap4.check Fn.«child_claim_list_last__L4».core (cclRef 4) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L4`'s core IR is its meaning.** -/
 theorem child_claim_list_last4_iff (rd : Reader) (args rets : List E) :
@@ -126,7 +126,7 @@ noncomputable def cclMap5 : Map CcName := ccl_map% 5
 
 /-- **`child_claim_list_last__L5`'s core function is linked to `cclRef 5`.** -/
 theorem ccl_linked5 : cclMap5.check Fn.«child_claim_list_last__L5».core (cclRef 5) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L5`'s core IR is its meaning.** -/
 theorem child_claim_list_last5_iff (rd : Reader) (args rets : List E) :
@@ -140,7 +140,7 @@ noncomputable def cclMap6 : Map CcName := ccl_map% 6
 
 /-- **`child_claim_list_last__L6`'s core function is linked to `cclRef 6`.** -/
 theorem ccl_linked6 : cclMap6.check Fn.«child_claim_list_last__L6».core (cclRef 6) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L6`'s core IR is its meaning.** -/
 theorem child_claim_list_last6_iff (rd : Reader) (args rets : List E) :
@@ -154,7 +154,7 @@ noncomputable def cclMap7 : Map CcName := ccl_map% 7
 
 /-- **`child_claim_list_last__L7`'s core function is linked to `cclRef 7`.** -/
 theorem ccl_linked7 : cclMap7.check Fn.«child_claim_list_last__L7».core (cclRef 7) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L7`'s core IR is its meaning.** -/
 theorem child_claim_list_last7_iff (rd : Reader) (args rets : List E) :
@@ -168,7 +168,7 @@ noncomputable def cclMap8 : Map CcName := ccl_map% 8
 
 /-- **`child_claim_list_last__L8`'s core function is linked to `cclRef 8`.** -/
 theorem ccl_linked8 : cclMap8.check Fn.«child_claim_list_last__L8».core (cclRef 8) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L8`'s core IR is its meaning.** -/
 theorem child_claim_list_last8_iff (rd : Reader) (args rets : List E) :
@@ -182,7 +182,7 @@ noncomputable def cclMap9 : Map CcName := ccl_map% 9
 
 /-- **`child_claim_list_last__L9`'s core function is linked to `cclRef 9`.** -/
 theorem ccl_linked9 : cclMap9.check Fn.«child_claim_list_last__L9».core (cclRef 9) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L9`'s core IR is its meaning.** -/
 theorem child_claim_list_last9_iff (rd : Reader) (args rets : List E) :
@@ -196,7 +196,7 @@ noncomputable def cclMap10 : Map CcName := ccl_map% 10
 
 /-- **`child_claim_list_last__L10`'s core function is linked to `cclRef 10`.** -/
 theorem ccl_linked10 : cclMap10.check Fn.«child_claim_list_last__L10».core (cclRef 10) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L10`'s core IR is its meaning.** -/
 theorem child_claim_list_last10_iff (rd : Reader) (args rets : List E) :
@@ -210,7 +210,7 @@ noncomputable def cclMap11 : Map CcName := ccl_map% 11
 
 /-- **`child_claim_list_last__L11`'s core function is linked to `cclRef 11`.** -/
 theorem ccl_linked11 : cclMap11.check Fn.«child_claim_list_last__L11».core (cclRef 11) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L11`'s core IR is its meaning.** -/
 theorem child_claim_list_last11_iff (rd : Reader) (args rets : List E) :
@@ -224,7 +224,7 @@ noncomputable def cclMap12 : Map CcName := ccl_map% 12
 
 /-- **`child_claim_list_last__L12`'s core function is linked to `cclRef 12`.** -/
 theorem ccl_linked12 : cclMap12.check Fn.«child_claim_list_last__L12».core (cclRef 12) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L12`'s core IR is its meaning.** -/
 theorem child_claim_list_last12_iff (rd : Reader) (args rets : List E) :
@@ -238,7 +238,7 @@ noncomputable def cclMap13 : Map CcName := ccl_map% 13
 
 /-- **`child_claim_list_last__L13`'s core function is linked to `cclRef 13`.** -/
 theorem ccl_linked13 : cclMap13.check Fn.«child_claim_list_last__L13».core (cclRef 13) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L13`'s core IR is its meaning.** -/
 theorem child_claim_list_last13_iff (rd : Reader) (args rets : List E) :
@@ -252,7 +252,7 @@ noncomputable def cclMap14 : Map CcName := ccl_map% 14
 
 /-- **`child_claim_list_last__L14`'s core function is linked to `cclRef 14`.** -/
 theorem ccl_linked14 : cclMap14.check Fn.«child_claim_list_last__L14».core (cclRef 14) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L14`'s core IR is its meaning.** -/
 theorem child_claim_list_last14_iff (rd : Reader) (args rets : List E) :
@@ -266,7 +266,7 @@ noncomputable def cclMap15 : Map CcName := ccl_map% 15
 
 /-- **`child_claim_list_last__L15`'s core function is linked to `cclRef 15`.** -/
 theorem ccl_linked15 : cclMap15.check Fn.«child_claim_list_last__L15».core (cclRef 15) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L15`'s core IR is its meaning.** -/
 theorem child_claim_list_last15_iff (rd : Reader) (args rets : List E) :
@@ -280,7 +280,7 @@ noncomputable def cclMap16 : Map CcName := ccl_map% 16
 
 /-- **`child_claim_list_last__L16`'s core function is linked to `cclRef 16`.** -/
 theorem ccl_linked16 : cclMap16.check Fn.«child_claim_list_last__L16».core (cclRef 16) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`child_claim_list_last__L16`'s core IR is its meaning.** -/
 theorem child_claim_list_last16_iff (rd : Reader) (args rets : List E) :

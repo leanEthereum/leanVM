@@ -61,8 +61,8 @@ theorem round_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
   refine exec_then hk body hwf hm fun st hm' hpc => .done _ ⟨?_, ?_⟩
   · obtain ⟨hregs, hslots⟩ := body_lanes body hm' hb0 hA.regs
       (allOf_imp (fun p _ h => load_of_wordAt (r := 0) h) hA.slots) hrcl
-    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by decide
-    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by decide
+    have hl : ∀ p ∈ laneRegs, p.2 < 25 := by native_decide
+    have hs : ∀ p ∈ laneSlots, p.2 < 25 := by native_decide
     refine ⟨(Match.sp_eq hm hm' rfl ▸ hA.sp), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hm'.regs .X9 _ rfl]
       sym_simp
@@ -77,16 +77,16 @@ theorem round_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
     · have hsv := hA.saved
       simp only [AllOf, savedSlots] at hsv ⊢
       obtain ⟨s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, -⟩ := hsv
-      exact ⟨wordAt_keep hm' hb0 (by decide) rfl s0, wordAt_keep hm' hb0 (by decide) rfl s1,
-        wordAt_keep hm' hb0 (by decide) rfl s2, wordAt_keep hm' hb0 (by decide) rfl s3,
-        wordAt_keep hm' hb0 (by decide) rfl s4, wordAt_keep hm' hb0 (by decide) rfl s5,
-        wordAt_keep hm' hb0 (by decide) rfl s6, wordAt_keep hm' hb0 (by decide) rfl s7,
-        wordAt_keep hm' hb0 (by decide) rfl s8, wordAt_keep hm' hb0 (by decide) rfl s9,
-        wordAt_keep hm' hb0 (by decide) rfl s10, wordAt_keep hm' hb0 (by decide) rfl s11,
-        wordAt_keep hm' hb0 (by decide) rfl s12, trivial⟩
-    · exact bytesAt_keep hm' hb0 (by rw [length_rcBytes]; decide)
+      exact ⟨wordAt_keep hm' hb0 (by native_decide) rfl s0, wordAt_keep hm' hb0 (by native_decide) rfl s1,
+        wordAt_keep hm' hb0 (by native_decide) rfl s2, wordAt_keep hm' hb0 (by native_decide) rfl s3,
+        wordAt_keep hm' hb0 (by native_decide) rfl s4, wordAt_keep hm' hb0 (by native_decide) rfl s5,
+        wordAt_keep hm' hb0 (by native_decide) rfl s6, wordAt_keep hm' hb0 (by native_decide) rfl s7,
+        wordAt_keep hm' hb0 (by native_decide) rfl s8, wordAt_keep hm' hb0 (by native_decide) rfl s9,
+        wordAt_keep hm' hb0 (by native_decide) rfl s10, wordAt_keep hm' hb0 (by native_decide) rfl s11,
+        wordAt_keep hm' hb0 (by native_decide) rfl s12, trivial⟩
+    · exact bytesAt_keep hm' hb0 (by rw [length_rcBytes]; native_decide)
         (by rw [length_rcBytes]; rfl) hA.rc
-    · exact fun p hp => (same_region hm' hwf hb0 (by decide) p hp).trans (hA.same p hp)
+    · exact fun p hp => (same_region hm' hwf hb0 (by native_decide) p hp).trans (hA.same p hp)
     · exact fun p h => hm'.kept hwf p (hA.kept p h)
   · have hlab : Labels.label NativeRustcVmArm.Vm.KeccakF.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b2Offset) := hp.label (j := NativeRustcVmArm.Vm.KeccakF.b2Offset) NativeRustcVmArm.Vm.KeccakF.label_1_at
     simp only [PcOk] at hpc

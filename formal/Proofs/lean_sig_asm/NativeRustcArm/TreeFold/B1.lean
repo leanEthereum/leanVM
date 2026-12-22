@@ -194,9 +194,9 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
       Sphincs.be64 (keyOf m0).tree := by
     simp only [Sym.eval, Env.ofMachine_regs]
     rw [hc.x27, bytes_rev64]
-  have e3 : (List.range 1).map (byteOf ((Sym.lit 2).eval (env1 m0 st0 x21))) = [2] := by simp only [Sym.eval]; decide
+  have e3 : (List.range 1).map (byteOf ((Sym.lit 2).eval (env1 m0 st0 x21))) = [2] := by simp only [Sym.eval]; native_decide
   have e4 : (List.range 4).map (byteOf ((Sym.lit 0).eval (env1 m0 st0 x21))) = Sphincs.be32 0 := by
-    simp only [Sym.eval]; decide
+    simp only [Sym.eval]; native_decide
   have e5 : (List.range 4).map (byteOf (vA5.eval (env1 m0 st0 x21))) =
       Sphincs.be32 (z + 1).toUInt32 := by
     simp only [vA5, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]

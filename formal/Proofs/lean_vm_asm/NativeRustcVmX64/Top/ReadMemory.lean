@@ -44,7 +44,7 @@ theorem restricted_pre [Labels]
     apply List.mem_append_right
     apply List.mem_cons_of_mem
     apply List.mem_append_left
-    exact List.mem_map.mpr ⟨t, by cases t <;> decide, rfl⟩
+    exact List.mem_map.mpr ⟨t, by cases t <;> native_decide, rfl⟩
   · refine ⟨?_, hgot.2⟩
     intro l hl
     obtain ⟨hb, hn, hs, ha⟩ := hgot.1 l hl

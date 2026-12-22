@@ -117,7 +117,7 @@ theorem tied_wins {pd cd t q q' : ℕ} (hpd : pd = 6 * (pd / 6)) (ht : t < pd)
     have hbit : ∀ x : ℕ, x % 64 / 2 ^ b % 2 = x / 2 ^ b % 2 := fun x ↦ by
       rw [hdm x b (by omega), Nat.mod_mod_of_dvd _ (dvd_pow_self 2 (by omega))]
     have c0 : Y % 64 / 2 ^ b % 2 = 0 := by rw [hbit]; exact a0
-    have c1 : ¬ X % 64 / 2 ^ b % 2 = 0 := by rw [hbit, ab]; decide
+    have c1 : ¬ X % 64 / 2 ^ b % 2 = 0 := by rw [hbit, ab]; native_decide
     have c2 : Y % 64 / 2 ^ (b + 1) = X % 64 / 2 ^ (b + 1) := by
       rw [hdm Y (b + 1) (by omega), hdm X (b + 1) (by omega), a1]
     unfold splitLo splitHi

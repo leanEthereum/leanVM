@@ -77,7 +77,7 @@ theorem alphasAt_le {μ k : Nat} (h16 : 16 ≤ μ) (hk : k + 1 ≤ nOf μ) :
 
 private theorem queries_le_cap : ∀ j < 360,
     NativeRustcVm.Data.queryTable.flatten.flatten.getD j 0 ≤ queryCap := by
-  decide +kernel
+  native_decide
 
 theorem qAt_le_cap (μ r k : Nat) : qAt μ r k ≤ queryCap := by
   unfold qAt

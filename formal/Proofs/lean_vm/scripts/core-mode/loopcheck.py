@@ -135,7 +135,7 @@ def render():
                      '    entL_drop (n := %d) term%d_%d h%d\n' % (a, j, j, a, n, j, a, nxt))
             nxt = a
         assert nxt == 0
-        t.append('  exact RangeOk.one (fn := Data.core%d) rfl (termChk_at (j := %d) rfl (by decide +kernel) h0)\n\n'
+        t.append('  exact RangeOk.one (fn := Data.core%d) rfl (termChk_at (j := %d) rfl (by native_decide) h0)\n\n'
                  'end\n\nend LeanVM.Guest.Res\n' % (j, j))
         files[mod] = ''.join(t); mods.append(mod)
     # the assembly

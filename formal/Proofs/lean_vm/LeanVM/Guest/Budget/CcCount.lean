@@ -60,7 +60,7 @@ theorem cclNames_eq {k : ℕ} (hk : k < 17) :
 theorem ccl_ne {k : ℕ} (hk : k < 17) :
     B1.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop0) ∧
       B1.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop1) := by
-  interval_cases k <;> decide
+  interval_cases k <;> native_decide
 
 theorem mlNames_eq {k : ℕ} (hk : k < 17) :
     B1.Digest.mlNames[k]! = B1.Digest.mlNames.getD k 0 := by
@@ -69,7 +69,7 @@ theorem mlNames_eq {k : ℕ} (hk : k < 17) :
 theorem ml_ne {k : ℕ} (hk : k < 17) :
     B1.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop0) ∧
       B1.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop1) := by
-  interval_cases k <;> decide
+  interval_cases k <;> native_decide
 
 /-- **`child_claim_list_any`'s instructions** on a tree of honest shape (`anyHonest n`). -/
 theorem any_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}

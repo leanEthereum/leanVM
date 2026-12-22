@@ -28,18 +28,18 @@ theorem bufWordsAt_of_same {a : BitVec 64} {N : Nat} {xs : List UInt64} {n : Nat
 
 theorem gluedAt_of_same {a : BitVec 64} {g : GluedClaimW} (h : GluedAt d a g)
     (hs : Same d d' a gluedBytes) : GluedAt d' a g := by
-  exact ⟨EWAt.of_same h.1 hs (by decide), h.2.1,
-    WordAt.of_same h.2.2.1 (hs.sub (o := 24) (k := 8) (by decide)) le_rfl,
-    BufEWAt.of_same h.2.2.2.1 (hs.sub (o := 32) (k := 728) (by decide)) (by decide),
-    bufWordsAt_of_same h.2.2.2.2 (hs.sub (o := 760) (k := queryBufBytes) (by decide)) (by decide)⟩
+  exact ⟨EWAt.of_same h.1 hs (by native_decide), h.2.1,
+    WordAt.of_same h.2.2.1 (hs.sub (o := 24) (k := 8) (by native_decide)) le_rfl,
+    BufEWAt.of_same h.2.2.2.1 (hs.sub (o := 32) (k := 728) (by native_decide)) (by native_decide),
+    bufWordsAt_of_same h.2.2.2.2 (hs.sub (o := 760) (k := queryBufBytes) (by native_decide)) (by native_decide)⟩
 
 /-- **WHIR's state** over bytes that stayed the same. -/
 theorem WhirStateAt.of_same {p : BitVec 64} {w : WhirStateW} (h : WhirStateAt d p w)
     (hs : Same d d' p stateBytes) : WhirStateAt d' p w where
-  claim := EWAt.of_same h.claim hs (by decide)
-  alphas := BufEWAt.of_same h.alphas (hs.sub (o := alphasOff) (k := 728) (by decide)) (by decide)
+  claim := EWAt.of_same h.claim hs (by native_decide)
+  alphas := BufEWAt.of_same h.alphas (hs.sub (o := alphasOff) (k := 728) (by native_decide)) (by native_decide)
   glued_le := h.glued_le
-  glued_len := WordAt.of_same h.glued_len (hs.sub (o := gluedOff) (k := 8) (by decide)) le_rfl
+  glued_len := WordAt.of_same h.glued_len (hs.sub (o := gluedOff) (k := 8) (by native_decide)) le_rfl
   glued i hi := gluedAt_of_same (h.glued i hi) (hs.sub (o := gluedOff + 8 + gluedBytes * i) (k := gluedBytes) (by
     have := h.glued_le
     have hi' : i < w.glued.size := hi

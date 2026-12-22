@@ -39,7 +39,7 @@ private theorem afterFirst (hp : Placed code k) (hrs : ReadTailSpec) (hsum : Sum
       exact hopt)
     have hpc : stA.pc = Host.addrOf (k + b12Offset) := by
       simpa [hl, hp.label (j := b12Offset) label_6_at] using pcA
-    have hfA := hf.noWrite hm hA hwf rfl rfl rfl (by decide)
+    have hfA := hf.noWrite hm hA hwf rfl rfl rfl (by native_decide)
     obtain ⟨dA, pA⟩ := stA
     simp only at hpc
     subst pA
@@ -58,10 +58,10 @@ private theorem afterFirst (hp : Placed code k) (hrs : ReadTailSpec) (hsum : Sum
       rw [after_eq run_b8]; exact hB
     have hw : ∀ w ∈ (after b8 (after b7 bodyS)).mem,
         (w.r = 0 ∧ w.off + w.n ≤ 80) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24) := by
-      rw [after_eq run_b8]; decide +kernel
-    have hslots : ∀ q ∈ slots, 80 ≤ q.1 ∧ q.1 + 8 ≤ 144 := by decide
+      rw [after_eq run_b8]; native_decide
+    have hslots : ∀ q ∈ slots, 80 ≤ q.1 ∧ q.1 + 8 ≤ 144 := by native_decide
     have hfB : RFrame m0 stB.data := hf.ofBlockW hm hB' hwf rfl (by rw [after_eq run_b8]; rfl)
-      (by rw [after_eq run_b8]; decide +kernel) rfl (by decide) h.1.2.1
+      (by rw [after_eq run_b8]; native_decide) rfl (by native_decide) h.1.2.1
       (fun p hp ↦ (hslots p hp).2) (fun w hmem ↦ by
         rcases hw w hmem with ⟨hw, hsz⟩ | ⟨hw, hsz⟩
         · exact .inl ⟨hw, by omega, fun p hp ↦ .inl (Nat.le_trans hsz (hslots p hp).1)⟩
@@ -69,7 +69,7 @@ private theorem afterFirst (hp : Placed code k) (hrs : ReadTailSpec) (hsum : Sum
           rw [hw] at hb
           change some (msgAt m0, 120) = _ at hb
           cases hb
-          exact ⟨by omega, fun i hi ↦ .inl (NativeRustcVm.inRange_add hi (by decide))⟩)
+          exact ⟨by omega, fun i hi ↦ .inl (NativeRustcVm.inRange_add hi (by native_decide))⟩)
     have hR : ∀ q, Written (envB m0 m) (after b8 (after b7 bodyS)) q →
         InRange (msgAt m0) 120 q ∨ InRange (stackBelow m0 roundPolyStack) roundPolyStack q := by
       intro q ⟨w, hw', b, sz, hb, hlo, hhi⟩
@@ -89,8 +89,8 @@ private theorem afterFirst (hp : Placed code k) (hrs : ReadTailSpec) (hsum : Sum
     obtain ⟨l0, l1, l2⟩ := loadElem (env := envB m0 m) (r := 0) (o := 8) rfl rfl hopt.2
     have hpB : NativeRustcVm.EWAt stB.data.dmem (msgAt m0) p := by
       rw [← NativeRustcVm.addr_add_zero (msgAt m0)]
-      exact writeElem (r := 1) (o := 0) hB rfl (by decide) (x := .load 0 8 8)
-        (y := .load 0 16 8) (z := .load 0 24 8) l0 l1 l2 (by decide) (by decide) (by decide)
+      exact writeElem (r := 1) (o := 0) hB rfl (by native_decide) (x := .load 0 8 8)
+        (y := .load 0 16 8) (z := .load 0 24 8) l0 l1 l2 (by native_decide) (by native_decide) (by native_decide)
     have h22B : (stB.data.regs.getXReg .X22).toNat = cnt m0 - 2 := by
       change (stB.data.regs.getXReg .X22).toBitVec.toNat = _
       rw [hB.regs .X22 _ rfl]
@@ -107,13 +107,13 @@ private theorem afterFirst (hp : Placed code k) (hrs : ReadTailSpec) (hsum : Sum
     have hsize : 48 + 24 * (cnt m0 - 2) ≤ 120 := by
       have := count_max h
       omega
-    refine readTail h hrs pcB hfB htB hsize (by decide) h0 h1 h2
+    refine readTail h hrs pcB hfB htB hsize (by native_decide) h0 h1 h2
       fun stC pcC hfC hok hread hs hsv ↦ ?_
     have hpC : NativeRustcVm.EWAt stC.data.dmem (msgAt m0) p := by
       refine NativeRustcVm.BytesAt.of_sameOutside hpB hs fun i hi hq ↦ ?_
       rw [NativeRustcVm.length_ewBytes] at hi
       have hin : InRange (msgAt m0) 120 (msgAt m0 + BitVec.ofNat 64 i) :=
-        NativeRustcVm.inRange_add (by omega) (by decide)
+        NativeRustcVm.inRange_add (by omega) (by native_decide)
       rcases hq with hq | hq | hq
       · have hn := (msgOk h).2.1
         unfold NoWrap at hn
@@ -126,7 +126,7 @@ private theorem afterFirst (hp : Placed code k) (hrs : ReadTailSpec) (hsum : Sum
         rw [Sym.inRange_iff hno, hoff, NativeRustcVm.toNat_add_ofNat (by omega)] at hq
         omega
       · exact t_not_msg h hq hin
-      · exact stack_not_msg h ((ctx_of h).inRange_stack (hfB.at_ h) (by decide) hq) hin
+      · exact stack_not_msg h ((ctx_of h).inRange_stack (hfB.at_ h) (by native_decide) hq) hin
     obtain ⟨dC, pC⟩ := stC
     simp only at pcC
     subst pC
@@ -149,15 +149,15 @@ theorem readFirst (hp : Placed code k) (h : RoundPolyPre a s c none m0)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ RoundPolyPost a s c none m0 st'.data) st := by
   have ctx := ctx_of h
   have hat := hf.at_ h
-  have hle : 144 + readScalarStack ≤ roundPolyStack := by decide
+  have hle : 144 + readScalarStack ≤ roundPolyStack := by native_decide
   refine call_then pc (hrs a s) ?_ fun st' hpc hpost ↦ ?_
   · simp only [ReadScalarPre, h0, h1]
-    have hl := ctx.outOk hat hle (o := 0) (n := 32) (by decide)
+    have hl := ctx.outOk hat hle (o := 0) (n := 32) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at hl
     exact ⟨ctx.stackOk hat hle, ctx.rcAt hat hle, ht, ctx.tstateOk hat hle, hl⟩
   · simp only [ReadScalarPost, h0, h1] at hpost
     obtain ⟨hopt, hnext, hs, hsv⟩ := hpost
-    have hf' := hf.localCall h hle (o := 0) (n := 32) (by decide) (R := InRange (tAt m0) tstateBytes)
+    have hf' := hf.localCall h hle (o := 0) (n := 32) (by native_decide) (R := InRange (tAt m0) tstateBytes)
       (fun _ hq ↦ .inr hq) (by rwa [NativeRustcVm.addr_add_zero]) hsv
     obtain ⟨d', p'⟩ := st'
     simp only at hpc

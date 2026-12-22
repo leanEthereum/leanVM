@@ -66,7 +66,7 @@ theorem b13_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Dat
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 (Env.wf_nil _) hpc
     (match_nil _) fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl
-    (ofBlock_keep (by decide))
+    (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
   have K : Bus.KeepRegs [.X9, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st.data st1.data :=
     Bus.KeepRegs.of_block hm1 rfl
@@ -110,7 +110,7 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b13Offset) ∧ PMid L bl m0 j st'.data) st := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hF' : 2000 ≤ m0.regs.SP.toNat := by omega
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hn := pre_n hpre
@@ -118,13 +118,13 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) run_b15 (Env.wf_nil _) hpc
     (match_nil _) fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl
-    (ofBlock_keep (by decide))
+    (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
   have K1 : Bus.KeepRegs [.X8, .X9, .X10, .X11, .X12, .X13, .X19, .X20, .X21, .X22, .X23]
       st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
   have hpc1' := (pc_of_cond hpc1).2 (by
     show (!(SBool.cmp .ult .W64 (.reg .X9) (.lit 3)).eval _) = false
-    rw [eval_ult_lit _ _ _ .X9 (by decide), hI.x9]
+    rw [eval_ult_lit _ _ _ .X9 (by native_decide), hI.x9]
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq]
     omega)
   -- `b16`: the placement's words at `968 + 16 j`.
@@ -145,13 +145,13 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hhi := b16_hi
   rw [Bus.after_eq run_b16] at hall hlo hhi
   have hfr2 : Frm m0 st2.data :=
-    frm_block hN hfr1 hm2 hm2' hwf2 rfl (ofBlock_keep (by decide)) (by decide) hall
+    frm_block hN hfr1 hm2 hm2' hwf2 rfl (ofBlock_keep (by native_decide)) (by native_decide) hall
   have K2 : Bus.KeepRegs [.X8, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st1.data st2.data :=
     KeepRegs.of_block' hm2 hm2' rfl
   have hX9 := eval_reg_eq (rs := [(fb m0, 2000)]) hx9 (by omega)
   have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 968 ∨ 1016 ≤ o → o + 8 ≤ 2000 →
       WordAt st.data.dmem (fa m0 o) w → WordAt st2.data.dmem (fa m0 o) w :=
-    fun ho ho' h ↦ keep_out hm2' hwf2 rfl hF' (by decide) (by decide) hall ho' ho
+    fun ho ho' h ↦ keep_out hm2' hwf2 rfl hF' (by native_decide) (by native_decide) hall ho' ho
       (by rw [Env.ofMachine_mem0, hd1]; exact h)
   have hmem : (Env.ofMachine st1.data [(fb m0, 2000)]).mem0 = st.data.dmem := hd1
   have hpart : Part st2.data.dmem L bl m0 (j + 1) := by

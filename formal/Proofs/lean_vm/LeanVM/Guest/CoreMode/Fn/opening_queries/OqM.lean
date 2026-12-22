@@ -59,7 +59,7 @@ public section
 /-- An entry's `opening_queries` has its base. -/
 theorem lq_oq_base : ∀ e ∈ Whir.lqTable, ∀ p ∈ openingQueriesLoops,
     p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) → p.2.2.2.base = e.2.2.1 := by
-  decide +kernel
+  native_decide
 
 /-- A level's count of queries is read off its last query's word. -/
 private theorem n_eq {x : E} {a b : ℕ} (ha1 : 1 ≤ a) (ha : a ≤ 2 ^ 11) (hxa : x = gen ^ (a - 1)) (hb1 : 1 ≤ b)
@@ -131,13 +131,13 @@ theorem oqM_step (hr : r.Ok) :
     have hbase := lq_oq_base e he p hp (hcf.symm.trans hname')
     have hb1' : p.2.2.2.base ≤ 1 := by rcases hb01 with h | h <;> omega
     -- the counts and the last query's word, constants of the caller's body
-    obtain ⟨hit, hod, hlast⟩ := Whir.lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)
+    obtain ⟨hit, hod, hlast⟩ := Whir.lq_consts (lt_of_le_of_lt hq11 (by native_decide)) (by rw [← hbody]; exact hbI)
     -- the callee's parameters
     obtain rfl : fm = fn := Option.some.inj (hfm.symm.trans hfn)
     rw [hpm, hargs] at hpar
-    have p5 := params_get hpar (k := oqMN) (by decide) rfl
-    have p6 := params_get hpar (k := oqMOdd) (by decide) rfl
-    have p7 := params_get hpar (k := oqMNLast) (by decide) rfl
+    have p5 := params_get hpar (k := oqMN) (by native_decide) rfl
+    have p6 := params_get hpar (k := oqMOdd) (by native_decide) rfl
+    have p7 := params_get hpar (k := oqMNLast) (by native_decide) rfl
     -- the callee's records, and its meaning at its own frame
     obtain ⟨n, cd, hn1, hn11, hcd2, hcd8, hnl, hrecs, -, hT⟩ := (oqQ_all hr J hJS p.1 σ bufs kids hJt p hp).1 rfl
     obtain rfl : n = e.2.1 := n_eq hn1 hn11 hnl hq1 hq11 (by rw [p7, hlast])
@@ -160,7 +160,7 @@ theorem oqM_step (hr : r.Ok) :
     have hcnt := lq_count e.2.1 p.2.2.2.base
     have hlen : (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N r.img.read σ V).length = e.2.1 := by
       rw [hwl, hN, hO]; exact B1.oqCount_lq _ _
-    obtain ⟨hinj, hcov⟩ := marks_of_meaning hm (le_trans hoddle hb1') hlen (lt_of_le_of_lt hq11 (by decide))
+    obtain ⟨hinj, hcov⟩ := marks_of_meaning hm (le_trans hoddle hb1') hlen (lt_of_le_of_lt hq11 (by native_decide))
     exact ⟨e.2.1, N, odd, hq1, hq11, hnl, hnG, hoddle, hoddG, by rw [hN, hO]; exact hcnt, hinj, hcov⟩
   · -- the loop
     subst hf2
@@ -175,8 +175,8 @@ theorem oqM_step (hr : r.Ok) :
       have hsites := Res.calls_sites (by rw [hbm]; exact oq_main_sites p hp) hw c hc
       simp only [hcf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hsites
       rw [hsites.1] at hpar
-      have p3 := params_get (n := 10) hpar (k := oqQueries) (by decide) rfl
-      have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
+      have p3 := params_get (n := 10) hpar (k := oqQueries) (by native_decide) rfl
+      have p4 := params_get (n := 10) hpar (k := oqNLast) (by native_decide) rfl
       exact ⟨n, hn1, hn11, by rw [p4]; exact hnl, by rw [p3]; exact hinj⟩
     · -- its own tail call
       subst h
@@ -192,8 +192,8 @@ theorem oqM_step (hr : r.Ok) :
         intro A g hbl hF hnc hnd hsub hA
         have hnext := loop_next_args hpl hbl hF hnc hnd hsub hA hw hc hcf
         rw [hnext] at hpar
-        exact ⟨params_get (n := 10) hpar (k := oqQueries) (by decide) rfl,
-          params_get (n := 10) hpar (k := oqNLast) (by decide) rfl⟩
+        exact ⟨params_get (n := 10) hpar (k := oqQueries) (by native_decide) rfl,
+          params_get (n := 10) hpar (k := oqNLast) (by native_decide) rfl⟩
       suffices H : σ (.n oqQueries) = σI (.n oqQueries) ∧ σ (.n oqNLast) = σI (.n oqNLast) by
         exact ⟨n, hn1, hn11, by rw [H.2]; exact hnl, by rw [H.1]; exact hinj⟩
       rcases hb01 with hb0 | hb1
@@ -238,8 +238,8 @@ theorem oqM_step (hr : r.Ok) :
     have hsites := Res.calls_sites (by rw [hbm]; exact oq_main_sites p hp) hw c hc
     simp only [hcf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hsites
     rw [hpf, hsites.2] at hpar
-    have p3 := params_get (n := 8) hpar (k := oqFQueries) (by decide) rfl
-    have p6 := params_get (n := 8) hpar (k := oqFNLast) (by decide) rfl
+    have p3 := params_get (n := 8) hpar (k := oqFQueries) (by native_decide) rfl
+    have p6 := params_get (n := 8) hpar (k := oqFNLast) (by native_decide) rfl
     exact ⟨n, hn1, hn11, by rw [p6]; exact hnl, by rw [p3]; exact hinj⟩
 
 /-- **The level's marks at every honest instance of an opening function.** -/

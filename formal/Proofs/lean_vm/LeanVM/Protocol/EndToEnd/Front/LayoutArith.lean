@@ -42,13 +42,13 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier CompPoly CMlPolynomialEval
 /-- `eOfNat 0` is zero. -/
 theorem eOfNat_zero : eOfNat 0 = 0 := by
   unfold eOfNat
-  rw [show K.ofBits 0 = 0 by decide +kernel]
+  rw [show K.ofBits 0 = 0 by native_decide]
   simp
 
 /-- `eOfNat 1` is one. -/
 theorem eOfNat_one : eOfNat 1 = 1 := by
   unfold eOfNat
-  rw [show K.ofBits 1 = 1 by decide +kernel]
+  rw [show K.ofBits 1 = 1 by native_decide]
   simp
 
 /-- `eOfNat b` of a bit is the bit as `0`/`1`. -/

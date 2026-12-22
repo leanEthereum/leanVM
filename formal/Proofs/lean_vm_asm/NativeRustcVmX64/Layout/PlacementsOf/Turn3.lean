@@ -139,7 +139,7 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st 
     refine step0 hF (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b24 nofun
       ((hno3 (by omega)).trans rfl) hb3 hok4 hmem4 fun st4 hm4 hpc4 hb4 hd4 ↦ ?_
     have hpow : s * 2 ^ κ m0 c ≤ 63 * 2 ^ 36 :=
-      Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by decide) hκ)
+      Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by native_decide) hκ)
     have hshl : ((Sym.bin .shl .W64 (.reg .rdx) (.reg .rcx)).eval
         (frameEnv m0 st3.data 4352 [] (fun _ ↦ 0) 0)).toNat = s * 2 ^ κ m0 c :=
       shl_eval _ _ (by

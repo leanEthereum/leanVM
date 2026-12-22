@@ -17,9 +17,9 @@ public section
 abbrev envNL (m d : MachineData) (rest : List (BitVec 64 × Nat) := []) (ret : BitVec 64 := 0) :=
   argEnv m d 256 24 rest (fun _ ↦ 0) ret
 
-theorem nlSlots : ∀ p ∈ slots, p.1 + 8 ≤ 256 := by decide
+theorem nlSlots : ∀ p ∈ slots, p.1 + 8 ≤ 256 := by native_decide
 
-theorem nlSlotCS : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem nlSlotCS : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
@@ -134,14 +134,14 @@ theorem prefixReject13 (hp : Placed code k) (c : PrefixInput a s level w m) {st 
     (hz : reg st.data .r14 = 0#64) (hm : prefixRun m s level w alphas = none) :
     Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
-  refine exec_at (infix_of b20_in_code (by decide) hp) run_b20 hwf nofun
+  refine exec_at (infix_of b20_in_code (by native_decide) hp) run_b20 hwf nofun
     (hpc.trans (hp.label label_13_at)) (nlMatch hb) fun d hd hret ↦ .done _ ?_
   have hs : Match (envNL m st.data) (after b20 body) d.data := after_eq run_b20 ▸ hd
-  obtain ⟨hsv, hsp⟩ := Frame.epilogueA hb.fr hwf hs (by decide +kernel)
-  have hend : d.data.dmem = st.data.dmem := hs.dmem_eq hwf (by decide +kernel)
+  obtain ⟨hsv, hsp⟩ := Frame.epilogueA hb.fr hwf hs (by native_decide)
+  have hend : d.data.dmem = st.data.dmem := hs.dmem_eq hwf (by native_decide)
   have ha : reg d.data .rax = UnOp.apply .trunc .W32 (reg st.data .r14) :=
-    hs.regs _ (.un .trunc .W32 (.reg .r14)) (by decide +kernel)
-  refine ⟨hret.trans (Frame.load_retA hb.fr c.stack (by decide)), hsp, ?_, ?_, ?_, ?_, hsv⟩
+    hs.regs _ (.un .trunc .W32 (.reg .r14)) (by native_decide)
+  refine ⟨hret.trans (Frame.load_retA hb.fr c.stack (by native_decide)), hsp, ?_, ?_, ?_, ?_, hsv⟩
   · change OkAl d.data (prefixRun m s level w alphas).isSome
     rw [hm]
     change (reg d.data .rax).toNat % 256 = 0
@@ -161,12 +161,12 @@ theorem prefixReject (hp : Placed code k) (c : PrefixInput a s level w m) {st : 
     (hm : prefixRun m s level w alphas = none) :
     Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
-  refine exec_at (infix_of b19_in_code (by decide) hp) run_b19 hwf nofun
+  refine exec_at (infix_of b19_in_code (by native_decide) hp) run_b19 hwf nofun
     (hpc.trans (hp.label label_12_at)) (nlMatch hb) fun d hd hnext ↦ ?_
   have hs : Match (envNL m st.data) (after b19 body) d.data := after_eq run_b19 ▸ hd
-  have hdmem : d.data.dmem = st.data.dmem := hs.dmem_eq hwf (by decide +kernel)
-  have hf := Frame.of_blockA hb.fr hwf hs (o' := 8) (by decide +kernel) nlSlots
-  have hz : reg d.data .r14 = 0#64 := hs.regs _ (.lit 0) (by decide +kernel)
+  have hdmem : d.data.dmem = st.data.dmem := hs.dmem_eq hwf (by native_decide)
+  have hf := Frame.of_blockA hb.fr hwf hs (o' := 8) (by native_decide) nlSlots
+  have hz : reg d.data .r14 = 0#64 := hs.regs _ (.lit 0) (by native_decide)
   simp only [PcOk] at hnext
   rw [Nat.add_assoc, b19_next] at hnext
   exact prefixReject13 hp c (hnext.trans (hp.label label_13_at).symm)
@@ -226,7 +226,7 @@ theorem zeroAL_eval {d : MachineData} {b : Bool} (h : OkAl d b)
   rw [Bool.eq_iff_iff, beq_iff_eq, ← BitVec.toNat_inj, toNat_low, toNat_ext, toNat_low]
   change (boolRet d % 256 = 0) ↔ _
   rw [show boolRet d = (okWord b).toNat from h]
-  cases b <;> decide
+  cases b <;> native_decide
 
 theorem prefixCommitOpen {s' : TState} (c : PrefixInput a s level w m)
     (hr : (nlCommit m).run s = some ((), s')) : OpenOk a s' := by
@@ -247,9 +247,9 @@ private theorem width_eval (x : BitVec 64) (hw : 3 * 2 ^ x.toNat ≤ maxLeafWord
   have hx : x.toNat < 64 := by
     by_contra hn
     have := Nat.pow_le_pow_right (by decide : 0 < 2) (show 64 ≤ x.toNat by omega)
-    have : maxLeafWords < 2 ^ 64 := by decide
+    have : maxLeafWords < 2 ^ 64 := by native_decide
     omega
-  have hv : 3 * 2 ^ x.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt hw (by decide)
+  have hv : 3 * 2 ^ x.toNat < 2 ^ 64 := Nat.lt_of_le_of_lt hw (by native_decide)
   have hs : shiftCount .W64 (UnOp.apply .trunc .W32 x) = x.toNat := by
     simp only [shiftCount, shiftMask, toNat_low, UnOp.apply, toNat_ext, Width.bits]
     rw [Nat.mod_eq_of_lt (by omega : x.toNat < 2 ^ 32),
@@ -287,40 +287,40 @@ theorem prefixCommit (hp : Placed code k) (c : PrefixInput a s level w m)
   let env := envNL m m [] ret.toBitVec
   have hwf : env.WF := c.wf (fun _ h ↦ h)
   have hm : Match env t0 m := match_ofMachine ⟨rfl, trivial⟩ ⟨match_rspA, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b0_in_code (by decide) hp) run_b0 hwf (fun _ _ ↦ rfl)
+  refine exec_at (infix_of b0_in_code (by native_decide) hp) run_b0 hwf (fun _ _ ↦ rfl)
     (hp.label entry_at) hm fun d hd hpc ↦ ?_
   have hs : Match env (after b0 t0) d.data := after_eq run_b0 ▸ hd
   have hf : Transcript.Frame m 256 slots 0 d.data :=
-    Frame.of_prologueA Frame.entry hwf hs (by decide +kernel) nlSlots nlSlotCS
-  have hW : ∀ x ∈ (after b0 t0).mem, x.r = 0 ∧ x.off + x.n ≤ 256 := by decide +kernel
+    Frame.of_prologueA Frame.entry hwf hs (by native_decide) nlSlots nlSlotCS
+  have hW : ∀ x ∈ (after b0 t0).mem, x.r = 0 ∧ x.off + x.n ≤ 256 := by native_decide
   have hsame : SameOutside m.dmem d.data.dmem (InRange (prefixFrame m) 256) :=
-    sameOutside_low hwf hs (r := 0) rfl (by decide) hW
+    sameOutside_low hwf hs (r := 0) rfl (by native_decide) hW
   have ctx := c.context
   have hcall : PrefixCall m w a s d.data :=
     ⟨hf, SameOutside.mono hsame fun _ hh ↦ .inr (ctx.frame_stack hh),
-      ctx.ts_frame (hs.kept hwf) (by decide) hsame c.ts⟩
+      ctx.ts_frame (hs.kept hwf) (by native_decide) hsame c.ts⟩
   have hload : env.load 0 272 8 = stackArg m 1 := by
-    have hh := c.arg (d := m) (i := 1) (by decide) (fun _ _ ↦ rfl)
+    have hh := c.arg (d := m) (i := 1) (by native_decide) (fun _ _ ↦ rfl)
     have he := load_argA (F := 256) (A := 24) (d := m) (rest := []) (vars := fun _ ↦ 0)
       (ret := ret.toBitVec) hh
     simpa only [UInt64.toBitVec_ofBitVec] using he
-  have hrdi : reg d.data .rdi = reg m .rdi := hs.regs _ (.reg .rdi) (by decide +kernel)
+  have hrdi : reg d.data .rdi = reg m .rdi := hs.regs _ (.reg .rdi) (by native_decide)
   have hregs : PrefixRegs m d.data :=
-    ⟨hs.regs _ (.reg .rsi) (by decide +kernel), hs.regs _ (.reg .rdi) (by decide +kernel),
-      hs.regs _ (.reg .rdx) (by decide +kernel), hs.regs _ (.reg .rcx) (by decide +kernel),
-      (hs.regs _ (.load 0 272 8) (by decide +kernel)).trans hload⟩
+    ⟨hs.regs _ (.reg .rsi) (by native_decide), hs.regs _ (.reg .rdi) (by native_decide),
+      hs.regs _ (.reg .rdx) (by native_decide), hs.regs _ (.reg .rcx) (by native_decide),
+      (hs.regs _ (.load 0 272 8) (by native_decide)).trans hload⟩
   have hg : (heightSym.eval env).toNat = nlHeight m := by
     simp only [heightSym, Sym.eval, SBool.eval, CmpOp.apply, low_W64, BinOp.apply, ext_W64, hload]
     exact height_eval _ _ _ c.mu c.nextRate
   have hw : (widthSym.eval env).toNat = nlWidth m := width_eval _ c.width
   have hrsi : (reg d.data .rsi).toNat = nlHeight m :=
-    (congrArg BitVec.toNat (hs.regs _ heightSym (by decide +kernel))).trans hg
+    (congrArg BitVec.toNat (hs.regs _ heightSym (by native_decide))).trans hg
   have hrdx : (reg d.data .rdx).toNat = nlWidth m :=
-    (congrArg BitVec.toNat (hs.regs _ widthSym (by decide +kernel))).trans hw
+    (congrArg BitVec.toNat (hs.regs _ widthSym (by native_decide))).trans hw
   have hrcx : (reg d.data .rcx).toNat = nlWidth m :=
-    (congrArg BitVec.toNat (hs.regs _ widthSym (by decide +kernel))).trans hw
-  have hzero : reg d.data .r14 = 0#64 := hs.regs _ (.lit 0) (by decide +kernel)
-  have hle : 256 + readCommitmentStack ≤ nextLevelStack := by decide
+    (congrArg BitVec.toNat (hs.regs _ widthSym (by native_decide))).trans hw
+  have hzero : reg d.data .r14 = 0#64 := hs.regs _ (.lit 0) (by native_decide)
+  have hle : 256 + readCommitmentStack ≤ nextLevelStack := by native_decide
   refine call0 ctx hcall.fr hcall.same nlSlots hle (hrc a s) (Lf := fun _ ↦ False)
     (fun d' hq ↦ ⟨hq.2.2.2, SameOutside.mono hq.2.2.1 fun p hh ↦ ?_⟩)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) hpc ?_ fun e hpc' hb hq _ ↦ ?_
@@ -335,15 +335,15 @@ theorem prefixCommit (hp : Placed code k) (c : PrefixInput a s level w m)
     have hn : NextAt e.data.dmem (reg m .rdi) a ((nlCommit m).run s) := by
       rwa [hrdi, hrsi, hrdx, hrcx] at hnext
     have hpc1 : e.pc = Host.addrOf (k + b1Offset) := by rwa [Nat.add_assoc, b0_next] at hpc'
-    refine nlQuiet c hp b1_in_code (by decide) run_b1 (by intro l h; cases h)
-      (by decide +kernel) (by decide +kernel) hpc1 hb fun f hf hp1 hf' hmem ↦ ?_
+    refine nlQuiet c hp b1_in_code (by native_decide) run_b1 (by intro l h; cases h)
+      (by native_decide) (by native_decide) hpc1 hb fun f hf hp1 hf' hmem ↦ ?_
     change f.pc = (if zeroAL.eval (envNL m e.data) then Labels.label label_13
       else Host.addrOf (k + b1Offset + b1.length)) at hp1
     rw [zeroAL_eval hAl] at hp1
     rcases hr : (nlCommit m).run s with _ | ⟨⟨⟩, s₁⟩
     · simp [hr] at hp1
       have hzf : reg f.data .r14 = 0#64 :=
-        (hf.regs _ (.reg .r14) (by decide +kernel)).trans ((hsv.1 _ rfl).trans hzero)
+        (hf.regs _ (.reg .r14) (by native_decide)).trans ((hsv.1 _ rfl).trans hzero)
       exact Eventually.mono (prefixReject13 hp c hp1 hf' hzf (by rw [prefixRun_eq, hr]; rfl)) reject
     · simp [hr, Nat.add_assoc, b1_next] at hp1
       have hR := hregs.keep hsv.1
@@ -476,7 +476,7 @@ private theorem pointCountKeep (c : PrefixInput a s level w m) {d e : MachineDat
   rw [NativeRustcVm.length_wordBytes] at hi
   have hp : InRange (pendingAddr m w) gluedBytes (off (pointRegion m w) i) := by
     rw [off_off]
-    exact inRange_off_self (by unfold gluedBytes; omega) (by decide)
+    exact inRange_off_self (by unfold gluedBytes; omega) (by native_decide)
   have hw := c.pending_range hp
   rcases hh with hP | hT | hS
   · have hmiss : ¬ InRange (off (pendingAddr m w) 40) (24 * nlMu m)
@@ -487,7 +487,7 @@ private theorem pointCountKeep (c : PrefixInput a s level w m) {d e : MachineDat
     exact hmiss (by rwa [← off_off (pendingAddr m w) 32 i])
   · exact not_inRange_of_apart c.workOut.2.2.1 c.workOut.2.1 c.ts.footprint.1.2 hw hT
   · have hs' : InRange (stackBelow m nextLevelStack) nextLevelStack
-        (off (pointRegion m w) i) := Whir.inRange_callee (F := 256) c.stack hsp (by decide) hS
+        (off (pointRegion m w) i) := Whir.inRange_callee (F := 256) c.stack hsp (by native_decide) hS
     exact not_inRange_of_apart c.workOut.2.2.2.2.1 c.workOut.2.1 (noWrap_stackBelow c.stack)
       hw (Transcript.inRange_mono hs' (Nat.le_succ_of_le (Nat.le_add_right _ _)))
 
@@ -507,7 +507,7 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
     Eventually (step1 Host.exe) R f := by
   let re := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   let env := envNL m f.data [(pendingAddr m w, 2576)] re
-  have hw : env.WF := c.wfWork hb3.fr.kept c.pending_bound (by decide)
+  have hw : env.WF := c.wfWork hb3.fr.kept c.pending_bound (by native_decide)
   have halias : pending.eval env = pendingAddr m w := by
     change 760#64 + (reg f.data .rcx + reg f.data .rax * 2576#64) =
       stackArg m 2 + BitVec.ofNat 64 (760 + 2576 * w.glued.size)
@@ -516,21 +516,21 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
   have hg : Match env t4 f.data := match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨Frame.rsp_evalA hb3.fr, trivial⟩ trivial trivial
     ⟨halias.trans (by change _ = pendingAddr m w + 0#64; rw [BitVec.add_zero]), trivial⟩
-  refine exec_at (infix_of b4_in_code (by decide) hp) run_b4 hw (fun _ _ ↦ rfl) hpc4 hg
+  refine exec_at (infix_of b4_in_code (by native_decide) hp) run_b4 hw (fun _ _ ↦ rfl) hpc4 hg
     fun g hg' hpc5 ↦ ?_
   have hg'' : Match env (after b4 t4) g.data := after_eq run_b4 ▸ hg'
-  have hfg := Frame.of_blockA hb3.fr hw hg'' (o' := 0) (by decide +kernel) nlSlots
+  have hfg := Frame.of_blockA hb3.fr hw hg'' (o' := 0) (by native_decide) nlSlots
   have hwr : ∀ x ∈ (after b4 t4).mem, (x.r = 0 ∧ x.off + x.n ≤ 8) ∨
-      (x.r = 1 ∧ x.off + x.n ≤ 40) := by decide +kernel
-  have hpt : reg g.data .r14 = pendingAddr m w := (hg''.regs _ pending (by decide +kernel)).trans halias
-  have hgi : reg g.data .rdi = reg m .rdi := (hg''.regs _ (.reg .r15) (by decide +kernel)).trans hr3.transcript
-  have hgd : reg g.data .rdx = stackArg m 1 := (hg''.regs _ (.reg .rbp) (by decide +kernel)).trans hr3.mu
+      (x.r = 1 ∧ x.off + x.n ≤ 40) := by native_decide
+  have hpt : reg g.data .r14 = pendingAddr m w := (hg''.regs _ pending (by native_decide)).trans halias
+  have hgi : reg g.data .rdi = reg m .rdi := (hg''.regs _ (.reg .r15) (by native_decide)).trans hr3.transcript
+  have hgd : reg g.data .rdx = stackArg m 1 := (hg''.regs _ (.reg .rbp) (by native_decide)).trans hr3.mu
   have hgs : reg g.data .rsi = off (pendingAddr m w) 40 := by
-    have he := hg''.regs .rsi (.bin .add .W64 pending (.lit 40)) (by decide +kernel)
+    have he := hg''.regs .rsi (.bin .add .W64 pending (.lit 40)) (by native_decide)
     change reg g.data .rsi = pending.eval env + 40#64 at he
     rwa [halias] at he
   have hc : NativeRustcVm.WordAt g.data.dmem (pointRegion m w) (UInt64.ofBitVec (stackArg m 1)) := by
-    have hw := wordAt_write hg'' (r := 1) (o := 32) (v := .reg .rbp) rfl (by decide) (by decide +kernel)
+    have hw := wordAt_write hg'' (r := 1) (o := 32) (v := .reg .rbp) rfl (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt g.data.dmem (pointRegion m w) (UInt64.ofBitVec (reg f.data .rbp)) at hw
     rwa [hr3.mu] at hw
   have hs : SameOutside f.data.dmem g.data.dmem
@@ -539,22 +539,22 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
     intro x hx b sz j hregion hlo hhi
     rcases hwr x hx with ⟨h0, hn⟩ | ⟨h1, hn⟩
     · rw [h0] at hregion; cases hregion
-      exact .inl (inRange_off_self (by omega) (by decide))
+      exact .inl (inRange_off_self (by omega) (by native_decide))
     · rw [h1] at hregion; cases hregion
-      exact .inr (inRange_off_self (by unfold gluedBytes; omega) (by decide))
+      exact .inr (inRange_off_self (by unfold gluedBytes; omega) (by native_decide))
   have ctx := c.context
   have hgf : PrefixCall m w a s₁ g.data := by
     refine ⟨hfg, fun p hp ↦ ?_, ?_⟩
-    · rw [hs p fun hh ↦ hp (hh.elim (fun h ↦ .inr (ctx.frame_stack (Transcript.inRange_mono h (by decide))))
+    · rw [hs p fun hh ↦ hp (hh.elim (fun h ↦ .inr (ctx.frame_stack (Transcript.inRange_mono h (by native_decide))))
         (fun h ↦ .inl (.inl h)))]
       exact hb3.same p hp
     · refine ht.frame (hg''.kept hw) (fun p hp ↦ ?_) hs
       rcases hp with hs | hp
-      · exact ctx.stack_not_t (ctx.frame_stack (Transcript.inRange_mono hs (by decide)))
+      · exact ctx.stack_not_t (ctx.frame_stack (Transcript.inRange_mono hs (by native_decide)))
       · have ho' := c.workOut
         exact ⟨fun ht ↦ not_inRange_of_apart ho'.2.2.1 ho'.2.1 ctx.fp.1.2 (c.pending_range hp) ht,
           ctx.oa _ (.inl hp)⟩
-  have hle : 256 + sampleChallengesStack ≤ nextLevelStack := by decide
+  have hle : 256 + sampleChallengesStack ≤ nextLevelStack := by native_decide
   have hroom : 24 * nlMu m ≤ 720 := by have := c.mu; unfold stackCap at this; omega
   let o := gluedOff + 8 + gluedBytes * w.glued.size + 40
   have hgo : reg g.data .rsi = off (stackArg m 2) o := hgs.trans (off_off _ _ _)
@@ -610,11 +610,11 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
           change NativeRustcVm.EWsAt d.data.dmem (off (pointRegion m w) 8) ood.toList
           rw [off_off]; exact hpoint⟩
     have hRegs : PrefixRegs m g.data :=
-      ⟨(hg''.regs _ (.reg .rbx) (by decide +kernel)).trans hr3.index,
-        (hg''.regs _ (.reg .r15) (by decide +kernel)).trans hr3.transcript,
-        (hg''.regs _ (.reg .r13) (by decide +kernel)).trans hr3.rate,
-        (hg''.regs _ (.reg .r12) (by decide +kernel)).trans hr3.count,
-        (hg''.regs _ (.reg .rbp) (by decide +kernel)).trans hr3.mu⟩
+      ⟨(hg''.regs _ (.reg .rbx) (by native_decide)).trans hr3.index,
+        (hg''.regs _ (.reg .r15) (by native_decide)).trans hr3.transcript,
+        (hg''.regs _ (.reg .r13) (by native_decide)).trans hr3.rate,
+        (hg''.regs _ (.reg .r12) (by native_decide)).trans hr3.count,
+        (hg''.regs _ (.reg .rbp) (by native_decide)).trans hr3.mu⟩
     rw [Nat.add_assoc, b4_next] at hpc'
     exact cont d ood s₂ hpc' hd (hRegs.keep hsv.1) ((hsv.1 _ rfl).trans hpt) hBuf hts
       (prefixOpenKeep (NativeVm.Math.KeepsRoots.sampleChallenges _) hr ho) hr
@@ -635,8 +635,8 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
       (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
     Eventually (step1 Host.exe) R st := by
   have hwf : (envNL m st.data [(stackArg m 2, 760)]).WF := by
-    simpa only [off_zero] using c.wfWork (o := 0) (n := 760) (ret := 0) hb.fr.kept (by decide) (by decide)
-  have harg := c.arg (i := 2) (by decide) hb.same
+    simpa only [off_zero] using c.wfWork (o := 0) (n := 760) (ret := 0) hb.fr.kept (by native_decide) (by native_decide)
+  have harg := c.arg (i := 2) (by native_decide) hb.same
   have hload : (envNL m st.data [(stackArg m 2, 760)]).load 0 280 8 = stackArg m 2 := by
     have h := load_argA (F := 256) (A := 24) (d := st.data) (rest := [(stackArg m 2, 760)])
       (vars := fun _ ↦ 0) (ret := 0) harg
@@ -649,16 +649,16 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
       ⟨by
         change (envNL m st.data [(stackArg m 2, 760)]).load 0 280 8 = stackArg m 2 + 0#64
         rw [hload, BitVec.add_zero], trivial⟩
-  refine exec_at (infix_of b2_in_code (by decide) hp) run_b2 hwf nofun hpc hm fun e he hpc2 ↦ ?_
+  refine exec_at (infix_of b2_in_code (by native_decide) hp) run_b2 hwf nofun hpc hm fun e he hpc2 ↦ ?_
   have he' : Match (envNL m st.data [(stackArg m 2, 760)]) (after b2 t2) e.data := after_eq run_b2 ▸ he
-  have hb2 := Frame.of_blockA hb.fr hwf he' (o' := 8) (by decide +kernel) nlSlots
-  have hd2 : e.data.dmem = st.data.dmem := he'.dmem_eq hwf (by decide +kernel)
+  have hb2 := Frame.of_blockA hb.fr hwf he' (o' := 8) (by native_decide) nlSlots
+  have hd2 : e.data.dmem = st.data.dmem := he'.dmem_eq hwf (by native_decide)
   have hk2 : ∀ r, calleeSaved r = true → reg e.data r = reg st.data r := by
     intro r hk
     exact he.regs _ (.reg r) (by cases r <;> first | contradiction | rfl)
-  have hrcx : reg e.data .rcx = stackArg m 2 := (he'.regs _ (.load 0 280 8) (by decide +kernel)).trans hload
+  have hrcx : reg e.data .rcx = stackArg m 2 := (he'.regs _ (.load 0 280 8) (by native_decide)).trans hload
   have hrax : reg e.data .rax = BitVec.ofNat 64 w.glued.size :=
-    (he'.regs _ (.load 1 752 8) (by decide +kernel)).trans hcnt
+    (he'.regs _ (.load 1 752 8) (by native_decide)).trans hcnt
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hcnt] at hpc2
   rw [guard_le (x := BitVec.ofNat 64 w.glued.size) (y := 4#64) (by
     have := c.room
@@ -668,8 +668,8 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
     simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b2_next] at hpc2
     exact hpc2
   have hr2 := hr.keep hk2
-  refine nlQuiet c hp b3_in_code (by decide) run_b3 (by intro l hh; cases hh)
-    (by decide +kernel) (by decide +kernel) hpc3
+  refine nlQuiet c hp b3_in_code (by native_decide) run_b3 (by intro l hh; cases hh)
+    (by native_decide) (by native_decide) hpc3
     ⟨hb2, fun p hp ↦ by rw [hd2]; exact hb.same p hp⟩ fun f hf hp3 hb3 hd3 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hp3
   change f.pc = (if (! (reg e.data .rbp).ult 30#64 && !(reg e.data .rbp == 30#64))
@@ -681,8 +681,8 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
     intro r hk
     exact hf.regs _ (.reg r) (by cases r <;> first | contradiction | rfl)
   have hr3 := hr2.keep hk3
-  have hfc : reg f.data .rcx = stackArg m 2 := (hf.regs _ (.reg .rcx) (by decide)).trans hrcx
-  have hfa : reg f.data .rax = BitVec.ofNat 64 w.glued.size := (hf.regs _ (.reg .rax) (by decide)).trans hrax
+  have hfc : reg f.data .rcx = stackArg m 2 := (hf.regs _ (.reg .rcx) (by native_decide)).trans hrcx
+  have hfa : reg f.data .rax = BitVec.ofNat 64 w.glued.size := (hf.regs _ (.reg .rax) (by native_decide)).trans hrax
   exact samplePoint hp c hsc hpc4 hb3 hr3 hfc hfa (by rw [hd3, hd2]; exact ht) ho cont
 
 end

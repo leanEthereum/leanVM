@@ -141,7 +141,7 @@ theorem wf_ev (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d
 theorem form_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     ReadIn m0 (fA m0 + BitVec.ofNat 64 (23736 * i)) 23736 N (wsL m0) :=
   rin_sub (Pre.fs h) (by
-    rw [show formsBytes = 142416 by decide +kernel]
+    rw [show formsBytes = 142416 by native_decide]
     omega)
 
 theorem wf_form (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d : MachineData}

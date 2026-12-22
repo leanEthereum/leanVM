@@ -95,7 +95,7 @@ private theorem eq_ok_unit_of_isOk {e : Except String Unit} (h : e.isOk = true) 
 
 /-- Positive kernel-checked certification of `miniElf`. -/
 theorem miniElf_verified : verifyArmElf miniSpec miniElf miniLay = .ok () :=
-  eq_ok_unit_of_isOk (by decide +kernel)
+  eq_ok_unit_of_isOk (by native_decide)
 
 /-- Instantiation of the layout theorem `verifyArmElf_layout` on the kernel-checked ELF bytes. -/
 theorem miniElf_layout :
@@ -104,91 +104,91 @@ theorem miniElf_layout :
     (∃ k, @Placed host miniProg k) ∧
     @Labels.label (@NativeRustcArm.instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
   have ⟨hP, hR⟩ := verifyArmElf_layout miniSpec miniElf miniLay miniElf_verified
-  exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
+  exact ⟨hP 0 (by native_decide), hR 0 (by native_decide)⟩
 
 /-- Negative kernel test: injecting AArch64 NEON word `0x4E201C00` (`add v0.16b, v0.16b, v0.16b`) is rejected. -/
 theorem miniElf_rejects_neon :
     (verifyArmElf miniSpec (mkMiniArmElf [0x90000080, 0x4E201C00, 0xD65F03C0] miniRoBytes) miniLay).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel test: mutating a `.rodata` byte is rejected. -/
 theorem miniElf_rejects_rodata_flip :
     (verifyArmElf miniSpec (mkMiniArmElf miniCodeWords [1, 2, 3, 99, 5, 6, 7, 8]) miniLay).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel test: writable `.rodata` (`PF_R | PF_W = 6`) is rejected. -/
 theorem miniElf_rejects_writable_rodata :
     (verifyArmElf miniSpec (mkMiniArmElf miniCodeWords miniRoBytes (roFlags := 6)) miniLay).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel test: executable `PT_GNU_STACK` (`PF_R | PF_W | PF_X = 7`) is rejected. -/
 theorem miniElf_rejects_exec_stack :
     (verifyArmElf miniSpec (mkMiniArmElf miniCodeWords miniRoBytes (stackFlags := 7)) miniLay).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel test: absent `PT_GNU_STACK` (`PT_NULL = 0`) is rejected. -/
 theorem miniElf_rejects_missing_gnu_stack :
     (verifyArmElf miniSpec (mkMiniArmElf miniCodeWords miniRoBytes (stackType := 0)) miniLay).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- The VM's `umull x8, w9, w8` decodes to `UMADDL` with `XZR` as the accumulator. -/
 theorem decodeArm_umull :
     ((NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9ba87d28).toOption ==
       some (⟨.W64, .UMADDL (.low (.reg .X8) .W64) (.low (.reg .X9) .W32)
         (.low (.reg .X8) .W32) (.low .XZR .W64)⟩ : Instr)) = true := by
-  decide +kernel
+  native_decide
 
 /-- The VM's `umaddl x9, w8, w9, x19` keeps the nonzero accumulator. -/
 theorem decodeArm_umaddl :
     ((NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9ba94d09).toOption ==
       some (⟨.W64, .UMADDL (.low (.reg .X9) .W64) (.low (.reg .X8) .W32)
         (.low (.reg .X9) .W32) (.low (.reg .X19) .W64)⟩ : Instr)) = true := by
-  decide +kernel
+  native_decide
 
 /-- The unallocated `sf=0` variant and the distinct `UMSUBL` opcode are not `UMADDL`. -/
 theorem decodeArm_rejects_umaddl_neighbors :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x1ba94d09).isOk = false ∧
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9ba9cd09).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- The VM's `umulh x8, x22, x26` has three 64-bit operands and no accumulator. -/
 theorem decodeArm_umulh :
     ((NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9bda7ec8).toOption ==
       some (⟨.W64, .UMULH (.low (.reg .X8) .W64) (.low (.reg .X22) .W64)
         (.low (.reg .X26) .W64)⟩ : Instr)) = true := by
-  decide +kernel
+  native_decide
 
 /-- Reject unallocated `UMULH` variants with `sf=0`, `bit15=1`, or `Ra != 31`. -/
 theorem decodeArm_rejects_umulh_neighbors :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x1bda7ec8).isOk = false ∧
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9bdafec8).isOk = false ∧
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9bda7ac8).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel regression: unallocated `ADD` immediate with `bit 23 = 1` (`0x9191f646`) is rejected. -/
 theorem decodeArm_rejects_add_imm_bit23 :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9191f646).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel regression: ARMv8.5 MTE `ADDG` (`0x91b93899`, `bit 23 = 1`) is rejected. -/
 theorem decodeArm_rejects_addg :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x91b93899).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel regression: 32-bit `UBFM` with `immr = 57 >= 32` (`0x533937a5`) is rejected. -/
 theorem decodeArm_rejects_ubfm32_oob :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x533937a5).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel regression: UNPREDICTABLE `LDP` writeback with `Rt2 == Rn` (`0xa9c1d6b6`) is rejected. -/
 theorem decodeArm_rejects_ldp_writeback_alias :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0xa9c1d6b6).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel regression: UNPREDICTABLE `LDR` pre-index with `Rt == Rn` (`0xb85f5c63`) is rejected. -/
 theorem decodeArm_rejects_ldr_writeback_alias :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0xb85f5c63).isOk = false := by
-  decide +kernel
+  native_decide
 
 /-- Negative kernel regression: two `PT_LOAD` segments on distinct 4 KiB pages (`0x10000` and
 `0x11000`) that share the 64 KiB page `0x10000` pass the 4 KiB check and fail the AArch64 one. -/
@@ -202,6 +202,6 @@ theorem loadSegmentsDisjoint_rejects_same_64k_page :
         ehdr := { eType := ET_EXEC, eMachine := EM_AARCH64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
         phdrs := [phCode, phOverlap], shdrs := [], symtab := [], dynsym := [], relas := [] }
     f.loadSegmentsDisjoint = true ∧ f.loadSegmentsDisjoint AARCH64_PAGE_SIZE = false := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.BinaryTest
