@@ -40,7 +40,8 @@ def lanesOf (bytes : List UInt8) : KeccakState :=
 
 /-- **`hash_from_state(data, state)`**: `data` absorbed from `state` over `keccakF1600`, its whole
 blocks of `rate` bytes and then its padded last block, and the first four lanes of the state. From
-the zero state it is `keccak256`. -/
+the zero state it is `keccak256` (`ProverAsm.Model.Keccak.Contract.spongeFrom_zero`, in the proofs'
+package). -/
 def spongeFrom (state : KeccakState) (data : List UInt8) : Digest256 :=
   let s := Id.run (absorbWith (m := Id) (fun s ↦ pure (keccakF1600 s)) (data.length / rate) state data)
   #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3]

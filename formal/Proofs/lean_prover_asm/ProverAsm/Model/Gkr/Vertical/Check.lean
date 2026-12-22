@@ -26,8 +26,9 @@ def stored (len salt : Nat) (ones : List (Nat × Nat)) : Array E :=
   Array.ofFn (n := len) fun i ↦
     if ones.any fun r ↦ r.1 ≤ i.1 / 4 && i.1 / 4 < r.2 then 1 else elt (i.1 + 1000 * salt)
 
-/-- The specification's message of one tree's round: `gkrRound 2` with the combiner `0`. -/
-def spec (T : Array E) (rest : List E) : Msg := msg4 (gkrRound 2 0 ⟨T, #[], #[], rest⟩)
+/-- The specification's round polynomial of one tree's round: `gkrRound 2` with the combiner `0`,
+whose message is `msg4`. -/
+def spec (T : Array E) (rest : List E) : List E := gkrRound 2 0 ⟨T, #[], #[], rest⟩
 
 def vars (n : Nat) : List E := (List.range n).map fun i ↦ elt (77 * i + 5)
 
@@ -35,13 +36,15 @@ def vars (n : Nat) : List E := (List.range n).map fun i ↦ elt (77 * i + 5)
 def messageOk (n len : Nat) (ones : List (Nat × Nat)) : Bool :=
   let v := stored len 1 ones
   let rest := elt 3 :: vars n
-  (List.finRange 4).all fun i ↦
-    message v ones (SplitEq.new (vars n)) i == spec (fullT v (2 ^ (n + 1))) rest i
+  let p := spec (fullT v (2 ^ (n + 1))) rest
+  (List.finRange 4).all fun i ↦ message v ones (SplitEq.new (vars n)) i == msg4 p i
 
 /-- Two rounds of `fold` on three trees of `2^(n+2)` rows: the rows written and the messages. -/
 def foldOk (n : Nat) (lens : Fin 3 → Nat) (ones : Fin 3 → List (Nat × Nat)) : Bool :=
   let rows := 2 ^ (n + 2)
-  let v := fun t : Fin 3 ↦ stored (lens t) t.1 (ones t)
+  -- Each tree's rows built once: the folds' lazy groups read them on every access.
+  let rowsOf := (List.finRange 3).map fun t ↦ stored (lens t) t.1 (ones t)
+  let v := fun t : Fin 3 ↦ rowsOf.getD t.1 #[]
   let r₁ := elt 11
   let r₂ := elt 12
   let (outs, msgs) := fold (fun t ↦ ⟨.rows (v t), ones t⟩) r₁ (SplitEq.new (vars n))
@@ -50,11 +53,11 @@ def foldOk (n : Nat) (lens : Fin 3 → Nat) (ones : Fin 3 → List (Nat × Nat))
   let (outs₂, msgs₂) := fold (fun t ↦ ⟨.groups (outs t), ones₁ t⟩) r₂ (SplitEq.new ((vars n).drop 1))
   let T₂ := fun t ↦ foldStride 2 r₂ (T₁ t)
   (List.finRange 3).all fun t ↦
+    let p₁ := spec (T₁ t) (elt 3 :: vars n)
+    let p₂ := spec (T₂ t) (elt 3 :: (vars n).drop 1)
     (fullT (toRows (outs t) (ones₁ t)) (rows / 2)).toList == (T₁ t).toList &&
     (fullT (toRows (outs₂ t) (coarsen (ones₁ t) 1)) (rows / 4)).toList == (T₂ t).toList &&
-    (List.finRange 4).all fun i ↦
-      msgs t i == spec (T₁ t) (elt 3 :: vars n) i &&
-      msgs₂ t i == spec (T₂ t) (elt 3 :: (vars n).drop 1) i
+    (List.finRange 4).all fun i ↦ msgs t i == msg4 p₁ i && msgs₂ t i == msg4 p₂ i
 
 def productsOk (len : Nat) : Bool :=
   let c := stored len 2 []
