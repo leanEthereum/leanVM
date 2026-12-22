@@ -102,7 +102,7 @@ public theorem chainB : ∀ k < 11,
     (∀ x (h : x < 5), ((outB k).vreg parReg[x]).isSome = true) ∧
     (outB k).regions[1]? = some 192 ∧
     (∀ i < 22, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
-    writesWithin (outB k) frameLim = true :=
+    writesWithin (outB k) frameLim = true ∧ keepRegs.all (fun r => (outB k).reg r == some (.reg r)) :=
   by heavy_decide
 
 theorem nfB_beq : ∀ k < 11, ∀ j < 4,

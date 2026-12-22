@@ -37,11 +37,16 @@ def LoopAt [Host] (p : Nat) (env₀ : Env) (d₀ : DataMem) (A : Vector (Vector 
     st.pc = Host.addrOf (p + if k < 11 then loopOff else postOff) ∧
     lanesV env inLoc = rounds A (2 * k) ∧ parV env parReg = parities avx2Ops (lanesV env inLoc) ∧
     Kept d₀ st.data.dmem ∧ SameOutside d₀ st.data.dmem (Cfg.InLim env₀ frameLim) ∧
-    st.data.df = env₀.df
+    st.data.df = env₀.df ∧ ∀ r ∈ keepRegs, st.data.regs.get64 r = env₀.regs r
 
 end
 
 /-! ## The loop -/
+
+/-- The loop's head leaves the registers of `keepRegs` atoms. -/
+theorem startA_reg {k : Nat} {r : Reg64} (hr : r ∈ keepRegs) : (startA k).reg r = some (.reg r) := by
+  simp only [keepRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 theorem blkA_length : blkA.length = 191 := by
   rw [blkA, List.length_take, loopBlk_length]
@@ -65,12 +70,12 @@ head of iteration `k + 1` (after the loop at `k = 10`), two rounds further. -/
 theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : DataMem}
     {A : Vector (Vector UInt64 4) 25} {k : Nat} (hk : k < 11) {st : MachineState}
     (h : LoopAt p env₀ d₀ A k st) : Eventually (step1 Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
-  obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hdf⟩ := h
+  obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hdf, hkr⟩ := h
   obtain ⟨m, pc⟩ := st
   simp only [hk, ↓reduceIte] at hpc
   subst hpc
-  obtain ⟨hAB, hlocA, hregA, hldA, hwA⟩ := chainA k hk
-  obtain ⟨hBA, hlocB, hpar, hregB, hldB, hwB⟩ := chainB k hk
+  obtain ⟨hAB, hlocA, hregA, hldA, hwA, hrA⟩ := chainA k hk
+  obtain ⟨hBA, hlocB, hpar, hregB, hldB, hwB, hrB⟩ := chainB k hk
   have hrc0 : env.load 1 (16 * k) 8 = (keccakRC.getD (2 * k) 0).toBitVec := by
     rw [show 16 * k = 8 * (2 * k) by omega]; exact hrc _ (by omega)
   refine (specA hp hk hwf hm).bind fun s1 ⟨hm1, hpc1⟩ => ?_
@@ -105,7 +110,8 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     rfl
   refine ⟨envOf (envOf env d1) s2.data, ?_, hreg, wfRo_envOf hm2 hwf1,
     rcOk_envOf (by decide) hm2 hwf1 hregB hldB hrc1, rebase hm2 hwf1 hBA, ?_, hL2, ?_,
-    hkept.trans (hk1.trans hk2), ((hso.trans hso1).trans hso2).mono fun a h => ?_, ?_⟩
+    hkept.trans (hk1.trans hk2), ((hso.trans hso1).trans hso2).mono fun a h => ?_, ?_,
+    fun r hr => ?_⟩
   · simp only [Nat.add_one_ne_zero, ↓reduceIte]
     split at henv <;> subst henv <;> rfl
   · simp only [PcOk, exitB, SBool.eval] at hpc2
@@ -133,6 +139,12 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
       · rfl
       · exact hdf
     exact hm2.df.trans (hm1.df.trans hedf)
+  · have hA := List.all_eq_true.mp hrA r hr
+    have hB := List.all_eq_true.mp hrB r hr
+    rw [beq_iff_eq] at hA hB
+    rw [hm2.regs r _ hB, ← hkr r hr]
+    show d1.regs.get64 r = m.regs.get64 r
+    rw [hm1.regs r _ hA, hm.regs r (.reg r) (startA_reg hr)]
 
 /-- **The loop**: from its head with the input lanes `A`, the machine reaches each iteration's
 head and the end of the loop. -/
@@ -147,7 +159,8 @@ lanes at `inLoc` (lane `i` of state `j`, `proj j (lanesV env inLoc)` state `j`) 
 parities in `parReg`, the machine runs the loop and the block after it. At the block's end it is what
 the executor computed over the atoms of the machine after the loop (`envOf env d`), and the output
 (region 6) holds lane `i < 4` of `keccakF1600` of state `j` at `32 * j + 8 * i`; the bytes stay
-mapped, only the frame and the output are written and the direction flag is kept. -/
+mapped, only the frame and the output are written, and the direction flag and, at the loop's end
+(`d`), the registers of `keepRegs` are kept. -/
 public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     (hrc : RcOk 22 env) {m : MachineData} (hm : Match env (startA 0) m)
     (hpar : parV env parReg = parities avx2Ops (lanesV env inLoc)) :
@@ -158,12 +171,13 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
         Mem.loadInt st.data.dmem (env.base 6 + BitVec.ofNat 64 (32 * j + 8 * i)) 8 =
           some (((keccakF1600 (proj j (lanesV env inLoc)))[i]'(by omega)).toNat : Int)) ∧
       Kept m.dmem st.data.dmem ∧ SameOutside m.dmem st.data.dmem (Cfg.InLim env postLim) ∧
-      st.data.df = m.df)
+      st.data.df = m.df ∧ ∀ r ∈ keepRegs, d.regs.get64 r = m.regs.get64 r)
       ⟨m, Host.addrOf (p + loopOff)⟩ := by
   have h0 : LoopAt p env m.dmem (lanesV env inLoc) 0 ⟨m, Host.addrOf (p + loopOff)⟩ :=
-    ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _, hm.df⟩
+    ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _, hm.df,
+      fun r hr => hm.regs r (.reg r) (startA_reg hr)⟩
   refine (loop_spec hp h0 11 (Nat.le_refl 11)).bind
-    fun s ⟨env', henv, hreg, hwf', _, hm', hpc, hL, hP, hk, hso, hdf⟩ => ?_
+    fun s ⟨env', henv, hreg, hwf', _, hm', hpc, hL, hP, hk, hso, hdf, hkr⟩ => ?_
   obtain ⟨d, pc⟩ := s
   simp only [Nat.lt_irrefl, ↓reduceIte] at hpc
   subst hpc
@@ -181,7 +195,8 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
     rw [hC, ← proj_getElem, rounds_24]
     rfl
   · obtain ⟨hk2, hso2⟩ := frame_run hm' rfl hmC hwf' writesC
-    refine ⟨hk.trans hk2, (hso.trans hso2).mono fun a h => ?_, hmC.df.trans (hdf.trans hm.df.symm)⟩
+    refine ⟨hk.trans hk2, (hso.trans hso2).mono fun a h => ?_, hmC.df.trans (hdf.trans hm.df.symm),
+      fun r hr => (hkr r hr).trans (hm.regs r (.reg r) (startA_reg hr)).symm⟩
     rcases h with ⟨q, hq, h⟩ | h
     · exact ⟨q, by simp only [frameLim, List.mem_singleton] at hq; simp [postLim, hq], h⟩
     · exact inLim_regions (env := envOf env d) rfl h

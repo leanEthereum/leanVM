@@ -74,6 +74,11 @@ def frameSize : Nat := 3136
 /-- Where in the frame the output's address is. -/
 def outPtrOff : Nat := 424
 
+/-- The general-purpose registers the loop and its rounds keep: all but RSP, RCX (its counter) and
+RDX (the round constants' table). -/
+def keepRegs : List Reg64 :=
+  [.rax, .rbx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
+
 /-- The ranges a run of the loops writes: the frame. -/
 def frameLim : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
 

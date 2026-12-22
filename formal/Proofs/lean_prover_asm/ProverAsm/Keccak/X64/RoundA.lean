@@ -90,7 +90,7 @@ public theorem chainA : ∀ k < 11,
     rebaseOk (outA k) (startB k) = true ∧ (∀ i (h : i < 25), locOk (outA k) outLoc[i] = true) ∧
     (outA k).regions[1]? = some 192 ∧
     (∀ i < 22, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
-    writesWithin (outA k) frameLim = true :=
+    writesWithin (outA k) frameLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
   by heavy_decide
 
 theorem nfA_beq : ∀ k < 11, ∀ j < 4, ∀ i (h : i < 25),
