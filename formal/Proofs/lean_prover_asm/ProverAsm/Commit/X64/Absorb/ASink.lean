@@ -5,15 +5,12 @@ public import ProverAsm.Contract.Commit.MerkleSink
 public import ProverAsm.Heavy
 
 /-!
-# `absorb`'s return represents the model's `absorb`, and the Merkle sink absorbs
+# `absorb`'s return represents the model's `absorb`
 
 `merkleRep_absorb`: memory that represents the builder `st` (`MerkleRep`) at `absorb`'s entry represents,
 at its return (`AbsorbPost`), the model's `absorb` of the rows with the block done: a node the result
 holds is in its slot (`BuilderAt`), a node it does not was not written before either (`Grows`) and its slot
 is one `absorb` leaves alone; the counters are `BuilderAt`'s and the flags `FlagsAt`'s.
-
-`sinkAbsorbs_merkle`: the Merkle sink absorbs (`SinkAbsorbs`) when its effect is an `absorb` call's
-(`EffAbsorbs`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -268,36 +265,9 @@ theorem merkleRep_absorb {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
 
 end
 
-/-! ## The Merkle sink -/
-
-/-- **The sink's effect is an `absorb` call's**: from memory `d` that represents a builder `st` and the
-blocks `done`, a call on a block the sink may take is `absorb` of the builder at `p` (its nodes' buffer `base`,
-level `j`'s counters `uptr j`, rows of `R` bytes, the block `2^b` rows, `n` flags), returning `eff first xs d`. -/
-def EffAbsorbs [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (p base : BitVec 64) (uptr : Nat → BitVec 64)
-    (N cut : Nat) (d0 : DataMem) (n R b : Nat) (j : SinkJob) : Prop :=
-  ∀ d st done first xs, j.Inv d → ¬ j.Done d first → j.Fits b first xs.length d →
-    MerkleRep p base uptr N cut d0 n d st done →
-    st.leaves.rowBytes = R ∧ (rowsOf R xs).length = 2 ^ b ∧ st.numLeaves / 2 ^ b = n ∧
-      ∃ σ up ups fp m m', m.dmem = d ∧ reg m .rdi = p ∧ (∀ j (hj : j < ups.length), uptr j = ups[j]) ∧
-        AbsorbPre rt S lanes σ st base up ups fp done first xs m ∧
-        AbsorbPost rt S lanes σ st base up ups fp done first xs m m' ∧ m'.dmem = j.eff first xs d
-
-/-- **The Merkle sink absorbs** when its effect is an `absorb` call's. -/
-theorem sinkAbsorbs_merkle [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {p base : BitVec 64}
-    {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem} {n R b : Nat} {j : SinkJob}
-    (h : EffAbsorbs rt S lanes p base uptr N cut d0 n R b j) (blk : Nat → List K) :
-    SinkAbsorbs keccakF1600 j (MerkleRep p base uptr N cut d0 n) b (rowsOf R) blk := by
-  intro d st done first hI hD hF hR
-  generalize blk first = xs at hF ⊢
-  obtain ⟨hrb, hlen, hn, σ, up, ups, fp, m, m', rfl, rfl, huptr, hpre, hpost, he⟩ := h d st done first xs hI hD hF hR
-  rw [← he, ← hrb, ← hlen]
-  subst hrb
-  exact merkleRep_absorb hpre hpost hR.1 huptr (by rw [hlen]; exact hn)
-
 end
 
 #guard_axioms merkleRep_absorb
-#guard_axioms sinkAbsorbs_merkle
 #guard_axioms merkleAt_builderAt
 
 end ProverAsm.Commit.X64.Absorb
