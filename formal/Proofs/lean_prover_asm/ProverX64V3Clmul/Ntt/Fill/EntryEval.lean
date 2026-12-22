@@ -43,7 +43,7 @@ theorem aboveC_eval [Kraken.Labels] {env : Env} {a b : Sym} {na nb : Nat} (ha : 
     (hb : b.eval env = BitVec.ofNat 64 nb) (hna : na < 2 ^ 64) (hnb : nb < 2 ^ 64) :
     (aboveC a b).eval env = decide (nb < na) := by
   simp only [aboveC, SBool.eval]
-  rw [ha, hb, ult_ofNat hna hnb, eval_eq_ofNat hna hnb]
+  rw [ha, hb, ult_ofNat hna hnb, eq_ofNat hna hnb]
   by_cases h1 : na < nb
   · simp [h1, show ¬nb < na by omega]
   · by_cases h2 : na = nb
@@ -137,7 +137,7 @@ theorem asserts_eval (hr : 0 < R.rows) : ∀ q ∈ asserts, q.1.eval R.env0 = q.
   simp only [asserts, List.mem_cons, List.not_mem_nil, or_false]
   rintro q (rfl | rfl | rfl | rfl | rfl | rfl)
   · simp only [SBool.eval, Sym.eval]
-    rw [eval_rows, eval_eq_ofNat hrows (by decide)]
+    rw [eval_rows, eq_ofNat hrows (by decide)]
     simp only [decide_eq_false_iff_not]
     omega
   · simp only [SBool.eval, Sym.eval]

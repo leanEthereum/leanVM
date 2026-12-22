@@ -100,10 +100,6 @@ theorem base_lane {i k : Nat} (hk8 : k < 8) (hk : R.p ≤ k) (d : MachineData) :
   rw [Env.base_ofMachine_eq, region_getElem? (by omega), Nat.add_comm]
   simp only [region, show ¬k < R.p by omega, ↓reduceIte, Option.map_some, Option.getD_some]
 
-theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
-  simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
-
 variable [Kraken.Labels] {i : Nat} {d : MachineData}
 
 /-- Lane `k`'s base, where the loop with padding keeps it. -/

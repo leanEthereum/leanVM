@@ -22,39 +22,6 @@ namespace ProverX64V3Clmul.Ntt.Fill
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Calib ProverX64V3Clmul.Ntt.StageFill
 
-namespace Run
-
-variable {R : Run}
-
-public section
-
-variable [Host] {k : Nat} (hp : Placed code k) (h : R.Pre)
-include hp h
-
-/-- **An entry path to a loop's head**: where its exit is the tests `L` and those hold, the machine
-goes from the entry to the head, at `kf`, in the path's last state. -/
-theorem entry_then {ps : List (List Directive × Option Label)} {S : SState} {x : Exit}
-    (hrun : pathPart ps entryS = some (S, x)) {L : List (SBool × Bool)} (hx : x = .cond (condsB L) "")
-    (hL : ∀ q ∈ L, q.1.eval R.env0 = q.2) {kf : Nat} (hpa : (pathAt code ps 0).map Prod.snd = some kf)
-    {Q : MachineState → Prop}
-    (cont : ∀ st', Match R.env0 S st'.data → st'.pc = Host.addrOf (k + kf) → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q ⟨R.m0, Host.addrOf (k + 0)⟩ := by
-  obtain ⟨cs, he, hcx⟩ := execPath_of_part hrun
-  have hc : condsB cs = condsB L := (Exit.cond.inj (hcx.symm.trans hx)).1
-  obtain ⟨⟨js, jf⟩, hpa', hjf⟩ := Option.map_eq_some_iff.mp hpa
-  simp only at hjf
-  subst hjf
-  have hhead := pathAt_headD hpa'
-  refine path_then (wf0 h) ps _ (linked_pathAt hp ps hpa') he (condsB_eval (by rw [hc]; exact condsB_eval_of hL))
-    match0 ?_ cont
-  cases js with
-  | nil => cases hhead; rfl
-  | cons j js => cases hhead; rfl
-
-end
-
-end Run
-
 public section
 
 variable [Host] {k : Nat}
@@ -96,7 +63,7 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
   · -- All eight lanes padding.
     have hok := ent8_ok
     simp only [fullOk, Bool.and_eq_true, beq_iff_eq] at hok
-    refine Run.entry_then hp h ent8.run hok.1 (fun q hq ↦ ?_) entry_paths.2.1 fun st1 hm1 hpc1 ↦ ?_
+    refine part_then hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_) entry_paths.2.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_singleton] at hq
@@ -109,7 +76,7 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
     have hok := ent0_ok
     have hx := hok
     simp only [unpadOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine Run.entry_then hp h ent0.run hx.1 (fun q hq ↦ ?_) entry_paths.2.2 fun st1 hm1 hpc1 ↦ ?_
+    refine part_then hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_) entry_paths.2.2 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -123,7 +90,7 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
     have hok := entP_ok
     have hx := hok
     simp only [padOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine Run.entry_then hp h entP.run hx.1 (fun q hq ↦ ?_) entry_paths.1 fun st1 hm1 hpc1 ↦ ?_
+    refine part_then hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_) entry_paths.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq

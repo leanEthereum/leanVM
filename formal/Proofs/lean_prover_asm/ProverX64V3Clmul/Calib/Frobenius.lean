@@ -99,7 +99,7 @@ theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64
     exact condsB_eval_of fun p hp ↦ by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
       exact hc (condS q) (List.mem_map_of_mem hq))
-  refine path_then hwf (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
+  refine path_then hwf.toWFRo (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
     fun st1 hm1 hpc1 ↦ ?_
   refine exec_at hb16 finish.run hwf (fun _ h ↦ by rw [finish_exit] at h; cases h) hpc1
     (Match.withBounds hm1 hlt) fun st2 hm2 hpc2 ↦ .done _ ?_

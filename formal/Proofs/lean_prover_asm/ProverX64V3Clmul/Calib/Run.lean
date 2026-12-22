@@ -100,6 +100,23 @@ end
 
 public section
 
+/-- A 64-bit unsigned comparison of two values below `2^64`. -/
+theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
+  simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+/-- A 64-bit equality of two values below `2^64`. -/
+theorem eq_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    CmpOp.apply .eq .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a = b) := by
+  simp only [CmpOp.apply, low_W64]
+  by_cases hab : a = b
+  · simp [hab]
+  · simp only [hab, decide_false, beq_eq_false_iff_ne, ne_eq]
+    intro he
+    have := congrArg BitVec.toNat he
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+    exact hab this
+
 theorem execPath_of_part {ps : List (List Directive × Option Label)} {S S' : SState} {x : Exit}
     (h : pathPart ps S = some (S', x)) : ∃ cs, execPath ps S = some (S', cs) ∧ x = .cond (condsB cs) "" := by
   unfold pathPart at h
@@ -219,7 +236,7 @@ theorem linked_chain : ∀ (bs : List (List Directive)) {k : Nat}, bs.flatten.Is
 
 /-- **A path of blocks** run where its tests hold: from `S` at its first block, the machine reaches
 `S'` where the path goes after its last one. -/
-theorem path_then (hwf : env.WF) {R : MachineState → Prop} :
+theorem path_then (hwf : env.WFRo) {R : MachineState → Prop} :
     ∀ (ps : List (List Directive × Option Label)) (ks : List Nat) {kf : Nat} {S S' : SState}
       {cs : List (SBool × Bool)} {st : MachineState},
       Linked ps ks kf → execPath ps S = some (S', cs) → (∀ p ∈ cs, p.1.eval env = p.2) →
@@ -236,7 +253,10 @@ theorem path_then (hwf : env.WF) {R : MachineState → Prop} :
       split at hx
       next oc S2 cs' ho hr =>
         cases hx
-        refine exec_at hb he hwf (fun l hx ↦ by subst hx; cases o <;> simp [stepOk] at ho) hpc hm
+        obtain ⟨m, pc⟩ := st
+        simp only at hpc
+        subst hpc
+        refine exec_then_ro hb he hwf (fun l hx ↦ by subst hx; cases o <;> simp [stepOk] at ho) hm
           fun st1 hm1 hp1 ↦ path_then hwf ps ks hl hr
             (fun p hp ↦ hc p (List.mem_append_right _ hp)) hm1 ?_ cont
         cases x with
@@ -277,6 +297,28 @@ theorem path_then (hwf : env.WF) {R : MachineState → Prop} :
     next => cases hx
   | [], _ :: _, _, _, _, _, _, h, _, _, _, _, _ => h.elim
   | _ :: _, [], _, _, _, _, _, h, _, _, _, _, _ => h.elim
+
+/-- **A path run as one block, placed in a placed function**: from its first block at `k + j`, where
+its tests `L` hold, the machine reaches where the path goes after its last block, at `k + kf`. -/
+theorem part_then {code : List Directive} {k : Nat} (hp : Placed code k) (hwf : env.WFRo)
+    {ps : List (List Directive × Option Label)} {S S' : SState} {x : Exit} {L : List (SBool × Bool)}
+    {j kf : Nat} (hrun : pathPart ps S = some (S', x)) (hx : x = .cond (condsB L) "") (hL : ∀ q ∈ L, q.1.eval env = q.2)
+    (hpa : (pathAt code ps j).map Prod.snd = some kf) {R : MachineState → Prop} {st : MachineState}
+    (hm : Match env S st.data) (hpc : st.pc = Host.addrOf (k + j))
+    (cont : ∀ st', Match env S' st'.data → st'.pc = Host.addrOf (k + kf) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨cs, he, hcx⟩ := execPath_of_part hrun
+  have hc : condsB cs = condsB L := (Exit.cond.inj (hcx.symm.trans hx)).1
+  obtain ⟨⟨js, jf⟩, hpa', hjf⟩ := Option.map_eq_some_iff.mp hpa
+  simp only at hjf
+  subst hjf
+  have hhead := pathAt_headD hpa'
+  refine path_then hwf ps _ (linked_pathAt hp ps hpa') he (condsB_eval (by rw [hc]; exact condsB_eval_of hL))
+    hm ?_ cont
+  rw [hpc]
+  cases js with
+  | nil => cases hhead; rfl
+  | cons j js => cases hhead; rfl
 
 end
 
