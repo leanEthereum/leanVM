@@ -778,79 +778,44 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         exact CoreMode.semF_none h1 h2 h3 h4
     -- the walk of a valuation with ghost words is the instance's
     have hWg : ∀ gw : List E, CoreMode.ngB Cf.fn = true →
-        walk (CoreMode.setG e.σ gw) Cf.fn.body = walk e.σ Cf.fn.body := fun gw hng ↦
-      Memory.walk_congr _ fun v hv ↦
-        CoreMode.setG_eq ((CoreMode.ngB_spec hng).1.2 v (List.mem_append_left _ hv))
+        walk (CoreMode.setG e.σ gw) Cf.fn.body = walk e.σ Cf.fn.body := fun gw hng ↦ walk_setG hng e.σ gw
     cases hlk : CoreMode.lkK Cf.fn with
     | some L =>
-      -- a linked stream: its ghost words its own parameter words, then the word its link names
+      -- a linked stream: its ghost words its own parameter words, then the word its link names (`honF_lk`)
       have hgl1 : CoreMode.lkGl Cf = true := by
         simpa only [CoreMode.glOk, hlk, Option.isSome_some, Bool.cond_true] using hgl0
-      obtain ⟨L', hL', hLlt, hxp, hpreR, hgle, hgh, hix, hlt, hng, hfam, hvk, hck, hsk, hmk⟩ := lkGl_spec hgl1
-      obtain rfl : L' = L := Option.some.inj (hL'.symm.trans hlk)
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, hfam, hvk, -, -, -⟩ := lkGl_spec hgl1
       obtain ⟨fam, hlf⟩ := Option.isSome_iff_exists.mp hfam
       have hlf' : CoreMode.FnReg.lkFams.lookup Cf.fn.id = some fam := hlf
-      obtain ⟨M, hcons, hnone, hall⟩ := CoreMode.FnReg.lkFams_ok _ (CoreMode.lookup_memL hlf') hr e.I hI e.σ bufs
-        kids (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
-        hF.hdr1
-      have hag : ∀ v : V, v.idx < CoreMode.GB → CoreMode.setG e.σ
-          ((Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M]) v = e.σ v :=
-        fun v hv ↦ CoreMode.setG_eq hv
-      have hgwR : CoreMode.GwR r.img Cf.H.sig (CoreMode.setG e.σ
-          ((Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M])) :=
-        CoreMode.gwR_setG_app (by rw [hgh]; rfl) hix hlt
-      -- the last ghost word, the word the link names
-      have hM : CoreMode.vw (CoreMode.setG e.σ
-          ((Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M]))
-          (CoreMode.GB + Cf.H.sig.gw.length) = M := by
-        have hO := CoreMode.ownG_setG (G := Cf.H.sig) (σ := e.σ)
-          (gw := (Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M])
-          (by rw [List.length_append, List.length_map, hgh]; rfl)
-        have h2 := congrArg (·[Cf.H.sig.gw.length]?) hO
-        simp only [CoreMode.ownG, List.getElem?_map,
-          List.getElem?_range (show Cf.H.sig.gw.length < Cf.H.sig.ghosts by omega), Option.map_some] at h2
-        rw [List.getElem?_append_right (by simp), List.length_map, Nat.sub_self, List.getElem?_cons_zero] at h2
-        exact Option.some.inj h2
-      have hB' := CoreMode.honB_setG
-        (gw := (Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M]) hB hng
+      have hfpE : s.fp = e.I.fp := hfpL.symm
+      rw [hfpE] at hB hparF ⊢
+      refine honF_lk hsm0 hlk hgl1 hlf hB
+        (fun hxw σ' hag h1 h2 h3 h4 h5 h6 ↦ resOk_instG hr hI hIt hfind hres0 hparF hxw hag h1 h2 h3 h4 h5 h6)
+        (fun σ' hag hgw x hx ↦
+          gwFam_inst hr hI hIt hfind hag (CoreMode.lkGl_ngB hgl1) hgw hx)
+        (fun σ' hag hB' ↦ ?_)
+        (CoreMode.FnReg.lkFams_ok _ (CoreMode.lookup_memL hlf') hr e.I hI e.σ bufs kids
+          (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
+          hF.hdr1)
       -- its semantic contracts' obligations, but for the linked stream's run
-      have hS' : CoreMode.SemF Cf.semV r.img.read (CoreMode.setG e.σ
-          ((Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M])) := by
-        cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
-        | some x =>
-          obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
-          have hfa' : (Cf.semV.fn.loop || !CoreMode.faTail Cf.semV || CoreMode.faNeed Cf.semV) = true := hfa
-          have hreq' : ∀ q ∈ CoreMode.FnReg.semReqOf Cf.fn.id, q ∈ Cf.semV.H.sig.preR := hreq
-          exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
-            (by rw [Program.id_of_find? hfind]; exact hIt) Cf.semV
-            (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
-            (fun q hq ↦ hxpre q (List.mem_filter.mp hq).1) hxpost hfa'
-            (by simpa [Program.id_of_find? hfind] using hreq') _ hag
-            (fun vs h ↦ by
-              have h' : CoreMode.vgK Cf.fn = some vs := h
-              rw [hvk] at h'
-              cases h')
-            (by rw [hfpL]; exact hB'.semV)
-        | none =>
-          obtain ⟨h1, h2, h3, h4⟩ := hCfO.semNone hsf
-          exact (CoreMode.semF_none h1 h2 h3 h4).semV
-      refine ⟨CoreMode.setG e.σ
-          ((Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0) ++ [M]), hB',
-        fun hxw ↦ ?_, (fun d b k h ↦ by rw [hgle] at h; cases h), hgwR, hS', ?_⟩
-      · exact resOk_instG hr hI hIt hfind hres0 hparF hxw (fun m hm ↦ hag (.n m) hm)
-          (fun x hx ↦ by cases x <;> simp [CoreMode.mlSub, hmk] at hx)
-          (fun x hx ↦ by cases x <;> simp [CoreMode.stSub, hsk] at hx)
-          (fun x hx ↦ by rw [CoreMode.cmSub_none hck] at hx; cases hx)
-          (fun x hx ↦ gwFam_inst hr hI hIt hfind hag hng hgwR hx)
-          (fun x hx ↦ by rw [CoreMode.vgSub_none hvk] at hx; cases hx)
-          (fun x hx ↦ by
-            simp only [CoreMode.lkSub, CoreMode.lkFam, hlf', Option.any_some, Bool.and_eq_true] at hx
-            exact (hall _ hag).1 _ (Nat.le_add_right _ _) hM x hx.2)
-      · rw [← hfpL]
-        refine lkF_of hsm0 hcons hnone (fun q hq hb ↦ .inr ⟨L, hlk, hxp q hq hb⟩) (fun L1 hL1 ↦ ?_)
-          fun hself ↦ (hall _ hag).2 (hWg _ hng) (by rw [hfpL]; exact hB') hself
-        obtain rfl : L1 = L := Option.some.inj (hL1.symm.trans hlk)
-        exact ⟨hLlt, hpreR, hgh, hM⟩
+      cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
+      | some x =>
+        obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
+        have hfa' : (Cf.semV.fn.loop || !CoreMode.faTail Cf.semV || CoreMode.faNeed Cf.semV) = true := hfa
+        have hreq' : ∀ q ∈ CoreMode.FnReg.semReqOf Cf.fn.id, q ∈ Cf.semV.H.sig.preR := hreq
+        exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
+          (by rw [Program.id_of_find? hfind]; exact hIt) Cf.semV
+          (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
+          (fun q hq ↦ hxpre q (List.mem_filter.mp hq).1) hxpost hfa'
+          (by simpa [Program.id_of_find? hfind] using hreq') σ' hag
+          (fun vs h ↦ by
+            have h' : CoreMode.vgK Cf.fn = some vs := h
+            rw [hvk] at h'
+            cases h')
+          hB'
+      | none =>
+        obtain ⟨h1, h2, h3, h4⟩ := hCfO.semNone hsf
+        exact (CoreMode.semF_none h1 h2 h3 h4).semV
     | none =>
     have hgl0 : CoreMode.glOk1 Cf = true := by
       simpa only [CoreMode.glOk, hlk, Option.isSome_none, Bool.cond_false] using hgl0

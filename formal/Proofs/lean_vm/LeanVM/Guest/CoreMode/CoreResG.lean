@@ -263,6 +263,10 @@ noncomputable def lkGl (Cf : CFun) : Bool :=
     (Cf.H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB Cf.fn && (lkFam Cf.fn).isSome &&
     (vgK Cf.fn).isNone && (cmK Cf.fn).isNone && (stK Cf.fn).isNone && (mlK Cf.fn).isNone
 
+theorem lkGl_ngB {Cf : CFun} (h : lkGl Cf = true) : ngB Cf.fn = true := by
+  simp only [lkGl, Bool.and_eq_true] at h
+  exact h.1.1.1.1.1.2
+
 /-- **The ghost slots and linked cells of a family**: a linked stream's (`lkGl`), else `glOk1`'s. -/
 noncomputable def glOk (Cf : CFun) : Bool :=
   bif (lkK Cf.fn).isSome then lkGl Cf else glOk1 Cf
