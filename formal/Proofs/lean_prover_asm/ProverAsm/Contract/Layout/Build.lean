@@ -64,11 +64,12 @@ def CellAt (d : DataMem) (a : BitVec 64) (c : ProverAsm.Model.Witness.Columns.Ce
   BytesAt d a c.word.toBytes ∧ U32At d (off a 24) c.count
 
 /-- `cpu::Memory` at `a`, 32 bytes: its pages, a `Vec<Box<[Cell; 2^16]>>`, at `0`, its buffer at `buf` holding the
-pages' addresses `pages`, and its length at `24`. -/
+pages' addresses `pages`, none of them null (a `Box`'s), and its length at `24`. -/
 def CellsAt (d : DataMem) (a : BitVec 64) (mem : ProverAsm.Model.Witness.Columns.Memory) (pages : Nat → BitVec 64)
     (buf : BitVec 64) : Prop :=
   UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧
     ∀ p (h : p < mem.pages.size), mem.pages[p].size = 2 ^ 16 ∧ UsizeAt d (off buf (8 * p)) (pages p).toNat ∧
+      (pages p).toNat ≠ 0 ∧
       ∀ i < 2 ^ 16, CellAt d (off (pages p) (32 * i)) (mem.pages[p].getD i ProverAsm.Model.Witness.Columns.Cell.unwritten)
 
 /-- `cpu::trace::Rows<T>` at `a`, 32 bytes: its chunks, a `Vec<Vec<T>>`, at `0`, and its length at `24`; row `i`
