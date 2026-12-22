@@ -8,8 +8,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
 /-!
 # `into_proof`: the first loop
 
-The steps of the first loop, each from a cut to the cuts its walk reaches: `Ctx.entry_step` (the
-prologue, to `c1` with no opening started).
+The first loop's steps that read the openings, each from a cut to the cuts its walk reaches:
+`Ctx.fromEntry` (the prologue, to `c1` with no opening started), `Ctx.from1` (to `c3` or `c6`),
+`Ctx.from3` (to `c10` or `c3b`) and `Ctx.from3b` (to `c3` or `c6`). The steps that append a byte
+are in `Grow.lean`.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.IntoProof
