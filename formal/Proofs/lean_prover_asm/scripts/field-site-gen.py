@@ -1378,7 +1378,8 @@ def covered(res, gs=(0, 1)):
 
 
 def analyse_pair(site, consts, rng, line_root):
-    """Two `F192x4` products whose programs interleave, as one program."""
+    """Two `F192x4` products whose programs interleave, as one program; or one (`site.roots` of one root) that
+    loads a slot it stored, which `analyse_site` does not handle."""
     sym = Sym()
     m = Machine(sym, consts, forward=True)
     steps = []
@@ -1412,9 +1413,9 @@ def analyse_pair(site, consts, rng, line_root):
         sames.append(same)
     # The products may share a factor (`a * b` and `c * b`): a variable both read is one side of both.
     vs = [set().union(*[x | y for x, y in ps]) for ps in groups]
-    shared = vs[0] & vs[1]
-    if len(m.stores) < 6 or any(st[1] != 4 for st in m.stores):
-        raise Unhandled("fewer than six stores")
+    shared = vs[0] & vs[1] if len(vs) == 2 else set()
+    if len(m.stores) < 3 * len(groups) or any(st[1] != 4 for st in m.stores):
+        raise Unhandled(f"fewer than {3 * len(groups)} stores")
     slots = []
     for (off, _, _), key in zip(m.stores, m.store_keys):
         if (key, off) not in slots:
@@ -1457,6 +1458,8 @@ def analyse_pair(site, consts, rng, line_root):
         product's side of it is the first's (`alias`, `{2 + t: s}`), and it has one form in both."""
         ff, ss = dict(trial[0][0]), dict(trial[0][1])
         alias = {}
+        if len(trial) == 1:
+            return ff, ss, alias
         for k in shared:
             if ff[k] != trial[1][0][k] or alias.setdefault(trial[1][1][k], ss[k]) != ss[k]:
                 return None
@@ -1469,12 +1472,12 @@ def analyse_pair(site, consts, rng, line_root):
     # sum of inputs, an accumulator); a bound keeps the search to seconds.
     for pass_ in range(2):
         fs_ = [c[0][:6] if pass_ == 0 or not c[1] else c[1][:6] for c in cands]
-        for side0, f0, side1, f1 in itertools.product(cands[0][2], fs_[0], cands[1][2], fs_[1]):
-            mg = merged([(f0, pair_sides(side0, 0)), (f1, pair_sides(side1, 1))])
+        for trial in itertools.product(*[itertools.product(c[2], fc) for c, fc in zip(cands, fs_)]):
+            mg = merged([(fg, pair_sides(sg, g)) for g, (sg, fg) in enumerate(trial)])
             if mg is None:
                 continue
             res = simulate_pair(site, mg[0], mg[1], tables, consts, rng, mg[2])
-            if res is not None and covered(res):
+            if res is not None and covered(res, range(len(groups))):
                 chosen = mg
                 break
         if chosen:
@@ -1483,7 +1486,7 @@ def analyse_pair(site, consts, rng, line_root):
         raise Unhandled("no mapping reproduces the products")
     f, side, alias = chosen
     res = simulate_pair(site, f, side, tables, consts, rng, alias)
-    if res is None or not covered(res):
+    if res is None or not covered(res, range(len(groups))):
         raise Unhandled("no mapping reproduces the products")
     tags, inregs = res
     if len({t[:2] for t in tags if t}) != len({t for t in tags if t}):
@@ -1500,7 +1503,7 @@ def analyse_pair(site, consts, rng, line_root):
                                                order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
     hal = any(a and k == STACK for a, k in zip(m.store_aligned, m.store_keys)) or any(key == STACK for key, _ in m.aligned)
     return dict(pair=True, items=items, dead=dead, tables=tables, tags=tags, inregs=inregs, slots=slots,
-                hal=hal, m=m, alias=alias, rank=rank)
+                hal=hal, m=m, alias=alias, rank=rank, groups=len(groups))
 
 
 def render_pair(site, data, ns_prefix):
@@ -1588,8 +1591,10 @@ def render_pair(site, data, ns_prefix):
         dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} ({addr_str(key, off)}) 32 {val}"
     mm_line = "(∀ r : RegMm, " + " → ".join(f"r ≠ .mm{v}" for v in vs) + " → z.get512 r = s.zmms.get512 r)"
     out = ["module\n", "public import ProverAsm.FieldLanes64.Tactic\n",
-           "/-! Two variants of `F192x4 * F192x4` of the pinned assembly whose programs interleave, proved by "
-           "`field_x4p`. -/\n",
+           ("/-! Two variants of `F192x4 * F192x4` of the pinned assembly whose programs interleave, proved by "
+            "`field_x4p`. -/\n" if data["groups"] == 2 else
+            "/-! A variant of `F192x4 * F192x4` of the pinned assembly that reloads a value it stored, proved by "
+            "`field_x4p`. -/\n"),
            f"namespace {ns_prefix}.{tag}\n",
            "open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.FieldLanes\n"
            "  ProverAsm.FieldLanes64.Tactic Kraken.Stack\n",
@@ -1599,7 +1604,8 @@ def render_pair(site, data, ns_prefix):
     thm = [f"set_option maxHeartbeats {HEARTBEATS * (n // LONG + 1)} in\n"
            f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
            "    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) ("
-           + " ".join(x for i, x in enumerate("abcd") if i not in data["alias"]) + " : Fin 3 → BitVec 256)\n"
+           + " ".join(x for i, x in enumerate("abcd"[:2 * data["groups"]]) if i not in data["alias"])
+           + " : Fin 3 → BitVec 256)\n"
            "    (R : Mem 64 → Prop)" + (" (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)" if data["hal"] else "") + "\n"
            + params]
     thm += [f"    {h}\n" for h in hy]
@@ -1711,7 +1717,15 @@ def generate(lines, rng):
                     raise Unhandled("interleaved, " + err)
                 results.append((site, data, None))
                 continue
-            results.append((site, analyse_site(site, consts, rng), None))
+            try:
+                data = analyse_site(site, consts, rng)
+            except Unhandled as e:
+                if site.shape != "F192x4 mul" or str(e) != "a load of a stored slot":
+                    raise
+                site.roots = (site.root,)
+                data = analyse_pair(site, consts, pair_rng, line_root)
+                data["site"] = site
+            results.append((site, data, None))
         except Unhandled as e:
             results.append((site, None, str(e)))
     return results
