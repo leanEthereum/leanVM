@@ -201,11 +201,13 @@ variable [Kraken.Labels]
 
 /-- `named(columns)`'s precondition: `RtPre`, the direction flag clear; RDI the 24 bytes of the result
 `Vec<String>`, neither the runtime's nor on the stack, apart from the GOT slots; RSI and RDX the slice of the names
-`cs` (`&str`s at `pc`), at most `2^63` bytes of headers, each name's bytes read-only and apart from the result. -/
+`cs` (`&str`s at `pc`), at least one (the code calls `malloc(24 · n)` with no test of `n` and tests its copy loop
+at the bottom, `incq %r14; cmpq %r14, 8(%rsp); jne .LBB1190_2`, so it copies a first name whatever `n`), at most
+`2^63` bytes of headers, each name's bytes read-only and apart from the result. -/
 def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : List (BitVec 64)) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ StrsAt m.dmem (reg m .rsi) cs pc ∧ (reg m .rdx).toNat = cs.length ∧
-    24 * cs.length < 2 ^ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
+    0 < cs.length ∧ 24 * cs.length < 2 ^ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
     ReadOnly σ S (strsRegions (reg m .rsi) cs pc) [(reg m .rdi, 24)] m
 
 /-- `named`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
