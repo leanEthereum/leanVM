@@ -31,18 +31,16 @@ theorem r2002 : w2002.S1.reg .rsp = some (.ptr 0 8) ∧ w2002.S1.reg .rdi = some
   heavy_decide
 theorem ww2002 : writesWithin w2002.S1 limRet = true := by heavy_decide
 
-theorem r2006a : w2006.S0.reg .rsp = some (.ptr 0 8) ∧ w2006.S0.reg .rdi = some (.ptr 0 1048) ∧
-    w2006.S0.reg .rsi = some (.ptr 0 592) ∧ w2006.S0.reg .rdx = some (.lit 456) ∧
-    w2006.S0.reg .r15 = some (.bin .add .W64 (.var 76) (.lit 1)) := by heavy_decide
-theorem ww2006a : writesWithin w2006.S0 limRet = true := by heavy_decide
-theorem r2006b : w2006.S1.reg .rsp = some (.ptr 0 8) ∧ w2006.S1.reg .rdi = some (.var 73) := by
+theorem wa2006 : writesWithin w2006.S0 [] = true := by heavy_decide
+theorem r2006 : w2006.S1.reg .rsp = some (.ptr 0 8) ∧ w2006.S1.reg .rdi = some (.var 73) := by
   heavy_decide
-theorem ww2006b : writesWithin w2006.S1 limRet = true := by heavy_decide
+theorem ww2006 : writesWithin w2006.S1 limRet = true := by heavy_decide
+theorem wa2011 : writesWithin w2011.S0 [] = true := by heavy_decide
 
-theorem r2011 : w2011.S0.reg .rsp = some (.ptr 0 8) ∧ w2011.S0.reg .rdi = some (.ptr 0 1048) ∧
-    w2011.S0.reg .rsi = some (.ptr 0 592) ∧ w2011.S0.reg .rdx = some (.lit 456) ∧
-    w2011.S0.reg .r15 = some (.bin .add .W64 (.var 76) (.lit 1)) := by heavy_decide
-theorem ww2011 : writesWithin w2011.S0 limRet = true := by heavy_decide
+theorem r1984 : w1984.S0.reg .rsp = some (.ptr 0 8) ∧ w1984.S0.reg .rdi = some (.ptr 0 1048) ∧
+    w1984.S0.reg .rsi = some (.ptr 0 592) ∧ w1984.S0.reg .rdx = some (.lit 456) ∧
+    w1984.S0.reg .r15 = some (.bin .add .W64 (.var 76) (.lit 1)) := by heavy_decide
+theorem ww1984 : writesWithin w1984.S0 limRet = true := by heavy_decide
 
 theorem r1990 : w1990.S1.reg .rsp = some (.ptr 0 8) ∧ w1990.S1.reg .rdi = some (.var 78) := by
   heavy_decide

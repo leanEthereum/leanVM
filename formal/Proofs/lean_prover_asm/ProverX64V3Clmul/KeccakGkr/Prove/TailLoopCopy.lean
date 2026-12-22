@@ -75,7 +75,8 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     (hok : callOk2 (σstep S) [] resMC A c1990 8 S lim0 climMC [] = true)
     (hcov : (A.dirty ++ lim0 ++ climMC).all (covered (σstep S) (exOf [] resMC) A c1990) = true) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ ∃ g', At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2) st1 := by
+      (fun st2 ↦ ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧
+        At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2) st1 := by
   obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   rw [hob, List.nil_append] at hrun hpos hdisj
@@ -118,9 +119,17 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     · rw [hsrc, hn456]; show _ ≤ _; rw [toNat_add_ofNat _ _ (by omega)]; omega
     · rw [hdst, hsrc, hn456]; exact apart_symm (fa_apart hbase (by norm_num) (by norm_num))
     · rw [hdst, hn456, hrsp8]; exact apart_symm (fa_apart hbase (by norm_num) (by norm_num))
+  have hd := depth_facts he
+  have h76all : ∀ d2 : MachineData,
+      (gC (σstep S) [] resMC env d2 76).toNat = (g 76).toNat + 1 := fun d2 ↦ by
+    have h76 : gC (σstep S) [] resMC env d2 76 = g 76 + 1 := by
+      show (sv (σstep S) 76).eval env = _
+      simp only [sv, σstep, List.lookup, regOf, hr15]
+      rfl
+    rw [h76, BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl]; omega
   refine (At2.call hA hm hpc hmc hPc rfl (σ := σstep S) (res := []) (resM := resMC) (p := 8)
     (lim := lim0) (clim := climMC) (cp := []) (Rc := RcOfT c env) hok fun st2 hq ↦ ?_).mono
-    fun st2 h ↦ ⟨_, h⟩
+    fun st2 h ↦ ⟨_, h76all st2.data, h⟩
   obtain ⟨⟨⟨dm, ⟨-, hbytes, hso, hsaved⟩, hsc2⟩, hkept⟩, hdf2⟩ := hq
   simp only [hdst, hsrc, hn456] at hbytes hso
   have hsame : SameOutside st1.data.dmem st2.data.dmem
@@ -188,13 +197,7 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     rw [e0, e1, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (hlt64 c5)]
   have hrest : loopRest g' a = loopRest g a := rfl
-  have h76 : g' 76 = g 76 + 1 := by
-    show (sv (σstep S) 76).eval env = _
-    simp only [sv, σstep, List.lookup, regOf, hr15]
-    rfl
-  have hd := depth_facts he
-  have h76n : (g' 76).toNat = (g 76).toNat + 1 := by
-    rw [h76, BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl]; omega
+  have h76n : (g' 76).toNat = (g 76).toNat + 1 := h76all st2.data
   have hcl2 : ClaimAt (ClaimR (fa c 1048) pb wb) st2.data.dmem (fa c 1048) pb wb cl :=
     ⟨c1, c2, c3, c4, c5, c6, c7⟩
   -- The scratch and `open`'s moved arguments, kept.

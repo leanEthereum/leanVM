@@ -29,8 +29,9 @@ public section
 
 sym_walk w1992 := run code jt [2002] c1992.i c1992.S
 sym_walk w2002 := run code jt [2006] c2002.i c2002.S
-sym_walk w2006 := run code jt [2011, 1990] c2006.i c2006.S
-sym_walk w2011 := run code jt [1990] c2011.i c2011.S
+sym_walk w2006 := run code jt [2011, 1984] c2006.i c2006.S
+sym_walk w2011 := run code jt [1984] c2011.i c2011.S
+sym_walk w1984 := run code jt [1990] c1984.i c1984.S
 sym_walk w1990 := run code jt [1992, 2017] c1990.i c1990.S
 sym_walk w2017 := run code jt [2020] c2017.i c2017.S
 sym_walk w2020 := run code jt [2032] c2020.i c2020.S
@@ -58,26 +59,25 @@ public section
 theorem e2002 : callOk2 [] [] [] c1992 c2002 8 w1992.S0 lim0 climPL [] = true := by heavy_decide
 theorem e2002_cov : (c1992.dirty ++ lim0 ++ climPL).all
     (covered [] (exOf [] []) c1992 c2002) = true := by heavy_decide
-theorem e2006a : edgeOkF 18 [] c2002 c2006 8 w2002.S0 lim0 = true := by heavy_decide
-theorem e2006a_cov : (c2002.dirty ++ lim0).all (covered [] [] c2002 c2006) = true := by
+theorem e2006a : edgeOkF 18 [] c2002 c2006 8 w2002.S0 [] = true := by heavy_decide
+theorem e2006a_cov : (c2002.dirty ++ []).all (covered [] [] c2002 c2006) = true := by
   heavy_decide
 theorem e2006b : callOk2 [] [] [] c2002 c2006 8 w2002.S1 lim0 [cstk] [] = true := by heavy_decide
 theorem e2006b_cov : (c2002.dirty ++ lim0 ++ [cstk]).all
     (covered [] (exOf [] []) c2002 c2006) = true := by heavy_decide
-theorem e1990a : callOk2 (σstep w2006.S0) [] resMC c2006 c1990 8 w2006.S0 lim0 climMC [] = true := by
+theorem e1984a : edgeOkF 18 [] c2006 c1984 8 w2006.S0 [] = true := by heavy_decide
+theorem e1984a_cov : (c2006.dirty ++ []).all (covered [] [] c2006 c1984) = true := by
   heavy_decide
-theorem e1990a_cov : (c2006.dirty ++ lim0 ++ climMC).all
-    (covered (σstep w2006.S0) (exOf [] resMC) c2006 c1990) = true := by heavy_decide
 theorem e2011 : callOk2 [] [] [] c2006 c2011 8 w2006.S1 lim0 [cstk] [] = true := by heavy_decide
 theorem e2011_cov : (c2006.dirty ++ lim0 ++ [cstk]).all
     (covered [] (exOf [] []) c2006 c2011) = true := by heavy_decide
-theorem e1990b : callOk2 (σstep w2011.S0) [] resMC c2011 c1990 8 w2011.S0 lim0 climMC [] = true := by
+theorem e1984b : edgeOkF 18 [] c2011 c1984 8 w2011.S0 [] = true := by heavy_decide
+theorem e1984b_cov : (c2011.dirty ++ []).all (covered [] [] c2011 c1984) = true := by
   heavy_decide
-theorem e1990b_cov : (c2011.dirty ++ lim0 ++ climMC).all
-    (covered (σstep w2011.S0) (exOf [] resMC) c2011 c1990) = true := by heavy_decide
-theorem e2017a : edgeOkF 18 [] c1990 c2017 8 w1990.S0 lim0 = true := by heavy_decide
-theorem e2017a_cov : (c1990.dirty ++ lim0).all (covered [] [] c1990 c2017) = true := by
+theorem e1990 : callOk2 (σstep w1984.S0) [] resMC c1984 c1990 8 w1984.S0 lim0 climMC [] = true := by
   heavy_decide
+theorem e1990_cov : (c1984.dirty ++ lim0 ++ climMC).all
+    (covered (σstep w1984.S0) (exOf [] resMC) c1984 c1990) = true := by heavy_decide
 theorem e2017b : callOk2 [] [] [] c1990 c2017 8 w1990.S1 lim0 [cstk] [] = true := by heavy_decide
 theorem e2017b_cov : (c1990.dirty ++ lim0 ++ [cstk]).all
     (covered [] (exOf [] []) c1990 c2017) = true := by heavy_decide

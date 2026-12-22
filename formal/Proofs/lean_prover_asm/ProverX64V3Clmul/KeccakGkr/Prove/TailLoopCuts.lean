@@ -54,7 +54,11 @@ def c2002 : Cut2 := tbase 2002 loopRegs loopWords 2006
 def c2006 : Cut2 := tbase 2006 loopRegs loopWords 2011
 
 /-- **After its weights' `free`** (directive `2011`). -/
-def c2011 : Cut2 := tbase 2011 loopRegs loopWords 1990
+def c2011 : Cut2 := tbase 2011 loopRegs loopWords
+
+/-- **Before the result's `memcpy`** (directive `1984`, `.LWitnessProve_332`): the old claim's
+blocks freed. -/
+def c1984 : Cut2 := tbase 1984 loopRegs loopWords 1990
 
 /-- **After the result's `memcpy` into the claim** (directive `1990`): the step counted. -/
 def c1990 : Cut2 := tbase 1990 loopRegs loopWords 2017
