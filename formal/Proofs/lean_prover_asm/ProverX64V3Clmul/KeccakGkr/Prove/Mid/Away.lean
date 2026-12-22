@@ -23,6 +23,8 @@ machine's data `d`:
   unmapped at the entry, to a state where the run holds again (from `RunAt.write`, `RunAt.call`,
   `RunAt.dispatch`);
 - `Away.write`: the function's own writes in the frame or in the run's blocks;
+- `Away.call`: a runtime call from the frame (RSP `2000` below the entry's), as `RunAt.call` takes
+  it, its stack's bytes in the frame written;
 - `RunAt.born_out`, `scratch_call_out`: a runtime call's bytes (the runtime's, unmapped, its stack)
   are the frame's, outer memory or unmapped at the entry, as `Away.step` takes them;
 - `Away.enter`: back at a cut `B` of `base`'s shape (`At2.enter`).
@@ -112,6 +114,15 @@ theorem RunAt.block_out {sp : Sponge} (h : RunAt c lines bl sp σc d) {b : Regio
   · exact .inr h1
   · exact .inl (.inr (.inr (.inr (.inr h1))))
 
+/-- A byte the runtime owned, that was unmapped or an old line's at the entry is outer memory or
+was unmapped at the entry. -/
+theorem born3_out {p : BitVec 64} (hp : c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) :
+    Out c p ∨ Unm c.m0 p := by
+  rcases hp with h1 | h1 | h1
+  · exact .inl (.inl h1)
+  · exact .inr h1
+  · exact .inl (.inr (.inr (.inr (.inr h1))))
+
 /-- **A callee's stack** from the frame (RSP `2000` below the entry's) is outer memory or the frame's
 lowest bytes. -/
 theorem scratch_call_out (he : Entry c) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000)
@@ -143,6 +154,31 @@ theorem Away.write (he : Entry c) (h : Away k c A P g st0 W lines bl σc d)
   · rcases hW' p hp with h1 | h1
     · exact .inl (hfr p h1)
     · exact .inr h1
+
+/-- **A runtime call** from the frame (RSP `2000` below the entry's): its effect a `Frame` that
+writes the callee's stack and gives `G'` (bytes the runtime's, unmapped or old lines' at the entry,
+none shared); each live block still live but blocks given back; the run's new blocks `bl'` live,
+their bytes the runtime's, unmapped or old lines' at the entry (as `RunAt.call`). The callee's stack's
+bytes in the frame join the written ones. -/
+theorem Away.call (he : Entry c) (h : Away k c A P g st0 W lines bl σc d)
+    (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {σ2 : RtState} {G' : BitVec 64 → Prop}
+    (hf : Frame c.rt σc σ2 (scratch d c.S) G' d d')
+    (hG' : ∀ p, G' p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
+    (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    {bl' : List Region}
+    (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
+      (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
+    (hps : ProverStateAt σ2 d'.dmem (reg c.m0 .rdx) (sp1 c) c.pf c.os c.h) (hdf : d'.df = false) :
+    Away k c A P g st0 (fun p ↦ W p ∨ (scratch d c.S p ∧ FrameW c p)) lines bl' σ2 d' := by
+  refine h.step hf.1 hf.2.2.2.1 (W' := fun p ↦ scratch d c.S p ∧ FrameW c p) (fun p hp ↦ ?_)
+    (fun p hp ↦ hp.2) (h.run.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp)) hG' hlive hbl' hps)
+    hdf
+  rcases hp with hp | hp | hp | hp
+  · exact .inr (h.run.born_out (.inl hp))
+  · exact (scratch_call_out he hr hp).elim (fun h1 ↦ .inr (.inl h1)) fun h1 ↦ .inl ⟨hp, h1⟩
+  · exact .inr (born3_out (hG' p hp).1)
+  · exact .inr (h.run.born_out (.inr hp))
 
 /-- **Back at a cut** `B` over `A`'s regions with `A`'s dirty ranges (as `base`'s cuts), the
 ghosts of the regions and below `18` the same: `At2.enter`, given `B`'s registers, words, vector
