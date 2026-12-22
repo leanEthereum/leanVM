@@ -72,9 +72,11 @@ macro "word_at" : tactic => `(tactic| repeat (first
   | refine wordAt_store_other (by decide) (by decide) ?_))
 
 /-- Every label at `0x3000`: `TOPOLOGY` and `POOL` there; every GOT slot at `0`. -/
-instance labels : Labels := ⟨fun _ ↦ 0x3000, fun _ ↦ 0⟩
+instance labels : Kraken.Labels :=
+  ⟨fun l ↦ some (if l.endsWith "@GOTPCREL" then 0 else 0x3000)⟩
 
-theorem addrOf_eq (l : Label) : addrOf l = 0x3000#64 := rfl
+theorem addrOf_eq (l : Label) (h : l.endsWith "@GOTPCREL" = false) : addrOf l = 0x3000#64 := by
+  simp [addrOf, Kraken.label!, labels, h]
 
 /-- The GOT: every slot at `0`, holding every label's address, `0x3000`. -/
 def got : DataMem := store ∅ 0#64 0x3000 8
@@ -229,7 +231,7 @@ theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#
   refine ⟨?_, ?_, fun p hp ↦ ?_⟩
   · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, by unfold NoWrap; decide, ?_,
       ⟨by decide, ?_, ?_, ?_, ?_, by unfold NoWrap; decide⟩, ?_, by decide, rfl⟩ <;>
-      (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
+      (try simp (disch := decide) only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
       (change WordAt poolMem _ _ _; unfold poolMem; word_at)
   · have h : WordAt poolMem 0x4200#64 8 0x5000 := by unfold poolMem; word_at
     exact h.1
@@ -264,8 +266,8 @@ theorem rsp2 : m2.regs.get64 .rsp = 0x1100#64 := rfl
 theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
   have e : (addrOf poolLabel + 8#64 + BitVec.ofNat 64 i - 0x3008#64).toNat = i := by
-    rw [addrOf_eq]; bv_omega
-  rw [poolMem2, get?_store_out (by decide) (by rw [addrOf_eq]; bv_omega),
+    rw [addrOf_eq poolLabel (by decide)]; bv_omega
+  rw [poolMem2, get?_store_out (by decide) (by rw [addrOf_eq poolLabel (by decide)]; bv_omega),
     get?_store_in (by decide) (by rw [e]; omega), e]
 
 /-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
@@ -280,7 +282,7 @@ theorem poolInitPre :
       gotOffStack (by decide) rsp2⟩,
     ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ _ i hi h ↦ by
       change ((0#64 + BitVec.ofNat 64 i) - addrOf poolLabel).toNat < 16 at h
-      rw [addrOf_eq] at h
+      rw [addrOf_eq poolLabel (by decide)] at h
       bv_omega⟩
   · refine ⟨?_, ?_, fun i hi ↦ ?_⟩ <;> simp only [rspOf, rsp2] <;> try bv_omega
     change (poolMem2.get? _).isSome
@@ -291,7 +293,7 @@ theorem poolInitPre :
     rw [rsp2] at hp
     simp only [σ0]
     bv_omega
-  all_goals simp only [NoPanic, addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem
+  all_goals simp (disch := decide) only [NoPanic, addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem
   all_goals word_at
 
 /-- A thread's scratch as `.tdata` holds it, at `0xC000`: not borrowed, no lines (the dangling

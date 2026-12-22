@@ -51,7 +51,7 @@ def MallocAligned (n : Nat) (p : BitVec 64) : Prop :=
 /-- An allocation of `n` bytes from `m` to `m'`, with the result `p`, took the runtime from `σ` to
 `σ'`: either it failed (`p` is `0`, the caller gives nothing, the live blocks are unchanged), or `p`
 is a handed-out block of `n` bytes aligned to `align` that is now live. -/
-def Allocated [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData)
+def Allocated [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData)
     (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop) : Prop :=
   RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
     ((p = 0 ∧ σ'.live = σ.live) ∨
@@ -65,7 +65,7 @@ def MallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `calloc(k, n)`'s postcondition (RDI, RSI): as `malloc(k * n)`, and a block handed out holds
 zeros. If `k * n` overflows, the call fails. -/
-def CallocPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def CallocPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let n := (reg m .rdi).toNat * (reg m .rsi).toNat; let p := reg m' .rax
   ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) ∧
     (p ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem p (List.replicate n 0))
@@ -111,12 +111,12 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`, data
 memory that does not wrap around (`free` writes its bookkeeping into the block). -/
-def FreePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
+def FreePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
   let p := reg m .rdi
   RtPre rt S σ m ∧ (p = 0 ∨ ((p, n) ∈ σ.live ∧ Mapped m.dmem p n ∧ NoWrap p n))
 
 /-- `free(p)`'s postcondition: the runtime takes the block back. -/
-def FreePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) :
+def FreePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) :
     Prop :=
   let p := reg m .rdi
   ∃ σ', (p = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨

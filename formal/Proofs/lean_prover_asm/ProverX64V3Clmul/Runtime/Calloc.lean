@@ -54,7 +54,7 @@ def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineD
 memory changed only there, returned in `m2` with `CallocPost` and a nonzero buffer; `out` holds
 the capacity `15`, the buffer and the length `15`, memory is `m2`'s elsewhere, RAX is `out` and
 the callee-saved registers are the entry's. -/
-def PadPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def PadPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ m1 m2 : MachineData, reg m1 .rdi = 120#64 ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = rspOf m - 16#64 ∧ SameOutside m.dmem m1.dmem (InRange (rspOf m - 16#64) 16) ∧

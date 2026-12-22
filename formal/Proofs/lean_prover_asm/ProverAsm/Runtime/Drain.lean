@@ -81,7 +81,7 @@ theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
 if concurrent claims commute up to it, `drain`'s postcondition holds of the tiling's own order. -/
 theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
-    {Free : BitVec 64 → Prop} [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
+    {Free : BitVec 64 → Prop} [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
     {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
@@ -102,7 +102,7 @@ value on the claims' run in index order. -/
 theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
-    [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
+    [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat}
     {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
@@ -120,7 +120,7 @@ tiling run in any order, takes the memory that `drain` leaves for a linearizable
 scratch stack, the counter and `Free`, to its value on the claims' run in index order. -/
 theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Free : BitVec 64 → Prop}
-    [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
+    [Kraken.Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat}
     {m m' : MachineData} (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
     (hord : ∀ cs π, Tiles T c job.tasks cs → π.Perm cs →

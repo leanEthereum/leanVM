@@ -60,7 +60,7 @@ theorem not_inScratch_empty_lines {p : BitVec 64} :
 /-- **The workers' scratches after the pool's setup**: worker `0` is the dispatcher, with its
 scratch at `tb`'s `SCRATCH` holding `line0`, and worker `i > 0` has the fresh scratch of
 `WorkersFresh`. -/
-theorem tlsScratch_of_poolInit [Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState}
+theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState}
     {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData} {line0 : BitVec 64 × Nat}
     (hpost : RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m') (hkl : KeepsLive σ σ')
     (hw : WorkersFresh S σ σ' p wp T tbs off m m')
