@@ -94,6 +94,15 @@ theorem hdrAt_pred (h : PsHeap) {c : Nat} (hc : 0 < c) :
   rw [show 24 * c = 24 * (c - 1) + 24 by omega, BitVec.ofNat_add, ← BitVec.add_assoc,
     BitVec.add_sub_cancel]
 
+
+/-! ## The edges' checks, one theorem each -/
+
+theorem wr3 : writesWithin w3.S0 [] = true := by decide +kernel
+theorem chk3_10 : edgeOk2 [] c3 c10 4 w3.S0 [] = true := by decide +kernel
+theorem cov3_10 : (c3.dirty ++ []).all (covered [] [] c3 c10) = true := by decide +kernel
+theorem chk3_3b : edgeOk2 σ3 c3 c3b 4 w3.S0 [] = true := by decide +kernel
+theorem cov3_3b : (c3.dirty ++ []).all (covered σ3 [] c3 c3b) = true := by decide +kernel
+
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
@@ -298,6 +307,7 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
     rw [hjn, take_lenAt, ← pushed_succ hcN'] at hH
     exact hH
 
+
 /-- **From `c3`**: to `c10`, every opening appended, or to `c3b`, the header below. -/
 theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g st) :
@@ -318,20 +328,14 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
       have := hcnd.1
       simp [SBool.eval, CmpOp.apply, Sym.eval] at this
       exact this
-    have hc0 : c = 0 := by
-      have e : h.openings.ptr + BitVec.ofNat 64 (24 * c) = h.openings.ptr :=
-        h21.symm.trans (heq.trans hbase.2.1)
-      have e2 := congrArg BitVec.toNat e
-      rw [BitVec.toNat_add, BitVec.toNat_ofNat] at e2
-      have := h.openings.ptr.isLt
-      omega
+    have hc0 : c = 0 := hc.hdr_eq_ptr hcN (h21.symm.trans (heq.trans hbase.2.1))
     subst hc0
-    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf (by decide +kernel)
+    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf (by exact wr3)
     have hk := hm.kept_ro hA.wf
     refine .done _ ⟨_, .inl ⟨hA.next (B := c10) hm hpc (σ := []) (p := 4) (lim := [])
-      (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
+      (by exact chk3_10) (fresh2_none (by decide)) (fun q hq => by cases hq)
       (fun q hq => by cases hq)
-      (covered_cov (ex := []) (fun _ _ => rfl) (by decide +kernel) fun _ h => h) ?_, ?_⟩⟩
+      (covered_cov (ex := []) (fun _ _ => rfl) (by exact cov3_10) fun _ h => h) ?_, ?_⟩⟩
     · obtain ⟨σ', hp', hH⟩ := hH
       exact ⟨⟨hbase.1, hbase.2.1, hdf hm⟩, hc.rd_frame hrd hs,
         σ', hp', hc.heap_frame (by simp) hH (fun p hp'' => .inl (hdr_in_ps hp'')) hs hk⟩
@@ -347,7 +351,7 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
       · subst h0
         exact absurd (show g 21 = g 20 by rw [h21, hbase.2.1]; simp [hdrAt]) hne
       · exact h0
-    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf (by decide +kernel)
+    have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) := same_nil hm hA.wf (by exact wr3)
     have hk := hm.kept_ro hA.wf
     have hrd' := hc.rd_frame hrd hs
     have g27 : gOf σ3 (c3.envAt k g st.data) 27 = hdrAt h (c - 1) := by
@@ -355,10 +359,10 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [h21, hdrAt_pred h hc0]
     refine .done _ ⟨_, .inr ⟨hA.next (B := c3b) hm hpc (σ := σ3) (p := 4) (lim := [])
-      (by decide +kernel) (hc.fresh_hdr rfl (by decide) ⟨by decide, by decide⟩ h17 h4 h5
+      (by exact chk3_3b) (hc.fresh_hdr rfl (by decide) ⟨by decide, by decide⟩ h17 h4 h5
         (by omega) (fun i hi => hc.rest_mapped hrd' (hc.hdr_in (by omega) hi)) g27)
       (fun q hq => ?_) (fun q hq => by cases hq)
-      (covered_cov (ex := []) (fun _ _ => rfl) (by decide +kernel) fun _ h => h) ?_, ?_⟩⟩
+      (covered_cov (ex := []) (fun _ _ => rfl) (by exact cov3_3b) fun _ h => h) ?_, ?_⟩⟩
     · simp only [c3b, List.mem_singleton] at hq
       subst hq
       show g 21 = (c3b.envAt k _ st'.data).base 4 + BitVec.ofInt 64 24

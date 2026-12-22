@@ -116,6 +116,22 @@ theorem Ctx.jOf_eq {g : Nat → BitVec 64} {c j : Nat} (hcN : c ≤ O.length) (h
   rw [hc.cOf_eq hcN h21, h22, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt hj]
 
+/-- The header `c ≤ N` is the openings' pointer only for `c = 0`. -/
+theorem Ctx.hdr_eq_ptr {c : Nat} (hcN : c ≤ O.length) (h0 : hdrAt h c = h.openings.ptr) : c = 0 := by
+  have hcnt := hc.count_lt
+  have hlt : 24 * c < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 24 hcN) hcnt
+  have e2 := congrArg BitVec.toNat h0
+  unfold hdrAt at e2
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at e2
+  have hp := h.openings.ptr.isLt
+  generalize (2 : Nat) ^ 64 = M at e2 hp hlt
+  generalize h.openings.ptr.toNat = P at e2 hp
+  rcases Nat.lt_or_ge (P + 24 * c) M with h1 | h1
+  · rw [Nat.mod_eq_of_lt h1] at e2
+    omega
+  · rw [Nat.mod_eq_sub_mod h1, Nat.mod_eq_of_lt (by omega)] at e2
+    omega
+
 end
 
 end
