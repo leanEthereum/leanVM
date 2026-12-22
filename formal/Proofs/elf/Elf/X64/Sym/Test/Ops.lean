@@ -468,7 +468,7 @@ example : ((exec [vins (.vshufp .W32 (Y .mm5) (Y .mm0) (Y .mm1) (.int64 228))] s
       .lit 0x7777777788888888]) := by
   rfl
 
-/-! ## Atomics: `LOCK INC/DEC`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
+/-! ## Atomics: `LOCK INC/DEC`, `LOCK XADD`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
 
 /-- A 64- or 32-bit operation. -/
 def aop {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w op)
@@ -488,6 +488,18 @@ example : ((exec [aop (w := .W32) (.lock .dec (at_ 8))] startAt).map
     (fun r => (loadSym r.1.mem 0 8 4, r.1.flags.zf))) =
     some (.bin .sub .W32 (.load 0 8 4) (.lit 1),
       some (.cmp .eq .W32 (.bin .sub .W32 (.load 0 8 4) (.lit 1)) (.lit 0))) := by
+  rfl
+
+/-- `lock xaddq %rbx, 40(%rdi)`: the word plus 7 into the word, the old word into RBX, the flags unknown; and
+at 32 bits. -/
+example : ((exec [aop (w := .W64) (.lock (.xadd (.low .rbx .W64)) (at_ 40))] startAt).map
+    (fun r => (loadSym r.1.mem 0 40 8, r.1.reg .rbx, r.1.flags.zf))) =
+    some (.bin .add .W64 (.load 0 40 8) (.lit 7), some (.load 0 40 8), none) := by
+  rfl
+
+example : ((exec [aop (w := .W32) (.lock (.xadd (.low .rbx .W32)) (at_ 40))] startAt).map
+    (fun r => (loadSym r.1.mem 0 40 4, r.1.reg .rbx))) =
+    some (.bin .add .W32 (.load 0 40 4) (.lit 7), some (.load 0 40 4)) := by
   rfl
 
 /-- `xchgq %rbx, 16(%rdi)`: 7 into the word, the word into RBX; and at 32 bits. -/
@@ -608,6 +620,26 @@ example : ((exec [vins (.vpsrl .W16 (X .mm0) (X .mm0) (imm 4))]
       ((init [] []).setVReg .mm0 [.lit 0xabcd_1234_ffff_0001, .lit 0x8000_0000_0010_000f])).map
     fun r => (r.1.vreg .mm0).map (·.take 2)) =
     some (some [.lit 0x0abc_0123_0fff_0000, .lit 0x0800_0000_0001_0000]) := by
+  decide +kernel
+
+/-! ## `VPCMPGTB` and `VPSUBQ` (128-bit) -/
+
+def gtSt : SState :=
+  ((init [] []).setVReg .mm5 [.lit 0x7f80ff010080fe7f, .lit 0x80017fff00ff0001]).setVReg .mm6 [.lit 0x80017fff00ff0001, .lit 0x7f80ff010080fe7f]
+
+/-- Signed bytes: `0x80` is below `0x7f`, `0xff` below `0x01`; equal bytes give zero. -/
+example : ((exec [vins (w := .W128) (.vpcmpgt .W8 (X .mm3) (X .mm5) (X .mm6))] gtSt).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xff0000ff000000ff, .lit 0xffff0000ffff00]) := by
+  decide +kernel
+
+example : ((exec [vins (w := .W128) (.vpsub .W64 (X .mm3) (X .mm5) (X .mm6))] gtSt).map
+    (·.1.vreg .mm3)) = some (some [.lit 0xff7f7f01ff81fe7e, .lit 0x8080fe007e0182]) := by
+  decide +kernel
+
+/-- A symbolic lane of a subtraction is the subtraction; the literal one stays exact. -/
+example : ((exec [vins (w := .W128) (.vpsub .W64 (X .mm3) (X .mm5) (X .mm6))]
+    (((init [] []).setVReg .mm5 [.var 0, .lit 5]).setVReg .mm6 [.lit 3, .lit 9])).map
+    (·.1.vreg .mm3)) = some (some [mkBin .sub .W64 (.var 0) (.lit 3), .lit 0xfffffffffffffffc]) := by
   decide +kernel
 
 end NativeRustcX64.Sym.Test.Ops

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Col.Alloc
-public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
@@ -20,7 +19,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Col
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier
-open ProverX64V3Clmul.Verifier.LayoutCol
+open ProverX64V3Clmul.Verifier.LayoutCol ProverAsm.Bus.X64.LayoutTables.Term
 
 set_option Elab.async false
 
@@ -32,88 +31,23 @@ sym_walk wBlk2 := run code (jumpTable code) cuts blk2.i blk2.S
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ColPost rt S σ0 m0 st.data) ∨ AtStop st
 
-/-- The ranges of a cut and of the exit's writes: on the frame below the return address, on the
-result, or on a born region. -/
-def ExOk (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
-  (c.dirty ++ lim).all fun q => (q.1 == 0 && decide (q.2.2 ≤ 64)) || (q.1 == 1 && decide (q.2.2 ≤ 24)) ||
-    (c.born.contains q.1 && decide (q.2.2 ≤ sizeAt c.toCut q.1))
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
-/-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
-result and what was not data memory. -/
-theorem exit_frame (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
-    {lim : List (Nat × Nat × Nat)} (hx : ExOk c lim = true)
-    (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
-      Hp σ0 m0 g q ∨ Out σ0 S m0 q ∨ Unm m0 q)) :
-    SameOutside m0.dmem st'.data.dmem (fun a => σ0.own a ∨ scratch m0 S a ∨
-      InRange (reg m0 .rdi) 24 a ∨ (m0.dmem.get? a).isNone) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨h17, h5, -⟩ := base0 hA hc
-  have hlo := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  refine h.mono fun a h => ?_
-  rcases h with h | h | h | h
-  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-    have hnw := hA.wf.noWrap q.1 b sz hb
-    simp only [ExOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-      decide_eq_true_eq, List.contains_eq_mem] at hx
-    rcases hx q hq with (⟨hq0, hqs⟩ | ⟨hq1, hqs⟩) | ⟨hborn, hqs⟩
-    · rw [hq0, region_get hc (by decide)] at hb
-      simp only [rs0, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-        Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [h17, hlo] at h1 h2
-      refine .inr (.inl ?_)
-      unfold scratch
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      omega
-    · rw [hq1, region_get hc (by decide)] at hb
-      simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
-        Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [h5] at h1 h2 hnw
-      exact .inr (.inr (.inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)))
-    · have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
-      rw [sizeAt_of hb'] at hqs
-      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-      rcases hA.born q.1 hborn b sz hb' i hi with h | h
-      · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
-      · exact .inr (.inr (.inr (by rw [h]; rfl)))
-  · exact h.elim .inl fun h => .inr (.inr (.inr h))
-  · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
-  · exact .inr (.inr (.inr h))
-
-/-- A block the call allocated, handed out as `NewBlocks` says. -/
-theorem handed_of (hpre : ColPre rt S σ0 m0) {σ : RtState} {d m' : MachineData} {b : BitVec 64}
-    {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem m'.dmem) :
-    Handed S σ0 σ (fun _ => False) m0 m' b n :=
-  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi =>
-    ⟨(h.2.2 i hi).1.imp id .inl, (h.2.2 i hi).2, newBlk_not_stack hpre h hi⟩⟩
-
-omit [Host] in
-/-- The one-key leaf's entries and blocks. -/
-theorem leaf_entries (a : BitVec 64) (key : Buf × List Nat × E) :
-    (Node.mk a [key] []).entries = [key.2] := by
-  simp [Node.entries, Node.weave]
-
-omit [Host] in
-theorem leaf_blocks (a p : BitVec 64) (key : List Nat × E) :
-    (Node.mk a [(⟨1, p⟩, key)] []).blocks = [(a, 544), (p, 8)] := by
-  simp [Node.blocks, Node.size, Buf.block]
-
 /-- **The leaf and the `Form` stored, and the return.** -/
-theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
+theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+  have hT := hpre0.term
+  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
-  have hstd : Std0 blk2 = true := by decide +kernel
-  obtain ⟨-, h5, -⟩ := base0 hA hstd
+  have hstd0 : Std0 64 blk2 = true := by decide +kernel
+  have hstd := std0_cut hT hC hA hstd0
+  obtain ⟨-, h5, -⟩ := base0 hA hstd0
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hb1 : (blk2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
-    rw [region_get hstd (by decide), ← h5]; rfl
+    rw [region_get hstd0 (by decide), ← h5]; rfl
   have hb5 : (blk2.envAt k g st.data).regions[5]? = some (g 21, 8) := rfl
   have hb6 : (blk2.envAt k g st.data).regions[6]? = some (g 22, 544) := rfl
   have hblk : ∀ r, 5 ≤ r → ∀ b n, (blk2.envAt k g st.data).regions[r]? = some (b, n) →
@@ -134,7 +68,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtOk rt σ0 m0 σ2 st'.data :=
-    rtOk_leaf hpre hS hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
+    rtOk_leaf hC hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
       hrt hblk
   -- the result's words
   have r0 := usize_leaf (off := 0) (v := .ptr 6 0) hm hb1 (by decide) (by decide +kernel)
@@ -213,17 +147,17 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
                       rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact l288
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1.1, hrt'.1.2.1,
-    exit_frame hpre hS hA hstd (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
+    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
     ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩,
     (df_leaf hm).trans hdf⟩)
   · rcases hrt'.2 a h with h | h
     · exact .inl h
     · exact .inr (.inl h)
   · rw [leaf_entries]; rfl
-  · rw [leaf_blocks]
+  · rw [leaf_blocks _ _ one_ne_zero]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-    exact ⟨handed_of hpre hnb2 hk, handed_of hpre hnb1 hk⟩
-  · rw [leaf_blocks]
+    exact ⟨handed_of hC hnb2 hk, handed_of hC hnb1 hk⟩
+  · rw [leaf_blocks _ _ one_ne_zero]
     have hd := hrt'.1.2.1.2.1
     unfold LiveDisjoint at hd
     rw [hl, List.pairwise_cons] at hd
@@ -231,7 +165,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     simp only [List.mem_singleton] at hb
     subst hb
     exact hd.1 _ (List.mem_cons_self ..)
-  · rw [leaf_blocks, hl]; exact List.Perm.refl _
+  · rw [leaf_blocks _ _ one_ne_zero, hl]; rfl
 
 /-- **`verifier::layout::col` meets its contract**, with `malloc`'s and `<E as Mul>::mul`'s
 contracts for `Sr` bytes of stack and `Sr + 64` bytes for `col`. -/

@@ -6,7 +6,7 @@ public import Elf.X64.Sym.Flags
 /-!
 # Atomic read-modify-writes are sound
 
-`OpOk` for `LOCK INC`, `LOCK DEC`, `LOCK CMPXCHG` (when it succeeds, RAX being the word), `XCHG` with
+`OpOk` for `LOCK INC`, `LOCK DEC`, `LOCK XADD`, `LOCK CMPXCHG` (when it succeeds, RAX being the word), `XCHG` with
 memory, and `PAUSE`. One thread: the lock changes nothing, and `rmw_All` reads Kraken's
 `MachineData.rmw` as a load and a store, as the symbolic executor does.
 -/
@@ -168,6 +168,20 @@ theorem ok_xchgMem (a : AddrExpr) (src : Reg w) : OpOk env (.xchg (.mem a) src :
   unfold Operation.interp
   refine rmw_All hm hwf hA.symm hold hS (op := fun _ => some (m.regs.get src)) (by rw [hsrc]) fun hm1 => ?_
   exact done_fall (hm1.setR hS2 (ext_low_of_lt w hlt).symm)
+
+theorem ok_lockXadd (src : Reg w) (a : AddrExpr) : OpOk env (.lock (.xadd src) a : Operation w) := by
+  intro S S' x m p hwf hm h _
+  change Step.lockXadd src a S = some (S', x) at h
+  simp only [Step.lockXadd, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨xa, hx, old, hold, v, hv, S₁, hS, S₂, hS2, rfl, rfl⟩ := h
+  have hA := hm.addr hx p
+  have hsrc : m.regs.get src = low w (v.eval env) := hm.getR hv
+  obtain ⟨-, hlt⟩ := hm.loadAt hwf hold (bytes_le w)
+  unfold Operation.interp
+  refine rmw_All hm hwf hA.symm hold hS (op := fun a => some (a + m.regs.get src))
+    (by rw [hsrc, eval_mkBin]; simp only [BinOp.apply, low_ext]) fun hm1 => ?_
+  exact done_fall ((hm1.setFlags _ (flagsOk_unknown _)).setR hS2 (ext_low_of_lt w hlt).symm)
 
 theorem ok_pause : OpOk env (.pause : Operation w) := by
   intro S S' x m p _ hm h _

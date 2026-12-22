@@ -261,6 +261,27 @@ def eMulLabel : Label := "_RNvXs5_NtCs2L9M1WNSt1a_8verifier5fieldNtB5_1ENtNtNtCs
 def EMulSpec (S : Nat) : Prop :=
   ∀ x y, Spec (Kraken.label! eMulLabel) (EMulPre S x y) (EMulPost S x y)
 
+/-- `E::square(out, x)`'s precondition, with `S` bytes of stack: its constant at its label (`squareRodata`);
+RDI the 24 bytes of the result, RSI the operand `x`; both off the stack; the result apart from the constant. The
+result may overlap `x`: the code loads all of `x` before its first store. -/
+def ESquarePre (S : Nat) (x : E) (m : MachineData) : Prop :=
+  StackOk m S ∧ Statement.TablesAt m S squareRodata ∧ EsAt m.dmem (reg m .rsi) [x] ∧
+    Mapped m.dmem (reg m .rdi) 24 ∧ OffStack m S (reg m .rdi) 24 ∧ OffStack m S (reg m .rsi) 24 ∧
+    Statement.ApartTables (reg m .rdi) 24 squareRodata
+
+/-- `E::square`'s postcondition: the callee-saved registers kept, the square `x * x` at RDI, memory changed only
+there and on the scratch stack; the direction flag kept. -/
+def ESquarePost (S : Nat) (x : E) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ EsAt m'.dmem (reg m .rdi) [x * x] ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 24 p ∨ scratch m S p) ∧ m'.df = m.df
+
+/-- `<verifier::field::E>::square`. -/
+def eSquareLabel : Label := "_RNvMs1_NtCs2L9M1WNSt1a_8verifier5fieldNtB5_1E6square"
+
+/-- **`E::square`'s contract.** -/
+def ESquareSpec (S : Nat) : Prop :=
+  ∀ x, Spec (Kraken.label! eSquareLabel) (ESquarePre S x) (ESquarePost S x)
+
 /-- `verifier::layout::col`. -/
 def colLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout3col"
 
@@ -320,6 +341,35 @@ def ColPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop 
 /-- **`col`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ColSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! colLabel) (ColPre rt S σ) (ColPost rt S σ)
+
+/-- `verifier::layout::prod`. -/
+def prodLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout4prod"
+
+/-- `prod(a, b, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: as `ColPre` has it, RDI
+the 24 bytes of the result `Form`, RSI and RDX the columns, RCX the exponent, any `u64`; `E::square`'s constant
+besides `clmul`'s, both as `TablesAt` has them and none of them the runtime's. The exponent is not bounded: the
+pinned assembly's six calls (`prover-x86v3clmul.s`) pass 1 (lines 431493, 439315), 2 (430592), a counter's low bit
+(429409, `prod(fp, o_x[k / 2], k % 2)`), `address(cell)`'s `cell - 4`, `0` or `cell - 9` (429210, up to 3) and a
+cell (429574, `prod(fp, o_out, cell)`), the last up to `KECCAK_STATE_CELLS - 1 = 12` (`crates/verifier/src/layout.rs`'s
+`keccak`). -/
+def ProdPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
+    Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
+    ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧
+    Statement.TablesAt m S (clmulRodata ++ squareRodata) ∧
+    ∀ t ∈ clmulRodata ++ squareRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
+
+/-- `prod(a, b, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack and
+what was unmapped; the result holds `prod a b exponent`, a one-entry tree whose node and key buffer are the call's
+new live blocks; the direction flag clear. -/
+def ProdPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
+    FormAt m'.dmem (reg m .rdi) (prod (reg m .rsi).toNat (reg m .rdx).toNat (reg m .rcx).toNat) (some n) ∧
+    NewBlocks S σ σ' m m' n.blocks ∧ m'.df = false
+
+/-- **`prod`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
+def ProdSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! prodLabel) (ProdPre rt S σ) (ProdPost rt S σ)
 
 /-- `<verifier::layout::Flushes>::pair`. -/
 def pairLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes4pair"

@@ -20,8 +20,8 @@ and the table sumcheck take and return:
 - `ClaimsAt`: a `table_sumcheck::Claims`, 48 bytes: `chi` at `0`, `evals` at `24`, each a `Vec<F192>`.
 - `productsRodata`, `tableRodata`, `productsIntoRodata`: the read-only constants each function loads
   (`.rodata.cst*`), as `TablesAt` (`Statement/Tables.lean`) takes them, their alignments in `tableAlign`.
-- `clmulRodata`, `layoutConsts`: the verifier's `field::clmul`'s constants and its `E::ONE`, `E::GEN`, which
-  `verifier::layout::tables` and its callees read.
+- `clmulRodata`, `squareRodata`, `layoutConsts`: the verifier's `field::clmul`'s and `E::square`'s constants and
+  its `E::ONE`, `E::GEN`, which `verifier::layout::tables` and its callees read.
 
 The `ProverState` is the transcript's (`TranscriptTier.ProverStateAt`), whose contracts the entry points call
 (`add_scalar`, `FiatShamirState::duplex`).
@@ -187,6 +187,15 @@ def clmulRodata : List (Label × List UInt8) :=
     (".LCPI1155_8", wordsLE [c2, c1, c3, c0]), (".LCPI1155_9", wordsLE [c0, c3, c1, c3]),
     (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
     (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
+
+/-- `<verifier::field::E>::square`'s constant `.LCPI1161_0`, as the pinned assembly holds it: the even bits of two
+words (`.zero 16,85`), which mask the spread limbs. -/
+def squareRodata : List (Label × List UInt8) := [(".LCPI1161_0", List.replicate 16 0x55)]
+
+/-- `Flushes::state_derived`'s constant `.LCPI1181_0`, as the pinned assembly holds it: the first 32 bytes of a
+`constant` leaf (`vmovaps`, `.p2align 5`), its parent `0` and its one key the empty `Vec<usize>` (capacity `0`, the
+dangling pointer `8`, length `0`). -/
+def stateDerivedRodata : List (Label × List UInt8) := [(".LCPI1181_0", wordsLE [0, 0, 8, 0])]
 
 /-- `KECCAK_HEAD` (`verifier::layout`), the table of 18 `&str`s at `keccakHeadLabel` (`.data.rel.ro`, 288 bytes:
 each name's address, then its length): the names' labels and bytes, in the table's order. -/
