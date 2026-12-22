@@ -341,7 +341,8 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
         rw [this]; rfl)
       (hσ.2.1.1 _ hnp i hi) (hstk i hi) (hnotD hnw hapD i hi)
   refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], σ2, t, np', hf, ?_, ?_, ?_, 32 * lenOf st,
-    hsurv _ hnp (by omega) hapD, fun b hb => hlive b (hsub b hb)⟩
+    hsurv _ hnp (by omega) hapD, by show 32 * (levelsOf t _).length ≤ _; rw [hnl],
+    fun b hb => hlive b (hsub b hb)⟩
   · -- the runtime, across `finish` and the drop
     have hX : ∀ a, Xf st np a → InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a :=
       fun a ha => ⟨(np, 32 * lenOf st), by simp [builderRegions], ha⟩

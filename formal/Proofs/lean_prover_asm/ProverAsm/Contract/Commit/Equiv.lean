@@ -288,21 +288,25 @@ theorem commitKeeping_specNode (msg : List K) (logN ρ : Nat) (t : ProverAsm.Mod
   fun j i hc hj hi ↦ (hnode j i hc hj hi).trans
     (ProverAsm.Model.Merkle.buildTreeM_node keccakF1600 _ _ j i hj hi)
 
+/-- **The model's tree's nodes are the contract's**, when it has `2^N` leaves, the cut `cut ≤ N` and the
+specification's nodes from the cut up. -/
+theorem cutTreeNodes_eq (t : ProverAsm.Model.Merkle.CutTree) (N : Nat) (word : Word) (hn : t.numLeaves = 2 ^ N)
+    (hc : t.cut ≤ N) (hnode : ∀ j i, t.cut ≤ j → j ≤ N → i < 2 ^ (N - j) → t.node j i = treeNode N word j i) :
+    ProverAsm.Contract.Commit.Merkle.cutTreeNodes t = cutNodes N t.cut word := by
+  rw [ProverAsm.Contract.Commit.Merkle.cutTreeNodes, cutNodes, hn, Nat.log2_two_pow]
+  refine flatMap_congr_mem _ _ _ fun l hl ↦ ?_
+  have hl' := List.mem_range.mp hl
+  rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
+  exact List.map_congr_left fun i hi ↦ hnode _ _ (by omega) (by omega) (List.mem_range.mp hi)
+
 /-- **The model's `CutTree` in memory is the contract's `CutTreeAt`**, when it has `2^N` leaves, the cut `cut ≤ N`
 and the specification's nodes from the cut up. -/
 theorem cutTreeModelAt_cutTreeAt (d : DataMem) (p np : BitVec 64) (t : ProverAsm.Model.Merkle.CutTree) (N : Nat)
     (word : Word) (hn : t.numLeaves = 2 ^ N) (hc : t.cut ≤ N)
     (hnode : ∀ j i, t.cut ≤ j → j ≤ N → i < 2 ^ (N - j) → t.node j i = treeNode N word j i)
     (h : ProverAsm.Contract.Commit.Merkle.CutTreeModelAt d p np t) : CutTreeAt d p np N t.cut word := by
-  have hnodes : ((List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
-      (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i) = cutNodes N t.cut word := by
-    rw [cutNodes, hn, Nat.log2_two_pow]
-    refine flatMap_congr_mem _ _ _ fun l hl ↦ ?_
-    have hl' := List.mem_range.mp hl
-    rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by decide)]
-    exact List.map_congr_left fun i hi ↦ hnode _ _ (by omega) (by omega) (List.mem_range.mp hi)
   obtain ⟨hv, hd, hcut, hleaves⟩ := h
-  rw [hnodes] at hv hd
+  rw [cutTreeNodes_eq t N word hn hc hnode] at hv hd
   exact ⟨hv, hd, hcut, hn ▸ hleaves⟩
 
 /-- **The cut tree's last node is the root**: the nodes from the cut `c ≤ N` up end with the top level's one
