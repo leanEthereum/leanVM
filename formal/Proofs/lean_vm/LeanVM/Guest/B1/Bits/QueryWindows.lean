@@ -284,7 +284,7 @@ def qwTop (d t : ℕ) : ℕ := if t < 192 / d then t * d else min 192 (192 / d *
 
 /-- What the proof needs of a shape, decided for the deployed ones. -/
 def QwShape (d cd : ℕ) : Prop :=
-  12 ≤ d ∧ d ≤ 28 ∧ 192 / d * qwN d cd ≤ lit% qwCap ∧ qwOff d cd 0 = 0 ∧ qwN d cd ≤ 8 ∧
+  1 ≤ d ∧ d ≤ 28 ∧ 192 / d * qwN d cd ≤ lit% qwCap ∧ qwOff d cd 0 = 0 ∧ qwN d cd ≤ 8 ∧
     (∀ i < qwN d cd, 1 ≤ (qwWin d cd i).2 ∧ (qwWin d cd i).2 ≤ 8 ∧
       qwOff d cd i + (qwWin d cd i).2 = qwOff d cd (i + 1) ∧
       (qwWin d cd i).1 + (qwWin d cd i).2 ≤ d) ∧
@@ -722,7 +722,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
       (qwPos d cd w0 j k recon).2.2.isSome = true ∧
       ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + j) p ∧
         FrameRun L.read p (qwN d cd) fun i ↦ gen ^ ((P >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2) := by
-  have hd14 := hs.1
+  have hd1 := hs.1
   have hd26 := hs.2.1
   have hwin := hs.2.2.2.2.2.1
   have hN8 := hs.2.2.2.2.1
@@ -857,7 +857,7 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   rw [hbody] at hb
   subst hp
   simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero] at hT
-  have hd14 := hs.1
+  have hd1 := hs.1
   have hper : 192 / d * d ≤ 192 := Nat.div_mul_le_self 192 d
   have hper1 : 1 ≤ 192 / d := (Nat.le_div_iff_mul_le (by omega)).mpr (by have := hs.2.1; omega)
   set N := 192 / d

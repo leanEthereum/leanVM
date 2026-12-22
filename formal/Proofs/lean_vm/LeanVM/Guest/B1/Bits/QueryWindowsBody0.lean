@@ -10,9 +10,9 @@ module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.Pack.P10.Core
+public import LeanVM.Guest.Pack.P0.Core
 public import LeanVM.Guest.Pack.P12.Core
 public import LeanVM.Guest.Pack.P6.Core
-public import LeanVM.Guest.Pack.P0.Core
 public import LeanVM.Guest.Pack.P14.Core
 meta import LeanVM.Guest.KernelLit
 import LeanVM.Guest.B1.Bits.QueryWindowsK
@@ -25,6 +25,10 @@ namespace LeanVM.Guest.B1
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
+
+kernel_rfl qwBody_L10_L4 : (Fn.«decode_query_windows__L10_L4».core).body = qwBody 10 4 on_copies
+
+kernel_rfl qwBody_L11_L5 : (Fn.«decode_query_windows__L11_L5».core).body = qwBody 11 5 on_copies
 
 kernel_rfl qwBody_L12_L6 : (Fn.«decode_query_windows__L12_L6».core).body = qwBody 12 6 on_copies
 

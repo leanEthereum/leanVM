@@ -20,7 +20,9 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- Its specializations whose counts are carried. -/
 def fns : List FnId :=
-  [fn_idx% «level_positions__L12_L6»,
+  [fn_idx% «level_positions__L10_L4»,
+    fn_idx% «level_positions__L11_L5»,
+    fn_idx% «level_positions__L12_L6»,
     fn_idx% «level_positions__L13_L7»,
     fn_idx% «level_positions__L14_L2»,
     fn_idx% «level_positions__L15_L3»,
@@ -37,7 +39,9 @@ def fns : List FnId :=
     fn_idx% «level_positions__L25_L7»,
     fn_idx% «level_positions__L26_L2»,
     fn_idx% «level_positions__L27_L3»,
-    fn_idx% «level_positions__L28_L4»]
+    fn_idx% «level_positions__L28_L4»,
+    fn_idx% «level_positions__L8_L2»,
+    fn_idx% «level_positions__L9_L3»]
 
 /-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
 caller pins so (`open_stacked`, from its rates' constants). -/
