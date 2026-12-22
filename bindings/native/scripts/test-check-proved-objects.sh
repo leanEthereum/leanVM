@@ -2,7 +2,7 @@
 # Test check-proved-objects.sh on ARCH (x86_64 or aarch64): an archive of the reference objects
 # passes; one whose assembly object has an extra allocatable section named `.debug_planted`, which
 # `--strip-debug` would remove from the comparison, fails; one with a changed byte in the code of
-# any of the three objects fails.
+# any of the four objects fails.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -21,7 +21,7 @@ trap 'rm -rf "$tmp"' EXIT
 sh "$check" --reference "$tmp/ref" "$arch"
 archive() {
     rm -f "$tmp/$1.a"
-    (cd "$tmp/$1" && "$llvm_ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o)
+    (cd "$tmp/$1" && "$llvm_ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o proved_vm_asm.o)
 }
 archive ref
 sh "$check" "$tmp/ref.a" "$arch" > /dev/null
@@ -54,4 +54,5 @@ flip() {
 flip flip proved_sphincs_asm.o .text.memcpy
 flip flip_sphincs_wrapper proved_sphincs_wrapper.o .text.sphincs_verify_checked
 flip flip_xmss_wrapper proved_xmss_wrapper.o .text.xmss_verify_checked
+flip flip_vm proved_vm_asm.o .text.leanvm_verify
 echo "check-proved-objects.sh tests passed ($arch)"

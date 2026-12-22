@@ -115,7 +115,7 @@ theorem follows_publicInputPhase {prog : LeanIsaProgram} {s : Sizes} {input : Pu
     {q : Column (leanIsaμ prog s)} (hq : M3Holds (inst prog s) input q) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧ b.length = 3) (hPub prog s q)
       (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)) cs := by
-  have hlines := hq.2.2.2.1
+  have hlines := hq.2.2.1
   have hl : ∀ l ∈ ((inst prog s).publicLines input).toList,
       ((inst prog s).column q l.col).values.get ⟨0, Nat.two_pow_pos _⟩ = l.cell0 ∧
         ((inst prog s).column q l.col).values.get ⟨1, Nat.one_lt_two_pow l.pos.ne'⟩ = l.cell1 :=

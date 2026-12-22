@@ -269,7 +269,7 @@ theorem endsAny_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : L
 theorem endsAny_keccakClaims (out input : List E) : EndsAny (keccakClaims out input) := by
   unfold keccakClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
+  exact endsAny_sampleE.bind fun _ ↦ endsClear_ret _
 
 theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     EndsAny (keccakPhaseClaims layout claims) := by

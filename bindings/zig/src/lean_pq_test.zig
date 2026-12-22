@@ -6,7 +6,7 @@ const other_message: lpq.Message = [_]u8{0x43} ** 40;
 
 test "leanXMSS signs and verifies" {
     const seed: lpq.Seed = [_]u8{1} ** 32;
-    var key = try lpq.XmssSecretKey.fromSeedPruned(seed, 4, 9);
+    var key = try lpq.XmssSecretKey.fromSeedPruned(seed, 4);
     defer key.deinit();
     const public_key = try key.publicKey();
     const signature = try key.sign(message, 7);
@@ -19,18 +19,13 @@ test "leanXMSS signs and verifies" {
     moved[3] = 8;
     try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, message, &moved));
 
-    try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = 4, .last = 9 }, try key.leafIndices());
-    try std.testing.expectError(error.NativeFailure, key.sign(message, 3));
-    try std.testing.expectError(error.NativeFailure, key.sign(message, 10));
-    try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromSeedPruned(seed, 9, 4));
-}
-
-test "leanXMSS signs at the last leaf index" {
-    const last = std.math.maxInt(u32);
-    var key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{1} ** 32, last - 1, last);
-    defer key.deinit();
-    try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = last - 1, .last = last }, try key.leafIndices());
-    try lpq.xmssVerify(try key.publicKey(), message, &try key.sign(message, last));
+    try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = 0, .last = 15 }, try key.leafIndices());
+    try std.testing.expectError(error.NativeFailure, key.sign(message, 16));
+    try std.testing.expectError(error.NativeFailure, key.sign(message, std.math.maxInt(u32)));
+    const reason = try lpq.lastError(std.testing.allocator);
+    defer std.testing.allocator.free(reason);
+    try std.testing.expectEqualStrings("leanXMSS leaf index 4294967295 is outside the key's range", reason);
+    try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromSeedPruned(seed, 33));
 }
 
 test "leanXMSS rejects a secret key of another length" {
@@ -53,7 +48,7 @@ test "leanSPHINCS signs and verifies" {
 test "leanXMSS key loads from its tree cache" {
     const allocator = std.testing.allocator;
     const seed: lpq.Seed = [_]u8{6} ** 32;
-    var key = try lpq.XmssSecretKey.fromSeedPruned(seed, 0, 15);
+    var key = try lpq.XmssSecretKey.fromSeedPruned(seed, 4);
     defer key.deinit();
     const cache = try key.cacheToBytes(allocator);
     defer allocator.free(cache);
@@ -72,15 +67,15 @@ test "leanXMSS key loads from its tree cache" {
     defer allocator.free(tampered);
     tampered[tampered.len - 1] ^= 1;
     try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromCacheBytes(seed, public_key, tampered));
-    var other = try lpq.XmssSecretKey.fromSeedPruned([_]u8{7} ** 32, 0, 15);
+    var other = try lpq.XmssSecretKey.fromSeedPruned([_]u8{7} ** 32, 4);
     defer other.deinit();
     try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromCacheBytes(seed, try other.publicKey(), cache));
 }
 
 test "secret keys round trip through bytes" {
-    var xmss = try lpq.XmssSecretKey.fromSeedPruned([_]u8{11} ** 32, 0, 15);
+    var xmss = try lpq.XmssSecretKey.fromSeedPruned([_]u8{11} ** 32, 4);
     defer xmss.deinit();
-    var xmss_restored = try lpq.XmssSecretKey.fromSeedPruned(try xmss.toBytes(), 0, 15);
+    var xmss_restored = try lpq.XmssSecretKey.fromSeedPruned(try xmss.toBytes(), 4);
     defer xmss_restored.deinit();
     try std.testing.expectEqual(try xmss.publicKey(), try xmss_restored.publicKey());
 
@@ -135,10 +130,9 @@ test "VRF key loads from its cache" {
     try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, [_]u8{0} ** 40, cache));
 }
 
-test "aggregates a four-byte leaf index" {
-    // The known answer's leaf index: it needs four bytes and has bit 31 set.
-    const leaf: u32 = 0xA5C37E19;
-    var key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{6} ** 32, leaf, leaf);
+test "aggregates at the last leaf index of a pruned key" {
+    const leaf: u32 = 7;
+    var key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{6} ** 32, 3);
     defer key.deinit();
     const public_key = try key.publicKey();
     const signature = try key.sign(message, leaf);
@@ -160,17 +154,17 @@ test "aggregates a four-byte leaf index" {
     }}, &.{}));
     const reason = try lpq.lastError(std.testing.allocator);
     defer std.testing.allocator.free(reason);
-    try std.testing.expectEqualStrings("leanXMSS input 0 (leaf index 2781052442) does not verify", reason);
+    try std.testing.expectEqualStrings("leanXMSS input 0 (leaf index 8) does not verify", reason);
 }
 
 test "aggregates recursively and round trips through bytes" {
     const allocator = std.testing.allocator;
 
-    var xmss_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{3} ** 32, 0, 15);
+    var xmss_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{3} ** 32, 4);
     defer xmss_key.deinit();
     var sphincs_key = try lpq.SphincsSecretKey.fromSeed([_]u8{4} ** 32);
     defer sphincs_key.deinit();
-    var extra_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{5} ** 32, 0, 15);
+    var extra_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{5} ** 32, 4);
     defer extra_key.deinit();
     const xmss_public_key = try xmss_key.publicKey();
     const sphincs_public_key = try sphincs_key.publicKey();

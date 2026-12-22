@@ -29,11 +29,12 @@ abstract instance `I`.
 The bus has three sides: the pushed tuples, the pulled tuples, and the count columns. Each side's
 tuples come in *blocks*: a boundary block's `2 ^ κ` tuples, one flush of one table (a tuple per
 row), one count column (a cell per row) (`Source`). A block's *leaves* are `β − π_α(t)` for its
-tuples `t`, with `π_α` the fingerprint, and a count column's leaves are its cells; on a padding
-row of a table (§8.3) a leaf is `φ(x) + 1 − φ(p)` instead, `φ` the executed leaf and `p` the
-public padding row, so `1` on an honest one and in general `1 − π_α(t − t(p))`, `t` the row's
-tuple: never zero as a polynomial in `α`, whatever the row holds (Proposition `prop:pad`). The
-verifier evaluates `(1 − φ(p))·pad_{rows}(z)` itself (`Source.padTerm`, part of
+tuples `t`, with `π_α` the fingerprint at the slot weights `α`, and a count column's leaves are its
+cells; on a padding row of a table (§8.3) a leaf is `φ(x) + 1 − φ(p)` instead, `φ` the executed
+leaf and `p` the public padding row, so `1` on an honest one and in general `1 − π_α(t − t(p))`,
+`t` the row's tuple: zero in slot `0`, the flush's domain separator (`Conditions.separator`), so
+never zero as a polynomial in the challenge `a`, whatever the row holds (Proposition `prop:pad`).
+The verifier evaluates `(1 − φ(p))·pad_{rows}(z)` itself (`Source.padTerm`, part of
 `Source.publicValue`), `pad_n` the extension of `[x ≥ n]` (`padWeight`). Each side's
 blocks are stacked largest first at aligned offsets, ties in the order of `sources` (on the
 push or pull side, its boundary blocks, then each table's flushes of that side; on the count
@@ -44,7 +45,7 @@ bus balances, and the count root is nonzero when every count cell is.
 
 The phase (`busPhase`), a typed front component at the slot `busSlot I`:
 
-1. the verifier draws `(α, β)`;
+1. the verifier draws `(a, β)`, `a ∈ E^4`, and weighs slot `ι` by `α_ι = eq(a, ι)` (`eqWeights`);
 2. the prover sends the roots `(R, R_c)`: one scalar for push and pull, which share their root,
    and the count root; the verifier rejects `R_c = 0`;
 3. the grand-product argument `gkr` on the three leaf stacks, read off the stack and `(α, β)`,
@@ -60,27 +61,23 @@ The phase (`busPhase`), a typed front component at the slot `busSlot I`:
    constant row polynomial `1` and the weight times `−α_i` against coordinate `i`'s flush
    polynomial; for a count column, the weight against the column's variable.
 
-The grand-product argument carries the constraint polynomials of the tables as *riders*, tables
-whose extension must vanish at the final point (`riders`): that is how the zerocheck of §5.5 is
-paid inside the bus phase (`ζ` is drawn after the stack is committed). One more rider, on no
-variable, is zero exactly when the public lines and the Keccak predicate hold of the statement and
-the stack (`linesRider`): the predicates the grand-product argument does not touch travel through
-it this way.
+The forms and the leaves read the slot weights `α`; only the challenge step and its security read
+`a` (`challengeStep`, `LeanVM.Protocol.BusSecurity`).
+
+The grand-product argument carries the public lines and the Keccak predicate of the statement and
+the stack as its side condition (`linesHold`): the predicates it does not touch travel through it
+this way.
 
 The phase's side conditions (`Conditions`): the degree bound is at least one (a count column's
-form is its variable); a table with a constraint fits in the leaf stacks' depth, so that `ζ` has
-a point for it (the verifier reads `ζ` at every variable below the tallest table's height,
-`crates/verifier/src/bus.rs`; its explicit rejection of a shorter `ζ`,
-`crates/lean_vm/src/constraints.rs` at leanVM `a386121f`, is removed at `127510d1`); and the pull
-and count sides fit in `2 ^ μ_bus`, the push side's depth, which the deployed prover asserts of
-its layouts (`crates/lean_vm_core/src/leaf.rs`; the verifier's own call,
-`leaf.rs` at `a386121f`, is removed at `127510d1`).
+form is its variable), and the pull and count sides fit in `2 ^ μ_bus`, the push side's depth,
+which the deployed prover asserts of its layouts (`crates/lean_vm_core/src/leaf.rs`; the
+verifier's own call, `leaf.rs` at `a386121f`, is removed at `127510d1`).
 
 Perfect completeness of the parts (`Bus.challengeComplete`, `Bus.rootsComplete`,
 `Bus.valuesComplete`), from `Seam.commitHonest` to `Seam.bus`: on a stack
 satisfying `M3Holds` with honest padding rows (their leaves `1`), the products of the push and
-pull sides agree at every `(α, β)` (balance is a permutation), the count root is nonzero (counts
-are nonzero), every rider is zero (constraints vanish, lines and Keccak predicate hold), and at
+pull sides agree at every `(a, β)` (balance is a permutation), the count root is nonzero (counts
+are nonzero), the lines and the Keccak predicate hold, and at
 the end the honest values make every claim true and the forms sum to the totals.
 
 Written from the specification; the layout and its tie order, the count blocks and the order of
@@ -216,19 +213,18 @@ def sideLeaves (k : Fin 3) (α : Fin 16 → E) (β : E) (q : Column I.μ) :
     CMlPolynomialEval E I.μBus :=
   (blocks I k).stackAt (tables I k α β q) I.μBus 1
 
-/-- The bus phase's side conditions: the degree bound is at least one, a table with a constraint
-fits in the leaf stacks' depth, and the pull and count sides fit in it. -/
+/-- The bus phase's side conditions: the degree bound is at least one, and the pull and count
+sides fit in the push side's depth. -/
 structure Conditions : Prop where
   /-- A count column's form is its variable, of degree one. -/
   one_le_d : 1 ≤ I.d
-  /-- A table with a constraint has a zerocheck point among the coordinates of `ζ`. -/
-  constrained : ∀ j, I.constraints j ≠ [] → I.τ j ≤ I.μBus
   /-- The pull side fits in the push side's depth. -/
   pull_fits : leafCount I 1 ≤ 2 ^ I.μBus
   /-- The count side fits in the push side's depth. -/
   count_fits : leafCount I 2 ≤ 2 ^ I.μBus
-  /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1).
-  The linear fingerprint's padding leaves do not need it (Proposition `prop:pad`). -/
+  /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1):
+  a padding row's difference with the public padding row is zero in slot `0`, so its leaf is a
+  nonzero polynomial in the challenge (Proposition `prop:pad`). -/
   separator : ∀ j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
     ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r'
 
@@ -330,13 +326,12 @@ theorem Conditions.κ_le (h : Conditions I) {k : Fin 3} {src : Source I}
     (hs : src ∈ sources I k) : src.κ ≤ I.μBus :=
   κ_le_of_mem (by rw [← blocks_total]; exact h.fits k) hs
 
-/-- Under the side conditions every sumcheck table is no taller than the leaf stacks: a table
-with a constraint by hypothesis, one with a flush or a count column since its block fits. -/
+/-- Under the side conditions every sumcheck table is no taller than the leaf stacks: its flush or
+count column's block fits. -/
 theorem Conditions.τmax_le (h : Conditions I) : I.τmax ≤ I.μBus := by
   refine Finset.sup_le fun j _ ↦ ?_
   obtain ⟨j, hj⟩ := j
-  rcases hj with hc | hf | hc
-  · exact h.constrained j hc
+  rcases hj with hf | hc
   · obtain ⟨f, hfm⟩ := List.exists_mem_of_ne_nil _ hf
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hfm
     have hmem (s : Side) (hs : (I.flushes j)[i].1 = s) :
@@ -708,6 +703,20 @@ theorem padProduct_of_honest {q : Column I.μ} (hp : I.PaddingHonest q) (α : Fi
   | boundary b => cases hu
   | count j c => cases hu
 
+/-- A padding row's difference with the public padding row is zero in slot `0`: a flush's domain
+separator takes one value on every row. -/
+theorem Conditions.sidePadTuples_zero (h : Conditions I) (q : Column I.μ) (s : Side) :
+    ∀ d ∈ (sidePadTuples I q s : Multiset (Vector K 16)), d[0] = 0 := by
+  intro d hd
+  obtain ⟨src, -, hd⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hd)
+  cases src with
+  | flush j f =>
+    obtain ⟨x, -, rfl⟩ := List.mem_map.mp hd
+    simp only [padDiff, flushTuple, padTuple, Vector.getElem_ofFn, Fin.getElem_fin,
+      Vector.getElem_map, h.separator j f (I.row q j x) (I.padRow j), sub_self]
+  | boundary b => cases hd
+  | count j c => cases hd
+
 /-- A push or pull side has as many tuples and padding tuples as leaves. -/
 theorem length_side {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
     (q : Column I.μ) :
@@ -766,114 +775,21 @@ theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin 16 → E) (β : E)
     exact hn j c hc x (Nat.not_le.mp hr)
       ((map_eq_zero_iff (algebraMap K E) (algebraMap K E).injective).mp hx)
 
-/-! ## Riders -/
+/-! ## The grand product's data -/
 
 variable (I)
 
-/-- The constraints of the tables that fit in the leaf stacks' depth, as riders: each its
-virtual table, which must vanish at the final point. -/
-def constraintRiders (q : Column I.μ) : List (Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ) :=
-  (List.finRange I.ntab).flatMap fun j ↦
-    if hj : I.τ j ≤ I.μBus then
-      (I.constraints j).map fun C ↦ ⟨⟨I.τ j, Nat.lt_succ_of_le hj⟩, I.virtualTable q j C⟩
-    else []
-
-/-- The public lines and the Keccak predicate as a rider on no variable: `0` exactly when they
-hold. -/
-def linesRider (input : I.Stmt) (q : Column I.μ) : Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ :=
-  ⟨⟨0, Nat.succ_pos _⟩, #v[if I.PublicLinesHold input q ∧ I.aux q then 0 else 1]⟩
-
-/-- The public data of the grand-product argument: the statement and the fingerprint challenges
-`(α, β)`. -/
+/-- The public data of the grand-product argument: the statement, the slot weights `α` and `β`. -/
 abbrev Data : Type := I.Stmt × ((Fin 16 → E) × E)
 
 /-- The leaves of the three trees, read off the stack at the challenges: push, pull, count. -/
 def leaves (x : Data I) (o : ∀ i, TheOracle I i) : Fin 3 → CMlPolynomialEval E I.μBus :=
   fun k ↦ sideLeaves I k x.2.1 x.2.2 (theStack o)
 
-/-- The riders: the constraints, and the public lines with the Keccak predicate. -/
-def riders (x : Data I) (o : ∀ i, TheOracle I i) :
-    List (Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ) :=
-  constraintRiders I (theStack o) ++ [linesRider I x.1 (theStack o)]
-
-variable {I}
-
-/-- A constraint's virtual table is zero exactly when the constraint vanishes on every row. -/
-private theorem virtualTable_zero_iff (q : Column I.μ) (j : Fin I.ntab)
-    (C : CMvPolynomial (I.width j) K) :
-    (∀ x : Fin (2 ^ I.τ j), (I.virtualTable q j C)[x] = 0) ↔ ∀ x, C.eval (I.row q j x) = 0 := by
-  refine forall_congr' fun x ↦ ?_
-  simp only [M3Instance.virtualTable, Fin.getElem_fin, Vector.getElem_ofFn]
-  exact map_eq_zero_iff (algebraMap K E) (algebraMap K E).injective
-
-/-- The lines' rider is zero exactly when the public lines and the Keccak predicate hold. -/
-private theorem linesRider_zero_iff (input : I.Stmt) (q : Column I.μ) :
-    (∀ i : Fin (2 ^ ((linesRider I input q).1 : ℕ)), (linesRider I input q).2[i] = 0) ↔
-      I.PublicLinesHold input q ∧ I.aux q := by
-  by_cases hl : I.PublicLinesHold input q ∧ I.aux q
-  · refine iff_of_true (fun i ↦ ?_) hl
-    obtain ⟨i, hi⟩ := i
-    have hi0 : i = 0 := by simpa [linesRider] using hi
-    subst hi0
-    simp only [linesRider, hl]
-    rfl
-  · refine iff_of_false (fun h0 ↦ ?_) hl
-    have := h0 ⟨0, Nat.two_pow_pos _⟩
-    simp only [linesRider, hl, ite_false] at this
-    exact one_ne_zero this
-
-/-- The lines' rider is its one value at any point. -/
-private theorem evalMle_linesRider (input : I.Stmt) (q : Column I.μ) (ζ : Vector E I.μBus) :
-    evalMle (linesRider I input q).2 (Gkr.lowPoint ζ (linesRider I input q).1) =
-      if I.PublicLinesHold input q ∧ I.aux q then 0 else 1 :=
-  rfl
-
-/-- Every rider is zero exactly when the constraints vanish, the public lines hold and the
-Keccak predicate holds. -/
-theorem ridersZero_iff (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) :
-    Gkr.RidersZero I.μBus (riders I) x o ↔
-      I.ConstraintsVanish (theStack o) ∧ I.PublicLinesHold x.1 (theStack o) ∧
-        I.aux (theStack o) := by
-  simp only [Gkr.RidersZero, riders, List.mem_append, List.mem_singleton, or_imp, forall_and,
-    forall_eq]
-  rw [linesRider_zero_iff]
-  refine and_congr ⟨fun hz j C hC ↦ ?_, fun hc r hr ↦ ?_⟩ Iff.rfl
-  · have hj : I.τ j ≤ I.μBus := h.constrained j (List.ne_nil_of_mem hC)
-    refine (virtualTable_zero_iff _ j C).mp fun y ↦
-      hz ⟨⟨I.τ j, Nat.lt_succ_of_le hj⟩, I.virtualTable (theStack o) j C⟩ ?_ y
-    simp only [constraintRiders, List.mem_flatMap, List.mem_finRange, true_and]
-    exact ⟨j, by rw [dite_eq_left hj]; exact List.mem_map_of_mem hC⟩
-  · simp only [constraintRiders, List.mem_flatMap, List.mem_finRange, true_and] at hr
-    obtain ⟨j, hr⟩ := hr
-    split at hr
-    · obtain ⟨C, hC, rfl⟩ := List.mem_map.mp hr
-      exact (virtualTable_zero_iff _ j C).mpr (hc j C hC)
-    · cases hr
-
-/-- Every rider vanishes at the low coordinates of a point exactly when every constraint of a
-table that fits does, and the public lines and the Keccak predicate hold. -/
-theorem riders_vanish_iff (x : Data I) (o : ∀ i, TheOracle I i) (ζ : Vector E I.μBus) :
-    (∀ r ∈ riders I x o, evalMle r.2 (Gkr.lowPoint ζ r.1) = 0) ↔
-      (∀ j (hj : I.τ j ≤ I.μBus), ∀ C ∈ I.constraints j,
-        evalMle (I.virtualTable (theStack o) j C) (Gkr.lowPoint ζ ⟨I.τ j, Nat.lt_succ_of_le hj⟩) =
-          0) ∧ I.PublicLinesHold x.1 (theStack o) ∧ I.aux (theStack o) := by
-  simp only [riders, List.mem_append, List.mem_singleton, or_imp, forall_and, forall_eq]
-  rw [evalMle_linesRider]
-  refine and_congr ⟨fun h j hj C hC ↦
-    h ⟨⟨I.τ j, Nat.lt_succ_of_le hj⟩, I.virtualTable (theStack o) j C⟩ ?_, fun h r hr ↦ ?_⟩ ?_
-  · simp only [constraintRiders, List.mem_flatMap, List.mem_finRange, true_and]
-    exact ⟨j, by rw [dite_eq_left hj]; exact List.mem_map_of_mem hC⟩
-  · simp only [constraintRiders, List.mem_flatMap, List.mem_finRange, true_and] at hr
-    obtain ⟨j, hr⟩ := hr
-    split at hr
-    · obtain ⟨C, hC, rfl⟩ := List.mem_map.mp hr
-      exact h j ‹_› C hC
-    · cases hr
-  · by_cases hl : I.PublicLinesHold x.1 (theStack o) ∧ I.aux (theStack o)
-    · simp [hl]
-    · simp [hl]
-
-variable (I)
+/-- The side condition of the grand-product argument: the public lines and the Keccak
+predicate. -/
+def linesHold (x : Data I) (o : ∀ i, TheOracle I i) : Prop :=
+  I.PublicLinesHold x.1 (theStack o) ∧ I.aux (theStack o)
 
 /-! ## The verifier's last step -/
 
@@ -990,10 +906,12 @@ def rootsHonest (p : (Data I × ∀ i, TheOracle I i) × Unit) : E × E :=
   (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 0)[x],
     ∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 2)[x])
 
-/-- The fingerprint challenges, as a typed component. -/
+/-- The fingerprint challenges `(a, β)`, as a typed component: the slot weights are
+`eq(a, ·)`. -/
 def challengeStep :
-    Typed.Def (TheOracle I) I.Stmt Unit (Data I) Unit (Typed.drawSlot ((Fin 16 → E) × E)) :=
-  Typed.sampleChallenge (TheOracle I) ((Fin 16 → E) × E) (fun _ ↦ true) fun s ab ↦ (s, ab)
+    Typed.Def (TheOracle I) I.Stmt Unit (Data I) Unit (Typed.drawSlot ((Fin 4 → E) × E)) :=
+  Typed.sampleChallenge (TheOracle I) ((Fin 4 → E) × E) (fun _ ↦ true)
+    fun s ab ↦ (s, (eqWeights ab.1, ab.2))
 
 /-- The roots, as a typed component. -/
 def rootsStep :
@@ -1191,7 +1109,7 @@ private theorem source_split (h : Conditions I) (k : Fin 3) (α : Fin 16 → E) 
         (coordValue_eq h q ζ vals hvals hκ _ (mem_boundaryColumns_of_mem hs i)).symm)
   | flush j f =>
     have hst : I.SumcheckTable j :=
-      Or.inr (Or.inl (List.ne_nil_of_length_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) f.isLt)))
+      Or.inl (List.ne_nil_of_length_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) f.isLt))
     rw [Finset.sum_eq_single ⟨j, hst⟩]
     · rw [show (Source.flush j f).form h.one_le_d w α β j = flushForm j f w α β from
         dite_eq_left rfl,
@@ -1203,7 +1121,7 @@ private theorem source_split (h : Conditions I) (k : Fin 3) (α : Fin 16 → E) 
     · simp
   | count j c =>
     have hst : I.SumcheckTable j :=
-      Or.inr (Or.inr (List.ne_nil_of_mem (mem_counts_of_mem hs)))
+      Or.inr (List.ne_nil_of_mem (mem_counts_of_mem hs))
     rw [Finset.sum_eq_single ⟨j, hst⟩]
     · rw [show (Source.count j c).form h.one_le_d w α β j = countForm h.one_le_d j c w from
         dite_eq_left rfl, lowPoint_point, eval_countForm]
@@ -1245,26 +1163,26 @@ theorem sum_forms_eq_total_iff (h : Conditions I) (k : Fin 3) (α : Fin 16 → E
 
 variable (I)
 
-/-- After the challenges: the push and pull products agree, the count product is nonzero, every
-constraint vanishes, and the public lines and the Keccak predicate hold. -/
+/-- After the challenges: the push and pull products agree, the count product is nonzero, and the
+public lines and the Keccak predicate hold. -/
 def afterChallenge : Set ((Data I × ∀ i, TheOracle I i) × Unit) :=
   {p | (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 0)[x]) =
       ∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 1)[x] ∧
     (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 2)[x]) ≠ 0 ∧
-    I.ConstraintsVanish (theStack p.1.2) ∧
     I.PublicLinesHold p.1.1.1 (theStack p.1.2) ∧ I.aux (theStack p.1.2)}
 
 variable {I}
 
-/-- On a balanced bus with honest padding rows the two products agree at every `(α, β)`, and the
+/-- On a balanced bus with honest padding rows the two products agree at every `(a, β)`, and the
 count product is nonzero. -/
 theorem challenge_honest (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i) (w : Unit)
     (hin : ((s, o), w) ∈ Seam.commitHonest I) :
-    (fun _ ↦ true) s = true ∧ ∀ ab : (Fin 16 → E) × E, (((s, ab), o), w) ∈ afterChallenge I := by
-  obtain ⟨⟨hc, hb, hn, hl, ha⟩, hp⟩ := hin
-  refine ⟨rfl, fun ab ↦ ⟨?_, prod_countLeaves_ne_zero h _ _ hp hn, hc, hl, ha⟩⟩
-  change ∏ x : Fin (2 ^ I.μBus), (pushLeaves I ab.1 ab.2 (theStack o))[x] =
-    ∏ x : Fin (2 ^ I.μBus), (pullLeaves I ab.1 ab.2 (theStack o))[x]
+    (fun _ ↦ true) s = true ∧
+      ∀ ab : (Fin 4 → E) × E, (((s, (eqWeights ab.1, ab.2)), o), w) ∈ afterChallenge I := by
+  obtain ⟨⟨hb, hn, hl, ha⟩, hp⟩ := hin
+  refine ⟨rfl, fun ab ↦ ⟨?_, prod_countLeaves_ne_zero h _ _ hp hn, hl, ha⟩⟩
+  change ∏ x : Fin (2 ^ I.μBus), (pushLeaves I (eqWeights ab.1) ab.2 (theStack o))[x] =
+    ∏ x : Fin (2 ^ I.μBus), (pullLeaves I (eqWeights ab.1) ab.2 (theStack o))[x]
   rw [prod_pushLeaves, prod_pullLeaves h, padProduct_of_honest hp, padProduct_of_honest hp,
     Multiset.coe_eq_coe.mpr hb]
 
@@ -1273,24 +1191,24 @@ theorem challengeComplete (h : Conditions I) :
     Typed.Complete (challengeStep I) (Seam.commitHonest I) (afterChallenge I) :=
   Typed.sampleChallengeComplete (challenge_honest h)
 
-/-- The honest roots are the products, the count root is nonzero, and every rider is zero. -/
-theorem roots_honest (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) (w : Unit)
+/-- The honest roots are the products, the count root is nonzero, and the lines and the Keccak
+predicate hold. -/
+theorem roots_honest (x : Data I) (o : ∀ i, TheOracle I i) (w : Unit)
     (hin : ((x, o), w) ∈ afterChallenge I) :
     decide ((rootsHonest I ((x, o), w)).2 ≠ 0) = true ∧
       (((x, ![(rootsHonest I ((x, o), w)).1, (rootsHonest I ((x, o), w)).1,
-        (rootsHonest I ((x, o), w)).2]), o), w) ∈ Gkr.relIn 3 I.μBus (leaves I) (riders I) := by
-  obtain ⟨hp, hn, hc, hl, ha⟩ := hin
-  refine ⟨decide_eq_true hn,
-    (ridersZero_iff h x o).mpr ⟨hc, hl, ha⟩, fun s ↦ ?_⟩
+        (rootsHonest I ((x, o), w)).2]), o), w) ∈ Gkr.relIn 3 I.μBus (leaves I) (linesHold I) := by
+  obtain ⟨hp, hn, hl, ha⟩ := hin
+  refine ⟨decide_eq_true hn, ⟨hl, ha⟩, fun s ↦ ?_⟩
   fin_cases s
   · rfl
   · exact hp
   · rfl
 
 /-- The roots' typed completeness. -/
-theorem rootsComplete (h : Conditions I) :
-    Typed.Complete (rootsStep I) (afterChallenge I) (Gkr.relIn 3 I.μBus (leaves I) (riders I)) :=
-  Typed.sendCheckedComplete (roots_honest h)
+theorem rootsComplete :
+    Typed.Complete (rootsStep I) (afterChallenge I) (Gkr.relIn 3 I.μBus (leaves I) (linesHold I)) :=
+  Typed.sendCheckedComplete roots_honest
 
 /-- The honest values are the boundary columns' extensions. -/
 theorem honestValues_getElem (h : Conditions I) (q : Column I.μ) (ζ : Vector E I.μBus)
@@ -1300,20 +1218,15 @@ theorem honestValues_getElem (h : Conditions I) (q : Column I.μ) (ζ : Vector E
   simp [honestValues]
 
 /-- The honest values are the boundary columns' extensions: the leaf claims force the forms to
-the totals, and the riders' vanishing gives the zerocheck clause. -/
+the totals. -/
 theorem values_honest (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μBus)
     (o : ∀ i, TheOracle I i) (w : Unit)
-    (hout : ((ℓ, o), w) ∈ Gkr.relOut 3 I.μBus (leaves I) (riders I)) :
+    (hout : ((ℓ, o), w) ∈ Gkr.relOut 3 I.μBus (leaves I) (linesHold I)) :
     (fun (_ : Gkr.LayerStmt (Data I) E 3 I.μBus) (_ : Vector E I.busClaims) ↦ true) ℓ
         (honestValues h (theStack o) ℓ.2.1) = true ∧
       (((ℓ.1.1, busOut h ℓ (honestValues h (theStack o) ℓ.2.1)), o), w) ∈ Seam.bus I := by
-  obtain ⟨hleaf, hr⟩ := hout
-  obtain ⟨hcons, hl, ha⟩ := (riders_vanish_iff ℓ.1 o ℓ.2.1).mp hr
-  refine ⟨rfl, ?_, ?_, ?_, hl, ha⟩
-  · intro j C hC
-    rw [show (busOut h ℓ (honestValues h (theStack o) ℓ.2.1)).point = point h ℓ.2.1 from rfl,
-      lowPoint_point]
-    exact hcons j.1 ((I.τ_le_τmax j).trans h.τmax_le) C hC
+  obtain ⟨⟨hl, ha⟩, hleaf⟩ := hout
+  refine ⟨rfl, ?_, ?_, hl, ha⟩
   · intro side
     exact (sum_forms_eq_total_iff h side _ _ _ _ _ _
       (honestValues_getElem h (theStack o) ℓ.2.1)).mpr (hleaf side)
@@ -1323,7 +1236,7 @@ theorem values_honest (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μB
 
 /-- The values' typed completeness. -/
 theorem valuesComplete (h : Conditions I) :
-    Typed.Complete (valuesStep I h) (Gkr.relOut 3 I.μBus (leaves I) (riders I)) (Seam.bus I) :=
+    Typed.Complete (valuesStep I h) (Gkr.relOut 3 I.μBus (leaves I) (linesHold I)) (Seam.bus I) :=
   Typed.sendCheckedComplete (values_honest h)
 
 end Bus

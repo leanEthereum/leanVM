@@ -13,17 +13,24 @@ const rejecting = (fn) =>
     }
   }
 
-// JavaScript drops extra arguments, so a range given to these would build the whole tree: refuse it.
-const refusingRange = (name, takes, arity, fn) =>
+// JavaScript ignores extra arguments, so `fromSeed(seed, b)` would silently build another key: refuse it.
+const XMSS_PRUNED = 'fromSeedPruned(seed, b)'
+const refusingExtra = (name, takes, arity, pruned, fn) =>
   async function (...args) {
-    if (args.length > arity) throw new TypeError(`${name} takes ${takes}: a range is fromSeedPruned(seed, first, last)`)
+    if (args.length > arity) throw new TypeError(`${name} takes ${takes}: a pruned key is ${pruned}`)
     return fn(...args)
   }
 
-XmssSecretKey.generate = refusingRange('generate', 'no argument', 0, native.generateXmssSecretKey)
-XmssSecretKey.fromSeed = refusingRange('fromSeed', 'the seed only', 1, native.xmssSecretKeyFromSeed)
-XmssSecretKey.fromSeedPruned = rejecting(native.xmssSecretKeyFromSeedPruned)
-XmssSecretKey.fromBytes = refusingRange('fromBytes', 'the bytes only', 1, native.xmssSecretKeyFromBytes)
+XmssSecretKey.generate = refusingExtra('generate', 'no argument', 0, XMSS_PRUNED, native.generateXmssSecretKey)
+XmssSecretKey.fromSeed = refusingExtra('fromSeed', 'the seed only', 1, XMSS_PRUNED, native.xmssSecretKeyFromSeed)
+XmssSecretKey.fromSeedPruned = refusingExtra(
+  'fromSeedPruned',
+  'the seed and b',
+  2,
+  XMSS_PRUNED,
+  native.xmssSecretKeyFromSeedPruned,
+)
+XmssSecretKey.fromBytes = refusingExtra('fromBytes', 'the bytes only', 1, XMSS_PRUNED, native.xmssSecretKeyFromBytes)
 XmssSecretKey.fromCacheBytes = rejecting(native.xmssSecretKeyFromCacheBytes)
 XmssSecretKey.prototype.sign = rejecting(XmssSecretKey.prototype.sign)
 
@@ -32,7 +39,8 @@ SphincsSecretKey.fromSeed = rejecting(native.sphincsSecretKeyFromSeed)
 SphincsSecretKey.fromBytes = rejecting(native.sphincsSecretKeyFromBytes)
 SphincsSecretKey.prototype.sign = rejecting(SphincsSecretKey.prototype.sign)
 
-VrfKey.fromSeed = refusingRange('fromSeed', 'the seed only', 1, native.vrfKeyFromSeed)
+const VRF_PRUNED = 'fromSeedPruned(seed, first, last)'
+VrfKey.fromSeed = refusingExtra('fromSeed', 'the seed only', 1, VRF_PRUNED, native.vrfKeyFromSeed)
 VrfKey.fromSeedPruned = rejecting(native.vrfKeyFromSeedPruned)
 VrfKey.fromCacheBytes = rejecting(native.vrfKeyFromCacheBytes)
 

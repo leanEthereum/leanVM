@@ -60,9 +60,9 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,889 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
+| [`Spec/`](/formal/Spec/)         |          4,861 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
 | [`Security/`](/formal/Security/) |            536 | proves the security of the aggregation²                                             |
-| [`Bridge/`](/formal/Bridge/)     |          7,264 | proves (some of) the compiled Rust complies with the spec                           |
+| [`Bridge/`](/formal/Bridge/)     |         10,794 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
 
 ¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
@@ -91,7 +91,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`627950c`](https://github.com/ethereum/lean-xmss/tree/627950c605b243fa4abbf5942ec8037e30951586).
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`3b90ffe`](https://github.com/ethereum/lean-xmss/tree/3b90ffe0b12ca3686240cb4024d1c30a3e7bc345).
 
 ```bash
 cargo leanvm-bench aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
@@ -109,7 +109,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`d06a1ad`](https://github.com/ethereum/lean-sphincs/tree/d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`8cc0d76`](https://github.com/ethereum/lean-sphincs/tree/8cc0d76056d9a102bb08fd245d96bb08e77b3e0a).
 
 ```bash
 cargo leanvm-bench aggregate --sphincs 500 --log-inv-rate 1 --repeat 3

@@ -16,9 +16,9 @@ public import CompPoly.Multivariate.Basic
 # The M3 instance and the relation `M3Holds`
 
 An `M3Instance` is everything the verifier reads about an arithmetization: the tables with their
-log-heights and widths; per table, the constraint polynomials that must vanish on every row
-(§5.5) and the bus flushes, each a side and sixteen coordinate polynomials with the domain
-separator first (§5.1); a bound `d` on the total degree of both (leanVM's is 2); the count
+log-heights and widths; per table, the bus flushes, each a side and sixteen coordinate
+polynomials with the domain separator first (§5.1); a bound `d` on their total degree (leanVM's
+is 2); the count
 columns whose cells must be nonzero (§6.2); the boundary blocks, tuples the verifier's side of
 the bus provides or consumes, with constant, publicly known or committed coordinates (§5.4); the
 layout of every column inside the one committed stack `q`; the columns that are not committed but
@@ -30,16 +30,21 @@ leanISA, that every step's state after twelve rounds, committed in `q_keccak`, i
 twelve rounds of its input state; the toy has none). Nothing here knows leanISA: leanISA is one
 instance, built by the adaptor.
 
-Four kinds of quantity are read off an instance by the protocol's schedule. The *sumcheck
-tables* are those with a constraint, a flush or a count column; the others are column groups
-the table sumcheck never visits. `τmax` is the largest log-height among them, `B` the number of
-their constraints, `μBus` the log-height of the bus's leaf stacks, and the claim counts
-(`busClaims`, `tableClaims`, `pubClaims`) are how many claims the phases pool.
+Three kinds of quantity are read off an instance by the protocol's schedule. The *sumcheck
+tables* are those with a flush or a count column; the others are column groups the table
+sumcheck never visits. `τmax` is the largest log-height among them, `μBus` the log-height of the
+bus's leaf stacks, and the claim counts (`busClaims`, `tableClaims`, `pubClaims`) are how many
+claims the phases pool.
+
+A *constraint*, a polynomial in a row's columns that must vanish on every executed row, has no
+clause of its own (§6, `sec:constraints`): the table pushes its constraints' values and pulls as
+many zeros under a separator no other flush carries, so balance makes every constraint vanish on
+every executed row.
 
 Each table also has a row count `rows j ≤ 2 ^ τ j`, the announced one: its rows `x < rows j`
 are the *executed* rows, the others *padding* rows, which an honest prover fills with the
-public row `padRow j` (§8.3). `M3Holds I input q` is the relation: constraints vanish on every
-row, the tuples the executed rows and the boundary push and pull are one multiset (a
+public row `padRow j` (§8.3). `M3Holds I input q` is the relation: the tuples the executed rows
+and the boundary push and pull are one multiset (a
 permutation, counted in the integers: in characteristic two a tuple pushed twice and never
 pulled would sum to zero), executed count cells are nonzero, the public lines hold, the Keccak
 predicate holds of its region. A padding row is free (Proposition `prop:pad`); completeness
@@ -183,15 +188,10 @@ instance {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) : Decida
 structure M3Instance extends Shape where
   /-- The public statement type (leanISA: `PublicInput`). -/
   Stmt : Type
-  /-- The constraint polynomials of each table, in the row's variables. -/
-  constraints : (j : Fin ntab) → List (CMvPolynomial (width j) K)
   /-- The flush tuples of each table: a side and sixteen coordinate polynomials, separator first. -/
   flushes : (j : Fin ntab) → List (Side × Vector (CMvPolynomial (width j) K) 16)
-  /-- The degree bound: every constraint and every flush coordinate has total degree at most
-  `d`; leanVM's is 2. -/
+  /-- The degree bound: every flush coordinate has total degree at most `d`; leanVM's is 2. -/
   d : ℕ
-  /-- Every constraint has total degree at most `d`. -/
-  constraints_degree : ∀ j, ∀ C ∈ constraints j, C.totalDegree ≤ d
   /-- Every flush coordinate has total degree at most `d`. -/
   flushes_degree : ∀ j, ∀ f ∈ flushes j, ∀ k, (f.2.get k).totalDegree ≤ d
   /-- The count columns of each table. -/
@@ -291,14 +291,14 @@ def keccakColumn (r : KeccakRegion I.toShape) (q : Column I.μ) : Column (r.logS
 
 /-! ## What the schedule reads off the instance -/
 
-/-- A table the table sumcheck visits: one with a constraint, a flush or a count column. The
-others are column groups the sumcheck never sees. -/
+/-- A table the table sumcheck visits: one with a flush or a count column. The others are
+column groups the sumcheck never sees. -/
 def SumcheckTable (j : Fin I.ntab) : Prop :=
-  I.constraints j ≠ [] ∨ I.flushes j ≠ [] ∨ I.counts j ≠ []
+  I.flushes j ≠ [] ∨ I.counts j ≠ []
 
 instance instDecidableSumcheckTable (j : Fin I.ntab) : Decidable (I.SumcheckTable j) :=
-  decidable_of_iff ((I.constraints j).isEmpty = false ∨ (I.flushes j).isEmpty = false ∨
-    (I.counts j).isEmpty = false) (by simp [SumcheckTable])
+  decidable_of_iff ((I.flushes j).isEmpty = false ∨ (I.counts j).isEmpty = false)
+    (by simp [SumcheckTable])
 
 /-- The sumcheck tables, as a type. -/
 abbrev SumcheckTables : Type := {j : Fin I.ntab // I.SumcheckTable j}
@@ -310,10 +310,6 @@ def τmax : ℕ := Finset.univ.sup fun j : I.SumcheckTables ↦ I.τ j.1
 /-- Every sumcheck table's log-height is at most `τmax`. -/
 theorem τ_le_τmax (j : I.SumcheckTables) : I.τ j.1 ≤ I.τmax :=
   Finset.le_sup (f := fun j : I.SumcheckTables ↦ I.τ j.1) (Finset.mem_univ j)
-
-/-- The number of constraints of the sumcheck tables: the batching challenge of the table
-sumcheck takes one power per constraint, then three for the bus sides. -/
-def B : ℕ := ∑ j : I.SumcheckTables, (I.constraints j.1).length
 
 /-- The number of leaves of the push side of the bus: one per row of every pushing boundary
 block and of every push flush of every table. -/
@@ -359,10 +355,6 @@ namespace M3Instance
 
 variable (I : M3Instance)
 
-/-- Every constraint vanishes on every row of its table (the zerocheck, §5.5). -/
-def ConstraintsVanish (q : Column I.μ) : Prop :=
-  ∀ j, ∀ C ∈ I.constraints j, ∀ x, C.eval (I.row q j x) = 0
-
 /-- The pushed tuples are one multiset with the pulled tuples (the bus, §5.2), counted in `ℕ`. -/
 def Balanced (q : Column I.μ) : Prop := (I.tuples q .push).Perm (I.tuples q .pull)
 
@@ -397,15 +389,14 @@ def aux (q : Column I.μ) : Prop := ∀ r ∈ I.keccak, r.Holds (I.keccakColumn 
 instance instDecidableAux (q : Column I.μ) : Decidable (I.aux q) :=
   inferInstanceAs (Decidable (∀ r ∈ I.keccak, r.Holds (I.keccakColumn r q)))
 
-deriving instance Decidable for ConstraintsVanish, Balanced, CountsNonzero, PublicLinesHold,
-  PaddingHonest
+deriving instance Decidable for Balanced, CountsNonzero, PublicLinesHold, PaddingHonest
 
 end M3Instance
 
 /-- The relation the oracle protocol proves knowledge of: what the verifier establishes about
 the committed stack `q`. -/
 def M3Holds (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
-  I.ConstraintsVanish q ∧ I.Balanced q ∧ I.CountsNonzero q ∧ I.PublicLinesHold input q ∧ I.aux q
+  I.Balanced q ∧ I.CountsNonzero q ∧ I.PublicLinesHold input q ∧ I.aux q
 
 -- The relation is decidable: every clause is a finite check over computable data.
 deriving instance Decidable for M3Holds

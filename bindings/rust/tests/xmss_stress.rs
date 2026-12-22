@@ -7,10 +7,9 @@ use lean_pq::xmss::{PublicKey, SecretKey, Signature, SIGNATURE_LEN};
 use lean_pq::{Error, MESSAGE_LEN, PUBLIC_KEY_LEN};
 use proptest::prelude::*;
 
-const LEAF: u32 = 0xA5C3_7E19;
+const LEAF: u32 = 1;
 
-static KEY: LazyLock<SecretKey> =
-    LazyLock::new(|| SecretKey::pruned([0x5a; 32], LEAF..=LEAF + 3).unwrap());
+static KEY: LazyLock<SecretKey> = LazyLock::new(|| SecretKey::pruned([0x5a; 32], 2).unwrap());
 static MESSAGE: [u8; MESSAGE_LEN] = [0x3c; MESSAGE_LEN];
 static VALID_SIG: LazyLock<Signature> = LazyLock::new(|| KEY.sign(&MESSAGE, LEAF).unwrap());
 
@@ -150,7 +149,7 @@ fn single_bit_flips_across_all_regions_rejected() {
 #[test]
 fn a_signature_moved_to_another_leaf_index_is_rejected() {
     let pk_bytes = KEY.public_key().to_bytes();
-    for other in [0, 1, LEAF - 1, LEAF + 1, LEAF.swap_bytes(), u32::MAX] {
+    for other in [0, 2, 3, 0xA5C3_7E19, LEAF.swap_bytes(), u32::MAX] {
         let mut sig = VALID_SIG.to_bytes();
         sig[..4].copy_from_slice(&other.to_be_bytes());
         assert_eq!(
@@ -164,7 +163,7 @@ fn a_signature_moved_to_another_leaf_index_is_rejected() {
 #[test]
 fn concurrent_verification_stress_32_threads() {
     let keys: Vec<SecretKey> = (0u8..4)
-        .map(|i| SecretKey::pruned([i.wrapping_add(11); 32], LEAF..=LEAF).unwrap())
+        .map(|i| SecretKey::pruned([i.wrapping_add(11); 32], 1).unwrap())
         .collect();
     let msgs: Vec<[u8; MESSAGE_LEN]> = (0u8..4)
         .map(|i| [i.wrapping_add(0x70); MESSAGE_LEN])
@@ -261,11 +260,11 @@ proptest! {
 
     #[test]
     fn fresh_signatures_at_random_leaf_indices_verify(
-        leaf in any::<u32>(),
+        leaf in 0u32..8,
         seed in any::<[u8; 32]>(),
         msg in any::<[u8; MESSAGE_LEN]>(),
     ) {
-        let key = SecretKey::pruned(seed, leaf..=leaf).unwrap();
+        let key = SecretKey::pruned(seed, 3).unwrap();
         let sig = key.sign(&msg, leaf).unwrap().to_bytes();
         let pk = key.public_key().to_bytes();
         prop_assert_eq!(&sig[..4], &leaf.to_be_bytes()[..]);

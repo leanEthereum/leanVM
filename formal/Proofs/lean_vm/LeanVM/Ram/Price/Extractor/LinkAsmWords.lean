@@ -493,7 +493,7 @@ theorem commitShapes_front (lay : Fast.LayoutLite) :
     commitShapes_flatMap _ (fun _ ↦ commitShapes_replicate (by simp) _) _
   have hl : ∀ P, commitShapes (skLayer P) = [] := fun P ↦ by
     simp [skLayer, commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes]
-  simp [skOod, skBus, skBytecodeShare, AS.skTablePhaseL, skKeccak, skReduction, skRing,
+  simp [skOod, skBus, AS.skTablePhaseL, skKeccak, skReduction, skRing,
     commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes_skGkrLayers,
     commitShapes_flatMap _ (fun _ ↦ hl _), ht, commitShapes]
 

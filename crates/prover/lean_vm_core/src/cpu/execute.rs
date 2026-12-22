@@ -1324,7 +1324,7 @@ pub(super) fn walk<M: Machine>(
                 let a1 = at(fp, o1)?;
                 let (p, r1) = m.read(a1);
                 let p_addr = p.as_base().ok_or_else(|| fail(Fault::WildPointer { value: p }))?;
-                // The AIR reads the cell at the product `p·g^o2`, so `p` need be no address:
+                // The DEREF table reads the cell at the product `p·g^o2`, so `p` need be no address:
                 // the pointer's log when it has one in range (an allocation notes it), else
                 // the product's.
                 let a2 = match m.g_log(p_addr).map(|b| u64::from(b) + u64::from(o2)) {

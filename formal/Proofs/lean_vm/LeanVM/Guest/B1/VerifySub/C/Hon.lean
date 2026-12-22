@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 # The honest valuation
 
 `vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
-arguments `args` (`vs_chk'`: `2141` values). `verify_sub` has no `ite` and no `assertNe`, so each
+arguments `args` (`vs_chk'`: `2008` values). `verify_sub` has no `ite` and no `assertNe`, so each
 statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
 parameters are the arguments (`vsC_param`), an allocation's, a `frameAddr`'s or a callee's value is the oracle's
 (`vs_w`). `vs_goodL`: the equations of a slice, by its position.
@@ -48,10 +48,10 @@ theorem vs_notIte : vsCPre.all notIteB = true := by decide +kernel
 /-- The stores of the evaluation list. -/
 def vsSL : List Atom := storesOf 6 vsEvL
 
-/-- The pointers of `verify_sub`'s stores: `table_rows`, `dims_g`, `kappa_base`, `fp_w`, `idx_tab`, the
+/-- The pointers of `verify_sub`'s stores: `table_rows`, `dims_g`, `kappa_base`, `bc_point`, `fp_tree`, `idx_tab`, the
 ring map's challenges, `c_table`, the deferred claim's cells. -/
 def vsStorePtrs : List ℕ :=
-  [val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "fp_w", val% «verify_sub» "idx_tab", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table", val% «verify_sub» "defer_out"]
+  [val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "bc_point", val% «verify_sub» "fp_tree", val% «verify_sub» "idx_tab", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table", val% «verify_sub» "defer_out"]
 
 theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 
@@ -59,7 +59,7 @@ theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 2141 := by decide +kernel
+theorem vs_chk' : chk 6 vsEvL = some 2008 := by decide +kernel
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -109,9 +109,9 @@ def vsDefW : Stmt → List V
 
 /-- The values the oracle defines, in order: the allocations, the `frameAddr`s and the callees' returns. -/
 def vsWVars : List ℕ :=
-  [6, 25, 26, 112, 119, 120, 131, 313, 314, 334, 335, 336, 359, 360, 361, 398, 655, 658, 659, 660, 661, 662, 697,
-    698, 699, 700, 701, 702, 703, 705, 706, 707, 711, 714, 715, 716, 717, 718, 719, 981, 982, 1495, 2110, 2113, 2114,
-    2115, 2116, 2117]
+  [6, 25, 26, 112, 119, 120, 131, 316, 317, 337, 338, 339, 362, 363, 364, 401, 450, 521, 524, 525, 526, 527, 528,
+    565, 566, 567, 568, 569, 570, 572, 573, 574, 578, 581, 582, 583, 584, 585, 586, 848, 849, 1362, 1977, 1980, 1981,
+    1982, 1983, 1984]
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
 

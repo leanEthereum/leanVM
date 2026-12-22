@@ -21,9 +21,9 @@ import LeanVM.Parameters.Generator
 `vsPiOf rd σ V` reads what `verify_sub` read of the child proof (`Read`: its scalars and its
 openings) off `verify_sub`'s valuation `σ`, the memory `rd` and the
 frame map `V`, choosing nothing and computing no hash: the scalars are the memory's words at
-`stream` (`σ 25`) up to the cursor handed to `open_stacked` (`σ 718`, found by comparing
+`stream` (`σ 25`) up to the cursor handed to `open_stacked` (`σ 721`, found by comparing
 `g`-powers, `cursorLen`), then `open_stacked`'s words, and the openings are `open_stacked`'s
-(`open_stacked_osW` at its frame, the specialization read off the dispatch's selector `σ 338`, the
+(`open_stacked_osW` at its frame, the specialization read off the dispatch's selector `σ 341`, the
 rate off its selector `σ 114`). `vsBytesOf` is the proof's bytes, `DecodeR.decoderBytes` of them.
 
 `wordsAt_eq`, `cursorLen_eq`, `gIdx_eq`: the decoding gives what a run read.

@@ -331,3 +331,13 @@ jobs:
       cold: ${{ inputs.cold == true }}
       run: ${{ needs.changes.outputs.sig_asm != 'false' }}
       replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+
+  # The machine-code proofs of `leanvm_verify` and its linked-ELF checkers.
+  lean-vm-asm-formalization:
+    needs: changes
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/vm-asm-proofs.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      run: ${{ needs.changes.outputs.vm_asm != 'false' }}
+      replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}

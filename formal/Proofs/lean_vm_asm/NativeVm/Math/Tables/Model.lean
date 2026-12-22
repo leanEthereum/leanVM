@@ -1,0 +1,61 @@
+module
+
+public import NativeVm.Equiv.TablesPure
+
+/-!
+# Phase 4's model in the code's shape
+
+`tablePhase` with its constants evaluated (`tablePhase_eq`: `ξ`'s three powers, the forms'), and a
+round of the table sumcheck as the code runs it (`roundPoly_eq`: three scalars read, then the
+message).
+-/
+
+@[expose] public section
+
+namespace NativeVm.Math.Tables
+
+open NativeVm.Model LeanVM.Parameters
+
+/-- `ξ`'s powers: the forms' three. -/
+def fpOf (xi : EW) : Array EW := powers xi 3
+
+theorem powers_size (b : EW) (n : Nat) : (powers b n).size = n := by
+  unfold powers
+  suffices ∀ (l : List Nat) (acc : Array EW × EW),
+      (l.foldl (fun (acc : Array EW × EW) _ ↦ (acc.1.push acc.2, acc.2 * b)) acc).1.size =
+        acc.1.size + l.length by
+    rw [this]; simp
+  intro l
+  induction l with
+  | nil => intro acc; simp
+  | cons x l ih => intro acc; rw [List.foldl_cons, ih]; simp; omega
+
+theorem fpOf_size (xi : EW) : (fpOf xi).size = 3 := by
+  simp [fpOf, powers_size]
+
+/-- **Phase 4's model**, its constants evaluated. -/
+theorem tablePhase_eq (layout : LayoutW) (bus : BusResultW) :
+    tablePhase layout bus = (Model.sampleChallenge >>= fun xi ↦
+      tableSumcheck layout.tableLogHeights bus.forms (fpOf xi) bus.point
+        (dot (fpOf xi) bus.totals)) := rfl
+
+/-- The message of a round from its three scalars. -/
+def msgOf (claim : EW) (xs : Array EW) : Array EW :=
+  #[xs.getD 0 0, claim + sumE #[xs.getD 1 0, xs.getD 2 0], xs.getD 1 0, xs.getD 2 0]
+
+theorem readScalars_three : readScalars 3 = (Model.readScalar >>= fun x0 ↦
+    Model.readScalar >>= fun x1 ↦ Model.readScalar >>= fun x2 ↦ pure #[x0, x1, x2]) := by
+  simp [readScalars, List.range_succ]
+
+theorem readScalars_two : readScalars 2 = (Model.readScalar >>= fun x1 ↦
+    Model.readScalar >>= fun x2 ↦ pure #[x1, x2]) := by
+  simp [readScalars, List.range_succ]
+
+/-- **A round's message** as the code reads it: three scalars, then the message. -/
+theorem roundPoly_eq (claim : EW) :
+    sumcheckRoundPoly 4 claim none = (readScalars 3 >>= fun xs ↦ pure (msgOf claim xs)) := by
+  simp only [sumcheckRoundPoly, readScalars_three, show (4 - 2) = 2 from rfl, readScalars_two,
+    bind_assoc, pure_bind]
+  rfl
+
+end NativeVm.Math.Tables

@@ -9,7 +9,7 @@ test('signs and verifies with both schemes', async () => {
   const message = Buffer.alloc(40, 0x42)
   const other = Buffer.alloc(40, 0x43)
 
-  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 4, 9)
+  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 4)
   const xmssSignature = await xmssKey.sign(message, 7)
   assert.equal(xmssSignature.length, 2264)
   lpq.xmssVerify(xmssKey.publicKey, message, xmssSignature)
@@ -20,17 +20,18 @@ test('signs and verifies with both schemes', async () => {
   moved.writeUInt32BE(8, 0)
   assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, message, moved), /at leaf index 8 does not verify/)
 
-  // The key signs at its range only, and an empty range is refused.
-  assert.deepEqual([xmssKey.firstLeafIndex, xmssKey.lastLeafIndex], [4, 9])
-  for (const outside of [3, 10]) {
-    await assert.rejects(xmssKey.sign(message, outside), /outside the key's range/)
+  // The key doesn't sign past 2^b - 1, and b = 33 is refused.
+  assert.deepEqual([xmssKey.firstLeafIndex, xmssKey.lastLeafIndex], [0, 15])
+  for (const outside of [16, 2 ** 32 - 1]) {
+    await assert.rejects(xmssKey.sign(message, outside), new RegExp(`leaf index ${outside} is outside the key's range`))
   }
-  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), 9, 4), /range from 9 to 4 is empty/)
-  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), 0, 2 ** 32), /last must be an integer/)
-  // A range given to a whole-tree constructor is refused, and so is a seed of another length, before any hashing.
-  await assert.rejects(lpq.XmssSecretKey.fromSeed(seed(1), 0, 15), /fromSeedPruned/)
-  await assert.rejects(lpq.XmssSecretKey.fromBytes(seed(1), 0, 15), /fromSeedPruned/)
-  await assert.rejects(lpq.XmssSecretKey.generate(0, 15), /fromSeedPruned/)
+  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), 33), /pruning b = 33 is above 32/)
+  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), 2 ** 32), /b must be an integer/)
+  // fromSeed(seed, b) is refused, and so is a seed of the wrong length, before any hashing.
+  await assert.rejects(lpq.XmssSecretKey.fromSeed(seed(1), 4), /fromSeedPruned/)
+  await assert.rejects(lpq.XmssSecretKey.fromBytes(seed(1), 4), /fromSeedPruned/)
+  await assert.rejects(lpq.XmssSecretKey.generate(4), /fromSeedPruned/)
+  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), 0, 15), /fromSeedPruned takes the seed and b/)
   await assert.rejects(lpq.XmssSecretKey.fromBytes(Buffer.alloc(31)), /leanXMSS secret key must be 32 bytes, got 31/)
   await assert.rejects(lpq.XmssSecretKey.fromSeed(Buffer.alloc(33)), { code: 'InvalidArg', message: /seed must be 32 bytes, got 33/ })
 
@@ -43,26 +44,18 @@ test('signs and verifies with both schemes', async () => {
 
 test('a bad argument rejects the Promise instead of throwing', async () => {
   const message = Buffer.alloc(40, 0x42)
-  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 0, 15)
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 4)
   await assert.rejects(key.sign(message, 7n))
   await assert.rejects(key.sign(message))
-  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), '0', 15))
+  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), '4'))
   await assert.rejects(lpq.SphincsSecretKey.fromSeed('seed'))
-})
-
-test('signs at the last leaf index', async () => {
-  const message = Buffer.alloc(40, 0x42)
-  const last = 2 ** 32 - 1
-  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(1), last - 1, last)
-  assert.deepEqual([key.firstLeafIndex, key.lastLeafIndex], [last - 1, last])
-  lpq.xmssVerify(key.publicKey, message, await key.sign(message, last))
 })
 
 test('round trips secret keys through bytes', async () => {
   const message = Buffer.alloc(40, 7)
 
-  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(3), 0, 15)
-  const xmssRestored = await lpq.XmssSecretKey.fromSeedPruned(xmssKey.toBytes(), 0, 15)
+  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(3), 4)
+  const xmssRestored = await lpq.XmssSecretKey.fromSeedPruned(xmssKey.toBytes(), 4)
   assert.deepEqual(xmssRestored.publicKey, xmssKey.publicKey)
   lpq.xmssVerify(xmssKey.publicKey, message, await xmssRestored.sign(message, 9))
 
@@ -76,7 +69,7 @@ test('round trips secret keys through bytes', async () => {
 
 test('loads a leanXMSS key from its tree cache', async () => {
   const message = Buffer.alloc(40, 7)
-  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(7), 0, 15)
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(7), 4)
   const cache = key.cacheToBytes()
 
   const loaded = await lpq.XmssSecretKey.fromCacheBytes(seed(7), key.publicKey, cache)
@@ -90,7 +83,7 @@ test('loads a leanXMSS key from its tree cache', async () => {
   // A truncated cache, a tampered one, or another key's is refused.
   const tampered = Buffer.from(cache)
   tampered[tampered.length - 1] ^= 1
-  const other = (await lpq.XmssSecretKey.fromSeedPruned(seed(8), 0, 15)).publicKey
+  const other = (await lpq.XmssSecretKey.fromSeedPruned(seed(8), 4)).publicKey
   for (const [publicKey, bytes] of [[key.publicKey, cache.subarray(1)], [key.publicKey, tampered], [other, cache]]) {
     await assert.rejects(lpq.XmssSecretKey.fromCacheBytes(seed(7), publicKey, bytes), /not this leanXMSS key's tree cache/)
   }
@@ -116,11 +109,10 @@ test('setup keeps its first thread count', async () => {
   await assert.rejects(lpq.setup(1), /already started with 0 threads, not 1/)
 })
 
-test('aggregates a four-byte leaf index', async () => {
-  // The known answer's leaf index: it needs four bytes and has bit 31 set.
-  const leaf = 0xa5c37e19
+test('aggregates at the last leaf index of a pruned key', async () => {
+  const leaf = 7
   const message = Buffer.alloc(40, 0x11)
-  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), leaf, leaf)
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 3)
   const signature = await key.sign(message, leaf)
   assert.equal(signature.readUInt32BE(0), leaf)
   await lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature }] })
@@ -132,7 +124,7 @@ test('aggregates a four-byte leaf index', async () => {
 test('aggregates both schemes recursively', async () => {
   const first = Buffer.alloc(40, 0x11)
   const second = Buffer.alloc(40, 0x22)
-  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 0, 15)
+  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 4)
   const sphincsKey = await lpq.SphincsSecretKey.fromSeed(seed(6))
 
   const left = await lpq.aggregate({
@@ -228,7 +220,7 @@ test('rejects VRF slots outside the range and bad encodings', async () => {
   const lastKey = await lpq.VrfKey.fromSeedPruned(seed(9), last, last)
   lpq.vrfVerify(lastKey.root(), last, lastKey.proof(last))
   await assert.rejects(lpq.VrfKey.fromSeedPruned(Buffer.alloc(31), 0, 1), /seed must be 32 bytes/)
-  await assert.rejects(lpq.VrfKey.fromSeed(seed(9), 0, 1), /fromSeedPruned/)
+  await assert.rejects(lpq.VrfKey.fromSeed(seed(9), 0, 1), /fromSeedPruned\(seed, first, last\)/)
 
   const key = await lpq.VrfKey.fromSeedPruned(seed(9), 100, 199)
   assert.throws(() => key.proof(99), /VRF slot 99/)

@@ -9,14 +9,17 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Body
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
 import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The loads' regions
 
 `vsReadPtrs`: the pointers `verify_sub` reads through, each an oracle's word, with the number of words it
-reads there: the stream, `table_rows`, `dims_g`, `kappa_base`, `fp_w`, the state `squeeze_point_from`
-returns, `idx_tab`, the state `verify_keccak` returns, the ring map's challenges, `c_table`,
-`claim_pool`, `col_eval_words`, `zeta`, `bc_point`. Its other loads: the deferred claim's cells
+reads there: the stream, `table_rows`, `dims_g`, `kappa_base`, `bc_point`, the slot weights' tree
+`fp_tree`, the state `squeeze_point_from` returns, `idx_tab`, the state
+`verify_keccak` returns, the ring map's challenges, `c_table`, `claim_pool`, `col_eval_words`,
+`zeta`. Its other loads: the deferred claim's cells
 (`defer_out`) and the push blocks' squares in the exponent tables.
 
 `vs_loadsIn`: on the honest valuation every load of the body reads an address of a region `R` holding
@@ -33,13 +36,13 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The pointers read through, each an oracle's word, and how many words each is read at. -/
 def vsReadPtrs : List (ℕ × ℕ) :=
-  [(25, 11), (26, 6), (119, 7), (131, 8), (398, 16), (361, 13), (662, 34), (717, 13), (981, 16),
-    (982, 64), (6, 212), (703, 204), (314, 19), (697, 4)]
+  [(25, 11), (26, 6), (119, 7), (131, 8), (401, 4), (450, 30), (364, 13), (528, 34), (584, 13),
+    (848, 16), (849, 64), (6, 212), (570, 204), (317, 19)]
 
 /-- A load's class: through an oracle's pointer, into the deferred claim's cells, a push block's
 square. -/
 def VsLoadOk (q : V × ℕ) : Prop :=
-  (∃ r ∈ vsReadPtrs, q.1 = .n r.1 ∧ q.2 < r.2) ∨ (q.1 = .n 5 ∧ q.2 < 24) ∨
+  (∃ r ∈ vsReadPtrs, q.1 = .n r.1 ∧ q.2 < r.2) ∨ (q.1 = .n (val% «verify_sub» "defer_out") ∧ q.2 < 24) ∨
     (∃ b < nPush, q.1 = .n (vsPushP b) ∧ q.2 = Tables.blockKappaAdj b)
 
 instance (q : V × ℕ) : Decidable (VsLoadOk q) := by unfold VsLoadOk; infer_instance

@@ -2,8 +2,8 @@
   LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaRows
 
   The verifier's instruction tables are the leanISA instance's at values in `E`: their
-  flush forms and their constraints, evaluated at any values of a table's columns in the challenge
-  field, are the instance's polynomials evaluated there through `algebraMap K E`.
+  flush forms, evaluated at any values of a table's columns in the challenge field, are the
+  instance's polynomials evaluated there through `algebraMap K E`.
 -/
 
 module
@@ -22,9 +22,8 @@ in `E`; this module lifts the comparison to `E`:
 
 * `refFlush_evalE`: at any values `e` of table `t`'s columns in `E`, the verifier's flushes of a
   side, each coordinate a `Form` evaluated on `e` and padded to sixteen slots, are the instance's
-  flushes of that side evaluated by `eval₂ (algebraMap K E)` on `e`, in order;
-* `jumpConstraints_evalE`: `JUMP`'s verifier constraints at `e` are the instance's constraint
-  polynomials at `e`.
+  flushes of that side evaluated by `eval₂ (algebraMap K E)` on `e`, in order, `JUMP`'s
+  constraint pair included.
 
 **Method.** Kernel evaluation cannot unfold `E`'s arithmetic in a module, so nothing is evaluated
 over `E`: the canonical forms are still compared over `K` (`refNF_eq_clNF`), and the two
@@ -162,15 +161,15 @@ theorem termsEval_liftTerms_exprTerms {n : ℕ} (e : Fin n → E) (x : Expressio
       Expression.toCMvPolynomial]
     exact (eval₂_mul' _ e _ _).symm
 
-/-- Slot `k` of an interaction's flush polynomials at values in `E` is the value of its terms,
-lifted. -/
-theorem flushPolys_slot_eval₂ {n : ℕ} (e : Fin n → E) (i : AbstractInteraction K) (k : Fin 16) :
-    ((flushPolys channelSep n i).get k).eval₂ (algebraMap K E) e =
-      termsEval (rowE e) (liftTerms (coordTerms i k)) := by
-  simp only [flushPolys, Vector.get_ofFn, coordTerms]
+/-- Slot `k` of a flush's polynomials at values in `E` is the value of its terms, lifted. -/
+theorem slotPolys_slot_eval₂ {n : ℕ} (e : Fin n → E) (sep : K) (es : List (Expression K))
+    (k : Fin 16) :
+    ((slotPolys sep n es).get k).eval₂ (algebraMap K E) e =
+      termsEval (rowE e) (liftTerms (slotTerms sep es k)) := by
+  simp only [slotPolys, Vector.get_ofFn, slotTerms]
   split_ifs with hk
   · simp [CMvPolynomial.eval₂_C]
-  · cases i.msg.toArray[k.val - 1]? with
+  · cases es[k.val - 1]? with
     | none =>
       simp only [Option.map_none, Option.getD_none, exprTerms, liftTerms_cons, liftTerms_nil,
         termsEval_cons, termsEval_nil, List.map_nil, List.prod_nil, mul_one, add_zero]
@@ -201,14 +200,14 @@ theorem instSide_evalE (t : Fin 6) (side : Side) (e : Fin (width (opIdx t)) → 
         fun f ↦ f.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) e) =
       (clNF t side).map (·.map fun l ↦ termsEval (rowE e) (liftTerms l)) := by
   rw [flushes_opIdx, List.filter_map, List.map_map, clNF, List.map_map]
-  refine List.map_congr_left fun i _ ↦ ?_
+  refine List.map_congr_left fun p _ ↦ ?_
   simp only [Function.comp_apply, List.map_map]
   apply List.ext_getElem (by simp)
   intro k h1 h2
   have hk : k < 16 := by simpa using h2
   simp only [List.getElem_map, Vector.getElem_toList, List.getElem_range, Function.comp_apply,
     termsEval_liftTerms_canon]
-  exact flushPolys_slot_eval₂ e i ⟨k, hk⟩
+  exact slotPolys_slot_eval₂ e _ _ ⟨k, hk⟩
 
 /-- **The verifier's flushes are the instance's at values in `E`.** At any values `e` of opcode
 table `t`'s columns in `E`, the verifier table's flushes of a side, each coordinate evaluated on `e`
@@ -220,41 +219,6 @@ theorem refFlush_evalE (t : Fin 6) (side : Side) (e : Fin (width (opIdx t)) → 
       (((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = side)).map
         fun f ↦ f.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) e) := by
   rw [refSide_evalE, instSide_evalE, refNF_eq_clNF]
-
-/-! ## The constraints at values in `E` -/
-
-/-- The instance's constraints of opcode table `t` are Clean's assertions as polynomials. -/
-theorem constraints_opIdx (t : Fin 6) :
-    LeanIsa.constraints (opIdx t) =
-      (opcodeComponent t).rowOperations.constraints.map (·.toCMvPolynomial (width (opIdx t))) := by
-  simp only [LeanIsa.constraints, opIdx, opcodeTable, Air.Flat.Component.toM3]
-  rfl
-
-/-- `JUMP`'s verifier constraints, with the column indices resolved. -/
-theorem jumpConstraints_getD (ev : List E) :
-    jumpConstraints ev = [ev.getD 13 0 + ev.getD 5 0 * ev.getD 12 0,
-      ev.getD 5 0 * (ev.getD 13 0 + 1)] := by
-  have h5 : columnIndexByName jumpColumns "v_cond" = 5 := by decide +kernel
-  have h12 : columnIndexByName jumpColumns "w" = 12 := by decide +kernel
-  have h13 : columnIndexByName jumpColumns "b" = 13 := by decide +kernel
-  simp only [jumpConstraints, h5, h12, h13]
-
-/-- **`JUMP`'s constraints at values in `E`**: the verifier's `JUMP` constraints of values read by
-index as `e` are the instance's constraint polynomials evaluated on `e`. -/
-theorem jumpConstraints_evalE (e : Fin (width (opIdx 4)) → E) (ev : List E)
-    (hev : ∀ i, ev.getD i 0 = rowE e i) :
-    jumpConstraints ev = (LeanIsa.constraints (opIdx 4)).map (·.eval₂ (algebraMap K E) e) := by
-  have hl : (LeanIsa.constraints (opIdx 4)).map (·.eval₂ (algebraMap K E) e) =
-      ((opcodeComponent 4).rowOperations.constraints.map (canon ∘ exprTerms)).map
-        fun l ↦ termsEval (rowE e) (liftTerms l) := by
-    rw [constraints_opIdx, List.map_map, List.map_map]
-    refine List.map_congr_left fun x _ ↦ ?_
-    simp only [Function.comp_apply, termsEval_liftTerms_canon, termsEval_liftTerms_exprTerms]
-  rw [hl, jump_constraints_canon, jumpConstraints_getD, hev, hev, hev]
-  simp only [List.map_cons, List.map_nil, liftTerms_cons, liftTerms_nil, termsEval_cons,
-    termsEval_nil, List.prod_cons, List.prod_nil, ofK_one, one_mul, mul_one, add_zero]
-  simp only [List.cons.injEq, and_true]
-  constructor <;> ring
 
 end
 end LeanVM.Protocol.EndToEnd.Front

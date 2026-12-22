@@ -52,13 +52,15 @@ def sumcheck (claim : E) (count : Nat) : List (Option E) → VerifierProgram (Li
 /-!
 ## The bus phase
 
-The fingerprint is sixteen independent slot weights and `β`. The three GKR trees (push, pull, count) are batched, their roots read as `shared, count`
-(push and pull share their root, which is the balance), the layers walked two at a time, one first
-when the depth is odd. The bytecode's share of the bytecode leaf is then reduced by a sumcheck over
-the tuple slot to one value of the stacked bytecode, at a point the verifier checks it at (or, an
-aggregate's verifier, defers). The leaf decomposition is pure (`accumulateSide`): every side's
-framework blocks are evaluated outright, its table blocks accumulate into the owner's form for that
-side, and the side's total is the GKR value less the framework and the padding.
+The fingerprint is the slot weights `eq(a, ·)`, `a` a point of four challenges, and `β`
+(`sec:gp`). The three GKR trees (push, pull, count) are batched, their roots read as
+`shared, count` (push and pull share their root, which is the balance), the layers walked two at a
+time, one first when the depth is odd. The bytecode's share of the bytecode leaf is one value of
+the stacked bytecode, at the GKR point's low coordinates then `a` (`sec:e2e-bc`), which the proof
+sends and the verifier checks (or, an aggregate's verifier, defers). The leaf decomposition is
+pure (`accumulateSide`): every side's framework blocks are evaluated outright, its table blocks
+accumulate into the owner's form for that side, and the side's total is the GKR value less the
+framework and the padding.
 -/
 
 /-- The trees the bus GKR batches: push, pull and count. -/
@@ -108,13 +110,13 @@ def verifyGkrGrandProducts (depth : Nat) : VerifierProgram (E × List E × List 
   let s ← gkrLayers depth ⟨[shared, shared, count], []⟩
   return (count, s.point, s.values)
 
-/-- What the bus phase returns: the framework columns' claims, the point the bytecode sumcheck
-leaves the stacked bytecode at and the value claimed there (the claim an aggregate defers), the GKR
+/-- What the bus phase returns: the framework columns' claims, the stacked bytecode's point
+`(bytecodeLow, slotPoint)` and the value claimed there (the claim an aggregate defers), the GKR
 point (which the table sumcheck reuses), each table's form per side (`forms[table][side]`), and the
 three sides' totals. -/
 structure BusResult where
   claims : List ColumnClaim
-  /-- The bytecode's point: the GKR point's low coordinates, then the slot sumcheck's. -/
+  /-- The bytecode's point: the GKR point's low coordinates, then the fingerprint's slot point. -/
   bytecodePoint : List E
   /-- The value the proof claims at `bytecodePoint`. -/
   bytecodeValue : E
@@ -158,26 +160,18 @@ def accumulateSide (forms : List (List Form)) (side : Nat) (blocks : List BusBlo
   let onesPadding := sumE (frameworkSelectors ++ tableSelectors) + 1
   (forms, treeValue + known + onesPadding + paddingRows)
 
-/-- The bytecode's share and its sumcheck: the program's share of a bytecode leaf,
-`Σ_x weights[x]·P(bytecodeLow, x)` over the stacked bytecode's slots, reduced by a sumcheck over
-`x`, its low bit first, to one value of `P`, read from the proof. The share, the point
-`(bytecodeLow, x)` and the value; the sumcheck's end is checked here, the value against `P` by
-`verifyExecution`'s `bytecodeValue`. -/
-def bytecodeShare (weights bytecodeLow : List E) : VerifierProgram (E × List E × E) := do
-  let share ← VerifierProgram.readScalar
-  let (slotPoint, claim) ← sumcheck share 3 (List.replicate busBits none)
-  let value ← VerifierProgram.readScalar
-  VerifierProgram.require (claim = dot (eqKernel slotPoint) weights * value)
-  return (share, bytecodeLow ++ slotPoint, value)
-
-/-- The bus phase: the fingerprint, the GKR walk, the framework claims and the leaf
-decomposition of each side. -/
+/-- The bus phase (`sec:gp`): the fingerprint, the GKR walk, the framework claims and the leaf
+decomposition of each side. Slot `x` weighs `eq(slotPoint, x)`, so the program's share of a
+bytecode leaf, `Σ_x weights[x]·P(bytecodeLow, x)` over the stacked bytecode's slots, is
+`P(bytecodeLow, slotPoint)`: one value read from the proof, which `verifyExecution`'s
+`bytecodeValue` checks against `P` (`sec:e2e-bc`). -/
 def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
   let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout [] layout.count
-  let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
+  let slotPoint ← VerifierProgram.sampleChallenges busBits
+  let weights := eqKernel slotPoint
   let beta ← VerifierProgram.sampleChallenge
   let (countRoot, point, treeValues) ← verifyGkrGrandProducts pushLayout.depth
   VerifierProgram.require (countRoot ≠ 0)
@@ -191,8 +185,8 @@ def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
       memory) ++
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
-  let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow
-  let fp := fingerprints weights memory memoryLow bytecodeLow share
+  let value ← VerifierProgram.readScalar
+  let fp := fingerprints weights memory memoryLow bytecodeLow value
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
   let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) 1 1)
@@ -201,14 +195,14 @@ def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout [] [1] 0 point
     (treeValues.getD 2 0)
-  return ⟨claims, bytecodePoint, value, point, forms3, [total0, total1, total2]⟩
+  return ⟨claims, bytecodeLow ++ slotPoint, value, point, forms3, [total0, total1, total2]⟩
 
 /-!
 ## The table sumcheck
 
 One plain-mode sumcheck over `max` of the tables' log-heights, its challenges reversed the point;
-the terminal claim is `Σ weight · (constraints + forms)`, and a table of log-height `h` has its
-evaluations at the point's first `h` coordinates.
+the terminal claim is `Σ weight · forms`, and a table of log-height `h` has its evaluations at the
+point's first `h` coordinates.
 -/
 
 /-- The tables' weights at the point: coordinate `v` contributes `1 + equalityPoint[v] + r_v`
@@ -222,30 +216,26 @@ def tableWeights (heights : List Nat) (equalityPoint point : List E) : List E :=
 /-- The per-table loop of `tableSumcheck`: read each table's row evaluations, add its weighted
 terms to `final`, and collect its point and evaluations. Summing as it reads gives the same reads,
 in the same order, as reading every table first. -/
-def tableTerms (constraintPowers formPowers point : List E) :
-    List (Table × Nat × List Form × E) → Nat → E → VerifierProgram (E × List (List E × List E))
-  | [], _, final => return (final, [])
-  | (table, height, forms, weight) :: rest, cursor, final => do
+def tableTerms (formPowers point : List E) :
+    List (Table × Nat × List Form × E) → E → VerifierProgram (E × List (List E × List E))
+  | [], final => return (final, [])
+  | (table, height, forms, weight) :: rest, final => do
     let evaluations ← VerifierProgram.readScalars table.width
-    let summand := dot ((constraintPowers.drop cursor).take table.nConstraints)
-      (table.constraints evaluations)
-    let final := final +
-      weight * (summand + dot formPowers (forms.map (·.evaluate (evaluations.getD · 0))))
-    let (final, rows) ← tableTerms constraintPowers formPowers point rest
-      (cursor + table.nConstraints) final
+    let final := final + weight * dot formPowers (forms.map (·.evaluate (evaluations.getD · 0)))
+    let (final, rows) ← tableTerms formPowers point rest final
     return (final, (point.take height, evaluations) :: rows)
 
 /-- The table sumcheck from `target`: each table's point and its columns' evaluations
 there. -/
 def tableSumcheck (heights : List Nat) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E) : VerifierProgram
+    (formPowers equalityPoint : List E) (target : E) : VerifierProgram
     (List (List E × List E)) := do
   let nRounds := heights.foldl max 0
   let (challenges, claim) ← sumcheck target 4 (List.replicate nRounds none)
   let point := challenges.reverse
   let weights := tableWeights heights equalityPoint point
   let rows := List.zip tables (List.zip heights (List.zip busForms weights))
-  let (final, evaluations) ← tableTerms constraintPowers formPowers point rows 0 0
+  let (final, evaluations) ← tableTerms formPowers point rows 0
   VerifierProgram.require (final = claim)
   return evaluations
 

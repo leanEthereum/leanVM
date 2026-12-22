@@ -5,7 +5,7 @@ import os, sys
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write
-# `verify_tables`' `air_acc += zc_cprod[g_zc_n / tau_g] * zc_peq[tau_g] * constraint_eval`, tau_g = kb[2 + t]
+# `verify_tables`' `air_acc += zc_cprod[g_zc_n / tau_g] * zc_peq[tau_g] * table_eval`, tau_g = kb[2 + t]
 # (the kappa_base frame variable `KB[2 + t]`): `g_zc_n = x·τ`.
 from vtanchor import PEQ, CLAIM, GZN
 # `zc_cprod`, the pointer the weight block's first product reads through

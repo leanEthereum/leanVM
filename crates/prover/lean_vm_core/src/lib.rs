@@ -11,19 +11,18 @@
 //! - [`pcs`]: `K`-committed witness, `E`-opened, via the stacked WHIR (§sec:stacking, §annex:pcs).
 //! - [`gkr`]: the grand product via GKR (§sec:gkr), balancing the bus.
 //! - [`leaf`]: the shared bus: grand-product balance, decomposed to per-column claims (§sec:gp through §sec:leafstack, §sec:omc).
-//! - [`constraints`]: one table sumcheck over every table's
-//!   degree-2 identities plus their bus forms, one per bus tree (§sec:air).
-//! - [`tables`]: the instruction tables (columns, flushes, constraints).
+//! - [`table_sumcheck`]: one table sumcheck over every table's bus forms, one per bus tree (§sec:air).
+//! - [`tables`]: the instruction tables (columns, flushes).
 //! - [`cpu`]: whole-program assembly, control flow, and the prove/verify entry points.
 //! - [`keccak`]: the `KECCAK` glue: the Keccak GKR reduction over the same commitment.
 
-pub mod constraints;
 pub mod cpu;
 pub mod gkr;
 pub mod keccak;
 pub mod leaf;
 pub mod pcs;
 mod prover;
+pub mod table_sumcheck;
 pub mod tables;
 mod witness;
 
@@ -34,7 +33,7 @@ pub use prover::BaseProver;
 pub const __TIER: bool = cfg!(leanvm_tier);
 
 /// Below this many parallelizable items a pass runs serially: the fan-out
-/// overhead is not worth it for small inputs. Shared by [`constraints`], [`gkr`], [`leaf`].
+/// overhead is not worth it for small inputs. Shared by [`table_sumcheck`], [`gkr`], [`leaf`].
 pub(crate) const PAR_THRESHOLD: usize = 1 << 11;
 
 /// `stage!("Commit", || …)`: one named prover stage, run inside its `tracing` span,

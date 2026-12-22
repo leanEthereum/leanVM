@@ -8,10 +8,8 @@
 module
 
 import LeanVM.Protocol.LeanIsa.Sound
-import LeanVM.Arithmetization.Completeness.Satisfied
 public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
-import LeanVM.Protocol.EndToEnd.Complete.Flushes
 public import LeanVM.Protocol.LeanIsa.Bus
 
 /-!
@@ -24,22 +22,21 @@ holds its table's public padding row (`paddingHonest_stackOf`), the relation the
 completeness starts from. `witnessOf_stackOf`: reading a witness back off that stack
 gives `w`'s opcode tables within their widths, its two blocks, its public input and its image.
 
-The stack agrees with the witness (`agrees_stackOf`): its committed columns are the witness's
-cells (`column_stackOf`); its input lanes are the slots `0 … 24` of the honest `QKECCAK`, which
-are the witness's input lanes (`word_stackOf`, `keccakWitness_getElem`), and the columns riding
-its spare slots `50 … 63` are the witness's cells of them (`column_spare`); its derived columns
-are the witness's because its `KECCAK` table is valid (`SatisfiedBy.keccak_valid`): the output
-words the permutation of the input lanes (`outCol_stackOf`, `outWord_of_satisfiedBy`), the input
-words those of the input lanes, `F`, `part_b` and `part_a` (`inwCol_stackOf`, `inWord_of_satisfiedBy`). Past
-a table's rows the stack holds the padding row (`padRow_stackOf`): zero committed cells, spare
+The stack agrees with the witness (`agrees_stackOf`): its committed columns are the witness's cells
+(`column_stackOf`); its input lanes are the slots `0 … 24` of the honest `QKECCAK`, which are the
+witness's input lanes (`word_stackOf`, `keccakWitness_getElem`), and the columns riding its spare
+slots `50 … 63` are the witness's cells of them (`column_spare`); its derived columns are the
+witness's because its `KECCAK` table is valid (`SatisfiedBy.keccak_valid`): the output words the
+permutation of the input lanes (`outCol_stackOf`, `outWord_of_satisfiedBy`), the input words those
+of the input lanes, `F`, `part_b` and `part_a` (`inwCol_stackOf`, `inWord_of_satisfiedBy`). Past a
+table's rows the stack holds the padding row (`padRow_stackOf`): zero committed cells, spare
 columns, input lanes and input words, output words Keccak-f[1600] of the zero state
 (`padOut_stackOf`), so its padding is honest (`paddingHonest_stackOf`). Then the bus and count
-clauses follow from the equivalences of `LeanIsa/Relation.lean`, the constraint clause from them on
-the executed rows and, on the others, from the padding row (`padConstraints_stackOf`: only `JUMP`
-has constraints, which vanish at its zero padding row); the public lines from the two public words of the image (`image_words`), which the seed rows put in
-the memory columns (`memLimb_stackOf`); and the Keccak region clause from how the honest `QKECCAK`
-is built: its slots `25 … 49` are the first twelve rounds of its slots `0 … 24`, step by step
-(`keccakHolds_stackOf`).
+clauses follow from the equivalences of `LeanIsa/Relation.lean`: the witness's Clean constraints
+make each constraint push its constraint pull, so the constraint pairs cancel; the public lines from
+the two public words of the image (`image_words`), which the seed rows put in the memory columns
+(`memLimb_stackOf`); and the Keccak region clause from how the honest `QKECCAK` is built: its slots
+`25 … 49` are the first twelve rounds of its slots `0 … 24`, step by step (`keccakHolds_stackOf`).
 
 A witness's rows may carry cells past their component's width, which no constraint reads and
 the stack drops: the read-back is cell for cell within the width.
@@ -614,52 +611,6 @@ theorem paddingHonest_stackOf (hs : Sizes.ofWitness w = some s) :
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   exact paddingHonest_stackOf' hp
 
-/-- The zero row of the `JUMP` table. -/
-private def jumpZeroRow : JumpRow K := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
-
-/-- The zero row with zero local witnesses is fourteen zeros. -/
-private theorem jumpRaw_zero : jumpRaw jumpZeroRow 0 0 = Array.replicate 14 0 := by
-  simp [jumpRaw, rawRow, jumpZeroRow, explicit_provable_type,
-    ProvableStruct.componentsToElements, ProvableStruct.toComponents, toComponents, circuit_norm]
-  rfl
-
-/-- The `JUMP` table has fourteen columns. -/
-private theorem width_jump : (opcodeComponent 4).width = 14 := by decide +kernel
-
-/-- `JUMP`'s constraint polynomials vanish at the zero row: `b + v_cond · w` and
-`v_cond · (b + 1)` at zero. -/
-theorem jump_constraints_zero :
-    ∀ C ∈ (opcodeTable 4).constraints, C.eval (fun _ ↦ (0 : K)) = 0 := by
-  have hl := List.isEmpty_iff.mp (opcode_lookups 4)
-  refine (toM3_constraints_iff (opcodeComponent 4) channelSep channelDir counted hl (fun _ ↦ 0)
-    (fun _ _ ↦ #[])).mpr ?_
-  have he : (Array.ofFn fun _ : Fin (opcodeComponent 4).width ↦ (0 : K)) =
-      jumpRaw jumpZeroRow 0 0 := by
-    rw [jumpRaw_zero]
-    exact Array.ext (by simp [width_jump]) (fun i _ _ ↦ by simp)
-  rw [he]
-  exact jumpRaw_constraints jumpZeroRow 0 0 (by simp [jumpZeroRow]) (by simp [jumpZeroRow]) _
-
-include hp in
-/-- **The constraints vanish on a padding row of the stack**: it is the padding row, zero off
-`KECCAK`; `JUMP`'s vanish at the zero row, and the other tables have none. -/
-theorem padConstraints_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
-    (hx : (witnessSizes w hp).rows j ≤ x.val) :
-    ∀ C ∈ (opcodeTable j).constraints, C.eval ((leanIsaInstance prog (witnessSizes w hp)).row
-      (stackOf prog (witnessSizes w hp) w) (opIdx j) x) = 0 := by
-  intro C hC
-  by_cases h4 : j = 4
-  · subst h4
-    rw [padRow_stackOf hp 4 x hx, show padRow (opIdx 4) = fun _ ↦ 0 from
-      funext (padRow_of_ne_keccak 4 (by decide))]
-    exact jump_constraints_zero C hC
-  · have hnil := EndToEnd.Complete.constraints_opIdx_ne_jump j h4
-    have hlen := congrArg List.length (EndToEnd.Complete.instConstraints_eval j (fun _ ↦ 0))
-    simp only [List.length_map, hnil, List.map_nil, List.length_nil] at hlen
-    exact absurd (List.length_pos_of_mem hC) (by
-      change ¬ 0 < (LeanIsa.constraints (opIdx j)).length
-      omega)
-
 /-- **The adaptor, completeness.** A witness satisfying leanISA's constraint system on the input
 stacks, at the sizes it carries, into a column satisfying the leanISA instance's relation: the
 executed rows are the witness's, the padding rows its tables' padding rows. -/
@@ -667,19 +618,10 @@ theorem m3Holds_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     (hs : Sizes.ofWitness w = some s) :
     M3Holds (leanIsaInstance prog s) input (stackOf prog s w) := by
   have hA := agrees_stackOf h hs
-  refine ⟨?_, (balanced_iff_pairs hA).mpr fun k ↦ ?_, (countsNonzero_iff hA).mp h.counts_nonzero,
+  have hc : ∀ j : Fin 6, (opTable w j).Constraints := fun j ↦
+    h.constraints _ (mem_tables_iff.mpr ⟨⟨j, by omega⟩, rfl⟩)
+  refine ⟨(balanced_iff_pairs hA hc).mpr fun k ↦ ?_, (countsNonzero_iff hA).mp h.counts_nonzero,
     ?_, ?_⟩
-  · intro j' C hC x
-    have h9 : (leanIsaInstance prog s).ntab = 9 := rfl
-    rcases j' with ⟨_ | _ | _ | j, hj⟩
-    · exact absurd hC List.not_mem_nil
-    · exact absurd hC List.not_mem_nil
-    · exact absurd hC List.not_mem_nil
-    · by_cases hx : x.val < s.rows ⟨j, by omega⟩
-      · have hmem : opTable w ⟨j, by omega⟩ ∈ w.tables := mem_tables_iff.mpr ⟨⟨j, by omega⟩, rfl⟩
-        exact (opcode_constraints_iff hA ⟨j, by omega⟩).mp (h.constraints _ hmem) ⟨x.val, hx⟩ C hC
-      · obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
-        exact padConstraints_stackOf hp ⟨j, by omega⟩ x (Nat.not_lt.mp hx) C hC
   · fin_cases k
     exacts [h.state_balanced, h.mem_balanced, h.bytecode_balanced]
   · exact publicLinesHold_stackOf h hs

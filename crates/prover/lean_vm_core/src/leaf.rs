@@ -2,8 +2,8 @@
 //! interaction wires a table's columns into width-`m` tuples and flushes them in a
 //! direction; the bus balances when pushed and pulled tuples form the same
 //! multiset, proven by grand products over the leaf vectors `β − π_α(σ)` under one
-//! fingerprint `(α⃗, β)`, `α⃗` a weight per tuple slot, plus the count tree. One
-//! batched GKR reduces the three trees to leaf claims `Ṽ₀(ζ)` at one point,
+//! fingerprint `(α, β)`, `α` a point of `BUS_BITS` challenges and slot `x` weighing
+//! `eq(α, x)`, plus the count tree. One batched GKR reduces the three trees to leaf claims `Ṽ₀(ζ)` at one point,
 //! decomposed into evaluation claims on the committed columns. Tuple coordinates
 //! `σ_i` are `K`-valued (column entries, g-powers, separators); the fingerprint
 //! challenges `α, β` are `E`-valued, so a leaf accumulates via the mixed `mul_base`
@@ -13,7 +13,7 @@ use crate::gkr;
 use fiat_shamir_prover::ProverState;
 use primitives::cast_slice;
 use primitives::field::{F64, F192, F192Unreduced, g_pow};
-use primitives::multilinear::{eq_eval, interp, mle_eval_par};
+use primitives::multilinear::{eq_eval, eq_table, mle_eval_par};
 use std::mem::MaybeUninit;
 use std::ops::Range;
 use verifier::N_BUS_TREES;
@@ -40,8 +40,7 @@ pub enum Coord {
     /// A sum of `Const`/`Col`/`Scaled`/`Prod` terms: any degree-2 form over the
     /// table's columns, which is all §sec:m3 asks of a coordinate. This is what
     /// carries a value a row DERIVES from its columns (an `XOR`/`MUL` result, a
-    /// `DEREF` store, a `JUMP` successor) without committing a column for it, and
-    /// with it the identity that would have tied the two. Like [`Coord::Prod`],
+    /// `DEREF` store, a `JUMP` successor) without committing a column for it. Like [`Coord::Prod`],
     /// only a table's blocks may carry one: the table sumcheck settles them,
     /// while a framework block has to split into per-column openings.
     Sum(Vec<Coord>),
@@ -515,9 +514,8 @@ pub(crate) fn build_leaves(
 /// opening each column at `ζ`, which is why those per-column claims no longer reach
 /// the PCS.
 ///
-/// The quadratic part comes from [`Coord::Prod`] and is free: the AIR identities are
-/// already degree 2, so a degree-2 form does not raise the round-polynomial degree
-/// the batch pays for.
+/// The quadratic part comes from [`Coord::Prod`]: a coordinate has degree at most 2
+/// (§sec:m3), which sets the table sumcheck's round degree.
 #[derive(Clone, Debug)]
 pub struct BusForm {
     pub coeffs: Vec<F192>,
@@ -538,7 +536,7 @@ impl BusForm {
 
     /// The same form scaled by `w`. Every coefficient is `E`-valued already, so
     /// folding the side's `ξ`-power in here costs three multiplies once per table
-    /// instead of one per row and round of the zerocheck.
+    /// instead of one per row and round of the table sumcheck.
     pub fn scaled(&self, w: F192) -> Self {
         Self {
             coeffs: self.coeffs.iter().map(|&c| c * w).collect(),
@@ -682,35 +680,21 @@ fn sides<'a>(
     ]
 }
 
-/// The program's share of a bytecode leaf, `S = Σ_x α_x·P(ζ_lo, x)` over the slots `x` of the
-/// stacked bytecode `P` (§sec:e2e-bc), reduced to one evaluation of `P`. The proof carries: `S`, a
-/// sumcheck of [`BUS_BITS`] degree-two rounds over `x`, the low bit bound first, ending at
-/// `r⃗`, then `P(ζ_lo, r⃗)`, whose product with `α̃(r⃗)` the verifier checks against the last round.
+/// The program's share of a bytecode leaf, `Σ_x eq(α, x)·P(ζ_lo, x)` over the slots `x` of the stacked
+/// bytecode `P` (§sec:e2e-bc), is `P(ζ_lo, α)`: the one value the proof carries.
 fn prove_bytecode_share(push: &[Block], zeta: &[F192], w: &[F192], public: &[&[F64]], ps: &mut ProverState) {
     let block = push
         .iter()
         .find(|blk| blk.coords.iter().any(|c| matches!(c, Coord::Public(_))))
         .expect("the push side seeds the bytecode");
     let zeta_lo = &zeta[..block.kappa];
-    let mut slots: Vec<F192> = (0..1 << BUS_BITS)
-        .map(|x| match block.coords.get(x) {
-            Some(Coord::Public(s)) => mle_eval_par(public[*s], zeta_lo),
-            _ => F192::ZERO,
+    let share = (0..1 << BUS_BITS)
+        .filter_map(|x| match block.coords.get(x) {
+            Some(Coord::Public(s)) => Some(w[x] * mle_eval_par(public[*s], zeta_lo)),
+            _ => None,
         })
-        .collect();
-    let mut weights = w.to_vec();
-    ps.add_scalar(weights.iter().zip(&slots).map(|(&a, &p)| a * p).sum());
-    for _ in 0..BUS_BITS {
-        let pairs = || weights.as_chunks::<2>().0.iter().zip(slots.as_chunks::<2>().0);
-        let c0: F192 = pairs().map(|(a, p)| a[0] * p[0]).sum();
-        let c2: F192 = pairs().map(|(a, p)| (a[0] + a[1]) * (p[0] + p[1])).sum();
-        let c1: F192 = pairs().map(|(a, p)| a[0] * (p[0] + p[1]) + (a[0] + a[1]) * p[0]).sum();
-        ps.add_round_poly(&[c0, c1, c2], false);
-        let r = ps.sample();
-        let fold = |v: &[F192]| -> Vec<F192> { v.as_chunks::<2>().0.iter().map(|h| interp(h[0], h[1], r)).collect() };
-        (weights, slots) = (fold(&weights), fold(&slots));
-    }
-    ps.add_scalar(slots[0]);
+        .sum();
+    ps.add_scalar(share);
 }
 
 /// Everything the bus hands on: the framework blocks' column claims,
@@ -718,7 +702,7 @@ fn prove_bytecode_share(push: &[Block], zeta: &[F192], w: &[F192], public: &[&[F
 /// per tree the tables' forms.
 pub(crate) struct BusProof {
     pub claims: Vec<ColumnClaim>,
-    /// The GKR point ζ: the zerocheck reuses it, so no fresh point is sampled.
+    /// The GKR point ζ, the table sumcheck's eq point.
     pub point: Vec<F192>,
     /// `forms[tree][table]`, in GKR order ([`N_BUS_TREES`]).
     pub forms: [Vec<BusForm>; N_BUS_TREES],
@@ -749,7 +733,8 @@ pub(crate) fn prove_balance(
     let pull_lay = layout(pull);
     let mut count_lay = layout(count);
     check_bus_shape(push, pull, &push_lay, &pull_lay, &count_lay);
-    let w = ps.sample_vec(1 << BUS_BITS);
+    // The slot weights `eq(α, x)`.
+    let w = eq_table(&ps.sample_vec(BUS_BITS));
     let beta = ps.sample();
     let count_w = count_weights();
     // The leaves keep the all-one padding implicit; decomposition uses the full logical depth.
@@ -763,7 +748,7 @@ pub(crate) fn prove_balance(
     let bus_gkr = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ps));
 
     // Framework blocks keep their per-column claims (deduped: push/pull share ζ);
-    // every table block becomes a form for the zerocheck instead.
+    // every table block becomes a form for the table sumcheck instead.
     let mut claims: Vec<ColumnClaim> = Vec::new();
     // No table total travels: the verifier derives each tree's table share as `Ṽ₀(ζ)` less the
     // framework decomposition and the batch settles it. A transmitted total would appear in

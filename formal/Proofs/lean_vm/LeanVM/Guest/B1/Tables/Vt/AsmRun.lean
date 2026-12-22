@@ -14,7 +14,8 @@ public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 
 * `vt_readsAt_append`: words at `p`, then words right after them;
 * `vt_foldl_max`: six heights, each at most `n`, one of them `n`, have the largest `n`;
-* `vt_tableHeights_eq`: the heights of six row counts are `vtTauList (vtHt rows)`.
+* `vt_tableHeights_eq`: the heights of six row counts are `vtTauList (vtHt rows)`;
+* `vt_powers`: the batching challenge's powers, one per tree.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -56,13 +57,10 @@ theorem vt_foldl_max {rows : List ℕ} (hr : rows.length = 6) {n : ℕ}
   obtain ⟨t, ht, he⟩ := hex
   interval_cases t <;> omega
 
-/-- The batching challenge's last three powers, the sides' weights. -/
-theorem vt_powers_drop (ξ : E) : (powers ξ 5).drop 2 = [ξ ^ 2, ξ ^ 3, ξ ^ 4] := by
-  simp only [powers, powersFrom, List.drop_succ_cons, List.drop_zero, List.cons.injEq, and_true]
+/-- The batching challenge's powers, one per tree. -/
+theorem vt_powers (ξ : E) : powers ξ nTrees = [ξ ^ 0, ξ ^ 1, ξ ^ 2] := by
+  simp only [nTrees, powers, powersFrom, List.cons.injEq, and_true]
   refine ⟨by ring, by ring, by ring⟩
-
-theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 2 := by
-  rw [LeanVM.Protocol.EndToEnd.Complete.refNConstraints]; rfl
 
 end
 end LeanVM.Guest.B1.Tables

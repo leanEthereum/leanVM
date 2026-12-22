@@ -3,6 +3,7 @@ package leanpq
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"math"
 	"reflect"
 	"runtime"
@@ -58,12 +59,16 @@ func TestSignAndVerify(t *testing.T) {
 	if err != nil || first != 0 || last != 15 {
 		t.Fatalf("leanXMSS leaf indices = %d to %d (%v), want 0 to 15", first, last, err)
 	}
-	// The checked error, by its message: a caught panic is an error too.
-	if _, err := xmssKey.Sign(message, 16); err == nil || err.Error() != "leanpq: leanXMSS leaf index 16 is outside the key's range" {
-		t.Fatalf("a leanXMSS key must not sign outside its range: %v", err)
+	// Check the exact message: a caught panic is an error too. It also shows that a leaf index with bit 31 set
+	// arrives unchanged.
+	for _, outside := range []uint32{16, math.MaxUint32} {
+		want := fmt.Sprintf("leanpq: leanXMSS leaf index %d is outside the key's range", outside)
+		if _, err := xmssKey.Sign(message, outside); err == nil || err.Error() != want {
+			t.Fatalf("a leanXMSS key must not sign outside its range: %v", err)
+		}
 	}
-	if _, err := XmssSecretKeyFromSeedPruned(bytes32(1), 8, 7); err == nil || err.Error() != "leanpq: leanXMSS leaf-index range from 8 to 7 is empty" {
-		t.Fatalf("an empty leanXMSS range must be rejected: %v", err)
+	if _, err := XmssSecretKeyFromSeedPruned(bytes32(1), 33); err == nil || err.Error() != "leanpq: leanXMSS pruning b = 33 is above 32" {
+		t.Fatalf("a leanXMSS pruning above 32 must be rejected: %v", err)
 	}
 
 	sphincsKey := mustSphincsKey(t, bytes32(2))
@@ -77,36 +82,6 @@ func TestSignAndVerify(t *testing.T) {
 	}
 	if SphincsVerify(sphincsPublicKey, other, sphincsSignature) == nil {
 		t.Fatal("leanSPHINCS signature must not verify under another message")
-	}
-}
-
-func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
-	message := bytes40(0x42)
-	const last = 1<<32 - 1
-
-	// The last two leaf indices: the key signs at the last one, and not below its first.
-	key, err := XmssSecretKeyFromSeedPruned(bytes32(1), last-1, last)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer key.Close()
-	if first, end, err := key.LeafIndices(); err != nil || first != last-1 || end != last {
-		t.Fatalf("leanXMSS leaf indices = %d to %d (%v), want %d to %d", first, end, err, uint32(last-1), uint32(last))
-	}
-	signature, err := key.Sign(message, last)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := XmssVerify(mustXmssPublicKey(t, key), message, signature); err != nil {
-		t.Fatalf("leanXMSS signature at the last leaf index must verify: %v", err)
-	}
-	if _, err := key.Sign(message, last-2); err == nil || err.Error() != "leanpq: leanXMSS leaf index 4294967293 is outside the key's range" {
-		t.Fatalf("a leanXMSS key must not sign below its range: %v", err)
-	}
-
-	// A secret key of another length is refused before any hashing: 32 bytes would build the whole tree.
-	if _, err := XmssSecretKeyFromBytes(make([]byte, 31)); err == nil || err.Error() != "leanpq: leanXMSS secret key must be 32 bytes, got 31" {
-		t.Fatalf("a 31-byte leanXMSS secret key must be rejected: %v", err)
 	}
 }
 
@@ -167,7 +142,7 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restoredXmss, err := XmssSecretKeyFromSeedPruned([32]byte(encoded), 0, 15)
+	restoredXmss, err := XmssSecretKeyFromSeedPruned([32]byte(encoded), 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,6 +157,10 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 	}
 	if err := XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
 		t.Fatal(err)
+	}
+	// A 31-byte secret key is refused before any hashing (32 bytes would build the full key).
+	if _, err := XmssSecretKeyFromBytes(make([]byte, 31)); err == nil || err.Error() != "leanpq: leanXMSS secret key must be 32 bytes, got 31" {
+		t.Fatalf("a 31-byte leanXMSS secret key must be rejected: %v", err)
 	}
 
 	sphincsKey := mustSphincsKey(t, bytes32(4))
@@ -371,11 +350,11 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 	}
 }
 
-// The known answer's leaf index needs four bytes and has bit 31 set.
-func TestAggregateAFourByteLeafIndex(t *testing.T) {
-	const leaf uint32 = 0xA5C37E19
+// The last leaf index of a key pruned at 3.
+func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
+	const leaf uint32 = 7
 	signed := bytes40(0x44)
-	key, err := XmssSecretKeyFromSeedPruned(bytes32(5), leaf, leaf)
+	key, err := XmssSecretKeyFromSeedPruned(bytes32(5), 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,8 +371,8 @@ func TestAggregateAFourByteLeafIndex(t *testing.T) {
 	}
 	aggregate.Close()
 	// The leaf index is the signature's first four bytes, big-endian: one more is refused.
-	if !bytes.Equal(signature[0:4], []byte{0xA5, 0xC3, 0x7E, 0x19}) {
-		t.Fatalf("leanXMSS signature starts with %x, want the leaf index 0xA5C37E19 big-endian", signature[0:4])
+	if !bytes.Equal(signature[0:4], []byte{0, 0, 0, 7}) {
+		t.Fatalf("leanXMSS signature starts with %x, want the leaf index 7 big-endian", signature[0:4])
 	}
 	moved := signature
 	moved[3]++
@@ -402,7 +381,7 @@ func TestAggregateAFourByteLeafIndex(t *testing.T) {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
 	}
-	if err.Error() != "leanpq: leanXMSS input 0 (leaf index 2781052442) does not verify" {
+	if err.Error() != "leanpq: leanXMSS input 0 (leaf index 8) does not verify" {
 		t.Fatalf("aggregation refused the wrong leaf index with %q", err)
 	}
 }
@@ -639,10 +618,10 @@ func TestConcurrentNativeErrors(t *testing.T) {
 	workers.Wait()
 }
 
-// mustXmssKey returns the key of seed pruned to the leaf indices 0 to 15: the whole tree is too slow.
+// mustXmssKey returns the key of seed pruned at 4 (leaf indices 0 to 15): the full key is too slow.
 func mustXmssKey(t *testing.T, seed [32]byte) *XmssSecretKey {
 	t.Helper()
-	key, err := XmssSecretKeyFromSeedPruned(seed, 0, 15)
+	key, err := XmssSecretKeyFromSeedPruned(seed, 4)
 	if err != nil {
 		t.Fatal(err)
 	}

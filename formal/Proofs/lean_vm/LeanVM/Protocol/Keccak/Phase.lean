@@ -12,7 +12,6 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.Verifier.KeccakPack
 import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.Value.FieldBits
@@ -23,8 +22,8 @@ import LeanVM.Guest.Value.FieldBits
 `keccakPhaseClaims` takes the `63` claims on the `KECCAK` table's virtual columns (`vcol j`: the
 output words for `j < 36`, the input words from `36`) out of the claim list, checks there is one
 per column, in order, at one point `τ`, batches them into a claim on the output's bits and one on
-the input words (`keccakClaims`, `keccakWordBits` challenges), and hands the two to the Keccak reduction
-(`gkrSpec`) at `τ`.
+the input words (`keccakClaims`, by the powers of one challenge `rWord`), and hands the two to the
+Keccak reduction (`gkrSpec`) at `τ`.
 
 A candidate `q` is read through `Wire q c`, how a claim holds of it, and its `q_keccak` column
 `qk q`: its output word `w` at row `x` is `keccakO qk q x w`, word `w` of twelve rounds from its
@@ -35,13 +34,13 @@ The committed middle state is not tested by challenges of the phase: the table s
 after the commitment, and carried the test "every output word of the middle state's mismatch has
 a zero extension" along its rounds, so the phase starts from that test at `τ` (`midAgree`).
 
-* **The batch** (`keccakClaimsSpec`): two zero tests on the `2^keccakWordBits` word indices, the claims'
-  mismatches (`claimDelta`, the output words at `0`, the input words from `keccakInputBase`) and
-  the middle state's (`midT`, the output words). Each of the `keccakWordBits` challenges escapes at `1/|E|`
-  (a candidate alive after it passed both tests before it, or the challenge is the root of the
-  test it failed), lead `L₀·keccakWordBits/|E|`. Bound to the challenges, the tests are the reduction's
-  precondition: the output's claim, the middle state's agreement and the input words' claim
-  under the weights the verifier computes (`OutTrue`, `MidTrue`, `InTrue`).
+* **The batch** (`keccakClaimsSpec`): one polynomial identity test in `rWord`. A candidate's
+  mismatches with the claims (`claimDelta`, the output words then the input words) are the
+  coefficients of a polynomial of degree `62`, and its middle state's (`midT`, the output words)
+  of one of degree `35`; unless every coefficient is zero, both vanish at `rWord` with probability
+  `62/|E|` at most (`powSum_escape`), lead `L₀·62/|E|`. Bound to `rWord`, the tests are the
+  reduction's precondition: the output's claim, the middle state's agreement and the input words'
+  claim under the weights the verifier computes (`OutTrue`, `MidTrue`, `InTrue`).
 
 **`keccakPhaseSpec`**: from doom of the claims and `midAgree` at a point of `P + 4` coordinates
 holding the `63` virtual claims (`PhasePre`), to doom of the claims left and the slices ring
@@ -139,97 +138,102 @@ structure VirtualReading (Wire : β → ColumnClaim → Prop) (qk : β → ℕ �
 
 /-! ## The batch of the table's claims -/
 
-theorem claims_consts : keccakOutputWords = 36 ∧ keccakInputWords = 27 ∧
-    keccakOutputWords ≤ keccakInputBase ∧ keccakInputBase + keccakInputWords ≤ 2 ^ keccakWordBits :=
-  by decide
+theorem claims_consts : keccakOutputWords = 36 ∧ keccakInputWords = 27 := by decide
 
-/-- A window of the word indices: `f (u - b)` on `b ≤ u < b + L`, `0` elsewhere. -/
-def win (b L : ℕ) (f : ℕ → E) (u : ℕ) : E := if b ≤ u ∧ u < b + L then f (u - b) else 0
+/-- The output words' weights: the first `keccakOutputWords` powers of `rWord`. -/
+abbrev outWeights (rWord : E) : List E :=
+  (powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords
 
-theorem sum_win (g : ℕ → E) {b L N : ℕ} (hbL : b + L ≤ N) (f : ℕ → E) :
-    ∑ u ∈ range N, g u * win b L f u = ∑ v ∈ range L, g (b + v) * f v := by
-  have e : range N = range (b + (L + (N - b - L))) := by congr 1; omega
-  rw [e, Finset.sum_range_add, Finset.sum_range_add,
-    Finset.sum_eq_zero (s := range b) fun u hu ↦ by
-      rw [win, ite_eq_right (by have := Finset.mem_range.1 hu; omega), mul_zero],
-    Finset.sum_eq_zero (s := range (N - b - L)) fun u _ ↦ by
-      rw [win, ite_eq_right (by omega), mul_zero], zero_add, add_zero]
-  refine Finset.sum_congr rfl fun v hv ↦ ?_
-  rw [win, ite_eq_left (by have := Finset.mem_range.1 hv; omega), Nat.add_sub_cancel_left]
+/-- The input words' weights: the powers of `rWord` from `rWord^keccakOutputWords`. -/
+abbrev inWeights (rWord : E) : List E :=
+  (powers rWord (keccakOutputWords + keccakInputWords)).drop keccakOutputWords
 
-/-- The verifier's weights on a window of the word indices. -/
-theorem getD_window {a : List E} (ha : a.length = keccakWordBits) {b L v : ℕ}
-    (hbL : b + L ≤ 2 ^ keccakWordBits)
-    (hv : v < L) : (((eqKernel a).drop b).take L).getD v 0 = eqAt a (b + v) := by
-  have e : (((eqKernel a).drop b).take L).getD v 0 = (eqKernel a).getD (b + v) 0 := by
-    simp [List.getD_eq_getElem?_getD, hv]
-  rw [e, eqKernel_getD, ha, ite_eq_left (by omega)]
+theorem outWeights_getD (rWord : E) {w : ℕ} (hw : w < keccakOutputWords) :
+    (outWeights rWord).getD w 0 = rWord ^ w := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hw, ← List.getD_eq_getElem?_getD,
+    powers_getD rWord (by omega)]
 
-/-- The verifier's weighted sum of a window. -/
-theorem dot_window {a : List E} (ha : a.length = keccakWordBits) {b L : ℕ}
-    (hbL : b + L ≤ 2 ^ keccakWordBits) {l : List E} (hl : l.length = L) :
-    dot (((eqKernel a).drop b).take L) l = ∑ v ∈ range L, eqAt a (b + v) * l.getD v 0 := by
-  have hk : (eqKernel a).length = 2 ^ keccakWordBits := by rw [eqKernel_length, ha]
-  rw [dot_eq _ _ (by simp [hk, hl]; omega), show (((eqKernel a).drop b).take L).length = L by
-    simp [hk]; omega]
-  exact Finset.sum_congr rfl fun v hv ↦ by rw [getD_window ha hbL (Finset.mem_range.1 hv)]
+theorem inWeights_getD (rWord : E) {v : ℕ} (hv : v < keccakInputWords) :
+    (inWeights rWord).getD v 0 = rWord ^ (keccakOutputWords + v) := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
+    powers_getD rWord (by omega)]
 
-/-- The output words' weights: the first `keccakOutputWords` of the batch's. -/
-abbrev outWeights (a : List E) : List E := ((eqKernel a).drop 0).take keccakOutputWords
+/-- The output words' weighted sum at `rWord`. -/
+theorem sum_outWeights (rWord : E) (f : ℕ → E) :
+    ∑ w ∈ range keccakOutputWords, (outWeights rWord).getD w 0 * f w =
+      ∑ w ∈ range keccakOutputWords, rWord ^ w * f w :=
+  Finset.sum_congr rfl fun w hw ↦ by rw [outWeights_getD rWord (Finset.mem_range.1 hw)]
 
-/-- The input words' weights: the batch's from `keccakInputBase`. -/
-abbrev inWeights (a : List E) : List E := ((eqKernel a).drop keccakInputBase).take keccakInputWords
+/-- The verifier's sum of the output words' claims. -/
+theorem dot_outWeights (rWord : E) {out : List E} (hout : out.length = keccakOutputWords) :
+    dot (outWeights rWord) out = ∑ w ∈ range keccakOutputWords, rWord ^ w * out.getD w 0 := by
+  have hl : (outWeights rWord).length = keccakOutputWords := by simp [powers_length]
+  rw [dot_eq _ _ (hl.trans hout.symm), hl]
+  exact sum_outWeights rWord _
 
-/-- `keccakClaims` after its challenges `a`. -/
+/-- The verifier's sum of the input words' claims. -/
+theorem dot_inWeights (rWord : E) {input : List E} (hin : input.length = keccakInputWords) :
+    dot (inWeights rWord) input =
+      ∑ v ∈ range keccakInputWords, rWord ^ (keccakOutputWords + v) * input.getD v 0 := by
+  have hl : (inWeights rWord).length = keccakInputWords := by simp [powers_length]
+  rw [dot_eq _ _ (hl.trans hin.symm), hl]
+  exact Finset.sum_congr rfl fun v hv ↦ by rw [inWeights_getD rWord (Finset.mem_range.1 hv)]
+
+/-- `keccakClaims` after its challenge `rWord`. -/
 theorem keccakClaims_eq (out input : List E) :
-    keccakClaims out input = VerifierProgram.sampleChallenges keccakWordBits >>= fun a ↦
-      pure ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
-        (inWeights a, dot (inWeights a) input)) := by
+    keccakClaims out input = VerifierProgram.sampleChallenge >>= fun rWord ↦
+      pure ((keccakOutputWeights (outWeights rWord), dot (outWeights rWord) out),
+        (inWeights rWord, dot (inWeights rWord) input)) := by
   unfold keccakClaims
   rfl
 
-/-- The claims' mismatches on the word indices: each claim's value less the candidate's. -/
-noncomputable def claimDelta (col : ℕ → K) (tau out input : List E) (u : ℕ) : E :=
-  win 0 keccakOutputWords (fun w ↦ out.getD w 0 +
-      stepMle h tau (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w)) u +
-    win keccakInputBase keccakInputWords
-      (fun v ↦ input.getD v 0 + stepMle h tau (fun x ↦ inWord h col x v)) u
+/-- `Σ_{u < n} δ u · c^u`: the polynomial with coefficients `δ 0, …, δ (n - 1)` at `c`. -/
+def powSum (δ : ℕ → E) (n : ℕ) (c : E) : E := ∑ u ∈ range n, δ u * c ^ u
 
-/-- The middle state's mismatches on the word indices: twelve rounds of the input less the
-committed middle state, word by word. -/
-noncomputable def midT (col : ℕ → K) (tau : List E) (u : ℕ) : E :=
-  win 0 keccakOutputWords (fun w ↦
-    stepMle h tau (fun x ↦ outWord (roundsFrom 0 12 (inState h col 0 x)) w) +
-      stepMle h tau (fun x ↦ outWord (inState h col 1 x) w)) u
+open Polynomial in
+/-- **The polynomial identity test**: unless `δ` is zero below `n`, `Σ_{u < n} δ u · c^u` is zero
+at a fraction `(n - 1)/|E|` of the points `c` at most. -/
+theorem powSum_escape {δ : ℕ → E} {n d : ℕ} (hd : n ≤ d + 1) (hne : ¬ ∀ u < n, δ u = 0) :
+    avgE (fun c ↦ indE (powSum δ n c = 0)) ≤ errE d := by
+  let p : E[X] := ∑ u ∈ range n, C (δ u) * X ^ u
+  have hp : p ≠ 0 := fun h0 ↦ hne fun u hu ↦ by
+    simpa [p, finsetSum_coeff, coeff_C_mul, coeff_X_pow, hu] using congrArg (·.coeff u) h0
+  refine (avgE_mono fun c ↦ indE_mono fun hc ↦ ?_).trans (sz_escape hp (q := 0) ?_ (by simp))
+  · simpa [p, powSum, eval_finsetSum] using hc
+  · exact natDegree_sum_le_of_forall_le _ _ fun u hu ↦
+      (natDegree_C_mul_X_pow_le _ _).trans (by have := Finset.mem_range.1 hu; omega)
+
+/-- The claims' mismatches by word, the output words then the input words: each claim's value
+less the candidate's. -/
+noncomputable def claimDelta (col : ℕ → K) (tau out input : List E) (u : ℕ) : E :=
+  if u < keccakOutputWords then
+    out.getD u 0 + stepMle h tau (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) u)
+  else
+    input.getD (u - keccakOutputWords) 0 +
+      stepMle h tau (fun x ↦ inWord h col x (u - keccakOutputWords))
+
+/-- The middle state's mismatches by output word: twelve rounds of the input less the committed
+middle state. -/
+noncomputable def midT (col : ℕ → K) (tau : List E) (w : ℕ) : E :=
+  stepMle h tau (fun x ↦ outWord (roundsFrom 0 12 (inState h col 0 x)) w) +
+    stepMle h tau (fun x ↦ outWord (inState h col 1 x) w)
 
 /-- No mismatch: the claims hold. -/
 theorem claims_of_claimDelta (col : ℕ → K) {tau out input : List E}
-    (hz : ZeroOn (claimDelta h col tau out input) [] keccakWordBits) :
+    (hz : ∀ u < keccakOutputWords + keccakInputWords, claimDelta h col tau out input u = 0) :
     outClaimsTrueMid h col tau out ∧ inClaimsTrue h col tau input := by
-  obtain ⟨-, -, c3, c4⟩ := claims_consts
-  rw [zeroOn_nil] at hz
   refine ⟨fun w hw ↦ ?_, fun v hv ↦ ?_⟩
   · have := hz w (by omega)
-    simp only [claimDelta, win] at this
-    rw [ite_eq_left (by omega), ite_eq_right (by omega), add_zero, Nat.sub_zero] at this
+    rw [claimDelta, ite_eq_left hw] at this
     exact (Guest.Value.e_add_eq_zero_iff.1 this).symm
-  · have := hz (keccakInputBase + v) (by omega)
-    simp only [claimDelta, win] at this
-    rw [ite_eq_right (by omega), ite_eq_left (by omega), zero_add,
-      Nat.add_sub_cancel_left] at this
+  · have := hz (keccakOutputWords + v) (by omega)
+    rw [claimDelta, ite_eq_right (by omega), Nat.add_sub_cancel_left] at this
     exact (Guest.Value.e_add_eq_zero_iff.1 this).symm
 
 /-- No mismatch: the middle state agrees. -/
 theorem midAgree_of_midT (col : ℕ → K) {tau : List E}
-    (hz : ZeroOn (midT h col tau) [] keccakWordBits) :
-    midAgree h col tau := by
-  obtain ⟨-, -, c3, c4⟩ := claims_consts
-  rw [zeroOn_nil] at hz
-  intro w hw
-  have := hz w (by omega)
-  simp only [midT, win] at this
-  rw [ite_eq_left (by omega), Nat.sub_zero] at this
-  exact Guest.Value.e_add_eq_zero_iff.1 this
+    (hz : ∀ w < keccakOutputWords, midT h col tau w = 0) : midAgree h col tau :=
+  fun w hw ↦ Guest.Value.e_add_eq_zero_iff.1 (hz w hw)
 
 /-- The output's bit weights read the output words. -/
 theorem wSum_outputWeights (pt words : List E) (st : ℕ → KeccakState) :
@@ -242,90 +246,55 @@ theorem wSum_outputWeights (pt words : List E) (st : ℕ → KeccakState) :
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun _ _ ↦ Finset.sum_congr rfl fun _ _ ↦ by ring
 
-/-- **Bound to the challenges, the claims' test is the reduction's output and input claims**: a
+/-- **Bound to the challenge, the claims' test is the reduction's output and input claims**: a
 candidate whose output and input words give the batched claims passes it. -/
-theorem claimDelta_of_true (col : ℕ → K) {tau out input a : List E} (ha : a.length = keccakWordBits)
+theorem claimDelta_of_true (col : ℕ → K) {tau out input : List E} {rWord : E}
     (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords)
-    (ho : OutTrue h col tau (keccakOutputWeights (outWeights a), dot (outWeights a) out))
-    (hi : InTrue h col tau (inWeights a, dot (inWeights a) input)) :
-    ZeroOn (claimDelta h col tau out input) a keccakWordBits := by
-  obtain ⟨-, -, c3, c4⟩ := claims_consts
-  rw [zeroOn_full _ ha]
-  rw [OutTrue, wSum_outputWeights] at ho
-  rw [InTrue, InComb] at hi
-  have hO : ∑ w ∈ range keccakOutputWords, (outWeights a).getD w 0 *
-      stepMle h tau (fun x ↦ outWord (segState h col 1 12 x) w) =
-      ∑ w ∈ range keccakOutputWords, eqAt a (0 + w) *
-        stepMle h tau (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w) :=
-    Finset.sum_congr rfl fun w hw ↦ by
-      rw [getD_window ha (by omega) (Finset.mem_range.1 hw)]; rfl
-  have hI : ∑ v ∈ range keccakInputWords, (inWeights a).getD v 0 *
-      stepMle h tau (fun x ↦ inWord h col x v) =
-      ∑ v ∈ range keccakInputWords, eqAt a (keccakInputBase + v) *
-        stepMle h tau (fun x ↦ inWord h col x v) :=
-    Finset.sum_congr rfl fun v hv ↦ by
-      rw [getD_window ha (by omega) (Finset.mem_range.1 hv)]
-  rw [hO, dot_window ha (by omega) hout] at ho
-  rw [hI, dot_window ha (by omega) hin] at hi
-  simp only [claimDelta, mul_add, Finset.sum_add_distrib]
-  rw [sum_win _ (by omega), sum_win _ (by omega)]
-  simp only [mul_add, Finset.sum_add_distrib]
-  rw [ho, hi]
+    (ho : OutTrue h col tau (keccakOutputWeights (outWeights rWord), dot (outWeights rWord) out))
+    (hi : InTrue h col tau (inWeights rWord, dot (inWeights rWord) input)) :
+    powSum (claimDelta h col tau out input) (keccakOutputWords + keccakInputWords) rWord = 0 := by
+  rw [OutTrue, wSum_outputWeights, sum_outWeights, dot_outWeights rWord hout] at ho
+  simp only [segState, Nat.mul_one] at ho
+  rw [InTrue, InComb, dot_inWeights rWord hin,
+    Finset.sum_congr rfl fun v hv ↦ by rw [inWeights_getD rWord (Finset.mem_range.1 hv)]] at hi
+  have e1 : ∀ w ∈ range keccakOutputWords, claimDelta h col tau out input w * rWord ^ w =
+      rWord ^ w * out.getD w 0 +
+        rWord ^ w * stepMle h tau (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w) :=
+    fun w hw ↦ by rw [claimDelta, ite_eq_left (Finset.mem_range.1 hw)]; ring
+  have e2 : ∀ v ∈ range keccakInputWords,
+      claimDelta h col tau out input (keccakOutputWords + v) * rWord ^ (keccakOutputWords + v) =
+        rWord ^ (keccakOutputWords + v) * input.getD v 0 +
+          rWord ^ (keccakOutputWords + v) * stepMle h tau (fun x ↦ inWord h col x v) := fun v _ ↦ by
+    rw [claimDelta, ite_eq_right (by omega), Nat.add_sub_cancel_left]; ring
+  rw [powSum, Finset.sum_range_add, Finset.sum_congr rfl e1, Finset.sum_congr rfl e2,
+    Finset.sum_add_distrib, Finset.sum_add_distrib, ho, hi]
   linear_combination (CharTwo.two_eq_zero (R := E)) *
-    (∑ v ∈ range keccakOutputWords, eqAt a (0 + v) * out.getD v 0 +
-      ∑ v ∈ range keccakInputWords, eqAt a (keccakInputBase + v) * input.getD v 0)
+    (∑ w ∈ range keccakOutputWords, rWord ^ w * out.getD w 0 +
+      ∑ v ∈ range keccakInputWords, rWord ^ (keccakOutputWords + v) * input.getD v 0)
 
-/-- **Bound to the challenges, the middle state's test is the reduction's agreement.** -/
-theorem midT_of_true (col : ℕ → K) {tau a : List E} (ha : a.length = keccakWordBits)
-    (hm : MidTrue h col tau (keccakOutputWeights (outWeights a))) :
-    ZeroOn (midT h col tau) a keccakWordBits := by
-  obtain ⟨-, -, c3, c4⟩ := claims_consts
-  rw [zeroOn_full _ ha]
-  rw [MidTrue, wSum_outputWeights, wSum_outputWeights] at hm
-  have hw : ∀ w ∈ range keccakOutputWords, (outWeights a).getD w 0 = eqAt a (0 + w) :=
-    fun w hw ↦ getD_window ha (by omega) (Finset.mem_range.1 hw)
-  have e1 : ∑ w ∈ range keccakOutputWords, (outWeights a).getD w 0 *
-      stepMle h tau (fun x ↦ outWord (segState h col 0 12 x) w) =
-      ∑ w ∈ range keccakOutputWords, eqAt a (0 + w) *
-        stepMle h tau (fun x ↦ outWord (roundsFrom 0 12 (inState h col 0 x)) w) :=
-    Finset.sum_congr rfl fun w hw' ↦ by rw [hw w hw']; rfl
-  have e2 : ∑ w ∈ range keccakOutputWords, (outWeights a).getD w 0 *
-      stepMle h tau (fun x ↦ outWord (inState h col 1 x) w) =
-      ∑ w ∈ range keccakOutputWords, eqAt a (0 + w) *
-        stepMle h tau (fun x ↦ outWord (inState h col 1 x) w) :=
-    Finset.sum_congr rfl fun w hw' ↦ by rw [hw w hw']
-  rw [e1, e2] at hm
-  simp only [midT]
-  rw [sum_win _ (by omega)]
-  simp only [mul_add, Finset.sum_add_distrib]
-  exact Guest.Value.e_add_eq_zero_iff.2 hm
+/-- **Bound to the challenge, the middle state's test is the reduction's agreement.** -/
+theorem midT_of_true (col : ℕ → K) {tau : List E} {rWord : E}
+    (hm : MidTrue h col tau (keccakOutputWeights (outWeights rWord))) :
+    powSum (midT h col tau) keccakOutputWords rWord = 0 := by
+  rw [MidTrue, wSum_outputWeights, wSum_outputWeights, sum_outWeights, sum_outWeights] at hm
+  simp only [segState, Nat.mul_zero] at hm
+  rw [powSum, ← Guest.Value.e_add_eq_zero_iff.2 hm, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun w _ ↦ by rw [midT]; ring
 
-theorem batchLead_eq (L₀ n : ℕ) :
-    (∑ i ∈ range n, (L₀ : ℝ≥0∞) * ztE n (0 + i)) = (L₀ : ℝ≥0∞) * errE n := by
-  have e : ∀ i ∈ range n, (L₀ : ℝ≥0∞) * ztE n (0 + i) = (L₀ : ℝ≥0∞) * errE 1 := fun i hi ↦ by
-    rw [ztE, zero_add, ite_eq_left (Finset.mem_range.1 hi)]
-  rw [Finset.sum_congr rfl e, Finset.sum_const, Finset.card_range, nsmul_eq_mul, errE, errE,
-    Nat.cast_one, one_mul]
-  ring
-
-omit [Finite β] in
-/-- The escape of a batching challenge: the claims' test and the middle state's, `1/|E|` each, in
-separate states. -/
-theorem batch_escape (δ μ : β → ℕ → E) (R : β → Prop) (acc : List E) (q : β)
-    (hq : ¬ (ZeroOn (δ q) acc keccakWordBits ∧ ZeroOn (μ q) acc keccakWordBits ∧ R q)) :
-    avgE (fun c ↦ indE (ZeroOn (δ q) (acc ++ [c]) keccakWordBits ∧
-      ZeroOn (μ q) (acc ++ [c]) keccakWordBits ∧ R q)) ≤
-      ztE keccakWordBits acc.length := by
-  unfold ztE
-  split_ifs with hn
-  · by_cases hR : R q
-    · by_cases hz : ZeroOn (δ q) acc keccakWordBits
-      · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.2.1).trans
-          (zeroOn_escape (μ q) hn fun hb ↦ hq ⟨hz, hb, hR⟩)
-      · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.1).trans (zeroOn_escape (δ q) hn hz)
-    · exact (avgE_mono fun c ↦ indE_mono (q := False) fun h ↦ hR h.2.2).trans
-        ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)
-  · exact avgE_indE_le_one _
+/-- The escape of the batching challenge: the claims' test and the middle state's, polynomials of
+degree `62` and `35` in `rWord`, `62/|E|`. -/
+theorem batch_escape {δ μ : ℕ → E} {P : Prop}
+    (hq : ¬ ((∀ u < keccakOutputWords + keccakInputWords, δ u = 0) ∧
+      (∀ w < keccakOutputWords, μ w = 0) ∧ P)) :
+    avgE (fun rWord ↦ indE (powSum δ (keccakOutputWords + keccakInputWords) rWord = 0 ∧
+      powSum μ keccakOutputWords rWord = 0 ∧ P)) ≤ errE 62 := by
+  by_cases hP : P
+  · by_cases hz : ∀ u < keccakOutputWords + keccakInputWords, δ u = 0
+    · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.2.1).trans
+        (powSum_escape (by decide) fun hm ↦ hq ⟨hz, hm, hP⟩)
+    · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.1).trans (powSum_escape (by decide) hz)
+  · exact (avgE_mono fun c ↦ indE_mono (q := False) fun h ↦ hP h.2.2).trans
+      ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)
 
 /-- The batch's precondition: the table's claims at `tau`, and the middle state's agreement. -/
 def ClaimsPre (C : List Ev → Set β) (qk : β → ℕ → K) (R : β → Prop) (tau out input : List E)
@@ -340,41 +309,43 @@ def ClaimsPost (C : List Ev → Set β) (qk : β → ℕ → K) (R : β → Prop
     InTrue h (qk q) tau r.2 ∧ R q) hist
 
 omit [Finite β] in
-/-- Bound to the challenges `a`, the two tests give the reduction's precondition. -/
-theorem claimsPost_of {qk : β → ℕ → K} {R : β → Prop} {tau out input a : List E}
-    (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords)
-    (ha : a.length = keccakWordBits) {hist : List Ev}
-    (hd : Doomed C (fun q ↦ ZeroOn (claimDelta h (qk q) tau out input) a keccakWordBits ∧
-      ZeroOn (midT h (qk q) tau) a keccakWordBits ∧ R q) hist) :
-    ClaimsPost h C qk R tau ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
-      (inWeights a, dot (inWeights a) input)) hist := by
+/-- Bound to the challenge `rWord`, the two tests give the reduction's precondition. -/
+theorem claimsPost_of {qk : β → ℕ → K} {R : β → Prop} {tau out input : List E} {rWord : E}
+    (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords) {hist : List Ev}
+    (hd : Doomed C (fun q ↦
+      powSum (claimDelta h (qk q) tau out input) (keccakOutputWords + keccakInputWords) rWord = 0 ∧
+        powSum (midT h (qk q) tau) keccakOutputWords rWord = 0 ∧ R q) hist) :
+    ClaimsPost h C qk R tau ((keccakOutputWeights (outWeights rWord), dot (outWeights rWord) out),
+      (inWeights rWord, dot (inWeights rWord) input)) hist := by
   dsimp only [ClaimsPost]
-  refine ⟨keccakOutputWeights_length (outWeights a), Doomed.mono hd fun q hq ↦ ?_⟩
+  refine ⟨keccakOutputWeights_length (outWeights rWord), Doomed.mono hd fun q hq ↦ ?_⟩
   obtain ⟨ho, hm, hi, hR⟩ := hq
-  exact ⟨claimDelta_of_true h (qk q) ha hout hin ho hi, midT_of_true h (qk q) ha hm, hR⟩
+  exact ⟨claimDelta_of_true h (qk q) hout hin ho hi, midT_of_true h (qk q) hm, hR⟩
 
-open Classical in
 /-- **The batch of the table's claims** (`keccakClaims`): from doom of "the output and input
 words' claims hold at `tau` and the middle state agrees there" to doom of the reduction's
-precondition at `tau`. Lead `L₀·keccakWordBits/|E|`, then the follower's `T`. -/
+precondition at `tau`. Lead `L₀·62/|E|`, then the follower's `T`. -/
 noncomputable def keccakClaimsSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (qk : β → ℕ → K) (R : β → Prop) {tau out input : List E}
     (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords) :
     Spec (keccakClaims out input) (ClaimsPre h C qk R tau out input) (ClaimsPost h C qk R tau)
-      εmax ((L₀ : ℝ≥0∞) * errE keccakWordBits + T) T :=
+      εmax ((L₀ : ℝ≥0∞) * errE 62 + T) T :=
   let δ := fun q ↦ claimDelta h (qk q) tau out input
   let μ := fun q ↦ midT h (qk q) tau
   Spec.congr (keccakClaims_eq out input).symm <|
-  ((doomSampleN (εmax := εmax) (T := T) hst hcard
-    (fun acc q ↦ ZeroOn (δ q) acc keccakWordBits ∧ ZeroOn (μ q) acc keccakWordBits ∧ R q)
-    (ztE keccakWordBits) (fun acc q hq ↦ batch_escape δ μ R acc q hq) keccakWordBits []).mono
+  ((doomSample (εmax := εmax) (T := T) hst hcard
+    (fun q ↦ (∀ u < keccakOutputWords + keccakInputWords, δ q u = 0) ∧
+      (∀ w < keccakOutputWords, μ q w = 0) ∧ R q)
+    (fun rWord q ↦ powSum (δ q) (keccakOutputWords + keccakInputWords) rWord = 0 ∧
+      powSum (μ q) keccakOutputWords rWord = 0 ∧ R q)
+    (errE 62) fun _ hq ↦ batch_escape hq).mono
     (fun _ hd ↦ Doomed.mono hd fun q ⟨hz, hm, hR⟩ ↦
       ⟨claims_of_claimDelta h (qk q) hz, midAgree_of_midT h (qk q) hm, hR⟩)
-    (fun _ _ h' ↦ h') le_rfl (by simp only [List.length_nil, batchLead_eq, le_refl]) le_rfl).bind' fun a ↦
+    (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind' fun rWord ↦
   (Spec.ret (Post := ClaimsPost h C qk R tau)
-      ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
-        (inWeights a, dot (inWeights a) input))).mono
-    (fun _ hp ↦ claimsPost_of h hout hin hp.1 hp.2)
+      ((keccakOutputWeights (outWeights rWord), dot (outWeights rWord) out),
+        (inWeights rWord, dot (inWeights rWord) input))).mono
+    (fun _ hp ↦ claimsPost_of h hout hin hp)
     (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
 /-! ## The phase -/
@@ -482,11 +453,11 @@ theorem claimsPre_of_phasePre {Wire : β → ColumnClaim → Prop} {qk : β → 
     · refine hW.out q pt _ j hpt h35 ((hout j h35).trans ?_)
       simp [List.getD_eq_getElem?_getD, h35, show keccakOutputWords = 36 from rfl]
     · have e := hW.inw q pt (((virtOf claims).map (·.value)).getD j 0) (j - 36) hpt
-        (by have := claims_consts.2.1; omega) ?_
+        (by have := claims_consts.2; omega) ?_
       · rwa [show 36 + (j - 36) = j by omega] at e
-      rw [hin (j - 36) (by have := claims_consts.2.1; omega)]
+      rw [hin (j - 36) (by have := claims_consts.2; omega)]
       simp [List.getD_eq_getElem?_getD, show j - 36 < keccakInputWords by
-        have := claims_consts.2.1; omega, keccakInw_sub,
+        have := claims_consts.2; omega, keccakInw_sub,
         show 36 + (j - 36) = j by omega]
   · exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
 
@@ -495,7 +466,7 @@ theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
 
 open Classical in
 /-- **The Keccak phase's specification**, for `h = P + 4` steps' variables: from `PhasePre` to
-`PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·keccakWordBits/|E|`) and the Keccak reduction
+`PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·62/|E|`) and the Keccak reduction
 (`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·92/|E|`, every pack and
 position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard ≤ L₀)
@@ -506,15 +477,15 @@ noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax)
     (claims : List ColumnClaim) :
     Spec (keccakPhaseClaims layout claims) (PhasePre (P + 4) (C := C) Wire qk claims)
-      (PhaseOut (P + 4) (C := C) Wire qk) εmax ((L₀ : ℝ≥0∞) * errE (keccakWordBits + 1)) T :=
+      (PhaseOut (P + 4) (C := C) Wire qk) εmax ((L₀ : ℝ≥0∞) * errE 63) T :=
   let point := ((virtOf claims).headD default).point
   let claims' := claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
   let R := fun q ↦ ∀ c ∈ claims', Wire q c
-  have hlead : (L₀ : ℝ≥0∞) * errE keccakWordBits + (L₀ : ℝ≥0∞) * errE 1 =
-      (L₀ : ℝ≥0∞) * errE (keccakWordBits + 1) := by
+  have hlead : (L₀ : ℝ≥0∞) * errE 62 + (L₀ : ℝ≥0∞) * errE 1 =
+      (L₀ : ℝ≥0∞) * errE 63 := by
     rw [← mul_add, errE_add]
   Spec.congr (keccakPhaseClaims_split layout claims).symm <|
-  (Spec.require (εmax := εmax) (T := (L₀ : ℝ≥0∞) * errE (keccakWordBits + 1))
+  (Spec.require (εmax := εmax) (T := (L₀ : ℝ≥0∞) * errE 63)
       (Post := fun _ hh ↦ point.length = P + 4 ∧
         ClaimsPre (P + 4) C qk R point (outOf claims) (inOf claims) hh)
       (fun _ hp hc ↦ ⟨by

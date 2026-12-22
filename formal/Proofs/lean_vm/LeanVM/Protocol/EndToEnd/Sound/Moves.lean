@@ -349,12 +349,6 @@ theorem moves_verifyGkrGrandProducts (depth : ℕ) :
   Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
     Moves.seq' (moves_gkrLayers depth _) fun _ _ ↦ Moves.pure trivial
 
-theorem moves_bytecodeShare (weights bytecodeLow : List E) :
-    Moves g False (fun _ ↦ True) (fun _ ↦ False) (bytecodeShare weights bytecodeLow) := by
-  refine Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (moves_sumcheck _ _ _) fun r _ ↦ ?_
-  obtain ⟨slotPoint, claim⟩ := r
-  exact Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
-
 /-- **The bus.** -/
 theorem moves_verifyBusBalance (layout : Layout) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout) := by
@@ -363,7 +357,7 @@ theorem moves_verifyBusBalance (layout : Layout) :
   obtain ⟨countRoot, point, treeValues⟩ := r
   refine Moves.seq' (Moves.require _) fun _ _ ↦ Moves.seq' (Moves.readN 3) fun _ _ ↦
     Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-      Moves.seq' (moves_bytecodeShare _ _) fun _ _ ↦ Moves.pure trivial
+      Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
 
 /-- **The bus with its bytecode check**, for a check that makes no prover move. -/
 theorem moves_verifyBusBalanceEv {ev : List K → List E → E → VerifierProgram Unit}
@@ -391,30 +385,30 @@ theorem moves_readSizes (bytecode : List K) :
       (readAnnouncedSizes bytecode) :=
   (moves_readSizes_le bytecode).mono (fun _ h ↦ h) id (fun _ h ↦ h.1) (fun _ h ↦ h)
 
-theorem moves_tableTerms (constraintPowers formPowers point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E),
+theorem moves_tableTerms (formPowers point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E),
       Moves g False (fun _ ↦ True) (fun _ ↦ False)
-        (tableTerms constraintPowers formPowers point rows cursor final)
-  | [], _, _ => Moves.pure trivial
-  | (table, height, forms, weight) :: rest, cursor, final =>
+        (tableTerms formPowers point rows final)
+  | [], _ => Moves.pure trivial
+  | (table, height, forms, weight) :: rest, final =>
     Moves.seq' (Moves.readN _) fun _ _ ↦
-      Moves.seq' (moves_tableTerms constraintPowers formPowers point rest _ _) fun r _ ↦ by
+      Moves.seq' (moves_tableTerms formPowers point rest _) fun r _ ↦ by
         obtain ⟨final, rows⟩ := r
         exact Moves.pure trivial
 
 theorem moves_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E) :
+    (formPowers equalityPoint : List E) (target : E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False)
-      (tableSumcheck heights busForms constraintPowers formPowers equalityPoint target) := by
+      (tableSumcheck heights busForms formPowers equalityPoint target) := by
   refine Moves.seq' (moves_sumcheck _ _ _) fun r _ ↦ ?_
   obtain ⟨challenges, claim⟩ := r
-  refine Moves.seq' (moves_tableTerms _ _ _ _ _ _) fun r _ ↦ ?_
+  refine Moves.seq' (moves_tableTerms _ _ _ _) fun r _ ↦ ?_
   obtain ⟨final, evaluations⟩ := r
   exact Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
 
 theorem moves_tablePhase (layout : Layout) (bus : BusResult) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (tablePhase layout bus) :=
-  Moves.seq' Moves.sampleE fun _ _ ↦ moves_tableSumcheck _ _ _ _ _ _
+  Moves.seq' Moves.sampleE fun _ _ ↦ moves_tableSumcheck _ _ _ _ _
 
 theorem moves_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (publicInputPhase layout publicInput) := by
@@ -461,11 +455,11 @@ theorem moves_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
   exact Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
     Moves.pure trivial
 
-/-- **The batch of the `KECCAK` table's claims**: its samples. -/
+/-- **The batch of the `KECCAK` table's claims**: its sample. -/
 theorem moves_keccakClaims (out input : List E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakClaims out input) := by
   unfold keccakClaims
-  exact Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.pure trivial
+  exact Moves.seq' Moves.sampleE fun _ _ ↦ Moves.pure trivial
 
 theorem moves_keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase layout evaluations) := by
