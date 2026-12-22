@@ -28,7 +28,7 @@ import LeanVM.KernelRfl
 
 The body is one straight run (`ch_body`, `ch_walk`): the zero record, the big frames' loop, the groups' loop, the
 tail. Its placed parts the kernel evaluates (`chPre_*`). On a memory holding the claims, its own chain buffer the
-honest one (`chainBuf W.cells nc`), the meaning holds (`chainAt_of`) and the tail returns the claims' digest
+honest one (`chainBuf nc`), the meaning holds (`chainAt_of`) and the tail returns the claims' digest
 (`claim_list_chain_completeAtTB`).
 -/
 

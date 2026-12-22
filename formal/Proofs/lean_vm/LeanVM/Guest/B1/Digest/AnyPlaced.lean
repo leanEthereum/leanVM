@@ -143,7 +143,7 @@ open LeanVM.Guest.Budget (NodeHonest)
 /-- The last claims' callee on `n` claims. -/
 noncomputable def anLastF (W : ListFns) (n : ℕ) : FnId := W.childLast.getD (lastIdx n) 0
 
-theorem cclNames_getElem! (hW : W ∈ listFnsAll) : ∀ i < 17, W.childLast[i]! = W.childLast.getD i 0 := by
+theorem childLast_getElem! (hW : W ∈ listFnsAll) : ∀ i < 17, W.childLast[i]! = W.childLast.getD i 0 := by
   rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- `child_claim_list_any`'s callees on `n` claims, its honest chain buffer at `g^c0`, its digest `[d0, d1]`: each
@@ -201,7 +201,7 @@ theorem an_flatCalls (hW : W ∈ listFnsAll) {σ : Val} {n : ℕ}
     cases Stmt.callSF σ (dStmt (anPre W)) <;> simp
   unfold flatCalls anyCalls anyLast
   rw [key, c0, c0', anPre_disp hW, show lastIdx n = n % claimGroup from rfl,
-    cclNames_getElem! hW (n % claimGroup) (by simp only [claimGroup] at hr17 ⊢; omega)]
+    childLast_getElem! hW (n % claimGroup) (by simp only [claimGroup] at hr17 ⊢; omega)]
   simp only [Stmt.callSF, hlog, Option.toList, List.nil_append, List.append_nil, List.cons_append, List.map_cons,
     List.map_nil, Main.mkCall, h0, h1]
 
@@ -332,7 +332,7 @@ theorem an_sigma (hW : W ∈ listFnsAll) {Lin : Layout} {eP rg L n c0 : ℕ} {o 
   · rw [hfc]
     simp only [anyCalls, anyLast, anKids] at ho ⊢
     have hlf : W.childLast[lastIdx n]! = anLastF W n :=
-      cclNames_getElem! hW _ (by show n % claimGroup < 17; simp only [claimGroup] at hr17 ⊢; omega)
+      childLast_getElem! hW _ (by show n % claimGroup < 17; simp only [claimGroup] at hr17 ⊢; omega)
     match outs, ho with
     | [o1, o2, o3], ⟨h1, h2, h3, _⟩ =>
       obtain ⟨h3, -⟩ := h3 rfl

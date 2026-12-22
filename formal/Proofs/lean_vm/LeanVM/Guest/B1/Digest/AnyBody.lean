@@ -121,7 +121,7 @@ theorem anPre_split (hW : W ∈ listFnsAll) : (anPre W) = dPre (anPre W) ++ dStm
 theorem anPre_noDisp (hW : W ∈ listFnsAll) : (dPre (anPre W)).all notDisp = true ∧ (dPost (anPre W)).all notDisp = true := by
   rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
-/-- The last claims' callees: `child_claim_list_last__L{k}` at `k` in `cclNames`. -/
+/-- The last claims' callees: `child_claim_list_last__L{k}` at `k` in `W.childLast`. -/
 theorem anPre_disp (hW : W ∈ listFnsAll) :
     dStmt (anPre W) = .dispatch (.n (valf% «child_claim_list_any» "rest")) W.childLast
       [.n (valf% «child_claim_list_any» "last"), .n (valf% «child_claim_list_any» "entries_ptr"),

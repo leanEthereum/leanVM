@@ -111,7 +111,7 @@ theorem mbPre_split (hW : W ∈ listFnsAll) : (mbPre W) = dPre (mbPre W) ++ dStm
 theorem mbPre_noDisp (hW : W ∈ listFnsAll) : (dPre (mbPre W)).all notDisp = true ∧ (dPost (mbPre W)).all notDisp = true := by
   rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
-/-- The last claims' callees: `child_claim_list_mono_last__L{k}` at `k` in `mlNames`. -/
+/-- The last claims' callees: `child_claim_list_mono_last__L{k}` at `k` in `W.monoLast`. -/
 theorem mbPre_disp (hW : W ∈ listFnsAll) :
     dStmt (mbPre W) = .dispatch (.n (valf% «child_claim_list_mono» "rest")) W.monoLast
       [.n (valf% «child_claim_list_mono» "last"), .n (valf% «child_claim_list_mono» "region"),

@@ -92,7 +92,7 @@ theorem monoFrameAt_honest {κ G nb c rg eP L n R j : ℕ} {cG cE base : E} {o S
 
 /-- A frame loop's loads, in order: its record's slot and entry, its claims' slots and cells, the next record's
 slot and entry, its record's state, the next record's state. -/
-def mlpLoads (nc : ℕ) (G : ℕ) : List (Tm MlName × ℕ) :=
+def mlpLoads (nc G : ℕ) : List (Tm MlName × ℕ) :=
   [(mlRec, keccakState), (mlRec, keccakState + 1)] ++
     (List.range G).flatMap (fun j => (mlCov (j + 1), j) ::
       (List.range nc).map fun c => (mlEnt nc (j + 1), nc * j + c)) ++
@@ -100,11 +100,11 @@ def mlpLoads (nc : ℕ) (G : ℕ) : List (Tm MlName × ℕ) :=
     (List.range keccakState).map (fun c => (mlRec, c)) ++ (List.range keccakState).map (fun c => (mlRec, monoRec + c))
 
 /-- A frame loop's gap hints: claim `j`'s at value `cmGap + cmStride j`. -/
-def mlpGapPos (nc : ℕ) (G : ℕ) : List (ℕ × MlName) := (List.range G).map fun j => (cmGap + cmStride nc * j, .gap j)
+def mlpGapPos (nc G : ℕ) : List (ℕ × MlName) := (List.range G).map fun j => (cmGap + cmStride nc * j, .gap j)
 
 /-- The checks of a frame loop's core function `fn` (`G` claims a frame) against its map `m`: a `mul_range`
 helper of unplaced atoms, its loads `mlpLoads G`, its hints the gaps at `mlpGapPos G`. -/
-def mlpOk (nc : ℕ) (G : ℕ) (fn : Fn) (f : FnId) (m : Map MlName) : Bool :=
+def mlpOk (nc G : ℕ) (fn : Fn) (f : FnId) (m : Map MlName) : Bool :=
   loopShapeF fn f && (loopPre fn).all isAtomS && (atomsIn (loopPre fn)).all atomUnplaced &&
     ownersAt m (mlpGapPos nc G) &&
     mapLoadsOk m ((loopPre fn).filterMap B1.Stmt.loadS) (mlpLoads nc G) &&

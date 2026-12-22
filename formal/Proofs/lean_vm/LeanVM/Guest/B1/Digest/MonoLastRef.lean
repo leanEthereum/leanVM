@@ -19,8 +19,8 @@ import Mathlib.Data.List.GetD
 table entry `ent0` the record `rec` holds after its state (`rec[g^KECCAK_STATE]`, the next). For
 `k = 0` the padding block continuing the state of the record (`recLoads`), and the walk ends at
 `cov0`. Else `child_claims_mono` walks `k` claims by hinted gaps `gap j`, each read through
-(`assert_gpow`): claim `j`'s coverage slot `covW (j + 1) · g^j` holds `mark` and its `CLAIM_CELLS`
-cells are read at `entW nc (j + 1) · g^(CLAIM_CELLS j + c)`; they are hashed continuing the record's state; the walk ends at `covW k · g^k`. Last, the walk's end is `q · region` for a `q` range checked
+(`assert_gpow`): claim `j`'s coverage slot `covW (j + 1) · g^j` holds `mark` and its `nc`
+cells are read at `entW nc (j + 1) · g^(nc j + c)`; they are hashed continuing the record's state; the walk ends at `covW k · g^k`. Last, the walk's end is `q · region` for a `q` range checked
 against `limit_g`. `cmlRef_sem` is its meaning `MonoLastM nc`.
 -/
 
@@ -72,14 +72,14 @@ def cmlCov : ℕ → Tm CmName
   | 0 => .v .cov0
   | j + 1 => .mul (cmlCov j) (.v (.gap j))
 
-/-- The walk's table entry after `j` claims (`gap ** CLAIM_CELLS`), as the source forms it. -/
+/-- The walk's table entry after `j` claims (`gap ** nc`), as the source forms it. -/
 def cmlEnt (nc : ℕ) : ℕ → Tm CmName
   | 0 => .v .ent0
   | j + 1 => .mul (cmlEnt nc j) ((Tm.v (.gap j)).powC nc)
 
 /-- Claim `j` of `child_claims_mono`: its gap read through, its coverage slot marked, its cells
 read. -/
-def cmlClaim (nc : ℕ) (j : ℕ) : List (Cmd CmName) :=
+def cmlClaim (nc j : ℕ) : List (Cmd CmName) :=
   [.load (.v (.gt j)) (.v (.gap j)) 0, .load (.v .mark) (cmlCov (j + 1)) j] ++
     (List.range nc).map fun c =>
       .load (.v (.cell (nc * j + c))) (cmlEnt nc (j + 1)) (nc * j + c)
@@ -92,7 +92,7 @@ def cmlEnd (e : Tm CmName) : List (Cmd CmName) :=
   [.eq e (.mul (.v .q) (.v .reg)), .range (.v .q) (.v .ry) (.v .rt1) (.v .rt2) (.v .limit)]
 
 /-- **`child_claim_list_mono_last(rec, region, mark, limit_g, k)`.** -/
-def cmlRef (nc : ℕ) (k : ℕ) : Func CmName where
+def cmlRef (nc k : ℕ) : Func CmName where
   params := [.rcd, .reg, .mark, .limit]
   body := if k = 0 then
       recLoads .rc (.v .rcd) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
@@ -117,7 +117,7 @@ def entW (nc : ℕ) (ent0 : E) (gaps : List E) : ℕ → E
   | j + 1 => entW nc ent0 gaps j * gaps.getD j 0 ^ nc
 
 /-- Claim `j` of the walk: its gap is a readable address, the coverage slot `covW (j + 1) · g^j`
-holds `mark`, and its cells are the words at `entW (j + 1) · g^(CLAIM_CELLS j + c)`. -/
+holds `mark`, and its cells are the words at `entW (j + 1) · g^(nc j + c)`. -/
 def MonoClaimAt (nc : ℕ) (rd : Reader) (cov0 ent0 mark : E) (gaps : List E) (j : ℕ) (cells : List E) :
     Prop :=
   (∃ t, LoadHolds rd (gaps.getD j 0) 0 t) ∧ LoadHolds rd (covW cov0 gaps (j + 1)) j mark ∧
@@ -127,9 +127,9 @@ def MonoClaimAt (nc : ℕ) (rd : Reader) (cov0 ent0 mark : E) (gaps : List E) (j
 /-- **`child_claim_list_mono_last(rec, region, mark, limit_g, k)`'s meaning**: the record `rec` holds
 the state `init`, then the walk's slot `cov0` (and, for `k ≠ 0`, its entry `ent0`); for `k = 0` the
 padding block from `init` writes the digest's cells and the walk ends at `cov0`; else `k` claims of
-gaps `gaps` (`MonoClaimAt`), whose `CLAIM_CELLS · k` cells are hashed from `init`, the walk ending at
+gaps `gaps` (`MonoClaimAt`), whose `nc · k` cells are hashed from `init`, the walk ending at
 `covW k · g^k`. The walk's end is `q · region` for a `q` range checked against `limit_g`. -/
-def MonoLastM (nc : ℕ) (k : ℕ) (rd : Reader) : List E → List E → Prop
+def MonoLastM (nc k : ℕ) (rd : Reader) : List E → List E → Prop
   | [rec, reg, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ cov0 ent0,
       LoadHolds rd rec keccakState cov0 ∧ (k ≠ 0 → LoadHolds rd rec (keccakState + 1) ent0) ∧
       if k = 0 then ChainR init (padCells [0] 0) 1 true [d0, d1] ∧
@@ -245,7 +245,7 @@ theorem cmlRef_fwdAt (hnc : 1 ≤ nc) {k : ℕ} (hk : k ≠ 0) {ρ : CmName → 
   · rw [← hcov k le_rfl]; simpa [Tm.eval] using hend
 
 /-- **`MonoLastM` at the gaps `gaps`.** -/
-def MonoLastAt (nc : ℕ) (k : ℕ) (rd : Reader) (gaps : List E) : List E → List E → Prop
+def MonoLastAt (nc k : ℕ) (rd : Reader) (gaps : List E) : List E → List E → Prop
   | [rec, reg, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ cov0 ent0,
       LoadHolds rd rec keccakState cov0 ∧ (k ≠ 0 → LoadHolds rd rec (keccakState + 1) ent0) ∧
       if k = 0 then ChainR init (padCells [0] 0) 1 true [d0, d1] ∧

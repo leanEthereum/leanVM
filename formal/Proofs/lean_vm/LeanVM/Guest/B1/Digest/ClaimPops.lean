@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Digest.ClaimPops
 
   The entries every valid tree of `claim_list_digest` of honest shape pops: `list_split`'s split, then the claims in
-  order, each its `CLAIM_CELLS` cells as the memory holds them.
+  order, each its `nc` cells as the memory holds them.
 -/
 
 module
@@ -29,7 +29,7 @@ import Mathlib.Tactic.Ring
 /-!
 # `claim_list_digest`'s pops
 
-* `claimPop W.cells nc rd e k`: claim `k` of a table at `g^e`, its `CLAIM_CELLS` cells read off the memory;
+* `claimPop nc rd e k`: claim `k` of a table at `g^e`, its `nc` cells read off the memory;
 * `splice_flatNE`: a run of atoms, calls and empty branches splices as its skeleton (`Main.spliceS`);
 * `list_split_pops`: a valid `list_split` pops its returns (`signers_split`);
 * `grp_pops`, `grp_pops_entry`: a frame loop of `m` claims from the counter `g^i` to `g^M` pops claims `m i ..< m M`;
@@ -54,7 +54,7 @@ variable {rd : Reader}
 
 /-! ## Claims and skeletons -/
 
-/-- **Claim `k` of a table at `g^e`**: its `CLAIM_CELLS` cells as the memory holds them. -/
+/-- **Claim `k` of a table at `g^e`**: its `nc` cells as the memory holds them. -/
 noncomputable def claimPop (nc : ℕ) (rd : Reader) (e k : ℕ) : Pop :=
   ("claims", (List.range nc).map fun c => (rd (addressOfIndex (e + nc * k + c))).getD 0)
 
@@ -84,7 +84,7 @@ theorem words_heap (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) (off len :
       (List.range len).map fun c => (rd (addressOfIndex (a + (off + c)))).getD 0 := by
   simp only [Dest.words, hp, gen_pow_eq_ofK, Main.addr_ofK]
 
-/-- A claim's hint at `p`, its cells from `CLAIM_CELLS k`. -/
+/-- A claim's hint at `p`, its cells from `nc k`. -/
 def claimHint (nc : ℕ) (p : V) (k : ℕ) : Option (String × Dest) := some ("claims", .heap p (nc * k) nc)
 
 /-- An atom, a call or a branch with empty arms. -/
@@ -167,7 +167,7 @@ def heapOf : List (String × Dest) → V
   | (_, .heap p _ _) :: _ => p
   | _ => .n 0
 
-/-- **A frame loop of `m` claims**: a loop helper of four parameters hinting `m` claims at `entries · x^(CLAIM_CELLS m)`,
+/-- **A frame loop of `m` claims**: a loop helper of four parameters hinting `m` claims at `entries · x^(nc m)`,
 `entries` its third. -/
 noncomputable def grpPopsOk (nc : ℕ) (fn : Fn) (f : FnId) (m : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 4) &&
@@ -261,7 +261,7 @@ theorem lp_ok (hW : W ∈ listFnsAll) : grpPopsOk W.cells (lpFn0 W) W.chainLoop0
 /-! ## The last claims -/
 
 /-- `claim_list_last__L{k}`: two parameters, its witness hints the `k` claims at its second. -/
-def lastPopsOk (nc : ℕ) (k : ℕ) (fn : Fn) : Bool :=
+def lastPopsOk (nc k : ℕ) (fn : Fn) : Bool :=
   match fn.params with
   | [_, b] => decide (((atomsRet fn.body).map fun p => p.1.flatMap atomWit) =
       some ((List.range k).map fun j => ("claims", Dest.heap b (nc * j) nc)))

@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 (`LeanVM.Guest.Ref.Lang`). Its record chain `chain` is a heap buffer (a hint), its first record
 written zero (`zero_state`, `zeroLoads`); `mid = chain · bigs^KECCAK_STATE`, `last = mid ·
 groups^KECCAK_STATE`, and the claims after the big frames and after the groups are at `entries ·
-bigs^(CLAIM_CELLS CLAIM_BIG)` and `· groups^(CLAIM_CELLS CLAIM_GROUP)`. The big frames' loop from
+bigs^(nc CLAIM_BIG)` and `· groups^(nc CLAIM_GROUP)`. The big frames' loop from
 `1` on `chain`, the groups' loop from `1` on `mid`, and `claim_list_tail` from `last`. Last, `bigs`,
 `groups`, `rest` and `n_g` are read through (`assert_gpow`) and `bigs^CLAIM_BIG · groups^CLAIM_GROUP ·
 rest = n_g`. `chRef_sem` is its meaning `ClaimChainM W`.
@@ -55,13 +55,13 @@ instance : Coded ChName where
 /-- `mid = chain · bigs^KECCAK_STATE`. -/
 def chMid : Tm ChName := .mul (.v .chain) ((Tm.v .b).powC keccakState)
 
-/-- The claims after the big frames, `entries · bigs^(CLAIM_CELLS CLAIM_BIG)`. -/
+/-- The claims after the big frames, `entries · bigs^(nc CLAIM_BIG)`. -/
 def chMidE (nc : ℕ) : Tm ChName := .mul (.v .e) ((Tm.v .b).powC (nc * claimBig))
 
 /-- `last = mid · groups^KECCAK_STATE`. -/
 def chLast : Tm ChName := .mul chMid ((Tm.v .g).powC keccakState)
 
-/-- The claims after the groups, `mid_entries · groups^(CLAIM_CELLS CLAIM_GROUP)`. -/
+/-- The claims after the groups, `mid_entries · groups^(nc CLAIM_GROUP)`. -/
 def chLastE (nc : ℕ) : Tm ChName := .mul (chMidE nc) ((Tm.v .g).powC (nc * claimGroup))
 
 /-- `1`. -/

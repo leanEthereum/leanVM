@@ -18,9 +18,12 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The claim lists' digests: meanings
 
+The list functions are compiled at two entry sizes (`ListFns.lean`). A meaning takes the cells of an entry, `nc`,
+and the statements that the core IR computes it are stated at each compiled size.
+
 | function | meaning |
 | --- | --- |
-| `claim_list_digest` | Keccak-256 of the cells of the list, `CLAIM_CELLS` a claim (`claimListDigest`) |
+| `claim_list_digest` | Keccak-256 of the cells of the list, `nc` an entry |
 | `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`), each claim canonical |
 -/
 
@@ -37,10 +40,10 @@ abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 /-- `MONO_REC`: a gap walk's record, the state's cells then the coverage slot and the table entry. -/
 abbrev monoRec : ℕ := guest_const% MONO_REC
 
-/-- The whole Keccak blocks a big frame's `CLAIM_CELLS · CLAIM_BIG` cells fill. -/
+/-- The whole Keccak blocks a big frame's `nc · CLAIM_BIG` cells fill. -/
 abbrev bigBlocks (nc : ℕ) : ℕ := 16 * (nc * claimBig) / rate
 
-/-- The whole Keccak blocks a group frame's `CLAIM_CELLS · CLAIM_GROUP` cells fill. -/
+/-- The whole Keccak blocks a group frame's `nc · CLAIM_GROUP` cells fill. -/
 abbrev groupBlocks (nc : ℕ) : ℕ := 16 * (nc * claimGroup) / rate
 
 /-- A big frame's blocks: sixteen for a cell of an entry. -/
@@ -93,7 +96,7 @@ def MeaningClaimListDigest (nc : ℕ) (rd : Reader) : List E → List E → Prop
   | [entries, ng], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut nc rd entries n rets
   | _, _ => False
 
-/-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
+/-- `claim_list_digest`'s core IR gives its meaning, on a memory image, at each compiled entry size. -/
 def claim_list_digest_sound_Spec : Prop :=
   ∀ W ∈ listFnsAll, ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd W.digest args rets → MeaningClaimListDigest W.cells rd args rets
@@ -127,13 +130,13 @@ def MeaningChildClaimListDigest (nc : ℕ) (rd : Reader) : List E → List E →
       ng = gen ^ n → ChildListOut nc rd entries region base limit n rets
   | _, _ => False
 
-/-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image. -/
+/-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image, at each compiled entry size. -/
 def child_claim_list_digest_sound_Spec : Prop :=
   ∀ W ∈ listFnsAll, ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd W.childDigest args rets →
       MeaningChildClaimListDigest W.cells rd args rets
 
-/-! ## The functions, found -/
+
 
 end
 end LeanVM.Guest.B1.Digest

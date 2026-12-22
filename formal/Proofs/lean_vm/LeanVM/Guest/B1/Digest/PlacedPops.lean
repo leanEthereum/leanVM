@@ -260,7 +260,7 @@ theorem spliceS_nones {rd : Reader} {σ : Val} : ∀ (r : ℕ) (ks : List (List 
 variable {X : Type} [DecidableEq X]
 
 /-- `q`, a load of claim `j < k`: its coverage slot `reg · off j` at `0`, or its cells at
-`ent · (off j)^CLAIM_CELLS`. -/
+`ent · (off j)^nc`. -/
 noncomputable def claimLoadB (nc : ℕ) (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (q : V × ℕ) : Bool :=
   (List.range k).any fun j =>
     (Tm.eqb (m.h q.1) (.mul (.v reg) (.v (off j))) && q.2 == 0) ||
@@ -273,7 +273,7 @@ noncomputable def loadsB (nc : ℕ) (m : Map X) (reg ent : X) (off : ℕ → X) 
   ls.all fun q => claimLoadB nc m reg ent off k q || bs.any fun b => Tm.eqb (m.h q.1) b.1 && q.2 == b.2
 
 /-- **The loads' addresses** at a valuation of the names: claim `j`'s slot `g^(rg + o (s + j))`, its
-cells from `g^(eP + CLAIM_CELLS · o (s + j))`, or a base's. -/
+cells from `g^(eP + nc · o (s + j))`, or a base's. -/
 theorem loadsB_sound (hnc : 1 ≤ nc) {m : Map X} {reg ent : X} {off : ℕ → X} {k : ℕ} {bs : List (Tm X × ℕ)}
     {ls : List (V × ℕ)} (h : loadsB nc m reg ent off k bs ls = true) {ρ : X → E} {rg eP s : ℕ}
     {o : ℕ → ℕ} (hreg : ρ reg = gen ^ rg) (hent : ρ ent = gen ^ eP)

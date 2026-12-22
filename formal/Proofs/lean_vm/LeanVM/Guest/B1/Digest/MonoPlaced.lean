@@ -53,7 +53,7 @@ variable {nc : ℕ} {W : ListFns}
 /-- The last claims' callee on `n` claims. -/
 noncomputable def mbLastF (W : ListFns) (n : ℕ) : FnId := W.monoLast.getD (lastIdx n) 0
 
-theorem mlNames_getElem! (hW : W ∈ listFnsAll) : ∀ i < 17, W.monoLast[i]! = W.monoLast.getD i 0 := by
+theorem monoLast_getElem! (hW : W ∈ listFnsAll) : ∀ i < 17, W.monoLast[i]! = W.monoLast.getD i 0 := by
   rcases W.eq_of_mem hW with rfl | rfl <;> decide +kernel
 
 /-- `child_claim_list_mono`'s callees on `n` claims, its honest chain buffer at `g^c0`, its digest `[d0, d1]`: each
@@ -193,7 +193,7 @@ theorem mb_flatCalls (hW : W ∈ listFnsAll) {σ : Val} {n : ℕ}
     cases Stmt.callSF σ (dStmt (mbPre W)) <;> simp
   unfold flatCalls monoCalls monoLast
   rw [key, c0, c0', mbPre_disp hW, show lastIdx n = n % claimGroup from rfl,
-    mlNames_getElem! hW (n % claimGroup) (by simp only [claimGroup] at hr17 ⊢; omega)]
+    monoLast_getElem! hW (n % claimGroup) (by simp only [claimGroup] at hr17 ⊢; omega)]
   simp only [Stmt.callSF, hlog, Option.toList, List.nil_append, List.append_nil, List.cons_append, List.map_cons,
     List.map_nil, Main.mkCall, h0, h1]
 
@@ -263,7 +263,7 @@ theorem mb_sigma (hW : W ∈ listFnsAll) {Lin : Layout} {eP rg L n c0 : ℕ} {o 
   · rw [hfc]
     simp only [monoCalls, monoLast, monoKids] at ho ⊢
     have hlf : W.monoLast[lastIdx n]! = mbLastF W n :=
-      mlNames_getElem! hW _ (by show n % claimGroup < 17; simp only [claimGroup] at hr17 ⊢; omega)
+      monoLast_getElem! hW _ (by show n % claimGroup < 17; simp only [claimGroup] at hr17 ⊢; omega)
     match outs, ho with
     | [o1, o2, o3], ⟨h1, h2, h3, _⟩ =>
       obtain ⟨h3, -⟩ := h3 rfl

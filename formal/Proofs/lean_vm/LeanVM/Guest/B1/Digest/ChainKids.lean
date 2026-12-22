@@ -67,7 +67,7 @@ group. -/
 def recClaims (a q : ℕ) : ℕ := claimBig * min q a + claimGroup * (q - min q a)
 
 /-- The whole blocks before record `q`: `bigBlocks` a big frame, `groupBlocks` a group. -/
-def recBlocks (nc : ℕ) (a q : ℕ) : ℕ := (bigBlocks nc) * min q a + (groupBlocks nc) * (q - min q a)
+def recBlocks (nc a q : ℕ) : ℕ := (bigBlocks nc) * min q a + (groupBlocks nc) * (q - min q a)
 
 theorem recClaims_le {a q : ℕ} (h : q ≤ a) : recClaims a q = claimBig * q := by
   simp [recClaims, Nat.min_eq_left h]
@@ -124,7 +124,7 @@ theorem frameBlocks_eq {G nb S0 B0 : ℕ} (hB : 16 * (nc * G) = rate * nb) (hSB 
 
 /-- **Frame `j` of a claim-list loop on the honest memory**: `G` claims in `nb` blocks a frame, the records of
 `g^c` from `j` holding the states after `S0 + G j` claims (`B0 + nb j` blocks) of the cells at `g^eP`, the loop's
-claims at `g^e`, `CLAIM_CELLS · (S0 + G j)` cells past `g^eP`. -/
+claims at `g^e`, `nc · (S0 + G j)` cells past `g^eP`. -/
 theorem loopFrame_buf {G nb c e eP S0 B0 j : ℕ} {cells : List E} (hB : 16 * (nc * G) = rate * nb)
     (hnb : 0 < nb) (hSB : 16 * (nc * S0) = rate * B0)
     (hin : RecState rd (gen ^ (c + keccakState * j))
@@ -232,7 +232,7 @@ def LoopRecs (nc : ℕ) (rd : Reader) (G nb c S0 B0 k m : ℕ) (cells : List E) 
     (absorbChunks (B0 + nb * j) zeroState (cellsBytes (cells.take (nc * (S0 + G * j)))))
 
 /-- **A claim-list loop from `g^k` to `g^m` on the honest memory**: the cells at `g^eP`, the loop's claims from
-`CLAIM_CELLS · S0` cells past them, its records the honest ones (`LoopRecs`). -/
+`nc · S0` cells past them, its records the honest ones (`LoopRecs`). -/
 theorem loop_rel {f : FnId} {G nb : ℕ}
     (hiff : ∀ rd k n e c, coreProgram.Rel rd f [gen ^ k, n, e, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧

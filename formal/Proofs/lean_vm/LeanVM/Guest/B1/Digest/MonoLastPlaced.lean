@@ -193,13 +193,13 @@ theorem sat_of_mem {X : Type} {ρ : X → E} {c : Cmd X} :
 def mlRecLoads : List (Tm CmName × ℕ) := (List.range keccakState).map fun c => (.v .rcd, c)
 
 /-- The claims' loads: claim `j`'s slot and cells. -/
-def mlClaimLoads (nc : ℕ) (k : ℕ) : List (Tm CmName × ℕ) :=
+def mlClaimLoads (nc k : ℕ) : List (Tm CmName × ℕ) :=
   (List.range k).flatMap fun j => (cmlCov (j + 1), j) ::
     (List.range nc).map fun c => (cmlEnt nc (j + 1), nc * j + c)
 
 /-- `child_claim_list_mono_last__L{k}`'s loads, in order: for no claims the record's cells then its slot; else its
 slot and entry, the claims' slots and cells, the record's cells. -/
-def mlLoads (nc : ℕ) (k : ℕ) : List (Tm CmName × ℕ) :=
+def mlLoads (nc k : ℕ) : List (Tm CmName × ℕ) :=
   if k = 0 then mlRecLoads ++ [(.v .rcd, keccakState)]
   else [(.v .rcd, keccakState), (.v .rcd, keccakState + 1)] ++ mlClaimLoads nc k ++ mlRecLoads
 
@@ -221,11 +221,11 @@ theorem mem_mlLoads {k : ℕ} {e : Tm CmName × ℕ} (h : e ∈ mlLoads nc k) :
     · exact Or.inl (hr h)
 
 /-- `child_claim_list_mono_last__L{k}`'s gap hints: claim `j`'s at value `mlGap + mlStride j`. -/
-def mlGapPos (nc : ℕ) (k : ℕ) : List (ℕ × CmName) := (List.range k).map fun j => (mlGap + mlStride nc * j, .gap j)
+def mlGapPos (nc k : ℕ) : List (ℕ × CmName) := (List.range k).map fun j => (mlGap + mlStride nc * j, .gap j)
 
 /-- The checks of `child_claim_list_mono_last__L{k}`'s core function `fn` against its map `m`: atoms then a return,
 none placing a buffer or an address, its loads `mlLoads k`, its hints the gaps at `mlGapPos k`. -/
-def mlOk (nc : ℕ) (k : ℕ) (fn : Fn) (m : Map CmName) : Bool :=
+def mlOk (nc k : ℕ) (fn : Fn) (m : Map CmName) : Bool :=
   match atomsRet fn.body with
   | some (as, _) => as.all (fun a => !atomAllocB a) && decide (as.filterMap atomAddr? = []) &&
       ownersAt m (mlGapPos nc k) && mapLoadsOk m (as.filterMap atomLoad?) (mlLoads nc k) &&

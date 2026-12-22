@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 Claim `j` of a frame moves the walk's slot `P` on by its hinted gap `g^e`, `e < 2^32` (read
 through: `load_gpow`), and sits at slot `P + e + j`. From an offset `O` the slots `os` strictly
 increase in `[O, O')` (`MonoWalk O os O'`), each marked in the region's coverage slot, its
-`CLAIM_CELLS` cells read at `entries · g^(CLAIM_CELLS o)` (`MonoAt nc`). Record `q` of a chain,
+`nc` cells read at `entries · g^(nc o)` (`MonoAt nc`). Record `q` of a chain,
 `chain · g^(MONO_REC q)` (`monoRecAt`), holds the walk's slot and entry at an offset (`RecOk nc`) and
 the cells of the sponge after the claims before it (`RecState`).
 
@@ -108,7 +108,7 @@ theorem MonoWalk.lt_order {os : List ℕ} {O : ℕ} (hw : MonoWalk 0 os O) (hn :
 variable {rd : Reader}
 
 /-- **The claims of a walk**: claim `j` at slot `os j`, the mark in the region's coverage slot, its
-`CLAIM_CELLS` cells at `entries · g^(CLAIM_CELLS · os j)`. -/
+`nc` cells at `entries · g^(nc · os j)`. -/
 def MonoAt (nc : ℕ) (rd : Reader) (region entries mark : E) (os : List ℕ) (cells : List E) : Prop :=
   cells.length = nc * os.length ∧ ∀ j < os.length, LoadHolds rd region (os.getD j 0) mark ∧
     ∀ c < nc, LoadHolds rd entries (nc * os.getD j 0 + c)
@@ -149,7 +149,7 @@ theorem ne_zero_of_load (hm : MemOk rd) {p v : E} {o : ℕ} (h : LoadHolds rd p 
 /-! ## A frame's claims -/
 
 /-- **A frame's claims walk**: from the slot `region · g^O` and the entry
-`entries · g^(CLAIM_CELLS O)`, `G` claims (`MonoClaimAt`) sit at slots `os` walking from `O` to
+`entries · g^(nc O)`, `G` claims (`MonoClaimAt`) sit at slots `os` walking from `O` to
 `P + G`, the walk's pointers then at `P`. -/
 theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps cells : List E}
     {G O : ℕ} (hl : cells.length = nc * G)
@@ -216,7 +216,7 @@ theorem monoRecAt_add (chain : E) (a q : ℕ) :
   rw [monoRecAt, monoRecAt, monoRecAt, pow_add, mul_pow, mul_assoc]
 
 /-- **A record holds the walk's slot and entry at offset `O`**: `region · g^O` and
-`entries · g^(CLAIM_CELLS O)` in its cells `KECCAK_STATE` and the next. -/
+`entries · g^(nc O)` in its cells `KECCAK_STATE` and the next. -/
 def RecOk (nc : ℕ) (rd : Reader) (rec region entries : E) (O : ℕ) : Prop :=
   LoadHolds rd rec keccakState (region * gen ^ O) ∧
     LoadHolds rd rec (keccakState + 1) (entries * gen ^ (nc * O))

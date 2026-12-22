@@ -53,13 +53,13 @@ theorem startOf_last (n : ℕ) : startOf n (bigsOf n + groupsOf n) = n - n % cla
 
 /-- Word `i` of the honest chain buffer: in record `i / MONO_REC`, the state after its frame's claims, then the
 slot and entry after them. -/
-noncomputable def recWord (nc : ℕ) (n : ℕ) (o : ℕ → ℕ) (rg eP : ℕ) (cells : List E) (i : ℕ) : E :=
+noncomputable def recWord (nc n : ℕ) (o : ℕ → ℕ) (rg eP : ℕ) (cells : List E) (i : ℕ) : E :=
   if i % monoRec = keccakState then gen ^ (rg + mStart o (startOf n (i / monoRec)))
   else if i % monoRec = keccakState + 1 then gen ^ (eP + nc * mStart o (startOf n (i / monoRec)))
   else (honestRec nc cells (bigsOf n) (i / monoRec)).getD (i % monoRec) 0
 
 /-- **The honest chain buffer**, a record a frame. -/
-noncomputable def monoBuf (nc : ℕ) (n : ℕ) (o : ℕ → ℕ) (rg eP : ℕ) (cells : List E) : List E :=
+noncomputable def monoBuf (nc n : ℕ) (o : ℕ → ℕ) (rg eP : ℕ) (cells : List E) : List E :=
   (List.range (monoRec * frames n)).map (recWord nc n o rg eP cells)
 
 theorem monoBuf_length (n : ℕ) (o : ℕ → ℕ) (rg eP : ℕ) (cells : List E) :

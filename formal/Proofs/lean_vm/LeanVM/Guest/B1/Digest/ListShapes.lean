@@ -57,7 +57,7 @@ def groupsOf (n : ℕ) : ℕ := n % guest_const% CLAIM_BIG / guest_const% CLAIM_
 /-- The frames of a list of `n` claims. -/
 def frames (n : ℕ) : ℕ := bigsOf n + groupsOf n + 1
 
-/-- The last digest's index in `cclNames`, `mlNames`: the claims after the frames. -/
+/-- The last digest's index in `W.childLast`, `W.monoLast`: the claims after the frames. -/
 def lastIdx (n : ℕ) : ℕ := n % guest_const% CLAIM_GROUP
 
 /-! ## `claim_list_chain`, `claim_list_digest` -/
@@ -170,7 +170,7 @@ def anyLast (W : ListFns) (n : ℕ) : Call :=
     .n (valf% «child_claim_list_any» "d1")], true⟩
 
 /-- `child_claim_list_any`'s calls, as `chCalls`: the loops `child_claim_list_any_loop{0,1}`, the
-last digest `cclNames[lastIdx n]`. -/
+last digest `W.childLast[lastIdx n]`. -/
 def anyCalls (W : ListFns) (n : ℕ) (_ : Val) : List Call :=
   [⟨W.anyLoop0, [.n (valf% «child_claim_list_any» "s3#2"),
       .n (valf% «child_claim_list_any» "bigs"), .n (valf% «child_claim_list_any» "entries_ptr"),
@@ -212,7 +212,7 @@ def monoLast (W : ListFns) (n : ℕ) : Call :=
     [.n (valf% «child_claim_list_mono» "d0"), .n (valf% «child_claim_list_mono» "d1")], true⟩
 
 /-- `child_claim_list_mono`'s calls, as `chCalls`: the loops `child_claim_list_mono_loop{0,1}`, the
-last digest `mlNames[lastIdx n]`. -/
+last digest `W.monoLast[lastIdx n]`. -/
 def monoCalls (W : ListFns) (n : ℕ) (_ : Val) : List Call :=
   [⟨W.monoLoop0, [.n (valf% «child_claim_list_mono» "s4#2"),
       .n (valf% «child_claim_list_mono» "bigs"), .n (valf% «child_claim_list_mono» "chain"),

@@ -14,7 +14,7 @@ public import LeanVM.Guest.Pops
 # A child's claim list on the memory
 
 `ChildMem rd rg eP L n o cells mk`: claim `j < n` of a child's list takes slot `o j < L` of the
-caller's table at `g^eP` (`CLAIM_CELLS` cells a slot), its coverage slot `g^rg · g^(o j)` holds
+caller's table at `g^eP` (`nc` cells a slot), its coverage slot `g^rg · g^(o j)` holds
 the mark `mk j` (`base · g^j` on the walk by hinted indices, `base` on the gap walk) and its cells
 are `cells`' claim `j`.
 

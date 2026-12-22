@@ -14,8 +14,8 @@ import Mathlib.Data.List.GetD
 # A claim list's frame loop, from its source
 
 `claim_list_chain` hashes a list's frames in `mul_range` loops of `G` claims a frame
-(`CLAIM_BIG`, or `CLAIM_GROUP`), `CLAIM_CELLS · G` cells in `nb` whole blocks (`claim_frame`).
-Frame `x` reads the frame's cells at `entries · x^(CLAIM_CELLS G)` and the state of the record
+(`CLAIM_BIG`, or `CLAIM_GROUP`), `nc · G` cells in `nb` whole blocks (`claim_frame`).
+Frame `x` reads the frame's cells at `entries · x^(nc G)` and the state of the record
 `st = chain · x^KECCAK_STATE` (`recLoads`), hashes the cells continuing it, and stores the state
 they end on into the next record; the loop then calls itself at `x · g` while `x · g ≠ n`.
 
@@ -60,15 +60,15 @@ instance : Coded LpName where
 /-- The record `chain · x^KECCAK_STATE`. -/
 def lpSt : Tm LpName := .mul (.v .chain) ((Tm.v .x).powC keccakState)
 
-/-- The frame's claims, `entries · x^(CLAIM_CELLS G)`. -/
-def lpBlk (nc : ℕ) (G : ℕ) : Tm LpName := .mul (.v .ent) ((Tm.v .x).powC (nc * G))
+/-- The frame's claims, `entries · x^(nc G)`. -/
+def lpBlk (nc G : ℕ) : Tm LpName := .mul (.v .ent) ((Tm.v .x).powC (nc * G))
 
 /-- The `n` claim cells. -/
 def lpMsg (n : ℕ) : List (Tm LpName) := (List.range n).map fun i => .v (.cell i)
 
 /-- A frame (`claim_frame`): its cells read, the record's state, their `nb` whole blocks continuing
 it, the new state stored in the next record. -/
-def lpFrame (nc : ℕ) (G nb : ℕ) : List (Cmd LpName) :=
+def lpFrame (nc G nb : ℕ) : List (Cmd LpName) :=
   unroll 0 (nc * G) (fun i => [.load (.v (.cell i)) (lpBlk nc G) i]) ++
     recLoads .rc lpSt 0 ++
     chainC (recTms .rc) (fun j => .v (.run j)) (lpMsg (nc * G)) nb false (recTms .out) ++
@@ -79,21 +79,21 @@ def lpNext : Tm LpName := .mul (.v .x) (.const (word 2 0))
 
 /-- **A claim-list loop's body**, `G` claims in `nb` blocks a frame, calling itself (`self`,
 relation `R`). -/
-def lpRef (nc : ℕ) (G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop) : Func LpName where
+def lpRef (nc G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop) : Func LpName where
   params := [.x, .n, .ent, .chain]
   body := lpFrame nc G nb ++
     [.ifNz (.add lpNext (.v .n)) [] [.call self R [lpNext, .v .n, .v .ent, .v .chain] []]]
   rets := []
 
-/-- **A frame's hash**: `CLAIM_CELLS · G` cells at `blk`, their `nb` whole blocks continuing the
+/-- **A frame's hash**: `nc · G` cells at `blk`, their `nb` whole blocks continuing the
 state `init`, the state they end on in the record after `st`. -/
-def FrameChainM (nc : ℕ) (G nb : ℕ) (rd : Reader) (st blk : E) (init : List E) : Prop :=
+def FrameChainM (nc G nb : ℕ) (rd : Reader) (st blk : E) (init : List E) : Prop :=
   ∃ cells : List E, cells.length = nc * G ∧ ReadsAt rd blk cells ∧
     ∃ out, ChainR init cells nb false out ∧ RecAt rd (st * gen ^ keccakState) out
 
 /-- **Frame `x` of a claim-list loop**: the record `chain · x^KECCAK_STATE`'s state `init`, and the
 frame's hash continuing it. -/
-def LoopFrameM (nc : ℕ) (G nb : ℕ) (rd : Reader) (chain ent x : E) : Prop :=
+def LoopFrameM (nc G nb : ℕ) (rd : Reader) (chain ent x : E) : Prop :=
   ∃ init, RecAt rd (chain * x ^ keccakState) init ∧
     FrameChainM nc G nb rd (chain * x ^ keccakState) (ent * x ^ (nc * G)) init
 
