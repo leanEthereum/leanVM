@@ -19,7 +19,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 A walk from each cut of `R` and `LH` (`R.stops`), and each leaf at a cut checked: the edges
 (`edgeOk2`) under the ghosts the leaf gives the next cut, the calls of `duplex` and of
 `do_reserve_and_handle` (`callOk2`, the callee's ranges `R.duplexLim` and `R.reserveLim`). A leaf
-at a panic label is not checked here.
+at a panic's call of a stop entry reaches it by `panic_site` (`Products/Stops`).
 
 The leaves write only the local area, its return slot, the `ProverState` (own region 0) and the
 24 bytes after the proof's bytes (own region 1, at a push): `R.lims`.
@@ -78,7 +78,7 @@ theorem okRtHd : edgeOk2 [(129, hdr 0), (130, hdr 1), (131, hdr 2)] rt hd 24 wkR
 /-- `hd → hd2`: the roots at the `Vec`s' pointers. -/
 theorem okHdHd2 :
     edgeOk2 [(132, .load (own 0) 8 8), (133, .load (own 1) 8 8), (134, .load (own 2) 8 8)] hd hd2 27
-      wkHd.S0 lims = true := by
+      wkHd.S1 lims = true := by
   heavy_decide
 
 /-- The roots' lanes: `135 + 3 t + j`, lane `j` of tree `t`'s root. -/

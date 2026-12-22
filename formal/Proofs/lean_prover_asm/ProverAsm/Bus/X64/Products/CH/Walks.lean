@@ -14,8 +14,8 @@ A walk from each cut of `CH` (`CH.stops`), and each leaf at a cut checked: the e
 under the ghosts the leaf gives the next cut (`srcσ`), the calls of `add_scalar` (`ps` written,
 `CH.asLim`), of `duplex` (the low challenge at 1472, `CH.lowLim`; the high at 672), of
 `malloc(48)` (RAX the new point's block, ghost 192) and of `free`. A nonempty round point is appended through
-`RL`'s `.LBB384_1034` (8643: RBX the round point's block, R14 its length). A leaf at a panic label
-is not checked here.
+`RL`'s `.LBB384_1034` (8643: RBX the round point's block, R14 its length). A leaf at a panic's call
+of a stop entry reaches it by `panic_site` (`Products/Stops`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -76,6 +76,7 @@ sym_walk wkAS2756 := run code jumpTargets stops (asRet 2756).i (asRet 2756).S
 sym_walk wkAS2759 := run code jumpTargets stops (asRet 2759).i (asRet 2759).S
 sym_walk wkAS2762 := run code jumpTargets stops (asRet 2762).i (asRet 2762).S
 sym_walk wkDx1 := run code jumpTargets stops dx1.i dx1.S
+sym_walk wkDl2 := run code jumpTargets stops dl2.i dl2.S
 sym_walk wkDx2 := run code jumpTargets stops dx2.i dx2.S
 sym_walk wkLh := run code jumpTargets stops lh.i lh.S
 sym_walk wkLk := run code jumpTargets stops lk.i lk.S
@@ -144,7 +145,7 @@ theorem okLp3Lh : edgeOk2 (srcσ wkLp3.S0 σTurn) lp3 lh 25 wkLp3.S0 lims = true
 theorem okLp3Ex : edgeOk2 (srcσ wkLp3.S0 []) lp3 ex 25 wkLp3.S0 lims = true := by
   heavy_decide
 
-theorem okMlMk : edgeOk2 (srcσ wkMl.S0 []) ml mk 25 wkMl.S0 lims = true := by
+theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 25 wkMl.S1 lims = true := by
   heavy_decide
 
 theorem okMkFr : edgeOk2 (srcσ wkMk.S0 [(192, .reg .r15)]) mk fr 25 wkMk.S0 lims = true := by
@@ -250,12 +251,13 @@ theorem callAs2762Dx1 :
     callOk2 (srcσ wkAS2762.S0 []) [] [] (asRet 2762) dx1 25 wkAS2762.S0 lims lowLim [] = true := by
   heavy_decide
 
-theorem callAs2762Dx2 :
-    callOk2 (srcσ wkAS2762.S1 []) [] [] (asRet 2762) dx2 25 wkAS2762.S1 lims R.duplexLim [] = true := by
+theorem okAs2762Dl2 : edgeOk2 (srcσ wkAS2762.S1 []) (asRet 2762) dl2 25 wkAS2762.S1 lims = true := by
   heavy_decide
 
-theorem callDx1Dx2 :
-    callOk2 (srcσ wkDx1.S0 []) [] [] dx1 dx2 25 wkDx1.S0 lims R.duplexLim [] = true := by
+theorem okDx1Dl2 : edgeOk2 (srcσ wkDx1.S0 []) dx1 dl2 25 wkDx1.S0 lims = true := by heavy_decide
+
+theorem callDl2Dx2 :
+    callOk2 (srcσ wkDl2.S0 []) [] [] dl2 dx2 25 wkDl2.S0 lims R.duplexLim [] = true := by
   heavy_decide
 
 theorem callExMl :

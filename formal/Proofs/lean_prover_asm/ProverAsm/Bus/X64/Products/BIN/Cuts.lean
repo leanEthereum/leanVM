@@ -41,10 +41,10 @@ open R
 def v (j : Nat) : Sym := .var j
 
 /-- A cut of `BIN`: R13 `2^59` (the lanes' constant, live from `R` through `Q`) unless `regs` sets
-R13. -/
+R13; `ret` its call's return directive. -/
 def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cut2 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0) : Cut2 :=
+  cut2 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born ret
 
 /-- `IN_TASK`'s address at 72, as `E` leaves it (ghost 40 plus its `@DTPOFF`). -/
 def wTask : Write := ⟨8, 72, 8, .bin .add .W64 (v 40) (.label E.dtp)⟩
@@ -87,9 +87,10 @@ def hdR : List (Nat × Nat) := psR ++ [(129, 24), (130, 24), (131, 24)]
 def hdA : List (Sym × Nat × Int) := psA ++ [(below 0, own 1, 16), (below 1, own 2, 16), (below 2, own 3, 16)]
 
 /-- A tree's nodes: RAX the left (own region 4), RCX the right (own region 5), read-only. -/
-def nodes (i t : Nat) (regs : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
+def nodes (i t : Nat) (regs : List (Reg64 × Sym)) (w : List Write) (ret : Nat := 0) : Cut2 :=
   cutB i ((.rax, .ptr (own 4) 0) :: (.rcx, .ptr (own 5) 0) :: regs) w
     (rs := hdR ++ [(132 + 2 * t, 24), (133 + 2 * t, 24)]) (al := hdA) (ro := [own 1, own 2, own 3, own 4, own 5])
+    (ret := ret)
 
 /-- The loop's head after a layer: RAX, R15 the point's cap and pointer, R14 the layer; the
 point's length at 80. -/
@@ -102,7 +103,8 @@ at 128. -/
 def nx : Cut2 := cutB 1447 [(.r12, v 154), (.r15, v 151)] (wLoop ++ [⟨8, 128, 8, v 152⟩]) (rs := psR) (al := psA)
 
 /-- `.LBB384_179` (1457): R12, R14 the layer, RBX the point's length. -/
-def hd : Cut2 := cutB 1457 [(.r12, v 154), (.r14, v 152), (.rbx, v 153)] wBin (rs := psR) (al := psA)
+def hd : Cut2 :=
+  cutB 1457 [(.r12, v 154), (.r14, v 152), (.rbx, v 153)] wBin (rs := psR) (al := psA) (ret := 1476)
 
 /-- After `λ`'s `duplex` (1476). -/
 def dl : Cut2 := cutB 1476 [(.r12, v 154), (.r14, v 152), (.rbx, v 153)] wBin (rs := psR) (al := psA)
@@ -118,22 +120,24 @@ def t0 : Cut2 := nodes 1497 0 [(.r12, v 154)] wBin1
 def t1 : Cut2 := nodes 1523 1 [(.r12, v 154), (.rbx, v 163), (.r14, v 164)] (wBin1 ++ wT0)
 
 /-- Tree 2's (`.LBB384_194`, 1552): R15 tree 1's right node's second lane. -/
-def t2 : Cut2 := nodes 1552 2 keep (wBin1 ++ wT0 ++ wT1)
+def t2 : Cut2 := nodes 1552 2 keep (wBin1 ++ wT0 ++ wT1) (ret := 1572)
 
 /-- A push: the directives of `duplex`'s return, of the lane store, of `do_reserve_and_handle`'s
-return and of the push's head. -/
+return, of the push's head, and of the return of the head's `duplex` (the next push's, or the
+challenge's). -/
 structure Push where
   dx : Nat
   ln : Nat
   rv : Nat
   hd : Nat
+  nx : Nat
 
 /-- After `duplex`: R13 `ps`. -/
 def Push.dxC (p : Push) : Cut2 := cutB p.dx ((.r13, v 3) :: keep) wAll (rs := psR) (al := psA)
 
 /-- The lane store: RDI the count, `4 c < 13`. -/
 def Push.lnC (p : Push) : Cut2 :=
-  let c := cutB p.ln ((.rdi, v 144) :: keep) wAll (rs := psR) (al := psA)
+  let c := cutB p.ln ((.rdi, v 144) :: keep) wAll (rs := psR) (al := psA) (ret := p.rv)
   { c with bounds := c.bounds ++ [(.bin .shl .W64 (v 144) (.lit 2), 13)] }
 
 /-- After `do_reserve_and_handle`. -/
@@ -142,16 +146,17 @@ def Push.rvC (p : Push) : Cut2 := cutB p.rv keep wAll (rs := psR) (al := psA)
 /-- The push's head: RSI the proof's length, its 24 bytes after (own region 1). -/
 def Push.hdC (p : Push) : Cut2 :=
   cutB p.hd ((.rsi, v 145) :: keep) wAll (rs := psR ++ [(146, 24)]) (al := psA ++ [(tail, own 1, 0)])
+    (ret := p.nx)
 
 /-- The six pushes: tree 0's left and right nodes, tree 1's, tree 2's. -/
 def pushes : List Push :=
-  [⟨1572, 1574, 1996, 1592⟩, ⟨1613, 1615, 2004, 1631⟩, ⟨1650, 1652, 2012, 1670⟩,
-    ⟨1691, 1693, 2020, 1710⟩, ⟨1730, 1732, 2028, 1748⟩, ⟨1767, 1769, 2036, 1785⟩]
+  [⟨1572, 1574, 1996, 1592, 1613⟩, ⟨1613, 1615, 2004, 1631, 1650⟩, ⟨1650, 1652, 2012, 1670, 1691⟩,
+    ⟨1691, 1693, 2020, 1710, 1730⟩, ⟨1730, 1732, 2028, 1748, 1767⟩, ⟨1767, 1769, 2036, 1785, 1810⟩]
 
 /-- The challenge (`.LBB384_227`, 1810), at 672 (`chl`). -/
 def wCh : List Write := wAll ++ [⟨8, 672, 8, v 178⟩, ⟨8, 680, 8, v 179⟩, ⟨8, 688, 8, v 180⟩]
 
-def chl : Cut2 := cutB 1810 keep wCh (rs := psR) (al := psA)
+def chl : Cut2 := cutB 1810 keep wCh (rs := psR) (al := psA) (ret := 1979)
 
 /-- After `malloc(24)` (1979): RAX the block (ghost 181). -/
 def ml : Cut2 := cutB 1979 [(.r12, v 154), (.rax, v 181)] wCh (rs := psR) (al := psA)
@@ -159,15 +164,16 @@ def ml : Cut2 := cutB 1979 [(.r12, v 154), (.rax, v 181)] wCh (rs := psR) (al :=
 /-- The block not null (1981): own region 1, born. -/
 def mk : Cut2 :=
   cutB 1981 [(.r12, v 154), (.rax, .ptr (own 1) 0)] wCh (rs := psR ++ [(181, 24)]) (al := psA) (born := [own 1])
+    (ret := 1990)
 
 /-- After the old point's `free` (1990): R15 the new point's block. -/
 def fr : Cut2 := cutB 1990 [(.r12, v 154), (.r15, v 181)] (wLoop ++ [⟨8, 128, 8, v 155⟩]) (rs := psR) (al := psA)
 
-/-- `BIN`'s walks' stops: its cuts, `qs` (2039), `res` (1358), the panics. -/
+/-- `BIN`'s walks' stops: its cuts, `qs` (2039), `res` (1358), the panics' calls of stop entries. -/
 def stops : List Nat :=
   [1435, 1447, 1457, 1476, 1478, 1497, 1523, 1552] ++
     pushes.flatMap (fun p => [p.dx, p.ln, p.rv, p.hd]) ++
-    [1810, 1979, 1981, 1990, 2039, 1358, 8733, 8742, 8764, 8780, 8932]
+    [1810, 1979, 1981, 1990, 2039, 1358, 8740, 8749, 8771, 8785, 8938]
 
 end BIN
 
