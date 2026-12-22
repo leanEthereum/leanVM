@@ -871,6 +871,12 @@ def mulx (hi lo : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exi
   let S₂ ← S₁.setR hi (mkBin .mulhi w a b)
   fall S₂
 
+/-- `POPCNT dst, src` and `LZCNT dst, src` (`op` `popcnt` or `clz`); the flags unknown. -/
+def count (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let S' ← (S.setFlags unknownFlags).setR dst (mkUn op w a)
+  fall S'
+
 /-- `CALL`: resolve the target before pushing the return address (`Sym.retAddr`). -/
 def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let l ← S.target t
@@ -928,6 +934,8 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .rorx dst src imm, S => Step.rorx dst src imm S
   | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
   | _, .mulx hi lo src, S => Step.mulx hi lo src S
+  | _, .popcnt dst src, S => Step.count .popcnt dst src S
+  | _, .lzcnt dst src, S => Step.count .clz dst src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
     some (S, .cond c l)
@@ -1275,6 +1283,15 @@ def vex2 (F : List Sym → List Sym → Option (List Sym)) (dst : AvxDst w) (src
   let S' ← S.writeV dst r
   fall S'
 
+/-- `VXORPS`/`VXORPD` of a register with itself, the zero idiom: zero, whatever the register held. -/
+def xorSelf (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) :=
+  match src1, src2 with
+  | .avx r1, .avx r2 => if r1 = r2 then do
+      let S' ← S.writeV dst []
+      fall S'
+    else none
+  | _, _ => none
+
 /-- A VEX instruction of one source, whose lanes are `F` of the source's lanes. -/
 def vex1 (F : List Sym → Option (List Sym)) (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) :
     Option (SState × Exit) := do
@@ -1395,7 +1412,9 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovq dst src, S => VStep.movq dst src S
   | _, .vzeroupper, S => fall S.zeroUpper
   | w, .vpxor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
-  | w, .vxorp _ dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
+  | w, .vxorp _ dst src1 src2, S => match VStep.xorSelf dst src1 src2 S with
+    | some r => some r
+    | none => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
   | w, .vpand dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .and .W64) a b)) dst src1 src2 S
   | w, .vpor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .or .W64) a b)) dst src1 src2 S
   | w, .vpandn dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) andnLane a b)) dst src1 src2 S
