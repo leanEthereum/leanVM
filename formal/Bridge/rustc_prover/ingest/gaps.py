@@ -3,12 +3,14 @@
 
 Usage: gaps.py USES REJECTED DEMANGLER KRAKEN > report.md (KRAKEN describes the Kraken checkout)
 
-Each function is assigned a component of the prover's proof (`C1` to `C12`, `rt` for the standard library and the
+Each function is assigned a component of the prover's proof (`C1` to `C13`, `rt` for the standard library and the
 runtime) by the first crate path its demangled name holds, a closure taking its caller's: a pool entry's generic
-argument names the caller.
+argument names the caller. Outside code a component calls (`CLOSURES`) joins it: the functions its roots reach by
+direct calls (`forms.py`'s `calls.tsv`).
 """
 
 import collections
+import os
 import subprocess
 import sys
 
@@ -38,6 +40,12 @@ OUTSIDE = [
     ("rt:isa", ["isa::"]),
     ("rt:tracing", ["tracing"]),
 ]
+# Component, phase, the demangled names of its roots, the outside code it takes: the functions of that outside code
+# (an `OUTSIDE` name) that the roots reach by direct calls, through any function. C13: the verifier's code that
+# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees).
+CLOSURES = [
+    ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], "rt:verifier"),
+]
 
 
 def component(name: str) -> str:
@@ -52,6 +60,34 @@ def component(name: str) -> str:
         return next((name_ for name_, frags in OUTSIDE if any(f in name for f in frags)), "rt")
     specific = [h for h in hits if h[2] not in ("C1", "C12")] or hits
     return min(specific)[2]
+
+
+def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> dict[str, str]:
+    """Each symbol's component: `component`'s, or a `CLOSURES` component for the outside code its roots reach.
+    `calls_path` is `forms.py`'s `calls.tsv`: caller, callee, one direct call or tail jump a line."""
+    comp = {s: component(demangled[s]) for s in syms}
+    calls = collections.defaultdict(set)
+    for line in open(calls_path, encoding="utf-8"):
+        caller, callee = line.rstrip("\n").split("\t")
+        calls[caller].add(callee)
+    for c, _, roots, outside in CLOSURES:
+        seen = {s for s in syms if demangled[s] in roots}
+        todo = list(seen)
+        while todo:
+            for g in calls[todo.pop()]:
+                if g not in seen:
+                    seen.add(g)
+                    todo.append(g)
+        for s in seen:
+            if comp.get(s) == outside:
+                comp[s] = c
+    return comp
+
+
+def owner_frags(comp: str) -> list[str]:
+    """The path fragments that assign `comp`: its rule's, or its closure's outside code's."""
+    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ == o]
+    return [x for c, f in rules if c == comp for x in f]
 
 
 def main() -> None:
@@ -69,8 +105,8 @@ def main() -> None:
     syms = sorted(syms)
     out = subprocess.run([demangler], input="\n".join(syms), capture_output=True, text=True, check=True).stdout
     demangled = dict(zip(syms, out.splitlines()))
-    comp = {s: component(demangled[s]) for s in syms}
-    phase = {c: ph for c, ph, _ in RULES}
+    comp = components(syms, demangled, os.path.join(os.path.dirname(uses_path), "calls.tsv"))
+    phase = {c: ph for c, ph, _ in RULES} | {c: ph for c, ph, _, _ in CLOSURES}
     for c in ["rt"] + [o for o, _ in OUTSIDE]:
         phase[c] = 0
 
@@ -104,7 +140,8 @@ def main() -> None:
     p("## By component\n")
     p("| component | phase | instructions | not parsed | share |")
     p("|---|---|---:|---:|---:|")
-    order = ["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11"] + [o for o, _ in OUTSIDE] + ["rt"]
+    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13"] +
+             [o for o, _ in OUTSIDE] + ["rt"])
     for c in order:
         if total[c]:
             p(f"| {c} | {phase[c] or '-'} | {total[c]:,} | {gap[c]:,} | {100 * gap[c] / total[c]:.1f}% |")

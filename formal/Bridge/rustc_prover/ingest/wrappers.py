@@ -4,7 +4,7 @@
 Usage: wrappers.py USES REJECTED DEMANGLER OUT
 
 Writes, under OUT (Bridge's directory), `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` for each function of a component
-(`gaps.py`'s rules; not the standard library or the runtime) whose every instruction Kraken parses, and
+(`gaps.py`'s rules and closures; not the standard library or the runtime) whose every instruction Kraken parses, and
 `rustc_prover/ingest/prover-names.txt`: each component function's symbol, its Lean name, its directory and whether it
 is ingested.
 """
@@ -16,11 +16,14 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gaps import RULES, component  # noqa: E402
+from gaps import components, owner_frags  # noqa: E402
 
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
-        "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool"}
+        "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool",
+        "C13": "Verifier"}
 TIER = "_x86v3clmul"
+# The functions whose generated lemmas exceed Lean's default `maxRecDepth` (512), and the depth their wrapper sets.
+REC_DEPTH = {"_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables": 4096}
 
 
 def camel(word: str) -> str:
@@ -28,8 +31,8 @@ def camel(word: str) -> str:
 
 
 def owner_path(demangled: str, comp: str) -> str:
-    """The path in `demangled` that assigns it `comp` (`gaps.component`), up to the next generic or separator."""
-    frags = next(f for c, _, f in RULES if c == comp and any(x in demangled for x in f))
+    """The path in `demangled` that assigns it `comp` (`gaps.components`), up to the next generic or separator."""
+    frags = owner_frags(comp)
     start = min(demangled.find(x) for x in frags if x in demangled)
     return re.split(r"[<>, ;\[\]()]", demangled[start:], maxsplit=1)[0]
 
@@ -85,11 +88,12 @@ def main() -> None:
     syms = sorted(parses)
     dem = subprocess.run([demangler], input="\n".join(syms), capture_output=True, text=True, check=True).stdout
     demangled = dict(zip(syms, dem.splitlines()))
+    comps = components(syms, demangled, os.path.join(os.path.dirname(uses_path), "calls.tsv"))
 
     taken: dict[tuple[str, str], str] = {}
     rows = []
     for sym in syms:
-        comp = component(demangled[sym])
+        comp = comps[sym]
         if comp not in DIRS:
             continue
         d, base = DIRS[comp], short_name(demangled[sym], comp)
@@ -118,7 +122,8 @@ def main() -> None:
                 f"`ProverX64V3Clmul.{d}.{name}.code` from the\nassembly `rustc_prover/build.sh` writes. "
                 "`wrappers.sh --check` fails when this file is stale.\n"
                 "-/\n\n"
-                f'ingest_x64_prover "{d}" "{sym}" "{name}"\n'
+                + (f"set_option maxRecDepth {REC_DEPTH[sym]} in\n" if sym in REC_DEPTH else "")
+                + f'ingest_x64_prover "{d}" "{sym}" "{name}"\n'
             )
     with open(os.path.join(out, "rustc_prover", "ingest", "prover-names.txt"), "w", encoding="utf-8") as f:
         f.write("# Written by rustc_prover/ingest/wrappers.sh. SYMBOL NAME DIR INGESTED (1, or 0 if Kraken rejects an\n"
