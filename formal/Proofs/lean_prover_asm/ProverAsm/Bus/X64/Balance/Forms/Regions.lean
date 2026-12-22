@@ -101,7 +101,7 @@ theorem spans_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap (
 /-- **An input byte**: none of the runtime's, off the entry's stack, data memory at the entry. -/
 theorem input_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := by
-  obtain ⟨-, hno, -, hsc, hmp⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨-, hno, -, -, hsc, hmp⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   exact ⟨hno, hsc, hmp⟩
 
 /-- **The spans' bytes** are the entry's. -/
