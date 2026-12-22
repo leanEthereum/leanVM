@@ -337,7 +337,7 @@ def segOwn (p : Prediction Arg) (bs : List Nat) (c : Nat) : (Nat × Nat) × (Nat
 
 /-- The cells segment `c` may write in memory: its own and its predicted arguments. -/
 def SegCells (p : Prediction Arg) (bs : List Nat) (c k : Nat) : Prop :=
-  ownIn (segOwn p bs c) k = true ∨ k ∈ (predArgs p (bs.getD c 0)).map (·.1)
+  ownIn (segOwn p bs c) k = true ∨ (low ≤ k ∧ k ∈ (predArgs p (bs.getD c 0)).map (·.1))
 
 omit [GPowTable T] [SharedGPowTable T] in
 theorem segInit_own (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) :
@@ -364,10 +364,11 @@ theorem segInit_frame (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c 
       refine ih _ ?_ fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
       dsimp only
       split
-      · refine h.trans ⟨fun k hk ↦ ?_, rfl⟩
+      · rename_i hlow
+        refine h.trans ⟨fun k hk ↦ ?_, rfl⟩
         have : k ≠ x.1 := by
           rintro rfl
-          exact hk (.inr (List.mem_map.2 ⟨x, hl x List.mem_cons_self, rfl⟩))
+          exact hk (.inr ⟨hlow, List.mem_map.2 ⟨x, hl x List.mem_cons_self, rfl⟩⟩)
         simp only [Mem.setCell, this, ↓reduceIte]
       · exact h
 

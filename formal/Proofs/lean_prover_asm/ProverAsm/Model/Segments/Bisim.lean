@@ -17,7 +17,7 @@ only as sets.
 
 - `MemEquiv m m'`, `WalkRel`: the memories hold the same cells, `used`, counts and unwritten reads,
   their links connect the same cells (a link of `m'` is a path of `m`'s, a link of `m` a path of
-  `m'`'s), and `m'`'s pages and g-power table are good. A merged
+  `m'`'s), and `m'`'s pages and g-power table are good where `m`'s are. A merged
   dispatch leaves a memory so related to the serial run's (`DispatchSoundRel`, the merge's claim).
 - `StRelG.of_rel`: the relation to the statement's state survives it.
 - `Tracks x σ`: the state `x` is related to the statement's `σ`, or is past an unwritten read with
@@ -52,8 +52,10 @@ structure MemEquiv (m m' : Mem T) : Prop where
   /-- A link of `m` is a path of `m'`'s links. -/
   linksOut : ∀ x y, y ∈ m.links x → Relation.ReflTransGen (fun a b ↦ b ∈ m'.links a) x y
   reads : m'.unwrittenReads = m.unwrittenReads
-  pages : m'.used ≤ m'.pages * Execute.page
-  g : LawfulGPowTable.Inv m'.g
+  /-- `m'`'s pages cover its `used` where `m`'s do. -/
+  pages : m.used ≤ m.pages * Execute.page → m'.used ≤ m'.pages * Execute.page
+  /-- `m'`'s g-power table is good where `m`'s is. -/
+  g : LawfulGPowTable.Inv m.g → LawfulGPowTable.Inv m'.g
 
 /-- `MemEquiv` on the memories, and the same run and Keccak steps. -/
 def WalkRel (x y : WalkState T) : Prop := MemEquiv x.1 y.1 ∧ y.2 = x.2
@@ -62,7 +64,7 @@ def WalkRel (x y : WalkState T) : Prop := MemEquiv x.1 y.1 ∧ y.2 = x.2
 theorem MemRel.of_equiv {rm rm' : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)
     (he : MemEquiv rm rm') : MemRel rm' sm where
   used := he.used.trans h.used
-  pages := he.pages
+  pages := he.pages h.pages
   wf := h.wf
   state c := by rw [he.cells]; exact h.state c
   word c := by rw [he.cells]; exact h.word c
@@ -88,7 +90,7 @@ theorem StRelG.of_rel {names : Array String} {C : Exec.Ctx} {x y : WalkState T} 
     (h : StRelG names C x.1 x.2.1 s) (hr : WalkRel x y) : StRelG names C y.1 y.2.1 s := by
   obtain ⟨he, hxy⟩ := hr
   rw [hxy]
-  exact ⟨{ h.1 with mem := MemRel.of_equiv h.1.mem he }, he.g⟩
+  exact ⟨{ h.1 with mem := MemRel.of_equiv h.1.mem he }, he.g h.2⟩
 
 theorem Mem.Bad.of_rel {x y : WalkState T} (h : Execute.Mem.Bad x.1) (hr : WalkRel x y) :
     Execute.Mem.Bad y.1 := by
