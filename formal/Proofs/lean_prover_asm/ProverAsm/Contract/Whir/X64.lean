@@ -522,17 +522,21 @@ def InduceSpec [Host] (rt : Runtime) (S : Nat)
 /-! ## `whir_lanes::fold_rows` -/
 
 /-- `fold_rows`'s entry state, with `S` bytes of stack: the runtime at `σ`, RSP `8` mod `16` (the
-call's alignment), the direction flag clear; its read-only data at its labels (`foldRowsTables`),
-none of the runtime's, which its allocation may write; the result's 24 bytes at RDI; the rows at
-RSI, RDX; `width > 0` in RCX; the challenge at R8. The regions are apart, off the stack, none of the
+call's alignment), the direction flag clear; its read-only data at its labels (`foldRowsTables`,
+`.LCPI693_0` 16-aligned as `tableAlign` has it), none of the runtime's, which its allocation may
+write, and apart from the result it writes; the result's 24 bytes at RDI; the rows at RSI, RDX;
+`width > 0` in RCX, its double below `2^64` (the code computes `2 * width` in 64 bits for
+`rows.chunks(2 * width)`; `width` is a count the caller passes, not a slice's length, so no live
+block bounds it); the challenge at R8. The regions are apart, off the stack, none of the
 runtime's. -/
 def FoldRowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ Statement.TablesAt m S foldRowsTables ∧
     (∀ t ∈ Statement.tableRegions foldRowsTables, ∀ i < t.2, ¬ σ.own (t.1 + BitVec.ofNat 64 i)) ∧
+    Statement.ApartTables (reg m .rdi) 24 foldRowsTables ∧
     Mapped m.dmem (reg m .rdi) 24 ∧
     EsAt m.dmem (reg m .rsi) rows ∧ (reg m .rdx).toNat = rows.length ∧ (reg m .rcx).toNat = width ∧
-    0 < width ∧ EAt m.dmem (reg m .r8) r ∧
+    0 < width ∧ 2 * width < 2 ^ 64 ∧ EAt m.dmem (reg m .r8) r ∧
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 24 * rows.length), (reg m .r8, 24)]
 
 /-- `fold_rows`'s return: at the result a `Vec<F192>` in a fresh heap block holding the model's

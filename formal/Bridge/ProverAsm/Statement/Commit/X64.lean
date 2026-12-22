@@ -310,10 +310,11 @@ def TwiddlePre [Labels] (dim layer block : Nat) (m : MachineData) : Prop :=
       ∀ r ∈ nttRegions (reg m .rdi) ev tb dim, OffStack m twiddleStack r.1 r.2) ∧
     dim ≤ 63 ∧ (reg m .rsi).toNat = layer ∧ layer < dim ∧ (reg m .rdx).toNat = block ∧ block < 2 ^ layer
 
-/-- `twiddle`'s return: RAX the twiddle's word; memory as it was but for the stack below the entry RSP. -/
+/-- `twiddle`'s return: RAX the twiddle's word; memory as it was but for the stack below the entry RSP; the
+direction flag as it was. -/
 def TwiddlePost (dim layer block : Nat) (m m' : MachineData) : Prop :=
   reg m' .rax = (twiddleOf dim layer block).lane.toBitVec ∧
-    SameOutside m.dmem m'.dmem (scratch m twiddleStack) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (scratch m twiddleStack) ∧ Saved m m' ∧ m'.df = m.df
 
 /-- **`twiddle`'s contract.** -/
 def TwiddleSpec [Host] : Prop :=
