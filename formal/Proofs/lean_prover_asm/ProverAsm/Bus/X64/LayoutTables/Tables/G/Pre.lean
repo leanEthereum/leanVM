@@ -107,6 +107,16 @@ theorem prodPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt :
   rw [hrdi, addr_add]
   exact hk0 _ (frame_mine hpre hS (by omega)).1
 
+/-- **`col`'s precondition** at a callee entered at the frame's base, its result the frame's 24 bytes at `o`, the
+exponent at most `1`. -/
+theorem colPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064)
+    (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 o) (hrdx : (reg d1 .rdx).toNat ≤ 1) : ColPre rt Sr σ d1 := by
+  obtain ⟨hR, hdf', h16, hret, hmap, hreg, hc, hT, hTo⟩ :=
+    prodPre_of hpre hSr hrt hrsp hk0 hdf hrod ho ho' hrdi
+  exact ⟨hR, hdf', h16, hret, hrdx, hmap, hreg, hc, fun t ht => hT t (List.mem_append_left _ ht),
+    fun t ht => hTo t (List.mem_append_left _ ht)⟩
 
 /-- A new block is apart from the frame's bytes. -/
 theorem newBlk_apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {d : MachineData} {b : BitVec 64}
@@ -157,7 +167,8 @@ theorem callee_disjoint (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (
     · exact apart_symm (newBlk_apart_frame hpre hS (hnb b hb) (hpos b hb) h3 (by omega))
 
 /-- **`<Form as Add>::add`'s precondition** at a callee entered at the frame's base: the result and the two forms
-the frame's 24 bytes at `od`, `os` and `ox`, the forms' trees' blocks new, live and pairwise apart. -/
+the frame's 24 bytes at `od`, `os` and `ox`, the first form sorted, the forms' trees' blocks new, live and pairwise
+apart. -/
 theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {od os ox : Nat}
@@ -165,7 +176,8 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
     (hwp : [(od, 24), (os, 24), (ox, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
     (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 od) (hrsi : reg d1 .rsi = fr0 m0 + BitVec.ofNat 64 os)
     (hrdx : reg d1 .rdx = fr0 m0 + BitVec.ofNat 64 ox) {f g : FormRs} {tf tg : Option Node}
-    (hf : FormAt d1.dmem (fr0 m0 + BitVec.ofNat 64 os) f tf) (hg : FormAt d1.dmem (fr0 m0 + BitVec.ofNat 64 ox) g tg)
+    (hf : FormAt d1.dmem (fr0 m0 + BitVec.ofNat 64 os) f tf) (hfs : f.Sorted)
+    (hg : FormAt d1.dmem (fr0 m0 + BitVec.ofNat 64 ox) g tg)
     (hbl : ∀ x ∈ formBlocks tf ++ formBlocks tg, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2)
     (hbp : (formBlocks tf ++ formBlocks tg).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) :
     FormAddPre rt Sr σ f g tf tg d1 := by
@@ -189,7 +201,7 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
     exact ⟨w.1, h1, by omega, by rw [h24]⟩
   unfold FormAddPre
   rw [hrdi, hrsi, hrdx]
-  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hf, hg,
+  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hf, hfs, hg,
     fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
     fun c hc' => hc c (by simp only [List.mem_singleton] at hc'; simp [hc']), fun ts hts => ?_⟩
   · obtain ⟨o, h8, ho, rfl⟩ := harea r hr

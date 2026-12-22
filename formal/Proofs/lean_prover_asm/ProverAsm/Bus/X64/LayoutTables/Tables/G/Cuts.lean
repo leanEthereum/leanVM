@@ -152,6 +152,12 @@ def gP : Cut2 := cutG 2969 regs9 jumpW (ret := 2973)
 /-- After `<Form as Add>::add` into the frame's 24; `col(pc, 1)` returns to 2977. -/
 def gA1 : Cut2 := cutG 2973 regs9 jumpW (ret := 2977)
 
+/-- After `col(pc, 1)` into the frame's 408; `<Form as Add>::add` returns to 2981. -/
+def gL1 : Cut2 := cutG 2977 regs9 jumpW (ret := 2981)
+
+/-- After `<Form as Add>::add` into the frame's 56: `state_derived`'s next `pc`; `malloc(16)` returns to 2983. -/
+def gA2 : Cut2 := cutG 2981 regs9 jumpW (ret := 2983)
+
 end
 
 end ProverAsm.Bus.X64.LayoutTables.Tables
