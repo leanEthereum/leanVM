@@ -10,7 +10,7 @@
     {"name": "transform", "entry_def": "transformLabel", "tables": ["transformTables"], "clean": true},
     {"name": "rows", "entry_def": "rowsLabel", "tables": ["runLayersTables"], "clean": true},
     {"name": "prove_execution (commit fragment)", "entry_match": "3cpu15prove_execution", "tables": ["commitTables"], "note": "the commit fragment (`proveCommitLoc`), assembly lines 103586 to 104003", "lines": [103586, 104003], "clean": true},
-    {"name": "prove_execution (ood fragment)", "entry_match": "3cpu15prove_execution", "tables": ["firstNonceTables"], "note": "the ood fragment (`proveOodLoc`), assembly lines 104009 to 104083; no ood table list is stated yet", "lines": [104009, 104083]},
+    {"name": "prove_execution (ood fragment)", "entry_match": "3cpu15prove_execution", "tables": ["oodTables"], "note": "the ood fragment (`proveOodLoc`), assembly lines 104009 to 104083", "lines": [104009, 104083], "clean": true},
     {"name": "open_batch_mixed_whir_stacked", "entry_def": "openLabel", "tables": ["openTables", "calleeTables"]},
     {"name": "recursive_prover_with_prepared_basis", "entry_match": "4whir36recursive_prover_with_prepared_basis", "tables": ["recTables"]},
     {"name": "fold_rows", "entry_match": "10whir_lanes9fold_rows", "tables": [], "note": "no table list stated yet"},
