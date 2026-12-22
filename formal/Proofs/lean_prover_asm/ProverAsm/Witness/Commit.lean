@@ -12,15 +12,17 @@ One memory `dm` and one entry state per contract of `ProverAsm.Statement.Commit.
 contract's hypotheses on the entry state hold at once, so none of them is vacuous:
 
 - `twiddle_pre`: `TwiddlePre` of `twiddle(0, 0)` on the table of `standard(1)`;
+- `standard_pre`: `StandardPre` of `standard(1)`;
 - `runLayers_pre`: `RunLayersPre` of the one layer of `standard(1)` on a buffer of two rows;
-- `transform_pre`: `TransformPre` of a lane-major message of one word on a window of one row, with a sink
+- `transform_pre`: `TransformPre` of a lane-major message of one word on a window of two rows, with a sink
   (`sink`, an effect that changes nothing, which `SinkJob.Steps` and `SinkAdmissible` accept);
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
 - `ood_pre`: `OodPre` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an empty proof.
 
 The runtime is one whose invariant always holds, owning nothing, with the proof's buffer live; the pool is one
-started thread; the labels put `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and `GLOBAL_PANIC_COUNT` (zero) at `0`.
+started thread; the labels put `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000`
+(`commitLabelTab`) and `GLOBAL_PANIC_COUNT` (zero) at `0`.
 The memory is the bytes of a list of apart regions (`storeAll`, `holdsAt_storeAll`), whose layout is checked once
 (`layOk`).
 -/
@@ -154,7 +156,9 @@ def commitLabelTab : List (Label × Int64) :=
     (".LCPI615_12", 0x801E0), (".LCPI615_13", 0x80200), (".LCPI615_14", 0x80208), (".LCPI615_16", 0x80210),
     (".LCPI615_17", 0x80218), (".LCPI615_18", 0x80220), (".LCPI615_19", 0x80228), (".LCPI615_15", 0x80230),
     (".LCPI747_0", 0x80240), (".LCPI635_0", 0x80260), (".LCPI636_0", 0x80280), (".LCPI637_0", 0x802A0),
-    (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0)]
+    (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0),
+    (".LCPI751_0", 0x802D0), (".LCPI756_0", 0x802E0), (".LCPI758_0", 0x80300), (".LCPI758_1", 0x80320),
+    (".LCPI759_0", 0x80340), (".LCPI761_0", 0x80360), (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", 0x80370)]
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the rest
 at `0`. -/
@@ -169,8 +173,10 @@ def tabIdx (l : Label) : Nat :=
     ([".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6",
       ".LCPI615_7", ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI615_13",
       ".LCPI615_14", ".LCPI615_16", ".LCPI615_17", ".LCPI615_18", ".LCPI615_19", ".LCPI615_15", ".LCPI747_0",
-      ".LCPI635_0", ".LCPI636_0", ".LCPI637_0", ".Lanon.8452a034753561ef8dfe2924a1481160.106"].zip
-      (List.range' 70 25))).lookup l).getD 0
+      ".LCPI635_0", ".LCPI636_0", ".LCPI637_0", ".Lanon.8452a034753561ef8dfe2924a1481160.106",
+      ".LCPI751_0", ".LCPI756_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0", ".LCPI761_0",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"].zip
+      (List.range' 70 32))).lookup l).getD 0
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -229,6 +235,7 @@ abbrev rspTr : BitVec 64 := 0x720000
 abbrev rspRo : BitVec 64 := 0x730000
 abbrev rspC : BitVec 64 := 0x750000
 abbrev rspO : BitVec 64 := 0x760000
+abbrev rspSt : BitVec 64 := 0x770000
 
 /-- The regions. -/
 def ents : List Ent := [
@@ -288,7 +295,13 @@ def ents : List Ent := [
   (0x801E0, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80200, 8, w 1), (0x80208, 8, w 4), (0x80210, 8, w 8),
   (0x80218, 8, w 12), (0x80220, 8, w 63), (0x80228, 8, w 16), (0x80230, 16, nibbleReduceBytes),
   (0x80240, 16, nibbleReduceBytes), (0x80260, 32, layersShuffleBytes), (0x80280, 32, layersShuffleBytes),
-  (0x802A0, 32, layersShuffleBytes), (0x802C0, 8, z 8)]
+  (0x802A0, 32, layersShuffleBytes), (0x802C0, 8, z 8),
+  -- The `ood_sample` fragment's callees' tables.
+  (0x802D0, 16, reduceShuffleBytes), (0x802E0, 16, reduceShuffleBytes), (0x80300, 32, layersShuffleBytes),
+  (0x80320, 16, reduceShuffleBytes), (0x80340, 32, layersShuffleBytes), (0x80360, 16, reduceShuffleBytes),
+  (0x80370, 24, w 1 ++ z 16),
+  -- `standard`: its stack and result.
+  (rspSt, 8, w 0), (0x56000, 48, z 48)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -311,7 +324,9 @@ def lay : List (BitVec 64 × Nat) := [
   (0x80060, 32), (0x80080, 32), (0x800A0, 32), (0x800C0, 32), (0x800E0, 32), (0x80100, 32), (0x80120, 32),
   (0x80140, 32), (0x80160, 32), (0x80180, 32), (0x801A0, 32), (0x801C0, 32), (0x801E0, 32), (0x80200, 8),
   (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
-  (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8)]
+  (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
+  (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
+  (rspSt, 8), (0x56000, 48)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := rfl
 
@@ -320,7 +335,8 @@ theorem layOk : LayOk lay := by decide +kernel
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   simp only [ents, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
-    length_spongeBytes, nibbleReduceBytes, layersShuffleBytes, List.length_append, List.length_replicate,
+    length_spongeBytes, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
+    List.length_replicate,
     List.length_cons, List.length_nil]
   simp only [and_true]
 
@@ -672,7 +688,7 @@ def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 in the live buffer of 8 bytes at `0x61000`. -/
 theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
   refine ⟨rtPre _ (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
+    tablesAt_of sO rfl _ _ (by decide), ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
       usizeAt_of (hold 60 (by decide)) (by decide), by decide, by decide, by decide, noWrap_of (by decide),
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
@@ -682,6 +698,16 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x610
     scratchPre _ (by decide),
     panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafe _ (by decide)⟩
+
+/-! ## `standard` -/
+
+def sSt : MachineData := { regs := { rsp := UInt64.ofBitVec rspSt, rdi := 0x56000, rsi := 1 }, dmem := dm }
+
+/-- **`standard(1)`'s preconditions hold**: the result at `0x56000`, the tables in place. -/
+theorem standard_pre : StandardPre rt 0 σ 1 sSt :=
+  ⟨rtPre _ (stackOk0 sSt 102 (by decide) rfl rfl (by decide) (by decide)),
+    mapped_of (hold 103 (by decide)) 48 (by decide), tablesAt_of sSt rfl _ _ (by decide),
+    regions_of _ _ _ (by decide) (by decide), rfl, le_refl _, by decide⟩
 
 end ProverAsm.Witness.Commit
 

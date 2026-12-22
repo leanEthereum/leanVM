@@ -214,11 +214,12 @@ def twiddleTables : List (Label × List UInt8) :=
 products of the nibbles `0` to `15` by `0x1b`, the reduction of `x^64 + x^4 + x^3 + x + 1`. -/
 def nibbleReduceBytes : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
 
-/-- The 32 bytes the closures of `run_layers` read with `vmovdqa`: a byte shuffle table of the same reduction, in
-both lanes. -/
-def layersShuffleBytes : List UInt8 :=
-  let half : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
-  half ++ half
+/-- A byte shuffle table of the same reduction, sixteen bytes: one lane of the tables `run_layers`' closures and the
+multilinear evaluations read. -/
+def reduceShuffleBytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+
+/-- The 32 bytes the closures of `run_layers` read with `vmovdqa`: `reduceShuffleBytes` in both lanes. -/
+def layersShuffleBytes : List UInt8 := reduceShuffleBytes ++ reduceShuffleBytes
 
 /-- `standard(dim)`'s read-only data, assembly lines 243153 to 243258 and 310878: the powers `2^0` to `2^47` four
 a table (`.LCPI615_0` to `.LCPI615_11`) and the lane indices `[0, 1, 2, 3]` (`.LCPI615_12`), 32-byte aligned
@@ -783,25 +784,35 @@ def OodLoc.regions (loc : OodLoc) (m : MachineData) (buf : BitVec 64) (cap0 stac
     List (BitVec 64 × Nat) :=
   [(loc.ps m, 288), (buf, cap0), (loc.stack m, 8 * stackLen), (loc.claim m, stackClaimBytes)]
 
+/-- The read-only data the `ood_sample` fragment's callees read, assembly lines 312272 to 314789 and 460534: the
+reduction's shuffle table, one lane (`.LCPI751_0` of `mle_eval`, `.LCPI756_0` of `mle_eval_par`'s closure,
+`.LCPI758_1` of `fill_eq_doubling`, `.LCPI761_0` of `fold_ladder`; 16-byte aligned) or both
+(`.LCPI758_0` of `fill_eq_doubling`, `.LCPI759_0` of the `for_each_chunks_mut` closure; 32-byte aligned), and the
+24 bytes `fill_eq_doubling` loads, a one and sixteen zero bytes (`.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51`). -/
+def oodTables : List (Label × List UInt8) :=
+  [(".LCPI751_0", reduceShuffleBytes), (".LCPI756_0", reduceShuffleBytes), (".LCPI758_0", layersShuffleBytes),
+    (".LCPI758_1", reduceShuffleBytes), (".LCPI759_0", layersShuffleBytes), (".LCPI761_0", reduceShuffleBytes),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", wordBytes 1 ++ List.replicate 16 0)]
+
 /-- `ood_sample`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge` (`Transcript.Layout`) with no grind's
 challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
 stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
-mapped and apart from the arguments; no thread has panicked (`PanicFree`), the counter none of the runtime's or the
-pool's (`RodataSafe`). The arguments are apart, off the stack,
-none of the runtime's. -/
+mapped and apart from the arguments; its callees' read-only data (`oodTables`); no thread has panicked
+(`PanicFree`), the tables and the counter none of the runtime's or the pool's (`RodataSafe`). The arguments and the
+tables are apart, off the stack, none of the runtime's. -/
 def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
-  let rs := loc.regions m buf cap0 stack.length
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
     ProofBytesAt m.dmem (loc.ps m) buf proof ∧ (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem [(TranscriptTier.panicCountAddr, 8)]
+    RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++ [(TranscriptTier.panicCountAddr, 8)])
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table
