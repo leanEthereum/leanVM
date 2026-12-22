@@ -36,19 +36,6 @@ end
 
 public section
 
-/-- The `BitFold`'s words `32` to `56` are mapped. -/
-theorem bitFold_mapped {d : DataMem} {N : Nat} {f nib : BitVec 64} {ws : List E}
-    (h : FoldBitFoldAt d N f nib ws) : Mapped d (f + 32#64) 24 := fun i hi ↦ by
-  obtain ⟨h32, h40, h48, hfN, -⟩ := h
-  rcases (show i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ 16 ≤ i by omega) with h' | h' | h'
-  · exact UsizeAt.mapped h32 i h'
-  · have := UsizeAt.mapped h40 (i - 8) (by omega)
-    rwa [show off f 40 + BitVec.ofNat 64 (i - 8) = f + 32#64 + BitVec.ofNat 64 i by
-      simp only [off]; bv_omega] at this
-  · have := UsizeAt.mapped h48 (i - 16) (by omega)
-    rwa [show off f 48 + BitVec.ofNat 64 (i - 16) = f + 32#64 + BitVec.ofNat 64 i by
-      simp only [off]; bv_omega] at this
-
 variable [Host] {k S S' : Nat}
 
 /-- **Past the slot loop to `memset`'s return**: the `BitFold`'s checks, the `memset` of the words'
@@ -72,7 +59,7 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
   -- the data the walk reads: off the frame and as at the entry
   have hoff : ∀ p, DataFp 16 f nib (reg m0 .rsi) cs.length p →
       ¬ ((base m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base m0).toNat + 2800) := fun p hd ↦
-    read_off hst htop24 hS16 hbase (hrd _ (.inl hd)).1 fun h ↦ hargD _ (.inl h) hd
+    read_off hst htop24 hS16 (hrd _ (.inl hd)).1 fun h ↦ hargD _ (.inl h) hd
   have hdat : ∀ p, DataFp 16 f nib (reg m0 .rsi) cs.length p → st.data.dmem.get? p = m0.dmem.get? p :=
     fun p hd ↦ hI.same p fun hc ↦ (hrd _ (.inl hd)).1 (scratchRet_of_scratch' hc)
   have hd1 : ∀ i < 24, DataFp 16 f nib (reg m0 .rsi) cs.length (f + 32#64 + BitVec.ofNat 64 i) :=
@@ -221,7 +208,7 @@ theorem stepC (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) {ws : 
     .inr (.inr (.inr (.inl rfl)))
   have hmS : ¬ scratch m0 S (addrOf (maskLabel 16)) := fun hc ↦
     (hrd _ (.inl hmD)).1 (scratchRet_of_scratch' hc)
-  have hmoff := read_off (S' := S') hst htop24 hS16 hbase (hrd _ (.inl hmD)).1
+  have hmoff := read_off (S' := S') hst htop24 hS16 (hrd _ (.inl hmD)).1
     fun hc ↦ hargD _ (.inl hc) hmD
   let env : Env := { Env.ofMachine st.data [(base m0, 200), (addrOf (maskLabel 16), 1)] with
     roRegions := [1] }

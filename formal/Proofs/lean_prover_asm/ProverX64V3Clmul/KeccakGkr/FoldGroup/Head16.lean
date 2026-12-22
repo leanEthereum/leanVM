@@ -24,7 +24,7 @@ open ProverAsm.Statement.Commit (KsAt UsizeAt off)
 @[expose] public section
 
 /-- The frame's base: `2784` below the entry's RSP. -/
-def base (m0 : MachineData) : BitVec 64 := rspOf m0 - 2784#64
+def base (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 2784
 
 /-- Slot `i`'s word index. -/
 def idx (slots : List Nat) (n start i : Nat) : Nat := slots.getD i 0 * n + start
@@ -90,37 +90,22 @@ theorem frame_facts {S S' : Nat} (hS : frame 16 + S' ≤ S) {ws : List E} {cs : 
       (base m0).toNat = (rspOf m0).toNat - 2784 ∧ Mapped m0.dmem (base m0) 2800 := by
   obtain ⟨nib, hst, -, -, -, -, -, -, ⟨-, htop24, -, -, -, hout⟩, -⟩ := hpre
   have hS16 : 2784 + S' ≤ S := by have := hS; simp only [frame] at this; omega
-  have hrspS := hst.1
-  have hbase : (base m0).toNat = (rspOf m0).toNat - 2784 := KeccakGkr.toNat_sub_of_le (by omega)
-  have hR8 : (rspOf m0 + 8#64).toNat = (rspOf m0).toNat + 8 := addN (by omega)
-  refine ⟨hS16, htop24, hrspS, hbase, fun i hi ↦ ?_⟩
-  by_cases h : i < 2792
-  · exact stack_mapped hst (a := 2784) (n := 2792) (by omega) (le_refl _) i h
-  · have := hout.1 (i - 2792) (by omega)
-    rwa [show rspOf m0 + 8#64 + BitVec.ofNat 64 (i - 2792) = base m0 + BitVec.ofNat 64 i by
-      apply BitVec.eq_of_toNat_eq
-      rw [addN (a := rspOf m0 + 8#64) (by omega), hR8, addN (a := base m0) (by omega), hbase]
-      omega] at this
-
-/-- A byte the call reads (`ReadFp`) and not of the arguments is off the frame and the stack
-arguments. -/
-theorem read_off {S S' : Nat} {m0 : MachineData} (hst : StackOk m0 S)
-    (htop24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hS16 : 2784 + S' ≤ S)
-    (hbase : (base m0).toNat = (rspOf m0).toNat - 2784) {p : BitVec 64}
-    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 16 p) :
-    ¬ ((base m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base m0).toNat + 2800) := by
-  have := off_frame hst htop24 h1 h2
   have := hst.1
-  omega
+  exact ⟨hS16, htop24, hst.1, KeccakGkr.toNat_sub_of_le (by omega),
+    frame_mapped hst (by omega) htop24 hout⟩
+
+/-- A byte the call reads and not of the arguments is off the frame and the stack arguments. -/
+theorem read_off {S S' : Nat} {m0 : MachineData} (hst : StackOk m0 S)
+    (htop24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hS16 : 2784 + S' ≤ S) {p : BitVec 64}
+    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 16 p) :
+    ¬ ((base m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base m0).toNat + 2800) :=
+  read_offF hst htop24 hS16 h1 h2
 
 /-- A byte of the slots' array is off the frame. -/
 theorem slot_off {S S' : Nat} {m0 : MachineData} (hst : StackOk m0 S) (hS16 : 2784 + S' ≤ S)
-    (hbase : (base m0).toNat = (rspOf m0).toNat - 2784) {p : BitVec 64}
-    (h1 : ¬ scratchRet m0 S p) :
-    ¬ ((base m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base m0).toNat + 2792) := by
-  rw [KeccakGkr.scratchRet_iff hst.1 hst.2.1] at h1
-  have := hst.1
-  omega
+    {p : BitVec 64} (h1 : ¬ scratchRet m0 S p) :
+    ¬ ((base m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base m0).toNat + 2792) :=
+  slot_offF hst hS16 h1
 
 /-- A byte written over a register's low byte is its low byte. -/
 theorem low8_replaceLow (x : BitVec 64) (b : BitVec 8) : low .W8 (x.replaceLow b) = b := by
@@ -137,10 +122,6 @@ theorem low8_replaceLow (x : BitVec 64) (b : BitVec 8) : low .W8 (x.replaceLow b
 theorem base_add (m0 : MachineData) (x : Nat) :
     base m0 + 8#64 + BitVec.ofNat 64 x = base m0 + BitVec.ofNat 64 (8 + x) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
-
-/-- A value's `BitVec` from its number. -/
-theorem eq_ofNat {x : BitVec 64} {v : Nat} (h : x.toNat = v) : x = BitVec.ofNat 64 v := by
-  rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- The invariant, carried over a block that keeps memory, the direction flag, RSP and the
 registers it names. -/
@@ -205,7 +186,7 @@ theorem stepA (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
       (gotAddr "memset" + BitVec.ofNat 64 i).toNat < (base m0).toNat + 2800) := fun i hi ↦ by
     have hd : DataFp 16 (reg m0 .rdi) nib (reg m0 .rsi) cs.length (gotAddr "memset" + BitVec.ofNat 64 i) :=
       .inr (.inr (.inr (.inr (inRange_off (by decide) hi))))
-    exact read_off hst htop24 hS16 hbase (hrd _ (.inl hd)).1 fun h ↦ hargD _ (.inl h) hd
+    exact read_off hst htop24 hS16 (hrd _ (.inl hd)).1 fun h ↦ hargD _ (.inl h) hd
   -- the walk `wA`
   let env : Env := { Env.ofMachine m0 [(base m0, 2800), (gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + 21)).toBitVec with roRegions := [1] }
@@ -227,7 +208,7 @@ theorem stepA (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) (hset 
       roRegions := [1] } m0 := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show rspOf m0 = base m0 + BitVec.ofInt 64 2784
-      rw [show BitVec.ofInt 64 2784 = 2784#64 from rfl, base, BitVec.sub_add_cancel]
+      rw [show BitVec.ofInt 64 2784 = BitVec.ofNat 64 2784 from rfl, base, BitVec.sub_add_cancel]
     · show (Kraken.Labels.label! "memset@GOTPCREL").toBitVec = gotAddr "memset" + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       rfl
@@ -432,7 +413,7 @@ theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) {ws :
     obtain ⟨rfl, rfl⟩ := h2
     show Apart (base m0) 200 a 8
     exact apart_of_outside (by decide) (by decide) (by omega) fun j hj h ↦
-      slot_off hst hS16 hbase (hslotS j hj) (by omega)
+      slot_off hst hS16 (hslotS j hj) (by omega)
   have hm : Match env sL1 st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show rspOf st.data = base m0 + BitVec.ofInt 64 8

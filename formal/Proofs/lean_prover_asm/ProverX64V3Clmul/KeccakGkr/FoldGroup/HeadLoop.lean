@@ -13,7 +13,9 @@ through the byte transpose to the loop's head again or past the loop.
 - `ks_window`: the bytes of 64 words of `committed`, as `cols_of_colsOk` reads them.
 - `colsOf_slot`: column `8 i + c` of `colsOf` is column `c` of slot `i`.
 - `fits_of_conds`: a slot's bounds checks passed, its 64 words are inside `committed`.
-- `apart_of_outside`, `off_frame`: the frame apart from the data a walk reads.
+- `apart_of_outside`, `off_frame`, `frame_mapped`, `read_offF`, `slot_offF`: the frame, mapped
+  and apart from the data a walk reads.
+- `bitFold_mapped`: the `BitFold`'s words the heads read are mapped.
 - `stopAt`: a panic's block stops the machine.
 - `memset_leaf`: a walk's call of `memset` on a run of the frame above RSP.
 -/
@@ -21,7 +23,7 @@ through the byte transpose to the loop's head again or past the loop.
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime
-open ProverAsm.Statement.Commit (KsAt)
+open ProverAsm.Statement.Commit (KsAt UsizeAt off)
 
 @[expose] public section
 
@@ -136,6 +138,66 @@ theorem off_frame {m : MachineData} {S : Nat} (hst : StackOk m S)
   · exact h2 (by
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [addN (by omega)]; omega), addN (by omega)]
       omega)
+
+/-- A value's `BitVec` from its number. -/
+theorem eq_ofNat {x : BitVec 64} {v : Nat} (h : x.toNat = v) : x = BitVec.ofNat 64 v := by
+  rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- **The frame's bytes**: the `F` bytes below RSP, the return address and the 8 bytes of the first
+stack argument, `F + 16` bytes from `F` below RSP. -/
+theorem frame_mapped {m0 : MachineData} {S F v : Nat} (hst : StackOk m0 S) (hF : F ≤ S)
+    (htop24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hout : WordAt m0.dmem (rspOf m0 + 8#64) 8 v) :
+    Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 F) (F + 16) := fun i hi ↦ by
+  have := hst.1
+  have hb : (rspOf m0 - BitVec.ofNat 64 F).toNat = (rspOf m0).toNat - F :=
+    KeccakGkr.toNat_sub_of_le (by omega)
+  have hR8 : (rspOf m0 + 8#64).toNat = (rspOf m0).toNat + 8 := addN (by omega)
+  by_cases h : i < F + 8
+  · exact stack_mapped hst (a := F) (n := F + 8) hF (le_refl _) i h
+  · have := hout.1 (i - (F + 8)) (by omega)
+    rwa [show rspOf m0 + 8#64 + BitVec.ofNat 64 (i - (F + 8)) =
+        rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i by
+      apply BitVec.eq_of_toNat_eq
+      rw [addN (a := rspOf m0 + 8#64) (by omega), hR8,
+        addN (a := rspOf m0 - BitVec.ofNat 64 F) (by omega), hb]
+      omega] at this
+
+/-- **A byte the call reads off the frame**: neither of the call's stack nor of the stack arguments,
+it is outside the frame `F` below RSP with the callee's `S'` bytes below it, to the first stack
+argument. -/
+theorem read_offF {m0 : MachineData} {S S' F : Nat} (hst : StackOk m0 S)
+    (htop24 : (rspOf m0).toNat + 24 ≤ 2 ^ 64) (hFS : F + S' ≤ S) {p : BitVec 64}
+    (h1 : ¬ scratchRet m0 S p) (h2 : ¬ InRange (rspOf m0 + 8#64) 16 p) :
+    ¬ ((rspOf m0 - BitVec.ofNat 64 F).toNat - S' ≤ p.toNat ∧
+      p.toNat < (rspOf m0 - BitVec.ofNat 64 F).toNat + (F + 16)) := by
+  have := off_frame hst htop24 h1 h2
+  have := hst.1
+  rw [KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
+
+/-- A byte not of the call's stack is outside the frame with the callee's stack, to the return
+address. -/
+theorem slot_offF {m0 : MachineData} {S S' F : Nat} (hst : StackOk m0 S) (hFS : F + S' ≤ S)
+    {p : BitVec 64} (h1 : ¬ scratchRet m0 S p) :
+    ¬ ((rspOf m0 - BitVec.ofNat 64 F).toNat - S' ≤ p.toNat ∧
+      p.toNat < (rspOf m0 - BitVec.ofNat 64 F).toNat + (F + 8)) := by
+  rw [KeccakGkr.scratchRet_iff hst.1 hst.2.1] at h1
+  have := hst.1
+  rw [KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
+
+/-- The `BitFold`'s words `32` to `56` are mapped. -/
+theorem bitFold_mapped {d : DataMem} {N : Nat} {f nib : BitVec 64} {ws : List E}
+    (h : FoldBitFoldAt d N f nib ws) : Mapped d (f + 32#64) 24 := fun i hi ↦ by
+  obtain ⟨h32, h40, h48, hfN, -⟩ := h
+  rcases (show i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ 16 ≤ i by omega) with h' | h' | h'
+  · exact UsizeAt.mapped h32 i h'
+  · have := UsizeAt.mapped h40 (i - 8) (by omega)
+    rwa [show off f 40 + BitVec.ofNat 64 (i - 8) = f + 32#64 + BitVec.ofNat 64 i by
+      simp only [off]; bv_omega] at this
+  · have := UsizeAt.mapped h48 (i - 16) (by omega)
+    rwa [show off f 48 + BitVec.ofNat 64 (i - 16) = f + 32#64 + BitVec.ofNat 64 i by
+      simp only [off]; bv_omega] at this
 
 variable [Host]
 

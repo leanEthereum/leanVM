@@ -68,7 +68,7 @@ theorem stepL2 (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) {ws :
       exact inRange_off (by omega) (by omega))))
   have hWoff : ∀ j < 512, ¬ ((base m0).toNat - S' ≤ (W + BitVec.ofNat 64 j).toNat ∧
       (W + BitVec.ofNat 64 j).toNat < (base m0).toNat + 2800) := fun j hj ↦
-    read_off hst htop24 hS16 hbase (hrd _ (.inl (hWd j hj))).1 fun h ↦ hargD _ (.inl h) (hWd j hj)
+    read_off hst htop24 hS16 (hrd _ (.inl (hWd j hj))).1 fun h ↦ hargD _ (.inl h) (hWd j hj)
   have hWsame : ∀ j < 512, st.data.dmem.get? (W + BitVec.ofNat 64 j) =
       m0.dmem.get? (W + BitVec.ofNat 64 j) := fun j hj ↦
     hL.same _ fun hc ↦ (hrd _ (.inl (hWd j hj))).1 (scratchRet_of_scratch' hc)
