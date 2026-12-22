@@ -85,6 +85,36 @@ theorem builderRegions_congr (p np up : BitVec 64) (ups : List (BitVec 64)) (fp 
     builderRegions p np up ups fp st' = builderRegions p np up ups fp st := by
   simp only [builderRegions, unitCount, Builder.width, hN, hc]
 
+/-- **The block's numbers**: `n = 2^c` leaves at `first`, a multiple of `n`, inside `2^K` leaves: `c ≤ K`, and
+`first` is block `first >> c`, below the `2^(K - c)` blocks. -/
+theorem block_facts {st : Builder} {first : Nat} {g : Nat → BitVec 64} (hbl : Block st first g) {K : Nat}
+    (hK : st.numLeaves = 2 ^ K) {c : Nat} (hc : (g 25).toNat = c) :
+    c ≤ K ∧ first = (first >>> c) * 2 ^ c ∧ first >>> c < 2 ^ (K - c) := by
+  obtain ⟨hpow, -, hal, hfn, -⟩ := hbl
+  rw [hc] at hpow
+  have hcK : c ≤ K := by
+    have : 2 ^ c ≤ 2 ^ K := by rw [← hpow, ← hK]; omega
+    exact (Nat.pow_le_pow_iff_right (by decide)).mp this
+  have hfirst : first = (first >>> c) * 2 ^ c := by
+    rw [Nat.shiftRight_eq_div_pow]; rw [hpow] at hal
+    exact (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hal)).symm
+  refine ⟨hcK, hfirst, ?_⟩
+  have h1 : (first >>> c + 1) * 2 ^ c ≤ 2 ^ (K - c) * 2 ^ c := by
+    rw [← Nat.pow_add, Nat.sub_add_cancel hcK, ← hK, Nat.succ_mul, ← hfirst, ← hpow]; exact hfn
+  have := Nat.le_of_mul_le_mul_right h1 (Nat.two_pow_pos c)
+  omega
+
+/-- A cut tree's block holds a leaf group at least: the cut is at most the block's `log2 n`. -/
+theorem cut_le_block {st : Builder} {xs : List K} {first : Nat} {g : Nat → BitVec 64} (hsh : Shape st xs g)
+    (hbl : Block st first g) : st.cut ≤ (g 25).toNat := by
+  by_cases h0 : st.cut = 0
+  · omega
+  · have hpos := (hsh.2.2.2.2.2 h0).1
+    rw [hbl.1, Nat.shiftRight_eq_div_pow] at hpos
+    refine Nat.le_of_not_lt fun hlt => ?_
+    rw [Nat.div_eq_of_lt (Nat.pow_lt_pow_right (by decide) hlt)] at hpos
+    exact Nat.lt_irrefl _ hpos
+
 section
 variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
@@ -195,6 +225,24 @@ theorem builderWrites_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done firs
     exact slot_xn h hN hc hcj hjl hi hin
   · rw [builderRegions_congr _ _ _ _ _ hN hc] at hr
     exact ⟨r, List.mem_of_mem_tail hr, hin⟩
+
+/-- **The builder across a change of memory on the stack only**, its model the entry's but its nodes and
+counters, the flags `fl` in its `OnceLock`. -/
+theorem builderAt_of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {st1 : Builder}
+    (hN : st1.numLeaves = st.numLeaves) (hc : st1.cut = st.cut) {d d' : DataMem} {fl : BitVec 64 × Nat}
+    (hB : BuilderAt d (reg m0 .rdi) lanes st1 np up ups (some fl))
+    (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fl)) (hs : SameOutside d d' (scratchRet m0 S))
+    (hk : Kept d d') : BuilderAt d' (reg m0 .rdi) lanes st1 np up ups (some fl) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnodes, -⟩ := id hB
+  refine builderAt_transport hB rfl rfl rfl rfl rfl (fun i hi _ => hs _ (p_mine h hi).2.2.1)
+    (fun a ha _ => hs a (xa_off h (xn_xa (by
+      rw [builderRegions_congr _ _ _ _ _ hN hc] at ha
+      obtain ⟨r, hr, hin⟩ := ha
+      exact ⟨r, List.mem_of_mem_tail hr, hin⟩)))) hk (fun j i v hcj hjl hiw hv t ht => ?_)
+    (onceLockAt_of_agree hol (fun i hi => hs _ (by
+      simp only [off]; rw [addr_add]; exact (p_mine h (show 288 + i < 328 by omega)).2.2.1)) hk)
+  rw [hs _ (xa_off h (xn_xa (slot_xn h hN hc hcj hjl hiw (by rwa [length_digestBytes] at ht))))]
+  exact hnodes j i v hcj hjl hiw hv t ht
 
 omit [Kraken.Labels] in
 /-- The flags an initialized `OnceLock` holds are its. -/

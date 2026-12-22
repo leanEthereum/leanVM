@@ -79,16 +79,7 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   generalize hc : (g 25).toNat = c at hpow hd hon h24
   generalize hn : (g 20).toNat = n at hpow hal hfn hkx
   have hlen : (rowsOf st.leaves.rowBytes xs).length = n := (rows_length hsh).trans hn
-  have hcK : c ≤ K := by
-    have : 2 ^ c ≤ 2 ^ K := by rw [← hpow, ← hK]; omega
-    exact (Nat.pow_le_pow_iff_right (by decide)).mp this
-  have hfirst : first = (first >>> c) * 2 ^ c := by
-    rw [Nat.shiftRight_eq_div_pow]; rw [hpow] at hal; exact (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hal)).symm
-  have hgK : first >>> c < 2 ^ (K - c) := by
-    have h1 : (first >>> c + 1) * 2 ^ c ≤ 2 ^ (K - c) * 2 ^ c := by
-      rw [← Nat.pow_add, Nat.sub_add_cancel hcK, ← hK, Nat.succ_mul, ← hfirst, ← hpow]; exact hfn
-    have := Nat.le_of_mul_le_mul_right h1 (Nat.two_pow_pos c)
-    omega
+  obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
   have hS0' := stage_of_flags (apre_flags h) hK hK62 hcK (by rw [hcut]; exact Nat.zero_le _)
     (hlanes ▸ hl0) (hlanes ▸ hl) fun f hf => by rw [h24f f hf, h24]
   rw [hcut, Nat.sub_zero] at hS0'
@@ -121,16 +112,8 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
   -- the builder at the call
   have hol1 : OnceLockAt s1.data.dmem (off (reg m0 .rdi) 288) (some fl) :=
     onceLockAt_of_agree hol0 (fun i hi => hleafS _ (once_off h i hi)) hk1
-  have hB1 : BuilderAt s1.data.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fl) := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnodes, -⟩ := id hB0
-    refine builderAt_transport hB0 rfl rfl rfl rfl rfl (fun i hi _ => hleafS _ (p_mine h hi).2.2.1)
-      (fun a ha _ => hleafS a (xa_off h (xn_xa (by
-        rw [builderRegions_congr _ _ _ _ _ hnN hnc] at ha
-        obtain ⟨r, hr, hin⟩ := ha
-        exact ⟨r, List.mem_of_mem_tail hr, hin⟩))))
-      hk1 (fun j i v hcj hjl hiw hv t ht => ?_) hol1
-    rw [hleafS _ (xa_off h (xn_xa (slot_xn h hnN hnc hcj hjl hiw (by rwa [length_digestBytes] at ht))))]
-    exact hnodes j i v hcj hjl hiw hv t ht
+  have hB1 : BuilderAt s1.data.dmem (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fl) :=
+    builderAt_of_same h hnN hnc hB0 hol0 hleafS hk1
   -- the call's arguments
   have hrsp : rspOf s1.data = rspOf m0 - BitVec.ofNat 64 fsz := by
     rw [show rspOf s1.data = _ from hm.regs .rsp _ wU_call_regs.2.2.2.2]
