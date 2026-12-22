@@ -17,29 +17,29 @@ def par_cell(G, np, o):
 
 
 def idx(G, np, i):
-    """`CoreMode.idxT`: a constant below `2^62`, or a parameter's exponent."""
+    """A constant below `2^62`, or a parameter's exponent."""
     if i[0] == 'num':
         if i[1] >= 2 ** 62:
             raise No('bound')
         return I.num(i[1])
     if i[0] == 'ex' and i[1][0] == 'fr' and i[2] < 2 ** 28 and par_cell(G, np, i[1][1]):
-        # (`CoreMode.idxO`: the parameter's word times `g^c`)
+        # (the parameter's word times `g^c`)
         return I.shift(I.base(i[1][1] - 2), i[2])
     raise No('bound')
 
 
 def idx_k(G, i):
-    """`CoreMode.idxK`: a constant or one of the termination fact's exponents."""
+    """A constant or one of the termination fact's exponents."""
     return i[0] == 'num' or any(p[0] == i or p[1] == i for p in G['term'])
 
 
 def mono(G, np, m):
-    """`CoreMode.monoT`: a product over the parameters' entry cells."""
+    """A product over the parameters' entry cells."""
     return callc.cell(m, np, lambda o: o in G['entry'])
 
 
 def exp_cells(G):
-    """`CoreMode.expCells`: the frame cells the entry runs (`preR`, `preP`) bound by exponent."""
+    """The frame cells the entry runs (`preR`, `preP`) bound by exponent."""
     return [b[1][1] for r in list(G['preR']) + [p[0] for p in G['preP']] for b in (r[1], r[2])
             if b[0] == 'ex' and b[1][0] == 'fr']
 
@@ -58,9 +58,9 @@ def idx_ko(G, ps, i):
 
 
 def run_h(r, np, gl):
-    """`CoreMode.rngH`: a run over one linked caller's cell `[d]` (`.hp 1 d`, `d != 0`, linked to a slot with no power
+    """A run over one linked caller's cell `[d]` (`.hp 1 d`, `d != 0`, linked to a slot with no power
     of `g`), of a constant lower bound and an upper bound `hiH` (a constant, or the exponent of a linked caller's cell
-    `d' != 0`, `idxL`), below `2^62`, as the heap run over that slot; else `None`."""
+    `d' != 0`), below `2^62`, as the heap run over that slot; else `None`."""
     q, lo, hi, S, d = r
     fp, k, bs = q
     if not gl or fp != 0 or len(bs) != 1 or bs[0][1] != 1 or bs[0][0][0] != 'hp' or bs[0][0][1] != 1:
@@ -81,8 +81,8 @@ def run_h(r, np, gl):
 
 
 def run(G, np, r, ps=None, gl=None, off=False):
-    """`CoreMode.rngT`, its bounds `rngKX` (with the cells `ps`, if given; `rngKO` with `off`, an entry run's),
-    constant bounds `rngC`'s normal form; with links `gl`, `rngTG`: a run over a linked caller's cell first
+    """A run as a heap run, its bounds `idx_k`'s (`idx_kx` with the cells `ps`, if given; `idx_ko` with `off`, an entry
+    run's), constant bounds in normal form (`callc.norm_run`); with links `gl`, a run over a linked caller's cell first
     (`run_h`)."""
     h = run_h(r, np, gl)
     if h is not None:
@@ -94,7 +94,7 @@ def run(G, np, r, ps=None, gl=None, off=False):
     R = (I.shift(mono(G, np, q), d), S, idx(G, np, lo), idx(G, np, hi))
     if R[2][0] or R[3][0]:
         return R
-    # constant bounds (`CoreMode.rngT`'s `rngC`): a wrapped offset starts at the run's first cell
+    # constant bounds (`callc.norm_run`): a wrapped offset starts at the run's first cell
     if not R[3][1] - R[2][1] < 2 ** 62:
         raise No('run bound')
     return callc.norm_run(R, R[0][1])
@@ -122,8 +122,8 @@ def own_sig(G, np, ps=None, gl=None):
     post_ps = None if ps is None else exp_cells(G)
     h.preR = [run(G, np, r, ps, gl, off=ps is not None) for r in G['preR']]
     if gl:
-        # the caller's cells linked to ghosts (`CoreMode.loopGl`) or to parameters the tail call passes on (`sigOkLP`),
-        # each cell a run's base or upper bound (`dsIn`); ghost `j` (slot `np + j`) the caller's parameter `d - 2`'s
+        # the caller's cells linked to ghosts or to parameters the tail call passes on (`sigOkLP`),
+        # each cell a run's base or upper bound; ghost `j` (slot `np + j`) the caller's parameter `d - 2`'s
         # word, which its parent's call passes as its `gargs` and its tail call as its own ghost
         links = sorted((b, d, kk) for d, (b, kk) in gl.items() if b >= np)
         h.ghosts = [('link', d) for _, d, _ in links]

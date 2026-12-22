@@ -39,7 +39,7 @@ Hooks (functions; each answers for its own core names only, else `None`/`False`)
                    parameter as a selector
   res_filter(k, r) whether the solver may state residual `r` (`emitc.RES_FILTER`); fact(EM, base): the solver's
                    exponent facts of the function's family
-  gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots (`CoreMode.mlGl`, `cmGl`),
+  gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots,
                    `{d: (slot, k)}`, `np` its parameters' count
   split(k)         `(x, n)`: its heap certificate split at the top-level selector `x` of `n` arms (`HCert.arms`)
   own_gen()        its own generated data: `{f: (what, text)}`, the module `CoreMode/Gen/Own/<f>.lean` (`fnreg.py`)

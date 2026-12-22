@@ -232,7 +232,6 @@ def def_pos(v, op=None):
     raise KeyError(v)
 
 SEL0_POS = def_pos(sel0, 'copy'); SEL0_SRC = parse_atom(IR[SEL0_POS])[1][1]
-SEL1_POS = def_pos(sel1, 'copy'); SEL1_SRC = parse_atom(IR[SEL1_POS])[1][1]
 SEL2_POS = def_pos(sel2, 'copy'); SEL2_SRC = parse_atom(IR[SEL2_POS])[1][1]
 
 if __name__ == '__main__':

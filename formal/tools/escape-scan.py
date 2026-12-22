@@ -157,8 +157,6 @@ ALLOWED = {
         "a test's tactic runs `subst_vars; exact Iff.rfl` from its own quotation",
     ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
         "a test that walks the constants a definition reaches and logs them; it adds nothing",
-    ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
-        "prints compiled programs",
     ("formal/Proofs/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
         "a script that prints the decoder tables' entries",
     ("formal/Proofs/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):

@@ -1,6 +1,6 @@
 """Heap certificates of the core IR for every function (`LeanVM/Guest/CoreMode/HeapModed.lean`): the
 former bytecode walk's inference ported to core names. A measurement and the certificates'
-source, not a proof: `heapOk` (`LeanVM/Guest/CoreMode/Heap.lean`) checks what is emitted.
+source, not a proof: `heapOkC` (`LeanVM/Guest/CoreMode/HeapC.lean`) checks what is emitted.
 
 Bottom-up over the call graph, each function's body is walked in statement order (`Pass`), its signature (`Sig`)
 re-inferred until stable. The pass's state (`St`):
@@ -103,7 +103,7 @@ WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
 ARMRUN = [False]
 # the functions whose loads through their own frame run's address, of a cell their frame has written, are stores (the
-# rule files' `FA_STORES`; the frame walk takes such a `DEREF` as a load, `CoreMode/Frame.lean`): set by `callc.py`
+# rule files' `FA_STORES`; the frame walk takes such a `DEREF` as a load): set by `callc.py`
 FA_STORES = set()
 
 

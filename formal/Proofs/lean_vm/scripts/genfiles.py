@@ -64,9 +64,6 @@ def nat_array(name, doc, xs, nat='ℕ'):
 
 
 GROUPS = 2
-# A family whose groups' modules are heavy is written by more groups, a multiple of `GROUPS`, so that they build side by
-# side: a pack's group there is within its group of the other families, whose imports stay the same.
-FAMILY_GROUPS = {'CoreMode.GenPair': 8}
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 
@@ -136,19 +133,14 @@ def merge(files, groups, head):
     return out
 
 
-def pack_group(pack, fam=None):
-    """Pack `pack`'s group in family `fam` (`FAMILY_GROUPS`)."""
-    return 'G%d' % (packs.fnv1a32(pack) % FAMILY_GROUPS.get(fam, GROUPS))
+def pack_group(pack):
+    """Pack `pack`'s group."""
+    return 'G%d' % (packs.fnv1a32(pack) % GROUPS)
 
 
 def pack_module(fam, pack):
     """The module holding pack `pack`'s part of family `fam` (`CoreMode.Pows`)."""
-    return f'LeanVM.Guest.{fam}.«{pack_group(pack, fam)}»'
-
-
-def pack_path(out, pack):
-    """The file of the module holding pack `pack`'s part of the family written in directory `out`."""
-    return os.path.join(out, pack_group(pack) + '.lean')
+    return f'LeanVM.Guest.{fam}.«{pack_group(pack)}»'
 
 
 def group_packs(files, out, fam, head, what, skip=()):
@@ -158,7 +150,7 @@ def group_packs(files, out, fam, head, what, skip=()):
     for p in sorted(files):
         name = os.path.basename(p)[:-len('.lean')]
         if os.path.dirname(p) == out and name not in skip:
-            g = pack_group(name, fam)
+            g = pack_group(name)
             groups.setdefault(os.path.join(out, g + '.lean'), (f'LeanVM.Guest.{fam}.«{g}»', what, []))[2].append(p)
     return merge(files, groups, head)
 

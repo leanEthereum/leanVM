@@ -1,9 +1,8 @@
-"""The core route's functions with calls (`LeanVM/Guest/CoreMode/HeapC.lean`): bodies of
-atoms, calls and one return, checked by `heapOkC` with each callee's heap signature its mode signature's
-(`sigc.py`) translated (`CoreMode.fitB`: preconditions all of the mode signature's, guarantees some of
-them), the function's own heap signature its own mode signature's translated (`CoreMode.sigOk`). The certificate's
-witnesses come from `infer.py`'s pass (`heapOkC`'s format, no extra feature) run once at those signatures, which must
-not grow.
+"""The core route's functions with calls (`LeanVM/Guest/CoreMode/HeapC.lean`): bodies of atoms, calls and one return,
+checked by `heapOkC` with each callee's heap signature its mode signature's (`sigc.py`) translated (`callee_sig`:
+preconditions all of the mode signature's, guarantees some of them), the function's own heap signature its own mode
+signature's translated. The certificate's witnesses come from `infer.py`'s pass (`heapOkC`'s format, no extra feature)
+run once at those signatures, which must not grow.
 
 `results()` returns `{name: dict(pass, sig, cs)}` for the functions whose certificate is complete, and the reasons of the
 others (`heapall.py` takes them as its first round)."""
@@ -21,7 +20,6 @@ from pmap import pmap  # noqa: E402
 CORE, STABLE = I.CORE, I.STABLE
 # a callee's index (`FnId`) by its compiler name, as the generated data names it
 from compiled import BD  # noqa: E402
-FID = BD.fn_id
 
 
 def kinds(body, acc):
@@ -83,7 +81,7 @@ def _em():
 
 def cell(m, nslots, ent=None, G=None, ret_ok=None, gl=None, gp=None):
     """A mode product `(fp, k, bs)` as a heap cell over slots (frame cell `2 + b` is slot `b`; with `gl`, the caller's
-    cell `d` linked to slot `b` with no power of `g`, `CoreMode.baseOfL`), or `No`."""
+    cell `d` linked to slot `b` with no power of `g`), or `No`."""
     fp, k, bs = m
     if fp != 0:
         raise No('frame address')
@@ -117,7 +115,7 @@ def run(r, nslots, ent=None):
 
 
 def norm_run(R, off):
-    """`CoreMode.rngC`'s normal form: a run of constant bounds `[a, b)` whose cell offset `off` is `2^62` or more
+    """A run's normal form: one of constant bounds `[a, b)` whose cell offset `off` is `2^62` or more
     (a negative one, modulo the order of `g`), or a bound `2^62` or more (past the order), starts at
     `(off + S·a) mod (2^64 - 1)` over `[0, b - a)`."""
     Q, S, lo, hi = R
@@ -127,7 +125,7 @@ def norm_run(R, off):
 
 
 def cov_runs(G, np):
-    """`CoreMode.runCov`: stride-one runs `Q·g^o·[0, S·n)` whose strands `Q·g^(o+i)·[0, n)` of stride `S`, `i < S`, are
+    """Stride-one runs `Q·g^o·[0, S·n)` whose strands `Q·g^(o+i)·[0, n)` of stride `S`, `i < S`, are
     runs of constant bounds of the mode signature's `preR`."""
     strands = set()
     for r in G['preR']:
@@ -146,8 +144,8 @@ def cov_runs(G, np):
 
 
 def bound(b, n, ent, gl=None):
-    """`CoreMode.idxX`: a run bound as a heap index, a constant or an entry cell's exponent plus a constant below
-    `2^28` (`CoreMode.idxO`: `.val`, or the monomial `[b]·g^c`); with `gl` (`CoreMode.idxL`), the exponent of the
+    """A run bound as a heap index, a constant or an entry cell's exponent plus a constant below
+    `2^28` (`.val`, or the monomial `[b]·g^c`); with `gl`, the exponent of the
     caller's cell `d` linked to slot `b` times `g^k`."""
     if gl and b[0] == 'ex' and b[1][0] == 'hp' and b[1][1] == 1 and b[2] == 0 and b[1][2] in gl:
         sl, k = gl[b[1][2]]
@@ -165,7 +163,7 @@ def bound(b, n, ent, gl=None):
 
 
 def runX(r, n, ent=None, gl=None, gp=None):
-    """`CoreMode.rngX`: a run with exponent bounds (`CoreMode.rngL` with the caller's cells `gl` linked, the argument
+    """A run with exponent bounds (with the caller's cells `gl` linked, the argument
     words `gp` as ghost slots)."""
     q, lo, hi, S, d = r
     c = cell(q, n, ent, gl=gl, gp=gp)
@@ -181,38 +179,32 @@ _LINKS = {}
 
 
 def gl_of(k):
-    """`CFun.gl`, of `CoreMode.glOk`'s family: for a callee of `anyLink` (`CoreMode/Gen/AnyLink.lean`, its entries and bound
-    parameters `pE`, `pL`), the caller's cell `2` linked to `pE` and cell `5` to `pL·g`; else none. As `{d: (b, k)}`."""
+    """The caller's cells linked to a callee's ghost slots: for a callee reading `child_claim_list_any`'s entries table (`anylink.fams`, its entries and
+    bound parameters `pE`, `pL`), the caller's cell `2` linked to `pE` and cell `5` to `pL·g`; else none. As `{d: (b, k)}`."""
     if not _LINKS:
-        import re
-        t = open(os.path.join(GUEST, 'CoreMode', 'Gen', 'AnyLink.lean'), encoding='utf-8').read()
-        for f, e, b in re.findall(r'\(fn_idx% «([^»]+)», (\d+), (\d+)\)', t):
-            _LINKS[f] = {2: (int(e), 0), 5: (int(b), 1)}
+        import anylink
+        for f, e, b in anylink.fams():
+            _LINKS[f] = {2: (e, 0), 5: (b, 1)}
         _LINKS.setdefault(None, None)
-    # a ghost family's or a frame loop's (`CoreMode.mlGl`, `cmGl`): its function's own (its rule file's `gl`)
+    # a ghost family's or a frame loop's: its function's own (its rule file's `gl`)
     import fnrules
     g = fnrules.first('gl', k, len(CORE[k][0]))
     if g is not None:
         return g
     import callcres
     if k in callcres.ST_LOOPS:
-        # a stream-cursor loop (`CoreMode.stGl`, `loopGl`): the caller's cell `D` its ghost slot
+        # a stream-cursor loop: the caller's cell `D` its ghost slot
         return {callcres.ST_LOOPS[k][0]: (len(CORE[k][0]), 0)}
     return dict(_LINKS.get(k) or {})
 
 
-def gl_lean(k):
-    """`CFun.gl` as Lean."""
-    return '[' + ', '.join('(%d, %d, %d)' % (d, b, kk) for d, (b, kk) in gl_of(k).items()) + ']'
-
-
 def prun(p, n, ent=None, const=False):
-    """`CoreMode.prunIs`: a pointer run, its offsets as they are."""
+    """A pointer run, its offsets as they are."""
     return ((run if const else runX)(p[0], n, ent), tuple(p[1]))
 
 
 def hp_of(m):
-    """`CoreMode.hpOf`: a pointer-based product `g^k · [[q] · g^d]` as `(q, d, k)`."""
+    """A pointer-based product `g^k · [[q] · g^d]` as `(q, d, k)`."""
     fp, k, bs = m
     if fp == 0 and len(bs) == 1 and bs[0][1] == 1 and bs[0][0][0] == 'hp':
         return bs[0][0][1], bs[0][0][2], k
@@ -220,7 +212,7 @@ def hp_of(m):
 
 
 def hp_facts(ms, n, ent=None):
-    """Pointer-based products as pointer facts `(⟨[(q - 2, 1)], d⟩, offsets)` (`CoreMode.hpIn`, `hpAll`)."""
+    """Pointer-based products as pointer facts `(⟨[(q - 2, 1)], d⟩, offsets)`."""
     by = collections.defaultdict(set)
     for m in ms:
         q, d, k = hp_of(m)
@@ -231,14 +223,14 @@ def hp_facts(ms, n, ent=None):
 
 
 def hp_bs(G):
-    """`CoreMode.hpBs`: the pointer bases `(q, d)` (`.hp q d`) of the entry runs' products, then of the entry products
-    but pointer facts (`hpOf`), once each, in order."""
+    """The pointer bases `(q, d)` (`.hp q d`) of the entry runs' products, then of the entry products
+    but pointer facts (`hp_of`), once each, in order."""
     out = []
     for bs in [r[0][2] for r in G['preR']] + [m[2] for m in G['pre'] if not hp_of(m)]:
         for b, _ in bs:
             if b[0] == 'hp' and (b[1], b[2]) not in out:
                 out.append((b[1], b[2]))
-    # then the caller's cells bounding entry runs (`CoreMode.hpBnd`: `.ex (.hp 1 d) 0`)
+    # then the caller's cells bounding entry runs (`.ex (.hp 1 d) 0`)
     for r in G['preR']:
         for bd in (r[1], r[2]):
             if bd[0] == 'ex' and bd[1][0] == 'hp' and bd[1][1] == 1 and bd[2] == 0 and (1, bd[1][2]) not in out:
@@ -247,7 +239,7 @@ def hp_bs(G):
 
 
 def base_c1(G, na, ps, b):
-    """`CoreMode.baseC1`: an argument's entry cell, or a pointer base of `ps` (past an argument's entry cell for
+    """Whether a base is an argument's entry cell, or a pointer base of `ps` (past an argument's entry cell for
     `q ≠ 1`)."""
     if b[0] == 'fr':
         return 2 <= b[1] and b[1] - 2 < na and b[1] < 2 ** 28 and b[1] in G['entry']
@@ -255,17 +247,16 @@ def base_c1(G, na, ps, b):
 
 
 def callee_sig(G, na, nr, postq=False, ext=True):
-    """`fitB`: the callee's heap signature at a call of `na` arguments and `nr` returned words; a loop's
-    runs (`postL`, `postLP`) among its guarantees; `ext`: a run extended by its next point too (`rngXExt`, not at a
-    loop helper's call, `fitBL`)."""
+    """The callee's heap signature at a call of `na` arguments and `nr` returned words; a loop's
+    runs (`postL`, `postLP`) among its guarantees; `ext`: a run extended by its next point too (not at a loop helper's call)."""
     if G['self'] != ('id', 'none') and not (G['self'][0] == 'some' and G['self'][1] < 2 ** 28):
         raise No('callee self')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('callee header')
     h = I.Sig(na)
     ent = lambda o: o in G['entry']
-    # the pointer bases its entry runs and products name, ghost slot `na + j` the `j`-th (`CoreMode.hpBs`): the
-    # caller's cell `d` for `q = 1` (`glOfs`), the word at cell `d` past argument `q - 2`'s word otherwise (`gpOfs`)
+    # the pointer bases its entry runs and products name, ghost slot `na + j` the `j`-th (`hp_bs`): the
+    # caller's cell `d` for `q = 1` (`gl`), the word at cell `d` past argument `q - 2`'s word otherwise (`gp`)
     ps = hp_bs(G)
     gl = {d: (na + j, 0) for j, (q, d) in enumerate(ps) if q == 1}
     gp = {(q, d): na + j for j, (q, d) in enumerate(ps) if q != 1}
@@ -275,7 +266,7 @@ def callee_sig(G, na, nr, postq=False, ext=True):
         try:
             return [cell(m, na, ent)]
         except No:
-            # over pointer bases: a run of one point over the ghost slots (`fitB`, `baseC1`, `ptLIs`)
+            # over pointer bases: a run of one point over the ghost slots
             if not ps or not all(base_c1(G, na, ps, b) for b, _ in m[2]):
                 raise
             gpre.append((cell(m, na, ent, gl=gl, gp=gp), 1, I.num(0), I.num(1)))
@@ -284,7 +275,7 @@ def callee_sig(G, na, nr, postq=False, ext=True):
     h.preP = hp_facts([m for m in G['pre'] if hp_of(m)], na, ent)
     if any(c not in h.pre for c, _ in h.preP):
         raise No('callee pointer cell')
-    # the word at an argument's cell, its cell a precondition (`fitB`)
+    # the word at an argument's cell, its cell a precondition
     if any(q != 1 and I.mk(((q - 2, 1),), d) not in h.pre for q, d in ps):
         raise No('callee pointer base cell')
 
@@ -292,8 +283,8 @@ def callee_sig(G, na, nr, postq=False, ext=True):
         try:
             return runX(r, na, ent)
         except No:
-            # a run over argument entry cells and pointer bases (`fitB`, `baseC1`, `rngLIs`): of constant bounds, or of
-            # bounds the arguments' exponents (`boundsX`, their cells argument entry cells)
+            # a run over argument entry cells and pointer bases: of constant bounds, or of
+            # bounds the arguments' exponents (their cells argument entry cells)
             def bx(b):
                 return b[0] == 'num' and b[1] < 2 ** 62 or \
                     (b[0] == 'ex' and b[1][0] == 'fr' and 2 <= b[1][1] and b[2] < 2 ** 28 and base_c1(G, na, ps, b[1])) or \
@@ -328,7 +319,7 @@ def callee_sig(G, na, nr, postq=False, ext=True):
         except No:
             pass
     # a run over one pointer base `.hp q d` past an argument's entry cell: a run at the word that cell holds
-    # (`CoreMode.rngQIn`), which a later load of the cell names (`postQ`, `promoteQ`)
+    # which a later load of the cell names (`postQ`, `promoteQ`)
     for r in (G['postR'] if postq else []):
         q0, lo, hi, S, d = r
         fp, k, bs = q0
@@ -351,7 +342,7 @@ def callee_sig(G, na, nr, postq=False, ext=True):
             c = I.mk(((qq - 2, 1),), dd)
             if offs and not any(pp[0] == c and set(offs) <= set(pp[1]) for pp in h.postP):
                 h.postP.append((c, offs))
-    # a run whose upper bound is a slot's exponent extended by its next point, a promised cell (`CoreMode.rngXExt`)
+    # a run whose upper bound is a slot's exponent extended by its next point, a promised cell
     import heapc
     for r in (G['postR'] + G['postL'] if ext else []):
         try:
@@ -366,7 +357,7 @@ def callee_sig(G, na, nr, postq=False, ext=True):
             e = (c, S, lo, I.shift(hi, 1))
             if e not in h.postR:
                 h.postR.append(e)
-    # returned words' monomials over the argument cells its `retV` promises (`CoreMode.retMIn`)
+    # returned words' monomials over the argument cells its `retV` promises
     for o, m in G['retV']:
         k = o - 2 - na
         if 0 <= k < nr and o < 2 ** 28:
@@ -386,7 +377,7 @@ def _cell_or_none(m, n):
 
 def const_pow(body, v, k=0):
     """`CoreMode.constPow`: a value a top-level `const` atom before any `ret` sets to a power of `g` below `2^62`; with
-    `k`, the power times `g^k` (`CoreMode.idxPow`'s `.mono` case)."""
+    `k`, the power times `g^k`."""
     for s in body:
         if s[0] == 'ret':
             return False
@@ -398,8 +389,8 @@ def const_pow(body, v, k=0):
 
 
 def own_sig(G, np, nr, gl=None):
-    """`sigOk`: the function's heap signature, its mode signature's translated (its `preR` with the caller's cells
-    `gl` linked, `CoreMode.rngLIs`)."""
+    """The function's heap signature, its mode signature's translated (its `preR` with the caller's cells
+    `gl` linked)."""
     if G['self'] != ('id', 'none'):
         raise No('self')
     for f in ('term', 'postL', 'postLP', 'postT', 'postC'):
@@ -444,7 +435,7 @@ def own_sig(G, np, nr, gl=None):
                 return runX(r, np, gl=gl)
             if str(e) != 'pointer base':
                 raise
-        # over own parameter words (`rngLIs` with `gpOf`): a base `.hp q d`'s word at its ghost slot
+        # over own parameter words: a base `.hp q d`'s word at its ghost slot
         fp, k, bs = r[0]
         if fp != 0 or not all(base_okg(b) for b, _ in bs):
             raise No('pointer base')
@@ -472,8 +463,8 @@ def own_sig(G, np, nr, gl=None):
             h.ghosts = [('vg', v) for v in vg]
             h.preR += [x for x in xs if x not in h.preR]
     ret_ok = lambda o: (o - 2 < np and o in G['entry']) or (np <= o - 2 < np + nr and o in G['ret'])
-    # guarantees over the body's values (`CoreMode.postNIn`, `postRNIn`): products of parameters' words and of words a
-    # top-level `load` reads past a parameter's (`baseOfP`), over the slots of `nv` (`CCell.mapN`)
+    # guarantees over the body's values: products of parameters' words and of words a
+    # top-level `load` reads past a parameter's, over the slots of `nv`
     body0 = CORE_BODY.get('body') or []
     h.nv, h.postN, h.postRN = [], [], []
 
@@ -523,14 +514,14 @@ def own_sig(G, np, nr, gl=None):
     h.post = [c for m in G['post'] if not hp_of(m) for c in post(m)]
     h.postP = hp_facts([m for m in G['post'] if hp_of(m)], np, lambda q: q in G['entry'])
     # a pointer fact whose cell is not promised: its products over the word a top-level `load` reads there
-    # (`CoreMode.postNIn`)
+    #
     pc = [c for c, _ in h.postP if c not in h.post]
     if pc:
         for m in G['post']:
             if hp_of(m) and I.mk(((hp_of(m)[0] - 2, 1),), hp_of(m)[1]) in pc:
                 post_n(m)
         h.postP = [p for p in h.postP if p[0] not in pc]
-    # bounds an entry run bounds too (`CoreMode.expCells`, `expB`): their cells' words have exponents (`ExpW`)
+    # bounds an entry run bounds too: their cells' words have exponents (`ExpW`)
     expc = exp_cells(G)
 
     import callcres
@@ -560,7 +551,7 @@ def own_sig(G, np, nr, gl=None):
                                      ((b[2] == 0 and b[1][1] in expc))):
                     continue
                 # a parameter bounded by its selector's `sel` residual, or by its range check's `rc` residual, with room
-                # for the offset (`CoreMode.expRes`)
+                # for the offset
                 if b[0] == 'ex' and b[1][0] == 'fr' and b[1][1] < 2 ** 28 and 2 <= b[1][1] and \
                         b[1][1] - 2 < np and sels.get(b[1][1] - 2) is not None and \
                         sels[b[1][1] - 2] + b[2] <= 2 ** 62:
@@ -571,7 +562,7 @@ def own_sig(G, np, nr, gl=None):
     def hp_cover(r):
         # a run up to the word at a parameter's `[p]·g^d` (`.hp q d`) plus `c`, inside a guaranteed run of the same
         # base and lower bound up to a constant `N`, the word loaded by a top-level `load` with an exponent fact
-        # `e < m`, `m + c <= N + 1` (`CoreMode.postRB`)
+        # `e < m`, `m + c <= N + 1`
         q, lo, hi, S, d = r
         if hi[0] != 'ex' or hi[1][0] != 'hp' or not 2 <= hi[1][1] or hi[1][1] - 2 >= np or k_own is None:
             return False
@@ -591,14 +582,14 @@ def own_sig(G, np, nr, gl=None):
     k_own = CORE_BODY.get('k')
 
     def idx_n(b):
-        # `CoreMode.idxN`, its value's exponent bounded by a residual (`idxOkN`): an exponent fact, a range check, a
+        # a bound, its value's exponent bounded by a residual: an exponent fact, a range check, a
         # selector, a dereferenced address
         if b[0] == 'num' and b[1] < 2 ** 62:
             return ('num', b[1])
         if b[0] == 'ex' and b[2] == 0:
             p = base_p(b[1], 1)
             if p is not None and b[1][0] == 'fr' and b[1][1] in expc and p[0] < np:
-                # a parameter an entry run bounds by its exponent (`CoreMode.idxOkN`'s `expCells`)
+                # a parameter an entry run bounds by its exponent
                 return ('val', p[0])
             if p is not None:
                 v = p[0]
@@ -634,7 +625,7 @@ def own_sig(G, np, nr, gl=None):
     xp = sem.xpost_mode(k_own) if k_own is not None else []
     h.postR = [x for r in G['postR'] if not hp_cover(r) and r not in xp for x in own_run_n(r)]
     h.postPR = [(own_run(p[0]), tuple(p[1])) for p in G['postP']]
-    # a pointer run's cells among the runs guaranteed (`sigOk`'s `postP` case asks both)
+    # a pointer run's cells among the runs guaranteed
     h.postR += [p[0] for p in h.postPR if p[0] not in h.postR]
     h.retM = {}
     for o, m in G['retV']:
@@ -642,7 +633,7 @@ def own_sig(G, np, nr, gl=None):
             raise No('retV')
         h.retM[o - 2 - np] = cell(m, np, lambda o2: o2 in G['entry'])
     if CORE_BODY.get('k') == 'main':
-        # `main`'s entry cells, its frame `0`: the constant cells `g^o` (`CoreMode.mainPre`)
+        # `main`'s entry cells, its frame `0`: the constant cells `g^o`
         h.pre = list(h.pre) + [((), o) for o in G['entry'] if ((), o) not in h.pre]
     return h
 
@@ -651,7 +642,7 @@ CORE_BODY = {}
 
 
 def hp_val(body, k, d):
-    """`CoreMode.hpVal`: the value a top-level `load` reads at parameter `k`'s `[p]·g^d`, before the first `ret`."""
+    """The value a top-level `load` reads at parameter `k`'s `[p]·g^d`, before the first `ret`."""
     for s in body:
         if s[0] == 'ret':
             return None
@@ -664,8 +655,7 @@ BASE_FUEL = 16
 
 
 def hp_val_s(body, a, d):
-    """`CoreMode.hpValS`: `hpVal` at `a`'s cell `d`, or, `a`'s word the monomial `[b]·g^k` (`wordNf`, `baseFuel`
-    deep), at `b`'s cell `d + k`."""
+    """`hp_val` at `a`'s cell `d`, or, `a`'s word the monomial `[b]·g^k` (`word_nf`, `BASE_FUEL` deep), at `b`'s cell `d + k`."""
     n = hp_val(body, a, d)
     if n is not None:
         return n
@@ -689,7 +679,7 @@ WORD_FUEL = 4
 
 
 def word_nf(body, k, n):
-    """`CoreMode.wordNf`: a value's word as a monomial through the top-level atoms, `k` deep."""
+    """A value's word as a monomial through the top-level atoms, `k` deep."""
     import heapc
     self_ = (((n, 1),), 0)
     if k == 0:
@@ -709,7 +699,7 @@ def word_nf(body, k, n):
 
 
 def ghost_w(body, ks, p):
-    """`CoreMode.ghostW`: a callee's ghost word at a call on the argument values `ks`, of its pointer base `p`."""
+    """A callee's ghost word at a call on the argument values `ks`, of its pointer base `p`."""
     q, d = p
     if q == 1:
         return (((d - 2, 1),), 0)
@@ -741,22 +731,22 @@ _SELS = {}
 
 
 def exp_cells(G):
-    """`CoreMode.expCells`: the frame cells the entry runs (`preR`, `preP`) bound by exponent."""
+    """The frame cells the entry runs (`preR`, `preP`) bound by exponent."""
     return {b[1][1] for r in G['preR'] + [p[0] for p in G['preP']] for b in (r[1], r[2])
             if b[0] == 'ex' and b[1][0] == 'fr'}
 
 
 def exp_bounds(h, args, body, np, expc, k=None, acc=None, strict=True):
-    """`CoreMode.callsB`'s exponents (`idxPowC`): each bound `.val b` of the callee's runs an argument a top-level
-    `const` sets to a power of `g`, a parameter `k` whose cell `2 + k` an entry run bounds (`expArg`), or an argument
-    of an exponent fact or range checked, its residual `e(a) < m` added to `acc` (`resArg`). Not `strict` (a callee
+    """The exponents of the callees' run bounds: each bound `.val b` of the callee's runs an argument a top-level
+    `const` sets to a power of `g`, a parameter `k` whose cell `2 + k` an entry run bounds, or an argument
+    of an exponent fact or range checked, its residual `e(a) < m` added to `acc`. Not `strict` (a callee
     at its own heap signature, `heapall.py`): a bound none of these gives is left to `heapOkC`'s run check."""
     for r in h.preR + [p[0] for p in h.prePR]:
         for b in (r[2], r[3]):
             if b[0]:
                 (sl, _), = b[0]
                 if sl >= I.GB:
-                    # a ghost slot (`CoreMode.ghostArg`): the caller's cell `d` an entry run bounds, its parameter's word
+                    # a ghost slot: the caller's cell `d` an entry run bounds, its parameter's word
                     gh = h.ghosts[sl - I.GB] if sl - I.GB < len(h.ghosts) else None
                     if b[1] == 0 and gh and gh[0] in ('hp1', 'link') and 2 <= gh[1] and gh[1] - 2 < np and gh[1] in expc:
                         continue
@@ -775,7 +765,7 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None, strict=True):
                 if B is None and b[1] == 0 and k is not None:
                     B = fnrules.first('arg_bound', k, a)
                 if B is None and b[1] > 0 and k is not None:
-                    # an argument times `g^c`, its bound plus `c` an exponent (`CoreMode.resArg`'s `.mono`)
+                    # an argument times `g^c`, its bound plus `c` an exponent
                     B = fnrules.first('arg_bound_mono', k, a)
                     if B is not None and not B + b[1] < 2 ** 62:
                         B = None
@@ -818,7 +808,7 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
     for fld in {f for f, _ in drop}:
         setattr(own, fld, [x for x in getattr(own, fld) if (fld, x) not in drop])
     if own.gw and gl_of(k):
-        # own parameter words (`HSig.gw`) as the ghost slots only where no caller's cell is linked (`CoreMode.gwSlots`)
+        # own parameter words (`HSig.gw`) as the ghost slots only where no caller's cell is linked
         raise No('own parameter words and links')
     cs = {}
     hcs = set()
@@ -845,7 +835,7 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
                 h = callee_sig(Gf, len(args), nr, postq=True)
             for a in h.ghosts:
                 # the caller's cells (`hp1`, `link`), its own parameters' entry cells; the words at an argument's cells,
-                # values a top-level `load` names (`CoreMode.hpArgOk`)
+                # values a top-level `load` names
                 if a[0] in ('hp1', 'link') and not (2 <= a[1] and a[1] - 2 < np and a[1] < 2 ** 28 and
                                                     a[1] in G['entry']):
                     raise No('callee caller cell')
@@ -901,18 +891,18 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
         if len(used) < len(H0.fac) or len(fused) < len(H0.far):
             certs = arms((used, fused))[0]
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
-    # the callees' ghost words, those `hpArgOk` names
+    # the callees' ghost words
     for g, ks, ms in H.gargs:
         Gf = S.get(STABLE.get(g, g)) or S.get(g)
         if Gf is not None and not any(f == g for f, _, _ in hcs) and \
                 [tuple(m) if m is not None else None for m in ms] != [ghost_w(body, ks, p) for p in hp_bs(Gf)]:
             raise No('callee ghost words')
-    # the selectors' `sel` residuals giving the own guarantees' bounds exponents (`CoreMode.expI`'s `expRes`)
+    # the selectors' `sel` residuals giving the own guarantees' bounds exponents
     for x, m in sorted(own.expRes):
         r = ('lt', ('val', x), ('num', m))
         if r not in H.res:
             H.res.append(r)
-    # the arguments' exponent facts giving the callees' run bounds exponents (`CoreMode.resArg`)
+    # the arguments' exponent facts giving the callees' run bounds exponents
     for x, m in sorted(arg_res):
         r = ('lt', ('val', x), ('num', m))
         if r not in H.res:
@@ -925,7 +915,7 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
     hk = sigs[k]
     if has_fa(body) and (hk.post or hk.postR or hk.postP or hk.postPR or hk.postQ or hk.postN or hk.postRN):
         # guarantees met without the frame run cells (`HCert.fas` empty) if they can; else the frame run cells
-        # written at the returns (`CoreMode.faNeed`, `faRetOk`, which the kernel checks on the frame walk)
+        # written at the returns (`CoreMode.faNeed`)
         fas = H.fas
         H.fas = []
         if split_check(k, H, sigOf) is not None:

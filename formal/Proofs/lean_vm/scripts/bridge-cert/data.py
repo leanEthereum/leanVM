@@ -10,15 +10,6 @@ ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
 STATEMENT_DATA = os.path.join(LEAN_VM, '..', '..', 'Spec', 'Data')
 
 
-def _halt():
-    """The halting pc, the program's last: `2^logSize - 1` (`LeanVM/Guest/Data/Functions.lean`)."""
-    t = open(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
-    return 2 ** int(re.search(r'def logSize : Nat := (\d+)', t).group(1)) - 1
-
-
-HALT = _halt()
-
-
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import ', re.M)
 
 
@@ -278,13 +269,6 @@ KF_BITS = ('odd', 'outOdd', 'val', 'state', 'two')
 class KF(collections.namedtuple('KF', KF_BITS + ('place',))):
     """A `KECCAK`'s flags (`KeccakFlagBits`): the five bits, then `place`, `None` or `0..7`."""
 
-    def out_count(self):
-        """`Core.keccakOutCount` (`KeccakFlagBits.written`): thirteen under `state`, two under `two`, a placed
-        write's `placedCells`, the cells holding its bytes `2c` to `2c + 19`."""
-        if self.place is not None:
-            return (2 * self.place + 20 + 15) // 16
-        return 13 if self.state else 2
-
 
 def kf(**bits):
     """The flags with the bits `bits` set, the others clear."""
@@ -312,13 +296,6 @@ def keccak_flags(e):
             assert k in KF_BITS, k
             d[k] = _bool(v)
     return kf(**d)
-
-
-def keccak_flags_text(f):
-    """The Lean term of the flags `keccak_flags` reads (`Offset.keccakFlagsTerm`)."""
-    xs = ['%s := true' % k for k in KF_BITS if getattr(f, k)]
-    xs += ['place := some %d' % f.place] if f.place is not None else []
-    return '(.mk { %s })' % ', '.join(xs)
 
 
 def core_atom(e, env):
@@ -702,29 +679,7 @@ def isa_hint(e):
     return (h,) + tuple(a)
 
 
-def fn_thms(thms, ns='LeanVM.Guest'):
-    """Per-function theorems in one section of namespace `ns`: each `(k, name, stmt, prf)` declared as
-    `Fn.«k».name`, so its statement and proof see function `k`'s namespace; `prf` a tactic script (lines joined),
-    or a term (`:= t`)."""
-    out = []
-    for t in thms:
-        if isinstance(t, str):
-            # a command of its own (`bridge_chk%`)
-            out.append(t); continue
-        k, name, stmt, prf = t
-        if prf.startswith(':= '):
-            out.append(f'theorem Fn.«{k}».{name} : {stmt} {prf}\n'); continue
-        tac = '; '.join(x.strip() for x in prf.strip().split('\n'))
-        out.append(f'theorem Fn.«{k}».{name} : {stmt} := by {tac}\n')
-    return (f'\nnamespace {ns}\n\npublic section\n\n' + ''.join(out) +
-            f'\nend\n\nend {ns}\n')
-
-
-# ---- the hints `compiles` pairs (`Bridge/Defs.lean`)
-
-# the ISA hints that compile a core flow hint
-FLOW = {'witnessStack', 'witnessHeap', 'log2Ceil', 'bitDecompose', 'bitDecomposeExp', 'windowsExp',
-        'digitDecomposeExp', 'fieldLimbs', 'inverse'}
+# ---- the hints `compiles` pairs
 
 
 def run_need(vs, b):

@@ -13,12 +13,12 @@ public import LeanVM.Guest.Count.Static
 /-!
 # Words by index
 
-`wSB f` is the constant of `f`'s words certificate, `wSKt f` a loop helper's per iteration, its
-run's one phantom frame apart (`wSKt_totalLeOn`), and `wSK f` with that frame charged to each
-iteration (`0` otherwise). `wOkB j f` (`wOkK j f`) checks that core function `j` is `f` and its certificate is a
-constant (a loop's per iteration); then `wSB_totalLe` (`wSK_totalLeOn`) bounds `f`'s words.
-`wNameIdx f` is the core index of function `f` (`f - 1`), and `wIdx f` the same or `0`, for the
-checks that range over functions; a loop helper is named by `fn_idx%` (`Guest/CoreRef.lean`).
+`wSB f` is the constant of `f`'s words certificate, `wSKt f` a loop helper's per iteration, its run's one
+phantom frame apart (`wSKt_totalLeOn`), and `wSK f` with that frame charged to each iteration (`0` otherwise).
+`wOkB j f` (`wOkK j f`) checks that core function `j` is `f` and its certificate is a constant (a loop's per
+iteration); then `wSB_totalLe` bounds `f`'s words. `wNameIdx f` is the core index of function `f` (`f - 1`), and
+`wIdx f` the same or `0`, for the checks that range over functions; a loop helper is named by `fn_idx%`
+(`Guest/CoreRef.lean`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -114,28 +114,6 @@ theorem wSKt_totalLeOn {j : ℕ} {f : FnId} (h : wOkK j f = true) :
 theorem wSKt_eq (f : FnId) : wSKt f = wSK f - Deployed.fs f := by
   unfold wSK wSKt
   split <;> simp
-
-/-- **Loop helper `f`'s words within `wSK f` per iteration**, its run's phantom charged to each. -/
-theorem wSK_loopTotalLe {j : ℕ} {f : FnId} (h : wOkK j f = true) : LoopTotalLe Deployed.fs f (wSK f) := by
-  simp only [wOkK, Bool.and_eq_true] at h
-  obtain ⟨hn, hk⟩ := h
-  have hc := wcertOf_of_idx (wNameB_spec hn)
-  rcases hw : wcertJ j with _ | _ | ⟨endc, pre, ⟨K, cs⟩, ks⟩
-  · rw [hw] at hk; cases hk
-  · rw [hw] at hk; cases hk
-  · rw [hw] at hk
-    simp only [certLoopB, Bool.and_eq_true, List.isEmpty_iff, Option.isNone_iff_eq_none] at hk
-    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hk
-    have hf : wcertOf f = .loop none [] ⟨K, []⟩ ks := hc.trans hw
-    have hK : wSK f = K + Deployed.fs f := by unfold wSK; rw [hf]
-    rw [hK]
-    exact kw_loopTotalLe_of hf
-
-/-- **Loop helper `f`'s words from a start below its end**: `wSK f` per unit of the end's
-exponent. -/
-theorem wSK_totalLeOn {j : ℕ} {f : FnId} (h : wOkK j f = true) :
-    TotalLeOn coreProgram Deployed.fs f LoopPre fun a => logG (a.getD 1 0) * wSK f :=
-  (wSK_loopTotalLe h).totalLeOn
 
 theorem all_range_get {p : ℕ → Bool} {n : ℕ} (h : (List.range n).all p = true) {k : ℕ} (hk : k < n) :
     p k = true :=

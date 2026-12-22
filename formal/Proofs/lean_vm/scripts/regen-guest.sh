@@ -216,7 +216,7 @@ part_core_mode_fnreg() {
 
 part_core_mode_fams() {
   local s
-  for s in termcall monocall anylink carry; do
+  for s in termcall monocall carry; do
     step "core-mode: the families' data (scripts/core-mode/$s.py)"
     python3 -I "scripts/core-mode/$s.py" ${check[@]+"${check[@]}"}
   done
@@ -380,7 +380,7 @@ after_changes=(core_ir)
 after_pows=(exes2)
 after_vt=(core_ir core_valnames)
 after_memory=(exes2 core_ir core_valnames)
-# anylink and the heap certificates read the value names (`scripts/val-names/`).
+# The heap certificates read the value names (`scripts/val-names/`).
 # The memo of the heap certificates has all of `Data/` as input, so they start after `pows` has written its file there.
 after_core_mode_pows=(core_ir) after_core_mode_fnreg=(core_ir core_valnames)
 after_core_mode_fams=(core_mode_fnreg) after_core_mode_down=(core_mode_fams) after_core_mode_heap=(core_mode_pows core_mode_fams pows)

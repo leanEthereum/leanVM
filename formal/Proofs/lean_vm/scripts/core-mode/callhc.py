@@ -1,4 +1,4 @@
-"""The core route's functions on heap contracts (`CoreMode.heapCtr`, `CFun.hc`): leaves the check without calls leaves
+"""The core route's functions on heap contracts: leaves the check without calls leaves
 uncovered (atoms, branches and `match`es, one final `ret`), checked by `heapOkC` at their own heap signature, inferred
 freely (preconditions only, no translation of their mode signature), every caller a body with calls (`callc.py`)
 re-inferred with that signature as its callee's (`CFun.hcs`). A leaf joins only when every caller then passes.
@@ -155,7 +155,7 @@ def infer_hc_calls(k, S, hcsig):
             if Gf is None:
                 raise callc.No('callee without mode signature')
             cs[f] = callc.callee_sig(Gf, na, nr)
-    # a callee run's bound an argument a constant power of `g` (`CFun.xc` is empty for a heap contract)
+    # a callee run's bound an argument a constant power of `g`
     for st in body:
         calls = ([(st[1], st[2])] if st[0] == 'call' else [(st[2], st[3])] if st[0] == 'callIf' else
                  [(f, st[3]) for f in st[2]] if st[0] == 'dispatch' else [])

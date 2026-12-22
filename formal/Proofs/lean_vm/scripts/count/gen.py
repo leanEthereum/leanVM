@@ -386,22 +386,6 @@ def cmd_static(g, wcert=None, fams=None):
     for n, kind, N in roots:
         if kind not in ('const', 'loop'):
             o += vscount.fnrules.first('count_static', n, kind, N, certs, OPS, opdef, hcf)
-    o.append('/-! ## Words at the frame sizes `Deployed.fs` -/\n')
-    for n, kind, N in roots:
-        if kind != 'const': continue
-        c = wcert.get(n)
-        if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
-            o.append('-- `%s`: no constant words certificate.\n' % n); continue
-        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram Deployed.fs %d fun _ => %d :=\n'
-                 '  fs_totalLe %s\n' % (n, c[2][0], N, g.fid(n), c[2][0], hcf(None, n, c, 'w')))
-    for n, kind, N in roots:
-        if kind != 'loop': continue
-        c = wcert.get(n)
-        if c is None or not (c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == []):
-            o.append('-- `%s`: no words certificate per iteration.\n' % n); continue
-        o.append('/-- **`%s`**: at most %d words per iteration and its run\'s phantom frame. -/\n'
-                 'theorem kw%s_loopRunLe : LoopRunLe Deployed.fs %d %d :=\n'
-                 '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, g.fid(n), c[3][0], hcf(None, n, c, 'w')))
     o.append('end\nend LeanVM.Guest.Count\n')
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Static.lean')
     os.makedirs(os.path.dirname(path), exist_ok=True)

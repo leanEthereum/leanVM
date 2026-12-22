@@ -280,7 +280,6 @@ LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10ArgsV verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@vt_facts verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/EndExecCoreVt.lean@VtExps verify_tables
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@ml_inst child_claim_list_mono_last__L
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@mlGlF child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/certify_placement/Data.lean certify_placement
 LeanVM/Guest/CoreMode/Fn/certify_placement/Fam.lean certify_placement
 LeanVM/Guest/CoreMode/Fn/certify_placement/Sound.lean certify_placement
@@ -375,14 +374,11 @@ LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLastArgs gkr_last_layers_
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs_eq gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopParams_eq gkr_layer__L_loop0
-LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@gl_idx gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glParams_eq gkr_layer__L
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@monoSite_of child_claim_list_mono
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@nzVal_ml0 child_claim_list_mono_last__L0
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResMR.lean child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStL.lean@LayQ keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@stArgs keccak_layer__L
-LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@layIdx_facts keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10_next verify_tables_loop0
 LeanVM/Guest/CoreMode/Fn/check_opening_terminal/ResE.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fam/TermDefs.lean column_selector__L

@@ -45,11 +45,6 @@ theorem cnt_idxOf {j : ℕ} (hj : j < coreProgram.length) :
   rw [coreProgram_getElem_id hj]
   exact Deployed.idxOf_of_lt (by omega) (by have := Deployed.coreProgram_length_succ; omega)
 
-theorem cnt_nth {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElementOrDefault l n d = l[n]?.getD d
-  | [], _, _ => rfl
-  | _ :: _, 0, _ => rfl
-  | _ :: as, n + 1, d => cnt_nth as n d
-
 /-- **The family's frame weights are `Deployed.ωArm Deployed.xmssArmC`** where it certifies. -/
 theorem cntOm_eq {j : ℕ} (hj : j < coreProgram.length) (hc : Data.cntJ j ≠ .none) (op : Opcode) :
     Deployed.ωArm Deployed.xmssArmC op coreProgram[j].id = (Data.cntOmJ j).getD (LeanVM.Compiler.Complete.opIx op) 0 := by

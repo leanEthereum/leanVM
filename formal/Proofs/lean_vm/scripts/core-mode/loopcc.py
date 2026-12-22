@@ -1,7 +1,7 @@
 """The core route's loop helpers (`LeanVM/Guest/CoreMode/HeapC.lean`): bodies of atoms and calls, their tail call to themselves and `ret []`, checked by `heapOkC`'s loop rules
 with the function's heap signature its mode signature's translated (`CoreMode.sigOkLP`: `loopc.py`'s helpers, its pointer
 runs `preP`/`postLP` as `prePR`/`postPR`) and each
-callee's its mode signature's (`CoreMode.fitB`, as `callc.py`). The certificate's witnesses come from the emitter's
+callee's its mode signature's (as `callc.py`). The certificate's witnesses come from the emitter's
 solver (`emitc.solve`) in `infer.py`'s pass at those signatures, which must not grow.
 
 `results()` returns `{name: dict(cert, cs)}` for the functions whose certificate is complete, and the reasons of the
@@ -69,7 +69,7 @@ def own_of(k, S, drop=(), extra=()):
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)
     G2['preP'], G2['postLP'] = [], []
-    # the caller's cells as ghost slots (`CoreMode.loopGl`, `sigOkLP`'s `gl`)
+    # the caller's cells as ghost slots
     own = loopc.own_sig(G2, np, ps, callc.gl_of(k) or None)
     # `sigOkLP`: the loop's pointer runs, its preconditions' and its loop's, translated, offsets as they are
     for f, src, kps in (('prePR', G['preP'], ps), ('postPR', G['postLP'], loopc.exp_cells(G))):
@@ -128,9 +128,9 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
                 raise No('callee arity')
             cs[f] = h
             continue
-        # `CoreMode.fitBL`: `callc.py`'s `fitB`; no pointer cell guaranteed (`calleePtrOk`)
+        # no pointer cell guaranteed
         h = callc.callee_sig(Gf, len(s[2]), len(s[3]), ext=False)
-        # `fitBL` and `callChk`: no returned word's monomial at a loop's call
+        # no returned word's monomial at a loop's call
         h.retM = {}
         if h.postP:
             raise No('callee pointer base')

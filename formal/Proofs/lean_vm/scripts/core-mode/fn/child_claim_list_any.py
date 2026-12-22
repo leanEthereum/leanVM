@@ -1,5 +1,5 @@
 """`child_claim_list_any`'s rules: its contract and its loops', the helper of `child_claim_list_last`'s; the callees
-reading its entries table are linked to it (`anylink.py`, `Res.anyLink`)."""
+reading its entries table are linked to it (`anylink.py`)."""
 
 from sigseed import cell, num, ex, run, sig
 from fnrules import guest_const
@@ -36,7 +36,7 @@ CONTRACTS = {'child_claim_list_any': sig(range(9), None, [9, 10], preR=_own(2, e
 CONTRACTS.update({'child_claim_list_any_loop%d' % i: _loop() for i in range(2)})
 
 ANY_ORIGIN = {'child_claim_list_any'}
-# its entries parameter and its bound parameter, `limit = w·g` (`Res.Link`'s `uE`, `uL`)
+# its entries parameter and its bound parameter, `limit = w·g`
 ANY_PARAMS = {'child_claim_list_any': ('entries_ptr', 'limit_g')}
 
 
@@ -50,6 +50,4 @@ COUNT_OM = {'child_claim_list_any': ('VsCountData', 3)}
 # it alone may change, by hand
 OWN = [
     'LeanVM/Guest/CoreMode/Fam/ResA.lean',
-    'LeanVM/Guest/CoreMode/Fam/LinkDefs.lean',
-    'LeanVM/Guest/EndExecCoreLink.lean',
 ]

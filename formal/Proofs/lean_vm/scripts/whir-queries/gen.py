@@ -17,11 +17,6 @@ for t in coredata.legacy_texts(D):
     for m in re.finditer(r'^namespace (core\d+)\n(.*?)^end \1$', t, re.M | re.S):
         bodies[m.group(1)] = m.group(2)
 
-def dispatch_names(stmt):
-    """The callees' names of a `dispatch` statement's text (the core IR lists them by `FnId`)."""
-    m = re.match(r'\s*\.dispatch \(\.n \d+\) (\[[\d, ]*\]|\((?:\d+ :: \s*)+\[\]\))', stmt)
-    return [names[int(f) - 1] for f in re.findall(r'\d+', m.group(1))] if m else []
-
 
 def key_of(name):
     """A compiled name's stable name, the key of its namespace `Fn.«key»` and of its pack."""

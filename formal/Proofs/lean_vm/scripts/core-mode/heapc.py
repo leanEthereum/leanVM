@@ -1836,7 +1836,7 @@ def fa_past_ok(body, kp, i):
 
 
 def fa_in(body, fas):
-    """`CoreMode.faIn`: each `(kp, i)` of `fas` below the length of every `frameAddr kp run` of the body."""
+    """Each `(kp, i)` of `fas` below the length of every `frameAddr kp run` of the body."""
     return all(i < len(s[1][2]) for s in stmts(body) if s[0] == 'a' and s[1][0] == 'frameAddr'
                for kp, i in fas if s[1][1] == kp)
 

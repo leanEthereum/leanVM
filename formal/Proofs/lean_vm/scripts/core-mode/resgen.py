@@ -1,4 +1,4 @@
-"""Shared by the core route's whole-program checks (`anylink.py`, `carry.py`, `termcall.py`, `monocall.py`, `down.py`):
+"""Shared by the core route's whole-program checks (`carry.py`, `termcall.py`, `monocall.py`, `down.py`):
 where they write (`Guest/CoreMode/Gen`), the number of core functions and the ranges the facts carried to callees take."""
 import os, sys
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))

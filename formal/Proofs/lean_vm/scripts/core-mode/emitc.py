@@ -122,7 +122,7 @@ def sig_of(G, m, drops):
     H.postV = each('postV', G.postV, pv)
     H.ghosts = len(G.ghosts)
     H.retEq = each('retEq', getattr(G, 'retEq', ()), lambda p: (cell(p[0]), cell(p[1])))
-    # guarantees over the body's values, over the slots of `nv`, their bases' order kept (`CCell.mapN`)
+    # guarantees over the body's values, over the slots of `nv`, their bases' order kept
     H.gw = [(cell(c), j) for c, j in getattr(G, 'gw', ())]
     H.nv = list(getattr(G, 'nv', ()))
     H.postN = [tuple(c) for c in getattr(G, 'postN', ())]
@@ -2086,7 +2086,7 @@ def far_cands(body, own=False):
 
 def fac_cands(body):
     """Candidate frame run cells at calls (`HCert.fac`): at each call, `callIf` and dispatch on `args`, each cell of a
-    `frameAddr kp run` before it in its block or an enclosing one (`CoreMode.facDomL`) whose run is a `KECCAK`'s outputs
+    `frameAddr kp run` before it in its block or an enclosing one whose run is a `KECCAK`'s outputs
     (written there, which the frame walk knows at the call's `JUMP`)."""
     outs, out = set(), []
 
