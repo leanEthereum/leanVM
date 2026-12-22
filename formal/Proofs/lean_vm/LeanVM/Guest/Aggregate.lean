@@ -210,19 +210,19 @@ theorem length_point_ofBytes {bytes : List UInt8} {proof : AggregateProof}
     rw [← Option.some.inj h]
     exact length_take_words bytecodeVars _
 
-private theorem ok_bind {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
+theorem ok_bind {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
     (h : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
   cases x with
   | error e => cases h
   | ok a => exact ⟨a, rfl, h⟩
 
-private theorem ok_guard {ε β : Type} {c : Prop} [Decidable c] {e : ε} {f : PUnit → Except ε β} {b : β}
+theorem ok_guard {ε β : Type} {c : Prop} [Decidable c] {e : ε} {f : PUnit → Except ε β} {b : β}
     (h : (if c then f ⟨⟩ else throw e >>= f) = .ok b) : c ∧ f ⟨⟩ = .ok b := by
   split at h
   · exact ⟨‹c›, h⟩
   · cases h
 
-private theorem ok_guard_not {ε β : Type} {c : Prop} [Decidable c] {e : ε}
+theorem ok_guard_not {ε β : Type} {c : Prop} [Decidable c] {e : ε}
     {f : PUnit → Except ε β} {b : β}
     (h : (if c then throw e >>= f else f ⟨⟩) = .ok b) : ¬ c ∧ f ⟨⟩ = .ok b := by
   split at h
